@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: anime/folk/looks.js
+// World: anime/folk/looks.js
 // How the folk of folk/cast.js look: one entry per person. villagers.js cuts and paints the clothes from `F` (its FOLK entry), and
 // more(K) adds this person's own hair, hat and tools (folk/parts.js). Every design is our own; start a new one from the person's job
 // and place (skills/character-design). No two people of one region share an outline.

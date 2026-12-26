@@ -1,4 +1,4 @@
-// Aglitica server — authcheck.mjs:  node server/authcheck.mjs [port]
+// World server — authcheck.mjs:  node server/authcheck.mjs [port]
 // Checks the game's side of signing in against a pretend login service on this computer, including the ways somebody would attack it.
 // Nothing here is a real account, address or secret: every value is made for this run. Prints one line per check, exits 1 if one failed.
 // It uses [port] and the few after it for whole hosted servers (default 8841). Takes under a minute.

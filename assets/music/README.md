@@ -1,19 +1,19 @@
 # Music
 
-The recorded songs of Dwamptopia. `src/song.js` chooses one by where the player is and whether a fight is on; `src/audio.js`
+The recorded songs of World. `src/song.js` chooses one by where the player is and whether a fight is on; `src/audio.js`
 tells it what is wanted. A song loads the first time it is needed (the fight song right after the first place song), so the
 page does not wait for any of them. A missing or broken file leaves the composed score playing, as before the songs existed.
 
 | File | Title | Where it plays | Made with | Date |
 |---|---|---|---|---|
 | `woodland-serenity.m4a` | Woodland Serenity | Main theme: title screen, Sunmeadow Vale, The Hollow Crown, and any place whose own song is missing or still loading | the project's own song | before 2026-12 |
-| `home.m4a` | Aglitica Hearthside | Inside the village | Suno | 2026-12-22 |
-| `highlands.m4a` | Aglitica Pinecrown | Pinecrown Highlands | Suno | 2026-12-22 |
-| `marsh.m4a` | Aglitica Glimmerfen | Glimmerfen | Suno | 2026-12-22 |
-| `badlands.m4a` | Aglitica Cinderscar | Cinderscar | Suno | 2026-12-22 |
-| `peak.m4a` | Aglitica Halcyon Peak | Mount Halcyon | Suno | 2026-12-22 |
-| `fight.m4a` | Aglitica Skirmish | Any fight outside a hunt or boss: fades in within about a second, stays about 3.5 s after the fight, then the place song continues where it stopped | Suno | 2026-12-22 |
-| `boss.m4a` | Aglitica Great Beast | Boss fights, and fights during a hunt | Suno | 2026-12-22 |
+| `home.m4a` | World Hearthside | Inside the village | Suno | 2026-12-22 |
+| `highlands.m4a` | World Pinecrown | Pinecrown Highlands | Suno | 2026-12-22 |
+| `marsh.m4a` | World Glimmerfen | Glimmerfen | Suno | 2026-12-22 |
+| `badlands.m4a` | World Cinderscar | Cinderscar | Suno | 2026-12-22 |
+| `peak.m4a` | World Halcyon Peak | Mount Halcyon | Suno | 2026-12-22 |
+| `fight.m4a` | World Skirmish | Any fight outside a hunt or boss: fades in within about a second, stays about 3.5 s after the fight, then the place song continues where it stopped | Suno | 2026-12-22 |
+| `boss.m4a` | World Great Beast | Boss fights, and fights during a hunt | Suno | 2026-12-22 |
 | `bell-mother.m4a` | Die Glockenmutter | The fight against the Bell Mother, sung in German (`src/bossong.js`) | Suno, **free plan** | 2026-12-22 |
 
 Not made: a night song. It was generated, but the account had no downloads left, so night keeps the composed night score.

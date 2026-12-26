@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica — climb/hands.js
+// World — climb/hands.js
 // Palms on the real edge while hanging and pulling up, with the hand system (anime/hold/HOLD.md).
 // =============================================================================
 import * as THREE from 'three';

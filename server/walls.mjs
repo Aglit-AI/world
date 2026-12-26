@@ -1,4 +1,4 @@
-// Aglitica — walls.mjs: buildings of the villages players found (village.mjs) count as walls too, like the island's own (src/climb/referee.js).
+// World — walls.mjs: buildings of the villages players found (village.mjs) count as walls too, like the island's own (src/climb/referee.js).
 import { villageAt } from './village.mjs';
 import { villageSolids } from '../src/village/solids.js';
 import { box, createSolids, createStore, round, through } from '../src/climb/solids.js';

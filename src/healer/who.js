@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: healer/who.js
+// World: healer/who.js
 // Jichen, the healer of Dwampville: who they are, where they stand, and the rules of "Heal us". Pure data: the server reads it too
 // (server/healer.mjs). JICHEN.md describes them. In every line it is "they" until somebody decides otherwise.
 // =============================================================================
@@ -10,7 +10,7 @@ export const HEAL_US = {
   CALM: 5,               // seconds without a blow of one's own before Jichen takes a pulse
 };
 export const JICHEN = {
-  id: 'jichen', name: 'Jichen', title: 'Healer of Dwamptopia', age: 43, x: -55.5, z: 317.5, yaw: 2.45, timid: true,
+  id: 'jichen', name: 'Jichen', title: 'Healer of World', age: 43, x: -55.5, z: 317.5, yaw: 2.45, timid: true,
   barks: ['The bench has a good, steady pulse. Slightly wooden.', 'Two fingers, a little patience. That is most of it.', 'I have cured everybody on this island except my houseplant.', 'Breathe out. No, you were holding it. Everybody does.', 'The kettle is running a fever. Good.'],
 };
 /** What they say. {n}: seconds left. */

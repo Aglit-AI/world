@@ -56,7 +56,7 @@ const oddity = limbed(() => import('./oddities.js'));
 export const KINDS = [
   { ...villager('rileyna', 'Rileyna'), line: 'Moonblade · Human hero', tall: 1.71,
     accent: '#ffdc81', load: () => import('./rileyna.js') },
-  monster('sahur','Tung Tung Tung Sahur','Wooden night watch · South of Dwamptopia',
+  monster('sahur','Tung Tung Tung Sahur','Wooden night watch · South of World',
     { boss:true, meme:true, scale:0.3, tall:1.82, r:0.42, cam:0.65, gait:'strut', accent:'#ed9950' },
     ['butt','stamp','spin','kick'],'stamp','charge','honk',0.72),
   monster('christcrane','Christ Crane','Chess king · Northhem',
@@ -83,7 +83,7 @@ export const KINDS = [
   ...[['nightflute','Nightfall Piper','cragwhistle',0.32],['ashhorn','Ashhorn','kilnhorn',0.44],['gloomlily','Gloomlily','mossmantle',0.44]]
     .map(([id,name,base,scale]) => monster(id,name,id==='nightflute'?'Giant of Northhem':'Giant of Southhem',
       {base,boss:true,scale,tall:1.96,r:0.77,cam:0.75,gait:'heavy'},['stamp','butt','spin','kick'],'charge','spin','bellow',0.7)),
-  monster('dondolo', 'Don Din Dondolo', 'Clocktower drummer · West of Dwamptopia',
+  monster('dondolo', 'Don Din Dondolo', 'Clocktower drummer · West of World',
     { boss: true, meme: true, scale: 0.29, tall: 1.8, r: 0.54, cam: 0.65, gait: 'heavy', accent: '#ffb339' },
     ['butt', 'spin', 'kick', 'stamp'], 'spin', 'charge', 'honk', 0.7),
   ...[
@@ -123,7 +123,7 @@ export const KINDS = [
     ['butt', 'peck', 'tail', 'spin'], 'tail', 'charge', 'chirp', 1.22),
   animal('somfong', 'Somfong', 'Sunset owl seal', 1.7, 1.2, { species: 'hushfin', r: 0.5, accent: '#ffb075' }, ['flap', 'butt', 'spin'], 'spin', 'charge', 'croak', 1.1),
   animal('shijade', 'Shijade', 'Jade moth fox', 1.65, 1.3, { species: 'mothkit', r: 0.42, accent: '#70e5b4' }, ['flap', 'chomp', 'spin'], 'spin', 'flap', 'chirp', 1.7),
-  animal('angus', 'Angus the Apple Cow', 'The apple cow of Dwamptopia.', 1.32, 1.62, { r: 0.54, cam: 0.35 },
+  animal('angus', 'Angus the Apple Cow', 'The apple cow of World.', 1.32, 1.62, { r: 0.54, cam: 0.35 },
     ['butt', 'kick', 'stamp', 'spin'], 'spin', 'charge', 'bellow', 0.9),
   ...['Graceful Kaya', 'Toro', 'Ellie', 'Momo'].map((name, i) => ({
     id: ['kaya', 'toro', 'ellie', 'momo'][i], name, line: name === 'Momo' ? 'Peach tabby cat' : name, stray: i, load: () => import('./stray.js'),

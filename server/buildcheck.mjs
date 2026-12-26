@@ -1,4 +1,4 @@
-// Aglit World server - buildcheck.mjs:  node server/buildcheck.mjs [port]
+// World server - buildcheck.mjs:  node server/buildcheck.mjs [port]
 // Shared building in the start area (server/build.mjs) against a real server: each room has its own land and no room can
 // change another room or the default map, three players shape the land at once and see each other's changes, undo belongs to
 // one player in one room, made-up or far or too-fast changes are refused, building work has a limit for the whole server,

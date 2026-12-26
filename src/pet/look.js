@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: pet/look.js
+// World: pet/look.js
 // What a pet slime looks like, as small plain data, and the one check for it. No three.js, no DOM: the game, the game server and the
 // MCP connector all use this file. Whatever comes in, cleanLook() returns a complete, allowed look and never throws.
 // The name is plain text. It may hold an apostrophe, so whoever shows it still writes it as text (textContent), never as HTML.

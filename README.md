@@ -1,6 +1,6 @@
-# Dwamptopia
+# World
 
-**Dwamptopia: Brain rot, slop, anime, memes** is an original open-world action RPG that runs in the browser. You explore a
+**World: Brain rot, slop, anime, memes** is an original open-world action RPG that runs in the browser. You explore a
 hand-built island as a party of four heroes, combine six elements, fight camps and giant beasts, and relight the dwamps
 that hold up a broken sky.
 

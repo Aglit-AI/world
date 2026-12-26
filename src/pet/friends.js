@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: pet/friends.js
+// World: pet/friends.js
 // The own slimes of the other players in a shared world: they follow their heroes (follow.js) and fly along with them (soar.js). Only the look
 // travels, once, when it changes: { t: 'cy', a: 'pal', l } (carry/relay.js cleans it and tells newcomers). Where the slime is, every screen
 // works out by itself. While somebody carries it or it is thrown, carry/ shows it instead.

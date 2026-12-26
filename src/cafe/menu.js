@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: cafe/menu.js
+// World: cafe/menu.js
 // What one can order at Seb's Cafe. Plain data: src/data.js puts it among the items and shops, so that saves and the server know it.
 // Small change for small comforts: each is a weaker cousin of a dish that exists, under the same bonus, so nothing adds up.
 // =============================================================================

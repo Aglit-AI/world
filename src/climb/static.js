@@ -1,4 +1,4 @@
-// Aglitica — climb/static.js: the island's own solids for the server, one row each (referee.js readRow).
+// World — climb/static.js: the island's own solids for the server, one row each (referee.js readRow).
 // Written by the game: JSON.stringify(G.sys.climb.bake()). Make it again when something built on the island moves or changes its height.
 export const ROWS = [
 [1,-19,268,7.55,5.05,0.04,null,13,"wall"],

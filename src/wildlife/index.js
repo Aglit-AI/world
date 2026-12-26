@@ -1,4 +1,4 @@
-// Wildlife team (TEAMS.md): Aglitica's peaceful native hybrids. Every kind is our own design (kinds.js).
+// Wildlife team (TEAMS.md): World's peaceful native hybrids. Every kind is our own design (kinds.js).
 //
 // Where an animal is comes from a shared seed and the wall clock, not from messages: every player computes the same
 // herd spots and, for the same second, the same walk. Reactions (running off, coming closer) sit on top as an offset that

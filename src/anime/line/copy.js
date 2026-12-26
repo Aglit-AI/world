@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World - anime/line/copy.js
+// World - anime/line/copy.js
 // A second figure with a body that is already there: shares geometry, materials and textures, has its own bones, and is moved by the same
 // animation code. Used for other players' heroes (net/figure.js) and for the stand-ins of the townsfolk (stand.js).
 // =============================================================================

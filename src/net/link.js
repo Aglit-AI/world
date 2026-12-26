@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World — net/link.js
+// World — net/link.js
 // One seat in one room: the socket, the greeting, reconnecting to the same seat, the room clock. No game code in here.
 // =============================================================================
 import { guestProof } from './guest.js';

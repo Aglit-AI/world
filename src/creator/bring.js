@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World — creator/bring.js
+// World — creator/bring.js
 // Bring: one searchable list of everything that can stand in the own world, and the tool that puts the chosen one down. Every press is one bundle for
 // own.run and one undo step. Mouse, keys, pad and touch; joins the tending bar as a tool of the group 'things'.
 // =============================================================================

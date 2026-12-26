@@ -1,4 +1,4 @@
-// Aglit World server — design/_mac/box.mjs
+// World server — design/_mac/box.mjs
 // The closed box around child.mjs, and the gate it talks to. macOS only.
 //   box({ send, model, seconds, megabytes }) -> { ask(job) -> Promise<{ text } | { failed }> }
 //     send(body, signal) -> Promise<Response>     the one outgoing request; the gate alone holds the key (service.mjs)

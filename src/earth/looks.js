@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: earth/looks.js — the colours of the wide lands. Plain data: every pair is [in the sun, in the shade].
+// World: earth/looks.js — the colours of the wide lands. Plain data: every pair is [in the sun, in the shade].
 //   ground, tip     turf and the tips of its grass; path, sand, cliff, dirt; patch: the land's own stone or moss
 //   lawn            how much grass stands (1 = a full lawn, below 0.5 = clumps)
 //   tiles           1: bare stone shows the six-sided joints of Honeystone

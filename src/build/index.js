@@ -1,6 +1,6 @@
 import { mayBuild, mayDestroy } from '../net/editors.js';
 // =============================================================================
-// Aglit World — build/index.js
+// World — build/index.js
 // Shaping shared land (BUILD.md): the Shape land button (G) opens the home's own tool bar over the land around you, in the start
 // area and on open land. The land is a grid of lot-sized tiles (area.js, map.js); together, the server checks every change
 // (server/build.mjs); alone, the land is kept in this browser. The House button (=) beside it: to the
@@ -134,8 +134,8 @@ function loadLocal() { let raw = null; try { raw = JSON.parse(localStorage.getIt
 // ---------- More: keep a copy, start again ----------
 /** The whole land as a file. Nothing but numbers and catalogue entries is in it. */
 export function exportLand() {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(map.save()) + '\n'], { type: 'application/json' })), a = document.createElement('a'); a.href = url; a.download = 'dwamptopia-land.json'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
-  emit('toast', { text: 'Saved as dwamptopia-land.json.', kind: 'info' });
+  const url = URL.createObjectURL(new Blob([JSON.stringify(map.save()) + '\n'], { type: 'application/json' })), a = document.createElement('a'); a.href = url; a.download = 'world-land.json'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+  emit('toast', { text: 'Saved as world-land.json.', kind: 'info' });
 }
 /** Lay a land file over this browser's own land. Data only: size, kind and every number are checked (map.load). */
 export async function importLand(file) {

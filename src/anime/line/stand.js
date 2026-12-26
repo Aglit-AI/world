@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World - anime/line/stand.js
+// World - anime/line/stand.js
 // Nobody is ever only a name. While somebody's own body is being made, a plain-clothed one stands there: one ready body per base file, shared
 // by everybody, in each person's own colours for hair, skin and clothes. It is moved by the same animation code, so when the finished body
 // takes over it goes on in the same pose.

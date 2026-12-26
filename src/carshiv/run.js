@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: carshiv/run.js
+// World: carshiv/run.js
 // The way Carshiv runs, and where on it they are at an hour of a day. Pure numbers: no three.js, no DOM (carshiv/check.mjs runs it in node).
 // Out of the door in the morning to the edge of the green, then one round after the other, home at night. Every round starts and ends at
 // the green, so they can follow each other in any order; the day decides the order, so no two days are alike and everybody sees the same.

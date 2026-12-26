@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: vik/look.js
+// World: vik/look.js
 // How Vik looks. Works like the entries of anime/folk/looks.js, which hands him to villagers.js.
 //
 //   who      34, owns the place, louder than his kitchen; swears to keep a recipe secret and then whispers it

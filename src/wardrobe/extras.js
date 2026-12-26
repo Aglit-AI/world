@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica — wardrobe/extras.js
+// World — wardrobe/extras.js
 // The small things a look can add: hats, glasses, something for the back or the hip (names in look.js). All our own shapes,
 // built from simple toon-shaded parts and hung on the body's attach points in metres (+Z front, +Y up, +X its left).
 // Where they sit is measured on the body itself, hair and outfit included, so nothing sinks in on any hero.

@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World — build/tools.js
+// World — build/tools.js
 // Plant and Place for shared land (BUILD.md): choose from a short list, see it stand there first, then press. They join the land tools'
 // bar (home/tend.js) and are shown only on shared land; at home the Furnish list does the same with everything a player owns.
 // =============================================================================

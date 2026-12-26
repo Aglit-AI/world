@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: earth/index.js — the wide world in the browser (WORLD.md). One update per frame, after the camera.
+// World: earth/index.js — the wide world in the browser (WORLD.md). One update per frame, after the camera.
 // On the first island nothing here costs more than a few checks and the shapes on the horizon. Once the player leaves its square the
 // ground window, plants and places of the lands are made, and given back some time after the player has come home.
 // =============================================================================

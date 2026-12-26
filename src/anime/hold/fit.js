@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica — anime/hold/fit.js
+// World — anime/hold/fit.js
 // Closes a hand around a thing: each finger bends until it touches a handle of the given thickness, then the thumb comes round the
 // other side. Worked out once per hand, hold and thickness and kept; every frame only blends towards the result.
 //

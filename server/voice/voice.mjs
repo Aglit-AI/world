@@ -1,4 +1,4 @@
-// Aglit World server — voice.mjs
+// World server — voice.mjs
 // Live replies from the characters. attach(server | handler, opts) adds these to a node:http server that already serves the game:
 //   GET  /voice/status  -> { live, why, who: [ids], max }          whether live replies exist here right now
 //   POST /voice/open    { who, now } -> { talk }                    one conversation; its few turns live in this process's memory only

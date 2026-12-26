@@ -37,7 +37,7 @@ const origin=new T.Vector3(30000,96,30000);
 const local=(x,z)=>Math.abs(x)>14000||Math.abs(z)>14000;
 const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 // Keep one static district per renderer. The streamed tiles and live services
-// are reset when returning to Dwamptopia. Reopening the map shares pending work.
+// are reset when returning to World. Reopening the map shares pending work.
 let ready;
 export function prepare(start){
   return ready??=build(start).catch(err=>{ready=null;throw err});

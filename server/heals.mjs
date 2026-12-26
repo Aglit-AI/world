@@ -1,4 +1,4 @@
-// Aglitica server — heals.mjs
+// World server — heals.mjs
 // Healing in a shared world. A client only says which potion it opens (and where it throws one); healing skills follow from the
 // `act` it already sends. How much, who is close enough, how often and never above full health are decided here, from
 // src/potions/list.js. Loaded by rooms.mjs.

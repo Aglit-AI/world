@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica — quality/release.js
+// World — quality/release.js
 // Gives graphics memory back. three.js keeps every picture and shape on the graphics card until it is told otherwise, so the three heroes
 // who are resting, a village left behind and a friend who went home all stayed there. Here anything not shown for a while is freed; three
 // uploads it again by itself when it is next drawn. What comes back into reach is uploaded one picture per frame beforehand.

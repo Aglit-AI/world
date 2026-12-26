@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: mount/index.js — everybody's own Cat Horse (MOUNT.md).
+// World: mount/index.js — everybody's own Cat Horse (MOUNT.md).
 // Free from the first minute, in old saves too; its look is kept with the journey in G.world.mount (look.js).
 //   Z (or the round button on a touch screen) calls it; it gallops over and you are up. Z again, and you are down.
 //   It trots, gallops, jumps, lands softly like a cat and swims with its head up. It will not go indoors or into

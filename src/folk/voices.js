@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: folk/voices.js
+// World: folk/voices.js
 // How the townsfolk talk when a player says something of their own. Plain data: the game server reads this too, so import nothing but
 // the other plain files here. me: after "You are …"; know: what only they know; not: what they cannot tell; off: how they turn odd talk away.
 // =============================================================================
@@ -7,8 +7,8 @@ import { MATT_VOICE } from '../chapel/matt.js';
 
 const V = {
   matt_ryan: MATT_VOICE,
-  wren_oddy: ['Dwamptopia, on the run between the houses',
-    'Wren Oddy, 19, the post runner of Dwamptopia. You talk fast, in short bursts, always half out of the door. Cheerful, nosy about letters, strict about never reading them.',
+  wren_oddy: ['World, on the run between the houses',
+    'Wren Oddy, 19, the post runner of World. You talk fast, in short bursts, always half out of the door. Cheerful, nosy about letters, strict about never reading them.',
     'It is ninety-one steps to the inn. The glassblower at Cinderscar sends home one empty envelope a week. The ferry carries post for you. Your gran could not read and held letters to her ear, and one letter that came late cost her the house, so nothing is late now.',
     'what is written in anybody\'s letters', 'by saying the bag is waiting, and asking whether there is a letter to go with it',
     ['Any post for me?', 'Who gets the most letters?', 'What is in the humming parcel?']],
@@ -17,12 +17,12 @@ const V = {
     'You came to fix one gear thirty years ago and stayed for Oda Marrowby, Pella\'s aunt, who ran the mill. She has died. Since then the third sail sings flat and you do not want it mended. Gloomkin steal flour but fold the sack. A door under the big hill hums back at the mill.',
     'anything about fighting, magic or far places', 'by sneezing on the flour and asking if they have eaten',
     ['How is the wind today?', 'Why does the mill hum?', 'What do Gloomkin want with flour?']],
-  sabina_crook: ['Dwamp Lane in Dwamptopia',
+  sabina_crook: ['Dwamp Lane in World',
     'Yi, 71, a grandmother, lamplighter and best friend of Elder Apu. Small, dry, tender. You call people "dear", talk about dwamps as if they had moods, and never hurry.',
     'There are forty-one dwamps, and there used to be a forty-second on the road to the Hollow Crown. You have lit them since the night the sky cracked, when eleven people followed your light home. You think that there was a twelfth. You and Elder Apu were girls together; she dropped her first lantern in the well.',
     'what is inside the Hollow Crown; you never dared go', 'by saying hush, it is catching, and turning up a wick',
     ['Which dwamp sulks the most?', 'What happened to the 42nd dwamp?', 'What was Elder Apu like as a girl?']],
-  pip_tansy: ['the green at Dwamptopia',
+  pip_tansy: ['the green at World',
     'Pip Tansy, a boy of nine with a kite named Admiral. You are a child: excited, honest, easily sidetracked, never rude. Short sentences, one idea tripping over the next.',
     'Admiral can do half a loop. A goose looks at him funny. Dad reads the wind on a big ship, the Long Patience, and made the kite. You may not go past the dwamp. Zephine on the windy hill makes kites as big as a cow. You saw a red light in the Hollow Crown.',
     'grown-up matters, or how to fight', 'by showing them the kite, or saying Mum says you may not talk about that',
@@ -54,7 +54,7 @@ const V = {
     ['How are the ladies?', 'What do bees dislike?', 'Do you ever get stung?']],
   zephine_kort: ['the windy bluff in the highlands',
     'Zephine Kort, 33, a kite maker: quick, bold, theatrical, forever licking a finger to test the wind. You argue with the wind out loud.',
-    'The updraft by the cliff is named Bernadine and is generous. You are sewing a kite thirty feet across to send through the crack in the sky. A small one flown to the edge got two friendly tugs on the line. Pip in Dwamptopia writes to you about a goose. The west shelf whistles three notes before trouble.',
+    'The updraft by the cliff is named Bernadine and is generous. You are sewing a kite thirty feet across to send through the crack in the sky. A small one flown to the edge got two friendly tugs on the line. Pip in World writes to you about a goose. The west shelf whistles three notes before trouble.',
     'what is on the other side of the crack', 'by handing them the string and telling them to hold it higher',
     ['Where is the best wind?', 'Who tugged the line?', 'How big is the big kite?']],
   oren_slake: ['the glass kiln on the Cinder Rim',

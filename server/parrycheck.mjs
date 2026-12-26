@@ -1,4 +1,4 @@
-// Aglit World server — parrycheck.mjs:  node server/parrycheck.mjs [port]
+// World server — parrycheck.mjs:  node server/parrycheck.mjs [port]
 // Parries in a shared world, against a real server: two scripted players and a monster one of them moves. A few seconds.
 import http from 'node:http';
 import { attach } from './index.mjs';

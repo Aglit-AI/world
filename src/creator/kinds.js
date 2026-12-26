@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World — creator/kinds.js
+// World — creator/kinds.js
 // Every kind of creature a player can bring to the own world, with what it costs to draw. Pure data: no three.js, no DOM, no G.
 // Foes and their names come from data.js; the numbers were counted from the built figures (CREATOR.md 2.4).
 // =============================================================================

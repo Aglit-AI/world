@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: earth/camps.js — where trouble lives on the far shores. Plain data, pushed into CAMPS and CHESTS by data.js, so the server
+// World: earth/camps.js — where trouble lives on the far shores. Plain data, pushed into CAMPS and CHESTS by data.js, so the server
 // spawns, counts and rewards it like every other camp. No imports: data.js reads this before anything else exists.
 // =============================================================================
 const lair = (id, name, x, z, level, biome, spawns, chest = 'wicker', respawn = 480) => ({ id, name, x, z, r: 12, level, biome, spawns: spawns.map(([def, count]) => ({ def, count })), respawn, chest, wild: true });

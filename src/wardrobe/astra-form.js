@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica — wardrobe/astra-form.js
+// World — wardrobe/astra-form.js
 // The fixed form for Astra, the wardrobe's model reader. Pure; no network; runs in the browser and on the server.
 // The model gets one plain text request (no tools) and must answer with one JSON object of this form:
 //   { "look": { field: colour | cut }, "ask": null | { "q": text, "field": field, "options": [colour] } }

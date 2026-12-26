@@ -1,6 +1,6 @@
-# Aglit World agent guide
+# World agent guide
 
-Aglit World is an original open-world action RPG in the browser: plain JavaScript modules, three.js, no build step.
+World is an original open-world action RPG in the browser: plain JavaScript modules, three.js, no build step.
 
 ## Before you change code
 

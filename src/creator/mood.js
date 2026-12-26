@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World — creator/mood.js
+// World — creator/mood.js
 // Hour, weather and music of the own world. Only what is shown changes (G.env.show); the island's clock and weather run on, and quests read those.
 // =============================================================================
 import { G } from '../core.js';

@@ -1,4 +1,4 @@
-// Aglit World server — static.mjs
+// World server — static.mjs
 // Serves the game and nothing else: index.html, src/ and assets/, known file types only. Anything that is not on that
 // list (dotfiles, server/, tools/, notes, links that lead out of the folder) is answered with 404.
 import { createReadStream, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';

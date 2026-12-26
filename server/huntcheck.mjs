@@ -1,4 +1,4 @@
-// Aglit World server - huntcheck.mjs:  node server/huntcheck.mjs [port]
+// World server - huntcheck.mjs:  node server/huntcheck.mjs [port]
 // Big-beast hunts with friends (server/hunts.mjs) against a real server: the server keeps the beast's health, four to a party,
 // forged or too-fast blows do not land, the beast goes after whoever hurts it, everyone who helped is paid on their own.
 // Scripted players come from made-up addresses through X-Forwarded-For. Prints one line per check and exits 1 if anything failed.

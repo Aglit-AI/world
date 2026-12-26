@@ -1,7 +1,7 @@
 import { loadoutLock } from './loadout.js';
 import { direction } from './menu-keys.js';
 // =============================================================================
-// Aglitica - weaponswap.js
+// World - weaponswap.js
 // Changing the weapon while playing: X for the next one (with Shift the one before; X lets go while climbing, gliding or flying), Shift + wheel, or the weapon button (press: the next one, hold: choose).
 // Offered are the weapon in hand and, of every type, the spare one this hero carried last, else the strongest spare. In a single-character journey the other heroes can lend their gear. Changes require a waypoint and a break from combat.
 // quests.js equipWeapon does the change, arms.js and player.js the rest.

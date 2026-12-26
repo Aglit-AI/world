@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica — climb/solids.js
+// World — climb/solids.js
 // Every built thing with its real height (CLIMB.md). Pure: no three.js, no DOM, so the game and the server ask the same questions.
 //
 //   a solid   { x, z, r } or { x, z, hx, hz, c, s }   its footprint; c, s = cos and sin of its yaw

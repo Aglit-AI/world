@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: daylight/index.js
+// World: daylight/index.js
 // What the sky shows this moment: the hour and the weather, always on the way and never jumping.
 //   update(dt, x, z)   once per frame, before the sky is painted. Afterwards:
 //   mix                amounts 0..1 and looks (blend.js KEYS). Also G.env.mix: for sound, effects and anyone who should follow the

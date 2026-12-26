@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: daylight/feet.js
+// World: daylight/feet.js
 // A soft round shade under everybody who stands on the ground. The eight nearest are painted into the ground and the grass
 // (cohesion.js setContact); further ones, and all of them where the graphics card draws no shadow map, get a cheap disc in one draw.
 //   init(scene)       once

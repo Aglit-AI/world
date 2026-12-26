@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: net/keep.js
+// World: net/keep.js
 // Keeps a copy of the journey on the game's server as well as in this browser, without an account (server/store.mjs).
 // The browser stays the place the game plays from: a server that is slow, full or missing never holds up play and never changes the
 // journey in the middle of a save. When the server and this browser hold different journeys, the one saved last is used, without asking.

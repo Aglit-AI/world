@@ -183,7 +183,7 @@ function visitEarth({ real, destination, recover = false }) {
   if (!direct) {
     const checkpoint = core.serialize();
     if (!core.isUsableSave(checkpoint)) {
-      emit('toast', { text: 'Cannot save your return point yet. Try again in Dwamptopia.', kind: 'warn' });
+      emit('toast', { text: 'Cannot save your return point yet. Try again in World.', kind: 'warn' });
       return;
     }
     save(true);
@@ -598,7 +598,7 @@ async function boot(hot) {
   on('ui:newGame', async () => { memSave = null; hotData = null; if (await prepareDream()) startGame(null); });
   on('ui:continue', async () => { if (await prepareDream()) startGame(continueSave()); });
   on('ui:fullWorld', visitEarth);
-  on('ui:dwamptopia', returnToAdventure);
+  on('ui:world', returnToAdventure);
   on('ui:quitToTitle', quitToTitle);
   on('ui:respawn', respawn);
   on('save:request', () => save(false));

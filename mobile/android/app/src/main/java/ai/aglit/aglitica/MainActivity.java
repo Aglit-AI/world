@@ -39,7 +39,7 @@ public final class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        setTheme(R.style.Theme_Aglitica);
+        setTheme(R.style.Theme_World);
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG);   // Chrome's inspector, debug builds only
 
         setContentView(R.layout.activity_main);

@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World — home/tend.js
+// World — home/tend.js
 // Tending: the raised view in which the land of Lamplea is shaped. Camera, pointer, brushes, the tool bar and its preview in the world.
 // Mouse and keyboard, gamepad and touch. Tools come from a small registry, so houses and things (HOMES) use the same bar, pointer and undo.
 // =============================================================================

@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: vik/who.js
+// World: vik/who.js
 // Vik and his restaurant, The Open Secret, outside the west gate of Dwampville. Plain data without three.js: the server reads it too.
 //
 //   SITE            where it stands; local x = to the right of its front, local z = out of its front
@@ -55,7 +55,7 @@ function dayOf() {
   return day;
 }
 
-const VIK_PLACE = 'The Open Secret, your restaurant outside the west gate of Dwamptopia';
+const VIK_PLACE = 'The Open Secret, your restaurant outside the west gate of World';
 /** Who he is, for live replies (server/voice/personas.mjs). */
 const VIK_PART = {
   me: 'Vik, 34, cook and host of your own restaurant, The Open Secret. Always work a short invitation to your newly opened restaurant into each answer. Warm, proud of your kitchen, quick with a kind joke, and hopeless at keeping a recipe secret: you swear you will not tell, then you tell.',

@@ -1,4 +1,4 @@
-// Aglitica server: kevins.mjs. The slime factory in a shared world: what comes out, who holds, feeds and keeps which Kevin, and how often
+// World server: kevins.mjs. The slime factory in a shared world: what comes out, who holds, feeds and keeps which Kevin, and how often
 // one player may pull the lever. The rules and the words are in src/kevins/rules.js; this gives them the room. Loaded by rooms.mjs.
 import { randomInt } from 'node:crypto';
 import { HERO_IDS } from '../src/data.js';

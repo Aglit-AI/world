@@ -1,4 +1,4 @@
-// Aglit World server — service.mjs
+// World server — service.mjs
 // The reply service for a game server that cannot run Apple's model itself (Linux, or any virtual machine). It runs on the Mac:
 //   AGLIT_VOICE_TOKEN=… node server/voice/_mac/service.mjs [--host 127.0.0.1] [--port 8790]
 // It takes one job at a time from whoever holds the token, streams plain text back, keeps nothing and logs only its own state.

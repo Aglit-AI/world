@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World — home/panel.js
+// World — home/panel.js
 // The list beside the tending view: a dark sheet at the right on wide screens, a strip above the tools on narrow ones.
 // Small helpers for its rows and buttons, and moving through it with a gamepad.
 // =============================================================================

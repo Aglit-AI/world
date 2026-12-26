@@ -4,7 +4,7 @@ import { loadoutLock } from '../loadout.js';
 let retryLoadout = false;
 import { receive as editRules } from './editors.js';
 // =============================================================================
-// Aglit World — net/index.js
+// World — net/index.js
 // Playing together: ties the connection (link.js), the other heroes (heroes.js), the shared monsters (mobs.js) and the panel (panel.js)
 // to the running game. main.js loads this file on its own and wraps every call: if anything here fails, the game goes on alone.
 // =============================================================================

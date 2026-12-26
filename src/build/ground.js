@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World — build/ground.js
+// World — build/ground.js
 // Draws shaped shared land (BUILD.md). Only the 3 m island cells that someone changed are drawn here; the island hides exactly
 // those cells (world.cutTerrain), so untouched land stays the island's own and the edges meet without cracks. The new ground wears
 // the island's own colours and is lit by its real shape. Lawn and wild plants follow it; ponds, brooks and falls are drawn too.

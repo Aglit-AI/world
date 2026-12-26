@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: song.js
+// World: song.js
 // The recorded songs. "Woodland Serenity", the project's own song, is the main theme: title, Sunmeadow Vale, the Hollow Crown and any place
 // without its own song. The other places, the village, fights and great beasts each have a song made to sit with it (see
 // assets/music/README.md). audio.js names what is wanted every tick (a place, 'fight', 'boss' or nothing); this file picks the file,

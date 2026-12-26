@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica — wardrobe/look.js
+// World — wardrobe/look.js
 // What a hero look may hold, for the wardrobe, for the save and for the server (relay.js). Pure: no three.js, no DOM.
 //   look = { hair, eyes, main, trim, legs, shoes, accent, scarf, bits: PALETTE names, hat, face, back, hip: EXTRAS ids,
 //            cut, coat, sleeve, lower, boot, cape, collar: SHAPES ids }

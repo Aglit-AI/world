@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World  creator/lucas.js
+// World  creator/lucas.js
 // Lucas, the figure of The Creator (CREATOR.md 4, CONTRACT.md): a boy who stands
 // beside the Tending Post on the home lot. Interact ("Ask") opens his panel
 // (ask.js). The small light beside him tells the truth about the assistant link:

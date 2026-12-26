@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World — creator/hand.js
+// World — creator/hand.js
 // Hand: touch anything that stands in the own world, then drag, turn, size, copy or remove it. Things and creatures alike; one action, one undo step.
 // =============================================================================
 import * as THREE from 'three';

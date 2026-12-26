@@ -1,4 +1,4 @@
-// Aglitica server - towncheck.mjs:  node server/towncheck.mjs. Villagers' health (src/townlife/): pretend players hit them; no socket, no browser.
+// World server - towncheck.mjs:  node server/towncheck.mjs. Villagers' health (src/townlife/): pretend players hit them; no socket, no browser.
 import { NPCS } from '../src/data.js';
 import { HIT_KINDS } from '../src/net/protocol.js';
 import { HERO_IDS, HEROES } from '../src/data.js';

@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica — wardrobe/designs.js
+// World — wardrobe/designs.js
 // Three outfits designed by hand, one line per part, in the language of design.js. They set the bar for what Lucas answers, and are shown
 // to him as examples of how full a design should be (server/design/). Each starts from a job and a place in our own world.
 //   lamplighter   somebody who oils the Waylamps on wet nights: broad brim, oilcloth coat with a lantern-yellow lining, tool panels

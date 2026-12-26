@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: pet/index.js
+// World: pet/index.js
 // Everybody's own slime. It is there from the first minute, in old saves too, and is kept with the journey in G.world.pet (see look.js).
 //   getLook() / setLook(look)     the look of the player's slime; setLook cleans it, shows it and saves it
 //   openStyler({ onDone })        the page on which it is changed (styler.js); true when it opened

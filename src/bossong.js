@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: bossong.js
+// World: bossong.js
 // Music for a world boss whose fight follows her song. First (and so far only) user: the Bell Mother, "Die Glockenmutter".
 // The fight tells the music which phase it is in; the music changes section on the next bar line, so a blow timed to beat 1
 // of a bar always lands on the music's beat 1. Under voices the music drops so the words stay clear.

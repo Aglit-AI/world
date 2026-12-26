@@ -1,6 +1,6 @@
 ---
 name: character-design
-description: How to design and build characters for Aglitica (heroes, villagers, the Creator, any named person) so they look like finished anime figures. Use it whenever you add, restyle or review a character, or when one looks plain, boxy or unlike the others.
+description: How to design and build characters for World (heroes, villagers, the Creator, any named person) so they look like finished anime figures. Use it whenever you add, restyle or review a character, or when one looks plain, boxy or unlike the others.
 ---
 
 # Character design

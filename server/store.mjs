@@ -1,4 +1,4 @@
-// Aglit World server — store.mjs
+// World server — store.mjs
 // Keeps each player's journey on this server as well as in their browser, with or without an account. The only file here that writes.
 //   open(dir, opts) -> store       one data folder, given at start; nothing else on this machine is written, nothing is started, nothing is called
 //   attach(server, { store, origin | hosts, ipOf, needAddr, log })   adds these to a node:http server:

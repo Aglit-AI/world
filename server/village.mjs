@@ -1,4 +1,4 @@
-// Aglit World server: village.mjs
+// World server: village.mjs
 // Villages that players found and build together on unclaimed land (rules: src/village/rules.js, kept by: village-store.mjs). Each channel has its
 // own villages. Private rooms have none. Loaded by rooms.mjs.
 //

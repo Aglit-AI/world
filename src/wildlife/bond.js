@@ -1,4 +1,4 @@
-// Aglitica: wildlife/bond.js
+// World: wildlife/bond.js
 // Fighting and feeding wild animals, on this player's side. The rules (rules.js) decide everything: in a shared world the ones on the
 // server (server/wilds.mjs), alone a copy in this window that answers with the same words. Here an answer becomes something to see.
 //

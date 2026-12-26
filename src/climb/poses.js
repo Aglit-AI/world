@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica — climb/poses.js
+// World — climb/poses.js
 // Our own body shapes for vaulting, hanging from an edge and pulling up. player.js adds them to its table of moves: name(t seconds, p, C, moving),
 // p = the pose, C = the number of each channel (arms: x forward and up, z sideways, e elbow; legs: x forward, k knee; b hips, t chest, h head).
 // =============================================================================

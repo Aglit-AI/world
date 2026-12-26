@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: folk/cast.js
+// World: folk/cast.js
 // Everybody who joined after the first nine. One file per part of the island; the bodies are in anime/folk/. All people, names and
 // stories are our own. How an entry works: folk/village.js, at the top. After a change run  node src/folk/check.mjs
 // =============================================================================

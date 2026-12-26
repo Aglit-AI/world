@@ -37,9 +37,9 @@ them to the game · `server/build.mjs` checks and passes on · `server/landbook.
 **Kept.** The land of a shared world stays when the last player leaves and is written to `shared-land.json` in the server's data
 folder (if it has one), so it is there after a restart. A private room's land goes with the room. Alone, it is in this browser.
 
-**Your own default map.** More > **Export as a file** saves `aglitica-land.json`. Then:
+**Your own default map.** More > **Export as a file** saves `world-land.json`. Then:
 
-- `node tools/map-default.mjs aglitica-land.json` checks it and says what is in it;
+- `node tools/map-default.mjs world-land.json` checks it and says what is in it;
 - add `--write` to make it the default (`src/build/default-map.json`; the old one is kept as `default-map.prev.json`);
 - `node tools/map-default.mjs --restore` brings the old one back.
 

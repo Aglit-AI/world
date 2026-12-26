@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica — wardrobe/panel.js
+// World — wardrobe/panel.js
 // The wardrobe: pick a hero, write a wish or tap a look, a new cut, a colour or a small thing; it is on the hero at once.
 // Opens with 7, from the pause menu, or by talking to Lucas. Trying is free. The first look kept for each hero is free, later
 // ones cost LOOK_PRICE Starseeds; owned looks and own colours are free to wear again. Every wish ends in a change that is

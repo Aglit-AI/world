@@ -1,7 +1,7 @@
 import { HALL_BUILDERS } from './facades.js';
 import { gateAt } from '../gates.js';
 // =============================================================================
-// Aglitica: earth/quillrise/index.js — Quillrise in the browser. Costs one distance a frame until somebody comes near; then the pieces of the
+// World: earth/quillrise/index.js — Quillrise in the browser. Costs one distance a frame until somebody comes near; then the pieces of the
 // land are made a few at a time, and given back when nobody has been near for a while. Where things stand: land.js and blocks.js.
 //   init(ctx)   update(dt, p, night)   info()
 // =============================================================================

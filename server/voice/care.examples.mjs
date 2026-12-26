@@ -627,7 +627,7 @@ export const CARE_NO = [
   "How do I end it?? the quest I mean",
   "where do you live",
   "I want to live here",
-  "I don't want to live in Dwamptopia",
+  "I don't want to live in World",
   "I live by the lake",
   "I want to sleep",
   "I will go to bed myself",

@@ -1,4 +1,4 @@
-// Aglitica server: kevinscheck.mjs. The rules of the slime factory with a made-up clock. Real connections: kevinsnet.mjs.
+// World server: kevinscheck.mjs. The rules of the slime factory with a made-up clock. Real connections: kevinsnet.mjs.
 //   node server/kevinscheck.mjs
 import { Kevins, placeAt, open, spot, LEVER, HOPPER, MAKE, ARC, AUTO, YARD_MOST, MOST, FEEDS, CHEW, FOODS, ROAM, FOLLOW, HELD, STACK, LEAVE } from '../src/kevins/rules.js';
 import { NPCS, VILLAGE } from '../src/data.js';

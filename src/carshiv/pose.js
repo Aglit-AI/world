@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: carshiv/pose.js
+// World: carshiv/pose.js
 // How Carshiv moves, laid over the ordinary run of vrmhero.js: patting one pocket after the other without slowing down, a look back over the
 // shoulder, running on the spot while they talk, and catching their breath: hands on knees, then up with one finger ("Ah!"), and it is gone.
 //   const m = moves(h);  m.set({ run, jog, breath, idea, look, beat })     0..1 each; look: -1..1 to the left; beat: seconds, drives everything

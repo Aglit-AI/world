@@ -1,4 +1,4 @@
-// Aglitica server — hourscheck.mjs. Pretend players ring, keep and hang; no socket and no browser.
+// World server — hourscheck.mjs. Pretend players ring, keep and hang; no socket and no browser.
 // Run: node server/hourscheck.mjs            one part only, to run several at once: node server/hourscheck.mjs rules | yards
 import { buildTerrain, heightAt } from '../src/core.js';
 import { addHours, hoursTick, hoursUnseat, hoursWelcome } from './hours.mjs';

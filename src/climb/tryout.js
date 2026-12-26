@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica — climb/tryout.js
+// World — climb/tryout.js
 // Tries walls in the running game with the hero's real steps, faster than the clock. Nothing loads it by itself. In the game's console:
 //   load src/climb/tryout.js as t, then t.all()       t.measure() compares heights with what is drawn
 // =============================================================================

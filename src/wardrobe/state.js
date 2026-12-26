@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica — wardrobe/state.js
+// World — wardrobe/state.js
 // Which look each hero wears and which looks are owned. Kept in the journey itself: G.party.heroes[id].look = the look worn,
 // .looks = looks paid for. Keeps every body on screen dressed: the player's own heroes and the other players'.
 // =============================================================================

@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World — home/life.js
+// World — home/life.js
 // Who visits Lamplea: the slimes look for soft, bright or wet places, and by day a passer-by walks in, has a look, says a line and leaves.
 // People the player asked to visit or to move in (home/townsfolk.js) come too: visitors by day, who live here stay and turn in at night.
 // =============================================================================

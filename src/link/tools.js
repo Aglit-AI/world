@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World — link/tools.js
+// World — link/tools.js
 // The one set of tools The Creator offers an AI app: names, short descriptions and strict input schemas. Read by the game server
 // (to list and check calls) and by the tab (to check again and carry them out). Pure data: no DOM, no node, no G.
 // Places are lot metres: x 0..60 from left to right, z 0..72 from the gate (front) to the back. Turns are 0..15 sixteenths.

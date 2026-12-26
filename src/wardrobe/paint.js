@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica — wardrobe/paint.js
+// World — wardrobe/paint.js
 // Shows a look (look.js) on a body: the player's own heroes and the other players' figures (net/figure.js), which share
 // their materials. So nothing shared is ever painted over: each dressed body gets its own recoloured pictures, made on the
 // graphics card from the originals, and its meshes swap them in for the moment they are drawn. Taking a look off is

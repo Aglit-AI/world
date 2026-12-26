@@ -1,4 +1,4 @@
-// Aglitica server — seacheck.mjs: skiffs and frozen water (src/sea/referee.js). First the rules with a made-up clock, then a real
+// World server — seacheck.mjs: skiffs and frozen water (src/sea/referee.js). First the rules with a made-up clock, then a real
 // server and real connections: who may stand on water, how fast a skiff may go, what a cheat gets.   node server/seacheck.mjs [port]
 import http from 'node:http';
 import { heightAt } from '../src/core.js';

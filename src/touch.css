@@ -1,5 +1,5 @@
 /* =============================================================================
-   Aglitica — touch.css  ·  thumb controls (team Mobile), loaded by touch.js
+   World — touch.css  ·  thumb controls (team Mobile), loaded by touch.js
    Dark, square-cornered, thin lines. Sizes in CSS px so every target stays at
    least 44px whatever the root font size; --tc-s is the size from Settings.
    Every edge keeps clear of the notch and the home bar with env(safe-area-*).

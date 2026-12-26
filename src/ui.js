@@ -1353,7 +1353,7 @@ export function rich(text) {
     const names = new Set();
     for (const set of [NPCS, HEROES, BOSSES, ITEMS, BIOMES]) for (const id in set) if (set[id].name) names.add(set[id].name);
     for (const w of WAYPOINTS) names.add(w.name);
-    names.add('Dwamptopia').add('Mount Halcyon').add('Skyloom').add('Windkite').add('Warden Hall');
+    names.add('World').add('Mount Halcyon').add('Skyloom').add('Windkite').add('Warden Hall');
     const list = [...names].filter((n) => n.length > 3).sort((a, b) => b.length - a.length).map((n) => esc(n).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
     nameRe = new RegExp('(?<![\\w&])(' + list.join('|') + ')(?!\\w)', 'g');
   }
@@ -1462,7 +1462,7 @@ function buildTitle() {
   const L = ui.L.title;
   L.innerHTML =
     '<div class="title-card">' +
-      '<div class="title-logo"><img class="aglit-mark" src="assets/aglit-wordmark.svg" alt="' + esc(GAME.title) + '"></div>' +
+      '<div class="title-logo">' + esc(GAME.title) + '</div>' +
       '<div class="title-sub">' + esc(GAME.subtitle) + '</div>' +
       '<div class="title-actions"><div class="title-btns"></div></div>' +
     '</div>' +
@@ -2337,7 +2337,7 @@ async function returnToDream() {
   }
   menu.returnTo = null;
   closeMenu();
-  emit('ui:dwamptopia');
+  emit('ui:world');
   return !G.sys.real;
 }
 const mapPct = (v) => (((v + C.WORLD_HALF) / C.WORLD_SIZE) * 100).toFixed(2);

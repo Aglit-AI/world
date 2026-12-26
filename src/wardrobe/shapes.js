@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica — wardrobe/shapes.js
+// World — wardrobe/shapes.js
 // New cuts for a look (SHAPES in look.js): hairstyles, coats, sleeves, skirts, trousers, boots, capes and collars, sewn in code for
 // the body that wears them, with the same tools as the heroes' own costumes (anime/garments.js, anime/costumes.js). All our own designs.
 //   A new piece goes OVER the outfit the hero comes with. The only things that make room are loose parts of the same kind (a skirt

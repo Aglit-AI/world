@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: earth/quillrise/parts.js — what everything on Quillrise is made of: pale stone, old copper, warm brass, wood that mends it, leaves
+// World: earth/quillrise/parts.js — what everything on Quillrise is made of: pale stone, old copper, warm brass, wood that mends it, leaves
 // that hold it, and paper lamps. kit(group) gives the builders; all lengths in metres, y = 0 is the level ground of the place.
 // =============================================================================
 import * as THREE from 'three';

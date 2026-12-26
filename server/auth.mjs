@@ -1,4 +1,4 @@
-// Aglitica server — auth.mjs
+// World server — auth.mjs
 // The game's own side of signing in. The Aglit login service proves who somebody is; this file only ever holds a one-time
 // code, an opaque player id and, outside Dev, the check that lets the server ask again whether the account is still good.
 //
@@ -252,7 +252,7 @@ export function attachAuth(server, { origin, store, ipOf, guestOf, login, localI
       // somebody coming back from the login page sees words and a way on, not data
       const page = callback && code >= 400 && /\btext\/html\b/.test(req.headers.accept || '');
       res.writeHead(code, { 'Content-Type': (page ? 'text/html' : 'application/json') + '; charset=utf-8' });
-      res.end(page ? '<!doctype html><html lang="en"><meta name="viewport" content="width=device-width"><title>Dwamptopia</title><h1>You are not signed in</h1><p>' +
+      res.end(page ? '<!doctype html><html lang="en"><meta name="viewport" content="width=device-width"><title>World</title><h1>You are not signed in</h1><p>' +
         (code === 503 ? 'Signing in is not working right now. Try again in a moment.' : code === 429 ? 'Too many tries. Wait a minute, then try again.' : 'This sign-in ran out, was already used or is not allowed. Please start again.') +
         '</p><p><a href="/">Back to the game</a></p></html>' : JSON.stringify(body));
     };

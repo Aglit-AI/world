@@ -1,4 +1,4 @@
-// Aglit World server — csp.mjs
+// World server — csp.mjs
 // The content policy for the game page. Scripts only from this address; each inline <script> in index.html (the import map and
 // the boot watchdog) is allowed by its own sha256, worked out from the file when the server starts, so editing one never
 // silently switches the policy off: the changed script is simply blocked and the watchdog's absence shows at once.

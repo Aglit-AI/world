@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World — creator/look.js
+// World — creator/look.js
 // The dress of the own world's windows: dark, square panels, thin bars, few words (CONTRACT.md, interface look). Small helpers; all text goes in as text.
 // =============================================================================
 const CSS = `

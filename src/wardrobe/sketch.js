@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica — wardrobe/sketch.js
+// World — wardrobe/sketch.js
 // Lucas draws something new: asks the server's designer (server/design/door.mjs), waits for it wherever the player goes, and paints the page of
 // his sketchbook meanwhile. What comes back is one packed design; it is checked again here (design.js) and is only ever numbers for our tailor.
 //   live()                       is there a designer (asked at the start and when the wardrobe opens: refresh())

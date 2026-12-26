@@ -1,4 +1,4 @@
-// Aglitica server — spearcheck.mjs:  node server/spearcheck.mjs [port]
+// World server — spearcheck.mjs:  node server/spearcheck.mjs [port]
 // A spear against a real server (SPEARS.md): what the others are told of a throw and a call back, how far each reaches and how hard it
 // may hit. Two scripted players and a practice foe. A few seconds.
 import http from 'node:http';

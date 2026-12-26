@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: anime/folk/builds.js
+// World: anime/folk/builds.js
 // Shared by everybody in anime/folk/: other body shapes, small emblems for the cloth, and things more than one person carries.
 // =============================================================================
 import * as THREE from 'three';

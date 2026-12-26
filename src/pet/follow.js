@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: pet/follow.js
+// World: pet/follow.js
 // makeCompanion(look, host): a slime that keeps somebody company. host() -> { x, y, z, yaw, vx, vz, air, still, fight, slot? }: the hero of this
 // game, or a friend's figure. It has no body in the rules of the game: nothing can hit it, it blocks nobody and it does no damage.
 // =============================================================================

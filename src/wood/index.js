@@ -109,7 +109,7 @@ function close(i) { const h = hurt.get(i); if (!h) return; h.cut.done(); if (h.f
 
 // ---- the referee's word ---------------------------------------------------------------------------------------------------------------------
 const NO = {
-  kept: 'Village trees are protected. Chop a tree outside Dwamptopia for wood.', young: 'Still growing. Give it a few minutes.', grove: 'This grove is thin already. Let it grow back and try another.',
+  kept: 'Village trees are protected. Chop a tree outside World for wood.', young: 'Still growing. Give it a few minutes.', grove: 'This grove is thin already. Let it grow back and try another.',
   theirs: 'Whoever felled the tree picks up first. A moment.', far: 'Too far away.', ground: 'Nothing would grow here.', close: 'Too close to another tree.', many: 'Five of your trees are growing already.', full: 'Enough trees are planted for now.',
 };
 let noT = 0;

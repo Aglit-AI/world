@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: sounds/wood.js
+// World: sounds/wood.js
 // Felling a tree, made in code: the blade biting, the trunk giving way, leaves rushing, the landing, a log set down.
 //   import { wood } from '../sounds/wood.js';
 //   wood('wood_chop', { x, z, vol, pitch });      everything but the name is optional; without x and z it sounds at the hero

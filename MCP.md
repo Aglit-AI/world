@@ -1,4 +1,4 @@
-# MCP.md: the Aglit World connector
+# MCP.md: the World connector
 
 Status: design, 2026-12-22. Nothing here is built. It lets an assistant (Claude, or any other MCP client) work on the signed-in player's own world:
 shape land, build, design objects, write music, set the mood, and bring in an avatar. HOME.md owns the homestead's data and rules; this file adds to

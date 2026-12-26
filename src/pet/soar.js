@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: pet/soar.js
+// World: pet/soar.js
 // Slimes that are with a hero who glides, climbs or falls from high up fly along: beside the hero and a little behind, several in a loose V.
 //   soar(b, slot, n, look, dt)   for anything with x, y, z, yaw: moves b while its hero is in the air and until it stands again; true so long.
 //                                slot: the seat of the hero in the shared world (-1 or the player's own seat: the hero of this game).

@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World — home/house.js
+// World — home/house.js
 // Houses on Lamplea: built from the village kit in 2 m bays, walked into through open doorways, and opened towards the camera while
 // somebody is inside. The plot holds the record; this file only draws it, blocks the walls and offers the house tools.
 // =============================================================================

@@ -101,7 +101,7 @@ export const SECRETS = [
 
   // ---- Merrow's letters, read in any order; all eight together tell the story ----
   { id: 'sl_1', kind: 'letter', page: 1, x: 175, z: 215,
-    text: 'Tilde, the waydwamps are dimming again and nobody in Dwamptopia will say why. I am going out to look. Keep the kettle warm. Merrow.' },
+    text: 'Tilde, the waydwamps are dimming again and nobody in World will say why. I am going out to look. Keep the kettle warm. Merrow.' },
   { id: 'sl_2', kind: 'letter', page: 2, x: -290, z: 10,
     text: 'Tilde, I found stones up here that hum when the wind drops. They hum the same note as the dwamps used to. That cannot be chance. M.' },
   { id: 'sl_3', kind: 'letter', page: 3, x: -475, z: -235,

@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: mikelex/figure.js
+// World: mikelex/figure.js
 // How Mikelex moves. The same calls as every other figure (player.js buildHumanoid): update(dt), setAnim(name, opts), setFace(mood), headPos(out).
 // The belly is a spring. The lid lies loose on the head: when the head drops, the lid stays in the air for a moment and lands with a hop.
 // habit('fold') is what makes Mikelex Mikelex: flat as a box, a peek from under the lid, and up again.

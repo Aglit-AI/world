@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica — quality/index.js
+// World — quality/index.js
 // Keeps the game light on whatever it runs on. "Graphics quality" in Settings is the most the game will use; from there this file steps
 // down while frames come late, and carefully back up when there is room again. Step 0 is the full picture, unchanged.
 // It also draws less often while the player is in another window (the world itself keeps running for everybody else in the room), and

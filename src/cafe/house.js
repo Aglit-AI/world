@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: cafe/house.js
+// World: cafe/house.js
 // Seb's Cafe as one sees it: a small plaster house whose whole front folds away, under a plum and cream awning. Inside a counter with a brass
 // machine that has bicycle parts for handles, cakes in a glass case, a wall of jars and cups. village.js hands over its small builders and merges
 // it all. Where things stand comes from plan.js. The panes of the case, steam, signs and prices that change are index.js.

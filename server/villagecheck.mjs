@@ -1,4 +1,4 @@
-// Aglit World server - villagecheck.mjs:  node server/villagecheck.mjs [port]
+// World server - villagecheck.mjs:  node server/villagecheck.mjs [port]
 // Player villages (server/village.mjs) against a real server with a real store in a temporary folder: founding with a checked name on
 // free land only, everyone may give and names show who helped, projects finish together, the founder decides who places and changes,
 // limits per player, per hour and per world, gifts once a day, raids that hurt but never destroy, everything still there after the
@@ -85,7 +85,7 @@ try {
   a.put(A.x, A.z);
   check('a bad name founds nothing', (await a.ask({ a: 'found', ...A, n: 'www.home.com' })).a === 'no');
   check('nobody founds from far away', (await b.ask({ a: 'found', ...A, n: 'Farfield' })).a === 'no');
-  a.put(-20, 300); check('not in the start village', /Dwamptopia/.test((await a.ask({ a: 'found', x: -20, z: 300, n: 'Amberfold' })).m)); a.put(A.x, A.z);
+  a.put(-20, 300); check('not in the start village', /World/.test((await a.ask({ a: 'found', x: -20, z: 300, n: 'Amberfold' })).m)); a.put(A.x, A.z);
   d.put(A.x, A.z); check('without a journey on the server: a reason, and the game may try again', (await d.ask({ a: 'found', ...A, n: 'Amberfold' })).who === 1);
   const made = await a.ask({ a: 'found', ...A, n: 'Amberfold' }), i = made.v && made.v.i;
   check('a banner stands', made.a === 'one' && made.v.n === 'Amberfold' && made.v.me === 1);

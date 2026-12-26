@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World - anime/line/check.js
+// World - anime/line/check.js
 // The quiet self-check: whoever is near and has had nothing to show for ten seconds is named in the log with the reason, and made again.
 // =============================================================================
 import { G } from '../../core.js';

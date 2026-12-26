@@ -1,6 +1,6 @@
-// Aglitica: tools/map-default.mjs — make a shaped land the one every new world starts from (BUILD.md).
-//   node tools/map-default.mjs <aglitica-land.json>            check the file and say what is in it
-//   node tools/map-default.mjs <aglitica-land.json> --write    also make it the default (the old one is kept as default-map.prev.json)
+// World: tools/map-default.mjs — make a shaped land the one every new world starts from (BUILD.md).
+//   node tools/map-default.mjs <world-land.json>            check the file and say what is in it
+//   node tools/map-default.mjs <world-land.json> --write    also make it the default (the old one is kept as default-map.prev.json)
 //   node tools/map-default.mjs --restore                       bring the previous default back
 // The file comes from More > Export as a file in the game. It is read as data only: size, kind, version, every height, surface and
 // thing are checked against the same limits as the live game (src/build/map.js), and what is written is the checked copy.

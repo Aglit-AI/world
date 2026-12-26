@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World — home/plot.js
+// World — home/plot.js
 // Lamplea as plain data: shaped heights, water, paint, wild growth, houses and objects, with validation, undo and packing.
 // Authoritative and pure: no three.js, no DOM, no G, no random numbers. A server can replay the same operations (HOME.md section 9).
 // Every change goes through apply(op); water levels, pond beds and falls are always derived, never stored.

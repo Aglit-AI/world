@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: earth/lands.js — the lands of the wide world, as plain data. No three.js, no DOM: browser and server read the same file.
+// World: earth/lands.js — the lands of the wide world, as plain data. No three.js, no DOM: browser and server read the same file.
 // Metres in the game's own coordinates (+x east, +z south; the first island, Lumenreach, keeps -600..600 exactly as it was).
 //   LANDS   which coasts make a land, how far it drifted (dx, dz), its name, whether it is open to sail to yet
 //   OPEN    the part of the sea that is clear. Outside it stands the Hem Fog: closed lands stay hidden until they are good (WORLD.md)

@@ -4,7 +4,7 @@ import { mention } from './mention.js';
 import { controls as channelControls } from './editors.js';
 import { channelPicker, channel, channelHash, label as channelLabel } from './choice.js';
 // =============================================================================
-// Aglit World — net/panel.js
+// World — net/panel.js
 // Everything on screen for playing together: the room card, name tags, chat, gestures, pointers. Names and chat come from other people:
 // they are only ever written with textContent.
 // =============================================================================

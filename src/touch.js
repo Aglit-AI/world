@@ -1,5 +1,5 @@
 /* =============================================================================
-   Aglitica — touch.js  ·  thumb controls for phones and tablets (team Mobile)
+   World — touch.js  ·  thumb controls for phones and tablets (team Mobile)
    A movement stick under the left thumb, looking by dragging anywhere on the
    right, and a cluster of square thumb buttons under the right thumb.
    Every control feeds the same virtual input as before (G.sys.input), so the

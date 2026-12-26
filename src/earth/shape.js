@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: earth/shape.js — the ground of the wide world as one function, the same in every browser and on the server.
+// World: earth/shape.js — the ground of the wide world as one function, the same in every browser and on the server.
 // Pure JS: no three.js, no DOM. core.js asks it for everything outside the first island's square (TERRAIN.far).
 //   coast   the outlines (outlines.js) drift, then shatter: every cell of a jittered grid is one shard, turned and pushed a little,
 //           with a channel of sea around it

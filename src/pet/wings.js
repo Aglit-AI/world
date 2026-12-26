@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: pet/wings.js
+// World: pet/wings.js
 // The great wings of a slime that flies with its hero (soar.js says when and where). All wings of all slimes are ONE instanced mesh, its ink
 // line and a plainer one for far away: the shape is made once, the colours and the pose of each pair are a few numbers per pair, and the
 // graphics chip bends the feathers. So a new look costs nothing and nothing is built while playing.

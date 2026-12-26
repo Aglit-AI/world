@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: vik/menu.js
+// World: vik/menu.js
 // What Vik cooks himself, and what The Open Secret sells. Plain data: src/data.js puts the dishes among the items, so that saves, trades
 // and the server know them; who.js gives the stock to his shop. Pella's shelf in the village stays hers.
 // =============================================================================

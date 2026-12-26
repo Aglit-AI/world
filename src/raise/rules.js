@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: raise/rules.js
+// World: raise/rules.js
 // Walls, floors, ramps and roofs that snap to a grid (RAISE.md): what a piece is, what it costs and where one may stand. Plain data and
 // sums for the game and the server (server/raise.mjs), so both always give the same answer. No three.js, no DOM.
 //

@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: shapes/index.js — being a creature instead of a hero, alone and in a shared world (SHAPES.md).
+// World: shapes/index.js — being a creature instead of a hero, alone and in a shared world (SHAPES.md).
 //   get()                the choice kept with the journey: null (the hero), or { s: id, k?: slime look }
 //   The title screen chooses the form once per session. Networking mirrors that choice.
 // The hero stays what they are underneath: same body in the world, same speed, attacks and numbers. The creature is drawn in

@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: healer/index.js
+// World: healer/index.js
 // Jichen in the game: their entry among the villagers, what they say, and "Heal us": everybody of the party full, up again and free of
 // harmful effects. Alone the game keeps the rules of who.js itself; in a shared world the server decides (server/healer.mjs) and this
 // file only asks and shows. Nothing typed into "Say something" can heal: the button is the only way. JICHEN.md describes it.

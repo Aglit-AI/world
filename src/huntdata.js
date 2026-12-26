@@ -675,7 +675,7 @@ export const BEASTS = {
     },
     book: { silhouette: 'Something is standing where the stars are missing.', habitat: 'In a circle about the Hollow Crown: shadow, pine, snow and ash.',
       manner: 'Watches first. Always. Whatever it was before, it had manners.', tip: 'Read the coat, not the beast. It resists the weather it wears, and hates what that weather hates. It moves on when hurt; pack four kinds of trouble.',
-      story: 'When the sky fell there was a hole left over. Holes want to be somewhere, and this one was near a deer. That is all anyone knows; the rest is Captain Verrow, who has gone up there every autumn for nine years and come home without a scratch or a word. This year she wrote it on the slate in her own hand and went and stood by the window. Quell it, and for one night the ring in its antlers shows not the Hollow, but the sky that used to be there. People come out into the street in Dwamptopia to look up. Then it walks away through the snow, and the prints stay lit until morning.' },
+      story: 'When the sky fell there was a hole left over. Holes want to be somewhere, and this one was near a deer. That is all anyone knows; the rest is Captain Verrow, who has gone up there every autumn for nine years and come home without a scratch or a word. This year she wrote it on the slate in her own hand and went and stood by the window. Quell it, and for one night the ring in its antlers shows not the Hollow, but the sky that used to be there. People come out into the street in World to look up. Then it walks away through the snow, and the prints stay lit until morning.' },
   },
 };
 
@@ -1102,7 +1102,7 @@ export const HUNT_TEXT = {
   wick: (left) => left > 0 ? 'A Wick goes out. ' + left + (left === 1 ? ' is' : ' are') + ' left.' : 'The last Wick is burning', failWicks: 'The last Wick is out', failTime: 'The writ has burned down', failGone: 'You leave it for another day',
   quelled: (n) => n + ' is quelled', quelledSub: 'The gall is loose. Glean what it no longer needs.', wakes: 'It gets up, shakes itself, looks at you for a while, and goes home.', wakesApex: 'It bows. The stars in the ring are the old ones.',
   glean: 'Glean', gleanTail: 'Glean the tail', gather: 'Gather', read: 'Read', study: 'Study', rest: 'Rest at', light: 'Light', gall: 'A gall!',
-  goHome: 'Return to Dwamptopia', stay: 'Stay a while', result: { ok: 'Writ fulfilled', fail: 'Writ unfulfilled' }, best: 'Best time', newBest: 'New best time', size: { runt: 'Smallest yet', giant: 'Biggest yet', smallStamp: 'Runt', bigStamp: 'Giant' },
+  goHome: 'Return to World', stay: 'Stay a while', result: { ok: 'Writ fulfilled', fail: 'Writ unfulfilled' }, best: 'Best time', newBest: 'New best time', size: { runt: 'Smallest yet', giant: 'Biggest yet', smallStamp: 'Runt', bigStamp: 'Giant' },
   mark: (n) => n + ' earned', forged: (n) => n + ' forged', reforged: (a, b) => a + ' becomes ' + b, worn: (n) => n + ' fitted', cannot: { mode: 'Not now', combat: 'Not while something that size is watching', items: 'Not enough materials', glint: 'Not enough Glint', max: 'No more will fit', none: 'None left', trait: 'Not on this writ', supper: 'You have already eaten', locked: 'Not yet' },
   hud: { wicks: 'Wicks', time: 'Time', trail: 'Trailsense', temper: 'Temper', aim: 'Aim', brace: 'Brace', hone: 'Hone', use: 'Use', cycle: 'Next', aimAuto: 'Nearest part' },
   tips: [

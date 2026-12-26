@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: folk/paths.js
+// World: folk/paths.js
 // Ways through the village for people on foot: straight across when nothing is in the way, else along the lanes (VILLAGE.lanes).
 // route(ax, az, bx, bz) -> { p: [x, z, x, z …], len }. Pure numbers, so folk/check.mjs can use it without a browser.
 // =============================================================================

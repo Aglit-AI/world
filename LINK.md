@@ -4,7 +4,7 @@ A player can let an AI app on their own computer edit their own world, with no s
 
 ## The idea in one paragraph
 
-The player clicks **Connect The Creator** in the game and confirms. The tab opens a WebSocket to the game server and gets a private link back, shown once, with a command to copy (`claude mcp add --transport http aglitica <link>`). The player's AI app speaks MCP over HTTP to that link. The server checks each call against the tool schema, sends it down the WebSocket to that one tab, and returns the tab's short answer. In the tab, the same schema is checked again. The call is then turned into the game's own checked changes (`G.sys.homemade.run`, by `'creator'`), so every limit, refusal and undo step in `src/creator` and `src/home` still applies. The server keeps no world and writes nothing to disk.
+The player clicks **Connect The Creator** in the game and confirms. The tab opens a WebSocket to the game server and gets a private link back, shown once, with a command to copy (`claude mcp add --transport http world <link>`). The player's AI app speaks MCP over HTTP to that link. The server checks each call against the tool schema, sends it down the WebSocket to that one tab, and returns the tab's short answer. In the tab, the same schema is checked again. The call is then turned into the game's own checked changes (`G.sys.homemade.run`, by `'creator'`), so every limit, refusal and undo step in `src/creator` and `src/home` still applies. The server keeps no world and writes nothing to disk.
 
 ## Two ways in
 

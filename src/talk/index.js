@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World — talk/index.js
+// World — talk/index.js
 // Open conversations: every talk with somebody has a "Say something" button (mouse, E, the pad's top button, touch). It opens a text field, and
 // the answer comes from the game server (server/voice/), where the character's story lives. quests.js waits while active(); written dialogue
 // is untouched. Without live replies the player can still type. Matching questions have written replies (written.js).

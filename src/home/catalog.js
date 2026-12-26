@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World — home/catalog.js
+// World — home/catalog.js
 // What can stand on Lamplea (HOME.md sections 6 and 7): furnishings, house options and ready-made houses.
 // Pure data: no three, no DOM, no G. plot.js validates against it, a server may import it.
 // Numbers in `type` are saved in players' homes: append only, never reuse or renumber.

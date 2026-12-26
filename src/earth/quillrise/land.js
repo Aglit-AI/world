@@ -1,6 +1,6 @@
 import { HALLS, WALKS } from './halls.js';
 // =============================================================================
-// Aglitica: earth/quillrise/land.js — Quillrise, a land of learning on one long slope, ten thousand years on. Pure: no three.js, no DOM.
+// World: earth/quillrise/land.js — Quillrise, a land of learning on one long slope, ten thousand years on. Pure: no three.js, no DOM.
 // Written in the land's own metres: u runs east from the west shore, v runs south from the middle axis. ORIGIN puts it in the world.
 //   flat shore in the west, a slope with terraces, steep wooded hills in the east; a brook in two arms that meet among the tallest trees
 //   SPOTS   every place: where, how wide its level ground is and how high it lies

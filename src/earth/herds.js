@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: earth/herds.js — the animals of the far shores. They come when a player is near and leave when nobody looks (wildlife.bring).
+// World: earth/herds.js — the animals of the far shores. They come when a player is near and leave when nobody looks (wildlife.bring).
 // =============================================================================
 import { G, on } from '../core.js';
 import { TRAILS } from './lands.js';

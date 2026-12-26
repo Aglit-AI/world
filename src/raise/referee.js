@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: raise/referee.js
+// World: raise/referee.js
 // Who may put up, open, mend and break which piece (RAISE.md). Pure: no three.js, no DOM. The server keeps one per room
 // (server/raise.mjs); alone and at home the game keeps one of its own and talks to it in the same words.
 //   up    rs { a:'put', k, i, j, y, r, m, n, b? }   put a piece up (rules.js); n: my own number for it, b 1: my bag may pay when my stock is empty

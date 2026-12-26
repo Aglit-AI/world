@@ -13,7 +13,7 @@ function destinations() {
   const rows = [];
   const add = (id, name, place, group, area, radius = 28) => {
     const { x, z } = place;
-    const region = area || (Math.max(Math.abs(x), Math.abs(z)) < 600 ? 'Dwamptopia' : LANDS[landAt(x,z).id]?.name);
+    const region = area || (Math.max(Math.abs(x), Math.abs(z)) < 600 ? 'World' : LANDS[landAt(x,z).id]?.name);
     rows.push({ id, name, x, z, group, area: region || 'Outer lands', radius });
   };
   for (const b of Object.values(BOSSES)) {

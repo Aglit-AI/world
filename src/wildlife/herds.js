@@ -1,4 +1,4 @@
-// Aglitica: wildlife/herds.js
+// World: wildlife/herds.js
 // Which wild animals exist and where they are at a given second. Worked out from a fixed seed and the clock, so every player and
 // the server (server/wilds.mjs) get the same animals without sending them. Pure: core.js functions and data only, no three.js.
 // An animal's id is kind * 256 + herd * 16 + place in the herd.

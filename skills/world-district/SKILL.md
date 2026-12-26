@@ -1,6 +1,6 @@
 ---
 name: world-district
-description: Improve a real place in Aglitica World from images, mapped footprints, grade, architecture and local species. Use for campus, city, road, terrain, landmark, wildlife or Lucas report work and for extending the verified map highlights.
+description: Improve a real place in World from images, mapped footprints, grade, architecture and local species. Use for campus, city, road, terrain, landmark, wildlife or Lucas report work and for extending the verified map highlights.
 ---
 
 # Build one recognizable walk

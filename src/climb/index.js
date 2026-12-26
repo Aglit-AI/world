@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica — climb/index.js
+// World — climb/index.js
 // Walls, roofs and everything else that is built can be stood on and climbed over (CLIMB.md). world.js, home/ and build/ tell this module
 // what stands where; player.js hands it each frame before its own steps. P.climb = the hooks player.js calls, P.stepUp = how high feet step.
 // =============================================================================

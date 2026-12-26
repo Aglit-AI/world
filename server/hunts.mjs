@@ -1,5 +1,5 @@
 import { canParry } from '../src/arms.js';
-// Aglit World server - hunts.mjs
+// World server - hunts.mjs
 // Big-beast hunts with friends (HUNT.md). One hunter's page leads the beast: it decides its moves, and the others' pages follow it.
 // The taker of the writ leads first; when that page goes quiet, another hunter's takes over. This server keeps what must be fair:
 // the beast's health (it grows with every hunter who joins), its last stand, whom it goes after, who is in the party (four at most),

@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World — wardrobe/name.js (team Start / Wardrobe)
+// World — wardrobe/name.js (team Start / Wardrobe)
 // The name the player gave their first hero. Kept on that hero in the party (G.party.heroes[id].name), so it is saved with
 // the journey without a new save key; a hero without one is called by their own name, which is also what old saves get.
 // The same length limit and cleaning as playing together (net/protocol.js), plus a small word filter. Plain text only:

@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: earth/quillrise/bells.js — the seven bells of the Tall Hour and the horns of Echo Court, made in code. Every hour the bells play
+// World: earth/quillrise/bells.js — the seven bells of the Tall Hour and the horns of Echo Court, made in code. Every hour the bells play
 // our own five notes and the last one comes a little late: it is always almost time. By hand they play the same; the horns answer a call twice.
 // =============================================================================
 import { G } from '../../core.js';
