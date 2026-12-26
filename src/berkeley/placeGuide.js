@@ -63,10 +63,14 @@ export function districtHit({entry,area,name},hits,signal){
   }
 }
 
-export function parseRows(text,city,lang){
+// Dev JSON revalidates. Retain only the last successful destination per map module.
+let recent;
+export function parseRows(data,city,lang){
   const rows=new Map();
-  for(const line of text.split(/\r?\n/)){
-    const fields=line.split('|').map(s=>s.trim());
+  if(!Array.isArray(data))return rows;
+  for(const row of data){
+    if(!Array.isArray(row)||!row.every(v=>typeof v==='string'))continue;
+    const fields=row.map(s=>s.trim()==='='?'':s.trim());
     const [town,area,local,en,translation,url]=fields;
     if(fields.length!==6||key(town)!==key(city)||!area||!en||!/^https?:\/\/\S+$/.test(url))continue;
     const id=area==='*'?'*':key(area);
@@ -104,9 +108,15 @@ export async function describe(item,signal,show){
   const entry=cities.find(c=>matches([c.city,...c.aliases],city)&&guarded(c,item.loc));
   if(!entry?.language)return;
   const [id]=musicCities.get(entry.city.toLowerCase());
-  const response=await fetch(new URL('../../assets/atlas/'+id+'.'+entry.language+'.txt',import.meta.url),{signal});
-  if(!response.ok)return;
-  const rows=parseRows(await response.text(),entry.city,entry.language);
+  const url=new URL('../../assets/atlas/'+id+'.'+entry.language+'.json',import.meta.url);
+  let rows=recent?.url===url.href?recent.rows:null;
+  if(!rows){
+    const response=await fetch(url,{signal});
+    if(!response.ok||signal.aborted)return;
+    rows=parseRows(await response.json(),entry.city,entry.language);
+    if(signal.aborted||!rows.size)return;
+    recent={url:url.href,rows};
+  }
   const area=entry.areas.find(names=>matches(names,district));
   const detail=area&&rows.get(key(area[0]));
   const cityRow=rows.get('*');

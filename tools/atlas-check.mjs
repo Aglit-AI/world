@@ -10,7 +10,13 @@ assert.equal(suggestions('SF Mission Bay')[0].name,'Mission Bay, San Francisco')
 assert.equal(geography({}).summary,'');
 assert.equal(geography({city:'Paris',district:'Montmartre',state:'Île-de-France',countrycode:'FR'}).summary,
   'Located in Montmartre, Paris, Île-de-France, France.');
-const rows=readFileSync(new URL('../assets/atlas/5391959.es.txt',import.meta.url),'utf8');
+const rows=JSON.parse(readFileSync(new URL('../assets/atlas/5391959.es.json',import.meta.url),'utf8'));
+assert.ok(readFileSync(new URL('../src/berkeley/atlasNames.js',import.meta.url)).length<=30*1024);
+for(const missing of ['',' = ']){
+  const row=[...rows[0]];
+  row[2]=row[4]=missing;
+  assert.deepEqual(parseRows([row],'San Francisco','en').get('*'),{local:'',description:row[3]});
+}
 assert.equal(parseRows(rows,'San Francisco','es').size,4);
 assert.equal(parseRows(rows,'Other City','es').size,0);
 const hit=(city,coordinates,osm_value='suburb')=>({
@@ -28,9 +34,24 @@ try{
   const item=await resolveDistrict(mission,signal);
   assert.deepEqual(item.loc,[loc[1],loc[0]]);
   let text='';
+  const calls=[];
+  const stale=new AbortController();
+  globalThis.fetch=async url=>{
+    calls.push(url.pathname);
+    return {ok:true,json:async()=>{stale.abort();return rows}};
+  };
+  await describe({place:{city:'Paris',district:'Montmartre'},loc:[48.89,2.34]},signal,v=>text=v);
+  assert.match(text,/Montmartre, Paris/);
+  assert.equal(calls.length,0);
+  await describe(item,stale.signal,v=>text=v);
+  assert.match(text,/Located in/);
+  assert.doesNotMatch(text,/Balmy Alley/);
   await describe(item,signal,value=>text=value);
+  await describe(item,signal,value=>text=value);
+  assert.equal(calls.length,2,'discard late response and reuse successful city');
+  for(const path of calls)assert.ok(path.endsWith('/assets/atlas/5391959.es.json'));
   assert.match(text,/Balmy Alley/);
   assert.match(text,/Pacific Ocean/);
   await describe(item,AbortSignal.abort(),()=>assert.fail('stale update'));
 }finally{globalThis.fetch=original}
-console.log('Passed district aliases, namesakes, geographic fallback, guide rows, exact place selection, guard rejection and cancellation.');
+console.log('Passed map size, translation fallback, city-only fetch, cache reuse, mid-response abort, district aliases, namesakes, geographic fallback, guide rows, exact place selection, guard rejection and cancellation.');
