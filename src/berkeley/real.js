@@ -423,6 +423,7 @@ async function build(coordinates){
     remember();
     const [a,b]=toLocal();
     landing={x:a,z:b,street:!landmark&&!exact&&!entry&&!frame.home,floor:G.player.pos.y,rev:outer.revision,gen:roads.generation,until:performance.now()+20000};
+    api.musicTravel++;
     visits.announce(landmark||name,a,b,region);
     if(mall)void enterMall(mall,trip);
   }
@@ -875,5 +876,7 @@ async function build(coordinates){
   const api={loginView,hotSnapshot,bumps,treeImpact,get terrainRevision(){return outer.revision},marker,visitLucas,partyTrip:(lat,lon)=>go(lat,lon),surveyPoint,guidePlaces,visitorPosition,placeVisitor,arriveTogether,fishingWater,footHeight:(x,z)=>local(x,z)?(indoorFloor(x,z)??ground(x-origin.x,z-origin.z,true))+origin.y:undefined,
     get transit(){return transport.tag},get flight(){return api.aircraft.tag},
     locals,wildlife,catchCar:transport.catchCar,climate:climate(frame),aircraft:aircraft(root,frame,ground),altitude:0,horizon,respawn:()=>restoreSpot(lastSafe||savedPosition(G.world.lastVisit)),activate,deactivate,enter,remember,update,mini,map,get returnPoint(){return returnPoint}};
+  api.musicTravel=0;
+  api.musicDistrict=()=>visits.musicDistrict(...toLocal());
   return api;
 }

@@ -53,7 +53,7 @@ The World50 places are map metadata in `src/musicPlaces.js`. Each row contains a
 
 For each batch, verify the exact `<id>.m4a` filename, provenance and successful decode here before adding the ID to `installed` in that module. Keep incomplete pairs disabled. Playback uses the circle centre and radius, never the visit pin.
 
-The smallest matching circle wins, with manifest order breaking ties, then the original polygons. The mixer cancels pending requests on departure and keeps at most three regional entries. Combat music loads on demand. The title and default theme remain separate.
+Atlas pins are discovery metadata. Playback follows named map districts, with the six pilot outlines and broad district centres as geographic fallbacks. The same recording keeps its playhead. Changes on foot take four seconds, or ten for unscored countryside. Distant Travel switches immediately once playable. Soda, Cory, OpenAI and Anthropic add 150 metres to the exit radius. The three-entry media cache includes battle cues. Title and unscored areas have no default recording.
 
 The polygons in `src/musicRegions.js` are approximate. The player uses the character's Earth coordinates and waits 1.25 seconds at ordinary crossings. Jumps of roughly 500 metres or more switch the request immediately. Berkeley and unlisted places keep their existing routes.
 

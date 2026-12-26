@@ -823,8 +823,7 @@ function updateMusic(adt, now) {
 
   if (still || !(G.settings?.master > 0 && G.settings.music > 0)) { song(ac, musicIn, false, now); return; }
   computeWant();
-  // During exploration keep the recording, fall back to Woodland Serenity,
-  // or wait quietly. Only battle and victory cues may start a score deck.
+  // Only battle and victory cues may start a score deck.
   const recorded = song(ac, musicIn, want.song, now);
   const allowScore = want.combat || want.song === 'boss' || want.cue === 'victory';
   if (recorded || !allowScore) want.cue = 'silence';

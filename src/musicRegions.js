@@ -37,43 +37,78 @@ function separation(lat, lon, other) {
     Math.cos(lat * rad) * Math.cos(other.lat * rad) * Math.sin((lon - other.lon) * rad / 2) ** 2;
 }
 const threshold = metres => Math.sin(metres / (2 * earth)) ** 2;
-const jumpLimit = threshold(500);
+// The atlas pins are seeds for district scores, never walk-in triggers.
+// One shared campus score, with only these four explicit tech entrances.
+const tech = playablePlaces.filter(p => /^(Soda Hall|Cory Hall|OpenAI,|Anthropic,)/.test(p.place));
+const anchors = playablePlaces.filter(p => !tech.includes(p) &&
+  !/^(North Gate Hall|Doe Library|La Vals|UC Berkeley · (Evans|Stanley|Valley|Wellman)|Hoover Tower|SFMOMA|Pier 14|Ferry Building)/.test(p.place));
+const campus = {lat:37.87206,lon:-122.257832};
+const near = (point, centre, metres) => separation(point.lat,point.lon,centre) <= threshold(metres);
+const districtNames = [
+  [/^(mission|mission district|the mission)$/i, 'painted-sunlight',37.759,-122.415],
+  [/^(soma|south of market)$/i, 'tomorrows-garden',37.781,-122.4],
+  [/^(greenwich village|west village)$/i,'midnight-poetry',40.732,-74.002],
+  [/^(coyoac[aá]n|villa coyoac[aá]n)$/i,'courtyard-indigo',19.35,-99.162],
+];
 
-export function placeResolver(rows) {
-  const circles = rows.filter(p => p && valid(p.lat, p.lon) && typeof p.id === 'string' &&
-    /^[a-z0-9][a-z0-9_-]*$/.test(p.id) && Number.isFinite(p.radius) &&
-    p.radius > 0 && p.radius <= Math.PI * earth)
-    .sort((a,b) => a.radius - b.radius)
-    .map(p => ({...p, span: p.radius / (earth * rad), limit: threshold(p.radius)}));
-  return (lat, lon) => {
-    if (!valid(lat, lon)) return null;
-    for (const c of circles) {
-      if (Math.abs(lat - c.lat) <= c.span && separation(lat, lon, c) <= c.limit) return c.id;
-    }
-    return regions.find(([, polygon]) => inside(lat, lon, polygon))?.[0] ?? null;
-  };
+function score(point, district, holdingTech=false) {
+  if (tech.some(p => near(point,p,p.radius + (holdingTech ? 150 : 0)))) return 'copper-traces';
+  if (near(point,campus,495)) return 'quarter-past-blue';
+  const named = districtNames.find(([pattern,,lat,lon]) =>
+    pattern.test(district?.name) && near(point,{lat,lon},2400));
+  if (named) return named[1];
+  // A streamed place label has a fixed map coordinate. Classify that once
+  // instead of following the closest building as the player walks.
+  const centre = valid(district?.lat,district?.lon) ? district : point;
+  const pilot = regions.find(([,polygon]) => inside(centre.lat,centre.lon,polygon))?.[0];
+  if (pilot && pilot !== 'neon-fireflies') return pilot;
+  let best, limit = threshold(850);
+  for (const p of anchors) {
+    if (Math.abs(p.lat-centre.lat) > .01) continue;
+    const d = separation(centre.lat,centre.lon,p);
+    if (d < limit) { best = p.trackId; limit = d; }
+  }
+  return best || pilot || null;
 }
-export const regionAt = placeResolver(playablePlaces);
 
-// Require a stable crossing on foot. Travel can reset local x,z to the same
-// position, so detect jumps on the globe instead of in the local frame.
+export function regionAt(lat,lon,district) {
+  return valid(lat,lon) ? score({lat,lon},district) : null;
+}
+
 export function regionTracker(resolve = regionAt) {
-  let last, active = null, pending = null, since = 0;
-  function track(point, now) {
-    if (!valid(point?.lat, point?.lon)) {
-      last = null;
+  let last, travel, active = null, pending, since, committed, label, lastNamed, campusTech=false;
+  function track(point, now, district, trip) {
+    if (!valid(point?.lat,point?.lon)) {
+      pending = undefined;
       track.crossing = false;
-      return active = pending = null;
+      return active;
     }
-    const { lat, lon } = point;
-    const jump = last && separation(lat, lon, last) > jumpLimit;
-    last = { lat, lon };
-    const next = resolve(lat, lon);
-    // After cancelling a load, require stable re-entry even if the old
-    // selection is still audible. Otherwise edge jitter can restart it every tick.
-    if (next !== pending) { pending = next; since = now; track.crossing = true; }
-    if (jump || now - since >= 1.25) {
+    const jump = last && !near(point,last,500) && (trip === undefined || trip !== travel);
+    last = {lat:point.lat,lon:point.lon};
+    travel = trip;
+    const isTech = tech.some(p => near(point,p,p.radius + (campusTech && !jump ? 150 : 0)));
+    const name = district?.name?.trim().toLowerCase();
+    let next = resolve === regionAt ? score(point,district,campusTech && !jump) : resolve(point.lat,point.lon);
+    // Hold a named district across tile gaps. Bound the gap spatially so a
+    // real departure into unmapped countryside still fades to silence.
+    if (!jump && !isTech && !campusTech && active && committed) {
+      if (label && name === label && near(point,committed,3000)) {
+        next = active;
+        lastNamed = last;
+      }
+      if (!name && near(point,lastNamed || committed,900)) next = active;
+    }
+    const candidate = (next || '-') + ':' + isTech + ':' + (name || '');
+    if (pending !== candidate) { pending = candidate; since = now; }
+    track.crossing = next !== active;
+    if (jump || !committed || now-since >= (next ? 4 : 10)) {
+      if (!committed || jump || next !== active || isTech !== campusTech || name && name !== label) {
+        committed = last;
+        label = name;
+        lastNamed = name ? last : null;
+      }
       active = next;
+      campusTech = isTech;
       track.crossing = false;
     }
     return active;

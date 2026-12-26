@@ -33,9 +33,10 @@ export function arrivals(frame,roads,list,points,show){
       }
     }
   }
-  function districtAt(x,z,overhead){
+  function districtAt(x,z,overhead,music=false){
     let best;
     for(const a of areas){
+      if(music&&!['place','district','neighbourhood','neighborhood'].includes(a.type))continue;
       if(overhead&&a.type==='building')continue;
       if(x<a.l||x>a.r||z<a.t||z>a.b||best&&a.area>=best.area)continue;
       let inside=false;
@@ -47,7 +48,25 @@ export function arrivals(frame,roads,list,points,show){
     }
     return best;
   }
+  // Music reads only map place labels and named district outlines.
+  // Keep this separate from the transient nearest entrance and street toast.
+  const districts=[];
+  function musicDistrict(x,z){
+    if(version!==roads.nameVersion)rebuild();
+    const area=districtAt(x,z,true,true);
+    if(area)return {name:area.name,outline:true};
+    let best,range=1200;
+    for(const d of districts){
+      const distance=Math.hypot(x-d.x,z-d.z);
+      if(distance<range){range=distance;best=d}
+    }
+    if(best){
+      const [lat,lon]=frame.coords(best.x,best.z);
+      return {name:best.name,lat,lon};
+    }
+  }
   function rebuild(){
+    districts.length=0;
     version=roads.nameVersion;bins.clear();areas.length=0;lines.clear();
     if(frame.home){
       for(const b of list)if(b.name){
@@ -57,7 +76,8 @@ export function arrivals(frame,roads,list,points,show){
       }
       for(const [name,x,z] of points)add(name,x,z,12);
     }
-    for(const [name,x,z,major,type,,paths] of roads.names()){
+    for(const [name,x,z,major,type,,paths,kind] of roads.names()){
+      if(type==='place'&&!paths&&/^(neighbou?rhood|suburb|quarter|district|borough|city_district)$/.test(kind))districts.push({name,x,z});
       if(type==='skip')continue;
       if(paths){outline(name,paths,type);continue}
       const range=type==='place'?72:type==='waterfall'||type==='volcano'?80:major?50:22;
@@ -219,7 +239,7 @@ export function arrivals(frame,roads,list,points,show){
     serial++;request?.abort();request=null;waiting=false;
     pending=current=active=last=cached=null;
     cooldown=streetAfter=next=refreshAfter=0;recent.clear();
-    bins.clear();lines.clear();areas.length=0;version=frontVersion=-1;fronts=[];doors=[];
+    bins.clear();lines.clear();areas.length=0;districts.length=0;version=frontVersion=-1;fronts=[];doors=[];
   }
-  return {follow,announce,nearbyName,reset};
+  return {musicDistrict,follow,announce,nearbyName,reset};
 }

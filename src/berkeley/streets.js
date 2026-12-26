@@ -100,7 +100,7 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding){
       const title=tags.name||tags['name:en']||tags.name_int||tags.brand;
       if(title&&(layer==='poi'||layer==='place'||layer==='park'||layer==='mountain_peak')){
         const [x,z]=paths[0][0];
-        if(owns(x,z))names.push([title,x,z,layer!=='poi',layer]);
+        if(owns(x,z))names.push([title,x,z,layer!=='poi',layer,undefined,undefined,tags.class]);
       }
       return;
     }
@@ -157,7 +157,7 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding){
     if(tags.name&&['poi','place','transportation_name'].includes(layer)){
       const [x,z]=paths[0][Math.floor(paths[0].length/2)];
       const skip=layer==='transportation_name'||['bus','entrance','information','parking','bicycle_rental','toilets','bench','waste_basket'].includes(tags.class);
-      if(owns(x,z))names.push([tags.name,x,z,layer==='place'||/^(station|railway|hospital|university|college|airport|museum|park|stadium|library|town_hall|attraction|castle|school)$/.test(tags.class)||/^(station|hospital|university|museum|park|stadium|library|town_hall|attraction|castle)$/.test(tags.subclass),skip?'skip':layer==='poi'&&(/(_store|_shop)$/.test(tags.class)||/^(shop|bakery|restaurant|cafe|fast_food|bar|pub|supermarket|pharmacy|clothing|hairdresser|convenience|hotel|bank|ice_cream|dentist|books|florist|grocery|laundry|bicycle|optician|beauty)$/.test(tags.class)||['market','restaurant','cafe','clinic','bank','hotel'].includes(identity(tags)?.kind))?'shop':layer]);
+      if(owns(x,z))names.push([tags.name,x,z,layer==='place'||/^(station|railway|hospital|university|college|airport|museum|park|stadium|library|town_hall|attraction|castle|school)$/.test(tags.class)||/^(station|hospital|university|museum|park|stadium|library|town_hall|attraction|castle)$/.test(tags.subclass),skip?'skip':layer==='poi'&&(/(_store|_shop)$/.test(tags.class)||/^(shop|bakery|restaurant|cafe|fast_food|bar|pub|supermarket|pharmacy|clothing|hairdresser|convenience|hotel|bank|ice_cream|dentist|books|florist|grocery|laundry|bicycle|optician|beauty)$/.test(tags.class)||['market','restaurant','cafe','clinic','bank','hotel'].includes(identity(tags)?.kind))?'shop':layer,undefined,undefined,tags.class]);
     }
     if(type===3&&!preview){
       cover.add(layer,tags,paths);

@@ -1,36 +1,24 @@
 # Music
 
-The recorded songs of World. `src/song.js` chooses one by where the player is and whether a fight is on; `src/audio.js`
-tells it what is wanted. Songs load on demand. During exploration the player can keep a ready recording or fall back to
-Woodland Serenity. If neither is ready, exploration waits quietly. Combat, boss and victory cues retain their procedural score support.
+Only approved regional recordings and the paid fight and boss cues are routed.
+The title and unscored areas wait in silence. The Bell Mother uses the game's own instruments.
+The table records provenance. Archived files are kept intact and excluded from playback.
 
 | File | Title | Where it plays | Made with | Date |
 |---|---|---|---|---|
-| `woodland-serenity.m4a` | Woodland Serenity | Main theme: title screen, Sunmeadow Vale, The Hollow Crown, and any place whose own song is missing or still loading | the project's own song | before 2026-12 |
-| `home.m4a` | World Hearthside | Inside the village | Suno | 2026-12-22 |
-| `highlands.m4a` | World Pinecrown | Pinecrown Highlands | Suno | 2026-12-22 |
-| `marsh.m4a` | World Glimmerfen | Glimmerfen | Suno | 2026-12-22 |
-| `badlands.m4a` | World Cinderscar | Cinderscar | Suno | 2026-12-22 |
-| `peak.m4a` | World Halcyon Peak | Mount Halcyon | Suno | 2026-12-22 |
+| `woodland-serenity.m4a` | Woodland Serenity | Archived | the project's own song | before 2026-12 |
+| `home.m4a` | World Hearthside | Archived | Suno | 2026-12-22 |
+| `highlands.m4a` | World Pinecrown | Archived | Suno | 2026-12-22 |
+| `marsh.m4a` | World Glimmerfen | Archived | Suno | 2026-12-22 |
+| `badlands.m4a` | World Cinderscar | Archived | Suno | 2026-12-22 |
+| `peak.m4a` | World Halcyon Peak | Archived | Suno | 2026-12-22 |
 | `fight.m4a` | World Skirmish | Any fight outside a hunt or boss: fades in within about a second, stays about 3.5 s after the fight, then the place song continues where it stopped | Suno | 2026-12-22 |
 | `boss.m4a` | World Great Beast | Boss fights, and fights during a hunt | Suno | 2026-12-22 |
-| `bell-mother.m4a` | Die Glockenmutter | The fight against the Bell Mother, sung in German (`src/bossong.js`) | Suno, **free plan** | 2026-12-22 |
+| `bell-mother.m4a` | Die Glockenmutter | Archived | Suno, **free plan** | 2026-12-22 |
 
 Night uses the same recorded exploration music as daytime.
 
-## Songs being tried (not in this folder, not in Git)
-
-Two more songs were made on 2026-12-22 on Suno's **free** plan (model v6-mini), which gives no commercial rights. They are for
-testing on the maker's own computer only and must not be committed, released or shared. They sit in `tools/_songs/`, which Git
-ignores and releases leave out. To hear them in the game, open it on your own computer with `?songs=new` at the end of the address.
-
-| File in `tools/_songs/` | Title | Would replace | Length | Loudness |
-|---|---|---|---|---|
-| `fight.m4a` | Battle | `fight.m4a` | 2:45, 150 bpm, full strength from the first bar | −14.1 LUFS |
-| `boss.m4a` | Great Beast | `boss.m4a` | 2:47, about 135 bpm, full strength from the first bar | −14.1 LUFS |
-
-The prompts are numbers 1 to 3 in `next-songs.md`. If one is liked, make it again on the paid plan and put that recording here.
-`bell-mother.m4a` came from the same session; the project owner decided on 2026-12-23 to use it in the game as it is.
+The local trial switch was retired. Free-plan takes must remain outside playback.
 
 ## How the files were prepared
 
