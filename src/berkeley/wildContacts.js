@@ -1,11 +1,9 @@
 import * as T from 'three';
 import {G,C,emit} from '../core.js';
-import { t } from '../i18n.js';
 import { observeSpecies, speciesName } from '../fieldLabels.js';
 
 import {nativeSpecies} from './wildlifeModels.js';
 
-const toast=(text,kind='info')=>emit('toast',{text,kind});
 const canApproach=()=>G.player.state==='ground'&&!G.player.deck&&!G.player.seat;
 const inReach=(a,p)=>Math.abs(p.y-a.y)<1.65&&(p.x-a.x)**2+(p.z-a.z)**2<=(C.INTERACT_RANGE+.5)**2;
 
@@ -142,7 +140,6 @@ export function realWildlife(root,origin){
     a.held=true;a.until=G.time.playSec+240;
     clear();
     emit('wildlife:tamed',{id:a.k.id});
-    toast(t('pets.joined', '{name} joined your pets.', { name: speciesName(a.k.id, a.k.name) }), 'good');
     return true;
   }
 

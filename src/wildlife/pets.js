@@ -1,5 +1,6 @@
 import { ledge } from '../pet/follow.js';
 import { t } from '../i18n.js';
+import { speciesName } from '../fieldLabels.js';
 // Only the lead follower supplies a passive bonus. Each active pet has its own
 // lifetime on the wire, so reordering the journal cannot redirect an old hit.
 import { G, C, on, emit, grant, heightAt, waterDepthAt, activeHeroId } from '../core.js';
@@ -66,7 +67,15 @@ export function add(kind, baby) {
   p.list.push({ k:kind, nextEgg:Date.now()+90000, b:baby ? 1 : 0, n:cleanName(species(kind).name,'Pet'), rest, farm:false, hp:3 });
   const i=p.list.length-1;
   if (!rest) p.out=i;
-  else toast(t('pets.stored', '{name} is in storage. Summon it from Pets.', { name: p.list[i].n }));
+  // A new native companion gets one portrait, even when it goes straight to storage.
+  const animal = native(kind);
+  if (rest || animal) {
+    const name = animal ? speciesName(kind, animal.name) : p.list[i].n;
+    const text = rest ? t('pets.stored', '{name} is in storage. Summon it from Pets.', { name })
+      : t('pets.joined', '{name} joined your pets.', { name });
+    const record = animal && { id: kind, kind: animal.def.kind, name: animal.name };
+    emit('toast', { text, kind: rest ? 'info' : 'good', record });
+  }
   save(); return i;
 }
 export function call(i) {
