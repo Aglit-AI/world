@@ -138,7 +138,27 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
         <button class="btn gold atlas-travel" type="button">${msg('map.travel','Travel')}</button>
         <button class="atlas-cancel" type="button" aria-label="${msg('map.clear','Clear destination')}">×</button>
       </div>
-      <a class="atlas-credit" target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
+      <div class="atlas-credit">
+        <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
+        <details>
+          <summary>${msg('map.credits','Credits')}</summary>
+          <div class="atlas-sources" tabindex="0">
+            ${preview ? msg('map.credit','Address search by Photon') : `
+            <p><b>${msg('map.sources','Map data')}</b>
+              <a href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noopener">© Overture Maps Foundation</a> (<a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a>) ·
+              <a href="https://www.mlit.go.jp/plateau/" target="_blank" rel="noopener">MLIT PLATEAU</a> (modified) · Photon ·
+              <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>) ·
+              <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> · <a href="https://openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a></p>
+            <p><b>${msg('map.terrain','Terrain and imagery')}</b>
+              USGS 3DEP / The National Map · © IGN France <a href="https://www.data.gouv.fr/datasets/bd-ortho-r" target="_blank" rel="noopener">BD ORTHO</a> / <a href="https://www.data.gouv.fr/datasets/rge-alti-r" target="_blank" rel="noopener">RGE ALTI</a> (modified) ·
+              <a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">GSI Japan seamless aerial imagery</a> (modified) · <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Mapzen</a></p>
+            <p><b>${msg('map.conditions','Weather and transport')}</b>
+              Weather adapted from <a href="https://api.met.no/" target="_blank" rel="noopener">MET Norway</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>) · NWS · GTFS via MobilityData ·
+              <a href="https://mvgo.org/developers/" target="_blank" rel="noopener">MVgo</a> (<a href="https://opendatacommons.org/licenses/by/1-0/" target="_blank" rel="noopener">ODC-BY</a>) ·
+              Aircraft © <a href="https://www.adsb.lol/" target="_blank" rel="noopener">adsb.lol contributors</a> (<a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a>, delayed, landings inferred) · Signal timing simulated</p>`}
+          </div>
+        </details>
+      </div>
     </div>
     <div class="map-side">
       <form><input type="search" aria-label="${msg('map.address','Address or place')}" placeholder="${msg('map.searchWorld','Search worldwide')}" maxlength="180"><button type="submit" class="btn gold">${msg('map.search','Search')}</button></form>
@@ -159,14 +179,23 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
       <div class="atlas-status" role="status"></div>
       <div class="atlas-list scroll"></div>
       ${readCoverage&&!preview?'<details class="atlas-coverage"><summary>'+msg('map.coverage','Map coverage · {distance} m around you',{distance:180})+'</summary><div></div></details>':''}
-      <small><a href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noopener">© Overture Maps Foundation</a> · MLIT PLATEAU (modified) · Photon · <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> (CC BY 4.0) · OpenFreeMap · OpenMapTiles · USGS 3DEP / The National Map · © IGN France BD ORTHO / RGE ALTI (modified) · GSI Japan seamless aerial imagery (modified) · Mapzen · Weather adapted from <a href="https://api.met.no/" target="_blank" rel="noopener">MET Norway</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>) · NWS · GTFS via MobilityData · <a href="https://mvgo.org/developers/" target="_blank" rel="noopener">MVgo</a> (<a href="https://opendatacommons.org/licenses/by/1-0/" target="_blank" rel="noopener">ODC-BY</a>) · Aircraft © <a href="https://www.adsb.lol/" target="_blank" rel="noopener">adsb.lol contributors</a> (<a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a>, delayed, landings inferred) · Signal timing simulated</small>
     </div>
   </section>`;
   const $=s=>body.querySelector(s),view=$('.map-view'),tiles=$('.atlas-tiles'),pins=$('.atlas-pins'),status=$('.atlas-status'),list=$('.atlas-list'),input=$('input');
+  const credits=$('.atlas-credit details');
+  $('.atlas').addEventListener('pointerdown',e=>{
+    if(credits.open&&!credits.contains(e.target))credits.open=false;
+  });
+  credits.onkeydown=e=>{
+    if(e.key==='Escape'&&credits.open){
+      credits.open=false;
+      credits.querySelector('summary').focus();
+    }else if(e.key==='Escape')return;
+    e.stopPropagation();
+  };
   const coverage=$('.atlas-coverage');
   const stopCoverage=coverage&&coveragePanel(coverage,readCoverage);
   if(preview){
-    $('.map-side>small').textContent=t('map.credit','Address search by Photon');
     $('.atlas-nav button:last-child').setAttribute('aria-label',t('map.origin','Center on starting point'));
   }
   const me=project(...frame.coords(px,pz)),images=new Map();
@@ -589,6 +618,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     window.open(url,'_blank','noopener,noreferrer');
   };
   view.onwheel=e=>{
+    if(e.target.closest('.atlas-credit'))return;
     e.preventDefault();e.stopPropagation();
     const pixels=e.deltaY*(e.deltaMode?16:1);
     scale(Math.max(-1,Math.min(1,-pixels/(e.ctrlKey?55:300))),...relative(e));
@@ -600,7 +630,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     return {x:(x+u)/2,y:(y+v)/2,d:Math.max(1,Math.hypot(u-x,v-y))};
   }
   view.onpointerdown=e=>{
-    if(e.target.closest('.atlas-nav,.atlas-google,.atlas-trip,a'))return;
+    if(e.target.closest('.atlas-nav,.atlas-google,.atlas-trip,.atlas-credit,a'))return;
     view.setPointerCapture(e.pointerId);pointers.set(e.pointerId,relative(e));
     if(pointers.size===2){pinch=pair();drag=null;return}
     drag={x:e.clientX,y:e.clientY,cx,cy,pin:e.target.closest('button.atlas-pin')};

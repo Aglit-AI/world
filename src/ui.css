@@ -1318,7 +1318,7 @@ html { overscroll-behavior: none; }
 }
 /* Real World atlas */
 .atlas {flex:1;min-height:0}
-.atlas .map-view {background:#aecfb8;isolation:isolate}
+.atlas .map-view {background:#aecfb8;isolation:isolate;overflow:clip}
 .atlas-tiles,.atlas-pins {position:absolute;inset:0;pointer-events:none}
 .atlas-tiles {filter:saturate(.84) sepia(.18)}
 .atlas-tiles img {position:absolute;top:0;left:0;width:256px;height:256px;max-width:none}
@@ -1330,7 +1330,26 @@ html { overscroll-behavior: none; }
 .atlas-pin.chosen {background:#d85447;z-index:3;width:26px;height:26px}
 .atlas-nav {position:absolute;top:12px;left:12px;display:grid;gap:6px}
 .atlas-nav button {cursor:pointer;background:#fff7df;color:#34304d;border:2px solid;border-radius:12px;width:40px;height:40px;font:bold 24px system-ui}
-.atlas-credit {position:absolute;bottom:4px;right:6px;background:#fffdf4;color:#263456;font-size:12px;padding:4px 8px;border-radius:8px}
+/* Keep tile attribution visible, with the full credits above its disclosure. */
+.atlas-credit {position:absolute;inset:7px 8px 5px;z-index:6;pointer-events:none;display:flex;align-items:flex-end;justify-content:flex-end;
+  font:500 13px/1.2 var(--f-body);color:var(--world-ink);cursor:default}
+.atlas-credit>* {pointer-events:auto}
+.atlas-credit a {color:inherit;text-underline-offset:2px}
+.atlas-credit>a,.atlas-credit summary {display:flex;align-items:center;background:#fffdf4;min-height:28px;padding:0 9px}
+.atlas-credit>a {border-radius:10px 0 0 10px;text-align:center}
+.atlas-credit summary {border-radius:0 10px 10px 0;border-left:1px solid var(--world-line);cursor:pointer;list-style:none;font-weight:700;gap:6px}
+.atlas-credit summary::-webkit-details-marker {display:none}
+.atlas-credit summary::after {content:'';width:5px;height:5px;border:solid currentColor;border-width:2px 2px 0 0;transform:translateY(1px) rotate(-45deg)}
+.atlas-credit details[open] summary::after {transform:translateY(-1px) rotate(135deg)}
+.atlas-credit summary:hover,.atlas-credit details[open] summary {background:var(--world-gold)}
+.atlas-credit :focus-visible {outline:2px solid #107c88;outline-offset:-2px}
+.atlas-sources {position:absolute;right:0;bottom:34px;width:min(360px,100%);max-height:calc(100% - 34px);
+  overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:12px 15px;border-radius:14px;
+  border:1px solid var(--world-gold);box-shadow:0 4px 18px #192b4455;background:var(--world-surface);font-size:15px;line-height:1.35}
+.atlas-sources p {margin:0}
+.atlas-sources p+p {margin-top:9px;padding-top:8px;border-top:1px solid var(--world-line)}
+.atlas-sources b {display:block;margin-bottom:2px}
+.atlas-sources a {color:#225d63}
 .atlas .map-side {display:flex;flex-direction:column;gap:.55em;min-width:0}
 .atlas form {display:flex;gap:.3em}
 .atlas input {min-width:0;flex:1;font:16px system-ui;color:#282744;background:#fffaf0;border:1px solid #8c8166;border-radius:.7em;padding:.55em}
@@ -1346,7 +1365,7 @@ html { overscroll-behavior: none; }
 .atlas-pages button {font:500 25px system-ui;line-height:1;color:#116c73;padding:0}
 .atlas-pages button:disabled {opacity:.32;cursor:default}
 /* Destination controls stay on the map, independent of the scrolling results. */
-.atlas-trip {position:absolute;bottom:34px;left:50%;transform:translateX(-50%);z-index:5;
+.atlas-trip {position:absolute;bottom:38px;left:50%;transform:translateX(-50%);z-index:5;
   width:min(36em,calc(100% - 20px));display:flex;align-items:center;gap:10px;container:trip / inline-size;
   padding:10px 6px 12px 16px;border:2px solid var(--ink);border-radius:20px;
   background:var(--paper);box-shadow:0 4px 14px #231f3940;cursor:default}
@@ -1406,7 +1425,6 @@ html { overscroll-behavior: none; }
 .atlas-option::before {content:'◆';color:#107c88}
 .atlas-option small {margin-left:auto;white-space:nowrap}
 .atlas-option:hover,.atlas-option:focus {background:#fff7db}
-.atlas .map-side>small {font-size:.7em}
 @media(max-width:760px),(max-height:520px) {
   .mp-map .menu-body {display:flex;overflow:hidden;padding:.45em .65em .8em;touch-action:auto}
   .mp-map .menu-body>.map {min-height:0;height:auto;gap:.6em}
@@ -1416,7 +1434,6 @@ html { overscroll-behavior: none; }
   .atlas form {position:sticky;top:0;padding:3px 3px 8px;background:var(--paper);z-index:1}
   .mp-map .atlas-list {overflow:visible;min-height:0}
   .atlas-status {padding:.3em .3em 0}
-  .mp-map .atlas .map-side>small {display:block;font-size:11px}
   .atlas-trip {gap:6px;padding:8px 0 10px 12px}
   .atlas-trip .atlas-travel {padding:.42em .85em!important;min-width:94px}
   .mp-map .earth-go {top:54px}
@@ -1439,7 +1456,7 @@ html { overscroll-behavior: none; }
   .mp-map .earth-tabs {left:.5em;transform:none}
   .mp-map .earth-tabs,.mp-map .earth-go {max-width:calc(100% - 76px);left:.6em;transform:none}
   .mp-map .earth-zoom {gap:8px}
-  .atlas-trip {left:auto;right:8px;transform:none;max-width:calc(100% - 80px);bottom:27px}
+  .atlas-trip {left:auto;right:8px;transform:none;max-width:calc(100% - 80px);bottom:38px}
   .atlas form .btn {padding:.4em .55em!important}
 }
 .atlas-coverage {font-size:.86em; color:inherit; border-top:1px solid #a3906c55}
@@ -1448,7 +1465,6 @@ html { overscroll-behavior: none; }
 .atlas-coverage p {display:flex;justify-content:space-between;gap:.4em;margin:.38em 0 .05em}
 .atlas-coverage progress {display:block;width:100%;height:.36em;accent-color:#107c88}
 .atlas-coverage small {display:block;margin:.7em 0;line-height:1.4}
-.atlas .map-side>small a {color:inherit}
 
 /* Keep the field clear. The minimap, portrait and Pause still open all menus.
    Hide only permanent shortcuts, leaving contextual actions and cooldowns intact. */
