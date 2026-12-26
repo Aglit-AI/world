@@ -108,5 +108,7 @@ const installed = new Set([
   'bruin-matinee', 'under-the-arches', 'borrowed-starlight', 'wheel-marks',
   'market-umbrellas', 'silver-skyline', 'balcony-parade', 'velvet-staircase',
   'rowboats-at-noon', 'cut-paper-city', 'under-the-span', 'copper-horizon',
+  'charcoal-portrait', 'gilded-wings', 'paste-up', 'rooms-of-stone',
+  'laundry-above-the-steps', 'paint-and-wheels', 'courtyard-indigo', 'salt-on-the-strings',
 ]);
 export const playablePlaces = musicPlaces.filter(p => installed.has(p.trackId));

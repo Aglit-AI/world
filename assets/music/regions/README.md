@@ -35,6 +35,10 @@ Zones.json defines 85 circles for 50 recordings. The first 50 have visit pins. T
 
 Market Umbrellas through Copper Horizon are eight owner-supplied originals for private Dev. All eight M4As were copied unchanged and decoded in Dev before activation.
 
+## World50 · batch 5 of 7
+
+Charcoal Portrait through Salt on the Strings are eight owner-supplied originals for private Dev. All eight were copied unchanged and decoded before activation. Regional playback currently loops the full recording.
+
 ## Adding circular places
 
 The World50 places are map metadata in `src/musicPlaces.js`. Each row contains a potentially shared filename stem, title, place, latitude and longitude in degrees, radius in metres and a separate visit point. Search appends local matches without requesting audio. Only matching authored pedestrian viewpoints offer travel. Other results show a pin only.
