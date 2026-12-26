@@ -2,12 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Aglitica</title>
+<title>Aglit</title>
 <link rel="icon" type="image/png" href="assets/aglitica.png">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/aglitica.png">
-<meta name="claude:search" content="Aglitica is an original open-world action RPG that runs in the browser. You explore a hand-built island as a party of four switchable heroes, climbing, gliding and swimming, combining six elements into reactions, lighting Waydwamps, solving shrines and fighting bosses. It is drawn in a bright cel-shaded anime style with ink outlines and a paper-lantern interface. Genres: open-world, action RPG, elemental combat, exploration.">
+<meta name="claude:search" content="Aglit is an original open-world action RPG that runs in the browser. You explore a hand-built island as a party of four switchable heroes, climbing, gliding and swimming, combining six elements into reactions, lighting Waydwamps, solving shrines and fighting bosses. It is drawn in a bright cel-shaded anime style with ink outlines and a paper-lantern interface. Genres: open-world, action RPG, elemental combat, exploration.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#1e1a3a">
+<meta name="theme-color" content="#10223e">
+<link rel="preload" as="font" type="font/ttf" href="assets/fonts/Sora-Variable.ttf" crossorigin>
 <link rel="stylesheet" href="assets/fonts/fonts.css">
 <link rel="stylesheet" href="src/ui.css">
 <link rel="stylesheet" href="src/huntui.css">
@@ -30,17 +31,32 @@
 
 <!-- Static boot screen: visible before any script runs. ui.js fills the bar and removes it on 'boot:ready'. -->
 <div id="boot-screen" role="status" aria-live="polite">
-  <svg class="boot-stars" viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <polyline points="52,168 104,120 168,138 214,84 282,104 338,58" />
-    <circle cx="52" cy="168" r="3" /><circle cx="104" cy="120" r="4" /><circle cx="168" cy="138" r="3" />
-    <circle cx="214" cy="84" r="5" /><circle cx="282" cy="104" r="3" /><circle cx="338" cy="58" r="4" />
+  <svg class="campus-dawn" viewBox="0 0 1200 360" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <defs>
+      <g id="cypress"><path d="M-3 0v-20C-28-21-6-107 0-126 7-112 27-19 3-20V0Z"/></g>
+      <pattern id="windows" width="19" height="45" patternUnits="userSpaceOnUse"><path fill="#ffd799" opacity=".65" d="M3 6h6v16H3z"/></pattern>
+    </defs>
+    <circle cx="590" cy="202" r="59" fill="#ffe8b2" opacity=".25"/>
+    <circle cx="590" cy="202" r="50" fill="#fff0ba"/>
+    <path fill="#b47878" d="M0 83Q130 70 260 161T483 183L550 203Q672 166 759 189T1022 107L1200 87V360H0Z"/>
+    <path fill="#685875" d="M0 117Q219 228 381 202T627 229Q742 170 861 174T1200 107V360H0Z"/>
+    <g transform="translate(715 21)">
+      <path fill="#394566" d="M0 261L4 70H1V64H5V48L17 0 29 48V64H33V70H30L34 261Z"/>
+      <path fill="#ffca8a" d="M0 261L4 70H1V64H5V48L17 0 14 48V64H16V70H14L12 261Z"/>
+      <path stroke="#414866" stroke-width="2" d="M8 51v11m3-11v11"/>
+      <circle cx="22" cy="82" r="5" fill="#ffeab5"/><path stroke="#394566" d="M22 78V82L25 84"/>
+    </g>
+    <path fill="#283956" d="M0 260H383V226H460L493 207 527 226H589V260H797V206H943V250H1200V360H0Z"/>
+    <path fill="url(#windows)" d="M389 230H578V251H389ZM802 231H940V259H802Z"/>
+    <g fill="#162a45"><use href="#cypress" x="354" y="273"/><use href="#cypress" x="376" y="302"/><use href="#cypress" x="660" y="286"/><use href="#cypress" x="785" y="258"/>
+      <path d="M0 160Q333 182 508 257T844 224Q965 150 1200 133V360H0Z"/></g>
+    <path fill="#0e2039" d="M0 216Q265 180 480 272T890 250L1200 194V360H0Z"/>
   </svg>
   <div class="boot-card">
-    <div class="boot-lantern" aria-hidden="true"><i></i></div>
-    <div class="boot-title">Aglitica</div>
-
+    <div class="boot-title"><img class="aglit-mark" src="assets/aglit-wordmark.svg" alt="Aglit"></div>
+    <div class="boot-sub">The world as we know it</div>
     <div class="boot-bar"><div id="boot-bar-fill" class="boot-bar-fill"></div></div>
-    <div id="boot-label" class="boot-label">Trimming the wicks…</div>
+    <div id="boot-label" class="boot-label">Preparing the world…</div>
   </div>
 </div>
 

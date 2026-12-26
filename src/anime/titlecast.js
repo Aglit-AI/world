@@ -28,9 +28,34 @@ function placeOpening() {
   }
 }
 
+// Blend from the last portrait into the moving player camera. The player
+// controller still owns its orbit and collision targets throughout the pullback.
+let arrival;
+function pullBack(dt) {
+  const camera = G.three?.camera;
+  if (G.sys.loginView && G.sys.real?.loginView === G.sys.loginView && portraitPose && !still?.matches) {
+    arrival = { ...portraitPose, elapsed: 0 };
+  }
+  if (!arrival) return;
+  if (G.mode !== 'play' || !camera || !G.sys.real || camera.position.distanceTo(arrival.position) > 18) {
+    arrival = null;
+    return;
+  }
+  const t = Math.min(1, (arrival.elapsed += dt) / .85);
+  const remaining = 1 - t*t*(3-2*t);
+  camera.position.lerp(arrival.position, remaining);
+  camera.quaternion.slerp(arrival.rotation, remaining);
+  camera.fov += (arrival.fov - camera.fov) * remaining;
+  camera.updateProjectionMatrix();
+  if (t === 1) arrival = null;
+}
+let portraitPose;
+
 /** After the usual title camera: true while the cast is on screen. */
 export function update(dt) {
   if (G.mode !== 'title') {
+    pullBack(dt);
+    if (G.sys.loginView) { G.sys.loginView.hide(); G.sys.loginView = null; }
     opening.meet(dt);                                                                            // the slime and the Creator line, in the game
     titlepick.hide();
     if (on) { on = false; for (const m of CAST) if (m.h && G.player.model !== m.h.root) m.h.root.visible = false; }
@@ -40,6 +65,15 @@ export function update(dt) {
   if (!P || !P.loadHero || !camera) return false;
 
   const film = opening.active();                                                                 // the new-journey opening owns the camera
+  const campus = G.sys.loginCampus;
+  if (film) { campus?.hide(); G.sys.loginView = null; }
+  else if (campus) {
+    try { G.sys.loginView = campus.show() ? campus : null; }
+    catch (err) {
+      campus.hide(); G.sys.loginCampus = G.sys.loginView = null;
+      console.warn('[title] Campus scenery unavailable', err);
+    }
+  }
   if (!on || film !== filmed) {
     on = true; filmed = film;
     if (film) placeOpening();
@@ -59,22 +93,30 @@ export function update(dt) {
   if (film && opening.update(dt, CAST)) return true;
   // The camera looks over the valley. Frame the hero beside the controls on
   // landscape displays, and above the login controls on narrow screens.
-  const c = WORLD.overlook, fov = 42, half = Math.tan(fov * Math.PI / 360);
+  const c = G.sys.loginView || WORLD.overlook, fov = 42, half = Math.tan(fov * Math.PI / 360);
   const split = camera.aspect > 1.1 && (innerWidth >= 850 || innerHeight <= 600);
   const tall = Math.max(1.55, titlepick.previewHeight() || 1.8);
-  const dist = Math.max(tall / (2 * half * (split ? .70 : .43)), 2.2 / (2 * half * camera.aspect));
+  const portrait = titlepick.closeUp();
+  const fill = split ? .67 : .39;
+  const dist = Math.max(tall * (portrait ? .44 : 1) / (2 * half * fill), (portrait ? .65 : 1.3) / (2 * half * camera.aspect));
   const yaw = c.yaw + (still?.matches ? 0 : .035 * Math.sin(G.time.now * .16));
   const dx = Math.sin(yaw), dz = Math.cos(yaw);
-  const x = c.x + .42, z = c.z + .2, g = heightAt(x, z);
+  const x = c.x + .42, z = c.z + .2, g = c.y ?? heightAt(x, z);
   const side = split ? half * dist * camera.aspect * .39 : 0;
   const lx = x - dz * side, lz = z + dx * side;
-  const ly = g + tall * .5 + half * dist * (split ? .055 : -.24);
+  const ly = g + tall * (portrait ? .855 * titlepick.previewScale() : .53) + half * dist * (split ? 0 : -.50);
   const cx = lx + dx * dist, cz = lz + dz * dist;
-  const cy = Math.max(ly + dist * .065, heightAt(cx, cz) + .45);
+  const cy = Math.max(ly + dist * .065, (c.y ?? heightAt(cx, cz)) + .45);
   camera.position.set(cx, cy, cz); camera.lookAt(lx, ly, lz);
   if (Math.abs(camera.fov - fov) > 0.02) { camera.fov = fov; camera.updateProjectionMatrix(); }
   const l = Math.hypot(lx - cx, ly - cy, lz - cz) || 1, k = G.cam;
   k.x = cx; k.y = cy; k.z = cz; k.fx = (lx - cx) / l; k.fy = (ly - cy) / l; k.fz = (lz - cz) / l; k.fov = fov;
+  if (G.sys.loginView) {
+    portraitPose ??= {position:camera.position.clone(),rotation:camera.quaternion.clone()};
+    portraitPose.position.copy(camera.position);
+    portraitPose.rotation.copy(camera.quaternion);
+    portraitPose.fov = camera.fov;
+  }
   if (!film) titlepick.update(dt, CAST);
   return true;
 }

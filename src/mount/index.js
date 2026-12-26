@@ -15,6 +15,7 @@ import { cleanLook, sameLook, starterLook, DEFAULT_LOOK } from './look.js';
 import { buildMount } from './companion.js';
 import { mountLook } from './relay.js';
 import { buildCatHorse } from './model.js';
+import { cleanName } from '../pet/look.js';
 import { HEROES } from '../data.js';
 import { KIND } from '../shapes/kinds.js';
 import { pastureMounts } from './pasture.js';
@@ -57,15 +58,17 @@ function setupStable(){
   const active=resume?old.active:choice||cat;
   const shown=resume?old.shown===true:!!choice;
   const farm=Array.isArray(old?.farm)?[...new Set(old.farm.filter(id=>(valid(id)||id==='pet_slime'&&!choice)&&(!shown||id!==active)))]:[];
-  w.stable={choice,active,shown,farm};
+  w.stable={choice,active,shown,farm,names:old?.names || {}};
+  if (shown || w.pets?.list?.some(q=>q && !q.rest)) G.sys.pet.setLook({stay:true});
 }
 function stableInfo(){
   const {choice,active,shown,farm}=G.world.stable;
   const entries=[{id:cat,name:G.world.mount.name,type:'Cat Horse'},{id:buffalo,name:'Winged Buffalo',type:'Winged Buffalo'}];
   if(choice)entries.push({id:choice,name:KIND[choice]?.name||HEROES[choice]?.name||'Companion',type:'Companion'});
-  else if(G.sys.pet)entries.push({id:'pet_slime',name:G.sys.pet.getLook().name,type:'Slime'});
+  if(G.sys.pet)entries.push({id:'pet_slime',name:G.sys.pet.getLook().name,type:'Slime'});
   entries.push({id:bike,name:'Bicycle',type:'Bicycle'});
   for(const p of entries){
+    if(p.id!==cat&&p.id!=='pet_slime')p.name=cleanName(G.world.stable.names[p.id],p.name);
     p.shown=p.id==='pet_slime'?!G.sys.pet.getLook().stay:p.id===active&&shown;
     p.farm=!p.shown&&farm.includes(p.id);
     p.riding=p.id!=='pet_slime'&&p.shown&&s.riding;
@@ -74,6 +77,21 @@ function stableInfo(){
 }
 function remember(){
   emit('save:request',{});emit('pets:changed',{});
+}
+function rename(id,value){
+  const item=stableInfo().find(entry=>entry.id===id);
+  if(!item)return '';
+  const name=cleanName(value,item.name);
+  if(id==='pet_slime')G.sys.pet.setLook({name});
+  else if(id===cat)setLook({name});
+  else G.world.stable.names[id]=name;
+  remember();
+  return stableInfo().find(entry=>entry.id===id).name;
+}
+function restMount(){
+  if(!G.world?.stable?.shown)return;
+  if(s.riding)dismount();
+  G.world.stable.shown=false;s.coming=false;show(false);post.enabled=false;
 }
 function manage(id,action){
   if(!playing||!m||isOpen()||!stableInfo().some(p=>p.id===id))return false;
@@ -84,6 +102,8 @@ function manage(id,action){
   if(action==='ride'&&(G.combat.inCombat||G.player.seat||G.player.action||G.player.carryMul&&G.player.carryMul!==1)){
     say('Finish your current action before riding.');return false;
   }
+  if(bring && G.sys.pet.companion()?.s.held){say('Set your slime down first.');return false}
+  if(bring)emit('pet:select',{kind:id==='pet_slime'?'slime':'mount'});
   if(id==='pet_slime'){
     if(G.sys.pet.companion()?.s.held){say('Set your slime down first.');return false}
     G.sys.pet.setLook({stay:!bring});
@@ -139,6 +159,8 @@ export function call() {
   if (noRideHere()) { say('Your companion waits outside.'); return false; }
   if (G.player.carryMul && G.player.carryMul !== 1) { say('Put it down first.'); return false; }
   const stable=G.world.stable;
+  if(G.sys.pet.companion()?.s.held)return false;
+  emit('pet:select',{kind:'mount'});
   if(!stable.shown){stable.shown=true;stable.farm=stable.farm.filter(k=>k!==stable.active);remember()}
   const d = Math.hypot(s.x - p.pos.x, s.z - p.pos.z);
   if (s.shown && d < 3.2 && !s.swim) { mount(); return true; }
@@ -371,6 +393,7 @@ export function init(ctx) {
   on('hit', (h) => { if (s.riding && h && h.target === 'hero' && h.amount > 0 && !h.shield) dismount(true); });   // a shield keeps you up
   on('hero:down', () => { if (s.riding) dismount(true); });
   on('mode:changed',({mode})=>{if(mode==='title'||mode==='boot')pastureMounts(scene,[],0)});
-  G.sys.mount = { call, dismount, isRiding, isOpen, getLook, setLook, openStyler, restyle, riding, buildCatHorse, cleanLook, stableInfo, manage };
+  on('pet:select', ({kind})=>{if(kind!=='mount')restMount()});
+  G.sys.mount = { rename, call, dismount, isRiding, isOpen, getLook, setLook, openStyler, restyle, riding, buildCatHorse, cleanLook, stableInfo, manage };
   window.__mount = { ...G.sys.mount, mount: () => mount(), state: () => ({ ...s }), friends };
 }

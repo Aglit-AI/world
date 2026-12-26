@@ -363,7 +363,21 @@ function updateSkin(sk, dt, move01) {
   for (let i = 0; i < NB; i++) { const q = O.q[i]; N[i].quaternion.set(q.x * s, q.y, q.z * s, q.w); }
   const p0 = sk.wp[0]; N[0].position.set(p0.x * s, p0.y, p0.z * s);
   hands(sk, O, dt);
-  sk.group.rotation.copy(h.rig.rotation); sk.group.scale.copy(h.rig.scale);
+  sk.group.rotation.copy(h.rig.rotation); sk.group.scale.copy(h.rig.scale).multiplyScalar(sk.stature || 1);
+  const build = sk.build || 1;
+  sk.group.scale.x *= build;
+  sk.group.scale.z *= Math.sqrt(build);
+  // Counter-scale at the neck to preserve facial proportions.
+  const chest = sk.bones.chest, neck = sk.bones.neck;
+  if (chest && neck) {
+    sk.restChest ??= chest.scale.clone();
+    sk.restNeck ??= neck.scale.clone();
+    const depth = sk.chestSize || 1, width = Math.sqrt(depth);
+    chest.scale.copy(sk.restChest);
+    chest.scale.x *= width; chest.scale.z *= depth;
+    neck.scale.copy(sk.restNeck);
+    neck.scale.x /= width * build; neck.scale.z /= depth * Math.sqrt(build);
+  }
   h.handR.quaternion.copy(h.wtype === 'bow' ? QID : O.wr); h.handL.quaternion.copy(h.wtype === 'bow' ? O.wr : QID);
   sk.mounts.backMount.visible = h.wtype === 'sword' || (h.anim !== 'glide' && h.anim !== 'swim');   // a long bow or glaive on the back would pierce the Windkite
   sk.bodyMount.position.copy(h.body.position); sk.bodyMount.quaternion.copy(h.body.quaternion);

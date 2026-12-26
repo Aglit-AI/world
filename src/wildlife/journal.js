@@ -157,11 +157,15 @@ function el(t,text,cls){
 function companions(box){
   const mount=G.sys.mount;
   box.append(el('h3','Companions'));
-  box.append(el('p','One mount can follow you at a time. Send pets to your world to see them at the Lamp Lane farm in Dream Land.'));
+  box.append(el('p','Summoning a pet sends your current companion home. Send pets to your world to see them at the Lamp Lane farm in Dream Land.'));
   for(const p of mount?.stableInfo()||[]){
     const card=el('div','','wl-pet'+(p.shown?' on':'')),row=el('div'),slime=p.id==='pet_slime';
     const status=p.riding?'Riding':p.shown?'With you':p.farm?'At Lamp Lane':'Resting';
-    card.append(el('b',p.type),el('i',(p.name===p.type?'':p.name+' · ')+status));
+    const name=el('input');
+    name.value=p.name;name.maxLength=16;name.setAttribute('aria-label','Name of your '+p.type);
+    name.onchange=()=>{name.value=mount.rename(p.id,name.value)};
+    name.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')name.blur()};
+    card.append(name,el('i',p.type+' · '+status));
     if(!slime)card.append(el('small',p.id==='winged_buffalo'?'Jump to fly · Hold to rise · Tap again to land':p.id==='cat_horse'?'Gallops faster than flight · Soft landings':'Rideable companion'));
     const action=(label,cmd,cls)=>{
       const button=el('button',label,cls);
@@ -186,12 +190,10 @@ function petRow() {
   const box=el('section','','wl-mine'),L=pets.list();
   const real=!!G.sys.real,live=!!G.sys.net?.live;
   companions(box);
-  const active=L.filter(q=>!q.rest).length, atLimit=active>=pets.MAX_FOLLOWERS;
-  box.append(el('h3', 'Following '+active+' / '+pets.MAX_FOLLOWERS+' · Collection '+L.length+' / '+pets.MOST));
-  if(atLimit)box.append(el('p','New catches go to storage. Desummon a follower to bring another along.'));
+  box.append(el('h3', 'Collection '+L.length+' / '+pets.MOST));
   box.append(el('p', real
-    ? 'Approach an animal on foot and choose Feed. You can also set a trap from Inventory, then choose Tame before it escapes. Only the leader gives a bonus.'
-    : 'Your catches follow and fight together. Only the leader gives a bonus. Friends and enemies can hit them. At zero hearts a pet is lost permanently. Send it home for safety. Resting adult hens produce an egg every 3 minutes.'));
+    ? 'Approach an animal on foot and choose Feed. You can also set a trap from Inventory, then choose Tame before it escapes. Only your active pet gives a bonus.'
+    : 'Your active pet follows you and gives a bonus. Friends and enemies can hit them. At zero hearts a pet is lost permanently. Send it home for safety. Resting adult hens produce an egg every 3 minutes.'));
   let resting = 0;
   if (!L.length && !real) box.append(el('p', 'None yet. Walk up slowly to a wild animal with food it likes, and feed it until it trusts you.'));
   L.forEach((q, i) => {
@@ -199,7 +201,6 @@ function petRow() {
     name.value = q.n; name.maxLength = 16; name.setAttribute('aria-label', 'Name of your ' + pets.species(q.k).name);
     name.onchange = () => { name.value = pets.rename(i, name.value); }; name.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') name.blur(); };
     const go = el('button', on ? 'Desummon' : 'Summon'), free = el('button', 'Release', 'free'); go.type = free.type = 'button';
-    go.disabled = !on && atLimit;
     go.onclick = () => { if (on) pets.home(i); else pets.call(i); fill(); };
     free.onclick = () => { if (free.dataset.sure) { pets.release(i); fill(); } else { free.dataset.sure = 1; free.textContent = 'Confirm release?'; } };
     row.append(go);

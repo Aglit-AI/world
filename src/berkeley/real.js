@@ -28,7 +28,7 @@ import {pedestrianBumps} from './bumps.js';
 import { aircraft } from './aircraft.js';
 import { climate } from './climate.js';
 import * as T from 'three';
-import { G, TERRAIN, emit, on, wrapAngle } from '../core.js';
+import { G, TERRAIN, emit, on, wrapAngle, getBootSave } from '../core.js';
 import {artGuide} from './publicArt.js';
 import {interiorPilot} from './interiorPilot.js';
 import { createDistrict } from './district.js';
@@ -41,6 +41,12 @@ const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 let ready;
 export function prepare(start){
   return ready??=build(start).catch(err=>{ready=null;throw err});
+}
+export async function prepareLogin(start){
+  const saved = !start && savedPosition(getBootSave()?.world?.lastVisit);
+  const district = await prepare(start || (saved ? [saved.lat,saved.lon] : null));
+  district.loginView.locate(start);
+  return district;
 }
 async function build(coordinates){
   await preload();
@@ -443,6 +449,53 @@ async function build(coordinates){
     }
     sealArmed=true;
   }
+  // Reuse the district Play has prepared. The login camera needs scenery
+  // only, without changing saves, gameplay physics or starting live services.
+  const loginView = {
+    x: origin.x + gladeStart.x - .42, z: origin.z + gladeStart.z - .2,
+    yaw: gladeStart.yaw + Math.PI,
+    locate(start){
+      this.start = start;
+      this.owner = locationKey();
+      this.nextDraw = 0;
+      const saved = !start && savedPosition(getBootSave()?.world?.lastVisit);
+      const coords = start || (saved && [saved.lat,saved.lon]);
+      if (!frame.home && (!coords || distance(frame.position(...coords),[6000,6000]) > 1500)) {
+        frame.reset(); reset();
+      }
+      if (coords && frame.home && Math.hypot(...frame.position(...coords))>2500) {
+        frame.center(...coords,6000,6000); reset();
+      }
+      const [x,z] = coords ? frame.position(...coords) : [gladeStart.x,gladeStart.z];
+      this.x = origin.x + x - .42;
+      this.z = origin.z + z - .2;
+      this.yaw = (Number.isFinite(saved?.yaw) ? saved.yaw : gladeStart.yaw) + Math.PI;
+    },
+    show(){
+      if (G.sys.real) return false;
+      if (this.owner !== locationKey()) this.locate(this.start);
+      // The preview is stationary. Let streaming progress at a lower cadence
+      // without redoing district visibility and grass work on every animation frame.
+      const now = performance.now();
+      if (root.parent && now < this.nextDraw) return true;
+      this.nextDraw = now + 240;
+      if (!root.parent) G.three.scene.add(root);
+      root.visible = true;
+      const x=this.x+.42-origin.x,z=this.z+.2-origin.z;
+      if (!frame.home || Math.hypot(x,z)>500) {
+        outer.follow(x,z);roads.follow(x,z,outer.revision);reviewed.follow(x,z,true);
+      }
+      this.sky = sky(x,z);
+      this.y = origin.y + ground(x,z,true);
+      eye.position.set(x, this.y-origin.y+1.4, z);
+      eye.grassRadius = getLook()?.stats.grassRadius;
+      showGround(eye,true,0,x,z);
+      return true;
+    },
+    hide(){
+      if (!G.sys.real && root.parent) root.removeFromParent();
+    },
+  };
   function activate(){
     far=TERRAIN.far;base=G.sys.world;adventureWetness=G.env.wetness;G.env.wetness=0;
     G.sys.real=api;
@@ -819,7 +872,7 @@ async function build(coordinates){
     if(!frame.home){frame.reset();reset()}
     go(...frame.coords(-5.2,11.7),'Lucas · Campanile wall');
   }
-  const api={hotSnapshot,bumps,treeImpact,get terrainRevision(){return outer.revision},marker,visitLucas,partyTrip:(lat,lon)=>go(lat,lon),surveyPoint,guidePlaces,visitorPosition,placeVisitor,arriveTogether,fishingWater,footHeight:(x,z)=>local(x,z)?(indoorFloor(x,z)??ground(x-origin.x,z-origin.z,true))+origin.y:undefined,
+  const api={loginView,hotSnapshot,bumps,treeImpact,get terrainRevision(){return outer.revision},marker,visitLucas,partyTrip:(lat,lon)=>go(lat,lon),surveyPoint,guidePlaces,visitorPosition,placeVisitor,arriveTogether,fishingWater,footHeight:(x,z)=>local(x,z)?(indoorFloor(x,z)??ground(x-origin.x,z-origin.z,true))+origin.y:undefined,
     get transit(){return transport.tag},get flight(){return api.aircraft.tag},
     locals,wildlife,catchCar:transport.catchCar,climate:climate(frame),aircraft:aircraft(root,frame,ground),altitude:0,horizon,respawn:()=>restoreSpot(lastSafe||savedPosition(G.world.lastVisit)),activate,deactivate,enter,remember,update,mini,map,get returnPoint(){return returnPoint}};
   return api;

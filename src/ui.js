@@ -1462,10 +1462,7 @@ function buildTitle() {
   const L = ui.L.title;
   L.innerHTML =
     '<div class="title-card">' +
-      '<svg class="title-stars" viewBox="0 0 320 90" aria-hidden="true"><polyline points="8,70 58,38 112,52 160,14 214,40 262,22 312,48"/>' +
-        '<circle cx="8" cy="70" r="2.5"/><circle cx="58" cy="38" r="3.5"/><circle cx="112" cy="52" r="2.5"/><circle class="big" cx="160" cy="14" r="5"/>' +
-        '<circle cx="214" cy="40" r="2.5"/><circle cx="262" cy="22" r="3.5"/><circle cx="312" cy="48" r="2.5"/></svg>' +
-      '<div class="title-logo">' + esc(GAME.title) + '</div>' +
+      '<div class="title-logo"><img class="aglit-mark" src="assets/aglit-wordmark.svg" alt="' + esc(GAME.title) + '"></div>' +
       '<div class="title-sub">' + esc(GAME.subtitle) + '</div>' +
       '<div class="title-actions"><div class="title-btns"></div></div>' +
     '</div>' +
@@ -2477,7 +2474,7 @@ async function prepareDistrict(start) {
   const [district] = await Promise.all([import('./berkeley/real.js'), G.sys.sceneryReady]);
   // Imports can overlap boot, but an early Play tap should not build two scenes at once.
   if (compactGraphics) await G.sys.playReady;
-  return district.prepare(start);
+  return G.mode === 'title' ? district.prepareLogin(start) : district.prepare(start);
 }
 export function prepareOpeningWorld() {
   return prepareDistrict(worldResume ? [worldResume.lat,worldResume.lon] : openingSpot());
@@ -2500,26 +2497,20 @@ async function fullWorld(button, start, destination, recover = false) {
     let real;
     if (fromTitle) {
       G.sys.enteringWorld = true;
-      const cover = document.createElement('div');
-      cover.className = 'world-departure';
-      cover.setAttribute('role','status');
-      cover.innerHTML = '<img alt=""><div>Entering the World</div><span></span>';
-      cover.firstChild.src = new URL('../assets/aglitica.png',import.meta.url).href;
-      document.body.append(cover);
+      // Keep the live campus visible while Play finishes loading.
       let timeout;
       try {
-        // Let the transition paint before building the district.
-        await new Promise(resolve => setTimeout(resolve, 36));
         [real] = await Promise.race([
           Promise.all([prepareDistrict(start), G.sys.playReady]),
           new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('World entry timed out')),45000)})
         ]);
-        // The title portrait is cosmetic. Start play under the existing
-        // dissolve and let the rig queue finish dressing the moving hero.
-      } finally {
-        clearTimeout(timeout);
-        cover.classList.add('arrived');
-        setTimeout(()=>cover.remove(),400);
+      } finally { clearTimeout(timeout); }
+      if (G.sys.loginView === real.loginView && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const layer = ui.L.title;
+        layer.inert = true;
+        try {
+          await layer.animate([{opacity:1},{opacity:0}], {duration:225,easing:'ease-out'}).finished.catch(()=>{});
+        } finally { layer.inert = false; }
       }
     }
     if (!fromTitle) [real] = await Promise.all([prepareDistrict(start), G.sys.playReady]);
@@ -2877,7 +2868,8 @@ function bootRefs() {
   boot.fill = document.getElementById('boot-bar-fill');
   boot.label = document.getElementById('boot-label');
 }
-function hideBoot() {
+export function hideBoot() {
+  if (G.mode === 'title' && document.body.classList.contains('preparing-world')) return;
   bootRefs();
   if (boot.gone || !boot.el) { boot.gone = true; return; }
   boot.gone = true;

@@ -30,11 +30,13 @@ export const getLook = () => cleanLook(G.world && G.world.pet);
 /** Any input is cleaned first. save: false only shows it (the styler, while trying things out). */
 export function setLook(look, { save = true } = {}) {
   const l = cleanLook(look, getLook()); if (pet) { pet.setLook(l); if (post) post.label = l.name; }
-  if (save && G.world) { const was = G.world.pet; G.world.pet = l; if (!was || !sameLook(cleanLook(was), l)) { emit('pet:changed', { look: l }); emit('save:request', {}); } }
+  if (save && G.world) { const was = G.world.pet;
+    if (was?.stay && !l.stay) emit('pet:select',{kind:'slime'});
+    G.world.pet = l; if (!was || !sameLook(cleanLook(was), l)) { emit('pet:changed', { look: l }); emit('save:request', {}); } }
   return l;
 }
 export const isOpen = () => styler.isOpen();
-export function openStyler(opts = {}) { return !G.world?.companion && !!pet && playing && styler.open({ pet, getLook, setLook, hero }, opts); }
+export function openStyler(opts = {}) { return !!pet && playing && styler.open({ pet, getLook, setLook, hero }, opts); }
 
 /** Stroke it. For a moment afterwards the same button offers to change its look. */
 export function stroke() {
@@ -43,7 +45,7 @@ export function stroke() {
 function use() { if (offer > 0 && offer < 4.25) { offer = 0; post.prompt = liftWord(); return openStyler(); } if (offer > 0) return false; if (G.sys.carry && G.sys.carry.lift('pet')) { pet.mood('happy', 2.6); pet.wobble(0.8); return true; } return stroke(); }   // carry/: picks the slime up and strokes it when set down (TEAMS.md)
 const liftWord = () => (G.sys.carry ? 'Pick up' : 'Stroke');
 /** carry/ (TEAMS.md): the companion, to hold it. While pet.s.held is set this module leaves it to carry/. */
-export const companion = () => G.world?.companion ? null : pet;
+export const companion = () => pet;
 /** Only offered when nothing else is, and only to somebody who turns to the slime. */
 function offered() {
   if (!pet.fig.root.visible || G.mode !== 'play' || G.combat.inCombat || G.uiHold || _h.air || pet.s.moving) return false;
@@ -59,8 +61,11 @@ function start() {
 const near = (p, r) => !p || !Number.isFinite(p.x) || Math.hypot(p.x - pet.s.x, p.z - pet.s.z) < r;
 const seen = () => playing && !!pet && pet.fig.root.visible;
 export function init(ctx) {
-  scene = ctx.scene; wings.init(scene); friends.init({ scene, look: () => { const l = getLook(); if (G.world?.companion || l.stay) return null; delete l.name; delete l.stay; return l; } }); pet = makeCompanion(DEFAULT_LOOK, hero, { scene, mine: true }); pet.show(false); styler.init(ctx);
+  scene = ctx.scene; wings.init(scene); friends.init({ scene, look: () => { const l = getLook(); if (l.stay) return null; delete l.name; delete l.stay; return l; } }); pet = makeCompanion(DEFAULT_LOOK, hero, { scene, mine: true }); pet.show(false); styler.init(ctx);
   on('game:start', start);
+  on('pet:select', ({kind})=>{
+    if(kind!=='slime' && !getLook().stay) setLook({stay:true});
+  });
   on('mode:changed', ({ mode }) => { if (mode === 'title' || mode === 'boot') { playing = false; styler.close(); pet.show(false); soar.clear(); } });
   on('player:teleport', () => { if (playing) pet.s.born = false; still = 1; });
   const glad = (t, spin) => () => { if (!seen()) return; pet.mood('happy', t); pet.jump(3.8); pet.burst(5, pet.trail); if (spin) pet.s.spin = 1; };
@@ -70,14 +75,14 @@ export function init(ctx) {
   on('env:phase', (p) => { if (seen() && p && p.phase === 'night') { pet.mood('sleep', 1.4); pet.wobble(0.5); } });
 }
 /** Try things: be here now. */
-export function call() { if (!playing || !pet || G.world?.companion || getLook().stay) return false; pet.join(); return true; }
+export function call() { if (!playing || !pet || getLook().stay) return false; pet.join(); return true; }
 
 /** main.js, every frame after the hero has moved. The styler runs while the rest of the game stands still. */
 export function update(dt) {
   if (!pet || !playing) return; if (styler.isOpen()) return;
   if (G.mode !== 'play' && G.mode !== 'dialogue' && G.mode !== 'dead' && !(G.sys.net && G.sys.net.live)) return;
   const p = G.player, look = pet.look, v = Math.hypot(p.vel.x, p.vel.z); still = v > 0.4 || p.action ? 0 : still + dt; fightT = G.combat.inCombat ? 2.5 : fightT - dt; tick(dt); friends.update(dt);
-  if (G.world?.companion || look.stay) { if (pet.fig.root.visible) pet.show(false); post.enabled = false; return; }
+  if (look.stay) { if (pet.fig.root.visible) pet.show(false); post.enabled = false; return; }
   if (pet.s.held) { soar.rest(pet.s); post.enabled = false; return; }   // carry/ places and updates a held slime (TEAMS.md)
   if (!pet.fig.root.visible) { pet.show(true); pet.s.born = false; }
   pet.update(dt); pet.fig.glow(G.env.night || 0);
