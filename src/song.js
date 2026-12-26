@@ -150,7 +150,9 @@ export function song(ac, out, want, now) {
   if (BATTLE[key]) battleUntil = now + 3.5;
   const battle = BATTLE[key] ? key : explore && BATTLE[cur] && now < battleUntil ? cur : null;
   const target = battle || (explore && (real || G.sys.enteringWorld) && region ? 'regions/' + region : nature);
-  requestTrack(ac, out, enabled ? target : null);
+  // Avoid starting nature for a single frame while the arrival label resolves.
+  const hold = explore && !battle && locateRegion.loadingCity;
+  requestTrack(ac, out, enabled ? (hold ? cur : target) : null);
   const ready = enabled ? playableFile() : null;
   switchTo(ready, now);
   if (!key) hush(true);

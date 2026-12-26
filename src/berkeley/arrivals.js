@@ -54,7 +54,7 @@ export function arrivals(frame,roads,list,points,show){
   function musicDistrict(x,z){
     if(version!==roads.nameVersion)rebuild();
     const area=districtAt(x,z,true,true);
-    if(area)return {name:area.name,outline:true};
+    if(area)return {name:area.name,outline:true,kind:'district',city:cityAt(x,z)};
     let best,range=1200;
     for(const d of districts){
       const distance=Math.hypot(x-d.x,z-d.z);
@@ -62,7 +62,7 @@ export function arrivals(frame,roads,list,points,show){
     }
     if(best){
       const [lat,lon]=frame.coords(best.x,best.z);
-      return {name:best.name,lat,lon};
+      return {name:best.name,lat,lon,kind:'district',city:cityAt(x,z)};
     }
   }
   function rebuild(){

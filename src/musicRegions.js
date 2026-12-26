@@ -1,4 +1,5 @@
 import { playablePlaces } from './musicPlaces.js';
+import { musicCities } from './musicCities.js';
 
 // Approximate pilot footprints in game [latitude, longitude].
 const regions = [
@@ -114,8 +115,94 @@ const districtNames = [
   [/^(greenwich village|west village)$/i,'midnight-poetry',40.732,-74.002],
 ];
 
-function score(point, district, current=null) {
-  const name = district?.name?.trim().toLowerCase();
+// Only the streamed district channel supplies labels. Exact normalized matches
+// prevent a business, street or station containing a district name from scoring.
+const normalize = value => typeof value === 'string'
+  ? value.normalize('NFKC').trim().replace(/\s+/gu,' ').toLowerCase() : '';
+const labels = new Map();
+function registerLabels(track, names) {
+  for (const name of names) labels.set(normalize(name),track);
+}
+registerLabels('kite-thread',['Chinatown','China Town','唐人街','中華街','中华街','華埠','华埠','Barrio Chino','Quartier chinois','Bairro Chinês']);
+registerLabels('wheatpaste-waltz',['Arts District','The Arts District','Art District','Arts Quarter','Distrito de las Artes','Distrito del Arte','Quartier des Arts','藝術區','艺术区']);
+registerLabels('signal-bloom',['Technology Park','Tech Park','Science and Technology Park','Science Park','Technology District','Parque Tecnológico','Parc technologique','科技园','科技園','科技園區','科技园区']);
+
+// City aliases are indexed once. Coordinates disambiguate namesakes even if
+// the locality cache is stale. Only reviewed, installed stems belong here.
+const scoped = new Map();
+function scope(cities, names, lat, lon, radiusM, trackId) {
+  for (const city of cities) for (const name of names) {
+    const key = normalize(city)+'\0'+normalize(name);
+    if (!scoped.has(key)) scoped.set(key,[]);
+    scoped.get(key).push({lat,lon,radiusM,trackId});
+  }
+}
+// Reviewed district names. These approximate bounds guard against stale city labels.
+scope(['Dubai','دبي'],['Dubai Design District','حي دبي للتصميم','d3'],25.186,55.299,1100,'wheatpaste-waltz');
+scope(['Recife'],['Porto Digital'],-8.063,-34.873,950,'signal-bloom');
+scope(['London'],['Chinatown London'],51.512,-.131,650,'kite-thread');
+scope(['The Hague','Den Haag'],['Chinatown Den Haag'],52.075,4.315,650,'kite-thread');
+scope(['Munich','München'],['Kunstareal','Kunstareal München'],48.148,11.57,850,'wheatpaste-waltz');
+scope(['Yokohama','横浜市','横浜'],['横浜中華街','Yokohama Chūkagai','Yokohama Chinatown'],35.443,139.646,800,'kite-thread');
+scope(['Kobe','Kōbe','神戸市','神戸'],['南京町','Nankinmachi','Kobe Chinatown'],34.689,135.188,650,'kite-thread');
+scope(['Beijing','北京市','北京'],['798艺术区','798藝術區','798 Art District','Dashanzi Art District'],39.984,116.495,1300,'wheatpaste-waltz');
+
+const cityAliases = new Map(Object.entries({
+  '東京':'tokyo','東京都':'tokyo','京都市':'kyoto','大阪市':'osaka','서울':'seoul',
+  '北京市':'beijing','上海市':'shanghai','杭州市':'hangzhou','深圳市':'shenzhen',
+  '香港':'hong kong','臺北市':'taipei','台北市':'taipei','دبي':'dubai',
+  'münchen':'munich','roma':'rome','milano':'milan','wien':'vienna','praha':'prague',
+  'lisboa':'lisbon','montréal':'montreal','ciudad de méxico':'mexico city',
+  'new york city':'new york','kraków':'krakow','zürich':'zurich','warszawa':'warsaw',
+}));
+const cityCache = new Map();
+let loading;
+const waiting = Symbol('city pending');
+
+// Only the player tracker may request a shard. A completion never changes
+// audio directly. The next tick validates the current city, name and point.
+function cityRows(id) {
+  if (cityCache.has(id)) return cityCache.get(id);
+  if (loading?.id === id) return waiting;
+  loading?.controller.abort();
+  const controller = new AbortController();
+  loading = {id,controller};
+  const timeout = setTimeout(()=>controller.abort(),5000);
+  const url = new URL('../assets/music/districts/'+id+'.json',import.meta.url);
+  fetch(url,{signal:controller.signal})
+    .then(r=>r.ok ? r.json() : {})
+    .catch(()=>({}))
+    .then(rows=>{
+      clearTimeout(timeout);
+      if (loading?.controller !== controller) return;
+      loading = null;
+      if (cityCache.size >= 4) cityCache.delete(cityCache.keys().next().value);
+      cityCache.set(id,rows);
+    });
+  return waiting;
+}
+
+function fallback(point, district, live) {
+  if (district?.kind !== 'district') return null;
+  const name = normalize(district.name);
+  if (!name) return null;
+  const city = normalize(district.city);
+  const matches = scoped.get(city+'\0'+name);
+  const local = matches?.find(d=>near(point,d,d.radiusM));
+  if (local) return local.trackId;
+  const ref = musicCities.get(cityAliases.get(city) || city);
+  if (ref && near(point,{lat:ref[1],lon:ref[2]},45000)) {
+    const rows = live ? cityRows(ref[0]) : cityCache.get(ref[0]);
+    if (rows === waiting) return waiting;
+    const row = rows?.[name];
+    if (Array.isArray(row) && near(point,{lat:row[0],lon:row[1]},row[2])) return row[3];
+  }
+  return labels.get(name) || null;
+}
+
+function score(point, district, current=null, live=false) {
+  if (district?.kind && district.kind !== 'district') district = null;
+  const name = normalize(district?.name);
   let footprint;
   for (const d of districts) {
     const margin = current === d.id ? (current === 'signal-bloom' ? 150 : 90) : 0;
@@ -141,7 +228,7 @@ function score(point, district, current=null) {
     const d = separation(centre.lat,centre.lon,p);
     if (d < limit) { best = p.trackId === 'courtyard-indigo' ? 'jacaranda-patio' : p.trackId; limit = d; }
   }
-  return best || pilot || null;
+  return best || pilot || fallback(point,district,live);
 }
 
 export function regionAt(lat,lon,district) {
@@ -149,8 +236,10 @@ export function regionAt(lat,lon,district) {
 }
 
 export function regionTracker(resolve = regionAt) {
+  let awaitingTravel = false;
   let last, travel, active = null, pending, since, committed, label, lastNamed, campusTech=false;
   function track(point, now, district, trip) {
+    track.loadingCity = false;
     if (!valid(point?.lat,point?.lon)) {
       pending = undefined;
       track.crossing = false;
@@ -159,12 +248,22 @@ export function regionTracker(resolve = regionAt) {
     const jump = last && !near(point,last,500) && (trip === undefined || trip !== travel);
     last = {lat:point.lat,lon:point.lon};
     travel = trip;
-    const name = district?.name?.trim().toLowerCase();
-    let next = resolve === regionAt ? score(point,district,jump ? null : active) : resolve(point.lat,point.lon);
+    if (district?.kind && district.kind !== 'district') district = null;
+    const name = normalize(district?.name);
+    let next = resolve === regionAt ? score(point,district,jump || awaitingTravel ? null : active,true) : resolve(point.lat,point.lon);
+    if (next === waiting) {
+      track.loadingCity = true;
+      awaitingTravel ||= !!jump;
+      pending = undefined;
+      track.crossing = true;
+      return active;
+    }
+    const immediate = jump || awaitingTravel;
+    awaitingTravel = false;
     const isTech = next === 'signal-bloom';
     // Hold a named district across tile gaps, allowing explicit district crossings.
     const explicit = districts.some(d => d.id === next || d.id === active);
-    if (!jump && !explicit && active && committed) {
+    if (!immediate && !explicit && active && committed) {
       if (label && name === label && near(point,committed,3000)) {
         next = active;
         lastNamed = last;
@@ -174,8 +273,8 @@ export function regionTracker(resolve = regionAt) {
     const candidate = (next || '-') + ':' + isTech + ':' + (name || '');
     if (pending !== candidate) { pending = candidate; since = now; }
     track.crossing = next !== active;
-    if (jump || !committed || now-since >= (next ? 4 : 10)) {
-      if (!committed || jump || next !== active || isTech !== campusTech || name && name !== label) {
+    if (immediate || !committed || now-since >= (next ? 4 : 10)) {
+      if (!committed || immediate || next !== active || isTech !== campusTech || name && name !== label) {
         committed = last;
         label = name;
         lastNamed = name ? last : null;

@@ -1,0 +1,1 @@
+District coordinates derived from [GeoNames](https://www.geonames.org/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Names were normalized and grouped by city. Each file is named for the GeoNames city ID. Values are latitude, longitude, guard in metres and recording stem. City centres are guards only. A streamed district label and city are required.
