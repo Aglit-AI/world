@@ -122,3 +122,14 @@ html.tc-on body #net.chatting .net-log {top:auto}
 html.tc-busy #net.docked .net-talk,.tending #net.docked .net-talk {display:none}
 
 .net-tag > div > i {display:none}
+
+/* Keep names readable against both sunlit streets and dark interiors. */
+#net .net-log .net-guide { color: #ffda78; }
+#net .net-log > div { color: #fffaf1; background: rgb(13 32 51 / 78%); text-shadow: 0 1px 2px #061625; }
+html.tc-on body #net .net-log { font: 600 12px/1.32 var(--f-body); }
+html.tc-on body #net.docked.writing .net-talk.addressed .net-chat-hint {
+  top: calc(100% + 3px); bottom: auto; font: 500 12px/1.3 var(--f-body);
+}
+html.tc-on body #net.docked.writing:has(.net-talk.addressed .net-chat-hint:not(:empty)) .net-log {
+  margin-top: 3.5em;
+}

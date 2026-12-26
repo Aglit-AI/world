@@ -1,6 +1,6 @@
 /* =============================================================================
    World — touch.css  ·  thumb controls (team Mobile), loaded by touch.js
-   Dark, square-cornered, thin lines. Sizes in CSS px so every target stays at
+   Sizes in CSS px so every target stays at
    least 44px whatever the root font size; --tc-s is the size from Settings.
    Every edge keeps clear of the notch and the home bar with env(safe-area-*).
    ============================================================================= */
@@ -12,6 +12,8 @@
   --tc-sl: env(safe-area-inset-left, 0px); --tc-sr: env(safe-area-inset-right, 0px);
   --tc-sb: env(safe-area-inset-bottom, 0px); --tc-st: env(safe-area-inset-top, 0px);
   --tc-edge: 14px;
+  --tc-radius: calc(clamp(40px, 11vmin, 64px) * var(--tc-s));
+  --tc-rest-y: max(calc(var(--tc-radius) + 50px), clamp(90px, 28vh, 140px));
   --tc-lift: 0px; /* raises the pad off the bottom edge, used in portrait */
 }
 
@@ -33,26 +35,29 @@ html.tc-on .m-play .tc-zones { display: block; }
 html.tc-left .tc-stickzone { left: auto; right: 0; }
 
 .tc-stick {
-  --r: 56px;
-  position: absolute; left: calc(var(--tc-sl) + 120px); top: calc(100% - var(--tc-sb) - 140px); /* above the bottom-left HUD button */
+  /* Match the moving stick's radius and keep the idle position above Pet. */
+  --r: var(--tc-radius);
+  --home-x: clamp(76px, 22vmin, 120px);
+  --home-y: var(--tc-rest-y);
+  position: absolute; left: calc(var(--tc-sl) + var(--home-x)); top: calc(100% - var(--tc-sb) - var(--home-y));
   width: calc(var(--r) * 2); height: calc(var(--r) * 2); margin: calc(var(--r) * -1) 0 0 calc(var(--r) * -1);
-  border-radius: 50%; border: 1px solid var(--tc-line); background: rgba(14, 12, 26, .28);
-  opacity: .5; transition: opacity .15s ease; pointer-events: none;
+  border-radius: 50%; background: #172f4980; border: 1px solid #fff3cbcc;
+  box-shadow: 0 0 0 2px #172f4966, inset 0 0 0 4px #172f4944;
+  opacity: .82; transition: opacity .15s ease; pointer-events: none;
 }
-html.tc-left .tc-stick { left: calc(100% - var(--tc-sr) - 120px); }
-.tc-stick::before { /* the four headings, small ticks only */
-  content: ''; position: absolute; inset: 6px; border-radius: 50%;
-  background:
-    linear-gradient(var(--tc-line), var(--tc-line)) 50% 0 / 1px 7px no-repeat,
-    linear-gradient(var(--tc-line), var(--tc-line)) 50% 100% / 1px 7px no-repeat,
-    linear-gradient(var(--tc-line), var(--tc-line)) 0 50% / 7px 1px no-repeat,
-    linear-gradient(var(--tc-line), var(--tc-line)) 100% 50% / 7px 1px no-repeat;
+html.tc-left .tc-stick { left: calc(100% - var(--tc-sr) - var(--home-x)); }
+.tc-stick::before {
+  content: ''; position: absolute; inset: 6%; background: #fff5d8;
+  clip-path: polygon(50% 0, 57% 9%, 43% 9%, 50% 0, 50% 50%,
+    100% 50%, 91% 57%, 91% 43%, 100% 50%, 50% 50%,
+    50% 100%, 43% 91%, 57% 91%, 50% 100%, 50% 50%,
+    0 50%, 9% 43%, 9% 57%, 0 50%, 50% 50%);
 }
 .tc-stick.on { opacity: 1; transition: none; }
 .tc-knob {
-  position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px;
-  border-radius: 50%; background: rgba(14, 12, 26, .7); border: 1px solid rgba(255, 200, 58, .75);
-  box-shadow: 0 0 0 3px rgba(14, 12, 26, .25); will-change: transform;
+  position: absolute; inset: 28%; border-radius: 50%; background: var(--world-surface);
+  border: 2px solid var(--world-gold); box-shadow: 0 0 0 2px #1e384fcc, 0 3px 6px #11253d80;
+  will-change: transform;
 }
 
 /* ---------------------------------------------------------------- the pad */
@@ -108,6 +113,8 @@ html:not(.rs-on) .tc-pad:not(.tc-expanded) .tc-b:not(.tc-jump,.tc-dash,.tc-fly,.
 /* ---------------------------------------------------------------- the rest of the HUD, by thumb */
 html.tc-on .hud-tl { margin-left: var(--tc-sl); margin-top: var(--tc-st); }
 html.tc-on .pchip { min-width: 44px; min-height: 44px; }
+/* A trackpad on a tablet should not add keycaps while the touch pad is active. */
+html.tc-on #ui-root.touch-on .hud-tr .hbtn kbd { display: none !important; }
 html.tc-on .hud-prompt { min-height: 44px; }
 
 /* menus, map, building and dialogue: every control a thumb can hit */
@@ -127,6 +134,16 @@ html.tc-on .net-moods { bottom: auto; top: 50%; transform: translate(-50%, -50%)
 html.tc-on #net .net-moods button, html.tc-on .net-talk input { min-height: 44px; }
 html.tc-on .net-talk input { font-size: 16px; }                            /* smaller and a phone zooms the page in */
 
+/* Keep the message cursor and history in place under the map. The shorter
+   idle capsule still has a full 44px hit box, including its clear border. */
+html.tc-on body #net.docked .net-talk input { font: 500 16px var(--f-body); padding: 0 46px 0 15px; }
+html.tc-on body #net.docked .net-talk input::placeholder { font: 700 12px var(--f-body); }
+html.tc-on body #net.docked:not(.writing) .net-talk:has(input:placeholder-shown) { width: min(10rem, 46vw); }
+html.tc-on body #net.docked:not(.writing) .net-talk input:placeholder-shown {
+  padding: 0 9px; border: 7px solid transparent; background-clip: padding-box;
+  box-shadow: inset 0 0 0 1px #ffe2a185;
+}
+
 @media (orientation: landscape) {
   html.tc-on .net-hud { top: calc(var(--tc-st) + 62px) !important; right: calc(var(--tc-sr) + 122px); }      /* left of the small map */
   html.tc-on #lesson { left: calc(var(--tc-sl) + 250px) !important; top: calc(var(--tc-st) + 62px) !important; width: 226px; }   /* the stick's half stays free */
@@ -137,8 +154,7 @@ html.tc-on .net-talk input { font-size: 16px; }                            /* sm
   html.tc-on { --tc-edge: 8px; --tc-lift: 22px; }
   .tc-b { --cx: var(--px); --cy: var(--py); }
   .tc-stickzone { width: 46%; height: 46%; }
-  .tc-stick { top: calc(100% - var(--tc-sb) - 150px); left: calc(var(--tc-sl) + 82px); }
-  html.tc-left .tc-stick { left: calc(100% - var(--tc-sr) - 82px); }
+  .tc-stick { --home-y: clamp(116px, 16vh, 150px); }
   html.tc-on .net-log { left: 10px; transform: none; bottom: auto; top: 42%; width: 52vw; }
   html.tc-on #net.chatting .net-log { left: 50%; transform: translateX(-50%); }
 }
@@ -228,11 +244,41 @@ html:not(.rs-on) .tc-pad .tc-b {
 /* On Earth the whole pad is reachable without expanding anything. Keep
    Jump under the thumb, with dash beside it and movement actions above. */
 html.exploring-earth .tc-pad :is(.tc-attack,.tc-skill,.tc-ult,.tc-more,.tc-arm,.tc-lock,.tc-parry,.spr) { display:none !important; }
-html.exploring-earth .tc-jump { --col:0; --row:0; }
-html.exploring-earth .tc-dash { --col:1; --row:0; }
-html.exploring-earth .tc-fly  { --col:0; --row:1; }
-html.exploring-earth .tc-use  { --col:1; --row:1; }
-html.exploring-earth .tc-drop { --col:2; --row:0; }
+html.exploring-earth:not(.rs-on) {
+  --tc-step: clamp(60px, calc(76px * var(--tc-s)), min(19vw, 20vh, 88px));
+  --tc-margin: clamp(12px, 4vmin, 26px);
+}
+html.exploring-earth:not(.rs-on) .tc-pad {
+  --pitch: var(--tc-step);
+  --tc-edge: var(--tc-margin);
+}
+html.exploring-earth:not(.rs-on) .tc-pad .tc-b {
+  --w: calc(var(--pitch) * .8);
+  padding: 0; align-content: center; gap: 1px; border-radius: 50% !important;
+  background: var(--world-night) !important; color: #fff9e8 !important;
+  border: 2px solid var(--world-gold) !important;
+  box-shadow: 0 0 0 2px #172f4973, 0 4px 8px #172f4966, inset 0 0 0 2px #ffffff1a;
+}
+html.exploring-earth:not(.rs-on) .tc-pad .tc-jump {
+  --w: var(--pitch); --col: .18; --row: .18;
+  background: var(--world-surface) !important; color: var(--world-ink) !important;
+}
+html.exploring-earth .tc-dash { --col: 1.2; --row: 0; }
+html.exploring-earth .tc-use  { --col: 0; --row: 1.2; }
+html.exploring-earth .tc-drop { --col: 2.18; --row: 0; }
+@media (orientation: portrait) {
+  html.exploring-earth .tc-drop { --col: 0; --row: 2.18; }
+}
+html.exploring-earth:not(.rs-on) .tc-pad :is(.tc-jump,.tc-dash) .tc-g {
+  width: calc(var(--w) * .41); height: calc(var(--w) * .41);
+}
+html.exploring-earth:not(.rs-on) .tc-pad :is(.tc-jump,.tc-dash)::after {
+  content: attr(aria-label); font: 700 clamp(12px, calc(var(--w) * .22), 15px)/1 var(--f-body);
+}
+html.exploring-earth:not(.rs-on) .tc-pad .tc-b.down {
+  transform: scale(.94); background: var(--world-gold) !important; color: var(--world-ink) !important;
+  border-color: #fff9e8 !important;
+}
 .tc-dash   { --col: 1; --row: 2; }
 /* Spears use their own throw action in place of sword/hammer parry. */
 .tc-parry, .tc-pad .spr { --col: 2; --row: 2; }
@@ -247,8 +293,6 @@ html.exploring-earth .tc-drop { --col:2; --row:0; }
 @media (orientation: portrait) and (max-width: 450px),
        (orientation: landscape) and (max-height: 480px) {
   html.tc-on .tc-pad { --tc-edge: 8px; }
-  .tc-stick { --r: clamp(40px, 11vmin, 56px); opacity: .75; }
-  .tc-stick.on { opacity: 1; }
 }
 @media (orientation: landscape) and (max-height: 480px) {
   html.tc-on .tc-pad {
@@ -256,6 +300,28 @@ html.exploring-earth .tc-drop { --col:2; --row:0; }
   }
   html.tc-on .mini { width: clamp(62px, 19vh, 90px); height: clamp(62px, 19vh, 90px); }
   html.tc-on .purse { flex-direction: row; }
+}
+
+/* On short screens reserve the space above whichever thumb is on the
+   map side. Long message history scrolls instead of capturing the stick. */
+@media (orientation: landscape) and (max-height: 480px) {
+  html.tc-on.exploring-earth {
+    --tc-clearance: calc(var(--tc-rest-y) + var(--tc-radius));
+  }
+  html.tc-on.exploring-earth.tc-left:not(.rs-on) {
+    --tc-clearance: calc(2.1 * var(--tc-step) + var(--tc-margin));
+  }
+  html.tc-on.exploring-earth body #net.docked .net-log {
+    --log-top: calc(var(--world-chat-top) + var(--tc-st) + 44px);
+    top: var(--log-top); line-height: 1.15;
+    max-height: min(30dvh, calc(100dvh - var(--log-top) - var(--tc-sb) - var(--tc-clearance) - 5px));
+  }
+}
+@media (orientation: landscape) and (max-height: 410px) {
+  html.tc-on.exploring-earth {
+    --world-mini-size: clamp(48px, calc(30vh - 48px), 76px);
+    --world-chat-top: calc(var(--world-mini-size) + 61px);
+  }
 }
 
 .wl-grid { touch-action: pan-y; overscroll-behavior: contain; }
