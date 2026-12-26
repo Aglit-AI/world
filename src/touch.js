@@ -1,7 +1,7 @@
 /* =============================================================================
    World — touch.js  ·  thumb controls for phones and tablets (team Mobile)
    A movement stick under the left thumb, looking by dragging anywhere on the
-   right, and a cluster of square thumb buttons under the right thumb.
+   right, and a cluster of action buttons under the right thumb.
    Every control feeds the same virtual input as before (G.sys.input), so the
    game logic does not know about fingers. Several fingers work at once: each
    pointer is tracked by its own id.
@@ -23,12 +23,12 @@ const GLYPH = {
   attack: '<path d="M5 19 17 7"/><path d="M14 5h5v5"/><path d="M7 14l3 3"/>',
   skill: '<path d="M12 12a2.2 2.2 0 1 1 2.2 2.2A4.4 4.4 0 0 1 9.8 9.8a6.6 6.6 0 0 1 6.6-6.6"/><path d="M12 12a8 8 0 0 1-8 8"/>',
   ult: '<path d="M12 2.8 14.6 9.4 21.2 12 14.6 14.6 12 21.2 9.4 14.6 2.8 12 9.4 9.4Z"/>',
-  jump: '<path d="M12 19V6"/><path d="M6.5 11.5 12 6l5.5 5.5"/><path d="M7 20h10"/>',
-  dash: '<path d="M4 8h9M3 12h12M4 16h9"/><path d="M15 6l5 6-5 6"/>',
+  jump: '<path d="M12 17V3m-6 6 6-6 6 6M5 19l-2 2m16-2 2 2M9 21h6"/>',
+  dash: '<circle cx="16" cy="4" r="2.3" fill="currentColor" stroke="none"/><path d="m5 10 3-3h6l3 5h4m-7-5-4 7 5 2-1 5M10 14l-3 4H2" stroke-width="2.3"/>',
   use: '<path d="M8 11V5.5a1.6 1.6 0 0 1 3.2 0V10"/><path d="M11.2 9.5a1.6 1.6 0 0 1 3.2 0v1"/><path d="M14.4 10.2a1.6 1.6 0 0 1 3.1.3V15a5.5 5.5 0 0 1-5.5 5.5h-.6a5 5 0 0 1-4-2L5 15.6a1.6 1.6 0 0 1 2.5-2L8 14"/>',
   lock: '<circle cx="12" cy="12" r="6.5"/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4"/>',
   drop: '<path d="M12 4v11"/><path d="M7 11l5 5 5-5"/><path d="M6 20h12"/>',
-  fly: '<path d="M12 19c0-5 1-8 9-12-1 6-4 9-9 9"/><path d="M12 19c0-5-1-8-9-12 1 6 4 9 9 9"/>',
+  fly: '<path d="M12 20C12 10 17 9 22 5l-1 6-4 2h3l-2 3-6 4ZM12 20C12 10 7 9 2 5l1 6 4 2H4l2 3 6 4Z" fill="currentColor" stroke-width="1.1"/>',
   menu: '<path d="M5 7h14M5 12h14M5 17h14"/>',
   more: '<path d="m5 15 7-7 7 7"/>',
   parry: '<path d="M6 4v16M18 4v16"/><path d="M12 7.5l1.3 3.2 3.2 1.3-3.2 1.3L12 16.5l-1.3-3.2L7.5 12l3.2-1.3Z"/>',
@@ -153,6 +153,8 @@ function bindButton(n) {
     if (id === 'fly') { fly(true); return; }
     // A tap during the wing sequence needs a fresh edge, even at low fps.
     if (id === 'jump' && wing.phase) flyStop();
+    // Start the jump immediately. Release before takeoff for an ordinary hop.
+    if (id === 'jump' && sharedJump() && G.player?.grounded) { fly(true, true); return; }
     if (id === 'parry') { const tm = G.sys && G.sys.timing; if (tm && tm.press) tm.press(); return; }
     inp('setVirtualButton', vb, true);
   });
@@ -170,19 +172,20 @@ function finishPointer(e) {
   for (const other of T.downs.values()) if (other === n) return;
   n.classList.remove('down');
   const vb = VB[n.dataset.tc];
-  if (vb === '_fly') {
+  if (vb === '_fly' || (vb === 'jump' && wing.holdToOpen)) {
     fly(false);
-    if (e.type !== 'pointerup') flyStop();
+    if (e.type !== 'pointerup' || (wing.holdToOpen && wing.phase === 1)) flyStop();
   } else if (vb && vb[0] !== '_') inp('setVirtualButton', vb, false);
 }
 
-/** Fly: one press lifts off from the ground, holding it climbs. Steer with the stick, look up or down to rise or sink, Let go to drop.
-    Counted in frames, not in time, so it also works on a phone that draws slowly. phase: 0 nothing, 1 jumping, 2 between, 3 wings open. */
-const wing = { phase: 0, n: 0, up: 0, at: -1, held: false };
-function fly(down) {
+/** Earth's Jump opens wings on hold. Other modes retain the dedicated
+    one-tap Fly button. Phases: 0 idle, 1 jumping, 2 between, 3 wings open. */
+const wing = { phase: 0, n: 0, up: 0, at: -1, held: false, holdToOpen: false };
+function fly(down, holdToOpen = false) {
   wing.held = down;
   if (!down) { if (wing.phase === 0) inp('setVirtualButton', 'jump', false); return; }
-  wing.n = wing.up = 0; wing.phase = G.player && G.player.grounded ? 1 : 3;       // in the air one press opens the wings
+  wing.holdToOpen = holdToOpen;
+  wing.n = wing.up = 0; wing.phase = G.player && G.player.grounded ? 1 : 3;
   inp('setVirtualButton', 'jump', true);
 }
 function flyFrame() {
@@ -191,13 +194,18 @@ function flyFrame() {
   if (wing.phase === 1) {
     if (G.player.state === 'glide') { wing.phase = 3; wing.n = 0; return; }
     if (G.player.grounded) { if (wing.n > 40) flyStop(); return; }
-    if (++wing.up < 5) return;
+    // Use the player's air time so takeoff clears the same height at any frame rate.
+    if (wing.holdToOpen ? G.player.airTime < .18 : ++wing.up < 5) return;
     inp('setVirtualButton', 'jump', false); wing.phase = 2; wing.n = 0;
   } else if (wing.phase === 2) { if (G.player.state !== 'glide') inp('setVirtualButton', 'jump', true); wing.phase = 3; wing.n = 0; }
   else if (wing.n > 3 && !wing.held) flyStop();
 }
-function flyStop() { wing.phase = 0; wing.up = 0; inp('setVirtualButton', 'jump', false); }
-const canFly = () => !!(G.quests && G.quests.flags);          // everybody has the Windkite from the start
+function flyStop() {
+  wing.phase = wing.up = 0; wing.held = wing.holdToOpen = false;
+  inp('setVirtualButton', 'jump', false);
+}
+const canFly = () => !!G.quests?.flags;
+const sharedJump = () => G.sys.real && canFly() && !document.documentElement.classList.contains('rs-on');
 
 // ---------------------------------------------------------------- stick (floating)
 function bindStick() {
@@ -329,10 +337,16 @@ function frame() {
   // the "let go" button follows the HUD's own decision about when it is useful
   const old = T.hud.querySelector('.tb-drop');
   T.btn.drop.classList.toggle('show', !!(old && old.classList.contains('show')));
-  T.btn.fly.classList.toggle('off', !canFly());
-  const jumpLabel = G.player.state === 'glide' ? t('touch.land','Land') : G.player.grounded ? t('touch.jump','Jump') : t('touch.glide','Glide');
+  const combined = sharedJump();
+  T.btn.fly.classList.toggle('off', !canFly() || combined);
+  const dashLabel = G.sys.real ? t('controls.sprint','Sprint') : t('touch.dash','Dodge');
+  if (T.btn.dash.getAttribute('aria-label') !== dashLabel) T.btn.dash.setAttribute('aria-label', dashLabel);
+  const landing = G.player.state === 'glide';
+  const jumpLabel = landing ? t('touch.land','Land') : G.player.grounded ? t('touch.jump','Jump')
+    : combined ? t('touch.fly','Fly') : t('touch.glide','Glide');
   if (T.btn.jump.getAttribute('aria-label') !== jumpLabel) {
     T.btn.jump.setAttribute('aria-label', jumpLabel);
+    T.btn.jump.querySelector('.tc-g').innerHTML = svg(landing ? GLYPH.drop : G.player.grounded ? GLYPH.jump : GLYPH.fly);
   }
   // Keep the thumb action whenever there is something to use, even if the prompt is obscured.
   // Do not hide a captured button until pointerup releases its virtual input.

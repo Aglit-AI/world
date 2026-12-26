@@ -121,11 +121,11 @@ const typing = () => { const a = document.activeElement; return !!a && (/^(INPUT
 let composing = false;
 function syncComposer() {
   const web = !window.webkit?.messageHandlers?.aglitica && !window.AgliticaAndroid;
-  talk.hidden = !composing && (!web || G.mode !== 'play' || shown);
+  talk.hidden = !composing && (G.mode !== 'play' || shown);
   // Native app shells still need their keyboard panel. On the web the field
   // never moves, reveals the backlog or changes the HUD when it takes focus.
   root.classList.toggle('chatting', !web && composing);
-  root.classList.toggle('docked', web && !talk.hidden);
+  root.classList.toggle('docked', !talk.hidden && (web || !composing));
   root.classList.toggle('writing', composing);
   if (!composing) {
     const input = talk.firstChild;
@@ -226,7 +226,7 @@ async function guideQuestion(input, text) {
   askingLucas = true;
   input.value = ''; aim();
   const tell = message => { if (scope === conversation) line(message); };
-  tell('You to Lucas · ' + cleanMessage(text));
+  push(el('div', 'net-private', null, [speaker(net.name || 'You'), document.createTextNode(cleanMessage(text)), el('i', 'net-where', ' → Lucas')]));
   try {
     const { askLucas } = await import('./lucas.js');
     await askLucas(G, text, WAYPOINTS, tell);
@@ -485,7 +485,31 @@ export function announceJoin(name) {
   row.append(el('b', '', name), ' has joined the world.');
   push(row, 6);
 }
-export function line(text) { const l = lines[lines.length - 1]; if (l && l.node.textContent === text && l.t > 0) { l.t = 16; l.node.classList.remove('old'); return; } push(el('div', 'net-line', text)); }
+// Server names already carry the account tag or guest suffix. Keep them intact
+// so names in chat match the handles used by private replies.
+const speakerColors = ['#8aeaff', '#ffb4db', '#aff7bb', '#d2bdff', '#76f4db', '#abcaff', '#ffb6ad'];
+function speaker(name) {
+  let hue = 0;
+  for (const c of name) hue = (hue * 31 + c.codePointAt(0)) >>> 0;
+  const label = el('b', 'net-speaker', name + ': ');
+  label.style.color = speakerColors[hue % speakerColors.length];
+  return label;
+}
+export function line(text) {
+  // Only guide notifications use this path. Player chat never gets guide styling.
+  const guide = text.startsWith('Lucas · ');
+  const last = lines[lines.length - 1];
+  if (last && last.node.dataset.notice === text && last.t > 0) {
+    last.t = 16;
+    last.node.classList.remove('old');
+    return;
+  }
+  const row = el('div', 'net-line');
+  row.dataset.notice = text;
+  if (guide) row.append(el('b', 'net-guide', 'Lucas: '), text.slice('Lucas · '.length));
+  else row.textContent = text;
+  push(row);
+}
 function moderation(author) {
   const actions = el('span', 'net-moderate');
   const handle = report => {
@@ -500,13 +524,13 @@ function moderation(author) {
   return actions;
 }
 export function remoteChat(author, name, text) {
-  push(el('div', '', null, [el('b', '', name + ': '), document.createTextNode(text), moderation(author)]));
+  push(el('div', '', null, [speaker(name), document.createTextNode(text), moderation(author)]));
 }
 export function direct(m, text) {
   const sent = m.p === net.you, input = talk.firstChild;
   if (sent) clearPending();
   const row = el('div', 'net-private', null, [
-    el('b', '', (sent ? 'Private to ' : 'Private from ') + m.n + ' · '),
+    el('i', 'net-where', sent ? 'Private to ' : 'Private from '), speaker(m.n),
     document.createTextNode(text),
   ]);
   const acts = m.author ? moderation(m.author) : el('span', 'net-moderate');
@@ -524,7 +548,7 @@ export function direct(m, text) {
 }
 export function chat(slot, text, where) {
   if (slot === net.you && where !== 'phrase') clearPending();
-  const f = heroes.get(slot), who = slot === net.you ? net.name : f ? f.name : 'Somebody', b = el('b', '', who + ': ', null, { style: 'color:' + heroes.colorOf(slot) });
+  const f = heroes.get(slot), who = slot === net.you ? net.name : f ? f.name : 'Somebody', b = speaker(who);
   push(el('div', '', null, [where === 'friends' ? el('i', 'net-where', 'Invite group ') : null, b, document.createTextNode(text)].filter(Boolean)));
   const bubbleTime = Math.min(9, 3 + text.length / 18);
   if (slot === net.you) { own.replaceChildren(el('div', 'net-say', text)); ownT = bubbleTime; }
