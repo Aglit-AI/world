@@ -19,9 +19,15 @@ The six stereo 48 kHz AAC files were copied byte-for-byte from the supplied M4As
 
 The first eight entries from Office Hours through Used Vinyl are owner-supplied originals, identified as ACE Music v1 Flash on a Colab L4 with BF16 and 16 steps. These private Dev recordings are unchanged from the supplied M4As. They are separate from the original six and require separate clearance before any publication.
 
+## World50 · batch 2 of 7
+
+A Slice at Midnight through Prism Thrift are eight unchanged owner-supplied ACE Flash BF16 originals for private Dev only. All eight decoded in Dev before activation.
+
+Soda Hall, Cory Hall, OpenAI and Anthropic share Copper Traces. OpenAI uses a 145 m radius to cover the existing Third Street arrival. Awaiting confirmed boundaries, keep Office Hours (North Gate Hall, Berkeley), Windows on the Bay (Pier 14, SF) and Paper Constellations (SFMOMA) installed but unmapped.
+
 ## Adding circular places
 
-The 50 entries from World50.json are map metadata in `src/musicPlaces.js`. Each row contains a unique filename stem, title, place, latitude and longitude in degrees, radius in metres and a separate visit point. Search appends local matches without requesting audio. Only matching authored pedestrian viewpoints offer travel. Other results show a pin only.
+The World50 places are map metadata in `src/musicPlaces.js`. Each row contains a potentially shared filename stem, title, place, latitude and longitude in degrees, radius in metres and a separate visit point. Search appends local matches without requesting audio. Only matching authored pedestrian viewpoints offer travel. Other results show a pin only.
 
 For each batch, verify the exact `<id>.m4a` filename, provenance and successful decode here before adding the ID to `installed` in that module. Keep incomplete pairs disabled. Playback uses the circle centre and radius, never the visit pin.
 

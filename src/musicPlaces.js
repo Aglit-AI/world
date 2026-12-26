@@ -1,8 +1,10 @@
 // Private Dev map metadata. Arrival coordinates never set playback boundaries.
 export const musicPlaces = [
-  ["office-hours","Office Hours","Soda Hall, Berkeley",37.875674,-122.258724,57,[37.87567,-122.25872]],
-  ["windows-on-the-bay","Windows on the Bay","OpenAI, Mission Bay",37.768722,-122.389464,115,[37.76872,-122.38946]],
-  ["paper-constellations","Paper Constellations","Anthropic, SoMa",37.78857,-122.39625,95,[37.78857,-122.39625]],
+  // IDs identify recordings, so direct travel between matching places keeps one stream.
+  ["copper-traces","Copper Traces","Soda Hall, Berkeley",37.875674,-122.258724,57,[37.87567,-122.25872]],
+  // Include the authored 1515 Third Street viewpoint, 127 m from the centre.
+  ["copper-traces","Copper Traces","OpenAI, Mission Bay",37.768722,-122.389464,145,[37.76872,-122.38946]],
+  ["copper-traces","Copper Traces","Anthropic, SoMa",37.78857,-122.39625,95,[37.78857,-122.39625]],
   ["canopy-carousel","Canopy Carousel","Googleplex, Mountain View",37.42169,-122.081055,180,[37.42169,-122.081055]],
   ["copper-traces","Copper Traces","Cory Hall, Berkeley",37.87503,-122.25767,55,[37.874846,-122.25802]],
   ["margins-in-gold","Margins in Gold","Doe Library, Berkeley",37.872187,-122.259513,72,[37.87218,-122.25953]],
@@ -56,5 +58,7 @@ export const musicPlaces = [
 const installed = new Set([
   'office-hours', 'windows-on-the-bay', 'paper-constellations', 'canopy-carousel',
   'copper-traces', 'margins-in-gold', 'quarter-past-blue', 'used-vinyl',
+  'a-slice-at-midnight', 'red-tile-rain', 'above-the-palms', 'local-to-somewhere',
+  'swans-in-the-rotunda', 'ink-on-columbus', 'lantern-workshop', 'prism-thrift',
 ]);
 export const playablePlaces = musicPlaces.filter(p => installed.has(p.id));
