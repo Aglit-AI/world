@@ -35,8 +35,8 @@ const damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt));
 // head: extra head scale. walk: walk clip. idleAlt: relaxed idle that takes over after a few seconds.
 const SETUP = {
   sorrel: { file: 'human',   head: 1.0,  walk: 'walk', idleAlt: null },   // a young man: the male base, dressed and shaped apart from Tock
-  niv:    { file: 'human',    head: 1.02, walk: 'walkFormal', idleAlt: null },
-  tock:   { file: 'human',   head: 1.04, walk: 'walk', idleAlt: null },
+  niv:    { file: 'human',    head: 1.0,  walk: 'walkFormal', idleAlt: null },
+  tock:   { file: 'human',   head: 1.0,  walk: 'walk', idleAlt: null },
   maren:  { file: 'human',  head: 1.0,  walk: 'walkFormal', idleAlt: null },
 };
 // Attacks played from clips. Each segment: a clip and [action time, clip time] pairs; 'h0'/'h1' = the action's own hit times from
@@ -261,6 +261,18 @@ function strideLength(sk, run, sprint) {
   for (let s = 0; s < 2; s++) for (let i = 0; i < N; i++) if (y[s][i] < lo + 0.022 && y[s][i + 1] < lo + 0.022) v.push((z[s][i] - z[s][i + 1]) * N);
   v.sort((a, b) => a - b); return Math.max(0.5, v[v.length >> 1] || 1) * sk.scale;
 }
+// Measure each pair of native legs with the clip actually in use. Store
+// distances per unit scale so an NPC never needs to resample an entire walk.
+const strides = new Map();
+function refitGait(sk) {
+  const key = sk.humanMesh.geometry.userData.rig + '/' + sk.set.walk;
+  if (!strides.has(key)) {
+    const samples = [0, .25, .5, .75, 1].map(k => strideLength(sk, k, 0));
+    samples.push(strideLength(sk, 1, 1));
+    strides.set(key, samples.map(v => v / sk.scale));
+  }
+  sk.cycle = strides.get(key).map(v => v * sk.scale);
+}
 /** Fill sk.target with what the Humanoid is doing right now. */
 function evaluate(sk, dt, move01) {
   const h = sk.h, a = h.anim, m = sk.moves, T = sk.target, wt = h.wtype, ch = h.target;
@@ -280,7 +292,7 @@ function evaluate(sk, dt, move01) {
     sk.gRun = lerp(sk.gRun, smooth(1.7, 3.6, speed), k); sk.gSprint = lerp(sk.gSprint, a === 'sprint' ? 1 : 0, k); sk.gaitAge = 0;
     sampleGait(sk, h.phase / TAU - 0.25, sk.gRun, sk.gSprint, T);
     const g = sk.gRun * 4, gi = Math.min(3, Math.floor(g));
-    h.cycleM = lerp(lerp(sk.cycle[gi], sk.cycle[gi + 1], g - gi), sk.cycle[5], sk.gSprint);
+    h.cycleM = lerp(lerp(sk.cycle[gi], sk.cycle[gi + 1], g - gi), sk.cycle[5], sk.gSprint) * (sk.stature || 1);
     hold = armed ? 1 : 0;
   } else if (a === 'idle') {
     const ready = armed && (!sk.hands || sk.hands.alert); sample(m, ready && wt === 'sword' ? 'idleSword' : 'idle', t, T);
@@ -502,7 +514,7 @@ async function buildSkin(id, h, set) {
   const headUp = (set.head - 1) * (box.max.y - fkRestY(sk, HEAD)), tall = box.max.y - box.min.y + headUp;
   sk.scale = h.height / tall; sk.footLift = -box.min.y * sk.scale;
   sk.hipH = sk.rest[0].y; fk(sk, sk.out); sk.ankleY = sk.wp[LFO].y; sk.toeY = sk.wp[LTO].y; sk.armLen = sk.rest[LLA].length() + sk.rest[LHA].length();
-  sk.cycle = [0, 0.25, 0.5, 0.75, 1].map((r) => strideLength(sk, r, 0)); sk.cycle.push(strideLength(sk, 1, 1));   // so feet do not slide at any speed
+  sk.refitGait = refitGait;
   vrm.scene.scale.setScalar(sk.scale); vrm.scene.position.y = sk.footLift;
   sk.group.name = 'human:' + id; sk.group.add(vrm.scene);
   if (sk.bones.head && set.head !== 1) sk.bones.head.scale.setScalar(set.head);
@@ -524,6 +536,7 @@ async function buildSkin(id, h, set) {
     if (!/Eye|Brow|Mouth/.test(o.material.name || '')) o.castShadow = true;
   });
   sk.humanMesh = sk.materials['Aglit cloth'].mesh;
+  refitGait(sk);
   for (const fn of _costumes) await runCostume(fn, sk);
 
   // --- where the weapon, the Windkite and the lantern go

@@ -56,27 +56,27 @@ const styles = [
   ['Rose Bowl','female',7,'lob','side','oval','chestnut','walnut:amber ink:walnut oak:pine'],
   ['Strawberry Creek','female',2,'bob','wisps','round','pearl','oak:pine walnut:blue blush:rose'],
   ['Golden Hour','female',15,'braid','side','diamond','espresso','ink:amber maroon:walnut sand:teal'],
-  ['Night Class','male',3,'sweep','side','oval','honey','ink:teal walnut:amber slate:blue'],
+  ['Night Class','male',3,'ivy','side','oval','honey','ink:teal walnut:amber slate:blue'],
   ['Varsity','male',0,'curls','curl','angular','umber','ink:walnut walnut:amber oak:pine'],
   ['Cedar Walk','male',1,'knot','side','soft','peach','walnut:pine ink:amber oak:walnut'],
-  ['Harbor','male',6,'sweep','wisps','square','amber','oak:walnut walnut:blue ink:teal'],
+  ['Harbor','male',6,'shag','wisps','square','amber','oak:walnut walnut:blue ink:teal'],
   ['Pines','male',5,'bob','curtain','oval','chestnut','ink:amber walnut:pine oak:walnut'],
 ];
 function styleLook(style, vary=false) {
   const [, , set, cut, fringe, jaw, skin, pairs] = style;
   const palette=pairs.split(' ');
   const [hair,eyes]=(vary?pick(palette):palette[0]).split(':');
-  const look={...SETS[set][1],frame:style[1],cut,fringe,jaw,skin,hair,eyes,build:style[1]==='male'?94:92};
+  const look={...SETS[set][1],frame:style[1],cut,fringe,jaw,skin,hair,eyes,build:100};
   if(style[1]==='male'){
-    Object.assign(look,{shoulders:101,stature:103,lower:'tapered'});
+    Object.assign(look,{shoulders:100,stature:103,lower:'tapered'});
     if(set===3)Object.assign(look,{coat:'blazer',trim:'sand',accent:'cream',face:'',collar:'',boot:'laced'});
     if(set===1)Object.assign(look,{coat:'field',accent:'cream',trim:'gold',boot:'laced'});
     if(set===6)Object.assign(look,{coat:'blazer',accent:'ice',trim:'cream',boot:'laced'});
-    if(set===5)Object.assign(look,{hat:'',accent:'cream'});
+    if(set===5)Object.assign(look,{hat:'',coat:'puffer',main:'slate',legs:'ink',accent:'cream'});
   }else if(set===2)Object.assign(look,{boot:'tall',legwear:'socks',hat:'ribbon',bits:'maroon'});
   if(!vary)return look;
   const offset=radius=>Math.round((Math.random()+Math.random()-1)*radius);
-  if(Math.random()<.65)look.skin=pick(Object.keys(SKIN));
+  if(Math.random()<.35)look.skin=pick(Object.keys(SKIN));
   if(Math.random()<.18)look.detail=pick(['freckles','beauty']);
   look.build+=offset(6);
   look.stature=(look.stature||100)+offset(6);

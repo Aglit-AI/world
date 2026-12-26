@@ -1,6 +1,6 @@
 // Native garments share the body measurements and skeleton. Rebuild only
 // on a pattern, face or material change. Posing never allocates geometry.
-import { cutHuman, humanDetail } from '../anime/human.js';
+import { cutHuman, humanDetail, fitRig } from '../anime/human.js';
 import { lookKey } from './look.js';
 const worn = new WeakMap();
 export function wearLook(sk, look, options={}) {
@@ -12,6 +12,8 @@ export function wearLook(sk, look, options={}) {
     const next=cutHuman(sk.model,look||{},!!(options.small||sk.set.small));
     const before=sk.humanMesh.geometry;
     sk.humanMesh.geometry=next;
+    sk.humanMesh.updateMorphTargets();
+    fitRig(sk.humanMesh,sk);
     before.dispose();
   }
   sk.stature=(look?.stature||100)/100;

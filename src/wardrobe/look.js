@@ -27,8 +27,8 @@ export const EXTRAS = Object.freeze({
 export const PLACES = Object.freeze(['hat', 'face', 'back', 'hip']);
 /** Another cut for a part of the outfit, or for the hair. One per part, for every hero. */
 export const SHAPES = Object.freeze({
-  cut: { knot:'High knot', curls:'Curly crop', low:'Low side tails', sweep: 'Side sweep', lob: 'Wavy lob', bob: 'Short bob', tail: 'High ponytail', twins: 'Twin tails', buns: 'Two buns', long: 'Long and loose', braid: 'Long braid' },
-  coat: { club:'Club vest', blazer:'Campus blazer', varsity:'Letter jacket', field:'Field jacket', sailor:'Sailor knit', long: 'Long coat', robe: 'Wrapped robe', puffer: 'Puffy jacket' },
+  cut: { ivy:'Ivy part', shag:'Tousled shag', knot:'High knot', curls:'Soft crop', low:'Low side tails', sweep: 'Side sweep', lob: 'Wavy lob', bob: 'Short bob', tail: 'High ponytail', twins: 'Twin tails', buns: 'High pigtails', long: 'Long and loose', braid: 'Long braid' },
+  coat: { club:'Bow blazer', blazer:'Campus blazer', varsity:'Letter jacket', field:'Field jacket', sailor:'Sailor knit', long: 'Long coat', robe: 'Wrapped robe', puffer: 'Hoodie' },
   sleeve: { bell: 'Bell sleeves', puff: 'Puff sleeves', cuff: 'Wide cuffs' },
   legwear: { bare:'Bare legs', socks:'Knee socks', tights:'Tights' },
   lower: { tapered:'Tapered trousers', pleats: 'Pleated skirt', tiers: 'Layered skirt', wide: 'Wide trousers' },

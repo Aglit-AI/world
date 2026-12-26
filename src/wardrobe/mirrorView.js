@@ -1,6 +1,6 @@
 // One reusable human mirror for the standalone studio and the in-game editor.
 import { Scene, OrthographicCamera, Color } from 'three';
-import { humanRig, BONES, PARENT } from '../anime/human.js';
+import { humanRig, BONES, PARENT, onFabricReady } from '../anime/human.js';
 import { wearLook } from './paint.js';
 
 export function mirrorView(host, request, standalone=false) {
@@ -10,6 +10,7 @@ export function mirrorView(host, request, standalone=false) {
   const bones=room.humanoid.humanBones, mesh=room.scene.getObjectByName('Aglit human');
   const body={humanMesh:mesh,model:{frame:'female'},set:{}};
   scene.add(room.scene);
+  onFabricReady(request);
   const clear=new Color();
   const reduce=matchMedia('(prefers-reduced-motion:reduce)');
   let framing=null, from=null, start=0, wasEditing=false;

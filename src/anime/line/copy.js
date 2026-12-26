@@ -1,4 +1,4 @@
-import { cutHuman, expressions } from '../human.js';
+import { cutHuman, expressions, fitRig } from '../human.js';
 // =============================================================================
 // World - anime/line/copy.js
 // A second figure with a body that is already there: shares geometry, materials and textures, has its own bones, and is moved by the same
@@ -52,7 +52,7 @@ export function copySkin(src, h) {
   const model={...src.model,...h.model};
   mesh.geometry=cutHuman(model,{},!!src.set.small);
   const body={leftEye:bones.leftEye,rightEye:bones.rightEye,
-    update(){},expressionManager:expressions(bones)};
+    update(){},expressionManager:expressions(bones,mesh)};
   const sk = {
     ...src, h, vrm: body, group, bones, model, humanMesh:mesh,
     materials:{'Aglit cloth':{mesh,mats:[mesh.material]}},
@@ -68,6 +68,8 @@ export function copySkin(src, h) {
   };
   delete sk.attach.lantern;
   if (sk.nodes.some((n) => !n)) throw new Error('a joint is missing');
+  mesh.updateMorphTargets();
+  fitRig(mesh,sk);
   gripFor(sk, h);
   return sk;
 }
