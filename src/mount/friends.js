@@ -4,8 +4,7 @@
 // While they ride, it is under them. While it is only out, it trots after them here: that walk is made on this screen.
 // =============================================================================
 import { G, heightAt } from '../core.js';
-import { buildMount } from './companion.js';
-import { mountLook } from './relay.js';
+import { buildMount, mountLook } from './companion.js';
 import { sameLook } from './look.js';
 import * as sfx from './sound.js';
 

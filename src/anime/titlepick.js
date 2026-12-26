@@ -1,78 +1,35 @@
-// One humanoid per visit. The full roster is available after entering the world.
+// Design the player's own appearance before entering the world.
+import { t, htmlText } from '../i18n.js';
 import { OrthographicCamera, Color } from 'three';
 import { tryOn } from '../wardrobe/state.js';
 import { designer } from '../wardrobe/designer.js';
 import { randomName } from '../wardrobe/random.js';
 import { G, on, getBootSave, heightAt } from '../core.js';
 import { account } from '../account.js';
-import { KINDS, KIND } from '../shapes/kinds.js';
-import { cleanShape } from '../shapes/ids.js';
-import { makeAvatar } from '../shapes/avatar.js';
-import { HEROES, WORLD } from '../data.js';
+import { HEROES, HERO_IDS, WORLD } from '../data.js';
 import { preload } from './vrmhero.js';
 import { cleanName, nameProblem, NAME_MAX } from '../wardrobe/name.js';
 
-const featured = new Set([
-  'rileyna', 'christcrane',
-  'enemy_zean', 'treelliot', 'npc_brindle', 'brianton', 'sebowl', 'shivmel', 'npc_felele',
-  'npc_brannoc', 'npc_elder_wick', 'npc_sabina_crook', 'npc_dave', 'npc_julie', 'npc_rachel', 'npc_cindy', 'npc_ash', 'npc_quill_haverby', 'npc_magda_thole',
-  'npc_rook_dannick', 'npc_cobb_merriday', 'ellie', 'momo', 'shijade', 'kellers', 'somfong', 'alexjen', 'alx', 'elon2x',
-  'npc_lucas_npc', 'npc_jichen', 'npc_carshiv', 'npc_mikelex', 'npc_vik', 'npc_matt_ryan',
-  'kevin', 'tong', 'angus', 'kaya', 'toro', 'enemy_twirlsam',
-]);
 const reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
-const STARTERS = ['tock', 'sorrel', 'maren', 'niv'];
-export const ORDER = [
-  ...STARTERS,
-  ...[...featured].filter(id => KIND[id]),
-  ...KINDS.map(k => k.id).filter(id => !featured.has(id)),
-];
-// Only photograph an equipped form. Login never builds creature rigs.
-const photos = new Map();
-let takingPhoto = false;
-export function rosterPortrait(id) {
-  if (!id || !KIND[id]) return;
-  if (!photos.has(id) && !takingPhoto && G.mode === 'play' && G.world.shape?.s === id) {
-    takingPhoto = true;
-    const shape = cleanShape(G.world.shape);
-    import('../creator/photo.js').then(({ photographFigure }) => {
-      const a = makeAvatar(shape, G.three.scene, { portrait: true });
-      const end = performance.now() + 12000;
-      function shoot() {
-        if (!a.failed && !a.ready && performance.now() < end && G.world.shape?.s === id) {
-          requestAnimationFrame(shoot); return;
-        }
-        try {
-          photos.set(id, null);
-          if (!a.ready || a.failed || G.world.shape?.s !== id) return;
-          a.show(true); a.st.floor = 0; a.update(0);
-          photos.set(id, photographFigure({ obj: a.root, free() {} }));
-        } finally { takingPhoto = false; a.dispose(); }
-      }
-      requestAnimationFrame(shoot);
-    }).catch(() => { takingPhoto = false; photos.set(id, null); });
-  }
-  return photos.get(id);
-}
-
 let studio;
 export const editing = () => studio?.editing;
 export const inspection = () => studio?.inspection;
 export const closeUp = () => studio?.closeUp;
 export const previewScale = () => (studio?.look?.stature || 100) / 100;
-const S = { id: null, edited: false, fresh: true, last: null, checked: false, shown: false, pad: {}, cast: null };
-let box, tagInput, input, msg;
+const S = { id: null, fresh: true, last: null, checked: false, shown: false, pad: {}, cast: null };
+let box, identity, input, msg;
 export const previewHeight = () => HEROES[S.id]?.model.height;
 
 function build() {
   if (box || typeof document === 'undefined') return;
   const actions = document.querySelector('.title-actions'); if (!actions || !G.sys.ui) return;
   box = document.createElement('div'); box.className = 'tp';
-  box.innerHTML = '<div class="tp-name"><label for="tp-in">Name</label><input id="tp-in" maxlength="' + NAME_MAX + '" autocomplete="off" spellcheck="false" enterkeyhint="go" placeholder="Your name"><span class="tp-suffix">#</span><input id="tp-tag-input" aria-label="Player tag" aria-describedby="tp-reservation" value="TRAV" readonly maxlength="12" autocomplete="off" spellcheck="false"></div><small id="tp-reservation"></small><div class="tp-msg"></div>';
+  box.innerHTML = '<div class="tp-name"><label for="tp-in">' + htmlText('title.name','Name') + '</label><input id="tp-in" maxlength="' + NAME_MAX + '" autocomplete="off" spellcheck="false" enterkeyhint="go" placeholder="' + htmlText('title.yourName','Your name') + '"><span class="tp-suffix">#</span><input id="tp-tag-input" aria-label="' + htmlText('title.playerTag','Player tag') + '" value="TRAV" readonly maxlength="12" autocomplete="off" spellcheck="false"></div><div class="tp-msg" role="status"></div>';
   actions.prepend(box);
   input = box.querySelector('#tp-in');
   msg = box.querySelector('.tp-msg');
-  const identity = document.createElement('div'), nameField = box.querySelector('.tp-name');
+  identity = document.createElement('div');
+  const nameField = box.querySelector('.tp-name');
   identity.className = 'tp-identity';
   nameField.before(identity); identity.append(nameField);
   studio = designer(identity, id => {
@@ -83,26 +40,21 @@ function build() {
     prepareHero();
     return true;
   },tryOn);
-  tagInput = box.querySelector('#tp-tag-input');
-  tagInput.addEventListener('input', () => { msg.textContent = ''; });
-  tagInput.addEventListener('keydown', e => {
-    if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); go(); }
-  });
-  input.addEventListener('input', () => { S.edited = true; msg.textContent = ''; });
+  input.addEventListener('input', () => { msg.textContent = ''; });
   input.addEventListener('keydown', (e) => {
     if (e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); e.stopPropagation(); go(); }
     else if (e.code === 'Escape') { input.blur(); }
   });
   window.addEventListener('keydown', onKey, true);
-  // A name that cannot be used stops every way in, with one line saying why (a sign-in click included).
+  // Only guest play uses the name field. Sign-in always uses the account profile.
   document.addEventListener('click', (e) => {
     const b = e.target.closest && e.target.closest('.title-btns [data-act]');
-    if (!b || !visible() || !['enter','local','signin'].includes(b.dataset.act)) return;
+    if (!b || !visible() || !['enter','local'].includes(b.dataset.act)) return;
     const p = publicProblem();
     if (p) {
       e.preventDefault(); e.stopPropagation(); msg.textContent = p;
-      const field = !tagInput.readOnly && tagInput.value && (/^trav$/i.test(tagInput.value) || !/^[a-zA-Z0-9_-]{1,12}$/.test(tagInput.value)) ? tagInput : input;
-      field.focus({ preventScroll: true });
+      const invalid = box.querySelector('.channel-pick input[aria-invalid="true"]');
+      (invalid || input).focus({ preventScroll: true });
     }
   }, true);
 }
@@ -120,14 +72,11 @@ function guestName() {
   try { return localStorage.getItem('world.guest-name') || ''; } catch { return ''; }
 }
 function publicProblem() {
-  if (box?.querySelector('.channel-pick input[aria-invalid="true"]')) return 'Enter a valid secret code or choose a numbered channel.';
-  if (!tagInput.readOnly && /^trav$/i.test(tagInput.value)) return '#TRAV is reserved for guests. Choose another tag.';
-  if (!tagInput.readOnly && tagInput.value && !/^[a-zA-Z0-9_-]{1,12}$/.test(tagInput.value)) return 'Use up to 12 letters, numbers, underscores or dashes for your tag.';
+  if (box?.querySelector('.channel-pick input[aria-invalid="true"]')) return t('title.channel','Enter a valid secret code or choose a numbered channel.');
+  if (account.state === 'in') return '';
   const value = input.value.trim().normalize('NFKC');
-  return nameProblem(value) || (/^\p{L}[\p{L}\p{M}\p{N} _.'-]{0,15}$/u.test(value) ? '' : 'Start with a letter and use up to 16 characters.');
+  return nameProblem(value) || (/^\p{L}[\p{L}\p{M}\p{N} _.'-]{0,15}$/u.test(value) ? '' : t('title.validName','Start with a letter and use up to 16 characters.'));
 }
-export function nameError(text) { msg.textContent = text; input.focus({ preventScroll: true }); }
-
 
 function prepareHero() {
   const id = S.id, m = S.cast.find(c => c.id === id);
@@ -147,8 +96,6 @@ function prepareHero() {
 
 /** Enter, A on a pad: take the first way in the title offers. */
 function go() {
-  const p = publicProblem();
-  if (p) { msg.textContent = p; return; }
   const btns = document.querySelector('.title-btns');
   const b = btns && (S.fresh ? btns.querySelector('[data-act="local"]') || btns.querySelector('[data-act="enter"]') : btns.querySelector('[data-act="enter"]') || btns.querySelector('[data-act="local"]')) || btns && btns.querySelector('[data-act="signin"]');
   if (b) b.click();
@@ -177,9 +124,9 @@ function readSave() {
   const p = d && d.party;
   S.fresh = !d;
   const id = p?.members?.[p.active | 0] || p?.members?.[0];
-  if (STARTERS.includes(id)) S.last = { id, name: cleanName(p.heroes?.[id]?.name || '') };
+  if (HERO_IDS.includes(id)) S.last = { id, name: cleanName(p.heroes?.[id]?.name || '') };
   // Rechecking the account or loading the renderer must not reroll a preview.
-  S.id ??= S.last?.id || STARTERS[Math.floor(Math.random() * STARTERS.length)];
+  S.id ??= S.last?.id || HERO_IDS[Math.floor(Math.random() * HERO_IDS.length)];
   studio?.start(S.id, p?.heroes?.[S.id]?.look);
 }
 on('mode:changed', (e) => { if (e && e.mode === 'title') S.checked = false; });
@@ -194,8 +141,8 @@ export function update(dt, cast) {
   if (S.stale) { S.id = null; studio.reset(); }
   if (!S.checked || S.stale) readSave();
   if (!S.shown) {                                                    // the save may have been read early by chosen(); the screen follows here
-    S.shown = true; S.edited = false;
-    input.value = account.name.split('#')[0] || guestName() || S.last?.name || (S.suggestion ??= randomName()); box.classList.toggle('saved', !S.fresh);
+    S.shown = true;
+    input.value = guestName() || S.last?.name || (S.suggestion ??= randomName()); box.classList.toggle('saved', !S.fresh);
     prepareHero();
   } else if (gainedCast) prepareHero();
   const show = visible();
@@ -226,18 +173,10 @@ export function update(dt, cast) {
     // Aim at the real lens, including the off-centre framing on desktops.
     r.rotation.y = Math.atan2(G.cam.x-x,G.cam.z-z) + studio.angle - (studio.editing ? 0 : .13);
   }
-  const owner = account.name.split('#')[0];
-  if (owner && !S.edited && input.value !== owner) input.value = owner;
-  if (S.identity !== account.name) {
-    S.identity = account.name;
-    tagInput.readOnly = account.state !== 'in';
-    const savedTag = account.name.split('#')[1] || '';
-    tagInput.value = tagInput.readOnly ? 'TRAV' : /^trav$/i.test(savedTag) ? '' : savedTag;
-    tagInput.placeholder = tagInput.value;
-    tagInput.title = tagInput.readOnly ? 'Guest tag' : 'Choose your tag';
-    box.querySelector('#tp-reservation').textContent = tagInput.readOnly
-      ? ''
-      : 'Play reserves your name and tag. #TRAV is for guests only.';
+  const hideName = account.state === 'in' || account.state === 'checking' || account.waiting;
+  if (identity.hidden !== hideName) {
+    identity.hidden = hideName;
+    msg.textContent = '';
   }
 }
 
@@ -252,8 +191,11 @@ export function chosen() {
   studio?.flush();
   if (!S.checked) readSave();
   const id = S.id;
-  const name = cleanName(input?.value) || guestName() || S.last?.name || (S.suggestion ??= randomName());
-  return { id, name, tag: tagInput?.value || account.name.split('#')[1], shape: null,
+  const signedIn = account.state === 'in';
+  const [main, tag] = account.name.split('#');
+  const name = signedIn ? main || 'Player'
+    : cleanName(input?.value) || guestName() || S.last?.name || (S.suggestion ??= randomName());
+  return { id, name, tag: signedIn ? tag : 'TRAV', shape: null,
     look: studio?.look, edited: studio?.dirty, fresh: S.fresh, last: S.last?.id };
 }
 

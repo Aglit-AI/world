@@ -35,7 +35,7 @@ if(['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&document.getEl
 import * as core from './core.js';
 import { registerOffline } from './offline-client.js';
 import * as stability from './analytics/stability.js';
-import { account, check as checkAccount } from './account.js';
+import { account, dreamSelected, check as checkAccount } from './account.js';
 import { choice, choose, channel } from './net/choice.js';
 import { compactGraphics, recordCost } from './quality/index.js';
 import './gestures/first.js';   // the open row of faces gets its number keys first
@@ -47,6 +47,7 @@ import * as slimes from './anime/slimes.js';
 import * as pet from './pet/index.js';           // the player's own slime
 import * as mount from './mount/index.js';       // everybody's own Cat Horse (MOUNT.md)
 import * as gear from './gear.js';               // strength from built gear instead of levels (GEAR.md)
+import * as appearance from './appearance.js';
 import * as titlepick from './anime/titlepick.js';
 import * as titlecast from './anime/titlecast.js';
 import * as trybox from './trybox.js';
@@ -168,8 +169,6 @@ function startGame(saveData, returning = false) {
   const loaded = !!saveData && core.applySave(saveData);
   if (!loaded) core.newGame();
   Object.assign(G.settings, settings);
-  // Older journeys may already own drops registered by the adventure modules.
-  if (loaded && Object.keys(G.inv.items).some(id => !data.ITEMS[id])) G.sys.prepareDream?.();
   if (!started) core.installHotSnapshot(core.serialize);
   started = true;
   autosaveT = 0; saveQueued = false;
@@ -183,7 +182,7 @@ function visitEarth({ real, destination, recover = false }) {
   if (!direct) {
     const checkpoint = core.serialize();
     if (!core.isUsableSave(checkpoint)) {
-      emit('toast', { text: 'Cannot save your return point yet. Try again in Dwamptopia.', kind: 'warn' });
+      emit('toast', { text: 'Cannot save your return point yet. Try again in World.', kind: 'warn' });
       return;
     }
     save(true);
@@ -201,7 +200,16 @@ function visitEarth({ real, destination, recover = false }) {
   } catch (err) {
     stability.exception(err, 'world');
     console.error('[Full World] entering failed', err);
-    if (G.sys.real) G.sys.prepareDream().then(ready => { if (ready) returnToAdventure(); });
+    if (G.sys.real) {
+      guard('leave failed World entry', G.sys.real.deactivate);
+      document.documentElement.classList.remove('exploring-earth');
+    }
+    if (direct) {
+      started = false;
+      adventure = null;
+      setMode('title');
+      emit('boot:ready', { hasSave: !!continueSave() });
+    } else if (adventure) startGame(adventure, true);
     emit('toast', { text: 'Full World could not load. Please try again.', kind: 'warn' });
   }
 }
@@ -259,8 +267,10 @@ function respawn() {
 // 5. FRAME LOOP (order fixed by CONTRACT §8)
 // -----------------------------------------------------------------------------
 const draw = dt => {
+  if (G.mode === 'menu' && G.sys.fittingRoom?.draw(renderer)) return;
   if (G.mode==='title' && G.sys.titlepick?.fittingView(renderer)) return;
-  stage.render(dt, null, G.mode==='title' ? G.sys.titlepick?.portraitGroup?.() : null);
+  const subject = G.mode === 'title' ? G.sys.titlepick?.portraitGroup?.() : null;
+  stage.render(dt, G.sys.real?.capturePreview, subject);
 };
 /** The tending view of the homestead. True when it placed the camera this frame. */
 function homeCamera(dt) { let ok = false; guard('home camera', (d) => { ok = G.sys.home.camera(d); }, dt); return ok; }
@@ -315,10 +325,10 @@ function frame(rawDt) {
   guard('pet', pet.update, dt);
   guard('mount', mount.update, dt);
   if (G.sys.wildlife) guard('wildlife', G.sys.wildlife.update, dt);
-  if (G.sys.village) guard('village', G.sys.village.update, dt);
+  if (!exploring && G.sys.village) guard('village', G.sys.village.update, dt);
   if (G.sys.strays) guard('strays', G.sys.strays.update, dt);   // strays/: Kaya and Toro (STRAYS.md)
   if (G.sys.carry) guard('carry', G.sys.carry.update, dt);
-  if (G.sys.potions) guard('potions', G.sys.potions.update, dt);
+  if (!exploring && G.sys.potions) guard('potions', G.sys.potions.update, dt);
   if (G.sys.craft) guard('craft', G.sys.craft.update, dt);
   if (!exploring && G.sys.duel) G.sys.duel.update();                                       // friendly fire
   if (!stopped) guard('hunts', updateHunts, sdt);
@@ -342,7 +352,7 @@ function frame(rawDt) {
   if (G.sys.hours) guard('hours', G.sys.hours.update, dt);
   if (G.sys.raise) guard('raise', G.sys.raise.update, dt);
   if (G.sys.gestures) guard('gestures', G.sys.gestures.update, dt);   // gestures/: holding and using things, gestures, the wheel (GESTURES.md)
-  if (G.sys.trapping) guard('trapping', G.sys.trapping.update, dt);   // trapping/: traps and what they hold (TRAPPING.md)
+  if (!exploring && G.sys.trapping) guard('trapping', G.sys.trapping.update, dt);   // trapping/: traps and what they hold (TRAPPING.md)
   if (!exploring && G.sys.spears) guard('spears', G.sys.spears.update, dt);
   if (G.sys.carry) guard('carry late', G.sys.carry.late, dt);   // carry/: what friends hold, after they moved
   if (G.sys.sea) guard('sea late', G.sys.sea.late, dt);     // everybody aboard sits where the skiff is drawn
@@ -355,7 +365,7 @@ function frame(rawDt) {
   }
   guard('pet page', pet.frame, dt);                         // changing its look: its own camera, after the game's
   guard('mount page', mount.frame, dt);
-  if (G.sys.shapes) guard('shapes', G.sys.shapes.update, dt);   // shapes/: players who are a creature (SHAPES.md)
+  guard('player appearance', appearance.update, dt);
   if (!exploring) guard('hunts late', updateHunts.late, dt);
   if (G.sys.earth) guard('earth', G.sys.earth.update, dt);  // also hides the far islands during geographic travel
   else if (G.sys.real) guard('real world', G.sys.real.update);
@@ -518,7 +528,7 @@ async function boot(hot) {
     guard('picker', () => titlepick.update(0, []));
   }
   let openingReady;
-  const warmWorld = !hotData;
+  const warmWorld = !dreamSelected && !hotData;
   if (warmWorld) {
     import('./berkeley/surveyAssets.js').then(m => m.preload()).catch(() => {});
     // Start the same cached district job used by Play. Wait only for the shared
@@ -559,9 +569,9 @@ async function boot(hot) {
   guard('quest travel', trybox.init);
   core.newGame();
   await progress('Finishing the scene…', 0.9);
-  // Start controls, the selected form and networking before the optional editors and towns.
+  // Start controls, personal avatars and networking before the optional editors and towns.
   import('./touch.js').then((m) => { m.init(); G.sys.touch = m; }).catch((err) => console.warn('[main] thumb controls are not available', err));
-  import('./shapes/index.js').then((m) => { if (m.ON) { m.init(ctx); G.sys.shapes = m; } }).catch((err) => console.warn('[main] being a creature is not available', err));
+  guard('player appearance', appearance.init, ctx);
   // playing together is an extra: if it cannot load, the game is simply a single-player game
   if(!guestQA) import('./net/index.js').then((m) => m.init({ scene, camera, enemies, combat, veyrhowl, player, fx })).then((n) => { if (n) G.sys.net = n; })
     .catch((err) => console.warn('[main] playing together is not available', err));
@@ -583,28 +593,16 @@ async function boot(hot) {
   let dreamJob, retryDownload = false;
   // Browsers may cache a failed module fetch for the life of the page.
   // Only change the URL on an explicit retry, and share the same installation.
-  const loadDream = () => (retryDownload ? import('./dream-runtime.js?retry=1') : import('./dream-runtime.js'))
+  const loadDream = () => (retryDownload ? import('./worlds/dwamptopia/index.js?retry=1') : import('./worlds/dwamptopia/index.js'))
     .catch(err => { retryDownload = true; throw err; });
-  // The island villagers and shops need to register before Dream Land's
-  // game:start, including recovery. Globe rooms have their own residents.
-  let townJob;
-  const prepareTown = () => townJob ??= Promise.all([
-    import('./healer/index.js').then((m) => { m.init(ctx); G.sys.healer = m; }).catch((err) => console.warn('[main] the healer is not available', err)),   // JICHEN.md
-    import('./folk/index.js').then((m) => { m.init(ctx); G.sys.folk = m; }).catch((err) => console.warn('[main] the newer townsfolk are not available', err)),
-    import('./carshiv/index.js').then((m) => { m.init(); G.sys.carshiv = m; }).catch((err) => console.warn('[main] Carshiv is not available', err)),   // CARSHIV.md
-    import('./mikelex/index.js').then((m) => m.init()).catch((err) => console.warn('[main] Mikelex is not available', err)),   // the walking lantern
-    import('./chapel/index.js').then((m) => { m.init(ctx); G.sys.chapel = m; }).catch((err) => console.warn('[main] the bell of the church is not available', err)),   // CHAPEL.md
-    import('./cafe/index.js').then((m) => { m.init(ctx); G.sys.cafe = m; }).catch((err) => console.warn('[main] the counter at Seb\'s Cafe is not available', err)),   // CAFE.md
-    import('./vik/index.js').then((m) => { m.init(ctx); G.sys.vik = m; }).catch((err) => console.warn('[main] the steam at The Open Secret is not available', err)),
-  ]);
   const prepareDream = G.sys.prepareDream = () => dreamJob ??= loadDream()
-    .then(async m => { await Promise.all([world.prepareDream(), prepareTown()]); await m.install(ctx); }).then(() => { G.sys.dreamReady = true; return true; })
+    .then(async m => { await Promise.all([world.prepareDream(), m.prepareTown(ctx)]); await m.install(ctx); }).then(() => { G.sys.dreamReady = true; return true; })
     .catch(err => { dreamJob = null; stability.exception(err, 'world'); console.warn('[Dream Land] loading failed', err); return false; });
-  if (hotData) await prepareDream();
+  if (hotData && dreamSelected) await prepareDream();
   on('ui:newGame', async () => { memSave = null; hotData = null; if (await prepareDream()) startGame(null); });
   on('ui:continue', async () => { if (await prepareDream()) startGame(continueSave()); });
   on('ui:fullWorld', visitEarth);
-  on('ui:dwamptopia', returnToAdventure);
+  on('ui:world', returnToAdventure);
   on('ui:quitToTitle', quitToTitle);
   on('ui:respawn', respawn);
   on('save:request', () => save(false));
@@ -642,11 +640,8 @@ async function boot(hot) {
   import('./fishing/index.js').then((m) => { m.init(ctx); G.sys.fishing = m; }).catch((err) => console.warn('[main] fishing is not available', err));
   import('./craft/index.js').then((m) => { m.init(ctx); G.sys.craft = m; }).catch((err) => console.warn('[main] making and mending are not available', err));   // GEAR.md
   import('./wood/index.js').then((m) => { m.init(ctx); G.sys.wood = m; }).catch((err) => console.warn('[main] trees cannot be felled', err));   // WOOD.md
-  import('./village/index.js').then((m) => { m.init(ctx); G.sys.village = m; }).catch((err) => console.warn('[main] villages are not available', err));
   import('./wildlife/index.js').then((m) => { m.init(ctx); G.sys.wildlife = m; }).catch((err) => console.warn('[main] wild animals are not available', err));
   import('./strays/index.js').then((m) => { m.init(ctx); G.sys.strays = m; }).catch((err) => console.warn('[main] Kaya and Toro are not available', err));   // src/strays/STRAYS.md
-  import('./trapping/index.js').then((m) => { m.init(ctx); G.sys.trapping = m; }).catch((err) => console.warn('[main] traps are not available', err));   // TRAPPING.md
-  import('./potions/index.js').then((m) => { m.init(ctx); G.sys.potions = m; }).catch((err) => console.warn('[main] potions are not available', err));   // POTIONS.md
   import('./weaponswap.js').then((m) => { m.init(); G.sys.weaponswap = m; }).catch((err) => console.warn('[main] changing weapons in play is not available', err));
   import('./invent/index.js').then((m) => { m.init(ctx); G.sys.invent = m; }).catch((err) => console.warn('[main] inventions are not available', err));   // INVENT.md
   import('./raise/index.js').then((m) => { m.init(ctx); G.sys.raise = m; }).catch((err) => console.warn('[main] quick building is not available', err));   // src/raise/RAISE.md
@@ -684,14 +679,18 @@ async function boot(hot) {
       if (restore.solo) choose('alone');
       return true;
     };
-    if (restore && eligible() && ui.canRecover()) {
+    if (restore && !!restore.real !== dreamSelected && eligible() && ui.canRecover()) {
       if (restore.real) await ui.recoverWorld(commit);
       else if (await prepareDream() && ui.canRecover() && commit()) startGame(saveData, true);
       if (started && !recovery.signal.aborted) emit('toast', {text:'Resumed from your last local save.',kind:'info'});
     }
   }
   recovery.abort();
-  if (hotData) startGame(hotData);   // the host reloaded the page mid-game: carry straight on
+  if (hotData && dreamSelected && G.sys.dreamReady) startGame(hotData);
+  else if (hotData && !dreamSelected) {
+    memSave = hotData;
+    await ui.recoverWorld(() => !started && !account.waiting);
+  }
 }
 
 // The host may offer the state of the page it just replaced; without a host this boots at once.

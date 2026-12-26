@@ -1,29 +1,42 @@
 // The selected hero and slime share the overlook. The opening uses the
 // same models in their village line-up, without loading another scene.
-import { G, heightAt } from '../core.js';
-import { WORLD } from '../data.js';
-import * as opening from './opening.js';
+import { G, on as subscribe, heightAt, heroStats } from '../core.js';
+import { WORLD, HEROES, HERO_IDS } from '../data.js';
+import { tick as dressParty } from '../wardrobe/state.js';
+import { cleanName } from '../wardrobe/name.js';
 import * as titlepick from './titlepick.js';
 
-// place in the line-up: x to the right, z towards the camera, yaw offset from facing it
-const CAST = [
-  { id: 'tock', x: -0.99, z: -0.1, yaw: 0.1, start: 0.6 },
-  { id: 'maren', x: 0.89, z: -0.15, yaw: -0.12, start: 1.7 },
-  { id: 'niv', x: 1.83, z: 0.0, yaw: -0.36, start: 2.6 },
-  { id: 'sorrel', x: -0.05, z: 0.04, yaw: 0.04, start: 0 },
-];
+// Only the selected player model is requested at login.
+const CAST = HERO_IDS.map(id => ({id}));
 const still = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 let on = false, filmed = false;
 
-function placeOpening() {
-  const c = WORLD.titleCam, P = G.sys.player;
-  for (const m of CAST) {
-    const h = P.loadHero(m.id), x = c.x + m.x, z = c.z + m.z;
-    h.root.position.set(x, heightAt(x, z), z); h.root.rotation.set(0, m.yaw, 0);
-    h.root.visible = !!h.skin; m.h = h; m.offset = m.start; P.stowWeapon(h, true);
-    h.setAnim('idle', { restart: true }); h.setFace('neutral');
+// Commit the login editor's appearance without loading the adventure cast.
+subscribe('game:start', e => {
+  if (e?.returning) return;
+  const p = titlepick.chosen(), previous = G.player.heroId;
+  const choice = G.sys.opening?.takeChoice();
+  const id = e?.isNew ? (choice?.id || p.id) : previous;
+  const hero = G.party.heroes[id];
+  G.party.members = [id]; G.party.active = 0; G.player.heroId = id;
+  hero.unlocked = true;
+  if (previous !== id || G.world.shape?.s !== p.shape?.s) {
+    G.cam.yaw = G.player.yaw;
+    G.cam.pitch = 0.2;
   }
-}
+  G.world.shape = p.shape;
+  if (p.look && id === p.id && (p.edited || !hero.look)) {
+    hero.look = { ...p.look };
+    dressParty();
+  }
+  const name = cleanName(choice?.name || p.name || '');
+  if (name) hero.name = name; else delete hero.name;
+  G.sys.names?.shareName();
+  if (!e?.isNew) return;
+  try { hero.hp = heroStats(id).maxHp; } catch (err) { /* keep stored health */ }
+  if (!(hero.hp > 0)) hero.hp = HEROES[id].base.hp;
+  if (G.quests?.flags) G.quests.flags.openedAs = id;
+});
 
 // Blend from the last portrait into the moving player camera. The player
 // controller still owns its orbit and collision targets throughout the pullback.
@@ -58,7 +71,7 @@ export function update(dt) {
   if (G.mode !== 'title') {
     pullBack(dt);
     if (G.sys.loginView) { G.sys.loginView.hide(); G.sys.loginView = null; }
-    opening.meet(dt);                                                                            // the slime and the Creator line, in the game
+    G.sys.opening?.meet(dt);                                                                            // the slime and the Creator line, in the game
     titlepick.hide();
     if (on) { on = false; for (const m of CAST) if (m.h && G.player.model !== m.h.root) m.h.root.visible = false; }
     return false;
@@ -66,7 +79,7 @@ export function update(dt) {
   const P = G.sys.player, camera = G.three && G.three.camera;
   if (!P || !P.loadHero || !camera) return false;
 
-  const film = opening.active();                                                                 // the new-journey opening owns the camera
+  const film = !!G.sys.opening?.active();                                                                 // the new-journey opening owns the camera
   const campus = G.sys.loginCampus;
   if (film) { campus?.hide(); G.sys.loginView = null; }
   else if (campus) {
@@ -78,7 +91,7 @@ export function update(dt) {
   }
   if (!on || film !== filmed) {
     on = true; filmed = film;
-    if (film) placeOpening();
+    if (film) G.sys.opening.placeOpening(CAST);
   }
   for (const m of CAST) {
     if (!m.h || m.mine) continue;                                                                        // stepping forward in the opening
@@ -89,7 +102,7 @@ export function update(dt) {
     m.h.update(dt, 0);
   }
   if (film) titlepick.hide();
-  if (film && opening.update(dt, CAST)) return true;
+  if (film && G.sys.opening.update(dt, CAST)) return true;
   // The camera looks over the valley. Frame the hero beside the controls on
   // landscape displays, and above the login controls on narrow screens.
   const c = G.sys.loginView || WORLD.overlook;

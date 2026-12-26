@@ -3,6 +3,7 @@
 import {drawingEntries,installDrawings} from './berkeley/previewParts.js';
 const poolFile='berkeley/memorialPool.js',seatFile='berkeley/poolSeats.js';
 const renderers=new Map([
+  ['src/berkeley/streetPilot.js','berkeley/streetPilot.js'],
   ['src/'+poolFile,poolFile],
   ['src/'+seatFile,seatFile],
   ['src/berkeley/waterDetail.js',poolFile],
@@ -97,6 +98,10 @@ async function install(file,url,state){
   if(room){
     if(typeof m[room]!=='function')return false;
     state[room]=m[room]; // Only the next entry uses the new factory.
+  }else if(file==='berkeley/streetPilot.js'){
+    if(!['streetPilot','akihabaraStorefronts','operaStorefronts'].every(
+      name=>typeof m[name]==='function'&&m[name].constructor.name==='Function'))return false;
+    state.storefronts=m;state.storefrontId=url.split('/')[2];
   }else if(file==='berkeley/facadeAppearance.js'){
     if(typeof m.decode!=='function'||Object.keys(m).length!==1)return false;
     state.facadeDecode=m.decode;state.facadeId=url.split('/')[2];

@@ -107,8 +107,8 @@ function onKeyDown(e) {
     if (b === 'interact') press('confirm');                         // F both interacts and confirms
     if (b === 'jump' && G.mode === 'dialogue') press('confirm');    // Space advances dialogue lines
   }
-  if (KEY_MENU[code] && !(code === 'KeyI' && (e.shiftKey || e.defaultPrevented || e.isComposing || G.uiHold))) pendMenu = KEY_MENU[code];
-  const slot = KEY_SWITCH[code];
+  if (KEY_MENU[code] && !e.shiftKey && !e.defaultPrevented && !e.isComposing && !G.uiHold) pendMenu = KEY_MENU[code];
+  const slot = G.sys.real ? 0 : KEY_SWITCH[code];
   if (slot && G.mode === 'play' && !G.uiHold && !G.sys.home?.tending && !G.sys.build?.isOpen?.() &&
       !e.defaultPrevented && !e.isComposing && !e.target?.closest?.('input,textarea,select,[contenteditable=true]')) {
     // Only live play owns the quick bar. Dialogue choices and editors keep their numbers.

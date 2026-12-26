@@ -74,7 +74,7 @@ function tell(o) { const n = net(); if (n) { n.link.send({ t: 'tr', ...o }); ret
 // ---- laying one ------------------------------------------------------------------------------------------------------------------------
 export function choose(k) { if (!Object.hasOwn(TRAPS, k)) return; chosen = k; side = 'trap'; keep(); }
 const keep = () => { try { localStorage.setItem(KEEP, chosen); localStorage.setItem(KEEP_SIDE, side); } catch { /* this visit only */ } };
-const mayOpen = () => G.mode === 'play' && !G.uiHold && !(G.sys.home && G.sys.home.tending);
+const mayOpen = () => !G.sys.real && G.mode === 'play' && !G.uiHold && !(G.sys.home && G.sys.home.tending);
 const mayUse = () => mayOpen() && !atHome();
 // ---- the belt: traps and potions behind one key
 const hunting = () => !!(G.world.hunt && G.world.hunt.run);                              // on a hunt, Tab and 5 belong to the hunt's own tools
@@ -377,6 +377,7 @@ export function make(id) {
 }
 /** Each journey finds a few in the bag, once. */
 function kit() {
+  if (G.sys.real) return;
   const f = G.quests.flags; told = '1';
   if (f.trapSupplies) return;
   // Existing journeys keep their original kit. Top up only missing essentials once.
@@ -397,6 +398,7 @@ export function init(ctx) {
   on('mode:changed', () => { if (G.mode === 'title') { reset(); live = false; belt.show(false); } });
   on('player:teleport', stopLaying);
   window.addEventListener('keydown', (e) => {
+    if (G.sys.real) return;
     if (e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return;
     if (e.code === 'Backslash' && mayOpen() && !G.sys.build?.isOpen?.()) {
       e.preventDefault();
@@ -417,7 +419,7 @@ export function init(ctx) {
     e.preventDefault(); if (e.repeat) return;
     if (e.code === 'Tab') { press(); downTs = e.timeStamp; } else next(e.shiftKey ? -1 : 1);
   }, true);
-  window.addEventListener('keyup', (e) => { if (e.code !== 'Tab') return; if (opened && e.timeStamp - downTs < HOLD_MS) { opened = false; belt.show(false); } release(false); }, true);      // a frame that hung is not a long press
+  window.addEventListener('keyup', (e) => { if (G.sys.real || e.code !== 'Tab') return; if (opened && e.timeStamp - downTs < HOLD_MS) { opened = false; belt.show(false); } release(false); }, true);      // a frame that hung is not a long press
   window.addEventListener('blur', () => { if (downAt) release(false, true); });
 }
 /** The journal's section about hushed creatures (wildlife/journal.js). */

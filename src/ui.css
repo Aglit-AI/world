@@ -42,7 +42,7 @@ body { overscroll-behavior: none; -webkit-touch-callout: none; -webkit-tap-highl
 @font-face {font-family:Sora;src:url("../assets/fonts/Sora-Variable.ttf") format("truetype");font-weight:100 800;font-display:swap}
 @font-face {font-family:Manrope;src:url("../assets/fonts/Manrope-Variable.ttf") format("truetype");font-weight:200 800;font-display:swap}
 .boot-card {position:relative;text-align:center;width:min(320px,78vw);margin:0;font-family:Manrope,system-ui,sans-serif}
-.boot-sub {font:italic 500 clamp(18px,2.8vmin,25px)/1.28 'Alegreya Sans',Georgia,serif;letter-spacing:.018em;color:#e1eafa;margin:.25em 0 clamp(16px,5dvh,44px)}
+.boot-sub {font:italic 500 clamp(16px,2.5vmin,22px)/1.28 'Alegreya Sans',Georgia,serif;letter-spacing:.018em;color:#e1eafa;margin:.25em 0 clamp(16px,5dvh,44px)}
 .boot-bar {height:3px;border-radius:6px;background:#ffffff38;overflow:hidden}
 .boot-bar-fill { height: 100%; width: 100%; background:linear-gradient(90deg,#ffbb6e,#fff1c6); border-radius: 99px; transform-origin: left center; transform: scaleX(.025); }
 .boot-bar-fill.live { animation: none; transition: transform .25s ease; }
@@ -341,10 +341,6 @@ body.preparing-world { background: radial-gradient(ellipse at 70% 30%,#65649d,#3
 
 /* ---------------------------------------------------------------- HUD: skills (bottom right) + touch buttons */
 .hud-br { position: absolute; right: 1.3em; bottom: 1.5em; display: flex; align-items: flex-end; gap: .8em; --ec: var(--gold); }
-.pet-keys { position: absolute; right: 0; bottom: calc(100% + 1.7em); display: flex; gap: .45em; }
-.pet-keys[hidden], .touch-on .pet-keys, html.tc-on .pet-keys, .hud-br:has(.sk-deny.on) .pet-keys { display: none; }
-#ui-root .pet-keys button { display: inline-flex; align-items: center; gap: .4em; padding: .28em .75em .28em .4em; background: rgba(18,14,30,.72); color: var(--paper); font: 600 .85em var(--f-body); white-space: nowrap; border-radius: 1.5em; pointer-events: auto; }
-#ui-root .pet-keys button:hover { color: var(--gold); }
 .sk { position: relative; width: 4em; height: 4em; border-radius: 50% !important; background: var(--paper) !important; display: grid; place-items: center; box-shadow: var(--line), 0 .2em 0 2px var(--ink), 0 .45em 1em rgba(30, 26, 58, .3); transition: transform .1s ease, box-shadow .15s ease; }
 .sk-ult { width: 4.7em; height: 4.7em; }
 .sk.down { transform: scale(.93); }
@@ -1076,7 +1072,6 @@ html.exploring-earth #ui-root :is(.sk-skill,.sk-ult,.sk-deny,.tb-attack,.tb-lock
 .tp-name input { all:unset; width:7em; text-align:left; font:16px var(--f-display); }
 .tp-name:focus-within { outline:1px solid var(--gold); }
 .tp-msg:empty {display:none}
-#tp-reservation {flex:1 0 100%;color:#fff3cf;text-shadow:0 1px 3px #0f1026;text-align:center;font:600 12px/1.3 var(--f-body)}
 .tp-msg,.tp-line.miss span {color:#ffc5ac}
 .tp-tag { position:fixed;z-index:30;display:none;transform:translate(-50%,-100%);padding:4px 12px;background:#211c3be8;
   border-bottom:2px solid var(--hc);border-radius:12px;font:15px var(--f-display);color:#fff3dc;pointer-events:none;white-space:nowrap; }
@@ -1303,7 +1298,7 @@ html { overscroll-behavior: none; }
 .tp-identity { display:flex; align-items:stretch; gap:6px; flex:1 1 100%; min-width:0; }
 .tp-identity .tp-name { flex:1; min-width:0; justify-content:center; }
 .tp-identity .tp-find { flex:1; width:0; max-width:none; margin:0; height:auto; font-size:16px; }
-.tp-identity [hidden], .tp-search[aria-expanded=false] svg > path, .tp-search[aria-expanded=true] g { display:none; }
+.tp-identity[hidden], .tp-identity [hidden], .tp-search[aria-expanded=false] svg > path, .tp-search[aria-expanded=true] g { display:none; }
 .tp-search { display:grid; place-items:center; min-width:44px; min-height:var(--field,44px); background:#0f1026b8; color:var(--gold); border:1px solid #f5d38655; border-radius:12px; cursor:pointer; }
 .tp-search:hover, .tp-search:focus-visible { border-color:var(--gold); }
 
@@ -1352,11 +1347,26 @@ html { overscroll-behavior: none; }
 .atlas-pages button:disabled {opacity:.32;cursor:default}
 /* Destination controls stay on the map, independent of the scrolling results. */
 .atlas-trip {position:absolute;bottom:34px;left:50%;transform:translateX(-50%);z-index:5;
-  width:min(31em,calc(100% - 20px));display:flex;align-items:center;gap:12px;
+  width:min(36em,calc(100% - 20px));display:flex;align-items:center;gap:10px;container:trip / inline-size;
   padding:10px 6px 12px 16px;border:2px solid var(--ink);border-radius:20px;
   background:var(--paper);box-shadow:0 4px 14px #231f3940;cursor:default}
 .atlas-trip[hidden] {display:none}
-.atlas-destination {min-width:0;flex:1;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+.atlas-preview {display:block;width:108px;height:60px;object-fit:cover;flex:none;border-radius:10px;box-shadow:0 0 0 1px #9b835d70}
+.atlas-preview[hidden] {display:none}
+.atlas-place {min-width:0;flex:1}
+.atlas-context {display:block;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink-soft);font:600 13px/1.2 var(--f-body)}
+@container trip (max-width:430px) {
+  .atlas-preview {width:74px;height:48px}
+  .atlas-trip .atlas-travel {min-width:80px!important;padding-inline:10px!important}
+}
+@container trip (max-width:325px) {
+  .atlas-preview {width:54px;height:44px}
+  .atlas-context {display:none}
+}
+@container trip (max-width:240px) {
+  .atlas-preview {display:none}
+}
+.atlas-destination {min-width:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
   overflow:hidden;overflow-wrap:anywhere;font:600 clamp(14px,1.3vw,19px)/1.2 var(--f-display)}
 .atlas-trip .atlas-travel,.mp-map .earth-card .btn,.mp-map .dream-resume .btn {
   min-height:48px;min-width:106px;font-size:18px!important;touch-action:manipulation}
@@ -1497,7 +1507,7 @@ html.tc-on #ui-root .hud-btns { gap: 4px; margin-bottom: 0; }
   text-shadow:0 2px 3px #18213480,0 4px 32px #ffdb9c42;
 }
 .L-title .title-ver {display:none!important}
-.L-title .title-sub {display:block;color:#fff3d8;font:italic 500 clamp(18px,2.8vmin,25px)/1.28 'Alegreya Sans',Georgia,serif;letter-spacing:.018em;text-transform:none;text-shadow:0 1px 6px #061624;margin:.2em 0 .4em}
+.L-title .title-sub {display:block;color:#fff3d8;font:italic 500 clamp(16px,2.5vmin,22px)/1.28 'Alegreya Sans',Georgia,serif;letter-spacing:.018em;text-transform:none;text-shadow:0 1px 6px #061624;margin:.2em 0 .4em}
 .make-look {flex:1 0 100%;min-width:0;margin:5px 0;color:#fff6dc}
 .look-nav {display:grid;grid-template-columns:1fr 1fr 1.2fr 1.65fr;gap:4px}
 .make-look button,.make-look select {box-sizing:border-box;border:1px solid #ffe7ac44;border-radius:6px;background:#102339bd;color:inherit;min-height:39px;padding:0 5px;cursor:pointer;font:600 14px var(--f-body);touch-action:manipulation}
@@ -1587,7 +1597,7 @@ html.tc-on .cursor-release { display:none; }
 @media (aspect-ratio <= 11/10), (height > 600px) and (width < 850px) {
   .L-title .title-card {width:min(440px,94vw);margin-bottom:max(10px,env(safe-area-inset-bottom))}
   .L-title .title-logo {font-size:clamp(32px,5.5dvh,54px)}
-  .L-title .title-sub {font-size:clamp(15px,2.2dvh,20px);margin:0}
+  .L-title .title-sub {font-size:clamp(14px,2dvh,18px);margin:0}
   .L-title .title-actions {padding:6px 8px}
   .L-title .look-fields:not([hidden]) {padding:6px;gap:4px}
 }
@@ -1605,7 +1615,6 @@ html.tc-on .cursor-release { display:none; }
 
 /* Use the same vector lettering as the Aglit home page. */
 .aglit-mark {display:block;width:min(90%,340px);height:auto;margin:12px auto 16px;filter:brightness(0) invert(1) drop-shadow(0 2px 6px #081b34aa)}
-.L-title #tp-reservation:empty {display:none}
 .L-title .login-options {flex:1 0 100%;order:2;text-align:center;font-size:14px}
 .login-options summary {list-style:none;cursor:pointer;padding:10px;color:#fff8e7}
 .login-options summary::-webkit-details-marker {display:none}
@@ -1725,4 +1734,3 @@ dialog.angler button:last-child {background:transparent;color:#254254}
   .L-title .look-studio {animation:none}
   .L-title .look-launch button,.L-title .look-back {transition:none}
 }
-

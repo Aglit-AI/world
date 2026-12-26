@@ -1810,8 +1810,6 @@ const onDeck = (x, z, y) => P.floors.length > 0 && deckAt(x, z, y) > heightAt(x,
 function groundMove(dt, vx, vz) {
   const p = P.pos, ox = p.x, oz = p.z;
   resolveXZ(ox + vx * dt, oz + vz * dt);
-  if(_res.hit && _res.tree && S.base==='ground' && wishMag>.2 && !S.tumble)
-    G.sys.real?.treeImpact(_res.tree);
   let nx = _mv.x, nz = _mv.z;
   const gh0 = floorOf(ox, oz, p.y);
   let gh1 = floorOf(nx, nz, p.y);
@@ -2738,6 +2736,36 @@ function writeCamera(cx, cy, cz, lx, ly, lz) {
   if (Math.abs(camera.fov - cam.fov) > 0.02) { camera.fov = cam.fov; camera.updateProjectionMatrix(); }
 }
 
+// Art inspection uses the real orbit camera as its moving start/end pose.
+// Track a bearing around the work instead of cutting through its middle.
+let artFrame = null, artTime = 0;
+function presentArt(shot, dt, cx, cy, cz, lx, ly, lz) {
+  const cam = G.cam, oldFov = cam.fov;
+  if (shot) artFrame = shot;
+  const [fov, x, y, z, a, b, c] = artFrame;
+  if (reducedLaunchMotion?.matches) artTime = shot ? 1 : 0;
+  else artTime = clamp01(artTime + dt / (shot ? .83 : -.56));
+  if (artTime === 0) {
+    artFrame = null;
+    writeCamera(cx, cy, cz, lx, ly, lz);
+    return;
+  }
+  const t = artTime * artTime * (3 - 2 * artTime);
+  const r0 = Math.hypot(cx - a, cz - c), r1 = Math.hypot(x - a, z - c);
+  const start = Math.atan2(cx - a, cz - c), end = Math.atan2(x - a, z - c);
+  const angle = start + angleDelta(start, end) * t;
+  const r = lerp(r0, r1, t);
+  const u = a + r * Math.sin(angle), w = c + r * Math.cos(angle);
+  const v = lerp(cy, y, t) + Math.min(r0, r1, 14) * t * (1 - t) * .42;
+  // Keep the subject in frame when the player approaches from the far side.
+  const bearing = Math.atan2(lx - cx, lz - cz);
+  const yaw = angle + Math.PI + angleDelta(start + Math.PI, bearing) * (1 - t);
+  const pitch = lerp(Math.atan2(ly - cy, Math.hypot(lx - cx, lz - cz)), Math.atan2(b - y, r1), t);
+  cam.fov = lerp(oldFov, fov, t);
+  writeCamera(u, v, w, u + Math.sin(yaw), v + Math.tan(pitch), w + Math.cos(yaw));
+  cam.fov = oldFov;
+}
+
 /** Third-person orbit camera (title: slow orbit over the village). Runs after everything has moved. */
 export function updateCamera(dt) {
   const camera = S.camera, cam = G.cam;
@@ -2745,6 +2773,7 @@ export function updateCamera(dt) {
   const mode = G.mode;
   cam.shake = cam.shake > 0.0008 ? cam.shake * Math.exp(-6 * dt) : 0;
   if (mode === 'title' || mode === 'boot') {
+    artFrame = null; artTime = 0;
     const tc = WORLD.titleCam;
     CAM.titleA += tc.speed * dt;
     const cx = tc.x + Math.sin(CAM.titleA) * tc.radius, cz = tc.z + Math.cos(CAM.titleA) * tc.radius;
@@ -2754,6 +2783,11 @@ export function updateCamera(dt) {
     CAM.snap = true;
     writeCamera(cx, cy, cz, tc.x, base + 6, tc.z);
     return;
+  }
+  const shot = mode === 'dialogue' && G.dialogue.id === 'world_artwork'
+    ? G.sys.real?.artView?.(camera.aspect) : null;
+  if (CAM.snap || !G.sys.real || (!shot && mode !== 'play')) {
+    artFrame = null; artTime = 0;
   }
   const it = G.intent, p = P.pos;
   if (mode === 'play' || mode === 'dead') {
@@ -2801,7 +2835,7 @@ export function updateCamera(dt) {
 
   wantDist += CAM.buffalo * (P.grounded ? 1.45 : 2.4);
   // --- dialogue: over-the-shoulder two-shot of the hero and whoever G.cam.focus points at
-  const f = cam.focus;
+  const f = shot ? null : cam.focus;
   if (mode === 'dialogue' && f) {
     CAM.fx = f.x; CAM.fy = f.y; CAM.fz = f.z;
     const yawF = yawTo(p.x, p.z, f.x, f.z);
@@ -2845,7 +2879,9 @@ export function updateCamera(dt) {
   cam.fov = damp(cam.fov, baseFov() + (S.launched && !reducedLaunchMotion?.matches ? 8 * clamp01(P.vel.y / 30) : fast ? 6 : 0) - CAM.dlg * 6 + (CAM.tall > 0.01 ? 9 : 0), 5, dt);
   // squeezed against a wall: do not fill the screen with the back of the hero's head
   if (S.active) S.active.root.visible = Math.hypot(cx - lx, cy - oy, cz - lz) > 1.15;
-  writeCamera(cx, cy, cz, lx, oy + tallView(cx, cy, cz, lx, oy, lz, dt), lz);
+  const targetY = oy + tallView(cx, cy, cz, lx, oy, lz, dt);
+  if (shot || artFrame) presentArt(shot, dt, cx, cy, cz, lx, targetY, lz);
+  else writeCamera(cx, cy, cz, lx, targetY, lz);
 }
 /** With such a foe right behind the camera, the view comes closer to the hero instead of going into its body. */
 function outside(lx, lz, bx, bz, dist) {

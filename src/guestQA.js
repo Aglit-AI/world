@@ -34,6 +34,9 @@ async function launch(){
     }
     target.searchParams.set(key,pair.join(','));
   }
+  // Only a language tag is forwarded. The game checks it against its own catalog.
+  const lang=query.get('lang');
+  if(lang && /^[a-z]{2,3}(?:-[a-z0-9]{2,8}){0,2}$/i.test(lang))target.searchParams.set('lang',lang);
   if(location.hash==='#dev')target.hash='dev';
   frame.referrerPolicy='no-referrer';
   frame.src=target.href;

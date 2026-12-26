@@ -1,4 +1,4 @@
-/* Aglit World — playing together (net/panel.js). Uses the tokens of ../ui.css. */
+/* World — playing together (net/panel.js). Uses the tokens of ../ui.css. */
 #net { position: fixed; inset: 0; z-index: 12; pointer-events: none; overflow: hidden; color: var(--ink); font: 600 clamp(11px, calc(1.9vmin + 2px), 16px)/1.32 var(--f-body); user-select: none; -webkit-user-select: none; }
 #net * { box-sizing: border-box; } #net [hidden] { display: none !important; }
 #net button { font: 700 1em/1.1 var(--f-display); color: var(--ink); border: 0; background: var(--paper); border-radius: .8em; padding: .6em 1em; cursor: pointer; pointer-events: auto; box-shadow: 0 0 0 2px var(--ink), 0 .2em 0 2px var(--ink); }
@@ -30,19 +30,6 @@
 @keyframes net-pop { from { transform: scale(.4); } to { transform: none; } }
 .net-hud { position: absolute; right: 1em; top: 17em; display: flex; flex-direction: column; align-items: flex-end; gap: .35em; }
 #net .net-pill { display: flex; align-items: center; gap: .45em; padding: .35em .75em; border-radius: 99px; font-size: .88em; box-shadow: 0 0 0 2px var(--ink); } .net-pill .net-dot { width: .7em; height: .7em; box-shadow: none; }
-.hud-tl .net-keys { display:flex; align-items:center; gap:.22em; width:100%; }
-.hud-tl .net-keys[hidden], html.tc-on .hud-tl .net-keys { display:none; }
-#ui-root .net-keys button {
-  display:flex; flex:auto; align-items:center; justify-content:center; gap:.35em;
-  padding:.34em .25em; min-height:24px; border-radius:.45em;
-  font:700 max(11px,.8em)/1.2 var(--f-body); background:#17213bc9; color:#fffaf0;
-}
-#ui-root .net-keys kbd { background:#ffedc9; color:#222842; border-radius:.3em; padding:0 .32em; font:700 max(10px,.88em)/1.4 system-ui; }
-#ui-root .net-keys button:is(:hover,:focus-visible) { background:#354763; }
-@media (max-width:530px) {
-  .hud-tl .net-keys { width:min(100%, 100vw - 172px); }
-  #ui-root .net-keys button { flex-direction:column; gap:.15em; }
-}
 .net-log { position: absolute; left: 1em; bottom: 6.6em; width: min(23em, 46vw); display: flex; flex-direction: column; gap: .25em; align-items: flex-start; color: var(--paper); text-shadow: var(--outline); }
 .net-log div { max-width: 100%; overflow-wrap: anywhere; transition: opacity .6s; padding: .1em .5em; border-radius: .6em; background: rgba(30, 26, 58, .38); } .net-log .net-line { opacity: .92; } .net-log .old { opacity: 0; }
 .net-log .net-join { border-inline-start: 2px solid #82e5d6; background: rgba(21, 34, 52, .82); padding: .32em .75em; }
@@ -95,3 +82,43 @@ html body #net.chatting .net-chat-hint {top:auto;bottom:calc(100% + 4px)}
 html body #net.chatting .net-talk:has(.net-chat-hint:not([hidden]):not(:empty)) ~ .net-log,
 html body #net.chatting:has(.net-chat-hint:not([hidden]):not(:empty)) .net-log {bottom:calc(134px + env(safe-area-inset-bottom))}
 html body #net.chatting .net-talk input {font:500 16px Manrope,system-ui;min-height:42px}
+
+/* Web keeps the composer open. Only actual focus takes input from play. */
+#net.pets-open :is(.net-talk,.net-log,.net-hud),
+#net.docked .net-close,#net.docked .net-chat-hint {display:none}
+html body #net.docked .net-talk {
+  top:auto;bottom:calc(14px + env(safe-area-inset-bottom));left:max(14px,env(safe-area-inset-left));
+  width:min(23rem,calc(100vw - 28px));transform:none;
+}
+#net.docked .net-talk input {
+  height:44px;padding:10px 46px 10px 17px;border-radius:22px;background:#13283dd9;
+  color:#fff9eb;box-shadow:none;border:1px solid #ffe2a185;font:500 17px var(--f-body);
+}
+#net.docked .net-talk input:focus {outline:none;border-color:#ffe2a1;caret-color:#ffe2a1}
+#net.docked .net-talk input::placeholder {opacity:1;color:#fff9ebcc}
+#net.docked .net-talk .net-send {
+  position:absolute;right:0;top:0;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;
+  display:grid;place-items:center;border:0;background:none;border-radius:50%;font-size:0;box-shadow:none;color:#ffe2a1;
+}
+#net.docked .net-talk .net-send:before {
+  content:'';width:20px;height:18px;background:currentColor;clip-path:polygon(0 0,100% 50%,0 100%,14% 57%,63% 50%,14% 43%);
+}
+#net.docked .net-talk input:placeholder-shown ~ .net-send {visibility:hidden}
+#net.docked.writing .net-talk.addressed .net-chat-hint {
+  display:block;top:auto;bottom:calc(100% + 6px);font:500 14px/1.3 var(--f-body);
+}
+html body #net.docked .net-log {
+  left:max(14px,env(safe-area-inset-left));bottom:calc(66px + env(safe-area-inset-bottom));
+  width:min(23rem,calc(100vw - 28px));max-height:30dvh;overflow-y:auto;overscroll-behavior:contain;
+  scrollbar-width:none;touch-action:pan-y;pointer-events:auto;
+}
+html body #net .net-hud {left:auto;right:14px;top:calc(var(--world-actions-bottom,78px) + env(safe-area-inset-top))!important}
+html body #net.chatting .net-talk input {font:500 17px var(--f-body)}
+html body #net.chatting .net-log {font:500 16px var(--f-body)}
+html.tc-on body #net.docked .net-talk {top:calc(var(--world-chat-top,150px) + var(--tc-st));bottom:auto;left:calc(12px + var(--tc-sl));width:min(16rem,60vw)}
+html.tc-on body #net.docked .net-log {top:calc(var(--world-chat-top,150px) + 51px + var(--tc-st));bottom:auto;left:calc(12px + var(--tc-sl));width:min(16rem,60vw);transform:none}
+html.tc-on body #net.chatting .net-talk {top:auto}
+html.tc-on body #net.chatting .net-log {top:auto}
+html.tc-busy #net.docked .net-talk,.tending #net.docked .net-talk {display:none}
+
+.net-tag > div > i {display:none}

@@ -58,6 +58,7 @@ export function next(step = 1) {
 const me = () => G.party.heroes[activeHeroId()];
 const lacking = () => 1 - me().hp / Math.max(1, heroStats(activeHeroId()).maxHp);
 function mayUse() {
+  if (G.sys.real) return false;
   if (G.mode !== 'play' || G.uiHold) return false;
   if (G.sys.home && G.sys.home.tending) return false;
   return true;
@@ -174,7 +175,7 @@ export function init(ctx) {
   on('net:heal', hear);
   on('mode:changed', () => { if (G.mode === 'dead' || G.mode === 'title') { sip = null; later.length = 0; coming.clear(); asked = null; } });
   // alone, Maren's garden: the bar shows what it will still give (combat.js does the healing)
-  on('action:start', (e) => { const s = !live() && e.kind === 'ult' && SKILL_HEALS[e.heroId] && SKILL_HEALS[e.heroId].ult; if (s) { const p = G.player.pos, x = p.x, z = p.z;
+  on('action:start', (e) => { if (G.sys.real) return; const s = !live() && e.kind === 'ult' && SKILL_HEALS[e.heroId] && SKILL_HEALS[e.heroId].ult; if (s) { const p = G.player.pos, x = p.x, z = p.z;
     for (let i = 0; i <= s.ticks; i++) later.push({ t: s.delay + i * s.tick + 0.05, fn: () => expect('me', 'ult', s.frac, Math.hypot(G.player.pos.x - x, G.player.pos.z - z) <= s.radius ? s.ticks - i : 0) }); } });
   window.addEventListener('keydown', (e) => {
     if ((e.code !== 'Tab' && e.code !== 'Digit5') || e.repeat || e.metaKey || e.ctrlKey || e.altKey || hunting() || (G.sys.trapping && G.sys.trapping.holdsTab) || !mayUse()) return;      // trapping/: one belt for both

@@ -1,5 +1,6 @@
+import { brandHeader, worldClose } from '../worldMenu.js';
 // =============================================================================
-// Aglitica — wardrobe/panel.js
+// World — wardrobe/panel.js
 // The wardrobe: pick a hero, write a wish or tap a look, a new cut, a colour or a small thing; it is on the hero at once.
 // Opens with 7, from the pause menu, or by talking to Lucas. Trying is free. The first look kept for each hero is free, later
 // ones cost LOOK_PRICE Starseeds; owned looks and own colours are free to wear again. Every wish ends in a change that is
@@ -56,7 +57,12 @@ function build() {
   view.addEventListener('wheel', (e) => { near = e.deltaY < 0 ? 'head' : null; }, { passive: true }); shield(view);
   root = shield(el('div', 'ow ow-panel')); root.id = 'wardrobe'; root.hidden = true; root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', 'Wardrobe');
   for (const n of ['keydown', 'keyup', 'keypress']) root.addEventListener(n, (e) => { e.stopPropagation(); if (n === 'keydown' && (e.key === 'Escape' || (e.code === 'Digit7' && e.target.tagName !== 'INPUT'))) { e.preventDefault(); leave(); } });
-  const head = el('div', 'head'); head.append(el('h2', '', 'Wardrobe'), button('Close', () => leave())); parts.who = el('div', 'who');
+  const head = el('div', 'head'), done = button('Close', () => leave());
+  brandHeader(head);
+  done.innerHTML = worldClose;
+  done.setAttribute('aria-label', 'Close wardrobe');
+  head.append(el('h2', '', 'Wardrobe'), done);
+  parts.who = el('div', 'who');
   const wish = el('div', 'wish'); parts.input = el('input'); parts.input.type = 'text'; parts.input.maxLength = 140; parts.input.placeholder = 'Long red coat, twin tails, glasses…'; parts.input.setAttribute('aria-label', 'Describe a look');
   parts.input.addEventListener('keydown', (e) => { if (e.key === 'Enter') ask(parts.input.value); }); wish.append(parts.input, button('Show', () => ask(parts.input.value)));
   parts.price = el('div', 'price'); parts.say = el('div', 'say'); parts.say.setAttribute('role', 'status'); parts.ask = el('div', 'ask'); parts.ask.hidden = true; parts.body = el('div', 'body');
@@ -188,6 +194,7 @@ function lens() {
   c.setViewOffset(W, H, at.x - fw / 2 / at.z, at.y - fh / 2 / at.z, W / at.z, H / at.z);
 }
 export function open(heroId) {
+  if (G.sys.real) return false;
   const h = HERO_IDS.includes(heroId) ? heroId : activeHeroId(); if (!G.party || !G.party.heroes[h]) return false;
   if (!root) build(); if (!root.hidden) { pick(h); return true; }
   root.hidden = view.hidden = false; document.body.classList.add('dressing'); if (G.sys.input) G.sys.input.exitPointerLock(); G.uiHold = true;

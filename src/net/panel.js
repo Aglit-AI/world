@@ -1,10 +1,11 @@
+import { t as chatText } from '../i18n.js';
 import { alertControl, clearAlert, incomingInvite, resetAlerts } from './inviteAlerts.js';
 import { cleanMessage } from '../cleanMessage.js';
 import { mention } from './mention.js';
 import { controls as channelControls } from './editors.js';
 import { channelPicker, channel, channelHash, label as channelLabel } from './choice.js';
 // =============================================================================
-// Aglit World — net/panel.js
+// World — net/panel.js
 // Everything on screen for playing together: the room card, name tags, chat, gestures, pointers. Names and chat come from other people:
 // they are only ever written with textContent.
 // =============================================================================
@@ -27,7 +28,7 @@ const PIC = {
   puzzled: ['Not sure', svg('<path fill="none" stroke-width="4" d="M10 11c0-8 13-7 12 1-1 5-6 4-6 9"/><circle cx="16" cy="27" r="1.6"/>')],
   spark: ['Ready', svg('<path d="M16 3l3 9 10 4-10 4-3 9-3-9-10-4 10-4z"/>')],
 };
-let net = null, root = null, card = null, tags = null, log = null, hud = null, actions = null, talk = null, moods = null, help = null, note = null, pill = null;
+let net = null, root = null, card = null, tags = null, log = null, hud = null, talk = null, moods = null, help = null, note = null, pill = null;
 let placeT = 0, shown = false, asked = '', said = '', saidOk = false, marksT = 0, copied = 0, listT = 0, sure = -1, sureT = 0, wasTalk = false;
 const tagOf = new Map(), pinEls = new Map(), lines = [];
 
@@ -60,27 +61,23 @@ export function init(n) {
   tags = el('div'); log = el('div', 'net-log'); log.setAttribute('aria-live', 'polite');
   pill = button('', 'net-pill', () => net.retrying ? net.reconnect() : open(), 'Playing together');
   hud = el('div', 'net-hud', null, [pill]);
-  // The control legend belongs to the player's health card. Only messages
-  // and the actual world marker belong in the 3D view.
-  const shortcut = (label, key, fn) => {
-    const b = button(label, '', fn, label + ' (' + key + ')');
-    b.setAttribute('aria-keyshortcuts', key);
-    b.append(el('kbd', '', key));
-    return b;
-  };
-  actions = el('div', 'net-keys', null, [
-    shortcut('Chat', 'Enter', openTalk),
-    shortcut('Emoji', 'V', () => toggleMoods()),
-    shortcut('Point', 'H', () => net.point()),
-  ]);
-  document.querySelector('.hud-tl .hero-vitals')?.after(actions);
-  const input = el('input', '', null, null, { type: 'text', maxLength: NET.CHAT_MAX, placeholder: 'Say something, Enter to send', autocomplete: 'off' }); input.setAttribute('aria-label', 'Message to the room');
+  on('net:action', action => {
+    if (G.mode !== 'play') return;
+    if (action === 'chat') openTalk();
+    if (action === 'emoji') toggleMoods();
+    if (action === 'point') pointHere();
+  });
+  const input = el('input', '', null, null, { type: 'text', maxLength: NET.CHAT_MAX, placeholder: chatText('chat.message','Message'), autocomplete: 'off' }); input.setAttribute('aria-label', 'Message to the room');
   // Preserve input focus while using the chat buttons.
   const keep = (b) => { b.addEventListener('pointerdown', (e) => e.preventDefault()); return b; };
   input.enterKeyHint = 'send';
   input.addEventListener('input', aim);
+  input.addEventListener('focus', () => {
+    if (!composing) openTalk();
+    if (!composing) input.blur();
+  });
   const send = keep(button('Send', 'gold net-send', sendText));
-  talk = el('div', 'net-talk', null, [input, send, keep(button('✕', 'net-close', closeTalk, 'Close chat'))], { hidden: true });
+  talk = el('div', 'net-talk', null, [input, send, keep(button('✕', 'net-close', closeTalk, 'Return to game'))], { hidden: true });
   const hint = el('small', 'net-chat-hint', '', null, { id: 'chat-hint' });
   input.setAttribute('aria-describedby', hint.id);
   talk.append(hint);
@@ -110,25 +107,48 @@ export function init(n) {
   root.append(tags, hud, log, talk, moods, help, note, card);
   document.body.append(root);
   on('net:open', () => open());
-  on('mode:changed', () => { if (G.mode !== 'play') { close(); closeTalk(); toggleMoods(false); } net.holdLift(false); invite(); });
+  on('wildlife:journal', ({open}) => { root.classList.toggle('pets-open', open); });
+  on('mode:changed', () => { if (G.mode !== 'play') { close(); closeTalk(); toggleMoods(false); } syncComposer(); net.holdLift(false); invite(); });
   window.addEventListener('keydown', keyDown, true);
   document.addEventListener('keyup', (e) => { if (e.code === KEYS.point) net.holdLift(false); }, true);
   window.addEventListener('blur', () => net.holdLift(false));
   document.addEventListener('dblclick', mapPoint);
-  invite(); refresh();
+  invite(); refresh(); syncComposer();
 }
 const typing = () => { const a = document.activeElement; return !!a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable); };
+// The docked web composer is visible during play without claiming gameplay input.
+let composing = false;
+function syncComposer() {
+  const web = !window.webkit?.messageHandlers?.aglitica && !window.AgliticaAndroid;
+  talk.hidden = !composing && (!web || G.mode !== 'play' || shown);
+  // Native app shells still need their keyboard panel. On the web the field
+  // never moves, reveals the backlog or changes the HUD when it takes focus.
+  root.classList.toggle('chatting', !web && composing);
+  root.classList.toggle('docked', web && !talk.hidden);
+  root.classList.toggle('writing', composing);
+  if (!composing) {
+    const input = talk.firstChild;
+    input.placeholder = chatText('chat.message','Message');
+    input.setAttribute('aria-label', input.placeholder);
+  }
+}
+function pointHere() {
+  if (net.live) net.point();
+  else emit('toast', {text:'Join a room to point for other players.', kind:'info'});
+}
 function keyDown(e) {
-  if (e.key === 'Escape' && !e.isComposing && (!talk.hidden || !moods.hidden || shown)) {
+  if (e.key === 'Escape' && !e.isComposing && (composing || !moods.hidden || shown)) {
     e.preventDefault(); e.stopImmediatePropagation();
-    if (!talk.hidden) closeTalk();
+    if (composing) closeTalk();
     else if (!moods.hidden) toggleMoods(false);
     else close();
     return;
   }
-  if (!talk.hidden || typing() || e.isComposing || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || G.mode !== 'play') return;
+  if (composing || typing() || e.isComposing || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || G.mode !== 'play') return;
   const chatKey = e.key === 'Enter' || e.code === 'Enter' || e.code === 'NumpadEnter';
   if (!net.live) {
+    if (e.code === KEYS.point && !e.repeat && !G.uiHold) pointHere();
+    if (e.code === KEYS.mood && !e.repeat && !G.uiHold) toggleMoods();
     if (chatKey && !e.repeat && !G.uiHold && !e.target?.closest?.('button,a,[role=button]')) {
       e.preventDefault(); e.stopImmediatePropagation();
       openTalk();
@@ -142,10 +162,10 @@ function keyDown(e) {
     e.preventDefault(); e.stopImmediatePropagation(); openTalk();
   }
   else if (e.code === KEYS.mood) toggleMoods();
-  else if (e.code === KEYS.point) { if (net.lift) net.holdLift(true); else net.point(); }
+  else if (!G.uiHold && e.code === KEYS.point) { if (net.lift) net.holdLift(true); else pointHere(); }
 }
 const free = () => { if (G.sys.input) G.sys.input.exitPointerLock(); };
-const hold = () => { G.uiHold = shown || !talk.hidden || !moods.hidden; };
+const hold = () => { G.uiHold = shown || composing || !moods.hidden; };
 function chatLocked() {
   emit('toast',{text:'Chat is unavailable on this connection. Reconnect to try again.',kind:'info'});
 }
@@ -163,7 +183,11 @@ function openTalk(guide) {
     if (!net.live) net.reconnect();
     if (net.live && !net.canTalk) return chatLocked();
   }
-  toggleMoods(false); aim(); talk.hidden = false; root.classList.add('chatting'); log.scrollTop = log.scrollHeight; free(); hold(); talk.firstChild.focus();
+  toggleMoods(false);
+  composing = true;
+  aim(); syncComposer();
+  if (!root.classList.contains('docked')) log.scrollTop = log.scrollHeight;
+  free(); hold(); talk.firstChild.focus({preventScroll:true});
 }
 function chatScope() {
   if (net.globalChat) return 'Global';
@@ -173,11 +197,15 @@ let askingLucas = false;
 function aim() {
   const input = talk.firstChild, direct = mention(input.value.trim().replace(/\s+/g, ' '));
   const live = net.live && net.status === 'on', guest = live && !net.canBroadcast;
-  input.placeholder = guest || !live ? '@Lucas or @Name#TAG' : 'Message ' + chatScope();
+  input.placeholder = chatText('chat.message','Message');
+  // Only show extra guidance for an explicit recipient or a separate guide session.
+  talk.classList.toggle('addressed', !!direct || heldDraft !== null);
   input.setAttribute('aria-label', input.placeholder);
   const send = talk.querySelector('.net-send');
+  send.title = heldDraft !== null || direct?.guide ? 'Ask Lucas' : direct ? 'Private message' :
+    guest ? 'Sign in to post' : 'Send to ' + chatScope();
   if (heldDraft !== null) {
-    input.placeholder = 'Ask Lucas about this area';
+    if (net.choice !== 'alone') input.placeholder = chatText('chat.ask','Ask Lucas');
     input.setAttribute('aria-label', input.placeholder);
     send.textContent = askingLucas ? 'Asking…' : 'Lucas';
     talk.lastChild.textContent = 'Only Lucas · The team saves your message and game location. Omit personal details.';
@@ -207,7 +235,7 @@ async function guideQuestion(input, text) {
       else if (!input.value) input.value = draft;
     }
     tell('Couldn’t reach Lucas. Please try again.');
-  } finally { askingLucas = false; if (!talk.hidden) aim(); }
+  } finally { askingLucas = false; if (composing) aim(); }
 }
 let pending = null;
 function sendText() {
@@ -251,20 +279,20 @@ export function chatFailed(reason) {
   if (pending && !(heldDraft ?? input.value)) {
     if (heldDraft !== null) heldDraft = pending.text;
     else input.value = pending.text;
-    if (!talk.hidden) aim();
+    if (composing) aim();
     reason += ' Your draft is in chat.';
   }
   clearPending();
   line(reason);
 }
 function closeTalk() {
-  if (talk.hidden) return;
+  if (!composing) return;
   if (heldDraft !== null) {
     lucasDraft = talk.firstChild.value;
     talk.firstChild.value = heldDraft;
     heldDraft = null;
   }
-  talk.hidden = true; root.classList.remove('chatting'); talk.firstChild.blur(); hold();
+  composing = false; syncComposer(); talk.firstChild.blur(); hold();
 }
 function toggleMoods(v) { if (v === undefined && G.sys.gestures) { G.sys.gestures.toggle(); return; } const want = typeof v === 'boolean' ? v : moods.hidden; if (want === !moods.hidden) return; moods.hidden = !want || !net.live; if (!moods.hidden) free(); hold(); }
 
@@ -272,9 +300,9 @@ function toggleMoods(v) { if (v === undefined && G.sys.gestures) { G.sys.gesture
 export function open(code) {
   if (typeof code === 'string' && code) asked = code;
   if (G.mode === 'menu' || G.mode === 'title' || G.mode === 'boot') return;
-  shown = true; card.hidden = false; free(); hold(); refresh();
+  shown = true; card.hidden = false; syncComposer(); free(); hold(); refresh();
 }
-function close() { if (!shown) return; shown = false; card.hidden = true; said = ''; hold(); }
+function close() { if (!shown) return; shown = false; card.hidden = true; said = ''; syncComposer(); hold(); }
 function said_(text, ok) { said = text || ''; saidOk = !!ok; refresh(); }
 export { say as said };
 function say(text, code) { said = text || ''; saidOk = false; if (code === 'pass') asked = asked || ''; if (!shown && text && !net.live) emit('toast', { text, kind: 'warn' }); refresh(); }
@@ -294,8 +322,7 @@ async function copy() {
 let conversation = '';
 export function refresh() {
   if (!root) return;
-  actions.hidden = !net.live;
-  hud.hidden = !net.live && !net.recovering && net.status !== 'connecting';
+  hud.hidden = !net.retrying;
   const scope = net.choice === 'world' ? channelHash() : net.live ? net.room : net.choice;
   if (scope !== conversation) {
     conversation = scope;
@@ -307,15 +334,16 @@ export function refresh() {
     if (pending) chatFailed('Disconnected before delivery was confirmed.');
   }
   if (net.live && !net.canTalk && heldDraft === null) {
-    if (!talk.hidden) closeTalk();
+    if (composing) closeTalk();
     clearPending(); talk.firstChild.value = '';
-  } else if (!talk.hidden) aim();
+  } else if (composing) aim();
   const st = net.status, n = net.live ? [...heroes.all()].length + 1 : 0;
   const label = net.retrying ? 'Local play · Retry' : net.recovering ? 'Local play' : st === 'connecting' ? 'Connecting…' :
     st === 'on' ? n + (n === 1 ? ' player' : ' players') : 'Reconnecting…';
   pill.title = net.retrying ? 'Retry multiplayer connection' : net.recovering ? 'Playing locally while multiplayer reconnects' : 'Playing together';
   pill.replaceChildren(el('span', 'net-dot', null, null, { style: 'background:' + (st === 'on' ? '#4fbf6b' : net.retrying ? '#e8432e' : '#ffc83a') }), el('span', '', label));
   if (!net.live) { if (G.mode !== 'title') note.hidden = true; for (const t of tagOf.values()) t.el.remove(); tagOf.clear(); for (const p of pinEls.values()) p.remove(); pinEls.clear(); if (net.choice !== 'world' && heldDraft === null) closeTalk(); toggleMoods(false); help.hidden = true; }
+  syncComposer();
   if (!shown) return;
   const keep = {}; for (const i of card.querySelectorAll('input')) keep[i.name] = [i.value, i === document.activeElement];
   const x = button('✕', 'net-x quiet', close, 'Close'), msg = el('p', 'net-said' + (saidOk ? ' ok' : ''), said); msg.setAttribute('role', 'status');
@@ -449,7 +477,7 @@ function roomCard(st) {
 }
 
 // ---- talk, notes, gestures -------------------------------------------------------------------------------------------------------------
-function push(node, duration = 16) { log.append(node); if (root.classList.contains('chatting')) log.scrollTop = log.scrollHeight; lines.push({ node, t: duration }); while (lines.length > 40) lines.shift().node.remove(); }
+function push(node, duration = 16) { log.append(node); if (root.classList.contains('chatting') || root.classList.contains('docked')) log.scrollTop = log.scrollHeight; lines.push({ node, t: duration }); while (lines.length > 40) lines.shift().node.remove(); }
 export function announceJoin(name) {
   const row = el('div', 'net-join');
   row.append(el('b', '', name), ' has joined the world.');
@@ -541,7 +569,8 @@ export function update(dt) {
   const talking = G.mode === 'dialogue';                                   // the log makes room for whoever is speaking
   if (talking !== wasTalk) { wasTalk = talking; root.classList.toggle('talking', talking); placeT = 0; }
   if (sureT > 0 && (sureT -= dt) <= 0) { sure = -1; refresh(); }
-  if ((placeT -= dt) <= 0) { placeT = 1; const o = document.querySelector('.hud-tr'), r = o && o.getBoundingClientRect(); if (r && r.height > 0) hud.style.top = Math.round(r.bottom + 8) + 'px';   // below the small map and purse
+  if ((placeT -= dt) <= 0) {
+    placeT = 1;
     const d = talking && document.querySelector('.L-dialogue .dlg'), q = d && d.getBoundingClientRect(); log.style.bottom = q && q.height > 0 ? Math.round(innerHeight - q.top + 34) + 'px' : ''; if (talking) placeT = 0.2; }
   if (shown && (listT -= dt) <= 0) { listT = 1; if (!card.contains(document.activeElement)) refresh(); }
   for (const f of heroes.all()) {

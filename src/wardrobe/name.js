@@ -1,11 +1,13 @@
 // =============================================================================
-// Aglit World — wardrobe/name.js (team Start / Wardrobe)
+// World — wardrobe/name.js (team Start / Wardrobe)
 // The name the player gave their first hero. Kept on that hero in the party (G.party.heroes[id].name), so it is saved with
 // the journey without a new save key; a hero without one is called by their own name, which is also what old saves get.
 // The same length limit and cleaning as playing together (net/protocol.js), plus a small word filter. Plain text only:
 // every place that shows it must put it in as text, never as markup.
 // =============================================================================
 import { G, emit, on } from '../core.js';
+import { t } from '../i18n.js';
+import { account } from '../account.js';
 import { HEROES } from '../data.js';
 import { NET, cleanText } from '../net/protocol.js';
 import { keepName } from '../net/panel.js';
@@ -27,20 +29,21 @@ export function cleanName(v) {
 }
 /** Why a name was not taken, in one plain sentence; '' when it is fine. */
 export function nameProblem(v) {
-  if (!cleanText(v, NAME_MAX)) return 'A name needs at least one letter.';
-  return cleanName(v) ? '' : 'Please choose a different name.';
+  if (!cleanText(v, NAME_MAX)) return t('title.letter','A name needs at least one letter.');
+  return cleanName(v) ? '' : t('title.chooseName','Please choose a different name.');
 }
 /** What a hero is called in this journey. */
 export function nameOf(id) {
   const h = G.party && G.party.heroes && G.party.heroes[id], own = h && typeof h.name === 'string' ? cleanName(h.name) : '';
   return own || (HEROES[id] ? HEROES[id].name : 'Warden');
 }
-/** The player's own name: kept with the currently selected hero. */
+/** Only guests take their display name from the selected hero. */
 export function playerName() {
-  return nameOf(G.player.heroId);
+  return account.state === 'in' ? account.name.split('#')[0] || 'Player' : nameOf(G.player.heroId);
 }
-/** Give a hero a name. Free, any time. True when it was taken. */
+/** Give a guest hero a name. True when it was taken. */
 export function setName(id, v) {
+  if (account.state === 'in') return false;
   const h = G.party && G.party.heroes && G.party.heroes[id]; if (!h) return false;
   const n = cleanName(v); if (!n) return false;
   if (HEROES[id] && n === HEROES[id].name) delete h.name; else h.name = n;

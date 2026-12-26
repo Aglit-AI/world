@@ -2,6 +2,7 @@
 import { G, emit, on, questState, questStep, objectiveMarker, objectiveTarget } from './core.js';
 import { QUEST_ORDER, QUESTS, NPCS, SHARDS, CHESTS, CAMPS } from './data.js';
 import { account } from './account.js';
+import { t } from './i18n.js';
 import { locationKey } from './berkeley/atlas.js';
 import { HUNT_SLATE } from './huntdata.js';
 
@@ -46,19 +47,19 @@ function finish(bit,text){
   if(done&bit)return;
   local.set(key(),done|bit);
   try{localStorage.setItem(key(),String(done|bit))}catch{}
-  emit('toast',{text:'Quest complete · '+text,kind:'info'});
+  emit('toast',{text:t('questList.finished', 'Quest complete · {quest}', { quest: text }),kind:'info'});
 }
 
 export function init() {
   on('world:party',({size})=>{
     partySize=size;
-    if(size>=2)finish(1,'Form a party');
+    if(size>=2)finish(1,t('questList.party', 'Form a party'));
   });
   on('dialogue:open',({npcId})=>{
-    if(npcId==='lucas_npc')finish(4,'Visit Lucas, the Creator');
+    if(npcId==='lucas_npc')finish(4,t('questList.lucas', 'Visit Lucas, the Creator'));
   });
   on('world:discovery',()=>{
-    if(partySize>=2)finish(2,'Find a new place together');
+    if(partySize>=2)finish(2,t('questList.discover', 'Find a new place together'));
   });
   window.addEventListener('keydown', e => {
     if (e.code !== 'KeyL' || e.defaultPrevented || e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.isComposing ||
@@ -80,7 +81,7 @@ export function buildQuestList(host, resume, questDetail, rounds) {
   function markTracked() {
     for (const [id, button, title] of trackers) {
       const active = G.quests.tracked === id;
-      button.textContent = active ? 'Tracking' : 'Track quest';
+      button.textContent = active ? t('questList.tracking', 'Tracking') : t('questList.track', 'Track quest');
       button.disabled = active;
       title.classList.toggle('tracking', active);
     }
@@ -93,25 +94,25 @@ export function buildQuestList(host, resume, questDetail, rounds) {
     return group;
   }
   function travelButton(name, point, id) {
-    const go = node('button', G.sys.real ? 'To Dream Land' : 'Teleport');
-    go.setAttribute('aria-label', go.textContent + ' · ' + name);
+    const go = node('button', G.sys.real ? t('questList.dream', 'To Dream Land') : t('questList.teleport', 'Teleport'));
+    go.setAttribute('aria-label', t('questList.destination', '{action} · {name}', { action: go.textContent, name }));
     go.onclick = async () => {
-      if (!G.sys.travel && !G.sys.real) return emit('toast', { text: 'Travel is still loading.', kind: 'info' });
-      if (G.sys.net?.inHouse()) return emit('toast', { text: 'Return to the island first.', kind: 'warn' });
+      if (!G.sys.travel && !G.sys.real) return emit('toast', { text: t('questList.travelLoading', 'Travel is still loading.'), kind: 'info' });
+      if (G.sys.net?.inHouse()) return emit('toast', { text: t('questList.return', 'Return to the island first.'), kind: 'warn' });
       // Quest coordinates belong to Dream Land. Leave the geographic frame first.
       if (G.sys.real) {
         const origin = G.sys.real;
         go.disabled = true;
-        go.textContent = 'Loading Dream Land…';
+        go.textContent = t('questList.loading', 'Loading Dream Land…');
         const ready = await G.sys.prepareDream();
         // Closing or reopening the list cancels travel during the download.
         if (!go.isConnected || G.sys.real !== origin) return;
         go.disabled = false;
-        go.textContent = 'To Dream Land';
-        if (!ready) return emit('toast', { text: 'Could not load Dream Land. Try again.', kind: 'warn' });
+        go.textContent = t('questList.dream', 'To Dream Land');
+        if (!ready) return emit('toast', { text: t('questList.retry', 'Could not load Dream Land. Try again.'), kind: 'warn' });
         if (G.sys.net?.inHouse()) return;
         resume();
-        emit('ui:dwamptopia');
+        emit('ui:world');
         // Give the room welcome a chance to restore its spawn before
         // selecting the quest destination, as with travel from the map.
         const until = performance.now() + 2500;
@@ -130,7 +131,7 @@ export function buildQuestList(host, resume, questDetail, rounds) {
   function goal(name,hint,done,label,run){
     const row=node('article'),info=node('div');
     info.append(node('strong',name),node('p',hint));row.append(info);
-    if(done)row.append(node('strong','✓ Done'));
+    if(done)row.append(node('strong',t('questList.done', '✓ Done')));
     else{
       const button=node('button',label);
       button.onclick=()=>{resume();run()};
@@ -140,48 +141,51 @@ export function buildQuestList(host, resume, questDetail, rounds) {
   }
   const done=completed(), signed=account.state==='in';
   const info=node('div'), card=node('article'), controls=node('div');
-  info.append(node('strong',(done&4?'✓ ':'')+'Visit Lucas, the Creator'),
-    node('p','Talk to Lucas '+(G.sys.real?'at the Campanile in Berkeley':'on Dwamp Lane')+'. From anywhere, open chat and type @Lucas followed by your question.'),
-    node('p','Ask what to explore nearby, or say what needs fixing. The team saves the message and your in-game location.'));
-  const visit=node('button',done&4?'Visit again':'Visit Lucas'), ask=node('button','Ask Lucas');
+  info.append(node('strong',(done&4?'✓ ':'')+t('questList.lucas', 'Visit Lucas, the Creator')),
+    node('p',G.sys.real
+      ? t('questList.lucasReal', 'Talk to Lucas at the Campanile in Berkeley. From anywhere, open chat and type @Lucas followed by your question.')
+      : t('questList.lucasDream', 'Talk to Lucas on Dwamp Lane. From anywhere, open chat and type @Lucas followed by your question.')),
+    node('p',t('questList.location', 'Ask what to explore nearby, or say what needs fixing. The team saves the message and your in-game location.')));
+  const visit=node('button',done&4?t('questList.revisit', 'Visit again'):t('questList.visit', 'Visit Lucas')), ask=node('button',t('questList.ask', 'Ask Lucas'));
   visit.classList.add('gold');
   visit.onclick=()=>{
     resume();
     if(G.sys.real)G.sys.real.visitLucas();
     else if(G.sys.travel&&!G.sys.net?.inHouse())G.sys.travel.pick('at:-16.2,319');
-    else emit('toast',{text:'Return to the village to visit Lucas.',kind:'info'});
+    else emit('toast',{text:t('questList.village', 'Return to the village to visit Lucas.'),kind:'info'});
   };
   ask.onclick=()=>{resume();emit('lucas:ask',{})};
   controls.className='quest-buttons';
   controls.append(visit,ask);info.append(controls);card.append(info);box.append(card);
-  box.append(node('h4','Explore together · '+(Number(signed)+Number(!!(done&1))+Number(!!(done&2)))+'/3'));
-  goal('Make an account','Sign in with Google or Apple to keep your name and progress.',signed,'Sign in',()=>{
+  box.append(node('h4',t('questList.together', 'Explore together · {count}/{total}', { count: Number(signed)+Number(!!(done&1))+Number(!!(done&2)), total: 3 })));
+  goal(t('questList.account', 'Make an account'),t('questList.accountHint', 'Sign in with Google or Apple to keep your name and progress.'),signed,t('title.signIn', 'Sign in'),()=>{
     emit('menu:open',{menu:'journey'});
   });
   const party=()=>emit('net:open',{});
-  goal('Form a party','Invite another player or accept their invitation.',done&1,'Players',party);
-  goal('Find a new place together','Add a new place to your World passport while in a party.',done&2,partySize>=2?'Map':'Players',partySize>=2?()=>emit('menu:open',{menu:'map'}):party);
+  goal(t('questList.party', 'Form a party'),t('questList.partyHint', 'Invite another player or accept their invitation.'),done&1,t('questList.players', 'Players'),party);
+  goal(t('questList.discover', 'Find a new place together'),t('questList.discoverHint', 'Add a new place to your World passport while in a party.'),done&2,partySize>=2?t('menu.map', 'Map'):t('questList.players', 'Players'),partySize>=2?()=>emit('menu:open',{menu:'map'}):party);
 
   for (const state of ['active', 'available', 'done']) {
     const list = QUEST_ORDER.filter(id => QUESTS[id] && questState(id) === state);
     if (!list.length) continue;
-    const parent = state === 'done' ? fold(box, 'Completed · ' + list.length) : box;
+    const parent = state === 'done' ? fold(box, t('questList.completed', 'Completed · {count}', { count: list.length })) : box;
     if (state !== 'done') {
-      const title = state === 'active' ? 'In progress' : 'New quests';
-      box.append(node('h4', (G.sys.real ? 'Dream Land · ' : '') + title));
+      const title = state === 'active' ? t('questList.active', 'In progress') : t('questList.available', 'New quests');
+      box.append(node('h4', G.sys.real ? t('questList.dreamGroup', 'Dream Land · {title}', { title }) : title));
     }
     for (const id of list) {
       const q = QUESTS[id], giver = NPCS[q.giver], step = questStep(id), progress = G.quests.active[id]?.prog;
       const pending = step?.objectives.find((o, i) => (progress?.[i] || 0) < objectiveTarget(o));
       const point = state !== 'done' && ((pending && target(pending)) || giver);
-      const row = node('details'), summary = node('summary', q.name);
+      const name = t('quest.' + id + '.name', q.name);
+      const row = node('details'), summary = node('summary', name);
       row.className = 'quest-entry';
       const detail = node('div');
       detail.innerHTML = questDetail(id);
       row.append(summary, detail);
       const actions = node('div');
       actions.className = 'quest-buttons';
-      if (point) actions.append(travelButton(q.name, point, state === 'active' && id));
+      if (point) actions.append(travelButton(name, point, state === 'active' && id));
       if (state === 'active') {
         const track = node('button');
         track.onclick = () => { G.sys.quests.trackQuest(id); markTracked(); };
@@ -194,28 +198,30 @@ export function buildQuestList(host, resume, questDetail, rounds) {
   }
   markTracked();
   if (rounds) {
-    const group = fold(box, 'Today’s rounds');
+    const group = fold(box, t('questList.rounds', 'Today’s rounds'));
     const list = node('div');
     list.innerHTML = rounds;
-    group.append(list, node('p', 'Collect your pay at the Warden Board in Dwamptopia.'));
+    group.append(list, node('p', t('questList.pay', 'Collect your pay at the Warden Board in World.')));
   }
-  const trips = fold(box, 'Field trips');
-  function entry(name, hint, point) {
+  const trips = fold(box, t('questList.trips', 'Field trips'));
+  function entry(id, title, description, point) {
+    const name = t('trip.' + id + '.name', title);
+    const hint = t('trip.' + id + '.hint', description);
     const row = node('article'), info = node('div');
     info.append(node('strong', name), node('p', hint));
     row.append(info, travelButton(name, point));
     trips.append(row);
   }
-  entry('Village doctor & brewing', 'Ask Dr. Jichen for free healing or potions. Brew beside the inn.', { x: -25.5, z: 304.6 });
-  entry('Tung Tung Tung Sahur', 'Count the knocks. Dodge the bat or jump the ring.', {x:-66,z:367});
-  entry('Christ Crane', 'Northhem · Evade the chess king’s cross, then strike the belt.', {x:-886,z:-2860});
-  entry('Nightfall Piper', 'Northhem · Dodge the giant bird’s falling stones.', {x:-794,z:-2860});
-  entry('Ashhorn', 'Southhem · Sidestep the giant ram.', {x:1474,z:1820});
-  entry('Gloomlily', 'Southhem · Strike the flower from behind.', {x:1566,z:1820});
-  entry('The Thirteenth Hour', 'Face Don Din Dondolo west of Dwamptopia. Dodge on the fourth beat.', { x: -119, z: 300 });
-  entry('The Beastwrit Slate', 'Choose a hunt after completing the first story quest.', HUNT_SLATE);
-  entry('East Road Ambush', 'Look for Zean and the knitting needles.', { x: 126, z: 290 });
-  entry('Meet Mikelex', 'Find the lantern robot at the end of Lamp Lane.', { x: -3, z: 347 });
-  entry('Lamp Lane chickens', 'Collect speckled eggs in the grass beside Angus.', { x: -6, z: 346 });
-  entry('Slime meadow', 'Find a companion south of the village.', { x: -28, z: 384 });
+  entry('doctor', 'Village doctor & brewing', 'Ask Dr. Jichen for free healing or potions. Brew beside the inn.', { x: -25.5, z: 304.6 });
+  entry('sahur', 'Tung Tung Tung Sahur', 'Count the knocks. Dodge the bat or jump the ring.', {x:-66,z:367});
+  entry('crane', 'Christ Crane', 'Northhem · Evade the chess king’s cross, then strike the belt.', {x:-886,z:-2860});
+  entry('piper', 'Nightfall Piper', 'Northhem · Dodge the giant bird’s falling stones.', {x:-794,z:-2860});
+  entry('ashhorn', 'Ashhorn', 'Southhem · Sidestep the giant ram.', {x:1474,z:1820});
+  entry('gloomlily', 'Gloomlily', 'Southhem · Strike the flower from behind.', {x:1566,z:1820});
+  entry('hour', 'The Thirteenth Hour', 'Face Don Din Dondolo west of World. Dodge on the fourth beat.', { x: -119, z: 300 });
+  entry('slate', 'The Beastwrit Slate', 'Choose a hunt after completing the first story quest.', HUNT_SLATE);
+  entry('ambush', 'East Road Ambush', 'Look for Zean and the knitting needles.', { x: 126, z: 290 });
+  entry('mikelex', 'Meet Mikelex', 'Find the lantern robot at the end of Lamp Lane.', { x: -3, z: 347 });
+  entry('chickens', 'Lamp Lane chickens', 'Collect speckled eggs in the grass beside Angus.', { x: -6, z: 346 });
+  entry('slime', 'Slime meadow', 'Find a companion south of the village.', { x: -28, z: 384 });
 }

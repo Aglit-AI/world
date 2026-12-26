@@ -1,9 +1,47 @@
+import {brandHeader, installMenuStyle, worldBack} from '../worldMenu.js';
+import { t, locale } from '../i18n.js';
 // The title edits a local preview. Opening a journey commits its final look.
 import { PALETTE } from '../creator/objects.js';
 import { BEARDS, DETAILS, FRINGES, EXTRAS, SKIN, FACES, SHAPES, SETS, cleanLook, features, lookKey } from './look.js';
 import { humanDetail, setHumanDetail } from '../anime/human.js';
 
 const pick = values => values[Math.floor(Math.random() * values.length)];
+const percent = new Intl.NumberFormat(locale, { style: 'percent' });
+const labelFor = icon => t('designer.label.' + icon, icon);
+const fieldFor = (key, source) => t('designer.field.' + key, source);
+const choiceFor = (key, id, source) => id
+  ? t('designer.' + key + '.' + id, source) : t('designer.message.original', 'Original');
+// The same named presets appear in two lists with different ordering and casing.
+// Keep their indices for gameplay and their translation IDs independent of order.
+const presetKeys = new Map([
+  ['glade club', 'gladeClub'],
+  ['sather hall', 'satherHall'],
+  ['rose bowl', 'roseBowl'],
+  ['strawberry creek', 'strawberryCreek'],
+  ['golden hour', 'goldenHour'],
+  ['night class', 'nightClass'],
+  ['varsity', 'varsity'],
+  ['cedar walk', 'cedarWalk'],
+  ['harbor', 'harbor'],
+  ['pines', 'pines'],
+  ['glade varsity', 'gladeVarsity'],
+  ['evening lecture', 'eveningLecture'],
+  ['fogbound', 'fogbound'],
+  ['botanic garden', 'botanicGarden'],
+  ['harbor blue', 'harborBlue'],
+  ['midnight rider', 'midnightRider'],
+  ['orchard', 'orchard'],
+  ['sakura tea', 'sakuraTea'],
+  ['storm', 'storm'],
+  ['baker', 'baker'],
+  ['moth court', 'mothCourt'],
+  ['frost', 'frost'],
+  ['lantern night', 'lanternNight'],
+]);
+function presetLabel(name) {
+  const key = presetKeys.get(name.toLowerCase());
+  return key ? t('designer.style.' + key, name) : name;
+}
 const cap = s => s[0].toUpperCase() + s.slice(1);
 const hair = ['ink','walnut','oak','maroon','sand','cream','lilac','blush','slate'];
 const irises = ['walnut','amber','pine','teal','blue','indigo','violet','slate','rose'];
@@ -65,7 +103,7 @@ function randomLook(gender,previous,unrestricted) {
 }
 
 export const gladeClub=()=>({...styleLook(styles[0]),gender:'any'});
-export function designer(parent, changeBase, tryOn, mirror=false) {
+export function designer(parent, changeBase, tryOn, mirror=false, onBack=null) {
   let gender='any', inspect=false, pending=0;
   function frame(){
     return look?.frame||(look?.gender!=='any'&&look?.gender)||(bases.female.includes(hero)?'female':'male');
@@ -95,12 +133,11 @@ export function designer(parent, changeBase, tryOn, mirror=false) {
     Randomize:'M3 6h2c6 0 7 12 13 12h3m-3-3 3 3-3 3M3 18h2c2 0 3-1 5-4m4-5c1-2 2-3 4-3h3m-3-3 3 3-3 3',
     Undo:'M8 4 3 9l5 5M3 9h12a5.5 5.5 0 0 1 0 11h-4',
     Redo:'M16 4l5 5-5 5M21 9H9a5.5 5.5 0 0 0 0 11h4',
-    Back:'M20 12H4m7-7-7 7 7 7',
   };
   function element(parent,tag,cls){
     const el=document.createElement(tag);el.className=cls;parent.append(el);return el;
   }
-  function button(parent,icon,label=icon){
+  function button(parent,icon,label=labelFor(icon)){
     const b=element(parent,'button','');
     b.type='button';b.title=label;b.setAttribute('aria-label',label);
     b.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[icon]+'"/></svg>';
@@ -108,17 +145,21 @@ export function designer(parent, changeBase, tryOn, mirror=false) {
   }
   const launch=element(root,'div','look-launch');
   const roll=button(launch,'Randomize'),edit=button(launch,'Edit');
-  const back=button(root,'Back','Back to login');
-  const backLabel=mirror?'Full view':'Back to login';
+  const back=element(root,'button','look-back');
+  back.type='button';
+  const backLabel=onBack ? t('common.back', 'Back') : mirror ? t('designer.message.fullView', 'Full view') : t('designer.message.login', 'Back to login');
   back.title=backLabel;back.setAttribute('aria-label',backLabel);
-  back.append(backLabel);back.className='look-back';
+  back.innerHTML=worldBack;
+  back.append(backLabel);
   const deck=element(root,'section','look-studio');
-  deck.setAttribute('aria-label','Character editor');
+  deck.setAttribute('aria-label',t('designer.message.editor', 'Character editor'));
   const header=element(deck,'header','studio-head');
+  installMenuStyle();
+  brandHeader(header);
   const heading=element(header,'strong','');
-  const undo=button(header,'Undo'),redo=button(header,'Redo'),shuffle=button(header,'Randomize','Randomize appearance');
+  const undo=button(header,'Undo'),redo=button(header,'Redo'),shuffle=button(header,'Randomize',t('designer.message.shuffle', 'Randomize appearance'));
   const nav=element(deck,'nav','studio-tabs');
-  nav.setAttribute('aria-label','Character features');
+  nav.setAttribute('aria-label',t('designer.message.features', 'Character features'));
   const tabs=['Face','Body','Hair','Outfit','Accessories'].map(name=>{
     const b=button(nav,name);b.dataset.tab=name;return b;
   });
@@ -180,10 +221,10 @@ export function designer(parent, changeBase, tryOn, mirror=false) {
     if(closing){closing.cancel();closing=null;deck.hidden=true;deck.inert=false;}
     tab='Face';render();back.focus({preventScroll:true});
   };
-  back.onclick=()=>dismiss(true);
+  back.onclick=()=>onBack ? onBack() : dismiss(true);
   window.addEventListener('keydown',e=>{
     if(!tab||root.hidden)return;
-    if(e.key==='Escape')dismiss(true);
+    if(e.key==='Escape') { if(onBack)onBack();else dismiss(true); }
     else if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z') {
       if(e.shiftKey)redo.click();else undo.click();
     }else return;
@@ -210,11 +251,12 @@ export function designer(parent, changeBase, tryOn, mirror=false) {
     const text = document.createElement('span'); text.textContent = title;
     line.append(text); fields.append(line); return line;
   }
-  function select(title, key, options) {
+  function select(source, key, options) {
+    const title = fieldFor(key, source);
     const control = document.createElement('select');
     control.setAttribute('aria-label', title);
-    control.add(new Option('Original', ''));
-    for (const [id, label] of Object.entries(options)) control.add(new Option(label, id));
+    control.add(new Option(t('designer.message.original', 'Original'), ''));
+    for (const [id, label] of Object.entries(options)) control.add(new Option(choiceFor(key, id, label), id));
     control.dataset.key = key;
     control.onchange = () => {
       const value = control.value, change = { [key]: value };
@@ -225,25 +267,34 @@ export function designer(parent, changeBase, tryOn, mirror=false) {
     };
     row(title).append(control);
   }
-  function colors(title, key, choices, palette = PALETTE) {
+  function colors(source, key, choices, palette = PALETTE) {
+    const title = fieldFor(key, source);
     const group = document.createElement('div'); group.className = 'look-palette';
     group.setAttribute('role','group'); group.setAttribute('aria-label',title);
     for (const value of choices) {
       const b = document.createElement('button');
       b.type = 'button'; b.dataset.key = key; b.dataset.value = value;
-      b.title = title + ' · ' + cap(value); b.setAttribute('aria-label', b.title);
+      b.title = t('designer.message.color', '{field} · {color}', { field: title, color: choiceFor('color', value, cap(value)) });
+      b.setAttribute('aria-label', b.title);
       b.style.setProperty('--dye', palette[value]);
       b.onclick = () => update({ [key]: value }); group.append(b);
     }
     const line = row(title); line.replaceWith(Object.assign(document.createElement('div'), {className:'look-colors'}));
     fields.lastChild.append(line.firstChild,group);
   }
-  function range(title, key, min, max, suffix) {
+  function range(source, key, min, max, suffix) {
+    const title = fieldFor(key, source);
     const input = document.createElement('input'), value = document.createElement('output');
-    input.type = 'range'; input.min = min; input.max = max;
+    input.type = 'range'; input.dataset.range = key; input.min = min; input.max = max;
     input.setAttribute('aria-label', title);
     input.value = key === 'turn' ? turn : look[key] || 100;
-    const show = () => { value.textContent = key==='posture' ? (+input.value-100)+'°' : input.value + suffix; };
+    const show = () => {
+      const n = +input.value;
+      value.textContent = key === 'posture' || suffix === '°'
+        ? t('designer.message.degrees', '{value}°', { value: key === 'posture' ? n - 100 : n })
+        : percent.format(n / 100);
+      input.setAttribute('aria-valuetext', value.textContent);
+    };
     input.oninput = () => {
       if (key === 'turn') turn = +input.value;
       else update({ [key]: +input.value },false,input);
@@ -253,7 +304,7 @@ export function designer(parent, changeBase, tryOn, mirror=false) {
     row(title).append(input,value); show();
   }
   function sync() {
-    const hem=fields.querySelector('[aria-label="Skirt width"]');
+    const hem=fields.querySelector('[data-range="flare"]');
     if(hem)hem.closest('label').hidden=!(['pleats','tiers'].includes(look.lower)||look.coat==='robe'||(look.coat==='long'&&look.lower!=='wide'));
     for (const el of fields.querySelectorAll('[data-key]')) {
       const value = look[el.dataset.key] || '';
@@ -266,7 +317,7 @@ export function designer(parent, changeBase, tryOn, mirror=false) {
     launch.hidden=!!tab;back.hidden=deck.hidden=!tab;
     title.querySelector('.title-card').inert=!!tab;
     root.classList.toggle('editing',!!tab);
-    heading.textContent=tab;
+    heading.textContent=tab ? labelFor(tab) : '';
     for(const b of tabs)b.setAttribute('aria-pressed',String(b.dataset.tab===tab));
     if (!tab) return;
     if (tab === 'Face') {
@@ -281,9 +332,9 @@ export function designer(parent, changeBase, tryOn, mirror=false) {
       select('Facial hair','beard',BEARDS);
     } else if (tab === 'Body') {
       const group=document.createElement('div');
-      group.className='gender-pick';group.setAttribute('role','group');group.setAttribute('aria-label','Gender');
+      group.className='gender-pick';group.setAttribute('role','group');group.setAttribute('aria-label',t('designer.message.gender', 'Gender'));
       for(const id of ['male','female','any']){
-        const b=document.createElement('button');b.type='button';b.textContent=cap(id);
+        const b=document.createElement('button');b.type='button';b.textContent=choiceFor('gender', id, cap(id));
         b.setAttribute('aria-pressed',String(gender===id));
         b.onclick=()=>{
           const target=id==='any'?frame():id;
@@ -294,27 +345,28 @@ export function designer(parent, changeBase, tryOn, mirror=false) {
       }
       fields.append(group);
       const preset=document.createElement('select');
-      preset.setAttribute('aria-label','Starting look');
-      preset.add(new Option('Choose a look…',''));
-      styles.forEach(([name],i)=>preset.add(new Option(name,i)));
+      preset.setAttribute('aria-label',t('designer.message.starting', 'Starting look'));
+      preset.add(new Option(t('designer.message.chooseLook', 'Choose a look…'),''));
+      styles.forEach(([name],i)=>preset.add(new Option(presetLabel(name),i)));
       preset.onchange=()=>{
         if(!preset.value)return;
         const style=styles[+preset.value];chooseBase(false,style[1]);
         update(styleLook(style),true);render();
       };
-      row('Starting look').append(preset);
+      row(t('designer.message.starting', 'Starting look')).append(preset);
       const quality=document.createElement('select');
-      quality.setAttribute('aria-label','3D detail');
-      for(const [label,value] of [['Automatic','auto'],['High','high'],['Mobile','mobile']])quality.add(new Option(label,value));
+      quality.setAttribute('aria-label',t('designer.message.quality', '3D detail'));
+      for(const [label,value] of [['Automatic','auto'],['High','high'],['Mobile','mobile']])quality.add(new Option(choiceFor('quality', value, label), value));
       quality.value=humanDetail();
       quality.onchange=()=>{setHumanDetail(quality.value);tryOn(hero,look);};
-      row('3D detail').append(quality);
+      row(t('designer.message.quality', '3D detail')).append(quality);
       const pose=document.createElement('select');
-      pose.setAttribute('aria-label','Preview pose');
-      pose.add(new Option('Relaxed','idle'));pose.add(new Option('T-pose','t'));pose.add(new Option('Portrait','head'));pose.add(new Option('Hand detail','hand'));
+      pose.setAttribute('aria-label',t('designer.message.pose', 'Preview pose'));
+      for (const [id, label] of [['idle','Relaxed'],['t','T-pose'],['head','Portrait'],['hand','Hand detail']])
+        pose.add(new Option(choiceFor('pose', id, label), id));
       pose.value=inspect||'idle';
       pose.onchange=()=>{inspect=pose.value==='idle'?false:pose.value;};
-      row('Preview pose').append(pose);
+      row(t('designer.message.pose', 'Preview pose')).append(pose);
       range('Height','stature',90,110,'%');
       range('Build','build',80,125,'%');
       range('Waist','waist',80,120,'%');
@@ -328,7 +380,7 @@ export function designer(parent, changeBase, tryOn, mirror=false) {
       styles.className='cut-grid';
       for(const [id,name] of Object.entries({'':'Original',...SHAPES.cut})) {
         const b=document.createElement('button');
-        b.type='button'; b.dataset.key='cut'; b.dataset.value=id; b.textContent=name;
+        b.type='button'; b.dataset.key='cut'; b.dataset.value=id; b.textContent=choiceFor('cut', id, name);
         b.onclick=()=>{update({cut:id,hat:''}); if(!turn){turnControl.value=42;turnControl.oninput()}};
         styles.append(b);
       }
@@ -339,21 +391,21 @@ export function designer(parent, changeBase, tryOn, mirror=false) {
       colors('Hair color','hair',hair);
     } else if(tab==='Outfit') {
       const outfits = document.createElement('select');
-      outfits.setAttribute('aria-label','Outfit');
-      outfits.add(new Option('Choose a set…',''));
-      SETS.forEach(([name],i) => outfits.add(new Option(name,i)));
+      outfits.setAttribute('aria-label',labelFor('Outfit'));
+      outfits.add(new Option(t('designer.message.chooseSet', 'Choose a set…'),''));
+      SETS.forEach(([name],i) => outfits.add(new Option(presetLabel(name),i)));
       outfits.onchange = () => {
         if (!outfits.value) return;
         const {hair,cut,eyes,fringe} = look;
         update({ ...SETS[+outfits.value][1], ...features(look), hair,cut,eyes,fringe },true);
         outfits.value = '';
       };
-      row('Outfit').append(outfits);
+      row(labelFor('Outfit')).append(outfits);
       const jackets=document.createElement('div');
       jackets.className='cut-grid';
       for (const [value,name] of Object.entries(SHAPES.coat)) {
         const button=document.createElement('button');
-        button.textContent=name;
+        button.textContent=choiceFor('coat', value, name);
         button.dataset.key='coat'; button.dataset.value=value;
         button.onclick=()=>{
           const coat=look.coat===value?'':value;
@@ -384,7 +436,7 @@ export function designer(parent, changeBase, tryOn, mirror=false) {
     const views=document.createElement('div');
     views.className='view-angles';
     for (const [label,angle] of [['Front',0],['Side',90],['Back',180]]) {
-      const btn=document.createElement('button');btn.type='button';btn.textContent=label;
+      const btn=document.createElement('button');btn.type='button';btn.textContent=choiceFor('view', label, label);
       btn.onclick=()=>{turn=angle;turnControl.value=angle;turnControl.oninput()};
       views.append(btn);
     }

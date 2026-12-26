@@ -7,7 +7,7 @@ import { createBeast, BEAST_NAME } from './beasts/wolf.js';
 import { WOLF_COURT } from '../earth/lands.js';
 import { BEAST_DEF } from './beasts/veyrhowl-def.js';
 import * as drama from '../worldboss/drama.js';
-import { bossBar } from '../worldboss/share.js';
+import { bossBar } from '../worldboss/bar.js';
 import { BEAST_MOVES } from '../timing/rules.js';
 import * as light from './veyrlight.js';
 

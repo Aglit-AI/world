@@ -1,6 +1,7 @@
 // The great foes a shared world keeps together, as plain data (no three.js: the server reads this file too).
 // home: where it lives. hp and level feed enemyStats, as everywhere. back: seconds until it returns after a fall ('day' = one day
 // of the island). floor: the share of its health at which the fight is over (the Bell Mother falls silent, she does not die).
+import './loot.js';
 import { MONSTERS } from '../monsters/kinds.js';
 import { HEIGHTS_FOES } from '../monsters/heights/kinds.js';
 

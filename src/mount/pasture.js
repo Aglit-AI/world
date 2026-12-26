@@ -3,8 +3,7 @@
 import {G,heightAt} from '../core.js';
 import {FARM,nearFarm} from '../wildlife/pasture.js';
 import {buildSlime} from '../pet/model.js';
-import {buildMount} from './companion.js';
-import {mountLook} from './relay.js';
+import { buildMount, mountLook } from './companion.js';
 
 const grazing=new Map(),idle={speed:0,still:true};
 export function pastureMounts(scene,ids,dt){

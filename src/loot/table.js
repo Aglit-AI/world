@@ -57,7 +57,7 @@ const OWN = [
 export const LOOT_ITEMS = Object.fromEntries(OWN.map(({ part, ...it }) => [it.id, it]));
 export const LOOT_PARTS = Object.fromEntries(OWN.map((it) => [it.id, it.part]));
 
-const row = (size, common, second, rare, more) => ({ size, common, second, rare, more: more || [] });
+export const row = (size, common, second, rare, more) => ({ size, common, second, rare, more: more || [] });
 export const LOOT = {
   zean: row('small', 'wisp_filament', 'dew_filament', 'zean_stitch'),
   veyrhowl: row('boss', 'stalker_fang', 'howl_crystal', 'dawn_mane'),
@@ -88,8 +88,6 @@ export const LOOT = {
   // great foes and the temple: their own materials are made by their own modules
   wyndlass: row('boss', 'wyndlass_plume', 'gleam_dust', 'wyndlass_lung', [['starsteel_ingot', 1, 3]]),
   bellmother: row('boss', 'bellmother_bronze', 'starsteel_ingot', 'bellmother_clapper', [['gleam_dust', 2, 3], ['hollow_core', 1, 1]]),
-  treelliot: row('boss', 'treelliot_longgrain', 'gleam_dust', 'treelliot_heartknot', [['starsteel_ingot', 1, 3]]),
-  sebowl: row('boss', 'sebowl_gloss', 'gleam_dust', 'sebowl_core', [['starsteel_ingot', 1, 3]]),
   warden: row('boss', 'dawn_mote', 'gleam_dust', 'dawn_lens', [['starsteel_ingot', 1, 3]]),
 };
 

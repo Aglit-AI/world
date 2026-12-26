@@ -26,6 +26,7 @@ import {
   VILLAGE, TEMPLE, AREAS, WAYPOINTS, SHRINES, CHESTS, SHARDS, QUEST_OBJECTS, WAYPOINT_MAP, RARITY,
 } from './data.js';
 import { toonMat, addOutline, disposeTree } from './toon.js';
+import { offerPlant } from './fieldJournal.js';
 
 // -----------------------------------------------------------------------------
 // Module state
@@ -92,6 +93,7 @@ const SERVICES = {
 };
 const QO_RADIUS = { crownGate: 3.6, brollyCrate: 0.6, reedPile: 0.8, lampmoth: 0.3 };
 const GATHER_PROMPT = { oreVein: 'Mine', fishRipple: 'Catch', nest: 'Collect' };
+const PLANT_MODELS = new Set(['berryBush', 'wheat', 'glowcap', 'lotus', 'emberroot', 'pepperBush', 'frostmint', 'pearTree', 'iris']);
 const PICKUP_COLORS = { glint: '#ffd84a', starseeds: '#c9b8ff' };
 const MAX_PICKUPS = 64, BURST_ORBS = 20;
 const NEAR_RADIUS = 14;
@@ -344,6 +346,7 @@ function buildGather() {
     m.yaw = (hashStr(n.id) % 628) / 100;
     const item = ITEMS[n.item];
     addInteractable(m, n.id, 'gather', 0.5, GATHER_PROMPT[n.model] || 'Gather', item ? item.name : n.item, n, false);
+    if (PLANT_MODELS.has(n.model)) offerPlant(m.it, () => useGather(m));
     if (n.model === 'oreVein') {
       m.vein = { id: n.id, x: m.x, y: m.y + 0.6, z: m.z, r: 0.65,
         onStrike: () => { if (G.mode === 'play' && m.shown) useGather(m, true); } };
