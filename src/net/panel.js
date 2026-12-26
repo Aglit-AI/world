@@ -1,5 +1,6 @@
 import { t as chatText } from '../i18n.js';
 import { alertControl, clearAlert, incomingInvite, resetAlerts } from './inviteAlerts.js';
+import { account } from '../account.js';
 import { cleanMessage } from '../cleanMessage.js';
 import { mention } from './mention.js';
 import { controls as channelControls } from './editors.js';
@@ -104,7 +105,18 @@ export function init(n) {
   note = el('div', 'net-note', '', null, { hidden: true });
   card = el('section', 'net-card', null, null, { hidden: true }); card.setAttribute('role', 'dialog'); card.setAttribute('aria-label', 'Play together');
   card.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') close(); });
-  root.append(tags, hud, log, talk, moods, help, note, card);
+  // Keep screen-reader and visual order identical on every device.
+  const stack = el('div', 'net-stack', null, [talk, log]);
+  root.append(tags, hud, stack, moods, help, note, card);
+  const viewport = window.visualViewport;
+  function sizeChat() {
+    const height = viewport ? viewport.height : innerHeight;
+    stack.style.setProperty('--visible-chat-height', height + 'px');
+    stack.style.setProperty('--visible-chat-offset', (viewport?.offsetTop || 0) + 'px');
+  }
+  viewport?.addEventListener('resize', sizeChat);
+  viewport?.addEventListener('scroll', sizeChat);
+  sizeChat();
   document.body.append(root);
   on('net:open', () => open());
   on('wildlife:journal', ({open}) => { root.classList.toggle('pets-open', open); });
@@ -119,12 +131,11 @@ const typing = () => { const a = document.activeElement; return !!a && (/^(INPUT
 // The docked web composer is visible during play without claiming gameplay input.
 let composing = false;
 function syncComposer() {
-  const web = !window.webkit?.messageHandlers?.aglitica && !window.AgliticaAndroid;
+  const native = window.webkit?.messageHandlers?.aglitica || window.AgliticaAndroid;
   talk.hidden = !composing && (G.mode !== 'play' || shown);
-  // Native app shells still need their keyboard panel. On the web the field
-  // never moves, reveals the backlog or changes the HUD when it takes focus.
-  root.classList.toggle('chatting', !web && composing);
-  root.classList.toggle('docked', !talk.hidden && (web || !composing));
+  // Android Back still uses .chatting to close the keyboard.
+  root.classList.toggle('chatting', !!native && composing);
+  root.classList.toggle('docked', !talk.hidden);
   root.classList.toggle('writing', composing);
   if (!composing) {
     const input = talk.firstChild;
@@ -186,7 +197,7 @@ function openTalk(guide) {
   toggleMoods(false);
   composing = true;
   aim(); syncComposer();
-  if (!root.classList.contains('docked')) log.scrollTop = log.scrollHeight;
+  log.scrollTop = log.scrollHeight;
   free(); hold(); talk.firstChild.focus({preventScroll:true});
 }
 function chatScope() {
@@ -225,7 +236,7 @@ async function guideQuestion(input, text) {
   askingLucas = true;
   input.value = ''; aim();
   const tell = message => { if (scope === conversation) line(message); };
-  push(el('div', 'net-private', null, [speaker(net.name || 'You'), document.createTextNode(cleanMessage(text)), el('i', 'net-where', ' → Lucas')]));
+  push(el('div', 'net-private', null, [speaker(myHandle()), document.createTextNode(cleanMessage(text)), el('i', 'net-where', ' → Lucas')]));
   try {
     const { askLucas } = await import('./lucas.js');
     await askLucas(G, text, WAYPOINTS, tell);
@@ -487,7 +498,12 @@ export function announceJoin(name) {
 // Server names already carry the account tag or guest suffix. Keep them intact
 // so names in chat match the handles used by private replies.
 const speakerColors = ['#8aeaff', '#ffb4db', '#aff7bb', '#d2bdff', '#76f4db', '#abcaff', '#ffb6ad'];
-function speaker(name) {
+function myHandle() {
+  return (net.live && net.name) || account.name || nameToUse();
+}
+function speaker(handle) {
+  const raw = String(handle || 'Traveler');
+  const name = raw.includes('#') ? raw : raw + '#TRAV';
   let hue = 0;
   for (const c of name) hue = (hue * 31 + c.codePointAt(0)) >>> 0;
   const label = el('b', 'net-speaker', name + ': ');
@@ -529,8 +545,8 @@ export function direct(m, text) {
   const sent = m.p === net.you, input = talk.firstChild;
   if (sent) clearPending();
   const row = el('div', 'net-private', null, [
-    el('i', 'net-where', sent ? 'Private to ' : 'Private from '), speaker(m.n),
-    document.createTextNode(text),
+    speaker(sent ? myHandle() : m.n), document.createTextNode(text),
+    el('i', 'net-where', sent ? ' · Private to ' + m.n : ' · Private'),
   ]);
   const acts = m.author ? moderation(m.author) : el('span', 'net-moderate');
   const add = (label, fn) => {
@@ -547,8 +563,8 @@ export function direct(m, text) {
 }
 export function chat(slot, text, where) {
   if (slot === net.you && where !== 'phrase') clearPending();
-  const f = heroes.get(slot), who = slot === net.you ? net.name : f ? f.name : 'Somebody', b = speaker(who);
-  push(el('div', '', null, [where === 'friends' ? el('i', 'net-where', 'Invite group ') : null, b, document.createTextNode(text)].filter(Boolean)));
+  const f = heroes.get(slot), who = slot === net.you ? myHandle() : f ? f.name : 'Somebody', b = speaker(who);
+  push(el('div', '', null, [b, document.createTextNode(text), where === 'friends' ? el('i', 'net-where', ' · Invite group') : null].filter(Boolean)));
   const bubbleTime = Math.min(9, 3 + text.length / 18);
   if (slot === net.you) { own.replaceChildren(el('div', 'net-say', text)); ownT = bubbleTime; }
   else if (f) bubble(slot, el('div', 'net-say', text), bubbleTime);

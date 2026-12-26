@@ -47,18 +47,14 @@
 @media (max-width: 760px) { .net-hud { top: 12em; } }
 @media (prefers-reduced-motion: reduce) { .net-pic { animation: none; } }
 
-/* Keep chat history above the compose row and keep the keyboard clear on phones. */
-#net.chatting .net-log { overscroll-behavior: contain; touch-action: pan-y; }
-#net.chatting .net-log > div { flex: none; }
-html:not(.tc-on) #net.chatting .net-log { left: 50%; transform: translateX(-50%); width: min(35em, calc(100vw - 32px)); bottom: 12.5em; max-height: min(15em, calc(100vh - 14em)); }
 #net .net-talk { width: min(35em, calc(100vw - 32px)); }
 #net .net-talk button { flex: none; padding: .6em .72em; }
 html.tc-on #net .net-talk button { min-height: 44px; min-width: 44px; }
 .net-card.net-party { top: max(14px, env(safe-area-inset-top)); transform: translateX(-50%); z-index: 20; text-align: center; width: min(24em, calc(100vw - 24px)); overflow-wrap: anywhere; }
 
 #net .net-moderate { display:none; }
-#net.chatting .net-moderate { display:inline-flex; gap:4px; margin-left:6px; }
-#net.chatting .net-moderate button { padding:6px 9px; color:#fff; background:#312947; border:1px solid #ffffff52; border-radius:8px; }
+#net.writing .net-moderate { display:inline-flex; gap:4px; margin-left:6px; }
+#net.writing .net-moderate button { padding:6px 9px; color:#fff; background:#312947; border:1px solid #ffffff52; border-radius:8px; }
 #net .net-chat-hint {
   position:absolute; top:calc(100% + .65em); left:0; width:100%; box-sizing:border-box;
   color:#fff4db; background:rgba(26,23,48,.94); font-size:.84em; line-height:1.3;
@@ -68,20 +64,6 @@ html.tc-on #net.chatting .net-chat-hint { top:auto; bottom:calc(100% + .5em); fo
 
 #net .net-talk [hidden] { display:none; }
 #net .net-private b { color:#cdbaff; }
-
-/* Keep the composer and its scrollback together above the safe area. */
-html body #net.chatting :is(.net-log,.net-talk) {
- left:max(14px,env(safe-area-inset-left));right:auto;transform:none;
- width:min(29rem,calc(100vw - 28px - env(safe-area-inset-left) - env(safe-area-inset-right)));
- box-sizing:border-box; border-radius:15px; background:rgba(13,31,48,.93);
- color:#fff9ed; padding:9px; font:500 14px/1.4 Manrope,system-ui;
-}
-html body #net.chatting .net-talk {bottom:calc(13px + env(safe-area-inset-bottom))}
-html body #net.chatting .net-log {bottom:calc(85px + env(safe-area-inset-bottom));max-height:min(37dvh,18rem)}
-html body #net.chatting .net-chat-hint {top:auto;bottom:calc(100% + 4px)}
-html body #net.chatting .net-talk:has(.net-chat-hint:not([hidden]):not(:empty)) ~ .net-log,
-html body #net.chatting:has(.net-chat-hint:not([hidden]):not(:empty)) .net-log {bottom:calc(134px + env(safe-area-inset-bottom))}
-html body #net.chatting .net-talk input {font:500 16px Manrope,system-ui;min-height:42px}
 
 /* Web keeps the composer open. Only actual focus takes input from play. */
 #net.pets-open :is(.net-talk,.net-log,.net-hud),
@@ -104,32 +86,84 @@ html body #net.docked .net-talk {
   content:'';width:20px;height:18px;background:currentColor;clip-path:polygon(0 0,100% 50%,0 100%,14% 57%,63% 50%,14% 43%);
 }
 #net.docked .net-talk input:placeholder-shown ~ .net-send {visibility:hidden}
-#net.docked.writing .net-talk.addressed .net-chat-hint {
-  display:block;top:auto;bottom:calc(100% + 6px);font:500 14px/1.3 var(--f-body);
+
+/* One column, including when the native keyboard opens. The history takes
+   only the space left after the input and its private-recipient notice. */
+.net-stack { display:contents }
+#net.docked .net-stack {
+  --chat-width:min(18rem,calc(100vw - 28px));
+  position:absolute;left:max(14px,env(safe-area-inset-left));
+  bottom:calc(14px + env(safe-area-inset-bottom));
+  width:var(--chat-width);height:min(156px,32dvh);
+  display:flex;flex-direction:column;align-items:flex-start;
+  font:600 12px/1.3 var(--f-body);
 }
-html body #net.docked .net-log {
-  left:max(14px,env(safe-area-inset-left));bottom:calc(66px + env(safe-area-inset-bottom));
-  width:min(23rem,calc(100vw - 28px));max-height:30dvh;overflow-y:auto;overscroll-behavior:contain;
-  scrollbar-width:none;touch-action:pan-y;pointer-events:auto;
+html body #net.docked .net-stack :is(.net-talk,.net-log) {
+  position:relative;inset:auto;transform:none;width:100%;margin:0;
+  padding:0;border:0;background:none;box-sizing:border-box;
+  font:inherit;color:#fffaf1;
 }
+html body #net.docked .net-stack .net-talk {
+  flex:none;align-items:flex-start;flex-direction:column;gap:2px;
+  min-height:44px;isolation:isolate;
+}
+html body #net.docked:not(.writing) .net-stack .net-talk:has(input:placeholder-shown) {
+  width:min(148px,46vw);
+}
+/* A 16px focus size avoids Safari's automatic zoom. Draw the text at 12px
+   while retaining a full 44px hit area, even on the compact idle capsule. */
+html body #net.docked .net-stack .net-talk input {
+  flex:none;position:absolute;inset:0 auto auto 0;width:133.333333%;height:58.666667px;
+  transform-origin:top left;transform:scale(.75);min-width:0;
+  padding:0 58px 0 16px;border-radius:30px;
+  font:600 16px/1.3 var(--f-body);background:#10283dd9;color:#fffaf1;
+  border:1.33px solid #ffe2a185;box-shadow:none;
+}
+html body #net.docked .net-stack .net-talk input::placeholder {
+  color:#fffaf1;opacity:.92;font:600 16px/1.3 var(--f-body);
+}
+html body #net.docked:not(.writing) .net-stack .net-talk input:placeholder-shown {
+  background-clip:padding-box;border:9.333333px solid transparent;
+  padding:0 9px;box-shadow:inset 0 0 0 1.33px #ffe2a185;
+}
+html body #net.docked .net-stack .net-talk input:focus {border-color:var(--world-gold)}
+html body #net.docked.writing .net-talk.addressed .net-chat-hint:not(:empty) {
+  display:block;position:static;margin-top:46px;font:inherit;text-align:left;
+}
+html body #net.docked .net-stack .net-log {
+  flex:0 1 auto;min-height:0;max-height:100%;overflow-y:auto;
+  overscroll-behavior:contain;scrollbar-width:none;touch-action:pan-y;pointer-events:auto;
+  gap:3px;line-height:1.3;
+}
+#net.docked.writing .net-stack .net-log {margin-top:3px}
+#net.docked .net-stack .net-log > div {
+  flex:none;color:#fffaf1;background:rgb(13 32 51 / 78%);text-shadow:0 1px 2px #061625;
+  padding:2px 6px;max-width:100%;border-radius:7px;overflow-wrap:anywhere;
+}
+#net.docked .net-log .net-guide {color:#ffda78}
+#net.docked .net-log .net-line {opacity:1}
+#net.docked .net-log .net-where {font-size:inherit;color:#d5dae2}
+#net.docked .net-log .net-speaker,#net.docked .net-log .net-guide {font-weight:800}
+#net.docked.writing .net-stack .net-log > div {display:block;opacity:1}
+#net.docked .net-stack .net-moderate button {font:700 12px var(--f-body)}
 html body #net .net-hud {left:auto;right:14px;top:calc(var(--world-actions-bottom,78px) + env(safe-area-inset-top))!important}
-html body #net.chatting .net-talk input {font:500 17px var(--f-body)}
-html body #net.chatting .net-log {font:500 16px var(--f-body)}
-html.tc-on body #net.docked .net-talk {top:calc(var(--world-chat-top,150px) + var(--tc-st));bottom:auto;left:calc(12px + var(--tc-sl));width:min(16rem,60vw)}
-html.tc-on body #net.docked .net-log {top:calc(var(--world-chat-top,150px) + 51px + var(--tc-st));bottom:auto;left:calc(12px + var(--tc-sl));width:min(16rem,60vw);transform:none}
-html.tc-on body #net.chatting .net-talk {top:auto}
-html.tc-on body #net.chatting .net-log {top:auto}
+html.tc-on body #net.docked .net-stack {
+  --chat-width:min(256px,60vw);
+  --dock-y:calc(var(--world-chat-top,150px) + var(--tc-st));
+  --room:calc(100dvh - var(--dock-y) - var(--tc-sb) - var(--tc-clearance,0px) - 5px);
+  left:calc(12px + var(--tc-sl));top:var(--dock-y);bottom:auto;
+  height:max(44px,min(calc(30dvh + 44px),var(--room)));
+}
+html.tc-on body #net.docked.writing .net-stack {
+  --chat-height:var(--visible-chat-height,100dvh);
+  --chat-y:max(4px,min(var(--dock-y),calc(var(--chat-height) - 134px)));
+  top:calc(var(--visible-chat-offset,0px) + var(--chat-y));
+  height:max(44px,min(240px,calc(var(--chat-height) - var(--chat-y) - 4px)));
+}
+@media (orientation:landscape) and (max-height:480px) {
+  html.tc-on.exploring-earth body #net.docked .net-stack .net-log {
+    position:relative;top:auto;max-height:100%;line-height:1.15;
+  }
+}
 html.tc-busy #net.docked .net-talk,.tending #net.docked .net-talk {display:none}
-
 .net-tag > div > i {display:none}
-
-/* Keep names readable against both sunlit streets and dark interiors. */
-#net .net-log .net-guide { color: #ffda78; }
-#net .net-log > div { color: #fffaf1; background: rgb(13 32 51 / 78%); text-shadow: 0 1px 2px #061625; }
-html.tc-on body #net .net-log { font: 600 12px/1.32 var(--f-body); }
-html.tc-on body #net.docked.writing .net-talk.addressed .net-chat-hint {
-  top: calc(100% + 3px); bottom: auto; font: 500 12px/1.3 var(--f-body);
-}
-html.tc-on body #net.docked.writing:has(.net-talk.addressed .net-chat-hint:not(:empty)) .net-log {
-  margin-top: 3.5em;
-}
