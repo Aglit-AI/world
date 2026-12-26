@@ -969,7 +969,11 @@ function updateAmbience(adt, now) {
     amb.tick = 0.2;
     const m = env.mix || CALM;                                  // amounts, so the sound comes and goes with the picture
     const gust = 0.5 + 0.5 * Math.sin(amb.t * 0.31) * Math.sin(amb.t * 0.113 + 1.7);
-    let wind = A.wind * (1 - A.gust + A.gust * 2 * gust), wf = A.wf * (0.8 + 0.5 * gust), rain = m.rain * 0.137 + m.storm * 0.043, rum = A.rum + 0.08 * Math.max(m.storm, m.ash);
+    // The storm mix also contains rain. Trim the combined wash by 8 dB
+    // in heavy rain and keep drizzle quieter without touching thunder.
+    const intensity = clamp01(G.sys.real?.climate?.rainScale ?? 1);
+    const rain = (m.rain * 0.137 + m.storm * 0.043) * (0.2 + 0.2 * intensity);
+    let wind = A.wind * (1 - A.gust + A.gust * 2 * gust), wf = A.wf * (0.8 + 0.5 * gust), rum = A.rum + 0.08 * Math.max(m.storm, m.ash);
     const blow = clamp01((m.wind - 0.7) / 1); wind += blow * blow * (0.15 + 0.15 * gust) + 0.1 * m.snow + 0.05 * m.ash; wf *= 1 - 0.3 * m.snow; wind *= 1 - 0.4 * m.mist;
     wind += clamp01((p.pos.y - 60) / 140) * 0.15;               // it blows harder up high
     if (env.inVillage) wind *= 0.7;
