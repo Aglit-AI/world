@@ -58,17 +58,17 @@ export function update(dt) {
   if (film) titlepick.hide();
   if (film && opening.update(dt, CAST)) return true;
   // The camera looks over the valley. Frame the hero beside the controls on
-  // landscape displays, and above the picker on narrow screens.
+  // landscape displays, and above the login controls on narrow screens.
   const c = WORLD.overlook, fov = 42, half = Math.tan(fov * Math.PI / 360);
   const split = camera.aspect > 1.1 && (innerWidth >= 850 || innerHeight <= 600);
   const tall = Math.max(1.55, titlepick.previewHeight() || 1.8);
-  const dist = Math.max(tall / (2 * half * (split ? .57 : .38)), 2.2 / (2 * half * camera.aspect));
+  const dist = Math.max(tall / (2 * half * (split ? .70 : .43)), 2.2 / (2 * half * camera.aspect));
   const yaw = c.yaw + (still?.matches ? 0 : .035 * Math.sin(G.time.now * .16));
   const dx = Math.sin(yaw), dz = Math.cos(yaw);
   const x = c.x + .42, z = c.z + .2, g = heightAt(x, z);
   const side = split ? half * dist * camera.aspect * .39 : 0;
   const lx = x - dz * side, lz = z + dx * side;
-  const ly = g + tall * .5 + half * dist * (split ? .13 : -.21);
+  const ly = g + tall * .5 + half * dist * (split ? .055 : -.24);
   const cx = lx + dx * dist, cz = lz + dz * dist;
   const cy = Math.max(ly + dist * .065, heightAt(cx, cz) + .45);
   camera.position.set(cx, cy, cz); camera.lookAt(lx, ly, lz);

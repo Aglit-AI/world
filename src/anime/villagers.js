@@ -3,7 +3,7 @@
 // Anime bodies for the townsfolk of data.js NPCS, cut and painted with the same tailor as the heroes (garments.js) from the same CC0
 // bases, then merged into one mesh with one atlas (bake), so a villager costs about a third of a hero.
 //
-//   buildVillager(npcId, model) -> Humanoid (same object API as player.buildHumanoid), or null when there is no wardrobe for that id
+//   buildVillager(npcId, model) -> Humanoid (same object API as player.buildHumanoid), or null before the builder is ready
 //
 // A villager wears the plain figure until the dressed body is ready: an empty village on a slow computer is worse than a simple one.
 // Everything is measured from the skeleton (marks), so a design fits any of the bases.
@@ -385,7 +385,7 @@ let build = null;
 export function useBuilder(fn) { build = fn; }
 // Important people (the first-quest Creator) have a costume of their own, like the heroes, instead of a FOLK entry. Their module
 // registers a maker here: maker(model, buildHumanoid) -> Humanoid. tools/validate.mjs reads these calls, so keep the id a literal.
-const OWN = {}, _told = new Set();
+const OWN = {};
 export function registerVillager(id, maker) { OWN[id] = maker; }
 /** True when this NPC id has an anime body (a FOLK entry or its own costume). */
 export function hasAnimeBody(id) { return !!(FOLK[id] || OWN[id]); }
@@ -436,9 +436,18 @@ if (typeof document !== 'undefined') { setInterval(callIn, 400); setInterval(() 
 export function buildVillager(id, model, builder = build) {
   if (specialBody(id)) return roadFigure(id);
   if (OWN[id] && builder) return OWN[id](model, builder);
-  const F = FOLK[id];
-  if (!F) { if (!_told.has(id)) { _told.add(id); console.error('[villagers] "' + id + '" has no anime body: add FOLK.' + id + ' in src/anime/villagers.js or registerVillager(\'' + id + '\', …). Showing the plain figure.'); } return null; }
   if (!builder) return null;
+  // New residents without a bespoke costume still use the regular face,
+  // wardrobe and distance budget. Keep their authored palette and proportions.
+  if (!FOLK[id]) {
+    const long = ['ponytail', 'long', 'braid', 'bun'].includes(model?.hair?.style);
+    registerFolk(id, {
+      base: long ? 'F' : 'M', head: 1.06, hair: long ? 'lowbun' : 'short',
+      lower: 'coat', len: 0.43, sleeve: 'cuffed', front: 'buttons', collar: 1,
+    });
+  }
+  const F = FOLK[id];
+  if (!(model?.height > 0)) model = { ...model, height: BASE[F.base].tall };
   return figure(id, model, F.shape ? { ...BASE[F.base], shape: F.shape } : BASE[F.base], { builder });
 }
 /**

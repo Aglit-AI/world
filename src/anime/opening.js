@@ -136,7 +136,9 @@ function afterFade() {
 // A journey owns one playable character. Story companions keep their gear and quest flags.
 on('game:start', (e) => {
   if (e?.returning) return; // The current adventure may have a different hero and pet than the title picker.
-  const p = titleChoice(), previous = G.player.heroId, id = S.pending || p.id;
+  const p = titleChoice(), previous = G.player.heroId;
+  // A randomized title appearance must never reroll a saved class, gear or levels.
+  const id = e?.isNew ? (S.pending || p.id) : previous;
   const entering = G.party.heroes[id], was = G.party.heroes[previous];
   const fraction = was.hp / Math.max(1, heroStats(previous).maxHp);
   const given = S.pendingName || p.name;

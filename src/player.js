@@ -440,7 +440,18 @@ function updateFallbackRig(force) {
  *           setWeaponVisible(bool), headPos(out) } plus fields player.js itself uses.
  */
 export function buildHumanoid(model, opts) {
-  const m = model || DEFAULT_MODEL, o = opts || {};
+  // Keep the same face and clothes on the procedural rig, shared stand-in
+  // and finished outfit, even when a crowd entry supplies only a few colours.
+  const skinTone = model?.skin || DEFAULT_MODEL.skin;
+  const m = {
+    ...DEFAULT_MODEL, ...model,
+    skin: skinTone,
+    height: model?.height > 0 ? model.height : DEFAULT_MODEL.height,
+    hair: { ...DEFAULT_MODEL.hair, ...model?.hair },
+    eyes: { ...DEFAULT_MODEL.eyes, ...model?.eyes },
+    outfit: { ...DEFAULT_MODEL.outfit, gloves: skinTone, ...model?.outfit },
+  }, o = opts || {};
+  if (model?.hair?.color && !model.hair.shade) m.hair.shade = mixHex(m.hair.color, INK, 0.3);
   const npc = !!o.npc;
   const seg = npc ? 8 : 12;
   const H = m.height || 1.6, hs = m.headScale || 1, k = H / 1.6;

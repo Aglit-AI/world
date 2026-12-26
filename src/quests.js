@@ -1,3 +1,4 @@
+import { buildHumanoid } from './player.js';
 import { loadoutLock } from './loadout.js';
 import { nearbyBench, benchPrompt } from './benches.js';
 // =============================================================================
@@ -410,33 +411,23 @@ function applyQuestObjects() {
 // -----------------------------------------------------------------------------
 // NPCs
 // -----------------------------------------------------------------------------
-let _fbBody = null, _fbHead = null;
-/** Stand-in figure used only if player.buildHumanoid is unavailable. */
-function fallbackHumanoid(model) {
-  const h = (model && model.height) || 1.6;
-  const grp = new THREE.Object3D();
-  if (!_fbBody) { _fbBody = new THREE.CylinderGeometry(0.2, 0.3, 1, 10); _fbBody.translate(0, 0.5, 0); _fbHead = new THREE.SphereGeometry(0.5, 14, 10); }
-  const body = new THREE.Mesh(_fbBody, toonMat((model && model.outfit && model.outfit.top) || '#8a7fc0'));
-  body.scale.set(1, h * 0.72, 1);
-  const head = new THREE.Mesh(_fbHead, toonMat((model && model.skin) || '#ffe0c4'));
-  const hs = h * 0.3 * ((model && model.headScale) || 1);
-  head.scale.set(hs, hs, hs);
-  head.position.y = h * 0.72 + hs * 0.4;
-  for (const mesh of [body, head]) { mesh.castShadow = true; mesh.userData.sharedGeometry = true; addOutline(mesh, 0.03); grp.add(mesh); }
-  return {
-    root: grp, height: h, setAnim: NOOP, update: NOOP, setFace: NOOP, setWeaponVisible: NOOP,
-    headPos(out) { out.x = grp.position.x; out.y = grp.position.y + h * 0.9; out.z = grp.position.z; return out; },
-  };
-}
 function buildHumanoidFor(npc) {
   const def = npc.def, model = def.hero ? HEROES[def.hero].model : def.model;
   let h = null;
   const p = G.sys.player;
-  if (p && typeof p.buildHumanoid === 'function') {
-    try { h = (!def.hero && typeof p.buildVillager === 'function' && p.buildVillager(npc.id, model)) || p.buildHumanoid(model, { npc: true }); } catch (err) { logErr('buildHumanoid ' + npc.id, err); h = null; }
-    if (h && def.hero && typeof p.dressHero === 'function') p.dressHero(def.hero, h);     // heroes met before they join wear their anime body too
+  // A failed costume should still leave a complete, animated person.
+  if (!def.hero && p?.buildVillager) {
+    try { h = p.buildVillager(npc.id, model); }
+    catch (err) { logErr('buildVillager ' + npc.id, err); }
   }
-  if (!h || !h.root || !h.root.position) h = fallbackHumanoid(model);
+  if (!h?.root?.position) {
+    try { h = buildHumanoid(model, { npc: true }); }
+    catch (err) {
+      logErr('buildHumanoid ' + npc.id, err);
+      h = buildHumanoid(HEROES.sorrel.model, { npc: true });
+    }
+  }
+  if (def.hero && p?.dressHero) p.dressHero(def.hero, h);
   h.root.position.set(npc.x, npc.y, npc.z);
   h.root.rotation.y = npc.yaw;
   // Three updates every bone of invisible NPCs unless we stop at their root.
