@@ -1,6 +1,10 @@
 # Regional music pilot
 
-Place original, loop-ready AAC recordings in this directory with the exact filenames below. The player loops each entire M4A, so check the decoded boundary for silence, clipped attacks and doubled beats. Match the perceived level of the existing exploration music.
+## Private Dev recordings · 2026-12-26
+
+The project owner supplied these six original instrumentals and identified their source as ACE Music v1 Flash running in Google Colab. This attribution comes from the owner. No generation settings or independent rights verification accompanied the files. Scope is private Dev evaluation only. Keep the recordings out of public pushes, builds and releases pending separate clearance.
+
+The six stereo 48 kHz AAC files were copied byte-for-byte from the supplied M4As with no edits, transcoding or use of earlier drafts. The player loops each entire M4A, so check the decoded boundary for silence, clipped attacks and doubled beats. Match the perceived level of the existing exploration music.
 
 | In-game area | File |
 | --- | --- |
