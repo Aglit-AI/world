@@ -248,4 +248,3 @@ function plaza({x,z},ground,{box,quad},store,offset){
     }
   }
 }
-

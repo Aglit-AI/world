@@ -8,7 +8,7 @@ export function andesco({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
   const g=sculpture(x,z,ground,store,offset), H=work.height||work.estimatedHeight;
   if(!Number.isFinite(H)||H<=0)return;
   if(id==='andesco-rio'&&!(work.width>0&&work.depth>0))return;
-  const [ex,,ez]=work.pose[0], yaw=Math.atan2(ex,ez);
+  const [ex,,ez]=work.pose[0], yaw=work.yaw??Math.atan2(ex,ez);
   g.frame(0,0,yaw);
   const B='#635044', P='#997148', D='#302c2b', G='#45615a', S='#c5b5a0', W='#e5d8c4', F='#49403b';
   const sides=[-1,1], {sin,cos,PI}=Math;
@@ -204,29 +204,225 @@ export function andesco({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
     case 'andesco-soldado':roundFigure('soldier');break;
     case 'andesco-herido':
     case 'andesco-paz':{
-      const torn=id==='andesco-herido';
-      plinth(82,19,39,F);
-      for(const j of sides){
-        l([j*9,18,0],[j*8,38,0],5,B,7);
-        for(let i=-1;i<=1;i++)o(j*9+4,21,i*4,9,2,2,P,i*.05);
+      // Lorena Aristizábal, El pájaro, Back Projection 10, pp. 69–73.
+      // The beaks and the memorial tablet face the plaza (+Z). Centimetres
+      // from the top of the stone. The two casts share the same upper form.
+      const torn=id==='andesco-herido',h=110;
+      const bronze=torn?'#504039':'#492f28',glaze=torn?'#665248':'#664333';
+      const ox='#514137',edge='#967c56',dark='#211c1c',weld='#774735',wear='#997150';
+      const stone=torn?'#85807a':'#393537',joint=torn?'#686762':'#24232a';
+      const V=(x,y,z)=>[x,h+y,z],lerp=(p,q,t)=>p.map((n,i)=>n+(q[i]-n)*t);
+      const smooth=u=>{u=Math.max(0,Math.min(1,u));return u*u*(3-2*u)};
+      const oval=(p,a,r,q,c=bronze,tilt=0,pitch=0,n=12)=>o(...p,a,r,q,c,tilt,pitch,n);
+      // Gray aggregate behind the name tablet and nearly black panel
+      // cladding beneath the later cast. Supports follow the plaza grade.
+      const w=226,depth=188;
+      b(0,h/2,0,w-1.4,h,depth-1.4,joint);
+      for(const k of sides)for(const j of sides)pad(k*w/4,j*depth/4,w/2,depth/2,joint);
+      for(const k of sides){
+        const n=torn?16:3,m=torn?13:3;
+        for(let i=0;i<n;i++){
+          const tint=torn?['#84837c','#797971','#797770','#81837d','#888881'][i%5]:stone;
+          b(w*((i+.5)/n-.5),h/2,k*(depth/2-.52),w/n-.38,h-1.1,1.18,tint);
+        }
+        for(let i=0;i<m;i++){
+          const tint=torn?['#87877c','#808078','#797971','#80817d'][i%4]:stone;
+          b(k*(w/2-.51),h/2,depth*((i+.5)/m-.5),1.12,h-1.1,depth/m-.44,tint);
+        }
       }
+      b(0,h-1,0,w,2,depth,stone);
       if(torn){
-        // Missing belly, irregular folded edges around the opening.
-        g.grid(36,13,(u,v)=>{
-          const a=u*2*PI,f=.6+.11*sin(11*a)+.07*cos(17*a),p=f+v*(PI-2*f);
-          return [35*cos(a)*sin(p),50+25*sin(a)*sin(p),21*cos(p)];
-        },B);
-        for(let i=0;i<19;i++){
-          const a=i*.33,h=sin(i*7);
-          g.face([[24*cos(a),50+18*sin(a),15],[23*cos(a+.34),50+18*sin(a+.34),15],[16*cos(a+.12),50+12*sin(a+.12),20+7*h]],i%2?F:P);
+        b(0,34.8,94.9,204,57,2.2,'#534f4b');
+        for(const k of sides)b(k*50.43,34.8,96.37,100.27,55.6,.85,'#c0bfb9');
+        for(const k of sides)for(const j of sides)l([k*96,34.8+j*23.3,96.3],[k*96,34.8+j*23.3,97.43],1.65,ox,1.54,7);
+        // Fine inscription rows in relief, no invented names.
+        for(let col=0;col<4;col++)for(let row=0;row<8;row++){
+          const len=26+13*Math.abs(sin(31*row+4*col));
+          b(-89+46*col+len/2,47.7-4.33*row,96.88,len,.89,.26,'#777572');
+        }
+        b(0,55,96.9,145,1.51,.26,'#696860');
+      }else{
+        b(0,h+5.2,0,209,10.4,171,bronze);
+        b(0,h+10.8,0,210,1.22,171.6,glaze);
+        b(0,70,94.7,42,21,1.6,ox);
+        for(let i=0;i<4;i++)b(0,75-3.53*i,95.65,32-i*2,.88,.31,wear);
+      }
+      // Horizontal body sections [level, half width, rear, front].
+      // A smooth rear saddle leads into the little round head. The
+      // shoulders, chest, throat and crown form one continuous skin.
+      const form=[[55,2,5,8],[59,30,-25,35],[66,54,-53,63],
+        [76,72,-72,79],[88,87,-84,96],[106,99,-94,113],[121,104,-96,122],
+        [137,105,-94,126],[151,101,-88,124],[164,91,-77,118],[174,81,-60,112],
+        [182,69,-40,107],[188,58,-19,104],[193,51,2,104],[199,46,13,105],
+        [207,44,18,106],[216,42,21,104],[225,38,25,100],[233,32,31,94],
+        [239,24,39,86],[243,15,47,78],[245,0,62,62]];
+      function section(y){
+        let i=0;
+        while(i<form.length-2&&y>form[i+1][0])i++;
+        const p=form[i],q=form[i+1],t=Math.max(0,Math.min(1,(y-p[0])/(q[0]-p[0])));
+        const A=i?form[i-1]:p,Z=form[i+2]||q;
+        return p.map((v,j)=>v+(q[j]-v)*smooth(t)+t*(1-t)*(q[0]-p[0])*
+          ((1-t)*(q[j]-A[j])/(q[0]-A[0])-t*(Z[j]-v)/(Z[0]-p[0])));
+      }
+      // Interpolate the oxidation on the bronze itself. Kept subtle so
+      // the patina follows the relief under the game's directional light.
+      function skin(cols,rows,fn,col=bronze){
+        const start=g.rgb.length;
+        g.grid(cols,rows,fn,col);
+        for(let i=start;i<g.rgb.length;i+=3){
+          const a=g.vertices[i],u=g.vertices[i+1]-h,z=g.vertices[i+2];
+          const stain=.09*sin(.147*a+.069*z)+.067*cos(.243*u+.077*a)+.038*cos(.527*z-.32*a);
+          const f=.79+.35*smooth((u+6)/162)+stain;
+          g.rgb[i]*=f;g.rgb[i+1]*=f+stain*.17;g.rgb[i+2]*=f+stain*.33;
+        }
+      }
+      function surface(j,y,a,depth=0){
+        const [,r,L,R]=section(y),rx=r-depth,rz=(R-L)*.5-depth;
+        return V(j*rx*sin(a),y,(L+R)*.5+rz*cos(a));
+      }
+      if(!torn){
+        skin(44,29,(u,v)=>surface(1,55+190*(.5-.5*cos(PI*v)),2*PI*u));
+      }else{
+        // Two open, hollow cheeks. The front rip forks below the neck,
+        // the back is almost entirely open. The two edges are independent
+        // and there is no tube joining the front and rear openings.
+        const lips=[
+          [111,108,105,95,93,101,97,101,98,86,83,87,76,70,79,73,79,84,98,93,101],
+          [106,99,98,92,101,107,104,101,103,93,88,83,91,89,93,82,72,83,78,93,104]
+        ];
+        for(const j of sides){
+          const lip=lips[j<0?0:1];
+          const cheek=(u,v,inside=0)=>{
+            const i=Math.round(u*20),start=lip[i];
+            const y=start+(245-start)*(.5-.5*cos(PI*v));
+            const gap=1-smooth((y-105)/65),split=1-smooth((y-158)/34);
+            const front=(.41+(j===1?.062:-.044))*gap+.046*split;
+            const rear=1.175*(1-smooth((y-98)/91));
+            const a=front+u*(PI-rear-front),p=surface(j,y,a,inside);
+            const f=(1-smooth(v/.252)),curl=f*(3+4*sin(18*u+j)+3*sin(46*u));
+            p[0]+=j*curl+split*Math.exp(-u*15)*(4*sin(y*.086)-4);
+            p[2]+=f*(5*sin(14*u+4*j)-13*smooth((u-.72)/.28));
+            return p;
+          };
+          skin(20,22,(u,v)=>cheek(u,v));
+          g.grid(20,11,(u,v)=>cheek(u,v*.77,2.18),dark);
+          g.grid(20,1,(u,v)=>cheek(u,0,v*2.18),edge);
+          for(const end of [0,1])g.grid(15,1,(u,v)=>cheek(end,u*.74,2.18*v),end?ox:glaze);
+          for(const n of [1,4,7,11,15,18]){
+            const a=cheek(n/20,0),c=cheek((n+1)/20,0);
+            const m=lerp(a,c,.36),p=[m[0]+j*(n%3?4:-3),m[1]-3-n%7,m[2]+6*cos(n)];
+            g.face([a,c,p],n%2?bronze:glaze);
+            g.face([p,c,[p[0]-j*1.8,p[1]+1,p[2]-1.4]],edge);
+          }
+        }
+      }
+      // Drooping folded wings, tapered at the tail. Uneven break surfaces
+      // reveal the thin metal returns and the darker undersides.
+      for(const j of sides){
+        const wing=(u,v,s=0)=>{
+          const z=-101+186*u,mid=105+37*u+13*sin(PI*u);
+          const r=43*Math.pow(Math.max(0,sin(PI*u)),.664);
+          const low=mid-r+(torn?(7*sin(25*u+j)+4*cos(63*u))*(1-u):0);
+          const y=low+(mid+r*.65-low)*v;
+          const x=65+48*Math.pow(Math.max(0,sin(PI*u)),.66)+12*sin(PI*v)*sin(PI*u)-21*Math.pow(2*v-1,2);
+          return V(j*(x-s),y,z);
+        };
+        skin(24,10,(u,v)=>wing(u,v),torn?'#604a3b':'#533529');
+        g.grid(24,3,(u,v)=>wing(u,v,26),dark);
+        for(let k=0;k<=1;k++)g.grid(24,2,(u,v)=>wing(u,k,26*v),k?glaze:bronze);
+        for(let i=0;i<2;i++){
+          const pts=g.path(11,u=>wing(.031+.49*u,.221+.22*i+.398*u,-.67));
+          g.tube(pts,.91,i?glaze:ox,false,5,13);
+        }
+      }
+      // Bead eyes on the dome and a short, sharply tipped bronze bill.
+      for(const j of sides){
+        const eye=V(29.8*j,217,91);
+        oval(eye,5.47,5.43,5.15,bronze,0,0,10);
+        oval(V(32.03*j,217.2,93.8),3.51,3.42,3.46,dark,0,0,10);
+        oval(V(33.06*j,219.1,96.02),1.11,.94,.66,glaze,0,0,7);
+      }
+      for(const j of sides){
+        skin(12,7,(u,v)=>{
+          const theta=PI*u,r=Math.pow(1-v,.72);
+          return V(16.67*r*cos(theta),210+5*v+j*(.39+(j===1?12.41:7.21)*r*sin(theta)),99+40*v);
+        },j>0?glaze:bronze);
+      }
+      g.grid(2,8,(u,v)=>V((u-.5)*33.2*Math.pow(1-v,.72),210+5*v,99+40*v),dark);
+      // Each foot sits transverse to the plinth, with large blunt toes
+      // curling over its front lip. The damaged feet spread apart.
+      for(const j of sides){
+        const x=j*(torn?62:47),base=torn?0:11.32;
+        const lean=torn?-.164*j:.041*j;
+        oval(V(x,base+48,3),torn?31:32,49,39,bronze,lean,.071,13);
+        oval(V(x-j*2,base+67,-7),35,31,47,bronze,lean,.143,12);
+        oval(V(x,base+16,22),31,16.8,49,bronze,lean,0,12);
+        for(let m=-1;m<=1;m++){
+          const a=x+m*19.3+j*(torn?5:0),z=(torn?90:71)-7*Math.abs(m);
+          const pt=(u,v)=>{
+            const theta=PI*2*u,r=Math.pow(Math.max(0,sin(PI*v)),.44);
+            return V(a+(v-.62)*m*9+10.9*r*cos(theta),base+13.87+12.71*r*sin(theta)-(torn?22:1.73)*v**4,26+(z-14)*v);
+          };
+          skin(10,9,pt,glaze);
+          oval(V(a+2.5*m,base+(torn?2:12),z+7),9.17,10.91,7.42,torn?'#775945':'#78503a',0,-.43,9);
+        }
+      }
+      if(!torn){
+        // Shallow fluting unites the feather lobes on an upswept fan.
+        const fan=(u,v)=>{
+          const a=2*PI*u,sc=sin(a),cs=cos(a);
+          const broad=(31+42*sin(v*PI*.63))*Math.sqrt(1-v**8);
+          const lobes=1+.054*cos(5*PI*sc);
+          return V(broad*sc,98+54*v+cs*(15+7*sin(PI*v))*lobes*Math.sqrt(1-v**8),-49-121*v+16*sc*sc*v*(1-v**8));
+        };
+        skin(32,12,fan,bronze);
+        for(let i=-2;i<=2;i++){
+          const u=Math.asin(.331*i)/(2*PI);
+          g.tube(g.path(8,v=>fan(u,.396+.66*v)),.91,glaze,false,5,9);
         }
       }else{
-        o(0,50,0,35,25,21,B,0,0,18);
-        for(const j of sides)o(-4,52,j*16,25,15,7,F,.2);
+        // The surviving rear apron fell outwards. Its broad bent pieces,
+        // bright chipped returns and steel straps are visible from behind.
+        const panels=[
+          [[-76,53,-12],[-83,41,-61],[-94,34,-109],[-72,48,-151],[-46,57,-161]],
+          [[-29,27,-3],[-47,14,-48],[-55,8,-101],[-52,21,-133],[-49,32,-154]],
+          [[11,34,-3],[8,21,-47],[3,15,-91],[3,23,-137],[8,39,-155]],
+          [[32,44,-12],[40,33,-55],[49,26,-99],[62,34,-129],[69,49,-144]],
+          [[72,81,-21],[88,72,-55],[113,54,-79],[107,55,-119],[95,69,-146]]
+        ];
+        for(let i=0;i<4;i++){
+          const bent=(u,v,k)=>{
+            const j=Math.min(3,Math.floor(4*u)),s=4*u-j;
+            const p=lerp(lerp(panels[i][j],panels[i][j+1],s),lerp(panels[i+1][j],panels[i+1][j+1],s),v);
+            return V(p[0]+(i===1?1.4:-.56),p[1]-k-8*sin(PI*v)+u*u*(5*cos(i*5+v*11)-i*1.4),p[2]+u*u*(6*sin(v*8+i)-4));
+          };
+          g.grid(8,7,(u,v)=>bent(u,v,0),i%2?'#776754':'#8d795e');
+          g.grid(8,7,(u,v)=>bent(u,v,1.65),i%2?bronze:ox);
+          for(let j=0;j<2;j++){
+            g.grid(8,1,(u,v)=>bent(u,j,v*1.65),edge);
+            g.grid(7,1,(u,v)=>bent(j,u,v*1.65),edge);
+          }
+        }
+        for(let j of sides){
+          l(V(38*j,0,-72),V(47*j,28,-117),2.1,dark,2.1,7);
+          l(V(65*j,5,-33),V(83*j,102,-47),2.33,dark,2.33,7);
+          b(51*j,h+29,-112,13.24,1.8,42,weld,0,.17*j,.131);
+          for(let k of sides)oval(V(51*j,30.6-k*1.91,-112+14*k),1.6,1.3,1.6,edge,0,0,7);
+        }
+        // Curl the fractured front wall under the chest on one side.
+        const flap=[[5,157,108],[14,141,124],[32,114,132],[38,97,117],[24,84,100],[15,99,99],[12,115,102]];
+        for(let i=1;i<flap.length;i++){
+          const a=flap[i-1],z=flap[i];
+          const side=(p,j)=>V(p[0]+j*(21-.39*i),p[1]+j*(3-i),p[2]-j*(13-.5*i));
+          g.face([side(a,0),side(z,0),side(z,1),side(a,1)],i<4?bronze:dark);
+          l(side(a,0),side(z,0),.93,i<4?glaze:edge,.87,5);
+        }
+        for(const [a,y,r] of [[-17,225,1.84],[9,238,1.26],[-34,217,1.18],[28,195,1.61],[34,218,1.03],[-15,180,1.31]]){
+          const [,rw,A,Z]=section(y),c=(A+Z+(Z-A)*Math.sqrt(1-(a/rw)**2))*.5;
+          oval(V(a,y,c),r*1.45,r*1.35,1.66,glaze,0,0,7);
+          oval(V(a,y,c+1.02),r,r,.911,dark,0,0,7);
+        }
       }
-      o(23,67,0,17,17,16);l([36,66,0],[52,64,0],6,P,.6);
-      for(const j of sides)o(30,71,j*14,2,2,1.4,D);
-      for(let i=-2;i<=2;i++)o(-36,53,i*4,18,4,4,B,-.39);
       break;
     }
     case 'andesco-berrio':

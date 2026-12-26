@@ -17,7 +17,7 @@ export const helvetiaArt={
     mapPoint:"https://www.openstreetmap.org/node/2368669635",approachSource:"https://www.openstreetmap.org/way/875896062",
     survey:"Museum gives 8 m high by 1.3 m wide. The viewing point is on the shore. Check the local lake waterline in scene. Tines extend another 1.62 m below datum to tolerate simplified lake terrain. Arrival on a mapped path.",surveySource:"https://www.alimentarium.org/fr/story/la-plus-grande-fourchette-du-monde-devant-lalimentarium",dimensionsSource:"https://www.alimentarium.org/fr/story/la-plus-grande-fourchette-du-monde-devant-lalimentarium",
     center:[46.4577554,6.8462561],view:[46.4579008,6.84622208],pitch:-0.133,
-    model:'helvetia',height:8,radius:1.025,clearance:0,pose:[[-7.0207,1.5767,-19.5365],[0.0,4.2041,0.0],40]
+    model:'helvetia',height:8,radius:1.025,clearance:0,pose:[[-2.923,2.21,-13.405],[0,4.528,0],53]
   },
 
   'helvetia-2995879219':{
@@ -178,10 +178,11 @@ export const helvetiaArt={
       {id:'mathurin-moreau',name:"Mathurin Moreau",aliases:[],creator:true,role:"sculptor",source:"https://www.geneve.ch/sites/default/files/fileadmin/public/Departement_2/Publications/Jardin-Anglais-fontaine-etude-historique-2007-ville-geneve.pdf#page=19"}
     ],
     hint:"Look between the seated figures for the faces spouting water.",
-    fact:"Geneva often calls this the Four Seasons fountain. Look for an anchor and an oar among the figures and another theme emerges. Neptune, Amphitrite, Acis and Galatea belong to a world of water, here surrounded by the tools of sailors.",
+    fact:"Look for an anchor and an oar among the figures. People call this the Four Seasons fountain, but Mathurin Moreau chose four characters from the water. Neptune and Amphitrite share their basin with the lovers Acis and Galatea.",
     source:"https://www.geneve.ch/sites/default/files/fileadmin/public/Departement_2/Publications/Jardin-Anglais-fontaine-etude-historique-2007-ville-geneve.pdf#page=19",reference:"https://www.geneve.ch/sites/default/files/fileadmin/public/Departement_2/Publications/Jardin-Anglais-fontaine-etude-historique-2007-ville-geneve.pdf#page=10",
     mapPoint:"https://www.openstreetmap.org/way/664910728",approachSource:"https://www.openstreetmap.org/way/664910727",
     survey:"City conservation study gives 6.50 m high and 11.4 m basin diameter. Outer mapped ring includes the surrounding bed. Installation date follows the 1863 construction chronology. OSM gives 1865. Arrival on a mapped path.",surveySource:"https://www.geneve.ch/sites/default/files/fileadmin/public/Departement_2/Publications/Jardin-Anglais-fontaine-etude-historique-2007-ville-geneve.pdf#page=19",dimensionsSource:"https://www.geneve.ch/sites/default/files/fileadmin/public/Departement_2/Publications/Jardin-Anglais-fontaine-etude-historique-2007-ville-geneve.pdf#page=19",
+    pavedArea:{"source":"https://www.openstreetmap.org/way/664910728","points":[[46.2040757,6.152332],[46.2040959,6.1523177],[46.2041181,6.1523132],[46.2041402,6.1523188],[46.20416,6.152334],[46.2041757,6.1523573],[46.2041855,6.1523864],[46.2041887,6.1524185],[46.2041848,6.1524505],[46.2041743,6.1524791],[46.2041582,6.1525017],[46.204138,6.152516],[46.2041158,6.1525205],[46.2040937,6.1525149],[46.2040738,6.1524998],[46.2040582,6.1524764],[46.2040483,6.1524473],[46.2040452,6.1524152],[46.2040491,6.1523832],[46.2040544,6.1523689],[46.2040596,6.1523546]],"basin":true},
     center:[46.20411396190476,6.152414571428571],view:[46.20418148,6.15227823],pitch:-0.095,
     model:'helvetia',height:6.5,radius:5.888,clearance:0,pose:[[-12.5957,3.8479,-12.072],[0.0,3.1516,0.0],43]
   },
@@ -254,7 +255,7 @@ export const helvetiaArt={
       {id:'richard-kissling',name:"Richard Kissling",aliases:[],creator:true,role:"sculptor",source:"https://www.zuerich.com/de/besuchen/sehenswuerdigkeiten/alfred-escher-denkmal"}
     ],
     hint:"Find the two dragons below the man in the frock coat.",
-    fact:"Dragons on chains spit water into the basin beneath Alfred Escher. The railway entrepreneur turns his back on the station and looks down Bahnhofstrasse. His plans for new railways demanded more engineers, so he helped found the school that became ETH Zurich.",
+    fact:"Chained dragons spit water beneath Alfred Escher. Richard Kissling turned the railway pioneer’s back to the station so he could look down Bahnhofstrasse. Escher needed engineers to build his railways, so he helped found the school that became ETH Zurich.",
     source:"https://www.zuerich.com/de/besuchen/sehenswuerdigkeiten/alfred-escher-denkmal",reference:"https://tsri.ch/a/denkmal-mal-denken-3-steht-alfred-escher-verkehrt-herum",
     mapPoint:"https://www.openstreetmap.org/node/356298160",approachSource:"https://www.openstreetmap.org/way/623363188",
     survey:"The published laser survey gives roughly 5 m for Escher and 9.5 m including the pedestal. The basin, ornaments and subsidiary groups are estimates. Arrival on a mapped path.",surveySource:"https://www.stadt-zuerich.ch/content/dam/web/de/umwelt-energie/wasser/dokumente/brunnenguides/brunnenguide-kreis-1.pdf#page=1",dimensionsSource:"https://www2.isikun.edu.tr/personel/akca/devrim/2007FI_Akca_2007.pdf#page=5",
@@ -436,11 +437,11 @@ export const helvetiaArt={
       {id:'richard-kissling',name:"Richard Kissling",aliases:[],creator:true,role:"sculptor",source:"https://altdorf.ch/adressen/telldenkmal"}
     ],
     hint:"Find the father and son below the painted tower.",
-    fact:"Wilhelm Tell carries a crossbow over his shoulder and folds his other arm around his son. The boy holds on to his father’s hand. The two dates on the granite belong to different stories. The chronicler Aegidius Tschudi placed the legendary apple shot in 1307, and Altdorf unveiled this bronze in 1895.",
+    fact:"Richard Kissling gave Wilhelm Tell a crossbow to carry on one shoulder and a son to hold close with his free arm. The boy grips his father’s hand. The two dates below them mark the legendary apple shot in 1307 and the unveiling of the bronze in 1895.",
     source:"https://altdorf.ch/adressen/telldenkmal",reference:"https://de.wikisource.org/wiki/Das_Telldenkmal_in_Altdorf",
     mapPoint:"https://www.openstreetmap.org/node/24977811",approachSource:"https://www.openstreetmap.org/way/1423273100",
     survey:"3.20 m plinth per Uri inventory, plus about 4 m including rocks per the pre-casting account. Mapped bearing 305°. The OSM pin is at the face of Türmli, way 437684475. Base projects northwest into the square, leaving the tower in place. Arrival on a mapped path.",surveySource:"https://www.urikon.ch/UR_Gebaeude/GEB_Gebaude_Detail.aspx?GEBFU_Index_Geb=1",dimensionsSource:"https://www.urikon.ch/UR_Gebaeude/GEB_Gebaude_Detail.aspx?GEBFU_Index_Geb=1",
-    center:[46.8817746,8.6439554],view:[46.8818076,8.6438922],pitch:-0.314,
+    center:[46.8817746,8.6439554],view:[46.8818076,8.6438922],pitch:-0.427,
     model:'helvetia',estimatedHeight:7.2,radius:4.404,clearance:0,pose:[[-15.6075,3.4045,-9.8764],[0.0,4.1517,0.0],42]
   },
 
@@ -456,8 +457,8 @@ export const helvetiaArt={
     fact:"The soldier carries the shooting guild’s banner, but the bear at his feet gets to aim the gun. It once pointed straight at the guild’s door. A copy replaced the painted figure in 2014, and the original by Hans Gieng now lives in Bern’s historical museum.",
     source:"https://materialarchiv.ch/de/ma%3Areferenceobject_e3f4c9f6-3cdf-47f2-8142-c4e08cde74b5?f=ma%3Agroup_920%2Cma%3Areferenceobject_b02c45e7-2f86-47ef-a73f-bf552f45a99b&sort=AZ&type=all",reference:"https://bern.com/de/aktuelles/stories-und-tipps/brunnenstadt-bern",
     mapPoint:"https://www.openstreetmap.org/node/2584065289",approachSource:"https://www.openstreetmap.org/way/691907765",
-    survey:"Height and proportions estimated from views of the octagonal basin, painted column and present copy. Approach on the north margin of Marktgasse between the tram corridor and the arcade. The mapped footways continue inside building outlines. Approach position estimated within a mapped area.",surveySource:"https://amira.digitale-sammlungen.de/Sammlung/Bern%3A_Sch%C3%BCtzenbrunnen",
+    survey:"Height and proportions estimated from views of the octagonal basin, painted column and present copy. Approach on the north margin of Marktgasse between the tram corridor and the arcade. Inspection looks between the tracks mapped by ways 56134294 and 56181212. The mapped footways continue inside building outlines. Approach position estimated within a mapped area.",surveySource:"https://amira.digitale-sammlungen.de/Sammlung/Bern%3A_Sch%C3%BCtzenbrunnen",
     center:[46.9479232,7.4464275],view:[46.94798089,7.44636476],pitch:-0.18,
-    model:'helvetia',estimatedHeight:6.246,radius:1.967,clearance:0,pose:[[-11.7263,2.13,-7.7597],[0.0,3.6062,0.0],44]
+    model:'helvetia',estimatedHeight:6.246,radius:1.967,clearance:0,pose:[[-11.32,2.69,-0.19],[0,3.3853,0],54]
   },
 };

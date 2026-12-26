@@ -912,11 +912,14 @@ export function streets(scene,ground,inside,build,refresh,frame){
         const at=Object.assign(projection(),{ox,oz,span});
         while(!batch.done){
           if(signal.aborted||t.data!==result)return;
+          const courtCount=result.mask.artCourts?.keys.size||0,waterCount=result.mask.water.length;
           const changed=await models.placeOutdoor(result,at,key,batch.value,true,signal,cell);
           if(!changed||signal.aborted||t.data!==result)return;
           // Refresh by part identity. Only affected blocks enter the ordinary
           // frame budget, retaining the old mesh until its replacement is ready.
           for(const k of changed)result.cells.set(k,{...result.cells.get(k)});
+          if(courtCount!==(result.mask.artCourts?.keys.size||0))maskVersion++;
+          if(waterCount!==result.mask.water.length)waterVersion++;
           treeVersion++;coverVersion++;dirty=true;refresh();
           batch=await batches.next();
           if(!batch.done)await new Promise(resolve=>requestAnimationFrame(resolve));

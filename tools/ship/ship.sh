@@ -20,6 +20,7 @@ settings=${AGLITICA_SHIP_ENV:-$root/.aglit/ship.env}
 # A clean Check checkout needs only a trusted source. Other steps require the private file.
 REPO= HOST= INCOMING= ORIGIN= LOGIN= FRAMES= PUBLIC=1 WORK="$HOME/.aglit-ai/aglitica-ship" SMOKE_PORT=8797 REMOTE_SMOKE_PORT=8798 REMOTE_NODE=node
 PREPARE= BACKUP= ACTIVATE= ROLLBACK= HEALTH= KEEP=3
+CDN_PAIRED=${AGLITICA_CDN_PAIRED:-0}
 CDN_ENV=${AGLITICA_CDN_ENV:-} CDN_AUTH_HELPER=${AGLITICA_CDN_AUTH_HELPER:-} WRANGLER_BIN=${WRANGLER_BIN:-}
 check_port=
 if [ "$step" = check ] && [ -z "${AGLITICA_SHIP_ENV:-}" ] && [ ! -e "$settings" ] && [ ! -L "$settings" ]; then
@@ -41,13 +42,17 @@ while IFS= read -r line || [ -n "$line" ]; do
   k=${BASH_REMATCH[1]} v=${BASH_REMATCH[2]}
   [[ $v =~ ^\"(.*)\"$ || $v =~ ^\'(.*)\'$ ]] && v=${BASH_REMATCH[1]}
   case $k in
-    REPO|HOST|INCOMING|ORIGIN|LOGIN|FRAMES|PUBLIC|WORK|SMOKE_PORT|REMOTE_SMOKE_PORT|REMOTE_NODE|PREPARE|BACKUP|ACTIVATE|ROLLBACK|HEALTH|KEEP|CDN_ENV|CDN_AUTH_HELPER|WRANGLER_BIN) printf -v "$k" '%s' "$v" ;;
+    REPO|HOST|INCOMING|ORIGIN|LOGIN|FRAMES|PUBLIC|WORK|SMOKE_PORT|REMOTE_SMOKE_PORT|REMOTE_NODE|PREPARE|BACKUP|ACTIVATE|ROLLBACK|HEALTH|KEEP|CDN_ENV|CDN_AUTH_HELPER|WRANGLER_BIN|CDN_PAIRED) printf -v "$k" '%s' "$v" ;;
     *) echo "Unknown setting $k in $settings"; exit 1 ;;
   esac
 done < "$settings"
 
 fail() { echo "$*" >&2; exit 1; }
 need() { for k in "$@"; do [ -n "${!k}" ] || fail "Set $k in the private settings first (see SHIP.md)."; done; }
+[[ $CDN_PAIRED = 0 || $CDN_PAIRED = 1 ]] || fail "CDN_PAIRED must be 0 or 1."
+if [ "$CDN_PAIRED" = 1 ] && [ -n "$CDN_ENV$CDN_AUTH_HELPER" ]; then
+  fail "Choose either a paired device or a local CDN credential source."
+fi
 [[ $SMOKE_PORT =~ ^[0-9]{4,5}$ && $REMOTE_SMOKE_PORT =~ ^[0-9]{4,5}$ && $KEEP =~ ^[1-9][0-9]?$ ]] || fail "Ports and KEEP must be numbers."
 
 commit_of() {
@@ -136,7 +141,7 @@ cdn_command() (
     (cd "$scratch/src" && WORLD_SERVER_VERSION="$version" node tools/ship/publish-cdn.mjs verify "$scratch/cdn" "$prefix")
     return
   fi
-  if [ "${AGLITICA_CDN_PAIRED:-}" = 1 ]; then
+  if [ "$CDN_PAIRED" = 1 ]; then
     # The credential-owning device pulls only the public artifact over
     # the approved connection. Match one response to this exact operation.
     local request proof digest

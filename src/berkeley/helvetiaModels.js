@@ -857,6 +857,12 @@ export function helvetia({id,x,z,work},ground,{parent},store,offset){
     }
     case 'helvetia-11990179214':{
       frame(0,0,.047);
+      // Contact the slope independently at the planted sole, rolling
+      // ball and far player's hip. Keep the ball round on sloping ground.
+      const plant=store?grade(-1.418,.081)-.008:0;
+      const roll=store?grade(-.283,.325)-.006:0;
+      const swing=Math.max(0,roll-plant);
+      const upright=vertices.length;
       const pink='#f8a8ac',red='#d22f33',yellow='#f3c625',blue='#1b5dbc',grass='#3fa976',magenta='#cd3e7a',ochre='#ed8b2a',ink='#242232';
       const tones=[red,blue,yellow,grass,magenta,ochre];
       const tubeLimb=(points,widths,colors)=>{
@@ -869,8 +875,8 @@ export function helvetia({id,x,z,work},ground,{parent},store,offset){
       // Kicker. The knee and outstretched boot stay clear of the ball.
       tubeLimb([[-1.52,.188,.028],[-1.36,.581,.031],[-1.242,1.043,-.027],[-1.152,1.317,0]],[.132,.17,.211,.246],[blue,ink,red,red]);
       oval(-1.406,.117,.081,.316,.119,.169,ink,.083,0,11);
-      tubeLimb([[-.94,1.38,0],[-.592,1.008,.039],[-.24,.692,.067]],[.243,.196,.122],[red,ink,blue]);
-      oval(-.143,.587,.084,.108,.236,.143,ink,.611,0,10);
+      tubeLimb([[-.94,1.38,0],[-.592,1.008+swing*.45,.039],[-.24,.692+swing,.067]],[.243,.196,.122],[red,ink,blue]);
+      oval(-.143,.587+swing,.084,.108,.236,.143,ink,.611,0,10);
       oval(-1.083,1.311,.011,.412,.313,.344,red,-.257,0,16);
       oval(-1.239,1.798,-.031,.421,.609,.399,pale,.313,0,18);
       for(let j=0;j<38;j++){
@@ -880,6 +886,8 @@ export function helvetia({id,x,z,work},ground,{parent},store,offset){
       tubeLimb([[-1.527,1.967,.014],[-1.907,1.782,.004],[-2.23,1.739,.097]],[.177,.128,.091],[pale,ink,ink]);
       tubeLimb([[-.966,1.986,.061],[-.562,2.157,.039],[-.264,2.353,.071]],[.188,.119,.088],[pale,ink,ink]);
       oval(-1.421,2.337,.053,.185,.215,.196,ink,0,0,13);
+      for(let i=upright+1;i<vertices.length;i+=3)vertices[i]+=plant;
+      const sliding=vertices.length;
       // Sliding player. Alternating colours follow the curves around
       // the body, with a raised leg passing behind the kicking leg.
       oval(1.114,.481,-.184,.621,.398,.364,blue,.267,0,17);
@@ -895,10 +903,22 @@ export function helvetia({id,x,z,work},ground,{parent},store,offset){
       tubeLimb([[1.466,.662,-.337],[1.891,.609,-.39],[2.132,.837,-.363]],[.153,.114,.097],[yellow,pink,pink]);
       oval(1.755,.779,-.141,.192,.208,.187,pink,-.749,0,11);
       oval(1.851,.846,-.166,.144,.198,.181,magenta,-.56,0,10);
-      oval(-.283,.231,.325,.228,.228,.228,pale,0,0,15);
-      around(5,(u,j)=>facet([-.283+.13*sin(u),.231+.132*cos(u),.506],.072,.066,.031,tones[j]));
-      contact(-1.281,.031,.676,.714,2.321);contact(1.021,-.111,1.998,.822,.835);
-      post(.203,-.274,.207,1.883);
+      const hip=store?grade(.976,-.184)-.071:0;
+      // Rotate the second casting as a unit about the hip to put its
+      // outstretched hand on the grass, without shearing the decoration.
+      const pitch=store?Math.atan2(grade(2.065,.294)-.08-hip,1.089):0;
+      const ct=cos(.047),st=sin(.047),cp=cos(pitch),sp=sin(pitch);
+      if(store)for(let i=sliding;i<vertices.length;i+=3){
+        const dx=vertices[i]*ct-vertices[i+2]*st-.976,dy=vertices[i+1]-.071;
+        const shift=(cp-1)*dx-sp*dy;
+        vertices[i]+=ct*shift;vertices[i+2]-=st*shift;
+        vertices[i+1]=.071+hip+sp*dx+cp*dy;
+      }
+      oval(-.283,.231+roll,.325,.228,.228,.228,pale,0,0,15);
+      around(5,(u,j)=>facet([-.283+.13*sin(u),.231+roll+.132*cos(u),.506],.072,.066,.031,tones[j]));
+      contact(-1.281,.031,.676,.714,2.321+plant);contact(1.021,-.111,1.998,.822,.835+hip);
+      post(.203-1.52*sp,-.274,.207,1.883+hip-.773*sp);
+      post(-.283,.325,.207,.453+roll);
       break;
     }
 
@@ -1360,25 +1380,38 @@ export function helvetia({id,x,z,work},ground,{parent},store,offset){
       }
       post(-.219,.149,.401,2.609);
       // Folded mantle, case, shield and spear on the bridge side.
-      turn(t,.488,-.683,PI+.21);
-      slab(0,0,.852,.264,.586,d);
-      block(0,.296,0,.818,.598,.277,c);
-      for(let k of sides){
-        block(k*.277,.308,.144,.056,.581,.033,d);
-        block(k*.28,.489,.163,.077,.081,.027,a);
-        for(let j of sides)block(k*.39,.293+.233*j,.151,.066,.088,.032,d);
+      // The roadway climbs behind the parapet. Bed the loose objects
+      // together on a narrow stone ledge above its highest corner.
+      let ledge=0;
+      if(store){
+        const levels=[];
+        for(let x of [-1.165,-.58,0,.58,1.165])for(let z of [-1.203,-.79,-.432])levels.push(grade(x,z));
+        ledge=Math.max(0,...levels)+.104;
+        const bottom=Math.min(-.12,...levels)-.125;
+        block(0,(ledge+bottom-.081)/2,-.8,2.341,ledge-bottom-.081,.756,grey);
+        block(0,ledge-.041,-.809,2.389,.082,.789,lightStone);
+        contact(0,-.809,2.389,.789,ledge);
       }
-      tube([[-.133,.585,0],[-.111,.674,0],[.106,.674,0],[.137,.585,0]],.017,c,false,6,9);
+      turn(t,.488,-.683,PI+.21);
+      block(0,ledge+.293,0,.852,.586,.264,d);
+      contact(0,0,.852,.264,ledge+.598);
+      block(0,ledge+.296,0,.818,.598,.277,c);
+      for(let k of sides){
+        block(k*.277,ledge+.308,.144,.056,.581,.033,d);
+        block(k*.28,ledge+.489,.163,.077,.081,.027,a);
+        for(let j of sides)block(k*.39,ledge+.293+.233*j,.151,.066,.088,.032,d);
+      }
+      tube([[-.133,ledge+.585,0],[-.111,ledge+.674,0],[.106,ledge+.674,0],[.137,ledge+.585,0]],.017,c,false,6,9);
       frame(0,0,t);
-      profiles([[.001,.464,.279,.295,-.674],[.338,.301,.241,.16,-.481],[.813,.19,.141,.189,-.421],[1.164,.306,.144,.307,-.356],[1.267,.251,.198,.282,-.205]],c,24,.059);
+      profiles([[ledge+.001,.464,.279,.295,-.674],[.338+ledge*.73,.301,.241,.16,-.481],[.813+ledge*.32,.19,.141,.189,-.421],[1.164,.306,.144,.307,-.356],[1.267,.251,.198,.282,-.205]],c,24,.059);
       turn(t,-.447,-.706,PI-.29);
-      ovalShield([0,.529,0],.524,c,d);
-      block(0,.518,.082,.447,.133,.039,a);block(0,.518,.082,.133,.447,.039,a);
-      contact(0,0,.834,.192,1.029);
+      ovalShield([0,ledge+.529,0],.524,c,d);
+      block(0,ledge+.518,.082,.447,.133,.039,a);block(0,ledge+.518,.082,.133,.447,.039,a);
+      contact(0,0,.834,.192,ledge+1.048);
       frame(0,0,t);
-      const start=[-1.051,.045,-1.086],end=[.925,1.294,.016];
+      const start=[-1.051,ledge+.024,-1.086],end=[.925,1.294+ledge*.436,store?-.574:.016];
       beam(start,end,.023,d,.026,10);
-      chip(end,[1.212,1.476,.166],.079,c,.005);
+      chip(end,[1.212,1.476+ledge*.352,store?-.5:.166],.079,c,.005);
       break;
     }
 
@@ -1410,6 +1443,110 @@ export function helvetia({id,x,z,work},ground,{parent},store,offset){
       }
       contact(0,-.718,14.186,2.445,10.587);
       contact(0,.639,10.764,1.127,3.316);
+      if(store){
+        // Above the pond, the carving occupies one dressed panel of a
+        // much wider quarry face. Keep this landscape out of the Journal.
+        const carvingSeed=seed;
+        const rock=['#948875','#837966','#a79982','#948972','#968974','#a5957b'];
+        const leaf=['#3e5932','#607740','#516c3e','#36583b','#678143'];
+        const cols=[-18.7,-17.2,-15.5,-14.4,-12.7,-11.1,-10.3,-9.2,-8.1,-7.34,-6.54,-6.07,-4.1,-2.81,-1.24,.36,2.09,3.95,5.97,6.55,7.43,8.47,9.81,11.73,12.69,13.83,15.31,16.11,17.84];
+        const strata=[0,.94,1.87,2.41,3.52,4.79,5.17,6.42,7.99,8.51,9.77,10.36,11.11,12.58];
+        const last=strata.length-1;
+        const wall=cols.map((x,i)=>{
+          const ax=Math.abs(x),flank=ax>6.3;
+          const lip=flank?.973+1.466*Math.abs(sin(x*.419))+.212*sin(4*x):.704;
+          const toe=Math.min(-.963,grade(x,lip)-.624,grade(x,-4.6)-.617);
+          const cap=12.62+.682*sin(.769*x)+.425*cos(1.481*x)+.183*sin(3.46*x);
+          const fade=Math.min(1,Math.max(.022,(x<0?18.91-ax:18.31-ax)/6.77));
+          const top=cap*fade+(1-fade)*(toe+.817);
+          return strata.map((level,j)=>{
+            const rise=j===0?toe:j===last?top:level*top/12.58;
+            const y=flank?rise+(j&&j<last?.124*sin(3*i+2*j)+.068*cos(i*.812+j):0):
+              j===0?toe:j===last?top:j<last-1?level+.089*sin(i+3*j):level+.093*cos(i);
+            const dx=j===0?0:.119*sin(8*i+j*2.59);
+            const z=flank?lip+.234*cos(1.67*i+.54*j)-.163*(j%3)-.832*Number(j===last):
+              j<11?-1.248:j===last?-.779+.313*cos(i):.928+.213*sin(i*3.167);
+            return [x+dx,y,z];
+          });
+        });
+        const rear=(i,top)=>[cols[i],wall[i][top?last:0][1]-(top?.513:0),-5.57+.499*cos(i*.845)];
+        for(let i=1;i<cols.length;i++){
+          const A=wall[i-1],B=wall[i],mid=(cols[i]+cols[i-1])/2;
+          for(let j=1;j<=last;j++){
+            const p=A[j-1],q=B[j-1],r=B[j],s=A[j];
+            const col=rock[(j*3+Math.floor(random()*2.964))%6];
+            face([p,q,r],col);face([s,p,r],random()<.733?col:rock[(i+j)%6]);
+            if(j<last&&j>1&&(Math.abs(mid)>6.36||j>10)&&random()<.739){
+              // Projecting beds, a shaded underside, and cracks that
+              // die into the adjoining rock rather than regular mortar.
+              const a=add(s,[0,.011,.018]),b=add(r,[0,.011,.018]);
+              const l=add(mix(a,b,.108),[.029,-.069,.156]);
+              const m=add(mix(a,b,.811),[0,-.024,.123]);
+              face([a,b,m,l],j%3?stoneTone[2]:wash);
+              face([l,m,add(mix(a,b,.357),[0,-.137,.028])],'#655c4e');
+              if(i%3===0){
+                const crack=add(mix(a,b,.363),[0,0,.017]);
+                face([crack,add(crack,[.047,0,.001]),add(mix(crack,q,.665),[-.055,0,.143])],'#635a49');
+              }
+            }
+          }
+          const rb=rear(i,false),rt=rear(i,true),lb=rear(i-1,false),lt=rear(i-1,true);
+          face([A[last],B[last],rt,lt],'#65704b');
+          face([lb,lt,rt,rb],rock[i%6]);
+          const width=cols[i]-cols[i-1],front=Math.max(A[1][2],B[1][2]);
+          contact(mid,(front-5.57)/2,width+.053,front+5.57,(A[last][1]+B[last][1])/2);
+        }
+        for(const i of [0,cols.length-1]){
+          const C=wall[i];
+          for(let j=1;j<=last;j++)face([C[j-1],C[j],mix(rear(i,false),rear(i,true),j/last),mix(rear(i,false),rear(i,true),(j-1)/last)],rock[j%6]);
+        }
+        const tuft=(p,r,ink)=>{
+          const [a,y,b]=p;
+          const ring=path(7,u=>[a+r*cos(u*tau),y+r*(random()-.5)*.36,b+r*.71*sin(tau*u)]);
+          for(let k=0;k<7;k++){
+            const m=ring[k],n=ring[(k+1)%7];
+            face([m,n,[a+r*.106,y+.682*r,b]],k%4?ink:leaf[1]);
+            face([n,m,[a,y-.437*r,b]],k%2?leaf[3]:leaf[0]);
+          }
+        };
+        // Deciduous trees behind the rim, and smaller roots taking
+        // hold in the seams where the bank meets the water.
+        for(let i of [3,6,9,12,16,19,23,26]){
+          const P=wall[i][last],size=1.063+.459*random(),a=P[0],z=-3.49+random();
+          const foot=[a,P[1]-.732,z],fork=[a+.253,P[1]+1.011*size,z-.106];
+          chip(foot,fork,.29,'#534b39',.173);
+          for(let k=0;k<4;k++){
+            const tip=add(fork,[size*1.271*cos(k*2.35),size*(.924+1.191*random()),size*sin(k*2.35)]);
+            chip(fork,tip,.157,'#594b39',.055);
+            tuft(tip,(1.176+random()*.52)*size,leaf[(i+k)%5]);
+          }
+        }
+        for(let i of [2,4,5,7,8,9,10,12,14,17,19,20,22,23,24,25,26]){
+          const P=wall[i][last];
+          tuft(add(P,[.174,.062,-.192]),.871+.772*random(),leaf[i%5]);
+          if(Math.abs(P[0])<6.3)continue;
+          const foot=wall[i][1];
+          for(let j=0;j<3;j++){
+            const x=foot[0]+random()*1.436-.713,z=foot[2]+random()*.64;
+            const y=grade(x,z),r=.514+random()*.583;
+            facet([x,y+.097,z],r,r*.612,r*.695,rock[(i+j)%6]);
+            tuft([x,y+.563*r,z+.075],.463+random()*.559,leaf[(i+j)%5]);
+          }
+          const count=4+Math.floor(7*random());
+          let from=add(P,[0,.014,1.123]);
+          chip(P,from,.029,'#465632',.019);
+          for(let j=0;j<count;j++){
+            const to=add(from,[.181*sin(j*2.44+i),-.314,.099*(j<4?1:-.1)]);
+            chip(from,to,.019,'#465632',.012);
+            for(const k of sides){
+              const l=add(to,[k*.227,-.073,.013]);
+              face([from,l,add(to,[k*.083,-.144,.029]),to],leaf[(i+j+(k+1))%5]);
+            }
+            from=to;
+          }
+        }
+        seed=carvingSeed;
+      }
       block(0,9.368,.471,11.494,.857,.219,'#ac9c83');
       glyphs('HELVETIORUM FIDEI AC VIRTUTI',0,9.368,.587,.451,shadow);
       block(0,1.991,.463,10.637,1.829,.251,'#ab9d87');

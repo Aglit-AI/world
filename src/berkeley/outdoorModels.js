@@ -1,6 +1,65 @@
 import {wallDistance} from './mutianyuPath.js';
 import {box as solid} from '../climb/solids.js';
 
+// A few sculptures stand in paved squares tagged as parkland, or have
+// a modelled basin where the coarse water layer draws a second pool.
+// The survey ring must lie within the work's own full-detail street tile.
+// Use the street's regular plaza renderer, so the surface follows the
+// terrain. Never store the square in the Journal or load a global list.
+function installCourt(data,frame,key,cellSize,court,changed){
+  const mask=data.mask;
+  if(!cellSize||!mask||!court?.points?.length)return;
+  const courts=mask.artCourts??={keys:new Set(),blocks:new Map()};
+  if(courts.keys.has(court.source))return;
+  const ring=court.points.map(p=>frame.position(...p));
+  let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
+  for(const [x,z] of ring){
+    left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,z);bottom=Math.max(bottom,z);
+  }
+  // Single closed basin only. Preserve other water, including adjacent
+  // lakes, clipped streams, and contours passing through the square.
+  if(court.basin){
+    const match=w=>Math.max(Math.abs(w.left-left),Math.abs(w.right-right),
+      Math.abs(w.top-top),Math.abs(w.bottom-bottom))<2.1;
+    const n=mask.water.findIndex(match);
+    if(n!==-1&&mask.water.findIndex((w,j)=>j!==n&&match(w))===-1)mask.water.splice(n,1);
+  }
+  const shape=new Path2D();
+  shape.moveTo(...ring[0]);
+  for(let j=1;j<ring.length;j++)shape.lineTo(...ring[j]);
+  shape.closePath();
+  // Use only the outlines in the current block for grass and tree queries.
+  const index=(x,z)=>Math.floor(x/cellSize)*65536+Math.floor(z/cellSize);
+  if(!courts.keys.size){
+    const existing=mask.paving;
+    const canvas=document.createElement('canvas');
+    canvas.width=canvas.height=1;
+    const pen=canvas.getContext('2d');
+    mask.paving=(x,z)=>{
+      if(existing?.(x,z))return true;
+      const zones=courts.blocks.get(index(x,z));
+      if(zones)for(const box of zones){
+        if(x>=box.left&&x<=box.right&&z>=box.top&&z<=box.bottom&&pen.isPointInPath(box.shape,x,z))return true;
+      }
+      return false;
+    };
+  }
+  courts.keys.add(court.source);
+  const box={left,right,top,bottom,shape};
+  const plaza={paths:[ring],surface:'paving_stones'};
+  for(let i=Math.floor(left/cellSize);i*cellSize<right;i++)for(let j=Math.floor(top/cellSize);j*cellSize<bottom;j++){
+    const x=i*cellSize,z=j*cellSize,k=key(x,z);
+    if(!data.cells.has(k))data.cells.set(k,{houses:[],roads:[],rails:[],trees:[],sites:[]});
+    const part=data.cells.get(k),slot=index(x,z);
+    if(!courts.blocks.has(slot))courts.blocks.set(slot,[]);
+    courts.blocks.get(slot).push(box);
+    part.trees=part.trees.filter(([a,b,kind])=>kind==='mapped'||!mask.paving(a,b));
+    part.sites.push({kind:'plaza',plaza,x0:Math.max(x,left),z0:Math.max(z,top),
+      x1:Math.min(x+cellSize,right),z1:Math.min(z+cellSize,bottom)});
+    changed.add(k);
+  }
+}
+
 // Original stylized studies in local metres. Mount and unload with the street.
 export async function placeOutdoor(data,frame,key,works,regional=false,signal,cellSize){
   // Import the detailed model only when its own z14 tile arrives.
@@ -36,6 +95,7 @@ export async function placeOutdoor(data,frame,key,works,regional=false,signal,ce
     const [x,z]=frame.position(...work.center),k=key(x,z);
     const radius=work.radius||work.width/2||({wall:6,liberty:40,bean:11})[work.model];
     changed.add(k);
+    if(regional&&work.pavedArea)installCourt(data,frame,key,cellSize,work.pavedArea,changed);
     if(!data.cells.has(k))data.cells.set(k,{houses:[],roads:[],rails:[],trees:[],sites:[]});
     // Reuse the district renderer even on tiles missing the landmark POI.
     if(work.existing){
