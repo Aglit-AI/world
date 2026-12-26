@@ -1,5 +1,20 @@
 # Regional music pilot
 
+## Current district overrides
+
+The owner supplied six full Suno Pro recordings for private Dev. The original Opus-in-M4A files match the supplied SHA-256 manifest. No previews or edits were used. Native looping stays enabled. Only the two indicated recordings seek past a silent tail by returning to the start early.
+
+| Playback area | Recording | Repeat (s) |
+| --- | --- | --- |
+| Title, nature and unscored exploration | Where the Ferns Open | 208.96 |
+| Mission including 24th Street | Papel de Sol | full |
+| Balmy and Clarion mural districts | Paint Still Wet | full |
+| Soda, Cory, OpenAI and Anthropic | Signal Bloom | full |
+| Shimokitazawa | Last Train in Peach | 178.78 |
+| Coyoacán | Jacaranda Patio | full |
+
+These assignments supersede earlier pilot and atlas titles below. Atlas search remains a way to find places, not a playback selector.
+
 ## Private Dev recordings · 2026-12-26
 
 The project owner supplied these six original instrumentals and identified their source as ACE Music v1 Flash running in Google Colab. This attribution comes from the owner. No generation settings or independent rights verification accompanied the files. Scope is private Dev evaluation only. Keep the recordings out of public pushes, builds and releases pending separate clearance.
@@ -23,7 +38,7 @@ The first eight entries from Office Hours through Used Vinyl are owner-supplied 
 
 A Slice at Midnight through Prism Thrift are eight unchanged owner-supplied ACE Flash BF16 originals for private Dev only. All eight decoded in Dev before activation.
 
-Soda Hall, Cory Hall, OpenAI and Anthropic share Copper Traces. OpenAI uses a 145 m radius to cover the existing Third Street arrival. The supplied zone update assigns Office Hours to North Gate Hall, Berkeley, Windows on the Bay to Pier 14, San Francisco, and Paper Constellations to SFMOMA.
+Soda Hall, Cory Hall, OpenAI and Anthropic originally shared Copper Traces. OpenAI uses a 145 m radius to cover the existing Third Street arrival. The supplied zone update assigns Office Hours to North Gate Hall, Berkeley, Windows on the Bay to Pier 14, San Francisco, and Paper Constellations to SFMOMA.
 
 ## World50 · batch 3 of 7
 
@@ -53,8 +68,8 @@ The World50 places are map metadata in `src/musicPlaces.js`. Each row contains a
 
 For each batch, verify the exact `<id>.m4a` filename, provenance and successful decode here before adding the ID to `installed` in that module. Keep incomplete pairs disabled. Playback uses the circle centre and radius, never the visit pin.
 
-Atlas pins are discovery metadata. Playback follows named map districts, with the six pilot outlines and broad district centres as geographic fallbacks. The same recording keeps its playhead. Changes on foot take four seconds, or ten for unscored countryside. Distant Travel switches immediately once playable. Soda, Cory, OpenAI and Anthropic add 150 metres to the exit radius. The three-entry media cache includes battle cues. Title and unscored areas have no default recording.
+Atlas pins are discovery metadata. Playback follows named map districts, with the six pilot outlines and broad district centres as geographic fallbacks. The same recording keeps its playhead. Changes on foot take four seconds, or ten for unscored countryside. Distant Travel switches immediately once playable. Soda, Cory, OpenAI and Anthropic add 150 metres to the exit radius. The three-entry media cache includes battle cues. Title and unscored areas share Where the Ferns Open.
 
-The polygons in `src/musicRegions.js` are approximate. The player uses the character's Earth coordinates and waits 1.25 seconds at ordinary crossings. Jumps of roughly 500 metres or more switch the request immediately. Berkeley and unlisted places keep their existing routes.
+The polygons are approximate. The mural, Shimokitazawa and Coyoacán footprints add 90 metres on exit.
 
 Run `node tools/check-music-regions.mjs` for simulated transitions. With the recordings present, travel in Dev and check one regional request at a time, crossfades, loop seams, battle return and tab hiding. A missing recording falls back to the existing place music and retries after 20 seconds of mixer time.
