@@ -1,0 +1,26 @@
+{
+  "nile-pompey": {
+    "hint": "Sigue el fuste rojo sin juntas hasta las hojas del capitel.",
+    "fact": "Intenta localizar la unión entre dos tambores de esta columna. Todo el fuste salió de una sola pieza de granito. Su nombre también lleva a engaño. El emperador al que se rindió homenaje aquí fue Diocleciano."
+  },
+  "nile-sphinx": {
+    "hint": "Busca entre las largas patas delanteras una piedra de remate redondeado.",
+    "fact": "La pequeña piedra entre las patas del león cuenta la historia de un príncipe que se durmió aquí. En sueños, la Esfinge le prometió el trono si retiraba la arena. Aquel príncipe dejó constancia del pacto como rey Tutmosis IV."
+  },
+  "nile-djoser": {
+    "hint": "Cuenta los salientes sobre el gran patio.",
+    "fact": "Imhotep comenzó con una tumba baja de techo plano para Djoser. Los constructores modificaron el proyecto una y otra vez, ensancharon la base y superpusieron volúmenes cada vez más pequeños. Desde el patio puedes ver esos cambios en los seis grandes escalones recortados contra el cielo."
+  },
+  "nile-memnon": {
+    "hint": "Ponte frente a las dos figuras sentadas y busca las hiladas de piedra en la del norte.",
+    "fact": "Ambas figuras representan a Amenhotep III, pero solo una cobró voz. Antiguamente, los visitantes acudían al amanecer para oír un sonido que salía de la estatua dañada del norte. Para los griegos era Memnón saludando a su madre, la aurora."
+  },
+  "nile-hatshepsut": {
+    "hint": "Busca la franja central de relieves en el fuste.",
+    "fact": "Hatshepsut mandó tallar una sola columna de signos a lo largo de cada cara de este fuste de granito rosa. Las escenas de ofrendas de ambos lados llegaron después. Si sigues hacia arriba la estrecha línea central, recorrerás la parte más antigua de la inscripción."
+  },
+  "nile-aksum": {
+    "hint": "Busca una puerta al pie de la alta fachada tallada.",
+    "fact": "Al pie de esta torre hay una puerta y encima, tantas ventanas como en un edificio entero. Los artesanos de Aksum las tallaron en piedra maciza. Siglos después, la estela volvió de Roma a su lugar de origen en tres piezas enormes."
+  }
+}

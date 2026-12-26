@@ -111,4 +111,114 @@ export const brusselsArt={
     center:[51.18067,4.41646],view:[51.180627,4.416507],pitch:-0.056492,
     estimatedHeight:2.65,radius:3.8,clearance:0,pose:[[6.973335,2.1275,10.192895],[0,-0.1323,0],42]
   },
+  // MID.B.540 · 2012
+  'brussels-bridge':{
+    model:'brussels',name:"The Bridge without a Name",artist:"Ai Weiwei",year:2012,
+    type:'sculpture',material:"Wood",place:"Middelheimmuseum, Antwerp, Belgium",
+    tags:["bridge","china"],credits:[{id:'ai-weiwei',name:"Ai Weiwei",aliases:[],creator:true,role:'sculptor',source:"https://geodata.antwerpen.be/arcgissql/rest/services/P_Portal/portal_publiek9/MapServer/887/query?where=OBJECTID%3D36&outFields=*&outSR=4326&f=pjson"}],
+    hint:"Study the changing outline of the rails along the crossing.",
+    fact:"Ai Weiwei splits a map of China between the two rails of his bridge. The country becomes something a visitor can walk through.",
+    source:"https://geodata.antwerpen.be/arcgissql/rest/services/P_Portal/portal_publiek9/MapServer/887/query?where=OBJECTID%3D36&outFields=*&outSR=4326&f=pjson",
+    center:[51.180155,4.412074],view:[51.180094,4.412097],pitch:-0.128432,
+    estimatedHeight:1.45,radius:5,clearance:0,pose:[[3.704635,1.4675,15.822079],[0,-1.1925,0],42]
+  },
+  // MID.B.536 · 2010
+  'brussels-misconceivable':{
+    model:'brussels',name:"Misconceivable",artist:"Erwin Wurm",year:2010,
+    type:'sculpture',material:"Painted boat hull",place:"Middelheimmuseum, Antwerp, Belgium",
+    tags:["yacht","boat"],credits:[{id:'erwin-wurm',name:"Erwin Wurm",aliases:[],creator:true,role:'sculptor',source:"https://geodata.antwerpen.be/arcgissql/rest/services/P_Portal/portal_publiek9/MapServer/887/query?where=OBJECTID%3D40&outFields=*&outSR=4326&f=pjson"}],
+    hint:"Find the white boat that seems to wilt over the edge.",
+    fact:"Erwin Wurm gives a rigid boat the posture of a hesitant swimmer. The bow bends down as if testing the water before a plunge.",
+    source:"https://geodata.antwerpen.be/arcgissql/rest/services/P_Portal/portal_publiek9/MapServer/887/query?where=OBJECTID%3D40&outFields=*&outSR=4326&f=pjson",
+    center:[51.181155,4.412915],view:[51.181097,4.412893],pitch:0.001212,
+    estimatedHeight:3.35,radius:4.6,clearance:0,pose:[[-3.408264,2.5125,14.556313],[0,-0.0891,0],42]
+  },
+  // MID.B.545.A · 2009
+  'brussels-firmament':{
+    model:'brussels',name:"Firmament III",artist:"Antony Gormley",year:2009,
+    type:'sculpture',material:"Steel",place:"Middelheimmuseum, Antwerp, Belgium",
+    tags:["lattice","body"],credits:[{id:'antony-gormley',name:"Antony Gormley",aliases:[],creator:true,role:'sculptor',source:"https://geodata.antwerpen.be/arcgissql/rest/services/P_Portal/portal_publiek9/MapServer/887/query?where=OBJECTID%3D44&outFields=*&outSR=4326&f=pjson"}],
+    hint:"Step back until the steel cells resolve into a crouching body.",
+    fact:"Antony Gormley draws a body out of empty space. Each irregular cell in Firmament III shares its edges with the next, like bubbles pressed together.",
+    source:"https://geodata.antwerpen.be/arcgissql/rest/services/P_Portal/portal_publiek9/MapServer/887/query?where=OBJECTID%3D44&outFields=*&outSR=4326&f=pjson",
+    center:[51.180795,4.414692],view:[51.180708,4.414746],pitch:0.212144,
+    estimatedHeight:8,radius:8,clearance:0,pose:[[9.402001,5.07,24.240511],[0,0.932,0],42]
+  },
+  // MID.B.383 · 1958
+  'brussels-calder-dog':{
+    model:'brussels',name:"De Hond",artist:"Alexander Calder",year:1958,
+    type:'sculpture',material:"Painted steel",place:"Middelheimmuseum, Antwerp, Belgium",
+    tags:["dog","stabile"],credits:[{id:'alexander-calder',name:"Alexander Calder",aliases:[],creator:true,role:'sculptor',source:"https://geodata.antwerpen.be/arcgissql/rest/services/P_Portal/portal_publiek9/MapServer/887/query?where=OBJECTID%3D133&outFields=*&outSR=4326&f=pjson"}],
+    hint:"Pick out the pointed ears and a muzzle cut from flat metal.",
+    fact:"Alexander Calder uses the gap under the belly as part of his drawing. The dog’s legs spread like the feet of a small bridge.",
+    source:"https://geodata.antwerpen.be/arcgissql/rest/services/P_Portal/portal_publiek9/MapServer/887/query?where=OBJECTID%3D133&outFields=*&outSR=4326&f=pjson",
+    center:[51.178825,4.414302],view:[51.178791,4.414313],pitch:-0.200746,
+    estimatedHeight:1.68,radius:1.9,clearance:0,pose:[[1.226783,1.594,6.051911],[0,0.11135,0],42]
+  },
+  // MID.B.039 · 1952
+  'brussels-cardinal':{
+    model:'brussels',name:"De kardinaal",artist:"Giacomo Manzù",year:1952,
+    type:'sculpture',material:"Bronze",place:"Middelheimmuseum, Antwerp, Belgium",
+    tags:["robes","cardinal"],credits:[{id:'giacomo-manzu',name:"Giacomo Manzù",aliases:[],creator:true,role:'sculptor',source:"https://geodata.antwerpen.be/arcgissql/rest/services/P_Portal/portal_publiek9/MapServer/887/query?where=OBJECTID%3D153&outFields=*&outSR=4326&f=pjson"}],
+    hint:"Find a pointed mitre above a broad triangle of bronze.",
+    fact:"Giacomo Manzù almost hides the seated man inside his office. The two slopes of his mitre repeat on a larger scale in the falling robes.",
+    source:"https://geodata.antwerpen.be/arcgissql/rest/services/P_Portal/portal_publiek9/MapServer/887/query?where=OBJECTID%3D153&outFields=*&outSR=4326&f=pjson",
+    center:[51.18155,4.415753],view:[51.181524,4.415737],pitch:-0.213006,
+    estimatedHeight:1.95,radius:1.07,clearance:0,pose:[[-1.555084,1.7425,3.893426],[0,0.480285,0],42]
+  },
+  // MID.B.044 · 1952
+  'brussels-king-queen':{
+    model:'brussels',name:"Koning en Koningin",artist:"Henry Moore",year:1952,
+    type:'sculpture',material:"Bronze",place:"Middelheimmuseum, Antwerp, Belgium",
+    tags:["royalty","bench"],credits:[{id:'henry-moore',name:"Henry Moore",aliases:[],creator:true,role:'sculptor',source:"https://geodata.antwerpen.be/arcgissql/rest/services/P_Portal/portal_publiek9/MapServer/887/query?where=OBJECTID%3D154&outFields=*&outSR=4326&f=pjson"}],
+    hint:"Find the pair sitting bolt upright on a single bench.",
+    fact:"Henry Moore gives the king a face you can see through. Beside it the queen’s small, solid head makes the opening all the more startling.",
+    source:"https://geodata.antwerpen.be/arcgissql/rest/services/P_Portal/portal_publiek9/MapServer/887/query?where=OBJECTID%3D154&outFields=*&outSR=4326&f=pjson",
+    center:[51.181462,4.414297],view:[51.18143,4.414313],pitch:-0.155298,
+    estimatedHeight:2.12,radius:1.72,clearance:0,pose:[[1.705278,1.836,5.323545],[0,0.40038,0],42]
+  },
+  // MID.B.049.A · 1951
+  'brussels-skipping':{
+    model:'brussels',name:"Meisje met springtouw",artist:"Robert Couturier",year:1951,
+    type:'sculpture',material:"Bronze",place:"Middelheimmuseum, Antwerp, Belgium",
+    tags:["girl","rope"],credits:[{id:'robert-couturier',name:"Robert Couturier",aliases:[],creator:true,role:'sculptor',source:"https://geodata.antwerpen.be/arcgissql/rest/services/P_Portal/portal_publiek9/MapServer/887/query?where=OBJECTID%3D158&outFields=*&outSR=4326&f=pjson"}],
+    hint:"Look for the fine arc rising above two outstretched hands.",
+    fact:"Robert Couturier gives the skipping rope almost as much space as the girl. The thin loop holds an entire turn in the air.",
+    source:"https://geodata.antwerpen.be/arcgissql/rest/services/P_Portal/portal_publiek9/MapServer/887/query?where=OBJECTID%3D158&outFields=*&outSR=4326&f=pjson",
+    center:[51.180591,4.416646],view:[51.180565,4.416638],pitch:-0.211712,
+    estimatedHeight:1.99,radius:0.99,clearance:0,pose:[[-0.808033,1.7645,4.201505],[0,0.490137,0],42]
+  },
+  // MID.B.519 · 1957
+  'brussels-skater':{
+    model:'brussels',name:"Schaatsenrijdster",artist:"Giacomo Manzù",year:1957,
+    type:'sculpture',material:"Bronze",place:"Middelheimmuseum, Antwerp, Belgium",
+    tags:["ice","skates"],credits:[{id:'giacomo-manzu',name:"Giacomo Manzù",aliases:[],creator:true,role:'sculptor',source:"https://geodata.antwerpen.be/arcgissql/rest/services/P_Portal/portal_publiek9/MapServer/887/query?where=OBJECTID%3D143&outFields=*&outSR=4326&f=pjson"}],
+    hint:"Look at the narrow blades tucked below the boots.",
+    fact:"Giacomo Manzù brings the eye down from the skater’s curved back to the tiny sliver of metal that carries her weight.",
+    source:"https://geodata.antwerpen.be/arcgissql/rest/services/P_Portal/portal_publiek9/MapServer/887/query?where=OBJECTID%3D143&outFields=*&outSR=4326&f=pjson",
+    center:[51.179801,4.414416],view:[51.179775,4.41443],pitch:-0.248478,
+    estimatedHeight:1.7,radius:1.09,clearance:0,pose:[[1.114989,1.605,3.480779],[0,0.41871,0],42]
+  },
+  // MID.B.171 · 1960-1961
+  'brussels-walking-sisters':{
+    model:'brussels',name:"Wandelende zusters",artist:"Elia Ajolfi",year:1961,
+    type:'sculpture',material:"Bronze",place:"Middelheimmuseum, Antwerp, Belgium",
+    tags:["sisters","walking"],credits:[{id:'elia-ajolfi',name:"Elia Ajolfi",aliases:[],creator:true,role:'sculptor',source:"https://geodata.antwerpen.be/arcgissql/rest/services/P_Portal/portal_publiek9/MapServer/887/query?where=OBJECTID%3D11&outFields=*&outSR=4326&f=pjson"}],
+    hint:"Compare the two hemlines moving in opposite rhythms.",
+    fact:"Elia Ajolfi makes walking legible through cloth. The long habits conceal the knees, but their swinging edges tell you which foot comes next.",
+    source:"https://geodata.antwerpen.be/arcgissql/rest/services/P_Portal/portal_publiek9/MapServer/887/query?where=OBJECTID%3D11&outFields=*&outSR=4326&f=pjson",
+    center:[51.180706,4.416793],view:[51.180678,4.416783],pitch:-0.203977,
+    estimatedHeight:1.95,radius:1.21,clearance:0,pose:[[-0.914928,1.7425,4.09145],[0,0.480285,0],42]
+  },
+  // MID.LB.KM.1965 · 1876
+  'brussels-age-bronze':{
+    model:'brussels',name:"Bronzen Tijdperk",artist:"Auguste Rodin",year:1876,
+    type:'sculpture',material:"Bronze",place:"Middelheimmuseum, Antwerp, Belgium",
+    tags:["youth","Rodin"],credits:[{id:'auguste-rodin',name:"Auguste Rodin",aliases:[],creator:true,role:'sculptor',source:"https://geodata.antwerpen.be/arcgissql/rest/services/P_Portal/portal_publiek9/MapServer/887/query?where=OBJECTID%3D199&outFields=*&outSR=4326&f=pjson"}],
+    hint:"Follow one arm up to the crown of the head.",
+    fact:"Auguste Rodin modelled a Belgian soldier so closely that critics accused him of casting a living man. The raised hand still seems to press into soft hair.",
+    source:"https://geodata.antwerpen.be/arcgissql/rest/services/P_Portal/portal_publiek9/MapServer/887/query?where=OBJECTID%3D199&outFields=*&outSR=4326&f=pjson",
+    center:[51.181812,4.415028],view:[51.181786,4.415036],pitch:-0.176284,
+    estimatedHeight:2.22,radius:0.84,clearance:0,pose:[[0.901424,1.891,4.687106],[0,0.546786,0],42]
+  },
 };
