@@ -185,7 +185,7 @@ ${GLSL.common}
 varying vec3 vDir;
 uniform sampler2D uNoise; uniform vec3 uLit, uSunDir, uMoonDir, uMoonX, uMoonY, uHollowDir; uniform float uWind, uSunVis, uMoonVis, uWisp, uRelit, uFlash, uStarK;
 uniform mat3 uStarRot;
-uniform float uClear, uEarth; uniform vec3 uPole;
+uniform float uClear, uEarth, uLayer; uniform vec3 uPole, uShade;
 #define uTime uLK[7].z
 float h12(vec2 p){ vec3 a = fract(vec3(p.xyx)*.1031); a += dot(a, a.yzx + 33.33); return fract((a.x + a.y)*a.z); }
 vec3 h32(vec2 p){ vec3 a = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); a += dot(a, a.yxz + 33.33); return fract((a.xxy + a.yzz) * a.zyx); }
@@ -235,9 +235,21 @@ void main(){
     col += vec3(.30, .40, .80)*exp(-ml*.62)*.40*glowK*uMoonVis*(1. - disc)*above; col = mix(col, mc, disc*uMoonVis*above); }
   if (uSunVis > .001 && sd > .5) { float radius=mix(.040,.016,uEarth), an = acos(min(sd, 1.))/radius, aa = max(px/radius, .01), disc = 1. - smoothstep(1. - aa, 1. + aa, an), vis = uSunVis*smoothstep(-.002, .055, y);
     col = mix(col, key*1.25, clamp((exp(-(an - 1.)*.85)*.60 + exp(-an*.16)*.26)*vis, 0., 1.)); col = mix(col, key*2.6 + .5, disc*vis); }
-  if (y > .04) { vec2 c = d.xz/(y + .16), u = vec2(c.x*.82 + c.y*.57, c.y*.82 - c.x*.57), bend = vec2(0., texture2D(uNoise, u*.045 + uWind*.05).r - .5);
+  if (y > .04 && uWisp > .01) { vec2 c = d.xz/(y + .16), u = vec2(c.x*.82 + c.y*.57, c.y*.82 - c.x*.57), bend = vec2(0., texture2D(uNoise, u*.045 + uWind*.05).r - .5);
     float streak = texture2D(uNoise, u*vec2(.075, .10) + bend*.22 + vec2(uWind*.32, 0.)).a, patchy = texture2D(uNoise, u*.034 + vec2(uWind*.16, .41)).r, fine = texture2D(uNoise, u*vec2(.26, .52) + bend*.5 + vec2(uWind*.6, 0.)).a;
     float w = smoothstep(.50, .92, streak*.72 + fine*.28 + (patchy - .5)*.62); col = mix(col, mix(uLit, key, .25*pow(side, 6.)), w*uWisp*smoothstep(.05, .30, y)); }
+  // Low cloud deck on Earth. One sample of the existing noise tile fills the
+  // space above the drifting heaps, even when low quality omits the high sprites.
+  if (uLayer > .25 && y > .0) {
+    vec2 uv = d.xz * (.16 / (up + .10)) + vec2(.27, .09)*uWind;
+    vec3 n = texture2D(uNoise, uv).rgb;
+    float mass = dot(n, vec3(.56, .32, .12));
+    float edge = .78 - .52*smoothstep(.25, 1., uLayer);
+    float cover = max(smoothstep(edge-.08, edge+.08, mass), smoothstep(.84, .99, uLayer));
+    float light = .10 + .64*(1.-mass) + .18*(n.b-.5) + .12*side*uClear;
+    vec3 deck = mix(uShade, uLit, light*(1.-.42*night));
+    col = mix(col, deck, cover*smoothstep(.0, .12, y));
+  }
   // the Hollow: a ragged gap where a piece of the sky came down, hairline cracks running from it; relit, it glows like an ember of dawn
   float hz = dot(d, uHollowDir);
   if (hz > .6 && uEarth < .5) { vec3 t1 = normalize(cross(uHollowDir, vec3(1., 0., 0.))), t2 = cross(uHollowDir, t1); vec2 p = vec2(dot(d, t1), dot(d, t2))/.125; float ang = atan(p.y, p.x), rr = length(p), edge = .62 + .2*abs(sin(ang*2.5 + .6)) + .1*sin(ang*7. + 2.) + .05*sin(ang*13.), q = rr/edge, inside = smoothstep(1., .95, q);
@@ -255,7 +267,7 @@ const CLOUD_VERT = /* glsl */`
 attribute vec4 aSky;   // azimuth, elevation of the base, half width, height (radians-ish)
 attribute vec4 aLook;  // atlas cell, flip (+1/-1), drift speed, opacity
 varying vec2 vCell; varying vec2 vUv2; varying vec3 vDir; varying vec3 vL; varying vec4 vInfo;
-uniform float uWind; ${GLSL.common}
+uniform float uWind, uLayer; ${GLSL.common}
 void main(){
   float az = aSky.x + uWind * aLook.z;
   float ce = cos(aSky.y), se = sin(aSky.y);
@@ -270,7 +282,10 @@ void main(){
   vCell = (vec2(col, row) + uv01) / vec2(${ATLAS_COLS}., ${ATLAS_ROWS}.);
   vUv2 = position.xy * vec2(aSky.z, aSky.w) + vec2(aSky.x, aLook.x * .37);
   vL = vec3(dot(uLK[4].xyz, right) * aLook.y, dot(uLK[4].xyz, upv), dot(uLK[4].xyz, -c));
-  vInfo = vec4(aLook.w, position.y, aSky.x * 7.3, aLook.y);
+  // Thin out whole clouds in fair weather. Under overcast blend them into the deck.
+  float opacity = aLook.w;
+  if (uLayer >= 0.) opacity *= smoothstep(.04, .17, uLayer - .31*fract(aSky.x*7.3)) * (1. - .70*smoothstep(.66, .98, uLayer));
+  vInfo = vec4(opacity, position.y, aSky.x * 7.3, aLook.y);
   gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * dir, 1.);
   gl_Position.z = gl_Position.w * .999998;
 }`;
@@ -320,7 +335,7 @@ function createCloudGeometry() {
 /** Returns { update(dt, { time, weather, flash, relit, wind, astronomy }) }. time = look.time. */
 export function createSky(scene, renderer) {
   const V = (x, y, z) => ({ value: new THREE.Vector3(x, y, z) }), N = (v) => ({ value: v }), rot4 = new THREE.Matrix4(), axis = new THREE.Vector3(0.35, 0.8, -0.48).normalize();
-  const U = { uClear: N(1), uEarth: N(0), uPole: V(0,1,0), uLK: LOOK, uNoise: N(createNoiseTexture()), uAtlas: N(createCloudAtlas(renderer).rt.texture), uLit: V(1, 1, 1), uShade: V(0.4, 0.5, 0.8), uSunDir: V(0, 1, 0), uMoonDir: V(0, -1, 0), uMoonX: V(1, 0, 0), uMoonY: V(0, 1, 0),
+  const U = { uClear: N(1), uEarth: N(0), uLayer: N(-1), uPole: V(0,1,0), uLK: LOOK, uNoise: N(createNoiseTexture()), uAtlas: N(createCloudAtlas(renderer).rt.texture), uLit: V(1, 1, 1), uShade: V(0.4, 0.5, 0.8), uSunDir: V(0, 1, 0), uMoonDir: V(0, -1, 0), uMoonX: V(1, 0, 0), uMoonY: V(0, 1, 0),
     uHollowDir: { value: new THREE.Vector3(0.1, 0.8, -0.59).normalize() }, uStarRot: { value: new THREE.Matrix3() }, uWind: N(0), uSunVis: N(1), uMoonVis: N(0), uWisp: N(0.5), uCover: N(1), uRelit: N(0), uFlash: N(0), uStarK: N(0), uGrey: N(0), uSide: N(1) };
   const dome = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), new THREE.ShaderMaterial({ uniforms: U, vertexShader: DOME_VERT, fragmentShader: DOME_FRAG, side: THREE.BackSide, depthWrite: false, fog: false }));
   const clouds = new THREE.Mesh(createCloudGeometry(), new THREE.ShaderMaterial({ uniforms: U, vertexShader: CLOUD_VERT, fragmentShader: CLOUD_FRAG, side: THREE.DoubleSide, transparent: true, depthWrite: false, fog: false }));
@@ -335,7 +350,9 @@ export function createSky(scene, renderer) {
       set(U.uLit.value, t.cloudLit); set(U.uShade.value, t.cloudShade); U.uGrey.value = Math.min(1, w.grey * 1.8); U.uSide.value = t.swap;      // clouds lose their lit side while sun and moon change over
       (t.isMoon ? U.uMoonDir : U.uSunDir).value.fromArray(t.sunDir); const k = Math.min(1, t.key * 1.4) * (1 - Math.min(1, w.grey * 1.9)); U.uSunVis.value = t.isMoon ? 0 : k; U.uMoonVis.value = t.isMoon ? k : 0;
       U.uEarth.value = astronomy ? 1 : 0;
-      U.uClear.value = clamp01(1 - w.grey * 1.95);
+      U.uLayer.value = astronomy ? w.cloud : -1;
+      clouds.visible = !astronomy || w.cloud > .04;
+      U.uClear.value = clamp01(1 - w.grey * 1.95) * (1 - smooth(.58, .94, U.uLayer.value));
       if (astronomy) {
         const { sun, moon, night, pole, rotation } = astronomy;
         astronomy.clear = U.uClear.value;
@@ -353,7 +370,9 @@ export function createSky(scene, renderer) {
       if(Math.abs(m.y)>.999999) U.uMoonX.value.set(1,0,0);
       else U.uMoonX.value.set(m.z, 0, -m.x).normalize();
       U.uMoonY.value.crossVectors(m, U.uMoonX.value);
-      U.uWind.value += dt * 0.0045 * wind; U.uCover.value = 0.86 + 0.5 * Math.max(0, w.cloud - 0.35); U.uWisp.value = 0.42 + 0.5 * Math.max(0, w.cloud - 0.35); U.uFlash.value = flash; U.uRelit.value += (relit - U.uRelit.value) * (1 - Math.exp(-0.6 * dt));
+      U.uWind.value += dt * 0.0045 * wind; U.uCover.value = 0.86 + 0.5 * Math.max(0, w.cloud - 0.35);
+      U.uWisp.value = astronomy ? .42 * smooth(.02, .32, w.cloud) * U.uClear.value : 0.42 + 0.5 * Math.max(0, w.cloud - 0.35);
+      U.uFlash.value = flash; U.uRelit.value += (relit - U.uRelit.value) * (1 - Math.exp(-0.6 * dt));
     },
   };
 }
