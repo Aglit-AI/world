@@ -4,7 +4,7 @@ import { projection } from '../src/berkeley/projection.js';
 import { regionAt, regionTracker } from '../src/musicRegions.js';
 
 const stops = [
-  [37.759, -122.415, 'painted-sunlight'],
+  [37.759, -122.415, 'papel-de-sol'],
   [37.782, -122.399, 'tomorrows-garden'],
   [40.7308, -73.9973, 'midnight-poetry'],
   [30.25, 120.14, 'moon-over-west-lake'],
@@ -15,9 +15,9 @@ for (const [lat, lon, stem] of stops) assert.equal(regionAt(lat, lon), stem);
 assert.equal(regionAt(35.6812,139.7671), 'neon-fireflies');
 assert.equal(regionAt(37.7698,-122.385), null); // Mission Bay
 assert.equal(regionAt(37.872,-122.258), 'quarter-past-blue');
-assert.equal(regionAt(37.78857,-122.39625), 'copper-traces');
-assert.equal(regionAt(37.875674,-122.258724), 'copper-traces');
-assert.equal(regionAt(37.768722,-122.389464), 'copper-traces');
+assert.equal(regionAt(37.78857,-122.39625), 'signal-bloom');
+assert.equal(regionAt(37.875674,-122.258724), 'signal-bloom');
+assert.equal(regionAt(37.768722,-122.389464), 'signal-bloom');
 assert.equal(regionAt(undefined,0), null);
 const walk = regionTracker();
 const cross = (lat, now) => walk({lat,lon:-122.415}, now);
@@ -71,10 +71,16 @@ const tick = (cue='meadow', dt=.1) => {
 const settle = () => new Promise(resolve => setImmediate(resolve));
 const travel = i => frame.center(...stops[i].slice(0,2));
 const path = i => 'regions/' + stops[i][2];
-const main = null;
+const main = 'regions/where-the-ferns-open';
 travel(0);
 tick('title');
+assert.ok(media[0].src.endsWith('/'+main+'.m4a'));
+media[0].oncanplay();
+tick('title');
 await settle();
+// Track subsequent requests separately from the shared title/nature element.
+const title = media.shift();
+assert.ok(title.loop);
 assert.equal(tick('title',2),main);
 assert.equal(media.length,0);
 frame.center(37.90,-122.25); // Nature, outside the new campus circles.
@@ -158,6 +164,10 @@ assert.equal(tick(),null);
 emit('music:boss',{id:'bellmother',phase:0});
 assert.equal(tick(),path(1));
 assert.equal(tick(false),null);
+assert.equal(tick('title'),null);
+media.at(-1).oncanplay();
+tick('title');
+await settle();
 assert.equal(tick('title'),main);
 G.sys.real=null;
 assert.equal(tick(),main);

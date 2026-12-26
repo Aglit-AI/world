@@ -3,7 +3,7 @@ import { playablePlaces } from './musicPlaces.js';
 // Approximate pilot footprints in game [latitude, longitude].
 const regions = [
   ['beyond-the-mist', [[37.805,-122.48],[37.834,-122.481],[37.834,-122.475],[37.805,-122.474]]],
-  ['painted-sunlight', [[37.769,-122.426],[37.769,-122.407],[37.764,-122.403],
+  ['papel-de-sol', [[37.769,-122.426],[37.769,-122.407],[37.764,-122.403],
     [37.749,-122.403],[37.747,-122.421],[37.751,-122.425]]],
   // Market Street to the waterfront, north of Mission Bay.
   ['tomorrows-garden', [[37.771,-122.42],[37.795,-122.394],[37.789,-122.387],
@@ -44,15 +44,26 @@ const anchors = playablePlaces.filter(p => !tech.includes(p) &&
   !/^(North Gate Hall|Doe Library|La Vals|UC Berkeley · (Evans|Stanley|Valley|Wellman)|Hoover Tower|SFMOMA|Pier 14|Ferry Building)/.test(p.place));
 const campus = {lat:37.87206,lon:-122.257832};
 const near = (point, centre, metres) => separation(point.lat,point.lon,centre) <= threshold(metres);
+// Explicit neighborhood footprints use player geography even when the map
+// labels both mural corridors simply "Mission District".
+const districts = [
+  {id:'paint-still-wet', lat:37.7516, lon:-122.4125, radius:215}, // Balmy
+  {id:'paint-still-wet', lat:37.7634, lon:-122.4204, radius:225}, // Clarion
+  {id:'last-train-in-peach', lat:35.6613, lon:139.6668, radius:850},
+  {id:'jacaranda-patio', lat:19.3495, lon:-99.162, radius:1100},
+];
 const districtNames = [
-  [/^(mission|mission district|the mission)$/i, 'painted-sunlight',37.759,-122.415],
+  [/^(shimokitazawa|shimo-kitazawa|下北沢|北沢)$/i,'last-train-in-peach',35.6613,139.6668],
+  [/^(mission|mission district|the mission)$/i, 'papel-de-sol',37.759,-122.415],
   [/^(soma|south of market)$/i, 'tomorrows-garden',37.781,-122.4],
   [/^(greenwich village|west village)$/i,'midnight-poetry',40.732,-74.002],
-  [/^(coyoac[aá]n|villa coyoac[aá]n)$/i,'courtyard-indigo',19.35,-99.162],
+  [/^(coyoac[aá]n|villa coyoac[aá]n)$/i,'jacaranda-patio',19.35,-99.162],
 ];
 
-function score(point, district, holdingTech=false) {
-  if (tech.some(p => near(point,p,p.radius + (holdingTech ? 150 : 0)))) return 'copper-traces';
+function score(point, district, holdingTech=false, current=null) {
+  const local = districts.find(d => near(point,d,d.radius + (current === d.id ? 90 : 0)));
+  if (local) return local.id;
+  if (tech.some(p => near(point,p,p.radius + (holdingTech ? 150 : 0)))) return 'signal-bloom';
   if (near(point,campus,495)) return 'quarter-past-blue';
   const named = districtNames.find(([pattern,,lat,lon]) =>
     pattern.test(district?.name) && near(point,{lat,lon},2400));
@@ -66,7 +77,7 @@ function score(point, district, holdingTech=false) {
   for (const p of anchors) {
     if (Math.abs(p.lat-centre.lat) > .01) continue;
     const d = separation(centre.lat,centre.lon,p);
-    if (d < limit) { best = p.trackId; limit = d; }
+    if (d < limit) { best = p.trackId === 'courtyard-indigo' ? 'jacaranda-patio' : p.trackId; limit = d; }
   }
   return best || pilot || null;
 }
@@ -88,10 +99,11 @@ export function regionTracker(resolve = regionAt) {
     travel = trip;
     const isTech = tech.some(p => near(point,p,p.radius + (campusTech && !jump ? 150 : 0)));
     const name = district?.name?.trim().toLowerCase();
-    let next = resolve === regionAt ? score(point,district,campusTech && !jump) : resolve(point.lat,point.lon);
+    let next = resolve === regionAt ? score(point,district,campusTech && !jump,jump ? null : active) : resolve(point.lat,point.lon);
     // Hold a named district across tile gaps. Bound the gap spatially so a
-    // real departure into unmapped countryside still fades to silence.
-    if (!jump && !isTech && !campusTech && active && committed) {
+    // real departure into unmapped countryside still reaches the nature score.
+    const explicit = districts.some(d => d.id === next || d.id === active);
+    if (!jump && !explicit && !isTech && !campusTech && active && committed) {
       if (label && name === label && near(point,committed,3000)) {
         next = active;
         lastNamed = last;

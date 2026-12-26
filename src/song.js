@@ -1,11 +1,14 @@
-// Only approved regional recordings. Title and nature wait in silence.
+// Only approved regional recordings. Title and nature share a single on-demand recording.
 import { G, on } from './core.js';
 import { regionTracker } from './musicRegions.js';
 import { bossSongActive } from './bossong.js';
 
 const DIR = new URL('../assets/music/', import.meta.url), LEVEL = 0.5, FADE = 1.6, HUNT_QUIET = 30, RETRY = 20;
 // Owner-measured silent tails, in seconds. All cached elements keep native looping.
+const nature = 'regions/where-the-ferns-open';
 const repeatAt = {
+  [nature]: 208.96,
+  'regions/last-train-in-peach': 178.78,
   'regions/copper-traces': 57.97,
   'regions/a-slice-at-midnight': 57.88,
   'regions/above-the-palms': 57.47,
@@ -144,7 +147,7 @@ export function song(ac, out, want, now) {
   const enabled = key && !boss;
   if (BATTLE[key]) battleUntil = now + 3.5;
   const battle = BATTLE[key] ? key : explore && BATTLE[cur] && now < battleUntil ? cur : null;
-  const target = battle || (explore && (real || G.sys.enteringWorld) && region ? 'regions/' + region : null);
+  const target = battle || (explore && (real || G.sys.enteringWorld) && region ? 'regions/' + region : nature);
   requestTrack(ac, out, enabled ? target : null);
   const ready = enabled ? playableFile() : null;
   switchTo(ready, now);
