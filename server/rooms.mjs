@@ -628,7 +628,8 @@ SAY.any = (link, _p, _r, m, now) => {
   if (m.channel === undefined) {
     for (; channel <= PUBLIC_CHANNELS; channel++) {
       const current = hub.channels.get(channelKey(channel, globe));
-      if (!current || (!current.shut && current.players.includes(null) &&
+      if ((!current && hub.rooms.size < hub.opts.maxRooms && !hub.roomsFull(link.ip)) ||
+          (current && !current.shut && current.players.includes(null) &&
           !current.barredNow(link.ip,now) && !atWorldLimit(current,link.ip))) break;
     }
     if (channel > PUBLIC_CHANNELS) return link.no('busy','All public channels are full.');
@@ -1368,6 +1369,22 @@ export class Hub {
     this.last = this.now(); this.slowest = 0; this.sweepT = 0;
     this.timer = setInterval(() => this.tick(), TICK);
     this.timer.unref();
+  }
+  // Snapshot only numbered public seats, including reconnect reservations.
+  // Cache briefly across viewers. The join handler still authorizes every seat.
+  channelCounts(res,globe){
+    const now=Date.now(),key=globe?'earthCounts':'dreamCounts';
+    if(!this[key]||this[key].until<=now){
+      const capacity=globe?NET.MAX_PLAYERS:NET.ROOM_SEATS;
+      const seats=Array.from({length:PUBLIC_CHANNELS},(_,i)=>{
+        const room=this.channels.get(channelKey(i+1,globe));
+        if(!room)return this.rooms.size>=this.opts.maxRooms?-1:0;
+        return room.shut?-1:room.players.filter(Boolean).length;
+      });
+      this[key]={until:now+1000,body:JSON.stringify({capacity,seats,full:this.links.size>=this.opts.maxLinks})};
+    }
+    res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store','Cross-Origin-Resource-Policy':'same-origin'});
+    res.end(this[key].body);
   }
   now() { return performance.now(); }
   occupied(except) {
