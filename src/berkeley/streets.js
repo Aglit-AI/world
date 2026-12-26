@@ -634,7 +634,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
       }
       // Import artwork only on the relevant full-resolution z14 tile.
       const detail=(i===2635||i===2636)&&(j===6352||j===6353)?import('./googleOffice.js').then(m=>(data,frame,key)=>m.googleOffice(data,frame,key,i===2636&&j===6353)):
-        i===2621&&(j===6331||j===6333)?import('./anthropicOffice.js').then(m=>(data,frame)=>m.anthropicOffice(data,frame,j===6333)):
+        i===2621&&(j===6331||j===6333)?import('./anthropicOffice.js').then(m=>(data,frame,key)=>m.anthropicOffice(data,frame,j===6333,key)):
         i===2631&&j===6351?Promise.all([import('./stanfordShopping.js'),import('./stanfordGarden.js')])
           .then(([shops,walk])=>(data,frame,key)=>{
             shops.shoppingCenter(data,frame);
