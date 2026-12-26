@@ -3,7 +3,7 @@
 // Direct conversations turn the text into quick, pitched snippets of original speech.
 // Combat adds short locally synthesized efforts. No player audio is used.
 //   * a spoken line follows the letters as they type out. Commas and full
-//     stops are pauses, a question rises, an exclamation starts high. The same line always sounds the same;
+//     stops are pauses, a question rises, an exclamation starts high. Octave accents vary with each reading;
 //   * every speaker has a voice of their own: pitch, mouth size, home vowel, pace, tune, roughness, breath;
 //   * only the character the player is talking to speaks. Waves and overhead bubbles are silent.
 //   * the hero in front makes quiet effort sounds: jump, hard landing, dash, attacks, being hit;
@@ -220,14 +220,21 @@ function follow() {
   }
 }
 
-// One 210 ms consonant or vowel per letter, A to Z. Decode once when audio unlocks.
-// Audition pages can await this before rendering into an offline context.
-let chatter = null;
-export async function loadChatter(ac) {
+// The low recording is pitched down one octave. Both recordings have 26
+// matching 210 ms slots, so a pitch change never stretches a syllable.
+let chatter = null, lowChatter = null;
+async function voiceBuffer(ac, url) {
   try {
-    const response = await fetch(new URL('../assets/voice/chatter.wav', import.meta.url));
-    if (response.ok) chatter = await ac.decodeAudioData(await response.arrayBuffer());
+    const response = await fetch(url);
+    if (response.ok) return await ac.decodeAudioData(await response.arrayBuffer());
   } catch { /* The formant voice still works offline. */ }
+  return null;
+}
+export async function loadChatter(ac) {
+  [chatter, lowChatter] = await Promise.all([
+    voiceBuffer(ac, new URL('../assets/voice/chatter.wav', import.meta.url)),
+    voiceBuffer(ac, new URL('../assets/voice/chatter-low.wav', import.meta.url)),
+  ]);
 }
 
 // Eight 350 ms slots, including silence between cuts. Decode once after audio unlocks.
@@ -300,6 +307,18 @@ function clause(text, at) {
   for (let m; (m = re.exec(text));) if (/[aeiouy]/i.test(m[0])) return { from: m.index, to: m.index + m[0].length, words: m[0] };
   return null;
 }
+// Keep a stable register for the named cast even before their models load.
+// Other villagers use their model's frame. Dovie shares a rig with the boys.
+const LOW_CHAT = new Set(['sorrel', 'tock', 'lucas', 'brannoc', 'orrin', 'fenwick',
+  'hesper', 'vik', 'carshiv', 'brindle', 'jichen', 'matt_ryan', 'dave']);
+function lowerVoice(id) {
+  const key = id.replace(/_npc$/, '');
+  if (LOW_CHAT.has(key)) return true;
+  if (Object.hasOwn(P, key) || key === 'dovie_reed') return false;
+  const npc = G.npcs?.find(n => n.id === id);
+  return (npc?.humanoid?.model?.frame ?? npc?.def?.model?.frame) === 'male';
+}
+
 // Sample letters in reading order at a pace that fits the typing. At slow frame
 // rates keep the syllables fast and let the next clause wait for the text.
 function sayClause(ac, out, id, text, c, cps, nth, t0, level) {
@@ -315,7 +334,8 @@ function sayClause(ac, out, id, text, c, cps, nth, t0, level) {
   const g = ac.createGain(), soft = ac.createBiquadFilter(), sources = [];
   soft.type = 'lowpass'; soft.frequency.value = 5600; soft.Q.value = 0.3;
   soft.connect(g); g.connect(out);
-  let until = t0;
+  const low = lowerVoice(id);
+  let until = t0, shifted = false;
   for (let i = 0; i < count; i++) {
     const x = count > 1 ? i / (count - 1) : 0, last = i === count - 1;
     const letter = letters[Math.round(x * (letters.length - 1))];
@@ -324,7 +344,10 @@ function sayClause(ac, out, id, text, c, cps, nth, t0, level) {
     const rate = Math.min(3.45, (1.6 + 0.0036 * v.f0) * pitch * semi(accent + lift - 1.7 * x));
     const t = t0 + i * step, d = Math.min(slot / rate, step * (last ? 1.6 : 1.12));
     const src = ac.createBufferSource(), env = ac.createGain();
-    src.buffer = chatter; src.playbackRate.value = rate;
+    // Start in the speaker's usual register and keep octave jumps isolated.
+    shifted = i > 0 && !shifted && Math.random() < 0.2;
+    src.buffer = low !== shifted && lowChatter ? lowChatter : chatter;
+    src.playbackRate.value = rate;
     src.connect(env); env.connect(soft);
     const amp = level * (i % 2 ? 4.8 : 5.8);
     env.gain.setValueAtTime(0, t);
