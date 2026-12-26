@@ -38,11 +38,8 @@ export function scenerySource(name) {
   if (!sources.has(name)) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 60000);
-    const data = name === 'world.bin' ? modelBytes(BASE + name, controller.signal)
-      : fetch(BASE + name, { signal: controller.signal }).then(r => {
-        if (!r.ok) throw new Error(name + ' ' + r.status);
-        return r.json();
-      });
+    const data = modelBytes(BASE + name, controller.signal).then(bytes =>
+      name === 'world.json' ? JSON.parse(new TextDecoder().decode(bytes)) : bytes);
     const job = data.catch(err => { sources.delete(name); throw err; }).finally(() => clearTimeout(timeout));
     sources.set(name, job);
   }

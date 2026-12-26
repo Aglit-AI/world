@@ -11,7 +11,7 @@
 import { clientAssets, stampPage } from './client-assets.mjs';
 import { cp, mkdir, readdir, readFile, writeFile, lstat } from 'node:fs/promises';
 import path from 'node:path';
-import { gzipSync, gunzipSync } from 'node:zlib';
+import { runtimeAssets } from './runtime-assets.mjs';
 import { fileURLToPath } from 'node:url';
 import { exactOrigin, loginOf, visitorOf } from '../server/hosted.mjs';
 
@@ -30,24 +30,15 @@ await mkdir(out);                                              // refuses a fold
 const keep = (src) => { const b = path.basename(src); return !b.startsWith('.') && !b.startsWith('_') && !/\.env(?:\.|$)/i.test(b) && b !== 'tools' && !/\.(md|log|map)$/.test(b) && b !== 'check.mjs'; };
 for (const part of ['index.html', 'src', 'assets', 'server']) await cp(path.join(root, part), path.join(out, part), { recursive: true, filter: keep });
 if (settings.public && settings.environment === 'production' && !settings.preview) {
-  // The static CDN leaves binary files uncompressed. Keep the originals for
-  // older browsers and fingerprint the smaller representations with the rest.
-  const sizes = {};
-  for (const name of ['world/world.bin', 'moves.bin', 'tock.vrm', 'maren.vrm', 'niv.vrm', 'sorrel.vrm']) {
-    const file = path.join(out, 'assets/anime', name);
-    if (!(await lstat(file)).isFile()) throw Error('Unexpected model path: ' + name);
-    const model = await readFile(file);
-    const packed = gzipSync(model, { level: 6 });
-    if (!gunzipSync(packed).equals(model)) throw Error('Model compression failed: ' + name);
-    await writeFile(file + '.gz.bin', packed, { flag: 'wx' });
-    sizes[path.basename(name)] = model.length;
-  }
+  const catalog = await runtimeAssets(out);
   settings.clientPrefix = (await clientAssets(out)).prefix;
   const page = path.join(out, 'index.html');
-  const html = (await readFile(page, 'utf8'))
-    .replace('<html lang="en">', '<html lang="en" data-model-bytes=\'' + JSON.stringify(sizes) + '\'>')
-    .replace('href="assets/anime/world/world.bin"', 'href="assets/anime/world/world.bin.gz.bin"');
-  if (!html.includes('data-model-bytes=') || !html.includes('world.bin.gz.bin')) throw Error('Missing packed scenery preload');
+  let html = await readFile(page, 'utf8');
+  for (const name of ['world/world.json','world/world.bin']) {
+    const before = 'href="assets/anime/' + name + '"';
+    if (!html.includes(before)) throw Error('Missing scenery preload ' + name);
+    html = html.replace(before, 'href="assets/anime/' + catalog[name][0] + '"');
+  }
   await writeFile(page, stampPage(html, settings.clientPrefix));
 }
 await writeFile(path.join(out, 'server', 'hosted.json'), JSON.stringify(settings));

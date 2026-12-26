@@ -1,3 +1,4 @@
+import {packagedFacades} from './surveyAssets.js';
 import {captureDraws,affected,swapped,validateDraw} from './previewParts.js';
 import {decode} from './facadeAppearance.js';
 import {hasPlan} from './reviewed/campus.js';
@@ -132,16 +133,20 @@ export function liveFacades(list, styles, architecture, redraw, onCampus, modelH
   async function poll() {
     const abort = request = new AbortController(), timer = setTimeout(()=>abort.abort(),6000);
     try {
-      const options = {
-        cache:watch?'no-cache':'default', signal:abort.signal, headers:tag ? {'If-None-Match':tag} : {}
-      };
-      let response;
-      if(watch)response=await fetch('/dev/campus-facades',{...options,headers:{...options.headers,'X-World-Map':'1'}});
-      if(!response||response.status===404)response=await fetch(sourceURL,options);
-      if (response.status===304) return;
-      if (!response.ok) throw Error('Facade source unavailable');
-      if (tag && response.headers.get('ETag')===tag) return;
-      const rows = await response.json();
+      let rows = packagedFacades();
+      if (!rows) {
+        const options = {
+          cache:watch?'no-cache':'default', signal:abort.signal, headers:tag ? {'If-None-Match':tag} : {}
+        };
+        let response;
+        if(watch)response=await fetch('/dev/campus-facades',{...options,headers:{...options.headers,'X-World-Map':'1'}});
+        if(!response||response.status===404)response=await fetch(sourceURL,options);
+        if (response.status===304) return;
+        if (!response.ok) throw Error('Facade source unavailable');
+        if (tag && response.headers.get('ETag')===tag) return;
+        rows = await response.json();
+        tag = response.headers.get('ETag') || '';
+      }
       if (closed) return;
       if (!Array.isArray(rows)) throw Error('Invalid facade response');
       const current = new Map();
@@ -169,7 +174,6 @@ export function liveFacades(list, styles, architecture, redraw, onCampus, modelH
         const batch = owner.get(b);
         if (batch) pending.add(batch);
       }
-      tag = response.headers.get('ETag') || '';
       if (location.hash==='#dev') console.info('[campus] Available facade fits:',fits.size);
     } catch (error) {
       // Keep the last complete snapshot and its ETag across outages.

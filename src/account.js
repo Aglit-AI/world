@@ -32,8 +32,20 @@ export async function saveName(main, tag) {
   } catch { return false; }
 }
 
+// A fresh public client can show the provider buttons without contacting
+// the account service. Always recheck before starting an actual sign-in.
+// Restore existing cloud journeys and login callbacks through the usual flow.
+export let localGuest = false;
+try {
+  localGuest = /^https?:/.test(import.meta.url) && new URL(import.meta.url).pathname.startsWith('/r/') &&
+    !localStorage.getItem('lumenreach.keep.v1') && !localStorage.getItem('lumenreach.account.v1') &&
+    !localStorage.getItem('world.online') && !sessionStorage.getItem(PENDING);
+} catch { /* When storage is restricted, ask the server as before. */ }
+if (localGuest) account.state = 'ready';
+
 let poll = 0, checking;
-export function check(tries = 3) {
+export function check(tries = 1) {
+  localGuest = false;
   // The title and journey sync can start together. Consume a pending name and initialize a new account only once.
   return checking ??= readStatus(tries).finally(() => { checking = null; });
 }
@@ -67,6 +79,8 @@ async function readStatus(tries) {
   } catch (err) {
     // while the game is still starting, a busy page can miss the time limit although the answer came: ask again
     if (tries > 1) { await new Promise((done) => setTimeout(done, 400)); return readStatus(tries - 1); }
+    clearTimeout(poll);
+    account.waiting = false;
     account.state = 'off'; account.name = ''; account.who = ''; account.journey = account.canLink = false;
   }
   return account.state;
@@ -201,7 +215,7 @@ export function savePanel(esc) {
 /** Press on a provider button. Returns 'leaving' (off to the login page), 'in' (already signed in) or 'unavailable'. */
 export async function signIn(provider) {
   if (provider !== 'google' && provider !== 'apple') return 'unavailable';
-  if (account.state !== 'ready' && account.state !== 'in') await check();
+  if (localGuest || (account.state !== 'ready' && account.state !== 'in')) await check();
   if (account.state === 'in') return 'in';
   if (account.state !== 'ready') return 'unavailable';
   // login pages do not open inside another page, and cookies may not work there: the game opens in a tab of its own
@@ -210,6 +224,7 @@ export async function signIn(provider) {
     const r = await fetch('/auth/login?provider=' + provider, { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
     const go = r.ok ? (await r.json()).go : '';
     if (typeof go !== 'string' || !go.startsWith('https://')) return 'unavailable';
+    try { localStorage.setItem('world.online', '1'); } catch { /* session marker remains */ }
     location.assign(go); return 'leaving';
   } catch { return 'unavailable'; }
 }

@@ -1,3 +1,4 @@
+import { choice } from '../net/choice.js';
 // Coordinates are from the game map. Never request device location.
 export function climate(frame){
   const local={weather:'clear',rainScale:1,label:'Checking weather…',zone:'America/Los_Angeles'};
@@ -35,6 +36,12 @@ export function climate(frame){
     if(moved){
       const hours=Math.round(lon/15);
       zone(frame.home?'America/Los_Angeles':'Etc/GMT'+(hours>0?'-':'+')+Math.abs(hours));
+    }
+    if(choice()==='alone'){
+      clear('Local weather');
+      controller.abort();
+      retry=now+5000;
+      return;
     }
     const northAmerica=lat>=17&&lat<=73&&lon<=-60&&lon>=-180;
     const request=controller;

@@ -205,7 +205,7 @@ function autoJoin() {
   link.open({ t: 'any', channel:arrival(), name: myName, clock: { h: Math.min(23.99, Math.max(0, G.time.hours)), d: Math.max(1, G.time.day | 0) }, ...me() });
   panel.refresh();
 }
-function later(ms) { clearTimeout(autoT); autoT = setTimeout(autoJoin, ms); }
+function later(ms) { clearTimeout(autoT); autoT = setTimeout(autoJoin, ms * (0.8 + Math.random() * 0.4)); }
 function choose(c, to = channel()) {
   const same = channel() === to;
   if (!keepChoice(c, to)) return;
@@ -261,8 +261,9 @@ function closed(text, code) {
   const expired = (was || back) && ['seat', 'room', 'lost'].includes(code);
   if ((expired || (seeking && code === 'unreachable')) && choice() === 'world') {
     recovering = true;
-    transportWait = expired ? 300 : Math.min(30000, Math.max(2000, transportWait * 2));
-    later(transportWait * (0.85 + Math.random() * 0.3));
+    transportWait = expired ? 300 : Math.min(300000, Math.max(5000, transportWait * 2));
+    if (!told) { told = true; emit('toast', { text: 'Playing solo. Retrying multiplayer in the background.' }); }
+    later(transportWait);
     panel.refresh();
     return;
   }

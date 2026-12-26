@@ -1,10 +1,11 @@
-// Each new tab begins on channel 1 unless the user followed an invite.
+// Start locally unless a player follows a channel or room invitation.
 // Codes stay in the URL fragment so they aren't sent in the initial HTTP request.
-const invite = new URLSearchParams(location.hash.slice(1));
+const invite = new URLSearchParams(globalThis.location?.hash?.slice(1));
 export const validCode = v => typeof v === 'string' && /^(?:[a-zA-Z0-9]{1,64}|[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12})$/i.test(v);
 const secret = invite.get('secret'), number = Number(invite.get('channel'));
 let target = validCode(secret) ? secret : Number.isInteger(number) && number >= 1 && number <= 50 ? number : 1;
-let held = 'world', selected = invite.has('channel') || validCode(secret);
+let selected = validCode(secret) || (Number.isInteger(number) && number >= 1 && number <= 50);
+let held = selected || new URLSearchParams(globalThis.location?.search).get('room') ? 'world' : 'alone';
 export const arrival = () => selected ? target : undefined;
 // An automatically allocated public seat is a display label, not an explicit
 // choice. Keep automatic overflow available after a long mobile suspension.

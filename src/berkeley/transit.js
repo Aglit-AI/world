@@ -1,3 +1,4 @@
+import { choice } from '../net/choice.js';
 import * as T from 'three';
 import {G,on,emit} from '../core.js';
 import {authored} from './search.js';
@@ -111,6 +112,7 @@ export function transit(frame,roads,origin,ground,blocked){
     tag=null;scan=nextPoll=0;buses=[];
   }
   function refresh(x,z,now){
+    if(choice()==='alone')return;
     if(poll||now<nextPoll||document.hidden)return;
     nextPoll=now+3000;
     const [lat,lon]=frame.coords(x,z);

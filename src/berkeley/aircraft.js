@@ -1,3 +1,4 @@
+import { choice } from '../net/choice.js';
 import * as T from 'three';
 
 // Two shared silhouettes. ADS-B weight classes only approximate type. Unit length, nose north (-Z).
@@ -118,7 +119,7 @@ export function aircraft(root,frame,ground){
   }
   function follow(x,z,camera){
     api.tag=null;
-    if(document.hidden){props.count=jets.count=0;return}
+    if(choice()==='alone'||document.hidden){props.count=jets.count=0;return}
     const now=performance.now();
     if(center&&Math.hypot(x-center.x,z-center.z)>5000)reset();
     if(!request&&now>=next){

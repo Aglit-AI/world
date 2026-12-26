@@ -7,7 +7,7 @@
 // =============================================================================
 import { G, on, isUsableSave } from '../core.js';
 import { GAME } from '../data.js';
-import { account, agreed, check } from '../account.js';
+import { account, agreed, check, localGuest } from '../account.js';
 import { KEY as WORLD, BACKUP as WORLD_BAK } from '../creator/doc.js';
 
 const META = 'lumenreach.keep.v1', SAVE = GAME.saveKey, SETTINGS = GAME.saveKey + '.settings';
@@ -54,17 +54,17 @@ async function call(method, at, data) {
 }
 
 function later(ms) { clearTimeout(timer); timer = setTimeout(() => { timer = 0; sync(); }, ms); }
-function missed() { later(AGAIN[Math.min(misses++, AGAIN.length - 1)]); }
+function missed() { later(AGAIN[Math.min(misses++, AGAIN.length - 1)] * (0.8 + Math.random() * 0.4)); }
 
 /** One round: learn what the server has, then send this browser's journey when it changed. Never throws. */
 async function sync() {
-  if (meta.off) return;
+  if (meta.off || localGuest) return;
   if (busy) { later(1000); return; }
   busy = true;
   try {
     // whose journey this browser holds must match who is signed in: an account's journey never becomes a guest's or another account's
     if (!server || meta.who || account.state === 'checking') await check(1);
-    if (account.waiting) { server = null; note = 'away'; return missed(); }
+    if (account.waiting || (account.state === 'off' && !account.preview && !account.none)) { server = null; note = 'away'; return missed(); }
     const who = account.state === 'in' ? account.who : '';
     if (meta.who && !who) { server = null; note = account.waiting ? 'away' : 'out'; return missed(); }
     if (who && !account.journey) { server = null; note = 'ask'; return missed(); }
@@ -154,7 +154,7 @@ const STATE = {
 };
 
 function section() {
-  const s = meta.off ? 'off' : note, can = !meta.off && server && server.guest && account.state !== 'in';      // a recovery code is for playing without an account
+  const s = meta.off || localGuest ? 'off' : note, can = !meta.off && server && server.guest && account.state !== 'in';      // a recovery code is for playing without an account
   let h = '<section class="keep-set"><h4>Stored journey</h4><p class="keep-state">' + esc((STATE[s] || STATE[''])()) + '</p>';
   if (server?.on) h += '<p class="fine">The server keeps up to five versions of your progress, homes, world, slime and settings. Journeys expire after ' + esc(server.keepDays || 180) + ' days of inactivity.</p>';
   if (shown && shown.code) h += '<div class="keep-code"><code>' + esc(shown.code) + '</code><span>Write it down: it is shown only now. Enter it on another device to continue this journey there. Making a new code stops this one.</span></div>';
@@ -163,7 +163,8 @@ function section() {
   if (can) h += '<button class="seg" data-k="code">' + (server.recovery ? 'New recovery code' : 'Make a recovery code') + '</button>';
   if (!meta.off && note !== 'none' && account.state !== 'in' && !(shown && shown.ask)) h += '<button class="seg" data-k="enter">Enter a recovery code</button>';
   if (can) h += '<button class="seg keep-danger" data-k="forget">' + (shown && shown.sure ? 'Yes, delete it from the server' : 'Delete my stored data') + '</button>';
-  if (meta.off) h += '<button class="seg" data-k="on">Store it again</button>';
+  if (localGuest) h += '<button class="seg" data-k="on">Enable cloud saves</button>';
+  else if (meta.off) h += '<button class="seg" data-k="on">Store it again</button>';
   return h + '</div></section>';
 }
 function paint() {
@@ -193,7 +194,7 @@ async function act(k, root) {
     if (r.status === 200) { server = null; meta = { rev: 0, sum: '', off: true, at: 0, who: '' }; keepMeta(); note = 'off'; } else note = 'away';
     return paint();
   }
-  if (k === 'on') { meta.off = false; keepMeta(); note = ''; paint(); return sync(); }
+  if (k === 'on') { if (localGuest) await check(1); meta.off = false; keepMeta(); note = ''; paint(); return sync(); }
 }
 
 const STYLE = `
