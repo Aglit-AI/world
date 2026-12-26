@@ -22,7 +22,13 @@ export function registerOffline() {
     remember(el.href || el.src);
   }
   const collect = entries => {
-    for (const entry of entries) if (!(entry.responseStatus >= 400)) remember(entry.name);
+    for (const entry of entries) {
+      if (entry.responseStatus >= 400) continue;
+      // Safari can expose no status for blocked imports. An optional reporting
+      // file must never veto saving an otherwise playable offline release.
+      if (!entry.responseStatus && entry.name.startsWith(location.origin + release + '/src/analytics/')) continue;
+      remember(entry.name);
+    }
   };
   // Browsers normally keep only the first 250 resource timings. Keep up
   // with imports requested while Play and the worker are both starting.

@@ -1,6 +1,7 @@
 // Spatially index only the active map window. A busy plaza should produce
 // one arrival, not a sequence of names as the player turns in place.
-import {visit,region} from '../analytics/cities.js';
+import { region } from '../locality.js';
+import { visit } from '../session.js';
 export function arrivals(frame,roads,list,points,show){
   const bins=new Map(),recent=new Map(),areas=[],lines=new Map();
   let version=-1,active,last,next=0,cooldown=0;

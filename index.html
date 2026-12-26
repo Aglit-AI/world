@@ -60,8 +60,28 @@
     d.appendChild(b);
     (s.querySelector('.boot-card') || s).appendChild(d);
   }
+  // WebKit remembers a failed import for the life of the document. Only the
+  // entry script may restart a cold boot. Never replay a deep link or sign-in.
+  var retrying = false;
+  function retryEntry() {
+    var screen = document.getElementById('boot-screen');
+    if (!screen || screen.classList.contains('gone') || location.search || location.hash ||
+        window.top !== window || navigator.onLine === false || document.hidden) return false;
+    if (retrying) return true;
+    try {
+      var key = 'world.lastBootRetry', now = Date.now();
+      if (sessionStorage.getItem(key)) return false;
+      sessionStorage.setItem(key, String(now));
+    } catch (_) { return false; }
+    retrying = true;
+    setTimeout(function () {
+      if (screen.isConnected && !screen.classList.contains('gone')) location.reload();
+    }, 600);
+    return true;
+  }
   addEventListener('error', function (e) {
     var t = e.target, el = t && t.tagName === 'SCRIPT', f = el ? '' : where(e.filename);
+    if (el && (t.id !== 'world-entry' || retryEntry())) return;
     var loadErr = el || (e.error && e.error.name === 'SyntaxError') || /import|export|module/i.test(e.message || '');
     if (!loadErr) return;   // ordinary runtime errors are the game's to handle
     var why = el ? 'a game file did not arrive' : (f || 'a game file') + (e.message ? ' (' + e.message + ')' : '');
@@ -72,7 +92,7 @@
 })();
 </script>
 <!-- No inline handlers: the content policy blocks them. The watchdog above already reports a script that fails to arrive. -->
-<script type="module" src="src/analytics/early.js"></script>
-<script type="module" src="src/main.js"></script>
+<script type="module" src="src/session.js"></script>
+<script type="module" id="world-entry" src="src/main.js"></script>
 </body>
 </html>

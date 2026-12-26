@@ -5,7 +5,7 @@
 import { guestProof } from './guest.js';
 import { PROTOCOL, NET, decodeSnapshot } from './protocol.js';
 import { createPace } from './play.js';
-import { exception } from '../analytics/stability.js';
+import { exception } from '../session.js';
 
 const KEY = 'aglit-world.seat', RETRY = [200, 600, 1200, 2500, 4000, 6000];
 const BEAT = 2000, DEAD = 9000;             // ms between pings; a seated player hears something every second, so this much silence is a dead line

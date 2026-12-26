@@ -5,7 +5,7 @@
 // =============================================================================
 import { HEROES } from '../data.js';
 import { buildHumanoid, loadHero, dressHero } from '../player.js';
-import { exception } from '../analytics/stability.js';
+import { exception } from '../session.js';
 import { whenSkinned, wear, takeOff, bodyOf } from '../anime/vrmhero.js';
 import { copySkin } from '../anime/line/copy.js';
 import { drop } from '../anime/line/line.js';

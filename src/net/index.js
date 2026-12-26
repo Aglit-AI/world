@@ -16,7 +16,7 @@ import { loadHero } from '../player.js';
 import { atHome, goHome } from '../home/travel.js';
 import { NET, PF, LIFT_TIME, PLAYER_STATES, ACTION_KINDS, encodeState, cleanCode, cleanText } from './protocol.js';
 import { createLink } from './link.js';
-import { exception } from '../analytics/stability.js';
+import { exception } from '../session.js';
 import { releaseHold } from './hold.js';
 import * as heroes from './heroes.js';
 import * as daylight from '../daylight/index.js';

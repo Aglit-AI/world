@@ -34,7 +34,7 @@ if(['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&document.getEl
 }
 import * as core from './core.js';
 import { registerOffline } from './offline-client.js';
-import * as stability from './analytics/stability.js';
+import { stability, prepareRecovery } from './session.js';
 import { account, dreamSelected, check as checkAccount } from './account.js';
 import { choice, choose, channel } from './net/choice.js';
 import { compactGraphics, recordCost } from './quality/index.js';
@@ -487,7 +487,8 @@ function installDebug() {
 // 7. BOOT
 // -----------------------------------------------------------------------------
 async function boot(hot) {
-  stability.startDiagnostics();
+  try { sessionStorage.removeItem('world.lastBootRetry'); } catch {}
+  await prepareRecovery();
   const recovery = new AbortController();
   if (stability.pending()) {
     // The player always wins if they use the picker during boot.

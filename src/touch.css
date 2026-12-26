@@ -35,7 +35,7 @@ html.tc-on .m-play .tc-zones { display: block; }
 html.tc-left .tc-stickzone { left: auto; right: 0; }
 
 .tc-stick {
-  /* Match the moving stick's radius and keep the idle position above Pet. */
+  /* Match the moving stick's radius at rest. */
   --r: var(--tc-radius);
   --home-x: clamp(76px, 22vmin, 120px);
   --home-y: var(--tc-rest-y);
@@ -220,8 +220,9 @@ html.rs-on .tc-b:not(.tc-attack, .tc-jump, .tc-dash, .tc-fly, .tc-drop, .rs-b) {
 html.tc-on .earth-tabs { top: 6px; }
 html.tc-on .earth-go { top: 62px; }
 html.tc-on .earth-zoom .btn { width: 44px; height: 44px; min-width: 44px; }
-/* the round buttons of pets, mounts and boats belong to play only */
-body:has(#ui-root:not(.m-play)) :is(.wl-paw, .mt-call, .sea-b), html.tc-busy :is(.wl-paw, .mt-call, .sea-b) { display: none !important; }
+/* Keep summon and ride in Pets and Bag without a floating mount shortcut. */
+html.tc-on .mt-call { display: none !important; }
+body:has(#ui-root:not(.m-play)) :is(.wl-paw, .sea-b), html.tc-busy :is(.wl-paw, .sea-b) { display: none !important; }
 
 /* The same slots stay under the thumb across combat, focus and climbing.
    Mirror via --cx above. Building keeps its own authored layout in raise/ui.js. */
@@ -259,12 +260,36 @@ html.exploring-earth:not(.rs-on) .tc-pad .tc-b {
   border: 2px solid var(--world-gold) !important;
   box-shadow: 0 0 0 2px #172f4973, 0 4px 8px #172f4966, inset 0 0 0 2px #ffffff1a;
 }
-html.exploring-earth:not(.rs-on) .tc-pad .tc-jump {
-  --w: var(--pitch); --col: .18; --row: .18;
+html.exploring-earth:not(.rs-on) .tc-pad :is(.tc-jump,.tc-dash) {
   background: var(--world-surface) !important; color: var(--world-ink) !important;
 }
+html.exploring-earth:not(.rs-on) .tc-pad .tc-jump {
+  --w: var(--pitch); --col: .18; --row: .18;
+}
 html.exploring-earth .tc-dash { --col: 1.2; --row: 0; }
-html.exploring-earth .tc-use  { --col: 0; --row: 1.2; }
+/* One tappable action above Jump replaces the floating prompt and hand.
+   Keep the translated subject and mirror the button for left-handed play. */
+#tc-subject { display: none; }
+html.tc-on.exploring-earth:not(.rs-on) .hud-prompt { display: none; }
+html.exploring-earth:not(.rs-on) .tc-pad .tc-use {
+  right: calc(var(--tc-sr) + var(--tc-margin));
+  bottom: calc(var(--tc-sb) + var(--tc-lift) + var(--tc-margin) + 1.34 * var(--tc-step));
+  width: max-content; max-width: min(44vw, 206px); min-width: min(116px, 40vw);
+  height: auto; min-height: 48px; padding: 5px 16px 5px 12px; gap: 0 7px;
+  grid-template-columns: 23px minmax(0, 1fr); justify-items: start;
+  border-radius: 26px !important; background: var(--world-surface) !important; color: var(--world-ink) !important;
+  text-align: left;
+}
+html.tc-left.exploring-earth:not(.rs-on) .tc-pad .tc-use { right: auto; left: calc(var(--tc-sl) + var(--tc-margin)); }
+.tc-pad .tc-use.off { display: none; }
+html.exploring-earth:not(.rs-on) .tc-use .tc-g { grid-area: 1 / 1 / 3 / 2; width: 23px; height: 23px; }
+html.exploring-earth:not(.rs-on) .tc-use::after {
+  grid-area: 1 / 2; content: attr(aria-label); font: 700 15px/1.1 var(--f-body); overflow-wrap: anywhere;
+}
+html.exploring-earth:not(.rs-on) .tc-use #tc-subject:not(:empty) {
+  grid-area: 2 / 2; display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; font: 600 12px/1.1 var(--f-body);
+}
 html.exploring-earth .tc-drop { --col: 2.18; --row: 0; }
 @media (orientation: portrait) {
   html.exploring-earth .tc-drop { --col: 0; --row: 2.18; }
@@ -328,11 +353,11 @@ html.exploring-earth:not(.rs-on) .tc-pad .tc-b.down {
 
 
 @media (orientation: portrait), (max-height: 480px) {
-  html.tc-on .mt-call, html.tc-on .wl-paw {
+  html.tc-on .wl-paw {
     right: auto; left: calc(var(--tc-sl) + 88px); bottom: calc(var(--tc-sb) + 8px);
     width: 44px; height: 44px;
   }
-  html.tc-on.tc-left .mt-call, html.tc-on.tc-left .wl-paw { left: auto; right: calc(var(--tc-sr) + 88px); }
+  html.tc-on.tc-left .wl-paw { left: auto; right: calc(var(--tc-sr) + 88px); }
 
 }
 @media (orientation: portrait) {
