@@ -44,12 +44,17 @@ let pageSent=false;
 function needsPage(){
   return !pageSent&&sharingVisits()&&window.top===window;
 }
+function rememberChoice(){
+  try{localStorage.setItem('world.analyticsChoice.v1','chosen')}catch{}
+}
 export function visitConsent(on){
+  rememberChoice();
   save(pageKey,on);
   if(!sharingVisits())resetFrame();
   else if(needsPage())send();
 }
 export function consent(on){
+  rememberChoice();
   save(key,on);opted=allowed(key);
   if(!opted){
     waiting.clear();seen.clear();current='';first=true;

@@ -1,0 +1,40 @@
+dialog.play-confirm {
+  color:var(--world-ink,#233750);background:#fff9ed;border:2px solid #eace91;
+  width:min(30rem,92vw);max-height:88vh;max-height:88dvh;box-sizing:border-box;
+  margin:auto;padding:0;border-radius:22px;box-shadow:0 16px 64px #08172d77;
+  font:500 16px/1.45 Manrope,system-ui,sans-serif;overflow:auto;overscroll-behavior:contain;
+  pointer-events:auto;touch-action:pan-y;text-align:left;
+}
+.play-confirm::backdrop {background:#0c1c35ac}
+.play-confirm form {margin:0}
+.play-confirm header {position:relative;overflow:hidden;background:#193450;color:#fff;padding:18px 22px}
+.play-confirm h2 {margin:0;position:relative;color:inherit;font:700 1.35rem/1.3 Manrope,system-ui,sans-serif}
+.play-confirm .play-copy {padding:12px 22px}
+.play-confirm p {margin:8px 0 14px;font-size:.9rem}
+.play-confirm nav,.play-confirm footer {display:flex;flex-wrap:wrap;gap:10px 18px}
+.play-confirm a {padding:10px 0;color:#175476;text-decoration:underline;font-weight:700}
+.play-confirm label {display:flex;align-items:flex-start;gap:12px;padding:12px 0;border-top:1px solid #dfd8c7;cursor:pointer}
+.play-confirm input {appearance:auto;accent-color:#176859;flex:0 0 22px;width:22px;height:22px;margin:1px 0}
+.play-confirm footer {padding:0 22px 20px;gap:10px}
+.play-confirm footer .btn,.world-channels .btn {flex:1 1 9rem;white-space:normal;height:auto;min-height:46px;padding:10px 12px;font:700 .925rem/1.25 Manrope,system-ui,sans-serif;border-radius:12px;background:#24435c;color:white;cursor:pointer}
+.play-confirm .btn.gold,.world-channels .btn.gold {background:#ffcc78;color:#192b43}
+.play-confirm :focus-visible,.world-channels :focus-visible {outline:3px solid #1988b5;outline-offset:2px}
+.world-channels {margin:0 0 14px;padding:12px 14px;border:1px solid #b5a68777;border-radius:14px;display:grid;gap:8px}
+.world-channels label {font-weight:700}
+.world-channels select {width:100%;min-width:0;background:#fffaf0;color:#233750;border:1px solid #b5a687;border-radius:9px;min-height:44px;padding:6px;font:inherit;font-size:16px}
+.world-channels div {display:flex;flex-wrap:wrap;gap:8px}
+.world-channels small {font-size:.85rem;line-height:1.4}
+.world-channels button:disabled,.play-confirm button:disabled {opacity:.55;cursor:default}
+
+.play-confirm footer .btn:not(.gold),.world-channels .btn:not(.gold) {
+  background:#24435c!important;color:#fff!important;text-shadow:none
+}
+.play-confirm label:has(input[role=switch]) {align-items:center;justify-content:space-between;flex-direction:row-reverse}
+.play-confirm input[role=switch] {appearance:none;flex-basis:46px;height:26px;border:2px solid #657383;background:#657383;border-radius:18px;cursor:pointer}
+.play-confirm input[role=switch]::before {content:'';display:block;width:20px;height:20px;border-radius:100%;margin:1px;background:white}
+.play-confirm input[role=switch]:checked {background:#176859;border-color:#176859}
+.play-confirm input[role=switch]:checked::before {transform:translateX(20px)}
+@media (forced-colors:active) {
+  .play-confirm input[role=switch] {appearance:auto}
+  .play-confirm input[role=switch]::before {display:none}
+}

@@ -1,5 +1,6 @@
 // Start locally unless a player follows a channel or room invitation.
 // Codes stay in the URL fragment so they aren't sent in the initial HTTP request.
+import { t } from '../i18n.js';
 const invite = new URLSearchParams(globalThis.location?.hash?.slice(1));
 export const validCode = v => typeof v === 'string' && /^(?:[a-zA-Z0-9]{1,64}|[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12})$/i.test(v);
 const secret = invite.get('secret'), number = Number(invite.get('channel'));
@@ -17,6 +18,9 @@ export const choice = () => held;
 export const channel = () => target;
 export function choose(mode, to = target) {
   if (!['alone','private','world'].includes(mode)) return false;
+  if(mode==='world'&&to===0){
+    selected=false;held='world';target=1;return true;
+  }
   if (!validCode(to) && !(Number.isInteger(to) && to >= 1 && to <= 50)) return false;
   held = mode; target = to; selected = true;
   return true;
@@ -35,9 +39,10 @@ export function channelPicker(connect) {
     '<select aria-label="World channel"></select><input name="channelKey" placeholder="Secret code" aria-label="Secret channel code" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="64">' +
     '<button type="button" title="Generate a random secret code">New code</button><button type="button">Join</button><small role="status"></small>';
   const [together,solo,random,join] = box.querySelectorAll('button'), select = box.querySelector('select'), code = box.querySelector('input'), note = box.querySelector('small');
+  select.add(new Option(t('channels.auto','Automatic · first available'),'0'));
   for (let i = 1; i <= 50; i++) select.add(new Option('Channel ' + i,String(i)));
   select.add(new Option('Secret channel','secret'));
-  select.value = typeof target === 'string' ? 'secret' : String(target);
+  select.value = held==='alone'||!selected ? '0' : typeof target === 'string' ? 'secret' : String(target);
   code.value = typeof target === 'string' ? target : '';
   let alone = held === 'alone';
   function draw() {
