@@ -31,6 +31,10 @@ Marquee After Rain through Wheel Marks are eight unchanged owner-supplied ACE Fl
 
 Zones.json defines 85 circles for 50 recordings. The first 50 have visit pins. The other 35 share recordings by trackId and use their centres as search pins. A pin alone never permits travel. The only radius override is OpenAI above. Each verified recording activates all of its zones together.
 
+## World50 · batch 4 of 7
+
+Market Umbrellas through Copper Horizon are eight owner-supplied originals for private Dev. All eight M4As were copied unchanged and decoded in Dev before activation.
+
 ## Adding circular places
 
 The World50 places are map metadata in `src/musicPlaces.js`. Each row contains a potentially shared filename stem, title, place, latitude and longitude in degrees, radius in metres and a separate visit point. Search appends local matches without requesting audio. Only matching authored pedestrian viewpoints offer travel. Other results show a pin only.

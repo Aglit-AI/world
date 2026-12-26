@@ -106,5 +106,7 @@ const installed = new Set([
   'swans-in-the-rotunda', 'ink-on-columbus', 'lantern-workshop', 'prism-thrift',
   'marquee-after-rain', 'last-light-west', 'tide-tables', 'gold-on-the-lake',
   'bruin-matinee', 'under-the-arches', 'borrowed-starlight', 'wheel-marks',
+  'market-umbrellas', 'silver-skyline', 'balcony-parade', 'velvet-staircase',
+  'rowboats-at-noon', 'cut-paper-city', 'under-the-span', 'copper-horizon',
 ]);
 export const playablePlaces = musicPlaces.filter(p => installed.has(p.trackId));
