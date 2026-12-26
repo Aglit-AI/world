@@ -1,7 +1,15 @@
 // Only a code location from this release can leave the game. Never pass
 // messages, stacks, query strings, save contents or player identity to GA.
 import { deliver, retry, messageFor } from './diagnostics.js';
-import { sendFault, sharingErrors } from './cities.js';
+// First-party recovery still runs when analytics URLs are blocked by WebKit.
+function optionalReport(report){
+  try{
+    if(localStorage.getItem('world.shareErrors.v2')!=='yes')return;
+    import('../analytics/cities.js').then(stats=>{
+      if(stats.sharingErrors())stats.sendFault({...report,client:client()});
+    }).catch(()=>{});
+  }catch{}
+}
 
 const key='world.activeGame.v1';
 const root=new URL('../',import.meta.url).href;
@@ -38,7 +46,7 @@ function send(kind,reason,where,at=phase,release=build,message=reason){
   sent.add(signature);
   const report={kind,reason,where,phase:at,release};
   deliver({...report,message});
-  if(sharingErrors())sendFault({...report,client:client()});
+  optionalReport(report);
 }
 export function exception(error,fallback='runtime',event){
   try{

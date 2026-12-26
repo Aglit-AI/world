@@ -13,7 +13,7 @@ if (typeof window !== 'undefined') {
   import('./analytics/cities.js').then(stats => { cityStats = stats; }).catch(() => {});
 }
 const diagnostics = typeof window === 'undefined' ? Promise.resolve() :
-  import('./analytics/stability.js').then(reports => {
+  import('./recovery/stability.js').then(reports => {
     reports.startDiagnostics();
     stability = reports;
   }).catch(() => {});
