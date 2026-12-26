@@ -53,16 +53,17 @@ export const full = () => mine().list.length >= MOST;
 export function add(kind, baby) {
   if (!known(kind) || full()) return -1;
   const p = mine();
-  const rest=partyFull();
+  const rest=partyFull() || G.world.stable?.shown || !G.sys.pet?.getLook().stay;
   p.list.push({ k:kind, nextEgg:Date.now()+90000, b:baby ? 1 : 0, n:cleanName(species(kind).name,'Pet'), rest, farm:false, hp:3 });
   const i=p.list.length-1;
   if (!rest) p.out=i;
-  else toast(p.list[i].n+' is in storage. All '+MAX_FOLLOWERS+' follower slots are full.');
+  else toast(p.list[i].n+' is in storage. Summon it from Your pets.');
   save(); return i;
 }
 export function call(i) {
   const p = mine(), q = p.list[i]; if (!q) return false;
-  if (q.rest && partyFull()) { toast('Desummon a pet first. You can have '+MAX_FOLLOWERS+' followers.'); return false; }
+  if (G.sys.pet?.companion()?.s.held) { toast('Set your slime down first.'); return false; }
+  emit('pet:select',{kind:'wild',index:i});
   q.rest = false; q.farm = false; p.out = i; save(); return true;
 }
 function chooseLead(p) { p.out = p.list.findIndex(q => !q.rest); }
@@ -86,6 +87,9 @@ export const mineNow = () => {
 };
 export function init(hooks) {
   H = hooks;
+  on('pet:select',({kind,index})=>{
+    list().forEach((q,i)=>{if(!q.rest && (kind!=='wild'||index!==i))home(i)});
+  });
   nativeRigs = nativePets(H.scene);
   on('player:teleport', () => { for (const a of walkers.values()) a.x = NaN; });
   on('action:start', () => { lastAction = performance.now(); });
@@ -130,7 +134,10 @@ export function enemyHit(inside, single=false) {
   }
   return hit;
 }
-export function start() { playing = true; G.world.pets = clean(G.world.pets); told = ''; tellT = 0; lastAction = -Infinity; }
+export function start() { playing = true; G.world.pets = clean(G.world.pets);
+  if(G.world.stable?.shown)list().forEach((q,i)=>{if(!q.rest)home(i)});
+  else if(partyFull())G.sys.pet?.setLook({stay:true});
+  told = ''; tellT = 0; lastAction = -Infinity; }
 export function stop() { playing = false; for (const k of [...walkers.keys()]) fresh(k); nativeRigs?.flushPets(); }
 function fresh(key) {
   const a = walkers.get(key);

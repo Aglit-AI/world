@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { G } from '../core.js';
 import { HEROES } from '../data.js';
-import { lookKey, PLACES, coloursOf } from './look.js';
+import { lookKey, PLACES, coloursOf, FACES, SKIN } from './look.js';
 import { buildExtras } from './extras.js';
 import { sew, shapeKey, makeRoom } from './shapes.js';
 import { onRestored } from '../daylight/restored.js';
@@ -132,20 +132,94 @@ function hook(mesh, sk) {
 const ownColours = (id) => { const out = { hair: m(id).hair }; for (const [f, c] of ANCHORS[id]()) if (f && f !== 'hair') out[f] = c; out.shoes = out.shoes || '#3a3048'; out.scarf = out.scarf || out.legs; return out; };
 const mix = (a, b, t) => new THREE.Color(a).lerp(_c.set(b), t);
 
+// A multiplayer clone can inherit the source player's current geometry.
+// Always reshape from the original, never mutate a shared position buffer.
+const baseFaces = new WeakMap();
+function fitFace(sk, w, jaw) {
+  if (w.jaw === jaw && w.faceParts) return;
+  if (!w.faceParts) {
+    w.faceParts = [];
+    sk.group.traverse(mesh => {
+      if (!mesh.isSkinnedMesh || ![].concat(mesh.material).some(m => /Face_00_SKIN/.test(m.name))) return;
+      const base = baseFaces.get(mesh.geometry) || mesh.geometry;
+      w.faceParts.push({ mesh, base });
+    });
+  }
+  w.jaw = jaw;
+  for (const part of w.faceParts) {
+    const { mesh, base } = part;
+    mesh.geometry = base;
+    part.own?.dispose();
+    part.own = null;
+    if (!jaw || jaw === 'oval') continue;
+    const [width, cheeks, chin] = FACES[jaw];
+    const g = part.own = base.clone();
+    baseFaces.set(g, base);
+    const pos = g.attributes.position;
+    g.computeBoundingBox();
+    const low = g.boundingBox.min.y, span = g.boundingBox.max.y - low;
+    for (let i = 0; i < pos.count; i++) {
+      const y = pos.getY(i), t = (y - low) / span;
+      if (t >= .48) continue;
+      const lower = 1 - THREE.MathUtils.smoothstep(t, .06, .32);
+      const cheek = (1 - lower) * (1 - THREE.MathUtils.smoothstep(t, .27, .48));
+      pos.setX(i, pos.getX(i) * (1 + width * lower + cheeks * cheek));
+      pos.setY(i, y - chin * span * lower);
+    }
+    g.computeBoundingBox(); g.computeBoundingSphere();
+    mesh.geometry = g;
+  }
+}
+
 /** Dress this body (a skin from anime/vrmhero.js or a copy of one) in `look`; {} or null gives the hero's own back. */
 export function wearLook(sk, look, { small = false } = {}) {
   if (!sk || !sk.materials || !sk.group) return false;
-  const key = lookKey(look); let w = worn.get(sk); if (w ? w.key === key : !key) { if (!w && sk.copy && !sk.roomy) { sk.roomy = true; makeRoom(sk, []); } return true; }      // a friend's body may be a copy of one with parts put away
+  const key = lookKey(look);
+  let w = worn.get(sk);
+  if (w ? w.key === key : !key && !sk.copy) return true;
+  // Body sliders affect the rig directly. Reuse its cloth and hair textures.
+  sk.stature = (look?.stature || 100) / 100;
+  sk.build = (look?.build || 100) / 100;
+  sk.chestSize = (look?.chest || 100) / 100;
+  const materials = key.replace(/(?:stature|build|chest):\d+;/g,'');
+  if (w && w.materials === materials) { w.key = key; return true; }
   look = look || {};
   if (!w) { w = { key: '', over: new Map(), rts: {}, dyes: {}, extras: null, exKey: '', shapes: null, shKey: '' }; worn.set(sk, w); dressed.add(new WeakRef(sk)); }
+  if (sk.copy && !sk.roomy) { sk.roomy = true; makeRoom(sk, []); }
+  fitFace(sk, w, look.jaw);
+  w.materials = materials;
   w.key = key; w.over.clear(); const hue = coloursOf(look);
   const list = ANCHORS[sk.id] ? ANCHORS[sk.id]() : [], cloth = list.some(([f]) => f && hue[f]), used = new Set();
   for (const k of Object.keys(sk.materials)) {
+    if (look.skin && /(?:Face|Body)_00_SKIN/.test(k)) {
+      const tint = new THREE.Color(SKIN[look.skin]);
+      // The base map includes warm skin, lips and blush. Compensate for its tint.
+      tint.g *= 1.29; tint.b *= 1.54;
+      for (const mat of sk.materials[k].mats) {
+        const o = {};
+        for (const f of ['color', 'shadeColorFactor']) if (mat[f]) {
+          o[f + '0'] = mat[f].clone();
+          o[f] = mat[f].clone().multiply(tint);
+        }
+        w.over.set(mat, o);
+      }
+      continue;
+    }
     const hair = HAIR.test(k), eyes = EYES.test(k), brow = BROW.test(k);
     if (!(hair || brow ? hue.hair : eyes ? hue.eyes : CLOTH.test(k) && cloth)) continue;
     const mats = sk.materials[k].mats, first = mats.find((q) => q.map && q.visible !== false); if (!first && !brow) continue;
     const src = first && first.map; if (!brow && !(src && src.image)) continue;
-    if (!brow) { w.rts[k] = recolour(sk, k, src, hue, w.rts[k], small); w.dyes[k] = [src, hue, small]; used.add(k); }
+    if (!brow) {
+      const previous = w.dyes[k];
+      const changed = !previous || previous[0] !== src || previous[2] !== small ||
+        (hair || eyes ? previous[1][hair ? 'hair' : 'eyes'] !== hue[hair ? 'hair' : 'eyes']
+          : ANCHORS[sk.id]().some(([field]) => field && previous[1][field] !== hue[field]));
+      if (changed) {
+        w.rts[k] = recolour(sk, k, src, hue, w.rts[k], small);
+        w.dyes[k] = [src, hue, small];
+      }
+      used.add(k);
+    }
     for (const mat of mats) {
       const o = {};
       if (!brow && mat.map === src) { o.map = w.rts[k].texture; o.map0 = mat.map; if (mat.shadeMultiplyTexture === src) o.shade0 = src; }
@@ -165,5 +239,5 @@ export function wearLook(sk, look, { small = false } = {}) {
   return true;
 }
 /** Let go of everything a body was given, before the body itself goes. */
-export function unwear(sk) { const w = sk && worn.get(sk); if (!w) return; for (const k in w.rts) w.rts[k].dispose(); if (w.extras) w.extras.dispose(); if (w.shapes) w.shapes.dispose(); worn.delete(sk); }
+export function unwear(sk) { const w = sk && worn.get(sk); if (!w) return; fitFace(sk, w, null); sk.stature = sk.build = sk.chestSize = 1; for (const k in w.rts) w.rts[k].dispose(); if (w.extras) w.extras.dispose(); if (w.shapes) w.shapes.dispose(); worn.delete(sk); }
 export const wornKey = (sk) => { const w = sk && worn.get(sk); return w ? w.key : ''; };

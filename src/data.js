@@ -19,8 +19,8 @@ import { LOWLAND_FOES, LOWLAND_CAMPS, LOWLAND_CHESTS, LOWLAND_ITEMS } from './mo
 import { EARTH_CAMPS, EARTH_CHESTS } from './earth/camps.js';
 import { RACHEL, RACHEL_TALK } from './rachel/who.js';
 export const GAME = {
-  title: 'Aglitica',
-  subtitle: '',
+  title: 'Aglit',
+  subtitle: 'The world as we know it',
   version: '1.0.0',
   saveVersion: 1,
   saveKey: 'lumenreach.save.v1',

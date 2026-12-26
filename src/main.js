@@ -511,30 +511,36 @@ async function boot(hot) {
     emit('boot:ready', { hasSave: !!core.getBootSave() });
     guard('picker', () => titlepick.update(0, []));
   }
-  const warmWorld = !hotData && !navigator.connection?.saveData;
+  let openingReady;
+  const warmWorld = !hotData;
   if (warmWorld) {
     import('./berkeley/surveyAssets.js').then(m => m.preload()).catch(() => {});
     // Start the same cached district job used by Play. Wait only for the shared
     // model kit so the roofs reuse its decoded textures. Activation still waits
     // for the player, handlers and collision system, even on a very fast click.
-    // On compact devices fetch the code and data only. Building the city competes
-    // with the first character, terrain bake and scenery decodes for memory.
-    if (compactGraphics) import('./berkeley/real.js').catch(() => {});
-    else ui.prepareOpeningWorld().catch(() => {});
+    // Compact devices wait for playReady inside prepareOpeningWorld.
+    openingReady = ui.prepareOpeningWorld().then(real => {
+      G.sys.loginCampus = real.loginView;
+    }).catch(err => console.warn('[title] Campus preview unavailable', err));
   }
-  await progress('Raising the island…', 0.08);
+  await progress('Shaping the hills…', 0.08);
   core.buildTerrain();
   await progress('Planting the meadows…', 0.3);
   await kitReady;
   guard('world init', world.init, ctx);
-  await progress('Lighting the dwamps…', 0.66);
+  await progress('Lighting the paths…', 0.66);
   guard('fx init', fx.init, ctx);
   guard('epic init', epic.init, ctx);
   guard('player init', player.init, ctx);
+  if (!hotData) guard('portrait', () => {
+    const hero = player.loadHero(titlepick.chosen().id);
+    hero.titleSelected = true;
+    hero.setWeaponVisible(false);
+  });
   guard('climb init', climb.init); G.sys.climb = climb;                // walls, roofs and edges (climb/)
   guard('input init', input.init, ctx);
   guard('combat init', combat.init, ctx);
-  await progress('Waking the Gloomkin…', 0.78);
+  await progress('Getting everyone ready…', 0.78);
   guard('enemies init', enemies.init, ctx);
   guard('veyrhowl init', veyrhowl.init, ctx);
   guard('slimes init', slimes.init, ctx);
@@ -546,7 +552,7 @@ async function boot(hot) {
   guard('hunts init', initHunts, ctx);
   guard('quest travel', trybox.init);
   core.newGame();
-  await progress('Counting the stars…', 0.9);
+  await progress('Finishing the scene…', 0.9);
   // Start controls, the selected form and networking before the optional editors and towns.
   import('./touch.js').then((m) => { m.init(); G.sys.touch = m; }).catch((err) => console.warn('[main] thumb controls are not available', err));
   import('./shapes/index.js').then((m) => { if (m.ON) { m.init(ctx); G.sys.shapes = m; } }).catch((err) => console.warn('[main] being a creature is not available', err));
@@ -564,7 +570,7 @@ async function boot(hot) {
   if(!guestQA) ownReady.then(() => G.sys.homemade && import('./link/index.js').then((m) => m.init(ctx))).catch((err) => console.error('[link] not available:', err));   // The Creator link (LINK.md)
   ownReady.then(() => import('./carry/index.js')).then((m) => { m.init(ctx); G.sys.carry = m; }).catch((err) => console.error('[carry] not available:', err));   // Picking things up (TEAMS.md, Carry)
   if (hotData) await Promise.race([ownReady, new Promise((ok) => setTimeout(ok, 5000))]);
-  if (hotData || !G.sys.enteringWorld) guard('compile', stage.compile);
+  if (hotData) guard('compile', stage.compile);
 
   // Share a single load across map previews, travel and saved adventures.
   // A failed download leaves the current world playable and can be retried.
@@ -646,9 +652,16 @@ async function boot(hot) {
     setMode('title');
     emit('boot:ready', { hasSave: !!(core.getBootSave() || hotData) });
   }
-  document.body.classList.remove('preparing-world');
-  emit('boot:progress', { label: 'Ready', frac: 1 });
   finishBoot();
+  if (openingReady) {
+    // Compact graphics waits for playReady, so release it before awaiting the district.
+    await progress('Finding your starting point…', .95);
+    await openingReady;
+  }
+  emit('boot:progress', { label: 'Ready', frac: 1 });
+  document.body.classList.remove('preparing-world');
+  // Fade the single boot card only once we have rendered the arrival view.
+  requestAnimationFrame(() => requestAnimationFrame(ui.hideBoot));
   lastT = performance.now();
   requestAnimationFrame(loop);
   if (core.staleSaveText()) emit('toast', { text: 'A journey from another version of the game was found. A copy is kept, but it cannot be continued here.', kind: 'warn' });

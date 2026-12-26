@@ -27,24 +27,18 @@ body { overscroll-behavior: none; -webkit-touch-callout: none; -webkit-tap-highl
 /* ---------------------------------------------------------------- boot screen */
 #boot-screen {
   position: fixed; inset: 0; z-index: 50; display: grid; place-items: center;
-  background: radial-gradient(circle at 50% 36%, #3a3468, #1e1a3a 72%);
+  background:linear-gradient(#10223e,#253e60 42%,#976679 64%,#ffb97e 84%,#10223e);
+  overflow:hidden;
   color: #fff8ea; font-family: var(--f-body); transition: opacity .6s ease;
 }
 #boot-screen.gone { opacity: 0; pointer-events: none; }
-.boot-stars { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .55; }
-.boot-stars polyline { fill: none; stroke: #fff8ea; stroke-width: .6; stroke-dasharray: 2 3; }
-.boot-stars circle { fill: #ffc83a; }
-.boot-card { position: relative; text-align: center; width: min(30em, 86vw); }
-.boot-lantern {
-  width: 46px; height: 58px; margin: 0 auto 14px; border-radius: 14px 14px 18px 18px / 16px 16px 24px 24px;
-  background: #ffc83a; box-shadow: 0 0 0 3px #2a2440, 0 0 0 5px #fff8ea, 0 0 46px 10px rgba(255, 200, 58, .45);
-  display: grid; place-items: center; animation: lr-bob 2.4s ease-in-out infinite;
-}
-.boot-lantern i { width: 14px; height: 20px; border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%; background: #fff8ea; animation: lr-flicker 1.1s ease-in-out infinite; }
-.boot-title { font: 700 clamp(30px, 7vmin, 58px)/1.05 var(--f-logo); letter-spacing: .02em; text-shadow: 0 3px 0 #d98a1e, 0 6px 0 #2a2440; }
-.boot-sub { font: 600 clamp(11px, 2.1vmin, 16px) var(--f-display); letter-spacing: .16em; text-transform: uppercase; color: #ffc83a; margin: 10px 0 26px; }
-.boot-bar { height: 10px; border-radius: 99px; background: rgba(255, 248, 234, .16); overflow: hidden; box-shadow: 0 0 0 2px #fff8ea; }
-.boot-bar-fill { height: 100%; width: 100%; background: #ffc83a; border-radius: 99px; transform-origin: left center; transform: scaleX(.3); animation: lr-bootwait 1.5s ease-in-out infinite; }
+@font-face {font-family:Sora;src:url("../assets/fonts/Sora-Variable.ttf") format("truetype");font-weight:100 800;font-display:swap}
+@font-face {font-family:Manrope;src:url("../assets/fonts/Manrope-Variable.ttf") format("truetype");font-weight:200 800;font-display:swap}
+.campus-dawn {position:absolute;bottom:0;width:100%;height:39%;pointer-events:none}
+.boot-card {position:relative;text-align:center;width:min(320px,78vw);margin-bottom:15dvh;font-family:Manrope,system-ui,sans-serif}
+.boot-sub {font:italic 500 clamp(17px,3vmin,24px)/1.3 Philosopher,serif;color:#ffdfa3;margin:.25em 0 clamp(16px,5dvh,44px)}
+.boot-bar {height:4px;border-radius:6px;background:#ffffff38;overflow:hidden}
+.boot-bar-fill { height: 100%; width: 100%; background:linear-gradient(90deg,#ffbb6e,#fff1c6); border-radius: 99px; transform-origin: left center; transform: scaleX(.3); animation: lr-bootwait 1.5s ease-in-out infinite; }
 .boot-bar-fill.live { animation: none; transition: transform .25s ease; }
 .boot-label { margin-top: 12px; font-size: 13px; font-weight: 600; opacity: .85; min-height: 1.3em; }
 
@@ -1490,13 +1484,43 @@ html.tc-on #ui-root .hud-btns { gap: 4px; margin-bottom: 0; }
   html:not(.tc-on) #ui-root .hud-btns .hbtn { width: 32px; }
 }
 
-/* Aglitica • keep the ridge and the travelling party in the live scene. */
+/* Shared Aglit wordmark */
 .boot-title, .L-title .title-logo {
-  font:700 clamp(38px, 7.6vmin, 82px)/1.12 Philosopher,serif;
-  text-transform:uppercase;letter-spacing:.095em;color:#fff6de;
+  font:700 clamp(48px, 10vmin, 86px)/1.2 Sora,system-ui,sans-serif;
+  text-transform:none;letter-spacing:-.055em;color:#fff6de;
   text-shadow:0 2px 3px #18213480,0 4px 32px #ffdb9c42;
 }
-.L-title .title-sub,.L-title .title-ver {display:none!important}
+.L-title .title-ver {display:none!important}
+.L-title .title-sub {display:block;color:#ffdfa3;font:italic 500 clamp(17px,2.5vh,24px)/1.25 Philosopher,serif;letter-spacing:.035em;text-transform:none;text-shadow:0 1px 6px #061624;margin:.2em 0 .4em}
+.make-look {flex:1 0 100%;min-width:0;margin:5px 0;color:#fff6dc}
+.look-nav {display:grid;grid-template-columns:1fr 1fr 1.2fr 1.65fr;gap:4px}
+.make-look button,.make-look select {box-sizing:border-box;border:1px solid #ffe7ac44;border-radius:6px;background:#102339bd;color:inherit;min-height:39px;padding:0 5px;cursor:pointer;font:600 14px var(--f-body);touch-action:manipulation}
+.make-look button:hover,.make-look [aria-expanded=true] {background:#38516a;border-color:#ffdb93;color:#ffdf9d}
+.make-look :focus-visible {outline:2px solid #fff5c3;outline-offset:1px}
+.make-look .roll-look {color:#ffda93;display:flex;align-items:center;justify-content:center;gap:5px}
+.look-fields:not([hidden]) {display:grid;gap:6px;margin-top:6px;padding:10px 12px;background:#0b2035e8;box-shadow:inset 0 0 0 1px #f0d7a638;border-radius:9px;max-height:38dvh;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
+.look-fields label,.look-colors {display:flex;align-items:center;gap:6px;min-height:32px;text-align:left}
+.look-fields span {flex:0 0 26%;color:#f7ebd7;font:500 14px var(--f-body)}
+.look-fields select,.look-fields input {min-width:0;flex:1;accent-color:#ffd087;min-height:32px;color-scheme:dark}
+.look-fields output {min-width:40px;text-align:right;font-variant-numeric:tabular-nums}
+.look-palette {display:flex;flex:1;min-width:0;align-items:center;gap:2px}
+.look-palette button {padding:0;flex:1;border:none;background:none!important;min-width:0;min-height:32px;display:grid;place-items:center}
+.look-palette button:before {content:'';width:min(85%,25px);aspect-ratio:1;background:var(--dye);border-radius:50%;box-shadow:0 0 0 1px #fff5df77}
+.look-palette button[aria-pressed=true]:before,.look-palette button:hover:before {box-shadow:0 0 0 2px #132338,0 0 0 4px #ffdb93}
+.look-fields .look-done {background:#304962;color:#ffe0a7;min-height:32px}
+@media (height > 600px) and (width < 850px), (aspect-ratio <= 11/10) {
+  .L-title {align-items:flex-end;justify-content:center}
+  .L-title .title-card {width:min(460px,96vw);margin:0 auto max(10px,env(safe-area-inset-bottom))}
+  .L-title .title-actions {margin-top:6px;max-height:50dvh;overflow-y:auto;touch-action:pan-y}
+  .L-title .title-card:has(.look-nav [aria-expanded=true]) :is(.title-logo,.title-sub,.tp-identity,#tp-reservation,.title-btns) {display:none}
+  .look-fields:not([hidden]) {max-height:36dvh}
+  .make-look button,.look-fields span {font-size:13px}
+}
+@media (max-height:600px) {
+  .L-title .title-card:has(.look-nav [aria-expanded=true]) :is(.title-logo,.title-sub,.tp-identity,#tp-reservation,.title-btns) {display:none}
+  .look-fields:not([hidden]) {max-height:60dvh}
+  .make-look button {font-size:12px}
+}
 .L-title .title-stars {display:block;width:42%;height:auto;margin:0 auto 5px;opacity:.9}
 .L-title .title-stars polyline {stroke:#ffe4a6;stroke-dasharray:none;stroke-width:1.8}
 .L-title .title-stars circle {stroke:none;fill:#fff0b9}
@@ -1525,7 +1549,7 @@ html.tc-on #ui-root .hud-btns { gap: 4px; margin-bottom: 0; }
   .L-title .tp-row .tp-h {flex-basis:25%}
 }
 @media (height > 600px) and (width < 850px), (aspect-ratio <= 11/10) {
-  .L-title {background:linear-gradient(180deg,#101933b5,transparent 25%,transparent 43%,#0a1c36e6 67%,#08162bf7)}
+  .L-title {background:linear-gradient(180deg,transparent,transparent 25%,transparent 43%,#0a1c36e6 67%,#08162bf7)}
   .L-title .title-logo {font-size:min(11vw,6vh)}
   .L-title .title-stars {width:25%}
   .L-title .title-actions {background:linear-gradient(#10213bcc,#11243bf5);padding:8px 12px;border-radius:12px}
@@ -1552,18 +1576,65 @@ html.tc-on .cursor-release { display:none; }
 .atlas-pin.entrance::after { content:''; position:absolute; right:2px; top:10px; border-radius:50%; background:#ffdb78; width:4px; height:4px; }
 
 /* A portrait medallion holds the frame until the dressed figure is ready. */
-.character-reveal,.world-departure {pointer-events:none;position:fixed;display:grid;justify-items:center;align-content:center;color:#fff5d5;text-shadow:0 2px 5px #25193492;font-family:var(--f-body)}
-.character-reveal {z-index:12;left:69.5%;top:48%;transform:translate(-50%,-50%);gap:1.25rem;font-size:1.15rem;letter-spacing:.075em}
-.character-reveal[hidden]{display:none}
-.character-reveal .tp-face {width:clamp(92px,16vmin,160px);background:#19374c;display:grid;place-items:center;font-size:2.5em;box-shadow:0 0 0 4px #fff0b488,0 0 54px #fff2bbcf}
-.character-reveal>span,.world-departure>span {position:relative}
-.character-reveal>span::after {content:'';position:absolute;inset:-11px;border:1px solid #ffe8b677;border-top:2px solid #fff9dd;border-radius:50%;animation:avatar-orbit 2s linear infinite}
-@keyframes avatar-orbit {to{transform:rotate(360deg)}}
-@media (max-aspect-ratio:11/10),(max-width:849px) and (min-height:601px){.character-reveal{display:none}}
-.world-departure {inset:0;z-index:2000;background:radial-gradient(ellipse at 50% 39%,#22475c,#111b33 71%);gap:22px;transition:opacity .35s;letter-spacing:.12em}
-.world-departure img {border-radius:24%;width:clamp(72px,15vmin,134px);box-shadow:0 10px 48px #78d8ef29}
-.world-departure span{width:min(55vw,240px);height:2px;background:#b3eafa30;overflow:hidden}
-.world-departure span::after {content:'';display:block;height:100%;width:60%;background:linear-gradient(90deg,transparent,#ffeabe,transparent);animation:departure 1.6s ease-in-out infinite}
-.world-departure.arrived {opacity:0}
-@keyframes departure{from{transform:translateX(-110%)}to{transform:translateX(170%)}}
-@media(prefers-reduced-motion:reduce){.character-reveal>span::after,.world-departure span::after{animation:none}.world-departure.arrived{transition:none}}
+
+.L-title .title-actions {--f-body:Manrope,system-ui,sans-serif;font-family:var(--f-body)}
+.L-title .tp-name {min-height:42px}
+.L-title #tp-in {font-size:16px}
+.L-title .make-look button {min-height:44px}
+.L-title .look-palette button {min-height:34px}
+@media (aspect-ratio <= 11/10), (height > 600px) and (width < 850px) {
+  .L-title .title-card {width:min(440px,94vw);margin-bottom:max(10px,env(safe-area-inset-bottom))}
+  .L-title .title-logo {font-size:clamp(32px,5.5dvh,54px)}
+  .L-title .title-sub {font-size:clamp(15px,2.2dvh,20px);margin:0}
+  .L-title .title-actions {padding:6px 8px}
+  .L-title .look-fields:not([hidden]) {padding:6px;gap:4px}
+}
+@media (max-width:380px) {
+  .make-look .roll-look svg {display:none}
+  .L-title .make-look button {padding:0 2px;font-size:12px}
+}
+@media (max-height:480px) {
+  .campus-dawn {height:31%}
+  .boot-card {margin-bottom:18dvh}
+  .boot-title {font-size:38px}
+}
+@media (prefers-reduced-motion:reduce) {
+  .boot-bar-fill {animation:none}
+  #boot-screen,.boot-bar-fill.live {transition:none}
+}
+
+/* Use the same vector lettering as the Aglit home page. */
+.aglit-mark {display:block;width:min(90%,340px);height:auto;margin:12px auto 16px;filter:brightness(0) invert(1) drop-shadow(0 2px 6px #081b34aa)}
+.L-title #tp-reservation:empty {display:none}
+.L-title .login-options {flex:1 0 100%;order:2;text-align:center;font-size:14px}
+.login-options summary {list-style:none;cursor:pointer;padding:10px;color:#fff8e7}
+.login-options summary::-webkit-details-marker {display:none}
+.login-options u {color:#ffe1a4;text-underline-offset:3px}
+.L-title .make-look:has(.look-fields[hidden]) {margin:0;height:0;flex-basis:0}
+.L-title .look-nav {position:fixed;z-index:3;display:flex;flex-direction:column;gap:9px;right:max(4vw,env(safe-area-inset-right));top:50%;transform:translateY(-50%)}
+.L-title .look-nav button {background:#0c2038db;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:76px;min-height:64px;border-radius:16px;font:600 11px Manrope,system-ui,sans-serif;box-shadow:0 3px 10px #00163033}
+.L-title .look-nav button:is(:hover,[aria-expanded=true]) {background:#284668;border-color:#ffe5a6;color:#ffe5a6}
+.L-title .look-nav svg {display:block;width:23px;height:23px}
+.L-title .look-nav .roll-look {background:#ffe0a4;color:#192b41;order:-1}
+@media (aspect-ratio <= 11/10), (height > 600px) and (width < 850px) {
+  .L-title .look-nav {top:25%;right:max(8px,env(safe-area-inset-right));gap:5px}
+  .L-title .look-nav button {width:65px;min-height:clamp(46px,7dvh,62px);font-size:10px;gap:1px;border-radius:13px}
+  .L-title .aglit-mark {width:min(68%,280px);margin:6px auto 10px}
+  .L-title .title-card {margin-bottom:max(12px,env(safe-area-inset-bottom))}
+}
+@media (height < 480px) {
+  .L-title .look-nav {gap:3px;right:6px}
+  .L-title .look-nav button {width:63px;min-height:44px;font-size:10px}
+  .L-title .aglit-mark {width:55%;margin:4px auto}
+  .login-options summary {padding:5px}
+}
+
+.L-title .look-nav button {width:50px;min-height:50px;border-radius:50%;font-size:0;gap:0;backdrop-filter:none}
+.L-title .look-nav button svg {width:24px;height:24px}
+.L-title .look-nav .roll-look:hover {background:#ffedbd;color:#162942}
+.L-title .look-nav button[aria-expanded=true] {box-shadow:0 0 0 2px #ffdc8b}
+.L-title .title-card,.L-title .title-actions {transform:none;backdrop-filter:none}
+@media (max-height:480px),(max-width:540px) {
+  .L-title .look-nav button {width:44px;min-height:44px}
+  .L-title .look-nav button svg {width:21px;height:21px}
+}

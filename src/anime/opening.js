@@ -5,12 +5,13 @@
 // Once in the game the player's slime comes over, one quiet line mentions the Creator, and the village takes over.
 // Only shown when there is no saved journey, after signing in. Skippable at any point; Settings can show it again.
 // Works with mouse, keyboard, touch and gamepad. Heroes are the same models titlecast.js already loads.
-import { G, on, emit, heightAt, heroStats, grant, weaponAtk } from '../core.js';
+import { G, on, emit, heightAt, heroStats } from '../core.js';
 import { speak } from '../barks.js';
-import { HEROES, WORLD, VILLAGE, WEAPONS } from '../data.js';
+import { HEROES, WORLD, VILLAGE } from '../data.js';
 import * as pet from '../pet/index.js';
 import { chosen as titleChoice } from './titlepick.js';
 import { hintsWait } from '../hints.js';
+import { tick as dressParty } from '../wardrobe/state.js';
 import { cleanName } from '../wardrobe/name.js';
 import '../wardrobe/meet.js';                                          // the first quest, "Meet the Creator", before mq1
 import '../wardrobe/panel.js';                                         // Lucas's wardrobe: G.sys.wardrobe
@@ -151,18 +152,10 @@ on('game:start', (e) => {
     G.cam.pitch = 0.2;
   }
   G.world.shape = p.shape;
-  G.world.companion = p.companion;
-  // Supply weapon types without a starting hero once per journey.
-  if (G.world.starterArms !== 2) {
-    for (const starter of ['hearth_hammer', 'reedpoint', 'lane_broom']) {
-      if (!G.inv.weapons.some(w => WEAPONS[w.id]?.type === WEAPONS[starter].type)) grant('weapon:' + starter, 1, 'start', { silent: true });
-    }
-    G.world.starterArms = 2;
-  }
-  if (p.weapon) {
-    const options = G.inv.weapons.filter(w => WEAPONS[w.id]?.type === p.weapon);
-    const pick = options.find(w => w.uid === hero.weapon) || options.sort((a, b) => weaponAtk(b) - weaponAtk(a))[0];
-    if (pick) G.sys.quests.equipWeapon(id, pick.uid);
+  // Preserve a returning player's outfit unless they deliberately edit it.
+  if (p.look && id === p.id && (p.edited || !hero.look)) {
+    hero.look = { ...p.look };
+    dressParty();
   }
   const n = cleanName(given || '');                                  // saved with the party; nameless heroes use their own name
   if (n) hero.name = n; else delete hero.name;

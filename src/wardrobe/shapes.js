@@ -239,6 +239,23 @@ function swing(h, path, w, tip = 0.6) {
   const side = path[1].clone().setY(0).normalize(); for (const [d, k, len] of [[0, 1, 1], [0.55, 0.72, 0.93], [-0.55, 0.72, 0.88]]) { const q = path.map((p, i) => p.clone().add(V(side.z * d * w * Math.min(1, i / 1.5), (1 - len) * (path[0].y - p.y), -side.x * d * w * Math.min(1, i / 1.5)))); lock(h.tl, h.plain, q, w * k, { up: () => side.lengthSq() ? side : V(0, 0, -1), nv: 26, nu: 10, flat: 0.72, root: tip, fat: 0.4, weights: W }); }
 }
 const CUT = {
+  sweep(h) {
+    CUT.bob(h);
+    for (let i=0; i<8; i++) {
+      const a=i*.075;
+      lockOn(h,[h.hf.p(h.Y(.88),-.55+a,-.004),h.hf.p(h.Y(.82),.1+a,.023),
+        h.hf.p(h.Y(.69),.7+a,.022),h.hf.p(h.Y(.49-i*.018),1.21+a,.009)],.022);
+    }
+  },
+  lob(h) {
+    for (let i=0; i<23; i++) {
+      const a=lerp(1.22,TAU-1.22,i/22), side=a<PI?1:-1;
+      const end=h.hf.p(h.Y(.12),a,.026);
+      lockOn(h,[h.hf.p(h.Y(.88),a,-.01),h.hf.p(h.Y(.59),a,.016),
+        h.hf.p(h.Y(.3),a+side*.13,.027),end,
+        end.clone().add(V(side*.014,-.055-.013*Math.cos(i*2),.014))],.031);
+    }
+  },
   bob(h) { for (const [y0, y1, w, off, n] of [[0.86, 0.0, 0.034, 0.012, 15], [0.8, 0.09, 0.03, 0.02, 13]]) for (let i = 0; i < n; i++) { const a = lerp(1.12, TAU - 1.12, i / (n - 1)); lockOn(h, [h.hf.p(h.Y(y0), a, -0.008), h.hf.p(h.Y(0.55), a, off), h.hf.p(h.Y(0.24), a, off + 0.008), h.hf.p(h.Y(y1), a, off - 0.012, h.Y(0.12))], w); } },
   tail(h, t) { const p = h.hf.p(h.Y(0.72), PI, 0.012), y = p.y, z = p.z, d = h.K.neck; h.tie(p, 0.024, t, { rx: 0.5 }); swing(h, [p, V(0, y + 0.045, z - 0.055), V(0, y - 0.03, z - 0.12), V(0, lerp(y, d, 0.75), Math.min(z - 0.12, -h.nape - 0.03)), V(0, d - 0.12, Math.min(z - 0.11, -h.nape - 0.035)), V(0, d - 0.27, Math.min(z - 0.09, -h.nape - 0.04))], 0.05); },
   twins(h, t) { for (const s of [1, -1]) { const p = h.hf.p(h.Y(0.62), s * 2.05, 0.012), o = V(p.x, 0, p.z).normalize(), at = (r, y) => V(p.x + o.x * r, y, p.z + o.z * r), d = h.K.neck; h.tie(p, 0.021, t, { ry: Math.atan2(o.x, o.z) }); swing(h, [p, at(0.05, p.y + 0.03), at(0.09, p.y - 0.05), at(0.1, d - 0.02), at(0.105, d - 0.17), at(0.095, d - 0.34)], 0.046); } },

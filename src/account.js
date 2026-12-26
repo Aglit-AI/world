@@ -153,7 +153,7 @@ function providers(action) {
   return one('google', 'Google') + one('apple', 'Apple');
 }
 
-const policies = '<small class="world-notices"><a href="/src/legal/terms.html" target="_blank" rel="noopener">Terms</a> · <a href="/src/legal/privacy.html" target="_blank" rel="noopener">Privacy</a> · <a href="https://github.com/Aglit-AI/world" target="_blank" rel="noopener noreferrer">Source code</a> · <a href="mailto:legal@aglit.ai">Report a concern</a></small>';
+const policies = '<small class="world-notices"><a href="/src/legal/terms.html" target="_blank" rel="noopener">Terms</a> · <a href="/src/legal/privacy.html" target="_blank" rel="noopener">Privacy</a> · <a href="mailto:legal@aglit.ai">Report a concern</a></small>';
 export function buttons(esc, saved) { return playButtons(esc,saved) + policies; }
 function playButtons(esc, saved) {
   if (account.state === 'in') {
@@ -165,7 +165,9 @@ function playButtons(esc, saved) {
     account.again ? 'Sign in again to use your account.' : account.state === 'off' && !account.preview && !account.none ?
     'Sign-in unavailable. Play locally while we reconnect.' : '';
   return '<button class="btn big gold" data-act="local">Play</button>' +
-    (note ? '<small class="title-local">' + note + '</small>' : '') + providers('signin') +
+    (note ? '<small class="title-local">' + note + '</small>' : '') +
+    '<details class="login-options"><summary>Have an account? <u>Login</u></summary>' +
+    (providers('signin') || '<small>' + (account.preview ? 'Login is disabled in this preview.' : 'Sign-in is currently unavailable.') + '</small>') + '</details>' +
     (account.state === 'off' && !account.preview && !account.none ?
       '<button class="btn title-retry" data-act="retryAccount">Retry sign-in</button>' : '');
 }

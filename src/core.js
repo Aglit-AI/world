@@ -1078,7 +1078,7 @@ export function phaseForHour(hours) {
 // 9. NEW GAME / SAVE / LOAD
 // -----------------------------------------------------------------------------
 /**
- * Reset every persistent slice to a brand-new game: Sorrel unlocked, starter weapons created and equipped for all
+ * Reset every persistent slice to a brand-new game: Sorrel unlocked, no weapons equipped for any
  * four heroes, starter items, village Waylamp lit. Does NOT emit 'game:start' (main.js does).
  */
 export function newGame() {
@@ -1086,10 +1086,6 @@ export function newGame() {
   G.partyFx.shield = null; G.partyFx.buffs.length = 0; G.partyFx.statuses = {}; G.partyFx.infuse = {};
   G.time.hours = 8; G.time.day = 1; G.time.playSec = 0; G.time.phase = 'day';
   const silent = { silent: true };
-  for (const id of HERO_IDS) {
-    const inst = grant('weapon:' + HEROES[id].startWeapon, 1, 'start', silent);
-    G.party.heroes[id].weapon = inst.uid;
-  }
   const s = G.party.heroes.sorrel;
   s.unlocked = true;
   G.party.members = ['sorrel'];
@@ -1165,7 +1161,7 @@ export function applySave(data) {
     G.party.active = clamp(G.party.active | 0, 0, G.party.members.length - 1);
     // Keep the active character of older party saves, even when loading after a knockout.
     G.party.members = [G.party.members[G.party.active]]; G.party.active = 0;
-    for (const id of HERO_IDS) { const h = G.party.heroes[id]; h.skillCd = 0; h.ultCd = 0; if (!weaponByUid(h.weapon)) h.weapon = grant('weapon:' + HEROES[id].startWeapon, 1, 'start', { silent: true }).uid; }
+    for (const id of HERO_IDS) { const h = G.party.heroes[id]; h.skillCd = 0; h.ultCd = 0; if (!weaponByUid(h.weapon)) h.weapon = null; }
     if (!anyHeroAlive()) for (const id of G.party.members) G.party.heroes[id].hp = Math.round(heroStats(id).maxHp * 0.5);
     if (G.party.heroes[G.party.members[G.party.active]].hp <= 0) G.party.active = G.party.members.findIndex((id) => G.party.heroes[id].hp > 0);
     const p = G.player, sp = data.player || {};
