@@ -23,7 +23,13 @@ The first eight entries from Office Hours through Used Vinyl are owner-supplied 
 
 A Slice at Midnight through Prism Thrift are eight unchanged owner-supplied ACE Flash BF16 originals for private Dev only. All eight decoded in Dev before activation.
 
-Soda Hall, Cory Hall, OpenAI and Anthropic share Copper Traces. OpenAI uses a 145 m radius to cover the existing Third Street arrival. Awaiting confirmed boundaries, keep Office Hours (North Gate Hall, Berkeley), Windows on the Bay (Pier 14, SF) and Paper Constellations (SFMOMA) installed but unmapped.
+Soda Hall, Cory Hall, OpenAI and Anthropic share Copper Traces. OpenAI uses a 145 m radius to cover the existing Third Street arrival. The supplied zone update assigns Office Hours to North Gate Hall, Berkeley, Windows on the Bay to Pier 14, San Francisco, and Paper Constellations to SFMOMA.
+
+## World50 · batch 3 of 7
+
+Marquee After Rain through Wheel Marks are eight unchanged owner-supplied ACE Flash BF16 originals for private Dev. All eight decoded before activation.
+
+Zones.json defines 85 circles for 50 recordings. The first 50 have visit pins. The other 35 share recordings by trackId and use their centres as search pins. A pin alone never permits travel. The only radius override is OpenAI above. Each verified recording activates all of its zones together.
 
 ## Adding circular places
 

@@ -1,10 +1,8 @@
-// Private Dev map metadata. Arrival coordinates never set playback boundaries.
-export const musicPlaces = [
-  // IDs identify recordings, so direct travel between matching places keeps one stream.
-  ["copper-traces","Copper Traces","Soda Hall, Berkeley",37.875674,-122.258724,57,[37.87567,-122.25872]],
-  // Include the authored 1515 Third Street viewpoint, 127 m from the centre.
-  ["copper-traces","Copper Traces","OpenAI, Mission Bay",37.768722,-122.389464,145,[37.76872,-122.38946]],
-  ["copper-traces","Copper Traces","Anthropic, SoMa",37.78857,-122.39625,95,[37.78857,-122.39625]],
+// Zones.json lists one primary place per recording, then additional shared zones.
+const primary = [
+  ["office-hours","Office Hours","North Gate Hall, Berkeley",37.874787,-122.259541,40,[37.874787,-122.259541]],
+  ["windows-on-the-bay","Windows on the Bay","Pier 14, San Francisco",37.7926,-122.3899,124,[37.7926,-122.3899]],
+  ["paper-constellations","Paper Constellations","SFMOMA, San Francisco",37.78572,-122.40087,98,[37.78572,-122.40087]],
   ["canopy-carousel","Canopy Carousel","Googleplex, Mountain View",37.42169,-122.081055,180,[37.42169,-122.081055]],
   ["copper-traces","Copper Traces","Cory Hall, Berkeley",37.87503,-122.25767,55,[37.874846,-122.25802]],
   ["margins-in-gold","Margins in Gold","Doe Library, Berkeley",37.872187,-122.259513,72,[37.87218,-122.25953]],
@@ -52,7 +50,53 @@ export const musicPlaces = [
   ["footsteps-on-wood","Footsteps on Wood","Kyoto Gion",35.0036,135.775,410,[35.0036,135.775]],
   ["glass-orchard","Glass Orchard","Singapore Gardens by the Bay",1.282,103.86394,555,[1.2816,103.8636]],
   ["sailcloth-at-dawn","Sailcloth at Dawn","Sydney Opera House",-33.8568,151.2153,350,[-33.8568,151.2153]]
-].map(([id,title,place,lat,lon,radius,visit]) => ({id,title,place,lat,lon,radius,visit}));
+].map(([trackId,title,place,lat,lon,radius,visit]) => ({trackId,title,place,lat,lon,radius,visit}));
+
+const titles = new Map(primary.map(p => [p.trackId, p.title]));
+const shared = [
+  ["copper-traces","UC Berkeley · Evans Hall main stairs",37.87296,-122.257706,29],
+  ["copper-traces","UC Berkeley · Evans Hall west entrance",37.87363,-122.2582,30],
+  ["glass-orchard","UC Berkeley · Stanley Hall",37.87375,-122.25679,43],
+  ["rooms-of-stone","UC Berkeley · Valley Life Sciences entrance",37.8720855,-122.2623699,34],
+  ["margins-in-gold","UC Berkeley · Wellman Hall",37.8726745,-122.262615,25],
+  ["red-tile-rain","UC Berkeley · Clark Kerr courtyard",37.86364563,-122.24968167,51],
+  ["used-vinyl","UC Berkeley · Unit 2",37.86607,-122.25484,56],
+  ["local-to-somewhere","Downtown Berkeley BART",37.8706618,-122.2682516,74],
+  ["copper-traces","Apple · Stanford Shopping Center",37.441779,-122.172285,47],
+  ["local-to-somewhere","Mountain View · Caltrain Station",37.3945,-122.075956,118],
+  ["rowboats-at-noon","UC Davis · Arboretum Water Tower",38.534844,-121.751103,98],
+  ["paste-up","Seoul · GOTO Mall, Exit 8-1",37.5060148,127.0038235,125],
+  ["pocket-circuit","Taipei City Mall · Entrance Y3",25.0487981,121.5180143,140],
+  ["wheel-marks","Santa Monica · Downtown",34.0119,-118.4952,310],
+  ["glass-orchard","San Diego · Balboa Park Botanical Building",32.73164,-117.14922,135],
+  ["borrowed-starlight","Joshua Tree · Hidden Valley Nature Trail",34.01237,-116.168,325],
+  ["above-the-palms","Seattle · Space Needle",47.6205,-122.3493,205],
+  ["balcony-parade","New Orleans · French Quarter",29.9584,-90.0644,265],
+  ["copper-traces","Cambridge · MIT",42.3601,-71.0942,188],
+  ["margins-in-gold","Cambridge · Harvard University",42.3744,-71.1169,170],
+  ["marquee-after-rain","New York · Times Square",40.758,-73.9855,235],
+  ["tide-tables","New York · Grand Central",40.7527,-73.9772,187],
+  ["gilded-wings","New York · Rockefeller Plaza",40.75859,-73.97842,158],
+  ["canopy-carousel","New York · Coney Island",40.5755,-73.98,275],
+  ["under-the-span","Queens · Gantry Plaza waterfront",40.74528,-73.95889,212],
+  ["rooms-of-stone","Paris · Louvre Pyramid",48.86103,2.33571,268],
+  ["rowboats-at-noon","Paris · Luxembourg Gardens",48.84694,2.33722,234],
+  ["glass-orchard","London · Kew Gardens Palm House",51.4791,-0.2928,147],
+  ["swans-in-the-rotunda","Rome · Piazza Navona",41.89871,12.47316,140],
+  ["gallery-monsoon","Bengaluru · Lalbagh Glass House",12.9499,77.58714,165],
+  ["footsteps-on-wood","Kyoto · Arashiyama Bamboo Grove",35.01725,135.672,185],
+  ["sailcloth-at-dawn","Sydney · Mrs Macquarie’s Chair",-33.85937,151.22229,170],
+  ["copper-traces","Soda Hall, Berkeley",37.875674,-122.258724,57],
+  // Include the authored Third Street arrival 127 m from the centre.
+  ["copper-traces","OpenAI, Mission Bay",37.768722,-122.389464,145],
+  ["copper-traces","Anthropic, SoMa",37.78857,-122.39625,95],
+].map(([trackId,place,lat,lon,radius]) => ({
+  // A centre pin only offers travel if search finds an authored pedestrian route.
+  trackId, title: titles.get(trackId), place, lat, lon, radius, visit: [lat,lon],
+}));
+
+// Keep the existing resolver and mixer keyed by recording across direct travel.
+export const musicPlaces = [...primary, ...shared].map(p => ({...p, id: p.trackId}));
 
 // Add IDs only after their matching M4As are installed and verified.
 const installed = new Set([
@@ -60,5 +104,7 @@ const installed = new Set([
   'copper-traces', 'margins-in-gold', 'quarter-past-blue', 'used-vinyl',
   'a-slice-at-midnight', 'red-tile-rain', 'above-the-palms', 'local-to-somewhere',
   'swans-in-the-rotunda', 'ink-on-columbus', 'lantern-workshop', 'prism-thrift',
+  'marquee-after-rain', 'last-light-west', 'tide-tables', 'gold-on-the-lake',
+  'bruin-matinee', 'under-the-arches', 'borrowed-starlight', 'wheel-marks',
 ]);
-export const playablePlaces = musicPlaces.filter(p => installed.has(p.id));
+export const playablePlaces = musicPlaces.filter(p => installed.has(p.trackId));
