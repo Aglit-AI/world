@@ -1,5 +1,5 @@
 #!/bin/bash
-# Aglitica: one command from a finished commit to the team's test address.
+# World: one command from a finished commit to the team's test address.
 #   bash tools/release.sh COMMIT     release that reviewed commit (its id, never a branch name)
 #   bash tools/release.sh rollback   go back to the version before
 # Works only from committed files, checks them, starts the package once here, then hands it to the host, which restores the old

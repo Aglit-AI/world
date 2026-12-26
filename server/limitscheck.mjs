@@ -1,4 +1,4 @@
-// Aglit World server - limitscheck.mjs:  node server/limitscheck.mjs [port]
+// World server - limitscheck.mjs:  node server/limitscheck.mjs [port]
 // No single visitor can use up the server for the others: the Creator link's tab socket, the disk for journeys (one address, one network and many at once), building too far
 // away, slow request bodies, the turns for large files, and addresses inside a Tailscale network. Short runs with the limits
 // turned down, not a load test. It uses [port] (default 8871) and the port after it for two whole hosted servers (the second believes the

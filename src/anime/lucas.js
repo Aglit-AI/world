@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica — anime/lucas.js
+// World — anime/lucas.js
 // Lucas, The Creator: a small, bright boy who makes things out of what people tell him. One build, used wherever he stands (the first
 // quest on Lamp Lane: wardrobe/meet.js, and the player's home: creator/lucas.js), so he always looks the same.
 //

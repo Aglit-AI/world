@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World — net/phrases.js
+// World — net/phrases.js
 // The ready-made phrases strangers in a shared world can say to each other. Only the id travels; every window shows its own words.
 // =============================================================================
 import { PHRASES } from './protocol.js';

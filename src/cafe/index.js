@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: cafe/index.js
+// World: cafe/index.js
 // What changes at Seb's Cafe: steam, the panes of the cake case, chalk on the slates, the chairs one can sit on, ordering at the counter, and the
 // "back soon" sign with the honesty box while nobody stands behind it. The house itself is house.js, its walls plan.js, the food menu.js.
 //   init({ scene }) once · update(dt) every frame, after the townsfolk moved

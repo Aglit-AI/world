@@ -15,7 +15,7 @@ function start(){
   tag('js',new Date());
   tag('config',id,{send_page_view:false,allow_google_signals:false,allow_ad_personalization_signals:false,
     cookie_prefix:'__Host-worldga',cookie_domain:'none',cookie_path:'/',cookie_expires:0,
-    cookie_flags:'Secure;SameSite=Strict',page_location:site+'/',page_title:'Aglitica',page_referrer:''});
+    cookie_flags:'Secure;SameSite=Strict',page_location:site+'/',page_title:'World',page_referrer:''});
   const script=document.createElement('script');
   script.async=true;script.src='https://www.googletagmanager.com/gtag/js?id='+id;
   script.onload=()=>notify('loaded');
@@ -47,7 +47,7 @@ addEventListener('message',e=>{
   if(reports?.page===true&&!pageReported&&enabled('world.sharePageViews.v1')){
     pageReported=true;
     start();
-    tag('event','page_view',{send_to:id,page_location:site+'/',page_title:'Aglitica',page_referrer:''});
+    tag('event','page_view',{send_to:id,page_location:site+'/',page_title:'World',page_referrer:''});
   }
   if(Array.isArray(reports?.faults)&&enabled('world.shareErrors.v2')){
     for(const row of reports.faults.slice(0,8))incident(row);

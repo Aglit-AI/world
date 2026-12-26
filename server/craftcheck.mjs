@@ -1,4 +1,4 @@
-// Aglitica server — craftcheck.mjs:  node server/craftcheck.mjs [port]
+// World server — craftcheck.mjs:  node server/craftcheck.mjs [port]
 // Making, mending and breaking in a shared world (src/craft/referee.js), against a real server. A few seconds.
 import http from 'node:http';
 import { attach } from './index.mjs';

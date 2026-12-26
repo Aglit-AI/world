@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World server — talk.mjs
+// World server — talk.mjs
 // Free words between people in a shared world: who is near enough to hear, what is hidden or refused, and how often one may speak.
 // Nothing here keeps what was said. Text lives only for the moment it is checked and sent on; repeats are caught by a short
 // fingerprint, never by the words. Nothing is written to a file, a log, a metric or a model.

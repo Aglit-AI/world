@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: net/play.js
+// World: net/play.js
 // Smooth playback of what the room sends: how far behind the room's clock to show things, and where something was at that time.
 // Pure arithmetic without the DOM or three.js, so it can be checked outside a browser.
 // =============================================================================

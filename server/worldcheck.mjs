@@ -1,4 +1,4 @@
-// Aglit World server — worldcheck.mjs:  node server/worldcheck.mjs [port]
+// World server — worldcheck.mjs:  node server/worldcheck.mjs [port]
 // Shared worlds by default: plays the matching against a real server with the hosted limits (16 players, 8 per world,
 // 4 connections per address, 3 worlds opened per address). Each scripted player comes from its own made-up address
 // through X-Forwarded-For, the way the hosting gateway reports it. Prints one line per check and exits 1 if anything failed.

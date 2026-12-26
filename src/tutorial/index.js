@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World  tutorial/index.js
+// World  tutorial/index.js
 // First Light, the short playable tutorial (CREATOR.md 6). Loaded by the Own
 // world hub (creator/index.js MORE) with { ctx, home, own, G }. Starts by itself
 // only for a new game, 1.5 s after play begins; old saves never start it. It can

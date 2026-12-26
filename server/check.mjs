@@ -1,4 +1,4 @@
-// Aglit World server — check.mjs:  node server/check.mjs [port]
+// World server — check.mjs:  node server/check.mjs [port]
 // Starts the real server and plays against it with scripted clients (Node's own WebSocket, an independent implementation) and with hand-made
 // bad bytes. Prints one line per check, bandwidth, and exits 1 if anything failed. Takes well under a minute.
 import net from 'node:net';

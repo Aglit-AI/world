@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica — climb/moves.js
+// World — climb/moves.js
 // Getting over things (CLIMB.md): vault, step up, catch an edge, pull up, climb a wall, let go. Pure, so node can play it (climb/check.mjs).
 // createMover(S, ground, say) -> step(dt, i, b): b = { x, y, z, yaw } is moved while a move runs. Returns null when the hero is free, else
 //   { base, anim, speed }   the frame is taken; or   { done: true, base, vx, vy, vz }   the move has just ended there.

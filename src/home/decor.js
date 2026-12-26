@@ -1,6 +1,6 @@
 import { learned, craft, finder, matches } from '../build/recipes.js';
 // =============================================================================
-// Aglit World — home/decor.js
+// World — home/decor.js
 // Furnishings on Lamplea: draws what the plot records, blocks what is solid, lights lamps at dusk, lets the hero sit and lie down,
 // and offers the Furnish tool. Designs of the player's own (numbers from OWN up) are drawn by src/creator/draw.js.
 // =============================================================================

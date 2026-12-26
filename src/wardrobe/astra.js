@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica — wardrobe/astra.js
+// World — wardrobe/astra.js
 // Astra, the wardrobe's model reader, in the browser. Off unless the game server says it is on for this player
 // (GET /wardrobe/astra → { live: true }). Public players and servers without a model route keep the plain reader
 // in words.js. The browser holds no keys or addresses: it only asks its own game server, which checks the answer

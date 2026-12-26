@@ -1,5 +1,5 @@
 #!/bin/bash
-# Aglitica: the steps of the release pipeline (.aglit/pipelines.yaml). Each can also be run by hand:
+# World: the steps of the release pipeline (.aglit/pipelines.yaml). Each can also be run by hand:
 #   bash tools/ship/ship.sh check     [COMMIT]   the commit is on main in our own repository; check its files and play it
 #   bash tools/ship/ship.sh package   [COMMIT]   pack it for Production once and play the package
 #   bash tools/ship/ship.sh candidate [COMMIT]   copy the package to the Production computer, play it there, make it the private candidate

@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: riders/pose.js
+// World: riders/pose.js
 // A person on a bike: hips on the seat, palms on the handles, soles on the pedals, or one foot on the ground while the bike stands.
 // It goes in last, in place of whatever the body was doing (vrmhero.js, h.carryHands), so nothing can pull a hand off the bar.
 //   const r = sitOn(h, bike);  r.set({ foot: 0..1 the left foot stands on the ground, lean: radians of the bike, look: -1..1, effort: 0..1 });  r.off()

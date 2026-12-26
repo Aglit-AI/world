@@ -1,4 +1,4 @@
-// Aglitica: wild animals of shore, river and open sea. A kind brings everything it needs, in the fields of ../kinds.js and ../wild/index.js
+// World: wild animals of shore, river and open sea. A kind brings everything it needs, in the fields of ../kinds.js and ../wild/index.js
 // (fight, model, move, flee.way; what it leaves is in leaves.js), and a few only the water needs:
 //   where         words for the journal: where it lives; view: how much further away it can be seen
 //   anchors()     places to found a herd; spot(x, z, home) whether it may be there (places.js); range: metres a herd spreads

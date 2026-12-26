@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: anime/folk/looks-high.js
+// World: anime/folk/looks-high.js
 // The folk of Cinderscar and Mount Halcyon. How an entry works: folk/looks.js.
 // =============================================================================
 import * as THREE from 'three';

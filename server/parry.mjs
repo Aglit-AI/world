@@ -1,4 +1,4 @@
-// Aglitica server — parry.mjs
+// World server — parry.mjs
 // Parries in a shared world. Whether a press was in time is judged where the blow lands, on the player's own screen, because every
 // screen plays the same blow against its own hero only. The server checks that there was a blow to turn, tells the others, decides
 // when a big foe loses its balance, and makes room for exactly one stronger hit: the last of the answer. Loaded by rooms.mjs.

@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: folk/road.js
+// World: folk/road.js
 // The ruins, the south coast and people who are on their way somewhere. How an entry works: folk/village.js.
 // =============================================================================
 export const ROAD_FOLK = [
@@ -141,7 +141,7 @@ export const ROAD_FOLK = [
     asks: [
       { item: 'frostmint', n: 2, text: 'I am all out of Frostmint, and I have SOLD somebody a frostmint tea. I took money. I am a criminal.', where: 'Up on Halcyon, in the snow. It squeaks at you.', thanks: 'I am an honest man once more! Smell that. It goes right up behind the eyes.', gift: 'fen_lotus_tea' },
       { item: 'sunberry', n: 6, text: 'Dried Sunberries, a pinch of smoke. It is going to be my famous blend. I need six, and also fame.', where: 'Wherever there is a warm hill.', thanks: 'I will name it after you! What is your name in tea? Never mind. "The Visitor".' },
-      { item: 'fen_lotus', n: 1, text: 'One Fen Lotus makes nine cups, and nine people who suddenly remember where they left things.', where: 'Glimmerfen, when it rains.', thanks: 'Oh! OH. I left my other shoe in Dwamptopia!' },
+      { item: 'fen_lotus', n: 1, text: 'One Fen Lotus makes nine cups, and nine people who suddenly remember where they left things.', where: 'Glimmerfen, when it rains.', thanks: 'Oh! OH. I left my other shoe in World!' },
     ],
     shop: { name: 'Jon\'s Coffee Cart', stock: [{ item: 'cafe_coffee', price: 30, stock: 6 }, { item: 'fen_lotus_tea', price: 150, stock: 3 }, { item: 'frostmint', price: 36, stock: 3 }, { item: 'honey_pine_brittle', price: 145, stock: 2 }, { item: 'recipe:fen_lotus_tea', price: 480, stock: 1 }] },
     shopText: 'What are you brewing?',

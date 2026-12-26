@@ -1,4 +1,4 @@
-// Aglitica's native hybrids: every kind is our own design (shape, colours, habits, name). No borrowed creatures.
+// World's native hybrids: every kind is our own design (shape, colours, habits, name). No borrowed creatures.
 // Feet at y = 0, facing +Z. Pivots: headAt / legsAt (hips) / tailAt / wingsAt, in metres. The figures are in folk.js and flock.js.
 //
 // Fields: id, name, biome, small (can be carried), size (whole-animal scale), herd [min,max] adults, herds (groups per region),

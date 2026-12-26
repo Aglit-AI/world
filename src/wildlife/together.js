@@ -1,4 +1,4 @@
-// Aglitica: wildlife/together.js
+// World: wildlife/together.js
 // Frightened, friendly and fighting animals stand in the same place for everybody. Their way comes from the clock (herds.js); how far
 // one has left it is worked out in one player's game, the nearest one's, and told to the others through the server (server/wilds.mjs).
 //   up and down  wmove { l: [[animal, x, z]] }   how far it is from its place, in tenths of a metre

@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica — wardrobe/words.js
+// World — wardrobe/words.js
 // The wardrobe's own plain reading of what a player writes ("a long red coat, silver hair and glasses"): colours, clothes, shapes,
 // small things and a few moods; nothing else is understood or kept. Pure; no network. When a stronger reader is set
 // (G.sys.wardrobe.setReader), its answer has the same form and passes the same check in panel.js.

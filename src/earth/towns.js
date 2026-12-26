@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: earth/towns.js — the settlements and landmarks of the wide lands, all our own and all built in code.
+// World: earth/towns.js — the settlements and landmarks of the wide lands, all our own and all built in code.
 //   Waxwick         houses of honey stone, six sides each, under roofs of poured wax with a wick on top; a candle as tall as a tower
 //   Humming Comb    a crescent of giant six-sided pipes that the wind plays
 //   Drumleaf        round drum houses, each under one enormous leaf that the rain plays

@@ -1,4 +1,4 @@
-// Aglit World server — children.mjs
+// World server — children.mjs
 // What a child of the village may be asked, and what may be said in a child's name. No single list of bad words can do this: so a child only
 // hears messages made wholly of plain words this game knows (another language, a misspelling, spaced or coded letters: in doubt), and none
 // that touch the subjects below or are not a plain question, greeting or remark about the world. Everything else never reaches the model: the child changes the subject with a written line.

@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: folk/camp.js
+// World: folk/camp.js
 // Where the folk outside the village sleep and keep dry: a small tent with an awning, a stool and a cold or burning fire. One set of
 // shapes for everybody, in the person's own cloth. p.camp = { x, z, yaw, cloth, stripe, fire }: the opening looks along yaw; `home` in
 // the person's plan should be just inside it. Built when the player comes near, two draws and an outline each.

@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: riders/index.js
+// World: riders/index.js
 // Ash and Cindy on their bikes (folk/riders.js says who they are, ways.js where they go, loop.js when). folk/index.js calls move() for them.
 //
 // The place comes from the clock, so everybody sees the same. Whoever stops one makes that rider late: the others are told by one short

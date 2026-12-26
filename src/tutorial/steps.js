@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World  tutorial/steps.js
+// World  tutorial/steps.js
 // The lessons of the First Light tutorial (CREATOR.md 6), in order. Plain data
 // plus small test functions; no DOM and no three.js. Each step:
 //   id, title, text(d), hint(d), good(d), when(env) -> bool (dropped before the

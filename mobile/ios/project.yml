@@ -1,6 +1,6 @@
 # XcodeGen description of the iOS shell. Generate the Xcode project with:  xcodegen generate
-# The generated Aglitica.xcodeproj is not kept in Git.
-name: Aglitica
+# The generated World.xcodeproj is not kept in Git.
+name: World
 options:
   deploymentTarget:
     iOS: "16.0"
@@ -9,7 +9,7 @@ configFiles:
   Debug: Config/Shared.xcconfig
   Release: Config/Shared.xcconfig
 targets:
-  Aglitica:
+  World:
     type: application
     platform: iOS
     sources:
@@ -19,7 +19,7 @@ targets:
         INFOPLIST_FILE: Aglitica/Info.plist
         GENERATE_INFOPLIST_FILE: NO
         PRODUCT_BUNDLE_IDENTIFIER: ai.aglit.aglitica
-        PRODUCT_NAME: Aglitica
+        PRODUCT_NAME: World
         MARKETING_VERSION: "0.1"
         CURRENT_PROJECT_VERSION: "1"
         TARGETED_DEVICE_FAMILY: "1,2"

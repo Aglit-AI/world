@@ -1,4 +1,4 @@
-// Aglitica server: tagscheck.mjs. Everybody who writes names over heads does it on the same page, without getting in each other's way:
+// World server: tagscheck.mjs. Everybody who writes names over heads does it on the same page, without getting in each other's way:
 // the villagers (ui.js), the dog and the cat (strays/tag.js), named animals (wildlife/sign.js) and slimes (kevins/tags.js). Needs no browser.
 //   node server/tagscheck.mjs
 import { readFileSync } from 'node:fs';

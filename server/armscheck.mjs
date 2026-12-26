@@ -1,4 +1,4 @@
-// Aglitica server — armscheck.mjs:  node server/armscheck.mjs [port]
+// World server — armscheck.mjs:  node server/armscheck.mjs [port]
 // Any hero with any weapon, against a real server: what the others are told, and that reach, combo length and damage follow the weapon
 // in hand. Two scripted players and a practice foe. A few seconds.
 import http from 'node:http';

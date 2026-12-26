@@ -1,4 +1,4 @@
-# Run Dwamptopia on iPhone or iPad
+# Run World on iPhone or iPad
 
 Use Xcode with an iOS device SDK and XcodeGen. The minimum OS is iOS 16.
 
@@ -6,7 +6,7 @@ From `mobile/ios`, generate the local project and build the unsigned app.
 
 ```sh
 xcodegen generate
-xcodebuild -project Aglitica.xcodeproj -scheme Aglitica -configuration Release   -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
+xcodebuild -project World.xcodeproj -scheme World -configuration Release   -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
 ```
 
 The supplied settings open https://world.aglit.ai/ without any local configuration. Keep optional overrides and signing data out of Git.

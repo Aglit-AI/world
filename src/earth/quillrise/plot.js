@@ -1,6 +1,6 @@
 import { HALLS } from './halls.js';
 // =============================================================================
-// Aglitica: earth/quillrise/plot.js — how Quillrise joins the wide world (WORLD.md, "Plots"). Pure: the server reads it too.
+// World: earth/quillrise/plot.js — how Quillrise joins the wide world (WORLD.md, "Plots"). Pure: the server reads it too.
 // It lies in the world only once QUILLRISE stands in LIST in src/earth/plots.js.
 // =============================================================================
 import { ORIGIN, SIZE, SPOTS, ROADS, rise, unbend } from './land.js';

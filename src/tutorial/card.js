@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World  tutorial/card.js
+// World  tutorial/card.js
 // The lesson card (#lesson): a dark square panel under the top-left HUD. Step
 // bars, title, text, a hint after a while, buttons and two quiet links. It is a
 // status region that never takes focus. The DOM is touched only when the model

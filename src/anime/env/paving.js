@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica — anime/env/paving.js
+// World — anime/env/paving.js
 // Flagstone lanes for the village, laid over the painted ground as one mesh. Whole stones go missing towards the edges, so a lane frays into
 // earth and grass. Takes the sun, the shadows, the contact shade and the lamplight pools of the ground under it.
 // =============================================================================

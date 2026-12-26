@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World — visit/index.js
+// World — visit/index.js
 // Guests at home (HOME.md, Guests): the Invite button at your house and in the list of players, the window with nearby players,
 // names, your code and the townsfolk, the invitation others accept, and standing together in one house. The server passes on who may
 // come in and checks every house record (server/visits.mjs). An extra: if this file fails to load, home is as before.

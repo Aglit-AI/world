@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World — home/townsfolk.js
+// World — home/townsfolk.js
 // People of the island who can be asked to visit your home or to move in (HOME.md, Guests). They are nobody's quest and keep no
 // shop, so asking them away empties no post in the village. Who is asked is kept in G.world.homefolk: { id: 'visit' | 'live' }.
 // home/life.js walks them about; the list to choose from is in src/visit/.

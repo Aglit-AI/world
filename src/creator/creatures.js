@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World — creator/creatures.js
+// World — creator/creatures.js
 // The company of the own world. The record (homemade.creatures) is the truth; figures are made from it while the hero is on the lot, two a frame, and
 // repaired once a second. Calm ones never fight. Sparring ones fight only when struck, get up again after six seconds, and never fell anyone.
 // =============================================================================

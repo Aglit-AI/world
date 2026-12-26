@@ -1,4 +1,4 @@
-// Aglitica server - woodcheck.mjs. Pretend players fell the island's real trees; no socket and no browser. The bare rules: node src/wood/check.mjs
+// World server - woodcheck.mjs. Pretend players fell the island's real trees; no socket and no browser. The bare rules: node src/wood/check.mjs
 // Run: node server/woodcheck.mjs
 import { buildTerrain, heightAt } from '../src/core.js';
 import { TREES as TOWN } from '../src/lanternrest.js';

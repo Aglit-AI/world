@@ -1,6 +1,6 @@
 import { HALLS } from './halls.js';
 // =============================================================================
-// Aglitica: earth/quillrise/trees.js — what grows on Quillrise: wooded hills in the east, an avenue on the middle axis, loose trees on the
+// World: earth/quillrise/trees.js — what grows on Quillrise: wooded hills in the east, an avenue on the middle axis, loose trees on the
 // slope, and the giants of Twinwater Grove. Where they stand comes from fixed numbers, so everybody meets the same trees.
 //   plant(add)   generator: works a strip at a time; add(solid) gets every trunk. Afterwards draw(scene group) and update(camera) show them
 // =============================================================================

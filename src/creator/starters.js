@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World — creator/starters.js
+// World — creator/starters.js
 // Things anybody can bring from the first minute, written in exactly the format an assistant uses (MCP.md 9.1). Bringing one first adds it to the
 // player's own designs, so it can be kept, copied, replaced and shared like any other. Pure data: no three.js, no DOM, no G.
 // =============================================================================

@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: pet/wear.js
+// World: pet/wear.js
 // The hats and the things around the neck, all built from code. Measures are the slime's own: its body is 0.94 wide and 0.64 high, the
 // face looks along +z. A hat and a neck piece are merged into one shape with vertex colours, so everything worn costs one draw and its ink line.
 // =============================================================================

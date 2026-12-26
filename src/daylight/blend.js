@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: daylight/blend.js
+// World: daylight/blend.js
 // Weather as amounts instead of a name. Between two weathers the sky moves in stages: clouds gather, then the wind rises and the light
 // dims, then the first drops fall. On the way out the rain thins first and the clouds part last.
 // Pure: the server uses TURN and STRETCH, the check runs it in Node.

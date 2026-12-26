@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica - arms.js
+// World - arms.js
 // Which weapon a hero fights with, and what that weapon makes their attacks. The one place that answers it, for game and server.
 //
 //   weaponTypeOf(heroId)          type of the equipped weapon ('sword', 'bow', 'focus', 'glaive'), or the hero's own type

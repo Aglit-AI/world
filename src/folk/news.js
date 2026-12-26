@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: folk/news.js
+// World: folk/news.js
 // News that is true today: which great beasts are awake, where the player has not been, which camps still stand. Each person only talks
 // about the parts of the island they would hear about (p.hears: biome ids), in their own words where they have some (p.news).
 // =============================================================================

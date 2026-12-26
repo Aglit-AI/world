@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: earth/quillrise/plaza.js — Sproul Plaza: a round floor of old flags with three brass horns that listen to each other, a long hall whose
+// World: earth/quillrise/plaza.js — Sproul Plaza: a round floor of old flags with three brass horns that listen to each other, a long hall whose
 // lost end is a pergola, a row of workshops under cloth, a low house with a tree through its roof, and Sather Gate. Walls: blocks.js.
 // =============================================================================
 import { satherGate } from './berkeley.js';

@@ -1,4 +1,4 @@
-// Aglit World server — link/index.mjs
+// World server — link/index.mjs
 // The Creator without an account (LINK.md). A player's own AI app speaks MCP over HTTP to a private address; this relays each
 // call over the WebSocket of the one game tab that made the address, and returns the tab's answer. No world is kept here and
 // nothing is written to disk: a link is a hash in memory that dies on Disconnect, on a new link, on restart, or 30 minutes
@@ -28,7 +28,7 @@ export const LIMITS = {
 };
 const LOOPBACK = ['localhost', '127.0.0.1', '[::1]'];
 const HEAD = { 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff' };
-const INSTRUCTIONS = 'You are editing one player\'s own lot in Dwamptopia. Call get_world first. Coordinates are metres: x 0..60, z 0..72. ' +
+const INSTRUCTIONS = 'You are editing one player\'s own lot in World. Call get_world first. Coordinates are metres: x 0..60, z 0..72. ' +
   'Every change is one undo step the player can see and take back. Keep labels short.';
 const hash = (s) => createHash('sha256').update(s).digest();
 const KEY = /^[A-Za-z0-9_-]{43}$/;
@@ -272,7 +272,7 @@ export function attach(server, { origin = null, hosts = [], ipOf = null, log = n
       if (typeof id !== 'string' && typeof id !== 'number') return rpcError(res, 400, null, -32600, 'Invalid id.');
       counts.calls++;
       const ok = (result) => send(res, 200, { jsonrpc: '2.0', id, result });
-      const info = { name: NAME, title: 'Dwamptopia · The Creator', version: VERSION };
+      const info = { name: NAME, title: 'World · The Creator', version: VERSION };
       const caps = { tools: { listChanged: false } };
       if (method === 'initialize') {
         const want = params.protocolVersion;

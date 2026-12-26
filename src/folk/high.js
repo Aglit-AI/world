@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: folk/high.js
+// World: folk/high.js
 // Cinderscar and Mount Halcyon. How an entry works: folk/village.js.
 // =============================================================================
 export const HIGH_FOLK = [
@@ -139,7 +139,7 @@ export const HIGH_FOLK = [
     evening: 'At dusk the whole valley rings, if you let it. One dwamp after another. I think they are dwamps.',
     weather: { snow: 'Snow is the best thing that ever happened to sound.', storm: 'Thunder is a bell with no maker. It makes me jealous.', clear: 'On a day like this I can hear the mill.', mist: 'Everything is close today. Even what is not.' },
     barks: ['Flat. By a hair.', 'Mmmmm. No.', 'Sh.', '... and there it goes.'],
-    doing: { work: ['A little off the lip. A breath. No more.'], watch: ['Listen to that. Somebody is laughing in Dwamptopia.'], eat: ['I chew quietly.'] },
+    doing: { work: ['A little off the lip. A breath. No more.'], watch: ['Listen to that. Somebody is laughing in World.'], eat: ['I chew quietly.'] },
     gear: { any: 'Strike it once, not hard. ... Ah. A cracked D. But honest.', fine: 'Oh. That one was made by someone who sang while they worked.', focus: 'It hums, even when you do not. Did you know that?' },
     hears: ['peak', 'highlands'],
     gossip: ['There is a bell walking about on this island. I do not say that as a figure of speech. It is badly out of tune, and it is angry.', 'The five pillars by the shrine are a scale with one note missing. I believe you are meant to be the missing one.', 'I heard a crack from the Hollow Crown last night. Like ice. But it is not cold there.'],

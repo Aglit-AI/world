@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World - anime/line/line.js
+// World - anime/line/line.js
 // The line in which bodies are made. Two at a time while the title is up, then one (two made the picture stutter and gained little); whoever matters most goes next, asked again each time a place is free. A job only gets
 // a place once its files are here, so a slow download holds up nobody. One that hangs gives its place away and is tried again.
 //   ask({ key, files, order(), work(late), done(), failed(err) })     order() -> number, small first; null = nobody needs it now

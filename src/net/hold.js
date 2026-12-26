@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: net/hold.js
+// World: net/hold.js
 // Loading after a reload can take longer than the server holds a seat.
 // Keep the seat until gameplay starts, then release this temporary socket
 // even when the player chooses another map or channel.

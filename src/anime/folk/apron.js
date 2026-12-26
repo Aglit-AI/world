@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: anime/folk/apron.js
+// World: anime/folk/apron.js
 // An apron somebody wears only at work. It is sewn on like all other clothes, but painted on a patch of its own; the finished body then has
 // two lists of triangles, with that patch and without it, and dress() chooses. No second body and no extra draw call.
 // =============================================================================

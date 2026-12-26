@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica — anime/hold/arm.js
+// World — anime/hold/arm.js
 // Two-bone arms that end exactly where a hand has to be, with an elbow that points somewhere sensible, a forearm that turns with the
 // hand, and a wrist that stops where a wrist stops. Works on a pose of vrmhero.js: p.q (local turns), sk.wq / sk.wp (body space).
 // Nothing here allocates.

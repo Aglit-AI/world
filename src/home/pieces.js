@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World — home/pieces.js
+// World — home/pieces.js
 // The shapes of the furnishings in catalog.js: small models made of a few painted solids, mixed with pieces of the packed kit.
 // build(entry, tint) returns a group with one mesh per material (its foot at y = 0, its front towards +z) and is kept, so ten chairs cost one model.
 // =============================================================================

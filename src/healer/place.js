@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: healer/place.js
+// World: healer/place.js
 // Jichen's place on the grass: a bench, a kettle over embers, a rack of drying herbs, a mint pot. One mesh, one outline, made in code.
 // =============================================================================
 import * as THREE from 'three';

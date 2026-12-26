@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica — lanternrest.js
+// World — lanternrest.js
 // Everything that stands in Dwampville besides its buildings: walls, trees, washing, wood piles. Plain data, no three.js.
 // The buildings, lanes and the places people use are VILLAGE in data.js; world.js (buildVillage) builds both.
 // x is east, z is south. yaw 0 faces south. A spot written ['house_a', lx, lz] is measured from that building: lx along its front, lz out of it.

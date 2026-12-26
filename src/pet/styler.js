@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: pet/styler.js
+// World: pet/styler.js
 // Where a player changes their slime: the real one, standing in the world, with a panel beside it. Every change shows at once; closing
 // keeps it, "Undo" goes back to the look the page was opened with. Mouse and touch: drag to turn, tap to stroke. Keys: arrows or WASD
 // move, Q and E turn, Esc closes. Pad: stick or cross moves, A picks, LB and RB change the page, right stick turns, B closes.

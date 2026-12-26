@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica — play/games.js
+// World — play/games.js
 // The party games friends play in the shared world (src/play/PLAY.md): where each one is, its course and its rules' numbers.
 // Plain data and small helpers only: the server's referee (referee.js) imports this file, so no three.js and no page here.
 // =============================================================================

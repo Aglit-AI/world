@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica — anime/look/faces.js
+// World — anime/look/faces.js
 // What every anime face shares, heroes and villagers alike. Runs once per body, in the T-pose, before the body is baked or shown.
 //   calmFace(sk, ctx, W, H, { soft })   paints the skin: takes away the base's frown crease, tired red eye rims and hard mouth corners,
 //                                       then lays the shadow of this person's own fringe on the forehead. soft 0..1: how much goes.

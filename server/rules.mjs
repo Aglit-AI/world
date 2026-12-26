@@ -1,4 +1,4 @@
-// Aglit World server — rules.mjs
+// World server — rules.mjs
 // Every limit the server enforces, worked out from the game's own data.js and core.js at start-up, so a balance change
 // there needs no change here. Nothing in this file is a copied number from the game.
 import * as data from '../src/data.js';

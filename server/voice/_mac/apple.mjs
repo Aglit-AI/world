@@ -1,4 +1,4 @@
-// Aglit World server — apple.mjs
+// World server — apple.mjs
 // Where live replies come from. An engine is { status() -> { live, why }, warm(), say(job, { signal, onText, onWhy }) -> Promise<end>, close() }:
 //   job = { system, turns: [[said, answered]], text, max }, onText(everything so far), end = 'ok' | 'refused' | 'busy' | 'error' | 'cancelled'; onWhy(reason) comes before an error.
 //   apple()   Apple's on-device model on this Mac, through helper.swift (built once into a cache folder outside the game)

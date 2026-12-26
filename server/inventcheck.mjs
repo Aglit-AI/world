@@ -1,4 +1,4 @@
-// Aglitica server — inventcheck.mjs. Pretend players build, drive and quarrel over inventions; no socket and no browser.
+// World server — inventcheck.mjs. Pretend players build, drive and quarrel over inventions; no socket and no browser.
 // Run: node server/inventcheck.mjs
 import { heightAt } from '../src/core.js';
 import { addInvent, inventTick, inventUnseat, inventWelcome } from '../src/invent/referee.js';

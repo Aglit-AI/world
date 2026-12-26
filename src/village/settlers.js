@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World: village/settlers.js
+// World: village/settlers.js
 // The people who move into player villages, and the pedlar. Their clothes are cut by anime/villagers.js like everybody else's; more(K) adds what makes
 // the outline (anime/folk/parts.js). Each has a trade a new village needs. All our own (skills/character-design).
 // =============================================================================

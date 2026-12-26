@@ -1,4 +1,4 @@
-// Aglit World server - fitcheck.mjs:  node server/fitcheck.mjs
+// World server - fitcheck.mjs:  node server/fitcheck.mjs
 // Gear at the door and what others see on a player: the strongest weapons and forged ones get in with the strength their materials
 // give and no more, and looks, weapon pictures and floats are cleaned. No sockets: takes about a second.
 import { prepare, readProfile } from './rules.mjs';

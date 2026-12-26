@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: anime/folk/looks-chapel.js
+// World: anime/folk/looks-chapel.js
 // Matt Ryan of the Church of the Kept Light (chapel/matt.js). How an entry works: folk/looks.js. An invented person, drawn from his work:
 //   Who       46, unhurried, a good listener; gentle in everything except with a bell rope
 //   Outline   a bell with a head: a long robe that widens to the floor, a short round cape over it like the bell's shoulder

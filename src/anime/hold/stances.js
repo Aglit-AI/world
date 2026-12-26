@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica — anime/hold/stances.js
+// World — anime/hold/stances.js
 // How each kind of weapon is carried, as plain data. Our own poses; no clip is involved.
 //
 // Every place is seen from the shoulder of the hand that carries the weapon: [away from the body, up, forward] in arm lengths.

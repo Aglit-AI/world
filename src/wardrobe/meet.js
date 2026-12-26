@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World — wardrobe/meet.js (team Start / Wardrobe)
+// World — wardrobe/meet.js (team Start / Wardrobe)
 // The first quest, "Meet the Creator", before "A Lantern for the Road". Lucas stands on Lamp Lane a few steps from where
 // a new journey begins, greets the player by name, gives enough Starseeds for one look, offers the wardrobe and sends them
 // on to Elder Apu. Everything is added here at load, so data.js and quests.js stay as they are:

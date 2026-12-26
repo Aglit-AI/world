@@ -1,4 +1,4 @@
-# Aglit World co-op protocol (version 2)
+# World co-op protocol (version 2)
 
 Wire format shared by `src/net/protocol.js` (constants, id tables, binary codecs; imported by both sides) and `server/`.
 All limits come from the game's own `data.js` / `core.js` through `server/rules.mjs`.

@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: riders/bike.js
+// World: riders/bike.js
 // The bikes of the island: one bent ash beam from the back wheel over to the front, wooden rims on brass spokes, a belt instead of a
 // chain, a lantern on a swan neck, a willow basket and a bell. Our own design. Only the body: who rides it, and where, is elsewhere.
 //

@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World  creator/ask.js
+// World  creator/ask.js
 // The Creator's panel, opened by asking Lucas or by the "The Creator" button on the
 // own-world bar. Three pages: Now (the plain state of the assistant link), Changes
 // (what an assistant changed since the game started, with Undo), Wardrobe.

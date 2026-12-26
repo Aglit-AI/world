@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World — home/rules.js
+// World — home/rules.js
 // Geometry and rules shared by the plot, the furnishing tools and the drawing: where the walls and doors of a house are,
 // what may stand where, and what a small thing stands on. Pure: no three.js, no DOM, no G. Lot metres throughout.
 // =============================================================================

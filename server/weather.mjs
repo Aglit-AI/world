@@ -5,7 +5,7 @@ let windowStart = 0, starts = 0, cooling = 0;
 const hour = 3600000;
 
 async function refresh(key, cell, now) {
-  const headers = { 'User-Agent': 'Aglitica/1.0 world.aglit.ai https://github.com/Aglit-AI/world' };
+  const headers = { 'User-Agent': 'World/1.0 world.aglit.ai https://github.com/Aglit-AI/world' };
   if (cell.modified) headers['If-Modified-Since'] = cell.modified;
   try {
     const r = await fetch('https://api.met.no/weatherapi/locationforecast/2.0/compact?' + key,

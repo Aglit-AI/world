@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World — net/heroes.js
+// World — net/heroes.js
 // The other players: where they are (played back a moment late, so it is smooth), what their hero does, and the show of their attacks.
 // Nothing here can hurt anybody: damage arrives through net/mobs.js.
 // =============================================================================

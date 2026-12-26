@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: riders/ways.js
+// World: riders/ways.js
 // The rounds of the two riders over the lanes and trails (VILLAGE.lanes, world.js ROADS), and where their bikes stand at night.
 // An entry with a third number is a stop of that many seconds; the fifth says what they do there: ring, post, mend, rest.
 // =============================================================================

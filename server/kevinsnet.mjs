@@ -1,4 +1,4 @@
-// Aglitica server: kevinsnet.mjs. The slime factory through a real server and real connections. The rules alone: kevinscheck.mjs.
+// World server: kevinsnet.mjs. The slime factory through a real server and real connections. The rules alone: kevinscheck.mjs.
 //   node server/kevinsnet.mjs [port]
 import http from 'node:http';
 import { HEROES } from '../src/data.js';

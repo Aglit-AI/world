@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World — home/warmth.js
+// World — home/warmth.js
 // Lamplight on the furniture of a house. Kit pieces share one material with the garden, so what stands in house i gets
 // its own copy here, with its own glow; house.js turns that glow up with the room's lamps.
 // =============================================================================

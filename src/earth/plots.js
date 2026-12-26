@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: earth/plots.js — whole lands that another folder shapes and brings along: a box of the map with its own ground, shore, gate and
+// World: earth/plots.js — whole lands that another folder shapes and brings along: a box of the map with its own ground, shore, gate and
 // places. Browser and server read this, so it is plain data and pure functions. How to make one: WORLD.md, "Plots".
 // =============================================================================
 // The central courts and approaches are flat so the shared solver, boss fights

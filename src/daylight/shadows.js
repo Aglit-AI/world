@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: daylight/shadows.js
+// World: daylight/shadows.js
 // The sun's and moon's shadow map, drawn in two layers. Scenery that stands still (ShadowMesh, ShadowInstances) is drawn into a kept map,
 // again only when the light has turned or the view has moved a little. Everything that moves is drawn over a copy of it in every picture,
 // so a figure and its shadow are always in step, on a slow computer too.

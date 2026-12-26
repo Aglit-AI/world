@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: anime/folk/parts.js
+// World: anime/folk/parts.js
 // Hair, hats and things people carry, for the townsfolk of anime/folk/looks.js. villagers.js cuts the clothes; a look's `more(kit)` adds
 // these on top before the body is finished. Everything is measured from the person's own head and body (villagers.js marks, headMarks).
 //

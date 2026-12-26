@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: earth/gates.js — the Threadgates: a bent wooden needle's eye with coloured thread strung across it, one on the square in
+// World: earth/gates.js — the Threadgates: a bent wooden needle's eye with coloured thread strung across it, one on the square in
 // Dwampville and one in every open town over the sea. The menders who stitched the Mend walked to work through them. Using one opens
 // the map of the whole world with its Travel buttons; the journey itself is move/teleport.js, and the server checks it like any other.
 //   GATES  where they stand (also for map.js)     init(ctx, openWorld)     update(dt, p, night)

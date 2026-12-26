@@ -1,4 +1,4 @@
-// Aglitica server: strays.mjs. Kaya the dog and Toro the cat in a shared world: what they do next, whom Kaya follows, who may stroke them.
+// World server: strays.mjs. Kaya the dog and Toro the cat in a shared world: what they do next, whom Kaya follows, who may stroke them.
 // The rules and the words are in src/strays/rules.js; this gives them the room. Loaded by rooms.mjs.
 import { randomInt } from 'node:crypto';
 import { VILLAGE, WEATHER } from '../src/data.js';

@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World — link/index.js
+// World — link/index.js
 // The Creator without an account (LINK.md): the open game tab carries out the tools of tools.js on the player's own world, through
 // the checked door of creator/index.js (run, undo) and the slime's own setLook. Calls come over the private link (the game server
 // relays them over /link/tab) or from the browser itself (WebMCP, when the browser has it). Only the player's click opens either.

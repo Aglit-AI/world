@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica — anime/env/lanternlife.js
+// World — anime/env/lanternlife.js
 // The things of daily life in Dwampville: dry-stone walls, washing, wood piles, the open house of the Skyloom, hanging signs.
 // village.js hands over its small builders; every kind returns its lights like the kinds there.
 // =============================================================================

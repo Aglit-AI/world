@@ -1,4 +1,4 @@
-// Aglit World server — design/door.mjs
+// World server — design/door.mjs
 // Lucas' designer as the page sees it. OFF unless AGLIT_DESIGN=team and the address and token of a designer are given (fromEnv). This server
 // never holds a credential of the model: it only knows the one address and token of design/_mac/service.mjs.
 //   GET  /design/status            { live, why }

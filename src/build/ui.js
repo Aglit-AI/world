@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World — build/ui.js
+// World — build/ui.js
 // The labelled buttons beside the map and the hints that are shown once: shared by shaping the land (build/) and inviting guests
 // (visit/). Buttons sit in the top row of the normal screen, so they work with mouse, keyboard and touch and hide with it.
 // =============================================================================

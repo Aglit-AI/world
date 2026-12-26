@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: raise/look.js
+// World: raise/look.js
 // How the pieces look: timber frames with brass joints, coloured cloth and small paper lamps, modelled here from painted solids.
 // Every kind is made once and drawn with instances; only pieces that rise, shake or fall are touched again (RAISE.md).
 // =============================================================================

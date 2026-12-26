@@ -1,4 +1,4 @@
-// Aglitica: what the animals of shore, river and sea leave behind. Rows as in ../materials.js, which joins them to its own. Pure data, no imports.
+// World: what the animals of shore, river and sea leave behind. Rows as in ../materials.js, which joins them to its own. Pure data, no imports.
 export const SEA_LEAVES = {
   skitterbun: {
     drop: { id: 'bun_crumb', name: 'Bun Crumb', icon: 'shell', desc: 'A flake of toasted shell. It smells of bread, and it is not bread. People keep checking.',

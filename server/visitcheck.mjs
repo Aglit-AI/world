@@ -1,4 +1,4 @@
-// Aglit World server — visitcheck.mjs:  node server/visitcheck.mjs [port]
+// World server — visitcheck.mjs:  node server/visitcheck.mjs [port]
 // Guests at home (visits.mjs): eight scripted players in one world, invitations nearby, by name and by code, seven guests in one house,
 // bad records and strangers' tricks. Measures what a full house costs. Prints one line per check and exits 1 if anything failed.
 import http from 'node:http';

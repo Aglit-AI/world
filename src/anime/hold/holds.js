@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica — anime/hold/holds.js
+// World — anime/hold/holds.js
 // Named holds as plain data: what each finger does, how the thing lies in the palm, how far the wrist may go. HOLD.md explains it.
 // Everything is written for a hand seen from its own side, so one entry serves left and right.
 //

@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: raise/index.js
+// World: raise/index.js
 // Quick building (RAISE.md): one key, four pieces, a see-through preview that snaps ahead of the hero. Alone and at home a referee here
 // answers; in a shared world the same words go to the server (server/raise.mjs). A piece one puts up stands at once and is taken back
 // if the referee says no, so that one can run up one's own ramps on a slow line.

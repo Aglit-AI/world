@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: healer/look.js
+// World: healer/look.js
 // Jichen's body and clothes, cut by anime/villagers.js with the pieces of anime/folk/parts.js.
 // Outline: a big round drying tray on the back, a moon behind the shoulders with bundles of herbs hanging from its rim.
 // Colours: ink green, turmeric, a little coral. Hair: black, chin-long, tucked back, one broad white lock. Sign: a pulse (a line with one beat).

@@ -1,4 +1,4 @@
-// Aglitica — anime/env/smoke.js: chimney smoke, soft flat puffs that lean with the wind. One draw for the whole village.
+// World — anime/env/smoke.js: chimney smoke, soft flat puffs that lean with the wind. One draw for the whole village.
 import * as THREE from 'three';
 
 const PER = 7, LIFE = 6.5, geo = new THREE.IcosahedronGeometry(1, 1), M = new THREE.Matrix4(), day = new THREE.Color('#f6f1f4'), dark = new THREE.Color('#5b6494'), c = new THREE.Color();

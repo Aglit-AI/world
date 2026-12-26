@@ -10,7 +10,7 @@ export const RACHEL = {
     extras: [], weapon: null },
   talk: [{ when: null, dialogue: 'rachel_idle' }],
   services: [],
-  persona: { home: 'in a rented room in Dwamptopia', pet: '', family: '' },
+  persona: { home: 'in a rented room in World', pet: '', family: '' },
   barks: [RACHEL_LINE],
 };
 export const RACHEL_TALK = {

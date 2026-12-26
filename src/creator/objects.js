@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World — creator/objects.js
+// World — creator/objects.js
 // Own designs as data (MCP.md 9.1): simple shapes, palette colours, listed behaviours. Checks, counts and expands; draw.js draws.
 // Pure: no three.js, no DOM, no G. The server and the test driver use the same file. Nothing here ever runs what a design contains.
 // =============================================================================

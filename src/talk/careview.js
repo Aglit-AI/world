@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World — talk/careview.js
+// World — talk/careview.js
 // The window for care.js: a calm, plain page over everything, without a character, a quest, a joke or a sound. It stays until the player closes it.
 // =============================================================================
 import { G } from '../core.js';

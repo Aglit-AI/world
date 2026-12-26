@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World — net/mobs.js
+// World — net/mobs.js
 // Monsters a room shares. The server owns which exist, their HP and their end. One client moves each group ("mine"); on the other
 // screens they are played back a moment late. Attacks run on every screen, each against that screen's own hero only.
 // =============================================================================

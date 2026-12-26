@@ -1,4 +1,4 @@
-# Shipping Dwamptopia
+# Shipping World
 
 The **World** pipeline tracks `Aglit-AI/world` on `main`. Merges prepare a private candidate at lower CPU priority.
 Public requires manual approval for each revision. An explicit controller hold still stops progression.
@@ -116,7 +116,7 @@ bash tools/ship/ship.sh status             # what Production is serving
 
 ## Optional error reports
 
-Settings offers separate switches for error reports and city counts. Both start off. Reports are limited to the public game origin. In the Aglitica GA4 property, use an Exploration with Event name and Event count. For breakdowns, register these event-scoped custom dimensions before collecting reports.
+Settings offers separate switches for error reports and city counts. Both start off. Reports are limited to the public game origin. In the World GA4 property, use an Exploration with Event name and Event count. For breakdowns, register these event-scoped custom dimensions before collecting reports.
 
 | Event parameter | Meaning |
 | --- | --- |

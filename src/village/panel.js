@@ -57,7 +57,7 @@ function draw() {
 }
 function drawAll() {
   const l = api.all(), why = api.closed(), own = l.find((v) => v.me); head.textContent = 'Villages'; sub.textContent = why || (l.length ? l.length + (l.length > 1 ? ' villages' : ' village') + ' in this world' : 'Nobody has founded one yet.'); if (why) return;
-  if (!own && mayBuild()) { const s = el('section'), t = el('div', 'top'), a = el('span'); a.append(el('b', '', 'Found a village')); a.append(el('p', '', 'A banner takes ' + words(FOUND) + '.')); t.append(a, off(button('Choose a place', () => api.found(), { cls: 'gold' }), !api.canFound())); s.append(t, el('p', '', 'Any free land, away from Dwamptopia, monster camps and other villages.')); body.append(s); }
+  if (!own && mayBuild()) { const s = el('section'), t = el('div', 'top'), a = el('span'); a.append(el('b', '', 'Found a village')); a.append(el('p', '', 'A banner takes ' + words(FOUND) + '.')); t.append(a, off(button('Choose a place', () => api.found(), { cls: 'gold' }), !api.canFound())); s.append(t, el('p', '', 'Any free land, away from World, monster camps and other villages.')); body.append(s); }
   const p = G.player.pos; for (const v of l.map((q) => [Math.hypot(q.x - p.x, q.z - p.z), q]).sort((a, b) => (b[1].me - a[1].me) || a[0] - b[0]).map((q) => q[1])) { const s = el('section'), t = el('div', 'top'), a = el('span'); a.append(el('b', '', v.n), el('p', '', (v.me ? 'Yours' : v.by ? 'Founded by ' + v.by : 'Open to everyone') + ' · ' + done(v).length + ' of ' + TOTAL + ' finished')); t.append(a, button('Look', () => open(v.i)), button('Go', () => api.visit(v))); s.append(t); body.append(s); }
 }
 function drawOne(v) {

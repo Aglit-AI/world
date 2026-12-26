@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: carshiv/look.js
+// World: carshiv/look.js
 // Carshiv, who runs. Their clothes are cut by villagers.js like everybody's; the sash, the knots and the hair are their own.
 //   who       36, long legs, always on the way; certain of being late, and cannot remember for what
 //   outline   two long tails of a sash that fly behind them like the tail of a kite, each with fat knots, and a tuft of hair blown back

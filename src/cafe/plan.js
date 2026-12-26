@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: cafe/plan.js
+// World: cafe/plan.js
 // Seb's Cafe on the lane to the observatory in Dwampville: where it stands, how large it is and what blocks the way. Pure numbers (no
 // three.js, no DOM): world.js, the server's climb/referee.js and whoever works there read this one file (CAFE.md).
 // Measures are in the cafe's own frame: +z out of its open front, +x to the right of somebody who stands on the lane and looks in.

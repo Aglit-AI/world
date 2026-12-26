@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: earth/window.js — the ground of the wide world near the player: one square of 6 x 6 chunks that moves along.
+// World: earth/window.js — the ground of the wide world near the player: one square of 6 x 6 chunks that moves along.
 // Heights come from earth/shape.js; colours are painted on the GPU into three textures with the names look/cohesion.js knows, so the
 // game's own terrain, grass and water materials work here as on the first island. The size never changes, so neither does the memory.
 // =============================================================================

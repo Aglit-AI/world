@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="64" height="64">
+  <defs>
+    <clipPath id="tile"><rect width="1024" height="1024" rx="224"/></clipPath>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#0b0647"/>
+      <stop offset="1" stop-color="#01010a"/>
+    </linearGradient>
+    <linearGradient id="floor" x2="0" y2="1">
+      <stop stop-color="#fff" stop-opacity="0"/>
+      <stop offset="1" stop-color="#fff" stop-opacity=".8"/>
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#tile)">
+    <rect width="1024" height="1024" fill="url(#sky)"/>
+    <path fill="none" stroke="url(#floor)" stroke-width="7" d="M512 704L-980 1024M512 704L-510 1024M512 704L-130 1024M512 704L180 1024M512 704L405 1024M512 704L619 1024M512 704L844 1024M512 704L1154 1024M512 704L1534 1024M512 704L2004 1024M0 742H1024M0 771H1024M0 817H1024M0 889H1024M0 994H1024"/>
+    <g fill="#ffda27">
+      <path d="M701 103L722 187L806 208L722 229L701 313L680 229L596 208L680 187Z"/>
+      <path d="M663 368C1020 249 1004 459 591 672C182 883 -49 795 292 536C26 792 229 816 578 638C897 477 1011 290 663 368Z"/>
+    </g>
+    <path fill="#fff" d="M220 606L478 340Q512 305 546 340L804 606Q823 630 794 630H721Q700 630 686 615L523 449Q512 438 501 449L338 615Q324 630 303 630H230Q201 630 220 606Z"/>
+    <path fill="#00d6c5" d="M523 449L734 596L794 630H721Q700 630 686 615Z"/>
+  </g>
+</svg>

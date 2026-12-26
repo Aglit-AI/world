@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: home/travel.js
+// World: home/travel.js
 // To your own house and back, from the button at the top right and from the map. creator/index.js owns the way (enter, leave) once
 // it is running; before that, or without it, the homestead's gate is used and the place you left is kept in the same field.
 // =============================================================================
