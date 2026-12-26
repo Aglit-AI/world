@@ -2,7 +2,27 @@
 
 The project owner confirmed public release clearance for all 62 recordings in this directory on December 26, 2026. This covers the six Suno Pro recordings and the 56 ACE Music recordings listed below. It supersedes their original private evaluation scope.
 
-## Current district overrides
+## Private Dev additions
+
+The earlier clearance covers the original 62 files only. These seven additional owner-supplied Suno masters match the supplied manifest byte for byte and are for private Dev. Lake in Amber returns to the start at 168.43 seconds. The others loop in full.
+
+| District | Recording |
+| --- | --- |
+| Mission Dolores Park | Blanket Hill |
+| North Beach including City Lights | Margins in Blue |
+| Chinatown in San Francisco, Manhattan, Oakland, Los Angeles, Chicago and Vancouver, and the Sunset Park corridor in Brooklyn | Kite Thread |
+| Castro | Velvet Crosswalk |
+| Berkeley Telegraph Avenue | Record Bin Saturday |
+| Lake Merritt | Lake in Amber |
+| San Francisco Ocean Beach | Slow Breakers |
+
+Signal Bloom also covers North Bayshore, Cupertino campuses, Stanford Research Park, MIT and Kendall Square, Electronic City and Nanshan. East LA and El Barrio share Papel de Sol. Boyle Heights and Pilsen share Paint Still Wet. Coyoacán retains Jacaranda Patio. These are geographic assignments with locally bounded names and approximate district footprints. Map pins do not select recordings.
+
+The final seven private Dev masters also match the supplied manifest. Lower East Side uses Wheatpaste Waltz, central Harlem uses Brownstone Hour, and the Marigny uses Courtyard Brass. Montmartre uses Chalk on the Steps, the Opéra district uses The Rehearsal Room (repeat at 172.03 seconds), and Alfama uses Blue Tile Shadows. West Lake and Suzhou garden districts share Ink on Water.
+
+Historic Beijing keeps Vermilion Steps. Sheung Wan and Kowloon City use Across the Strait. Dadaocheng and Bukchon use Courtyard Pines. Wanhua, Gion and Arashiyama use Footsteps on Wood. Kōenji shares Shimokitazawa’s Last Train in Peach. Shibuya and Hongdae use Neon Fireflies, Akihabara uses Pocket Circuit, Marina Bay uses Glass Orchard and Kala Ghoda uses Gallery Monsoon. All use local footprints rather than city or country defaults.
+
+## Original district overrides
 
 The owner supplied six full Suno Pro recordings. The original Opus-in-M4A files match the supplied SHA-256 manifest. No previews or edits were used. Native looping stays enabled. Only the two indicated recordings seek past a silent tail by returning to the start early.
 
