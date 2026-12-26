@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {registerCampusArt} from './publicArt.js';
 import {box as solid,round} from '../climb/solids.js';
 
 export const campanileStone={granite:'#d6d2c9',light:'#e7e2d8'};
@@ -111,6 +112,8 @@ export function campanile(b,{parent,ground,offset,store,stoneFace,box,quad:share
   const {granite,light}=campanileStone,grey='#c4c0bb',shade='#9c9999';
   const marble='#ecece5',patina='#426463',bronze='#776247',iron='#34383d';
   const deck=61,spire=75,tip=307*.3048;
+  // Use the fitted footprint and foundation, including the stepped hillside.
+  if(parent)registerCampusArt(parent,'berkeley-campanile',[[x,z,Math.hypot(w,d)+1,y]]);
   const point=(u,h,v)=>[x+u*c+v*s,y+h,z+v*c-u*s];
   const band=(h,t,edge,color)=>box(x,y+h,z,(w+edge)*2,t,(d+edge)*2,yaw,color);
   function collision(u,v,hw,hd,bottom,top,kind='wall',extra){

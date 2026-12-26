@@ -1,3 +1,4 @@
+import {outdoorArt} from './outdoorArt.js';
 import {shibuyaGround} from './shibuyaGround.js';
 import {tones} from './cover.js';
 import {waterLife} from './waterLife.js';
@@ -98,6 +99,12 @@ export function terrain(world,survey,invalidate,frame,lighting){
   water.attach(surface);
   world.add(land.root);
   let settle,revision=0,cx=Infinity,cz=Infinity,changed=true,retry=0;
+  // Surface elevation includes the pyramid stones. Restore the rock platform
+  // before placing the models. Khufu and Khafre use approximate base heights
+  // from https://www.nature.com/articles/s40494-020-0356-9 ; Menkaure uses
+  // the upper end of the reported range as an estimate. DEM datum is -96 m.
+  const pyramids=Object.values(outdoorArt).filter(w=>w.model==='pyramid');
+  let plateau=[],gridX,gridZ,gridSpan;
   function sample(x,z){
     const edge=Math.max(-510-x,x-340,-445-z,z-355);
     if(edge<=0)return survey(x,z);
@@ -141,6 +148,15 @@ export function terrain(world,survey,invalidate,frame,lighting){
     }
     // Apply at mesh corners so roads, feet and the rendered triangles agree.
     if(i===14549&&j===6452&&tile)y=shibuyaGround(a,b,y);
+    if(gridX!==ox||gridZ!==oz||gridSpan!==span){
+      gridX=ox;gridZ=oz;gridSpan=span;
+      plateau=pyramids.map(w=>({w,at:frame.position(...w.center)}))
+        .filter(({at})=>Math.abs(at[0])<15000&&Math.abs(at[1])<15000);
+    }
+    if(plateau.length)for(const {w,at} of plateau){
+      const d=Math.max(Math.abs(x-at[0]),Math.abs(z-at[1]))-w.width/2;
+      if(d<55)y=T.MathUtils.lerp(w.grade-96,y,T.MathUtils.smoothstep(d,12,55));
+    }
     return edge>=75?y:T.MathUtils.lerp(survey(x,z),y,T.MathUtils.smoothstep(edge,5,75));
   }
   // Drape streamed streets and feet over the same triangle as the terrain.

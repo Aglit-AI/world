@@ -6,33 +6,44 @@ import {box as solid,round} from '../climb/solids.js';
 import {registerCampusArt} from './publicArt.js';
 import {miniature} from './miniatures.js';
 import {shopSigns} from './signs.js';
+import {waterDetail} from './waterDetail.js';
 
-export function addNorthside({city,ground,offset,store,box,group,points,trees,survey}){
+export function addNorthside({city,ground,offset,store,points,trees,survey}){
   const mark=(name,x,z)=>{
     if(!points.some(p=>p[0]===name))points.push([name,x,z]);
   };
   miningCircle(city,ground,offset,store);
+  const rondo=points.find(p=>p[0]==='Rondo II');
+  if(rondo){rondo[1]=rondoX;rondo[2]=rondoZ}
+  else mark('Rondo II',rondoX,rondoZ);
+  trees=trees.filter(([x,z])=>Math.hypot(x-poolX,z-poolZ)>coping);
   gladeMedallions(city,ground);
-  mark('Hearst Mining Circle',73.4,-166.8);
+  mark('Hearst Mining Circle',poolX,poolZ+coping+1.95);
   const outline=survey.buildings.find(p=>p[2]==='Etcheverry Hall')?.[7];
   if(!outline)return trees;
   const [a,b]=outline[1],[u,v]=outline[2];
   const yaw=Math.atan2(u-a,v-b),c=Math.cos(yaw),s=Math.sin(yaw);
   const X=(x,z)=>a+x*c+z*s, Z=(x,z)=>b+z*c-x*s;
   const grade=(x,z)=>ground(X(x,z),Z(x,z));
-  group(X(14,37),Z(14,37));
+  // This hall owns permanent collision solids. Its visible parts must share
+  // that lifetime, independent of streamed facade batches and their resets.
+  const parts=[],contacts=[];
   mark('Etcheverry Hall',X(30,17),Z(30,17));
   const concrete=0xb5aa9f, edge=0xe2d9c8, brick=0x936c5a, umber=0x765346;
   const steel=0x46595a, shade=0x37434a, glass=0x49617a, teal=0x39716a, gold=0xdca05b;
   const width=27.85, length=74.12;
   const lobby=Math.max(grade(31,16),grade(31,59),grade(33,63))+.41;
   const level=3.97, roof=lobby+4*level+.48;
-  const part=(x,y,z,w,h,d,col)=>box(X(x,z),y,Z(x,z),w,h,d,yaw,col);
+  const part=(x,y,z,w,h,d,col)=>{
+    if(!(w>0&&h>0&&d>0&&Number.isFinite(x+y+z+w+h+d)))return false;
+    parts.push([x,y,z,w,h,d,col]);
+    return true;
+  };
   function contact(x,z,w,d,low,top,kind='wall'){
-    if(store)store.add(solid(offset.x+X(x,z),offset.z+Z(x,z),w/2,d/2,yaw,low+offset.y,top+offset.y,kind));
+    if(store)contacts.push(solid(offset.x+X(x,z),offset.z+Z(x,z),w/2,d/2,yaw,low+offset.y,top+offset.y,kind));
   }
   function mass(x,z,w,d,low,top,col){
-    part(x,(top+low)/2,z,w,top-low,d,col);
+    if(!part(x,(top+low)/2,z,w,top-low,d,col))return;
     contact(x,z,w,d,low===0?-Infinity:low,top,low===0?'wall':'roof');
   }
   // Three false tree returns on the long roof are consistent with a
@@ -44,8 +55,8 @@ export function addNorthside({city,ground,offset,store,box,group,points,trees,su
   mass(width-5,north/2,10,north,0,roof,brick);
   mass(width-5,(south+length)/2,10,length-south,0,roof,brick);
   // Leave room for the café floor finish without lowering the walking plane.
-  part(width-5,(lobby-.08)/2,door,10,lobby-.08,9,concrete);
-  contact(width-5,door,10,9,-Infinity,lobby);
+  if(part(width-5,(lobby-.08)/2,door,10,lobby-.08,9,concrete))
+    contact(width-5,door,10,9,-Infinity,lobby);
   mass(width-5,door,10,9,lobby+4.6,roof,brick);
   mass(14.4,-1.17,13.12,2.34,0,roof+.42,concrete);
   mass(14.3,74.88,14.1,1.52,0,roof+.42,concrete);
@@ -57,6 +68,31 @@ export function addNorthside({city,ground,offset,store,box,group,points,trees,su
     for(let j=0;j<6;j++)for(const x of [7.31,13.09])
       part(x,roof+.64+.344*j,z,.16,.16,6.3,steel);
   }
+  function mount(name){
+    // Centre the instance transforms on the footprint. Three can cull the
+    // complete building normally, without a separate camera-distance switch.
+    const hall=new T.InstancedMesh(new T.BoxGeometry(1,1,1),
+      new T.MeshLambertMaterial(),parts.length);
+    hall.name=name;
+    const midX=width/2,midZ=length/2;
+    hall.position.set(X(midX,midZ),lobby,Z(midX,midZ));
+    hall.rotation.y=yaw;
+    const matrix=new T.Matrix4(),tint=new T.Color();
+    for(let i=0;i<parts.length;i++){
+      const [x,y,z,w,h,d,col]=parts[i];
+      matrix.makeScale(w,h,d).setPosition(x-midX,y-lobby,z-midZ);
+      hall.setMatrixAt(i,matrix);
+      hall.setColorAt(i,tint.set(col));
+    }
+    hall.computeBoundingSphere();
+    hall.castShadow=hall.receiveShadow=true;
+    city.add(hall);
+    if(store)for(const collider of contacts)store.add(collider);
+    parts.length=contacts.length=0;
+  }
+  // Standalone shell includes the recessed café, both ends and roof.
+  // Detail failures must never leave an empty lot with solid walls.
+  mount('Etcheverry Hall');
   // Deep concrete spandrels, alternating brick and glazing, east entrances
   // and a lower west service elevation. Long rails share one box per floor.
   const endNorth=-2.34,endSouth=75.64;
@@ -261,23 +297,27 @@ export function addNorthside({city,ground,offset,store,box,group,points,trees,su
     }
     contact(x,77.18,1.72,.72,lobby,lobby+.78);
   }
+  mount('Etcheverry Hall details');
   return trees.filter(([x,z])=>{
     const xx=c*(x-a)-s*(z-b), zz=s*(x-a)+c*(z-b);
     return xx<-.5||xx>width+.5||zz<0||zz>length;
   });
 }
 
-// The 29 m radius path gives the centre. The smaller pool radius is a
-// visual estimate; the water stays level over a gently sloping lawn.
-// Batch the six steel loops, ripple bands and pale coping in one mesh.
+// USGS CA_AlamedaCo_3_2021, in the same local frame as berkeley-lidar.py.
+// The inner coping edge was fit in 48 radial sectors around the water gap.
+// The sculpture is off-centre. Keep the artwork, water and contacts distinct.
+const poolX=75.01,poolZ=-180.55,opening=8.43,coping=9.15;
+const rondoX=75.77,rondoZ=-180.24;
 function miningCircle(city,ground,offset,store){
-  const x=73.4,z=-180.8,r=10.2, tau=Math.PI*2, segments=80;
-  let y=ground(x,z),lo=y;
-  for(let j=0;j<32;j++){
-    const t=j*tau/32,h=ground(x+r*Math.cos(t),z+r*Math.sin(t));
-    y=Math.max(h,y);lo=Math.min(h,lo);
+  const x=poolX,z=poolZ,r=opening,lip=.30,segments=80;
+  // The smoothed 5 m DEM runs through the basin. Raise the assembly just
+  // enough to clear it while retaining the measured water-to-stone rise.
+  let y=9.58,lo=ground(x,z);
+  for(let j=0;j<segments;j++){
+    const t=j*Math.PI*2/segments,h=ground(x+r*Math.cos(t),z+r*Math.sin(t));
+    y=Math.max(h+.065,y);lo=Math.min(h,lo);
   }
-  y+=.065;
   const positions=[],normals=[],colors=[];
   const vertex=new T.Vector3(),normal=new T.Vector3(),color=new T.Color();
   function add(geo,col){
@@ -304,45 +344,130 @@ function miningCircle(city,ground,offset,store){
     }
     add(shape.translate(0,(top+bottom)/2,0),col);
   };
-  const apron=r+.72;
-  edge(apron,.13,lo-y-.18,0xa99987);
-  // Expose low stone treads on the downhill side; the opposite bank
-  // naturally buries them in the grass.
-  for(let i=1;i<=Math.ceil((y+.13-lo)/.2);i++){
-    const outer=apron+.32*i,h=.13-i*.2;
+  const steps=Math.ceil((y+lip-lo)/.2);
+  edge(coping,lip,lo-y-.18,0xa99987);
+  // Expose low stone treads on the downhill side only.
+  for(let i=1;i<=steps;i++){
+    const outer=coping+.32*i,h=lip-i*.2;
     band(outer-.32,outer,h,0xbfb7a7);
     edge(outer,h,h-.22,0x988e7d);
-    if(store)store.add(round(offset.x+x,offset.z+z,outer,-Infinity,offset.y+y+h,'roof'));
   }
-  band(r,apron,.13,0xe6dccc);
-  edge(r,.13,-.03,0x667f81,true);
-  band(r-.13,r,.006,0x81aeb0);
-  band(6.8,r-.13,0,0x477e89);
-  band(3.4,6.8,0,0x447985);
-  add(new T.CircleGeometry(3.4,segments).rotateX(-Math.PI/2),0x376476);
-  for(const d of [2.8,3.1,4.7,8.3])band(d,d+.035,.012,0x88b3b2);
-  for(let i=0;i<6;i++){
-    const t=i*tau/6;
-    const loop=new T.TorusGeometry(1.81,.105,6,36)
-      .rotateX(i%2?.49:-.54).rotateY(t+.38)
-      .translate(.91*Math.cos(t),1.98+.25*Math.sin(t),.91*Math.sin(t));
-    add(loop,i%2?0xb0c2c8:0xe2e7e2);
-  }
+  band(r,coping,lip,0xe6dccc);
+  edge(r,lip,-.03,0x667f81,true);
   const geo=new T.BufferGeometry();
   geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
   geo.setAttribute('normal',new T.Float32BufferAttribute(normals,3));
   geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
   const mesh=new T.Mesh(geo,new T.MeshPhongMaterial({vertexColors:true,shininess:57,specular:0x69828c}));
   mesh.position.set(x,y,z);mesh.name='Hearst Mining Circle';city.add(mesh);
-  registerCampusArt(mesh,'berkeley-rondo-ii',[[x,z,apron+.7]]);
+  rondoPool(mesh,r);
+  const reach=coping+Math.hypot(rondoX-x,rondoZ-z)+.75;
+  registerCampusArt(mesh,'berkeley-rondo-ii',[[rondoX,rondoZ,reach,y]]);
   if(!store)return;
-  // The shallow water is wadeable. Keep the raised coping out of the
-  // walking surface except on its own narrow annulus.
   const X=offset.x+x,Z=offset.z+z,Y=offset.y+y;
-  store.add(round(X,Z,apron,-Infinity,Y+.13,'roof',{
-    sampleTop:(u,v)=>Math.hypot(u-X,v-Z)<r?Y-.07:Y+.13
+  // A solid disc for each tread would put an invisible floor over the water.
+  store.add(round(X,Z,coping+.32*steps,-Infinity,Y+lip,'roof',{
+    sampleTop:(u,v)=>{
+      const d=Math.hypot(u-X,v-Z);
+      if(d<r)return Y-.07;
+      return Y+lip-.2*Math.max(0,Math.ceil((d-coping)/.32));
+    }
   }));
-  store.add(round(X,Z,1.74,Y-.1,Y+3.95,'thing'));
+  store.add(round(offset.x+rondoX,offset.z+rondoZ,1.74,Y-.1,Y+4.45,'thing'));
+}
+
+// Bruce Beasley, Rondo II. 174 × 208 × 180 inches, H × W × D.
+// https://publicartatcal.wordpress.com/2017/04/19/rondo/
+// Six 3D circles fit to the original Alameda County returns, constrained
+// to meet at the welds and to the published bounds at a 12.5° rotation.
+// https://news.berkeley.edu/2013/07/11/an-illusion-floats-on-mining-circle-pool/
+function rondoPool(parent,r){
+  const positions=[],normals=[],indices=[];
+  // Centre relative to the pool, unit normal to the ring plane, radius.
+  const axis=new T.Vector3(0,0,1),rotation=new T.Quaternion();
+  for(const [x,y,z,nx,ny,nz,radius] of [
+    [ 1.776,1.874, .121,-.580, .119,.806,1.815],
+    [ -.277,1.401,-1.50, .054,-.415,.908,1.460],
+    [  .041,2.181,1.062,-.839,-.266,.474,1.318],
+    [  .606,1.835, .348, .618,-.355,.702,1.457],
+    [ -.997,1.526,1.437, .870, .154,.468,1.471],
+    [  .509,2.846, .006, .870,-.123,.477,1.561]
+  ]){
+    rotation.setFromUnitVectors(axis,new T.Vector3(nx,ny,nz).normalize());
+    const loop=new T.TorusGeometry(radius,.048,12,96).applyQuaternion(rotation).translate(x,y,z);
+    const start=positions.length/3;
+    for(const i of loop.index.array)indices.push(start+i);
+    positions.push(...loop.attributes.position.array);
+    normals.push(...loop.attributes.normal.array);
+    loop.dispose();
+  }
+  const loops=new T.BufferGeometry();
+  loops.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+  loops.setAttribute('normal',new T.Float32BufferAttribute(normals,3));
+  loops.setIndex(indices);
+
+  // The long bright sky and dark horizon move across each tube with the eye.
+  const steel=new T.MeshPhongMaterial({color:0xc6d1d7,specular:0xf6fcff,shininess:82});
+  steel.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+      vec3 ray=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
+      vec3 sheen=mix(vec3(.075,.102,.12),vec3(.73,.85,.94),smoothstep(.05,.36,ray.y));
+      sheen+=vec3(.26,.3,.32)*smoothstep(.48,.78,-ray.y);
+      sheen+=vec3(.74)*smoothstep(.87,.99,ray.y);
+      outgoingLight=outgoingLight*.28+sheen*clamp(length(outgoingLight),.09,1.1)+reflectedLight.directSpecular;
+      #include <opaque_fragment>
+    `);
+  };
+  const sculpture=new T.Mesh(loops,steel);
+  sculpture.name='Rondo II • stainless steel';
+
+  // One continuous surface uses the same filtered wave swatch as Strawberry Creek.
+  const time={value:0};
+  const water=new T.MeshPhongMaterial({specular:0x2d4753,shininess:94});
+  water.onBeforeCompile=shader=>{
+    shader.uniforms.waveTile={value:waterDetail()};
+    shader.uniforms.poolTime=time;
+    shader.vertexShader='varying vec2 poolXZ;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\npoolXZ=position.xz;');
+    shader.fragmentShader='varying vec2 poolXZ; uniform sampler2D waveTile; uniform float poolTime;\n'+
+      shader.fragmentShader.replace('#include <color_fragment>',`
+        #include <color_fragment>
+        vec2 p=poolXZ*vec2(.145,.27);
+        float a=texture2D(waveTile,p+vec2(.017,.013)*poolTime).r;
+        float b=texture2D(waveTile,p.yx*1.7-vec2(.027,.011)*poolTime).g;
+        float d=length(poolXZ)/${r.toFixed(2)};
+        vec3 tint=mix(vec3(.016,.052,.079),vec3(.055,.157,.19),smoothstep(.04,.96,d));
+        diffuseColor.rgb=tint*(.68+.28*a+.34*b)+vec3(.25,.37,.4)*smoothstep(1.55,1.96,a+b);
+        diffuseColor.rgb+=vec3(.13,.17,.18)*smoothstep(.97,.998,d);
+      `);
+  };
+  const pool=new T.Mesh(new T.CircleGeometry(r,80).rotateX(-Math.PI/2),water);
+  pool.onBeforeRender=()=>{time.value=performance.now()*.001};
+
+  // Intersect the eye-to-mirror rays with the pool plane. Reuse the steel
+  // buffers instead of a second scene render, and clip at the stone edge.
+  const mirror=new T.MeshBasicMaterial({transparent:true,opacity:.55,depthWrite:false,side:T.DoubleSide});
+  mirror.forceSinglePass=true;
+  mirror.onBeforeCompile=shader=>{
+    shader.uniforms.poolTime=time;
+    shader.vertexShader='varying vec3 reflection; uniform float poolTime;\n'+
+      shader.vertexShader.replace('#include <begin_vertex>',`
+        vec3 eye=(cameraPosition-modelMatrix[3].xyz)*mat3(modelMatrix);
+        float t=max(eye.y,0.)/(max(eye.y,0.)+position.y);
+        vec2 q=mix(eye.xz,position.xz,t);
+        q+=vec2(.018,.009)*sin(19.*q.y+2.7*q.x+1.3*poolTime);
+        reflection=vec3(q,normal.y);
+        vec3 transformed=vec3(q.x,.008,q.y);
+      `);
+    shader.fragmentShader='varying vec3 reflection;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      if(length(reflection.xy)>${r.toFixed(2)})discard;
+      diffuseColor.rgb=mix(vec3(.024,.068,.082),vec3(.62,.79,.85),smoothstep(-.35,.81,reflection.z));
+    `);
+  };
+  const reflected=new T.Mesh(loops,mirror);
+  reflected.boundingSphere=new T.Sphere(new T.Vector3(),r);
+  parent.add(pool,sculpture,reflected);
 }
 
 // Berkeley's self-guided tour confirms three seals, an open book and the

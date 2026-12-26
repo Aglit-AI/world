@@ -1,8 +1,17 @@
+import {berkeleyStyle,berkeleyWall} from './berkeleyTen.js';
+import {durantStyle,durantHall} from './durantArt.js';
+import {philosophyStyle,philosophyArt} from './philosophyArt.js';
+import {registerCampusArt} from './publicArt.js';
+import {gianniniStyle,gianniniArt} from './gianniniArt.js';
+import {anthonyStyle,anthonyArt} from './anthonyArt.js';
+import {havilandStyle,havilandArt} from './havilandArt.js';
+import {minorStyle,minorPilot} from './minorPilot.js';
 import {northGateHall,northStyle} from './northGateHall.js';
 import {westCampus,westStyle} from './westCampus.js';
 import {townsendFront,townsendWall} from './townsend.js';
 import {residences,dormWall} from './foothill.js';
 import {addNorthside,euclidCourt} from './northside.js';
+import {edgeHalls,greekTheatre} from './campusEdgeHalls.js';
 import {hasPlan,placeReviewed,floorOf,retire} from './reviewed/campus.js';
 import {stanleyHall} from './stanleyHall.js';
 import {campbellHall} from './campbellHall.js';
@@ -67,6 +76,7 @@ const originalDraws={
   rhCorner,rhWall,identifyLafayette,lafayetteWall,campanile,stanleyHall,
   campbellHall,fittedHall,physicsNorth,physicsConnector,physicsSouth,campusStyle,
   campusFront,westStyle,westCampus,northStyle,northGateHall,mclaughlin,
+  gianniniStyle,gianniniArt,anthonyStyle,anthonyArt,havilandStyle,havilandArt,minorStyle,minorPilot,philosophyStyle,philosophyArt,durantStyle,durantHall,
   dormWall,surveyRoof
 };
 const clamp=T.MathUtils.clamp;
@@ -84,6 +94,7 @@ const {
   rhCorner,rhWall,identifyLafayette,lafayetteWall,campanile,stanleyHall,
   campbellHall,fittedHall,physicsNorth,physicsConnector,physicsSouth,campusStyle,
   campusFront,westStyle,westCampus,northStyle,northGateHall,mclaughlin,
+  gianniniStyle,gianniniArt,anthonyStyle,anthonyArt,havilandStyle,havilandArt,minorStyle,minorPilot,philosophyStyle,philosophyArt,durantStyle,durantHall,
   dormWall,surveyRoof
 }=bindings(preview,originalDraws);
 const facadeModule=offset?import('./liveFacades.js').catch(error=>{
@@ -281,7 +292,14 @@ for(const [name,x,z] of points){
 function styleOf(h){
   if(h.residence)return {mode:'simple',coat:0x674535,tile:0x41474a,type:'timber'};
   const style=buildingStyle(h,records.get(h.x+','+h.z),survey.attributes?.[h.name]);
-  return northStyle(h,westStyle(h,campusStyle(h,style)));
+  const detail=northStyle(h,westStyle(h,campusStyle(h,style)));
+  if(h.name==='Giannini Hall')return gianniniStyle(h,detail);
+  if(h.name==='Durant Hall')return durantStyle(h,detail);
+  if(h.name==='Philosophy Hall')return philosophyStyle(h,detail);
+  if(h.name==='Anthony Hall')return anthonyStyle(h,detail);
+  if(h.name==='Haviland Hall')return havilandStyle(h,detail);
+  if(h.name==='Minor Hall')return minorStyle(h,detail);
+  return berkeleyStyle(h,detail);
 }
 for(const h of list){
   // fitShops considers 36 m out and 30 m across. Frontage stops at 45 m.
@@ -401,7 +419,7 @@ for(const original of source){
     }
   }
   const generated=gallery?null:visualOnly&&automaticDesign?live?.get(original):
-    index<0&&field&&!b.rh&&!simplePart&&!hasPlan(b)?field.fit(b.model?.partial&&!b.model.observed?{...b,model:null,height:b.model.deck,eave:b.base+b.model.deck}:b,parent):null;
+    index<0&&field&&!b.campusArt?.edgeHall&&!b.rh&&!simplePart&&!hasPlan(b)?field.fit(b.model?.partial&&!b.model.observed?{...b,model:null,height:b.model.deck,eave:b.base+b.model.deck}:b,parent):null;
   let mode=gallery||simplePart?'flat':b.heritage?.roof?'heritage':b.east?'timberHall':b.model||b.lift||b.shape==='flat'?'flat':b.shape==='gabled'?'simple':look.mode|| (temple?'temple':shrine&&b.style==='christian'?'spire':civic?'flat':pref.design==='auto'?automatic:pref.design);
   g=group(b.x,b.z);
   const {points:q,faces:f,rim,base}=b;
@@ -541,7 +559,8 @@ for(const original of source){
     storefront(outlet,{ground,box,put:visualOnly?()=>{}:roofs.put,quad,sheet:g.frontage});
     signs.push(outlet);
   }
-  if(!b.townsend&&!b.rh&&!b.lafayette&&!outlets.length&&b.front&&b.name)signs.push(b);
+  if(!b.townsend&&!b.rh&&!b.lafayette&&!outlets.length&&b.front&&b.name&&
+     !academic?.berkeley&&!academic?.giannini&&!academic?.anthony&&!academic?.haviland&&!academic?.minor&&!academic?.philosophy&&!academic?.durant)signs.push(b);
   if(b.model&&!measured?.sides)continue;
   if(!b.townsend&&!b.lafayette&&!b.rh&&!simplePart&&!b.heritage?.wall&&!academic&&b.kind&&b.front)decorate(b,{ground,box,quad});
   if(temple)for(const r of b.ridges||[]){
@@ -659,6 +678,13 @@ for(const original of source){
         return;
       }
       if(academic){
+        if(academic.berkeley&&berkeleyWall(b,{i,ring,sign,ground,box,tri,signs,wall}))return;
+        if(academic.giannini&&gianniniArt(b,{i,ring,sign,ground,box,tri,quad,signs,store:offset&&!visualOnly&&(parent.userData.climb??=createStore()),offset,parent,registerCampusArt}))return;
+        if(academic.durant&&durantHall(b,{i,ring,sign,ground,box,tri,quad,signs,store:offset&&!visualOnly&&(parent.userData.climb??=createStore()),offset,parent,registerCampusArt}))return;
+        if(academic.philosophy&&philosophyArt(b,{i,ring,sign,ground,box,tri,quad,signs,store:offset&&!visualOnly&&(parent.userData.climb??=createStore()),offset,parent,registerCampusArt}))return;
+        if(academic.anthony&&anthonyArt(b,{i,ring,sign,ground,box,tri,quad,signs,store:offset&&!visualOnly&&(parent.userData.climb??=createStore()),offset,parent,registerCampusArt}))return;
+        if(academic.haviland&&havilandArt(b,{i,ring,sign,ground,box,tri,quad,signs,store:offset&&!visualOnly&&(parent.userData.climb??=createStore()),offset,parent,registerCampusArt}))return;
+        if(academic.minor&&minorPilot(b,{i,ring,sign,ground,box,tri,quad,signs,store:offset&&!visualOnly&&(parent.userData.climb??=createStore()),offset,parent,registerCampusArt}))return;
         if(academic.north&&northGateHall(b,{i,ring,sign,ground,box,tri,quad,signs,store:offset&&!visualOnly&&(parent.userData.climb??=createStore()),offset}))return;
         if(academic.west&&westCampus(b,{i,ring,sign,ground,box,tri,quad,signs,store:offset&&!visualOnly&&(parent.userData.climb??=createStore()),offset}))return;
         if(academic.spec&&campusFront(b,{i,ring,sign,ground,box,tri,quad,signs}))return;
@@ -886,7 +912,10 @@ for(const {a,c,nx,nz,l,yaw} of fronts){
   }
 }
 }
-const clearOfSurvey=treeClearance(list,inside);
+const edgeShells=edgeHalls(survey,list,ground,footprint);
+// Keep the original style and rebuild indices aligned with the survey.
+const campusFootprints=list.concat(edgeShells);
+const clearOfSurvey=treeClearance(campusFootprints,inside);
 const treeFits=(x,z,r=0)=>!lowerSproulBuilding(x,z,r)&&clearOfSurvey(x,z,r);
 forecourts(list.filter(b=>b.name&&b.front&&!b.styleInfo?.spec).map(b=>b.front),list,null,treeFits);
 const entranceSigns=[];
@@ -906,7 +935,33 @@ for(const [width,path] of data.paths)if(!width){
 }
 // Clear plantings from the full width of custom approaches, including the lower apron.
 const onSteps=(x,z)=>eastAsianSurface(x,z,entranceGround(x,z,-1000,false))>-999;
+const beforeEdgeSeed=seed;
+buildings(edgeShells,city);
+seed=beforeEdgeSeed;
+const edgeEntries=[];
+for(const h of edgeShells){
+  const d=h.doors.find(p=>p.primary);
+  if(!d)continue;
+  edgeEntries.push([h.name,d.x,d.z,{...d,id:'campus-edge-'+h.campusArt.id,
+    approach:10,pitch:-.16,evidence:'modeled facade'}]);
+  // The door itself is on the wall. Find clear ground outside the sill
+  // for map arrivals, including recesses next to another building.
+  for(const dist of [3,2,1.2,4.5]){
+    const x=d.x+dist*Math.sin(d.normal),z=d.z+dist*Math.cos(d.normal);
+    if(!clearOfSurvey(x,z,.48))continue;
+    const pin=points.find(p=>p[0]===h.name);
+    if(!pin)points.push([h.name,x,z]);
+    else if(inside(pin[1],pin[2],h.rim[0])){pin[1]=x;pin[2]=z}
+    break;
+  }
+}
+greekTheatre({survey,list,ground,group:(x,z)=>{g=group(x,z)},box,quad,offset,
+ store:offset&&(city.userData.climb??=createStore()),solid:climbBox,points});
 const trees=addNorthside({city,ground,offset,store:offset&&(city.userData.climb??=createStore()),box,group:(x,z)=>{g=group(x,z)},points,trees:data.trees,survey});
+for(let i=trees.length-1;i>=0;i--){
+  const [x,z]=trees[i];
+  if(edgeShells.some(h=>Math.abs(x-h.x)<=h.radius&&Math.abs(z-h.z)<=h.radius&&inside(x,z,h.rim[0])))trees.splice(i,1);
+}
 if(court){
   g=group(court.building.x,court.building.z);
   court.draw(city,box,LANTERN,offset,city.userData.climb);
@@ -1128,7 +1183,9 @@ if(offset){
       const editable=[],fixed=[];
       for(const b of source){
         if(preview&&!hasPlan(b)&&(halls.has(b.name)||b.name==='Physics North & Physics South'||
-          b.name==='McLaughlin Hall'||b.styleInfo?.spec||b.styleInfo?.north||b.styleInfo?.west||b.residence))mountHall(b);
+          b.name==='McLaughlin Hall'||b.styleInfo?.spec||b.styleInfo?.north||b.styleInfo?.west||
+          b.styleInfo?.giannini||b.styleInfo?.anthony||b.styleInfo?.haviland||
+          b.styleInfo?.minor||b.styleInfo?.philosophy||b.styleInfo?.durant||b.residence))mountHall(b);
         else (live.allowed(b)?editable:fixed).push(b);
       }
       if(fixed.length){buildings(fixed,architecture);bake(architecture)}
@@ -1206,7 +1263,7 @@ function drawBlock(parent,houses,segments,trees,sites,rails,key,cell){
      if(site.draw){
        if(site.type==='bench'&&overlapsEastSeat(site.x,site.z,1.84))continue;
        const store=offset?(parent.userData.climb??=createStore()):null;
-       site.draw(site,ground,{box,quad,tri,put:roofs.put},store,offset);
+       site.draw(site,ground,{box,quad,tri,parent,put:roofs.put},store,offset);
        continue;
      }
      const surfaces=monument(site.type,site.x,site.z,ground,{box,quad,tri});
@@ -1259,7 +1316,7 @@ function drawBlock(parent,houses,segments,trees,sites,rails,key,cell){
    g=group(s[0],s[1]);
    renderDeck(s,ground,quad,box,support);
  }
- const kit={ground,box,tri,quad,put:roofs.put,trunk:roofs.trunk,palm:palms.add,
+ const kit={ground,box,tri,quad,put:roofs.put,trunk:roofs.trunk,lowPlant:roofs.lowPlant,palm:palms.add,
    burialGround:cemetery?(x,z)=>cemeteryAt(sites,inside,x,z):null};
  for(const r of rails){g=group(r[0],r[1]);track(r,kit)}
  const grove=frame.home&&eucalyptusGrove(parent,key,cell,trees,shells,segments,sites,kit,roads,inside);
@@ -1299,6 +1356,7 @@ if(preview)preview.invalidateArt=changed=>{
 };
 outer.connect(roads);
 roads.campusTreeFits=treeFits;
+roads.campusEntries=edgeEntries;
 roads.campusPosts=frontagePosts(list);
 roads.campusPaths=data.paths;
 const surveyBlocks=new Map();
@@ -1314,7 +1372,7 @@ function inside(x,z,r){
    const [a,b]=r[i],[u,v]=r[j];if((b>z)!==(v>z)&&x<(u-a)*(z-b)/(v-b)+a)c=!c;
  }return c;
 }
-const blocked=(x,z)=>roads.blocked(x,z)||list.some(b=>Math.abs(x-b.x)<=b.radius&&Math.abs(z-b.z)<=b.radius&&
+const blocked=(x,z)=>roads.blocked(x,z)||campusFootprints.some(b=>Math.abs(x-b.x)<=b.radius&&Math.abs(z-b.z)<=b.radius&&
   (b===court?.building?inside(x,z,court.walk[0]):inside(x,z,b.rim[0])&&!b.rim.slice(1).some(r=>inside(x,z,r))));
 
 const climb={near(x,z,r,visit){

@@ -141,7 +141,11 @@ export async function roofBuilder(fetchAsset,inside,offset){
   const batches=new Map(),obj=new T.Object3D(),missing=new Set();
   // Share each block's lifetime with its trunks. A distance-driven change
   // of leaf or bark mesh never removes a surface from under the player.
-  const trunks=[];
+  // Record low plants in a separate spatial index so they never block movement.
+  const trunks=[],understory=[];
+  function lowPlant(x,y,z,name){
+    if(offset)understory.push({x:offset.x+x,z:offset.z+z,base:offset.y+y,r:.2,low:true,tree:name});
+  }
   function trunk(x,y,z,radius,height,tree){
     if(!offset)return;
     trunks.push(round(offset.x+x,offset.z+z,Math.max(.2,radius),
@@ -156,6 +160,7 @@ export async function roofBuilder(fetchAsset,inside,offset){
       }
       return;
     }
+    if(name==='bush'||name==='bush_flowers')lowPlant(x,y,z,name==='bush'?'Shrub':'Flowering shrub');
     if(offset&&barkRadius[name])trunk(x,y,z,barkRadius[name]*Math.sqrt(w*d),pieces.stemHeight*h,species||(name.startsWith('pine')?'Pine':'Broadleaf tree'));
     obj.position.set(x,y,z);obj.rotation.y=yaw;obj.scale.set(w,h,d);obj.updateMatrix();
     if(!batches.has(name))batches.set(name,[]);
@@ -216,12 +221,16 @@ export async function roofBuilder(fetchAsset,inside,offset){
       }
     }
   }
-  function discard(){batches.clear();trunks.length=0}
+  function discard(){batches.clear();trunks.length=0;understory.length=0}
   function flush(parent){
     // The builder is shared across tiles. Never carry a failed batch into the next one.
     try{draw(parent)}finally{discard()}
   }
   function draw(parent){
+    if(understory.length){
+      const store=parent.userData.understory??=createStore();
+      for(const plant of understory)store.add(plant);
+    }
     if(trunks.length){
       const store=parent.userData.climb??=createStore();
       for(const solid of trunks)store.add(solid);
@@ -263,5 +272,5 @@ export async function roofBuilder(fetchAsset,inside,offset){
     }
     }
   }
-  return {fit,coversHome,flush,put,trunk,follow,discard};
+  return {fit,coversHome,flush,put,trunk,lowPlant,follow,discard};
 }

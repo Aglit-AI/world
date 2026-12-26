@@ -1,82 +1,166 @@
+import {credit,artTerms} from './artCredits.js';
+import {N} from './projection.js';
 // Geographic center and pedestrian viewing position are deliberately distinct.
 // Only the mounted mesh supplies the interaction. Routes work before tile load.
 export const outdoorArt={
+  'berkeley-campanile':{
+    name:'The Campanile (Sather Tower)',year:1915,yearEvent:'completion',artist:'John Galen Howard',
+    material:'Granite, steel and white marble',type:'bell tower',place:'UC Berkeley',height:93.5736,
+    tags:['campenile','campanille','clock tower','carillon','bells','fossils','architecture'],
+    credits:[credit('john-galen-howard','architect'),credit('jane-sather','donor','https://www.berkeley.edu/map/campanile-sather-tower/')],
+    hint:'Find the clock above the steps east of the library.',
+    fact:'John Galen Howard capped the granite tower with a spire of white marble. Below the 61 bells, the cool lower floors hold a very different collection, including fossils from the La Brea Tar Pits.',
+    source:'https://visit.berkeley.edu/campus-attractions/campanile-sather-tower/history-campanile/about',
+    center:[37.87206,-122.257832],view:[37.872039,-122.257939],pitch:-.72
+  },
   'berkeley-rondo-ii':{
-    name:'Rondo II',artist:'Bruce Beasley',material:'Stainless steel',type:'sculpture',
+    name:'Rondo II',year:2013,artist:'Bruce Beasley',material:'Stainless steel',type:'sculpture',
     place:'Hearst Mining Circle, UC Berkeley',tags:['silver','loops','rings','pool','fountain','circles'],
-    fact:'Follow one ring around the pool with your eyes. Each ring depends on the others to hold the sculpture together.',
-    source:'https://inspire.berkeley.edu/o/graduate-students-at-the-center-of-interconnected-circles/',
-    center:[37.873684,-122.256997],view:[37.873576,-122.256997],pitch:-.05
+    yearEvent:'campus installation',
+    credits:[credit('bruce-beasley','sculptor')],
+    hint:'Walk to the pool in Hearst Mining Circle.',
+    fact:'Bruce Beasley hid the supports for his six steel rings below the water. On a still day, it’s hard to tell where the sculpture ends and its reflection begins.',
+    source:'https://news.berkeley.edu/2013/12/10/mining-circle-sculpture-finds-a-permanent-home-on-campus/',
+    center:[37.8736791,-122.2569697],view:[37.8735795,-122.2569697],pitch:-.05
   },
   'paris-eiffel':{
     name:'Eiffel Tower',year:1889,material:'Iron',type:'tower',place:'Paris, France',tags:['tour eiffel','lattice'],
-    fact:'Built for the Paris world’s fair, the tower later served as a radio station. Its height made it an ideal place for early wireless experiments.',
-    source:'https://www.toureiffel.paris/en/the-monument/key-figures',
-    center:[48.85826,2.2945],view:[48.85787,2.29524],pitch:-.78
+    credits:[credit('gustave-eiffel','engineer'),credit('maurice-koechlin','engineer'),credit('emile-nouguier','engineer'),credit('stephen-sauvestre','architect')],
+    hint:'Follow the lawns of the Champ de Mars toward the Seine.',
+    fact:'Émile Nouguier and Maurice Koechlin imagined four iron legs meeting at a point. Stephen Sauvestre added the sweeping arches that frame the sky beneath Gustave Eiffel’s tower.',
+    source:'https://www.toureiffel.paris/en/the-monument/history',
+    center:[48.85826,2.2945],view:[48.85704,2.29689],pitch:-.57,existing:'lattice',radius:69
   },
   'paris-triomphe':{
     name:'Arc de Triomphe',type:'arch',place:'Paris, France',tags:['eternal flame','unknown soldier'],
-    fact:'Beneath the arch lies the Tomb of the Unknown Soldier. Each evening a ceremony rekindles the flame in memory of those who died for France.',
-    source:'https://www.paris-arc-de-triomphe.fr/en/teachers/the-rekindling-of-the-flame-ceremony',
-    center:[48.87379,2.29503],view:[48.87369,2.29536],pitch:-.54
+    year:1836,material:'Stone',
+    credits:[credit('jean-francois-chalgrin','architect'),credit('jean-arnaud-raymond','architect'),credit('abel-blouet','completion architect','https://www.paris-arc-de-triomphe.fr/en/content/download/9819261/file/EN%20Learning%20Resource%20-%20The%20Arc%20de%20Triomphe.pdf?inLanguage=eng-GB&version=14#page=6'),credit('napoleon-i','patron')],
+    hint:'Head up the Champs-Élysées to Place Charles de Gaulle.',
+    fact:'Jean-François Chalgrin built a full-size arch of wood and canvas for Napoleon’s wedding in 1810. He used it to refine the design before the stone arch was finished.',
+    source:'https://www.paris-arc-de-triomphe.fr/en/discover/genesis-and-first-stone',
+    center:[48.87379,2.29503],view:[48.87305,2.29505],pitch:-.32,existing:'arch',radius:23,clearance:24
   },
   'tokyo-tower':{
     name:'Tokyo Tower',artist:'Tachū Naitō',year:1958,type:'tower',place:'Minato, Japan',tags:['red','white','broadcast','東京タワー'],
-    fact:'At 333 metres, Tokyo Tower overtook the Eiffel Tower when it opened. Construction took just a year and a half.',
-    source:'https://gallery.tokyotower.co.jp/en/index.html',
-    center:[35.65858,139.74543],view:[35.65819,139.74596],pitch:-.78
+    credits:[credit('tachu-naito','engineer','https://www.nikken.co.jp/en/insights/illustrated_masterpiece_architecture_tour_with_hiroshi_miyazawa_and_the_heritage_business_lab_episode_2.html')],
+    hint:'Look above the trees of Shiba Park.',
+    fact:'Tachū Naitō helped design this 333-metre broadcasting tower. The bands that look red from the street are actually international orange, a color chosen for the view from a cockpit.',
+    source:'https://en.tokyotower.co.jp/plan/towerpedia/',
+    center:[35.65858,139.74543],view:[35.65819,139.74596],pitch:-.78,existing:'broadcast',radius:41
   },
   'ny-liberty':{
     name:'Statue of Liberty',artist:'Frédéric Auguste Bartholdi',year:1886,material:'Copper',type:'statue',
     place:'Liberty Island, New York',tags:['green','torch','crown','lady liberty','USA'],
-    fact:'The green surface is a protective layer that formed as the copper weathered. Look up at the torch. Its flame is covered in gold leaf.',
+    yearEvent:'dedication',
+    credits:[credit('frederic-bartholdi','sculptor'),credit('gustave-eiffel','engineer','https://www.nps.gov/stli/learn/historyculture/alexandre-gustave-eiffel.htm'),credit('richard-morris-hunt','pedestal architect')],
+    hint:'Take in the harbor from Liberty Island.',
+    fact:'Frédéric Auguste Bartholdi gave Liberty a copper skin about as thick as two pennies stacked together. Harbor air turned it green. The flame still catches the sun in gold leaf.',
     source:'https://www.nps.gov/stli/learn/statue-of-liberty-facts.htm',
-    center:[40.68925,-74.0445],view:[40.68893,-74.04413],pitch:-.69,model:'liberty'
+    // USGS_Lidar_Point_Cloud_NJ_SdL5_2014_LAS_2015. Fit the square
+    // pedestal at 26, 40 and 46 m elevation, below the asymmetric figure.
+    center:[40.68924551,-74.04454372],view:[40.688729,-74.044104],pitch:-.61,model:'liberty',clearance:45
   },
   'beijing-mutianyu-14':{
-    name:'Great Wall of China · Mutianyu',type:'fortification',place:'Huairou, Beijing',tags:['watchtower','Ming','长城','wall','tower 14'],
-    fact:'This section dates to the Ming dynasty. Look along the ridge at the repeating gaps in the parapets. Defenders could watch both sides of the wall.',
-    source:'https://english.beijing.gov.cn/travellinginbeijing/attractions/202603/t20260325_4566115.html',
-    center:[40.440539,116.560119],view:[40.440398,116.560119],pitch:-.23,model:'wall'
+    name:'Great Wall of China · Mutianyu',title:'The Great Wall at Mutianyu',type:'fortification',place:'Huairou, Beijing',tags:['watchtower','Ming','长城','wall','tower 14'],
+    period:'Ming dynasty',material:'Brick and stone',
+    credits:[credit('ming-builders','builders'),credit('xu-da','commander')],
+    hint:'Find the bend in the wall at Tower 14.',
+    fact:'General Xu Da’s builders traced the twists of this ridge in stone. Along the walkway, paired rows of openings gave Ming guards a view down both slopes.',
+    source:'https://en.mutianyugreatwall.com/article/4DlCBdg5GgT',
+    center:[40.440539,116.560119],view:[40.440352,116.560155],pitch:-.32,model:'wall',clearance:9
   },
   'giza-khufu':{
     name:'Great Pyramid of Khufu',type:'pyramid',place:'Giza, Egypt',tags:['Cairo','Cheops','pyramids of giza','seven wonders'],
-    fact:'Khufu’s tomb originally rose 146.5 metres. One of its three chambers was cut into the bedrock below the pyramid.',
+    period:'Fourth Dynasty',material:'Limestone',
+    credits:[credit('khufu','tomb owner'),credit('merer','transport overseer','https://www.smithsonianmag.com/history/ancient-egypt-shipping-mining-farming-economy-pyramids-180956619/')],
+    hint:'Start at the northern end of the Giza plateau.',
+    fact:'One of Khufu’s builders left a diary. In it, an official named Merer recorded his crew’s boat trips to bring fine limestone from Tura for the pyramid’s smooth outer face.',
     source:'https://egymonuments.gov.eg/en/monuments/the-great-pyramid',
-    center:[29.979235,31.134203],view:[29.98048,31.134203],pitch:-.31,model:'pyramid',width:230.4,height:138.5
+    center:[29.979235,31.134203],view:[29.98061,31.13557],pitch:-.32,grade:62,model:'pyramid',width:230.4,height:138.5
   },
   'giza-khafre':{
     name:'Pyramid of Khafre',type:'pyramid',place:'Giza, Egypt',tags:['Cairo','Khefren','pyramids'],
-    fact:'Khafre built on higher ground than his father Khufu. Look near the summit for a surviving band of the smooth outer casing.',
+    period:'Fourth Dynasty',material:'Limestone',
+    credits:[credit('khafre','tomb owner')],
+    hint:'Look for the middle pyramid at Giza.',
+    fact:'Khafre’s masons set his tomb on higher ground than his father Khufu’s. The pale cap at the summit is a patch of the polished limestone that once covered most of the pyramid.',
     source:'https://egymonuments.gov.eg/en/monuments/pyramid-complex-of-khafre-khefren',
-    center:[29.976045,31.13049],view:[29.97724,31.13049],pitch:-.31,model:'pyramid',width:215.3,height:136.4
+    center:[29.976045,31.13049],view:[29.97771,31.12914],pitch:-.25,grade:68,model:'pyramid',width:215.3,height:136.4
   },
   'giza-menkaure':{
     name:'Pyramid of Menkaure',type:'pyramid',place:'Giza, Egypt',tags:['Cairo','Mykerinos','pyramids'],
-    fact:'The smallest of the three royal pyramids has a base less than a quarter the area of either neighbour. Red granite still lines its lower courses.',
+    period:'Fourth Dynasty',material:'Granite and limestone',
+    credits:[credit('menkaure','tomb owner')],
+    hint:'Walk southwest past Khafre’s pyramid.',
+    fact:'The masons who built Menkaure’s tomb left some of the red granite rough. Near the base, you can still see the work that lay ahead of them when the king died.',
     source:'https://egymonuments.gov.eg/en/monuments/pyramid-complex-of-menkaure',
-    center:[29.9725,31.12825],view:[29.97315,31.12825],pitch:-.31,model:'pyramid',width:104,height:61
+    center:[29.9725,31.12825],view:[29.97163,31.12908],pitch:-.23,grade:70,model:'pyramid',width:104,height:61
   },
   'chicago-cloud-gate':{
     name:'Cloud Gate',artist:'Anish Kapoor',material:'Stainless steel',type:'sculpture',place:'Millennium Park, Chicago',
     tags:['the bean','silver','mirror','skyline'],
-    fact:'The surface looks continuous, but it is made of polished steel plates. The arch underneath lets visitors walk into the curve of the sculpture.',
+    year:2004,yearEvent:'installation',
+    credits:[credit('anish-kapoor','sculptor','https://anishkapoor.com/110/cloud-gate-2')],
+    hint:'Look for the skyline reflected in Millennium Park.',
+    fact:'Anish Kapoor gave Chicago a second skyline, one you can walk under. Above the arch, polished steel curves back on itself, folding the city and the sky into the same reflection.',
     source:'https://chicago.gov/city/en/depts/dca/supp_info/chicago_s_publicartcloudgateinmillenniumpark.html',
-    center:[41.88266,-87.623305],view:[41.88254,-87.623305],pitch:-.17,model:'bean'
+    // Cook County 2017 laser returns. Center of the curved steel roof.
+    center:[41.88268156,-87.62331827],view:[41.882677,-87.62349],pitch:-.17,model:'bean',clearance:27
   },
   'dc-washington':{
     name:'Washington Monument',type:'obelisk',place:'National Mall, Washington DC',tags:['white','marble','USA'],
-    fact:'Look for a change in the colour of the marble partway up. After a long pause in construction, builders had to find stone from a different quarry.',
-    source:'https://www.nps.gov/wamo/index.htm',
-    center:[38.889484,-77.035279],view:[38.889484,-77.03475],pitch:-.74,model:'obelisk',height:169.3,width:16.8
+    year:1884,material:'Marble and granite',
+    credits:[credit('robert-mills','architect'),credit('thomas-casey','engineer')],
+    hint:'Follow the Reflecting Pool east from the Lincoln Memorial.',
+    fact:'Robert Mills drew a ring of columns around the foot of his monument. When Thomas Casey took over, he left them out. A single marble shaft now draws your eye straight up.',
+    source:'https://www.nps.gov/wamo/planyourvisit/park-brochure.htm',
+    // USGS_LPC_MD_VA_Sandy_NCR_2014_LAS_2015. Midpoints of opposing
+    // marble faces at multiple heights, checked against the tip returns.
+    center:[38.88947412,-77.03524391],view:[38.88947412,-77.03383],pitch:-.53,model:'obelisk',clearance:38,height:169.3,width:16.8
   },
   'buenos-aires-obelisco':{
     name:'Obelisco de Buenos Aires',artist:'Alberto Prebisch',year:1936,type:'obelisk',place:'Plaza de la República, Argentina',tags:['9 de Julio','Corrientes'],
-    fact:'The city raised this monument four centuries after its first founding. Prebisch also designed the nearby Gran Rex Theatre.',
-    source:'https://turismo.buenosaires.gob.ar/en/atractivo/obelisco-obelisk',
-    center:[-34.60374,-58.38157],view:[-34.60392,-58.38157],pitch:-.68,model:'obelisk',height:67.5,width:6.8
+    material:'Reinforced concrete',
+    credits:[credit('alberto-prebisch','architect')],
+    hint:'Find the crossing of Corrientes and Avenida 9 de Julio.',
+    fact:'Alberto Prebisch drew a slender obelisk to mark 400 years since the first founding of Buenos Aires. It took a crew of 150 just 31 days to raise it.',
+    source:'https://turismo.buenosaires.gob.ar/es/article/%C2%BFqu%C3%A9-%C3%ADcono-porte%C3%B1o-se-relaciona-con-egipto-un-terremoto-y-la-primera-fundaci%C3%B3n-de-buenos',
+    center:[-34.60374,-58.38157],view:[-34.60416,-58.38157],pitch:-.54,model:'obelisk',clearance:11,height:67.5,width:6.8
   }
 };
-export const artRoutes=Object.values(outdoorArt).map(w=>[
-  w.name,w.place,...w.view,...w.center,[w.place,w.type,w.artist,...w.tags,'art monument'].join(' '),w.pitch
+// Attachments are drawn by their existing campus, plaza, or street owners.
+// Anchor points come from the actual facade edges and path geometry.
+export const attachedStops={
+  'berkeley-durant-lions':["Durant Hall guardian lions",[37.87114659,-122.260047],[37.87112081,-122.26003846],.03,"Durant Hall Old Art Gallery Albert Bender stone lions Berkeley"],
+  'berkeley-sather-reliefs':["Sather Gate reliefs",[37.87025618,-122.25943202],[37.87022627,-122.25942519],-.18,"Melvin Earl Cummings Berkeley Sproul marble carving"],
+  'berkeley-ludwig':["Ludwig's Fountain",[37.86957436,-122.25948778],[37.86951669,-122.25947777],.14,"Lawrence Halprin fountain dog Sproul Berkeley"],
+  'berkeley-glade-seals':["Memorial Glade seals",[37.87303557,-122.2600363],[37.87301599,-122.26003516],.47,"Berkeley Tiffany bronze seal Memorial Glade"],
+  'berkeley-pelican-capitals':["Pelican capitals",[37.8706474,-122.25831337],[37.87063743,-122.25835309],-.34,"Berkeley Anthony Hall Pelican Dick O’Hanlon"],
+  'berkeley-giannini-harvest':["Agricultural figures at Giannini Hall",[37.87358624,-122.2622332],[37.87361525,-122.26216185],-.66,"Ellah Hays Berkeley harvest agriculture relief"],
+  'sf-pierpoint-ichiren':["Ichiren-Bozu",[37.76984745,-122.38911478],[37.769849,-122.389076],-.22,"Masako Miki Pierpoint Lane Mission Bay San Francisco bronze beads"],
+  'sf-pierpoint-orbital':["Orbital",[37.76982,-122.387867],[37.769845,-122.387925],-.16,"FUTUREFORMS Pierpoint Lane Mission Bay San Francisco stainless steel"],
+  'stanford-memorial-mosaic':["Memorial Church mosaic",[37.427163,-122.17036],[37.427214,-122.170333],-.64,"Stanford Main Quad Antonio Paoletti Salviati Lorenzo Zampato mosaic"]
+};
+export const artRoutes=Object.entries(outdoorArt).map(([id,w])=>[
+  w.name,w.title||w.name,...w.view,...w.center,artTerms(w)+' monument',w.pitch,id
 ]);
+for(const [id,[name,center,view,pitch,terms]] of Object.entries(attachedStops)){
+  artRoutes.push([name,name,...view,...center,terms+' art artwork',pitch,id]);
+}
+
+// Index once at street zoom. Keep the work's own mesh off the startup path.
+// Campus sculptures register on their mounted building instead.
+const byTile=new Map();
+export const maskedArt=[];
+for(const [id,work] of Object.entries(outdoorArt)){
+  if(!work.model&&!work.existing)continue;
+  const [lat,lon]=work.center;
+  const i=Math.floor(N*(180+lon)/360);
+  const j=Math.floor(N*(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2);
+  const key=i+j*N;
+  if(!byTile.has(key))byTile.set(key,[]);
+  byTile.get(key).push([id,work]);
+  if(work.clearance!==0&&(work.model||work.existing==='arch'))maskedArt.push(work);
+}
+const empty=[];
+export function tileArt(i,j){return byTile.get(((i%N)+N)%N+j*N)||empty}

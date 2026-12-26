@@ -239,7 +239,7 @@ if (data) {
     accountOf = attachAuth(server, { store, origin, ipOf: last, guestOf });
   }
 }
-server.listen(port, '127.0.0.1', () => console.log(stamp() + ' Aglitica (work in progress) on http://127.0.0.1:' + port + '/, serving version ' + versions.current));
+server.listen(port, '127.0.0.1', () => console.log(stamp() + ' World (work in progress) on ' + origin + '/, serving version ' + versions.current));
 
 // The running server keeps the modules it started with: this file, server/ and the game files those import. After one of them changes
 // it stops, for dev.sh to start it again, once nobody is playing or talking to a character or after ten minutes at most, and only when the changed files fit

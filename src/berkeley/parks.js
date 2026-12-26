@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {G,grant,makeRng,emit} from '../core.js';
 import {plantingMasks} from './campusTrees.js';
+import {offerPlant} from '../fieldJournal.js';
 import {COURTS} from './campusRoster.js';
 import {miniature} from './miniatures.js';
 import {compactGraphics} from '../quality/index.js';
@@ -22,7 +23,7 @@ function flower(white){
   }
   return art;
 }
-function bee(){
+export function bee(){
   const art=miniature(),ink='#35253a';
   art.bead('#ffab1e',0,0,0,.048,.052,.09);
   art.bead(ink,0,0,-.024,.05,.055,.024);
@@ -62,7 +63,7 @@ const grass=new Set(['grass','woods','field','scrub','grounds','park','garden'])
 export function parks(root,frame,roads,ground,origin,blocked){
   // Share geometry between neighbourhoods. No new meshes when a tile reloads.
   const used=new Map(),patches=new Map(),launchers=new Map(),scratch={};
-  const batches=[],pose=new T.Object3D();
+  const batches=[],pose=new T.Object3D(),beeTag={name:'Bee'};
   function batch(art,cap){
     const tmp=art.mesh(new T.Group());
     const mesh=new T.InstancedMesh(tmp.geometry,tmp.material,cap);
@@ -115,6 +116,7 @@ export function parks(root,frame,roads,ground,origin,blocked){
         }
         return true;
       }};
+    if(!gun)offerPlant(q.it,q.it.use);
     G.interactables.push(q.it);
   }
   const soil=plantingMasks.get(roads.campusTreeFits);
@@ -178,7 +180,10 @@ export function parks(root,frame,roads,ground,origin,blocked){
       show(q.daisy?white:yellow,q.x,q.y,q.z,q.yaw);
       if(bees.count>=8||Math.hypot(x-q.x,z-q.z)>13)continue;
       const a=now*1.7+q.phase;
-      show(bees,q.x+.43*Math.sin(a),q.y+.56+.116*Math.cos(3*a),q.z+.41*Math.cos(a),a+Math.PI/2);
+      const bx=q.x+.43*Math.sin(a),by=q.y+.56+.116*Math.cos(3*a),bz=q.z+.41*Math.cos(a);
+      show(bees,bx,by,bz,a+Math.PI/2);
+      beeTag.x=bx+origin.x;beeTag.y=by+origin.y;beeTag.z=bz+origin.z;
+      G.sys.real?.wildlife?.sighting(beeTag);
     }
     for(const q of launchers.values()){
       show(wheels,q.x,q.y,q.z,q.yaw);

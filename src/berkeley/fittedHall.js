@@ -208,9 +208,11 @@ function westLobby({point,grade,angle,slab,top,store,offset,signs,compact}){
   block(s*2.79,1.33,.52,3.18,-.55,3.4,concrete);
   part(s*1.24,3.26,.078,.028,3.79,.8,seam);
  }
- const [a,c]=point(-3.97,3.25);
+ // Leave the west inscription on the flat wall, clear of the door jamb.
+ const plaqueX=-4.22,plaqueWidth=1.94;
+ const [a,c]=point(plaqueX,3.25);
  signs.push({name:'E V A N S   H A L L',engraved:true,theme:{tint:'#b8b8b1'},plaque:top+2.22,
-   projection:.04,letterHeight:.26,front:{a,c,nx:Math.sin(angle),nz:Math.cos(angle),l:1.94}});
+   projection:.04,letterHeight:.26,front:{a,c,nx:Math.sin(angle),nz:Math.cos(angle),l:plaqueWidth}});
  // Terracotta landing with thin flush mortar joints.
  if(!compact){
   for(let j=1;j<16;j++)part(0,j*.22,5.38,.012,.001,.004,0xcca598);
@@ -224,7 +226,9 @@ function westLobby({point,grade,angle,slab,top,store,offset,signs,compact}){
   part(mid,3.32,span,.36,4.57,.11,cap);
   for(let j=0;j<span;j++){
    part(s*(3.5+j),3.33,.927,.29,3.89,.71,cap);
-   if(j%2===1)part(s*(3.5+j),3.38,.37,.36,-1.85,5.14,concrete);
+   const rib=s*(3.5+j);
+   if(j%2===1&&Math.abs(rib-plaqueX)>plaqueWidth/2+.185)
+    part(rib,3.38,.37,.36,-1.85,5.14,concrete);
    if(j%4===1){
     part(s*(3.5+j),2.25,3.14,1.4,7.7,1.13,cap);
     part(s*(3.5+j),2.18,3.14,1.42,7.62,.09,iron);
@@ -241,7 +245,8 @@ function westLobby({point,grade,angle,slab,top,store,offset,signs,compact}){
   for(const side of [-1,1])part(a,d+side*.352,.056,.056,h-.12,.93,0x797e7e);
   part(a,d,.057,.76,h+.8,.057,0x878d8f);
  }
- for(const a of [-5.17,5.17]){
+ // Align the left lamp with the next rib, outside the inscription sightline.
+ for(const a of [-6.5,5.17]){
   const d=6.46,h=grade(a,d)-top;
   part(a,d,.12,.12,h,2.88,iron);
   part(a,d,.235,.235,h,.48,iron);

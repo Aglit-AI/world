@@ -926,6 +926,16 @@ export function refInfo(ref) {
 }
 /** How many of an ITEMS id the party holds. */
 export const itemCount = (id) => G.inv.items[id] || 0;
+
+// The Bag shows flowers picked by hand, not rewards or drops. Older saves have
+// no source counts. The two park flowers were only obtainable by picking them.
+export const BAG_FLOWERS = ['wild_daisy', 'dandelion', 'purple_iris', 'fen_lotus'];
+export function pickedCount(id) {
+  const owned = itemCount(id);
+  const picked = G.inv.pickedFlowers?.[id];
+  if (Number.isSafeInteger(picked)) return Math.min(owned, Math.max(0, picked));
+  return id === 'wild_daisy' || id === 'dandelion' ? owned : 0;
+}
 /** True if the inventory holds every [id, n] pair. */
 export function hasItems(list, times = 1) {
   for (let i = 0; i < list.length; i++) if (itemCount(list[i][0]) < list[i][1] * times) return false;
@@ -936,6 +946,7 @@ export function removeItem(id, n = 1) {
   const have = G.inv.items[id] || 0;
   if (have < n) return false;
   if (have === n) delete G.inv.items[id]; else G.inv.items[id] = have - n;
+  if (BAG_FLOWERS.includes(id) && G.inv.pickedFlowers) G.inv.pickedFlowers[id] = pickedCount(id);
   emit('inv:changed', { id });
   return true;
 }
@@ -958,7 +969,14 @@ export function grant(ref, n = 1, source = '', opts) {
   // Lore books gave XP; heroes have no levels now (GEAR.md), so a book arrives as forge materials.
   if (kind === 'item' && BOOK_SWAP[id]) { let last = null; for (const [m, k] of BOOK_SWAP[id]) last = grant(m, k * n, source, opts); return last; }
   let inst = null;
-  if (kind === 'item') { if (!ITEMS[id]) { console.warn('[grant] unknown item', id); return null; } G.inv.items[id] = (G.inv.items[id] || 0) + n; }
+  if (kind === 'item') {
+    if (!ITEMS[id]) { console.warn('[grant] unknown item', id); return null; }
+    if (BAG_FLOWERS.includes(id)) {
+      G.inv.pickedFlowers ||= {};
+      G.inv.pickedFlowers[id] = pickedCount(id) + (source === 'gather' ? n : 0);
+    }
+    G.inv.items[id] = itemCount(id) + n;
+  }
   else if (kind === 'weapon') { if (!WEAPONS[id]) { console.warn('[grant] unknown weapon', id); return null; } for (let i = 0; i < n; i++) { inst = { uid: G.inv.nextUid++, id, level: 1 }; G.inv.weapons.push(inst); } }
   else if (kind === 'relic') { if (!RELICS[id]) { console.warn('[grant] unknown relic', id); return null; } for (let i = 0; i < n; i++) { inst = { uid: G.inv.nextUid++, id, level: 1 }; G.inv.relics.push(inst); } }
   else if (kind === 'recipe') { G.inv.recipes[id] = true; }

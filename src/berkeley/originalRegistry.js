@@ -15,7 +15,9 @@ async function read(path,limit,signal,tag,expected){
   const res=await fetch(base+path,{signal,credentials:'omit',cache:'no-store',redirect:'error',
     headers:tag?{'If-None-Match':tag}:{}});
   if(res.status===304)return null;
-  if(res.status===404&&path==='index.json')return {data:{schema:1,tiles:[]}};
+  // Atomic index replacement and reconnects can briefly return 404.
+  // Only a valid manifest may retire a working drawing.
+  if(res.status===404&&path==='index.json')throw Error('Index unavailable');
   if(!res.ok||Number(res.headers.get('content-length'))>limit)throw Error('Tile unavailable');
   const reader=res.body.getReader(),buf=new Uint8Array(limit);
   let size=0;
@@ -43,11 +45,19 @@ function validate(t,row){
     typeof t.data!=='string'||t.data.length>43692)throw Error('Bad shape metadata');
 }
 export function registry(frame,offset,roads){
-  let entries=[],next=0,etag='',error='',job,anchor,loaded=false;
+  let entries=[],next=0,scan=0,etag='',error='',job,anchor,loaded=false;
   const cache=new Map(),failed=new Map(),deferred=new Map();
+  // Reproject a tile only when the local map origin or scale changes.
+  // Weak keys release obsolete index generations automatically.
+  const projected=new WeakMap();
   const distance=(t,x,z)=>{
-    const [a,b]=frame.position(t.lat,t.lon);
-    return Math.max(Math.abs(x-a),Math.abs(z-b));
+    let point=projected.get(t);
+    if(!point||point.ox!==frame.ox||point.oz!==frame.oz||point.span!==frame.span){
+      const [a,b]=frame.position(t.lat,t.lon);
+      point={a,b,ox:frame.ox,oz:frame.oz,span:frame.span};
+      projected.set(t,point);
+    }
+    return Math.max(Math.abs(x-point.a),Math.abs(z-point.b));
   };
   function invalidate(t){
     const [x,z]=frame.position(t.lat,t.lon);
@@ -68,7 +78,7 @@ export function registry(frame,offset,roads){
       entries=[...map.values()];etag=tag||'';
       const keep=new Set(entries.filter(t=>t.state==='ready').map(revision));
       for(const k of failed.keys())if(!keep.has(k))failed.delete(k);
-      for(const [k,v] of cache)if(!keep.has(k)&&!entries.some(t=>site(t)===site(v.row)&&t.state==='ready')){
+      for(const [k,v] of cache)if(!keep.has(k)&&!entries.some(t=>site(t)===site(v.row)&&t.state!=='missing')){
         cache.delete(k);invalidate(v.row);
       }
     }
@@ -119,7 +129,7 @@ export function registry(frame,offset,roads){
     const now=performance.now();
     if(!anchor||distance(anchor,x,z)>100){
       const [lat,lon]=frame.coords(x,z);
-      anchor={lat,lon};next=Math.min(next,now+1500);
+      anchor={lat,lon};next=Math.min(next,now+1500);scan=0;
     }
     for(const [rim,q] of deferred){
       const [a,b]=frame.position(q.row.lat,q.row.lon);
@@ -130,6 +140,7 @@ export function registry(frame,offset,roads){
     }
     let row;
     if(now<next){
+      if(now<scan)return;
       const nearby=[];
       for(const t of entries)if(t.state==='ready'){
         const d=distance(t,x,z);
@@ -142,7 +153,9 @@ export function registry(frame,offset,roads){
           const hit=cache.get(k);cache.delete(k);cache.set(k,hit);
         }else if(!row&&!(failed.get(k)>now))row=t;
       }
-      if(!row)return;
+      // When all neighbours are resident, skip sorting and LRU churn
+      // on each frame. Still scan the next frame after a successful fetch.
+      if(!row){scan=now+180;return}
     }else next=now+4500;
     const abort=job=new AbortController(),timer=setTimeout(()=>abort.abort(),5000);
     (row?fetchTile(row,abort.signal):index(abort.signal)).catch(()=>{
@@ -151,7 +164,12 @@ export function registry(frame,offset,roads){
       else error='index unavailable';
     }).finally(()=>{
       clearTimeout(timer);
-      if(job===abort)job=null;
+      if(job===abort){
+        // Do not starve a ready tile when a slow index request consumes
+        // the entire poll period. Preserve the minimum interval between polls.
+        if(!row){next=Math.max(next,performance.now()+350);scan=0}
+        job=null;
+      }
     });
   }
   // OpenFreeMap z14/2621/6333. Two narrow spans, not the adjacent offices.
@@ -318,6 +336,6 @@ export function registry(frame,offset,roads){
     }
   }
   return {update,mounted,status,fit,pierpoint,describe,exterior,joinRoof,surfaceWriter,materials,gallery,stop(){
-    job?.abort();job=null;deferred.clear();changes.clear();next=0;
+    job?.abort();job=null;deferred.clear();changes.clear();next=scan=0;
   }};
 }

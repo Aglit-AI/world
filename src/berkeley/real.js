@@ -23,12 +23,12 @@ import {horizon} from './skyline.js';
 // A separate region on the existing World scene. Reuse the current character,
 // camera, combat, NPCs and input. The campaign keeps its own coordinates.
 import {transit} from './transit.js';
-import {treeImpact} from './treeDrops.js';
+import {plantRecorded,recordPlant} from '../fieldJournal.js';
 import {pedestrianBumps} from './bumps.js';
 import { aircraft } from './aircraft.js';
 import { climate } from './climate.js';
 import * as T from 'three';
-import { G, TERRAIN, emit, on, wrapAngle, getBootSave } from '../core.js';
+import { C, G, TERRAIN, emit, on, wrapAngle, getBootSave } from '../core.js';
 import {artGuide} from './publicArt.js';
 import {interiorPilot} from './interiorPilot.js';
 import { createDistrict } from './district.js';
@@ -37,7 +37,7 @@ const origin=new T.Vector3(30000,96,30000);
 const local=(x,z)=>Math.abs(x)>14000||Math.abs(z)>14000;
 const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 // Keep one static district per renderer. The streamed tiles and live services
-// are reset when returning to Dwamptopia. Reopening the map shares pending work.
+// are reset when returning to World. Reopening the map shares pending work.
 let ready;
 export function prepare(start){
   return ready??=build(start).catch(err=>{ready=null;throw err});
@@ -386,11 +386,54 @@ async function build(coordinates){
   }
   function reset(){
     bumps.reset();
+    clearPlant();
     unavailable.clear();
     if(G.sys.real===api)G.env.wetness=0;
     reviewed.clear();visits.reset();parkLife.reset();wildlife.reset();residentsHere.reset();scenery.reset();transport.reset();locals.reset();roads.reset();outer.reset();api.climate.reset();api.aircraft.reset();landing=null;
   }
   function home(){leaveMall();interior.leave();lastSafe=null;frame.reset();reset();faceCampus();visits.announce('Memorial Glade',...toLocal());remember()}
+  // Keep a blocked arrival on the same side of the site, inside the
+  // inspection radius. Recheck it when streamed solids replace previews.
+  function artLanding(u,v,subject){
+    const [a,b]=frame.position(...subject),scratch={};
+    const bearing=Math.atan2(u-a,v-b);
+    for(const r of [0,1.1,2.3,3.8,4.6]){
+      for(let j=0;j<(r?12:1);j++){
+        const t=bearing+(j%2?1:-1)*Math.ceil(j/2)*Math.PI/6;
+        const x=u+Math.sin(t)*r,z=v+Math.cos(t)*r;
+        if(blocked(x,z)||roads.surface(x,z)==='water')continue;
+        const floor=ground(x,z);
+        if(!Number.isFinite(floor)||G.sys.climb?.solids?.resolve(origin.x+x,origin.z+z,.43,origin.y+floor+.4,scratch).hit)continue;
+        return [x,z,Math.atan2(a-x,b-z)];
+      }
+    }
+    const [x,z]=nearby(u,v);
+    return [x,z,Math.atan2(a-x,b-z)];
+  }
+  // At most twelve small canvases (about 1.2 MiB of pixels) per World session.
+  // Copy the rendered frame once, after the camera settles, without another scene.
+  const snapshots=[];
+  function rememberView(loc){
+    const start=performance.now(),{x,z}=G.player.pos;
+    api.capturePreview=canvas=>{
+      const elapsed=performance.now()-start;
+      if(elapsed<1200||elapsed<4000&&roads.pending)return;
+      api.capturePreview=null;
+      if(G.mode!=='play'||document.hidden||!root.visible||!canvas.width||!canvas.height||
+         Math.hypot(G.player.pos.x-x,G.player.pos.z-z)>24||locationKey()!==saveKey)return;
+      try{
+        const image=document.createElement('canvas');
+        image.width=216;image.height=120;
+        const scale=Math.max(image.width/canvas.width,image.height/canvas.height);
+        const w=canvas.width*scale,h=canvas.height*scale;
+        image.getContext('2d').drawImage(canvas,(image.width-w)/2,(image.height-h)/2,w,h);
+        const old=snapshots.findIndex(q=>distance(q.loc,loc)<.00001);
+        if(old>=0)snapshots.splice(old,1);
+        snapshots.unshift({loc,image});
+        if(snapshots.length>12)snapshots.pop();
+      }catch{} // A missing canvas context must never interrupt play.
+    };
+  }
   function go(lat,lon,name,exact=false,yaw,region,entry,view=false,mall){
     leaveMall();
     interior.leave();
@@ -406,7 +449,10 @@ async function build(coordinates){
     if(frame.home&&!exact&&!entry)entry=interior.entrance(name);
     const landmark=!exact&&!entry&&reviewed.arrive(u,v);
     if(landmark){} // Already facing the landmark from its public viewpoint.
-    else if(exact&&!blocked(u,v))G.sys.player.teleport(origin.x+u,origin.z+v,yaw);
+    else if(view?.art){
+      const [a,b,heading]=artLanding(u,v,view.art);
+      G.sys.player.teleport(origin.x+a,origin.z+b,heading);
+    }else if(exact&&!blocked(u,v))G.sys.player.teleport(origin.x+u,origin.z+v,yaw);
     else if(name==='Slime cannon')G.sys.player.teleport(origin.x+u,origin.z+v-1.8,0);
     else if(frame.home&&(parkLife.visit(name)||campusCast.arrive(name))){} // face the activity from its sideline
     else if(frame.home&&name==='Eucalyptus Grove')G.sys.player.teleport(origin.x-543,origin.z+65,-1.14);
@@ -422,9 +468,11 @@ async function build(coordinates){
     }
     remember();
     const [a,b]=toLocal();
-    landing={x:a,z:b,street:!landmark&&!exact&&!entry&&!frame.home,floor:G.player.pos.y,rev:outer.revision,gen:roads.generation,until:performance.now()+20000};
+    landing={x:a,z:b,art:view?.art,street:!landmark&&!exact&&!entry&&!frame.home,floor:G.player.pos.y,rev:outer.revision,gen:roads.generation,until:performance.now()+20000};
+    api.musicTravel++;
     visits.announce(landmark||name,a,b,region);
-    if(mall)void enterMall(mall,trip);
+    if(mall){api.capturePreview=null;void enterMall(mall,trip)}
+    else rememberView([lat,lon]);
   }
   // Memorial Glade superstition. Only a continuous on-foot approach can
   // arm the trigger. Spawning or landing on the artwork remains silent.
@@ -532,12 +580,15 @@ async function build(coordinates){
     if(G.sys.real!==api)return;
     try{remember()}finally{
       offSeal?.();offSeal=null;resetSeal();
-      lastSafe=null;api.altitude=0;
+      lastSafe=null;api.altitude=0;api.capturePreview=null;snapshots.length=0;
       window.removeEventListener('pagehide',remember);
       document.removeEventListener('visibilitychange',onHidden);
       // Optional cleanup must never leave Dream Land using geographic terrain.
       detail('campus exit',()=>campusCast.deactivate());
       detail('wildlife exit',()=>wildlife.stop());
+      clearPlant();
+      const plantIndex=G.interactables.indexOf(plantPost);
+      if(plantIndex>=0)G.interactables.splice(plantIndex,1);
       ++trip;mallPending=false;
       detail('underground exit',()=>underground?.deactivate());
       underground=null;
@@ -598,22 +649,59 @@ async function build(coordinates){
       faceCampus();
       visits.announce('Memorial Glade',...toLocal());
     }
+    if(!api.capturePreview&&!destination?.mall)rememberView(frame.coords(...toLocal()));
     wildlife.start(saveKey);
+    clearPlant();
+    if(!G.interactables.includes(plantPost))G.interactables.push(plantPost);
     update();
     G.sys.net?.enterMap();
   }
   const animalTag={name:"Fox squirrel"},treeTag={};
   let scanTrees=0;
+  const plantPost={id:'world_plant',kind:'plant',prompt:'Record',enabled:false,auto:false,use(){
+    const p=G.player.pos;
+    if(!this.enabled||G.sys.real!==api||G.mode!=='play'||G.uiHold||G.player.state!=='ground'||
+      Math.abs(p.y-this.y)>2||Math.hypot(p.x-this.x,p.z-this.z)>C.INTERACT_RANGE+this.radius)return false;
+    const added=recordPlant(this.label);
+    clearPlant();
+    return added;
+  }};
+  function clearPlant(){
+    plantPost.enabled=false;api.tree=null;scanTrees=0;
+    if(G.focus===plantPost)G.focus=null;
+  }
+  function scanPlants(){
+    if(G.time.now<scanTrees)return;
+    plantPost.enabled=false;api.tree=null;
+    scanTrees=G.time.now+.19;
+    const p=G.player.pos;
+    let nearest=6.5,action=Infinity;
+    function consider(q){
+      if(!q.tree||Math.abs(p.y-q.base)>2)return;
+      const d=Math.hypot(q.x-p.x,q.z-p.z);
+      if(d<nearest){
+        nearest=d;api.tree=treeTag;
+        treeTag.x=q.x;treeTag.y=q.base+(q.low ? .8 : 1.53);treeTag.z=q.z;treeTag.name=q.tree;
+      }
+      if(d-q.r>=action||d>C.INTERACT_RANGE+q.r||plantRecorded(q.tree))return;
+      action=d-q.r;
+      Object.assign(plantPost,{x:q.x,y:q.base,z:q.z,radius:q.r,label:q.tree,enabled:true});
+    }
+    district.climb.near(p.x,p.z,6.5,consider);
+    district.city.userData.understory?.near(p.x,p.z,6.5,consider);
+    roads.nearPlants(p.x,p.z,6.5,consider);
+    if(!plantPost.enabled&&G.focus===plantPost)G.focus=null;
+  }
   const eye={position:new T.Vector3()};
   function update(){
     // The full-page atlas is independent of the paused 3D scene.
     if(G.mode==='menu'&&G.menu==='map')return;
     const [x,z]=toLocal();
-    if(underground?.update(x,z)){art.hide();landing=null;api.altitude=0;return;}
+    if(underground?.update(x,z)){clearPlant();art.hide();landing=null;api.altitude=0;return;}
     const insideRoom=interior.update(x,z);
     if(interior.activeDoor)landing=null;
     root.visible=local(G.player.pos.x,G.player.pos.z);
-    if(!root.visible){art.hide();return}
+    if(!root.visible){clearPlant();art.hide();return}
     if(performance.now()>=nextSave){remember();nextSave=performance.now()+2000}
     reviewed.follow(x,z);
     const oldGround=origin.y+(interior.surface(G.player.pos.x,G.player.pos.z)??ground(x,z,true));
@@ -663,41 +751,33 @@ async function build(coordinates){
       if(tower&&!G.world.earnedTitles?.tower_watch&&x*x+z*z<6.4**2&&Math.abs(G.player.pos.y-origin.y-tower.base-61)<.6)
         emit('world:viewpoint',{id:'tower_watch'});
     }
+    wildlife.begin();
     if(altitude<55){
       detail("scenery",()=>scenery.follow(x,z,outer.revision));
-      wildlife.begin();
       detail("local wildlife",()=>locals.follow(x,z));
       const nearbyWildlife=detail("campus wildlife",()=>district.wildlife(x,z,G.time.now))||locals.animal;
-      wildlife.end();
-      const animal=detail("companions",()=>pets(x,z,G.time.now,frame.home))||nearbyWildlife;
+      const companion=detail("companions",()=>pets(x,z,G.time.now,frame.home));
+      const animal=companion||nearbyWildlife;
       api.animal=animal?animalTag:null;
       if(animal) {
         animalTag.name=animal.name||'Fox squirrel';
         animalTag.x=animal.labelX+origin.x;animalTag.y=animal.labelY+origin.y;animalTag.z=animal.labelZ+origin.z;
+        if(companion)wildlife.sighting(animalTag);
       }
-      if(G.time.now>=scanTrees){
-        scanTrees=G.time.now+.19;
-        let best=6.5**2;
-        api.tree=null;
-        const p=G.player.pos;
-        district.climb.near(p.x,p.z,6.5,q=>{
-          if(!q.tree||p.y>q.top+2)return;
-          const d=(q.x-p.x)**2+(q.z-p.z)**2;
-          if(d>=best)return;
-          best=d;api.tree=treeTag;
-          treeTag.x=q.x;treeTag.y=Math.max(q.base+1.53,p.y+.48);treeTag.z=q.z;treeTag.name=q.tree;
-        });
-      }
-    }else{api.animal=api.tree=null}
+      if(insideRoom||transport.riding||G.player.seat||G.player.state!=='ground')clearPlant();
+      else scanPlants();
+    }else{api.animal=null;clearPlant()}
     // Flying wildlife remains active above the ground fauna cutoff, including on the observation deck.
-    api.animal=detail("peregrines",()=>falcons(x,G.player.pos.y-origin.y,z,G.time.now,frame.home?api.sky.night:1))||api.animal;
+    const falcon=detail("peregrines",()=>falcons(x,G.player.pos.y-origin.y,z,G.time.now,frame.home?api.sky.night:1));
+    if(falcon){api.animal=falcon;wildlife.sighting(falcon,true)}
     transport.follow(x,z);
     if(transport.riding||G.player.seat?.bench)landing=null;
     if(altitude<75){
-      detail("residents",()=>residentsHere.follow(x,z));
+      detail("residents",()=>residentsHere.follow(x,z,art.visitorSites));
       detail("parks",()=>parkLife.follow(x,z));
       detail("students",()=>campusCast.follow(x,z));
     }
+    wildlife.end();
     recordCost('local activity',lifeStart);
     if(landing){
       if(performance.now()>landing.until||Math.hypot(x-landing.x,z-landing.z)>4)landing=null;
@@ -713,6 +793,20 @@ async function build(coordinates){
             G.sys.player.teleport(origin.x+point[0],origin.z+point[1],p.yaw);
             remember();
             landing=null;
+          }
+        }
+      }
+      else if(landing.art&&(landing.rev!==outer.revision||landing.gen!==roads.generation)){
+        const p=G.player;
+        if(p.ride||p.deck||p.seat||p.climb?.on||Math.hypot(landing.x-x,landing.z-z)>.75)landing=null;
+        else{
+          const moved=landing.rev!==outer.revision;
+          landing.rev=outer.revision;landing.gen=roads.generation;
+          const [u,v,heading]=artLanding(landing.x,landing.z,landing.art);
+          const shifted=Math.hypot(u-x,v-z)>.1;
+          if(shifted||moved&&Math.abs(p.pos.y-origin.y-ground(u,v))>.45){
+            G.sys.player.teleport(origin.x+u,origin.z+v,shifted?heading:p.yaw);
+            landing.x=u;landing.z=v;
           }
         }
       }
@@ -806,7 +900,7 @@ async function build(coordinates){
     ctx.restore();
   }
   function mini(ctx,S,ppm,yaw){draw(ctx,S,S,ppm,yaw+Math.PI)}
-  function map(body,close){
+  function map(body,close,range){
     const names=roads.names().concat(transport.names());
     if(frame.home)names.push(...mapped.map(([n,x,z])=>[n,x,z,/library|museum|hall|stadium|tower|grove|plaza|theat|park|center/i.test(n)]));
     if(frame.home)names.push(...campusCast.names,['Rachel · Doe Memorial Library',-156,-60,true],['Lucas · Campanile wall',-5.2,11.7,true],['Fox squirrels · Campanile lawn',14.2,19,true]);
@@ -821,7 +915,8 @@ async function build(coordinates){
     for(const [name,,,d] of roads.entrances())door(name,d);
     names.unshift(...art.names());
     names.push(...parkLife.names());
-    return atlas(body,close,frame,toLocal(),names,go,developerMap?readCoverage:null,null,previous,G.cam);
+    return atlas(body,close,frame,toLocal(),names,go,developerMap?readCoverage:null,null,previous,G.cam,
+      locationKey()===saveKey?snapshots:[],range);
   }
   // Only on explicit @Lucas requests. Reuse the streamed map without
   // sharing other players, a search history or precise coordinates with AI.
@@ -874,8 +969,15 @@ async function build(coordinates){
     if(!frame.home){frame.reset();reset()}
     go(...frame.coords(-5.2,11.7),'Lucas · Campanile wall');
   }
-  const api={loginView,hotSnapshot,bumps,treeImpact,get terrainRevision(){return outer.revision},marker,visitLucas,partyTrip:(lat,lon)=>go(lat,lon),surveyPoint,guidePlaces,visitorPosition,placeVisitor,arriveTogether,fishingWater,footHeight:(x,z)=>local(x,z)?(indoorFloor(x,z)??ground(x-origin.x,z-origin.z,true))+origin.y:undefined,
+  function visitArt(work){
+    const [a,b]=work.view,[c,d]=work.center;
+    const yaw=Math.atan2((d-b)*Math.cos(a*Math.PI/180),a-c);
+    go(a,b,work.title||work.name,true,yaw,undefined,undefined,{pitch:work.pitch??-.17,art:work.center});
+  }
+  const api={visitArt,artView:art.view,loginView,hotSnapshot,bumps,get fieldPlace(){return visits.nearbyName(...toLocal())},get terrainRevision(){return outer.revision},marker,visitLucas,partyTrip:(lat,lon)=>go(lat,lon),surveyPoint,guidePlaces,visitorPosition,placeVisitor,arriveTogether,fishingWater,footHeight:(x,z)=>local(x,z)?(indoorFloor(x,z)??ground(x-origin.x,z-origin.z,true))+origin.y:undefined,
     get transit(){return transport.tag},get flight(){return api.aircraft.tag},
     locals,wildlife,catchCar:transport.catchCar,climate:climate(frame),aircraft:aircraft(root,frame,ground),altitude:0,horizon,respawn:()=>restoreSpot(lastSafe||savedPosition(G.world.lastVisit)),activate,deactivate,enter,remember,update,mini,map,get returnPoint(){return returnPoint}};
+  api.musicTravel=0;
+  api.musicDistrict=()=>visits.musicDistrict(...toLocal());
   return api;
 }

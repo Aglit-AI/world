@@ -76,7 +76,7 @@ function updateVisible(node) {
   for (let i = 0; i < node.children.length; i++) updateVisible(node.children[i]);
 }
 let earth = false, waterVisible = true;
-export function render(dt, afterRender, subject=null) {
+export function render(dt, afterRender, subject = null) {
   const d = saver.before(dt);
   if (d < 0) return;
   if (!earth) { camera.updateMatrixWorld(); updateFlora(camera, focus); }
@@ -101,6 +101,7 @@ export function render(dt, afterRender, subject=null) {
     } finally { renderer.autoClear = clear; }
   }
   saver.recordCost('draw', started);
+  afterRender?.(renderer.domElement);   // The frame limiter may skip a draw. Only copy a freshly rendered frame.
 }
 export function setQuality(q) {
   tier = q; if (!look) return; look.quality(saver.compactGraphics ? 'low' : TIER[q] || 'auto'); setFoliageAA(look.stats.msaa > 0); look.sun.castShadow = q !== 'low'; grassQ = q === 'high' ? 1 : q === 'medium' ? 0.8 : 0.5; grassR = -1; if (sky) sky.quality(q); setFloraDensity(grassQ * plants); saver.refresh();

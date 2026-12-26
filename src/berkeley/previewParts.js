@@ -31,6 +31,12 @@ const draws={
   campusFronts:'campusStyle campusFront',
   westCampus:'westStyle westCampus',
   northGateHall:'northStyle northGateHall',
+  gianniniArt:'gianniniStyle gianniniArt',
+  anthonyArt:'anthonyStyle anthonyArt',
+  havilandArt:'havilandStyle havilandArt',
+  minorPilot:'minorStyle minorPilot',
+  durantArt:'durantStyle durantHall',
+  philosophyArt:'philosophyStyle philosophyArt',
   mclaughlin:'mclaughlin',
   foothill:'dormWall',
   surveyRoof:'surveyRoof',
@@ -41,7 +47,7 @@ const draws={
 // of a changed helper as well, including indirect callers like Lafayette.
 const callers={
   facades:['streetfront','measured'],streetfront:['lafayette200'],
-  eastAsian:['campusFronts'],surveyRoof:['westCampus','northGateHall'],
+  eastAsian:['campusFronts'],surveyRoof:['westCampus','northGateHall','anthonyArt','havilandArt','minorPilot','philosophyArt','durantArt'],
   athletics:['amenities'],displays:['amenities'],shops:['amenities']
 };
 export function drawingEntries(files){

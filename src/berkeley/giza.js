@@ -1,0 +1,130 @@
+// Giza plateau. Dimensions in metres. Khufu's first ten courses follow
+// Petrie's ranges (https://livrepository.liverpool.ac.uk/3174669/1/443915.pdf#page=70).
+// Other heights, loss of casing and individual stones are stylized.
+import * as T from 'three';
+import {box as solid} from '../climb/solids.js';
+
+function stoneAtlas(rand){
+  // Sixteen offset courses. Each riser samples a single row. Taper is in
+  // world space so the blocks do not shrink towards the summit.
+  const c=document.createElement('canvas');
+  c.width=1024;c.height=512;
+  const g=c.getContext('2d');
+  g.fillStyle='#806c5e';g.fillRect(0,0,1024,512);
+  function slab(pt,shade){
+    g.fillStyle='rgb('+shade+','+shade+','+shade+')';
+    g.beginPath();
+    for(const [a,b] of pt)g.lineTo(a,b);
+    g.closePath();g.fill();
+  }
+  for(let row=0;row<16;row++){
+    const y=row*32;
+    for(let i=0;i<1024;){
+      const len=1024-i<128?1024-i:44+Math.floor(rand()*62);
+      const a=i+1,b=i+len-.5,v=184+rand()*70,chip=rand()*8;
+      const left=a+rand()*5,right=b-rand()*6;
+      slab([[a,y+5],[left,y+.6],[right,y+1],[b,y+7],[b,y+29],[right,y+31],[a+3,y+31],[a,y+27]],v*.7);
+      slab([[a,y+4],[left,y+.6],[right,y+1],[b,y+6],[b-3,y+26],[right,y+29],[a+4,y+30],[a,y+24]],v);
+      slab([[a,y+4],[left,y+.6],[right,y+1],[b,y+6],[b-chip,y+3],[a+chip,y+5]],Math.min(v+38,255));
+      slab([[a,y+4],[a+chip,y+5],[a+chip*.3,y+11],[a+2,y+26],[a,y+24]],v*.8);
+      for(let j=0;j<28;j++){
+        const u=a+rand()*(len-9),h=y+4+rand()*24;
+        slab([[u,h],[u+rand()*8,h-rand()],[u+rand()*4,h+rand()*4]],v*(.74+rand()*.42));
+      }
+      i+=len;
+    }
+  }
+  const t=new T.CanvasTexture(c);
+  t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;
+  return t;
+}
+
+export function giza({id,x,z,work:w},ground,{parent,quad},store,offset){
+  const base=ground(x,z),r=w.width/2,H=w.height;
+  const king=id==='giza-khufu',small=id==='giza-menkaure',tip=king?5:1.4;
+  let seed=Math.floor(H*13);
+  const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+  const n=king?203:small?88:196,lower=king?[1.48,1.29,1.18,1.12,1.01,1.02,1.05,.93,.9,.89]:[];
+  const rest=Array.from({length:n-lower.length},(_,i)=>.48+rand()*.24+.4*Math.exp(-(i%17)/3));
+  const k=(H-lower.reduce((a,b)=>a+b,0))/rest.reduce((a,b)=>a+b,0);
+  const heights=lower.concat(rest.map(d=>k*d)),width=y=>r-(r-tip)*y/H;
+  const pos=[],uv=[],rgb=[],c=new T.Color();
+  const p=(side,u,y,d)=>[[u,y,-d],[d,y,u],[-u,y,d],[-d,y,-u]][side];
+  function panel(a,b,e,f,u,v,s,t,albedo,low=1,high=1){
+    c.set(albedo);
+    for(const [q,U,V,l] of [[a,u,v,low],[b,s,v,low],[e,s,t,high],[a,u,v,low],[e,s,t,high],[f,u,t,high]]){
+      pos.push(...q);uv.push(U,V);rgb.push(c.r*l,c.g*l,c.b*l);
+    }
+  }
+  // The lower north passage, double chevron recess and Menkaure's broken
+  // north face interrupt the courses instead of sitting on top as decals.
+  function gap(y){
+    if(king&&y>6&&y<9.6)return [-.9,1.35+rand()*.4,2.6];
+    if(king&&y>14&&y<23.9)return [7.3,Math.min(5,(24.8-y)*.93)+rand()*.43,3.9];
+    if(small&&y>17&&y<46)return [rand()*.8,1+Math.sin((y-17)*.108)*3.6+rand()*1.3,2+rand()*3.1];
+  }
+  const desert='#f4cc92';
+  for(let j=0;j<4;j++)panel(p(j,r,-15,r),p(j,-r,-15,r),p(j,-r,0,r),p(j,r,0,r),0,0,2*r/22,1,desert);
+  let y=0;
+  for(const [i,h] of heights.entries()){
+    const Y=y+h,D=width(y),E=width(Y);
+    const casing=!small&&!king&&y>H*.794,granite=small&&i<16;
+    const shade=casing?'#fff3d3':granite?'#c18870':small?'#efc59a':king?'#fad39a':'#efc18e';
+    const under=casing?E:D-(D-E)*(.12+rand()*.3),opening=gap(y+h/2);
+    for(let j=0;j<4;j++){
+      const shift=rand()*2,tex=(i+j*5)%16/16;
+      const u=a=>a/23+shift;
+      function span(a,b,A,B,d=D,m=under,color=shade,light=1){
+        // North points down the negative Z axis. The west-to-east course
+        // runs right-to-left as seen from the northern approach.
+        const v=(.9+rand()*.14)*light;
+        panel(p(j,b,y,d),p(j,a,y,d),p(j,A,Y,m),p(j,B,Y,m),
+          u(b),tex,u(a),tex+1/16,color,v*(casing?.99:.84),v*1.06);
+        if(!casing){
+          const atEdge=q=>Math.abs(q)===under?Math.sign(q)*E:q;
+          panel(p(j,B,Y,m),p(j,A,Y,m),p(j,atEdge(A),Y,E),p(j,atEdge(B),Y,E),
+            u(B),tex+.045,u(A),tex+.012,color,1.08*light,.76*light);
+        }
+      }
+      if(j!==0||!opening)span(-D,D,-under,under);
+      else{
+        const [x0,w0,depth]=opening,a=x0-w0,b=x0+w0;
+        span(-D,a,-under,a);span(b,D,b,under);
+        span(a,b,a,b,D-depth,under-depth,'#664331',.52);
+        for(const q of [a,b]){
+          panel(p(0,q,y,D),p(0,q,y,D-depth),p(0,q,Y,under-depth),p(0,q,Y,under),
+            0,tex,depth/22,tex+.06,'#b77d51',.85,.6);
+        }
+        panel(p(0,a,y,D),p(0,b,y,D),p(0,b,y,D-depth),p(0,a,y,D-depth),
+          0,tex,.4,tex+.12,'#926247',.78,.38);
+      }
+    }
+    y=Y;
+  }
+  panel([-tip,H,-tip],[-tip,H,tip],[tip,H,tip],[tip,H,-tip],0,0,tip/10,tip/6,desert);
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
+  geo.computeVertexNormals();
+  const map=stoneAtlas(rand),mat=new T.MeshLambertMaterial({vertexColors:true,map,side:T.DoubleSide});
+  const masonry=new T.Mesh(geo,mat);
+  masonry.name=w.name;masonry.position.set(x,base,z);masonry.receiveShadow=true;
+  parent.add(masonry);
+  geo.addEventListener('dispose',()=>{mat.dispose();map.dispose()});
+  if(king){
+    // Chevron lintels, about 7 m off axis, over the original north entry.
+    // https://khufupyramid.dk/inside-dimensions/the-entrance
+    const point=(a,y,inset)=>[x+7.3+a,base+y,z-width(y)+inset];
+    for(const s of [-1,1])for(const bottom of [16.1,18.12]){
+      const a=point(s*4.96,bottom,-.12),b=point(0,bottom+3.46,-.12);
+      const e=point(0,bottom+5.12,-.12),f=point(s*4.96,bottom+1.66,-.12);
+      quad(a,b,e,f,'#ecc996');
+      quad(a,b,point(0,bottom+3.46,3.7),point(s*4.96,bottom,3.7),'#886043');
+      quad(f,e,point(0,bottom+5.12,2.3),point(s*4.96,bottom+1.66,2.3),'#d7b786');
+    }
+  }
+  if(store)store.add(solid(offset.x+x,offset.z+z,r,r,0,-Infinity,offset.y+base+H,'wall',{
+    sampleTop:(a,b)=>offset.y+base+H*Math.min(1,(r-Math.max(Math.abs(a-offset.x-x),Math.abs(b-offset.z-z)))/(r-tip))
+  }));
+}

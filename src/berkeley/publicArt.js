@@ -1,5 +1,11 @@
-import {outdoorArt} from './outdoorArt.js';
-import {collectArt} from '../artCollection.js';
+import {localize} from '../i18n.js';
+import {credit,artTerms} from './artCredits.js';
+import {gianniniWorks} from './gianniniArt.js';
+import {anthonyWorks} from './anthonyArt.js';
+import {wallDistance} from './mutianyuPath.js';
+import {outdoorArt,attachedStops} from './outdoorArt.js';
+import {artRecorded, collectArt} from '../artCollection.js';
+import {photographArt} from './artThumbnail.js';
 import {G} from '../core.js';
 import {DIALOGUES} from '../data.js';
 
@@ -9,68 +15,137 @@ import {DIALOGUES} from '../data.js';
 const campusArt=new Map();
 let campusRevision=0;
 export function registerCampusArt(group,id,points){
-  campusArt.set(id,points.map(([x,z,radius])=>({id,x,z,radius,group})));
+  campusArt.set(id,points.map(([x,z,radius,viewBase])=>({id,x,z,radius,group,viewBase})));
   campusRevision++;
   group.addEventListener('removed',()=>{
     if(campusArt.get(id)?.[0]?.group===group){campusArt.delete(id);campusRevision++}
   });
 }
 export const artworks={
-  ...outdoorArt,
+  'berkeley-durant-lions':{
+    name:'Durant Hall guardian lions',place:'UC Berkeley',material:'Stone',type:'sculpture',
+    tags:['statues','guardian lions','Durant Hall','Old Art Gallery','Albert Bender'],
+    credits:[credit('albert-bender','donor','https://annharlow.com/about-albert-bender/')],
+    hint:'Look on either side of the entrance to Durant Hall.',
+    fact:'These stone lions were a gift from Albert Bender. Long before they took up their posts at Durant Hall, the pair greeted visitors to Berkeley’s old art gallery.',
+    source:'https://annharlow.com/about-albert-bender/'
+  },
+  ...outdoorArt,...gianniniWorks,...anthonyWorks,
   'berkeley-sather-reliefs':{
     name:'Sather Gate reliefs',artist:'Melvin Earl Cummings',material:'Marble',
     place:'UC Berkeley',type:'relief',tags:['sculpture','statue','carving','Sproul','panels','architecture'],
-    fact:'Each of the eight panels represents a field of study. The four facing Sproul Plaza represent agriculture, architecture, art and electricity.',
+    credits:[credit('melvin-earl-cummings','sculptor')],
+    hint:'Look up as you pass through Sather Gate.',
+    fact:'Melvin Earl Cummings carved eight fields of study into the marble of Sather Gate. One of the figures facing Sproul Plaza represents electricity. Can you pick her out?',
     source:'https://www.si.edu/object/sather-gate-sculpture%3Asiris_ari_336805'
   },
   'berkeley-ludwig':{
     name:"Ludwig's Fountain",place:'Upper Sproul Plaza, UC Berkeley',type:'fountain',
     tags:['Ludwig','water','campus canine','dog','plaque'],
-    fact:'A German shorthaired pointer used to visit the fountain every day. The university named it for him. Look for his plaque in the paving.',
-    source:'https://www.berkeley.edu/about/history-discoveries/'
+    credits:[credit('lawrence-halprin','plaza designer','https://newsarchive.berkeley.edu/news/media/releases/2004/02/18_SPren.shtml')],
+    hint:'Visit the fountain in Upper Sproul Plaza.',
+    fact:'Lawrence Halprin designed Sproul Plaza. A dog named Ludwig gave the fountain its name by wading in and waiting for a passing student to toss him a tennis ball.',
+    source:'https://www.berkeley.edu/map/ludwigs-fountain/'
   },
   'sf-pierpoint-ichiren':{
     name:'Ichiren-Bozu',artist:'Masako Miki',year:2020,material:'Painted bronze',
     place:'Pierpoint Lane, San Francisco',type:'sculpture',tags:['blue','statue','OpenAI','prayer beads','1455 Third','Mission Bay'],
-    fact:'The stacked blue forms are part of a group of nine sculptures inspired by Japanese folklore.',
+    credits:[credit('masako-miki','sculptor')],
+    hint:'Follow Pierpoint Lane through Mission Bay.',
+    fact:'Masako Miki imagined a string of prayer beads coming to life. Cast in bronze and painted blue, the beads lean against each other as if they’ve just learned to stand.',
     source:'https://jessicasilvermangallery.com/wp-content/uploads/2024/07/2021-November_Miki_Art-Plugged.pdf#page=6'
   },
   'sf-pierpoint-orbital':{
-    name:'Orbital',artist:'FUTUREFORMS',material:'Stainless steel',
+    name:'Orbital',artist:'FUTUREFORMS',material:'Stainless steel and aluminum',
     place:'Pierpoint Lane, San Francisco',type:'sculpture',tags:['public art','spiral','Mission Bay','pavilion'],
-    fact:'Walk around the spiraling supports to see how the openings frame the garden at the east end of the lane.',
-    source:'https://futureforms.squarespace.com/orbital'
+    year:2021,
+    credits:[credit('futureforms','studio')],
+    hint:'Walk to the garden at the east end of Pierpoint Lane.',
+    fact:'FUTUREFORMS gave this garden pavilion three legs that coil toward the sky. Outside, the steel folds like origami. Step under the canopy and the folds give way to color.',
+    source:'https://www.futureforms.us/orbital'
   },
   'stanford-memorial-mosaic':{
     name:'Memorial Church mosaic',artist:'Salviati & Co.',place:'Main Quad, Stanford',type:'mosaic',
     tags:['church','facade','Venice','Paoletti'],
-    fact:'Antonio Paoletti painted watercolors for the church mosaics. The artists could choose from more than 20,000 shades of small tiles.',
+    material:'Glass mosaic',
+    credits:[credit('antonio-paoletti','designer'),credit('salviati','mosaic workshop'),credit('lorenzo-zampato','mosaicist')],
+    hint:'Face the church across Stanford’s Main Quad.',
+    fact:'Antonio Paoletti painted the scene in watercolor. In Venice, the mosaic artists of Salviati & Co. chose from thousands of shades of tile to give his brushstrokes a life in glass.',
     source:'https://orsl.stanford.edu/memorial-church-history'
   },
   'berkeley-glade-seals':{
     name:'Memorial Glade seals',place:'UC Berkeley',type:'seal',tags:['campus','university','4.0','tradition','Doe Library'],
-    fact:'The War Classes donated these seals. Many students walk around them because campus lore says stepping on one costs you a perfect GPA.',
+    credits:[credit('tiffany','seal designer','https://brand.berkeley.edu/visual-identity/icons-secondary-marks/'),credit('war-classes','donor')],
+    hint:'Check the paving around Memorial Glade.',
+    fact:'The design goes back to a seal Tiffany & Co. made for the university in 1895. Students say one step on it can cost you a perfect GPA. Watch how many feet take the long way around.',
     source:'https://inspire.berkeley.edu/p/promise-may-2018/150-years-light/'
   }
 };
 
+for(const [id,[,center,view,pitch]] of Object.entries(attachedStops)){
+  Object.assign(artworks[id],{center,view,pitch});
+}
+
+// A fixed in-world sightline per work. Eye, subject, and vertical field
+// of view are relative to the mounted sculpture in local metres. Reserve
+// the lower quarter for the regular dialogue, leaving movement untouched.
+const views={
+  'berkeley-campanile':[[-78,38,34],[0,46,0],74],
+  'berkeley-glade-seals':[[.35,3.25,1.4],[0,0,0],44],
+  'berkeley-ludwig':[[2.4,5.8,5.2],[-.83,.65,-4.86],55],
+  'berkeley-sather-reliefs':[[1,2.5,5.8],[0,2.3,0],53],
+  'berkeley-giannini-harvest':[[11,10,-4],[-6.4,12.3,2.9],43],
+  'berkeley-pelican-capitals':[[-5.7,2.5,1.7],[.65,3.2,0],47],
+  'berkeley-durant-lions':[[1.9,1.85,4.3],[0,1.2,0],46],
+  'sf-pierpoint-ichiren':[[5.1,2.8,6.9],[0,2.9,0],51],
+  'sf-pierpoint-orbital':[[7,4.2,9],[0,2.55,0],55],
+  'stanford-memorial-mosaic':[[6,10,-16],[-2.3,12,5],49],
+  'berkeley-rondo-ii':[[2,2.65,10.2],[0,2.1,0],44],
+  'ny-liberty':[[47,63,53],[0,71,0],59],
+  'beijing-mutianyu-14':[[22,20,32],[-8,7,1],45],
+  'giza-khufu':[[164,35,-260],[0,62,0],47],
+  'giza-khafre':[[-164,40,-250],[0,62,0],47],
+  'giza-menkaure':[[75,18,-118],[0,28,0],47],
+  'chicago-cloud-gate':[[-18,3.6,8],[0,4.8,0],46],
+  'paris-triomphe':[[21,12,65],[0,24,0],60],
+  'paris-eiffel':[[202,125,146],[0,149,0],84],
+  'tokyo-tower':[[176,126,160],[0,155,0],86],
+  'dc-washington':[[152,65,58],[0,80,0],74],
+  'buenos-aires-obelisco':[[17,28,61],[0,32,0],74]
+};
 export function artGuide(origin,frame,roads,seals,ground){
+  let inspection;
+  function view(aspect){
+    if(!inspection||!G.dialogue.active||G.dialogue.id!=='world_artwork')return;
+    const {x,z,id}=inspection,pose=views[id]||inspection.work?.pose||artworks[id]?.pose;
+    if(!pose||!Number.isFinite(aspect))return;
+    // A pool is level even where the surrounding survey slopes.
+    const y=origin.y+(inspection.viewBase??ground(x,z));
+    if(!Number.isFinite(y))return;
+    const [[a,b,c],[u,v,w],fov]=pose;
+    const k=Math.max(1,Math.min(1.65,.98/aspect));
+    const dip=Math.hypot(a-u,b-v,c-w)*Math.tan(fov*Math.PI/360)*(aspect<.85?.31:.24)*k;
+    const X=origin.x+x,Z=origin.z+z;
+    return [fov,X+u+(a-u)*k,y+v+(b-v)*k,Z+w+(c-w)*k,X+u,y+v-dip,Z+w];
+  }
   let seen=-1,points=[],version=-1,home,last=-Infinity,selected;
-  const item={kind:'artwork',prompt:'View artwork',enabled:false,auto:false,radius:1,use(){
-    if(!selected||selected.group&&!selected.group.parent?.visible||!item.enabled||G.mode!=='play'||G.dialogue.active)return false;
+  const item={kind:'artwork',prompt:'Record',enabled:false,auto:false,radius:1,use(){
+    if(!selected||(selected.group&&(!selected.group.visible||!selected.group.parent?.visible))||!item.enabled||G.mode!=='play'||G.uiHold||G.dialogue.active)return false;
     const {id}=selected;
-    const work=artworks[id];
-    const credit=[work.artist,work.year,work.material,work.place].filter(Boolean).join(' · ');
-    DIALOGUES.world_artwork={lines:[[work.name,credit+'\n'+work.fact]]};
+    const work=selected.work||artworks[id];
+    const label=localize('art',id,work,['title','name','fact']);
+    DIALOGUES.world_artwork={lines:[[label.title||label.name,label.fact]]};
     if(!G.sys.quests.startDialogue('world_artwork'))return false;
-    collectArt(id);
+    inspection=selected.anchor||selected;
+    collectArt(id, work, ready => photographArt(G.sys.real, view, G.three.camera, ready));
+    item.prompt='View artwork';
     return true;
   }};
   function refresh(){
     if(version===roads.generation&&home===frame.home&&seen===campusRevision)return;
     seen=campusRevision;
     version=roads.generation;home=frame.home;
-    points=roads.artPoints().filter(q=>artworks[q.id]);
+    points=roads.artPoints().filter(q=>q.work||artworks[q.id]);
     if(home)for(const group of campusArt.values())points.push(...group);
     if(home&&seals)for(const [x,z] of seals.centers)points.push({id:'berkeley-glade-seals',x,z,radius:1});
   }
@@ -92,28 +167,57 @@ export function artGuide(origin,frame,roads,seals,ground){
       if(q.view){
         const [u,v]=q.view,dx=Math.abs(q.x-x),dz=Math.abs(q.z-z);
         const edge=(q.square?Math.max(dx,dz):Math.hypot(dx,dz))-q.radius;
-        const d=Math.min(Math.hypot(u-x,v-z),Math.max(0,edge));
-        if(d<dist&&d<5){best={...q,x,z,radius:1};dist=d}
+        let d=Math.min(Math.hypot(u-x,v-z),Math.max(0,edge));
+        if(q.wall){
+          d=Math.min(d,Math.max(0,wallDistance(x-q.x,z-q.z)-3.5));
+        }
+        // A neighbouring installation's broad footprint must not win a
+        // tie against the station the player just chose.
+        const distToView=Math.hypot(u-x,v-z);
+        const score=distToView<1?distToView-1:d+Math.min(1,distToView*.002);
+        if(score<dist&&d<5){best={...q,x,z,radius:1,anchor:q};dist=score}
         continue;
       }
       const d=Math.hypot(q.x-x,q.z-z);
       if(d<dist&&d<3+(q.radius||1)){best=q;dist=d}
     }
     if(!best){hide();return}
-    const y=origin.y+ground(best.x,best.z);
+    const surface=origin.y+ground(best.x,best.z);
+    const y=best.wall&&p.pos.y>=surface-1&&p.pos.y<surface+20?p.pos.y:surface;
     if(!Number.isFinite(y)){hide();return}
     selected=best;
-    Object.assign(item,{id:'art_'+best.id,ref:best.id,label:artworks[best.id].name,
+    Object.assign(item,{id:'art_'+best.id,ref:best.id,label:(best.work||artworks[best.id]).name,
+      prompt:artRecorded(best.id)?'View artwork':'Record',
       x:origin.x+best.x,z:origin.z+best.z,y,radius:best.radius||1,enabled:true});
   }
-  return {hide,follow,
+  // Reuse the same mounted anchors as the prompt. A distant overlook,
+  // including the Great Wall approach, takes priority over a rooftop.
+  function visitorSites(){
+    refresh();
+    const sites=[];
+    for(const q of points){
+      if(q.group&&(!q.group.parent?.visible||!q.group.visible))continue;
+      const work=q.work||artworks[q.id],pose=views[q.id]||work.pose;
+      if(!pose)continue;
+      const [px,,pz]=pose[0];
+      const dx=q.view?q.view[0]-q.x:px,dz=q.view?q.view[1]-q.z:pz;
+      const length=Math.hypot(dx,dz);
+      if(length<.01)continue;
+      const nx=dx/length,nz=dz/length;
+      const distance=q.view?length:(q.radius||1)+2.6;
+      sites.push({art:true,id:q.id,group:q.group,name:work.title||work.name,x:q.x,z:q.z,
+        u:q.x+nx*distance,v:q.z+nz*distance,nx,nz});
+    }
+    return sites;
+  }
+  return {hide,follow,view,visitorSites,
     activate(){version=-1;last=-Infinity;if(!G.interactables.includes(item))G.interactables.push(item)},
-    deactivate(){hide();points=[];const i=G.interactables.indexOf(item);if(i>=0)G.interactables.splice(i,1)},
+    deactivate(){inspection=null;hide();points=[];const i=G.interactables.indexOf(item);if(i>=0)G.interactables.splice(i,1)},
     names(){
       refresh();
       return points.map(q=>{
-        const a=artworks[q.id];
-        return [a.name,...(q.view||[q.x,q.z]),false,'artwork',a.name,['art','artwork',a.type,a.place,a.artist,a.year,a.material,...a.tags].filter(Boolean).join(' ')];
+        const a=q.work||artworks[q.id];
+        return [a.name,...(q.view||[q.x,q.z]),false,'artwork',a.title||a.name,artTerms(a),q.id,q.work];
       });
     }
   };

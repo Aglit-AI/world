@@ -1,0 +1,58 @@
+// Stable contributor IDs span works and cities. A name in the label may
+// also be a patron, a donor, or the subject. Never infer authorship from text.
+const contributors={
+  'john-galen-howard':{name:'John Galen Howard'},
+  'jane-sather':{name:'Jane K. Sather',aliases:['Jane Kroemer Sather']},
+  'bruce-beasley':{name:'Bruce Beasley'},
+  'gustave-eiffel':{name:'Gustave Eiffel',aliases:['Alexandre Gustave Eiffel','Eiffel and Company']},
+  'maurice-koechlin':{name:'Maurice Koechlin'},
+  'emile-nouguier':{name:'Émile Nouguier'},
+  'stephen-sauvestre':{name:'Stephen Sauvestre'},
+  'jean-francois-chalgrin':{name:'Jean-François Chalgrin',aliases:['Jean François Thérèse Chalgrin']},
+  'jean-arnaud-raymond':{name:'Jean-Arnaud Raymond'},
+  'abel-blouet':{name:'Abel Blouet',aliases:['Guillaume Abel Blouet']},
+  'napoleon-i':{name:'Napoleon I',aliases:['Napoléon Bonaparte']},
+  'tachu-naito':{name:'Tachū Naitō',aliases:['Naito Tachu','内藤多仲']},
+  'frederic-bartholdi':{name:'Frédéric Auguste Bartholdi',aliases:['Auguste Bartholdi','Frédéric Bartholdi']},
+  'richard-morris-hunt':{name:'Richard Morris Hunt'},
+  'ming-builders':{name:'Ming dynasty builders',aliases:['Ming masons']},
+  'xu-da':{name:'Xu Da',aliases:['徐达','徐達']},
+  'khufu':{name:'Khufu',aliases:['Cheops']},
+  'merer':{name:'Merer'},
+  'khafre':{name:'Khafre',aliases:['Khefren','Chephren']},
+  'menkaure':{name:'Menkaure',aliases:['Mykerinos','Mycerinus']},
+  'anish-kapoor':{name:'Anish Kapoor',aliases:['Sir Anish Kapoor']},
+  'robert-mills':{name:'Robert Mills'},
+  'thomas-casey':{name:'Thomas Lincoln Casey',aliases:['Thomas Casey']},
+  'alberto-prebisch':{name:'Alberto Prebisch'},
+  'albert-bender':{name:'Albert Bender'},
+  'melvin-earl-cummings':{name:'Melvin Earl Cummings',aliases:['Earl Cummings']},
+  'lawrence-halprin':{name:'Lawrence Halprin'},
+  'masako-miki':{name:'Masako Miki'},
+  'futureforms':{name:'FUTUREFORMS',aliases:['Future Forms']},
+  'antonio-paoletti':{name:'Antonio Paoletti'},
+  'salviati':{name:'Salviati & Co.',aliases:['Salviati and Company']},
+  'lorenzo-zampato':{name:'Lorenzo Zampato'},
+  'tiffany':{name:'Tiffany & Co.',aliases:['Tiffany and Company']},
+  'war-classes':{name:'Berkeley War Classes'},
+  'dick-ohanlon':{name:'Dick O’Hanlon',aliases:['Richard O’Hanlon','Dick Ohanlon','Richard Ohanlon']},
+  'ellah-hays':{name:'Ellah Hays'}
+};
+
+// Only these roles count for creator collections. Supporting credits remain
+// searchable, but a donor or a nearby plaza designer does not own the work.
+const creativeRoles=new Set(['sculptor','engineer','architect','completion architect',
+  'pedestal architect','designer','studio','mosaic workshop','mosaicist','seal designer','builders']);
+
+export function credit(id,role,source){
+  const {name,aliases=[]}=contributors[id];
+  return {id,name,aliases,role,creator:creativeRoles.has(role),source};
+}
+
+// Use the same folded search terms for remote travel and mounted objects.
+// Locations and alternate spellings are never prepended to the label.
+export function artTerms(work){
+  const people=work.credits.flatMap(c=>[c.name,...c.aliases,c.role]);
+  return [work.name,work.title,work.place,work.type,work.year,work.material,
+    ...people,...work.tags,'art','artwork'].filter(Boolean).join(' ');
+}

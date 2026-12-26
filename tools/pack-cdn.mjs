@@ -38,6 +38,10 @@ for (const { name, file } of versions.get(current)) {
   if (name.endsWith('.js')) modules.set(name, { body: await readFile(file) });
 }
 hintStartup(modules, current);
+// The shared HTML must never preload the optional adventure or its roster.
+if (page.body.includes(current + '/src/worlds/dwamptopia/')) {
+  throw Error('Dwamptopia must stay out of the default client preloads');
+}
 // Retain approved public frame origins only. Never export the game host,
 // its credentials or the release configuration.
 const cfg = JSON.parse(await readFile(path.join(root, 'server/hosted.json'), 'utf8'));

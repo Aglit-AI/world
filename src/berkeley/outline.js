@@ -85,7 +85,7 @@ export function fillOutlines(tiles,ways,inside,campus){
       seen.add(source.id);
     }
     const {x,z}=source;
-    if(campus(x,z))continue;
+    if(campus(x,z,source.rim?.[0]))continue;
     const intersects=h=>overlaps(source,h,inside);
     if(visit(source,k=>layers.some(layer=>layer.get(k)?.some(intersects))))continue;
     const k=cell(x)+','+cell(z);

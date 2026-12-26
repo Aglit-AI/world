@@ -1,4 +1,6 @@
+import {t} from '../i18n.js';
 import {artRoutes} from './outdoorArt.js';
+import {musicPlaces} from '../musicPlaces.js';
 // Global discovery of built landmarks should work even without a geocoder.
 // These are pedestrian viewpoints. Keep the actual coordinates out of labels.
 const routes=[
@@ -53,8 +55,8 @@ const routes=[
   ['UC Berkeley · Memorial Pool','Memorial Pool',37.8730643,-122.2601490,37.8730675,-122.2602164,'university of california berkeley reflecting pond northwest glade',.29],
   ['UC Berkeley · Memorial Glade','Memorial Glade',37.873015,-122.259835,37.872060,-122.257832,'university of california berkeley doe library campanile'],
   ...artRoutes
-].map(([name,title,a,b,c,d,tags,pitch])=>({name,title,loc:[a,b],resume:true,view:pitch==null?true:{pitch},
-  yaw:Math.atan2((d-b)*Math.cos(a*Math.PI/180),a-c),key:fold(name+' '+tags)}));
+].map(([name,title,a,b,c,d,tags,pitch,artId])=>({name,title,loc:[a,b],resume:true,artId,view:artId?{pitch,art:[c,d]}:pitch==null?true:{pitch},
+  yaw:Math.atan2((d-b)*Math.cos(a*Math.PI/180),a-c),key:fold(name+' '+tags+(artId?' '+t('art.'+artId+'.name',name)+' '+t('art.'+artId+'.title',title):''))}));
 export {routes as authored};
 export const officePlaces=routes.slice(0,3).map(({loc,name})=>[...loc,name,'Offices']);
 export function fold(s){
@@ -72,6 +74,19 @@ export function landmarks(key){
   if(key.length<3)return [];
   const words=key.split(' ');
   return routes.filter(r=>words.every(w=>r.key.split(' ').some(k=>k.startsWith(w)||similar(k,w))));
+}
+// Search only metadata. A visit pin is not proof of walkable ground.
+// Reuse existing pedestrian viewpoints within rounding tolerance (~2 m).
+const songPins = musicPlaces.map(({title,place,visit}) => {
+  const route = routes.find(r => Math.hypot(r.loc[0]-visit[0], r.loc[1]-visit[1]) < .00002);
+  const name = title+' · '+place;
+  return {name, loc:visit, songRoute:route, pinOnly:!route, terms:fold(name)};
+});
+export function songMatches(query) {
+  const key = fold(query);
+  if (key.length < 3) return [];
+  const words = key.split(' ');
+  return songPins.filter(p => words.every(w => p.terms.includes(w)));
 }
 // Focus a qualified query on the named town, even if the map source
 // assigns its streets to another municipality. No device location needed.

@@ -54,7 +54,7 @@ export function plantRadius([x,z,habitat,mapped],flora,burialGround){
   return reach[kind]*width+.45;
 }
 
-export function plant(x,z,n,size,habitat,flora,{ground,box,tri,put,trunk,palm,burialGround},mapped){
+export function plant(x,z,n,size,habitat,flora,{ground,box,tri,put,trunk,lowPlant,palm,burialGround},mapped){
   const y=ground(x,z)-.085;
   if(y<=-96)return;
   const kind=plantKind(x,z,n,habitat,flora,mapped,burialGround);
@@ -110,11 +110,13 @@ export function plant(x,z,n,size,habitat,flora,{ground,box,tri,put,trunk,palm,bu
     return;
   }
   if(kind==='desert'){
+    lowPlant?.(x,y,z,'Desert succulent');
     crown(.12,1.06,.17,10);
     if(accent>.6){stem(0,0,1.7,.053,'#b18e50');stem(0,0,1.84,.025,'#fcac51')}
     return;
   }
   if(kind==='fern'){
+    lowPlant?.(x,y,z,'Fern');
     for(let i=0;i<6;i++){
       const a=yaw+i*2.4,h=.56+.24*Math.sin(i),u=point(a,0,0),v=point(a,.91,h);
       tri(u,point(a,.44,h*.44,.045),v,'#80b847');

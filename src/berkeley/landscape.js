@@ -307,6 +307,8 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream){
   };
   const flagstones=(x,z)=>onCorySteps(x,z)?-3:inside(x,z,true);
   const soil=(x,z,pad=0)=>{
+    // Mining Circle basin and its coping, Alameda County 2021 returns.
+    if((x-75.01)**2+(z+180.55)**2<(9.15+pad)**2)return false;
     const i=Math.round((x+510)*2),j=Math.round((z+445)*2);
     if(i<0||i>=W||j<0||j>=H)return true;
     const k=j*W+i;

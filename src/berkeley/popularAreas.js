@@ -13,7 +13,7 @@ export {officePlaces,popularSights};
 export const popularAreas=[
   ...officePlaces,
   ...popularSights,
-  ...artRoutes.map(([name,,lat,lon])=>[lat,lon,name,'Art']),
+  ...artRoutes.map(([name,,lat,lon,,,,,id])=>[lat,lon,name,'Art',id]),
   [37.873015,-122.259835,"UC Berkeley · Memorial Glade"],
   [37.42749,-122.17025,"Stanford · Main Quad"],
   [37.428395,-122.166726,"Stanford · Hoover Tower"],
