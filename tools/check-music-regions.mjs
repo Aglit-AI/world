@@ -5,20 +5,20 @@ import { regionAt, regionTracker } from '../src/musicRegions.js';
 
 const stops = [
   [37.759, -122.415, 'papel-de-sol'],
-  [37.782, -122.399, 'tomorrows-garden'],
-  [40.7308, -73.9973, 'midnight-poetry'],
+  [37.782, -122.399, 'wheatpaste-waltz'],
+  [40.7308, -73.9973, 'margins-in-blue'],
   [30.25, 120.14, 'ink-on-water'],
-  [35.65925, 139.7006, 'neon-fireflies'],
-  [37.8199, -122.4783, 'beyond-the-mist'],
+  [35.65925, 139.7006, 'last-train-in-peach'],
+  [37.8199, -122.4783, 'slow-breakers'],
 ];
 for (const [lat, lon, stem] of stops) assert.equal(regionAt(lat, lon), stem);
-assert.equal(regionAt(35.6812,139.7671), 'neon-fireflies');
+assert.equal(regionAt(35.6812,139.7671), 'last-train-in-peach');
 assert.equal(regionAt(37.7698,-122.385), 'signal-bloom'); // OpenAI district
 assert.equal(regionAt(37.764,-122.383), null); // Beyond the campus
 assert.equal(regionAt(37.79755,-122.4065), 'margins-in-blue');
 assert.equal(regionAt(37.7941,-122.4078), 'kite-thread');
 assert.equal(regionAt(0,0,{name:'Chinatown'}), null);
-assert.equal(regionAt(37.872,-122.258), 'quarter-past-blue');
+assert.equal(regionAt(37.872,-122.258), 'where-the-ferns-open');
 assert.equal(regionAt(37.78857,-122.39625), 'signal-bloom');
 assert.equal(regionAt(37.875674,-122.258724), 'signal-bloom');
 assert.equal(regionAt(37.768722,-122.389464), 'signal-bloom');

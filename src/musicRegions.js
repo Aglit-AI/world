@@ -1,20 +1,20 @@
-import { playablePlaces } from './musicPlaces.js';
+import { musicPlaces, approvedRecording } from './musicPlaces.js';
 import { musicCities } from './musicCities.js';
 
 // Approximate pilot footprints in game [latitude, longitude].
 const regions = [
-  ['beyond-the-mist', [[37.805,-122.48],[37.834,-122.481],[37.834,-122.475],[37.805,-122.474]]],
+  ['slow-breakers', [[37.805,-122.48],[37.834,-122.481],[37.834,-122.475],[37.805,-122.474]]],
   ['papel-de-sol', [[37.769,-122.426],[37.769,-122.407],[37.764,-122.403],
     [37.749,-122.403],[37.747,-122.421],[37.751,-122.425]]],
   // Market Street to the waterfront, north of Mission Bay.
-  ['tomorrows-garden', [[37.771,-122.42],[37.795,-122.394],[37.789,-122.387],
+  ['wheatpaste-waltz', [[37.771,-122.42],[37.795,-122.394],[37.789,-122.387],
     [37.777,-122.387],[37.771,-122.398],[37.77,-122.411]]],
-  ['midnight-poetry', [[40.739,-74.011],[40.734,-73.99],[40.725,-73.996],
+  ['margins-in-blue', [[40.739,-74.011],[40.734,-73.99],[40.725,-73.996],
     [40.726,-74.005],[40.729,-74.011]]],
   ['ink-on-water', [[30.272,120.111],[30.272,120.161],[30.243,120.164],
     [30.222,120.147],[30.226,120.117]]],
   // Central Tokyo including Shibuya, Shinjuku and Tokyo Station.
-  ['neon-fireflies', [[35.63,139.66],[35.76,139.66],[35.76,139.82],[35.63,139.82]]],
+  ['last-train-in-peach', [[35.63,139.66],[35.76,139.66],[35.76,139.82],[35.63,139.82]], true],
 ];
 
 function inside(lat, lon, polygon) {
@@ -38,14 +38,47 @@ function separation(lat, lon, other) {
     Math.cos(lat * rad) * Math.cos(other.lat * rad) * Math.sin((lon - other.lon) * rad / 2) ** 2;
 }
 const threshold = metres => Math.sin(metres / (2 * earth)) ** 2;
-// The atlas pins are seeds for district scores, never walk-in triggers.
-// The atlas is historical. Retired pin scores must not leak around a district edge.
-const replaced = new Set(['copper-traces','used-vinyl','ink-on-columbus','lantern-workshop',
-  'gold-on-the-lake','last-light-west','balcony-parade','velvet-staircase','cut-paper-city',
-  'charcoal-portrait','gilded-wings','laundry-above-the-steps']);
-const anchors = playablePlaces.filter(p => (!replaced.has(p.trackId) ||
-  /^(New Orleans · French Quarter|New York · Rockefeller Plaza)$/.test(p.place)) &&
-  !/^(Castro, SF|North Gate Hall|Doe Library|La Vals|UC Berkeley · (Evans|Stanley|Valley|Wellman)|Hoover Tower|SFMOMA|Pier 14|Ferry Building)/.test(p.place));
+// Exclusions belong to sites, never to a recording shared by other places.
+const pinOnly = new Set([
+  "North Gate Hall, Berkeley",
+  "Pier 14, San Francisco",
+  "SFMOMA, San Francisco",
+  "Cory Hall, Berkeley",
+  "Doe Library, Berkeley",
+  "Telegraph Avenue, Berkeley",
+  "La Vals, Berkeley",
+  "Hoover Tower, Stanford",
+  "North Beach, SF",
+  "Chinatown, SF",
+  "Castro, SF",
+  "Ocean Beach, SF",
+  "Ferry Building, SF",
+  "Oakland Lake Merritt",
+  "Frenchmen Street, New Orleans",
+  "Harlem Apollo, NYC",
+  "Lower East Side, NYC",
+  "Montmartre, Paris",
+  "Paris Opera Garnier",
+  "Lisbon Alfama",
+  "UC Berkeley · Evans Hall main stairs",
+  "UC Berkeley · Evans Hall west entrance",
+  "UC Berkeley · Stanley Hall",
+  "UC Berkeley · Valley Life Sciences entrance",
+  "UC Berkeley · Wellman Hall",
+  "UC Berkeley · Unit 2",
+  "Apple · Stanford Shopping Center",
+  "Cambridge · MIT",
+  "Soda Hall, Berkeley",
+  "OpenAI, Mission Bay",
+  "Anthropic, SoMa",
+  "24th Street, Mission, San Francisco",
+  "Balmy Alley, Mission, San Francisco",
+  "Clarion Alley, Mission, San Francisco",
+  "Mission Dolores Park, San Francisco",
+  "West Lake, Hangzhou",
+  "Shimokitazawa, Tokyo",
+]);
+const anchors = musicPlaces.filter(p => !pinOnly.has(p.place));
 const campus = {lat:37.87206,lon:-122.257832};
 const near = (point, centre, metres) => separation(point.lat,point.lon,centre) <= threshold(metres);
 
@@ -91,28 +124,28 @@ const districts = [
   ['ink-on-water',30.25,120.14,2150,2750,'west lake|xihu|西湖|西湖风景名胜区'],
   ['ink-on-water',31.3207,120.632,1600,1660,'pingjiang|pingjiang road|平江街道|平江历史街区'],
   ['ink-on-water',31.316,120.596,1320,1030,'liuyuan|留园街道|shantang'],
-  ['vermilion-steps',39.918,116.395,2160,2350,'dongcheng|东城区|故宫|景山街道'],
-  ['vermilion-steps',39.939,116.385,1430,1330,'shichahai|什刹海街道'],
-  ['across-the-strait',22.2851,114.149,1040,660,'sheung wan|上環|上环'],
-  ['across-the-strait',22.319,114.188,1290,1040,'kowloon city|九龍城'],
-  ['courtyard-pines',25.059,121.51,780,1000,'dadaocheng|大稻埕|datong'],
-  ['footsteps-on-wood',25.037,121.5,950,890,'wanhua|bangka|艋舺|萬華區'],
+  ['ink-on-water',39.918,116.395,2160,2350,'dongcheng|东城区|故宫|景山街道'],
+  ['ink-on-water',39.939,116.385,1430,1330,'shichahai|什刹海街道'],
+  ['kite-thread',22.2851,114.149,1040,660,'sheung wan|上環|上环'],
+  ['kite-thread',22.319,114.188,1290,1040,'kowloon city|九龍城'],
+  ['ink-on-water',25.059,121.51,780,1000,'dadaocheng|大稻埕|datong'],
+  ['ink-on-water',25.037,121.5,950,890,'wanhua|bangka|艋舺|萬華區'],
   ['last-train-in-peach',35.705,139.65,850,950,'koenji|kōenji|高円寺|高円寺南'],
-  ['neon-fireflies',35.66,139.699,1000,960,'shibuya|渋谷|宇田川町'],
-  ['pocket-circuit',35.699,139.772,750,720,'akihabara|秋葉原|外神田'],
-  ['footsteps-on-wood',35.002,135.778,960,1690,'gion|higashiyama|祇園|東山区'],
-  ['footsteps-on-wood',35.015,135.676,1060,1020,'arashiyama|嵐山'],
-  ['courtyard-pines',37.578,126.982,1310,1190,'bukchon|jongno|samcheong-dong|북촌|삼청동'],
-  ['neon-fireflies',37.554,126.922,1100,990,'hongdae|seogyo-dong|홍대|서교동'],
-  ['glass-orchard',1.282,103.86,1460,1310,'marina bay|bayfront|滨海湾'],
-  ['gallery-monsoon',18.929,72.832,920,1300,'kala ghoda|fort|काला घोड़ा'],
+  ['last-train-in-peach',35.66,139.699,1000,960,'shibuya|渋谷|宇田川町'],
+  ['last-train-in-peach',35.699,139.772,750,720,'akihabara|秋葉原|外神田'],
+  ['ink-on-water',35.002,135.778,960,1690,'gion|higashiyama|祇園|東山区'],
+  ['ink-on-water',35.015,135.676,1060,1020,'arashiyama|嵐山'],
+  ['ink-on-water',37.578,126.982,1310,1190,'bukchon|jongno|samcheong-dong|북촌|삼청동'],
+  ['last-train-in-peach',37.554,126.922,1100,990,'hongdae|seogyo-dong|홍대|서교동'],
+  ['ink-on-water',1.282,103.86,1460,1310,'marina bay|bayfront|滨海湾'],
+  ['wheatpaste-waltz',18.929,72.832,920,1300,'kala ghoda|fort|काला घोड़ा'],
   ['last-train-in-peach',35.6613,139.6668,850,850,'shimokitazawa|shimo-kitazawa|下北沢|北沢'],
   ['jacaranda-patio',19.3495,-99.162,1350,1250,'coyoacán|coyoacan|villa coyoacán|villa coyoacan'],
 ].map(([id,lat,lon,x,y,names]) => ({id,lat,lon,x,y,names:names.split('|'),scale:111195*Math.cos(lat*rad)}));
 const districtNames = [
   [/^(mission|mission district|the mission)$/i, 'papel-de-sol',37.759,-122.415],
-  [/^(soma|south of market)$/i, 'tomorrows-garden',37.781,-122.4],
-  [/^(greenwich village|west village)$/i,'midnight-poetry',40.732,-74.002],
+  [/^(soma|south of market)$/i, 'wheatpaste-waltz',37.781,-122.4],
+  [/^(greenwich village|west village)$/i,'margins-in-blue',40.732,-74.002],
 ];
 
 // Only the streamed district channel supplies labels. Exact normalized matches
@@ -225,12 +258,12 @@ function fallback(point, district, live, city) {
     const rows = live ? cityRows(ref[0]) : cityCache.get(ref[0])?.rows;
     if (rows === waiting) return waiting;
     const row = rows?.[name];
-    if (Array.isArray(row) && near(point,{lat:row[0],lon:row[1]},row[2])) return row[3];
+    if (Array.isArray(row) && approvedRecording(row[3]) && near(point,{lat:row[0],lon:row[1]},row[2])) return row[3];
   }
   return labels.get(name) || null;
 }
 
-function score(point, district, current=null, live=false, city) {
+function score(point, district, current=null, live=false, city, source) {
   if (district?.kind && district.kind !== 'district') district = null;
   const name = normalize(district?.name);
   let footprint;
@@ -239,24 +272,30 @@ function score(point, district, current=null, live=false, city) {
     const dx = Math.abs(point.lon-d.lon)*d.scale, dy = Math.abs(point.lat-d.lat)*111195;
     if (dx > d.x*1.6+margin || dy > d.y*1.6+margin) continue;
     const distance = (dx/(d.x+margin))**2 + (dy/(d.y+margin))**2;
-    if (distance <= 2.56 && d.names.includes(name)) return d.id;
+    if (distance <= 2.56 && d.names.includes(name)) {
+      if (source) source.explicit = true;
+      return d.id;
+    }
     if (distance <= 1 && (!footprint || current === d.id)) footprint = d.id;
   }
-  if (footprint) return footprint;
-  if (near(point,campus,495)) return 'quarter-past-blue';
+  if (footprint) {
+    if (source) source.explicit = true;
+    return footprint;
+  }
+  if (near(point,campus,495)) return 'where-the-ferns-open';
   const named = districtNames.find(([pattern,,lat,lon]) =>
     pattern.test(district?.name) && near(point,{lat,lon},2400));
   if (named) return named[1];
   // A streamed place label has a fixed map coordinate. Classify that once
   // instead of following the closest building as the player walks.
   const centre = valid(district?.lat,district?.lon) ? district : point;
-  const pilot = regions.find(([,polygon]) => inside(centre.lat,centre.lon,polygon))?.[0];
-  if (pilot && pilot !== 'neon-fireflies') return pilot;
+  const [pilot, , preferAnchor] = regions.find(([,polygon]) => inside(centre.lat,centre.lon,polygon)) || [];
+  if (pilot && !preferAnchor) return pilot;
   let best, limit = threshold(850);
   for (const p of anchors) {
     if (Math.abs(p.lat-centre.lat) > .01) continue;
     const d = separation(centre.lat,centre.lon,p);
-    if (d < limit) { best = p.trackId === 'courtyard-indigo' ? 'jacaranda-patio' : p.trackId; limit = d; }
+    if (d < limit) { best = p.trackId; limit = d; }
   }
   return best || pilot || fallback(point,district,live,city);
 }
@@ -270,7 +309,8 @@ export function regionAt(lat,lon,district,locality) {
 }
 
 export function regionTracker(resolve = regionAt) {
-  let awaitingTravel = false, cityOnly = false;
+  const source = {explicit:false};
+  let awaitingTravel = false, cityOnly = false, inFootprint = false;
   let last, travel, active = null, pending, since, committed, label, lastNamed, campusTech=false;
   function track(point, now, district, trip, locality, destination) {
     track.loadingCity = false;
@@ -286,7 +326,8 @@ export function regionTracker(resolve = regionAt) {
     const name = normalize(district?.name);
     const city = cityKey(district?.city || locality);
     const localCity = withinCity(point,musicCities.get(city),45000) ? city : cityAt(point,city);
-    let next = resolve === regionAt ? score(point,district,jump || awaitingTravel || cityOnly ? null : active,true,localCity) : resolve(point.lat,point.lon);
+    source.explicit = false;
+    let next = resolve === regionAt ? score(point,district,jump || awaitingTravel || cityOnly ? null : active,true,localCity,source) : resolve(point.lat,point.lon);
     let useCity = !next && resolve === regionAt;
     if (useCity) next = musicCities.get(cityAt(point,localCity))?.[3] || null;
     if (next === waiting) {
@@ -300,7 +341,7 @@ export function regionTracker(resolve = regionAt) {
     awaitingTravel = false;
     const isTech = next === 'signal-bloom';
     // Hold a named district across tile gaps, allowing explicit district crossings.
-    const explicit = districts.some(d => d.id === next || d.id === active);
+    const explicit = source.explicit || inFootprint;
     if (!immediate && !explicit && !cityOnly && active && committed && useCity) {
       if ((label && name === label && near(point,committed,3000)) ||
           (!name && near(point,lastNamed || committed,900))) {
@@ -318,6 +359,7 @@ export function regionTracker(resolve = regionAt) {
         label = name;
         lastNamed = name ? last : null;
       }
+      inFootprint = source.explicit;
       cityOnly = useCity;
       active = next;
       campusTech = isTech;

@@ -1,5 +1,7 @@
 # Regional music
 
+Dev uses only the 20 Suno Pro recordings in the musicPlaces.js catalog. Keep other masters as archives. The clearance notes and earlier assignments below record provenance only.
+
 The project owner confirmed public release clearance for all 62 recordings in this directory on December 26, 2026. This covers the six Suno Pro recordings and the 56 ACE Music recordings listed below. It supersedes their original private evaluation scope.
 
 ## Private Dev additions
@@ -20,7 +22,7 @@ Signal Bloom also covers North Bayshore, Cupertino campuses, Stanford Research P
 
 The final seven private Dev masters also match the supplied manifest. Lower East Side uses Wheatpaste Waltz, central Harlem uses Brownstone Hour, and the Marigny uses Courtyard Brass. Montmartre uses Chalk on the Steps, the Opéra district uses The Rehearsal Room (repeat at 172.03 seconds), and Alfama uses Blue Tile Shadows. West Lake and Suzhou garden districts share Ink on Water.
 
-Historic Beijing keeps Vermilion Steps. Sheung Wan and Kowloon City use Across the Strait. Dadaocheng and Bukchon use Courtyard Pines. Wanhua, Gion and Arashiyama use Footsteps on Wood. Kōenji shares Shimokitazawa’s Last Train in Peach. Shibuya and Hongdae use Neon Fireflies, Akihabara uses Pocket Circuit, Marina Bay uses Glass Orchard and Kala Ghoda uses Gallery Monsoon. All use local footprints rather than city or country defaults.
+Historic Beijing, Dadaocheng, Bukchon, Wanhua, Gion, Arashiyama and Marina Bay use Ink on Water. Sheung Wan and Kowloon City use Kite Thread. Kōenji, Shibuya, Hongdae and Akihabara share Last Train in Peach. Kala Ghoda uses Wheatpaste Waltz.
 
 ## Original district overrides
 
@@ -80,15 +82,15 @@ Charcoal Portrait through Salt on the Strings are eight owner-supplied originals
 
 Open Air Rehearsal through Sailcloth at Dawn are ten unchanged AAC originals supplied. The owner identified their source as ACE Music v1 Flash on an L4 with BF16. The 50 recordings cover 85 circles in addition to the six pilot regions.
 
-All regional players retain native looping. For 13 measured silent tails, `repeatAt` in `src/song.js` gives the first time in seconds to rewind the current element to zero. The mixer checks the playhead each tick. No recording is edited or reloaded.
+All regional players retain native looping. For four measured silent tails, `repeatAt` in `src/song.js` gives the first time in seconds to rewind the current element to zero. The mixer checks the playhead each tick. No recording is edited or reloaded.
 
-Press **M**, search by title or place and choose **Travel** when offered. For example, search for Copper Traces and choose Cory Hall. A map pin alone does not trigger music or authorize a landing.
+Press **M**, search by title or place and choose **Travel** when offered. For example, search for Signal Bloom and choose Cory Hall. A map pin alone does not trigger music or authorize a landing.
 
 ## Adding circular places
 
 The World50 places are map metadata in `src/musicPlaces.js`. Each row contains a potentially shared filename stem, title, place, latitude and longitude in degrees, radius in metres and a separate visit point. Search appends local matches without requesting audio. Only matching authored pedestrian viewpoints offer travel. Other results show a pin only.
 
-For each batch, verify the exact `<id>.m4a` filename, provenance and successful decode here before adding the ID to `installed` in that module. Keep incomplete pairs disabled. Playback uses the circle centre and radius, never the visit pin.
+Use only the approved catalog when generating city and district rows or map pins. Search-only pins stay outside the playback anchors.
 
 Atlas pins are discovery metadata. Playback follows named map districts, with the six pilot outlines and broad district centres as geographic fallbacks. The same recording keeps its playhead. Changes on foot take four seconds, or ten for unscored countryside. Distant Travel switches immediately once playable. Soda, Cory, OpenAI and Anthropic add 150 metres to the exit radius. The three-entry media cache includes battle cues. Title and unscored areas share Where the Ferns Open.
 

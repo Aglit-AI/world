@@ -1,5 +1,6 @@
 // Only approved regional recordings. Title and nature share a single on-demand recording.
 import { G, on } from './core.js';
+import { approvedRecording } from './musicPlaces.js';
 import { regionTracker } from './musicRegions.js';
 import { bossSongActive } from './bossong.js';
 
@@ -11,19 +12,6 @@ const repeatAt = {
   'regions/lake-in-amber': 168.43,
   'regions/the-rehearsal-room': 172.03,
   'regions/last-train-in-peach': 178.78,
-  'regions/copper-traces': 57.97,
-  'regions/a-slice-at-midnight': 57.88,
-  'regions/above-the-palms': 57.47,
-  'regions/local-to-somewhere': 58.55,
-  'regions/swans-in-the-rotunda': 56.71,
-  'regions/lantern-workshop': 59.04,
-  'regions/last-light-west': 58.24,
-  'regions/bruin-matinee': 56.86,
-  'regions/copper-horizon': 57.6,
-  'regions/charcoal-portrait': 56.64,
-  'regions/paint-and-wheels': 58.6,
-  'regions/across-the-strait': 58.03,
-  'regions/gallery-monsoon': 57.75,
 };
 const ENTRY = { fight: 7.03, boss: 5.95 };
 let battleUntil = 0;
@@ -163,7 +151,7 @@ export function song(ac, out, want, now) {
   const enabled = key && !boss;
   if (BATTLE[key]) battleUntil = now + 3.5;
   const battle = BATTLE[key] ? key : explore && BATTLE[cur] && now < battleUntil ? cur : null;
-  const target = battle || (explore && (real || G.sys.enteringWorld) && region ? 'regions/' + region : nature);
+  const target = battle || (explore && (real || G.sys.enteringWorld) && approvedRecording(region) ? 'regions/' + region : nature);
   // Avoid starting nature for a single frame while the arrival label resolves.
   const hold = explore && !battle && locateRegion.loadingCity;
   requestTrack(ac, out, enabled ? (hold ? cur : target) : null);
