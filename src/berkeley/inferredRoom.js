@@ -1,3 +1,4 @@
+import {channingReception} from './channingReception.js';
 import * as T from 'three';
 import {box,createStore,createSolids} from '../climb/solids.js';
 import {miniature} from './miniatures.js';
@@ -5,6 +6,13 @@ import {miniature} from './miniatures.js';
 // Illustrative layouts, not surveyed interiors. The host owns the doorway,
 // floor height and camera. Local +x faces out, +z runs along the facade.
 export function inferredRoom(origin,floor,site,yaw,name,{depth,width,ceiling,kind,level,tenant}){
+  // interiorPilot shortens long names to 27 characters plus an ellipsis.
+  // Channing street frontage only, excluding tenants and rear entrances.
+  const rssb='Residential & Student Services Building';
+  if(!tenant && !level && (name===rssb || name===rssb.slice(0,27)+'…') &&
+      Math.sin(yaw)>.92 && depth>=5 && width>=5 && ceiling>=3){
+    return channingReception(origin,floor,site,yaw,depth,width,ceiling);
+  }
   const group=new T.Group(),store=createStore(),kit=miniature();
   const {box:slab,rod,bead}=kit,[x,z]=site(0),y=origin.y+floor;
   group.name=name+' · Inferred interior';
