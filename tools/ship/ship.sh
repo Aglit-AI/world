@@ -66,7 +66,14 @@ receipt() { [ -f "$work/$1" ] && [ "$(head -n 1 "$work/$1" | cut -d' ' -f1)" = "
 
 # ---- the Production computer: HOST=local when it is this computer, otherwise reached by key only, its host key already known
 ssh_() { if [ "$HOST" = local ]; then /bin/bash -c "$1"; else ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 "$HOST" "$1"; fi; }
-copy_() { if [ "$HOST" = local ]; then cp "$@" "$far/"; else scp -q -o BatchMode=yes -o StrictHostKeyChecking=yes "$@" "$HOST:$far/"; fi; }
+copy_() {
+  if [ "$HOST" = local ]; then
+    # Keep an independent candidate copy without duplicating blocks on APFS.
+    if [ "$(uname -s)" = Darwin ]; then cp -c "$@" "$far/"; else cp "$@" "$far/"; fi
+  else
+    scp -q -o BatchMode=yes -o StrictHostKeyChecking=yes "$@" "$HOST:$far/"
+  fi
+}
 remote_dir() {
   need HOST INCOMING
   [[ $INCOMING =~ ^/[A-Za-z0-9._/-]+$ && $INCOMING != *..* ]] || fail "INCOMING must be a plain absolute folder."
@@ -159,6 +166,9 @@ cdn_command() (
     for ((i=0; i<600; i++)); do
       if [ -f "$scratch/$request.ok" ] && grep -Fxq "$proof" "$scratch/$request.ok"; then
         rm -f "$work/cdn-request"
+        # Recreate the transfer from the same export for Publish. Do not keep
+        # a second full client on disk through server preparation and backup.
+        rm -f "$scratch/public.tar"
         return 0
       fi
       sleep 1
@@ -198,6 +208,8 @@ unpack_checked() {
 prepare_cdn() {
   [ "$PUBLIC" = 1 ] || return 0
   extract_source
+  # The export reads assets only from hash-checked packages.
+  rm -rf -- "$scratch/src/assets"
   unpack_checked "$commit" "$scratch/client"
   local packages=("$scratch/client/out")
   prev=
@@ -212,6 +224,7 @@ prepare_cdn() {
   node "$scratch/src/tools/pack-cdn.mjs" "$scratch/cdn" "${packages[@]}"
   prefix=$(node -p "require(process.argv[1]).clientPrefix" "$scratch/client/out/server/hosted.json")
   [[ $prefix =~ ^/r/[0-9a-f]{24}$ ]] || fail "Bad client fingerprint."
+  rm -rf -- "$scratch/client" "$scratch/previous"
   cdn_command preflight
 }
 publish_cdn() {
@@ -273,11 +286,13 @@ package)
   if [ -n "$LOGIN" ]; then echo "With sign-in."; else echo "Without sign-in: LOGIN is not set."; fi
   # a Production package: sign-in is not previewed, the gateway reports each player's address, one version id
   node "$scratch/src/tools/pack-release.mjs" "$scratch/out" --from "$scratch/src" --origin "$ORIGIN" ${frames[@]+"${frames[@]}"} --forwarded --environment production ${public[@]+"${public[@]}"} ${login[@]+"${login[@]}"} --version "$version"
+  rm -rf -- "$scratch/src/assets"
   if grep -rlE "child_process|worker_threads|node:vm|node:cluster|[^.a-zA-Z]eval\(|new Function" "$scratch/out/server"; then fail "These packed server files could start code. Not packaged."; fi
   node "$root/tools/ship/smoke.mjs" "$scratch/out" "$SMOKE_PORT"
   if [ "$PUBLIC" = 1 ]; then
     node "$scratch/src/tools/pack-cdn.mjs" "$scratch/cdn" "$scratch/out"
   fi
+  rm -rf -- "$scratch/cdn"
   ( cd "$scratch" && COPYFILE_DISABLE=1 tar -cf package.tar out )
   mv "$scratch/package.tar" "$work/package.tar"
   sum=$(shasum -a 256 "$work/package.tar" | cut -d' ' -f1)
