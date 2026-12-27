@@ -51,7 +51,9 @@ function foyer(origin,floor,site,yaw){
   group.rotation.y=yaw;
   group.name='Haas Pavilion · East foyer · Estimated';
   Object.assign(group.userData,handmade,{revision:'haas-r3',confidence:1,trainingEligible:false});
-  function block(color,u,h,v,w,t,d,prop=false){
+  const furniture=[];
+  function block(color,u,h,v,w,t,d,prop=false,onPlan=false){
+    if(onPlan)furniture.push([v,-u,d,w]);
     draw(color,u,h,v,w,t,d);
     const [a,b]=site(u,v);
     store.add(box(origin.x+a,origin.z+b,w/2,d/2,yaw,y+h-t/2,y+h+t/2,
@@ -81,23 +83,33 @@ function foyer(origin,floor,site,yaw){
   }
   // Will-call desk and two waiting benches facing it.
   block(maple,-5.2,.49,-4.42,5.2,.98,1,true);
-  block(bronze,-5.2,1.035,-4.42,5.36,.11,1.13,true);
+  block(bronze,-5.2,1.035,-4.42,5.36,.11,1.13,true,true);
   for(let i=0;i<20;i++)draw('#805434',-7.65+i*.26,.51,-3.89,.06,.86,.06);
   for(const u of [-3.6,-6.8]){
     draw(navy,u,1.28,-4.39,.54,.38,.12);
     draw(gold,u,1.3,-4.32,.41,.04,.02);
     block(navy,u,.22,4.9,2.64,.44,.8,true);
-    block(maple,u,.48,4.9,2.64,.08,.85,true);
+    block(maple,u,.48,4.9,2.64,.08,.85,true,true);
     block(maple,u,.82,5.28,2.64,.6,.09,true);
     seats.push({x:u,y:0,z:4.9,yaw:Math.PI,width:2.64,height:.52});
   }
   // Closed grille. No route onto the court or into team areas.
-  block(bronze,-11.8,1.68,0,.4,3.36,8);
+  block(bronze,-11.8,1.68,0,.4,3.36,8,false,true);
   for(let i=-16;i<=16;i++)draw('#938777',-11.56,1.65,i*.24,.08,3.3,.042);
   for(let i=0;i<4;i++)draw(gold,-11.52,3.46,(i-1.5)*2,.12,.12,1.9);
   const mesh=kit.mesh(group);
   finish(mesh);
-  return {group,store,seats,floor,solids:createSolids([store]),dispose(){
+  // One public level. Map +Z goes into the pavilion, away from the plaza.
+  const plans=[{id:'1',building:'cal-haas-east',revision:'haas-r3-map1',y:0,
+    rooms:[{id:'east.foyer',kind:'hall',x:-6,z:0,w:12,d:12}],
+    doors:[[0,0,2.4,0]],furniture,features:[
+      {kind:'exit',name:'Spieker Plaza',x:0,z:0,to:[],estimated:true},
+      {kind:'service',name:'Will call',x:-3.2,z:5.2,to:[],estimated:true,planOnly:true}
+    ]}];
+  return {group,store,seats,floor,solids:createSolids([store]),mapAt(u,v,height){
+    if(u>0||u< -12||Math.abs(v)>6||height<y-1||height>y+4.6)return;
+    return {plans,id:'1',x:v,z:-u,name:group.name,room:group.name,outline:true};
+  },dispose(){
     group.removeFromParent();mesh.geometry.dispose();mesh.material.dispose();
   }};
 }
