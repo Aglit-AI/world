@@ -1,6 +1,6 @@
 # Regional music
 
-Dev uses only the 20 Suno Pro recordings in the musicPlaces.js catalog. Keep other masters as archives. The clearance notes and earlier assignments below record provenance only.
+Dev starts each area with one of 20 Suno Pro recordings. The rotations in src/musicPlaces.js pair it with another Suno recording and cycle through themed guests from the other 56 masters. Search pins identify listening areas, not immediate playback requests. The clearance notes and earlier assignments below record provenance only.
 
 The project owner confirmed public release clearance for all 62 recordings in this directory on December 26, 2026. This covers the six Suno Pro recordings and the 56 ACE Music recordings listed below. It supersedes their original private evaluation scope.
 
