@@ -703,7 +703,9 @@ SAY.any = (link, _p, _r, m, now) => {
     if (hub.rooms.size >= hub.opts.maxRooms || hub.roomsFull(link.ip)) return link.no('busy', 'Every shared world is full.');
     if (!hub.makes(link.ip, now)) return slowDown(link, 'Too many new worlds from here. Wait a minute.');
     const c = m.clock && typeof m.clock === 'object' ? m.clock : {};
-    const seats = party || !globe ? NET.ROOM_SEATS : typeof channel==='number' ? hub.earthSeats : NET.MAX_PLAYERS;
+    // Private groups share the host's connection budget. Slot 255 is reserved.
+    const seats = party ? Math.min(hub.opts.maxLinks, 255) : !globe ? NET.ROOM_SEATS :
+      typeof channel==='number' ? hub.earthSeats : NET.MAX_PLAYERS;
     room = new Room(hub.freeCode(), '', now, { h: isNum(c.h, 0, 23.9999) ? c.h : 8, d: isInt(c.d, 1, 99999) ? c.d : 1 }, hub.opts.sandbox, seats);
     room.world = true; room.globe = globe; room.privateParty=party;
     if (globe && Number.isInteger(channel)) room.grid=new EarthGrid(NET.SEE_PLAYER);
@@ -1313,7 +1315,7 @@ function onState(link, p, room, u8, now) {
     if ((!lurks && (r.state === ES.hidden || r.state === ES.emerge)) || (e.def.boss && r.state === ES.return)) { foul(p, room, now, 'state'); r.state = ES.combat; }
     if (flags & EF.HIDDEN && !maySink(e, r.state, r.x, r.z, now)) { flags &= ~EF.HIDDEN; if (!lurks && !dives(e.def)) foul(p, room, now, 'hidden'); }
     if (!(flags & EF.HIDDEN)) e.sinkT = 0;
-    const target = r.target < NET.MAX_PLAYERS && room.players[r.target] ? r.target : NO_TARGET;
+    const target = r.target < room.players.length && room.players[r.target] ? r.target : NO_TARGET;
     if (e.x !== r.x || e.y !== r.y || e.z !== r.z || e.yaw !== r.yaw || was !== r.state || e.flags !== flags || e.target !== target) e.ver++;
     if (flags & EF.HIDDEN && !(e.flags & EF.HIDDEN)) e.hiddenT = now;
     if (r.state === ES.return && was !== ES.return) e.mends = false;       // decided in tick()

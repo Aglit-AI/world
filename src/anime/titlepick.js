@@ -36,6 +36,8 @@ function build() {
   const nameField = box.querySelector('.tp-name');
   identity.className = 'tp-identity';
   nameField.before(identity); identity.append(nameField);
+  const visibility = actions.querySelector('.title-btns > .title-mode');
+  if (visibility) identity.append(visibility);
   studio = designer(identity, id => {
     // Existing characters keep their class, gear, and progress. Their
     // preference still guides styling, and no individual item is locked.
