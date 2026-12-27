@@ -1,44 +1,62 @@
+import { brandHeader, menuIcon, worldClose } from '../worldMenu.js';
 import { t } from '../i18n.js';
 import { channel, channelHash, choose, clearInvitation, isPartyCode, partyCode, partyId, playMode, rememberMode } from './choice.js';
 
-// Keep the select native for keyboard and mobile pickers. The same help is
-// available on hover and via a tap or keyboard activation of the disclosure.
+// Share the title's identity row and use the same native modal as Play.
 export function titleMode() {
-  const row = document.createElement('div');
-  row.className = 'title-mode';
-  row.innerHTML = '<label><span></span><select></select></label><details><summary></summary><div></div></details>';
-  const select = row.querySelector('select'), help = row.querySelector('details');
-  row.querySelector('span').textContent = t('mode.label','Mode');
-  help.firstChild.setAttribute('aria-label', t('mode.help','About play modes'));
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'title-mode';
+  const heading = t('mode.help','Who can see you?');
   const modes = [
     ['world', t('mode.public','Public'), t('mode.publicHelp','Nearby players can see your avatar and in-game location.')],
-    ['private', t('mode.private','Private'), t('mode.privateHelp','Play with up to 8 people using an invite link. Share it after joining.')],
+    ['private', t('mode.private','Private'), t('mode.privateHelp','Only people with the invite link can join. Share it after you enter.')],
     ['alone', t('mode.solo','Solo'), t('mode.soloHelp','Explore by yourself. Other players can’t see you.')]
   ];
-  for (const [value, name, hint] of modes) {
-    const option = new Option(name, value);
-    option.title = hint;
-    select.add(option);
-    const line = document.createElement('p'), label = document.createElement('strong');
-    label.textContent = name + ' · ';
-    line.append(label, hint);
-    help.lastChild.append(line);
+  const globe = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4" ry="9.5"/><path d="M2.5 12h19"/></svg>';
+  function draw() {
+    const [mode, name] = modes.find(([value]) => value === playMode());
+    button.innerHTML = mode === 'world' ? globe : menuIcon(mode === 'private' ? 'Friends' : 'Character');
+    button.append(name);
+    button.title = heading + '\n' + modes.map(([,label,hint]) => label + ' · ' + hint).join('\n');
+    button.setAttribute('aria-label', heading + ' ' + name);
+    button.setAttribute('aria-haspopup', 'dialog');
   }
-  select.value = playMode();
-  select.onchange = () => {
-    const mode = select.value;
-    clearInvitation();
-    choose(mode, mode === 'world' ? 0 : 1);
-    rememberMode(mode, 0);
-    help.open = false;
+  button.onclick = () => {
+    const dialog = document.createElement('dialog');
+    dialog.className = 'play-confirm visibility-picker';
+    dialog.setAttribute('aria-label', heading);
+    dialog.innerHTML = '<header><h2></h2><button type="button">' + worldClose + '</button></header><div class="play-copy"></div>';
+    brandHeader(dialog.querySelector('header'));
+    dialog.querySelector('h2').textContent = heading;
+    const close = dialog.querySelector('button');
+    close.setAttribute('aria-label', t('common.close','Close'));
+    close.onclick = () => dialog.close();
+    for (const [mode, name, hint] of modes) {
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = 'btn';
+      item.setAttribute('aria-pressed', String(mode === playMode()));
+      const label = document.createElement('strong');
+      label.textContent = name;
+      item.append(label, hint);
+      item.onclick = () => {
+        if (mode !== playMode()) {
+          clearInvitation();
+          choose(mode, mode === 'world' ? 0 : 1);
+          rememberMode(mode, 0);
+          draw();
+        }
+        dialog.close();
+      };
+      dialog.lastElementChild.append(item);
+    }
+    dialog.onclose = () => dialog.remove();
+    document.body.append(dialog);
+    dialog.showModal();
   };
-  help.onpointerenter = e => { if (e.pointerType === 'mouse') help.open = true; };
-  help.onpointerleave = e => { if (e.pointerType === 'mouse') help.open = false; };
-  help.onkeydown = e => {
-    if (e.key === 'Escape') { help.open = false; e.stopPropagation(); }
-  };
-  help.onfocusout = e => { if (!help.contains(e.relatedTarget)) help.open = false; };
-  return row;
+  draw();
+  return button;
 }
 
 const multiplayerActions = '<div class="pause-actions"><button type="button" class="btn gold"></button><button type="button" class="btn"></button></div>';
@@ -152,8 +170,8 @@ export function partySettings(net) {
       if(!code)info.textContent=t('party.failed','Couldn’t join. Check the code or try again.');
     }
     const members=code && net.heroes ? 1+Array.from(net.heroes.all()).filter(f=>!f.idle).length : 0;
-    const hint=members?t('party.members','{n} of 8 players · Share only with people you trust.',{n:members}):
-      t('party.help','Play with up to 8 people. Only people with the invite can join.');
+    const hint=members?t('party.members','Party size: {n} · Share only with people you trust.',{n:members}):
+      t('party.help','Only people with the invite can join.');
     if(help.textContent!==hint)help.textContent=hint;
     input.hidden=!joining&&!code;
     const a=code?t('party.copy','Copy invite'):joining?t('party.join','Join party'):t('party.create','Create party');

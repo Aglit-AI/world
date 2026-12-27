@@ -1453,7 +1453,10 @@ function refreshTitle() {
   if (login.account.state === 'checking' && !title.asked) { title.asked = true; login.check().then(refreshTitle); }
   if (title.saving) return;
   title.btns.innerHTML = login.buttons(esc, ui.hasSave);
-  title.btns.querySelector('[data-act="local"],[data-act="enter"]')?.before(titleMode());
+  ui.L.title.querySelector('.title-mode')?.remove();
+  const identity = title.btns.querySelector('.title-welcome') || ui.L.title.querySelector('.tp-identity');
+  if (identity) identity.append(titleMode());
+  else title.btns.prepend(titleMode());
   title.tipI = Math.floor(Math.random() * TIPS.length);
   title.tipT = 0;
 }
@@ -3049,7 +3052,7 @@ function frame(dt) {
   ui.deadT = mode === 'dead' ? (ui.deadT || 0) + dt : 0;
   if (it.confirm && !it.interact && !modal.open && !menu.id) {
     if (mode === 'dead' && ui.deadT > 0.6) ui.L.death.querySelector('button').click();
-    else if (mode === 'title') { const b = title.btns && title.btns.querySelector('button'); if (b) b.click(); }
+    else if (mode === 'title') { const b = title.btns && title.btns.querySelector('button[data-act]'); if (b) b.click(); }
   }
 
   const now = G.mode;
