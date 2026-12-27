@@ -193,9 +193,12 @@ export function arrivals(frame,roads,list,points,show){
     // Never let a missing tile turn a nearby trip into a new music area.
     return distance(a,b)<750;
   }
+  // Only these surveyed areas can settle without a second movement sample.
+  const campusHall=area=>area?.campus==='UC Berkeley'||area?.campus==='Soda & Cory Halls';
   function cueFor(area,travel){
     const ticket=serial;
     const cue=queued={
+      area,expires:performance.now()+15000,
       valid:()=>queued===cue&&ticket===serial,
       cancel(){
         if(!cue.valid())return;
@@ -204,7 +207,7 @@ export function arrivals(frame,roads,list,points,show){
       },
       shown(){
         if(!cue.valid())return;
-        if(!travel||!sameArea(displayed,area))displayed=area;
+        if(!travel||campusHall(area)||!sameArea(displayed,area))displayed=area;
         else displayed={...area,score:displayed.score||displayed};
         nextMajor=performance.now()+(area.campus?12000:25000);
         queued=candidate=null;travelling=false;
@@ -214,7 +217,8 @@ export function arrivals(frame,roads,list,points,show){
   }
   function walkArea(x,z,now){
     const area=sampleArea(x,z);
-    if(now-lastSample>1500){queued?.cancel();candidate=null}
+    const surveyed=campusHall(area);
+    if(!surveyed&&now-lastSample>1500){queued?.cancel();candidate=null}
     lastSample=now;
     if(!displayed){displayed=area;return false}
     const moved=distance(displayed,area);
@@ -227,7 +231,10 @@ export function arrivals(frame,roads,list,points,show){
     }
     const parent=!campusCrossing&&!area.zone&&!area.district&&displayed.district&&
       (!displayed.city||key(displayed.city)===area.id);
-    if(!area.id||parent||sameArea(displayed,area)){
+    // A retained score can outlive its label. Compare the actual recording
+    // anchor before deciding that the campus banner is already current.
+    const staleScore=surveyed&&displayed.score&&!sameArea(displayed.score,area);
+    if(!area.id||parent||(!staleScore&&sameArea(displayed,area))){
       candidate=queued=null;
       return false;
     }
@@ -237,7 +244,12 @@ export function arrivals(frame,roads,list,points,show){
     }
     // Small, surveyed campus zones have exact borders. Streamed district
     // labels need wider spacing as their nearest centre can change by block.
-    if(queued||now<nextMajor||now-candidate.since<6000||
+    if(queued)return false;
+    if(surveyed){
+      // Recheck the footprint after a pause. A stationary player can finish
+      // the dwell, even just across the boundary or during a prior cooldown.
+      if(now-candidate.since<2500||now<Math.min(nextMajor,candidate.since+5000))return false;
+    }else if(now<nextMajor||now-candidate.since<6000||
        moved<(campusCrossing?20:140)||distance(candidate,area)<(campusCrossing?10:18))return false;
     const cue=cueFor(area,false);
     current={name:area.name,x,z,subtitle:subtitle(area.name,regionAt(x,z))};
@@ -290,8 +302,16 @@ export function arrivals(frame,roads,list,points,show){
       for(const p of bins.get(bin(x,z)+i*65536+j)||[])if(p.shop)consider(p.name,p.x,p.z);
     return shop;
   }
+  // A deferred banner may be on the wrong side of a hall boundary even
+  // within the usual travel tolerance. Check before the HUD can show it.
+  function leftCampusArea(area,x,z){
+    const [lat,lon]=frame.coords(x,z);
+    const live={campus:berkeleyMusicArea({lat,lon})};
+    return (campusHall(area)||campusHall(live))&&area.campus!==live.campus;
+  }
   function follow(x,z,overhead=false){
     const now=performance.now();
+    if(queued&&leftCampusArea(queued.area,x,z))queued.cancel();
     if(now<next)return;
     next=now+260;
     if(version!==roads.nameVersion)rebuild();
@@ -309,16 +329,23 @@ export function arrivals(frame,roads,list,points,show){
         if(!pending&&place.subtitle)show(place.name,place.subtitle,true);
       });
     }
+    // Give a delayed HUD a frame to acknowledge the title after resuming.
+    // If it was lost altogether, retry through the normal dwell and banner.
+    if(queued&&campusHall(queued.area)&&now>=queued.expires){
+      if(queued.overdue)queued.cancel();
+      else queued.overdue=true;
+    }
     // Deliver only in gameplay, once the first street blocks have had time to load.
     if(pending){
       if(roads.pending&&now<pending.until)return;
       current=pending;pending=null;
       recent.set(current.name.toLowerCase().trim(),now);
       last={x,z};cooldown=now+6500;streetAfter=now+2250;
-      if(current.travel&&Math.hypot(x-current.x,z-current.z)>140){
+      const destination=current.travel&&sampleArea(current.x,current.z,current.known);
+      if(destination&&(Math.hypot(x-current.x,z-current.z)>140||leftCampusArea(destination,x,z))){
         travelling=false;current=null;return;
       }
-      const cue=current.travel?cueFor(sampleArea(current.x,current.z,current.known),true):null;
+      const cue=destination?cueFor(destination,true):null;
       show(current.name,current.subtitle,false,cue);
       return;
     }
