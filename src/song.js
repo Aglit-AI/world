@@ -1,6 +1,6 @@
 // Only approved regional recordings. Title and nature share a single on-demand recording.
 import { G, on } from './core.js';
-import { approvedRecording, rotationOrder } from './musicPlaces.js';
+import { approvedRecording } from './musicPlaces.js';
 import { regionTracker } from './musicRegions.js';
 import { bossSongActive } from './bossong.js';
 
@@ -69,9 +69,7 @@ function requestTrack(ac, out, name) {
   if (requested && requested !== name && requested !== cur && tracks[requested]?.state === 'ready' &&
       !tracks[requested].pauseAt) tracks[requested].el.pause();
   requested = name;
-  if (name) loadTrack(ac, out, name);
-}
-function loadTrack(ac, out, name) {
+  if (!name) return;
   if (name === cur && tracks[name].state === 'ready') return;
   if (tracks[name]?.state === 'failed' && now0 > tracks[name].again && name !== cur) releaseTrack(name);
   cached.delete(name);
@@ -116,50 +114,6 @@ function loadTrack(ac, out, name) {
   el.preload = 'auto';
   el.src = new URL(name + '.m4a', DIR).href;
   el.load();
-}
-
-// Anchor the sequence to the committed score, not buildings or transient map labels.
-let sequence = null;
-function cancelNext() {
-  if (!sequence?.next) return;
-  if (tracks[sequence.next]?.state === 'loading') releaseTrack(sequence.next);
-  sequence.next = null;
-}
-
-function explorationFile(ac, out, base, space, trip, stable) {
-  if (!sequence || sequence.base !== base || sequence.space !== space || sequence.trip !== trip) {
-    cancelNext();
-    const order = rotationOrder(base.slice('regions/'.length));
-    sequence = { base, space, trip, order, current: base, step: 0, next: null };
-  }
-  const s = sequence;
-  if (!stable || !s.order.length || cur !== s.current || tracks[cur].el.paused) {
-    cancelNext();
-    return s.current;
-  }
-
-  const el = tracks[cur].el;
-  const left = Math.min(repeatAt[cur] ?? Infinity, el.duration) - el.currentTime;
-  if (el.seeking || !Number.isFinite(left)) return cur;
-  if (left > 12) { s.failed = false; return cur; }
-  if (s.failed) return cur;
-  if (!s.next) {
-    const id = s.order[(s.step + 1) % s.order.length];
-    if (!approvedRecording(id) || 'regions/' + id === cur) return cur;
-    s.next = 'regions/' + id;
-    loadTrack(ac, out, s.next);
-  }
-  const next = tracks[s.next];
-  if (!next || next.state === 'failed') {
-    // Leave the native loop running. Skip a broken guest on the next pass.
-    if (s.step % 3 === 1) s.step += 3;
-    s.next = null;
-    s.failed = true;
-    return cur;
-  }
-  if (left > FADE || next.state !== 'ready') return cur;
-  if (requested !== s.next) next.el.currentTime = 0;
-  return s.next;
 }
 
 function playableFile() {
@@ -214,26 +168,9 @@ export function song(ac, out, want, now) {
   const battle = BATTLE[key] ? key : explore && BATTLE[cur] && now < battleUntil ? cur : null;
   const target = battle || (explore && (space || real || G.sys.enteringWorld) && approvedRecording(region) ? 'regions/' + region : nature);
   // Avoid starting nature for a single frame while the arrival label resolves.
-  const hold = !space && explore && !battle && locateRegion.loadingCity;
-  let file = enabled ? target : null;
-  if (!explore || battle) {
-    cancelNext();
-    sequence = null;
-  } else if (hold || (!space && G.sys.enteringWorld)) {
-    cancelNext();
-    file = cur;
-  } else {
-    file = explorationFile(ac, out, target, space, space ? null : real?.musicTravel,
-      space || !locateRegion.crossing);
-  }
-  requestTrack(ac, out, file);
-  const ready = enabled ? playableFile() : null;
-  if (ready && ready === sequence?.next) {
-    sequence.current = ready;
-    sequence.step++;
-    sequence.next = null;
-  }
-  switchTo(ready, now);
+  const hold = !space && explore && !battle && (locateRegion.loadingCity || G.sys.enteringWorld);
+  requestTrack(ac, out, enabled ? (hold ? cur : target) : null);
+  switchTo(enabled ? playableFile() : null, now);
   if (!key) hush(true);
   // Only rewind the current recording. A shared destination keeps the same playhead.
   if (BATTLE[cur]) {
@@ -252,10 +189,6 @@ export function song(ac, out, want, now) {
 }
 /** The page was hidden or shown: the elements do not stop by themselves with the audio context. */
 export function hush(hidden) {
-  if (hidden && sequence?.next) {
-    cancelNext();
-    requested = cur;
-  }
   if (hidden && tracks[requested]?.state === 'loading') releaseTrack(requested);
   for (const n in tracks) { const t = tracks[n]; if (t.state !== 'ready') continue; if (hidden || n !== cur) t.el.pause(); }
   if (!hidden && cur) nudge();
@@ -263,6 +196,5 @@ export function hush(hidden) {
 export const songState = () => {
   const all = {};
   for (const n in tracks) { const t = tracks[n]; all[n] = { state: t.state, playing: !!t.el && !t.el.paused, at: t.el ? +t.el.currentTime.toFixed(1) : 0, level: t.gain ? +t.gain.gain.value.toFixed(2) : 0 }; }
-  return { want: key, place, playing: cur, hunt, tracks: all,
-    base: sequence?.base, next: sequence?.next, rotations: sequence?.step };
+  return { want: key, place, playing: cur, hunt, tracks: all };
 };

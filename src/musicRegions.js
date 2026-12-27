@@ -290,14 +290,18 @@ function score(point, district, current=null, live=false, city, source) {
   // instead of following the closest building as the player walks.
   const centre = valid(district?.lat,district?.lon) ? district : point;
   const [pilot, , preferAnchor] = regions.find(([,polygon]) => inside(centre.lat,centre.lon,polygon)) || [];
+  // Keep signature polygons. A broad Tokyo pilot or a nearby search pin
+  // must not hide a named district. Only live arrivals may load a shard.
   if (pilot && !preferAnchor) return pilot;
+  const local = fallback(point,district,live,city);
+  if (local) return local;
   let best, limit = threshold(850);
   for (const p of anchors) {
     if (Math.abs(p.lat-centre.lat) > .01) continue;
     const d = separation(centre.lat,centre.lon,p);
     if (d < limit) { best = p.trackId; limit = d; }
   }
-  return best || pilot || fallback(point,district,live,city);
+  return best || pilot || null;
 }
 
 export function regionAt(lat,lon,district,locality) {
@@ -316,7 +320,6 @@ export function regionTracker(resolve = regionAt) {
     track.loadingCity = false;
     if (!valid(point?.lat,point?.lon)) {
       pending = undefined;
-      track.crossing = false;
       return active;
     }
     const jump = last && (trip !== travel || !near(point,last,500));
@@ -334,7 +337,6 @@ export function regionTracker(resolve = regionAt) {
       track.loadingCity = true;
       awaitingTravel ||= !!jump;
       pending = undefined;
-      track.crossing = true;
       return active;
     }
     const immediate = jump || awaitingTravel;
@@ -352,7 +354,6 @@ export function regionTracker(resolve = regionAt) {
     }
     const candidate = (next || '-') + ':' + (useCity ? 'city' : name);
     if (pending !== candidate) { pending = candidate; since = now; }
-    track.crossing = next !== active;
     if (immediate || !committed || now-since >= (next ? 4 : 10)) {
       if (!committed || immediate || next !== active || isTech !== campusTech || name && name !== label) {
         committed = last;
@@ -363,7 +364,6 @@ export function regionTracker(resolve = regionAt) {
       cityOnly = useCity;
       active = next;
       campusTech = isTech;
-      track.crossing = false;
     }
     return active;
   }
