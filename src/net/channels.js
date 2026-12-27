@@ -1,5 +1,45 @@
 import { t } from '../i18n.js';
-import { channel, isPartyCode } from './choice.js';
+import { channel, channelHash, choose, clearInvitation, isPartyCode, partyCode, partyId, playMode, rememberMode } from './choice.js';
+
+// Keep the select native for keyboard and mobile pickers. The same help is
+// available on hover and via a tap or keyboard activation of the disclosure.
+export function titleMode() {
+  const row = document.createElement('div');
+  row.className = 'title-mode';
+  row.innerHTML = '<label><span></span><select></select></label><details><summary></summary><div></div></details>';
+  const select = row.querySelector('select'), help = row.querySelector('details');
+  row.querySelector('span').textContent = t('mode.label','Mode');
+  help.firstChild.setAttribute('aria-label', t('mode.help','About play modes'));
+  const modes = [
+    ['world', t('mode.public','Public'), t('mode.publicHelp','Nearby players can see your avatar and in-game location.')],
+    ['private', t('mode.private','Private'), t('mode.privateHelp','Play with up to 8 people using an invite link. Share it after joining.')],
+    ['alone', t('mode.solo','Solo'), t('mode.soloHelp','Explore by yourself. Other players can’t see you.')]
+  ];
+  for (const [value, name, hint] of modes) {
+    const option = new Option(name, value);
+    option.title = hint;
+    select.add(option);
+    const line = document.createElement('p'), label = document.createElement('strong');
+    label.textContent = name + ' · ';
+    line.append(label, hint);
+    help.lastChild.append(line);
+  }
+  select.value = playMode();
+  select.onchange = () => {
+    const mode = select.value;
+    clearInvitation();
+    choose(mode, mode === 'world' ? 0 : 1);
+    rememberMode(mode, 0);
+    help.open = false;
+  };
+  help.onpointerenter = e => { if (e.pointerType === 'mouse') help.open = true; };
+  help.onpointerleave = e => { if (e.pointerType === 'mouse') help.open = false; };
+  help.onkeydown = e => {
+    if (e.key === 'Escape') { help.open = false; e.stopPropagation(); }
+  };
+  help.onfocusout = e => { if (!help.contains(e.relatedTarget)) help.open = false; };
+  return row;
+}
 
 const multiplayerActions = '<div class="pause-actions"><button type="button" class="btn gold"></button><button type="button" class="btn"></button></div>';
 
@@ -89,12 +129,12 @@ export function partySettings(net) {
   let active=null,pending=false,joining=false;
   function read(){
     const value=input.value.trim();
-    if(isPartyCode(value))return value;
+    if(partyCode(value))return partyCode(value);
     try{
       const url=new URL(value);
       if(url.origin!==location.origin)return '';
-      const code=new URLSearchParams(url.hash.slice(1)).get('secret');
-      return isPartyCode(code)?code:'';
+      const hash=new URLSearchParams(url.hash.slice(1));
+      return partyCode(hash.get('party') || hash.get('secret'));
     }catch{return ''}
   }
   function draw(){
@@ -103,7 +143,7 @@ export function partySettings(net) {
     if (active!==code && !busy) {
       active=code;
       joining=false;
-      input.value=code;
+      input.value=code ? partyId(code) : '';
       input.readOnly=!!code;
       info.textContent='';
     }
@@ -133,7 +173,7 @@ export function partySettings(net) {
       return;
     }
     try{
-      await navigator.clipboard.writeText(location.origin+location.pathname+'#secret='+active);
+      await navigator.clipboard.writeText(location.origin+location.pathname+channelHash());
       info.textContent=t('party.copied','Invite copied.');
     }catch{
       input.focus();input.select();

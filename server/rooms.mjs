@@ -3,7 +3,7 @@ import { installEdits, editsWelcome } from './edits.mjs';
 // World server — rooms.mjs
 // Rooms, seats, monsters and every rule about who may say what. Transport-free: it talks to Peer objects (ws.mjs) and
 // is driven by one timer. PROTOCOL.md describes the messages; rules.mjs holds the limits, taken from the game's data.
-import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import { WOLF_COURT } from '../src/earth/lands.js';
 import { heightAt, makeRng } from '../src/core.js';
 import { PROTOCOL, NET, CODE_ALPHABET, HEROES_NET, ELEMENTS_NET, HIT_KINDS, REACTIONS_NET, ACTION_KINDS, ENEMY_STATES, PLAYER_STATES, EMOTES,
@@ -678,7 +678,7 @@ SAY.any = (link, _p, _r, m, now) => {
   if (!hub.tries(link.ip, now)) return slowDown(link, 'Too many tries. Wait a moment.');
   const globe = m.globe === true;
   const creating=m.createParty===true;
-  let channel = creating ? 'Party'+randomBytes(16).toString('hex') : readChannel(m.channel);
+  let channel = creating ? 'Party'+randomUUID().replaceAll('-', '') : readChannel(m.channel);
   // Automatic arrival prefers the first available public channel. Fixed
   // invitations and explicit channel choices must never silently move.
   if (!creating && m.channel === undefined) {
