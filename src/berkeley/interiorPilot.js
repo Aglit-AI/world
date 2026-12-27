@@ -6,6 +6,7 @@ import {openThreshold} from './openThreshold.js';
 import {box,createStore,createSolids} from '../climb/solids.js';
 import {miniature} from './miniatures.js';
 import {unionSite,unionYaw} from './sproulFootprints.js';
+import {haasEntry} from './haasFoyer.js';
 
 // Upper Sproul entrance and two-storey height from mlk.js, aligned to the
 // OSM footprint in sproulFootprints.js. Layout and furnishings illustrative.
@@ -302,7 +303,7 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
     }).finally(()=>{if(v.preparing===token)v.preparing=null});
   }
   let room=null,offTravel,readyAt=0,pending=false,ticket=0,active=false;
-  const venues=[...authoredVenues(district,galleries),...publicVenues(district)];
+  const venues=[...authoredVenues(district,galleries),...publicVenues(district),...haasEntry(district)];
   for(const door of district.city.userData.shopEntrances||[]){
     venues.push({id:door.id,tenant:door.name,name:door.name,source:door,
       site:()=>[door.x,door.z],yaw:door.normal-Math.PI/2,radius:1,infoOnly:true});
