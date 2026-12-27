@@ -1,0 +1,70 @@
+// These are placement constraints, not additional range evidence. Never infer
+// habitat from the player's language, the name of a model, or another species.
+const land=new Set(['grass','scrub','woods','field','grounds']);
+const oceanMammal=/^(Balaenopteridae|Eschrichtiidae|Delphinidae|Phocoenidae|Otariidae|Phocidae)$/;
+const freshwaterFish=/^(Cyprinidae|Leuciscidae|Gobionidae|Nemacheilidae|Siluridae|Prochilodontidae|Channidae|Centrarchidae|Salmonidae|Percidae|Ictaluridae|Cichlidae|Catostomidae|Esocidae|Cottidae|Fundulidae|Poeciliidae|Osmeridae|Acipenseridae|Gasterosteidae|Anguillidae)$/;
+const shoreBird=/^(Scolopacidae|Charadriidae|Recurvirostridae|Ardeidae|Threskiornithidae|Rallidae|Haematopodidae)$/;
+export function niche({cl,habitat,order,family}){
+  let site='green',motion='still';
+  if(cl==='Aves'){
+    motion='bird';
+    if(shoreBird.test(family)||habitat==='Wetland'||habitat==='Riverine')site='bank';
+    else if(habitat==='Coastal'||habitat==='Marine')site='coast';
+    else if(habitat==='Forest'||habitat==='Woodland')site='woods';
+    else if(habitat==='Shrubland')site='scrub';
+    else if(habitat==='Grassland')site='grass';
+    else if(habitat==='Rock')site='stone';
+  }else if(oceanMammal.test(family)){
+    site='sea';motion='swim';
+  }else if(cl==='Actinopterygii'||/^(Carcharhiniformes|Myliobatiformes|Heterodontiformes|Rhinopristiformes|Orectolobiformes)$/.test(order)){
+    site=freshwaterFish.test(family)?'fresh':'sea';motion='swim';
+  }else if(cl==='Amphibia'||order==='Crocodylia'||/^(Emydidae|Chelydridae|Trionychidae|Geoemydidae|Castoridae|Ornithorhynchidae)$/.test(family)){
+    site='bank';
+  }else if(cl==='Reptilia'){
+    site=/^(Cheloniidae|Dermochelyidae)$/.test(family)?'coast':'dry';
+  }else if(cl==='Insecta'){
+    if(/^(Lepidoptera|Odonata|Hymenoptera|Diptera)$/.test(order))motion='flutter';
+    if(order==='Odonata')site='bank';
+  }else if(cl==='Mollusca'||cl==='Animalia'){
+    if(/^(Unionida|Sphaeriida)$/.test(order)||/^(Cambaridae|Astacidae|Parastacidae|Lymnaeidae)$/.test(family))site='fresh';
+    else if(!/^(Stylommatophora|Polydesmida|Scolopendromorpha|Scutigeromorpha|Julida|Spirobolida)$/.test(order)&&!/^(Armadillidiidae|Oniscidae|Philosciidae|Porcellionidae)$/.test(family))site='sea';
+  }else if(order==='Chiroptera')motion='bat';
+  else if(order==='Primates'||family==='Sciuridae')site='woods';
+  if(site==='sea'&&motion==='still'){
+    if(/^(Myopsida|Oegopsida|Sepiida|Octopoda)$/.test(order))motion='swim';
+    else site='shallows';
+  }
+  return {site,motion};
+}
+export function terrain(roads,x,z){
+  const surface=roads.surface(x,z);
+  // A narrow stream can be a vector centreline with no raster water cell.
+  const kind=roads.fishingWater(x,z,true);
+  if(kind||surface==='water'){
+    if(kind==='ocean'){
+      // Nearshore proxy until bathymetry is available. Require mapped dry ground nearby.
+      for(const [dx,dz] of [[9,0],[-9,0],[0,9],[0,-9]]){
+        const edge=roads.surface(x+dx,z+dz);
+        if((land.has(edge)||edge==='sand'||edge==='stone')&&!roads.fishingWater(x+dx,z+dz,true))return ['sea','shallows'];
+      }
+      return ['sea'];
+    }
+    if(kind==='lake'||kind==='stream')return ['fresh'];
+    return [];
+  }
+  if(!land.has(surface)&&surface!=='sand'&&surface!=='stone')return [];
+  const out=[];
+  if(land.has(surface))out.push('green');
+  if(surface==='woods')out.push('woods');
+  if(surface==='scrub'||surface==='woods'||surface==='grass')out.push('scrub');
+  if(surface==='grass'||surface==='field')out.push('grass');
+  if(surface==='stone')out.push('stone');
+  if(surface!=='grounds')out.push('dry');
+  for(const [dx,dz] of [[6,0],[-6,0],[0,6],[0,-6]]){
+    const type=roads.fishingWater(x+dx,z+dz,true);
+    if(type)out.push('bank');
+    if(type==='ocean')out.push('coast');
+    if(type)break;
+  }
+  return out;
+}

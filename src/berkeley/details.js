@@ -18,6 +18,12 @@ for(const [kind,entries] of Object.entries({
   pitch:'pitch',
 }))for(const tag of entries.split(' '))kinds.set(tag,kind);
 
+const listingTags={
+  amenity:'amenity',cuisine:'cuisine',brand:'brand',nameEn:'name_en',
+  number:'addr:housenumber',street:'addr:street',city:'addr:city',region:'addr:state',
+  postcode:'addr:postcode',country:'addr:country',hours:'opening_hours',phone:'phone',
+  website:'website',menu:'website:menu',yelp:'yelp'
+};
 export function identity(tags){
   const primary=tags.class,sub=tags.subclass,name=tags.name||'';
   let kind=kinds.get(sub)||kinds.get(primary),style=sub||primary;
@@ -32,6 +38,15 @@ export function identity(tags){
     else if(/\b(buddhist|buddhism)\b/i.test(name))style='buddhist';
     else if(/\b(mosque|masjid)\b/i.test(name))style='muslim';
     if(['christian','buddhist','muslim','shinto'].includes(style))kind='place_of_worship';
+  }
+  if(kind&&name&&(kind==='restaurant'||kind==='cafe'||kind==='market')){
+    const listing={kind,style};
+    // Tile providers vary. Keep only public business fields that are present.
+    for(const [field,tag] of Object.entries(listingTags)){
+      const value=tags[tag]??tags['contact:'+tag];
+      if(typeof value==='string'&&value)listing[field]=value;
+    }
+    return {kind,style,name,listing};
   }
   return kind&&{kind,style,name};
 }

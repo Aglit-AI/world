@@ -108,7 +108,7 @@ function load() {
   const v = doc_.validate(read(KEY)); doc = v.doc; newer = v.newer; if (v.dropped.length) { console.warn('[own world] repaired the saved world:', v.dropped.slice(0, 12).join(', ')); try { const t = window.localStorage.getItem(KEY); if (t && !window.localStorage.getItem(BACKUP)) window.localStorage.setItem(BACKUP, t); } catch (err) { /* no room for a copy */ } }
 }
 /** Write the document now if it has changed. */
-export function flush() { if (!(dirtyT > 0) || newer) return; dirtyT = 0; try { window.localStorage.setItem(KEY, JSON.stringify(doc)); toldFull = false; } catch (err) { if (!toldFull) { toldFull = true; emit('toast', { text: 'This browser could not save the newest changes to your world.', kind: 'warn' }); } } }
+export function flush() { if (G.accountDeleted || !(dirtyT > 0) || newer) return; dirtyT = 0; try { window.localStorage.setItem(KEY, JSON.stringify(doc)); toldFull = false; } catch (err) { if (!toldFull) { toldFull = true; emit('toast', { text: 'This browser could not save the newest changes to your world.', kind: 'warn' }); } } }
 function begin(e) {
   if (e && e.isNew) { try { const t = window.localStorage.getItem(KEY); if (t) { window.localStorage.setItem(BACKUP, t); window.localStorage.removeItem(KEY); } } catch (err) { /* storage is blocked */ } doc = emptyDoc(); newer = false; } history = []; ahead = []; if (home && home.plot) for (const q of home.plot.items) if (q[0] >= OWN && q[0] - OWN >= doc.next) doc.next = q[0] - OWN + 1;      // a number still used by a thing whose design is lost is never given to another
   const w = (G.world.ownWorld = plain(G.world.ownWorld) ? G.world.ownWorld : { back: null, met: 0 }); if (!Array.isArray(w.back) || w.back.length !== 3 || !w.back.every(Number.isFinite)) w.back = null; if (!Number.isInteger(w.met)) w.met = 0;
@@ -194,7 +194,12 @@ export async function init(c) {
   ready = true; return true;
 }
 /** main.js calls this once G.sys.homemade is set. The homestead may have started before us: bring its picture up to date. */
-export function join() { if (!home) return; if (mods.draw) home.attach('own', { rebuild: mods.draw.rebuild, colliders: mods.draw.colliders, update: mods.draw.update, setLive: mods.draw.setLive }); if (G.mode !== 'title' && G.mode !== 'boot' && G.world) begin({ isNew: false }); }
+export function join(startEvent) {
+  if (!home) return;
+  if (mods.draw) home.attach('own', { rebuild: mods.draw.rebuild, colliders: mods.draw.colliders, update: mods.draw.update, setLive: mods.draw.setLive });
+  // A late download must preserve the same new-game reset as game:start.
+  if (G.mode !== 'title' && G.mode !== 'boot' && G.world) begin(startEvent || { isNew: false });
+}
 export function update(dt) { if (dirtyT > 0) { dirtyT -= dt; if (dirtyT <= 0) { dirtyT = 1e-6; flush(); } } if (!home) return; watch(); bout = inside && !!safe('creatures', 'fighting'); for (const name in mods) if (name !== 'draw') safe(name, 'update', dt, inside); }
 export const status = () => ({ ready, inside, newer, home: !!home, bout, parts: Object.keys(mods), failed: Object.keys(failed), undo: history.length, redo: ahead.length, creatures: doc.creatures.length, designs: Object.keys(doc.designs).length, bytes: JSON.stringify(doc).length, budget: budget(), unsaved: dirtyT > 0, live: safe('creatures', 'status'), draw: safe('draw', 'stats'), mood: G.env.show || null });
 const self = { facts, drawnOf, holdEntry, run, undo, redo, undoTo, canUndo, canRedo, budget, entries, search, opsFor, shapeOf, itemOf, objectOf, build, enter, leave, canEnter, openBring, openCreator, openWardrobe, hold, provide, has, guest, stage, status, history: list, get doc() { return doc; }, get inside() { return inside; } };

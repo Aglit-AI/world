@@ -51,6 +51,35 @@ export function channel(path,width,emit){
   return path;
 }
 
+// Use the same surveyed extent for the animated ribbon and the bank mask.
+// The source creek continues west beyond the survey DEM. Clamping those
+// points to the last DEM column used to suspend it over streamed terrain.
+export const insideCreekSurvey=(x,z)=>x>=-495&&x<=335&&z>=-435&&z<=345;
+export function creekSection(q,survey,emit){
+  const {a,b}=q;
+  let lo=0,hi=1;
+  for(const [axis,min,max] of [[0,-495,335],[1,-435,345]]){
+    const d=b[axis]-a[axis];
+    if(!d){
+      if(a[axis]<min||a[axis]>max){if(!survey)emit(q);return}
+      continue;
+    }
+    const u=(min-a[axis])/d,v=(max-a[axis])/d;
+    lo=Math.max(lo,Math.min(u,v));hi=Math.min(hi,Math.max(u,v));
+  }
+  if(lo>=hi){if(!survey)emit(q);return}
+  if(lo===0&&hi===1){if(survey)emit(q);return}
+  // Interpolate both bank vectors and the flow UV distance at the seam.
+  const at=t=>a.map((x,i)=>x+(b[i]-x)*t);
+  function part(start,end){
+    if(end-start<1e-6)return;
+    const p=at(start),r=at(end);
+    emit({...q,a:p,b:r,x:(p[0]+r[0])/2,z:(p[1]+r[1])/2});
+  }
+  if(survey)part(lo,hi);
+  else{part(0,lo);part(hi,1)}
+}
+
 let material;
 const clock={value:0};
 function movingWater(){

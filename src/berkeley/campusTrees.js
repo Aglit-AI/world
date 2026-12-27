@@ -1,4 +1,6 @@
-import {crownRadius} from './crown.js';
+import {bayShrub,gardenShrubs} from './plantIdentity.js';
+import {besideDurantPlant} from './durantGarden.js';
+import {crownRadius,treeHeight as heights} from './crown.js';
 
 // Share the already baked survey mask with park interactables. The street
 // service and landscape share the footprint lookup even when the tower
@@ -28,7 +30,6 @@ const londonPlanes=new Set([
 
 // A survey point is a canopy observation. Try a narrower silhouette at the
 // same point before reducing its height. Leave room for eaves and leaf sway.
-const heights={tree_twisted_a:16.52,tree_twisted_b:15.46,tree_round_a:7.02,tree_round_b:9.18,tree_round_c:6.76};
 const margin=.94;
 function fitTree(x,z,h,n,fits){
   let key=h>13?(n<.5?'tree_twisted_a':'tree_twisted_b'):n<.33?'tree_round_c':n<.68?'tree_round_a':'tree_round_b';
@@ -80,7 +81,9 @@ export function campusTrees(data,kit,rand,ground,inside,soil){
       if(inside(u,v)>-1.25||!soil(u,v,1.25))continue;
       const size=.55+rand()*.68;
       if(!tree||!fits(u,v,crownRadius.bush*size+.6))continue;
-      kit.put(j===0?'bush_flowers':'bush',u,ground(u,v)-.13,v,a,size,size,size,'#85c34d');
+      if(besideDurantPlant(u,v))continue;
+      const name=bayShrub(u,v,j===0),[mesh,tint,rise]=gardenShrubs.get(name);
+      kit.put(mesh,u,ground(u,v)-.13,v,a,size,size*rise,size,tint,name);
     }
   }
   // The separate trunk survey includes small trees missed by the canopy scan.

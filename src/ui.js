@@ -1,10 +1,15 @@
-import { hudActions, menuFrame, menuIcon, mainMenu, menuShortcut, controlsGuide, installMenuStyle } from './worldMenu.js';
+import {distanceKm,shortDistance} from './distance.js';
+import {landReadings,showLocality,formatTemperature} from './weather/landReadings.js';
+import {inWater,flightElevation} from './pet/travel.js';
+import { businessChat, businessPage, closeBusinessView } from './business.js';
+import { dialogueChoice, hudActions, menuFrame, menuIcon, mainMenu, menuShortcut, controlsGuide, installMenuStyle } from './worldMenu.js';
 import { portrait as fieldPortrait } from './fieldPortrait.js';
 import { t, htmlText as msg, number } from './i18n.js';
 import { promptLabel, plantLabel, animalLabel } from './fieldLabels.js';
+import { sampleCatalog } from './materials.js';
 import { fieldEntries } from './fieldJournal.js';
 import { artworks } from './berkeley/publicArt.js';
-import { artCollection } from './artCollection.js';
+import { artCollection, artMapButton } from './artCollection.js';
 import { passport } from './passport.js';
 import { compactGraphics } from './quality/index.js';
 import { survey } from './survey.js';
@@ -430,9 +435,16 @@ function updateFeed(dt) {
 // ---- area banner + fanfares (one at a time, queued) ----
 let areaBox = null, areaT = 0;
 let areaNext = null;               // banner waiting for a fanfare to leave the same spot on screen
-function showArea(name, subtitle) {
-  if (!areaBox) return;
-  if (fanT > 0 || toastLive.length > 1) { areaNext = { name, subtitle }; return; }
+let areaCue = null;
+function showArea(name, subtitle, cue) {
+  if (!areaBox || (cue && !cue.valid())) return;
+  // Keep a pending major arrival ahead of incidental street and shop labels.
+  if (!cue && (areaNext?.cue?.valid() || areaCue?.valid())) return;
+  if (fanT > 0 || toastLive.length > 1 || (cue && fanfareQueue.length)) {
+    areaNext = { name, subtitle, cue };
+    return;
+  }
+  areaCue = cue;
   areaNext = null;
   areaBox.innerHTML = '<svg class="area-line" viewBox="0 0 240 14" aria-hidden="true"><path d="M2 7h78l8-5 8 10 8-10 8 10 8-5h118"/><circle cx="2" cy="7" r="2"/><circle cx="120" cy="7" r="3"/><circle cx="238" cy="7" r="2"/></svg>' +
     '<div class="area-name">' + esc(name) + '</div>' + (subtitle ? '<div class="area-sub">' + esc(subtitle) + '</div>' : '');
@@ -456,7 +468,24 @@ function fanfare(kind, title, sub, iconKey, color, rewards) {
 function updateBanners(dt) {
   if (areaT > 0) { areaT -= dt; if (areaT <= 0) areaBox.classList.remove('on'); }
   if (fanT > 0) { fanT -= dt; if (fanT <= 0) fanBox.classList.remove('on'); }
-  if (areaNext && fanT <= 0 && !fanfareQueue.length && toastLive.length < 2) showArea(areaNext.name, areaNext.subtitle);
+  if (areaCue && (!areaCue.valid() || areaT <= 0 || G.sys.space)) {
+    areaCue.cancel();
+    areaCue = null;
+    areaBox.classList.remove('on');
+    areaT = 0;
+  }
+  // The animation starts transparent. A queued or hidden title is not an arrival.
+  if (areaCue && !document.hidden && areaBox.getClientRects().length &&
+      areaBox.checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) !== false &&
+      Number(getComputedStyle(areaBox).opacity) > 0.1) {
+    areaCue.shown();
+    areaCue = null;
+  }
+  if (areaNext && fanT <= 0 && !fanfareQueue.length && toastLive.length < 2) {
+    const { name, subtitle, cue } = areaNext;
+    areaNext = null;
+    showArea(name, subtitle, cue);
+  }
   if (fanT <= -0.3 && areaT <= 0 && fanfareQueue.length && fanBox) {
     const f = fanfareQueue.shift();
     fanBox.className = 'hud-fanfare k-' + f.kind;
@@ -689,13 +718,28 @@ function updateHud(dt) {
   } else { hud.comboShown = 0; setCls(hud.combo, 'on', false); }
 
   // --- interaction prompt
+  const upward=G.player.pos.y>lastFlightHeight;
+  lastFlightHeight=G.player.pos.y;
+  const highFlight=canSwitchToSpace();
+  // Start the lazy import as a rocket climbs. Never touch space on startup,
+  // on ordinary mounts or while walking in a high-altitude district.
+  if(!flightWarm&&upward&&G.player.ride?.space&&canSwitchToSpace(false,8)){
+    flightWarm=true;
+    import('./space/index.js').catch(()=>{flightWarm=false;});
+  }
+  if (!G.sys.space && (G.player.grounded || (G.player.state==='glide' &&
+      ((!G.intent.jumpHeld && !upward) || !highFlight)))) climbArmed=true;
+  if (climbArmed && !launching && highFlight && (upward || G.intent.jumpHeld)) {
+    climbArmed=false;
+    launchRocket();
+  }
   const f = G.mode === 'play' ? G.focus : null;
   if (f) {
     if (hud.focusRef !== f || hud.focusSig !== f.prompt + f.label) {
       hud.focusRef = f; hud.focusSig = f.prompt + f.label;
       setTxt(hud.prVerb, promptLabel(f.prompt || 'Use'));
       const label = f.kind === 'artwork' ? t('art.' + f.ref + '.name', f.label) :
-        f.prompt === 'Pick' || f.prompt === 'Record' ? plantLabel(f.label) : f.label;
+        f.prompt === 'Pick' || f.prompt === 'Record' || f.prompt === 'Examine' ? plantLabel(f.label) : f.label;
       setTxt(hud.prLabel, label || '');
     }
     setCls(hud.prompt, 'on', true);
@@ -740,37 +784,82 @@ function setBossPhase(phase) {
 
 /** 5 Hz refresh of everything that changes slowly or is costly to compute. */
 function refreshSlow(heroId) {
-  // Same journey clock and forecast as the scene. No second weather request.
-  const climate = G.sys.real?.climate;
-  const weather = WEATHER[climate?.weather || G.env.weather] || WEATHER.clear;
-  const night = G.time.phase === 'night';
-  const sky = climate?.indicator || weather.id;
-  const key = !night ? sky : sky === 'clear' ? 'moon' : sky === 'partly' ? 'partlyMoon' : sky;
-  const raw = climate?.label || '';
-  const unavailable = climate && !climate.indicator;
-  const glyph = unavailable ? 'cloud' : key;
-  if (hud.skySig !== glyph) {
-    hud.skySig = glyph;
-    hud.skyIc.innerHTML = unavailable ? '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 19a5 5 0 0 1-1-10 7 7 0 0 1 14-1 5.5 5.5 0 0 1-1 11z"/></svg>' :
-      icon(key, key === 'moon' ? '#eeeaff' : key === 'clear' ? 'var(--gold)' : '#8ce1ff');
+  setCls(hud.tbDrop, 'show', G.sys.space ? G.sys.space.canDescend : (G.player.state === 'climb' || G.player.state === 'glide'));
+  const wet=G.sys.real&&(G.player.state==='swim'||G.sys.real.underwater);
+  const land=(!G.sys.space||G.sys.space.earthMap)&&!wet&&G.sys.real;
+  const elevation=G.sys.space?.elevation??(land&&G.player.ride?.space?flightElevation(G):undefined);
+  landReadings(hud,land,elevation);
+  setCls(hud.skyTime.parentElement,'sky-water',wet&&!G.sys.space);
+  if (G.sys.space && !G.sys.space.earthMap) {
+    const {place,detail,bearing,region,temp,source}=G.sys.space.readout();
+    if(!hud.bearing){
+      hud.bearing=document.createElement('span');
+      hud.bearing.className='sky-bearing';
+      hud.skyWx.after(hud.bearing);
+    }
+    setTxt(hud.bearing,[region,bearing].filter(Boolean).join(' · '));
+    if (hud.skySig !== 'space') {
+      hud.skySig='space';
+      hud.skyIc.innerHTML=icon('starseed','#ffe2a4');
+    }
+    hud.skyIc.setAttribute('aria-label',t('space.map','Star map'));
+    const reading=Number.isFinite(temp)?' · ≈'+formatTemperature(temp):'';
+    setTxt(hud.skyTime,place+reading);
+    hud.skyTime.title=reading?source:'';
+    setTxt(hud.skyWx,detail);
+    hud.skyWx.title=detail;
+    refreshBuffs(heroId);
+    refreshHints();
+    return;
   }
-  setTxt(hud.skyTime, climate?.clockText || core.fmtClock(G.time.hours));
-  const condition = unavailable ? (raw.startsWith('Checking') ? t('weather.loading','Checking…') : t('weather.offline','Unavailable')) :
-    key === 'showers' ? t('weather.showers','Possible showers') :
-    sky === 'partly' ? t('weather.partly','Partly cloudy') :
-    key === 'cloudy' ? t('weather.cloudy','Cloudy') :
-    key === 'mist' && climate ? t('weather.fog','Fog') :
-    t('weather.' + key, key === 'moon' ? 'Starlit' : weather.name);
-  if (hud.skyIc.getAttribute('aria-label') !== condition) hud.skyIc.setAttribute('aria-label',condition);
-  const label = G.sys.real ? G.sys.real.city :
-    t('weather.day','Day {day} · {weather}',{day:G.time.day,weather:condition});
-  setTxt(hud.skyWx,label);
-  if (hud.skyWx.title !== label) hud.skyWx.title = label;
+  if(hud.bearing){hud.bearing.remove();hud.bearing=null;hud.skyTime.title=''}
+  if(wet){
+    const depth=Math.round((G.sys.real.underwater?.depth||0)*10)/10;
+    const elevation=(depth?'−':'')+shortDistance(depth,1);
+    const name=G.sys.real.waterLabel();
+    if(hud.skySig!=='sea'){
+      hud.skySig='sea';
+      hud.skyIc.innerHTML='<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 5q2-3 5 0t5 0 5 0 5 0M12 9v12m-5-5 5 5 5-5"/></svg>';
+    }
+    hud.skyIc.setAttribute('aria-label',t('dive.elevation','Elevation'));
+    const c=G.sys.real.waterTemperature?.(depth);
+    setTxt(hud.skyTime,elevation+(Number.isFinite(c)?' · ≈'+formatTemperature(c):''));
+    hud.skyTime.title=Number.isFinite(c)?'NOAA WOA23 · 1991–2020 · '+elevation:'';
+    setTxt(hud.skyWx,name);
+    hud.skyWx.title=[name,elevation].filter(Boolean).join(' · ');
+  }else{
+    hud.skyTime.title='';
+    // Same journey clock and forecast as the scene. No second weather request.
+    const climate = G.sys.real?.climate;
+    const weather = WEATHER[climate?.weather || G.env.weather] || WEATHER.clear;
+    const night = G.time.phase === 'night';
+    const sky = climate?.indicator || weather.id;
+    const key = !night ? sky : sky === 'clear' ? 'moon' : sky === 'partly' ? 'partlyMoon' : sky;
+    const raw = climate?.label || '';
+    const unavailable = climate && !climate.indicator;
+    const glyph = unavailable ? 'cloud' : key;
+    if (hud.skySig !== glyph) {
+      hud.skySig = glyph;
+      hud.skyIc.innerHTML = unavailable ? '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 19a5 5 0 0 1-1-10 7 7 0 0 1 14-1 5.5 5.5 0 0 1-1 11z"/></svg>' :
+        icon(key, key === 'moon' ? '#eeeaff' : key === 'clear' || key === 'partly' ? '#ffdc69' : '#8ce1ff',
+          undefined, key === 'clear' || key === 'partly' ? 'sky-sun' : '');
+    }
+    setTxt(hud.skyTime, climate?.clockText || core.fmtClock(G.time.hours));
+    const condition = unavailable ? (raw.startsWith('Checking') ? t('weather.loading','Checking…') : t('weather.offline','Unavailable')) :
+      key === 'showers' ? t('weather.showers','Possible showers') :
+      sky === 'partly' ? t('weather.partly','Partly cloudy') :
+      key === 'cloudy' ? t('weather.cloudy','Cloudy') :
+      key === 'mist' && climate ? t('weather.fog','Fog') :
+      t('weather.' + key, key === 'moon' ? 'Starlit' : weather.name);
+    if (hud.skyIc.getAttribute('aria-label') !== condition) hud.skyIc.setAttribute('aria-label',condition);
+    const label = G.sys.real ? G.sys.real.mapCity :
+      t('weather.day','Day {day} · {weather}',{day:G.time.day,weather:condition});
+    showLocality(hud.skyWx,label);
+  }
   if (!G.sys.real && !hud.mapReady) ensureMiniMap();
   refreshBuffs(heroId);
   refreshTracker();
   refreshHints();
-  setCls(hud.tbDrop, 'show', G.player.state === 'climb' || G.player.state === 'glide');
 }
 
 function refreshBuffs(heroId) {
@@ -843,7 +932,7 @@ function refreshTracker() {
   if (hud.trackDist) {
     const d = bc.has ? core.dist2(G.player.pos.x, G.player.pos.z, bc.x, bc.z) : -1;
     bc.dist = d;
-    setTxt(hud.trackDist, d >= 0 ? Math.round(d) + ' m' : '');
+    setTxt(hud.trackDist, d >= 0 ? distanceKm(d/1000) : '');
   }
 }
 
@@ -872,7 +961,9 @@ function refreshHints() {
   if (st !== 'climb' && st !== 'glide' && st !== 'swim' && st !== 'air') st = 'ground';
   if (st === 'glide' && (G.player.ride?.flight || G.quests?.flags?.flight)) st = 'flight';
   const free = dev === 'kbm' && !G.intent.pointerLocked;
-  const sig = dev + st + (free ? 'f' : '');
+  const inFlight=G.sys.space?.airborne;
+  const rocket=inFlight||st==='flight'&&G.player.ride?.rocket;
+  const sig = dev + st + (inFlight?'boost':rocket?'r':'') + (free ? 'f' : '');
   if (sig === hud.hintSig) return;
   hud.hintSig = sig;
   const pad = dev === 'gamepad';           // key caps on the buttons follow the device in use
@@ -881,7 +972,9 @@ function refreshHints() {
   let h = '';
   if (set) {
     if (free && st !== 'ground') h += '<span><kbd>Click</kbd>Look around</span>';
-    const list = set[st];
+    const list = rocket ? [...set.flight.slice(0,-2),[pad?'A':'Space',t('touch.rise','Rise')],
+      [pad?'L3':'X',t('touch.fall','Fall')]] : set[st];
+    if(inFlight)list.push([pad?'B':'W + Space',t('space.boost','Boost')]);
     for (let i = 0; i < list.length; i++) if (!(free && list[i][0] === 'Click')) h += '<span><kbd>' + list[i][0] + '</kbd>' + list[i][1] + '</span>';
   }
   hud.hints.innerHTML = h;
@@ -946,7 +1039,14 @@ function updateMinimap() {
   const p = G.player.pos, yaw = G.cam.yaw, half = S / 2, ppm = half / MINI_RANGE;
   // The geographic canvas owns its backdrop. Avoid painting or moving
   // the offscreen island, including when returning from Dream Land.
-  setShow(hud.miniMap, !G.sys.real);
+  setShow(hud.miniMap, !G.sys.real && !G.sys.space);
+  if (G.sys.space && !G.sys.space.earthMap) {
+    hud.miniCtx.setTransform(miniDpr,0,0,miniDpr,0,0);
+    const heading = G.sys.space.mini(hud.miniCtx,S) || 0;
+    setTx(hud.miniN, 'rotate(' + heading.toFixed(3) + 'rad)');
+    setTx(hud.miniN.firstElementChild, 'rotate(' + (-heading).toFixed(3) + 'rad)');
+    return;
+  }
   if (!G.sys.real && hud.mapReady) {
     const k = (C.WORLD_SIZE * ppm) / hud.mapPx;
     const hx = ((p.x + C.WORLD_HALF) / C.WORLD_SIZE) * hud.mapPx, hy = ((p.z + C.WORLD_HALF) / C.WORLD_SIZE) * hud.mapPx;
@@ -1235,7 +1335,7 @@ function updateBeacon() {
   setTx(wl.beacon, 'translate3d(' + r2(x) + 'px,' + r2(y) + 'px,0) translate(-50%,-50%)');
   setCls(wl.beacon, 'edge', edge);
   if (edge) setTx(wl.bcArrow, 'rotate(' + Math.atan2(nx, ny).toFixed(2) + 'rad)');
-  setTxt(wl.bcDist, Math.round(d) + ' m');
+  setTxt(wl.bcDist, distanceKm(d/1000));
   setOp(wl.beacon, 1);
 }
 
@@ -1270,7 +1370,15 @@ function updateWorldLayer(dt) {
   }
   if (G.mode === 'play') { updateEnemyBars(); updateNpcTags(); }
   for(const label of ['animal','tree','transit','flight']){
-    const ob=G.mode==='play'&&G.sys.real?.[label],tag=wl[label];
+    const tag=wl[label];
+    const marine=label==='animal'&&G.mode==='play'&&G.sys.real?.marineLabel?.();
+    if(marine){
+      setTxt(tag,marine.name);
+      setTx(tag,'translate3d('+r2(marine.u*ui.vw)+'px,'+r2(marine.v*ui.vh-12)+'px,0) translate(-50%,-100%)');
+      setOp(tag,Math.min(.86,(16-marine.distance)*.3));
+      continue;
+    }
+    const ob=G.mode==='play'&&!G.sys.real?.underwater&&G.sys.real?.[label];
     if(!ob||!project(ob.x,ob.y,ob.z)||_px<0||_px>ui.vw||_py<0||_py>ui.vh){setOp(tag,0);continue}
     const d=Math.hypot(G.player.pos.x-ob.x,G.player.pos.z-ob.z);
     setTxt(tag,label==='tree'?plantLabel(ob.name):label==='animal'?animalLabel(ob.name):ob.name);
@@ -1382,14 +1490,13 @@ function updateDialogue(dt) {
       dlg.box.append(link);
     }
     dlg.box.style.setProperty('--sc', d.color || '#ffc83a');
-    let h = '';
-    if (d.choices && d.choices.length) {
-      for (let i = 0; i < d.choices.length; i++) h += '<button class="dlg-choice" data-i="' + i + '"><kbd>' + (d.choices[i].key || i + 1) + '</kbd><span>' + esc(d.choices[i].text) + '</span></button>';
+    const choices = d.choices || [];
+    dlg.choices.replaceChildren(...choices.map((choice,i) => dialogueChoice(i,choice.text,choice.key)));
+    if (choices.length) {
       if (call('input', 'wasCaptured')) dlg.relock = true;     // take it back once the talk is over
       call('input', 'exitPointerLock');           // the mouse is needed to pick
     }
-    dlg.choices.innerHTML = h;
-    dlg.box.classList.toggle('has-choices', !!h);
+    dlg.box.classList.toggle('has-choices', choices.length > 0);
     if (!sameText) { dlg.n = 0; dlg.typing = true; layLine(); sayUpTo(0); dlg.box.classList.add('typing'); dlg.choices.classList.remove('on'); retrigger(dlg.box, 'line'); }
     else if (!dlg.typing) dlg.choices.classList.add('on');
   }
@@ -1402,6 +1509,7 @@ function updateDialogue(dt) {
 
 import { confirmEntry, confirmed } from './entry.js';
 import { channelSettings, partySettings, titleMode } from './net/channels.js';
+import { sharedView, worldLink } from './worldLinks.js';
 // ---- title ----
 const title = { tip: null, tipT: 0, tipI: 0, btns: null };
 function buildTitle() {
@@ -1439,12 +1547,14 @@ function buildTitle() {
 /** Open this player's journey: the saved one if there is one, otherwise a fresh start. */
 async function enterWorld() {
   if (title.saving || !await confirmEntry() || G.mode !== 'title') return;
-  const start = openingSpot();
+  const link = worldLink(location.href);
+  const start = link?.loc ?? null;
   title.saving = true;
   call('audio', 'unlock');
   try {
     await fullWorld(title.btns.querySelector('[data-act="local"],[data-act="enter"]'),
-      start, start ? undefined : { home: true });
+      start, link?.kind === 'ocean' ? { loc:start, resume:true, depth:link.depth } :
+        start ? undefined : { home:true }, false, link);
   } finally { title.saving = false; }
 }
 function refreshTitle() {
@@ -1527,12 +1637,13 @@ const menu = {
 };
 const MENU_META = {
   privateParty: ['Private party','heart'],
+  storefront: ['', 'board'], business: ['', 'board'],
   friends: ['Friends', 'heart'],
-  art: ['Art', 'board'], passport: ['Passport', 'quest'], survey: ['Survey', 'board'], explore: ['Explore', 'map'], controls: ['Controls', 'menu'], pause: ['Menu', 'menu'], map: ['Map', 'map'], character: ['Character', 'hero'], inventory: ['Bag', 'bag'],
+  art: ['Art', 'board'], passport: ['Passport', 'quest'], survey: ['Survey', 'board'], explore: ['Explore', 'map'], controls: ['Controls', 'menu'], pause: ['Menu', 'menu'], map: ['Map', 'map'], character: ['Character', 'hero'],
   quests: ['Journal', 'quest'], journey: ['Account', 'save'], shop: ['Shop', 'glint'], cooking: ['Cookpot', 'pot'],
   forge: ['Forge', 'anvil'], loom: ['The Skyloom', 'loom'], commissions: ['Warden Board', 'board'], settings: ['Settings', 'gear'],
 };
-const QUICK_MENUS = ['character', 'inventory', 'quests', 'map'];
+const QUICK_MENUS = ['character', 'quests', 'map'];
 const SCREENS = {};              // id -> { render() } or { custom:true, build(body), refresh() }
 const ACT = {};                  // action name -> fn(arg, element)
 
@@ -1540,8 +1651,9 @@ const ACT = {};                  // action name -> fn(arg, element)
 export function openMenu(id, arg) {
   if (!HAS_DOM || !ui.built || !MENU_META[id] || (extraPanels.has(id) && G.sys.real)) return;
   if (G.mode === 'title') {
-    if (id !== 'settings' && !(menu.overlay && id === 'controls')) return;
-    menu.overlay = true; menu.returnTo = id === 'controls' ? {id:'settings', parent:null} : null;
+    const child = id === 'controls' || id === 'journey';
+    if (id !== 'settings' && !(menu.overlay && child)) return;
+    menu.overlay = true; menu.returnTo = child ? {id:'settings', parent:null} : null;
   } else if (G.mode === 'play') {
     menu.overlay = false; menu.returnTo = null;
     // Respect an explicit Esc release when opening and closing a HUD panel.
@@ -1549,12 +1661,14 @@ export function openMenu(id, arg) {
     G.menu = id;
     setMode('menu');
   } else if (G.mode === 'menu') {
-    const child = menu.id === 'pause' && id !== 'pause'
-      || menu.id === 'quests' && id === 'map' && arg?.fieldRegion
+    const child = menu.id === 'storefront' && id === 'business'
+      || menu.id === 'pause' && id !== 'pause'
+      || (menu.id === 'quests' || menu.id === 'art') && id === 'map' && arg?.fieldRegion
       || menu.id === 'settings' && (id === 'privateParty' || extraPanels.has(id) || ['controls','character','journey','art','passport','explore','survey'].includes(id));
     menu.returnTo = child ? { id: menu.id, parent: menu.returnTo } : null;
     G.menu = id;
   } else { menu.pending = { id, arg }; return; }       // dialogue is still closing: open on the next play frame
+  if(id==='quests'&&arg?.animal){menu.tab.journal='animals';menu.sel.animals=arg.animal}
   if (id === 'quests' && arg === 'quests') menu.tab.journal = 'quests';
   menu.id = id;
   menu.arg = arg !== undefined ? arg : null;
@@ -1585,6 +1699,7 @@ export function closeMenu() {
   }
 }
 function hideMenu() {
+  closeBusinessView();
   closeGuide();
   G.sys.fittingRoom?.leave(G.mode === 'menu');
   menu.id = null; menu.overlay = false; menu.returnTo = null; menu.body = null;
@@ -1599,6 +1714,7 @@ function purseHtml() {
     '<span class="chip" title="Starseeds">' + icon('starseed', '#c9b8ff') + fmtInt(inv.starseeds) + '</span>';
 }
 function renderMenuFrame() {
+  closeBusinessView();
   closeGuide();
   clearMapView();
   G.sys.fittingRoom?.leave(true);
@@ -1608,10 +1724,16 @@ function renderMenuFrame() {
     return;
   }
   const id = menu.id, meta = MENU_META[id];
-  let name = t('menu.' + id, meta[0]);
+  if (id === 'storefront') {
+    menu.body = menu.purse = null;
+    businessChat(ui.L.menu, menu.arg);
+    return;
+  }
+  let name = id === 'business' ? menu.arg.name : t('menu.' + id, meta[0]);
   if (id === 'shop' && SHOPS[menu.arg]) name = SHOPS[menu.arg].name;
-  if (id === 'map' && G.sys.real) name = menu.arg?.fieldRegion?.taxon ?
-    t('guide.real','Real-world sightings') : t('menu.worldMap','World Map');
+  if (id === 'map' && G.sys.space && !menu.arg?.fieldRegion) name = t('space.Earth','Earth');
+  else if (id === 'map' && G.sys.real) name = menu.arg?.fieldRegion?.taxon ?
+    t('guide.real','Possible Locations') : t('space.Earth','Earth');
   const purse = ['shop', 'forge', 'loom'].includes(id) ? '<div class="menu-purse"></div>' : '';
   ui.L.menu.innerHTML = menuFrame(id, '<span>' + esc(name) + '</span>', !!menu.returnTo, purse);
   menu.body = ui.L.menu.querySelector('.menu-body');
@@ -1653,9 +1775,19 @@ function bindMenu() {
     }
     if (!modal.open && menu.id === 'character') return;
     const panel = modal.open ? ui.L.modal : L;
+    if (!modal.open && menu.id === 'storefront' && /^[1-9]$/.test(e.key) && !e.altKey && !e.ctrlKey && !e.metaKey) {
+      const choice = panel.querySelector('.dlg-choice[data-i="' + (Number(e.key)-1) + '"]');
+      if (choice) {
+        e.preventDefault(); e.stopImmediatePropagation();
+        if (!e.repeat) choice.click();
+        return;
+      }
+    }
     if (e.key==='Enter' && !e.repeat && panel.contains(e.target) && e.target.matches('[data-act]:not(button):not(input)')) {
       e.preventDefault(); e.stopImmediatePropagation(); e.target.click(); return;
     }
+    if (menu.id === 'business' && e.target?.matches?.('.dish-stage canvas') &&
+        (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) return;
     navigate(panel,e);
   },true);
   L.addEventListener('click', (e) => {
@@ -1730,10 +1862,24 @@ function partyHeroes() { return G.party.members.slice(); }
 // ---- pause ----
 const SLIME_IC = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path class="a" style="--ic:#6db7f2" d="M6 9Q12 4 18 9L22 4Q23 8 20 11L23 10Q23 14 19 15Q20 21 15 19Q12 20 9 19Q4 21 5 15Q1 14 1 10L4 11Q1 8 2 4Z"/><path fill="#ebfff7" d="M12 11C6 7 4 17 12 18C20 17 18 7 12 11"/><path class="k" d="M8 13a1.4 1.8 0 1 0 2.8 0a1.4 1.8 0 1 0-2.8 0M13.2 13a1.4 1.8 0 1 0 2.8 0a1.4 1.8 0 1 0-2.8 0"/><path stroke="#ffbc43" stroke-width="1.5" fill="none" d="M20 10a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0"/></svg>';
 SCREENS.friends = { custom:true, build:login.showFriends };
-SCREENS.art = { custom:true, build(host) { artCollection(host,artworks,G.sys.real?.visitArt?(_id,work)=>{
-    if(!G.sys.real||menu.id!=='art')return;
-    resumeGame();
-    G.sys.real.visitArt(work);
+SCREENS.business = { custom:true, build(host) { businessPage(host, menu.arg); } };
+ACT.bizPage = index => {
+  menu.arg.tab = Number(index);
+  if (menu.id === 'business') renderMenuBody(true);
+  else openMenu('business', menu.arg);
+};
+ACT.bizLink = key => {
+  if (menu.id !== 'storefront' || key !== 'website') return;
+  const url = menu.arg.links[key];
+  if (url) window.open(url, '_blank', 'noopener,noreferrer');
+};
+ACT.bizEnter = () => {
+  const enter = menu.arg.enter;
+  resumeGame();
+  enter?.();
+};
+SCREENS.art = { custom:true, build(host) { artCollection(host,artworks,G.sys.real?.map?(id,work)=>{
+    if(G.sys.real?.map&&menu.id==='art')openMenu('map',{fieldRegion:{artPreview:{id,work}}});
   }:null); } };
 SCREENS.passport = { custom:true, build:passport };
 SCREENS.survey = { custom:true, build(host) { survey(host,G); } };
@@ -1765,7 +1911,7 @@ ACT.myworld = () => { resumeGame(); if (G.sys.homemade?.inside) G.sys.homemade.l
 // Optional destinations install their own panels after they load.
 const extraPanels = new Map();
 export function registerPanel(id, label, extension) {
-  extraPanels.set(id, label);
+  if (!extension.contextual) extraPanels.set(id, label);
   MENU_META[id] = [label, 'hero'];
   if (extension.portrait) customPortrait = extension.portrait;
   SCREENS[id] = { custom:true, build(host) {
@@ -1841,6 +1987,7 @@ const settingsRows = () => [
     ['shareErrors', 'Share crash and error reports', 'bool']
   ] : []),
   ['sens', 'Look sensitivity', 'range', 0.3, 2.5], ['invertY', 'Invert vertical look', 'bool'],
+  ['distanceUnits', 'Distance', 'choice', ['auto', 'miles', 'kilometers']],
   ['quality', 'Graphics quality', 'choice', ['low', 'medium', 'high']],
   ['rainEffects', 'Rain effects', 'choice', ['auto', 'full', 'off']], ['fps', 'Frame rate limit', 'choice', ['30', '60', 'max']], ['shake', 'Camera shake', 'range', 0, 1.5],
   ['dmgNumbers', 'Damage numbers', 'bool'], ['touch', 'Touch controls', 'choice', ['auto', 'on', 'off']],
@@ -1911,7 +2058,7 @@ function settingRows() {
   let h = '';
   for (const s of settingsRows()) {
     if (G.sys.real && ['dmgNumbers', 'autoTarget', 'friendlyFire', 'parryWindow'].includes(s[0])) continue;
-    const key = s[0], v = key === 'shareVisits' ? cityStats.sharingVisits() : key === 'shareCities' ? cityStats.sharing() : key === 'shareErrors' ? cityStats.sharingErrors() : st[key];
+    const key = s[0], v = key === 'shareVisits' ? cityStats.sharingVisits() : key === 'shareCities' ? cityStats.sharing() : key === 'shareErrors' ? cityStats.sharingErrors() : key === 'distanceUnits' ? st[key] || 'auto' : st[key];
     if (key === 'shareVisits') h += '<p class="fine"><strong>' + msg('settings.analytics','Optional Google Analytics') + '</strong><br>' + msg('settings.privacy','Each option allows analytics session cookies. Visit sharing counts this page now and each time you open it. Google receives your IP address. Ads stay off. City reports skip your starting city and require 10 seconds in a new city.') + '</p>';
     h += '<div class="set-row"><label>' + msg('settings.' + key, s[1]) + '</label><div class="set-ctl">';
     if (s[2] === 'range') h += '<input type="range" data-set="' + key + '" min="' + s[3] + '" max="' + s[4] + '" step="0.05" value="' + v + '"><span class="set-val">' + number(v,{style:'percent'}) + '</span>';
@@ -1935,7 +2082,7 @@ function settingsLink(icon, label, screen) {
 SCREENS.privateParty = {
   custom: true,
   build(host) {
-    host.append(partySettings(G.sys.net));
+    host.append(partySettings(G.sys.net, () => sharedView(G)));
   },
 };
 SCREENS.settings = {
@@ -1955,8 +2102,7 @@ SCREENS.settings = {
         (G.sys.pet ? '<button class="btn" data-act="pet">' + SLIME_IC + msg('settings.slime','Style your slime') + '</button>' : ''));
       const mods = el('details', 'set-mods', '<summary>Mods <span>' + msg('settings.avatar','Custom avatar') + '</span></summary>');
       const more = el('details', 'world-extra',
-        '<summary>' + msg('settings.world','World & account') + '</summary><div class="pause-actions">' +
-        '<button class="btn" data-act="journey">' + msg('menu.journey','Account') + '</button>' +
+        '<summary>' + msg('settings.world','World') + '</summary><div class="pause-actions">' +
         (G.sys.real ? '' : '<button class="btn" data-act="goto" data-arg="explore">' + msg('settings.explore','Explore & build') + '</button>') +
         (G.sys.net ? '<button class="btn" data-act="together">' + msg('settings.group','Play together') + '</button>' : '') +
         (!G.sys.real && G.sys.village ? '<button class="btn" data-act="villages">' + msg('settings.villages','Villages') + '</button>' : '') +
@@ -1970,7 +2116,9 @@ SCREENS.settings = {
       avatarSettings(mods);
     } else list.prepend(el('p', 'fine', msg('settings.character','Open Character to edit your appearance after you press Play.')));
     const controls = settingsLink('Pad', msg('menu.controls','Controls'), 'controls');
-    list.prepend(controls);
+    const account = el('button', 'world-guide-link', menuIcon('Character') + msg('menu.journey','Account') + menuIcon('Next'));
+    account.dataset.act = 'journey';
+    list.prepend(account, controls);
     if (document.documentElement.dataset.offlineReady)
       list.append(el('p','fine',msg('settings.offline','Ready for offline play on this browser. New areas and multiplayer need a connection.')));
   },
@@ -2006,11 +2154,50 @@ ACT.wearTitle = id => {
   menu.body.querySelector('.char-titles summary')?.focus({ preventScroll: true });
 };
 ACT.journey = () => openMenu('journey');
-SCREENS.journey = { render: () => '<div class="scroll">' + login.savePanel(esc) + '</div>' };
+SCREENS.journey = { render: () => '<div class="scroll">' + login.savePanel(esc, menu.overlay) + '</div>' };
+ACT.deleteWorldAccount = (_, button) => {
+  const { owner, player } = button.dataset;
+  if (!owner || !player || login.account.state !== 'in' || owner !== login.account.who || player !== login.account.name) {
+    renderMenuBody(false);
+    return;
+  }
+  const consent = document.createElement('input');
+  consent.type = 'checkbox';
+  confirmBox(t('account.confirmName', 'Delete {name} from World?', { name: player }),
+    t('account.loss', 'You will permanently lose your World profile, progress, inventory, pets, private creations and friends list. None of it can be restored.'),
+    t('account.forever', 'Delete permanently'), async () => {
+      if (!consent.checked || !button.isConnected || button.disabled) return;
+      button.disabled = true;
+      button.textContent = t('account.deleting', 'Deleting…');
+      if (await login.deleteWorldAccount(owner, player)) return;
+      button.disabled = false;
+      button.textContent = t('account.delete', 'Delete World account');
+      toast(t('account.unconfirmed', 'Deletion could not be confirmed. Check your connection and sign in again.'), 'warn');
+    });
+  const card = ui.L.modal.querySelector('.modal-card');
+  card.classList.add('account-confirm');
+  card.setAttribute('role', 'alertdialog');
+  card.setAttribute('aria-modal', 'true');
+  card.querySelector('h3').id = 'remove-title';
+  card.querySelector('p').id = 'remove-loss';
+  card.setAttribute('aria-labelledby', 'remove-title');
+  card.setAttribute('aria-describedby', 'remove-loss remove-scope');
+  const scope = el('p', 'fine', msg('account.scope', 'Your other Aglit services and Google or Apple login are unaffected. Shared builds, safety records and backups may remain.'));
+  scope.id = 'remove-scope';
+  const label = el('label', 'account-consent', msg('account.ack', 'I understand I cannot undo this.'));
+  label.prepend(consent);
+  card.querySelector('.modal-btns').before(scope, label);
+  const remove = card.querySelector('[data-m=yes]');
+  remove.disabled = true;
+  consent.addEventListener('change', () => { remove.disabled = !consent.checked; });
+  card.querySelector('[data-m=no]').focus({ preventScroll: true });
+};
 ACT.saveAccount = async (_, button) => {
   if (!await confirmEntry() || !button.isConnected) return;
-  G.sys.real?.remember();
-  if (!core.saveToStorage()) { toast('Could not save in this browser. Free some space before signing in.', 'warn'); return; }
+  if (!menu.overlay) {
+    G.sys.real?.remember();
+    if (!core.saveToStorage()) { toast('Could not save in this browser. Free some space before signing in.', 'warn'); return; }
+  }
   button.disabled = true;
   const result = await login.signIn(button.dataset.provider);
   button.disabled = false;
@@ -2037,23 +2224,117 @@ function invEntries(tab) {
   }
   return out;
 }
-SCREENS.inventory = { render() {
+function equipmentButtons() {
   const bike = G.sys.mount?.stableInfo?.().find(item => item.id === 'bike');
-  const ride = '<button class="bag-bike" data-act="bike">' + menuIcon('Bike') +
+  const wet=inWater(G);
+  const ride = wet&&!bike?.riding?'':'<button class="bag-bike" data-act="bike">' + menuIcon('Bike') +
     msg('bag.bike','Bike') + '<span>' + (bike?.riding ? msg('bag.dismount','Dismount') : msg('bag.ride','Ride')) + '</span></button>';
-  const flowers = [];
-  for (const id of core.BAG_FLOWERS) {
-    const count = core.pickedCount(id);
-    if (count > 0) flowers.push('<li>' + menuIcon(id) + esc(plantLabel(ITEMS[id].name)) + '<span>×' + number(count) + '</span></li>');
+  const car=wet||G.sys.space?'':'<button class="bag-bike" data-act="car">'+menuIcon('Car')+
+    msg('vehicle.car','Car')+'<span>'+(G.player.ride?.car?msg('bag.dismount','Dismount'):msg('dive.drive','Drive'))+'</span></button>';
+  const sub = G.sys.real ? '<button class="bag-bike" data-act="submarine">' +
+    '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#346e78" d="M2 20l10 5v5L2 36zM19 20V9h10v5h-5v6z"/><rect x="8" y="17" width="38" height="21" rx="11" fill="#f6bd48" stroke="#294855" stroke-width="2"/><circle cx="33" cy="27" r="7" fill="#31687c"/><circle cx="18" cy="27" r="3" fill="#31687c"/></svg>' +
+    msg('dive.sub','Submarine') + '<span>' + (G.sys.real.underwater ? (G.sys.real.underwater.sub ? msg('dive.swim','Swim') : msg('dive.drive','Drive')) : msg('dive.sites','Dive sites')) + '</span></button>' : '';
+  const rocket = wet&&!G.sys.space?'':'<button class="bag-bike" data-act="rocket"><svg viewBox="0 0 48 48" aria-hidden="true"><g transform="rotate(38 24 24)"><path fill="#e68343" d="M17 23L7 37l12-3 5 12 5-12 12 3-10-14z"/><path fill="#fff6df" stroke="#294855" stroke-width="2" d="M24 2Q10 14 18 34h12Q38 14 24 2Z"/><circle cx="24" cy="19" r="5" fill="#357491"/></g></svg>' +
+    msg('space.ship','Rocket ship') + '<span>' + (G.sys.space && G.player.ride?.rocket ? msg('space.exit','Return to World') : G.player.ride?.rocket ? msg('bag.dismount','Dismount') : msg('bag.ride','Ride')) + '</span></button>';
+  return ride+rocket+sub+car;
+}
+export function petEquipment(close) {
+  const bar=el('div','pet-equipment',equipmentButtons());
+  bar.onclick=e=>{
+    const b=e.target.closest('button[data-act]');
+    if(!b||b.disabled)return;
+    click();
+    ACT[b.dataset.act](null,b,close);
+  };
+  return bar;
+}
+
+
+let launching = false, flightWarm=false, climbArmed = true, lastFlightHeight = Infinity;
+// Measured above local ground, so a mountaintop alone cannot trigger a switch.
+function canSwitchToSpace(fromMap=false,threshold=120) {
+  const p=G.player;
+  if (G.sys.space || (!fromMap && (G.mode !== 'play' || G.uiHold)) || p.state !== 'glide' || p.grounded) return false;
+  if(p.ride && !p.ride.space)return false;
+  const {x,y,z}=p.pos;
+  const floor=G.sys.real?.footHeight?.(x,z) ?? core.heightAt(x,z);
+  return y-Math.max(0,floor)>=threshold && !inWater(G);
+}
+async function launchRocket(origin,destination) {
+  if (launching || G.sys.space || inWater(G)) return;
+  launching = true;
+  if (origin) {
+    origin.disabled = true;
+    origin.setAttribute('aria-busy','true');
   }
-  return '<div class="world-bag scroll">' + ride +
-    (flowers.length ? '<ul aria-label="' + msg('bag.flowers','Picked flowers') + '">' + flowers.join('') + '</ul>' : '') + '</div>';
-} };
-ACT.bike = () => {
+  try {
+    const flight = await import('./space/index.js');
+    if(typeof destination==='string')await flight.prepareDestination(destination);
+    if (G.sys.space || inWater(G)) return;
+    if (origin && (!origin.isConnected || menu.id !== 'map')) return;
+    const direct=canSwitchToSpace(!!origin);
+    if (!origin && !direct) return;
+    const departure=!destination&&direct?await flight.departureModel():null;
+    if(departure&&!canSwitchToSpace()){departure.discard();climbArmed=true;return;}
+    flight.launch(G,resumeGame,direct,destination,departure);
+    climbArmed=false;
+    if (origin) resumeGame();
+  } catch (error) {
+    console.warn('[space]',error);
+    toast(t('space.failed','Download failed. Please try again.'),'info');
+  } finally {
+    launching = false;
+    if (origin) {
+      origin.disabled = false;
+      origin.removeAttribute('aria-busy');
+    }
+  }
+}
+function leaveEquipment(close){
+  if(typeof close==='function')close();
+  else resumeGame();
+}
+async function useVehicle(id,origin,close){
+  if(!origin||origin.disabled||!G.sys.mount)return;
+  if(G.sys.space){
+    if(id==='rocket'){
+      const space=G.sys.space;
+      leaveEquipment(close);
+      if(!G.player.ride?.rocket)space.rideRocket();
+      else space.returnToWorld();
+    }
+    return;
+  }
+  if(G.player.ride?.[id]){leaveEquipment(close);G.sys.mount.dismount();return;}
+  if(inWater(G))return;
+  origin.disabled=true;
+  try{
+    const build=id==='car'?(await import('./berkeley/cars.js')).playerCar:(await import('./space/vehicle.js')).rocket;
+    if(!origin.isConnected||G.sys.space||inWater(G))return;
+    leaveEquipment(close);
+    G.sys.mount.rideVehicle(build,id);
+  }catch(error){
+    console.warn('[vehicle]',error);
+    toast(t('space.failed','Download failed. Please try again.'),'info');
+  }finally{origin.disabled=false;}
+}
+ACT.rocket=(_,button,close)=>useVehicle('rocket',button,close);
+ACT.car=(_,button,close)=>useVehicle('car',button,close);
+ACT.submarine = (_,button,close) => {
+  const sea=G.sys.real?.underwater;
+  if(!sea){
+    if(typeof close==='function')close();
+    return openMenu('map',{underwater:true});
+  }
+  sea.sub=!sea.sub;
+  if(sea.sub)sea.cat=false;
+  leaveEquipment(close);
+};
+ACT.bike = (_,button,close) => {
   const mount = G.sys.mount;
   if (!mount) return toast(t('bag.loading','Bike is still loading.'), 'info');
   const bike = mount.stableInfo().find(item => item.id === 'bike');
-  resumeGame();
+  leaveEquipment(close);
   if (bike?.riding) mount.dismount();
   else mount.manage('bike', 'ride');
 };
@@ -2099,13 +2380,67 @@ function closeGuide() {
   releaseGuide?.();
   releaseGuide = null;
 }
-const journalTabs = { quests: 'Quests', animals: 'Animals', plants: 'Plants', art: 'Art' };
+const journalTabs = { quests: 'Quests', animals: 'Animals', plants: 'Plants', materials: 'Materials', art: 'Art', fossils: 'Fossils', nature: 'Nature', undiscovered: 'Undiscovered' };
+ACT.browseSamples = () => {
+  menu.sel.browseSamples = !menu.sel.browseSamples;
+  renderMenuBody(true);
+};
 ACT.journalTab = tab => {
   if (!Object.hasOwn(journalTabs, tab)) return;
   menu.tab.journal = tab;
   renderMenuBody(true);
   menu.body.querySelector('[aria-pressed=true]')?.focus({ preventScroll:true });
 };
+function journalEntries(host,tab,entries,point) {
+  if (entries.length) {
+    const panel = host.querySelector('.journal-tabs');
+    const visitArt = (destination,id,name) => {
+      if (!G.sys.real?.map || menu.id !== 'quests' || !panel.isConnected) return;
+      if (tab !== 'art' && tab !== 'fossils') return;
+      const work = {...destination,name};
+      openMenu('map',{fieldRegion:{artPreview:{id,work}}});
+    };
+    import('./animalJournal.js').then(({fieldGuide}) => {
+      if (!panel.isConnected) return;
+      releaseGuide = fieldGuide(host, tab, entries, menu.sel, fieldRegion => openMenu('map', {fieldRegion}), visitArt);
+    }).catch(err => {
+      if (!panel.isConnected) return;
+      console.warn('Journal viewer unavailable',err);
+      if (document.getElementById('dev-version')) window.dispatchEvent(new Event('world:missing-scenery'));
+      const list = el('ul','field-list scroll');
+      for (const entry of entries) {
+        const row = el('li','',esc(entry.name));
+        list.append(row);
+        // A recorded exhibit carries its own story and safe arrival. Both remain
+        // usable if the separate 3D viewer is temporarily unavailable.
+        if (tab !== 'art' && tab !== 'fossils') continue;
+        const detail = el('details');
+        detail.append(el('summary','',esc(entry.name)));
+        if (entry.note) detail.append(el('p','',esc(entry.note)));
+        if (entry.destination && G.sys.real?.map) {
+          const show = el('button','btn');
+          artMapButton(show,entry.name,() => visitArt(entry.destination,entry.id,entry.name));
+          detail.append(show);
+        }
+        row.replaceChildren(detail);
+      }
+      host.append(list);
+    });
+    return;
+  }
+  const list = el('ul','field-list scroll');
+  const hint = tab === 'materials' ? msg('journal.noMaterials','Find a sample on open ground and choose Examine.') :
+    tab === 'fossils' ? msg('journal.noFossils','Examine a fossil in Berkeley’s Wallace Atrium or the Smithsonian’s Deep Time hall.') :
+    tab === 'plants' ? msg('journal.noPlants','Walk up to a plant and choose Examine.') :
+    tab === 'art' ? msg('journal.noArt','Walk up to an artwork and choose Examine.') : msg('journal.noAnimals','Choose Examine near an animal, or catch a fish.');
+  list.append(el('li','empty',hint));
+  if(point){
+    const browse=el('button','sighting-button',msg('sample.browse','Browse materials'));
+    browse.dataset.act='browseSamples';
+    list.append(browse);
+  }
+  host.append(list);
+}
 SCREENS.quests = { custom: true, build(host) {
   closeGuide();
   const tab = menu.tab.journal || 'quests';
@@ -2113,31 +2448,35 @@ SCREENS.quests = { custom: true, build(host) {
     Object.entries(journalTabs).map(([id, label]) =>
       '<button data-act="journalTab" data-arg="' + id + '" aria-pressed="' + (id === tab) + '">' +
       msg('journal.' + id, label) + '</button>').join('') + '</nav>';
+  if (tab === 'nature' || tab === 'undiscovered') {
+    const panel=host.querySelector('.journal-tabs');
+    const source=tab==='nature'?import('./nativeGuide.js'):import('./discoveryGuide.js');
+    source.then(({nativeGuide,discoveryGuide})=>{
+      if (!panel.isConnected) return;
+      releaseGuide=(discoveryGuide||nativeGuide)(host,menu.sel[tab]??={},G.sys.real?.surveyPoint?.(),
+        G.sys.real ? fieldRegion => openMenu('map',{fieldRegion}) : undefined);
+    }).catch(err=>{
+      if (!panel.isConnected) return;
+      console.warn('Regional guide unavailable',err);
+      host.append(el('p','',msg('nature.error','Could not load species. Reopen the guide to retry.')));
+    });
+    return;
+  }
+  if (tab === 'fossils') {
+    const panel=host.querySelector('.journal-tabs');
+    import('./berkeley/specimens.js').then(({recordedSpecimens}) => {
+      if (panel.isConnected) journalEntries(host,tab,recordedSpecimens());
+    }).catch(error => {
+      if (!panel.isConnected) return;
+      console.warn('Specimen records unavailable',error);
+      host.append(el('p','',msg('guide.unavailable','Model unavailable')));
+    });
+    return;
+  }
   if (tab !== 'quests') {
-    const entries = fieldEntries(tab);
-    if (entries.length) {
-      const panel = host.querySelector('.journal-tabs');
-      import('./animalJournal.js').then(({fieldGuide}) => {
-        if (!panel.isConnected) return;
-        releaseGuide = fieldGuide(host, tab, entries, menu.sel, fieldRegion => openMenu('map', {fieldRegion}), work => {
-          if (!G.sys.real?.visitArt || menu.id !== 'quests' || !panel.isConnected) return;
-          resumeGame();
-          G.sys.real.visitArt(work);
-        });
-      }).catch(err => {
-        if (!panel.isConnected) return;
-        console.warn('Journal viewer unavailable',err);
-        const list = el('ul','field-list scroll');
-        for (const entry of entries) list.append(el('li','',esc(entry.name)));
-        host.append(list);
-      });
-      return;
-    }
-    const list = el('ul','field-list scroll');
-    const hint = tab === 'plants' ? msg('journal.noPlants','Walk up to a plant and choose Record.') :
-      tab === 'art' ? msg('journal.noArt','Walk up to an artwork and choose Record.') : msg('journal.noAnimals','Choose Record near an animal, or catch a fish.');
-    list.append(el('li','empty',hint));
-    host.append(list);
+    const point = tab === 'materials' && G.sys.real?.surveyPoint?.();
+    const entries = point && menu.sel.browseSamples ? sampleCatalog(point) : fieldEntries(tab);
+    journalEntries(host,tab,entries,point);
     return;
   }
   let cm = '';
@@ -2267,7 +2606,7 @@ function takeWorldResume() {
     return h;
   } catch { return null; }
 }
-let worldResume = login.dreamSelected ? null : takeWorldResume();
+let worldResume = login.dreamSelected || worldLink(location.href) ? null : takeWorldResume();
 async function resumePreview() {
   if (!worldResume || !canRecover()) return;
   const hot = worldResume;
@@ -2284,8 +2623,7 @@ async function resumePreview() {
   }
 }
 function openingSpot() {
-  const start = new URLSearchParams(location.search).get('start')?.split(',').map(s => s.trim() ? Number(s) : NaN);
-  return start?.length === 2 && Math.abs(start[0]) <= 85 && Math.abs(start[1]) <= 180 ? start : null;
+  return worldLink(location.href)?.loc ?? null;
 }
 async function prepareDistrict(start) {
   const [district] = await Promise.all([import('./berkeley/real.js'), G.sys.sceneryReady]);
@@ -2306,7 +2644,7 @@ export async function recoverWorld(commit) {
     await fullWorld(title.btns.querySelector('[data-act="local"],[data-act="enter"]'), null, { home: true }, commit);
   } finally { title.saving = false; }
 }
-async function fullWorld(button, start, destination, recover = false) {
+async function fullWorld(button, start, destination, recover = false, link = null) {
   if (!button || button.disabled) return;
   const label = button.textContent, fromTitle = G.mode === 'title';
   button.disabled = true; button.textContent = 'Loading…';
@@ -2342,7 +2680,11 @@ async function fullWorld(button, start, destination, recover = false) {
     if (fromTitle ? G.mode !== 'title' : !button.isConnected || G.mode !== 'menu' || menu.id !== 'map') return;
     if (!fromTitle) resumeGame();
     if (recover && (menu.overlay || !recover())) return;
-    emit('ui:fullWorld', { real, destination, recover:!!recover });
+    const space = link?.kind === 'space' ? await import('./space/index.js') : null;
+    if (space && G.mode !== 'title') return;
+    emit('ui:fullWorld', { real, destination, recover:!!recover, link });
+    if (space && G.sys.real === real && G.mode === 'play' && !G.sys.space)
+      space.launch(G,resumeGame,true,link);
   } catch (err) {
     console.error('[Full World]', err);
     if (fromTitle) ui.L.title.querySelector('.tp-msg').textContent = 'The World could not load. Please try again.';
@@ -2352,10 +2694,46 @@ async function fullWorld(button, start, destination, recover = false) {
 SCREENS.map = {
   custom: true,
   build(body) {
-    if (G.sys.real) {
-      mapView.release = G.sys.real.map(body, resumeGame, menu.arg?.fieldRegion);
+    function earth(){
+      mapView.release = G.sys.real.map(body, resumeGame, menu.arg?.fieldRegion, menu.arg?.underwater);
       return;
     }
+    if((G.sys.real||G.sys.space)&&!menu.arg?.fieldRegion&&!menu.arg?.underwater&&!inWater(G)){
+      const select=document.createElement('select');
+      select.className='world-map-view';
+      select.setAttribute('aria-label',t('space.layer','Map view'));
+      if(G.sys.real)select.add(new Option(t('space.Earth','Earth'),'earth'));
+      for(const id of ['Moon','Mars','Mercury','Venus','Jupiter','Saturn','Uranus','Neptune'])
+        select.add(new Option(t('space.'+id,id),id));
+      select.add(new Option(t('space.solar','Solar System'),'0'));
+      select.add(new Option(t('space.milky','Milky Way'),'1'));
+      select.add(new Option(t('space.universe','Observable Universe'),'2'));
+      if(G.sys.space)select.add(new Option(t('space.view','Sky in view'),'3'));
+      ui.L.menu.querySelector('.menu-title > span').replaceWith(select);
+      let revision=0;
+      function show(layer){
+        const request=++revision;
+        clearMapView();body.replaceChildren();
+        if(layer==='earth')return earth();
+        if(G.sys.space){
+          mapView.release=G.sys.space.map(body,select,layer);
+          return;
+        }
+        body.textContent=t('space.waitSky','Waiting for the star catalog');
+        import('./space/index.js').then(async ({previewChart,prepareDestination})=>{
+          if(layer==='0')await prepareDestination();
+          if(!select.isConnected||revision!==request)return;
+          body.replaceChildren();mapView.release=previewChart(body,select,launchRocket);
+        }).catch(error=>{
+          if(select.isConnected&&revision===request)body.textContent=t('space.failed','Download failed. Please try again.');
+          console.warn('[space] chart',error);
+        });
+      }
+      select.onchange=()=>show(select.value);
+      show(G.sys.space&&(!G.sys.space.earthMap||!G.sys.real)?undefined:'earth');
+      return;
+    }
+    if(G.sys.real)return earth();
     body.innerHTML = '<div class="map"><div class="map-view"><div class="map-marks"></div></div><div class="map-side scroll" data-scroll="map"><div class="boss-travel">' +
       '<label for="boss-area">Boss travel</label><select id="boss-area"><option value="">Choose a boss area</option></select>' +
       '<button type="button" class="btn gold" disabled>Teleport to area</button></div><div class="map-info"></div></div></div>';
@@ -2709,6 +3087,9 @@ function clearTransient() {
   feed.length = 0;
   fanfareQueue.length = 0;
   fanT = 0; areaT = 0; narrT = 0;
+  areaNext?.cue?.cancel();
+  areaCue?.cancel();
+  areaNext = areaCue = null;
   if (fanBox) fanBox.classList.remove('on');
   if (areaBox) areaBox.classList.remove('on');
   if (narrBox) narrBox.classList.remove('on');
@@ -2819,9 +3200,13 @@ function bindEvents() {
     hud.buffSig = '\u0000'; hud.hintSig = ''; hud.focusRef = null; hud.shrineSig = '';
     hud.mapReady = false; hud.miniS = 0; hud.dirty = true;
     hud.beacon.has = false;
-    menu.sel.animals = menu.sel.art = menu.sel.plants = null; menu.sel.inv = null; menu.sel.mark = null; menu.sel.forge = null; menu.sel.recipe = null;
+    menu.sel.browseSamples = false;
+    menu.sel.undiscovered = menu.sel.nature = menu.sel.animals = menu.sel.materials = menu.sel.art = menu.sel.fossils = menu.sel.plants = null; menu.sel.inv = null; menu.sel.mark = null; menu.sel.forge = null; menu.sel.recipe = null;
     menu.pending = null; menu.tab.journal = 'quests';
     dlg.full = null; dlg.force = true;
+  });
+  on('journal:recorded', ({record}) => {
+    if(record)toast(t('field.discovered','Discovered {name}!',{name:record.name}),'reward',null,record);
   });
   on('toast', (e) => { if (e) toast(e.text, e.kind, e.icon, e.record); });
   on('screen:flash', (e) => {
@@ -2954,7 +3339,7 @@ function bindEvents() {
     line.className = 'area-sub'; line.textContent = subtitle;
     if (!line.parentNode) areaBox.append(line);
   });
-  on('area:entered', (e) => { if (e && e.name && (G.mode === 'play' || G.mode === 'dialogue')) showArea(e.name, e.subtitle); });
+  on('area:entered', (e) => { if (e && e.name && (G.mode === 'play' || G.mode === 'dialogue')) showArea(e.name, e.subtitle, e.cue); });
 }
 
 function onCancel() {
@@ -3062,7 +3447,7 @@ function frame(dt) {
   }
   if (now === 'play') {
     updateHud(dt);
-    updateWorldLayer(dt);
+    if (!G.sys.space) updateWorldLayer(dt);
     updateFeed(dt);
     updateBanners(dt);
   } else if (now === 'dialogue') {

@@ -1,8 +1,30 @@
 # Regional music
 
+Each region loops one recording until the player leaves. The 20 Suno Pro recordings cover the signature areas and most neighborhoods. The other 56 masters give secondary districts and selected cities their own themes. Search resolves the score at each pin without loading audio. The clearance notes and earlier assignments below record provenance only.
+
 The project owner confirmed public release clearance for all 62 recordings in this directory on December 26, 2026. This covers the six Suno Pro recordings and the 56 ACE Music recordings listed below. It supersedes their original private evaluation scope.
 
-## Current district overrides
+## Private Dev additions
+
+The earlier clearance covers the original 62 files only. These seven additional owner-supplied Suno masters match the supplied manifest byte for byte and are for private Dev. Lake in Amber returns to the start at 168.43 seconds. The others loop in full.
+
+| District | Recording |
+| --- | --- |
+| Mission Dolores Park | Blanket Hill |
+| North Beach including City Lights | Margins in Blue |
+| Chinatown in San Francisco, Manhattan, Oakland, Los Angeles, Chicago and Vancouver, and the Sunset Park corridor in Brooklyn | Kite Thread |
+| Castro | Velvet Crosswalk |
+| Berkeley Telegraph Avenue | Record Bin Saturday |
+| Lake Merritt | Lake in Amber |
+| San Francisco Ocean Beach | Slow Breakers |
+
+Signal Bloom also covers North Bayshore, Cupertino campuses, Stanford Research Park, MIT and Kendall Square, Electronic City and Nanshan. East LA and El Barrio share Papel de Sol. Boyle Heights and Pilsen share Paint Still Wet. Coyoacán retains Jacaranda Patio. These are geographic assignments with locally bounded names and approximate district footprints. Map pins do not select recordings.
+
+The final seven private Dev masters also match the supplied manifest. Lower East Side uses Wheatpaste Waltz, central Harlem uses Brownstone Hour, and the Marigny uses Courtyard Brass. Montmartre uses Chalk on the Steps, the Opéra district uses The Rehearsal Room (repeat at 172.03 seconds), and Alfama uses Blue Tile Shadows. West Lake and Suzhou garden districts share Ink on Water.
+
+Historic Beijing, Dadaocheng, Bukchon, Wanhua, Gion, Arashiyama and Marina Bay use Ink on Water. Sheung Wan and Kowloon City use Kite Thread. Kōenji, Shibuya, Hongdae and Akihabara share Last Train in Peach. Kala Ghoda uses Wheatpaste Waltz.
+
+## Original district overrides
 
 The owner supplied six full Suno Pro recordings. The original Opus-in-M4A files match the supplied SHA-256 manifest. No previews or edits were used. Native looping stays enabled. Only the two indicated recordings seek past a silent tail by returning to the start early.
 
@@ -60,15 +82,15 @@ Charcoal Portrait through Salt on the Strings are eight owner-supplied originals
 
 Open Air Rehearsal through Sailcloth at Dawn are ten unchanged AAC originals supplied. The owner identified their source as ACE Music v1 Flash on an L4 with BF16. The 50 recordings cover 85 circles in addition to the six pilot regions.
 
-All regional players retain native looping. For 13 measured silent tails, `repeatAt` in `src/song.js` gives the first time in seconds to rewind the current element to zero. The mixer checks the playhead each tick. No recording is edited or reloaded.
+All regional players retain native looping. For four measured silent tails, `repeatAt` in `src/song.js` gives the first time in seconds to rewind the current element to zero. The mixer checks the playhead each tick. No recording is edited or reloaded.
 
-Press **M**, search by title or place and choose **Travel** when offered. For example, search for Copper Traces and choose Cory Hall. A map pin alone does not trigger music or authorize a landing.
+Press **M**, search by title or place and choose **Travel** when offered. For example, search for Signal Bloom and choose Cory Hall. A map pin alone does not trigger music or authorize a landing.
 
 ## Adding circular places
 
 The World50 places are map metadata in `src/musicPlaces.js`. Each row contains a potentially shared filename stem, title, place, latitude and longitude in degrees, radius in metres and a separate visit point. Search appends local matches without requesting audio. Only matching authored pedestrian viewpoints offer travel. Other results show a pin only.
 
-For each batch, verify the exact `<id>.m4a` filename, provenance and successful decode here before adding the ID to `installed` in that module. Keep incomplete pairs disabled. Playback uses the circle centre and radius, never the visit pin.
+Use only the approved catalog when generating city and district rows or map pins. Search-only pins stay outside the playback anchors.
 
 Atlas pins are discovery metadata. Playback follows named map districts, with the six pilot outlines and broad district centres as geographic fallbacks. The same recording keeps its playhead. Changes on foot take four seconds, or ten for unscored countryside. Distant Travel switches immediately once playable. Soda, Cory, OpenAI and Anthropic add 150 metres to the exit radius. The three-entry media cache includes battle cues. Title and unscored areas share Where the Ferns Open.
 

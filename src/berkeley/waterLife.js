@@ -1,3 +1,4 @@
+import {waveGLSL} from './dives/swell.js';
 import {waterDetail} from './waterDetail.js';
 import * as T from 'three';
 
@@ -6,8 +7,9 @@ import * as T from 'three';
 // on sloping rivers and when the terrain origin moves.
 const size=256,shoals=2,perSchool=6;
 function fishMap(){
-  const c=document.createElement('canvas');c.width=128;c.height=64;
+  const c=document.createElement('canvas');c.width=256;c.height=128;
   const ctx=c.getContext('2d');
+  ctx.scale(2,2);
   function shape(color,path){
     ctx.fillStyle=color;ctx.fill(new Path2D(path));
   }
@@ -17,6 +19,21 @@ function fishMap(){
   back.addColorStop(0,'#aeddd7');back.addColorStop(.28,'#5fadb3');
   back.addColorStop(.59,'#205373');back.addColorStop(1,'#173952');
   shape(back,'M21 29 Q43 28 65 19 C88 10 112 19 121 32 C112 45 88 54 65 45 Q43 36 21 35 Z');
+  // Bake scale highlights, rays and the gill line once, outside the shader.
+  ctx.lineWidth=.7;
+  for(const side of [-1,1]){
+    for(let i=0;i<5;i++){
+      ctx.strokeStyle='rgba(199,246,234,.54)';
+      ctx.beginPath();ctx.moveTo(27,32);ctx.lineTo(10,32+side*(4+i*3.1));ctx.stroke();
+      ctx.beginPath();ctx.moveTo(84,32+side*8);ctx.lineTo(67+i*2,32+side*(21-i*1.5));ctx.stroke();
+    }
+    for(let j=0;j<3;j++)for(let x=42+j*11;x<93;x+=4){
+      ctx.strokeStyle=j===2?'rgba(226,255,240,.66)':'rgba(177,228,229,.36)';
+      ctx.beginPath();ctx.arc(x+j%2*2,32+side*(2+j*3.4),2,2.1,4.1);ctx.stroke();
+    }
+    ctx.strokeStyle='#123847';ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(99,32+side*2);ctx.quadraticCurveTo(89,32+side*6,97,32+side*12);ctx.stroke();
+  }
   shape('#a3e7e2','M46 28 Q81 14 100 22 Q76 20 46 28');
   shape('#1c485f','M83 32 L59 26 49 31 72 33 Z');
   shape('#f0d28b','M100 20 L95 30 92 24 Z M100 44 L95 34 92 40 Z');
@@ -28,7 +45,23 @@ function fishMap(){
   return image;
 }
 
-export function waterLife(){
+export function waterLife(frame){
+  let request,marine=false,roster=[],region;
+  const tint=Array.from({length:shoals},()=>new T.Vector3(1,1,1));
+  function surfaceRoster(streets,x,z){
+    const wet=streets.fishingWater(x,z,true,true)==='ocean';
+    const [lat,lon]=frame.coords(x,z);
+    const cell=Math.floor((lat+90)*128/180)*256+Math.floor((lon+180)*256/360)%256;
+    if(wet===marine&&(!wet||region===cell))return;
+    request?.abort();marine=wet;roster=[];region=cell;
+    if(!wet){tint.forEach(v=>v.setScalar(1));return}
+    const {signal}=request=new AbortController();
+    import('./dives/ranges.js').then(m=>m.schoolsHere(lat,lon,signal)).then(rows=>{
+      if(signal.aborted)return;
+      roster=rows.filter(s=>s.sample[0]<=4).slice(0,shoals);
+      roster.forEach((s,i)=>tint[i].copy(new T.Color(s.color)).multiplyScalar(2));
+    }).catch(()=>{});
+  }
   // One metre per texel. Signed eighth-metres retain the subpixel bank
   // position from the vector fill. One filtered R8 texture costs 64 KiB.
   const bytes=new Uint8Array(size*size);
@@ -98,7 +131,7 @@ export function waterLife(){
     // Use stable sites and hold on to a school as the camera passes it.
     // A channel must have several metres of water on both sides.
     if(changed||Math.abs(x-lastX)>7||Math.abs(z-lastZ)>7){
-      lastX=x;lastZ=z;
+      lastX=x;lastZ=z;surfaceRoster(streets,x,z);
       groups=groups.filter(g=>Math.hypot(g.x-x,g.z-z)<31);
       const options=[];
       for(let i=Math.round(x/8)-3;i<=Math.round(x/8)+3;i++)
@@ -115,7 +148,7 @@ export function waterLife(){
       }
     }
     for(let i=0;i<shoals;i++){
-      const g=groups[i];
+      const g=marine&&!roster[i]?null:groups[i];
       if(!g){anchors[i].set(500,500);continue}
       anchors[i].set(g.x-ox,g.z-oz);
       // The furthest swimmer is within 3 m of a site with 6 m clearance.
@@ -125,7 +158,7 @@ export function waterLife(){
         const dx=Math.cos(phase),dz=Math.sin(phase);
         const u=g.x+dx*r,v=g.z+dz*r*.79;
         const info=positions[i*perSchool+j];
-        const scale=(.56+.18*Math.cos(j*2+g.seed))/Math.hypot(dz,dx*.79);
+        const scale=(marine?roster[i].length/.56:1)*(.56+.18*Math.cos(j*2+g.seed))/Math.hypot(dz,dx*.79);
         info.set(u-ox,v-oz,-dz*scale,dx*.79*scale);
       }
     }
@@ -137,16 +170,25 @@ export function waterLife(){
       previous.call(this,shader,renderer);
       Object.assign(shader.uniforms,{
         waterArea:{value:area},waterFocus:{value:focus},waterMask:{value:mask},fishShape:{value:fish},
-        waterTime:clock,waterTile:{value:waterDetail()},hasWater:visible,schools:{value:anchors},swimmers:{value:positions}
+        waterTime:clock,waterTile:{value:waterDetail()},hasWater:visible,schoolTint:{value:tint},schools:{value:anchors},swimmers:{value:positions}
       });
-      shader.vertexShader='uniform vec4 waterArea; varying vec2 bankPosition;\n'+
+      shader.vertexShader=waveGLSL+'uniform sampler2D waterMask; uniform float waterTime,hasWater; uniform vec2 waterFocus; uniform vec4 waterArea; varying vec2 bankPosition;\n'+
         shader.vertexShader.replace('#include <begin_vertex>',
-          '#include <begin_vertex>\n bankPosition=position.xz+waterArea.xy;');
+          `#include <begin_vertex>
+          bankPosition=position.xz+waterArea.xy;
+          vec2 span=bankPosition-waterFocus;
+          float range2=dot(span,span);
+          if(hasWater>.5 && range2<10000.){
+            float coast=texture2D(waterMask,bankPosition/${size}.0).r;
+            transformed.y+=smoothstep(.58,.88,coast)*(1.-smoothstep(3600.,10000.,range2))
+              *swellY(bankPosition+waterArea.zw,waterTime);
+          }`);
       shader.fragmentShader=`
         uniform sampler2D waterMask,fishShape,waterTile;
         uniform vec4 waterArea,swimmers[${shoals*perSchool}];
         uniform float waterTime,hasWater;
         uniform vec2 waterFocus;
+        uniform vec3 schoolTint[${shoals}];
         uniform vec2 schools[${shoals}];
         varying vec2 bankPosition;
       `+shader.fragmentShader.replace('#include <alphamap_fragment>',`
@@ -170,6 +212,8 @@ export function waterLife(){
               vec2 flow=bankPosition+waterArea.zw;
               vec4 tide=texture2D(waterTile,flow*.113-vec2(waterTime*.03125,0.));
               float ripple=2.*tide.r-1., wave=2.*tide.g-1.;
+              float crest=sin(dot(bankPosition+waterArea.zw,vec2(.089,.062))-waterTime*1.03);
+              wave+=.68*crest*smoothstep(1.,6.,shore);
               float shallow=1.-smoothstep(.025,.68,depth+.017*ripple);
               vec3 pool=mix(vec3(.028,.239,.439),vec3(.105,.54,.578),shallow);
               pool*=1.+.095*ripple+.078*wave+shallow*(.094*tide.b+.12*(tide.a-.5));
@@ -177,19 +221,18 @@ export function waterLife(){
               float lace=smoothstep(.68,.97,swell)*(1.-smoothstep(.05,.29,depth));
               for(int group=0;group<${shoals};group++){
                 vec2 drift=bankPosition-schools[group];
-                if(dot(drift,drift)>12.25)continue;
+                if(dot(drift,drift)>16.)continue;
                 for(int j=0;j<${perSchool};j++){
                   vec4 body=swimmers[group*${perSchool}+j];
                   vec2 d=bankPosition-body.xy;
-                  if(dot(d,d)>.2)continue;
+                  if(dot(d,d)>.34*dot(body.zw,body.zw))continue;
                   vec2 f=vec2(dot(d,body.zw),dot(d,vec2(-body.w,body.z)))/dot(body.zw,body.zw);
                   f.y+=.085*sin(10.*waterTime+float(j)*3.+4.*f.x)*(1.-smoothstep(-.47,.15,f.x));
                   vec2 uv=vec2(.5+f.x,.5+2.*f.y);
                   if(all(greaterThan(uv,vec2(0.)))&&all(lessThan(uv,vec2(1.)))){
                     vec4 fish=texture2D(fishShape,uv);
-                    vec3 scales=fish.rgb;
-                    if(j==0)scales=mix(vec3(.37,.10,.045),vec3(1.,.76,.31),scales.g);
-                    pool=mix(pool,scales,fish.a*.83);
+                    vec3 scales=fish.rgb*mix(vec3(1.),schoolTint[group],.55);
+                    pool=mix(pool,scales,fish.a*.94);
                   }
                 }
               }
@@ -204,6 +247,18 @@ export function waterLife(){
     };
     material.addEventListener('dispose',()=>{mask.dispose();fish.dispose()});
   }
-  function reset(){visible.value=0;version=-1;groups=[]}
-  return {attach,follow,reset};
+  function reset(){request?.abort();marine=false;roster=[];visible.value=0;version=-1;groups=[]}
+  // The shader and interaction picker share the same current fish centres.
+  function subjects(visit){
+    if(!visible.value||!marine)return;
+    for(let i=0;i<roster.length;i++){
+      if(!groups[i])continue;
+      const s=roster[i],row=[s.id,s.species,s.name,s.es,'animal'];
+      for(let j=0;j<perSchool;j++){
+        const pos=positions[i*perSchool+j];
+        visit(pos.x+ox,pos.y+oz,row,Math.hypot(pos.z,pos.w));
+      }
+    }
+  }
+  return {attach,follow,reset,subjects};
 }

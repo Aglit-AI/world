@@ -1,3 +1,4 @@
+import {t} from '../i18n.js';
 import {buildingWays} from './footprints.js';
 import {N} from './projection.js';
 
@@ -112,7 +113,7 @@ export function supplement(frame,refresh){
     return ways;
   }
   function enrich(h){
-    if(h.source==='Overture'||h.inferred||h.lift||h.part||h.tiered||h.campusArt||h.model||
+    if(h.detailTier===1||h.source==='Overture'||h.inferred||h.lift||h.part||h.tiered||h.campusArt||h.model||
        h.surveyHeight||h.size<12||h.rim.length!==1||h.rim[0].length>64)return h;
     let match;
     for(let i=Math.floor((h.x-1)/32);i<=Math.floor((h.x+1)/32);i++)
@@ -142,7 +143,7 @@ const categories = [
   ['defaults','Default appearance']
 ];
 function appearance(h, surveyed) {
-  if (h.campusArt || h.styleInfo?.spec || surveyed && h.profile) return 'custom';
+  if (h.detailTier===1 || h.campusArt || h.styleInfo?.spec || surveyed && h.profile) return 'custom';
   if (!h.inferred && (surveyed || h.model || h.surveyHeight || h.metadata?.architecture ||
       h.metadata?.['building:material'] || h.metadata?.roofMaterial ||
       h.shape && !h.tiered || h.colour || h.tile && !h.paletteTile)) return 'source';
@@ -285,7 +286,7 @@ export function coveragePanel(el,read){
   function render(){
     if(!el.isConnected||!el.open)return;
     if(location.hash!=='#dev'){stop();return}
-    const {rows,supports,loading,limited,added,named,history,pacing}=read();
+    const {rows,supports,loading,limited,added,named,history,pacing,authoredArt}=read();
     const body=el.querySelector('div');body.replaceChildren();
     if(pacing){
       const line=document.createElement('small');
@@ -297,6 +298,16 @@ export function coveragePanel(el,read){
           ' · '+pacing.draws+' draws · '+pacing.geometries+' geometries · '+pacing.textures+' textures · peak time per task · '+Object.entries(pacing.peakMs).sort((a,b)=>b[1]-a[1]).map(([key,ms])=>key+' '+ms+' ms').join(' · ');
         body.append(peaks);
       }
+    }
+    // Show mounted art beside the building summary. Do not count sculptures
+    // as houses or increase building coverage for the surrounding block.
+    if(authoredArt?.length){
+      const line=document.createElement('p'),amount=document.createElement('b');
+      line.textContent=t('map.authoredArt','Tier 1 · Handcrafted public art');
+      amount.textContent=authoredArt.length;
+      const examples=document.createElement('small');
+      examples.textContent=authoredArt.slice(0,4).map(a=>a.name).join(' · ');
+      line.append(amount);body.append(line,examples);
     }
     for(const {label,n,total} of rows){
       const tier=categories.find(c=>c[1]===label)?.[0];

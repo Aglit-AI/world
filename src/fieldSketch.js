@@ -42,16 +42,19 @@ function plant(s) {
 
 // Names and coat colours match the campus walkers and the wandering pets.
 const cats=new Map(Object.entries({ellie:'#302d40',koda:'#9096a4',luna:'#f2dfc7',oliver:'#de8247',pancake:'#955436',coco:'#786054',momo:'#ed9862',milo:'#c4ada4',lucy:'#4c494c',toro:'#75656f'}));
-const dogs=new Map(Object.entries({charlie:'#e2b174',max:'#4c3841',grace:'#b36b46',bella:'#f1dab3',milly:'#d39966',journey:'#edac4f',daisy:'#967456',twixie:'#fffaf2',buddy:'#d69044',george:'#bd8152',bailey:'#cb8560',kaya:'#d08e4e'}));
+const dogs=new Map(Object.entries({charlie:'#e2b174',max:'#4c3841',grace:'#b36b46',bella:'#f1dab3',milly:'#d39966',journey:'#edac4f',daisy:'#967456',twixie:'#fffaf2',buddy:'#d69044',george:'#bd8152',bailey:'#cb8560',kaya:'#bb6940'}));
 function companion(key,cat) {
   const coat=cat?cats.get(key)||'#d79262':dogs.get(key)||'#d6a26c';
-  const ears=cat||key==='milly'?
+  const ears=key==='kaya'?
+    path('M7 24 3 12Q5 3 18 10L12 18ZM41 24 45 12Q43 3 30 10L36 18Z','#6a382c'):
+    cat||key==='milly'?
     path('M6 23 5 5Q12 4 20 14M28 14Q38 3 43 5L42 23',coat)+path('M9 17 9 10 15 15M33 15 39 10 39 17','#ef9f94','none'):
     path('M15 10Q2 6 2 28Q3 36 14 28M33 10Q46 6 46 28Q45 36 34 28','#875038');
   const muzzle=cat?
     path('M10 29 3 27m7 6-7 2m35-6 7-2m-7 6 7 2M19 33q3 2 5-2 2 4 5 2','none',key==='ellie'?ivory:ink):
     path('M21 35Q20 43 24 43Q28 43 27 35','#f18e96');
   return ears+path('M6 25C6 4 42 4 42 25C45 45 3 45 6 25Z',coat)+
+    (key==='kaya'?path('M23 9L26 9 28 27H20Z',ivory,'none')+dot(32,21,6,'#6a382c'):'')+
     (cat&&key!=='ellie'?path('M18 12l3 5m4-6v6m6-4-2 4'):'')+
     (key==='ellie'?'':path('M11 32Q10 28 16 28Q20 28 24 22Q29 29 34 28Q43 35 27 38Q13 39 11 32Z',ivory,'none'))+
     eye(16,23)+eye(32,23)+muzzle+path('M20 29Q24 27 28 29L24 32Z',cat?'#ed9b91':ink)+
@@ -81,6 +84,12 @@ function fish(s) {
 }
 
 export function fieldSketch({id='',name='',kind='',tab=''}={}) {
+  if(id==='galactic_bear')return svg(
+    path('M11 29 4 25 7 35 5 43 19 37','#ef7650')+
+    path('M8 30Q21 20 42 29Q35 41 12 39Z',ivory)+path('M35 27 45 29 36 35Z','#e77645')+
+    dot(23,33,3,'#4dbebd',ink)+dot(23,16,14,'#b4ebe9',ink)+
+    dot(15,10,4,'#a85d3a',ink)+dot(31,10,4,'#a85d3a',ink)+dot(23,17,10,'#bd7443',ink)+
+    eye(19,16)+eye(27,16)+dot(23,21,4,ivory)+dot(23,20,1.8,ink));
   const clean=v=>String(v).toLowerCase().replace(/[_-]+/g,' ').trim();
   const key=clean(id), title=clean(name), s=key+' '+title;
   const pet=key.startsWith('campus ')?key.slice(7):key==='stray 0'?'kaya':key==='stray 1'?'toro':key==='stray 2'?'ellie':key==='stray 3'?'momo':(title||key).replace(/^graceful /,'');

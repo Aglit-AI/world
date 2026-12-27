@@ -1,0 +1,670 @@
+{
+  "depth": [
+    40,
+    41,
+    39,
+    35,
+    30,
+    15,
+    5,
+    7,
+    2,
+    40,
+    41,
+    40,
+    40,
+    38,
+    19,
+    5,
+    1,
+    1,
+    40,
+    40,
+    41,
+    41,
+    39,
+    34,
+    11,
+    2,
+    1,
+    39,
+    40,
+    41,
+    41,
+    41,
+    41,
+    27,
+    6,
+    1,
+    38,
+    39,
+    40,
+    41,
+    42,
+    42,
+    39,
+    20,
+    5,
+    38,
+    38,
+    39,
+    40,
+    42,
+    43,
+    42,
+    42,
+    15,
+    37,
+    37,
+    39,
+    40,
+    41,
+    42,
+    43,
+    45,
+    28,
+    37,
+    37,
+    38,
+    40,
+    41,
+    41,
+    41,
+    44,
+    44,
+    37,
+    37,
+    37,
+    39,
+    40,
+    40,
+    42,
+    44,
+    44
+  ],
+  "schools": [
+    {
+      "name": "Convict surgeonfish",
+      "species": "Acanthurus triostegus",
+      "length": 0.24,
+      "color": "#ebdc79",
+      "source": "iNaturalist research-grade observations",
+      "credit": "george_vaughan",
+      "record": "https://obis.org/occurrence/07e10d72-e44c-40a5-892d-6607e0fd3800",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "id": 59931,
+      "es": "Cirujano reo",
+      "family": "Acanthuridae",
+      "sample": [
+        1,
+        15,
+        1011
+      ]
+    },
+    {
+      "name": "Blue-green chromis",
+      "species": "Chromis viridis",
+      "length": 0.095,
+      "color": "#43eed3",
+      "source": "iNaturalist research-grade observations",
+      "credit": "george_vaughan",
+      "record": "https://obis.org/occurrence/0b95125b-f636-42ac-8035-c05bd471a521",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "id": 179880,
+      "es": "Castañuela verde azul",
+      "family": "Pomacentridae",
+      "sample": [
+        1.77,
+        12,
+        1139
+      ]
+    }
+  ],
+  "pool": [
+    {
+      "id": 319335,
+      "species": "Acanthochromis polyacanthus",
+      "name": "Spiny Chromis",
+      "es": "",
+      "family": "Pomacentridae",
+      "length": 0.12,
+      "color": "#699dc7",
+      "record": "https://obis.org/taxon/279469",
+      "credit": "OBIS",
+      "source": "WoRMS 279469",
+      "sample": [
+        1.5,
+        37,
+        31
+      ]
+    },
+    {
+      "id": 181028,
+      "species": "Pomacentrus moluccensis",
+      "name": "Lemon Damselfish",
+      "es": "Damita limón",
+      "family": "Pomacentridae",
+      "length": 0.12,
+      "color": "#699dc7",
+      "record": "https://obis.org/taxon/277159",
+      "credit": "OBIS",
+      "source": "WoRMS 277159",
+      "sample": [
+        2.17,
+        9.2,
+        201
+      ]
+    },
+    {
+      "id": 119053,
+      "species": "Amblyglyphidodon curacao",
+      "name": "Staghorn Damsel",
+      "es": "",
+      "family": "Pomacentridae",
+      "length": 0.12,
+      "color": "#699dc7",
+      "record": "https://obis.org/taxon/277597",
+      "credit": "OBIS",
+      "source": "WoRMS 277597",
+      "sample": [
+        2,
+        31,
+        71
+      ]
+    },
+    {
+      "id": 49641,
+      "species": "Zebrasoma scopas",
+      "name": "Twotone Tang",
+      "es": "Pez Cirujano Café",
+      "family": "Acanthuridae",
+      "length": 0.26,
+      "color": "#698896",
+      "record": "https://obis.org/taxon/219679",
+      "credit": "OBIS",
+      "source": "WoRMS 219679",
+      "sample": [
+        3,
+        20,
+        730
+      ]
+    },
+    {
+      "id": 135283,
+      "species": "Acanthurus lineatus",
+      "name": "Striped Surgeonfish",
+      "es": "Pez Cirujano Payaso",
+      "family": "Acanthuridae",
+      "length": 0.26,
+      "color": "#698896",
+      "record": "https://obis.org/taxon/159582",
+      "credit": "OBIS",
+      "source": "WoRMS 159582",
+      "sample": [
+        2,
+        14,
+        642
+      ]
+    },
+    {
+      "id": 121658,
+      "species": "Naso unicornis",
+      "name": "Bluespine Unicornfish",
+      "es": "Pez Unicornio de Nariz Corta",
+      "family": "Acanthuridae",
+      "length": 0.26,
+      "color": "#698896",
+      "record": "https://obis.org/taxon/219668",
+      "credit": "OBIS",
+      "source": "WoRMS 219668",
+      "sample": [
+        2,
+        21.5,
+        948
+      ]
+    },
+    {
+      "id": 154433,
+      "species": "Neopomacentrus azysron",
+      "name": "Yellowtail Demoiselle",
+      "es": "",
+      "family": "Pomacentridae",
+      "length": 0.12,
+      "color": "#699dc7",
+      "record": "https://obis.org/taxon/218837",
+      "credit": "OBIS",
+      "source": "WoRMS 218837",
+      "sample": [
+        2.3,
+        10.3,
+        194
+      ]
+    },
+    {
+      "id": 311360,
+      "species": "Pomacentrus lepidogenys",
+      "name": "Scaly Damsel",
+      "es": "Damita gris",
+      "family": "Pomacentridae",
+      "length": 0.12,
+      "color": "#699dc7",
+      "record": "https://obis.org/taxon/277155",
+      "credit": "OBIS",
+      "source": "WoRMS 277155",
+      "sample": [
+        2.4,
+        10.7,
+        47
+      ]
+    },
+    {
+      "id": 132410,
+      "species": "Acanthurus nigrofuscus",
+      "name": "Brown Surgeonfish",
+      "es": "Pez Cirujano Marrón",
+      "family": "Acanthuridae",
+      "length": 0.26,
+      "color": "#698896",
+      "record": "https://obis.org/taxon/219640",
+      "credit": "OBIS",
+      "source": "WoRMS 219640",
+      "sample": [
+        3,
+        22.4,
+        900
+      ]
+    },
+    {
+      "id": 49401,
+      "species": "Abudefduf sexfasciatus",
+      "name": "Scissortail Sergeant Major",
+      "es": "Sargento Mayor de seis bandas",
+      "family": "Pomacentridae",
+      "length": 0.12,
+      "color": "#699dc7",
+      "record": "https://obis.org/taxon/159289",
+      "credit": "OBIS",
+      "source": "WoRMS 159289",
+      "sample": [
+        1.77,
+        9.2,
+        1169
+      ]
+    },
+    {
+      "id": 181020,
+      "species": "Chromis atripectoralis",
+      "name": "Black-axil Chromis",
+      "es": "Castañuela celeste",
+      "family": "Pomacentridae",
+      "length": 0.12,
+      "color": "#699dc7",
+      "record": "https://obis.org/taxon/212812",
+      "credit": "OBIS",
+      "source": "WoRMS 212812",
+      "sample": [
+        2.95,
+        8,
+        306
+      ]
+    },
+    {
+      "id": 1325088,
+      "species": "Stegastes lacrymatus",
+      "name": "Jewel Damsel",
+      "es": "Chopita joya",
+      "family": "Pomacentridae",
+      "length": 0.12,
+      "color": "#699dc7",
+      "record": "https://obis.org/taxon/1551095",
+      "credit": "OBIS",
+      "source": "WoRMS 1551095",
+      "sample": [
+        4,
+        23,
+        744
+      ]
+    },
+    {
+      "id": 1316755,
+      "species": "Pycnochromis margaritifer",
+      "name": "Bicolor Chromis",
+      "es": "",
+      "family": "Pomacentridae",
+      "length": 0.12,
+      "color": "#699dc7",
+      "record": "https://obis.org/taxon/1605310",
+      "credit": "OBIS",
+      "source": "WoRMS 1605310",
+      "sample": [
+        4.8,
+        23,
+        865
+      ]
+    },
+    {
+      "id": 181026,
+      "species": "Pomacentrus bankanensis",
+      "name": "Speckled Damselfish",
+      "es": "Damita de fuego",
+      "family": "Pomacentridae",
+      "length": 0.12,
+      "color": "#699dc7",
+      "record": "https://obis.org/taxon/212966",
+      "credit": "OBIS",
+      "source": "WoRMS 212966",
+      "sample": [
+        2.2,
+        18,
+        69
+      ]
+    },
+    {
+      "id": 132370,
+      "species": "Neoglyphidodon melas",
+      "name": "Black Damselfish",
+      "es": "Damisela negra",
+      "family": "Pomacentridae",
+      "length": 0.12,
+      "color": "#699dc7",
+      "record": "https://obis.org/taxon/218833",
+      "credit": "OBIS",
+      "source": "WoRMS 218833",
+      "sample": [
+        1.94,
+        13.2,
+        179
+      ]
+    },
+    {
+      "id": 424818,
+      "species": "Zebrasoma velifer",
+      "name": "Pacific Sailfin Tang",
+      "es": "Pez Cirujano Vela",
+      "family": "Acanthuridae",
+      "length": 0.26,
+      "color": "#698896",
+      "record": "https://obis.org/taxon/712902",
+      "credit": "OBIS",
+      "source": "WoRMS 712902",
+      "sample": [
+        2,
+        21.9,
+        730
+      ]
+    },
+    {
+      "id": 179872,
+      "species": "Dascyllus reticulatus",
+      "name": "Reticulated Damselfish",
+      "es": "Damisela Reticulada",
+      "family": "Pomacentridae",
+      "length": 0.12,
+      "color": "#699dc7",
+      "record": "https://obis.org/taxon/212844",
+      "credit": "OBIS",
+      "source": "WoRMS 212844",
+      "sample": [
+        4,
+        25,
+        688
+      ]
+    },
+    {
+      "id": 424314,
+      "species": "Pomacentrus philippinus",
+      "name": "Philippine Damsel",
+      "es": "Damita filipina",
+      "family": "Pomacentridae",
+      "length": 0.12,
+      "color": "#699dc7",
+      "record": "https://obis.org/taxon/277164",
+      "credit": "OBIS",
+      "source": "WoRMS 277164",
+      "sample": [
+        4,
+        21,
+        234
+      ]
+    },
+    {
+      "id": 181019,
+      "species": "Chromis ternatensis",
+      "name": "Ternate Chromis",
+      "es": "Castañuela de Ternate",
+      "family": "Pomacentridae",
+      "length": 0.12,
+      "color": "#699dc7",
+      "record": "https://obis.org/taxon/212810",
+      "credit": "OBIS",
+      "source": "WoRMS 212810",
+      "sample": [
+        3,
+        13,
+        259
+      ]
+    },
+    {
+      "id": 110026,
+      "species": "Pomacentrus wardi",
+      "name": "Ward's Damsel",
+      "es": "Damita de Ward",
+      "family": "Pomacentridae",
+      "length": 0.12,
+      "color": "#699dc7",
+      "record": "https://obis.org/taxon/277177",
+      "credit": "OBIS",
+      "source": "WoRMS 277177",
+      "sample": [
+        2.5,
+        23,
+        25
+      ]
+    },
+    {
+      "id": 180389,
+      "species": "Ctenochaetus striatus",
+      "name": "Lined Bristletooth",
+      "es": "Pez Cirujano Estriado",
+      "family": "Acanthuridae",
+      "length": 0.26,
+      "color": "#698896",
+      "record": "https://obis.org/taxon/219659",
+      "credit": "OBIS",
+      "source": "WoRMS 219659",
+      "sample": [
+        3,
+        22.5,
+        706
+      ]
+    },
+    {
+      "id": 204597,
+      "species": "Plectroglyphidodon dickii",
+      "name": "Blackbar Damsel",
+      "es": "Coronel de barra negra",
+      "family": "Pomacentridae",
+      "length": 0.12,
+      "color": "#699dc7",
+      "record": "https://obis.org/taxon/212855",
+      "credit": "OBIS",
+      "source": "WoRMS 212855",
+      "sample": [
+        3,
+        20,
+        867
+      ]
+    },
+    {
+      "id": 135284,
+      "species": "Neoglyphidodon nigroris",
+      "name": "Indo-Pacific Yellowtail Damsel",
+      "es": "Damisela de cola amarilla del Indo-Pacífico",
+      "family": "Pomacentridae",
+      "length": 0.12,
+      "color": "#699dc7",
+      "record": "https://obis.org/taxon/278813",
+      "credit": "OBIS",
+      "source": "WoRMS 278813",
+      "sample": [
+        2.95,
+        11.5,
+        78
+      ]
+    },
+    {
+      "id": 52451,
+      "species": "Naso lituratus",
+      "name": "Orangespine Unicornfish",
+      "es": "Pez Unicornio de Espina Naranja",
+      "family": "Acanthuridae",
+      "length": 0.26,
+      "color": "#698896",
+      "record": "https://obis.org/taxon/219665",
+      "credit": "OBIS",
+      "source": "WoRMS 219665",
+      "sample": [
+        3.5,
+        23,
+        856
+      ]
+    },
+    {
+      "id": 344375,
+      "species": "Chrysiptera rex",
+      "name": "King Damselfish",
+      "es": "",
+      "family": "Pomacentridae",
+      "length": 0.12,
+      "color": "#699dc7",
+      "record": "https://obis.org/taxon/276839",
+      "credit": "OBIS",
+      "source": "WoRMS 276839",
+      "sample": [
+        2.4,
+        9.1,
+        28
+      ]
+    },
+    {
+      "id": 181015,
+      "species": "Amblyglyphidodon leucogaster",
+      "name": "White-belly Damsel",
+      "es": "",
+      "family": "Pomacentridae",
+      "length": 0.12,
+      "color": "#699dc7",
+      "record": "https://obis.org/taxon/218779",
+      "credit": "OBIS",
+      "source": "WoRMS 218779",
+      "sample": [
+        4,
+        27,
+        46
+      ]
+    },
+    {
+      "id": 132411,
+      "species": "Acanthurus blochii",
+      "name": "Ringtail Surgeonfish",
+      "es": "Pez Cirujano Cola de Anillo",
+      "family": "Acanthuridae",
+      "length": 0.26,
+      "color": "#698896",
+      "record": "https://obis.org/taxon/219639",
+      "credit": "OBIS",
+      "source": "WoRMS 219639",
+      "sample": [
+        2,
+        21,
+        796
+      ]
+    },
+    {
+      "id": 1316757,
+      "species": "Azurina lepidolepis",
+      "name": "Scaly Puller",
+      "es": "Castañeta chocolate",
+      "family": "Pomacentridae",
+      "length": 0.12,
+      "color": "#699dc7",
+      "record": "https://obis.org/taxon/1605312",
+      "credit": "OBIS",
+      "source": "WoRMS 1605312",
+      "sample": [
+        3,
+        23,
+        69
+      ]
+    },
+    {
+      "id": 145525,
+      "species": "Chrysiptera rollandi",
+      "name": "Rolland's Demoiselle",
+      "es": "",
+      "family": "Pomacentridae",
+      "length": 0.12,
+      "color": "#699dc7",
+      "record": "https://obis.org/taxon/276840",
+      "credit": "OBIS",
+      "source": "WoRMS 276840",
+      "sample": [
+        4,
+        30,
+        88
+      ]
+    },
+    {
+      "id": 325535,
+      "species": "Pomacentrus amboinensis",
+      "name": "Ambon Damselfish",
+      "es": "Damita de Ambon",
+      "family": "Pomacentridae",
+      "length": 0.12,
+      "color": "#699dc7",
+      "record": "https://obis.org/taxon/277132",
+      "credit": "OBIS",
+      "source": "WoRMS 277132",
+      "sample": [
+        3,
+        41,
+        76
+      ]
+    },
+    {
+      "id": 334964,
+      "species": "Pomacentrus brachialis",
+      "name": "Charcoal Damselfish",
+      "es": "Damita azabache",
+      "family": "Pomacentridae",
+      "length": 0.12,
+      "color": "#699dc7",
+      "record": "https://obis.org/taxon/212977",
+      "credit": "OBIS",
+      "source": "WoRMS 212977",
+      "sample": [
+        4,
+        21,
+        483
+      ]
+    },
+    {
+      "id": 1325094,
+      "species": "Plectroglyphidodon fasciolatus",
+      "name": "Indian Gregory",
+      "es": "Coronel del Pacífico",
+      "family": "Pomacentridae",
+      "length": 0.12,
+      "color": "#699dc7",
+      "record": "https://obis.org/taxon/1592381",
+      "credit": "OBIS",
+      "source": "WoRMS 1592381",
+      "sample": [
+        3,
+        17,
+        965
+      ]
+    }
+  ],
+  "checklist": "https://api.obis.org/v3/checklist?geometry=POLYGON%28%28145.718333+-17.011667%2C146.218333+-17.011667%2C146.218333+-16.511667%2C145.718333+-16.511667%2C145.718333+-17.011667%29%29&taxonid=10194&size=500"
+}

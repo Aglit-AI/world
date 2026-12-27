@@ -1,5 +1,6 @@
 import * as T from 'three';
-import {G,grant,makeRng,emit} from '../core.js';
+import {conditions} from '../wildlife/activity.js';
+import {G,makeRng,emit,hash2} from '../core.js';
 import {plantingMasks} from './campusTrees.js';
 import {offerPlant} from '../fieldJournal.js';
 import {COURTS} from './campusRoster.js';
@@ -62,7 +63,7 @@ function cannon(){
 const grass=new Set(['grass','woods','field','scrub','grounds','park','garden']);
 export function parks(root,frame,roads,ground,origin,blocked){
   // Share geometry between neighbourhoods. No new meshes when a tile reloads.
-  const used=new Map(),patches=new Map(),launchers=new Map(),scratch={};
+  const patches=new Map(),launchers=new Map(),scratch={};
   const batches=[],pose=new T.Object3D(),beeTag={name:'Bee'};
   function batch(art,cap){
     const tmp=art.mesh(new T.Group());
@@ -76,7 +77,7 @@ export function parks(root,frame,roads,ground,origin,blocked){
     pose.position.set(x,y,z);pose.rotation.y=yaw;pose.scale.setScalar(size);
     pose.updateMatrix();mesh.setMatrixAt(mesh.count++,pose.matrix);
   }
-  let pulse=0,lastX=Infinity,lastZ=Infinity,version=-1,cover=-1;
+  let beeFlight=0,pulse=0,lastX=Infinity,lastZ=Infinity,version=-1,cover=-1;
   function clear(x,z,r){
     // Leave the players room to move. No cannons or flower patches under a net.
     if(frame.home){
@@ -102,21 +103,16 @@ export function parks(root,frame,roads,ground,origin,blocked){
     const gun=map===launchers;
     q.daisy=rng()<.43;
     q.it={id:'park_'+key,kind:gun?'cannon':'wildflower',x:x+origin.x,y:y+origin.y,z:z+origin.z,
-      radius:gun?1.06:.46,prompt:gun?'Launch':'Pick',label:gun?'Slime cannon':q.daisy?'Wild Daisy':'Dandelion',
+      radius:gun?1.06:.46,prompt:gun?'Launch':'Examine',label:gun?'Slime cannon':q.daisy?'Wild Daisy':'Dandelion',
       enabled:true,auto:false,use(){
         if(!q.it.enabled)return false;
         if(gun){
           if(!G.sys.player.launch(yaw,q.it))emit('toast',{kind:'info',text:'Stand on the ground to launch.'});
           else q.fired=G.time.playSec;
-        }else{
-          grant(q.daisy?'wild_daisy':'dandelion',1,'gather');
-          used.set(key,G.time.playSec+240);
-          if(used.size>384)used.delete(used.keys().next().value);
-          remove(map,q);
         }
         return true;
       }};
-    if(!gun)offerPlant(q.it,q.it.use);
+    if(!gun)offerPlant(q.it);
     G.interactables.push(q.it);
   }
   const soil=plantingMasks.get(roads.campusTreeFits);
@@ -145,7 +141,7 @@ export function parks(root,frame,roads,ground,origin,blocked){
       const scale=s*Math.cos((i+.5)/s*Math.PI/180),c=Math.floor(lon*scale);
       for(let j=c-n;j<=c+n&&map.size<cap;j++){
         const key=stride+'_'+i+'_'+j;
-        if(map.has(key)||used.get(key)>G.time.playSec)continue;
+        if(map.has(key))continue;
         const rng=makeRng(key);
         const gun=map===launchers,patch=map===patches;
         if(!gun&&rng()<(patch?.18:.44))continue;
@@ -173,9 +169,9 @@ export function parks(root,frame,roads,ground,origin,blocked){
     const now=G.time.playSec;
     if(now>=pulse){
       pulse=now+.85;
-      let regrow=false;
-      for(const [k,t] of used)if(now>=t){used.delete(k);regrow=true}
-      if(version!==roads.generation||cover!==roads.coverVersion||(x-lastX)**2+(z-lastZ)**2>36||regrow){
+      const c=conditions(G.sys.real,G.time.hours);
+      beeFlight=c.day*(1-c.rain)**2;
+      if(version!==roads.generation||cover!==roads.coverVersion||(x-lastX)**2+(z-lastZ)**2>36){
         version=roads.generation;cover=roads.coverVersion;lastX=x;lastZ=z;
         populate(patches,x,z,13,33,compactGraphics?9:17);
         populate(launchers,x,z,134,118,compactGraphics?1:3,artSites?.());
@@ -184,7 +180,8 @@ export function parks(root,frame,roads,ground,origin,blocked){
     for(const m of batches)m.count=0;
     for(const q of patches.values()){
       show(q.daisy?white:yellow,q.x,q.y,q.z,q.yaw);
-      if(bees.count>=8||Math.hypot(x-q.x,z-q.z)>13)continue;
+      if(bees.count>=8||Math.hypot(x-q.x,z-q.z)>13||
+          hash2(Math.floor(q.x*10),Math.floor(q.z*10),297)>=beeFlight)continue;
       const a=now*1.7+q.phase;
       const bx=q.x+.43*Math.sin(a),by=q.y+.56+.116*Math.cos(3*a),bz=q.z+.41*Math.cos(a);
       show(bees,bx,by,bz,a+Math.PI/2);

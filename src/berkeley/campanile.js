@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {miniature} from './miniatures.js';
 import {box as solid,round} from '../climb/solids.js';
 
 export const campanileStone={granite:'#d6d2c9',light:'#e7e2d8'};
@@ -64,6 +65,10 @@ function footprint(rim){
     const [x,z]=rim[i],[u,v]=rim[(i+1)%rim.length],d=(x-u)**2+(z-v)**2;
     if(d>largest){largest=d;yaw=Math.atan2(z-v,u-x)}
   }
+  // Keep +Z toward the Lincoln bust even if the longest survey edge
+  // reverses or the ordering changes. The visitor path ends on the north
+  // face at OSM 3166077062. Do not infer this entrance from road frontage.
+  yaw-=Math.round(yaw/(Math.PI/2))*Math.PI/2;
   const c=Math.cos(yaw),s=Math.sin(yaw);
   const xs=rim.map(([u,v])=>u*c-v*s),zs=rim.map(([u,v])=>u*s+v*c);
   const w=(Math.max(...xs)-Math.min(...xs))/2,d=(Math.max(...zs)-Math.min(...zs))/2;
@@ -104,6 +109,192 @@ function crownDetails(parent,material,faceColors,compactGraphics){
   return {quad,finish};
 }
 
+// The 61 bells use one indexed surface batch shared with the visitor stairs.
+// The large mouths are readable from below, the treble ranks use fewer
+// sides. Color bands model the dark throat, polished lip and green patina.
+function carillon({box,rod,bead,surface}){
+  const beam=0x975937,strap=0x5e3725,edge=0xc28658;
+  function cast(x,z,h,r,n,variant){
+    const shade=variant%3===0?0x54756b:variant%3===1?0x466560:0x625f4f;
+    const wall=n>10?[
+      [.05,1.39,strap],[.36,1.39,shade],[.54,1.23,shade],[.57,1.15,0x91a28b],
+      [.57,1.09,shade],[.65,.53,shade],[.74,.32,0x6c8a7a],[.91,.14,shade],
+      [1,.058,0x91a48e],[1,0,0xaab5a1],[.952,-.017,0x998763],[.89,.065,0x3a4741],
+      [.71,.22,0x2d3835],[.54,.53,0x202823],[.45,1.03,0x131b19],[.08,1.21,0x171713]
+    ]:[[.04,1.28,strap],[.5,1.19,shade],[.62,.37,shade],[1,.07,0x80a196],
+      [1,0,0x99805a],[.9,0,0x393a30],[.3,.78,0x151d19],[.05,.85,0x171815]];
+    surface(n,wall.length-1,(u,v)=>{
+      const [a,b,col]=wall[Math.round(v*(wall.length-1))];
+      const angle=-u*2*Math.PI;
+      return [x+r*a*Math.cos(angle),h+r*b,z+r*a*Math.sin(angle),col];
+    });
+    rod(0x653b24,[x,h+r*1.36,z],[x,h-r*.21,z],.042*r);
+    bead(0x985431,x,h-r*.127,z,r*.122,r*.137,r*.122);
+    if(n>10){
+      box(strap,x,h+r*1.42,z,.57*r,.11,.44*r);
+      rod(0x966145,[x,h-.11*r,z],[x,h-.28*r,z],r*.033);
+      for(const s of [-1,1]){
+        box(edge,x+s*.2*r,h+1.46*r,z,.059,.23,.24*r);
+        rod(0x413b34,[x,h-.15*r,z],[x*.64,64.25,z*.64],.009);
+      }
+    }
+  }
+  for(let side=0;side<4;side++){
+    const c=Math.cos(side*Math.PI/2),s=Math.sin(side*Math.PI/2);
+    const p=(a,y,b)=>[a*c+b*s,y,b*c-a*s];
+    const bar=(a,y,b,w,h,d,col)=>box(col,...p(a,y,b),w,h,d,0,side*Math.PI/2);
+    for(const j of [-1,1]){
+      bar(1.54*j,66.02,2.21,.16,3.58,.23,beam);
+      bar(1.54*j,64.32,2.21,.245,.18,.312,strap);
+      rod(beam,p(j*1.5,64.46,2.2),p(j*1.5,65.88,3.49),.089);
+      bar(j*1.55,66.02,2.98,.18,.18,1.57,beam);
+      for(const y of [65.9,67.39]){
+        bar(j*1.55,y,3.54,.225,.19,.11,strap);
+        bead(edge,...p(j*1.55,y,3.61),.042);
+      }
+    }
+    bar(0,67.56,3.46,6.82,.22,.25,beam);
+    bar(0,65.94,3.39,5.99,.19,.21,beam);
+    bar(0,64.31,2.21,3.24,.14,.27,beam);
+    bar(0,64.23,2.21,3.32,.054,.34,edge);
+    // Three bass bells and two smaller bells on each face.
+    for(let i=-1;i<=1;i++){
+      const radius=i===0?(side%2?.91:1.04):.59;
+      const [x,,z]=p(i*2.18,0,3.25);
+      cast(x,z,65.85-1.44*radius,radius,i?14:20,side+2*i);
+    }
+    for(const i of [-1,1]){
+      const [x,,z]=p(i*1.04,0,3.43);
+      cast(x,z,66.71,.51,12,side);
+    }
+  }
+  // Four rows of eight treble bells and a central row of nine.
+  for(let i=-2;i<=2;i++){
+    const count=i?8:9;
+    const z=i*.835;
+    box(beam,0,67.43,z,5.82,.13,.126);
+    for(let j=0;j<count;j++){
+      const x=(j-(count-1)/2)*.615,r=.281-i*.021-j*.012;
+      cast(x,z,67.37-1.35*r,r,7,j);
+      rod(0x654a35,[x,67.27-1.52*r,z],[x*.26,64.26,z*.31],.009);
+    }
+  }
+}
+
+// Public ascent from the top elevator stop. The stair count and the
+// observation level are fixed. Tread dimensions and turn are reconstructed.
+// Two continuous contact planes avoid camera bob at every riser.
+function observationStairs(parent,store,offset,point,yaw,w,d){
+  const kit=miniature(),{box:slab,rod}=kit;
+  const landing=61-38*.17,mid=61-19*.17;
+  const [x,y,z]=point(0,0,0);
+  const floor=offset.y+y;
+  const piece=(u,v,width,depth,lo,hi,extra)=>{
+    const [a,,b]=point(u,0,v);
+    store.add(solid(offset.x+a,offset.z+b,width/2,depth/2,yaw,floor+lo,floor+hi,'smooth',{noGrip:true,...extra}));
+  };
+  // Cap the lift and switchback below the viewing deck. Above it only
+  // the visible guardrails border the opening. The return landing has
+  // 2.95 m headroom and the last covered tread still has over 2.4 m.
+  const opening=1.72,lip=-1.76;
+  const half=2.06,end=2.47,turn=4.32,rail=0x415354,gold=0xe0af65;
+  const trim=0xf4efdf,stone=0xd7d2c3,tile=0x9d5640,grout=0xc38a74;
+  piece(0,0,2*w+.24,2*d+.24,-Infinity,landing,{noGrip:false,kind:'wall'});
+  slab(tile,0,landing-.08,0,2*w,.16,2*d);
+  // The lift opens onto the first flight. Leave the lower storage floors closed.
+  slab(0x395152,-1,landing+1.41,4.57,2.05,2.82,.07);
+  for(const s of [-1,1]){
+    slab(0x778987,-1+s*.44,landing+1.28,4.514,.853,2.56,.03);
+    slab(trim,s*(half+.09),57.66,0,.18,6.44,9.16);
+    slab(0x48706a,s*(half-.012),56.2,0,.035,3.34,9);
+    slab(gold,s*(half-.036),57.86,0,.035,.042,9);
+    piece(s*(half+.12),0,.24,9.25,landing,61);
+    // The existing arcade grilles are solid to walkers, transparent to the view.
+    piece(s*(w-.18),0,.36,d*2,61,68);
+    piece(0,s*(d-.18),w*2,.36,61,68);
+  }
+  slab(stone,0,57.62,4.67,4.32,6.52,.25);
+  slab(stone,0,59.30,-4.43,4.32,3.16,.22);
+  piece(0,4.65,4.25,.3,landing,61);
+  piece(0,-4.43,4.25,.22,mid,61);
+  piece(0,0,.13,5.12,landing,61.07);
+  piece(1.03,3.57,2.05,2.12,landing,61);
+  slab(0x6c847b,.045,57.68,3.56,.14,6.54,2.19);
+  // Frame a real opening over the flight, rather than a sealed shaft.
+  function plate(u,v,width,depth){
+    piece(u,v,width,depth,60.72,61);
+    slab(tile,u,60.86,v,width,.28,depth);
+    slab(trim,u,60.71,v,width,.04,depth);
+    for(let i=.42;i<width;i+=.42)slab(grout,u-width/2+i,61.003,v,.013,.006,depth);
+    for(let j=.42;j<depth;j+=.42)slab(grout,u,61.003,v-depth/2+j,width,.006,.013);
+  }
+  for(const s of [-1,1])plate(s*(opening+w)/2,0,w-opening,2*d);
+  plate(0,(d+end)/2,opening*2,d-end);
+  plate(0,(lip-d)/2,opening*2,d+lip);
+  piece(0,-(end+turn)/2,half*2,turn-end,landing,mid);
+  slab(tile,0,mid-.13,-(end+turn)/2,half*2,.26,turn-end);
+  slab(stone,0,56.08,0,.13,3.4,5.05);
+  // A brass return arrow on the landing and contrasting tread edges.
+  const sign=mid+1.48;
+  slab(rail,0,sign,-4.299,2.14,.7,.06);
+  slab(gold,0,sign,-4.25,1.38,.083,.04);
+  for(const s of [-1,1])slab(gold,.6,sign+.096*s,-4.24,.355,.074,.05,0,0,-s*.68);
+  // Show the other direction on the back flight as well.
+  const back=mid+1.48;
+  slab(rail,1.37,back,-4.299,.44,.7,.06);
+  slab(gold,1.37,back,-4.25,.05,.39,.04);
+  for(const side of [-1,1])slab(gold,1.37+side*.063,back+.136,-4.24,.174,.051,.04,0,0,-side*.79);
+  for(const side of [-1,1]){
+    const base=side<0?landing:mid;
+    const x=side*1.03;
+    const route=(f,h=0)=>[x,base+3.23*f+h,side*(2*f-1)*end];
+    const pos=point(x,0,0);
+    const c=Math.cos(yaw),s=Math.sin(yaw);
+    piece(x,0,2.04,end*2,landing-.2,base+3.23,{sampleTop:(a,b)=>{
+      const v=(a-offset.x-pos[0])*s+(b-offset.z-pos[2])*c;
+      return floor+base+3.23*Math.min(1,Math.max(0,.5+side*v/(2*end)));
+    }});
+    for(let j=0;j<19;j++){
+      const [,h,v]=route((j+.5)/19);
+      slab(j%2?0xdad4c9:0xddd8cd,x,h-.067,v,2.03,.223,.264);
+      slab(0x8d7352,x,h+.045,v-side*.107,2.03,.013,.04);
+      if(j%2===0){
+        rod(rail,[x-side*.96,h,v],[x-side*.96,h+.93,v],.023);
+        // The outer handrail now follows the inset edge of the deck.
+        // A free-standing post avoids brackets protruding through the tile.
+        rod(rail,[side*opening,h,v],[side*opening,h+.86,v],.023);
+      }
+    }
+    for(const edge of [-side*.935,side*(opening-1.03)]){
+      const endAt=(t,h)=>{const [a,b,c]=route(t,h);return [a+edge,b,c]};
+      rod(rail,endAt(0,.86),endAt(1,.86),.048);
+      rod(gold,endAt(0,.91),endAt(1,.91),.028);
+    }
+    // Light inserts in the upper wall reveal the turn from the elevator.
+    for(let i=-1;i<=1;i++)slab(0xffefb6,side*1.996,59.73,i*2.8,.094,.22,.7);
+  }
+  function guard(x,z,u,v){
+    piece((x+u)/2,(z+v)/2,Math.abs(x-u)+.104,Math.abs(z-v)+.104,60.96,62.072);
+    for(let i=0;i<=8;i++){
+      const a=x+(u-x)*i/8,b=z+(v-z)*i/8;
+      rod(rail,[a,61,b],[a,62.02,b],.03);
+    }
+    for(const h of [61.21,61.47,61.72,62.02])
+      rod(h>62?gold:rail,[x,h,z],[u,h,v],h>62?.052:.025);
+  }
+  for(const s of [-1,1])guard(s*opening,lip,s*opening,end);
+  guard(-opening,lip,opening,lip);
+  guard(-opening,end,0,end);
+  carillon(kit);
+  const mesh=kit.mesh(parent);
+  mesh.name='Sather Tower · elevator landing, 38 stairs and carillon';
+  // Keep the shared kit’s lit vertex colours and World’s day/night exposure.
+  mesh.position.set(x,y,z);
+  mesh.rotation.y=yaw;
+  const [a,,b]=point(-1.03,0,3.47);
+  return {x:a,z:b,y:y+landing,yaw:yaw+Math.PI,base:y,cx:x,cz:z};
+}
+
 export function campanile(b,{parent,preview=false,ground,offset,store,stoneFace,box,quad:sharedQuad,material,faceColors,compactGraphics}){
   const crown=material&&faceColors&&crownDetails(parent,material,faceColors,compactGraphics);
   const quad=crown?.quad??sharedQuad;
@@ -111,11 +302,18 @@ export function campanile(b,{parent,preview=false,ground,offset,store,stoneFace,
   const {granite,light}=campanileStone,grey='#c4c0bb',shade='#9c9999';
   const marble='#ecece5',patina='#426463',bronze='#776247',iron='#34383d';
   const deck=61,spire=75,tip=307*.3048;
+  const pitch=2.14,r=.84,spring=67.15,archEnd=pitch+r;
   // Use the fitted footprint and foundation, including the stepped hillside.
   // The hall builder moves finished geometry out of this temporary group.
   if(parent&&!preview)parent.userData.installedArt={id:'berkeley-campanile',points:[[x,z,Math.hypot(w,d)+1,y]]};
   const point=(u,h,v)=>[x+u*c+v*s,y+h,z+v*c-u*s];
-  const band=(h,t,edge,color)=>box(x,y+h,z,(w+edge)*2,t,(d+edge)*2,yaw,color);
+  const band=(h,t,edge,color)=>{
+    if(!store||preview||(h>1&&h<54)||h>61)return box(x,y+h,z,(w+edge)*2,t,(d+edge)*2,yaw,color);
+    for(const a of [-1,1]){
+      box(...point(a*(w+edge-.37),h,0),.74,t,(d+edge)*2,yaw,color);
+      box(...point(0,h,a*(d+edge-.37)),(w+edge-.74)*2,t,.74,yaw,color);
+    }
+  };
   function collision(u,v,hw,hd,bottom,top,kind='wall',extra){
     if(!store)return;
     const [a,,r]=point(u,0,v);
@@ -123,7 +321,8 @@ export function campanile(b,{parent,preview=false,ground,offset,store,stoneFace,
   }
   // Open observation floor between the shaft and the roof. The corner
   // piers and eight round columns leave actual passages between them.
-  collision(0,0,w+.12,d+.12,-Infinity,deck);
+  const stairs=store&&!preview&&observationStairs(parent,store,offset,point,yaw,w,d);
+  if(!stairs)collision(0,0,w+.12,d+.12,-Infinity,deck);
   collision(0,0,w+.23,d+.23,67.8,72.45,'roof');
   const faces=[];
   for(let side=0;side<4;side++){
@@ -149,10 +348,14 @@ export function campanile(b,{parent,preview=false,ground,offset,store,stoneFace,
       at(0,h-.05,.075,.13,1.63,.034,'#637376');
       at(0,h-.98,.09,.52,.105,.22,light);
     }
-    const entry=b.front&&b.front.nx*nx+b.front.nz*nz>.93;
+    const entry=side===2;
     if(entry){
       const [a,,v]=p(0,0),floor=ground(a,v)-y;
-      b.doors.push({x:a,z:v,normal:angle,length:2*half,primary:true});
+      const door={id:'cal-sather-north',side:'North',x:a,z:v,y:y+floor,normal:angle,
+        length:2*half,primary:true,stairs,doorType:'unknown',approach:4.65,
+        glazing:{distance:d,radius:w,sill:2.47-floor}};
+      b.doors.push(door);
+      if(stairs)b.entry=door;
       // Patinated paired doors, deep jambs, fanlight and stepped lintel.
       at(0,floor+1.73,.19,2.65,3.6,.4,iron);
       for(const k of [-1,1]){
@@ -187,10 +390,9 @@ export function campanile(b,{parent,preview=false,ground,offset,store,stoneFace,
 
     // Three deep round-headed arcades on each elevation. The dark part
     // inside the arch is its intrados, with daylight behind the bells.
-    const pitch=2.14,r=.84,spring=67.15;
     for(const sign of [-1,1]){
-      const edge=half-pitch-r;
-      wall(sign*(pitch+r),sign*half,deck,69.18,granite);
+      const edge=half-archEnd;
+      wall(sign*archEnd,sign*half,deck,69.18,granite);
       at(sign*(half-edge/2),65.08,-edge*.5-.01,edge,8.16,edge,grey);
       at(sign*(pitch+r+.19),65.08,.047,.17,7.92,.18,light);
       const u=sign*pitch*.5;
@@ -203,7 +405,7 @@ export function campanile(b,{parent,preview=false,ground,offset,store,stoneFace,
       }
       if(store){
         const [a,,v]=p(u,0,-.29);
-        store.add(round(a+offset.x,v+offset.z,.26,offset.y+y+deck,offset.y+y+68));
+        store.add(round(a+offset.x,v+offset.z,.26,offset.y+y+deck,offset.y+y+68,'smooth',{noGrip:true}));
       }
     }
     for(const center of [-pitch,0,pitch]){
@@ -247,8 +449,14 @@ export function campanile(b,{parent,preview=false,ground,offset,store,stoneFace,
     [70.74,.48,.45,granite],[71.1,.25,.56,light],[71.81,1.18,-.18,grey],[72.43,.16,-.04,light]
   ])band(...row);
   for(const i of [-1,1])for(const j of [-1,1]){
-    const u=i*(w-1.04),v=j*(d-1.04);
-    collision(u,v,1.04,1.04,deck,69.6);
+    // Match the inner faces of the arcade piers to the arch ends.
+    const hw=(w-archEnd)/2,hd=(d-archEnd)/2;
+    // Walking past the inside of a pier must not latch the player to
+    // it. Preserve the two exterior climbing faces on each corner.
+    const skin=.08;
+    collision(i*(w-hw-skin),j*(d-hd-skin),hw-skin,hd-skin,deck,69.6,'smooth',{noGrip:true});
+    collision(i*(w-skin),j*(d-hd),skin,hd,deck,69.6);
+    collision(i*(w-hw-skin),j*(d-skin),hw-skin,skin,deck,69.6);
     // Small obelisk at each corner of the marble pavilion.
     const a=i*(w-.78),r=j*(d-.78);
     box(...point(a,72.61,r),1.58,.33,1.58,yaw,light);
@@ -265,9 +473,8 @@ export function campanile(b,{parent,preview=false,ground,offset,store,stoneFace,
     }
     collision(a,r,.6,.6,72.43,75.75);
   }
-  // Bronze carillon hung from crossbeams. Shared static faces, no point
-  // lights, bones or separate objects per bell.
-  for(const i of [-1,1]){
+  // Keep the reduced six silhouettes for the small Journal model.
+  if(!stairs)for(const i of [-1,1]){
     box(...point(0,67.82,i*1.7),7.7,.26,.27,yaw,iron);
     for(const j of [-1,0,1]){
       const h=j?65.7:64.3,r=j?.63:.85;

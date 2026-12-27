@@ -85,6 +85,8 @@ export function createVersions({ root, quietMs = 3000, keep = 80, inUseMs = 6 * 
 
   const page = (v) => {                // index.html, pointed at this version, plus the small Dev badge
     const html = v.files.get('index.html').buf.toString('utf8')
+      // Match the model loader's opt-in gzip URL, including on a cold Dev start.
+      .replace('href="assets/anime/world/world.bin"', 'href="assets/anime/world/world.bin?model=gzip"')
       .replace(/(\b(?:src|href)=["'])(?:\.\/)?src\//g, '$1v/' + v.id + '/src/')
       .replace(/<\/body>/i, (badge ? badge.replace(/__ID__/g, v.id).replace(/__AT__/g, String(v.at)) : '') + '</body>');
     return Buffer.from(html);

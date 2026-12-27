@@ -9,25 +9,33 @@ const world=new Matrix4(), inv=new Matrix4(), zero=new Vector3(), origin=new Vec
 const ankle=new Vector3(), toe=new Vector3(), ahead=new Vector3(), rotation=new Quaternion();
 const lean=new Euler(), X=new Vector3(1,0,0);
 const ease=(from,to,k,dt)=>from+(to-from)*(1-Math.exp(-k*dt));
+// Keep the player in the swim controller while using the same planted gait.
+// The overlay renders in its own coordinate frame and owns its own seabed.
+function seabed(h){
+  const sea=h===G.player.hum&&G.sys.real?.underwater;
+  return sea?.walking?sea:null;
+}
 function foot(index) {
   return {index,goal:new Vector3(),q:new Quaternion(),locked:false,tilt:0,dy:0};
 }
 
 export function balance(sk,p,dt,move) {
   const h=sk.h, root=h.root, a=h.anim;
+  const sea=seabed(h);
   const walking=a==='walk'||a==='run'||a==='sprint';
   if (!(walking||a==='idle'||a==='talk'||a==='wave'||a==='land') ||
       !root.visible || !sk.group.visible || h.rideH!=null || h.atk ||
-      (h===G.player.hum && (G.player.shape || !G.player.grounded || G.player.ride))) return null;
+      (h===G.player.hum && (G.player.shape || (!G.player.grounded&&!sea) || G.player.ride))) return null;
   root.updateWorldMatrix(true,false);
   origin.setFromMatrixPosition(root.matrixWorld);
-  if (!closeEnough(origin.x,origin.y,origin.z,h.playable?24:15)) return null;
+  if (!sea&&!closeEnough(origin.x,origin.y,origin.z,h.playable?24:15)) return null;
   let s=states.get(sk);
   if (!s) {
     s={feet:[foot(16),foot(20)],last:new Vector3(),frame:-10,style:Math.sin(h.seed||root.id)};
     states.set(sk,s);
   }
-  const reset=G.time.frame-s.frame>4 || origin.distanceToSquared(s.last)>2.25;
+  const reset=s.submerged!==!!sea||G.time.frame-s.frame>4 || origin.distanceToSquared(s.last)>2.25;
+  s.submerged=!!sea;
   const pace=walking?clamp(move||0,0,1):0;
   if (reset) {
     s.speed=pace;s.bank=s.pitch=0;s.yaw=root.rotation.y;
@@ -64,6 +72,7 @@ function worldPoint(sk,v,out) {
 
 export function groundFeet(sk,p,dt,s,solve) {
   const P=sk.wp,W=sk.wq,root=sk.h.root,base=s.last.y;
+  const sample=seabed(sk.h)?.footHeight||surface;
   const size=sk.scale*s.scale, heelRest=sk.ankleY*size+sk.footLift*s.scale;
   const toeRest=sk.toeY*size+sk.footLift*s.scale;
   let drop=0;
@@ -86,7 +95,7 @@ export function groundFeet(sk,p,dt,s,solve) {
       ankle.x+=dx*w;ankle.z+=dz*w;toe.x+=dx*w;toe.z+=dz*w;
     }
     const near=sk.h.playable || sk.h===G.player.hum;
-    const heelY=surface(ankle.x,ankle.z,base,near),toeY=surface(toe.x,toe.z,base,near);
+    const heelY=sample(ankle.x,ankle.z,base,near),toeY=sample(toe.x,toe.z,base,near);
     const back=heelY??toeY??base, front=toeY??back;
     const dx=toe.x-ankle.x,dz=toe.z-ankle.z,run=Math.hypot(dx,dz);
     // Across a riser the foot rests flat on the higher tread. Only continuous
@@ -107,7 +116,7 @@ export function groundFeet(sk,p,dt,s,solve) {
     const horizontal=(hip.x-f.goal.x)**2+(hip.z-f.goal.z)**2;
     drop=Math.max(drop,hip.y-f.goal.y-Math.sqrt(Math.max(0,reach*reach-horizontal)));
     const weight=1-smoothstep(Math.max(0,gap+f.dy),.025,.19);
-    if (weight>.08 && (heelY!=null || toeY!=null)) contact(root,j===16?0:1,ankle.x+dx*.43,Math.max(back,front)-Math.abs(Math.sin(pitch)*run*.45),
+    if (!s.submerged&&weight>.08 && (heelY!=null || toeY!=null)) contact(root,j===16?0:1,ankle.x+dx*.43,Math.max(back,front)-Math.abs(Math.sin(pitch)*run*.45),
       ankle.z+dz*.43,Math.atan2(dx,dz),.118*weight*s.scale,.204*weight*s.scale,pitch);
   }
   drop=Math.min(drop,.19*sk.hipH);
@@ -128,12 +137,12 @@ export function groundFeet(sk,p,dt,s,solve) {
 // equal-length bones, with the boot attached to the shin. Bend both pivots
 // symmetrically about the existing stride to clear the higher side.
 export function simpleFeet(h,dt,move) {
-  const a=h.anim, root=h.root;
+  const a=h.anim, root=h.root,sea=seabed(h);
   if (!root.visible || !h.rig.visible || h.rideH!=null || h.atk ||
       !(a==='walk'||a==='run'||a==='sprint'||a==='idle'||a==='talk'||a==='wave'||a==='land') ||
-      (h===G.player.hum && (!G.player.grounded || G.player.shape || G.player.ride))) return;
+      (h===G.player.hum && ((!G.player.grounded&&!sea) || G.player.shape || G.player.ride))) return;
   root.getWorldPosition(origin);
-  if (!closeEnough(origin.x,origin.y,origin.z)) return;
+  if (!sea&&!closeEnough(origin.x,origin.y,origin.z)) return;
   const scale=root.matrixWorld.getMaxScaleOnAxis(),L=-h.shinL.position.y*scale;
   if (L<=.01) return;
   const motion=h.footMotion??={pace:0,lean:0};
@@ -147,13 +156,13 @@ export function simpleFeet(h,dt,move) {
     const shin=i?h.shinR:h.shinL;
     shin.updateWorldMatrix(true,false);
     ankle.set(0,shin.position.y,.05*h.k).applyMatrix4(shin.matrixWorld);
-    const ground=surface(ankle.x,ankle.z,origin.y,!!h.playable), floor=ground??origin.y;
+    const ground=(sea?.footHeight||surface)(ankle.x,ankle.z,origin.y,!!h.playable), floor=ground??origin.y;
     const clearance=ankle.y-origin.y;
     const up=clamp(floor-ankle.y+.009+Math.max(0,clearance)*smoothstep(clearance,.02,.095),-.14,.23);
     if (i) motion.right=up;else motion.left=up;
     drop=Math.max(drop,-up);
     const w=1-smoothstep(clearance,.04,.22);
-    if (w>.1 && ground!=null) contact(root,i,ankle.x,floor,ankle.z,root.rotation.y,.12*scale*w,.185*scale*w);
+    if (!sea&&w>.1 && ground!=null) contact(root,i,ankle.x,floor,ankle.z,root.rotation.y,.12*scale*w,.185*scale*w);
   }
   h.body.position.y-=drop/scale;
   for (let i=0;i<2;i++) {

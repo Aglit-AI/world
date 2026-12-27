@@ -1,6 +1,7 @@
 import { brandHeader, menuIcon, worldClose } from '../worldMenu.js';
 import { t } from '../i18n.js';
-import { channel, channelHash, choose, clearInvitation, isPartyCode, partyCode, playMode, rememberMode } from './choice.js';
+import { channel, choose, clearInvitation, isPartyCode, playMode, rememberMode } from './choice.js';
+import { partyFrom, partyLink, worldLink } from '../worldLinks.js';
 
 // Share the title's identity row and use the same native modal as Play.
 export function titleMode() {
@@ -135,10 +136,10 @@ export function channelSettings(net,earth){
 }
 
 // Private parties use the same World menu frame and back stack as Settings.
-export function partySettings(net) {
+export function partySettings(net, view) {
   const box=document.createElement('div');
   box.className='private-party scroll';
-  box.innerHTML='<p class="fine"></p><textarea rows="1" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="256"></textarea>' + multiplayerActions + '<small role="status"></small>';
+  box.innerHTML='<p class="fine"></p><textarea rows="1" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="4096"></textarea>' + multiplayerActions + '<small role="status"></small>';
   const [primary,secondary]=box.querySelectorAll('button');
   const input=box.querySelector('textarea'),info=box.querySelector('small');
   const help=box.querySelector('p');
@@ -147,13 +148,7 @@ export function partySettings(net) {
   let active=null,pending=false,joining=false;
   function read(){
     const value=input.value.trim();
-    if(partyCode(value))return partyCode(value);
-    try{
-      const url=new URL(value);
-      if(url.origin!==location.origin)return '';
-      const hash=new URLSearchParams(url.hash.slice(1));
-      return partyCode(hash.get('party') || hash.get('secret'));
-    }catch{return ''}
+    return worldLink(value)?.party || partyFrom(value);
   }
   function draw(){
     const code=net.live && net.world && isPartyCode(channel())?channel():'';
@@ -161,7 +156,7 @@ export function partySettings(net) {
     if (active!==code && !busy) {
       active=code;
       joining=false;
-      input.value=code ? location.origin + location.pathname + channelHash() : '';
+      input.value=code ? partyLink(code,view?.()) || partyLink(code) : '';
       input.rows=code ? 3 : 1;
       input.readOnly=!!code;
       info.textContent='';
@@ -171,7 +166,9 @@ export function partySettings(net) {
       if(!code)info.textContent=t('party.failed','Couldn’t join. Check the code or try again.');
     }
     const members=code && net.heroes ? 1+Array.from(net.heroes.all()).filter(f=>!f.idle).length : 0;
-    const hint=members?t('party.members','Party size: {n} · Share the link only with people you trust.',{n:members}):
+    const hint=members && input.value.includes('?') ?
+      t('party.view','Party size: {n} · This link shares your in-game location and camera angle.',{n:members}):
+      members?t('party.members','Party size: {n} · Share the link only with people you trust.',{n:members}):
       t('party.help','Only people with the invite can join.');
     if(help.textContent!==hint)help.textContent=hint;
     input.hidden=!joining&&!code;
@@ -185,6 +182,14 @@ export function partySettings(net) {
   }
   primary.onclick=async()=>{
     if(!active){
+      if(joining){
+        const link=worldLink(input.value.trim());
+        if(link?.party && (link.loc || link.xyz || link.heading!==undefined || link.tilt!==undefined)){
+          if(!window.__agliticaOpenLink(link.url.href))
+            info.textContent=t('party.failed','Couldn’t join. Check the code or try again.');
+          return;
+        }
+      }
       pending=true;
       if(joining)net.choose('world',read());
       else net.createParty();

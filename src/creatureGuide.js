@@ -1,11 +1,14 @@
 // Read-only reference data. Latitude and longitude are representative points
 // inside the native range, independent of the player's record or live spawns.
 // See skills/world-menu-design/references/creatures.md for source notes.
+import {marineByName} from './wildlife/marineLife.js';
 import { G } from './core.js';
 import { BIOMES } from './data.js';
 import { FISH_BY_ID, WATERS } from './fishing/fish.js';
 import { nativeSpecies } from './wildlife/nativeSpecies.js';
-import { t } from './i18n.js';
+import { t,number } from './i18n.js';
+import { dimensions } from './animalScale.js';
+import { journalId } from './animalIdentity.js';
 
 const regions = {
   berkeley: { name: "Berkeley, California", lat: 37.873015, lon: -122.259835 },
@@ -46,6 +49,46 @@ function species(taxon, places, habitat, description) {
   add(taxon, current, habitat, description, places);
 }
 
+// Flight cues for offshore encounters. The marine catalogue owns the range.
+species('Diomedea exulans', [], 'Southern Ocean',
+  'Watch how far this bird travels between wingbeats. It gains speed by crossing layers of air moving at different speeds above the waves.');
+species('Phoebastria immutabilis', [], 'North Pacific',
+  'A Laysan albatross can sit on the water to feed. On windy days its long, narrow wings carry it in sweeping loops.');
+species('Phoebastria nigripes', [], 'North Pacific',
+  'Look for the dark body as it banks. Even from below it looks very different from the white-bellied Laysan albatross.');
+species('Phoebetria palpebrata', [], 'Southern Ocean',
+  'The mantle is the upper back. Look for the pale saddle between the long dark wings when the bird turns.');
+species('Thalassarche chrysostoma', [], 'Southern Ocean',
+  'Look for a grey hood above a white breast. A long glide gives you time to spot it before the next turn.');
+species('Thalassarche melanophris', [], 'Southern Ocean',
+  'A dark line through each eye gives this white-headed albatross its distinctive frown.');
+species('Procellaria aequinoctialis', [], 'Southern Ocean',
+  'The white chin can be surprisingly hard to spot. A pale bill stands out against the dark feathers from farther away.');
+species('Puffinus gravis', [], 'Open Atlantic',
+  'A dark cap and white belly flash into view in turn as this bird banks low over the swells.');
+species('Puffinus griseus', [], 'Open ocean',
+  'Watch the rhythm of its flight. A quick run of wingbeats gives way to a long glide just above the waves.');
+species('Puffinus puffinus', [], 'Open ocean',
+  'From above this bird looks dark. As it banks, the bright underside can make it seem to change colour in an instant.');
+species('Puffinus tenuirostris', [], 'Open Pacific',
+  'The tail is short compared with the long wings. Watch the silhouette as the bird skims a wave crest.');
+species('Oceanites oceanicus', [], 'Open ocean',
+  'This tiny bird sometimes patters its feet on the water while picking up food. Look for the white patch just above its tail.');
+species('Fulmarus glacialis', [], 'Northern seas',
+  'A fulmar can look like a gull until it turns. Watch for stiff wings held straight out as it glides.');
+species('Fulmarus glacialoides', [], 'Southern Ocean',
+  'The pale grey back blends into the sea from above. A bank reveals the bright underside of the wings.');
+species('Rissa tridactyla', [], 'Northern seas',
+  'The black tips of the wings look dipped in ink. This small gull can pick food from the sea in flight.');
+species('Sterna hirundo', [], 'Coasts and open water',
+  'Look for the deeply forked tail and pointed wings. This tern can dive headfirst for small fish.');
+species('Sterna paradisaea', [], 'Open ocean',
+  'Arctic terns chase summer across the globe. Birds that breed in the far north can spend the southern summer around Antarctic ice.');
+
+species("Chelonia mydas", [], "Tropical and subtropical seas, especially seagrass beds",
+  "Look for a smooth oval shell and long front flippers. Adult green turtles often graze on seagrass and algae.");
+species("Tursiops truncatus", [], "Warm and temperate coastal and offshore waters",
+  "A short beak and curved dorsal fin distinguish this dolphin. It uses clicks to locate prey.");
 species("Sciurus niger", [regions.chicago, regions.missouri], "Oak groves and open woodland",
   "This large tree squirrel buries nuts one by one. Some of its forgotten caches grow into new trees.");
 species("Sciurus carolinensis", [regions.newyork, regions.ontario], "Deciduous forests and wooded parks",
@@ -152,22 +195,19 @@ add("winged_buffalo", "", "Open sky",
 add("chicken", "Gallus gallus domesticus", "Farmyards and pastures",
   "A chicken scratches the ground with its feet, then pecks at the seeds and insects it uncovers.");
 
-const visitors = new Map([
-  ['stray_0', 'dog'], ['stray_1', 'cat'], ['stray_2', 'cat'],
-  ['campus_peregrine_falcon', 'Falco peregrinus'], ['campus_fox_squirrel', 'Sciurus niger'],
-]);
-for (const [kind, names] of [
-  ['cat', 'ellie koda luna oliver pancake coco momo milo lucy'],
-  ['dog', 'charlie max grace bella milly journey daisy twixie buddy george bailey'],
-  ['bird', 'blueberry lychee'],
-]) {
-  for (const name of names.split(' ')) visitors.set('campus_' + name, kind);
-}
-
 export function creatureGuide(entry) {
-  const { id } = entry;
-  const taxon = nativeSpecies.get(id)?.taxon;
-  const found = guide.get(taxon || visitors.get(id) || id);
+  const id = journalId(entry.id,entry);
+  const taxon = nativeSpecies.get(id)?.taxon ||
+    (id === 'campus_peregrine_falcon' ? 'Falco peregrinus' : entry.taxon);
+  const marine=marineByName.get(taxon);
+  if(marine){
+    const label=marine.mode==='water'?t('dive.waterColumn','Water column'):t('dive.bottom','Seabed');
+    return {scientific:taxon,habitat:t('dive.simRange','{zone} · {min}–{max} m in World',{zone:label,min:marine.min,max:marine.max}),
+      description:t('dive.trait.'+marine.shape,marine.note),regions:[]};
+  }
+  const found = guide.get(taxon || id);
+  const measure=dimensions(taxon);
+  if (found && measure) return {...found,[measure[0]]:number(measure[1])+' cm'};
   if (found) return found;
 
   // Fishing targets and original island creatures use the game's own ecology.

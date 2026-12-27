@@ -1,5 +1,6 @@
 import * as T from 'three';
-import {sculpture,reliefFinish} from './artGeometry.js';
+import {box as floor} from '../climb/solids.js';
+import {carvedStone as sculpture,reliefFinish} from './carvedStone.js';
 
 // Survey dimensions are in metres. Internal profiles, panel counts and colour
 // are artistic estimates. Local faces look along +Z before site rotation.
@@ -342,34 +343,74 @@ export function adria({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     break;
   }
   case 'adria-sea-organ':{
-    frame(0,0,-.985);
+    // Krvavica et al., Ocean Engineering, fig. 2 and table 1. Front
+    // crests vary by bay. Positive x runs northwest, +z reaches the quay.
+    const [span,depth,bearing]=work.inspectionFootprint;
+    frame(0,0,bearing);
+    const bay=span/7,crests=[-.05,.20,.35,.50,.65,.81,.95];
+    const top=1.55;
     for(let j=0;j<7;j++){
-      const a=j*10-30;
-      for(let i=0;i<8;i++){
-        const z=3.5-i,h=.045-i*.196;
-        for(let k=-2;k<=2;k++)block(a+2*k,h-.19,z,1.987,.38,1,k%2?chalk:white);
+      const a=(3-j)*bay,count=10-j,edge=crests[j];
+      const tread=(depth-1.18)/count;
+      for(let i=0;i<=count;i++){
+        const d=i===count?1.18:tread,b=-depth*.5+tread*i+d*.5;
+        const y=edge+(top-edge)*i/count;
+        for(let k=-2;k<=2;k++){
+          const u=a+bay*k/5;
+          block(u,(y-.42)/2,b,bay/5-.012,y+.42,d-.006,(j+i+k)%3?chalk:white);
+          block(u,y-.023,b-d*.5,.995*bay/5,.038,.017,stone);
+        }
+        contact(a,b,bay,d,y);
       }
+      const back=depth*.5;
       for(let i=-2;i<=2;i++){
-        const u=a+i*1.81;
-        disk(u,3.16,.046,.012,.139,black,.139,12);
-        hoop(u,.06,3.16,.146,.019,shade,PI/2,0,12);
-        block(u,-1.46,-4.012,.34,.15,.05,iron);
+        const u=a+i*1.5,b=back-.61;
+        disk(u,b,top+.001,.007,.132,black,.132,12);
+        disk(u,b,top+.009,.003,.061,shade,.061,10);
+        block(u,top-.088,back-1.187,.33,.073,.02,iron);
+      }
+      // Bridge coarse DEM elevation differences at the landward edge.
+      // Keep the approach beyond the apron on the mapped pedestrian way.
+      if(store){
+        const run=3.5,end=back+run,far=grade(a,end)+.018;
+        const bridge=rect(a,0,(back+end)/2,bay,run);
+        face(bridge.map(([u,,v])=>[u,v>end-.01?far:top,v]),stone);
+        for(const t of both){
+          const u=a+t*bay/2;
+          face([[u,top,back],[u,far,end],[u,far-.55,end],[u,-.42,back]],shade);
+        }
+        const [cx,,cz]=g.point(a,0,back+run/2);
+        store.add(floor(x+offset.x+cx,z+offset.z+cz,bay/2,run/2,bearing,
+          -Infinity,offset.y+g.base+top,'thing',{tilt:far-top,thick:3}));
       }
     }
     break;
   }
   case 'adria-salutation':{
-    disk(0,0,-.07,.105,11,iron,11,80);
+    // Keep the inlaid glass close to grade on the sloping promenade.
+    // Interpolate a sparse grid once, shared by all 300 panels and the bezel.
+    const samples=store?Array.from({length:13},(_,i)=>
+      Array.from({length:13},(_,j)=>grade(i*2-12,j*2-12))):null;
+    function level(a,b){
+      if(!samples)return 0;
+      const u=a*.5+6,v=b*.5+6,i=Math.floor(u),j=Math.floor(v);
+      const line=k=>samples[k][j]*(1-v+j)+samples[k][j+1]*(v-j);
+      return line(i)*(1-u+i)+line(i+1)*(u-i);
+    }
+    grid(90,11,(u,v)=>{
+      const a=11*v*sin(u*tau),b=11*v*cos(u*tau);
+      return [a,level(a,b)+.035,b];
+    },iron);
     for(let i=0;i<300;i++){
       const j=Math.floor(i/30),k=i%30;
       grid(3,1,(u,v)=>{
         const a=(k+u*.976)*tau/30,r=.04+1.078*(j+v*.965);
-        return [r*sin(a),.055,r*cos(a)];
+        return [r*sin(a),level(r*sin(a),r*cos(a))+.055,r*cos(a)];
       },[0x123267,0x235eb0,0x22b9d6,0x7fe1e0,0x6853ba,0xce6996][Math.floor(2.98+2.95*sin(k*.42+j*.66))]);
     }
     for(let i=0;i<120;i++){
       const a=i*tau/120;
-      block(10.87*sin(a),.049,10.87*cos(a),.042,.018,i%5?.11:.23,steel,a);
+      block(10.87*sin(a),level(10.87*sin(a),10.87*cos(a))+.049,10.87*cos(a),.042,.018,i%5?.11:.23,steel,a);
     }
     break;
   }
@@ -475,6 +516,11 @@ export function adria({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     hoop(.44,.68,.5,.103,.014,edge);
     disk(.44,.5,.37,.23,.083,0x927445,.082,8);
     for(const y of [.36,.58])disk(.44,.5,y,.04,.103,black,.09,8);
+    for(let j=0;j<12;j++){
+      const a=tau*j/12;
+      beam([.306*sin(a),.915,-.29+.235*cos(a)],[.244*sin(a),1.47,-.198+.238*cos(a)],.011,edge,.008,5);
+      beam([.349*sin(a),.227,-.04+.349*cos(a)],[.217*sin(a),.826,-.04+.217*cos(a)],.014,edge,.007,5);
+    }
     post(0,0,.5,1.75);
     break;
   }
@@ -496,11 +542,23 @@ export function adria({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     disk(0,0,1.685,.29,.245,bronze,.426,22);
     for(let j=0;j<6;j++)hoop(0,1.713+.05*j,0,.268+.032*j,.013,edge,PI/2,0,24);
     for(let j=0;j<11;j++)oval(.27*sin(j*2.4),1.963,.27*cos(j*2.4),.082,.074,.08,edge,0,0,7);
+    for(let j=0;j<18;j++){
+      const a=tau*j/18;
+      beam([.245*sin(a),1.697,.245*cos(a)],[.427*sin(a+.061),1.967,.427*cos(a+.061)],.009,bronze,.011,5);
+    }
     post(0,0,.433,2);
     break;
   }
   case 'adria-maiden':{
     frame(0,0,1.21);
+    if(store){
+      // Irregular outcrop, descending beneath the water.
+      loft([[-1.65,1.93],[-.23,1.39],[.022,.61]].map(([y,r])=>path(11,t=>{
+        const a=t*tau,f=r*(1+.12*sin(5*a)+.07*cos(3*a));
+        return [f*cos(a),y+(r<1?0:.18*sin(3*a)),.84*f*sin(a)];
+      })),[stone,shade,0x8d8b81,0xb5a78d],stone);
+      post(0,0,1.15,.09);
+    }
     const {head,arm,leg}=carving(1.08,0x455953,edge);
     disk(0,0,-.24,.39,.5,iron,.34,8);
     leg([-.08,1.08,0],[-.12,.69,.08],[-.14,.247,.13],.082);
@@ -518,11 +576,38 @@ export function adria({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
       beam([.81+s*.043,1.74,.35],[.819+s*.035,1.65,.35],.012,edge);
       face([[.68,1.78,.35],[.863,2.12,.35+s*.31],[1.18,1.98,.35+s*.49],[.93,1.78,.35]],bronze);
     }
+    // Separate the primaries and fold the trailing edge back from the beak.
+    for(const t of both){
+      for(let j=0;j<5;j++){
+        const a=.964+.036*j;
+        face([[.81,1.784,.35+t*.052],[a,1.97+.097*cos(j*.78),.35+t*(.291+.017*j)],
+          [a+.042,1.915+.105*cos(j*.78),.35+t*(.296+.017*j)],[.939,1.778,.35+t*.034]],j%2?edge:bronze);
+      }
+      oval(.677,1.892,.35+t*.056,.014,.012,.01,black,0,0,5);
+    }
+    // The hem and hair stream away from the sea together.
+    for(let j=0;j<9;j++){
+      grid(2,5,(u,v)=>{
+        const a=(j+u)*tau/9,r=.217+.066*(1-v)+.021*cos(9*a);
+        return [-.081*(1-v)+r*sin(a),.56+.533*v+.037*(1-v)*cos(3*a),.051+.673*r*cos(a)];
+      },j%4?bronze:0x465b53);
+    }
     post(0,0,.48,2);
     break;
   }
   case 'adria-orlando':{
     frame(0,0,2.84);
+    // A low conservation rail in Luža. Only the carving belongs in the Journal.
+    if(store){
+      const corners=[[-1.43,-1.24],[1.43,-1.24],[1.43,1.24],[-1.43,1.24]];
+      for(let j=0;j<4;j++){
+        const [a,b]=corners[j],[c,d]=corners[(j+1)%4],y=grade(a,b);
+        disk(a,b,y-.06,.81,.036,iron,.036,8);
+        disk(a,b,y+.75,.03,.046,steel,.04,8);
+        for(const h of [.27,.72])beam([a,y+h,b],[c,grade(c,d)+h,d],.019,iron,.019,6);
+      }
+      contact(0,0,2.86,2.48,.76);
+    }
     slab(1.94,.27,1.66,stone);slab(1.56,.33,1.24,chalk,.27);
     block(0,2.71,-.18,1.16,4.29,.82,chalk);
     contact(0,0,1.25,1.26,5);
@@ -559,11 +644,21 @@ export function adria({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     for(let i=-3;i<=3;i++)beam([i*.125,6.72,.765],[.09*i,5.49+abs(i)*.2,1.04],.141,edge,.033);
     disk(0,.33,7.13,1.03,.48,bronze,.61,12);
     disk(0,.33,8.16,.34,.61,bronze,.035,12);
-    arm([-1.08,5.54,0],[-1.94,5.56,.59],[-1.89,6.92,.91],-1,.497);
+    arm([-1.08,5.54,0],[-1.94,5.56,.59],[-1.89,6.92,.91],-1,.121);
     beam([-1.824,7.16,1],[-1.721,7.99,.969],.092,edge,.073);
-    arm([1.1,5.63,0],[1.81,4.2,.37],[1.051,4.43,1.13],1,.49);
+    arm([1.1,5.63,0],[1.81,4.2,.37],[1.051,4.43,1.13],1,.119);
     block(1,4.87,1.12,1.27,1.69,.34,iron,-.34,.12);
     block(1,4.87,1.31,1.19,1.59,.067,edge,-.34,.12);
+    for(const t of both){
+      beam([.59,4.87+t*.71,1.23],[1.62,5+t*.71,1.599],.024,bronze);
+
+    }
+    block(0,8.348,.513,.068,.307,.079,edge);
+    block(0,8.39,.53,.227,.069,.071,edge);
+    for(let j=0;j<4;j++){
+      const a=7.31+j*.205;
+      disk(0,.33,a,.045,.514+.026*j,edge,.521+.026*j,14);
+    }
     contact(0,.1,3.56,3.33,6);
     break;
   }
@@ -600,6 +695,11 @@ export function adria({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     arm([.04,1.56,-.13],[.32,1.616,.022],[.29,1.94,.227],1);
     tube([[.53,.75,0],[.54,1,.46],[-.04,1.18,.32],[-.594,1.09,.09],[-.61,1.687,.24],[-.26,2.054,.235],[.12,2.238,.23],[.28,2.015,.231],[.501,1.859,.39]],.043,edge);
     oval(.516,1.852,.38,.083,.047,.066,edge);
+    for(let j=0;j<4;j++){
+      const a=-.11+j*.075;
+      beam([a-.076,1.447,-.01],[a,1.082,.157],.016,edge,.012,5);
+    }
+    for(const t of both)oval(.534,1.864,.38+t*.046,.019,.014,.014,black,0,0,6);
     post(0,0,.69,2.28);
     break;
   }
@@ -745,6 +845,143 @@ export function adria({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     });
     break;
   }
+  case 'adria-ban':{
+    slab(4,.32,5,shade);slab(3.6,.44,4.53,stone,.32);
+    slab(2.88,.32,4.01,chalk,.76);slab(2.49,3.51,3.65,stone,1.08);
+    slab(2.77,.27,3.92,chalk,4.59);slab(2.99,.24,4.16,shade,4.86);
+    block(0,3,1.84,1.27,.84,.055,bronze);
+    for(let j=0;j<3;j++)block(0,3.179-.17*j,1.873,.84-.145*j,.039,.016,gold);
+    oval(0,6.932,0,.56,.714,1.569,bronze);
+    oval(0,6.989,-1.062,.602,.714,.808,bronze);
+    for(const s of both){
+      const lift=s<0?.71:0;
+      for(const t of both){
+        const fore=t>0,k=fore?lift:0,a=s*.36;
+        const p=[a,6.842,t*1.109],q=[a*1.12,6.01+k,fore?1.29+k:-1.48],r=[a*1.17,5.29+k,t*1.273+.29*s];
+        beam(p,q,fore?.238:.342,bronze,.126);
+        beam(q,r,.118,bronze,.085);
+        disk(r[0],r[2],r[1]-.19,.218,.161,black,.114,8);
+      }
+      tube([[s*.12,7.33,-1.58],[s*.15,6.79,-1.99],[s*.12,5.91,-1.83],[s*.25,5.21,-2.05]],.146,bronze);
+    }
+    beam([0,7.01,.97],[0,8.099,1.494],.579,bronze,.299,12);
+    beam([0,8.082,1.451],[0,7.553,2.199],.322,bronze,.216);
+    for(const s of both){
+      beam([s*.149,8.248,1.53],[s*.237,8.65,1.472],.098,bronze,.016);
+      oval(s*.263,8.039,1.778,.063,.062,.071,black,0,0,7);
+      oval(s*.167,7.65,2.279,.039,.054,.057,iron,0,0,6);
+      tube([[s*.213,7.581,2.084],[s*.435,7.316,1.393],[s*.399,7.83,.513]],.027,edge);
+      block(s*.523,7.117,-.247,.12,.846,1.28,iron,0,0,.156);
+    }
+    for(let j=0;j<8;j++)beam([0,8.21-j*.094,1.284-j*.061],[0,8.09-j*.097,.98-j*.067],.121,iron,.064);
+    const {head,leg,arm}=carving(1.53);
+    for(const s of both)leg([s*.282,7.618,-.126],[s*.658,7.14,.418],[s*.709,6.508,.154]);
+    beam([0,7.48,-.184],[0,8.526,-.24],.323,bronze,.411);
+    head([0,8.919,-.195],.137,iron);
+    disk(0,-.19,9.047,.25,.207,iron,.243,12);
+    beam([-.144,9.16,-.199],[-.409,9.452,-.305],.073,edge,.024);
+    arm([.291,8.452,-.164],[.582,8.013,.017],[.409,7.909,.459],1);
+    arm([-.292,8.474,-.133],[-.791,8.322,.166],[-1.244,8.308,.529],-1);
+    beam([-1.272,8.171,.624],[-1.553,8.511,.586],.036,gold);
+    beam([-1.409,8.339,.616],[-2.423,8.506,1.311],.053,edge,.032);
+    beam([-2.423,8.506,1.311],[-2.981,8.746,1.659],.032,edge,.004);
+    break;
+  }
+  case 'adria-sisak':{
+    slab(3.29,.36,2.88,shade);
+    taper([[0,.36,0,2.45,2.15],[0,5.749,0,1.847,1.732]],stone);
+    slab(2.068,.251,1.923,chalk,5.749);
+    block(0,.925,1.417,7.65,1.85,.659,stone);
+    block(0,.948,1.764,7.31,1.52,.104,bronze);
+    contact(0,1.417,7.65,.78,1.85);
+    for(let j=-6;j<=6;j++)cameo(.541*j,.224,1.824,1.27+.091*cos(2*j),.162*sin(j),.8*sin(4*j));
+    const {head,leg,arm}=carving(1.71);
+    leg([-.052,7.39,.143],[-.516,6.881,.456],[-.667,6.149,.262]);
+    leg([.174,7.378,0],[.686,6.937,-.289],[.937,6.456,-.744]);
+    beam([.066,7.111,-.047],[-.347,8.132,.231],.422,bronze,.329,10);
+    beam([-.364,8.124,.218],[-.574,8.592,.326],.178,bronze);
+    head([-.567,8.628,.34],.216,iron);
+    arm([-.64,8.116,.198],[-1.067,8.379,.461],[-1.473,8.626,.727],-1);
+    arm([-.048,8.027,.17],[.561,7.894,-.061],[.997,7.438,.063],1);
+    for(let j=0;j<4;j++)beam([-.473,8.71,.26],[.124+j*.111,8.467-.071*j,-.194],.089,iron,.022);
+    break;
+  }
+  case 'adria-zdenac':{
+    disk(0,0,0,.093,1.765,stone,1.72,32);
+    disk(0,0,.089,.683,1.093,bronze,.991,28);
+    disk(0,0,.771,.018,.974,iron,.974,28);
+    hoop(0,.805,0,.995,.057,edge,PI/2,0,32);
+    post(0,0,1.62,1.25);
+    const bathers=[[0,0,.977,-.29],[.758,.133,1.095,.02],[1.187,-.132,1.067,.049],[1.927,-.187,.861,-.075],[2.562,.137,1.113,.03],[3.013,-.141,1.084,.03],[3.692,.16,.911,-.123],[4.231,-.096,.956,-.024],[4.97,.121,1.067,.037],[5.421,-.166,1.097,.023]];
+    bathers.forEach(([t,u,h,b],j)=>{
+      frame(sin(t)*1.167,cos(t)*1.167,t);
+      const c=j===0?edge:bronze;
+      oval(0,.334,.072,.184,.189,.157,c,0,0,7);
+      beam([0,.353,.07],[u,h-.192,b],.127,c,.168,7);
+      beam([u,h-.184,b],[u,h,b],.082,c,.069,6);
+      oval(u,h,b,.097,.13,.112,c,-u,.29,8);
+      oval(u,h+.064,b+.034,.101,.086,.098,j===0?stone:iron,-u,0,7);
+      if(!j)beam([0,h-.056,b-.07],[0,.797,-.405],.07,edge,.029);
+      for(const s of both){
+        const k=[s*.151+u*.62,.187,.264],e=[u+s*.273,h-.294+s*u,.104];
+        beam([s*.083,.314,.08],k,.095,c,.074,6);
+        beam(k,[s*.294-u,.145,.087],.071,c,.038,6);
+        beam([u+s*.11,h-.203,b],e,.061,c,.05,6);
+        beam(e,[s*.33+u,h-.22+s*u,j?.028:-.211],.052,c,.032,6);
+      }
+    });
+    break;
+  }
+  case 'adria-batina':{
+    const yaw=-1.128;
+    frame(0,0,yaw);
+    disk(0,0,0,.48,5.93,shade,5.93,10);
+    disk(0,0,.48,.61,5.37,stone,5.37,10);
+    post(0,0,5.93,1.09);
+    const star=(y,r)=>path(10,(t,i)=>[sin(t*tau)*r*(i%2?.61:1),y,cos(t*tau)*r*(i%2?.61:1)]);
+    loft([star(1.09,3.7),star(18.63,1.89)],[chalk,stone],chalk);
+    loft([star(18.63,2.053),star(19,2.06)],white);
+    post(0,0,3.42,19);
+    for(let j=0;j<5;j++){
+      const t=yaw+(j+.5)*tau/5;
+      frame(1.788*sin(t),1.788*cos(t),t);
+      block(0,8.23,.267,1.83,.356,1.059,stone);
+      cameo(0,8.39,.479,3.71,.054*sin(j),.39*cos(j),chalk);
+      beam([-.736,8.711,.732],[-.33,11.874,.847],.074,stone);
+      if(j%2)disk(0,.49,11.774,.147,.398,stone,.322,8);
+    }
+    frame(0,0,yaw);
+    for(const s of both){
+      const a=s*2.68,h=3.86+s*.397;
+      beam([a,1.09,2.7],[a+s*.271,2.24,3.079],.192,bronze,.273);
+      beam([a+s*.271,2.24,3.079],[a,2.747,2.863],.275,bronze,.34);
+      beam([a-s*.929,1.09,2.189],[a,2.747,2.863],.178,bronze,.303);
+      beam([a,2.61,2.839],[a+s*.313,h,3.344],.394,bronze,.466);
+      oval(a+s*.391,h+.391,3.521,.254,.349,.27,bronze,-s*.219,0,8);
+      oval(a+s*.388,h+.569,3.53,.304,.169,.312,iron,0,0,7);
+      beam([a,h,3.332],[a-.481*s,h-.659,3.816],.151,bronze,.112);
+      beam([a+s*.61,h-.08,3.363],[a+s*1.321,h+s*.3,3.924],.162,bronze,.113);
+      beam([a+s*1.321,h+s*.3,3.924],[a+s*1.817,h+s*.507,4.556],.116,bronze,.071);
+      post(a,3,.942,h+.74);
+    }
+    const {head,arm}=carving(2.69,bronze,edge);
+    beam([0,19,0],[.097,21.636,0],1.083,bronze,.533,11);
+    for(let j=0;j<9;j++){
+      const t=tau*j/9;
+      beam([sin(t),19.061,cos(t)],[.097+.474*sin(t),21.65,.473*cos(t)],.107,edge,.041,5);
+    }
+    beam([.097,21.433,0],[0,22.947,0],.54,bronze,.71);
+    beam([0,22.81,0],[0,23.497,.104],.275,bronze);
+    head([0,23.573,.124],.146,iron);
+    arm([-.482,22.887,0],[-.938,23.654,.122],[-1.078,24.532,.21],-1);
+    arm([.494,22.907,0],[1.199,22.352,.336],[1.517,21.647,.536],1);
+    beam([1.664,21.786,.547],[2.338,19.398,.894],.102,edge,.02);
+    beam([1.246,21.382,.62],[1.984,21.624,.62],.057,bronze);
+    beam([-1.127,24.417,.22],[-1.127,25.431,.22],.094,bronze,.171);
+    const tip=j=>[-1.127+sin(PI*j/5)*(j%2?.263:.59),25.41+cos(PI*j/5)*(j%2?.263:.59),.22];
+    for(let j=0;j<10;j++)for(const s of both)face([[-1.127,25.41,.22+s*.131],tip(j),tip(j+1)],s>0?edge:bronze);
+    break;
+  }
   default:return;
   }
   // Small raised silhouettes in the narrative panels, modelled in local relief.
@@ -765,25 +1002,53 @@ export function adria({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
   function carving(s=1,c=bronze,l=edge,d=black){
     function head([x,y,z],tilt=0,hair=c){
       const p=(u,v,w)=>[x+s*(u*cos(tilt)-v*sin(tilt)),y+s*(v*cos(tilt)+u*sin(tilt)),z+s*w];
-      oval(x,y,z,.111*s,.147*s,.119*s,c,tilt,0,10);
-      oval(...p(0,.064,-.026),.118*s,.101*s,.119*s,hair,tilt,0,9);
-      oval(...p(0,-.07,.047),.079*s,.071*s,.068*s,c,tilt,0,7);
+      // Let the jaw narrow below the cheekbones. Rounded planes under
+      // the lids catch the fill light without extra eyes or light sources.
+      const planes=[[-.138,.036,.047,.052],[-.111,.068,.073,.038],
+        [-.052,.089,.098,.016],[-.009,.106,.112,.003],[.035,.109,.119,0],
+        [.099,.095,.102,-.017],[.147,.049,.066,-.024]];
+      grid(14,planes.length-1,(u,v)=>{
+        const [y,w,d,b]=planes[Math.round(v*(planes.length-1))];
+        return p(w*sin(tau*u),y,b+d*cos(tau*u));
+      },c);
+      oval(...p(0,.074,-.032),.116*s,.098*s,.122*s,hair,tilt,0,9);
       for(const i of both){
-        beam(p(i*.018,.023,.119),p(i*.076,.027,.088),s*.013,l,s*.008,5);
-        beam(p(i*.024,.006,.12),p(i*.066,.007,.1),s*.007,d,s*.004,5);
-        oval(...p(i*.11,-.022,.004),.019*s,.034*s,.019*s,c,tilt,0,6);
+        // Brow, hollow of the temple, eyelid, cheek and lip corners.
+        const brow=p(.049*i,.036,.117),corner=p(.073*i,.012,.091);
+        face([p(.012*i,.019,.121),brow,p(.081*i,.026,.083),corner,p(.041*i,.016,.117)],l);
+        face([p(.014*i,.005,.12),p(.043*i,.012,.115),corner,p(.047*i,-.001,.114)],d);
+        face([p(.016*i,-.009,.113),p(.046*i,-.002,.115),corner,p(.078*i,-.036,.084),p(.047*i,-.046,.107)],c);
+        face([p(0,.026,.121),p(.012*i,.023,.116),p(.021*i,-.033,.122),p(0,-.034,.153)],c);
+        face([p(0,-.034,.153),p(.021*i,-.033,.122),p(0,-.048,.124)],l);
+        face([p(0,-.064,.123),p(.016*i,-.062,.122),p(.034*i,-.071,.111),p(0,-.072,.122)],c);
+        face([p(0,-.072,.122),p(.034*i,-.071,.111),p(.017*i,-.077,.118),p(0,-.078,.121)],d);
+        face([p(0,-.078,.121),p(.024*i,-.075,.116),p(.016*i,-.087,.111),p(0,-.087,.116)],l);
+        oval(...p(i*.104,-.019,.004),.017*s,.031*s,.018*s,c,tilt,0,6);
       }
-      beam(p(0,.029,.107),p(0,-.039,.143),s*.012,c,s*.022,5);
-      beam(p(-.038,-.066,.111),p(.038,-.066,.111),s*.007,d,s*.006,5);
+      // Short neck tucked into the collar. Varying arm positions do not
+      // require a separate skeleton or a joint update every frame.
+      beam(p(0,-.088,-.009),p(0,-.241,-.028),s*.061,c,s*.083,8);
     }
     function arm(a,b,q,i,r=.082){
       beam(a,b,s*r,c,s*r*.73,8);
-      beam(b,q,s*r*.77,c,s*.038,8);
-      const dx=q[0]-b[0],dy=q[1]-b[1],dz=q[2]-b[2],k=s/Math.max(.01,Math.hypot(dx,dy,dz));
-      const p=(t,u)=>[q[0]+dx*k*t+i*s*u,q[1]+dy*k*t,q[2]+dz*k*t+s*.02];
-      beam(q,p(.084,0),.042*s,c,.039*s,7);
-      for(let j=0;j<4;j++)beam(p(.065,j*.019-.029),p(.136-.009*abs(j-1),j*.016-.025),s*.011,l,s*.008,5);
-      beam(p(.031,.027),p(.087,.053),s*.017,c,s*.011,5);
+      const f=new T.Vector3(...q).sub(new T.Vector3(...b)).normalize();
+      const side=new T.Vector3(0,0,1);
+      if(abs(f.z)>.92)side.set(0,1,0);
+      side.cross(f).normalize().multiplyScalar(i);
+      const palm=new T.Vector3().crossVectors(f,side).multiplyScalar(i);
+      const p=(t,u=0,v=0)=>q.map((x,j)=>x+s*(f.getComponent(j)*t+side.getComponent(j)*u+palm.getComponent(j)*v));
+      const mid=b.map((x,j)=>x+.31*(q[j]-x));
+      beam(b,mid,s*r*.755,c,s*r*.816,7);
+      beam(mid,q,s*r*.816,c,s*.036,7);
+      // Keep knuckles in the plane of the palm, even for outstretched arms.
+      beam(q,p(.073),.037*s,c,.043*s,7);
+      for(let j=0;j<4;j++){
+        const u=(j-1.5)*.019,end=.147-.011*abs(j-1);
+        const knuckle=p(.105,u*1.085,.006);
+        beam(p(.059,u),knuckle,s*.011,c,s*.01,5);
+        beam(knuckle,p(end,u*1.095,.018+.004*j),s*.01,l,s*.007,5);
+      }
+      beam(p(.027,.026),p(.087,.053,.026),s*.017,c,s*.011,6);
     }
     function leg(a,b,q,w=.116){
       beam(a,b,s*w,c,s*w*.77,8);
@@ -803,5 +1068,6 @@ export function adria({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
   mesh.name=work.name;
   mesh.position.set(x,g.base,z);
   mesh.castShadow=mesh.receiveShadow=true;
+  geo.addEventListener('dispose',()=>mesh.material.dispose());
   parent.add(mesh);
 }

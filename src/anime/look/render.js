@@ -53,7 +53,9 @@ const FRAG = {
     void main(){
       vec4 c = textureLod( t, v, 0. ); float m = c.a, n = O( 0., 1. ), s = O( 0., -1. ), e = O( 1., 0. ), w = O( -1., 0. );
       float hi = max( m, max( max( n, s ), max( e, w ) ) ), r = hi - min( m, min( min( n, s ), min( e, w ) ) );
-      gl_FragColor = vec4( c.rgb, 1. ); if ( r < max( .04, hi * .125 ) ) return;
+      // Recover small details on scaled frames with the four existing luma samples.
+      float detail=clamp(m-.25*(n+s+e+w),-.035,.035);
+      gl_FragColor = vec4( c.rgb + .38*detail, 1. ); if ( r < max( .04, hi * .125 ) ) return;
       float ne = O( 1., 1. ), nw = O( -1., 1. ), se = O( 1., -1. ), sw = O( -1., -1. );
       bool h = abs( nw + sw - 2. * w ) + 2. * abs( n + s - 2. * m ) + abs( ne + se - 2. * e ) >= abs( nw + ne - 2. * n ) + 2. * abs( w + e - 2. * m ) + abs( sw + se - 2. * s );
       float a = h ? s : w, b = h ? n : e, ga = abs( a - m ), gb = abs( b - m ), g = max( ga, gb ) * .25, edge = .5 * ( m + ( ga >= gb ? a : b ) );
@@ -227,6 +229,15 @@ export function createLook(renderer, scene, camera, { quality = 'auto', hour = 1
         air.start += (look.horizon ? 78 : 48) * look.flight;
       }
       writePack(time, air, skyNow);
+      // Integrate wind so changes of direction never drag shadows across the map.
+      PACK[44] += d * wind.x * 3;
+      PACK[45] += d * wind.z * 3;
+      const cover = Math.min(1, Math.max(0, skyNow.cloud));
+      const strength = tier === 'low' || rung || scale < .9 ? 0 :
+        .88 * cover * (1 - cover) * PACK[3] * (1 - PACK[19]) * Math.min(1, Math.max(0, PACK[17] * 4));
+      PACK[46] += (strength - PACK[46]) * Math.min(1, 2*d);
+      if (PACK[46] < .001 && !strength) PACK[46] = 0;
+      PACK[47] = (cover - .45) * .46;
       PACK[43] = look.horizon ? 1 / look.horizon : 0;
       if (look.flash > 0) for (let i = 0; i < 12; i++) if (i % 4 < 3) PACK[i] = PACK[i] * (1 + look.flash * .5) + look.flash * .10;   // lightning lifts light, shade and haze together
       if (look.mood) look.mood(PACK);                              // a great foe turns the sky (src/epic/mood.js)

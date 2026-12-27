@@ -37,6 +37,12 @@ export const SHAPES = Object.freeze({
   cape: { short: 'Shoulder cape', long: 'Long cape', hood: 'Hooded cape' },
   collar: { fur: 'Fur collar', ruffle: 'Ruffled collar', high: 'High collar' },
 });
+// Length belongs to the skirt, independently of the coat and fabric dye.
+export const HEMS = Object.freeze({short:'Short', knee:'Knee-length', midi:'Mid-calf', maxi:'Ankle-length'});
+export function wearsSkirt(lower,coat,female) {
+  if(lower)return lower==='pleats'||lower==='tiers';
+  return coat==='robe'||coat==='long'||(female&&coat!=='field');
+}
 export const PARTS = Object.freeze(Object.keys(SHAPES));
 export const PART_NAME = Object.freeze({ cut: 'Hairstyle', coat: 'Coat', sleeve: 'Sleeves', lower: 'Trousers or skirt', legwear: 'Legwear', boot: 'Boots', cape: 'Cape', collar: 'Collar' });
 /** Which colour a shape takes. A hero without that colour field gets it with the shape. */
@@ -87,6 +93,7 @@ export function cleanLook(hero, raw) {
   const out = {}; if (!has(FIELDS, hero) || !raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
   Object.assign(out, features(raw));
   if (raw.design !== undefined && unpack(raw.design)) return { ...out, design: raw.design };
+  if (has(HEMS,raw.hem)) out.hem=raw.hem;
   if (has(FRINGES,raw.fringe)) out.fringe=raw.fringe;
   for (const p of PARTS) if (has(SHAPES[p], raw[p])) out[p] = raw[p];
   for (const f of COLOURS) if (has(PALETTE, raw[f])) out[f] = raw[f];
@@ -95,7 +102,7 @@ export function cleanLook(hero, raw) {
   return out;
 }
 /** The same look gives the same text, whatever order it was made in. */
-export const lookKey = (l) => { let s = l && l.design ? 'design:' + l.design + ';' : ''; for (const k of [...COLOURS, ...PLACES, ...PARTS, 'skin', 'jaw', 'stature', 'build', 'chest', 'fringe', 'detail','beard', 'gender', 'frame', ...measurements]) if (l && l[k]) s += k + ':' + l[k] + ';'; return s; };
+export const lookKey = (l) => { let s = l && l.design ? 'design:' + l.design + ';' : ''; for (const k of [...COLOURS, ...PLACES, ...PARTS, 'hem', 'skin', 'jaw', 'stature', 'build', 'chest', 'fringe', 'detail','beard', 'gender', 'frame', ...measurements]) if (l && l[k]) s += k + ':' + l[k] + ';'; return s; };
 
 /** Whole looks for one tap. Fields a hero does not have are left out by cleanLook. */
 export const SETS = Object.freeze([

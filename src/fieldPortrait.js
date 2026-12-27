@@ -35,11 +35,12 @@ export function portrait(entry) {
   if (entry.image) { show(box, entry.image); return box; }
   const { id, kind } = entry;
   const look = currentLook(id);
-  const key = id + ':' + JSON.stringify(look);
+  const {form,catalog}=entry;
+  const key = JSON.stringify([kind,id,form,catalog,look]);
   if (cache.has(key)) { show(box, cache.get(key)); return box; }
   if (kind !== 'pet') box.innerHTML = fieldSketch(entry);
   if (kind === 'art') return box;
-  requests.set(box, { id, kind, key, look });
+  requests.set(box, { id, kind, key, look, form, catalog, taxon:entry.taxon });
   observe(box);
   return box;
 }
@@ -71,15 +72,43 @@ async function next() {
 function currentLook(id) {
   return id === 'pet_slime' ? G.sys.pet?.getLook() : id === 'cat_horse' ? G.sys.mount?.getLook() : null;
 }
-export async function fieldFigure(entry) {
+export async function fieldFigure(entry, signal = new AbortController().signal) {
   const { id, kind, look = currentLook(id) } = entry;
+  if (kind === 'material') return (await import('./sampleFigure.js')).sampleFigure(id);
+  if (kind === 'plant' && Number.isSafeInteger(entry.catalog)) {
+    const {hasPlantFigure,plantFigure}=await import('./plantFigure.js');
+    if(hasPlantFigure(id))return plantFigure(entry);
+    const { lifeReference,exactSpecies }=await import('./wildlife/life.js');
+    let row=entry.form==='marine'?(await (await import('./wildlife/seaCatalog.js')).seaRow(entry.catalog,signal)):(await lifeReference(entry.catalog,signal))?.[0];
+    if(!signal.aborted&&(row?.[1]!==id||row[4]!=='plant'))row=await exactSpecies(id,'Plantae',signal);
+    if(row?.[1]===id&&row[4]==='plant'&&!signal.aborted)return (await import('./wildlife/illustration.js')).illustrate(row,signal);
+  }
   if (kind === 'plant') return (await import('./plantFigure.js')).plantFigure(entry);
   if (kind === 'art') return (await import('./artFigure.js')).artFigure(entry);
+  if (/^catalog_\d+$/.test(id)) {
+    const { animalRow } = await import('./wildlife/distribution.js');
+    if (signal.aborted) return null;
+    let row = await animalRow(id,signal);
+    if(!row&&entry.taxon&&!signal.aborted){
+      const {exactSpecies}=await import('./wildlife/life.js');
+      const candidate=await exactSpecies(entry.taxon,'Animalia',signal);
+      if(candidate?.life.shape&&'catalog_'+candidate[0]===id)row=candidate;
+    }
+    if (!row || signal.aborted) return null;
+    const { illustrate } = await import('./wildlife/illustration.js');
+    return signal.aborted ? null : illustrate(row,signal);
+  }
   if (/^stray_[012]$/.test(id)) {
     const { makeFigure } = await import('./strays/figure.js');
     const model = makeFigure(Number(id.slice(-1)));
-    model.update(.016, { x:0, y:0, z:0, yaw:0, act:'sit', k:0, v:0, vy:0, s:-1, n:0, ground:true }, {floor:() => 0});
+    model.update(.016, { x:0, y:0, z:0, yaw:0, act:id==='stray_0'?'stand':'sit', k:0, v:0, vy:0, s:-1, n:0, ground:true }, {floor:() => 0});
     return { obj:model.root, free:() => model.dispose() };
+  }
+  if(id==='dolphin_cat'){
+    const [{dolphinCat},T]=await Promise.all([import('./berkeley/dives/craft.js'),import('three')]);
+    const {body:obj}=dolphinCat(T);
+    obj.rotation.y=Math.PI;
+    return {obj,free(){obj.traverse(m=>{if(m.isMesh){m.geometry.dispose();m.material.dispose()}})}};
   }
   if (id === 'campus_bee') {
     const THREE = await import('three');
@@ -95,7 +124,20 @@ export async function fieldFigure(entry) {
     return { obj, free: () => obj.traverse(o => o.geometry?.dispose()) };
   }
   const def = nativeSpecies.get(id) || G.sys.real?.wildlife?.species(id)?.def;
-  if (def || id.startsWith('campus_')) {
+  // The close-up uses feather and wing detail from the catalogue. Keep the
+  // existing animated rigs for these individuals when the player is walking.
+  const taxon=id==='campus_peregrine_falcon'?'Falco peregrinus':def?.taxon;
+  if (['Danaus plexippus','Aphelocoma californica','Turdus migratorius',
+       'Junco hyemalis','Corvus brachyrhynchos','Falco peregrinus'].includes(taxon)) {
+    const butterfly=taxon==='Danaus plexippus';
+    const {illustrate}=await import('./wildlife/illustration.js');
+    if(signal.aborted)return null;
+    const row=[id,taxon,'','',butterfly?'animal':'bird',butterfly?'Insecta':'Aves','','',[],{}];
+    const figure=await illustrate(row,signal);
+    if(figure&&butterfly)figure.obj.rotation.x=-1.08;
+    return figure;
+  }
+  if (def || id.startsWith('campus_') || id === 'dog' || id === 'cat' || id === 'bird') {
     const THREE = await import('three');
     const { wildlifeModel, peregrine } = await import('./berkeley/wildlifeModels.js');
     const geo = def ? wildlifeModel(def) : id === 'campus_peregrine_falcon' ? peregrine() :
@@ -103,7 +145,7 @@ export async function fieldFigure(entry) {
     if (!geo) return null;
     const paint = new THREE.MeshStandardMaterial({ vertexColors:true });
     const obj = new THREE.Mesh(geo, paint);
-    obj.scale.setScalar(4);
+    obj.scale.setScalar(def?.size??1);
     return { obj, free() { geo.dispose(); paint.dispose(); } };
   }
   const { KIND } = await import('./wildlife/kinds.js');
@@ -121,8 +163,9 @@ export async function fieldFigure(entry) {
     model = buildSlime(look);
   } else {
     const { buildMount, mountLook, companion } = await import('./mount/companion.js');
-    if (id !== 'cat_horse' && id !== 'winged_buffalo' && !companion(id)) return null;
+    if (id !== 'cat_horse' && id !== 'winged_buffalo' && id !== 'galactic_bear' && !companion(id)) return null;
     model = buildMount(mountLook(look, id));
+    if (model.ready) await model.ready;
   }
   if (model.shadow) model.shadow.visible = false;
   return { obj:model.root, free: () => model.dispose() };

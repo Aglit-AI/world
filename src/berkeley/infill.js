@@ -98,7 +98,7 @@ export function infill({cells,places,names,at,owns,campus,x0,z0,span,clearings,r
       if(!fits)continue;
       for(const k of pixels)occupied[k]=255;
       const height=fixed?4.2:kind==='hotel'?14:large?10.6:kind==='cafe'?4.4:7.6;
-      at(u,v).houses.push({x:u,z:v,kind:fixed?null:kind,style,name,rim:[ring],size:w*d,height,pitched:height<10,inferred:true});
+      at(u,v).houses.push({x:u,z:v,kind:fixed?null:kind,style,name,listing:p.listing,rim:[ring],size:w*d,height,pitched:height<10,inferred:true});
       clearings.push({paths:[ring],shade:'#000',width:2});
       count++;break;
     }

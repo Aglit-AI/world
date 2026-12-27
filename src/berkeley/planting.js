@@ -1,3 +1,4 @@
+import {mappedName} from './plantIdentity.js';
 import {mappedPalm} from './palms.js';
 
 // Append to the existing [bbox] attribute request. Limit points separately
@@ -19,7 +20,8 @@ function specimen(kind,t,hedge=false){
   const m=String(t.height??'').trim().match(/^(\d+(?:[.,]\d+)?)\s*(m|ft|feet|'|′)?$/i);
   const h=m&&Number(m[1].replace(',','.'))*(m[2]&&!/^m$/i.test(m[2])?.3048:1);
   const height=h>=.2&&h<=(kind==='shrub'?12:120)?h:undefined;
-  return hedge||height?{kind,height,hedge}:kind;
+  const label=mappedName(t);
+  return hedge||height||label?{kind,height,hedge,label}:kind;
 }
 const species=value=>value?.kind??value;
 
@@ -95,7 +97,7 @@ export function plantingIndex(){
       const old=cells.get(k);
       if(old?.length===rows.length&&rows.every(([u,v,,plant],i)=>{
         const [a,b,,prior]=old[i];
-        return a===u&&b===v&&species(prior)===species(plant)&&prior?.height===plant?.height&&prior?.hedge===plant?.hedge;
+        return a===u&&b===v&&species(prior)===species(plant)&&prior?.height===plant?.height&&prior?.hedge===plant?.hedge&&prior?.label===plant?.label;
       }))next.set(k,old);
     }
     cells=next;
@@ -114,11 +116,12 @@ export function mergePlanting(base,rows){
       (a-x)**2+(b-z)**2<1);
     if(i<0)out.push(row);
     else{
+      if(out[i][3]?.spread)continue;
       const prior=species(out[i][3]);
       const keep=prior&&(kind==='tree_round_a'||kind==='needleleaf'&&prior==='pine_b'||
         kind==='palm'&&prior!=='tree_round_a'||!['tree_round_a','needleleaf','palm'].includes(prior));
       if(!keep)out[i]=row;
-      else if(plant.height||plant.hedge)out[i]=[x,z,'mapped',{...plant,kind:prior}];
+      else if(plant.height||plant.hedge||plant.label)out[i]=[x,z,'mapped',{...plant,kind:prior,label:plant.label||out[i][3]?.label}];
     }
   }
   return out;

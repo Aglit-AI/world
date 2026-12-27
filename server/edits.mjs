@@ -1,6 +1,6 @@
 // Secret channels keep permissions with the channel, never with a display name
 // or seat number. A seat grant expires on leave and survives a reconnect.
-import { createHash } from 'node:crypto';
+import { channelIdentity, retireEditor } from './village-store.mjs';
 import { buildOpen } from './build.mjs';
 
 const privateWorld = room => room.world && typeof room.channel === 'string';
@@ -8,7 +8,7 @@ const rules = new WeakMap();
 function identity(room, p) {
   const link = p.link;
   const key = link?.account ? 'account:' + link.account : link?.device ? 'browser:' + link.device : null;
-  return key && createHash('sha256').update(room.scope + ':' + key).digest('hex');
+  return key && channelIdentity(room.scope, key);
 }
 const controls = (room,p,r) => r.owner ? identity(room,p) === r.owner : p === r.opener;
 const approved = (room,p,r) => r.editors.has(p) || controls(room,p,r);
@@ -43,6 +43,12 @@ export function editsWelcome(room,p) {
     rules.set(room,r);
   }
   publish(room,r);
+}
+
+/** Keep the active room in sync with its stored permissions after deletion. */
+export function retireChannelOwner(room, player) {
+  const r = rules.get(room);
+  if (r && retireEditor(room.scope, r, player)) r.opener = null;
 }
 
 function change(link,p,room,m,now) {

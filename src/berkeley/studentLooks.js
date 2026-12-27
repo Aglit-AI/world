@@ -11,6 +11,7 @@ export function dressStudent(id,name,role,m,index,look){
   const performance=band.has(role),active=role==='run'||role==='disc'||role==='balance'||role==='volleyball'||role==='spikeball';
   const style=m.hair.style,top=m.outfit.top;
   m.campus=true;
+  if(m.extras.includes('kippah'))m.pattern={...m.pattern,hat:'kippah'};
   const base=look.base||(oneOf('Nia Zuri Asha Joss Lani Miko',name)?'F':
     oneOf('Rumi Poppy Faye Pia Fern Cleo Tess',name)?'G':
     oneOf('Remy Selma Lou',name)?'S':'M');
@@ -26,7 +27,16 @@ export function dressStudent(id,name,role,m,index,look){
   const low=performance?'#132743':['#24324a','#303454','#372b45','#1e424b'][index%4];
   Object.assign(m.outfit,{gloves:m.skin,trim,bottom:low,boots:active?'#faf3e4':performance?'#1e2332':'#483345',
     accent:performance?'#fff4dd':active?'#ffc458':'#f9e9d4'});
-  const skirt=role==='fishing'||(role==='walk'&&base!=='M');
+  // Keep the outfit independent of roster order, frame rate and level of detail.
+  // Sports, bikes and band uniforms keep their trousers.
+  let seed=0;
+  for(const c of id)seed=(Math.imul(seed,31)+c.charCodeAt(0))>>>0;
+  const casual=['walk','study','meet'].includes(role)&&!look.bike&&!look.deck;
+  const lower=role==='fishing'?'pleats':casual&&(base==='F'||base==='G')
+    ? ['wide','pleats','tapered','tiers','pleats','wide','tapered','pleats'][seed%8]
+    : casual&&seed%3===0?'wide':'tapered';
+  const skirt=lower==='pleats'||lower==='tiers';
+  m.pattern={lower,...(skirt?{hem:role==='fishing'?'knee':['short','knee','midi','maxi'][(seed>>>5)%4]}:{}),...m.pattern};
   const jacket=role==='study'||role==='dance'||role==='walk'||role==='meet';
   const spec={
     base,head:base==='M'?1.06:1.08,hair,

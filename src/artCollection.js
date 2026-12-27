@@ -46,6 +46,7 @@ function rememberLabel(key, work) {
   });
   // A few regional sculptures use the original viewing pose to orient their
   // geometry. Keep only the small builder inputs for revisiting the work.
+  if (work.gallery) Object.assign(row,{gallery:work.gallery,exhibit:work.id});
   if (work.model) Object.assign(row,{model:work.model,pose:work.pose,material:work.material,sizes:sizes(work)});
   descriptions.set(key,row);
   try { localStorage.setItem(key+'.label', JSON.stringify(row)); } catch {}
@@ -120,16 +121,23 @@ export function recordedArt(catalog) {
     const detail = work?.detail || [work?.artist,work?.place].filter(Boolean).join(' · ') || 'Art';
     const note = typeof label.fact === 'string' ? label.fact : '';
     const destination = work && validPoint(work.view) && validPoint(work.center)
-      ? {name,view:work.view,center:work.center,pitch:Number.isFinite(work.pitch)?work.pitch:undefined} : null;
+      ? {name,view:work.view,center:work.center,gallery:work.gallery,exhibit:work.exhibit,pitch:Number.isFinite(work.pitch)?work.pitch:undefined} : null;
     entries.push({id,name,note,destination,model:work?.model,pose:work?.pose,yaw:work?.yaw,
       material:work?.material,sizes:work?.sizes?sizes(work.sizes):undefined,detail:note?'':detail==='Art'?t('menu.art','Art'):detail,kind:'art'});
   }
   return entries.sort((a,b) => a.name.localeCompare(b.name,locale));
 }
 
+export function artMapButton(button,name,show) {
+  button.type='button';
+  button.textContent=t('art.showMap','Show on map');
+  button.setAttribute('aria-label',t('art.showOnMap','Show {name} on map',{name}));
+  button.onclick=show;
+}
+
 // Only the small built-in catalog is resident. Regional rows are fetched as
 // needed and discovery flags are read only for cards about to be displayed.
-export function artCollection(host,catalog,travel){
+export function artCollection(host,catalog,showOnMap){
   const prefix=locationKey()+'.art.',size=20;
   const fold=s=>s.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
   const core=Object.entries(catalog);
@@ -216,11 +224,10 @@ export function artCollection(host,catalog,travel){
       card.querySelector('small').textContent=found?t('art.found','✓ Discovered'):t('art.hidden','Undiscovered');
       card.querySelector('h4').textContent=name;
       card.querySelector('p').textContent=found?label.fact:label.hint;
-      if(travel&&work.view&&work.center){
+      if(showOnMap&&work.view&&work.center){
         const btn=document.createElement('button');
-        btn.type='button';btn.className='btn sm';btn.style.marginTop='.5em';
-        btn.textContent=t('common.teleport','Teleport');btn.setAttribute('aria-label',t('art.teleport','Teleport to {name}',{name}));
-        btn.onclick=()=>{if(current())travel(id,work)};
+        btn.className='btn sm';btn.style.marginTop='.5em';
+        artMapButton(btn,name,()=>{if(current())showOnMap(id,work)});
         card.firstElementChild.append(btn);
       }
       cards.append(card);
@@ -271,7 +278,7 @@ export function artCollection(host,catalog,travel){
         if(!signal.aborted&&current())render(rows,more,false);
       }catch{
         if(!signal.aborted&&current()){
-          // Keep local travel available when the regional index is offline.
+          // Keep local map previews available when the regional index is offline.
           const rows=local.slice(page.first,page.first+size);
           render(rows,page.first+rows.length<local.length?0:null,true);
         }

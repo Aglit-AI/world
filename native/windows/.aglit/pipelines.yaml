@@ -1,0 +1,12 @@
+version: 1
+name: World Windows
+watch:
+  - /desktop/windows
+  - /native/windows
+  - /mobile/ios/Aglitica/Assets.xcassets/AppIcon.appiconset/icon-1024.png
+stages:
+  - id: package
+    name: Package World for Microsoft Store
+    manualApproval: true
+    workingDirectory: .
+    command: powershell.exe -NoProfile -ExecutionPolicy Bypass -File native/windows/build.ps1

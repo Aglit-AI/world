@@ -1,4 +1,5 @@
 > **DECISIONS THAT OVERRIDE OLDER TEXT AND BRIEFS (2026-12-22)**
+> * **Continuous movement (2026-12-27)** Only explicit, player-confirmed travel in Maps may teleport the player. All other interactions must preserve continuous movement, including interiors, exits, elevators, mounts, journal, parties, artwork and streamed updates. Never snap, skip floors, or mask a relocation with a fade. Other destination links may focus Maps for review. Verify both directions through each connected route.
 > * The user asked for the VRM anime heroes in this game. Keep `src/anime/`, `assets/anime/` and the import-map entries for
 >   `three/addons/` and `@pixiv/three-vrm`. Any "all art procedural" or "no addons" rule no longer applies to them.
 >   Only one copy of three may load; a failed VRM load falls back to the code-built figure; the heroes must be visibly

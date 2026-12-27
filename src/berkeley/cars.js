@@ -16,7 +16,7 @@ const styles=[
 ];
 const paint=['#ed6957','#67cbb3','#f7ece0','#6199e2','#276e80','#dab3ea','#43516f','#eeac6c','#cfd8e2'].map(v=>new T.Color(v));
 const taxi=new T.Color('#ffbd39'),bronze=new T.Color('#d9a759');
-const limit=compactGraphics?7:14,radius=compactGraphics?108:148;
+const limit=compactGraphics?7:14,radius=compactGraphics?108:148,retention=radius+(compactGraphics?42:68);
 
 function model(type){
   const [l,w,h,roof,rear,front,rake]=styles[type];
@@ -160,7 +160,7 @@ function lanes(blocks,x,z,quiet){
     group.push(link);entries.push(link);length+=len;
   }
   for(const block of blocks.values())for(const part of block.parts)for(const s of part.roads){
-    if(!s.road?.drivable||s[4]<7||(s[0]-x)**2+(s[1]-z)**2>(radius+60)**2)continue;
+    if(!s.road?.drivable||s[4]<7||(s[0]-x)**2+(s[1]-z)**2>(retention+60)**2)continue;
     const len=Math.hypot(s[2],s[3]);
     if(!s.road.reverse)add(s,1,len);
     if(!s.road.oneway||s.road.reverse)add(s,-1,len);
@@ -221,6 +221,16 @@ function sample(path,d,out){
   out.set(a.x+u*(b.x-a.x),a.y+u*(b.y-a.y),a.z+u*(b.z-a.z));
 }
 
+// Bake a single paint colour for the player's hatchback. No traffic simulation.
+export function playerCar(){
+  const geo=model(0),{coat,color}=geo.attributes,tint=paint[0];
+  for(let i=0;i<coat.count;i++)if(coat.getX(i))
+    color.setXYZ(i,color.getX(i)*tint.r,color.getY(i)*tint.g,color.getZ(i)*tint.b);
+  geo.deleteAttribute('coat');
+  geo.deleteAttribute('livery');
+  return new T.Mesh(geo,new T.MeshToonMaterial({vertexColors:true,side:T.DoubleSide}));
+}
+
 export function cars(scene,ground){
   const lights=signals(scene,ground);
   const batches=new Map(),moving=[],pose=new T.Object3D(),a=new T.Vector3(),b=new T.Vector3();
@@ -265,7 +275,7 @@ export function cars(scene,ground){
     clock+=dt;
     if(clock>=check&&(generation!==version||(cx-x)**2+(cz-z)**2>26**2)){
       network=lanes(blocks,x,z,quiet);
-      lights.rebuild(blocks,x,z,radius+60);
+      lights.rebuild(blocks,x,z,retention+60);
       check=clock+.62;version=generation;cx=x;cz=z;
     }
     if(!network)return;
@@ -293,7 +303,13 @@ export function cars(scene,ground){
       if(room<Infinity)pace=Math.min(pace,Math.max(0,Math.sqrt(8*room+16*dt*dt)-4*dt));
       car.pace+=Math.max(-7*dt,Math.min(2.4*dt,pace-car.pace));
       if(dt*car.pace>room)car.pace=room/dt;
-      car.age+=dt;car.at+=dt*car.pace;
+      // A streamed road can end while its next section is loading. Brake
+      // and wait at the endpoint instead of deleting traffic beside a player.
+      const end=path.at(-1).at-car.at;
+      if(car.stop===network.id&&end<22){
+        car.pace=Math.min(car.pace,Math.sqrt(8*Math.max(0,end-1.5)));
+      }
+      car.age+=dt;car.at+=Math.min(dt*car.pace,Math.max(0,end-1.5));
       while(path.length>2&&path[1].at<car.at-2)path.shift();
       extend(car,network,ground);
       const left=path.at(-1).at-car.at;
@@ -302,8 +318,10 @@ export function cars(scene,ground){
       car.prevX=car.x;car.prevZ=car.z;
       car.x=pose.position.x;car.y=pose.position.y;car.z=pose.position.z;
       const d=Math.hypot(car.x-x,car.z-z);
-      car.fade=Math.min(1,car.age/1.3,(radius-d)/19,(left-1.3)/13);
-      if(left<=1.3||d>=radius){car.gone=true;moving.splice(i,1);continue}
+      car.wait=left<1.6?(car.wait||0)+dt:0;
+      const retire=car.rider||d<38?1:Math.max(0,(12-car.wait)/2);
+      car.fade=Math.min(1,car.age/1.3,(retention-d)/27,retire);
+      if(!car.rider&&(retire<=0||d>=retention)){car.gone=true;moving.splice(i,1);continue}
       const dx=b.x-a.x,dz=b.z-a.z,wheelbase=Math.hypot(dx,dz)||1;
       car.ux=dx/wheelbase;car.uz=dz/wheelbase;
       pose.rotation.set(-Math.atan2(b.y-a.y,wheelbase),Math.atan2(dx,dz),0,'YXZ');

@@ -1,0 +1,4 @@
+San Francisco|*|San Francisco|The city lies between the Pacific Ocean and San Francisco Bay.|La ciudad se sitúa entre el océano Pacífico y la bahía de San Francisco.|https://www.britannica.com/place/San-Francisco-California
+San Francisco|Mission District|La Misión|Balmy Alley’s murals tell stories of Latino life in San Francisco.|Los murales de Balmy Alley cuentan historias de la comunidad latina de San Francisco.|https://www.sftravel.com/neighborhoods/mission-district
+San Francisco|Dogpatch|Dogpatch|Former warehouses now house the galleries of Minnesota Street Project.|Antiguos almacenes albergan las galerías de Minnesota Street Project.|https://minnesotastreetproject.com/about
+San Francisco|Mission Bay|Mission Bay|Chase Center and a UCSF campus lie just south of Mission Creek.|El Chase Center y un campus de la UCSF están al sur de Mission Creek.|https://sfocii.org/mission-bay

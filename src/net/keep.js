@@ -16,7 +16,7 @@ let meta = readMeta(), server = null, busy = false, timer = 0, misses = 0, note 
 
 const ls = {
   get: (k) => { try { return window.localStorage.getItem(k); } catch { return null; } },
-  set: (k, v) => { try { window.localStorage.setItem(k, v); return true; } catch { return false; } },
+  set: (k, v) => { if (G.accountDeleted) return false; try { window.localStorage.setItem(k, v); return true; } catch { return false; } },
   del: (k) => { try { window.localStorage.removeItem(k); } catch { /* blocked */ } },
 };
 function readMeta() {
@@ -43,12 +43,14 @@ function local() {
 
 /** One request with a time limit. Answers { status, ...reply }; status 0 when the server did not answer. */
 async function call(method, at, data) {
+  if (G.accountDeleted) return { status: 0 };
   const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), WAIT);
   try {
     const headers = { 'X-Journey-Owner': account.state === 'in' ? account.who : 'guest' };
     if (data !== undefined) headers['Content-Type'] = 'application/json';
     const r = await fetch(at, { method, signal: ctl.signal, credentials: 'same-origin', cache: 'no-store', headers, body: data === undefined ? undefined : JSON.stringify(data) });
     const j = /json/.test(r.headers.get('content-type') || '') ? await r.json().catch(() => ({})) : {};
+    if (G.accountDeleted) return { status: 0 };
     return { ...(j && typeof j === 'object' ? j : {}), status: r.status };
   } catch { return { status: 0 }; } finally { clearTimeout(t); }
 }

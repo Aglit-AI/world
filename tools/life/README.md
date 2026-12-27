@@ -1,0 +1,15 @@
+# World catalogue and nearby populations
+
+The reference uses [Bánki et al., Catalogue of Life 2026 Base](https://doi.org/10.48580/dgzzv), edition 317052, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The client uses accepted names and classification, plus selected English and Spanish names. The authoring database retains source distributions, including broad labels and records below species rank. Coarse or ambiguous distributions never place an animal or locate a plant on their own.
+
+World compiles at most 1,200 names into each gzip-compressed JSON page. The lexical index and a single matching page support scientific prefix lookup. A shape key selects an existing procedural family or class. It indicates a possible illustration. It does not establish measured size, life status, a local population or an independently reviewed model. Plant growth forms come from the existing inventory, a unanimous genus rule or selected family defaults. [North Carolina Extension](https://plants.ces.ncsu.edu/plants/magnolia-grandiflora/) identifies southern magnolia as an evergreen tree.
+
+The ground population uses the same cells and survey radii as Possible Locations. The new GBIF sample uses CC0 present human observations for 2016–2025 in one-degree destination cells with reported uncertainty up to 10 km and no flagged spatial issue. For plants retain at least five reports from annual facets of up to 1,000 names. For animals retain four reports across at least two quarters or twelve in one from the prior four seasonal facets. Exclude ambiguous names and records without a suitable shape. Evidence does not imply native status. Use the [GBIF occurrence API](https://techdocs.gbif.org/en/openapi/v1/occurrence) for updated snapshots. The world and survey data retain the original iNaturalist, Kew, OBIS and GeoNames credits. The adjacent historical atlas credits its marine datasets separately.
+
+For a fresh private schema 4 database, run import_regions.py alongside a working copy named db.sqlite and the matching Catalogue of Life archive at ../atlas/col.zip. This adds the classification and source distribution tables. To regenerate the added web files in an empty output folder, use Python 3.9 or newer on a machine with the private database, the existing release pages and these inputs.
+
+```sh
+python3 world_life.py db.sqlite observed.json /path/to/assets/species pages
+```
+
+The compiler reads the original area index, grid, animal habitats and fish reference. Run it in a private working folder because it also writes audit files. For a later evidence refresh, collect_plants.py writes plant facets to flora. identify.py also reads the prior four quarterly animal facets under ../atlas/facets. Regroup and review changed IDs before replacing the evidence snapshot. Keep the private SQLite database, source archives and raw observation data out of the public files. Files with a .bin suffix here contain gzip bytes. Preserve their bytes through the CDN. The species reader handles decompression.

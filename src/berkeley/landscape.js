@@ -2,6 +2,7 @@ import {esplanadeWalk} from './esplanadeWalk.js';
 import {physicsAccess,physicsGrounds} from './physicsGrounds.js';
 import {sodaAccess,sodaGrounds} from './sodaGrounds.js';
 import {maskCorySteps,onCorySteps} from './corySteps.js';
+import {durantGarden} from './durantGarden.js';
 import {campusTrees,plantingMasks} from './campusTrees.js';
 import {groundChunks} from './groundChunks.js';
 import {factoryGround} from './gladeSite.js';
@@ -9,7 +10,7 @@ import {memorialPool} from './memorialPool.js';
 import {previewPool,mountPoolSeats} from './poolPreview.js';
 import {poolSeats} from './poolSeats.js';
 import {unionX,unionZ,unionYaw} from './sproulFootprints.js';
-import {channel,streams} from './creeks.js';
+import {channel,streams,creekSection,insideCreekSurvey} from './creeks.js';
 import * as T from 'three';
 import { bakeGround, bakeGroundAsync, grassField, terrainMat } from '../anime/look/cohesion.js';
 import { busyFrames } from '../quality/index.js';
@@ -234,7 +235,7 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream){
   const creeks=[],surface=new Uint8Array(W*H);
   const colors=['','#71967d','#397b80','#d1bea6','#928e96','#606c7e','#4f5b70','#bc846a','#d6cdbf'];
   for(const [width,raw] of data.paths){
-    const path=width?raw:channel(raw,3.7,q=>creeks.push(q));
+    const path=width?raw:channel(raw,3.7,q=>creekSection(q,true,p=>creeks.push(p)));
     for(let k=1;k<path.length;k++){
       const [x,z]=path[k-1],[a,b]=path[k],dx=a-x,dz=b-z,len=dx*dx+dz*dz;
       if(!len||len>370*370)continue;
@@ -249,7 +250,7 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream){
         if(width>=5&&depth>=-(width>=7?1.22:.45)){
           const type=depth<-.25?3:depth<.28?4:width>=9?6:5;
           surface[k]=Math.max(surface[k],type);
-        }else if(!width&&depth>-.8)surface[k]=Math.max(surface[k],depth>0?2:1);
+        }else if(!width&&depth>-.8&&insideCreekSurvey(i/2-510,j/2-445))surface[k]=Math.max(surface[k],depth>0?2:1);
       }
     }
   }
@@ -309,6 +310,8 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream){
   const soil=(x,z,pad=0)=>{
     // Mining Circle basin and its coping, Alameda County 2021 returns.
     if((x-75.01)**2+(z+180.55)**2<(9.15+pad)**2)return false;
+    // Class of 1877 sundial in esplanade.js. Cover the rotated slab and rounded ends.
+    if((x-8.48861)**2+(z-28.05246)**2<(1.08+pad)**2)return false;
     const i=Math.round((x+510)*2),j=Math.round((z+445)*2);
     if(i<0||i>=W||j<0||j>=H)return true;
     const k=j*W+i;
@@ -320,6 +323,7 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream){
   const esplanade=esplanadeWalk(city,heightAt,lanes,surface,colors,W);
   plantingMasks.set(data.treeFits,soil);
   const occluders=campusTrees(data,kit,rand,heightAt,inside,soil);
+  durantGarden(city,data,kit,heightAt,soil,occluders);
   sodaGrounds(data,kit,heightAt,soil,occluders,{surface,colors,W});
   if(physics)city.userData.physicsGrounds=physicsGrounds(data,kit,heightAt,soil,occluders);
   // The Memorial Pool walk, its approaches and the Glade paths share the
@@ -421,7 +425,7 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream){
     const a=Math.round(x/20)*20-50,b=Math.round(z/20)*20-50;
     const {roads,outer}=stream();
     const outside=a< -510||b< -445||a+100>340||b+100>355;
-    const rev=outside?roads.generation+roads.coverVersion+outer.revision:0;
+    const rev=outside?roads.generation+roads.coverVersion+outer.revision+(roads.artGeneration||0):0;
     const moved=a!==lastX||b!==lastZ;
     const regrade=moved||lastHeight!==outer.revision;
     const now=performance.now();
@@ -464,6 +468,23 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream){
       }
     }
     if(outside){
+      // Keep blades out of plinths, including tall monuments with reliefs
+      // near ground level. Only use the mounted anchors in this mask pass.
+      // Cap the cutout so a large landmark cannot erase a whole lawn.
+      ctx.fillStyle=ctx.strokeStyle='#000';
+      for(const {work,x,z,radius} of roads.artPoints?.()??[]){
+        if(!work?.pose||!(radius>0)||x<a-6||x>a+106||z<b-6||z>b+106)continue;
+        ctx.beginPath();ctx.arc(x,z,Math.min(radius,4)+.55,0,Math.PI*2);ctx.fill();
+        // For low eye lines clear the near foreground too. A camera
+        // looking over the grass at a tower needs only the base cleared.
+        if(radius>2.5||!((work.height??work.estimatedHeight)<=3.6))continue;
+        const [dx,eye,dz]=work.pose[0];
+        const length=Math.hypot(dx,dz);
+        if(eye>2.1||length>7.5||length<.01)continue;
+        const reach=Math.min(1,4.5/length);
+        ctx.beginPath();ctx.moveTo(x,z);ctx.lineTo(x+dx*reach,z+dz*reach);
+        ctx.lineWidth=Math.min(3,radius*1.5+.8);ctx.stroke();
+      }
       roads.draw((points,width,rail,plaza)=>{
         if(plaza){
           ctx.beginPath();

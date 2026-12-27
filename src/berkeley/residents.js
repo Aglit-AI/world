@@ -1,7 +1,7 @@
 // Only the regular market extras take street posts. Their usual
 // animation budget, dialogue, hit reactions and near/far limits still apply.
 import {C,G,hashStr} from '../core.js';
-import {t} from '../i18n.js';
+import {visitorVoice} from './monumentTalk.js';
 import {NPCS,DIALOGUES} from '../data.js';
 import {disposeTree} from '../toon.js';
 import {dressStudent} from './studentLooks.js';
@@ -33,7 +33,9 @@ function artWalk(post,origin,ground){
   const rest=5+seed%5,duration=2.1;
   const talking=()=>G.dialogue.active&&G.dialogue.npcId===post.npc.id;
   return {
-    pedestrian:true,artVisitor:true,
+    // Visitors stop for conversation. Running up to them shouldn't
+    // trigger the two-person street tumble or throw either off the path.
+    artVisitor:true,voice:post.voice,
     move(n){
       if(n.down)return;
       const dx=G.player.pos.x-n.x,dz=G.player.pos.z-n.z;
@@ -88,23 +90,42 @@ function retireVisitor(id,def){
   }
 }
 
-function visitorRemark(site,id){
-  const lines={
-    'nile-sphinx':'There’s a stone between the paws. I thought it was a shadow until I saw the curve at the top.',
-    'concourse-pin':'I keep following the needle with my eyes. Imagine trying to fasten that thing.',
-    'sf-crows':'Which one do you think started it?',
-    'berkeley-campanile':'I keep looking up to see which bell is ringing. You can feel the low ones through the soles of your shoes.',
-    'berkeley-rondo-ii':'See the little gap below the rings? I’ve been trying to find what holds them up.',
-    'ny-liberty':'Look at her feet if you can. I always missed the broken chain when I looked straight up at the torch.',
-    'chicago-cloud-gate':'Walk around the edge with me. The skyline bends in a different place with every step.',
-    'van-456':'For once I think the sparrows are watching us.'
+// Visitors at one work can cross a neighbouring inspection or stand on
+// its landing. Reserve the actual sightlines of mounted works together.
+// Build on a placement refresh only. Walking and rendering do no lookups.
+function viewingLanes(points,x,z){
+  if(!points.length)return ()=>false;
+  // Only 26 cells span the local window, so a stride of 64 separates columns.
+  const cells=new Map(),tile=n=>Math.floor(n/12);
+  function reserve(a,b,c,d,start,end){
+    const dx=c-a,dz=d-b,sq=dx*dx+dz*dz;
+    const guard={a,b,dx,dz,inv:sq?1/sq:0,start,growth:end-start};
+    const pad=Math.max(start,end);
+    for(let i=tile(Math.max(x-150,Math.min(a,c)-pad));i<=tile(Math.min(x+150,Math.max(a,c)+pad));i++)
+      for(let j=tile(Math.max(z-150,Math.min(b,d)-pad));j<=tile(Math.min(z+150,Math.max(b,d)+pad));j++){
+        const key=i*64+j;
+        if(!cells.has(key))cells.set(key,[]);
+        cells.get(key).push(guard);
+      }
+  }
+  for(const q of points){
+    const span=(q.span||1)+.72;
+    // Give the following camera room behind the player, too.
+    reserve(q.u+q.nx*4,q.v+q.nz*4,q.x,q.z,1.55,span);
+    reserve(q.u,q.v,q.u,q.v,2.65,2.65);
+    if(Number.isFinite(q.eyeX))reserve(q.eyeX,q.eyeZ,q.aimX,q.aimZ,1.12,span);
+  }
+  return (a,b)=>{
+    const entries=cells.get(tile(a)*64+tile(b));
+    if(!entries)return false;
+    for(const q of entries){
+      const u=a-q.a,v=b-q.b;
+      const t=Math.min(1,Math.max(0,(u*q.dx+v*q.dz)*q.inv));
+      const dx=u-q.dx*t,dz=v-q.dz*t,r=q.start+t*q.growth;
+      if(dx*dx+dz*dz<r*r)return true;
+    }
+    return false;
   };
-  const alternatives=['Come stand over here for a second. I like this angle best.',
-    'I came to make a quick sketch. I’ve already filled three pages.',
-    'My friend and I always meet here. We can never agree on which side is the front.',
-    'I walked past this so many times before I stopped to take a proper look.'];
-  const n=hashStr(site.id+id)%alternatives.length;
-  return t("art.visitor."+(lines[site.id]?site.id:n),lines[site.id]||alternatives[n]);
 }
 
 export function residents(frame,roads,ground,origin,blocked,locals){
@@ -134,9 +155,10 @@ export function residents(frame,roads,ground,origin,blocked,locals){
   }
   function talk({npc,site,x,z}){
     if(site.art){
-      const line=visitorRemark(site,npc.id);
-      DIALOGUES.real_resident={lines:[[npc.id,line]]};
-      return G.sys.quests.startDialogue('real_resident',npc.id);
+      const line=locals.fact(npc);
+      if(!line)return false;
+      DIALOGUES.real_nearby={lines:[[npc.id,line]]};
+      return G.sys.quests.startDialogue('real_nearby',npc.id);
     }
     // Directions only name places in the loaded map. No requests or
     // generated claims about the real people living in this neighbourhood.
@@ -157,13 +179,13 @@ export function residents(frame,roads,ground,origin,blocked,locals){
     DIALOGUES[id]={lines:[[npc.id,line]]};
     return G.sys.quests.startDialogue(id,npc.id);
   }
-  function place(post,npc){
+  function place(post,npc,inView){
     const {site,seed}=post;
     const side=seed&1?1:-1;
     const step=Math.min(2.5,.31*site.width);
     for(const depth of [2.25,1.6,3.4])for(const along of [side*step,-side*step]){
       const x=site.x+site.nx*depth+site.nz*along,z=site.z+site.nz*depth-site.nx*along;
-      if(!roads.clearSite(x,z)||blocked(x,z))continue;
+      if(inView(x,z)||!roads.clearSite(x,z)||blocked(x,z))continue;
       const wx=x+origin.x,wz=z+origin.z,y=ground(x,z)+origin.y;
       if(G.sys.climb.solids.resolve(wx,wz,.52,y+.28,scratch).hit)continue;
       if(G.npcs.some(other=>other!==npc&&other.visible&&Math.hypot(other.x-wx,other.z-wz)<6))continue;
@@ -202,9 +224,9 @@ export function residents(frame,roads,ground,origin,blocked,locals){
     post.npc=person;
     const routine=artWalk(post,origin,ground);
     post.guest=NPCS[id]={id,name,title,x:wx,z:wz,yaw,model,routine,services:[],talk:[{when:null,dialogue:id}]};
-    DIALOGUES[id]={lines:[[id,visitorRemark(post.site,id)]]};
+    DIALOGUES[id]={lines:[[id,post.voice.greeting]]};
   }
-  function admire(points,x,z,available,used,capacity){
+  function admire(points,x,z,available,used,capacity,inView){
     const limitHere=compactGraphics?2:4;
     let count=0;
     for(const q of occupied.values())if(q.site.art)count++;
@@ -212,6 +234,7 @@ export function residents(frame,roads,ground,origin,blocked,locals){
     const sites=points.filter(q=>Math.hypot(x-q.u,z-q.v)<90)
       .sort((a,b)=>Math.hypot(x-a.u,z-a.v)-Math.hypot(x-b.u,z-b.v));
     function clear(a,b){
+      if(inView(a,b))return false;
       const h=ground(a,b);
       return Number.isFinite(h)&&roads.clearSite(a,b,.46)&&!blocked(a,b)&&
         !G.sys.climb.solids.resolve(origin.x+a,origin.z+b,.48,origin.y+h+.25,scratch).hit;
@@ -236,9 +259,10 @@ export function residents(frame,roads,ground,origin,blocked,locals){
           if(Math.hypot(x-a,z-b)<2.3||!clear(a,b))continue;
           const wx=a+origin.x,wz=b+origin.z;
           if(G.npcs.some(n=>n!==npc&&n.visible&&Math.hypot(n.x-wx,n.z-wz)<2.9))continue;
-          const walk=[.52,1.05,1.57,2.1].every(t=>clear(a+tx*t,b+tz*t));
+          const walk=[.525,1.05,1.575,2.1].every(t=>clear(a+tx*t,b+tz*t));
           const yaw=Math.atan2(site.x-a,site.z-b);
           const post={site,key,seed,npc,x:a,z:b,du:walk?tx*2.1:0,dv:walk?tz*2.1:0};
+          post.voice=visitorVoice(site,side,npc?.id||guest.person.id);
           if(guest)hostGuest(post,guest,wx,wz,yaw);
           else{
             post.saved={x:npc.x,y:npc.y,z:npc.z,yaw:npc.yaw,def:npc.def,use:npc._it.use};
@@ -253,11 +277,13 @@ export function residents(frame,roads,ground,origin,blocked,locals){
   }
   function follow(x,z,visitorSites){
     const now=performance.now();
-    if(G.mode!=='play'||now<next)return;
+    if(G.mode!=='play')return;
+    if(now<next)return;
     next=now+500;
     if(generation===roads.generation&&castSize===G.npcs.length&&Math.hypot(x-lastX,z-lastZ)<14)return;
     generation=roads.generation;castSize=G.npcs.length;lastX=x;lastZ=z;
     const art=visitorSites?.()||[];
+    const inView=viewingLanes(art,x,z);
     if(!frame.home||art.length){
       if(visitors===undefined){
         visitors=[];
@@ -269,7 +295,10 @@ export function residents(frame,roads,ground,origin,blocked,locals){
     for(const post of occupied.values()){
       // Enter before the ordinary 90 m visibility band, retire well after
       // its 100 m cutoff. Never reassign an actor just because a tile loaded.
-      if(Math.hypot(x-post.x,z-post.z)>138||
+      // A later tile may add a view across a previously clear walk.
+      const crosses=post.site.art&&(inView(post.x,post.z)||
+        ((post.du||post.dv)&&[.25,.5,.75,1].some(t=>inView(post.x+t*post.du,post.z+t*post.dv))));
+      if(crosses||Math.hypot(x-post.x,z-post.z)>138||
         (post.site.art&&!art.some(q=>q.id===post.site.id&&q.group===post.site.group))){release(post);continue}
       used.add(post.npc.id);
       if(post.guest)continue;
@@ -295,7 +324,7 @@ export function residents(frame,roads,ground,origin,blocked,locals){
       else options.push(post);
     });
     const available=new Map(G.npcs.map(n=>[n.id,n]));
-    admire(art,x,z,available,used,availablePosts);
+    admire(art,x,z,available,used,availablePosts,inView);
     const distance=p=>(x-p.site.x)**2+(z-p.site.z)**2;
     const options=[...cells.values()];
     for(const cell of options)cell.sort((a,b)=>b.score-a.score);
@@ -306,7 +335,7 @@ export function residents(frame,roads,ground,origin,blocked,locals){
       const id=roster[hashStr(cell[0].key)%roster.length];
       const npc=available.get(id);
       if(!npc?.visible||npc.def.name!==MARKET_NAMES[id]||!npc._it||npc.down||used.has(id))continue;
-      for(let i=0;i<Math.min(cell.length,3);i++)if(place(cell[i],npc)){used.add(id);break}
+      for(let i=0;i<Math.min(cell.length,3);i++)if(place(cell[i],npc,inView)){used.add(id);break}
     }
   }
   function reset(){

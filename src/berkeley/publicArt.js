@@ -1,12 +1,14 @@
+import {handmade} from './handmade.js';
 import {localize} from '../i18n.js';
 import {credit,artTerms} from './artCredits.js';
 import {gianniniWorks} from './gianniniArt.js';
 import {anthonyWorks} from './anthonyArt.js';
 import {wallDistance} from './mutianyuPath.js';
 import {outdoorArt,attachedStops} from './outdoorArt.js';
-import {artRecorded, collectArt} from '../artCollection.js';
+import {collectArt} from '../artCollection.js';
 import {photographArt} from './artThumbnail.js';
 import {G} from '../core.js';
+import {benchPrompt} from '../benches.js';
 import {DIALOGUES} from '../data.js';
 
 // One record per work or series. Positions come from the mounted art,
@@ -15,7 +17,7 @@ import {DIALOGUES} from '../data.js';
 const campusArt=new Map();
 let campusRevision=0;
 export function registerCampusArt(group,id,points){
-  campusArt.set(id,points.map(([x,z,radius,viewBase])=>({id,x,z,radius,group,viewBase})));
+  campusArt.set(id,points.map(([x,z,radius,viewBase])=>({...handmade,id,x,z,radius,group,viewBase})));
   campusRevision++;
   group.addEventListener('removed',()=>{
     if(campusArt.get(id)?.[0]?.group===group){campusArt.delete(id);campusRevision++}
@@ -91,6 +93,9 @@ for(const [id,[,center,view,pitch]] of Object.entries(attachedStops)){
 // the lower quarter for the regular dialogue, leaving movement untouched.
 const views={
   'berkeley-campanile':[[-97,42,42],[0,49.5,0],74],
+  'berkeley-1877-sundial':[[.68,2.14,1.17],[0,1.03,0],52],
+  'berkeley-monmouth':[[-2.22,0.2,-7.59],[0,0.16,0],46],
+  'berkeley-mitchell':[[-1.26,1.37,-2.51],[0,0.925,0],52],
   'berkeley-glade-seals':[[.35,3.25,1.4],[0,0,0],44],
   'berkeley-ludwig':[[2.4,5.8,5.2],[-.83,.65,-4.86],55],
   'berkeley-sather-reliefs':[[1,2.5,5.8],[0,2.3,0],53],
@@ -100,7 +105,9 @@ const views={
   'sf-pierpoint-ichiren':[[5.1,2.8,6.9],[0,2.9,0],51],
   'sf-pierpoint-orbital':[[7,4.2,9],[0,2.55,0],55],
   'stanford-memorial-mosaic':[[6,10,-16],[-2.3,12,5],49],
-  'berkeley-rondo-ii':[[2,2.65,10.2],[0,2.1,0],44],
+  // The six reflected rings complete Beasley's composition. Sight along
+  // the axis of the mining building and leave the lower pool above the text.
+  'berkeley-rondo-ii':[[3.55,2.85,10.55],[0,1,0],58],
   'ny-liberty':[[47,63,53],[0,71,0],59],
   'beijing-mutianyu-14':[[22,20,32],[-8,7,1],45],
   'giza-khufu':[[164,35,-260],[0,62,0],47],
@@ -123,28 +130,36 @@ export function artGuide(origin,frame,roads,seals,ground){
     const y=origin.y+(inspection.viewBase??ground(x,z));
     if(!Number.isFinite(y))return;
     const [[a,b,c],[u,v,w],fov]=pose;
-    const k=Math.max(1,Math.min(1.65,.98/aspect));
-    const dip=Math.hypot(a-u,b-v,c-w)*Math.tan(fov*Math.PI/360)*(aspect<.85?.31:.24)*k;
+    // Slender works can fit a phone at the original eye. Backing up can
+    // put the lens inside the wall or embankment behind a narrow path.
+    const framing=inspection.work?.fixedPortraitEye?1:Math.max(1,Math.min(1.65,.98/aspect));
+    const tangent=Math.tan(fov*Math.PI/360);
+    // Pulling back along a rising sightline can put the camera under the
+    // plaza. Keep a metre above the base (or the authored low angle)
+    // and take the rest of the extra portrait width from the lens.
+    const k=framing>1&&v>b?Math.min(framing,1+Math.max(0,b-1)/(v-b)):framing;
+    const lens=k<framing?Math.atan(tangent*framing/k)*360/Math.PI:fov;
+    const dip=Math.hypot(a-u,b-v,c-w)*tangent*(aspect<.85?.31:.24)*framing;
     const X=origin.x+x,Z=origin.z+z;
-    return [fov,X+u+(a-u)*k,y+v+(b-v)*k,Z+w+(c-w)*k,X+u,y+v-dip,Z+w];
+    return [lens,X+u+(a-u)*k,y+v+(b-v)*k,Z+w+(c-w)*k,X+u,y+v-dip,Z+w];
   }
   let seen=-1,points=[],version=-1,home,last=-Infinity,selected;
-  const item={kind:'artwork',prompt:'Record',enabled:false,auto:false,radius:1,use(){
+  const item={kind:'artwork',prompt:'Examine',enabled:false,auto:false,radius:1,use(){
     if(!selected||(selected.group&&(!selected.group.visible||!selected.group.parent?.visible))||!item.enabled||G.mode!=='play'||G.uiHold||G.dialogue.active)return false;
     const {id}=selected;
     const work=selected.work||artworks[id];
     const label=localize('art',id,work,['title','name','fact']);
-    DIALOGUES.world_artwork={lines:[[label.title||label.name,label.fact]]};
+    const indoorView=selected.group?.userData?.indoorArtwork===true;
+    DIALOGUES.world_artwork={lines:[[label.title||label.name,label.fact]],indoorView};
     if(!G.sys.quests.startDialogue('world_artwork'))return false;
     inspection=selected.anchor||selected;
     collectArt(id, work, ready => photographArt(G.sys.real, view, G.three.camera, ready));
-    item.prompt='View artwork';
     return true;
   }};
   function refresh(){
-    if(version===roads.generation&&home===frame.home&&seen===campusRevision)return;
+    if(version===(roads.artGeneration??roads.generation)&&home===frame.home&&seen===campusRevision)return;
     seen=campusRevision;
-    version=roads.generation;home=frame.home;
+    version=roads.artGeneration??roads.generation;home=frame.home;
     points=roads.artPoints().filter(q=>q.work||artworks[q.id]);
     if(home)for(const group of campusArt.values())for(const point of group){
       const work=artworks[point.id];
@@ -152,7 +167,7 @@ export function artGuide(origin,frame,roads,seals,ground){
       if(work?.view&&group.length===1)points.push({...point,view:frame.position(...work.view)});
       else points.push(point);
     }
-    if(home&&seals)for(const [x,z] of seals.centers)points.push({id:'berkeley-glade-seals',x,z,radius:1});
+    if(home&&seals)for(const [x,z] of seals.centers)points.push({...handmade,id:'berkeley-glade-seals',x,z,radius:1});
   }
   function hide(){
     item.enabled=false;selected=null;
@@ -162,7 +177,7 @@ export function artGuide(origin,frame,roads,seals,ground){
     const p=G.player;
     if(inside||G.mode!=='play'||(!p.grounded&&!p.ride)||p.deck||p.seat||p.climb?.on||p.action){hide();return}
     const now=performance.now();
-    if(now-last<150&&version===roads.generation&&home===frame.home)return;
+    if(now-last<150&&version===(roads.artGeneration??roads.generation)&&home===frame.home&&seen===campusRevision)return;
     last=now;refresh();
     let best=null,dist=Infinity;
     for(const q of points){
@@ -171,7 +186,7 @@ export function artGuide(origin,frame,roads,seals,ground){
       // map overlook. Sample ground at the visitor, not under the monument.
       if(q.view){
         const [u,v]=q.view,dx=Math.abs(q.x-x),dz=Math.abs(q.z-z);
-        const edge=(q.square?Math.max(dx,dz):Math.hypot(dx,dz))-q.radius;
+        const edge=q.edgeAt?q.edgeAt(x-q.x,z-q.z):(q.square?Math.max(dx,dz):Math.hypot(dx,dz))-q.radius;
         let d=Math.min(Math.hypot(u-x,v-z),Math.max(0,edge));
         if(q.second)d=Math.min(d,Math.max(0,Math.hypot(q.second[0]-x,q.second[1]-z)-q.radius));
         if(q.wall){
@@ -187,13 +202,21 @@ export function artGuide(origin,frame,roads,seals,ground){
       const d=Math.hypot(q.x-x,q.z-z);
       if(d<dist&&d<3+(q.radius||1)){best=q;dist=d}
     }
-    if(!best){hide();return}
+    if(!best||best.group?.userData.prepareArtwork?.(best.id)===false){hide();return}
+    // The Garden of Remembrance and Collins Memorial include seats. Leave
+    // Examine at the approach and on the open court, but let an
+    // available Sit action win when the player is beside a seat.
+    if(best.id==='boston-garden-remembrance'||best.id==='boston-collins'){
+      const seat=benchPrompt();
+      if(seat&&Math.hypot(p.pos.x-seat.x,p.pos.z-seat.z)<1.65&&
+         Math.hypot(x-best.view[0],z-best.view[1])>1){hide();return}
+    }
     const surface=origin.y+ground(best.x,best.z);
     const y=best.wall&&p.pos.y>=surface-1&&p.pos.y<surface+20?p.pos.y:surface;
     if(!Number.isFinite(y)){hide();return}
     selected=best;
     Object.assign(item,{id:'art_'+best.id,ref:best.id,label:(best.work||artworks[best.id]).name,
-      prompt:artRecorded(best.id)?'View artwork':'Record',
+      prompt:'Examine',
       x:origin.x+best.x,z:origin.z+best.z,y,radius:best.radius||1,enabled:true});
   }
   // Reuse the same mounted anchors as the prompt. A distant overlook,
@@ -211,12 +234,28 @@ export function artGuide(origin,frame,roads,seals,ground){
       if(length<.01)continue;
       const nx=dx/length,nz=dz/length;
       const distance=q.view?length:(q.radius||1)+2.6;
-      sites.push({art:true,id:q.id,group:q.group,name:work.title||work.name,x:q.x,z:q.z,
-        u:q.x+nx*distance,v:q.z+nz*distance,nx,nz});
+      sites.push({art:true,id:q.id,group:q.group,work,name:work.title||work.name,x:q.x,z:q.z,
+        u:q.x+nx*distance,v:q.z+nz*distance,nx,nz,
+        eyeX:q.x+px,eyeZ:q.z+pz,aimX:q.x+pose[1][0],aimZ:q.z+pose[1][2],
+        span:Math.min(4,work.radius||q.radius||1)});
     }
     return sites;
   }
-  return {hide,follow,view,visitorSites,
+  // The Dev map reports only mounted works, once per permanent discovery
+  // ID. A paired piece or a frieze with several prompts is still one work.
+  function nearbyDetails(x,z,radius){
+    refresh();
+    const works=new Map();
+    for(const q of points){
+      if(q.group&&(!q.group.parent?.visible||!q.group.visible))continue;
+      const d=Math.min(Math.hypot(x-q.x,z-q.z),q.second?Math.hypot(x-q.second[0],z-q.second[1]):Infinity);
+      if(d>radius||d>=(works.get(q.id)?.distance??Infinity))continue;
+      const work=q.work||artworks[q.id];
+      if(work)works.set(q.id,{id:q.id,name:work.title||work.name,distance:d,tier:q.detailTier,source:'authored'});
+    }
+    return [...works.values()].sort((a,b)=>a.distance-b.distance);
+  }
+  return {hide,follow,view,visitorSites,nearbyDetails,
     activate(){version=-1;last=-Infinity;if(!G.interactables.includes(item))G.interactables.push(item)},
     deactivate(){inspection=null;hide();points=[];const i=G.interactables.indexOf(item);if(i>=0)G.interactables.splice(i,1)},
     names(){

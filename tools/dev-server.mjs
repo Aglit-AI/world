@@ -13,6 +13,7 @@
 import { fieldInference } from './field-inference.mjs';
 import { busFeed } from '../server/bus-feed.mjs';
 import { aircraft } from '../server/aircraft.mjs';
+import { spacecraft } from '../server/spacecraft.mjs';
 import { weather } from '../server/weather.mjs';
 import { surveys } from '../server/survey.mjs';
 import http from 'node:http';
@@ -177,10 +178,63 @@ function sendFacades(req,res,data,deny){
   res.writeHead(match?304:200,headers);
   res.end(match?undefined:data.bytes);
 }
+// Private local preview only. One expiring, coarse map cell, never a path or player ID.
+let captureCell;
+function captureOptIn(req,res){
+  const fail=code=>{res.writeHead(code,{'Cache-Control':'no-store'});res.end()};
+  if(!own||req.headers.host!==new URL(origin).host||req.socket.remoteAddress!=='127.0.0.1')return fail(403);
+  if(captureCell?.until<=Date.now())captureCell=undefined;
+  if(req.method==='GET'&&req.headers['x-wtw-reader']==='1'&&!req.headers.origin&&!req.headers['sec-fetch-site'])
+    return json(res,captureCell?{x:captureCell.x,y:captureCell.y}:{});
+  if(req.method!=='POST'||req.headers.origin!==origin||req.headers['sec-fetch-site']!=='same-origin')return fail(403);
+  const token=req.headers['x-wtw-tab'],cell=req.headers['x-wtw-cell'];
+  if(!/^[0-9a-f]{32}$/.test(token||''))return fail(400);
+  if(captureCell&&captureCell.token!==token)return fail(409);
+  if(cell==='off')captureCell=undefined;
+  else{
+    if(!/^\d{1,6},\d{1,6}$/.test(cell||''))return fail(400);
+    const [x,y]=cell.split(',').map(Number);
+    if(x>=262144||y>=262144)return fail(400);
+    captureCell={x,y,token,until:Date.now()+18000};
+  }
+  return fail(204);
+}
+
+// Offline region predictions stay outside static files and version snapshots.
+async function regionalPlan(req,res){
+  const deny=()=>{res.writeHead(404,{'Cache-Control':'no-store'});res.end()};
+  const name=req.url.slice('/dev/wtw-regions/'.length);
+  if(!own||req.method!=='GET'||req.headers.host!==new URL(origin).host||
+    req.socket.remoteAddress!=='127.0.0.1'||req.headers['sec-fetch-site']!=='same-origin'||
+    !/^(?:regions|[0-9a-f]{64}\.plans)\.json$/.test(name))return deny();
+  const file=path.join(root,'tools','_local','.private','region-preview',name);
+  let handle;
+  try{
+    if(await realpath(file)!==file)return deny();
+    handle=await open(file,constants.O_RDONLY|constants.O_NOFOLLOW);
+    const info=await handle.stat();
+    if(!info.isFile()||info.size<2||info.size>250000)return deny();
+    const bytes=Buffer.alloc(info.size);
+    if((await handle.read(bytes,0,info.size,0)).bytesRead!==info.size)return deny();
+    res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'});
+    res.end(bytes);
+  }catch{if(!res.headersSent)deny()}finally{await handle?.close().catch(()=>{})}
+}
 const server = http.createServer({ maxHeaderSize: 8192, headersTimeout: 10000, requestTimeout: 20000, keepAliveTimeout: 5000 }, (req, res) => {
+  if(req.url.startsWith('/dev/wtw-regions/'))return regionalPlan(req,res);
+  // Also guard previous Dev snapshots that contained originalTiles.
+  if(!own||req.headers.host!==new URL(origin).host||req.socket.remoteAddress!=='127.0.0.1'){
+    let pathname;
+    try{pathname=decodeURIComponent(String(req.url).split('?',1)[0])}catch{pathname=''}
+    if(pathname.toLowerCase().includes('/originaltiles/')){
+      res.writeHead(404,{'Cache-Control':'no-store'});res.end();return;
+    }
+  }
+  if (req.url === '/dev/wtw') return captureOptIn(req,res);
   if (req.url === '/dev/field-facades'||req.url === '/dev/campus-facades') return fieldFacades(req,res);
   if (req.url === '/dev/field-inference') return fieldFacades(req,res,true);
   if (req.url.startsWith('/aircraft?')) return aircraft(req,res);
+  if (req.method === 'GET' && req.url === '/spacecraft') return spacecraft(res);
   if (req.url.startsWith('/weather?')) return weather(req,res);
   if (req.method==='GET' && (req.url==='/channels/earth'||req.url==='/channels/dream'))
     return coop.hub.channelCounts(res,req.url==='/channels/earth');

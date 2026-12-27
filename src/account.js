@@ -2,6 +2,7 @@
 // the browser to Aglit's own login from /auth/login, and keeps the session in an http-only cookie. No token ever reaches
 // this page. Guest play needs none of this: it opens the journey kept in this browser.
 import { GAME } from './data.js';
+import { menuIcon } from './worldMenu.js';
 import { KEY as WORLD, BACKUP as WORLD_BAK } from './creator/doc.js';
 import { G, emit, isUsableSave } from './core.js';
 
@@ -153,17 +154,18 @@ function playButtons(esc, saved) {
   if (account.state === 'in') {
     const name = account.name.split('#')[0];
     return '<div class="title-welcome" role="status">' + (name ? msg('title.welcome','Welcome, {name}',{name}) : msg('title.back','Welcome back')) +
-      '</div><button class="btn big gold" data-act="enter">' + msg('title.play','Play') + '</button>' + offer();
+      '</div><button class="btn big gold" data-act="enter">' + msg('title.play','Play') + '</button>' +
+      '<button class="btn" type="button" data-act="settings" aria-label="' + msg('menu.settings','Settings') + '">' +
+      menuIcon('Settings', 'ic') + '</button>' + offer();
   }
   const note = account.waiting ? t('title.checking','Checking your account…') : account.closed ? t('title.closed','Account unavailable.') :
-    account.again ? t('title.again','Sign in again to use your account.') : account.state === 'off' && !account.preview && !account.none ?
-    t('title.reconnect','Sign-in unavailable. Play locally while we reconnect.') : '';
+    account.again ? t('title.again','Sign in again to use your account.') : '';
   return '<button class="btn big gold" data-act="local">' + msg('title.play','Play') + '</button>' +
     (note ? '<small class="title-local">' + esc(note) + '</small>' : '') +
     '<details class="login-options"><summary>' + msg('title.login','Have an account?') + ' <u>' + msg('title.signIn','Login') + '</u></summary>' +
-    (providers('signin') || '<small>' + (account.preview ? msg('title.preview','Login is disabled in this preview.') : msg('title.off','Sign-in is currently unavailable.')) + '</small>') + '</details>' +
+    (providers('signin') || '<small>' + (account.preview ? msg('title.preview','Login is disabled in this preview.') : msg('title.off','Sign-in is currently unavailable.')) + '</small>') +
     (account.state === 'off' && !account.preview && !account.none ?
-      '<button class="btn title-retry" data-act="retryAccount">' + msg('title.retry','Retry sign-in') + '</button>' : '');
+      '<button class="btn title-retry" data-act="retryAccount">' + msg('title.retry','Retry sign-in') + '</button>' : '') + '</details>';
 }
 
 // Keep the search and scroll position stable across routine game menu refreshes.
@@ -183,16 +185,72 @@ export function showFriends(body) {
     if (host.isConnected) host.textContent = t('friends.off','Friends are unavailable right now.');
   });
 }
-export function savePanel(esc) {
+export function savePanel(esc, atTitle = false) {
   const signed = account.state === 'in';
   const detail = signed ? (account.name ? msg('account.name','Signed in as {name}',{name:account.name}) : msg('account.signed','Signed in')) +
       '. ' + (account.journey ? msg('account.sync','Check Settings for sync status.') : msg('account.link','Return to the title to link your journey.'))
     : account.state === 'ready' ? msg('account.signin','Sign in to keep this journey across devices.') : account.state === 'checking' ? msg('account.checking','Checking account options…') : msg('account.off','Account sign-in is unavailable here.');
   return '<section class="journey"><h4>' + msg('account.journey','My journey') + '</h4><p>' + detail + '</p>' +
-    '<button class="btn" data-act="save">' + msg('account.save','Save now') + '</button>' + providers('saveAccount') + policies +
-    '<button class="btn" data-act="goto" data-arg="friends">' + msg('menu.friends','Friends') + '</button>' +
-    '<button class="btn" data-act="goto" data-arg="settings">' + msg('account.storage','Storage settings') + '</button></section>';
+    (atTitle ? '' : '<button class="btn" data-act="save">' + msg('account.save','Save now') + '</button>') +
+    providers('saveAccount') + policies +
+    (atTitle ? '' : '<button class="btn" data-act="goto" data-arg="friends">' + msg('menu.friends','Friends') + '</button>' +
+      '<button class="btn" data-act="goto" data-arg="settings">' + msg('account.storage','Storage settings') + '</button>') +
+    (signed && account.who && account.name ? '<div class="journey-removal">' +
+      '<button class="btn" data-act="deleteWorldAccount" data-owner="' + esc(account.who) + '" data-player="' + esc(account.name) + '">' +
+      msg('account.delete', 'Delete World account') + '</button></div>' : '') + '</section>';
 }
+// A shared browser can hold a guest or another player's independent save.
+// Remove only a journey attributed to the confirmed account.
+function finishDeletion(owner) {
+  if (G.accountDeleted) return;
+  G.accountDeleted = true;
+  clearTimeout(poll);
+  try {
+    const own = localOwner();
+    const linked = read(AGREED) === owner;
+    if (own === owner || (!own && linked)) {
+      for (const key of [GAME.saveKey, GAME.saveKey + '.bak', WORLD, WORLD_BAK, KEEP]) localStorage.removeItem(key);
+    }
+    // Earth data is per account even when the adventure save belongs to a guest.
+    const scope = 'world.location.v1.account.' + owner;
+    for (let i = localStorage.length - 1; i >= 0; --i) {
+      const k = localStorage.key(i);
+      if (k === scope || k?.startsWith(scope + '.') || k === 'world.favorites.v1.' + scope) localStorage.removeItem(k);
+    }
+    if (linked) localStorage.removeItem(AGREED);
+    localStorage.removeItem('world.online');
+    sessionStorage.removeItem('world.pendingName');
+  } catch { /* Storage may already be inaccessible. Still leave the deleted session. */ }
+  // Never replay an invitation or a callback on the signed-out title screen.
+  location.replace(location.origin + '/');
+}
+
+const removedKey = 'world.accountRemoved';
+if (typeof window !== 'undefined') window.addEventListener('storage', e => {
+  if (e.key === removedKey && e.newValue && account.who === e.newValue) finishDeletion(e.newValue);
+});
+
+let deleting = false;
+export async function deleteWorldAccount(owner, name) {
+  if (deleting || !owner || !name || account.state !== 'in' || account.who !== owner || account.name !== name) return false;
+  deleting = true;
+  try {
+    const res = await fetch('/auth/delete-account', {
+      method: 'POST', credentials: 'same-origin', cache: 'no-store', redirect: 'error',
+      headers: { 'Content-Type': 'application/json', 'X-Journey-Owner': owner },
+      body: JSON.stringify({ confirm: 'DELETE', name }), signal: AbortSignal.timeout(30000),
+    });
+    if (res.status !== 200 || (await res.json()).deleted !== true) return false;
+    try {
+      localStorage.setItem(removedKey, owner);
+      localStorage.removeItem(removedKey);
+    } catch { /* This tab still finishes the deletion. */ }
+    finishDeletion(owner);
+    return true;
+  } catch { return false; }
+  finally { deleting = false; }
+}
+
 /** Press on a provider button. Returns 'leaving' (off to the login page), 'in' (already signed in) or 'unavailable'. */
 export async function signIn(provider) {
   if (provider !== 'google' && provider !== 'apple') return 'unavailable';

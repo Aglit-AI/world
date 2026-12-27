@@ -11,8 +11,8 @@ function valid(t){
   return t&&Number.isFinite(t.lat)&&Number.isFinite(t.lon)&&Math.abs(t.lat)<85.06&&Math.abs(t.lon)<=180&&
     (t.state==='missing'||t.state==='pending'||t.state==='ready'&&digest(t.sha));
 }
-async function read(path,limit,signal,tag,expected){
-  const res=await fetch(base+path,{signal,credentials:'omit',cache:'no-store',redirect:'error',
+async function read(path,limit,signal,tag,expected,dir=base){
+  const res=await fetch(dir+path,{signal,credentials:'omit',cache:'no-store',redirect:'error',
     headers:tag?{'If-None-Match':tag}:{}});
   if(res.status===304)return null;
   // Atomic index replacement and reconnects can briefly return 404.
@@ -122,11 +122,59 @@ export function registry(frame,offset,roads){
     if(cache.size>12)cache.delete(cache.keys().next().value);
     invalidate(row);
   }
+
+  // Regional captures are independent of player-triggered acquisitions.
+  // Load existing drawings only on private loopback, without sending coordinates.
+  let regions,regionJob,regionNext=0;
+  const regional=new Map();
+  function streamRegion(x,z,now){
+    if(location.origin!=='http://localhost:8801'||regionJob||now<regionNext)return;
+    regionNext=now+750;
+    const signal=AbortSignal.timeout(4500);
+    if(!regions){
+      regionJob=read('regions.json',65536,signal,null,null,'/dev/wtw-regions/').then(({data})=>{
+        if(data?.schema!==1||!Array.isArray(data.tiles)||data.tiles.length>256)throw Error('Region index');
+        regions=data.tiles.filter(q=>digest(q?.sha)&&q.n>0&&q.n<=20&&
+          Array.isArray(q.bounds)&&q.bounds.length===4&&q.bounds.every(Number.isFinite));
+      }).catch(()=>{regionNext=performance.now()+60000}).finally(()=>{regionJob=null});
+      return;
+    }
+    let pick,nearest=210;
+    for(const t of regions){
+      const [s,w,n,e]=t.bounds;
+      const [a,b]=frame.position(s,w),[c,d]=frame.position(n,e);
+      const dist=Math.max(0,Math.min(a,c)-x,x-Math.max(a,c),Math.min(b,d)-z,z-Math.max(b,d));
+      if(dist<nearest&&!regional.has(t.sha)&&!(t.retry>now)){nearest=dist;pick=t}
+    }
+    if(!pick)return;
+    regionJob=read(pick.sha+'.plans.json',250000,signal,null,pick.sha,'/dev/wtw-regions/').then(async({data})=>{
+      if(data?.source!=='google-wtw'||data.tier!==2||data.schema!==1||
+        !Array.isArray(data.rows)||data.rows.length!==pick.n)throw Error('Region plans');
+      const {sculpt}=await import(base+'1f045a125b24f0d09546af67aab92893019912ac104c79195feb9ab483b5b275.js');
+      if(signal.aborted||!regions)return;
+      const entries=data.rows.map(([lat,lon,p],j)=>{
+        const [s,w,n,e]=pick.bounds;
+        if(!Number.isFinite(lat)||!Number.isFinite(lon)||lat<s||lat>n||lon<w||lon>e||
+          p?.kind!=='survey'||p.mode!=='mesh'||!Array.isArray(p.outline)||!p.support)throw Error('Region row');
+        return {row:{lat,lon,sha:pick.sha,plan:pick.sha},weights:'field',gallery:{
+          sculpt,plans:[p],ids:new Map([[p,pick.sha.slice(0,24)+'-'+j]])}};
+      });
+      if(regional.size>=8){
+        const far=[...regional].map(([key,list])=>[key,Math.min(...list.map(v=>distance(v.row,x,z)))])
+          .sort((a,b)=>b[1]-a[1])[0];
+        if(far[1]<=nearest+20){pick.retry=now+5000;return}
+        regional.delete(far[0]);
+      }
+      regional.set(pick.sha,entries);
+      roads().invalidateFieldFacades(rows=>rows.some(h=>entries.some(v=>distance(v.row,h.x,h.z)<4+(h.radius||0))));
+    }).catch(()=>{pick.retry=performance.now()+45000}).finally(()=>{regionJob=null});
+  }
   function update(x,z){
     if(document.hidden)return;
     if(changes.size)confirm(x,z);
     if(job)return;
     const now=performance.now();
+    streamRegion(x,z,now);
     if(!anchor||distance(anchor,x,z)>100){
       const [lat,lon]=frame.coords(x,z);
       anchor={lat,lon};next=Math.min(next,now+1500);scan=0;
@@ -230,7 +278,11 @@ export function registry(frame,offset,roads){
   function gallery(b){
     if(b.lift||b.rim.length!==1)return;
     const ring=b.rim[0];
-    for(const {v} of matches(b)){
+    const options=matches(b);
+    // Exact visit plans take priority. Keep regional packets out of the shape cache.
+    for(const list of regional.values())for(const v of list)
+      if(distance(v.row,b.x,b.z)<4+(b.radius||0))options.push({v});
+    for(const {v} of options){
       if(!v.gallery)continue;
       const [ox,oz]=frame.position(v.row.lat,v.row.lon);
       const scale=frame.span*16384/(40075016.686*Math.cos(v.row.lat*Math.PI/180));
@@ -271,7 +323,7 @@ export function registry(frame,offset,roads){
           }
           return b.base+(top>1?top:height);
         };
-        return {root,height,measured:{height:sample},triangles:pos,weights:v.weights,digest:v.row.sha.slice(0,8),wallDigest:v.row.plan.slice(0,8),galleryId:v.gallery.ids.get(p),partial:false};
+        return {root,height,doorType:p.doorType,measured:{height:sample},triangles:pos,weights:v.weights,digest:v.row.sha.slice(0,8),wallDigest:v.row.plan.slice(0,8),galleryId:v.gallery.ids.get(p),partial:false};
       }catch(e){console.warn('[Buildings] Skipping invalid gallery parcel',e)}
     }
   }
@@ -288,7 +340,13 @@ export function registry(frame,offset,roads){
     }
     const x=(a[0]+u[0])/2,z=(a[1]+u[1])/2;
     const dx=x-b.x,dz=z-b.z,d=Math.max(.1,Math.hypot(dx,dz));
-    return {triangles:model.triangles.length/9,partial:model.partial,galleryId:model.galleryId,wallDigest:model.wallDigest,weights:model.weights,digest:model.digest,span:b.lift||0,
+    // Motion metadata accompanies the WTW fit. A facade alone cannot
+    // distinguish hinges from a track. Keep estimates out of measured data.
+    const tag=b.doorType??model.doorType;
+    const known=tag==='sliding'||tag==='hinged';
+    model.doorType=known?tag:/^(supermarket|hospital|mall)$/.test(b.kind)?'sliding':'unknown';
+    model.doorTypeSource=known?'metadata':model.doorType==='unknown'?'unknown':'estimated';
+    return {doorType:model.doorType,doorTypeSource:model.doorTypeSource,triangles:model.triangles.length/9,partial:model.partial,galleryId:model.galleryId,wallDigest:model.wallDigest,weights:model.weights,digest:model.digest,span:b.lift||0,
       url:location.origin+'/?start='+format(x+dx*14/d,z+dz*14/d)+'&look='+format(b.x,b.z)+'#dev'};
   }
   function fit(b){
@@ -336,6 +394,7 @@ export function registry(frame,offset,roads){
     }
   }
   return {update,mounted,status,fit,pierpoint,describe,exterior,joinRoof,surfaceWriter,materials,gallery,stop(){
+    regional.clear();regions=null;regionNext=0;
     job?.abort();job=null;deferred.clear();changes.clear();next=scan=0;
   }};
 }

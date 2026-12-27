@@ -1,0 +1,202 @@
+{
+  "clyde-kelvin": {
+    "hint": "Busca una pluma suspendida sobre los pliegues de una toga.",
+    "fact": "Archibald Macfarlane Shannan puso una pluma y un cuaderno en manos de Kelvin. Detrás del sillón asoma otra faceta del físico, con una brújula náutica y una sonda para medir la profundidad del agua."
+  },
+  "clyde-highland-light-infantry": {
+    "hint": "Busca sobre las rocas a un soldado sentado en un obelisco bajo.",
+    "fact": "El explorador de William Birnie Rhind está en terreno conocido. Los regimientos de voluntarios todavía hacían ejercicios en Kelvingrove a principios del siglo XX, cuando Rhind sentó al soldado a horcajadas sobre las rocas."
+  },
+  "clyde-stewart-fountain": {
+    "hint": "Bordea el estanque circular y busca los leones bajo una torre esbelta.",
+    "fact": "James Sellars, John Mossman y James Young pusieron el cielo entero sobre el agua. Los medallones de la pila intermedia llevan los signos del zodiaco y en lo alto se alza la Dama del Lago, que en su día estuvo dorada."
+  },
+  "clyde-cameronians": {
+    "hint": "Sigue la línea de la ametralladora para descubrir a tres hombres entre los terrones.",
+    "fact": "Philip Lindsey Clark dio a cada soldado un horizonte distinto. Uno cruza el parapeto, otro se agacha tras la ametralladora y el tercero yace casi a ras del suelo."
+  },
+  "clyde-roberts": {
+    "hint": "Busca un caballo sobre cuatro columnas y dos figuras sentadas.",
+    "fact": "Henry Poole reprodujo para Glasgow el diseño ecuestre de Harry Bates. Bajo el caballo, la Guerra lleva una armadura antigua y la Victoria viaja en la proa de un barco."
+  },
+  "clyde-nelson": {
+    "hint": "Busca la aguja de piedra rodeada por una verja cuadrada.",
+    "fact": "El obelisco de David Hamilton apenas tenía cuatro años cuando un rayo derribó los seis metros superiores. Tras la reparación, la punta vuelve a alzarse a más de cuarenta metros sobre el parque."
+  },
+  "clyde-collins": {
+    "hint": "Busca el retrato entre las dos pilas detrás del arco.",
+    "fact": "La mujer de bronce de John Mossman se alza sobre un retrato mucho más pequeño de William Collins. Una fuente de agua potable conmemoraba la campaña del alcalde por la templanza."
+  },
+  "clyde-martin": {
+    "hint": "Cuenta las ocho columnas esbeltas bajo la cúpula de hierro.",
+    "fact": "La fundición Saracen ofrecía este elaborado templete como modelo 21. El pequeño pedestal sostenía un busto de James Martin obra de James Alexander Ewing, retirado en 1974."
+  },
+  "clyde-doulton": {
+    "hint": "Busca una figura coronada sobre las pilas de arcilla rojiza.",
+    "fact": "Arthur E. Pearce coronó su fuente con la reina Victoria. En 1891 un rayo destrozó la figura y Henry Doulton pagó otra reina hecha a mano para sustituirla."
+  },
+  "clyde-william": {
+    "hint": "Busca a un rey vestido de emperador romano.",
+    "fact": "El gobernador James Macrae regaló este bronce a Glasgow en 1735. El escultor, cuya identidad se desconoce, colgó la cola del caballo de una rótula para que se moviera con la brisa."
+  },
+  "clyde-lumsden": {
+    "hint": "Sigue la cinta de ángulos rectos tallada en granito rosa.",
+    "fact": "John Mossman retrató a un papelero que llegó a ser alcalde de Glasgow. Bajo los zapatos de Lumsden, una greca se repliega sobre sí misma en ángulos rectos."
+  },
+  "clyde-livingstone": {
+    "hint": "Busca al viajero con bastón y capa a la espalda.",
+    "fact": "John Mossman situó a Livingstone sobre relieves de bronce que invitan a acercarse. La propia estatua viajó en 1959, cuando dejó George Square para instalarse junto a la catedral."
+  },
+  "clyde-macleod": {
+    "hint": "Busca al predicador sobre un pedestal redondo.",
+    "fact": "John Mossman reunió los pliegues de la toga de Macleod en torno a la mano que apoya en el pecho. D. P. Low le dio una columna sin esquinas que interrumpan la vista."
+  },
+  "clyde-white": {
+    "hint": "Busca un abrigo abotonado hasta arriba y un brazo doblado que se separa del cuerpo.",
+    "fact": "Dos escultores trabajaron en este retrato de James White. John Mossman lo empezó y Frank Leslie lo terminó en 1890. Entre el abrigo largo y el brazo caído se cuela una franja de luz."
+  },
+  "clyde-arthur": {
+    "hint": "Busca al comerciante con el antebrazo cruzado sobre el pecho.",
+    "fact": "George Anderson Lawson dio al comerciante James Arthur una postura recogida. El antebrazo cruza el pecho en horizontal y los pesados pliegues caen casi hasta los tobillos."
+  },
+  "clyde-isabella-elder": {
+    "hint": "Busca a una mujer sentada con toga académica sobre unas ramas de laurel talladas.",
+    "fact": "Archibald McFarlane Shannan sentó a Isabella Elder en el parque que ella compró para los vecinos de Govan. La toga recuerda su defensa de la educación de las mujeres, aunque en la piedra figura como «Mrs John Elder, LL.D.»."
+  },
+  "clyde-john-elder": {
+    "hint": "Busca junto al ingeniero una máquina de vapor que apenas le llega a la rodilla.",
+    "fact": "Joseph Edgar Boehm colocó junto a John Elder una miniatura de su máquina de vapor de expansión múltiple. La primera embarcación que usó el motor fue el SS Brandon, botado en 1854."
+  },
+  "clyde-pasionaria": {
+    "hint": "Busca dos brazos alzados junto al Clyde.",
+    "fact": "Arthur Dooley hizo seis intentos hasta dar con esta figura de Dolores Ibárruri. El bronce resultaba demasiado caro, así que el vestido que parece agitar el viento sobre el pedestal de acero es de fibra de vidrio."
+  },
+  "clyde-wellington": {
+    "hint": "Busca bajo el caballo dos escenas de batalla en bronce.",
+    "fact": "Carlo Marochetti hizo que el duque se distinguiera desde Ingram Street. De cerca cambia la escala, con filas enteras de soldados concentradas en los paneles de bronce del pedestal."
+  },
+  "clyde-reid": {
+    "hint": "Mira entre las curvas de la verja de hierro para ver a un hombre de abrigo largo.",
+    "fact": "William Goscombe John retrató al fabricante de locomotoras James Reid en el parque al que Reid había donado un quiosco de música. El retrato se costeó por suscripción popular."
+  },
+  "clyde-whiteinch": {
+    "hint": "Alza la vista desde la espada tallada hasta la corona que se eleva sobre el globo.",
+    "fact": "Francis William Doyle-Jones colocó a la Victoria en equilibrio sobre un globo frente al estanque. Apenas lo roza con los pies y los pliegues de la túnica vuelan a su espalda como un segundo par de alas."
+  },
+  "clyde-daphne": {
+    "hint": "Busca un pequeño bloque de piedra con una placa metálica encima.",
+    "fact": "Para leer la placa de John McArthur hay que bajar la mirada. En 1883, el vapor Daphne se hundió en el Clyde instantes después de la botadura, en lo que se recuerda como el desastre de Linthouse."
+  },
+  "clyde-rise": {
+    "hint": "Busca una figura de acero que extiende los brazos como las palas de una hélice.",
+    "fact": "Andy Scott hizo brotar de los hombros de una mujer la hélice de un barco para el puerto de Glasgow. Hasta el pelo parece girar y se riza en forma de gancho sobre la cabeza."
+  },
+  "clyde-clock": {
+    "hint": "Busca un reloj que corre a dos piernas junto a la estación de autobuses.",
+    "fact": "George Wyllie se tomó al pie de la letra las prisas por llegar a tiempo. Una larga pierna de acero sostiene el reloj y la otra se dobla hacia atrás, con el zapato en el aire."
+  },
+  "clyde-maternity": {
+    "hint": "Busca un imperdible gigante entre los árboles.",
+    "fact": "George Wyllie señaló el solar de la antigua maternidad de Glasgow con un imperdible de pañal. La diminuta espiral que hace de muelle es aquí tan grande que enmarca una vista del jardín."
+  },
+  "clyde-knox": {
+    "hint": "Busca al predicador que extiende un libro en lo alto de la colina.",
+    "fact": "Robert Forrest talló la figura de John Knox que diseñó William Warren para una colina que aún no era cementerio. El reformador está enterrado en Edimburgo, lejos de la gran columna dórica de Thomas Hamilton."
+  },
+  "clyde-lister": {
+    "hint": "Busca a un cirujano sentado con la toga extendida sobre las rodillas.",
+    "fact": "George Henry Paulin vistió con toga académica al pionero de la cirugía antiséptica. La postura sentada evoca deliberadamente el retrato de lord Kelvin que hizo Archibald McFarlane Shannan muy cerca de aquí."
+  },
+  "clyde-tigress": {
+    "hint": "Sigue la larga cola del pavo real hasta los cachorros.",
+    "fact": "Auguste-Nicolas Caïn captó el instante en que una tigresa trae un pavo real a sus cachorros. El glasguense John Stewart Kennedy vio la composición en París y regaló a Kelvingrove su primera escultura."
+  },
+  "clyde-hunter": {
+    "hint": "Busca los dos retratos en las alas de un monumento de arenisca.",
+    "fact": "George Henry Paulin retrató a los hermanos Hunter en sendos medallones del monumento de John James Burnet. Entre los dos médicos está san Kentigerno, patrón de Glasgow."
+  },
+  "clyde-smith": {
+    "hint": "Busca al entrenador que levanta las dos manos abiertas por encima de la bufanda.",
+    "fact": "Douglas Jennings captó a Walter Smith en plena zancada, con las palmas abiertas hacia el público. Hasta las dos puntas de la bufanda se separan al avanzar."
+  },
+  "clyde-shipbuilders": {
+    "hint": "Busca a dos hombres con las mazas alzadas contra el cielo.",
+    "fact": "John McKenna captó a dos obreros del astillero justo antes de que sus mazas golpeen una plancha del casco. Parecen suspendidos un instante y entre ambos pesan catorce toneladas."
+  },
+  "clyde-annie": {
+    "hint": "Busca a la pequeña viajera sentada sobre su equipaje.",
+    "fact": "La pequeña Annie de Angela Hunter espera para bajar por el Clyde con sus cosas de playa. También ella se fue de vacaciones cuando las obras la apartaron por un tiempo del paseo marítimo de Gourock."
+  },
+  "clyde-ebb-flow": {
+    "hint": "Busca una foca clara rodeada de un banco curvo de madera.",
+    "fact": "Alan Potter convirtió una lámina de alga en un banco en espiral. Una foca ocupa el centro y los mosaicos de porcelana y guijarros dibujan peces y cangrejos del Clyde."
+  },
+  "clyde-beacon": {
+    "hint": "Busca el farol que corona un reloj en el muelle.",
+    "fact": "William Clark puso una luz sobre el reloj para guiar a los barcos hasta el amarre. La pequeña torre de hierro dio nombre a su imponente vecino, el centro cultural Beacon Arts Centre."
+  },
+  "clyde-ginger": {
+    "hint": "Busca un caballo de tiro de acero con una pata alzada sobre un pedestal alto.",
+    "fact": "Andy Scott le dio a Ginger un cuello arqueado y unas crines que parecen ondear al viento. Hasta los pelos sueltos que se recortan contra el cielo son de acero."
+  },
+  "clyde-mary-barbour": {
+    "hint": "Sigue la hilera ascendente de manifestantes hasta la mujer con el brazo en alto.",
+    "fact": "Andrew Brown redujo el tamaño de los manifestantes a medida que sube la piedra. La marcha parece prolongarse más allá de Govan Cross y evoca las huelgas de alquileres de 1915."
+  },
+  "clyde-wilson": {
+    "hint": "Busca una figura de bronce verdoso que inclina la cabeza sobre un pajarillo.",
+    "fact": "John Mossman inclinó la cabeza del ornitólogo y le abrió una mano para mostrar un ave. El detalle más pequeño de la estatua de Alexander Wilson acapara toda su atención."
+  },
+  "clyde-tannahill": {
+    "hint": "Busca al poeta que se lleva una mano al pecho sobre un relieve oscuro.",
+    "fact": "Por un penique se podía asistir a los conciertos de canciones de Robert Tannahill en las colinas de Gleniffer. Esos peniques ayudaron a pagar el bronce del poeta que hizo David Watson Stevenson."
+  },
+  "clyde-clark": {
+    "hint": "Busca la figura de color verde claro con el abrigo abierto junto al ayuntamiento.",
+    "fact": "John Mossman dejó caer un brazo de George Aitken Clark junto al abrigo. Al otro lado, un documento enrollado rompe el ritmo de los largos pliegues."
+  },
+  "clyde-burns": {
+    "hint": "Busca una boina ancha y un arado al lado de un poeta.",
+    "fact": "Frederick William Pomeroy vistió a Robert Burns para trabajar en el campo. La esteva del arado se eleva casi con la misma inclinación que el brazo doblado del poeta."
+  },
+  "clyde-grand-fountain": {
+    "hint": "Cuenta los animales con colmillos que asoman en el estanque de la fuente de hierro pintado.",
+    "fact": "Cuatro morsas de tamaño natural asoman alrededor de la fuente de hierro de George Smith and Company. Daniel Cottier, artista de la vidriera, eligió los colores del conjunto."
+  },
+  "clyde-crusaders": {
+    "hint": "Busca al caballero que avanza entre soldados con casco de acero.",
+    "fact": "Alice Meredith Williams reunió dos épocas de la guerra. Cuatro soldados de infantería con gruesos capotes caminan junto a un caballero cuyo pendón lleva la cruz de san Andrés."
+  },
+  "clyde-denny": {
+    "hint": "Busca al constructor naval sobre un pedestal claro con paneles oscuros a los lados.",
+    "fact": "Hamo Thornycroft terminó la figura del constructor naval Peter Denny en 1898. Cuatro años después, la instalaron en Dumbarton sobre el pedestal con paneles laterales de bronce."
+  },
+  "clyde-highland-mary": {
+    "hint": "Busca a una mujer de falda larga sobre un pedestal redondo que domina el estuario.",
+    "fact": "David Watson Stevenson situó a Mary Campbell en lo alto del estuario del Clyde. La inscripción le da el nombre que Robert Burns hizo famoso en sus versos, Highland Mary."
+  },
+  "clyde-hermitage": {
+    "hint": "Mira por los arcos de la pequeña cúpula sobre un alto pedestal de piedra.",
+    "fact": "Alexander Nisbet Paterson dejó que se viera el cielo por arcos alternos de la rotonda. En los demás, una llama de piedra brota de una urna bajo una cúpula revestida de hojas de cobre."
+  },
+  "clyde-centenary": {
+    "hint": "Busca la cruz rosada con cuatro huecos y una franja de piedra entrelazada.",
+    "fact": "Sir James Colquhoun regaló esta cruz a Helensburgh. Sus dos caras llevan tres fechas, 1802 y 1902 por el primer siglo del municipio y 1903 por la donación."
+  },
+  "clyde-comet": {
+    "hint": "Mira hacia el Clyde entre los radios de una gran rueda de hierro.",
+    "fact": "La familia McMurrich donó al municipio un volante de inercia del vapor de paletas Comet y un yunque que usó Henry Bell. El abuelo de los donantes había trabajado como herrero para Bell."
+  },
+  "clyde-pencil": {
+    "hint": "Sigue la costa hasta la punta de pizarra que corona una torre redonda de piedra.",
+    "fact": "James Sandyford Kay se inspiró en las torres redondas medievales para conmemorar la batalla de Largs. Busca dos criaturas con pico bajo la puerta elevada."
+  },
+  "clyde-largs": {
+    "hint": "Busca tres figuras de piedra sobre dos franjas oscuras de nombres.",
+    "fact": "Las figuras de William Kellock Brown comparten un pedestal. Las franjas de bronce parecen gemelas, aunque la inferior se añadió después de la Segunda Guerra Mundial."
+  },
+  "clyde-miller": {
+    "hint": "Busca un retrato circular bajo una lira tallada.",
+    "fact": "Una suscripción popular costeó este retrato de William Miller, autor de la canción infantil Wee Willie Winkie. El monumento lo llama poeta laureado de los niños, pero su tumba está en Tollcross."
+  }
+}

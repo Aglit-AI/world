@@ -6,6 +6,7 @@ import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { clientAssets } from '../client-assets.mjs';
+import { appLinks } from '../app-links.mjs';
 
 const [mode, dir, prefix] = process.argv.slice(2);
 const worker = 'aglitica-world-address';
@@ -22,6 +23,7 @@ function check(ok, message) {
 
 async function validate(root) {
   const expected = new Set(['index.html', 'offline.js', '_headers', 'src/analytics/visits.html', 'src/legal/terms.html', 'src/legal/privacy.html', 'src/legal/policy.css']);
+  for (const name of appLinks.keys()) expected.add(name);
   const actual = new Set(), releases = new Set();
   async function walk(rel) {
     const file = path.join(root, rel);
@@ -38,6 +40,12 @@ async function validate(root) {
     }
     for (const name of await readdir(file)) {
       const child = rel ? rel + '/' + name : name;
+      // Only two generated association files may live under this one hidden root.
+      if (child === '.well-known' || rel === '.well-known') {
+        check(child === '.well-known' || appLinks.has(child), 'Unexpected association file');
+        await walk(child);
+        continue;
+      }
       // Public scenery and in-game locations have reserved directory names.
       check(/^[A-Za-z0-9_][A-Za-z0-9_.-]*$/.test(name) &&
         (!/(^|[._-])(env|private|secrets?|credentials?|hosted)([._-]|$)/i.test(name) ||
@@ -46,6 +54,10 @@ async function validate(root) {
     }
   }
   await walk('');
+  for (const [name, body] of appLinks) {
+    check(actual.has(name) && (await readFile(path.join(root, name))).equals(Buffer.from(body)),
+      'Missing or changed association file: ' + name);
+  }
   check(releases.has(prefix) && releases.size <= 2, 'Expected current and optional previous release');
   for (const release of releases) {
     const client = await clientAssets(path.join(root, release));
@@ -113,6 +125,11 @@ async function verify(root) {
         local.equals(Buffer.from(await js.arrayBuffer())), 'Live immutable module mismatch');
       const page = await get('/');
       check(page.status === 200 && page.headers.get('x-world-client') === prefix && (await page.text()).includes(marker), 'Live page version mismatch');
+      for (const [name, body] of appLinks) {
+        const link = await get('/' + name);
+        check(link.status === 200 && /^application\/json(?:\s*;|$)/i.test(link.headers.get('content-type')) &&
+          (await link.text()) === body, 'Live association mismatch: ' + name);
+      }
       const health = await get('/health');
       const result = health.ok && await health.json();
       check(result?.ok === true && result.version === version, 'Live server revision mismatch');

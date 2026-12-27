@@ -1,7 +1,7 @@
 {
   "concourse-cervantes": {
-    "hint": "Sigue la mirada de los dos viajeros arrodillados.",
-    "fact": "Don Quijote y Sancho Panza por fin conocen a su autor. Jo Mora los puso de rodillas ante un retrato de Cervantes, en lo alto de un montón de la misma roca rojiza que atraviesa las colinas de San Francisco."
+    "fact": "Hasta aquí llegaron don Quijote y Sancho Panza. En esta última parada, Jo Mora hizo que se arrodillaran ante el hombre que les dio vida. Fíjate en el brazo del caballero sobre el hombro de Sancho y sigue sus miradas hasta el rostro de Cervantes.",
+    "hint": "Sigue la mirada de los dos viajeros arrodillados."
   },
   "concourse-king": {
     "hint": "Busca las dos grandes volutas de granito rosa.",
@@ -16,16 +16,16 @@
     "fact": "Ernst Rietschel puso una corona de laurel en la mano de Goethe y dejó que Schiller la alcanzara. Ese pequeño gesto ha sobrevivido a dos traslados por el parque desde que esta fundición del monumento de Weimar llegó en 1901."
   },
   "concourse-emmet": {
-    "hint": "Busca una mano tendida junto a la Academia de Ciencias.",
-    "fact": "Jerome Connor retrató a Robert Emmet en pleno discurso final ante un tribunal irlandés. Rodea la mano abierta. La súplica parece pasar de los jueces a quien se cruce en su camino."
+    "fact": "Fíjate en las manos de Robert Emmet. La izquierda se cierra junto al muslo y la derecha se abre hacia ti. Jerome Connor lo retrató pronunciando su último discurso ante un tribunal de Dublín en 1803. Emmet tenía veinticinco años.",
+    "hint": "Busca una mano abierta frente a la Academia de Ciencias."
   },
   "concourse-mclaren": {
     "hint": "Sigue la mirada del jardinero hasta la palma de su mano.",
     "fact": "Melvin Earl Cummings eligió una piña para captar la atención del hombre que cuidó Golden Gate Park durante décadas. John McLaren está a nuestra altura, con su mundo entero por un instante en la palma de la mano."
   },
   "concourse-burns": {
-    "hint": "Bajo el libro, busca a un labrador con dos caballos.",
-    "fact": "Melvin Earl Cummings dejó un libro en la mano del poeta y una escena rural en la base. El poema inscrito allí, A una margarita de la montaña, nació de una flor que Burns arrancó con el arado."
+    "hint": "Sigue las cintas bajo el nombre del poeta hasta la estrofa grabada en la piedra.",
+    "fact": "Melvin Earl Cummings puso un pequeño libro en la mano izquierda de Robert Burns. A sus pies, una estrofa recuerda la margarita que el poeta arrancó sin querer con el arado. El Club Caledonio de San Francisco donó esta placa de granito en 1970, dos años después del robo de la placa de bronce."
   },
   "concourse-grant": {
     "hint": "Mira qué sostiene el pilar de granito.",
@@ -40,8 +40,8 @@
     "fact": "Una arpista está de pie bajo el retrato de Beethoven. Esta fundición sigue el monumento de Henry Baerer en Central Park. Un coro masculino de Nueva York cruzó el país para cantar en la inauguración."
   },
   "concourse-cider": {
-    "hint": "Busca la figura pequeña junto a la prensa.",
-    "fact": "Thomas Shields-Clarke repartió de forma muy desigual el trabajo de hacer sidra. El padre hace fuerza en la prensa y el hijo, en cuclillas junto al barril, se lleva el primer sorbo."
+    "hint": "Busca al niño agachado junto al barril.",
+    "fact": "¿Por qué está el niño tan cerca de la prensa? Thomas Shields-Clarke le dio una pajita para beber el jugo de manzana recién exprimido que goteaba del caño. La pajita desapareció, pero el niño aún espera su primer sorbo. El bronce llegó a Golden Gate Park para la Exposición de Invierno de 1894."
   },
   "concourse-pioneer": {
     "hint": "Busca a los niños entre los pliegues de la falda.",

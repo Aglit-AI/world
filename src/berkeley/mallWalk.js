@@ -226,6 +226,7 @@ export function mallWalk(root,origin,district,ground,remember,arriveOutside){
   function leave(){
     if(!room)return;
     room.unsubscribe?.();
+    room.release?.();
     exit.enabled=false;
     if(G.focus===exit)G.focus=null;
     const i=G.interactables.indexOf(exit);
@@ -239,19 +240,20 @@ export function mallWalk(root,origin,district,ground,remember,arriveOutside){
     if(room.slime&&G.sys.pet?.companion()===room.slime)room.slime.show(room.slimeVisible);
     root.visible=true;
     group.removeFromParent();
-    for(const mesh of group.children){
+    if(room.dispose)room.dispose();
+    else for(const mesh of group.children){
       mesh.material.map?.dispose();mesh.material.dispose();mesh.geometry.dispose();
     }
     room=null;
   }
-  function enter(mall){
+  function enter(mall,create=build){
     if(!active)return false;
     leave();
     const {pos,yaw}=G.player;
     const outside={x:pos.x,z:pos.z,yaw,pitch:G.cam.pitch,dist:G.cam.dist,indoors:G.env.indoors};
     const sources=G.sys.climb.solids.sources;
     remember();
-    room=build(mall,district.frame,origin,ground);
+    room=create(mall,district.frame,origin,ground);
     room.outside=outside;
     room.slime=G.sys.pet?.companion();
     room.slimeVisible=room.slime?.fig.root.visible;
@@ -263,9 +265,10 @@ export function mallWalk(root,origin,district,ground,remember,arriveOutside){
     root.visible=false;
     const {group,spawn}=room;
     G.three.scene.add(group);
-    G.cam.pitch=.23;G.cam.dist=3.6;
+    G.cam.pitch=room.pitch??.23;G.cam.dist=room.dist??3.6;
     G.sys.player.teleport(group.position.x+spawn.x,group.position.z+spawn.z,spawn.yaw);
     room.unsubscribe=on('player:teleport',leave);
+    exit.label=mall.gallery?mall.name:exit.prompt;
     exit.enabled=true;
     G.interactables.unshift(exit);
     update(room.ox+spawn.x,room.oz+spawn.z);
@@ -309,7 +312,7 @@ export function mallWalk(root,origin,district,ground,remember,arriveOutside){
     G.cam.pitch=Math.min(G.cam.pitch,.54);
     // The camera has already followed the player this frame. Keep its near
     // plane inside even on a jump or a sudden upward orbit.
-    const camera=G.three.camera,top=room.group.position.y+5.55;
+    const camera=G.three.camera,top=room.group.position.y+(room.top??5.55);
     if(camera.position.y>top){
       G.cam.y=camera.position.y=top;
     }
@@ -318,7 +321,8 @@ export function mallWalk(root,origin,district,ground,remember,arriveOutside){
     // needs to locate a new segment or recover from a skipped wall.
     if(!contains(room.segment,x,z))recover(room,p,x,z);
     exit.x=p.x;exit.y=p.y;exit.z=p.z;
+    room.interact?.(x,z,exit);
     return true;
   }
-  return {streetPoint,activate(){active=true},deactivate(){leave();active=false},leave,enter,update,get floor(){return room?.floor}};
+  return {streetPoint,activate(){active=true},deactivate(){leave();active=false},leave,enter,update,artView:aspect=>room?.artView?.(aspect),get floor(){return room?.floor}};
 }

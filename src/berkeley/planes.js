@@ -182,9 +182,36 @@ function plane(seed,flush,distant=false,esplanade=false){
   return geo;
 }
 
-export function planeRows(city,trees,ground,store,offset){
+function season(){
   const month=Number(new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',month:'numeric'}).format(new Date()));
   const flush=[0,0,0,.24,.62,.86,1,1,1,.9,.76,.46,0][month];
+  return {month,flush};
+}
+
+export function planeFigure(compact=false){
+  const {month,flush}=season();
+  const obj=new T.Mesh(plane(452,flush,compact,true),paint(month,flush));
+  return {obj,free(){obj.geometry.dispose();obj.material.map.dispose();obj.material.dispose()}};
+}
+
+// Share one pair of seasonal meshes across all fitted survey trees.
+// Fit both detail levels inside the approved footprint, keeping the pivot.
+export function planeParts(){
+  const {month,flush}=season();
+  const lods=[false,true].map(far=>{
+    const geo=plane(452,flush,far,true),p=geo.attributes.position;
+    let reach=0,top=0;
+    for(let i=0;i<p.count;i++){
+      reach=Math.max(reach,Math.hypot(p.getX(i),p.getZ(i)));
+      top=Math.max(top,p.getY(i));
+    }
+    return geo.scale(3/reach,7/top,3/reach);
+  });
+  return [{slot:'Plane',leaves:true,material:paint(month,flush),lods:[...lods,lods[1]]}];
+}
+
+export function planeRows(city,trees,ground,store,offset){
+  const {month,flush}=season();
   const paintwork=paint(month,flush),rows=new Map(),radii=new Map();
   const obj=new T.Object3D();
   for(const [x,z] of trees){

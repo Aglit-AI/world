@@ -1,3 +1,4 @@
+import { RECRUITMENT_ENABLED } from '../wildlife/rules.js';
 import { direction } from '../menu-keys.js';
 // =============================================================================
 // trapping/index.js - laying traps and showing what they hold (TRAPPING.md). Tab uses what is chosen in the belt, a trap or a potion;
@@ -156,7 +157,7 @@ function pick(o, tap = false) {
 function hungry() {
   const P = G.player.pos; let best = null, d = HUSH.REACH - 0.5;
   for (const t of traps.values()) for (const H of t.held) {
-    if (H.a?.native) continue; // The World offers Tame at the animal itself.
+    if (H.a && (!RECRUITMENT_ENABLED || H.a.native)) continue;
     const o = H.e || H.a; if (H.calm || H.until <= ms() || H.k === 'f' || (H.e && !(H.e.alive && hushable(H.e) && isWorn(size(H.e), H.e.hp / H.e.maxHp)))) continue;
     const q = Math.hypot(o.x - P.x, o.z - P.z); if (q < d) { d = q; best = { t, H, o }; }
   }
@@ -167,7 +168,7 @@ function feed() {
   const q = hungry(); if (!q) return false;
   if (fedT > 0) return true;
   if (!itemCount(HUSH.item)) { belt.shake(); say('No Hush Buns left. Make some with ; from a sunberry and wheat.'); return true; }
-  if (full()) { say('You have as many pets as you can look after. Open Your pets (P) to release one.'); return true; }
+  if (RECRUITMENT_ENABLED && full()) { say('You have as many pets as you can look after. Open Your pets (P) to release one.'); return true; }
   const P = G.player; fedT = 1; P.yaw = Math.atan2(q.o.x - P.pos.x, q.o.z - P.pos.z);
   hush.toss({ x: P.pos.x, y: P.pos.y + 1.3, z: P.pos.z }, { x: q.o.x, y: (q.o.y || 0) + tall(q.H) * 0.7, z: q.o.z }); sound('gather', P.pos.x, P.pos.z, 0.6, 1.3);
   tell({ a: 'bait', k: q.H.k, i: q.H.k === 'o' ? q.t.i : q.H.id }); return true;
@@ -191,8 +192,8 @@ function hushed(m) {
   if (got && got[1].length) emit('drop:spawn', { x, y, z, glint: 0, starseeds: 0, items: got[1].map(([ref, count]) => ({ ref, count })) });
   if (!mine && !got) return;
   const f = G.quests.flags, key = 'hush.' + d, n = f[key] = (f[key] || 0) + 1;
-  const caught = mine && m.k !== 'w' && !!d && G.sys.wildlife?.pets.add(d.startsWith('mon_') ? d.slice(4) : 'enemy_'+d, false) >= 0;
-  hush.card('Hushed!', name + (caught ? ' joins your pack' : H && H.a ? (mine ? ' comes home with you' : ' found a friend') : n === 1 ? ', the first one ever' : ', number ' + n));
+  const caught = RECRUITMENT_ENABLED && mine && m.k !== 'w' && !!d && G.sys.wildlife?.pets.add(d.startsWith('mon_') ? d.slice(4) : 'enemy_'+d, false) >= 0;
+  hush.card('Hushed!', name + (caught ? ' joins your pack' : RECRUITMENT_ENABLED && H && H.a ? (mine ? ' comes home with you' : ' found a friend') : n === 1 ? ', the first one ever' : ', number ' + n));
   emit('trap:hushed', { id: d, name, n, mine, animal: !!(H && H.a) }); emit('save:request', {});
 }
 
@@ -211,7 +212,7 @@ export function hear(m) {
       asked = 0; removeItem(TRAPS[m.k].item, 1); emit('trap:laid', { kind: m.k });
       if (!G.quests.flags.trapGuide) {
         G.quests.flags.trapGuide = true;
-        say(G.sys.real ? 'When an animal gets caught, approach it and select Tame.' : 'Lead a creature into the trap. Feed wildlife a bun right away. Weaken enemies first.', 'info');
+        say('Lead a creature into the trap to hold it briefly.', 'info');
       }
     }
     sound('chest', m.x, m.z, 0.5, 1.3); return;
@@ -253,8 +254,7 @@ function snap(t, m) {
   }
   if (t.held.length && t.p === you()) {
     const H = t.held[0];
-    if (H.a?.native) say('Approach and select Tame before it escapes!', 'info');
-    else if (H.a) say('Approach and use the bun to bring this animal home.', 'info');
+    if (H.a) say('The animal will escape shortly.', 'info');
     else if (H.e && hushable(H.e)) say('Lower its health to ' + Math.round(HUSH.WORN[size(H.e)] * 100) + '% or less, then give it a bun.', 'info');
     else say('It can only be held. Strike now!', 'info');
   }

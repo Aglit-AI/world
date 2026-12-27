@@ -577,38 +577,179 @@ export function bayside({id,x,z,work},ground,{parent},store,offset){
       break;
     }
     case 'bayside-west':{
-      const granite='#c4bfb1',line='#86857e',carving='#d8d5c7';
-      // Panels are tangent to an arc facing the Pacific. Vary line
-      // lengths to recall the roll without inventing any individual name.
-      const turn=-2.41,R=23,step=.0575;
-      for(let i=-6;i<=6;i++){
-        const a=i*step,h=i===6?3.01:2.329;
-        frame(R*(sin(a)*cos(turn)+(1-cos(a))*sin(turn)),R*((1-cos(a))*cos(turn)-sin(a)*sin(turn)),turn-a);
-        block(0,.077,0,1.364,.697,1.062,line);
-        block(0,h/2+.133,0,1.328,h-.243,.521,granite);
-        block(0,h,0,1.342,.088,.631,alabaster);
-        block(0,h*.505,.253,1.313,h-.87,.024,'#bcb8ab');
-        contact(0,0,1.339,.865,h);
-        if(Math.abs(i)<6)marks(0,1.303,.273,1.102,1.419,38,line);
-        if(i===-6||i===5){
-          block(0,1.35,.32,.822,.822,.072,shade);
-          for(const e of sides)oval(e*.116,1.364,.374,.124,.3,.031,carving,.875*e,0,9);
+      // USGS CA_SanFrancisco_1_B23. The wall retains an uphill bank.
+      // Take the finished floor from the visitor side, away from the crest.
+      frame(0,0,0);
+      const floor=Math.max(-.65,Math.min(.35,grade(-5.8,6.9)))+.025;
+      const ash='#c1c2bf', light='#d8d8d1', seam='#93958f', letters='#999c9b';
+      const stone='#d1d1c9', pale='#e1e1d9', shadow='#aaa99f', recess='#767974';
+      // Tangent facets around the measured 20.755 m radius. Thin engraved
+      // strokes are part of the mesh, with no generated names or textures.
+      const R=20.755,start=-.206,step=.751/8,half=R*Math.tan(step/2);
+      function streak(a,b,h,t,c,z=.313){
+        face([[a,h,z],[b,h,z],[b,h+t,z],[a,h+t,z]],c);
+      }
+      function tablet(l,r,y,h,n){
+        for(let j=0;j<n;j++){
+          const d=(r-l)/4,top=y-h*(j+.5)/n;
+          for(let u=0;u<4;u++){
+            const x=l+d*u;
+            streak(x,x+d*(.52+.41*random()),top,.011,letters);
+          }
         }
       }
-      block(0,.197,1,1.39,.43,1.436,granite);
-      block(0,.453,1,1.188,.1,1.232,carving);
-      contact(0,1,1.395,1.435,2.811);
-      profiles([[.503,.468,.353,0,1],[.87,.391,.318,0,1],[1.394,.334,.24,.034,1],
-        [1.691,.253,.204,.034,1],[2.071,.339,.227,0,1],[2.244,.212,.179,0,1]],carving,52,.073);
-      bust(0,2.435,1,.38,carving,granite,line);
-      oval(0,2.531,.961,.192,.162,.216,granite);
-      for(const e of sides){
-        beam([e*.275,2.121,1],[e*.389,1.792,1.16],.109,carving,.078);
-        beam([e*.389,1.792,1.16],[e*.189,1.74,1.407],.082,carving,.066);
-        oval(e*.175,1.724,1.404,.076,.074,.069,granite);
+      function relief(y,s){
+        // A low, spread-winged emblem above the dedication.
+        for(const side of sides){
+          for(let j=0;j<5;j++){
+            const x=side*(.15+j*.071)*s, t=(.09+j*.04)*s;
+            plate([[0,y,.324],[x*.83,y+t-.085*s,.336],[x,y+t,.335],
+              [x*.93,y+t+.044*s,.331],[0,y+.058*s,.335]],[0,0,-.04],light,seam);
+          }
+          for(let j=0;j<4;j++){
+            const x=side*(.1+j*.066)*s;
+            oval(x,y-.128*s+.035*s*j,.338,.071*s,.031*s,.028,light,side*.32,0,6);
+          }
+        }
+        oval(0,y,.35,.072*s,.144*s,.045,light,0,0,8);
+        oval(-.034*s,y+.147*s,.354,.071*s,.048*s,.042,light,0,0,7);
       }
-      hoop(0,1.512,1.417,.263,.042,shade);
-      around(19,a=>oval(.26*sin(a),1.512+.26*cos(a),1.432,.032,.072,.035,carving,-a+.6,0,7));
+      for(let i=0;i<8;i++){
+        const a=start+(i+.5)*step;
+        frame(-20.065+R*cos(a),-2.404+R*sin(a),-PI/2-a);
+        const low=Math.min(floor-.22,grade(-half,.27)-.09,grade(half,.27)-.09);
+        const crest=floor+3.72;
+        // Bevel the ends to meet the neighbouring stone on the radial joint.
+        const panel=(u,v,y)=>[u*half*(1-v/R),y,v];
+        const corners=y=>[panel(-1,-.30,y),panel(-1,.30,y),panel(1,.30,y),panel(1,-.30,y)];
+        const top=corners(crest),bottom=corners(low);
+        face(top,light);
+        for(let j=0;j<4;j++){
+          const k=(j+1)%4;
+          face([bottom[j],bottom[k],top[k],top[j]],j===1?ash:'#b0b2af');
+        }
+        contact(0,0,2*half+.024,.614,crest);
+        const w=half*(1-.30/R);
+        streak(-w,-w+.014,floor,3.719,seam,.305);
+        for(let j=1;j<=6;j++)streak(-w,w,floor+.598*j,.011,j===6?light:seam,.306);
+        if(i===0){
+          relief(floor+2.625,1.43);
+          for(let j=0;j<9;j++){
+            const a=j===0?.64:j===8?.41:.74;
+            streak(-a,a,floor+1.998-.121*j,.024,letters);
+          }
+        }else{
+          for(const s of sides){
+            streak(.64*s-.034,.64*s+.034,floor+3.296,.013,seam);
+            streak(.64*s-.007,.64*s+.007,floor+3.269,.067,seam);
+          }
+          streak(-.47,.47,floor+3.28,.036,letters);
+          if(i===7){
+            tablet(-.86,.86,floor+3.155,.38,8);
+            relief(floor+2.36,.68);
+            streak(-.47,.47,floor+1.757,.035,letters);
+            tablet(-.86,.86,floor+1.68,.48,10);
+            relief(floor+.756,.68);
+          }else tablet(-.876,.876,floor+3.151,2.844,i===1?65:66);
+        }
+      }
+      // Columbia stands free of the taller screen. Its granite returns
+      // continue into the bank, leaving a narrow passage behind the plinth.
+      frame(-5.82,8.6,-PI/2-.665);
+      const high=floor+4.35;
+      const backing=(a,b,w,d)=>{
+        const low=Math.min(floor-.24,grade(a,b)-.12);
+        block(a,(high+low)/2,b,w,high-low,d,ash);
+        contact(a,b,w,d,high);
+      };
+      backing(0,-1.781,4.84,.656);
+      for(const s of sides)backing(2.126*s,-2.544,.582,.89);
+      for(let j=1;j<=7;j++)streak(-2.419,2.419,floor+j*.598,.012,seam,-1.448);
+      const plinth=Math.min(floor-.16,grade(0,0)-.1);
+      block(.047,(plinth+floor+1.214)/2,-.148,1.144,floor+1.214-plinth,1.28,ash);
+      block(.047,floor+1.27,-.148,1.162,.112,1.296,light);
+      block(.047,floor+1.395,-.148,1.022,.138,1.15,stone);
+      contact(.047,-.148,1.162,1.296,floor+3.912);
+      const foot=floor+1.464;
+      const p=(x,y,z)=>[x,foot+y,z-.155];
+      const round=(x,y,z,w,h,d,c,t=0,n=8)=>oval(...p(x,y,z),w,h,d,c,t,0,n);
+      const run=(a,b,r,c,end=r,n=7)=>beam(p(...a),p(...b),r,c,end,n);
+      const ridge=(row,r,c)=>tube(row.map(q=>p(...q)),r,c,false,5,8);
+      const folds=(rows,c,n=20,k=0)=>profiles(rows.map(([h,w,d,x=0,z=0])=>[foot+h,w,d,x,z-.155]),c,n,k);
+      // Narrow, almost architectural pleats. The left knee steps forward
+      // under the mantle, and both sandals come out from the hem.
+      folds([[.022,.276,.188,-.015,0],[.075,.3,.198,-.012,.012],[.272,.276,.183,-.006,.011],
+        [.645,.282,.216,.013,.037],[.834,.284,.221,.013,.032],[1.126,.247,.194,-.006,.008],
+        [1.45,.202,.158,-.018,0],[1.53,.237,.156,-.014,0]],stone,40,.036);
+      for(const s of sides){
+        const f=s>0?.106:.031;
+        round(.164*s,.044,.136+f,.081,.052,.149,light);
+        for(let j=0;j<4;j++)round(.16*s+.031*(j-1.5),.035,.253+f,.017,.024,.033,pale,0,6);
+      }
+      for(let j=-3;j<=3;j++){
+        const a=j*.061;
+        const z=.214-.78*a*a;
+        ridge([[a-.029,.077,z-.013],[a-.018,.45,z+.003],[a,.773,z+.039],
+          [.92*a-.012,1.134,z-.006],[.72*a-.019,1.51,z-.061]],.012,j%2?light:shadow);
+      }
+      // Folded shoulder cape and a long panel falling behind the lowered arm.
+      folds([[.045,.125,.094,.293,-.226],[.24,.146,.119,.265,-.215],
+        [.931,.116,.123,.249,-.165],[1.61,.086,.112,.264,-.073],[1.782,.078,.102,.251,-.043]],ash,15,.026);
+      folds([[1.428,.232,.179,-.013],[1.467,.252,.184,-.014],[1.507,.244,.172,-.015],
+        [1.67,.29,.189,-.016],[1.802,.337,.178,-.018],[1.921,.326,.145,-.022],
+        [1.986,.112,.123,-.017]],light,24,.018);
+      for(let j=0;j<3;j++)ridge([[-.21,1.939,.114],[-.105,1.859-.055*j,.17],
+        [-.012,1.833-.057*j,.184],[.102,1.867-.05*j,.164],[.23,1.92,.107]],.01,j===1?stone:pale);
+      for(const s of sides){
+        run([s*.276,1.905,-.01],[s*.336,1.446,.009],.098,stone,.088,10);
+        run([s*.336,1.446,.009],[s*.362,1.186,.11],.083,light,.054,9);
+        for(let j=0;j<3;j++)ridge([[s*.241,1.824-j*.12,.126],[s*.313,1.774-j*.117,.11],
+          [s*.392,1.688-j*.119,.032],[s*.306,1.682-j*.119,-.09]],.015,ash);
+        round(.359*s,1.134,.127,.059,.092,.071,light);
+        for(let j=-1;j<=2;j++)run([s*.368+.018*j,1.161,.172],[s*.345+.019*j,1.069,.18],.012,pale,.009,5);
+      }
+      // Upright round shield. A shallow radial relief and two narrow rims
+      // remain readable from the north side of the terrace.
+      const shield=(u,v,t)=>p(-.386+.464*u-.886*t,.561+v,-.035+.886*u+.464*t);
+      const rim=(a,r,t)=>shield(r*sin(a),r*cos(a),t);
+      for(let j=0;j<36;j++){
+        const a=tau*j/36,b=tau*(j+1)/36;
+        face([rim(a,.554,.022),rim(b,.554,.022),shield(0,0,.094)],j%2?stone:ash);
+        face([rim(a,.554,-.054),rim(b,.554,-.054),rim(b,.554,.022),rim(a,.554,.022)],shadow);
+        face([rim(b,.554,-.054),rim(a,.554,-.054),shield(0,0,-.045)],ash);
+      }
+      for(const r of [.505,.554])tube(path(32,u=>rim(u*tau,r,.027)),.012,pale,true,5,32);
+      beam(shield(0,0,.081),shield(0,0,.124),.093,light,.078,13);
+      // The branch is in her left hand, on the viewer's right.
+      ridge([[.422,1.172,.083],[.34,1.08,.171],[.215,1.027,.222],[.055,.988,.235]],.012,ash);
+      for(let j=0;j<6;j++){
+        const a=.087+j*.052,h=.992+.015*j+.0018*j*j;
+        round(a,h+(j%2?.02:-.02),.241-.0027*j*j,.051,.018,.026,j%2?pale:stone,j%2?.68:-.16,7);
+      }
+      // Small bird form beside the train at the viewer's right.
+      round(.39,.23,-.31,.091,.201,.105,ash,-.24);
+      round(.435,.394,-.264,.071,.064,.067,light);
+      run([.426,.406,-.244],[.412,.384,-.153],.035,stone,.008);
+      for(let j=0;j<4;j++)round(.396+j*.023,.18+.018*j,-.255,.017,.148,.045,stone,-.159,6);
+      // Long neck, smooth cheek planes, level gaze and the rolled hair.
+      folds([[1.927,.105,.097,-.014],[2.015,.082,.089,-.013],[2.136,.087,.091,-.014,.012]],stone,15);
+      folds([[2.069,.043,.055,-.007,.084],[2.09,.079,.085,-.006,.061],
+        [2.143,.107,.111,-.01,.037],[2.203,.12,.115,-.012,.028],
+        [2.248,.118,.119,-.012,.026],[2.302,.112,.114,-.014,.021],[2.348,.081,.085,-.015,.014]],light,16);
+      round(-.021,2.263,-.037,.148,.172,.141,ash,0,11);
+      round(-.012,2.393,.018,.103,.054,.104,stone,0,10);
+      for(const s of sides){
+        round(s*.113-.017,2.186,-.028,.05,.099,.089,ash,.122*s);
+        round(s*.101-.015,2.188,.036,.022,.044,.026,stone);
+        round(.042*s-.01,2.209,.138,.027,.009,.008,recess,.05*s);
+        round(.043*s-.01,2.226,.139,.042,.008,.011,stone,-.065*s);
+        run([-.01,2.123,.153],[.029*s-.01,2.121,.145],.004,shadow,.002,5);
+        for(let j=0;j<6;j++)round(.012*s-.014+s*.021*j,2.347-.0022*j*j,.116-.0026*j*j,
+          .019,.048,.027,stone,s*.51,6);
+      }
+      run([-.01,2.234,.136],[-.011,2.164,.173],.011,light,.015);
+      round(-.011,2.164,.161,.021,.011,.014,pale);
+      round(-.009,2.112,.15,.027,.006,.007,pale);
       break;
     }
     case 'bayside-sun':{

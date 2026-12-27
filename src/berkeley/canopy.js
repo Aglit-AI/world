@@ -100,10 +100,10 @@ export function canopy(){
     for(const group of groups)for(const {mesh} of group)mesh.count=0;
     for(let i=0;i<rows.length;i++){
       if(levels[i]>=groups.length)continue;
-      const [matrix,tint]=rows[i];
-      for(const {mesh,base,leaves} of groups[levels[i]]){
+      const [matrix,tint,bloom]=rows[i];
+      for(const {mesh,base,leaves,flowers} of groups[levels[i]]){
         mesh.setMatrixAt(mesh.count,matrix);
-        color.set(base||tint);
+        color.set((flowers&&bloom)||base||tint);
         if(leaves)color.lerp(white,.41);
         mesh.setColorAt(mesh.count++,color.multiplyScalar(leaves?1.06:1.24));
       }
@@ -121,7 +121,7 @@ export function canopy(){
       const mesh=new T.InstancedMesh(part.lods[i],part.material,rows.length);
       mesh.receiveShadow=true;mesh.castShadow=i===0||!bush&&i===1;
       parent.add(mesh);
-      return {mesh,base:paint[part.slot],leaves:part.leaves};
+      return {mesh,base:paint[part.slot],leaves:part.leaves,flowers:part.slot==='Flowers'};
     }));
     const set={rows,groups,bush,name,parts,levels:new Uint8Array(rows.length).fill(255)};
     if(!bush){

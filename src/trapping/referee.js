@@ -1,3 +1,4 @@
+import { RECRUITMENT_ENABLED } from '../wildlife/rules.js';
 // =============================================================================
 // trapping/referee.js - who may lay a trap, where and how many, what it catches and for how long (TRAPPING.md). Pure: no three.js, no DOM.
 // The server keeps one per room (relay at the end); a game played alone keeps one of its own and talks to it in the same words.
@@ -42,6 +43,7 @@ export class Traps {
   }
   /** The player only says whom the bun is for. Whether it is held, tired enough and near is looked up here. */
   bait(p, m, ms) {
+    if (!RECRUITMENT_ENABLED && m.k === 'w') return this.no(p, 'loose');
     if (!['m', 'w', 'o', 'e', 'f'].includes(m.k) || !(whole(m.i, 0, 1e9) || (m.k === 'f' && typeof m.i === 'string' && m.i.length < 40))) return 10;
     if (m.k === 'f') return this.no(p, 'great');
     const key = m.k + ':' + m.i, o = m.k === 'o', t = o ? this.list.get(m.i) : null, s = o ? t && t.p === p && t.sprung && t.own && ms < t.over ? { t, until: t.over } : null : this.holding(m.k, m.i, ms);

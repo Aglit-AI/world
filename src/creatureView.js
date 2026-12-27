@@ -2,9 +2,12 @@
 // draw only when the user turns it or the panel changes size.
 import * as T from 'three';
 import { G } from './core.js';
+import { number } from './i18n.js';
+import { dogs,dimensions } from './animalScale.js';
+import { nativeSpecies } from './wildlife/nativeSpecies.js';
 import { fieldFigure } from './fieldPortrait.js';
 
-export function creatureView(stage, entry, failure) {
+export function creatureView(stage, entry, failure, makeFigure) {
   const canvas = document.createElement('canvas');
   canvas.setAttribute('role','img');
   canvas.setAttribute('aria-label',entry.name + ' · 3D');
@@ -18,9 +21,39 @@ export function creatureView(stage, entry, failure) {
   const pivot = new T.Group();
   scene.add(pivot);
   let resource, radius, target, frame, pixels, error = false, closed = false;
+  // An orthographic portrait fits each subject independently. A short
+  // ruler preserves its physical size at every angle and window width.
+  const measured=entry.kind==='fossil'||entry.id?.startsWith?.('catalog_')||dogs.has(entry.id)||dimensions(nativeSpecies.get(entry.id)?.taxon)||
+    (entry.kind==='plant'&&['Cork Oak','Magnolia','Saucer magnolia','Manzanita','Fortnight Lily','Yellow fortnight lily'].includes(entry.id));
+  function ruler(w,h){
+    if(!measured||w<120||h<100)return;
+    const pixelsPerCm=w/(camera.right-camera.left)/100;
+    const cm=[200,100,50,20,10,5,2,1,.5].find(n=>n*pixelsPerCm<=Math.min(84,w*.24));
+    if(!cm)return;
+    const length=cm*pixelsPerCm;
+    const label=cm>=100?number(cm/100)+' m':number(cm)+' cm';
+    context.save();
+    // WebGL readback rows display bottom up on this canvas.
+    context.setTransform(canvas.width/w,0,0,-canvas.height/h,0,canvas.height);
+    context.font='600 13px system-ui';context.textAlign='center';
+    context.fillStyle='rgba(255,253,246,.86)';
+    const box=Math.max(length,context.measureText(label).width)+16;
+    context.beginPath();context.roundRect(8,8,box,34,7);context.fill();
+    context.translate(8+box*.5,0);
+    context.fillStyle=context.strokeStyle='#29433d';
+    context.fillText(label,0,24);
+    context.lineWidth=1.6;context.beginPath();
+    context.moveTo(-length/2,30);context.lineTo(-length/2,35);
+    context.lineTo(length/2,35);context.lineTo(length/2,30);context.stroke();
+    context.restore();
+  }
   const previous = new T.Color();
   const observer = new ResizeObserver(request);
-  let yaw = entry.kind === 'fish' ? .12 : .62;
+  // A suspended skeleton is very shallow from the edge of the wing.
+  // Start along the body axis so both wingtips and the beak are visible.
+  const spread=entry.id==='ucmp-wallace';
+  let fossilHeight=0;
+  let yaw = spread ? Math.PI*.47 : entry.kind === 'fish' || entry.kind === 'fossil' ? .12 : .62;
   function request() {
     if (!closed && resource && !frame) frame = requestAnimationFrame(draw);
   }
@@ -39,10 +72,11 @@ export function creatureView(stage, entry, failure) {
       target.setSize(width,height);
       pixels = context.createImageData(width,height);
     }
-    const extent = radius * Math.max(1,h/w);
+    const extent = fossilHeight ? Math.max(fossilHeight,radius*h/w) : radius * Math.max(1,h/w);
     camera.top = extent; camera.bottom = -extent;
     camera.right = extent*w/h; camera.left = -camera.right;
-    camera.position.set(Math.sin(yaw)*radius*4, radius*1.15, Math.cos(yaw)*radius*4);
+    camera.position.set(Math.sin(yaw)*radius*4, radius*(spread?2.36:1.15), Math.cos(yaw)*radius*4);
+    camera.near = radius*.1; camera.far = radius*10;
     camera.lookAt(0,0,0);
     camera.updateProjectionMatrix();
     const old = renderer.getRenderTarget(), alpha = renderer.getClearAlpha();
@@ -54,6 +88,7 @@ export function creatureView(stage, entry, failure) {
       renderer.render(scene,camera);
       renderer.readRenderTargetPixels(target,0,0,width,height,new Uint8Array(pixels.data.buffer));
       context.putImageData(pixels,0,0);
+      ruler(w,h);
     } catch (err) { failed(err); }
     finally {
       renderer.setRenderTarget(old); renderer.setClearColor(previous,alpha);
@@ -66,7 +101,8 @@ export function creatureView(stage, entry, failure) {
     console.warn('Journal model unavailable',entry.id,err);
     failure();
   }
-  fieldFigure(entry).then(figure => {
+  const load = new AbortController();
+  Promise.resolve().then(()=>makeFigure?makeFigure():fieldFigure(entry,load.signal)).then(figure => {
     if (closed || !stage.isConnected) { figure?.free(); return; }
     if (!figure) return failed('No model for this species');
     resource = figure;
@@ -78,13 +114,19 @@ export function creatureView(stage, entry, failure) {
       const bounds = o.isInstancedMesh ? o : o.geometry;
       if (!bounds.boundingBox) bounds.computeBoundingBox();
       part.copy(bounds.boundingBox).applyMatrix4(o.matrixWorld);
-      if (part.max.y-part.min.y > .001) box.union(part);
+      if (part.max.y-part.min.y > (makeFigure?0:.001)) box.union(part);
     });
     if (box.isEmpty()) return failed('Empty model');
     box.getCenter(center);
     pivot.position.copy(center).negate();
     const dimensions = box.getSize(new T.Vector3());
-    radius = Math.max(.02,dimensions.y*.64,Math.hypot(dimensions.x,dimensions.z)*.56);
+    radius = Math.max(makeFigure?.00001:.02,dimensions.y*.64,Math.hypot(dimensions.x,dimensions.z)*.56);
+    // Retain framing at every yaw and let long, low mounts use the width
+    // of the page. The scale bar reads back the resulting camera width.
+    if(entry.kind==='fossil'){
+      const pitch=Math.atan((spread?2.36:1.15)/4);
+      fossilHeight=.56*(dimensions.y*Math.cos(pitch)+Math.hypot(dimensions.x,dimensions.z)*Math.sin(pitch));
+    }
     observer.observe(stage); request();
   }).catch(failed);
   let anchor;
@@ -103,6 +145,7 @@ export function creatureView(stage, entry, failure) {
     rotate(by) { yaw += by; request(); },
     dispose() {
       closed = true;
+      load.abort();
       observer.disconnect();
       cancelAnimationFrame(frame);
       resource?.free(); target?.dispose();

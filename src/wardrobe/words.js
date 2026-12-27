@@ -35,6 +35,7 @@ const CUT = [
   ['hair', 'cut', 'long', /long|loose|flowing/], ['hair', 'cut', 'bob', /short|shorter/], ['hair', 'cut', 'braid', /braided/],
   ['coat', 'coat', 'long', /long|longer|big/], ['coat', 'coat', 'puffer', /puffy|warm|winter|padded/], ['overcoat', 'coat', 'long'], ['jacket', 'coat', 'puffer', /puffy|warm|winter|padded|big/], ['puffer', 'coat', 'puffer'], ['robe', 'coat', 'robe'], ['robes', 'coat', 'robe'],
   ['sleeves', 'sleeve', 'bell', /bell|long|wide|flowing/], ['sleeves', 'sleeve', 'puff', /puff|puffy|puffed|round|short/], ['cuffs', 'sleeve', 'cuff'],
+  ['skirt', 'hem', 'knee', /^knee$/], ['skirt', 'hem', 'midi', /^(midi|calf)$/], ['skirt', 'hem', 'maxi', /^(maxi|long|longer|ankle)$/], ['skirt', 'hem', 'short', /^(mini|short)$/],
   ['skirt', 'lower', 'tiers', /layered|tiered|frilly|ruffled/], ['skirt', 'lower', 'pleats'], ['trousers', 'lower', 'wide', /wide|baggy|loose/], ['pants', 'lower', 'wide', /wide|baggy|loose/],
   ['boots', 'boot', 'snow', /snow|fur|furry|warm|winter/], ['boots', 'boot', 'tall', /tall|high|long|riding/], ['boots', 'boot', 'laced', /laced|lace|short|walking/],
   ['cape', 'cape', 'hood', /hooded/], ['cloak', 'cape', 'hood', /hooded/], ['hood', 'cape', 'hood'], ['cape', 'cape', 'short', /short|shoulder|small/], ['cape', 'cape', 'long'], ['cloak', 'cape', 'long'],

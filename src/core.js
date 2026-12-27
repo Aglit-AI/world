@@ -65,8 +65,8 @@ export const C = Object.freeze({
   // hero body
   HERO_RADIUS: 0.4, HERO_HEIGHT: 1.65, EYE_HEIGHT: 1.45,
   // movement (m/s, m/s^2)
-  GRAVITY: 30, WALK_SPEED: 5.4, SPRINT_SPEED: 8.8, SWIM_SPEED: 3.4, SWIM_FAST_SPEED: 5.2, CLIMB_SPEED: 2.5,
-  GLIDE_SPEED: 9.5, GLIDE_FALL: 1.9, JUMP_SPEED: 10.5, CLIMB_JUMP: 2.6, AIR_CONTROL: 0.55,
+  GRAVITY: 9.80665, WALK_SPEED: 5.4, SPRINT_SPEED: 8.8, SWIM_SPEED: 3.4, SWIM_FAST_SPEED: 5.2, CLIMB_SPEED: 2.5,
+  GLIDE_SPEED: 9.5, GLIDE_FALL: 1.9, JUMP_SPEED: 6, CLIMB_JUMP: 2.6, AIR_CONTROL: 0.55,
   DASH_SPEED: 17, DASH_TIME: 0.26, DASH_IFRAME: 0.32, DASH_CD: 0.55,
   MAX_WALK_SLOPE: 0.84,               // rad (~48 deg): steeper ground cannot be walked up, heroes slide / climb
   CLIMB_SLOPE: 0.96,                  // rad (~55 deg): pushing into ground at least this steep starts a climb
@@ -639,7 +639,7 @@ export function createIntent() {
     sprint: false, dash: false,   // level / edge (sprint pressed this frame)
     attack: false, attackHeld: false, attackHeldT: 0, attackReleased: false,
     skill: false, ult: false,     // edges
-    interact: false,              // edge
+    interact: false, interactHeld: false, // edge / level
     switchTo: 0,                  // edge: 0 = none, 1..4 = party slot
     lockOn: false, drop: false,   // edges (toggle target lock / let go of a climb, cancel glide)
     menu: null,                   // edge: null | 'pause' | 'map' | 'character' | 'inventory' | 'quests' | 'starcall'
@@ -652,7 +652,7 @@ export function createIntent() {
 export function clearIntentEdges(i) {
   i.lookX = 0; i.lookY = 0; i.zoom = 0;
   i.jump = false; i.dash = false; i.attack = false; i.attackReleased = false;
-  i.skill = false; i.ult = false; i.interact = false; i.switchTo = 0;
+  i.skill = false; i.ult = false; i.interact = i.interactHeld = false; i.switchTo = 0;
   i.lockOn = false; i.drop = false; i.menu = null; i.confirm = false; i.cancel = false;
 }
 
@@ -1226,6 +1226,7 @@ function keepStaleSave() {
 }
 /** Write the save to localStorage (never throws). Emits 'save:done' { ok }. */
 export function saveToStorage() {
+  if (G.accountDeleted) return false; // The final pagehide must not recreate this journey.
   if (G.sys.real && !G.sys.real.returnPoint) return false;
   let ok = false, savedAt;
   keepStaleSave();

@@ -1,8 +1,14 @@
+import {canSummon} from '../pet/travel.js';
+import {travelLabel} from '../pet/travel.js';
+import { divePets } from '../divePets.js';
 import { portrait } from '../fieldPortrait.js';
 import { t, number } from '../i18n.js';
 import { speciesName } from '../fieldLabels.js';
 import { brandHeader, worldClose, worldBack, menuIcon } from '../worldMenu.js';
-import { animalFlag as FLAG, fieldPlace } from '../fieldJournal.js';
+import { examine, sightingFacts } from '../speciesExam.js';
+import { fieldPlace } from '../fieldJournal.js';
+import { nativeSpecies } from './nativeSpecies.js';
+import { companionNames, animalFlag as FLAG, animalRecord, journalId, journalName, recordedAnimal } from '../animalIdentity.js';
 import { animalPerk } from '../mount/perks.js';
 import { navigate } from '../menu-keys.js';
 // Pets stay on P. Recorded animals appear alongside catches in the main Journal.
@@ -13,17 +19,27 @@ import * as pets from './pets.js';
 let root = null, grid = null, head = null, open = false, uiRoot = null;
 
 function flags() { const q = G.quests; if (!q) return null; return q.flags || (q.flags = {}); }
-export function seen(id) { const f = flags(); return !!(f && f[FLAG + id]); }
+export function seen(id, info) { return recordedAnimal(flags(),id,info); }
 export function count() { let n = 0; for (const k of KINDS) if (seen(k.id)) n++; return n; }
 
 /** First meeting: remember it, say so. Returns true only the first time. */
-export function meet(k) {
-  const f = flags(); if (!f || f[FLAG + k.id]) return false;
-  f[FLAG + k.id] = { name: k.name, place: fieldPlace() };
-  emit('journal:recorded', { tab: 'animals', name: k.name });
-  emit('toast',{text:t('field.animalRecorded', '{name} recorded in Animals.', { name: speciesName(k.id, k.name) }),kind:'good',record:{id:k.id,kind:k.def?.kind || 'animal',name:k.name}});
+export function meet(k,place,depth) {
+  const f = flags(), id = journalId(k.id,k);
+  if (!f || recordedAnimal(f,id)) return false;
+  // Never save a nickname as a new species, even when a visitor lacks metadata.
+  const island = Object.hasOwn(KIND,id) && KIND[id];
+  if (!island && !companionNames.has(id) && !nativeSpecies.has(id) &&
+      !(/^catalog_[1-9]\d{0,10}$/.test(id) && k.row?.[1] && id === 'catalog_'+k.row[0])) return false;
+  const record = animalRecord(id,island || k);
+  if (!record.name) return false;
+  const entry={...record,place:place||fieldPlace(),...sightingFacts(k.row,depth)};
+  f[FLAG + id]=entry;
+  const display=journalName(id,record);
+  emit('journal:recorded',{tab:'animals',name:record.name,
+    record:{id,kind:k.def?.kind||'animal',name:display,taxon:record.taxon}});
   emit('save:request',{});
-  emit('wildlife:met', { id: k.id, count: count() });
+  emit('wildlife:met', { id, count: count() });
+  examine({...entry,id,kind:'animal',name:display});
   if (open) { fill(); grid.scrollTop=0; }
   return true;
 }
@@ -47,7 +63,7 @@ export function init(ctx) {
 }
 
 // Resizing only reflows the cards. A half-edited name and current page survive.
-const size = 4;
+const columns=4,size=columns*2;
 let page = 0, prev, next, position, back, goBack, extras, scroller;
 function callMount() {
   toggle(false);
@@ -170,7 +186,7 @@ function stablePets() {
   return G.world?.stable ? G.sys.mount.stableInfo().filter(p => p.id !== 'bike') : [];
 }
 export function petCount() {
-  return stablePets().length + (G.world?.pets?.list?.filter(q => pets.species(q.k)).length || 0);
+  return (G.sys.real?1:0) + stablePets().length + (G.world?.pets?.list?.filter(q => pets.species(q.k)).length || 0);
 }
 function nameField(p, save) {
   const line = el('div','','wl-name');
@@ -210,18 +226,35 @@ function card(p) {
     el('span',riding ? t('pets.riding', 'Riding') : lead ? t('pets.leader', 'Leader') :
       shown ? t('pets.active', 'With you') : t('pets.resting', 'Resting'),'wl-status'));
   const row = el('div','','wl-actions');
+  if(id==='dolphin_cat'){
+    const title=el('div','','wl-name');
+    title.append(el('h3',p.name));
+    tile.append(scene,title,el('small',travelLabel(id)));
+    if(G.sys.real.canRideCat){
+      action(riding?t('pets.dismount','Dismount'):t('pets.ride','Ride'),()=>{
+        toggle(false);
+        G.sys.real?.rideCat(!riding);
+      },'wl-main');
+    }else row.append(el('small',t('dive.waterOnly','Enter the ocean to ride')));
+    tile.append(row);
+    return tile;
+  }
   tile.append(scene, nameField(p,value => wild ? pets.rename(index,value) : mount.rename(id,value)), el('small',p.type));
+  const skills=travelLabel(id,wild?pets.species(id):null);
+  if(skills) tile.append(el('small',skills));
   if (wild && !G.sys.real) tile.append(el('small',animalPerk(id).label));
   function action(label,fn,cls) {
     const button = el('button',label,cls);
     button.onclick = () => fn(button);
     row.append(button); return button;
   }
-  action(shown ? t('pets.dismiss', 'Dismiss') : t('pets.summon', 'Summon'), () => {
+  const allowed=canSummon(G,id,wild?pets.species(id):undefined);
+  if(shown||allowed)action(shown ? t('pets.dismiss', 'Dismiss') : t('pets.summon', 'Summon'), () => {
     if (wild) { if (shown) pets.home(index); else pets.call(index); }
     else if (!mount.manage(id,shown ? 'dismiss' : 'summon')) return;
     fill();
   },'wl-main');
+  if(!allowed&&!riding&&!wild){tile.append(row);return tile}
   if (slime) action(t('pets.customize', 'Customize'), () => {
     if (!shown && !mount.manage(id,'summon')) return;
     toggle(false); G.sys.pet.openStyler();
@@ -231,7 +264,7 @@ function card(p) {
     else if (mount.manage(id,'ride')) toggle(false);
   });
   else {
-    if (shown && !lead) action(t('pets.makeLeader', 'Make leader'), () => { pets.call(index); fill(); });
+    if (allowed && shown && !lead) action(t('pets.makeLeader', 'Make leader'), () => { pets.call(index); fill(); });
     if (!shown && KIND[id]?.lays && !p.baby)
       action(t('pets.collect', 'Collect egg'), () => { pets.harvest(index); refreshEggs(); }).dataset.egg = index;
     action(t('pets.release', 'Release'), button => {
@@ -244,7 +277,10 @@ function card(p) {
 }
 function fillExtras() {
   extras.replaceChildren();
-  if (G.sys.real) return;
+  if (G.sys.real) {
+    extras.append(divePets(G.sys.real.underwater?.companions),el('small',travelLabel('dolphin')),el('small',t('dive.petHint','Swim solo or choose By site for a sea turtle at reefs and a dolphin in open water.')));
+    return;
+  }
   const barns = el('details'), visit = el('button',t('pets.visit', 'Visit farm'));
   barns.append(el('summary',t('pets.barns', 'Barns · Lamp Lane')));
   visit.onclick = () => {
@@ -263,12 +299,16 @@ function fill() {
     const species = pets.species(q.k);
     if (species) all.push({index, id:q.k, name:q.n, type:petType(q.k, species.name, q.b), shown:!q.rest, baby:q.b});
   });
+  if(G.sys.real){
+    const riding=!!G.sys.real.underwater?.cat,name=t('dive.cat','Dolphin Cat');
+    all.splice(3,0,{id:'dolphin_cat',name,type:name,riding,shown:riding});
+  }
   const total = Math.max(1, Math.ceil(all.length / size));
   page = Math.min(page,total - 1);
   head.textContent = t('pets.count', { one: '{count} pet', other: '{count} pets' }, { count: all.length });
-  grid.style.setProperty('--columns', Math.max(1,Math.min(all.length,size)));
+  grid.style.setProperty('--columns', Math.max(1,Math.min(all.length,columns)));
   grid.replaceChildren(...all.slice(page*size,(page+1)*size).map(card));
-  if (!all.length) grid.append(el('p',t('pets.empty', 'Befriend an animal to bring it along.')));
+  if (!all.length) grid.append(el('p',t('pets.empty', 'No pets yet.')));
   prev.disabled = page === 0; next.disabled = page === total-1;
   position.textContent = t('pets.page', 'Page {page} of {total}', { page: page + 1, total });
   position.parentNode.hidden = total === 1;
@@ -283,8 +323,10 @@ export function toggle(want, parent = null) {
   root.style.display = open ? 'flex' : 'none';
   goBack = open ? parent : null;
   back.hidden = !goBack;
+  scroller.querySelector('.pet-equipment')?.remove();
   if (open) {
     page = 0;
+    scroller.prepend(G.sys.ui.petEquipment(()=>toggle(false)));
     fill(); fillExtras(); scroller.scrollTop = 0;
     G.sys.input?.exitPointerLock();
   } else {

@@ -20,7 +20,7 @@ export const CLIMB = Object.freeze({
 const AUTO = { wall: 1, rock: 1, roof: 1, smooth: 1 }, sin = Math.sin, PI = Math.PI, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), ease = (t) => t * t * (3 - 2 * t), lerp = (a, b, t) => a + (b - a) * t;
 
 export function createMover(S, ground, say = () => {}) {
-  let m = null, push = 0, wait = 0; const _o = { x: 0, z: 0, hit: false };
+  let m = null, pressed = null, push = 0, wait = 0; const _o = { x: 0, z: 0, hit: false };
   const end = (base, vx = 0, vy = 0, vz = 0) => { m = null; push = 0; return { done: true, base, vx, vy, vz }; };
   const face = (b, ux, uz, dt) => { let d = Math.atan2(ux, uz) - b.yaw; d = Math.atan2(sin(d), Math.cos(d)); b.yaw += d * (1 - Math.exp(-16 * dt)); };
   /** A way through points [x, y, z, at]; at = 0..1 of the time. */
@@ -45,11 +45,19 @@ export function createMover(S, ground, say = () => {}) {
     const reach = Math.max(onFeet ? 0.5 + Math.min(pace, 10) * 0.1 : 0.66, i.walkUp ? (i.walkUp + .24) * 1.65 : .28);
     const v = survey(S, b.x, b.z, b.y, u[0], u[1], reach, onFeet ? CLIMB.step : CLIMB.air, ground);
     if (!v || v.into < (i.walkUp ? .37 : .5)) { push = 0; return; }
-    if (i.walkUp ? v.d*v.into < i.walkUp+.2 : v.d < .62) push += dt;
+    // Walk up to a bench or examine a plinth without vaulting it on
+    // approach. Start the timer at contact, facing the same fixed prop.
+    const prop = onFeet && i.walkUp && v.kind === 'thing' && v.q.fixed;
+    if (prop && (i.drop || v.into < .6)) { push = 0; return; }
+    if (prop && pressed !== v.q) push = 0;
+    pressed = prop ? v.q : null;
+    if (i.walkUp ? v.d*v.into < i.walkUp+(prop ? .1 : .2) : v.d < .62) push += dt;
     else push = 0;
+    if (prop && push < .18 && !i.jump) return;
     // Streamed shells can expose their roof solid directly at a facade.
-    // Include static props in Real World, but leave moving actors alone.
-    const auto = AUTO[v.kind] || (i.walkUp && v.kind === 'thing' && Number.isFinite(v.q.lo) && Number.isFinite(v.q.top));
+    // A fixed plinth extends down into terrain (lo = -Infinity). Its
+    // visible top still has a finite height. Never infer this for actors.
+    const auto = AUTO[v.kind] || (i.walkUp && v.kind === 'thing' && (v.q.fixed || Number.isFinite(v.q.lo)) && Number.isFinite(v.q.top));
     if (onFeet && i.walkUp && i.hands && i.breath > 0 && !i.drop &&
         push >= .22 && auto && Number.isFinite(v.top) && v.top - b.y > CLIMB.vault) {
       m = { k: 'wall', approach: true, limit: Infinity, t: 0, ux: -v.nx, uz: -v.nz, leap: 0, lx: 0, lz: 1 };
@@ -126,7 +134,7 @@ export function createMover(S, ground, say = () => {}) {
     if (m.k === 'wall') { m.shut = low && b.y - y0 < 0.002 ? (m.shut || 0) + dt : 0; if (m.shut > 0.6) { say('The roof is in the way.'); wait = 0.6; return end('air', -m.ux * 1.4, 0, -m.uz * 1.4); } }      // a wide roof overhead, no edge in reach
     return { base: 'climb', anim: 'climb', speed: Math.min(1, Math.hypot(mx, mz)) * sp, cost };
   }
-  return { step, stop() { m = null; push = 0; }, get now() { return m ? m.k : null; }, get push() { return push; },
+  return { step, stop() { m = pressed = null; push = 0; }, get now() { return m ? m.k : null; }, get push() { return push; },
     /** The edge under the hands: { x, y, z, ux, uz }, or null. */
     get edge() { const L = !m ? null : m.k === 'hang' ? m.v.lip : m.k === 'pull' && m.t < 0.62 ? m.lip : null; return L && { x: L.x, y: L.y, z: L.z, ux: m.ux, uz: m.uz }; } };
 }

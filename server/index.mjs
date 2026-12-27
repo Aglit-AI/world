@@ -5,6 +5,7 @@
 // Another node:http server can host the same rooms: import { attach } from './server/index.mjs'; attach(httpServer).
 import { buildingDemand } from './building-demand.mjs';
 import { busFeed } from './bus-feed.mjs';
+import { spacecraft } from './spacecraft.mjs';
 import { aircraft } from './aircraft.mjs';
 import { surveys } from './survey.mjs';
 import http from 'node:http';
@@ -103,6 +104,7 @@ export async function serve({ port = 8781, lan = false, root = GAME, memory = fa
         res.end(JSON.stringify(body));
       });
     }
+    if(req.method==='GET'&&req.url==='/spacecraft')return spacecraft(res);
     if (req.url.startsWith('/aircraft?')) return aircraft(req,res);
     if (req.url === '/survey') return receiveSurvey(req,res);
     if (req.method !== 'GET' || String(req.url).split('?', 1)[0] !== '/auth/status') return files(req, res);

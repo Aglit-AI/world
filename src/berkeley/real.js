@@ -1,4 +1,8 @@
 import '../wardrobe/guide.js';
+import {faceLink} from '../worldLinks.js';
+import {t} from '../i18n.js';
+import {waterContacts} from './dives/contacts.js';
+import {swell} from './dives/swell.js';
 import { slacklineSurface } from './slackline.js';
 import {developerMap,recordCost} from '../quality/index.js';
 import {reviewedSites} from './reviewed/sites.js';
@@ -18,14 +22,15 @@ import {starlight} from './starlight.js';
 import {landforms} from './landforms.js';
 import {arrivals} from './arrivals.js';
 import {neighborhood} from './neighborhood.js';
-import {atlas,locationKey,savedPosition} from './atlas.js';
+import {atlas,locationKey,savedPosition,galleries} from './atlas.js';
 import {authored} from './search.js';
+import {sampleSites} from './samples.js';
 import {gladeStart} from './projection.js';
 import {horizon} from './skyline.js';
 // A separate region on the existing World scene. Reuse the current character,
 // camera, combat, NPCs and input. The campaign keeps its own coordinates.
 import {transit} from './transit.js';
-import {plantRecorded,recordPlant} from '../fieldJournal.js';
+import {recordPlant} from '../fieldJournal.js';
 import {pedestrianBumps} from './bumps.js';
 import { aircraft } from './aircraft.js';
 import { climate } from './climate.js';
@@ -81,7 +86,8 @@ async function build(coordinates){
     const base=reviewed.surface(x,z)??district.ground(x,z,treads);
     return frame.home&&x>=-510&&x<=340&&z>=-445&&z<=355?base+creek.lift(x,z):base;
   }
-  const interior=interiorPilot(root,origin,district,ground,remember);
+  const interior=interiorPilot(root,origin,district,ground,remember,galleries);
+  const towerDoor=()=>tower?.doors?.find(d=>d.stairs);
   let underground=null,trip=0,mallPending=false;
   const indoorFloor=(x,z)=>underground?.floor??interior.surface(x,z);
   function leaveMall(){
@@ -111,12 +117,116 @@ async function build(coordinates){
       underground.enter(mall);
     }catch(error){
       if(!current())return;
-      console.warn('[World] Underground entrance unavailable',error);
+      console.warn('[World] Interior entrance unavailable',error);
       detail('underground cleanup',()=>underground?.deactivate());
       underground=null;
       root.visible=true;
       emit('toast',{text:'Underground walk unavailable. Staying at street level.',kind:'info'});
-    }finally{if(current())mallPending=false}
+    }finally{
+      if(current())mallPending=false;
+    }
+  }
+  // World terrain is raised by origin.y, so sea level is not controller zero.
+  // The exact water path excludes islands, roads and bridge decks. Recheck
+  // after streaming and as the swimmer crosses the shoreline.
+  let waterX,waterZ,waterVersion,waterResult=false,waterUntil=0;
+  let lake=false,waterTitle='',lookup,lookupX,lookupZ,lookupName,lookupLake;
+  let temperatures;
+  function waterTemperature(depth){
+    if(lake)return;
+    temperatures??=import('./dives/temperature.js').then(m=>{temperatures=m;return m;}).catch(()=>null);
+    return temperatures.oceanTemperature?.(surveyPoint(),depth);
+  }
+  function waterLabel(){
+    const [x,z]=toLocal(),near=!lake&&visits.nearbyName(x,z);
+    const localName=roads.fishingWater(x,z,true,true,true)?.name||
+      (near&&/ Marine (Sanctuary|Reserve|Park|Conservation Area)$/i.test(near)
+        ?near.replace(/ (?:National )?Marine Sanctuary$/i,''):undefined);
+    if(!lookup||lookupName!==localName||lookupLake!==lake||Math.hypot(x-lookupX,z-lookupZ)>150){
+      lookup?.abort();
+      lookupX=x;lookupZ=z;lookupName=localName;lookupLake=lake;
+      waterTitle=localName||'';
+      const [lat,lon]=frame.coords(x,z),fresh=lake;
+      const {signal}=lookup=new AbortController();
+      import('./dives/waterNames.js').then(m=>m.waterName(lat,lon,fresh,localName,signal)).then(name=>{
+        if(!signal.aborted)waterTitle=name;
+      }).catch(()=>{});
+    }
+    return waterTitle;
+  }
+  function oceanAt(x,z){
+    if(!local(x,z)||indoorFloor(x,z)!=null||transport.riding||balance.riding)return false;
+    x-=origin.x;z-=origin.z;
+    const now=performance.now();
+    if(roads.waterVersion===waterVersion&&now<waterUntil&&Math.abs(x-waterX)+Math.abs(z-waterZ)<.32)return waterResult;
+    waterX=x;waterZ=z;waterVersion=roads.waterVersion;waterUntil=now+250;
+    const kind=roads.fishingWater(x,z,true,true);
+    lake=kind==='lake';
+    waterResult=(lake||kind==='ocean')&&roads.surface(x,z)!=='hard'&&reviewed.surface(x,z)==null;
+    return waterResult;
+  }
+  function waveAt(x,z){return swell(x-origin.x,z-origin.z,performance.now()*.001)}
+  let sea=null,seaRequest=null,nextSounding=0;
+  function leaveSea(){
+    seaRequest?.abort();seaRequest=null;
+    lookup?.abort();lookup=null;waterTitle='';
+    sea?.dispose();sea=null;
+    divePost.enabled=false;
+    if(G.focus===divePost)G.focus=null;
+  }
+  async function dive(previous,arrival=false,cat=false){
+    const request=seaRequest=new AbortController();
+    try{
+      const {openWater}=await import('./dives/visit.js');
+      if(request.signal.aborted)return;
+      const [u,v]=toLocal();
+      const next=await openWater(frame.coords(u,v),visits.nearbyName(u,v),request.signal,previous,arrival);
+      if(!next)return;
+      if(request.signal.aborted||G.sys.real!==api||G.player.state!=='swim')next.dispose();
+      else{
+        if(previous){next.resume(previous);previous.dispose()}
+        if(cat)next.cat=true;
+        sea=next;
+      }
+    }catch(error){
+      if(!request.signal.aborted){
+        console.warn('Ocean entry failed',error);
+        emit('toast',{text:t('dive.error','Dive unavailable. Try again.')});
+      }
+    }finally{if(request===seaRequest)seaRequest=null}
+  }
+  const divePost={id:'world_dive',kind:'ocean',enabled:false,auto:false,radius:0,label:'',use(){
+    if(!this.enabled||G.uiHold||G.mode!=='play'||G.player.state!=='swim')return false;
+    if(sea)sea.descend();
+    else if(!seaRequest)void dive();
+    return true;
+  }};
+  let divingForward=false;
+  function swimActions(){
+    const p=G.player;
+    if(p.state!=='swim'||p.ride||p.deck||p.seat){leaveSea();return}
+    // Freshwater has no mapped dive floor. Keep surface swimming available.
+    if(lake){if(sea||seaRequest)leaveSea();divePost.enabled=false;return}
+    // Consume a map arrival once, after streamed water has actually been
+    // confirmed. Walking into water and manually diving start at the surface.
+    if(landing?.oceanArrival&&!sea&&!seaRequest&&G.mode==='play'&&!G.uiHold){
+      const {x,z,until,oceanArrival}=landing;
+      landing=null;
+      if(performance.now()<until&&Math.hypot(p.pos.x-origin.x-x,p.pos.z-origin.z-z)<4)void dive(null,oceanArrival);
+    }
+    // A deliberate downward swim can cross the surface without a menu.
+    // Latch until the swimmer levels off to avoid retries over shallows.
+    const diving=G.mode==='play'&&!G.uiHold&&!G.intent.jumpHeld&&G.intent.moveZ>.6&&G.cam.pitch>.52;
+    if(diving&&!divingForward&&!sea&&!seaRequest)void dive();
+    divingForward=diving;
+    if(sea?.surfaced){leaveSea();return}
+    if(sea&&!seaRequest&&performance.now()>nextSounding&&sea.nearEdge){
+      nextSounding=performance.now()+5000;
+      void dive(sea);
+    }
+    divePost.enabled=!G.uiHold&&!sea?.walking&&(!seaRequest||!!sea);
+    divePost.prompt=t('dive.action','Dive');
+    divePost.x=p.pos.x;divePost.y=p.pos.y;divePost.z=p.pos.z;
   }
   function fishingWater(x,z){
     if(underground?.floor!==undefined)return null;
@@ -149,12 +259,15 @@ async function build(coordinates){
   }
   const hill=bigC(root,frame,ground);
   points.push(['The Big C · Charter Hill',hill.x,hill.z],['Eucalyptus Grove',-547,68],['Memorial Glade',-148,-110]);
-  const mapped=list.filter(b=>b.name).map(b=>[b.name,b.x,b.z]).concat(points);
+  // Keep surveyed object centers for construction and arrival labels.
+  // Map search uses each artwork's separate, walkable visitor station.
+  const mapped=list.filter(b=>b.name).map(b=>[b.name,b.x,b.z])
+    .concat(points.filter(([name])=>name!=='Mitchell Monument'&&name!=='Class of 1877 sundial'&&name!=='Washington Rallying the Troops at Monmouth'));
   const toLocal=()=>[G.player.pos.x-origin.x,G.player.pos.z-origin.z];
-  const visits=arrivals(frame,roads,list,points,(name,subtitle,update)=>{
+  const visits=arrivals(frame,roads,list,points,(name,subtitle,update,cue)=>{
     const discovered=stamp(saveKey,name,subtitle,update);
     if(discovered&&!update)emit('world:discovery',{name});
-    emit(update?'area:subtitle':'area:entered',{id:'real_destination',name,subtitle,first:true});
+    emit(update?'area:subtitle':'area:entered',{id:'real_destination',name,subtitle,first:true,cue});
   });
   const lanes=[];
   for(const [width,path] of paths)if(width>=2)for(const [x,z] of path){
@@ -227,7 +340,30 @@ async function build(coordinates){
   const balance=slacklineSurface(district.slacklines,origin,frame);
   const bumps=pedestrianBumps();
   const campusCast=students(ground,origin,district.slacklines,root,tower,roads.autos);
-  const wildlife=realWildlife(root,origin);
+  const samples=sampleSites(root,origin,district,ground);
+  let flock,birdImport,birdRetry=0;
+  function clearFlock(){flock?.clear();flock=null}
+  function surfaceBirds(x,z){
+    const p=G.player;
+    const overSea=p.state==='swim'?!lake:p.state==='glide'&&Math.abs(p.pos.y-origin.y)<40&&
+      oceanAt(p.pos.x,p.pos.z)&&!lake;
+    if(sea||seaRequest||!overSea||p.ride||p.deck||p.seat){
+      if(flock)clearFlock();
+      return;
+    }
+    if(!globalThis.DecompressionStream||G.time.now<birdRetry)return;
+    if(!birdImport){
+      birdImport=import('./dives/seabirds.js').then(m=>{birdImport=m}).catch(error=>{
+        birdImport=null;birdRetry=G.time.now+30;console.warn('Seabirds unavailable',error);
+      });
+    }
+    if(!birdImport.surfaceFlock)return;
+    flock??=birdImport.surfaceFlock(T,root,matchMedia('(pointer:coarse)').matches||innerWidth<720,
+      (u,v)=>swell(u,v,performance.now()*.001));
+    flock.update(frame.coords(x,z),x,z,G.time.playSec,api.sky.night,api.climate.weather==='storm');
+  }
+  const waterTargets=waterContacts(origin,outer,visit=>flock?.subjects(visit));
+  const wildlife=realWildlife(root,origin,waterTargets);
   const falcons=towerPeregrines(district.city,tower,origin);
   const parkLife=parks(root,frame,roads,ground,origin,blocked);
   const residentsHere=residents(frame,roads,ground,origin,blocked,locals);
@@ -235,6 +371,7 @@ async function build(coordinates){
   function sample(brief=false){
     const [x,z]=toLocal(),[lat,lon]=frame.coords(x,z);
     const report=roads.coverage(x,z,frame.home?list:[],brief);
+    if(!brief)report.authoredArt=art.nearbyDetails(x,z,180);
     report.pacing=G.sys.quality?.recentFrames;
     return {report,lat,lon};
   }
@@ -257,7 +394,7 @@ async function build(coordinates){
     if(p.ride&&!mounted)return null;
     if(fly){
       if(!G.sys.player.resumeFlight||(!mounted&&!G.quests.flags.flight))return null;
-    }else if(!p.grounded||p.state!=='ground')return null;
+    }else if(p.state!=='swim'&&(!p.grounded||p.state!=='ground'))return null;
     const [x,z]=toLocal(),[lat,lon]=frame.coords(x,z),{yaw,pitch,dist}=G.cam;
     const altitude=Math.max(0,p.pos.y-origin.y-ground(x,z,true));
     if(![lat,lon,altitude,yaw,pitch,dist].every(Number.isFinite)||Math.abs(lat)>85||
@@ -290,9 +427,12 @@ async function build(coordinates){
     }
   }
   function remember(){
+    if(G.accountDeleted)return;
     if(interior.insideCafe()||interior.inside()||underground?.floor!==undefined)return;
     const player=G.player;
     if(!saveKey||G.sys.real!==api||!local(player.pos.x,player.pos.z)||G.mode==='dead')return;
+    // An ordinary save has no storey. Keep the last pedestrian approach.
+    if(interior.inTower)return;
     const [x,y]=toLocal(),[lat,lon]=frame.coords(x,y);
     if(!Number.isFinite(lat+lon+player.yaw)||Math.abs(lat)>85||Math.abs(lon)>180)return;
     // Reuse the existing location clock. Skip flight, streaming and menus.
@@ -333,7 +473,10 @@ async function build(coordinates){
     }
     if(destination){
       if(destination.home){if(!previous)return false;restoreSpot(previous);return true}
-      go(...destination.loc,destination.title||destination.name,!!destination.resume,destination.yaw,destination.region,destination.entry,destination.view,destination.mall);
+      mapTravel(...destination.loc,destination.title||destination.name,!!(destination.dive||destination.resume),
+        destination.dive?Math.PI:destination.yaw,destination.region,destination.entry,destination.dive?{pitch:.25}:destination.view,destination.mall);
+      if(landing?.oceanArrival&&destination.depth!==undefined)
+        landing.oceanArrival=destination.depth>0?{depth:destination.depth}:false;
       return true;
     }
     if(coordinates){
@@ -388,6 +531,7 @@ async function build(coordinates){
     }
   }
   function reset(){
+    samples.reset();
     bumps.reset();balance.release();
     clearPlant();
     unavailable.clear();
@@ -437,7 +581,13 @@ async function build(coordinates){
       }catch{} // A missing canvas context must never interrupt play.
     };
   }
+  function mapTravel(...args){
+    G.sys.space?.close();
+    go(...args);
+    if(landing&&!landing.mall&&!landing.art)landing.oceanArrival=true;
+  }
   function go(lat,lon,name,exact=false,yaw,region,entry,view=false,mall){
+    leaveSea();
     leaveMall();
     interior.leave();
     lastSafe=null;
@@ -451,7 +601,13 @@ async function build(coordinates){
     const [u,v]=frame.position(lat,lon);
     if(frame.home&&!exact&&!entry)entry=interior.entrance(name);
     const landmark=!exact&&!entry&&reviewed.arrive(u,v);
-    if(landmark){} // Already facing the landmark from its public viewpoint.
+    if(view?.tower&&frame.home){
+      const d=towerDoor()??{x:-1.41,z:-4.94,normal:Math.PI+.268,approach:4.65};
+      const s=Math.sin(d.normal),c=Math.cos(d.normal);
+      const a=d.x+s*d.approach+c*.68,b=d.z+c*d.approach-s*.68;
+      G.sys.player.teleport(origin.x+a,origin.z+b,d.normal+Math.PI);
+    }
+    else if(landmark){} // Already facing the landmark from its public viewpoint.
     else if(view?.art){
       const [a,b,heading]=artLanding(u,v,view.art);
       G.sys.player.teleport(origin.x+a,origin.z+b,heading);
@@ -473,7 +629,11 @@ async function build(coordinates){
     const [a,b]=toLocal();
     landing={x:a,z:b,art:view?.art,street:!landmark&&!exact&&!entry&&!frame.home,floor:G.player.pos.y,rev:outer.revision,gen:roads.generation,until:performance.now()+20000};
     api.musicTravel++;
-    visits.announce(landmark||name,a,b,region);
+    api.musicDestination=region?.musicDistrict
+      ? {kind:'district',name:region.musicDistrict,city:region[0],lat,lon} : null;
+    visits.announce(landmark||name,a,b,region,true);
+    // Only explicit map travel changes position. Museum results are
+    // pedestrian approaches. The physical door owns the rest of the visit.
     if(mall){api.capturePreview=null;void enterMall(mall,trip)}
     else rememberView([lat,lon]);
   }
@@ -553,7 +713,7 @@ async function build(coordinates){
     far=TERRAIN.far;base=G.sys.world;adventureWetness=G.env.wetness;G.env.wetness=0;
     G.sys.real=api;
     campusCast.activate();
-    offSeal=on('player:teleport',resetSeal);
+    offSeal=on('player:teleport',()=>{clearFlock();waterTargets.clear();leaveSea();waterUntil=0;resetSeal()});
     G.sys.climb.addSource(district.climb);
     TERRAIN.far={...far,
       heightAt(x,z){
@@ -582,6 +742,9 @@ async function build(coordinates){
   function deactivate(){
     balance.release();
     if(G.sys.real!==api)return;
+    clearFlock();leaveSea();waterUntil=0;
+    const seaIndex=G.interactables.indexOf(divePost);
+    if(seaIndex>=0)G.interactables.splice(seaIndex,1);
     try{remember()}finally{
       offSeal?.();offSeal=null;resetSeal();
       lastSafe=null;api.altitude=0;api.capturePreview=null;snapshots.length=0;
@@ -589,7 +752,8 @@ async function build(coordinates){
       document.removeEventListener('visibilitychange',onHidden);
       // Optional cleanup must never leave Dream Land using geographic terrain.
       detail('campus exit',()=>campusCast.deactivate());
-      detail('wildlife exit',()=>wildlife.stop());
+      samples.reset();
+      detail('wildlife exit',()=>{locals.reset();wildlife.stop()});
       clearPlant();
       const plantIndex=G.interactables.indexOf(plantPost);
       if(plantIndex>=0)G.interactables.splice(plantIndex,1);
@@ -611,7 +775,8 @@ async function build(coordinates){
       frame.reset();reset();
     }
   }
-  function enter(destination,checkpoint,returnSky){
+  function enter(destination,checkpoint,returnSky,link){
+    visits.beginMusic();
     previewStart=!!destination?.hot;previewFlight=null;
     api.returnSky=returnSky;
     returnPoint=checkpoint;
@@ -640,20 +805,22 @@ async function build(coordinates){
       faceCampus();
       visits.announce('Memorial Glade',...toLocal());
     }
+    if(link&&link.kind!=='space')faceLink(link,G,C);
     if(!api.capturePreview&&!destination?.mall)rememberView(frame.coords(...toLocal()));
     wildlife.start(saveKey);
     clearPlant();
+    if(!G.interactables.includes(divePost))G.interactables.push(divePost);
     if(!G.interactables.includes(plantPost))G.interactables.push(plantPost);
     update();
     G.sys.net?.enterMap();
   }
   const animalTag={name:"Fox squirrel"},treeTag={};
   let scanTrees=0;
-  const plantPost={id:'world_plant',kind:'plant',prompt:'Record',enabled:false,auto:false,use(){
+  const plantPost={id:'world_plant',kind:'plant',prompt:'Examine',enabled:false,auto:false,use(){
     const p=G.player.pos;
     if(!this.enabled||G.sys.real!==api||G.mode!=='play'||G.uiHold||G.player.state!=='ground'||
       Math.abs(p.y-this.y)>2||Math.hypot(p.x-this.x,p.z-this.z)>C.INTERACT_RANGE+this.radius)return false;
-    const added=recordPlant(this.label);
+    const added=recordPlant(this.label,this.form,this.catalog);
     clearPlant();
     return added;
   }};
@@ -674,30 +841,32 @@ async function build(coordinates){
         nearest=d;api.tree=treeTag;
         treeTag.x=q.x;treeTag.y=q.base+(q.low ? .8 : 1.53);treeTag.z=q.z;treeTag.name=q.tree;
       }
-      if(d-q.r>=action||d>C.INTERACT_RANGE+q.r||plantRecorded(q.tree))return;
+      if(d-q.r>=action||d>C.INTERACT_RANGE+q.r)return;
       action=d-q.r;
-      Object.assign(plantPost,{x:q.x,y:q.base,z:q.z,radius:q.r,label:q.tree,enabled:true});
+      Object.assign(plantPost,{x:q.x,y:q.base,z:q.z,radius:q.r,label:q.tree,form:q.form,catalog:q.catalog,enabled:true});
     }
     district.climb.near(p.x,p.z,6.5,consider);
     district.city.userData.understory?.near(p.x,p.z,6.5,consider);
     roads.nearPlants(p.x,p.z,6.5,consider);
+    locals.nearPlants(consider);
     if(!plantPost.enabled&&G.focus===plantPost)G.focus=null;
   }
   const eye={position:new T.Vector3()};
   function update(){
+    swimActions();
     // The full-page atlas is independent of the paused 3D scene.
     if(G.mode==='menu'&&G.menu==='map')return;
     const [x,z]=toLocal();
-    if(underground?.update(x,z)){clearPlant();art.hide();landing=null;api.altitude=0;return;}
+    if(underground?.update(x,z)){samples.reset();clearPlant();art.hide();landing=null;api.altitude=0;return;}
     const insideRoom=interior.update(x,z);
     if(interior.activeDoor)landing=null;
     root.visible=local(G.player.pos.x,G.player.pos.z);
-    if(!root.visible){clearPlant();art.hide();return}
+    if(!root.visible){samples.reset();clearPlant();art.hide();return}
     if(performance.now()>=nextSave){remember();nextSave=performance.now()+2000}
     reviewed.follow(x,z);
     const oldGround=origin.y+(interior.surface(G.player.pos.x,G.player.pos.z)??ground(x,z,true));
     followSeals(x,z,oldGround);
-    detail("artwork",()=>art.follow(x,z,insideRoom||transport.riding));
+    detail("artwork",()=>art.follow(x,z,insideRoom||transport.riding||interior.inTower));
     const altitude=Math.max(0,G.player.pos.y-oldGround);
     api.altitude=altitude;
     detail("weather",()=>api.climate.follow(x,z));
@@ -716,7 +885,7 @@ async function build(coordinates){
       else if(revision!==outer.revision){
         // Keep the restored clearance if a streamed elevation replaces
         // placeholder terrain while the pilot is still hovering at spawn.
-        const delta=origin.y+ground(x,z,true)-oldGround;
+        const delta=Math.max(0,origin.y+ground(x,z,true))-Math.max(0,oldGround);
         if(Number.isFinite(delta))p.pos.y=p.fallStart=p.pos.y+delta;
       }
     }
@@ -733,6 +902,7 @@ async function build(coordinates){
     if(G.mode==='play')detail("places",()=>visits.follow(x,z,altitude>=75));
     roads.follow(x,z,outer.revision,altitude);
     recordCost('streets',roadStart);
+    detail('materials',()=>samples.follow(x,z,insideRoom||transport.riding||altitude>12||G.player.seat));
     const lifeStart=performance.now();
     district.lighting.follow(district.city,x,z,roads.generation,G.env.night);
     hill.follow(x,z,outer.revision);
@@ -742,18 +912,23 @@ async function build(coordinates){
       if(tower&&!G.world.earnedTitles?.tower_watch&&x*x+z*z<6.4**2&&Math.abs(G.player.pos.y-origin.y-tower.base-61)<.6)
         emit('world:viewpoint',{id:'tower_watch'});
     }
+    surfaceBirds(x,z);
     wildlife.begin();
     if(altitude<55){
       detail("scenery",()=>scenery.follow(x,z,outer.revision));
       detail("local wildlife",()=>locals.follow(x,z));
-      const nearbyWildlife=detail("campus wildlife",()=>district.wildlife(x,z,G.time.now))||locals.animal;
+      const squirrel=detail("campus wildlife",()=>district.wildlife(x,z,G.time.now,frame.home));
+      const nearbyWildlife=squirrel&&(!locals.animal||
+        (squirrel.labelX-x)**2+(squirrel.labelZ-z)**2<(locals.animal.labelX-x)**2+(locals.animal.labelZ-z)**2)?squirrel:locals.animal;
       const companion=detail("companions",()=>pets(x,z,G.time.now,frame.home));
       const animal=companion||nearbyWildlife;
       api.animal=animal?animalTag:null;
       if(animal) {
-        animalTag.name=animal.name||'Fox squirrel';
+        animalTag.individual=!!companion;
+        animalTag.name=animal.name?.trim()||animal.speciesName||animal.contact?.k?.name||animal.taxon||
+          (animal===squirrel?'Fox squirrel':animal.speciesId||'');
         animalTag.x=animal.labelX+origin.x;animalTag.y=animal.labelY+origin.y;animalTag.z=animal.labelZ+origin.z;
-        if(companion)wildlife.sighting(animalTag);
+        if(companion)wildlife.sighting(animalTag,false,companion.speciesId);
       }
       if(insideRoom||transport.riding||G.player.seat||G.player.state!=='ground')clearPlant();
       else scanPlants();
@@ -768,7 +943,7 @@ async function build(coordinates){
       detail("parks",()=>parkLife.follow(x,z,art.visitorSites));
       detail("students",()=>campusCast.follow(x,z));
     }
-    wildlife.end();
+    if(wildlife.end())divePost.enabled=false;
     recordCost('local activity',lifeStart);
     if(landing){
       if(performance.now()>landing.until||Math.hypot(x-landing.x,z-landing.z)>4)landing=null;
@@ -809,13 +984,24 @@ async function build(coordinates){
         if((street||blocked(x,z)||moved)&&!G.player.climb?.on&&G.player.vel.y<=.1&&G.player.pos.y<=Math.max(landing.floor,ground(x,z)+origin.y)+.65){
           const [u,v,yaw]=street||(blocked(x,z)?roads.nearestRoad(x,z,50,true)||roads.nearestRoad(x,z)||nearby(x,z):[x,z]);
           landing.x=u;landing.z=v;landing.floor=ground(u,v)+origin.y;
-          G.sys.player.teleport(origin.x+u,origin.z+v,yaw??G.player.yaw);
+          // A terrain refresh under a stationary player isn't a trip. Keep
+          // the independent camera bearing and let normal ground following
+          // handle small floor changes without replaying the arrival effect.
+          if(u!==x||v!==z)G.sys.player.teleport(origin.x+u,origin.z+v,yaw??G.player.yaw);
+          else if(Math.abs(landing.floor-G.player.pos.y)>.1)G.sys.player.teleport(origin.x+u,origin.z+v);
         }
       }
     }
     if(Math.hypot(x-(frame.home?0:6000),z-(frame.home?0:6000))>4500){
       const [lat,lon]=frame.coords(x,z);
-      frame.center(lat,lon,6000,6000);reset();travel(6000,6000);
+      frame.center(lat,lon,6000,6000);reset();
+      if(G.player.state==='swim'||G.player.state==='glide'||sea){
+        const dx=6000-x,dz=6000-z;
+        G.player.pos.x+=dx;G.player.pos.z+=dz;
+        G.sys.player.recenterCamera?.(dx,dz);
+        return;
+      }
+      travel(6000,6000);
       landing={x:6000,z:6000,floor:G.player.pos.y,rev:outer.revision,gen:roads.generation,until:performance.now()+20000};
       return;
     }
@@ -890,8 +1076,8 @@ async function build(coordinates){
     transport.drawBuses(ctx,ppm);
     ctx.restore();
   }
-  function mini(ctx,S,ppm,yaw){draw(ctx,S,S,ppm,yaw+Math.PI)}
-  function map(body,close,range){
+  function mini(ctx,S,ppm,yaw){if(sea)return sea.mini(ctx,S);draw(ctx,S,S,ppm,yaw+Math.PI)}
+  function map(body,close,range,underwater){
     const names=roads.names().concat(transport.names());
     if(frame.home)names.push(...mapped.map(([n,x,z])=>[n,x,z,/library|museum|hall|stadium|tower|grove|plaza|theat|park|center/i.test(n)]));
     if(frame.home)names.push(...campusCast.names,['Rachel · Doe Memorial Library',-156,-60,true],['Lucas · Campanile wall',-5.2,11.7,true],['Fox squirrels · Campanile lawn',14.2,19,true]);
@@ -906,8 +1092,8 @@ async function build(coordinates){
     for(const [name,,,d] of roads.entrances())door(name,d);
     names.unshift(...art.names());
     names.push(...parkLife.names());
-    return atlas(body,close,frame,toLocal(),names,go,developerMap?readCoverage:null,null,previous,G.cam,
-      locationKey()===saveKey?snapshots:[],range);
+    return atlas(body,close,frame,toLocal(),names,mapTravel,developerMap?readCoverage:null,null,previous,G.cam,
+      locationKey()===saveKey?snapshots:[],range,underwater);
   }
   // Only on explicit @Lucas requests. Reuse the streamed map without
   // sharing other players, a search history or precise coordinates with AI.
@@ -992,14 +1178,89 @@ async function build(coordinates){
     }
   }
   function visitArt(work){
+    if(work.gallery){
+      const site=galleries.find(p=>p.gallery===work.gallery);
+      if(!site)return;
+      return go(...site.loc,site.name,true,site.yaw,undefined,undefined,{gallery:site.gallery,exhibit:work.exhibit});
+    }
     const [a,b]=work.view,[c,d]=work.center;
     const yaw=Math.atan2((d-b)*Math.cos(a*Math.PI/180),a-c);
     go(a,b,work.title||work.name,true,yaw,undefined,undefined,{pitch:work.pitch??-.17,art:work.center});
   }
-  const api={balance,seatLucas,visitArt,artView:art.view,loginView,hotSnapshot,bumps,get city(){return visits.cityAt(...toLocal())},get fieldPlace(){return visits.nearbyName(...toLocal())},get terrainRevision(){return outer.revision},marker,visitLucas,partyTrip:(lat,lon)=>go(lat,lon),surveyPoint,guidePlaces,visitorPosition,placeVisitor,arriveTogether,fishingWater,footHeight:(x,z)=>local(x,z)?(indoorFloor(x,z)??ground(x-origin.x,z-origin.z,true))+origin.y:undefined,
+  function landElevation(){
+    const [x,z]=toLocal();
+    return outer.elevation(x,z);
+  }
+  const api={
+    get canRideCat(){return G.player.state==='swim'&&!lake&&(!seaRequest||!!sea)},
+    rideCat(on){
+      if(!api.canRideCat)return;
+      if(sea){sea.cat=on;if(on)sea.sub=false}
+      else if(on)void dive(null,false,true);
+    },
+    // Arrival uses World collision, water and terrain streaming, without
+    // activating a landmark cutscene or moving an open landing to a street.
+    flightPosition(lat,lon,altitude){
+      const [x,z]=frame.position(lat,lon),p=G.player.pos;
+      const ox=p.x,oy=p.y,oz=p.z;
+      p.x=origin.x+x;p.z=origin.z+z;
+      const floor=api.footHeight(p.x,p.z)??oy-(api.altitude??oy);
+      p.y=Math.max(0,floor)+altitude;
+      api.altitude=altitude;
+      for(const root of [G.player.model,...(G.sys.mount?.flightRoots?.()||[])]){
+        if(!root)continue;
+        root.position.x+=p.x-ox;root.position.y+=p.y-oy;root.position.z+=p.z-oz;
+      }
+    },
+    returnFromSpace(){
+      const [lat,lon]=frame.coords(...toLocal());
+      mapTravel(lat,lon,undefined,true,G.cam.yaw);
+    },
+    spaceArrival(lat,lon,yaw,altitude){
+      // A flight changes the district origin, never the camera or a
+      // spawn point. Keep the airborne controller alive over deep water.
+      if(sea||seaRequest)leaveSea();
+      lastSafe=landing=previewFlight=null;
+      const a=Math.max(-85.05112878,Math.min(85.05112878,lat));
+      const [x,z]=frame.position(a,lon);
+      if(Math.hypot(x-(frame.home?0:6000),z-(frame.home?0:6000))>3000){
+        frame.reset();
+        if(Math.hypot(...frame.position(a,lon))>2500)frame.center(a,lon,6000,6000);
+        reset();
+      }
+      const p=G.player;
+      p.yaw=yaw;
+      api.flightPosition(a,lon,altitude);
+      if(p.ride?.space&&p.state!=='glide')G.sys.player.resumeFlight?.(Math.max(1,altitude));
+    },
+    streamApproach(){
+      const [x,z]=toLocal();
+      outer.follow(x,z);
+      reviewed.follow(x,z);
+      roads.follow(x,z,outer.revision,Math.min(75,api.altitude));
+      eye.position.copy(G.three.camera.position).sub(origin);
+      showGround(eye,true,api.altitude,x,z);
+    },
+    waterTemperature,waterLabel,landElevation,marineLabel:waterTargets.label,get underwater(){return sea},oceanAt,waveAt,balance,seatLucas,visitArt,artView:aspect=>interior.artView(aspect)??art.view(aspect),loginView,hotSnapshot,bumps,get city(){return visits.cityAt(...toLocal())},get mapCity(){return visits.mapCityAt(...toLocal())},get fieldPlace(){return visits.nearbyName(...toLocal())},get terrainRevision(){return outer.revision},marker,visitLucas,partyTrip:(lat,lon)=>go(lat,lon),surveyPoint,guidePlaces,visitorPosition,placeVisitor,arriveTogether,fishingWater,footHeight:(x,z)=>local(x,z)?(indoorFloor(x,z)??ground(x-origin.x,z-origin.z,true))+origin.y:undefined,
+    // A short ground-level sightline, only when an NPC can speak.
+    clearRemarkPath(from,to){
+      if(!root.visible||transport.riding||interior.inside()||interior.insideCafe())return false;
+      const dx=to.x-from.x,dz=to.z-from.z,n=Math.ceil(Math.hypot(dx,dz)/.65);
+      for(let i=1;i<n;i++){
+        const x=from.x-origin.x+dx*i/n,z=from.z-origin.z+dz*i/n;
+        if(blocked(x,z)||ground(x,z)+origin.y>from.y+1.55+(to.y-from.y-1)*i/n)return false;
+      }
+      return true;
+    },
+    roadHeight(x,z){
+      if(!local(x,z)||indoorFloor(x,z)!=null)return -Infinity;
+      return origin.y+district.roadHeight(x-origin.x,z-origin.z);
+    },
     get transit(){return transport.tag},get flight(){return api.aircraft.tag},
     locals,wildlife,catchCar:transport.catchCar,climate:climate(frame),aircraft:aircraft(root,frame,ground),altitude:0,horizon,respawn:()=>restoreSpot(lastSafe||savedPosition(G.world.lastVisit)),activate,deactivate,enter,remember,update,mini,map,get returnPoint(){return returnPoint}};
   api.musicTravel=0;
+  api.musicArea=()=>visits.musicArea(...toLocal());
   api.musicDistrict=()=>visits.musicDistrict(...toLocal());
+  api.musicCity=()=>visits.musicCity(...toLocal());
   return api;
 }

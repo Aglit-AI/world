@@ -1,0 +1,99 @@
+// Non-playable art contact sheet. No game boot, storage, accounts or input.
+const T=await import(new URL('/assets/vendor/three/build/three.module.js',location.origin));
+import {ocean} from './ocean.js';
+import {bottomGrid} from './ranges.js';
+import {chart} from './chart.js';
+const renderer=new T.WebGLRenderer({antialias:true});
+const mobile=innerWidth<600;
+const width=mobile?390:1000,height=mobile?844:560;
+renderer.setSize(width,height);
+import {diveSites} from './sites.js';
+const grid=await bottomGrid(new AbortController().signal);
+for(const [dive,,lat,lon] of diveSites){
+  const data=await (await fetch('./'+dive+'.json')).json();
+  const world=ocean(T,data,{dive,loc:[lat,lon],grid},mobile);
+  world.camera.aspect=width/height;world.camera.updateProjectionMatrix();
+  world.companions('auto');
+  const floor=world.tick(.6,0,0,0);
+  function still(label,subjectDepth){
+    renderer.render(world.scene,world.camera);
+    const card=document.createElement('section');
+    card.innerHTML='<img alt=""><h3></h3><aside><canvas width="288" height="288"></canvas><small></small><span></span></aside>';
+    card.querySelector('img').src=renderer.domElement.toDataURL();
+    card.querySelector('h3').textContent=label+' · '+(subjectDepth??(world.mode==='dive'?world.depth:world.height)).toFixed(1)+' m / '+Math.round(floor)+' m · '+renderer.info.render.calls+' draws';
+    chart(world,data.depth)(card.querySelector('canvas').getContext('2d'),288,world.depth,floor,Math.PI);
+    document.body.append(card);
+  }
+  still(dive);
+  function portrait(name,offset,aim=0){
+    const mesh=world.scene.getObjectByName(name);
+    if(!mesh?.count)return;
+    const matrix=new T.Matrix4();mesh.getMatrixAt(0,matrix);
+    const point=new T.Vector3().setFromMatrixPosition(matrix);
+    point.y+=aim;
+    const eye=new T.Vector3(...offset).multiplyScalar(mobile?1.55:1);
+    world.camera.position.copy(point).add(eye);
+    world.camera.lookAt(point);still(name,aim-point.y);
+  }
+  if(dive==='ross'){
+    world.toggleView();world.tick(.05,0,0,0);
+    portrait('Mesonychoteuthis hamiltoni',[2.7,1.9,6.3]);
+  }
+  if(dive==='keys'){
+    portrait('Panulirus argus',[.48,.34,.65],.12);
+    portrait('Diploria labyrinthiformis',[1,.68,1.3],.28);
+  }
+  if(dive==='epr'){
+    portrait('Riftia pachyptila',[1.8,.7,2.1],.72);
+    portrait('Alvinocaris lusca',[.134,.085,.15],.024);
+  }
+  if(dive==='kelp'){
+    portrait('Enhydra lutris',[1.38,.37,1.04]);
+    world.descend();world.tick(.05,0,0,0);
+    portrait('Sebastes chrysomelas',[.035,.13,.41],.1);
+    portrait('Enteroctopus dofleini',[1.1,1.12,1.3],.25);
+  }
+  if(dive==='davidson'){
+    portrait('Atolla',[.66,.34,.87],-.21);
+    world.descend();world.tick(.05,0,0,0);still('Davidson · coral');
+    portrait('Paragorgia',[1.6,.84,2.8],1.1);
+  }
+  if(dive==='reef'){
+    const turtle=world.scene.getObjectByName('Chelonia mydas');
+    world.camera.position.copy(turtle.position).add(new T.Vector3(1.25,1.05,-1.75).multiplyScalar(mobile?1.5:1));
+    world.camera.lookAt(turtle.position);still('Chelonia mydas');
+    world.companions('none');world.tick(.05,0,0,0);
+    world.camera.position.copy(world.scene.children.find(o=>o.children.length===2).position);world.camera.position.add(new T.Vector3(4,1,-5));world.camera.lookAt(world.camera.position.x-4,-6,world.camera.position.z+5);still('Hull');
+  }else if(dive==='kona'){
+    world.descend();world.tick(.05,0,0,0);still('Deep');
+  }else if(dive==='mariana'){
+    world.descend();world.tick(.05,0,0,0);still('Trench floor');
+  }else if(dive==='monterey'){
+    world.toggleView();world.tick(.05,0,0,0);still('Pilot');
+    const dolphin=world.scene.getObjectByName('Tursiops truncatus');
+    world.camera.position.copy(dolphin.position).add(new T.Vector3(-2.5,.55,-1.85).multiplyScalar(mobile?2:1));
+    world.camera.lookAt(dolphin.position);still('Tursiops truncatus');
+  }
+  if(dive==='reef'){
+    world.companions('both');
+    world.switchMode('swim');world.tick(.05,0,0,0);still('Waterline');
+    world.switchMode('fly');world.tick(.05,0,0,-1);still('Flight');
+  }
+  world.dispose();
+  if(dive==='kelp'){
+    // Same bathymetry with the curated roster disabled for comparison.
+    const region=ocean(T,data,{loc:[lat,lon],grid,continuous:true},mobile);
+    region.camera.aspect=width/height;region.camera.updateProjectionMatrix();
+    region.descend();
+    region.tick(.6,0,0,0,{x:0,z:0,yaw:Math.PI,pitch:-.4,dist:4});
+    region.camera.position.set(0,-floor+1.6,1);
+    region.camera.lookAt(0,-floor+.7,-4);
+    renderer.render(region.scene,region.camera);
+    const card=document.createElement('section');
+    card.innerHTML='<img alt=""><h3>Monterey · OBIS only</h3>';
+    card.querySelector('img').src=renderer.domElement.toDataURL();
+    document.body.append(card);
+    region.dispose();
+  }
+}
+renderer.dispose();

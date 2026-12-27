@@ -1,3 +1,4 @@
+import {preserved} from './handmade.js';
 import {bindings} from './previewParts.js';
 import {fieldInputs} from './fieldInputs.js';
 // Local developer preview only. The producer supplies wall lengths and
@@ -345,7 +346,7 @@ export function fieldRenderer(frame,city,roads,decode,campus){
   }
   function fit(b,group){
     if(!b.rim?.[0]?.length||b.rim[0].length>160||
-       b.model||b.profile||b.authored||b.campusArt||b.part||b.lift||b.tiered||b.east||b.residence||
+       preserved(b)||b.model||b.profile||b.authored||b.campusArt||b.part||b.lift||b.tiered||b.east||b.residence||
        b.steps||b.colonnade||b.heritage?.wall||b.heritage?.roof||b.styleInfo?.spec||
        b.draw||b.entryId||b.stepped||b.styleInfo?.west||b.styleInfo?.north||
        b.kind==='place_of_worship'||frame.surveyCovers?.(b))return;
@@ -402,7 +403,7 @@ export function fieldRenderer(frame,city,roads,decode,campus){
     if(native&&campus.get(b))return 'fit not mounted';
     if(native&&!campus.allowed(b))return 'custom campus design';
     if(b.model)return '3D model';
-    if(b.authored||b.campusArt||b.profile||b.steps||b.draw||b.entryId)return 'custom design';
+    if(preserved(b)||b.authored||b.campusArt||b.profile||b.steps||b.draw||b.entryId)return 'custom design';
     const area=native?bounds(b.rim[0]).area:b.size;
     if(b.height<2.8||b.height>32)return 'height '+b.height.toFixed(1)+' m outside 2.8–32';
     if(area<24||area>3800)return 'area '+Math.round(area)+' m² outside 24–3800';

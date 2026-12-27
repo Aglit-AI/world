@@ -4,7 +4,7 @@
 import { createReadStream, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { readFile, realpath, stat } from 'node:fs/promises';
 import { Readable } from 'node:stream';
-import { brotliCompress, constants } from 'node:zlib';
+import { brotliCompress, constants, gzip } from 'node:zlib';
 import { promisify } from 'node:util';
 import path from 'node:path';
 
@@ -13,19 +13,21 @@ const TYPES = {
   '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.glb': 'model/gltf-binary', '.vrm': 'model/gltf-binary',
   '.bin': 'application/octet-stream', '.wasm': 'application/wasm', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.ogg': 'audio/ogg', '.wav': 'audio/wav',
 };
-// Prepare one lossless representation per large startup model on a packed
-// server. Limit the working set to one input at a time. Early requests can
-// always take the normal stream while the background job is running.
-const compress = promisify(brotliCompress);
+// Prepare one lossless representation per large startup model, one input at
+// a time. Dev also serves these files. Recheck the file tag on every request
+// so a changed source or a download during preparation gets the raw stream.
+const compress = promisify(brotliCompress), gzipModel = promisify(gzip);
 const startup = ['world/world.bin', 'tock.vrm', 'maren.vrm', 'niv.vrm', 'sorrel.vrm'];
-async function prepareModels(root, models, tagOf) {
+async function prepareModels(root, models, tagOf, packed) {
   for (const part of startup) {
     const name = 'assets/anime/' + part, file = path.join(root, name);
     try {
       if (await realpath(file) !== file) continue;
       const st = await stat(file);
       if (!st.isFile() || st.size > 8 * 1024 * 1024) continue;
-      const body = await compress(await readFile(file), { params: { [constants.BROTLI_PARAM_QUALITY]: 4 } });
+      const raw = await readFile(file);
+      const body = packed ? await compress(raw, { params: { [constants.BROTLI_PARAM_QUALITY]: 4 } })
+                          : await gzipModel(raw, { level: 4 });
       if (body.length < st.size) models.set(name, { body, tag: tagOf(st) });
     } catch { /* The original file path and errors stay available. */ }
   }
@@ -101,7 +103,10 @@ export function staticHandler(root, { maxSending = 48, perVisitor = 12, waitMs =
       const name = rel ? rel + '/' + e.name : e.name;
       // Optional paged content uses the normal bounded disk path. Never
       // enumerate a worldwide collection to prepare a single player's start.
-      if (name === 'assets/art-index' || (!['src/berkeley/publicArt.js','src/berkeley/outdoorArt.js'].includes(name) && /^src\/berkeley\/[a-z][a-z0-9]*(Art|Models)\.js$/.test(name))) continue;
+      // artText loads a pack when a region is displayed. Skip the directory
+      // itself so startup also avoids walking every translation file.
+      if (name === 'assets/art-index' || /^src\/locales\/[^/]+\/art$/.test(name)) continue;
+      if (!['src/berkeley/publicArt.js','src/berkeley/outdoorArt.js'].includes(name) && /^src\/berkeley\/[a-z][a-z0-9]*(Art|Models)\.js$/.test(name)) continue;
       if (e.isDirectory()) { if (rel || OPEN.has(e.name)) keep(name); continue; }
       if (!e.isFile() || !route('/' + name)) continue;      // a link is not a file here, so none is followed
       const file = path.join(root, name), st = statSync(file);
@@ -109,7 +114,8 @@ export function staticHandler(root, { maxSending = 48, perVisitor = 12, waitMs =
     }
   };
   const models = new Map();
-  if (memory) { keep(''); hintStartup(kept, clientPrefix); void prepareModels(root, models, tagOf); void prepareText(kept); }
+  if (memory) { keep(''); hintStartup(kept, clientPrefix); void prepareText(kept); }
+  void prepareModels(root, models, tagOf, memory);
   // turns for the files that are read from the disk: first come, first served, but nobody holds more than `perVisitor`
   let sending = 0; const held = new Map(), line = [];
   const free = (who) => sending < maxSending && (!who || (held.get(who) || 0) < perVisitor);
@@ -168,11 +174,16 @@ export function staticHandler(root, { maxSending = 48, perVisitor = 12, waitMs =
       const st = file === want ? await stat(file) : null;
       if (!st || !st.isFile()) { plain(req, res, 404, 'Not found.'); return; }
       const rawTag = tagOf(st), model = models.get(seg.join('/'));
-      const variant = model?.tag === rawTag && acceptsBrotli(req.headers['accept-encoding']) ? model.body : null;
-      const tag = variant ? rawTag.slice(0, -1) + '-br"' : rawTag, head = headOf(file, tag);
+      // Dev requests gzip explicitly because its proxy may consume the
+      // Accept-Encoding header. Only the startup allowlist has variants.
+      const devGzip = !memory && req.url.endsWith('?model=gzip');
+      const useModel = model?.tag === rawTag && (devGzip || (memory && acceptsBrotli(req.headers['accept-encoding'])));
+      const variant = useModel ? model.body : null;
+      const tag = variant ? rawTag.slice(0, -1) + (devGzip ? '-gz"' : '-br"') : rawTag, head = headOf(file, tag);
       if (pinned) head['Cache-Control'] = 'public, max-age=31536000, immutable';
-      if (model) head.Vary = 'Accept-Encoding';
-      if (variant) head['Content-Encoding'] = 'br';
+      if (model && memory) head.Vary = 'Accept-Encoding';
+      if (variant && devGzip) head['Content-Type'] = 'application/gzip';
+      else if (variant) head['Content-Encoding'] = 'br';
       const length = variant ? variant.length : st.size;
       if (req.headers['if-none-match'] === tag) { res.writeHead(304, head); res.end(); return; }
       if (req.method === 'HEAD') { res.writeHead(200, { ...head, 'Content-Length': length }); res.end(); return; }

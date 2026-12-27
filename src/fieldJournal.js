@@ -1,67 +1,75 @@
 // Entries belong to the active journey. Reading this page never adds a sighting.
+import { examine, sightingFacts } from './speciesExam.js';
+import { sampleEntries } from './materials.js';
 import { G, emit } from './core.js';
 import { FISH } from './fishing/fish.js';
 import { BIOMES } from './data.js';
 import { nativeSpecies } from './wildlife/nativeSpecies.js';
 import { locale, t } from './i18n.js';
-import { fishDetails, plantLabel, speciesName } from './fieldLabels.js';
+import { fishDetails, plantLabel } from './fieldLabels.js';
+import { animalFlag, companionNames, journalId, journalName } from './animalIdentity.js';
 import { recordedArt } from './artCollection.js';
 import { artworks } from './berkeley/publicArt.js';
 
-export const animalFlag = 'wildlife.seen.';
+export { animalFlag };
 export const fieldPlace = () => G.sys.real ? text(G.sys.real.fieldPlace) : BIOMES[G.env.biome]?.name || '';
-const companions = new Map([['pet_slime','Slime'], ['cat_horse','Cat Horse'], ['stray_0','Kaya'], ['stray_1','Toro'], ['stray_2','Ellie']]);
 const text = v => typeof v === 'string' ? v.trim().slice(0,120) : '';
 const plants = () => Array.isArray(G.world?.recordedPlants) ? G.world.recordedPlants : [];
-export const plantRecorded = name => plants().some(row => row?.name === name);
+const plantKey = name => name==='Magnolia'?'Saucer magnolia':name;
+export const plantRecorded = name => plants().some(row => plantKey(row?.name) === plantKey(name));
 
-export function recordPlant(name) {
-  if (!G.world || !name || plantRecorded(name)) return false;
-  const rows = plants();
-  rows.push({ name, place: fieldPlace() });
-  G.world.recordedPlants = rows;
-  emit('journal:recorded', { tab: 'plants', name });
-  emit('save:request', {});
-  emit('toast', { text: t('field.plantRecorded', '{name} recorded in Plants.', { name: plantLabel(name) }), kind: 'good', record: { id:name, kind:'plant', name } });
-  return true;
+export function recordPlant(name,form,catalog,place,row,depth) {
+  if (!G.world || !name || G.mode!=='play') return false;
+  const reference=Number.isSafeInteger(catalog)?{catalog}:{};
+  const saved={name,place:place||fieldPlace(),form,...reference,...sightingFacts(row,depth)};
+  if (!plantRecorded(name)) {
+    const rows=plants();
+    rows.push(saved);
+    G.world.recordedPlants=rows;
+    emit('journal:recorded',{tab:'plants',name,record:{id:name,kind:'plant',name:plantLabel(name),form,...reference}});
+    emit('save:request',{});
+  }
+  return examine({...saved,id:name,kind:'plant',name:plantLabel(name)});
 }
 
-// Preserve picking and quest yields once the player has made a sighting.
-// All patches of the same species share one entry, including already loaded patches.
-export function offerPlant(it, pick) {
-  const original = it.prompt;
-  Object.defineProperty(it, 'prompt', {
-    get() { return plantRecorded(it.label) ? original : 'Record'; },
-  });
-  it.use = () => {
-    if (!it.enabled || G.mode !== 'play' || G.uiHold) return false;
-    return plantRecorded(it.label) ? pick() : recordPlant(it.label);
-  };
+export function offerPlant(it) {
+  it.prompt='Examine';
+  it.use=()=>it.enabled && G.mode==='play' && !G.uiHold && recordPlant(it.label);
 }
 
 export function fieldEntries(tab) {
+  if (tab === 'materials') return sampleEntries().sort((a,b)=>a.name.localeCompare(b.name,locale));
   if (tab === 'art') return recordedArt(artworks);
   const entries = [];
   if (tab === 'plants') {
     const seen = new Set();
     for (const row of plants()) {
-      if (typeof row?.name !== 'string' || !row.name || seen.has(row.name)) continue;
-      seen.add(row.name);
-      entries.push({ id: row.name, name: plantLabel(row.name), kind: 'plant', place: text(row.place) });
+      if (typeof row?.name !== 'string' || !row.name || seen.has(plantKey(row.name))) continue;
+      seen.add(plantKey(row.name));
+      entries.push({ id: row.name, name: plantLabel(row.name), kind: 'plant', form:row.form, catalog:row.catalog, facts:row.facts, place: text(row.place) });
     }
   } else if (tab === 'animals') {
-    // Pre-Journal saves have numeric flags only. Preserve the original species IDs.
+    // Older journeys used individual visitor IDs. Keep the first recorded
+    // place for each species without changing those saves, pets or nicknames.
     const island = new Map((G.sys.wildlife?.kinds?.() || []).map(k => [k.id, k]));
+    const bySpecies = new Map();
     for (const [key, value] of Object.entries(G.quests?.flags || {})) {
       if (!key.startsWith(animalFlag) || !value) continue;
-      const id = key.slice(animalFlag.length), local = nativeSpecies.get(id), wild = island.get(id);
-      const visitor = id.startsWith('campus_') && text(value.name);
-      if (!local && !wild && !companions.has(id) && !visitor) continue;
-      const name = speciesName(id, text(value.name) || local?.taxon || wild?.name || companions.get(id));
-      const detail = text(value.place) || (local?.taxon !== name && local?.taxon) ||
-        (wild?.line && t('animal.' + id + '.line', wild.line)) ||
-        local?.group || (visitor ? t('field.wildlife', 'Wildlife') : t('field.companion', 'Companion'));
-      entries.push({ id, name, kind: local?.kind || 'animal', place:text(value.place), detail });
+      const id = journalId(key.slice(animalFlag.length),value);
+      const place = text(value.place);
+      const first = bySpecies.get(id);
+      if (first) {
+        if (!first.place) first.place = place;
+        continue;
+      }
+      const local = nativeSpecies.get(id), wild = island.get(id), catalog = /^catalog_\d+$/.test(id);
+      if (!local && !wild && !companionNames.has(id) && !catalog) continue;
+      const name = journalName(id, wild || value);
+      if (!name) continue;
+      const entry = {id,name,place,facts:value.facts,kind:local?.kind || (id === 'bird' ? 'bird' : 'animal')};
+      if (catalog) entry.taxon = text(value.taxon);
+      bySpecies.set(id,entry);
+      entries.push(entry);
     }
     // The fishing log already carries catch counts and records across saves.
     for (const fish of FISH) {

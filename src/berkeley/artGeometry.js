@@ -19,12 +19,12 @@ export function sculpture(x,z,ground,store,offset){
   function contact(a,b,w,d,h,t=0,lo=-Infinity,kind='thing'){
     if(!store)return;
     const [u,,v]=point(a,0,b);
-    store.add(solid(x+offset.x+u,z+offset.z+v,w/2,d/2,yaw+t,offset.y+base+lo,offset.y+base+h,kind));
+    store.add(solid(x+offset.x+u,z+offset.z+v,w/2,d/2,yaw+t,offset.y+base+lo,offset.y+base+h,kind,{fixed:true}));
   }
   function post(a,b,r,h,lo=-Infinity,kind='thing'){
     if(!store)return;
     const [u,,v]=point(a,0,b);
-    store.add(round(x+offset.x+u,z+offset.z+v,r,offset.y+base+lo,offset.y+base+h,kind));
+    store.add(round(x+offset.x+u,z+offset.z+v,r,offset.y+base+lo,offset.y+base+h,kind,{fixed:true}));
   }
   function vertex(a,h,b){
     vertices.push(ox+a*c+b*s,h,oz+b*c-a*s);
@@ -76,7 +76,7 @@ export function sculpture(x,z,ground,store,offset){
     shape(new T.TorusGeometry(r,t,7,n).rotateX(pitch).rotateY(turn).translate(a,y,b),ink);
   }
   function path(n,fn){return Array.from({length:n},(_,j)=>fn(j/n,j))}
-  return {base,vertices,rgb,indices,frame,point,grade,contact,post,shape,face,grid,block,oval,beam,disk,tube,hoop,path};
+  return {base,vertices,rgb,indices,frame,point,grade,contact,post,shape,face,grid,block,oval,beam,disk,tube,hoop,path,vertex,ink:c=>color.set(c)};
 }
 
 

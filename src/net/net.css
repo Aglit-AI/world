@@ -31,12 +31,11 @@
 .net-hud { position: absolute; right: 1em; top: 17em; display: flex; flex-direction: column; align-items: flex-end; gap: .35em; }
 #net .net-pill { display: flex; align-items: center; gap: .45em; padding: .35em .75em; border-radius: 99px; font-size: .88em; box-shadow: 0 0 0 2px var(--ink); } .net-pill .net-dot { width: .7em; height: .7em; box-shadow: none; }
 .net-log { position: absolute; left: 1em; bottom: 6.6em; width: min(23em, 46vw); display: flex; flex-direction: column; gap: .25em; align-items: flex-start; color: var(--paper); text-shadow: var(--outline); }
-.net-log div { max-width: 100%; overflow-wrap: anywhere; transition: opacity .6s; padding: .1em .5em; border-radius: .6em; background: rgba(30, 26, 58, .38); } .net-log .net-line { opacity: .92; } .net-log .old { opacity: 0; }
+.net-log div { max-width: 100%; overflow-wrap: anywhere; transition: opacity .6s; padding: .1em .5em; border-radius: .6em; background: rgba(30, 26, 58, .38); } .net-log .net-line { opacity: .92; }
 .net-log .net-join { border-inline-start: 2px solid #82e5d6; background: rgba(21, 34, 52, .82); padding: .32em .75em; }
 .net-log .net-join b { color: #a1f5e5; }
-#net.talking .net-log { bottom: 34vh; } #net.talking .net-log div:not(:nth-last-child(-n + 2)) { display: none; }
-.net-log .old { display: none; } .net-log b { font-weight: 800; }
-#net.chatting .net-log { max-height: 15em; overflow-y: auto; pointer-events: auto; padding: .5em; border-radius: .8em; background: rgba(30, 26, 58, .5); } #net.chatting .net-log div { display: block; opacity: 1; background: none; }
+#net:not(.docked) .net-log {display:none}
+.net-log b { font-weight: 800; }
 .net-talk { position: absolute; left: 50%; bottom: 8.5em; transform: translateX(-50%); width: min(30em, calc(100vw - 32px)); pointer-events: auto; } .net-talk:not([hidden]) { display: flex; gap: .4em; align-items: center; } .net-where { opacity: .75; font-style: normal; font-size: .85em; }
 .net-talk input { flex: 1; min-width: 0; width: 100%; font: 700 1.05em var(--f-body); color: var(--ink); background: var(--paper); border: 0; border-radius: 99px; padding: .6em 1.1em; box-shadow: 0 0 0 2px var(--ink), 0 .3em 1em rgba(30, 26, 58, .4); user-select: text; -webkit-user-select: text; }
 .net-moods { position: absolute; left: 50%; bottom: 8.5em; transform: translateX(-50%); display: grid; grid-template-columns: repeat(4, 5.4em); gap: .5em; padding: .7em; border-radius: var(--r-panel); background: var(--paper); box-shadow: 0 0 0 2px var(--ink), 0 .4em 1.2em rgba(30, 26, 58, .4); pointer-events: auto; }
@@ -52,9 +51,8 @@
 html.tc-on #net .net-talk button { min-height: 44px; min-width: 44px; }
 .net-card.net-party { top: max(14px, env(safe-area-inset-top)); transform: translateX(-50%); z-index: 20; text-align: center; width: min(24em, calc(100vw - 24px)); overflow-wrap: anywhere; }
 
-#net .net-moderate { display:none; }
-#net.writing .net-moderate { display:inline-flex; gap:4px; margin-left:6px; }
-#net.writing .net-moderate button { padding:6px 9px; color:#fff; background:#312947; border:1px solid #ffffff52; border-radius:8px; }
+#net .net-moderate { display:inline-flex; gap:4px; margin-left:6px; }
+#net .net-moderate button { padding:6px 9px; color:#fff; background:#312947; border:1px solid #ffffff52; border-radius:8px; }
 #net .net-chat-hint {
   position:absolute; top:calc(100% + .65em); left:0; width:100%; box-sizing:border-box;
   color:#fff4db; background:rgba(26,23,48,.94); font-size:.84em; line-height:1.3;
@@ -79,13 +77,19 @@ html body #net.docked .net-talk {
 #net.docked .net-talk input:focus {outline:none;border-color:#ffe2a1;caret-color:#ffe2a1}
 #net.docked .net-talk input::placeholder {opacity:1;color:#fff9ebcc}
 #net.docked .net-talk .net-send {
-  position:absolute;right:0;top:0;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;
-  display:grid;place-items:center;border:0;background:none;border-radius:50%;font-size:0;box-shadow:none;color:#ffe2a1;
+  position:absolute;right:0;top:0;width:62px;height:44px;padding:0 4px 0 0;
+  display:flex;align-items:center;justify-content:center;gap:4px;
+  border:solid transparent;border-width:10px 4px 10px 0;border-radius:5px 9px 9px 5px / 15px;
+  background:var(--world-gold) padding-box;color:#10283d;font:700 12px/1 var(--f-body);
+  box-shadow:none;transform:none;
 }
-#net.docked .net-talk .net-send:before {
-  content:'';width:20px;height:18px;background:currentColor;clip-path:polygon(0 0,100% 50%,0 100%,14% 57%,63% 50%,14% 43%);
+#net.docked .net-talk .net-send:after {
+  content:'';width:11px;height:10px;background:currentColor;
+  clip-path:polygon(0 0,100% 50%,0 100%,14% 57%,63% 50%,14% 43%);
 }
-#net.docked .net-talk input:placeholder-shown ~ .net-send {visibility:hidden}
+#net.docked .net-talk .net-send:disabled {
+  background:rgb(255 250 241 / 14%) padding-box;color:#fffaf1;opacity:.8;cursor:default;
+}
 
 /* Keep the latest messages together above the composer. Only the log
    shrinks when the keyboard opens or a recipient notice needs room. */
@@ -107,35 +111,36 @@ html body #net.docked .net-stack .net-talk {
   flex:none;align-items:flex-start;flex-direction:column;gap:2px;
   min-height:44px;isolation:isolate;
 }
-html body #net.docked:not(.writing) .net-stack .net-talk:has(input:placeholder-shown) {
-  width:min(148px,46vw);
-}
-/* A 16px focus size avoids Safari's automatic zoom. Draw the text at 12px
-   while retaining a full 44px hit area, even on the compact idle capsule. */
+/* Keep the 44px touch target and Safari-safe 16px font. The transparent
+   top and bottom borders leave a 32px card with 7.5px corners at .75 scale. */
 html body #net.docked .net-stack .net-talk input {
   flex:none;position:absolute;inset:0 auto auto 0;width:133.333333%;height:58.666667px;
   transform-origin:top left;transform:scale(.75);min-width:0;
-  padding:0 58px 0 16px;border-radius:30px;
-  font:600 16px/1.3 var(--f-body);background:#10283dd9;color:#fffaf1;
-  border:1.33px solid #ffe2a185;box-shadow:none;
+  padding:0 86px 0 10px;border:solid transparent;border-width:8px 0;border-radius:10px / 18px;
+  font:600 16px/1.3 var(--f-body);background:#10283dd9 padding-box;color:#fffaf1;
+  box-shadow:inset 0 0 0 1.33px #ffe2a185;
 }
 html body #net.docked .net-stack .net-talk input::placeholder {
   color:#fffaf1;opacity:.92;font:600 16px/1.3 var(--f-body);
 }
-html body #net.docked:not(.writing) .net-stack .net-talk input:placeholder-shown {
-  background-clip:padding-box;border:9.333333px solid transparent;
-  padding:0 9px;box-shadow:inset 0 0 0 1.33px #ffe2a185;
-}
-html body #net.docked .net-stack .net-talk input:focus {border-color:var(--world-gold)}
+html body #net.docked .net-stack .net-talk input:focus {box-shadow:inset 0 0 0 1.33px var(--world-gold)}
 html body #net.docked.writing .net-talk.addressed .net-chat-hint:not(:empty) {
   display:block;position:static;margin-top:46px;font:inherit;text-align:left;
 }
 html body #net.docked .net-stack .net-log {
   flex:0 1 auto;min-height:0;max-height:100%;overflow-y:auto;
-  overscroll-behavior:contain;scrollbar-width:none;touch-action:pan-y;pointer-events:auto;
-  gap:3px;line-height:1.3;
+  overscroll-behavior:contain;scrollbar-width:thin;touch-action:pan-y;pointer-events:auto;
+  gap:3px;line-height:1.3;margin-bottom:4px;
 }
-#net.docked.writing .net-stack .net-log {margin-bottom:4px}
+
+html body #net.docked .net-stack .net-log.faded:not(:focus-within) {
+  opacity:0;visibility:hidden;pointer-events:none;
+  transition:opacity .6s ease-out,visibility 0s .6s;
+}
+@media (prefers-reduced-motion:reduce) {
+  html body #net.docked .net-stack .net-log.faded:not(:focus-within) {transition:none}
+}
+
 #net.docked .net-stack .net-log > div {
   flex:none;color:#fffaf1;background:rgb(13 32 51 / 78%);text-shadow:0 1px 2px #061625;
   padding:2px 6px;max-width:100%;border-radius:7px;overflow-wrap:anywhere;
@@ -144,7 +149,6 @@ html body #net.docked .net-stack .net-log {
 #net.docked .net-log .net-line {opacity:1}
 #net.docked .net-log .net-where {font-size:inherit;color:#d5dae2}
 #net.docked .net-log .net-speaker,#net.docked .net-log .net-guide {font-weight:800}
-#net.docked.writing .net-stack .net-log > div {display:block;opacity:1}
 #net.docked .net-stack .net-moderate button {font:700 12px var(--f-body)}
 html body #net .net-hud {left:auto;right:14px;top:calc(var(--world-actions-bottom,78px) + env(safe-area-inset-top))!important}
 html.tc-on body #net.docked .net-stack {
@@ -167,31 +171,16 @@ html.tc-on body #net.docked .net-hud {
   left:calc(15px + var(--tc-sl));right:auto;
   top:calc(var(--world-chat-top,160px) + var(--tc-st))!important;
 }
-html.tc-on body #net.docked:not(.writing) .net-stack .net-talk:has(input:placeholder-shown) {
-  width:100%;
-}
-html.tc-on body #net.docked:not(.writing) .net-stack:not(:has(.net-log > div:not(.old))) .net-talk:has(input:placeholder-shown) {
-  width:min(116px,100%);
-}
-html.tc-on body #net.docked:not(.writing) .net-stack .net-talk input:placeholder-shown {
-  background-color:rgb(13 32 51 / 46%);box-shadow:inset 0 0 0 1px #fff8df52;
-  text-shadow:0 1px 3px #061625;
-}
-/* Shared left edge for handles and input. Empty or expired chat has no panel. */
 html.tc-on body #net.docked .net-stack .net-log {
   align-items:stretch;gap:2px;border-radius:10px;
 }
-html.tc-on body #net.docked .net-stack .net-log:has(> div:not(.old)),
-html.tc-on body #net.docked.writing .net-stack .net-log:not(:empty) {
+html.tc-on body #net.docked .net-stack .net-log:not(:empty) {
   background:rgb(13 32 51 / 47%);padding:5px 10px;
 }
-html.tc-on body #net.docked:not(.writing) .net-stack .net-log {pointer-events:none}
-html.tc-on body #net.docked.writing .net-stack .net-log:not(:empty) {background:rgb(13 32 51 / 78%)}
 html.tc-on body #net.docked .net-stack .net-log > div {
   padding:0;background:none;text-shadow:0 1px 2px #061625,0 0 3px #061625b3;
 }
 html.tc-on body #net.docked.writing .net-stack {
-  --chat-width:min(300px,calc(100vw - var(--tc-sl) - var(--tc-sr) - 28px));
   --chat-height:var(--visible-chat-height,100dvh);
   --chat-y:max(4px,min(var(--dock-y),calc(var(--chat-height) - var(--dock-height) - 4px)));
   top:calc(var(--visible-chat-offset,0px) + var(--chat-y));

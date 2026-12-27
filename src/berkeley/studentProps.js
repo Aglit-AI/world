@@ -123,7 +123,7 @@ function clarinet(h){
   instrument.name='Clarinet';
   h.activity.reed=instrument;
   return t=>{
-    const breath=Math.sin(t*2.12),angle=.94+.018*breath;
+    const breath=Math.sin(t*2.12),angle=.76+.018*breath+.24*h.activity.lower;
     instrument.rotation.x=angle;
     h.head.rotation.set(.115,0,-.017*breath);
   };

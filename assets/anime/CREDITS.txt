@@ -1,14 +1,21 @@
 Anime hero bodies and movement: sources and licences
 ====================================================
 
-Base avatars (VRM 0.x), licence CC0 1.0 (stated in each file's own VRM metadata: licenseName "CC0", commercial use allowed).
+Built-in humanoids
+  Mazat Sculpt by Maravilla Labs LLC, revision 91e67980
+  https://github.com/maravillalabs/mazat
+  Model data and MIT notice in src/anime/mazatModels.js.
+  Decompression code has its own MIT notice in src/anime/mazatInflate.js.
+  See CHARACTERS.md for the active rig, outfit and animation pipeline.
+
+Legacy base avatars (VRM 0.x), licence CC0 1.0 (stated in each file's own VRM metadata: licenseName "CC0", commercial use allowed).
 The author field in all four files is empty; the titles below are the ones in the metadata.
-  sorrel.vrm  from "Vita"               (face skin texture taken from "Victoria Rubin"); now used only by some townsfolk
+  sorrel.vrm  from "Vita"               (face skin texture taken from "Victoria Rubin")
   niv.vrm     from "Victoria Rubin"
   tock.vrm    from "Sakurada Fumiriya"  (the base of both Tock and Sorrel, sized and dressed apart)
   maren.vrm   from "Sendagaya Shino"
 Changes: thumbnail removed, textures reduced, hair pieces merged, normals of the face shapes dropped (src/anime/tools/shrink-vrm.mjs).
-At load the game recolours hair, eyes, skin and clothes and resizes every body, so each becomes one of our own heroes.
+These credits describe the original VRMs kept in assets/anime/.
 
 Movement clips (moves.bin), licence CC0 1.0, by Quaternius (https://quaternius.com)
   Universal Animation Library [Standard] and Universal Animation Library 2 [Standard]

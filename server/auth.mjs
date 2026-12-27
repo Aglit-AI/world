@@ -67,6 +67,7 @@ function payload(req, text, path) {
     const obj = JSON.parse(text);
     if (!obj || Object.getPrototypeOf(obj) !== Object.prototype) return null;
     const keys = Object.keys(obj);
+    if (path === '/auth/delete-account') return keys.length === 2 && keys.includes('confirm') && keys.includes('name') ? obj : null;
     if (path === '/auth/friends') return keys.every(k => k === 'action' || k === 'name') ? obj : null;
     return keys.length === 1 ? obj : null;
   } catch { return null; }
@@ -83,11 +84,12 @@ async function reply(response) {
 /**
  * opts: origin (this game's exact https origin) · store · ipOf(req) · guestOf(req)
  *  · login = the login service's exact https origin (Production); left out only by Dev
+ *  · onDeleted = discard active World seats and cached channel permissions after commit
  *  · environment = the name of this server's environment: a stored session opens only where it was made
  *  · open = true lets requests from the public entrance in · every, life: times in ms, shortened only by server/authcheck.mjs.
  * Returns accountOf(req) -> player id or null.
  */
-export function attachAuth(server, { origin, store, ipOf, guestOf, login, localIdentity, environment = '', open = false, every = 5 * MINUTE, life = 12 * HOUR }) {
+export function attachAuth(server, { origin, store, ipOf, guestOf, login, localIdentity, onDeleted, environment = '', open = false, every = 5 * MINUTE, life = 12 * HOUR }) {
   for (const o of login === undefined ? [origin] : [origin, login])
     if (typeof o !== 'string' || !o.startsWith('https://') || new URL(o).origin !== o) throw Error('Expected an exact HTTPS origin');
   const dev = login === undefined, base = dev ? DEV_LOGIN : login, host = new URL(origin).host;
@@ -97,6 +99,9 @@ export function attachAuth(server, { origin, store, ipOf, guestOf, login, localI
   // signIns: unfinished ones, by the hash of their state. sessions: signed in, by the hash of their cookie. Separate, so that
   // no number of unfinished sign-ins can push out somebody who is playing.
   const registrations = new Map();
+  // A provider callback already in flight cannot sign in to a replacement
+  // profile. Discard the temporary cutoff once all older attempts expire.
+  const callbacksBlockedUntil = new Map();
   const sessions = new Map(), signIns = new Map(), limits = new Map(), asks = new Map();
   // browsers whose account was closed while they were signed in, by the hash of their cookie, until that session would have ended
   const barred = new Map();
@@ -193,6 +198,7 @@ export function attachAuth(server, { origin, store, ipOf, guestOf, login, localI
     else if (code === 400) { note('check_refused'); return end(s, true); }
     else { note('check_' + code); s.next = Date.now() + every / 10; }
     plan(s);
+    return code === 204;
   }
   // The sandboxed host can reach its authenticated local service only. Never send
   // its bearer header to the login service, even when the local service is down.
@@ -210,7 +216,7 @@ export function attachAuth(server, { origin, store, ipOf, guestOf, login, localI
     }
   };
   // a socket belongs to the session it was opened with and goes when that session goes
-  if (!dev) server.prependListener('upgrade', (req, socket) => {
+  server.prependListener('upgrade', (req, socket) => {
     const s = known(req); if (!s) return;
     s.sockets.add(socket); socket.once('close', () => s.sockets.delete(socket));
   });
@@ -225,13 +231,13 @@ export function attachAuth(server, { origin, store, ipOf, guestOf, login, localI
     const now = Date.now();
     for (const map of [signIns, registrations, limits]) for (const [k, v] of map) if (v.until <= now) map.delete(k);
     for (const [k, r] of asleep) if (r.until <= now) { asleep.delete(k); keep('drop', k); }
-    for (const map of [asks, barred]) for (const [k, until] of map) if (until <= now) map.delete(k);
+    for (const map of [asks, barred, callbacksBlockedUntil]) for (const [k, until] of map) if (until <= now) map.delete(k);
   }, 30000).unref();
   server.once('close', () => { 
     // stopping ends nobody's session: the stored ones wait for the next start
     clearInterval(sweep); clearTimeout(pause); queue.length = 0;
     for (const s of sessions.values()) { clearTimeout(s.timer); s.check = ''; for (const socket of s.sockets) socket.destroy(); }
-    sessions.clear(); signIns.clear(); registrations.clear(); asleep.clear();
+    sessions.clear(); signIns.clear(); registrations.clear(); asleep.clear(); callbacksBlockedUntil.clear();
   });
 
   const status = (req, playerId) => {
@@ -239,7 +245,7 @@ export function attachAuth(server, { origin, store, ipOf, guestOf, login, localI
     if (!playerId) return { available: true, signedIn: false, ...(pending?.until > Date.now() ? { registration: pending.id } : {}), ...(sessions.get(keyOf(req))?.waiting ? { waiting: true } : {}), ...(barredFor(req) ? { closed: true } : {}), ...(asks.get(keyOf(req)) > Date.now() ? { again: true } : {}) };
     const { main, tag, journey } = store.profile(playerId);
     // who: the same for this account whatever it is called, so a browser can tell whose journey it holds; it opens nothing
-    return { available: true, signedIn: true, main, tag, newProfile: current(req)?.newProfile === true, name: main + '#' + tag, who: hash('journey:' + playerId).slice(0, 24),
+    return { available: true, signedIn: true, main, tag, newProfile: current(req)?.newProfile === true, name: main + '#' + tag, who: store.journeyOwner(playerId),
       journey, canLink: !journey && !!guestOf(req) };
   };
 
@@ -289,7 +295,7 @@ export function attachAuth(server, { origin, store, ipOf, guestOf, login, localI
       if (req.method !== 'POST') return deny(405, 'method');
       const text = await small(req);
       if (text === null) { res.setHeader('Connection', 'close'); return deny(413, 'too_large'); }
-      // from here to the answer nothing waits, so the session cannot change half way
+      // Deletion rechecks the session again after its live identity request.
       const session = current(req), playerId = session?.playerId;
       if (path === '/auth/login') {
         const provider = q.get('provider');
@@ -300,7 +306,7 @@ export function attachAuth(server, { origin, store, ipOf, guestOf, login, localI
       }
       if (url.search) return deny(400, 'query');
       const owner = req.headers['x-journey-owner'];
-      if (owner !== undefined && owner !== (playerId ? hash('journey:' + playerId).slice(0, 24) : 'guest')) return deny(409, 'account_changed');
+      if (owner !== undefined && owner !== (playerId ? store.journeyOwner(playerId) : 'guest')) return deny(409, 'account_changed');
       if (path === '/auth/register') {
         const key = keyOf(req), pending = registrations.get(key);
         if (!pending || pending.until <= Date.now() || playerId) return deny(409, 'registration_expired');
@@ -316,6 +322,31 @@ export function attachAuth(server, { origin, store, ipOf, guestOf, login, localI
       }
       if (!playerId) return deny(401, 'signed_out');
       const body = payload(req, text, path);
+      if (path === '/auth/delete-account') {
+        if (owner === undefined) return deny(409, 'account_changed');
+        if (body?.confirm !== 'DELETE' || typeof body.name !== 'string' || !body.name) return deny(400, 'confirmation_required');
+        const profile = store.readProfile(playerId);
+        if (!profile || profile.main + '#' + profile.tag !== body.name) return deny(409, 'account_changed');
+        // Require a positive answer for this operation, never a cached or
+        // grace-period answer. Dev grants are local and expire in five minutes.
+        const deadline = endOf(session);
+        const verified = dev || await recheck(session);
+        if (current(req) !== session || Date.now() >= deadline) return deny(401, 'signed_out');
+        if (!verified) return deny(503, 'verification_unavailable');
+
+        // No awaits between checking the session, committing the scoped
+        // deletion and revoking every cookie. An unrelated guest save stays.
+        const clearGuest = !guestOf(req);
+        if (!store.deleteAccount(playerId, owner, body.name)) return deny(409, 'account_changed');
+        callbacksBlockedUntil.set(hash(playerId), Date.now() + LIMITS.signInMs);
+        for (const [key, pending] of registrations) if (pending.data.playerId === playerId) registrations.delete(key);
+        for (const [key, row] of asleep) if (row.player === playerId) asleep.delete(key);
+        for (const s of sessions.values()) if (s.playerId === playerId) end(s, false);
+        try { onDeleted?.(playerId, body.name); } catch { note('room_cleanup'); }
+        setCookie(res, '', 0);
+        if (clearGuest) res.appendHeader('Set-Cookie', '__Host-aglitica=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0');
+        return send(200, { deleted: true });
+      }
       if (path === '/auth/friends') {
         if (!body || !['list', 'find', 'add', 'accept', 'remove'].includes(body.action) ||
             (body.name !== undefined && (typeof body.name !== 'string' || body.name.length > 64)) ||
@@ -388,6 +419,8 @@ export function attachAuth(server, { origin, store, ipOf, guestOf, login, localI
     if (Object.keys(data).length !== (dev ? 2 : 3) || typeof data.playerId !== 'string' ||
         !/^p_[a-f0-9]{64}$/.test(data.playerId) || typeof data.displayName !== 'string' ||
         !/^Player [A-F0-9]{6}$/.test(data.displayName) || (!dev && (typeof data.check !== 'string' || !CHECK.test(data.check)))) return deny(503, 'identity');
+    if (going.until <= Date.now() || going.until <= (callbacksBlockedUntil.get(hash(data.playerId)) || 0))
+      return deny(400, 'state');
     if (going.browser.done) return deny(400, 'state');                              // the other tab was faster
     going.browser.done = true;
     for (const [k, v] of signIns) if (v.browser === going.browser) signIns.delete(k);

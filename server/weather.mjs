@@ -22,7 +22,8 @@ async function refresh(key, cell, now) {
         if (start + hour > now && /^[a-z]{2,48}$/.test(code || '')) {
           const percent = row.data.instant?.details?.cloud_area_fraction;
           const cloudCover = Number.isFinite(percent) && percent >= 0 && percent <= 100 ? percent / 100 : undefined;
-          periods.push({ start, code, cloudCover });
+          const c = row.data.instant?.details?.air_temperature;
+          periods.push({ start, code, cloudCover, temperatureC: Number.isFinite(c) ? c : undefined });
         }
       }
       if (!periods.length) throw Error('No current period');
@@ -38,7 +39,7 @@ async function refresh(key, cell, now) {
 
 // The existing World address can serve the same cache upstream of the
 // hosted game. Skip requests to the external service from the game host.
-/** @returns {Promise<[number, {code?:string, cloudCover?:number, end?:number, ttl?:number}?]>} */
+/** @returns {Promise<[number, {code?:string, cloudCover?:number, temperatureC?:number, end?:number, ttl?:number}?]>} */
 export async function forecast(url) {
   const match = /^\/weather\?lat=(-?\d{1,2}\.\d\d)&lon=(-?\d{1,3}\.\d\d)$/.exec(url);
   if (!match || Math.abs(+match[1]) > 90 || Math.abs(+match[2]) > 180) return [400];
@@ -63,7 +64,7 @@ export async function forecast(url) {
   const time = Date.now(), p = cell.periods?.find(p => p.start <= time && time < p.start + hour);
   if (!p) return [503,{code:cell.failure || 'missing'}];
   const end = p.start + hour;
-  return [200,{code:p.code,cloudCover:p.cloudCover,end,ttl:Math.max(0,Math.floor((Math.min(end,cell.until)-time)/1000))}];
+  return [200,{code:p.code,cloudCover:p.cloudCover,temperatureC:p.temperatureC,end,ttl:Math.max(0,Math.floor((Math.min(end,cell.until)-time)/1000))}];
 }
 
 export async function weather(req,res) {

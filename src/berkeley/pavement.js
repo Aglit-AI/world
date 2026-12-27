@@ -146,6 +146,26 @@ function joinSidewalks(ctx,strokes,roads){
 export function roadSurface(T,city,ground,lighting,frameInfo,streetIndex){
   lighting?.connectSurface(ground);
   const patches=new Map(),dirty=new Set(),size=120,guard=2;
+  const roadLift=.082;
+  // Keep tire contact on the rendered ribbon, including rounded ends,
+  // crossings and sidewalks. Sample only patches actually reached by a bike.
+  function roadHeight(x,z){
+    const tile=patches.get(Math.floor(x/size)+','+Math.floor(z/size));
+    if(!tile?.mesh)return -Infinity;
+    const {ox,oz,pixels}=tile.mesh.userData;
+    const canvas=tile.mesh.material.map.image;
+    const i=Math.floor((x-ox)*pixels),j=Math.floor((z-oz)*pixels);
+    if(i<0||j<0||i>=canvas.width||j>=canvas.height)return -Infinity;
+    if(!tile.cover){
+      // One read per patch lifetime, never one canvas read per tire per frame.
+      const {width,height}=canvas;
+      const rgba=canvas.getContext('2d').getImageData(0,0,width,height).data;
+      const cover=new Uint8Array(width*height);
+      for(let p=0;p<cover.length;p++)cover[p]=rgba[p*4+3];
+      tile.cover=cover;
+    }
+    return tile.cover[j*canvas.width+i]>=255*tile.mesh.material.alphaTest?ground(x,z)+roadLift:-Infinity;
+  }
   const detail=pavementMap(T);
   function discard(mesh){
     if(!mesh)return;
@@ -286,7 +306,7 @@ export function roadSurface(T,city,ground,lighting,frameInfo,streetIndex){
       if(vertices.has(key))return vertices.get(key);
       const id=positions.length/3;
       vertices.set(key,id);
-      positions.push(a,ground(a,b)+.082,b);
+      positions.push(a,ground(a,b)+roadLift,b);
       uv.push((a-ox)/width,1-(b-oz)/depth);
       const nx=ground(a-3,b)-ground(a+3,b),nz=ground(a,b-3)-ground(a,b+3);
       const k=1/Math.hypot(nx,6,nz);
@@ -348,6 +368,7 @@ export function roadSurface(T,city,ground,lighting,frameInfo,streetIndex){
     geometry.setAttribute('normal',new T.Float32BufferAttribute(normals,3));
     geometry.setIndex(index);
     const mesh=new T.Mesh(geometry,mat);
+    Object.assign(mesh.userData,{ox,oz,pixels});
     mesh.receiveShadow=true;return mesh;
   }
   const frustum=new T.Frustum(),projection=new T.Matrix4(),area=new T.Sphere();
@@ -381,7 +402,7 @@ export function roadSurface(T,city,ground,lighting,frameInfo,streetIndex){
         dirty.delete(tile);
         const mesh=build(tile),old=tile.mesh;
         if(mesh)city.add(mesh);
-        tile.mesh=mesh;discard(old);
+        tile.mesh=mesh;tile.cover=null;discard(old);
         if(performance.now()>=until)break;
       }
     }finally{
@@ -398,7 +419,7 @@ export function roadSurface(T,city,ground,lighting,frameInfo,streetIndex){
     if(!dirty.has(tile)){tile.since=performance.now();dirty.add(tile)}
     if(frame===null)frame=requestAnimationFrame(flush);
   }
-  return (owner,segments,sites)=>{
+  function draw(owner,segments,sites){
     const used=new Set();
     function include(s,a,b,dx,dz,w){
       const r=w/2+(w>=7&&w<=12?2:1.3)+guard;
@@ -418,7 +439,9 @@ export function roadSurface(T,city,ground,lighting,frameInfo,streetIndex){
       owner.removeEventListener('removed',detach);
       for(const tile of used){tile.sources.delete(owner);invalidate(tile)}
     });
-  };
+  }
+  draw.roadHeight=roadHeight;
+  return draw;
 }
 
 export function pavementMaterial(T,halfColors=false){

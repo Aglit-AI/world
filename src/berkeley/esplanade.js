@@ -2,36 +2,43 @@ import * as T from 'three';
 import {planeRows} from './planes.js';
 import {addBench} from '../benches.js';
 import {createStore,round,box} from '../climb/solids.js';
+import {registerCampusArt} from './publicArt.js';
+import {sundialStone,mountDial} from './sundial.js';
+import {mitchellFountain} from './mitchell.js';
 import {miniature} from './miniatures.js';
 
 // Local east/south coordinates of the pollarded rows north of the tower.
 // Retain the individual surveyed trunks instead of the coarser canopy points.
 const inRows=([x,z])=>x>=-31&&x<=9&&z>=-45&&z<=-14;
 export function esplanade(city,data,ground,offset){
-  const trees=data.surveyTrees.filter(p=>inRows(p)&&data.treeFits(p[0],p[1],4.2));
+  const survey=data.surveyTrees||[];
+  const trees=survey.filter(p=>inRows(p)&&data.treeFits(p[0],p[1],4.2));
   // Two runs of measured planes on the approach from Bancroft. Leave the
   // broad crossing between Ludwig's Fountain and Sproul Hall unobstructed.
   const angle=Math.atan2(2.1,12.3),c=Math.cos(angle),s=Math.sin(angle);
-  const sproul=data.surveyTrees.filter(([x,z])=>{
+  const sproul=survey.filter(([x,z])=>{
     const u=c*(x+147.6)-s*(z-202),v=s*(x+147.6)+c*(z-202);
     return u>=-11&&u<=12.5&&(v>19&&v<63||v>97&&v<143)&&data.treeFits(x,z,2.2);
   });
   trees.push(...sproul);
   data.pollards=trees.map(([x,z])=>[x,z,3.5]);
-  if(!trees.length)return [];
-  data.trees=data.trees.filter(p=>!inRows(p)&&!trees.some(([x,z])=>Math.hypot(x-p[0],z-p[1])<4.8));
+  // The two registered monuments remain visible even on a treeless survey.
+  if(trees.length)data.trees=data.trees.filter(p=>!inRows(p)&&!trees.some(([x,z])=>Math.hypot(x-p[0],z-p[1])<4.8));
   const art=miniature(true);
   const store=offset&&(city.userData.climb??=createStore());
+  // Class of 1877 sundial (OSM node 10057049284). Bake the stone and
+  // gnomon into the scenery. Only a nearby visitor needs the engraved face.
+  const sx=8.48861,sz=28.05246,sy=ground(sx,sz);
+  sundialStone(art,sx,sy,sz);
+  if(store){
+    store.add(box(offset.x+sx,offset.z+sz,.86,.69,.285,-Infinity,offset.y+sy+.245));
+    store.add(box(offset.x+sx,offset.z+sz,.324,.324,.285,offset.y+sy+.243,offset.y+sy+1.23));
+  }
   // Mitchell Monument (OSM 260556516) and the four inward-facing
   // benches 9555501389–92. The historic fountain is out of service.
   const mx=-12.83,mz=-43.88,my=ground(mx,mz);
-  for(const [y,w,h,color] of [[.075,.78,.21,'#aaa397'],[.23,.65,.1,'#d3cdc2'],
-    [.37,.53,.18,'#bbb6ac'],[.51,.6,.1,'#d6cec0'],[.84,.44,.56,'#c4beb1'],
-    [1.16,.52,.08,'#dcd6cb'],[1.24,.36,.08,'#bdb6ab']]){
-    art.box(color,mx,my+y,mz,w,h,w,0,.285);
-  }
-  art.bead('#d4cfc3',mx,my+1.48,mz,.22);
-  store?.add(round(offset.x+mx,offset.z+mz,.4,-Infinity,offset.y+my+1.7,'wall'));
+  mitchellFountain(art,mx,my,mz);
+  store?.add(round(offset.x+mx,offset.z+mz,.44,-Infinity,offset.y+my+1.7,'wall'));
   for(const [x,z] of [[-15.48,-39.53],[-8.38,-41.71],[-11.03,-48.69],[-17.25,-46.99]]){
     const yaw=Math.atan2(mx-x,mz-z),s=Math.sin(yaw),c=Math.cos(yaw),y=ground(x,z);
     const plank=(u,v,d,w,h,l,color='#734335')=>
@@ -51,7 +58,7 @@ export function esplanade(city,data,ground,offset){
       addBench(city,new T.Matrix4().makeRotationY(yaw).setPosition(x+s*.1,y,z+c*.1),offset);
     }
   }
-  const radii=planeRows(city,trees,ground,store,offset);
+  const radii=trees.length?planeRows(city,trees,ground,store,offset):new Map();
   data.followPlanes=radii.follow;
   for(const [x,z] of sproul){
     const y=ground(x,z);
@@ -121,6 +128,14 @@ export function esplanade(city,data,ground,offset){
   }
   const grove=art.mesh(city);
   grove.name='Campanile esplanade';
+  registerCampusArt(grove,'berkeley-mitchell',[[mx,mz,.54,my]]);
+  registerCampusArt(grove,'berkeley-1877-sundial',[[sx,sz,1,sy]]);
+  grove.userData.prepareArtwork=id=>{
+    if(id==='berkeley-1877-sundial'&&!grove.userData.dial){
+      grove.userData.dial=mountDial(grove,sx,sy,sz);
+    }
+    return true;
+  };
   return lines;
 }
 const cube=new T.BoxGeometry(),forward=new T.Vector3(0,0,1);

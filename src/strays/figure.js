@@ -71,10 +71,10 @@ function turned(x, y, z, yaw, pitch, roll, of = null) {
 // ---------------------------------------------------------------- how they hold themselves
 // hy, cy: hips and chest, share of standing height · z: body forward · np, hp: neck up, nose down · hw, hr: head turned, tilted · ar: back up · cu: curled round
 // tb, tc, ts: tail up at the root, more with every joint, to the side · f*, h*: paws of the front and hind legs, z and x · ff, hf: lower leg flat · mo: mouth · ey: eyes shut · er: ears back · wa: wag · lk: looks at you
-const STAND = [{ hy: 1, cy: 1.02, z: 0, np: 1.24, hp: 0.0, hw: 0, hr: 0, ar: 0, cu: 0, tb: 0.75, tc: 0.36, ts: 0, fz: 0.225, fx: 0.082, hz: -0.27, hx: 0.085, ff: 0, hf: 0, mo: 0.12, ey: 0, er: 0, wa: 0.25, lk: 1, fat: 1 },
+const STAND = [{ hy: 1, cy: 1.02, z: 0, np: 1.24, hp: 0.0, hw: 0, hr: 0, ar: 0, cu: 0, tb: 0.22, tc: 0.08, ts: 0, fz: 0.225, fx: 0.082, hz: -0.27, hx: 0.085, ff: 0, hf: 0, mo: 0.12, ey: 0, er: 0, wa: 0.25, lk: 1, fat: 1 },
   { hy: 1, cy: 1, z: 0, np: 0.72, hp: 0.02, hw: 0, hr: 0, ar: 0, cu: 0, tb: 0.35, tc: 0.13, ts: 0, fz: 0.14, fx: 0.045, hz: -0.165, hx: 0.052, ff: 0, hf: 0, mo: 0, ey: 0, er: 0, wa: 0.08, lk: 0.3, fat: 1 }];
 const POSE = [{
-  walk: { np: 1.22, tb: 0.85, tc: 0.34, wa: 0.22, mo: 0.15, lk: 0.4 }, turn: { np: 1.22, mo: 0.1, lk: 0.2 }, stand: {}, wag: { wa: 1, mo: 0.6, np: 1.24 },
+  walk: { np: 1.22, tb: 0.27, tc: 0.09, wa: 0.22, mo: 0.15, lk: 0.4 }, turn: { np: 1.22, mo: 0.1, lk: 0.2 }, stand: {}, wag: { wa: 1, mo: 0.6, np: 1.24 },
   sit: { hy: 0.37, cy: 1.02, np: 1.36, tb: 0.1, tc: 0.12, fz: 0.19, fx: 0.06, hz: 0.05, hx: 0.12, hf: 1, mo: 0.25, wa: 0.3 }, lie: { hy: 0.3, cy: 0.35, np: 1.18, tb: 0.02, tc: 0.03, ts: 0.5, fz: 0.47, fx: 0.095, hz: -0.07, hx: 0.145, ff: 1, hf: 1, mo: 0.45, wa: 0.1 },
   sleep: { hy: 0.28, cy: 0.28, cu: 3.2, np: -0.12, hp: 0.1, hw: 0.85, tb: 0, tc: 0, ts: -1.3, fz: 0.24, fx: 0.06, hz: -0.05, hx: 0.1, ff: 1, hf: 1, mo: 0, ey: 1, wa: 0, lk: 0, er: 0.3 },
   bow: { hy: 1.02, cy: 0.44, np: 1.05, fz: 0.45, fx: 0.11, ff: 1, tb: 1.2, wa: 1, mo: 0.8 }, stretch: { hy: 1.02, cy: 0.46, np: 0.75, fz: 0.47, ff: 1, ey: 0.8, mo: 1, wa: 0.1, lk: 0 }, sniff: { np: -0.62, hp: 0.75, tb: 0.9, wa: 0.5, mo: 0, lk: 0, cy: 0.94 },

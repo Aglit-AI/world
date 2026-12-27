@@ -228,14 +228,15 @@ export function timeAt(hour, { azOffset = 0 } = {}) {
 }
 
 // =============================================================================
-// The shared uniform pack: ONE Float32Array, bound by reference as `uniform vec4 uLK[11]` in every material.
+// The shared uniform pack: ONE Float32Array, bound by reference as `uniform vec4 uLK[12]` in every material.
 // Must stay a typed array: UniformsUtils.clone copies plain arrays, Colors and Vectors but passes typed arrays through.
 // =============================================================================
-export const PACK_SIZE = 11;
+export const PACK_SIZE = 12;
 export const PACK = new Float32Array(PACK_SIZE * 4);
 // 0 K.rgb, key | 1 S.rgb, airMix | 2 haze.rgb, beta | 3 hazeSun.rgb, start | 4 sunDir.xyz, night
 // 5 zenith.rgb, airMax | 6 skyMid.rgb, windowLevel | 7 windDir.x, windDir.z, seconds, gust 0..1 | 8 pxPerMetreAt1m, width px, height px, inkScale | 9 rim.rgb, rimK
 // 10 xy = centre of the view in the shadow map, z = direct moonlight, w = inverse streamed horizon
+// 11 xy = wind displacement in metres, z = cloud shade strength, w = cover
 const put = (i, c, w) => { PACK[i * 4] = c[0]; PACK[i * 4 + 1] = c[1]; PACK[i * 4 + 2] = c[2]; if (w !== undefined) PACK[i * 4 + 3] = w; };
 /** Write time + region + weather into PACK. time = timeAt(h) (fields may be overridden); region = REGIONS[id] or blendRegions(...). */
 export function writePack(time, region = REGIONS.meadow, weather = WEATHER_LOOK.clear) {
@@ -304,7 +305,17 @@ vec3 lkAirAmount(vec3 ray, float worldY){
   return mix(air,vec3(1.),smoothstep(.68,1.04,length(ray.xz)*uLK[10].w));
 }
 vec3 lkAir(vec3 c, vec3 ray, float worldY){              // middle distance goes sky-blue first, then dissolves into the horizon
-  float d = length(ray); vec3 h = lkHaze(ray/d);
+  float d = length(ray); vec3 h = lkHaze(ray/max(d,.001));
+  // Project soft banks along the light. Three smooth waves avoid texture reads.
+  if (uLK[11].z > 0.) {
+    vec2 p = cameraPosition.xz + ray.xz - uLK[11].xy
+           - worldY*uLK[4].xz/max(.28,uLK[4].y);
+    vec3 q = fract(vec3(dot(p,vec2(.0031,.0017)),dot(p,vec2(-.002,.0043)),
+                        dot(p,vec2(.0067,-.0032))) + vec3(.27,.63,.14));
+    float bank = dot(q*(1.-q),vec3(1.8,1.4,.8));
+    float shade = smoothstep(.62,.94,bank + uLK[11].w) * uLK[11].z;
+    c *= 1. - vec3(1.,.86,.62)*shade;
+  }
   return mix(c, mix(mix(h, uLK[6].rgb, ${f(AIR.midMix)}), h, smoothstep(${f(AIR.midFrom)}, ${f(AIR.midTo)}, d)), lkAirAmount(ray, worldY));
 }
 vec3 lkSky(vec3 dir){                                   // horizon == haze, so far land dissolves into it
@@ -338,7 +349,9 @@ vec3 lkToSRGB(vec3 c){ return mix(c*12.92, 1.055*pow(max(c, vec3(1e-5)), vec3(1.
 vec3 lkGrade(vec3 c, vec2 uv, float sat, float vig){
   float y = dot(c, ${v3(LUMA)});
   c += ${v3(POST.shadowTint)}*(1.-smoothstep(0., ${f(POST.shadowTo)}, y)) + ${v3(POST.lightTint)}*smoothstep(${f(POST.lightFrom)}, 1., y);
+  // Preserve black and white while separating the middle tones.
   c = mix(vec3(y), c, sat);
+  c += .19*c*(1.-c)*(2.*c-1.);
   return mix(c, ${v3(vigLin)}, vig*smoothstep(${f(POST.vignette.from)}, ${f(POST.vignette.to)}, length(uv-.5)*1.4142)); }
 `,
 };

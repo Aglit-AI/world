@@ -13,7 +13,7 @@ import {
 } from './core.js';
 import {
   BIOMES, BIOME_IDS, SKY_KEYS, WEATHER, WORLD, VILLAGE, TEMPLE, UPDRAFTS, ELEMENTS, NPCS, LOOM,
-  WAYPOINTS, SHRINES, CAMPS, CHESTS, SHARDS, QUEST_OBJECTS, STRUCTURES,
+  WAYPOINTS, SHRINES, CAMPS, CHESTS, SHARDS, QUEST_OBJECTS, STRUCTURES, DIALOGUES,
 } from './data.js';
 import * as stage from './anime/env/stage.js';
 import * as daylight from './daylight/index.js';      // the hour and weather to show: always on the way, never jumping
@@ -1110,7 +1110,10 @@ function updateWeather(dt, playing) {
     // with the wind, but never reaches the GPU at zero opacity.
     const alpha = wxType === 'motes' ? (G.sys.real ? 0 : 0.55 + 0.45 * U.night.value) : 1;
     wxU.uOpacity.value = d.opacity * wxK * alpha;
-    wxPoints.visible = !wxRoof && !(rain && G.settings.rainEffects === 'off') && wxU.uOpacity.value >= 0.01;
+    // The player can stay outdoors on the library steps while an
+    // inspection moves the camera inside. Leave local weather unchanged.
+    const indoorView = G.sys.real && G.dialogue?.active && DIALOGUES[G.dialogue.id]?.indoorView;
+    wxPoints.visible = !wxRoof && !indoorView && !(rain && G.settings.rainEffects === 'off') && wxU.uOpacity.value >= 0.01;
     if (wxPoints.visible) {
       if (rain) {
         const target = G.settings.rainEffects === 'full' ? 1 : G.sys.quality?.rainBudget ?? 1;

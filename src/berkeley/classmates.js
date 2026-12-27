@@ -1,3 +1,4 @@
+import {t} from '../i18n.js';
 // Local students join the same pedestrian and dialogue systems as the
 // clubs. The two Alexes have different IDs and answer to the same name.
 export function classmates(student,circuit,routes,discCourt){
@@ -20,13 +21,40 @@ export function classmates(student,circuit,routes,discCourt){
   const north=sidewalk([[203,-109],[182,-104],[156,-96],[139,-91]]);
   const {south,west,glade,green}=routes;
   // Eye, hair, clothing and personal details are authored independently.
+  // East sidewalk of College Ave, Bancroft to the 2727 College frontage.
+  // OSM contributors, ways 1305513155, 195430724 and 38059507.
+  // South of the mapped footway the curb offset is an estimate.
+  const livingWater=sidewalk([
+    [294.2,313.6],[292.8,330.9],[292.8,338.2],[297.5,368.1],[304,408.8],
+    [306.4,420.8],[320.7,509.2],[336.6,608],[345.6,663],[351.7,706],
+    [363.1,851],[373.8,986.5],[382.2,1095.4],[386.6,1153.5],
+    [389.5,1190.7],[390.8,1207],[392.6,1211],[398,1212],[405,1212],[412,1212]
+  ]);
   const roster=[
-    ['Andrea',creek,36,'F',1.7,'#da9468','#462534','#623427','#406b97','ponytail','satchel','I saw a crayfish under the bridge. It put both claws up like this.'],
-    ['Jeremy',north,52,'M',1.76,'#ebad79','#251d29','#634122','#91513b','spiky','backpack','I’m writing a puzzle for my friends. They’re still stuck on last week’s.'],
-    ['Justin',green,79,'M',1.8,'#dfa170','#2c2130','#543532','#3a6c62','short','satchel','That runner just lapped me again. Good thing I’m walking.'],
-    ['Kathy',glade,207,'G',1.64,'#f6cba2','#28263a','#653c28','#a3455c','long','backpack','I promised I’d keep score. They didn’t say what counts as a point.'],
-    ['Serena',south,13,'F',1.69,'#efc09e','#211e32','#774439','#547eac','long','satchel','I’m trying to sketch the tower from all four sides.'],
-    ['Olivia',glade,59,'G',1.61,'#f1c8a8','#402539','#69412c','#a74454','ponytail','backpack','My picnic blanket keeps becoming a goalpost.'],
+    ['Andrea',creek,36,'F',1.7,'#da9468','#462534','#623427','#406b97','ponytail','satchel',[
+      t('cal.walk.andrea.1',"At Dragon Boat practice, Jeremy yelled “one more ten!”"),
+      t('cal.walk.andrea.2',"That was three tens ago.")
+    ]],
+    ['Jeremy',north,52,'M',1.76,'#ebad79','#251d29','#634122','#91513b','spiky','backpack',[
+      t('cal.walk.jeremy.1',"Andrea says I can’t count to ten in a dragon boat."),
+      t('cal.walk.jeremy.2',"I can. I just keep seeing boats we could pass.")
+    ]],
+    ['Justin',green,79,'M',1.8,'#dfa170','#2c2130','#543532','#3a6c62','short','satchel',[
+      t('cal.walk.justin.1',"Kathy’s still mad I ate part of our organic chemistry model."),
+      t('cal.walk.justin.2',"It was a six-carbon ring. I made it a four-carbon ring.")
+    ]],
+    ['Kathy',glade,207,'G',1.64,'#f6cba2','#28263a','#653c28','#a3455c','long','backpack',[
+      t('cal.walk.kathy.1',"Organic chemistry study group is at the Glade today. Bring your model kit."),
+      t('cal.walk.kathy.2',"Justin ate two of the carbons last time we used grapes.")
+    ]],
+    ['Serena',livingWater,0,'F',1.69,'#efc09e','#211e32','#774439','#547eac','long','satchel',[
+      t('cal.walk.serena.1',"Olivia and I walk to Living Water together. We leave twenty minutes early."),
+      t('cal.walk.serena.2',"You’ll see why the second she spots a dog.")
+    ]],
+    ['Olivia',livingWater,-1.45,'G',1.61,'#f1c8a8','#402539','#69412c','#a74454','ponytail','backpack',[
+      t('cal.walk.olivia.1',"Serena says we could get to Living Water faster if I stopped saying hi to every dog."),
+      t('cal.walk.olivia.2',"Okay, but that one remembers me.")
+    ]],
     ['Lana',library,37,'F',1.72,'#dca078','#272238','#704331','#397d76','bun','satchel','I know a window seat where you can watch the whole lawn.'],
     ['Tiffany',gate,27,'S',1.65,'#f0be99','#402834','#693c36','#71579e','short','backpack','I’m saving the last doughnut for my lab partner.'],
     ['Riley',discCourt,3,'G',1.66,'#ebba97','#282038','#764b31','#388694','messy',null,'Hannah always cuts toward Doe when I fake a forehand. Watch this!'],
@@ -36,7 +64,10 @@ export function classmates(student,circuit,routes,discCourt){
     ['Sebasina',south,84,'S',1.64,'#f1be9c','#322133','#744623','#ad426b','long','backpack','I’m hunting for a spot to read in the sun.'],
     ['Sebastian',glade,56.3,'M',1.81,'#e4aa78','#232033','#643c32','#206467','spiky','glasses','Cynthia says it’s a casual ride. She’s already lapped the running club.',null,-1],
     ['Cynthia',glade,55,'F',1.7,'#efc5aa','#3c2530','#543323','#505a9c','bun','satchel','One more lap of the Glade, then Sebastian owes me a doughnut.',null,1],
-    ['Carmel',glade,10,'F',1.68,'#96583d','#27182a','#503323','#af5447','curly','satchel','I’ve got next throw if they need a fourth.'],
+    ['Carmel',glade,10,'F',1.68,'#96583d','#27182a','#503323','#af5447','curly','satchel',[
+      t('cal.walk.carmel.1',"I finally got chair flips in organic chemistry."),
+      t('cal.walk.carmel.2',"Now every time I sit down I hear Kathy going, “Axial or equatorial?”")
+    ]],
     ['Shiv',green,4,'M',1.83,'#83472e','#241a2c','#523022','#4c5879','messy','backpack','One lap before class. Two if the band’s out.'],
     ['Alex',sproul,130,'M',1.77,'#bd784f','#39232a','#61362a','#953f43','curly','satchel','I’m the Alex with the sketchbook. The other Alex takes photos.','sketchbook'],
     ['Alex',south,68,'M',1.72,'#e9ad82','#1c1b2b','#5a382a','#2d638b','short','backpack','I’m trying to get a photo of the band as it turns the corner.','photography']
@@ -52,8 +83,11 @@ export function classmates(student,circuit,routes,discCourt){
         {route,base,height,skin,color,eye,bike,search:name+' · Cycling at Memorial Glade',place:'Memorial Glade, UC Berkeley'});
       continue;
     }
-    student(name,'Berkeley student','walk',0,0,0,top,style,[extra],[line],delay,
-      {route,base,height,skin,color,eye,key,search:key?name+' · '+key:name});
+    const church=route===livingWater;
+    student(name,church?'Living Water':'Berkeley student','walk',0,0,0,top,style,[extra],
+      Array.isArray(line)?line:[line],delay,
+      {route,base,height,skin,color,eye,key,search:key?name+' · '+key:name,
+        ...(church?{walkClock:routes.churchClock,place:'Living Water · College Ave'}:{})});
   }
   // Bagel Street Cafe (OSM node 10969667019), east side of Telegraph.
   // From Durant toward Channing the road runs (16.02,99.46). The painted
@@ -65,9 +99,9 @@ export function classmates(student,circuit,routes,discCourt){
   student('Elliot','Southside','meet',-87.696,530.097,2.893,'#285f72','messy',['backpack'],
     ['Bagel Street Café first. Then a lap of the food court on Durant, just in case.'],0,
     {base:'M',approach:cafeApproach,search:'Elliot · Bagel Street Cafe',place:'Bagel Street Cafe · Telegraph Ave'});
-  student('Mike',"La Val's Pizza",'meet',-238.2,-385.2,-2.84,'#355188','messy',['backpack'],
+  student('Mike',"La Val's Pizza",'meet',-238.2,-385.2,-2.84,'#355188','messy',['backpack','kippah'],
     ["We fixed the bug. Now we’re trying to figure out who ordered pineapple.", "Save a slice for Fliex and Vikas. They’re still up at Soda."],0,
-    {base:'M',skin:'#f0bb90',color:'#281f30',eye:'#653722',search:"Mike · La Val's Pizza",place:"La Val's Pizza",approach:[-238.9,-389]});
+    {base:'M',skin:'#f0bb90',color:'#92542d',eye:'#653722',search:"Mike · La Val's Pizza",place:"La Val's Pizza",approach:[-238.9,-389]});
   const soda=[
     ['Fliex',-80.1,-365.3,-1.42,'#486a51','#dca277','short','Mike owes me a coffee for every missing bracket.'],
     ['Vikas',-81.2,-367.4,-.05,'#924632','#975535','curly','I found the missing bracket. It was on the whiteboard.']
@@ -79,19 +113,22 @@ export function classmates(student,circuit,routes,discCourt){
     [grove,'Robin','Sasha','Ian'],[creek,'Cam','Malik','Elise'],[east,'Ana','Jamie','Priya'],
     [north,'Chris','Leah','Sam'],[sproul,'Jordan','Maya'],[gate,'Nell','Owen']
   ];
+  // Original campus banter. Student lore and walking jokes from r/berkeley
+  // threads 1kvyffv, 1ldczkt, ml4uis, w8xe2b, 1jc8yvx and 1gydigd.
+  // The seal and the hill are superstitions. The Soda quip is a fictional joke.
   const lines=[
-    'I picked the scenic route. I should have picked the shorter one.',
-    'I’m counting how many squirrels I pass on my way to class.',
-    'I’m meeting my roommate for lunch. Neither of us packed lunch.',
+    t('cal.walk.shortcut',"I took a shortcut through Dwinelle once. I’d love to tell you where I came out."),
+    t('cal.walk.squirrel',"That Berkeley squirrel just walked me halfway to class. Then I finished my burrito."),
+    t('cal.walk.time',"My roommate said noon. I heard Berkeley time. Apparently lunch starts at noon."),
     'Any chance you’ve seen a notebook with a little star on it?',
-    'I like this walk best when the paths are quiet.',
+    t('cal.walk.seal',"Do I think stepping on the Cal seal will ruin my grades? No. Am I walking around it? Absolutely."),
     'I’m waiting for a friend. We agreed on a tree and forgot which one.',
-    'One more lecture and I’m off to the library.',
+    t('cal.walk.falcons',"I opened the Campanile falcon cam for a study break. The chick took a nap. So did I."),
     'I’ve been carrying this umbrella for a week. Still dry.',
-    'If I can make it back in ten minutes I’ll have time for tea.',
-    'I’m reading my notes out loud. It helps me remember.',
-    'I left my bike near class. I walked halfway home before I remembered.',
-    'I swear I can hear the band all the way out here.',
+    t('cal.walk.hill',"They say rolling down Faculty Glade gets you a 4.0. I got grass in my ears."),
+    t('cal.walk.evans',"The stairs by Evans save me two minutes. I spend both of them at the top trying to breathe."),
+    t('cal.walk.soda',"You can tell it’s deadline week at Soda. Even the showers are getting extensions."),
+    t('cal.walk.axe',"I don’t follow football. Anyway, how many days till we play Stanford for the Axe?"),
     'My friend drew me a map. It’s mostly pictures of pastries.',
     'I’m looking for a patch of sunlight and a bench.',
     'I only signed up for one club. So why do I have four meetings?',

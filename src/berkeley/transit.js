@@ -60,6 +60,7 @@ export function transit(frame,roads,origin,ground,blocked){
     carSeat.yaw=Math.atan2(car.ux,car.uz);
   }
   function catchCar(x,z,from,to){
+    if(p.state==='swim'||G.sys.real?.underwater)return false;
     if(seat||p.deck||p.ride||p.seat||p.climb?.on||performance.now()<quiet)return false;
     const a=x-origin.x,b=z-origin.z,high=from-origin.y,low=to-origin.y;
     const roof=rail.roof(a,b,high,low);

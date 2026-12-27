@@ -1,0 +1,74 @@
+import {t} from '../i18n.js';
+
+// A swimmer can jump briefly without making the ocean a valid land spawn.
+export function inWater(G){
+  const p=G.player;
+  return !!p && (p.state==='swim'||!!G.sys.real?.underwater||
+    (!p.deck&&!p.seat&&!!G.sys.real?.oceanAt?.(p.pos.x,p.pos.z)&&
+      p.pos.y<=G.sys.real.footHeight(p.pos.x,p.pos.z)+3));
+}
+export function canSummon(G,id,species){
+  return !inWater(G)||abilities(id,species).dive;
+}
+
+// Feet of the mounted actor are the reference point on both sides of
+// the Earth handoff. Local terrain can have a different vertical origin.
+export function flightClearance(G){
+  const {x,y,z}=G.player.pos;
+  return Math.max(0,y-Math.max(0,G.sys.real?.footHeight?.(x,z)??0));
+}
+export function flightElevation(G){
+  return Math.max(0,G.sys.real?.landElevation?.()||0)+flightClearance(G);
+}
+
+// Integrate quadratic drag at fixed density over one step. The analytic
+// fraction cannot reverse velocity on a slow frame or fast re-entry.
+// Standard lower atmosphere and an exponential upper-air approximation
+// (https://www.grc.nasa.gov/www/k-12/airplane/atmosmet.html).
+export function airRetention(meters,speed,dt,poweredMount){
+  const h=Math.max(0,meters);
+  if(h>=100000||dt<=0)return 1;
+  const density=h<11000?1.225*(1-2.25577e-5*h)**4.25588:.364*Math.exp(-(h-11000)/6400);
+  // Estimated mass (kg) and drag coefficient × area (m²). Both space
+  // mounts use the same effective loaded vehicle profile.
+  const mass=poweredMount?24000:75,dragArea=poweredMount?8.5:.4;
+  return 1/(1+.5*density*dragArea*speed*dt/mass);
+}
+
+// An explicit rocket ride starts one burn. Steering takes over as soon
+// as the feet clear the pad. Do not auto-accelerate into deep space.
+export function rocketLift(ride,it,meters){
+  if(!ride?.takingOff)return false;
+  if(it.drop||it.jumpHeld||meters>=100000||(meters>1&&Math.hypot(it.moveX,it.moveZ)>.05))
+    ride.takingOff=false;
+  return ride.takingOff;
+}
+
+export const spacePet='galactic_bear';
+// Metres per second. Integrate a gentle initial burn exactly, then
+// increase acceleration with speed. Both flight controllers use this law.
+export function poweredSpeed(speed,dt,scale=32){
+  if(dt<=0)return speed;
+  const k=.32+.1*Math.min(1,speed/145);
+  return speed+(speed+scale)*Math.expm1(k*dt);
+}
+// Actual forward acceleration in m/s². Log compression keeps takeoff,
+// interplanetary acceleration and the speed cap visually distinct.
+export function enginePower(acceleration){
+  const a=Math.max(0,acceleration);
+  return .14+.43*Math.min(1,Math.log1p(a/5)/3)+.43*Math.min(1,Math.log1p(a/100)/12);
+}
+export function abilities(id,species){
+  const dive=id==='dolphin_cat'||id==='turtle'||id==='dolphin'||species?.flee?.style==='dive';
+  return {
+    swim:dive||!!species?.swims||id==='cat_horse'||id==='winged_buffalo',
+    dive,
+    fly:id===spacePet||id==='rocket'||id==='winged_buffalo'||id==='pet_slime'||species?.gait==='flit'||species?.flee?.style==='fly',
+    space:id===spacePet||id==='rocket'
+  };
+}
+export function travelLabel(id,species){
+  const a=abilities(id,species);
+  return [a.swim&&t('pets.swim','Swim'),a.dive&&t('pets.dive','Dive'),a.fly&&t('pets.fly','Fly'),
+    a.space&&t('pets.space','Space travel')].filter(Boolean).join(' · ');
+}

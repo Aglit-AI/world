@@ -150,7 +150,7 @@ export function cafeRoom(origin,floor,site,yaw,name='Qualcomm Café',walkThrough
   mesh.material.emissive.setHex(0xffffff);
   mesh.material.emissiveMap=map;
   mesh.material.emissiveIntensity=.055;
-  return {group,store,floor,solids:createSolids([store]),dispose(){
+  return {group,store,floor,till:site(-7.17,0),solids:createSolids([store]),dispose(){
     group.removeFromParent();
     g.dispose();mesh.material.dispose();map.dispose();
   }};

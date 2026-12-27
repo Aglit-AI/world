@@ -59,5 +59,17 @@ for item in items:
     if not t.get('name') or t.get('access')=='private': continue
     if not any(k in t for k in ('amenity','tourism','historic','shop','leisure','public_transport','natural','barrier','man_made')): continue
     x,z=nodes[item['id']]
-    if -495<x<325 and -430<z<340: places.append([t['name'],x,z])
+    if not (-495<x<325 and -430<z<340): continue
+    point=[t['name'],x,z]
+    if t.get('amenity') in ('restaurant','fast_food','cafe','ice_cream','food_court'):
+        # Public storefront fields only. Dish lists are separate, on-demand data.
+        listing={'node':item['id'],'amenity':t['amenity']}
+        for field in ('number','street','city','postcode'):
+            value=t.get('addr:'+('housenumber' if field=='number' else field))
+            if value: listing[field]=value
+        for field,key in [('cuisine','cuisine'),('hours','opening_hours'),('website','website'),('phone','phone'),('yelp','yelp')]:
+            value=t.get(key) or t.get('contact:'+key)
+            if value: listing[field]=value
+        point.append(listing)
+    places.append(point)
 (out/'places.json').write_text(json.dumps(places,ensure_ascii=False,separators=(',',':'))+'\n')

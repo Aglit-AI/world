@@ -1,0 +1,96 @@
+import * as T from 'three';
+import {AU} from './models.js';
+
+const hues={Mercury:0xe4cdb7,Venus:0xffedc7,Earth:0x74c8ff,Moon:0xe3e2e4,
+  Mars:0xff8253,Jupiter:0xffd4a2,Saturn:0xffe1a5,Uranus:0x97f2eb,Neptune:0x6da4ff,Sun:0xffedb2};
+const {smoothstep}=T.MathUtils;
+
+// Solar-system bodies use one draw until their discs resolve. The small
+// light footprint is for visibility only. Navigation always uses real km.
+export function discs(scene){
+  const geometry=new T.InstancedBufferGeometry();
+  geometry.setIndex([0,1,2,0,2,3]);
+  geometry.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3));
+  function stream(name){
+    const attr=new T.InstancedBufferAttribute(new Float32Array(64*4),4).setUsage(T.DynamicDrawUsage);
+    geometry.setAttribute(name,attr);
+    return attr;
+  }
+  const axes=stream('axis'),colors=stream('tint'),lights=stream('sunward');
+  const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,
+    vertexShader:`
+      attribute vec4 axis,tint,sunward;
+      varying vec2 uvDisk;
+      varying vec4 hue,lightDir;
+      void main(){
+        vec3 c=mat3(viewMatrix)*axis.xyz;
+        vec3 z=normalize(-c),x=normalize(cross(vec3(0.,1.,0.),z)),y=cross(z,x);
+        vec3 L=mat3(viewMatrix)*sunward.xyz;
+        lightDir=vec4(dot(x,L),dot(y,L),dot(z,L),sunward.w);
+        uvDisk=position.xy*1.55;hue=tint;
+        gl_Position=projectionMatrix*vec4(c+axis.w*(x*uvDisk.x+y*uvDisk.y),1.);
+      }`,
+    fragmentShader:`
+      varying vec2 uvDisk;
+      varying vec4 hue,lightDir;
+      void main(){
+        float r=length(uvDisk),aa=clamp(.55*fwidth(r),.008,.5);
+        vec3 face=vec3(uvDisk,sqrt(max(0.,1.-r*r)));
+        float phase=max(0.,dot(lightDir.xyz,face));
+        float shade=mix(.075+.925*phase,1.,lightDir.w);
+        float mask=1.-smoothstep(1.-aa,1.+aa,r);
+        gl_FragColor=vec4(hue.rgb*shade,mask*hue.a);
+        #include <colorspace_fragment>
+      }`});
+  const batch=new T.Mesh(geometry,mat);
+  batch.visible=false;batch.frustumCulled=false;batch.renderOrder=2;scene.add(batch);
+  const order=[],scratch=new Float32Array(64*4);
+  const color=new T.Color(),ray=new T.Vector3(),light=new T.Vector3(),inverse=new T.Quaternion();
+  let count=0,focal=1,wide=1,tall=1;
+  function begin(camera){
+    count=order.length=0;inverse.copy(camera.quaternion).invert();
+    tall=Math.tan(camera.fov*Math.PI/360);wide=tall*camera.aspect;
+    focal=innerHeight/(2*tall);
+    batch.position.copy(camera.position);
+  }
+  // Returns true only when there is enough visible detail for a globe.
+  function project(body,center,delta,d,depth,loaded,selected,shift=0){
+    const ratio=body.radius/d;
+    if(!d||loaded&&ratio>.12)return true;
+    const px=focal*ratio;
+    ray.copy(delta).applyQuaternion(inverse).multiplyScalar(1/d);
+    const pad=Math.max(3/focal,ratio)*2;
+    if(ray.z>=0||Math.abs(ray.x)>pad-ray.z*wide||Math.abs(ray.y)>pad-ray.z*tall)return ratio>.12;
+    // Tiny moons are visible locally. Do not turn a gas giant into a cluster
+    // of indistinguishable dots all the way from Earth.
+    const visibility=body.parent&&!selected?smoothstep(px,.10,.65):1-smoothstep(d,55*AU,120*AU);
+    if(visibility>0&&(!loaded||px<11)&&count<axes.count){
+      color.set(body.tint??hues[body.id]??0xe2d9cc);
+      light.copy(center).normalize().negate();
+      // On a plane in front of the sphere the radius is tan(asin(r/d)).
+      depth*=Math.max(.001,1-ratio);
+      const radius=Math.max(ratio/Math.sqrt(Math.max(1e-6,1-ratio*ratio)),1.25/focal);
+      const strength=loaded?1-smoothstep(px,3,11):1;
+      order.push(count);
+      axes.setXYZW(count,depth*delta.x/d,depth*delta.y/d,depth*delta.z/d,depth*radius);
+      colors.setXYZW(count,color.r*(1-shift),color.g,color.b*(1+shift),visibility*strength);
+      lights.setXYZW(count++,light.x,light.y,light.z,body.id==='Sun'?1:1-smoothstep(px,.3,2.5));
+    }
+    return px>3;
+  }
+  function end(){
+    geometry.instanceCount=count;batch.visible=count>0;
+    if(count>1){
+      // Blend translucent footprints far to near, e.g. the Moon over the Sun.
+      const d=i=>axes.getX(i)**2+axes.getY(i)**2+axes.getZ(i)**2;
+      order.sort((a,b)=>d(b)-d(a));
+      for(const stream of [axes,colors,lights]){
+        const values=stream.array;
+        scratch.set(values);
+        for(let i=0;i<count;i++)for(let j=0;j<4;j++)values[4*i+j]=scratch[4*order[i]+j];
+      }
+    }
+    if(count)axes.needsUpdate=colors.needsUpdate=lights.needsUpdate=true;
+  }
+  return {begin,project,end,hide(){batch.visible=false;}};
+}

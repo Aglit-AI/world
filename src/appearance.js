@@ -47,6 +47,16 @@ export function update(dt) {
   personal(dt, G.mode === 'title' || G.mode === 'boot');
 }
 
+// A secondary scene can borrow the dressed body for a single render.
+// Its owner remains responsible for avatar swaps and disposal.
+export function playerAppearance(dt) {
+  if(localBody && G.player.hum?.skin){
+    localBody.draw(G.player,dt,[]);
+    if(localBody.root.visible)return localBody.root;
+  }
+  return G.player.model;
+}
+
 export function veil(...objects) {
   veiled.push(...objects);
 }

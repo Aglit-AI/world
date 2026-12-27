@@ -1,6 +1,7 @@
 // Materialize the public art catalog outside the game process.
 // node tools/index-world-art.mjs [output directory]
 // Keep authored modules small. Only this offline pass imports their metadata.
+import {authoredArt} from './authored-art-map.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {mkdirSync,writeFileSync,existsSync,readFileSync,renameSync,mkdtempSync} from 'node:fs';
 import {createHash} from 'node:crypto';
@@ -11,7 +12,7 @@ import {N} from '../src/berkeley/projection.js';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const target=process.argv[2]||join(root,'assets/art-index');
-const sources=['melbourne','vancouver','atlantic','euro','eastasia','westus','eastus','southern','garden','austral','plaza','nordic','frisco','trail','bayside','pacific','nile','andes','straits','harbour','concourse','brussels','jacaranda','fynbos','prairie','hangang','maguey','sakura','deccan','hanse','iberia','polder','sutro','savanna','fogbelt','lusitania','maple','istanbul','formosa','vistula','carioca','italia','hibernia','bohemia','donau','andesco','helvetia'];
+const sources=['melbourne','vancouver','atlantic','euro','eastasia','westus','eastus','southern','garden','austral','plaza','nordic','frisco','trail','bayside','pacific','nile','andes','straits','harbour','concourse','brussels','jacaranda','fynbos','prairie','hangang','maguey','sakura','deccan','hanse','iberia','polder','sutro','savanna','fogbelt','lusitania','maple','istanbul','formosa','vistula','carioca','italia','hibernia','bohemia','donau','andesco','helvetia','flanders','adria','vlaams','baltica','fjord','mexplaza','southatlas','slovenia','lima','baywalk','civicwalk','baysteps','bayline','moscone','chileno','slovakia','pacifica','ube','bayshore','cypressbay','toronto','sunsetbay','embarcadero','presidioart','parkcast','clyde','fairmount','denver','oslo','perth','boston'];
 const chunk=24;
 mkdirSync(target,{recursive:true});
 // Keep the previous directory usable while a new revision is being written.
@@ -26,6 +27,7 @@ const put=db.prepare('INSERT OR IGNORE INTO postings VALUES (?,?)');
 const tile=(lat,lon)=>Math.floor((lon+180)*N/360)+N*Math.floor((1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)*N/2);
 const words=s=>s.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 const mask=Buffer.alloc(2048);
+const detail=authoredArt(db);
 db.exec('BEGIN');
 for(const region of sources){
  const module=await import(new URL('../src/berkeley/'+region+'Art.js',import.meta.url));
@@ -34,13 +36,14 @@ for(const region of sources){
  for(const [id,work] of Object.entries(module[region+'Art'])){
    // Metadata may arrive before the corresponding model in a shared project.
    // Leave those records out of the published stations.
-   if(['nordic','austral','plaza','frisco','trail','bayside','pacific','nile','andes','straits','harbour','concourse','brussels','jacaranda','fynbos','prairie','hangang','maguey','sakura','deccan','hanse','iberia','polder','sutro','savanna','fogbelt','lusitania','maple','istanbul','formosa','vistula','carioca','italia','hibernia','bohemia','donau','andesco','helvetia'].includes(region)&&!renderer.includes(id)){
+   if(['nordic','austral','plaza','frisco','trail','bayside','pacific','nile','andes','straits','harbour','concourse','brussels','jacaranda','fynbos','prairie','hangang','maguey','sakura','deccan','hanse','iberia','polder','sutro','savanna','fogbelt','lusitania','maple','istanbul','formosa','vistula','carioca','italia','hibernia','bohemia','donau','andesco','helvetia','flanders','adria','vlaams','baltica','fjord','mexplaza','southatlas','slovenia','lima','baywalk','civicwalk','baysteps','bayline','moscone','chileno','slovakia','pacifica','ube','bayshore','cypressbay','toronto','sunsetbay','embarcadero','presidioart','parkcast','clyde','fairmount','denver','oslo','perth','boston'].includes(region)&&!renderer.includes(id)){
      console.warn('Awaiting mesh:',id);continue;
    }
    if(typeof work.fact!=='string'||work.fact.includes(String.fromCharCode(10))||!work.hint||!work.name||
       !Number.isFinite(work.pitch)||!Array.isArray(work.view)||!Array.isArray(work.center)||
       ![...work.view,...work.center].every(Number.isFinite))throw Error('Invalid public art '+id);
    if(work.model!==region||!work.fact||!work.source||!work.view||!work.pose||!work.center||!work.radius||!work.credits?.length)throw Error('Incomplete station '+id);
+   detail.insert(id,work.center);
    add.run(id,tile(...work.center),JSON.stringify([id,work]),artTerms(work));
  }
 }
@@ -87,7 +90,9 @@ for(const {k,ord} of db.prepare('SELECT k,ord FROM postings ORDER BY k COLLATE B
  if(ids.length===1024){const next=ids.at(-1)+1;flush();start=next}
  ids.push(ord);
 }
-flush();output();db.close();
+flush();output();
+const artDetail=detail.emit(save);
+db.close();
 while(nodes.length>1){
  const prev=nodes;nodes=[];
  for(let j=0;j<prev.length;j+=128){
@@ -95,7 +100,7 @@ while(nodes.length>1){
   save(key,{children});nodes.push([children[0][0],key]);
  }
 }
-const manifest={total,chunk,root:nodes[0]?.[1],mask:mask.toString('base64'),revision:digest.digest('hex').slice(0,16)};
+const manifest={total,chunk,artDetail,root:nodes[0]?.[1],mask:mask.toString('base64'),revision:digest.digest('hex').slice(0,16)};
 manifest.folder='rev-'+manifest.revision+'/';
 const folder=join(target,manifest.folder.slice(0,-1));
 if(!existsSync(folder))renameSync(stage,folder);

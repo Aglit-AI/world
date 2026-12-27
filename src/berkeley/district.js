@@ -1,3 +1,4 @@
+import {preserved} from './handmade.js';
 import {berkeleyStyle,berkeleyWall} from './berkeleyTen.js';
 import {durantStyle,durantHall} from './durantArt.js';
 import {philosophyStyle,philosophyArt} from './philosophyArt.js';
@@ -24,7 +25,7 @@ import {identifyLafayette,lafayetteWall} from './lafayette200.js';
 import {entranceSteps} from './entranceSteps.js';
 import {treeClearance} from './treeSpace.js';
 import {campusWildlife} from './campusWildlife.js';
-import {streams} from './creeks.js';
+import {streams,insideCreekSurvey} from './creeks.js';
 import {alumniHouse} from './alumniHouse.js';
 import {campusFront,campusStyle} from './campusFronts.js';
 import {enclaveEdge,enclaveWest} from './enclave.js';
@@ -65,6 +66,7 @@ import { terrain } from './terrain.js';
 import { roofBuilder } from './roofs.js';
 import {busyFrames,compactGraphics} from '../quality/index.js';
 import * as T from 'three';
+import {addBench} from '../benches.js';
 import { VILLAGE, PAPER, LANTERN } from '../anime/look/palette.js';
 import {bindings,captureDraws,affected,swapped} from './previewParts.js';
 const originalDraws={
@@ -272,8 +274,13 @@ for(const b of list){
   b.radius=Math.max(...b.rim[0].map(([x,z])=>Math.hypot(x-b.x,z-b.z)));
   b.tenants=[];b.outlets=[];
 }
-for(const [name,x,z] of points){
-  const theme=recipe(null,null,name);if(!theme)continue;
+for(const point of points){
+  const [name,x,z,listing]=point;
+  // Other map consumers use later columns for navigation flags.
+  if(listing)point.length=3;
+  const kind=listing?(listing.amenity==='cafe'?'cafe':'restaurant'):null;
+  const style=listing?.amenity==='ice_cream'?'ice_cream':listing?.cuisine?.split(';')[0];
+  const theme=recipe(kind,style,name);if(!theme)continue;
   let best,score=14;
   for(const b of list){
     if(Math.abs(x-b.x)>b.radius+score||Math.abs(z-b.z)>b.radius+score)continue;
@@ -286,8 +293,12 @@ for(const [name,x,z] of points){
       if(d<score){best=b;score=d}
     }
   }
-  if(best===court?.building&&/^(La Burrita|La Val.s Pizza)$/.test(name))continue;
-  if(best)tenant(best,{x,z,name,style:theme.keys[0]});
+  if(court&&listing?.node===court.streetBay)best=court.building;
+  if(court?.painted.has(listing?.node)){
+    court.painted.set(listing.node,listing);
+    continue;
+  }
+  if(best)tenant(best,{x,z,name,listing,style:theme.keys[0]});
 }
 function styleOf(h){
   if(h.residence)return {mode:'simple',coat:0x674535,tile:0x41474a,type:'timber'};
@@ -305,7 +316,24 @@ for(const h of list){
   // fitShops considers 36 m out and 30 m across. Frontage stops at 45 m.
   const close=lanesNear(h.x,h.z,h.radius+47);
   if(h.tenants.length)h.outlets=fitShops(h,close);
-  if(h===court?.building)h.outlets=h.outlets.filter(({front:f})=>Math.hypot(f.a+222.8,f.c+392.2)>2+f.l/2);
+  if(h===court?.building){
+    // Keep the passage clear and seat 1842 Euclid on the southern street bay.
+    const cafe=h.tenants.find(t=>t.listing?.node===court.streetBay);
+    h.outlets=h.outlets.filter(({name,front:f})=>name!==cafe?.name&&Math.hypot(f.a+222.8,f.c+392.2)>2+f.l/2);
+    if(cafe){
+      const [, [x,z],[u,v]]=h.rim[0],length=Math.hypot(u-x,v-z);
+      const nx=(v-z)/length,nz=(x-u)/length;
+      const front={a:x+.75*(u-x),c:z+.75*(v-z),i:1,nx,nz,l:length/2,space:2,yaw:Math.atan2(nx,nz)};
+      h.outlets.push({...cafe,front,eave:h.eave,design:h.design});
+    }
+  }
+  // Keep the complete authored assembly (wall, door, public room and
+  // landings) on one tier. An optional fit must not move just the shell.
+  if(h.name==='The Campanile (Sather Tower)'||h.name==='Valley Life Sciences Building'||
+     h.name==='Hearst Memorial Mining Building'){
+    h.detailTier=1;
+    h.protected=true;
+  }
   h.front=frontage(h,close);
   h.styleInfo=styleOf(h);
   if(h.name==='Alumni House')alumniHouse(h,ground,roofs);
@@ -390,7 +418,7 @@ for(const original of source){
   // Hand-authored halls take precedence over any reviewed or live fit.
   const art=automaticDesign&&!visualOnly&&halls.get(b.name);
   if(art&&drawHall(art,b,parent,signs))continue;
-  const reviewed=automaticDesign&&!visualOnly&&hasPlan(b)?placeReviewed(b,parent,ground,compactGraphics):null;
+  const reviewed=!preserved(b)&&automaticDesign&&!visualOnly&&hasPlan(b)?placeReviewed(b,parent,ground,compactGraphics):null;
   // Only draw optional predictions off-scene. The first visible pass, signs
   // and collision surfaces always use the original survey.
   const home=index<0&&!b.lift&&!b.kind&&(!b.design||b.design==='compact')&&b.height<=13&&b.size<450&&!b.outlets?.length;
@@ -418,10 +446,12 @@ for(const original of source){
       else b.model=model;
       b.height=model.height+(b.lift||0);b.eave=b.base+model.height;
       const mounted=parent.userData.originalFits??=new Map();
-      mounted.set(b.rim,shapes.describe(b,model));
+      const details=shapes.describe(b,model);
+      mounted.set(b.rim,details);
+      b.doorType=details.doorType;
     }
   }
-  const generated=gallery?null:visualOnly&&automaticDesign?live?.get(original):
+  const generated=gallery||preserved(b)?null:visualOnly&&automaticDesign?live?.get(original):
     index<0&&field&&!b.campusArt?.edgeHall&&!b.rh&&!simplePart&&!hasPlan(b)?field.fit(b.model?.partial&&!b.model.observed?{...b,model:null,height:b.model.deck,eave:b.base+b.model.deck}:b,parent):null;
   let mode=gallery||simplePart?'flat':b.heritage?.roof?'heritage':b.east?'timberHall':b.model||b.lift||b.shape==='flat'?'flat':b.shape==='gabled'?'simple':look.mode|| (temple?'temple':shrine&&b.style==='christian'?'spire':civic?'flat':pref.design==='auto'?automatic:pref.design);
   g=group(b.x,b.z);
@@ -931,6 +961,9 @@ for(const [width,path] of data.paths)if(!width){
     for(let k=0;k<l;k+=4.3){
       const seed=Math.abs(Math.sin(a*3+c+k*1.6)),s=seed>.5?2.05:-2.05;
       const x=a+((u-a)*k+(v-c)*s)/l,z=c+((v-c)*k-(u-a)*s)/l;
+      // Strawberry Creek continues through Grinnell beyond the fixed DEM.
+      // Never bake rocks or climb surfaces there before streamed grade arrives.
+      if(!insideCreekSurvey(x,z))continue;
       if(lanesNear(x,z,widest*.5+1.7).some(([p,q,,,w])=>(p-x)**2+(q-z)**2<(w*.5+1.7)**2))continue;
       g=group(x,z);boulder(city,x,z,ground(x,z)-.12,false,seed*.62);
     }
@@ -971,6 +1004,37 @@ if(court){
 }
 const garden={...data,trees,entries,treeFits,surveyTrees:survey.trees,onSteps};
 const slacklines=esplanade(city,garden,surface,offset);
+  // Keep the indoor work at the recorded south wall, with the interaction
+  // on the public approach. There is no painting on the exterior facade.
+  const heynsPoint=points.find(([name])=>name==='Washington Rallying the Troops at Monmouth');
+  if(heynsPoint){
+    const [,x,z]=heynsPoint,center=surface(x,z)+8.6;
+    const room=new T.Group();
+    room.name='Doe · Heyns Reading Room';
+    room.userData.indoorArtwork=true;
+    room.position.set(x,center,z);
+    room.rotation.y=Math.PI+.285;
+    city.add(room);
+    let loading=false,retryAt=0;
+    room.userData.prepareArtwork=()=>{
+      if(!loading&&performance.now()>=retryAt){
+        loading=true;
+        import('./monmouth.js').then(({monmouthFigure})=>{
+          if(room.parent)monmouthFigure(room,true);
+        }).catch(error=>{
+          // The prompt checks proximity every 150 ms. A retired Dev version
+          // cannot recover by importing the same missing module on each check.
+          loading=false;
+          const dev=document.getElementById('dev-version');
+          retryAt=dev?Infinity:performance.now()+30000;
+          console.warn('Heyns Reading Room',error);
+          if(dev)window.dispatchEvent(new Event('world:missing-scenery'));
+        });
+      }
+      return room.children.length>0;
+    };
+    registerCampusArt(room,'berkeley-monmouth',[[x,z,.01,center]]);
+  }
 const halfColors=compactGraphics&&gl.capabilities.isWebGL2;
 const m=pavementMaterial(T,halfColors);
 const towerGround=campanileSteps(city,ground,offset,garden,m);
@@ -1189,7 +1253,7 @@ if(offset){
           b.name==='McLaughlin Hall'||b.styleInfo?.spec||b.styleInfo?.north||b.styleInfo?.west||
           b.styleInfo?.giannini||b.styleInfo?.anthony||b.styleInfo?.haviland||
           b.styleInfo?.minor||b.styleInfo?.philosophy||b.styleInfo?.durant||b.residence))mountHall(b);
-        else (live.allowed(b)?editable:fixed).push(b);
+        else (!preserved(b)&&live.allowed(b)?editable:fixed).push(b);
       }
       if(fixed.length){buildings(fixed,architecture);bake(architecture)}
       if(editable.length){
@@ -1266,7 +1330,7 @@ function drawBlock(parent,houses,segments,trees,sites,rails,key,cell){
      if(site.draw){
        if(site.type==='bench'&&overlapsEastSeat(site.x,site.z,1.84))continue;
        const store=offset?(parent.userData.climb??=createStore()):null;
-       site.draw(site,ground,{box,quad,tri,parent,put:roofs.put},store,offset);
+       site.draw(site,ground,{box,quad,tri,parent,put:roofs.put,addBench},store,offset);
        continue;
      }
      const surfaces=monument(site.type,site.x,site.z,ground,{box,quad,tri});
@@ -1279,6 +1343,10 @@ function drawBlock(parent,houses,segments,trees,sites,rails,key,cell){
    }else recreation(site,{box,quad,tri,put:roofs.put,ground,inside});
  }
  const shells=houses.filter(h=>!frame.surveyCovers?.(h)).map(h=>footprint(h,ground));
+ // Morgan Hall (OSM way 24024680) is west of the bundled campus survey.
+ // Streamed tiles can omit the name and way ID. Match the point in the
+ // exterior, excluding courtyards, after projecting into this block's frame.
+ const [morganX,morganZ]=frame.position(37.87332,-122.26418);
  for(const b of shells){
    if(b.part||b.campusArt){
      b.outlets=[];
@@ -1304,11 +1372,19 @@ function drawBlock(parent,houses,segments,trees,sites,rails,key,cell){
    identifyLafayette(b,frame);
    if(!b.tenants?.length&&b.kind&&recipe(b.kind,b.style,b.name)){
      const {x,z,kind,style,name}=b;
-     tenant(b,{x,z,kind,style,name});
+     tenant(b,{x,z,kind,style,name,listing:b.listing});
    }
    b.outlets=fitShops(b,segments);
    b.enclave=enclaveEdge(b,frame);
    b.rh=rhCorner(b,frame);
+   if(!b.model&&!b.authored&&!b.lift&&!b.tiered&&!b.stepped&&b.size>350&&
+      Math.abs(b.x-morganX)<=b.radius&&Math.abs(b.z-morganZ)<=b.radius&&
+      inside(morganX,morganZ,b.rim[0])&&!b.rim.slice(1).some(r=>inside(morganX,morganZ,r))){
+     // Keep the continuous deck instead of tiling guessed gables across
+     // the wings. Discard shadow-derived fixtures, never mapped geometry.
+     b.fittings=null;
+     if(!b.shape&&!b.roofHeight&&!b.profile)b.shape='flat';
+   }
  }
  forecourts(shells.filter(b=>b.styleInfo&&b.front&&!b.outlets.length).map(b=>b.front),shells,segments,roads.treeFits);
  drawStreets(parent,segments,sites);
@@ -1334,6 +1410,8 @@ function drawBlock(parent,houses,segments,trees,sites,rails,key,cell){
    renderDeck(s,ground,quad,box,support);
  }
  const kit={ground,box,tri,quad,put:roofs.put,trunk:roofs.trunk,lowPlant:roofs.lowPlant,palm:palms.add,
+   regionalGarden:frame.home||(trees.length>0&&(()=>{const [lat,lon]=frame.coords(trees[0][0],trees[0][1]);
+     return lat>37.2&&lat<38.2&&lon>-122.71&&lon< -121.8})()),
    burialGround:cemetery?(x,z)=>cemeteryAt(sites,inside,x,z):null};
  for(const r of rails){g=group(r[0],r[1]);track(r,kit)}
  const grove=frame.home&&eucalyptusGrove(parent,key,cell,trees,shells,segments,sites,kit,roads,inside);
@@ -1357,8 +1435,8 @@ function drawBlock(parent,houses,segments,trees,sites,rails,key,cell){
  // Retain only doorway data and the existing footprint for each mounted
  // block. Omit decorative upper parts, generic frontage pins and roof data.
  parent.userData.publicDoors=shells.filter(b=>!b.lift&&!b.part&&(b.doors.length||b.outlets.length))
-   .map(({x,z,radius,doors,outlets,rim,name,height,kind,levels})=>({x,z,radius,doors,rim,name,height,kind,levels,
-     outlets:outlets.map(({front,name,theme,eave})=>({front,name,theme,eave}))}));
+   .map(({x,z,radius,doors,outlets,rim,name,height,kind,levels,doorType})=>({x,z,radius,doors,rim,name,height,kind,levels,doorType,
+     outlets:outlets.map(({front,name,theme,eave,kind,style,listing})=>({front,name,theme,eave,kind,style,listing}))}));
  parent.userData.entrances=shells.filter(b=>(!b.lift||b.campusArt?.entryId)&&(b.name||b.steps&&b.colonnade?.name)).map(b=>{
    const d=b.doors?.find(p=>p.primary)||b.doors?.[0];
    const entry=d?.primary&&b.campusArt?{...d,id:b.campusArt.entryId,approach:b.campusArt.approach||10,pitch:b.campusArt.pitch,evidence:'modeled facade'}:null;
@@ -1400,5 +1478,5 @@ const climb={near(x,z,r,visit){
   architecture.userData.climb?.near(x,z,r,visit);
   roads.near(x,z,r,visit);
 }};
-return {lighting,climb,frame,ground:walkingGround,blocked,slacklines,wildlife,lucas:garden.lucas,city,outer,roads,showGround,list,points,styles,defaults,history,rebuild,lightWindows,paths:data.paths};
+return {lighting,climb,frame,roadHeight:drawStreets.roadHeight,ground:walkingGround,blocked,slacklines,wildlife,lucas:garden.lucas,city,outer,roads,showGround,list,points,styles,defaults,history,rebuild,lightWindows,paths:data.paths};
 }

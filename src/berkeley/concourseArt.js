@@ -33,7 +33,7 @@ export const concourseArt={
     "source": "https://kiosk.sfartscommission.org/objects-1/info/33",
     "reference": "https://www.openstreetmap.org/node/1350854580",
     "historySource": "https://sfplanninggis.org/docs/landmarks_and_districts/LM249.pdf",
-    "survey": "Envelope from SF Arts Commission measurements. Converted from inches. Footpath approach, orientation and sculptural detail approximate.",
+    "survey": "Envelope from SF Arts Commission measurements. Converted from inches. Footpath approach, orientation and sculptural detail approximate. USGS 3DEP CA_SanFrancisco_1_B23 returns are mixed with tree canopy. No reliable crest under the trees. The mapped center is retained without a lidar shift. Shoulder contact, bent knee and raised faces follow photographs.",
     "center": [
       37.7722401,
       -122.466749
@@ -47,27 +47,32 @@ export const concourseArt={
     "radius": 1.95,
     "pose": [
       [
-        7.47,
+        6.9699,
         2.77,
-        1.62
+        3.1377
       ],
       [
         0,
-        1.7,
+        1.97589,
         0
       ],
-      42
+      55
     ],
     "clearance": 0,
     "hint": "Follow the gaze of the two kneeling travelers.",
-    "fact": "Don Quixote and Sancho Panza have finally met their author. Jo Mora placed the two travelers on their knees before a portrait of Cervantes, high on a mound of the same red rock that runs through San Francisco’s hills.",
+    "fact": "Don Quixote and Sancho Panza have one last stop to make. Jo Mora brought them to their knees before the man who wrote them into being. Notice the knight’s arm around Sancho’s shoulder, then follow their gaze up the rock to the face of Cervantes.",
     "approachSource": "https://www.openstreetmap.org/way/302406167",
     "year": 1916,
     "yearEvent": "creation",
     "height": 3.9624,
     "width": 3.81,
     "depth": 3.3528,
-    "dimensionsSource": "https://kiosk.sfartscommission.org/objects-1/info/33"
+    "dimensionsSource": "https://kiosk.sfartscommission.org/objects-1/info/33",
+    "imageSource": "https://www.artandarchitecture-sf.com/wp-content/uploads/2012/02/DSC_3728.jpg",
+    "detailReference": "https://imagenes.20minutos.es/files/image_640_auto/uploads/imagenes/2021/10/15/monumento-a-miguel-de-cervantes-en-el-golden-gate-park-de-san-francisco-ee-uu-1.jpeg",
+    "storySource": "https://sfplanninggis.org/docs/landmarks_and_districts/LM249.pdf#page=55",
+    "surveySource": "https://usgs-lidar-public.s3.us-west-2.amazonaws.com/CA_SanFrancisco_1_B23/ept.json",
+    "dimensionNote": "SFAC 1916.1.a-c. The 132 inch chert outcrop supports a 24 inch bust. The two travelers occupy one 51 by 48 by 50 inch bronze group. Shelf elevation, small plaques and concealed stone surfaces are estimated."
   },
   "concourse-king": {
     "name": "Thomas Starr King",
@@ -115,10 +120,10 @@ export const concourseArt={
       ],
       [
         0,
-        2.58,
+        3.18604,
         0
       ],
-      42
+      55
     ],
     "clearance": 0,
     "hint": "Look between two great curls of pink granite.",
@@ -177,10 +182,10 @@ export const concourseArt={
       ],
       [
         0,
-        1.69,
+        2.08417,
         0
       ],
-      42
+      56
     ],
     "clearance": 0,
     "hint": "Find the uniformed figure on the northeast side of the concourse.",
@@ -296,7 +301,7 @@ export const concourseArt={
     "source": "https://kiosk.sfartscommission.org/objects-1/info?objectName=Robert+Emmet+%281778-1803%29&query=Portfolios+%3D+%22451%22+and+Disp_Obj_Type+%3D+%22Sculpture%22+and+Disp_Maker_1+%3D+%22Jerome+Connor%22&sort=9",
     "reference": "https://www.openstreetmap.org/node/6471296690",
     "historySource": "https://sfplanninggis.org/docs/landmarks_and_districts/LM249.pdf",
-    "survey": "Envelope from SF Arts Commission measurements. Converted from inches. Footpath approach, orientation and sculptural detail approximate. USGS 3DEP CA_SanFrancisco_1_B23. Relative to the map pin, the model is offset 1.59 m east and 0.71 m south. Slender central column from 2.2 to 3.11 m. Published height retained.",
+    "survey": "Envelope from SF Arts Commission measurements. Converted from inches. Footpath approach, orientation and sculptural detail approximate. USGS 3DEP CA_SanFrancisco_1_B23. Relative to the map pin, the model is offset 1.59 m east and 0.71 m south. Slender central column from 2.2 to 3.11 m. Published height retained. Four central returns within 0.23 m support this position. Raised chin, open right palm, split tails, cuff folds and stone lettering after the San Francisco photographs. Rear folds, hand depth and inscription linework approximate.",
     "center": [
       37.7702049,
       -122.4669842
@@ -310,32 +315,36 @@ export const concourseArt={
     "radius": 0.72,
     "pose": [
       [
-        -0.9,
-        2.4,
-        -6.56
+        1.4499,
+        2.07,
+        -6.1103
       ],
       [
         0,
-        1.47,
+        1.91914,
         0
       ],
-      42
+      51
     ],
     "clearance": 0,
-    "hint": "Look for an outstretched hand near the Academy of Sciences.",
-    "fact": "Jerome Connor caught Robert Emmet in the middle of his last speech in an Irish courtroom. Walk around the open hand. Its appeal seems to shift from the judges to whoever happens to be passing.",
+    "hint": "Look for an open palm opposite the Academy of Sciences.",
+    "fact": "Look at Robert Emmet’s hands. One curls in beside his thigh. The other opens toward you. Jerome Connor chose the moment when Emmet made his final speech in a Dublin courtroom in 1803. He was just twenty-five.",
     "approachSource": "https://www.openstreetmap.org/way/30896806",
     "year": 1916,
     "yearEvent": "creation",
     "height": 3.429,
     "width": 0.8509,
     "depth": 0.9398,
-    "dimensionsSource": "https://kiosk.sfartscommission.org/objects-1/info?objectName=Robert+Emmet+%281778-1803%29&query=Portfolios+%3D+%22451%22+and+Disp_Obj_Type+%3D+%22Sculpture%22+and+Disp_Maker_1+%3D+%22Jerome+Connor%22&sort=9",
+    "dimensionsSource": "https://kiosk.sfartscommission.org/objects-1/info/38",
     "mapPoint": [
       37.7702113,
       -122.4670023
     ],
-    "surveySource": "https://usgs-lidar-public.s3.us-west-2.amazonaws.com/CA_SanFrancisco_1_B23/ept.json"
+    "surveySource": "https://usgs-lidar-public.s3.us-west-2.amazonaws.com/CA_SanFrancisco_1_B23/ept.json",
+    "imageSource": "https://www.outsidelands.org/Image/840/images/emmet-2020.jpg",
+    "detailReference": "https://2.bp.blogspot.com/-oyK6_78trOc/U9U_fUuR0SI/AAAAAAAAHC8/7ArWECkxnK0/s1600/054.JPG",
+    "storySource": "https://sfplanninggis.org/docs/landmarks_and_districts/LM249.pdf#page=54",
+    "dimensionNote": "SFAC 1919.1 measures the cast at 92 inches and the granite at 43. The bronze slab follows the recorded 28 by 30 inch footprint. The open fingers extend beyond it. The original pedestal is attributed to Charles E. Gottschalk. Its present setting has been altered."
   },
   "concourse-mclaren": {
     "name": "John McLaren",
@@ -386,10 +395,10 @@ export const concourseArt={
       ],
       [
         0,
-        0.92,
+        0.95304,
         0
       ],
-      37
+      44
     ],
     "clearance": 0,
     "hint": "Follow the gardener’s gaze down to his palm.",
@@ -431,7 +440,7 @@ export const concourseArt={
     "source": "https://kiosk.sfartscommission.org/objects-1/info?objectName=Robert+Burns+%281759-1796%29&page=2&query=Portfolios+%3D+%22404%22+and+Disp_Maker_1+%3D+%22M.+Earl+Cummings%22&sort=62",
     "reference": "https://www.openstreetmap.org/node/6468753208",
     "historySource": "https://sfplanninggis.org/docs/landmarks_and_districts/LM249.pdf",
-    "survey": "Envelope from SF Arts Commission measurements. Converted from inches. Footpath approach, orientation and sculptural detail approximate. The nearest mapped pedestrian route is across the lawn, with a separate interaction point on arrival.",
+    "survey": "Envelope from SF Arts Commission measurements. Converted from inches. Footpath approach, orientation and sculptural detail approximate. The nearest mapped pedestrian route is across the lawn, with a separate interaction point on arrival. Within the existing survey anchor the mesh and contacts move 0.63 m east and 0.05 m south. Eighteen USGS returns along the upper face suggest a bearing of roughly N 5° E. Original approach on way 444110013 retained. Corner chamfers and rear surfaces estimated.",
     "center": [
       37.77225,
       -122.465489
@@ -442,30 +451,35 @@ export const concourseArt={
     ],
     "pitch": -0.058,
     "yaw": -2.73615,
-    "radius": 2.32,
+    "radius": 3.36,
     "pose": [
       [
-        -6.34,
+        -0.88,
         3.88,
-        -8.6
+        -10.523
       ],
       [
-        0,
-        2.38,
-        0
+        0.63,
+        2.89885,
+        0.05
       ],
-      42
+      54
     ],
     "clearance": 0,
-    "hint": "Look below the book for a farmer and two horses.",
-    "fact": "Melvin Earl Cummings left a book in the poet’s hand and a farm scene on the base. The poem inscribed there, To a Mountain Daisy, began with a flower Burns turned up with his plough.",
+    "hint": "Follow the ribbons beneath the poet’s name down to the verse on the stone.",
+    "fact": "Melvin Earl Cummings put a little book in Robert Burns’s left hand. At his feet, a verse recalls the daisy the poet uprooted with his plough. The Caledonian Club of San Francisco gave the park this granite tablet in 1970, two years after the bronze plaque was stolen.",
     "approachSource": "https://www.openstreetmap.org/way/444110013",
     "year": 1906,
     "yearEvent": "creation",
     "height": 5.5372,
     "width": 5.1816,
     "depth": 3.2258,
-    "dimensionsSource": "https://kiosk.sfartscommission.org/objects-1/info?objectName=Robert+Burns+%281759-1796%29&page=2&query=Portfolios+%3D+%22404%22+and+Disp_Maker_1+%3D+%22M.+Earl+Cummings%22&sort=62"
+    "dimensionsSource": "https://kiosk.sfartscommission.org/objects-1/info/26",
+    "imageSource": "https://artandarchitecture-sf.com/wp-content/uploads/2012/02/DSC_3751.jpg",
+    "detailReference": "https://artandarchitecture-sf.com/wp-content/uploads/2012/02/DSC_3752.jpg",
+    "storySource": "https://img1.wsimg.com/blobby/go/bb7c0230-584a-4ef5-8939-0655ff592933/downloads/de4d507c-5193-4f83-a9ca-3f311dfaeff5/CCSF%202025%20Program%20Final.pdf?ver=1771040986262#page=24",
+    "surveySource": "https://usgs-lidar-public.s3.us-west-2.amazonaws.com/CA_SanFrancisco_1_B23/ept.json",
+    "dimensionNote": "SFAC 1908.1. The measured 102 inch bronze, 60 inch upper stone and 56 inch lower steps give 218 inches overall. The donor’s history, pp. 22–23, supersedes the city caption on the stolen relief. Verse marks are symbolic."
   },
   "concourse-grant": {
     "name": "Ulysses S. Grant",
@@ -513,10 +527,10 @@ export const concourseArt={
       ],
       [
         0,
-        1.76,
+        2.07973,
         0
       ],
-      42
+      58
     ],
     "clearance": 0,
     "hint": "Check what holds the granite shaft above its base.",
@@ -575,10 +589,10 @@ export const concourseArt={
       ],
       [
         0,
-        2.69,
+        3.23125,
         0
       ],
-      42
+      55
     ],
     "clearance": 0,
     "hint": "Find the band of changing faces below the composer.",
@@ -639,10 +653,10 @@ export const concourseArt={
       ],
       [
         0,
-        2.32,
+        2.87703,
         0
       ],
-      42
+      55
     ],
     "clearance": 0,
     "hint": "Look for a harp beneath a bronze portrait.",
@@ -681,7 +695,7 @@ export const concourseArt={
     "source": "https://kiosk.sfartscommission.org/objects-1/info?objectName=The+Cider+Press&query=_ID+%3D+%22ALL%22+and+Disp_Maker_1+%3D+%22Thomas+Shields-Clarke%22&sort=9",
     "reference": "https://www.openstreetmap.org/way/1454996308",
     "historySource": "https://richmondsunsetnews.com/2021/10/27/looking-back-the-cider-press/",
-    "survey": "Envelope from SF Arts Commission measurements. Converted from inches. Footpath approach, orientation and sculptural detail approximate. USGS 3DEP CA_SanFrancisco_1_B23. Relative to the map pin, the model is offset 2.19 m east and 0.81 m south. Press and figure returns reach 2.93 m above local grade, close to the 3.05 m inventory height.",
+    "survey": "Envelope from SF Arts Commission measurements. Converted from inches. Footpath approach, orientation and sculptural detail approximate. USGS 3DEP CA_SanFrancisco_1_B23. Relative to the map pin, the model is offset 2.19 m east and 0.81 m south. Press and figure returns reach 2.93 m above local grade, close to the 3.05 m inventory height. Group height 92 in, base 28 in. Sparse USGS returns on opposite sides of the barrel agree with a spout bearing of about −2.36 rad in World axes. The mesh includes that correction relative to the catalog yaw. Concealed limbs and fittings are inferred.",
     "center": [
       37.7714107,
       -122.4673184
@@ -695,32 +709,35 @@ export const concourseArt={
     "radius": 1.29,
     "pose": [
       [
-        -4.69,
+        -5.8266,
         2.13,
-        -3.55
+        0.8061
       ],
       [
         0,
-        1.31,
+        1.52465,
         0
       ],
-      42
+      54
     ],
     "clearance": 0,
-    "hint": "Find the small figure crouching beside the press.",
-    "fact": "Thomas Shields-Clarke divided the work of making cider very unevenly. The father strains against the press while his son, crouched by the barrel, gets the first taste.",
+    "hint": "Look for the boy crouching beside the barrel.",
+    "fact": "Why is the boy so close to the press? Thomas Shields-Clarke gave him a straw to sip fresh cider as it dripped from the spout. The straw is gone, but the boy is still waiting for a taste. The bronze came to Golden Gate Park for the 1894 Midwinter Fair.",
     "approachSource": "https://www.openstreetmap.org/way/30896806",
     "year": 1892,
     "yearEvent": "creation",
     "height": 3.048,
     "width": 1.9812,
     "depth": 1.7526,
-    "dimensionsSource": "https://kiosk.sfartscommission.org/objects-1/info?objectName=The+Cider+Press&query=_ID+%3D+%22ALL%22+and+Disp_Maker_1+%3D+%22Thomas+Shields-Clarke%22&sort=9",
+    "dimensionsSource": "https://kiosk.sfartscommission.org/objects-1/info/11",
     "mapPoint": [
       37.771418,
       -122.4673433
     ],
-    "surveySource": "https://usgs-lidar-public.s3.us-west-2.amazonaws.com/CA_SanFrancisco_1_B23/ept.json"
+    "surveySource": "https://usgs-lidar-public.s3.us-west-2.amazonaws.com/CA_SanFrancisco_1_B23/ept.json",
+    "storySource": "https://richmondsunsetnews.com/2021/10/27/looking-back-the-cider-press/",
+    "imageSource": "https://commons.wikimedia.org/wiki/File:%27The_Cider_Press%27_by_Thomas_Shields_Clarke.JPG",
+    "detailReference": "https://commons.wikimedia.org/wiki/File:USA-San_Francisco-The_Cider_Press_by_Thomas_Shields_Clarke-7.jpg"
   },
   "concourse-pioneer": {
     "name": "Pioneer Mother",
@@ -768,10 +785,10 @@ export const concourseArt={
       ],
       [
         0,
-        1.98,
+        2.45776,
         0
       ],
-      42
+      54
     ],
     "clearance": 0,
     "hint": "Find the children sheltered in the folds of the skirt.",
@@ -821,7 +838,7 @@ export const concourseArt={
       37.7715457,
       -122.4675252
     ],
-    "pitch": -0.151,
+    "pitch": -0.138,
     "yaw": 0.209974,
     "radius": 1.12,
     "pose": [
@@ -832,10 +849,10 @@ export const concourseArt={
       ],
       [
         0,
-        2.03,
+        2.67033,
         0
       ],
-      42
+      51
     ],
     "clearance": 0,
     "hint": "Look for insects among the grapes on the enormous vase.",
@@ -881,27 +898,27 @@ export const concourseArt={
     "source": "https://kiosk.sfartscommission.org/objects-1/info?objectName=Lion&query=Portfolios+%3D+%2250%22+and+Disp_Maker_1+%3D+%22R.+Hinton+Perry%22&sort=7",
     "reference": "https://www.openstreetmap.org/node/6551999583",
     "historySource": "https://sfplanninggis.org/docs/landmarks_and_districts/LM249.pdf",
-    "survey": "Envelope from SF Arts Commission measurements. Converted from inches. Footpath approach, orientation and sculptural detail approximate.",
+    "survey": "Envelope from SF Arts Commission measurements. Converted from inches. Footpath approach, orientation and sculptural detail approximate. The seated cast fits the city’s 43 × 46 × 30 inch bronze envelope. The new view follows the same footway 3.6 m southwest of the original landing, away from the shrub at the northeast edge.",
     "center": [
       37.7716764,
       -122.467386
     ],
     "view": [
-      37.7716881,
-      -122.4673178
+      37.77166688,
+      -122.46734868
     ],
-    "pitch": 0.129,
+    "pitch": 0.19,
     "yaw": 1.784165,
     "radius": 1.23,
     "pose": [
       [
-        2.44,
-        1.85,
-        -3.17
+        3.86,
+        1.88,
+        1.89
       ],
       [
         0,
-        0.67,
+        0.64961,
         0
       ],
       42
@@ -915,7 +932,9 @@ export const concourseArt={
     "height": 1.5494,
     "width": 1.905,
     "depth": 2.2098,
-    "dimensionsSource": "https://kiosk.sfartscommission.org/objects-1/info?objectName=Lion&query=Portfolios+%3D+%2250%22+and+Disp_Maker_1+%3D+%22R.+Hinton+Perry%22&sort=7"
+    "dimensionsSource": "https://kiosk.sfartscommission.org/objects-1/info?objectName=Lion&query=Portfolios+%3D+%2250%22+and+Disp_Maker_1+%3D+%22R.+Hinton+Perry%22&sort=7",
+    "imageSource": "https://commons.wikimedia.org/wiki/File:USA-San_Francisco-Lion_by_Roland_Hinton_Perry-1.jpg",
+    "detailReference": "https://commons.wikimedia.org/wiki/File:Bronze_sculpture_of_a_lion_by_Roland_Hinton_Perry,_Golden_Gate_Park.JPG"
   },
   "concourse-sphinxes": {
     "name": "The Sphinxes",

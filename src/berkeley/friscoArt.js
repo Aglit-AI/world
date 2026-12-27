@@ -1228,30 +1228,30 @@ export const friscoArt={
     }
   ],
   "source": "https://www.bigartloop.org/ghazaleh-dasti-newclear-neural",
-  "reference": "https://www.bigartloop.org/map",
+  "reference": "https://images.squarespace-cdn.com/content/v1/6890f8681136e63fbedfce79/8a50a360-dcea-47c6-9f16-d8afcb6c9fd8/NewClear%2BNeural%2Bby%2BGazelle%2BDasti%2B16_Photo%2BCredit%2B%40iromo_.jpeg?format=750w",
   "center": [
     37.746719,
     -122.386395
   ],
   "view": [
-    37.7466831,
-    -122.3864518
+    37.74666268,
+    -122.38634115
   ],
-  "pitch": -0.145,
+  "pitch": -0.125,
   "radius": 2.75,
   "clearance": 0,
   "pose": [
     [
-      3.04,
-      3.73,
-      11.92
+      9.2,
+      2.16,
+      3.3
     ],
     [
-      0,
-      2.14,
+      0.3,
+      2.96621,
       0
     ],
-    41
+    55
   ],
   "hint": "Find a line that forks above the eye.",
   "fact": "Gazelle Dasti traced paths of light across a head built of flat facets. At this scale you can follow a single branching line from the temple as if you were following a thought.",
@@ -1259,7 +1259,12 @@ export const friscoArt={
   "year": 2026,
   "yearEvent": "installation",
   "program": "Big Art Loop",
-  "installation": "Temporary"
+  "installation": "Temporary",
+  "surveySource": "https://usgs-lidar-public.s3.us-west-2.amazonaws.com/CA_SanFrancisco_1_B23/ept.json",
+  "imageSource": "https://images.squarespace-cdn.com/content/v1/6890f8681136e63fbedfce79/e960b857-2ef3-4695-bf0d-0adef8d8660f/NewClear%2BNeural%2Bby%2BGazelle%2BDasti%2B9_Photo%2BCredit%2B%40iromo_.jpeg?format=750w",
+  "detailReference": "https://images.squarespace-cdn.com/content/v1/6890f8681136e63fbedfce79/b191faeb-9d8b-4c12-9176-f540b1d79c55/NewClear%2BNeural%2Bby%2BGazelle%2BDasti%2B7_Photo%2BCredit%2B%40iromo_.jpeg?format=750w",
+  "approachSource": "https://www.openstreetmap.org/way/676716708",
+  "survey": "Big Art Loop installation from November 2026. Organizer pin, 18 ft overall. Orientation toward the quay inferred from Masaki Omori’s photographs. USGS 8-174-92-125 and 8-175-92-125 predate the sculpture and inform grade only. Fold pattern and static light strips interpreted."
 },
   "sf-cupids-span":{
   "model": "frisco",
@@ -1451,7 +1456,7 @@ export const friscoArt={
   "model": "frisco",
   "name": "Skygate",
   "artist": "Roger Barr",
-  "material": "Polished stainless steel",
+  "material": "Mirror-polished 316L stainless steel",
   "type": "sculpture",
   "place": "Pier 39 East Park, San Francisco, California",
   "tags": [
@@ -1472,36 +1477,44 @@ export const friscoArt={
     }
   ],
   "source": "https://www.sfport.com/visit/art-port",
-  "reference": "https://www.bigartloop.org/map",
+  "reference": "https://kiosk.sfartscommission.org/objects-1/info/1913",
   "center": [
-    37.808039,
-    -122.408119
+    37.80800846,
+    -122.40809399
   ],
   "view": [
     37.8079492,
     -122.4080963
   ],
-  "pitch": -0.207,
-  "radius": 6,
+  "pitch": -0.37,
+  "radius": 3.8,
   "clearance": 0,
   "pose": [
     [
-      4.61,
-      5.44,
-      17.32
+      2.67,
+      2.21,
+      -12.13
     ],
     [
       0,
-      3.12,
+      4.54329,
       0
     ],
-    41
+    59
   ],
   "hint": "Follow one ribbon up from the ground.",
-  "fact": "Roger Barr twisted three bright strands together over the lawn. Walk around the arch and watch the strips take turns passing in front of each other.",
-  "estimatedHeight": 8,
+  "fact": "Start at either foot of Skygate and follow the steel up. Roger Barr bent it into three rising curls. Walk underneath and the sliver of sky between them opens, closes and opens again.",
   "year": 1984,
-  "yearEvent": "installation"
+  "yearEvent": "installation",
+  "surveySource": "https://usgs-lidar-public.s3.us-west-2.amazonaws.com/CA_SanFrancisco_1_B23/ept.json",
+  "height": 7.9248,
+  "width": 6.4008,
+  "depth": 3.81,
+  "dimensionsSource": "https://kiosk.sfartscommission.org/objects-1/info/1913",
+  "imageSource": "https://kiosk.sfartscommission.org/Media/images/1985.25_overall1.jpg",
+  "detailReference": "https://kiosk.sfartscommission.org/Media/images/1985.25_overall2.jpg",
+  "mapPoint": "https://www.openstreetmap.org/node/6910433490",
+  "survey": "SFAC 1985.25, overall 312 × 252 × 150 inches. USGS 8-145-197-125, 9-291-395-251 put the highest curl near 12.4 m and turf near 4.4 m. Mirrored legs have few returns. Feet, bearing and turns estimated from views on opposite sides. Arrival on lawn south of arch."
 },
   "sf-seeing":{
   "model": "frisco",
@@ -1571,7 +1584,7 @@ export const friscoArt={
   "model": "frisco",
   "name": "Barnacles",
   "artist": "Surfacedesign",
-  "material": "Cast seating",
+  "material": "Glass-fiber-reinforced concrete",
   "type": "sculpture",
   "place": "Embarcadero near Pier 15, San Francisco, California",
   "tags": [
@@ -1592,36 +1605,79 @@ export const friscoArt={
     }
   ],
   "source": "https://www.sfport.com/visit/art-port",
-  "reference": "https://www.bigartloop.org/map",
+  "reference": "https://www.sdisf.com/barnacles",
   "center": [
     37.8004394,
     -122.398298
   ],
   "view": [
-    37.8003765,
-    -122.3983321
+    37.80038182,
+    -122.39829345
   ],
-  "pitch": 0.164,
-  "radius": 4.5,
+  "pitch": 0.18,
+  "radius": 24.25,
   "clearance": 0,
   "pose": [
     [
-      -3.99,
-      1.65,
-      9.31
+      0.24,
+      3.34,
+      8.26
     ],
     [
-      0,
-      0.36,
-      0
+      -0.25,
+      0.35709,
+      -3.25
     ],
-    41
+    53
   ],
   "hint": "Look down for the hollows in the seats.",
-  "fact": "Surfacedesign turned the way barnacles gather along the waterfront into a plan for seating. The little colony makes room for a conversation between strangers.",
-  "estimatedHeight": 0.92,
+  "fact": "Surfacedesign arranged seven seats along the waterfront like barnacles clinging to a pier. Run your eye along the grooves in the concrete. They trace the path of the tool that cut each mold.",
+  "estimatedHeight": 0.86,
   "year": 2015,
-  "yearEvent": "installation"
+  "yearEvent": "installation",
+  "surveySource": "https://usgs-lidar-public.s3.us-west-2.amazonaws.com/CA_SanFrancisco_1_B23/ept.json",
+  "inspectionDisks": [
+    [
+      -1.99,
+      -8.42,
+      2.1
+    ],
+    [
+      -0.77,
+      -2.23,
+      2.1
+    ],
+    [
+      2.04,
+      -0.39,
+      1.25
+    ],
+    [
+      9.98,
+      6.89,
+      2.1
+    ],
+    [
+      11.12,
+      14.08,
+      2.1
+    ],
+    [
+      10.77,
+      18,
+      1.25
+    ],
+    [
+      15.57,
+      16.59,
+      1.25
+    ]
+  ],
+  "storySource": "https://hoodline.com/2015/06/barnacle-benches-offer-new-waterfront-seating-option/",
+  "detailReference": "https://i.mooool.com/img/2020/05/20200520163945784.jpg?x-oss-process=style%2Flarge",
+  "imageSource": "https://i.mooool.com/img/2020/05/20200520163940482.jpg?x-oss-process=style%2Flarge",
+  "approachSource": "https://www.openstreetmap.org/way/659132373",
+  "survey": "USGS 8-158-184-125, 8-159-184-125, 9-317-369-250, 9-318-369-250 and Surfacedesign plan. Seven casts in two groups. Individual positions and raised rims estimated to a few decimetres. Inspection faces the northern trio. Arrival on the level plaza side of the divider, between the groups."
 },
   "sf-islais":{
   "model": "frisco",
@@ -1648,36 +1704,42 @@ export const friscoArt={
     }
   ],
   "source": "https://www.sfport.com/visit/art-port",
-  "reference": "https://www.bigartloop.org/map",
+  "reference": "https://cliffgartenstudio.com/projects/islais?view=slider",
   "center": [
-    37.7464,
-    -122.387487
+    37.74638518,
+    -122.38746996
   ],
   "view": [
-    37.7463731,
-    -122.3874302
+    37.7462949,
+    -122.38737612
   ],
-  "pitch": -0.208,
+  "pitch": -0.168,
   "radius": 2.25,
   "clearance": 0,
   "pose": [
     [
-      4.94,
-      4.15,
-      12.74
+      3.26,
+      2.42,
+      9.64
     ],
     [
       0,
-      2.38,
+      3.28049,
       0
     ],
-    41
+    60
   ],
   "hint": "Compare the outline at the ground with the one overhead.",
   "fact": "Cliff Garten drew two shorelines in the same sculpture. The steel rods trace an older mouth of Islais Creek at the bottom and the reshaped channel at the top.",
   "height": 6.1,
   "year": 2018,
-  "yearEvent": "installation"
+  "yearEvent": "installation",
+  "surveySource": "https://usgs-lidar-public.s3.us-west-2.amazonaws.com/CA_SanFrancisco_1_B23/ept.json",
+  "dimensionsSource": "https://kiosk.sfartscommission.org/objects-1/info/6450",
+  "imageSource": "https://kiosk.sfartscommission.org/Media/images/T2016.022.1.jpg",
+  "detailReference": "https://www.sfport.com/files/styles/media_image_default_1x/public/images/2021-06/Islais_photo19.jpg?itok=JoREcnZa",
+  "approachSource": "https://www.openstreetmap.org/way/675892499",
+  "survey": "USGS 8-173-92-125 and 9-347-184-250. Pad radius 2.07 m, elevation 4.39 m. Highest return 10.02 m. Port gives 20 ft overall. SFAC lists 5.49 × 2.44 × 3.71 m and studio 6.05 × 2.01 × 1.63 m. Modeled 5.6 m above the pad. Flute count, rods and bearing interpreted."
 },
   "sf-hilltop":{
   "model": "frisco",
@@ -1706,34 +1768,39 @@ export const friscoArt={
     }
   ],
   "source": "https://www.millercomp.com/hilltop-park",
-  "reference": "https://www.bigartloop.org/map",
+  "reference": "https://recpark.sf.gov/615/Hilltop-Park",
   "center": [
-    37.732994,
-    -122.3838394
+    37.73297226,
+    -122.38379567
   ],
   "view": [
-    37.7328682,
-    -122.3836804
+    37.73297055,
+    -122.38372184
   ],
-  "pitch": -0.407,
-  "radius": 12,
+  "pitch": -0.508,
+  "radius": 10.2,
   "clearance": 0,
   "pose": [
     [
-      44.2,
-      14.51,
-      18.21
+      26.42,
+      6.83,
+      8.62
     ],
     [
       0,
-      8.32,
+      6.47009,
       0
     ],
-    41
+    56
   ],
   "hint": "Follow the yellow edge into the sky.",
-  "fact": "Jaques Overhoff gave the hill a clock hand as tall as a building. On a sunny day it takes the whole plaza to hold the shadow.",
-  "height": 21.34
+  "fact": "Stand on the stage and look up the long yellow edge. Jaques Overhoff made a sundial big enough for an audience. From the curved seats, you can watch its shadow travel across the concrete.",
+  "surveySource": "https://usgs-lidar-public.s3.us-west-2.amazonaws.com/CA_SanFrancisco_1_B23/ept.json",
+  "estimatedHeight": 14.17,
+  "dimensionsSource": "https://sfrecpark.org/facilities/facility/details/Hilltop-Park-172",
+  "imageSource": "https://images.squarespace-cdn.com/content/v1/5728ee388259b574b8c533e6/1487201374882-QWSX6YC3A9MAHRBAPKDL/Hilltop+sundial+and+bench+2.jpg",
+  "detailReference": "https://images.squarespace-cdn.com/content/v1/5728ee388259b574b8c533e6/1465939249780-PZ3OOBVY1UV06NKW3B72/02HilltopParkOverallplan.jpg",
+  "survey": "USGS 8-178-69-126 and 9-357-139-252/253. Pointer tip 95.63 m, stage 81.46 m. Parks sources give 70 and 78 ft. Treat these as nominal sizes, not measured vertical heights. Blade, west bleachers and retaining wall fitted to survey with Miller Company plan. Approach from east side of stage."
 },
   "sf-ingleside":{
   "model": "frisco",
@@ -1760,35 +1827,40 @@ export const friscoArt={
     }
   ],
   "source": "https://commissions.sfplanning.org/hpcpackets/2021-000795DES%20Ingleside%20Terraces%20Sundial%20%26%20Sundial%20Park.pdf",
-  "reference": "https://www.bigartloop.org/map",
+  "reference": "https://noehill.com/sf/landmarks/sf293.asp",
   "center": [
-    37.7247,
-    -122.4687761
+    37.72469263,
+    -122.46875287
   ],
   "view": [
     37.7246551,
     -122.4688556
   ],
-  "pitch": -0.091,
+  "pitch": -0.115,
   "radius": 5.2,
   "clearance": 0,
   "pose": [
     [
-      -10.26,
-      3.52,
-      5.62
+      -12.86,
+      3.08,
+      2.71
     ],
     [
       0,
-      2.02,
+      2.39081,
       0
     ],
-    41
+    60
   ],
   "hint": "Find the sloping edge that casts the shadow.",
   "fact": "Joseph Leonard’s development company put a giant sundial in a neighborhood built on a former racetrack. A place once ruled by fractions of a second began keeping time by the sun.",
   "height": 5.18,
   "year": 1913,
-  "yearEvent": "installation"
+  "yearEvent": "installation",
+  "surveySource": "https://usgs-lidar-public.s3.us-west-2.amazonaws.com/CA_SanFrancisco_1_B23/ept.json",
+  "dimensionsSource": "https://sfplanninggis.org/docs/landmarks_and_districts/LM293.pdf#page=9",
+  "imageSource": "https://noehill.com/sf/landmarks/ingleside/ingleside_sundial_park.jpg",
+  "detailReference": "https://www.sfog.us/homes/images/2006_Sundial_SE.jpg",
+  "survey": "Landmark 293. Inclined pointer 28 ft long, 17 ft high over 34 ft concrete dial. USGS 8-63-55-126 and 9-127-110-252. Tip near 66.77 m over dial at 61.5 m. Offset based on pierced support and disk. Arch and numeral spacing estimated. Approach kept on southwest side."
 }
 };

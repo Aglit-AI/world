@@ -7,6 +7,8 @@
 import { enemyStats } from '../core.js';
 import { KINDS } from './kinds.js';
 
+// Only governs acquiring a new companion. Saved pets remain usable.
+export const RECRUITMENT_ENABLED = false;
 export const MAX_FOLLOWERS = 1;
 
 // level, health, armour; feeds: meals until it is yours; butt: it turns on whoever hurts it with this strength (others run or hide)
@@ -65,6 +67,7 @@ export class Wilds {
   }
   /** who offers `food`. { why } when it will not eat (the food is kept), else { n, of, mine } where mine means tamed. */
   feed(i, who, food, now) {
+    if (!RECRUITMENT_ENABLED) return { why: 'gone' };
     const a = this.byId.get(i);
     if (!a || this.gone(i)) return { why: 'gone' };
     if (!a.k.food.includes(food)) return { why: 'food' };
@@ -76,7 +79,7 @@ export class Wilds {
     return { n: f.n, of, mine: f.n >= of };
   }
   /** Caught in a trap and taken home (src/trapping/): true when it was still here to be taken. */
-  tame(i, now) { const a = this.byId.get(i); if (!a || a.baby || this.gone(i)) return false; this.leaves(this.state(i), now + (a.k.back || BACK_TAMED)); return true; }
+  tame(i, now) { if (!RECRUITMENT_ENABLED) return false; const a = this.byId.get(i); if (!a || a.baby || this.gone(i)) return false; this.leaves(this.state(i), now + (a.k.back || BACK_TAMED)); return true; }
   leaves(s, back) { s.back = back; s.hp = 0; s.dmg.clear(); s.fed.clear(); }
   /** Ids that came back or got well since the last call. */
   tick(now) {

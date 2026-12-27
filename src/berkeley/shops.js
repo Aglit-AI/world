@@ -1,5 +1,6 @@
 // A venue is a tenant, not necessarily the whole building. Let several
 // businesses share a long street wall without changing the surveyed shell.
+import {mergeListing} from '../businessMatch.js';
 const recipes=[
   ['florist','florist garden_centre',/florist|flower shop|fleuriste|花店|花屋/i,'#9a4666'],
   ['books','books bookstore',/bookstore|bookshop|\bbooks\b|librairie|書店|书店|書房/i,'#39516e'],
@@ -27,7 +28,10 @@ export function tenant(h,p){
   const theme=recipe(p.kind,p.style,p.name);
   if(!theme)return;
   const shops=h.tenants??=[];
-  if(shops.length>=12||shops.some(t=>t.name&&t.name===p.name||Math.hypot(p.x-t.x,p.z-t.z)<1))return;
+  if(mergeListing(shops,p)||shops.length>=12)return;
+  if(shops.some(t=>t.listing?.node&&p.listing?.node
+    ?t.listing.node===p.listing.node
+    :t.name&&t.name===p.name||Math.hypot(p.x-t.x,p.z-t.z)<1))return;
   shops.push({...p,theme});
 }
 
@@ -43,11 +47,30 @@ export function winding(ring){
 export function fitShops(h,paths){
   if(!h.tenants?.length)return [];
   const ring=h.rim[0],slots=[],sign=winding(ring);
+  // Keep adjacent addresses on their shared street, including corner tenants
+  // whose pin falls just past the last rectangular bay.
+  const street=h.tenants[0].listing?.street;
+  let row;
+  if(street&&h.tenants.length>1&&h.tenants.every(t=>t.listing?.street===street)){
+    for(let i=0;i<ring.length;i++){
+      const [x,z]=ring[i],[u,v]=ring[(i+1)%ring.length],len=Math.hypot(u-x,v-z);
+      if(len<5*h.tenants.length)continue;
+      const along=t=>((t.x-x)*(u-x)+(t.z-z)*(v-z))/len;
+      const distances=h.tenants.map(t=>{
+        const p=Math.min(1,Math.max(0,along(t)/len));
+        return Math.hypot(t.x-x-p*(u-x),t.z-z-p*(v-z));
+      });
+      const cost=distances.reduce((s,d)=>s+d,0);
+      if(Math.max(...distances)<7&&(!row||cost<row.cost))
+        row={i,cost,tenants:[...h.tenants].sort((a,b)=>along(a)-along(b))};
+    }
+  }
   for(let i=0;i<ring.length;i++){
+    if(row&&row.i!==i)continue;
     const [x,z]=ring[i],[u,v]=ring[(i+1)%ring.length],len=Math.hypot(x-u,z-v);
     if(len<4.5)continue;
     const nx=sign*(v-z)/len,nz=sign*(x-u)/len,dx=(u-x)/len,dz=(v-z)/len;
-    const count=Math.min(10,Math.max(1,Math.floor(len/6.6))),l=len/count;
+    const count=row?row.tenants.length:Math.min(10,Math.max(1,Math.floor(len/6.6))),l=len/count;
     for(let j=0;j<count;j++){
       const a=x+(j+.5)*l*dx,c=z+(j+.5)*l*dz;
       let street=36,space=5;
@@ -62,6 +85,7 @@ export function fitShops(h,paths){
       slots.push({a,c,nx,nz,l,i,street,space,yaw:Math.atan2(nx,nz)});
     }
   }
+  if(row)return row.tenants.map((t,j)=>({...t,front:slots[j],eave:h.eave,design:h.design}));
   const out=[];
   for(const t of h.tenants){
     let best,score=Infinity;

@@ -866,12 +866,15 @@ export function bridgeHero(vrmRoot) {
     // Keep the painted folds visible in shade. A narrow warm transition
     // separates the key plane from the cool sky reflection.
     float day = saturate(uLK[0].w);
-    float key = smoothstep(-.04, .24, toward + .16*nw.y);
-    float turn = 4.*key*(1.-key);
+    // Soften the key on skin and let skylight fill the shadow side in overcast weather.
+    float form = toward + .16*nw.y;
+    float key = mix(.5, smoothstep(${faceSkin || bodySkin ? '-.28, .48' : '-.04, .24'}, form), day);
+    float turn = 4.*key*(1.-key)*day;
     ${hair || cloth ? `col *= mix(vec3(.73,.78,.96),vec3(1.16,1.09,1.02),key);
-    col += diffuseColor.rgb*(vec3(.035,.05,.10)*(1.-key) + vec3(.08,.035,.012)*turn*day);` : ''}
+    col += diffuseColor.rgb*(mix(.065*uLK[6].rgb,vec3(.035,.05,.10),.55)*(1.-key) + vec3(.08,.035,.012)*turn*day);` : ''}
     ${faceSkin || bodySkin ? `// Peach bounce on the shadow cheek and the underside of the hands.
     float bounce = (1.-key)*(.65 + .35*saturate(-nw.y))*(1.-fr);
+    col += diffuseColor.rgb*uLK[6].rgb*(.085*(1.-key)*saturate(nw.y+.45));
     col += diffuseColor.rgb*(vec3(.18,.105,.095)*bounce + vec3(.085,.024,.012)*turn)*(.38+.62*day);` : ''}
     ${eye ? `// Preserve the dark pupil and the painted reflections under the brow.
     col += diffuseColor.rgb*diffuseColor.rgb*(.06+.09*day);` : ''}
@@ -883,7 +886,7 @@ export function bridgeHero(vrmRoot) {
     float silk = smoothstep(.16,.40,arc)*(1.-smoothstep(.41,.65,arc));
     float glint = smoothstep(.32,.39,arc)*(1.-smoothstep(.40,.46,arc));
     vec3 sheen = mix(diffuseColor.rgb,vec3(.96,.87,1.),.38);
-    col += sheen*((.68*silk+.58*glint)*${P.HERO_LOOK.hairBand.toFixed(3)}*(.38+.62*day)*(.5+.5*key));` : ''}
+    col += sheen*((.68*silk+.58*glint)*${P.HERO_LOOK.hairBand.toFixed(3)}*(.28+.72*day)*(.5+.5*key));` : ''}
   }
   #endif
   col *= uDim;`); };

@@ -13,13 +13,34 @@ const kept = new Map(), shared = new Map(), rest = (ms) => new Promise((q) => se
 
 import { catalog } from './catalog.js';
 import { unpack } from './unpack.js';
+import { gunzipSync } from '../../../assets/vendor/gunzip.js';
 
 export async function modelBytes(url, signal, progress) {
   const entry = url.startsWith(ASSETS) && catalog[url.slice(ASSETS.length)];
   if (entry) url = ASSETS + entry[0];
+  // The Dev proxy can drop Accept-Encoding. Request the smaller model
+  // explicitly. The server can always send the original file instead.
+  else if (globalThis.document?.getElementById('dev-version') &&
+           (url.endsWith('/world/world.bin') || BASES.some(name => url === ASSETS + name))) {
+    try { return await readModel(url + '?model=gzip', signal, progress); }
+    catch (err) { if (signal?.aborted) throw err; }
+  }
+  return readModel(url, signal, progress, entry);
+}
+
+async function readModel(url, signal, progress, entry) {
   progress?.();
-  const response = await fetch(url, { signal });
+  let response = await fetch(url, { signal });
   if (!response.ok) throw Error('HTTP ' + response.status);
+  if (url.endsWith('?model=gzip') && response.headers.get('content-type') === 'application/gzip') {
+    // Stream the explicit gzip file when supported. Older browsers reuse
+    // the decoder already loaded by unpack.js without a second transfer.
+    if (!response.body?.pipeThrough || typeof DecompressionStream === 'undefined') {
+      const bytes = await readBytes(response, progress);
+      return gunzipSync(new Uint8Array(bytes)).buffer;
+    }
+    response = new Response(response.body.pipeThrough(new DecompressionStream('gzip')));
+  }
   if (entry) {
     const bytes = new Uint8Array(entry[1]);
     if (!response.body?.getReader) return unpack(new Uint8Array(await response.arrayBuffer()), entry).buffer;
@@ -38,6 +59,10 @@ export async function modelBytes(url, signal, progress) {
     }
     return unpack(bytes.subarray(0, offset), entry).buffer;
   }
+  return readBytes(response, progress);
+}
+
+async function readBytes(response, progress) {
   if (!progress || !response.body?.getReader) return response.arrayBuffer();
   const reader = response.body.getReader(), parts = [];
   let length = 0;

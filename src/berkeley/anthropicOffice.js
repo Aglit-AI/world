@@ -88,8 +88,8 @@ function pierpointPaving(data,frame){
   }
 }
 
-export function anthropicOffice(data,frame,missionBay=false,key){
-  if(missionBay){pierpoint(data,frame,key);gatehouse(data,frame);pierpointSpans(data,frame);terraceSteps(data,frame);pierpointTower(data,frame);hearstExterior(data,frame);hearstCanopies(data,frame,key)}
+export function anthropicOffice(data,frame,missionBay=false,key,officeOnly=false){
+  if(missionBay&&!officeOnly){pierpoint(data,frame,key);gatehouse(data,frame);pierpointSpans(data,frame);terraceSteps(data,frame);pierpointTower(data,frame);hearstExterior(data,frame);hearstCanopies(data,frame,key)}
   const [cx,cz]=missionBay?frame.position(37.7693366,-122.3888862):frame.position(37.78849,-122.39674);
   const [px,pz]=missionBay?frame.position(37.7697988,-122.3889828):frame.position(37.78857,-122.39625);
   let best=Infinity,house,edge,anchor,reverse;
@@ -109,7 +109,7 @@ export function anthropicOffice(data,frame,missionBay=false,key){
       best=score;house=h;edge=i;anchor={x:a,z:c};reverse=s<0;
     });
   }
-  if(missionBay){
+  if(missionBay&&!officeOnly){
     // Preserve the existing tree clearance pass before changing the paint.
     if(house)thirdWalk(data,house,key);
     pierpointPaving(data,frame);

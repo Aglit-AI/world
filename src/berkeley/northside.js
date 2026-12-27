@@ -2,7 +2,7 @@
 // from model.json. Work in its mapped west-wall frame; floor three opens
 // onto the upper (Soda Hall) side of this sloping block.
 import * as T from 'three';
-import {box as solid,round} from '../climb/solids.js';
+import {box as solid,round,doorLeaf} from '../climb/solids.js';
 import {registerCampusArt} from './publicArt.js';
 import {miniature} from './miniatures.js';
 import {shopSigns} from './signs.js';
@@ -219,16 +219,17 @@ export function addNorthside({city,ground,offset,store,points,trees,survey}){
     leaf.position.z=side*.6;
     leaves.push(leaf);
   }
-  const gate=store&&store.add(solid(offset.x+frame.position.x,offset.z+frame.position.z,
-    .105,1.2,yaw,offset.y+lobby,offset.y+lobby+2.76,'smooth'));
-  const clear=()=>false;
+  const followLeaf=store&&leaves.map(leaf=>{
+    const move=doorLeaf(store,offset.x+frame.position.x,offset.y+lobby,offset.z+frame.position.z,yaw);
+    move(0,leaf.position.z);
+    return move;
+  });
   city.userData.cafeEntrance={x:frame.position.x,z:frame.position.z,
     normal:Math.atan2(c,-s),name:'V&A Cafe',floor:lobby,open:false,
     slide(amount){
       leaves[1].position.z=.6+amount*1.25;
       leaves[0].position.z=-leaves[1].position.z;
-      // Keep the threshold blocked until both leaves are fully retracted.
-      if(gate)gate.footprint=amount===1?clear:null;
+      if(followLeaf)for(let i=0;i<2;i++)followLeaf[i](0,leaves[i].position.z);
     }};
   // Connect the raised plinth to the plaza between the canopy posts.
   const rise=lobby-grade(34.42,door);
@@ -360,7 +361,7 @@ function miningCircle(city,ground,offset,store){
   geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
   const mesh=new T.Mesh(geo,new T.MeshPhongMaterial({vertexColors:true,shininess:57,specular:0x69828c}));
   mesh.position.set(x,y,z);mesh.name='Hearst Mining Circle';city.add(mesh);
-  rondoPool(mesh,r);
+  rondoPool(mesh,r,store,offset);
   const reach=coping+Math.hypot(rondoX-x,rondoZ-z)+.75;
   registerCampusArt(mesh,'berkeley-rondo-ii',[[rondoX,rondoZ,reach,y]]);
   if(!store)return;
@@ -373,7 +374,6 @@ function miningCircle(city,ground,offset,store){
       return Y+lip-.2*Math.max(0,Math.ceil((d-coping)/.32));
     }
   }));
-  store.add(round(offset.x+rondoX,offset.z+rondoZ,1.74,Y-.1,Y+4.45,'thing'));
 }
 
 // Bruce Beasley, Rondo II. 174 × 208 × 180 inches, H × W × D.
@@ -381,7 +381,7 @@ function miningCircle(city,ground,offset,store){
 // Six 3D circles fit to the original Alameda County returns, constrained
 // to meet at the welds and to the published bounds at a 12.5° rotation.
 // https://news.berkeley.edu/2013/07/11/an-illusion-floats-on-mining-circle-pool/
-export function rondoPool(parent,r){
+export function rondoPool(parent,r,store,offset){
   const positions=[],normals=[],indices=[];
   // Centre relative to the pool, unit normal to the ring plane, radius.
   const axis=new T.Vector3(0,0,1),rotation=new T.Quaternion();
@@ -394,7 +394,26 @@ export function rondoPool(parent,r){
     [  .509,2.846, .006, .870,-.123,.477,1.561]
   ]){
     rotation.setFromUnitVectors(axis,new T.Vector3(nx,ny,nz).normalize());
-    const loop=new T.TorusGeometry(radius,.048,12,96).applyQuaternion(rotation).translate(x,y,z);
+    const tube=.048;
+    const loop=new T.TorusGeometry(radius,tube,12,96).applyQuaternion(rotation).translate(x,y,z);
+    // The Journal uses the same torus without contacts. On the street,
+    // follow its centerline in pool coordinates, leaving the holes open.
+    // Two visual spans per chord deviate by <4 mm on the largest loop.
+    if(store){
+      const p=new T.Vector3(),q=new T.Vector3();
+      const X=offset.x+parent.position.x+x,Y=offset.y+parent.position.y+y,Z=offset.z+parent.position.z+z;
+      p.set(radius,0,0).applyQuaternion(rotation);
+      for(let i=1;i<=48;i++){
+        const t=i*Math.PI/24;
+        q.set(radius*Math.cos(t),radius*Math.sin(t),0).applyQuaternion(rotation);
+        const dx=q.x-p.x,dz=q.z-p.z;
+        store.addDetail(solid(X+(q.x+p.x)/2,Z+(q.z+p.z)/2,
+          Math.hypot(dx,dz)/2+.012,tube,-Math.atan2(dz,dx),
+          Y+Math.min(p.y,q.y)-tube,Y+Math.max(p.y,q.y)+tube,
+          'smooth',{noGrip:true,crossbar:true}));
+        p.copy(q);
+      }
+    }
     const start=positions.length/3;
     for(const i of loop.index.array)indices.push(start+i);
     positions.push(...loop.attributes.position.array);
@@ -589,10 +608,37 @@ export function euclidCourt(list,ground){
   function draw(city,box,light,offset,store){
     const signs=[],cream='#f4d6a0',green='#205548',red='#94362b',oak='#a66239',iron='#39352d';
     const part=(x,z,y,w,h,t,col,rot=0)=>box(X(x,z),y,Z(x,z),w,h,t,yaw+rot,col);
-    const sign=(name,x,z,y,w,rot,tint)=>{
+    // Euclid Avenue blade sign, painted into the existing shared sign sheet.
+    function pizzaBoard(ctx){
+      ctx.fillStyle='#ffbc51';
+      ctx.fillRect(0,0,512,64);
+      ctx.strokeStyle='#492e20';ctx.lineWidth=1.5;
+      ctx.strokeRect(7,4,498,56);
+      for(const right of [false,true]){
+        ctx.save();
+        if(right){ctx.translate(512,0);ctx.scale(-1,1)}
+        ctx.beginPath();ctx.moveTo(72,7);
+        ctx.bezierCurveTo(30,7,21,15,31,26);
+        ctx.bezierCurveTo(43,38,8,38,27,55);
+        ctx.lineTo(115,55);ctx.stroke();
+        ctx.fillStyle='#492e20';
+        for(const angle of [-.85,0,.85]){
+          ctx.beginPath();ctx.ellipse(26+8*Math.sin(angle),11,2.6,5,angle,0,Math.PI*2);ctx.fill();
+        }
+        ctx.restore();
+      }
+      ctx.fillStyle='#9c201a';
+      ctx.font='bold italic 49px Georgia,serif';
+      ctx.fillText('L',82,32);ctx.fillText('V',232,30);
+      ctx.font='bold 36px Georgia,serif';
+      ctx.fillText('A',142,32);ctx.fillText('A L ’ S',359,32,176);
+      ctx.font='bold 12px Georgia,serif';ctx.fillStyle='#482c1c';
+      ctx.fillText('P I Z Z A ,  E T C .',256,54);
+    }
+    const sign=(name,x,z,y,w,rot,tint,paint,letterHeight=.55)=>{
       const nx=Math.sin(yaw+rot),nz=Math.cos(yaw+rot);
       signs.push({name,theme:{tint},engraved:true,light:tint===green,plaque:y,
-        projection:.02,letterHeight:.55,front:{a:X(x,z),c:Z(x,z),nx,nz,l:w}});
+        projection:.02,letterHeight,paint,front:{a:X(x,z),c:Z(x,z),nx,nz,l:w}});
     };
     // Two plaster reveals and a continuous soffit. Nothing stands in the passage.
     part(length/2,0,lintel+.06,length,.12,half*2,cream);
@@ -601,9 +647,16 @@ export function euclidCourt(list,ground){
       part(length/2,side*(half-.07),lintel-2.95,length,1.5,.09,green);
     }
     for(const x of [1.6,length/2,length-1.6])part(x,0,lintel-.045,.56,.09,.34,light);
-    part(length+.1,0,lintel+.64,.22,1.34,4.85,iron);
-    sign('La Val’s Pizza',length+.22,0,lintel+.94,4.66,Math.PI/2,'#f1ac38');
-    sign('La Burrita',length+.22,0,lintel+.34,4.66,Math.PI/2,green);
+    // The two stacked signs project perpendicular to the street.
+    const blade=length+1.24;
+    for(const h of [.04,1.08])part(blade,half,lintel+h,2.79,.065,.085,iron);
+    part(blade,half,lintel+.54,2.48,.97,.13,iron);
+    part(blade,half,lintel-.29,1.72,.49,.11,green);
+    for(const side of [-1,1]){
+      const angle=side<0?Math.PI:0;
+      sign('La Val’s Pizza',blade,half+side*.07,lintel+.54,2.4,angle,'#ffbc51',pizzaBoard,.9);
+      sign('La Burrita',blade,half+side*.06,lintel-.29,1.68,angle,green,undefined,.44);
+    }
 
     // Frame each shop from its own inward-facing wall, including the return
     // facing Mike. Dark recessed glass, brass pulls and tiled kick panels.
@@ -624,7 +677,49 @@ export function euclidCourt(list,ground){
       trim(0,.25,3.04,5.62,.78,.19,iron);
       sign(name,x+s*.35,z+k*.35,y+3.04,5.45,rot,board);
     }
-    shop(-6.36,7.03,Math.PI,'La Val’s Pizza',red,'#f6b84c');
+    // Courtyard adaptation of the Euclid glazing and painted lettering.
+    // The court opening and the existing interaction point stay fixed.
+    {
+      const x=-6.36,z=7.03,y=grade(x,z),blue='#314951',trim='#526b70';
+      const front=(u,v,h,w,r,t,col)=>part(x-u,z-v,y+h,w,r,t,col);
+      front(0,.065,1.76,7.48,4.05,.2,'#cc9667');
+      front(0,.18,1.55,5.96,3.42,.11,blue);
+      for(const side of [-1,1]){
+        const u=side*1.85;
+        front(u,.25,1.42,1.94,2.08,.05,'#24383a');
+        front(u,.29,1.62,1.8,1.52,.04,'#536361');
+        front(u,.32,2.18,1.79,.095,.045,light);
+        // Warm reflected lights, counter and framed wall prints behind the mullions.
+        for(const s of [-1,1]){
+          front(u+s*.45,.33,1.59,.49,.57,.04,iron);
+          front(u+s*.45,.36,1.59,.41,.48,.025,s===side?red:cream);
+          front(u+s*.45,.38,1.65,.29,.18,.016,s===side?cream:oak);
+        }
+        front(u,.34,.92,1.93,.13,.13,oak);
+        front(u,.34,1.44,.065,2.05,.075,blue);
+        front(u,.3,.58,1.91,.28,.08,green);
+        front(side*3.04,.23,1.73,.21,3.76,.24,'#aa734d');
+      }
+      front(0,.25,1.18,1.61,2.52,.09,'#172a31');
+      front(0,.31,1.42,1.34,1.75,.06,'#364744');
+      front(0,.36,.92,1.4,.095,.08,trim);
+      front(.54,.415,1.09,.045,.48,.07,'#e2b368');
+      sign('1834',x,z-.362,y+2.04,.62,Math.PI,'#364744',undefined,.19);
+      sign('LA VAL’S PIZZA',x,z-.362,y+1.76,1.24,Math.PI,'#eec476',undefined,.22);
+      for(let i=-7;i<=7;i++)front(i*.383,.27,2.68,.338,.34,.07,'#7b8881');
+      front(0,.33,2.45,6.04,.09,.15,trim);
+      front(0,.31,2.91,6.13,.11,.21,blue);
+      front(0,.29,3.4,3.52,1.11,.18,iron);
+      sign('La Val’s Pizza',x,z-.39,y+3.4,3.41,Math.PI,'#ffbc51',pizzaBoard,1.02);
+    }
+    // The court replaces the automatic shopfront. Keep its visitor point
+    // on the open side of the same painted doorway.
+    city.userData.lavals={x:X(-6.36,6),z:Z(-6.36,6),normal:yaw+Math.PI};
+    city.userData.burrita={x:X(-10.51,3.47),z:Z(-10.51,3.47),normal:yaw+Math.PI/2};
+    city.userData.shopEntrances=[
+      {...city.userData.lavals,id:'euclid-lavals',name:'La Val’s Pizza',listing:painted.get(2195112579)},
+      {...city.userData.burrita,id:'euclid-burrita',name:'La Burrita',listing:painted.get(318886206)}
+    ];
     shop(-11.51,3.47,Math.PI/2,'La Burrita',green,green);
 
     // Leave the mapped east-west lane and Mike's approach free of furniture.
@@ -645,5 +740,7 @@ export function euclidCourt(list,ground){
     }
     shopSigns(city,signs,ground);
   }
-  return {building,walk,lintel,bridge,jamb,draw};
+  // These painted entrances replace ordinary bays on this particular model.
+  const painted=new Map([[2195112579,null],[318886206,null]]);
+  return {building,walk,lintel,bridge,jamb,draw,painted,streetBay:2195112504};
 }

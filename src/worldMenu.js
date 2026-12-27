@@ -1,5 +1,17 @@
 import {htmlText as msg} from './i18n.js';
 
+// Dialogue and storefront replies use one button, including its keyboard hint.
+export function dialogueChoice(index,text,key){
+  const button=document.createElement('button');
+  button.className='dlg-choice';
+  button.dataset.i=index;
+  const hint=document.createElement('kbd'),label=document.createElement('span');
+  hint.textContent=key||index+1;
+  label.textContent=text;
+  button.append(hint,label);
+  return button;
+}
+
 // The shared World header and action vocabulary. All icon paths and labels are static.
 const bloom = (color, petals) => '<g stroke="#396657" stroke-width="2"><path d="M24 42Q20 33 24 20m0 18Q11 39 8 29q10-1 16 9m0 1q3-11 15-10-4 10-15 10" fill="#8eb677"/></g>' +
   '<g fill="' + color + '" stroke-width="1.35">' + Array.from({length:petals}, (_, i) =>
@@ -11,11 +23,12 @@ SaveName:'<path d="m8 24 11 11 21-23" stroke-width="4"/>',
 wild_daisy:bloom('#fff', 9), dandelion:bloom('#ffda50', 12),
 purple_iris:bloom('#b2a0f5', 6), fen_lotus:bloom('#ffa8c5', 7),
 Back:'<path d="M39 24H9m13-13L9 24l13 13" stroke-width="4"/>',
+Car:'<path fill="#78c6d4" d="M5 23l7-12h23l8 12v13H5z"/><path d="M5 23h38M11 29h4m18 0h4M10 37v4m28-4v4" stroke-width="4"/>',
 Bike:'<circle cx="10" cy="32" r="8"/><circle cx="38" cy="32" r="8"/><path d="m10 32 8-15 6 15H10m14 0 9-15H18l-2-6m-4 0h9m17 21L30 8h7" stroke-width="3"/>',
 X:'<path d="m11 11 26 26m0-26L11 37" stroke-width="5"/>',
 Star:'<ellipse cx="24" cy="26" rx="21" ry="7" transform="rotate(-24 24 26)"/><path fill="currentColor" stroke="none" d="M31 0 33 8 41 10 33 12 31 20 29 12 21 10 29 8Z"/><circle cx="24" cy="26" r="5" fill="currentColor" stroke="none"/>',
 Character:'<path fill="#334962" stroke="none" d="M4 43c2-8 8-9 15-12v-4c-2 1-6 2-9 1 3-3 2-7 1-11C10 7 17 4 22 4c9 0 14 5 13 13l3 5-4 1-1 6-6 1v3l13 6 2 4Z"/><path stroke="#fff6d9" d="m15 33 8 6 7-5"/><path fill="#e9b44e" stroke="none" d="m10 7 2 7 7 2-7 2-2 7-2-7-7-2 7-2Z"/>',
-Bag:'<path d="M17 13V9a7 6 0 0 1 14 0v4" stroke-width="3"/><path d="M9 20H6q-3 1-3 6v11h41V25q0-5-6-5" fill="#eabb64"/><path d="M7 35 9 16q1-7 8-7h14q7 0 8 7l2 19q0 7-6 7H13q-6 0-6-7Z" fill="#386977"/><path d="M9 17q15 12 30 0" stroke="#fff3d3"/><rect x="14" y="28" width="20" height="10" rx="3" fill="#f0c06a"/><path d="m24 16 5 6-5 6-5-6Z" fill="#fed075"/>',
+
 Journal:'<path d="M5 10q10-4 19 2 9-6 19-2v30q-9-3-19 2-10-5-19-2Z" fill="#407c7e" stroke-width="3"/><path d="M8 6q9-2 16 4 9-6 16-4v29q-8-1-16 4-8-5-16-4Z" fill="#fff0c8"/><path d="M24 10v28M12 15l8 2m-8 4 8 2m-8 4 5 1" stroke-width="1.7"/><path d="M30 7v20l4-4 3 2V5Z" fill="#df9a3a" stroke="none"/>',
 Map:'<path d="m3 11 14-6 14 6 14-6v32l-14 6-14-6-14 6Z" fill="#f7dfaa"/><path d="M17 6v31l14 6V11Z" fill="#64a6a6"/><path stroke-dasharray="2 5" stroke-width="2.6" d="M9 33q2-14 13-9t14-6"/><path d="M37 8c-11 0-8 10 0 18 8-8 11-18 0-18Z" fill="#edaa41"/><circle cx="37" cy="15" r="2" stroke="none" fill="#fff"/>',
 Pets:'<g fill="#334962" stroke="none"><ellipse cx="8" cy="19" rx="4.8" ry="6.3" transform="rotate(-22 8 19)"/><ellipse cx="18" cy="11" rx="5" ry="7"/><ellipse cx="31" cy="11" rx="5" ry="7"/><ellipse cx="41" cy="19" rx="4.8" ry="6.3" transform="rotate(22 41 19)"/><path d="M11 29q13-21 26 0c8 10-1 17-8 13q-5-3-10 0c-9 4-16-4-8-13"/></g><path d="M24 38c-15-10-3-14 0-9 4-5 15-1 0 9Z" fill="#f7c561" stroke="none"/>',
@@ -38,7 +51,7 @@ export function brandHeader(header) {
   header.insertAdjacentHTML('afterbegin', sky);
 }
 const keys = [
-  ['Character', 'character', 'C'], ['Bag', 'inventory', 'B'], ['Journal', 'quests', 'J'],
+  ['Character', 'character', 'C'], ['Journal', 'quests', 'J'],
   ['Map', 'map', 'M'], ['Pets', 'pets', 'P'], ['Friends', 'friends'],
   ['Chat', 'chat', 'Enter'], ['Emoji', 'emoji', 'V'], ['Point', 'point', 'H'],
 ];
@@ -84,7 +97,7 @@ export function menuFrame(id, titleHtml, back, tools = '') {
 
 // Keep travel and personal actions within one tap of play.
 export function hudActions() {
-  const shortcuts = ['Map','Character','Bag','Pets','Journal'].map(label => keys.find(row => row[0] === label));
+  const shortcuts = ['Map','Character','Pets','Journal'].map(label => keys.find(row => row[0] === label));
   shortcuts.push(['Menu','pause','I']);
   return shortcuts.map(([label,action,key]) =>
     '<button class="hbtn" type="button" data-menu="' + action + '" aria-label="' + msg('menu.' + action, label) +
@@ -107,11 +120,11 @@ export function mainMenu() {
 
 export function controlsGuide() {
   const keyboard = [['W A S D', msg('controls.move','Move')], [msg('controls.mouse','Mouse'), msg('controls.look','Look around')], ['Shift', msg('controls.sprint','Sprint')], [msg('controls.space','Space'), msg('controls.jumpReel','Jump or reel in')],
-    ['F', msg('controls.interact','Interact or record')], ['Z', msg('controls.bike','Ride or dismount')], ['I', msg('controls.menu','Menu')], ['Esc', msg('controls.back','Go back')],
+    ['F', msg('controls.interact','Interact or examine')], ['Z', msg('controls.bike','Ride or dismount')], ['I', msg('controls.menu','Menu')], ['Esc', msg('controls.back','Go back')],
     ...keys.filter(k => k[2]).map(([label,action,key]) => [key, action === 'chat' ? msg('controls.focus','Focus chat') : msg('menu.' + action,label)])];
   const touch = [[msg('controls.dragLeft','Drag left'), msg('controls.move','Move')], [msg('controls.dragRight','Drag right'), msg('controls.look','Look around')], [msg('controls.tapJump','Tap Jump'), msg('controls.jump','Jump')],
-    [msg('controls.tapRecord','Tap Record'), msg('controls.record','Add a nearby animal or plant')], [msg('controls.tapReel','Tap Reel in'), msg('controls.catch','Catch a fish')],
-    [msg('controls.bag','Menu › Bag'), msg('controls.ride','Ride your bike')], [msg('controls.journal','Menu › Journal'), msg('controls.fields','Quests, animals and plants')],
+    [msg('controls.tapRecord','Tap Examine'), msg('controls.record','Learn about a nearby animal or plant')], [msg('controls.tapReel','Tap Reel in'), msg('controls.catch','Catch a fish')],
+    [msg('controls.pets','Menu › Pets'), msg('controls.ride','Choose a vehicle')], [msg('controls.journal','Menu › Journal'), msg('controls.fields','Quests, animals and plants')],
     [msg('controls.menu','Menu'), msg('controls.chat','Chat, Emoji and Point')]];
   const rows = list => list.map(([key, label]) => '<div><dt>' + label + '</dt><dd>' + key + '</dd></div>').join('');
   return '<div class="scroll world-guide"><dl class="guide-keys">' + rows(keyboard) +

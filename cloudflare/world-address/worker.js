@@ -1,4 +1,5 @@
 import { forecast } from '../../server/weather.mjs';
+import { appLinks } from '../../tools/app-links.mjs';
 // world.aglit.ai is the game's public address. This Worker passes gameplay requests through to the hosted game and
 // hands the answer back, so visitors only ever see world.aglit.ai. Only public weather responses use the shared cache.
 // GAME_ORIGIN is a secret of this Worker: the one exact https origin of the game. It is not written in the repository
@@ -25,9 +26,20 @@ const forwarded = [
 
 export default {
   async fetch(request, env, ctx) {
+    const url = new URL(request.url), here = url.origin;
+    // Static assets normally answer first. Keep verification independent of the
+    // game server if the edge skips a dot directory or an extensionless file.
+    const association = appLinks.get(url.pathname.slice(1));
+    if (association !== undefined) {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD' } });
+      }
+      return new Response(request.method === 'HEAD' ? null : association, {
+        headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff' }
+      });
+    }
     const game = exact(env.GAME_ORIGIN);
     if (!game) return away();
-    const url = new URL(request.url), here = url.origin;
     // Public forecasts only. Auth, saves, WebSockets and private data
     // never enter the shared cache. The game host stays offline.
     if (url.pathname === '/weather') {

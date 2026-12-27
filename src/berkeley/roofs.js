@@ -1,3 +1,6 @@
+import {gardenShrubs,plantId} from './plantIdentity.js';
+import {planeParts} from './planes.js';
+import {crownRadius,treeHeight} from './crown.js';
 import {canopy} from './canopy.js';
 import {createStore,round,box} from '../climb/solids.js';
 import {addBench} from '../benches.js';
@@ -53,7 +56,7 @@ function wings(rings, inside) {
 
 const root='../../assets/anime/world/';
 const files=['table','bench','lantern','barrel','vase_tall','tree_round_a','tree_round_b','tree_round_c','pine_a','pine_b','pine_c','tree_twisted_a','tree_twisted_b','bush','bush_flowers','roof_6x8','gable_6','roof_dormer','chimney','roof_tower','roof_porch'];
-const paint={Bark_NormalTree:'#977358',Bark_TwistedTree:'#906249',Flowers:'#ffb7c6',MI_WoodTrim:'#744359',MI_Plaster:'#ffdfab',MI_RockTrim:'#aa8b93',MI_Brick:'#bd6452',MI_WindowGlass:'#ffca67',MI_MetalOrnaments:'#ffbc44'};
+const paint={Plane:'#ffffff',Bark_NormalTree:'#977358',Bark_TwistedTree:'#906249',Flowers:'#ffb7c6',MI_WoodTrim:'#744359',MI_Plaster:'#ffdfab',MI_RockTrim:'#aa8b93',MI_Brick:'#bd6452',MI_WindowGlass:'#ffca67',MI_MetalOrnaments:'#ffbc44'};
 // Bark radius in kit metres at gripping height, above the root flare.
 // Use a finite round wall so walking into a trunk starts the same climb as
 // a facade. The crown is still permeable above the top of the woody stem.
@@ -143,15 +146,15 @@ export async function roofBuilder(fetchAsset,inside,offset){
   // of leaf or bark mesh never removes a surface from under the player.
   // Record low plants in a separate spatial index so they never block movement.
   const trunks=[],understory=[];
-  function lowPlant(x,y,z,name){
-    if(offset)understory.push({x:offset.x+x,z:offset.z+z,base:offset.y+y,r:.2,low:true,tree:name});
+  function lowPlant(x,y,z,name,form){
+    if(offset)understory.push({x:offset.x+x,z:offset.z+z,base:offset.y+y,r:.2,low:true,tree:name,form});
   }
-  function trunk(x,y,z,radius,height,tree){
+  function trunk(x,y,z,radius,height,tree,form){
     if(!offset)return;
     trunks.push(round(offset.x+x,offset.z+z,Math.max(.2,radius),
-      -Infinity,offset.y+y+height,'wall',{tree,base:y+offset.y}));
+      -Infinity,offset.y+y+height,'wall',{tree,form,base:y+offset.y}));
   }
-  function put(name,x,y,z,yaw,w,h,d,tint,species){
+  function put(name,x,y,z,yaw,w,h,d,tint,species,override=false){
     if(name==='coffeeCounter'&&!parts.has(name))parts.set(name,[coffeePart()]);
     const pieces=parts.get(name);
     if(!pieces?.length){
@@ -160,11 +163,24 @@ export async function roofBuilder(fetchAsset,inside,offset){
       }
       return;
     }
-    if(name==='bush'||name==='bush_flowers')lowPlant(x,y,z,name==='bush'?'Shrub':'Flowering shrub');
-    if(offset&&barkRadius[name])trunk(x,y,z,barkRadius[name]*Math.sqrt(w*d),pieces.stemHeight*h,species||(name.startsWith('pine')?'Pine':'Broadleaf tree'));
+    if(name==='bush'||name==='bush_flowers')lowPlant(x,y,z,species||(name==='bush'?'Shrub':'Flowering shrub'),'shrub');
+    if(offset&&barkRadius[name])trunk(x,y,z,barkRadius[name]*Math.sqrt(w*d),pieces.stemHeight*h,species||(name.startsWith('pine')?'Pine':'Broadleaf tree'),name.startsWith('pine')?'pine':'tree');
+    // Keep the fitted trunk collider and clearance. Explicit inventory
+    // overrides own their geometry, proportions and colour.
+    if(!override&&species&&treeHeight[name]){
+      const id=plantId(species);
+      const model=id==='London plane'?'London plane':id==='Coast live oak'?'tree_twisted_b':null;
+      if(model&&model!==name){
+        if(model==='London plane'&&!parts.has(model))parts.set(model,planeParts());
+        const scale=crownRadius[name]/(crownRadius[model]??3);
+        w*=scale;d*=scale;h*=treeHeight[name]/(treeHeight[model]??7);
+        name=model;
+        if(model==='London plane')tint='#82ae58';
+      }
+    }
     obj.position.set(x,y,z);obj.rotation.y=yaw;obj.scale.set(w,h,d);obj.updateMatrix();
     if(!batches.has(name))batches.set(name,[]);
-    batches.get(name).push([obj.matrix.clone(),tint]);
+    batches.get(name).push([obj.matrix.clone(),tint,species&&gardenShrubs.get(species)?.[3]]);
   }
   function coversHome(b){
     // Small leftovers are discarded by wings(). A surviving central strip

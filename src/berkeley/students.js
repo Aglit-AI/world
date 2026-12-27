@@ -186,10 +186,10 @@ export function students(ground,origin,slacklines,root,tower,autos){
     const route=rider?rider.route:role==='walk'?(look.route||(delay<0?west:south)):role==='run'?(delay<0?glade:delay>=400?green:doe):['snare','trumpet','tuba','clarinet'].includes(role)?band:null;
     const lineRig=role==='balance'?slacklines[delay]:null;
     let impact=0,spill=null;
-    const speed=rider?3.85:look.deck&&delay?.64:role==='walk'?1.21+.09*(k%4):role==='run'?3.56+.13*(k%5):role==='disc'?1.19:route===band?1.52:lineRig?0.52:0;
+    const speed=rider?3.85:look.deck&&delay?.64:role==='walk'?(look.walkClock?1.32:1.21+.09*(k%4)):role==='run'?3.56+.13*(k%5):role==='disc'?1.19:route===band?1.52:lineRig?0.52:0;
     const pos={x,z,yaw};
     const game=games.get(role);
-    const timeline=rider?bikeClock:game?game.clock:route===band?bandClock:role==='disc'?discClock:clock();
+    const timeline=rider?bikeClock:game?game.clock:route===band?bandClock:role==='disc'?discClock:(look.walkClock??clock());
     timeline.ids.add(id);
     const track={route,speed,delay,clock:timeline};
     if(look.search){
@@ -331,7 +331,7 @@ export function students(ground,origin,slacklines,root,tower,autos){
     cast.push({id,name,title,model,x:x+origin.x,z:z+origin.z,yaw,services:[],routine,
       talk:[{when:null,dialogue:id}],barks:[line[0],...smallTalk],line});
   }
-  campusRoster(student,circuit,{south,west,glade,green});
+  campusRoster(student,circuit,{south,west,glade,green,churchClock:clock()});
   const fair=sproulFair(root,ground,origin,student,stops,searchable);
   return {
     follow,arrive,

@@ -1,5 +1,6 @@
 // Only approved regional recordings. Title and nature share a single on-demand recording.
 import { G, on } from './core.js';
+import { approvedRecording } from './musicPlaces.js';
 import { regionTracker } from './musicRegions.js';
 import { bossSongActive } from './bossong.js';
 
@@ -8,6 +9,8 @@ const DIR = new URL('../assets/music/', import.meta.url), LEVEL = 0.5, FADE = 1.
 const nature = 'regions/where-the-ferns-open';
 const repeatAt = {
   [nature]: 208.96,
+  'regions/lake-in-amber': 168.43,
+  'regions/the-rehearsal-room': 172.03,
   'regions/last-train-in-peach': 178.78,
   'regions/copper-traces': 57.97,
   'regions/a-slice-at-midnight': 57.88,
@@ -35,10 +38,33 @@ on('hunt:failed', () => { hunt = false; });
 
 const track = (name) => tracks[name] || (tracks[name] = { state: 'none', el: null, gain: null, pauseAt: 0, again: 0 });
 // Some browsers let a sound start only from a key or a click: give a song that was refused another chance at each one.
-const nudge = () => { const t = cur && tracks[cur]; if (t && t.el && t.el.paused && !document.hidden) { const p = t.el.play(); if (p && p.catch) p.catch(() => {}); } };
+const nudge = () => {
+  const t = tracks[requested];
+  if (t?.state !== 'ready' || !t.el.paused || t.starting || document.hidden ||
+      !(G.settings?.master > 0 && G.settings.music > 0)) return;
+  t.again = 0;
+  playableFile();
+};
 for (const type of ['pointerdown', 'keydown', 'touchend']) addEventListener(type, nudge, { passive: true });
 
-const locateRegion = regionTracker();
+// Resolve once per announced area, retrying only while its city shard loads.
+// A later tile, coordinate or subtitle change cannot revise the recording.
+let earthArea, earthTrack, lastEarth, playingEarth = false;
+function explorationTrack(area, now) {
+  if (!area) return lastEarth;
+  const anchor = area.score || area;
+  if (anchor !== earthArea) {
+    earthArea = anchor;
+    earthTrack = null;
+  }
+  if (!earthTrack) {
+    const locate = regionTracker();
+    const region = locate(anchor, now, anchor.district, 0, anchor.city, null, anchor.settlement);
+    if (locate.loadingCity) return lastEarth;
+    earthTrack = approvedRecording(region) ? 'regions/' + region : nature;
+  }
+  return earthTrack;
+}
 const cached = new Set(); // LRU, including pending and failed entries
 let requested = null;
 
@@ -75,15 +101,19 @@ function requestTrack(ac, out, name) {
     if (tracks[name] !== t) return;
     clearTimeout(t.timer);
     el.oncanplay = el.onerror = null;
+    // A decoder error can arrive after playback began. Free the current
+    // slot so this file is eligible for a fresh request after cooldown.
+    if (cur === name) cur = null;
     t.state = 'failed';
     t.again = now0 + RETRY;
     el.pause();
     el.removeAttribute('src');
     el.load();
   };
+  t.fail = fail;
   el.onerror = fail;
   el.oncanplay = () => {
-    if (tracks[name] !== t || requested !== name || t.state !== 'loading') return;
+    if (tracks[name] !== t || t.state !== 'loading') return;
     clearTimeout(t.timer);
     el.oncanplay = null;
     try {
@@ -114,17 +144,36 @@ function playableFile() {
       const name = requested;
       Promise.resolve(t.el.play()).then(() => {
         if (requested !== name || document.hidden) t.el.pause();
-      }, () => { t.again = now0 + 1; }).finally(() => { t.starting = false; });
+      }, error => {
+        if (error?.name === 'NotSupportedError') t.fail();
+        else t.again = now0 + 1; // transient interruption or gesture required
+      }).finally(() => { t.starting = false; });
     }
   }
   return requested && !BATTLE[requested] && !BATTLE[cur] && tracks[cur]?.state === 'ready' ? cur : null;
 }
 
-function switchTo(name, now) {
+function switchTo(name, now, earth) {
+  const crossfade = playingEarth && earth && cur && name;
+  playingEarth = earth;
   if (name === cur) return;
-  if (cur) { const o = tracks[cur]; o.gain.gain.cancelScheduledValues(now); o.gain.gain.setTargetAtTime(0, now, FADE / 3); o.pauseAt = now + FADE * 2; }
+  function fade(t, level, seconds) {
+    const gain = t.gain.gain;
+    const value = gain.value;
+    gain.cancelScheduledValues(now);
+    gain.setValueAtTime(value, now);
+    if (crossfade) gain.linearRampToValueAtTime(level, now + 4);
+    else gain.setTargetAtTime(level, now, seconds);
+  }
+  if (cur) {
+    fade(tracks[cur], 0, FADE / 3);
+    tracks[cur].pauseAt = now + (crossfade ? 4 : FADE * 2);
+  }
   cur = name;
-  if (name) { const t = tracks[name]; t.pauseAt = 0; t.gain.gain.cancelScheduledValues(now); t.gain.gain.setTargetAtTime(LEVEL, now, BATTLE[name] ? 0.3 : FADE / 3); }
+  if (name) {
+    tracks[name].pauseAt = 0;
+    fade(tracks[name], LEVEL, BATTLE[name] ? 0.3 : FADE / 3);
+  }
 }
 
 /**
@@ -141,16 +190,21 @@ export function song(ac, out, want, now) {
   const boss = bossSongActive();
   const real = G.sys.real;
   const explore = key && key !== 'title' && !boss && !BATTLE[key];
-  const point = explore && !G.sys.enteringWorld && !document.hidden ? real?.surveyPoint?.() : null;
-  const region = locateRegion(point, now, point && real.musicDistrict?.(), real?.musicTravel);
+  // Only the live space scene owns the music. Leave Earth's tracker parked until return.
+  const space = !!G.sys.space;
+  if (!real && !G.sys.enteringWorld && !space) earthArea = earthTrack = lastEarth = null;
   if (document.hidden && key) { hush(true); return !!cur || boss; }
   const enabled = key && !boss;
   if (BATTLE[key]) battleUntil = now + 3.5;
   const battle = BATTLE[key] ? key : explore && BATTLE[cur] && now < battleUntil ? cur : null;
-  const target = battle || (explore && (real || G.sys.enteringWorld) && region ? 'regions/' + region : nature);
-  requestTrack(ac, out, enabled ? target : null);
+  const earth = explore && !space && !battle && real && !G.sys.enteringWorld;
+  const target = battle || (explore && space ? 'regions/signal-bloom' :
+    earth ? explorationTrack(real.musicArea(), now) :
+    explore && G.sys.enteringWorld ? cur : nature);
+  requestTrack(ac, out, enabled ? (target || cur) : null);
   const ready = enabled ? playableFile() : null;
-  switchTo(ready, now);
+  if (earth && ready && ready === target) lastEarth = ready;
+  switchTo(ready, now, ready && ready === target ? !!earth : playingEarth && !!ready);
   if (!key) hush(true);
   // Only rewind the current recording. A shared destination keeps the same playhead.
   if (BATTLE[cur]) {
@@ -164,7 +218,6 @@ export function song(ac, out, want, now) {
       try { el.currentTime = 0; } catch { /* Native looping still handles the end. */ }
     }
   }
-  if (cur && !document.hidden) nudge();
   for (const n in tracks) { const t = tracks[n]; if (n !== cur && t.pauseAt && now > t.pauseAt) { t.pauseAt = 0; t.el.pause(); } }   // goes on from the same bar next time
   return !!cur || boss;
 }
@@ -172,7 +225,7 @@ export function song(ac, out, want, now) {
 export function hush(hidden) {
   if (hidden && tracks[requested]?.state === 'loading') releaseTrack(requested);
   for (const n in tracks) { const t = tracks[n]; if (t.state !== 'ready') continue; if (hidden || n !== cur) t.el.pause(); }
-  if (!hidden && cur) { const p = tracks[cur].el.play(); if (p && p.catch) p.catch(() => {}); }
+  if (!hidden && cur) nudge();
 }
 export const songState = () => {
   const all = {};

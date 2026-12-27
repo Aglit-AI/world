@@ -1,0 +1,49 @@
+/* Shared .map.atlas layout, including responsive columns, lists and trip cards. */
+.space-flight [hidden]{display:none!important}
+
+/* Leave the docked chat its 46vw plus a gutter. Let long routes and
+   bearings wrap inside the existing location chip on narrow screens. */
+@media (max-width:720px){
+  html.tc-on #ui-root .hud-tl .sky-chip:has(.sky-bearing){
+    grid-template-columns:auto minmax(0,1fr) auto;
+    max-width:min(330px,calc(54vw - 36px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+    padding:4px 6px;gap:3px 4px;
+  }
+  html.tc-on #ui-root .sky-chip:has(.sky-bearing) :is(.sky-time,.sky-wx,.sky-bearing){
+    white-space:normal;overflow-wrap:anywhere;text-wrap:balance;font-size:13px;text-align:center;
+  }
+  html.tc-on #ui-root .sky-chip:has(.sky-bearing) .sky-wx{max-width:16vw;padding-left:4px}
+  html.tc-on #ui-root .sky-chip:has(.sky-bearing) .sky-time{hyphens:auto}
+}
+
+/* A short observation uses the shared World frame, controls and fonts. */
+#ui-root .mp-spaceStudy{width:min(92vw,27em);height:auto;max-height:84dvh}
+#ui-root .mp-spaceStudy .menu-body{display:block;min-height:0;padding:0;overflow:auto}
+#ui-root .space-notes{padding:1.15em 1.35em 1.3em;color:var(--world-ink,#29324a)}
+#ui-root .space-notes small{color:#7c5226;font-weight:700;letter-spacing:.025em}
+#ui-root .space-notes h3{font:700 1.55em var(--f-display);margin:.3em 0}
+#ui-root .space-notes p{margin:.45em 0 .75em;line-height:1.36;font-size:1.08em}
+#ui-root .space-notes a{display:inline-flex;align-items:center;min-height:44px;color:#305573;text-decoration:underline}
+#ui-root .space-notes div{display:flex;flex-wrap:wrap;gap:.7em .45em;padding-top:.85em;border-top:1px solid #99733455}
+#ui-root .space-notes .btn{min-height:44px;padding:.38em .69em;flex:1 1 43%}
+
+.space-flight .map-view.star-chart{background:radial-gradient(ellipse at center,#234564,#09162f)}
+.space-flight .chart-sky{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+.space-flight .orbit-actions{position:absolute;top:10px;right:10px;display:grid;gap:5px;max-width:calc(100% - 80px)}
+.space-flight .route-actions{display:flex;gap:6px;align-items:center;min-width:0}
+.space-flight .route-actions .btn{flex:1;width:auto;min-width:0!important;padding-inline:8px!important}
+.space-flight .speed{font:600 16px var(--f-body);min-width:0;max-width:104px;height:44px;border-radius:12px;background:var(--world-surface);border:1px solid var(--world-line);color:inherit}
+.space-flight .atlas-place{position:relative;padding-left:40px}
+.space-flight .save-place{position:absolute;left:-6px;top:0;width:44px;height:44px;border:0;cursor:pointer;background:none;color:#956116;font-size:25px}
+.space-flight .atlas-sources{overflow-wrap:anywhere}
+.space-flight .atlas-option{overflow-wrap:anywhere}
+@container atlas (max-width:610px){
+  .space-flight .atlas-trip:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);gap:5px;padding:8px}
+  .space-flight .atlas-trip .atlas-place{padding-right:40px;min-height:42px}
+  .space-flight .atlas-cancel{position:absolute;right:0;top:0}
+  .space-flight .route-actions{grid-column:1/-1}
+}
+
+.space-flight .place-row{display:flex;border-bottom:1px solid #a3906c55}
+.space-flight .place-row .atlas-option{flex:1;min-width:0;border:0}
+.space-flight .place-row .save-place{position:static;flex:none;align-self:center}

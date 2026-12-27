@@ -1,8 +1,11 @@
 import {buildingStory} from './guide.js';
+import {prepareTower,towerStory} from './monumentTalk.js';
 // Every query describes the simulated location, never the device's location.
 // Keep observations aggregated and never copy observation photos or audio.
 import {G} from '../core.js';
 import {fauna} from './fauna.js';
+import {conditions} from '../wildlife/activity.js';
+import {population} from './population.js';
 import {sfxOut} from '../audio.js';
 const buffers=new Map();
 const floraPatterns={
@@ -37,9 +40,12 @@ async function call(kind){
   }catch{buffers.delete(kind)}
 }
 export function neighborhood(frame,roads,ground,origin,blocked,preview=false,buildings=[],root){
+  let towerReady=false;
   let next=0,queryAt=0,callAt=0,last='',source=null;
   const facts=[],animals=new Map(),wildlife=preview?null:fauna(roads,ground,origin,blocked,root);
-  let animal,request,failed=false;
+  const residents=preview?null:population(frame,roads,ground,origin,blocked,root);
+  const noLiveAnimals=new Map();
+  let animal,request,covered,lookupMonth,failed=false;
   async function read(url,signal){
     const r=await fetch(url,{signal,credentials:'omit',referrerPolicy:'no-referrer'});
     if(!r.ok)throw Error();
@@ -54,7 +60,12 @@ export function neighborhood(frame,roads,ground,origin,blocked,preview=false,bui
     return ((lat-37.8721)/.0043)**2+((lon+122.259)/.0063)**2<1 ||
       ((lat-37.4339)/.0069)**2+((lon+122.169)/.0087)**2<1;
   }
-  function load(lat,lon,now){
+  function load(lat,lon,now,hasSurvey){
+    const month=Math.floor(G.sys.real?.climate?.monthPosition??new Date().getUTCMonth())+1;
+    if(covered!==hasSurvey||!hasSurvey&&month!==lookupMonth){
+      lookupMonth=month;
+      covered=hasSurvey;last='';queryAt=0;failed=false;request?.abort();
+    }
     const key=lat.toFixed(2)+','+lon.toFixed(2);
     if(failed&&now>=queryAt){last='';failed=false}
     if(key===last)return;
@@ -69,6 +80,8 @@ export function neighborhood(frame,roads,ground,origin,blocked,preview=false,bui
     // https://trees.stanford.edu/ENCYC/QUEagr.htm
     // https://creeks.berkeley.edu/coast-live-oak
     const seed=campus(lat,lon)?['coastOak']:[];
+    const local=[];
+    residents?.localReports([]);
     const {signal}=request;facts.length=0;animals.clear();roads.planting(new Set(seed));
     const wiki=new URL('https://en.wikipedia.org/w/api.php');
     wiki.search=new URLSearchParams({origin:'*',action:'query',generator:'geosearch',ggscoord:key.replace(',','|'),ggsradius:2200,ggslimit:8,prop:'extracts|coordinates',exintro:1,explaintext:1,exsentences:1,exlimit:8,format:'json',formatversion:2});
@@ -82,17 +95,24 @@ export function neighborhood(frame,roads,ground,origin,blocked,preview=false,bui
     const [a,b]=key.split(',');
     for(const [i,group] of ['Aves','Insecta','Mammalia','Plantae'].entries()){
       if(preview&&group!=='Aves'&&group!=='Plantae')continue;
+      // The release supplies local animal lists. Only use the native monthly
+      // lookup outside land coverage. Cultivated plants are independent.
+      if(hasSurvey&&group!=='Plantae')continue;
       setTimeout(async()=>{
         if(signal.aborted)return;
         const url=new URL('https://api.inaturalist.org/v1/observations/species_counts');
-        url.search=new URLSearchParams({lat:a,lng:b,radius:6,quality_grade:'research',iconic_taxa:group,month:new Date().getUTCMonth()+1,per_page:group==='Plantae'?100:40,wild:true});
+        url.search=new URLSearchParams({lat:a,lng:b,radius:6,quality_grade:'research',iconic_taxa:group,month,per_page:group==='Plantae'?100:40,wild:true});
         // Include cultivated and evergreen plants even outside their flowering season.
         if(group==='Plantae'){url.searchParams.delete('month');url.searchParams.delete('wild');url.searchParams.set('quality_grade','research,needs_id')}
         else url.searchParams.set('native','true');
+        if(!preview&&!hasSurvey&&group==='Plantae'){
+          url.searchParams.set('quality_grade','research');
+          url.searchParams.set('wild','true');url.searchParams.set('native','true');
+        }
         try{
           const data=await read(url,signal);
           if(signal.aborted)return;
-          const species=data.results.map(r=>r.taxon).filter(t=>t.rank==='species'&&t.preferred_common_name&&!t.extinct);
+          const species=data.results.map(r=>r.taxon).filter(t=>t.rank==='species'&&t.name&&!t.extinct);
           let subset=species;
           if(group==='Plantae'){
             const flora=new Set(seed);
@@ -104,23 +124,40 @@ export function neighborhood(frame,roads,ground,origin,blocked,preview=false,bui
             roads.planting(flora);
           }
           if(subset.length)animals.set(group,subset);
+          if(!preview&&!hasSurvey&&residents){
+            import('../wildlife/nearby.js').then(({resolveNearby})=>resolveNearby(group,data.results,a,b,signal)).then(candidate=>{
+              if(!candidate||signal.aborted)return;
+              local.push(candidate);residents.localReports(local.slice());
+            }).catch(()=>{});
+          }
         }catch{if(!signal.aborted){failed=true;queryAt=performance.now()+180000}}
       },i*1300);
     }
   }
   function follow(x,z){
     const now=performance.now();
-    animal=wildlife?.animate?.(x,z,G.time.playSec);
+    const familiar=wildlife?.animate(x,z,G.time.playSec);
+    const nearby=residents?.animate(x,z,G.time.playSec);
+    animal=nearby&&(!familiar||(x-nearby.labelX)**2+(z-nearby.labelZ)**2<
+      (x-familiar.labelX)**2+(z-familiar.labelZ)**2)?nearby:familiar;
     if(now<next||!preview&&G.mode!=='play')return;
     next=now+1100;
     const [lat,lon]=frame.coords(x,z);
-    load(lat,lon,now);
+    const onCampus=campus(lat,lon);
+    const survey=residents?.update(x,z,lat,lon,onCampus,now);
+    const live=survey===null||residents?.fallback;
+    load(lat,lon,now,!preview&&!live);
     if(preview)return;
-    wildlife.update(x,z,animals,campus(lat,lon));
+    if(!towerReady&&frame.home&&x*x+z*z<125*125){
+      towerReady=true;
+      prepareTower();
+    }
+    const sky=conditions(G.sys.real,G.time.hours);
+    wildlife.update(x,z,live?animals:noLiveAnimals,onCampus,frame.home,sky);
     if(now>callAt&&G.env.weather!=='storm'){
-      const daytime=G.time.hours>=5.5&&G.time.hours<19;
-      if(daytime&&animals.has('Aves'))call('bird');
-      else if(!daytime&&animals.get('Insecta')?.some(t=>/cricket|katydid/i.test(t.preferred_common_name)))call('cricket');
+      const daytime=sky.altitude>-4;
+      if(daytime&&(onCampus||wildlife.birds||residents.birds))call('bird');
+      else if(!daytime&&sky.rain<.6&&animals.get('Insecta')?.some(t=>/cricket|katydid/i.test(t.preferred_common_name)))call('cricket');
       callAt=now+26000+Math.random()*38000;
     }
   }
@@ -129,9 +166,22 @@ export function neighborhood(frame,roads,ground,origin,blocked,preview=false,bui
     // Lucas has a sitting routine but his own Creator dialogue.
     if(npc.def?.lucasSeat)return;
     if(!npc.def?.localGuide&&!npc.def?.routine)return;
+    // An art visitor is here for the work, even beside another landmark.
+    const voice=npc.def?.routine?.voice;
+    if(npc.def?.routine?.artVisitor&&voice){
+      const story=voice.speak(npc);
+      if(story.url)source=story;
+      return story.text;
+    }
     const story=buildingStory(frame,origin,buildings,facts,npc);
+    if(frame.home&&(story?.title==='The Campanile (Sather Tower)'||
+        npc.id==='cal_rafi_deck'||npc.id==='cal_mina_deck'||
+        (npc.x-origin.x)**2+(npc.z-origin.z)**2<13**2)){
+      source=towerStory(npc);
+      return source.text;
+    }
     if(story?.url)source=story;
     return story?.text;
   }
-  return {follow,fact,get animal(){return animal},get birds(){return animals.get('Aves')},get source(){return source},reset(){wildlife?.reset();request?.abort();facts.length=0;animals.clear();roads.planting(new Set());last='';next=0;failed=false;queryAt=0}};
+  return {follow,fact,nearPlants:visit=>residents?.nearPlants(visit),get animal(){return animal},get birds(){return animals.get('Aves')},get source(){return source},reset(){residents?.reset();wildlife?.reset();animal=null;request?.abort();facts.length=0;animals.clear();roads.planting(new Set());last='';next=0;failed=false;queryAt=0}};
 }
