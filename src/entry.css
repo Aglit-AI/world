@@ -59,9 +59,11 @@ dialog.play-confirm {
 .L-title .title-welcome:has(.title-mode) {display:flex;gap:8px;align-items:center;justify-content:space-between;text-align:left}
 .visibility-picker header button {position:relative;display:grid;place-items:center;min-width:44px}
 .visibility-picker .play-copy {display:grid;gap:6px;padding:12px}
-.visibility-picker .play-copy .btn {display:block;width:100%;height:auto;padding:10px 14px;text-align:left;white-space:normal;background:transparent;color:#233750;border:1px solid #dcd6c7;border-radius:12px;font:500 14px/1.4 Manrope,system-ui,sans-serif;cursor:pointer}
+.visibility-picker .play-copy .btn {display:block;width:100%;height:auto;padding:10px 14px!important;text-align:left;white-space:normal;background:transparent!important;color:#233750;border:1px solid #dcd6c7;border-radius:12px;box-shadow:none;font:500 14px/1.4 Manrope,system-ui,sans-serif!important;cursor:pointer}
 .visibility-picker .btn strong {display:block;font-size:16px}
-.visibility-picker .btn:is([aria-pressed=true],:hover) {background:#ffebbc;border-color:#d9a745}
+.visibility-picker .play-copy .btn:hover {background:#f6f1e4!important}
+.visibility-picker .play-copy .btn[aria-pressed=true] {background:#ffebbc!important;border-color:#d9a745}
+.visibility-picker .btn[aria-pressed=true] strong:after {content:"✓";float:right;color:#176859}
 @media(max-width:480px) {
   .L-title .tp-name label {position:absolute;clip-path:inset(50%)}
   .L-title .tp-name {padding-inline:7px}
