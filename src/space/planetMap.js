@@ -1,0 +1,246 @@
+import * as T from 'three';
+import {asset,orient} from './models.js';
+import {t} from '../i18n.js';
+
+const rad=Math.PI/180;
+const clamp=T.MathUtils.clamp;
+// IAU Gazetteer of Planetary Nomenclature, https://planetarynames.wr.usgs.gov/
+// Coordinates in degrees north/east (Mercury's Gazetteer west values negated).
+// Lunar modules: https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_sites.html
+// The gas and ice giants use overflight locations, not fixed storm longitudes.
+export function landmarks(id){
+  const north=t('space.northPole','North Pole'),south=t('space.southPole','South Pole');
+  const equator=t('space.equator','Equator');
+  const rows={
+    Moon:[['Tycho',-43.30,-11.22],['Apollo 11',.67416,23.47314],['Copernicus',9.62,-20.08],
+      ['Mare Imbrium',34.72,-14.91],['Mare Tranquillitatis',8.35,30.83],
+      ['Apollo 12',-3.0128,-23.4219],['Apollo 14',-3.64589,-17.47194],
+      ['Apollo 15',26.13239,3.63330],['Apollo 16',-8.9734,15.5011],['Apollo 17',20.1911,30.7723],
+      ['Tsiolkovskiy',-20.38,128.97],['Von Kármán',-44.45,176.25],['Mare Moscoviense',27.28,148.12]],
+    Mars:[['Olympus Mons',18.40,226],['Gale',-5.44,137.70],['Jezero',18.41,77.69],['Valles Marineris',-13.74,301.41],
+      ['Hellas Planitia',-42.66,70],['Tharsis Montes',1.19,247.5],['Elysium Mons',24.74,146.9]],
+    Venus:[['Maxwell Montes',65.20,3.3],['Maat Mons',.5,194.6],['Aphrodite Terra',-5.8,104.8],['Ishtar Terra',70.4,27.5],['Artemis Chasma',-41.2,138.5]],
+    Mercury:[['Caloris Planitia',31.65,162.31],['Rembrandt',-32.89,88.2],['Hokusai',57.84,16.65]],
+    Jupiter:[[t('space.northCyclones','Northern polar cyclones'),90,0],[t('space.southCyclones','Southern polar cyclones'),-90,0],[equator,0,0]],
+    Saturn:[[t('space.hexagon','North polar hexagon'),90,0],[t('space.vortex','South polar vortex'),-90,0],[equator,0,0]],
+    Uranus:[[t('space.polarCap','North polar cap'),90,0],[south,-90,0],[equator,0,0]],
+    Neptune:[[south,-90,0],[north,90,0],[equator,0,0]]
+  }[id];
+  if(!rows)return [];
+  if(['Moon','Mars','Venus','Mercury'].includes(id))rows.push([north,90,0],[south,-90,0]);
+  return rows.map(([name,lat,lon])=>({id:lat+','+lon,name,lat,lon}));
+}
+
+// Place labels without moving their geographic anchors. Prefer the closest
+// clear slot, then try both sides and above/below instead of dropping a name.
+export function mapCaption(m,width,w,h,marks,boxes,gap,vertical=false){
+  if(width>w-10)return false;
+  const x=clamp(m.x,5,w-5),y=clamp(m.y,12,h-12);
+  function tryAt(start,line){
+    const left=clamp(start,5,w-width-5),right=left+width;
+    if(line<12||line>h-12)return false;
+    if(Math.abs(y-line)<19&&left<x+gap-1&&right>x-gap+1)return false;
+    if(boxes.some(b=>line+11>b.top&&line-11<b.bottom&&left-4<b.right&&right+4>b.left))return false;
+    if(marks.some(q=>q!==m&&Math.abs(q.y-line)<16&&q.x>left-10&&q.x<right+10))return false;
+    Object.assign(m,{left,right,line});
+    boxes.push({left,right,top:line-10,bottom:line+10});
+    return true;
+  }
+  for(let row=0;row<=6;row++){
+    const dy=row*23;
+    if(vertical&&row===1&&(tryAt(x-width/2,y-dy)||tryAt(x-width/2,y+dy)))return true;
+    for(const sign of row?[-1,1]:[1]){
+      const line=y+dy*sign;
+      if(tryAt(x+gap,line)||tryAt(x-gap-width,line)||row&&tryAt(x-width/2,line))return true;
+      // A marker beside a control can have no usable vertical slot.
+      // Shift the caption past the control and keep a line to the marker.
+      if(row<=2)for(const shift of [32,68]){
+        if(tryAt(x+gap+shift,line)||tryAt(x-gap-width-shift,line))return true;
+      }
+    }
+  }
+  return false;
+}
+
+// A small north-up orthographic map, reusing the orbit elevation tiles.
+// Draw only the visible rectangle, with lower resolution during a drag.
+export function planetMap(body,signal,invalidate,grid){
+  const sites=landmarks(body.id),axis=new T.Object3D(),image=document.createElement('canvas');
+  const paint=image.getContext('2d'),measured=['Moon','Mars'].includes(body.id);
+  const bands={Venus:12,Saturn:66,Jupiter:54,Neptune:24,Uranus:16}[body.id];
+  const base={Venus:[249,192,112],Jupiter:[243,189,153],Saturn:[244,211,147],
+    Uranus:[153,216,220],Neptune:[79,124,212],Mercury:[179,165,148],
+    Moon:[179,175,188],Mars:[224,128,88]}[body.id];
+  let cache='',here;
+  const lunar=body.id==='Moon';
+  let lunarDraw,view;
+  if(lunar)import('./lunarMap.js').then(({lunarMap})=>{
+    if(signal.aborted)return;
+    lunarDraw=lunarMap(signal,invalidate);
+    invalidate();
+  }).catch(e=>{if(!signal.aborted)console.warn('[space] lunar map',e);});
+  if(measured&&!grid)fetch(asset(body.id+'-relief.bin'),{signal}).then(response=>{
+    if(!response.ok)throw Error('Relief '+response.status);
+    return response.arrayBuffer();
+  }).then(data=>{
+    if(signal.aborted||data.byteLength!==720*360*2)return;
+    grid=new Int16Array(data);cache='';invalidate();
+  }).catch(e=>{if(!signal.aborted)console.warn('[space] map relief',e);});
+  function track(center,observer,aim,date){
+    orient(axis,body.id,date);
+    const inverse=axis.quaternion.clone().invert();
+    const point=observer.clone().sub(center).applyQuaternion(inverse);
+    const d=point.length();
+    here=null;
+    if(d>0&&d<10*body.radius){
+      point.normalize();
+      const lat=Math.asin(clamp(point.y,-1,1)),lon=Math.atan2(-point.z,point.x);
+      const look=aim.clone().applyQuaternion(inverse);
+      look.addScaledVector(point,-look.dot(point));
+      here={lat,lon,look:look.normalize(),range:d/body.radius};
+    }
+    return point;
+  }
+  function locate(center,observer,aim,date){
+    const point=track(center,observer,aim,date);
+    return sites.map(site=>{
+      const a=site.lat*rad,b=site.lon*rad,c=Math.cos(a);
+      const p=new T.Vector3(c*Math.cos(b),Math.sin(a),-c*Math.sin(b));
+      return {body:site,km:here?body.radius*Math.acos(clamp(point.dot(p),-1,1)):point.distanceTo(p.multiplyScalar(body.radius))};
+    });
+  }
+  function center(){
+    return {yaw:here?.lon??(measured&&body.id==='Moon'?0:sites[0].lon*rad),pitch:here?.lat??(bands?0:.08)};
+  }
+  function globe(ctx,w,h,lon,lat,zoom,drag,small=false){
+    const r=Math.min(w,h)*.42*zoom,X=w/2,Y=h/2;
+    const sl=Math.sin(lat),cl=Math.cos(lat);
+    const max=small?96:drag?185:425,ratio=Math.min(1,max/Math.max(w,h));
+    const width=Math.ceil(w*ratio),height=Math.ceil(h*ratio),key=[width,height,lon,lat,zoom].join();
+    if(cache!==key){
+      cache=key;image.width=width;image.height=height;
+      const pixels=paint.createImageData(width,height),rgb=pixels.data;
+      for(let j=0;j<height;j++){
+        const y=(Y-(j+.5)*h/height)/r;
+        for(let i=0;i<width;i++){
+          const x=((i+.5)*w/width-X)/r,z2=1-x*x-y*y;
+          if(z2<=0)continue;
+          const z=Math.sqrt(z2),s=cl*y+sl*z;
+          let light=.67+.33*z+.13*(y-x);
+          if(grid){
+            const a=Math.asin(clamp(s,-1,1)),b=lon+Math.atan2(x,cl*z-sl*y);
+            const col=(Math.floor(b*360/Math.PI)%720+720)%720;
+            const row=clamp(Math.floor(180-a*360/Math.PI),0,359),k=row*720+col;
+            const slope=grid[row*720+(col+719)%720]+grid[Math.max(0,row-1)*720+col]-2*grid[k];
+            light*=clamp(.94+grid[k]/15900+slope/4400,.42,1.45);
+          }else if(bands)light*=.97+.10*Math.sin(s*bands)+.045*Math.cos(s*3*bands);
+          const k=(i+j*width)*4;
+          rgb[k]=base[0]*light;rgb[k+1]=base[1]*light;rgb[k+2]=base[2]*light;rgb[k+3]=255;
+        }
+      }
+      paint.putImageData(pixels,0,0);
+    }
+    ctx.drawImage(image,0,0,w,h);
+    const project=(a,b)=>{
+      const c=Math.cos(a),s=Math.sin(a),front=c*Math.cos(b-lon);
+      return {x:X+r*c*Math.sin(b-lon),y:Y-r*(cl*s-sl*front),depth:sl*s+cl*front};
+    };
+    ctx.save();ctx.lineWidth=1;ctx.strokeStyle='#fff5de3d';
+    for(let i=0;i<17;i++){
+      ctx.beginPath();let active=false;
+      for(let j=0;j<=120;j+=small?6:1){
+        const q=i<12?project((j*1.5-90)*rad,i*30*rad):project((i-14)*30*rad,j*3*rad);
+        if(q.depth>=0){if(active)ctx.lineTo(q.x,q.y);else ctx.moveTo(q.x,q.y);}
+        active=q.depth>=0;
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+    return project;
+  }
+
+  // North-up equirectangular projection, continuous across ±180 degrees.
+  // At the minimum chart zoom the entire Moon fits in the available area.
+  const pixelsPerRadian=(w,h,zoom)=>Math.min(w,2*h)*zoom/(.65*2*Math.PI);
+  const wrap=x=>x-2*Math.PI*Math.floor((x+Math.PI)/(2*Math.PI));
+  function lunarSurface(ctx,w,h,lon,lat,zoom,drag){
+    const r=pixelsPerRadian(w,h,zoom),world=2*Math.PI*r;
+    const limit=Math.max(0,Math.PI/2-Math.max(0,h/2-12)/r);
+    lat=clamp(lat,-limit,limit);
+    lon=wrap(lon);
+    const X=w/2,Y=h/2,top=Y+(lat-Math.PI/2)*r;
+    view={X,Y,r,lon,lat};
+    lunarDraw?.(ctx,grid,w,h,X-lon*r,top,world,drag);
+    return (a,b)=>({x:X+r*wrap(b-lon),y:Y+r*(lat-a),depth:1});
+  }
+  function heading(lon,lat){
+    const v=here.look,cl=Math.cos(lat),sl=Math.sin(lat);
+    const dx=-Math.sin(lon)*v.x-Math.cos(lon)*v.z;
+    const dy=cl*v.y-sl*(Math.cos(lon)*v.x-Math.sin(lon)*v.z);
+    return Math.atan2(lunar?dx/Math.max(.001,cl):dx,dy);
+  }
+  // Keep the player centered in body coordinates, increasing the scale
+  // continuously on descent. Reuse the full map's overview without tiles.
+  function mini(ctx,S){
+    if(!here||lunar&&(!grid||!lunarDraw))return;
+    const {lon,lat,range}=here;
+    const world=S*(2.5+10/(1+5*Math.max(0,range-1))),r=world/(2*Math.PI);
+    const X=S/2,Y=S/2;
+    ctx.save();ctx.translate(-X,-Y);
+    let project;
+    if(lunar)lunarDraw(ctx,grid,S,S,X-lon*r,Y+(lat-Math.PI/2)*r,world,true,true);
+    else{
+      // Limit the offscreen relief to 96² and reuse the raster while the
+      // player moves less than a pixel. The cursor still follows every turn.
+      const zoom=1.25+5/Math.max(1,1+5*(range-1));
+      const k=S*zoom,round=x=>Math.round(x*k)/k;
+      project=globe(ctx,S,S,round(lon),round(lat),Math.round(zoom*64)/64,true,true);
+    }
+    ctx.fillStyle='#6be3d9';ctx.strokeStyle='#183248';ctx.lineWidth=1;
+    for(const site of sites){
+      const {x,y,depth}=project?project(site.lat*rad,site.lon*rad):
+        {x:X+wrap(site.lon*rad-lon)*r,y:Y+(lat-site.lat*rad)*r,depth:1};
+      if(depth<0||x<0||y<0||x>S||y>S)continue;
+      ctx.beginPath();ctx.arc(x,y,2.2,0,7);ctx.fill();ctx.stroke();
+    }
+    ctx.restore();
+    return heading(lon,lat);
+  }
+  function pick(x,y){
+    if(!view)return null;
+    const {X,Y,r,lon,lat}=view,a=lat+(Y-y)/r,b=(x-X)/r;
+    if(Math.abs(a)>Math.PI/2||Math.abs(b)>Math.PI)return null;
+    return {lat:a/rad,lon:wrap(lon+b)/rad};
+  }
+  function draw(ctx,w,h,lon,lat,zoom,drag,font,arrow,bounds,priority){
+    const project=(lunar?lunarSurface:globe)(ctx,w,h,lon,lat,zoom,drag);
+    ctx.save();
+    const marks=sites.map(site=>({...project(site.lat*rad,site.lon*rad),body:site}))
+      .filter(q=>q.depth>=-1e-8&&q.x>=0&&q.x<=w&&q.y>=0&&q.y<=h);
+    if(priority)marks.sort((a,b)=>Number(b.body===priority)-Number(a.body===priority));
+    const you=here&&project(here.lat,here.lon);
+    if(you&&you.depth>=0)bounds.push({left:you.x-18,right:you.x+18,top:you.y-17,bottom:you.y+17});
+    ctx.font=font;ctx.textBaseline='middle';ctx.lineJoin='round';
+    const visible=marks.filter(m=>mapCaption(m,ctx.measureText(m.body.name).width,w,h,marks,bounds,15));
+    for(const m of visible){
+      const {x,y,body:site}=m;
+      ctx.beginPath();ctx.arc(x,y,5.5,0,7);ctx.fillStyle='#6be3d9';ctx.fill();
+      ctx.strokeStyle='#183248';ctx.lineWidth=2;ctx.stroke();
+      const {left,right,line}=m;
+      ctx.strokeStyle='#fff4d6b0';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x,y);
+      ctx.lineTo(clamp(x,left-2,right+2),line);ctx.stroke();
+      ctx.lineWidth=4;ctx.strokeStyle='#11263e';ctx.strokeText(site.name,left,line);
+      ctx.fillStyle='#fff8e5';ctx.fillText(site.name,left,line);
+    }
+    if(you&&you.depth>=0){
+      if(lunar){lon=here.lon;lat=here.lat;}
+      arrow(ctx,you.x,you.y,heading(lon,lat));
+    }
+    ctx.restore();
+    return visible;
+  }
+  const map={body,sites,locate,center,draw,track,mini,
+    ready:()=>!!here&&(!lunar||!!(grid&&lunarDraw))};
+  if(lunar)Object.assign(map,{pixelsPerRadian,pick,release:()=>lunarDraw?.release()});
+  return map;
+}
