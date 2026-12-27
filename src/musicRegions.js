@@ -154,7 +154,37 @@ const cityAliases = new Map(Object.entries({
   'münchen':'munich','roma':'rome','milano':'milan','wien':'vienna','praha':'prague',
   'lisboa':'lisbon','montréal':'montreal','ciudad de méxico':'mexico city',
   'new york city':'new york','kraków':'krakow','zürich':'zurich','warszawa':'warsaw',
+  'nyc':'new york','sf':'san francisco','san josé':'san jose','bangalore':'bengaluru',
+  'bogota':'bogotá','medellin':'medellín','sao paulo':'são paulo','new delhi':'delhi',
+  '北京':'beijing','上海':'shanghai','杭州':'hangzhou','深圳':'shenzhen','大阪':'osaka',
+  '京都':'kyoto','서울특별시':'seoul','台北':'taipei','臺北':'taipei','saigon':'ho chi minh city',
 }));
+function cityKey(value) {
+  const key = normalize(value).split(',',1)[0];
+  return cityAliases.get(key) || key;
+}
+function withinCity(point, ref, metres) {
+  return ref && near(point,{lat:ref[1],lon:ref[2]},metres);
+}
+// A locality can lag behind a jump. Without a trustworthy name use only
+// the nearest central area, never the much wider district shard guard.
+function cityAt(point, city) {
+  if (withinCity(point,musicCities.get(city),city === 'berkeley' || city === 'cambridge' ? 4000 : 9000)) return city;
+  let closest, limit = threshold(4500);
+  for (const [key,[,lat,lon]] of musicCities) {
+    if (Math.abs(point.lat-lat) > .041) continue;
+    const d = separation(point.lat,point.lon,{lat,lon});
+    if (d < limit) { closest = key; limit = d; }
+  }
+  return closest;
+}
+function trusted(point, district) {
+  if (district?.kind !== 'district' || !district.name) return null;
+  if (valid(district.lat,district.lon) && !near(point,district,1500)) return null;
+  const ref = musicCities.get(cityKey(district.city));
+  if (ref && !withinCity(point,ref,45000)) return null;
+  return district;
+}
 const cityCache = new Map();
 let loading;
 const waiting = Symbol('city pending');
@@ -162,7 +192,8 @@ const waiting = Symbol('city pending');
 // Only the player tracker may request a shard. A completion never changes
 // audio directly. The next tick validates the current city, name and point.
 function cityRows(id) {
-  if (cityCache.has(id)) return cityCache.get(id);
+  const cached = cityCache.get(id);
+  if (cached && (!cached.retry || performance.now() < cached.retry)) return cached.rows;
   if (loading?.id === id) return waiting;
   loading?.controller.abort();
   const controller = new AbortController();
@@ -170,29 +201,28 @@ function cityRows(id) {
   const timeout = setTimeout(()=>controller.abort(),5000);
   const url = new URL('../assets/music/districts/'+id+'.json',import.meta.url);
   fetch(url,{signal:controller.signal})
-    .then(r=>r.ok ? r.json() : {})
-    .catch(()=>({}))
+    .then(r=>r.ok ? r.json() : null)
+    .catch(()=>null)
     .then(rows=>{
       clearTimeout(timeout);
       if (loading?.controller !== controller) return;
       loading = null;
       if (cityCache.size >= 4) cityCache.delete(cityCache.keys().next().value);
-      cityCache.set(id,rows);
+      cityCache.set(id,{rows,retry:rows ? 0 : performance.now()+20000});
     });
   return waiting;
 }
 
-function fallback(point, district, live) {
+function fallback(point, district, live, city) {
   if (district?.kind !== 'district') return null;
   const name = normalize(district.name);
   if (!name) return null;
-  const city = normalize(district.city);
-  const matches = scoped.get(city+'\0'+name);
+  const matches = scoped.get(normalize(district.city || city)+'\0'+name);
   const local = matches?.find(d=>near(point,d,d.radiusM));
   if (local) return local.trackId;
-  const ref = musicCities.get(cityAliases.get(city) || city);
+  const ref = musicCities.get(city);
   if (ref && near(point,{lat:ref[1],lon:ref[2]},45000)) {
-    const rows = live ? cityRows(ref[0]) : cityCache.get(ref[0]);
+    const rows = live ? cityRows(ref[0]) : cityCache.get(ref[0])?.rows;
     if (rows === waiting) return waiting;
     const row = rows?.[name];
     if (Array.isArray(row) && near(point,{lat:row[0],lon:row[1]},row[2])) return row[3];
@@ -200,7 +230,7 @@ function fallback(point, district, live) {
   return labels.get(name) || null;
 }
 
-function score(point, district, current=null, live=false) {
+function score(point, district, current=null, live=false, city) {
   if (district?.kind && district.kind !== 'district') district = null;
   const name = normalize(district?.name);
   let footprint;
@@ -228,29 +258,37 @@ function score(point, district, current=null, live=false) {
     const d = separation(centre.lat,centre.lon,p);
     if (d < limit) { best = p.trackId === 'courtyard-indigo' ? 'jacaranda-patio' : p.trackId; limit = d; }
   }
-  return best || pilot || fallback(point,district,live);
+  return best || pilot || fallback(point,district,live,city);
 }
 
-export function regionAt(lat,lon,district) {
-  return valid(lat,lon) ? score({lat,lon},district) : null;
+export function regionAt(lat,lon,district,locality) {
+  if (!valid(lat,lon)) return null;
+  const point = {lat,lon};
+  district = trusted(point,district);
+  const city = cityKey(locality || district?.city);
+  return score(point,district,null,false,city) || musicCities.get(cityAt(point,city))?.[3] || null;
 }
 
 export function regionTracker(resolve = regionAt) {
-  let awaitingTravel = false;
+  let awaitingTravel = false, cityOnly = false;
   let last, travel, active = null, pending, since, committed, label, lastNamed, campusTech=false;
-  function track(point, now, district, trip) {
+  function track(point, now, district, trip, locality, destination) {
     track.loadingCity = false;
     if (!valid(point?.lat,point?.lon)) {
       pending = undefined;
       track.crossing = false;
       return active;
     }
-    const jump = last && !near(point,last,500) && (trip === undefined || trip !== travel);
+    const jump = last && (trip !== travel || !near(point,last,500));
     last = {lat:point.lat,lon:point.lon};
     travel = trip;
-    if (district?.kind && district.kind !== 'district') district = null;
+    district = trusted(point,district) || (destination && near(point,destination,750) ? trusted(point,destination) : null);
     const name = normalize(district?.name);
-    let next = resolve === regionAt ? score(point,district,jump || awaitingTravel ? null : active,true) : resolve(point.lat,point.lon);
+    const city = cityKey(district?.city || locality);
+    const localCity = withinCity(point,musicCities.get(city),45000) ? city : cityAt(point,city);
+    let next = resolve === regionAt ? score(point,district,jump || awaitingTravel || cityOnly ? null : active,true,localCity) : resolve(point.lat,point.lon);
+    let useCity = !next && resolve === regionAt;
+    if (useCity) next = musicCities.get(cityAt(point,localCity))?.[3] || null;
     if (next === waiting) {
       track.loadingCity = true;
       awaitingTravel ||= !!jump;
@@ -263,14 +301,15 @@ export function regionTracker(resolve = regionAt) {
     const isTech = next === 'signal-bloom';
     // Hold a named district across tile gaps, allowing explicit district crossings.
     const explicit = districts.some(d => d.id === next || d.id === active);
-    if (!immediate && !explicit && active && committed) {
-      if (label && name === label && near(point,committed,3000)) {
+    if (!immediate && !explicit && !cityOnly && active && committed && useCity) {
+      if ((label && name === label && near(point,committed,3000)) ||
+          (!name && near(point,lastNamed || committed,900))) {
         next = active;
-        lastNamed = last;
+        useCity = false;
+        if (name) lastNamed = last;
       }
-      if (!name && near(point,lastNamed || committed,900)) next = active;
     }
-    const candidate = (next || '-') + ':' + isTech + ':' + (name || '');
+    const candidate = (next || '-') + ':' + (useCity ? 'city' : name);
     if (pending !== candidate) { pending = candidate; since = now; }
     track.crossing = next !== active;
     if (immediate || !committed || now-since >= (next ? 4 : 10)) {
@@ -279,6 +318,7 @@ export function regionTracker(resolve = regionAt) {
         label = name;
         lastNamed = name ? last : null;
       }
+      cityOnly = useCity;
       active = next;
       campusTech = isTech;
       track.crossing = false;

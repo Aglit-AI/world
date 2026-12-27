@@ -37,7 +37,13 @@ on('hunt:failed', () => { hunt = false; });
 
 const track = (name) => tracks[name] || (tracks[name] = { state: 'none', el: null, gain: null, pauseAt: 0, again: 0 });
 // Some browsers let a sound start only from a key or a click: give a song that was refused another chance at each one.
-const nudge = () => { const t = cur && tracks[cur]; if (t && t.el && t.el.paused && !document.hidden) { const p = t.el.play(); if (p && p.catch) p.catch(() => {}); } };
+const nudge = () => {
+  const t = tracks[requested];
+  if (t?.state !== 'ready' || !t.el.paused || t.starting || document.hidden ||
+      !(G.settings?.master > 0 && G.settings.music > 0)) return;
+  t.again = 0;
+  playableFile();
+};
 for (const type of ['pointerdown', 'keydown', 'touchend']) addEventListener(type, nudge, { passive: true });
 
 const locateRegion = regionTracker();
@@ -77,12 +83,16 @@ function requestTrack(ac, out, name) {
     if (tracks[name] !== t) return;
     clearTimeout(t.timer);
     el.oncanplay = el.onerror = null;
+    // A decoder error can arrive after playback began. Free the current
+    // slot so this file is eligible for a fresh request after cooldown.
+    if (cur === name) cur = null;
     t.state = 'failed';
     t.again = now0 + RETRY;
     el.pause();
     el.removeAttribute('src');
     el.load();
   };
+  t.fail = fail;
   el.onerror = fail;
   el.oncanplay = () => {
     if (tracks[name] !== t || requested !== name || t.state !== 'loading') return;
@@ -116,7 +126,10 @@ function playableFile() {
       const name = requested;
       Promise.resolve(t.el.play()).then(() => {
         if (requested !== name || document.hidden) t.el.pause();
-      }, () => { t.again = now0 + 1; }).finally(() => { t.starting = false; });
+      }, error => {
+        if (error?.name === 'NotSupportedError') t.fail();
+        else t.again = now0 + 1; // transient interruption or gesture required
+      }).finally(() => { t.starting = false; });
     }
   }
   return requested && !BATTLE[requested] && !BATTLE[cur] && tracks[cur]?.state === 'ready' ? cur : null;
@@ -144,7 +157,8 @@ export function song(ac, out, want, now) {
   const real = G.sys.real;
   const explore = key && key !== 'title' && !boss && !BATTLE[key];
   const point = explore && !G.sys.enteringWorld && !document.hidden ? real?.surveyPoint?.() : null;
-  const region = locateRegion(point, now, point && real.musicDistrict?.(), real?.musicTravel);
+  const region = locateRegion(point, now, point && real.musicDistrict?.(), real?.musicTravel,
+    point && real.city, real?.musicDestination);
   if (document.hidden && key) { hush(true); return !!cur || boss; }
   const enabled = key && !boss;
   if (BATTLE[key]) battleUntil = now + 3.5;
@@ -168,7 +182,6 @@ export function song(ac, out, want, now) {
       try { el.currentTime = 0; } catch { /* Native looping still handles the end. */ }
     }
   }
-  if (cur && !document.hidden) nudge();
   for (const n in tracks) { const t = tracks[n]; if (n !== cur && t.pauseAt && now > t.pauseAt) { t.pauseAt = 0; t.el.pause(); } }   // goes on from the same bar next time
   return !!cur || boss;
 }
@@ -176,7 +189,7 @@ export function song(ac, out, want, now) {
 export function hush(hidden) {
   if (hidden && tracks[requested]?.state === 'loading') releaseTrack(requested);
   for (const n in tracks) { const t = tracks[n]; if (t.state !== 'ready') continue; if (hidden || n !== cur) t.el.pause(); }
-  if (!hidden && cur) { const p = tracks[cur].el.play(); if (p && p.catch) p.catch(() => {}); }
+  if (!hidden && cur) nudge();
 }
 export const songState = () => {
   const all = {};

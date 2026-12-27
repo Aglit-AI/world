@@ -473,6 +473,8 @@ async function build(coordinates){
     const [a,b]=toLocal();
     landing={x:a,z:b,art:view?.art,street:!landmark&&!exact&&!entry&&!frame.home,floor:G.player.pos.y,rev:outer.revision,gen:roads.generation,until:performance.now()+20000};
     api.musicTravel++;
+    api.musicDestination=region?.musicDistrict
+      ? {kind:'district',name:region.musicDistrict,city:region[0],lat,lon} : null;
     visits.announce(landmark||name,a,b,region);
     if(mall){api.capturePreview=null;void enterMall(mall,trip)}
     else rememberView([lat,lon]);
