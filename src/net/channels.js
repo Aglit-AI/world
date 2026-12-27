@@ -1,6 +1,6 @@
 import { brandHeader, menuIcon, worldClose } from '../worldMenu.js';
 import { t } from '../i18n.js';
-import { channel, channelHash, choose, clearInvitation, isPartyCode, partyCode, partyId, playMode, rememberMode } from './choice.js';
+import { channel, channelHash, choose, clearInvitation, isPartyCode, partyCode, playMode, rememberMode } from './choice.js';
 
 // Share the title's identity row and use the same native modal as Play.
 export function titleMode() {
@@ -138,9 +138,9 @@ export function channelSettings(net,earth){
 export function partySettings(net) {
   const box=document.createElement('div');
   box.className='private-party scroll';
-  box.innerHTML='<p class="fine"></p><input type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="256">' + multiplayerActions + '<small role="status"></small>';
+  box.innerHTML='<p class="fine"></p><textarea rows="1" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="256"></textarea>' + multiplayerActions + '<small role="status"></small>';
   const [primary,secondary]=box.querySelectorAll('button');
-  const input=box.querySelector('input'),info=box.querySelector('small');
+  const input=box.querySelector('textarea'),info=box.querySelector('small');
   const help=box.querySelector('p');
   input.placeholder=t('party.code','Invite link or party code');
   input.setAttribute('aria-label',input.placeholder);
@@ -161,7 +161,8 @@ export function partySettings(net) {
     if (active!==code && !busy) {
       active=code;
       joining=false;
-      input.value=code ? partyId(code) : '';
+      input.value=code ? location.origin + location.pathname + channelHash() : '';
+      input.rows=code ? 3 : 1;
       input.readOnly=!!code;
       info.textContent='';
     }
@@ -170,7 +171,7 @@ export function partySettings(net) {
       if(!code)info.textContent=t('party.failed','Couldn’t join. Check the code or try again.');
     }
     const members=code && net.heroes ? 1+Array.from(net.heroes.all()).filter(f=>!f.idle).length : 0;
-    const hint=members?t('party.members','Party size: {n} · Share only with people you trust.',{n:members}):
+    const hint=members?t('party.members','Party size: {n} · Share the link only with people you trust.',{n:members}):
       t('party.help','Only people with the invite can join.');
     if(help.textContent!==hint)help.textContent=hint;
     input.hidden=!joining&&!code;
@@ -191,11 +192,11 @@ export function partySettings(net) {
       return;
     }
     try{
-      await navigator.clipboard.writeText(location.origin+location.pathname+channelHash());
+      await navigator.clipboard.writeText(input.value);
       info.textContent=t('party.copied','Invite copied.');
     }catch{
       input.focus();input.select();
-      info.textContent=t('party.manual','Copy the selected code.');
+      info.textContent=t('party.manual','Copy the selected link.');
     }
   };
   secondary.onclick=()=>{
@@ -205,6 +206,7 @@ export function partySettings(net) {
     draw();
     if(joining)input.focus();
   };
+  input.onclick=()=>{if(input.readOnly)input.select()};
   input.oninput=()=>{info.textContent='';draw()};
   input.onkeydown=e=>{
     if(e.key==='Escape')return;
