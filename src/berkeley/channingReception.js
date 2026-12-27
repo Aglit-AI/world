@@ -1,3 +1,4 @@
+import {wallDetail} from './wallDetail.js';
 import * as T from 'three';
 import {box,createStore,createSolids} from '../climb/solids.js';
 import {miniature} from './miniatures.js';
@@ -6,12 +7,12 @@ import {handmade} from './handmade.js';
 // UC Berkeley resStudentSvc.jpg, Housing contact hours and OSM 109192582.
 // The host fits the room to the streamed ring and owns moving door leaves.
 export function channingReception(origin,floor,site,yaw,depth,width,h){
-  const group=new T.Group(),kit=miniature(),store=createStore(),parts=[];
+  const group=new T.Group(),kit=miniature(),store=createStore(),parts=[],seats=[];
   const [x,z]=site(0),y=origin.y+floor,B=width/2,D=-depth;
   group.position.set(origin.x+x,y,origin.z+z);
   group.rotation.y=yaw;
   group.name='2610 Channing · Estimated reception';
-  const revision='channing-1',room='rssb/arrival';
+  const revision='channing-2',room='rssb/arrival';
   Object.assign(group.userData,handmade,{revision,room,parts,estimated:true,trainingEligible:false,verifiedArea:0,
     frame:'metres from streamed sill, +x outward, +z along frontage'});
   const evidence={
@@ -23,14 +24,15 @@ export function channingReception(origin,floor,site,yaw,depth,width,h){
   };
   function part(id,color,u,a,v,w,t,d,solid=false){
     const zone=id.split('/')[0];
+    const climb=zone==='waiting'||zone==='desk';
     parts.push({id:room+'/'+id,revision,index:parts.length,basis:evidence[zone],
       next:'Visitor photo facing '+zone+' from public entrance',estimated:true,confidence:1,
       trainingEligible:false,verifiedArea:0,glass:false,kind:'opaque',visibility:0,transmission:0,
-      collision:solid?'solid':id==='shell/floor'?'pilot surface':'detail'});
+      collision:solid?(climb?'thing':'solid'):id==='shell/floor'?'pilot surface':'detail'});
     kit.box(color,u,a,v,w,t,d);
     if(solid){
       const [i,j]=site(u,v);
-      store.add(box(origin.x+i,origin.z+j,w/2,d/2,yaw,y+a-t/2,y+a+t/2,'smooth',{noGrip:true}));
+      store.add(box(origin.x+i,origin.z+j,w/2,d/2,yaw,y+a-t/2,y+a+t/2,climb?'thing':'smooth',{noGrip:!climb}));
     }
   }
   const sand='#e5d6bc',ink='#153b49',teal='#28727c',honey='#cb9549',ash='#f5ecdc';
@@ -66,14 +68,40 @@ export function channingReception(origin,floor,site,yaw,depth,width,h){
   }
   for(let i=0;i<Math.floor((depth-3.2)/.8);i++){
     const u=-1.55-i*.8;
+    seats.push({x:u,y:0,z:B-.59,yaw:Math.PI,width:.74,height:.515});
     part('waiting/base'+i,ink,u,.22,B-.59,.72,.44,.64,true);
     part('waiting/seat'+i,honey,u,.47,B-.59,.74,.09,.68,true);
     part('waiting/back'+i,teal,u,.76,B-.31,.74,.57,.14,true);
   }
   const mesh=kit.mesh(group);
+  // Metric face projection on this batch of unrotated local boxes.
+  // Use the shared sheet's matte channel only. Leave fixtures unmodulated.
+  const {position,normal}=mesh.geometry.attributes;
+  const uv=[];
+  for(let i=0;i<position.count;i++){
+    const x=position.getX(i),y=position.getY(i),z=position.getZ(i);
+    const light=parts[Math.floor(i/24)]?.id.includes('/light/');
+    if(light)uv.push(0,0);
+    else uv.push((Math.abs(normal.getX(i))>.5?z:x)/2,
+                 (Math.abs(normal.getY(i))>.5?z:y)/2);
+  }
+  mesh.geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  mesh.material.map=wallDetail();
+  mesh.material.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',
+      'if(dot(vMapUv,vMapUv)>0.0) diffuseColor.rgb *= 0.79+0.42*texture2D(map,vMapUv).r;');
+  };
   mesh.material.emissive.setHex(0xfff4dc);
   mesh.material.emissiveIntensity=.11;
-  return {group,store,floor,solids:createSolids([store]),dispose(){
+  const name='2610 Channing Way',id='G';
+  const plans=[{building:'ucb-residential-student-services-building',revision:2,id,y:0,
+    source:'https://housing.berkeley.edu/contact-us/',estimated:true,trainingEligible:false,
+    frame:{origin:'Channing threshold',unit:'m',x:'along frontage',z:'inward'},
+    rooms:[{name,x:-B,z:0,w:width,d:depth,kind:'hall'}],
+    doors:[[0,0,2.4,0]],links:[],
+    furniture:[[0,depth-.8,width-.31,1.29],...seats.map(s=>[s.z,-s.x,.68,s.width])]}];
+  const mapAt=(u,v)=>({id,plans,x:v,z:-u,name,room:name});
+  return {group,store,floor,seats,mapAt,solids:createSolids([store]),dispose(){
     group.removeFromParent();
     mesh.geometry.dispose();
     mesh.material.dispose();
