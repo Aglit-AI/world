@@ -99,6 +99,7 @@ async function createCafe(...args){
   const cafeRoom=globalThis.worldPreview?.cafeRoom??(await import('./cafeRoom.js')).cafeRoom;
   return cafeRoom(...args);
 }
+import {westArrivals} from './westArrivals.js';
 function publicVenues(district){
   const venues=[{id:'mlk-lobby',name:'MLK lobby',site,yaw:unionYaw,depth:18,half:10,
     ceiling:9.8,radius:2.8,offset:.5,exit:'Upper Sproul',create:lobby}];
@@ -308,6 +309,7 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
     venues.push({id:door.id,tenant:door.name,name:door.name,source:door,
       site:()=>[door.x,door.z],yaw:door.normal-Math.PI/2,radius:1,infoOnly:true});
   }
+  venues.push(...westArrivals(district.list,ground));
   // Pick the closest compatible pin for each built-in entrance, independent of map order.
   const claimed=new Set();
   const outlets=district.list.flatMap(h=>h.outlets||[]).filter(s=>s.listing?.node);
