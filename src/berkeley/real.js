@@ -151,10 +151,10 @@ async function build(coordinates){
   points.push(['The Big C · Charter Hill',hill.x,hill.z],['Eucalyptus Grove',-547,68],['Memorial Glade',-148,-110]);
   const mapped=list.filter(b=>b.name).map(b=>[b.name,b.x,b.z]).concat(points);
   const toLocal=()=>[G.player.pos.x-origin.x,G.player.pos.z-origin.z];
-  const visits=arrivals(frame,roads,list,points,(name,subtitle,update)=>{
+  const visits=arrivals(frame,roads,list,points,(name,subtitle,update,cue)=>{
     const discovered=stamp(saveKey,name,subtitle,update);
     if(discovered&&!update)emit('world:discovery',{name});
-    emit(update?'area:subtitle':'area:entered',{id:'real_destination',name,subtitle,first:true});
+    emit(update?'area:subtitle':'area:entered',{id:'real_destination',name,subtitle,first:true,cue});
   });
   const lanes=[];
   for(const [width,path] of paths)if(width>=2)for(const [x,z] of path){
@@ -475,7 +475,7 @@ async function build(coordinates){
     api.musicTravel++;
     api.musicDestination=region?.musicDistrict
       ? {kind:'district',name:region.musicDistrict,city:region[0],lat,lon} : null;
-    visits.announce(landmark||name,a,b,region);
+    visits.announce(landmark||name,a,b,region,true);
     if(mall){api.capturePreview=null;void enterMall(mall,trip)}
     else rememberView([lat,lon]);
   }
@@ -614,6 +614,7 @@ async function build(coordinates){
     }
   }
   function enter(destination,checkpoint,returnSky){
+    visits.beginMusic();
     previewStart=!!destination?.hot;previewFlight=null;
     api.returnSky=returnSky;
     returnPoint=checkpoint;
@@ -1002,6 +1003,7 @@ async function build(coordinates){
     get transit(){return transport.tag},get flight(){return api.aircraft.tag},
     locals,wildlife,catchCar:transport.catchCar,climate:climate(frame),aircraft:aircraft(root,frame,ground),altitude:0,horizon,respawn:()=>restoreSpot(lastSafe||savedPosition(G.world.lastVisit)),activate,deactivate,enter,remember,update,mini,map,get returnPoint(){return returnPoint}};
   api.musicTravel=0;
+  api.musicArea=()=>visits.musicArea(...toLocal());
   api.musicDistrict=()=>visits.musicDistrict(...toLocal());
   api.musicCity=()=>visits.musicCity(...toLocal());
   return api;

@@ -430,9 +430,16 @@ function updateFeed(dt) {
 // ---- area banner + fanfares (one at a time, queued) ----
 let areaBox = null, areaT = 0;
 let areaNext = null;               // banner waiting for a fanfare to leave the same spot on screen
-function showArea(name, subtitle) {
-  if (!areaBox) return;
-  if (fanT > 0 || toastLive.length > 1) { areaNext = { name, subtitle }; return; }
+let areaCue = null;
+function showArea(name, subtitle, cue) {
+  if (!areaBox || (cue && !cue.valid())) return;
+  // Keep a pending major arrival ahead of incidental street and shop labels.
+  if (!cue && (areaNext?.cue?.valid() || areaCue?.valid())) return;
+  if (fanT > 0 || toastLive.length > 1 || (cue && fanfareQueue.length)) {
+    areaNext = { name, subtitle, cue };
+    return;
+  }
+  areaCue = cue;
   areaNext = null;
   areaBox.innerHTML = '<svg class="area-line" viewBox="0 0 240 14" aria-hidden="true"><path d="M2 7h78l8-5 8 10 8-10 8 10 8-5h118"/><circle cx="2" cy="7" r="2"/><circle cx="120" cy="7" r="3"/><circle cx="238" cy="7" r="2"/></svg>' +
     '<div class="area-name">' + esc(name) + '</div>' + (subtitle ? '<div class="area-sub">' + esc(subtitle) + '</div>' : '');
@@ -456,7 +463,24 @@ function fanfare(kind, title, sub, iconKey, color, rewards) {
 function updateBanners(dt) {
   if (areaT > 0) { areaT -= dt; if (areaT <= 0) areaBox.classList.remove('on'); }
   if (fanT > 0) { fanT -= dt; if (fanT <= 0) fanBox.classList.remove('on'); }
-  if (areaNext && fanT <= 0 && !fanfareQueue.length && toastLive.length < 2) showArea(areaNext.name, areaNext.subtitle);
+  if (areaCue && (!areaCue.valid() || areaT <= 0 || G.sys.space)) {
+    areaCue.cancel();
+    areaCue = null;
+    areaBox.classList.remove('on');
+    areaT = 0;
+  }
+  // The animation starts transparent. A queued or hidden title is not an arrival.
+  if (areaCue && !document.hidden && areaBox.getClientRects().length &&
+      areaBox.checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) !== false &&
+      Number(getComputedStyle(areaBox).opacity) > 0.1) {
+    areaCue.shown();
+    areaCue = null;
+  }
+  if (areaNext && fanT <= 0 && !fanfareQueue.length && toastLive.length < 2) {
+    const { name, subtitle, cue } = areaNext;
+    areaNext = null;
+    showArea(name, subtitle, cue);
+  }
   if (fanT <= -0.3 && areaT <= 0 && fanfareQueue.length && fanBox) {
     const f = fanfareQueue.shift();
     fanBox.className = 'hud-fanfare k-' + f.kind;
@@ -2709,6 +2733,9 @@ function clearTransient() {
   feed.length = 0;
   fanfareQueue.length = 0;
   fanT = 0; areaT = 0; narrT = 0;
+  areaNext?.cue?.cancel();
+  areaCue?.cancel();
+  areaNext = areaCue = null;
   if (fanBox) fanBox.classList.remove('on');
   if (areaBox) areaBox.classList.remove('on');
   if (narrBox) narrBox.classList.remove('on');
@@ -2954,7 +2981,7 @@ function bindEvents() {
     line.className = 'area-sub'; line.textContent = subtitle;
     if (!line.parentNode) areaBox.append(line);
   });
-  on('area:entered', (e) => { if (e && e.name && (G.mode === 'play' || G.mode === 'dialogue')) showArea(e.name, e.subtitle); });
+  on('area:entered', (e) => { if (e && e.name && (G.mode === 'play' || G.mode === 'dialogue')) showArea(e.name, e.subtitle, e.cue); });
 }
 
 function onCancel() {

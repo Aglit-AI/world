@@ -47,7 +47,24 @@ const nudge = () => {
 };
 for (const type of ['pointerdown', 'keydown', 'touchend']) addEventListener(type, nudge, { passive: true });
 
-const locateRegion = regionTracker();
+// Resolve once per announced area, retrying only while its city shard loads.
+// A later tile, coordinate or subtitle change cannot revise the recording.
+let earthArea, earthTrack, lastEarth, playingEarth = false;
+function explorationTrack(area, now) {
+  if (!area) return lastEarth;
+  const anchor = area.score || area;
+  if (anchor !== earthArea) {
+    earthArea = anchor;
+    earthTrack = null;
+  }
+  if (!earthTrack) {
+    const locate = regionTracker();
+    const region = locate(anchor, now, anchor.district, 0, anchor.city, null, anchor.settlement);
+    if (locate.loadingCity) return lastEarth;
+    earthTrack = approvedRecording(region) ? 'regions/' + region : nature;
+  }
+  return earthTrack;
+}
 const cached = new Set(); // LRU, including pending and failed entries
 let requested = null;
 
@@ -136,11 +153,27 @@ function playableFile() {
   return requested && !BATTLE[requested] && !BATTLE[cur] && tracks[cur]?.state === 'ready' ? cur : null;
 }
 
-function switchTo(name, now) {
+function switchTo(name, now, earth) {
+  const crossfade = playingEarth && earth && cur && name;
+  playingEarth = earth;
   if (name === cur) return;
-  if (cur) { const o = tracks[cur]; o.gain.gain.cancelScheduledValues(now); o.gain.gain.setTargetAtTime(0, now, FADE / 3); o.pauseAt = now + FADE * 2; }
+  function fade(t, level, seconds) {
+    const gain = t.gain.gain;
+    const value = gain.value;
+    gain.cancelScheduledValues(now);
+    gain.setValueAtTime(value, now);
+    if (crossfade) gain.linearRampToValueAtTime(level, now + 4);
+    else gain.setTargetAtTime(level, now, seconds);
+  }
+  if (cur) {
+    fade(tracks[cur], 0, FADE / 3);
+    tracks[cur].pauseAt = now + (crossfade ? 4 : FADE * 2);
+  }
   cur = name;
-  if (name) { const t = tracks[name]; t.pauseAt = 0; t.gain.gain.cancelScheduledValues(now); t.gain.gain.setTargetAtTime(LEVEL, now, BATTLE[name] ? 0.3 : FADE / 3); }
+  if (name) {
+    tracks[name].pauseAt = 0;
+    fade(tracks[name], LEVEL, BATTLE[name] ? 0.3 : FADE / 3);
+  }
 }
 
 /**
@@ -159,18 +192,19 @@ export function song(ac, out, want, now) {
   const explore = key && key !== 'title' && !boss && !BATTLE[key];
   // Only the live space scene owns the music. Leave Earth's tracker parked until return.
   const space = !!G.sys.space;
-  const point = !space && explore && !G.sys.enteringWorld && !document.hidden ? real?.surveyPoint?.() : null;
-  const region = space ? 'signal-bloom' : locateRegion(point, now, point && real.musicDistrict?.(), real?.musicTravel,
-    point && real.city, real?.musicDestination, point && real.musicCity?.());
+  if (!real && !G.sys.enteringWorld && !space) earthArea = earthTrack = lastEarth = null;
   if (document.hidden && key) { hush(true); return !!cur || boss; }
   const enabled = key && !boss;
   if (BATTLE[key]) battleUntil = now + 3.5;
   const battle = BATTLE[key] ? key : explore && BATTLE[cur] && now < battleUntil ? cur : null;
-  const target = battle || (explore && (space || real || G.sys.enteringWorld) && approvedRecording(region) ? 'regions/' + region : nature);
-  // Avoid starting nature for a single frame while the arrival label resolves.
-  const hold = !space && explore && !battle && (locateRegion.loadingCity || G.sys.enteringWorld);
-  requestTrack(ac, out, enabled ? (hold ? cur : target) : null);
-  switchTo(enabled ? playableFile() : null, now);
+  const earth = explore && !space && !battle && real && !G.sys.enteringWorld;
+  const target = battle || (explore && space ? 'regions/signal-bloom' :
+    earth ? explorationTrack(real.musicArea(), now) :
+    explore && G.sys.enteringWorld ? cur : nature);
+  requestTrack(ac, out, enabled ? (target || cur) : null);
+  const ready = enabled ? playableFile() : null;
+  if (earth && ready && ready === target) lastEarth = ready;
+  switchTo(ready, now, ready && ready === target ? !!earth : playingEarth && !!ready);
   if (!key) hush(true);
   // Only rewind the current recording. A shared destination keeps the same playhead.
   if (BATTLE[cur]) {

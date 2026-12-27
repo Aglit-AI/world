@@ -2,6 +2,7 @@
 // one arrival, not a sequence of names as the player turns in place.
 import { region } from '../locality.js';
 import { visit } from '../session.js';
+import { berkeleyMusicArea } from '../musicRegions.js';
 export function arrivals(frame,roads,list,points,show){
   const bins=new Map(),recent=new Map(),areas=[],lines=new Map();
   let version=-1,active,last,next=0,cooldown=0;
@@ -37,7 +38,9 @@ export function arrivals(frame,roads,list,points,show){
   function districtAt(x,z,overhead,music=false){
     let best;
     for(const a of areas){
-      if(music&&!['place','district','neighbourhood','neighborhood'].includes(a.type))continue;
+      if(music==='zone'){
+        if(a.type!=='park'||a.area<250000||Math.min(a.r-a.l,a.b-a.t)<250)continue;
+      }else if(music&&!['place','district','neighbourhood','neighborhood'].includes(a.type))continue;
       if(overhead&&a.type==='building')continue;
       if(x<a.l||x>a.r||z<a.t||z>a.b||best&&a.area>=best.area)continue;
       let inside=false;
@@ -153,7 +156,98 @@ export function arrivals(frame,roads,list,points,show){
       return parts;
     }catch{return []}finally{clearTimeout(timer);if(request?.signal===signal)request=null}
   }
-  function announce(name,x,z,known){
+  // Only a displayed major title publishes a new, fixed scoring position.
+  // Keep geographic anchors across scenery recentering and tile rebuilds.
+  let displayed, candidate, queued, travelling=false, nextMajor=0, lastSample=0;
+  const key=name=>name?.trim().toLowerCase()||'';
+  function distance(a,b){
+    return 111195*Math.hypot(a.lat-b.lat,(a.lon-b.lon)*Math.cos(a.lat*Math.PI/180));
+  }
+  function sampleArea(x,z,known){
+    const [lat,lon]=frame.coords(x,z),parts=regionAt(x,z);
+    const settlement=musicCity(x,z);
+    const city=settlement?.name||parts.musicCity?.name||(parts.cityLabel&&parts[0])||'';
+    const zone=districtAt(x,z,true,'zone');
+    const district=known?.musicDistrict
+      ? {kind:'district',name:known.musicDistrict,city:known[0],lat,lon}
+      : musicDistrict(x,z);
+    const campus=berkeleyMusicArea({lat,lon});
+    const name=campus||zone?.name||district?.name||city;
+    return {lat,lon,name,city,district,settlement,campus,zone:!!zone,id:key(name)};
+  }
+  function beginMusic(){
+    displayed=candidate=queued=null;
+    travelling=false;nextMajor=0;
+  }
+  function musicArea(x,z){
+    // Cancel a slow previous request as soon as travel starts, even before
+    // the destination's locality or banner has arrived.
+    if(travelling||candidate)return null;
+    return displayed ||= sampleArea(x,z);
+  }
+  function sameArea(a,b){
+    if(!a||distance(a,b)>45000)return false;
+    if(a.campus||b.campus)return a.campus===b.campus;
+    if(a.id&&b.id)return a.id===b.id&&
+      (distance(a,b)<3000||!a.city||!b.city||key(a.city)===key(b.city));
+    // Never let a missing tile turn a nearby trip into a new music area.
+    return distance(a,b)<750;
+  }
+  function cueFor(area,travel){
+    const ticket=serial;
+    const cue=queued={
+      valid:()=>queued===cue&&ticket===serial,
+      cancel(){
+        if(!cue.valid())return;
+        queued=candidate=null;
+        travelling=false;
+      },
+      shown(){
+        if(!cue.valid())return;
+        if(!travel||!sameArea(displayed,area))displayed=area;
+        else displayed={...area,score:displayed.score||displayed};
+        nextMajor=performance.now()+(area.campus?12000:25000);
+        queued=candidate=null;travelling=false;
+      }
+    };
+    return cue;
+  }
+  function walkArea(x,z,now){
+    const area=sampleArea(x,z);
+    if(now-lastSample>1500){queued?.cancel();candidate=null}
+    lastSample=now;
+    if(!displayed){displayed=area;return false}
+    const moved=distance(displayed,area);
+    // A late first label describes where we already were. A missing district
+    // is not evidence of a move back to its parent city.
+    const campusCrossing=area.campus||displayed.campus;
+    const lateLabel=!displayed.id||(!displayed.district&&!displayed.zone&&area.district);
+    if(!campusCrossing&&lateLabel&&area.id&&moved<140){
+      displayed={...area,score:displayed.score||displayed};
+    }
+    const parent=!campusCrossing&&!area.zone&&!area.district&&displayed.district&&
+      (!displayed.city||key(displayed.city)===area.id);
+    if(!area.id||parent||sameArea(displayed,area)){
+      candidate=queued=null;
+      return false;
+    }
+    if(!candidate||!sameArea(candidate,area)){
+      queued=null;candidate={...area,since:now};
+      return false;
+    }
+    // Small, surveyed campus zones have exact borders. Streamed district
+    // labels need wider spacing as their nearest centre can change by block.
+    if(queued||now<nextMajor||now-candidate.since<6000||
+       moved<(campusCrossing?20:140)||distance(candidate,area)<(campusCrossing?10:18))return false;
+    const cue=cueFor(area,false);
+    current={name:area.name,x,z,subtitle:subtitle(area.name,regionAt(x,z))};
+    last={x,z};recent.set(area.id,now);cooldown=streetAfter=now+5000;
+    show(area.name,current.subtitle,false,cue);
+    return true;
+  }
+  function announce(name,x,z,known,travel=false){
+    candidate=queued=null;
+    travelling=travel;
     sampleUntil=0;
     const ticket=++serial;
     request?.abort();request=null;refreshAfter=0;
@@ -166,8 +260,8 @@ export function arrivals(frame,roads,list,points,show){
       if(ticket!==serial)return;
       waiting=false;
       const title=name||parts[0];
-      if(!title)return;
-      pending={name:title,subtitle:subtitle(title,parts),x,z,until:performance.now()+2500};
+      if(!title){travelling=false;return}
+      pending={name:title,subtitle:subtitle(title,parts),x,z,known,travel,until:performance.now()+2500};
     });
   }
   function nearbyName(x,z){
@@ -221,9 +315,20 @@ export function arrivals(frame,roads,list,points,show){
       current=pending;pending=null;
       recent.set(current.name.toLowerCase().trim(),now);
       last={x,z};cooldown=now+6500;streetAfter=now+2250;
-      show(current.name,current.subtitle);
+      if(current.travel&&Math.hypot(x-current.x,z-current.z)>140){
+        travelling=false;current=null;return;
+      }
+      const cue=current.travel?cueFor(sampleArea(current.x,current.z,current.known),true):null;
+      show(current.name,current.subtitle,false,cue);
       return;
     }
+    if(travelling&&queued){
+      if(Math.hypot(x-current.x,z-current.z)>140)queued.cancel();
+      else return;
+    }
+    if(overhead){queued?.cancel();candidate=null}
+    else if(walkArea(x,z,now))return;
+    if(queued)return;
     // Passing a shop takes less time than the general landmark cooldown.
     // Use the same banner immediately without awaiting the road queue or reverse geocoding.
     const shop=overhead?null:storefront(x,z);
@@ -240,7 +345,7 @@ export function arrivals(frame,roads,list,points,show){
     if(shop&&active?.shop&&shop.id===active.id)return;
     let best=null,score=Infinity;
     function consider(name,id,d,r,penalty=0){
-      if(d>r||id===current?.name.toLowerCase().trim()||now-(recent.get(id)??-Infinity)<60000)return;
+      if(d>r||id===candidate?.id||id===displayed?.id||id===current?.name.toLowerCase().trim()||now-(recent.get(id)??-Infinity)<60000)return;
       if(d+penalty<score){score=d+penalty;best={name,id,x,z,r}}
     }
     if(!overhead)for(const [name,a,b] of doors)consider(name,name.toLowerCase().trim(),Math.hypot(x-a,z-b),27);
@@ -268,6 +373,7 @@ export function arrivals(frame,roads,list,points,show){
     }
   }
   function reset(){
+    candidate=queued=null;travelling=false;
     serial++;request?.abort();request=null;waiting=false;
     sampleUntil=0;
     pending=current=active=last=cached=null;
@@ -277,5 +383,5 @@ export function arrivals(frame,roads,list,points,show){
   // Read the same locality used by the arrival banner, independent of
   // short-lived street names and storefronts. No extra geocoder request.
   function cityAt(x,z){return regionAt(x,z)[0]||''}
-  return {musicCity,musicDistrict,follow,announce,nearbyName,cityAt,reset};
+  return {beginMusic,musicArea,musicCity,musicDistrict,follow,announce,nearbyName,cityAt,reset};
 }
