@@ -1,3 +1,4 @@
+import {handmade,preserved} from './handmade.js';
 import {wallDistance} from './mutianyuPath.js';
 import {box as solid} from '../climb/solids.js';
 
@@ -11,7 +12,7 @@ function installCourt(data,frame,key,cellSize,court,changed){
   if(!cellSize||!mask||!court?.points?.length)return;
   const courts=mask.artCourts??={keys:new Set(),blocks:new Map()};
   if(courts.keys.has(court.source))return;
-  const ring=court.points.map(p=>frame.position(...p));
+  const ring=court.local?court.points:court.points.map(p=>frame.position(...p));
   let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
   for(const [x,z] of ring){
     left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,z);bottom=Math.max(bottom,z);
@@ -54,7 +55,7 @@ function installCourt(data,frame,key,cellSize,court,changed){
     if(!courts.blocks.has(slot))courts.blocks.set(slot,[]);
     courts.blocks.get(slot).push(box);
     part.trees=part.trees.filter(([a,b,kind])=>kind==='mapped'||!mask.paving(a,b));
-    part.sites.push({kind:'plaza',plaza,x0:Math.max(x,left),z0:Math.max(z,top),
+    if(!court.surfaceBuilt)part.sites.push({kind:'plaza',plaza,x0:Math.max(x,left),z0:Math.max(z,top),
       x1:Math.min(x+cellSize,right),z1:Math.min(z+cellSize,bottom)});
     changed.add(k);
   }
@@ -96,6 +97,14 @@ export async function placeOutdoor(data,frame,key,works,regional=false,signal,ce
     const radius=work.radius||work.width/2||({wall:6,liberty:40,bean:11})[work.model];
     changed.add(k);
     if(regional&&work.pavedArea)installCourt(data,frame,key,cellSize,work.pavedArea,changed);
+    else if(regional){
+      // The loaded model may own its paving, e.g. the slab of a sundial.
+      // Mask generated plants without drawing a second surface on top.
+      const outline=models[work.model]?.pavingOutline?.(id);
+      if(outline)installCourt(data,frame,key,cellSize,{
+        source:id,local:true,surfaceBuilt:true,points:outline.map(([a,b])=>[x+a,z+b])
+      },changed);
+    }
     if(!data.cells.has(k))data.cells.set(k,{houses:[],roads:[],rails:[],trees:[],sites:[]});
     // Reuse the district renderer even on tiles missing the landmark POI.
     if(work.existing){
@@ -108,7 +117,8 @@ export async function placeOutdoor(data,frame,key,works,regional=false,signal,ce
         site={kind:'monument',type:work.existing,x,z,name:work.name};
         data.cells.get(k).sites.push(site);
       }
-      site.art={id,x:site.x,z:site.z,radius:work.radius,view:frame.position(...work.view)};
+      Object.assign(site,handmade);
+      site.art={...handmade,id,x:site.x,z:site.z,radius:work.radius,view:frame.position(...work.view)};
       continue;
     }
     // An installation may span two plinths but still has a single record and arrival.
@@ -124,35 +134,63 @@ export async function placeOutdoor(data,frame,key,works,regional=false,signal,ce
     }
     // Keep a narrow gap for low inspection shots. Do not thin mapped
     // trunks or remove a swath of forest for the long aerial views.
+    // A linear installation needs a narrow strip along the long axis.
+    // Reuse this footprint for prompt distance and tree clearance.
+    let edgeAt;
+    if(work.inspectionDisks?.length){
+      // Disconnected casts can share a station. Keep the intervening
+      // street, water and planting outside the discovery footprint.
+      const disks=work.inspectionDisks;
+      edgeAt=(dx,dz)=>{
+        let d=Infinity;
+        for(const [a,b,r] of disks)d=Math.min(d,Math.hypot(dx-a,dz-b)-r);
+        return Math.max(0,d);
+      };
+    }else if(work.inspectionFootprint){
+      const [w,d,yaw]=work.inspectionFootprint,c=Math.cos(yaw),s=Math.sin(yaw);
+      edgeAt=(dx,dz)=>Math.hypot(Math.max(0,Math.abs(dx*c-dz*s)-w/2),
+        Math.max(0,Math.abs(dx*s+dz*c)-d/2));
+    }
     const [ex,ey,ez]=work.pose?.[0]||[0,0,0];
     const distance=Math.hypot(ex,ez);
     const corridor=regional&&ey<13&&distance>radius&&distance<36;
     const bound=Math.max(radius+1,corridor?distance+3.5:0);
     const parts=regional&&cellSize&&!second&&!covers&&bound<cellSize*2?
       nearby(x,z,bound):data.cells;
+    const treeFitsArt=([a,b,kind])=>{
+      const dx=a-x,dz=b-z;
+      if(work.model==='wall')return wallDistance(dx,dz)>7;
+      if(edgeAt?edgeAt(dx,dz)<=1:Math.max(Math.abs(dx),Math.abs(dz))<=radius+1)return false;
+      if(second&&Math.max(Math.abs(a-second[0]),Math.abs(b-second[1]))<=radius+1)return false;
+      if(!corridor||kind==='mapped')return true;
+      const t=Math.max(0,Math.min(1,(dx*ex+dz*ez)/(distance*distance)));
+      return (dx-t*ex)**2+(dz-t*ez)**2>3.5**2;
+    };
     for(const [cell,part] of parts){
       if(covers&&part.houses.some(h=>covers(h.x,h.z))){
-        const keep=part.houses.filter(h=>h.authored||h.campusArt||h.model||h.residence||!covers(h.x,h.z));
+        const keep=part.houses.filter(h=>preserved(h)||h.authored||h.campusArt||h.model||h.residence||!covers(h.x,h.z));
         if(keep.length!==part.houses.length){
           part.houses=keep;
           changed.add(cell);
         }
       }
+      // Ortho imagery supplies more trees at block bake time. Keep the same
+      // low camera corridor for that pass, even in cells with no OSM trees.
+      if(corridor&&cellSize){
+        const [i,j]=cell.split(',').map(Number);
+        if(Math.abs(x-(i+.5)*cellSize)<=bound+cellSize*.5&&
+           Math.abs(z-(j+.5)*cellSize)<=bound+cellSize*.5){
+          (part.artTreeChecks??=[]).push(treeFitsArt);
+          changed.add(cell);
+        }
+      }
       const before=part.trees.length;
       if(!before)continue;
-      part.trees=part.trees.filter(([a,b,kind])=>{
-        const dx=a-x,dz=b-z;
-        if(work.model==='wall')return wallDistance(dx,dz)>7;
-        if(Math.max(Math.abs(dx),Math.abs(dz))<=radius+1)return false;
-        if(second&&Math.max(Math.abs(a-second[0]),Math.abs(b-second[1]))<=radius+1)return false;
-        if(!corridor||kind==='mapped')return true;
-        const t=Math.max(0,Math.min(1,(dx*ex+dz*ez)/(distance*distance)));
-        return (dx-t*ex)**2+(dz-t*ez)**2>3.5**2;
-      });
+      part.trees=part.trees.filter(treeFitsArt);
       if(part.trees.length!==before)changed.add(cell);
     }
-    data.cells.get(k).sites.push({kind:'monument',id,x,z,work,draw:models[work.model]||draw,
-      art:{id,x,z,radius,work,second,view:frame.position(...work.view),square:['wall','pyramid','obelisk'].includes(work.model),wall:work.model==='wall'}});
+    data.cells.get(k).sites.push({...handmade,kind:'monument',id,x,z,work,draw:models[work.model]||draw,
+      art:{...handmade,id,x,z,radius,work,second,edgeAt,view:frame.position(...work.view),square:['wall','pyramid','obelisk'].includes(work.model),wall:work.model==='wall'}});
   }
   return changed;
 }

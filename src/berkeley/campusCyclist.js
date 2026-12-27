@@ -65,13 +65,22 @@ export function campusCyclist(look,ground,autos,clock){
     const turn=ahead.yaw-yaw;
     steer+=(clamp(Math.atan2(Math.sin(turn),Math.cos(turn))*.48,.38)-steer)*k;
     const x=Math.sin(yaw)*BASE/2,z=Math.cos(yaw)*BASE/2;
-    const rise=ground(pos.x+x,pos.z+z)-ground(pos.x-x,pos.z-z);
+    // Wheel samples originate in local terrain space. Convert the road
+    // contacts back from world space without changing the collision root.
+    const {x:wx,z:wz}=h.root.position;
+    const center=ground(pos.x,pos.z);
+    const frontY=Math.max(ground(pos.x+x,pos.z+z)-center,
+      (G.sys.real?.roadHeight?.(wx+x,wz+z)??-Infinity)-pos.floor);
+    const rearY=Math.max(ground(pos.x-x,pos.z-z)-center,
+      (G.sys.real?.roadHeight?.(wx-x,wz-z)??-Infinity)-pos.floor);
+    const rise=frontY-rearY;
+    const lift=Math.abs(frontY)<.48&&Math.abs(rearY)<.48?(frontY+rearY)/2:0;
     pitch+=(clamp(-Math.atan2(rise,BASE),.33)-pitch)*k;
     foot+=((clock.stopped&&!falling?1:0)-foot)*k;
     const lean=foot*.1+steer*.66*(1-fall);
     h.root.rotation.set(pitch-.18*bump,yaw,-lean-side*(1.37*fall-.26*bump),'YXZ');
     // Keep the last visual offset between the slower distant pose updates.
-    h.cycleLift=.29*fall+.19*bump;
+    h.cycleLift=lift+.29*fall+.19*bump;
     h.root.position.y=pos.floor+h.cycleLift;
     bike.tick(dt,{go:distance-rolled,steer:steer+side*.52*fall,lamp:G.env.night||0});
     rolled=distance;

@@ -95,7 +95,7 @@ export function terrain(world,survey,invalidate,frame,lighting){
   const surface=surfaceMaterial(lighting,world.position);
   // The vertex shader lowers the underlay by up to 3.18 m at the survey.
   const land=groundChunks(geo,surface,-2,3.2);
-  const water=waterLife();
+  const water=waterLife(frame);
   water.attach(surface);
   world.add(land.root);
   let settle,revision=0,cx=Infinity,cz=Infinity,changed=true,retry=0;
@@ -105,6 +105,8 @@ export function terrain(world,survey,invalidate,frame,lighting){
   // the upper end of the reported range as an estimate. DEM datum is -96 m.
   const pyramids=Object.values(outdoorArt).filter(w=>w.model==='pyramid');
   let plateau=[],gridX,gridZ,gridSpan;
+  // Keep the signed DEM for the map. Only the walkable mesh stops at sea level.
+  const surfaceValue=(data,index)=>Math.max(-96,data[index]);
   function sample(x,z){
     const edge=Math.max(-510-x,x-340,-445-z,z-355);
     if(edge<=0)return survey(x,z);
@@ -117,13 +119,13 @@ export function terrain(world,survey,invalidate,frame,lighting){
     let y;
     if(tile&&col>=0&&col<255&&row>=0&&row<255){
       const k=col+row*256;
-      y=(tile[k]*(1-dx)+tile[k+1]*dx)*(1-dz)+(tile[k+256]*(1-dx)+tile[k+257]*dx)*dz;
+      y=(surfaceValue(tile,k)*(1-dx)+surfaceValue(tile,k+1)*dx)*(1-dz)+(surfaceValue(tile,k+256)*(1-dx)+surfaceValue(tile,k+257)*dx)*dz;
     }else if(tile){
       // DEM samples sit at pixel centres. The half-pixel on either side
       // of a boundary must interpolate the same pair of heights.
       const read=(c,r)=>{
         const ty=j+(r>>8),other=ty>=0&&ty<N&&tiles.get(tileKey(i+(c>>8),ty))?.data;
-        return other?other[(r&255)*256+(c&255)]:tile[clamp(r,0,255)*256+clamp(c,0,255)];
+        return other?surfaceValue(other,(r&255)*256+(c&255)):surfaceValue(tile,clamp(r,0,255)*256+clamp(c,0,255));
       };
       y=(read(col,row)*(1-dx)+read(col+1,row)*dx)*(1-dz)+(read(col,row+1)*(1-dx)+read(col+1,row+1)*dx)*dz;
     }else{
@@ -136,11 +138,11 @@ export function terrain(world,survey,invalidate,frame,lighting){
         const along=j+side>=0&&j+side<N&&tiles.get(tileKey(i,j+side))?.data;
         if(across){
           const k=cb*256+(side<0?255:0),w=1/(.01+(side<0?a+.5:255.5-a)**2);
-          sum+=T.MathUtils.lerp(across[k],across[k+256],clamp(b-cb,0,1))*w;weight+=w;
+          sum+=T.MathUtils.lerp(surfaceValue(across,k),surfaceValue(across,k+256),clamp(b-cb,0,1))*w;weight+=w;
         }
         if(along){
           const k=(side<0?255:0)*256+ca,w=1/(.01+(side<0?b+.5:255.5-b)**2);
-          sum+=T.MathUtils.lerp(along[k],along[k+1],clamp(a-ca,0,1))*w;weight+=w;
+          sum+=T.MathUtils.lerp(surfaceValue(along,k),surfaceValue(along,k+1),clamp(a-ca,0,1))*w;weight+=w;
         }
       }
       if(!weight)return frame.home?survey(x,z):0;
@@ -249,7 +251,10 @@ export function terrain(world,survey,invalidate,frame,lighting){
       pixels=ctx.getImageData(0,0,256,256).data;
     }finally{bitmap.close();c.width=c.height=0}
     const raw=new Float32Array(65536);
-    for(let k=0;k<65536;k++)raw[k]=Math.max(0,pixels[k*4]*256+pixels[k*4+1]+pixels[k*4+2]/256-32768)-96;
+    for(let k=0;k<65536;k++){
+      const meters=pixels[k*4]*256+pixels[k*4+1]+pixels[k*4+2]/256-32768;
+      raw[k]=(pixels[k*4+3]?meters:0)-96;
+    }
     return raw;
   }
   async function load(i,j,key){
@@ -259,6 +264,14 @@ export function terrain(world,survey,invalidate,frame,lighting){
       if(t.abort.signal.aborted)return;
       if(!raw)raw=await terrarium(i,j,t);
       if(!raw||t.abort.signal.aborted)return;
+      // Perth's coarse DEM includes CBD roofs. Apply ground data once per
+      // local tile. Keep the ordinary DEM if the local survey is unavailable.
+      const column=(i%N+N)%N;
+      if((column===13464||column===13465)&&(j===9727||j===9728)){
+        const patch=await import('./perthGround.js').catch(()=>null);
+        if(t.abort.signal.aborted)return;
+        patch?.applyPerthGround(raw,column,j);
+      }
       // Reject small isolated peaks and pits in nearly level terrain once,
       // before roads and collisions sample it. Leave shores and grades alone.
       t.pending=raw.slice();
@@ -473,5 +486,18 @@ export function terrain(world,survey,invalidate,frame,lighting){
     for(const t of tiles.values())t.abort.abort();
     tiles.clear();changed=true;revision++;retry=0;row=0;update=null;
   }
-  return {connect(source){streets=source},material,height,follow,reset,get revision(){return revision}};
+  // A missing DEM tile uses a temporary flat mesh. Don't report its height.
+  function elevation(x,z){
+    if(x>=-510&&x<=340&&z>=-445&&z<=355)return height(x,z)+96;
+    const {ox,oz,span}=frame;
+    const u=ox+x/span,v=oz+z/span,i=Math.floor(u),j=Math.floor(v);
+    const tile=tiles.get(tileKey(i,j));
+    if(!tile?.data)return;
+    const k=Math.floor((v-j)*256)*256+Math.floor((u-i)*256);
+    // The collision mesh flattens water. Keep signed land elevations for
+    // low-lying basins without changing movement or loading another tile.
+    if(tile.data[k]<-96)return tile.data[k]+96;
+    return height(x,z)+96;
+  }
+  return {elevation,fish:water.subjects,connect(source){streets=source},material,height,follow,reset,get revision(){return revision}};
 }

@@ -4,7 +4,7 @@ import {miniature} from './miniatures.js';
 
 // Illustrative layouts, not surveyed interiors. The host owns the doorway,
 // floor height and camera. Local +x faces out, +z runs along the facade.
-export function inferredRoom(origin,floor,site,yaw,name,{depth,width,ceiling,kind,level}){
+export function inferredRoom(origin,floor,site,yaw,name,{depth,width,ceiling,kind,level,tenant}){
   const group=new T.Group(),store=createStore(),kit=miniature();
   const {box:slab,rod,bead}=kit,[x,z]=site(0),y=origin.y+floor;
   group.name=name+' · Inferred interior';
@@ -108,7 +108,9 @@ export function inferredRoom(origin,floor,site,yaw,name,{depth,width,ceiling,kin
     }
     solid(u,v,1.7,.48,2);
   }
+  let till;
   function counter(u,v,len){
+    till=site(u,v);
     slab(accent,u,.475,v,.78,.95,len-.1);
     slab(oak,u,.997,v,.88,.094,len);
     slab(gold,u+.398,.82,v,.024,.036,len-.12);
@@ -188,10 +190,11 @@ export function inferredRoom(origin,floor,site,yaw,name,{depth,width,ceiling,kin
       for(let u=-2.43;u>back+(office?2.5:1.16);u-=2.48)bench(u,s*(half-.5),1.94,s);
     }
   }
+  if(tenant&&!till)counter(back+1.15,0,1.7);
   const mesh=kit.mesh(group);
   mesh.material.emissive.setHex(0xffffff);
   mesh.material.emissiveIntensity=.09;
-  return {group,store,floor,solids:createSolids([store]),dispose(){
+  return {group,store,floor,till,solids:createSolids([store]),dispose(){
     group.removeFromParent();
     mesh.geometry.dispose();mesh.material.dispose();
   }};

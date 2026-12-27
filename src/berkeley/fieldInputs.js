@@ -1,3 +1,4 @@
+import {preserved} from './handmade.js';
 // Match fieldRenderer's limits. Keep courtyard rings intact or skip the
 // building, never truncate a perimeter to fit the inference request.
 function footprint(h){
@@ -59,7 +60,7 @@ function meshSample(h){
 export function fieldInputs(houses,frame){
   const groups=[[],[],[],[],[]],rows=[];
   for(const h of houses){
-    if(!h||h.inferred||h.campusArt||h.authored||h.draw||h.profile||h.entryId||h.styleInfo?.spec||
+    if(!h||preserved(h)||h.inferred||h.campusArt||h.authored||h.draw||h.profile||h.entryId||h.styleInfo?.spec||
        h.part||h.steps||h.colonnade||h.lift||h.tiered||h.stepped||h.residence||
        !Number.isFinite(h.x)||!Number.isFinite(h.z)||!Array.isArray(h.rim)||
        !h.rim.length||h.rim.length>16||!Array.isArray(h.rim[0]))continue;

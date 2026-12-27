@@ -1,4 +1,7 @@
 import * as T from 'three';
+import {dogs} from '../animalScale.js';
+import {journalName} from '../animalIdentity.js';
+import {dogShape} from './dogShape.js';
 import {batch,sculpt} from './campusWildlife.js';
 import {wildlifeModel,wildlifeMotion} from './wildlifeModels.js';
 
@@ -15,7 +18,9 @@ const walks=[
   ['Oliver','cat','#de8247',1,-43.01,-43.98,-2.35,2.42],
   ['Pancake','mustache','#955436',1.08,8.04,13.4,-2.85,2.93],
   ['Bella','dog','#f1dab3',1.16,-4.22,-14.74,.26,4],
-  ['Milly','chihuahua','#d39966',.72,21.49,-66.83,-1.3,2.1],
+  // Use the west path between the junction and Physics North. The
+  // previous segment crossed raised brick steps above the terrain query.
+  ['Milly','chihuahua','#d39966',.5,13.45,-64.59,-1.299,2.05],
   ['Coco','cat','#786054',.99,75.13,-83.21,.3,2.1],
   ['Journey','golden','#edac4f',1.54,102.46,11.65,-2.24,2.1],
   ['Momo','cat','#ed9862',1,-135.39,42.16,1.85,4],
@@ -30,46 +35,33 @@ const walks=[
 ];
 
 function companion(kind,fur){
+  if(kind!=='cat'&&kind!=='mustache')return dogShape(kind,fur,sculpt());
   const {tube,oval,finish}=sculpt();
-  const cat=kind==='cat'||kind==='mustache',bull=kind==='bulldog',tiny=kind==='chihuahua';
-  const ink='#251e2d',white='#fffaf1',cream='#f5dfc1',rose='#e99587';
-  const width=bull?.154:cat?.092:.113, head=bull?.163:tiny?.135:.117;
-  const chin=cat?.323:.337, nose=cat||bull?.366:.421;
-  oval(0,fur,0,.228,0,width,bull?.14:.105,.247,12);
-  oval(0,fur,0,.263,.148,width,.125,.106,10);
-  if(kind==='golden')for(const side of [-1,0,1])
-    tube(0,'#ffd88a',[[side*.063,.31,.19,.054],[side*.073,.224,.221,.043],[side*.087,.14,.199,0]]);
-  oval(1,fur,0,chin,.238,head,.109,.119,12);
+  const ink='#251e2d',white='#fffaf1',rose='#e99587';
+  oval(0,fur,0,.228,0,.092,.105,.247,12);
+  oval(0,fur,0,.263,.148,.092,.125,.106,10);
+  oval(1,fur,0,.323,.238,.117,.109,.119,12);
   for(const k of [-1,1]){
-    if(cat||tiny){
-      const spread=tiny?.174:.104;
-      tube(1,fur,[[k*.068,.37,.22,.059,.04],[k*spread*.83,.435,.218,.036,.024],[k*spread,tiny?.54:.491,.215,0]],8);
-      tube(1,rose,[[k*.072,.403,.252,.029,.008],[k*spread*.95,tiny?.514:.47,.232,0]],6);
-    }else{
-      oval(1,fur,k*head,.337,.207,.046,bull?.058:.106,.072,9);
-      if(bull)oval(1,white,k*.068,.395,.314,.055,.027,.035);
-    }
-    const eye=k*head*.46;
-    oval(1,cat?'#e5c16a':ink,eye,chin+.018,.338,.024,.027,.017,9);
-    if(cat)oval(1,ink,eye,chin+.018,.35,.013,.023,.01);
-    oval(1,white,eye-.005,chin+.028,.359,.006);
-    oval(1,kind==='mustache'||bull?white:cat?fur:cream,k*(bull?.036:.024),chin-.029,nose-.024,
-      bull?.052:.034,bull?.045:.026,cat?.028:.048);
+    tube(1,fur,[[k*.068,.37,.22,.059,.04],[k*.086,.435,.218,.036,.024],[k*.104,.491,.215,0]],8);
+    tube(1,rose,[[k*.072,.403,.252,.029,.008],[k*.099,.47,.232,0]],6);
+    const eye=k*.05382;
+    oval(1,'#e5c16a',eye,.341,.338,.024,.027,.017,9);
+    oval(1,ink,eye,.341,.35,.013,.023,.01);
+    oval(1,white,eye-.005,.351,.359,.006);
+    oval(1,kind==='mustache'?white:fur,k*.024,.294,.342,.034,.026,.028);
     if(kind==='mustache')tube(1,white,[[k*.019,.295,.366,.015],[k*.057,.294,.358,.012],[k*.085,.307,.344,0]]);
-    if(cat)for(const s of [-1,1])tube(1,'#e3d8c6',[[k*.04,.296,.351,.0017],[k*.157,.294+s*.021,.341,0]],4);
+    for(const s of [-1,1])tube(1,'#e3d8c6',[[k*.04,.296,.351,.0017],[k*.157,.294+s*.021,.341,0]],4);
     for(const end of [-1,1]){
-      const bone=k*end>0?2:3,x=k*width*.65,z=end*.144,r=bull?.049:cat?.027:.035;
+      const bone=k*end>0?2:3,x=k*.0598,z=end*.144,r=.027;
       tube(bone,fur,[[x,.231,z,r*1.34],[x,.116,z-.019,r],[x,.025,z,r*.87]],8);
-      oval(bone,bull?white:fur,x,.025,z+.012,r*1.09,.025,r*1.49);
+      oval(bone,fur,x,.025,z+.012,r*1.09,.025,r*1.49);
     }
   }
-  oval(1,cat?rose:ink,0,chin-.013,nose+(cat?.003:.018),cat?.014:.028,.015,.016);
-  if(!cat)oval(1,rose,0,chin-.063,nose,.018,.026,.012);
-  oval(0,cat?'#2faaa6':'#c6414e',0,.304,.162,width*1.04,.026,.104,10);
+  oval(1,rose,0,.31,.369,.014,.015,.016);
+  oval(0,'#2faaa6',0,.304,.162,.09568,.026,.104,10);
   oval(0,'#ffce51',0,.269,.266,.019,.022,.009);
-  const r=kind==='golden'?.06:cat?.022:.032;
-  tube(4,fur,[[0,.246,-.18,r],[0,.287,-.261,r],[0,.357,-.31,r*.94],
-    [0,cat?.497:.389,bull?-.30:-.39,r*.75],[.018,cat?.532:.415,cat?-.34:bull?-.27:-.46,0]],8);
+  tube(4,fur,[[0,.246,-.18,.022],[0,.287,-.261,.022],[0,.357,-.31,.02068],
+    [0,.497,-.39,.0165],[.018,.532,-.34,0]],8);
   return finish();
 }
 
@@ -93,15 +85,23 @@ function petGeometry(kind,fur) {
   return kind === 'bird' ? wildlifeModel({kind,paint:[fur,fur,'#f8f7ed',fur,'#ebb04a','#fffdfa',null]}) : companion(kind,fur);
 }
 export function campusPetGeometry(id) {
+  // Species portraits use the same builders without a named animal's coat.
+  if(id==='dog')return petGeometry(id,'#bb8052');
+  if(id==='cat')return petGeometry(id,'#92908b');
+  if(id==='bird')return petGeometry(id,'#78869b');
   const pet = walks.find(([name]) => 'campus_' + name.toLowerCase().replaceAll(' ','_') === id);
-  return pet && petGeometry(pet[1],pet[2]);
+  if(!pet)return;
+  const size=dogs.has(id)?dogs.get(id)[1]/38:pet[3];
+  return petGeometry(pet[1],pet[2]).scale(size,size,size);
 }
 export function campusPets(city,ground){
   const pose=new T.Object3D();
   const pets=walks.map(([name,kind,fur,size,x,z,yaw,reach],i)=>{
-    const bird=kind==='bird';
+    const bird=kind==='bird',record=dogs.get('campus_'+name.toLowerCase());
+    if(record)size=record[1]/38;
     const make=()=>petGeometry(kind,fur);
-    return {name,bird,size,x,z,yaw,dx:Math.sin(yaw),dz:Math.cos(yaw),reach,offset:i*4.71,
+    const speciesId=bird?'bird':kind==='cat'||kind==='mustache'?'cat':'dog';
+    return {name,speciesId,speciesName:journalName(speciesId,{}),bird,size,top:kind==='chihuahua'?.67:kind==='golden'?.54:.56,x,z,yaw,dx:Math.sin(yaw),dz:Math.cos(yaw),reach,offset:i*4.71,
       model:batch(city,name,make,1,bird?wildlifeMotion:stride)};
   });
   return (x,z,time,home)=>{
@@ -125,7 +125,7 @@ export function campusPets(city,ground){
       q.model.flush();q.active=true;
       const dist=(a-x)**2+(b-z)**2;
       if(dist<best){
-        best=dist;nearest=q;q.labelX=a;q.labelZ=b;q.labelY=y+scale*(q.bird?.34:.56)+.09;
+        best=dist;nearest=q;q.labelX=a;q.labelZ=b;q.labelY=y+scale*(q.bird?.34:q.top)+.09;
       }
     }
     return nearest;

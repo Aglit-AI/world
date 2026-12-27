@@ -410,5 +410,9 @@ export function arrivals(frame,roads,list,points,show){
   // Read the same locality used by the arrival banner, independent of
   // short-lived street names and storefronts. No extra geocoder request.
   function cityAt(x,z){return regionAt(x,z)[0]||''}
-  return {beginMusic,musicArea,musicCity,musicDistrict,follow,announce,nearbyName,cityAt,reset};
+  function mapCityAt(x,z){
+    const parts=regionAt(x,z),city=parts[0]||'';
+    return parts.stateCode?city+', '+parts.stateCode:city;
+  }
+  return {beginMusic,musicArea,musicCity,musicDistrict,follow,announce,nearbyName,cityAt,mapCityAt,reset};
 }

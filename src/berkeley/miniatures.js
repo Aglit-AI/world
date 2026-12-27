@@ -38,6 +38,19 @@ export function miniature(detailed=false){
   function hoop(color,x,y,z,r,rx=0,ry=0){
     q.setFromEuler(rotation.set(rx,ry,0));add(ring,color,x,y,z,r,r,r);
   }
+  // A regular parametric patch in the same indexed vertex buffer as the
+  // rigid parts. Close a periodic seam with shared normals, not extra faces.
+  function surface(columns,rows,point,wrap=true){
+    const start=vertices.length/3,stride=wrap?columns:columns+1;
+    for(let j=0;j<=rows;j++)for(let i=0;i<stride;i++){
+      const [x,y,z,color]=point(i/columns,j/rows);
+      vertices.push(x,y,z);
+      tint.set(color);colors.push(tint.r,tint.g,tint.b);
+      if(j===0||i===columns)continue;
+      const a=start+(j-1)*stride+i,b=start+(j-1)*stride+(i+1)%stride;
+      indices.push(a,a+stride,b,b,a+stride,b+stride);
+    }
+  }
   function mesh(parent){
     const g=new T.BufferGeometry();
     g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
@@ -48,5 +61,5 @@ export function miniature(detailed=false){
     parent.add(ob);
     return ob;
   }
-  return {box,bead,rod,hoop,mesh};
+  return {box,bead,rod,hoop,surface,mesh};
 }

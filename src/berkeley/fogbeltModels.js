@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {sculpture} from './artGeometry.js';
+import {sculpture,reliefFinish} from './artGeometry.js';
 
 // Sculptural studies in World metres. See fogbeltArt for artwork, artist,
 // material and location sources. Relief and fine detail are interpretive.
@@ -232,6 +232,7 @@ export function fogbelt({id,x,z,work},ground,{parent},store,offset){
       for(let pair of (dict[label[j]]||'').split(' '))if(pair)bar(p(+pair[0]),p(+pair[1]),.083*h,.052*h,c);
     }
   }
+  let motion;
   switch(id){
 
     case 'fogbelt-6467168692':{
@@ -580,22 +581,41 @@ export function fogbelt({id,x,z,work},ground,{parent},store,offset){
       break;
     }
     case 'fogbelt-6498982997':{
-      frame(0,0,-.792);
-      slab(0,0,1.036,.993,.244,grey);
-      block(0,.277,0,.818,.067,.823,iron);
-      bar([0,.299,0],[0,3.118,0],.412,.409,steel);
-      contact(0,0,.493,.501,3.172);
-      for(let k of sides){
-        bar([0,2.967,0],[k*.713,4.355,0],.271,.319,steel);
-        const p=[k*.713,4.355,.303*k];
-        beam([p[0],p[1],-.383],[p[0],p[1],.383],.167,slate,.167,16);
-        const a=k<0?-.317:.963,P=(x,y)=>add(p,[x*cos(a)+y*sin(a),y*cos(a)-x*sin(a),0]);
-        const joint=P(0,-.571),tip=P(0,4.913);
-        bar(joint,tip,.281,.161,'#b9c5cf');
-        bar(joint,P(2.611*k,-.571),.281,.162,'#b2bac1');
-        chip(P(-.132,-.519),P(-.134,4.903),.022,white);
-        for(let u of [0,.4,.8])bar(P(-.129,u*4.449),P(.132,u*4.449),.025,.184,iron);
+      // SFAC 1997.5. One short transverse axle, two independent blades.
+      // https://kiosk.sfartscommission.org/Media/images/1997.5_detail1.JPG
+      const yaw=-.792,pivot=3.67;
+      frame(0,0,yaw);
+      const granite='#aaa69c';
+      slab(0,0,.502,.502,.461,grey);
+      block(0,1.02,0,.502,1.129,.502,granite);
+      block(0,1.589,0,.494,.011,.494,slate);
+      block(0,2.16,0,.502,1.132,.502,granite);
+      plaque(.071,1.321,.236,.218,.159,darkBronze,'#ad976e',4);
+      contact(0,0,.502,.502,2.726);
+      disk(0,0,2.726,.043,.217,slate,.217,16);
+      disk(0,0,2.769,.901,.096,steel,.094,16);
+      post(0,0,.098,pivot,2.726);
+      beam([0,pivot,-.366],[0,pivot,.366],.092,slate,.092,16);
+      const slices=[];
+      for(const k of sides){
+        const z=.254*k;
+        beam([0,pivot,z-.121],[0,pivot,z+.121],.121,iron,.121,16);
+        beam([0,pivot,z-.124],[0,pivot,z+.124],.083,steel,.083,16);
+        const start=vertices.length,angle=k<0?-.123:-1.267;
+        const P=(x,y,d)=>[x*cos(angle)+y*sin(angle),pivot+y*cos(angle)-x*sin(angle),z+d];
+        function skin(a,b,h,t,c){
+          plate([P(a,h,.068),P(b,h,.068),P(b,t,.068),P(a,t,.068)],[0,0,-.136],c,'#838989');
+          for(const d of sides)plate([P(a,h,.071*d),P(b,h,.071*d),P(b,h+.014,.071*d),P(a,h+.014,.071*d)],[0,0,-.004*d],white,steel);
+        }
+        skin(-.128,.128,-.128,5.3584,'#c0c2bb');
+        skin(.128,2.0818,-.128,.128,'#b4b8b6');
+        for(const d of sides){
+          face([P(-.128,-.128,d*.07),P(-.108,-.108,d*.07),P(-.108,5.358,d*.07),P(-.128,5.358,d*.07)],white);
+          face([P(.12,-.116,d*.071),P(2.082,-.116,d*.071),P(2.082,.113,d*.071)],'#c9ccc9');
+        }
+        slices.push([start,vertices.length,k]);
       }
+      motion={slices,yaw,pivot};
       break;
     }
     case 'fogbelt-7191732933':{
@@ -709,12 +729,44 @@ export function fogbelt({id,x,z,work},ground,{parent},store,offset){
       break;
     }
     case 'fogbelt-4110675636':{
+      // SFAC 1948.1. The inventory separates the granite, lotus throne
+      // and figure. The three sections overlap 1/2 inch at the seat.
+      // https://kiosk.sfartscommission.org/Media/images/1948.1_overall.jpg
       frame(0,0,-1.769);
-      slab(0,0,1.724,1.37,.221,grey);
-      stone(.221,1.703,1.341,.141,shade,.073);
-      disk(0,0,.36,.137,.69,patina,.745,24);
-      around(15,t=>oval(...radial(t,.702,.497),.099,.103,.083,verdigris,0,0,8));
-      post(0,0,.753,2.796);
+      const patina='#434039',verdigris='#60594b',oxide='#302f2c',glint='#a38b61';
+      slab(0,0,2.4384,2.4384,.562,'#858279');
+      block(0,.5985,0,2.407,.073,2.407,'#a09b8d');
+      contact(0,0,2.407,2.407,.635);
+      profiles([[.635,1.0668,1.0668],[.68,1.0668,1.0668],[.735,.987,.987],[.817,.958,.958],
+        [.845,.999,.999],[.89,.982,.982],[.961,.736,.736],[1.078,.758,.758],[1.246,.834,.834],
+        [1.31,.816,.816],[1.3335,.756,.756]],patina,32);
+      post(0,0,1.0668,1.3335,.635);
+      post(0,0,.736,2.42,1.3335);
+      for(const k of sides){
+        const at=k===1?1.13:.956;
+        around(18,a=>{
+          // Raised petals close to a point along the outside lip.
+          const leaf=(u,v)=>{
+            const h=at+k*.187*v,w=.169*(1-.831*v*v);
+            return radial(a+.162*k+(2*u-1)*w,.773+.109*v+.073*sin(PI*u)*sin(PI*v),h);
+          };
+          grid(4,4,leaf,verdigris);
+          tube([leaf(.5,.08),leaf(.5,.52),leaf(.5,.94)],.011,patina,false,4,3);
+        });
+      }
+      // Openwork aureole, set behind the shoulders. The inner edge
+      // clears the curls so sky and foliage remain visible in the gap.
+      const cy=3.0492,H=(a,r,d=0)=>[r*sin(a),cy+r*cos(a),d-.267];
+      for(const side of sides)grid(48,1,(u,v)=>H(u*tau,.536+.174*v,side*.028),patina);
+      for(const r of [.536,.71])grid(48,1,(u,v)=>H(u*tau,r,.028-.056*v),oxide);
+      for(const r of [.545,.573,.673,.698])hoop(0,cy,-.237,r,.01,verdigris,0,0,48);
+      around(28,a=>{
+        const motif=[H(a,.584,.029),H(a+.096,.624,.029),H(a,.667,.029),H(a-.096,.624,.029)];
+        for(let j=0;j<4;j++)face([motif[j],motif[(j+1)%4],H(a,.626,.047)],j%2?verdigris:'#625b49');
+      });
+      for(const k of sides)bar([k*.183,2.17,-.215],[k*.222,2.51,-.267],.054,.032,patina);
+      const seat=vertices.length;
+      for(const k of sides)oval(k*.428,1.792,.007,.166,.158,.201,patina,0,0,12);
       for(let k of sides){
         oval(.397*k,.684,0,.372,.197,.387,patina,.178*k,.034,13);
         oval(k*.28,.675,.369,.421,.119,.163,verdigris,k*.26,0,12);
@@ -725,8 +777,8 @@ export function fogbelt({id,x,z,work},ground,{parent},store,offset){
         const h=1.075+.103*i;
         tube([[-.481,h-.093,.041],[-.368,h-.077,.247],[.002,h-.164,.37],[.388,h+.082,.247],[.459,h+.188,.118]],.017,verdigris,false,6,11);
       }
-      limb([-.461,1.806,.017],[-.592,1.254,.153],[-.521,1.483,.476],.162,patina,.433);
-      hand([-.504,1.576,.487],.478,-1,verdigris);
+      limb([-.461,1.806,.017],[-.592,1.254,.153],[-.453,1.548,.462],.162,patina,.433);
+      hand([-.449,1.635,.473],.478,-1,verdigris);
       limb([.443,1.787,.002],[.617,1.271,.045],[.119,1.036,.421],.184,patina,.412);
       palm([.072,1.034,.421],.248,verdigris);
       portrait([0,2.297,.073],.701,verdigris,patina,.41,.245,true);
@@ -734,37 +786,71 @@ export function fogbelt({id,x,z,work},ground,{parent},store,offset){
       oval(0,2.723,.021,.132,.079,.125,patina);
       for(let j=0;j<4;j++)around(13,a=>shape(new T.SphereGeometry(.05,6,4).translate(...radial(a+.128*j,.29-.008*j*j,2.462+.065*j)),oxide));
       oval(0,2.373,.378,.019,.019,.021,glint);
+      for(let i=seat+1;i<vertices.length;i+=3)vertices[i]=1.3208+(vertices[i]-.497)*.776;
       break;
     }
     case 'fogbelt-4110675669':{
+      // Peace Lantern, photographed in the garden's visitor guide, p.12.
+      // Keep the lattice hollow. No transparent glass or invented light.
       frame(0,0,.366);
-      slab(0,0,1.73,1.714,.147,grey);
-      stone(.147,1.529,1.521,.179,paleStone,.087);
-      pedestal([[.326,1.232,1.228,.489,shade],[.815,1.32,1.311,.113,grey],[.928,1.219,1.216,.118,paleStone]]);
-      plaque(0,.568,.631,.388,.393,slate,shade,6);
-      contact(0,0,1.255,1.263,1.243);
-      post(0,0,.419,3.741);
-      const jade='#426b61';
-      profiles([[1.045,.548,.548],[1.157,.532,.532],[1.227,.365,.365],[1.332,.267,.267],[1.409,.289,.289],[1.484,.225,.225],[1.892,.225,.225],[1.952,.295,.295],[2.011,.272,.272],[2.132,.479,.479],[2.23,.665,.665],[2.314,.676,.676],[2.344,.416,.416]],jade,24);
-      for(let [y,r] of [[1.073,.524],[1.418,.274],[1.905,.261],[2.268,.649],[3.025,.539]])hoop(0,y,0,r,.037,mint,PI/2,0,24);
-      disk(0,0,2.336,.049,.531,patina,.531,8);
-      disk(0,0,2.981,.059,.533,patina,.533,8);
-      around(8,t=>{
-        bar(radial(t,.516,2.369),radial(t,.516,3.029),.055,.069,jade);
-        const p=(u,h)=>mix(radial(t,.511,h),radial(t+PI/4,.511,h),u);
-        for(let j=1;j<5;j++)bar(p(j/5,2.381),p(j/5,3.012),.021,.022,jade);
-        for(let j=1;j<7;j++){
-          const y=2.383+j*.085;
-          bar(p(0,y),p(1,y),.027,.023,verdigris);
+      const jade='#526d5c',lip='#748978',cast='#334c43',bronze='#44584c';
+      function course(w,b,y,h,c){
+        const corners=[[w,b],[b,w],[-b,w],[-w,b],[-w,-b],[-b,-w],[b,-w],[w,-b]];
+        const top=corners.map(([x,z])=>[x,h,z]);
+        face(top,c);
+        for(let j=0;j<8;j++){
+          const p=top[j],q=top[(j+1)%8];
+          face([p,q,add(q,[0,y-h,0]),add(p,[0,y-h,0])],c);
         }
-        const q=(u,v)=>mix(radial(t,1.042-.901*v,3.046+.361*v*v+.127*(1-v)),radial(t+PI/4,1.042-.901*v,3.046+.361*v*v+.127*(1-v)),u);
-        grid(10,6,(u,v)=>add(q(u,v),[0,-.102*sin(u*PI)*(1-v),0]),jade);
-        tube(path(8,u=>q(0,8*u/7)),.036,mint,false,6,8);
-        oval(...radial(t,1.042,3.179),.057,.077,.059,jade,0,0,8);
+        contact(0,0,2*w,2*b,h);
+        contact(0,0,2*b,2*w,h);
+        // One short strip at each chamfer, kept inside the outline.
+        for(const i of sides)for(const j of sides){
+          const t=b+(w-b)*.25;
+          contact(i*t,j*t,(w-b)*.7,(w-b)*.7,h,PI/4);
+        }
+      }
+      course(.846,.623,Math.min(-.09,grade(0,0)-.09),.299,'#aaa18b');
+      course(.851,.597,.299,.35,'#c0b79e');
+      course(.637,.485,.35,1.021,'#cfc2a3');
+      course(.645,.49,1.021,1.062,'#bbb094');
+      plaque(0,.663,.618,.494,.408,'#7b786a','#b9af92',7);
+      disk(0,0,1.062,.069,.476,cast,.474,8);
+      disk(0,0,1.131,.148,.451,jade,.322,8);
+      disk(0,0,1.279,.05,.356,lip,.342,8);
+      disk(0,0,1.329,.067,.309,cast,.231,12);
+      around(16,a=>tube([radial(a-.169,.414,1.176),radial(a,.357,1.266),radial(a+.169,.414,1.176)],.013,lip,false,5,5));
+      profiles([[1.396,.243,.243],[1.451,.177,.177],[1.523,.155,.155],[2.224,.148,.148],[2.319,.176,.176],[2.391,.238,.238]],jade,16);
+      post(0,0,.194,2.39,1.062);
+      for(const y of [1.553,1.889,2.216]){
+        disk(0,0,y-.039,.078,.17,cast,.17,16);
+        for(const k of sides)disk(0,0,y+k*.029-.01,.02,.188,lip,.188,16);
+      }
+      for(const [y,h,r,t,ink] of [[2.39,.05,.26,.26,cast],[2.44,.084,.235,.354,jade],
+        [2.524,.038,.371,.371,lip],[2.562,.087,.314,.335,cast],[2.649,.045,.347,.347,jade],
+        [2.694,.045,.306,.288,cast],[3.136,.044,.289,.326,jade]])disk(0,0,y,h,r,ink,t,8);
+      around(8,a=>{
+        const p=radial(a,.274,2.716),q=radial(a+PI/4,.274,2.716);
+        beam(p,add(p,[0,.448,0]),.022,bronze,.022,7);
+        const cell=(u,v)=>add(mix(p,q,u),[0,v*.448,0]);
+        for(const k of sides)for(let j=-1;j<4;j++){
+          const lo=Math.max(0,-j),hi=Math.min(2,4-j);
+          const at=t=>cell(k<0?1-t*.5:t*.5,(t+j)/4);
+          if(lo<hi)beam(at(lo),at(hi),.0067,cast,.0067,4);
+        }
+        // Concave tiled roof with slightly lifted ends and rolled ribs.
+        const roof=(u,v)=>{
+          const r=.089+.469*v,y=3.536-.393*v+.066*v*v+.043*(2*u-1)**2*v**3;
+          return mix(radial(a,r,y),radial(a+PI/4,r,y),u);
+        };
+        grid(6,5,roof,bronze);
+        grid(6,1,(u,v)=>add(roof(u,1),[0,-.039*v,0]),jade);
+        tube(path(6,t=>roof(0,t*1.2)),.014,lip,false,5,7);
+        beam(roof(0,1),add(roof(0,1),[0,.046,0]),.023,cast,.01,6);
       });
-      disk(0,0,3.383,.118,.199,jade,.143);
-      oval(0,3.565,0,.146,.122,.142,mint);
-      disk(0,0,3.645,.101,.093,patina,.006,16);
+      disk(0,0,3.511,.044,.114,cast,.112,8);
+      disk(0,0,3.555,.057,.071,jade,.043,12);
+      oval(0,3.667,0,.076,.079,.076,cast);
       break;
     }
     case 'fogbelt-4212477106':{
@@ -971,10 +1057,51 @@ export function fogbelt({id,x,z,work},ground,{parent},store,offset){
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
   const finish=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,specular:0x373937,shininess:37});
+  // Preserve the seated bronze’s eyelids and palm in the garden shade.
+  if(id==='fogbelt-4110675636')reliefFinish(finish);
   const mesh=new T.Mesh(geometry,finish);
   geometry.addEventListener('dispose',()=>finish.dispose());
   mesh.name=work.name;
   mesh.position.set(x,base,z);
   mesh.castShadow=mesh.receiveShadow=true;
+  if(motion)balance(mesh,motion);
   parent.add(mesh);
+}
+
+// Phase comes from the render clock. No timer, scene traversal or work
+// for a culled piece. Rotate only the two steel skins and their normals.
+// Always start with the rest pose so re-entering a cell cannot add drift.
+function balance(mesh,{slices,yaw,pivot}){
+  const {position,normal}=mesh.geometry.attributes;
+  const rest=position.array.slice(),directions=normal.array.slice();
+  const c=cos(yaw),s=sin(yaw);
+  const first=slices[0][0],count=slices.at(-1)[1]-first;
+  mesh.geometry.boundingSphere=new T.Sphere(new T.Vector3(0,pivot,0),5.45);
+  let last=-1;
+  function turn(src,dst,j,h,cs,sn){
+    const x=src[j]*c-src[j+2]*s,y=src[j+1]-h;
+    const dx=x*(cs-1)+y*sn;
+    dst[j]=src[j]+dx*c;
+    dst[j+1]=h+y*cs-x*sn;
+    dst[j+2]=src[j+2]-dx*s;
+  }
+  mesh.onBeforeRender=()=>{
+    const tick=Math.floor(performance.now()*.03);
+    if(tick===last)return;
+    last=tick;
+    const t=tick/30;
+    for(const [a,b,k] of slices){
+      const drift=k<0?.17*sin(.39*t)+.085*sin(.73*t):.21*sin(.53*t)+.06*sin(.27*t);
+      const cs=cos(drift),sn=sin(drift);
+      for(let j=a;j<b;j+=3){
+        turn(rest,position.array,j,pivot,cs,sn);
+        turn(directions,normal.array,j,0,cs,sn);
+      }
+    }
+    for(const attr of [position,normal]){
+      attr.clearUpdateRanges();
+      attr.addUpdateRange(first,count);
+      attr.needsUpdate=true;
+    }
+  };
 }

@@ -13,18 +13,18 @@ function starField(rows){
   const geo=new T.BufferGeometry();
   geo.setAttribute('position',new T.Float32BufferAttribute(points,3));
   geo.setAttribute('appearance',new T.Float32BufferAttribute(appearance,2));
-  const uniforms={basis:{value:new T.Matrix3()},amount:{value:0},moon:{value:new T.Vector3()},scale:{value:1}};
+  const uniforms={basis:{value:new T.Matrix3()},amount:{value:0},moon:{value:new T.Vector3()},moonRadius:{value:0},scale:{value:1}};
   const material=new T.ShaderMaterial({
     transparent:true,depthWrite:false,blending:T.AdditiveBlending,uniforms,
     vertexShader:`
       uniform mat3 basis;
-      uniform float amount,scale;
+      uniform float amount,scale,moonRadius;
       uniform vec3 moon;
       attribute vec2 appearance;
       varying vec3 tint;
       void main(){
         vec3 dir=basis*position;
-        float strength=smoothstep(.008,.25,dir.y)*(1.-smoothstep(.99975,.99987,dot(dir,moon)));
+        float strength=smoothstep(.008,.25,dir.y)*smoothstep(.9*moonRadius,1.1*moonRadius,length(dir-moon));
         tint=amount*strength*mix(vec3(.66,.81,1.),vec3(1.,.67,.42),appearance.y)*appearance.x*1.75;
         gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*dir*10.,1.);
         gl_Position.z=gl_Position.w*.999998;
@@ -53,6 +53,7 @@ export function starlight(root,frame,asset,renderer){
       if(field){
         field.material.uniforms.basis.value.fromArray(sky.rotation);
         field.material.uniforms.moon.value.fromArray(sky.moon);
+        field.material.uniforms.moonRadius.value=sky.moonRadius;
         field.material.uniforms.scale.value=Math.min(1.7,Math.max(.85,renderer.domElement.height/860));
       }
     }

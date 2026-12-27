@@ -32,6 +32,17 @@ export const detailedAreas=[
     berkeley([[-33,5],[-17,0],[-13,-18],[-8,-27],[7,-27],[16,8],[8,16],
       [-9,20],[-16,11],[-31,15]])
   ]},
+  // Walk-through assemblies, limited to the actual authored portions.
+  {id:'berkeley-hearst',name:'Hearst Mining Circle and Moore Lobby',polygons:[
+    berkeley([[44.9,-228.1],[71.6,-235.8],[67,-251.3],[40.4,-243.6]]),
+    berkeley([[65,-184],[76,-194],[91,-187],[85,-170],[69,-170]])
+  ]},
+  {id:'berkeley-wallace',name:'Valley Life Sciences Building · Wallace Atrium',polygons:[
+    berkeley([[-392.6,24],[-390,23.2],[-380.8,53.4],[-383.4,54.2]]),
+    berkeley([[-397.6,58.5],[-376.9,52.2],[-371.8,68.9],[-392.5,75.2]])
+  ]},
+  {id:'denon-interior',name:'Salle des États',polygons:[[[2.3364164,48.8602224],[2.3366729,48.8601606],[2.3365555,48.8599497],[2.3362991,48.8600115]]]},
+  {id:'deep-time-interior',name:'Deep Time',polygons:[[[-77.0258211,38.8907874],[-77.0260981,38.8907857],[-77.0260997,38.8909474],[-77.0258227,38.8909491]]]},
   {id:'berkeley-sproul',name:'Sather Gate and Sproul Plaza',polygons:[
     berkeley([[-160,183],[-142,180],[-137,213],[-128,220],[-121,260],
       [-107,264],[-103,285],[-117,293],[-109,349],[-135,354],[-150,300],

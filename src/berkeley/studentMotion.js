@@ -45,7 +45,7 @@ export function prepareActivity(h,role,delay){
     point.set(x,y,z).applyQuaternion(gear.quaternion).add(gear.position);
     placeHand(sk,p,isLeft,isLeft?left:right,point,along);
   }
-  h.carryBody=(sk,p)=>{
+  h.carryBody=(sk,p,dt)=>{
     const q=p.q;
     if(kit.rally){
       if(kit.talking)return;
@@ -61,6 +61,7 @@ export function prepareActivity(h,role,delay){
       p.hy-=.45*bend*bend;
       return;
     }
+    if(clarinet)kit.lower=T.MathUtils.damp(kit.lower||0,kit.talking?1:0,9,dt);
     pose();
     if(kit.talking)return;
     if(role==='piano'){
@@ -110,13 +111,19 @@ export function prepareActivity(h,role,delay){
       hat.scale.setScalar(.69);
     }
     if(clarinet){
-      const ob=kit.reed;
-      anchor(gear,sk,head,0,fit?.mouth??.065,fit?.front??.112);
-      if(kit.talking)gear.position.add(off.set(.08,-.18,.12).applyQuaternion(gear.quaternion));
-      axis.set(0,0,1).applyQuaternion(ob.quaternion);
-      off.copy(axis).applyQuaternion(gear.quaternion);
-      grip(sk,p,true,.026,axis.y*.253,axis.z*.253,off);
-      grip(sk,p,false,-.026,axis.y*.416,axis.z*.416,off);
+      // Native head space is relative to the jaw pivot. Convert its lip
+      // contact to prop space once, including the scale of the skull.
+      const size=sk.scale*sk.bones.head.scale.x;
+      anchor(gear,sk,head,0,fit?.mouth??-.004*size,fit?.front??.091*size);
+      if(kit.lower)gear.position.add(off.set(.042,-.087,.042).multiplyScalar(kit.lower).applyQuaternion(gear.quaternion));
+      axis.set(0,0,1).applyQuaternion(kit.reed.quaternion);
+      // The bore points down. Both thumbs point UP towards the reed.
+      off.copy(axis).applyQuaternion(gear.quaternion).negate();
+      // Set the palms outside the bore so the curved fingertips can
+      // come down onto the keys, including when he lowers the bell.
+      const keys=.018;
+      grip(sk,p,true,.037,axis.y*.253+axis.z*keys,axis.z*.253-axis.y*keys,off);
+      grip(sk,p,false,-.037,axis.y*.425+axis.z*keys,axis.z*.425-axis.y*keys,off);
     }else if(role==='trumpet'){
       anchor(gear,sk,head,0,(fit?.mouth??.065)-.37,(fit?.front??.112)-.21);
       grip(sk,p,true,.025,.316,.46);

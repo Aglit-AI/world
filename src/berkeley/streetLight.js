@@ -154,7 +154,7 @@ export function streetLight(origin){
       shader.fragmentShader.replace('#include <opaque_fragment>',`
         vec2 bakedLight=texture2D(streetLight,streetUv+.5).rg*(1.-smoothstep(.36,.5,max(abs(streetUv.x),abs(streetUv.y))));
         outgoingLight*=1.-vec3(.48,.43,.32)*bakedLight.r;
-        outgoingLight+=vec3(1.,.54,.21)*bakedLight.g*streetNight*(.07+.33*diffuseColor.rgb);
+        outgoingLight+=vec3(1.,.56,.24)*bakedLight.g*streetNight*(.12+.46*diffuseColor.rgb);
         #include <opaque_fragment>
       `);
   }

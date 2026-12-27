@@ -54,8 +54,15 @@ export function plateau(frame,changed){
     }
     if(!index){
       const catalog=await read(api+code+'-bldg-lod2-latest/tileset.json',signal);
-      const url=catalog.root.children.find(c=>c.content?.uri?.startsWith(assets))?.content.uri;
-      if(!url)return;
+      if(signal.aborted)return;
+      // Ube and other municipalities without LOD2 can return an empty
+      // root. Remember that result until the municipality changes.
+      const url=catalog.root?.children?.find(c=>c.content?.uri?.startsWith(assets))?.content.uri;
+      if(!url){
+        index=[];
+        notify('Map outlines');
+        return;
+      }
       const {root}=await read(url,signal);
       if(signal.aborted)return;
       const tiles=[];

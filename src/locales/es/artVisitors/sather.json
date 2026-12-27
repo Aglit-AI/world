@@ -1,0 +1,664 @@
+{
+ "0": [
+  "history",
+  "s0",
+  "¿Te imaginas seis torres? Era uno de los primeros planes para Berkeley. Yo seguiría buscando a mis amigos.",
+  {
+   "cal_serena": "Querían hacer seis torres. Estoy dibujando esta por los cuatro lados. Veinticuatro dibujos habrían acabado conmigo."
+  }
+ ],
+ "1": [
+  "history",
+  "s0",
+  "Howard quedó cuarto en el concurso de diseño y aun así le dieron la torre. Se lo voy a comentar a mi profe cuando vaya a revisar mi nota."
+ ],
+ "2": [
+  "history",
+  "s0",
+  "Howard dibujó departamentos de estudiantes en uno de sus planos de la torre. Ya oigo a los vecinos de arriba."
+ ],
+ "3": [
+  "history",
+  "s0",
+  "En 1911 Jane Sather donó 225 mil dólares para la torre con campanas y todo. Menos mal. ¿Cómo se organiza una colecta para un sol grave?"
+ ],
+ "4": [
+  "history",
+  "s0",
+  "Quedé con mi mamá en Sather. Ella se fue a la puerta y yo a la torre. Como Jane Sather pagó las dos, decidimos echarle la culpa a Jane."
+ ],
+ "5": [
+  "history",
+  "s0",
+  "En 1914 terminaron la estructura de acero e hicieron una fiesta en el mirador. ¿A quién le tocó subir la ensalada por una escalera de mano?",
+  {
+   "cal_emil": "En 1914 celebraron en el mirador que terminaron la estructura de acero. Si algún día consigo que mis amigos suban las escaleras, también hago fiesta."
+  }
+ ],
+ "6": [
+  "history",
+  "s0",
+  "Mi historia favorita de Cal es la de Wheeler. Cuentan que el presidente subió al banquete por una escalera de mano y bajó en la cesta de una grúa. Un genio."
+ ],
+ "7": [
+  "history",
+  "s0",
+  "En 1914 los estudiantes organizaron la ceremonia de la primera piedra. Mi grupo de laboratorio sigue intentando acordar una hora para vernos."
+ ],
+ "8": [
+  "history",
+  "s0",
+  "La generación de 1914 pasó por aquí en su paseo de despedida. La torre seguía en obras. Imagínate la foto de graduación con los andamios."
+ ],
+ "9": [
+  "history",
+  "s0",
+  "¿Ves el granito? Lo trajeron desde las faldas de Sierra Nevada. Y yo necesito un descanso solo para subir desde Sproul."
+ ],
+ "10": [
+  "history",
+  "s0",
+  "¿Esos árboles tan raros? Trajeron 54 plátanos de la feria de San Francisco de 1915. Un siglo aquí y siguen con el mismo corte de pelo.",
+  {
+   "cal_miko": "Esos plátanos vinieron de la feria de 1915. Me conozco uno por uno los de este camino. Es que practico la marcha de espaldas."
+  }
+ ],
+ "11": [
+  "history",
+  "s0",
+  "Cuando abrieron en 1916, subir costaba diez centavos. Justo lo que llevo en el bolsillo. ¿Me respetarán el precio?"
+ ],
+ "12": [
+  "history",
+  "s0",
+  "En 1944 subieron el ascensor a 25 centavos para ayudar a pagar alojamiento estudiantil. ¿Cuántos viajes harían falta para mi alquiler?"
+ ],
+ "13": [
+  "history",
+  "s0",
+  "Más de mil visitas un domingo concurrido de 1920. Retiro lo dicho. La fila del café junto al Glade está bien."
+ ],
+ "14": [
+  "history",
+  "s0",
+  "¿El Lincoln que está al pie de la torre? Es del escultor del monte Rushmore. Prefiero este tamaño. Te sacas una foto sin alquilar un helicóptero."
+ ],
+ "15": [
+  "building",
+  "s1",
+  "Pasé una hora sombreando la punta de la torre. Es de mármol blanco. El granito gris termina justo debajo. ¿Me prestas la goma?",
+  {
+   "cal_serena": "Por fin me salió el granito en el dibujo. ¿Cómo? ¿La punta es de mármol blanco? Bueno. Me vas a tener que prestar la goma."
+  }
+ ],
+ "16": [
+  "building",
+  "s1",
+  "Quinientas toneladas de acero ahí dentro y van y las tapan. Mi compañero estudia ingeniería civil. Le duele en el alma."
+ ],
+ "17": [
+  "building",
+  "s1",
+  "Los cimientos bajan cinco metros y medio. Cada vez que dibujo la torre mi amiga de geología me pregunta dónde está el resto."
+ ],
+ "18": [
+  "building",
+  "s1",
+  "Dejaron pisos alternos sin riostras para que la torre ceda un poco si tiembla. Llevo tres años de yoga y sigue siendo más flexible que yo."
+ ],
+ "19": [
+  "building",
+  "s1",
+  "Según Berkeley, la torre pesa más de cinco millones de kilos. Cada vez que alguien dice que se ve ligera me muerdo la lengua."
+ ],
+ "20": [
+  "clock",
+  "s0",
+  "En 1915 el periódico estudiantil creyó que con cuatro relojes en marcha se acabarían las tardanzas. ¿A ti qué tal te va?",
+  {
+   "cal_omar": "Cuatro relojes tiene esta torre y aun así llego al ensayo justo cuando Tess empieza a contar. A ver, la cuesta es larguísima."
+  }
+ ],
+ "22": [
+  "clock",
+  "s2",
+  "Cada esfera mide más de cinco metros de diámetro. Mi compañero ve la hora desde el Glade y aun así se pierde la clase."
+ ],
+ "23": [
+  "clock",
+  "s2",
+  "Cuatro motores y una conexión mecánica para que los relojes se pongan de acuerdo. Quiero una de esas para mi trabajo en grupo.",
+  {
+   "cal_tess": "Los cuatro relojes se sincronizan con un mecanismo. Para los metales estamos yo, mi caja y el miedo que les doy."
+  }
+ ],
+ "24": [
+  "clock",
+  "s2",
+  "Una vez puse de excusa un apagón. Resulta que los relojes tienen baterías de reserva. Mi ayudante de clase ya lo sabía.",
+  {
+   "cal_selma": "Mi excusa dependía de que con el apagón se pararan los relojes. Tienen baterías de reserva. Necesito otra excusa antes de llegar a Doe."
+  }
+ ],
+ "25": [
+  "clock",
+  "s2",
+  "El viejo mecanismo de dar las horas de Bacon Hall se jubiló en una vitrina. Toda una carrera a golpe por hora."
+ ],
+ "26": [
+  "clock",
+  "s2",
+  "Los números son de bronce fundido. Cada vez que levanto la vista pienso en la persona que tuvo que colocar el doce."
+ ],
+ "27": [
+  "clock",
+  "s2",
+  "Hicieron las agujas en Springfield, Massachusetts, en 1915. Tanto viaje para acabar dando vueltas en el mismo sitio."
+ ],
+ "28": [
+  "clock",
+  "s2",
+  "El mecanismo que da las horas está encima del carillón. Me encanta que hasta los campaneros tengan un vecino ruidoso en el piso de arriba."
+ ],
+ "29": [
+  "fossils",
+  "s3",
+  "Rápido, ¿qué animal abunda más entre los fósiles de brea de la torre? El lobo terrible. Si dijiste ardillas, llevas demasiado tiempo en Cal.",
+  {
+   "cal_dev": "Yo decía que los fósiles más comunes de los pozos de brea serían de ardillas. Pues son de lobo terrible. Esos me habrían dejado el sándwich en paz."
+  }
+ ],
+ "31": [
+  "fossils",
+  "s3",
+  "Hay unos 300 mil fósiles en el Campanile. He tenido compañeros de laboratorio capaces de etiquetarlos todos mal antes del almuerzo."
+ ],
+ "32": [
+  "fossils",
+  "s3",
+  "Los fósiles de La Brea llegaron en 1913. Las visitas tuvieron que esperar hasta 1916. Los más viejos del campus eligieron cuarto primero."
+ ],
+ "33": [
+  "fossils",
+  "s3",
+  "Le conté a mi cita lo de los fósiles de La Brea en la torre. Luego empecé con los pozos de McKittrick. Con un pozo de brea le bastaba."
+ ],
+ "34": [
+  "fossils",
+  "s3",
+  "Camellos. De Los Ángeles. En un campanario de Berkeley. Me encanta terminar esa frase y ver las caras."
+ ],
+ "35": [
+  "fossils",
+  "s3",
+  "Algunos buitres de la colección quedaron atrapados por ir detrás de comida gratis. Me acuerdo de ellos cada vez que hay feria de clubes."
+ ],
+ "36": [
+  "fossils",
+  "s3",
+  "El Smilodon ocupa el segundo lugar entre los fósiles de brea de la torre. Ve a ver el esqueleto en el VLSB. Se da cuenta si no usaste hilo dental."
+ ],
+ "37": [
+  "fossils",
+  "s3",
+  "El profesor Donald Savage ayudó a que el tigre dientes de sable fuera el fósil de California en 1974. Con ese apellido, ¿quién más iba a ser?"
+ ],
+ "38": [
+  "fossils",
+  "s3",
+  "Dicen que alguien colocó esqueletos para asustar a la gente cuando se abriera el ascensor. Ya sé que es un cuento. Pasa tú primero."
+ ],
+ "39": [
+  "fossils",
+  "s3",
+  "¿Por qué guardar fósiles en un campanario? Antes daban paleontología al lado, en Bacon Hall. A ver quién oía al profe a las doce."
+ ],
+ "40": [
+  "fossils",
+  "s3",
+  "Veinte toneladas de fósiles en la torre, incluidos los perezosos terrestres. Quiero que mi grupo de estudio adopte uno de mascota."
+ ],
+ "41": [
+  "bells",
+  "s0",
+  "Con las doce primeras campanas mandaron a un especialista desde Inglaterra. Yo también habría leído dos veces las instrucciones y lo habría llamado."
+ ],
+ "42": [
+  "bells",
+  "s0",
+  "Subieron las primeras campanas por fuera de la torre. A mí ya me pone nervioso ver a alguien subir las escaleras con un café."
+ ],
+ "43": [
+  "bells",
+  "s0",
+  "En 1917 un estudiante tocó las campanas por un partido y las fábricas del oeste de Berkeley contestaron con silbatos. Ojalá se siguiera haciendo.",
+  {
+   "cal_brian": "En 1917 las fábricas contestaron a las campanas con silbatos. A mi clarinete se le escapa un solo chillido y Tess ya me está mirando."
+  }
+ ],
+ "44": [
+  "bells",
+  "s0",
+  "Isaac Flagg daba griego y consiguió que le pusieran un poema en una campana. A mí ni el Daily Cal me publica la carta."
+ ],
+ "45": [
+  "bells",
+  "s0",
+  "Una campana lleva el sello de la universidad. Por fin hay un sello en este campus que no puedo pisar sin querer."
+ ],
+ "46": [
+  "bells",
+  "s4",
+  "¿La excusa más increíble para un envío atrasado? Las primeras campanas se demoraron por los submarinos de la Primera Guerra Mundial."
+ ],
+ "47": [
+  "bells",
+  "s4",
+  "¿Veintidós campanas? Todavía no. ¿Veintitrés? Ahora sí tienes un carillón. Perdón. Les prometí a mis amigos que dejaría de corregir a la gente.",
+  {
+   "cal_rafi_deck": "Antes corregía a mis citas si le decían campanario al carillón. Para ser carillón necesita 23 campanas como mínimo. En fin, el viernes estoy libre."
+  }
+ ],
+ "49": [
+  "bells",
+  "s4",
+  "Le quitaron la palabra «carillón» al nombre de la medalla de Berkeley. Cuando lo digo en voz alta yo se la vuelvo a poner."
+ ],
+ "50": [
+  "bells",
+  "s5",
+  "Por sus cincuenta años de graduados, los del 28 nos dieron 36 campanas. Los de mi generación tenemos un chat del que nadie se atreve a salir."
+ ],
+ "51": [
+  "bells",
+  "s5",
+  "Con las de Evelyn y Jerry Chambers llegamos a 61 campanas en el 83. ¡Trece de golpe! Me habría encantado ir de compras con ellos."
+ ],
+ "52": [
+  "bells",
+  "s5",
+  "Hay un archivo del carillón en la torre. Si algún día te digo que entro cinco minutos, vete a almorzar sin mí."
+ ],
+ "53": [
+  "bells",
+  "s6",
+  "Fíjate en el sol grave que da la hora. Es la campana de la Osa Mayor. Intento aguantar la nota con ella. Siempre me gana.",
+  {
+   "cal_rafi_deck": "La próxima vez que dé la hora, aguanta conmigo el sol grave de la Osa Mayor. Ya casi me sale. Solo me falta otro pulmón."
+  }
+ ],
+ "54": [
+  "bells",
+  "s6",
+  "Puedes ver las estrellas en la campana de la Osa Mayor a pleno día. ¡Le pusieron la constelación entera!"
+ ],
+ "55": [
+  "history",
+  "s0",
+  "En 2014 tuvieron que fundir otro animal marino para la fuente Mitchell. El anterior desapareció. Me gusta imaginar que llegó hasta la bahía."
+ ],
+ "56": [
+  "bells",
+  "s6",
+  "Costó convencer al encargado de las campanas de que dejara tocar swing. Para los cuarenta ya había cedido. A ver quién se queda quieto."
+ ],
+ "57": [
+  "bells",
+  "s6",
+  "En 1945, al acabar la guerra en Europa, las campanas sonaron dos horas seguidas. Daría mucho por saber qué se sentía ese día en el césped."
+ ],
+ "58": [
+  "bells",
+  "s6",
+  "Ronald Barnes fue el primer carillonista oficial de Berkeley en 1983. Sigo mirando las ofertas de empleo. Hay poquísima rotación."
+ ],
+ "59": [
+  "bells",
+  "s6",
+  "Jeff Davis pasó de escuchar en Faculty Glade a tocar las campanas en un año. La parte de escuchar ya la domino."
+ ],
+ "60": [
+  "bells",
+  "s6",
+  "Las teclas del carillón miden unos sesenta centímetros y se tocan con el costado del puño. A mi profe de piano le habría dado algo."
+ ],
+ "61": [
+  "bells",
+  "s6",
+  "Quédate hasta el final. Una campana puede dar cinco sonidos a la vez. Todavía intento distinguir el quinto antes de que se apague.",
+  {
+   "cal_rafi_deck": "Espera, quédate. ¿Oyes cómo una sola campana da cinco sonidos a la vez? Por intentar distinguir el último se me ha ido el autobús. Dos veces."
+  }
+ ],
+ "62": [
+  "bells",
+  "s7",
+  "Los estudiantes pueden practicar con tubos de metal en la torre. ¿Te imaginas que todo el campus oyera tu primera clase?"
+ ],
+ "63": [
+  "bells",
+  "s7",
+  "Mírale los pies a quien toca. Las campanas grandes tienen pedales. ¿Esos graves que se oyen al pie de la colina? Zapatos.",
+  {
+   "cal_rafi_deck": "Todo el mundo mira las manos del carillonista. Mira los zapatos. Las campanas grandes van con pedales. Toda esa línea de bajo es un bailecito.",
+   "cal_dax": "En el carillón tienen pedales para los graves. Yo tengo dos pulmones y una cuesta por subir. Quiero pedales."
+  }
+ ],
+ "64": [
+  "bells",
+  "s8",
+  "En 2015 usaron datos en vivo de la falla de Hayward para un concierto aquí. Las placas tectónicas consiguieron tocar en Cal antes que yo."
+ ],
+ "65": [
+  "bells",
+  "s0",
+  "Margaret Murdock empezó a tocar estas campanas en 1923 y siguió sesenta años. Sesenta. Yo dejé el piano al mes."
+ ],
+ "66": [
+  "bells",
+  "s0",
+  "Herbie Hancock tocó aquí diez minutos en el 68. ¡Diez minutos! Ibas por la chaqueta y te perdías el concierto entero."
+ ],
+ "67": [
+  "bells",
+  "s0",
+  "El pianista de jazz Alec Templeton probó las campanas en 1940. En el 41 ya estaba de vuelta. Eso pasa cuando dejas a un pianista hacer tanto ruido."
+ ],
+ "68": [
+  "bells",
+  "s0",
+  "En 1943 los recortes silenciaron las campanas. Los estudiantes hicieron tanto ruido que los exalumnos ayudaron a que volvieran a sonar. ¡Vamos, Bears!"
+ ],
+ "69": [
+  "bells",
+  "s0",
+  "Las campanas de los setenta son de la fundición Paccard, en Francia. Mi francés mejora muchísimo cuando hablamos de campanas."
+ ],
+ "70": [
+  "bells",
+  "s0",
+  "Hasta la campana más chiquita pesa nueve kilos. No quisiera subirla por el último tramo.",
+  {
+   "cal_dax": "Nueve kilos pesa la campana más pequeña. Bueno, dejaré de quejarme de la tuba. Hasta la próxima cuesta."
+  }
+ ],
+ "71": [
+  "history",
+  "s0",
+  "La torre salió en la portada de Time con el presidente Sproul en 1947. Mi abuelo le habría pedido un autógrafo a la torre."
+ ],
+ "72": [
+  "history",
+  "s0",
+  "Les hice ver a mis amigos Night into Morning, la de 1951. Solo para señalar el fondo y gritar «¡Es nuestra torre!»."
+ ],
+ "73": [
+  "history",
+  "s0",
+  "La torre y la puerta Sather entraron al Registro Nacional de Lugares Históricos el mismo día de 1982. Claro, hicieron el trámite juntas."
+ ],
+ "74": [
+  "building",
+  "s0",
+  "En el 79 quitaron el vidrio del mirador porque decían que apagaba el sonido. Me encanta este lugar. Alguien se quejó de que había demasiado silencio.",
+  {
+   "cal_rafi_deck": "Esta es mi gente. Antes el mirador tenía cristales. En el 79 los quitaron porque las campanas no se oían lo bastante fuerte."
+  }
+ ],
+ "75": [
+  "fossils",
+  "s0",
+  "A principios de los noventa unos estudiantes clasificaron aquí los huesos de mamíferos. Seguro que algún graduado de Cal reconoce a un perezoso por el codo."
+ ],
+ "76": [
+  "falcons",
+  "s9",
+  "En 2017 Annie puso el nido en el balcón oeste. Justo encima de las campanas. ¿Cómo serían los otros pisos que vio?"
+ ],
+ "77": [
+  "falcons",
+  "s9",
+  "Pusieron sacos de arena para desviar la lluvia. Annie rompió uno para hacer su nido. Así está la vivienda en Berkeley."
+ ],
+ "79": [
+  "falcons",
+  "s10",
+  "Fiat, de las primeras crías, descansó en un árbol junto a Stephens Hall tras su primer vuelo. Yo los saludo a todos. Por si acaso."
+ ],
+ "80": [
+  "falcons",
+  "s11",
+  "A las crías de 2018 les pusieron nombres de elementos descubiertos aquí. Imagínate gritar «¡Lawrencium, bájate de ahí!»"
+ ],
+ "81": [
+  "falcons",
+  "s12",
+  "Larry salió del cascarón aquí en 2018 y se fue a Alcatraz. Imagínate tomar el ferry solo para ver un halcón. Bueno, ¿vamos?",
+  {
+   "cal_mina_deck": "¿Ves Alcatraz? Larry nació aquí en 2018 y acabó allá. Sí, llevé binoculares en el ferry. Dos pares. ¿Te vienes?"
+  }
+ ],
+ "82": [
+  "falcons",
+  "s11",
+  "Las cámaras del nido se instalaron gracias a 172 donantes. A cada uno le debo una carta de agradecimiento y una explicación por mis notas.",
+  {
+   "cal_mina_deck": "Les debo una disculpa a los 172 donantes de las cámaras del nido. Por su culpa ahora narro los vuelos en voz alta en la biblioteca."
+  }
+ ],
+ "83": [
+  "falcons",
+  "s10",
+  "En 2019 más de 500 personas pararon a ver a los polluelos en la pantalla exterior del BAMPFA. Y ni una mención a los huevos en los créditos."
+ ],
+ "84": [
+  "falcons",
+  "s13",
+  "¿Mi sonido favorito de toda la torre? El de un polluelo de halcón contestándoles a sus papás. Desde dentro del huevo.",
+  {
+   "cal_mina_deck": "Los halconcitos ya les contestan a sus padres desde dentro del huevo. Se lo recuerdo a mi mamá cada vez que habla de mi adolescencia."
+  }
+ ],
+ "85": [
+  "falcons",
+  "s14",
+  "¡A Poppy la defiendo yo! Sí, fue la última cría en volar en 2020. Ya era más grande que su mamá y las plumas le quedaban cortas.",
+  {
+   "cal_mina_deck": "Ni una palabra de que Poppy fue la última en volar en 2020. ¡Ya era más grande que su mamá! Esas plumas tardan en crecer."
+  }
+ ],
+ "86": [
+  "falcons",
+  "s14",
+  "Annie y Grinnell intentaban pasarles el almuerzo a sus crías en pleno vuelo. Mi papá aún me pide que le avise cuando cruzo Bancroft."
+ ],
+ "87": [
+  "falcons",
+  "s15",
+  "¿Ves las flores de lis? En 2021 dos halconcitos, Kaknu y Wek’-wek, se asomaban por ahí a ver volar a su hermano. Primera fila."
+ ],
+ "88": [
+  "falcons",
+  "s15",
+  "Los cuervos de Evans persiguieron a Fauci, un halconcito. Y llegó Annie, su mamá, a defenderlo. Pagaría por verles la cara a esos cuervos."
+ ],
+ "89": [
+  "falcons",
+  "s15",
+  "En 2021 acoplaron un celular a un telescopio y hasta en Japón siguieron a nuestros halcones. Doce horas de «¿Ahora sí se lanza?»"
+ ],
+ "90": [
+  "falcons",
+  "s16",
+  "Una mañana de junio de 2022 Lindsay voló por primera vez a las seis. Su hermano, doce horas después. Por fin un halcón con mi horario."
+ ],
+ "91": [
+  "falcons",
+  "s17",
+  "Rosa todavía tenía plumón cuando salió a cazar una polilla. Imagínate ser esa polilla. Te persigue una bolita de algodón.",
+  {
+   "cal_mina_deck": "Rosa, la cría de halcón, aún tenía plumón cuando salió a por una polilla. Imagínate ser esa polilla. Te persigue una bola de algodón."
+  }
+ ],
+ "92": [
+  "falcons",
+  "s17",
+  "Un niño de once años propuso llamar a una cría Rosa, como la primera graduada de la UC. ¿Y quién salió primero del nido? Mi Rosa."
+ ],
+ "93": [
+  "falcons",
+  "s18",
+  "Madrugo para ver los primeros vuelos y va Zephyr y sale rumbo a South Hall a las cuatro menos cuarto de la mañana. Por favor, criatura."
+ ],
+ "94": [
+  "falcons",
+  "s18",
+  "Los tres halcones de 2023 jugaban a engancharse las garras en pleno vuelo. A mi hermano y a mí ni nos dejaban luchar en el sofá."
+ ],
+ "95": [
+  "falcons",
+  "s18",
+  "Tengo una foto de Luna descansando en el techo de la biblioteca Bancroft. Mi compañera de cuarto confundió al halcón con un panecillo."
+ ],
+ "96": [
+  "falcons",
+  "s19",
+  "En 2024 nacieron tres polluelos el Día de la Tierra. Nox se tomó dos días más. Cuando les pusieron nombre, aún era el que más plumón tenía."
+ ],
+ "97": [
+  "falcons",
+  "s20",
+  "Annie vigiló la revisión de sus crías en 2024 desde una de esas llamas de bronce. Los entiendo. Mi mamá vino una vez a mi tutoría."
+ ],
+ "98": [
+  "falcons",
+  "s20",
+  "En 2024 cada polluelo recibió dos anillas. Una la puedo leer con binoculares. La letra de mi profe, ni con esas."
+ ],
+ "99": [
+  "falcons",
+  "s21",
+  "Una mañana de junio de 2024 Aurora se posó en la esquina del mirador y luego voló a Evans a ver a su hermana Sol. Extraño verlas juntas."
+ ],
+ "100": [
+  "campus",
+  "s22",
+  "Dan las nueve y todos salen para la clase de las nueve. Hora de Berkeley. Tenemos diez minutos. ¿Por dónde queda Soda?",
+  {
+   "cal_rafi_deck": "La hora de Berkeley te da diez minutos después de la hora en punto. El primero me lo paso oyendo cómo se apaga la campana. Luego corro.",
+   "cal_omar": "Intenté explicarle la hora de Berkeley a Tess. Ya sabes, todo empieza diez minutos tarde. Pues resulta que el ensayo empieza cuando dice Tess.",
+   "cal_selma": "En Cal la clase de las nueve empieza a las nueve y diez. ¿Ves el reloj desde aquí? ¿Nueve y once? Vale, vale. Salgo corriendo."
+  }
+ ],
+ "101": [
+  "campus",
+  "s23",
+  "Dicen que si pisas un sello en Memorial Glade, adiós al promedio perfecto. Salto los tres. Deberías verme en chanclas."
+ ],
+ "102": [
+  "campus",
+  "s23",
+  "Puedes frotar la bola del 4.0 junto a la torre para anular la maldición de pisar un sello. Mi colega le dio un beso. De la nota no hablamos."
+ ],
+ "103": [
+  "campus",
+  "s23",
+  "Antes de los exámenes rodamos por la colina del 4.0 para atraer la suerte. Para química orgánica bajé dos veces. Sigo sacando pasto de la mochila."
+ ],
+ "104": [
+  "campus",
+  "s23",
+  "Cuando hay finales todo mi piso grita «¡Hugo!». Dicen que es un perro perdido y que quien lo encuentre saca puros sobresalientes. ¡Ven, chico!",
+  {
+   "cal_dev": "En finales todos llaman a Hugo. Dicen que si encuentras al perro sacas la máxima nota en todo. Si él encuentra mi sándwich, trato hecho."
+  }
+ ],
+ "105": [
+  "campus",
+  "s23",
+  "Subimos a la C gigante durante la orientación. Mi grupo todavía tiene una foto en la que señalo el Campanile. Lo tapé entero con el pulgar."
+ ],
+ "106": [
+  "campus",
+  "s23",
+  "Si me ves de rojo el día del Big Game, avísame. Una vez llegué a mitad de camino al estadio con un suéter del color de Stanford."
+ ],
+ "107": [
+  "campus",
+  "s23",
+  "En el Big Game de 1914 ya hacían mosaicos con cartulinas en Cal. El año pasado solo tenía que levantar una. Por lo visto, la puse al revés."
+ ],
+ "108": [
+  "campus",
+  "s23",
+  "Mi primita pasó el Cal Day buscando a Oski. Me preguntó si el oso hiberna en la torre. No le digas que fui yo quien le dijo que sí."
+ ],
+ "109": [
+  "campus",
+  "s24",
+  "En la semana del Big Game el Rally Committee proyecta imágenes en la torre. Imagínate ver tus dibujos en una pantalla que se ve desde Oakland."
+ ],
+ "110": [
+  "campus",
+  "s24",
+  "A quien se encarga de la iluminación en la semana del Big Game le dicen Señor de las Luces. Ya sé qué quiero hacer con mi título."
+ ],
+ "111": [
+  "campus",
+  "s24",
+  "La banda se sube a un tranvía de cable en San Francisco para animar al equipo. La ciudad se entera en cuanto suena la primera trompeta.",
+  {
+   "cal_brian": "Nos llevamos la banda a recorrer San Francisco en un tranvía. La última vez tuve una vista espectacular de la parte de atrás del gorro de Tess.",
+   "cal_miko": "Me encanta tocar en el tranvía de San Francisco. Por una vez puedo tocar la trompeta y que se encargue otro de mirar por dónde vamos."
+  }
+ ],
+ "112": [
+  "campus",
+  "s24",
+  "La gran fogata se hace en el Teatro Griego. Antes me llevaba mi papá. Ahora me pregunta si le guardo sitio. Siempre le guardo uno."
+ ],
+ "113": [
+  "campus",
+  "s24",
+  "Un tronco por Cal y otro por Stanford. El equipo de tala compite por cortarlos primero. Así empezamos la semana del Big Game, con calma."
+ ],
+ "114": [
+  "campus",
+  "s24",
+  "Durante la semana del Big Game lo que más me gusta es volver a casa bajo las luces de la puerta Sather. A veces doy la vuelta y paso dos veces.",
+  {
+   "cal_emil": "Cuando iluminan la puerta Sather por el Big Game siempre vuelvo por el camino largo. Me sé un atajo. Ni se te ocurra contárselo a nadie."
+  }
+ ],
+ "115": [
+  "campus",
+  "s24",
+  "Le expliqué el Big Game a mi abuela. «¿Tanto lío por un hacha?». Desde entonces llama cada noviembre para preguntar quién la tiene."
+ ],
+ "116": [
+  "campus",
+  "s22",
+  "En Berkeleytime puedes ver cómo se reparten las notas. Lo consulto antes de inscribirme y luego le pido una segunda opinión a la bola del 4.0."
+ ],
+ "117": [
+  "campus",
+  "s22",
+  "Conocí a mi mejor amiga en la orientación de Cal. Íbamos segurísimas de que sabíamos llegar al comedor. Las dos llevábamos a la otra al equivocado."
+ ],
+ "118": [
+  "campus",
+  "s23",
+  "Si subes por la vista, ve poco antes del cierre. La primera vez que vi el sol sobre la bahía desde ahí ni me enteré de que llevaba cinco minutos vibrando el teléfono.",
+  {
+   "cal_mina_deck": "La gente sube antes del cierre para ver el sol sobre la bahía. Yo traigo binoculares. Tú mira la puesta de sol, yo quiero ver el puntito que la cruza."
+  }
+ ],
+ "119": [
+  "campus",
+  "s25",
+  "¿Conoces la jugada del 82? ¿Cal contra Stanford, la banda en plena cancha? A mi tío todavía le da por levantarse a media historia. Cada Día de Acción de Gracias.",
+  {
+   "cal_tess": "La jugada del 82. La banda de Stanford entró al campo con el balón aún en juego. ¿Ahora entiendes por qué insisto tanto en las entradas?"
+  }
+ ]
+}

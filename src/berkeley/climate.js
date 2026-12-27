@@ -46,11 +46,17 @@ export function observed(report,km,now=Date.now()){
   return {sky,text,end:stamp+30*60000};
 }
 
+function degreesC(value,unit){
+  if(!Number.isFinite(value))return;
+  if(unit==='F'||unit==='wmoUnit:degF')return (value-32)*5/9;
+  if(unit==='C'||unit==='wmoUnit:degC')return value;
+}
+
 export function climate(frame){
   const local={weather:'clear',rainScale:1,cloudCover:null,lightning:false,label:'Checking weather…',zone:'America/Los_Angeles'};
   let clock,lastSecond=-1,reading,previousDate,previousHour;
   function zone(id){
-    clock=new Intl.DateTimeFormat('en-GB',{timeZone:id,hourCycle:'h23',hour:'2-digit',minute:'2-digit',second:'2-digit',day:'2-digit'});
+    clock=new Intl.DateTimeFormat('en-GB',{timeZone:id,hourCycle:'h23',hour:'2-digit',minute:'2-digit',second:'2-digit',day:'2-digit',month:'2-digit',year:'numeric'});
     local.zone=id;lastSecond=-1;previousDate=previousHour=undefined;
   }
   zone(local.zone);
@@ -60,6 +66,9 @@ export function climate(frame){
       const v=Object.fromEntries(clock.formatToParts(now).map(p=>[p.type,p.value]));
       local.clockText=v.hour+':'+v.minute;
       const h=+v.hour+v.minute/60+v.second/3600;
+      // Follow the viewed district's local calendar, including the date line.
+      const length=new Date(Date.UTC(+v.year,+v.month,0)).getUTCDate();
+      local.monthPosition=+v.month-1+(+v.day-1+h/24)/length;
       reading={h,days:previousDate!==v.day&&previousHour>23&&h<1?1:0};
       previousDate=v.day;previousHour=h;lastSecond=second;
     }else reading.days=0;
@@ -69,7 +78,7 @@ export function climate(frame){
   // No forecast is a dry, neutral sky. Never pull a fantasy biome's
   // thunderstorm or snow line into an Earth location.
   function clear(label='Weather unavailable'){
-    local.weather='clear';local.indicator=null;local.cloudCover=null;local.lightning=false;local.rainScale=1;local.label=label;expiry=0;
+    local.temperatureC=undefined;local.weather='clear';local.indicator=null;local.cloudCover=null;local.lightning=false;local.rainScale=1;local.label=label;expiry=0;
   }
   local.follow=(x,z)=>{
     const now=Date.now();
@@ -113,9 +122,9 @@ export function climate(frame){
       }
       return r.json();
     }
-    function apply(sky,label,end,delay){
+    function apply(sky,label,end,delay,temperatureC){
       if(!current())return;
-      Object.assign(local,sky,{label});
+      Object.assign(local,sky,{label,temperatureC});
       expiry=end;
       retry=Math.min(end,Date.now()+delay);
     }
@@ -123,14 +132,14 @@ export function climate(frame){
       const response=await fetch('/weather?lat='+lat.toFixed(2)+'&lon='+lon.toFixed(2),
         {signal:request.signal,credentials:'omit',referrerPolicy:'no-referrer'});
       if(!response.ok)throw Error('Forecast unavailable');
-      const {code,end,ttl,cloudCover}=await response.json();
+      const {code,end,ttl,cloudCover,temperatureC}=await response.json();
       if(controller!==request||request.signal.aborted)return;
       const time=Date.now();
       if(!code||!(time<end&&end<=time+3600000)||!Number.isFinite(ttl))throw Error('Outdated forecast');
       const sky=conditions(code,cloudCover);
       if(!sky)throw Error('Unknown forecast');
       const text=code.replace(/(light|heavy|partly|and|clear|fair|rain|snow|sleet|showers)(?=[a-z])/g,'$1 ');
-      apply(sky,'MET Norway · '+text,end,Math.max(60000,ttl*1000)+Math.random()*12000);
+      apply(sky,'MET Norway · '+text,end,Math.max(60000,ttl*1000)+Math.random()*12000,temperatureC);
     }
     async function latest(point){
       if(!point.observationStations?.startsWith('https://api.weather.gov/gridpoints/'))return;
@@ -146,7 +155,12 @@ export function climate(frame){
       if(!nearest)return;
       const report=await get('https://api.weather.gov/stations/'+nearest+'/observations/latest');
       const actual=observed(report.properties,km);
-      if(actual)apply(actual.sky,'NWS · '+actual.text,actual.end,600000);
+      if(actual){
+        const temp=report.properties.temperature;
+        const measured=degreesC(temp?.value,temp?.unitCode);
+        apply(actual.sky,'NWS · '+actual.text,measured==null?Math.min(expiry,actual.end):actual.end,
+          600000,measured??local.temperatureC);
+      }
     }
     async function nws(){
       const {properties:point}=await get('https://api.weather.gov/points/'+lat.toFixed(4)+','+lon.toFixed(4));
@@ -158,7 +172,7 @@ export function climate(frame){
       const time=Date.now(),period=forecast.periods.find(p=>Date.parse(p.startTime)<=time&&time<Date.parse(p.endTime));
       const sky=conditions(period?.shortForecast);
       if(!sky)throw Error('No current forecast');
-      apply(sky,'NWS · '+period.shortForecast,Date.parse(period.endTime),600000);
+      apply(sky,'NWS · '+period.shortForecast,Date.parse(period.endTime),600000,degreesC(period.temperature,period.temperatureUnit));
       // Do not block the initial sky on an optional station report.
       try{await latest(point)}catch{}
     }

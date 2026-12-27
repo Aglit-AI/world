@@ -74,7 +74,8 @@ export function havilandArt(b,{i,ring,sign,ground,box,quad,signs,store,offset}){
     }
   }
   function title(a,y,d,w,name){
-    const [px,,pz]=point(a,y,d);
+    // signs.js applies projection from the wall origin, including the plaque depth.
+    const [px,,pz]=point(a,y,0);
     block(a,y,d-.07,w,.52,.14,metal);
     signs.push({name,engraved:true,theme:{tint:'#efe2c1'},plaque:y,projection:d+.025,
       letterHeight:Math.min(.27,w/(name.length*.83)),front:{a:px,c:pz,nx,nz,l:w}});

@@ -1,14 +1,16 @@
+import {examine} from '../speciesExam.js';
 import * as T from 'three';
 import {G,C,emit} from '../core.js';
 import { observeSpecies, speciesName } from '../fieldLabels.js';
+import { journalName } from '../animalIdentity.js';
 
 import {nativeSpecies} from './wildlifeModels.js';
 
 const canApproach=()=>G.player.state==='ground'&&!G.player.deck&&!G.player.seat;
 const inReach=(a,p)=>Math.abs(p.y-a.y)<1.65&&(p.x-a.x)**2+(p.z-a.z)**2<=(C.INTERACT_RANGE+.5)**2;
 
-// World observations become normal journey pets once captured.
-export function realWildlife(root,origin){
+// Observations unlock field notes without removing animals from the scene.
+export function realWildlife(root,origin,water){
   const animals=[],catalog=new Map();
   const post={id:'world_wildlife',kind:'wildlife',radius:.5,auto:false,enabled:false,use};
   let serial=0,visit=0,key='',loaded=false,chosen=null;
@@ -45,6 +47,7 @@ export function realWildlife(root,origin){
     }
   }
   function start(saveKey){
+    water.start();
     visit++;
     G.sys.trapping?.resetLocal?.(false);
     key=saveKey+'.wildlife';
@@ -56,10 +59,12 @@ export function realWildlife(root,origin){
     if(G.focus===post)G.focus=null;
   }
   function reset(){
+    water.clear();
     clear();animals.length=0;
     if(key)G.sys.trapping?.resetLocal?.();
   }
   function stop(){
+    water.stop();
     reset();
     const i=G.interactables.indexOf(post);
     if(i>=0)G.interactables.splice(i,1);
@@ -83,10 +88,6 @@ export function realWildlife(root,origin){
       a=q.contact={i:++serial,visit,native:true,k,root:new T.Object3D(),
         offx:0,offz:0,airborne:k.def.kind==='butterfly'};
     }
-    if(a.held){
-      if(a.until>G.time.playSec)return true;
-      a.held=false;
-    }
     if(a.trapped){
       at.position.copy(a.root.position).sub(origin);at.rotation.copy(a.root.rotation);
     }else{
@@ -97,51 +98,53 @@ export function realWildlife(root,origin){
     animals.push(a);
     return false;
   }
-  // Named campus companions and flying peregrines are visible, never trappable.
+  // These are record-only contacts. Keep authored names on the map while
+  // the Journal and its registration prompt use the species.
   let visitor;
-  function sighting(tag,flying=false){
+  function encounter(x,y,z,k,flying=false) {
     const p=G.player.pos;
-    if(!inReach(tag,p))return;
-    if(visitor&&(p.x-visitor.x)**2+(p.z-visitor.z)**2<=(p.x-tag.x)**2+(p.z-tag.z)**2)return;
-    const id='campus_'+tag.name.toLowerCase().replaceAll(' ','_');
-    if(G.sys.wildlife?.journal.seen(id))return;
-    visitor={x:tag.x,y:tag.y,z:tag.z,k:{id,name:tag.name},flying};
+    if(!key||!k?.id||!inReach({x,y,z},p))return;
+    if(visitor&&(p.x-visitor.x)**2+(p.z-visitor.z)**2<=(p.x-x)**2+(p.z-z)**2)return;
+    visitor={x,y,z,k,flying};
+  }
+  function sighting(tag,flying=false,speciesId=tag?.speciesId){
+    if(!tag?.name&&!speciesId)return;
+    const id=speciesId||'campus_'+tag.name.toLowerCase().replaceAll(' ','_');
+    const k={id,name:tag.name};
+    if(journalName(id,k))encounter(tag.x,tag.y,tag.z,k,flying);
   }
   function end(){
-    if(!loaded||(!canApproach()&&!visitor?.flying))return clear();
+    if(loaded&&water.offer(post)){
+      chosen=water;
+      return true;
+    }
+    if(G.sys.real?.underwater||!loaded||(!canApproach()&&!visitor?.flying))return clear();
     const p=G.player.pos;
-    const {journal,pets}=G.sys.wildlife;
     let nearest=visitor,best=visitor?(p.x-visitor.x)**2+(p.z-visitor.z)**2:Infinity;
     for(const a of animals){
-      if(a.held||!inReach(a,p))continue;
-      const recorded=journal.seen(a.k.id);
-      if(recorded&&(pets.full()||pets.list().some(p=>p.k===a.k.id)))continue;
-      const d=(p.x-a.x)**2+(p.z-a.z)**2-(a.trapped?16:0)+(recorded?12:0);
+      if(!inReach(a,p))continue;
+      const d=(p.x-a.x)**2+(p.z-a.z)**2;
       if(d<best){nearest=a;best=d}
     }
     if(!nearest)return clear();
     const a=chosen=nearest;
     post.x=a.x;post.y=a.y;post.z=a.z;post.enabled=true;
-    if(!journal.seen(a.k.id))post.prompt='Record';
-    else post.prompt=a.trapped?'Tame':'Befriend';
-    post.label=speciesName(a.k.id, a.k.name);
+    post.prompt='Examine';
+    post.label=a===visitor?journalName(a.k.id,a.k):speciesName(a.k.id, a.k.name);
   }
   function use(){
-    const a=chosen,pets=G.sys.wildlife?.pets;
-    if(!a||a.held||!pets||G.mode!=='play'||G.uiHold||(!a.flying&&!canApproach())||!inReach(a,G.player.pos))return false;
-    // A sighting never captures, despawns, or consumes a pet slot.
-    if(post.prompt==='Record'){
-      G.sys.wildlife.journal.meet(a.k);
-      clear();
-      return true;
+    if(chosen===water){
+      const result=water.use();
+      clear();return result;
     }
-    if(pets.list().some(p=>p.k===a.k.id)||pets.full())return false;
-    if(pets.add(a.k.id,false)<0)return true;
-    a.held=true;a.until=G.time.playSec+240;
+    const a=chosen,journal=G.sys.wildlife?.journal;
+    if(!a||!journal||G.mode!=='play'||G.uiHold||(!a.flying&&!canApproach())||!inReach(a,G.player.pos))return false;
+    const result=journal.seen(a.k.id,a.k)
+      ? examine({...a.k,kind:'animal',name:post.label})
+      : journal.meet(a.k);
     clear();
-    emit('wildlife:tamed',{id:a.k.id});
-    return true;
+    return result;
   }
 
-  return {start,reset,stop,begin,observe,sighting,end,animals,species};
+  return {start,reset,stop,begin,observe,sighting,encounter,end,animals,species};
 }

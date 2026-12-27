@@ -8,8 +8,6 @@
 // https://commons.wikimedia.org/wiki/File:Durant_Hall_lion_statues_-_2015-07-25.JPG
 // The plans give the bays and centred end doors. East trim, dimensions,
 // carved details, planting and the fit to the local grade are estimates.
-import {G} from '../core.js';
-import {recordPlant,plantRecorded} from '../fieldJournal.js';
 import {box as solid} from '../climb/solids.js';
 import {surveyRoof} from './surveyRoof.js';
 
@@ -355,72 +353,7 @@ export function durantHall(b,{i,ring,sign,ground,box,tri,quad,signs,store,offset
     }
     bud(a,y+.604,d,.035,.024,.035,0xe7b442,6);
   }
-  // South island, February 2016 planting. Taxa documented, positions
-  // illustrative within the surveyed fork. No species assigned to planters.
-  // https://news.berkeley.edu/2016/04/04/converting-lawns-to-low-water-beds-as-drought-persists/
-  function southGarden(){
-    const local=(X,Z)=>[(X-mx)*nz-(Z-mz)*nx,(X-mx)*nx+(Z-mz)*nz];
-    const stops=[];
-    function patch(X,Z,label,r,k){
-      const [a,d]=local(X,Z),y=ground(X,Z);
-      const soil=(u,v)=>point(u,grade(u,v)+.041,v);
-      for(let j=0;j<12;j++){
-        const edge=n=>soil(a+r*Math.cos(n*Math.PI/6),d+r*Math.sin(n*Math.PI/6));
-        tri(soil(a,d),edge(j+1),edge(j),j%3?0x624b38:0x6f533d);
-        grain(a+.61*r*Math.cos(j),y,d,.51*r,j,true);
-      }
-      if(label==='Manzanita')shrub(a,y,d,.68,k);
-      else if(label==='Fortnight Lily'){
-        for(let j=-1;j<=1;j++)fan(a+j*.29,grade(a+j*.29,d)+.049,d,k+j,true);
-      }else{
-        const oak=label==='Cork Oak',h=oak?3.35:2.48;
-        carve(a,d,[[y-.33,.22],[y+.26,.15],[y+h,.083]],oak?0x655343:0x736759,9);
-        contact(a,d,.27,.27,y+h,y-.24);
-        for(let j=0;j<6;j++){
-          const u=k+j*2.4,w=oak?1.15:.78;
-          bud(a+w*.88*Math.cos(u),y+h+.29*Math.sin(2*u),d+w*.88*Math.sin(u),
-            w,oak?.92:1.03,w,j%2?0x476641:0x547549,9);
-        }
-        bud(a,y+h+.73,d,oak?1.38:.88,oak?.93:1.18,oak?1.31:.9,oak?0x6c824a:0x65824c,10);
-      }
-      stops.push([X,y,Z,label]);
-    }
-    patch(-204,115.7,'Cork Oak',1.07,0);
-    patch(-199.4,114.2,'Cork Oak',1.05,1);
-    patch(-196.3,118.1,'Cork Oak',1.1,2);
-    patch(-202.3,120,'Magnolia',.9,3);
-    patch(-201.8,113.9,'Manzanita',.86,4);
-    patch(-196.7,114.1,'Fortnight Lily',.71,5);
-    if(!parent||!offset||!store)return;
-    // Replacing a district in Dev must retire the previous prompt set.
-    const prefix='plant_durant_south_';
-    const remove=it=>{
-      it.retire?.();
-      const index=G.interactables.indexOf(it);
-      if(index>=0)G.interactables.splice(index,1);
-      if(G.focus===it)G.focus=null;
-    };
-    const items=stops.map(([X,Y,Z,label],j)=>{
-      const id=prefix+j,old=G.interactables.find(q=>q.id===id);
-      if(old)remove(old);
-      let retired=false;
-      const it={id,retire(){retired=true},kind:'wildflower',label,prompt:'Record',auto:false,radius:.82,
-        x:X+offset.x,y:Y+offset.y+.45,z:Z+offset.z,
-        get enabled(){
-          if(retired)return false;
-          for(let g=parent;g;g=g.parent){
-            if(!g.visible)return false;
-            if(g.isScene)return !plantRecorded(label);
-          }
-          return false;
-        },
-        use(){return it.enabled&&G.mode==='play'&&!G.uiHold&&!G.dialogue.active&&recordPlant(label)}
-      };
-      G.interactables.push(it);
-      return it;
-    });
-    parent.addEventListener('removed',()=>items.forEach(remove));
-  }
+  // The garden and its Record anchors are owned by the landscape layer.
   // Graded paving at the existing paths, leaving both crossing directions open.
   function pave(l,r,start,finish,color){
     const p=(a,d)=>point(a,grade(a,d)+.086,d);
@@ -504,7 +437,6 @@ export function durantHall(b,{i,ring,sign,ground,box,tri,quad,signs,store,offset
     block(0,y+.338,d,11.16,.095,.208,0x8cafa3);
     contact(0,d,11.36,7.9,y+.31,y-.775,'roof');
   }
-  if(south)southGarden();
   if(south&&parent&&registerCampusArt){
     registerCampusArt(parent,'berkeley-durant-lions',sides.map(s=>{
       const [X,,Z]=point(s*4.32,0,1.55);

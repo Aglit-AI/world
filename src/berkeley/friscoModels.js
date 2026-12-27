@@ -5,7 +5,52 @@ import {sculpture} from './artGeometry.js';
 
 const seeingCenters=[[-3.03,-7.9],[-8.39,.39],[-2.19,8.15],[6.56,-5.28],[7.05,4.64]];
 
-export function frisco({id,x,z,work},ground,{parent},store,offset){
+// From USGS 3DEP B23 and Surfacedesign’s plan at Piers 9–15. These
+// footprints share the current street tile’s paving mask. Both models
+// supply the visible paving and the matching walkable surface.
+const apronYaw=.61025,inner=-5.1,outer=7.86,north=-12.04,south=25.68;
+frisco.pavingOutline=id=>{
+  if(id==='sf-hilltop')return Array.from({length:48},(_,i)=>{
+    const t=i*Math.PI/24;
+    return [9.46*Math.sin(t),9.46*Math.cos(t)];
+  });
+  if(id!=='sf-barnacles')return;
+  const c=Math.cos(apronYaw),s=Math.sin(apronYaw);
+  return [[inner,north],[outer,north],[outer,south],[inner,south]].map(([a,b])=>[a*c+b*s,b*c-a*s]);
+};
+
+function pierNine({frame,grade,block,contact}){
+  frame(0,0,apronYaw);
+  // The coarse shoreline drops into the bay before the actual quay.
+  // Sample only the landward edge. Surveyed surface approx 3.35–3.50 m,
+  // rail at +7.14 m across and about 1.23 m above the promenade.
+  let high=-Infinity,low=-.26;
+  for(let j=0;j<=10;j++){
+    const z=north+(south-north)*j/10;
+    high=Math.max(high,grade(inner,z),grade(-3,z));
+    low=Math.min(low,grade(outer,z)-.18);
+  }
+  const top=high+.065,d=south-north,z=(south+north)*.5;
+  const w=outer-inner,x=(outer+inner)*.5;
+  block(x,(top+low)/2,z,w,top-low,d,0xa8a39d);
+  contact(x,z,w,d,top);
+  for(let j=0;j<=23;j++){
+    const y=north+j*d/23;
+    if(j&&j<23)block(x,top+.002,y,w,.004,.023,0x938e89);
+    block(7.14,top+.654,y,.079,1.18,.085,0x465c63);
+    block(7.14,top+.19,y,.226,.25,.242,0x8e8d84);
+  }
+  for(let j=1;j<8;j++)block(inner+j*w/8,top+.003,z,.018,.004,d,0x99938f);
+  block(7.14,top+.07,z,.33,.14,d,0xb6b4a7);
+  for(const h of [.336,.528,.721,.914,1.22]){
+    const r=h>1?.086:.026;
+    block(7.14,top+h,z,r,r,d,h>1?0x7e9495:0x455d61);
+  }
+  contact(7.14,z,.28,d,top+1.263,0,top);
+  return top;
+}
+
+export function frisco({id,x,z,work,art},ground,{parent},store,offset){
   const {base,vertices,rgb,indices,frame,grade,shape,contact,post,face,grid,block,oval,beam,disk,tube,hoop,path}=sculpture(x,z,ground,store,offset);
   const {PI,cos,sin,sqrt}=Math,tau=2*PI;
   const silver=0xb9cbd2,bright=0xeef8fd,edge=0x637888,gold=0xe9ac42,bronze=0x99613b,blue=0x237bb1,
@@ -250,7 +295,125 @@ export function frisco({id,x,z,work},ground,{parent},store,offset){
     beam([0,2.19,.78],[0,3.24,.51],.16,bronze,.06,6);
     oval(0,1.8,.44,.34,.078,.1,ink);post(0,0,.68,3.92);break;
   case 'sf-archeology':head(false);break;
-  case 'sf-neural':head(true);break;
+  case 'sf-neural':{
+    // NewClear Neural at Bayview Gateway. Face toward the open end of the quay.
+    frame(0,0,1.496);
+    const frost=0xc1cbe7, ice=0xd6e2f2, lilac=0x99a3c7, slate=0x727fa4,
+      violet=0x606886, shade=0x474a69, deep=0x383d56, seam=0x212638;
+    // The outer edge of each half profile meets five folds around the nape.
+    // Each row goes from the centreline to the temple, then gives rear depth.
+    const skin=[
+      [[0,.07,1.14],[.33,.07,1.14],[.67,.07,.99],[.95,.07,.73],[1.13,.07,.39],[1.19,.07,0],1.13],
+      [[0,.54,1.06],[.44,.54,1.01],[.68,.55,.86],[.97,.58,.61],[1.09,.57,.29],[1.13,.55,0],1.08],
+      [[0,.88,1.04],[.32,.89,1.02],[.65,.94,.86],[.93,.98,.54],[1.01,1.01,.28],[1.04,1.02,0],1.06],
+      [[0,.99,1.31],[.31,.99,1.305],[.56,1.03,1.15],[.89,1.10,.84],[.99,1.18,.49],[1.05,1.24,0],1.09],
+      [[0,1.21,1.46],[.25,1.21,1.46],[.58,1.40,1.18],[.83,1.53,1],[1.00,1.47,.59],[1.05,1.48,0],1.13],
+      [[0,1.51,1.34],[.29,1.51,1.34],[.54,1.56,1.25],[.79,1.59,1.13],[.98,1.7,.66],[1.06,1.73,0],1.16],
+      [[0,1.68,1.51],[.36,1.68,1.48],[.55,1.72,1.31],[.80,1.84,1.09],[1,1.87,.76],[1.08,1.92,0],1.19],
+      [[0,1.79,1.455],[.32,1.8,1.43],[.52,1.81,1.295],[.80,1.84,1.09],[1.01,1.98,.74],[1.11,2.06,0],1.23],
+      [[0,1.88,1.39],[.29,1.97,1.39],[.53,1.93,1.25],[.80,1.84,1.09],[1.06,2.16,.78],[1.15,2.20,0],1.26],
+      [[0,2.26,1.38],[.13,2.26,1.38],[.42,2.32,1.28],[.84,2.35,1.22],[1.08,2.35,.87],[1.17,2.4,0],1.29],
+      [[0,2.415,1.73],[.16,2.415,1.69],[.49,2.37,1.45],[.80,2.46,1.22],[1.14,2.57,.84],[1.22,2.62,0],1.32],
+      [[0,3.02,1.49],[.16,3.04,1.42],[.52,3.04,1.24],[.93,2.85,1.16],[1.23,2.95,.75],[1.28,3.0,0],1.36],
+      [[0,3.43,1.295],[.27,3.33,1.29],[.54,3.115,1.18],[.94,3.05,1.04],[1.185,3.08,.82],[1.33,3.20,0],1.39],
+      [[0,3.43,1.295],[.27,3.33,1.29],[.54,3.30,1.32],[.94,3.20,1.12],[1.185,3.08,.82],[1.33,3.20,0],1.39],
+      [[0,3.46,1.31],[.26,3.36,1.34],[.52,3.49,1.37],[.88,3.57,1.17],[1.125,3.45,.87],[1.38,3.53,0],1.42],
+      [[0,3.81,1.36],[.30,3.81,1.35],[.58,3.85,1.26],[.82,3.91,1.15],[1.16,3.80,.84],[1.42,3.73,0],1.45],
+      [[0,3.87,1.34],[.31,3.87,1.31],[.57,4.01,1.22],[.81,4.18,1.08],[1.18,4.02,.77],[1.43,3.86,0],1.45]
+    ];
+    const planes=[
+      [slate,lilac,slate,violet,slate],[deep,shade,violet,slate,violet],
+      [shade,shade,violet,lilac,slate],[slate,slate,violet,slate,lilac],
+      [frost,lilac,slate,shade,violet],[shade,deep,violet,slate,slate],
+      [slate,lilac,violet,shade,violet],[deep,shade,shade,slate,slate],
+      [lilac,lilac,shade,violet,slate],[deep,seam,violet,slate,violet],
+      [ice,frost,lilac,lilac,slate],[frost,lilac,lilac,frost,slate],
+      [],[shade,frost,ice,frost,violet],[deep,deep,shade,shade,violet],
+      [slate,lilac,slate,lilac,slate]
+    ];
+    const ring=skin.map(r=>{
+      const pts=r.slice(0,5);
+      for(let i=0;i<6;i++){
+        const a=i*PI/10;
+        pts.push([i===5?0:r[5][0]*cos(a),r[5][1],-r[6]*sin(a)]);
+      }
+      for(let i=9;i>0;i--)pts.push([-pts[i][0],pts[i][1],pts[i][2]]);
+      return pts;
+    });
+    const same=(a,b)=>a[0]===b[0]&&a[1]===b[1]&&a[2]===b[2];
+    for(let j=0;j<ring.length-1;j++){
+      if(j===12)continue; // The slit between the eyelids is open to the lattice.
+      for(let i=0;i<20;i++){
+        const k=(i+1)%20,f=i<10?i:19-i;
+        const a=ring[j][i],b=ring[j][k],c=ring[j+1][k],d=ring[j+1][i];
+        const col=f<5?planes[j][f]:[slate,violet,slate,lilac][(i+3*j)%4];
+        const alt=col+((j+f)%3===0?0x0b090a:0x060709);
+        if(((f+j)%2===0)===(i<10)){
+          if(!same(b,c))triangle(a,b,c,col);
+          if(!same(a,d))triangle(a,c,d,alt);
+        }else{
+          if(!same(a,d))triangle(a,b,d,alt);
+          if(!same(b,c))triangle(b,c,d,col);
+        }
+      }
+    }
+    for(const s of pair){
+      // Fold the thin cut edges into the mask, leaving the sky visible through both eyes.
+      for(const row of [12,13])for(let i=1;i<4;i++){
+        const v=skin[row][i],w=skin[row][i+1];
+        const edgeAt=(p,t)=>[s*p[0],p[1]+t*(row===12?-.018:.015),p[2]-.073*t];
+        face([edgeAt(v,0),edgeAt(w,0),edgeAt(w,1),edgeAt(v,1)],row===13?deep:0x586588);
+      }
+      for(let i=0;i<3;i++){
+        const a=skin[7][i],b=skin[7][i+1];
+        face([[a[0]*s,a[1],a[2]+.006],[b[0]*s,b[1],b[2]+.006],
+              [b[0]*s,b[1]-.011,b[2]+.015],[a[0]*s,a[1]-.011,a[2]+.015]],seam);
+      }
+    }
+    // Thin open triangulated shell with a cold strip along the metal channels.
+    const rail=(p,q,r,c)=>{
+      const axis=new T.Vector3(q[0]-p[0],q[1]-p[1],q[2]-p[2]).normalize();
+      const out=new T.Vector3(p[0]+q[0],p[1]+q[1]-7.75,p[2]+q[2]);
+      const side=out.cross(axis).normalize();
+      const n=axis.clone().cross(side).normalize();
+      const at=(o,a,b)=>[o[0]+r*(side.x*a+n.x*b),o[1]+r*(side.y*a+n.y*b),o[2]+r*(side.z*a+n.z*b)];
+      const P=[at(p,-1,0),at(p,-.45,1),at(p,.45,1),at(p,1,0),at(p,0,-1)];
+      const Q=[at(q,-1,0),at(q,-.45,1),at(q,.45,1),at(q,1,0),at(q,0,-1)];
+      for(let i=0;i<5;i++){
+        const j=(i+1)%5;
+        face([P[i],Q[i],Q[j],P[j]],i===1?c:i<3?0x8ba6b1:0x536674);
+      }
+    };
+    let lower=ring[16];
+    for(const [y,r,d] of [[4.34,1.36,1.38],[4.79,1.14,1.20],[5.18,.79,.86],[5.394,.39,.42]]){
+      const upper=path(20,u=>[r*sin(u*tau),y,-.05+d*cos(u*tau)]);
+      for(let i=0;i<20;i++){
+        const k=(i+1)%20;
+        rail(lower[i],lower[k],.014,0xc0deec);
+        rail(lower[i],upper[i],.016,0xd3f6ff);
+        rail(lower[i%2?k:i],upper[i%2?i:k],.012,0x92e1fa);
+      }
+      lower=upper;
+    }
+    for(let i=0;i<20;i++){
+      rail(lower[i],lower[(i+1)%20],.012,0xc0deec);
+      rail(lower[i],[0,5.47,-.05],.012,0xbdefff);
+    }
+    disk(0,-.05,5.455,.031,.057,0x94b6c3,.041,10);
+    const floor=Math.min(-.09,...ring[0].map(([a,,b])=>grade(a,b)-.04));
+    disk(0,0,floor,.048-floor,1.24,deep,1.24,16);
+    disk(0,0,.048,.027,1.257,slate,1.257,16);
+    around(12,t=>{
+      const a=1.365*sin(t),b=1.365*cos(t),y=grade(a,b);
+      disk(a,b,y-.047,.058,.126,0x778290,.118,10);
+      oval(a,y+.01,b,.115,.072,.115,0xc8d5df,0,0,8);
+    });
+    post(0,0,1.18,1.43);
+    post(0,0,1.365,4.43,1.43);
+    post(0,-.05,1.09,5.05,4.43);
+    post(0,-.05,.54,5.486,5.05);
+    break;
+  }
   case 'sf-launch':{
     const tip=[3.94,3.86,0],heel=[-3.2,.12,0];
     for(const s of pair){
@@ -473,15 +636,72 @@ export function frisco({id,x,z,work},ground,{parent},store,offset){
     for(const p of cut)if(p.y<-.925)rod([p.x*3.74,.337,p.z*3.74],[p.x*3.74,3.87+p.y*3.74,p.z*3.74],.09,ink);
     post(0,0,3.29,7.62);break;
   }
-  case 'sf-skygate':
-    for(let j=0;j<3;j++){
-      const pts=path(61,u=>{
-        const t=u*61/60*PI,r=.92*sin(t)+.19,a=j*tau/3+4.6*t;
-        return [(5.31+r*cos(a))*cos(t),-.21+(7.42+r*cos(a))*sin(t),r*sin(a)];
-      });
-      tube(pts,.209,[silver,bright,0x91a7b3][j],false,9,68);
+  case 'sf-skygate':{
+    // SFAC 1985.25. Follow one strip from the lower western leg to the
+    // eastern one. The middle turn passes in front of the lower curl.
+    // The crown is well sampled. The mirrored feet return very few points.
+    frame(0,0,.185);
+    const steel=0xb9c3cc,lip=0xf0f5f9,shadow=0x75838d;
+    const V=(x,y,z)=>new T.Vector3(x,y,z);
+    const route=[
+      [-1.78,5.47,-.73],[-1.66,5.79,-.66],[-1.11,6.04,-.4],
+      [-.51,5.8,-.11],[-.33,5.15,.12],[-.69,4.42,.17],
+      [-1.03,4.34,.59],[-1.04,4.81,1.17],[-.83,5.55,1.48],
+      [-.41,6.18,1.49],[.07,6.52,1.15],[.51,6.46,.37],
+      [.4,6.16,-.42],[-.13,5.86,-.97],[-.43,5.94,-1.34],
+      [-.45,6.55,-1.46],[-.18,7.29,-1.16],[.45,7.68,-.51],
+      [.95,7.29,.19],[1.05,6.61,.67],[1.27,6.25,1.14],
+      [1.53,6.53,1.47],[1.69,7.04,1.34],[1.78,7.22,.96]
+    ];
+    const curve=new T.CatmullRomCurve3(route.map(p=>V(...p)));
+    // Carry the width vector along the bends without a world-up flip.
+    const guides=[[0,1,0,-.08],[2,0,-1,.14],[4,-1,0,.3],[6,-1,-.6,.1],
+      [8,-1,.45,0],[10,-.54,1,0],[12,.22,1,.3],[14,.95,.36,-.15],
+      [16,.83,-.48,-.33],[17,.01,-1,0],[19,-1,-.35,-.22],
+      [21,-1,0,.15],[23,-1,0,.1]];
+    const target=new T.CatmullRomCurve3(guides.map(([,x,y,z])=>V(x,y,z)));
+    const sections=[];
+    function cut(mid,across,normal,half,t){
+      sections.push([[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>
+        mid.clone().addScaledVector(across,half*u).addScaledVector(normal,t*v).toArray()));
     }
-    pair.forEach(s=>post(s*5.31,0,.7,3.7));break;
+    function leg(k,h,t){
+      const dx=2.704-.93*t,dz=1.58-(k>0?.62:.85)*t;
+      const p=V(k*dx,h,k*dz);
+      const a=V(-k,0,.12-k*.05).normalize(),n=V(a.z,0,-a.x).multiplyScalar(-k);
+      cut(p,a,n,.502-.225*t,.158-.111*t);
+    }
+    leg(-1,Math.min(-.09,grade(-2.7,-1.69)-.1),0);
+    leg(-1,1.19,.045);leg(-1,4.52,.76);
+    for(let i=0;i<=184;i++){
+      const u=i/184,h=23*u,j=Math.min(11,Math.max(1,guides.findIndex(g=>g[0]>=h))-1);
+      const goal=target.getPoint((j+(h-guides[j][0])/(guides[j+1][0]-guides[j][0]))/12);
+      const dir=curve.getTangent(u);
+      const across=goal.addScaledVector(dir,-goal.dot(dir)).normalize();
+      const normal=V(0,0,0).crossVectors(dir,across).normalize();
+      cut(curve.getPoint(u),across,normal,.276+.036*sin(PI*u),.046);
+    }
+    leg(1,5.907,.81);leg(1,1.27,.042);
+    leg(1,Math.min(-.09,grade(2.7,1.69)-.1),0);
+    // Fit the documented overall depth along the local axis of the feet.
+    for(const section of sections)for(const p of section)p[2]*=1.067;
+    for(let j=0;j<4;j++){
+      const k=(j+1)%4;
+      grid(sections.length-1,1,(u,v)=>sections[Math.round(u*(sections.length-1))][v?k:j],
+        [steel,lip,0xd1d7d9,shadow][j]);
+    }
+    // Contacts follow each lean independently. The turf under the curls
+    // stays walkable. Only the two feet reach the grass.
+    for(const k of pair){
+      const h=k<0?5.47:7.22;
+      for(let i=0;i<6;i++){
+        const t=(i+.5)/6,v=Math.max(0,(t-.19)/.81);
+        contact(k*(2.704-.93*v),1.067*k*(1.58-(k>0?.62:.85)*v),
+          1.06-.43*t,.37-.16*t,h*(i+1)/6,.12*k,i?h*i/6:-Infinity);
+      }
+    }
+    break;
+  }
   case 'sf-seeing':
     // Centers fitted to 133 survey returns across the five mirror caps.
     for(const [east,south] of seeingCenters){
@@ -495,54 +715,296 @@ export function frisco({id,x,z,work},ground,{parent},store,offset){
       face(p,0xd2e8ef);hoop(0,2.4,-1.18,2.09,.066,bright);
       post(0,0,2.31,4.8);
     }break;
-  case 'sf-barnacles':
-    for(const [a,b,r,h] of [[-3,-.4,1.23,.82],[-1.34,1,.89,.51],[-.65,-1.46,1.06,.84],[1.06,-.23,1.1,.73],[3.16,-.85,.84,.93],[2.6,1.21,1.02,.49]]){
-      disk(a,b,-.08,h+.08,r,0xb4aa99,r*.8,9);
-      disk(a,b,h,.028,r*.55,edge,r*.54,9);
-      disk(a,b,h+.028,.012,r*.46,0x574e47,r*.46,9);
-      post(a,b,r*.9,h);
-    }break;
-  case 'sf-islais':
-    baseRing(1.58,.19);
-    function water(t,u){
-      const a=t+1.4*u,r=.69+.18*cos(4*a)+u*(.63+.32*sin(3*t));
-      return [cos(a)*r,.18+u*(5.36+.56*sin(3*t)),sin(a)*r];
+  case 'sf-barnacles':{
+    // Pier 9. Local +x points across the apron toward the rail, +z down the pier frontage.
+    // Individual surveyed offsets, off-centre wells and uneven crests, north to south.
+    const yaw=apronYaw, c=cos(yaw), s=sin(yaw);
+    const deck=art?.view?pierNine({frame,grade,block,contact}):0;
+    if(art?.view)art.viewBase=base+deck;
+    const seats=[
+      [3.20,-8.04,-.18,-.16,[
+        [-.84,-1.81,.52],[.74,-1.73,.65],[1.63,-1.12,.77],[2.01,-.08,.83],
+        [1.69,.98,.82],[.66,1.79,.81],[-.42,1.86,.71],[-1.77,.85,.49],[-2.01,-.59,.45]]],
+      [.65,-2.27,.16,-.30,[
+        [-.83,-2.04,.47],[.60,-1.91,.45],[1.45,-1.17,.46],[1.83,-.26,.49],
+        [1.78,.82,.60],[1.07,1.88,.72],[-.07,1.97,.81],[-1.29,1.39,.84],[-1.80,.54,.79],[-1.73,-.91,.64]]],
+      [1.90,.85,-.08,-.17,[
+        [-.60,-1.07,.38],[.48,-1.19,.39],[1.13,-.61,.41],[1.25,.20,.42],
+        [.84,1.00,.53],[-.23,1.22,.66],[-1.01,.74,.59],[-1.20,-.31,.41]]],
+      [4.23,11.36,-.29,-.14,[
+        [-1.14,-1.61,.50],[.39,-1.91,.59],[1.26,-1.72,.72],[1.94,-.81,.82],
+        [1.91,.47,.86],[1.18,1.47,.83],[-.14,1.85,.75],[-1.46,1.34,.59],[-1.95,.32,.50],[-1.87,-.81,.47]]],
+      [1.05,17.91,.16,.24,[
+        [-.82,-1.72,.81],[.36,-1.77,.82],[1.52,-1.26,.79],[2.02,-.21,.67],
+        [1.90,.94,.53],[.50,1.94,.47],[-.76,1.58,.48],[-1.68,.74,.58],[-2.05,-.49,.74]]],
+      [-1.49,20.92,.13,.05,[
+        [-1.18,-.49,.56],[-.27,-1.15,.43],[.51,-1.18,.39],[1.03,-.49,.38],
+        [1.03,.47,.41],[.34,1.18,.48],[-.50,1.24,.58],[-1.15,.63,.62]]],
+      [3.25,22.52,.08,.09,[
+        [-.88,-.92,.50],[.07,-1.19,.61],[.92,-.72,.64],[1.17,.33,.57],
+        [.96,1.10,.47],[.04,1.23,.40],[-.88,.64,.39],[-1.22,-.05,.41]]]
+    ];
+    const mix=(a,b,u)=>[a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u,a[2]+(b[2]-a[2])*u];
+    const shadow=0x5d5a58,reveal=0xc6bba7,groove=0xb6b3b1;
+    const hues=[0xebe7e1,0xe6e4e5,0xf1eee9,0xeae8e7];
+    for(const [across,along,dx,dz,outline] of seats){
+      frame(c*across+s*along,c*along-s*across,yaw);
+      const seat=deck,small=outline.length===8;
+      const sections=outline.map(([x,z,h])=>{
+        const low=seat-.085,r=Math.hypot(x,z);
+        const eave=small?.374:.451;
+        const ledge=eave+Math.max(-.022,(h-eave)*.105);
+        const p=(k,y,u=0)=>[x*k+dx*u,seat+y,z*k+dz*u];
+        return [
+          [x*(1-.085/r),low,z*(1-.085/r)],
+          p(1-.085/r,.053),p(1,.066),p(1-.118/r,ledge-.021),
+          p(1-.145/r,ledge),p(small?.49:.535,h,.58),
+          p(small?.30:.379,h-.088,.98),p(small?.264:.327,.16,1),
+          [x*.264+dx,low,z*.264+dz]
+        ];
+      });
+      for(let i=0;i<sections.length;i++){
+        const a=sections[i],b=sections[(i+1)%sections.length];
+        const vx=b[2][0]-a[2][0],vz=b[2][2]-a[2][2],len=Math.hypot(vx,vz);
+        const panels=Math.max(2,Math.round(len/.37));
+        // Recessed foot and warm strip beneath the cast panels. Leave the well open.
+        face([a[0],b[0],b[1],a[1]],shadow);
+        face([a[1],b[1],b[2],a[2]],reveal);
+        face([a[7],b[7],b[8],a[8]],shadow);
+        for(let j=0;j<panels;j++){
+          const t=j/panels,u=(j+1)/panels,v=t+.012/len;
+          const col=hues[(j+3*i)%4];
+          for(let k=2;k<7;k++){
+            const A=mix(a[k],b[k],t),B=mix(a[k+1],b[k+1],t);
+            const C=mix(a[k],b[k],v),D=mix(a[k+1],b[k+1],v);
+            const E=mix(a[k],b[k],u),F=mix(a[k+1],b[k+1],u);
+            face([A,C,D,B],k===6?0xa6a4a3:groove);
+            face([C,E,F,D],k===3?0xfbf8f2:k===6?0xd5d1cf:col);
+          }
+        }
+        // Approximate each wedge separately so the interior and spaces between benches stay open.
+        const f=mix(a[2],b[2],.5),m=mix(a[7],b[7],.5);
+        const dep=Math.abs((f[0]-m[0])*vz-(f[2]-m[2])*vx)/len;
+        const angle=Math.atan2(-vz,vx),seamTop=(a[5][1]+b[5][1])/2;
+        const rim=mix(f,m,.23),back=mix(f,m,.71);
+        contact(rim[0],rim[2],len*.91,dep*.46,Math.max(a[4][1],b[4][1]),angle);
+        contact(back[0],back[2],len*.59,dep*.54,seamTop,angle);
+      }
     }
-    grid(42,10,(u,v)=>water(tau*u,v),0x0671ad);
-    around(33,(t,i)=>{
-      const curve=path(10,u=>{const [a,h,b]=water(t,u*10/9);return [a*1.16,h,b*1.16]});
-      tube(curve,.042,i%2?silver:bright,false,5,13);
+    break;
+  }
+  case 'sf-islais':{
+    // Bayview Gateway. Profile stations in m from the west bank.
+    // The blue flutes counterturn against a separate, open wire wrap.
+    frame(0,0,.352);
+    const seat=.493,low=Math.min(-.09,...path(16,u=>grade(2.04*sin(tau*u),2.04*cos(tau*u))-.09));
+    disk(0,0,low,seat-low-.045,2.08,0xc6c3b6,2.08,56);
+    disk(0,0,seat-.045,.045,2.08,0xe0dccb,2.041,56);
+    post(0,0,2.08,seat);
+    around(5,a=>{
+      const x=1.478*sin(a+.21),z=1.478*cos(a+.21);
+      disk(x,z,seat,.012,.192,edge,.192,16);
+      disk(x,z,seat+.012,.009,.146,0xd2dfdc,.146,16);
+      hoop(x,seat+.023,z,.143,.009,silver,PI/2,0,16);
     });
-    post(0,0,1.09,5.81);break;
-  case 'sf-hilltop':
-    baseRing(11,.08);
-    for(let i=0;i<4;i++){
-      const r=10-i*.62;
-      hoop(0,.12+i*.114,0,r,.25,0xa89885,PI/2);
+    // x, z, height, half span, axis bearing and cross-section curvature.
+    const bands=[
+      [.08,.01,0,.928,-.63,.2],[-.215,.057,.49,.727,-.29,.29],
+      [-.367,.037,1.04,.605,.225,.28],[-.271,-.033,1.6,.557,.69,.22],
+      [-.082,-.07,2.15,.553,1.15,.183],[.103,-.052,2.72,.555,1.58,.17],
+      [.119,.045,3.33,.562,1.96,.187],[.201,.105,3.89,.598,2.33,.225],
+      [.151,.151,4.48,.644,2.69,.27],[.087,.074,4.921,.773,3.02,.27],
+      [.001,.016,5.354,1.004,3.28,.352]
+    ];
+    function sample(table,t){
+      const s=t*(table.length-1),i=Math.min(table.length-2,Math.floor(s)),f=s-i;
+      return table[i].map((b,j)=>{
+        const a=table[Math.max(0,i-1)][j],c=table[i+1][j],d=table[Math.min(i+2,table.length-1)][j];
+        return b+.5*f*(c-a+f*(2*a-5*b+4*c-d+f*(3*(b-c)+d-a)));
+      });
     }
-    for(const s of pair){
-      triangle([.66*s,.14,8.5],[.66*s,.14,-7.6],[.095*s,21.34,-9.43],0xf7c32b);
-      beam([.68*s,.12,8.46],[.08*s,21.36,-9.48],.24,0xfde03f,.19);
+    const profile=Array.from({length:25},(_,i)=>sample(bands,i/24));
+    function flute(i,j){
+      const [x,z,h,w,a,depth]=profile[j];
+      const q=i*tau/108,s=cos(q),t=j/24;
+      const ridge=.016*cos(q*36),u=(w+ridge)*s;
+      const v=(.135+ridge)*sin(q)+depth*sin(s*3.06);
+      return [x+u*cos(a)+v*sin(a),seat+h+(.095-.19*s+.047*sin(6*s))*t**8,z-u*sin(a)+v*cos(a)];
     }
-    face([[-.66,.14,-7.6],[.66,.14,-7.6],[.095,21.34,-9.43],[-.095,21.34,-9.43]],0xf3ab13);
-    contact(0,.21,1.4,16.2,8);break;
-  case 'sf-ingleside':
-    disk(0,0,-.13,.3,5.18,0xdecdb1);
-    hoop(0,.19,0,5.04,.137,cream,PI/2);
+    grid(108,24,(u,v)=>flute(Math.round(108*u),Math.round(24*v)),0x0b88a5);
+    grid(54,1,(u,v)=>{
+      const i=Math.round(u*54);
+      return flute(v?108-i:i,24);
+    },0x107289);
+    // The stainless rods fan across one face at mid-height. Five
+    // transverse stays keep their spacing legible against the patina.
+    const wrap=[
+      [.34,-.544,0,.51,-.563], [.706,-.314,.874,.497,.736],
+      [.768,.319,1.524,.456,1.955],[.479,.643,2.119,.446,2.458],
+      [-.041,.665,2.676,.469,2.946],[-.565,.48,3.162,.503,3.538],
+      [-.657,-.136,3.644,.483,4.855],[-.281,-.548,4.126,.458,5.75],
+      [.35,-.456,4.756,.49,6.53],[.735,-.31,5.456,.531,7.3]
+    ];
+    function strand(row,u){
+      const [x,z,h,w,a]=row,q=(u-.5)*2*w,s=.063*sin(q*6.2);
+      return [x+q*cos(a)+s*sin(a),seat+h+.09*q*(h/5.45),z-q*sin(a)+s*cos(a)];
+    }
+    const turns=Array.from({length:21},(_,i)=>sample(wrap,i/20));
+    for(let i=0;i<=36;i++){
+      const c=i%3?0xcbd6da:0xf3f8fb;
+      const spine=turns.map(row=>strand(row,i/36));
+      // Three-sided rods, no end caps hidden under the stays.
+      grid(3,20,(u,v)=>{
+        const [x,h,z]=spine[Math.round(v*20)];
+        return [x+.012*cos(tau*u),h,z+.012*sin(tau*u)];
+      },c);
+    }
+    for(let j=0;j<=10;j++)tube(path(11,u=>strand(turns[j*2],u*1.1)),.014,silver,false,4,8);
+    post(.071,0,.937,seat+.65,seat);
+    post(0,0,.792,seat+3.9,seat+.65);
+    break;
+  }
+  case 'sf-hilltop':{
+    // The nominal 70 ft dimension runs up the incline. 3DEP measures
+    // the high lip about 14.17 m vertically over the stage (95.63−81.46).
+    // See Miller Company’s Hilltop Park plan for the west seating sector.
+    const H=.07,slab=0xbebbaf;
+    const edgeY=path(48,u=>grade(9.39*sin(u*tau),9.39*cos(u*tau)));
+    const low=Math.min(-.11,...edgeY)-.055;
+    disk(0,0,low,H-low,9.39,slab,9.39,64);
+    post(0,0,9.39,H);
+    const radial=(r,a,y)=>[-r*sin(a),H+y,r*cos(a)];
+    function strip(r,t,y,h,a,b,c,n=36){
+      grid(n,1,(u,v)=>radial(r+(t-r)*v,a+(b-a)*u,y+(h-y)*v),c);
+    }
+    for(const r of [2.59,8.75,9.29])strip(r,r+.034,.004,.004,0,tau,0x938d83,64);
+    for(let j=0;j<24;j++){
+      const a=j*PI/12;
+      face([radial(2.61,a,.003),radial(9.37,a,.003),radial(9.37,a+.0019,.003),radial(2.61,a+.006,.003)],0x9c998d);
+    }
+    // Five risers, a stone parapet and a sloping back. Separate short
+    // contacts follow each step so the center remains a flat stage.
+    const step=(PI-.86)/18;
+    for(let n=0;n<5;n++){
+      const r=2.867+.73*n,t=r+.73,h=.307*(n+1);
+      strip(r,r,h-.307,h,.43,PI-.43,0x9a9489);
+      strip(r,t,h,h,.43,PI-.43,n%2?0xc7beaf:0xd0c6b7);
+      strip(r,r+.065,h+.009,h+.009,.43,PI-.43,0xe4dac8);
+      for(const q of [.43,PI-.43])face([radial(r,q,h-.307),radial(r,q,h),radial(t,q,h),radial(t,q,0),radial(r,q,0)],0x91887d);
+      for(let j=0;j<18;j++){
+        const a=.43+step*(j+.5),[x,,z]=radial(r+.365,a,0);
+        contact(x,z,2*t*Math.tan(step/2),.734,H+h,-a);
+      }
+    }
+    const rim=6.517;
+    strip(rim,rim,1.522,2.552,.43,PI-.43,0x837b70);
+    strip(rim,7.39,2.552,2.552,.43,PI-.43,0x9e9381);
+    for(let j=0;j<18;j++){
+      const a=.43+step*(j+.5);
+      const [x,,z]=radial(6.95,a,0);
+      contact(x,z,1.91,.89,H+2.552,-a);
+      for(let i=0;i<9;i++){
+        const b=a-step*.5+i*step/9;
+        strip(7.39,8.88,2.552,0,b,b+step/9,[0x978c7b,0x857665,0xa69b85,0x9a9086][(j+3*i)%4],1);
+      }
+      for(let i=0;i<4;i++){
+        const [a0,,b0]=radial(7.57+.373*i,a,0);
+        contact(a0,b0,2.22,.38,H+2.552*(.875-.25*i),-a);
+      }
+    }
+    for(const a of [.43,PI-.43])face([radial(rim,a,0),radial(rim,a,2.552),radial(7.39,a,2.552),radial(8.88,a,0)],0x877b6b);
+    // The folded steel is cantilevered above the plaza. The blade has
+    // a broad, hollow-looking ridge and tapers down to a narrow chisel.
+    const heel=[0,H,10.06],tip=[0,H+14.17,-8.47];
+    function cross(t){
+      const z=10.06-18.53*t,y=H+14.17*t,w=1.659-1.384*t;
+      return [[-.135,y,z],[.135,y,z],[w,Math.max(H,y-(3.0-2.66*t)),z-.59*(1-t)],
+        [0,Math.max(H,y-(3.297-2.75*t)),z-.667*(1-t)],[-w,Math.max(H,y-(3.0-2.66*t)),z-.59*(1-t)]];
+    }
+    const sections=[0,.078,.14,.175,.205,.31,.54,.73,.91,1].map(cross);
+    for(let i=0;i<5;i++){
+      const j=(i+1)%5;
+      grid(sections.length-1,1,(u,v)=>sections[Math.round(u*(sections.length-1))][v?i:j],
+        [0xffd13c,0xffbe13,0xd88a08,0xc5770c,0xf9ac10][i]);
+    }
+    face(sections.at(-1),0xffd555);
+    for(const sign of pair)beam([sign*.12,heel[1],heel[2]],[sign*.12,tip[1],tip[2]],.019,0xffdc59,.019,5);
+    for(let j=0;j<25;j++){
+      const t=(j+.5)/25,[,p,,q]=cross(t);
+      contact(0,(p[2]+q[2])*.5,Math.max(.5,2.68-2.2*t),.81,p[1]+.1,0,Math.max(H,q[1]-.18));
+    }
+    break;
+  }
+  case 'sf-ingleside':{
+    // SF Landmark 293. The 28-foot measurement follows the sloping
+    // gnomon. Its arch is open and the north end projects past the pier.
+    const h=.263,stone=0xcdbaac,cap=0xf3e3cd,trim=0xe0c8b3;
+    const low=Math.min(-.145,...path(32,u=>grade(5.16*sin(u*tau),5.16*cos(u*tau))-.1));
+    disk(0,0,low,h-low,5.182,trim,5.182,72);
+    disk(0,0,h,.011,5.14,0x999c90,5.14,72);
+    disk(0,0,h+.011,.012,3.31,cap,3.31,64);
+    disk(0,0,h+.023,.008,2.95,0x73887a,2.95,64);
+    post(0,0,5.182,h+.031);
+    // Inlaid numerals on the outer course. Lay out the hour lines
+    // for a horizontal dial at the latitude of Entrada Court.
+    const numerals=['VI','VII','VIII','IX','X','XI','XII','I','II','III','IV','V','VI'];
     for(let i=-6;i<=6;i++){
-      const a=Math.atan2(.61*sin(i*PI/12),cos(i*PI/12));
-      frame(0,0,a);
-      block(0,.191,-3.18,.049,.036,2.47,0x867364);
-      block(0,.206,-4.61,.14,.05,.39,0x7d6b5a);
+      const a=Math.atan2(.612*sin(i*PI/12),cos(i*PI/12));
+      frame(0,0,-a);
+      block(0,h+.026,-3.577,.026,.008,.534,0xddc6b6);
+      const t=numerals[i+6];
+      for(let q=0;q<t.length;q++){
+        const x=(q-(t.length-1)/2)*.276;
+        const line=(u,v)=>{
+          for(const [w,k,y] of [[.105,cap,.021],[.065,0x954737,.026]])
+            face([[x+u-w/2,h+y,-4.824],[x+u+w/2,h+y,-4.824],[x+v+w/2,h+y,-3.97],[x+v-w/2,h+y,-3.97]],k);
+        };
+        if(t[q]==='I')line(0,0);
+        else for(const k of pair)line(.097*k,t[q]==='X'?-.097*k:0);
+      }
     }
     frame();
-    for(const s of pair){
-      triangle([.31*s,.19,3.4],[.31*s,.19,-3.3],[.31*s,5.18,-3.3],cream);
-      beam([.31*s,.26,3.44],[.31*s,5.16,-3.31],.12,0xc2b099);
+    const H=h+.033;
+    function stoneFace(poly,w,c){
+      const side=k=>poly.map(([z,y])=>[k*w,H+y,z]);
+      const p=side(-1),q=side(1);
+      face(p,c);face(q.slice().reverse(),c);
+      for(let i=0;i<p.length;i++){
+        const j=(i+1)%p.length;
+        face([p[i],q[i],q[j],p[j]],c);
+      }
     }
-    face([[-.31,.19,3.4],[.31,.19,3.4],[.31,5.18,-3.3],[-.31,5.18,-3.3]],0xf5ebda);
-    block(0,2.61,-3.32,.72,5.1,.19,cream);
-    contact(0,0,.75,6.7,3.12);break;
+    const line=z=>5.18*(1.745-z)/6.76;
+    stoneFace([[1.745,0],[-5.015,5.18],[-4.95,4.85],[-4.68,4.56],[1.134,0]],.296,stone);
+    stoneFace([[1.745,0],[-5.015,5.18],[-5.015,5.041],[1.561,0]],.363,cap);
+    stoneFace([[-2.59,0],[-1.975,0],[-1.975,2.78],[-2.59,3.322]],.337,stone);
+    for(let j=0;j<13;j++){
+      const arch=u=>[-2.59-.018*u-.894*u*u,1.921+1.376*u-.004*u*u];
+      const p=arch(j/13),q=arch((j+1)/13);
+      stoneFace([p,q,[q[0],line(q[0])-.091],[p[0],line(p[0])-.091]],.307,trim);
+    }
+    // Rounded cutout at the foot and triangular void above it.
+    const arch=(a,r)=>[-.532+r*cos(a),r*sin(a)];
+    for(let i=0;i<28;i++){
+      const a=i*PI/28,b=(i+1)*PI/28;
+      const top=t=>{
+        const [z,y]=arch(t,1.579);
+        return [z,Math.min(line(z)-.04,y)];
+      };
+      stoneFace([arch(a,1.096),arch(b,1.096),top(b),top(a)],.308,stone);
+    }
+    stoneFace([[.428,.345],[1.13,0],[.516,0]],.306,stone);
+    block(0,H+1.03,-2.603,.388,1.024,.031,0x49392f);
+    for(let j=0;j<14;j++)block(0,H+.658+.052*j,-2.623,.214+.067*(j%2),.011,.008,0xbc9c70);
+    contact(0,-2.282,.67,.614,H+2.995);
+    for(let i=0;i<21;i++){
+      const z=1.64-i*.319;
+      const h0=Math.sqrt(Math.max(0,1.096**2-(z+.532)**2));
+      const lo=Math.abs(z+.532)<1.096?h0:z< -2.59?line(z)-.72:0;
+      contact(0,z,.626,.323,H+line(z)+.065,0,H+lo);
+    }
+    break;
+  }
   default:return;
   }
   const g=new T.BufferGeometry();

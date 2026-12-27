@@ -97,7 +97,7 @@
   },
   "adria-sea-organ": {
     "hint": "Busca los orificios sonoros de la escalinata.",
-    "fact": "Nikola Bašić convirtió el paseo en un instrumento. Las olas empujan el aire por 35 tubos bajo setenta metros de escalones y el mar decide el ritmo."
+    "fact": "Fíjate en las filas de cinco orificios tallados en la piedra. Nikola Bašić escondió 35 tubos bajo estos escalones, donde hasta la estela de un barco puede hacer sonar un acorde."
   },
   "adria-salutation": {
     "hint": "Busca una segunda puesta de sol en el suelo.",
@@ -182,5 +182,21 @@
   "adria-talaca": {
     "hint": "Busca dos torsos erguidos entre las cabezas gachas.",
     "fact": "Frano Kršinić reunió a ocho rehenes en un solo grupo de bronce. Los dos pechos desnudos del centro destacan por su actitud desafiante."
+  },
+  "adria-ban": {
+    "hint": "Mira por encima de las orejas del caballo hasta ver el sable desenvainado.",
+    "fact": "Anton Dominik von Fernkorn montó al ban en su caballo Emir. Cuando volvieron a la plaza en 1990, miraban al sur en vez de al norte."
+  },
+  "adria-sisak": {
+    "hint": "Cuenta las personas del largo panel bajo la corredora.",
+    "fact": "Marijan Kocković elevó a una combatiente sobre el parque y reunió a trece figuras en el relieve de bronce a sus pies."
+  },
+  "adria-zdenac": {
+    "hint": "Rodea el pozo hasta que los abrazos den paso a un rostro solitario.",
+    "fact": "Ivan Meštrović reunió a jóvenes enamorados en torno al Pozo de la Vida. Un anciano se inclina sobre el brocal para mirar el agua."
+  },
+  "adria-batina": {
+    "hint": "Busca la estrella que aparece a dos escalas muy distintas.",
+    "fact": "Antun Augustinčić y Drago Galić dieron al pilar una sección en forma de estrella. La Victoria alza otra más pequeña como una llama."
   }
 }

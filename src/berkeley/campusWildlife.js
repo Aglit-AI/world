@@ -1,7 +1,9 @@
 import * as T from 'three';
-import {G,makeRng} from '../core.js';
+import {conditions} from '../wildlife/activity.js';
+import {G,hash2,makeRng} from '../core.js';
 import {compactGraphics} from '../quality/index.js';
 import {channel} from './creeks.js';
+import {foxLawns} from './campusResidents.js';
 
 // Shared indexed rings for fur, shells, whiskers and fins. Part numbers
 // let one instanced draw articulate every animal of the same shape.
@@ -288,10 +290,14 @@ export function campusWildlife(city,trees,paths,ground){
   const fox=batch(city,'Fox squirrels',foxSquirrel,landN);
   const shell=batch(city,'Strawberry Creek crayfish',crawdad,waterN);
   const fish=batch(city,'Roach minnows and sticklebacks',minnow,4*waterN);
+  let nextLight=-1,foraging=1;
   let px=Infinity,pz=Infinity,land=[],pools=[],visible=false;
-  // Two familiar foragers share the lawn just east of the parade turn.
-  for(const [x,z,yaw,run] of [[11.8,14.2,-1.38,1.84],[11.6,15.9,1.56,1.92]])
-    animals.push({x,z,yaw,dx:Math.sin(yaw),dz:Math.cos(yaw),r:.22,time:z,pace:1,scale:1.08,run,rise:0,lawn:true});
+  // Lawn regulars share the tree squirrels' mesh, contact path and cap.
+  for(const [x,z,yaw,run] of foxLawns){
+    const rng=makeRng(hash2(Math.round(x*10),Math.round(z*10),541)*4294967296);
+    animals.push({x,z,yaw,dx:Math.sin(yaw),dz:Math.cos(yaw),r:.22,
+      time:rng()*19,pace:rng.range(.86,1.12),scale:rng.range(.95,1.12),run,rise:0,lawn:true});
+  }
   let nearest=null,range=0;
   function forage(q,t,x,z){
     const phase=t*q.pace+q.time,u=phase%19;
@@ -320,6 +326,7 @@ export function campusWildlife(city,trees,paths,ground){
       q.labelX=pose.position.x;q.labelZ=pose.position.z;q.labelY=pose.position.y+.77*scale;
     }
     fox.show(pose,.18*Math.sin(phase*3.2)+.08*Math.sin(phase*9.8),beat,dip,Math.max(walk,up));
+    return true;
   }
   function swim(q,t,x,z){
     const phase=t+q.time,fade=ease((24-Math.hypot(x-q.x,z-q.z))/6);
@@ -342,18 +349,31 @@ export function campusWildlife(city,trees,paths,ground){
       else fish.show(pose,stroke*(stick?.28-.19*Math.abs(dart):.32),0,stick?1:0,0);
     }
   }
-  return (x,z,time)=>{
+  return (x,z,time,home=true)=>{
     nearest=null;range=12*12;
-    const active=x>=-548&&x<=378&&z>=-485&&z<=398;
+    const active=home&&x>=-548&&x<=378&&z>=-485&&z<=398;
     if(!active&&!visible)return;
     visible=active;
     if(!visible){land=[];pools=[];px=Infinity}
     else if((x-px)**2+(z-pz)**2>16){
       px=x;pz=z;
-      land=nearby(animals,x,z,40,landN);
+      land=nearby(animals,x,z,40,animals.length);
       pools=nearby(water,x,z,28,waterN);
     }
-    for(const q of land)forage(q,time,x,z);
+    if(time>=nextLight||time<nextLight-2){
+      const c=conditions(G.sys.real,G.time.hours);
+      foraging=(c.day+.32*c.twilight)*(c.storm?.18:1-.32*c.rain);
+      nextLight=time+1;
+    }
+    // Filter before spending a slot. At night a few familiar lawn
+    // residents remain available, while the wider population rests.
+    let shown=0,regulars=0;
+    for(const q of land){
+      if(shown>=landN)break;
+      const familiar=q.lawn&&regulars<2&&q.distance<24*24;
+      if(!familiar&&!q.contact?.trapped&&hash2(Math.floor(q.x*10),Math.floor(q.z*10),541)>=foraging)continue;
+      if(forage(q,time,x,z)){shown++;if(q.lawn)regulars++}
+    }
     for(const q of pools)swim(q,time,x,z);
     fox.flush();shell.flush();fish.flush();
     return nearest;

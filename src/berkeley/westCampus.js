@@ -49,6 +49,7 @@ export function westCampus(b,{i,ring,sign,ground,box,tri,quad,signs,store,offset
   }
   function entry(length,primary,side,approach){
     const door={x:mx,z:mz,normal:angle,length,primary};
+    if(valley&&primary)Object.assign(door,{id:'cal-vlsb-north',gallery:'wallace-atrium',y:lower,doorType:'unknown'});
     b.doors.push(door);
     if(primary)b.entry={...door,side,approach,id:valley?'cal-vlsb-north':'cal-wellman-north',evidence:'modeled facade'};
   }

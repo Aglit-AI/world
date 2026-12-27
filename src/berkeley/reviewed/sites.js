@@ -1,3 +1,4 @@
+import {preserved} from '../handmade.js';
 // Each reviewed location is a small on-demand module. The main bundle
 // contains only the catchment, viewpoint and load function for each one.
 import * as T from 'three';
@@ -105,7 +106,7 @@ export function reviewedSites(G,root,origin,district){
     node.updateMatrixWorld(true);
   }
   function covers(b){
-    if(!node||b.campusArt||b.authored||b.draw||b.steps||b.colonnade||b.entryId||b.profile)return false;
+    if(!node||preserved(b)||b.campusArt||b.authored||b.draw||b.steps||b.colonnade||b.entryId||b.profile)return false;
     const x=b.x-cx,z=b.z-cz;
     if(site[0]==='coit')return renderer.covers(b,cx,cz);
     if(site[0]==='louvre')return Math.abs(x)<58&&Math.abs(z)<58&&renderer.covers(b,cx,cz);

@@ -5,14 +5,21 @@ import {translatedRows} from './artText.js';
 
 const cache=new Map();
 let directory;
+async function readPage(url){
+  const response=await fetch(url,{signal:AbortSignal.timeout(4500)});
+  if(!response.ok)throw Error('Art page unavailable '+response.status);
+  return response.json();
+}
 function page(key,revision){
   const url=new URL('../../assets/art-index/'+key+'.json',import.meta.url);
   if(revision)url.searchParams.set('v',revision);
   let data=cache.get(url.href);
   if(data)cache.delete(url.href);
-  else data=fetch(url,{signal:AbortSignal.timeout(4500)}).then(r=>{
-    if(!r.ok)throw Error('Art page unavailable '+r.status);
-    return r.json();
+  else data=readPage(url).catch(error=>{
+    // A cold page may time out while the initial street tiles are loading.
+    // Retry once inside the same promise so adjacent tiles share the fetch.
+    if(error?.name!=='TimeoutError'||cache.get(url.href)!==data)throw error;
+    return readPage(url);
   }).catch(error=>{
     if(cache.get(url.href)===data)cache.delete(url.href);
     throw error;
@@ -66,7 +73,11 @@ async function records(d,ids,signal){
     while(jobs.length){
       signal?.throwIfAborted();
       const n=jobs.shift();
-      pages.set(n,await page((d.folder||'')+'p'+n,d.revision));
+      // Small corrections reuse the base search and map pages. The offline
+      // writer allows at most eight replacements before a full reindex.
+      const update=d.recordPages?.[n];
+      const folder=update && /^[0-9a-f]{16}$/.test(update) ? 'rev-'+update+'/' : d.folder||'';
+      pages.set(n,await page(folder+'p'+n,d.revision));
     }
   }
   await Promise.all(Array.from({length:Math.min(3,jobs.length)},worker));

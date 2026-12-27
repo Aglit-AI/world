@@ -31,7 +31,7 @@ function workshop(parent) {
 // Earlier records only saved an ID. Most prefixes match the region name.
 // Allow only the known model packs, including older city-specific aliases.
 const packs = new Set(('andes atlantic austral bayside eastasia eastus euro frisco garden harbour melbourne '+
-  'nile nordic pacific plaza southern straits trail vancouver westus brussels concourse jacaranda fynbos prairie hangang maguey sakura deccan hanse iberia polder sutro savanna fogbelt lusitania maple istanbul formosa vistula carioca italia hibernia bohemia donau andesco helvetia').split(' '));
+  'nile nordic pacific plaza southern straits trail vancouver westus brussels concourse jacaranda fynbos prairie hangang maguey sakura deccan hanse iberia polder sutro savanna fogbelt lusitania maple istanbul formosa vistula carioca italia hibernia bohemia donau andesco helvetia flanders adria vlaams baltica fjord mexplaza southatlas slovenia lima baywalk civicwalk baysteps bayline moscone chileno slovakia pacifica ube bayshore cypressbay toronto sunsetbay embarcadero presidioart parkcast clyde fairmount denver oslo perth boston').split(' '));
 const cities = new Map([
   ['uk','atlantic'],['dub','atlantic'],['dlr','atlantic'],['london','atlantic'],['wlg','atlantic'],
   ['van','vancouver'],['pld','garden'],['gre','trail'],['uga','trail'],['sf','frisco'],['mel','melbourne'],
@@ -75,6 +75,14 @@ async function regional(entry,kit) {
 
 async function build(entry, kit) {
   const { id } = entry;
+  if(id==='moore-vaults'||id==='moore-galleries'){
+    const {mooreFigure}=await import('./berkeley/mooreLobby.js');
+    return mooreFigure(id,kit.parent);
+  }
+  if (id==='inv779'||id==='inv142') {
+    const {paintingFigure}=await import('./berkeley/denon.js');
+    return paintingFigure(id,kit.parent);
+  }
   if (!Object.hasOwn(artworks,id)) return regional(entry,kit);
   const work = artworks[id], site = {id,x:0,z:0,work,preview:true};
   const {parent,quad,block} = kit;
@@ -100,6 +108,14 @@ async function build(entry, kit) {
     case 'berkeley-ludwig':
     case 'berkeley-sather-reliefs':
       return (await import('./berkeley/sproulLandmarks.js')).sproulFigure(parent,id);
+    case 'berkeley-1877-sundial':
+      return (await import('./berkeley/sundial.js')).sundialFigure(parent);
+    case 'berkeley-monmouth':
+      return (await import('./berkeley/monmouth.js')).monmouthFigure(parent);
+    case 'berkeley-mitchell':
+      // The bronze basin faces north, away from the default viewer.
+      parent.rotation.y = Math.PI;
+      return (await import('./berkeley/mitchell.js')).mitchellFigure(parent);
     case 'berkeley-rondo-ii':
       return (await import('./berkeley/northside.js')).rondoPool(parent);
     case 'berkeley-glade-seals': {

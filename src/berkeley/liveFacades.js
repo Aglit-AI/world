@@ -1,3 +1,4 @@
+import {preserved} from './handmade.js';
 import {packagedFacades} from './surveyAssets.js';
 import {captureDraws,affected,swapped,validateDraw} from './previewParts.js';
 import {decode} from './facadeAppearance.js';
@@ -116,7 +117,7 @@ export function liveFacades(list, styles, architecture, redraw, onCampus, modelH
   const applied=watch&&modelHud?new Map():null;
   let removeHud;
   for (const [i,b] of list.entries()) {
-    if (hasPlan(b) || b.residence || !b.styleInfo || b.styleInfo.mode || b.styleInfo.spec || b.styleInfo.west || b.styleInfo.north || b.authored ||
+    if (preserved(b) || hasPlan(b) || b.residence || !b.styleInfo || b.styleInfo.mode || b.styleInfo.spec || b.styleInfo.west || b.styleInfo.north || b.authored ||
         b.profile || b.campusArt || b.steps || b.model || b.part || b.colonnade ||
         (!watch&&(b.outlets?.length||b.tenants?.length)) || b.name==='Alumni House' ||
         b.name==='Physics North & Physics South' ||

@@ -1,4 +1,8 @@
+import {mapNav,mapTrip,mapBrowse} from '../mapControls.js';
+import {diveSites,divePin} from './dives/sites.js';
+import {localCapture,watchCapture} from './captureOptIn.js';
 import { observationLayer } from '../sightingMap.js';
+import {distanceKm,shortDistance} from '../distance.js';
 import {t, htmlText as msg, number as formatNumber} from '../i18n.js';
 import {artDirectory,browseArt,searchArt,asDestination} from './artLibrary.js';
 import {fold,landmarks,worldwide,authored,songMatches} from './search.js';
@@ -13,6 +17,72 @@ import {station,stationMap} from './stationMap.js';
 // Only visible map tiles are requested. Address lookup is explicit, never per keystroke.
 // Lead with playable campus entrances. Search, Popular and the camera
 // all use the same authored position, even on a cold offline map.
+// Entry anchors are on the public approaches, never at an artwork or fossil.
+// Detailed catalogues, geometry and images are loaded only on entering a room.
+export const galleries=[
+  {gallery:'denon',loc:[48.8603282,2.3365128],yaw:-.351,
+    wall:{loc:[48.8602395,2.3364645],normal:Math.PI-.351},
+    name:t('museum.denon','Louvre · Salle des États · Room 711'),
+    works:[
+      ['inv779',t('art.inv779.name','Mona Lisa'),'Lisa Gherardini Leonardo da Vinci La Joconde La Gioconda INV 779'],
+      ['inv142',t('art.inv142.name','The Wedding Feast at Cana'),'Paolo Veronese Paolo Caliari Les Noces de Cana Las bodas de Caná INV 142']
+    ],tags:'Musée du Louvre Denon Paris France Francia paintings pintura French'},
+  {gallery:'deep-time',loc:[38.890653,-77.025957],yaw:-3.1339,
+    wall:{loc:[38.8907596,-77.0259593],normal:.0077},
+    name:t('museum.deep','Smithsonian · Deep Time · Hall of Fossils'),
+    works:[
+      ['usnm555000',t('museum.rex','The Nation’s T. rex'),'Tyrannosaurus rex Wankel T rex trex USNM PAL 555000'],
+      ['usnm500000','Hatcher','Triceratops horridus USNM PAL 500000']
+    ],tags:'National Museum of Natural History NMNH Washington DC USA fossils fósiles historia natural dinosaurs dinosaurios David H Koch Cretaceous Cretácico'},
+  {gallery:'wallace-atrium',campus:true,approach:11.3,loc:[37.87189030,-122.26230110],yaw:.298,
+    name:t('museum.atrium','VLSB · Wallace Atrium'),
+    works:[
+      ['ucmp-osborn',t('museum.osborn','Osborn · T. rex'),'Tyrannosaurus rex Wankel T rex trex MOR 555 Osborne'],
+      ['ucmp-wallace',t('museum.wallace','Wallace · Pteranodon'),'Pterosaur Pterosaurio flying reptile']
+    ],tags:'UC Berkeley California Valley Life Sciences Building Wallace Atrium UCMP University of California Museum of Paleontology fossils fósiles dinosaurs dinosaurios Cretaceous Cretácico'},
+  {gallery:'moore',campus:true,approach:9.3,loc:[37.87407332,-122.25713017],yaw:-2.81612,
+    name:t('museum.moore','Hearst Memorial Mining Building · Moore Lobby'),
+    works:[
+      ['moore-vaults',t('art.moore-vaults.name','Guastavino Vaults'),'domes skylights claraboyas cupulas'],
+      ['moore-galleries',t('art.moore-galleries.name','Moore Lobby Galleries'),'gallery railings lattice steel acero balcones']
+    ],tags:'UC Berkeley California campus Hearst Mining Circle HMMB John Galen Howard Hearst Memorial Mining Building Moore Lobby'}
+].map(({gallery,loc,yaw,name,works,tags,campus=false,approach=0,wall})=>{
+  const venue=fold(name+' '+tags+' museum museo gallery sala');
+  return {name,loc,yaw,gallery,campus,wall,approach,tier:1,category:'Sights',resume:true,view:{gallery},
+    key:venue,objects:works.map(([id,title,aliases])=>({id,title,key:venue+' '+fold(title+' '+aliases+' '+id)}))};
+});
+// Outdoor approaches. Keep the existing outdoor art IDs, camera
+// and discovery. The lift uses its live threshold in the campus frame.
+const campusFrame=projection();
+const campusWalks=[
+  {name:t('tower.stairs','Campanile · Observation stairs'),loc:[37.872144,-122.257855],
+    key:'campanile sather tower uc berkeley climb observation deck bells stairs elevator mirador escaleras ascensor campanas',
+    resume:true,view:{tower:true,pitch:-.045}},
+  {name:t('mining.pool','Hearst Mining Circle · Rondo II'),loc:[37.8735795,-122.2569697],
+    key:'hearst mining circle pool reflecting pond circulo de minas estanque uc berkeley',
+    resume:true,view:{art:[37.8736791,-122.2569697],pitch:-.12}},
+  ...[
+    ['Campanile lawn',14.2,19,-2.82],
+    ['Memorial Glade',gladeStart.x,gladeStart.z,gladeStart.yaw],
+    ['Campanile Esplanade',-10,-25,2.4],
+    ['Sproul Plaza',-140,242,0]
+  ].map(([place,x,z,yaw])=>({
+    name:'Fox squirrels · '+place+' · UC Berkeley',
+    key:'fox squirrels uc berkeley '+place.toLowerCase(),
+    loc:campusFrame.coords(x,z),resume:true,yaw,view:{pitch:-.24}
+  }))
+];
+function gallerySearch(terms){
+  const results=campusWalks.filter(site=>terms.every(w=>site.key.includes(w)));
+  for(const site of galleries){
+    if(terms.every(w=>site.key.includes(w))){results.push(site);continue}
+    for(const work of site.objects)if(terms.every(w=>work.key.includes(w))){
+      results.push({...site,name:work.title+' · '+site.name,view:{gallery:site.gallery,exhibit:work.id}});
+    }
+  }
+  return results;
+}
+
 const highlights=['UC Berkeley · Memorial Glade','Stanford · Main Quad','UCLA · Royce Hall','USC · Bovard','UC Davis · Water Tower',
   'New York · Times Square','Stanford · Hoover Tower','Stanford Shopping Center · Garden Walk',...popularSights.slice(0,2).map(p=>p[2]),...officePlaces.map(p=>p[2]),
   ...popularSights.slice(2,7).map(p=>p[2]),'Tokyo','Paris','San Francisco · Golden Gate Park',
@@ -26,6 +96,11 @@ const destinations=popularAreas.map(([lat,lon,name,category,id])=>{
 }).sort((a,b)=>a.rank-b.rank||a.key.localeCompare(b.key));
 // Keep a station plan findable even before the local map tiles load.
 destinations.splice(1,0,station);
+// Keep only searchable pins here. Travel loads the selected site's depth and wildlife.
+const dives=diveSites.map(([dive,name,lat,lon])=>({dive,name,
+  loc:divePin(dive,lat,lon),
+  key:fold('underwater ocean marine fish diving dive buceo '+name),category:'Underwater'}));
+destinations.push(...dives);
 const rad=Math.PI/180;
 function project(lat,lon){
   const a=Math.max(-85,Math.min(85,lat));
@@ -36,7 +111,7 @@ function coords(x,y){
 }
 // Project once when opening the atlas. The overlay shares the tile redraw
 // schedule and stays below the interactive pins, even at regional zoom.
-function detailLayer(svg){
+function detailLayer(svg,includeArt){
   const areas=detailedAreas.map(({polygons})=>{
     const rings=polygons.map(ring=>ring.map(([lon,lat])=>project(lat,lon)));
     const points=rings.flat(),xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
@@ -50,7 +125,24 @@ function detailLayer(svg){
   const suggestions=popularAreas.map(([lat,lon])=>project(lat,lon));
   const hints=document.createElementNS(svg.namespaceURI,'path');
   svg.append(hints);
-  return (cx,cy,scale,w,h)=>{
+  // Separate authorship from the catalogue of suggested destinations.
+  // Do not fetch public art during wildlife range browsing or startup.
+  let layer,lastView,closed=false;
+  if(includeArt){
+    const overlay=document.createElementNS(svg.namespaceURI,'path');
+    overlay.setAttribute('data-detail-tier','1');
+    svg.insertBefore(overlay,hints);
+    import('./artDetailLayer.js').then(({artRings})=>{
+      if(closed||!svg.isConnected)return;
+      layer=artRings(overlay);
+      if(lastView)layer.move(...lastView);
+    }).catch(()=>{});
+  }
+  function draw(cx,cy,scale,w,h){
+    if(includeArt){
+      lastView=[cx,cy,scale,w,h];
+      layer?.move(...lastView);
+    }
     const dots=[];
     for(const {rings,path,x,y,rx,ry} of areas){
       const u=w/2+(x-cx-Math.round(x-cx))*scale,v=h/2+(y-cy)*scale;
@@ -85,7 +177,9 @@ function detailLayer(svg){
       }
     }
     if(hints.getAttribute('d')!==circles)hints.setAttribute('d',circles);
-  };
+  }
+  draw.stop=()=>{closed=true;layer?.stop()};
+  return draw;
 }
 function coordinatePair(text){
   const parts=text.split(',');
@@ -121,58 +215,90 @@ function metres([lat,lon],[a,b]){
   const dx=Math.abs(lon-b);
   return 111320*Math.hypot(a-lat,Math.min(dx,360-dx)*Math.cos(lat*rad));
 }
-export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,previous,camera,snapshots=[],range){
+
+// A one-degree report can have its midpoint offshore. For land species,
+// prefer a public destination in the same cell. Never forward the Journal's
+// reference point, the species name or an individual observation to travel.
+function areaDestination(area,group){
+  const loc=[area.lat,area.lon];
+  if(area.bits===1&&['Plantae','Aves','Mammalia','Insecta','Arachnida','Amphibia','Reptilia'].includes(group)){
+    const label=fold(area.name.split(' · ')[0]);
+    let best,score=Infinity;
+    for(const p of destinations){
+      if(!['Cities','Gardens','Trails','Campuses'].includes(p.category)||p.pinOnly||p.mall)continue;
+      if(Math.floor(p.loc[0])!==Math.floor(area.lat)||Math.floor(p.loc[1])!==Math.floor(area.lon))continue;
+      const d=metres(loc,p.loc)-(p.key.includes(label)?200000:0);
+      if(d<score){score=d;best=p}
+    }
+    if(best)return {loc:best.loc,name:best.name};
+  }
+  return {loc,name:area.name,dive:area.dive};
+}
+
+export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,previous,camera,snapshots=[],range,underwater=false){
+  // A Journal pin opens the normal map with a pending trip. Keep its
+  // detail layer and controls separate from the wildlife range overlay.
+  const artPreview=range?.artPreview;
+  if(artPreview)range=null;
   body.innerHTML=`<section class="map atlas">
     <div class="map-view">
       <div class="atlas-tiles"></div>
+      <canvas class="atlas-depth" style="pointer-events:none;position:absolute;inset:0;width:100%;height:100%" aria-hidden="true"></canvas>
       <svg class="atlas-detail" aria-hidden="true" width="100%" height="100%"></svg>
       <div class="atlas-pins"></div>
-      <div class="atlas-nav"><button aria-label="${msg('map.zoomIn','Zoom in')}">+</button><button aria-label="${msg('map.zoomOut','Zoom out')}">−</button><button aria-label="${msg('map.me','Center on player')}">◎</button></div>
+      ${mapNav()}
       <button type="button" class="atlas-google" aria-label="${msg('map.street','Open Google Street View near map center in a new tab')}">Street View<span>${msg('map.center','Near map center')}</span></button>
-      <div class="atlas-trip" hidden>
-        <canvas class="atlas-preview" width="216" height="120" role="img" hidden></canvas>
-        <div class="atlas-place" role="status">
-          <div class="atlas-destination"></div>
-          <div class="atlas-guide" hidden></div>
-          <small class="atlas-context"></small>
-        </div>
-        <button class="btn gold atlas-travel" type="button">${msg('map.travel','Travel')}</button>
-        <button class="atlas-cancel" type="button" aria-label="${msg('map.clear','Clear destination')}">×</button>
+      ${mapTrip()}
+      <div class="atlas-credit">
+        <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
+        <details>
+          <summary>${msg('map.credits','Credits')}</summary>
+          <div class="atlas-sources" tabindex="0">
+            ${preview ? msg('map.credit','Address search by Photon') : `
+            <p><b>${msg('map.sources','Map data')}</b>
+              <a href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noopener">© Overture Maps Foundation</a> (<a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a>) ·
+              <a href="https://www.mlit.go.jp/plateau/" target="_blank" rel="noopener">MLIT PLATEAU</a> (modified) · Photon ·
+              <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>) ·
+              <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> · <a href="https://openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a></p>
+            <p><b>${msg('map.terrain','Terrain and imagery')}</b>
+              <a href="https://www.gebco.net/data-products/undersea-feature-names" target="_blank" rel="noopener">IHO-IOC GEBCO Gazetteer of Undersea Feature Names</a> · GEBCO 2020 · Mapzen Terrarium · <a href="https://www.gmrt.org/" target="_blank" rel="noopener">GMRT Synthesis</a> (CC BY 4.0) ·
+              USGS 3DEP / The National Map · © IGN France <a href="https://www.data.gouv.fr/datasets/bd-ortho-r" target="_blank" rel="noopener">BD ORTHO</a> / <a href="https://www.data.gouv.fr/datasets/rge-alti-r" target="_blank" rel="noopener">RGE ALTI</a> (modified) ·
+              <a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">GSI Japan seamless aerial imagery</a> (modified) · <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Mapzen</a></p>
+            <p><b>${msg('map.conditions','Weather and transport')}</b>
+              Weather adapted from <a href="https://api.met.no/" target="_blank" rel="noopener">MET Norway</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>) · NWS · GTFS via MobilityData ·
+              <a href="https://mvgo.org/developers/" target="_blank" rel="noopener">MVgo</a> (<a href="https://opendatacommons.org/licenses/by/1-0/" target="_blank" rel="noopener">ODC-BY</a>) ·
+              Aircraft © <a href="https://www.adsb.lol/" target="_blank" rel="noopener">adsb.lol contributors</a> (<a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a>, delayed, landings inferred) · Signal timing simulated</p>`}
+          </div>
+        </details>
       </div>
-      <a class="atlas-credit" target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
     </div>
     <div class="map-side">
-      <form><input type="search" aria-label="${msg('map.address','Address or place')}" placeholder="${msg('map.searchWorld','Search worldwide')}" maxlength="180"><button type="submit" class="btn gold">${msg('map.search','Search')}</button></form>
-      <div class="atlas-browse" role="group" aria-label="${msg('map.browse','Browse destinations')}">
-        <button type="button" class="atlas-nearby" aria-pressed="true">${msg('map.nearby','Nearby')}</button>
-        <button type="button" class="atlas-popular" aria-label="${msg('map.popularPlaces','Popular places')}" aria-pressed="false">${msg('map.popular','Popular')}</button>
-        <button type="button" class="atlas-favorites" aria-pressed="false" ${preview?'hidden':''}>${msg('map.favorites','★ Favorites')}</button>
-        <select class="atlas-filter" aria-label="${msg('map.category','Popular place category')}" hidden>
-          <option value="">${msg('map.all','All places')}</option><option value="Trails">${msg('map.category.Trails','Trails')}</option><option value="Gardens">${msg('map.category.Gardens','Gardens')}</option>
-          <option value="Art">${msg('map.category.Art','Art')}</option><option value="Sights">${msg('map.category.Sights','Sights')}</option><option value="Cities">${msg('map.category.Cities','Cities')}</option><option value="Campuses">${msg('map.category.Campuses','Campuses')}</option><option value="Offices">${msg('map.category.Offices','Offices')}</option><option value="Transit">${msg('map.category.Transit','Transit')}</option><option value="Malls">${msg('map.category.Malls','Malls')}</option>
-        </select>
-        <div class="atlas-pages" hidden>
-          <button type="button" aria-label="${msg('map.previous','Previous page')}">‹</button>
-          <span role="status" aria-live="polite" aria-atomic="true"></span>
-          <button type="button" aria-label="${msg('map.next','Next page')}">›</button>
-        </div>
-      </div>
-      <div class="atlas-status" role="status"></div>
-      <div class="atlas-list scroll"></div>
-      ${readCoverage&&!preview?'<details class="atlas-coverage"><summary>'+msg('map.coverage','Map coverage · {distance} m around you',{distance:180})+'</summary><div></div></details>':''}
-      <small><a href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noopener">© Overture Maps Foundation</a> · MLIT PLATEAU (modified) · Photon · <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> (CC BY 4.0) · OpenFreeMap · OpenMapTiles · USGS 3DEP / The National Map · © IGN France BD ORTHO / RGE ALTI (modified) · GSI Japan seamless aerial imagery (modified) · Mapzen · Weather adapted from <a href="https://api.met.no/" target="_blank" rel="noopener">MET Norway</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>) · NWS · GTFS via MobilityData · <a href="https://mvgo.org/developers/" target="_blank" rel="noopener">MVgo</a> (<a href="https://opendatacommons.org/licenses/by/1-0/" target="_blank" rel="noopener">ODC-BY</a>) · Aircraft © <a href="https://www.adsb.lol/" target="_blank" rel="noopener">adsb.lol contributors</a> (<a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a>, delayed, landings inferred) · Signal timing simulated</small>
+      ${mapBrowse(preview)}
+      ${localCapture&&!preview?'<button type="button" class="btn atlas-capture" style="min-height:44px;flex-shrink:0" aria-pressed="false">'+msg('map.capture','Capture nearby blocks · Dev')+' <span></span></button>':''}
+      ${readCoverage&&!preview?'<details class="atlas-coverage"><summary>'+msg('map.coverage','Map coverage · {distance} around you',{distance:shortDistance(180)})+'</summary><div></div></details>':''}
     </div>
   </section>`;
   const $=s=>body.querySelector(s),view=$('.map-view'),tiles=$('.atlas-tiles'),pins=$('.atlas-pins'),status=$('.atlas-status'),list=$('.atlas-list'),input=$('input');
+  const stopCapture=watchCapture($('.atlas-capture'),on=>on?t('map.captureOn','On'):t('map.captureOff','Off'));
+  const credits=$('.atlas-credit details');
+  $('.atlas').addEventListener('pointerdown',e=>{
+    if(credits.open&&!credits.contains(e.target))credits.open=false;
+  });
+  credits.onkeydown=e=>{
+    if(e.key==='Escape'&&credits.open){
+      credits.open=false;
+      credits.querySelector('summary').focus();
+    }else if(e.key==='Escape')return;
+    e.stopPropagation();
+  };
   const coverage=$('.atlas-coverage');
   const stopCoverage=coverage&&coveragePanel(coverage,readCoverage);
   if(preview){
-    $('.map-side>small').textContent=t('map.credit','Address search by Photon');
     $('.atlas-nav button:last-child').setAttribute('aria-label',t('map.origin','Center on starting point'));
   }
   const me=project(...frame.coords(px,pz)),images=new Map();
   let observations;
-  const drawDetail=detailLayer($('.atlas-detail'));
+  const drawDetail=detailLayer($('.atlas-detail'),!range);
   // A street can have dozens of labelled segments, and a campus site may
   // be present in both layers. Keep a single nearby result per named place.
   const locations=new Map();
@@ -210,6 +336,9 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
   let cx=me[0],cy=me[1],zoom=16,selected=null,drag,request;
   const size=()=>256*2**zoom;
   const markers=new Map(),positions=new WeakMap();
+  const popularPins=galleries.concat(destinations).filter(p=>!p.dive&&p!==station).map(item=>({item,pos:project(...item.loc)}));
+  const widths=new Map(),pen=document.createElement('canvas').getContext('2d');
+  pen.font=getComputedStyle(pins).getPropertyValue('--map-caption');
   const trip=$('.atlas-trip'),travel=$('.atlas-travel'),title=$('.atlas-destination');
   const picture=$('.atlas-preview'),caption=$('.atlas-context');
   let tilePreview,guideRequest,guide;
@@ -311,10 +440,25 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     artRequest?.abort();artRequest=null;
     request?.abort();request=null;
   }
-  // Local labels on long sites can mark an entrance plaza or viewpoint
-  // well away from the surveyed centre. Only merge declared aliases.
   function sameArtPin(p,rows){
     if(p.entry||p.artId||!p.loc)return false;
+    // Street tiles can contain a monument before its artwork streams in.
+    // Match that point to the work itself, never its pedestrian approach.
+    if(p.type==='poi'&&/^(monument|memorial|artwork|statue|sculpture)$/.test(p.poiClass)){
+      const key=p.key||fold(p.name);
+      if(key&&rows.some(([,w])=>{
+        if(!w.center||fold(w.name)!==key)return false;
+        if(metres(w.center,p.loc)<=2)return true;
+        // A gate's street label can sit on one pier, across the road
+        // from the other. Only match declared parts of this same work.
+        if(!w.inspectionDisks)return false;
+        const [lat,lon]=w.center,scale=111320*Math.cos(lat*rad);
+        if(scale<1)return false;
+        return w.inspectionDisks.some(([east,south,r])=>
+          metres([lat-south/111320,lon+east/scale],p.loc)<=Math.min(r,2));
+      }))return true;
+    }
+    // Labels farther away, such as a plaza at a long site, require an alias.
     const label=fold(p.title||p.name);
     return rows.some(([,w])=>w.mapAliases?.some(a=>fold(a)===label||fold(a)===fold(p.name))&&
       metres(w.center,p.loc)<=Math.min(250,Math.max(80,3*(w.buildingFootprint?.[0]||0))));
@@ -322,8 +466,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
   function mergeArt(items,rows){
     if(!rows.length)return items;
     const ids=new Set(rows.map(([id])=>id));
-    // Keep an authored approach for the same mapped object. Only explicit
-    // local aliases qualify. Preserve entrances and unrelated namesakes.
+    // Keep the authored approach and the order of independent destinations.
     const places=items.filter(p=>!ids.has(p.artId)&&!sameArtPin(p,rows));
     const exact=places.filter(p=>p.key===fold(input.value.trim()));
     return [...exact,...rows.map(asDestination),...places.filter(p=>!exact.includes(p))];
@@ -350,7 +493,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     button.className='atlas-option';
     if(Number.isFinite(item.d)){
       const label=document.createElement('small');
-      label.textContent=item.d>999?formatNumber(item.d/1000,{style:'unit',unit:'kilometer',minimumFractionDigits:1,maximumFractionDigits:1}):formatNumber(Math.round(item.d),{style:'unit',unit:'meter'});
+      label.textContent=distanceKm(item.d/1000);
       button.append(label);
     }
     button.onclick=e=>{
@@ -393,14 +536,19 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
       status.textContent=t('guide.rangeTitle','{animal} · Native range · {region}',{animal:range.name,region:item.name});
       draw();return;
     }
-    zoom=Math.max(16,zoom);
+    zoom=item.fieldArea?10:item.dive?11:Math.max(16,zoom);
     if(status.textContent===t('map.looking','Looking up address…')||status.textContent===t('map.pinOnly','Map pin only · no verified walking entrance'))status.textContent='';
     const label=pinLabel(item);
+    travel.textContent=item.view?.gallery?t('museum.enter','Enter gallery'):item.dive?t('dive.teleport','Teleport'):t('map.travel','Travel');
     travel.hidden=!!item.pinOnly;
     trip.classList.toggle('pin-only',!!item.pinOnly);
     title.textContent=label;title.title=label;
     travel.setAttribute('aria-label',t('map.to','Travel to {name}',{name:label}));
-    trip.hidden=false;draw();showArea(item);showGuide(item);
+    trip.hidden=false;draw();showArea(item);
+    if(item.fieldArea){
+      summary.textContent=t('guide.travelHint','This pin is a starting point. Encounters vary.');
+      summary.hidden=false;
+    }else showGuide(item);
     // Leave room above the card for the marker on short maps. Keep the
     // preview and saved camera centered on their original coordinates.
     const half=view.clientHeight/2;
@@ -415,6 +563,11 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     const item=artById.get(selected?.artId)||selected;
     if(!item||item.range||selected.pinOnly||item.pinOnly||travel.disabled)return;
     if(preview){preview.launch(travel,item);return}
+    if(item.dive){
+      close();
+      go(...item.loc,item.name,true,Math.PI,undefined,undefined,{pitch:.25});
+      return;
+    }
     close();
     if(item.mall)return go(...item.loc,item.mall.name,true,undefined,undefined,undefined,false,item.mall);
     go(...item.loc,item.view?.favorite?undefined:item.title||item.name,!!item.resume,item.yaw,item.region,item.entry,item.view);
@@ -432,13 +585,26 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
       [p.lat,p.lon,p.yaw,p.pitch,p.dist].every(Number.isFinite)&&
       Math.abs(p.lat)<=85&&Math.abs(p.lon)<=180&&Math.abs(p.pitch)<=1.57&&p.dist>=1&&p.dist<=12);
   }
+  // Built-in shortcuts use the original dive pins and their arrival rules.
+  // Keep them out of the browser's private, editable 100-view collection.
+  function oceanFavorites(rows){
+    const section=document.createElement('section'),heading=document.createElement('h3');
+    heading.textContent=t('map.oceanFavorites','Popular ocean spots');
+    section.append(heading);
+    for(const id of ['reef','kelp','galapagos','maldives','raja','kona','redsea','keys','ningaloo','socorro','azores','monterey','mariana','ross','davidson','epr','lostcity']){
+      const pin=dives.find(p=>p.dive===id);
+      if(pin&&!rows.some(p=>Math.abs(p.lat-pin.loc[0])+Math.abs(p.lon-pin.loc[1])<1e-6))
+        section.append(option(pin));
+    }
+    if(section.childElementCount>1)list.append(section);
+  }
   function showViews(){
     cancelSearch();popularOpen=false;input.value='';
     results([], t('map.savedHere','Saved on this browser · outdoor views'));
     nearby.setAttribute('aria-pressed','false');
     favorites.setAttribute('aria-pressed','true');
     let rows;
-    try{rows=readViews()}catch{status.textContent=t('map.read','Cannot read favorites in this browser.');return}
+    try{rows=readViews()}catch{oceanFavorites([]);status.textContent=t('map.read','Cannot read favorites in this browser.');return}
     const form=document.createElement('form');
     form.className='atlas-save';
     const name=document.createElement('input'),save=document.createElement('button');
@@ -483,10 +649,25 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
       remove.onblur=()=>{delete remove.dataset.confirm;remove.textContent=t('common.remove','Remove');remove.setAttribute('aria-label',t('map.remove','Remove {name}',{name}))};
       line.append(visit,remove);list.append(line);
     }
+    oceanFavorites(rows);
   }
   favorites.onclick=showViews;
   let popularOpen=true,page=0,collection=destinations,lastPage=Math.ceil(collection.length/pageSize)-1;
-  let malls=[],mallPlan;
+  let malls=[],mallPlan,seafloor=[],bathymetry;
+  const oceanRequest=new AbortController();
+  if(!range&&!preview)import('./dives/contours.js').then(async({contours})=>{
+    const {signal}=oceanRequest;
+    if(signal.aborted)return;
+    bathymetry=contours($('.atlas-depth'),signal);
+    redraw();
+    const response=await fetch(new URL('../../assets/species/seafloor.json',import.meta.url),{signal});
+    if(!response.ok)return;
+    const features=await response.json();
+    if(signal.aborted)return;
+    seafloor=features.map(([name,lat,lon])=>({name,loc:[lat,lon],pos:project(lat,lon),key:fold(name),dive:true,category:'Underwater'}));
+    if(filter.value==='Underwater'&&!selected&&!input.value)filter.onchange();
+    redraw();
+  }).catch(()=>{});
   // Atlas is imported during startup. Load the optional floor data only
   // after the map opens and keep an in-flight search or selection intact.
   const ready=import('./mallAtlas.js').then(async module=>{
@@ -508,6 +689,8 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
   });
   filter.onchange=()=>{
     collection=filter.value==='Malls'?malls:destinations.filter(p=>!filter.value||p.category===filter.value);
+    if(filter.value==='Sights')collection=[...galleries,...collection];
+    if(filter.value==='Underwater')collection=collection.concat(seafloor);
     page=0;lastPage=Math.max(0,Math.ceil(collection.length/pageSize)-1);browse(true);
   };
   function results(items,title,paged=false){
@@ -558,9 +741,10 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
       img.style.transform='translate('+(i*tile-ox)+'px,'+(j*tile-oy)+'px)';
     }
     for(const [k,img] of images)if(!wanted.has(k)){img.remove();images.delete(k)}
+    bathymetry?.(cx,cy,size(),w,h,level);
     drawDetail(cx,cy,size(),w,h);
     if(observations){observations(level,count,tile,ox,oy,w,h);return}
-    const placed=[],active=new Set();
+    const placed=[],active=new Set(),captions=[];
     function pin(pos,label,kind,item){
       const x=w/2+(pos[0]-cx-Math.round(pos[0]-cx))*size(),y=h/2+(pos[1]-cy)*size();
       if(x<0||y<0||x>w||y>h||kind==='waypoint'&&placed.some(p=>Math.hypot(p[0]-x,p[1]-y)<44))return;
@@ -576,9 +760,29 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
       }
       if(el.title!==label){el.title=label;el.setAttribute('aria-label',label)}
       el.style.left=x+'px';el.style.top=y+'px';
+      if(kind==='player')el.style.transform='translate(-50%,-50%) rotate('+(Math.PI-(camera?.yaw||0))+'rad)';
+      if(kind==='waypoint'&&item!==station&&label)captions.push({x,y,el,label});
     }
     if(selected)pin(project(...selected.loc),pinLabel(selected),'chosen',selected);
     if(!preview)pin(me,'You','player');
+    if(!range){
+      const extent=h/(2*size());
+      for(const {item,pos} of popularPins){
+        if(Math.abs(pos[1]-cy)>extent)continue;
+        pin(pos,pinLabel(item),'waypoint',item);
+      }
+    }
+    if(!range)for(const site of dives)pin(project(...site.loc),site.name,'waypoint',site);
+    if(zoom>=5&&seafloor.length){
+      const span=w/(2*size()),rise=h/(2*size());
+      let shown=0;
+      for(const feature of seafloor){
+        const [u,v]=feature.pos;
+        if(Math.abs(v-cy)>rise||Math.abs(u-cx-Math.round(u-cx))>span)continue;
+        pin(feature.pos,feature.name,'waypoint',feature);
+        if(active.has(feature)&&++shown>=36)break;
+      }
+    }
     if(zoom>=14){
       pin(project(...station.loc),station.name+' · Floor map','waypoint',station);
       const badge=markers.get(station);
@@ -596,6 +800,27 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
       if(!positions.has(item))positions.set(item,project(...item.loc));
       pin(positions.get(item),item.name,'waypoint',item);
     }
+    // Share the actual travel button so a caption tap selects its pin.
+    const boxes=[];
+    for(const {x,y,el,label} of captions){
+      const name=label.split(' · ').at(-1);
+      if(!widths.has(name))widths.set(name,Math.ceil(pen.measureText(name).width)+10);
+      const half=widths.get(name)/2;
+      let tag=el.querySelector('.place-caption');
+      if(tag)tag.hidden=true;
+      // Reuse the same clickable pin, including local and dive waypoints.
+      // A busy row may have room to the side even if both vertical slots fail.
+      for(const [offset,shift] of [[-28,0],[28,0],[0,half+25],[0,-half-25],[-28,half],[28,half],[-28,-half],[28,-half]]){
+        const line=y+offset,left=Math.max(5,Math.min(w-half*2-5,x-half+shift)),right=left+2*half;
+        if(right>w-4||line<13||line>h-23||left<64&&line<172||right>w-125&&line<58)continue;
+        if(placed.some(([px,py])=>Math.abs(py-line)<24&&px>left-12&&px<right+12)||
+          boxes.some(b=>Math.abs(b.line-line)<22&&left<b.right+5&&right>b.left-5))continue;
+        if(!tag){tag=document.createElement('span');tag.className='place-caption';el.append(tag);}
+        tag.hidden=false;tag.textContent=name;
+        tag.style.transform=(el.classList.contains('entrance')?'':'rotate(-45deg) ')+'translate('+(left+half-x)+'px,'+offset+'px) translate(-50%,-50%)';
+        boxes.push({left,right,line});break;
+      }
+    }
     for(const [key,el] of markers)if(!active.has(key)){el.remove();markers.delete(key)}
   }
   const nav=body.querySelectorAll('.atlas-nav button');
@@ -603,7 +828,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
   function redraw(){if(!queued){queued=true;requestAnimationFrame(()=>{queued=false;if(view.isConnected)draw()})}}
   function scale(d,x=0,y=0){
     const before=size();
-    zoom=Math.max(2,Math.min(observations?5:19,zoom+d));
+    zoom=Math.max(2,Math.min(observations?(range.material?15:range.distribution?10:5):19,zoom+d));
     cx+=x*(1/before-1/size());cy=Math.max(0,Math.min(1,cy+y*(1/before-1/size())));
     redraw();
   }
@@ -636,6 +861,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     window.open(url,'_blank','noopener,noreferrer');
   };
   view.onwheel=e=>{
+    if(e.target.closest('.atlas-credit'))return;
     if(e.target.closest('.atlas-trip'))return;
     e.preventDefault();e.stopPropagation();
     const pixels=e.deltaY*(e.deltaMode?16:1);
@@ -648,7 +874,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     return {x:(x+u)/2,y:(y+v)/2,d:Math.max(1,Math.hypot(u-x,v-y))};
   }
   view.onpointerdown=e=>{
-    if(e.target.closest('.atlas-nav,.atlas-google,.atlas-trip,a'))return;
+    if(e.target.closest('.atlas-nav,.atlas-google,.atlas-trip,.atlas-credit,a'))return;
     view.setPointerCapture(e.pointerId);pointers.set(e.pointerId,relative(e));
     if(pointers.size===2){pinch=pair();drag=null;return}
     drag={x:e.clientX,y:e.clientY,cx,cy,pin:e.target.closest('button.atlas-pin')};
@@ -689,10 +915,10 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
       if(item.key!==key&&words.every(w=>item.key.includes(w)||item.tags?.includes(w)))matches.push(item);
     }
     const terms=key.replace(/\bnyc\b/g,'new york').split(' ');
-    const suggestions=destinations.filter(p=>terms.every(t=>p.key.includes(t))&&
+    const suggestions=destinations.concat(seafloor).filter(p=>terms.every(t=>p.key.includes(t))&&
       !featured.some(q=>Math.abs(q.loc[0]-p.loc[0])+Math.abs(q.loc[1]-p.loc[1])<.0005));
     // Keep authored entrances and exact matches before the general suggestions.
-    const indoor=malls.filter(p=>terms.every(t=>p.key.includes(t)));
+    const indoor=[...gallerySearch(terms),...malls.filter(p=>terms.every(t=>p.key.includes(t)))];
     const candidates=[...indoor,...featured,...matches.filter(i=>i.entry||i.key===key),...suggestions,
       ...matches.filter(i=>!i.entry&&i.key!==key),...songMatches(key)];
     // A campus tower is both a named building and an artwork. Keep the
@@ -704,8 +930,10 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
         seenArt.add(p.artId);
         return true;
       }
+      // A street pin can mark the work itself, well away from its visitor station.
       return p.entry||!p.loc||!art.some(q=>fold(q.name)===fold(p.name)&&
-        Math.hypot(q.loc[0]-p.loc[0],q.loc[1]-p.loc[1])<.0007);
+        (Math.hypot(q.loc[0]-p.loc[0],q.loc[1]-p.loc[1])<.0007||
+          q.view?.art&&metres(q.view.art,p.loc)<=2));
     });
   }
   function local(){
@@ -789,24 +1017,50 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     }
     finally{clearTimeout(timer)}
   };
-  const observer=new ResizeObserver(()=>{if(view.isConnected)draw();else {observer.disconnect();request?.abort();stopCoverage?.()}});
+  const observer=new ResizeObserver(()=>{if(view.isConnected)draw();else {observer.disconnect();drawDetail.stop();request?.abort();stopCoverage?.();stopCapture?.()}});
   observer.observe(view);
-  if(range?.taxon && range.places?.length){
+  if(artPreview){
+    const {id,work}=artPreview;
+    // Museum objects use the public approach and its bearing. Their
+    // exhibit coordinates belong to the continuous walk inside.
+    const site=work.gallery&&galleries.find(p=>p.gallery===work.gallery);
+    const item=work.gallery?site&&{...site,name:work.name+' · '+site.name,view:true}:
+      artById.get(id)||asDestination([id,work]);
+    if(item){
+      results([item],'');
+      nearby.setAttribute('aria-pressed','false');
+      select(item);
+    }else local();
+  }else if(range?.taxon && (range.places?.length||range.areas?.length)){
+    let focused;
     function center(place){
+      focused=place;
+      if(selected?.fieldArea){
+        clearGuide();tilePreview?.abort();selected=null;trip.hidden=true;
+      }
       [cx,cy]=project(place.lat,place.lon);
       zoom=place.zoom||4;
       if(view.clientWidth<480 && zoom===3) zoom=2.65;
       draw();
     }
-    observations=observationLayer(view,$('.map-side'),range,center);
-    nav[2].setAttribute('aria-label',t('guide.center','Reset sighting map'));
-    nav[2].onclick=()=>center(range.places[0]);
-    center(range.places[0]);
+    observations=observationLayer(view,$('.map-side'),range,center,{
+      destination:place=>areaDestination(place,range.group),
+      preview:item=>{
+        // Reuse the Maps trip card. Only its Travel button can move the player.
+        select({...item,fieldArea:true});
+        travel.focus({preventScroll:true});
+      }
+    });
+    nav[2].setAttribute('aria-label',t('guide.center','Reset location map'));
+    nav[2].onclick=()=>center(focused);
+    center(range.places?.[0]||range.areas[0]);
   }else if(range?.regions?.length){
     const items=range.regions.map(r=>({name:r.name,loc:[r.lat,r.lon],range:true}));
     results(items,'');
     nearby.setAttribute('aria-pressed','false');
     select(items[range.regions.indexOf(range.selected)]||items[0]);
+  }else if(underwater){
+    filter.value='Underwater';filter.onchange();
   }else local();
-  return ()=>{observer.disconnect();tilePreview?.abort();cancelSearch();stopCoverage?.()};
+  return ()=>{oceanRequest.abort();observations?.dispose?.();observer.disconnect();drawDetail.stop();tilePreview?.abort();cancelSearch();stopCoverage?.();stopCapture?.()};
 }

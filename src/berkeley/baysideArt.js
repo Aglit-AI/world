@@ -85,17 +85,30 @@ export const baysideArt={
   },
   // https://virtualglobetrotting.com/map/spire-by-andy-goldsworthy/
   'bayside-spire':{
-    mapPoint:"https://virtualglobetrotting.com/map/spire-by-andy-goldsworthy/",survey:"Location from the site record. Scale, orientation and approach are estimates.",
-    name:"Spire",year:2008,artist:"Andy Goldsworthy",
-    type:"sculpture",material:"Monterey cypress trunks",place:"Bay Area Ridge Trail, Presidio, San Francisco, California",
-    tags:["SF","Bay Area","land art","forest","Goldsworthy in the Presidio"],credits:[
-      {id:'andy-goldsworthy',name:"Andy Goldsworthy",aliases:[],creator:true,role:"artist",source:"https://presidio.gov/explore/attractions/andy-goldsworthys-spire"}
-    ],
+    mapPoint:"https://www.openstreetmap.org/node/1564470252",
+    survey:"USGS 8-75-170-126 and 9-151-340-253. Circular fit through 130 returns 2–4.5 m above the trail. Top returns are a lower bound. Height from the Presidio Trust’s roughly 100 feet. Bark, cuts and varying trunk lengths interpreted. Arrival at the trail spur.",
+    name:"Spire",
+    year:2008,
+    artist:"Andy Goldsworthy",
+    type:"sculpture",
+    material:"Monterey cypress trunks",
+    place:"Bay Area Ridge Trail, Presidio, San Francisco, California",
+    tags:["SF","Bay Area","land art","forest","Goldsworthy in the Presidio"],
+    credits:[{"id":"andy-goldsworthy","name":"Andy Goldsworthy","aliases":[],"creator":true,"role":"artist","source":"https://presidio.gov/explore/attractions/andy-goldsworthys-spire"}],
     hint:"Find the tall bundle of trunks beside the Bay Area Ridge Trail near the golf course.",
     fact:"Start at the bottom, where the bark of one tree presses against the next. Andy Goldsworthy and the Presidio forestry crew selected thirty-seven Monterey cypresses felled right here. Young trees planted around the sculpture have been growing up beside the old trunks ever since.",
     source:"https://presidio.gov/explore/attractions/andy-goldsworthys-spire",
-    center:[37.7918067,-122.4601147],view:[37.79193246,-122.46030795],pitch:-0.535,
-    model:'bayside',radius:2.54,clearance:0,pose:[[-31,6,-28],[0,14.6,0],43]
+    center:[37.7919163,-122.4600022],
+    view:[37.79191225,-122.4600706],
+    pitch:-0.69,
+    model:"bayside",
+    radius:2.54,
+    clearance:0,
+    pose:[[35.3,8.2,6.8],[0,16.46784,0],72],
+    estimatedHeight:30.35,
+    approachSource:"https://www.openstreetmap.org/way/961445564",
+    reference:"https://wp.presidio.gov/wp-content/uploads/2023/06/20110624_presidio_281-1.jpg",
+    surveySource:"https://usgs-lidar-public.s3.us-west-2.amazonaws.com/CA_SanFrancisco_1_B23/ept.json"
   },
   // https://mapcarta.com/N590952130
   'bayside-organ':{
@@ -188,20 +201,31 @@ export const baysideArt={
   // https://www.interment.net/united-states/california/san-francisco/west-coast-memorial.php
   // https://www.abmc.gov/history/discover-the-history-of-west-coast-memorial/
   'bayside-west':{
-    mapPoint:"https://www.interment.net/united-states/california/san-francisco/west-coast-memorial.php",survey:"Location from the site record. Scale, orientation and approach are estimates.",
-    name:"World War II West Coast Memorial",year:1960,artist:"Hervey Parke Clark · John F. Beuttler · Lawrence Halprin · Jean de Marco",
-    type:"monument",material:"California granite and sculpture",place:"Washington Boulevard, Presidio, San Francisco, California",
-    tags:["SF","Bay Area","WWII","Columbia","missing in action"],credits:[
-      {id:'hervey-parke-clark',name:"Hervey Parke Clark",aliases:[],creator:true,role:"architect",source:"https://www.abmc.gov/event/rededication-west-coast-memorial/"},
-      {id:'john-f-beuttler',name:"John F. Beuttler",aliases:[],creator:true,role:"architect",source:"https://www.abmc.gov/event/rededication-west-coast-memorial/"},
-      {id:'lawrence-halprin',name:"Lawrence Halprin",aliases:[],creator:true,role:"landscape architect",source:"https://www.abmc.gov/event/rededication-west-coast-memorial/"},
-      {id:'jean-de-marco',name:"Jean de Marco",aliases:["Jean De Marco"],creator:true,role:"sculptor",source:"https://www.abmc.gov/event/rededication-west-coast-memorial/"}
-    ],
+    mapPoint:"https://www.interment.net/united-states/california/san-francisco/west-coast-memorial.php",
+    survey:"Wall arc and crest from USGS 8-51-181-126, 9-102-362-253 and 9-102-363-253. Main panels rise about 3.8 m above the terrace. Columbia, eagle, shield and pedestal after NPS photography. Lettering simplified. Arrival beside the concrete path.",
+    name:"World War II West Coast Memorial",
+    year:1960,
+    artist:"Hervey Parke Clark · John F. Beuttler · Lawrence Halprin · Jean de Marco",
+    type:"monument",
+    material:"California granite and sculpture",
+    place:"Washington Boulevard, Presidio, San Francisco, California",
+    tags:["SF","Bay Area","WWII","Columbia","missing in action"],
+    credits:[{"id":"hervey-parke-clark","name":"Hervey Parke Clark","aliases":[],"creator":true,"role":"architect","source":"https://www.abmc.gov/event/rededication-west-coast-memorial/"},{"id":"john-f-beuttler","name":"John F. Beuttler","aliases":[],"creator":true,"role":"architect","source":"https://www.abmc.gov/event/rededication-west-coast-memorial/"},{"id":"lawrence-halprin","name":"Lawrence Halprin","aliases":[],"creator":true,"role":"landscape architect","source":"https://www.abmc.gov/event/rededication-west-coast-memorial/"},{"id":"jean-de-marco","name":"Jean de Marco","aliases":["Jean De Marco"],"creator":true,"role":"sculptor","source":"https://www.abmc.gov/event/rededication-west-coast-memorial/"}],
     hint:"Take the California Coastal Trail to the curved wall near the Langdon Court overlook.",
     fact:"The names curve with the wall. They belong to service members lost in Pacific coastal waters during World War II whose remains were never recovered or identified. At one end, sculptor Jean de Marco placed a single figure of Columbia beside the long roll of the missing.",
     source:"https://www.nps.gov/prsf/learn/historyculture/world-war-ii-memorial.htm",
-    center:[37.798641,-122.477975],view:[37.79870388,-122.47804321],pitch:-0.011,
-    model:'bayside',radius:9.42,clearance:0,pose:[[-15.8,4.2,-14.9],[0,1.65,0],41]
+    center:[37.798641,-122.477975],
+    view:[37.79870388,-122.47804321],
+    pitch:-0.011,
+    model:"bayside",
+    radius:13.55,
+    clearance:0,
+    pose:[[-18.9,4.45,-4.3],[-1.25,2.90314,2.8],78],
+    estimatedHeight:4.35,
+    yearEvent:"dedicated",
+    reference:"https://www.nps.gov/prsf/learn/historyculture/images/wwii-memorial3.jpg",
+    approachSource:"https://www.openstreetmap.org/way/1148115260",
+    surveySource:"https://usgs-lidar-public.s3.us-west-2.amazonaws.com/CA_SanFrancisco_1_B23/ept.json"
   },
   // https://mapcarta.com/N2496738466
   // https://worldstainless.org/wp-content/uploads/2025/02/ISSF_Stainless_Steel_in_Architectural_Applications_Volume_6.pdf#page=6

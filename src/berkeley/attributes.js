@@ -166,7 +166,15 @@ export function attributes(frame,refresh){
               const info=identity({class:style,name});
               const kind=t.shop||t.craft?'market':info?.kind;
               const groundFloor=t.level==null||String(t.level).split(';').includes('0');
-              if(Math.hypot(a-x,b-z)<560)fresh.set(id,{x:a,z:b,name,kind,style,groundFloor});
+              if(Math.hypot(a-x,b-z)<560)fresh.set(id,{x:a,z:b,name,kind,style,groundFloor,
+                // Keep only listing fields from this shop's existing map response.
+                listing:{
+                  website:t.website||t['contact:website']||t.url,
+                  yelp:t['contact:yelp']||t.yelp,
+                  hours:t.opening_hours,phone:t.phone||t['contact:phone'],cuisine:t.cuisine,
+                  street:t['addr:street'],number:t['addr:housenumber'],city:t['addr:city'],
+                  region:t['addr:state'],postcode:t['addr:postcode'],country:t['addr:country']
+                }});
             }else names.push([name,a,b,!!(t.historic||t.tourism||t.leisure==='park'),'poi']);
           }
           if(!t.building||row.type!=='way')continue;
@@ -226,6 +234,14 @@ export function attributes(frame,refresh){
     const edits=new Map();
     for(const [p,h] of hits){
       const target=edits.get(h)||{...h,tenants:[...(h.tenants||[])]};
+      // A vector-tile pin may already occupy this storefront. Enrich it
+      // only if its name and location agree within this same footprint.
+      const index=target.tenants.findIndex(t=>t.name===p.name&&Math.hypot(t.x-p.x,t.z-p.z)<20);
+      if(index>=0&&p.listing){
+        target.tenants[index]={...target.tenants[index],listing:p.listing};
+        edits.set(h,target);
+        continue;
+      }
       const count=target.tenants.length;
       tenant(target,p);
       if(target.tenants.length>count)edits.set(h,target);

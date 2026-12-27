@@ -8,9 +8,9 @@ const ink='#1b1822',light='#fffcf0';
 // fan and a dark eye stripe. The finch has a short seed bill, wing flashes,
 // forked tail and the olive back of a western male.
 function oakBird(def){
-  const {tube,oval,finish}=sculpt(),jay=def.taxon==='Aphelocoma californica';
+  const {tube,oval,finish}=sculpt(),jay=def.taxon.startsWith('Aphelocoma ');
   const [cap,mantle,belly,flight,bill]=def.paint;
-  const blue=jay?'#568fe1':'#95994d',buff=jay?'#f0ebdd':'#ffdd51';
+  const blue=jay?(def.taxon==='Aphelocoma californica'?'#568fe1':'#6484b0'):'#95994d',buff=jay?'#f0ebdd':'#ffdd51';
   tube(0,(_,h)=>h<.13?belly:mantle,[
     [0,.153,-.103,0],[0,.142,-.082,.039,.038],[0,.135,-.023,.071,.065],
     [0,.127,.033,.067,.075],[0,.145,.077,.047,.059],[0,.162,.104,0]],12);
@@ -46,7 +46,7 @@ function oakBird(def){
 }
 
 // Stocky corvid silhouette, stepped primaries and a short, nearly square fan.
-// At the registry's 1.8 scale the bill-to-tail length is about 52 cm.
+// The neutral rig is 29 cm from bill to tail before species scaling.
 function crow([head,back,breast,flight,bill]){
   const {tube,oval,finish}=sculpt();
   const sheen='#586385',shadow='#121322';
@@ -161,35 +161,50 @@ export function towerPeregrines(city,tower,origin){
   };
 }
 
-function songbird([head,back,breast,wing,beak,cheek,bar]){
+function songbird({paint:[head,back,breast,wing,beak,cheek,bar],taxon}){
+  const seed=/^(Passer |Junco |Melospiza |Zonotrichia )/.test(taxon);
+  const pigeon=/^(Columba |Zenaida )/.test(taxon);
+  const ring=taxon==='Zosterops japonicus';
+  const streaming=taxon==='Zenaida macroura';
+  const billBase=seed?.031:pigeon?.017:.021;
   const {tube,oval,finish}=sculpt();
-  oval(0,(_,y)=>y<.23?breast:back,0,.126,0,.071,.079,.112,10);
+  oval(0,(_,y)=>y<.23?breast:back,0,.126,0,pigeon?.084:.071,pigeon?.089:.079,pigeon?.138:.112,10);
   oval(1,head,0,.205,.063,.059,.059,.064,10);
-  tube(1,beak,[[0,.202,.11,.024,.019],[0,.201,.145,.014,.011],[0,.196,.17,0]]);
+  tube(1,beak,[[0,.202,.11,billBase,billBase*.84],[0,.201,.145,billBase*.55,billBase*.46],[0,.196,.17,0]],8);
+  if(pigeon)oval(1,'#e3d6c5',0,.216,.126,.014,.009,.017);
   for(const k of [-1,1]){
     if(cheek)oval(1,cheek,.047*k,.198,.073,.016,.025,.036);
-    oval(1,ink,.048*k,.22,.092,.013,.013,.012);
+    if(ring)oval(1,light,.049*k,.22,.092,.017,.018,.017,11);
+    oval(1,ink,(ring?.056:.048)*k,.22,.092,.013,.013,.012);
     oval(1,light,.054*k,.225,.098,.005);
-    oval(0,back,k*.057,.142,-.018,.024,.049,.088);
+    oval(0,back,k*(pigeon?.068:.057),.142,-.018,.024,.049,.088);
+    if(taxon==='Columba livia')for(const z of [-.058,-.084])
+      tube(0,wing,[[k*.076,.172,z+.02,.008],[k*.09,.143,z,.009],[k*.076,.117,z-.011,0]],6);
+    if(streaming)for(let i=0;i<3;i++)oval(0,ink,.088*k,.138+i*.009,-.019-i*.02,.006);
     for(let i=0;i<4;i++){
       const h=.16-i*.013;
       tube(0,i%2?wing:back,[[.073*k,h,.004,.007,.012],[.081*k,h-.004,-.052,.007,.011],
         [.048*k,h-.031,-.15+i*.007,0]],5);
     }
     if(bar)tube(0,bar,[[k*.078,.176,-.018,.006],[k*.084,.113,-.048,.004]],5);
-    tube(2,wing,[[k*.018,.132,-.07,.027,.018],[k*.021,.146,-.137,.028,.011],
-      [k*.025,.153,-.222,.018,.004],[k*.025,.154,-.23,0]]);
+    for(let i=0;i<3;i++){
+      const x=k*(.007+i*.012),end=-.23+i*(streaming?.024:.006);
+      tube(2,i===2&&streaming?light:wing,[[x,.132,-.07,.014,.012],[x,.146,-.137,.013,.009],
+        [x,.153,end+.008,.009,.004],[x,.154,end,0]],6);
+    }
     tube(3,'#674844',[[.029*k,.091,.018,.008],[.029*k,.038,-.003,.006],[.034*k,.009,.013,.005]],5);
     for(const i of [-1,1])tube(3,'#624246',[[.034*k,.009,.013,.005],[.034*k+i*.014,.004,.046,0]],4);
   }
   return finish();
 }
 
-function rabbit([fur,buff]){
+function rabbit({paint:[fur,buff],taxon}){
+  const short=taxon==='Sylvilagus bachmani';
+  const ear=h=>.293+(h-.293)*(short?.63:taxon==='Sylvilagus audubonii'?.99:.81);
   const {tube,oval,finish}=sculpt();
   const coat=(_,y,i,j)=>y<-.5?'#efe0cb':(i+j)%5===0?buff:fur;
   oval(0,coat,0,.152,-.041,.127,.137,.192,10);
-  oval(0,'#f6edda',0,.154,-.228,.063,.064,.06);
+  oval(0,short?buff:'#f6edda',0,.154,-.228,short?.043:.063,short?.044:.064,.06);
   oval(4,coat,0,.245,.127,.102,.097,.115,10);
   oval(4,'#ae6966',0,.222,.257,.018,.012,.01);
   for(const k of [-1,1]){
@@ -197,8 +212,8 @@ function rabbit([fur,buff]){
     oval(5,buff,.091*k,.027,-.001,.042,.024,.1);
     oval(6,buff,.057*k,.073,.103,.031,.073,.042);
     oval(6,'#e5c7a2',.057*k,.024,.136,.028,.022,.056);
-    tube(7,fur,[[.045*k,.293,.102,.025],[.059*k,.419,.043,.035,.026],[.078*k,.5,.009,.021,.014],[.081*k,.517,0,0]],8);
-    tube(7,'#e8aa9b',[[.045*k,.32,.121,.008],[.059*k,.42,.066,.021,.008],[.078*k,.498,.022,0]],7);
+    tube(7,fur,[[.045*k,.293,.102,.025],[.059*k,ear(.419),.043,.035,.026],[.078*k,ear(.5),.009,.021,.014],[.081*k,ear(.517),0,0]],8);
+    tube(7,'#e8aa9b',[[.045*k,ear(.32),.121,.008],[.059*k,ear(.42),.066,.021,.008],[.078*k,ear(.498),.022,0]],7);
     oval(4,'#fff1dd',.079*k,.256,.175,.026,.031,.038);
     oval(4,ink,.087*k,.26,.183,.023,.024,.026,9);
     oval(4,light,.098*k,.268,.2,.007);
@@ -228,12 +243,12 @@ function butterfly([base,border,pattern]){
 }
 export function wildlifeModel(def){
   if(def.kind==='squirrel')return foxSquirrel(def.paint);
-  if(def.taxon==='Spinus psaltria'||def.taxon==='Aphelocoma californica')return oakBird(def);
+  if(def.taxon==='Spinus psaltria'||def.taxon?.startsWith('Aphelocoma '))return oakBird(def);
   // Named campus pets have a paint palette but no species metadata.
   // Only identified Corvus birds get the crow rig. All others can hop.
   if(def.kind==='bird'&&typeof def.taxon==='string'&&def.taxon.startsWith('Corvus '))return crow(def.paint);
-  if(def.kind==='bird')return songbird(def.paint);
-  if(def.kind==='rabbit')return rabbit(def.paint);
+  if(def.kind==='bird')return songbird(def);
+  if(def.kind==='rabbit')return rabbit(def);
   return butterfly(def.paint);
 }
 

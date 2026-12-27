@@ -1,7 +1,11 @@
 // Stable contributor IDs span works and cities. A name in the label may
 // also be a patron, a donor, or the subject. Never infer authorship from text.
 const contributors={
+  'clinton-day':{name:'Clinton Day'},
   'john-galen-howard':{name:'John Galen Howard'},
+  'emanuel-leutze':{name:'Emanuel Leutze',aliases:['Emanuel Gottlieb Leutze']},
+  'tom-shray':{name:'Tom Shray'},
+  'john-mitchell':{name:'John Mitchell'},
   'jane-sather':{name:'Jane K. Sather',aliases:['Jane Kroemer Sather']},
   'bruce-beasley':{name:'Bruce Beasley'},
   'gustave-eiffel':{name:'Gustave Eiffel',aliases:['Alexandre Gustave Eiffel','Eiffel and Company']},
@@ -42,7 +46,7 @@ const contributors={
 // Only these roles count for creator collections. Supporting credits remain
 // searchable, but a donor or a nearby plaza designer does not own the work.
 const creativeRoles=new Set(['sculptor','engineer','architect','completion architect',
-  'pedestal architect','designer','studio','mosaic workshop','mosaicist','seal designer','builders']);
+  'pedestal architect','designer','studio','mosaic workshop','mosaicist','seal designer','builders','fountainhead sculptor','painter']);
 
 export function credit(id,role,source){
   const {name,aliases=[]}=contributors[id];

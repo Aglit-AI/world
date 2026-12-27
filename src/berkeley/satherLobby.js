@@ -1,0 +1,219 @@
+import {handmade} from './handmade.js';
+import {glazing} from './glazing.js';
+// Visitor lobby, car and both landings use the fitted north door frame.
+// The platform carries the same X/Z throughout its trip. No room transitions.
+import * as T from 'three';
+import {G,emit} from '../core.js';
+import {t} from '../i18n.js';
+import {box,createStore} from '../climb/solids.js';
+import {miniature} from './miniatures.js';
+
+export function satherLobby(origin,floor,site,yaw,name,door){
+  const group=new T.Group(),store=createStore(),shell=miniature();
+  const [x,z]=site(0),Y=origin.y+floor;
+  group.name=name;Object.assign(group.userData,handmade,{entrance:door.id});
+  group.position.set(origin.x+x,Y,origin.z+z);
+  group.rotation.y=yaw-Math.PI/2;
+  const {stairs}=door;
+  // Transform the actual upper landing back into door coordinates.
+  const c=Math.cos(group.rotation.y),s=Math.sin(group.rotation.y);
+  const cx=(stairs.x-x)*c-(stairs.z-z)*s,cz=(stairs.x-x)*s+(stairs.z-z)*c;
+  const height=stairs.y-floor,half=3.72,back=cz+1.03,front=cz-1;
+  const stone=0xe5decc,trim=0xf4ecd9,green=0x335354,bronze=0xb89758,oak=0x755139;
+  const {box:slab,rod}=shell;
+  function finish(kit,parent){
+    const mesh=kit.mesh(parent);
+    // Keep the shared kit’s lit vertex colours and World’s day/night exposure.
+    return mesh;
+  }
+  function block(a,b,w,d,top=4.35,lo=-.3){
+    const [u,v]=site(-b,a);
+    return store.add(box(origin.x+u,origin.z+v,w/2,d/2,group.rotation.y,Y+lo,Y+top,'smooth',{noGrip:true}));
+  }
+  // Terrazzo floor, paired brass bands, warm pendant lights and ticket counter.
+  slab(0xd8c3a1,0,-.075,back/2,half*2,.15,back+.02);
+  slab(trim,0,4.25,back/2,half*2,.18,back);
+  block(0,back/2,half*2,back,4.35,4.15);
+  for(let i=-5;i<=5;i++)slab(0xb6a58e,i*.68,.003,back/2,.012,.006,back);
+  for(let i=1;i<back/.68;i++)slab(0xb6a58e,0,.003,i*.68,half*2,.006,.012);
+  for(const k of [-1,1]){
+    const h=(half-1.2)/2;
+    slab(stone,k*(half+.07),2.08,back/2,.14,4.2,back);
+    slab(green,k*(half-.025),.62,back/2,.055,1.24,back);
+    slab(bronze,k*(half-.045),1.25,back/2,.08,.057,back);
+    slab(stone,k*(1.2+h),2.08,.19,h*2,4.2,.16);
+    block(k*(half+.05),back/2,.1,back);
+    block(k*(1.2+h),.08,2*h,.16);
+    slab(green,k*1.68,.009,front*.5,.104,.017,front);
+    for(let i=1;i<5;i++){
+      const b=i*1.48;
+      slab(trim,k*(half-.02),2.61,b,.09,2.62,.34);
+      slab(bronze,k*(half-.047),1.42,b,.11,.085,.42);
+    }
+    const edge=k>0?half: -half,l=cx+k*1.01;
+    slab(stone,(edge+l)/2,2.08,front,Math.abs(edge-l),4.16,.2);
+    block((edge+l)/2,front,Math.abs(edge-l),.26);
+    slab(green,l,1.44,front-.1,.16,2.88,.27);
+    slab(bronze,l-k*.062,1.41,front-.246,.037,2.82,.02);
+    block(l,cz,.13,2.18);
+  }
+  slab(stone,0,3.47,.19,2.41,1.42,.16);
+  slab(stone,cx,3.47,front,2.05,1.42,.2);
+  slab(green,cx,2.82,front-.095,2.29,.25,.28);
+  slab(bronze,cx,2.85,front-.245,2.24,.055,.025);
+  block(0,back,half*2,.18);
+  for(const b of [2,5]){
+    rod(bronze,[0,4.17,b],[0,3.68,b],.034);
+    shell.bead(0xffeaba,0,3.48,b,.295,.25,.295);
+    slab(bronze,0,3.68,b,.36,.08,.36);
+  }
+  slab(oak,-2.89,.56,4,1.43,1.12,2.85);
+  slab(green,-2.89,1.15,4,1.57,.1,2.99);
+  block(-2.89,4,1.56,2.96,1.2);
+  for(let j=-4;j<=4;j++)slab(bronze,-2.16,.56,4+j*.297,.045,.88,.028);
+  slab(bronze,2.65,.22,3.7,.88,.44,2.83);
+  slab(oak,2.65,.47,3.7,.93,.09,2.92);
+  block(2.65,3.7,.94,2.93,.52);
+  // Cast arch and illuminated up indicator over the lift.
+  for(const k of [-1,1]){
+    rod(bronze,[cx+k*1.36,.4,front-.15],[cx+k*1.36,2.91,front-.15],.055);
+    rod(green,[cx+k*.23,3.1,front-.16],[cx,3.36,front-.16],.044);
+  }
+  const skin=finish(shell,group);
+  let windows;
+  if(door.glazing){
+    // The two narrow side lights have deep, splayed stone reveals.
+    const {distance:z,sill:lo,radius:r}=door.glazing;
+    const hi=Math.min(4.06,lo+1.86);
+    if(hi>lo+.25&&z<front-.18){
+      windows=glazing(group,`
+        if(abs(p.x)>3.57&&abs(p.x)<dims.z+.105&&p.y>dims.y&&p.y<dims.w&&
+          abs(p.z-dims.x)<.152+.39*clamp((dims.z-abs(p.x))/(dims.z-3.72),0.,1.))discard;`,
+        new T.Vector4(z,lo,r,hi));
+      windows.limit([-r-.15,lo,z-.62],[r+.15,hi,z+.62]);
+      const {box:edge}=windows.frame;
+      for(const sign of [-1,1]){
+        windows.pane("side/"+sign,sign*(r-.03),lo,hi,z,.321,true);
+        const run=r-3.72;
+        for(const side of [-1,1]){
+          edge(trim,sign*(r-run/2),(lo+hi)/2,z+side*.36,Math.hypot(run,.39),hi-lo,.068,
+            0,sign*side*Math.atan2(.39,run));
+          edge(trim,sign*(r-run/2),side>0?hi:lo,z,run+.16,.073,1.16);
+        }
+        edge(bronze,sign*(r-.06),(hi+lo)/2,z,.063,.041,.32);
+      }
+      windows.install(skin);
+    }
+  }
+  const cab=miniature(),panel=cab.box;
+  panel(0x80533a,0,-.057,0,2.02,.126,2.02);
+  panel(trim,0,2.63,0,2.02,.1,2.04);
+  panel(0xffebb4,0,2.57,0,1.66,.035,1.6);
+  panel(green,0,1.3,.966,2.04,2.6,.08);
+  for(let i=-3;i<=3;i++)panel(oak,i*.263,1.22,.904,.25,2.39,.05);
+  for(const k of [-1,1]){
+    panel(green,k*.985,1.3,0,.09,2.6,2);
+    panel(bronze,k*.927,.92,0,.045,.057,1.84);
+  }
+  panel(bronze,0,.92,.841,1.87,.057,.066);
+  panel(green,0,1.69,.86,1.37,.39,.048);
+  for(const k of [-1,1]){
+    panel(0x9c7c48,k*.956,1.83,0,.02,1.15,1.82);
+    for(let i=-3;i<=3;i++)panel(0x825333,k*.932,1.83,i*.25,.025,1.06,.222);
+    panel(0xe9cb8b,k*.929,2.39,0,.025,.047,1.82);
+    panel(0xe9cb8b,k*.929,1.27,0,.025,.047,1.82);
+  }
+  const car=finish(cab,group);
+  car.position.set(cx,0,cz);
+  const lights=[],panels=[];
+  for(let i=0;i<7;i++){
+    const k=miniature();
+    k.bead(0xffd874,0,0,0,.047);
+    const lamp=finish(k,car);
+    lamp.position.set((i-3)*.17,1.7,.82);lights.push(lamp);
+  }
+  for(const sign of [-1,1]){
+    const k=miniature();
+    k.box(0x536967,0,1.29,0,.998,2.58,.052);
+    k.box(bronze,sign*.46,1.28,.035,.035,2.56,.023);
+    k.box(0x395353,0,1.64,.035,.847,1.12,.025);
+    for(let j=-3;j<=3;j++)k.box(0x758b85,j*.115,1.64,.06,.034,1,.018);
+    for(const y of [1.06,2.22])k.box(bronze,0,y,.042,.88,.034,.022);
+    const panel=finish(k,car);
+    panel.position.set(sign*1.51,0,-.982);
+    panels.push(panel);
+  }
+  const lift={id:'sather-elevator',kind:'door',enabled:false,radius:1,auto:false,
+    prompt:t('tower.ride','Take elevator'),use};
+  let ride=null,upper=false,cam;
+  const inCar=()=>{
+    const p=G.player.pos,dx=p.x-origin.x-stairs.x,dz=p.z-origin.z-stairs.z;
+    return Math.abs(dx*c-dz*s)<.82&&Math.abs(dx*s+dz*c)<.752&&
+      Math.abs(p.y-Y-(upper?height:0))<.27;
+  };
+  function use(){
+    const p=G.player;
+    if(!lift.enabled||ride||!inCar()||!p.grounded||p.deck||p.ride||p.seat||p.state!=='ground'||
+       G.mode!=='play'||G.uiHold||G.dialogue.active)return false;
+    lift.enabled=false;
+    if(G.focus===lift)G.focus=null;
+    const {x,y,z}=p.pos;
+    // A close ride uses the cab's own clear space, independent of wall
+    // grip and the normal trailing camera's minimum orbit radius.
+    const deck=p.deck={x,y,z,yaw:p.yaw,local:true,elevator:true,
+      eyeX:origin.x+stairs.x,eyeZ:origin.z+stairs.z};
+    ride={deck,tick:performance.now(),elapsed:0,yaw:G.cam.yaw,turn:stairs.yaw-G.cam.yaw};
+    if(!upper)cam={dist:G.cam.dist,pitch:G.cam.pitch};
+    return true;
+  }
+  function move(){
+    const now=performance.now(),p=G.player;
+    const {deck}=ride;
+    if(p.deck!==deck){ride=null;return}
+    if(G.mode==='play')ride.elapsed+=Math.min(85,Math.max(0,now-ride.tick));
+    ride.tick=now;
+    const seconds=ride.elapsed/1000;
+    const smooth=q=>(q=Math.min(1,Math.max(0,q)),q*q*(3-2*q));
+    const f=smooth((seconds-.47)/5.2),travel=upper?1-f:f;
+    const opening=1-smooth(seconds/.45)+smooth((seconds-5.69)/.45);
+    panels[0].position.x=-.5-1.01*opening;
+    panels[1].position.x=.5+1.01*opening;
+    car.position.y=height*travel;
+    deck.y=Y+car.position.y;
+    for(let i=0;i<7;i++)lights[i].visible=i<=Math.round(6*travel);
+    const spin=smooth((seconds-1.62)/2.82);
+    G.cam.yaw=ride.yaw+Math.atan2(Math.sin(ride.turn),Math.cos(ride.turn))*spin;
+    deck.yaw=G.cam.yaw;
+    G.cam.dist=1.5;
+    G.cam.pitch=-.12;
+    if(seconds<6.24)return;
+    upper=!upper;
+    if(p.deck===deck)p.deck=null;
+    ride=null;
+    G.cam.dist=1.45;G.cam.pitch=-.2;
+    if(upper)emit('toast',{text:t('tower.turn','Climb the stairs, turn right on the landing and follow the second flight to the bells.'),kind:'info'});
+  }
+  function update(){
+    if(ride)move();
+    const p=G.player;
+    lift.enabled=!ride&&p.grounded&&p.state==='ground'&&inCar();
+    if(lift.enabled)Object.assign(lift,{x:p.pos.x,y:p.pos.y,z:p.pos.z,
+      label:upper?t('tower.lobby','Campanile lobby'):t('tower.up','Campanile · 38 stairs to the bells')});
+    else if(G.focus===lift)G.focus=null;
+    if(!ride)for(let i=0;i<7;i++)lights[i].visible=upper||i===0;
+  }
+  G.interactables.unshift(lift);
+  function park(){
+    lift.enabled=false;
+    if(cam){Object.assign(G.cam,cam);cam=null}
+    if(G.focus===lift)G.focus=null;
+  }
+  return {group,store,floor,update,windows,park,retain:()=>!!ride||upper,dispose(){
+    if(ride&&G.player.deck===ride.deck)G.player.deck=null;
+    park();
+    const i=G.interactables.indexOf(lift);
+    if(i>=0)G.interactables.splice(i,1);
+    group.removeFromParent();
+    group.traverse(p=>{if(p.isMesh){p.geometry.dispose();p.material.dispose()}});
+  }};
+}

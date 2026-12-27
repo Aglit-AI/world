@@ -14,6 +14,9 @@ function mapped(row,frame){
   if(!['bench','table','picnic','outdoor_seating'].includes(type))return;
   const valid=p=>Number.isFinite(p?.lat)&&Number.isFinite(p.lon);
   if(row.type==='node'&&valid(row)){
+    // The three backless seats at the Patrick Collins Memorial are
+    // drawn and registered with the surveyed court in bostonModels.
+    if(type==='bench'&&(row.id===7721690662||row.id===7721690663||row.id===7721690664))return;
     const [x,z]=frame.position(row.lat,row.lon);
     const dir=Number(t.direction);
     return {type,x,z,yaw:Number.isFinite(dir)?Math.PI-dir*Math.PI/180:0};

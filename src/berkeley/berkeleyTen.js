@@ -61,6 +61,81 @@ export function berkeleyWall(b,{i,ring,sign,ground,box,tri,signs,wall}){
   const p=b.styleInfo?.berkeley;
   if(!p||ring!==b.rim[0]||b.outlets?.some(o=>o.front?.i===i))return false;
   const {kind:k,slot:id}=p;
+  // Hearst's projecting south pavilion spans *both* survey segments.
+  // References for architectural detail only, dimensions are visual estimates.
+  // https://noehill.com/alameda/nat1982004646.asp
+  // https://fpf.berkeley.edu/services-resources
+  if(k==='mining'&&(i===5||i===6)&&ring.length===16){
+    const [x,z]=ring[5],[u,v]=ring[7],len=Math.hypot(u-x,v-z);
+    if(len>26&&len<30&&Math.hypot(ring[6][0]-58.8,ring[6][1]+232.3)<.2){
+      const nx=sign*(v-z)/len,nz=sign*(x-u)/len,yaw=Math.atan2(nx,nz);
+      const pt=(s,y,d)=>[(x+u)/2+nz*s+nx*d,y,(z+v)/2-nx*s+nz*d];
+      const [cx,,cz]=pt(0,0,.36),base=ground(cx,cz);
+      const top=Math.min(b.eave??wall,...ring.slice(5,8).map(p=>p[2]??wall))-.18;
+      const h=top-base;
+      if(Number.isFinite(h)&&h>8&&!b.outlets?.some(o=>[5,6].includes(o.front?.i))){
+        if(i===6)return true;
+        const block=(s,y,d,w,a,t,c)=>box(...pt(s,y,d),w,a,t,yaw,c);
+        const step=len/3,r=Math.min(step*.348,h*.223),spring=top-1.75-r;
+        const sill=base+3.33,glass=0x42555c,light=0xe7decb,shadow=0x928773;
+        const mid=(spring+sill)/2,span=spring-sill;
+        // Continuous entablature. Keep the lettering clear of the capitals.
+        block(0,top-.83,.22,len,1.53,.51,light);
+        block(0,top-.16,.45,len+.38,.27,.95,cream);
+        block(0,top-.39,.53,len+.18,.12,.57,stone);
+        block(0,top-1.48,.38,len,.13,.68,stone);
+        signs.push({name:b.name.toUpperCase(),engraved:true,light:true,theme:{tint:'#554434'},
+          plaque:top-.94,projection:.52,letterHeight:.43,
+          front:{a:(x+u)/2,c:(z+v)/2,nx,nz,l:len*.72}});
+        for(const j of [-1,0,1]){
+          const s=j*step;
+          block(s,mid,.17,2*r,span,.24,glass);
+          const edge=(q,d)=>pt(s+Math.cos(q*Math.PI/20)*d,spring+Math.sin(q*Math.PI/20)*d,.33);
+          for(let q=0;q<20;q++){
+            tri(pt(s,spring,.33),edge(q,r),edge(q+1,r),glass);
+            const tone=q===9||q===10?cream:q%2?light:0xded2bd;
+            tri(edge(q,r),edge(q,r+.39),edge(q+1,r+.39),tone);
+            tri(edge(q,r),edge(q+1,r+.39),edge(q+1,r),tone);
+          }
+          for(let n=-4;n<=4;n++){
+            const a=n*r/4,dy=Math.sqrt(Math.max(0,r*r-a*a));
+            block(s+a,mid+dy/2,.38,n%2?.072:.125,span+dy,.10,bronze);
+          }
+          for(let n=0;n<=3;n++)block(s,spring-n*span/3,.39,2*r,n===0?.16:.078,.12,bronze);
+          block(s,sill-.13,.38,2*r+.8,.26,.77,cream);
+          if(j){
+            const [gx,,gz]=pt(s,0,.23),floor=ground(gx,gz);
+            if(sill>floor+.6)block(s,(sill+floor)/2,.15,2*r+.54,sill-floor,.36,stone);
+            for(const a of [-1,0,1]){
+              block(s+a*r*.57,sill-1.48,.36,r*.47,1.68,.11,bronze);
+              block(s+a*r*.57,sill-1.48,.43,r*.40,1.51,.05,glass);
+            }
+          }
+        }
+        for(const j of [-1.5,-.5,.5,1.5]){
+          const s=j*(step-.36),[gx,,gz]=pt(s,0,.38),floor=ground(gx,gz);
+          const high=top-1.58;
+          block(s,(high+floor)/2,.18,1.12,high-floor,.49,light);
+          for(const d of [-.35,.35]){
+            block(s+d,(high+floor)/2,.46,.42,high-floor,.48,cream);
+            block(s+d,high-.3,.54,.64,.34,.67,light);
+            block(s+d,floor+.42,.54,.63,.84,.73,stone);
+          }
+        }
+        block(0,base+1.55,.25,4.55,3.1,.56,bronze);
+        for(const j of [-1,1]){
+          block(j*.94,base+1.46,.56,1.83,2.92,.12,oak);
+          block(j*.94,base+1.97,.64,1.43,1.39,.05,glass);
+          block(j*.94,base+.64,.64,1.44,.82,.06,0x523826);
+          block(j*.22,base+1.12,.72,.074,.48,.12,0xd6ac64);
+        }
+        b.doors.push({id:'cal-hmmb-south',gallery:'moore',doorType:'unknown',
+          x:cx,z:cz,normal:yaw,length:3.72,primary:true,y:base,
+          glazing:{step,spring:spring-base,r}});
+        return true;
+      }
+    }
+  }
   if(id===38&&(i===5||i===6))return true;
   const [x,z]=ring[i],[u,v]=ring[(i+1)%ring.length],L=Math.hypot(u-x,v-z);
   if(L<2.45||!Number.isFinite(wall))return true;
@@ -137,26 +212,6 @@ export function berkeleyWall(b,{i,ring,sign,ground,box,tri,signs,wall}){
   const bays=Math.max(1,Math.round((L-.45)/p.bay)),step=(L-.45)/bays;
   const rows=Math.max(1,Math.round((H-.46)/p.floor)),pitch=(H-.46)/rows;
   if(pitch<2.35)return true;
-  const arc=k==='mining'&&[3,5,8].includes(i);
-  if(arc&&H>8&&L>8){
-    const r=Math.min(4,L*.34,(H-4.3)*.5),spring=wall-r-1;
-    const low=bottom+3.95;
-    if(spring>low){
-      block(0,(spring+low)/2,.12,r*2,spring-low,.22,glass);
-      for(let j=0;j<14;j++){
-        const tip=(m,d)=>at(Math.cos(m*Math.PI/14)*d,spring+Math.sin(m*Math.PI/14)*d,.234);
-        tri(at(0,spring,.234),tip(j,r),tip(j+1,r),glass);
-        tri(tip(j,r),tip(j,r+.35),tip(j+1,r+.35),cream);
-        tri(tip(j,r),tip(j+1,r+.35),tip(j+1,r),cream);
-      }
-      for(let j=-3;j<=3;j++){
-        const a=j*r/4,high=spring+Math.sqrt(r*r-a*a);
-        block(a,(high+low)/2,.27,.092,high-low,.09,bronze);
-      }
-      block(0,spring,.27,2*r,.14,.1,bronze);
-      return true;
-    }
-  }
   if(k==='auditorium'&&!door){
     for(let j=1;j<bays;j++)block(-L/2+.225+j*step,wall-H*.48,.15,.31,H*.88,.32,stone);
     return true;

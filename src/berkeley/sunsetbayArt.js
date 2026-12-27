@@ -1,0 +1,71 @@
+// San Francisco. Public sidewalk, plaza and artwork features © OpenStreetMap
+// contributors (ODbL). USGS 3DEP survey adjustments are documented per work.
+export const sunsetbayArt={
+  'sunsetbay-411095145':{
+    model:"sunsetbay",name:"Simón Bolívar",type:"memorial",material:"Bronze on cast concrete with inset plaques",
+    artist:"Adamo Tadolini · Victor Hugo Barranechea Villegas",year:1984,yearEvent:"Dedication",
+    place:"United Nations Plaza, San Francisco",
+    mapAliases:["Simón Bolívar Memorial","El Libertador","Simon Bolivar"],
+    tags:["California","USA","Venezuela","Hyde Street","equestrian","1984.70","1981"],
+    credits:[
+      {id:"adamo-tadolini",name:"Adamo Tadolini",aliases:[],role:"original sculptor",creator:true,source:"https://equestrianstatue.org/bolivar-simon-31/"},
+      {id:"victor-hugo-barranechea-villegas",name:"Victor Hugo Barranechea Villegas",aliases:["Victor Hugo Barrenchea-Villegas"],role:"caster",creator:true,source:"https://kiosk.sfartscommission.org/objects-1/info?objectName=Simon+Bolivar&page=63&query=Portfolios+%3D+%22404%22&sort=61"},
+      {id:"miriam-gandica-mora",name:"Miriam Gandica Mora",aliases:[],role:"engineer",creator:false,source:"https://collections.si.edu/search/detail/edanmdm%3Asiris_ari_14533"}
+    ],
+    hint:"Look along the rows of globe lamps toward City Hall for a horse balanced on its hind legs.",
+    fact:"Bolívar has taken off his hat even as his horse rears. Adamo Tadolini first sculpted that gesture for Lima. Victor Hugo Barranechea Villegas cast this bronze for San Francisco, where a row of six coats of arms runs beneath the rider’s outstretched hand.",
+    source:"https://kiosk.sfartscommission.org/objects-1/info?objectName=Simon+Bolivar&page=63&query=Portfolios+%3D+%22404%22&sort=61",
+    dimensionsSource:"https://kiosk.sfartscommission.org/objects-1/info?objectName=Simon+Bolivar&page=63&query=Portfolios+%3D+%22404%22&sort=61",
+    storySource:"https://collections.si.edu/search/detail/edanmdm%3Asiris_ari_14533",
+    siteSource:"https://sfplanning.s3.amazonaws.com/sfmea/Appendix%206%20-%20Cultural%20Resources%20Supporting%20Material.pdf#page=380",
+    reference:"https://commons.wikimedia.org/wiki/File:Simon_Bolivar_statue%2C_San_Francisco_%286000548453%29.jpg",
+    mapPoint:"https://www.openstreetmap.org/node/411095145",
+    approachSource:"https://www.openstreetmap.org/way/776062363",
+    surveySource:"https://usgs-lidar-public.s3.us-west-2.amazonaws.com/CA_SanFrancisco_1_B23/ept.json",
+    center:[37.77981468,-122.41497763],view:[37.77974533,-122.41502310],
+    estimatedHeight:6.84,width:4.6736,depth:7.0612,radius:3.66,clearance:0,
+    yaw:-1.401,pitch:-.238,pose:[[-4.37,2.12,10.27],[0,3.42855,0],63],
+    survey:"SFAC 1984.70 gives the base as 112 × 278 × 184 inches. Local depth follows the long axis. The USGS cap is about 4.92 × 2.43 m, centered 1 m east and 0.28 m south of the map pin. The highest nearby bronze returns reach 6.83 m. The horse faces City Hall. Landing on open brick beside the southwest footway."
+  },
+  'sunsetbay-550601226':{
+    model:"sunsetbay",name:"Pioneer Monument",type:"memorial",material:"Bronze and granite on marble",
+    artist:"Frank Happersberger",year:1894,yearEvent:"Date of work",
+    place:"Fulton Plaza, Civic Center, San Francisco",
+    mapAliases:["James Lick Monument","Pioneers Monument"],
+    tags:["California","USA","Asian Art Museum","Fulton Street","In ’49","Commerce","Plenty","Eureka","1894.4.a-o"],
+    credits:[{id:"frank-happersberger",name:"Frank Happersberger",aliases:[],role:"sculptor",creator:true,source:"https://kiosk.sfartscommission.org/objects-1/info/13?page=11&query=Portfolios+%3D+%22404%22&sort=62"}],
+    hint:"Find the figure with a spear between the Main Library and the Asian Art Museum.",
+    fact:"Three miners lean over a nugget while the figure of California stands high above them. One of Frank Happersberger’s four lower pedestals now stands empty. In 2018, after years of objections from Native people to the way the sculpture portrayed them, the city removed Early Days from the east side.",
+    source:"https://kiosk.sfartscommission.org/objects-1/info/13?page=11&query=Portfolios+%3D+%22404%22&sort=62",
+    dimensionsSource:"https://commissions.sfplanning.org/hpcpackets/2017-015491COA0221.pdf#page=33",
+    storySource:"https://cases.justia.com/california/court-of-appeal/2021-a158861.pdf?ts=1612224038#page=3",
+    reference:"https://commons.wikimedia.org/wiki/File:2017_Pioneer_Monument.jpg",
+    mapPoint:"https://www.openstreetmap.org/way/550601226",
+    approachSource:"https://www.openstreetmap.org/way/128534097",
+    surveySource:"https://usgs-lidar-public.s3.us-west-2.amazonaws.com/CA_SanFrancisco_1_B23/ept.json",
+    center:[37.77969464,-122.41592575],view:[37.77958352,-122.41602930],
+    estimatedHeight:14.02,width:12.3952,depth:17.1704,radius:8.68,clearance:0,
+    yaw:-1.413,pitch:-.375,pose:[[-12.3,3.53,14.55],[0,6.88412,0],73],
+    survey:"The 47 ft historic account fits USGS better than the 420 in SFAC listing. The shaft reaches about 9.6 m, the crown and spear decoration 13.44 m. The fine spear tip is inferred. SFAC footprint with the longer dimension along Fulton. West, south and north groups match the survey. The eastern bronze was removed. Arrival on the open plaza southwest of the fence."
+  },
+  'sunsetbay-12423981705':{
+    model:"sunsetbay",name:"Cloud Portal",type:"sculpture",material:"Stacked stainless steel and mist",
+    artist:"Ned Kahn",year:2011,yearEvent:"Completion",
+    place:"Davis Court, San Francisco",
+    tags:["California","USA","Golden Gateway","fog","water","RHAA"],
+    credits:[{id:"ned-kahn",name:"Ned Kahn",aliases:[],role:"artist",creator:true,source:"https://nedkahn.com/portfolio/cloud-portal"},
+      {id:"rhaa",name:"RHAA",aliases:[],role:"landscape architect",creator:false,source:"https://nedkahn.com/portfolio/cloud-portal"}],
+    hint:"Look for a circle cut through a square of steel on the Davis Court pedestrian walk.",
+    fact:"Ned Kahn built a window out of thin horizontal shelves of stainless steel. At intervals a fine mist fills the circle, blotting out the buildings beyond it. When the air clears, the city comes back into focus one floor at a time.",
+    source:"https://nedkahn.com/portfolio/cloud-portal",
+    dimensionsSource:"https://usgs-lidar-public.s3.us-west-2.amazonaws.com/CA_SanFrancisco_1_B23/ept.json",
+    reference:"https://nedkahn.com/wp-content/uploads/2018/12/Cloud-Portal-1090-1090x791.jpg",
+    mapPoint:"https://www.openstreetmap.org/node/12423981705",
+    approachSource:"https://www.openstreetmap.org/way/196672885",
+    surveySource:"https://usgs-lidar-public.s3.us-west-2.amazonaws.com/CA_SanFrancisco_1_B23/ept.json",
+    center:[37.79636741,-122.39819016],view:[37.79631273,-122.39820005],
+    estimatedHeight:3.9,width:4.94,depth:4.94,radius:2.5,clearance:0,
+    yaw:.173,pitch:-.08,pose:[[1.9,1.66,6.75],[0,1.9829,0],62],
+    survey:"USGS resolves 160 high returns spanning 3.70 × 0.80 m, about 1.43 m west and 4.09 m north of the map pin. Approximate rim diameter 4.94 m from the artist’s front view. Ground rises about 0.04 m toward Davis Court’s north end. Arrival 2.30 m west and 2.00 m south of the original pin on pedestrian paving. Width and pattern of the flush stone border estimated from the artist’s photographs."
+  }
+};

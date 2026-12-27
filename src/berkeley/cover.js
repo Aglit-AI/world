@@ -19,10 +19,15 @@ const kinds=new Map();
 for(const [kind,keys] of Object.entries(categories))for(const k of keys.split(' '))kinds.set(k,kind);
 const ids=['','urban','field','grass','woods','scrub','sand','stone','snow','water','rust','grounds','court','hard'];
 export function coverBuilder(x0,z0,span){
-  const layers=ids.map(()=>[]);
+  const layers=ids.map(()=>[]),waters=new WeakMap(),waterNames=new WeakMap();
   function add(layer,tags,paths){
     const kind=layer==='water'?'water':layer==='park'?'grass':
       ['landuse','landcover'].includes(layer)?kinds.get(tags.subclass)||kinds.get(tags.class):null;
+    if(kind==='water'){
+      const type=tags.class;
+      waterNames.set(paths,tags.name||tags['name:en']);
+      waters.set(paths,/^(ocean|sea)$/.test(type)?'ocean':/^(river|canal|stream)$/.test(type)?'stream':/^(lake|reservoir|pond)$/.test(type)?'lake':null);
+    }
     if(kind)layers[ids.indexOf(kind)].push(paths);
   }
   function finish(names){
@@ -52,7 +57,7 @@ export function coverBuilder(x0,z0,span){
             }
             path.closePath();
           }
-          water.push({path,left,top,right,bottom});
+          water.push({path,left,top,right,bottom,habitat:waters.get(paths),name:waterNames.get(paths)});
           ctx.fill(path,'evenodd');
           continue;
         }

@@ -24,6 +24,13 @@ export function shopSigns(parent,houses,ground){
       const t=1-(64*i+1)/c.height,d=t-62/c.height;
       uv.push(0,d,1,d,1,t,0,d,1,t,0,t);
       ctx.fillStyle=b.theme.tint;ctx.fillRect(0,i*64,512,64);
+      if(b.paint){
+        ctx.save();
+        ctx.translate(0,i*64);
+        b.paint(ctx);
+        ctx.restore();
+        return;
+      }
       ctx.font='38px Georgia, serif';
       ctx.fillStyle='#fff6de';ctx.fillText(b.name,257,i*64+35,482);
       ctx.fillStyle=b.light?'#fff2cf':'#66513e';ctx.fillText(b.name,256,i*64+33,482);
