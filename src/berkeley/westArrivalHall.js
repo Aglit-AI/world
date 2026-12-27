@@ -36,7 +36,7 @@ export function arrivalHall(origin,floor,site,yaw,row){
   store.add(box(a+origin.x,b+origin.z,w/2,d/2,yaw,Y+y-t/2,Y+y+t/2,
     solid==='climb'?'thing':'smooth',{noGrip:solid!=='climb'}));
  };
- group.userData.plan={id,room:'arrival',revision:'r2',basis,confidence:1,estimated:true,
+ group.userData.plan={id,room:'arrival',revision:'r4',basis,confidence:1,estimated:true,
   trainingEligible:false,frame:'+x outward from sill, +z lateral',next:'Confirm clear width, first landing and bench positions',parts};
  const slab=(a,b,y)=>part('landing',stone,-(a+b)/2,y-.08,0,b-a,.16,2*h);
  slab(0,n?start:D,0);
@@ -50,11 +50,12 @@ export function arrivalHall(origin,floor,site,yaw,row){
    part('dado',trim,-(a+b)/2,y+.48,side*(h-.105),b-a,.96,.06);
    part('cap',brass,-(a+b)/2,y+.98,side*(h-.13),b-a,.04,.06);
   }
-  const u=-D+2.1,v=side*(h-.62);
+  // Clear the rear pier and keep the seat line ahead of the backrest.
+  const u=-D+2.1,v=side*(h-.86);
   part('seat',trim,u,rise+.405,v,2,.11,.55,'climb');
   part('back',trim,u,rise+.72,v+side*.25,2,.57,.08,'back');
   for(const k of [-1,1])part('leg',ink,u+k*.77,rise+.18,v,.12,.36,.48);
-  seats.push({x:u,y:rise,z:v,yaw:side===1?Math.PI:0,width:2,height:.46});
+  seats.push({x:u,y:rise,z:v-side*.13,centerZ:v,yaw:side===1?Math.PI:0,width:2,height:.46});
   for(let k=0;k<n;k++){
    const a=-start-(k+.5)*.34;
    part('guard',trim,a,level(a)+.48,side*1.64,.34,1.06,.09,'guard');
@@ -103,7 +104,7 @@ export function arrivalHall(origin,floor,site,yaw,row){
  const rooms=[{kind:'hall',x:-h,z:0,w:2*h,d:D}];
  if(n)rooms.push({kind:'stairs',x:-1.64,z:start,w:3.28,d:run});
  const plans=[{id:'1',y:0,rooms,doors:[[0,0,2.4,0]],
-  furniture:seats.map(s=>[s.z,-s.x,.55,s.width])}];
+  furniture:seats.map(s=>[s.centerZ,-s.x,.55,s.width])}];
  return {group,seats,store,solids:createSolids([store]),floor,
   mapAt(u,v){
    if(u>0||u< -D||Math.abs(v)>h)return;
