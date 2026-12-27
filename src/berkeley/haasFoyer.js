@@ -100,11 +100,11 @@ function foyer(origin,floor,site,yaw){
   const mesh=kit.mesh(group);
   finish(mesh);
   // One public level. Map +Z goes into the pavilion, away from the plaza.
-  const plans=[{id:'1',building:'cal-haas-east',revision:'haas-r3-map1',y:0,
+  // Keep the estimated counter as furniture until its service is confirmed.
+  const plans=[{id:'1',building:'cal-haas-east',revision:'haas-r3-map2',y:0,
     rooms:[{id:'east.foyer',kind:'hall',x:-6,z:0,w:12,d:12}],
     doors:[[0,0,2.4,0]],furniture,features:[
-      {kind:'exit',name:'Spieker Plaza',x:0,z:0,to:[],estimated:true},
-      {kind:'service',name:'Will call',x:-3.2,z:5.2,to:[],estimated:true,planOnly:true}
+      {kind:'exit',name:'Spieker Plaza',x:0,z:0,to:[],estimated:true}
     ]}];
   return {group,store,seats,floor,solids:createSolids([store]),mapAt(u,v,height){
     if(u>0||u< -12||Math.abs(v)>6||height<y-1||height>y+4.6)return;
