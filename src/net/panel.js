@@ -523,6 +523,31 @@ function speaker(handle) {
   label.style.color = speakerColors[hue % speakerColors.length];
   return label;
 }
+// Replace stale visibility notices in the existing accessible chat log.
+// These rows are local, including when player chat is disabled.
+export function connectionNotice(kind) {
+  // Assignment can change the conversation (e.g. overflow to channel 2).
+  // Clear the previous channel before adding its replacement notice.
+  if (kind) refresh();
+  const previous = lines.findIndex(l => l.node.dataset.connection);
+  if (previous >= 0) {
+    if (lines[previous].node.dataset.connection === kind) return;
+    lines.splice(previous, 1)[0].node.remove();
+  }
+  if (!kind) return;
+  const text = {
+    public: () => chatText('chat.publicWorld','You are in a public world that others can see. Change your settings if you want to explore by yourself or in a private group.'),
+    offline: () => chatText('chat.offline','Can’t reach the multiplayer server. You’re playing alone.'),
+    retrying: () => chatText('chat.retrying','Can’t reach the multiplayer server. You’re playing alone while we reconnect.'),
+    solo: () => chatText('chat.playingAlone','You’re playing alone.'),
+    private: () => chatText('chat.privateWorld','You’re in a private world.'),
+    invite: () => chatText('chat.privateSolo','You’re playing alone. Create or join a private party in Settings.')
+  };
+  const row = el('div', 'net-line');
+  row.dataset.connection = kind;
+  row.append(el('b', 'net-guide', chatText('chat.system','System') + ': '), text[kind]());
+  push(row);
+}
 export function line(text) {
   // Only guide notifications use this path. Player chat never gets guide styling.
   const guide = text.startsWith('Lucas · ');
@@ -541,7 +566,7 @@ export function line(text) {
 function moderation(author) {
   const actions = el('span', 'net-moderate');
   const handle = report => {
-    if (!net.globalChat || !net.link.send({ t: 'globalMute', author, report })) return;
+    if (!net.link.send({ t: 'globalMute', author, report })) return;
     actions.replaceChildren();
   };
   for (const report of [false, true]) {
@@ -613,7 +638,7 @@ function put(node, o, scale) {
   if (on_) node.style.transform = 'translate(' + q[0].toFixed(1) + 'px,' + q[1].toFixed(1) + 'px) scale(' + scale + ')';
 }
 export function update(dt) {
-  for (let i = lines.length - 1; i >= 0; i--) { const l = lines[i]; l.t -= dt; l.node.classList.toggle('old', l.t < 0.7); }     // faded lines stay readable while the talk box is open
+  for (let i = lines.length - 1; i >= 0; i--) { const l = lines[i]; if (l.node.dataset.connection && G.mode !== 'play') continue; l.t -= dt; l.node.classList.toggle('old', l.t < 0.7); }     // faded lines stay readable while the talk box is open
   const busy = G.mode === 'menu';
   log.style.display = busy ? 'none' : '';
   hud.style.display = busy || G.mode === 'dialogue' ? 'none' : '';

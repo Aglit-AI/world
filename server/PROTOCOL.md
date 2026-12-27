@@ -50,9 +50,15 @@ open `roomsPerIp` rooms; more answer `no busy`.
 | `join` | `v`, `room` (any case, spaces and dashes ignored), `name`, `pass?`, `with?` (the inviter's `ticket`), + *me* | `welcome` or `no` |
 | `back` | `v`, `room`, `seat` (from `welcome`), `prof?`, `open?` | `welcome` or `no` |
 
-**Shared worlds (`any`).** The server picks the fullest open world where this address holds fewer than 4 seats, and opens a new one when
-none has space (within `maxRooms` and `roomsPerIp`). A shared world has nobody who looks after it: no `remove`, no `door`, `host` is -1.
-Numeric public worlds advertise `globalChat` in welcome. Opt in with `ears {on:1, global:true}`. Global chat and phrases reach opted-in guests and accounts across public worlds on this server. Other worlds receive a public name `n` and opaque `author` instead of a room slot. Use `globalMute {author, report?:true}` for a recent remote sender. Older clients retain their original nearby and invite scopes. Private rooms never participate.
+**Numbered channels.** Automatic arrival tries public channels 1–50 in order. Explicit selections never overflow. Earth and Dream have independent rosters. Aggregate seat counts include reservations. Hosted defaults are 64 links and 32 seats per public Earth channel. Optional `hosted.json` fields `multiplayer.maxLinks` and `multiplayer.earthSeats` bound admission separately (maximum 10000 and 200). These ceilings do not certify capacity. Each channel currently has one process owner. A slot is local to a channel and reusable after departure.
+
+**Private parties.** Send `any` with `createParty:true` to request a server-generated invite. Pass the returned string channel as `channel` in `any` to join the same map. Never put this bearer secret in the query string. Parties share host capacity, subject to the one-byte slot range (0–254) and normal admission controls. Once the final seat and any reservations expire, the old code cannot recreate the room. The six-person travel group for waypoint proposals is independent.
+
+**Earth visibility.** A public welcome lists only the joining player. After initial placement or rapid relocation, visibility waits two seconds and consumes a discovery credit shared across connections from that address. The server checks the surrounding 250 m grid cells and sends up to 24 avatars inside 180 m. Background players leave visibility. `in` adds a nearby card and `out` with `why:range` drops it. Nearby clients can record the rounded in-game coordinates they receive. The server cannot prove where an untrusted game client really is.
+
+**Earth snapshots.** Advertise `earthDelta:1` on arrival and reconnect to accept type 5 changes using the type 4 layout. Replace rows by slot for type 5. Type 4 replaces the whole set, including an empty set. A full frame follows changes in membership and periodically refreshes the baseline. Discard all cached rows at welcome.
+
+**Chat.** Turn on nearby chat with `ears {on:1}`. No public global broadcast is accepted. Private party messages stay in the party. Remote direct messages use an opaque author for `globalMute` without disclosing another channel's roster.
 Only a current signed-in account can post in a public world, including quick phrases. The welcome flags are `canBroadcast` and `directChat`. Send `direct:true` with `ears` for private chat. Address one player with @Name#TAG. Bare @Lucas goes to the private guide and report service outside the room socket. The server refuses incomplete, ambiguous and unavailable player destinations, and all photo payloads. Neither private participant shows a public speech bubble.
 
 Free text is never stored or logged. Web addresses, emails and phone numbers are hidden, and common slurs and plain threats are refused. That filter reads single words only: it misses other languages,
@@ -100,7 +106,7 @@ Everything known before a `welcome` (monsters, players) is to be thrown away: it
 |---|---|---|---|
 | `prof` | `prof`, `open?` | `p`, `l` | 1/s, burst 5 |
 | `act` | `k` normal·charged·skill·ult·plunge, `i` chain index, `h` heroIndex, `y` yaw, `a? [x,y,z]` aim | same + `p`, to players within 180 m | 5/s, burst 10; skill and ult at least half their cooldown apart |
-| `chat` | `m` ≤ 140 characters, `to?` global·near·friends·direct, `photo?` | `p`, `m`, `w` global·near·friends·direct, `n?`, `photo?` in a shared world (to the sender too; `no chat` when nobody hears it) | 1 per 2 s, burst 5; per address 1/s, burst 8; per world 3/s, burst 15; the same line once in 30 s |
+| `chat` | `m` ≤ 140 characters, `to?` near·friends·direct, `photo?` | `p`, `m`, `w` near·friends·direct, `n?`, `photo?` in a shared world (to the sender too; `no chat` when nobody hears it) | 1 per 2 s, burst 5; per address 1/s, burst 8; per world 3/s, burst 15; the same line once in 30 s |
 | `hush` | `p` slot, `on` 0·1 | nothing; that player's words are no longer sent to you | shared with `report` |
 | `ears` | `on` 0·1 | nothing; 0 = chat off | shared with `report` |
 | `say` | `id` from `PHRASES` | `p`, `id` (the client shows its own words) | shared with `emote` |

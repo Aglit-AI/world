@@ -1,11 +1,71 @@
+import { brandHeader, menuIcon, worldClose } from '../worldMenu.js';
 import { t } from '../i18n.js';
-import { channel } from './choice.js';
+import { channel, channelHash, choose, clearInvitation, isPartyCode, partyCode, partyId, playMode, rememberMode } from './choice.js';
+
+// Share the title's identity row and use the same native modal as Play.
+export function titleMode() {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'title-mode';
+  const heading = t('mode.help','Who can see you?');
+  const modes = [
+    ['world', t('mode.public','Public'), t('mode.publicHelp','Nearby players can see your avatar and in-game location.')],
+    ['private', t('mode.private','Private'), t('mode.privateHelp','Only people with the invite link can join. Share it after you enter.')],
+    ['alone', t('mode.solo','Solo'), t('mode.soloHelp','Explore by yourself. Other players can’t see you.')]
+  ];
+  const globe = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4" ry="9.5"/><path d="M2.5 12h19"/></svg>';
+  function draw() {
+    const [mode, name] = modes.find(([value]) => value === playMode());
+    button.innerHTML = mode === 'world' ? globe : menuIcon(mode === 'private' ? 'Friends' : 'Character');
+    button.append(name);
+    button.title = heading + '\n' + modes.map(([,label,hint]) => label + ' · ' + hint).join('\n');
+    button.setAttribute('aria-label', heading + ' ' + name);
+    button.setAttribute('aria-haspopup', 'dialog');
+  }
+  button.onclick = () => {
+    const dialog = document.createElement('dialog');
+    dialog.className = 'play-confirm visibility-picker';
+    dialog.setAttribute('aria-label', heading);
+    dialog.innerHTML = '<header><h2></h2><button type="button">' + worldClose + '</button></header><div class="play-copy"></div>';
+    brandHeader(dialog.querySelector('header'));
+    dialog.querySelector('h2').textContent = heading;
+    const close = dialog.querySelector('button');
+    close.setAttribute('aria-label', t('common.close','Close'));
+    close.onclick = () => dialog.close();
+    for (const [mode, name, hint] of modes) {
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = 'btn';
+      item.setAttribute('aria-pressed', String(mode === playMode()));
+      const label = document.createElement('strong');
+      label.textContent = name;
+      item.append(label, hint);
+      item.onclick = () => {
+        if (mode !== playMode()) {
+          clearInvitation();
+          choose(mode, mode === 'world' ? 0 : 1);
+          rememberMode(mode, 0);
+          draw();
+        }
+        dialog.close();
+      };
+      dialog.lastElementChild.append(item);
+    }
+    dialog.onclose = () => dialog.remove();
+    document.body.append(dialog);
+    dialog.showModal();
+  };
+  draw();
+  return button;
+}
+
+const multiplayerActions = '<div class="pause-actions"><button type="button" class="btn gold"></button><button type="button" class="btn"></button></div>';
 
 // This runs only while Settings is open. No player names, positions or invitation codes.
 export function channelSettings(net,earth){
   const section=document.createElement('section');
   section.className='world-channels';
-  section.innerHTML='<label for="public-channel"></label><select id="public-channel"></select><small role="status"></small><div><button type="button" class="btn gold"></button><button type="button" class="btn"></button></div>';
+  section.innerHTML='<label for="public-channel"></label><select id="public-channel"></select><small role="status"></small>' + multiplayerActions;
   const select=section.querySelector('select'), note=section.querySelector('small');
   const [join,solo]=section.querySelectorAll('button');
   const current=()=>net.live&&net.world&&Number.isInteger(channel())?channel():0;
@@ -20,7 +80,7 @@ export function channelSettings(net,earth){
   let load,loading=false,switched=false,lastChannel=current();
   function draw(){
     const here=current();
-    const busy=net.status==='connecting';
+    const busy=net.status==='connecting'||net.status==='lost';
     const picked=Number(select.value);
     let available=false;
     for(let i=1;i<=50;i++){
@@ -72,4 +132,89 @@ export function channelSettings(net,earth){
     update();
   },5000);
   return section;
+}
+
+// Private parties use the same World menu frame and back stack as Settings.
+export function partySettings(net) {
+  const box=document.createElement('div');
+  box.className='private-party scroll';
+  box.innerHTML='<p class="fine"></p><input type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="256">' + multiplayerActions + '<small role="status"></small>';
+  const [primary,secondary]=box.querySelectorAll('button');
+  const input=box.querySelector('input'),info=box.querySelector('small');
+  const help=box.querySelector('p');
+  input.placeholder=t('party.code','Invite link or party code');
+  input.setAttribute('aria-label',input.placeholder);
+  let active=null,pending=false,joining=false;
+  function read(){
+    const value=input.value.trim();
+    if(partyCode(value))return partyCode(value);
+    try{
+      const url=new URL(value);
+      if(url.origin!==location.origin)return '';
+      const hash=new URLSearchParams(url.hash.slice(1));
+      return partyCode(hash.get('party') || hash.get('secret'));
+    }catch{return ''}
+  }
+  function draw(){
+    const code=net.live && net.world && isPartyCode(channel())?channel():'';
+    const busy=net.status==='connecting'||net.status==='lost';
+    if (active!==code && !busy) {
+      active=code;
+      joining=false;
+      input.value=code ? partyId(code) : '';
+      input.readOnly=!!code;
+      info.textContent='';
+    }
+    if(pending&&!busy){
+      pending=false;
+      if(!code)info.textContent=t('party.failed','Couldn’t join. Check the code or try again.');
+    }
+    const members=code && net.heroes ? 1+Array.from(net.heroes.all()).filter(f=>!f.idle).length : 0;
+    const hint=members?t('party.members','Party size: {n} · Share only with people you trust.',{n:members}):
+      t('party.help','Only people with the invite can join.');
+    if(help.textContent!==hint)help.textContent=hint;
+    input.hidden=!joining&&!code;
+    const a=code?t('party.copy','Copy invite'):joining?t('party.join','Join party'):t('party.create','Create party');
+    const b=code?t('party.leave','Leave party'):joining?t('party.cancel','Cancel'):t('party.join','Join party');
+    if(primary.textContent!==a)primary.textContent=a;
+    if(secondary.textContent!==b)secondary.textContent=b;
+    primary.disabled=busy||(joining&&!read());
+    secondary.disabled=busy;
+    if(pending&&busy&&!info.textContent)info.textContent=t('channels.connecting','Connecting…');
+  }
+  primary.onclick=async()=>{
+    if(!active){
+      pending=true;
+      if(joining)net.choose('world',read());
+      else net.createParty();
+      draw();
+      return;
+    }
+    try{
+      await navigator.clipboard.writeText(location.origin+location.pathname+channelHash());
+      info.textContent=t('party.copied','Invite copied.');
+    }catch{
+      input.focus();input.select();
+      info.textContent=t('party.manual','Copy the selected code.');
+    }
+  };
+  secondary.onclick=()=>{
+    if(active)net.choose('alone');
+    else joining=!joining;
+    info.textContent='';
+    draw();
+    if(joining)input.focus();
+  };
+  input.oninput=()=>{info.textContent='';draw()};
+  input.onkeydown=e=>{
+    if(e.key==='Escape')return;
+    e.stopPropagation();
+    if(e.key==='Enter'&&joining){e.preventDefault();primary.click()}
+  };
+  draw();
+  const timer=setInterval(()=>{
+    if(!box.isConnected){clearInterval(timer);return}
+    draw();
+  },500);
+  return box;
 }

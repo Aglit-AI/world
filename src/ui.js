@@ -1401,7 +1401,7 @@ function updateDialogue(dt) {
 }
 
 import { confirmEntry, confirmed } from './entry.js';
-import { channelSettings } from './net/channels.js';
+import { channelSettings, partySettings, titleMode } from './net/channels.js';
 // ---- title ----
 const title = { tip: null, tipT: 0, tipI: 0, btns: null };
 function buildTitle() {
@@ -1453,6 +1453,10 @@ function refreshTitle() {
   if (login.account.state === 'checking' && !title.asked) { title.asked = true; login.check().then(refreshTitle); }
   if (title.saving) return;
   title.btns.innerHTML = login.buttons(esc, ui.hasSave);
+  ui.L.title.querySelector('.title-mode')?.remove();
+  const identity = title.btns.querySelector('.title-welcome') || ui.L.title.querySelector('.tp-identity');
+  if (identity) identity.append(titleMode());
+  else title.btns.prepend(titleMode());
   title.tipI = Math.floor(Math.random() * TIPS.length);
   title.tipT = 0;
 }
@@ -1522,6 +1526,7 @@ const menu = {
   sel: { inv: null, shop: 0, recipe: null, forge: null, mark: null },
 };
 const MENU_META = {
+  privateParty: ['Private party','heart'],
   friends: ['Friends', 'heart'],
   art: ['Art', 'board'], passport: ['Passport', 'quest'], survey: ['Survey', 'board'], explore: ['Explore', 'map'], controls: ['Controls', 'menu'], pause: ['Menu', 'menu'], map: ['Map', 'map'], character: ['Character', 'hero'], inventory: ['Bag', 'bag'],
   quests: ['Journal', 'quest'], journey: ['Account', 'save'], shop: ['Shop', 'glint'], cooking: ['Cookpot', 'pot'],
@@ -1546,7 +1551,7 @@ export function openMenu(id, arg) {
   } else if (G.mode === 'menu') {
     const child = menu.id === 'pause' && id !== 'pause'
       || menu.id === 'quests' && id === 'map' && arg?.fieldRegion
-      || menu.id === 'settings' && (extraPanels.has(id) || ['controls','character','journey','art','passport','explore','survey'].includes(id));
+      || menu.id === 'settings' && (id === 'privateParty' || extraPanels.has(id) || ['controls','character','journey','art','passport','explore','survey'].includes(id));
     menu.returnTo = child ? { id: menu.id, parent: menu.returnTo } : null;
     G.menu = id;
   } else { menu.pending = { id, arg }; return; }       // dialogue is still closing: open on the next play frame
@@ -1921,13 +1926,28 @@ function settingRows() {
 }
 // Preserve the file picker and any unfinished link while game events refresh
 // the other settings. The title overlay has no live hero to dress.
+function settingsLink(icon, label, screen) {
+  const button = el('button', 'world-guide-link', menuIcon(icon) + label + menuIcon('Next'));
+  button.dataset.act = 'goto';
+  button.dataset.arg = screen;
+  return button;
+}
+SCREENS.privateParty = {
+  custom: true,
+  build(host) {
+    host.append(partySettings(G.sys.net));
+  },
+};
 SCREENS.settings = {
   custom: true,
   build(host) {
     const list = el('div', 'settings scroll', '<div class="set-options">' + settingRows() + '</div>');
     host.append(list);
     if (!menu.overlay) {
-      if (G.sys.net) list.prepend(channelSettings(G.sys.net, !!G.sys.real));
+      if (G.sys.net) {
+        list.prepend(settingsLink('Friends', msg('menu.privateParty','Private party'), 'privateParty'),
+          channelSettings(G.sys.net, !!G.sys.real));
+      }
       const links = el('div', 'set-player pause-actions',
         '<button class="btn" data-act="goto" data-arg="character">' + menuIcon('Character') + msg('menu.character','Character') + '</button>' +
         (G.sys.real ? '' : [...extraPanels].map(([id,label]) =>
@@ -1949,9 +1969,7 @@ SCREENS.settings = {
       list.prepend(more, links, mods);
       avatarSettings(mods);
     } else list.prepend(el('p', 'fine', msg('settings.character','Open Character to edit your appearance after you press Play.')));
-    const controls = el('button', 'world-guide-link', menuIcon('Pad') + msg('menu.controls','Controls') + menuIcon('Next'));
-    controls.dataset.act = 'goto';
-    controls.dataset.arg = 'controls';
+    const controls = settingsLink('Pad', msg('menu.controls','Controls'), 'controls');
     list.prepend(controls);
     if (document.documentElement.dataset.offlineReady)
       list.append(el('p','fine',msg('settings.offline','Ready for offline play on this browser. New areas and multiplayer need a connection.')));
@@ -3034,7 +3052,7 @@ function frame(dt) {
   ui.deadT = mode === 'dead' ? (ui.deadT || 0) + dt : 0;
   if (it.confirm && !it.interact && !modal.open && !menu.id) {
     if (mode === 'dead' && ui.deadT > 0.6) ui.L.death.querySelector('button').click();
-    else if (mode === 'title') { const b = title.btns && title.btns.querySelector('button'); if (b) b.click(); }
+    else if (mode === 'title') { const b = title.btns && title.btns.querySelector('button[data-act]'); if (b) b.click(); }
   }
 
   const now = G.mode;

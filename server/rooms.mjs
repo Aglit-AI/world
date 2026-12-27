@@ -3,7 +3,7 @@ import { installEdits, editsWelcome } from './edits.mjs';
 // World server — rooms.mjs
 // Rooms, seats, monsters and every rule about who may say what. Transport-free: it talks to Peer objects (ws.mjs) and
 // is driven by one timer. PROTOCOL.md describes the messages; rules.mjs holds the limits, taken from the game's data.
-import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import { WOLF_COURT } from '../src/earth/lands.js';
 import { heightAt, makeRng } from '../src/core.js';
 import { PROTOCOL, NET, CODE_ALPHABET, HEROES_NET, ELEMENTS_NET, HIT_KINDS, REACTIONS_NET, ACTION_KINDS, ENEMY_STATES, PLAYER_STATES, EMOTES,
@@ -74,6 +74,7 @@ const HOME_REGEN = 0.6;            // share of max HP per second while walking h
 
 import { deviceFor, temporaryNames } from './guest.mjs';
 import { roleOf } from '../src/net/roles.js';
+import { EarthGrid } from './earth-grid.mjs';
 import { leaveParty, partyMessage } from './party.mjs';
 class Bucket {
   constructor(rate, burst, now) { this.rate = rate / 1000; this.burst = burst; this.v = burst; this.t = now; }
@@ -149,7 +150,16 @@ class Room {
 
   // ---- sending -------------------------------------------------------------------------------------------------------
   tell(p, msg) { if (p.link) p.link.send(msg); }
-  cast(msg, except = null) { const s = JSON.stringify(msg); for (const p of this.present()) if (p !== except) p.link.raw(s); }
+  cast(msg, except = null) {
+    const s=JSON.stringify(msg);
+    if (this.grid) {
+      // Presence and departures come only from the per-viewer roster.
+      if (!except || msg.t==='idle') return;
+      for (const p of except.visible.values()) if (this.grid.mutual(p,except)) p.link.raw(s);
+      return;
+    }
+    for (const p of this.present()) if (p!==except) p.link.raw(s);
+  }
   castGroup(g, msg, except = null) { const s = JSON.stringify(msg); for (const p of this.present()) if (p !== except && p.known.has(g.id)) p.link.raw(s); }
 
   env(now) {
@@ -192,8 +202,8 @@ class Room {
   }
   welcome(p, now) {
     p.known.clear(); p.sent.clear(); p.fix.clear();
-    this.tell(p, { t: 'welcome', capacity:this.players.length, version: p.link.hub.opts.version, globalChat: publicWorld(this), canTalk: canChat(p.link), directChat: true, canBroadcast: canBroadcast(p.link, this), v: PROTOCOL, room: this.code, lock: this.pass ? 1 : 0, shut: this.shut ? 1 : 0, you: p.slot, seat: p.seat, hold: NET.SEAT_HOLD_MS, now: this.time(now), sandbox: this.sandbox ? 1 : 0,
-      at: [round(p.x), round(p.y), round(p.z)], players: [...this.seated()].map((q) => this.cardFor(q, p)), env: this.env(now), owed: p.owed, host: this.world ? -1 : this.host ? this.host.slot : -1,
+    this.tell(p, { t: 'welcome', capacity:this.players.length, version: p.link.hub.opts.version, globalChat: false, canTalk: canChat(p.link), directChat: true, canBroadcast: canBroadcast(p.link, this), v: PROTOCOL, room: this.code, lock: this.pass ? 1 : 0, shut: this.shut ? 1 : 0, you: p.slot, seat: p.seat, hold: NET.SEAT_HOLD_MS, now: this.time(now), sandbox: this.sandbox ? 1 : 0,
+      at: [round(p.x), round(p.y), round(p.z)], players: (this.grid?[p]:[...this.seated()]).map((q) => this.cardFor(q, p)), env: this.env(now), owed: p.owed, host: this.world ? -1 : this.host ? this.host.slot : -1,
       globe: !!this.globe, world: this.world ? 1 : 0, channel: this.channel, ticket: p.ticket });
     if (this.globe) return;
     if (p.link) buildWelcome(this, p, p.link.hub);                  // the shared start-area map, once: server/build.mjs
@@ -217,10 +227,20 @@ class Room {
     this.scan(now);
   }
   /** A player as another one sees it: f marks a friend, somebody who came by the same invite. */
-  cardFor(q, to) { const c = q.card(); if (q !== to && q.band === to.band) c.f = 1; return Object.assign(c, duelCard(q)); }
+  cardFor(q, to) {
+    const c = q.card();
+    // Earth visitors get a position only through the rounded snapshot.
+    if (this.grid && q !== to) c.x = c.y = c.z = 0;
+    if (q !== to && q.band === to.band) c.f = 1;
+    return Object.assign(c, duelCard(q));
+  }
   /** Free a seat for good. */
   unseat(p, why, now) {
     if (p.gone) return;
+    p.hub?.releaseName(p);
+    this.grid?.remove(p);
+    p.visible?.clear();
+    if (this.grid) p.geo=null;
     leaveParty(this, p);
     p.gone = true; p.link = null; this.players[p.slot] = null;
     for (const q of this.seated()) q.reports.delete(p.slot);
@@ -241,7 +261,7 @@ class Room {
     visitUnseat(this, p);
     this.cast({ t: 'out', p: p.slot, why });
     if (this.host === p) { this.host = [...this.seated()].sort((a, b) => a.sat - b.sat)[0] || null; if (this.host) this.cast({ t: 'host', p: this.host.slot }); }
-    if (this.players.some(Boolean)) this.scan(now);
+    if (!this.globe && this.players.some(Boolean)) this.scan(now);
   }
   /** A reward: numbered, and kept until this player's game says it has it (ping.r, back.r). */
   pay(p, msg) {
@@ -250,11 +270,15 @@ class Room {
     this.tell(p, m);
   }
   lost(p, now) {
+    p.hub?.releaseName(p);
+    this.grid?.remove(p);
+    p.visible?.clear();
+    if (this.grid) p.geo=null;
     endBout(this, p);                                      // duel.mjs: or loses the line
     leaveParty(this, p);
     p.link = null; p.lostAt = now; p.speed = 0; p.known.clear(); p.sent.clear();
     this.cast({ t: 'idle', p: p.slot, on: 1 });
-    this.assign(now);
+    if (!this.globe) this.assign(now);
   }
 
   // ---- monsters --------------------------------------------------------------------------------------------------------
@@ -488,33 +512,63 @@ class Room {
     if (g.hits.length) { this.castGroup(g, { t: 'h', l: g.hits }); g.hits = []; }
     if (g.sts.length) { this.castGroup(g, { t: 'sts', l: g.sts }); g.sts = []; }
   }
+  // Every numbered Earth channel owns a grid. Private worlds retain their
+  // complete invitation roster, but only receive movement within sight.
+  earthTick(now) {
+    const grid = this.grid;
+    if (grid) for (const p of this.present()) {
+      if (!p.geo || p.away || p.cell!==undefined || now<p.revealAt) continue;
+      const rec=p.link.hub.ip(p.ip,now);
+      rec.discover ||= new Bucket(1/10,6,now);
+      if (!rec.discover.take(1,now)) { p.revealAt=now+1000; continue; }
+      grid.insert(p);
+    }
+    grid?.flush();
+    for (const p of this.present()) {
+      const link=p.link;
+      if (link.slow()) continue;
+      const full = !link.lastNearby || now>=link.nextFull;
+      if (grid && !full) {
+        if (!grid.dirty.has(p) && !(link.settleNearby && now>=link.settleNearby)) continue;
+        if (now<link.nextMotion && !p.away && p.cell!==undefined && !(p.flags&PF.COMBAT)) continue;
+      }
+      let rows;
+      if (grid) {
+        grid.dirty.delete(p);
+        const next=new Map(grid.nearby(p).map(q=>[q.slot,q]));
+        for (const [slot,q] of p.visible) if (next.get(slot)!==q) {
+          link.lastNearby=null;
+          this.tell(p,{t:'out', p:slot, why:'range'});
+        }
+        for (const [slot,q] of next) if (p.visible.get(slot)!==q) {
+          this.tell(p,{t:'in', ...this.cardFor(q,p), nearby:true});
+        }
+        p.visible=next;
+        rows=Array.from(next.values(),q=>q.publicRow);
+      } else {
+        rows=[];
+        for (const q of this.present()) if (p!==q && inSight(p.geo,q.geo)) rows.push(q.geo);
+      }
+      const before=link.lastNearby;
+      const same=before && before.size===rows.length && rows.every(r=>before.has(r.slot));
+      const changed=same?rows.filter(r=>before.get(r.slot)!==r):rows;
+      if (!full && same && !changed.length && !link.settleNearby) continue;
+      const delta=link.deltas && !full && same && changed.length>0 && changed.length<rows.length;
+      link.raw(encodeSnapshot(this.time(now),p.seq,delta?changed:rows,[],true,delta));
+      // One stationary sample ends client extrapolation. Keyframes also
+      // reset the baseline after any departure (including the last one).
+      link.settleNearby=changed.length ? now+260 : 0;
+      link.nextMotion=now+150;
+      if (full || !delta) link.nextFull=now+5000+(p.slot%20)*50;
+      link.lastNearby=new Map(rows.map(r=>[r.slot,r]));
+    }
+  }
   tick(now, dt) {
     this.now = now; this.ticks++;
     for (const p of this.seated()) if (!p.here && now - p.lostAt > NET.SEAT_HOLD_MS) this.unseat(p, 'lost', now);
     for (const p of [...this.present()]) if (now - Math.max(p.stateAt, p.satNow) > (p.away ? SILENT_AWAY_MS : SILENT_MS)) this.expel(p, 4000, 'Nobody is playing here', 'lost', now);
     // Earth clients own their local sky, terrain and wildlife. Don't run Dream Land here.
-    if (this.globe) {
-      const heartbeat = this.ticks % NET.TICK_HZ === 0;
-      const present = [...this.present()];
-      for (const p of present) {
-        const link = p.link;
-        if (link.slow() || (p.away && !heartbeat)) continue;
-        const near = [];
-        if (p.geo) for (const q of present) {
-          if (q !== p && inSight(p.geo, q.geo)) near.push(q.geo);
-        }
-        // The client interprets missing rows as departures. Always send a
-        // complete set when it changes, including the final empty set.
-        const before = link.lastNearby;
-        const changed = !before || before.length !== near.length || near.some((row, i) => before[i] !== row);
-        if (!heartbeat && !changed && !link.settleNearby) continue;
-        link.raw(encodeSnapshot(this.time(now), p.seq, near, [], true));
-        // One identical tick stops the remote avatar's motion extrapolation.
-        link.settleNearby = changed && near.length > 0;
-        link.lastNearby = near;
-      }
-      return;
-    }
+    if (this.globe) return this.earthTick(now);
     // clock and weather
     const later = advance(this.hours, dt / 1000); this.hours = later.h;
     let news = this.ticks % (NET.TICK_HZ * 10) === 0;
@@ -612,8 +666,9 @@ function sitDown(link, room, m, now, mate = null) {
   Object.assign(p, readPlace(m)); keepSafe(p, true);
   if (!room.host && !room.world) room.host = p;
   p.hero = Math.max(0, HEROES_NET.indexOf(m.hero)); if (!prof.heroes[p.hero]) p.hero = prof.heroes.findIndex(Boolean);
+  link.deltas = m.earthDelta === 1;
   link.sit(p, room);
-  for (const q of room.present()) if (q !== p) room.tell(q, { t: 'in', ...room.cardFor(p, q) });
+  if (!room.grid) for (const q of room.present()) if (q !== p) room.tell(q, { t: 'in', ...room.cardFor(p, q) });
   room.welcome(p, now);
   return undefined;
 }
@@ -622,10 +677,11 @@ SAY.any = (link, _p, _r, m, now) => {
   const hub = link.hub;
   if (!hub.tries(link.ip, now)) return slowDown(link, 'Too many tries. Wait a moment.');
   const globe = m.globe === true;
-  let channel = readChannel(m.channel);
+  const creating=m.createParty===true;
+  let channel = creating ? 'Party'+randomUUID().replaceAll('-', '') : readChannel(m.channel);
   // Automatic arrival prefers the first available public channel. Fixed
   // invitations and explicit channel choices must never silently move.
-  if (m.channel === undefined) {
+  if (!creating && m.channel === undefined) {
     for (; channel <= PUBLIC_CHANNELS; channel++) {
       const current = hub.channels.get(channelKey(channel, globe));
       if ((!current && hub.rooms.size < hub.opts.maxRooms && !hub.roomsFull(link.ip)) ||
@@ -636,6 +692,9 @@ SAY.any = (link, _p, _r, m, now) => {
   }
   if (channel === null) return link.no('channel', 'Choose a channel from 1 to 50 or enter a valid invitation code.');
   let room = hub.channels.get(channelKey(channel, globe));
+  const party=typeof channel==='string' && /^Party[a-f0-9]{32}$/.test(channel);
+  if (creating && hub.privateRooms()>=hub.opts.privateRooms) return link.no('busy','No private rooms available.');
+  if (party && !creating && !room) return link.no('expiredParty','This private party is no longer available.');
   if (room) {
     if (room.barredNow(link.ip, now)) return link.no('barred', 'You cannot enter this channel right now.');
     if (room.shut || atWorldLimit(room, link.ip) || !room.players.includes(null)) return link.no('full', 'This channel is full. Choose another channel.');
@@ -644,8 +703,13 @@ SAY.any = (link, _p, _r, m, now) => {
     if (hub.rooms.size >= hub.opts.maxRooms || hub.roomsFull(link.ip)) return link.no('busy', 'Every shared world is full.');
     if (!hub.makes(link.ip, now)) return slowDown(link, 'Too many new worlds from here. Wait a minute.');
     const c = m.clock && typeof m.clock === 'object' ? m.clock : {};
-    room = new Room(hub.freeCode(), '', now, { h: isNum(c.h, 0, 23.9999) ? c.h : 8, d: isInt(c.d, 1, 99999) ? c.d : 1 }, hub.opts.sandbox, globe ? NET.MAX_PLAYERS : NET.ROOM_SEATS);
-    room.world = true; room.globe = globe; room.opener = link.ip;
+    // Private groups share the host's connection budget. Slot 255 is reserved.
+    const seats = party ? Math.min(hub.opts.maxLinks, 255) : !globe ? NET.ROOM_SEATS :
+      typeof channel==='number' ? hub.earthSeats : NET.MAX_PLAYERS;
+    room = new Room(hub.freeCode(), '', now, { h: isNum(c.h, 0, 23.9999) ? c.h : 8, d: isInt(c.d, 1, 99999) ? c.d : 1 }, hub.opts.sandbox, seats);
+    room.world = true; room.globe = globe; room.privateParty=party;
+    if (globe && Number.isInteger(channel)) room.grid=new EarthGrid(NET.SEE_PLAYER);
+    room.opener = link.ip;
     room.channel = channel;
     room.scope = typeof channel === 'number' ? 'public:' + channel : 'invite:' + createHash('sha256').update(channel).digest('hex');
     hub.channels.set(channelKey(channel, globe), room);
@@ -709,6 +773,7 @@ SAY.back = (link, _p, _r, m, now) => {
   // after receiving its welcome and the current account permissions.
   p.ears = false; p.globalChat = false; p.directChat = false; p.heard?.clear();
   // Never trust a held seat to establish ownership of an account name.
+  link.hub.releaseName(p);
   p.name = handle;
   if (m.open !== undefined) p.open = readOpen(m.open);
   if (m.need !== undefined) p.need = readNeed(m.need, p);
@@ -716,6 +781,7 @@ SAY.back = (link, _p, _r, m, now) => {
   p.stateAt = -1e9;
   for (const b of [p.run, p.up, p.down]) b.credit(now - p.movedAt - MOVE.hold * 1000);     // the hero went on walking while the line was down
   p.movedAt = now;
+  link.deltas = m.earthDelta === 1;
   link.sit(p, room);
   room.cast({ t: 'idle', p: p.slot, on: 0, n: p.name }, p);
   room.welcome(p, now);
@@ -756,7 +822,7 @@ SAY.prof = (link, p, room, m, now) => {
 };
 /** The player who opened the room sends somebody away. */
 SAY.remove = (link, p, room, m, now) => {
-  const q = isInt(m.p, 0, NET.MAX_PLAYERS - 1) ? room.players[m.p] : null;
+  const q = isInt(m.p, 0, room.players.length - 1) ? room.players[m.p] : null;
   if (m.p === p.slot) return bad(link, 'remove');
   if (!q || room.world || room.host !== p || !p.helpB.take(1, now)) return undefined;
   room.bar(q.ip, now);
@@ -800,43 +866,17 @@ function rememberRemote(p, q) {
 function whisper(link, p, room, name, text, now) {
   const no = m => link.send({ t: 'no', code: 'chat', m });
   const target = foldName(name);
-  // Resolve before checking opt-in or mute. Those flags should never redirect
-  // an ambiguous message to another player with the same first name.
-  const global = publicWorld(room) && p.globalChat;
-  const rooms = global ? link.hub.channels.values() : [room];
-  let recipient;
-  for (const other of rooms) {
-    if (other !== room && !publicWorld(other)) continue;
-    for (const q of other.present()) {
-      const candidate = foldName(q.name);
-      if (candidate !== target) continue;
-      if (recipient) return no('Use the full @name#tag to choose one player.');
-      recipient = q;
-    }
-  }
-  const q = recipient, same = q?.link?.room === room;
-  if (!q?.directChat || (!same && !q.globalChat) || !hearsSender(p, q, same, now))
+  // Do not disclose a public player's channel through direct messages.
+  const q=link.hub.handles.get(target);
+  const same=q?.link?.room===room;
+  const remote=publicWorld(room) && publicWorld(q?.link?.room);
+  if (!q?.directChat || (!same && !remote) || !hearsSender(p,q,same,now))
     return no('Private message not sent. Check their name and that chat is on.');
+  const local=same && (!room.grid || room.grid.mutual(p,q));
   const direct = { t: 'chat', w: 'direct', m: text };
-  if (!same) rememberRemote(p, q);
-  q.link.send({ ...direct, n: p.name, ...(same ? { p: p.slot } : { author: p.chatId }) });
+  if (!local) rememberRemote(p, q);
+  q.link.send({ ...direct, n: p.name, ...(local ? { p: p.slot } : { author: p.chatId }) });
   link.send({ ...direct, p: p.slot, n: q.name });
-}
-function broadcastGlobal(link, p, room, message, now) {
-  const hub = link.hub;
-  hub.globalTalk ||= new Bucket(...ROOM_TALK, now);
-  if (!hub.globalTalk.take(1, now)) return link.send({ t: 'no', code: 'chat', m: 'Global chat is busy. Try again shortly.' });
-  const local = JSON.stringify({ ...message, p: p.slot, w: 'global' });
-  const remote = JSON.stringify({ ...message, n: p.name, author: p.chatId, w: 'global' });
-  for (const other of hub.channels.values()) {
-    if (!publicWorld(other)) continue;
-    for (const q of other.present()) {
-      if (!q.globalChat || !hearsSender(p, q, room === other, now)) continue;
-      if (room !== other) rememberRemote(p, q);
-      q.link.raw(room === other ? local : remote);
-    }
-  }
-  return link.raw(local);
 }
 SAY.globalMute = (link, p, room, m, now) => {
   if (!publicWorld(room) || !canChat(link) || !p.helpB.take(1, now)) return;
@@ -855,7 +895,6 @@ SAY.chat = (link, p, room, m, now) => {
   if (!p.chatB.take(1, now)) { link.trouble(1, 'chat rate'); return link.send({ t: 'no', code: 'chat', m: 'You are sending messages too fast.' }); }
   if (!text) return undefined;
 
-  // Only an explicit global destination expands the audience of a public message.
   const no = (t) => link.send({ t: 'no', code: 'chat', m: t }), rec = link.hub.ip(link.ip, now), friends = m.to === 'friends';
   rec.talk ||= { b: new Bucket(...ADDR_TALK, now), print: '', at: -1e9 }; room.talkB ||= new Bucket(...ROOM_TALK, now);
   if (!rec.talk.b.take(1, now) || !room.talkB.take(1, now)) return no('Too many messages at once. Wait a moment.');
@@ -872,14 +911,20 @@ SAY.chat = (link, p, room, m, now) => {
     rec.talk.print = mark; rec.talk.at = now;
     return whisper(link, p, room, direct.name, seen.text, now);
   }
-  if (m.to === 'global') {
-    if (!publicWorld(room) || !p.globalChat) return no('Global chat is unavailable here.');
-    rec.talk.print = mark; rec.talk.at = now;
-    return broadcastGlobal(link, p, room, { t: 'chat', m: seen.text }, now);
-  }
+  // Older clients requesting global delivery fail closed.
+  if (m.to === 'global') return no('Use nearby chat instead.');
   const secret = !room.world || typeof room.channel === 'string';
-  const to = (friends ? [...room.present()].filter((q) => q !== p && q.band === p.band) : secret ? [...room.present()].filter(q => q !== p) : (room.globe ? [...room.present()].filter(q => q !== p && inSight(p.geo, q.geo)) : housemates(room, p) || nearby(room, p, flat)).filter((q) => q.ears))
-    .filter((q) => q.ears && canChat(q.link) && !q.shush.has(p.slot) && (q.ip === p.ip || !link.hub.mutes.has(q.ip, p.ip, now)));
+  let audience;
+  if (room.grid) {
+    audience=[...p.visible.values()].filter(q=>room.grid.mutual(p,q) && (!friends||p.band===q.band));
+  } else if (friends) {
+    audience=[...room.present()].filter(q=>q.band===p.band);
+  } else if (secret) {
+    audience=[...room.present()];
+  } else {
+    audience=housemates(room,p) || nearby(room,p,flat);
+  }
+  const to=audience.filter(q=>hearsSender(p,q,true,now));
   if (!to.length && (!secret || friends)) return no(friends ? 'None of your friends are here. Send them the invite link.' : 'Nobody is near enough to hear you.');
   rec.talk.print = mark; rec.talk.at = now;
   const s = JSON.stringify({ t: 'chat', p: p.slot, m: seen.text, w: friends ? 'friends' : secret ? 'channel' : 'near' });
@@ -888,8 +933,9 @@ SAY.chat = (link, p, room, m, now) => {
 };
 /** Mute or unmute somebody on the server too, so their words are not even sent. Kept by address, it outlasts a reconnection. */
 SAY.hush = (link, p, room, m, now) => {
-  const q = isInt(m.p, 0, NET.MAX_PLAYERS - 1) ? room.players[m.p] : null;
+  const q = isInt(m.p, 0, room.players.length - 1) ? room.players[m.p] : null;
   if (!q || q === p) return undefined;
+  if (room.grid && !room.grid.mutual(p,q)) return;
   if (!p.helpB.take(0.25, now)) return undefined;
   if (m.on) p.shush.add(q.slot); else p.shush.delete(q.slot);
   if (q.ip !== p.ip) link.hub.mutes.set(p.ip, q.ip, !!m.on, now);
@@ -899,7 +945,7 @@ SAY.hush = (link, p, room, m, now) => {
 SAY.ears = (link, p, room, m, now) => { if (!m.on) p.ears = false;
   else if (canChat(link) && p.helpB.take(0.25, now)) {
     p.ears = true;
-    p.globalChat = publicWorld(room) && m.global === true;
+    p.globalChat = false;
     p.directChat = m.direct === true;
   } };
 /** A ready-made phrase: everybody in the room may read these, the client puts the words to the id. */
@@ -909,8 +955,8 @@ SAY.say = (link, p, room, m, now) => {
   if (!canBroadcast(link, room)) return link.send({ t: 'no', code: 'phrase', m: signInForChat });
   if (!PHRASES.includes(m.id)) return bad(link, 'phrase');
   if (!p.emoteB.take(1, now)) return;
-  if (publicWorld(room) && p.globalChat) return broadcastGlobal(link, p, room, { t: 'say', id: m.id }, now);
-  for (const q of room.present()) {
+  const audience=room.grid ? [p,...p.visible.values()].filter(q=>q===p||room.grid.mutual(p,q)) : publicWorld(room) ? [p,...nearby(room,p,flat)] : room.present();
+  for (const q of audience) {
     if (q.ears && canChat(q.link) && !q.shush.has(p.slot) && (q.ip === p.ip || !link.hub.mutes.has(q.ip,p.ip,now)))
       room.tell(q,{t:'say',p:p.slot,id:m.id});
   }
@@ -918,7 +964,8 @@ SAY.say = (link, p, room, m, now) => {
 };
 /** Somebody in a shared world asks for a player to go. Enough different people asking bars that address from the world for a while. */
 SAY.report = (link, p, room, m, now) => {
-  const q = isInt(m.p, 0, NET.MAX_PLAYERS - 1) ? room.players[m.p] : null;
+  const q = isInt(m.p, 0, room.players.length - 1) ? room.players[m.p] : null;
+  if (room.grid && !room.grid.mutual(p,q)) return;
   if (!q || q === p) return bad(link, 'report');
   if (!p.helpB.take(1, now)) return undefined;
   q.reports.add(p.slot); link.hub.count('report');
@@ -960,7 +1007,7 @@ addWood(SAY);                                       // felling trees for wood: s
 addVisits(SAY);                                     // guests at home: server/visits.mjs
 addBuild(SAY);                                      // shared building in the start area: server/build.mjs
 SAY.revive = (link, p, room, m, now) => {
-  const q = isInt(m.p, 0, NET.MAX_PLAYERS - 1) ? room.players[m.p] : null;
+  const q = isInt(m.p, 0, room.players.length - 1) ? room.players[m.p] : null;
   if (!q || q === p) return bad(link, 'revive');
   if (p.dead || !q.here || !q.dead || flat(p.x, p.z, q.x, q.z) > 6 || Math.abs(p.y - q.y) > 6 || !p.liftAt || now - p.liftAt < LIFT_TIME * 750 || !p.helpB.take(1, now)) return undefined;      // on their knees long enough, less what the line loses
   p.liftAt = now; room.cast({ t: 'revive', p: q.slot, by: p.slot });
@@ -970,7 +1017,7 @@ SAY.mark = (link, p, room, m, now) => {
   if (room.globe) {
     if (!isNum(m.lat,-85,85) || !isNum(m.lon,-180,180) || !inSight(p.geo,m,310) || !p.helpB.take(1,now)) return;
     const mark = { t:'mark', p:p.slot, lat:m.lat, lon:m.lon, y:isNum(m.y,0,500)?m.y:0 };
-    for (const q of room.present()) if (inSight(q.geo,m,480) && !q.shush.has(p.slot) &&
+    for (const q of room.present()) if ((!room.grid || room.grid.mutual(p,q)) && inSight(q.geo,m,480) && !q.shush.has(p.slot) &&
         (p.ip===q.ip || !link.hub.mutes.has(q.ip,p.ip,now))) room.tell(q,mark);
     return;
   }
@@ -1184,7 +1231,7 @@ SAY.tp = (link, p, room, m, now) => {
   if (m.why === 'lamp') ok = WAYPOINTS.some((w) => flat(w.x, w.z, m.x, m.z) < 9);
   else if (m.why === 'home') ok = flat(WORLD.spawn.x, WORLD.spawn.z, m.x, m.z) < 9;
   else if (m.why === 'safe') { const d = Math.min(...p.safes.map((s) => flat(s.x, s.z, m.x, m.z))); ok = d < SAFE_REACH; if (ok) { p.run.fill(now); p.run.v = Math.max(0, p.run.v - d); } }   // back to where it stood, from any distance
-  else if (m.why === 'friend') { const q = isInt(m.p, 0, NET.MAX_PLAYERS - 1) ? room.players[m.p] : null; ok = !!q && q !== p && q.here && flat(q.x, q.z, m.x, m.z) < 9; }
+  else if (m.why === 'friend') { const q = isInt(m.p, 0, room.players.length - 1) ? room.players[m.p] : null; ok = !!q && q !== p && q.here && flat(q.x, q.z, m.x, m.z) < 9; }
   else if (m.why === 'free') ok = true;
   else return bad(link, 'tp why');
   if (!ok || !p.tpB.take(1, now)) {
@@ -1239,7 +1286,8 @@ function onState(link, p, room, u8, now) {
         prev.yaw === s.yaw && prev.speed === s.speed && prev.state === s.state &&
         prev.hero === s.hero && prev.hp === s.hp && prev.flags === s.flags) return;
     if (!inSight(prev, s, .1)) room.busyAt = now;
-    p.geo = s;
+    if (room.grid) room.grid.move(p,s,now);
+    else p.geo = s;
     return;
   }
   const afloat = seaStep(room, p, s, now);                 // skiffs, ice, and nobody walks on water: src/sea/referee.js
@@ -1267,7 +1315,7 @@ function onState(link, p, room, u8, now) {
     if ((!lurks && (r.state === ES.hidden || r.state === ES.emerge)) || (e.def.boss && r.state === ES.return)) { foul(p, room, now, 'state'); r.state = ES.combat; }
     if (flags & EF.HIDDEN && !maySink(e, r.state, r.x, r.z, now)) { flags &= ~EF.HIDDEN; if (!lurks && !dives(e.def)) foul(p, room, now, 'hidden'); }
     if (!(flags & EF.HIDDEN)) e.sinkT = 0;
-    const target = r.target < NET.MAX_PLAYERS && room.players[r.target] ? r.target : NO_TARGET;
+    const target = r.target < room.players.length && room.players[r.target] ? r.target : NO_TARGET;
     if (e.x !== r.x || e.y !== r.y || e.z !== r.z || e.yaw !== r.yaw || was !== r.state || e.flags !== flags || e.target !== target) e.ver++;
     if (flags & EF.HIDDEN && !(e.flags & EF.HIDDEN)) e.hiddenT = now;
     if (r.state === ES.return && was !== ES.return) e.mends = false;       // decided in tick()
@@ -1306,7 +1354,15 @@ class Link {
   raw(data) { this.peer.send(data); }
   no(code, m) { this.send({ t: 'no', code, m }); if (!this.player && ++this.refused >= 10) this.peer.close(4000, 'Too many tries'); }
   slow() { const n = this.peer.backlog; if (n > 1 << 20) this.peer.terminate(); return n > 65536; }
-  sit(p, room) { this.player = p; this.room = room; p.link = this; p.ip = this.ip; p.satNow = this.hub.now(); }
+  sit(p, room) {
+    if (room.grid) {
+      room.grid.remove(p);
+      p.visible=new Map();
+      p.geo=null;
+    }
+    p.hub=this.hub;
+    this.hub.handles.set(foldName(p.name),p);
+    this.player = p; this.room = room; p.link = this; p.ip = this.ip; p.satNow = this.hub.now(); }
   /** More than the rate allows. Positions that piled up behind a bad line are no offence; a flood that goes on ends the connection, not the seat. */
   excess(n) { this.hub.count('flood'); if (this.hub.now() > this.hub.graceT && !this.flood.take(n, this.hub.now())) this.peer.close(1008, 'Too many messages'); }
   /** Count something no honest client does. Enough of it in a short time ends the connection and the seat. */
@@ -1363,7 +1419,10 @@ export class Hub {
     this.opts = { maxRooms: 64, maxLinks: 96, maxPerIp: 16, roomsPerIp: 3, idleMs: 1800000, sandbox: false, log: null, beasts: {}, joinRate: null, voteAfterMs: 30000, ...opts };
     // maxPerNet: connections from one wider network (an IPv6 /48) · privateRooms: rooms with a code at once, so that the rest stay for shared worlds
     this.opts.maxPerNet ??= this.opts.maxPerIp * 2; this.opts.privateRooms ??= Math.max(1, this.opts.maxRooms - Math.ceil(this.opts.maxRooms / 4));
+    this.earthSeats = this.opts.earthSeats ?? NET.MAX_PLAYERS;
+    if (!isInt(this.earthSeats,1,240)) throw new RangeError('Earth seats must fit the wire slot');
     this.beasts = this.opts.beasts;
+    this.handles = new Map();
     this.tempNames = temporaryNames();
     this.rooms = new Map(); this.channels = new Map(); this.links = new Set(); this.ips = new Map(); this.mutes = new Mutes(); this.troubles = new Map(); this.faults = 0; this.graceT = 0;
     this.last = this.now(); this.slowest = 0; this.sweepT = 0;
@@ -1375,7 +1434,7 @@ export class Hub {
   channelCounts(res,globe){
     const now=Date.now(),key=globe?'earthCounts':'dreamCounts';
     if(!this[key]||this[key].until<=now){
-      const capacity=globe?NET.MAX_PLAYERS:NET.ROOM_SEATS;
+      const capacity=globe?this.earthSeats:NET.ROOM_SEATS;
       const seats=Array.from({length:PUBLIC_CHANNELS},(_,i)=>{
         const room=this.channels.get(channelKey(i+1,globe));
         if(!room)return this.rooms.size>=this.opts.maxRooms?-1:0;
@@ -1387,26 +1446,23 @@ export class Hub {
     res.end(this[key].body);
   }
   now() { return performance.now(); }
-  occupied(except) {
-    const names = new Set();
-    for (const room of this.rooms.values()) for (const p of room.seated()) {
-      if (p !== except && p.here) names.add(foldName(p.name));
-    }
-    return names;
+  releaseName(p) {
+    const key=foldName(p.name);
+    if (this.handles.get(key)===p) this.handles.delete(key);
   }
   publicName(link, raw, except) {
     const profile = link.account && this.opts.profileOf?.(link.account);
     const main = profile?.main || safeName(cleanText(raw, NET.NAME_MAX)) || 'Warden';
-    const taken = this.occupied(except);
+    const taken = key => this.handles.has(key) && this.handles.get(key)!==except;
     // Standalone rooms may have a transport identity for chat without
     // a saved World profile. Only a profile provider can issue reserved
     // handles. Hosted rooms always supply one and fail closed on bad data.
     if (link.account && this.opts.profileOf) {
       if (!profile?.tag || /^trav$/i.test(profile.tag)) return null;
       const name = main + '#' + profile.tag;
-      return taken.has(foldName(name)) ? null : name;
+      return taken(foldName(name)) ? null : name;
     }
-    const active = new Set([...taken].filter(n => n.endsWith('#trav')).map(n => n.slice(0,-5)));
+    const active = {has:key=>taken(key+'#trav')};
     const device = profile ? null : link.device;
     const guest = this.opts.guestName?.(device,main,active) ?? this.tempNames(device,main,active);
     return guest + '#TRAV';
@@ -1432,7 +1488,7 @@ export class Hub {
     if (net) for (const r of this.rooms.values()) if (netKey(r.opener) === net) near++;
     return this.roomsOf(ip) >= this.opts.roomsPerIp || near >= this.opts.roomsPerIp * 2;
   }
-  privateRooms() { let n = 0; for (const r of this.rooms.values()) if (!r.world) n++; return n; }
+  privateRooms() { let n = 0; for (const r of this.rooms.values()) if (!r.world || r.privateParty) n++; return n; }
   /** Room for one more connection from this address? Counted per address, per wider network, and with joinRate per second as well.
    *  When every place is taken, a connection that has sat in no room for a moment makes way: it holds a place and plays nowhere. */
   admits(ip) {
@@ -1503,6 +1559,6 @@ export class Hub {
     clearInterval(this.timer);
     for (const room of this.rooms.values()) buildKeep(room, this, true);
     for (const l of [...this.links]) l.peer.close(1001, 'Server is closing');
-    this.rooms.clear(); this.channels.clear();
+    this.rooms.clear(); this.channels.clear(); this.handles.clear();
   }
 }

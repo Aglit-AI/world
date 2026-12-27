@@ -3,7 +3,7 @@
 // One seat in one room: the socket, the greeting, reconnecting to the same seat, the room clock. No game code in here.
 // =============================================================================
 import { guestProof } from './guest.js';
-import { PROTOCOL, NET, decodeSnapshot } from './protocol.js';
+import { PROTOCOL, NET, PF, decodeSnapshot } from './protocol.js';
 import { createPace } from './play.js';
 import { exception } from '../session.js';
 
@@ -13,7 +13,7 @@ const FULL = 2048;                          // bytes still waiting to leave: pos
 // Mirror server/rooms.mjs. Once seated, Dream Land systems still run locally
 // but their packets would consume the socket's frame budget before being ignored.
 const globeMessages = new Set(['leave','ping','prof','chat','ears','hush','globalMute','emote','report','ride','wpet','shape','mark','party']);
-const GLOBE_REFRESH = 750;
+const GLOBE_REFRESH = 15000;
 function sameState(a, b) {
   // encodeState puts the sequence in bytes 1 and 2. Compare every other field.
   if (!a || a.length !== b.length || a[0] !== b[0]) return false;
@@ -31,6 +31,7 @@ export function createLink(on) {
   let ws = null, hello = null, lostAt = 0, tries = 0, retryT = 0, pingT = 0, seat = null;
   let deadline = 0, fallback = 0, probe = 0, received = 0;
   let lastState = null, stateAt = 0;
+  const earthRows = new Map();
   let offset = 0, haveOffset = false, exact = false, rtt = 0, trips = [], heardAt = 0, beatAt = 0, beats = 0, paid = 0;
   const pace = createPace();
   const link = {
@@ -62,9 +63,17 @@ export function createLink(on) {
       if (link.status !== 'on' || !ws || ws.readyState !== 1 || ws.bufferedAmount >= FULL) return false;
       if (seat?.globe) {
         // The server retains the last position for nearby arrivals. Refresh it
-        // while idle, and send every movement, pose or visibility change at once.
+        // while idle. Transmit pose changes immediately, coalesce walking packets.
         const now = performance.now(), next = new Uint8Array(buf);
         if (now - stateAt < GLOBE_REFRESH && sameState(lastState, next)) return true;
+        if (lastState && lastState[15]===next[15] && lastState[13]===next[13] &&
+            lastState[12]===next[12] && lastState[11]===next[11] && lastState[14]===next[14]) {
+          const a=new DataView(lastState.buffer), b=new DataView(next.buffer);
+          const moved=Math.max(Math.abs(a.getInt32(3,true)-b.getInt32(3,true)),
+            Math.abs(a.getInt32(7,true)-b.getInt32(7,true)));
+          const interval=next[15]&PF.COMBAT ? 0 : !earthRows.size ? 500 : next[12]>60 ? 95 : 190;
+          if (now-stateAt<interval && moved<1500) return true;
+        }
         lastState = next; stateAt = now;
       }
       ws.send(buf);
@@ -106,7 +115,7 @@ export function createLink(on) {
     const greet = proof => {
       if (sent || ws !== w || w.readyState !== 1) return;
       sent = true; clearTimeout(fallback);
-      w.send(JSON.stringify({ v:PROTOCOL, ...hello, proof, ...(hello.t === 'back' ? { r: paid } : {}) }));
+      w.send(JSON.stringify({ v:PROTOCOL, ...hello, earthDelta:1, proof, ...(hello.t === 'back' ? { r: paid } : {}) }));
     };
     w.onopen = () => {
       if (ws !== w) return;
@@ -119,13 +128,24 @@ export function createLink(on) {
     w.onmessage = (e) => {
       if (ws !== w) return;
       received++; heardAt = performance.now();
-      if (typeof e.data !== 'string') { const s = decodeSnapshot(e.data); if (s) { clock(s.time, 0); pace.note(link.now() - s.time, heardAt); on.snapshot(s); } return; }
+      if (typeof e.data !== 'string') {
+        const s=decodeSnapshot(e.data);
+        if (!s) return;
+        if (s.globe) {
+          if (!s.delta) earthRows.clear();
+          for (const row of s.players) earthRows.set(row.slot,row);
+          // placeVisitor converts to local coordinates in place.
+          s.players=Array.from(earthRows.values(),row=>({...row}));
+        }
+        clock(s.time,0); pace.note(link.now()-s.time,heardAt); on.snapshot(s);
+        return;
+      }
       let m; try { m = JSON.parse(e.data); } catch { return; }
       if (m.t === 'challenge') { if (!sent) guestProof(m.nonce).then(greet, () => greet()); return; }
       if (m.t === 'welcome') {
         if (link.status === 'on') return;
         clearTimeout(deadline);
-        lastState = null;
+        lastState = null; earthRows.clear();
         if (hello.t !== 'back') paid = 0;
         seat = { room: m.room, seat: m.seat, globe: !!m.globe, channel: m.channel }; writeSeat({ ...seat, paid });
         hello = { t: 'back', room: m.room, seat: m.seat, globe: !!m.globe };
