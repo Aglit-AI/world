@@ -197,25 +197,49 @@ export function gianniniArt(b,{i,ring,sign,ground,box,tri,quad,signs,store,offse
     // Broad scalloped treads from the doors to a brick landing. The two
     // lateral flights meet the path at the existing survey grade.
     const deck=low,landing=deck-1.51,half=4.6;
-    slab(0,deck-1.49,.73,6.56,2.98,1.52,sand,'foot');
+    // Keep the scalloped render mesh. Support each flight continuously
+    // from its landing down to the terrain at the player's lateral position.
+    if(store){
+      const flight=(a,d,w,t,top,gradeAt)=>{
+        const [x,,z]=point(a,0,d);
+        store.add(solid(x+offset.x,z+offset.z,w/2,t/2,yaw,-Infinity,top+offset.y,'wall',{
+          noGrip:true,
+          sampleTop(px,pz){
+            const dx=px-offset.x-cx,dz=pz-offset.z-cz;
+            return offset.y+gradeAt(dx*nz-dz*nx,dx*nx+dz*nz);
+          }
+        }));
+      };
+      flight(0,2.32,6.56,4.64,deck,(_,d)=>deck-1.51*Math.max(0,Math.min(1,(d-1.49)/3.15)));
+      // Split the landing along the lower flight edges so each descent
+      // starts on a flat section of the same continuous solid.
+      const outer=half+2.8,inner=1.61;
+      for(const s of sides)flight(s*(outer+inner)/2,5.92,outer-inner,2.56,landing,(a,d)=>{
+        const run=Math.abs(a)-half;
+        return run<=0?landing:landing+(grade(s*outer,d)-landing)*run/2.8;
+      });
+      flight(0,7.52,2*inner,5.76,landing,(a,d)=>
+        d<=7.2?landing:landing+(grade(a,10.4)-landing)*(d-7.2)/3.2);
+    }
+    slab(0,deck-1.49,.73,6.56,2.98,1.52,sand);
     slab(0,deck-.05,.73,6.57,.1,1.53,marble);
     for(let j=0;j<10;j++){
       const d=1.49+j*.325,y=deck-(j+1)*.151;
       for(let k=-3;k<=3;k++){
         const a=k*1.08,depth=d+.1625+.28*(1-k*k/9);
         // The inner tread extends under the previous one to close the curve.
-        slab(a,y-.89,depth-.17,1.08,1.78,.67,sand,'foot');
+        slab(a,y-.89,depth-.17,1.08,1.78,.67,sand);
         slab(a,y-.046,depth,1.08,.093,.333,marble);
       }
     }
-    slab(0,landing-.75,5.92,2*half,1.5,2.56,'#9f5840','foot');
+    slab(0,landing-.75,5.92,2*half,1.5,2.56,'#9f5840');
     for(let j=-2;j<=2;j++)slab(j*2,landing+.006,5.92,.095,.02,2.54,marble);
     for(const d of [5.16,6.99])slab(0,landing+.012,d,2*half,.022,.11,marble);
     for(const s of sides){
       const rise=(landing-grade(s*(half+2.8),6)-.05)/7;
       for(let k=0;k<7;k++){
         const a=s*(half+.2+k*.4),y=landing-rise*(k+1);
-        slab(a,y-.85,5.92,.4,1.7,2.53,sand,'foot');
+        slab(a,y-.85,5.92,.4,1.7,2.53,sand);
         slab(a,y-.054,5.92,.41,.108,2.57,marble);
       }
       for(let j=0;j<3;j++)shrub(s*(5.45+j*1.86),2.4,.93,1.12-.13*j);
@@ -225,7 +249,7 @@ export function gianniniArt(b,{i,ring,sign,ground,box,tri,quad,signs,store,offse
     const rise=(landing-grade(0,10.43)-.04)/8;
     for(let j=0;j<8;j++){
       const d=7.2+(j+.5)*.4,y=landing-rise*(j+1);
-      slab(0,y-.72,d,3.22,1.44,.4,sand,'foot');
+      slab(0,y-.72,d,3.22,1.44,.4,sand);
       slab(0,y-.046,d,3.26,.092,.42,marble);
     }
     for(const s of sides){
