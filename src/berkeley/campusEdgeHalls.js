@@ -138,7 +138,14 @@ function elevation(b,k,ground){
    const a=(j+.5)*pitch;
    band(a-pitch*.45,B+8,.13,.45,16,.44,0xa77e59);
    bay(a,B+10,pitch*.69,4.9,steel,true);
-   if(court)bay(a,B+.17,pitch*.74,7.55,bronze,true);
+   if(court){
+    // Haas east entry, survey edge 16. Keep the transom above the
+    // grade-relative door head and retain the adjacent bays' top line.
+    const overDoor=front&&Math.abs(a-mid)<pitch*.37+1.825;
+    const sill=overDoor?Math.max(B+.17,floor+3.68):B+.17;
+    const height=B+7.72-sill;
+    if(height>.22)bay(a,sill,pitch*.74,height,bronze,true);
+   }
   }
   if(court){strip(B+8,.37,.84,pale);strip(B+8.52,.49,.56,0x203952)}
   if(front)door(3.65,3.6,bronze);
