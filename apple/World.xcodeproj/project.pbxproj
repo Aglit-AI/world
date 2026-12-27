@@ -241,6 +241,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				AGLITICA_GAME_URL = "https://world.aglit.ai/";
+				CODE_SIGN_ENTITLEMENTS = ../mobile/ios/Aglitica/World.entitlements;
 				INFOPLIST_FILE = ../mobile/ios/Aglitica/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				SDKROOT = iphoneos;
@@ -289,6 +290,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				AGLITICA_GAME_URL = "https://world.aglit.ai/";
+				CODE_SIGN_ENTITLEMENTS = ../mobile/ios/Aglitica/World.entitlements;
 				INFOPLIST_FILE = ../mobile/ios/Aglitica/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				SDKROOT = iphoneos;

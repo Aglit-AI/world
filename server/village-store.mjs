@@ -4,7 +4,16 @@
 //   village_people  who founded, chose, gave or was given something: a random tag and the name they played under
 // A village names people only by tag. The tag belongs to the guest, so when a journey is forgotten its tag and name go with it, and what
 // is left in the village points to nobody. Tags and guest numbers are never sent to a browser. Every query is a prepared statement.
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
+
+// Private-channel permissions have a scoped identity. Retire that identity
+// without removing shared builds or giving ownership to the next visitor.
+export const channelIdentity = (scope, key) => createHash('sha256').update(scope + ':' + key).digest('hex');
+export function retireEditor(scope, rules, player) {
+  if (rules?.owner !== channelIdentity(scope, 'account:' + player)) return false;
+  rules.owner = 'retired';
+  return true;
+}
 
 export function villageTables(db, tx, full) {
   db.exec(`
@@ -21,6 +30,8 @@ export function villageTables(db, tx, full) {
     scoped: 'SELECT id, seen, body FROM villages WHERE scope = ? ORDER BY id',
     add: 'INSERT INTO villages (seen, body, scope) VALUES (?, ?, ?)',
     land: 'SELECT body FROM channel_land WHERE scope = ?',
+    permissionRows: "SELECT scope, body FROM channel_land WHERE scope GLOB 'edits:*'",
+    retire: 'UPDATE channel_land SET body=? WHERE scope=?',
     saveLand: 'INSERT INTO channel_land (scope, body) VALUES (?, ?) ON CONFLICT(scope) DO UPDATE SET body=excluded.body',
     put: 'UPDATE villages SET seen = ?, body = ? WHERE id = ?',
     drop: 'DELETE FROM villages WHERE id = ?',
@@ -33,6 +44,15 @@ export function villageTables(db, tx, full) {
     full,
     all: scope => scope === undefined ? q.all.all() : q.scoped.all(scope),
     land: scope => q.land.get(scope)?.body,
+    // Called in the account deletion transaction. Only the small permission
+    // records carry the account reference, never the shared land itself.
+    retireOwner(player) {
+      for (const row of q.permissionRows.all()) {
+        const rules = JSON.parse(row.body);
+        if (retireEditor(row.scope.slice('edits:'.length), rules, player))
+          q.retire.run(JSON.stringify(rules), row.scope);
+      }
+    },
     saveLand(scope, body) {
       if (full(true)) return false;
       q.saveLand.run(scope, body);

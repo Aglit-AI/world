@@ -1,6 +1,7 @@
 // This document never imports the game or touches browser storage.
 async function launch(){
-  if(window!==window.top||location.origin!=='http://localhost:8801'||
+  const hosted=location.origin==='https://world.dev.aglit.ai';
+  if(window!==window.top||(!hosted&&location.origin!=='http://localhost:8801')||
      !('credentialless' in HTMLIFrameElement.prototype))return;
   const read=async path=>{
     const r=await fetch(path,{credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer'});
@@ -9,7 +10,12 @@ async function launch(){
   };
   const [health,auth]=await Promise.all([read('/health'),read('/auth/status')]);
   if(!health.ok||!(/^[a-f0-9]{10}$/).test(health.version?.id)||
-     auth.preview!==true||auth.available!==false||auth.signedIn!==false)return;
+     auth.signedIn!==false)return;
+  // The normal guest Play button also works on the team's Dev origin.
+  // Never open a release, a host providing live inference or an account.
+  if(hosted){
+    if(health.voice?.live!==false||auth.available!==true)return;
+  }else if(auth.preview!==true||auth.available!==false)return;
   const frame=document.createElement('iframe');
   frame.credentialless=true;
   if(frame.credentialless!==true)return;
@@ -17,7 +23,8 @@ async function launch(){
   frame.title='World · artwork and interaction QA · published fits only';
   // New tabs do not inherit credentialless storage. Keep external navigation
   // (including Google Street View) out of the user's regular browser profile.
-  frame.sandbox='allow-scripts allow-same-origin allow-pointer-lock';
+  // Hosted guest Play requires a native form submission for the age and privacy choices.
+  frame.sandbox='allow-scripts allow-same-origin allow-pointer-lock'+(hosted?' allow-forms':'');
   frame.allow='fullscreen; gamepad';
   frame.style.cssText='position:fixed;inset:0;border:0;width:100%;height:100%';
   // Build a fresh URL. Never inherit invitations, identity or arbitrary flags.
@@ -37,7 +44,7 @@ async function launch(){
   // Only a language tag is forwarded. The game checks it against its own catalog.
   const lang=query.get('lang');
   if(lang && /^[a-z]{2,3}(?:-[a-z0-9]{2,8}){0,2}$/i.test(lang))target.searchParams.set('lang',lang);
-  if(location.hash==='#dev')target.hash='dev';
+  if(!hosted&&location.hash==='#dev')target.hash='dev';
   frame.referrerPolicy='no-referrer';
   frame.src=target.href;
   document.body.replaceChildren(frame);

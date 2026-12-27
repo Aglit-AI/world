@@ -3,6 +3,7 @@
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { clientAssets } from './client-assets.mjs';
+import { appLinks } from './app-links.mjs';
 import { policy, avatarPolicy, metricsPolicy } from '../server/csp.mjs';
 import { hintStartup } from '../server/static.mjs';
 
@@ -50,8 +51,12 @@ const csp = policy(root, frames, false, true);
 if (csp.length > 1950) throw Error('Review the CSP before exporting the CDN header');
 const worker = modules.get('src/offline.js').body;
 count += 3 + pages.length; bytes += page.body.length + worker.length + Buffer.byteLength(frameHtml);
+count += appLinks.size;
+for (const body of appLinks.values()) bytes += Buffer.byteLength(body);
 if (count > 20000) throw Error('Client export would exceed the free static file limit');
 await mkdir(out);
+await mkdir(path.join(out, '.well-known'));
+for (const [name, body] of appLinks) await writeFile(path.join(out, name), body);
 await writeFile(path.join(out, 'index.html'), page.body);
 await mkdir(path.join(out, 'src/analytics'), { recursive: true });
 await writeFile(path.join(out, framePage), frameHtml);
@@ -79,6 +84,11 @@ await writeFile(path.join(out, '_headers'), [
   '  X-Content-Type-Options: nosniff',
   '  Cross-Origin-Resource-Policy: same-origin',
   '  Referrer-Policy: same-origin',
+  ...[...appLinks.keys()].flatMap(name => [
+    '/' + name,
+    '  Content-Type: application/json',
+    '  Cache-Control: public, max-age=300'
+  ]),
   // Static hosts may canonicalize .html requests to an extensionless URL.
   ...['/src/analytics/visits', '/src/analytics/visits.html'].flatMap(route => [
     route,

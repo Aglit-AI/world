@@ -16,6 +16,7 @@ targets:
       - Aglitica
     settings:
       base:
+        CODE_SIGN_ENTITLEMENTS: Aglitica/World.entitlements
         INFOPLIST_FILE: Aglitica/Info.plist
         GENERATE_INFOPLIST_FILE: NO
         PRODUCT_BUNDLE_IDENTIFIER: ai.aglit.aglitica

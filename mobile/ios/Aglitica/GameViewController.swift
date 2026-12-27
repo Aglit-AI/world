@@ -5,12 +5,17 @@ import WebKit
 final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDelegate {
     private let game: URL = {
         let address = Bundle.main.object(forInfoDictionaryKey: "AgliticaGameURL") as? String ?? ""
-        if let url = URL(string: address), url.scheme == "https", url.host != nil,
-           url.user == nil, url.password == nil { return url }
+        if var origin = URLComponents(string: address), origin.scheme == "https", origin.host != nil,
+           origin.user == nil, origin.password == nil, origin.query == nil, origin.fragment == nil,
+           ["", "/"].contains(origin.percentEncodedPath) {
+            origin.path = "/"
+            if let url = origin.url { return url }
+        }
         return URL(string: "https://world.aglit.ai/")!
     }()
     private let offline = OfflineView()
     private var retriedRenderer = false
+    private var retryURL: URL?
     private var web: WKWebView { view as! WKWebView }
 
     override var prefersStatusBarHidden: Bool { true }
@@ -43,7 +48,58 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
     @objc private func retry() {
         retriedRenderer = false
         offline.isHidden = true
-        web.load(URLRequest(url: game))
+        web.load(URLRequest(url: retryURL ?? game))
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        retryURL = nil
+    }
+
+    /// A cold scene can supply the link before loadView. A running game owns its save and travel.
+    func openLink(_ link: URL) {
+        guard let target = gameLink(link), target != game else { return }
+        guard isViewLoaded, offline.isHidden, let current = web.url, isGame(current) else {
+            retryURL = target
+            if isViewLoaded { retry() }
+            return
+        }
+        // Older clients read invitations only at startup, including fragment-only links.
+        // WebKit passes the URL as data, never as part of the JavaScript source.
+        web.callAsyncJavaScript("""
+            if (typeof window.__agliticaOpenLink === 'function') return window.__agliticaOpenLink(url) === true;
+            history.replaceState(history.state, '', url);
+            location.reload();
+            """, arguments: ["url": target.absoluteString], in: nil, in: .page, completionHandler: nil)
+    }
+
+    /// Only the game root is linkable. The site interprets all gameplay parameters.
+    private func gameLink(_ url: URL) -> URL? {
+        guard let link = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              let host = link.percentEncodedHost?.lowercased(), link.user == nil, link.password == nil,
+              ["", "/"].contains(link.percentEncodedPath),
+              var target = URLComponents(url: game, resolvingAgainstBaseURL: false) else { return nil }
+        var query = link.percentEncodedQuery
+        if link.scheme?.lowercased() == "aglitworld" {
+            guard link.port == nil, host.range(of: "^[a-z][a-z0-9_-]{0,62}$", options: .regularExpression) != nil,
+                  !["auth", "login", "logout", "callback", "legal"].contains(host) else { return nil }
+            if host != "open" {
+                guard link.queryItems?.contains(where: { $0.name == "go" }) != true else { return nil }
+                query = "go=" + host + (query.flatMap { $0.isEmpty ? nil : "&" + $0 } ?? "")
+            }
+        } else {
+            guard link.scheme?.lowercased() == "https", host == "world.aglit.ai",
+                  (link.port ?? 443) == 443 else { return nil }
+        }
+        let browserOnly = ["login", "reauth", "redirectto", "access_token", "id_token", "refresh_token"]
+        for fields in [query, link.percentEncodedFragment].compactMap({ $0 }) {
+            for field in fields.split(separator: "&") {
+                let key = String(field.prefix { $0 != "=" }).removingPercentEncoding?.lowercased() ?? ""
+                if browserOnly.contains(key) { return nil }
+            }
+        }
+        target.percentEncodedQuery = query
+        target.percentEncodedFragment = link.percentEncodedFragment
+        return target.url
     }
 
     private func isGame(_ url: URL) -> Bool {
@@ -64,6 +120,7 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
         guard action.sourceFrame.isMainFrame else { return }
         if url.scheme == "https", url.host == "console.aglit.ai",
            URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.contains(URLQueryItem(name: "login", value: "1")) == true {
+            // Opening our own universal link through UIApplication stays outside this app.
             // The browser must start its own login with its own cookies.
             let prompt = UIAlertController(title: "Play in your browser?",
                 message: "Choose Sign in there to use your account. This app keeps its own local save.", preferredStyle: .alert)
@@ -109,7 +166,7 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         guard !retriedRenderer else { return showRetry() }
         retriedRenderer = true
-        if webView.url == nil { webView.load(URLRequest(url: game)) }
+        if webView.url == nil { webView.load(URLRequest(url: retryURL ?? game)) }
         else { webView.reload() }
     }
 

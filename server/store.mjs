@@ -106,6 +106,9 @@ export function open(dir, opts = {}) {
     CREATE INDEX IF NOT EXISTS guest_expiry ON guest_names(expires);
     CREATE TABLE IF NOT EXISTS player_names (player TEXT PRIMARY KEY, main TEXT NOT NULL,
       folded TEXT NOT NULL, tag TEXT NOT NULL, UNIQUE(folded,tag)) STRICT;
+    CREATE TABLE IF NOT EXISTS journey_owners (
+      player TEXT PRIMARY KEY REFERENCES player_names(player) ON DELETE CASCADE, owner TEXT NOT NULL UNIQUE
+    ) STRICT;
     CREATE TABLE IF NOT EXISTS friendships (
       sender TEXT NOT NULL REFERENCES player_names(player) ON DELETE CASCADE,
       recipient TEXT NOT NULL REFERENCES player_names(player) ON DELETE CASCADE,
@@ -133,6 +136,11 @@ export function open(dir, opts = {}) {
     removeFriend: 'DELETE FROM friendships WHERE (sender=? AND recipient=?) OR (sender=? AND recipient=?)',
     friendCount: 'SELECT count(*) AS n FROM friendships WHERE sender=? OR recipient=?',
     profile: 'SELECT main,tag FROM player_names WHERE player = ?',
+    owner: 'SELECT owner FROM journey_owners WHERE player=?',
+    newOwner: 'INSERT INTO journey_owners(player,owner) VALUES (?,?)',
+    dropProfile: 'DELETE FROM player_names WHERE player=?',
+    dropJourney: 'DELETE FROM guests WHERE account=?',
+    dropSessions: 'DELETE FROM signins WHERE player=?',
     name: 'INSERT INTO player_names VALUES (?,?,?,?) ON CONFLICT(player) DO UPDATE SET main=excluded.main, folded=excluded.folded, tag=excluded.tag',
     taken: 'SELECT 1 FROM player_names WHERE folded=? LIMIT 1',
     other: 'SELECT 1 FROM player_names WHERE folded=? AND tag=? COLLATE NOCASE AND player<>? LIMIT 1',
@@ -174,6 +182,10 @@ export function open(dir, opts = {}) {
   }).map(([k, sql]) => [k, db.prepare(sql)]));
   const tx = (fn) => { db.exec('BEGIN IMMEDIATE'); try { const r = fn(); db.exec('COMMIT'); return r; } catch (err) { try { db.exec('ROLLBACK'); } catch { /* already rolled back */ } throw err; } };
 
+  // Keep the old owner on existing profiles. A newly registered World
+  // profile must never accept another lifetime's saves from an older tab.
+  const journeyOwner = player => q.owner.get(player)?.owner ?? sha('journey:' + player).toString('hex').slice(0, 24);
+
   // full: past the size of the whole database, villages and all, or the free disk. Then journeys stay in their browsers and nothing breaks.
   // For a new journey it is full a little sooner (fresh), and past the guest count too, so those that exist can go on being saved.
   let fullUntil = 0, measured = { at: 0, free: 0, guests: 0 }, told = false;
@@ -196,12 +208,13 @@ export function open(dir, opts = {}) {
   }
   sweep();
   const sweeper = setInterval(() => { try { sweep(); } catch { /* next time */ } }, 6 * 3600000); sweeper.unref();
+  const villages = villageTables(db, tx, fullNow);
   log('store: open');
 
   return {
     full: fullNow,
     limits: { bytes: maxBytes, guests: maxGuests },
-    villages: villageTables(db, tx, fullNow),                       // player villages: server/village.mjs
+    villages,
     /** The guest a raw cookie key belongs to, or null. Touches it once a day; refresh = time to send the cookie again. */
     guest(key) {
       if (!key) return null;
@@ -274,6 +287,23 @@ export function open(dir, opts = {}) {
       });
     },
     hasProfile(player) { return !!q.profile.get(player); },
+    readProfile: player => q.profile.get(player),
+    journeyOwner,
+    // Only the authenticated server can supply the player ID. Re-read the
+    // exact handle and journey owner inside the same write transaction.
+    deleteAccount(player, owner, name) {
+      return tx(() => {
+        const profile = q.profile.get(player);
+        if (!profile || owner !== journeyOwner(player) || name !== profile.main + '#' + profile.tag) return false;
+        // Foreign keys remove all save versions, recovery access, village
+        // attribution, friendships (including requests) and the journey owner.
+        villages.retireOwner(player);
+        q.dropSessions.run(player);
+        q.dropJourney.run(player);
+        if (q.dropProfile.run(player).changes !== 1) throw Error('World profile changed');
+        return true;
+      });
+    },
     profile(player, requested, customTag) {
       if (customTag !== undefined && (typeof customTag !== 'string' || !/^[a-zA-Z0-9_-]{1,12}$/.test(customTag) || /^trav$/i.test(customTag))) return null;
       return tx(() => {
@@ -288,6 +318,7 @@ export function open(dir, opts = {}) {
           main = freeBase(main, taken);
           const folded = foldName(main);
           q.name.run(player, main, folded, tag);
+          if (!old) q.newOwner.run(player, randomBytes(12).toString('hex'));
         }
         return { main, tag, journey: !!q.byAccount.get(player), created: !old };
       });
@@ -326,7 +357,7 @@ export function open(dir, opts = {}) {
     startAccount(player) {
       if (fullNow(true)) return false;
       return tx(() => {
-        if (q.byAccount.get(player) || q.guests.get().n >= maxGuests) return false;
+        if (!q.profile.get(player) || q.byAccount.get(player) || q.guests.get().n >= maxGuests) return false;
         const id = q.newGuest.run(today(), today()).lastInsertRowid;
         return q.account.run(player, id).changes === 1;
       });
@@ -336,7 +367,7 @@ export function open(dir, opts = {}) {
       if (typeof accountId !== 'string' || !accountId || accountId.length > 200) return false;
       try {
         return tx(() => {
-          if (q.account.run(accountId, id).changes !== 1) return false;
+          if (!q.profile.get(accountId) || q.account.run(accountId, id).changes !== 1) return false;
           q.clearGuest.run(id);
           return true;
         });
@@ -434,7 +465,7 @@ export function attach(target, opts) {
     // A tab may still be saving while another tab switches accounts.
     const owner = req.headers['x-journey-owner'];
     // A signed-in save must identify its owner even when an older tab omits the header.
-    if ((owner !== undefined || (player && req.method === 'PUT' && at === '/save')) && owner !== (player ? sha('journey:' + player).toString('hex').slice(0, 24) : 'guest')) {
+    if ((owner !== undefined || (player && req.method === 'PUT' && at === '/save')) && owner !== (player ? store.journeyOwner(player) : 'guest')) {
       req.resume(); return send(res, 409, { error: 'Journey changed. Open it again.' });
     }
     const key = keyOf(req), g = player ? store.account(player) : store.guest(key), refresh = g && g.refresh ? cookieOf(key) : undefined;
@@ -455,7 +486,8 @@ export function attach(target, opts) {
       req.resume(); return send(res, 409, { error: 'Choose the account journey first.' });
     }
     const b = await body(req);
-    if (player !== opts.accountOf?.(req) || (!player && g && store.guest(key)?.id !== g.id))
+    if (player !== opts.accountOf?.(req) || (player && (store.account(player)?.id !== g.id ||
+        (owner !== undefined && store.journeyOwner(player) !== owner))) || (!player && g && store.guest(key)?.id !== g.id))
       return send(res, 409, { error: 'Journey changed. Open it again.' });
     if (b.code) { res.setHeader('Connection', 'close'); return send(res, b.code, { error: b.code === 413 ? 'Too large.' : b.code === 415 ? 'Send JSON.' : 'Not a message.' + (b.why ? ' (' + b.why + ')' : '') }); }
 

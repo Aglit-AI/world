@@ -6,6 +6,8 @@ A failed first navigation shows Try again. A dropped multiplayer connection stay
 
 The shell requests no notification, location or microphone permission. It has no native account store, injected game objects or custom login scheme. See [account behavior](SIGN-IN.md) for the separate browser session.
 
+See [World links](LINKS.md) for destinations, camera angles, party invites and platform verification.
+
 ## Build
 
 - [iOS and iPadOS](IOS-FIRST-RUN.md) use Xcode and XcodeGen for development. The release project in `apple/` builds with Xcode alone.

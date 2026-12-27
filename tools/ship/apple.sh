@@ -69,7 +69,9 @@ if [[ $platform == ios && -n ${WORLD_IOS_KEYCHAIN:-} ]]; then
     die "Wrong iOS App Store profile."
   cp "$WORLD_IOS_PROFILE_FILE" "$app/embedded.mobileprovision"
   entitlements="$out/World.plist"
-  plutil -create xml1 "$entitlements"
+  /usr/libexec/PlistBuddy -c 'Print :Entitlements:com.apple.developer.associated-domains' "$profilePlist" >/dev/null 2>&1 ||
+    die "Enable Associated Domains for World and refresh the iOS App Store profile."
+  cp mobile/ios/Aglitica/World.entitlements "$entitlements"
   plutil -insert application-identifier -string "$appID" "$entitlements"
   plutil -insert beta-reports-active -bool YES "$entitlements"
   plutil -insert get-task-allow -bool NO "$entitlements"

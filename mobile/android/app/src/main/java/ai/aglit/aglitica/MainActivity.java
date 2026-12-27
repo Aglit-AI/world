@@ -2,6 +2,7 @@ package ai.aglit.aglitica;
 
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.ComponentName;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Color;
@@ -26,6 +27,10 @@ import android.widget.FrameLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import org.json.JSONObject;
+
+import java.util.Locale;
+
 /** One full-screen web view showing the hosted game, and nothing else. */
 public final class MainActivity extends Activity {
     private final Uri game = Uri.parse(BuildConfig.GAME_URL);
@@ -35,6 +40,8 @@ public final class MainActivity extends Activity {
     private Object backCallback;
     private boolean firstPageDrawn;
     private boolean retriedRenderer;
+    private String retryUrl = game.toString();
+    private int linkGeneration;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -49,15 +56,81 @@ public final class MainActivity extends Activity {
         findViewById(R.id.offline_retry).setOnClickListener(v -> {
             retriedRenderer = false;
             offline.setVisibility(View.GONE);
-            web.loadUrl(game.toString());
+            web.loadUrl(retryUrl);
         });
 
         setUpWebView();
         goFullScreen();
         listenForBack();
-        // Restore only this origin. Site storage survives app updates without copying cookies.
-        if (state == null || web.restoreState(state) == null || web.getUrl() == null
-                || !isGame(Uri.parse(web.getUrl()))) web.loadUrl(game.toString());
+        // Restore the current page, never replay an old invite from the task's launch intent.
+        if (state != null && web.restoreState(state) != null && web.getUrl() != null
+                && isGame(Uri.parse(web.getUrl()))) return;
+        String link = state == null ? gameLink(getIntent()) : null;
+        if (link != null) retryUrl = link;
+        web.loadUrl(retryUrl);
+    }
+
+    /** Only the game root is linkable. The site interprets all gameplay parameters. */
+    private String gameLink(Intent intent) {
+        if (intent == null || !Intent.ACTION_VIEW.equals(intent.getAction())
+                || (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return null;
+        Uri link = intent.getData();
+        if (link == null || !link.isHierarchical() || link.getEncodedAuthority() == null) return null;
+        String path = link.getEncodedPath();
+        if (!"".equals(path) && !"/".equals(path)) return null;
+        String host = link.getEncodedAuthority().toLowerCase(Locale.ROOT);
+        String query = link.getEncodedQuery();
+        String fragment = link.getEncodedFragment();
+        if ("aglitworld".equalsIgnoreCase(link.getScheme())) {
+            if (!host.matches("[a-z][a-z0-9_-]{0,62}") || host.matches("auth|login|logout|callback|legal")) return null;
+            if (!host.equals("open")) {
+                if (link.getQueryParameterNames().contains("go")) return null;
+                query = "go=" + host + (query == null || query.isEmpty() ? "" : "&" + query);
+            }
+        } else if (!"https".equalsIgnoreCase(link.getScheme())
+                || !(host.equals("world.aglit.ai") || host.equals("world.aglit.ai:443"))) return null;
+
+        // Never forward sign-in continuations, even from a direct intent targeting this activity.
+        if (browserOnly(query) || browserOnly(fragment)) return null;
+        return game.buildUpon().encodedQuery(query).encodedFragment(fragment).build().toString();
+    }
+
+    private static boolean browserOnly(String fields) {
+        if (fields == null) return false;
+        for (String item : fields.split("&")) {
+            String key = Uri.decode(item.split("=", 2)[0]).toLowerCase(Locale.ROOT);
+            if (key.matches("login|reauth|redirectto|access_token|id_token|refresh_token")) return true;
+        }
+        return false;
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        String url = gameLink(intent);
+        if (url == null || url.equals(game.toString())) return;
+        int generation = ++linkGeneration;
+        WebView page = web;
+        if (offline.getVisibility() == View.VISIBLE || page.getUrl() == null || !isGame(Uri.parse(page.getUrl()))) {
+            retryUrl = url;
+            retriedRenderer = false;
+            offline.setVisibility(View.GONE);
+            page.loadUrl(url);
+            return;
+        }
+        // Let the running game save and travel in place. Older clients read invitations
+        // only at startup, so a hash-only change also needs a full navigation there.
+        String script = "(function(url){"
+                + "if(typeof window.__agliticaOpenLink==='function')return window.__agliticaOpenLink(url)===true;"
+                + "history.replaceState(history.state,'',url);location.reload();return true;"
+                + "})(" + JSONObject.quote(url) + ")";
+        page.evaluateJavascript(script, result -> {
+            if (generation != linkGeneration || page != web || isDestroyed()) return;
+            if (result == null || "null".equals(result)) {
+                retryUrl = url;
+                page.loadUrl(url);
+            }
+        });
     }
 
     private void setUpWebView() {
@@ -210,8 +283,22 @@ public final class MainActivity extends Activity {
 
     private void openOutside(Uri uri, boolean signIn) {
         try {
-            startActivity(new Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE));
-            if (signIn) Toast.makeText(this, R.string.browser_sign_in, Toast.LENGTH_LONG).show();
+            Intent view = new Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE);
+            if (!signIn) {
+                startActivity(view);
+                return;
+            }
+            // A plain ACTION_VIEW would match this app's own verified World link.
+            view.setSelector(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_BROWSER));
+            try {
+                startActivity(view);
+            } catch (ActivityNotFoundException unavailable) {
+                view.setSelector(null);
+                Intent chooser = Intent.createChooser(view, null);
+                chooser.putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, new ComponentName[]{getComponentName()});
+                startActivity(chooser);
+            }
+            Toast.makeText(this, R.string.browser_sign_in, Toast.LENGTH_LONG).show();
         } catch (ActivityNotFoundException | SecurityException unavailable) {
             Toast.makeText(this, R.string.no_browser, Toast.LENGTH_SHORT).show();
         }
@@ -259,6 +346,7 @@ public final class MainActivity extends Activity {
 
         @Override
         public void onPageFinished(WebView view, String url) {
+            if (offline.getVisibility() != View.VISIBLE) retryUrl = game.toString();
             if (!firstPageDrawn) {
                 firstPageDrawn = true;
                 getWindow().setBackgroundDrawableResource(R.color.ink);
@@ -290,7 +378,7 @@ public final class MainActivity extends Activity {
             if (retriedRenderer) showOffline(R.string.renderer_stopped);
             else {
                 retriedRenderer = true;
-                web.loadUrl(game.toString());
+                web.loadUrl(retryUrl);
             }
             return true;
         }

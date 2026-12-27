@@ -165,7 +165,7 @@ export async function start(root, attach) {
   // joinRate: new connections per address, one every two seconds after the first twelve, so that reconnecting does not renew what one connection may do
   let accountOf, store;
   const { hub } = attach(server, { origin, version: String(cfg.version || ''), chatCheck: req => accountOf?.chatCheck(req), accountOf: req => accountOf?.(req),
-    profileOf: id => store.profile(id), guestName: (...args) => store?.guestName(...args),
+    profileOf: id => store.readProfile(id), guestName: (...args) => store?.guestName(...args),
     maxLinks, earthSeats, maxPerIp: 4, roomsPerIp: 3, maxRooms: 64, privateRooms: 6, joinRate: [0.5, 12], ipOf: cfg.forwarded === true ? last : () => '' });
   attachLink(server, cfg.forwarded === true ? { origin, ipOf: last } : { origin });     // The Creator link (LINK.md 6 lists the paths a proxy must pass)
   // live replies come from the reply service on a Mac (server/voice/_mac/service.mjs); without these two settings the characters keep to their written lines
@@ -176,6 +176,7 @@ export async function start(root, attach) {
   // players' journeys, kept in the one data folder the hosting gives (its own small disk); without it they stay in each browser
   if (process.env.AGLIT_DATA_DIR) {
     const { open: openStore, attach: attachStore } = await import('./store.mjs');
+    const { retireChannelOwner } = await import('./edits.mjs');
     store = openStore(process.env.AGLIT_DATA_DIR, { ...limits, log: t => console.log(t) });
     hub.opts.channelStore = store.villages;
     const { guestOf } = attachStore(server, { store, origin, ipOf: last, needAddr: true,
@@ -187,8 +188,19 @@ export async function start(root, attach) {
     const localIdentity = open && cfg.environment === 'production' && login === 'https://console.aglit.ai' &&
       /^http:\/\/127\.0\.0\.1:[1-9]\d{0,4}\/?$/.test(url) && token?.length >= 24
       ? { origin: new URL(url).origin, token } : undefined;
-    if (login) accountOf = attachAuth(server, { store, origin, ipOf: last, guestOf, login, localIdentity, environment: String(cfg.environment || ''), open });
-    else if (cfg.devLogin === true && !open && cfg.forwarded === true) accountOf = attachAuth(server, { store, origin, ipOf: last, guestOf });
+    // Close live and reserved seats for this profile. A normal network
+    // disconnect would otherwise hold the old seat for a reconnect.
+    const onDeleted = (player, name) => {
+      for (const room of hub.rooms.values()) {
+        retireChannelOwner(room, player);
+        for (const seat of room.seated()) {
+          if (seat.link ? seat.link.account === player : seat.name === name)
+            room.expel(seat, 1000, 'Signed out', 'left', hub.now());
+        }
+      }
+    };
+    if (login) accountOf = attachAuth(server, { store, origin, ipOf: last, guestOf, onDeleted, login, localIdentity, environment: String(cfg.environment || ''), open });
+    else if (cfg.devLogin === true && !open && cfg.forwarded === true) accountOf = attachAuth(server, { store, origin, ipOf: last, guestOf, onDeleted });
   }
   await new Promise((ok, no) => { server.once('error', no); server.listen(port, '127.0.0.1', ok); });
   console.log('World (hosted) listens on 127.0.0.1:' + port);
