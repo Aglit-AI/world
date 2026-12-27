@@ -2,6 +2,7 @@
 // Codes stay in the URL fragment so they aren't sent in the initial HTTP request.
 import { t } from '../i18n.js';
 const invite = new URLSearchParams(globalThis.location?.hash?.slice(1));
+export const isPartyCode = value => typeof value==='string' && /^Party[a-f0-9]{32}$/.test(value);
 export const validCode = v => typeof v === 'string' && /^(?:[a-zA-Z0-9]{1,64}|[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12})$/i.test(v);
 const secret = invite.get('secret'), number = Number(invite.get('channel'));
 let target = validCode(secret) ? secret : Number.isInteger(number) && number >= 1 && number <= 50 ? number : 1;

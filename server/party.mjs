@@ -51,7 +51,7 @@ export function partyMessage(link, p, room, m, now) {
   }
   if (m.op === 'invite') {
     const q = Number.isInteger(m.p) && room.players[m.p];
-    if (!canAsk(q) || q.travelGroup?.size > 1 || (q.offer && q.offer.until > now)) return tell(p, 'That player is unavailable.');
+    if ((room.grid && !room.grid.mutual(p,q)) || !canAsk(q) || q.travelGroup?.size > 1 || (q.offer && q.offer.until > now)) return tell(p, 'That player is unavailable.');
     if (group?.size >= CAP) return tell(p, 'Your party is full.');
     if (!group) { clear(room, p); p.travelGroup = new Set([p]); sync(room, p.travelGroup); }
     ask(q, null);
@@ -60,8 +60,9 @@ export function partyMessage(link, p, room, m, now) {
   if (m.op === 'rally' && group?.size > 1) {
     if (now < p.nextRally) return tell(p, 'Give your party a moment to respond.');
     p.nextRally = now + TTL;
-    if (room.globe && !p.geo) return tell(p,'Waiting for your location.');
-    const trip = room.globe ? { lat:p.geo.lat, lon:p.geo.lon } : { x:p.x, z:p.z };
+    const position = room.grid ? p.publicRow : p.geo;
+    if (room.globe && !position) return tell(p,'Waiting for your location.');
+    const trip = room.globe ? { lat:position.lat, lon:position.lon } : { x:p.x, z:p.z };
     for (const q of group) if (canAsk(q)) ask(q, trip);
     tell(p, 'Asked your party to teleport here.');
   }

@@ -56,7 +56,7 @@ const q8 = (v) => { v = Math.round(v); return v > 255 ? 255 : v > 0 ? v : 0; };
 
 // The World uses a pair of signed geographic integers (about 1 cm per unit)
 // instead of tile-local metres. The final two bytes hold the height above terrain.
-const UP = 1, DOWN = 2, GLOBE_UP = 3, GLOBE_DOWN = 4;
+const UP = 1, DOWN = 2, GLOBE_UP = 3, GLOBE_DOWN = 4, GLOBE_DELTA = 5;
 function putGlobe(d, o, s, height) {
   d.setInt32(o, Math.round(s.lat * 1e7), true);
   d.setInt32(o + 4, Math.round(s.lon * 1e7), true);
@@ -121,11 +121,11 @@ export function decodeState(u8) {
 }
 
 /** Server -> client. players rows: { slot, x, y, z, yaw, speed, state, hero, hp, flags }, enemies rows as in encodeState. */
-export function encodeSnapshot(time, ack, players, enemies, globe = false) {
+export function encodeSnapshot(time, ack, players, enemies, globe = false, delta = false) {
   const stride = globe ? P_ROW + 2 : P_ROW;
   const np = Math.min(players.length, 255), ne = Math.min(enemies.length, 255);
   const buf = new ArrayBuffer(DOWN_HEAD + np * stride + ne * E_ROW), d = new DataView(buf);
-  d.setUint8(0, globe ? GLOBE_DOWN : DOWN); d.setUint32(1, time >>> 0, true); d.setUint16(5, ack & 65535, true); d.setUint8(7, np); d.setUint8(8, ne);
+  d.setUint8(0, globe ? (delta ? GLOBE_DELTA : GLOBE_DOWN) : DOWN); d.setUint32(1, time >>> 0, true); d.setUint16(5, ack & 65535, true); d.setUint8(7, np); d.setUint8(8, ne);
   let o = DOWN_HEAD;
   for (let i = 0; i < np; i++, o += stride) {
     const p = players[i];
@@ -141,7 +141,7 @@ export function encodeSnapshot(time, ack, players, enemies, globe = false) {
 /** ArrayBuffer | Uint8Array -> { time (ms, room clock), ack (last seq the server applied), players, enemies } or null. */
 export function decodeSnapshot(data) {
   const u8 = data instanceof Uint8Array ? data : new Uint8Array(data);
-  const globe = u8[0] === GLOBE_DOWN, stride = globe ? P_ROW + 2 : P_ROW;
+  const delta = u8[0] === GLOBE_DELTA, globe = delta || u8[0] === GLOBE_DOWN, stride = globe ? P_ROW + 2 : P_ROW;
   if (u8.byteLength < DOWN_HEAD || (!globe && u8[0] !== DOWN)) return null;
   const np = u8[7], ne = u8[8];
   if (u8.byteLength !== DOWN_HEAD + np * stride + ne * E_ROW) return null;
@@ -154,7 +154,7 @@ export function decodeSnapshot(data) {
     if (globe) Object.assign(players[i], getGlobe(d, o + 1, o + P_ROW));
   }
   for (let i = 0; i < ne; i++, o += E_ROW) enemies.push(getEnemy(d, o));
-  return { globe, time: d.getUint32(1, true), ack: d.getUint16(5, true), players, enemies };
+  return { globe, delta, time: d.getUint32(1, true), ack: d.getUint16(5, true), players, enemies };
 }
 
 // ---- text ------------------------------------------------------------------------

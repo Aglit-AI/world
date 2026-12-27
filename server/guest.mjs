@@ -21,11 +21,11 @@ export function temporaryNames() {
   return (device, main, active) => {
     const now = Date.now();
     for (const [key, v] of leases) if (v.until <= now) leases.delete(key);
-    const taken = new Set(active);
+    const taken = new Set();
     for (const [key,v] of leases) if (device !== key) taken.add(foldName(v.main));
     const prev = leases.get(device);
     const wanted = prev && foldName(main) === prev.request ? prev.main : main;
-    const name = freeBase(wanted, key => taken.has(key));
+    const name = freeBase(wanted, key => active.has(key) || taken.has(key));
     if (device && (prev || leases.size < 4096) && !active.has(foldName(wanted)))
       leases.set(device, { main:name, request:foldName(main), until:now+DAY });
     return name;
