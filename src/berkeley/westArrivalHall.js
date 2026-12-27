@@ -98,7 +98,17 @@ export function arrivalHall(origin,floor,site,yaw,row){
  }
  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
  mesh.material.map=finish();mesh.material.emissive.setHex(0x12100d);
+ // Map coordinates run from the entry toward the rear. A split landing
+ // stays on this floor. Never switch storeys from horizontal position.
+ const rooms=[{kind:'hall',x:-h,z:0,w:2*h,d:D}];
+ if(n)rooms.push({kind:'stairs',x:-1.64,z:start,w:3.28,d:run});
+ const plans=[{id:'1',y:0,rooms,doors:[[0,0,2.4,0]],
+  furniture:seats.map(s=>[s.z,-s.x,.55,s.width])}];
  return {group,seats,store,solids:createSolids([store]),floor,
+  mapAt(u,v){
+   if(u>0||u< -D||Math.abs(v)>h)return;
+   return {name:group.name,room:name,id:'1',plans,x:v,z:-u,outline:true};
+  },
   floorAt:u=>floor+level(u),
   extendsRoom:(u,v)=>ag&&u>0&&u<=1.1&&Math.abs(v)<=1.2,
   dispose(){group.removeFromParent();g.dispose();mesh.material.dispose();group.traverse(o=>{if(o.isPointLight)o.dispose()})}};
