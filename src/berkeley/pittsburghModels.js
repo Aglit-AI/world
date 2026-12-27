@@ -1098,6 +1098,74 @@ export function pittsburgh({id,x,z,work},ground,{box,quad,tri,parent},store,offs
       o(-.113,5.82,.053,.044,.039,.043,lit);
       break;
     }
+    case 'pittsburgh-joy-of-life':{
+      // The present circular pool at Baum Square, not the old mall base.
+      const granite=0xa68570,edge=0xd0b397,iron=0x573933,light=0xa16a4b;
+      const low=Math.min(-.06,...Array.from({length:16},(_,i)=>grade(4.1*Math.sin(i*.3927),4.1*Math.cos(i*.3927))-.05));
+      const ring=(y,h,r,t,c,n=32)=>g.disk(0,0,y,h,r,c,t,n);
+      ring(low,.17-low,4.12,4.12,0x73665e);
+      ring(.17,.08,4.12,4.09,granite);
+      ring(.25,.017,3.85,3.85,0x536467);
+      for(let i=0;i<32;i++){
+        frame(0,0,i*Math.PI/16);
+        block(0,.252,3.96,.013,.006,.228,0x6c574b);
+      }
+      frame(0,0,0);
+      g.post(0,0,4.12,.267);
+      ring(.263,.14,1.33,1.3,edge,12);
+      ring(.403,.69,1.18,.777,granite,8);
+      ring(1.093,.29,.777,.85,0x937460,8);
+      ring(1.383,.52,.85,2.018,granite,16);
+      ring(1.903,.155,2.044,2.044,edge);
+      ring(2.058,.035,1.852,1.852,0x72513c);
+      ring(2.093,.063,1.57,1.57,iron);
+      // Folded steel. Each link has a high ridge and a dark return.
+      function plate(p,q,w,t,ink=iron){
+        const a=new T.Vector3(...p),d=new T.Vector3(...q).sub(a).normalize();
+        const u=new T.Vector3(-d.y,d.x,0);
+        if(u.lengthSq()<.001)u.set(1,0,0);
+        u.normalize();
+        const v=new T.Vector3().crossVectors(d,u);
+        const section=(pt,r)=>[[1,0],[.14,.84],[-1,.15],[-.6,-.55],[.65,-.48]].map(([m,n])=>
+          new T.Vector3(...pt).addScaledVector(u,m*r).addScaledVector(v,n*r).toArray());
+        const start=section(p,w),end=section(q,t);
+        face(start.slice().reverse(),iron);
+        face(end,ink);
+        for(let j=0;j<5;j++){
+          const k=(j+1)%5;
+          face([start[j],start[k],end[k],end[j]],[ink,light,0x714837,0x382927,0x482e29][j]);
+        }
+      }
+      // Uneven rhythm of planted feet, flexed knees and outward tipping heads.
+      const dancers=[
+        [[-.62,2.15,.59],[-.96,3.34,.78],[-.79,3.75,.76],[-1.26,4.86,.65],[-1.55,5.18,.72]],
+        [[.29,2.15,1.18],[.02,3.23,1.19],[.45,3.69,1.08],[.23,4.99,1.4],[.07,5.32,1.55]],
+        [[1.23,2.15,.06],[1.02,2.94,.32],[1.34,3.67,.05],[1.66,4.64,-.04],[1.95,4.85,-.17]],
+        [[.45,2.15,-1],[.72,3.26,-1.21],[.57,3.76,-.92],[.33,4.82,-1.37],[.47,5.13,-1.47]],
+        [[-.91,2.15,-.69],[-.51,3.14,-1.03],[-.92,3.57,-.79],[-1.06,4.63,-1.09],[-1.22,4.82,-1.43]]
+      ];
+      const feet=[[.02,.52],[.91,.61],[.88,-.41],[-.36,-1.02],[-1.32,.03]];
+      dancers.forEach(([foot,knee,hip,chest,head],i)=>{
+        const [a,z]=feet[i],other=[a,2.15,z];
+        const bend=[a*.64+hip[0]*.36+.12*Math.sin(i*2),3.12+.17*Math.cos(i),z*.51+hip[2]*.49];
+        plate(foot,knee,.045,.139);
+        plate(knee,hip,.166,.224);
+        plate(other,bend,.042,.105);
+        plate(bend,hip,.111,.206);
+        const waist=hip.map((v,j)=>v*.65+chest[j]*.35);
+        plate(hip,waist,.285,.171);
+        plate(waist,chest,.177,.377,i%2?light:iron);
+        plate(chest,head,.092,.167);
+        const crown=head.map((v,j)=>v+.49*(v-chest[j]));
+        plate(head,crown,.227,.159);
+        const next=dancers[(i+1)%5][3];
+        const hands=next.map((v,j)=>(v+chest[j])*.5+(j===1?(i%2?.147:-.14):0));
+        plate(chest,hands,.193,.088);
+        plate(hands,next,.103,.187,0x744637);
+        beam(foot,other,.036,iron,.036,4);
+      });
+      break;
+    }
     default:return;
   }
   const geo=new T.BufferGeometry();

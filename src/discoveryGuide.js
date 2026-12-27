@@ -44,11 +44,14 @@ function unseen(){
 
 // These plantings are part of World’s fitted Durant garden, separate from
 // the regional wildlife survey. The pin is the shared public approach.
-const garden={name:'Durant Hall · Berkeley',lat:37.87099,lon:-122.25994,radius:.15,zoom:17};
+const garden={name:'Durant Hall · Berkeley',lat:37.87093,lon:-122.25989,radius:.15,zoom:17};
 function addGarden(rows){
   for(const key of ['Cork Oak','Saucer magnolia','Yellow fortnight lily']){
     const scientific=plantGuide(key).scientific;
-    if(scientific&&!rows.has(scientific))rows.set(scientific,[key,scientific,'Plantae','',plantLabel(key),'',[garden]]);
+    if(!scientific)continue;
+    const other=rows.get(scientific);
+    if(!other)rows.set(scientific,[key,scientific,'Plantae','',plantLabel(key),'',[garden]]);
+    else rows.set(scientific,[...other.slice(0,6),[garden],true]);
   }
 }
 
@@ -66,8 +69,12 @@ async function regional(book,area,point,group,signal){
       const parts=await Promise.all(book.pages[key].map((_,i)=>listPage(key,i,spanish?'es':'en',signal)));
       for(const page of parts)for(const r of page)if(r[2])labels.set(r[1],r[2]);
     });
-    const sheets=await Promise.all([...keys.map(k=>surveyRows(k,signal)),cellRows(cellAt(lat,lon),signal)]);
-    await Promise.all(reads);
+    // Bind both request groups to this load before either can reject on
+    // a fast filter change. Labels may fall back to the scientific name.
+    const [sheets]=await Promise.all([
+      Promise.all([...keys.map(k=>surveyRows(k,signal)),cellRows(cellAt(lat,lon),signal)]),
+      Promise.all(reads).catch(()=>signal.throwIfAborted())
+    ]);
     for(const sheet of sheets)for(const [id,sci,cl,family] of sheet){
       if(!rows.has(sci))rows.set(sci,[id,sci,cl,family,labels.get(sci)||'']);
     }
@@ -114,8 +121,9 @@ export function discoveryGuide(host,state,here,openRegion){
   }
   function view(row){
     const [id,scientific,cl,,,,areas]=row;
-    const guide={scientific,group:cl,areas,preferredArea};
-    const region=sightingsFor(label(row),guide,areas?'':'catalog_'+id);
+    const guide={scientific,group:cl,areas:row[7]?undefined:areas,preferredArea};
+    const region=sightingsFor(label(row),guide,typeof id==='number'?'catalog_'+id:'');
+    if(region&&row[7])region.additionalAreas=areas;
     if(!region||!openRegion)return;
     state.selected=scientific;
     state.scroll=results.scrollTop;
@@ -207,7 +215,7 @@ export function discoveryGuide(host,state,here,openRegion){
           if(signal.aborted)return;
           pool=next.filter(isUnseen);regionalKey=cacheKey;
           const collator=new Intl.Collator(locale,{sensitivity:'base',numeric:true});
-          pool.sort((a,b)=>Number(!a[6])-Number(!b[6])||collator.compare(label(a),label(b))||a[0]-b[0]);
+          pool.sort((a,b)=>Number(!a[6])-Number(!b[6])||collator.compare(label(a),label(b))||a[1].localeCompare(b[1]));
         }
         items=pool.filter(row=>(!type||kind(row[2])===type)&&(!q||norm(row.slice(1,6).join(' ')).includes(q)));
       }

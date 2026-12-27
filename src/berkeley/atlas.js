@@ -216,18 +216,21 @@ function metres([lat,lon],[a,b]){
   return 111320*Math.hypot(a-lat,Math.min(dx,360-dx)*Math.cos(lat*rad));
 }
 
-// A one-degree report can have its midpoint offshore. For land species,
-// prefer a public destination in the same cell. Never forward the Journal's
+// A cell or a survey circle can have its midpoint offshore. For land
+// species prefer a public stop inside it. Never forward the Journal's
 // reference point, the species name or an individual observation to travel.
 function areaDestination(area,group){
   const loc=[area.lat,area.lon];
-  if(area.bits===1&&['Plantae','Aves','Mammalia','Insecta','Arachnida','Amphibia','Reptilia'].includes(group)){
+  if((area.bits===1||(!area.bits&&area.key&&area.radius))&&['Plantae','Aves','Mammalia','Insecta','Arachnida','Amphibia','Reptilia'].includes(group)){
     const label=fold(area.name.split(' · ')[0]);
     let best,score=Infinity;
     for(const p of destinations){
       if(!['Cities','Gardens','Trails','Campuses'].includes(p.category)||p.pinOnly||p.mall)continue;
-      if(Math.floor(p.loc[0])!==Math.floor(area.lat)||Math.floor(p.loc[1])!==Math.floor(area.lon))continue;
-      const d=metres(loc,p.loc)-(p.key.includes(label)?200000:0);
+      const distance=metres(loc,p.loc);
+      if(area.bits){
+        if(Math.floor(p.loc[0])!==Math.floor(area.lat)||Math.floor(p.loc[1])!==Math.floor(area.lon))continue;
+      }else if(distance>area.radius*990)continue; // Stay inside the circle, including at the date line.
+      const d=distance-(p.key.includes(label)?200000:0);
       if(d<score){score=d;best=p}
     }
     if(best)return {loc:best.loc,name:best.name};

@@ -64,6 +64,7 @@ export function observationLayer(view,side,data,center,travel){
     import('./wildlife/distribution.js').then(({possibleAreas})=>possibleAreas(data.id,data.scientific,abort.signal));
   regions.then(places=>{
     if(abort.signal.aborted||!view.isConnected)return;
+    if(data.additionalAreas)places=data.additionalAreas.concat(places);
     places=places.filter(p=>p?.name&&Number.isFinite(p.lat)&&Number.isFinite(p.lon)&&
       Math.abs(p.lat)<=85&&Math.abs(p.lon)<=180&&(p.bits||Number.isFinite(p.radius)&&p.radius>0));
     if(!places.length){
