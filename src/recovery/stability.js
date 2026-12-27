@@ -133,7 +133,7 @@ export function startDiagnostics(){
     const row=JSON.parse(sessionStorage.getItem(key));
     clearCheckpoint(); // Consume before loading. A second failure cannot loop.
     if(!row||!Number.isFinite(row.at)||Date.now()-row.at>600000||Date.now()<row.at)return;
-    if(window.opener||window.top!==window||location.search||location.hash.startsWith('#secret='))return;
+    if(window.opener||window.top!==window||location.search||/^#(?:secret|party|channel)=/.test(location.hash))return;
     const nav=performance.getEntriesByType('navigation')[0];
     if(nav?.type==='back_forward'&&!document.wasDiscarded)return;
     // Mobile browsers can drop the renderer without a final JS event.

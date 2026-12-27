@@ -1401,7 +1401,7 @@ function updateDialogue(dt) {
 }
 
 import { confirmEntry, confirmed } from './entry.js';
-import { channelSettings, partySettings } from './net/channels.js';
+import { channelSettings, partySettings, titleMode } from './net/channels.js';
 // ---- title ----
 const title = { tip: null, tipT: 0, tipI: 0, btns: null };
 function buildTitle() {
@@ -1453,6 +1453,7 @@ function refreshTitle() {
   if (login.account.state === 'checking' && !title.asked) { title.asked = true; login.check().then(refreshTitle); }
   if (title.saving) return;
   title.btns.innerHTML = login.buttons(esc, ui.hasSave);
+  title.btns.querySelector('[data-act="local"],[data-act="enter"]')?.before(titleMode());
   title.tipI = Math.floor(Math.random() * TIPS.length);
   title.tipT = 0;
 }
