@@ -79,13 +79,41 @@ const pinOnly = new Set([
   "Shimokitazawa, Tokyo",
 ]);
 const anchors = musicPlaces.filter(p => !pinOnly.has(p.place));
-const campus = {lat:37.87206,lon:-122.257832};
+// Main campus follows Oxford, Hearst, Gayley / Stadium Rim and Bancroft.
+// Keep the Sproul steps north of the Telegraph entrance on the campus side.
+const campus = [
+  [37.86936,-122.26602], [37.87358,-122.26663],
+  [37.87496,-122.25965], [37.87562,-122.25588],
+  [37.8751,-122.25505], [37.87323,-122.25333],
+  [37.8723,-122.25204], [37.87021,-122.25275],
+  [37.86952,-122.25344], [37.86872,-122.25942],
+  [37.86824,-122.26312], [37.86812,-122.26578],
+];
+const soda = {lat:37.875674,lon:-122.258724};
+const cory = {lat:37.87503,lon:-122.25767};
+const campusTracks = {
+  'UC Berkeley':'where-the-ferns-open',
+  'Soda & Cory Halls':'signal-bloom',
+  'Telegraph Avenue':'record-bin-saturday',
+};
+
+// The displayed major area and the recording share one boundary, independent
+// of loaded district labels, building entrances and the previous recording.
+export function berkeleyMusicArea(point) {
+  const {lat,lon} = point;
+  if (lat < 37.861 || lat > 37.877 || lon < -122.267 || lon > -122.251) return null;
+  // Overlap slightly across the crossing between the halls, with no label expansion.
+  if (near(point,soda,64) || near(point,cory,64)) return 'Soda & Cory Halls';
+  if (inside(lat,lon,campus)) return 'UC Berkeley';
+  const east = (lon+122.2588)*87775, north = (lat-37.8661)*111195;
+  if ((east/435)**2 + (north/520)**2 <= 1) return 'Telegraph Avenue';
+  return null;
+}
 const near = (point, centre, metres) => separation(point.lat,point.lon,centre) <= threshold(metres);
 
 // Approximate district footprints. Each alias is valid only around its own
 // centre. East/west and north/south half-widths in metres allow long corridors.
 const districts = [
-  ['signal-bloom',37.8754,-122.2583,340,280,'northside|soda hall|cory hall'],
   ['signal-bloom',37.76872,-122.38946,440,390,'mission bay south|openai'],
   ['signal-bloom',37.78857,-122.39625,390,360,'transbay|anthropic'],
   ['signal-bloom',37.422,-122.0841,1350,950,'north bayshore|googleplex'],
@@ -103,7 +131,6 @@ const districts = [
   ['kite-thread',37.7941,-122.407,445,335,'chinatown|唐人街|華埠'],
   ['margins-in-blue',37.8016,-122.409,730,790,'north beach|little italy'],
   ['slow-breakers',37.759,-122.5102,590,2750,'ocean beach'],
-  ['record-bin-saturday',37.8661,-122.2588,435,520,'telegraph avenue|telegraph|southside'],
   ['kite-thread',37.7997,-122.2702,560,470,'chinatown|oakland chinatown'],
   ['lake-in-amber',37.8045,-122.2585,1130,1250,'lake merritt|lakeside|adams point'],
   ['kite-thread',40.7155,-73.997,665,565,'chinatown|曼哈頓華埠'],
@@ -307,6 +334,11 @@ function fallback(point, district, live, city) {
 }
 
 function score(point, district, current=null, live=false, city, source) {
+  const area = berkeleyMusicArea(point);
+  if (area) {
+    if (source) source.explicit = true;
+    return campusTracks[area];
+  }
   if (district?.kind && district.kind !== 'district') district = null;
   const name = normalize(district?.name);
   let footprint;
@@ -325,7 +357,6 @@ function score(point, district, current=null, live=false, city, source) {
     if (source) source.explicit = true;
     return footprint;
   }
-  if (near(point,campus,495)) return 'where-the-ferns-open';
   const named = districtNames.find(([pattern,,lat,lon]) =>
     pattern.test(district?.name) && near(point,{lat,lon},2400));
   if (named) return named[1];
