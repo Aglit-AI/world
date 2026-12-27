@@ -161,7 +161,7 @@ export function song(ac, out, want, now) {
   const space = !!G.sys.space;
   const point = !space && explore && !G.sys.enteringWorld && !document.hidden ? real?.surveyPoint?.() : null;
   const region = space ? 'signal-bloom' : locateRegion(point, now, point && real.musicDistrict?.(), real?.musicTravel,
-    point && real.city, real?.musicDestination);
+    point && real.city, real?.musicDestination, point && real.musicCity?.());
   if (document.hidden && key) { hush(true); return !!cur || boss; }
   const enabled = key && !boss;
   if (BATTLE[key]) battleUntil = now + 3.5;

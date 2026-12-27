@@ -160,6 +160,49 @@ registerLabels('kite-thread',['Chinatown','China Town','唐人街','中華街','
 registerLabels('wheatpaste-waltz',['Arts District','The Arts District','Art District','Arts Quarter','Distrito de las Artes','Distrito del Arte','Quartier des Arts','藝術區','艺术区']);
 registerLabels('signal-bloom',['Technology Park','Tech Park','Science and Technology Park','Science Park','Technology District','Parque Tecnológico','Parc technologique','科技园','科技園','科技園區','科技园区']);
 
+// Build this small index on the first unmatched district, after specific anchors.
+let character;
+function districtTheme(name) {
+  if (!name) return null;
+  if (!character) {
+    character = new Map();
+    const add = (id, names) => {
+      for (const label of names.split('|')) character.set(normalize(label),id);
+    };
+    add('record-bin-saturday','University District|University Quarter|University City|Distrito Universitario|Ciudad Universitaria|Bairro Universitário|Quartier universitaire|Universitätsviertel|Città Studi|大学城|大學城|大学街|대학가|حي الجامعة|विश्वविद्यालय क्षेत्र');
+    add('chalk-on-the-steps','Old Town|Historic Centre|Historic Center|Altstadt|Stare Miasto|Centro Histórico|Centro Historico|Casco Antiguo|Vieille Ville|Centro Storico|Gamla stan|Oude Stad|المدينة القديمة|Старый город|旧城区|老城区|旧市街|구시가지|Phố cổ');
+    add('lake-in-amber','Waterfront|Riverfront|Lakeside|Riverside District|Bord de mer|Ribera|Beira-Mar|Lungomare|Uferpromenade|滨水区|濱水區|ริมแม่น้ำ|الواجهة البحرية');
+    add('slow-breakers','Harbor|Harbour|Old Port|Port District|Vieux-Port|Vieux Port|Puerto Viejo|Porto Antico|Hafenviertel|Hafengebiet|港湾区|港區碼頭|항구|الميناء');
+    add('paint-still-wet','Market District|Market Quarter|Central Market|Old Market|Mercado Central|Marché Central|Mercato Centrale|Marktviertel|Bazar|Bazaar|السوق القديم|السوق المركزي|中央市場|中心市场|ตลาดเก่า|बाज़ार');
+    add('wheatpaste-waltz','Kunstviertel|Quartiere delle Arti|Bairro das Artes|Barrio de las Artes|Quartier des artistes|예술지구|芸術地区|حي الفنون');
+    add('signal-bloom','Technologiepark|Parque Tecnológico e Científico|Parco Tecnologico|Technopôle|テクノパーク|테크노파크|مدينة التكنولوجيا');
+  }
+  return character.get(name);
+}
+
+// A city owns one selection. Coordinates of individual streets and shops never
+// enter the hash. Reuse the result for the lifetime of the active map label.
+const themes = new WeakMap();
+function settlementTheme(place, lat) {
+  if (!place?.name) return null;
+  if (themes.has(place)) return themes.get(place);
+  const name = normalize(place.name);
+  if (!name) return null;
+  const key = [name,normalize(place.state),normalize(place.country)].join('|');
+  let hash = 2166136261;
+  for (let i=0; i<key.length; i++) hash = Math.imul(hash ^ key.charCodeAt(i),16777619);
+  // Broad latitude bands suggest a mood, never a genre for a nation.
+  const pool = Math.abs(lat)<25
+    ? ['jacaranda-patio','papel-de-sol','paint-still-wet','courtyard-brass','blanket-hill','record-bin-saturday']
+    : Math.abs(lat)>=55
+    ? ['lake-in-amber','margins-in-blue','the-rehearsal-room','chalk-on-the-steps','brownstone-hour','ink-on-water']
+    : ['brownstone-hour','margins-in-blue','record-bin-saturday','blanket-hill','paint-still-wet','chalk-on-the-steps','the-rehearsal-room','velvet-crosswalk'];
+  // Mix high bits too, especially for pools whose size is a power of two.
+  const id = pool[((hash ^ (hash >>> 16)) >>> 0) % pool.length];
+  themes.set(place,id);
+  return id;
+}
+
 // City aliases are indexed once. Coordinates disambiguate namesakes even if
 // the locality cache is stale. Only reviewed, installed stems belong here.
 const scoped = new Map();
@@ -301,7 +344,7 @@ function score(point, district, current=null, live=false, city, source) {
     const d = separation(centre.lat,centre.lon,p);
     if (d < limit) { best = p.trackId; limit = d; }
   }
-  return best || pilot || null;
+  return best || pilot || districtTheme(name) || null;
 }
 
 export function regionAt(lat,lon,district,locality) {
@@ -316,7 +359,7 @@ export function regionTracker(resolve = regionAt) {
   const source = {explicit:false};
   let awaitingTravel = false, cityOnly = false, inFootprint = false;
   let last, travel, active = null, pending, since, committed, label, lastNamed, campusTech=false;
-  function track(point, now, district, trip, locality, destination) {
+  function track(point, now, district, trip, locality, destination, settlement) {
     track.loadingCity = false;
     if (!valid(point?.lat,point?.lon)) {
       pending = undefined;
@@ -332,7 +375,7 @@ export function regionTracker(resolve = regionAt) {
     source.explicit = false;
     let next = resolve === regionAt ? score(point,district,jump || awaitingTravel || cityOnly ? null : active,true,localCity,source) : resolve(point.lat,point.lon);
     let useCity = !next && resolve === regionAt;
-    if (useCity) next = musicCities.get(cityAt(point,localCity))?.[3] || null;
+    if (useCity) next = musicCities.get(cityAt(point,localCity))?.[3] || settlementTheme(settlement,point.lat);
     if (next === waiting) {
       track.loadingCity = true;
       awaitingTravel ||= !!jump;

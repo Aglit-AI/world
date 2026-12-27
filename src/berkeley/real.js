@@ -1003,5 +1003,6 @@ async function build(coordinates){
     locals,wildlife,catchCar:transport.catchCar,climate:climate(frame),aircraft:aircraft(root,frame,ground),altitude:0,horizon,respawn:()=>restoreSpot(lastSafe||savedPosition(G.world.lastVisit)),activate,deactivate,enter,remember,update,mini,map,get returnPoint(){return returnPoint}};
   api.musicTravel=0;
   api.musicDistrict=()=>visits.musicDistrict(...toLocal());
+  api.musicCity=()=>visits.musicCity(...toLocal());
   return api;
 }

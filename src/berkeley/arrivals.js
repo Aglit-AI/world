@@ -51,7 +51,32 @@ export function arrivals(frame,roads,list,points,show){
   }
   // Music reads only map place labels and named district outlines.
   // Keep this separate from the transient nearest entrance and street toast.
-  const districts=[];
+  const districts=[], settlements=[];
+  let sampled, sampleUntil=0;
+  function musicCity(x,z){
+    const now=performance.now();
+    if(now<sampleUntil && version===roads.nameVersion)return sampled;
+    if(version!==roads.nameVersion)rebuild();
+    sampleUntil=now+250;
+    return sampled=settlementAt(x,z);
+  }
+  function settlementAt(x,z){
+    const parts=regionAt(x,z);
+    const city=parts.musicCity;
+    if(city && cached?.parts===parts){
+      const [lat,lon]=frame.coords(x,z);
+      const metres=111195*Math.hypot(lat-cached.lat,(lon-cached.lon)*Math.cos(lat*Math.PI/180));
+      if(metres <= (city.centre ? 650 : 300))return city;
+    }
+    // Only close settlement labels count. Never use an arbitrary nearby POI.
+    let closest,limit=350*350;
+    for(const place of settlements){
+      const d=(place.x-x)**2+(place.z-z)**2;
+      if(d<limit){closest=place;limit=d}
+    }
+    // Retain regional context when the same town is also on the tile.
+    return closest && closest.name===city?.name ? city : closest;
+  }
   function musicDistrict(x,z){
     if(version!==roads.nameVersion)rebuild();
     const area=districtAt(x,z,true,true);
@@ -67,7 +92,7 @@ export function arrivals(frame,roads,list,points,show){
     }
   }
   function rebuild(){
-    districts.length=0;
+    districts.length=settlements.length=0;
     version=roads.nameVersion;bins.clear();areas.length=0;lines.clear();
     if(frame.home){
       for(const b of list)if(b.name){
@@ -79,6 +104,7 @@ export function arrivals(frame,roads,list,points,show){
     }
     for(const [name,x,z,major,type,,paths,kind] of roads.names()){
       if(type==='place'&&!paths&&/^(neighbou?rhood|suburb|quarter|district|borough|city_district)$/.test(kind))districts.push({name,x,z});
+      if(type==='place'&&!paths&&/^(city|town|village)$/.test(kind))settlements.push({name,x,z});
       if(type==='skip')continue;
       if(paths){outline(name,paths,type);continue}
       const range=type==='place'?72:type==='waterfall'||type==='volcano'?80:major?50:22;
@@ -116,14 +142,19 @@ export function arrivals(frame,roads,list,points,show){
     try{
       const r=await fetch('https://photon.komoot.io/reverse?lat='+lat.toFixed(3)+'&lon='+lon.toFixed(3)+'&lang=en&limit=1',{signal,referrerPolicy:'no-referrer'});
       if(!r.ok)return [];
-      const p=(await r.json()).features?.[0]?.properties;
+      const feature=(await r.json()).features?.[0],p=feature?.properties;
       if(!p||signal.aborted)return [];
       const parts=region(p);
+      // Reverse lookup can return a settlement many kilometres from a trail.
+      const [east,north]=feature.geometry?.coordinates||[];
+      if(!(111195*Math.hypot(north-lat,(east-lon)*Math.cos(lat*Math.PI/180))<=175))
+        delete parts.musicCity;
       if(parts.length)cached={lat,lon,parts};
       return parts;
     }catch{return []}finally{clearTimeout(timer);if(request?.signal===signal)request=null}
   }
   function announce(name,x,z,known){
+    sampleUntil=0;
     const ticket=++serial;
     request?.abort();request=null;refreshAfter=0;
     const now=performance.now();
@@ -238,6 +269,7 @@ export function arrivals(frame,roads,list,points,show){
   }
   function reset(){
     serial++;request?.abort();request=null;waiting=false;
+    sampleUntil=0;
     pending=current=active=last=cached=null;
     cooldown=streetAfter=next=refreshAfter=0;recent.clear();
     bins.clear();lines.clear();areas.length=0;districts.length=0;version=frontVersion=-1;fronts=[];doors=[];
@@ -245,5 +277,5 @@ export function arrivals(frame,roads,list,points,show){
   // Read the same locality used by the arrival banner, independent of
   // short-lived street names and storefronts. No extra geocoder request.
   function cityAt(x,z){return regionAt(x,z)[0]||''}
-  return {musicDistrict,follow,announce,nearbyName,cityAt,reset};
+  return {musicCity,musicDistrict,follow,announce,nearbyName,cityAt,reset};
 }
