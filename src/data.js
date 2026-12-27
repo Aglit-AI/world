@@ -509,7 +509,7 @@ export const UPDRAFTS = [
   { id: 'up_fen',      x: 312,  z: 214,  r: 5, h: 36, strength: 10 },
 ];
 
-// Named places: quests.js emits 'area:entered' (banner + jingle) the first time each visit.
+// Named places: quests.js emits 'area:entered' for the banner on each visit.
 export const AREAS = [
   { id: 'lanternrest',  name: 'World',            subtitle: 'Village of the Lantern Wardens', x: -20,  z: 300,  r: 70, music: 'village' },
   { id: 'windmill',     name: 'Windmill Rise',          subtitle: 'Sunmeadow Vale',                 x: 92,   z: 186,  r: 45 },

@@ -1362,7 +1362,6 @@ def('starcall', 1, 0.5, 'pw', (t, results) => {
   else FM(te, 880, 3.5, 1, 0.6, 0.12);
 });
 def('commission:done', 0.8, 0.3, 'w', (t) => { FM(t, 784, 3.5, 1, 0.4, 0.14); FM(t + 0.09, 988, 3.5, 1, 0.6, 0.14); });
-def('area', 0.7, 1, 'w', (t) => { FM(t, D5, 2, 1, 1.2, 0.12); FM(t + 0.18, 880, 2, 1, 1.6, 0.12); H(t, 'sine', 293.66, 293.66, 0.9, 0.05, 0.3, 0.6); });
 def('phase:dawn', 0.5, 5, 'w', (t) => { arpFM(t, D5, [0, 4, 7, 11], 0.16, 1.2, 0.1); });
 def('phase:night', 0.5, 5, 'w', (t) => { FM(t, 880, 2, 1, 1.4, 0.1); FM(t + 0.25, 698.5, 2, 1, 1.8, 0.1); });
 // timing (src/timing): warning tick per answer, parry ring, clean-dodge whoosh, counter, finisher, miss
@@ -1589,11 +1588,6 @@ function wire() {
   on('item:used', () => sfx('item:used', null));
   on('commission:done', () => sfx('commission:done', null));
   on('commission:claimed', () => { sfx('coin', null); sfx('commission:done', null); });
-  on('area:entered', (p) => {
-    // A shopping street may show several banners in a few seconds.
-    if (p?.id === 'real_destination' && running() && SFX.area.last >= 0 && ac.currentTime - SFX.area.last < 12) return;
-    sfx('area', null);
-  });
 }
 function _vol(v) { _at.x = undefined; _at.z = undefined; _at.vol = v; _at.pitch = 1; return _at; }
 
