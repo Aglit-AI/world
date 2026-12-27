@@ -88,11 +88,17 @@ export async function compileMap(out, encode) {
     '<a href="../berkeley/odbl.bin" download="berkeley.json.gz">Download the Berkeley map databases (gzip JSON)</a>');
   for (const name of ['model.json','campus.json','places.json']) await unlink(path.join(dir,name));
   // The standalone survey viewer and inference tools are for local development.
-  for (const name of ['generatedFacades.json','scan.bin','view.js','index.html','fieldModelVersion.json','modelHud.js','fieldRenderer.js','fieldInputs.js','../worldPreview.js']) {
+  for (const name of ['generatedFacades.json','scan.bin','view.js','index.html','fieldModelVersion.json','modelHud.js','fieldRenderer.js','fieldInputs.js','../worldPreview.js','dives/review.html','dives/review.js']) {
     await unlink(path.join(dir,name)).catch(e=>{if(e.code!=='ENOENT')throw e});
   }
+  // visit.js loads one reviewed depth and wildlife file for each dive site.
+  const dives = [
+    'azores','davidson','epr','galapagos','kelp','keys','kona','lostcity',
+    'maldives','mariana','monterey','ningaloo','raja','redsea','reef','ross','socorro',
+  ];
+  const publicData = new Set([file,'odbl.bin','bright-stars.json',...dives.map(id=>path.join('dives',id+'.json'))]);
   for (const name of await readdir(dir,{recursive:true})) {
-    if (/\.(bin|json)$/i.test(name) && ![file,'odbl.bin','bright-stars.json'].includes(name)) {
+    if (/\.(bin|json)$/i.test(name) && !publicData.has(name)) {
       throw Error('Review new district data before publishing: '+name);
     }
   }
