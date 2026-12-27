@@ -131,12 +131,18 @@ export function westCampus(b,{i,ring,sign,ground,box,tri,quad,signs,store,offset
       if(i===1){
         // VLSB north. One continuous support includes the landing so the
         // player's radius cannot catch a higher contact at the top tread.
-        const span=apron+run,[px,,pz]=point(0,0,span/2);
+        // Follow the last nosing while the foot still overlaps the stone.
+        const toe=apron+run,release=.24,span=toe+release,[px,,pz]=point(0,0,span/2);
         const ox=mx+offset.x,oz=mz+offset.z,top=lower+offset.y;
         store.add(solid(px+offset.x,pz+offset.z,w/2,span/2,angle,-Infinity,top,'wall',{
           noGrip:true,
           sampleTop(x,z){
             const d=(x-ox)*nx+(z-oz)*nz;
+            if(d>toe){
+              const a=(x-ox)*nz-(z-oz)*nx;
+              const path=grade(a,d);
+              return offset.y+low+(path-low)*Math.min(1,(d-toe)/release);
+            }
             return top-(lower-low)*Math.min(1,Math.max(0,(d-apron)/run));
           }
         }));
