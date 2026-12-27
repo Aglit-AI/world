@@ -542,7 +542,7 @@ export function line(text) {
 function moderation(author) {
   const actions = el('span', 'net-moderate');
   const handle = report => {
-    if (!net.globalChat || !net.link.send({ t: 'globalMute', author, report })) return;
+    if (!net.link.send({ t: 'globalMute', author, report })) return;
     actions.replaceChildren();
   };
   for (const report of [false, true]) {

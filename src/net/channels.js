@@ -1,11 +1,13 @@
 import { t } from '../i18n.js';
-import { channel } from './choice.js';
+import { channel, isPartyCode } from './choice.js';
+
+const multiplayerActions = '<div class="pause-actions"><button type="button" class="btn gold"></button><button type="button" class="btn"></button></div>';
 
 // This runs only while Settings is open. No player names, positions or invitation codes.
 export function channelSettings(net,earth){
   const section=document.createElement('section');
   section.className='world-channels';
-  section.innerHTML='<label for="public-channel"></label><select id="public-channel"></select><small role="status"></small><div><button type="button" class="btn gold"></button><button type="button" class="btn"></button></div>';
+  section.innerHTML='<label for="public-channel"></label><select id="public-channel"></select><small role="status"></small>' + multiplayerActions;
   const select=section.querySelector('select'), note=section.querySelector('small');
   const [join,solo]=section.querySelectorAll('button');
   const current=()=>net.live&&net.world&&Number.isInteger(channel())?channel():0;
@@ -20,7 +22,7 @@ export function channelSettings(net,earth){
   let load,loading=false,switched=false,lastChannel=current();
   function draw(){
     const here=current();
-    const busy=net.status==='connecting';
+    const busy=net.status==='connecting'||net.status==='lost';
     const picked=Number(select.value);
     let available=false;
     for(let i=1;i<=50;i++){
@@ -72,4 +74,89 @@ export function channelSettings(net,earth){
     update();
   },5000);
   return section;
+}
+
+// Private parties use the same World menu frame and back stack as Settings.
+export function partySettings(net) {
+  const box=document.createElement('div');
+  box.className='private-party scroll';
+  box.innerHTML='<p class="fine"></p><input type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="256">' + multiplayerActions + '<small role="status"></small>';
+  const [primary,secondary]=box.querySelectorAll('button');
+  const input=box.querySelector('input'),info=box.querySelector('small');
+  const help=box.querySelector('p');
+  input.placeholder=t('party.code','Invite link or party code');
+  input.setAttribute('aria-label',input.placeholder);
+  let active=null,pending=false,joining=false;
+  function read(){
+    const value=input.value.trim();
+    if(isPartyCode(value))return value;
+    try{
+      const url=new URL(value);
+      if(url.origin!==location.origin)return '';
+      const code=new URLSearchParams(url.hash.slice(1)).get('secret');
+      return isPartyCode(code)?code:'';
+    }catch{return ''}
+  }
+  function draw(){
+    const code=net.live && net.world && isPartyCode(channel())?channel():'';
+    const busy=net.status==='connecting'||net.status==='lost';
+    if (active!==code && !busy) {
+      active=code;
+      joining=false;
+      input.value=code;
+      input.readOnly=!!code;
+      info.textContent='';
+    }
+    if(pending&&!busy){
+      pending=false;
+      if(!code)info.textContent=t('party.failed','Couldn’t join. Check the code or try again.');
+    }
+    const members=code && net.heroes ? 1+Array.from(net.heroes.all()).filter(f=>!f.idle).length : 0;
+    const hint=members?t('party.members','{n} of 8 players · Share only with people you trust.',{n:members}):
+      t('party.help','Play with up to 8 people. Only people with the invite can join.');
+    if(help.textContent!==hint)help.textContent=hint;
+    input.hidden=!joining&&!code;
+    const a=code?t('party.copy','Copy invite'):joining?t('party.join','Join party'):t('party.create','Create party');
+    const b=code?t('party.leave','Leave party'):joining?t('party.cancel','Cancel'):t('party.join','Join party');
+    if(primary.textContent!==a)primary.textContent=a;
+    if(secondary.textContent!==b)secondary.textContent=b;
+    primary.disabled=busy||(joining&&!read());
+    secondary.disabled=busy;
+    if(pending&&busy&&!info.textContent)info.textContent=t('channels.connecting','Connecting…');
+  }
+  primary.onclick=async()=>{
+    if(!active){
+      pending=true;
+      if(joining)net.choose('world',read());
+      else net.createParty();
+      draw();
+      return;
+    }
+    try{
+      await navigator.clipboard.writeText(location.origin+location.pathname+'#secret='+active);
+      info.textContent=t('party.copied','Invite copied.');
+    }catch{
+      input.focus();input.select();
+      info.textContent=t('party.manual','Copy the selected code.');
+    }
+  };
+  secondary.onclick=()=>{
+    if(active)net.choose('alone');
+    else joining=!joining;
+    info.textContent='';
+    draw();
+    if(joining)input.focus();
+  };
+  input.oninput=()=>{info.textContent='';draw()};
+  input.onkeydown=e=>{
+    if(e.key==='Escape')return;
+    e.stopPropagation();
+    if(e.key==='Enter'&&joining){e.preventDefault();primary.click()}
+  };
+  draw();
+  const timer=setInterval(()=>{
+    if(!box.isConnected){clearInterval(timer);return}
+    draw();
+  },500);
+  return box;
 }

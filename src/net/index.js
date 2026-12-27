@@ -23,7 +23,7 @@ import * as daylight from '../daylight/index.js';
 import { advance } from '../daylight/clock.js';
 import * as mobs from './mobs.js';
 import * as panel from './panel.js';
-import { arrival, assigned, channel, label, choice, choose as keepChoice, FIRST_WAIT, nextWait } from './choice.js';
+import { arrival, assigned, channel, isPartyCode, label, choice, choose as keepChoice, FIRST_WAIT, nextWait } from './choice.js';
 import { words } from './phrases.js';
 
 const STEP = 1 / NET.TICK_HZ, LIFT_RANGE = 3.6, RISE = 0.95;
@@ -77,6 +77,7 @@ const net = {
   inv: (o) => joined && link.send({ t: 'inv', ...o }),         // inventions (src/invent/)
   hr: (o) => joined && link.send({ t: 'hr', ...o }),           // time powers (src/hours/)
   isMate: (slot) => mates.has(slot), say, report, hide, hidden, choose,
+  createParty: () => choose('world','Party'+Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join(''),true),
   /** Shared building in the start area (server/build.mjs): what this player changes goes to the server. */
   bld: (o) => { if (joined) link.send({ t: 'bld', ...o }); }, bldUndo: (redo) => { if (joined) link.send({ t: 'bldundo', redo: redo ? 1 : 0 }); },
   visit: (o) => joined && link.send({ t: 'visit', ...o }),     // guests at home (src/visit/)
@@ -197,18 +198,21 @@ function reconnect() {
   else autoJoin();
 }
 /** Into a shared world, no code, no button: the server picks one with room, or opens a new one. Never holds up the game. */
-function autoJoin() {
+function autoJoin(createParty=false) {
   clearTimeout(autoT); autoT = 0;
   if (!playing() || joined || held || choice() !== 'world' || link.status !== 'off') return;
   auto = true;
   myName = cleanText(panel.nameToUse(), NET.NAME_MAX) || 'Warden';
-  link.open({ t: 'any', channel:arrival(), name: myName, clock: { h: Math.min(23.99, Math.max(0, G.time.hours)), d: Math.max(1, G.time.day | 0) }, ...me() });
+  link.open({ t: 'any', channel:createParty===true ? null : arrival(), createParty:createParty===true, name: myName, clock: { h: Math.min(23.99, Math.max(0, G.time.hours)), d: Math.max(1, G.time.day | 0) }, ...me() });
   panel.refresh();
 }
 function later(ms) { clearTimeout(autoT); autoT = setTimeout(autoJoin, ms * (0.8 + Math.random() * 0.4)); }
-function choose(c, to = channel()) {
+function choose(c, to = channel(), createParty=false) {
   const same = channel() === to;
   if (!keepChoice(c, to)) return;
+  if (new URLSearchParams(location.hash.slice(1)).has('secret') && (c==='alone'||!same)) {
+    try { history.replaceState(history.state,'',location.pathname+location.search); } catch {}
+  }
   held = c === 'alone'; told = false; autoWait = FIRST_WAIT; transportWait = 0;
   if (held) { leave(); return; }
   if (c === 'world' && same && (world || returning)) {
@@ -217,7 +221,7 @@ function choose(c, to = channel()) {
     if (link.status === 'lost') { link.retrySeat(); return; }
   }
   if (joined || autoT || inviteT || link.status !== 'off') leave();
-  if (c === 'world') autoJoin(); else make(panel.nameToUse());
+  if (c === 'world') autoJoin(createParty); else make(panel.nameToUse());
 }
 function solo() {
   if (!joined) return;
@@ -252,6 +256,11 @@ function state(status) {
 function closed(text, code) {
   const was = joined || recovering, seeking = auto, back = !!returning;
   solo(); returning = ''; auto = false;
+  if (code==='expiredParty' || (isPartyCode(channel()) && seeking && !was && !back)) {
+    choose('alone');
+    panel.said(text,code);
+    return;
+  }
   if (held || ['other', 'removed', 'taken', 'barred', 'version', 'left'].includes(code)) {
     cancelSearch(); held = true;
     if (code === 'version') emit('world:update');
@@ -341,10 +350,10 @@ const HEAR = {
     if (m.f) mates.add(m.p); else mates.delete(m.p);
     f.hidden = hidden(m.p);
     // Only a fresh seat sends "in". Welcome also carries existing players on reconnect.
-    if (!f.hidden && !muted(m.p)) panel.announceJoin(m.n);
+    if (!m.nearby && !f.hidden && !muted(m.p)) panel.announceJoin(m.n);
     panel.refresh();
   },
-  out(m) { mates.delete(m.p); const f = heroes.get(m.p); if (f) panel.line(f.name + (m.why === 'lost' ? ' lost the way.' : m.why === 'removed' ? ' was sent away.' : ' has left.')); heroes.drop(m.p); panel.refresh(); },
+  out(m) { mates.delete(m.p); const f = heroes.get(m.p); if (f && m.why!=='range') panel.line(f.name + (m.why === 'lost' ? ' lost the way.' : m.why === 'removed' ? ' was sent away.' : ' has left.')); heroes.drop(m.p); panel.refresh(); },
   idle(m) { const f = heroes.get(m.p); if (!f) return; f.idle = !!m.on; panel.refresh(); },     // shown on their name tag and in the list, not as a line each time
   edits(m) { editRules(m); panel.refresh(); },
   host(m) { host = m.p; if (m.p === link.you) panel.line('You look after the room now.'); panel.refresh(); },
@@ -532,7 +541,7 @@ function receiveChat(m, text, where) {
   if (!net.canTalk || !ears || !text) return;
   text = cleanMessage(text);
   if (where === 'direct') {
-    if (directChat && (m.author ? globalChat : !muted(m.p))) panel.direct(m, text);
+    if (directChat && (m.author || !muted(m.p))) panel.direct(m, text);
     return;
   }
   if (m.author) {

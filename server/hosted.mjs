@@ -136,7 +136,14 @@ export async function start(root, attach) {
     if (get && at === '/auth/status' && preview) return json(res, { available: false, signedIn: false, preview: true });   // a sign-in proxy in front answers this itself
     return files(req, res);
   });
-  server.maxConnections = ROOM.connections;
+  // Opt-in per deployment. Raising a channel limit never raises total
+  // admission or removes the headroom for HTTP requests and reconnects.
+  const maxLinks=cfg.multiplayer?.maxLinks ?? 64;
+  const earthSeats=cfg.multiplayer?.earthSeats ?? 32;
+  if (!Number.isInteger(maxLinks) || maxLinks<1 || maxLinks>10000 ||
+      !Number.isInteger(earthSeats) || earthSeats<1 || earthSeats>200)
+    throw new Error('Invalid hosted multiplayer limits');
+  server.maxConnections = ROOM.connections + Math.max(0,maxLinks-64);
   // Outermost: the link, voice and store handlers listen on the same server and may answer before the handler above, so the
   // Funnel refusal and the content policy sit on emit itself, ahead of every listener, whatever order they were added in.
   const emit = server.emit.bind(server);
@@ -159,7 +166,7 @@ export async function start(root, attach) {
   let accountOf, store;
   const { hub } = attach(server, { origin, version: String(cfg.version || ''), chatCheck: req => accountOf?.chatCheck(req), accountOf: req => accountOf?.(req),
     profileOf: id => store.profile(id), guestName: (...args) => store?.guestName(...args),
-    maxLinks: 64, maxPerIp: 4, roomsPerIp: 3, maxRooms: 64, privateRooms: 6, joinRate: [0.5, 12], ipOf: cfg.forwarded === true ? last : () => '' });
+    maxLinks, earthSeats, maxPerIp: 4, roomsPerIp: 3, maxRooms: 64, privateRooms: 6, joinRate: [0.5, 12], ipOf: cfg.forwarded === true ? last : () => '' });
   attachLink(server, cfg.forwarded === true ? { origin, ipOf: last } : { origin });     // The Creator link (LINK.md 6 lists the paths a proxy must pass)
   // live replies come from the reply service on a Mac (server/voice/_mac/service.mjs); without these two settings the characters keep to their written lines
   const { AGLIT_VOICE_URL: url, AGLIT_VOICE_TOKEN: token } = process.env;
