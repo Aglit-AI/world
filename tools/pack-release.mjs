@@ -9,7 +9,7 @@
 //     that proxy passes on (server/hosted.mjs visitorOf). Only the hash is packed, never the key
 //   --from: pack the game files in FOLDER (such as a git archive of one commit) instead of this checkout
 import { clientAssets, stampPage } from './client-assets.mjs';
-import { cp, mkdir, readdir, readFile, writeFile, lstat } from 'node:fs/promises';
+import { constants, cp, mkdir, readdir, readFile, writeFile, lstat } from 'node:fs/promises';
 import path from 'node:path';
 import { runtimeAssets } from './runtime-assets.mjs';
 import { fileURLToPath } from 'node:url';
@@ -28,7 +28,7 @@ try { visitorOf(settings); } catch { console.error('--edge-key-hash needs --forw
 loginOf(settings, 'given when it runs');                        // the same test as at the start: settings that do not fit are not packed
 await mkdir(out);                                              // refuses a folder that already exists
 const keep = (src) => { const b = path.basename(src); return !b.startsWith('.') && !b.startsWith('_') && !/\.env(?:\.|$)/i.test(b) && b !== 'tools' && !/\.(md|log|map)$/.test(b) && b !== 'check.mjs'; };
-for (const part of ['index.html', 'src', 'assets', 'server']) await cp(path.join(root, part), path.join(out, part), { recursive: true, filter: keep });
+for (const part of ['index.html', 'src', 'assets', 'server']) await cp(path.join(root, part), path.join(out, part), { recursive: true, filter: keep, mode: constants.COPYFILE_FICLONE });
 if (settings.public && settings.environment === 'production' && !settings.preview) {
   const catalog = await runtimeAssets(out);
   settings.clientPrefix = (await clientAssets(out)).prefix;
@@ -41,6 +41,9 @@ if (settings.public && settings.environment === 'production' && !settings.previe
   }
   await writeFile(page, stampPage(html, settings.clientPrefix));
 }
+// The server imports shared .js modules, including translations with top-level await.
+// Keep Node's module type explicit outside the public src and assets directories.
+await writeFile(path.join(out, 'package.json'), JSON.stringify({ type: 'module' }));
 await writeFile(path.join(out, 'server', 'hosted.json'), JSON.stringify(settings));
 let files = 0, bytes = 0;
 for (const e of await readdir(out, { recursive: true })) {

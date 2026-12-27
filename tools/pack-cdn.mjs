@@ -1,6 +1,6 @@
 // node tools/pack-cdn.mjs NEW_DIRECTORY PUBLIC_PACKAGE [PREVIOUS_PUBLIC_PACKAGE]
 // Offline export only. The first package supplies the title and public policy pages.
-import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { constants, copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { clientAssets } from './client-assets.mjs';
 import { appLinks } from './app-links.mjs';
@@ -73,7 +73,7 @@ for (const [prefix, files] of versions) {
   for (const { name, file } of files) {
     const to = path.join(out, prefix.slice(1), name);
     await mkdir(path.dirname(to), { recursive: true });
-    await copyFile(file, to);
+    await copyFile(file, to, constants.COPYFILE_FICLONE);
   }
 }
 await writeFile(path.join(out, 'offline.js'), worker);
