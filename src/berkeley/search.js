@@ -8,6 +8,7 @@ const routes=[
   ['Googleplex · Gradient Canopy','Google Visitor Experience',37.421690,-122.081055,37.4217445,-122.0807166,'google mountain view charleston east googleplex visitor experience'],
   ['Anthropic · San Francisco','500 Howard Street',37.78857,-122.39625,37.78849,-122.39674,'anthropic claude foundry square iv soma san francisco'],
   ['OpenAI · San Francisco','1515 Third Street',37.7697988,-122.3889828,37.7697055,-122.3889184,'openai open ai mission bay san francisco 1515 third 3rd street pierpoint lane',-.33],
+  ['Newman Hall – Holy Spirit Parish','2700 Dwight Way',37.865654,-122.253390,37.865509,-122.253377,'newman hall holy spirit parish 2700 dwight way college avenue berkeley chapel'],
   ['Thrive City · Gatehouse','Misalignment Museum',37.767939,-122.389227,37.7679237,-122.3889185,'gatehouse misalignment museum chase center thrive city third 3rd street san francisco mission bay west plaza',-.16],
   ['Orbital · FUTUREFORMS','Pierpoint Lane · Mission Bay',37.7698751,-122.3880225,37.7698200,-122.3878670,'orbital sculpture futureforms openai pierpoint lane bridgeview way san francisco mission bay',-.22],
   ['Zea & Elliot · Berkeley','Bagel Street Cafe · Telegraph Ave',37.86733817,-122.25883819,37.86730492,-122.25882772,'bagel street cafe telegraph asian ghetto durant food court southside'],
