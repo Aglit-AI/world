@@ -128,12 +128,24 @@ export function westCampus(b,{i,ring,sign,ground,box,tri,quad,signs,store,offset
       const low=Math.max(grade(-w/2,apron+run),grade(0,apron+run),grade(w/2,apron+run));
       const rise=(lower-low)/steps;
       block(0,lower-1.69,apron/2,w,3.38,apron,limestone);
-      contact(0,apron/2,w,apron,-Infinity,lower);
+      if(i===1){
+        // VLSB north. One continuous support includes the landing so the
+        // player's radius cannot catch a higher contact at the top tread.
+        const span=apron+run,[px,,pz]=point(0,0,span/2);
+        const ox=mx+offset.x,oz=mz+offset.z,top=lower+offset.y;
+        store.add(solid(px+offset.x,pz+offset.z,w/2,span/2,angle,-Infinity,top,'wall',{
+          noGrip:true,
+          sampleTop(x,z){
+            const d=(x-ox)*nx+(z-oz)*nz;
+            return top-(lower-low)*Math.min(1,Math.max(0,(d-apron)/run));
+          }
+        }));
+      }else contact(0,apron/2,w,apron,-Infinity,lower);
       for(let k=0;k<steps;k++){
         const d=apron+.37*(k+.5),height=lower-rise*(k+1);
         block(0,height-1.65,d,w,3.3,.37,shadow);
         block(0,height-.058,d,w+.08,.116,.4,limestone);
-        contact(0,d,w,.37,-Infinity,height);
+        if(i!==1)contact(0,d,w,.37,-Infinity,height);
       }
       for(const a of [-w*.46,-w*.157,w*.157,w*.46]){
         for(const k of [0,3,6,9,steps])
