@@ -2,20 +2,40 @@
 // harvests, trees, shrubs, palms and the district's low vegetation.
 import * as T from 'three';
 import { GATHER, ITEMS } from './data.js';
+import { gardenForm } from './berkeley/gardenForms.js';
+import { gardenShrubs,plantId,inventoryTrees } from './berkeley/plantIdentity.js';
+export { plantGuide } from './plantNotes.js';
 import { miniature } from './berkeley/miniatures.js';
 
 const trees = new Map([
+  ...gardenShrubs,
   ['Shrub',['bush','#5a9d56']], ['Flowering shrub',['bush_flowers','#86b74e']],
-  ['London plane',['tree_round_b','#82ae58']], ['Pine',['pine_b','#43846c']],
+  ['Pine',['pine_b','#43846c']],
   ['Broadleaf tree',['tree_round_a','#64af62']], ['Conifer',['pine_a','#3a7954']],
   ['Coast redwood',['pine_c','#356b55',1.6]], ['Coast live oak',['tree_twisted_b','#548b5e',.66]],
 ]);
 const lower = new Map([['Fern','fern'],['Banana plant','banana'],['Bamboo','bamboo'],['Desert succulent','desert']]);
-const names = new Map([['Coast redwood','Sequoia sempervirens'],['Coast live oak','Quercus agrifolia'],
-  ['Cork Oak','Quercus suber'],['Manzanita','Arctostaphylos'],['Magnolia','Magnolia'],['Dandelion','Taraxacum']]);
-export const plantGuide = id => ({scientific:names.get(id)});
-
-export async function plantFigure({id}) {
+const custom=new Set(['London plane','Cork Oak','Magnolia','Saucer magnolia','Yellow fortnight lily','Fan palm','Feather palm']);
+export function hasPlantFigure(id){
+  id=plantId(id);
+  return inventoryTrees.has(id)||custom.has(id)||trees.has(id)||lower.has(id);
+}
+export async function plantFigure({id,form}) {
+  id=plantId(id);
+  const inventory=inventoryTrees.get(id);
+  if(inventory?.[0]==='fanPalm')id='Fan palm';
+  if(id==='London plane')return (await import('./berkeley/planes.js')).planeFigure();
+  if(form==='marine'){
+    const {marineByName}=await import('./wildlife/marineLife.js');
+    const spec=marineByName.get(id);
+    if(spec)return (await import('./wildlife/oceanFigure.js')).oceanPortrait(T,spec);
+  }
+  if(id==='Coast live oak'||id==='Coast redwood'){
+    const oak=id==='Coast live oak';
+    const { illustrate }=await import('./wildlife/illustration.js');
+    return illustrate([id,oak?'Quercus agrifolia':'Sequoia sempervirens','','','plant','Plantae',
+      oak?'Fagaceae':'Cupressaceae','',[],{form:'tree'}],new AbortController().signal);
+  }
   const obj = new T.Group();
   const gather = GATHER.find(g => ITEMS[g.item]?.name === id);
   if (gather) {
@@ -25,15 +45,16 @@ export async function plantFigure({id}) {
     for (const child of prop.children.slice(2)) child.visible=false;
     return {obj:prop,free:()=>prop.removeFromParent()};
   }
-  if (trees.has(id)) {
+  if ((inventory&&!custom.has(id))||trees.has(id)||(!custom.has(id)&&['shrub','tree','pine'].includes(form))) {
     const kit = await import('./anime/env/kit.js');
     if (!kit.KITDATA.ready && !(await kit.preloadKit())) return null;
-    const [name,tint,rise=1] = trees.get(id);
+    const [name,tint,rise=1,bloom] = inventory?[inventory[0],inventory[3],inventory[2]]:trees.get(id) || trees.get(form==='shrub'?'Shrub':form==='pine'?'Pine':'Broadleaf tree');
     const tree = kit.model(name);
-    tree.scale.y = rise;
+    if(inventory)tree.scale.set(inventory[1],rise,inventory[1]);
+    else tree.scale.y = rise;
     for (const part of tree.children) {
       const source = part.material;
-      const color = source.name.startsWith('Bark') ? '#916948' : source.name === 'Flowers' ? '#ffb7c6' : tint;
+      const color = source.name.startsWith('Bark') ? '#916948' : source.name === 'Flowers' ? (bloom||'#ffb7c6') : tint;
       part.material = new T.MeshLambertMaterial({color,map:source.map,alphaTest:source.alphaTest,side:T.DoubleSide});
     }
     return {obj:tree,free(){ for(const part of tree.children) part.material.dispose(); }};
@@ -65,31 +86,16 @@ export async function plantFigure({id}) {
     geometry.computeVertexNormals();
     obj.add(new T.Mesh(geometry,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})));
   } else {
-    // Individually labelled specimens in the south planting at Durant Hall.
-    const art=miniature(true);
-    if (id === 'Fortnight Lily') {
-      for (const x of [-.29,0,.29]) {
-        for (let i=0;i<11;i++) {
-          const a=i*2.4;
-          art.rod('#668541',[x,0,0],[x+.26*Math.cos(a),.26+.23*Math.abs(Math.cos(a)),.26*Math.sin(a)],.017);
-        }
-        art.rod('#5b9146',[x,0,0],[x,.6,0],.014);
-        for(let i=0;i<6;i++) {
-          const a=i*Math.PI/3;
-          art.bead(i%2?'#eee7f4':'#ffffed',x+.064*Math.sin(a),.6,.064*Math.cos(a),.037,.017,.075,a);
-        }
-        art.bead('#e7b442',x,.624,0,.031);
-      }
-    } else if (['Manzanita','Cork Oak','Magnolia'].includes(id)) {
-      const oak=id==='Cork Oak', bush=id==='Manzanita', h=bush?.58:oak?3.35:2.48;
-      art.rod(oak?'#655343':'#736759',[0,0,0],[0,h,0],bush?.049:.15,true);
-      for(let i=0;i<6;i++) {
-        const a=i*2.4,r=bush?.35:oak?1.15:.78;
-        art.bead(i%2?'#476641':'#547549',r*.88*Math.cos(a),h+.23*Math.sin(a*2),r*.88*Math.sin(a),r,r*.96,r);
-      }
-      art.bead(oak?'#6c824a':'#65824c',0,h+(bush?.22:.73),0,bush?.47:oak?1.38:.88);
-    } else return null;
-    art.mesh(obj);
+    const vertices=[],colors=[],rgb=new T.Color();
+    if(!gardenForm(id,(p,q,r,color)=>{
+      vertices.push(...p,...q,...r);rgb.set(color);
+      for(let i=0;i<3;i++)colors.push(rgb.r,rgb.g,rgb.b);
+    }))return null;
+    const geo=new T.BufferGeometry();
+    geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+    geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+    geo.computeVertexNormals();
+    obj.add(new T.Mesh(geo,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})));
   }
   return {obj,free(){for (const child of obj.children) {child.geometry.dispose();child.material.dispose();}}};
 }

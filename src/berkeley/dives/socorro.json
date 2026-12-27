@@ -1,0 +1,496 @@
+{
+  "depth": [
+    1226,
+    1063,
+    890,
+    801,
+    758,
+    678,
+    391,
+    37,
+    25,
+    1270,
+    1123,
+    977,
+    928,
+    916,
+    878,
+    779,
+    440,
+    48,
+    1402,
+    1273,
+    1134,
+    1080,
+    1078,
+    1031,
+    964,
+    665,
+    85,
+    1584,
+    1472,
+    1338,
+    1267,
+    1232,
+    1179,
+    1104,
+    956,
+    753,
+    1741,
+    1653,
+    1532,
+    1438,
+    1371,
+    1315,
+    1240,
+    1155,
+    1093,
+    1826,
+    1750,
+    1646,
+    1558,
+    1493,
+    1441,
+    1369,
+    1283,
+    1195,
+    1861,
+    1795,
+    1716,
+    1654,
+    1604,
+    1556,
+    1488,
+    1405,
+    1306,
+    1890,
+    1838,
+    1787,
+    1743,
+    1702,
+    1654,
+    1585,
+    1497,
+    1388,
+    1935,
+    1898,
+    1860,
+    1822,
+    1788,
+    1741,
+    1674,
+    1582,
+    1471
+  ],
+  "schools": [
+    {
+      "name": "Cortez sea chub",
+      "species": "Kyphosus elegans",
+      "length": 0.39,
+      "color": "#899fa4",
+      "source": "OBIS d6af0fac-8a21-4d77-8872-f10d471fc0cf",
+      "credit": "Hanna, G. Dallas; Jordan, Eric K.; et al",
+      "record": "https://obis.org/occurrence/025d13cd-c1b9-d160-3fd4-f3bf04ca7d5f",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "id": 103742,
+      "es": "chopa de Cortés",
+      "family": "Kyphosidae",
+      "sample": [
+        2,
+        47,
+        17
+      ]
+    }
+  ],
+  "pool": [
+    {
+      "id": 121193,
+      "species": "Acanthurus nigricans",
+      "name": "Whitecheek Surgeonfish",
+      "es": "Cirujano cariblanco",
+      "family": "Acanthuridae",
+      "length": 0.26,
+      "color": "#698896",
+      "record": "https://obis.org/taxon/219638",
+      "credit": "OBIS",
+      "source": "WoRMS 219638",
+      "sample": [
+        4,
+        23,
+        784
+      ]
+    },
+    {
+      "id": 59931,
+      "species": "Acanthurus triostegus",
+      "name": "Convict Surgeonfish",
+      "es": "Cirujano reo",
+      "family": "Acanthuridae",
+      "length": 0.26,
+      "color": "#698896",
+      "record": "https://obis.org/taxon/219630",
+      "credit": "OBIS",
+      "source": "WoRMS 219630",
+      "sample": [
+        1,
+        15,
+        1011
+      ]
+    },
+    {
+      "id": 113108,
+      "species": "Stegastes redemptus",
+      "name": "Clarion Major",
+      "es": "jaqueta azafranada",
+      "family": "Pomacentridae",
+      "length": 0.12,
+      "color": "#699dc7",
+      "record": "https://obis.org/taxon/276681",
+      "credit": "OBIS",
+      "source": "WoRMS 276681"
+    },
+    {
+      "id": 92989,
+      "species": "Abudefduf troschelii",
+      "name": "Panamic Sergeant Major",
+      "es": "Petaca banderita",
+      "family": "Pomacentridae",
+      "length": 0.12,
+      "color": "#699dc7",
+      "record": "https://obis.org/taxon/273702",
+      "credit": "OBIS",
+      "source": "WoRMS 273702",
+      "sample": [
+        1,
+        14,
+        41
+      ]
+    },
+    {
+      "id": 113106,
+      "species": "Stegastes leucorus",
+      "name": "Whitetail Major",
+      "es": "jaqueta rabo blanco",
+      "family": "Pomacentridae",
+      "length": 0.12,
+      "color": "#699dc7",
+      "record": "https://obis.org/taxon/276673",
+      "credit": "OBIS",
+      "source": "WoRMS 276673"
+    },
+    {
+      "id": 123690,
+      "species": "Caranx melampygus",
+      "name": "Bluefin Trevally",
+      "es": "jurel aleta azul",
+      "family": "Carangidae",
+      "length": 0.45,
+      "color": "#6896ab",
+      "record": "https://obis.org/taxon/218419",
+      "credit": "OBIS",
+      "source": "WoRMS 218419",
+      "sample": [
+        3.466,
+        24.2,
+        917
+      ]
+    },
+    {
+      "id": 121225,
+      "species": "Decapterus macarellus",
+      "name": "Mackerel Scad",
+      "es": "macarela caballa",
+      "family": "Carangidae",
+      "length": 0.45,
+      "color": "#6896ab",
+      "record": "https://obis.org/taxon/126807",
+      "credit": "OBIS",
+      "source": "WoRMS 126807",
+      "sample": [
+        4,
+        65,
+        822
+      ]
+    },
+    {
+      "id": 105832,
+      "species": "Microspathodon dorsalis",
+      "name": "Giant Damselfish",
+      "es": "Jaqueta gigante",
+      "family": "Pomacentridae",
+      "length": 0.12,
+      "color": "#699dc7",
+      "record": "https://obis.org/taxon/281572",
+      "credit": "OBIS",
+      "source": "WoRMS 281572",
+      "sample": [
+        0.5,
+        20,
+        41
+      ]
+    },
+    {
+      "id": 123528,
+      "species": "Ctenochaetus marginatus",
+      "name": "Blue-spotted Bristletooth",
+      "es": "Pez Cirujano de Aleta Rayada",
+      "family": "Acanthuridae",
+      "length": 0.26,
+      "color": "#698896",
+      "record": "https://obis.org/taxon/219657",
+      "credit": "OBIS",
+      "source": "WoRMS 219657",
+      "sample": [
+        4,
+        22,
+        929
+      ]
+    },
+    {
+      "id": 56772,
+      "species": "Prionurus laticlavius",
+      "name": "Razor Surgeonfish",
+      "es": "Cirujano barbero",
+      "family": "Acanthuridae",
+      "length": 0.26,
+      "color": "#698896",
+      "record": "https://obis.org/taxon/282346",
+      "credit": "OBIS",
+      "source": "WoRMS 282346",
+      "sample": [
+        4,
+        27,
+        23
+      ]
+    },
+    {
+      "id": 69775,
+      "species": "Caranx lugubris",
+      "name": "Black Jack",
+      "es": "jurel negro",
+      "family": "Carangidae",
+      "length": 0.45,
+      "color": "#6896ab",
+      "record": "https://obis.org/taxon/126805",
+      "credit": "OBIS",
+      "source": "WoRMS 126805",
+      "sample": [
+        8,
+        30,
+        689
+      ]
+    },
+    {
+      "id": 51550,
+      "species": "Seriola lalandi",
+      "name": "Yellowtail Amberjack",
+      "es": "medregal rabo amarillo",
+      "family": "Carangidae",
+      "length": 0.45,
+      "color": "#6896ab",
+      "record": "https://obis.org/taxon/218436",
+      "credit": "OBIS",
+      "source": "WoRMS 218436",
+      "sample": [
+        1.8,
+        20,
+        1481
+      ]
+    },
+    {
+      "id": 96738,
+      "species": "Caranx caballus",
+      "name": "Green Jack",
+      "es": "Jurel bonito",
+      "family": "Carangidae",
+      "length": 0.45,
+      "color": "#6896ab",
+      "record": "https://obis.org/taxon/273271",
+      "credit": "OBIS",
+      "source": "WoRMS 273271",
+      "sample": [
+        3,
+        44,
+        17
+      ]
+    },
+    {
+      "id": 49402,
+      "species": "Abudefduf saxatilis",
+      "name": "Atlantic Sergeant Major",
+      "es": "Petaca rayada",
+      "family": "Pomacentridae",
+      "length": 0.12,
+      "color": "#699dc7",
+      "record": "https://obis.org/taxon/159288",
+      "credit": "OBIS",
+      "source": "WoRMS 159288",
+      "sample": [
+        1.8,
+        17.7,
+        1097
+      ]
+    },
+    {
+      "id": 47228,
+      "species": "Caranx sexfasciatus",
+      "name": "Bigeye Jack",
+      "es": "Jurel voraz",
+      "family": "Carangidae",
+      "length": 0.45,
+      "color": "#6896ab",
+      "record": "https://obis.org/taxon/218404",
+      "credit": "OBIS",
+      "source": "WoRMS 218404",
+      "sample": [
+        4.5,
+        63,
+        388
+      ]
+    },
+    {
+      "id": 1360075,
+      "species": "Ferdauia orthogrammus",
+      "name": "Island Jack",
+      "es": "jurel isleño",
+      "family": "Carangidae",
+      "length": 0.45,
+      "color": "#6896ab",
+      "record": "https://obis.org/taxon/1605280",
+      "credit": "OBIS",
+      "source": "WoRMS 1605280",
+      "sample": [
+        3.5,
+        58,
+        708
+      ]
+    },
+    {
+      "id": 47229,
+      "species": "Selar crumenophthalmus",
+      "name": "Bigeye Scad",
+      "es": "chicharro ojón",
+      "family": "Carangidae",
+      "length": 0.45,
+      "color": "#6896ab",
+      "record": "https://obis.org/taxon/159646",
+      "credit": "OBIS",
+      "source": "WoRMS 159646",
+      "sample": [
+        3.5,
+        73,
+        511
+      ]
+    },
+    {
+      "id": 105831,
+      "species": "Microspathodon bairdii",
+      "name": "Bumphead Damselfish",
+      "es": "jaqueta vistosa",
+      "family": "Pomacentridae",
+      "length": 0.12,
+      "color": "#699dc7",
+      "record": "https://obis.org/taxon/281570",
+      "credit": "OBIS",
+      "source": "WoRMS 281570",
+      "sample": [
+        0.3,
+        7,
+        8
+      ]
+    },
+    {
+      "id": 113104,
+      "species": "Stegastes flavilatus",
+      "name": "Beaubrummel",
+      "es": "jaqueta de dos colores",
+      "family": "Pomacentridae",
+      "length": 0.12,
+      "color": "#699dc7",
+      "record": "https://obis.org/taxon/276668",
+      "credit": "OBIS",
+      "source": "WoRMS 276668",
+      "sample": [
+        1,
+        26,
+        149
+      ]
+    },
+    {
+      "id": 132366,
+      "species": "Acanthurus xanthopterus",
+      "name": "Yellowfin Surgeonfish",
+      "es": "Cirujano aleta amarilla",
+      "family": "Acanthuridae",
+      "length": 0.26,
+      "color": "#698896",
+      "record": "https://obis.org/taxon/219634",
+      "credit": "OBIS",
+      "source": "WoRMS 219634",
+      "sample": [
+        3.1,
+        26,
+        405
+      ]
+    },
+    {
+      "id": 51553,
+      "species": "Seriola rivoliana",
+      "name": "Almaco Jack",
+      "es": "Medregal limón",
+      "family": "Carangidae",
+      "length": 0.45,
+      "color": "#6896ab",
+      "record": "https://obis.org/taxon/126818",
+      "credit": "OBIS",
+      "source": "WoRMS 126818",
+      "sample": [
+        5,
+        98.3,
+        933
+      ]
+    },
+    {
+      "id": 122033,
+      "species": "Elagatis bipinnulata",
+      "name": "Rainbow Runner",
+      "es": "macarela salmón",
+      "family": "Carangidae",
+      "length": 0.45,
+      "color": "#6896ab",
+      "record": "https://obis.org/taxon/126809",
+      "credit": "OBIS",
+      "source": "WoRMS 126809",
+      "sample": [
+        5.5,
+        30.2,
+        749
+      ]
+    },
+    {
+      "id": 113107,
+      "species": "Stegastes rectifraenum",
+      "name": "Cortez Damselfish",
+      "es": "Jaqueta de Cortés",
+      "family": "Pomacentridae",
+      "length": 0.12,
+      "color": "#699dc7",
+      "record": "https://obis.org/taxon/276680",
+      "credit": "OBIS",
+      "source": "WoRMS 276680"
+    },
+    {
+      "id": 95019,
+      "species": "Azurina hirundo",
+      "name": "Swallow Damsel",
+      "es": "castañuela golondrina",
+      "family": "Pomacentridae",
+      "length": 0.12,
+      "color": "#699dc7",
+      "record": "https://obis.org/taxon/279852",
+      "credit": "OBIS",
+      "source": "WoRMS 279852"
+    }
+  ],
+  "checklist": "https://api.obis.org/v3/checklist?geometry=POLYGON%28%28-111.28+18.47%2C-110.78+18.47%2C-110.78+18.97%2C-111.28+18.97%2C-111.28+18.47%29%29&taxonid=10194&size=500"
+}

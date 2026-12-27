@@ -71,7 +71,7 @@ function build() {
   pickT = 0;
   addPost();
   bond.start({ herds, animals, hearts, clock, call: (a) => call(a.k, a.x, a.z, a.baby ? 1.45 : 1.15, 0.9), munch: (a) => sfx('munch', a.x, a.z), drop: leave, bye: (a, then) => { a.bye = BYE; a.then = then; }, full: pets.full,
-    home: (a) => { base(a, clock(), B); a.x = B.x; a.z = B.z; a.y = heightAt(a.x, a.z); }, hide: (a) => { if (a.root) a.root.visible = false; }, tamed: (a) => { pets.add(a.k.id, a.baby); emit('toast', { text: a.name + ' is your pet now! Go up to it to give it a name.', kind: 'good' }); emit('wildlife:tamed', { id: a.k.id }); } });
+    home: (a) => { base(a, clock(), B); a.x = B.x; a.z = B.z; a.y = heightAt(a.x, a.z); }, hide: (a) => { if (a.root) a.root.visible = false; }, tamed: (a) => { if(pets.add(a.k.id, a.baby)<0)return; emit('toast', { text: a.name + ' is your pet now! Go up to it to give it a name.', kind: 'good' }); emit('wildlife:tamed', { id: a.k.id }); } });
   pets.start();
 }
 
@@ -443,7 +443,7 @@ const RES = { x: 0, z: 0, hit: false };
 // ------------------------------------------------------------------ feed and pet: one roaming post that follows the nearest animal
 let post = null;
 function addPost() {
-  if (!post) post = { id: 'wildlife', kind: 'wildlife', x: 0, y: -999, z: 0, radius: 0.7, prompt: 'Record', label: '', enabled: false, auto: false, obj: null, ref: null, use: usePost };
+  if (!post) post = { id: 'wildlife', kind: 'wildlife', x: 0, y: -999, z: 0, radius: 0.7, prompt: 'Examine', label: '', enabled: false, auto: false, obj: null, ref: null, use: usePost };
   if (G.interactables && G.interactables.indexOf(post) < 0) G.interactables.push(post);
 }
 function removePost() {
@@ -459,7 +459,7 @@ function aimPost(a, t) {
   post.ref = a; post.enabled = true;
   post.x = a.x; post.z = a.z; post.y = a.y;
   post.radius = 0.5 + 0.4 * a.k.size;
-  post.prompt = journal.seen(a.k.id) ? 'Pet' : 'Record';
+  post.prompt = journal.seen(a.k.id) ? 'Pet' : 'Examine';
   post.label = a === pets.mineNow() ? petName() : a.name;
 }
 const petName = () => { const q = pets.list()[pets.outNow()]; return q ? q.n : ''; };
@@ -473,9 +473,9 @@ function usePost() {
     if (G.focus === post) G.focus = null;
     return true;
   }
+  if(!journal.seen(k.id)){meet(k);return true;}
   a.friend=t+45; a.hop=.6; a.joy=1.6;
   hearts(a,4); sfx('pet',a.x,a.z);
-  meet(k);
   return true;
 }
 

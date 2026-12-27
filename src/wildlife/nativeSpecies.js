@@ -1,12 +1,14 @@
 // Restrict each model to an explicit taxon and silhouette. Common names
 // and translations are for the label only. An unknown observation is skipped.
+import {dimensions} from '../animalScale.js';
 const species=new Map();
 export const nativeSpecies=new Map();
 function register(group,names,kind,size,paint){
   for(const taxon of names.split('|')){
     // Stable across changes to the observation order or the player's language.
     const id='native_'+taxon.toLowerCase().replaceAll(' ','_');
-    const def={id,taxon,group,kind,size,paint};
+    const measure=dimensions(taxon);
+    const def={id,taxon,group,kind,size:measure?measure[1]/measure[2]:size,paint};
     species.set(taxon,def);nativeSpecies.set(id,def);
   }
 }

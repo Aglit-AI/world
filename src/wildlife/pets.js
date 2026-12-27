@@ -1,3 +1,4 @@
+import {inWater,canSummon} from '../pet/travel.js';
 import { ledge } from '../pet/follow.js';
 import { t } from '../i18n.js';
 import { speciesName } from '../fieldLabels.js';
@@ -12,7 +13,7 @@ import { buildMount } from '../mount/companion.js';
 import { KIND } from './kinds.js';
 import { nativeType, nativePets } from './nativePets.js';
 
-import { MAX_FOLLOWERS } from './rules.js';
+import { MAX_FOLLOWERS, RECRUITMENT_ENABLED } from './rules.js';
 export { MAX_FOLLOWERS };
 export const MOST = 48;
 export function limitFollowers(p) {
@@ -61,7 +62,7 @@ export const list = () => mine().list;
 export const outNow = () => mine().out;
 export const full = () => mine().list.length >= MOST;
 export function add(kind, baby) {
-  if (!known(kind) || full()) return -1;
+  if (!RECRUITMENT_ENABLED || !known(kind) || full()) return -1;
   const p = mine();
   const rest=partyFull() || G.world.stable?.shown || !G.sys.pet?.getLook().stay;
   p.list.push({ k:kind, nextEgg:Date.now()+90000, b:baby ? 1 : 0, n:cleanName(species(kind).name,'Pet'), rest, farm:false, hp:3 });
@@ -79,6 +80,8 @@ export function add(kind, baby) {
   save(); return i;
 }
 export function call(i) {
+  const pick=mine().list[i];
+  if(pick&&!canSummon(G,pick.k,species(pick.k)))return false;
   const p = mine(), q = p.list[i]; if (!q || !known(q.k)) return false;
   if (G.sys.pet?.companion()?.s.held) { toast(t('pets.slimeHeld', 'Set your slime down first.')); return false; }
   emit('pet:select',{kind:'wild',index:i});
@@ -99,6 +102,12 @@ export function release(i) {
   save(); return true;
 }
 // Carry and petting require an animal rig, not a monster avatar.
+export function visitFollowers(visit){
+  if(!playing)return;
+  for(const a of walkers.values()){
+    if(a.local&&!a.local.rest&&!a.held&&a.frame===frame&&a.root?.visible)visit(a.root.position,a.local.n);
+  }
+}
 export const mineNow = () => {
   const a = walkers.get(list()[outNow()]);
   return a?.fig ? a : null;
@@ -274,8 +283,9 @@ export function update(dt,t) {
   frame++;
   if (!off) {
     let rank = 0;
-    if (lead) one(lead,lead,P.pos,P.yaw,dt,t,rank++);
-    for (const q of m.list) if (q !== lead && !q.rest && known(q.k)) one(q,q,P.pos,P.yaw,dt,t,rank++);
+    const wet=inWater(G),allowed=q=>!wet||canSummon(G,q.k,species(q.k));
+    if (lead&&allowed(lead)) one(lead,lead,P.pos,P.yaw,dt,t,rank++);
+    for (const q of m.list) if (q !== lead && !q.rest && known(q.k) && allowed(q)) one(q,q,P.pos,P.yaw,dt,t,rank++);
     if (rank) assist(dt);
     // Keep every local follower and each nearby player's leader. Limit extra
     // remote rigs in crowded rooms, and avoid animating a whole pack at distance.

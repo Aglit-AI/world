@@ -1,0 +1,54 @@
+// The world index is sorted by scientific name, with 1,200 names per compressed page.
+// A catalogue record alone never establishes a place, season, or a native range.
+import {readPage} from '../speciesReader.js';
+export const colStart=10000000000;
+export const lifeReference=(num,signal)=>readPage('ref-'+(num%128)+'.bin',signal).then(b=>b[num]);
+export async function fishIdentity(num,signal){
+  const records=await readPage('life-fish.json',signal);
+  return records.find(r=>r[num>=colStart?0:1]===num);
+}
+export const lifeIndex=signal=>readPage('life-index.bin',signal);
+export const lifePage=(i,signal)=>readPage('life-'+i+'.bin',signal);
+function firstPage(keys,q){
+  let a=0,b=keys.length;
+  while(a<b){
+    const i=(a+b)>>1;
+    if(keys[i]<q)a=i+1;else b=i;
+  }
+  return Math.max(0,a-1);
+}
+export function lifeRow(data){
+  const [sci,cid,kingdom,cl,order,family,shape,form,local,en,es]=data;
+  const kind=kingdom==='Plantae'?'plant':cl==='Aves'?'bird':kingdom==='Animalia'?'animal':'taxon';
+  const key=colStart+parseInt(cid,36);
+  const row=[key,sci,en||'',es||'',kind,shape||cl,family,order,[],form?{form}:{}];
+  row.life={cid,kingdom,cl,shape,local};
+  return row;
+}
+export async function prefixSearch(query,signal,position){
+  const [count,keys]=await lifeIndex(signal);
+  const q=query.trim().toLowerCase().replace(/\s+/g,' ');
+  let page=position?.page??firstPage(keys,q),offset=position?.offset??0,done=page>=keys.length;
+  return {count,get position(){return {page,offset}},get done(){return done},async next(){
+    const results=[];
+    while(!done&&results.length<40){
+      const rows=await lifePage(page,signal);
+      while(offset<rows.length&&results.length<40){
+        const item=rows[offset++],name=item[0].toLowerCase();
+        if(name<q)continue;
+        if(q&&!name.startsWith(q)){done=true;break}
+        results.push(lifeRow(item));
+      }
+      if(offset===rows.length){
+        offset=0;page++;
+        if(page>=keys.length||q&&!keys[page].startsWith(q)&&keys[page]>q)done=true;
+      }
+    }
+    return results;
+  }};
+}
+export async function exactSpecies(name,kingdom,signal){
+  const search=await prefixSearch(name,signal);
+  const matches=(await search.next()).filter(r=>r[1]===name&&r.life.kingdom===kingdom);
+  if(matches.length===1)return matches[0];
+}

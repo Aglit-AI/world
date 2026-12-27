@@ -1,0 +1,37 @@
+{
+  "generator": "tools/species-bake.mjs",
+  "surveyed": {
+    "generated": 10000,
+    "duplicateInputRows": 0,
+    "duplicateFrameIds": 0,
+    "missingIds": [],
+    "triangles": 3398675,
+    "compressedBytes": 35549819,
+    "framedBytes": 37184254,
+    "framedSha256": "12d1c463601e990a38d3f9edc1c4d5cfdd8bd019454351c86b1fa3a01fa260ff",
+    "idDigestSha256": "d9f2616ce689ba21fee072101e1819d5a1b7f5f5a4a4e14cf8844ff92508cc6a",
+    "generationSeconds": 4.687
+  },
+  "kew": {
+    "generated": 90000,
+    "duplicateInputRows": 64043,
+    "duplicateFrameIds": 0,
+    "missingIds": [],
+    "triangles": 27563119,
+    "compressedBytes": 337420677,
+    "framedBytes": 352150971,
+    "framedSha256": "ee0e126e2c9264c054e0a801d90df0092d99da7a780e9afe629dca72c2935a1d",
+    "idDigestSha256": "29a595b76a52d6255e9c539550c3e9f177cf5a3ef1d7a59bce359e4e3b870ca4",
+    "generationSeconds": 34.981
+  },
+  "total": {
+    "generated": 100000,
+    "triangles": 30961794,
+    "compressedBytes": 372970496,
+    "framedBytes": 389335225,
+    "generationSeconds": 39.668,
+    "idDigestSha256": "cca8e483e8a6c34f715befffe451d89567b445e618d5c789b3769041a868c75e"
+  },
+  "hashMethod": "SHA-256 of sorted UTF-8 lines: ID, one space, lowercase SHA-256 of uncompressed mesh, LF. Framed hashes cover exact stdout bytes per source.",
+  "limitations": "Procedural geometry. Frame metadata, bounds, lengths and payload hashes verified. Visual accuracy and biological identification were not assessed. Kew uses the first occurrence per WCVP ID. Generation times exclude verification. Binary files retained locally only."
+}

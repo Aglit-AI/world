@@ -7,7 +7,7 @@
 import { G, on, emit, itemCount, removeItem } from '../core.js';
 import { ITEMS, HERO_IDS } from '../data.js';
 import { ELEMENTS_NET, HIT_KINDS } from '../net/protocol.js';
-import { DEFS, HUNGRY_AGAIN, Wilds, statsOf } from './rules.js';
+import { RECRUITMENT_ENABLED, DEFS, HUNGRY_AGAIN, Wilds, statsOf } from './rules.js';
 import { placeAt } from './herds.js';
 import * as together from './together.js';
 import { copy, neighbours } from './sea/guise.js';
@@ -59,7 +59,7 @@ export function hear(m) {
   else if (m.a === 'fed') {
     if (mine) { eaten(m.i); s.n = m.n; s.of = m.of; s.ate = Date.now(); a.friend = H.clock() + 60; toast(a.k.name + ' trusts you more: ' + m.n + ' of ' + m.of + '.', 'good'); emit('wildlife:fed', { id: a.k.id }); }
     happy(a, 3);
-  } else if (m.a === 'mine') { if (mine) { eaten(m.i); H.tamed(a); } happy(a, 5); s.gone = true; s.hp = 0; puff(a, true); }
+  } else if (m.a === 'mine') { if (mine && RECRUITMENT_ENABLED) { eaten(m.i); H.tamed(a); } happy(a, 5); s.gone = true; s.hp = 0; puff(a, true); }
   else if (m.a === 'no') { asked = null; if (m.why === 'gone') { s.gone = true; settle(a); } if (NO[m.why]) toast(NO[m.why], 'warn'); }
 }
 function happy(a, n) { a.hop = 0.6; a.joy = 1.6; a.chew = 1.3; H.hearts(a, n); H.munch(a); }
@@ -152,7 +152,7 @@ export const foodFor = (a) => (a.k.food || []).find((id) => itemCount(id) > 0) |
 /** The food to offer now, or null (nothing it likes in the bag, or it is still chewing). */
 export function offer(a) { const s = seen.get(a.i); return s && Date.now() - s.ate < HUNGRY_AGAIN ? null : foodFor(a); }
 export function feed(a, food) {
-  if (asked) return false;
+  if (!RECRUITMENT_ENABLED || asked) return false;
   if (H.full()) { toast('You have as many pets as you can look after. Open Your pets (P) to release one.', 'warn'); return false; }
   asked = { i: a.i, f: food, at: Date.now() }; tell('wfeed', { i: a.i, f: food }); return true;
 }
