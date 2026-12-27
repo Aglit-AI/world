@@ -355,6 +355,7 @@ export function hands(sk, p, dt) {
   for (let s = 0; s < 2; s++) {
     const left = s === 0, M = d.M[s], a = d.asking && (left ? d.asking.left : d.asking.right), main = left === bow; let name = 'rest', r = 0, lean = 0.22;
     if (a) { name = a.name; r = (a.o.r || HOLDS[name]?.r0 || 0) * h.k; lean = d.lean[s]; }
+    else if (h.activity?.reed) { name = 'shaft'; r = .026; lean = 0; }
     else if (bar) { name = 'shaft'; r = 0.018 * h.k; lean = 0; } else if (rock) name = 'ready';
     else if (armed && main) { name = weaponHold(w.type); r = d.size ? d.size.r : 0.02; _v.copy(Y).applyQuaternion(p.wr).applyQuaternion(sk.gripQ); lean = Math.atan2((left ? 1 : -1) * _v.x, _v.z); }
     else if (armed && kind(w.type) === 'glaive' && sk.leftOn > 0.4) { name = 'guide'; r = d.size ? d.size.r : 0.02; lean = d.lean[s]; }

@@ -28,7 +28,7 @@ const KEY_BUTTON = {
   KeyF: 'interact', KeyX: 'drop', KeyT: 'lockOn', Enter: 'confirm', NumpadEnter: 'confirm',
 };
 // Keyboard codes -> menu id (edge only).
-const KEY_MENU = { KeyM: 'map', KeyC: 'character', KeyB: 'inventory', KeyJ: 'quests', KeyI: 'pause' };
+const KEY_MENU = { KeyM: 'map', KeyC: 'character', KeyJ: 'quests', KeyI: 'pause' };
 const KEY_SWITCH = { Digit1: 1, Digit2: 2, Digit3: 3, Digit4: 4, Numpad1: 1, Numpad2: 2, Numpad3: 3, Numpad4: 4 };
 // Keys whose browser default (scrolling, focus change, quick find) would fight the game.
 const PREVENT = { Space: 1, ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1, Tab: 1, Slash: 1, Quote: 1 };
@@ -372,8 +372,19 @@ export function update(dt) {
 
   // --- levels
   const held = (b) => kbm[b] || virt[b] || pad[b];
-  it.jumpHeld = held('jump');
-  it.sprint = held('sprint');
+  // Keyboard Space and the touch Rise button normally share Jump.
+  // Only a *keyboard* chord changes to boost. Keep Rise independent on
+  // the phone, even with a thumb on the movement stick.
+  const flight=G.sys.space?.airborne;
+  const navigating=G.sys.space?.navigating;
+  const chord=flight&&kbm.jump&&(len>.05||navigating);
+  it.boost=!!(flight&&(chord||virt.sprint||pad.sprint));
+  if(it.boost&&!navigating&&len<=.05)it.moveZ=1;
+  // The usual W + Space chord also boosts a route. Its forward key
+  // must not cancel guidance or keep thrusting through the arrival.
+  if(navigating&&chord&&keys.KeyW&&!mx&&mz>0)it.moveZ=0;
+  it.jumpHeld = held('jump')&&!chord;
+  it.sprint = held('sprint')||it.boost;
   const atk = held('attack');
   it.attackReleased = it.attackHeld && !atk;
   it.attackHeld = atk;
@@ -387,6 +398,7 @@ export function update(dt) {
   it.skill = pressed.skill;
   it.ult = pressed.ult;
   it.interact = pressed.interact;
+  it.interactHeld = held('interact');
   it.lockOn = pressed.lockOn;
   it.drop = pressed.drop;
   it.confirm = pressed.confirm;

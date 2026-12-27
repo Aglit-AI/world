@@ -26,8 +26,29 @@ export function installLook() {
   // ---- air
   C.fog_pars_vertex = '#ifdef USE_FOG\n varying vec3 vLkRay;\n#endif';
   C.fog_vertex = '#ifdef USE_FOG\n vLkRay = mvPosition.xyz * mat3( viewMatrix );\n#endif';   // v * M = transpose(M) * v
-  C.fog_pars_fragment = '#ifdef USE_FOG\n varying vec3 vLkRay;\n' + GLSL.common + '\n#endif';
-  C.fog_fragment = '#ifdef USE_FOG\n gl_FragColor.rgb = lkAir( gl_FragColor.rgb, vLkRay, cameraPosition.y + vLkRay.y );\n#endif';
+  C.fog_pars_fragment = `#ifdef USE_FOG
+    varying vec3 vLkRay;
+    #ifdef FOG_EXP2
+      uniform float fogDensity;
+      uniform vec3 fogColor;
+    #endif
+    ` + GLSL.common + '\n#endif';
+  // World air uses linear Fog. Underwater, exponential extinction removes
+  // red first and scatters daylight from above, independent of land weather.
+  C.fog_fragment = `#ifdef USE_FOG
+    #ifdef FOG_EXP2
+    if(fogDensity == 0.063){
+      float range=length(vLkRay);
+      vec3 dir=vLkRay/max(.001,range);
+      float sky=clamp(.56+dir.y,0.,1.);
+      float shafts=sin(dir.x*28.+dir.z*18.+cameraPosition.x*.2+sin(dir.z*35.));
+      vec3 scatter=fogColor*(.44+sky*.87+shafts*.065);
+      vec3 tr=exp(-range*fogDensity*vec3(2.5,1.1,.95));
+      gl_FragColor.rgb=mix(scatter,gl_FragColor.rgb,tr);
+    }else
+    #endif
+    gl_FragColor.rgb = lkAir( gl_FragColor.rgb, vLkRay, cameraPosition.y + vLkRay.y );
+  #endif`;
 
   // ---- toon light: form and cast shade meet on the same authored shade colour
   swap('lights_fragment_begin', 'IncidentLight directLight;', 'IncidentLight directLight;\n#ifndef LK_CAST\n#define LK_CAST directLight.color\n#endif');

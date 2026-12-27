@@ -309,7 +309,7 @@ export function input(dt) {
   if (!G.interactables.includes(post)) G.interactables.push(post);
   const full = G.sys.carry && G.sys.carry.state && G.sys.carry.state();
   const guest = G.interactables.some(q => q.enabled && Math.abs(q.y - G.player.pos.y) < 2 &&
-    Math.hypot(q.x - G.player.pos.x, q.z - G.player.pos.z) < 2.6 && (q.prompt === 'Record' || q.prompt === 'Tame'));
+    Math.hypot(q.x - G.player.pos.x, q.z - G.player.pos.z) < 2.6 && q.prompt === 'Examine');
   const sp = G.mode === 'play' && !full && !guest ? castSpot() : null;
   post.enabled=!!sp; post.prompt=sp && FISH_BY_ID.fish_crayfish.water.includes(waterKind(sp.x,sp.z,sp.depth)) ? 'Fish or crab' : 'Cast a line';
   if (sp) { const P = G.player; post.x = P.pos.x + Math.sin(P.yaw) * 0.3; post.y = P.pos.y; post.z = P.pos.z + Math.cos(P.yaw) * 0.3; post.label = waters[waterKind(sp.x, sp.z, sp.depth)]; }

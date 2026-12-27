@@ -40,7 +40,7 @@ let warned = false;
 
 // graph nodes
 let master, musicIn, musicWetIn, musicVolA, musicVolB, musicLP, musicDuckA, musicDuckB;
-let sfxIn, sfxInWet, sfxVolA, sfxVolB, ambIn, ambLP, ambVol, revIn;
+let sfxIn, sfxInWet, sfxVolA, sfxVolB, ambIn, ambLP, ambVol, ambDuck, revIn;
 let whiteBuf = null, pinkBuf = null;
 let windBP, windG, rainG, rumLP, rumG, glideBP, glideG, fallLP, fallG;
 
@@ -173,7 +173,8 @@ function buildGraph() {
   // ambience
   ambIn = ac.createGain(); ambLP = mkFilter('lowpass', 16000, 0); ambVol = mkGain(0);
   const ambSend = mkGain(0.14);
-  ambIn.connect(ambLP); ambLP.connect(ambVol); ambVol.connect(master); ambVol.connect(ambSend); ambSend.connect(revIn);
+  ambDuck = mkGain(1);
+  ambIn.connect(ambLP); ambLP.connect(ambDuck); ambDuck.connect(ambVol); ambVol.connect(master); ambVol.connect(ambSend); ambSend.connect(revIn);
   buildBeds();
   ready = true;
   applyVolumes(true);
@@ -1058,6 +1059,20 @@ def('journal:recorded', 0.82, 0.08, 'w', t => {
   FM(t + 0.105, 987.77, 2.01, 0.38, 0.52, 0.14);
   T(t + 0.112, 'sine', 1975.5, 1975.5, 0.24, 0.026, 0.012);
 });
+// A brief original glass-and-bell flourish, once per newly saved species.
+def('journal:discovery', 1.48, .08, 'wp', t => {
+  // Briefly lower surf and wind behind the bells, keeping the user's mix.
+  ambDuck.gain.cancelScheduledValues(t);
+  ambDuck.gain.setTargetAtTime(.24,t,.025);
+  ambDuck.gain.setTargetAtTime(1,t+.84,.22);
+  // Leave room for the audio graph to fade in on a first touch.
+  const start=Math.max(t+.045,.14);
+  FM(start,523.25,2.04,.61,.38,.155);
+  FM(start+.118,783.99,2.02,.42,.42,.15);
+  FM(start+.255,1174.66,2.01,.32,.45,.14);
+  FM(start+.445,1318.51,2.005,.25,1.06,.17);
+  T(start+.45,'sine',659.25,659.25,.76,.09,.022);
+});
 def('ui:click', 0.8, 0.03, '', (t) => { T(t, 'sine', 880, 1320, 0.05, 0.25); T(t, 'triangle', 1760, 1760, 0.03, 0.07); });
 def('ui:hover', 0.6, 0.04, '', (t) => { T(t, 'sine', 1400, 1500, 0.03, 0.08); });
 def('ui:error', 0.8, 0.15, '', (t) => { T(t, 'triangle', 220, 180, 0.12, 0.22); T(t + 0.1, 'triangle', 165, 150, 0.16, 0.22); N(t, 'bandpass', 500, 300, 2, 0.1, 0.08); });
@@ -1407,6 +1422,7 @@ function sfx(name, o, a, b, c) {
   PITCH = pitch;
   try { d.fn(now + 0.006 + delay, a, b, c); } catch (err) { warnOnce(err); }
   gClose();
+  return true;
 }
 const _at = { x: 0, z: 0, vol: 1, pitch: 1 };
 /** Shared positional options (valid until the next call). */
@@ -1430,6 +1446,15 @@ function voiceOf(id) {
   return v;
 }
 
+// A first interaction can arrive while Web Audio is resuming, or while
+// another effect holds the last voice. Retry briefly on the audio update.
+let discoveryUntil=0;
+function playDiscovery(){
+  if(performance.now()>discoveryUntil||still){discoveryUntil=0;return;}
+  if(!running())return;
+  if(sfx('journal:discovery',null))discoveryUntil=0;
+}
+
 function wire() {
   on('settings:changed', () => applyVolumes(false));
   on('game:start', () => {
@@ -1440,7 +1465,11 @@ function wire() {
   // ---- UI ----
   on('ui:open', () => sfx('ui:open', null));
   on('ui:close', () => sfx('ui:close', null));
-  on('journal:recorded', () => sfx('journal:recorded', null));
+  on('journal:recorded', e => {
+    if(e?.tab!=='animals'&&e?.tab!=='plants')return sfx('journal:recorded',null);
+    discoveryUntil=performance.now()+1250;
+    playDiscovery();
+  });
   on('ui:click', () => sfx('ui:click', null));
   on('ui:hover', () => sfx('ui:hover', null));
   on('ui:error', () => sfx('ui:error', null));
@@ -1550,8 +1579,9 @@ function wire() {
   on('quest:progress', () => sfx('quest:progress', null));
   on('quest:completed', () => sting(false));
   on('quest:tracked', () => sfx('ui:click', null));
-  on('dialogue:open', () => sfx('dialogue:open', null));
+  on('dialogue:open', e => { if(e?.id!=='world_species')sfx('dialogue:open', null); });
   on('dialogue:line', (p) => {
+    if(G.dialogue.id==='world_species')return;
     p = p || E;
     const id = p.speaker || 'narrator', text = typeof p.text === 'string' ? p.text : '';
     const kind = id === 'narrator' || (!p.name && !HEROES[id]) ? 1 : id === 'noctyra' ? 2 : 0;
@@ -1644,7 +1674,9 @@ export function update(dt) {
     if (cnt.a > 0 && now > lastEnd.a + 1) cnt.a = 0;
     pollT -= adt;
     if (pollT <= 0) { pollT = 0.5; applyVolumes(false); }     // settings may also change through a loaded save
+    if(discoveryUntil)playDiscovery();
     updateMusic(adt, now);
+    if (G.sys.space) return; // Earth ambience and traversal belong to the parked player.
     updateAmbience(adt, now);
     // traversal loops and stamina warning
     if (G.mode === 'play') {

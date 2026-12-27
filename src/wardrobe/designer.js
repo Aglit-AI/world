@@ -2,7 +2,7 @@ import {brandHeader, installMenuStyle, worldBack} from '../worldMenu.js';
 import { t, locale } from '../i18n.js';
 // The title edits a local preview. Opening a journey commits its final look.
 import { PALETTE } from '../creator/objects.js';
-import { BEARDS, DETAILS, FRINGES, EXTRAS, SKIN, FACES, SHAPES, SETS, cleanLook, features, lookKey } from './look.js';
+import { BEARDS, DETAILS, FRINGES, EXTRAS, SKIN, FACES, SHAPES, SETS, HEMS, wearsSkirt, cleanLook, features, lookKey } from './look.js';
 import { humanDetail, setHumanDetail } from '../anime/human.js';
 
 const pick = values => values[Math.floor(Math.random() * values.length)];
@@ -74,7 +74,12 @@ function styleLook(style, vary=false) {
     if(set===6)Object.assign(look,{coat:'blazer',accent:'ice',trim:'cream',boot:'laced'});
     if(set===5)Object.assign(look,{hat:'',coat:'puffer',main:'slate',legs:'ink',accent:'cream'});
   }else if(set===2)Object.assign(look,{boot:'tall',legwear:'socks',hat:'ribbon',bits:'maroon'});
-  if(!vary)return look;
+  if(!vary){
+    if(style[0]==='Rose Bowl')Object.assign(look,{lower:'wide',boot:'laced'});
+    if(style[0]==='Sather Hall')look.hem='knee';
+    if(style[0]==='Golden Hour')look.hem='midi';
+    return look;
+  }
   const offset=radius=>Math.round((Math.random()+Math.random()-1)*radius);
   if(Math.random()<.35)look.skin=pick(Object.keys(SKIN));
   if(Math.random()<.18)look.detail=pick(['freckles','beauty']);
@@ -109,16 +114,23 @@ const cuts={
   male:['sweep','shag','ivy','bramble','spikes','part','wispy','swept','knot','curls','bob'],
   female:['twins','buns','long','lob','braid','bob','tail','low','fringe','hime','pony','tails','shag','part']
 };
-// Main fabric, lower garment, trim, lining, highlights and footwear.
+// Large colour blocks, one repeated accent. Hair and eyes share the
+// palette, while every individual swatch remains available in the editor.
 const swatches=[
-  'indigo ink sand cream maroon walnut','cream maroon gold white rose walnut',
-  'pine iron sand cream sage walnut','rose slate cream white maroon ink',
-  'slate night ice cream blue iron','walnut ink butter cream clay walnut',
-  'night indigo gold ice sky ink','maroon iron sand cream gold walnut',
-  'sage walnut cream white pine walnut','lilac night ice cream violet iron',
-  'sand maroon gold cream walnut iron','ink slate mint ice teal cream',
-  'sky indigo cream white indigo walnut','clay ink butter cream sand iron',
-  'cream pine gold white sage oak','iron ink rose ice maroon night',
+  'pine ink gold cream mint ink walnut teal',
+  'teal night gold cream pine night ink pine',
+  'indigo ink ice white sky ink slate blue',
+  'maroon walnut gold cream cream walnut oak amber',
+  'cream pine gold white pine walnut walnut pine',
+  'violet night ice cream lilac night ink violet',
+  'rose maroon cream cream maroon walnut maroon rose',
+  'sky indigo ice white indigo indigo cream blue',
+  'night slate gold ice teal night ink teal',
+  'sage walnut cream cream pine walnut sand pine',
+  'clay ink gold cream maroon ink oak amber',
+  'lilac indigo ice white violet indigo slate violet',
+  'cream maroon gold white maroon walnut maroon amber',
+  'blue night ice white sky night ink blue',
 ];
 function randomLook(gender,previous,unrestricted) {
   const pool=styles.filter(s=>s[1]===gender);
@@ -127,24 +139,38 @@ function randomLook(gender,previous,unrestricted) {
   for(const key of [...Object.keys(EXTRAS),'collar','cape','sleeve','legwear','bits'])delete look[key];
   look.cut=deal(any?'allCuts':gender,any?Object.keys(SHAPES.cut):cuts[gender],previous?.cut);
   look.fringe=pick(['wisps','wisps','curtain','side','curl']);
-  look.hair=deal('hair',['ink','oak','walnut','maroon','slate','sand','night','cream','iron','lilac','blush'],previous?.hair);
-  look.coat=deal('jackets',Object.keys(SHAPES.coat),previous?.coat);
-  [look.main,look.legs,look.trim,look.accent,look.scarf,look.shoes]=deal('fabric',swatches).split(' ');
-  const sporty=['field','varsity','puffer','coast','bay','studio'].includes(look.coat);
-  const skirt=Math.random()<(male?(any?.085:0):sporty?.33:.76);
-  look.lower=skirt?pick(['pleats','pleats','tiers']):pick(['tapered','tapered','wide']);
-  look.boot=skirt?pick(['laced','tall','tall','snow']):'laced';
-  if(skirt)look.legwear=pick(['tights','socks','bare']);
-  if(!sporty&&Math.random()<.24)look.sleeve=pick(['bell','puff','cuff']);
-  look.bits=pick([look.scarf,look.main,look.trim]);
-  const long=['twins','tails','knot','buns','tail','low'].includes(look.cut);
-  if(look.coat==='robe'&&!skirt)look.collar='high';
-  if(Math.random()<.72)look.hat=long?deal('clips',['pins','starclip','leaves','ribbon','halo','blossom'],previous?.hat)
-    :deal('hats',Object.keys(EXTRAS.hat),previous?.hat);
-  if(look.hat!=='phones'&&Math.random()<(look.hat?.31:.7))look.face=deal('face',Object.keys(EXTRAS.face),previous?.face);
-  if(Math.random()<.37)look.hip=deal('belt',Object.keys(EXTRAS.hip),previous?.hip);
-  if(Math.random()<.24&&!long)look.back=deal('back',['pack','scrolls','sash'],previous?.back);
-  if(Math.random()<.34)look.aura=deal('aura',Object.keys(EXTRAS.aura),previous?.aura);
+  // Coordinate the outer cut and the space around it first.
+  // Every base garment remains independently selectable in Outfit.
+  look.coat=deal('jackets',['robe','long','grove','club','sailor','bay','blazer','field','dawn'],previous?.coat);
+  const palette=deal('fabric',swatches).split(' ');
+  [look.main,look.legs,look.trim,look.accent,look.scarf,look.shoes,look.hair,look.eyes]=palette;
+  const sporty=look.coat==='field';
+  const flowing=['robe','long','sailor','grove'].includes(look.coat);
+  const tied=['twins','tails','knot','buns','tail','low','pony','braid'].includes(look.cut);
+  const long=look.coat==='long',wrap=look.coat==='robe';
+  look.lower=long?'tapered':male?(wrap?'wide':'tapered'):
+    sporty?'tapered':wrap?'tiers':pick(['pleats','pleats','tiers']);
+  const skirt=wearsSkirt(look.lower,look.coat,!male);
+  if(skirt){
+    look.hem=wrap?pick(['midi','knee']):pick(['short','knee']);
+    look.legwear=pick(['tights','socks']);
+  }else delete look.hem;
+  look.boot=wrap?'laced':'tall';
+  look.sleeve=wrap||look.coat==='sailor'?'bell':look.coat==='dawn'?'puff':'cuff';
+  look.bits=look.scarf;
+  if(tied||['ivy','spikes','curls','bramble','sweep'].includes(look.cut))look.hat=pick(['pins','starclip','ribbon']);
+  else if(sporty)look.face=pick(['hoops','rounds','spark']);
+  else look.hat=deal('hats',['beret','blossom','lampcap','leaves','starclip'],previous?.hat);
+  // Leave the back free for braids and loose lengths. Repeat the
+  // mantle colour at the hairline and keep its clasp clear of high collars.
+  const cropped=['ivy','spikes','curls','bramble','sweep','bob','fringe','part','swept','knot','shag'].includes(look.cut);
+  if(cropped&&['field','bay','grove','blazer'].includes(look.coat)){
+    look.cape=flowing||look.lower==='wide'?'short':deal('mantles',['short','long','hood'],previous?.cape);
+    look.hat=pick(['beret','pins','starclip']);
+  }
+  if(flowing||look.coat==='blazer')look.hip=pick(['charm','bell','book']);
+  else if(!tied&&!sporty)look.face=pick(['pearls','drops']);
+  if(long||look.coat==='dawn')look.collar='high';
   return look;
 }
 
@@ -306,8 +332,6 @@ export function designer(parent, changeBase, tryOn, mirror=false, onBack=null) {
     control.dataset.key = key;
     control.onchange = () => {
       const value = control.value, change = { [key]: value };
-      if (key === 'lower' && value && value !== 'wide' && ['long','robe'].includes(look.coat)) change.coat = '';
-      if (key === 'coat' && ['long','robe'].includes(value) && look.lower !== 'wide') change.lower = '';
       if (key === 'cut') change.hat = '';
       update(change);
     };
@@ -350,8 +374,10 @@ export function designer(parent, changeBase, tryOn, mirror=false, onBack=null) {
     row(title).append(input,value); show();
   }
   function sync() {
-    const hem=fields.querySelector('[data-range="flare"]');
-    if(hem)hem.closest('label').hidden=!(['pleats','tiers'].includes(look.lower)||look.coat==='robe'||(look.coat==='long'&&look.lower!=='wide'));
+    const skirt=wearsSkirt(look.lower,look.coat,frame()==='female');
+    for(const el of fields.querySelectorAll('[data-key="hem"],[data-range="flare"],[data-key="legwear"]')){
+      el.closest('label').hidden=!skirt;
+    }
     for (const el of fields.querySelectorAll('[data-key]')) {
       const value = look[el.dataset.key] || '';
       if (el.tagName === 'SELECT') el.value = value;
@@ -447,6 +473,10 @@ export function designer(parent, changeBase, tryOn, mirror=false, onBack=null) {
         outfits.value = '';
       };
       row(labelFor('Outfit')).append(outfits);
+      select('Bottoms','lower',SHAPES.lower);
+      select('Skirt length','hem',HEMS);
+      range('Skirt width','flare',80,120,'%');
+      select('Legwear','legwear',SHAPES.legwear);
       const jackets=document.createElement('div');
       jackets.className='cut-grid';
       for (const [value,name] of Object.entries(SHAPES.coat)) {
@@ -456,7 +486,6 @@ export function designer(parent, changeBase, tryOn, mirror=false, onBack=null) {
         button.onclick=()=>{
           const coat=look.coat===value?'':value;
           const change={coat,sleeve:'',cape:'',collar:''};
-          if (['long','robe'].includes(coat) && look.lower!=='wide') change.lower='';
           update(change);
         };
         jackets.append(button);
@@ -465,9 +494,6 @@ export function designer(parent, changeBase, tryOn, mirror=false, onBack=null) {
       select('Sleeves','sleeve',SHAPES.sleeve);
       select('Collar','collar',SHAPES.collar);
       select('Cape','cape',SHAPES.cape);
-      select('Bottoms','lower',SHAPES.lower);
-      range('Skirt width','flare',80,120,'%');
-      select('Legwear','legwear',SHAPES.legwear);
       select('Boots','boot',SHAPES.boot);
       colors('Fabric','main',fabric); colors('Trim','trim',trim); colors('Bottoms','legs',fabric);
       colors('Lining','accent',trim); colors('Footwear','shoes',hair);

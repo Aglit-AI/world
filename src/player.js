@@ -1,3 +1,4 @@
+import {poweredSpeed,flightElevation,airRetention,rocketLift} from './pet/travel.js';
 // =============================================================================
 // Lumenreach — player.js
 // Procedural cel-shaded humanoids (heroes + NPCs) with part-based animation,
@@ -1496,7 +1497,7 @@ function updateHumanoid(h, dt, move01) {
   // loadout and temporary visibility overrides for the return to Dream Land.
   if (h.weapon) h.weapon.obj.visible = h.weaponShown && !G.sys.real && G.mode !== 'title';
   // A one-shot animation can outlive the movement state (especially a fall).
-  const flying = h === G.player.hum ? S.base === 'glide' && !P.grounded && !S.dead && !S.stunned && !P.ride : h.anim === 'glide';
+  const flying = h === G.player.hum ? S.base === 'glide' && !P.grounded && !S.dead && !S.stunned && !P.ride && !G.sys.space : h.anim === 'glide';
   if (h.flap || (h.kite && flying)) {
     h.flap ??= wings(h.root, 1.65, undefined, 0.73);
     h.flap(dt, flying ? 'glide' : 'ground');
@@ -1802,6 +1803,21 @@ function deckAt(x, z, y) {
 }
 const floorOf = (x, z, y) => Math.max(heightAt(x, z), deckAt(x, z, y));
 const onDeck = (x, z, y) => P.floors.length > 0 && deckAt(x, z, y) > heightAt(x, z) + 0.02;
+// A height field can include individual risers. Their apparent slope grows
+// without bound at slow speeds. Check the run under one stride as well as
+// the rise, so a continuous steep bank still needs a climb.
+function shortRiser(x, z, dx, dz, distance, rise, floor) {
+  if (!G.sys.real || !P.grounded || P.ride || P.shape || P.deck ||
+      rise > .23 || rise > P.stepUp || Math.abs(floor - P.pos.y) > .08) return false;
+  const reach = .24 / distance;
+  const back = heightAt(x - dx * reach, z - dz * reach);
+  const ahead = heightAt(x + dx * (1 + reach), z + dz * (1 + reach));
+  if (Math.abs(back - floor) > .23 || Math.abs(ahead - floor - rise) > .23 ||
+      ahead - back > (.48 + distance) * TAN_WALK) return false;
+  const head = floor + rise + C.HERO_HEIGHT;
+  return G.sys.climb?.solids.ceiling(x + dx, z + dz, floor + .01) >= head;
+}
+
 /**
  * Walk the hero horizontally by (vx,vz)*dt over the terrain: obstacles, world edge, and no walking up ground
  * steeper than MAX_WALK_SLOPE (the step is bent along the contour instead). Sets S.blocked / S.wallU* / S.movedD
@@ -1815,8 +1831,10 @@ function groundMove(dt, vx, vz) {
   let gh1 = floorOf(nx, nz, p.y);
   let dx = nx - ox, dz = nz - oz, d = Math.hypot(dx, dz);
   S.blocked = false;
-  if (d > 1e-5 && gh1 - gh0 > d * TAN_WALK && S.graceT <= 0 && !onDeck(nx, nz, p.y)) {
+  if (d > 1e-5 && gh1 - gh0 > d * TAN_WALK && S.graceT <= 0 && !onDeck(nx, nz, p.y) &&
+      !shortRiser(ox, oz, dx, dz, d, gh1 - gh0, gh0)) {
     S.blocked = true;
+    if (G.sys.real) { S.wallUX = dx / d; S.wallUZ = dz / d; }
     normalAt(ox + (dx / d) * 0.5, oz + (dz / d) * 0.5, _n);
     let ux = -_n.x, uz = -_n.z;
     const ul = Math.hypot(ux, uz);
@@ -1836,10 +1854,21 @@ function groundMove(dt, vx, vz) {
   return gh1;
 }
 
+function jumpSpeed() {
+  // A full Earth jump clears about 62 cm. Keep animal and island moves.
+  return G.sys.real && !P.ride ? 3.5 : C.JUMP_SPEED * (P.rideJump || 1);
+}
+function earthFall(v,dt) {
+  const h=flightElevation(G);
+  const half=.5*C.GRAVITY*dt/(1+h/6371000)**2;
+  v.y-=half;
+  const keep=airRetention(h,Math.hypot(v.x,v.y,v.z),dt,P.ride?.space);
+  v.x*=keep;v.z*=keep;v.y=v.y*keep-half;
+}
 function doJump() {
   G.sys.real?.balance?.release();
   const v = P.vel;
-  v.y = C.JUMP_SPEED * (P.rideJump || 1);                                 // a Cat Horse jumps higher (mount/)
+  v.y = jumpSpeed();
   P.grounded = false; P.airTime = 0; P.fallStart = P.pos.y;
   S.coyoteT = 0; S.jumpBufT = 0; S.jumped = true; S.holdLatch = false; S.fallHoldT = 0; S.sliding = false; S.hop = 0;
   setBase('air');
@@ -1860,9 +1889,11 @@ export function launch(yaw, barrel) {
   S.jumped = false;
   S.launched = true;
   P.yaw = G.cam.yaw = yaw;
-  P.vel.x = 22 * ux;
-  P.vel.y = 37;
-  P.vel.z = 22 * uz;
+  // Keep the cannon's authored arc and range under Earth gravity.
+  const launchScale = Math.sqrt(C.GRAVITY / 30);
+  P.vel.x = 22 * launchScale * ux;
+  P.vel.y = 37 * launchScale;
+  P.vel.z = 22 * launchScale * uz;
   G.sys.fx?.spawn('hitSpark', { ...P.pos, element: 'tide', scale: .78 });
   G.sys.fx?.spawn('trail', { follow: P, width: .095, color: '#78cde6', dur: .5 });
   G.sys.fx?.spawn('ring', { ...P.pos, radius: 2.4, color: '#74dfff', dur: .4 });
@@ -1896,9 +1927,16 @@ function canClimb() { return !S.exhausted && P.stamina > 0 && S.climbCdT <= 0 &&
  * enough to climb; without this look-ahead that band would fence off every cliff.
  */
 function climbableAhead(x, z, ux, uz) {
+  let steep = false;
   for (let d = 0; d <= 3.01; d += 0.6) {
     const sl = slopeAt(x + ux * d, z + uz * d);
     if (sl >= C.CLIMB_SLOPE) return true;
+    // Bridge the 48–55° band on Earth only after two uphill samples.
+    // A single curb or a noisy height texel should not start a climb.
+    if (G.sys.real && sl >= C.MAX_WALK_SLOPE) {
+      if (steep && heightAt(x + ux*d, z + uz*d) > heightAt(x + ux*(d-.6), z + uz*(d-.6))) return true;
+      steep = true;
+    } else steep = false;
     if (d > 0 && sl < C.MAX_WALK_SLOPE - 0.15) return false;
   }
   return false;
@@ -1931,6 +1969,27 @@ function flightMove(x, z) {
   if (d < .0001 || speed < .45 || v.x * dx + v.z * dz < .32 * speed * d) return;
   S.flyNX = dx / d; S.flyNZ = dz / d; S.flyHit = true;
 }
+function leaveRocket(grounded){
+  S.jumpBufT=S.coyoteT=0;S.flyHit=false;S.holdLatch=true;
+  S.climbCdT=.55;
+  const v=P.vel;
+  v.x=v.z=0;
+  if(!grounded){
+    // Release against the outside face. Airborne contact is not a landing.
+    setBase('air');P.grounded=false;P.airTime=0;P.fallStart=P.pos.y;
+    v.y=Math.min(0,v.y);
+  }
+  G.sys.mount.dismount(false,true);
+  // The ride pose raises the hips into the cockpit. Transfer that height
+  // to the exit motion once, so it is not also in the pose crossfade.
+  const h=S.active;
+  if(h){
+    h.pose[BY]=0;
+    setAnim(h,'fall',{restart:true});
+  }
+  P.rocketExit=reducedLaunchMotion?.matches?1:0;
+  if(grounded)S.landAnimT=.32;
+}
 function stepFly(dt, act) {
   const p = P.pos, v = P.vel;
   P.airTime += dt; P.sprinting = false; P.fallStart = p.y;                       // no fall damage from where the flight began
@@ -1938,7 +1997,15 @@ function stepFly(dt, act) {
   // Resolve a fresh tap on release, so continuing to hold the takeoff
   // button, or pressing and holding again to climb, never folds the wings.
   if (act.jump) S.foldTap = .22;
-  const fold = act.drop || (S.foldTap > 0 && !act.jumpHeld);
+  const drive=P.ride?.space&&G.sys.real;
+  if(!drive&&P.ride?.takingOff&&above>12)P.ride.takingOff=false;
+  const liftOff=rocketLift(P.ride,act,above);
+  const rising=act.jumpHeld||liftOff;
+  if(drive){
+    if(act.drop)P.ride.descending=true;
+    if(act.jumpHeld)P.ride.descending=false;
+  }
+  const fold = !drive&&(act.drop || (S.foldTap > 0 && !act.jumpHeld));
   S.foldTap = act.jumpHeld ? Math.max(0, S.foldTap - dt) : 0;
   if (fold || (act.attack && above >= C.PLUNGE_MIN_HEIGHT)) {
     S.glideCdT = 0.3; S.holdLatch = true; S.jumpBufT = 0; S.jumped = false; S.coyoteT = 0;
@@ -1949,25 +2016,57 @@ function stepFly(dt, act) {
   }
   const go = wishMag > 0.05, sp = go ? (act.sprint ? FLY.fast : FLY.speed) * wishMag : 0;
   if (go) P.yaw = dampAngle(P.yaw, Math.atan2(wishX, wishZ), 5, dt);
-  v.x = damp(v.x, go ? Math.sin(P.yaw) * sp : 0, 3.2, dt); v.z = damp(v.z, go ? Math.cos(P.yaw) * sp : 0, 3.2, dt);
+  // Releasing thrust coasts under gravity. Explicit Fall allows lateral
+  // steering without firing the main engine again until Rise.
+  const fall=drive&&!rising&&(P.ride.descending||!go);
+  const verticalDt=fall?(G.time.fallDt??dt):dt;
+  if(fall){
+    const push=go?12*wishMag*verticalDt*(act.sprint?1.6:1):0;
+    if(push){v.x+=wishX*push;v.z+=wishZ*push;}
+  }else{
+    v.x = damp(v.x, go ? Math.sin(P.yaw) * sp : 0, 3.2, dt);
+    v.z = damp(v.z, go ? Math.cos(P.yaw) * sp : 0, 3.2, dt);
+  }
   // Use the player's pitch, independent of saddle framing and obstacle avoidance.
   // Keep the normal third-person view level. Only forward input follows the view.
   const pitch = G.cam.pitch;
   const tilt = pitch < 0 ? -pitch : pitch > .32 ? .32 - pitch : 0;
   const forward = go ? Math.max(0, G.intent.moveZ) : 0;
-  let up = act.jumpHeld && S.baseT > 0.15 ? FLY.rise
+  let up = rising && (liftOff || S.baseT > 0.15) ? FLY.rise
     : Math.sin(tilt) * (act.sprint ? FLY.fast : FLY.speed) * forward;
   if (up > 0) {
     const lift = P.ride?.flight || activePerk(G.world)?.lift;
     up = Math.min(FLY.climb, up * (lift ? 1.3 : 1));
     if (!G.sys.real) up *= clamp((FLY.ceiling + (lift ? 25 : 0) - p.y) / 12, 0, 1);
   }
-  v.y = damp(v.y, up, 4.5, dt);
-  flightMove(p.x + (v.x + S.knockX) * dt, p.z + (v.z + S.knockZ) * dt);
+  const initialY=v.y;
+  if(drive&&rising&&(liftOff||S.baseT>.15)){
+    v.y=v.y<0?damp(v.y,5,3.2,dt):Math.min(120,poweredSpeed(v.y,dt*(act.sprint?1.6:1)));
+  }else if(fall){
+    earthFall(v,verticalDt);
+  }else v.y=damp(v.y,up,drive?1.35:4.5,dt);
+  flightMove(p.x + (v.x + S.knockX) * verticalDt, p.z + (v.z + S.knockZ) * verticalDt);
   const nx = _mv.x, nz = _mv.z, gh = floorOf(nx, nz, p.y), floor = Math.max(gh, FLOAT_Y + 0.6);
-  let ny = p.y + v.y * dt;
-  if (!act.jumpHeld && v.y < 0 && G.sys.real?.catchCar(nx,nz,p.y,ny)) { land(p.y, 0, false); return; }
+  let ny = p.y + (fall ? (initialY+v.y)*.5 : v.y)*verticalDt;
+  if (!rising && v.y < 0 && G.sys.real?.catchCar(nx,nz,p.y,ny)) { land(p.y, 0, false); return; }
+  if(P.ride?.rocket){
+    if(gh>=FLOAT_Y&&ny<=gh&&gh<=p.y+.35&&v.y<=0){
+      p.x=nx;p.z=nz;land(gh,0,false);return;
+    }
+    if(S.flyHit||gh>p.y+.35&&ny<gh||P.ride.contact?.(G.sys.climb?.solids,p,nx,ny,nz)){
+      // Stay on the clear side of the obstruction, including overhangs.
+      const support=floorOf(p.x,p.z,p.y);
+      if(p.y<=support+.08)land(support,0,false);
+      else leaveRocket(false);
+      return;
+    }
+  }
   p.x = nx; p.z = nz;
+  if(drive&&ny<=0&&v.y<0&&!act.jumpHeld&&(gh< -C.SWIM_DEPTH||G.sys.real.oceanAt(nx,nz))){
+    // Cross the mean waterline only once. Ground and dive share the
+    // camera while the mounted boom retracts and the swimmer surfaces.
+    p.y=0;P.fallStart=0;enterSwim(true);return;
+  }
   if (ny <= floor) {
     if (gh >= FLOAT_Y && v.y <= 0 && !act.jumpHeld && (onDeck(nx, nz, p.y) || slopeAt(nx, nz) <= C.MAX_WALK_SLOPE + STEEP_PAD)) { land(gh, 0, false); return; }
     ny = floor; if (v.y < 0) v.y = 0;                                            // skim over water and up steep ground
@@ -2002,6 +2101,10 @@ function land(gh, speed, plunge) {
   P.grounded = true; P.airTime = 0;
   S.sliding = false; S.slideStuckT = 0; S.jumped = false; S.fallHoldT = 0;
   setBase('ground');
+  if(P.ride?.space)P.ride.descending=false;
+  // Only disembark on the airborne → grounded transition. Mounting a
+  // rocket on the launch pad must leave it ready to take off.
+  if(P.ride?.rocket)leaveRocket(true);
   const wet = gh < -0.3;
   EV_LAND.speed = speed; EV_LAND.hard = speed > 15;
   emit('player:land', EV_LAND);
@@ -2045,6 +2148,11 @@ function drown() {
 // ---- state steps ---------------------------------------------------------------------------
 function stepGround(dt, act) {
   const p = P.pos, v = P.vel;
+  if (!P.ride && !P.seat && !P.deck && G.sys.real?.oceanAt?.(p.x,p.z) && !onDeck(p.x,p.z,p.y)) {
+    enterSwim(false);
+    stepSwim(dt,act);
+    return;
+  }
   // ground too steep to stand on: slide
   if (S.graceT <= 0 && slopeAt(p.x, p.z) > C.MAX_WALK_SLOPE + STEEP_PAD && !onDeck(p.x, p.z, p.y)) {
     P.grounded = false; P.airTime = 0; P.fallStart = p.y;
@@ -2141,7 +2249,7 @@ function stepAir(dt, act) {
       const above = p.y - Math.max(floorOf(p.x, p.z, p.y), FLOAT_Y);
       // Windkite: press jump in the air, or keep it held while falling
       if (act.jumpHeld && v.y < 0 && !S.holdLatch) S.fallHoldT += dt; else S.fallHoldT = 0;
-      const press = act.jump && S.coyoteT <= 0 && P.airTime > 0.1 && above > 0.8;
+      const press = act.jump && S.coyoteT <= 0 && P.airTime > 0.1 && above > (G.sys.real && !P.ride ? .18 : .8);
       const hold = S.fallHoldT >= 0.25 && above > 2.0;
       // An intentional buffalo jump opens the wings once clear of the ground.
       // Dropping clears jumped, so flight stays off until another jump.
@@ -2155,10 +2263,21 @@ function stepAir(dt, act) {
       }
     }
   }
-  // gravity (releasing jump early cuts the rise short)
-  if (plunge) v.y -= C.GRAVITY * 3 * dt;
-  else v.y -= C.GRAVITY * (v.y > 0 && S.jumped && !act.jumpHeld ? 2.2 : 1) * dt;
-  if (v.y < -C.TERMINAL_FALL) v.y = -C.TERMINAL_FALL;
+  // Standard gravity in metres per second squared. A short tap limits
+  // launch speed once, without increasing gravity during free fall.
+  if (S.jumped && !act.jumpHeld && !P.ride?.flight) v.y = Math.min(v.y, jumpSpeed() * .67);
+  const vy0 = v.y;
+  const gravity = C.GRAVITY * (plunge ? 3 : 1);
+  const elapsed=G.sys.real&&!plunge?(G.time.fallDt??dt):dt;
+  let dy;
+  if(G.sys.real&&!plunge&&!S.launched){
+    earthFall(v,elapsed);
+    dy=(vy0+v.y)*.5*elapsed;
+  }else{
+    const fallingTime = clamp((vy0 + C.TERMINAL_FALL) / gravity, 0, elapsed);
+    v.y = Math.max(-C.TERMINAL_FALL, vy0 - gravity * elapsed);
+    dy = (vy0 + v.y) * .5 * fallingTime + v.y * (elapsed - fallingTime);
+  }
   // air control
   if (!plunge && !S.sliding && !S.launched) {
     if (wishMag > 0.01) {
@@ -2169,7 +2288,7 @@ function stepAir(dt, act) {
     } else { const f = Math.exp(-0.7 * dt); v.x *= f; v.z *= f; }
   }
   resolveXZ(p.x + (v.x + S.knockX) * dt, p.z + (v.z + S.knockZ) * dt);
-  const nx = _mv.x, nz = _mv.z, ny = p.y + v.y * dt;
+  const nx = _mv.x, nz = _mv.z, ny = p.y + dy;
   if (!plunge && v.y < 0 && G.sys.real?.catchCar(nx,nz,p.y,ny)) {
     setBase('ground'); P.fallStart = p.y; P.airTime = 0; return;
   }
@@ -2291,7 +2410,7 @@ function stepClimb(dt, act) {
   if (act.jump && S.leapT <= 0) {
     if (mz < -0.3) {                                     // kick off the wall
       spend(C.COST_CLIMB_JUMP * 0.5);
-      v.x = -ux * 5.5; v.z = -uz * 5.5; v.y = 7.5;
+      v.x = -ux * 5.5; v.z = -uz * 5.5; v.y = 4.29;
       P.yaw = Math.atan2(-ux, -uz);
       P.airTime = 0; P.fallStart = p.y;
       S.climbCdT = 0.45; S.jumped = true; S.jumpBufT = 0; S.coyoteT = 0; S.holdLatch = true;
@@ -2326,6 +2445,34 @@ function stepSwim(dt, act) {
   const p = P.pos, v = P.vel;
   const fast = act.sprint && wishMag > 0.2 && P.stamina > 0;
   P.sprinting = fast;
+  // Keep collision, camera and saved altitude in the mapped ground frame.
+  // Only the rendered rig is submerged. World exploration has no drowning timer.
+  if (G.sys.real) {
+    if(act.jump){
+      if(G.sys.real.underwater)G.sys.real.underwater.rise();
+      else{doJump();return}
+    }
+    const sea=G.sys.real.underwater;
+    const sp=(sea?.travelSpeed(fast)||(fast?C.SWIM_FAST_SPEED:C.SWIM_SPEED))*wishMag;
+    let vx=wishX*sp,vz=wishZ*sp;
+    if(sea&&!sea.walking){
+      // Rotate just the forward component into the camera's vertical plane.
+      // The map controller owns X/Z and the dive owns positive-down metres.
+      const sx=Math.sin(G.cam.yaw),sz=Math.cos(G.cam.yaw);
+      const forward=vx*sx+vz*sz,tilt=G.cam.pitch;
+      const loss=forward*(1-Math.cos(tilt));
+      vx-=sx*loss;vz-=sz*loss;
+      sea.downSpeed=forward*Math.sin(tilt);
+    }
+    steer(vx,vz,(sea?.sub?42:sea?.cat?30:wishMag>.01?13:6)*dt);
+    if(wishMag>.05)P.yaw=dampAngle(P.yaw,Math.atan2(wishX,wishZ),6,dt);
+    p.y=groundMove(dt,v.x,v.z);
+    v.y=0; P.fallStart=p.y; S.jumpBufT=0;
+    if(P.ride||!G.sys.real.oceanAt(p.x,p.z)||onDeck(p.x,p.z,p.y)){
+      setBase('ground');P.grounded=true;S.graceT=.4;
+    }
+    return;
+  }
   spend((fast ? C.COST_SWIM_FAST : C.COST_SWIM * (wishMag > 0.1 ? 1 : 0.35)) * dt);
   if (P.stamina <= 0 && !S.dead) { drown(); return; }
   const sp = (fast ? C.SWIM_FAST_SPEED : C.SWIM_SPEED) * S.moveMul * wishMag;
@@ -2467,6 +2614,13 @@ export function update(dt) {
     }
   }
 
+  // Equipping a rocket on a pad starts the engine in the normal flight
+  // controller. Restoring an airborne save or changing mounts never jumps.
+  if(free&&P.ride?.takingOff&&P.grounded&&!P.deck&&!P.seat){
+    startGlide();
+    P.airTime=0;P.grounded=false;S.coyoteT=0;S.hop=S.hopVis=0;
+    v.x=v.z=0;v.y=1.5;
+  }
   // --- physics
   if (P.deck?.car && act.jump) {
     P.deck.dismount();
@@ -2552,13 +2706,32 @@ export function update(dt) {
       case 'plunge': name = 'plunge'; break;
       case 'glide': name = 'glide'; break;
       case 'climb': name = 'climb'; sp01 = Math.min(1.6, (S.climbSpeed / C.CLIMB_SPEED) * 0.6); break;
-      case 'swim': name = 'swim'; sp01 = P.speed / C.SWIM_FAST_SPEED; break;
+      case 'swim': {
+        const sea=G.sys.real?.underwater;
+        if(sea?.walking){
+          name=P.speed>.12?'walk':'idle';
+          sp01=P.speed/C.SPRINT_SPEED;
+        }else{
+          name=sea?.cat?'ride':'swim';
+          sp01=P.speed/C.SWIM_FAST_SPEED;
+        }
+        break;
+      }
       case 'dash': name = 'dash'; break;
       default: break;                                     // 'action': the attack animation is already playing
     }
   }
+  if(P.rocketExit!=null){
+    if(P.ride||S.dead||S.stunned||P.rocketExit>=1)P.rocketExit=null;
+    else{
+      P.rocketExit=Math.min(1,P.rocketExit+dt/.96);
+      if(P.rocketExit<.82&&P.grounded&&!P.action){
+        name='fall';S.landAnimT=.32;
+      }
+    }
+  }
   if (P.ride && name) name = 'ride';                                        // on a Cat Horse (mount/)
-  else if (P.deck && name && name !== 'death') name = P.deck.local && P.deck.car ? 'idle' : 'sit';
+  else if (P.deck && name && name !== 'death') name = P.deck.local && (P.deck.car || P.deck.elevator) ? 'idle' : 'sit';
   else if (P.seat && (name === 'idle' || name === 'walk' || name === 'run' || name === 'land')) name = P.seat.bed ? 'rest' : 'sit';
   if (name === 'idle' && G.sys.net && G.sys.net.posing) name = null;   // a gesture for friends (src/net/)
   h.onStrap=!!(P.grounded&&G.sys.real?.balance?.riding);
@@ -2572,7 +2745,17 @@ export function update(dt) {
   S.bank = damp(S.bank, clamp(-S.yawRate * 0.045 * run, -0.3, 0.3), 8, dt);
   S.mvAcc = damp(S.mvAcc || 0, run > 0 ? (P.speed - (S.mvSp0 ?? P.speed)) / dt : 0, 6, dt); S.mvSp0 = P.speed;   // lean into runs (src/move/)
   S.tilt = damp(S.tilt, S.base === 'climb' ? P.climb && P.climb.on ? 0 : clamp(HALF_PI - slopeAt(p.x, p.z), 0, 0.75) * 0.9 : runLean(run, S.mvAcc), 10, dt);
-  h.root.position.set(p.x, p.y + S.hopVis + (S.base === 'swim' ? Math.sin(G.time.now * 2.1) * 0.035 : 0), p.z);
+  const floatOffset=S.base!=='swim'||G.sys.real?.underwater?.walking?0:G.sys.real?
+    FLOAT_Y + G.sys.real.waveAt(p.x,p.z) : Math.sin(G.time.now * 2.1)*.035;
+  h.root.position.set(p.x,p.y+S.hopVis+floatOffset,p.z);
+  if(P.rocketExit!=null){
+    // Only the rendered body steps out. The controller and its hitbox
+    // are already free to walk, jump or fall from the point of contact.
+    const t=smoothstep(0,.84,P.rocketExit),reach=2.6*Math.sin(PI*t);
+    h.root.position.y+=(14-h.hipY)*(1-t)+.5*Math.sin(PI*t);
+    h.root.position.x-=Math.sin(G.cam.yaw)*reach;
+    h.root.position.z-=Math.cos(G.cam.yaw)*reach;
+  }
   h.root.rotation.y = P.yaw;
   h.rig.rotation.set(S.tilt, 0, S.bank);
   if (S.tumble) {
@@ -2594,6 +2777,7 @@ export function update(dt) {
 // ---- public controller API ---------------------------------------------------------------------
 /** Put the hero on the ground at (x,z): zero velocity, camera snapped behind, emits 'player:teleport'. */
 export function teleport(x, z, yaw) {
+  P.rocketExit=null;
   S.tumble = null;
   P.seat = null;
   const lim = C.WORLD_HALF - 3;
@@ -2619,18 +2803,22 @@ export function teleport(x, z, yaw) {
 
 /** Resume powered World flight after teleport and any required remount. */
 export function resumeFlight(altitude) {
+  // The district teleport initializes the surface underneath the aircraft.
+  // A sea below the player does not mean they have entered the water.
+  const returning=!!G.sys.space&&!!P.ride?.space;
   if (G.mode !== 'play' || !G.sys.real || !S.ready || !heroAlive() || S.dead || S.stunned ||
-      !P.grounded || P.deck || P.seat || P.climb?.on || P.action || !canFly() ||
+      (!returning&&!P.grounded) || P.deck || P.seat || P.climb?.on || P.action || !canFly() ||
       !Number.isFinite(altitude) || altitude <= 0 || altitude > 20000) return false;
   const p = P.pos, floor = G.sys.real.footHeight(p.x, p.z);
   if (!Number.isFinite(floor)) return false;
+  if(P.ride?.rocket)P.ride.takingOff=false;
   // Enter the same controller state as takeoff before raising the hero.
   // Clear velocity and fall history so the first frame is already hovering.
   startGlide();
   P.grounded = false;
   P.vel.x = P.vel.y = P.vel.z = 0;
-  P.airTime = 0;
-  p.y = P.fallStart = floor + altitude;
+  P.airTime = returning?1:0;
+  p.y = P.fallStart = (returning?Math.max(0,floor):floor) + altitude;
   if (S.active) placeModel(S.active);
   CAM.snap = true;
   refreshLabel();
@@ -2730,6 +2918,21 @@ function overFoe(cx, cy, cz) {
   const r = e.radius * 1.3, k = 1 - Math.max(0, Math.min(1, (Math.hypot(cx - e.x, cz - e.z) - r) / 2.5)); if (k <= 0) return cy;
   const top = e.y + e.height * 1.15 + 0.8; return cy >= top ? cy : cy + (top - cy) * k * k * (3 - 2 * k);
 }
+// Resume the same boom after atmospheric flight, including the vehicle's
+// clearance. Resetting to the on-foot distance puts the lens inside the hull.
+export function cameraDistance(){return CAM.dist;}
+export function recenterCamera(dx,dz){
+  CAM.tx+=dx;CAM.tz+=dz;
+  const eye=G.three.camera.position;
+  eye.x+=dx;eye.z+=dz;
+}
+export function resumeFlightCamera(distance,focus){
+  const p=G.player;
+  CAM.tx=p.pos.x;CAM.ty=p.pos.y+focus;CAM.tz=p.pos.z;
+  CAM.snap=false;CAM.dist=distance;CAM.lift=CAM.dlg=0;
+  CAM.buffalo=p.ride?.flight?1:0;CAM.rocket=p.ride?.rocket?1:0;
+}
+
 function writeCamera(cx, cy, cz, lx, ly, lz) {
   cy = overFoe(cx, cy, cz);
   const cam = G.cam, camera = S.camera;
@@ -2799,6 +3002,14 @@ export function updateCamera(dt) {
     writeCamera(cx, cy, cz, tc.x, base + 6, tc.z);
     return;
   }
+  if(P.deck?.elevator&&G.sys.real){
+    const {eyeX,eyeZ,yaw}=P.deck,eyeY=P.pos.y+1.56;
+    if(S.active)S.active.root.visible=false;
+    cam.fov=baseFov()+9;
+    writeCamera(eyeX,eyeY,eyeZ,eyeX+Math.sin(yaw),eyeY+.065,eyeZ+Math.cos(yaw));
+    CAM.tx=P.pos.x;CAM.ty=eyeY;CAM.tz=P.pos.z;CAM.dist=.56;
+    return;
+  }
   const shot = mode === 'dialogue' && G.dialogue.id === 'world_artwork'
     ? G.sys.real?.artView?.(camera.aspect) : null;
   if (CAM.snap || !G.sys.real || (!shot && mode !== 'play')) {
@@ -2837,8 +3048,15 @@ export function updateCamera(dt) {
 
   // --- follow point (chest), smoothed so steps and hops do not jolt the view
   // Frame the rider above the folded wings, easing out for the full span.
-  CAM.buffalo = damp(CAM.buffalo || 0, P.ride?.flight ? 1 : 0, 6, dt);
-  const tx = p.x, ty = p.y + CAM.buffalo * .51 + (P.shape ? P.shape.up : 1.35) + S.hopVis * 0.5, tz = p.z;
+  const previousTrim=CAM.buffalo||0;
+  const splash=P.state==='swim'&&!P.ride&&(CAM.rocket||previousTrim)>.001;
+  const exiting=P.rocketExit!=null;
+  const ease=splash?3:6;
+  CAM.buffalo=damp(previousTrim,P.ride?.flight?1:0,ease,dt);
+  const remaining=exiting?1-smoothstep(.06,.95,P.rocketExit):0;
+  CAM.rocket=exiting?Math.min(CAM.rocket||0,remaining):damp(CAM.rocket||0,P.ride?.rocket?1:0,ease,dt);
+  if(splash)cam.pitch=clamp(cam.pitch+.245*(previousTrim-CAM.buffalo),C.CAM_PITCH_MIN,C.CAM_PITCH_MAX);
+  const tx = p.x, ty = p.y + CAM.rocket*9 + CAM.buffalo * .51 + (P.shape ? P.shape.up : 1.35) + S.hopVis * 0.5, tz = p.z;
   if (CAM.snap || Math.abs(tx - CAM.tx) + Math.abs(ty - CAM.ty) + Math.abs(tz - CAM.tz) > 30) {
     CAM.tx = tx; CAM.ty = ty; CAM.tz = tz; CAM.dist = cam.dist; CAM.dlg = 0; CAM.lift = -1; CAM.snap = false;
   } else {
@@ -2848,7 +3066,7 @@ export function updateCamera(dt) {
   CAM.fight = damp(CAM.fight, G.combat.inCombat && mode === 'play' ? 1 : 0, 1.4, dt);
   let lx = CAM.tx, ly = CAM.ty + (cam.up || 0), lz = CAM.tz, wantDist = Math.max(cam.dist, Math.min(cam.dist + CAM.fight * C.CAM_FIGHT, C.CAM_DIST_MAX)) + (P.shape ? P.shape.back : 0) + (cam.back || 0);      // back, up: room for a tall foe (worldboss/arena.js)
 
-  wantDist += CAM.buffalo * (P.grounded ? 1.45 : 2.4);
+  wantDist += CAM.rocket*26 + CAM.buffalo * (P.grounded ? 1.45 : 2.4);
   // --- dialogue: over-the-shoulder two-shot of the hero and whoever G.cam.focus points at
   const f = shot ? null : cam.focus;
   if (mode === 'dialogue' && f) {
@@ -2876,7 +3094,14 @@ export function updateCamera(dt) {
     if (h < 0) break;
   }
   CAM.lift = CAM.lift < 0 ? lift : damp(CAM.lift, lift, lift > CAM.lift ? 9 : 2.5, dt);
-  const pitch = Math.min(1.3, cam.pitch + CAM.lift + CAM.buffalo * .245 * (1 - CAM.dlg));
+  // Ease the lens above the pad before a tall vehicle reaches the ground.
+  // A ray through the hull should never pull the camera inside the engines.
+  let pitch = Math.min(1.3, cam.pitch + CAM.lift + CAM.buffalo * .245 * (1 - CAM.dlg));
+  if(P.ride?.rocket||splash||exiting){
+    const clear=Math.max(0,oy-Math.max(0,heightAt(p.x,p.z))-2);
+    const limit=-Math.asin(Math.min(1,clear/Math.max(1,wantDist)));
+    pitch=Math.max(pitch,limit);
+  }
   const cp = Math.cos(pitch), sp = Math.sin(pitch);
   const bx = -Math.sin(cam.yaw) * cp, by = sp, bz = -Math.cos(cam.yaw) * cp;       // from the follow point back to the camera
   let maxD = wantDist;
@@ -2893,7 +3118,7 @@ export function updateCamera(dt) {
   const fast = (P.sprinting && P.moving) || S.base === 'glide' || S.base === 'dash';
   cam.fov = damp(cam.fov, baseFov() + (S.launched && !reducedLaunchMotion?.matches ? 8 * clamp01(P.vel.y / 30) : fast ? 6 : 0) - CAM.dlg * 6 + (CAM.tall > 0.01 ? 9 : 0), 5, dt);
   // squeezed against a wall: do not fill the screen with the back of the hero's head
-  if (S.active) S.active.root.visible = Math.hypot(cx - lx, cy - oy, cz - lz) > 1.15;
+  if (S.active) S.active.root.visible = !P.ride?.car && Math.hypot(cx - lx, cy - oy, cz - lz) > 1.15;
   const targetY = oy + tallView(cx, cy, cz, lx, oy, lz, dt);
   if (shot || artFrame) presentArt(shot, dt, cx, cy, cz, lx, targetY, lz);
   else writeCamera(cx, cy, cz, lx, targetY, lz);

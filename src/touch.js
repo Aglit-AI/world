@@ -142,7 +142,7 @@ function bindInteraction() {
   button.innerHTML = '<span class="pr-verb">' + msg('pets.dismount', 'Dismount') + '</span>';
   button.addEventListener('click', () => {
     const mount = G.sys.mount;
-    if (G.mode === 'play' && !G.focus && !G.uiHold && mount?.isRiding() && !mount.isOpen()) mount.dismount();
+    if (!G.sys.space && G.mode === 'play' && !G.focus && !G.uiHold && mount?.isRiding() && !mount.isOpen()) mount.dismount();
   });
   prompt.after(button);
 }
@@ -177,7 +177,7 @@ function bindButton(n) {
     if (id === 'jump' && wing.phase) flyStop();
     if (id === 'jump' && poweredFlight()) { inp('setVirtualButton', 'rise', true); return; }
     // Start the jump immediately. Release before takeoff for an ordinary hop.
-    if (id === 'jump' && sharedJump() && G.player?.grounded) { fly(true, true); return; }
+    if (id === 'jump' && !G.sys.space && sharedJump() && G.player?.grounded) { fly(true, true); return; }
     if (id === 'parry') { const tm = G.sys && G.sys.timing; if (tm && tm.press) tm.press(); return; }
     inp('setVirtualButton', vb, true);
   });
@@ -230,7 +230,7 @@ function flyStop() {
 const canFly = () => !!G.quests?.flags;
 const sharedJump = () => G.sys.real && canFly() && !document.documentElement.classList.contains('rs-on');
 
-const poweredFlight = () => sharedJump() && G.player.state === 'glide' && (G.player.ride?.flight || G.quests.flags.flight);
+const poweredFlight = () => G.sys.space?.airborne || !G.sys.space && sharedJump() && G.player.state === 'glide' && (G.player.ride?.flight || G.quests.flags.flight);
 
 // The ring stays in its CSS position. Capture one thumb and clamp only
 // the knob, even if the thumb slides well beyond the edge of the ring.
@@ -343,25 +343,27 @@ function frame() {
   flyFrame();
   if (!G.sys.real) updateCooldowns();
   const combined = sharedJump();
-  T.btn.fly.classList.toggle('off', !canFly() || combined);
-  const dashLabel = G.sys.real ? t('controls.sprint','Sprint') : t('touch.dash','Dodge');
+  const swimming=!!G.sys.real && G.player.state==='swim';
+  T.btn.fly.classList.toggle('off', swimming || !canFly() || combined);
+  const dashLabel = G.sys.space?.airborne ? t('space.boost','Boost') :
+    G.sys.real ? t('controls.sprint','Sprint') : t('touch.dash','Dodge');
   if (T.btn.dash.getAttribute('aria-label') !== dashLabel) T.btn.dash.setAttribute('aria-label', dashLabel);
-  const gliding = G.player.state === 'glide', rising = poweredFlight();
+  const gliding = !G.sys.space && G.player.state === 'glide', rising = poweredFlight();
   // Powered flight has two distinct actions, Rise and Fall. A regular
   // glide has only one, so give it the main button without duplicating it.
   const glideOnly = combined && gliding && !rising;
   T.btn.drop.classList.toggle('show', !glideOnly && !!T.hud.querySelector('.tb-drop.show'));
-  const dropLabel = gliding ? t('touch.fall', 'Fall') : t('touch.drop', 'Let go');
+  const dropLabel = gliding || G.sys.space?.canDescend ? t('touch.fall', 'Fall') : t('touch.drop', 'Let go');
   if (T.btn.drop.getAttribute('aria-label') !== dropLabel) T.btn.drop.setAttribute('aria-label', dropLabel);
-  const jumpLabel = rising ? t('touch.rise', 'Rise') : glideOnly ? dropLabel
+  const jumpLabel = G.sys.space?.airborne ? t('touch.rise','Rise') : G.sys.space ? t('touch.jump','Jump') : swimming && !G.sys.real.underwater ? t('touch.jump','Jump') : swimming || rising ? t('touch.rise', 'Rise') : glideOnly ? dropLabel
     : gliding ? t('touch.land','Land') : G.player.grounded ? t('touch.jump','Jump')
     : combined ? t('touch.fly','Fly') : t('touch.glide','Glide');
   if (T.btn.jump.getAttribute('aria-label') !== jumpLabel) {
     T.btn.jump.setAttribute('aria-label', jumpLabel);
-    T.btn.jump.querySelector('.tc-g').innerHTML = svg(rising || G.player.grounded ? GLYPH.jump : gliding ? GLYPH.drop : GLYPH.fly);
+    T.btn.jump.querySelector('.tc-g').innerHTML = svg(G.sys.space || swimming || rising || G.player.grounded ? GLYPH.jump : gliding ? GLYPH.drop : GLYPH.fly);
   }
   const lock = T.btn.lock, p = G.player;
-  T.dismount.classList.toggle('on', !!(G.sys.real && !G.focus && !G.uiHold && G.sys.mount?.isRiding()));
+  T.dismount.classList.toggle('on', !!(!G.sys.space && G.sys.real && !G.focus && !G.uiHold && G.sys.mount?.isRiding()));
   lock.classList.toggle('off', !!G.settings.autoTarget && !p.lockOn && !p.targetId && !G.combat.inCombat && !lock.classList.contains('down'));
 }
 

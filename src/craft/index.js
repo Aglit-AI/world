@@ -18,10 +18,10 @@ export const isOpen = panel.isOpen;
 let scene = null, slip = null, slipT = 0;
 const ui = () => G.sys.ui;
 
-/** Open the screen from play or from any open menu; from play the bag waits beneath it, so the hero stands still. */
+/** Open the screen from play or from any open menu; from play the pause menu waits beneath it, so the hero stands still. */
 export function openPanel(o = {}) {
   if (G.sys.real || panel.isOpen() || !ui()) return;
-  if (G.mode === 'play') { ui().openMenu('inventory'); if (G.mode !== 'menu') return; panel.open({ ...o, onClose: () => ui().closeMenu() }); }
+  if (G.mode === 'play') { ui().openMenu('pause'); if (G.mode !== 'menu') return; panel.open({ ...o, onClose: () => ui().closeMenu() }); }
   else if (G.mode === 'menu') panel.open({ ...o, onClose: () => { if (G.menu && ui().refreshMenu) ui().refreshMenu(); } });
 }
 
@@ -111,7 +111,7 @@ function remade(r) { if (!again) return; again = false; if (r.ok) putOn(r); emit
 /** Fishing needs a rod. Every journey starts with one; when it breaks the next is a few masks and straws away. */
 export function canFish() {
   if (wear.toolOf('rod')) return true;
-  emit('toast', { text: 'You need a fishing rod. Make one from cracked masks and wheat with ; or in your bag.', kind: 'warn' });
+  emit('toast', { text: 'You need a fishing rod. Make one from cracked masks and wheat with ;.', kind: 'warn' });
   return false;
 }
 

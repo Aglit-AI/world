@@ -1,3 +1,4 @@
+import {inWater,canSummon} from '../pet/travel.js';
 // =============================================================================
 // World: pet/index.js
 // Everybody's own slime. It is there from the first minute, in old saves too, and is kept with the journey in G.world.pet (see look.js).
@@ -76,7 +77,7 @@ function start(event) {
     emit('pet:changed',{look:l});emit('save:request',{});
   }
   pet.s.born = false; still = 1; fightT = 0;
-  post = { id: 'pet', kind: 'pet', x: 0, y: 0, z: 0, radius: 0.1, prompt: 'Record', label: l.name, enabled: false, auto: false, obj: null, ref: null, _m: null, use }; G.interactables.push(post);
+  post = { id: 'pet', kind: 'pet', x: 0, y: 0, z: 0, radius: 0.1, prompt: 'Examine', label: l.name, enabled: false, auto: false, obj: null, ref: null, _m: null, use }; G.interactables.push(post);
 }
 const near = (p, r) => !p || !Number.isFinite(p.x) || Math.hypot(p.x - pet.s.x, p.z - pet.s.z) < r;
 const seen = () => playing && !!pet && pet.fig.root.visible;
@@ -95,14 +96,14 @@ export function init(ctx) {
   on('env:phase', (p) => { if (seen() && p && p.phase === 'night') { pet.mood('sleep', 1.4); pet.wobble(0.5); } });
 }
 /** Try things: be here now. */
-export function call() { if (!playing || !pet || getLook().stay) return false; pet.join(); return true; }
+export function call() { if (!playing || !pet || getLook().stay || !canSummon(G,'pet_slime')) return false; pet.join(); return true; }
 
 /** main.js, every frame after the hero has moved. The styler runs while the rest of the game stands still. */
 export function update(dt) {
   if (!pet || !playing) return; if (styler.isOpen()) return;
   if (G.mode !== 'play' && G.mode !== 'dialogue' && G.mode !== 'dead' && !(G.sys.net && G.sys.net.live)) return;
   const p = G.player, look = pet.look, v = Math.hypot(p.vel.x, p.vel.z); still = v > 0.4 || p.action ? 0 : still + dt; fightT = G.combat.inCombat ? 2.5 : fightT - dt; tick(dt); friends.update(dt);
-  if (look.stay) { if (pet.fig.root.visible) pet.show(false); post.enabled = false; return; }
+  if (look.stay || (G.sys.real && inWater(G) && !pet.s.held)) { if (pet.fig.root.visible) pet.show(false); post.enabled = false; return; }
   if (pet.s.held) { soar.rest(pet.s); post.enabled = false; return; }   // carry/ places and updates a held slime (TEAMS.md)
   if (!pet.fig.root.visible) { pet.show(true); pet.s.born = false; }
   pet.update(dt); pet.fig.glow(G.env.night || 0);

@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kitchen · World asset library</title>
+<script type="importmap">{"imports":{"three":"/assets/vendor/three/build/three.module.js"}}</script>
+<style>
+*{box-sizing:border-box}
+body{background:#182d34;color:#243f43;margin:0;font:15px system-ui}
+main{width:min(1040px,96%);margin:4vh auto;background:#fffaf0;border-radius:22px;padding:clamp(14px,3vw,34px)}
+header,footer,nav{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{margin-bottom:22px}
+h1,h2{font:normal 36px Georgia;margin:0}
+small,label{color:#896132;font:bold 12px system-ui;letter-spacing:.08em;text-transform:uppercase}
+section{display:grid;grid-template-columns:30% 1fr;gap:24px}
+aside,article{min-width:0}
+input,button,select{background:#fffdf7;color:inherit;border:1px solid #ded4bd;border-radius:10px;font:inherit;padding:10px;min-height:44px}
+input,select{display:block;width:100%;margin:6px 0 12px}
+button,select{cursor:pointer}
+button:hover{background:#f7e7cb}
+button[aria-pressed=true],#copy{background:#215559;color:white}
+button:disabled{opacity:.4;cursor:default}
+#results{height:352px;overflow:auto;scrollbar-width:thin}
+#results button{display:block;text-align:left;width:100%;border:none;background-color:transparent;padding:9px 12px;text-transform:capitalize}
+#results button:hover{background:#f7e7cb}
+#results button[aria-pressed=true]{background:#215559}
+#results span{display:block;font-size:13px;opacity:.84;margin-top:3px}
+nav{margin-top:10px}
+figure{margin:0;background:radial-gradient(ellipse at center,#fff9e3,#f4dfb7);border-radius:16px;padding:18px;text-align:center}
+#view{height:clamp(220px,37vh,400px);background:radial-gradient(ellipse 34% 7% at 50% 80%,#71492633,transparent)}
+canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none}
+canvas:active{cursor:grabbing}
+h2{text-transform:capitalize;font-size:30px;margin:4px}
+.fields{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px}
+label{min-width:0}
+select{font:15px system-ui;text-transform:capitalize}
+code{overflow-wrap:anywhere;user-select:all}
+footer{background:#efeada;padding:6px 6px 6px 14px;border-radius:12px}
+footer button{flex:none}
+@media(max-width:680px){section{display:flex;flex-direction:column-reverse;gap:14px}main{margin:8px auto}header{margin-bottom:12px}#results{height:210px}h1{font-size:28px}select{font-size:14px;padding:4px}figure{padding:10px}small{font-size:10px}}
+</style>
+<main>
+<header><div><small>World &nbsp; / &nbsp; Asset library</small><h1>Kitchen</h1></div><button id="shuffle">Surprise me ↗</button></header>
+<section>
+<aside>
+<label>Search recipes<input type="search" id="search" placeholder="Chicken, latte, mango…" autocomplete="off"></label>
+<select id="category" aria-label="Category"><option value="">All categories</option></select>
+<div id="results"></div>
+<nav><button id="prev" aria-label="Previous page">←</button><output id="count"></output><button id="next" aria-label="Next page">→</button></nav>
+</aside>
+<article>
+<figure><small id="group"></small><h2 id="title"></h2><div id="view"></div><figcaption>Drag to rotate &nbsp; · &nbsp; ← →</figcaption></figure>
+<div class="fields">
+<label>Form<select id="form"></select></label>
+<label>Main<select id="main"></select></label>
+<label>Finish<select id="finish"></select></label>
+</div>
+<footer><code id="key"></code><button id="copy">Copy ID</button></footer>
+</article>
+</section>
+</main>
+<script type="module">
+import {recipes,recipe,words,families} from '../src/foodCatalog.js';
+import {foodViewer} from '../src/foodModels.js';
+const el=id=>document.getElementById(id);
+const category=el('category'),search=el('search'),list=el('results');
+const fields=['form','main','finish'].map(el);
+const items=[[]],viewer=foodViewer(el('view'),items,'Drag to rotate');
+let ids=[],offset=0,current;
+const size=40;
+for(const f of families)category.add(new Option(f.name,f.name));
+function page(){
+  list.replaceChildren();
+  for(const id of ids.slice(offset,offset+size)){
+    const {form,main,finish}=recipe(id);
+    const button=document.createElement('button');
+    button.textContent=words(form);
+    const sub=document.createElement('span');
+    sub.textContent=words(main)+' · '+words(finish);
+    button.append(sub);
+    button.setAttribute('aria-pressed',String(id===current));
+    button.onclick=()=>select(id);
+    list.append(button);
+  }
+  list.scrollTop=0;
+  if(!ids.length)list.textContent='No matches. Try a different ingredient.';
+  el('count').textContent=ids.length?(offset+1)+'–'+Math.min(offset+size,ids.length)+' of '+ids.length.toLocaleString():'0 results';
+  el('prev').disabled=!offset;
+  el('next').disabled=offset+size>=ids.length;
+}
+function filter(){
+  ids=Array.from(recipes(search.value,category.value));
+  offset=0;
+  page();
+}
+function select(id){
+  const r=recipe(id);
+  if(!r)return;
+  current=id;
+  const f=families[r.group];
+  el('title').textContent=words(r.form);
+  el('group').textContent=f.name;
+  el('key').textContent=id;
+  el('copy').textContent='Copy ID';
+  fields.forEach((field,i)=>{
+    const options=[f.forms,f.mains,f.finishes][i];
+    field.replaceChildren(...options.map(v=>new Option(words(v),v)));
+    field.value=id.split('/')[i];
+  });
+  items[0]=[words(id),id];
+  viewer.select(0);
+  history.replaceState(null,'','#'+id);
+  Array.from(list.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(ids[offset+i]===id)));
+}
+function reveal(id){
+  const index=ids.indexOf(id);
+  if(index>=0){
+    offset=Math.floor(index/size)*size;
+    page();
+    list.scrollTop=list.children[index-offset].offsetTop-list.firstElementChild.offsetTop;
+  }
+  select(id);
+}
+for(const field of fields)field.onchange=()=>reveal(fields.map(v=>v.value).join('/'));
+el('prev').onclick=()=>{offset-=size;page()};
+el('next').onclick=()=>{offset+=size;page()};
+search.oninput=category.onchange=filter;
+el('shuffle').onclick=()=>{if(ids.length)reveal(ids[Math.floor(Math.random()*ids.length)])};
+el('copy').onclick=async()=>{
+  try{await navigator.clipboard.writeText(current);el('copy').textContent='Copied'}
+  catch{getSelection().selectAllChildren(el('key'));el('copy').textContent='ID selected'}
+};
+filter();
+reveal(recipe(location.hash.slice(1))?.id||'burger/chicken/basil');
+</script>
+</html>

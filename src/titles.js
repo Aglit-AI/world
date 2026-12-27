@@ -10,6 +10,8 @@ function unlock(id) {
   emit('save:request', {});
 }
 
+export { unlock as unlockTitle };
+
 export function titleOptions() {
   const options = [];
   let swept = false;

@@ -16,6 +16,20 @@ const CS = 8, KEY = (i, j) => (i + 4096) * 8192 + (j + 4096), clamp = (v, a, b) 
 export function box(x, z, hx, hz, yaw = 0, lo = -Infinity, top = Infinity, kind = 'wall', more = null) { return { x, z, hx, hz, c: Math.cos(yaw), s: Math.sin(yaw), lo, top, kind, ...more }; }
 export function round(x, z, r, lo = -Infinity, top = Infinity, kind = 'wall', more = null) { return { x, z, r, lo, top, kind, ...more }; }
 
+// Register once over the swept opening. Narrow phase follows the centre
+// of the rendered leaf in door-local metres, including a hinge offset.
+export function doorLeaf(store, x, y, z, yaw, center = 0) {
+  const c = Math.cos(yaw), s = Math.sin(yaw);
+  const leaf = store.add(box(x, z, .06, .6, yaw, y, y + 2.76, 'smooth',
+    { noGrip: true, sweepRadius: 2.6 }));
+  return (u, v, angle = 0) => {
+    leaf.c = Math.cos(yaw + angle);
+    leaf.s = Math.sin(yaw + angle);
+    leaf.x = x + u*c + v*s + center*leaf.s;
+    leaf.z = z - u*s + v*c + center*leaf.c;
+  };
+}
+
 const _l = { d: 0, x: 0, z: 0, u: 0, v: 0 };
 /** How far (x, z) is from the footprint of q (0 inside). _l keeps the nearest point, in world metres and in the solid's own. */
 function near(q, x, z) {
@@ -39,24 +53,33 @@ function surface(q) {
 /** Height of its underside there. */
 const HEAD = 1.15, under = (q) => (q.sampleTop && q.kind === 'roof' && !q.boundary ? surface(q) - 0.22 : q.tilt ? surface(q) - q.thick : q.lo);
 export function surfaceOf(q, x, z) { near(q, x, z); return surface(q); }
+// A swept vertical interval at the closest point of the real footprint.
+export function overlapsColumn(q,x,z,pad,bottom,top){
+  return q.lo<=top&&near(q,x,z)<=pad&&surface(q)>bottom&&under(q)<=top;
+}
 export const covers = (q, x, z, pad = 0) => near(q, x, z) <= pad;
 
 /** A set of solids that rarely changes, in a grid. */
-export function createStore() {
+export function createStore(cell = CS) {
+  let detail;
   let grid = new Map(), all = [];
   let left=Infinity, top=Infinity, right=-Infinity, bottom=-Infinity;
   return {
     get all() { return all; },
-    add(q) { all.push(q); const R = q.r !== undefined ? q.r : Math.hypot(q.hx, q.hz);
+    // Small compound objects keep the usual lifetime and inventory, but
+    // approaching a single tube need not visit the whole assembly.
+    addDetail(q) { all.push(q); return (detail ??= createStore(.75)).add(q); },
+    add(q) { all.push(q); const R = q.sweepRadius ?? (q.r !== undefined ? q.r : Math.hypot(q.hx, q.hz));
       left=Math.min(left,q.x-R);right=Math.max(right,q.x+R);
       top=Math.min(top,q.z-R);bottom=Math.max(bottom,q.z+R);
-      for (let j = Math.floor((q.z - R) / CS); j <= Math.floor((q.z + R) / CS); j++) for (let i = Math.floor((q.x - R) / CS); i <= Math.floor((q.x + R) / CS); i++) { const k = KEY(i, j), l = grid.get(k); if (l) l.push(q); else grid.set(k, [q]); } return q; },
-    clear() { grid = new Map(); all = []; left=top=Infinity; right=bottom=-Infinity; },
+      for (let j = Math.floor((q.z - R) / cell); j <= Math.floor((q.z + R) / cell); j++) for (let i = Math.floor((q.x - R) / cell); i <= Math.floor((q.x + R) / cell); i++) { const k = KEY(i, j), l = grid.get(k); if (l) l.push(q); else grid.set(k, [q]); } return q; },
+    clear() { detail = null; grid = new Map(); all = []; left=top=Infinity; right=bottom=-Infinity; },
     /** visit(q) for all that may touch the circle; some more than once. */
     near(x, z, r, visit) {
       // Most streamed blocks are too far away for this footstep or handhold.
+      detail?.near(x,z,r,visit);
       if (x+r<left || x-r>right || z+r<top || z-r>bottom) return;
-      for (let j = Math.floor((z - r) / CS); j <= Math.floor((z + r) / CS); j++) for (let i = Math.floor((x - r) / CS); i <= Math.floor((x + r) / CS); i++) { const l = grid.get(KEY(i, j)); if (l) for (let n = 0; n < l.length; n++) visit(l[n]); } },
+      for (let j = Math.floor((z - r) / cell); j <= Math.floor((z + r) / cell); j++) for (let i = Math.floor((x - r) / cell); i <= Math.floor((x + r) / cell); i++) { const l = grid.get(KEY(i, j)); if (l) for (let n = 0; n < l.length; n++) visit(l[n]); } },
   };
 }
 
@@ -74,7 +97,10 @@ export function createSolids(sources) {
     out.tree=null;
     let px = x, pz = z, hit = false, moved = false;
     const push = (q) => {
-      const d = near(q, px, pz); if (d >= r || q.lo > y || surface(q) <= y || ((q.tilt || q.sampleTop) && under(q) > y + HEAD)) return;
+      // Open frames have individual crossbars at torso height. Check only
+      // the occupied vertical interval, leaving the space below open.
+      if (q.lo > y + (q.crossbar ? HEAD : 0)) return;
+      const d = near(q, px, pz); if (d >= r || surface(q) <= y || ((q.tilt || q.sampleTop) && under(q) > y + HEAD)) return;
       const nx = _l.x, nz = _l.z, u = _l.u, v = _l.v; moved = hit = true;
       if(q.tree)out.tree=q;
       if (d > 1e-4) { const k = r / d; px = nx + (px - nx) * k; pz = nz + (pz - nz) * k; return; }
@@ -107,7 +133,7 @@ export function createSolids(sources) {
     out.x = px; out.z = pz; out.hit = hit; return out;
   }
   /** The highest top at or below y that carries feet at (x, z), or -1e9. pad: how far over the edge a foot still holds. */
-  function floor(x, z, y, pad = 0.3) { let h = -1e9; each(x, z, pad, (q) => { if ((!q.sampleTop && q.top > y) || near(q, x, z) > pad) return; const t = surface(q); if (t <= y && t > h) h = t; }, y); return h; }
+  function floor(x, z, y, pad = 0.3) { let h = -1e9; each(x, z, pad, (q) => { if ((!q.sampleTop && !(q.tilt < 0) && q.top > y) || near(q, x, z) > pad) return; const t = surface(q); if (t <= y && t > h) h = t; }, y); return h; }
   /** The lowest underside above y over (x, z), or Infinity. */
   function ceiling(x, z, y) { let h = Infinity; each(x, z, 0.1, (q) => { if ((q.tilt || q.sampleTop || (q.lo > y && q.lo < h)) && near(q, x, z) <= 0.1) { const u = under(q); if (u > y && u < h) h = u; } }, y); return h; }
   /** What fills the point (x, z) at height y, or null. */
@@ -132,7 +158,9 @@ export function createSolids(sources) {
  */
 export function survey(S, x, z, y, ux, uz, far, step, ground) {
   let d = 0, q = null; for (d = 0.2; d <= far; d += 0.08) { q = S.at(x + ux * d, z + uz * d, y + step); if (q) break; }
-  if (!q || ((q.ridge || q.dome || q.tilt) && near(q, x, z) <= (q.tilt ? far + 0.4 : 0.35) && Math.abs(surface(q) - y) < 0.5)) return null;     // the roof one is standing on is a slope, not a wall
+  // Some barriers are navigational guards. Keep their floor and camera
+  // contacts without offering a vault or automatic handhold at a turn.
+  if (!q || q.noGrip || ((q.ridge || q.dome || q.tilt) && near(q, x, z) <= (q.tilt ? far + 0.4 : 0.35) && Math.abs(surface(q) - y) < 0.5)) return null;     // the roof one is standing on is a slope, not a wall
   // Polygon footprints reject outside points without writing the scratch
   // projection. Use the actual facade, including courtyard and passage edges.
   const distance = near(q, x, z);
@@ -152,11 +180,14 @@ export function survey(S, x, z, y, ux, uz, far, step, ground) {
   } else {
     nx = (x - _l.x) / distance; nz = (z - _l.z) / distance;
   }
-  const w = {}, top = S.column(x + ux * (d + 0.06), z + uz * (d + 0.06), y + step, w), out = { d, into: -(nx * ux + nz * uz), nx, nz, kind: q.kind, q, top, lip: null, land: null, deep: 0, over: null };
+  // A hand can touch a narrow face while a point 6 cm deeper is
+  // already behind it. Trace the stack and lip from the same solid.
+  const depth = covers(q, x + ux * (d + .06), z + uz * (d + .06), .01) ? d + .06 : d;
+  const w = {}, top = S.column(x + ux * depth, z + uz * depth, y + step, w), out = { d, into: -(nx * ux + nz * uz), nx, nz, kind: q.kind, q, top, lip: null, land: null, deep: 0, over: null };
   if (!w.q) return null;                             // only a corner is grazed
   if (!Number.isFinite(top)) return out;
   // outwards to the edge: over the hero's head a roof may stick out
-  let e = d + 0.06; for (let n = 0; ; n++) { const t = S.at(x + ux * (e - 0.08), z + uz * (e - 0.08), top - 0.06) || overhang(S, x + ux * (e - 0.08), z + uz * (e - 0.08), top); if (!t) break; e -= 0.08; if (n > 20) return out; }
+  let e = depth; for (let n = 0; ; n++) { const t = S.at(x + ux * (e - 0.08), z + uz * (e - 0.08), top - 0.06) || overhang(S, x + ux * (e - 0.08), z + uz * (e - 0.08), top); if (!t) break; e -= 0.08; if (n > 20) return out; }
   const ex = x + ux * e, ez = z + uz * e; let ey = S.column(ex, ez, y + step); if (S.at(ex, ez, y + step) === null) ey = edgeTop(S, ex, ez, top); out.lip = { x: ex, z: ez, y: ey, e };
   for (; out.deep < 1.6; out.deep += 0.08) if (S.floor(ex + ux * out.deep, ez + uz * out.deep, top + 0.7, 0.01) < top - 0.5) break;
   out.over = { x: ex + ux * (out.deep + 0.42), z: ez + uz * (out.deep + 0.42) };
@@ -165,7 +196,7 @@ export function survey(S, x, z, y, ux, uz, far, step, ground) {
   return out;
 }
 /** Part of a roof that ends a little lower than its wall touches it. */
-function overhang(S, x, z, top) { let f = null; S.each(x, z, 0.01, (q) => { if (!f && (q.ridge || q.dome || q.lo > -Infinity) && near(q, x, z) <= 0.01 && under(q) <= top && surface(q) > top - 1.6) f = q; }); return f; }
+function overhang(S, x, z, top) { let f = null; S.each(x, z, 0.01, (q) => { if (!f && (q.ridge || q.dome || q.lo > -Infinity) && near(q, x, z) <= 0.01 && under(q) <= top && surface(q) > top - 1.6) f = q; }, top - .06); return f; }
 function edgeTop(S, x, z, top) { const q = overhang(S, x, z, top); return q ? surfaceOf(q, x, z) : top; }
 /** Is there room for a hero to stand with feet at y? */
 export function fits(S, x, z, y, ground) { if (ground(x, z) > y + 0.3 || S.ceiling(x, z, y + 0.1) < y + 1.5) return false; const o = S.resolve(x, z, 0.3, y + 0.46, _f); return Math.hypot(o.x - x, o.z - z) < 0.12; }

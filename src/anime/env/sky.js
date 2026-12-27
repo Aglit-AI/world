@@ -183,7 +183,7 @@ const DOME_VERT = `varying vec3 vDir; void main(){ vDir = position; gl_Position 
 const DOME_FRAG = /* glsl */`
 ${GLSL.common}
 varying vec3 vDir;
-uniform sampler2D uNoise; uniform vec3 uLit, uSunDir, uMoonDir, uMoonX, uMoonY, uHollowDir; uniform float uWind, uSunVis, uMoonVis, uWisp, uRelit, uFlash, uStarK;
+uniform sampler2D uNoise; uniform vec3 uLit, uSunDir, uMoonDir, uMoonX, uMoonY, uHollowDir; uniform float uSunRadius, uMoonRadius, uWind, uSunVis, uMoonVis, uWisp, uRelit, uFlash, uStarK;
 uniform mat3 uStarRot;
 uniform float uClear, uEarth, uLayer; uniform vec3 uPole, uShade;
 #define uTime uLK[7].z
@@ -220,7 +220,7 @@ void main(){
   if (star > .01) { vec3 s = uStarRot*d; float rv = uEarth>.5 ? dot(d,uPole) : s.x*.62 + s.y*.48 - s.z*.62, dust = texture2D(uNoise, s.xy*.55 + .3).r, river = exp(-rv*rv*16.)*smoothstep(.22, .85, dust + .12), lane = exp(-(rv + .03)*(rv + .03)*260.)*texture2D(uNoise, s.yz*.9).g;
     col += vec3(.20, .22, .52)*river*(1. - lane*.7)*star*.32; if(uEarth<.5)col += (stars(s, 24., .42, .052)*1.5 + stars(s, 64., .26 + river*.5, .095)*.8)*star; }
   float md = dot(d, uMoonDir);
-  if (uMoonVis > .001 && md > .8) { float rad=mix(.046,.016,uEarth);
+  if (uMoonVis > .001 && md > .8) { float rad=uMoonRadius;
     vec2 m = vec2(dot(d, uMoonX), dot(d, uMoonY))/rad; float ml = length(m), aa = max(px/rad, .012), disc = 1. - smoothstep(1. - aa, 1. + aa, ml), seas = smoothstep(.44, .60, texture2D(uNoise, m*.13 + .62).r), limb = smoothstep(.55, 1., length(m - vec2(-.30, .26)));
     vec3 mc = mix(vec3(1.25, 1.16, .92), vec3(.34, .42, .74), seas*.55 + limb*.30);
     float glowK = 1.;
@@ -233,7 +233,7 @@ void main(){
     }
     col += vec3(.075, .145, .31)*exp(-ml*.18)*glowK*uMoonVis*above*(1. - disc);
     col += vec3(.30, .40, .80)*exp(-ml*.62)*.40*glowK*uMoonVis*(1. - disc)*above; col = mix(col, mc, disc*uMoonVis*above); }
-  if (uSunVis > .001 && sd > .5) { float radius=mix(.040,.016,uEarth), an = acos(min(sd, 1.))/radius, aa = max(px/radius, .01), disc = 1. - smoothstep(1. - aa, 1. + aa, an), vis = uSunVis*smoothstep(-.002, .055, y);
+  if (uSunVis > .001 && sd > .5) { float radius=uSunRadius, an = length(cross(d,uSunDir))/radius, aa = max(px/radius, .01), disc = 1. - smoothstep(1. - aa, 1. + aa, an), vis = uSunVis*smoothstep(-.002, .055, y);
     col = mix(col, key*1.25, clamp((exp(-(an - 1.)*.85)*.60 + exp(-an*.16)*.26)*vis, 0., 1.)); col = mix(col, key*2.6 + .5, disc*vis); }
   if (y > .04 && uWisp > .01) { vec2 c = d.xz/(y + .16), u = vec2(c.x*.82 + c.y*.57, c.y*.82 - c.x*.57), bend = vec2(0., texture2D(uNoise, u*.045 + uWind*.05).r - .5);
     float streak = texture2D(uNoise, u*vec2(.075, .10) + bend*.22 + vec2(uWind*.32, 0.)).a, patchy = texture2D(uNoise, u*.034 + vec2(uWind*.16, .41)).r, fine = texture2D(uNoise, u*vec2(.26, .52) + bend*.5 + vec2(uWind*.6, 0.)).a;
@@ -339,7 +339,7 @@ function createCloudGeometry() {
 export function createSky(scene, renderer) {
   const V = (x, y, z) => ({ value: new THREE.Vector3(x, y, z) }), N = (v) => ({ value: v }), rot4 = new THREE.Matrix4(), axis = new THREE.Vector3(0.35, 0.8, -0.48).normalize();
   const U = { uClear: N(1), uEarth: N(0), uLayer: N(-1), uPole: V(0,1,0), uLK: LOOK, uNoise: N(createNoiseTexture()), uAtlas: N(createCloudAtlas(renderer).rt.texture), uLit: V(1, 1, 1), uShade: V(0.4, 0.5, 0.8), uSunDir: V(0, 1, 0), uMoonDir: V(0, -1, 0), uMoonX: V(1, 0, 0), uMoonY: V(0, 1, 0),
-    uHollowDir: { value: new THREE.Vector3(0.1, 0.8, -0.59).normalize() }, uStarRot: { value: new THREE.Matrix3() }, uWind: N(0), uSunVis: N(1), uMoonVis: N(0), uWisp: N(0.5), uCover: N(1), uRelit: N(0), uFlash: N(0), uStarK: N(0), uGrey: N(0), uSide: N(1) };
+    uHollowDir: { value: new THREE.Vector3(0.1, 0.8, -0.59).normalize() }, uStarRot: { value: new THREE.Matrix3() }, uSunRadius: N(.040), uMoonRadius: N(.046), uWind: N(0), uSunVis: N(1), uMoonVis: N(0), uWisp: N(0.5), uCover: N(1), uRelit: N(0), uFlash: N(0), uStarK: N(0), uGrey: N(0), uSide: N(1) };
   const dome = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), new THREE.ShaderMaterial({ uniforms: U, vertexShader: DOME_VERT, fragmentShader: DOME_FRAG, side: THREE.BackSide, depthWrite: false, fog: false }));
   const clouds = new THREE.Mesh(createCloudGeometry(), new THREE.ShaderMaterial({ uniforms: U, vertexShader: CLOUD_VERT, fragmentShader: CLOUD_FRAG, side: THREE.DoubleSide, transparent: true, depthWrite: false, fog: false }));
   dome.name = 'sky-dome'; dome.renderOrder = 1000; clouds.name = 'sky-clouds'; clouds.renderOrder = -1000;
@@ -353,6 +353,8 @@ export function createSky(scene, renderer) {
       set(U.uLit.value, t.cloudLit); set(U.uShade.value, t.cloudShade); U.uGrey.value = Math.min(1, w.grey * 1.8); U.uSide.value = t.swap;      // clouds lose their lit side while sun and moon change over
       (t.isMoon ? U.uMoonDir : U.uSunDir).value.fromArray(t.sunDir); const k = Math.min(1, t.key * 1.4) * (1 - Math.min(1, w.grey * 1.9)); U.uSunVis.value = t.isMoon ? 0 : k; U.uMoonVis.value = t.isMoon ? k : 0;
       U.uEarth.value = astronomy ? 1 : 0;
+      U.uMoonRadius.value = astronomy?.moonRadius ?? .046;
+      U.uSunRadius.value = astronomy?.sunRadius ?? .040;
       U.uLayer.value = astronomy ? w.cloud : -1;
       clouds.visible = !astronomy || w.cloud > .04;
       U.uClear.value = clamp01(1 - w.grey * 1.95) * (1 - smooth(.58, .94, U.uLayer.value));

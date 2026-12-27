@@ -347,7 +347,7 @@ function buildGather() {
     m.yaw = (hashStr(n.id) % 628) / 100;
     const item = ITEMS[n.item];
     addInteractable(m, n.id, 'gather', 0.5, GATHER_PROMPT[n.model] || 'Gather', item ? item.name : n.item, n, false);
-    if (PLANT_MODELS.has(n.model)) offerPlant(m.it, () => useGather(m));
+    if (PLANT_MODELS.has(n.model)) offerPlant(m.it);
     if (n.model === 'oreVein') {
       m.vein = { id: n.id, x: m.x, y: m.y + 0.6, z: m.z, r: 0.65,
         onStrike: () => { if (G.mode === 'play' && m.shown) useGather(m, true); } };
@@ -544,6 +544,26 @@ function turnNpc(npc, want, looks, dt) {
   npc._turnV = v + Math.max(-9 * dt, Math.min(9 * dt, go - v));
   npc.yaw += npc._turnV * dt; h.root.rotation.y = npc.yaw;
 }
+// Defer the phrase collection until the player actually goes near someone.
+let comments,loadingComments,checkAfter=0;
+function prepareComments() {
+  if(!comments&&G.time.playSec>=checkAfter){
+    if(!loadingComments)loadingComments=import('./nearbyRemarks.js').then(m=>{
+      comments=m.nearbyRemark;
+    }).catch(error=>{
+      loadingComments=null;checkAfter=G.time.playSec+60;
+      console.warn('Local reactions unavailable',error);
+    });
+  }
+}
+function comment(npc) {
+  const now=G.time.playSec;
+  if(!comments||now<checkAfter||npc.down||npc.saw||G.combat?.inCombat||G.uiHold||Math.abs(npc.y-G.player.pos.y)>3)return '';
+  // Preserve the resident's original observations and scripted lines.
+  if(npc.def.barks?.length&&Math.random()>.55)return '';
+  checkAfter=now+.65;
+  return comments(npc);
+}
 let lateCd = 1;
 const studentView=new THREE.Frustum(),studentProjection=new THREE.Matrix4();
 const studentBounds=new THREE.Sphere(new THREE.Vector3(),3.5);
@@ -604,13 +624,18 @@ function updateNpcs(dt) {
       npc._greeted = true; npc._waveT = 1.6; npcAnim(npc, 'wave', { once: true });
     } else if (!nearHero && d2 > 400) npc._greeted = false;
     // barks: a short bubble now and then while the hero is around (ui.js draws npc.bark)
+    if (!comments && !loadingComments && d2 < 144 && G.mode==='play') prepareComments();
     if (npc._barkCd > 0) npc._barkCd -= dt;
-    else if (d2 < 81 && !dlg.active && globalBarkCd <= 0 && G.mode === 'play' && npc.def.barks && npc.def.barks.length) {
-      const b = npc._bark;
-      b.text = rand.pick(npc.def.barks); b.t = 3.6;
-      npc.bark = b;
-      npc._barkCd = npc.id === 'rachel' || npc.id === 'vik' ? 8 : rand.range(24, 44);
-      globalBarkCd = 7;
+    else if (d2 < 81 && !dlg.active && globalBarkCd <= 0 && G.mode === 'play' && !npc.bark && !npc.down && !npc.saw) {
+      const reaction = comment(npc);
+      const text = reaction || (npc.def.barks?.length ? rand.pick(npc.def.barks) : '');
+      if (text) {
+        const b = npc._bark;
+        b.text = text; b.t = reaction ? 4.2 : 3.6;
+        npc.bark = b;
+        npc._barkCd = npc.id === 'rachel' || npc.id === 'vik' ? 8 : rand.range(24, 44);
+        globalBarkCd = reaction ? 10 : 7;
+      } else npc._barkCd = rand.range(2, 5);
     }
     // Keep routes and interaction coordinates current, stagger distant poses.
     let poseDt=dt;
@@ -638,7 +663,9 @@ function talkTo(npc) {
   if (!npc || !npc.visible) return false;
   const fact = G.sys.real?.locals.fact(npc);
   if (fact) {
-    const lines = npc.def.line?.map(text=>[npc.id,text]) || [];
+    // A place-specific story is already a complete turn. Don't append
+    // the same two lines from the speaker's regular campus routine.
+    const lines = G.sys.real.locals.source?.single ? [] : npc.def.line?.map(text=>[npc.id,text]) || [];
     DIALOGUES.real_nearby = {lines:[[npc.id, fact], ...lines]};
     return startDialogue('real_nearby', npc.id);
   }
@@ -1817,6 +1844,7 @@ function pickFocus() {
   const bench = benchPrompt();
   if (G.player.seat?.bench) { G.focus = bench; return; }
   let best = null, bs = 1e9;
+  let speaker = null, speakerScore = Infinity;
   for (let i = 0; i < near.length + (bench ? 1 : 0); i++) {
     const it = i === near.length ? bench : near[i];
     if (!it.enabled) continue;
@@ -1824,6 +1852,15 @@ function pickFocus() {
     if (d > C.INTERACT_RANGE + it.radius || Math.abs(it.y - p.y) > 3.6) continue;
     let score = Math.max(0, d - it.radius);
     if (d > 0.5) score += Math.abs(angleDelta(yaw, Math.atan2(dx, dz))) * 0.9;
+    // Artworks with a wide footprint follow the player at distance
+    // zero. Allow a nearby visitor we're facing to win that tie, but
+    // preserve normal focus for seats, lifts and unrelated actions.
+    if (it.kind === 'npc' && d < 2.3 && Math.abs(it.y - p.y) < 1.3 &&
+        (it.ref?.def.routine?.artVisitor || it.ref?.def.localGuide || it.ref?.def.routine) &&
+        (d < .7 || Math.abs(angleDelta(yaw, Math.atan2(dx, dz))) < .97) && score < speakerScore) {
+      speaker = it;
+      speakerScore = score;
+    }
     // The Campanile's broad recording zone follows the player at distance
     // zero. Keep Lucas selectable while facing him, and let turning away
     // immediately restore the landmark prompt.
@@ -1831,6 +1868,8 @@ function pickFocus() {
         (d < 0.5 || Math.abs(angleDelta(yaw, Math.atan2(dx, dz))) < 0.95)) score = -1;
     if (score < bs) { bs = score; best = it; }
   }
+  if (best?.kind === 'artwork' && speaker &&
+      (speaker.ref.def.routine?.artVisitor || best.ref === 'berkeley-campanile')) best = speaker;
   G.focus = best;
 }
 function updateArea() {

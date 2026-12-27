@@ -38,16 +38,32 @@ subscribe('game:start', e => {
   if (G.quests?.flags) G.quests.flags.openedAs = id;
 });
 
-// Blend from the last portrait into the moving player camera. The player
-// controller still owns its orbit and collision targets throughout the pullback.
+// The title and player share a model. Teleport sets both bearings to the
+// travel heading, so restore the separately posed figure and lens before
+// the first player update. Never override a link or a relocated safe spawn.
 let arrival;
-function pullBack(dt) {
-  const camera = G.three?.camera;
-  if (G.sys.loginView && G.sys.real?.loginView === G.sys.loginView && portraitPose && !still?.matches) {
-    arrival = { ...portraitPose, elapsed: 0 };
+export function enterFromTitle(view){
+  arrival=null;
+  const pose=portraitPose,player=G.player;
+  if(!pose || pose.view!==view || !player.grounded)return;
+  player.yaw=pose.facing;
+  if(player.model)player.model.rotation.y=pose.facing;
+  G.cam.yaw=pose.yaw;
+  G.cam.pitch=pose.pitch;
+  if(!still?.matches){
+    // Terrain and collision can resolve the marker to a nearby safe point.
+    // Carry the portrait offset with it instead of orbiting the spawn.
+    const position=pose.position.clone();
+    position.x+=player.pos.x-pose.x;
+    position.y+=player.pos.y-pose.y;
+    position.z+=player.pos.z-pose.z;
+    arrival={...pose,position,elapsed:0};
   }
+}
+function pullBack(dt) {
+  const camera=G.three?.camera;
   if (!arrival) return;
-  if (G.mode !== 'play' || !camera || !G.sys.real || camera.position.distanceTo(arrival.position) > 18) {
+  if (G.mode !== 'play' || !camera || !G.sys.real || G.intent.lookX || G.intent.lookY || G.intent.zoom || camera.position.distanceTo(arrival.position) > 18) {
     arrival = null;
     return;
   }
@@ -57,6 +73,11 @@ function pullBack(dt) {
   camera.quaternion.slerp(arrival.rotation, remaining);
   camera.fov += (arrival.fov - camera.fov) * remaining;
   camera.updateProjectionMatrix();
+  // Keep the camera used by interaction rays in step with the drawn lens.
+  const k=G.cam;
+  k.x=camera.position.x;k.y=camera.position.y;k.z=camera.position.z;
+  const direction=camera.getWorldDirection(arrival.direction);
+  k.fx=direction.x;k.fy=direction.y;k.fz=direction.z;
   if (t === 1) arrival = null;
 }
 let portraitPose, editBlend=0, faceBlend=0, slimeBlend=0;
@@ -142,13 +163,19 @@ export function update(dt) {
   if (Math.abs(camera.fov - fov) > 0.02) { camera.fov = fov; camera.updateProjectionMatrix(); }
   const l = Math.hypot(lx - cx, ly - cy, lz - cz) || 1, k = G.cam;
   k.x = cx; k.y = cy; k.z = cz; k.fx = (lx - cx) / l; k.fy = (ly - cy) / l; k.fz = (lz - cz) / l; k.fov = fov;
-  if (G.sys.loginView) {
-    portraitPose ??= {position:camera.position.clone(),rotation:camera.quaternion.clone()};
+  if (!film) titlepick.update(dt, CAST);
+  const hero=CAST.find(m=>m.h?.titleSelected && m.h.root.visible)?.h;
+  if (G.sys.loginView && hero && !film) {
+    portraitPose ??= {position:camera.position.clone(),rotation:camera.quaternion.clone(),direction:camera.position.clone()};
+    portraitPose.view=G.sys.loginView;
+    portraitPose.x=x;portraitPose.y=g;portraitPose.z=z;
+    portraitPose.facing=hero.root.rotation.y;
+    portraitPose.yaw=Math.atan2(k.fx,k.fz);
+    portraitPose.pitch=Math.atan2(-k.fy,Math.hypot(k.fx,k.fz));
     portraitPose.position.copy(camera.position);
     portraitPose.rotation.copy(camera.quaternion);
     portraitPose.fov = camera.fov;
-  }
-  if (!film) titlepick.update(dt, CAST);
+  } else portraitPose=null;
   return true;
 }
 export const showing = () => on;

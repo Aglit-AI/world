@@ -63,7 +63,7 @@ export function update(dt) {
     dress(c, rd.k);
     c.m.rider?.(rd.r === 1 ? f.shown : null);
     if (rd.r === 1) under(c); else { f.rideH = null; beside(c, dt); }
-    if (rd.r === 1 && c.r !== 1 && c.m.look.form!=='winged_buffalo' && c.m.look.form!=='bike' && f.dist < 40 && !(G.settings && G.settings.voices === false)) sfx.trill(c.x, c.z, { pitch: 1.05 / c.m.look.size });
+    if (rd.r === 1 && c.r !== 1 && c.m.look.form!=='winged_buffalo' && c.m.look.form!=='bike' && c.m.look.form!=='galactic_bear' && f.dist < 40 && !(G.settings && G.settings.voices === false)) sfx.trill(c.x, c.z, { pitch: 1.05 / c.m.look.size });
     c.r = rd.r;
     c.stillT = c.speed < 0.3 ? c.stillT + dt : 0;
     c.st.riding = rd.r === 1; c.st.speed = c.speed; c.st.still = c.stillT > 1;
@@ -73,7 +73,7 @@ export function update(dt) {
     c.m.setDetail(lvl);
     if (cast !== c.cast) { c.cast = cast; c.m.root.traverse((o) => { if (o.isMesh && !o.userData.isOutline) o.castShadow = cast; }); }
     if (lvl < 2 || odd) c.m.tick(lvl < 2 ? dt : dt * 2, c.st);
-    if (c.m.look.form !== 'bike' && c.speed > 0.6 && !c.st.air && !c.st.swim && f.dist < 30) {
+    if (c.m.look.form !== 'bike' && c.m.look.form !== 'galactic_bear' && c.speed > 0.6 && !c.st.air && !c.st.swim && f.dist < 30) {
       c.stepT -= dt * (c.speed > 7 ? 3.4 : 1.6 + c.speed * 0.45);
       if (c.stepT <= 0) { c.stepT = 1; sfx.step(c.x, c.z, { hard: c.speed > 7 ? 0.6 : 0.2, vol: 0.2 }); }
     }

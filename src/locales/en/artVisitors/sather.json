@@ -1,0 +1,664 @@
+{
+ "0": [
+  "history",
+  "s0",
+  "Can you imagine six towers? That was one early plan for Berkeley. I’d never find my friends.",
+  {
+   "cal_serena": "There was a plan for six towers. I’m drawing this one from all four sides. Twenty-four sketches would’ve ended me."
+  }
+ ],
+ "1": [
+  "history",
+  "s0",
+  "Howard came fourth in the design contest and still got to build the tower. I’m bringing that up at office hours."
+ ],
+ "2": [
+  "history",
+  "s0",
+  "Howard drew student apartments into one plan for the tower. I can already hear the upstairs neighbors."
+ ],
+ "3": [
+  "history",
+  "s0",
+  "Jane Sather gave $225,000 for this tower in 1911, bells included. Bless her. I’d hate to have to fundraise for a low G."
+ ],
+ "4": [
+  "history",
+  "s0",
+  "I told my mom to meet me at Sather. She went to the gate. I went to the tower. Jane Sather paid for both, so we’ve agreed to blame Jane."
+ ],
+ "5": [
+  "history",
+  "s0",
+  "When they finished the steel frame in 1914, they had a party on the deck. Who got stuck carrying the potato salad up a ladder?",
+  {
+   "cal_emil": "They threw a party on the deck when the steel frame went up in 1914. If I ever get my friends up all those stairs, I’m throwing one too."
+  }
+ ],
+ "6": [
+  "history",
+  "s0",
+  "My favorite campus story? President Wheeler climbed a ladder to the tower feast and supposedly came down in a crane basket. Respect."
+ ],
+ "7": [
+  "history",
+  "s0",
+  "Students ran the cornerstone ceremony in 1914. I can barely get my lab group to agree on a time to meet."
+ ],
+ "8": [
+  "history",
+  "s0",
+  "The class of 1914 stopped here on their farewell walk. The tower was still going up. Imagine your grad photos with the scaffolding."
+ ],
+ "9": [
+  "history",
+  "s0",
+  "See that granite? It came from the foothills of the Sierra Nevada. I need a breather just getting up here from Sproul."
+ ],
+ "10": [
+  "history",
+  "s0",
+  "Those funny trees? Fifty-four plane trees came over from the 1915 fair in San Francisco. They’ve been here a century and still get the same haircut.",
+  {
+   "cal_miko": "Those plane trees came over from the 1915 fair. I know every single one on this path. I practice marching backward."
+  }
+ ],
+ "11": [
+  "history",
+  "s0",
+  "A dime got you a ride on opening day in 1916. I’ve got that much in my pocket. Think they’ll honor it?"
+ ],
+ "12": [
+  "history",
+  "s0",
+  "In 1944 they raised the elevator fare to a quarter to help pay for student housing. I wonder how many rides my rent would take."
+ ],
+ "13": [
+  "history",
+  "s0",
+  "Over a thousand visitors on a busy Sunday in 1920. I take it back. The line for coffee at the Glade is fine."
+ ],
+ "14": [
+  "history",
+  "s0",
+  "That little Lincoln at the foot of the tower? Same sculptor as Mount Rushmore. I like this size. You can get a selfie without a helicopter."
+ ],
+ "15": [
+  "building",
+  "s1",
+  "I spent an hour shading the top of the tower in my sketch. It’s white marble. All that gray granite stops right below it. Pass the eraser?",
+  {
+   "cal_serena": "I finally got the granite right in my sketch. What’s that? The tip’s white marble? Okay. You’re going to have to lend me an eraser."
+  }
+ ],
+ "16": [
+  "building",
+  "s1",
+  "Five hundred tons of steel in there, and they covered the whole thing up. My roommate’s a civil engineer. This hurts him deeply."
+ ],
+ "17": [
+  "building",
+  "s1",
+  "The foundation goes eighteen feet down. Every time I draw the tower my geology friend asks where the rest of it is."
+ ],
+ "18": [
+  "building",
+  "s1",
+  "They skipped the cross braces on alternate levels so the tower could flex in a quake. I’m in my third year of yoga and it’s still winning."
+ ],
+ "19": [
+  "building",
+  "s1",
+  "Berkeley puts the tower at twelve million pounds. Every time someone says the Campanile looks light and airy I have to bite my tongue."
+ ],
+ "20": [
+  "clock",
+  "s0",
+  "In 1915 the student paper figured four working clocks would end tardiness. How’s that going for you?",
+  {
+   "cal_omar": "Four clocks on this tower and I still get to rehearsal just as Tess starts counting us in. Look, it’s a very long hill."
+  }
+ ],
+ "22": [
+  "clock",
+  "s2",
+  "Each clock face is seventeen feet across. My roommate can read one from the Glade and still miss section."
+ ],
+ "23": [
+  "clock",
+  "s2",
+  "Four clock motors. There’s a mechanical link so they all agree. I’d like to borrow it for my group project.",
+  {
+   "cal_tess": "There’s a mechanical link to keep all four clocks together. For the brass section we have me, a snare drum and sheer terror."
+  }
+ ],
+ "24": [
+  "clock",
+  "s2",
+  "I tried the power outage excuse once. Turns out the tower clocks have backup batteries. My GSI knew that.",
+  {
+   "cal_selma": "My whole excuse hinged on those clocks stopping in a power cut. They have backup batteries. I need a new excuse by the time I get to Doe."
+  }
+ ],
+ "25": [
+  "clock",
+  "s2",
+  "The old hour striker from Bacon Hall retired to a glass case. Imagine getting to hit something once an hour and call it a career."
+ ],
+ "26": [
+  "clock",
+  "s2",
+  "Those numbers are cast bronze. Every time I look up I think about somebody having to install the twelve."
+ ],
+ "27": [
+  "clock",
+  "s2",
+  "They made the clock hands in Springfield, Massachusetts, in 1915. Long way to come just to go around in circles."
+ ],
+ "28": [
+  "clock",
+  "s2",
+  "The hour striker sits above the carillon. I love that even the bell players have a noisy upstairs neighbor."
+ ],
+ "29": [
+  "fossils",
+  "s3",
+  "Quick, what’s the most common animal in the tower’s tar pit fossils? Dire wolves. If you said squirrels, you’ve been at Cal too long.",
+  {
+   "cal_dev": "You’d think the most common animal in the tar pit collection here would be squirrels. Dire wolves. Bet they’d have left my sandwich alone."
+  }
+ ],
+ "31": [
+  "fossils",
+  "s3",
+  "About 300,000 fossils in the Campanile. I’ve had lab partners who could mislabel every single one by lunch."
+ ],
+ "32": [
+  "fossils",
+  "s3",
+  "The La Brea fossils got here in 1913. Visitors had to wait till 1916. Oldest residents on campus got first pick of the rooms."
+ ],
+ "33": [
+  "fossils",
+  "s3",
+  "I told my date about the La Brea fossils in the tower. Then I started on the McKittrick tar pits. Turns out one tar pit was plenty."
+ ],
+ "34": [
+  "fossils",
+  "s3",
+  "Camels. From Los Angeles. In a bell tower in Berkeley. I love getting to the end of that sentence and watching people’s faces."
+ ],
+ "35": [
+  "fossils",
+  "s3",
+  "Some of the vulture bones in the tower came from birds that got stuck going after a free lunch. I think about that at club fairs."
+ ],
+ "36": [
+  "fossils",
+  "s3",
+  "Smilodon comes second in the tower’s tar pit collection. Go see the skeleton over in VLSB. I swear it can tell when you’ve skipped flossing."
+ ],
+ "37": [
+  "fossils",
+  "s3",
+  "Professor Donald Savage helped make the saber-toothed cat our state fossil in 1974. With a name like that, who else was it going to be?"
+ ],
+ "38": [
+  "fossils",
+  "s3",
+  "There’s a story about somebody posing skeletons to scare people when the elevator opened. I know it’s a story. You go first."
+ ],
+ "39": [
+  "fossils",
+  "s3",
+  "Why keep fossils in a bell tower? Paleontology classes used to meet next door in Bacon Hall. I bet those labs ran long on the hour."
+ ],
+ "40": [
+  "fossils",
+  "s3",
+  "Twenty tons of fossils in this tower, ground sloths included. I’m trying to get my study group to adopt one as our mascot."
+ ],
+ "41": [
+  "bells",
+  "s0",
+  "They sent a bell hanger over from England with the first twelve bells. I’d have read the instructions twice and called him too."
+ ],
+ "42": [
+  "bells",
+  "s0",
+  "They hoisted the original bells up the outside of the tower. I’m nervous just watching someone carry a coffee up the stairs."
+ ],
+ "43": [
+  "bells",
+  "s0",
+  "When a student played the bells for football in 1917 the factories in West Berkeley answered with whistles. God, I wish we still did that.",
+  {
+   "cal_brian": "The factories answered the tower bells with whistles in 1917. My clarinet gets one squeak out of line and Tess gives me that look."
+  }
+ ],
+ "44": [
+  "bells",
+  "s0",
+  "Isaac Flagg taught Greek and got a poem onto one of the bells. I can’t even get the Daily Cal to print my letter."
+ ],
+ "45": [
+  "bells",
+  "s0",
+  "One of the bells has a university seal on it. Finally, a seal on this campus I can’t accidentally step on."
+ ],
+ "46": [
+  "bells",
+  "s4",
+  "Want to hear the wildest reason for a late delivery? The first bells got held up because of submarines in World War I."
+ ],
+ "47": [
+  "bells",
+  "s4",
+  "Twenty-two bells? Still a chime. Twenty-three? Now you’ve got a carillon. Sorry. My friends made me promise to stop correcting people.",
+  {
+   "cal_rafi_deck": "I used to correct my dates when they called this a chime. A carillon needs at least 23 bells. Anyway, I’m free Friday."
+  }
+ ],
+ "49": [
+  "bells",
+  "s4",
+  "They dropped ‘Carillon’ from the name of the Berkeley Medal. I still put it back in when I say it out loud."
+ ],
+ "50": [
+  "bells",
+  "s5",
+  "For their fiftieth reunion the class of ’28 gave us 36 bells. My class has a group chat we’re all afraid to leave."
+ ],
+ "51": [
+  "bells",
+  "s5",
+  "Evelyn and Jerry Chambers got us up to 61 bells in ’83. Thirteen in one go! I’d have liked to be in on that shopping trip."
+ ],
+ "52": [
+  "bells",
+  "s5",
+  "There’s a carillon archive in the tower. If I ever say I’ll just pop in for five minutes, go have lunch without me."
+ ],
+ "53": [
+  "bells",
+  "s6",
+  "Catch that low G on the hour. That’s the Great Bear Bell. I hum along till I run out of air. It always wins.",
+  {
+   "cal_rafi_deck": "Hold that low G with me next time the hour strikes. That’s the Great Bear Bell. I’ve almost got it. I just need a third lung."
+  }
+ ],
+ "54": [
+  "bells",
+  "s6",
+  "You can go stargazing on the Great Bear Bell in broad daylight. They put the Big Bear on it. The whole constellation!"
+ ],
+ "55": [
+  "history",
+  "s0",
+  "Somebody had to cast a new sea creature for Mitchell Fountain in 2014. The old one disappeared. I like to think it made it to the Bay."
+ ],
+ "56": [
+  "bells",
+  "s6",
+  "It took some convincing to get the old chime master to allow swing. By the forties he’d caved. Good. You try standing still."
+ ],
+ "57": [
+  "bells",
+  "s6",
+  "On VE Day in 1945 those bells rang for two hours. I’d give a lot to know what that day felt like down on the lawn."
+ ],
+ "58": [
+  "bells",
+  "s6",
+  "Ronald Barnes got to be Berkeley’s first university carillonist in 1983. I keep checking the job board. Pretty low turnover."
+ ],
+ "59": [
+  "bells",
+  "s6",
+  "Jeff Davis went from listening on Faculty Glade to playing the bells in a year. I’m doing really well at the listening part."
+ ],
+ "60": [
+  "bells",
+  "s6",
+  "The carillon keys are two feet long and you play with the side of your fist. My piano teacher would’ve had a fit."
+ ],
+ "61": [
+  "bells",
+  "s6",
+  "Stay for the end. One bell can give you five pitches at once. I’m still trying to pick out the fifth one before it fades.",
+  {
+   "cal_rafi_deck": "Wait, stay. Hear how one bell can give you five pitches at once? I’ve missed my bus trying to pick out the last one. Twice."
+  }
+ ],
+ "62": [
+  "bells",
+  "s7",
+  "Students get to practice on metal pipes in the tower. Can you imagine the whole campus hearing your first lesson?"
+ ],
+ "63": [
+  "bells",
+  "s7",
+  "Watch the player’s feet. The big bells have pedals. That bass part you can hear all the way down the hill? Shoes.",
+  {
+   "cal_rafi_deck": "Everybody watches the carillonist’s hands. Watch the shoes. The big bells are on pedals. That whole bass line’s a little dance.",
+   "cal_dax": "They get pedals for the bass notes on the carillon. I’ve got two lungs and a hill to climb. I want pedals."
+  }
+ ],
+ "64": [
+  "bells",
+  "s8",
+  "In 2015 they used live readings from the Hayward Fault for a concert here. Tectonic plates got a gig at Cal before I did."
+ ],
+ "65": [
+  "bells",
+  "s0",
+  "Margaret Murdock started playing these bells in 1923 and kept at it for sixty years. Sixty. I quit piano in a month."
+ ],
+ "66": [
+  "bells",
+  "s0",
+  "Herbie Hancock played these bells for ten minutes in ’68. Ten minutes! You could’ve missed the whole thing going back for your jacket."
+ ],
+ "67": [
+  "bells",
+  "s0",
+  "Jazz pianist Alec Templeton tried the chimes in 1940. Came right back in ’41. That’s what happens when you let a pianist get that loud."
+ ],
+ "68": [
+  "bells",
+  "s0",
+  "Budget cuts shut the chimes up in 1943. Students made enough noise to get the alumni to help bring them back. Go Bears."
+ ],
+ "69": [
+  "bells",
+  "s0",
+  "That batch of bells from the seventies came from the Paccard foundry in France. My French gets a lot better when we’re talking about bells."
+ ],
+ "70": [
+  "bells",
+  "s0",
+  "The tiniest bell up there still weighs twenty pounds. I wouldn’t want to carry it up the last flight.",
+  {
+   "cal_dax": "Twenty pounds for the smallest bell in the tower. All right, I’ll quit complaining about the tuba. Till the next uphill turn."
+  }
+ ],
+ "71": [
+  "history",
+  "s0",
+  "The tower shared a Time cover with President Sproul in 1947. My grandpa would’ve asked the tower for its autograph."
+ ],
+ "72": [
+  "history",
+  "s0",
+  "I made my friends watch Night into Morning, the 1951 movie. Just so I could point at the background and go, ‘That’s our tower!’"
+ ],
+ "73": [
+  "history",
+  "s0",
+  "The tower and Sather Gate made the National Register on the same day in 1982. Of course they applied together."
+ ],
+ "74": [
+  "building",
+  "s0",
+  "They took the glass out of the deck in ’79 because people said it muffled the bells. I love this place. Somebody complained it was too quiet.",
+  {
+   "cal_rafi_deck": "My kind of people. The deck used to have glass. In ’79 they took it out because the bells weren’t loud enough."
+  }
+ ],
+ "75": [
+  "fossils",
+  "s0",
+  "In the early nineties students sorted the mammal bones in here. Somewhere there’s a Cal grad who can recognize a sloth by the elbow."
+ ],
+ "76": [
+  "falcons",
+  "s9",
+  "Annie the peregrine picked the west balcony in 2017. Right over the bells. I’d love to know what she turned down."
+ ],
+ "77": [
+  "falcons",
+  "s9",
+  "Maintenance put out sandbags to divert the rain. Annie the falcon ripped one open and moved in. That’s Berkeley housing for you."
+ ],
+ "79": [
+  "falcons",
+  "s10",
+  "One of our first chicks, Fiat, took a breather in a tree by Stephens Hall after that first flight. I wave at the trees there. Just in case."
+ ],
+ "80": [
+  "falcons",
+  "s11",
+  "Our 2018 chicks got named after elements discovered here. Imagine yelling ‘Lawrencium, get down from there!’"
+ ],
+ "81": [
+  "falcons",
+  "s12",
+  "Larry hatched here in 2018 and flew off to Alcatraz. Imagine taking the ferry just to see one falcon. Anyway, wanna go?",
+  {
+   "cal_mina_deck": "See Alcatraz? Larry hatched here in 2018 and ended up over there. Yes, I brought binoculars on the ferry. Two pairs. Want to come?"
+  }
+ ],
+ "82": [
+  "falcons",
+  "s11",
+  "It took 172 donors to get the falcon cams going. I owe every one of them a thank-you note and an explanation for my grades.",
+  {
+   "cal_mina_deck": "I owe 172 people an apology. They donated to get the nest cams going and now I’m giving running commentary in the library."
+  }
+ ],
+ "83": [
+  "falcons",
+  "s10",
+  "Over 500 people stopped to watch our chicks on BAMPFA’s outdoor screen in 2019. I’m still mad the eggs got no acting credit."
+ ],
+ "84": [
+  "falcons",
+  "s13",
+  "My favorite sound in this whole tower? A baby falcon answering its parents. From inside the egg.",
+  {
+   "cal_mina_deck": "Baby falcons talk back to their parents before they even hatch. I tell my mom this every time she brings up my teenage years."
+  }
+ ],
+ "85": [
+  "falcons",
+  "s14",
+  "I’ll defend Poppy till I die. Last chick to fly in 2020, sure. She’d outgrown her mom and her feathers had to catch up.",
+  {
+   "cal_mina_deck": "Don’t you start about Poppy flying last in 2020. She was already bigger than her mom! Those feathers take time."
+  }
+ ],
+ "86": [
+  "falcons",
+  "s14",
+  "Annie and Grinnell tried handing lunch to their chicks in midair. My dad still makes me text him when I get across Bancroft."
+ ],
+ "87": [
+  "falcons",
+  "s15",
+  "Those stone lilies? In 2021 two little falcons, Kaknu and Wek’-wek, peeked through to watch their brother fly. Best seats in the house."
+ ],
+ "88": [
+  "falcons",
+  "s15",
+  "The crows at Evans chased a baby falcon named Fauci. Then his mom Annie showed up. I’d have paid to see those crows reconsider."
+ ],
+ "89": [
+  "falcons",
+  "s15",
+  "In 2021 they put a phone on a scope and folks in Japan joined our falcon watch. A whole day of ‘Is he gonna do it?’"
+ ],
+ "90": [
+  "falcons",
+  "s16",
+  "Lindsay took her first flight at six one June morning in 2022. Her brother flew twelve hours later. Finally, a falcon on my schedule."
+ ],
+ "91": [
+  "falcons",
+  "s17",
+  "Rosa went after a moth while she still had her baby fluff. Imagine being that moth. Hunted by a cotton ball.",
+  {
+   "cal_mina_deck": "Rosa the falcon still had baby fluff when she went after a moth. Imagine being that moth. Hunted by a cotton ball."
+  }
+ ],
+ "92": [
+  "falcons",
+  "s17",
+  "An eleven-year-old picked Rosa for our chick, after UC’s first woman graduate. Guess who got out of the nest first. My girl Rosa."
+ ],
+ "93": [
+  "falcons",
+  "s18",
+  "I get up early for first flights. Then Zephyr takes off for South Hall at a quarter to four in the morning. Buddy. Please."
+ ],
+ "94": [
+  "falcons",
+  "s18",
+  "The 2023 falcon siblings used to hook talons in midair for fun. My brother and I weren’t even allowed to wrestle on the couch."
+ ],
+ "95": [
+  "falcons",
+  "s18",
+  "I keep a photo of Luna the falcon resting on the Bancroft Library roof. My roommate thought it was a very small sourdough."
+ ],
+ "96": [
+  "falcons",
+  "s19",
+  "Three chicks hatched on Earth Day in 2024. Nox took two more days. By naming day you could still pick him out by the extra fluff."
+ ],
+ "97": [
+  "falcons",
+  "s20",
+  "Annie watched her chicks’ 2024 checkup from atop a bronze flame. I feel for those kids. My mom came to office hours once."
+ ],
+ "98": [
+  "falcons",
+  "s20",
+  "Each chick got two leg bands in 2024. I can read one with binoculars, which is more than I can say for my professor’s handwriting."
+ ],
+ "99": [
+  "falcons",
+  "s21",
+  "One June morning in 2024, Aurora perched on the deck corner, then flew to meet her sister Sol at Evans. I miss having both girls in view."
+ ],
+ "100": [
+  "campus",
+  "s22",
+  "You hear nine bells and everyone starts walking to their nine o’clock. Berkeley Time. We’ve got ten minutes. Which way’s Soda?",
+  {
+   "cal_rafi_deck": "Berkeley Time gives you ten minutes after the hour. I spend the first one listening to the bell fade. Then I run.",
+   "cal_omar": "I tried explaining Berkeley Time to Tess. You know, everything starts ten minutes late? Turns out rehearsal starts when Tess says.",
+   "cal_selma": "At Cal, a nine o’clock starts at nine ten. Can you read the tower from here? Nine eleven? Cool, cool. I’m gonna run."
+  }
+ ],
+ "101": [
+  "campus",
+  "s23",
+  "Step on a seal at Memorial Glade and there goes your 4.0, supposedly. I hop over all three. You should see me in flip-flops."
+ ],
+ "102": [
+  "campus",
+  "s23",
+  "You can rub the 4.0 Ball by the tower to undo the curse of stepping on a seal. My roommate kissed it. We don’t discuss the grade."
+ ],
+ "103": [
+  "campus",
+  "s23",
+  "We roll down 4.0 Hill for luck before exams. I went twice for organic chemistry. Still finding grass in my backpack."
+ ],
+ "104": [
+  "campus",
+  "s23",
+  "Finals week, my whole floor starts yelling ‘Hugo!’ Supposedly he’s a lost dog and whoever finds him gets straight A’s. Here, boy!",
+  {
+   "cal_dev": "Everybody’s calling for Hugo during finals. Supposedly you find that dog, you get all A’s. If he can find my sandwich we’ve got a deal."
+  }
+ ],
+ "105": [
+  "campus",
+  "s23",
+  "We hiked to the Big C at orientation. My group still has a photo of me pointing out the Campanile. With my thumb right over it."
+ ],
+ "106": [
+  "campus",
+  "s23",
+  "If you ever see me in red on Big Game day, please tell me. I once walked halfway to the stadium in a Stanford-colored sweater."
+ ],
+ "107": [
+  "campus",
+  "s23",
+  "Cal fans were doing card stunts at the 1914 Big Game. My entire job last year was to hold up one square. Upside down, apparently."
+ ],
+ "108": [
+  "campus",
+  "s23",
+  "My little cousin spent Cal Day trying to spot Oski. She asked if he hibernates in the tower. Don’t tell her I said yes."
+ ],
+ "109": [
+  "campus",
+  "s24",
+  "During Big Game Week the Rally Committee projects pictures onto the tower. Imagine getting your art on a screen you can see from Oakland."
+ ],
+ "110": [
+  "campus",
+  "s24",
+  "The student in charge of Big Game Week lighting gets called Lord of Lights. I’ve just figured out what I want to do with my degree."
+ ],
+ "111": [
+  "campus",
+  "s24",
+  "The band piles onto a San Francisco cable car for a rally. The rest of the city finds out right around the first trumpet note.",
+  {
+   "cal_brian": "We take the band on a cable car through San Francisco. Last time I had a spectacular view of the back of Tess’s hat.",
+   "cal_miko": "I love playing on the cable car in San Francisco. For once I get to play trumpet and somebody else has to steer."
+  }
+ ],
+ "112": [
+  "campus",
+  "s24",
+  "Our big bonfire rally’s at the Greek. My dad took me as a kid. Now he asks if I can save him a seat. I always do."
+ ],
+ "113": [
+  "campus",
+  "s24",
+  "There’s a log for Cal and a log for Stanford and our logging team races to chop through them. This is how we ease into Big Game Week."
+ ],
+ "114": [
+  "campus",
+  "s24",
+  "My favorite bit of Big Game Week is walking home under the lights on Sather Gate. Sometimes I turn around and do it twice.",
+  {
+   "cal_emil": "I always go the long way home when they light up Sather Gate for Big Game Week. I know a shortcut. Keep it to yourself."
+  }
+ ],
+ "115": [
+  "campus",
+  "s24",
+  "I explained the Big Game to my grandma. ‘All that fuss over an axe?’ She’s called every November since to see who’s got it."
+ ],
+ "116": [
+  "campus",
+  "s22",
+  "Berkeleytime lets you look up grade distributions. I check mine before I register. Then I go see the 4.0 Ball for a second opinion."
+ ],
+ "117": [
+  "campus",
+  "s22",
+  "I met my best friend during Golden Bear Orientation. Both of us were very confidently leading the other one to the wrong dining hall."
+ ],
+ "118": [
+  "campus",
+  "s23",
+  "If you’re going up for the view, go near closing. First time I saw the sun on the Bay from there I missed my own phone buzzing for five minutes.",
+  {
+   "cal_mina_deck": "People come up before closing to see the sun over the Bay. I bring binoculars. You get the sunset, I get the little speck moving across it."
+  }
+ ],
+ "119": [
+  "campus",
+  "s25",
+  "You know The Play? Cal, Stanford, 1982, the band’s on the field? My uncle still stands up midway through telling it. Every Thanksgiving.",
+  {
+   "cal_tess": "The Play. 1982. Stanford’s band walked onto the field while the ball was still live. Now do you see why I’m so particular about cues?"
+  }
+ ]
+}

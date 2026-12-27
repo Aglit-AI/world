@@ -9,7 +9,6 @@
 //   who      about nine, quick and polite; makes whole worlds, but still has to look up at everyone
 //   outline  a mop of hair with one curl standing up at the crown, a big soft hood, wide cuffs, chunky trainers
 //   colours  white, night navy, one sky blue; violet only as the light in his hair
-//   motif    the small dark A on his chest
 //   habit    leans over to see things better, rocks on his toes, tugs at his hood strings
 // =============================================================================
 import * as THREE from 'three';
@@ -19,18 +18,21 @@ import { Tailor, V, INK, TORSO, NECK, HEAD, ARM, HAND, LEG, FOOT, mix, shade, li
 import { softBrows } from './look/faces.js';
 import { celLook, hairLine, drawEyes, lashes, face, blush, lock, torsoMap, colliders, normal } from './costumes.js';
 
-const PI = Math.PI, TAU = PI * 2, WHITE = '#f6f8fd', FOLD = '#aebfe2', SKY = '#6fbcf7', NAVY = '#27305f', DARK = '#1b2044', HAIR = '#2b3372', VIOLET = '#8f7af2';
+const PI = Math.PI, TAU = PI * 2, WHITE = '#f6f8fd', FOLD = '#aebfe2', SKY = '#6fbcf7', NAVY = '#27305f', DARK = '#1b2044', HAIR = '#273457', VIOLET = '#8f7af2';
 export const LUCAS = {
   // Keep Lucas recognizable on both the shared stand-in and the full Mazat rig.
-  pattern:{cut:'spikes',coat:'puffer',fringe:'side',lower:'tapered',jaw:'round',
-    eyeSize:108,shoes:'cream',main:'ice',legs:'indigo',trim:'sky',scarf:'sky'},
-  height: 1.22, headScale: 1.16, build: 'small', skin: '#ffe3d2',
-  hair: { color: HAIR, shade: '#1a1f4c', style: 'messy', length: 0.3 }, eyes: { color: '#2f8cf5', style: 'round', brow: 'soft' }, mouth: 'smile',
+  portrait:'lucas',
+  pattern:{cut:'sweep',coat:'puffer',lower:'tapered',jaw:'round',volume:106,
+    eyeSize:118,eyeOpen:124,eyeTilt:91,cheeks:109,chin:86,nose:73,
+    smile:124,mouth:86,brow:102,sleeve:'cuff'},
+  height: 1.22, headScale: 1.16, build: 'small', skin: '#fff1de',
+  hair: { color: HAIR, shade: '#1d2747', style: 'sweep', length: 0.3 },
+  eyes: { color: '#719fee', style: 'round', brow: 'soft' }, mouth: 'smile',
   outfit: { style: 'tunic', top: WHITE, trim: SKY, bottom: NAVY, boots: WHITE, gloves: null, accent: SKY },
   extras: [], weapon: null,
 };
 // a child on the boy's base: short legs and arms, narrow shoulders, a small trunk, bigger feet under a larger head
-const HEAD_SIZE = 1.32;
+const HEAD_SIZE = 1.48;
 /** A child's face from the boy's: short soft chin, fuller cheeks, larger eyes set a little lower, a smaller nose and mouth. */
 function childFace(p, eye) {
   const ex = eye.x, ey = eye.y - 0.002, sx = Math.sign(p.x) || 1, front = smooth(eye.z - 0.035, eye.z - 0.005, p.z);
@@ -55,6 +57,13 @@ const ID = 'npc:lucas_npc';
 /** His figure. Hidden until the anime body is dressed; villagers.js logs his name when that fails. */
 export function buildLucas(build) {
   const h = figure('lucas_npc', LUCAS, BODY, { must: true, builder: build }), step = h.update;
+  // From his seat Lucas looks up at visitors, with a little sideways tilt.
+  const tilt = new THREE.Quaternion(), angle = new THREE.Euler();
+  h.carryBody = (sk, pose) => {
+    if (h.anim !== 'sit') return;
+    angle.set(-.15, 0, .045 + .026 * Math.sin(h.phase || 0));
+    pose.q[HEADB].multiply(tilt.setFromEuler(angle));
+  };
   h.update = (dt, move) => { step(dt, move); if (h.skin && h.skin.pp && h.skin.pp.def !== MANNER) { h.skin.pp.def = MANNER; h.skin.pp.tempo = 1.15; h.skin.pp.nextMoment = 3; } };
   return h;
 }
@@ -89,7 +98,6 @@ registerCostume(async (sk) => {
   await tl.rest();
   const rib = (col) => tl.region(420, 40, (p) => { p.grad([[0, light(col, 0.18)], [0.5, col], [1, shade(col, 0.12)]]); for (let i = 0; i < 60; i++) p.line([[i / 60, 0.06], [i / 60, 0.94]], shade(col, 0.24), 2, false); }), rR = rib(SKY);
   tl.sheet({ P: (u, v) => fT.p(lerp(hemY + 0.034 * k, hemY - 0.022 * k, v), u * TAU, 0.027 + 0.008 * Math.sin(v * PI) - 0.006 * v), nu: 36, nv: 4, closed: true, region: rR, parts: TORSO, from: ALL, lining: shade(SKY, 0.3), thick: 0.01 });
-  { const rA = tl.region(72, 72, (p) => { p.fill(WHITE); p.line([[0.2, 0.84], [0.5, 0.14], [0.8, 0.84]], DARK, 10, false); p.line([[0.32, 0.6], [0.68, 0.6]], DARK, 9, false); }), y0 = lerp(L.up, L.chest, 0.3), w = 0.021 * k; tl.sheet({ P: (u, v) => { const y = y0 + (0.5 - v) * 2.1 * w, x = 0.066 * k + (u - 0.5) * 2 * w, a = Math.atan2(x, 0.1 * k); return fT.p(y, a, ease(y) + 0.0045); }, nu: 4, nv: 4, region: rA, parts: TORSO, from: ALL, line: false }); }
   // the wide front pocket
   const rP = tl.region(230, 110, (p) => { p.grad([[0, '#ffffff'], [1, mix(WHITE, FOLD, 0.25)]]); p.folds(4, FOLD, { seed: 8, top: 0.35, len: 0.6, wid: 0.04, alpha: 0.5 }); for (const s of [0, 1]) p.line([[s ? 0.8 : 0.2, 0], [s ? 0.985 : 0.015, 0.7], [s ? 0.985 : 0.015, 1]], SKY, 13, false); p.line([[0.2, 0.05], [0.8, 0.05]], FOLD, 3, false, [8, 6]); });
   tl.sheet({ P: (u, v) => { const w = lerp(0.42, 0.78, smooth(0, 0.72, v)), y = lerp(L.waist + 0.04 * k, hemY + 0.036 * k, v); return fT.p(y, lerp(-w, w, u), ease(y) + 0.007 + 0.004 * Math.sin(u * PI)); }, nu: 12, nv: 6, region: rP, lining: FOLD, thick: 0.006, parts: TORSO, from: ALL });

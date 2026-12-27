@@ -64,7 +64,7 @@ export function compile() {
 // both of them and every hidden actor on each draw. Walk visible containers
 // only. Preserve Three's own full updates for rigs, bones, LODs and meshes
 // with custom transforms. Refresh parents first, including on reappearance.
-function updateVisible(node) {
+export function updateVisible(node) {
   if (!node.visible) return;
   if (!node.children.length || node.updateMatrixWorld !== THREE.Object3D.prototype.updateMatrixWorld ||
       node.isBone || node.isLOD || node.isMesh) {
@@ -81,24 +81,12 @@ export function render(dt, afterRender, subject = null) {
   if (d < 0) return;
   if (!earth) { camera.updateMatrixWorld(); updateFlora(camera, focus); }
   const started = performance.now();
-  // The title's one foreground model is already cel shaded. Render it once
-  // at canvas resolution, after the scenery's adaptive scale, glow and FXAA.
-  // Reuse the same lens, skeleton and drawing buffer, including on phones.
-  const portrait = subject?.visible && renderer.getRenderTarget() === null;
-  if (portrait) subject.visible = false;
+  // Keep the avatar in the scene for shadow casting, lighting and antialiasing.
+  scene.userData.portraitLight=!!subject?.visible;
   try {
     look.render(d, earth ? updateVisible : null);
   } finally {
-    if (portrait) subject.visible = true;
-  }
-  if (portrait) {
-    const clear = renderer.autoClear;
-    try {
-      renderer.autoClear = false;
-      renderer.clearDepth();
-      subject.updateWorldMatrix(true, true);
-      renderer.render(subject, camera);
-    } finally { renderer.autoClear = clear; }
+    scene.userData.portraitLight=false;
   }
   saver.recordCost('draw', started);
   afterRender?.(renderer.domElement);   // The frame limiter may skip a draw. Only copy a freshly rendered frame.

@@ -8,7 +8,11 @@ import { compactGraphics } from '../../quality/index.js';
 import { modelBytes } from '../line/files.js';
 import { compactImage } from '../compactTextures.js';
 
-const BASE = new URL('../../../assets/anime/world/', import.meta.url).href;
+// Dev versions the modules, but /v/<id>/assets/ is just another address
+// for /assets/. Match the HTML preload exactly so the browser reuses it.
+// Packed releases resolve relative to the stamped module and its catalog.
+const BASE = new URL(globalThis.document?.getElementById('dev-version')
+  ? '/assets/anime/world/' : '../../../assets/anime/world/', import.meta.url).href;
 export const KITDATA = { ready: false, failed: null };
 const textures = new Map(), srcMats = new Map(), geos = new Map();
 let index = null, bin = null, job = null;
@@ -48,51 +52,67 @@ export function scenerySource(name) {
 // Geometry and texture handles are the only prerequisites for building
 // models. Keep the same handles while images arrive so roofs and foliage
 // that have already been instanced pick up the final maps automatically.
-async function loadTextures(index, signal) {
+function prepareTextures(index) {
   const names = Object.entries(index.textures).concat([['ground_grass', 'tex/ground_grass.jpg'], ['ground_rock', 'tex/ground_rock.jpg']]);
-  const cutout = name => /^(leaves_|flowers_atlas|foliage_atlas|v_vine)/.test(name);
-  names.sort(([a], [b]) => Number(cutout(b)) - Number(cutout(a)));
   const neutral = document.createElement('canvas');
   neutral.width = neutral.height = 1;
   const ctx = neutral.getContext('2d');
   if (ctx) { ctx.fillStyle = '#888'; ctx.fillRect(0, 0, 1, 1); }
   const empty = document.createElement('canvas');
   empty.width = empty.height = 1;
-  for (const [name] of names) addTexture(name, cutout(name) ? empty : neutral, 4);
-  let next = 0;
-  async function worker() {
-    while (next < names.length && !signal.aborted) {
-      const [name, path] = names[next++];
-      try {
-        const image = await loadImage(BASE + path, signal);
-        const ready = compactGraphics && /\.jpe?g$/i.test(path) ? await compactImage(image) : image;
-        const map = textures.get(name);
-        // A GPU allocation made for the tiny placeholder may be immutable.
-        // Release it before uploading a differently sized image.
-        map.dispose();
-        map.image = ready;
-        map.needsUpdate = true;
-      } catch (err) {
-        if (!signal.aborted) console.warn('[anime world] missing scenery texture:', name);
-      }
+
+  // Village meshes and collision exist before the player visits the island.
+  // Wait for the first GPU upload of each map instead of fetching every
+  // texture referenced by those hidden meshes. Warm the cutouts used by
+  // campus trees and bushes immediately so their silhouettes arrive early.
+  const queue = [], limit = compactGraphics ? 2 : 4;
+  let active = 0;
+  async function next() {
+    if (active >= limit || !queue.length) return;
+    const [map, path] = queue.shift();
+    active++;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 60000);
+    try {
+      const image = await loadImage(BASE + path, controller.signal);
+      const ready = compactGraphics && /\.jpe?g$/i.test(path) ? await compactImage(image) : image;
+      // A GPU allocation made for the tiny placeholder may be immutable.
+      // Release it before uploading a differently sized image.
+      map.dispose();
+      map.image = ready;
+      map.needsUpdate = true;
+    } catch (err) {
+      console.warn('[anime world] missing scenery texture:', map.name);
+    } finally {
+      clearTimeout(timeout);
+      active--;
+      next();
     }
   }
-  await Promise.all(Array.from({ length: compactGraphics ? 2 : 4 }, worker));
+  for (const [name, path] of names) {
+    const warm = /^(leaves_|flowers_atlas)/.test(name);
+    const cutout = warm || /^(foliage_atlas|v_vine)/.test(name);
+    const map = addTexture(name, cutout ? empty : neutral, 4);
+    const request = () => {
+      map.onUpdate = null;
+      queue.push([map, path]);
+      next();
+    };
+    if (warm) request();
+    else map.onUpdate = request;
+  }
 }
 /** Fetch the shared geometry once. Texture downloads do not gate Play. */
 export function preloadKit() {
   return job ||= (async () => {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 60000);
     try {
       const metadata = scenerySource('world.json');
       const meshes = scenerySource('world.bin');
-      const images = metadata.then(j => loadTextures(j, controller.signal));
-      images.catch(err => console.warn('[anime world] scenery textures unavailable', err)).finally(() => clearTimeout(timeout));
+      metadata.then(j => prepareTextures(j)).catch(err => console.warn('[anime world] scenery textures unavailable', err));
       [index, bin] = await Promise.all([metadata, meshes]);
       KITDATA.ready = true;
       return true;
-    } catch (err) { controller.abort(); KITDATA.failed = err; console.warn('[anime world] the scenery kit did not load, keeping the simple scenery:', err); return false; }
+    } catch (err) { KITDATA.failed = err; console.warn('[anime world] the scenery kit did not load, keeping the simple scenery:', err); return false; }
   })();
 }
 export const texture = (n) => textures.get(n) || null;

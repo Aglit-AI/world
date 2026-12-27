@@ -9,6 +9,7 @@ import { makeFigure, dropFigure } from '../net/figure.js';
 import { buildCatHorse } from './model.js';
 import { BASE, makeBike } from '../riders/bike.js';
 import { seatFor, sitOn } from '../riders/pose.js';
+import { t } from '../i18n.js';
 import { buildBuffalo } from './buffalo.js';
 
 // The server separately validates the full wire format in relay.js.
@@ -22,7 +23,7 @@ export function companion(id) {
 export function mountLook(raw, form = raw?.form) {
   const look = cleanLook(raw);
   if (titles.has(raw?.rank)) look.rank = raw.rank;
-  if (form === 'bike' || form === 'winged_buffalo' || companion(form)) look.form = form;
+  if (form === 'bike' || form === 'winged_buffalo' || form === 'galactic_bear' || companion(form)) look.form = form;
   return look;
 }
 
@@ -31,6 +32,7 @@ export function buildMount(look) {
   if (id === 'bike') return bicycle(look);
   if (!id) return buildCatHorse(look);
   if (id === 'winged_buffalo') return buildBuffalo(look);
+  if (id === 'galactic_bear') return rocketMount(look);
   const def = companion(id);
   if (!def) return buildCatHorse(cleanLook(look));
   const root = new THREE.Group(), kind = G.sys.shapes.KIND[id];
@@ -83,6 +85,11 @@ function bicycle(look) {
       else v.applyMatrix4(bike.root.matrix);
     }
   }
+  function wheelHeight(support,x,z,y) {
+    const solid = support(x,z,y);
+    const road = G.sys.real?.roadHeight?.(x,z) ?? -Infinity;
+    return Math.max(solid,road);
+  }
   align(0, 0);
   function rider(h) {
     const next = h?.skin?.rest ? h : null;
@@ -107,7 +114,8 @@ function bicycle(look) {
     ground(support) {
       const { x, y, z } = root.position, yaw = root.rotation.y;
       const dx = Math.sin(yaw) * BASE / 2, dz = Math.cos(yaw) * BASE / 2;
-      const front = support(x + dx, z + dz, y), rear = support(x - dx, z - dz, y);
+      const front = wheelHeight(support, x + dx, z + dz, y);
+      const rear = wheelHeight(support, x - dx, z - dz, y);
       // Ignore cliffs and nearby ledges outside the wheelbase.
       if (Math.max(Math.abs(front - y), Math.abs(rear - y)) > 0.48) return align(0, 0);
       align(Math.atan2(rear - front, BASE), (front + rear) / 2 - y);
@@ -119,5 +127,30 @@ function bicycle(look) {
       bike.tick(dt, { go: st.speed * dt, stand: !moving && !st.riding ? 1 : 0 });
     },
     dispose() { rider(null); bike.dispose(); root.removeFromParent(); },
+  };
+}
+
+// Keep the bear geometry out of startup and tolerate dismissal while loading.
+function rocketMount(look){
+  const root=new THREE.Group();
+  let craft,disposed=false,time=0,throttle=0;
+  const ready=import('../space/bear.js').then(({bearRocket})=>{
+    if(disposed)return;
+    craft=bearRocket();root.add(craft);
+  }).catch(error=>console.warn('[mount] Galactic Bear',error));
+  return {root,ready,look:{...look,name:t('pets.bear','Galactic Bear'),size:1},seatY:.94,
+    setDetail(){},
+    tick(dt,st){
+      time+=dt;
+      if(!craft)return;
+      craft.position.y=st.riding?0:.06*Math.sin(time*2);
+      const target=st.riding?(st.power||0):Math.min(1,st.speed*.08);
+      throttle+=(target-throttle)*(1-Math.exp(-dt*7));
+      craft.userData.animate(time,throttle);
+    },
+    dispose(){
+      disposed=true;root.removeFromParent();
+      root.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});
+    }
   };
 }

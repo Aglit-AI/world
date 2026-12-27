@@ -10,6 +10,13 @@ export const titles = new Map([
   ['ride', { name: 'Questionable Transportation', hint: 'Ride a companion.', effect: '+12% speed · −10% defense', stats: { moveSpd: 0.12, defPct: -0.1 } }],
   ['counter', { name: 'Return to Sender', hint: 'Land a perfect counter.', effect: '+8% critical chance · −10% health', stats: { crit: 0.08, hpPct: -0.1 } }],
 ]);
+for (const [id, name, hint] of [
+  ['moonwalker', 'Moonwalker', 'Land on the Moon.'],
+  ['martian', 'Martian', 'Land on Mars.'],
+  ['sun_chaser', 'Sun Chaser', 'Reach the Sun.'],
+  ['interstellar', 'Interstellar', 'Visit a star beyond the Sun.'],
+  ['beyond_milky_way', 'Beyond the Milky Way', 'Visit another galaxy.'],
+]) titles.set(id, { name, hint, effect: 'Cosmetic', stats: {} });
 export const sweep = { name: 'He Who Slayed … With a Broom', hint: 'Defeat a monster with a broom strike.', effect: '+30 attack · −15% defense', stats: { atk: 30, defPct: -0.15 } };
 for (const [id, enemy] of Object.entries({ ...ENEMIES, ...BOSSES })) {
   titles.set('sweep_' + id, { ...sweep, name: 'He Who Slayed ' + enemy.name + ' With a Broom' });

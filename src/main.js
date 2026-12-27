@@ -6,7 +6,8 @@
 import * as THREE from 'three';
 // Only the dedicated Chrome QA frame gets a disposable solo journey.
 // Never fall back to ordinary play if the frame lost its storage isolation.
-const guestQA=location.origin==='http://localhost:8801' && window!==window.top &&
+const guestQA=(location.origin==='http://localhost:8801'||location.origin==='https://world.dev.aglit.ai') &&
+  window!==window.top &&
   (window.name==='world-guest-qa'||document.referrer===location.origin+'/src/guestQA.html');
 if(guestQA){
   if(window.credentialless!==true||!document.getElementById('dev-version')||
@@ -27,9 +28,11 @@ if(guestQA){
   window.WebSocket=class { constructor(){throw Error('QA is offline for multiplayer')} };
   choose('alone');
 }
-// Only the loopback versioned Dev server provides this badge and preview.
+// Mark an isolated hosted guest as read only without enabling live reload.
+// The loopback Dev server alone offers the preview watcher.
+if(guestQA)globalThis.worldPreview={revision:0,guestQA:true};
 if(['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&document.getElementById('dev-version')){
-  globalThis.worldPreview=guestQA?{revision:0,guestQA:true}:{revision:0};
+  if(!guestQA)globalThis.worldPreview={revision:0};
   import('./worldPreview.js').then(m=>m.watch(globalThis.worldPreview,core.G)).catch(console.warn);
 }
 import * as core from './core.js';
@@ -63,6 +66,7 @@ import * as epic from './epic/index.js';
 import * as audio from './audio.js';
 import * as quests from './quests.js';
 import * as ui from './ui.js';
+import { worldLink } from './worldLinks.js';
 import { initHunts, updateHunts } from './hunt.js';
 
 const { G, C, on, emit, setMode } = core;
@@ -160,6 +164,27 @@ function save(now) {
   memSave = core.saveToStorage() ? null : core.serialize();
 }
 
+// Native warm launches and pasted party views use the same path. Reboot the
+// session even for fragment-only changes so a prior room cannot win at boot.
+window.__agliticaOpenLink = value => {
+  const link = worldLink(value);
+  if (!link || guestQA || G.sys.enteringWorld) return false;
+  try {
+    if (started) {
+      if (!canSave()) return false;
+      save(true);
+    }
+    if (memSave) return false;
+    stability.clearCheckpoint();
+    history.replaceState(null, '', link.url.href);
+    location.reload();
+    return true;
+  } catch { return false; }
+};
+window.addEventListener('hashchange', () => {
+  if (/^#(?:party|secret|channel)=/.test(location.hash)) window.__agliticaOpenLink(location.href);
+});
+
 // -----------------------------------------------------------------------------
 // 4. TITLE -> GAME -> TITLE
 // -----------------------------------------------------------------------------
@@ -176,7 +201,7 @@ function startGame(saveData, returning = false) {
   emit('game:start', { isNew: !loaded, returning });
   setMode('play');
 }
-function visitEarth({ real, destination, recover = false }) {
+function visitEarth({ real, destination, recover = false, link = null }) {
   if (G.sys.real || (G.mode !== 'play' && G.mode !== 'title')) return;
   const direct = G.mode === 'title';
   if (!direct) {
@@ -195,7 +220,8 @@ function visitEarth({ real, destination, recover = false }) {
     real.activate();
     document.documentElement.classList.add('exploring-earth');
     if (direct) { startGame(continueSave(), recover); adventure = core.serialize(); }
-    real.enter(destination, adventure.player, {hours:adventure.time.hours,day:adventure.time.day,env:adventure.env});
+    real.enter(destination, adventure.player, {hours:adventure.time.hours,day:adventure.time.day,env:adventure.env}, link);
+    if (direct && destination?.home && !link) titlecast.enterFromTitle(real.loginView);
     save(true);
   } catch (err) {
     stability.exception(err, 'world');
@@ -267,9 +293,12 @@ function respawn() {
 // 5. FRAME LOOP (order fixed by CONTRACT §8)
 // -----------------------------------------------------------------------------
 const draw = dt => {
+  if (G.sys.space && !(G.mode === 'menu' && G.menu === 'character')) return G.sys.space.draw(renderer,scene,camera);
   if (G.mode === 'menu' && G.sys.fittingRoom?.draw(renderer)) return;
   if (G.mode==='title' && G.sys.titlepick?.fittingView(renderer)) return;
   const subject = G.mode === 'title' ? G.sys.titlepick?.portraitGroup?.() : null;
+  if (G.sys.real?.underwater && (G.mode === 'play' || G.mode === 'menu' || (G.mode === 'dialogue' && G.dialogue.id === 'world_species')))
+    return G.sys.real.underwater.draw(renderer,G.mode==='play'?dt:0,stage.render);
   stage.render(dt, G.sys.real?.capturePreview, subject);
 };
 /** The tending view of the homestead. True when it placed the camera this frame. */
@@ -277,6 +306,9 @@ function homeCamera(dt) { let ok = false; guard('home camera', (d) => { ok = G.s
 
 function frame(rawDt) {
   const dt = Math.min(rawDt, C.MAX_DT), T = G.time;
+  // Retain elapsed physical time on slow displays without extending
+  // combat, animation or horizontal collision steps.
+  T.fallDt=G.sys.real&&!document.hidden?Math.min(.35,rawDt):dt;
   const net = G.sys.net, live = !!(net && net.live);        // in a shared room (src/net/) nothing may stop or slow the world for the others
   const frozen = G.mode === 'menu' && !live;
   T.frame++;
@@ -289,6 +321,20 @@ function frame(rawDt) {
 
   // G.mode can change inside any step (a line of dialogue opens, the party falls), so it is re-read every time.
   guard('input', input.update, dt);
+  // Space uses the normal play HUD and input. Leave the parked Earth player
+  // out of locomotion, combat and interactions while keeping the room connected.
+  if (G.sys.space && (G.mode === 'play' || G.mode === 'menu')) {
+    if (net) guard('net begin', net.begin, dt);
+    if (G.mode === 'play' && !G.uiHold) guard('space input', G.sys.space.input, dt);
+    if (net) guard('net end', net.end, dt);
+    guard('audio', audio.update, dt);
+    guard('ui', ui.update, dt);
+    guard('render', draw, dt);
+    guard('input end', input.endFrame);
+    if (saveQueued) save(false);
+    return;
+  }
+  if (G.sys.space) G.sys.space.close();
   if (G.sys.raise) guard('raise input', G.sys.raise.input, dt);            // raise/: walls, floors, ramps and roofs that snap (RAISE.md)
   if (G.sys.carry) guard('carry input', G.sys.carry.input, dt);              // carry/: attack throws while carrying (TEAMS.md)
   if (G.sys.fishing) guard('fishing', G.sys.fishing.input, dt);            // fishing/: cast, strike, reel (TEAMS.md)
@@ -577,16 +623,22 @@ async function boot(hot) {
   if(!guestQA) import('./net/index.js').then((m) => m.init({ scene, camera, enemies, combat, veyrhowl, player, fx })).then((n) => { if (n) G.sys.net = n; })
     .catch((err) => console.warn('[main] playing together is not available', err));
 
-  // the homestead is an extra too: a broken file costs the lot and never the game, and a slow one joins when it is ready
-  const homeReady = import('./home/index.js').then(async (home) => { if (await home.init(ctx)) { G.sys.home = home; home.join(); } }).catch((err) => console.error('[home] not available:', err));
-  homeReady.then(() => G.sys.home && import('./build/index.js')).then(async (m) => { if (m && await m.init(ctx)) G.sys.build = m; }).catch((err) => console.error('[build] not available:', err));   // BUILD.md
-  homeReady.then(() => G.sys.home && import('./visit/index.js')).then((m) => { if (m) { m.init(ctx); G.sys.visit = m; } }).catch((err) => console.error('[visit] not available:', err));   // guests at home
-  // Keep the dependency between the two editors, not between the editors
-  // and Play. Both join() methods catch up when a game has already started.
-  const ownReady = homeReady.then(() => import('./creator/index.js')).then(async (m) => { if (await m.init(ctx)) { G.sys.homemade = m; m.join(); } }).catch((err) => console.error('[own world] not available:', err));
-  if(!guestQA) ownReady.then(() => G.sys.homemade && import('./link/index.js').then((m) => m.init(ctx))).catch((err) => console.error('[link] not available:', err));   // The Creator link (LINK.md)
-  ownReady.then(() => import('./carry/index.js')).then((m) => { m.init(ctx); G.sys.carry = m; }).catch((err) => console.error('[carry] not available:', err));   // Picking things up (TEAMS.md, Carry)
-  if (hotData) await Promise.race([ownReady, new Promise((ok) => setTimeout(ok, 5000))]);
+  // The live campus preview has no home editing controls. Load the editor
+  // chain once after Play. Hot reload and the island keep their early setup.
+  let editorJob, lastStart;
+  function prepareEditors() {
+    if (editorJob) return editorJob;
+    const homeReady = import('./home/index.js').then(async (home) => { if (await home.init(ctx)) { G.sys.home = home; home.join(); } }).catch((err) => console.error('[home] not available:', err));
+    homeReady.then(() => G.sys.home && import('./build/index.js')).then(async (m) => { if (m && await m.init(ctx)) G.sys.build = m; }).catch((err) => console.error('[build] not available:', err));   // BUILD.md
+    homeReady.then(() => G.sys.home && import('./visit/index.js')).then((m) => { if (m) { m.init(ctx); G.sys.visit = m; } }).catch((err) => console.error('[visit] not available:', err));   // guests at home
+    const ownReady = homeReady.then(() => import('./creator/index.js')).then(async (m) => { if (await m.init(ctx)) { G.sys.homemade = m; m.join(lastStart); } }).catch((err) => console.error('[own world] not available:', err));
+    if(!guestQA) ownReady.then(() => G.sys.homemade && import('./link/index.js').then((m) => m.init(ctx))).catch((err) => console.error('[link] not available:', err));   // The Creator link (LINK.md)
+    ownReady.then(() => import('./carry/index.js')).then((m) => { m.init(ctx); G.sys.carry = m; }).catch((err) => console.error('[carry] not available:', err));   // Picking things up (TEAMS.md, Carry)
+    return editorJob = ownReady;
+  }
+  on('game:start', event => { lastStart = event; prepareEditors(); });
+  if (hotData) await Promise.race([prepareEditors(), new Promise((ok) => setTimeout(ok, 5000))]);
+  else if (dreamSelected) prepareEditors();
   if (hotData) guard('compile', stage.compile);
 
   // Share a single load across map previews, travel and saved adventures.
@@ -640,7 +692,6 @@ async function boot(hot) {
   import('./gestures/index.js').then((m) => { m.init(ctx); G.sys.gestures = m; }).catch((err) => console.warn('[main] gestures are not available', err));   // GESTURES.md
   import('./fishing/index.js').then((m) => { m.init(ctx); G.sys.fishing = m; }).catch((err) => console.warn('[main] fishing is not available', err));
   import('./craft/index.js').then((m) => { m.init(ctx); G.sys.craft = m; }).catch((err) => console.warn('[main] making and mending are not available', err));   // GEAR.md
-  import('./wood/index.js').then((m) => { m.init(ctx); G.sys.wood = m; }).catch((err) => console.warn('[main] trees cannot be felled', err));   // WOOD.md
   import('./wildlife/index.js').then((m) => { m.init(ctx); G.sys.wildlife = m; }).catch((err) => console.warn('[main] wild animals are not available', err));
   import('./strays/index.js').then((m) => { m.init(ctx); G.sys.strays = m; }).catch((err) => console.warn('[main] Kaya and Toro are not available', err));   // src/strays/STRAYS.md
   import('./weaponswap.js').then((m) => { m.init(); G.sys.weaponswap = m; }).catch((err) => console.warn('[main] changing weapons in play is not available', err));

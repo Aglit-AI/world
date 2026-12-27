@@ -9,8 +9,9 @@ export function arrivalChat(game, line) {
   document.addEventListener('visibilitychange', clear);
   function playing() {
     const real = game.sys.real;
-    return game.mode === 'play' && real?.returnPoint && !game.sys.enteringWorld &&
-      !game.menu && !game.uiHold && !real.capturePreview ? real : null;
+    if (game.mode !== 'play' || game.sys.enteringWorld || game.menu ||
+        game.uiHold || real?.capturePreview || document.hidden) return null;
+    return game.sys.space || (real?.returnPoint ? real : null);
   }
   function sample(real) {
     const district = real.musicDistrict();
@@ -59,14 +60,15 @@ export function arrivalChat(game, line) {
     const now = performance.now();
     if (now < next) return;
     next = now + 500;
-    if (!guide) {
+    const space = real === game.sys.space;
+    if (!space && !guide) {
       if (!loading && real.city) {
         loading = import('../berkeley/placeGuide.js').then(module => { guide = module; })
           .catch(() => { loading = null; next = performance.now() + 30000; });
       }
       return;
     }
-    const area = sample(real);
+    const area = space ? real.arrival?.() : sample(real);
     if (!area) { clear(); return; }
     const trip = real.musicTravel;
     if (candidate?.area.id !== area.id || candidate.trip !== trip || candidate.real !== real ||
@@ -75,11 +77,17 @@ export function arrivalChat(game, line) {
       candidate = {area, trip, real, since:now};
     }
     candidate.last = now;
-    if (candidate.request || now - candidate.since < (area.district ? 4000 : 10000)) return;
+    if (candidate.request || now - candidate.since < (space ? 3000 : area.district ? 4000 : 10000)) return;
     if (active === area.id || seen.get(area.id) > now) {
       if (area.district) active = area.id;
       return;
     }
-    if (now >= quietUntil) void welcome(real, candidate);
+    if (now < quietUntil) return;
+    if (space) {
+      line('Lucas · ' + area.greeting());
+      active = area.id;
+      remember(active, now + 300000);
+      quietUntil = now + 12000;
+    } else void welcome(real, candidate);
   };
 }

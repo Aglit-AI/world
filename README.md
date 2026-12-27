@@ -37,6 +37,7 @@ World follows the browser’s preferred supported language. See [Localizing Worl
 | --- | --- |
 | `src/` | The game. `main.js` starts it; `data.js` holds all content |
 | `src/anime/` | Hero models, costumes, world art and Veyrhowl, the dawn wolf |
+| [Character guide](CHARACTERS.md) | Clothing, body controls, saved looks, campus outfits, rigging and manual checks |
 | `assets/anime/` | Models, movement clips and textures, with their credits |
 | `CONTRACT.md` | How the modules fit together. Read it before changing code |
 | `HUNT.md`, `SYSTEMS.md` | Designs for beast hunts, building, parrying and music (in progress) |
@@ -44,4 +45,4 @@ World follows the browser’s preferred supported language. See [Localizing Worl
 
 ## Credits
 
-Base avatars, movement clips, scenery and textures are CC0; see `assets/anime/CREDITS.txt`.
+The built-in characters use [Mazat Sculpt](https://github.com/maravillalabs/mazat). See the [character guide](CHARACTERS.md#asset-provenance) for model licensing and `assets/anime/CREDITS.txt` for the CC0 motion clips, older avatars, scenery and textures.

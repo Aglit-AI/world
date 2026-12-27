@@ -25,6 +25,8 @@ import '../../wardrobe/panel.js';
 // game:start, including recovery. Globe rooms have their own residents.
 let townJob;
 export const prepareTown = ctx => townJob ??= Promise.all([
+  // The felling system looks up planted island trees from world.prepareDream().
+  import('../../wood/index.js').then((m) => { m.init(ctx); ctx.G.sys.wood = m; }).catch((err) => console.warn('[main] trees cannot be felled', err)),
   import('../../village/index.js').then((m) => { m.init(ctx); ctx.G.sys.village = m; }).catch((err) => console.warn('[main] villages are not available', err)),
   import('../../healer/index.js').then((m) => { m.init(ctx); ctx.G.sys.healer = m; }).catch((err) => console.warn('[main] the healer is not available', err)),   // JICHEN.md
   import('../../folk/index.js').then((m) => { m.init(ctx); ctx.G.sys.folk = m; }).catch((err) => console.warn('[main] the newer townsfolk are not available', err)),

@@ -10,6 +10,7 @@ import { direction } from './menu-keys.js';
 import {
   G, on, emit, setMode, clamp, clamp01, fmtInt, itemCount, refInfo, activeHeroId, weaponByUid, equippedBy, hashStr,
 } from './core.js';
+import { distanceKm } from './distance.js';
 import { ELEMENTS, ELEMENT_IDS, HEROES, HERO_IDS, WEAPONS, ITEMS, RARITY, BIOMES } from './data.js';
 import { dangerFor } from './gear.js';
 import {
@@ -765,7 +766,7 @@ function updateHud(dt, run) {
     setTx(hud.ring, 'rotate(' + a + 'deg)'); setCls(hud.ring, 'known', !!L.known);
   }
   const m = L ? Math.round(Math.hypot(L.x - p.x, L.z - p.z) / 5) * 5 : -1, camp = (run.phase === 'taken' && HUNT_CAMPS[run.campId]) || null;
-  if (hud.leadM !== m || hud.leadC !== camp) { hud.leadM = m; hud.leadC = camp; setTxt(hud.lead, (m >= 0 ? m + ' m' : '') + (camp ? (m >= 0 ? ' · ' : '') + camp.name : '')); }
+  if (hud.leadM !== m || hud.leadC !== camp || hud.units !== G.settings.distanceUnits) { hud.units = G.settings.distanceUnits; hud.leadM = m; hud.leadC = camp; setTxt(hud.lead, (m >= 0 ? distanceKm(m/1000) : '') + (camp ? (m >= 0 ? ' · ' : '') + camp.name : '')); }
 
   // --- hunt marks on the minimap, eight times a second
   st.miniT -= dt;

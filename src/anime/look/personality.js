@@ -471,7 +471,7 @@ export function personaFace(sk, F, dt) {
   const speech = h.talkOpen ? P.syl : 0;
   const ih = P.vowel === 1 ? speech * 0.68 : 0, oh = P.vowel === 2 ? speech * 0.72 : 0;
   const T = {
-    happy: Math.max(m === 'happy' ? 0.85 : 0, mt === 'joy' ? 0.95 : 0, mt === 'grin' ? 0.55 : 0, hint.happy || 0),
+    happy: Math.max(m === 'happy' ? 0.85 : sk.model?.portrait === 'lucas' ? .46 : 0, mt === 'joy' ? 0.95 : 0, mt === 'grin' ? 0.55 : 0, hint.happy || 0),
     sad: Math.max(m === 'hurt' ? 0.8 : 0, 0.45 * P.worry, hint.sad || 0),
     angry: Math.max(h.atk ? 0.4 : 0, hint.angry || 0),
     relaxed: Math.max(0.6 * P.sleepy, P.talk * 0.28 * (0.5 + 0.5 * Math.sin(P.idleT * 1.3 + P.talkT * 1.7)), hint.relaxed || 0),

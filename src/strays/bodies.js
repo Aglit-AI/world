@@ -25,10 +25,19 @@ function legs(o) {
 function kaya(c) {
   const L = [[0, 0, -0.33, 0.05, 0.045, 0.06], [0, 0, -0.24, 0.128, 0.1, 0.14], [0, 0, -0.08, 0.118, 0.096, 0.112], [0, 0, 0.08, 0.15, 0.115, 0.158], [0, 0.015, 0.21, 0.146, 0.125, 0.178], [0, 0.09, 0.31, 0.112, 0.108, 0.13], [0, 0.2, 0.36, 0.09, 0.088, 0.095]];
   const body = marks(tube(L, c.coat, { n: 26, m: 22, round: [0.14, 0.05] }), [
-    [(x, y, z, u, v) => (u < 0.74 ? v - 0.42 - c.saddleFrom * 4 - 0.16 * Math.sin(z * 24) * 0.6 : -1), c.saddle],
+    [(x, y, z, u, v) => (u < 0.74 ? v - 0.26 - c.saddleFrom * 4 - 0.16 * Math.sin(z * 24) * 0.6 : -1), c.saddle],
     [(x, y, z, u, v) => Math.max(-0.62 - v + Math.max(0, u - 0.45) * 1.5, u > 0.6 ? -v - 0.42 + (u - 0.6) * 1.9 : -1) + 0.05 * Math.sin(x * 60), c.pale]]);
   // a ruff: locks on the chest, bent with it
   const ruff = []; for (const [u, a, l] of [[0.7, 0, 0.13], [0.66, 0.42, 0.11], [0.66, -0.42, 0.11], [0.78, 0.26, 0.1], [0.78, -0.26, 0.1]]) ruff.push({ u, tris: lock([[Math.sin(a) * 0.1, -0.1 * Math.cos(a), 0.0], [Math.sin(a) * 0.13, -0.17, 0.0], [Math.sin(a) * 0.12, -0.17 - l * 0.55, -0.03]], 0.055, c.pale, { n: 6, m: 7 }) });
+  for(const s of [-1,1])for(let i=0;i<3;i++){
+    ruff.push({u:.71+.045*i,tris:lock([[s*.074,.002,0],[s*.136,-.04,-.04],
+      [s*(.175-i*.012),-.09,-.12]],.056,i===2?c.coat:c.pale,{n:6,m:7})});
+  }
+  // Tufts at three stations follow the shoulder and hip bends.
+  for(const s of [-1,1])for(const [u,dx,drop] of [[.23,.103,.13],[.30,.096,.12],[.63,.116,.139],[.72,.1,.104]]){
+    ruff.push({u,tris:lock([[s*dx,.018,0],[s*(dx+.029),-.042,-.034],
+      [s*(dx+.018),-drop,-.075]],.037,u>.6?c.pale:c.coat,{n:5,m:6})});
+  }
   const T = c.tail, tl = 0.4 * T.long, tail = Array.from({ length: 7 }, (_, i) => { const k = i / 6, w = [0.036, 0.05, 0.074, 0.09, 0.086, 0.06, 0.02][i] * T.bushy * 1.16; return [0, 0, -tl * k, w, w * 0.95, w * 1.1]; });
   const plume = marks(tube(tail, c.coat, { n: 18, m: 12, round: [0.02, 0.1] }), [[(x, y, z, u, v) => (u < 0.7 ? v - 0.35 : -1), c.saddle], [(x, y, z, u) => u - 0.7 + 0.05 * Math.sin(Math.atan2(x, y) * 4), T.tip]]);
   // ---- head
@@ -43,10 +52,11 @@ function kaya(c) {
   const jaw = tube([[0, 0.0, 0.0, 0.05, 0.018, 0.028], [0, -0.006, 0.07, 0.044, 0.014, 0.024], [0, 0.0, 0.135, 0.03, 0.01, 0.018]], c.pale, { n: 8, m: 10, round: [0.1, 0.25] });
   const tongue = tube([[0, 0.012, 0.03, 0.026, 0.006], [0, 0.013, 0.09, 0.027, 0.006], [0, 0.006, 0.135, 0.025, 0.006], [0, -0.022, 0.158, 0.02, 0.006]], c.tongue, { n: 8, m: 8, round: [0.05, 0.25] });
   const E = c.earSize, ear = (kind) => {
-    const A = kind === 'hang' ? [[0, 0, 0, 0.05, 0.016], [0.045, -0.01, 0, 0.062, 0.018], [0.075, -0.075, 0.01, 0.058, 0.016], [0.08, -0.15, 0.02, 0.026, 0.01]] : kind === 'tipped' ? [[0, -0.02, 0, 0.056, 0.026], [0.004, 0.05, 0, 0.056, 0.02], [0.012, 0.098, 0.012, 0.044, 0.016], [0.02, 0.108, 0.052, 0.034, 0.013], [0.024, 0.07, 0.088, 0.012, 0.008]] : [[0, -0.02, 0, 0.056, 0.026], [0.002, 0.05, 0, 0.057, 0.022], [0.006, 0.115, 0, 0.04, 0.016], [0.01, 0.175, 0.004, 0.01, 0.007]];
-    return move(marks(tube(A, c.saddle, { n: 13, m: 12, round: [0.03, 0.12] }), [[(x, y, z, u, v) => (u > 0.12 && u < 0.86 && kind !== 'hang' ? -v - 0.25 - Math.abs(x - 0.006) * 12 * (0.5 + u * 0.7) : -1), c.inner]]), { s: E });
+    const A = kind === 'hang' ? [[0, 0, 0, 0.05, 0.016], [0.045, -0.01, 0, 0.062, 0.018], [0.075, -0.075, 0.01, 0.058, 0.016], [0.08, -0.15, 0.02, 0.026, 0.01]] : kind === 'tipped' ? [[0,-.034,0,.072,.032],[.01,.042,0,.071,.026],[.035,.09,.018,.065,.021],[.049,.097,.066,.053,.022],[.061,.026,.095,.038,.017],[.059,-.01,.09,.008,.005]] : [[0, -0.02, 0, 0.056, 0.026], [0.002, 0.05, 0, 0.057, 0.022], [0.006, 0.115, 0, 0.04, 0.016], [0.01, 0.175, 0.004, 0.01, 0.007]];
+    return move(marks(tube(A, c.saddle, { n: 13, m: 12, round: [0.03, 0.12] }), [[(x, y, z, u, v) => (u > 0.12 && u < (kind==='tipped'?.29:.86) && kind !== 'hang' ? -v - 0.25 - Math.abs(x - 0.006) * 12 * (0.5 + u * 0.7) : -1), c.inner]]), { s: E });
   };
-  const e = eyes({ x: 0.076, y: 0.05, z: 0.132, yaw: 0.42, pitch: 0.06, r: 0.036, tall: 1.25, iris: c.eyes.iris, glow: c.eyes.glow, lid: c.patch ? c.coat : c.coat, open: 0.98, slant: -0.12 });
+  for(const s of [1,-1])head.push(...mass([s*.073,.107,.107],[.026,.011,.014], '#df975b',{n:5,m:7}));
+  const e = eyes({ x: 0.076, y: 0.05, z: 0.132, yaw: 0.42, pitch: 0.06, r: 0.031, tall: 1.1, iris: c.eyes.iris, glow: c.eyes.glow, lid: c.patch ? c.coat : c.coat, open: 0.95, slant: -0.12 });
   const chunks = [{ bend: 'body', line: L.map((p) => [p[0], p[1], p[2]]), tris: body }, ...ruff.map((r) => ({ stiff: 'at', u: r.u, tris: r.tris })), { bend: 'tail', line: tail.map((p) => [p[0], p[1], p[2]]), tris: plume }];
   legs({ c, front: [[0.44, 0.075, 0.1, 0.1], [0.28, 0.05, 0.056, 0.056], [0.13, 0.037, 0.04, 0.04], [0.03, 0.037, 0.04, 0.04]], hind: [[0.46, 0.082, 0.13, 0.12], [0.3, 0.056, 0.076, 0.08], [0.15, 0.033, 0.036, 0.04], [0.03, 0.036, 0.04, 0.04]], paw: [0.045, 0.034, 0.058] }).forEach((q, i) => chunks.push(q.line ? { bend: 'leg' + (i >> 1), line: q.line, tris: q.tris } : q));
   chunks.push({ stiff: 'head', tris: head }, { stiff: 'jaw', tris: jaw }, { stiff: 'ear0', tris: ear(c.ears[0]) }, { stiff: 'ear1', tris: mirror(ear(c.ears[1])) });
@@ -56,7 +66,7 @@ function kaya(c) {
     chunks.push({ stiff: 'at', u: 0.84, tris: [...band, ...flap, ...mass([0, 0.118, -0.012], [0.03, 0.022, 0.022], c.scarf, { n: 7, m: 8 })] });
   }
   return { chunks, plain: [{ stiff: 'head', tris: e.open, eye: 1 }, { stiff: 'head', tris: c.patch ? e.shut.map((q) => [q[0], q[1], q[2], q[3] === c.coat && (q[0][0] > 0) === (c.patch === 'left') ? c.saddle : q[3]]) : e.shut, eye: 0 }, { stiff: 'jaw', tris: tongue, tongue: 1 }],
-    bones: { D: 0.45, back: 0.5, w: 0.082, hipW: 0.082, front: [0.18, 0.17], hind: [0.18, 0.17], shoulder: -0.045, haunch: -0.03, neck: 0.62, neckLen: [0.12, 0.14, 0.12], head: [0, 0.075, 0.045], headY: 0.85, jaw: [0, -0.045, 0.085], ears: [[0.088, 0.135, -0.015], [-0.088, 0.135, -0.015]], ink: 0.013, tail: tl / 6, stride: [0.46, 0.2, 1.75], gauge: 1 } };
+    bones: { D: 0.45, back: 0.5, w: 0.082, hipW: 0.082, front: [0.18, 0.17], hind: [0.18, 0.17], shoulder: -0.045, haunch: -0.03, neck: 0.62, neckLen: [0.12, 0.14, 0.12], head: [0, 0.075, 0.045], headY: 0.85, jaw: [0, -0.045, 0.085], ears: [[0.101, 0.102, -0.015], [-0.101, 0.102, -0.015]], ink: 0.013, tail: tl / 6, stride: [0.46, 0.2, 1.75], gauge: 1 } };
 }
 
 function toro(c) {

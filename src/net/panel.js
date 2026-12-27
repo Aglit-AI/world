@@ -1,4 +1,5 @@
 import { arrivalChat } from './arrivalChat.js';
+import { distanceKm } from '../distance.js';
 import { t as chatText } from '../i18n.js';
 import { alertControl, clearAlert, incomingInvite, resetAlerts } from './inviteAlerts.js';
 import { account } from '../account.js';
@@ -6,6 +7,7 @@ import { cleanMessage } from '../cleanMessage.js';
 import { mention } from './mention.js';
 import { controls as channelControls } from './editors.js';
 import { channelPicker, channel, channelHash, label as channelLabel } from './choice.js';
+import { isPartyCode, partyLink, sharedView } from '../worldLinks.js';
 // =============================================================================
 // World — net/panel.js
 // Everything on screen for playing together: the room card, name tags, chat, gestures, pointers. Names and chat come from other people:
@@ -32,7 +34,8 @@ const PIC = {
 };
 let net = null, root = null, card = null, tags = null, log = null, hud = null, talk = null, moods = null, help = null, note = null, pill = null;
 let placeT = 0, shown = false, asked = '', said = '', saidOk = false, marksT = 0, copied = 0, listT = 0, sure = -1, sureT = 0, wasTalk = false;
-const tagOf = new Map(), pinEls = new Map(), lines = [];
+const tagOf = new Map(), pinEls = new Map();
+let followChat = true, fadeTimer;
 
 /** el('div', 'class', 'text', [children], { props }) */
 function el(tag, cls, text, kids, props) {
@@ -78,7 +81,10 @@ export function init(n) {
     if (!composing) openTalk();
     if (!composing) input.blur();
   });
-  const send = keep(button('Send', 'gold net-send', sendText));
+  const send = keep(button(chatText('chat.send', 'Send'), 'gold net-send', () => {
+    if (!composing) openTalk();
+    if (composing) sendText();
+  }));
   talk = el('div', 'net-talk', null, [input, send, keep(button('✕', 'net-close', closeTalk, 'Return to game'))], { hidden: true });
   const hint = el('small', 'net-chat-hint', '', null, { id: 'chat-hint' });
   input.setAttribute('aria-describedby', hint.id);
@@ -91,7 +97,7 @@ export function init(n) {
     if (e.isComposing || e.keyCode === 229) return;
     if ((e.key === 'Enter' || e.code === 'NumpadEnter') && e.target === input) {
       e.preventDefault();
-      if (!e.repeat) input.value.trim() || (net.live && !net.ears) ? sendText() : closeTalk();
+      if (!e.repeat && input.value.trim()) sendText();
     }
     else if (e.key === 'Escape') { e.preventDefault(); closeTalk(); }
   });
@@ -115,10 +121,14 @@ export function init(n) {
     stack.style.setProperty('--visible-chat-height', height + 'px');
     stack.style.setProperty('--visible-chat-offset', (viewport?.offsetTop || 0) + 'px');
   }
-  // When a keyboard or private-recipient hint reduces the available height,
-  // keep the newest message directly above the field.
+  // Follow new messages only while the player is reading at the bottom.
+  log.addEventListener('scroll', () => {
+    if (!log.clientHeight || log.classList.contains('faded')) return;
+    followChat = log.scrollHeight - log.clientHeight - log.scrollTop <= 2;
+    if (!composing) scheduleFade();
+  });
   if (typeof ResizeObserver !== 'undefined') {
-    new ResizeObserver(() => { log.scrollTop = log.scrollHeight; }).observe(log);
+    new ResizeObserver(scrollToLatest).observe(log);
   }
   viewport?.addEventListener('resize', sizeChat);
   viewport?.addEventListener('scroll', sizeChat);
@@ -143,6 +153,7 @@ function syncComposer() {
   root.classList.toggle('chatting', !!native && composing);
   root.classList.toggle('docked', !talk.hidden);
   root.classList.toggle('writing', composing);
+  syncSendButton();
   if (!composing) {
     const input = talk.firstChild;
     input.placeholder = chatText('chat.message','Message');
@@ -203,7 +214,7 @@ function openTalk(guide) {
   toggleMoods(false);
   composing = true;
   aim(); syncComposer();
-  log.scrollTop = log.scrollHeight;
+  showHistory();
   free(); hold(); talk.firstChild.focus({preventScroll:true});
 }
 function chatScope() {
@@ -211,6 +222,11 @@ function chatScope() {
   return !net.world || typeof channel() === 'string' ? 'Private room' : 'Nearby';
 }
 let askingLucas = false;
+function syncSendButton() {
+  const send = talk.querySelector('.net-send');
+  send.disabled = !talk.firstChild.value.trim();
+  return send;
+}
 function aim() {
   const input = talk.firstChild, direct = mention(input.value.trim().replace(/\s+/g, ' '));
   const live = net.live && net.status === 'on', guest = live && !net.canBroadcast;
@@ -218,17 +234,15 @@ function aim() {
   // Only show extra guidance for an explicit recipient or a separate guide session.
   talk.classList.toggle('addressed', !!direct || heldDraft !== null);
   input.setAttribute('aria-label', input.placeholder);
-  const send = talk.querySelector('.net-send');
+  const send = syncSendButton();
   send.title = heldDraft !== null || direct?.guide ? 'Ask Lucas' : direct ? 'Private message' :
     guest ? 'Sign in to post' : 'Send to ' + chatScope();
   if (heldDraft !== null) {
     input.placeholder = chatText('chat.ask','Ask Lucas');
     input.setAttribute('aria-label', input.placeholder);
-    send.textContent = askingLucas ? 'Asking…' : 'Lucas';
     talk.lastChild.textContent = 'Only Lucas · The team saves your message and game location. Omit personal details.';
     return;
   }
-  send.textContent = direct?.guide ? (askingLucas ? 'Asking…' : 'Lucas') : direct ? 'Private' : !net.ears && !input.value.trim() ? 'Listen' : guest ? 'Sign in' : 'Send';
   talk.lastChild.textContent = direct?.guide ? 'Private AI guide · The team saves your message and game location. Omit personal details.'
     : direct ? direct.error || 'Private to ' + direct.name
     : net.choice === 'alone' ? ''
@@ -253,7 +267,7 @@ async function guideQuestion(input, text) {
       else if (!input.value) input.value = draft;
     }
     tell('Couldn’t reach Lucas. Please try again.');
-  } finally { askingLucas = false; if (composing) aim(); }
+  } finally { askingLucas = false; if (composing) aim(); else syncSendButton(); }
 }
 let pending = null;
 function sendText() {
@@ -266,7 +280,6 @@ function sendText() {
     return guideQuestion(input, input.value.trim());
   }
   if (net.choice === 'alone') return line(chatText('chat.solo','Join multiplayer to chat, or type @Lucas to ask the guide.'));
-  if (net.live && !net.ears && !input.value.trim()) { net.setEars(true); aim(); input.focus(); return; }
   if (!direct && net.live && !net.canBroadcast) {
     closeTalk(); emit('menu:open', { menu: 'journey' });
     return;
@@ -297,7 +310,7 @@ export function chatFailed(reason) {
   if (pending && !(heldDraft ?? input.value)) {
     if (heldDraft !== null) heldDraft = pending.text;
     else input.value = pending.text;
-    if (composing) aim();
+    if (composing) aim(); else syncSendButton();
     reason += ' Your draft is in chat.';
   }
   clearPending();
@@ -311,6 +324,7 @@ function closeTalk() {
     heldDraft = null;
   }
   composing = false; syncComposer(); talk.firstChild.blur(); hold();
+  scheduleFade();
 }
 function toggleMoods(v) { if (v === undefined && G.sys.gestures) { G.sys.gestures.toggle(); return; } const want = typeof v === 'boolean' ? v : moods.hidden; if (want === !moods.hidden) return; moods.hidden = !want || !net.live; if (!moods.hidden) free(); hold(); }
 
@@ -331,7 +345,11 @@ function invite() {
   const mate = new URLSearchParams(location.search).get('with');
   if (code) note.textContent = mate ? 'A friend invited you. Open your journey to play with them.' : 'You are invited to room ' + code + '. Open your journey to join.';
 }
-const link = () => net.world && typeof channel() === 'string' ? location.origin + location.pathname + channelHash() : location.origin + location.pathname + '?room=' + net.room + (net.world && net.ticket ? '&with=' + net.ticket : '') + (net.world ? channelHash() : '');
+function link() {
+  if (net.world && isPartyCode(channel())) return partyLink(channel(),sharedView(G)) || partyLink(channel());
+  if (net.world && typeof channel() === 'string') return location.origin + '/' + channelHash();
+  return location.origin + '/?room=' + net.room + (net.world && net.ticket ? '&with=' + net.ticket : '') + (net.world ? channelHash() : '');
+}
 async function copy() {
   let ok = false;
   try { await navigator.clipboard.writeText(link()); ok = true; } catch { const t = el('input', '', null, null, { value: link() }); card.append(t); t.select(); try { ok = document.execCommand('copy'); } catch { ok = false; } t.remove(); }
@@ -345,7 +363,8 @@ export function refresh() {
   if (scope !== conversation) {
     conversation = scope;
     clearPending(); closeTalk(); talk.firstChild.value = lucasDraft = '';
-    for (const entry of lines.splice(0)) entry.node.remove();
+    log.replaceChildren();
+    followChat = true;
   }
   if (!net.live) {
     resetParty();
@@ -470,7 +489,7 @@ function roomCard(st) {
   const row = (color, name, sub, act) => el('li', '', null, [el('span', 'net-dot', null, null, { style: 'background:' + color }), el('div', '', null, [el('b', '', name), el('small', '', sub)]), act]);
   list.append(row(heroes.colorOf(net.you), net.name + ' (you)', heroName(HERO_IDS.indexOf(G.player.heroId))));
   for (const f of heroes.all()) {
-    const d = f.seen || f.far ? Math.round(Math.hypot(f.pos.x - p.x, f.pos.z - p.z)) + ' m away' : '';
+    const d = f.seen || f.far ? distanceKm(Math.hypot(f.pos.x - p.x, f.pos.z - p.z)/1000) + ' away' : '';
     const b = button('Go there', '', () => { if (net.goTo(f.slot)) close(); }); b.disabled = f.idle || !(f.seen || f.far) || G.mode === 'dead';
     const quiet = net.muted(f.slot), gone = net.hidden(f.slot), mate = net.isMate(f.slot);
     const acts = [b, button(quiet ? 'Unmute' : 'Mute', 'quiet', () => net.mute(f.slot), quiet ? 'Show their messages, gestures and pointers again' : 'Hide their messages, gestures and pointers, only for you'),
@@ -496,18 +515,31 @@ function roomCard(st) {
 
 // ---- talk, notes, gestures -------------------------------------------------------------------------------------------------------------
 // The HUD has one three-message window for every sender, even while typing.
-// Trim before inserting so focus and screen readers cannot reveal a fourth row.
-const CHAT_LIMIT = 3;
-function push(node, duration = 16) {
-  while (lines.length >= CHAT_LIMIT) lines.shift().node.remove();
-  lines.push({ node, t: duration });
+// Fade the viewport without removing rows or changing the dock geometry.
+function scheduleFade() {
+  clearTimeout(fadeTimer);
+  if (!composing) fadeTimer = setTimeout(() => log.classList.add('faded'), 12000);
+}
+function showHistory() {
+  // Reopen at the newest messages, but leave an active reader in place.
+  if (log.classList.contains('faded')) {
+    log.classList.remove('faded');
+    followChat = true;
+  }
+  scrollToLatest();
+  scheduleFade();
+}
+function scrollToLatest() {
+  if (followChat) log.scrollTop = log.scrollHeight;
+}
+function push(node) {
   log.append(node);
-  if (root.classList.contains('docked')) log.scrollTop = log.scrollHeight;
+  showHistory();
 }
 export function announceJoin(name) {
   const row = el('div', 'net-join');
   row.append(el('b', '', name), ' has joined the world.');
-  push(row, 6);
+  push(row);
 }
 // Server names already carry the account tag or guest suffix. Keep them intact
 // so names in chat match the handles used by private replies.
@@ -524,15 +556,33 @@ function speaker(handle) {
   label.style.color = speakerColors[hue % speakerColors.length];
   return label;
 }
+// Replace stale visibility notices in the existing accessible chat log.
+// These rows are local, including when player chat is disabled.
+export function connectionNotice(kind) {
+  // Assignment can change the conversation (e.g. overflow to channel 2).
+  // Clear the previous channel before adding its replacement notice.
+  if (kind) refresh();
+  const previous = log.querySelector('[data-connection]');
+  if (previous && previous.dataset.connection === kind) return;
+  previous?.remove();
+  if (!kind) return;
+  const text = {
+    public: () => chatText('chat.publicWorld','You are in a public world that others can see. Change your settings if you want to explore by yourself or in a private group.'),
+    offline: () => chatText('chat.offline','Can’t reach the multiplayer server. You’re playing alone.'),
+    retrying: () => chatText('chat.retrying','Can’t reach the multiplayer server. You’re playing alone while we reconnect.'),
+    solo: () => chatText('chat.playingAlone','You’re playing alone.'),
+    private: () => chatText('chat.privateWorld','You’re in a private world.'),
+    invite: () => chatText('chat.privateSolo','You’re playing alone. Create or join a private party in Settings.')
+  };
+  const row = el('div', 'net-line');
+  row.dataset.connection = kind;
+  row.append(el('b', 'net-guide', chatText('chat.system','System') + ': '), text[kind]());
+  push(row);
+}
 export function line(text) {
   // Only guide notifications use this path. Player chat never gets guide styling.
   const guide = text.startsWith('Lucas · ');
-  const last = lines[lines.length - 1];
-  if (last && last.node.dataset.notice === text && last.t > 0) {
-    last.t = 16;
-    last.node.classList.remove('old');
-    return;
-  }
+  if (log.lastElementChild?.dataset.notice === text) return showHistory();
   const row = el('div', 'net-line');
   row.dataset.notice = text;
   if (guide) row.append(el('b', 'net-guide', 'Lucas: '), text.slice('Lucas · '.length));
@@ -616,7 +666,6 @@ function put(node, o, scale) {
 const updateArrival = arrivalChat(G, line);
 export function update(dt) {
   updateArrival();
-  for (let i = lines.length - 1; i >= 0; i--) { const l = lines[i]; l.t -= dt; l.node.classList.toggle('old', l.t < 0.7); }     // faded lines stay readable while the talk box is open
   const busy = G.mode === 'menu';
   log.style.display = busy ? 'none' : '';
   hud.style.display = busy || G.mode === 'dialogue' ? 'none' : '';
@@ -648,7 +697,7 @@ export function update(dt) {
   for (const p of net.pins) {
     let e = pinEls.get(p.slot);
     if (!e) { e = el('div', 'net-tag', null, [el('div', '', null, [el('span'), el('span', 'net-dot')])]); tags.append(e); pinEls.set(p.slot, e); }
-    e.firstChild.firstChild.textContent = Math.round(Math.hypot(p.x - G.player.pos.x, p.z - G.player.pos.z)) + ' m';
+    e.firstChild.firstChild.textContent = distanceKm(Math.hypot(p.x - G.player.pos.x, p.z - G.player.pos.z)/1000);
     e.firstChild.lastChild.style.background = heroes.colorOf(p.slot);
     v.x = p.x; v.y = (p.y ?? Math.max(heightAt(p.x, p.z), 0)) + 2.2; v.z = p.z; put(e, v, 1);
   }

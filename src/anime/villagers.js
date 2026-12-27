@@ -462,7 +462,7 @@ export function figure(id, model, B, { must = false, builder = build } = {}) {
   // Translate existing authored villagers once for both detail levels.
   const spec=FOLK[id]||{};
   const pattern={...model.pattern};
-  if(spec.lower==='skirt')pattern.lower='pleats';
+  if(spec.lower==='skirt')pattern.lower??='pleats';
   if(spec.glasses)pattern.face='rounds';
   if(spec.collar)pattern.collar='high';
   if(spec.old)pattern.detail='weathered';
@@ -488,10 +488,12 @@ export function figure(id, model, B, { must = false, builder = build } = {}) {
     pattern.jaw??=(female?['heart','soft','oval','round']:['angular','oval','soft','diamond'])[(variant>>>9)%4];
     pattern.eyeTilt??=96+(variant>>>12)%10;
     pattern.eyeSize??=98+(variant>>>16)%6;
+    const skirt=pattern.lower==='pleats'||pattern.lower==='tiers';
     if(!pattern.coat && spec.front==='open'){
-      pattern.coat=(pattern.lower==='pleats'?['club','blazer','varsity','sailor','grove','cove','fieldday']:['field','blazer','varsity','grove','studio','dawn','coast','cove'])[(variant>>>20)%4];
+      const tops=skirt?['club','blazer','varsity','sailor','grove','cove','fieldday']:['field','blazer','varsity','grove','studio','dawn','coast','cove'];
+      pattern.coat=tops[(variant>>>20)%tops.length];
     }
-    if(pattern.lower==='pleats') {
+    if(skirt) {
       pattern.boot??='tall';pattern.legwear??='socks';
     }
   }
