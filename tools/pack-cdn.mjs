@@ -2,7 +2,7 @@
 // Offline export only. The first package supplies the title and public policy pages.
 import { constants, copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { clientAssets } from './client-assets.mjs';
+import { clientAssets, staticUpload } from './client-assets.mjs';
 import { appLinks } from './app-links.mjs';
 import { policy, avatarPolicy, metricsPolicy } from '../server/csp.mjs';
 import { hintStartup } from '../server/static.mjs';
@@ -53,7 +53,7 @@ const worker = modules.get('src/offline.js').body;
 count += 3 + pages.length; bytes += page.body.length + worker.length + Buffer.byteLength(frameHtml);
 count += appLinks.size;
 for (const body of appLinks.values()) bytes += Buffer.byteLength(body);
-if (count > 20000) throw Error('Client export would exceed the free static file limit');
+staticUpload(versions, current, count);
 await mkdir(out);
 await mkdir(path.join(out, '.well-known'));
 for (const [name, body] of appLinks) await writeFile(path.join(out, name), body);
