@@ -169,7 +169,7 @@ html.tc-on body:has(#net.chatting) .hud-tl, html.tc-on body:has(#net.chatting) .
 html.tc-on body:has(#net.chatting) .toasts { visibility: hidden; }
 html.tc-on body:has(#once-hint:not([hidden])) #lesson { display: none; }
 
-html.tc-busy .hud-prompt, html.tc-busy .talk-near { visibility: hidden !important; }
+html.tc-busy .hud-prompt { visibility: hidden !important; }
 html.tc-on .menu-panel [data-craft] { margin: 4px 4px 10px; }
 /* building with pieces (src/raise/ sets rs-on): its own .rs-b buttons take the places of the ones not needed */
 html:not(.rs-on) .tc-pad .rs-b { display: none; }
@@ -274,7 +274,7 @@ html.exploring-earth .tc-drop { --col: 2.18; --row: 0; }
 /* Reuse the desktop interaction prompt next to the character. Keep the
    gold verb and localized subject, with a full tap target and no keycap. */
 html.tc-on #ui-root .hud-prompt kbd { display: none; }
-html.tc-on #ui-root .hud-prompt, html.tc-on #ui-root.touch-on .talk-near {
+html.tc-on #ui-root .hud-prompt {
   --prompt-offset: clamp(18px, 5vw, 50px);
   --prompt-y: 55%;
   left: calc(50% + var(--prompt-offset)); top: var(--prompt-y);
@@ -291,10 +291,10 @@ html.tc-on #ui-root .hud-prompt .pr-label {
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
 html.tc-on #ui-root .hud-prompt .pr-label:empty { display: none; }
-html.tc-on #ui-root.touch-on .talk-near { top: calc(var(--prompt-y) + 48px) !important; }
+
 html.tc-on #ui-root .hud-prompt:is(.down,:active) { scale: .96; }
 @media (orientation: landscape) and (max-height: 410px) {
-  html.tc-on #ui-root .hud-prompt, html.tc-on #ui-root.touch-on .talk-near {
+  html.tc-on #ui-root .hud-prompt {
     --prompt-y: 71%; left: 50%; transform: translate(-50%, -50%);
     max-width: min(210px, 35vw);
   }

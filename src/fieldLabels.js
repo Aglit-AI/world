@@ -18,7 +18,7 @@ const prompts = new Map([
   ['Tame', t('action.tame', 'Tame')],
   ['Pet', t('action.pet', 'Pet')],
   ['Visit', t('action.visit', 'Visit')],
-  ['Talk', t('action.talk', 'Talk')],
+  ['Talk', t('action.talkTo', 'Talk to')],
   ['Rest', t('action.rest', 'Rest')],
   ['Light', t('action.light', 'Light')],
   ['Open', t('action.open', 'Open')],

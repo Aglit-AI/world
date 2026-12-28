@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		AF0000000000000000000011 = {isa = PBXBuildFile; fileRef = AF0000000000000000000010; };
+		AF0000000000000000000012 = {isa = PBXBuildFile; fileRef = AF0000000000000000000010; };
 		11EAD253BFCB6F5FC436B267 /* World.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 61A7174C982F46FBA3231676 /* World.xcassets */; };
 		517A9397569F4BB9F8476878 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = BC9D745EDD26CA5FD4532800 /* Localizable.strings */; };
 		A30DC23065252884773B4636 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = ED06BFD43C2A92A68B154C37 /* Assets.xcassets */; };
@@ -19,6 +21,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		AF0000000000000000000010 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorldModel.swift; sourceTree = SOURCE_ROOT; };
 		0840315EDDF1A647B325EFEB /* World.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = World.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		08B64EA62FC15F36A801D839 /* LaunchScreen.storyboard */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
 		0FEC99ADE957A6688702486C /* World.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = World.swift; sourceTree = "<group>"; };
@@ -54,6 +57,7 @@
 		13B820DF2D382FF772BE979E = {
 			isa = PBXGroup;
 			children = (
+				AF0000000000000000000010,
 				C5F2AEB55D4943E348EF0B6F /* Products */,
 				61A7174C982F46FBA3231676 /* World.xcassets */,
 				78E79CF048A5BC0E7D4232C2 /* iOS */,
@@ -190,6 +194,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				AF0000000000000000000011,
 				F8F474368F5531476461809F /* AppDelegate.swift in Sources */,
 				C00DA19F87FB2637ADE6F5EB /* GameViewController.swift in Sources */,
 				B7DAAE2788453DE39381EA81 /* OfflineView.swift in Sources */,
@@ -200,6 +205,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				AF0000000000000000000012,
 				FD9D8FE547F05565A5D11502 /* World.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

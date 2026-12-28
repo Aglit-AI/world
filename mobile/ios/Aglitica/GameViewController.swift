@@ -23,6 +23,7 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
 
     override func loadView() {
         let config = WKWebViewConfiguration()
+        config.userContentController.addScriptMessageHandler(WorldModel(game), contentWorld: .page, name: "worldModel")
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
         let page = WKWebView(frame: .zero, configuration: config)

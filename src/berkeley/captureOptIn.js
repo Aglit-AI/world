@@ -1,5 +1,5 @@
 // A page-local switch. Never infer permission from multiplayer, history or #dev.
-export const localCapture=location.origin==='http://localhost:8801';
+export const localCapture=globalThis.location?.origin==='http://localhost:8801';
 let enabled=false,next=0,tab='',pending=null,version=0;
 const listeners=new Set();
 function post(cell){

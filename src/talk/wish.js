@@ -1,19 +1,19 @@
-// The wardrobe's stronger reader (wardrobe/panel.js, setReader): the wish goes to the same service as the talks, and what comes back is
-// only fields and colours the wardrobe knows, checked by cleanLook. Anything else, and every failure, is null: then words.js reads the wish.
+// Keep the wardrobe's validated local parser as the fallback.
+import { generate } from './device.js';
+import { PALETTE } from '../creator/objects.js';
 import { G, on } from '../core.js';
 import { cleanLook } from '../wardrobe/look.js';
 import { needsCare } from './care.js';
 import { show } from './careview.js';
 
-const WAIT = 8000;                 // as long as the wardrobe waits (panel.js, THINK): a later answer would only hold up other players
+const WAIT = 8000;                 // as long as the wardrobe waits (panel.js, THINK): ignore results after the fallback takes over
 let set = false;
 async function read(text, { hero }) {
-  const r = await fetch('/voice/look', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ hero, text }), signal: AbortSignal.timeout(WAIT) });
-  if (!r.ok) return null;
-  const look = cleanLook(hero, (await r.json()).look);
+  const prompt = 'Return only JSON for the requested clothing colors. Use only keys hair, eyes, main, trim, legs, shoes, accent, scarf. Values must be from: ' +
+    Object.keys(PALETTE).join(', ') + '. Request: ' + text;
+  const look = cleanLook(hero, JSON.parse(await generate(prompt, AbortSignal.timeout(WAIT))));
   return Object.keys(look).length ? { look, ask: null } : null;
 }
-/** live(): are there live replies right now. check(): ask the server again, and wake the model. */
 export function init(live, check) { on('wardrobe:opened', () => check(true)); offer(live); }
 /** The wardrobe loads on its own; it gets its reader as soon as it is there. */
 export function offer(live) {
