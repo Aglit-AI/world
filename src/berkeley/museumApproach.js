@@ -17,7 +17,7 @@ export function museumApproach(venue,origin,ground){
     const [a,b]=venue.site(v,-u);
     store.add(box(origin.x+a,origin.z+b,w/2,d/2,normal,origin.y+y-1,origin.y+y+h,'wall'));
   }
-  const width=paris?36:32,mid=paris?-6:0,depth=paris?29:22,top=paris?14.2:13.2;
+  const width=paris?36:54,mid=paris?-6:11,depth=paris?29:22,top=paris?14.2:13.2;
   for(const k of [-1,1]){
     const edge=mid+k*width*.5,w=Math.abs(edge)-1.2,at=(edge+k*1.2)/2;
     slab(warm,at,top/2-.5,-.12,w,top+1,.66);
@@ -33,7 +33,7 @@ export function museumApproach(venue,origin,ground){
   slab(warm,0,(top+2.76)/2,-.12,2.41,top-2.76,.66);
   for(const h of [4.36,top-1.4,top-.7,top-.21])slab(white,mid,h,.38,width+.66,.21,.54);
   for(const k of [-1,1]){
-    for(let j=0;j<5;j++){
+    for(let j=0;j<(!paris&&k===1?11:5);j++){
       const a=k*(2.05+j*3.46);
       if(Math.abs(a-mid)>width/2-.84||Math.abs(a)<2.5)continue;
       for(const h of [2.16,7.14,10.47]){

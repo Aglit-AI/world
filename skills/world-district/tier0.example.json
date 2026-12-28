@@ -1,0 +1,117 @@
+{
+  "schema": "world-tier0-v1",
+  "buildingId": null,
+  "revisionDigest": null,
+  "artist": null,
+  "status": "draft",
+  "scope": {
+    "kind": "component",
+    "areas": [],
+    "exclusions": []
+  },
+  "sources": [],
+  "registration": {
+    "anchors": [],
+    "checkPoint": null,
+    "scaleSource": null,
+    "gradeSource": null,
+    "residualM": null,
+    "toleranceM": null,
+    "toleranceReason": null
+  },
+  "checks": {
+    "officialPlans": {
+      "status": "unknown",
+      "sourceIds": [],
+      "matchedViews": [],
+      "notes": null
+    },
+    "photoIdentity": {
+      "status": "unknown",
+      "sourceIds": [],
+      "matchedViews": [],
+      "notes": null
+    },
+    "registered3D": {
+      "status": "unknown",
+      "sourceIds": [],
+      "matchedViews": [],
+      "notes": null
+    },
+    "exteriorAndRoof": {
+      "status": "unknown",
+      "sourceIds": [],
+      "matchedViews": [],
+      "notes": null
+    },
+    "materialsAndGlass": {
+      "status": "unknown",
+      "sourceIds": [],
+      "matchedViews": [],
+      "notes": null
+    },
+    "publicFloorLayouts": {
+      "status": "unknown",
+      "sourceIds": [],
+      "matchedViews": [],
+      "notes": null
+    },
+    "approachAndLandscape": {
+      "status": "unknown",
+      "sourceIds": [],
+      "matchedViews": [],
+      "notes": null
+    },
+    "siteMap": {
+      "installedFootprint": {
+        "installationId": null,
+        "sourceGeometry": null,
+        "renderRevision": null,
+        "footprintRevision": null,
+        "registrationMetres": null,
+        "estimated": null,
+        "holesAndPartsChecked": false,
+        "atlasEvidence": [],
+        "minimapEvidence": []
+      },
+      "status": "unknown",
+      "sourceIds": [],
+      "matchedViews": [],
+      "notes": null
+    },
+    "publicFloorMaps": {
+      "status": "unknown",
+      "sourceIds": [],
+      "matchedViews": [],
+      "notes": null,
+      "requiredLevels": [],
+      "levels": []
+    },
+    "inGameMaps": {
+      "status": "unknown",
+      "sourceIds": [],
+      "matchedViews": [],
+      "notes": null,
+      "mapRevision": null,
+      "retrievedRevision": null
+    },
+    "continuousRoundTrip": {
+      "status": "unknown",
+      "sourceIds": [],
+      "matchedViews": [],
+      "notes": null
+    }
+  },
+  "inferred": [],
+  "openGaps": [],
+  "nextCorrection": null,
+  "review": {
+    "reviewer": null,
+    "utc": null,
+    "revisionDigest": null,
+    "decision": "pending",
+    "walkEvidence": [],
+    "mapEvidence": []
+  },
+  "trainingEligible": false
+}

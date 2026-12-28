@@ -4,9 +4,14 @@
 // https://sfocii.org/sites/default/files/inline-files/RESO%20CBD%20SD%20Exh%202.pdf#page=4
 // https://sfplanning.s3.amazonaws.com/commissions/cpcpackets/2008.0850OFA-02%20UBER.pdf#page=86
 // Stylized glazing, estimated joint spacing and truss proportions.
+import {finishBatch} from './sfOfficePanes.js';
 import {surface} from './campusMasonry.js';
 import {winding} from './shops.js';
 
+// OSM ways 1047709619 and 1047709620 preserve unrounded vertical
+// dimensions. F2 starts at 16 ft 8 in, typical rise is 14 ft 4 in.
+// SF Planning 2008.0850OFA-02. Dimensions are not an access grant.
+export const firstRise=5.08,officeRise=4.3688;
 export function pierpointSpans(data,frame){
   const [x,z]=frame.position(37.76982,-122.3885);
   for(const cell of data.cells.values())for(const h of cell.houses){
@@ -15,21 +20,29 @@ export function pierpointSpans(data,frame){
     const upper=h.lift===22&&h.height===27;
     if(!upper&&(h.lift!==13||h.height!==19))continue;
     if(Math.hypot(h.x-x+(upper?34.22:48.38),h.z-z-(upper?1.89:2.95))>=2)continue;
-    Object.assign(h,{shape:'flat',pitched:false,unknown:false,tiered:true,levels:1,
+    const lift=firstRise+(upper?4:2)*officeRise;
+    Object.assign(h,{lift,height:lift+officeRise,shape:'flat',pitched:false,unknown:false,tiered:true,levels:1,
       colour:'#304653',tile:'#735048',metadata:{...h.metadata,'building:material':'metal'},
-      campusArt:{wall:spanWall,reverse:winding(h.rim[0])<0,upper}});
+      campusArt:{drawElevation:spanElevation,wall:spanWall,reverse:winding(h.rim[0])<0,upper}});
   }
 }
 
-const iron='#804430',edge='#ce8960',joint='#402f32',sky='#a4c7d0';
-function spanWall(b,kit){
+// SFGATE, Thomas Smith, Pierpoint view (31006660). Open the long sides
+// through both elevations, retaining the roof and lifted collision volume.
+const iron='#27343b',edge='#b59c78',joint='#18252c';
+function spanElevation(b,kit){
+  if(kit.l<10)return false;
+  spanWall(b,{...kit,wall:kit.top},true);
+  return true;
+}
+function spanWall(b,kit,open=false){
   const {base,wall,l,i,quad}=kit;
   let {x,z,u,v}=kit;
   if(b.campusArt.reverse){[x,u]=[u,x];[z,v]=[v,z]}
   const {p,band}=surface(x,z,(u-x)/l,(v-z)/l,kit);
   if(i===0){
     // The ordinary lifted shell is open from below. Close it at the exact
-    // clearance and split the soffit into transverse weathering steel panels.
+    // clearance and split the soffit into transverse dark metal panels.
     const r=b.rim[0],a=r.findIndex(([x,z],i)=>Math.hypot(x-r[(i+1)%4][0],z-r[(i+1)%4][1])>10);
     const at=(t,k)=>{
       const [x,z]=r[(a+3*k)%4],[u,v]=r[(a+1+k)%4];
@@ -37,7 +50,7 @@ function spanWall(b,kit){
     };
     for(let j=0;j<16;j++){
       const t=j/16,s=t+.059;
-      for(const [start,end,tint] of [[t,s,j%2?'#814636':'#94543b'],[s,(j+1)/16,joint]]){
+      for(const [start,end,tint] of [[t,s,j%2?'#39454a':'#455159'],[s,(j+1)/16,joint]]){
         quad(at(start,0),at(end,0),at(end,1),at(start,1),tint);
       }
     }
@@ -53,22 +66,28 @@ function spanWall(b,kit){
   band(l/2,wall-.34,.1,l,.68,.31,iron);
   for(const y of [lo-.08,hi+.08])band(l/2,y,.29,l,.1,.11,edge);
   for(const a of [.26,l-.26])band(a,(wall+base)/2,.21,.5,h,.42,joint);
-  const w=(l-1)/12;
-  for(let j=0;j<12;j++){
-    const a=.5+j*w,c=a+w-.075;
-    const A=p(a,hi,.12),B=p(c,hi,.12),C=p(c,lo,.12),D=p(a,lo,.12);
-    const E=p(a,lo+1.2,.12),F=p(c,lo+1.2,.12);
-    quad(A,B,F,E,[sky,'#80a8b6','#6593a6','#739faf'][Math.floor(j/3)]);
-    quad(E,F,C,D,'#517789');
+  const side='pierpoint/'+(b.campusArt.upper?'upper':'lower')+'/'+i;
+  const glass=open?finishBatch(kit,side):null;
+  const n=Math.round((l-1)/1.55),w=(l-1)/n;
+  for(let j=0;j<=n;j++){
+    const a=.5+j*w;
+    band(a,(hi+lo)/2,.12,.065,hi-lo,.12,iron);
+    band(a,wall+.51,.02,.045,1.02,.05,iron);
+    if(j===n||!glass)continue;
+    glass.face(j,p(a,lo,.12),p(a,hi,.12),p(a+w,hi,.12),p(a+w,lo,.12));
+    glass.face('guard/'+j,p(a,wall,.02),p(a,wall+1,.02),p(a+w,wall+1,.02),p(a+w,wall,.02));
   }
-  band(l/2,lo+1.2,.21,l-1,.075,.09,'#d4dedc');
+  glass?.mount();
+  band(l/2,wall+1.02,.02,l,.055,.065,iron);
+  band(l/2,hi-.4,-.24,l,.22,.12,edge);
+  band(l/2,lo+1.05,-.23,l-1,.055,.07,'#939fa0');
   // King / queen post silhouettes. Keep the braces clear of the glazing.
   const nodes=b.campusArt.upper?[.5]:[1/3,2/3];
   let a=.45,y=hi;
   for(const f of [...nodes,1]){
     const c=f===1?l-.45:f*l,v=f===1?hi:lo+.13;
-    quad(p(a,y-.11,.37),p(a,y+.11,.37),p(c,v+.11,.37),p(c,v-.11,.37),iron);
-    if(f!==1)band(c,(hi+lo)/2,.29,.18,hi-lo,.13,iron);
+    quad(p(a,y-.065,-.16),p(a,y+.065,-.16),p(c,v+.065,-.16),p(c,v-.065,-.16),iron);
+    if(f!==1)band(c,(hi+lo)/2,-.16,.13,hi-lo,.13,iron);
     a=c;y=v;
   }
 }

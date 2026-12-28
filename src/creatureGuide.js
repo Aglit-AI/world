@@ -189,9 +189,9 @@ add("bird", "Aves", "Campus paths",
 add("pet_slime", "", "Alongside a traveler",
   "This soft companion bounces along after its friend. Its colors and accessories can change while its Journal entry stays the same.");
 add("cat_horse", "", "Open trails",
-  "A traveling companion with a feline face and a long stride. Call it to go for a ride.");
+  "A long-striding pony with a golden bill and downy winglets. Call it to go for a ride.");
 add("winged_buffalo", "", "Open sky",
-  "A winged companion that carries its rider above the ground.");
+  "Short horns peek out beside a red comb. Broad wings carry Buffalo Chicken into the sky.");
 add("chicken", "Gallus gallus domesticus", "Farmyards and pastures",
   "A chicken scratches the ground with its feet, then pecks at the seeds and insects it uncovers.");
 

@@ -22,11 +22,13 @@ export const spotFeet=new Float32Array(activeRegions.flatMap(([lat,lon,span])=>{
 // The large structures retain their positions while the fine gas moves.
 export const stellarPaint=`
 uniform vec4 spotFeet[${spotFeet.length/4}];
-float activeBelt(vec3 p) {
+float activeBelt(vec3 p,out float foot) {
+  foot=-1.;
   float d2=24.;
   for(int i=0;i<${spotFeet.length/4};i++){
     vec3 v=p-spotFeet[i].xyz;
-    d2=min(d2,dot(v,v)*spotFeet[i].w);
+    float d=dot(v,v)*spotFeet[i].w;
+    if(d<d2){d2=d;foot=float(i);}
   }
   return sqrt(d2);
 }
@@ -43,7 +45,8 @@ vec3 radiance(vec3 p,vec3 low,vec3 high,vec3 detail,float weight){
   tint+=high*(.18*edge+.16*smoothstep(.62,.83,lace));
   vec3 color=mix(tint,detail,weight);
 
-  float d=activeBelt(p);
+  float foot;
+  float d=activeBelt(p,foot);
   if(d<4.7){
     // Faculae, the amber penumbra and a cooler umbra share one irregular
     // boundary. Preserve the convection at close range inside a spot.
@@ -53,6 +56,19 @@ vec3 radiance(vec3 p,vec3 low,vec3 high,vec3 detail,float weight){
     color+=high*glowRing;
     color*=.32+.68*smoothstep(.63,1.15,d);
     color*=.20+.80*smoothstep(.32,.66,d+.18*(broken-.5));
+    #ifdef SOLAR_ACTIVE
+    // Bright flare kernels at the leading foot, in phase with the
+    // prominence ribbons. Reuse the nearest spot and convection field.
+    if(foot>=0.&&mod(foot,2.)<.5){
+      float phase=time*.53+foot*2.9;
+      float burst=pow(max(0.,sin(phase)),8.);
+      float r=max(0.,d+.13*(broken-.5)+.08*(lace-.5));
+      float halo=exp(-3.8*r*r);
+      float kernel=exp(-24.*r*r);
+      color+=vec3(1.,.31,.045)*halo*(.38+.68*burst)*(.54+.66*lace)
+            +vec3(1.,.77,.32)*kernel*(.6+burst)*(.58+.64*broken);
+    }
+    #endif
   }
   return color;
 }

@@ -6,6 +6,7 @@
 // https://www.apple.com/retail/stanfordshoppingcenter/
 // https://www.architectmagazine.com/project-gallery/apple-store-stanford_o/
 // Heights, partitions, displays and door positions are visual estimates.
+import {pavilion,appleRoom} from './stanfordApple.js';
 import {surface} from './campusMasonry.js';
 
 const milk='#f7efe1',sand='#dcc6a7',silver='#cfdbdf',slate='#33424a',wood='#986044',oak='#deb076';
@@ -55,37 +56,16 @@ export function shoppingCenter(data,frame){
     }
     if(![...faces.values()].some(f=>f.main))continue;
     const art={id,wall,faces,entryId:'stanford-shopping-'+id,approach:9.4,pitch:-.11};
-    if(id==='apple'&&!pavilion(h,cell,art,height))continue;
+    if(id==='apple'&&!pavilion(h,cell,art,frame))continue;
     Object.assign(h,{campusArt:art,name:rows[0][2].split('|')[0],height,
       tiered:true,shape:'flat',unknown:false,pitched:false,colour:id==='bloomingdales'?milk:sand,
       tile:'#c8c4bb',front:null,metadata:{'building:material':'concrete'}});
   }
 }
 
-// A real recess in the existing shop block. The back and two returns are
-// solid, while the thin floating canopy is a separate landable roof.
-function pavilion(h,cell,art,height){
-  const ring=h.rim[0],edge=[...art.faces].find(([,v])=>v.main)[0];
-  const next=(edge+1)%ring.length,[x,z]=ring[edge],[u,v]=ring[next];
-  const l=Math.hypot(u-x,v-z),dx=(u-x)/l,dz=(v-z)/l;
-  if(l<33||l>39||dz<.98)return false;
-  const depth=5.05,at=(a,d)=>[x+a*dx+d*dz,z+a*dz-d*dx];
-  const rim=[at(-1.2,2),at(l+1.2,2),at(l+1.2,-depth),at(-1.2,-depth)];
-  const [a,d]=at(l/2,-1.5),anchor={x:h.x,z:h.z};
-  h.anchor=anchor;
-  h.rim=[ring.slice(),...h.rim.slice(1)];
-  h.rim[0][edge]=at(0,-depth);
-  h.rim[0][next]=at(l,-depth);
-  h.size-=depth*l;
-  art.depth=depth;
-  cell.houses.push({x:a,z:d,anchor,rim:[rim],size:(l+2.4)*(depth+2),height,lift:height-.19,
-    tiered:true,part:'band',shape:'flat',colour:silver,tile:silver,campusArt:{wall(){}}});
-  return true;
-}
-
 function wall(b,kit){
   const {x,z,u,v,l,i,base,wall:cap,signs,quad}=kit;
-  const {faces,id,depth}=b.campusArt;
+  const {faces,id}=b.campusArt;
   const dx=(u-x)/l,dz=(v-z)/l;
   const {p,band}=surface(x,z,dx,dz,kit);
   if(l>2.6)band(l/2,cap-.13,.04,l+.22,.23,.32,milk);
@@ -105,36 +85,7 @@ function wall(b,kit){
   };
   const rise=cap-base;
   if(id==='apple'&&main){
-    entry(l/2,depth);
-    // Champagne wall, underlit accessories and warm maple display runs.
-    panel(l/2,0,l,rise-.15,.05,'#ccbba5');
-    panel(l/2,1.64,l-4,1.98,.09,'#fff8e4');
-    band(l/2,cap-.21,depth/2,l,.12,depth,'#fff6db');
-    for(let j=0;j<14;j++){
-      const a=(j+.5)*l/14;
-      for(let n=0;n<3;n++){
-        const m=a+(n-1)*.59;
-        panel(m,1.97,.45,1.26,.12,[night,sea,'#ad7464',slate,wood][(j+n*2)%5]);
-        panel(m,2.11,.36,.91,.14,[oak,'#b8ced2','#707695'][(j+n)%3]);
-      }
-      band(a,cap-.35,depth/2,.064,.16,depth,slate);
-      if(j===2||j===6||j===7||j===11)continue;
-      // Keep the three passages and centre sightline open.
-      band(a,base+.87,1.68,2.29,.15,1.06,oak);
-      for(const side of [-1,1]){
-        band(a+side*.99,base+.36,1.68,.12,.91,1.04,wood);
-        band(a+side*.51,base+1.11,1.62,.57,.35,.065,night);
-        band(a+side*.51,base+1.12,1.66,.53,.3,.02,sea);
-      }
-    }
-    // Pale overhead transoms and fins leave an open shop at eye height.
-    for(let j=0;j<=14;j++){
-      const a=j*l/14;
-      band(a,base+4.48,depth,.06,3.59,.36,'#b7d4d6');
-      if(j!==3&&j!==7&&j!==11)band(a,base+1.27,depth,.048,2.83,.08,silver);
-    }
-    band(l/2,cap-.15,depth+1.95,l+2.46,.26,.21,silver);
-    plaque('Apple',l/2,4.73,4.86,1.25,.12,'#ccbba5');
+    if(!kit.courtyard)appleRoom(b,kit);
     return;
   }
 

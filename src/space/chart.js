@@ -55,7 +55,7 @@ export function chart(ui,bodies,label,distance,signal,select){
   const [into,out,reset]=map.querySelectorAll('.atlas-nav button');
   reset.setAttribute('aria-label',t('space.reset','Reset map view'));
   let centerOnPlayer=false,autoFrame=false,lunarTrack,planet,planetController,localLayer;
-  const localBodies=bodies.filter(b=>['Moon','Mars','Mercury','Venus','Jupiter','Saturn','Uranus','Neptune'].includes(b.id));
+  const localBodies=bodies.filter(b=>['Moon','Sun','Mars','Mercury','Venus','Jupiter','Saturn','Uranus','Neptune'].includes(b.id));
   let nearbyMap,localController,lastTrack=-Infinity,localMix=0,localWeight=0,lastMini=0;
   let zoomGoal=null,zoomTime=0,priority,anchor,rocksVisible=false;
   function clearPlanet(){
@@ -139,13 +139,16 @@ export function chart(ui,bodies,label,distance,signal,select){
       if(r<ratio){ratio=r;body=b;center=v;}
     }
     const orbit=current===body&&!view.piloting&&!view.flight&&ratio<10;
-    localWeight=orbit?1:Math.max(0,Math.min(1,(4.5-ratio)/1.25));
-    if(orbit||ratio<=4)localLayer=body.id;
-    else if(ratio>4.15)localLayer=undefined;
-    if(nearbyMap&&nearbyMap!==planet&&(nearbyMap.body!==body||!orbit&&ratio>5)){
+    // Visits to the Moon, Mercury and Mars can begin several radii up.
+    // Fade in before arrival and leave a margin for relief loading.
+    const outer=body?.radius<4000?9.25:4.5;
+    localWeight=orbit?1:Math.max(0,Math.min(1,(outer-ratio)/1.25));
+    if(localWeight>=.4)localLayer=body.id;
+    else if(localWeight<.28||localLayer!==body?.id)localLayer=undefined;
+    if(nearbyMap&&nearbyMap!==planet&&(nearbyMap.body!==body||!orbit&&ratio>outer+.7)){
       localController.abort();localController=nearbyMap=null;localMix=0;
     }
-    if(!body||!orbit&&ratio>5||nearbyMap&&nearbyMap.body!==body)return;
+    if(!body||!orbit&&ratio>outer+.5||nearbyMap&&nearbyMap.body!==body)return;
     if(!nearbyMap){
       const mesh=current===body?view.model:view.flight?.body===body?view.flight.next:view.passing?.get(body);
       localController=new AbortController();
@@ -158,18 +161,18 @@ export function chart(ui,bodies,label,distance,signal,select){
   function mini(p,S){
     p.save();p.translate(S/2,S/2);
     p.fillStyle='#132843';p.fillRect(-S/2,-S/2,S,S);
-    let heading=0,north=universe.mini(p,S,contacts);
+    let heading=0,blend=0;
     if(nearbyMap?.ready()){
       const now=performance.now(),dt=Math.min(60,now-lastMini);lastMini=now;
       localMix+=Math.max(-dt/300,Math.min(dt/300,localWeight-localMix));
-      if(localMix>0){
-        const blend=localMix*localMix*(3-2*localMix);
-        p.globalAlpha=blend;
-        const delta=nearbyMap.mini(p,S)??0;
-        heading=blend*Math.atan2(Math.sin(delta),Math.cos(delta));
-        north*=1-blend;
-        p.globalAlpha=1;
-      }
+      blend=localMix*localMix*(3-2*localMix);
+    }
+    const north=blend<1?universe.mini(p,S,contacts)*(1-blend):0;
+    if(blend>0){
+      p.globalAlpha=blend;
+      const delta=nearbyMap.mini(p,S)??0;
+      heading=blend*Math.atan2(Math.sin(delta),Math.cos(delta));
+      p.globalAlpha=1;
     }
     arrow(p,0,0,heading,.74);
     p.restore();
@@ -325,7 +328,7 @@ export function chart(ui,bodies,label,distance,signal,select){
       }
     }
     // During a local pan, zoom or tile fade only the surface changes.
-    const entries=(planet&&now-stamp<300?[planet.body]:bodies).map(body=>{
+    const entries=(planet&&now-stamp<300?[planet.body]:view?.localBodies||bodies).map(body=>{
       const v=position(body,date);
       return {body,v,km:v.distanceTo(observer)};
     });
@@ -473,7 +476,8 @@ export function chart(ui,bodies,label,distance,signal,select){
       }
     }
     const points=entries.filter(({body})=>!body.minor&&(kind(body)===layer||body.id==='Sun')&&
-      (!body.parent||body===dest||body===current||layer===0&&zoom>500)&&(!body.host||body===dest||body===current))
+      (!body.candidate||zoom>1.45||body===dest||body===current||body===priority)&&
+      (!body.parent||body===dest||body===current||layer===0&&zoom>500)&&(!body.host||body.type==='hole'||body===dest||body===current))
       .sort((a,b)=>a.v.length()-b.v.length());
     // Cull after projection. A catalog rank or an offscreen centre must
     // never erase a visible neighbour or the limb of a close world.
@@ -590,7 +594,10 @@ export function chart(ui,bodies,label,distance,signal,select){
       m.tint=c;if(body.minor)continue;
       m.disk=r;
       ctx.fillStyle=ctx.strokeStyle=c;ctx.lineWidth=1.3;ctx.beginPath();
-      if(r<2){ctx.arc(x,y,2.6,0,7);ctx.stroke();}
+      if(body.type==='hole'){
+        ctx.arc(x,y,Math.max(4,r*.75),0,7);ctx.fillStyle='#080918';ctx.fill();ctx.stroke();
+        ctx.beginPath();ctx.ellipse(x,y,r+2,r*.36,-.38,0,7);ctx.stroke();
+      }else if(r<2){ctx.arc(x,y,2.6,0,7);ctx.stroke();}
       else{ctx.arc(x,y,r,0,7);ctx.fill();}
       if(body===dest||!view?.piloting&&current===body){
         ctx.strokeStyle=body===dest?'#ffda79':'#6fffe7';ctx.lineWidth=2;
@@ -636,7 +643,8 @@ export function chart(ui,bodies,label,distance,signal,select){
           planetController=new AbortController();
           planet=planetMap(body,planetController.signal,()=>{lastDraw=-Infinity;});
         }
-        tip.textContent=label(body)+' · '+(body.id==='Moon'?'LOLA':body.id==='Mars'?'MOLA':t('space.orbit','Orbit'));
+        tip.textContent=label(body)+' · '+(body.id==='Moon'?'LOLA':body.id==='Mars'?'MOLA':
+          body.id==='Sun'?t('study.model','Simulated solar activity'):t('space.orbit','Orbit'));
       }else tip.textContent=normalTip;
       yaw=.32;pitch=.91;
       autoFrame=!!planet||layer==null||layerId==='2';centerOnPlayer=layer==null||layer===hostLayer;

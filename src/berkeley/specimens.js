@@ -1,3 +1,4 @@
+import {fossilStations} from './campusVisitFit.js';
 import {t} from '../i18n.js';
 import {emit} from '../core.js';
 import {galleries,locationKey} from './atlas.js';
@@ -26,12 +27,12 @@ export function berkeleySpecimens(){
     {id:'ucmp-osborn',taxon:'Tyrannosaurus rex',name:t('museum.osborn','Osborn · T. rex'),
       period:t('museum.cretaceous','Late Cretaceous'),material:t('museum.osborn.material','Life-size cast of MOR 555'),
       fact:t('museum.osborn.story','Stand by the blue rope and follow the sweep of the tail. It balances a skull so far ahead of the hips that the little arms almost disappear beneath it. This cast shows the Wankel rex in mid-stride. In Washington, the Smithsonian mounted the same animal bending over a Triceratops.'),
-      station:[-2.35,3.91,3.35],arrival:[-1.78,4.74,Math.PI-.115],
+      station:fossilStations.osborn,arrival:[-1.78,4.74,Math.PI-.115],
       shot:{eye:[.15,2.85,7.68],target:[-.29,2.41,-.07],width:14.02,height:5.77}},
     {id:'ucmp-wallace',taxon:'Pteranodon',name:t('museum.wallace','Wallace · Pteranodon'),
       period:t('museum.cretaceous','Late Cretaceous'),material:t('museum.suspended','Suspended skeletal mount'),
       fact:t('museum.wallace.story','Look up past the teeth of the tyrannosaur. The long, tapered beak above it has no teeth at all. Follow either wing out to the wrist and you can pick out three little claws. A fourth finger stretched almost to the wingtip, supporting a thin membrane in flight.'),
-      station:[2.6,3.85,3.07],arrival:[2.62,4.49,Math.PI+.65],
+      station:fossilStations.wallace,arrival:[2.62,4.49,Math.PI+.65],
       shot:{eye:[-.41,3.63,2.1],target:[-1.11,7.32,-.54],width:8.95,height:4.2}}
   ];
 }

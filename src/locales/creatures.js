@@ -136,9 +136,9 @@ export default {
   "guide.pet_slime.habitat": "Junto a su compañero de viaje",
   "guide.pet_slime.description": "Este suave compañero sigue a su amigo dando saltos. Puede cambiar de colores y accesorios sin perder su ficha del diario.",
   "guide.cat_horse.habitat": "Senderos abiertos",
-  "guide.cat_horse.description": "Un compañero de viaje de cara felina y zancada larga. Llámalo para dar un paseo.",
+  "guide.cat_horse.description": "Un poni de zancada larga con pico dorado y alitas de plumón. Llámalo para dar un paseo.",
   "guide.winged_buffalo.habitat": "Cielo abierto",
-  "guide.winged_buffalo.description": "Un compañero alado que lleva a su jinete por los aires.",
+  "guide.winged_buffalo.description": "Dos cuernos cortos flanquean su cresta roja. El pollo búfalo levanta el vuelo con sus grandes alas.",
   "guide.chicken.habitat": "Corrales y pastos",
   "guide.chicken.description": "La gallina escarba el suelo con las patas y luego picotea las semillas y los insectos que encuentra."
 };

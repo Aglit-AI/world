@@ -81,7 +81,11 @@ function circuit(path){
 }
 export function students(ground,origin,slacklines,root,tower,autos){
   const band=circuit([[6.4,8.2],[12.6,6.4],[9.8,-2.7],[6.9,-12.3],[-2.8,-9.4],[-12,-6.7],[-9.2,2.4],[-6.3,12],[-.4,10.3]]);
-  const doe=circuit([[-112,-63],[-128,-65.5],[-159,-56.6],[-190.8,-47.2],[-203,-43],[-205.7,-13],[-209.6,-.2],[-200,29],[-188,36],[-183,56],[-113,35.8],[-91,29],[-101,10],[-112,-46]]);
+  // Give both walking lanes and the runners clearance beyond the Doe
+  // apron, rails and lower landing (10.38 m from the north wall). The east
+  // turn must go around Bancroft, which shares a wall with Doe.
+  const doeWalk=[[-190,-55.4],[-159,-64.6],[-128,-73.5],[-113,-77.8]];
+  const doe=circuit([...doeWalk.slice().reverse(),[-203,-43],[-205.7,-13],[-209.6,-.2],[-200,29],[-188,36],[-183,56],[-113,35.8],[-91,29],[-55,10],[-56,-5],[-65,-34],[-75,-61],[-97,-72]]);
   const south=circuit([[-44,14],[-22,10],[-15,32],[-7,38],[10,48],[7,37],[3,23],[0,10],[7,8],[10,20],[15,41],[11,49],[-14,75],[-21,73],[-34,35]]);
   const west=circuit([[-205.7,-13],[-209.6,-.2],[-200,29],[-188,36],[-187,20],[-193,-4]]);
   const glade=circuit([[-192,-108],[-185,-130],[-176,-145],[-126,-148],[-101,-138],[-98,-99],[-125,-90],[-151,-93],[-180,-90],[-194,-94]]);
@@ -269,7 +273,7 @@ export function students(ground,origin,slacklines,root,tower,autos){
         // Actors keep their place on distant loops without querying terrain
         // thousands of kilometres away or updating off-screen skeletons.
         if(dx*dx+dz*dz>115**2){n._it.x=n.x;n._it.z=n.z;return}
-        n.y=(height??ground(pos.x,pos.z))+origin.y+(pos.lift||0);
+        n.y=(height??ground(pos.x,pos.z,!rider))+origin.y+(pos.lift||0);
         const talking=G.dialogue.active&&G.dialogue.npcId===id;
         if(rider){
           pos.floor=n.y;
@@ -329,9 +333,9 @@ export function students(ground,origin,slacklines,root,tower,autos){
       }
     };
     cast.push({id,name,title,model,x:x+origin.x,z:z+origin.z,yaw,services:[],routine,
-      talk:[{when:null,dialogue:id}],barks:[line[0],...smallTalk],line});
+      talk:[{when:null,dialogue:id}],barks:look.course?[line[0]]:[line[0],...smallTalk],line});
   }
-  campusRoster(student,circuit,{south,west,glade,green,churchClock:clock()});
+  campusRoster(student,circuit,{south,west,glade,green,doeWalk,churchClock:clock()});
   const fair=sproulFair(root,ground,origin,student,stops,searchable);
   return {
     follow,arrive,

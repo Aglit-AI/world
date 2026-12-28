@@ -4,6 +4,7 @@
 // https://www.nps.gov/stli/learn/historyculture/places_pedestal.htm
 import {box as solid} from '../climb/solids.js';
 import {libertyFigure} from './libertyFigure.js';
+import {fortWood} from './fortWood.js';
 
 export function liberty({x,z},ground,{parent,box,quad,tri},store,offset){
   // New Jersey 2014 lidar. Opposite faces of the pedestal at several
@@ -18,15 +19,25 @@ export function liberty({x,z},ground,{parent,box,quad,tri},store,offset){
   const ring=(a,h,b,w,r,d,c,t=yaw)=>box(...p(a,h,b,t),w,r,d,t,c);
   // Alternating salient and re-entrant angles. Give each face its own
   // masonry panels, dressed coping and continuous walking surface.
+  const lobby=store&&fortWood({parent,store,offset,ground,p,tri,yaw,base});
   const star=[];
   for(let i=0;i<22;i++){
     const angle=(i-1)*tau/22,r=i%2?41:31;
     star.push(p(Math.sin(angle)*r,3.6,Math.cos(angle)*r));
   }
   for(let i=0;i<22;i++){
-    const a=star[i],b=star[(i+1)%22],dx=b[0]-a[0],dz=b[2]-a[2],w=Math.hypot(dx,dz);
+    let a=star[i],b=star[(i+1)%22];
+    if(lobby)lobby.deck(a,b);
+    else tri(p(0,3.6,0),a,b,'#c4b6a3');
+    // The rear re-entrant angle faces the island approach. Terminate the
+    // two wall segments at the actual jambs, including their collision.
+    if(lobby&&(i===11||i===12)){
+      const apex=star[12],end=i===11?a:b;
+      const cut=apex.map((v,k)=>v+(end[k]-v)*1.79/(41*Math.sin(tau/22)));
+      if(i===11)b=cut;else a=cut;
+    }
+    const dx=b[0]-a[0],dz=b[2]-a[2],w=Math.hypot(dx,dz);
     const point=(u,h,v)=>[a[0]+(dx*u-dz*v)/w,base+h,a[2]+(dz*u+dx*v)/w];
-    tri(p(0,3.6,0),a,b,'#c4b6a3');
     const band=(h,k,r,color)=>quad(point(0,h,r),point(w,h,r),point(w,k,r),point(0,k,r),color);
     band(-5,3.6,0,shade);
     for(let j=0;j<8;j++){
@@ -45,6 +56,7 @@ export function liberty({x,z},ground,{parent,box,quad,tri},store,offset){
   }
   if(store)store.add(solid(offset.x+x,offset.z+z,41,41,0,-Infinity,base+offset.y+3.6,'roof',{
     footprint:(u,v)=>{
+      if(lobby.voidAt(u-offset.x,v-offset.z))return false;
       // Radial distance to the fort wall, interpolated on the current edge.
       const dx=u-offset.x-x,dz=v-offset.z-z;
       const t=((Math.atan2(dx,dz)-yaw)%tau+tau)%tau/(tau/22),i=Math.floor(t);
@@ -55,7 +67,7 @@ export function liberty({x,z},ground,{parent,box,quad,tri},store,offset){
   // The podium recedes in courses rather than a flat extruded block.
   const levels=[[3.52,7.9,16.6,16.1],[8,10.6,14.5,14],[10.5,14.3,12.5,11.9],[14,27.6,11.65,9.13],
     [27.5,31,9.01,8.8],[31,37.6,7.42,7.42],[37.6,40.7,8.87,9.43],
-    [40.7,44.53,7.73,7.51],[44.5,46.9,6.68,6.68]];
+    [40.7,44.53,7.73,7.51],[44.5,46.94,6.68,6.68]];
   for(const [lo,hi,r,s] of levels)step(r,hi);
   for(let face=0;face<4;face++){
     const t=yaw+face*Math.PI/2,pt=(u,h,v)=>p(u,h,v,t);
@@ -105,5 +117,5 @@ export function liberty({x,z},ground,{parent,box,quad,tri},store,offset){
     tri(pt(-2.58,22.59,12.17),pt(2.58,22.59,12.17),pt(0,23.82,12.17),shade);
   }
   for(const [lo,hi,r] of levels)ring(0,hi-.16,0,2*r,.32,2*r,lo===44.5?'#719b8a':stone);
-  libertyFigure(parent,x,base+46.9,z,yaw);
+  libertyFigure(parent,x,base+46.94,z,yaw);
 }

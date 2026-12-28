@@ -2,6 +2,8 @@
 // Petrie's ranges (https://livrepository.liverpool.ac.uk/3174669/1/443915.pdf#page=70).
 // Other heights, loss of casing and individual stones are stylized.
 import * as T from 'three';
+import {khufuEntry} from './khufuPlan.js';
+import {khufuPassage} from './khufuPassage.js';
 import {box as solid} from '../climb/solids.js';
 
 function stoneAtlas(rand){
@@ -39,7 +41,7 @@ function stoneAtlas(rand){
   return t;
 }
 
-export function giza({id,x,z,work:w},ground,{parent,quad},store,offset){
+export function giza({id,x,z,work:w},ground,{parent,quad,box},store,offset){
   const base=ground(x,z),r=w.width/2,H=w.height;
   const king=id==='giza-khufu',small=id==='giza-menkaure',tip=king?5:1.4;
   let seed=Math.floor(H*13);
@@ -59,7 +61,11 @@ export function giza({id,x,z,work:w},ground,{parent,quad},store,offset){
   // The lower north passage, double chevron recess and Menkaure's broken
   // north face interrupt the courses instead of sitting on top as decals.
   function gap(y){
-    if(king&&y>6&&y<9.6)return [-.9,1.35+rand()*.4,2.6];
+    if(king&&y>6&&y<9.6){
+      // Preserve the seeded variation on every course above the breach.
+      rand();
+      return [khufuEntry.east,khufuEntry.half,0];
+    }
     if(king&&y>14&&y<23.9)return [7.3,Math.min(5,(24.8-y)*.93)+rand()*.43,3.9];
     if(small&&y>17&&y<46)return [rand()*.8,1+Math.sin((y-17)*.108)*3.6+rand()*1.3,2+rand()*3.1];
   }
@@ -90,6 +96,20 @@ export function giza({id,x,z,work:w},ground,{parent,quad},store,offset){
       else{
         const [x0,w0,depth]=opening,a=x0-w0,b=x0+w0;
         span(-D,a,-under,a);span(b,D,b,under);
+        if(king&&depth===0){
+          // The sixth course supports the threshold. Above it leave a
+          // true opening through the north face, with no backing panels.
+          if(y<khufuEntry.sill-1e-5)span(a,b,a,b);
+          else{
+            rand(); // same draw as the old backing
+            const inner=width(khufuEntry.lintel);
+            for(const q of [a,b]){
+              panel(p(0,q,y,D),p(0,q,y,inner),p(0,q,Y,inner),p(0,q,Y,under),
+                0,tex,(D-inner)/22,tex+.06,'#d6a571',.84,.68);
+            }
+          }
+          continue;
+        }
         span(a,b,a,b,D-depth,under-depth,'#664331',.52);
         for(const q of [a,b]){
           panel(p(0,q,y,D),p(0,q,y,D-depth),p(0,q,Y,under-depth),p(0,q,Y,under),
@@ -102,6 +122,9 @@ export function giza({id,x,z,work:w},ground,{parent,quad},store,offset){
     y=Y;
   }
   panel([-tip,H,-tip],[-tip,H,tip],[tip,H,tip],[tip,H,-tip],0,0,tip/10,tip/6,desert);
+  const sampleTop=(a,b)=>offset.y+base+H*Math.min(1,
+    (r-Math.max(Math.abs(a-offset.x-x),Math.abs(b-offset.z-z)))/(r-tip));
+  if(king)khufuPassage({x,z,base,r,H,width,panel,box,parent,store,offset,sampleTop});
   const geo=new T.BufferGeometry();
   geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
   geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
@@ -124,7 +147,5 @@ export function giza({id,x,z,work:w},ground,{parent,quad},store,offset){
       quad(f,e,point(0,bottom+5.12,2.3),point(s*4.96,bottom+1.66,2.3),'#d7b786');
     }
   }
-  if(store)store.add(solid(offset.x+x,offset.z+z,r,r,0,-Infinity,offset.y+base+H,'wall',{
-    sampleTop:(a,b)=>offset.y+base+H*Math.min(1,(r-Math.max(Math.abs(a-offset.x-x),Math.abs(b-offset.z-z)))/(r-tip))
-  }));
+  if(store&&!king)store.add(solid(offset.x+x,offset.z+z,r,r,0,-Infinity,offset.y+base+H,'wall',{sampleTop}));
 }

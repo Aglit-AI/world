@@ -6,6 +6,8 @@ import {box,createStore} from '../../climb/solids.js';
 import {compactGraphics as coarse} from '../../quality/index.js';
 import {retire} from './campus.js';
 const sites=[
+ ['davisShields',38.5396151,-121.7497878,440,-22,5,.15,'Peter J. Shields Library'],
+ ['newman',37.8655614,-122.2537695,310,0,0,0,'Newman Hall – Holy Spirit Parish'],
  ['coit',37.802377,-122.405841,370,-8.7,-38,.23,'Coit Tower'],
  ['louvre',48.861027,2.335859,315,-60,-19,.145,'Pyramide du Louvre'],
  ['fushimi',34.967131,135.772653,335,-30,1.8,.19,'Fushimi Inari Taisha'],
@@ -22,6 +24,8 @@ const sites=[
  ['shop',37.8723029,-122.268629,277,-11,24,.07,'McDonald’s']
 ];
 const load={
+  davisShields:()=>import('./davisShields.js').then(m=>[m,m]),
+  newman:()=>import('../newmanHall.js').then(m=>[m,m]),
   coit:()=>import('./coit.js').then(m=>[m,m]),
   louvre:()=>import('./louvre.js').then(m=>[m,m]),
   fushimi:()=>import('./fushimi.js').then(m=>[m,m]),
@@ -66,6 +70,11 @@ export function reviewedSites(G,root,origin,district){
   }
   function place(){
     rev=district.outer.revision;
+    if(site[0]==='newman'){
+      solids.clear();
+      renderer.mount(node,district.ground,origin,solids,cx,cz,retire,coarse);
+      return;
+    }
     solids.clear();
     if(site[0]==='bridge'){
       node.position.set(cx,-origin.y,cz);
@@ -74,7 +83,10 @@ export function reviewedSites(G,root,origin,district){
     }
     const floor=district.ground(cx,cz),y=origin.y+floor;
     node.position.set(cx,floor,cz);
-    if(site[0]==='rotunda'){
+    if(site[0]==='davisShields'){
+      node.position.y=floor+.6;
+      renderer.contacts(node,solids,origin,cx,cz,node.position.y);
+    }else if(site[0]==='rotunda'){
       node.position.set(cx-plan.c[0],floor+.135-plan.floor,cz-plan.c[1]);
       renderer.contacts(plan,solids,origin,cx,cz,floor+.135);
     }else if(site[0]==='coit'){
@@ -108,7 +120,8 @@ export function reviewedSites(G,root,origin,district){
   function covers(b){
     if(!node||preserved(b)||b.campusArt||b.authored||b.draw||b.steps||b.colonnade||b.entryId||b.profile)return false;
     const x=b.x-cx,z=b.z-cz;
-    if(site[0]==='coit')return renderer.covers(b,cx,cz);
+    if(site[0]==='newman')return renderer.matchesNewman(b,inside,cx-356.99,cz-723.39);
+    if(site[0]==='coit'||site[0]==='davisShields')return renderer.covers(b,cx,cz);
     if(site[0]==='louvre')return Math.abs(x)<58&&Math.abs(z)<58&&renderer.covers(b,cx,cz);
     if(site[0]==='fushimi'){
       const ring=b.rim?.[0];
@@ -132,7 +145,7 @@ export function reviewedSites(G,root,origin,district){
   async function build(stamp,key){
     const [{default:p},art]=await load[key]();
     if(epoch!==stamp)return;
-    const subject=key==='rotunda'?art.sketch(p):key==='bridge'?await art.bridgeStudy(T,coarse,p):
+    const subject=key==='newman'?new T.Group():key==='rotunda'?art.sketch(p):key==='bridge'?await art.bridgeStudy(T,coarse,p):
       key==='tokyo'?art.buildTower(T,p,coarse):p.models?art.ordinary(T,p,coarse):art.sculpt(p,coarse);
     if(epoch!==stamp){retire(subject);return}
     node=subject;renderer=art;plan=p;
@@ -155,6 +168,7 @@ export function reviewedSites(G,root,origin,district){
   }
   function follow(x,z,immediate=false){
     const now=performance.now();
+    node?.userData.animateHall?.(x,z,G.env?.night);
     if(!immediate&&now<next)return;
     next=now+470;
     const changed=basis!==frame.ox;
@@ -179,6 +193,7 @@ export function reviewedSites(G,root,origin,district){
     if(node&&rev!==district.outer.revision)place();
   }
   function surface(x,z){
+    if(node&&site[0]==='davisShields')return renderer.surface(x-cx,z-cz,node.position.y);
     if(!node||site[0]!=='bridge')return;
     const s=(x-cx)*dx+(z-cz)*dz,u=(z-cz)*dx-(x-cx)*dz;
     if(Math.abs(s)>plan.span*.5||Math.abs(u)>plan.width*.5)return;
@@ -187,7 +202,7 @@ export function reviewedSites(G,root,origin,district){
   }
   function arrive(x,z){
     follow(x,z,true);
-    if(!site||Math.hypot(x-cx,z-cz)>(site[0]==='rotunda'?34:14))return false;
+    if(!site||site[0]==='newman'||Math.hypot(x-cx,z-cz)>(site[0]==='rotunda'?34:14))return false;
     const bridge=site[0]==='bridge';
     const u=cx+(bridge?dx*422-dz*8:site[4]),v=cz+(bridge?dz*422+dx*8:site[5]);
     const yaw=bridge?Math.atan2(dx,dz):Math.atan2(cx-u,cz-v);
@@ -195,5 +210,10 @@ export function reviewedSites(G,root,origin,district){
     G.cam.yaw=yaw;G.cam.pitch=bridge?-.20:-site[6];
     return site[7];
   }
-  return {surface,follow,arrive,clear,solids};
+  function indoorMap(){
+    if(!node||site[0]!=='davisShields')return;
+    const p=G.player.pos;
+    return node.userData.mapAt(p.x-origin.x-cx,p.z-origin.z-cz,p.y-origin.y-node.position.y);
+  }
+  return {surface,follow,arrive,clear,solids,indoorMap};
 }

@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {sceneTime} from '../berkeley/astronomy.js';
 import {LY,position} from './models.js';
 import {radiusOf} from './sky.js';
 import {photosphere} from './cloudDeck.js';
@@ -70,7 +71,7 @@ export function navigation(G,observer,terrain,signal,label,activate,limit,veloci
       return true;
     }
     const body=activate(candidate);
-    const km=range(body,new Date());
+    const km=range(body,new Date(sceneTime()));
     if(!(km>0)){clear();return false;}
     // Mirror the same continuous acceleration curve as map flights. Small
     // and distant destinations need progressively longer braking ramps.
@@ -96,7 +97,7 @@ export function navigation(G,observer,terrain,signal,label,activate,limit,veloci
     }
     previous={x:G.intent.moveX,z:G.intent.moveZ};
     alongside=null;
-    offer(body,new Date());
+    offer(body,new Date(sceneTime()));
     return true;
   }
   function input(it){

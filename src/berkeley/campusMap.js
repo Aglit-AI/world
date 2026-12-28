@@ -1,0 +1,46 @@
+// The campus mesh and terrain use a metre frame anchored at the Campanile.
+// Keep that projection independent of long-distance travel and tile zoom.
+import {projection} from './projection.js';
+const home=projection();
+export const undergroundName=name=>/^(?:David (?:P\. )?Gardner |Gardner )?Main Stacks(?: Library)?$/i.test(name||'');
+export function campusEntry(b){
+ if(b.entry?.id&&Number.isFinite(b.entry.normal))return b.entry;
+ const d=(b.interiorDoors??b.doors)?.find(d=>d.primary&&Number.isFinite(d.normal));
+ if(!d)return;
+ const slot=b.name==='Moffitt Undergraduate Library'?29:b.name==='Bancroft Library'?22:b.name==='C V Starr East Asian Library'?11:0;
+ if(slot)return {...d,id:'campus-slot-'+slot,approach:slot===11?11:6,side:slot===29?'Free Speech Movement Café':slot===11?'East Entrance':'Entrance'};
+ return d.id?d:undefined;
+}
+// Choose the widest interior interval near the survey centre, avoiding
+// courtyards and the empty corner of L-shaped wings.
+export function campusAnchor(b){
+ const ring=b.rim[0],zs=ring.map(p=>p[1]),lo=Math.min(...zs),hi=Math.max(...zs);
+ let score=-Infinity,anchor=[b.x,b.z];
+ for(let j=0;j<=10;j++){
+  const z=j?lo+(hi-lo)*(j-.5)/10:b.z,xs=[];
+  for(const r of b.rim)for(let k=0;k<r.length;k++){
+   const [a,c]=r[k],[d,e]=r[(k+1)%r.length];
+   if((c>z)!==(e>z))xs.push(a+(d-a)*(z-c)/(e-c));
+  }
+  xs.sort((a,b)=>a-b);
+  for(let i=1;i<xs.length;i+=2){
+   const x=(xs[i]+xs[i-1])/2,s=xs[i]-xs[i-1]-1.6*Math.hypot(x-b.x,z-b.z);
+   if(s>score){score=s;anchor=[x,z]}
+  }
+ }
+ return anchor;
+}
+export function campusLayer(svg,buildings,project){
+ if(!buildings?.length)return ()=>{};
+ const origin=project(...home.coords(0,0)),unit=project(...home.coords(1,0))[0]-origin[0];
+ const path=document.createElementNS(svg.namespaceURI,'path');
+ path.style.cssText='fill:#74988c;fill-opacity:.24;stroke:#395e58;stroke-width:1.25;stroke-opacity:.85;fill-rule:evenodd;vector-effect:non-scaling-stroke;pointer-events:none';
+ path.setAttribute('d',buildings.filter(b=>!undergroundName(b.name)).flatMap(b=>b.rim.map(r=>'M'+r.map(([x,z])=>x+','+z).join(' ')+'Z')).join(''));
+ svg.append(path);
+ return (cx,cy,scale,w,h)=>{
+  const u=(origin[0]-cx-Math.round(origin[0]-cx))*scale,v=(origin[1]-cy)*scale,s=unit*scale;
+  const show=scale>=256*2**16&&Math.abs(u)<w/2+900*s&&Math.abs(v)<h/2+900*s;
+  path.style.display=show?'':'none';
+  if(show)path.setAttribute('transform','translate('+(w/2+u)+' '+(h/2+v)+') scale('+s+')');
+ };
+}

@@ -1,3 +1,7 @@
+import {cantor} from './cantorLobby.js';
+export {cantorFront} from './cantorLobby.js';
+import {box as contact} from '../climb/solids.js';
+import {t} from '../i18n.js';
 import {surface} from './campusMasonry.js';
 // Stanford Main Quad, matched against the streamed building outlines.
 // Facade proportions and materials from Stanford's architectural history:
@@ -9,7 +13,64 @@ import {surface} from './campusMasonry.js';
 const stone='#e4b881',cream='#f5d9ab',clay='#ba563c',shade='#71493a';
 const glass='#28384d',gold='#edb84e',walkHeight=8.1;
 
+// OpenFreeMap 14/2631/6352 footway 89637170, steps 3073827080;
+// 14/2632/6352 steps 5803370700. Run is mapped. Rises and tread
+// divisions are visual estimates. Use the same top for feet and stone.
+function outside(kit,origin,dx,dz){
+  const {p,band,yaw}=surface(...origin,dx,dz,kit);
+  const block=(a,y,d,w,h,depth,tint)=>{
+    band(a,y,d,w,h,depth,tint);
+    if(!kit.store||!kit.offset)return;
+    const [x,,z]=p(a,y,d),o=kit.offset;
+    kit.store.add(contact(o.x+x,o.z+z,w/2,depth/2,yaw,o.y+y-h/2,o.y+y+h/2,'smooth'));
+  };
+  return {p,band,block,yaw};
+}
+function stoop({block},base,width,run,landing,count,rise){
+  const step=(run-landing)/count;
+  for(let i=0;i<count;i++){
+    const h=rise*(i+1)/count,d=run-(i+.5)*step;
+    block(0,base+h/2-.18,d,width,h+.36,step,i%3===1?'#baaf9d':'#c6baa7');
+  }
+  block(0,base+rise/2-.18,landing/2,width,rise+.36,landing,'#d1c5b3');
+}
+
+// Follow the existing ground mesh. These are paved exterior approaches,
+// never routing links or surveyed slopes. Split the same outline at every
+// streamed 128 m cell so a seam cannot remove the far end of the path.
+function approachPaving(data,point,outline,id){
+  const ring=outline.map(([u,v])=>point(u,v));
+  const xs=ring.map(p=>p[0]),zs=ring.map(p=>p[1]);
+  const left=Math.min(...xs),right=Math.max(...xs),near=Math.min(...zs),far=Math.max(...zs);
+  const plaza={paths:[ring],surface:'paved',component:{id,glass:false,lightSource:false}};
+  for(let i=Math.floor(left/128);128*i<right;i++)for(let j=Math.floor(near/128);128*j<far;j++){
+    const key=i+','+j;
+    let part=data.cells.get(key);
+    // An otherwise empty neighbor can still contain the far end of the
+    // paving. Use the same bare tile-cell fields as the street decoder.
+    if(!part){
+      part={houses:[],roads:[],rails:[],trees:[],sites:[]};
+      data.cells.set(key,part);
+    }
+    if(!part.sites)continue;
+    part.sites.push({kind:'plaza',plaza,x0:Math.max(left,128*i),x1:Math.min(right,128*i+128),
+      z0:Math.max(near,128*j),z1:Math.min(far,128*j+128)});
+    // Remove only generated trunks within the new paving. Preserve mapped
+    // trees for review if survey and site plan disagree.
+    if(part.trees?.length)part.trees=part.trees.filter(([x,z,kind])=>{
+      if(kind==='mapped'||x<left||x>right||z<near||z>far)return true;
+      let inside=false;
+      for(let n=0,k=ring.length-1;n<ring.length;k=n++){
+        const [a,b]=ring[n],[c,d]=ring[k];
+        if((b>z)!==(d>z)&&x<a+(c-a)*(z-b)/(d-b))inside=!inside;
+      }
+      return !inside;
+    });
+  }
+}
+
 export function stanford(data,frame){
+  cantor(data,frame,approachPaving);
   const [cx,cz]=frame.position(37.426918,-122.170506);
   const [fx,fz]=frame.position(37.427163,-122.170360);
   const [qx,qz]=frame.position(37.427487,-122.170262);
@@ -38,6 +99,7 @@ export function stanford(data,frame){
   const main=shells.find(h=>h.size>20000&&h.rim.some(courtyard));
   const common={colour:stone,tile:clay,shape:'flat',unknown:false,anchor:{x:door.x,z:door.z},
     pitched:false,tiered:true,metadata:{'building:material':'sandstone'}};
+  let mapAt;
   if(main){
     Object.assign(main,common,{name:'Main Quad',height:walkHeight,levels:1,
       campusArt:{door,wall:quadWall}});
@@ -48,33 +110,46 @@ export function stanford(data,frame){
       if(cell.houses.includes(main))to=cell.houses;
     }
     if(from!==to){from.splice(from.indexOf(church),1);to.push(church)}
-    gallery(to,main.rim.find(courtyard),common,door);
+    const court=main.rim.find(courtyard);
+    gallery(to,court,common,door);
+    mapAt=sanctuary(court,to,common,door);
     gardens(data.cells,qx,qz);
   }
   Object.assign(church,common,{name:'Memorial Church',height:16.6,lift:main?walkHeight:0,
-    levels:2,campusArt:{door,edge,art:{id:'stanford-memorial-mosaic',x:door.x+door.dz*6,z:door.z-door.dx*6,radius:2.4},entryId:"stanford-memorial-north",approach:36,pitch:-.23,roof:nave,skyline:naveSky,wall:churchWall}});
+    levels:2,campusArt:{door,edge,mapAt,fixtures:true,drawElevation:churchElevation,art:{id:'stanford-memorial-mosaic',x:door.x+door.dz*6,z:door.z-door.dx*6,radius:2.4},entryId:"stanford-memorial-north",approach:36,pitch:-.23,roof:nave,skyline:naveSky,wall:churchWall}});
 }
 
-// The eight wood polygons on OpenFreeMap agree with Stanford's survey.
-// Centre offsets in metres. Individual canopy positions are estimates.
-// https://trees.stanford.edu/treewalks/innerquadtrees-2024-04-30.pdf
+// OpenFreeMap z14/2631/6352 island centres. Campus-relative planting
+// offsets and mature heights are estimates from the 17 Oct 2025 survey.
+// https://trees.stanford.edu/treewalks/innerquadtrees-2025-10-17.pdf
 function gardens(cells,qx,qz){
-  const islands=[[-62,-31],[-69,-2],[-19,-20],[-26,8],[18,21],[26,-9],[61,31],[69,3]];
-  const part=(x,z)=>cells.get(Math.floor(x/128)+','+Math.floor(z/128));
+  const fan='fanPalm',date='featherPalm',leaf='tree_round_a';
+  // North row 8,7,6,5 and south row 4,3,2,1. Keep the church axis clear.
+  const beds=[
+    [-62,-31,[[0,-4,fan,17],[2,5,date,12],[-5,1,leaf,6],[5,-1,leaf,5]]],
+    [-19,-20,[[-2,4,fan,16],[.5,0,fan,8],[4,-2,leaf,6],[-5,-2,'shrub',2]]],
+    [26,-9,[[2,-6,fan,18],[-3,-3,date,14],[3,1,date,13],[-2,5,fan,7],[6,-2,leaf,8]]],
+    [69,3,[[-5,3,fan,11],[2,0,fan,17],[-3,-1,fan,16],[-1,-5,date,6],[4,2,leaf,5]]],
+    [-69,-2,[[-2,-3,fan,18],[-4,2,fan,15],[5,1,date,13],[2,4,leaf,6]]],
+    [-26,8,[[-1,-6,fan,17],[-5,1,date,11],[5,-3,leaf,8],[0,4,'shrub',2]]],
+    [18,21,[[0,0,fan,18],[-4,-3,leaf,9],[-4,4,leaf,6],[4,2,leaf,7]]],
+    [61,31,[[4,.5,date,13],[-5,-2,date,7],[-1,-5,leaf,5],[5,2,'shrub',2]]]
+  ];
   for(const cell of cells.values()){
-    if(!cell.trees.length)continue;
-    cell.trees=cell.trees.filter(([x,z])=>Math.abs(x-qx)>85||Math.abs(z-qz)>55||
-      !islands.some(([u,v])=>(x-qx-u)**2+(z-qz-v)**2<11**2));
+    if(cell.trees.length)cell.trees=cell.trees.filter(([x,z])=>
+      Math.abs(x-qx)>85||Math.abs(z-qz)>55||
+      !beds.some(([u,v])=>(x-qx-u)**2+(z-qz-v)**2<9.5**2));
   }
-  islands.forEach(([u,v],i)=>{
-    // Mature feather palms and fans above lower evergreen planting.
-    const add=(a,b,type)=>{
-      const x=qx+u+a,z=qz+v+b;
-      part(x,z)?.trees.push([x,z,'garden',type]);
-    };
-    add(-2.6,1.2,i===2||i===7?'fanPalm':'featherPalm');
-    add(2.5,-2.8,i%3===0?'coastOak':'featherPalm');
-    add(3.8,2.9,'shrub');add(-3.1,-3.7,'shrub');
+  beds.forEach(([u,v,plants],i)=>{
+    function add(a,b,kind,height){
+      const x=qx+u+a*cos-b*sin,z=qz+v+a*sin+b*cos;
+      cells.get(Math.floor(x/128)+','+Math.floor(z/128))?.trees.push([x,z,'garden',{kind,height}]);
+    }
+    for(const plant of plants)add(...plant);
+    for(let j=0;j<9;j++){
+      const angle=i*1.4+j*2*Math.PI/9,r=6.6+.7*Math.cos(j*3+i);
+      add(r*Math.cos(angle),r*Math.sin(angle),'shrub',.65+.21*((j+i)%4));
+    }
   });
 }
 
@@ -179,6 +254,262 @@ function archway(b,kit){
   band(l/2,base+.43,.12,l,.18,.28,clay);
 }
 
+// Register the three north portals once for masonry, collision and floor plans.
+const portalRadius=1.82;
+const portalOffsets=length=>[-.286*length,0,.286*length];
+// Continuous north portals. Cut the *courtyard hole*, so the same ring
+// drives roof triangulation, wall solids, terrain queries and the approach.
+// Registration from OpenFreeMap 14/2631/6352 with the ORSL plan rotated
+// north-up. The gallery stairs and east facilities remain plan-only.
+function sanctuary(court,houses,common,door){
+  const {x,z,dx,dz}=door;
+  const at=(a,d)=>[x+a*dx-d*dz,z+a*dz+d*dx];
+  const local=([u,v])=>[(u-x)*dx+(v-z)*dz,(v-z)*dx-(u-x)*dz];
+  const edge=court.findIndex((p,i)=>{
+    const [a,b]=local(p),[u,v]=local(court[(i+1)%4]);
+    return a< -15&&u>15&&Math.abs(b)<2&&Math.abs(v)<2;
+  });
+  if(edge<0)return null;
+  const [a,b]=local(court[edge]),[u,v]=local(court[(edge+1)%4]);
+  const sill=q=>at(q,b+(v-b)*(q-a)/(u-a));
+  const offsets=portalOffsets(door.length),span=offsets[2]+portalRadius;
+  const half=[ [span,2],[10.8,2],[10.8,24],[8,24],[8,29],[19,29],[22,33],[22,41],[19,45],[8,45],[8,51],[5,55],[0,57] ];
+  const inner=[...half.slice(0,-1).map(([a,d])=>[-a,d]),...half.slice().reverse()];
+  // One connected vestibule cut. Separate solid piers avoid self-intersecting
+  // courtyard polygons where the three entrances join behind the facade.
+  court.splice(edge+1,0,sill(-span),...inner.map(([a,d])=>at(a,d)),sill(span));
+  for(let i=1;i<offsets.length;i++){
+    const lo=offsets[i-1]+portalRadius,hi=offsets[i]-portalRadius;
+    const [x,z]=at((lo+hi)/2,1);
+    houses.push({...common,x,z,height:walkHeight,levels:1,size:(hi-lo)*2,part:'post',
+      rim:[[at(lo,.04),at(hi,.04),at(hi,2),at(lo,2)]],campusArt:{wall(){}}});
+  }
+  const churchPlans=[{...churchFloor,doors:[...offsets.map(q=>[q,0,2*portalRadius,0]),...churchFloor.doors],
+    features:offsets.map((q,i)=>({id:'quad-'+i,kind:'exit',name:['Main Quad west','Main Quad','Main Quad east'][i],x:q,z:0,to:[],outdoors:true}))}];
+  const {furniture}=churchFloor;
+  for(const [a,d,w,h] of furniture){
+    const [x,z]=at(a,d),altar=d>50;
+    const rim=[[at(a-w/2,d-h/2),at(a+w/2,d-h/2),at(a+w/2,d+h/2),at(a-w/2,d+h/2)]];
+    houses.push({...common,x,z,rim,size:w*h,height:altar?1.05:.82,levels:1,part:'base',
+      colour:altar?cream:'#79432d',tile:altar?cream:'#a26840',campusArt:{wall(){}}});
+  }
+  return (px,pz,feet)=>{
+    if(feet< -1.4||feet>4.5)return;
+    const [a,d]=local([px,pz]);
+    if(d<0||d>57||Math.abs(a)>22)return;
+    const room=churchFloor.rooms.find(r=>a>=r.x&&a<=r.x+r.w&&d>=r.z&&d<=r.z+r.d);
+    if(!room||d<2&&!offsets.some(q=>Math.abs(a-q)<=portalRadius))return;
+    return {name:'Memorial Church',plans:churchPlans,id:'1',room:room.name,x:a,z:d,
+      planAngle:Math.atan2(dz,dx),outline:true};
+  };
+}
+
+const furniture=[];
+for(const side of [-1,1]){
+  for(let i=0;i<11;i++)furniture.push([side*4,8+i,5.6,.45]);
+  for(let i=0;i<12;i++)furniture.push([side*3.8,20+i*1.12,5,.45]);
+  for(let i=0;i<5;i++)furniture.push([side*(12+i*1.4),37,.48,5.8]);
+}
+furniture.push([0,53.8,4,1.3]);
+const churchFloor={building:'stanford-memorial-north',revision:2,id:'1',y:0,furniture,
+  rooms:[
+    [-10.8,0,21.6,6,'vest','Vestibule'],[-7,6,14,18,'nave','Nave'],
+    [-10.8,6,3.8,18,'aisle','Aisle'],[7,6,3.8,18,'aisle','Aisle'],
+    [-8,24,16,21,'cross','Crossing'],[-22,29,14,16,'west','West transept'],
+    [8,29,14,16,'east','East transept'],[-8,45,16,12,'chancel','Chancel']
+  ].map(([x,z,w,d,key,label])=>({x,z,w,d,name:t('stanford.'+key,label),kind:'hall'})),
+  doors:[[0,6,3,0],[0,24,3,0],[0,45,4,0],[-8,37,0,13],[8,37,0,13]]};
+
+// Stanford Music, Memorial Church interior. Pendant placement and output
+// are estimates. The fixture and its receivers share the district night mix.
+// https://music.stanford.edu/venues-facilities/venues/memorial-church
+const pendantDepths=[5,12,19,26,37,47];
+// Keep the light in nave coordinates and on the receiving surfaces only.
+// A single instanced batch responds to the six fixtures. No scene-wide
+// point lights, cast shadows, transparent decals or additional frame work.
+function naveSurfaces({T,parent,night},p,yaw,floor,rows){
+  const geometry=new T.BoxGeometry(),material=new T.MeshLambertMaterial();
+  const lamps=pendantDepths.map(z=>new T.Vector3(0,pendantCenter,z));
+  material.customProgramCacheKey=()=>'stanford-nave-receivers-'+lamps.length;
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.naveNight=night;
+    shader.uniforms.naveLamps={value:lamps};
+    shader.vertexShader=`
+      varying vec3 navePosition;
+      varying vec3 naveNormal;
+      varying float naveTimber;
+      attribute float timber;
+    `+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      navePosition=(instanceMatrix*vec4(position,1.0)).xyz;
+      naveNormal=normal;
+      naveTimber=timber;
+    `);
+    shader.fragmentShader=`
+      uniform float naveNight;
+      uniform vec3 naveLamps[${lamps.length}];
+      varying vec3 navePosition;
+      varying vec3 naveNormal;
+      varying float naveTimber;
+    `+shader.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      // Metre-scaled grain along the timber, independent of box length.
+      float grainAxis=navePosition.z+0.41*navePosition.y+0.008*sin(navePosition.x*3.4);
+      diffuseColor.rgb*=1.0+naveTimber*(0.042*sin(grainAxis*66.0)+0.026*sin(grainAxis*109.0));
+    `).replace('#include <lights_fragment_end>',`
+      #include <lights_fragment_end>
+      float castLight=0.0;
+      for(int i=0;i<${lamps.length};i++){
+        vec3 delta=naveLamps[i]-navePosition;
+        float dist2=max(dot(delta,delta),0.01);
+        float cosine=max(dot(naveNormal,delta)*inversesqrt(dist2),0.0);
+        float range=max(1.0-dist2/105.0,0.0);
+        castLight+=cosine*range*range/(dist2+3.0);
+      }
+      reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.0,0.73,0.38)
+        *castLight*mix(0.55,9.5,naveNight);
+    `);
+  };
+  const mesh=new T.InstancedMesh(geometry,material,rows.length);
+  mesh.name='Memorial Church · nave surfaces';
+  mesh.position.set(...p(0,floor,0));
+  mesh.rotation.y=yaw;
+  mesh.receiveShadow=true;
+  const pose=new T.Object3D(),color=new T.Color(),timber=new Float32Array(rows.length);
+  mesh.userData.components=rows.map(([id,x,y,z,w,h,d,tint],i)=>{
+    pose.position.set(x,y,z);pose.scale.set(w,h,d);pose.updateMatrix();
+    mesh.setMatrixAt(i,pose.matrix);mesh.setColorAt(i,color.set(tint));
+    timber[i]=Number(tint==='#6c3927'||tint==='#462a23');
+    return {id:'stanford-memorial-north/f1/surface/'+id,glass:false,lightSource:false};
+  });
+  geometry.setAttribute('timber',new T.InstancedBufferAttribute(timber,1));
+  mesh.addEventListener('dispose',()=>{geometry.dispose();material.dispose()});
+  parent.add(mesh);
+}
+
+const lowerBulb=5.96,upperBulb=6.21,pendantCenter=(lowerBulb+upperBulb)/2;
+function churchPendants(kit,block,p,yaw,floor){
+  const bronze='#bd894a';
+  // component, local x/y, width/height/depth, finish, emitter
+  const parts=[
+    ['rod',0,7.03,.055,1.5,.055,'#6c3927',false],
+    ['foot',0,5.76,.24,.18,.24,bronze,false],
+    ['lower',0,lowerBulb,.42,.27,.42,'#ffda8c',true],
+    ['upper',0,upperBulb,.55,.29,.55,'#fff1b3',true],
+    ['rim',0,6.4,.61,.11,.61,bronze,false],
+    ['cap',0,6.53,.36,.16,.36,bronze,false],
+    ['left',-.22,6.15,.045,.55,.48,bronze,false],
+    ['right',.22,6.15,.045,.55,.48,bronze,false]
+  ];
+  if(!kit){
+    for(const z of pendantDepths)for(const [,x,y,w,h,d,c] of parts)block(x,y,z,w,h,d,c);
+    return;
+  }
+  const {T,parent,night}=kit,count=pendantDepths.length*parts.length;
+  const geo=new T.BoxGeometry(),mask=new Float32Array(count);
+  const material=new T.MeshLambertMaterial();
+  material.customProgramCacheKey=()=>'stanford-memorial-pendant-1';
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.memorialNight=night;
+    shader.vertexShader='attribute float pendantFace; varying float isBulb;\n'+
+      shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n isBulb=pendantFace;');
+    shader.fragmentShader='uniform float memorialNight; varying float isBulb;\n'+
+      shader.fragmentShader.replace('#include <emissivemap_fragment>',
+        '#include <emissivemap_fragment>\n totalEmissiveRadiance+=isBulb*vec3(1.0,.73,.38)*(.14+1.12*memorialNight);');
+  };
+  const mesh=new T.InstancedMesh(geo,material,count),pose=new T.Object3D(),color=new T.Color();
+  const ids=[];
+  mesh.name='Memorial Church · pendants';
+  mesh.userData.components=ids;
+  for(const z of pendantDepths)for(const [part,x,y,w,h,d,tint,emit] of parts){
+    const i=ids.length;
+    ids.push({id:'stanford-memorial-north/f1/pendant-'+z+'/'+part,lightSource:emit,glass:emit?null:false});
+    mask[i]=Number(emit);
+    pose.position.set(...p(x,floor+y,-z));pose.rotation.y=yaw;pose.scale.set(w,h,d);
+    pose.updateMatrix();mesh.setMatrixAt(i,pose.matrix);mesh.setColorAt(i,color.set(tint));
+  }
+  geo.setAttribute('pendantFace',new T.InstancedBufferAttribute(mask,1));
+  mesh.receiveShadow=true;
+  mesh.addEventListener('dispose',()=>{geo.dispose();material.dispose()});
+  parent.add(mesh);
+}
+
+// Detail is baked only with the facade, never regenerated during movement.
+export function sanctuaryArt(floor,{band,p,yaw},quad,fixtureKit){
+  const walnut='#6c3927',bronze='#bd894a';
+  const block=(x,y,z,w,h,d,color)=>band(x,floor+y,-z,w,h,d,color);
+  // Retain the previous block fallback for non-rendering plan studies.
+  // Split the crossing panels around the nave to avoid coincident faces.
+  const surfaces=[];
+  const receive=(id,...args)=>fixtureKit?surfaces.push([id,...args]):block(...args);
+  receive('ceiling',0,7.99,27.7,21.6,.18,55.4,walnut);
+  for(const side of [-1,1])receive('wing-'+side,side*16.4,7.99,37,11.2,.18,16,walnut);
+  for(let z=3;z<=53;z+=2.5){
+    const width=z>29&&z<45?43:z<24?21:16;
+    receive('beam-'+z,0,7.8,z,width,.24,.19,bronze);
+  }
+  for(const x of [-6,-3,0,3,6])receive('rib-'+x,x,7.75,28,.14,.22,53,'#462a23');
+  for(const [index,[x,z,w,d]] of furniture.entries()){
+    if(z>50){receive('altar',x,1.13,z,w+.3,.16,d+.24,cream);continue}
+    receive('rail-'+index,x,.84,z,w+.04,.08,d+.04,bronze);
+    if(w>d)receive('seat-'+index,x,.46,z+.26,w,.13,.32,walnut);
+  }
+  if(fixtureKit)naveSurfaces(fixtureKit,p,yaw,floor,surfaces);
+  for(const side of [-1,1]){
+    for(const z of [8,13,18,23]){
+      block(side*10.54,3.7,z,.43,7.5,.72,stone);
+      block(side*10.4,6.35,z,.65,.54,1.12,cream);
+      block(side*10.48,.45,z,.58,.9,1.04,bronze);
+    }
+    for(const z of [10.5,15.5,20.5]){
+      block(side*10.72,4.1,z,.11,4.6,2.7,walnut);
+      for(let i=-1;i<=1;i++)for(let j=0;j<6;j++)
+        block(side*10.61,2.42+j*.63,z+i*.75,.08,.54,.66,
+          ['#497494','#e8b462','#923e38','#57897e'][(i+1+j)%4]);
+    }
+  }
+  // Recessed gallery arches, carved bands and lanterns. Keep springers
+  // at the outside walls, leaving the center aisle and transepts open.
+  const arch=(x,z,y,r,rise,width,yaw)=>{
+    const at=(a,k,d)=>p(x+Math.cos(yaw)*Math.cos(a)*(r+k)-Math.sin(yaw)*d,
+      floor+y+Math.sin(a)*(rise+k),-z-Math.sin(yaw)*Math.cos(a)*(r+k)-Math.cos(yaw)*d);
+    for(let j=0;j<20;j++){
+      const a=j*Math.PI/20,b=(j+1)*Math.PI/20;
+      for(const [lo,hi,color] of [[0,.1,bronze],[.1,width-.1,j%3?cream:'#d9b383'],[width-.1,width,bronze]]){
+        for(const d of [-.17,.17])quad(at(a,lo,d),at(a,hi,d),at(b,hi,d),at(b,lo,d),color);
+      }
+      quad(at(a,0,-.17),at(a,0,.17),at(b,0,.17),at(b,0,-.17),'#a27854');
+      quad(at(a,width,-.17),at(a,width,.17),at(b,width,.17),at(b,width,-.17),cream);
+    }
+  };
+  for(const side of [-1,1]){
+    for(const z of [10.5,15.5,20.5])arch(side*10.19,z,4.42,2.06,2.04,.41,Math.PI/2);
+    for(const z of [29.5,44.5]){
+      block(side*7.94,2.27,z,.72,4.54,.78,stone);
+      for(const y of [.58,3.98,4.32])block(side*7.94,y,z,1.06,.23,1.09,cream);
+    }
+    arch(side*7.91,37,4.4,7.13,2.55,.64,Math.PI/2);
+  }
+  for(const z of [29.5,44.5])arch(0,z,4.4,7.56,2.6,.62,0);
+  // Radial soffit over the crossing, with a ring of amber lights.
+  for(let j=0;j<32;j++){
+    const a=j*Math.PI/16,b=(j+1)*Math.PI/16;
+    const ring=(t,r,h)=>p(r*Math.cos(t),floor+h,-37-r*Math.sin(t));
+    for(const [r,R,h,H,tint] of [[.8,4.9,7.65,7.23,j%2?'#f1dcae':'#dfc898'],[4.9,5.3,7.23,7.12,bronze],[5.3,6.65,7.12,6.88,'#924d38'],[6.65,7,6.88,6.84,cream]])
+      quad(ring(a,r,h),ring(b,r,h),ring(b,R,H),ring(a,R,H),tint);
+    if(j%2===0)block(Math.cos(a)*6,6.91,37+Math.sin(a)*6,.26,.21,.26,'#ffe9a9');
+  }
+  churchPendants(fixtureKit,block,p,yaw,floor);
+  // Alternate amber and jewel-toned lancets following the curved apse.
+  for(let i=-2;i<=2;i++){
+    const a=2.53*i,d=56.6-Math.abs(a)*.48;
+    block(a,4,d,1.81,5.85,.27,cream);
+    for(let j=0;j<7;j++)block(a,1.76+.7*j,d-.19,1.47,.61,.12,
+      ['#c77942','#486886','#f4d985','#8c4136'][(j+i+2)%4]);
+    block(a,3.8,d-.28,.08,4.9,.07,bronze);
+  }
+}
+
 function quadWall(b,{x,z,u,v,l,courtyard,base,wall,box,tri,quad}){
   if(l<12||courtyard&&l<52)return;
   const {p,band}=surface(x,z,(u-x)/l,(v-z)/l,{box,tri,quad});
@@ -199,7 +530,75 @@ function quadWall(b,{x,z,u,v,l,courtyard,base,wall,box,tri,quad}){
   if(!courtyard)quad(p(0,wall-.78,.9),p(l,wall-.78,.9),p(l,wall,0),p(0,wall,0),clay);
 }
 
-export function churchWall(b,{x,z,u,v,l,i,wall,base,box,tri,quad}){
+// North front, above the public entrance. The courtyard wall stops at
+// 8.1 m. Replace the upper wall on this edge only, keeping its solid
+// collision face for closed glazing. Reference: Stanford/Siegel IMG_2614.
+export function churchElevation(b,kit){
+  const {i,x,z,u,v,l,base,top,T,parent,night,box,tri,quad}=kit;
+  if(i!==b.campusArt.edge||!box||!b.lift||top-base<7.8||l<22.4)return false;
+  const {p,band}=surface(x,z,(u-x)/l,(v-z)/l,kit);
+  const c=l/2,floor=base-b.lift,front=.14,back=-.42;
+  const positions=[],colors=[],components=[],color=new T.Color();
+  const glassPoint=(pt,tint)=>{
+    positions.push(...pt);color.set(tint);colors.push(color.r,color.g,color.b);
+  };
+  const masonry=(a,y,r,h)=>{
+    if(r>a&&h>y)band((a+r)/2,(y+h)/2,(front+back)/2,r-a,h-y,front-back,'#cd934b');
+  };
+  const centers=[-10.18,-8.04,-5.9,0,5.9,8.04,10.18];
+  let left=0;
+  for(const [index,offset] of centers.entries()){
+    const large=offset===0,a=c+offset,r=large?3.12:.68;
+    const bottom=floor+(large?8.9:9.22),spring=floor+(large?12.18:12.02);
+    masonry(left,base,a-r,top);
+    masonry(a-r,base,a+r,bottom);
+    left=a+r;
+    const start=positions.length/3,n=large?28:12;
+    const arc=(j,d,w=0)=>p(a+(r+w)*Math.cos(Math.PI*j/n),spring+(r+w)*Math.sin(Math.PI*j/n),d);
+    const crown=([x,,z])=>[x,top,z];
+    // Use the same arc samples on the front, reveal, rear and glass.
+    for(let j=0;j<n;j++){
+      const A=arc(j,front),B=arc(j+1,front),C=arc(j+1,back),D=arc(j,back);
+      quad(A,B,crown(B),crown(A),'#cd934b');
+      quad(C,D,crown(D),crown(C),stone);
+      quad(A,D,C,B,shade);
+      const w=large?.46:.19;
+      quad(arc(j,.18),arc(j+1,.18),arc(j+1,.18,w),arc(j,.18,w),j%3?stone:cream);
+      const tint=['#688bb1','#446d94','#687f8b','#ad8659'][j%4];
+      for(const pt of [p(a,spring,-.13),arc(j,-.13),arc(j+1,-.13)])glassPoint(pt,tint);
+    }
+    const cols=large?7:2,rows=large?5:3;
+    for(let k=0;k<cols;k++){
+      const x0=a-r+2*r*k/cols,x1=a-r+2*r*(k+1)/cols;
+      for(let j=0;j<rows;j++){
+        const y0=bottom+(spring-bottom)*j/rows,y1=bottom+(spring-bottom)*(j+1)/rows;
+        const A=p(x0,y0,-.13),B=p(x1,y0,-.13),C=p(x1,y1,-.13),D=p(x0,y1,-.13);
+        for(const pt of [A,B,C,A,C,D])glassPoint(pt,(k+j)%2?'#6387a1':'#425e83');
+      }
+      if(k)band(x0,(bottom+spring)/2,-.13,.058,spring-bottom,.09,'#493f3b');
+    }
+    for(let j=1;j<=rows;j++)band(a,bottom+(spring-bottom)*j/rows,-.13,2*r,.052,.09,'#493f3b');
+    for(const s of [-1,1])band(a+s*(r+.09),(bottom+spring)/2,.2,.18,spring-bottom,.2,cream);
+    band(a,bottom-.08,.2,2*r+.42,.16,.3,cream);
+    components.push({id:'stanford-memorial-north/upper/pane-'+index,glass:true,lightSource:false,
+      start,count:positions.length/3-start});
+  }
+  masonry(left,base,l,top);
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+  geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  const material=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,transparent:true,
+    opacity:.73,depthWrite:false});
+  material.forceSinglePass=true;
+  geometry.addEventListener('dispose',()=>material.dispose());
+  const mesh=new T.Mesh(geometry,material);
+  mesh.name='Memorial Church · north stained glass';mesh.userData.components=components;
+  parent.add(mesh);
+  churchWall(b,{i,x,z,u,v,l,base,wall:top,box,tri,quad,fixtureKit:{T,parent,night},pierced:true});
+  return true;
+}
+
+export function churchWall(b,{x,z,u,v,l,i,wall,base,box,tri,quad,fixtureKit,pierced=false}){
   if(l<2.9)return;
   const {p,band,arch}=surface(x,z,(u-x)/l,(v-z)/l,{box,tri,quad});
   if(i!==b.campusArt.edge){
@@ -209,13 +608,47 @@ export function churchWall(b,{x,z,u,v,l,i,wall,base,box,tri,quad}){
     return;
   }
   const floor=base-b.lift,c=l*.5;
-  b.doors.push({x:(x+u)/2,z:(z+v)/2,primary:true,normal:Math.atan2(v-z,x-u),length:l});
   // Three portals, three clerestory lights on each side, and the arched
   // central stained glass. The shared edge can differ by a tile pixel.
-  band(c,floor+4.1,.26,l,8.7,.58,stone);
-  for(const j of [-1,0,1]){
-    const a=c+j*l*.286;
-    arch(a,floor-.48,floor+3.55,2.49,.77,.62,'#3e2c31',true);
+  const open=!!b.campusArt.mapAt;
+  if(open){
+    const spring=floor+3.55,normal=Math.atan2(v-z,x-u);
+    let left=0;
+    for(const offset of portalOffsets(l)){
+      const mid=c+offset,right=mid-portalRadius;
+      const [px,,pz]=p(mid,0,0);
+      b.doors.push({x:px,z:pz,primary:offset===0,normal,length:2*portalRadius});
+      band((left+right)/2,floor+4.1,.26,right-left,8.7,.58,stone);
+      left=mid+portalRadius;
+      const arc=(i,r,d)=>p(mid+r*Math.cos(i*Math.PI/24),spring+r*Math.sin(i*Math.PI/24),d);
+      for(let i=0;i<24;i++){
+        const a=arc(i,portalRadius,.62),b=arc(i+1,portalRadius,.62);
+        const u=arc(i,portalRadius,-.04),v=arc(i+1,portalRadius,-.04);
+        const high=([x,,z])=>[x,floor+8.41,z];
+        quad(a,b,v,u,shade);
+        quad(a,b,high(b),high(a),stone);
+        quad(v,u,high(u),high(v),stone);
+        for(const [r,R,tint] of [[portalRadius,1.94,cream],[1.94,2.29,i%2?stone:'#cfa06f'],[2.29,2.49,cream]])
+          quad(arc(i,r,.68),arc(i+1,r,.68),arc(i+1,R,.68),arc(i,R,.68),tint);
+      }
+    }
+    band((left+l)/2,floor+4.1,.26,l-left,8.7,.58,stone);
+    sanctuaryArt(floor,surface((x+u)/2,(z+v)/2,(u-x)/l,(v-z)/l,{box,tri,quad}),quad,fixtureKit);
+  }else{
+    b.doors.push({x:(x+u)/2,z:(z+v)/2,primary:true,normal:Math.atan2(v-z,x-u),length:l});
+    band(c,floor+4.1,.26,l,8.7,.58,stone);
+  }
+  for(const offset of portalOffsets(l)){
+    const a=c+offset;
+    if(!open)arch(a,floor-.48,floor+3.55,2.49,.77,.62,'#3e2c31',true);
+    if(open){
+      for(const side of [-1,1]){
+        band(a+side*2.14,floor+1.55,.61,.66,4,.17,'#53372c');
+        band(a+side*1.79,floor+1.63,-.56,.12,3.74,2.36,'#724136');
+        band(a+side*1.68,floor+1.38,.43,.12,.38,.12,gold);
+      }
+      continue;
+    }
     for(const k of [-1,1]){
       band(a+k*.89,floor+1.7,.67,1.7,3.57,.052,'#724136');
       for(let h=0;h<3;h++)band(a+k*.89,floor+.66+h*1.01,.71,1.31,.78,.045,'#522e2b');
@@ -224,29 +657,59 @@ export function churchWall(b,{x,z,u,v,l,i,wall,base,box,tri,quad}){
   }
   for(const h of [7.18,7.62,8.31])band(c,floor+h,.53,l+.5,.2,.66,h===7.62?shade:cream);
   for(let j=0;j<33;j++)band((j+.5)*l/33,floor+7.94,.63,.42,.32,.42,j%2?gold:stone);
-  band(c,floor+12.54,.09,l-.7,8.02,.13,'#cd934b');
-  for(const s of [-1,1])for(let j=0;j<3;j++){
-    const a=c+s*(5.9+2.14*j);
-    arch(a,floor+9.22,floor+12.02,.68,.23,.27,glass);
-    band(a,floor+10.68,.34,.075,3.25,.075,cream);
-    band(a,floor+10.22,.34,1.25,.08,.075,cream);
+  if(!pierced){
+    band(c,floor+12.54,.09,l-.7,8.02,.13,'#cd934b');
+    for(const s of [-1,1])for(let j=0;j<3;j++){
+      const a=c+s*(5.9+2.14*j);
+      arch(a,floor+9.22,floor+12.02,.68,.23,.27,glass);
+      band(a,floor+10.68,.34,.075,3.25,.075,cream);
+      band(a,floor+10.22,.34,1.25,.08,.075,cream);
+    }
+    arch(c,floor+8.9,floor+12.18,3.12,.6,.24,'#263553',true);
+    for(let j=-3;j<=3;j++){
+      const a=c+j*.8,h=3.04+Math.sqrt(9.4-(j*.8)**2);
+      band(a,floor+9.08+h*.5,.31,.68,h,.06,j%2?'#557b99':'#446387');
+      for(let k=1;k<=4;k++)band(a,floor+9.04+k*h/5,.36,.66,.06,.06,gold);
+    }
   }
-  arch(c,floor+8.9,floor+12.18,3.12,.6,.24,'#263553',true);
-  for(let j=-3;j<=3;j++){
-    const a=c+j*.8,h=3.04+Math.sqrt(9.4-(j*.8)**2);
-    band(a,floor+9.08+h*.5,.31,.68,h,.06,j%2?'#557b99':'#446387');
-    for(let k=1;k<=4;k++)band(a,floor+9.04+k*h/5,.36,.66,.06,.06,gold);
-  }
-  // Recessed fanlights above the copper pulls and concentric archivolts.
-  for(const j of [-1,0,1]){
-    const a=c+j*l*.286;
+  // Carved archivolts. Closed recesses only on non-enterable shells.
+  for(const offset of portalOffsets(l)){
+    const a=c+offset;
     for(let i=0;i<13;i++){
       const t=(i+.5)*Math.PI/13;
       const at=(r,w)=>p(a+Math.cos(t+w)*r,floor+3.55+Math.sin(t+w)*r,.79);
-      tri(at(.25,0),at(2.21,-.102),at(2.21,.102),i%2?'#688495':'#435d70');
       quad(at(2.71,-.074),at(2.98,-.074),at(2.98,.074),at(2.71,.074),i%2?'#975a3f':'#b47544');
     }
-    band(a,floor+3.57,.81,4.81,.17,.23,cream);
+    if(!open)band(a,floor+3.57,.81,4.81,.17,.23,cream);
+  }
+  // Three recessed portals, fluted jambs and carved vine bands.
+  // https://web.stanford.edu/~siegelr/stanford/memchu.html
+  for(const offset of portalOffsets(l)){
+    const mid=c+offset;
+    for(const side of [-1,1]){
+      const shaft=mid+side*2.88;
+      for(let k=-2;k<=2;k++)band(shaft+k*.12,floor+1.7,.96,.066,2.67,.092,k%2?cream:'#c59968');
+      for(const [h,w] of [[.18,.94],[.38,.8],[3.09,.79],[3.26,.97],[3.46,1.05]])
+        band(shaft,floor+h,.96,w,.13,.29,h===3.26?'#a9774c':cream);
+    }
+    const at=(r,t,d)=>p(mid+r*Math.cos(t),floor+3.55+r*Math.sin(t),d);
+    const step=Math.PI/32;
+    for(let k=0;k<32;k++){
+      const t=k*step,m=t+step*.5;
+      for(const [r,w,tint] of [[2.48,.095,cream],[2.65,.36,'#af8056'],[3.08,.11,cream]]){
+        quad(at(r,t,.96),at(r+w,t,.96),at(r+w,t+step,.96),at(r,t+step,.96),tint);
+      }
+      quad(at(2.68,m,.98),at(2.83,t,.98),at(3,m,.98),at(2.83,t+step,.98),k%2?stone:cream);
+      tri(at(2.76,m,1),at(2.88,m-.023,1),at(2.88,m+.023,1),shade);
+    }
+  }
+  // Gold frieze with interlocking leaf pairs below the sill.
+  const count=Math.round(l/.52);
+  for(let k=0;k<count;k++){
+    const x=(k+.5)*l/count,y=floor+6.89;
+    const f=(a,b)=>p(x+a,y+b,.63);
+    quad(f(-.26,-.16),f(.26,-.16),f(.26,.16),f(-.26,.16),'#d3a454');
+    for(const s of [-1,1])tri(f(0,-.1),f(.23*s,.11),f(.06*s,.085),'#45605c');
   }
   // Geometric rosettes on the ochre panels flanking the central light.
   for(const s of [-1,1])for(let j=0;j<3;j++){
@@ -260,8 +723,8 @@ export function churchWall(b,{x,z,u,v,l,i,wall,base,box,tri,quad}){
   }
   // Abstract tesserae in robes and aureoles, intentionally no copied art.
   const tones=['#57777a','#852f36','#42689a','#7d6957','#f0d3a0'];
-  for(const s of [-1,1])for(let j=0;j<10;j++){
-    const a=c+s*(1.4+j*.99),y=wall+2.97-j*.45+(j%2)*.17;
+  for(const s of [-1,1])for(let j=0;j<8;j++){
+    const a=c+s*(1.4+j*.99),y=wall+2.97-j*.38+(j%2)*.17;
     const t=tones[(j+(s>0?2:0))%tones.length];
     band(a,y,.225,.48,.43,.06,gold);
     band(a,y-.06,.27,.255,.28,.04,'#a76a4d');
@@ -295,7 +758,7 @@ function naveSky(b,top,triangle){
   triangle(farRight,back,farLeft,stone);
 }
 
-function nave(b,top,{box,quad,tri}){
+export function nave(b,top,{box,quad,tri}){
   const {x,z,dx,dz,length}=b.campusArt.door;
   const {p,band,yaw}=surface(x,z,dx,dz,{box,quad,tri});
   const w=length*.5,d=naveDepth/2,rise=naveRise;
@@ -355,20 +818,99 @@ export function hoover(data,frame){
     });
   }
   if(!cell)return;
+  // ADA 03-100, July 2019. Traitel courtyard to intercom, with the
+  // rear turns to the parking-side footway. 03-100 ADA path nodes
+  // registered to the four base corners, cross-checked with footway
+  // 198525800. Preserve terrain heights. Do not infer an ADA gradient or
+  // follow the separate service steps beside the south wall.
+  // Tower at() is positive north, unlike the plan's south ordinate.
+  // 307756590 and 2328056882 agree on the tapered west edge. Extend
+  // it to the two existing deck seams, leaving the shaft datum fixed.
+  const west=south=>-19.5+.4*(south+17.9)/36.7;
+  approachPaving(data,(u,v)=>at(u,-v),[
+    [-28.5,-10.55],[west(-10.55),-10.55],[west(-8.55),-8.55],[-26.5,-8.55],
+    [-26.5,19.4],[26.3,19.4],[26.3,26.4],[16.6,26.4],
+    [16.6,33.3],[14.6,33.3],[14.6,24.4],[24.3,24.4],[24.3,21.4],
+    [-22.35,21.4],[-22.35,42.1],[-7.6,42.1],[-7.6,44.1],
+    [-24.35,44.1],[-24.35,21.4],[-28.5,21.4]
+  ],'stanford-hoover-north/west/court-walk');
+  // Stanford access sheet 03-100. Branch before the north flight,
+  // double back around the courtyard steps and meet the west walk
+  // at u=-28.5. Width is schematic. No grade or door transfer implied.
+  approachPaving(data,(u,v)=>at(u,-v),[
+    [-0.82,-32.4],[-1.58,-31.82],[-7.97,-31.72],[-9.6,-30.54],
+    [-9.8,-27.16],[-10.34,-26.62],[-25.58,-26.62],[-27.61,-24.21],
+    [-27.72,-18.92],[-29.22,-16.27],[-31.76,-14.56],[-38.16,-14.31],
+    [-39.62,-13.08],[-39.62,-10.08],[-30.97,-10.08],[-29.77,-8.73],
+    [-28.5,-8.73],[-28.5,-10.37],[-29.03,-10.37],[-30.23,-11.72],
+    [-37.98,-11.72],[-37.98,-12.32],[-37.54,-12.69],[-31.24,-12.94],
+    [-27.98,-15.13],[-26.08,-18.48],[-25.99,-23.59],[-24.82,-24.98],
+    [-9.66,-24.98],[-8.2,-26.44],[-8.0,-29.66],[-7.43,-30.08],
+    [-1.02,-30.18],[0.82,-31.6],[0.82,-35.9],[-0.82,-35.9]
+  ],'stanford-hoover-north/west/north-approach');
   const anchor={x,z};
-  function tier(w,d,north,lift,height,art,name){
+  function tier(w,d,north,lift,height,art,name,edge){
     const rim=[at(-w,north+d),at(w,north+d),at(w,north-d),at(-w,north-d)];
+    if(edge){
+      rim[0]=at(edge(-d),d);
+      rim[3]=at(edge(d),-d);
+    }
     const [u,v]=at(0,north);
-    cell.houses.push({x:u,z:v,anchor,rim:[rim],size:4*w*d,height,lift,
+    cell.houses.push({x:u,z:v,anchor,rim:[rim],size:edge?(2*w-edge(-d)-edge(d))*d:4*w*d,height,lift,
       tiered:true,shape:'flat',unknown:false,colour:ivory,tile:'#c8b8a5',
       metadata:{'building:material':'concrete'},campusArt:{wall:hooverWall,...art},name});
   }
-  tier(18.55,18.55,0,0,11);
+  tier(18.55,18.55,0,0,11,{components:['west-door','intercom'].map(part=>({
+    id:'stanford-hoover-north/west/'+part,glass:part==='west-door'?null:false,lightSource:false
+  }))},undefined,west);
   tier(12.45,12.45,0,11,15);
-  tier(4.95,2.28,20.83,0,19,{entryId:'stanford-hoover-north',approach:44,pitch:-.55},'Hoover Tower');
+  tier(4.95,2.28,20.83,0,19,{entryId:'stanford-hoover-north',drawElevation:towerPortal,
+    components:['arch','threshold','doors','hardware','upper-infill','steps','landing'].map((part,i)=>({
+      id:'stanford-hoover-north/front/'+part,glass:i===2||i===4?null:false,lightSource:false
+    })),approach:19,pitch:-.55},'Hoover Tower');
   tier(6.6,4.62,13.93,11,19);
   tier(4.22,4,14.15,19,22);
-  tier(9.32,9.32,0,15,65,{roof:hooverCrown,skyline:hooverSky});
+  tier(9.32,9.32,0,15,65,{roof:hooverCrown,skyline:hooverSky,
+    components:Array.from({length:8},(_,i)=>['grille','surround','lantern-slot'].map(part=>({
+      id:'stanford-hoover-north/crown/'+i+'/'+part,glass:false,lightSource:false
+    }))).flat()});
+}
+
+// Stanford 03-100, north elevation across the fountain. The archival
+// photo resolves the nested opening but not the interior. Retain the
+// closed contact edge until the lobby and steps can be registered.
+function towerPortal(b,{i,x,z,u,v,l,base,top,box,quad,tri}){
+  if(i!==0||l<9||top-base<11||!box)return false;
+  const c=l/2,spring=base+7.05;
+  const sill=base+1.65;
+  const {p,band}=surface(x,z,(u-x)/l,(v-z)/l,{box,quad,tri});
+  b.doors.push({x:(x+u)/2,z:(z+v)/2,primary:true,normal:Math.atan2(v-z,x-u),length:l});
+  const layers=[[3.65,0],[3.65,-.24],[3.19,-.24],[3.19,-.53],[2.83,-.53],[2.83,-1.07]];
+  const point=(j,[r,d])=>p(c+r*Math.cos(j*Math.PI/20),spring+r*Math.sin(j*Math.PI/20),d);
+  for(const s of [-1,1])band(c+s*(c+3.65)/2,(base+top)/2,-.1,c-3.65,top-base,.2,ivory);
+  const high=([a,,d])=>[a,top,d];
+  for(let j=0;j<20;j++){
+    const a=point(j,layers[0]),e=point(j+1,layers[0]);
+    quad(a,e,high(e),high(a),ivory);
+    tri(p(c,spring,-1.07),point(j+1,layers[5]),point(j,layers[5]),'#433932');
+  }
+  for(let k=1;k<layers.length;k++){
+    const outer=layers[k-1],inner=layers[k],tint=k%2?reveal:stoneLight;
+    for(let j=0;j<20;j++)
+      quad(point(j,outer),point(j+1,outer),point(j+1,inner),point(j,inner),tint);
+    for(const j of [0,20]){
+      const a=point(j,outer),e=point(j,inner);
+      quad(a,e,[e[0],base,e[2]],[a[0],base,a[2]],tint);
+    }
+  }
+  band(c,base+3.525,-1.12,5.66,7.05,.1,'#433932');
+  band(c,base+.825,-.54,5.66,1.65,1.08,reveal);
+  for(const s of [-1,1]){
+    band(c+s*1.03,sill+1.92,-1,1.96,3.84,.1,'#604439');
+    band(c+s*.22,sill+1.6,-.91,.09,.72,.1,gold);
+  }
+  band(c,top-.17,.04,l+.26,.3,.34,stoneLight);
+  return true;
 }
 
 // Recessed windows stay in the wall batch when small trim is culled.
@@ -377,6 +919,13 @@ function hooverWall(b,kit){
   const {p,band,arch}=surface(x,z,(u-x)/l,(v-z)/l,kit);
   const face=(a,y,w,h,d,t)=>quad(p(a-w/2,y,d),p(a-w/2,y+h,d),p(a+w/2,y+h,d),p(a+w/2,y,d),t);
   band(c,wall-.17,.04,l+.26,.3,.34,stoneLight);
+  // The ordinary side callback supplies the shared collision store.
+  // Build the north flight once from the same endpoints as towerPortal.
+  if(b.campusArt.entryId&&i===1){
+    const [[a,bz],[e,f]]=b.rim[0],len=Math.hypot(e-a,f-bz);
+    const s=outside(kit,[(a+e)/2,(bz+f)/2],(e-a)/len,(f-bz)/len);
+    stoop(s,base,8.2,6.2,1.4,11,1.65);
+  }
   if(b.height===65){
     // Three tall blind arches per side. The wide middle pier steps up at the deck.
     band(c,wall+.75,0,7.5,1.56,.5,ivory);
@@ -420,8 +969,19 @@ function hooverWall(b,kit){
     return;
   }
   if(b.height!==11)return;
+  // 03-100 ADA sheet: west jamb about 9 m south of the NW corner.
+  // Staff access only. No public door record or invented ramp grade.
+  if(i===3){
+    const a=l*(1-9/37.1);
+    band(a,base+1.24,.08,1.92,2.48,.16,'#51483d');
+    for(const side of [-1,1])band(a+side*1.02,base+1.28,.14,.12,2.56,.26,stoneLight);
+    band(a,base+2.64,.13,2.22,.16,.34,stoneLight);
+    band(a+.68,base+1.04,.22,.055,.44,.08,'#b29873');
+    band(a-1.3,base+1.22,.14,.19,.32,.1,'#3f4446');
+    band(a-1.3,base+1.16,.2,.055,.055,.035,'#c6b8a1');
+  }
   for(let j=-4;j<=4;j++){
-    if(!i&&Math.abs(j)<2)continue;
+    if((!i&&Math.abs(j)<2)||(i===3&&Math.abs(j*3.87-(l/2-9*l/37.1))<2.4))continue;
     const a=c+j*3.87;
     face(a,base+1.45,1.69,6.57,.06,dark);
     band(a,base+4.67,.13,.088,6.48,.13,reveal);
@@ -439,17 +999,28 @@ function hooverCrown(b,cap,kit){
     const [u,,v]=point(t-step/2,8.36,0);
     const {p,band}=surface(u,v,-Math.sin(t),Math.cos(t),kit);
     const c=8.36*Math.sin(step/2),r=1.55;
-    const face=(a,y,w,h,d,color)=>quad(p(a-w/2,cap+y,d),p(a-w/2,cap+y+h,d),p(a+w/2,cap+y+h,d),p(a+w/2,cap+y,d),color);
-    face(c,0,2*c,10,0,ivory);
-    face(c,1.02,2*r,4.87,.08,'#262939');
-    for(let k=0;k<10;k++){
-      const at=m=>p(c+r*Math.cos(m*Math.PI/10),cap+5.89+r*Math.sin(m*Math.PI/10),.08);
-      tri(p(c,cap+5.89,.08),at(k+1),at(k),'#262939');
+    // ARG/CS restoration view. Recess the open grille between the fluted
+    // piers. The deck and carillon remain exterior geometry only.
+    const spring=5.89,low=1.02,depth=.36;
+    for(const side of [-1,1])band(c+side*(c+r)/2,cap+5,-depth/2,c-r,10,depth,ivory);
+    band(c,cap+low/2,-depth/2,2*r,low,depth,ivory);
+    const arc=(k,d)=>p(c+r*Math.cos(k*Math.PI/16),cap+spring+r*Math.sin(k*Math.PI/16),d);
+    for(let k=0;k<16;k++){
+      const a=arc(k,0),b=arc(k+1,0),e=arc(k,-depth),f=arc(k+1,-depth);
+      const high=([x,,z])=>[x,cap+10,z];
+      quad(a,b,high(b),high(a),ivory);
+      quad(f,e,high(e),high(f),reveal);
+      quad(a,e,f,b,'#ad9984');
     }
+    const steel='#403e41';
+    for(let k=-6;k<=6;k++){
+      const off=r*k/7,h=spring-low+Math.sqrt(r*r-off*off);
+      band(c+off,cap+low+h/2,-.22,.042,h,.05,steel);
+    }
+    for(const h of [2.15,3.42,4.69,5.89])band(c,cap+h,-.185,2*r,.055,.05,steel);
     band(c,cap+.86,.11,3.45,.32,.48,stoneLight);
     band(c,cap+8.32,.22,.55,.57,.42,reveal);
     band(c,cap+9.87,-.06,2*c+.09,.26,.36,stoneLight);
-    for(const s of [-1,0,1])band(c+s*.79,cap+4.06,.12,.05,5.82,.07,'#655e58');
     const angle=t-step/2;
     box(...point(angle,8.19,4.67),1.12,8.41,1.94,-angle,stoneLight);
     // Cut the flutes across the outer face of the corner, not the arch plane.
@@ -481,8 +1052,14 @@ function hooverCrown(b,cap,kit){
     const [r,h]=layers[i-1],[s,y,t]=layers[i];
     for(let j=0;j<32;j++){
       const a=j*step/4,c=a+step/4;
-      const paint=y===20.19&&j%4===0?dark:t;
+      const paint=t;
       const q=point(a,r,h),u=point(a,s,y),v=point(c,s,y),w=point(c,r,h);
+      if(y===20.19&&j%4===0){
+        // The eight lantern slots are voids, with returns on all four sides.
+        const inset=([a,b,c])=>[x+.85*(a-x),b,z+.85*(c-z)];
+        for(const [m,n] of [[q,u],[u,v],[v,w],[w,q]])quad(m,n,inset(n),inset(m),reveal);
+        continue;
+      }
       tri(q,u,v,paint,y<16.74);tri(q,v,w,paint,y<16.74);
       if(i===layers.length-1)tri(u,[x,cap+y,z],v,ivory);
     }

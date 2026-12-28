@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { G, on, emit, setMode, heightAt } from '../core.js';
 import { buildSlime } from './model.js';
 import { t as label } from '../i18n.js';
-import { CHOICES, PRESETS, SIZE, NAME_MAX, DEFAULT_LOOK, cleanLook, cleanName, sameLook, randomLook, hexToHsl, hslToHex } from './look.js';
+import { CHOICES, PRESETS, SIZE, NAME_MAX, DEFAULT_LOOK, cleanLook, cleanName, sameLook, slimeName, randomLook, hexToHsl, hslToHex } from './look.js';
 
 const PAGES = [['body', label('slime.tabBody', 'Body')], ['face', label('slime.face', 'Face')], ['wear', label('slime.wear', 'Wear')]];
 let S = null, root = null, ui = {}, cur = null, before = null, page = 'body', target = 'body', prevMode = 'play', onDone = null, relock = false;
@@ -26,7 +26,10 @@ export function init() {
   const head = el('header'), name = el('input'); name.type = 'text'; name.maxLength = NAME_MAX; name.spellcheck = false; name.autocomplete = 'off'; name.setAttribute('aria-label', label('slime.aria', 'Name of your slime'));
   name.addEventListener('input', () => { const n = cleanName(name.value, ''); if (n) change({ name: n }, false); }); name.addEventListener('blur', () => { name.value = cur ? cur.name : ''; });
   name.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.code === 'Enter' || e.code === 'Escape') { e.preventDefault(); name.blur(); } });
-  head.append(name, button('pet-x', '\u00d7', () => close())); head.lastChild.setAttribute('aria-label', label('common.close', 'Close'));
+  const roll=button('pet-x','⚄',()=>change({name:slimeName(cur.name)}));
+  roll.title=label('pets.rollName','Random name');
+  roll.setAttribute('aria-label',roll.title);
+  head.append(name, roll, button('pet-x', '\u00d7', () => close())); head.lastChild.setAttribute('aria-label', label('common.close', 'Close'));
   const tabs = el('nav'); ui.tabs = PAGES.map(([id, text]) => { const b = button('', text, () => { click(); show(id); }); b.dataset.page = id; tabs.append(b); return b; });
   const body = el('div', 'pet-body'), foot = el('footer');
   ui.undo = button('', label('designer.label.Undo', 'Undo'), () => { click(); change(before); show(page); }); ui.keep = button('main', label('common.done', 'Done'), () => close());

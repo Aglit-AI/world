@@ -5,7 +5,7 @@ import {mu,LIGHT_SPEED} from './physical.js';
 import {discs} from './discs.js';
 import {poweredSpeed} from '../pet/travel.js';
 import * as T from 'three';
-import {LY,position,orient,globe,dispose} from './models.js';
+import {LY,position,sightline,projectGlobe,globe,dispose} from './models.js';
 import {radiusOf} from './sky.js';
 import {t,number} from '../i18n.js';
 import {compactKm,shortDistance} from '../distance.js';
@@ -48,7 +48,7 @@ function closingLimit(gap,body){
 
 // Keep the camera at zero and project nearby bodies by their angular radius.
 // The observer remains in double precision heliocentric kilometres.
-export function pilot(scene,observer,signal,terrain){
+export function pilot(scene,observer,signal,terrain,G){
   const velocity=new T.Vector3(),wanted=new T.Vector3(),delta=new T.Vector3();
   const lights=discs(scene);
   const targets=[],pool=[],nearbyStars=new Set();
@@ -173,7 +173,18 @@ export function pilot(scene,observer,signal,terrain){
         // from planetary radii to interstellar distances without a mode switch.
         const currentSpeed=velocity.length(),c=LIGHT_SPEED;
         const burn=dt*Math.min(1.6,power);
-        wanted.copy(input).normalize().applyQuaternion(camera.quaternion);
+        const it=G?.intent,mouse=it?.device==='kbm';
+        wanted.copy(input);
+        // Project forward thrust through the pointer using the active lens.
+        // Add camera-relative strafe before normalising, as on the ground.
+        // A drag, a locked pointer or a UI target supplies centred aim.
+        const forward=mouse&&it.moveZ>0&&!it.jumpHeld&&!G.player.ride?.takingOff;
+        if(forward&&!it.pointerLocked&&(it.aimX||it.aimY)){
+          const projection=camera.projectionMatrix.elements;
+          wanted.x-=wanted.z*it.aimX/projection[0];
+          wanted.y-=wanted.z*it.aimY/projection[5];
+        }
+        wanted.normalize().applyQuaternion(camera.quaternion);
         const star=photosphere(active);
         const down=star?-wanted.dot(state.up):0;
         const approach=star?T.MathUtils.smoothstep(down,.025,.23):0;
@@ -241,7 +252,10 @@ export function pilot(scene,observer,signal,terrain){
             else delta.subVectors(target.center,observer).normalize();
             if(delta.dot(wanted)>speed*.9994){
               const gap=Math.max(0,target.d-target.r*surface(target.body));
-              wanted.copy(delta).multiplyScalar(Math.min(speed,closingLimit(gap,target.body)));
+              // Keep approach braking, but never redirect a mouse burn
+              // toward a nearby marker or the last map selection.
+              if(!mouse)wanted.copy(delta);
+              wanted.setLength(Math.min(speed,closingLimit(gap,target.body)));
             }
           }
         }
@@ -249,10 +263,10 @@ export function pilot(scene,observer,signal,terrain){
         const targetSpeed=wanted.length();
         // Filter heading independently of speed so the burn is frame-rate independent.
         const along=velocity.dot(wanted);
-        if(currentSpeed>.0001&&targetSpeed>0&&along>0){
+        if(currentSpeed<=.0001||forward&&state.boost)velocity.copy(wanted);
+        else if(targetSpeed>0&&along>0){
           velocity.normalize().lerp(wanted.normalize(),alpha).setLength(targetSpeed);
-        }else if(currentSpeed<=.0001)velocity.copy(wanted);
-        else velocity.lerp(wanted,alpha);
+        }else velocity.lerp(wanted,alpha);
       }else{
         held=0;
         if(!state.free)velocity.multiplyScalar(Math.exp(-1.35*dt));
@@ -319,9 +333,9 @@ export function pilot(scene,observer,signal,terrain){
     for(const {body,center,r} of targets){
       delta.subVectors(center,observer);
       if(terrain.body===body)delta.copy(terrain.relative).negate();
-      const d=delta.length(),ratio=d/r;
+      let d=delta.length(),ratio=d/r;
       const solar=!body.center&&!body.craft&&!body.minor;
-      if(ratio>3500&&!solar)continue;
+      if(ratio>3500&&!solar&&!body.exoplanet)continue;
       if(body!==terrain.body&&ratio<surface(body)){
         if(!d)delta.set(0,0,-1);
         delta.setLength(surface(body)*r);
@@ -329,13 +343,16 @@ export function pilot(scene,observer,signal,terrain){
       }
       // Prioritize a nearby vehicle over the much larger Earth behind it.
       const rank=body.craft?ratio/10:ratio;
-      if(ratio<10&&rank<best){state.near=body;best=rank;}
+      if(ratio<(body.type==='hole'?100:10)&&rank<best){state.near=body;best=rank;}
+      // Render the incoming light ray without moving the collision centre.
+      const seen=solar?sightline(body,date,observer,center):center;
+      if(seen!==center){delta.subVectors(seen,observer);d=delta.length();ratio=d/r;}
       const mesh=body===current?model:meshes.get(body);
       const depth=body.craft?5:50+Math.min(900,Math.log1p(d)*16);
       // Signed line-of-sight velocity, compressed for visibility even at
       // fictional superluminal speeds. No colour change on a transverse pass.
       const shift=solar&&d ? .22*Math.tanh(velocity.dot(delta)/(d*LIGHT_SPEED*.035)):0;
-      if(solar&&!lights.project(body,center,delta,d,depth,!!mesh,body===selected,shift)){
+      if((solar||body.exoplanet)&&!lights.project(body,seen,delta,d,depth,!!mesh,body===selected,shift)){
         if(mesh)mesh.visible=false;
         if(ratio<3500&&(mesh||pending.has(body)))state.visible.push(body);
         continue;
@@ -344,11 +361,10 @@ export function pilot(scene,observer,signal,terrain){
       if(!mesh){load(body,now);continue;}
       if(mesh.material?.userData.shift)mesh.material.userData.shift.value=shift;
       mesh.position.copy(delta).setLength(depth);
-      mesh.scale.setScalar(depth/Math.max(surface(body),ratio));
+      projectGlobe(mesh,body,seen,date,d,depth/Math.max(surface(body),ratio));
       if(body.id==='Earth'){
         // Match the spherical geodetic coordinates used by World near the ground.
         mesh.userData.atmosphere.value=T.MathUtils.smoothstep(d-r,220,490);
-        mesh.scale.y*=1-.00335*T.MathUtils.smoothstep(d-r,100,1500);
       }
       // Fade out the low-resolution shell under the local terrain. Its
       // triangles can bridge entire valleys and look like impassable walls.
@@ -363,7 +379,6 @@ export function pilot(scene,observer,signal,terrain){
         mesh.material.opacity=fade;mesh.userData.groundFade=blending;
       }
       mesh.visible=fade>0;
-      if(!body.center)orient(mesh,body.id,date);
     }
     lights.end();
     for(const [body,mesh] of meshes)if(!state.visible.includes(body)){
@@ -385,8 +400,8 @@ export function pilot(scene,observer,signal,terrain){
   function background(camera,bodies,date,current,destination){
     lights.begin(camera);
     for(const body of bodies){
-      if(body===current||body===destination||body.center||body.craft||body.minor||body.galaxy||!body.radius)continue;
-      const center=position(body,date),d=delta.subVectors(center,observer).length();
+      if(body===current||body===destination||body.center&&!body.exoplanet||body.craft||body.minor||body.galaxy||!body.radius)continue;
+      const center=sightline(body,date,observer),d=delta.subVectors(center,observer).length();
       lights.project(body,center,delta,d,50+Math.min(900,Math.log1p(d)*16),false,false);
     }
     lights.end();

@@ -1,4 +1,5 @@
 import {handmade,preserved} from './handmade.js';
+import {churchSite,coversChurch,reserveChurch} from './livingWater.js';
 import {updateCapture} from './captureOptIn.js';
 import {wallDistance} from './mutianyuPath.js';
 import {localArtBatches} from './artLibrary.js';
@@ -216,6 +217,8 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,caltr
       if(tags.hide_3d&&(tags.render_min_height>0||!(tags.render_height>=6)))return;
       const explicit=metres(tags.height??tags['building:height']);
       const mapped=explicit||metres(tags.render_height);
+      const support=['column','pillar','post'].includes(tags['building:part']||tags.building);
+      const canopy=tags['building:part']==='roof'||tags.building==='roof';
       const lift=metres(tags.min_height??tags['building:min_height'])??metres(tags.render_min_height)??0;
       const levels=Number(tags['building:levels']??tags['building:storeys']??tags['building:stories']??tags.levels);
       const finishes={};
@@ -228,13 +231,15 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,caltr
         if(size<0){if(house)house.rim.push(r);continue}
         house=null;
         const [x,z]=center(r);
-        if(!(size>0)||size<minFootprint&&!(mapped>=4&&size>=.15)||surveyedBuilding(x,z,r)||!owns(x,z))continue;
+        if(!(size>0)||size<minFootprint&&!((mapped>=4||support&&mapped>=2.4||canopy&&mapped>=2.4)&&size>=.15)||surveyedBuilding(x,z,r)||!owns(x,z))continue;
         const floors=levels>0?Math.min(90,Math.round(levels)):size<105?1:size<330?2:Math.min(6,Math.round(Math.sqrt(size)/10));
         const unknown=!explicit&&(!mapped||mapped===5);
         const height=Math.min(850,Math.max(3,unknown&&levels>0?levels*3.2+1:mapped>0?mapped:3.15*floors+1.25));
         if(preview&&(tags.hide_3d||size<10&&height<9))continue;
         house={x,z,rim:[r],size,height,lift:Math.min(height-.1,lift),
           colour:finishes.colour||null,tile:finishes.tile||null};
+        if(support&&size<=16&&mapped>=2.4&&!lift)house.mappedPost=true;
+        if(canopy&&lift>=2.4)house.mappedCanopy=true;
         if(!preview)Object.assign(house,{category:identity(tags),unknown,pitched:height<16,
           metadata:architecturalTags(tags),levels:levels>0?floors:null,
           shape:tags['roof:shape']||tags['building:roof:shape'],roofHeight:metres(tags['roof:height']),
@@ -434,19 +439,30 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,caltr
   }
   if(performance.now()>=until)await giveTime();
   characterize(cells,names);
-  // Estimate only missing heights from measured neighbours and land use.
-  // Ground and collision geometry consume this same metre-valued height.
+  // One immutable set of local references per 128 m cell. Never let a
+  // guessed floor count influence the next building or a stacked part.
   for(const part of cells.values()){
-    const peers=part.houses.filter(h=>!h.part&&h.size>=10&&!h.unknown&&!h.lift&&h.height>=3&&h.height<100)
-      .map(h=>h.height).sort((a,b)=>a-b);
-    const typical=peers.length>=3?peers[Math.floor(peers.length/2)]:0;
+    const peers=part.houses.filter(h=>!h.part&&!h.tiered&&!h.inferred&&!h.lift&&h.size>=45&&
+      (h.levels||!h.unknown&&h.height>=3&&h.height<100)&&!h.model&&!h.campusArt);
     for(const h of part.houses){
-      if(h.part||!h.unknown||h.height!==5||h.lift||h.levels||h.size<65)continue;
-      if(h.kind==='industry'){h.height=h.size>650?8.2:5.8;h.levels=1;continue}
-      const limit=h.size<130?2:h.size<350?3:h.size<1100?5:8;
-      const guess=typical?Math.round(typical/3.25):h.size<120?1:h.size<420?2:h.size<1050?3:4;
-      const n=Math.max(1,Math.min(limit,guess));
-      if(n>1){h.estimate=n;h.height=3.2*n+.85;h.pitched=h.height<16}
+      if(!h.unknown||h.levels||h.size<65||h.lift||h.tiered||h.part||h.inferred||h.authored||
+         h.model||h.campusArt||h.profile||h.measured||h.roofHeight||h.mappedPost)continue;
+      if(h.kind==='industry'){h.height=h.size>650?8.2:5.8;h.estimate=1;h.pitched=false;continue}
+      if(h.kind&&h.kind!=='residential')continue;
+      const counts=[];
+      // Cap the scan on tiles with thousands of tiny polygons.
+      if(peers.length<=256)for(const q of peers){
+        if(q.kind&&q.kind!=='residential'||q.size<h.size*.5||q.size>h.size*2||
+           (q.x-h.x)**2+(q.z-h.z)**2>80*80)continue;
+        counts.push(q.levels||Math.max(1,Math.round((q.height-(q.roofHeight||0))/3.25)));
+      }
+      counts.sort((a,b)=>a-b);
+      const typical=counts[counts.length>>1];
+      const agree=counts.length>=3&&counts.filter(n=>Math.abs(n-typical)<=1).length*3>=counts.length*2;
+      if(!agree&&h.height!==5)continue;
+      const limit=h.size<130?3:h.size<350?5:h.size<1100?6:8;
+      const n=agree?Math.min(limit,typical):h.size<120?1:h.size<420?2:h.size<1050?3:4;
+      h.estimate=n;h.height=3.2*n+.85;h.pitched=h.shape?h.shape!=='flat':h.height<16;
     }
   }
   if(performance.now()>=until)await giveTime();
@@ -528,7 +544,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
   // Keep secondary outlines and procedural infill from rebuilding a
   // windowed shell over the fort or a pyramid after the tile is decorated.
   function buildingMask(){
-    const zones=[];
+    const zones=frame.home?[{covers:coversChurch}]:[];
     // Retain the masks only while these nearby tiles are resident. Apply
     // them to late supplemental outlines as well as the decoded houses.
     for(const t of tiles.values())if(t.data?.artFootprints){
@@ -630,6 +646,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
   }
   let extraFits=null,treeVersion=0,queries=null;
   function fits(x,z,radius,footwayRadius){
+    if(frame.home&&reserveChurch(x,z))return false;
     if(frame.home&&api.campusTreeFits&&!api.campusTreeFits(x,z,radius))return false;
     if(extraFits&&!extraFits(x,z,radius))return false;
     for(const t of tiles.values())if(t.data&&!t.data.treeFits(x,z,radius))return false;
@@ -769,6 +786,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
     return candidates.filter(row=>{
       const [x,z]=row;
       if(!plantable(x,z)||wallDistance(x-wx,z-wz)<9)return false;
+      if(plateauFrame?.sites?.some(s=>Math.max(Math.abs(s.x-x),Math.abs(s.z-z))<=s.art.radius+1))return false;
       // Keep the south approach to Tower 14 and the inspection view open.
       const dx=x-wx,dz=z-wz;
       if(dz>0&&dz<36&&(Math.abs(dx-.66*dz)<6||Math.abs(dx-2)<5))return false;
@@ -813,15 +831,28 @@ export function streets(scene,ground,inside,build,refresh,frame){
     const fronts=storefrontName?import('./streetPilot.js').catch(missingScenery):null;
     // Fetch only the first batch alongside the tile. Installation continues
     // independently of street loading, stopping as soon as the tile retires.
-    const batches=t.distant?null:localArtBatches(i,j,t.controller.signal);
-    const regional=batches?.next().catch(error=>{
-      if(!t.controller.signal.aborted)missingScenery(error);
-      return {done:true};
-    });
+    let batches,regional;
+    function requestArt(){
+      batches=localArtBatches(i,j,t.controller.signal);
+      regional=batches.next().catch(async error=>{
+        if(t.controller.signal.aborted)return {done:true};
+        // No records installed yet. A transient Dev restart can drop the
+        // directory request. Retry only that first page on a live near tile.
+        if(error?.name!=='TimeoutError'){
+          await new Promise(resolve=>setTimeout(resolve,1200));
+          if(t.controller.signal.aborted)return {done:true};
+          batches=localArtBatches(i,j,t.controller.signal);
+          try{return await batches.next()}catch(e){error=e}
+        }
+        if(!t.controller.signal.aborted)missingScenery(error);
+        return {done:true};
+      });
+    }
+    if(!t.distant)requestArt();
     try{
-      let buffer=t.raw,cache,url,response;
-      if(!buffer){
-        template??=fetch('https://tiles.openfreemap.org/planet').then(r=>r.json()).then(d=>{
+      let buffer=t.raw,cache,url,response,streetError;
+      if(!buffer)try{
+        template??=fetch('https://tiles.openfreemap.org/planet',{signal:AbortSignal.timeout(10000)}).then(r=>r.json()).then(d=>{
           const url=d.tiles[0];
           if(!url.startsWith('https://tiles.openfreemap.org/planet/'))throw Error('Tile source');
           return url;
@@ -834,13 +865,27 @@ export function streets(scene,ground,inside,build,refresh,frame){
         }
         if(signal.aborted)return;
         if(!buffer){
-          response=await fetch(url,{signal});
+          response=await fetch(url,{signal:typeof AbortSignal.any==='function'
+            ?AbortSignal.any([signal,AbortSignal.timeout(12000)]):signal});
           if(!response.ok)throw Error('Map unavailable');
           buffer=await response.arrayBuffer();
         }
+      }catch(error){
+        if(t.controller.signal.aborted||t.distant||t.data)throw error;
+        // A separately hosted street layer can fail even though the actual
+        // venue and art assets are local. Keep the normal artist pipeline
+        // available, never write an empty street response into the cache.
+        if(!regional)requestArt();
+        if(!tileArt(i,j).length&&(await regional).done)throw error;
+        streetError=error;
+        buffer=new ArrayBuffer(0);
+        response=null;cache=null;template=null;
       }else await new Promise(resolve=>requestAnimationFrame(resolve));
       if(t.controller.signal.aborted)return;
       const preview=!!t.distant;
+      // Landing during the vector fetch can promote a skyline request
+      // before decode. This path never gets a later preview upgrade.
+      if(!preview&&!regional)requestArt();
       async function decode(){
         let release;
         if(compactGraphics&&!preview){
@@ -876,13 +921,19 @@ export function streets(scene,ground,inside,build,refresh,frame){
           const apply=globalThis.worldPreview?.storefronts?.[storefrontName]??loaded?.[storefrontName];
           if(apply)apply(result,Object.assign(projection(),{ox,oz,span}));
         }
+        if(i===4946&&(j===6063||j===6064)){
+          const campus=await import('./wellesley.js').catch(missingScenery);
+          if(t.controller.signal.aborted)return;
+          campus?.wellesley(result,Object.assign(projection(),{ox,oz,span}));
+        }
         if(preview)return;
-        const works=tileArt(i,j);
+        // The plateau owns the only copy of these meshes and climb surfaces.
+        const works=tileArt(i,j).filter(([,w])=>!pyramidWorks.has(w));
         if(works.length){
           const atArt=Object.assign(projection(),{ox,oz,span});
           const models=await import('./outdoorModels.js');
           if(t.controller.signal.aborted)return;
-          await models.placeOutdoor(result,atArt,key,works);
+          await models.placeOutdoor(result,atArt,key,works,false,t.controller.signal,cell);
           if(t.controller.signal.aborted)return;
         }
         if(j===6327&&(i===2627||i===2628)){
@@ -905,6 +956,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
               try{lab?.diller(data,frame)}catch(error){missingScenery(error)}
             }):
           i===2621&&j===6331?import('./anthropicOffice.js').then(m=>(data,frame,key)=>m.anthropicOffice(data,frame,false,key)):
+          i===2642&&j===6358?import('./valleyFair.js').then(m=>m.valleyFair):
           i===2631&&j===6351?Promise.all([import('./stanfordShopping.js'),import('./stanfordGarden.js')])
             .then(([shops,walk])=>(data,frame,key)=>{
               shops.shoppingCenter(data,frame);
@@ -914,6 +966,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
           i===3929&&j===6080?import('./ames.js').then(m=>m.ames):
           i===3930&&j===6080?import('./cattHall.js').then(m=>m.cattHall):
           i===2651&&j===6288?import('./davis.js').then(m=>m.davis):
+          i===2815&&j===6537?import('./caltech.js').then(m=>m.caltech):
           i===2808&&j===6543?import('./losAngeles.js').then(m=>m.bovard):
           i===2801&&j===6540?import('./losAngeles.js').then(m=>m.royce):null;
         if(detail){
@@ -982,6 +1035,9 @@ export function streets(scene,ground,inside,build,refresh,frame){
         }
       }
       t.data=result;
+      t.failed=!!streetError;
+      t.problem=streetError?.message;
+      if(streetError)retry=performance.now()+20000;
       t.raw=t.preview=null;
       regional?.then(async batch=>{
         const {signal}=t.controller;
@@ -1139,7 +1195,78 @@ export function streets(scene,ground,inside,build,refresh,frame){
     }
     if(changed){dirty=true;refresh()}
   }
+  // Giza spans several street tiles. Keep the same handmade models and
+  // anchors visible from the plateau, even during flight and tile outages.
+  // Cache projections, never scan the regional art catalogue in follow().
+  const pyramids=Object.entries(outdoorArt).filter(([id,w])=>id.startsWith('giza-')&&w.model==='pyramid');
+  const pyramidWorks=new Set(pyramids.map(([,w])=>w));
+  let plateauFrame=null;
+  function clearPlateau(){
+    if(!plateauFrame)return;
+    for(const [id] of pyramids){
+      const owner=artBlocks.get(id);
+      if(!owner)continue;
+      disposeGroup(owner.group);
+      artBlocks.delete(id);artGeneration++;generation++;
+    }
+    plateauFrame=null;
+  }
+  function followPlateau(x,z,rev,now){
+    const {ox,oz,span}=frame;
+    if(!plateauFrame||plateauFrame.ox!==ox||plateauFrame.oz!==oz||plateauFrame.span!==span){
+      clearPlateau();
+      const [a,b]=frame.position(...outdoorArt['giza-khafre'].center);
+      plateauFrame={ox,oz,span,a,b,loading:false,sites:null,retry:0};
+    }
+    const p=plateauFrame,d2=(x-p.a)**2+(z-p.b)**2;
+    if(d2>2000**2){
+      if((p.loading||p.sites)&&d2>2300**2)clearPlateau();
+      return false;
+    }
+    if(p.loading||now<p.retry)return false;
+    if(!p.sites){
+      p.loading=true;
+      const at=Object.assign(projection(),{ox,oz,span}),data={cells:new Map()};
+      import('./outdoorModels.js').then(m=>m.placeOutdoor(data,at,key,pyramids)).then(()=>{
+        if(plateauFrame!==p)return;
+        p.sites=[...data.cells.values()].flatMap(part=>part.sites);
+        p.loading=false;dirty=true;refresh();
+      }).catch(err=>{
+        if(plateauFrame!==p)return;
+        p.loading=false;p.retry=performance.now()+5000;missingScenery(err);
+      });
+      return false;
+    }
+    if(p.checked===rev)return false;
+    // Construct the nearest pending pyramid first, at most one per turn.
+    // Only a changed foundation height requires replacing existing stonework.
+    let next,base,best=Infinity;
+    for(const site of p.sites){
+      const h=ground(site.x,site.z);
+      if(!Number.isFinite(h)||artBlocks.get(site.id)?.base===h)continue;
+      const d=(x-site.x)**2+(z-site.z)**2;
+      if(d<best){best=d;next=site;base=h}
+    }
+    if(!next){p.checked=rev;return false}
+    const group=new T.Group();
+    Object.assign(group.userData,handmade);
+    group.name=next.id;
+    try{
+      build(group,[],[],[],[next],[],key(next.x,next.z),cell);
+      const previous=artBlocks.get(next.id);
+      if(previous)disposeGroup(previous.group);
+      scene.add(group);
+      artBlocks.set(next.id,{group,anchors:[next.art],base});
+      generation++;artGeneration++;dirty=true;refresh();
+      return true;
+    }catch(err){
+      disposeGroup(group);p.retry=now+5000;missingScenery(err);return false;
+    }
+  }
+  const churchCell=key(churchSite.x,churchSite.z);
+  const worshipSpace=()=>frame.home?blocks.get(churchCell)?.group.userData.livingWater:null;
   function follow(x,z,rev,altitude=0){
+    worshipSpace()?.tick(x,z);
     updateCapture(frame,x,z);
     if(preview?.storefronts&&preview.storefronts!==appliedFronts){
       try{refreshFronts(preview.storefronts);appliedFronts=preview.storefronts}
@@ -1174,6 +1301,9 @@ export function streets(scene,ground,inside,build,refresh,frame){
     const yieldBlock=builtThisFrame&&(compactGraphics||busyFrames());
     builtThisFrame=false;
     const now=performance.now(),high=altitude>80;
+    if(!yieldBlock&&followPlateau(x,z,rev,now)){
+      builtThisFrame=true;return;
+    }
     const wide=altitude>(panorama?15:28);
     const floor=high?Math.floor((ground(x,z)+altitude)/24)*24:Infinity;
     if(floor!==clearance){dirty=true;clearance=floor}
@@ -1230,8 +1360,13 @@ export function streets(scene,ground,inside,build,refresh,frame){
     const {wanted,local}=grid,keep=new Set(local.keys());
     let nearest,nearestDistance=Infinity,upgrade,upgradeDistance=Infinity;
     for(const [k,{tx,tz}] of local){
-      if(force&&tiles.get(k)?.failed)tiles.delete(k);
       const tile=tiles.get(k);
+      if(force&&tile?.failed&&!tile.busy){
+        // Keep the mounted artwork until replacement streets arrive.
+        tile.distant=false;
+        fetchTile(tx,tz,tile);
+        continue;
+      }
       if(tile){
         // A new overhead tile needs only its skyline. Keep the source
         // bytes for descent. Promote early around tall buildings.
@@ -1264,7 +1399,10 @@ export function streets(scene,ground,inside,build,refresh,frame){
       for(const q of around){
         if(keep.size>=(horizon<1000?4:6))break;
         keep.add(q.k);
-        if(force&&tiles.get(q.k)?.failed)tiles.delete(q.k);
+        if(force&&tiles.get(q.k)?.failed){
+          tiles.get(q.k).controller.abort();
+          tiles.delete(q.k);
+        }
         if(!nearest&&!tiles.has(q.k))nearest={...q,distant:true};
       }
     }
@@ -1451,6 +1589,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
           return preserved(h)||h.tiered?{...h,seed}:tradition({...h,seed},details.names);
         }).flatMap(h=>preserved(h)||h.part||h.tiered||h.campusArt||h.authored?[h]:photo.split(h)).map(h=>preserved(h)||h.part||h.campusArt?h:photo.roof(other.enrich(h))),inside);
         sites=parts.flatMap(p=>p.sites);
+        if(frame.home&&k===churchCell)sites.push(churchSite);
         queries=checks;
         placePosts(paths,sites,parts,details.roadside.get(k),houses,inside,treeFits,frame);
         mappedWalks(paths,frame,k,cell,details.roadside);
@@ -1496,7 +1635,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
       }finally{queries=null}
       if(blocks.has(k))remove(k,blocks.get(k));
       const busPosts=sites.filter(p=>p.type==='bus'&&p.draw);
-      blocks.set(k,{trees,baseCandidates,candidates,sites,busPosts,furniture:details.furniture.get(k),planting:details.planting.get(k),queries:checks,treeVersion,rails,roadside:details.roadside.get(k),locked:!!previous?.locked,photo:photo.revision,
+      blocks.set(k,{floorStudy:houses.find(h=>h.campusArt?.mapAt)?.campusArt,trees,baseCandidates,candidates,sites,busPosts,furniture:details.furniture.get(k),planting:details.planting.get(k),queries:checks,treeVersion,rails,roadside:details.roadside.get(k),locked:!!previous?.locked,photo:photo.revision,
         shops:reuse&&!pending.houses?previous.shops:details.revision,detail:details.revision,scan:survey.state.revision,rev,group,houses,parts,deckVersions:parts.map(p=>p.deckVersion),flora});
       generation++;scene.add(group);
       frame.original?.mounted?.(group,previous?.group,houses);
@@ -1523,6 +1662,10 @@ export function streets(scene,ground,inside,build,refresh,frame){
   function blocked(x,z){
     if(campus(x,z))return false;
     for(const b of blocks.values())for(const h of b.houses){
+      if(h.campusArt?.blockedAt){
+        if(h.campusArt.blockedAt(x,z))return true;
+        continue;
+      }
       if(h.lift>2||Math.abs(x-h.x)>h.radius||Math.abs(z-h.z)>h.radius||frame.surveyCovers?.(h))continue;
       if(inside(x,z,h.rim[0])&&!h.rim.slice(1).some(r=>inside(x,z,r)))return true;
     }
@@ -1576,7 +1719,14 @@ export function streets(scene,ground,inside,build,refresh,frame){
     for(let i=Math.floor((x-r)/cell);i<=Math.floor((x+r)/cell);i++)
     for(let j=Math.floor((z-r)/cell);j<=Math.floor((z+r)/cell);j++){
       const k=i+','+j,block=blocks.get(k);
-      if(block)parts.push(...block.parts);
+      if(block){
+        // Keep stable identities until this block is replaced. The mounted
+        // houses include mapped corrections absent from the input tile.
+        block.mapLayers??=(block.parts.length?block.parts:[{roads:[],rails:[],sites:[]}]).map((p,index)=>({
+          roads:p.roads,rails:p.rails,sites:p.sites,houses:index===0?block.houses:[]
+        }));
+        parts.push(...block.mapLayers);
+      }
       else for(const tile of tiles.values()){
         const p=(tile.data||tile.preview)?.cells.get(k);
         if(p)parts.push(p);
@@ -1603,6 +1753,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
     }
   }
   function reset(){
+    clearPlateau();
     grid=null;
     failedBlocks.clear();
     builtThisFrame=false;
@@ -1636,6 +1787,8 @@ export function streets(scene,ground,inside,build,refresh,frame){
     for(const b of blocks.values())b.group.userData.understory?.near(x,z,r,visit);
   }
   function near(x,z,r,visit){
+    if(plateauFrame?.sites)for(const site of plateauFrame.sites)
+      artBlocks.get(site.id)?.group.userData.climb?.near(x,z,r,visit);
     for(const b of blocks.values())b.group.userData.climb?.near(x,z,r,visit);
   }
   function facing(x,z){
@@ -1668,7 +1821,34 @@ export function streets(scene,ground,inside,build,refresh,frame){
     }
     return out;
   }
-  const api={artPoints,get artGeneration(){return artGeneration},get builtThisFrame(){return builtThisFrame},mapParts,fishingWater,features,posts,busSigns:busSigns(scene,blocks,ground),clearSite,treeFits,waterWindow,get waterVersion(){return waterVersion},
+  // Only a mounted full-detail block can offer its authored floor.
+  // Cache the owner until a block is replaced or retired.
+  let studyGeneration=-1,studies=[];
+  function mountedStudies(){
+    if(studyGeneration!==generation){
+      studyGeneration=generation;studies=[];
+      for(const block of blocks.values())if(block.floorStudy){
+        for(const h of block.houses)if(h.campusArt?.mapAt)studies.push(h.campusArt);
+      }
+    }
+    return studies;
+  }
+  function campusWalk(x,z){
+    const worship=worshipSpace()?.walkAt(x,z);
+    if(worship!=null)return worship;
+    for(const study of mountedStudies()){
+      const y=study.walkAt?.(x,z);
+      if(y!=null)return y;
+    }
+  }
+  function campusFloor(x,z,y){
+    for(const study of mountedStudies()){
+      if(Math.abs(x-study.door.x)>80||Math.abs(z-study.door.z)>80)continue;
+      const plan=study.mapAt(x,z,y-ground(study.door.x,study.door.z));
+      if(plan)return plan;
+    }
+  }
+  const api={campusWalk,campusFloor,artPoints,get artGeneration(){return artGeneration},get builtThisFrame(){return builtThisFrame},mapParts,fishingWater,features,posts,busSigns:busSigns(scene,blocks,ground),clearSite,treeFits,waterWindow,get waterVersion(){return waterVersion},
     coverage:(x,z,list,brief=false)=>coverage(x,z,blocks,details,other,inside,list,
       dirty||[...tiles.values()].some(t=>t.busy),brief),traffic,autos,facing,get ready(){return blocks.size>=4},surface,get maskVersion(){return maskVersion+(frame.reviewRevision||0)},get coverVersion(){return coverVersion+(frame.reviewRevision||0)},get nameVersion(){return coverVersion+previewVersion},get survey(){
     let tagged=0,matched=0,facades=0;

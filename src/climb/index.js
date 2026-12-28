@@ -32,7 +32,9 @@ function step(dt, act, s, wx, wz, wm) {
   if (ON_FEET[s.base]) { const f = solids.floor(p.x, p.z, p.y + 0.05); if (f > heightAt(p.x, p.z) + 0.5 && Math.abs(f - p.y) < 0.2) { const h = solids.floor(p.x + wx * 0.3, p.z + wz * 0.3, p.y + 0.6, 0.05); if (h - f > 0.12 && !(solids.at(p.x, p.z, f - 0.04) || f).tilt) s.moveMul *= 0.62; } }   // up a steep roof
   // Riders keep their hands on the reins. A carried object also prevents high climbs.
   i.hands = !P.ride && !(s.climbCdT > 0) && !s.sliding; if (i.hands && carrying() && (G.sys.real || s.base === 'glide' || s.base === 'air' || mover.now === 'hang' || mover.now === 'wall')) { i.hands = false; if (mover.now === 'hang' || mover.now === 'wall') mover.stop(); }
-  i.walkUp = G.sys.real ? Math.max(0.4, P.shape?.r || 0) : 0;
+  // A thick pedestal can sit immediately behind a gallery wall. Walking
+  // into that wall must not start an automatic exterior climb.
+  i.walkUp = G.sys.real && !G.sys.real.inMonument ? Math.max(0.4, P.shape?.r || 0) : 0;
   i.wx = wx; i.wz = wz; i.wm = wm; i.mx = act.moveX || 0; i.mz = act.moveZ || 0; i.base = s.base; i.vx = v.x; i.vz = v.z; i.vy = v.y; i.jump = !!act.jump; i.drop = !!act.drop; i.t = s.baseT; i.breath = s.exhausted ? 0 : P.stamina;
   if (s.base === 'glide') {
     if (!s.flyHit || !i.hands || i.drop || act.attack || i.breath <= 0) return false;

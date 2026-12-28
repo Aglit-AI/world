@@ -14,6 +14,12 @@ export async function clientAssets(root) {
       const file = path.join(base, rel), name = folder + '/' + rel.split(path.sep).join('/');
       const info = await lstat(file);
       if (/(^|\/)[._]|\.env(?:\.|$)|\.(?:pem|p12|key|crt|pfx)$/i.test(name)) throw Error('Private file in public package');
+      // Fail packaging rather than expose artist working sets as static files.
+      // Keep the published directory limited to gameplay assets.
+      if (/(?:^|\/)(?:wtw-checkpoints|training-pairs|raw-captures|artist-photos|private-reviews|unpublished-plans)(?:\/|$)/i.test(name) ||
+          /\.(?:safetensors|ckpt|pth|npz|pt|las|laz|blend|psd)$/i.test(name)) {
+        throw Error('Private authoring data in public package');
+      }
       if (info.isDirectory()) continue;
       if (!info.isFile()) throw Error('Unexpected link or device in client files');
       if (!route('/' + name) || /\.html$/i.test(name)) continue;

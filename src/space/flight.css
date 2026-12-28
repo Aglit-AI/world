@@ -16,17 +16,6 @@
   html.tc-on #ui-root .sky-chip:has(.sky-bearing) .sky-time{hyphens:auto}
 }
 
-/* A short observation uses the shared World frame, controls and fonts. */
-#ui-root .mp-spaceStudy{width:min(92vw,27em);height:auto;max-height:84dvh}
-#ui-root .mp-spaceStudy .menu-body{display:block;min-height:0;padding:0;overflow:auto}
-#ui-root .space-notes{padding:1.15em 1.35em 1.3em;color:var(--world-ink,#29324a)}
-#ui-root .space-notes small{color:#7c5226;font-weight:700;letter-spacing:.025em}
-#ui-root .space-notes h3{font:700 1.55em var(--f-display);margin:.3em 0}
-#ui-root .space-notes p{margin:.45em 0 .75em;line-height:1.36;font-size:1.08em}
-#ui-root .space-notes a{display:inline-flex;align-items:center;min-height:44px;color:#305573;text-decoration:underline}
-#ui-root .space-notes div{display:flex;flex-wrap:wrap;gap:.7em .45em;padding-top:.85em;border-top:1px solid #99733455}
-#ui-root .space-notes .btn{min-height:44px;padding:.38em .69em;flex:1 1 43%}
-
 .space-flight .map-view.star-chart{background:radial-gradient(ellipse at center,#234564,#09162f)}
 .space-flight .chart-sky{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
 .space-flight .orbit-actions{position:absolute;top:10px;right:10px;display:grid;gap:5px;max-width:calc(100% - 80px)}

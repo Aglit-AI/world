@@ -75,6 +75,12 @@ for(const [dive,,lat,lon] of diveSites){
     world.camera.lookAt(dolphin.position);still('Tursiops truncatus');
   }
   if(dive==='reef'){
+    // Look up through the propeller wash at the sunlit underside.
+    for(let i=0;i<28;i++)world.tick(.08,1,0,0);
+    const [x,z]=world.localPoint;
+    world.camera.position.set(x+2,-world.depth-.2,z+5.4);
+    world.camera.lookAt(x,-world.depth+1.15,z+1);
+    still('Reef · wake');
     world.companions('both');
     world.switchMode('swim');world.tick(.05,0,0,0);still('Waterline');
     world.switchMode('fly');world.tick(.05,0,0,-1);still('Flight');

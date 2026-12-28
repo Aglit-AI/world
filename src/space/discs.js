@@ -37,8 +37,11 @@ export function discs(scene){
         float r=length(uvDisk),aa=clamp(.55*fwidth(r),.008,.5);
         vec3 face=vec3(uvDisk,sqrt(max(0.,1.-r*r)));
         float phase=max(0.,dot(lightDir.xyz,face));
-        float shade=mix(.075+.925*phase,1.,lightDir.w);
+        float shade=mix(.075+.925*phase,1.,min(1.,abs(lightDir.w)));
         float mask=1.-smoothstep(1.-aa,1.+aa,r);
+        // Unresolved sources become soft points. Fade continuously into
+        // the true limb and phase as the angular diameter grows.
+        if(lightDir.w<0.||lightDir.w>1.)mask=mix(mask,exp(-3.2*r*r),lightDir.w<0.?-lightDir.w:lightDir.w-1.);
         gl_FragColor=vec4(hue.rgb*shade,mask*hue.a);
         #include <colorspace_fragment>
       }`});
@@ -57,7 +60,8 @@ export function discs(scene){
   function project(body,center,delta,d,depth,loaded,selected,shift=0){
     const ratio=body.radius/d;
     if(!d||loaded&&ratio>.12)return true;
-    const px=focal*ratio;
+    const tangent=ratio/Math.sqrt(Math.max(1e-6,1-ratio*ratio));
+    const px=focal*tangent;
     ray.copy(delta).applyQuaternion(inverse).multiplyScalar(1/d);
     const pad=Math.max(3/focal,ratio)*2;
     if(ray.z>=0||Math.abs(ray.x)>pad-ray.z*wide||Math.abs(ray.y)>pad-ray.z*tall)return ratio>.12;
@@ -66,15 +70,20 @@ export function discs(scene){
     const visibility=body.parent&&!selected?smoothstep(px,.10,.65):1-smoothstep(d,55*AU,120*AU);
     if(visibility>0&&(!loaded||px<11)&&count<axes.count){
       color.set(body.tint??hues[body.id]??0xe2d9cc);
-      light.copy(center).normalize().negate();
+      light.copy(center).negate();
+      if(body.orbit)light.add(body.center);
+      light.normalize();
       // On a plane in front of the sphere the radius is tan(asin(r/d)).
       depth*=Math.max(.001,1-ratio);
-      const radius=Math.max(ratio/Math.sqrt(Math.max(1e-6,1-ratio*ratio)),1.25/focal);
-      const strength=loaded?1-smoothstep(px,3,11):1;
+      const radius=Math.max(tangent,1/focal);
+      const unresolved=1-smoothstep(px,.45,1.35);
+      const lit=body.id==='Sun'?1:.5-.5*light.dot(delta)/d;
+      const intensity=(.32+.68*Math.sqrt(Math.max(0,lit)))*(.42+.58*Math.min(1,Math.sqrt(px)));
+      const strength=(loaded?1-smoothstep(px,3,11):1)*(1-unresolved*(1-intensity));
       order.push(count);
       axes.setXYZW(count,depth*delta.x/d,depth*delta.y/d,depth*delta.z/d,depth*radius);
       colors.setXYZW(count,color.r*(1-shift),color.g,color.b*(1+shift),visibility*strength);
-      lights.setXYZW(count++,light.x,light.y,light.z,body.id==='Sun'?1:1-smoothstep(px,.3,2.5));
+      lights.setXYZW(count++,light.x,light.y,light.z,body.id==='Sun'?1+unresolved:-unresolved);
     }
     return px>3;
   }

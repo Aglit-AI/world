@@ -17,12 +17,12 @@ export function mapTrip(){
       </div>`;
 }
 
-export function mapBrowse(preview=false,address=msg('map.address','Address or place'),placeholder=msg('map.searchWorld','Search worldwide')){
+export function mapBrowse(preview=false,address=msg('map.address','Address or place'),placeholder=msg('map.searchWorld','Search worldwide'),earth=false){
   return `<form><input type="search" aria-label="${address}" placeholder="${placeholder}" maxlength="180"><button type="submit" class="btn gold">${msg('map.search','Search')}</button></form>
       <div class="atlas-browse" role="group" aria-label="${msg('map.browse','Browse destinations')}">
-        <button type="button" class="atlas-nearby" aria-pressed="true">${msg('map.nearby','Nearby')}</button>
+        ${earth?'':`<button type="button" class="atlas-nearby" aria-pressed="true">${msg('map.nearby','Nearby')}</button>`}
         <button type="button" class="atlas-popular" aria-label="${msg('map.popularPlaces','Popular places')}" aria-pressed="false">${msg('map.popular','Popular')}</button>
-        <button type="button" class="atlas-favorites" aria-pressed="false" ${preview?'hidden':''}>${msg('map.favorites','★ Favorites')}</button>
+        <button type="button" class="atlas-favorites" aria-pressed="false" ${preview?'hidden':''}>${msg('map.favorites','Favorites')}</button>
         <select class="atlas-filter" aria-label="${msg('map.category','Popular place category')}" hidden>
           <option value="">${msg('map.all','All places')}</option><option value="Underwater">${msg('map.category.Underwater','Underwater')}</option><option value="Trails">${msg('map.category.Trails','Trails')}</option><option value="Gardens">${msg('map.category.Gardens','Gardens')}</option>
           <option value="Art">${msg('map.category.Art','Art')}</option><option value="Sights">${msg('map.category.Sights','Sights')}</option><option value="Cities">${msg('map.category.Cities','Cities')}</option><option value="Campuses">${msg('map.category.Campuses','Campuses')}</option><option value="Offices">${msg('map.category.Offices','Offices')}</option><option value="Transit">${msg('map.category.Transit','Transit')}</option><option value="Malls">${msg('map.category.Malls','Malls')}</option>

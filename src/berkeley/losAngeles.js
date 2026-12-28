@@ -5,7 +5,9 @@
 // https://www.openstreetmap.org/way/422876632
 // https://alc.ucla.edu/undergraduate/contract-courses/attachment/royce-hall-vertical/
 // https://www.capitalprograms.ucla.edu/file/pdf/SeismicSafety/ROYCEHALL.pdf
+import {arcade,royceFront} from './royceArcade.js';
 import {surface} from './campusMasonry.js';
+import {bovardWindows,bovardLanterns} from './bovardWindows.js';
 
 const pale='#f4d8a8',trim='#d7ac7e',sill='#875445',glass='#354253',tile='#ab4b36';
 export function bovard(data,frame){
@@ -33,7 +35,7 @@ function hall(data,frame,ucla,lat,lon,frontLat,frontLon,peak){
       metadata:{'building:material':'brick'},shape:'flat',tile};
     const name=ucla?'Royce Hall':'Bovard Auditorium';
     Object.assign(h,common,{height:body,name,levels:3,
-      campusArt:{wall:facade,entryId:ucla?"ucla-royce-south":"usc-bovard-east",edge,ucla,opening,dx,dz,roof:ucla?gable:null}});
+      campusArt:{wall:facade,fixtures:!ucla,drawElevation:ucla?null:bovardWindows,entryId:ucla?"ucla-royce-south":"usc-bovard-east",edge,ucla,opening,dx,dz,roof:ucla?gable:null}});
     if(!data.names.some(([n])=>n===name))data.names.push([name,anchor.x,anchor.z,true]);
     // Keep the original walls below the roof. Upper levels use the same
     // floor, wall, and climbing system as other stacked building parts.
@@ -45,8 +47,9 @@ function hall(data,frame,ucla,lat,lon,frontLat,frontLon,peak){
     for(const side of ucla?[-1,1]:[0]){
       piece(side*(l-towerSize)/2,-towerSize/2,towerSize,towerSize,{
         lift:body,height:peak-(ucla?1.8:0),levels:2,
-        campusArt:{wall:belfry,ucla,side,dx,dz,roof:ucla?hip:null}});
+        campusArt:{wall:belfry,towerFront:!ucla,drawElevation:ucla?null:bovardWindows,ucla,side,dx,dz,roof:ucla?hip:null}});
     }
+    if(ucla)arcade(h,at,piece);
     const run=ucla?4.8:3.2;
     piece(0,run/2,opening,run,{steps:{w:opening,dx,dz,run},part:'stairs',
       height:ucla?1.22:.88,levels:1,colour:trim});
@@ -59,9 +62,22 @@ function facade(b,kit){
   if(l<1.5)return;
   const {ucla,edge,opening}=b.campusArt,dx=(u-x)/l,dz=(v-z)/l;
   const {arch,band}=surface(x,z,dx,dz,kit),c=l/2;
+  if(ucla&&!kit.courtyard&&Math.abs(i-edge)<=2)return royceFront(b,kit);
   band(c,wall-.32,.12,l+.18,.4,.56,trim);
   band(c,wall-.68,.06,l,.15,.24,sill);
   band(c,base+.62,.06,l,1.32,.2,trim);
+  if(!ucla&&!kit.courtyard&&i!==edge&&l>16&&l<23&&dx*b.campusArt.dx+dz*b.campusArt.dz>.97){
+    // BAEx-10 and BaEx-23: open-looking ground arcade with paired upper lights.
+    for(let j=0;j<5;j++){
+      const a=(j+.5)*l/5;
+      arch(a,base+.86,base+4.15,1.12,.2,.16,'#452926');
+      for(const h of [base+7.1,base+11.15]){
+        for(const s of [-1,1])arch(a+s*.54,h,h+1.47,.42,.12,.13,glass);
+        band(a,h,.2,2.36,.16,.3,pale);
+      }
+    }
+    return;
+  }
   if(i!==edge||kit.courtyard){
     if(l<3.4)return;
     const n=Math.floor(l/3.85)||1;
@@ -77,7 +93,8 @@ function facade(b,kit){
     band(c,wall-5.52,.1,l,.24,.36,pale);
     return;
   }
-  b.doors.push({x:(x+u)/2,z:(z+v)/2,normal:Math.atan2(dz,-dx),length:opening,primary:true});
+  b.doors.push({x:(x+u)/2,z:(z+v)/2,normal:Math.atan2(dz,-dx),length:opening,primary:true,
+    ...(!ucla&&{id:'usc-bovard-east',chemSill:base+.88})});
   const floor=base+(ucla?1.22:.88);
   if(ucla){
     for(const side of [-1,1]){
@@ -92,9 +109,10 @@ function facade(b,kit){
       band(c+j*3.45,base+11.4,.35,.19,3.2,.25,pale);
     }
   }else{
+    if(kit.fixtureKit)bovardLanterns(kit.fixtureKit,surface(x,z,dx,dz,kit).p,c,base);
     arch(c,floor-.08,base+4.25,4.36,.87,.17,'#612d27',true);
     for(const side of [-1,1])band(c+5.45*side,base+5.2,.28,.72,10,.75,pale);
-    for(let i=-2;i<=2;i++)arch(c+i*1.94,base+11.53,base+13.36,.66,.21,.19,glass);
+    if(!kit.cutPair)for(const s of [-1,1])arch(c+s*1.07,base+11.53,base+14.12,.88,.23,.19,glass);
   }
   for(const j of [-1,0,1]){
     const a=c+j*(ucla?opening/3:2.65);
@@ -115,14 +133,24 @@ function facade(b,kit){
 function belfry(b,kit){
   const {x,z,u,v,l,wall,base}=kit,{ucla,side}=b.campusArt;
   const {arch,band}=surface(x,z,(u-x)/l,(v-z)/l,kit);
-  const c=l/2,n=ucla?(side>0?3:2):3,pitch=(l-1.3)/n;
+  const c=l/2,n=ucla?(side>0?3:2):5,pitch=(l-1.3)/n;
   for(const h of [base+.26,wall-8.3,wall-1.47,wall-.19])
     band(c,h,.09,l+.49,.31,.53,pale);
   for(let j=0;j<n;j++){
-    const a=.65+pitch*(j+.5);
-    arch(a,wall-7.95,wall-3.69,pitch*.348,.24,.095,'#382d30');
-    band(a,wall-5.6,.18,.12,4.85,.18,trim);
-    arch(a,base+1.53,wall-10.42,pitch*.237,.21,.07,glass);
+    const a=ucla?.65+pitch*(j+.5):c+(j-2)*1.38;
+    arch(a,wall-7.95,wall-3.69,ucla?pitch*.348:.56,.18,.095,'#382d30');
+    if(!ucla)band(a,wall-5.6,.18,.12,4.85,.18,trim);
+    if(ucla){
+      band(a-pitch/2,wall-10.15,.09,.16,4.15,.24,pale);
+      for(let k=0;k<3;k++)band(a+(k-1)*pitch*.31,wall-8.65,.09,.18,.33,.23,trim);
+    }
+  }
+  if(!ucla){
+    arch(c,base+1.2,base+6.72,2.74,.42,.08,'#563025',true,kit.cutPair);
+    if(!kit.cutPair)for(const s of [-1,1]){
+      arch(c+s*1.12,base+1.25,base+5.65,.94,.18,.33,glass);
+      band(c+s*1.12,base+3.72,.46,.1,4.8,.14,pale);
+    }
   }
   for(let j=0;j<13;j++)band((j+.5)*l/13,wall-.84,.09,.26,.54,.28,trim);
   for(const s of [-1,1]){

@@ -117,39 +117,3 @@ export function companion(T,kind){
     body.rotation.x=beat.value*.065;
   }};
 }
-
-// A fantasy mount, never a recordable wildlife encounter. Keep the seat
-// centred on the swimmer and the flukes behind the rider.
-export function dolphinCat(T){
-  const pet=companion(T,'dolphin'),body=pet.body;
-  body.name='dolphin_cat';
-  const coat=0x247b97,cream=0xffefd2,ink=0x142942,coral=0xff968a,gold=0xffc451;
-  const colors=body.children[0].geometry.attributes.color,tint=new T.Color();
-  for(let i=0;i<colors.count;i++){
-    tint.fromBufferAttribute(colors,i);
-    const c=tint.getHex();
-    tint.setHex(c===0x495d69?coat:c===0x82969f?0x51c5cb:c===0xd1d9d8?cream:c);
-    colors.setXYZ(i,tint.r,tint.g,tint.b);
-  }
-  body.children[0].position.z=.47;
-  const a=assembly(T);
-  a.oval(coat,0,.06,-.55,.37,.34,.38);
-  a.oval(cream,0,-.01,-.72,.325,.244,.257);
-  for(const s of [-1,1]){
-    a.oval(coat,s*.242,.333,-.52,.115,.235,.097,-.19,0,-s*.33);
-    a.oval(coral,s*.247,.354,-.595,.068,.15,.045,-.19,0,-s*.33);
-    a.oval(ink,s*.16,.079,-.915,.046,.071,.032,0,-s*.4);
-    a.oval(0xffffff,s*.165,.105,-.943,.014,.018,.012);
-    a.oval(cream,s*.071,-.026,-.952,.092,.068,.065);
-    for(const sign of [-1,1])a.box(ink,s*.268,-.037,-.956,.28,.011,.012,0,s*.17,s*sign*.14);
-  }
-  a.oval(coral,0,.009,-1.017,.043,.028,.021);
-  a.oval(0x51365b,0,.137,0,.267,.105,.23);
-  a.oval(0x763958,0,.23,0,.29,.075,.26);
-  a.rim(gold,0,.025,-.286,.287,.294,.287);
-  body.add(a.mesh());
-  return {body,follow(time,speed){
-    pet.follow(time*(1+Math.min(1,speed/16)));
-    body.rotation.x*=.4;
-  }};
-}

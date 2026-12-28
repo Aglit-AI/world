@@ -1,0 +1,918 @@
+import {t} from '../i18n.js';
+// Wellesley College, outdoor study. OpenFreeMap z14, © OpenStreetMap
+// contributors (ODbL). Never replace a footprint or infer an open entrance.
+// Reference: wellesley.edu/campus-map, June 2026 accessibility guide.
+// Green Hall: Commons Green_Hall,_Wellesley_College,_Wellesley_MA.jpg.
+// Ruhlman 2015 program p.5 gives 182 feet through the highest finial.
+// Sections fitted by hand to USGS MA_CentralEastern_1_2021 in a local
+// east/south frame. Datum per shell uses nearby ground, not sea level.
+// Footprint offsets, bay rhythm, small roofs and trim remain estimates.
+const limestone='#d8c9ac',slate='#666b6b',glass='#384248';
+const studies=[
+ // name, interior sample, wall height, courses of windows, wall, bay pitch, treatment
+ ['Green Hall',42.2931332,-71.305289,11.8,2,'#8e5947',4.3,'green'],
+ ['Pendleton Hall',42.2938618,-71.3053278,13,3,'#925c50',4,'quad'],
+ ['Jewett Arts Center',42.2934253,-71.306811,10.4,2,'#925a48',3.1,'studio'],
+ ['Davis Museum',42.2936297,-71.3074139,11.6,2,'#a46049',5,'gallery'],
+ ['Wang Campus Center',42.2945423,-71.3089225,8,2,'#97604a',4.1,'wang'],
+ ['Clapp Library',42.291467,-71.3064134,12.7,3,'#d1c4ab',3.4,'library'],
+ ['Houghton Chapel',42.2914908,-71.3045815,8.1,1,'#987f6b',4.6,'chapel'],
+ ['Billings Hall',42.2909928,-71.305389,6.3,2,'#b57649',4.2,'billings']
+];
+function contains(r,x,z){
+ let hit=false;
+ for(let i=0,j=r.length-1;i<r.length;j=i++){
+   const [a,b]=r[i],[c,d]=r[j];
+   if((b>z)!==(d>z)&&x<(c-a)*(z-b)/(d-b)+a)hit=!hit;
+ }
+ return hit;
+}
+export function wellesley(data,frame){
+ const houses=[];
+ for(const cell of data.cells.values())for(const h of cell.houses)
+   if(!h.part&&!h.lift&&!h.authored&&!h.protected&&!h.campusArt&&!h.model&&h.size>300)houses.push(h);
+ for(const [name,lat,lon,height,levels,colour,pitch,style] of studies){
+   const [x,z]=frame.position(lat,lon);
+   const matches=houses.filter(h=>!h.campusArt&&h.rim.length===1&&contains(h.rim[0],x,z));
+   if(matches.length!==1)continue;
+   const h=matches[0],campusArt={style,pitch,wall,origin:frame.position(42.293,-71.3054)};
+   if(style==='wang')registerWang(h,campusArt);
+   if(style==='gallery')registerDavis(h,campusArt);
+   if(sections[style])Object.assign(campusArt,{roof:folds,skyline:(b,y,tri)=>folds(b,y,{tri})});
+   const label=(n,a,b)=>{
+     if(!data.names?.some(([s,u,v])=>s===n&&Math.hypot(u-a,v-b)<70))
+       data.names?.push([n,a,b,false,'building',undefined,h.rim]);
+   };
+   if(style==='green'){
+     const [tx,tz]=frame.position(42.2929641,-71.3053004);
+     const [fx,fz]=frame.position(42.2926483,-71.3055682);
+     if(contains(h.rim[0],tx,tz)){
+       Object.assign(campusArt,{tx,tz,roof,skyline:(b,y,tri)=>roof(b,y,{tri})});
+       label('Galen Stone Tower',tx,tz);
+     }
+     if(contains(h.rim[0],fx,fz))label('Founders Hall',fx,fz);
+   }
+   Object.assign(h,{name,height,levels,colour,tile:slate,unknown:false,
+     pitched:false,tiered:true,shape:'flat',campusArt});
+   label(name,x,z);
+ }
+}
+function wall(b,{x,z,u,v,l,base,wall:top,box,tri}){
+ if(l<.4)return;
+ const {style,pitch}=b.campusArt,dx=(u-x)/l,dz=(v-z)/l,yaw=Math.atan2(-dz,dx);
+ const part=(s,y,w,h,d,c)=>box(x+dx*s,y,z+dz*s,w,h,d,yaw,c);
+ const band=(y,h,d,c)=>part(l/2,y,l,h,d,c);
+ band(base+.32,.64,.32,'#776c61');
+ band(top-.27,.21,.36,limestone);
+ band(top-.06,.18,.48,slate);
+ if(l<2.6)return;
+ const count=Math.max(1,Math.floor((l-.6)/pitch)),step=(l-.6)/count;
+ const studio=style==='studio'||style==='wang',chapel=style==='chapel',library=style==='library';
+ const rise=(top-base-1.2)/b.levels;
+ if(l>5){
+   // The stone base has larger, staggered joints than the window trim.
+   for(let k=1;k<l;k+=2.15)part(k,base+.31,.033,.59,.335,'#534f49');
+   if(library)for(let j=1;j<b.levels;j++)band(base+.58+rise*j,.23,.46,'#e3dac5');
+   if(style==='wang')band(base+.58+rise,.52,.69,'#67483a');
+ }
+ for(let i=0;i<count;i++){
+   const s=.3+step*(i+.5);
+   if(chapel||library||style==='gallery'||studio)
+     part(s-step*.46,(base+top)/2,.36,top-base,.64,chapel?'#a69880':b.colour);
+   if(style==='gallery'){
+     part(s,top-1.52,step*.76,.85,.16,glass);
+     continue;
+   }
+   const w=Math.min(step*(studio?.82:chapel?.38:.58),3.4);
+   for(let j=0;j<b.levels;j++){
+     const h=rise*(chapel?.65:studio?.72:.56),y=base+.58+(j+.5)*rise;
+     part(s,y,w+.23,h+.26,.19,limestone);
+     const pane=studio?'#45616b':chapel?'#4e475a':glass;
+     part(s,y,w,h,.23,pane);
+     part(s,y+h*.34,w,.25*h,.235,studio?'#718890':'#596568');
+     part(s,y-h/2-.1,w+.38,.16,.46,limestone);
+     const panes=w>2.1?3:2;
+     for(let k=1;k<panes;k++)part(s+w*(k/panes-.5),y,.085,h,.27,limestone);
+     part(s,y+h*.18,w,.08,.26,studio?slate:limestone);
+     if(chapel){
+       for(const side of [-1,1]){
+         const p=(a,t)=>[x+dx*(s+a)+side*dz*.121,y+h/2+t,z+dz*(s+a)-side*dx*.121];
+         tri(p(-w/2,0),p(w/2,0),p(0,1.52),glass,true);
+       }
+     }
+   }
+ }
+}
+
+// Tower-local axes follow the long wall of Green Hall. Sample the same
+// pitched planes for flight landings and the near and distant meshes.
+function roof(b,cap,{tri,box}){
+ const {tx:x,tz:z}=b.campusArt,yaw=-.49,C=Math.cos(yaw),S=Math.sin(yaw);
+ const point=(a,h,d)=>[x+C*a+S*d,cap+h,z-S*a+C*d];
+ const block=(a,y,d,w,h,t,c)=>box?.(...point(a,y,d),w,h,t,yaw,c);
+ const brick='#875947',trim='#beaa8e',shade='#302e2c';
+ const crown=182*.3048-b.height,deck=crown-5;
+ function face(a,b,c,d,tint){
+   tri(a,b,c,tint,true);tri(a,c,d,tint,true);
+ }
+ // The belfry is east of the ridge, not on its centre line.
+ const wing=(a,y,d)=>point(a-8.3,y,d);
+ const dormer=(a,...args)=>block(a-8.3,...args);
+ const lower=folds(b,cap,{tri,box});
+ for(const side of [-1,1]){
+   face(wing(0,8,-49),wing(side*7,0,-49),wing(side*7,0,0),wing(0,8,0),slate);
+   tri(wing(0,8,-49),wing(side*7,0,-49),wing(0,0,-49),brick,true);
+   for(let i=0;i<6;i++){
+     const d=-10-6.7*i;
+     dormer(side*5.84,1.36,d,2.4,2.74,2.66,brick);
+     dormer(side*7.06,1.37,d,.13,2.25,1.55,glass);
+     dormer(side*7.15,1.37,d,.1,2.25,.12,trim);
+     tri(wing(side*7.06,2.72,d-1.34),wing(side*7.06,2.72,d+1.34),wing(side*7.06,4.1,d),brick,true);
+     for(const k of [-1,1])face(wing(side*7.06,4.1,d),wing(side*7.06,2.72,d+k*1.34),
+       wing(side*2,2.72,d+k*1.34),wing(side*2,4.1,d),slate);
+   }
+ }
+ for(let i=0;i<4;i++){
+   const side=(a,y,d)=>point([a,d,-a,-d][i],y,[d,-a,-d,a][i]);
+   face(side(-6,0,6),side(6,0,6),side(6,deck,6),side(-6,deck,6),brick);
+   const piece=(a,y,d,w,h,t,c)=>box?.(...side(a,y,d),w,h,t,yaw+i*Math.PI/2,c);
+   for(const y of [3,deck-14,deck-12.8,deck-.4])piece(0,y,6,12.5,.44,.76,trim);
+   for(const a of [-3,0,3]){
+     piece(a,deck-7,6.09,2.45,10.5,.24,trim);
+     piece(a,deck-7,6.24,1.98,10,.18,shade);
+     piece(a,deck-7,6.38,.14,10,.19,limestone);
+     for(let j=0;j<9;j++)piece(a,deck-11.5+j,6.35,2,.1,.17,slate);
+   }
+   for(const a of [-4.8,-1.5,1.5,4.8])piece(a,deck/2,6.22,.48,deck,.57,trim);
+   piece(6,deck/2,6,1.55,deck,1.55,brick);
+   const corner=(a,d)=>side(6+a,deck,6+d);
+   const tip=side(6,crown,6);
+   const base=[corner(-.83,-.83),corner(.83,-.83),corner(.83,.83),corner(-.83,.83)];
+   for(let j=0;j<4;j++)tri(base[j],base[(j+1)%4],tip,trim,true);
+ }
+ face(point(-6,deck,-6),point(6,deck,-6),point(6,deck,6),point(-6,deck,6),slate);
+ return {...lower,top:cap+crown,height(X,Z){
+   const a=C*(X-x)-S*(Z-z),d=S*(X-x)+C*(Z-z);
+   const corner=Math.max(Math.abs(Math.abs(a)-6),Math.abs(Math.abs(d)-6));
+   if(corner<=.83)return cap+crown-5*corner/.83;
+   if(Math.abs(a)<=6.3&&Math.abs(d)<=6.3)return cap+deck;
+   const wingTop=d>=-49&&d<=0&&Math.abs(a+8.3)<=7?cap+8*(1-Math.abs(a+8.3)/7):-Infinity;
+   return Math.max(wingTop,lower.height(X,Z));
+ }};
+}
+
+// Centre east/south, plan rotation, half spans, rise at the eaves,
+// ridge rise and roof finish. Cross sections run along the first axis.
+const copper='#627776',clay='#9b503b',zinc='#83888a';
+const sections={
+ green:[[-24,42,.36,29,8,0,4.6,slate],[1,50,1.93,9,5,0,6,slate],
+   [29,-41,.49,22,6,1,7.5,slate],[16,17,.49,18,5,0,3.5,slate]],
+ quad:[[-49,-107,0,27,7,0,4.4,slate],[7,-94,.49,29,7,0,5.7,slate],
+   [-55,-110,1.57,14,5,1,6.2,slate]],
+ gallery:[[-161,-82,.31,11.3,12.2,13.2,13.2,zinc]],
+ studio:[[-108,-72,.31,11.6,10,4.6,4.6,'#585754'],[-112,-24,.31,26,7,4,6.9,zinc]],
+ library:[[-99,160,1.91,15,1.6,2.3,2.3,copper],[-71,170,1.91,15,1.6,2.3,2.3,copper]],
+ chapel:[[70,167,1.91,18,7.4,0,7.4,clay],[68,171,.34,17,7,0,6.6,clay]],
+ billings:[[4,222,1.91,16,7,0,4.9,slate],[15,196,.34,14,5,3.5,8.4,slate]],
+ wang:[[-289,-171,.1,14,8,0,3.4,zinc],[-273,-167,.41,8,6,0,2.3,zinc]]
+};
+function folds(b,cap,{tri,box}){
+ const {origin:[ox,oz],style}=b.campusArt,planes=[];
+ const face=(a,c,d,e,t)=>{tri(a,c,d,t,true);tri(a,d,e,t,true)};
+ function fold(x,z,r,w,d,e,h,t){
+   const C=Math.cos(r),S=Math.sin(r);
+   const pt=(u,v,y)=>[ox+x+C*u-S*v,cap+y,oz+z+S*u+C*v];
+   for(const k of [-1,1]){
+     face(pt(-w,k*d,e),pt(w,k*d,e),pt(w,0,h),pt(-w,0,h),t);
+     if(e>0){
+       face(pt(-w,k*d,0),pt(w,k*d,0),pt(w,k*d,e),pt(-w,k*d,e),b.colour);
+       face(pt(k*w,-d,0),pt(k*w,d,0),pt(k*w,d,e),pt(k*w,-d,e),b.colour);
+     }
+     if(h>e)tri(pt(k*w,-d,e),pt(k*w,d,e),pt(k*w,0,h),b.colour,true);
+   }
+   if(h>e)box?.(...pt(0,0,h),2*w,.17,.24,-r,t);
+   planes.push((a,c)=>{
+     const u=(a-x)*C+(c-z)*S,v=(c-z)*C-(a-x)*S;
+     return Math.abs(u)<=w&&Math.abs(v)<=d?h-(h-e)*Math.abs(v)/d:-Infinity;
+   });
+ }
+ for(const row of sections[style])fold(...row);
+ if(style==='gallery'){
+   // Five adjacent light monitors on the tall brick gallery.
+   for(let i=-2;i<=2;i++)fold(-161-4.5*i*.305,-82+4.5*i*.952,.31,11.3,2.25,13.2,17.7,zinc);
+ }
+ if(style==='chapel'){
+   const p=(x,z,y)=>[ox+69+x,cap+y,oz+169+z];
+   const ring=[[-2,-2],[2,-2],[2,2],[-2,2]];
+   for(let i=0;i<4;i++){
+     const a=ring[i],c=ring[(i+1)%4];
+     face(p(...a,5),p(...c,5),p(...c,11),p(...a,11),'#493c34');
+     tri(p(...a,11),p(...c,11),p(0,0,17),clay,true);
+     box?.(...p(...a,8),.28,6,.28,0,limestone);
+   }
+   planes.push((a,c)=>{const d=Math.max(Math.abs(a-69),Math.abs(c-169));return d<=2?17-3*d:-Infinity});
+ }
+ const xs=b.rim[0].map(p=>p[0]),zs=b.rim[0].map(p=>p[1]);
+ const l=Math.min(...xs)-2,r=Math.max(...xs)+2,n=Math.min(...zs)-2,s=Math.max(...zs)+2;
+ return {x:(l+r)/2,z:(n+s)/2,w:(r-l)/2,d:(s-n)/2,yaw:0,
+   top:cap+(style==='gallery'?17.7:style==='chapel'?17:Math.max(...sections[style].map(v=>v[6]))),
+   height(x,z){let y=-Infinity;for(const plane of planes)y=Math.max(y,plane(x-ox,z-oz));return cap+y}};
+}
+
+// Wang, south lawn. Architectural Record July 2006 pp.112–115.
+// Estimated terrace opening aligned with the mapped footway and lawn
+// photograph. Only the bistro is modeled, not the upper visitor levels.
+// Approximate paved portions only. Keep the same local rise for geometry
+// and walking. Evaluate mesh edges directly to avoid round-trip error at
+// the exact join with the ground, especially on the rotated museum facade.
+function entryGrade(ground,floor,x,z,a,c,half,run){
+ const y=ground(x,z);
+ const across=Math.min(1,Math.max(0,1+half-Math.abs(a)));
+ return y+(floor-y)*Math.max(0,Math.min(1,1-c/run))*across;
+}
+function apron(tri,point,columns,start,end,tones){
+ for(let j=start;j<end;j++){
+   for(let i=1;i<columns.length;i++){
+     const lo=columns[i-1],hi=columns[i],color=tones[(i+Math.floor(j/2))%tones.length];
+     const a=point(lo,j/2),b=point(hi,j/2),c=point(hi,(j+1)/2),d=point(lo,(j+1)/2);
+     tri(a,d,c,color);tri(a,c,b,color);
+   }
+ }
+}
+const wangRevision='wang-terrace-v9';
+import {davisEntry,davisHalf,davisFlight,davisPlans,plans as wangSource,wangId,sill,entryX,halfDoor,wangSeats,wangFurniture,wangObstacles} from './wellesleyPlans.js';
+// The shared M and mini renderers place frontage windows at z=-1.
+// Translate every view-space anchor, leaving the saved floor and world
+// collisions in their original threshold-relative metre frame.
+const mapFront=-1;
+// The reverse flood fills whole room rectangles, including the facade.
+// Mirror the two split wall runs and the returns in its own map frame.
+// Use the same physical door gap as splitContact, with no invisible gate.
+function guideWalls(half,depth,entry,gap){
+ const left=entry-gap,right=entry+gap;
+ return [
+   [(left-half)/2,0,mapFront,left+half,3.1,.36],
+   [(right+half)/2,0,mapFront,half-right,3.1,.36],
+   [0,0,mapFront-depth,2*half,3.1,.2],
+   ...[-half,half].map(x=>[x,0,mapFront-depth/2,.2,3.1,depth])
+ ];
+}
+const planObstacles=guideWalls(6.3,5.4,entryX,halfDoor).concat(
+ // Allow a half-cell at stool corners where the guide joins grid turns
+ // diagonally. Only the guide buffer grows, never the rendered seat.
+ wangObstacles.map(([x,y,z,w,h,d])=>{
+   const extra=wangSeats.some(([a,c])=>a===x&&c===z) ? .4 : 0;
+   return [x,y,z+mapFront,w+extra,h,d+extra];
+ }));
+const wangPanes=[[-6.3,entryX-halfDoor],[entryX+halfDoor,6.3]];
+const sideStart=davisEntry+davisHalf+.055,sideEnd=-2.5;
+const lobbyPanes=[[sideStart,sideEnd],[-1.64,5.72]];
+function frontageView(f,panes){
+ const shift=p=>({...p,z:p.z+mapFront});
+ const rectangle=([x,z,w,d])=>[x,z+mapFront,w,d];
+ return {...f,rooms:f.rooms.map(shift),features:f.features.map(shift),
+   doors:f.doors.map(rectangle),furniture:f.furniture.map(rectangle),
+   windows:panes.map(([a,b])=>({x:(a+b)/2,width:b-a,z:mapFront}))};
+}
+function localizeWang(f){
+ const keys=['wang.exit','wang.counter','wang.seats'];
+ return frontageView({...f,floorLabel:t('wang.ground',f.floorLabel),
+   features:f.features.map((p,i)=>({...p,name:t(keys[i],p.name)}))},wangPanes);
+}
+const wangPlans=wangSource.filter(f=>f.id==='1').map(localizeWang);
+// Level 2 is entered independently from the north sidewalk. The bridge
+// centerline follows the 2021 returns and the architect's 2007 photograph.
+// No inferred indoor shortcut between this entrance and Punch's Alley.
+const northGlass=[[-3.2,-1.12],[1.12,3.2]];
+const northPlans=wangSource.filter(f=>f.id==='2').map(localizeNorth);
+function localizeNorth(f){
+ return frontageView({...f,floorLabel:t('wang.second',f.floorLabel),
+   rooms:f.rooms.map(p=>({...p,name:t('wang.foyer',p.name)})),
+   features:f.features.map(p=>({...p,name:t('wang.bridgeExit',p.name)}))},northGlass);
+}
+const northObstacles=guideWalls(3.2,3.9,0,1.12);
+function wangBridge(ring,ox,oz){
+ const edge=ring.findIndex(([x,z],i)=>{
+   const [u,v]=ring[(i+1)%ring.length];
+   return Math.abs((x+u)/2-ox+303.48)<1.25&&Math.abs((z+v)/2-oz+198.42)<1.25&&u-x>25;
+ });
+ if(edge<0||!northPlans.length)return;
+ const [x,z]=ring[edge],[u,v]=ring[(edge+1)%ring.length];
+ const len=Math.hypot(x-u,z-v),dx=(x-u)/len,dz=(z-v)/len,yaw=-Math.atan2(dz,dx);
+ const left=len*.28,cx=x-dx*left,cz=z-dz*left;
+ const at=(a,c)=>[cx+dx*a-dz*c,cz+dz*a+dx*c];
+ const local=(p,q)=>[(p-cx)*dx+(q-cz)*dz,(q-cz)*dx-(p-cx)*dz];
+ const skew=.30,run=7.8,slope=.021,half=1.65,scale=Math.hypot(1,skew);
+ const turn=yaw+Math.atan(skew),door={x:cx,z:cz,normal:yaw,width:2.24,primary:false};
+ const inside=(a,c)=>Math.abs(a)<=3.2&&c<=0&&c>=-3.9;
+ let floor,terrain;
+ function deck(a,c){
+   if(c<=run)return floor+c*slope;
+   const [p,q]=at(a,c),g=terrain(p,q);
+   return g+(floor+run*slope-g)*Math.max(0,1-(c-run)/2.2);
+ }
+ return {edge,
+   split(wall){
+     wall(x,z,...at(1.12,0));wall(...at(-1.12,0),u,v);
+   },
+   railAt(p,q){
+     if(Math.abs(p-cx)>12||Math.abs(q-cz)>12)return false;
+     const [a,c]=local(p,q);
+     return c>=0&&c<=run&&Math.abs(Math.abs(a-skew*c)-half)<.16;
+   },
+   clear(p,q){
+     const [a,c]=local(p,q);
+     return inside(a,c)&&Math.abs(a)<3.05&&c> -3.72&&(c<-.43||Math.abs(a)<1);
+   },
+   height(p,q){
+     if(floor==null||Math.abs(p-cx)>14||Math.abs(q-cz)>14)return;
+     const [a,c]=local(p,q);
+     if(inside(a,c))return floor;
+     if(c>=0&&c<=10&&Math.abs(a-skew*c)<=half)return deck(a,c);
+   },
+   map(p,q){
+     const [a,c]=local(p,q);
+     if(floor==null||!inside(a,c))return;
+     return {name:'Wang Campus Center',plans:northPlans,id:'2',room:northPlans[0].rooms[0].name,
+       x:a,z:c+mapFront,planAngle:-yaw,localizePlan:localizeNorth,obstacles:northObstacles,
+       orientation:t('wang.bridgeSide','North bridge at bottom · Interior connection unmapped')};
+   },
+   build(b,{ground,store,solid,offset,tri}){
+     terrain=ground;
+     // Use the actual rendered sidewalk datum rather than forcing the
+     // coarse terrain to climb the survey's full inter-level difference.
+     floor=ground(...at(skew*run,run))-run*slope+.045;
+     for(const c of [-3.9,0,2,4,6,run]){
+       for(const w of [-1.6,0,1.6])floor=Math.max(floor,ground(...at(w+Math.max(c,0)*skew,c))+.035-Math.max(c,0)*slope);
+     }
+     b.doors.push({...door,y:floor});
+     const pt=(w,c)=>{const a=skew*c+w,[p,q]=at(a,c);return [p,deck(a,c)+.012,q]};
+     for(let j=0;j<20;j++){
+       const c=j*.5,t=(j+1)*.5;
+       const A=pt(-half,c),B=pt(half,c),C=pt(half,t),D=pt(-half,t);
+       const color=['#a29485','#a6998d','#a2968a'][j%3];
+       tri(A,D,C,color);tri(A,C,B,color);
+     }
+     if(!store||!offset)return;
+     function barrier(a,c,w,d,lo,hi,rot=yaw){
+       const [p,q]=at(a,c);
+       store.add(solid(p+offset.x,q+offset.z,w/2,d/2,rot,floor+offset.y+lo,floor+offset.y+hi,lo>0?'roof':'wall'));
+     }
+     for(const side of [-1,1]){
+       barrier(side*3.29,-1.95,.18,3.9,-.4,3);
+       barrier(side*half+skew*run/2,run/2,.135,run*scale,-.29,1.28,turn);
+     }
+     barrier(0,-3.99,6.76,.18,-.4,3);
+     barrier(0,-1.95,6.4,3.9,2.87,3.03);
+     barrier(0,0,2.24,.2,2.44,2.88);
+   },
+   draw({base,top,T,parent}){
+     if(floor==null)return false;
+     const prefix=wangId+'/bridge/',rev=wangRevision,rel=floor-base;
+     const point=(a,y,c)=>{const [p,q]=at(a,c);return [p,floor+y,q]};
+     const parts=[],rails=[],glass=[];
+     const put=(s,y,d,w,h,t,c,key,finish)=>parts.push({s,y,d,w,h,t,c,key,finish});
+     const brick='#945745',dark='#584b43',pale='#d7ccbd';
+     for(const [a,b] of [[left-len,-3.2],[3.2,left]])put((a+b)/2,(top-base-9)/2-rel,-.16,b-a,top-base+9,.32,brick,'pier','brick');
+     put(0,-(rel+9)/2,-.16,6.4,rel+9,.32,brick,'base','brick');
+     const upper=top-floor-2.87;
+     if(upper>0)put(0,2.87+upper/2,-.16,6.4,upper,.32,brick,'head','brick');
+     put(0,-.09,-1.95,6.4,.18,3.9,'#b9af9f','floor');
+     put(0,2.95,-1.95,6.4,.16,3.9,pale,'soffit');
+     put(0,1.43,-3.99,6.76,2.87,.18,'#bfac92','rear');
+     put(0,2.65,-.12,2.24,.42,.22,dark,'lintel');
+     wangGlass??=new T.MeshPhongMaterial({color:0xadc8ca,specular:0x889f9e,
+       shininess:44,transparent:true,opacity:.23,depthWrite:false,side:T.DoubleSide});
+     // The pale bridge guard in Time+Architecture p.98 transmits light
+     // but obscures detail. Keep it independent of the clear foyer panes.
+     bridgeGuardGlass??=new T.MeshPhongMaterial({color:0xc7dbd5,specular:0x758680,
+       shininess:13,transparent:true,opacity:.68,depthWrite:false,side:T.DoubleSide});
+     function pane(a,y,c,w,h,angle,id){
+       const guard=id.startsWith('rail-pane-');
+       const mesh=new T.Mesh(new T.PlaneGeometry(w,h),guard?bridgeGuardGlass:wangGlass);
+       mesh.position.set(...point(a,y,c));mesh.rotation.y=angle;mesh.name=prefix+id;
+       Object.assign(mesh.userData,{componentId:mesh.name,glass:true,lightSource:false,sourceRevision:rev});
+       mesh.userData.glassKind=guard?'frosted':'clear';
+       glass.push(mesh);
+     }
+     for(const side of [-1,1]){
+       put(3.29*side,1.43,-1.95,.18,2.87,3.9,pale,'returns');
+       for(const a of [1.17,2.16,3.16])put(side*a,1.43,-.1,.1,2.87,.2,dark,'frame');
+       put(side*2.16,.12,-.12,2.08,.24,.24,dark,'sill');
+       pane(side*2.16,1.555,-.12,2.08,2.63,yaw,side<0?'east-light':'west-light');
+     }
+     const rail=(s,y,d,w,h,t,c,key,finish)=>rails.push({s,y,d,w,h,t,c,key,finish});
+     for(let j=0;j<6;j++){
+       const c=(j+.5)*run/6;
+       rail(half,.52+slope*c,c,.18,1.04,run*scale/6,brick,'parapet','brick');
+       rail(-half,1.05+slope*c,c,.08,.06,run*scale/6,dark,'cap');
+       rail(-half+.11,.87+slope*c,c,.045,.045,run*scale/6,'#8d928d','handrail');
+       rail(0,-.12+slope*c,c,2*half/scale,.2,run*scale/6,'#73695d','deck');
+       pane(-half+skew*c,.55+c*slope,c,run*scale/6-.055,1,turn-Math.PI/2,'rail-pane-'+j);
+     }
+     for(let j=0;j<=6;j++){
+       const c=j*run/6;
+       rail(-half,.53+c*slope,c,.09,1.1,.075,dark,'post');
+       rail(-half+.055,.85+slope*c,c,.12,.028,.03,'#676764','handrail-bracket');
+     }
+     const railAt=(a,y,c)=>point(a+skew*c,y,c);
+     const sideBatches=facadeBatches(T,rails,railAt,turn,prefix,rev);
+     for(const o of sideBatches)o.name+='/rails';
+     parent.add(...facadeBatches(T,parts,point,yaw,prefix,rev),...sideBatches,...glass);
+     return true;
+   }
+ };
+}
+
+function registerWang(h,art){
+ const ring=h.rim[0],[ox,oz]=art.origin;
+ const edge=ring.findIndex(([x,z],i)=>{
+   const [u,v]=ring[(i+1)%ring.length];
+   return Math.abs((x+u)/2-ox+279)<2&&Math.abs((z+v)/2-oz+143)<2&&
+     Math.abs(z-v)<.02&&Math.abs(x-u)>21&&Math.abs(x-u)<27;
+ });
+ if(edge<0)return;
+ const [x,z]=ring[edge],[u,v]=ring[(edge+1)%ring.length];
+ const cx=(x+u)/2,cz=(z+v)/2;
+ const bridge=wangBridge(ring,ox,oz);
+ const door={x:cx+entryX,z:cz,normal:0,primary:true,width:2*halfDoor};
+ h.anchor=door;
+ const within=(a,c)=>Math.abs(a)<=6.3&&c<=0&&c>=-5.4;
+ const clear=(a,c)=>within(a,c)&&Math.abs(a)<6.1&&c> -5.12&&
+   (c<-.42||Math.abs(a-entryX)<halfDoor-.12)&&
+   !wangFurniture.some(([px,pz,w,d])=>Math.abs(a-px)<w/2+.12&&Math.abs(c-pz)<d/2+.12);
+ let floor,terrain;
+ Object.assign(art,{door,entryId:wangId+'-terrace',approach:12,pitch:-.1,drawElevation(b,ctx){return bridge&&ctx.i===bridge.edge?bridge.draw(ctx):wangLawn(b,ctx)},
+   splitContact(i,wall){
+     if(bridge&&i===bridge.edge){bridge.split(wall);return true}
+     if(i!==edge)return false;
+     wall(Math.min(x,u),cz,door.x-halfDoor,cz);
+     wall(door.x+halfDoor,cz,Math.max(x,u),cz);
+     return true;
+   },
+   blockedAt(X,Z){
+     if(Math.abs(X-cx)>85||Math.abs(Z-cz)>85)return false;
+     return !!bridge?.railAt(X,Z)||(contains(ring,X,Z)&&!clear(X-cx,Z-cz)&&!bridge?.clear(X,Z));
+   },
+   walkAt(X,Z){
+     const upper=bridge?.height(X,Z);
+     if(upper!=null)return upper;
+     if(floor==null||Math.abs(X-cx)>7.3||Z<cz-5.4||Z>cz+5)return;
+     const a=X-cx,c=Z-cz;
+     if(within(a,c))return floor;
+     if(c<0)return;
+     return entryGrade(terrain,floor,X,Z,a,c,6.3,5);
+   },
+   mapAt(X,Z,feet){
+     const a=X-cx,c=Z-cz;
+     if(!within(a,c)){
+       const y=bridge?.height(X,Z);
+       if(y!=null&&terrain&&Math.abs(feet-(y-terrain(door.x,door.z)))<2.15)return bridge.map(X,Z);
+       return;
+     }
+     if(floor==null||feet<-.6||feet>3.35)return;
+     return {name:'Wang Campus Center',localizePlan:localizeWang,plans:wangPlans,id:'1',room:'Punch’s Alley',
+       x:a,z:c+mapFront,planAngle:0,obstacles:planObstacles,
+       orientation:t('wang.orientation','Estimated ground floor · Terrace Lawn to the south')};
+   },
+   interior(b,{store,solid,offset,ground,tri}){
+     floor=b.base+sill;terrain=ground;b.doors.push({...door});
+     bridge?.build(b,{ground,store,solid,offset,tri});
+     // The terrace and north bridge have separate exterior approaches.
+     const pt=(a,c)=>[cx+a,entryGrade(ground,floor,cx+a,cz+c,a,c,6.3,5)+.012,cz+c];
+     apron(tri,pt,[-6.3,-4.725,-3.15,-1.575,0,1.575,3.15,4.725,6.3],
+       0,10,['#ae9d87','#b3a28c','#b19f88']);
+     if(!store||!offset)return;
+     const add=(a,c,w,d,lo,hi,kind='wall')=>store.add(solid(offset.x+cx+a,offset.z+cz+c,
+       w/2,d/2,0,offset.y+floor+lo,offset.y+floor+hi,kind));
+     for(const side of [-1,1])add(side*6.3,-2.7,.2,5.4,-.4,3.1);
+     add(0,-5.29,12.6,.2,-.4,3.1);
+     add(0,-2.7,12.6,5.4,3.09,3.57,'roof');
+     add(entryX,0,halfDoor*2,.28,2.49,3.1,'roof');
+     wangFurniture.forEach(([a,c,w,d],i)=>add(a,c,w,d,0,i===1||i===2?3.1:i===0?.82:i===6?.76:.63));
+   }
+ });
+}
+let wangGlass,bridgeGuardGlass,wangSolid,wangCube,wangDisk;
+const wangLights=new WeakMap();
+// Local metres from the facade midpoint, positive depth into the room.
+// Both the visible fixtures and the floor response use these same anchors.
+const terraceRow={x:[-4.5,-1.5,1.5,4.5],depth:2.25,y:3.457,floor:sill};
+const plazaRow={x:[-.8,1.1,3,4.9],depth:1.52,y:3.363,floor:.21};
+const floorFinishes=new WeakMap();
+function litFloor(T,night,row,width,depth,center,yaw,prefix,sourceRevision){
+ let finishes=floorFinishes.get(night);
+ if(!finishes)floorFinishes.set(night,finishes=new Map());
+ let paint=finishes.get(row);
+ if(!paint){
+   const timber=row===terraceRow;
+   paint=new T.MeshLambertMaterial({color:timber?'#b78c61':'#bfb3a4',polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+   paint.customProgramCacheKey=()=>sourceRevision+'-floor';
+   paint.onBeforeCompile=shader=>{
+     shader.uniforms.floorNight=night;
+     shader.uniforms.floorHeads={value:row.x.map(x=>new T.Vector3(x,row.depth-depth/2,row.y-row.floor))};
+     shader.vertexShader='varying vec2 finishXY;\n'+shader.vertexShader.replace(
+       '#include <begin_vertex>','#include <begin_vertex>\nfinishXY=position.xy;');
+     shader.fragmentShader='varying vec2 finishXY; uniform vec3 floorHeads[4]; uniform float floorNight;\n'+
+       shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+       vec2 course=finishXY/${timber?'vec2(1.85,0.145)':'vec2(0.8)'};
+       ${timber?'course.x+=0.5*mod(floor(course.y),2.0);':''}
+       vec2 seam=abs(fract(course+0.5)-0.5);
+       vec2 aa=max(fwidth(finishXY),vec2(0.0001));
+       vec2 edge=seam*${timber?'vec2(1.85,0.145)':'vec2(0.8)'};
+       vec2 line=1.0-smoothstep(vec2(0.0),aa+0.003,edge);
+       float tone=fract(sin(dot(floor(course),vec2(19.17,73.61)))*109.4);
+       float detail=1.0-smoothstep(0.015,0.09,max(aa.x,aa.y));
+       diffuseColor.rgb*=1.0+detail*((tone-0.5)*0.095-0.2*max(line.x,line.y));`)
+       .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+       // Downward cone times receiving cosine and inverse square falloff.
+       float pool=0.0;
+       for(int j=0;j<4;j++){
+         vec3 ray=floorHeads[j]-vec3(finishXY,0.0);
+         float invD2=1.0/dot(ray,ray);
+         float cosA=ray.z*sqrt(invD2);
+         pool+=smoothstep(0.70,0.97,cosA)*cosA*invD2;
+       }
+       reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.0,0.724,0.418)*pool*floorNight*3.4;`);
+   };
+   finishes.set(row,paint);
+ }
+ const mesh=new T.Mesh(new T.PlaneGeometry(width,depth),paint);
+ mesh.rotation.set(-Math.PI/2,yaw,0,'YXZ');mesh.position.set(...center);
+ mesh.name=prefix+'floor-finish';mesh.receiveShadow=true;
+ Object.assign(mesh.userData,{componentId:mesh.name,sourceRevision,glass:false,lightSource:false});
+ return mesh;
+}
+function recessedLights(T,night,lamps,prefix,sourceRevision){
+ const transform=new T.Object3D();
+ wangDisk??=new T.CircleGeometry(.132,12);
+ let lampPaint=wangLights.get(night);
+ if(!lampPaint){
+   lampPaint=new T.MeshBasicMaterial({color:0xffddad});
+   lampPaint.onBeforeCompile=shader=>{
+     shader.uniforms.wangDusk=night;
+     shader.fragmentShader='uniform float wangDusk;\n'+shader.fragmentShader.replace(
+       '#include <opaque_fragment>','outgoingLight *= mix(0.08,1.35,wangDusk);\n#include <opaque_fragment>');
+   };
+   wangLights.set(night,lampPaint);
+ }
+ const lights=new T.InstancedMesh(wangDisk,lampPaint,lamps.length);
+ lights.name=prefix+'downlights';
+ transform.rotation.set(Math.PI/2,0,0);transform.scale.setScalar(1);
+ lamps.forEach((p,i)=>{
+   transform.position.set(...p);transform.updateMatrix();lights.setMatrixAt(i,transform.matrix);
+ });
+ Object.assign(lights.userData,{componentIds:lamps.map((_,i)=>prefix+'downlight-'+(i+1)),
+   sourceRevision,glass:false,lightSource:true});
+ return lights;
+}
+// Use one shared unit cube and one material per finish. Local face metres
+// keep mortar, wood and concrete details stable across camera recentering.
+const finishes=new Map();
+function finishMaterial(T,kind){
+ if(finishes.has(kind))return finishes.get(kind);
+ const paint=new T.MeshLambertMaterial();
+ paint.customProgramCacheKey=()=>'wellesley-finish-1-'+kind;
+ paint.onBeforeCompile=shader=>{
+   shader.vertexShader='varying vec2 finishUV;\n'+shader.vertexShader.replace(
+     '#include <begin_vertex>',`#include <begin_vertex>
+     vec3 dims=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
+     vec3 localFace=(position+0.5)*dims;
+     finishUV=abs(normal.y)>0.5?localFace.xz:(abs(normal.x)>0.5?localFace.zy:localFace.xy);`);
+   const pattern=kind==='brick'?`
+     vec2 cell=finishUV/vec2(0.205,0.069);
+     cell.x+=0.5*mod(floor(cell.y),2.0);
+     vec2 joint=abs(fract(cell+0.5)-0.5)*vec2(0.205,0.069);
+     vec2 body=smoothstep(vec2(0.002),aa+0.005,joint);
+     float variation=finishNoise(floor(cell))-0.5;
+     vec3 brick=diffuseColor.rgb*(1.0+variation*0.19);
+     diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(0.38,0.29,0.235),brick,body.x*body.y),detail);`
+    :kind==='wood'?`
+     float grain=sin(finishUV.y*235.0+2.1*sin(finishUV.x*4.0+finishUV.y*23.0));
+     diffuseColor.rgb*=1.0+0.085*grain*(1.0-smoothstep(0.003,0.013,aa.y));`
+    :`
+     vec2 tie=(fract(finishUV/vec2(1.12,0.72))-0.5)*vec2(1.12,0.72);
+     float pit=1.0-smoothstep(0.012,0.018+max(aa.x,aa.y),length(tie));
+     float fleck=finishNoise(floor(finishUV*60.0))-0.5;
+     diffuseColor.rgb*=1.0+detail*(0.075*fleck-0.29*pit);`;
+   shader.fragmentShader=`varying vec2 finishUV;
+     float finishNoise(vec2 v){
+       vec3 p=fract(v.xyx*vec3(0.1031,0.1030,0.0973));
+       p+=dot(p,p.yzx+33.33);
+       return fract((p.x+p.y)*p.z);
+     }
+     `+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+     vec2 aa=max(fwidth(finishUV),vec2(0.0001));
+     float detail=1.0-smoothstep(0.008,0.042,max(aa.x,aa.y));
+     ${pattern}`);
+ };
+ finishes.set(kind,paint);
+ return paint;
+}
+function facadeBatches(T,parts,at,yaw,prefix,sourceRevision){
+ const groups=new Map();
+ for(const part of parts){
+   const kind=part.finish||'structure';
+   if(!groups.has(kind))groups.set(kind,[]);
+   groups.get(kind).push(part);
+ }
+ return Array.from(groups,([kind,group])=>facadeBatch(T,group,at,yaw,prefix,sourceRevision,kind));
+}
+function facadeBatch(T,parts,at,yaw,prefix,sourceRevision,kind){
+ wangCube??=new T.BoxGeometry();
+ wangSolid??=new T.MeshLambertMaterial();
+ const solid=new T.InstancedMesh(wangCube,kind==='structure'?wangSolid:finishMaterial(T,kind),parts.length);
+ const transform=new T.Object3D();
+ transform.rotation.y=yaw;
+ const slots=[];
+ transform.rotation.order='YXZ';
+ parts.forEach(({s,y,d,w,h,t,c,key,roll=0},i)=>{
+   transform.rotation.z=roll;
+   transform.position.set(...at(s,y,d));transform.scale.set(w,h,t);transform.updateMatrix();
+   solid.setMatrixAt(i,transform.matrix);solid.setColorAt(i,new T.Color(c));slots.push(prefix+key);
+ });
+ solid.name=prefix+kind;
+ Object.assign(solid.userData,{componentIds:slots,finish:kind,sourceRevision,glass:false,lightSource:false});
+ solid.castShadow=solid.receiveShadow=true;
+ return solid;
+}
+function wangLawn(b,{x,z,u,v,l,base,top,parent,T,night}){
+ const [ox,oz]=b.campusArt.origin;
+ if(Math.abs((x+u)/2-ox+279)>2||Math.abs((z+v)/2-oz+143)>2||
+    l<21||l>27||Math.abs(z-v)>1.2||top-base<7.5)return false;
+ if(x>u){[x,u]=[u,x];[z,v]=[v,z]}
+ const dx=(u-x)/l,dz=(v-z)/l,yaw=-Math.atan2(dz,dx),H=top-base;
+ const at=(s,y,d)=>[x+s*dx+d*dz,base+y,z+s*dz-d*dx];
+ const parts=[],prefix='wellesley-wang-campus-center/lawn/';
+ const part=(s,y,d,w,h,t,c,key='masonry',finish)=>parts.push({s,y,d,w,h,t,c,key,finish});
+ const wood='#955e43',frame='#3e3631',stone='#baa696',plaster='#ded8c9';
+ const span=12.6,left=(l-span)/2,right=left+span,depth=5.4;
+ const band=(lo,hi,t,c)=>part(l/2,(lo+hi)/2,t/2,span,hi-lo,t,c);
+ // Split the shell at the sill and parapet; the glazed area is empty.
+ for(const s of [left/2,l-left/2]){
+   part(s,(H-9)/2,.18,left,H+9,.36,b.colour,'brick','brick');
+   part(s,.32,.15,left,.64,.42,stone);
+ }
+ band(-9,.42,.45,stone);
+ band(H-.85,H,.43,stone);
+ part(l/2,H-.1,.03,l,.2,.66,'#86786a');
+ // Returns terminate inside the footprint. No opaque sheet at the pane.
+ for(const s of [left-.09,right+.09]){
+   part(s,H/2,depth/2,.18,H,depth,plaster,'returns');
+   part(s,H/2,.07,.32,H,.43,wood,'frame','wood');
+ }
+ part(l/2,.33,depth/2,span,.18,depth,'#b78c61','floor');
+ part(l/2,H-.75,depth/2,span,.16,depth,plaster,'ceiling');
+ part(l/2,H/2,depth,span,H,.18,'#b3ac9f','returns');
+ for(const s of [left+2.1,right-2.1])part(s,H/2,3.8,.36,H,.42,plaster,'posts');
+ const bottom=.42,head=H-.85;
+ const lintel=bottom+2.49;
+ for(let k=0;k<=8;k++){
+   const lo=k===2?lintel:bottom;
+   const jamb=k===1?-.0425:k===3?.0425:0;
+   part(left+k*span/8+jamb,(lo+head)/2,.23,k%4?.085:.17,head-lo,.16,frame,'frame');
+ }
+ part(l/2+entryX,lintel+.065,.23,2*halfDoor,.13,.22,frame,'frame');
+ for(const y of [3.48,4.02,head])part(l/2,y,.23,span,.11,.18,frame,'frame');
+ // The south edge of the 2006 ground plan is the pub/bistro (key 4).
+ // Recessed heads appear in the interior photo on p.117. Spacing and
+ // dusk response are artistic estimates, not a surveyed fixture layout.
+ part(l/2,3.75,depth/2,span,.48,depth,'#93392e','spandrel');
+ part(l/2,3.75,.12,span,.48,.17,wood,'spandrel','wood');
+ part(l/2,1.9,depth-.14,span,3,.07,'#9b3d2c','lining');
+ part(l/2,1.18,depth-1.02,span-1.5,.11,.81,wood,'counter','wood');
+ part(l/2,.77,depth-1.02,span-1.8,.76,.54,'#693932','counter');
+ for(const [a,c] of wangSeats){
+   part(l/2+a,.73,-c,.085,.62,.085,frame,'stool');
+   part(l/2+a,1.01,-c,.46,.09,.46,'#bc4930','stool');
+   part(l/2+a,.45,-c,.36,.06,.36,frame,'stool');
+ }
+ part(l/2+4.5,1.14,1.45,1.25,.08,.72,wood,'table','wood');
+ part(l/2+4.5,.77,1.45,.12,.7,.12,frame,'table');
+ part(l/2+4.5,.45,1.45,.55,.05,.5,frame,'table');
+ const lamps=[];
+ for(const offset of terraceRow.x){
+   const s=l/2+offset;
+   part(s,3.486,2.25,.34,.05,.34,frame,'housing');
+   lamps.push(at(s,terraceRow.y,terraceRow.depth));
+ }
+ // Stable slot IDs survive batching. The streamed group disposes instance
+ // buffers on retirement; unit geometry and materials are shared.
+ const solids=facadeBatches(T,parts,at,yaw,prefix,wangRevision);
+ const lights=recessedLights(T,night,lamps,prefix,wangRevision);
+ // Separate panes stop at both jambs. There is no pane across the sill.
+ wangGlass??=new T.MeshPhongMaterial({color:0xadc8ca,specular:0x889f9e,
+   shininess:44,transparent:true,opacity:.23,depthWrite:false,side:T.DoubleSide});
+ const panes=[];
+ function glaze(a,b,y0,y1,id){
+   const pane=new T.Mesh(new T.PlaneGeometry(b-a,y1-y0),wangGlass);
+   pane.position.set(...at(l/2+(a+b)/2,(y0+y1)/2,.24));
+   pane.rotation.y=yaw;pane.name=prefix+id;
+   Object.assign(pane.userData,{componentId:pane.name,sourceRevision:wangRevision,glass:true,lightSource:false});
+   panes.push(pane);
+ }
+ glaze(...wangPanes[0],bottom,3.48,'west-pane');
+ glaze(...wangPanes[1],bottom,3.48,'east-pane');
+ glaze(entryX-halfDoor,entryX+halfDoor,lintel+.13,3.48,'transom');
+ glaze(-span/2,span/2,4.02,head,'upper-pane');
+ parent.add(...solids,lights,...panes,litFloor(T,night,terraceRow,span,depth,
+   at(l/2,sill,depth/2),yaw,prefix,wangRevision));
+ return true;
+}
+
+// Plaza elevation: Wellesley College Davis Museum, About and Visit.
+// Recessed entrance left of the red welcome panel. Architectural depth,
+// mullion positions and grade inferred. Upper study ends at level 2 landing.
+// Expose just the documented flight and landings, not the full gallery.
+const {foot,going,count,rise,width,near,lowEnd,highEnd}=davisFlight;
+const head=foot-going*count,back=near-width;
+const onDavisStair=(a,c)=>a>=highEnd&&a<=lowEnd&&c>=back&&c< -4.8&&
+  (a>=foot||c<=near);
+const stairRise=a=>Math.min(count,Math.max(0,Math.ceil((foot-a)/going-1e-8)))*rise/count;
+const stairWalls=[
+ // centre X, centre Z, width, depth, bottom and top above plaza floor
+ [(-5.9+foot)/2,-4.89,5.9+foot,.18,0,6.24],
+ [(lowEnd+5.9)/2,-4.89,5.9-lowEnd,.18,0,6.24],
+ [(highEnd+lowEnd)/2,back-.09,lowEnd-highEnd+.36,.18,0,6.24],
+ [highEnd-.09,(back+near)/2,.18,width,0,6.24],
+ [lowEnd+.09,(back-4.8)/2,.18,-4.8-back,0,6.24]
+];
+const museumNames={'Entrance':'entry','Davis Museum lobby':'lobby','Maple stair':'maple',
+ 'Lower landing':'lower','Upper landing':'upper','Davis Plaza':'plazaExit'};
+function localizeDavis(f){
+ const label=p=>({...p,name:t('wellesley.'+museumNames[p.name],p.name)});
+ return frontageView({...f,floorLabel:t(f.id==='1'?'wellesley.plazaLevel':'wellesley.second',f.floorLabel),
+   features:f.features.map(label),rooms:f.rooms.map(label)},f.id==='1'?lobbyPanes:[]);
+}
+const lobbyPlans=davisPlans.map(localizeDavis);
+const lobbyObstacles=guideWalls(5.72,4.8,davisEntry,davisHalf).filter((_,i)=>i!==2)
+ // The guide joins occupied cells diagonally. Keep its turns back from
+ // the two jambs without narrowing the modeled stair or changing solids.
+ .concat(stairWalls.map(([x,z,w,d,y,top],i)=>[x,y,z+mapFront,w+(i<2 ? .8 : 0),top-y,d]));
+function registerDavis(h,art){
+ const [ox,oz]=art.origin,ring=h.rim[0];
+ const edge=ring.findIndex(([x,z],i)=>{
+   const [u,v]=ring[(i+1)%ring.length];
+   return Math.abs((x+u)/2-ox+154.65)<1.5&&Math.abs((z+v)/2-oz+69.45)<1.5&&
+     Math.abs(Math.hypot(x-u,z-v)-12)<.4&&v>z;
+ });
+ if(edge<0)return;
+ const [x,z]=ring[edge],[u,v]=ring[(edge+1)%ring.length],l=Math.hypot(x-u,z-v);
+ const dx=(x-u)/l,dz=(z-v)/l,cx=(x+u)/2,cz=(z+v)/2,yaw=-Math.atan2(dz,dx);
+ const at=(a,c)=>[cx+dx*a-dz*c,cz+dz*a+dx*c];
+ const [X,Z]=at(davisEntry,0),door={x:X,z:Z,normal:yaw,primary:true,width:2*davisHalf};
+ h.anchor=door;
+ const local=(p,q)=>[(p-cx)*dx+(q-cz)*dz,(q-cz)*dx-(p-cx)*dz];
+ const inside=(a,c)=>c<=0&&c>=-4.8&&Math.abs(a)<=5.72;
+ const gapLeft=davisEntry-davisHalf,gapRight=davisEntry+davisHalf;
+ const [a1,b1]=at(gapLeft,0),[a2,b2]=at(gapRight,0);
+ let floor,terrain;
+ Object.assign(art,{entryId:'wellesley-davis-plaza',door,approach:12,pitch:-.1,
+   splitContact(i,wall){
+     if(i!==edge)return false;
+     wall(u,v,a1,b1);wall(a2,b2,x,z);return true;
+   },
+   blockedAt(p,q){
+     if(Math.abs(p-cx)>60||Math.abs(q-cz)>60||!contains(ring,p,q))return false;
+     const [a,c]=local(p,q);
+     if(onDavisStair(a,c))return false;
+     return !inside(a,c)||(c< -4.6&&(a<foot||a>lowEnd))||Math.abs(a)>5.6||(c>-.48&&Math.abs(a-davisEntry)>davisHalf-.1);
+   },
+   walkAt(p,q){
+     if(floor==null||Math.abs(p-cx)>10||Math.abs(q-cz)>10)return;
+     const [a,c]=local(p,q);
+     if(onDavisStair(a,c))return floor+stairRise(a);
+     if(inside(a,c))return floor;
+     if(c< -1e-6||c>4||Math.abs(a)>6.72)return;
+     return entryGrade(terrain,floor,p,q,a,c,5.72,4);
+   },
+   mapAt(p,q,feet){
+     const [a,c]=local(p,q),stair=onDavisStair(a,c);
+     if(floor==null||feet<-.5||feet>(stair?rise:0)+3.3||(!inside(a,c)&&!stair))return;
+     const upper=stair&&stairRise(a)>=rise/2;
+     const level=lobbyPlans[upper?1:0];
+     const room=stair?(upper?(a<=head?0:1):(a>=foot?2:3)):(a< -2.74?0:1);
+     return {name:'Davis Museum',plans:lobbyPlans,id:level.id,x:a,z:c+mapFront,planAngle:-yaw,
+       obstacles:lobbyObstacles,room:level.rooms[room].name,localizePlan:localizeDavis,
+       orientation:upper?t('wellesley.limit','Draft ends at landing · Galleries unmapped'):
+         t('wellesley.plazaSide','Estimated lobby · Plaza at bottom')};
+   },
+   interior(b,{ground,store,offset,solid,tri}){
+     terrain=ground;floor=b.base+plazaRow.floor;b.doors.push({...door});
+     // Plaza paving continues to the draft arrival on existing terrain.
+     // No guessed steps, accessible bypass or continuation across the road.
+     const pt=(a,c)=>{
+       const [p,q]=at(a,c);
+       return [p,entryGrade(ground,floor,p,q,a,c,5.72,4)+.013,q];
+     };
+     const colors=['#cbbdad','#c7b9aa','#c9bcad'];
+     const cols=[-5.72,davisEntry,-2.78,-1.36,0,1.43,2.86,4.29,5.72];
+     // Moneo 0859-06: the open plaza spans the lobby frontage.
+     // End at the arrival. Bollard line and crosswalk are unregistered.
+     apron(tri,pt,cols,0,24,colors);
+     if(!store||!offset)return;
+     function solidAt(a,c,w,d,y,top){
+       const [p,q]=at(a,c);
+       store.add(solid(offset.x+p,offset.z+q,w/2,d/2,yaw,offset.y+floor+y,offset.y+floor+top,y>0?'roof':'wall'));
+     }
+     for(const k of [-1,1])solidAt(k*5.8,-2.4,.2,4.8,-.25,3.4);
+     for(const row of stairWalls)solidAt(...row);
+     solidAt((highEnd+lowEnd)/2,(back+near)/2,lowEnd-highEnd,width,6.24,6.44);
+     solidAt(0,-2.4,11.8,4.8,3.16,3.4);
+     solidAt(davisEntry,0,2*davisHalf,.4,2.78,3.25);
+   },
+   drawElevation(b,{i,base,top,parent,T,signs,night}){
+     if(i!==edge)return false;
+     const paint='#d4cec1',metal='#ccc9bf',dark='#574d46',H=top-base;
+     const parts=[];
+     function block(s,y,d,w,h,t,c,finish){
+       const key=c===metal||c===dark?'metal':c==='#98251d'?'red-panel':'concrete';
+       parts.push({s,y,d,w,h,t,c,key,finish});
+     }
+     block(0,-4.405,-.16,l,9.21,.32,paint);
+     block(0,(H+3.35)/2,-.16,l,H-3.35,.32,paint,'concrete');
+     // Horizontal formwork joints above the entrance lettering,
+     // with vertical breaks aligned to the three piers above.
+     const marks=[-3.72,.66,5.04];
+     for(let j=1;j<=7;j++){
+       const y=4.52+j*(H-4.52)/8;
+       block(0,y,.006,l,.017,.016,'#b1aba0');
+     }
+     for(const a of marks)block(a,(H+4.52)/2,.006,.018,H-4.52,.016,'#aaa497');
+     block(0,.115,-2.4,11.8,.19,4.8,'#bfb3a4');
+     block(0,3.485,-2.4,11.8,.23,4.8,paint);
+     // Maple enclosure and dark treads in the architect's stair view.
+     // Use the height of each individual tread in either direction.
+     const flightZ=(back+near)/2,datum=plazaRow.floor;
+     const runPart=(s,y,d,w,h,t,c,key,finish)=>parts.push({s,y:y+datum,d,w,h,t,c,key,finish});
+     for(const [s,d,w,t,lo,hi] of stairWalls){
+       runPart(s,(lo+hi)/2,d,w,hi-lo,t,'#d6a463','maple-panel','wood');
+     }
+     runPart((highEnd+lowEnd)/2,6.34,flightZ,lowEnd-highEnd,.2,width,'#ece2d2','stair-ceiling');
+     runPart((foot+lowEnd)/2,-.08,(back-4.8)/2,lowEnd-foot,.16,-4.8-back,'#635f59','landing');
+     runPart((highEnd+head)/2,rise-.08,flightZ,head-highEnd,.16,width,'#625953','landing');
+     const step=rise/count;
+     for(let j=0;j<count;j++){
+       const a=foot-(j+.5)*going,y=(j+1)*step;
+       runPart(a,y-step/2,flightZ,going,step,width,j%2?'#5a5550':'#605b55','tread');
+       runPart(a+going/2-.014,y+.002,flightZ,.028,.009,width,'#999087','nosing');
+     }
+     // Paired handrails follow the same nosing slope. Standoffs remain
+     // on the wall side, keeping the middle of the flight clear.
+     for(const side of [-1,1]){
+       const d=flightZ+side*(width/2-.075);
+       parts.push({s:(head+foot)/2,y:datum+rise/2+.91,d,w:Math.hypot(foot-head,rise),
+         h:.043,t:.043,c:'#80776a',roll:-Math.atan2(rise,foot-head),key:'rail'});
+       for(let k=1;k<=5;k++){
+         const a=foot-(foot-head)*k/6;
+         runPart(a,rise*k/6+.89,d+side*.04,.034,.04,.085,'#645b52','rail-support');
+       }
+     }
+     for(const k of [-1,1]){
+       block(k*5.81,1.79,-2.4,.18,3.2,4.8,paint);
+       block(k*(l/2+5.72)/2,1.79,-.16,l/2-5.72,3.2,.32,paint);
+     }
+     block(davisEntry,3.17,.63,3.44,.32,2.3,paint,'concrete');
+     block(davisEntry,3.18,-.09,2*davisHalf,.38,.18,dark);
+     // Visit photograph: a narrow fixed light separates the open
+     // threshold from the red panel. Its angle and width are estimated.
+     const [start,end]=lobbyPanes[1],sideWidth=sideEnd-sideStart;
+     block((sideEnd+start)/2,1.78,-.1,start-sideEnd,3.15,.21,'#98251d');
+     block(gapLeft-.055,1.79,-.14,.11,3.18,.21,metal);
+     block(sideStart,1.79,-.02,.11,3.18,.21,metal);
+     block(sideEnd,1.79,-.14,.078,3.18,.21,metal);
+     block((sideStart+sideEnd)/2,.29,-.08,sideWidth,.16,.27,metal);
+     block((sideStart+sideEnd)/2,3.18,-.08,sideWidth,.38,.27,metal);
+     for(let j=0;j<=5;j++)block(start+j*(end-start)/5,1.79,-.08,.069,3.18,.15,metal);
+     block((start+end)/2,.34,-.1,end-start,.26,.23,paint);
+     wangGlass??=new T.MeshPhongMaterial({color:0xadc8ca,specular:0x889f9e,
+       shininess:44,transparent:true,opacity:.23,depthWrite:false,side:T.DoubleSide});
+     const glass=new T.Mesh(new T.PlaneGeometry(end-start,2.88),wangGlass);
+     const [p,q]=at((start+end)/2,-.105);
+     glass.position.set(p,base+1.91,q);glass.rotation.y=yaw;
+     glass.name='wellesley-davis-museum/plaza/lobby-glass';
+     Object.assign(glass.userData,{componentId:glass.name,sourceRevision:'davis-lobby-v9',glass:true,lightSource:false});
+     const sidelight=new T.Mesh(new T.PlaneGeometry(Math.hypot(sideWidth,.12),2.62),wangGlass);
+     const [sx,sz]=at((sideStart+sideEnd)/2,-.08);
+     sidelight.position.set(sx,base+1.68,sz);
+     sidelight.rotation.y=yaw+Math.atan2(.12,sideWidth);
+     sidelight.name='wellesley-davis-museum/plaza/sidelight';
+     Object.assign(sidelight.userData,{...glass.userData,componentId:sidelight.name});
+     // Recessed points visible through the plaza glazing. Spacing estimated.
+     const lamps=plazaRow.x.map(s=>{
+       // Shallow metal trim below the concrete soffit and above the disk.
+       parts.push({s,y:3.369,d:-plazaRow.depth,w:.315,h:.009,t:.315,c:metal,key:'housing'});
+       const [x,z]=at(s,-plazaRow.depth);
+       return [x,base+plazaRow.y,z];
+     });
+     const [fx,fz]=at(0,-2.4),prefix='wellesley-davis-museum/plaza/',rev='davis-lobby-v9';
+     const point=(s,y,d)=>{const [p,q]=at(s,d);return [p,base+y,q]};
+     parent.add(...facadeBatches(T,parts,point,yaw,prefix,rev),glass,sidelight,recessedLights(T,night,lamps,prefix,rev),
+       litFloor(T,night,plazaRow,11.44,4.8,[fx,base+plazaRow.floor,fz],yaw,prefix,rev));
+     const [a,c]=at(1.85,0);
+     signs.push({name:'DAVIS MUSEUM',theme:{tint:paint},engraved:true,letterHeight:.68,
+       projection:.03,plaque:base+4.02,front:{nx:-dz,nz:dx,a,c,l:6.9}});
+     return true;
+   }
+ });
+}

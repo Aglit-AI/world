@@ -1,17 +1,20 @@
+import {t} from '../i18n.js';
 // © OpenStreetMap contributors, ODbL https://www.openstreetmap.org/copyright
-// OSM nodes 5614711178 (mall/B1), 3146857129 (station exit), 12074439603 (G-008).
+// OSM nodes 5614711178 (mall/B1), 3146857129 (station exit).
 // Exit access https://english.visitseoul.net/attractions/Goto-Mall/ENP029546
 // Twin aisles https://www.koreatodo.com/express-bus-terminal-shopping
 // Estimate the northern aisle halfway between the footprint axis and north edge
 // of way 1354860678. Stop before the widened ends. No inferred stair or cross links.
 export const mallSeoul = {
+  id: 'goto-mall',
+  visitorMap: 'https://gotomall.kr/en/map',
   name: 'GOTO Mall',
   city: 'Seoul',
   aliases: ['고투몰', '강남터미널지하쇼핑몰', 'Gangnam Terminal Underground Mall',
     'Express Bus Terminal Underground Shopping Center', 'GoToMall'],
   source: 'https://www.openstreetmap.org/way/1354860678',
   entrances: [
-    { name: 'Express Bus Terminal Station Exit 8-1', lat: 37.5060148, lon: 127.0038235, level: -1 },
+    { name: 'Express Bus Terminal Station Exit 8-1', approachOnly:true, lat: 37.5060148, lon: 127.0038235, level: -1 },
   ],
   paths: [
     { level: -1, width: 4, points: [
@@ -24,8 +27,8 @@ export const mallSeoul = {
       [37.5073704, 127.0087],
     ] },
   ],
-  shops: [
-    { name: '프랭크버거 반포고투몰점', lat: 37.5061242, lon: 127.0042104, level: -1 },
-  ],
-  note: 'B1 north aisle estimated from the mall outline. Width defaults to 4 m. Exit 8-1 marks surface access to B1. © OpenStreetMap contributors (ODbL).',
+  // G-008 conflicts with the visitor directory. Keep the unit out of
+  // search and scene signs until a dated storefront matches its location.
+  shops: [],
+  note: t('mall.seoulRoute','Exit 8-1 is about 137 m from the mall. The connecting route is unmapped. The north aisle and its 4 m width are estimates.')+' © OpenStreetMap contributors (ODbL).',
 };

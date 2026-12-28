@@ -1,9 +1,11 @@
 import * as T from 'three';
+import {remnantGuide} from './remnants.js';
 import {t,locale} from '../i18n.js';
+import {examine} from '../speciesExam.js';
 import {landmarks} from './planetMap.js';
 import {spotFeet} from './starSurface.js';
 
-// Load field notes with the space package only, including translations.
+// Keep space descriptions and their translations in the flight package.
 if(new Intl.Locale(locale).language==='es'){
   const [base,notes]=await Promise.all([import('../locales/es.js'),import('../locales/space-es.js')]);
   Object.assign(base.default,notes.default);
@@ -63,51 +65,32 @@ const entries={
 };
 const nearby={Tycho:43,Copernicus:47,Gale:77,Jezero:23,
   'Mare Imbrium':480,'Mare Tranquillitatis':360,'Mare Moscoviense':120};
-const solar=['plasma','loop','flare','spots'];
-function show(G,body,name,key){
-  const choices=body.id==='Sun'?solar:body.id==='Moon'?['Moon','maria']:[body.id];
-  const topics=[key,...choices.filter(id=>entries[id]&&id!==key)];
-  G.sys.ui.registerPanel('spaceStudy',t('study.title','Field notes'),{contextual:true,build(host){
-    const page=document.createElement('article');
-    page.className='space-notes scroll';
-    host.append(page);
-    const make=(tag,text)=>{
-      const el=document.createElement(tag);
-      el.textContent=text;page.append(el);return el;
-    };
-    make('small',body.id==='Sun'?name+' · '+t('study.model','Simulated solar activity'):name);
-    const heading=make('h3',''),note=make('p',''),link=make('a',t('study.source','Read the NASA source')+' ↗');
-    link.target='_blank';link.rel='noopener noreferrer';
-    const buttons=new Map();
-    function select(id){
-      const [title,paragraph,path]=entries[id];
-      heading.textContent=title;note.textContent=paragraph;
-      link.href=path.startsWith('https://')?path:'https://science.nasa.gov/'+path+'/';
-      for(const [k,b] of buttons){
-        b.setAttribute('aria-pressed',String(k===id));
-        b.classList.toggle('gold',k===id);
-      }
-      page.scrollTop=0;
-    }
-    if(topics.length>1){
-      const row=make('div','');
-      for(const id of topics){
-        const button=document.createElement('button');
-        button.className='btn';button.textContent=entries[id][0];button.onclick=()=>select(id);
-        row.append(button);buttons.set(id,button);
-      }
-    }
-    select(key);
-  }});
-  G.sys.ui.openMenu('spaceStudy');
-  return true;
-}
 
-export function observations(G,terrain,signal,label){
+// Use the same one-subject interaction as wildlife. The normal dialogue
+// layer leaves the actual feature visible behind the description.
+export function observations(G,terrain,signal){
   const direction=new T.Vector3(),point=new T.Vector3(),over=new T.Vector3(),inverse=new T.Quaternion();
-  let local,sites=[],key;
-  const action={kind:'observation',enabled:false,prompt:t('study.inspect','Inspect'),label:'',
-    use:()=>!!(action.enabled&&G.focus===action&&local&&key&&show(G,local,label(local),key))};
+  let local,sites=[],key,source,subject,factor,magnify=1;
+  const action={kind:'observation',enabled:false,prompt:'Examine',label:'',use(){
+    if(!action.enabled||G.focus!==action||G.uiHold||!key)return false;
+    if(subject){
+      const guide=subject.describe?.()||remnantGuide(subject,factor);
+      if(!examine({name:subject.id,guide}))return false;
+      magnify=1;
+      const gaia=subject.binaryPeriod;
+      source={title:subject.exoplanet?'NASA Exoplanet Archive':gaia?'ESA · Gaia DR4':'NASA',
+        text:guide.description,url:subject.url||(gaia?'https://gea.esac.esa.int/archive/documentation/GDR4/Gaia_archive/chap_datamodel/sec_dm_performance_verification/ssec_dm_bh_two_body_orbit.html':
+          subject.type==='hole'?'https://science.nasa.gov/universe/black-holes/':'https://science.nasa.gov/universe/stars/types/')};
+      return true;
+    }
+    if(local!==terrain.body)return false;
+    const [name,description,path]=entries[key];
+    if(!examine({name,guide:{description}}))return false;
+    magnify=local.id==='Sun'?({loop:2,flare:2.5,spots:2.1,plasma:1.5}[key]||1):1;
+    const title=local.id==='Sun'?'NASA · '+t('study.model','Simulated solar activity'):'NASA';
+    source={title,text:description,url:path.startsWith('https://')?path:'https://science.nasa.gov/'+path+'/'};
+    return true;
+  }};
   G.interactables.push(action);
   function clear(){
     if(G.focus===action)G.focus=null;
@@ -136,7 +119,7 @@ export function observations(G,terrain,signal,label){
     const along=-direction.dot(terrain.relative);
     const disc=along*along-h*(2*r+h);
     const hit=along>0&&disc>=0;
-    if(!hit&&!terrain.walking&&(h>r*.025||direction.dot(terrain.up)>.24))return;
+    if(!hit&&(h>r*.025||direction.dot(terrain.up)>.24))return;
     inverse.copy(terrain.axes.quaternion).invert();
     over.copy(terrain.up).applyQuaternion(inverse);
     point.copy(terrain.relative);
@@ -153,17 +136,18 @@ export function observations(G,terrain,signal,label){
     for(const s of sites)if(s.center.dot(point)>s.edge||h<10&&s.center.dot(over)>s.edge)return s.key;
     if(Object.hasOwn(entries,b.id))return b.id;
   }
-  function offer(camera,available){
+  function offer(camera,available,object,rate){
     const b=terrain.body;
     clear();
-    if(!available||!b||G.uiHold||G.mode!=='play'||G.focus)return;
-    key=choose(camera,b);
+    if(!available||(!b&&!object)||G.uiHold||G.mode!=='play'||G.focus)return;
+    subject=object;factor=rate;
+    key=subject?'body':choose(camera,b);
     if(!key)return;
-    action.label=entries[key][0];action.enabled=true;G.focus=action;
+    action.label=subject?subject.id:entries[key][0];action.enabled=true;G.focus=action;
   }
   function input(it){
     if(!it.interact||G.focus!==action||!action.enabled)return false;
     return G.sys.quests?.interact?G.sys.quests.interact():action.use();
   }
-  return {offer,input};
+  return {offer,input,get zoom(){return G.mode==='dialogue'&&G.dialogue.id==='world_species'?magnify:1;},get source(){return source;}};
 }

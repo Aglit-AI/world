@@ -1,91 +1,135 @@
+import {dress} from '../pet/plush.js';
+import {outfit} from '../pet/outfits.js';
+import {expression,headShape} from '../pet/expression.js';
+import {batch,oval,loft,cream,ink} from '../pet/sculpt.js';
+import {part} from '../toon.js';
+import {sweep} from '../pet/wear.js';
 import {exhaustJet} from './exhaust.js';
 import * as T from 'three';
 
-// A one-metre flight companion with a pressure bubble and two folding wings.
-function galacticBear(){
-  const bear=new T.Group(),head=new T.Group(), wings=[];
-  bear.add(head); head.position.y=.25;
-  const fur=0xab532a,cream=0xffdda0,eye=0x231b2d,teal=0x0cb6b4,gold=0xffbb43,navy=0x223856;
-  function ball(group,color,x,y,z,w,h=w,d=w,opts={}){
-    const mesh=new T.Mesh(new T.SphereGeometry(1,20,14),new T.MeshStandardMaterial({color,...opts}));
-    mesh.position.set(x,y,z);mesh.scale.set(w,h,d);group.add(mesh);return mesh;
+const gold='#ffbd4c',navy='#293957',sides=[-1,1];
+function ring(color,x,y,z,radius,width,ry=0,rx=0){
+  return part(new T.TorusGeometry(radius,width,16,72),color,{x,y,z,ry,rx});
+}
+function star(color,x,y,z,r){
+  const shape=new T.Shape();
+  for(let i=0;i<8;i++){
+    const a=i*Math.PI/4,l=i%2?r*.36:r;
+    shape[i?'lineTo':'moveTo'](l*Math.sin(a),l*Math.cos(a));
   }
-  ball(bear,0xeee8d7,0,-.18,0,.245,.29,.215);
-  ball(bear,navy,0,-.14,-.2,.24,.26,.14);
-  ball(bear,teal,0,-.32,0,.245,.08,.21);
-  ball(bear,navy,0,-.15,.206,.136,.089,.04);
-  ball(bear,gold,0,-.15,.25,.052);
-  ball(head,fur,0,0,0,.32,.28,.27);
-  ball(head,cream,0,-.09,.23,.15,.115,.072);
-  ball(head,eye,0,-.047,.297,.062,.038,.028);
-  for(const s of [-1,1]){
-    ball(head,fur,.235*s,.18,0,.106);
-    ball(head,0x612b27,.235*s,.18,.056,.066);
-    ball(head,eye,.122*s,.023,.25,.037,.047,.028);
-    ball(head,0xffffff,.122*s-.009,.042,.274,.011);
-    ball(head,0xe98a66,.19*s,-.052,.213,.04,.024,.02);
-    ball(head,0x743622,.031*s,-.126,.3,.036,.009,.008).rotation.z=.25*s;
-    ball(bear,navy,.14*s,-.425,.085,.118,.108,.156);
-    ball(bear,0xf8ede0,.26*s,-.15,.03,.097,.182,.11).rotation.z=.54*s;
-    ball(bear,gold,.32*s,-.25,.09,.097);
-    ball(head,teal,.36*s,-.015,0,.058,.125,.124);
-    const wing=new T.Group();bear.add(wing);wings.push(wing);wing.position.set(s*.19,-.065,-.15);
-    for(let i=0;i<5;i++){
-      const a=.84-i*.32, l=.36-.034*i;
-      const feather=ball(wing,[0x137ead,0x07c5bd,0x5de2cc,0xffba49,0xf07b45][i],
-        s*l*Math.cos(a),l*Math.sin(a),.026*i,.084,l,.049);
-      feather.rotation.z=s*(a-Math.PI/2);
+  shape.closePath();
+  return part(new T.ShapeGeometry(shape),color,{x,y,z});
+}
+
+function galacticBear(style){
+  const bear=new T.Group(),head=new T.Group(),wings=[];
+  bear.add(head);head.position.y=.262;head.scale.setScalar(.578);
+  const {body:fur,trim:suit}=style;
+  const face=[headShape(style,false),oval(cream,0,-.148,.446,.209,.139,.065),
+    oval(ink,0,-.085,.507,.077,.048,.032),oval('#fffada',-.022,-.068,.536,.023,.009,.005)];
+  const uniform=[
+    loft([[0,-.434,0,0,0],[0,-.406,0,.195,.17],[0,-.325,0,.24,.206],
+      [0,-.12,0,.248,.214],[0,-.04,0,.236,.207],[0,.018,0,0,0]],suit),
+    ring(gold,0,-.014,0,.266,.033,0,Math.PI/2),
+    ring(navy,0,-.056,0,.249,.024,0,Math.PI/2),
+    ring(cream,0,-.318,0,.228,.024,0,Math.PI/2),
+    oval(navy,0,-.179,.197,.106,.102,.028),
+    ring(gold,0,-.179,.221,.076,.009),star(cream,0,-.179,.231,.057)];
+  for(const s of sides){
+    face.push(oval(fur,s*.411,.316,0,.193,.19,.158),
+      oval('#7c403c',s*.428,.329,.079,.134,.129,.092),
+      oval('#ffaf83',s*.422,.328,.112,.11,.104,.068),
+      sweep([[0,-.132,.512,.011],[s*.052,-.176,.516,.012],[s*.104,-.143,.502,.003]],ink),
+      oval(navy,s*.573,-.037,0,.101,.211,.209),
+      oval(suit,s*.63,-.037,0,.086,.17,.164),
+      ring(gold,s*.699,-.037,0,.092,.014,s*Math.PI/2),
+      oval(cream,s*.715,-.037,0,.017,.058,.058));
+    uniform.push(oval(navy,s*.152,-.406,.064,.117,.107,.147),
+      oval(suit,.268*s,-.16,.04,.103,.185,.117,.54*s),
+      oval(cream,.314*s,-.225,.075,.103,.059,.116,.54*s),
+      oval(gold,.327*s,-.279,.102,.091,.096,.096),
+      oval(gold,.288*s,-.251,.169,.045));
+    const wing=new T.Group();bear.add(wing);wings.push(wing);
+    wing.position.set(s*.19,-.085,-.146);
+    const feathers=[];
+    for(let i=0;i<4;i++){
+      const a=.764-i*.397,l=.73-i*.063;
+      const x=s*l*Math.cos(a),y=l*Math.sin(a);
+      feathers.push(sweep([[0,0,0,.036],[x*.456,y*.38,.019*i,.097],
+        [x*.779,y*.674,.023*i,.078],[x,y+.075,.028*i,.002]],
+        k=>k>.8?cream:[navy,suit,'#ffad46','#eb6549'][i],{steps:32,sides:18,squash:.59}));
     }
+    batch(wing,feathers,.005);
   }
-  ball(head,0xb5efff,0,0,0,.389,.389,.389,{transparent:true,opacity:.13,depthWrite:false,roughness:.12});
-  ball(head,0xffffff,-.206,.217,.243,.027,.084,.015,{transparent:true,opacity:.65}).rotation.z=-.65;
-  const seal=new T.Mesh(new T.TorusGeometry(.273,.034,12,48),new T.MeshStandardMaterial({color:gold}));
-  seal.rotation.x=Math.PI/2;seal.position.y=-.023;bear.add(seal);
+  batch(bear,uniform,.005);batch(head,face,.01);
+  const eyes=expression(head,'galactic_bear',style);
+  dress(head,style,.505,-.478,1.21);
+  // Clear at the centre, sky blue at the rim so the eyes remain legible.
+  const visor=new T.Mesh(new T.SphereGeometry(.708,80,52),new T.ShaderMaterial({
+    transparent:true,depthWrite:false,
+    vertexShader:`varying float edge;
+      void main(){
+        vec4 mv=modelViewMatrix*vec4(position,1.);
+        edge=1.-max(0.,dot(normalize(normalMatrix*normal),normalize(-mv.xyz)));
+        gl_Position=projectionMatrix*mv;
+      }`,
+    fragmentShader:`varying float edge;
+      void main(){
+        gl_FragColor=vec4(.48,.91,1.,.035+.79*pow(edge,3.));
+        #include <colorspace_fragment>
+      }`
+  }));
+  head.add(visor);
+  batch(head,[oval('#ffffff',-.296,.419,.484,.033,.117,.023,-.53,-.52,-.58),
+    oval('#fffefa',-.183,.534,.433,.028)],0);
   bear.userData.animate=time=>{
-    wings.forEach((w,i)=>w.rotation.y=(i?1:-1)*(.34+Math.sin(time*6)*.46));
+    wings.forEach((w,i)=>w.rotation.y=sides[i]*(.34+Math.sin(time*6)*.46));
     head.rotation.z=.09*Math.sin(time*1.5);head.rotation.y=.18*Math.sin(time*.9);
+    eyes.scale.y=Math.min(1,.08+Math.abs(time%4-3.85)*12);
+    eyes.position.z=.024*(1-eyes.scale.y);
   };
   return bear;
 }
 
-// The same metre-scale craft is used by the portrait, follower and flight.
-// +Z is forward. The pilot sits ahead of the player's saddle.
-export function bearRocket(){
-  const root=new T.Group(),pilot=galacticBear();
-  root.add(pilot);pilot.position.set(0,1.18,.63);
-  const ivory=0xfff1d2,brass=0xf3b155,teal=0x218c94,blue=0x253552,red=0xde6545;
-  function part(geometry,color,x,y,z){
-    const m=new T.Mesh(geometry,new T.MeshLambertMaterial({color,
-      emissive:new T.Color(color).multiplyScalar(.1)}));
-    root.add(m);m.position.set(x,y,z);return m;
+// +Z is forward. Keep the existing saddle and nozzle hardpoints.
+export function bearRocket(raw){
+  const style=outfit('galactic_bear',raw);
+  const root=new T.Group(),pilot=galacticBear(style);
+  root.add(pilot);pilot.position.set(0,1.18,.585);
+  const {hull,bands,fins}=style;
+  const pieces=[];
+  function shell(color,profile){
+    const points=profile.map(([z,r])=>new T.Vector2(r,z));
+    pieces.push(part(new T.LatheGeometry(points,88),color,{y:.55,rx:Math.PI/2}));
   }
-  function tube(front,back,len,z,color){
-    const mesh=part(new T.CylinderGeometry(front,back,len,24),color,0,.55,z);
-    mesh.rotation.x=Math.PI/2;return mesh;
-  }
-  tube(.31,.34,1.68,0,ivory);
-  tube(.31,.315,.08,.82,brass);
-  tube(.22,.31,.29,1.005,teal);
-  tube(.015,.224,.37,1.335,red);
-  tube(.35,.34,.12,-.8,teal);
-  tube(.3,.2,.26,-.99,blue);
-  tube(.2,.25,.12,-1.18,brass);
-  const saddle=part(new T.SphereGeometry(1,18,12),blue,0,.856,-.15);
-  saddle.scale.set(.265,.084,.41);
-  for(const s of [-1,1]){
-    const fin=part(new T.SphereGeometry(1,16,10),red,s*.4,.52,-.72);
-    fin.scale.set(.13,.056,.47);fin.rotation.y=-s*.62;
-    for(const z of [-.37,-.13,.11]){
-      const rim=part(new T.CylinderGeometry(.068,.068,.05,16),brass,.321*s,.55,z);
-      rim.rotation.z=Math.PI/2;
-      const port=part(new T.CylinderGeometry(.05,.05,.051,16),blue,.325*s,.55,z);
-      port.rotation.z=Math.PI/2;
+  shell(hull,[[-.942,0],[-.91,.235],[-.83,.298],[-.64,.342],[-.43,.371],
+    [-.12,.386],[.28,.39],[.55,.379],[.76,.358],[.938,.314],[1.02,.28],[1.03,0]]);
+  shell(bands,[[.752,.345],[.771,.36],[.875,.341],[.981,.311],[1.081,.272],[1.12,.23]]);
+  shell(fins,[[1.057,.266],[1.092,.269],[1.197,.229],[1.301,.174],[1.382,.119],[1.436,.067],[1.458,.028],[1.461,0]]);
+  shell(bands,[[-.914,.203],[-.899,.251],[-.827,.307],[-.704,.34],[-.664,.333]]);
+  shell(navy,[[-1.17,0],[-1.224,.172],[-1.168,.234],[-1.03,.198],[-.933,.229],[-.864,.257]]);
+  pieces.push(ring(gold,0,.55,.767,.355,.018),ring(gold,0,.55,1.078,.271,.017),
+    ring(gold,0,.55,-.707,.335,.016),ring(gold,0,.55,-1.189,.224,.026),
+    oval(navy,0,.901,-.146,.255,.049,.374),
+    ring(navy,0,.905,.553,.258,.037,0,Math.PI/2));
+  for(const s of sides){
+    const fin=loft([[0,0,0,0,0],[0,.075,0,.069,.273],[0,.234,-.052,.083,.24],
+      [0,.383,-.182,.058,.172],[0,.518,-.319,.029,.09],[0,.591,-.456,0,0]],
+      k=>k>.83?cream:k>.72?gold:fins,44,7);
+    fin.rotateZ(-s*1.36).translate(s*.245,.493,-.672);pieces.push(fin);
+    for(const [z,x,r] of [[-.377,.373,.071],[-.097,.386,.088],[.199,.39,.071]]){
+      pieces.push(ring(navy,s*x,.56,z,r+.008,.017,s*Math.PI/2),
+        ring(gold,s*(x+.009),.56,z,r,.012,s*Math.PI/2),
+        oval('#33638c',s*x,.56,z,.019,r,r),
+        oval('#b4fcff',s*(x+.018),.58,z+.021,.006,.014,.023,0,0,.66));
     }
+    pieces.push(star(gold,0,0,0,.109).rotateY(s*Math.PI/2).translate(s*.385,.551,.511));
   }
+  pieces.push(ring(gold,0,.55,-1.204,.172,.009),
+    oval('#59e4ff',0,.55,-1.193,.115,.115,.028));
+  batch(root,pieces,.006);
   const flame=exhaustJet([[0,0,.215,1.36]]);
-  flame.position.set(0,.55,-1.24);
-  flame.rotation.x=Math.PI/2;
-  root.add(flame);
+  flame.position.set(0,.55,-1.24);flame.rotation.x=Math.PI/2;root.add(flame);
   root.userData.animate=(time,thrust=0)=>{
     pilot.userData.animate(time);
     flame.userData.burn(thrust,time);

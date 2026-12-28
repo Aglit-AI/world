@@ -8,14 +8,14 @@ const skies={
   Jupiter:[0x9d5843,0xffe1b8], Saturn:[0xba8044,0xffe7a3],
   Uranus:[0x50adba,0xaef3ec], Neptune:[0x244da5,0x81b6ff]
 };
-export const photosphere=b=>!!(b&&(b.id==='Sun'||b.star&&b.radius>0));
-export const envelope=b=>photosphere(b)||!!skies[b?.id];
+export const photosphere=b=>!!(b&&(b.id==='Sun'||b.star&&!b.type&&b.radius>0));
+export const envelope=b=>photosphere(b)||!!(b?.band||skies[b?.id]);
 
 // At stellar scale, even one triangle of a globe can bridge hundreds of
 // kilometres. Cast against the same sphere in a local tangent frame. The
 // stable quadratic root keeps the limb continuous down to the last metre.
 export function cloudDeck(body){
-  const r=body.radius,band=skies[body.id],star=!band,solar=body.id==='Sun';
+  const r=body.radius,band=body.band||skies[body.id],star=!band,solar=body.id==='Sun';
   const hot=solar?0xffef99:body.color||0xd6eaff;
   const uniforms={
     high:{value:new T.Color(star?hot:band[1])},
@@ -29,7 +29,7 @@ export function cloudDeck(body){
   const chase=new T.Vector3();
   if(star)Object.assign(uniforms,{phases:{value:phases},eye:{value:new T.Vector2()},
     heightKm:{value:0},power:{value:0},basis:{value:new T.Matrix3()},spotFeet:{value:spotFeet}});
-  const mat=new T.ShaderMaterial({uniforms,defines:star?{PHOTOSPHERE:1}:{},transparent:true,depthWrite:false,depthTest:false,
+  const mat=new T.ShaderMaterial({uniforms,defines:solar?{PHOTOSPHERE:1,SOLAR_ACTIVE:1}:star?{PHOTOSPHERE:1}:{},transparent:true,depthWrite:false,depthTest:false,
     vertexShader:`varying vec2 p;
       void main(){p=position.xy;gl_Position=vec4(position.xy,0.,1.);}`,
     fragmentShader:`

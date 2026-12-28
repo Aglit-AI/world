@@ -1,12 +1,12 @@
 import {envelope,photosphere} from './cloudDeck.js';
 import {HORIZON} from './universe.js';
-import {surface,hasGround} from './surface.js';
-import {flyby} from './minor.js';
-import {mu,temperature} from './physical.js';
+import {surface,hasGround,hasSurface,arrivalHeight} from './surface.js';
+import {flyby,savedMinor} from './minor.js';
+import {mu,temperature,LIGHT_SPEED} from './physical.js';
 import {bearings} from './bearings.js';
 import {mapNav,mapTrip,mapBrowse} from '../mapControls.js';
 import {objects} from './remnants.js';
-import {extras} from './extras.js';
+import {extras,fleet} from './extras.js';
 import {moons,quarter} from './moons.js';
 import {loadMoons} from './models.js';
 import {atmosphere,skyLayers} from './atmosphere.js';
@@ -14,7 +14,8 @@ import {navigation} from './navigation.js';
 import {observations} from './observations.js';
 import {spaceArrival} from './guide.js';
 import {pilot,limit as topSpeed,rateText,compactLy} from './pilot.js';
-import {worlds,giants,fillDestinations} from './destinations.js';
+import {neighbourhood,survey} from './systems.js';
+import {giants,fillDestinations} from './destinations.js';
 import * as T from 'three';
 import {t,number} from '../i18n.js';
 import {distanceKm,compactKm} from '../distance.js';
@@ -29,7 +30,23 @@ import {chart} from './chart.js';
 import {regionalSky,starRow} from './starField.js';
 import {firmament,radiusOf,horizon} from './sky.js';
 import {INK} from '../anime/look/palette.js';
-import {PC,LY,AU,xyz,solar,position,orient,data,globe,dispose} from './models.js';
+import {sceneTime,useOrbitSky} from '../berkeley/astronomy.js';
+import {PC,LY,AU,xyz,solar,position,sightline,projectGlobe,orient,data,globe,dispose} from './models.js';
+
+// Once flight is loaded the ground sky uses the identical topocentric
+// rays. No orbit tables, renderer or network dependencies on normal start.
+const skyEarth={id:'Earth'},skyMoon={id:'Moon',radius:solar.Moon},skySun={id:'Sun',radius:solar.Sun};
+const groundAxes=new T.Object3D();
+useOrbitSky((lat,lon,ms)=>{
+  const date=new Date(ms);
+  orient(groundAxes,'Earth',date);
+  const frame=horizon(groundAxes,lat,lon);
+  const eye=new T.Vector3(0,solar.Earth,0).applyQuaternion(frame.clone().invert()).add(position(skyEarth,date));
+  const ray=body=>sightline(body,date,eye).clone().sub(eye).applyQuaternion(frame);
+  const sun=ray(skySun),moon=ray(skyMoon);
+  return {sunRadius:solar.Sun/sun.length(),moonRadius:solar.Moon/moon.length(),
+    sun:sun.normalize().toArray(),moon:moon.normalize().toArray()};
+});
 
 const clamp=T.MathUtils.clamp;
 const label=b=>b.pin?t('space.coordinates','Space coordinates'):t('space.'+b.id,b.id);
@@ -94,6 +111,46 @@ export async function prepareDestination(id){
   loadedQuarter=quarter();
   if(id&&!satellites.some(m=>m.id===id)&&!moons.some(m=>m.id===id&&m.parent==='Jupiter'))throw Error('Missing orbital data');
 }
+// Resolve just the saved object. Never deserialize a game model, an asset
+// path or an orbit from storage. A missing catalog falls back to the same
+// inertial coordinates, even when travelling between galaxies.
+export async function resumeLink(fix){
+  const vector=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(Number.isFinite);
+  if(fix?.version!==1||!vector(fix.pos,3)||Math.hypot(...fix.pos)>HORIZON*1.01||
+    !vector(fix.view,4)||Math.abs(Math.hypot(...fix.view)-1)>.001)return;
+  const [x,y,z]=fix.pos;
+  const fallback={kind:'space',xyz:[x/LY,-z/LY,y/LY],resume:fix};
+  const id=fix.id;
+  if(typeof id!=='string'||!vector(fix.offset,3)||!vector(fix.rotation,4)||
+    ![fix.pitch,fix.yaw,fix.zoom,fix.roll].every(Number.isFinite))return fallback;
+  try{
+    let body;
+    if(fix.exoplanet){
+      const db=await survey(),row=db.byName.get(id);
+      if(row&&!row.unplaced)body=(await db.load(row.system)).planets.find(p=>p.id===id);
+    }else if(fix.hostPlanet){
+      const db=await survey(),row=db.byName.get(fix.hostPlanet);
+      if(row&&!row.unplaced)body=(await db.load(row.system)).star;
+    }else if(fix.galaxy){
+      const row=(await data('galaxies')).find(a=>a[0]===id);
+      if(row)body={id,galaxy:true,center:xyz(row[1],row[2],row[3]).multiplyScalar(PC)};
+    }else if(fix.minor)body=await savedMinor(fix.minor,id);
+    else if(fix.craft)body=(await fleet()).find(b=>b.id===id);
+    else{
+      await prepareDestination(id);
+      body=catalog().find(b=>b.id===id);
+      if(!body&&fix.star){
+        const ui={target:document.createElement('select')};
+        extras(ui,[],label,new AbortController().signal,starRow);
+        body=await ui.lookupStar(id);
+      }
+    }
+    if(body?.id===id&&Math.hypot(...fix.offset)<HORIZON&&Math.abs(Math.hypot(...fix.rotation)-1)<.001)
+      return {kind:'space',spawn:body,resume:fix};
+  }catch(error){console.warn('[space] resuming at saved coordinates',error);}
+  return fallback;
+}
+
 function catalog(){
   const bodies=Object.entries(solar).map(([id,radius])=>({id,radius}));
 
@@ -101,20 +158,14 @@ function catalog(){
   function direction(ra,dec){
     return xyz(Math.cos(ra*rad)*Math.cos(dec*rad),Math.sin(ra*rad)*Math.cos(dec*rad),Math.sin(dec*rad));
   }
-  for(const [id,ra,dec,pc,r,m,au,period,epoch,inclination] of worlds){
-    const line=direction(ra,dec),inc=(inclination??90)*rad;
-    const across=direction(ra+90,0).multiplyScalar(au*AU);
-    const near=direction(ra,dec+90).multiplyScalar(Math.cos(inc)).addScaledVector(line,-Math.sin(inc)).multiplyScalar(au*AU);
-    bodies.push({id,rock:true,radius:6371*r,gravity:9.80665*m/(r*r),center:line.multiplyScalar(pc*PC),
-      orbit:{period,epoch:epoch??2451545,across,near}});
-  }
   for(const [id,ra,dec,pc,r] of giants){
     bodies.push({id,host:id.split('-')[0],star:true,radius:r*solar.Sun,center:direction(ra,dec).multiplyScalar(pc*PC),color:new T.Color(0xffa36a)});
   }
   bodies.push(...moons.filter(m=>m.parent==='Jupiter'));
   if(loadedQuarter===quarter())bodies.push(...satellites);
-  for(const [id,ra,dec,pc,type,mass,host] of objects){
-    bodies.push({id,host,type,mass,center:direction(ra,dec).multiplyScalar(pc*PC),
+  for(const [id,ra,dec,pc,type,mass,host,binaryPeriod] of objects){
+    bodies.push({id,host,type,mass,binaryPeriod,candidate:!!binaryPeriod&&Number(id.slice(7))>3,
+      alias:id==='Sagittarius A*'?'Sgr A*':id==='Cygnus X-1'?'Cyg X-1':'',center:direction(ra,dec).multiplyScalar(pc*PC),
       radius:mass?2.95325*mass:type==='whiteDwarf'?5800:12,estimatedRadius:type==='pulsar',star:type!=='hole'});
   }
   return bodies;
@@ -146,7 +197,7 @@ export function previewChart(body,header,launchRocket){
   function choose(dest){
     ui.target.value=String(bodies.indexOf(dest));
     ui.heading.textContent=label(dest);
-    const now=new Date();
+    const now=new Date(sceneTime());
     ui.note.textContent=[detail(dest),distance(position(earth,now).distanceTo(position(dest,now)))].filter(Boolean).join(' · ');
   }
   extras(ui,bodies,label,signal,starRow);
@@ -157,7 +208,7 @@ export function previewChart(body,header,launchRocket){
   ui.spawn.onclick=()=>launchRocket(ui.spawn,{spawn:bodies[+ui.target.value],site:ui.site.value});
   body.append(ui.panel);
   const layer=header.value;
-  choose(bodies[layer==='1'?10:1]);
+  choose(layer==='1'?bodies.find(b=>b.id==='Sagittarius A*'):bodies[1]);
   if(layer==='2')ui.spawn.disabled=ui.fly.disabled=ui.target.disabled=true;
   atlas.attach(header,layer);
   let frame;
@@ -207,7 +258,7 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
   // Ascents keep the existing World mount. Build the distant chase rig
   // only if the rider actually needs it for another body or a route.
   function prepareChase(){
-    ship=rocket();chase=chaseView(ship);bear=bearRocket();
+    ship=rocket();chase=chaseView(ship);bear=bearRocket(G.world.outfits?.galactic_bear);
     // World-style stepped light and dark ink silhouettes on the two foreground figures.
     const ink=new T.MeshBasicMaterial({color:INK,side:T.BackSide});
     for(const figure of [ship,bear]){
@@ -253,7 +304,7 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
     announced=key;
     if(contact)atPhotosphere=body;
     const subtitle=contact?t('space.photosphere','Photosphere'):site?label(body):body.id==='Moon'?'':body.parent?label({id:body.parent}):
-      body.galaxy?'':body.host||(
+      body.galaxy?'':body.primary||body.host||(
       body.center?t('space.milky','Milky Way'):t('space.solar','Solar System'));
     emit('area:entered',{id:'space:'+key,name:site||label(body),subtitle,first:true});
   }
@@ -265,10 +316,11 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
   const attitude=new T.Euler(0,0,0,'YXZ');
   let piloting=false,departing=!!departureModel;
   const terrain=surface(G,observer,signal),rocks=flyby(signal,scene);
-  const manual=pilot(scene,observer,signal,terrain),motion=manual.state;
+  const manual=pilot(scene,observer,signal,terrain,G),motion=manual.state;
+  const nearby=neighbourhood(signal);
   const air=atmosphere(G,bodies[0],observer,manual,departureModel?.layers);
   const showBearings=bearings(G,observer,label,signal);
-  const study=observations(G,terrain,signal,label);
+  const study=observations(G,terrain,signal);
   const nav=navigation(G,observer,terrain,signal,label,body=>{
     // The camera is already at the rendered viewpoint, including after
     // inspecting a body from Maps. Continue from it without a relocation.
@@ -287,6 +339,7 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
     if(observer.length()>=.997*HORIZON)return t('space.cosmic','Cosmic Horizon');
     if(piloting)return atlas.region||motion.region;
     if(current.minor||current.craft||!current.center&&!current.pin)return t('space.solar','Solar System');
+    if(current.primary)return current.primary;
     if(current.host)return current.host;
     if(current.galaxy)return current.id;
     return t('space.milky','Milky Way');
@@ -303,6 +356,47 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
     model.visible=false;
     scene.add(model);
   }
+  let restored=link?.resume,rendered=false;
+  function checkpoint(){
+    if(!rendered||!model||busy)return;
+    const fix={version:1,pos:observer.toArray(),view:camera.quaternion.toArray(),
+      zoom:air.active?camera.fov/45:zoom,yaw,pitch,roll,piloting,walking:terrain.walking};
+    // The atmospheric camera can keep steering all the way to deep
+    // space. Only fix the coordinates to Earth while actually near it.
+    const b=!flight&&(air.active&&air.height<1600?bodies[0]:local());
+    if(!b||b.pin||b.nebula)return fix;
+    const offset=terrain.body===b?terrain.relative:observer.clone().sub(position(b,frameDate));
+    const axes=new T.Object3D();
+    if(!b.center&&!b.minor&&!b.craft)orient(axes,b.id,frameDate);
+    return Object.assign(fix,{id:b.id,star:b.star,exoplanet:b.exoplanet,craft:!!b.craft,galaxy:b.galaxy,hostPlanet:b.hostPlanet,
+      minor:b.minor?b.kind:undefined,offset:offset.toArray(),rotation:axes.quaternion.toArray(),
+      surface:terrain.body===b});
+  }
+  function restoreView(fix,b,date){
+    // Resume at rest. Never replay a boost or a guided route on reload.
+    camera.quaternion.fromArray(fix.view).normalize();
+    if(Number.isFinite(fix.zoom))zoom=clamp(fix.zoom,.04,3);
+    if(b&&!fix.piloting){
+      yaw=fix.yaw;pitch=fix.pitch;roll=fix.roll;
+      return;
+    }
+    if(b){
+      const axes=new T.Object3D();
+      if(!b.center&&!b.minor&&!b.craft)orient(axes,b.id,date);
+      const turn=axes.quaternion.multiply(new T.Quaternion().fromArray(fix.rotation).normalize().invert());
+      const offset=new T.Vector3().fromArray(fix.offset).applyQuaternion(turn);
+      camera.quaternion.premultiply(turn);
+      if(fix.surface&&(hasGround(b)||envelope(b)))terrain.resume(b,model,date,offset,fix.walking);
+      else observer.copy(position(b,date)).add(offset);
+      motion.near=b;
+      if(b.craft||b.minor)manual.track(b,position(b,date));
+    }else observer.fromArray(fix.pos);
+    piloting=true;
+    attitude.setFromQuaternion(camera.quaternion,'YXZ');
+    yaw=attitude.y;pitch=attitude.x;roll=attitude.z;
+    if(terrain.walking&&G.player.ride?.rocket)G.sys.mount?.dismount();
+  }
+  if(current.pin&&restored){restoreView(restored);restored=null;}
   function linkView(){
     const v=observer.clone(),dir=camera.getWorldDirection(new T.Vector3());
 
@@ -335,10 +429,10 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
 
       :current.craft||current.type?detail(current)
       :current.parent?label({id:current.parent})+' · '+t('space.satellite','Calculated orbit · Illustrative surface')
-      :current.rock?t('space.generated','Generated terrain · estimated orbit')
+      :current.exoplanet?t('space.generated','Generated terrain · estimated orbit')
       :current.galaxy?t('space.disk','Catalog position · illustrative galaxy')
       :current.star?[detail(current),t('space.star','Catalog position · illustrative star')].filter(Boolean).join(' · ')
-      :t('space.utc','Solar System · UTC')+' '+new Date().toISOString().slice(0,19).replace('T',' ');
+      :t('space.utc','Solar System · UTC')+' '+new Date(sceneTime()).toISOString().slice(0,19).replace('T',' ');
     if(!flight&&!piloting&&!current.galaxy)ui.note.textContent=region()+' · '+ui.note.textContent;
     ui.speed.disabled=ui.target.disabled=busy||!!flight;
     ui.fly.disabled=busy||!!flight||(!!model&&!piloting&&selected()===current);
@@ -347,7 +441,7 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
     if(busy) ui.status.textContent='';
 
     else if(!flight) {
-      const now=new Date();
+      const now=new Date(sceneTime());
       ui.status.textContent=!piloting&&selected()===current?t('space.drag','Drag or use arrow keys to look around'):
         [label(selected()),detail(selected())].filter(Boolean).join(' · ')+' · '+distance((piloting||current.pin?observer:position(current,now)).distanceTo(position(selected(),now)));
     }
@@ -398,10 +492,12 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
       }
       if(!model) {
         current=body;model=next;scene.add(model);
-        const date=new Date();
+        const date=new Date(sceneTime());
         observer.copy(position(body,date));
-        if(site||envelope(body)){
-          if(envelope(body))terrain.approach(body,model,site,camera,date);
+        if(restored){
+          restoreView(restored,body,date);restored=null;
+        }else if(site||hasSurface(body)){
+          if(!site||envelope(body))terrain.approach(body,model,site,camera,date);
           else if(hasGround(body))terrain.spawn(body,model,site,camera,date);
           else{
             orient(model,body.id,date);
@@ -416,13 +512,13 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
       else {
         // A guided transfer begins and ends outside the two surfaces.
         // Compute offsets before adding large stellar coordinates.
-        const date=new Date(),a=position(current,date),b=position(body,date);
+        const date=new Date(sceneTime()),a=position(current,date),b=position(body,date);
         const axis=b.clone().sub(observer).normalize();
         if(!axis.lengthSq())axis.set(0,0,1);
         const side=new T.Vector3(0,1,0).cross(axis).normalize();
         const inbound=axis.clone().negate().addScaledVector(side,.58).normalize();
         const fit=Math.max(1,.86/camera.aspect);
-        const range=b=>(b.id==='Saturn'?6:b.type==='hole'?10:3.32)*fit;
+        const range=b=>hasSurface(b)?1+arrivalHeight(b)/b.radius:(b.type==='hole'?10:3.32)*fit;
         const start=observer.clone();
         piloting=false;manual.reset();directionInput.setScalar(0);
         const end=b.clone().addScaledVector(inbound,range(body)*(radiusOf(body)||0));
@@ -451,7 +547,12 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
   };
   ui.visitPlace=(body,site)=>{
     if(signal.aborted||busy||flight)return;
-    if(!bodies.includes(body)){bodies.push(body);add(body);}
+    const previous=bodies.findIndex(b=>b.exoplanet);
+    if(body.exoplanet&&previous>=0){
+      bodies[previous]=body;
+      const opt=Array.from(ui.target.options).find(o=>+o.value===previous);
+      if(opt)opt.textContent=label(body);
+    }else if(!bodies.includes(body)){bodies.push(body);add(body);}
     ui.target.value=String(bodies.indexOf(body));
     finish();travel(body,true,site);
   };
@@ -474,13 +575,13 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
     else directionInput.clampLength(0,1).multiplyScalar(it.sprint?1.6:1);
     if(it.drop&&canDescend()&&model){
       motion.free=!motion.free;
-      if(local()?.id==='Earth'&&G.sys.real)arriveEarth(new Date());
+      if(local()?.id==='Earth'&&G.sys.real)arriveEarth(new Date(sceneTime()));
       else if(!piloting){attitude.setFromQuaternion(camera.quaternion,'YXZ');pitch=attitude.x;yaw=attitude.y;}
       piloting=true;return;
     }
     // Looking around a visited asteroid or station orbits the moving
     // subject. Only propulsion leaves this inspection frame.
-    const lookAway=!flight&&!current.minor&&!current.craft&&(it.lookX||it.lookY);
+    const lookAway=!flight&&!current.minor&&!current.craft&&!current.type&&!current.exoplanet&&(it.lookX||it.lookY);
     if(!piloting&&!busy&&model&&(directionInput.lengthSq()||lookAway)){
       // Steering permanently disengages the route at its actual location.
       if(flight){
@@ -494,21 +595,27 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
     // The surface controller consumes each drag in the local frame.
     // Applying it here too used to turn the camera twice near a landing.
     if(!terrain.anchored){
-      yaw-=it.lookX;
+      const c=piloting?Math.cos(roll):1,s=piloting?Math.sin(roll):0;
+      yaw-=c*it.lookX+s*it.lookY;
       const limit=piloting?Math.PI/2:1.48;
-      pitch=clamp(pitch+(piloting||current.pin||flight?-1:1)*it.lookY,-limit,limit);
+      pitch=clamp(pitch+(piloting||current.pin||flight?-1:1)*(c*it.lookY-s*it.lookX),-limit,limit);
     }
-    if(it.zoom)zoom=clamp(zoom*Math.exp(it.zoom*.22),.2,3);
+    if(it.zoom)zoom=clamp(zoom*Math.exp(it.zoom*.22),!piloting&&current.type==='hole'?.04:.2,3);
   }
-  let nextLocalCheck=0,wasWalking=false,frameDate=new Date();
+  let nextLocalCheck=0,wasWalking=false,frameDate=new Date(sceneTime());
   // Sample the same ephemeris and camera as the last frame, at HUD cadence.
   // The location readout stays local even when aiming at a distant world.
   const normal=new T.Vector3(),toStar=new T.Vector3(),inverse=new T.Quaternion();
   function reading(){
     const body=flight?.body||local();
+    if(body?.exoplanet){
+      const gap=terrain.body===body?terrain.height:observer.distanceTo(position(body,frameDate))-body.radius;
+      return {body,temp:body.temperature,source:t('exo.temperature','Equilibrium estimate · NASA Exoplanet Archive'),
+        range:gap>=10000?compactKm(gap,2):distanceKm(Math.max(0,gap))};
+    }
     if(body?.star&&body.radius){
       const gap=terrain.body===body?terrain.height:observer.distanceTo(body.center)-body.radius;
-      return {body,temp:body.temperature,source:t('space.colorTemp','Estimated from stellar color'),
+      return {body,temp:body.temperature,source:body.catalogTemperature?'NASA Exoplanet Archive':t('space.colorTemp','Estimated from stellar color'),
         range:gap>=.01*LY?compactLy(gap):gap>=10000?compactKm(gap,2):distanceKm(Math.max(0,gap))};
     }
     if(body?.minor||body?.craft){
@@ -527,16 +634,45 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
     const range=piloting||flight?(gap>=10000?compactKm(gap,2):distanceKm(Math.max(0,gap))):'';
     return {body,temp,source,range};
   }
+  let lens=1,sonic=false,luminal=false;
+  let clockBody=null,here=0,far=0,factor=1;
+  const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)');
+  function instruments(dt,elapsed){
+    const body=!flight&&local();
+    const hole=body?.type==='hole'?body:null;
+    if(clockBody!==hole){clockBody=hole;here=far=0;factor=1;}
+    if(hole){
+      // Schwarzschild coordinate time per proper second for a hovering
+      // observer. Stay outside the same safety radius as manual flight.
+      const r=piloting?observer.distanceTo(hole.center)/hole.radius:camera.position.length();
+      factor=1/Math.sqrt(1-1/Math.max(1.08,r));
+      if(dt&&!busy){here+=elapsed;far+=elapsed*factor;}
+    }
+    if(!dt||busy)return;
+    const speed=flight?.rate??(piloting?motion.rate:0);
+    // Mach 1 is a familiar Earth-air reference, not sound in a vacuum.
+    // Hysteresis keeps a small speed fluctuation from repeating the toast.
+    const light=speed>=LIGHT_SPEED*(1-1e-8);
+    if(light&&!luminal)
+      emit('toast',{kind:'info',text:speed<1.01*LIGHT_SPEED?t('speed.light','Traveling at light speed'):t('speed.beyond','Passed light speed')});
+    else if(speed>=.343&&!sonic&&speed<LIGHT_SPEED)
+      emit('toast',{kind:'info',text:air.active&&air.height<15?t('speed.sonic','Traveling at the speed of sound'):t('speed.sound','Passed Earth’s speed of sound')});
+    sonic=speed>=.343||sonic&&speed>.26;
+    luminal=light||luminal&&speed>.75*LIGHT_SPEED;
+  }
   function draw(renderer,world,eye){
-    const now=performance.now(),dt=G.mode!=='play'||G.uiHold||document.hidden||now-prevTime>500?0:Math.min(motion.free||terrain.walking ? .35:.15,(now-prevTime)/1000),date=new Date();
+    const now=performance.now(),dt=G.mode!=='play'||G.uiHold||document.hidden||now-prevTime>500?0:Math.min(motion.free||terrain.walking ? .35:.15,(now-prevTime)/1000),date=new Date(sceneTime());
+    const elapsed=(now-prevTime)*.001;
     prevTime=now;frameDate=date;
+    lens+=(study.zoom-lens)*(reduceMotion.matches?1:1-Math.exp(-Math.min(.1,elapsed)*7));
     if(!flight&&now-lastClock>1000){
       lastClock=now;refresh();
     }
     camera.aspect=renderer.domElement.clientWidth/Math.max(1,renderer.domElement.clientHeight);
-    camera.fov=flight||current.pin||piloting?45*zoom:45;camera.updateProjectionMatrix();
+    camera.fov=(flight||current.pin||piloting?45*zoom:45)/lens;camera.updateProjectionMatrix();
     const fit=Math.max(1,.86/camera.aspect);
     if(model?.userData.earth)model.userData.earth.visible=false;
+    const localBodies=nearby(now,observer,bodies,nav.target||current);
     if(departing){
       air.start(eye,date);departing=false;piloting=true;refresh();
       // Compile the distant scene during the last fully local frames.
@@ -555,7 +691,7 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
       const sun=current.orbit?current.center.clone().sub(center):current.center||current.id==='Sun'?new T.Vector3(3,1,4):center.clone().negate();
       light.position.copy(sun).normalize();
       if(current.craft)ambient.intensity=.62;
-      if(!current.center) orient(model,current.id,date);
+      if(!piloting&&!flight&&!current.center)orient(model,current.id,date);
       // A single, camera-relative astronomical frame. Normalize lengths only
       // after subtracting the observer so apparent angular size is preserved.
       if(flight){
@@ -563,7 +699,7 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
         advance(f,dt);
         // Retarget the live endpoint. Even a short transfer can carry a
         // small moon hundreds of kilometres past its departure-time fix.
-        if(!f.body.center){
+        if(!f.body.center||f.body.orbit){
           const offset=position(f.body,date).sub(f.b);
           f.b.add(offset);f.end.add(offset);
           f.axis.subVectors(f.end,f.start).normalize();
@@ -580,26 +716,34 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
         ui.note.textContent=label(f.body)+' · '+distance(observer.distanceTo(f.end));
         ui.status.textContent=rateText(f.rate)+' · '+Math.round(100*f.t)+'%';
         const place=(mesh,body,location,amount)=>{
-          const delta=location.clone().sub(observer);
+          const seen=sightline(body,date,observer,location);
+          const delta=seen.clone().sub(observer);
           const radius=radiusOf(body);
           // No physical radii for galaxy illustrations or unknown star sizes.
           // These models fade from view outside inspection range.
           const scale=radius?radius/Math.max(radius,delta.length()):1/(3.32*fit+amount*1e4);
           mesh.visible=scale>.00012;
-          mesh.scale.multiplyScalar(100*scale/mesh.scale.x);
+          projectGlobe(mesh,body,seen,date,delta.length(),100*scale);
           mesh.position.copy(delta.normalize().multiplyScalar(100));
-          if(!body.center)orient(mesh,body.id,date);
         };
-        if(!current.pin)place(model,current,f.a,f.progress);
+        if(!current.pin)place(model,current,center,f.progress);
         place(f.next,f.body,f.b,1-f.progress);
         if(f.body.orbit)light.position.subVectors(f.body.center,f.b).normalize();
         else if(!f.body.center&&f.body.id!=='Sun')light.position.copy(f.b).negate().normalize();
         if(f.t===1){
           dispose(model);model=f.next;current=f.body;flight=null;
-          zoom=1;model.position.setScalar(0);model.scale.multiplyScalar(1/model.scale.x);model.visible=true;
-          const n=current.orbit?light.position:current.center||current.id==='Sun'?new T.Vector3(3,1,4).normalize():f.b.clone().negate().normalize();
-          yaw=Math.atan2(f.inbound.x,f.inbound.z)-Math.atan2(n.x,n.z)-.52;
-          pitch=Math.asin(f.inbound.y)-Math.asin(n.y);
+          if(hasSurface(current)){
+            // Continue from the last transfer frame, including any player
+            // look and zoom. Do not reframe the world for the viewport.
+            piloting=true;motion.near=current;
+            attitude.setFromQuaternion(camera.quaternion,'YXZ');
+            yaw=attitude.y;pitch=attitude.x;roll=attitude.z;
+          }else{
+            zoom=1;model.position.setScalar(0);model.scale.multiplyScalar(1/model.scale.x);model.visible=true;
+            const n=current.center?new T.Vector3(3,1,4).normalize():f.b.clone().negate().normalize();
+            yaw=Math.atan2(f.inbound.x,f.inbound.z)-Math.atan2(n.x,n.z)-.52;
+            pitch=Math.asin(f.inbound.y)-Math.asin(n.y);
+          }
           milestone=current.id==='Sun'?'sun_chaser':current.star?'interstellar':current.galaxy?'beyond_milky_way':null;
           refresh();
         }
@@ -615,7 +759,7 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
           motion.free=false;
           directionInput.setScalar(0);
         }
-        manual.update(busy?0:dt,directionInput,camera,bodies,current,model,date,now,air.active?air.ground:null,nav.target||selected(),field?.near,nav);
+        manual.update(busy?0:dt,directionInput,camera,localBodies,current,model,date,now,air.active?air.ground:null,nav.target||selected(),field?.near,nav);
         if(terrain.body){
           if(air.active){air.stop();zoom=camera.fov/45;}
           earthMap=false;
@@ -635,7 +779,8 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
             air.exit();close();return;
           }
         }
-        if(motion.near&&!motion.near.center&&motion.near.id!=='Sun')
+        if(motion.near?.orbit)light.position.subVectors(motion.near.center,position(motion.near,date)).normalize();
+        else if(motion.near&&!motion.near.center&&motion.near.id!=='Sun')
           light.position.copy(position(motion.near,date)).normalize().negate();
       }else{
         {
@@ -650,7 +795,7 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
             earth.scale.setScalar(450*6371/radial.length());orient(earth,'Earth',date);
             view.copy(radial).normalize();
             const across=new T.Vector3(0,1,0).cross(view).normalize();
-            view.applyAxisAngle(across,pitch-.84).applyAxisAngle(new T.Vector3(0,1,0),yaw+.35);
+            view.applyAxisAngle(across,-pitch-.84).applyAxisAngle(new T.Vector3(0,1,0),yaw+.35);
           }
           const range=Math.max(current.id==='Saturn'?2.5:1.08,(current.id==='Saturn'?6:current.type==='hole'?10:3.32)*zoom*fit);
           camera.position.copy(view).multiplyScalar(range);
@@ -660,6 +805,7 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
         if(current.craft||current.minor)manual.track(current,center);
       }
     }
+    instruments(dt,elapsed);
     const fraction=observer.length()/HORIZON;
     if(fraction>.85&&!horizonArt&&!horizonLoading&&now>horizonRetry){
       horizonLoading=true;
@@ -672,21 +818,24 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
     pose.update(dt,flight||(piloting?motion:null),camera.aspect,G.intent.lookX||0,terrain.walking,
       camera.quaternion,flight?.axis||(air.active?air.velocity:manual.velocity));
     skyDome.position.copy(camera.position);
-    if(model&&!piloting)manual.background(camera,bodies,date,current,flight?.body);
+    if(model&&!piloting)manual.background(camera,localBodies,date,current,flight?.body);
     const occluded=air.active&&air.height<12;
     const brightSky=air.active&&air.height<5&&observer.dot(air.up)<-observer.length()*.08;
     const hideStars=brightSky||(air.active&&air.height<.22)||air.belowHorizon(camera);
     if(field&&model)field.update(camera,observer,now,hideStars||observer.length()>1e5*LY,null);
-    if(model)atlas.update(now,observer,current,flight,null,{field,camera,model,flight,current,piloting,date,passing:manual.meshes});
+    if(model)atlas.update(now,observer,current,flight,null,{field,camera,model,flight,current,piloting,date,localBodies,passing:manual.meshes});
     if(!occluded&&model&&terrain.height>10)rocks(observer,date,current.minor?current:null,manual.meshes);
-    const focus=showBearings(camera,date,bodies,nav.target||selected(),
+    const focus=showBearings(camera,date,localBodies,nav.target||selected(),
       piloting&&!flight&&!busy&&!terrain.walking&&(!air.active||air.height>1.45),
       field?.near,motion.visible,nav.focus,(!terrain.body||terrain.height>10||normal.set(0,0,-1).applyQuaternion(camera.quaternion).dot(terrain.up)>-.1)&&(!air.active||air.height>45));
-    // A visible loop is in front of its star. Its field note takes
-    // precedence over the background until a travel action is underway.
+    // A visible loop is in front of the star. Prefer Examine over a new route.
     const feature=terrain.feature&&terrain.height<terrain.body.radius;
-    nav.offer(!model||busy||flight||feature?null:piloting?focus:current,date);
-    study.offer(camera,model&&piloting&&!busy&&!flight&&!nav.target);
+    const subject=local();
+    const inspect=(subject?.exoplanet||subject?.type)&&(!piloting||
+      terrain.walking||((focus===subject||!focus&&terrain.body===subject)&&
+        observer.distanceTo(position(subject,date))<(subject.type==='hole'?25:7)*subject.radius));
+    nav.offer(!model||busy||flight||feature||inspect?null:piloting?focus:current,date);
+    study.offer(camera,model&&(piloting||inspect)&&!busy&&!flight&&!nav.target,inspect?subject:null,factor);
     if(air.active){
       if(air.render(renderer,world,eye,scene,camera,dt,date,bodies[1],pose,direct,current===bodies[0]?model:manual.meshes.get(bodies[0])))return;
     }else renderer.render(scene,camera);
@@ -701,7 +850,10 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
       bear.userData.animate(pose.time,pose.power);
     }
     if(riding)rider??=flightRider(bear);
-    if(terrain.draw(renderer,camera,dt,ship,bear,riding,chase,rider,pose))return;
+    // Keep the feature alive during an inspection. The ship, navigation
+    // and physics remain paused with every other Examine dialogue.
+    const solarDt=study.zoom>1&&!document.hidden?Math.min(.1,elapsed):dt;
+    if(terrain.draw(renderer,camera,solarDt,ship,bear,riding,chase,rider,pose))return;
     // A luminous disc fills more of the hull's sky throughout approach.
     const glow=photosphere(terrain.body)?Math.pow(terrain.body.radius/
       (terrain.body.radius+Math.max(0,terrain.height)),2):0;
@@ -709,7 +861,8 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
     chase.draw(renderer,camera.aspect,pose,dt,riding?bear:null,rider,glow,terrain.body?.color,glow?toStar:undefined);
   }
   G.sys.space={
-    input,close,returnToWorld,linkView,mini:atlas.mini,
+    input,close,returnToWorld,linkView,checkpoint,mini:atlas.mini,
+    get source(){return study.source;},
     arrival(){
       if(!model||flight||busy||nav.target||earthMap||signal.aborted)return;
       const body=local();
@@ -733,7 +886,13 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
         const target=label(nav.target);
         return {place,detail:rateText(motion.rate),region:(target===place?'':target+' · ')+nav.reading(compactLy),bearing:''};
       }
+      if(clockBody&&!flight){
+        const seconds=n=>number(n,{maximumFractionDigits:1});
+        return {place:label(clockBody),detail:t('hole.factor','Distant clock ×{rate}',{rate:number(factor,{maximumFractionDigits:4})}),
+          region:t('hole.clocks','Here {here}s · Far {far}s',{here:seconds(here),far:seconds(far)}),bearing:''};
+      }
       const {body,temp,source,range}=reading();
+      if(!flight&&!piloting&&body?.exoplanet)return {place:label(body),detail:range,region:body.primary,temp,source,bearing:atlas.bearing()};
       if(!flight&&!piloting&&(body?.minor||body?.craft)){
         return {place:label(body),detail:range,region:region(),bearing:atlas.bearing()};
       }
@@ -749,6 +908,7 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
     draw(renderer,world,eye){
       try{
         draw(renderer,world,eye);
+        rendered=!!model&&!signal.aborted;
 
         announcePlace();
         // Award only after the destination or landing site rendered successfully.

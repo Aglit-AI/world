@@ -30,7 +30,9 @@ const FADE_OUT_TC = 0.75;   // deck fade-out time constant (≈ 2.5 s to silence
 const MUSIC_GAIN = 1.25, SFX_GAIN = 0.9, AMB_GAIN = 1.0;
 
 const hasWindow = typeof window !== 'undefined';
-const AC = hasWindow ? (window.AudioContext || window.webkitAudioContext) : null;
+const sessionAudio=hasWindow?new URLSearchParams(window.location.search):null;
+const noMusic=sessionAudio?.get('music')==='0';
+const AC = hasWindow && sessionAudio.get('audio')!=='0' ? (window.AudioContext || window.webkitAudioContext) : null;
 
 let ac = null;              // AudioContext (created in unlock)
 let ready = false;          // graph built
@@ -196,7 +198,7 @@ function applyVolumes(force) {
   if (!ready) return;
   const s = G.settings || {};
   if (force) _slot[0] = _slot[1] = _slot[2] = _slot[3] = -1;
-  const mu = curve(s.music) * MUSIC_GAIN, fx = curve(s.sfx) * SFX_GAIN;
+  const mu = noMusic ? 0 : curve(s.music) * MUSIC_GAIN, fx = curve(s.sfx) * SFX_GAIN;
   glideTo(0, master.gain, still ? 0 : curve(s.master), 0.06);
   if (Math.abs(mu - _slot[1]) > 1e-4) { _slot[1] = mu; const t = ac.currentTime; musicVolA.gain.setTargetAtTime(mu, t, 0.08); musicVolB.gain.setTargetAtTime(mu, t, 0.08); }
   if (Math.abs(fx - _slot[2]) > 1e-4) { _slot[2] = fx; const t = ac.currentTime; sfxVolA.gain.setTargetAtTime(fx, t, 0.05); sfxVolB.gain.setTargetAtTime(fx, t, 0.05); }
@@ -1675,8 +1677,11 @@ export function update(dt) {
     pollT -= adt;
     if (pollT <= 0) { pollT = 0.5; applyVolumes(false); }     // settings may also change through a loaded save
     if(discoveryUntil)playDiscovery();
-    updateMusic(adt, now);
-    if (G.sys.space) return; // Earth ambience and traversal belong to the parked player.
+    if(!noMusic)updateMusic(adt, now);
+    // These noise beds loop continuously. Stopping their updates alone
+    // leaves Earth's wind, rain and glide rush playing at the last gain.
+    glideTo(16, ambIn.gain, G.sys.space ? 0 : 1, 0.12);
+    if (G.sys.space) return;
     updateAmbience(adt, now);
     // traversal loops and stamina warning
     if (G.mode === 'play') {

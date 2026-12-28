@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {skyAt} from './astronomy.js';
+import {skyAt,sceneTime} from './astronomy.js';
 
 // One batched draw behind cloud sprites. The local catalogue contains
 // J2000 right ascension, declination, visual magnitude and B−V colour.
@@ -44,9 +44,9 @@ function starField(rows){
 }
 
 export function starlight(root,frame,asset,renderer){
-  let field,loading,retry=0,sky,stamp=-1,lat0=Infinity,lon0=Infinity;
+  let field,loading,retry=0,sky,stamp=null,lat0=Infinity,lon0=Infinity;
   return (x,z)=>{
-    const now=Date.now(),second=Math.floor(now/1000);
+    const now=sceneTime(),second=Math.floor(now/1000);
     const [lat,lon]=frame.coords(x,z);
     if(stamp!==second||Math.abs(lat-lat0)+Math.abs(lon-lon0)>.001){
       stamp=second;lat0=lat;lon0=lon;sky=skyAt(lat,lon,now);
@@ -57,10 +57,10 @@ export function starlight(root,frame,asset,renderer){
         field.material.uniforms.scale.value=Math.min(1.7,Math.max(.85,renderer.domElement.height/860));
       }
     }
-    if(sky.night>.01&&!loading&&!field&&now>=retry){
+    if(sky.night>.01&&!loading&&!field&&Date.now()>=retry){
       loading=true;
       asset('bright-stars.json').then(rows=>{
-        field=starField(rows);field.visible=false;root.add(field);stamp=-1;
+        field=starField(rows);field.visible=false;root.add(field);stamp=null;
       }).catch(()=>{retry=Date.now()+60000}).finally(()=>{loading=false});
     }
     if(field){

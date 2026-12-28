@@ -1,3 +1,5 @@
+import {indoorMap} from './indoorMap.js';
+import {indoorMini} from './submaps/mini.js';
 import {distanceKm,shortDistance} from './distance.js';
 import {landReadings,showLocality,formatTemperature} from './weather/landReadings.js';
 import {inWater,flightElevation} from './pet/travel.js';
@@ -962,7 +964,7 @@ function refreshHints() {
   if (st === 'glide' && (G.player.ride?.flight || G.quests?.flags?.flight)) st = 'flight';
   const free = dev === 'kbm' && !G.intent.pointerLocked;
   const inFlight=G.sys.space?.airborne;
-  const rocket=inFlight||st==='flight'&&G.player.ride?.rocket;
+  const rocket=inFlight||G.player.ride?.space;
   const sig = dev + st + (inFlight?'boost':rocket?'r':'') + (free ? 'f' : '');
   if (sig === hud.hintSig) return;
   hud.hintSig = sig;
@@ -972,9 +974,9 @@ function refreshHints() {
   let h = '';
   if (set) {
     if (free && st !== 'ground') h += '<span><kbd>Click</kbd>Look around</span>';
-    const list = rocket ? [...set.flight.slice(0,-2),[pad?'A':'Space',t('touch.rise','Rise')],
+    const list = rocket ? [...set.flight.slice(0,-2),...(pad?[['A',t('touch.rise','Rise')]]:[]),
       [pad?'L3':'X',t('touch.fall','Fall')]] : set[st];
-    if(inFlight)list.push([pad?'B':'W + Space',t('space.boost','Boost')]);
+    if(rocket)list.push([pad?'B':'Space',t('space.boost','Boost')]);
     for (let i = 0; i < list.length; i++) if (!(free && list[i][0] === 'Click')) h += '<span><kbd>' + list[i][0] + '</kbd>' + list[i][1] + '</span>';
   }
   hud.hints.innerHTML = h;
@@ -1059,6 +1061,15 @@ function updateMinimap() {
   if (!ctx) return;
   ctx.setTransform(miniDpr, 0, 0, miniDpr, 0, 0);
   ctx.clearRect(0, 0, S, S);
+  if(G.sys.real&&!G.sys.space&&!G.sys.real.underwater&&indoorMini(ctx,S,G.sys.real.indoorMap,yaw,(x,y,north)=>{
+    setTx(hud.miniN,'rotate('+north+'rad)');
+    setTx(hud.miniN.firstElementChild,'rotate('+(-north)+'rad)');
+    ctx.save();ctx.translate(x-half,y-half);
+    miniPlayer(ctx,half,north-Math.PI);
+    ctx.restore();
+  })){
+    return;
+  }
   if(G.sys.real) G.sys.real.mini(ctx,S,ppm,yaw);
   else if (G.sys.earth) G.sys.earth.mini(ctx, S, ppm, yaw);   // land and sea beyond the island
   const cy = Math.cos(yaw), sy = Math.sin(yaw), R2 = (MINI_RANGE + 12) * (MINI_RANGE + 12);
@@ -1091,6 +1102,9 @@ function updateMinimap() {
     if (!mPlace(x - p.x, z - p.z, cy, sy, ppm, half, true)) return;
     if (star) mStar(ctx, _mx, _my, 6.5, color); else mDot(ctx, _mx, _my, 4.6, color, INK);
   });
+  miniPlayer(ctx,half,yaw);
+}
+function miniPlayer(ctx,half,yaw){
   // hero arrow in the centre, turned by the hero's facing relative to the camera
   ctx.save();
   ctx.translate(half, half); ctx.rotate(yaw - G.player.yaw);
@@ -1476,7 +1490,8 @@ function updateDialogue(dt) {
     // Credit only the line that quotes a place. Keep the source out of
     // the dialogue text and clear it when the speaker moves on.
     dlg.box.querySelector('.dlg-source')?.remove();
-    const source = d.id === 'real_nearby' && d.index === 0 && G.sys.real?.locals.source;
+    const source = d.index === 0 && (d.id === 'real_nearby' ? G.sys.real?.locals.source :
+      d.id === 'world_species' && G.sys.space?.source);
     if (source && source.text === d.text) {
       const link = document.createElement('a');
       link.className = 'dlg-source';
@@ -1640,7 +1655,7 @@ const MENU_META = {
   storefront: ['', 'board'], business: ['', 'board'],
   friends: ['Friends', 'heart'],
   art: ['Art', 'board'], passport: ['Passport', 'quest'], survey: ['Survey', 'board'], explore: ['Explore', 'map'], controls: ['Controls', 'menu'], pause: ['Menu', 'menu'], map: ['Map', 'map'], character: ['Character', 'hero'],
-  quests: ['Journal', 'quest'], journey: ['Account', 'save'], shop: ['Shop', 'glint'], cooking: ['Cookpot', 'pot'],
+  quests: ['Journal', 'quest'], speciesMap: ['Species map', 'map'], journey: ['Account', 'save'], shop: ['Shop', 'glint'], cooking: ['Cookpot', 'pot'],
   forge: ['Forge', 'anvil'], loom: ['The Skyloom', 'loom'], commissions: ['Warden Board', 'board'], settings: ['Settings', 'gear'],
 };
 const QUICK_MENUS = ['character', 'quests', 'map'];
@@ -1663,7 +1678,8 @@ export function openMenu(id, arg) {
   } else if (G.mode === 'menu') {
     const child = menu.id === 'storefront' && id === 'business'
       || menu.id === 'pause' && id !== 'pause'
-      || (menu.id === 'quests' || menu.id === 'art') && id === 'map' && arg?.fieldRegion
+      || menu.id === 'quests' && id === 'speciesMap'
+      || (menu.id === 'quests' || menu.id === 'art' || menu.id === 'speciesMap') && id === 'map' && arg?.fieldRegion
       || menu.id === 'settings' && (id === 'privateParty' || extraPanels.has(id) || ['controls','character','journey','art','passport','explore','survey'].includes(id));
     menu.returnTo = child ? { id: menu.id, parent: menu.returnTo } : null;
     G.menu = id;
@@ -1687,6 +1703,7 @@ export function closeMenu() {
   if (menu.returnTo && (G.mode === 'menu' || menu.overlay)) {
     menu.id = menu.returnTo.id; menu.returnTo = menu.returnTo.parent; G.menu = menu.id;
     renderMenuFrame();
+    if(id==='speciesMap')menu.body?.parentElement.querySelector('.journal-map-link')?.focus({preventScroll:true});
     emit('ui:close', { menu: id });
     return;
   }
@@ -1734,7 +1751,9 @@ function renderMenuFrame() {
   if (id === 'map' && G.sys.space && !menu.arg?.fieldRegion) name = t('space.Earth','Earth');
   else if (id === 'map' && G.sys.real) name = menu.arg?.fieldRegion?.taxon ?
     t('guide.real','Possible Locations') : t('space.Earth','Earth');
-  const purse = ['shop', 'forge', 'loom'].includes(id) ? '<div class="menu-purse"></div>' : '';
+  const purse = id === 'quests' && G.sys.real?.map && globalThis.DecompressionStream ?
+    '<button type="button" class="journal-map-link" data-act="speciesMap">' + menuIcon('Map') +
+      msg('menu.speciesMap','Species map') + '</button>' : ['shop', 'forge', 'loom'].includes(id) ? '<div class="menu-purse"></div>' : '';
   ui.L.menu.innerHTML = menuFrame(id, '<span>' + esc(name) + '</span>', !!menu.returnTo, purse);
   menu.body = ui.L.menu.querySelector('.menu-body');
   menu.purse = ui.L.menu.querySelector('.menu-purse');
@@ -1788,6 +1807,7 @@ function bindMenu() {
     }
     if (menu.id === 'business' && e.target?.matches?.('.dish-stage canvas') &&
         (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) return;
+    if(e.target?.matches?.('.journal-globe canvas'))return;
     navigate(panel,e);
   },true);
   L.addEventListener('click', (e) => {
@@ -2385,6 +2405,18 @@ ACT.browseSamples = () => {
   menu.sel.browseSamples = !menu.sel.browseSamples;
   renderMenuBody(true);
 };
+ACT.speciesMap = () => openMenu('speciesMap');
+SCREENS.speciesMap = {custom:true, build(host) {
+  closeGuide();
+  host.textContent = t('nature.loading','Loading species…');
+  import('./speciesMap.js').then(({speciesMap})=>{
+    if(!host.isConnected || menu.id!=='speciesMap')return;
+    releaseGuide=speciesMap(host,menu.sel.speciesMap??={},G.sys.real?.surveyPoint?.(),
+      fieldRegion=>openMenu('map',{fieldRegion}));
+  }).catch(()=>{
+    if(host.isConnected)host.textContent=t('nature.error','Could not load species. Reopen the guide to retry.');
+  });
+}};
 ACT.journalTab = tab => {
   if (!Object.hasOwn(journalTabs, tab)) return;
   menu.tab.journal = tab;
@@ -2680,7 +2712,18 @@ async function fullWorld(button, start, destination, recover = false, link = nul
     if (fromTitle ? G.mode !== 'title' : !button.isConnected || G.mode !== 'menu' || menu.id !== 'map') return;
     if (!fromTitle) resumeGame();
     if (recover && (menu.overlay || !recover())) return;
-    const space = link?.kind === 'space' ? await import('./space/index.js') : null;
+    // Read before entering the district writes its Earth return point.
+    // A deliberate URL or map visit always takes precedence over resuming.
+    const fix=fromTitle&&!link&&destination?.home&&real.savedFlight?.();
+    let space;
+    if(link?.kind==='space')space=await import('./space/index.js');
+    else if(fix?.version===1){
+      try{
+        const module=await import('./space/index.js');
+        link=await module.resumeLink(fix);
+        if(link)space=module;
+      }catch(error){console.warn('[space] resume unavailable',error);}
+    }
     if (space && G.mode !== 'title') return;
     emit('ui:fullWorld', { real, destination, recover:!!recover, link });
     if (space && G.sys.real === real && G.mode === 'play' && !G.sys.space)
@@ -2702,19 +2745,33 @@ SCREENS.map = {
       const select=document.createElement('select');
       select.className='world-map-view';
       select.setAttribute('aria-label',t('space.layer','Map view'));
+      const indoor=!G.sys.space&&G.sys.real?.indoorMap;
+      if(indoor)select.add(new Option(indoor.name,'indoor'));
       if(G.sys.real)select.add(new Option(t('space.Earth','Earth'),'earth'));
-      for(const id of ['Moon','Mars','Mercury','Venus','Jupiter','Saturn','Uranus','Neptune'])
+      for(const id of ['Moon','Sun','Mars','Mercury','Venus','Jupiter','Saturn','Uranus','Neptune'])
         select.add(new Option(t('space.'+id,id),id));
       select.add(new Option(t('space.solar','Solar System'),'0'));
       select.add(new Option(t('space.milky','Milky Way'),'1'));
       select.add(new Option(t('space.universe','Observable Universe'),'2'));
       if(G.sys.space)select.add(new Option(t('space.view','Sky in view'),'3'));
-      ui.L.menu.querySelector('.menu-title > span').replaceWith(select);
+      const earthBack=document.createElement('button');
+      earthBack.type='button';earthBack.className='menu-x plan-back';
+      earthBack.title=t('plan.back','Back to world map');
+      earthBack.setAttribute('aria-label',earthBack.title);
+      earthBack.innerHTML=menuIcon('Back');
+      earthBack.onclick=()=>{select.value='earth';show('earth');select.focus()};
+      ui.L.menu.querySelector('.menu-title > span').replaceWith(earthBack,select);
       let revision=0;
       function show(layer){
         const request=++revision;
+        earthBack.hidden=layer!=='indoor';
         clearMapView();body.replaceChildren();
         if(layer==='earth')return earth();
+        if(layer==='indoor'){
+          // Keep the plan renderer with the HUD even after a live version rolls off.
+          mapView.release=indoorMap(body,indoor,G.cam.yaw);
+          return;
+        }
         if(G.sys.space){
           mapView.release=G.sys.space.map(body,select,layer);
           return;
@@ -2730,7 +2787,8 @@ SCREENS.map = {
         });
       }
       select.onchange=()=>show(select.value);
-      show(G.sys.space&&(!G.sys.space.earthMap||!G.sys.real)?undefined:'earth');
+      if(!indoor&&!G.sys.space)select.value='earth';
+      show(indoor?'indoor':G.sys.space&&(!G.sys.space.earthMap||!G.sys.real)?undefined:'earth');
       return;
     }
     if(G.sys.real)return earth();
@@ -3348,6 +3406,8 @@ function onCancel() {
   ui.lastCancelAt = now;
   if (modal.open) { closeModal(); return; }
   if (!menu.id) return;
+  // Only the explicit back arrow changes layers. Escape leaves the map.
+  if(menu.id==='map')return resumeGame();
   closeMenu();
 }
 
@@ -3452,7 +3512,7 @@ function frame(dt) {
     updateBanners(dt);
   } else if (now === 'dialogue') {
     updateDialogue(dt);
-    updateWorldLayer(dt);
+    if (!G.sys.space) updateWorldLayer(dt);
   } else if (now === 'title') updateTitle(dt);
   if (menu.id && menu.dirty) renderMenuBody(false);
   updateToasts(dt);

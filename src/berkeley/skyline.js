@@ -29,7 +29,7 @@ function* bake(cells,ground,seedFor){
     if(h.size<10&&h.height<9)return;
     // Use the street shell's geographic seed once per proxy bake. Named
     // schemes use its low bits. Fallbacks use district's first random draw.
-    const seed=seedFor(h),look=palette(h,seed%4);
+    const seed=seedFor(h),look=palette(h,seed%4,seed);
     const style=(Math.imul(1664525,103+seed*7919)+1013904223)>>>30;
     const home=!h.lift&&!h.kind&&(!h.design||h.design==='compact')&&h.height<=13&&h.size<450&&!h.outlets?.length;
     const shrine=h.kind==='place_of_worship';

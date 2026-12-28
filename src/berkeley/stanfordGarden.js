@@ -3,11 +3,12 @@
 // https://assets.simon.com/htmlcontent/garden%20walk%20map%20(1).pdf
 // https://stanfordgardenwalk.splashthat.com/
 // https://investors.simon.com/node/7356/pdf
+import {garden,lamps} from './stanfordWalkPlan.js';
 import {box as solid} from '../climb/solids.js';
 import {LANTERN} from '../anime/look/palette.js';
 
 export function gardenWalk(data,frame,key){
-  const [x,z]=frame.position(37.443,-122.172);
+  const [x,z]=frame.position(...garden.origin);
   // Match the west walk to the mapped Apple / Macy's gap. Do not replace
   // anything on an incomplete tile or when the source moves a building here.
   const houses=[];
@@ -29,13 +30,16 @@ export function gardenWalk(data,frame,key){
     return true;
   }
   if(!houses.length||!clear(-26,136)||!clear(-28,104))return;
-  const cx=x-26,cz=z+121;
+  const cx=x+garden.offset[0],cz=z+garden.offset[1];
   const k=key(cx,cz);
   if(!data.cells.has(k))data.cells.set(k,{houses:[],roads:[],trees:[],rails:[],sites:[]});
   // The street renderer uses this same boundary to suppress grass blades.
-  const ring=[[-14,-30],[-2,-30],[-2,-24],[4,-24],[4,-20],[8,-20],
-    [8,31],[12,31],[12,40],[-8,40],[-8,-3],[-14,-3]].map(([u,v])=>[cx+u,cz+v]);
-  data.cells.get(k).sites.push({kind:'monument',x:cx,z:cz,ring,draw:westGarden});
+  const ring=garden.rim.map(([u,v])=>[cx+u,cz+v]);
+  // The mapped west turn (OSM 5907479363) falls beyond the old paving.
+  // Keep the short infill off the adjacent shop if its footprint changes.
+  const westTurn=[-11.3,-10.3,-9,-7.8].every(a=>[-3,-1.8,-.8].every(b=>
+    clear(garden.offset[0]+a,garden.offset[1]+b)));
+  data.cells.get(k).sites.push({kind:'monument',x:cx,z:cz,ring,westTurn,lamps,draw:westGarden});
   // Clear generated shrubs through the pedestrian axis and fountain only.
   for(const c of data.cells.values()){
     if(!c.trees.length)continue;
@@ -44,7 +48,7 @@ export function gardenWalk(data,frame,key){
   data.names.push(['Stanford Shopping Center',cx,z+113,true]);
 }
 
-function westGarden({x,z},ground,{box,quad,tri,put},store,offset){
+function westGarden({x,z,westTurn,lamps},ground,{box,quad,tri,put},store,offset){
   const at=(a,b,h=0)=>[x+a,ground(x+a,z+b)+h,z+b];
   const piece=(a,b,h,w,d,t,colour,yaw=0)=>box(...at(a,b,h),w,t,d,yaw,colour);
   const stone='#e8d7be',bronze='#5b5053',slate='#50656a';
@@ -69,11 +73,12 @@ function westGarden({x,z},ground,{box,quad,tri,put},store,offset){
   paving(-14,4,-24,-20);
   paving(-14,8,-20,-3);
   paving(-7.8,7.8,-3,31);
+  if(westTurn)paving(-11.3,-7.8,-3,-.8);
   paving(-8,12,31,40);
   paving(-5,1,-10,-4,true);
   // A dark stone reflecting pool with an overhanging sheet of water.
-  const a=-2,b=-16;
-  piece(a,b,.26,6.6,8.6,.32,slate);
+  const [a,b,width,length]=garden.pool;
+  piece(a,b,.26,width,length,.32,slate);
   piece(a,b,.46,6.22,8.22,.19,'#338d97');
   piece(a,b,.565,6.33,8.33,.04,'#75c8c7');
   for(const s of [-1,1]){
@@ -81,7 +86,7 @@ function westGarden({x,z},ground,{box,quad,tri,put},store,offset){
     piece(a,b+s*4.16,.46,6.34,.072,.21,'#9ae5e1');
   }
   for(let i=0;i<14;i++)piece(a+Math.sin(i*9)*1.87,b-3.5+i*.52,.594,.4+.5*(1+Math.cos(i*5)),.044,.012,'#c9f6e8',.14);
-  support(a,b,6.56,8.56,.59);
+  support(a,b,width-.04,length-.04,.59);
 
   // Seasonal bands of roses, white feverfew and pink primroses.
   const tones=['#dd547b','#fff0db','#f59799','#ffcc64'];
@@ -101,18 +106,17 @@ function westGarden({x,z},ground,{box,quad,tri,put},store,offset){
       }
     }
   }
-  function lamp(a,b){
+  for(const {center:[a,b],height} of lamps){
     piece(a,b,2.02,.136,.136,3.92,bronze);
     piece(a,b,.43,.32,.32,.76,slate);
     piece(a,b,4,.49,.49,.11,bronze);
-    piece(a,b,4.24,.31,.31,.46,LANTERN);
+    piece(a,b,height,.31,.31,.46,LANTERN);
     piece(a,b,4.51,.76,.76,.09,bronze);
     support(a,b,.24,.24,4.4);
   }
   for(const s of [-1,1]){
-    for(const j of [3,23,36]){
+    for(const j of garden.rows){
       bed(5.93*s,j,s+1+(j===23?1:0));
-      lamp(5.93*s,j+2.58);
     }
     bed(a+s*5.15,b-3.5,1+s);
     bed(a+s*5.15,b+3.5,2+s);
@@ -120,7 +124,7 @@ function westGarden({x,z},ground,{box,quad,tri,put},store,offset){
     put('bench',...at(s*5.91,7.93,.14),-s*Math.PI/2,.9,1,.9,'#995e3a');
   }
   // Lime patio umbrellas, slatted cafe tables and stools at the south end.
-  for(const [a,b] of [[5,29],[9,34],[-5,29]]){
+  for(const [a,b] of garden.tables){
     piece(a,b,1.63,.082,.082,3.1,bronze);
     piece(a,b,.88,1.43,1.43,.094,'#b77748');
     support(a,b,1.4,1.4,.94);

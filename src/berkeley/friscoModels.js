@@ -10,6 +10,10 @@ const seeingCenters=[[-3.03,-7.9],[-8.39,.39],[-2.19,8.15],[6.56,-5.28],[7.05,4.
 // supply the visible paving and the matching walkable surface.
 const apronYaw=.61025,inner=-5.1,outer=7.86,north=-12.04,south=25.68;
 frisco.pavingOutline=id=>{
+  // Clip the tall procedural meadow only inside the mown part of the lawn.
+  // The ground layer still supplies grass, paths and terrain.
+  if(id==='sf-crows')return [[-6.16,-3.54],[4.92,-4.2],[6.23,-1.7],[6.01,2.39],
+    [3.28,4.57],[-2.05,4.96],[-4.42,3.58],[-5.85,1.46]];
   if(id==='sf-hilltop')return Array.from({length:48},(_,i)=>{
     const t=i*Math.PI/24;
     return [9.46*Math.sin(t),9.46*Math.cos(t)];
@@ -18,6 +22,60 @@ frisco.pavingOutline=id=>{
   const c=Math.cos(apronYaw),s=Math.sin(apronYaw);
   return [[inner,north],[outer,north],[outer,south],[inner,south]].map(([a,b])=>[a*c+b*s,b*c-a*s]);
 };
+
+// The lawn faces the Ashbury crossing. The pair and its label are set
+// directly on turf. Tree offsets and bark patterns estimated from both
+// Masaki Omori views at bigartloop.org/jack-champion-an-attempted-murder.
+// Keep these out of the journal turntable and the two sculpture outlines.
+function panhandle({frame,grade,beam,oval,block,face,post}){
+  const {sin,cos}=Math;
+  frame();
+  const y=grade(-.16,2.32);
+  block(-.16,y+.147,2.32,.49,.037,.347,0x505454,0,0,.56);
+  block(-.16,y+.166,2.333,.462,.009,.321,0xebe7d6,0,0,.56);
+  for(const sign of [-1,1]){
+    beam([sign*.17-.16,y-.06,2.23],[sign*.17-.16,y+.2,2.23],.016,0x373b39,.016,5);
+    const a=sign*5.68,b=sign*.16,h=grade(a,b);
+    block(a,h+.036,b,.27,.024,.19,0xb7b8aa,sign*.08,0,.16);
+  }
+  // Daisies, shed gum leaves and low blades, scattered in small colonies.
+  for(let j=1;j<=164;j++){
+    const u=j*2.399963,r=Math.sqrt(j/164);
+    const x=5.72*cos(u)*r,z=.87+3.57*sin(u)*r;
+    if(Math.abs(z)<.54&&Math.abs(x)>2||Math.abs(x+.16)<.35&&Math.abs(z-2.32)<.35)continue;
+    const h=grade(x,z)+.016;
+    for(let i=0;i<3;i++){
+      const a=x+.076*sin(4*u+i),b=z+.086*cos(3*u+i);
+      face([[a-.026,h-.019,b],[a+.026,h-.019,b],[a+.053*sin(u+i),h+.043+.024*cos(j+i),b+.038]],i?0x74973c:0x9ba451);
+      if(j%6===0)face([[a-.032,h+.04,b],[a,h+.05,b+.025],[a+.026,h+.051,b],[a,h+.04,b-.022]],0xfff1ca);
+    }
+    if(j%4===1)face([[x-.095,h,z],[x,h+.009,z+.035],[x+.094,h,z+.036],[x,h+.012,z-.01]],0xb3945f);
+  }
+  // Two pale, peeling trunks set back from the bronze tails. Keep both
+  // cross paths and the approach from Oak clear. All in the site's batch.
+  for(const [x,z,r,hand] of [[-5.66,-7.2,.82,-1],[4.33,-7.81,.68,1]]){
+    const h=grade(x,z),P=(a,b,c)=>[x+a*hand,h+b,z+c];
+    const root=P(0,-.36,0),fork=P(-.34,5.97,.25);
+    beam(root,fork,r,0xb49b79,r*.62,12);
+    post(x,z,r*.93,h+5.85);
+    for(let j=0;j<12;j++){
+      const a=j*Math.PI/6,c=cos(a),s=sin(a),t=.31+.46*sin(j*14)**2;
+      const at=(v,w)=>P(r*(1-.38*v)*cos(a+w)-.34*v,6.33*v-.36,r*(1-.38*v)*sin(a+w)+.25*v);
+      face([at(.02,0),at(t*.45,.21),at(t,.12),at(.38*t,-.15)],[0xdbcbac,0x8b694a,0xd2b793,0x73533e][j%4]);
+      if(!(j%2))beam(P(c*r*.5,.75,s*r*.5),P(c*r*1.84,-.1,s*r*1.84),r*.37,0x876a4e,.054,6);
+    }
+    for(let j=0;j<5;j++){
+      const a=j*2.4+hand,dx=cos(a),dz=sin(a),b=9+(j%3)*1.55;
+      const arm=P(dx*1.96-.34,b,dz*1.83),top=P(dx*4.06,b+4.46,dz*3.68);
+      beam(fork,arm,r*.46,0xbda684,.216,8);
+      beam(arm,top,.225,0xd6c29c,.082,7);
+      const twig=P(dx*4.68-dz*1.94,b+1.52,dz*4.22+dx*1.93);
+      beam(arm,twig,.148,0xb9a383,.041,6);
+      oval(...top,3.18,2.85,3.45,j%2?0x577847:0x4c7048,.23*dx,.3*dz,8);
+      oval(...twig,2.35,2.29,2.7,j%2?0x698952:0x456946,-.22*dx,.19,7);
+    }
+  }
+}
 
 function pierNine({frame,grade,block,contact}){
   frame(0,0,apronYaw);
@@ -104,7 +162,9 @@ export function frisco({id,x,z,work,art},ground,{parent},store,offset){
     for(const side of pair){
       const tall=side===1;
       frame(3.62*side,.09*side,tall?PI-.045:.055);
-      const coat=0x202331,jet=0x151822,rim=0x353b4a;
+      const coat=0x29292c,jet=0x19191c,rim=0x565557;
+      const datum=grade(0,0),start=vertices.length;
+      const turf=(a,b)=>grade(a,b)-datum;
       const h=tall?1.84:1.51;
       function skin(stations,col,segments=14){
         grid(stations.length-1,segments,(u,v)=>{
@@ -130,17 +190,19 @@ export function frisco({id,x,z,work,art},ground,{parent},store,offset){
         oval(1.204,gape+.081,t*.109,.057,.017,.014,ink,.13,0,7);
         const hip=-.14+.127*t,ankle=hip-.14;
         const foot=ankle+.286,depth=t*.198;
-        const y=grade(foot,depth)+.042;
+        const y=turf(foot,depth)+.052;
+        // Low steel shoe under each foot, not a shared raised plinth.
+        block(foot+.088,y-.061,depth,.443,.052,.248,0x343537);
         const knee=[ankle,.49,depth],toe=[foot,y,depth];
         beam([hip,.97,t*.166],knee,.143,jet,.068,9);
-        beam(knee,toe,.063,coat,.042,8);
+        beam(knee,toe,.063,0x514f4b,.042,8);
         for(let i=0;i<6;i++){
           const k=.15+i*.13;
           beam([ankle+.286*k,.49+(y-.49)*k,depth],[ankle+.286*(k+.035),.49+(y-.49)*(k+.035),depth],.067-.023*k,rim,.062-.02*k,7);
         }
         for(const d of [-1,0,1]){
           const b=depth+.117*d;
-          tube([toe,[foot+.143,y+.014,depth+.07*d],[foot+.306-.039*Math.abs(d),grade(foot+.27,b)+.022,b]],.025,coat,false,5,5);
+          tube([toe,[foot+.143,y+.014,depth+.07*d],[foot+.306-.039*Math.abs(d),turf(foot+.27,b)+.031,b]],.025,coat,false,5,5);
         }
         // Tapered, overlapping flight feathers, folded against the flank.
         oval(-.28,tall?1.139:1.087,t*.267,.663,.284,.161,coat,tall?.49:.33);
@@ -148,21 +210,27 @@ export function frisco({id,x,z,work,art},ground,{parent},store,offset){
           const a=.1-j*.073,b=.282+.029*sin(j*.8),f=tall?.17:.035;
           const front=[a,1.27+f-.057*j,t*b];
           const back=[-1.44+j*.096,.42-.021*j,t*(.124+.032*j)];
-          beam(front,back,.122,j%2?0x262b37:0x303441,.018,8);
+          beam(front,back,.122,j%2?0x302e2e:0x413f40,.018,8);
+          beam([a,front[1],front[2]+t*.117],[back[0],back[1]+.008,back[2]+t*.018],.013,rim,.004,5);
         }
         for(let j=0;j<4;j++)for(let k=0;k<4;k++){
           const a=.061-.133*k-.058*j,y=1.234-.034*k-.082*j+(tall?.075:0);
-          oval(a,y,t*(.376+.044*sin((k+1)*.65)-.017*j),.161,.062,.033,(k+j)%2?0x303441:0x292d3a,tall?.52:.35,0,7);
+          oval(a,y,t*(.376+.044*sin((k+1)*.65)-.017*j),.161,.062,.033,(k+j)%2?0x414042:0x353638,tall?.52:.35,0,7);
+          const v=t*(.409+.044*sin((k+1)*.65)-.017*j);
+          face([[a+.071,y+.038,v],[a-.135,y-.041-(tall?.026:0),v-t*.011],[a-.039,y+.003,v+t*.007]],0x585757);
         }
       }
       for(let j=-3;j<=3;j++){
         const b=.096*j,end=-1.816+.027*Math.abs(j);
-        tube([[-.48,.951,j*.039],[-.973,.697,b*.51],[-1.384,.34,b*.78],[end,grade(end,b)+.044,b]],.083,(j&1)?jet:coat,false,7,8);
+        tube([[-.48,.951,j*.039],[-.973,.697,b*.51],[-1.384,.34,b*.78],[end,turf(end,b)+.044,b]],.083,(j&1)?jet:coat,false,7,8);
       }
       for(let j=0;j<5;j++)beam([.661+j*.045,h-.443,.026],[.486+j*.038,h-.695,.01],.079,ink,.007,6);
-      contact(-.213,0,1.87,.86,h-.123);
-      contact(-1.431,0,.758,.68,.54);
-    }break;
+      for(let j=start+1;j<vertices.length;j+=3)vertices[j]+=datum;
+      contact(-.213,0,1.87,.86,datum+h-.123);
+      contact(-1.431,0,.758,.68,datum+.54);
+    }
+    if(store)panhandle({frame,grade,beam,oval,block,face,post});
+    break;
   }
   case 'sf-jax':
     for(const [a,b,t,col] of [[-4,-.8,-.2,red],[-2,1.54,1,blue],[0,-1.3,-.51,gold],[2.3,1.46,.63,0x699348],[4.31,-1.6,.2,0xd46028]]){

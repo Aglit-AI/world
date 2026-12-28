@@ -14,6 +14,10 @@ export const hasGround=b=>b&&(solid.has(b.id)||!!b.parent||b.rock)&&!b.craft;
 
 export const hasSurface=b=>hasGround(b)||envelope(b);
 
+// Travel to the same physical clearance on different worlds. Keep tiny
+// moons within reach, and skim stellar photospheres above the prominences.
+export const arrivalHeight=b=>photosphere(b)?Math.min(b.radius*.28,18000):Math.min(b.radius*7,11000);
+
 export function surface(G,observer,signal){
   let deck;
   const axes=new T.Object3D(),up=new T.Vector3(),point=new T.Vector3(),center=new T.Vector3();
@@ -68,22 +72,37 @@ export function surface(G,observer,signal){
   // grazing view, with the limb in sight and forward thrust intersecting it.
   function approach(b,m,site,camera,date){
     bind(b,m,date);
-    if(site)basis.copy(horizon(axes,site.lat,site.lon)).invert();
+    // Only explicit visits to a named loop start a little south of it.
+    // Aim once at an actual point on the arch. Free flight never auto-aims.
+    const region=site&&arcs?.regions.find(p=>p.lat===site.lat&&p.lon===site.lon);
+    let altitude=arrivalHeight(b);
+    if(region){
+      const halfWidth=Math.tan(45*rad/2)*innerWidth/Math.max(1,innerHeight);
+      const arc=region.span*clamp(1.18/halfWidth,2.9,6.6);
+      altitude=Math.max(altitude,b.radius*(1/Math.cos(Math.hypot(arc,region.span)+.035)-1));
+      basis.copy(horizon(axes,site.lat-arc/rad,site.lon)).invert();
+    }else if(site)basis.copy(horizon(axes,site.lat,site.lon)).invert();
     else{
-      const sunward=b.center||b.id==='Sun'?point.set(1,.34,.75):point.copy(center).negate();
-      up.copy(sunward).normalize();
+      if(b.orbit)point.subVectors(b.center,center);
+      else if(b.center||b.id==='Sun')point.set(1,.34,.75);
+      else point.copy(center).negate();
+      up.copy(point).normalize();
+      if(!photosphere(b))up.applyAxisAngle(northUp,.55);
       coordinates();
     }
     up.copy(northUp).applyQuaternion(basis);
     // Map visits should start within flying distance even at a red
     // supergiant. Keep the true radius and frame the local horizon.
     const star=photosphere(b);
-    const altitude=star?Math.min(b.radius*.28,18000):b.radius*.28;
     const dip=Math.acos(b.radius/(b.radius+altitude));
     relative.copy(up).multiplyScalar(b.radius+altitude);
     locate(relative.length());lastFloor=floor;
     observer.copy(center).add(relative);
-    camera.quaternion.copy(basis).multiply(tmp.setFromEuler(angle.set(star?-Math.max(.27,dip+.135):-.92,0,0)));
+    const down=star?Math.max(.27,dip+.135):Math.min(Math.PI/2-.025,dip+.29);
+    if(region){
+      point.copy(region.apex).multiplyScalar(b.radius).applyQuaternion(axes.quaternion);
+      camera.quaternion.setFromRotationMatrix(new T.Matrix4().lookAt(relative,point,up));
+    }else camera.quaternion.copy(basis).multiply(tmp.setFromEuler(angle.set(-down,0,0)));
     aim=false;
   }
   function spawn(b,m,site,camera,date){
@@ -98,6 +117,18 @@ export function surface(G,observer,signal){
     yaw=0;pitch=-.16;walking=true;aim=false;
     groundedAt=site;settle=1;park();
     camera.quaternion.copy(basis).multiply(tmp.setFromEuler(angle.set(pitch,yaw,0)));
+  }
+  // The small vector is saved in the body's rotating frame. This keeps
+  // metre-scale position even when the host star is thousands of ly away.
+  function resume(b,m,date,offset,onFoot){
+    bind(b,m,date);
+    relative.copy(offset);
+    up.copy(relative).normalize();
+    locate(relative.length());lastFloor=floor;
+    walking=onFoot&&hasGround(b);
+    if(walking||h<0){relative.setLength(floor);h=0;}
+    if(walking){settle=1;park();}
+    observer.copy(center).add(relative);
   }
   // Frame transport uses the rotating body. Integrate small motion relative
   // to its centre so even distant worlds retain metre-scale precision.
@@ -135,8 +166,9 @@ export function surface(G,observer,signal){
       aim=h<200&&!guided;
       yaw=angle.y;pitch=angle.x;
     }else if(dt){
-      yaw-=it.lookX;
-      if(it.lookY)pitch=clamp(pitch-it.lookY,-1.565,1.565);
+      const c=Math.cos(angle.z),s=Math.sin(angle.z);
+      yaw-=c*it.lookX+s*it.lookY;
+      if(it.lookX||it.lookY)pitch=clamp(pitch-c*it.lookY+s*it.lookX,-1.565,1.565);
       const level=1-smooth(h,1,180);
       const roll=angle.z*Math.exp(-dt*level*1.4);
       camera.quaternion.copy(basis).multiply(look.setFromEuler(angle.set(pitch,yaw,roll)));
@@ -166,9 +198,18 @@ export function surface(G,observer,signal){
       velocity.setScalar(0);
       return;
     }
-    if(liftOff||it.jumpHeld||aim){
+    if(liftOff){
+      // Clear the landing pad before applying the first forward burn.
+      // Ease only an untouched downward launch view, as on Earth.
+      if(it.lookX||it.lookY||it.aimX||it.aimY)ride.aimed=true;
+      if(!ride.aimed&&pitch<.16){
+        pitch+=(.16-pitch)*(1-Math.exp(-dt*4));
+        camera.quaternion.copy(basis).multiply(look.setFromEuler(angle.set(pitch,yaw,angle.z)));
+      }
+      input.copy(up).multiplyScalar(speed).applyQuaternion(tmp.copy(camera.quaternion).invert());
+    }else if(it.jumpHeld||aim){
       input.set(it.moveX,0,-it.moveZ).applyQuaternion(camera.quaternion);
-      if(liftOff||it.jumpHeld)input.add(up);
+      if(it.jumpHeld)input.add(up);
       input.clampLength(0,1).multiplyScalar(speed).applyQuaternion(tmp.copy(camera.quaternion).invert());
     }
   }
@@ -224,7 +265,9 @@ export function surface(G,observer,signal){
     eye.aspect=camera.aspect;eye.fov=camera.fov;
     eye.near=clamp(h*2,.09,50);eye.updateProjectionMatrix();
     eye.quaternion.copy(local).multiply(camera.quaternion);
-    sun.position.copy(center).negate().normalize().applyQuaternion(local);
+    sun.position.copy(center).negate();
+    if(body.orbit)sun.position.add(body.center);
+    sun.position.normalize().applyQuaternion(local);
     sun.intensity=2.55*smooth(sun.position.y,-.07,.08);
     patch.fill.intensity=1.15+.54*(1-sun.intensity/2.55);
     actors.visible=walking;
@@ -298,7 +341,7 @@ export function surface(G,observer,signal){
       renderer.autoClear=saved;
     }
   }
-  return {prepare,finish,draw,spawn,approach,clear,get body(){return body;},get walking(){return walking;},
+  return {prepare,finish,draw,spawn,approach,resume,clear,get body(){return body;},get walking(){return walking;},
     get site(){return groundedAt;},get height(){return h;},get up(){return up;},get floor(){return floor;},
     get feature(){return arcs?.feature;},get axes(){return axes;},get anchored(){return aim;},get relative(){return relative;}};
 }

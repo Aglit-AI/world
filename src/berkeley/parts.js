@@ -78,7 +78,7 @@ export function towerParts(cells,hidden,inside,at){
 export function structuralParts(cells,inside){
   const roofs=[];
   for(const part of cells.values())for(const h of part.houses){
-    if(h.lift>=4&&h.size>65&&h.height-h.lift<=8)roofs.push(h);
+    if(h.mappedCanopy&&h.size>=8&&h.height-h.lift<=3||h.lift>=4&&h.size>65&&h.height-h.lift<=8)roofs.push(h);
   }
   // A hollow moulding can run along the edge of a second, larger slab.
   // Match the lower one first so the pillars meet the underside.
@@ -95,7 +95,10 @@ export function structuralParts(cells,inside){
           const onBand=(u,v)=>inside(u,v,rim[0])&&!rim.slice(1).some(r=>inside(u,v,r));
           if(onBand(h.x,h.z)||h.rim[0].some(([u,v])=>onBand(u,v)))posts.push(h);
         }
-    if(posts.length<3)continue;
+    // A small mapped canopy can stand on two distinct, mapped supports.
+    // Never fabricate a row of columns from the length of a facade.
+    if(posts.length<3&&!(posts.length===2&&(roof.mappedCanopy||posts.every(h=>h.mappedPost))&&
+       Math.hypot(posts[0].x-posts[1].x,posts[0].z-posts[1].z)>1.5))continue;
     const anchor={x,z};
     const set=(h,part)=>Object.assign(h,{part,anchor,pitched:false});
     for(const h of posts)set(h,'post');
@@ -150,7 +153,12 @@ export function structuralParts(cells,inside){
       if(h.anchor===anchor)h.colonnade={floor,lift,axis,name,main:h===roof};
     }
   }
-  for(const data of cells.values())data.houses=data.houses.filter(h=>h.size>=minFootprint||h.part);
+  for(const data of cells.values()){
+    for(const h of data.houses)if(h.mappedPost&&!h.part&&!h.tiered){
+      h.part='post';h.pitched=false;
+    }
+    data.houses=data.houses.filter(h=>h.size>=minFootprint||h.part);
+  }
 }
 
 export function staircase(b,{box,coat,ground}){

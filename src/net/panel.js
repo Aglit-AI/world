@@ -237,20 +237,19 @@ function aim() {
   const send = syncSendButton();
   send.title = heldDraft !== null || direct?.guide ? 'Ask Lucas' : direct ? 'Private message' :
     guest ? 'Sign in to post' : 'Send to ' + chatScope();
-  if (heldDraft !== null) {
-    input.placeholder = chatText('chat.ask','Ask Lucas');
+  if (heldDraft !== null || direct?.guide) {
+    if (heldDraft !== null) input.placeholder = chatText('chat.ask','Ask Lucas');
     input.setAttribute('aria-label', input.placeholder);
-    talk.lastChild.textContent = 'Only Lucas · The team saves your message and game location. Omit personal details.';
+    talk.lastChild.textContent = chatText('chat.lucasHint','Ask @Lucas for game fixes or changes. The team saves your message and in-game location. Leave out personal details.');
     return;
   }
-  talk.lastChild.textContent = direct?.guide ? 'Private AI guide · The team saves your message and game location. Omit personal details.'
-    : direct ? direct.error || 'Private to ' + direct.name
+  talk.lastChild.textContent = direct ? direct.error || 'Private to ' + direct.name
     : net.choice === 'alone' ? ''
-    : !live ? 'Reconnecting… You can still ask @Lucas.'
-    : (guest ? 'Sign in to post' : chatScope()) + ' · @Name#TAG privately · @Lucas for places or fixes';
+    : !live ? chatText('chat.lucasReconnect','Reconnecting… You can still ask @Lucas for game fixes or changes.')
+    : (guest ? 'Sign in to post' : chatScope()) + ' · ' + chatText('chat.recipients','@Name#TAG privately · @Lucas for game fixes or changes');
 }
 async function guideQuestion(input, text) {
-  if (!text) return line('Ask @Lucas about this area or describe a map issue.');
+  if (!text) return line(chatText('chat.lucasPrompt','Tell @Lucas what you’d like fixed or changed in the game.'));
   if (askingLucas) return line('Lucas is still answering your last message.');
   const scope = conversation, draft = input.value, guideOnly = heldDraft !== null;
   askingLucas = true;
@@ -266,7 +265,7 @@ async function guideQuestion(input, text) {
       else if (!guideOnly && heldDraft !== null) heldDraft ||= draft;
       else if (!input.value) input.value = draft;
     }
-    tell('Couldn’t reach Lucas. Please try again.');
+    tell(chatText('chat.lucasFailed','Couldn’t confirm that your message to Lucas was saved. Please try again.'));
   } finally { askingLucas = false; if (composing) aim(); else syncSendButton(); }
 }
 let pending = null;
@@ -279,7 +278,7 @@ function sendText() {
     if (direct) return line('Only Lucas can reply here. Close this box to message a player.');
     return guideQuestion(input, input.value.trim());
   }
-  if (net.choice === 'alone') return line(chatText('chat.solo','Join multiplayer to chat, or type @Lucas to ask the guide.'));
+  if (net.choice === 'alone') return line(chatText('chat.solo','Join multiplayer to chat, or use @Lucas to request game fixes or changes.'));
   if (!direct && net.live && !net.canBroadcast) {
     closeTalk(); emit('menu:open', { menu: 'journey' });
     return;
@@ -290,9 +289,7 @@ function sendText() {
     net.reconnect(); line('Reconnecting… press Enter again when connected.'); return;
   }
   if (pending) { line('Waiting for your last message to be confirmed.'); return; }
-  // First send opts in, after seeing the audience. Keep the original only
-  // for server moderation so masking cannot hide a threat or contact detail.
-  if (!net.ears) net.setEars(true);
+  if (!net.ears) return line(chatText('chat.disabled','Chat is off. Turn it on in the multiplayer menu to send messages.'));
   if (!net.chat(input.value)) {
     line(direct ? 'Private chat is unavailable. Message not sent.' : 'Not sent. Check your connection and message.');
     return;
@@ -567,7 +564,7 @@ export function connectionNotice(kind) {
   previous?.remove();
   if (!kind) return;
   const text = {
-    public: () => chatText('chat.publicWorld','You are in a public world that others can see. Change your settings if you want to explore by yourself or in a private group.'),
+    public: () => chatText('chat.publicWorld','You’re in a public room. Other players can see you and read public chat. Never share passwords, contact details, or your real location.'),
     offline: () => chatText('chat.offline','Can’t reach the multiplayer server. You’re playing alone.'),
     retrying: () => chatText('chat.retrying','Can’t reach the multiplayer server. You’re playing alone while we reconnect.'),
     solo: () => chatText('chat.playingAlone','You’re playing alone.'),
@@ -663,7 +660,11 @@ function put(node, o, scale) {
   if (node._on !== on_) { node._on = on_; node.style.display = on_ ? '' : 'none'; }
   if (on_) node.style.transform = 'translate(' + q[0].toFixed(1) + 'px,' + q[1].toFixed(1) + 'px) scale(' + scale + ')';
 }
-const updateArrival = arrivalChat(G, line);
+const updateArrival = arrivalChat(G, text => {
+  const row=el('div','net-line');
+  row.append(el('b','net-guide','Lucas: '),text);
+  push(row);
+});
 export function update(dt) {
   updateArrival();
   const busy = G.mode === 'menu';

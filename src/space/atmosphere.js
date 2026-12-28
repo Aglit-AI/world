@@ -1,7 +1,7 @@
 import {getLook,updateVisible} from '../anime/env/stage.js';
 import {regions,terrainShader} from './regions.js';
 import * as T from 'three';
-import {position,orient} from './models.js';
+import {position,sightline,solar,orient} from './models.js';
 import {horizon} from './sky.js';
 import {airRetention,flightClearance,rocketLift} from '../pet/travel.js';
 
@@ -67,16 +67,22 @@ export function atmosphere(G,earth,observer,pilot,layers=skyLayers()){
   let lifting=false;
   const riseAxis=new T.Vector3();
   function steer(it,canDescend){
-    const sensitivity=clamp(fov/55,.16,1);
-    yaw-=it.lookX*sensitivity;
-    pitch=clamp(pitch-it.lookY*sensitivity,-1.565,1.565);
+    // The shared input already supplies ground look sensitivity in radians.
+    // Crossing into Earth flight must not change the turn rate with the lens.
+    if(it.lookX||it.lookY){
+      // The incoming horizon can be upside down. Keep right and down
+      // relative to the screen as the surface frame levels out.
+      const c=Math.cos(roll),s=Math.sin(roll);
+      yaw-=c*it.lookX+s*it.lookY;
+      pitch=clamp(pitch+s*it.lookX-c*it.lookY,-1.565,1.565);
+    }
     fov=clamp(fov*Math.exp(it.zoom*.07),9,85);
     const steering=Math.hypot(it.moveZ,it.moveX)>.05;
     lifting=rocketLift(p.ride,it,height*1000);
     const rising=lifting||it.jumpHeld;
     if(height<100){
       if(it.drop&&canDescend)dropped=true;
-      if(rising)dropped=false;
+      if(rising||it.boost)dropped=false;
       pilot.state.free=!rising&&(dropped||!steering);
     }else{
       if(rising||steering)pilot.state.free=false;
@@ -122,7 +128,7 @@ export function atmosphere(G,earth,observer,pilot,layers=skyLayers()){
       // Recover the local lens and its pitch range gradually on approach.
       const k=(1-smooth(height,.08,4))*(1-Math.exp(-dt*2.2));
       const trim=p.ride?.flight ? .245:0;
-      pitch+=(clamp(pitch,-1.2,1.25-trim)-pitch)*k;
+      pitch+=(clamp(pitch,-Math.min(1.3,1.2+trim),1.25-trim)-pitch)*k;
       fov+=(G.cam.fov-fov)*k;
     }
     roll*=Math.exp(-dt*.95);
@@ -307,6 +313,7 @@ export function atmosphere(G,earth,observer,pilot,layers=skyLayers()){
 export function skyLayers(){
   const screen=new T.Scene(),lens=new T.OrthographicCamera(-1,1,1,-1,0,2);
   const size=new T.Vector2(),rot=new T.Quaternion();
+  const viewer=new T.Vector3(),sun={id:'Sun',radius:solar.Sun};
   const dem=regions(),matrix=new T.Matrix4(),direction=new T.Vector3();
   const districtCenter=new T.Vector3(),basis=new T.Quaternion();
   let tile,groundRadius=0;
@@ -551,12 +558,13 @@ export function skyLayers(){
     dem.update(u.at.value,height);
     u.day.value.copy(center).normalize().negate().applyQuaternion(rot);
     if(height<100){
-      direction.copy(position(moon,date)).sub(center).sub(offset).applyQuaternion(rot);
+      viewer.addVectors(center,offset);
+      direction.copy(sightline(moon,date,viewer)).sub(viewer).applyQuaternion(rot);
       const r=direction.length();
       u.moon.value.set(direction.x/r,direction.y/r,direction.z/r,moon.radius/r);
-      direction.copy(center).add(offset).negate().applyQuaternion(rot);
+      direction.copy(sightline(sun,date,viewer)).sub(viewer).applyQuaternion(rot);
       const d=direction.length();
-      u.sunRay.value.set(direction.x/d,direction.y/d,direction.z/d,695700/d);
+      u.sunRay.value.set(direction.x/d,direction.y/d,direction.z/d,solar.Sun/d);
     }
     if(tile){
       direction.subVectors(u.at.value,districtCenter);

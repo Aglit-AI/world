@@ -202,7 +202,7 @@ class Room {
   }
   welcome(p, now) {
     p.known.clear(); p.sent.clear(); p.fix.clear();
-    this.tell(p, { t: 'welcome', capacity:this.players.length, version: p.link.hub.opts.version, globalChat: false, canTalk: canChat(p.link), directChat: true, canBroadcast: canBroadcast(p.link, this), v: PROTOCOL, room: this.code, lock: this.pass ? 1 : 0, shut: this.shut ? 1 : 0, you: p.slot, seat: p.seat, hold: NET.SEAT_HOLD_MS, now: this.time(now), sandbox: this.sandbox ? 1 : 0,
+    this.tell(p, { t: 'welcome', capacity:this.players.length, version: p.link.hub.opts.version, globalChat: false, canTalk: canChat(p.link), directChat: true, canBroadcast: canChat(p.link), v: PROTOCOL, room: this.code, lock: this.pass ? 1 : 0, shut: this.shut ? 1 : 0, you: p.slot, seat: p.seat, hold: NET.SEAT_HOLD_MS, now: this.time(now), sandbox: this.sandbox ? 1 : 0,
       at: [round(p.x), round(p.y), round(p.z)], players: (this.grid?[p]:[...this.seated()]).map((q) => this.cardFor(q, p)), env: this.env(now), owed: p.owed, host: this.world ? -1 : this.host ? this.host.slot : -1,
       globe: !!this.globe, world: this.world ? 1 : 0, channel: this.channel, ticket: p.ticket });
     if (this.globe) return;
@@ -849,8 +849,6 @@ const denyChat = link => link.send({t:'no',code:'chat',m:'Chat session expired. 
 // Global is opt-in, and only numeric public worlds participate. Never expose
 // room slots, invitation tickets, or account IDs outside their own room.
 const publicWorld = room => !!room?.world && Number.isInteger(room.channel);
-const canBroadcast = (link, room) => canChat(link) && (!publicWorld(room) || !!link.account);
-const signInForChat = 'Sign in with Google or Apple to post in public chat.';
 function hearsSender(p, q, sameRoom, now) {
   const hub = p.link.hub;
   return q !== p && q.ears && canChat(q.link) && !(sameRoom && q.shush.has(p.slot)) &&
@@ -903,7 +901,6 @@ SAY.chat = (link, p, room, m, now) => {
   if (m.photo !== undefined) return no('Chat is text only.');
   if (direct?.guide) return no('Refresh to ask Lucas privately.');
   if (direct ? !p.directChat || !direct.body || !direct.name.includes('#') : m.to === 'direct') return no('Use @Name#TAG and a message.');
-  if (!direct && !canBroadcast(link, room)) return no(signInForChat);
   const seen = screen(direct ? direct.body : text), mark = print(text);
   if (seen.refused) { link.hub.count('chat refused'); return no(seen.refused); }
   if (rec.talk.print === mark && now - rec.talk.at < SAME_MS) return no('You just said that.');
@@ -952,7 +949,6 @@ SAY.ears = (link, p, room, m, now) => { if (!m.on) p.ears = false;
 SAY.say = (link, p, room, m, now) => {
   if (!canChat(link)) return denyChat(link);
   if (!p.ears) return link.send({t:'no',code:'chat',m:'Turn on chat before sending.'});
-  if (!canBroadcast(link, room)) return link.send({ t: 'no', code: 'phrase', m: signInForChat });
   if (!PHRASES.includes(m.id)) return bad(link, 'phrase');
   if (!p.emoteB.take(1, now)) return;
   const audience=room.grid ? [p,...p.visible.values()].filter(q=>q===p||room.grid.mutual(p,q)) : publicWorld(room) ? [p,...nearby(room,p,flat)] : room.present();

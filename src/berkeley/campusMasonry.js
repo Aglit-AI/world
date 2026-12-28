@@ -4,10 +4,10 @@ export function surface(x,z,dx,dz,{box,quad,tri}){
   const p=(a,y,d)=>[x+dx*a+dz*d,y,z+dz*a-dx*d];
   const yaw=-Math.atan2(dz,dx);
   const band=(a,y,d,w,h,depth,t)=>box(...p(a,y,d),w,h,depth,yaw,t);
-  function arch(a,foot,spring,r,w,d,paint,detail=false){
+  function arch(a,foot,spring,r,w,d,paint,detail=false,open=false){
     const n=detail?18:9;
     const at=(i,radius,offset)=>p(a+radius*Math.cos(i*Math.PI/n),spring+radius*Math.sin(i*Math.PI/n),offset);
-    band(a,(foot+spring)/2,d,2*r,spring-foot,.048,paint);
+    if(!open)band(a,(foot+spring)/2,d,2*r,spring-foot,.048,paint);
     for(let i=0;i<n;i++){
       tri(p(a,spring,d),at(i+1,r,d),at(i,r,d),paint);
       const face=i===Math.floor(n/2)?cream:i%3?stone:'#c99a69';

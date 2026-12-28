@@ -2,7 +2,7 @@ import { loadoutLock } from './loadout.js';
 import { direction } from './menu-keys.js';
 // =============================================================================
 // World - weaponswap.js
-// Changing the weapon while playing: X for the next one (with Shift the one before; X lets go while climbing, gliding or flying), Shift + wheel, or the weapon button (press: the next one, hold: choose).
+// Change weapons with the quick bar (input.js), Shift + wheel, or the weapon button (tap to cycle, hold to choose).
 // Offered are the weapon in hand and, of every type, the spare one this hero carried last, else the strongest spare. In a single-character journey the other heroes can lend their gear. Changes require a waypoint and a break from combat.
 // quests.js equipWeapon does the change, arms.js and player.js the rest.
 // =============================================================================
@@ -37,7 +37,6 @@ const last = {};                                           // hero -> { type: ui
 const btns = []; let selecting = false, strip = null, wish = null, nextT = 0, hideT = 0, sig = '', stripSig = '';
 const now = () => performance.now();
 const mayUse = () => G.mode === 'play' && !G.uiHold && !(G.sys.home && G.sys.home.tending) && !(G.sys.carry && G.sys.carry.state && G.sys.carry.state());
-const holdsOn = () => { const p = G.player; return p.state === 'climb' || p.state === 'glide' || !!(p.climb && p.climb.on); };      // there X lets go (player.js)
 const typeOf = (w) => WEAPONS[w.id] && WEAPONS[w.id].type;
 
 /** What this hero can change to, one weapon a type, the one in hand among them. */
@@ -113,11 +112,8 @@ function tick() {
 export function init() {
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
   on('equip:changed', remember); on('game:start', () => { for (const k in last) delete last[k]; wish = null; remember(); });
-  // A tap cycles as before. Hold X for directional picking. The brief
-  // after-swap preview must never steal movement keys from the player.
-  let timer;
-  const finish = () => { clearTimeout(timer); if (selecting) { selecting=false; hideT=0; } };
-  window.addEventListener('keyup',e=>{ if (e.code==='KeyX') finish(); });
+  // Only holding the weapon button opens directional selection.
+  const finish = () => { if (selecting) { selecting=false; hideT=0; } };
   window.addEventListener('blur',finish);
   window.addEventListener('keydown',e=>{
     if (!selecting || !mayUse() || now()>=hideT || document.querySelector('.trp-row.on')) return;
@@ -127,13 +123,6 @@ export function init() {
     if (!d) { finish(); return; }
     step(d[0]+d[1]); hideT=now()+5000;
   },true);
-  window.addEventListener('keydown', (e) => {
-    if (e.code !== 'KeyX' || e.repeat || e.defaultPrevented || holdsOn() || e.metaKey || e.ctrlKey || e.altKey || !mayUse()) return;
-    const t = e.target; if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable)) return;
-    e.preventDefault(); step(e.shiftKey ? -1 : 1);
-    clearTimeout(timer);
-    timer=setTimeout(()=>{ if (mayUse() && !loadoutLock() && choices().length>1) { selecting=true; hideT=now()+5000; draw(); } },380);
-  });
   // Shift + wheel; plain wheel stays the camera's (input.js). Some systems turn it sideways while Shift is down.
   let turnT = 0;
   window.addEventListener('wheel', (e) => {
