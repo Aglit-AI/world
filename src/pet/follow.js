@@ -37,7 +37,7 @@ export function makeCompanion(look, host, { scene, mine = false } = {}) {
     if (!mine) return false; const c = G.cam, dx = c.x - h.x, dz = c.z - h.z, l = Math.hypot(dx, dz) || 1, room = 0.75 * fig.look.size;
     if (((x - h.x) * dx + (z - h.z) * dz) / l > 0.35 && toLine(x, z, h.x, h.z, c.x, c.z) < room + 0.25) return true;                // between the hero and the camera
     const f = G.mode === 'dialogue' ? G.cam.focus : null; if (f && toLine(x, z, h.x, h.z, f.x, f.z) < room + 0.35) return true;
-    const t = G.focus; return !!(t && t.kind !== 'pet' && t.prompt !== 'Fly' && Math.hypot(t.x - x, t.z - z) < room + 0.45);
+    const t = G.focus; return !!(t && t.kind !== 'pet' && t.prompt !== 'Uplift' && Math.hypot(t.x - x, t.z - z) < room + 0.45);
   }
   /** Choose where to be: beside the hero as the camera sees it, on the side it is already on, on open ground. */
   function choose(h) {

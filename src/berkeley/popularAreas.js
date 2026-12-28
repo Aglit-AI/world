@@ -4,7 +4,8 @@ import {popularEurope} from './popularEurope.js';
 
 // Each entry is [latitude, longitude, display name]. Use the same
 // destinations for browsing, search and the faint circles on the map.
-import {officePlaces} from './search.js';
+import {officePlaces,authored} from './search.js';
+const wangResidence=authored.find(p=>p.title==='127 Jianshe Road');
 import {popularSights} from './popularSights.js';
 export {officePlaces,popularSights};
 
@@ -12,6 +13,7 @@ export {officePlaces,popularSights};
 // precedence when distant destinations share a circle.
 export const popularAreas=[
   ...officePlaces,
+  ...(wangResidence?[[...wangResidence.loc,wangResidence.name,'Sights']]:[]),
   ...popularSights,
   ...artRoutes.map(([name,,lat,lon,,,,,id])=>[lat,lon,name,'Art',id]),
   [37.873015,-122.259835,"UC Berkeley · Memorial Glade"],

@@ -915,6 +915,7 @@ export default {
   "space.scaleTip": "Arrastra para girar · Elige un destino · Tamaños y distancias comprimidos",
   "space.switch": "Cambiar al espacio", "space.orbit": "Órbita",
   "space.tip": "Arrastra para girar · Elige un destino · Distancias comprimidas",
+  "pets.magicalSlime": "Slime mágico", "pets.uplift": "Impulso", "pets.sprint": "Esprintar",
   "pets.bear": "Oso galáctico", "pets.space": "Viaje espacial", "pets.swim": "Nadar",
   "pets.dive": "Bucear", "pets.fly": "Volar", "space.burn": "Acelerando", "space.brake": "Frenando",
   "space.ship": "Nave espacial", "space.launch": "Despegar", "space.exit": "Volver al mundo",

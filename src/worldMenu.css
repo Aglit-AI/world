@@ -593,6 +593,9 @@ html:not(.world-keyboard) .dlg-choice kbd {display:none}
 #ui-root .wl-pet .wl-actions {gap:4px;padding:7px 4px 0}
 #ui-root .wl-pet .wl-actions button {font-size:14px;min-height:37px;padding:0 9px}
 #ui-root .wl-pet small {font-size:14px}
+#ui-root .wl-grid .wl-pet:has(.wl-attributes) {min-width:max-content}
+#ui-root .wl-pet .wl-attributes {white-space:nowrap;padding:2px 10px}
+#ui-root .wl-pet .wl-name h3 {white-space:nowrap}
 #ui-root .wl-journal .wl-pet .wl-companion {
   display:grid;align-self:stretch;padding:10px 10px 0;gap:5px;
 }

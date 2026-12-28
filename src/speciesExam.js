@@ -3,6 +3,7 @@
 import {G,on} from './core.js';
 import {DIALOGUES,ITEMS} from './data.js';
 import {t,number} from './i18n.js';
+import {plantFacts} from './plantFacts.js';
 import {plantGuide} from './plantNotes.js';
 import {creatureGuide} from './creatureGuide.js';
 
@@ -52,7 +53,8 @@ export function speciesGuide(entry){
   const item=plant&&!guide.description&&Object.values(ITEMS).find(it=>it.name===entry.id);
   const description=(plant&&mark&&!guide.marineId?mark:guide.description)||mark||item?.desc||entry.note||identity;
   const depth=Number.isFinite(facts.depth)?number(facts.depth)+' m':'';
-  return {...guide,scientific,description,family,range,depth};
+  const details=plant?plantFacts(entry.id,scientific,family):[];
+  return {...guide,scientific,description,family,range,depth,details};
 }
 
 // Use the artwork dialogue so the existing advance, dismiss, and touch
@@ -61,8 +63,9 @@ export function examine(entry){
   if(G.mode!=='play'||G.dialogue.active||!G.sys.quests?.startDialogue)return false;
   const g=entry.guide||speciesGuide(entry);
   const title=entry.name;
-  const name=g.scientific&&g.scientific!==title&&!g.description.startsWith(g.scientific)?g.scientific:'';
-  const body=g.description||g.habitat||t('exam.observed','You spotted {name} at {place}.',{name:title,place:entry.place||t('exam.here','this location')});
+  const name=g.scientific&&g.scientific!==title&&!(g.description||'').startsWith(g.scientific)?g.scientific:'';
+  const details=g.details;
+  const body=details?.length?details[Math.floor(Math.random()*details.length)]:g.description||g.habitat||t('exam.observed','You spotted {name} at {place}.',{name:title,place:entry.place||t('exam.here','this location')});
   const lines=[[title,[name,body].filter(Boolean).join(' — ')]];
   if(g.range)lines.push([title,g.range]);
   DIALOGUES.world_species={lines};

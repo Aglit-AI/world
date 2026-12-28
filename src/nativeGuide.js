@@ -1,5 +1,6 @@
 // A read-only reference. Opening a page never awards a discovery.
 // Data layout and attribution in skills/world-menu-design/references/plants.md.
+import {plantFacts} from './plantFacts.js';
 import {fishPages} from './wildlife/fishPages.js';
 import {t,number,locale} from './i18n.js';
 import {readPage,listPage,detail} from './speciesReader.js';
@@ -78,6 +79,14 @@ function describe(page,row,data,area,chooseCity,signal) {
   const title=element('h2','',name);
   page.replaceChildren(element('small','nature-kind',labels[group]||labels[kind]||row.life?.kingdom),title);
   if(name!==scientific)page.append(element('i','animal-scientific',scientific));
+  if(kind==='plant'||group==='Plantae'){
+    const details=plantFacts(null,scientific,family);
+    if(details.length){
+      const list=element('ul');
+      for(const line of details)list.append(element('li','',line));
+      page.append(list);
+    }
+  }
   if(data.nearby?.regional)page.append(element('p','nature-count',t('nature.regionalBird','Reported in the surrounding 1.4° area. The reports do not establish an exact location or native range.')));
   const local=sites.find(s=>s[0]===area);
   const facts=element('dl');

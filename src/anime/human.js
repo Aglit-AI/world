@@ -233,6 +233,7 @@ function material(lucas){
         float band=lkBand(nl,visibility,.52,skin?.095:.055,0.);
         if(skin)shade=albedo*vec3(.84,.68,.71);
         if(kind>2.5)shade=albedo*.96;
+        ${lucas?'if(kind< -7.5)shade=albedo*vec3(.74,.83,.98);':''}
         if(locks){
           shade=albedo*vec3(.54,.47,.65);
           float arc=abs(restP.y+1.65*restP.x*restP.x-1.713);
@@ -470,8 +471,8 @@ export function cutHuman(model={},look={},crowd=false){
           if(role==='eyes'||role==='glint'){colour=iris;finish=5;}
           // Round the chin into the cheek without separating the mouth.
           const low=clamp((eyes-.046-y)/.05)*clamp((z+.015)/.045);
-          x*=1+.16*low;
-          y+=.008*low;
+          x*=1+.29*low;
+          y+=.012*low;
         }
         const line=band(y,eyes-.06,.028)*band(x,0,.041)*clamp(z/.05);
         x*=1+line*mouth;
@@ -481,6 +482,14 @@ export function cutHuman(model={},look={},crowd=false){
         y-=chin*.06*band(y,eyes-.09,.064);
         for(let a=0;a<morph.length;a++)for(let k=0;k<3;k++)
           morph[a][3*i+k]=src.getInt8(o+20+a*3+k)*scale/2700;
+        // Keep Lucas's eyes open through a smile. Full blinks use their own channel.
+        if(lucas && morph.length && y>eyes-.032)
+          for(let k=0;k<3;k++)morph[2][3*i+k]*=.18;
+        if(lucas && morph.length && y<=eyes-.032){
+          // Round the smile without pulling its corners across his cheeks.
+          morph[2][3*i]*=.52;
+          morph[1][3*i]*=.68;
+        }
       }else if(isHair){
         // Keep the roots and the eye opening fixed. Shape the outer canopy
         // in bind space so the length, fringe and hat fits still run last.
@@ -704,6 +713,25 @@ export function cutHuman(model={},look={},crowd=false){
         const point=clamp(Math.abs(x)/.173);
         y+=tail*(cropped?.036:coat==='long'?(.077-.129*point):(.032-.055*point));
       }
+      // Lucas wears loose joggers, gathered above oversized trainers.
+      // Expand around each leg's own centre, keeping the crotch seam joined.
+      if(lucas && (isPants || name===id+'Shoe' || (role==='skin' && y<.84))){
+        const shoe=name===id+'Shoe';
+        const t=clamp((knee-y)/(knee-ankle));
+        const cx=points[15].x+(points[16].x-points[15].x)*t;
+        const cz=points[15].z+(points[16].z-points[15].z)*t;
+        const cuff=clamp((y-ankle-.016)/.064);
+        const ease=shoe ? .57 : (.47+.09*t-.21*band(t,.32,.32)+.06*band(y,knee,.085))*
+          clamp((.92-y)/.19)*(.56+.44*cuff);
+        const inner=clamp((Math.abs(x)-.012)/.035);
+        x+=(x-side*cx)*ease*inner;
+        z+=(z-cz)*ease*.82;
+        if(shoe){
+          y+=.031*clamp(y/.106);
+          z+=.015*clamp(z/.11);
+          finish=-8;
+        }else if(isPants)finish=-7;
+      }
       if(lucas&&isCoat)finish=4;
       P[3*i]=x;P[3*i+1]=y;P[3*i+2]=z;
       C[3*i]=colour.r;C[3*i+1]=colour.g;C[3*i+2]=colour.b;
@@ -809,6 +837,24 @@ function accessories(look,dye,model,low){
   function jewel(x,y,z,w,h,d,c,b=5,tilt=0){
     put(new T.SphereGeometry(1,low?6:10,low?4:6).scale(w,h,d).rotateZ(tilt),c,b,x,y,z);
   }
+  const lucas=model.portrait==='lucas';
+  if(lucas && look.hat!=='beret'){
+    // The little split curl from his original costume, skinned with the crown.
+    for(const side of [-1,1]){
+      const h=side > 0 ? .058 : .029;
+      const path=new T.CatmullRomCurve3([
+        new T.Vector3(0,1.749,0),new T.Vector3(.006*side,1.782,.002),
+        new T.Vector3(.032*side,1.773+h,.004),new T.Vector3(side > 0 ? .054 : -.039,1.759+h,.008)
+      ]);
+      const curl=new T.TubeGeometry(path,12,.01,6,false),p=curl.attributes.position;
+      for(let i=0;i<p.count;i++){
+        const t=Math.floor(i/7)/12,v=path.getPointAt(t);
+        v.lerp(new T.Vector3().fromBufferAttribute(p,i),1-t*t);
+        p.setXYZ(i,v.x,v.y,v.z);
+      }
+      put(curl,hair,5);
+    }
+  }
   const pin=(x,y,z,c)=>jewel(x,y,z,.006,.006,.006,c);
   for(const s of [-1,1]){
     if(look.face==='drops'){
@@ -883,9 +929,13 @@ function accessories(look,dye,model,low){
   if(look.hat==='pins')for(let j=0;j<2;j++)jewel(.078,1.688+.014*j,.064,.027,.0025,.003,gold,5,.39);
   if(['lampcap','beret'].includes(look.hat)){
     // Spend the sphere's triangle budget around the silhouette and rolled hem.
-    const profile=low?[[0,.061],[.132,.017],[.117,-.033],[0,-.036]]:
+    const profile=lucas ? [
+      [0,.061],[.041,.059],[.078,.052],[.106,.042],[.126,.029],
+      [.137,.016],[.141,.005],[.14,-.006],[.135,-.015],[.124,-.024],
+      [.112,-.032],[0,-.036]
+    ] : low?[[0,.061],[.132,.017],[.117,-.033],[0,-.036]]:
       [[0,.061],[.088,.045],[.138,.009],[.14,-.013],[.111,-.033],[0,-.036]];
-    const sides=low?9:12;
+    const sides=lucas?(low?16:32):(low?9:12);
     const cap=new T.SphereGeometry(1,sides,profile.length-1);
     const pos=cap.attributes.position;
     for(let i=0;i<pos.count;i++){
@@ -894,10 +944,17 @@ function accessories(look,dye,model,low){
       pos.setXYZ(i,-radius*Math.cos(phi),y,radius*Math.sin(phi));
     }
     cap.computeVertexNormals();
-    cap.rotateZ(-.13);
+    cap.rotateZ(lucas ? -.22 : -.13);
     const seat=['ivy','spikes','curls','bramble','sweep'].includes(look.cut) ? 1.748 : 1.765;
-    put(cap,cloth,5,-.01,seat,-.023);
-    pin(-.036,seat+.058,-.025,gold);
+    if(lucas){
+      const felt=rgb('#376bcc'),band=rgb('#203e81');
+      put(cap.scale(1.09,1.02,1.07),felt,5,-.009,seat,-.023);
+      put(new T.TorusGeometry(.119,.007,6,sides).rotateX(Math.PI/2).rotateZ(-.22),band,5,-.016,seat-.032,-.023);
+      jewel(.005,seat+.066,-.023,.006,.014,.006,band,5,-.22);
+    }else{
+      put(cap,cloth,5,-.01,seat,-.023);
+      pin(-.036,seat+.058,-.025,gold);
+    }
     if(look.hat==='lampcap')jewel(0,seat-.022,.091,.086,.009,.051,cloth);
   }
   if(['leaves','stars'].includes(look.hat))for(let i=-4;i<=4;i++)

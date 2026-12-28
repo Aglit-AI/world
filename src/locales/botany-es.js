@@ -1,4 +1,7 @@
+import plantFacts from './plantFacts-es.js';
+
 export default {
+  ...plantFacts,
   'botany.Cork Oak.name':'Alcornoque',
   'botany.Saucer magnolia.name':'Magnolia de Soulange',
   'botany.Manzanita.name':'Manzanita',
@@ -9,7 +12,6 @@ export default {
   'botany.California coffeeberry.name':'Cafetillo de California',
   'botany.Blueblossom.name':'Ceanoto azul',
   'botany.Red-flowering currant.name':'Grosellero de flores rojas',
-  'plant.mapped':'Nombre tomado del mapa de plantaciones. El modelo ilustra su forma de crecimiento.',
   'botany.Cork Oak.detail':'La corteza de corcho forma surcos profundos. Las hojas coriáceas permanecen verdes todo el año. Una cúpula de escamas ásperas rodea la base de cada bellota alargada.',
   'botany.Cork Oak.site':'Bosques abiertos con veranos secos del Mediterráneo occidental. Los tres alcornoques al sur de Durant Hall son árboles plantados.',
   'botany.Saucer magnolia.detail':'Al final del invierno brotan copas rosadas en las ramas desnudas. Cada flor tiene nueve piezas anchas, claras por dentro y más oscuras en la base. Antes de que salgan las hojas se aprecian las ramas bajas.',

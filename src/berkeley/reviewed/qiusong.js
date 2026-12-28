@@ -13,6 +13,30 @@ const local=(x,z)=>[x*c-z*s,x*s+z*c];
 const world=(x,z)=>[x*c+z*s,z*c-x*s];
 const footprint=[[-8,-8],[8,-8],[8,10],[-8,10]].map(p=>world(...p));
 export default {footprint,yaw};
+// Supplemental footprints can have their centre outside the compound.
+// Clip each actual edge against the new walls and keep the street unmasked.
+export function covers(h,cx,cz){
+ const ring=h.rim?.[0];
+ if(!ring?.length||Math.abs(h.x-cx)>150||Math.abs(h.z-cz)>150)return false;
+ const points=ring.map(([x,z])=>local(x-cx,z-cz));
+ const overlaps=(left,right,back,front)=>{
+  let inside=false;
+  const x=(left+right)/2,z=(back+front)/2;
+  for(let i=0,j=points.length-1;i<points.length;j=i++){
+   const [a,b]=points[j],[u,v]=points[i];
+   if((b>z)!==(v>z)&&x<a+(u-a)*(z-b)/(v-b))inside=!inside;
+   let lo=0,hi=1;
+   for(const [p,d,min,max] of [[a,u-a,left,right],[b,v-b,back,front]]){
+    if(!d){if(p<min||p>max)lo=2;continue}
+    const t=(min-p)/d,r=(max-p)/d;
+    lo=Math.max(lo,Math.min(t,r));hi=Math.min(hi,Math.max(t,r));
+   }
+   if(lo<=hi)return true;
+  }
+  return inside;
+ };
+ return overlaps(-8.1,8.1,-8.1,10.4)||overlaps(-34,34,-3,9.25);
+}
 export function paved(a,b){
  const [x,z]=local(a,b);
  return Math.abs(x)<36&&z>=-9&&z<14;
@@ -25,7 +49,8 @@ export function contacts(node,store,origin,cx,cz,floor){
  const X=origin.x+cx,Z=origin.z+cz,Y=origin.y+floor;
  for(const [x,z,w,d,lo,hi,kind] of node.userData.bounds){
   const [u,v]=world(x,z);
-  store.add(box(X+u,Z+v,w/2,d/2,yaw,Y+lo,Y+hi,kind));
+  store.add(box(X+u,Z+v,w/2,d/2,yaw,Y+lo,Y+hi,kind==='tread'?'thing':kind,
+    kind==='tread'?{stair:true,noGrip:true}:hi<6.8?{noGrip:true}:null));
  }
  const leaves=[-1,1].map(k=>store.add(box(X+k*.96*c+10.12*s,Z-k*.96*s+10.12*c,.48,.05,yaw,Y,Y+2.72,'smooth',{noGrip:true,sweepRadius:2})));
  node.userData.bindLeaves((i,x,z,theta)=>{
@@ -41,7 +66,7 @@ export function sculpt(){
 let seed=45,rand=()=>((seed=seed*16807%2147483647)/2147483647),groups={},cube=new T.BoxGeometry(),tube=new T.CylinderGeometry(.5,.5,1,9),leaf=new T.IcosahedronGeometry(.5),o=new T.Object3D(),wood=0x613622,dark=0x35251e,wall=0xf1e7d6,tile=0x393d40,stone=0xac9180
 function b(x,y,z,w,h,d,c,rx=0,ry=0,rz=0,g=cube){o.position.set(x,y,z);o.scale.set(w,h,d);o.rotation.set(rx,ry,rz);o.updateMatrix();let a=groups[g.id]??={g,m:[],c:[]};a.m.push(o.matrix.clone());a.c.push(new T.Color(c).multiplyScalar(.83+rand()*.26))}
 function label(t,x,y,z,w,h,bg,fg){let a=document.createElement('canvas');a.width=512;a.height=512*h/w;let ctx=a.getContext('2d');ctx.fillStyle=bg;ctx.fillRect(0,0,512,a.height);ctx.fillStyle=fg;ctx.font='bold '+Math.min(512/t.length,a.height*.86)+'px serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(t,256,a.height/2);let m=new T.CanvasTexture(a);m.colorSpace=T.SRGBColorSpace;let p=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshStandardMaterial({map:m}));p.position.set(x,y,z);S.add(p)}
-b(0,-.53,2.5,72,1,23,0x817a6f)
+b(0,-.51,2.5,72,1,23,0x817a6f)
 for(let i=-12;i<12;i++)for(let j=-9;j<14;j++)b(i+.5,-.05,j+.5,.991,.1,.991,0xb3afa3)
 function roof(x,y,z,w,d,side=false){
  for(let k of [-1,1]){let a=.39*k,l=d*.54
@@ -76,12 +101,17 @@ b(0,3.5,-8,16,7,.32,wall)
 for(let dir of [-1,1]){roof(0,7.5,dir*7+1,17,5.8);roof(dir*6.85,7.33,1,11,4.36,true)
 for(let side of [true,false]){
 let p=(u,y,v,w,h,d,c,g)=>b(side?dir*v:u,y,side?1+u:1+dir*v,side?d:w,h,side?w:d,c,0,0,0,g)
-p(0,3.42,7,11,.21,4.3,wood)
+if(side&&dir===-1){
+ // Cut the stairwell in the gallery deck and its contact together.
+ for(const [x,z,w,d] of [[-6.85,-3.95,4.3,1.1],[-6.85,4.25,4.3,4.5],[-5.45,-.7,1.5,5.4]]){
+  b(x,3.42,z,w,.21,d,wood);solid(x,z,w,d,3.315,3.525,'thing');
+ }
+}else p(0,3.42,7,side?11:16,.21,4.3,wood)
 for(let j=0;j<2;j++){
 let y=j*3.38
 p(0,y+3.21,4.96,11,.3,.27,dark)
 for(let i=-3;i<=3;i++){
-let u=i*1.74;if(i===0&&j===0&&!side)continue;p(u,y+1.61,4.97,.2,3.22,.2,wood,tube);p(u,y+.13,4.97,.32,.26,.32,0x807970,tube)
+let u=i*1.74;if(j===0&&(i===0||side&&dir===-1&&i===1))continue;p(u,y+1.61,4.97,.2,3.22,.2,wood,tube);p(u,y+.13,4.97,.32,.26,.32,0x807970,tube)
 if(i===3||(Math.abs(u+.87)<1&&j===0))continue
 u+=.87;p(u,y+1.56,5.69,1.75,3.18,.1,wood);p(u,y+1.96,5.6,1.56,1.97,.11,0x362c25)
 for(let q=-4;q<=4;q++)p(u+q*.174,y+1.94,5.52,.043,2,.07,0x97552c)
@@ -98,7 +128,7 @@ b(k*1.28,.42,-6.92,.105,.84,.105,dark);b(k*1.28,.42,-6.22,.105,.84,.105,dark)}
 b(0,.87,-6.58,2.95,.12,1.07,wood);b(0,.94,-6.55,1.44,.012,.53,wall)
 for(let i=-1;i<=1;i++){b(i*1.12,1.94,-7.79,.87,2.17,.05,wood);b(i*1.12,1.94,-7.74,.72,1.95,.025,wall);for(let q=0;q<22;q++)b(i*1.12+rand()*.46-.23,1.51+rand()*.8,-7.71,.19,.27,.01,0x646555,0,0,rand()*3,leaf)}
 b(-1.72,1.63,10.26,.49,.69,.08,0x533523);label('王履模故居',-1.72,1.63,10.31,.45,.6,'#bf9867','#46311b')
-for(let a of Object.values(groups)){let m=new T.InstancedMesh(a.g,new T.MeshStandardMaterial(),a.m.length);a.m.forEach((v,i)=>{m.setMatrixAt(i,v);m.setColorAt(i,a.c[i])});m.castShadow=m.receiveShadow=true;S.add(m)}
+// Finalize the shared instance buffers after furnishing the entire block.
 // Joined street edge and paved forecourt. Keep the mapped road clear.
 for(const k of [-1,1]){
  solid(k*8,1,.32,18,0,7.1);
@@ -107,22 +137,23 @@ for(const k of [-1,1]){
  solid(k*3.6,-6.95,.18,2.1);
  for(const dir of [-1,1]){
   solid(k*3.48,1+dir*5.69,3.48,.17);
-  solid(k*5.69,1+dir*3.48,.17,3.48);
+  if(k<0&&dir>0)solid(-5.69,5.35,.17,1.74);
+  else solid(k*5.69,1+dir*3.48,.17,3.48);
   for(let q=1;q<=3;q++){
    solid(k*q*1.74,1+dir*4.97,.2,.2);
-   solid(k*4.97,1+dir*q*1.74,.2,.2);
+   if(k>0||dir<0||q!==1)solid(k*4.97,1+dir*q*1.74,.2,.2);
   }
   // Lattice gallery flanking the court. Each leaf frames the central passage.
   solid(k*5.69,1+dir*2.61,.16,1.74,3.38,6.6);
   solid(k*5.69,1+dir*4.35,.16,1.74,3.38,6.6);
  }
- solid(k*4.97,1,.2,.2);
- solid(k*6.85,1,4.3,11,3.315,3.525,'thing');
- solid(0,1+k*7,11,4.3,3.315,3.525,'thing');
+ // The central bay stays open on both sides of the court.
+ if(k>0)solid(k*6.85,1,4.3,11,3.315,3.525,'thing');
+ solid(0,1+k*7,16,4.3,3.315,3.525,'thing');
  solid(0,1+k*7,17,5.8,6.26,6.6,'roof');
  solid(k*6.85,1,4.36,11,6.43,6.73,'roof');
  // Tea tables and porcelain cups, accessible on the court side.
- for(const z of [-1.4,3.4]){
+ for(const z of k>0?[-1.4,3.4]:[]){
   const x=k*6.91;
   b(x,.72,z,1.14,.09,.78,wood);
   solid(x,z,1.14,.78,0,.77,'thing');
@@ -166,11 +197,27 @@ for(const k of [-1,1]){
    b(x+u,h-.4,front+.19,1.8,.13,.58,tile);
   }
   b(x,3.14,front+.42,7.82,.17,1.32,tile,.19);
+  solid(x,front-6,7.94,12.38,h,h+1.1,'roof');
   const a=x+2.6;
   b(a,2,12,.26,4,.26,0x604837,0,0,0,tube);
   solid(a,12,.26,.26,0,4,'plant');
   for(let j=0;j<20;j++)b(a+rand()*2.8-1.4,3.3+rand()*1.7,12+rand()*2-1,2.2,1.95,2.1,j%2?0x687f42:0x83944a,rand(),rand(),0,leaf);
  }
+}
+// Timber stairs in the west wing, inferred. Floor at step 20 meets the deck.
+for(let i=0;i<20;i++){
+ const z=2-(i+.5)*.27,h=(i+1)*3.525/20;
+ b(-7.02,h/2,z,1.64,h,.27,wood);
+ solid(-7.02,z,1.64,.27,0,h,'tread');
+ b(-6.24,h+.41,z,.06,.82,.055,dark);
+ b(-6.24,h+.83,z,.095,.09,.34,wood,.578);
+ solid(-6.24,z,.075,.27,h,h+.88);
+}
+for(const k of [-1,1]){
+ solid(k*4.94,1,.13,10.5,3.52,4.27);
+ solid(0,1+k*4.94,10.5,.13,3.52,4.27);
+ solid(k*5.69,1,.17,3.48,3.52,6.6);
+ solid(0,1+k*5.69,10.5,.17,3.52,6.6);
 }
 solid(0,-8,16,.32,0,7);
 solid(0,10,2.46,.45,2.71,6.9);
@@ -192,19 +239,34 @@ S.userData.animateHall=(a,b)=>{
  if(next!==angle){angle=next;rotate()}
 };
 const name='Qiusong Hall · 虬松堂',id='1';
+const labels={entry:t('usc.vestibule','Vestibule'),court:'虬松堂',west:t('davis.maps.westStair','West stairs'),east:t('usc.lobby','Lounge'),hall:t('usc.study','Study')};
 const rooms=[
  ['entry',-7.8,6.7,15.6,3.1],['court',-5.6,-4.65,11.2,11.35],
  ['west',-7.8,-4.65,2.2,11.35],['east',5.6,-4.65,2.2,11.35],
  ['hall',-7.8,-7.8,15.6,3.15]
-].map(([key,x,z,w,d])=>({id:key,name,kind:'room',x,z,w,d}));
+].map(([key,x,z,w,d])=>({id:key,name:labels[key],kind:'room',x,z,w,d}));
 const exit={id:'qiusong-gate',kind:'exit',name:t('floor.exit','Exit'),x:0,z:10,publicEntry:true,outdoors:true,to:[]};
 const plans=[{building:'huzhou-qiusong',id,floorLabel:name,revision:1,y:0,partial:true,estimated:true,trainingEligible:false,
  source:'https://www.sohu.com/a/984158625_121106832',rooms,features:[exit],links:[],
- doors:[[0,10,1.92,0],[0,6.69,3.48,0],[0,-4.69,3.48,0],[-5.69,1,3.48,Math.PI/2],[5.69,1,3.48,Math.PI/2]],
+ doors:[[0,10,1.92,0],[0,6.69,3.48,0],[0,-4.69,3.48,0],[-5.69,1.87,5.22,Math.PI/2],[5.69,1,3.48,Math.PI/2]],
  furniture:bounds.filter(q=>q[6]==='thing'&&q[4]===0).map(q=>q.slice(0,4))}];
+const gallery=t('wellesley.gallery','Gallery');
+const stair={kind:'stairs',id:'west-stairs',name:labels.west,x:-7,z:2.65,to:['2']};
+plans[0].features.push(stair);
+plans.push({...plans[0],id:'2',floorLabel:gallery,y:3.525,rooms:rooms.filter(r=>r.id!=='court').map(r=>({...r,name:gallery})),doors:[],furniture:[],features:[{...stair,z:-3.5,to:['1']}]});
 S.userData.mapAt=(a,b,y)=>{
  const [x,z]=local(a,b);
- if(y>=-.4&&y<3.3&&Math.abs(x)<7.9&&z>-7.9&&z<10)return {name,plans,id,room:name,x,z,planAngle:-yaw,obstacles:[]};
+ const room=rooms.find(r=>x>=r.x&&x<=r.x+r.w&&z>=r.z&&z<=r.z+r.d);
+ if(y>=-.4&&y<6.4&&room){
+  const upstairs=y>3.3;
+  return {name,plans,id:upstairs?'2':id,room:upstairs?gallery:room.name,x,z,planAngle:-yaw,obstacles:[]};
+ }
 };
+for(const {g,m,c:colors} of Object.values(groups)){
+ const batch=new T.InstancedMesh(g,new T.MeshStandardMaterial(),m.length);
+ m.forEach((matrix,i)=>{batch.setMatrixAt(i,matrix);batch.setColorAt(i,colors[i])});
+ batch.castShadow=batch.receiveShadow=true;
+ S.add(batch);
+}
 return S;
 }

@@ -105,12 +105,18 @@ export function campusFront(b,{i,ring,sign,ground,box,tri,quad,signs,glassSheet,
     const [px,,pz]=point(d,0,out);
     box(px,y,pz,w,h,depth,yaw,color,role);
   };
+  const wheelerPanes=wheel?[]:null;
+  function clearPane(d,y,w,h,out){
+    glassSheet(point(d-w/2,y,out),point(d+w/2,y,out),h,out);
+    // Lobby x follows the surveyed edge. The facade's d faces outward.
+    if(wheel&&y<grade+5)wheelerPanes.push({l:-sign*d-w/2,r:-sign*d+w/2,lo:y-grade,hi:y+h-grade});
+  }
   // Inset glass and a shaped stone arch share the same spring line.
   function opening(d,y,w,h,arched,door=false){
     const r=arched?Math.min(w*.5,h*.36):0;
     const mid=y+(h-r)/2;
     const clear=!door&&glassSheet&&y+h<=top;
-    if(clear)glassSheet(point(d-w/2,y,.39),point(d+w/2,y,.39),h,.39);
+    if(clear)clearPane(d,y,w,h,.39);
     else block(d,mid,w,h-r,door?'#46302a':glass,.21,.36);
     block(d,mid,.10,h-r,door?'#bb914d':'#847c70',.42);
     block(d,y+(h-r)*.68,w,.10,'#aaaa9e',.43);
@@ -263,9 +269,13 @@ export function campusFront(b,{i,ring,sign,ground,box,tri,quad,signs,glassSheet,
       // No opaque infill or centre mullion below its spring line.
       const spring=grade+2.76,r=1.2;
       for(const side of [-1,1])block(side*1.29,grade+1.38,.18,2.76,stone,.15,.32);
+      if(glassSheet)clearPane(0,spring,2*r,r,.12);
       const ray=(j,size)=>point(size*Math.cos(j*Math.PI/12),spring+size*Math.sin(j*Math.PI/12),.16);
       for(let j=0;j<12;j++){
-        tri(point(0,spring,.16),ray(j,r),ray(j+1,r),glass);
+        if(glassSheet){
+          const a=ray(j,r),c=ray(j+1,r);
+          quad(a,c,[c[0],spring+r,c[2]],[a[0],spring+r,a[2]],stone);
+        }else tri(point(0,spring,.16),ray(j,r),ray(j+1,r),glass);
         quad(ray(j,r),ray(j+1,r),ray(j+1,r+.18),ray(j,r+.18),stone);
         if(j&&j%2===0){
           const p=ray(j,.22),q=ray(j,r);
@@ -274,6 +284,7 @@ export function campusFront(b,{i,ring,sign,ground,box,tri,quad,signs,glassSheet,
         }
       }
       wheelerPair(b,ring,parent,contact);
+      Object.defineProperty(b.doors.at(-1),'wheelerPanes',{value:wheelerPanes});
     }else if(!(south&&entry&&b.entry?.gladePair)&&belt-bottom>1)opening(d,bottom,width,belt-bottom-.4,wheel||south,entry);
     if(sproul||kind==='bancroft'){
       const h=(cornice-belt)/2;

@@ -1,4 +1,4 @@
-# World co-op protocol (version 2)
+# World co-op protocol (version 4)
 
 Wire format shared by `src/net/protocol.js` (constants, id tables, binary codecs; imported by both sides) and `server/`.
 All limits come from the game's own `data.js` / `core.js` through `server/rules.mjs`.
@@ -45,8 +45,8 @@ open `roomsPerIp` rooms; more answer `no busy`.
 
 | t | fields | answer |
 |---|---|---|
-| `any` | `v` 2, `name`, `clock? {h, d}`, + *me* | `welcome` in a shared world, or `no` (`busy` when every world is full) |
-| `make` | `v` 2, `name`, `pass?` (≤ 32), `clock? {h, d}` (the opener's hour and day), + *me* | `welcome` or `no` |
+| `any` | `v` 4, `name`, `clock? {h, d}`, + *me* | `welcome` in a shared world, or `no` (`busy` when every world is full) |
+| `make` | `v` 4, `name`, `pass?` (≤ 32), `clock? {h, d}` (the opener's hour and day), + *me* | `welcome` or `no` |
 | `join` | `v`, `room` (any case, spaces and dashes ignored), `name`, `pass?`, `with?` (the inviter's `ticket`), + *me* | `welcome` or `no` |
 | `back` | `v`, `room`, `seat` (from `welcome`), `prof?`, `open?` | `welcome` or `no` |
 
@@ -123,7 +123,8 @@ Everything known before a `welcome` (monsters, players) is to be thrown away: it
 | `shape` | `s` a creature id (`src/shapes/ids.js`) or 0 for the hero, `k?` a slime's look, cleaned again, its name dropped | `p`, `s`, `k?` to the others; a player's card carries the same as `sh`. Only what is seen changes | 1/s, burst 5 |
 | `ride` | `k?` Cat Horse look (`src/mount/look.js`, cleaned again, its name dropped), `r` 0 at home · 1 riding · 2 out | `p`, `k`, `r` to the others; a player's card carries the same as `rd` | 2/s, burst 4 |
 | `vh` | my hero `h` hit villager `i`: `k` action kind, `el`, `n` damage, `f` 1 when critical, `y` where the blow pushes | `vh` with `a`: `all` to a newcomer, then to everyone `hit`, `down` (back in `ms`), `mend`, `back`, or `run` for a child, who is never hurt (`src/townlife/referee.js`). `saw`: who saw a villager killed and comes after the culprit `p`, only shouts or runs; `calm`: that is over. The culprit sends `b: 1` after a fair beating. One health and one return for all; same damage limits as monsters; nothing is paid | as weapon hits |
-| `tp` | `why`, `x`, `z`, `p?` | `p`, `x`, `y`, `z` (snap, do not glide) | 1 per 2.5 s, burst 2 |
+| `tp` | `why`, `x`, `z`, `p?` | `p`, `x`, `y`, `z` (snap, do not glide) | 1 per 10 s, no burst (safe recovery exempt) |
+| `travel` (Earth) | `id`, `lat`, `lon` | `id`, `wait` (ms, zero grants the landing) | 1 per 10 s, no burst |
 | `revive` | `p` slot of a fallen player within 6 m, after kneeling there (player flag 64, `LIFT`) for `LIFT_TIME` seconds; the server counts them | `p` who gets up, `by` (to everyone; the fallen one's own client stands its party up) | 1/s, burst 4 (shared with the next two) |
 | `mark` | `x`, `z` | `p`, `x`, `z` (to the sender too): a pointer on the map and in the world | |
 | `lure` | `l: [monster ids]`, `x`, `z` | same, to the clients that simulate them: a decoy calls these monsters for about a second | ½ each |

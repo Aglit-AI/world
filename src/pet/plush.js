@@ -154,14 +154,26 @@ export function plush(id,look){
           for(let toe=-1;toe<=1;toe++)paw.push(oval(milk,toe*.075,-.772,hind?.313:.23,.072,.088,.082));
           batch(leg,paw,.006);limbs.push(leg);continue;
         }
+        const hoof=loft([[0,-.876,.034,0,0],[0,-.872,.034,.128,.151],[0,-.844,.034,.157,.179],
+          [0,-.782,.027,.155,.174],[0,-.666,.001,.131,.135],[0,-.632,0,.121,.118],
+          [0,-.627,0,0,0]],(t,u,v,h)=>h<-.848?'#512e3c':b,48,5);
+        if(duck){
+          // Two hinged segments and a level hoof. Keep the joints inside
+          // overlapping rounded ends, including at full knee flexion.
+          const joint=group(leg,0,-.39,0),foot=group(joint,0,-.36,0);
+          batch(leg,[oval(c,0,-.125,-.018*d,.19,.337,.203),
+            oval(c,0,-.346,0,.139,.17,.141)],.006);
+          batch(joint,[oval(milk,0,-.186,0,.119,.24,.122),
+            oval(c,0,-.026,0,.132,.131,.136)],.005);
+          batch(foot,[hoof.translate(0,.75,0)],.007);
+          limbs.push({leg,joint,foot,d,s});
+          continue;
+        }
         const knee=d===1?.042:-.065;
         const shank=loft([[0,-.77,0,0,0],[0,-.696,.006,.114,.118],[0,-.617,0,.133,.139],
           [0,-.481,knee*.55,.112,.116],[0,-.391,knee,.135,.146],[0,-.249,knee*.55,.158,.175],
           [0,-.065,-.018*d,.196,.213],[0,.091,-.041*d,.173,.192],[0,.218,0,0,0]],
           (t,u,v,h)=>h<-.511?milk:c,56,7);
-        const hoof=loft([[0,-.876,.034,0,0],[0,-.872,.034,.128,.151],[0,-.844,.034,.157,.179],
-          [0,-.782,.027,.155,.174],[0,-.666,.001,.131,.135],[0,-.632,0,.121,.118],
-          [0,-.627,0,0,0]],(t,u,v,h)=>h<-.848?'#512e3c':b,48,5);
         batch(leg,[shank,hoof],.007);
         limbs.push(leg);
       }
@@ -208,12 +220,55 @@ export function plush(id,look){
   batch(torso,parts);
   const size=cat?.81:duck?(look.size||1):1;
   root.scale.setScalar(size);
-  let time=0,step=0;
+  let time=0,step=0,stride=0,gallop=0,air=0,landing=0;
+  function duckStride(dt,st){
+    const speed=Math.min(28,(st.speed||0)/size);
+    const ease=1-Math.exp(-11*dt), airborne=st.air&&!st.swim;
+    const drive=Math.min(1,speed/4);
+    stride+=(drive-stride)*ease;
+    gallop+=((st.swim?0:T.MathUtils.smoothstep(speed,5,12))-gallop)*ease;
+    landing=Math.max(0,landing-dt*5);
+    if(airborne)landing=1;
+    air+=((airborne?1:0)-air)*(1-Math.exp(-16*dt));
+    // One continuous phase through trot, gallop, takeoff and braking.
+    const rate=st.swim?1.25:Math.min(3.15,.85+Math.min(speed,5)*.2+speed*.048);
+    step=(step+dt*rate*2*Math.PI*(1-air))%(2*Math.PI);
+    const run=stride*(1-air),bound=run*gallop;
+    const dip=.055*Math.sin(landing*Math.PI)*(1-air);
+    torso.position.y=run*(.024*Math.cos(2*step)+.038*gallop*Math.sin(step)) - dip;
+    torso.rotation.x=.054*bound*Math.cos(step)-air*.16*Math.tanh((st.vy||0)/5);
+    head.rotation.x=-.75*torso.rotation.x+.031*run*Math.sin(2*step-.5)+.035*(1-run)*Math.sin(time*2.7);
+    head.rotation.z=.038*(1-run)*Math.sin(time*1.6);
+    tail.rotation.y=.19*(1-run)*Math.sin(time*3)+.096*run*Math.sin(step-.65);
+    tail.rotation.x=.11*bound*Math.sin(step-.8);
+    for(const {leg,joint,foot,d,s} of limbs){
+      // Diagonal pairs at a trot, then hind pair followed by fore pair.
+      const trot=d===s?0:Math.PI;
+      const lead=(d>0?-s*Math.PI:0)+s*.32;
+      const phase=step+trot+(lead-trot)*gallop;
+      const recovery=Math.max(0,-Math.cos(phase));
+      // Shorten the gathered side of the arc so the hooves clear each other.
+      const swing=Math.sin(phase);
+      const reach=run*(.22+.20*gallop*Math.max(0,-d*swing))*swing+air*d*.19;
+      const lift=run*(.14+.11*gallop)*recovery**2+air*.24;
+      const down=.75+torso.position.y-leg.position.z*torso.rotation.x-lift;
+      // Slide the shoulder/hip under the coat at full extension.
+      leg.position.y=.876-Math.max(0,down-Math.sqrt(.75**2-reach**2))*.7;
+      // Solve the knee from the ankle target, keeping the hoof flat in stance.
+      const height=down+leg.position.y-.876;
+      const bend=d*Math.acos(T.MathUtils.clamp((height*height+reach*reach-.39**2-.36**2)/(2*.39*.36),-1,1));
+      leg.rotation.x=Math.atan2(reach,height)-Math.atan2(.36*Math.sin(bend),.39+.36*Math.cos(bend))-torso.rotation.x;
+      joint.rotation.x=bend;
+      foot.rotation.x=-leg.rotation.x-bend-torso.rotation.x+.26*run*recovery+.32*air;
+    }
+  }
   function tick(dt,st){
-    time+=dt;step+=dt*(3+st.speed*1.1);
-    const walk=Math.min(1,st.speed*.32);
+    time+=dt;
     eyes.scale.y=Math.min(1,.08+Math.abs(time%3.6-3.45)*12);
     eyes.position.z=.024*(1-eyes.scale.y);
+    if(duck)return duckStride(dt,st);
+    step+=dt*(3+st.speed*1.1);
+    const walk=Math.min(1,st.speed*.32);
     head.rotation.z=.046*Math.sin(time*1.6);
     head.rotation.x=.042*Math.sin(time*2.7)+walk*.05*Math.cos(step*2);
     torso.position.y=.016*Math.sin(time*2.7)+walk*.042*Math.abs(Math.sin(step));

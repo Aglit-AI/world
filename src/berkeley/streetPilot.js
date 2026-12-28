@@ -85,12 +85,54 @@ function belleSalle(b,openEdges){
   if(!(bevel>2&&bevel<7&&rise>1&&rise<5&&end>37&&end<49&&head>26&&head<36))return;
   const point=(a,n)=>[east.c[0]+wx*a-wz*(n-rise),east.c[1]+wz*a+wx*(n-rise)];
   const yaw=-Math.atan2(wz,wx),height=6.25,deep=9.52,side=7.77,stop=20.21+3.17;
+  // Southeast directory, not a door. Location and dimensions estimated
+  // from the chamfer, the first column and opposite-side street view.
+  // https://www.bellesalle.co.jp/shisetsu/tokyo/bs_akihabara/
+  // https://static.bizpa.net/images/d9f2af86eb279fee5ad09646cfcb34d3cb44421a8c9115eb1d2c29e7d0d6cb0a.jpg?width=700
+  // https://www.kencorp.co.jp/images/office/building/159487/bldg_159487_p1.jpg
+  // https://www.jalan.net/jalan/img/8/spot/0228/KXL/guide000000228236_1.jpg
+  // Undated photographs checked 2026-12-28. No live Street View survey.
+  const width=1.46,thick=.2,tall=2.48,foot=.12;
+  const [sx,sz]=point(bevel*.5+.46,rise*.5+.46);
+  const angle=Math.atan2(south.a[1]-east.c[1],east.c[0]-south.a[0]);
+  const cos=Math.cos(angle),sin=Math.sin(angle);
+  function directory({T,parent,base}){
+    const canvas=document.createElement('canvas');
+    canvas.width=512;canvas.height=832;
+    const ctx=canvas.getContext('2d');
+    ctx.fillStyle='#101634';ctx.fillRect(0,0,512,444);
+    ctx.fillStyle='#080b16';ctx.fillRect(0,444,512,388);
+    ctx.fillStyle='#596274';ctx.fillRect(0,442,512,2);
+    ctx.fillStyle='#f6f6ef';
+    ctx.font='bold 61px "Hiragino Sans","Yu Gothic",sans-serif';
+    ctx.fillText('ベルサール',28,92);
+    ctx.fillText('秋葉原',28,168);
+    ctx.font='bold 26px "Hiragino Sans","Yu Gothic",sans-serif';
+    ctx.fillText('イベントホール・貸会議室',84,354,401);
+    ctx.fillText('住友不動産ベルサール',84,392,401);
+    ctx.fillStyle='#d4ab41';
+    ctx.beginPath();ctx.moveTo(49,345);ctx.lineTo(71,367);
+    ctx.lineTo(49,389);ctx.lineTo(27,367);ctx.fill();
+    const print=new T.CanvasTexture(canvas);
+    print.colorSpace=T.SRGBColorSpace;
+    const face=new T.MeshBasicMaterial({map:print});
+    const casing=new T.MeshStandardMaterial({color:0x151926,roughness:.54});
+    // Use the outward box face itself for lettering. No second skin.
+    const body=new T.Mesh(new T.BoxGeometry(width,tall-foot,thick),
+      [casing,casing,casing,casing,face,casing]);
+    body.rotation.y=angle;
+    body.position.set(sx,base+.05+(foot+tall)/2,sz);
+    body.geometry.addEventListener('dispose',()=>print.dispose());
+    parent.add(body);
+  }
   const columns=[[4.14,4.45],[4.14,11.65]];
   for(let j=0;j<6;j++)columns.push([10.6+j*(end-11.55)/5,.86]);
   const inApron=(a,n)=>a>=0&&n>=0&&a<=end&&n<=stop&&
     a/bevel+n/rise>=1&&(a<side||n<deep);
   art.blockedAt=(x,z)=>{
     if(Math.abs(x-east.c[0])>65||Math.abs(z-east.c[1])>65)return false;
+    if(Math.abs((x-sx)*cos-(z-sz)*sin)<=width/2&&
+       Math.abs((x-sx)*sin+(z-sz)*cos)<=thick/2)return true;
     const p=[x,z],a=west(p),n=north(p);
     if(inApron(a,n))return columns.some(([u,v])=>Math.abs(a-u)<.75&&Math.abs(n-v)<.75);
     let hit=false;
@@ -102,7 +144,7 @@ function belleSalle(b,openEdges){
     return hit;
   };
   art.splitContact=i=>openEdges.has(i);
-  art.interior=(house,{box,store,offset,solid})=>{
+  art.interior=(house,{box,store,offset,solid,parent,T})=>{
     const base=house.base;
     function block(a,n,y,w,d,h,c,role){
       const [x,z]=point(a,n);
@@ -113,6 +155,11 @@ function belleSalle(b,openEdges){
       const [x,z]=point(a,n);
       store.add(solid(x+offset.x,z+offset.z,w/2,d/2,yaw,offset.y+base+lo,offset.y+base+hi));
     }
+    // Construct the directory and its contact together, even on split elevations.
+    if(parent&&T)directory({T,parent,base});
+    box(sx,base+.05+foot/2,sz,width,foot,thick,angle,'#8b8b88');
+    if(store)store.add(solid(offset.x+sx,offset.z+sz,width/2,thick/2,angle,
+      offset.y+base+.05,offset.y+base+.05+tall,'smooth',{noGrip:true}));
     // Retain the complete upper envelope above the piloti, including split edges.
     if(store)for(const i of openEdges){
       const r=house.rim[0],p=r[i],q=r[(i+1)%r.length];

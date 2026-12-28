@@ -7,9 +7,10 @@
 // =============================================================================
 import { HERO_IDS, ELEMENT_IDS, REACTIONS, STATUSES } from '../data.js';
 
-export const PROTOCOL = 3;
+export const PROTOCOL = 4;
 export const NET = Object.freeze({
   PATH: '/ws',
+  TELEPORT_MS: 10_000,
   TICK_HZ: 15,              // server snapshots, and the rate a client sends its own state
   INTERP_MS: 140,           // the delay playback starts with; play.js then follows the line (100 to 400 ms)
   MAX_PLAYERS: 32,         // public and code-protected World channels

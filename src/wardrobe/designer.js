@@ -2,7 +2,7 @@ import {brandHeader, installMenuStyle, worldBack} from '../worldMenu.js';
 import { t, locale } from '../i18n.js';
 // The title edits a local preview. Opening a journey commits its final look.
 import { PALETTE } from '../creator/objects.js';
-import { BEARDS, DETAILS, FRINGES, EXTRAS, SKIN, FACES, SHAPES, SETS, HEMS, wearsSkirt, cleanLook, features, lookKey } from './look.js';
+import { MIN_STATURE, MAX_STATURE, BEARDS, DETAILS, FRINGES, EXTRAS, SKIN, FACES, SHAPES, SETS, HEMS, wearsSkirt, cleanLook, features, lookKey } from './look.js';
 import { humanDetail, setHumanDetail } from '../anime/human.js';
 
 const pick = values => values[Math.floor(Math.random() * values.length)];
@@ -84,7 +84,9 @@ function styleLook(style, vary=false) {
   if(Math.random()<.35)look.skin=pick(Object.keys(SKIN));
   if(Math.random()<.18)look.detail=pick(['freckles','beauty']);
   look.build+=offset(6);
-  look.stature=(look.stature||100)+offset(6);
+  // Sample short and tall silhouettes regularly without clustering at the limits.
+  const center=pick([MIN_STATURE+7,83,94,look.stature||100,107,MAX_STATURE-7]);
+  look.stature=center+offset(7);
   look.chest=100+offset(4);
   look.cheeks=100+offset(5);
   look.eyeSize=101+offset(3);
@@ -439,7 +441,7 @@ export function designer(parent, changeBase, tryOn, mirror=false, onBack=null) {
       pose.value=inspect||'idle';
       pose.onchange=()=>{inspect=pose.value==='idle'?false:pose.value;};
       row(t('designer.message.pose', 'Preview pose')).append(pose);
-      range('Height','stature',90,110,'%');
+      range('Height','stature',MIN_STATURE,MAX_STATURE,'%');
       range('Build','build',80,125,'%');
       range('Waist','waist',80,120,'%');
       range('Hips','hips',80,120,'%');

@@ -2,7 +2,7 @@
 // Leases coordinate agents on this checkout only. Run from the source checkout
 // before delegating a task to any remote device. No reports or player data here.
 import {statfsSync,readFileSync,writeFileSync,mkdirSync,renameSync,unlinkSync} from 'node:fs';
-import {randomUUID} from 'node:crypto';
+import {randomUUID,createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
 const root=fileURLToPath(new URL('../',import.meta.url));
@@ -97,7 +97,63 @@ async function audit(){
         .map(p=>p.from?p.name+' · '+Math.round(p.metres)+' m from '+p.from:p.name)}
   });
 }
-if(op==='audit'){
+
+// Compile from the actual prompts so changes reach every new assignment.
+// No network, task mutations or progress messages. Output stays private.
+function artistBriefs(){
+  const spec=readFileSync(join(root,'skills/world-district/ONE-SHOT.md'),'utf8');
+  const [building,lore]=[...spec.matchAll(/^`{3}text\n([\s\S]*?)^`{3}$/gm)].map(m=>m[1].trim());
+  function requireTerms(body,words){
+    for(const word of words)if(!body?.includes(word))throw Error('Missing artist instruction '+word);
+  }
+  requireTerms(building,['Google Images','Google Maps photos','Google 3D','Street View','LiDAR','floor plans','Walk','Do NOT message']);
+  requireTerms(lore,['lore','characters','species','clothing','Do NOT message']);
+  const id=x=>typeof x==='string'&&/^[a-z0-9][a-z0-9._-]{0,95}$/i.test(x);
+  const text=x=>typeof x==='string'&&!!x.trim()&&!/[\x00-\x1f]/.test(x);
+  function render(template,r){
+    if(!id(r.site)||!text(r.claim))throw Error('Require a canonical site and claim');
+    const prompt=template.replace('[canonical ID]',()=>r.site).replace('[claim and evidence path]',()=>r.claim);
+    if(prompt.length>12000)throw Error('Shorten the claim for '+r.site);
+    return prompt;
+  }
+  const raw=readFileSync(arg,'utf8');
+  if(op==='artist-lore'){
+    const r=JSON.parse(raw);
+    if(r.buildingStatus!=='approved'||r.reviewedBuild!==r.build||r.reviewer===r.artistChat||
+      ![r.artistChat,r.build,r.walkEvidence,r.reviewer].every(text)||
+      !r.files||!Object.keys(r.files).length)throw Error('Missing building walkthrough receipt');
+    for(const [file,digest] of Object.entries(r.files)){
+      if(!/^src\/[a-z0-9_.\/-]+$/i.test(file)||file.split('/').includes('..')||
+        createHash('sha256').update(readFileSync(join(root,file))).digest('hex')!==digest)
+        throw Error('Recheck the changed building before lore: '+file);
+    }
+    return out({artistChat:r.artistChat,site:r.site,build:r.build,walkEvidence:r.walkEvidence,message:render(lore,r)});
+  }
+  const [header,...claims]=raw.trim().split(/\r?\n/).map(line=>JSON.parse(line));
+  const {project,owners,teamGroup,employeeGroup}=header;
+  if(![project,teamGroup,employeeGroup].every(id)||!Array.isArray(owners)||!owners.length||
+     owners.length>128||!owners.every(id)||new Set(owners).size!==owners.length||!claims.length)
+    throw Error('Invalid queue header or empty claims');
+  const known=new Set();
+  const jobs=claims.map(r=>{
+    const {site,name,output,owner}=r;
+    const message=render(building,r);
+    if(!text(name)||name.length>100||!text(output)||output.length>512||
+      !output.split('/').every(part=>id(part)&&!part.endsWith('.'))||
+      (owner!==undefined&&!owners.includes(owner))||r.message!==undefined||r.artistChat)
+      throw Error('Check assignment or resume original artist for '+site);
+    for(const key of ['site:'+site,'file:'+output]){
+      if(known.has(key.toLowerCase()))throw Error('Duplicate '+key);
+      known.add(key.toLowerCase());
+    }
+    return {site,name,owner,output,scope:'building',key:site,message};
+  });
+  for(const line of [{project,owners,teamGroup,employeeGroup},...jobs])console.log(JSON.stringify(line));
+}
+
+if(op==='artist-queue'||op==='artist-lore'){
+  artistBriefs();
+}else if(op==='audit'){
   await audit();
 }else if(op==='status'){
   const counts={};

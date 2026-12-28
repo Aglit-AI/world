@@ -69,6 +69,7 @@ export const FACES = Object.freeze({
 export const FRINGES = { curtain:'Curtain bangs', wisps:'Wispy fringe', side:'Deep side part', curl:'Loose curls' };
 export const BEARDS={ moustache:'Moustache', full:'Short beard', long:'Long beard' };
 export const DETAILS = { lines:'Fine lines', weathered:'Deep lines', freckles:'Freckles', beauty:'Beauty mark' };
+export const MIN_STATURE = 60, MAX_STATURE = 125;
 const measurements = ['flare','volume','hairLength','waist','hips','eyeSpace','eyeSize','eyeTilt','eyeOpen','brow','nose','mouth','smile','chin','cheeks','jawWidth','shoulders','headSize','posture'];
 export function features(raw) {
   const body = {};
@@ -76,7 +77,7 @@ export function features(raw) {
   if (['male','female'].includes(raw?.frame)) body.frame=raw.frame;
   if (has(SKIN, raw?.skin)) body.skin = raw.skin;
   if (has(FACES, raw?.jaw)) body.jaw = raw.jaw;
-  if (Number.isInteger(raw?.stature) && raw.stature >= 90 && raw.stature <= 110) body.stature = raw.stature;
+  if (Number.isInteger(raw?.stature) && raw.stature >= MIN_STATURE && raw.stature <= MAX_STATURE) body.stature = raw.stature;
   if (Number.isInteger(raw?.build) && raw.build >= 80 && raw.build <= 125) body.build = raw.build;
   if (Number.isInteger(raw?.chest) && raw.chest >= 85 && raw.chest <= 120) body.chest = raw.chest;
   for (const key of measurements) {

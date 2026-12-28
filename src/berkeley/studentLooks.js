@@ -35,12 +35,35 @@ function poppyFrames({tl,hm,E}){
   }
 }
 
+// Memorial Glade pickup ultimate. Keep Hannah's original berry red in
+// the binding. No team crest, number or extra prop on the throwing hand.
+// https://crowdfund.berkeley.edu/project/45163 (2025 campaign photos)
+function breakSide(m,spec){
+  const berry=m.outfit.top,blue='#2a3f7a',ink='#0b1030',gold='#ffc83a',cream='#fff1d6';
+  Object.assign(m.outfit,{top:blue,bottom:ink,trim:gold,boots:cream,accent:berry});
+  Object.assign(m.pattern,{coat:'fieldday',lower:'tapered',boot:'laced'});
+  // Tailor wraps these stops around the torso and both rolled sleeves.
+  // A plain front omits the standard jacket's button row and placket.
+  Object.assign(spec,{shirt:blue,front:'plain',sleeve:'rolled',lower:'none',legs:ink,
+    fabric:[[0,'#374f91'],[.24,blue],[.26,gold],[.285,gold],[.29,ink],
+      [.315,ink],[.32,cream],[.33,cream],[.34,blue],[.88,'#203566'],
+      [.90,berry],[.935,berry],[.94,ink],[1,ink]]});
+}
+
+function breakBand(K,trim,binding){
+  // One fitted band with a woven centre stripe, using the existing head weights.
+  const reg=K.tl.region(48,24,p=>p.grad([[0,trim],[.25,trim],[.3,binding],
+    [.7,binding],[.75,trim],[1,trim]],true));
+  K.band(trim,{w:.013,dy:.024,tilt:.004,reg});
+}
+
 const hairColors=['#30263c','#984c3a','#242337','#b27640','#3b315c','#593142','#593d32'];
 const eyes=['#438fa4','#ab663a','#5f8790','#6754a4','#388575','#a06944','#3e669c'];
 const band=new Set(['snare','trumpet','tuba','clarinet']);
 const oneOf=(names,name)=>names.split(' ').includes(name);
 export function dressStudent(id,name,role,m,index,look){
   const poppy=id==='cal_poppy';
+  const pickup=id==='cal_hannah'&&role==='disc';
   const performance=band.has(role),active=role==='run'||role==='disc'||role==='balance'||role==='volleyball'||role==='spikeball';
   const style=m.hair.style,top=m.outfit.top;
   m.campus=true;
@@ -93,7 +116,8 @@ export function dressStudent(id,name,role,m,index,look){
         sk.bandFit={brim:hm.eye.y-L.head+.062,mouth:mouth-L.head,front:hm.z(0,mouth)-.006};
       }
       if(m.extras.includes('satchel'))K.satchel('#744337',trim,{s:1,size:.86});
-      if(active&&role!=='balance')K.band(trim,{w:.013,dy:.024,tilt:.004});
+      if(pickup)breakBand(K,m.outfit.trim,m.outfit.accent);
+      else if(active&&role!=='balance')K.band(trim,{w:.013,dy:.024,tilt:.004});
       if(poppy)poppyFrames(K);
       else if(role==='fishing'||name==='Nia')K.flower(K.D(1.22,.79,.02),.022*K.E,'#fff5df');
       if(style==='curly')K.curls({n:38,size:.023,off:.018,keep:(a,t)=>t<.67||Math.cos(a)<-.25});
@@ -103,5 +127,6 @@ export function dressStudent(id,name,role,m,index,look){
       }
     }
   };
+  if(pickup)breakSide(m,spec);
   registerFolk(id,spec);
 }

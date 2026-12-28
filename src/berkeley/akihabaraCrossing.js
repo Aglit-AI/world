@@ -40,7 +40,11 @@ export function akihabaraCrossing({cells},frame){
     const [ax,az]=frame.position(35.6995855,139.7711704);
     const {u,v,half}=curb;
     const depth=(az-curb.z)*u-(ax-curb.x)*v-half;
-    if(depth>3&&depth<7)owner.sites.push({...curb,kind:'monument',type:'kanda-walk',depth,draw:walk});
+    if(depth>3&&depth<7){
+      const landing=[[35.699772,139.7711302],[35.699802,139.7711927],
+        [35.6998276,139.7712385]].map(p=>frame.position(...p));
+      owner.sites.push({...curb,kind:'monument',type:'kanda-walk',depth,landing,draw:walk});
+    }
   }
   if(existing)return;
   // furnish() prefers a live signal point and applies local pole clearance.
@@ -55,7 +59,9 @@ export function akihabaraCrossing({cells},frame){
 // Rail and tactile details inferred from district approaches. Exact repeat,
 // hardware and utility positions are estimates, not surveyed assets.
 // https://image3.mitsuraku.jp/files/photo/photogallery/89419/64954b2f-130c-412d-9ec1-1ce1c0a804e3.jpg
-function walk({x,z,u,v,half,depth},ground,{quad,tri,box},store,offset){
+function walk(site,ground,{quad,tri,box},store,offset){
+  const {x,z,u,v,half,depth}=site;
+  northLanding(site,ground,quad);
   // Along Kanda towards Chuo, then south from the rendered kerb.
   const yaw=-Math.atan2(v,u);
   function at(a,b,h=0){
@@ -133,5 +139,48 @@ function walk({x,z,u,v,half,depth},ground,{quad,tri,box},store,offset){
     bar(a,.32,.065,.155,.10,.155,iron);
     bar(a,.32,.855,.098,.039,.098,'#70675c');
     if(i<3)for(let h of [.31,.77])bar(a+.9,.32,h,1.716,.058,.057,bronze,true);
+  }
+}
+
+// OSM 321403305 ends at 3233874538 on paving-stone way 437407922.
+// https://www.openstreetmap.org/way/437407922
+// https://www.openstreetmap.org/way/1453315083
+// Paver colours and joints estimated from the Belle Salle corner photos
+// in streetPilot.js. The mapped sidewalk explicitly has no tactile strip.
+// Preserve the signal hardware and the warning rectangle in markings.js.
+function northLanding({x,z,u,v,half,landing},ground,quad){
+  if(!landing)return;
+  const [west,tip,east]=landing.map(([X,Z])=>[
+    (X-x)*u+(Z-z)*v,(X-x)*v-(Z-z)*u-half
+  ]);
+  if(!(west[0]<tip[0]&&tip[0]<east[0]&&west[1]>1&&tip[1]>3&&east[1]>3))return;
+  const at=(a,n,h)=>{
+    const X=x+u*a+v*(half+n),Z=z+v*a-u*(half+n);
+    return [X,ground(X,Z)+h,Z];
+  };
+  // Fan the last courses around the actual bend onto Chuo-dori.
+  // Stop at the path centreline, well outside the striped private apron.
+  const shades=['#afa9a0','#c3bcb1','#b3ada4','#a39e97','#938f8c'];
+  for(const [p,q] of [[west,tip],[tip,east]]){
+    const count=Math.ceil((q[0]-p[0])/.43);
+    const edge=t=>p[1]+(q[1]-p[1])*t;
+    const rows=Math.ceil(Math.max(p[1],q[1])/.43);
+    for(let i=0;i<count;i++){
+      const l=i/count,r=(i+1)/count;
+      const a=p[0]+(q[0]-p[0])*l,b=p[0]+(q[0]-p[0])*r;
+      const start=.74;
+      const row=(t,j)=>start+(edge(t)-start)*j/rows;
+      for(let j=0;j<rows;j++){
+        const tone=(i+Math.floor(j/2)*2)%9<2?4:(i*3+j*7)%4;
+        quad(at(a,row(l,j),.10),at(b,row(r,j),.10),
+          at(b,row(r,j+1),.10),at(a,row(l,j+1),.10),shades[tone]);
+      }
+      // Flush stone kerb with a clear 2.4 m warning pad at the crossing.
+      if(b<=-1.2||a>=1.2){
+        quad(at(a,.035,.10),at(b,.035,.10),at(b,.74,.10),at(a,.74,.10),'#cdc5b7');
+        quad(at(a,.035,0),at(b,.035,0),at(b,.035,.10),at(a,.035,.10),'#837e78');
+      }
+      quad(at(a,edge(l),.10),at(b,edge(r),.10),at(b,edge(r),0),at(a,edge(l),0),'#928b82');
+    }
   }
 }

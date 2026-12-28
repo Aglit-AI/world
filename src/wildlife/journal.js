@@ -210,7 +210,7 @@ function el(t,text,cls){
   return e;
 }
 function petType(id, source, baby) {
-  const type = speciesName(id, source);
+  const type = id==='pet_slime' ? t('pets.magicalSlime','Magical Slime') : speciesName(id, source);
   return baby ? t('pets.baby', 'Baby {type}', { type }) : type;
 }
 function setPen(select, q) {
@@ -342,10 +342,10 @@ function card(p) {
   const title=el('div','','wl-name');
   title.append(el('h3',p.name));
   tile.append(scene,title);
-  if(p.type!==p.name)tile.append(el('small',p.type));
-  const skills=travelLabel(id,wild?pets.species(id):null);
-  if(skills&&!(slime&&shown)) tile.append(el('small',skills));
-  if (wild && !G.sys.real) tile.append(el('small',animalPerk(id).label));
+  const ability=travelLabel(id,wild?pets.species(id):null);
+  const perk=wild&&!G.sys.real ? animalPerk(id).label : '';
+  const attributes=[p.type,ability,perk].filter(Boolean).join(' · ');
+  tile.append(el('small',attributes,'wl-attributes'));
   function action(label,fn,cls) {
     const button = el('button',label,cls);
     button.onclick = () => fn(button);
@@ -366,9 +366,9 @@ function card(p) {
     fill();
   },'wl-main');
   if(!slime)action(t('pets.customize','Customize'),button=>tailor(p,button));
-  if(slime&&shown&&allowed&&!G.sys.space)action(t('pets.fly','Fly'),()=>{
+  if(slime&&shown&&allowed&&!G.sys.space)action(ability,()=>{
     toggle(false);
-    if(!G.sys.pet.fly())emit('toast',{kind:'info',text:t('mount.ground','Call your companion outside on dry land.')});
+    if(!G.sys.pet.uplift())emit('toast',{kind:'info',text:t('mount.ground','Call your companion outside on dry land.')});
   },'wl-main');
   if(!allowed&&!riding&&!wild){tile.append(row);return tile}
   if (slime) action(t('pets.customize', 'Customize'), () => {

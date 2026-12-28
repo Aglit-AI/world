@@ -308,9 +308,10 @@ function authoredVenues(district,sites,ground){
         if(wing===122){
           this.floor=host.landing??door.y;
           Object.assign(this,{depth:39.7,half:18,ceiling:7.2,drop:2.88,doorType:'hinged',
-            async create(origin,floor,site,yaw){
+            async create(origin,floor,site,yaw,name,signal,assemble){
               const {wheelerHall}=await import('./wheelerHall.js');
-              return wheelerHall(origin,floor,site,yaw,{T,box,createStore,createSolids,env:G.env});
+              return wheelerHall(origin,floor,site,yaw,{T,box,createStore,createSolids,env:G.env,
+                panes:door.wheelerPanes,assemble});
             }});
         }else if(wing){
           const [depth,half,ceiling]=wing===11?[58.77,13.37,10.65]:wing===22?[12,4,4.45]:wing===29?[22,16,12.12]:[10,9.5,3.5];

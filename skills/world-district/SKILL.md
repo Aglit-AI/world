@@ -7,6 +7,29 @@ description: Improve a real place in World from images, mapped footprints, grade
 
 Do NOT message the coordinator, send progress, or ask for review on completion. Finish independently and leave evidence only in the assigned private receipt, or the task's own result when read-only. Record blockers there. Never dispatch downstream.
 
+## Walkable map examples
+
+Use Doe Library as a reference for connecting detail to navigation. Compare [the library plans](../../src/berkeley/libraryPlans.js), [the reading room](../../src/berkeley/doeReadingRoom.js) and [the building wing](../../src/berkeley/libraryWing.js) with current public floor plans and your own walk. Copy the checks, never another building's layout. These diagrams are schematic.
+
+~~~text
+One room, one label               Reject a seam between drawing pieces
+┌───────────────────────┐         ┌───────────┬───────────┐
+│   Morrison Library    │         │ Morrison  │ Library   │
+│                       │         │           │           │
+└─────────  ▴  ─────────┘         └───────────┴───────────┘
+          lobby                        no usable doorway
+~~~
+
+Walk from the lobby through the opening and back. A yellow threshold must coincide with an actual gap in the wall, glass and collision. Join room pieces before outlining. Keep real partitions and leave the doorway open. Rotate in place. Room names stay upright, anchored inside their rooms, clear of the player arrow. Expand the map and check named rooms, restrooms, exits and stair and lift landings on both floors. Do not label anonymous passage fragments or expose confidence notes. Compare both sides of the glass and the stairwell from above and below. Reject doubled walls, paving through rails, leaking basement ceilings and flickering finishes. Save matched game and map views with the build and floor in the private receipt.
+
+For lived-in detail see [Wheeler 150](../../src/berkeley/wheelerHall.js). People sit on the actual rake, leave aisles free and have a shared class prompt that changes with the local date. Pick an activity specific to the room. Leave seats usable, keep fictional lines separate from real quotations and verify the scene from a visitor's height.
+
+## Order of work
+
+Finish the building first. Use the building prompt in skills/world-district/ONE-SHOT.md for every site, including older assignments. Preserve existing people and wildlife. Defer new character lore, animal encounters and clothing until the building passes its live walkthrough. The second pass uses the same site ID, artist chat, evidence and built geometry. Track building and lore completion separately. A site remains unfinished until both pass.
+
+Before modeling, search Google Images for the exact name, local spelling and address. Inspect original photos from multiple independent angles including both returns, roof, approach and interior. Check Google Maps photos, compare Google 3D with the mapped footprint and terrain, and use M → View Street in Google Street View at two verified poses before and after. Check available LiDAR point clouds and record acquisition date, coverage, units and datum. Separate ground and roof returns. Measure grades against paths, foundations, sills, steps, landings and neighboring buildings. Never treat a tree or roof as the street. Use public floor plans and OSM or Overture parts and entrances. Save original URLs, dates, pose, confidence, mismatches and permission-safe references. Record inaccessible sources as unknown and use independent alternatives. No automated collection, restricted copies or model training.
+
 ## Mandatory deliverable
 
 Mandatory deliverable for every site and every role. Deliver one continuous world in one connected coordinate space. Build and repair the single registered site in place. The street, grounds, shell, public interiors, stairs, lifts and exits must physically join at their measured positions. Separate exterior and interior files or groups only for organization. Attach the interior directly to the exterior’s persistent openings and floor datums. Loading a room must never change the exterior, transfer the player, switch scenes or change the travel path. No alternate models, placeholders, duplicate buildings, distance versions, replacement geometry or hidden jumps. If a connection cannot be built, retain the verified site and report the exact gap. Never simulate completion.

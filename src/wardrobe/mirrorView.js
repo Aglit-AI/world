@@ -45,7 +45,8 @@ export function mirrorView(host, request, standalone=false) {
     const aim=hand?bones.leftHand:face?bones.head:null;
     const span=hand?.38:face?.68:2.107;
     const fit=hand?.349:face?.63:tPose?1.75:.97;
-    const zoom=Math.max(span*(face||hand?1:Math.max(1,stature))*h/tall,fit*h/wide);
+    const framingScale=face?stature*headSize:hand?stature:Math.max(1,stature);
+    const zoom=Math.max(span*h/tall,fit*h/wide)*framingScale;
     const dx=zoom*(w-wide)/(2*h),dy=-zoom*(h-tall)/(2*h);
     if(aim)aim.localToWorld(camera.position.set(hand?.062:0,face?.084:0,0));
     else camera.position.set(0,.906*stature,0);

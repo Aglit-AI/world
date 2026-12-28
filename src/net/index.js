@@ -15,6 +15,8 @@ import { isRanged, weaponTypeOf } from '../arms.js';
 import { loadHero } from '../player.js';
 import { atHome, goHome } from '../home/travel.js';
 import { NET, PF, LIFT_TIME, PLAYER_STATES, ACTION_KINDS, encodeState, cleanCode, cleanText } from './protocol.js';
+import { traveled, travelWait } from '../move/cooldown.js';
+import { t } from '../i18n.js';
 import { createLink } from './link.js';
 import { exception } from '../session.js';
 import { releaseHold } from './hold.js';
@@ -42,7 +44,30 @@ const mates = new Set(), hides = new Map();
 
 let seatAt = null, sentAt = null;                              // the spot the room keeps while we are at home, and the last one we told it
 let chatAllowed = false, globalChat = false, directChat = false, canBroadcast = false;
+let pendingTrip = null, tripId = 0;
+function finishTrip(wait) {
+  const trip = pendingTrip;
+  if (!trip) return;
+  clearTimeout(trip.timer);
+  pendingTrip = null;
+  if (wait > 0) traveled(wait);
+  if (wait === 0 && joined && G.sys.real === trip.world) {
+    trip.move();
+    traveled();
+    sendState(false);
+  } else {
+    emit('toast', { kind: 'warn', text: travelWait() || t('map.unavailable', 'Travel unavailable. Try again.') });
+  }
+}
+
 const net = {
+  requestTravel(lat, lon, move) {
+    if (pendingTrip) return false;
+    const id = ++tripId;
+    pendingTrip = { id, move, world: G.sys.real, timer: setTimeout(finishTrip, 5000) };
+    if (!link.send({ t: 'travel', id, lat, lon })) { finishTrip(); return false; }
+    return true;
+  },
   get live() { return joined; },
   get recovering() { return !joined && (recovering || !!transportWait || link.status === 'lost'); },
   get retrying() { return !!autoT && transportWait > 0 && link.status === 'off'; },
@@ -239,6 +264,7 @@ function choose(c, to = channel(), createParty=false) {
 }
 function solo() {
   if (!joined) return;
+  finishTrip();
   joined = false; editRules(null); lift = null; pins = []; host = -1; poseT = 0;
   heroes.clear(); mates.clear();
   // Only Dream Land borrowed a room clock and replaced local enemies.
@@ -395,6 +421,7 @@ const HEAR = {
   gest(m) { if (!muted(m.p)) emit('net:gest', m); }, gestask(m) { if (!muted(m.p)) emit('net:gest', m); }, gestno(m) { emit('net:gest', m); }, emo(m) { if (!muted(m.p)) emit('net:gest', m); },     // gestures/
   ride(m) { const f = heroes.get(m.p); if (f) f.rd = m.r || m.k?.rank ? { k: m.k, r: m.r } : null; },     // their Cat Horse: src/mount/friends.js
   emote(m) { if (muted(m.p)) return; heroes.emote(m.p, m.id); panel.emoted(m.p, m.id); },
+  travel(m) { if (pendingTrip?.id === m.id) finishTrip(m.wait); },
   tp(m) { heroes.jump(m.p, m.x, m.y, m.z); },
   map(m) { heroes.farRows(m.l); },
   env(m) { setEnv(m); },
@@ -476,14 +503,21 @@ function teleported() {
 }
 /** To a friend's side (from the panel). */
 function goTo(slot) {
+  const text = travelWait();
+  if (text) { emit('toast', { kind: 'warn', text }); return false; }
   const f = heroes.get(slot);
   if (!joined || !f || (G.sys.real && !f.seen) || G.mode === 'dead') return false;
   const p = f.pos;
   for (let i = 0; i < 10; i++) {
     const a = i * 0.63, x = p.x + Math.sin(a) * 2.4, z = p.z + Math.cos(a) * 2.4;
     if (heightAt(x, z) < -0.4 || !inWorld(x, z)) continue;
+    if (G.sys.real) {
+      const [lat, lon] = G.sys.real.visitorCoords(x, z);
+      return net.requestTravel(lat, lon, () => ctx.player.teleport(x, z));
+    }
     noTell = true;
-    try { if (!G.sys.real) link.send({ t: 'tp', why: 'friend', p: slot, x, z }); ctx.player.teleport(x, z); } finally { noTell = false; }
+    try { link.send({ t: 'tp', why: 'friend', p: slot, x, z }); ctx.player.teleport(x, z); } finally { noTell = false; }
+    traveled();
     return true;
   }
   return false;

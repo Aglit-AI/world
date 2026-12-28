@@ -1,7 +1,7 @@
 import {quadElevation,sideClerestory} from './stanfordGlass.js';
 import {cantor} from './cantorLobby.js';
 export {cantorFront} from './cantorLobby.js';
-import {box as contact} from '../climb/solids.js';
+import {box as contact,round as circleContact} from '../climb/solids.js';
 import {t} from '../i18n.js';
 import {surface} from './campusMasonry.js';
 // Stanford Main Quad, matched against the streamed building outlines.
@@ -128,7 +128,7 @@ export function stanford(data,frame){
         [-31.003,44.71],[-29.997,43.29],[-23.205,48.231],[-24.801,48.922]
       ],'stanford-memorial-north/west/approach');
     }
-    gardens(data.cells,qx,qz);
+    gardens(data,qx,qz);
   }
   Object.assign(church,common,{name:'Memorial Church',height:16.6,lift:main?walkHeight:0,
     levels:2,campusArt:{door,edge,mapAt,tickEntry:mapAt?entry.tickEntry:null,fixtures:true,drawElevation:churchElevation,art:{id:'stanford-memorial-mosaic',x:door.x+door.dz*6,z:door.z-door.dx*6,radius:2.4},entryId:"stanford-memorial-north",approach:36,pitch:-.23,roof:nave,skyline:naveSky,wall:churchWall}});
@@ -137,7 +137,7 @@ export function stanford(data,frame){
 // OpenFreeMap z14/2631/6352 island centres. Campus-relative planting
 // offsets and mature heights are estimates from the 17 Oct 2025 survey.
 // https://trees.stanford.edu/treewalks/innerquadtrees-2025-10-17.pdf
-function gardens(cells,qx,qz){
+function gardens({cells,mask},qx,qz){
   const fan='fanPalm',date='featherPalm',leaf='tree_round_a';
   // OSM island rings 30775532,35,40,42 / 34,36,39,41 (June 2025).
   // East/south centroid and conservative radius, in metres.
@@ -181,6 +181,22 @@ function gardens(cells,qx,qz){
       add(radius*Math.cos(angle),radius*Math.sin(angle),'shrub',.65+.21*((j+i)%4));
     }
   });
+  // The raised edges frame the walk in both directions. Keep the existing
+  // eight mapped beds, original lamp positions and paths, including the
+  // clear axis from 37.427490,-122.170250 to Memorial Church.
+  beds.forEach(([u,v,r],i)=>{
+    const x=qx+u,z=qz+v,sites=at(x,z)?.sites;
+    if(!sites)return;
+    const id='stanford-main-quad/island-'+(8-i)+'/rim';
+    if(sites.some(site=>site.id===id))return;
+    sites.push({id,kind:'monument',type:'quadPlanter',x,z,r,i,draw:drawQuadPlanter,
+      components:[{id,glass:false,lightSource:false}]});
+    if(i===2&&mask){
+      // Concrete seat pad, not the rest of the planted circle.
+      const prior=mask.paving;
+      mask.paving=(a,b)=>(a-x)**2+(b-z)**2<=1.32**2||!!prior?.(a,b);
+    }
+  });
   // At most eight across the entire Quad, even across cell seams.
   // Leave the shared renderer’s per-block culling and light cap intact.
   for(const i of [2,1,6,5,7,3,0,4]){
@@ -190,6 +206,70 @@ function gardens(cells,qx,qz){
     sites.push({kind:'lamp',x,z,streetStyle:{pole:'#38413c',lampHeight:3.8},
       components:[{id:id+'/housing',glass:false,lightSource:false},
         {id:id+'/diffuser',glass:null,lightSource:true}]});
+  }
+}
+
+// https://web.stanford.edu/~siegelr/stanford/quad/quad.html
+// IMG_2151 quad-1: pale continuous perimeter, eased coping against paving.
+// IMG_2153 sombrero-1: segmented round seat, tapered back and radial legs.
+// https://trees.stanford.edu/treewalks/innerquadtrees-2025-10-17.pdf p1
+// Fingado Memorial Bench (1931) is in the centre of island 6. Dimensions,
+// cast stone colour, support count and coping rise are photo estimates.
+function drawQuadPlanter({x,z,r,i},ground,{quad,tri,box,parent,addBench},store,o){
+  const tau=2*Math.PI,n=36,half=Math.PI/n;
+  const color=['#d3b997','#dcc5a3','#dbc09c','#d8bf9f'];
+  const radius=r-.13,theta=j=>j*tau/n;
+  // Share each endpoint with the next stone, sampling both sides at the
+  // same ground height. No disk across the planting and no hidden wall.
+  const joint=j=>{
+    const c=Math.cos(theta(j)),s=Math.sin(theta(j)),y=ground(x+radius*c,z+radius*s);
+    return [[r,-.09],[r,.138],[r-.025,.165],[r-.235,.165],[r-.26,.138],[r-.26,-.09]]
+      .map(([d,h])=>[x+c*d,y+h,z+s*d]);
+  };
+  let a=joint(0);
+  for(let j=0;j<n;j++){
+    const b=joint((j+1)%n),angle=theta(j+.5);
+    const tone=color[(i+j)%4];
+    for(let k=0;k<5;k++)quad(a[k],a[k+1],b[k+1],b[k],k===2?tone:k===1||k===3?'#e7cfaf':'#bfa486');
+    if(o&&store){
+      // Local +z runs from joint a to joint b. Use the same end
+      // elevations for the walking contact as the top face.
+      const d=radius*Math.cos(half),top=a[2][1],rise=b[2][1]-top;
+      store.add(contact(o.x+x+d*Math.cos(angle),o.z+z+d*Math.sin(angle),
+        .13,radius*Math.sin(half),-angle,o.y+top-.255,o.y+top,
+        'smooth',{noGrip:true,tilt:rise,thick:.255}));
+    }
+    a=b;
+  }
+  if(i!==2)return;
+  const y=ground(x,z),seat=.46;
+  const at=(j,d,h)=>[x+d*Math.cos(theta(j)),y+h,z+d*Math.sin(theta(j))];
+  const profile=[[.93,.325],[.98,.36],[.99,.41],[.95,seat],[.48,seat],[.43,.49],
+    [.385,.825],[.35,.865]];
+  for(let j=0;j<n;j++){
+    const k=(j+1)%n,face=color[Math.floor(j/6)%4];
+    const p=profile.map(([d,h])=>at(j,d,h)),q=profile.map(([d,h])=>at(k,d,h));
+    for(let m=0;m<p.length-1;m++)quad(p[m],p[m+1],q[m+1],q[m],m===0?'#ae8d65':face);
+    tri(p[7],[x,y+.88,z],q[7],face);
+    tri(p[0],q[0],[x,y+.325,z],'#a98860');
+    const a=at(j,1.32,.025),b=at(k,1.32,.025);
+    tri(a,[x,y+.025,z],b,'#bdb6a9');
+    quad(at(j,1.32,-.12),a,b,at(k,1.32,-.12),'#998c76');
+    if(j%6===0){
+      const [u,h,v]=at(j,.46,.175);
+      box(u,h,v,.66,.30,.145,-theta(j),'#bda17b');
+    }
+    if(j%6===3&&o){
+      const [u,h,v]=at(j,.735,0);
+      const matrix=parent.matrix.clone().makeRotationY(Math.PI/2-theta(j))
+        .scale({x:.56/2.78,y:seat/.52,z:1}).setPosition(u,h,v);
+      addBench(parent,matrix,o);
+    }
+  }
+  if(o&&store){
+    store.add(circleContact(o.x+x,o.z+z,1.32,o.y+y-.12,o.y+y+.025,'smooth',{noGrip:true}));
+    store.add(circleContact(o.x+x,o.z+z,.99,o.y+y+.025,o.y+y+seat,'smooth',{noGrip:true}));
+    store.add(circleContact(o.x+x,o.z+z,.43,o.y+y+seat,o.y+y+.88,'smooth',{noGrip:true}));
   }
 }
 

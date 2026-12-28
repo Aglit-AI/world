@@ -90,7 +90,7 @@ function gallerySearch(terms){
   return results;
 }
 
-const highlights=['UC Berkeley · Memorial Glade','Stanford · Main Quad','UCLA · Royce Hall','USC · Bovard','UC Davis · Water Tower',
+const highlights=['UC Berkeley · Memorial Glade','Huzhou · Wang Family Residence (Qiusong Hall)','Stanford · Main Quad','UCLA · Royce Hall','USC · Bovard','UC Davis · Water Tower',
   'New York · Times Square','Stanford · Hoover Tower','Stanford Shopping Center · Garden Walk',...popularSights.slice(0,2).map(p=>p[2]),...officePlaces.map(p=>p[2]),
   ...popularSights.slice(2,7).map(p=>p[2]),'Tokyo','Paris','San Francisco · Golden Gate Park',
   'London','Sydney Opera House','Rio de Janeiro · Corcovado','Great Pyramid of Khufu','Statue of Liberty','Great Wall of China · Mutianyu'];
@@ -176,9 +176,11 @@ const sfQuery=key=>/^(sf|san francisco)( ca| california)?( usa| united states)?$
 // Kyoto uses the reviewed west approach, 30 m west and 1.8 m south.
 // Label every Popular stop “Place · Landmark”. Deduplicate by city before
 // pagination. Travel for me draws only from this same list across all pages.
+// Keep the Popular stop bound to the street entry even if its display name changes.
+const wangResidence=authored.find(p=>p.title==='127 Jianshe Road');
 const areaWalks=[
   ['berkeley',{...walk('uc-berkeley','UC Berkeley · Memorial Glade',[37.873015,-122.259835],[37.872060,-122.257832],-.154386),tier:0}],
-  ['huzhou',routeWalk('huzhou-qiusong','Huzhou · Qiusong Hall',authored.find(p=>p.name==='Huzhou · Qiusong Hall'))],
+  ['huzhou',routeWalk('huzhou-qiusong',wangResidence?.name,wangResidence)],
   ['tokyo',walk('tokyo-akihabara','Tokyo · Akihabara',[35.6995855,139.7711704],[35.6998020,139.7711927],-.243179)],
   ['paris',walk('paris-louvre','Paris · Cour Napoléon',[48.8603282,2.3365128],[48.861027,2.335859],-.06559)],
   ['giza',landmarkWalk('giza','Giza · Great Pyramid','giza-khufu')],

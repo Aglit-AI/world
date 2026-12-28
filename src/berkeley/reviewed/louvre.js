@@ -2,6 +2,7 @@
 // Dimensions and glazing: https://www.louvre.fr/decouvrir/le-palais/une-pyramide-pour-symbole
 // Basin layout and alignment estimated from overhead geometry. West threshold and upper landing only.
 import * as T from 'three';
+import {addBench} from '../../benches.js';
 import {box} from '../../climb/solids.js';
 
 const pyramids=[[0,0,17.6,21.6,18],[0,-46,3.97,4.86,4],[45.8,0,3.97,4.86,4],[0,46,3.97,4.86,4]];
@@ -16,7 +17,48 @@ const pools=[
     [[1.1,37.4*k],[37.4,37.4*k],[37.4,1.1*k]]
   ])
 ];
-const paving=.065,lip=.235;
+// https://www.openstreetmap.org/way/53815252 (2018-04-05) and five
+// adjoining walls give 0.5 m. Infer the same on 53815255 by symmetry.
+// Rounded granite seat, recessed toe, shallow freeboard and visitor use:
+// https://www.ksl.com/article/46232504/the-louvre-museum-welcomed-81-million-visitors-in-2017
+// https://www.santemagazine.fr/sante/dossiers/physiologie/comment-bien-supporter-la-chaleur-172308
+// https://cdn.getyourguide.com/img/tour/648e03380586c.jpeg/148.jpg
+// Capture dates unknown. Section widths and operating level estimated.
+// Keep the palace fit of the existing paths (about 2 m off cadastral northing).
+const paving=.065,lip=paving+.5,coping=.58,level=lip-.065;
+
+// Only the three broad, paved outer runs facing the Denon approach.
+// Stay clear of the mitres, diagonal walks and satellite pyramids.
+// The seat registry searches within 4 m per axis, so divide the continuous
+// stone into short spans. A replacement batch retires on every rebase.
+function seatEdges(p,o,cx,cz,y){
+  const state=entrances.get(p);
+  if(!state)return;
+  const {root}=state;
+  if(!state.seats){
+    root.addEventListener('removed',()=>state.seats.removeFromParent());
+  }else state.seats.removeFromParent();
+  const owner=state.seats=new T.Group();
+  root.add(owner);
+  const c=Math.cos(p.yaw),s=Math.sin(p.yaw);
+  const matrix=new T.Matrix4(),scale=new T.Vector3((3+.58)/2.78,(lip-paving)/.52,1);
+  function edge([x,z],[a,b]){
+    const length=Math.hypot(a-x,b-z),du=(a-x)/length,dv=(b-z)/length;
+    matrix.makeRotationY(p.yaw+Math.atan2(-dv,du)).scale(scale);
+    for(let i=0;i<10;i++){
+      const t=length/2+(i-4.5)*3;
+      const u=x+du*t+dv*.28,v=z+dv*t-du*.28;
+      matrix.setPosition(cx+c*u+s*v,y+paving,cz+c*v-s*u);
+      addBench(owner,matrix,o);
+    }
+  }
+  for(const basin of p.pools){
+    const [a,b,d]=basin;
+    if(a[1]!==37.4||b[1]!==37.4)continue;
+    edge(a,b);
+    if(b[0]===d[0])edge(b,d);
+  }
+}
 // Inner and outer edges satisfy |u| + |v| = 36 and 38.5 respectively.
 // Clip the mitres at the axes. Never extend an end under a satellite.
 const walks=[-1,1].flatMap(k=>[
@@ -112,7 +154,7 @@ function entrance(root,p,bar,quad,tri,frame,glass){
 
   // The paired door motion is a fit. One transform drives the glazing,
   // metalwork and registered swept contacts, including after a rebase.
-  const state={shift:0,contacts:[]};
+  const state={root,shift:0,contacts:[]};
   entrances.set(p,state);
   const metal=new T.MeshStandardMaterial({color:0x666d70,metalness:.43,roughness:.35});
   const pane=new T.MeshPhongMaterial({color:0xbad5db,transparent:true,opacity:.27,
@@ -185,15 +227,15 @@ function fountains(root,coarse,tri,frame){
   const turn=2*Math.PI;
   function spray(u,v,large){
     const radius=large?2.32:.77;
-    const at=i=>[u+radius*Math.cos(i*turn/32),.166,v+radius*Math.sin(i*turn/32)];
-    for(let i=0;i<32;i++)tri(frame,[u,.166,v],at(i),at(i+1),0x496766);
+    const at=i=>[u+radius*Math.cos(i*turn/32),level+.007,v+radius*Math.sin(i*turn/32)];
+    for(let i=0;i<32;i++)tri(frame,[u,level+.007,v],at(i),at(i+1),0x496766);
     const jets=large?17:3, drops=coarse?28:84;
     for(let j=0;j<jets;j++){
       const angle=turn*j/(jets-1),r=j===0?0:large?(j%2?1.22:.65):.16;
       const height=(large?4.9:1.85)*(j===0?1:.85-.19*r+.09*Math.sin(7*j));
       for(let i=0;i<drops;i++){
         const phase=(i+j*.37)/drops,fan=angle+i*2.4;
-        positions.push(u+r*Math.cos(angle),.17,v+r*Math.sin(angle));
+        positions.push(u+r*Math.cos(angle),level+.011,v+r*Math.sin(angle));
         flows.push(phase,height,.37*Math.cos(fan),.37*Math.sin(fan));
       }
     }
@@ -230,6 +272,7 @@ function fountains(root,coarse,tri,frame){
   const mist=new T.Points(g,mat);
   mist.onBeforeRender=()=>{time.value=performance.now()*.001};
   root.add(mist);
+  return time;
 }
 
 export function sculpt(p,coarse){
@@ -319,7 +362,7 @@ export function sculpt(p,coarse){
     const surface=section.map(([u,v])=>[u,paving,v]);
     stoneFace(...surface,0xb6b0a6,([u,,v])=>[u,v]);
   }
-  fountains(root,coarse,tri,frame);
+  const clock=fountains(root,coarse,tri,frame),waterVertices=[];
   for(const walk of walks){
     const sign=Math.sign(walk[1][0]*walk[0][1]),scale=Math.SQRT1_2;
     const surface=walk.map(([u,v])=>[u,paving,v]);
@@ -331,10 +374,14 @@ export function sculpt(p,coarse){
     }
   }
   for(const basin of p.pools){
-    const ring=rim(basin),water=ring(.4,.159);
-    tri(frame,...water,0x80a6a2);
+    const ring=rim(basin),water=ring(coping,level);
+    for(const point of water)waterVertices.push(...point);
     // Dark rolled nose, a lighter crown and a short reveal down to water.
-    const profile=[[0,-1.36],[0,.158],[.018,.20],[.058,.229],[.10,lip],[.37,lip],[.40,.21],[.40,.159]];
+    const profile=[
+      [.078,-1.36],[.078,paving+.10],[.035,paving+.135],[.008,paving+.19],
+      [0,lip-.19],[.014,lip-.117],[.056,lip-.056],[.117,lip-.014],
+      [.19,lip],[coping-.035,lip],[coping,lip-.025],[coping,level]
+    ];
     const rims=profile.map(([inset,h])=>ring(inset,h));
     for(let i=0;i<3;i++){
       const j=(i+1)%3,[x,z]=basin[i],[a,b]=basin[j],len=Math.hypot(a-x,b-z);
@@ -342,12 +389,41 @@ export function sculpt(p,coarse){
         Math.abs((v-z)*(a-x)-(u-x)*(b-z))/len+h-.5];
       for(let k=1;k<rims.length;k++){
         const prev=rims[k-1],next=rims[k];
-        stoneFace(prev[i],prev[j],next[j],next[i],k===1?0x444748:k===5?0x565a5b:0x4b5053,project);
+        stoneFace(prev[i],prev[j],next[j],next[i],k<4?0x292931:k===9?0x666670:k===11?0x383939:0x535461,project);
       }
-      const near=ring(.56,.164),far=ring(.64,.164);
+      const near=ring(coping+.012,level+.002),far=ring(coping+.05,level+.002);
       quad(frame,near[i],near[j],far[j],far[i],0x92b4af);
     }
   }
+  // All seven water surfaces share one draw and the spray clock. Small
+  // wavelets break up the sky highlight without a reflection pass.
+  const surface=new T.BufferGeometry();
+  surface.setAttribute('position',new T.Float32BufferAttribute(waterVertices,3));
+  surface.computeVertexNormals();
+  const waterMat=new T.MeshPhongMaterial({color:0x839c92,side:T.DoubleSide,
+    specular:0x899baf,shininess:67});
+  waterMat.customProgramCacheKey=()=> 'cour-napoleon-water-1';
+  waterMat.onBeforeCompile=shader=>{
+    shader.uniforms.basinTime=clock;
+    shader.vertexShader='varying vec2 basinUv;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n basinUv = position.xz;');
+    shader.fragmentShader='varying vec2 basinUv; uniform float basinTime;\n'+
+      shader.fragmentShader.replace('#include <normal_fragment_maps>',`
+        #include <normal_fragment_maps>
+        vec2 q=basinUv;
+        float t=basinTime;
+        float wave=sin(dot(q,vec2(4.,7.))-t*2.1);
+        vec2 ripple=sin(vec2(dot(q,vec2(13.,-8.)),dot(q,vec2(6.,19.)))+
+                        vec2(t*2.4,-t*3.)+wave);
+        float detail=1.-smoothstep(.04,.2,length(fwidth(q)));
+        normal=normalize(normal+mat3(viewMatrix)*vec3(ripple.x,0.,ripple.y)*.065*detail);
+        float sky=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.44,.55,.61),sky*.72);
+      `);
+  };
+  const sheet=new T.Mesh(surface,waterMat);
+  sheet.receiveShadow=true;
+  root.add(sheet);
   // Two longitudinal slab rows, tight cross joints and flecked coping.
   const geo=new T.BufferGeometry();
   for(const [key,data,n] of [['position',vertices,3],['color',colors,3],['uv',uv,2]])
@@ -432,6 +508,7 @@ export function contacts(p,solids,o,cx,cz,y){
       return place;
     });
   }
+  seatEdges(p,o,cx,cz,y);
   // These low contacts end at the visible edges. A rectangular collider
   // over the whole basin would also cover the neighbouring crossing.
   function patch(points,h){
@@ -471,7 +548,7 @@ export function contacts(p,solids,o,cx,cz,y){
   for(const section of approach)patch(section,paving);
   for(const walk of walks)patch(walk,paving);
   for(const basin of p.pools){
-    const inner=rim(basin)(.4,lip).map(([u,,v])=>[u,v]);
+    const inner=rim(basin)(coping,lip).map(([u,,v])=>[u,v]);
     for(let i=0;i<3;i++){
       const j=(i+1)%3;
       patch([basin[i],basin[j],inner[j],inner[i]],lip);

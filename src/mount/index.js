@@ -79,7 +79,7 @@ function stableInfo(){
     const name=translate('dive.cat','Cat Fish');
     entries.push({id:fish,name,type:name});
   }
-  if(G.sys.pet)entries.unshift({id:'pet_slime',name:G.sys.pet.getLook().name,type:'Slime'});
+  if(G.sys.pet)entries.unshift({id:'pet_slime',name:G.sys.pet.getLook().name,type:translate('pets.magicalSlime','Magical Slime')});
   entries.push({id:bike,name:'Bicycle',type:'Bicycle'});
   for(const p of entries){
     if(p.id!==cat&&p.id!=='pet_slime')p.name=cleanName(G.world.stable.names[p.id],p.name);
@@ -135,7 +135,7 @@ function manage(id,action){
   if(bring&&(!canSummon(G,id)||noRideHere()||G.player.deck)){say(translate('mount.ground','Call your companion outside on dry land.'));return false}
   if(bring&&id===bike&&!canCycle()){say(translate('mount.bike','Call your bicycle on dry ground.'));return false}
   if(action==='ride'&&id===fish)return false;
-  if(action==='ride'&&id==='pet_slime')return G.sys.pet.fly();
+  if(action==='ride'&&id==='pet_slime')return G.sys.pet.uplift();
   if(action==='ride'&&(G.combat.inCombat||G.player.seat||G.player.action||G.player.carryMul&&G.player.carryMul!==1)){
     say(translate('mount.busy','Finish your current action before riding.'));return false;
   }
@@ -202,7 +202,7 @@ export function call() {
   if (G.sys.space || !playing || !m || G.mode !== 'play' || G.uiHold || isOpen()) return false;
   if (s.riding) { dismount(); return true; }
   if(inWater(G))return false;
-  if(activeSlime())return G.sys.pet.fly();
+  if(activeSlime())return G.sys.pet.uplift();
   if(m.look.form===fish)return !G.world.stable.shown&&manage(fish,'summon');
   const p = G.player;
   if (m.look.form === bike && !canCycle()) return false;
@@ -403,14 +403,14 @@ function offered() {
   if (!playing || !m || G.mode !== 'play' || G.uiHold || isOpen() || G.sys.space || G.combat.inCombat) return false;
   if (s.riding) return true;
   const p = G.player;
-  if(activeSlime())return !noRideHere() && G.sys.pet.canFly();
+  if(activeSlime())return !noRideHere() && G.sys.pet.canUplift();
   return m.look.form!==fish && s.shown && !s.swim && !noRideHere() && !p.deck && !p.seat && !p.action &&
     !(p.carryMul && p.carryMul !== 1) && !G.sys.pet.companion()?.s.held &&
     Math.abs(s.y - p.pos.y) <= 3.6 && Math.hypot(s.x - p.pos.x, s.z - p.pos.z) <= 4.5;
 }
 function use() {
   if (!offered()) return false;
-  if(!s.riding&&activeSlime())return G.sys.pet.fly();
+  if(!s.riding&&activeSlime())return G.sys.pet.uplift();
   if (s.riding) dismount();
   else {
     if (!m.look.form) G.sys.wildlife?.journal.meet({id:'cat_horse',name:'Duck Horse'},undefined,undefined,{showDetails:false});
@@ -443,8 +443,8 @@ export function update(dt) {
       (!s.shown || Math.hypot(s.x - G.player.pos.x, s.z - G.player.pos.z) > 36)) arrive(true);
   if (s.riding) rideFrame(dt);
   const slime=!s.riding&&activeSlime();
-  post.prompt = slime ? 'Fly' : s.riding ? 'Dismount' : 'Ride';
-  post.label = ship ? '' : (slime||m).look.name;
+  post.prompt = slime ? 'Uplift' : s.riding ? 'Dismount' : 'Ride';
+  post.label = ship ? '' : slime ? slime.look.name : visibleCompanion()?.name ?? m.look.name;
   const target=slime?.s||s;
   post.x=target.x;post.y=target.y;post.z=target.z;
   post.enabled = offered();

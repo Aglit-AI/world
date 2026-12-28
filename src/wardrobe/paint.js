@@ -21,7 +21,10 @@ export function wearLook(sk, look, options={}) {
   sk.chestSize=(look?.chest||100)/100;
   sk.slouch=((look?.posture||100)-100)*Math.PI/180;
   sk.shoulderWidth=(look?.shoulders||100)/100;
-  sk.headSize=(look?.headSize||100)/100;
+  // Below the old minimum, ease toward child proportions. Keep Head size
+  // as an independent adjustment and preserve every existing silhouette.
+  const shortness=Math.max(0,(.9-sk.stature)/.3);
+  sk.headSize=(look?.headSize||100)/100*(1+.2*shortness);
   worn.set(sk,{key,pattern,level});
   return true;
 }
