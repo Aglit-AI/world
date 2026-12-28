@@ -737,7 +737,7 @@ function showLine(i) {
   if (i === def.lines.length - 1 && def.choices && def.choices.length) {
     const open = [];
     for (const c of def.choices) if (checkCond(c.when)) open.push(c);
-    if (open.length) { dlg.choiceDefs = open; choices = open.map((c) => ({ text: c.text })); }
+    if (open.length) { dlg.choiceDefs = open; choices = open.map((c) => ({ text: c.text, endsTalk: !c.goto && !c.actions?.length && !c.reportPlace })); }
   }
   const sp = speakerInfo(line[0]);
   const d = G.dialogue;

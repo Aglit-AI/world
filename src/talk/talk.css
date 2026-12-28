@@ -3,9 +3,14 @@
   width:min(32rem,94vw);display:flex;flex-direction:column;align-items:flex-start;gap:5px;
   pointer-events:auto;font:600 16px/1.32 var(--f-body);color:#fffaf1;
 }
+.talk-scroll {
+  width:100%;max-height:60dvh;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;padding:3px;
+}
+.talk-scroll > .dlg {width:100%;margin:1em 0 .6em}
+.talk-scroll > .dlg-choices {width:100%;margin:.5em 0}
+.talk-scroll .talk-log:empty,.talk-row .dlg-choice[hidden] {display:none}
 .talk-log {
   display:flex;flex-direction:column;gap:5px;align-items:flex-start;width:100%;
-  max-height:48dvh;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;
 }
 .talk-card {
   flex:none;max-width:92%;padding:6px 10px;border-radius:8px;background:rgb(13 32 51 / 90%);
@@ -21,14 +26,12 @@
   color:#fffaf1;background:#10283ded;border:1px solid #ffe2a185;font:inherit;user-select:text;-webkit-user-select:text;
 }
 .talk-field input::placeholder {color:#fffaf1cc}
-#ui-root .talk button {
-  min-height:44px;padding:0 12px;border-radius:8px;background:#10283ded;color:#fffaf1;
-  font:700 15px/1 var(--f-body);border:1px solid #ffe2a185;cursor:pointer;
-}
 #ui-root .talk .talk-send {
+  min-height:44px;border-radius:8px;
+  font:700 13px/1 var(--f-body);cursor:pointer;
   position:absolute;right:0;top:0;padding:0 5px;min-width:68px;display:flex;align-items:center;
   justify-content:center;gap:4px;border:solid transparent;border-width:6px 5px 6px 0;
-  background:var(--world-gold) padding-box;color:#10283d;font-size:13px;
+  background:var(--world-gold) padding-box;color:#10283d;
 }
 .talk-send:after {content:'';width:11px;height:10px;background:currentColor;clip-path:polygon(0 0,100% 50%,0 100%,14% 57%,63% 50%,14% 43%)}
 #ui-root .talk .talk-send:disabled {background:#fffaf124 padding-box;color:#fffaf1;opacity:.8;cursor:default}
