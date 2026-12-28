@@ -721,7 +721,7 @@ function mapPins() {
   const one = (x, z, color, text, star) => { const d = el('div', 'net-mk' + (star ? ' star' : ''), null, [el('span', 'net-dot', null, null, { style: 'background:' + color }), text ? el('span', '', text) : null]); d.style.left = pct(x); d.style.top = pct(z); return d; };
   const kids = [];
   for (const f of heroes.all()) if ((f.seen || f.far) && !f.hidden) {
-    const d = one(f.pos.x, f.pos.z, f.color, f.name, false);
+    const d = one(f.pos.x, f.pos.z, heroes.playerMapColor, f.name, false);
     if (G.sys.travel) { d.className += ' go'; d.dataset.act = 'mark'; d.dataset.arg = 'friend:' + f.slot; d.title = f.name + ' · click to go to them'; d.style.pointerEvents = 'auto'; d.style.cursor = 'pointer'; }   // one-click travel (src/move/teleport.js)
     kids.push(d);
   }

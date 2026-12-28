@@ -668,6 +668,6 @@ function revived(m) {
 }
 /** Pins for the small map: friends, then pointers. */
 function eachPin(fn) {
-  for (const f of heroes.all()) if (f.seen || f.far) fn(f.pos.x, f.pos.z, f.color, false);
+  for (const f of heroes.all()) if (f.seen || f.far) fn(f.pos.x, f.pos.z, heroes.playerMapColor, false);
   for (const p of pins) fn(p.x, p.z, heroes.colorOf(p.slot), true);
 }

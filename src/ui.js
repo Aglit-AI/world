@@ -1086,8 +1086,10 @@ function updateMinimap() {
     if (n.visible === false) continue;
     const dx = n.x - p.x, dz = n.z - p.z;
     if (dx * dx + dz * dz > R2 || !mPlace(dx, dz, cy, sy, ppm, half, false)) continue;
-    if (n.marker === 'quest' || n.marker === 'turnin') mStar(ctx, _mx, _my, 6, n.marker === 'quest' ? '#ffc83a' : '#3fd0c0');
-    else mDot(ctx, _mx, _my, 3.2, n.marker === 'shop' ? '#ff8fb0' : '#3fd0c0', INK);
+    const lucas = n.id === 'lucas_npc';
+    const color = lucas ? '#4285ff' : n.marker === 'quest' ? '#ffc83a' : n.marker === 'shop' ? '#ff8fb0' : '#3fd0c0';
+    if (n.marker === 'quest' || n.marker === 'turnin') mStar(ctx, _mx, _my, 6, color);
+    else mDot(ctx, _mx, _my, 3.2, color, INK);
   }
   const en = G.enemies;
   for (let i = 0; i < en.length; i++) {

@@ -779,6 +779,7 @@ body.preparing-world { background: radial-gradient(ellipse at 70% 30%,#65649d,#3
 @keyframes mk-go { from { transform: scale(.85); opacity: .9; } to { transform: scale(1.5); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .mk.go > span::after { animation: none; opacity: .6; } }
 .mk-npc > span { width: .7em; height: .7em; margin: -.35em 0 0 -.35em; background: var(--teal); }
+.mk-npc[data-arg="npc:lucas_npc"] > span { background: #4285ff; }
 .mk-npc.has > span { width: 1.45em; height: 1.45em; margin: -.725em 0 0 -.725em; background: var(--paper); }
 .mk-camp.done > span, .mk-shrine.done > span { background: var(--paper-shade); opacity: .85; }
 .mk-boss > span { background: #ffe0d8; }

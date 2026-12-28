@@ -22,6 +22,7 @@ const frustum = new THREE.Frustum(), pm = new THREE.Matrix4(), ball = new THREE.
 export function init(ctx, l) { scene = ctx.scene; camera = ctx.camera; link = l; }
 export const all = () => friends.values();
 export const get = (slot) => friends.get(slot) || null;
+export const playerMapColor = '#ffe34d';
 export const colorOf = (slot) => COLORS[slot & 7];
 
 export function add(card) {
