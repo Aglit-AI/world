@@ -109,7 +109,19 @@ export function appleRoom(b,kit){
       const name=side+'-fin-'+j;
       pane(name,1,1,(s,t)=>point(k,finDepth*s,(soffit+.1)*t-.1));
       block(k,finDepth/2,finWidth,finDepth,-.1,soffit,'smooth',{id:id+'/'+name});
-      piece(k,0,soffit-.12,finWidth,.21,.18,metal);
+      // BCJ / Peter Aaron, 2017 publication, glass fin detail (observed, 2/4):
+      // https://www.gooood.cn/en/apple-store-stanford-by-bohlin-cywinksi-jackson.htm
+      // Polished arris and patch clamps. Hardware sizes and heights estimated
+      // (1/4). Keep the exposed edge inside the fin's existing contact.
+      piece(k,finDepth-.008,(soffit-.1)/2,finWidth,soffit+.1,.016,'#769691');
+      piece(k,finDepth/2,soffit-.045,finWidth,.09,finDepth,metal);
+      // Only internal joints get the wider fittings. No plates over the sill.
+      if(j>0&&j<bays.length){
+        for(const y of [head,soffit-.17]){
+          piece(k,0,y,.106,.154,.066,'#596568');
+          piece(k,-.036,y,.076,.112,.008,silver);
+        }
+      }
     }
     const e=exits[i+1],reach=(front-entry)/2;
     fixed(side+'-corner',e.x,reach/2,0,reach,-.16,soffit);
@@ -118,11 +130,18 @@ export function appleRoom(b,kit){
     piece(e.x,returnAt,head+.04,.12,.08,entry,metal);
     for(const s of [-1,1]){
       piece(e.x,returnAt+s*(entry/2+.02),head/2,.06,head,.04,silver);
-      if(!i)piece(s*(entry/2+.02),0,head/2,.04,head,.06,silver);
     }
   }
-  fixed('front-transom',0,0,entry,0,head,soffit);
-  piece(0,0,head+.04,entry,.08,.12,metal);
+  // Garden Walk is the open state. Use the floor map's actual mouth for
+  // both jambs and keep the entire transom contact at or above the head.
+  // BCJ plan (2017 publication): 48 px at 32 ft / 102 px, estimated 4.59 m.
+  const {x:doorA,d:doorD,w:clear}=gardenDoor;
+  for(const sign of [-1,1]){
+    const jamb=doorA+sign*(clear/2+finWidth/2);
+    piece(jamb,doorD,head/2,finWidth,head,.08,silver);
+  }
+  fixed('front-transom',doorA,doorD,clear,0,head,soffit);
+  piece(doorA,doorD,head+.04,clear,.08,.12,metal);
 
   // Keep both rear passages clear through the full depth of the display wall.
   const thick=back-front;

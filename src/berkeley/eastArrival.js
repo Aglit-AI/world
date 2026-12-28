@@ -4,8 +4,6 @@ import * as T from 'three';
 import {box,createStore,createSolids} from '../climb/solids.js';
 import {miniature} from './miniatures.js';
 const sites=[
- ['Evans Hall',-20.8,-168.6,'5-west','#795842','#2d4947','grid'],
- ['McCone Hall',-155.2,-192.7,'56-south','#9e724b','#456359','strata'],
  ['Earl F. Cheit Hall',304.55,33.55,'120-court','#925535','#2e4f69','case'],
  ['Chou Hall (North Academic Building)',320.75,-22.35,'94-court','#b47a46','#464444','fins'],
  ['Campbell Hall',65.52,-121.03,'15-north','#a35534','#233351','orbit'],
@@ -27,7 +25,7 @@ function finish(kind){
   t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;
   t.needsUpdate=true;tiles.set(kind,t);return t;
 }
-export function eastArrival(origin,floor,site,yaw,name,depth,width,H){
+export function eastArrival(origin,floor,site,yaw,name,depth,width,H,shellGlass=false){
   const [x,z]=site(0);
   const match=sites.find(([n,a,b])=>(name===n||n.length>28&&name===n.slice(0,27)+'…')&&Math.hypot(x-a,z-b)<.85);
   if(!match||width<5||depth<5||H<3)return;
@@ -40,7 +38,8 @@ export function eastArrival(origin,floor,site,yaw,name,depth,width,H){
   const cream='#ece6d7',metal='#3c4444',gold='#d5ab62';
   function part(tag,c,u,h,v,w,t,d,type){
     const k=c===wood?'oak':tag==='floor'?'tile':'plain';
-    kits[k].box(c,u,h,v,w,t,d);
+    // Retain contact limits without covering the exterior's own panes.
+    if(!shellGlass||!(tag.startsWith('return')||tag==='head'))kits[k].box(c,u,h,v,w,t,d);
     parts.push({id:id+'/'+tag,bounds:[u,h,v,w,t,d],finish:k,confidence:1,trainingEligible:false});
     if(!type)return;
     const [a,b]=site(u,v);
@@ -74,13 +73,8 @@ export function eastArrival(origin,floor,site,yaw,name,depth,width,H){
     kits.plain.bead(cream,A+.04,1.55,0,.2);
   }else for(let i=-8;i<=8;i++){
     const a=i*.18;
-    if(motif==='strata')part('layer'+i,i%2?cream:gold,A,1.55+i*.076,Math.sin(i)*.12, .09,.055,2.7-Math.abs(a)*.5);
     if(motif==='wave')part('pulse'+i,cream,A,1.56+.52*Math.sin(a*4),a,.09,.17,.11);
     if(motif==='spectrum')part('band'+i,['#dc9870',gold,'#a2cad1'][Math.abs(i)%3],A,1.5,a,.09,1.6,.025+.01*Math.abs(i));
-    if(motif==='grid'&&i%2===0){
-      part('row'+i,cream,A,1.55+i*.108,0,.07,.012,2.9);
-      part('col'+i,cream,A,1.55,a,.07,1.75,.012);
-    }
     if(motif==='case'&&i%4===0)part('panel'+i,i===0?gold:cream,A,1.55,a,.09,1.16,.59);
     if(motif==='fins')part('fin'+i,wood,A,1.57,a,.11,1.6+.43*Math.cos(a*3),.075);
   }
@@ -99,10 +93,9 @@ export function eastArrival(origin,floor,site,yaw,name,depth,width,H){
     {id:id+'/gallery',name:'Gallery',kind:'room',x:-half,z:split,w:width,d:depth-split}];
   const plans=[{building:id,revision,id:'entry',rooms,doors:[[0,0,2.4,0],[0,split,3,0]],furniture}];
   group.userData.estimate={id,revision,confidence:1,trainingEligible:false,rooms,parts,motif};
-  // Only these two fitted arrivals have reviewed framed door glass.
+  // McCone retains its reviewed framed door glass.
   // Keep travel, access and streaming on the original inferred venue.
-  const glazedEntryId=key==='5-west'||key==='56-south'?id:undefined;
-  return {group,store,floor,seats,glazedEntryId,solids:createSolids([store]),mapAt(a,b,h){
+  return {group,store,floor,seats,solids:createSolids([store]),mapAt(a,b,h){
     if(Math.abs(h-y)>2.8||a>0||a< -depth||Math.abs(b)>half)return;
     return {plans,id:'entry',x:b,z:-a,name:title,room:rooms[Number(-a>=split)].name,planAngle:Math.PI/2-yaw,outline:true};
   },dispose(){group.removeFromParent();for(const m of meshes){m.geometry.dispose();m.material.dispose()}}};

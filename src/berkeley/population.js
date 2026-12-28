@@ -26,7 +26,7 @@ const angle=2*Math.PI;
 export function population(frame,roads,ground,origin,blocked,root){
   const ranges=distribution(),active=new Set(),limit=compactGraphics?2:4;
   const flights=localFlights(frame,roads,ground,origin,blocked,root);
-  let list,table,gen,px=Infinity,pz=Infinity,retry=0,waterVersion,coverVersion;
+  let list,table,gen,px=Infinity,pz=Infinity,retry=0,waterVersion,coverVersion,maskVersion;
   const pose=new T.Object3D(),flora=groundFlora(frame,roads,ground,origin,blocked,root);
   function drop(q){
     q.load.abort();
@@ -103,7 +103,7 @@ export function population(frame,roads,ground,origin,blocked,root){
       if((wet||e.site==='urban')&&!terrain(roads,u,v).includes(e.site))return false;
       if(!wet&&(!roads.clearSite(u,v,Math.max(.35,q.width*.55))||roads.fishingWater(u,v,true)))return false;
     }
-    return true;
+    return wet||roads.campusRange(q,-half,half,Math.max(.35,q.width*.55));
   }
   async function create(q){
     const signal=q.load.signal,e=q.e;
@@ -203,9 +203,9 @@ export function population(frame,roads,ground,origin,blocked,root){
     // An empty list can still support an unidentified distant flyover.
     // Undefined means the local survey is still loading.
     if(!entries||!root)return entries;
-    const dirty=gen!==roads.generation||waterVersion!==roads.waterVersion||coverVersion!==roads.coverVersion;
+    const dirty=(frame.home&&campus&&maskVersion!==roads.maskVersion)||gen!==roads.generation||waterVersion!==roads.waterVersion||coverVersion!==roads.coverVersion;
     if(!dirty&&!changed&&(x-px)**2+(z-pz)**2<9&&now<retry)return entries;
-    gen=roads.generation;waterVersion=roads.waterVersion;coverVersion=roads.coverVersion;px=x;pz=z;retry=now+8500;
+    maskVersion=roads.maskVersion;gen=roads.generation;waterVersion=roads.waterVersion;coverVersion=roads.coverVersion;px=x;pz=z;retry=now+8500;
     // The campus has its own individually mapped specimens.
     if(plants.length)flora.refill(plants,x,z,lat,lon);
     const c=conditions(G.sys.real,G.time.hours);

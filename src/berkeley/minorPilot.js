@@ -35,7 +35,7 @@ export function minorPilot(b,{i,ring,sign,ground,box,tri,quad,signs}){
   const mx=east?ex:(x+u)/2,mz=east?ez:(z+v)/2;
   const point=(a,y,d)=>[mx+nz*a+nx*d,y,mz-nx*a+nz*d];
   const grade=(a,d=0)=>ground(mx+nz*a+nx*d,mz-nx*a+nz*d);
-  const block=(a,y,d,w,h,t,color)=>box(...point(a,y,d),w,h,t,yaw,color);
+  const block=(a,y,d,w,h,t,color,role)=>box(...point(a,y,d),w,h,t,yaw,color,role);
   const left=east?-Math.hypot(x-ex,z-ez):-len/2,mid=left+len/2;
   const top=surveyRoof(b).edge(0,i),floor=ground(ex,ez)+.18;
   block(mid,top-.33,.08,len,.26,.24,stone);
@@ -46,7 +46,7 @@ export function minorPilot(b,{i,ring,sign,ground,box,tri,quad,signs}){
 
   function sash(a,y,w,h,tint){
     block(a,y,.038,w+.19,h+.18,.10,reveal);
-    block(a,y,.102,w,h,.045,tint);
+    block(a,y,.102,w,h,.045,tint,'pane');
     for(const f of [-1,1]){
       block(a+f*w/6,y,.14,.045,h,.045,sage);
       block(a,y+f*h*.26,.14,w,.048,.045,sage);

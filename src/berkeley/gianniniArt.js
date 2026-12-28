@@ -76,7 +76,7 @@ export function gianniniArt(b,{i,ring,sign,ground,box,tri,quad,signs,store,offse
   const low=b.base+1.46,top=b.eave;
   function slab(a,y,d,w,h,t,c,contact=false){
     const p=point(a,y,d);
-    box(...p,w,h,t,yaw,c);
+    box(...p,w,h,t,yaw,c,c===glass?'pane':undefined);
     if(store&&contact)store.add(solid(p[0]+offset.x,p[2]+offset.z,w/2,t/2,yaw,
       contact==='foot'?-Infinity:offset.y+y-h/2,offset.y+y+h/2,'wall'));
   }

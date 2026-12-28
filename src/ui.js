@@ -1,3 +1,4 @@
+import {entryMark} from './submaps/entryMark.js';
 import {indoorMap} from './indoorMap.js';
 import {indoorMini,miniDestination} from './submaps/mini.js';
 import {distanceKm,shortDistance} from './distance.js';
@@ -519,7 +520,7 @@ const hud = {
   slowT: 0, trackSig: '', buffSig: '', hintSig: '', purseSig: '', skySig: '',
   flash: { t: 0, dur: 0, alpha: 0 }, comboShown: 0, focusRef: null, focusSig: '',
   bossPhases: 0, fpsT: 0, fpsN: 0, lowHp: 0, denyT: 0, shrineT: 0, saveT: 0,
-  beacon: { has: false, x: 0, y: 0, z: 0, label: '' },
+  beacon: { has: false, onMap: false, x: 0, y: 0, z: 0, label: '' },
 };
 const RING_SK = 2 * Math.PI * 17, RING_ST = 2 * Math.PI * 15;
 export function itemDenied() {
@@ -924,7 +925,11 @@ function refreshTracker() {
     if (step.objectives.length > 1 || max > 1) rows += '<div class="tr-obj' + (done ? ' done' : '') + '"><i></i><span>' + msg('quest.' + id + '.step.' + a.step + '.objective.' + i, objLabel(o)) + '</span>' + (max > 1 ? '<b>' + cur + '/' + max + '</b>' : '') + '</div>';
     if (!done && !bc.has) {
       const m = core.objectiveMarker(o);
-      if (m) { bc.has = true; bc.x = m.x; bc.z = m.z; bc.y = Math.max(core.heightAt(m.x, m.z), 0) + 2.4; }
+      if (m) {
+        bc.has = true;
+        bc.onMap = o.type !== 'talk' || o.npc === MAP_NPC_ID;
+        bc.x = m.x; bc.z = m.z; bc.y = Math.max(core.heightAt(m.x, m.z), 0) + 2.4;
+      }
     }
   }
   if (sig !== hud.trackSig) {
@@ -1039,6 +1044,7 @@ function mPlace(dx, dz, cy, sy, ppm, half, clampRim) {
   _mx = half + rx; _my = half + ry;
   return _min || clampRim;
 }
+const MAP_NPC_ID = 'lucas_npc';
 function updateMinimap() {
   if (!hud.miniS) measureMini();
   const S = hud.miniS;
@@ -1083,11 +1089,10 @@ function updateMinimap() {
   const npcs = G.npcs;
   for (let i = 0; i < npcs.length; i++) {
     const n = npcs[i];
-    if (n.visible === false) continue;
+    if (n.id !== MAP_NPC_ID || n.visible === false) continue;
     const dx = n.x - p.x, dz = n.z - p.z;
     if (dx * dx + dz * dz > R2 || !mPlace(dx, dz, cy, sy, ppm, half, false)) continue;
-    const lucas = n.id === 'lucas_npc';
-    const color = lucas ? '#4285ff' : n.marker === 'quest' ? '#ffc83a' : n.marker === 'shop' ? '#ff8fb0' : '#3fd0c0';
+    const color = '#4285ff';
     if (n.marker === 'quest' || n.marker === 'turnin') mStar(ctx, _mx, _my, 6, color);
     else mDot(ctx, _mx, _my, 3.2, color, INK);
   }
@@ -1101,7 +1106,7 @@ function updateMinimap() {
     if (e.boss) mDot(ctx, _mx, _my, 2, '#fff8ea', null);
   }
   const bc = hud.beacon;
-  if (bc.has && mPlace(bc.x - p.x, bc.z - p.z, cy, sy, ppm, half, true)) {
+  if (bc.has && bc.onMap && mPlace(bc.x - p.x, bc.z - p.z, cy, sy, ppm, half, true)) {
     const pulse = 1 + 0.18 * Math.sin(ui.clock * 4);
     mStar(ctx, _mx, _my, (_min ? 7.5 : 5.5) * pulse, '#ffe95e');
   }
@@ -1119,7 +1124,15 @@ function miniPlayer(ctx,half,yaw){
   ctx.fillStyle = '#fff8ea'; ctx.fill(); ctx.lineWidth = 1.8; ctx.strokeStyle = INK; ctx.lineJoin = 'round'; ctx.stroke();
   ctx.restore();
 }
+// Same village thresholds as the civilian shelter routes.
+const islandDoors=(VILLAGE.buildings||[]).filter(b=>['house','inn','hall','smithy'].includes(b.kind)).map(b=>{
+  const yaw=b.yaw||0;
+  return {x:b.x+Math.sin(yaw)*b.d/2,z:b.z+Math.cos(yaw)*b.d/2,yaw};
+});
 function drawIslandLocations(ctx, p, cy, sy, ppm, half, R2) {
+  for(const d of islandDoors){
+    if(mPlace(d.x-p.x,d.z-p.z,cy,sy,ppm,half,false))entryMark(ctx,_mx,_my,G.cam.yaw-d.yaw);
+  }
   const w = G.world;
   for (let i = 0; i < SHRINES.length; i++) {
     const s = SHRINES[i], dx = s.x - p.x, dz = s.z - p.z;
@@ -1932,6 +1945,12 @@ ACT.launch = action => {
 ACT.close = () => closeMenu();
 // An action that enters play should leave the entire panel stack.
 function resumeGame() { menu.returnTo = null; closeMenu(); }
+on('map:report',({name})=>{
+  if(!G.sys.net)return toast(t('menu.chatLoading','Chat is still loading.'),'info');
+  menu.hadLock=false;
+  resumeGame();
+  emit('lucas:ask',{building:name});
+});
 ACT.dismiss = resumeGame;
 ACT.together = () => { resumeGame(); emit('net:open', {}); };   // src/net/panel.js
 ACT.myworld = () => { resumeGame(); if (G.sys.homemade?.inside) G.sys.homemade.leave(); };
@@ -2575,13 +2594,13 @@ function mapMarkersHtml() {
   }
   h += waypointMarkers();
   for (const n of G.npcs) {
-    if (n.visible === false) continue;
+    if (n.id !== MAP_NPC_ID || n.visible === false) continue;
     const def = n.def || NPCS[n.id] || {};
     const m = MARK_ICON[n.marker];
     h += mk(n.x, n.z, 'mk-npc' + (m ? ' has' : ''), m ? icon(m[0], m[1]) : '<i></i>', 'npc:' + n.id, def.name || '');
   }
   const bc = hud.beacon;
-  if (bc.has) h += mk(bc.x, bc.z, 'mk-obj', icon('lumen', '#ffe95e'), 'obj', 'Tracked objective');
+  if (bc.has && bc.onMap) h += mk(bc.x, bc.z, 'mk-obj', icon('lumen', '#ffe95e'), 'obj', 'Tracked objective');
   if (G.sys.home && G.sys.home.mapMark) { const q = G.sys.home.mapMark(); if (q) h += mk(q.x, q.z, 'mk-home go', q.icon, 'home', q.name + ' · click to go there'); }
   if (G.sys.worldboss) h += G.sys.worldboss.mapHtml(mk, icon);   // world foes (src/worldboss)
   if (G.sys.village) h += G.sys.village.mapHtml(mk);              // player villages (src/village)
@@ -2775,11 +2794,22 @@ SCREENS.map = {
       earthBack.setAttribute('aria-label',earthBack.title);
       earthBack.innerHTML=menuIcon('Back');
       earthBack.onclick=()=>{select.value='earth';show('earth');select.focus()};
-      ui.L.menu.querySelector('.menu-title > span').replaceWith(earthBack,select);
+      const heading=ui.L.menu.querySelector('.menu-title');
+      const siteTitle=heading.querySelector('span');
+      const menuBack=heading.parentElement.querySelector('.world-back');
+      if(indoor)siteTitle.textContent=indoor.name;
       let revision=0;
       function show(layer){
         const request=++revision;
-        earthBack.hidden=layer!=='indoor';
+        // A plan has a static title. Detach the picker entirely so neither
+        // its arrow nor its keyboard shortcuts are available inside.
+        if(layer==='indoor'){
+          menuBack?.remove();
+          heading.replaceChildren(earthBack,siteTitle);
+        }else if(select.parentNode!==heading){
+          if(menuBack)heading.before(menuBack);
+          heading.replaceChildren(select);
+        }
         clearMapView();body.replaceChildren();
         if(layer==='earth')return earth();
         if(layer==='indoor'){

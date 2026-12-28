@@ -1,43 +1,34 @@
+import {moffittCut,installMoffitt} from './moffittDoors.js';
 import {fsmTerraceDetail} from './fsmTerraceDetail.js';
 // Moffitt Undergraduate Library. The reference elevation shows a deep
 // canopy, pierced concrete guards and shaded study bands above a sloped path.
 // https://capitalstrategies.berkeley.edu/moffitt-renovation
 // Bay spacing and terrace levels are estimates. Keep the surveyed roof,
 // southern cafe threshold and shop geometry in their original world frame.
-export function moffittFront(b,{i,ring,sign,ground,box,tri,quad,signs}){
+export function moffittFront(b,{i,ring,sign,ground,box,tri,quad,signs,parent,contact}){
   if(ring!==b.rim[0]||ring.length!==8||i<0||i>=8)return false;
   const [a,c]=ring[i],[h,k]=ring[(i+1)%ring.length];
   const length=Math.hypot(h-a,k-c),u=(h-a)/length,v=(k-c)/length;
-  const nx=sign*v,nz=-sign*u,yaw=-Math.atan2(v,u),mid=length*.5;
+  const nx=sign*v,nz=-sign*u,yaw=-Math.atan2(v,u);
   if(i===2)fsmTerraceDetail({a,c,u,v,nx,nz,yaw,ground,box,tri,quad});
-  const x=(a+h)*.5,z=(c+k)*.5,top=b.eave;
+  const top=b.eave;
   const stone='#b7b2a7',cap='#dfdcd1',edge='#8b8881',shadow='#4e514f',bronze='#373c3c';
   const block=(t,y,w,H,d,out,color,role)=>box(a+u*t+nx*out,y,c+v*t+nz*out,w,H,d,yaw,color,role);
   const grade=t=>ground(a+u*t,c+v*t);
-  const gaps=(b.outlets||[]).filter(o=>o.front?.i===i).map(({front:f})=>{
-    const center=(f.a-a)*u+(f.c-c)*v,r=Math.min(3.7,f.l*.5)+.35;
-    return {lo:center-r,hi:center+r,head:ground(f.a,f.c)+4.05};
-  });
-  if(i===2){
-    const y=ground(x,z);
-    b.doors.push({x,z,normal:Math.atan2(nx,nz),length:2.7,primary:true});
-    gaps.push({lo:mid-1.69,hi:mid+1.69,head:y+3.22});
-    // The actual moving leaf belongs to the cafe. Leave its swing clear.
-    for(const side of [-1,1]){
-      block(mid+side*1.69,y+1.65,.25,3.48,.64,.31,stone);
-      block(mid+side*1.57,y+1.61,.065,3.22,.15,.7,bronze);
-    }
-    block(mid,y+3.52,5.55,.49,1.8,.86,stone);
-    block(mid,y+3.29,5.6,.08,1.86,.89,shadow);
-    signs.push({name:'MOFFITT LIBRARY',engraved:true,theme:{tint:stone},
-      front:{a:x,c:z,nx,nz,l:4.75},projection:1.79,plaque:y+3.53,letterHeight:.29});
+  const gaps=[];
+  const cut=moffittCut(i,a,c,h,k,ground);
+  if(cut){
+    // Deep guards sit outward of the measured face. Clear the door head
+    // and leave room at the turns for the actual bronze jamb returns.
+    gaps.push({lo:cut.lo*length-.045,hi:cut.hi*length+.045,foot:cut.y-.25,head:cut.head+.06});
   }
+  if(i===2)installMoffitt(b,parent,ground,contact,signs);
   // Eaves and floors stay level across the grade. Only the downhill
   // elevations expose the lower tiers. Clip each course at actual shops.
   function span(lo,hi,y,H,d,out,color,role){
     let left=lo;
     for(const g of gaps){
-      if(y-H*.5>=g.head||g.hi<=left||g.lo>=hi)continue;
+      if(y+H*.5<=(g.foot??-Infinity)||y-H*.5>=g.head||g.hi<=left||g.lo>=hi)continue;
       if(g.lo>left)block((left+g.lo)*.5,y,g.lo-left,H,d,out,color,role);
       left=g.hi;
     }
@@ -61,12 +52,12 @@ export function moffittFront(b,{i,ring,sign,ground,box,tri,quad,signs}){
       const bottom=Math.max(floor+.22,Math.min(heights[j],heights[j+1])+.13);
       const head=floor+rise-.54;
       if(head-bottom<.65)continue;
-      // Bronze mullions carry restrained sky and tree tones behind the ledge.
+      // One sheet per clear span. The concrete piers and bronze divisions
+      // remain separate, and span() keeps both accessible entries clear.
+      span(lo,hi,(bottom+head)/2,head-bottom,.08,.087,bronze,'pane');
       const panes=Math.max(2,Math.round(pitch/1.52));
       for(let p=0;p<panes;p++){
         const start=lo+p*pitch/panes;
-        span(start,start+pitch/panes,(bottom+head)/2,head-bottom,.08,.087,
-          ['#354447','#3e4d50','#374748','#424f50'][(p+j+row)%4],'pane');
         span(start,start+.075,(bottom+head)/2,head-bottom,.14,.18,bronze);
       }
       span(lo,hi,head-.48,.08,.11,.18,bronze);
@@ -96,3 +87,4 @@ export function moffittFront(b,{i,ring,sign,ground,box,tri,quad,signs}){
   }
   return true;
 }
+

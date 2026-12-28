@@ -42,7 +42,7 @@ export function philosophyArt(b,{i,ring,sign,ground,box,tri,quad,signs,store,off
     store.add(solid(px+offset.x,pz+offset.z,w/2,t/2,yaw,foot?-Infinity:y+offset.y-h/2,y+offset.y+h/2,'wall'));
   }
   function block(a,y,d,w,h,t,c,walk=false){
-    box(...at(a,y,d),w,h,t,yaw,c);
+    box(...at(a,y,d),w,h,t,yaw,c,glazing.includes(c)?'pane':undefined);
     if(walk)contact(a,y,d,w,h,t,walk==='step');
   }
   // A moulding with oblique end points. Its two returns give it depth
@@ -71,7 +71,7 @@ export function philosophyArt(b,{i,ring,sign,ground,box,tri,quad,signs,store,off
     if(h>2.14)block(a,y+.339*h,d+.132,w,.043,.054,sash);
   }
   function doors(y,w,h){
-    const door={x:cx,z:cz,y,normal:yaw,length:w,primary:north};
+    const door={x:cx,z:cz,y,normal:yaw,length:w,primary:north,glazedEntry:true};
     b.doors.push(door);
     if(north)b.entry={...door,id:'cal-philosophy-main',side:'north',approach:6,evidence:'modeled facade'};
     block(0,y+h/2,.17,w+.29,h+.27,.325,shadow);

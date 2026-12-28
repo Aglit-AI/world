@@ -4,6 +4,7 @@
 // https://www.costar.com/article/390354131/how-anthropic-is-growing-its-office-empire-in-downtown-san-francisco
 // https://500howard.buildingengines.com/geofire/BDPW?conid=2520978593&id_client_site_rel=0&id_site=145755250
 // https://www.theeastcut.org/open-space/
+import * as T from 'three';
 import {finishBatch,entrancePaving} from './sfOfficePanes.js';
 import {pierpointSpans,firstRise,officeRise} from './pierpointSpans.js';
 import {gatehouse} from './gatehouse.js';
@@ -590,10 +591,44 @@ function curtain(b,kit){
   for(const [a,c,d] of spans){
     const back=d-2.1;
     strip(a,c,base-9,9.08,d,ink);
-    band((a+c)/2,base+.08,d,c-a,.1,.115,metal);
-    strip(a,c,base,head-base,back,'#243137');
+    // 500 Howard, 2026 review of manager gallery (photo date unknown):
+    // https://500howard.buildingengines.com/photo/orig/189889614_Ext.%20Corner%20from%20405%20Dusk.tif_7.jpg
+    // Existing four-leaf layout retained. Low confidence on hardware sizes
+    // and reveal depth (visual estimates). No public lobby plan established.
+    const side=(lo,hi)=>{
+      if(hi<=lo)return;
+      band((lo+hi)/2,base+.08,d,hi-lo,.1,.115,metal);
+      strip(lo,hi,base,head-base,back,'#243137');
+    };
+    side(a,Math.min(c,left));
+    side(Math.max(a,right),c);
+    const lo=Math.max(a,left),hi=Math.min(c,right),top=base+3.45;
+    if(hi>lo){
+      strip(lo,hi,top,head-top,back,'#243137');
+      for(const e of [lo,hi])
+        kit.quad(p(e,base+.08,back),p(e,top,back),p(e,top,d),p(e,base+.08,d),metal);
+      kit.quad(p(lo,top,back),p(hi,top,back),p(hi,top,d),p(lo,top,d),metal);
+    }
     for(const e of [a,c])kit.quad(p(e,base,back),p(e,head,back),p(e,head,d),p(e,base,d),ink);
-    for(const h of [base+.08,head])kit.quad(p(a,h,back),p(c,h,back),p(c,h,d),p(a,h,d),'#626569');
+    // 2018 OSM way 113505811 v10, https://www.openstreetmap.org/way/113505811
+    // 2026 Overture z14/2621/6331, https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-12-16.0/buildings.pmtiles
+    // Same OSM source. High confidence in mapped 46 m height, no sill elevation.
+    // https://500howard.buildingengines.com/photo/orig/192140270_Int.%20Lby%20GymDesk%26Plaza_CAC_Foundry_D800E_125-Edit%20%283680x2203%29.jpg
+    // Manager lobby-to-plaza view (undated, checked 2026). Medium confidence
+    // in dark inset mat at glass, low in estimated 1.35 m depth and width.
+    // Tile the existing sill surface edge to edge, never overlay the floor.
+    const floor=(x0,x1,z0,z1,tint)=>{
+      if(x1<=x0)return;
+      const h=base+.08;
+      kit.quad(p(x0,h,z0),p(x1,h,z0),p(x1,h,z1),p(x0,h,z1),tint);
+    };
+    if(hi>lo){
+      floor(a,c,back,d-1.35,'#626569');
+      floor(a,lo,d-1.35,d,'#626569');
+      floor(hi,c,d-1.35,d,'#626569');
+      floor(lo,hi,d-1.35,d,'#333338');
+    }else floor(a,c,back,d,'#626569');
+    kit.quad(p(a,head,back),p(c,head,back),p(c,head,d),p(a,head,d),'#626569');
     for(const h of [3.45,4.5,5.55,6.6])band((a+c)/2,base+h,d,c-a,.08,.12,metal);
   }
   if(arcade){
@@ -615,7 +650,6 @@ function curtain(b,kit){
     const lo=a>left&&a<right?base+3.45:base;
     band(a,(lo+head)/2,d,.085,head-lo,.12,metal);
   }
-  for(let j=0;j<4;j++)leaf('door/'+j,left+1.15*j,left+1.15*(j+1),base,base+3.45,doorDepth);
   // Pale panel joints stop at the column returns. The plaque is visible
   // on the pier to the right of the entry. No guessed lettering or logo.
   const grade=b.campusArt.grades.get(kit.parent)?.ground;
@@ -636,9 +670,19 @@ function curtain(b,kit){
   for(const a of [0,l])kit.quad(p(a,head,.08),p(a,head,1.31),
     p(a,lobby,1.31),p(a,lobby,.08),'#854d41');
   kit.quad(p(0,lobby,.08),p(l,lobby,.08),p(l,lobby,1.31),p(0,lobby,1.31),'#8b5144');
-  for(let j=-2;j<=2;j++)band(center+j*1.15,base+1.72,doorDepth+.05,.095,3.45,.16,metal);
-  for(const s of [-1,1])for(const t of [-1,1])
-    band(center+s*1.15+t*.19,base+1.23,doorDepth+.19,.055,.84,.09,light);
+  // Closed private entry. Keep the glass, stiles and pulls on each leaf.
+  for(let j=0;j<4;j++){
+    const a=left+j*1.15,c=a+1.15,pull=j%2?a+.19:c-.19;
+    leaf('door/'+j,a+.045,c-.045,base+.08,base+3.45,doorDepth);
+    for(const edge of [a+.024,c-.024])
+      band(edge,base+1.765,doorDepth,.048,3.37,.105,metal);
+    band((a+c)/2,base+.14,doorDepth,1.054,.12,.105,metal);
+    for(const sign of [-1,1]){
+      band(pull,base+1.23,doorDepth+sign*.145,.055,.84,.055,light);
+      for(const h of [.88,1.58])
+        band(pull,base+h,doorDepth+sign*.071,.043,.043,.142,metal);
+    }
+  }
   const y=base+5.38;
   for(let j=0;j<=4;j++){
     const a=center-3.9+j*1.95;
@@ -1829,6 +1873,7 @@ function pierpointRoute(data,frame,key){
     if(!data.cells.has(k))data.cells.set(k,{houses:[],roads:[],sites:[],trees:[],rails:[]});
     data.cells.get(k).sites.push({kind:'monument',...site});
   };
+  const pavingCells=new Map();
   function walk(path,branch){
     // Split each strip at the same bisector on both sides of a bend.
     const tangent=(i)=>{
@@ -1840,9 +1885,19 @@ function pierpointRoute(data,frame,key){
       const div=1+u*a+v*c;
       return [x,z,(v+c)/div,-(u+a)/div];
     });
+    // Carry chainage over bends and cell boundaries so the paving courses
+    // never restart at a streamed seam. Keep all original site anchors.
+    let along=0;
     for(let i=1;i<edges.length;i++){
       const start=edges[i-1],end=edges[i];
-      post({x:(start[0]+end[0])/2,z:(start[1]+end[1])/2,start,end,branch,draw:pierpointStrip});
+      const x=(start[0]+end[0])/2,z=(start[1]+end[1])/2,k=key(x,z);
+      const length=Math.hypot(end[0]-start[0],end[1]-start[1]);
+      if(!pavingCells.has(k))pavingCells.set(k,[]);
+      const strips=pavingCells.get(k);
+      const first=!strips.length;
+      strips.push({start,end,branch,along,length});
+      post({x,z,first,strips,draw:pierpointStrip});
+      along+=length;
     }
   }
   walk(path,null);
@@ -1880,24 +1935,80 @@ function pierpointRoute(data,frame,key){
   post({x,z,draw:pierpointRacks});
 }
 
-function pierpointStrip({start,end,branch},ground,{quad}){
-  const l=Math.hypot(end[0]-start[0],end[1]-start[1]),n=Math.ceil(l/1.4);
-  const lift=branch?(branch==='east' ? .105 : .092):.099;
-  const point=(j,d)=>{
-    const coord=i=>start[i]+(end[i]-start[i])*j/n;
-    const x=coord(0)+coord(2)*d,z=coord(1)+coord(3)*d;
-    return [x,ground(x,z)+lift,z];
-  };
-  // Almond precast core, dark steel inlays and textured lateral bands.
-  // Heights clear the ordinary .082 m road paint without adding a step.
-  const bands=branch?[[-1.15,1.15,'#bdbcb7']]:[[-3.048,-1.95,'#97999e'],[-1.95,-1.91,'#614f41'],
-    [-1.91,1.91,'#bdbcb7'],[1.91,1.95,'#614f41'],[1.95,3.048,'#97999e']];
-  for(const [a,b,tint] of bands){
-    for(let j=0;j<n;j++){
-      const q=[point(j,a),point(j+1,a),point(j+1,b),point(j,b)];
-      if(q.every(v=>Number.isFinite(v[1])))quad(...q,tint);
+// Surfacedesign photographs uber2107-057 and uber2106-139 (2020 park)
+// https://www.sdisf.com/pierpoint-lane
+// https://metropolismag.com/projects/wandering-through-uber-hqs-secret-garden/
+// Precast field and inset stone courses. Module sizes, offsets, colour
+// variation and aggregate are visual estimates. No photographic textures.
+let laneMaterial;
+function laneFinish(){
+  if(laneMaterial)return laneMaterial;
+  const pixels=new Uint8Array(512*512*4);
+  let seed=1515;
+  const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)>>>8)/16777216;
+  const tones=Uint8Array.from({length:128},()=>220+28*rand());
+  for(let y=0,i=0;y<512;y++)for(let x=0;x<512;x++){
+    // Wrap half units at the edge with the same face and chamfer.
+    const row=y>>5,u=(x+32*(row%2))&511;
+    const tone=tones[row*8+(u>>6)];
+    const face=!(u%64)||!(y%32)?129:y%32===1?251:u%64===63?tone-25:tone;
+    const grain=rand()<.11?rand()*65-43:rand()*10-5;
+    const value=Math.min(255,face+grain);
+    pixels[i++]=value;pixels[i++]=value;pixels[i++]=value;pixels[i++]=255;
+  }
+  const map=new T.DataTexture(pixels,512,512);
+  map.generateMipmaps=true;
+  map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.LinearFilter;
+  map.needsUpdate=true;
+  map.wrapS=map.wrapT=T.RepeatWrapping;
+  map.colorSpace=T.SRGBColorSpace;
+  map.anisotropy=4;
+  laneMaterial=new T.MeshLambertMaterial({map,vertexColors:true});
+  return laneMaterial;
+}
+
+function pierpointStrip({first,strips},ground,{parent}){
+  if(!first)return;
+  const positions=[],colors=[],uv=[],indices=[];
+  // Maintain the former grades, widths and bisectors. Only the surface
+  // courses change. Keep one indexed mesh per loaded street cell.
+  for(const {start,end,branch,along,length} of strips){
+    const n=Math.ceil(length/1.4);
+    const lift=branch?(branch==='east' ? .105 : .092):.099;
+    const bands=branch?[[-1.15,1.15,'#c7c5bc',3.68,1.84]]:
+      [[-3.048,-1.95,'#acafb3',2.88,1.95],[-1.95,-1.91,'#796b60',3.6,.64],
+       [-1.91,1.91,'#d1cfca',2.44,2.44],[1.91,1.95,'#796b60',3.6,.64],
+       [1.95,3.048,'#acafb3',2.88,1.95]];
+    for(const [a,b,tint,w,h] of bands){
+      const color=new T.Color(tint);
+      let last=-1;
+      for(let j=0;j<=n;j++){
+        const coord=i=>start[i]+(end[i]-start[i])*j/n;
+        const k=positions.length/3;
+        for(const d of [a,b]){
+          const x=coord(0)+coord(2)*d,z=coord(1)+coord(3)*d;
+          const y=ground(x,z)+lift;
+          if(!Number.isFinite(y))break;
+          positions.push(x,y,z);
+          colors.push(color.r,color.g,color.b);
+          uv.push((along+length*j/n)/w,(d-a)/h);
+        }
+        if(positions.length!==3*(k+2)){last=-1;continue}
+        if(last>=0)indices.push(last,k,k+1,last,k+1,last+1);
+        last=k;
+      }
     }
   }
+  if(!indices.length)return;
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  geo.setIndex(indices);geo.computeVertexNormals();
+  const mesh=new T.Mesh(geo,laneFinish());
+  mesh.name='Pierpoint Lane · precast walk and stone courses';
+  mesh.receiveShadow=true;
+  parent.add(mesh);
 }
 
 function rainGarden({x,z},ground,kit,store,offset){

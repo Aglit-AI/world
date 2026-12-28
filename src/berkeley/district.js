@@ -1,3 +1,6 @@
+import {coryWest} from './coryWest.js';
+import {moffittShell,moffittContact} from './moffittDoors.js';
+import {wallWithGlass} from './glassOpenings.js';
 import {creekHost,creekEdge} from './creeksideEast.js';
 import {preserved} from './handmade.js';
 import {universityPark} from './usc.js';
@@ -18,20 +21,21 @@ import {residences,dormWall} from './foothill.js';
 import {addNorthside,euclidCourt} from './northside.js';
 import {edgeHalls,greekTheatre} from './campusEdgeHalls.js';
 import {hasPlan,placeReviewed,floorOf,retire} from './reviewed/campus.js';
+import {stephensHall} from './stephensHall.js';
 import {stanleyHall} from './stanleyHall.js';
 import {campbellHall} from './campbellHall.js';
 import {physicsNorth,physicsConnector} from './physicsNorth.js';
 import {physicsSouth} from './physicsSouth.js';
 import {fittedHall} from './fittedHall.js';
 import {lowerSproulBuilding} from './sproulFootprints.js';
-import {eastAsianSurface} from './eastAsian.js';
+import {eastAsianSurface,starrShell,starrGrade} from './eastAsian.js';
 import {identifyLafayette,lafayetteWall} from './lafayette200.js';
 import {entranceSteps} from './entranceSteps.js';
 import {treeClearance} from './treeSpace.js';
-import {campusWildlife} from './campusWildlife.js';
+import {campusRange,campusWildlife} from './campusWildlife.js';
 import {streams,insideCreekSurvey} from './creeks.js';
 import {alumniHouse} from './alumniHouse.js';
-import {campusFront,campusStyle,campusCopper} from './campusFronts.js';
+import {campusFront,campusStyle,campusCopper,gladeDoor} from './campusFronts.js';
 import {enclaveEdge,enclaveWest} from './enclave.js';
 import {rhCorner,rhWall} from './rh590.js';
 import {mclaughlin} from './mclaughlin.js';
@@ -70,6 +74,7 @@ import { terrain } from './terrain.js';
 import { roofBuilder } from './roofs.js';
 import {busyFrames,compactGraphics} from '../quality/index.js';
 import * as T from 'three';
+import {registerPanes,openPanes} from './legacyPanes.js';
 import {addBench} from '../benches.js';
 import { VILLAGE, PAPER, LANTERN } from '../anime/look/palette.js';
 import {bindings,captureDraws,affected,swapped} from './previewParts.js';
@@ -135,7 +140,7 @@ for(let j=0;j<=320;j++)for(let i=0;i<=340;i++){
     const coarse=ends+surveyed(a+10,b)*Math.min(u,1-v)+surveyed(a,b+10)*Math.min(v,1-u);
     y=T.MathUtils.lerp(coarse,y,T.MathUtils.smoothstep(edge,18,36));
   }
-  corners[j*341+i]=y;
+  corners[j*341+i]=starrGrade(x,z,y);
 }
 function corner(x,z){
   return x< -510||x>340||z< -445||z>355?surveyed(x,z):corners[((z+445)*341+x+510)/2.5];
@@ -163,32 +168,7 @@ const city=new T.Group();world.add(city);
 const frames=[VILLAGE.roof[0],VILLAGE.roof2[0],VILLAGE.roof3[0],'#bf6456'];
 const wood='#704459',dark='#423351',gold=VILLAGE.brass[0];
 const lightWindows=new T.MeshBasicMaterial({color:LANTERN,fog:true});
-// One mipmapped pane replaces overlapping glass, frames and crossbars.
-function windowPaint(lit){
-  const canvas=document.createElement('canvas');canvas.width=canvas.height=128;
-  const ctx=canvas.getContext('2d');
-  ctx.fillStyle=lit?'#61435a':'#433a55';ctx.fillRect(0,0,128,128);
-  const glass=ctx.createLinearGradient(0,6,0,122);
-  glass.addColorStop(0,lit?'#f8ac62':'#364666');
-  glass.addColorStop(1,lit?'#ffe4ab':'#86abc0');
-  ctx.fillStyle=glass;
-  for(const x of [7,67]){
-    ctx.fillRect(x,7,54,36);ctx.fillRect(x,49,54,72);
-    ctx.fillStyle=lit?'rgba(74,45,32,.20)':'rgba(30,44,66,.38)';
-    for(let i=0;i<6;i++){
-      const h=12+((i*17+x)%31);
-      ctx.fillRect(x+i*9,121-h,9,h);
-    }
-    ctx.fillStyle='rgba(255,250,217,.27)';
-    ctx.fillRect(x,49,54,2);ctx.fillRect(x+49,49,2,72);
-    ctx.beginPath();ctx.moveTo(x+19,49);ctx.lineTo(x+39,49);
-    ctx.lineTo(x+13,121);ctx.lineTo(x,121);ctx.lineTo(x,101);ctx.fill();
-    ctx.fillStyle='rgba(255,248,221,.22)';ctx.fillRect(x,49,3,72);ctx.fillStyle=glass;
-  }
-  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
-  return lit?new T.MeshBasicMaterial({map}):new T.MeshToonMaterial({map});
-}
-const warm=windowPaint(true),cool=windowPaint(false);
+
 
 let seed=103;const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
 const colors=new Map();function color(c){
@@ -199,10 +179,15 @@ const colors=new Map();function color(c){
 const bins=new Map();
 function group(x,z){
   const id=Math.floor(x/115)+','+Math.floor(z/115);
-  if(!bins.has(id))bins.set(id,{v:[],c:[],roof:[],stone:[],walls:[],rocks:[],boxes:[],lights:[],panes:[],trim:[],warm:[],cool:[],frontage:{v:[],uv:[],c:[]},glass:{v:[],uv:[]},masonry:{v:[],uv:[]}});
+  if(!bins.has(id))bins.set(id,{v:[],c:[],roof:[],stone:[],walls:[],rocks:[],boxes:[],lights:[],panes:[],windowFrames:[],trim:[],frontage:{v:[],uv:[],c:[]},glass:{v:[],uv:[]},masonry:{v:[],uv:[]}});
   return bins.get(id);
 }
 let g=group(0,0);
+// Transparent faces only. The same wall openings are used before and
+// after a visit. No image, emissive backing or interior proxy.
+function glassSheet(a,b,h){
+  (g.clearGlass??=[]).push(...a,...b,b[0],b[1]+h,b[2],...a,b[0],b[1]+h,b[2],a[0],a[1]+h,a[2]);
+}
 function tri(a,b,c,t,isRoof=false){
   if(isRoof)g.roof.push(g.v.length/3);
   g.v.push(...a,...b,...c);const {r,g:y,b:z}=color(t);
@@ -241,7 +226,8 @@ function stoneFace(a,b,c,d,t,post){
 }
 function box(x,y,z,w,h,d,yaw,t,role){
   // Explicit facade panes share trim paint but never its distance cutoff.
-  const rows=t===LANTERN?g.lights:role==='pane'?g.panes:Math.min(w,h,d)<.2?g.trim:g.boxes;
+  const rows=t===LANTERN?g.lights:role==='pane'?g.panes:
+    role==='windowFrame'?g.windowFrames:Math.min(w,h,d)<.2?g.trim:g.boxes;
   rows.push([x,y,z,w,h,d,yaw,t]);
 }
 const roofs=await roofBuilder(fetchAsset,inside,offset);
@@ -252,6 +238,12 @@ const history=[];
 const list=data.buildings.sort((a,b)=>b.height-a.height);
 const [points,survey]=await Promise.all([fetchAsset('places.json'),fetchAsset('campus.json')]);
 residences(list,survey,ground,footprint,defaults,styles);
+// Press is a kiosk on Moffitt's fourth-floor terrace (moffittLevels.js),
+// not a second ground-level building. Keep its survey slot for style and
+// editor indices, but never extrude the patio through the path below.
+// https://news.berkeley.edu/2017/10/03/press-a-library-cafe-with-a-new-look/
+const terracePress=list.find(b=>b.name==='Press Coffee'&&b.x===-227&&b.z===-79.7);
+const surfaceHalls=terracePress?list.filter(b=>b!==terracePress):list;
 const court=euclidCourt(list,ground);
 const records=new Map(survey.buildings.map(row=>[row[0]+','+row[1],row]));
 // Older surveyed footprints have a separate point layer without POI tags.
@@ -294,7 +286,7 @@ for(const point of points){
   const style=listing?.amenity==='ice_cream'?'ice_cream':listing?.cuisine?.split(';')[0];
   const theme=recipe(kind,style,name);if(!theme)continue;
   let best,score=14;
-  for(const b of list){
+  for(const b of surfaceHalls){
     if(Math.abs(x-b.x)>b.radius+score||Math.abs(z-b.z)>b.radius+score)continue;
     const ring=b.rim[0];
     if(inside(x,z,ring)&&!b.rim.slice(1).some(r=>inside(x,z,r))){best=b;break}
@@ -320,14 +312,17 @@ function styleOf(h){
   if(h.name==='Durant Hall')return durantStyle(h,detail);
   if(h.name==='Philosophy Hall')return philosophyStyle(h,detail);
   if(h.name==='Anthony Hall')return anthonyStyle(h,detail);
-  if(h.name==='Haviland Hall')return havilandStyle(h,detail);
+  if(h.name==='Haviland Hall'||h.name==='McCone Hall'||h.name==='Hesse Hall')return havilandStyle(h,detail);
   if(h.name==='Minor Hall')return minorStyle(h,detail);
   return berkeleyStyle(h,detail);
 }
 for(const h of list){
+  if(h===terracePress){h.protected=true;h.detailTier=1;continue}
   // fitShops considers 36 m out and 30 m across. Frontage stops at 45 m.
   const close=lanesNear(h.x,h.z,h.radius+47);
-  if(h.tenants.length)h.outlets=fitShops(h,close);
+  // The FSM counter already has its own room. Keep its search point
+  // without drawing an additional procedural shop over the café entrance.
+  if(h.tenants.length&&h.name!=='Moffitt Undergraduate Library')h.outlets=fitShops(h,close);
   if(h===court?.building){
     // Keep the passage clear and seat 1842 Euclid on the southern street bay.
     const cafe=h.tenants.find(t=>t.listing?.node===court.streetBay);
@@ -343,14 +338,17 @@ for(const h of list){
   // landings) on one tier. An optional fit must not move just the shell.
   if(h.name==='Wheeler Hall'||h.name==='Moffitt Undergraduate Library'||h.name==='Bancroft Library'||
      h.name==='C V Starr East Asian Library'||h.name==='Doe Memorial Library'||h.name==='The Campanile (Sather Tower)'||h.name==='Valley Life Sciences Building'||
-     h.name==='Hearst Memorial Mining Building'){
+     h.name==='Hearst Memorial Mining Building'||h.name==='McLaughlin Hall'){
     h.detailTier=1;
     h.protected=true;
   }
+  if(h.name==='Cory Hall'&&h.x===22.7&&h.z===-331.6){h.detailTier=1;h.protected=true}
+  if(h.name==='Stephens Hall'&&h.x===22.2&&h.z===80.6){h.detailTier=1;h.protected=true}
   if(creekHost(h)){h.detailTier=1;h.protected=true}
   if(scenicHost(h)){h.detailTier=1;h.protected=true}
   h.front=frontage(h,close);
   h.styleInfo=styleOf(h);
+  if(h.styleInfo?.haviland==='mccone'||h.styleInfo?.haviland==='hesse'){h.detailTier=1;h.protected=true}
   if(h.name==='Alumni House')alumniHouse(h,ground,roofs);
 }
 // Normal play keeps the time limit on optional artwork.
@@ -380,18 +378,29 @@ function physicsPair(b,ctx){
   const roof=surveyRoof(b),points=b.points.slice();
   const count=b.segments.reduce((sum,n)=>sum+n,0);
   for(let i=0;i<count;i++)points[3*i+1]=roof.point(i)[1];
-  physicsNorth({...b,points},ctx);
-  physicsConnector({...b,points},ctx);
-  physicsSouth({...b,points},ctx);
+  // Both wings have panes straddling survey vertices. Collect the entire
+  // elevation before cutting either side of a seam, including the plinth.
+  const walls=[],openings=[];
+  const kit={...ctx,wall:(...args)=>walls.push(args),glaze(at,s,y,w,h,out){
+    const [x,,z]=at(s,y,0),[u,,v]=at(s,y,1);
+    openings.push({x,z,nx:u-x,nz:v-z,w,lo:y,hi:y+h});
+    glassSheet(at(s-w/2,y,out),at(s+w/2,y,out),h);
+  }};
+  physicsNorth({...b,points},kit);
+  physicsConnector({...b,points},kit);
+  physicsSouth({...b,points},kit);
+  for(const [a,c,low,tint] of walls)
+    wallWithGlass(a,c,low,openings,(p,q,r,s)=>ctx.quad(s,r,q,p,tint));
 }
 function drawHall(art,b,parent,signs){
   g=group(b.x,b.z);
   // These builders append to shared geometry. Keep their contacts and
   // standalone meshes private until every part of the hall has been drawn.
-  const marks=[g.v,g.c,g.roof,g.stone,g.boxes,g.panes,g.trim,g.lights,signs].map(a=>[a,a.length]);
+  const paneStart=g.panes.length;
+  const marks=[g.clearGlass??=[],g.v,g.c,g.roof,g.stone,g.boxes,g.panes,g.windowFrames,g.trim,g.lights,signs].map(a=>[a,a.length]);
   const staged=new T.Group(),contacts=[],store=offset&&{add:q=>contacts.push(q)};
   try{
-    art(b,{parent:staged,ground,offset,store,stoneFace,box,tri,quad,signs,material:m,faceColors,compactGraphics});
+    art(b,{parent:staged,ground,offset,store,stoneFace,box,tri,quad,glassSheet,signs,material:m,faceColors,compactGraphics});
   }catch(error){
     for(const [a,n] of marks)a.length=n;
     staged.traverse(o=>o.geometry?.dispose());
@@ -400,6 +409,7 @@ function drawHall(art,b,parent,signs){
     console.warn('[campus] Using original survey for',b.name,error);
     return false;
   }
+  registerPanes(b,g.panes,paneStart,ground);
   if(contacts.length){
     const target=parent.userData.climb??=createStore();
     for(const q of contacts)target.add(q);
@@ -428,6 +438,15 @@ for(const original of source){
   // Commit staged door positions with the replacement mesh, not before it.
   if(visualOnly)(parent.userData.interiorDoors??=new Map()).set(original,b.doors);
   const index=source===list?i++:list.indexOf(original);
+  // The Gardner patio owns its stepped slabs and open stairwell. A second
+  // survey extrusion would fill the return and support feet at roof height.
+  if(original===terracePress||original.steps?.stacksTerrace)continue;
+  // Stephens owns its whole shell, visit and swept contacts together.
+  // A facade-only refresh cannot mount another copy of its moving leaves.
+  if(original.name==='Stephens Hall'&&original.x===22.2&&original.z===80.6){
+    if(!visualOnly)drawHall(stephensHall,b,parent,signs);
+    continue;
+  }
   const pref=index<0?defaults:styles[index];
   seed=103+(index>=0?index+1:b.seed)*7919;
   const automaticDesign=index>=0&&pref.design==='auto'&&!pref.tiles&&pref.pitch===100;
@@ -471,6 +490,7 @@ for(const original of source){
     index<0&&field&&!b.campusArt?.edgeHall&&!b.rh&&!simplePart&&!hasPlan(b)?field.fit(b.model?.partial&&!b.model.observed?{...b,model:null,height:b.model.deck,eave:b.base+b.model.deck}:b,parent):null;
   let mode=gallery||simplePart?'flat':b.heritage?.roof?'heritage':b.east?b.east.flat?'flat':'timberHall':b.model||b.lift||b.shape==='flat'?'flat':b.shape==='gabled'?'simple':look.mode|| (temple?'temple':shrine&&b.style==='christian'?'spire':civic?'flat':pref.design==='auto'?automatic:pref.design);
   g=group(b.x,b.z);
+  const paneStart=g.panes.length,trimStart=g.trim.length,boxStart=g.boxes.length;
   const {points:q,faces:f,rim,base}=b;
   // Decide before reserving rise so walls, deck and climb surfaces agree.
   // Local roof evidence is advisory and does not become a mapped shape.
@@ -493,6 +513,7 @@ for(const original of source){
   const rise=eave-base, tall=rise>30, levels=windowRows(rise,
     form?.kind==='setback'?(b.levels||b.estimate||Math.round(b.height/3.45))-1:
     b.levels||(!b.tagged&&b.estimate)||rise/(home||b.residential?3.15:3.55));
+  b.drawnLevels=levels;
   const guild=rise>14 && b.pitched,style=Math.floor(rand()*4);
   // Live estimates contain default RGB and finish values even when the
   // input has no paint samples. Keep the existing shell and roof on those
@@ -505,7 +526,7 @@ for(const original of source){
   const finish=surveyed?.finish??wallFinish(b,academic,index>=0&&survey.attributes?.[b.name]),startShell=g.v.length/3;
   const drawSurface=b.model?.originalShape&&b.model.triangles.length>=9*128?
     shapes.surfaceWriter(g,color):tri;
-  let measured=gallery?gallery.measured:b.model?measuredShell(b,{coat,tile,frame,tri:drawSurface,box,quad,batches}):mode==='scan'?surveyRoof(original):null;
+  let measured=gallery?gallery.measured:b.model?measuredShell(b,{coat,tile,frame,tri:drawSurface,box,quad,glassSheet,batches}):mode==='scan'?surveyRoof(original):null;
   if(b.model?.originalShape&&b.model.partial)measured=shapes.joinRoof(b,measured,tile,coat,drawSurface,inside);
   if(b.model?.originalShape){
     const mapped=shapes.exterior(b,measured,coat,frame,quad,box,tri,batches);
@@ -549,6 +570,9 @@ for(const original of source){
       tri(a,d,e,paint,true);
     }
   }
+  const cory=original.name==='Cory Hall'&&original.x===22.7&&original.z===-331.6&&offset&&!visualOnly
+    ?coryWest(b,parent,ground,offset,parent.userData.climb??=createStore()):null;
+  const glade=original.entry?.gladePair;
   if(offset&&!visualOnly){
     const store=parent.userData.climb??=createStore();
     // Only the ground-floor footprint opens into the court. Keep the scanned roof.
@@ -558,6 +582,7 @@ for(const original of source){
       top-.31,offset.y+fitted.top,'roof',fitted.solid?null:{sampleTop:(x,z)=>offset.y+fitted.height(x-offset.x,z-offset.z)}));
     const landing=reviewed?floorOf(reviewed,b,measured?.height||(()=>cap)):null;
     const sample=fitted?.clipped?{sampleTop:(x,z)=>offset.y+fitted.height(x-offset.x,z-offset.z)}:landing?{sampleTop:(x,z)=>offset.y+landing(x-offset.x,z-offset.z)}:stairs||measured?{sampleTop:(x,z)=>offset.y+(stairs||measured.height)(x-offset.x,z-offset.z)}:null;
+    cory?.cover(top,sample);
     if(original===court?.building)court.bridge(store,offset,top,sample);
     // Use the model's exterior when it extends beyond its map outline.
     function wall(x,z,u,v){
@@ -569,6 +594,10 @@ for(const original of source){
     }else for(const ring of rim)for(let n=0;n<ring.length;n++){
       const [x,z]=ring[n],[u,v]=ring[(n+1)%ring.length];
       // Only the owning floor can substitute the two jamb runs for this edge.
+      if(ring===rim[0]&&academic?.spec?.[0]==='moffitt'&&
+         moffittContact(n,x,z,u,v,ground,wall,store,offset,climbBox,top))continue;
+      if(cory&&ring===rim[0]&&cory.split(n,x,z,u,v,wall))continue;
+      if(glade&&ring===rim[0]&&glade.split(x,z,u,v,wall))continue;
       if(ring===rim[0]&&b.campusArt?.splitContact?.(n,wall))continue;
       wall(x,z,u,v);
     }
@@ -583,6 +612,8 @@ for(const original of source){
     };
     const footprint=(x,z)=>{
       x-=offset.x;z-=offset.z;
+      if(cory&&cory.throat(x,z))return false;
+      if(glade&&glade.passage(x,z))return false;
       if(measured?.footprint)return measured.footprint(x,z);
       if(!inside(x,z,rim[0]))return false;
       for(let i=1;i<rim.length;i++)if(inside(x,z,rim[i]))return false;
@@ -615,7 +646,16 @@ for(const original of source){
       }
       return edge;
     }
-    store.add(climbBox(offset.x+x0+w/2,offset.z+z0+d/2,w/2,d/2,0,b.campusArt?.interior?top-.22:b.lift?offset.y+base:-Infinity,top,'roof',{...sample,footprint,boundary}));
+    if(glade){
+      // Keep the actual scanned roof over the recess. The volume below
+      // this lintel is owned by the permanent Glade entrance instead.
+      const o=glade.opening;
+      store.add(climbBox(offset.x+o.x,offset.z+o.z,2,2,0,offset.y+o.hi,top,'roof',{
+        ...sample,boundary,footprint:(x,z)=>glade.passage(x-offset.x,z-offset.z)&&
+          inside(x-offset.x,z-offset.z,rim[0])
+      }));
+    }
+    store.add(climbBox(offset.x+x0+w/2,offset.z+z0+d/2,w/2,d/2,0,(b.campusArt?.interior||academic?.spec?.[0]==='moffitt')?top-.22:b.lift?offset.y+base:-Infinity,top,'roof',{...sample,footprint,boundary}));
   }
   if(gallery||reviewed){
     // Reviewed shells retain the survey collision ring. Use the studied
@@ -633,12 +673,27 @@ for(const original of source){
   // the walls, after those are built. Campbell retains its elevated bridge.
   if(automaticDesign&&!visualOnly&&measured&&b.name==='Physics North & Physics South'&&
      drawHall(physicsPair,b,parent,signs))continue;
+  const openings=[],walls=[];
+  if(glade)openings.push(glade.opening);
+  function glazedBay(x,y,z,nx,nz,w,h,front){
+    if(!(w>0&&h>0))return;
+    const lo=y-h/2;
+    openings.push({x,z,nx,nz,w,lo,hi:y+h/2});
+    const point=s=>[x+nx*front+nz*s*w/2,lo,z+nz*front-nx*s*w/2];
+    glassSheet(point(-1),point(1),h);
+  }
+  function glass(a,b,h,front){
+    const dx=b[0]-a[0],dz=b[2]-a[2],w=Math.hypot(dx,dz);
+    if(w<.01)return;
+    const nx=-dz/w,nz=dx/w;
+    glazedBay((a[0]+b[0])/2-nx*front,a[1]+h/2,(a[2]+b[2])/2-nz*front,nx,nz,w,h,front);
+  }
   for(const outlet of outlets){
     // Rebuild the shop mesh with its shell. Props and signs from the first
     // pass stay mounted outside the replaceable geometry.
     if(b.enclave&&outlet.front.i===b.enclave.i)continue;
     if(b.rh||b.lafayette)continue;
-    storefront(outlet,{ground,box,put:visualOnly?()=>{}:roofs.put,quad,sheet:g.frontage});
+    storefront(outlet,{ground,box,glassSheet:glass,doorType:b.doorType,put:visualOnly?()=>{}:roofs.put,quad});
     signs.push(outlet);
   }
   if(!b.townsend&&!b.rh&&!b.lafayette&&!outlets.length&&b.front&&b.name&&
@@ -666,6 +721,18 @@ for(const original of source){
     ring.forEach(([x,z],i)=>{
       const [u,v]=ring[(i+1)%ring.length],l=lengths[i],yaw=-Math.atan2(v-z,u-x);
       if(!l){vertexIndex+=count[i];return}
+      // McCone supplies the whole elevation, including the south threshold.
+      // Consume even the split segments covered by the preceding bay run.
+      if(academic?.haviland==='mccone'&&ring===rim[0]&&
+         havilandArt(b,{i,ring,sign,ground,box,tri,quad,signs,parent,offset,
+           store:offset&&!visualOnly&&(parent.userData.climb??=createStore())})){
+        vertexIndex+=count[i];
+        return;
+      }
+      if(cory&&ring===rim[0]&&(i===2||i===3)){
+        for(let j=0;j<count[i];j++,vertexIndex++)cory.crown(point(vertexIndex),point(vertexIndex+1),quad);
+        return;
+      }
       const startFace=g.v.length/3;
       if(b.university&&ring===rim[0]&&i>=3&&i<=5){
         // These edges already supply the side returns and the closed threshold
@@ -701,18 +768,27 @@ for(const original of source){
             const along=(m,n)=>((m-x)*(u-x)+(n-z)*(v-z))/(l*3*8);
             const s=along(a,c),t=along(d,f),ya=(e.y0-base)/28,yb=(e.y1-base)/28;
             sheet.v.push(...topA,...topB,...botB,...topA,...botB,...botA);
+            (g.clearGlass??=[]).push(...topA,...topB,...botB,...topA,...botB,...botA);
             sheet.uv.push(s,ya,t,yb,t,-9/28,s,ya,t,-9/28,s,-9/28);
-          }else quad(topA,topB,botB,botA,wallColour);
+          }else walls.push([topA,topB,base-9,wallColour]);
         }
         if(painted)return;
-        g.walls.push(startFace,g.v.length/3,finish);
       }else for(let j=0;j<count[i];j++,vertexIndex++){
         const a=point(vertexIndex),c=point(vertexIndex+1===end?start:vertexIndex+1);
         const bottom=portal?court.lintel:b.lift?base:base-9;
-        (stone?stoneFace:quad)(a,c,[c[0],bottom,c[2]],[a[0],bottom,a[2]],wallColour,post);
+        if(academic?.spec?.[0]==='moffitt'&&ring===rim[0]&&moffittShell(i,a,c,bottom,wallColour,quad,ground)){
+          wall=Math.min(wall,a[1],c[1]);
+          continue;
+        }
+        if(academic?.spec?.[0]==='eastAsian'&&ring===rim[0]&&starrShell(i,ring,a,c,bottom,wallColour,quad)){
+          wall=Math.min(wall,a[1],c[1]);
+          continue;
+        }
+        if(portal||post)(stone?stoneFace:quad)(a,c,[c[0],bottom,c[2]],[a[0],bottom,a[2]],wallColour,post);
+        else walls.push([a,c,bottom,wallColour]);
         wall=Math.min(wall,a[1],c[1]);
       }
-      if(!stone&&!spans?.length)g.walls.push(startFace,g.v.length/3,finish);
+      if(!stone&&g.v.length/3>startFace)g.walls.push(startFace,g.v.length/3,finish);
       if(portal)court.jamb(ring,i,quad,wallColour,base-9);
       if(original===court?.building&&(portal||ring!==rim[0]))return;
       if(b.rh&&ring===rim[0]&&rhWall(b,{i,x,z,u,v,l,sign,base,wall,box,ground}))return;
@@ -725,7 +801,7 @@ for(const original of source){
         return;
       }
       if(automaticDesign&&b.name==='McLaughlin Hall'&&
-         mclaughlin(b,{ring,i,sign,ground,box,tri,signs}))return;
+         mclaughlin(b,{ring,i,sign,ground,box,tri,signs,glazedBay,light:LANTERN}))return;
       const height=Math.min(eave,wall)-base;
       // Only retain low windows actually emitted by this facade. The
       // room is fitted later and may occupy only part of this street wall.
@@ -742,11 +818,13 @@ for(const original of source){
         const grade=d=>ground(x+(u-x)*d/l,z+(v-z)*d/l);
         const primary=ring===rim[0]&&i===b.entryEdge;
         // A partial prediction owns only the sides it actually drew.
-        const reportDoor=ring===rim[0]?(d,w,h,y)=>{
+        const reportDoor=ring===rim[0]?(d,w,h,y,glazedEntry)=>{
           if(w<.75||h<1.8)return;
-          b.doors.push({x:x+(u-x)*d/l,z:z+(v-z)*d/l,normal:Math.atan2(sign*(v-z),sign*(x-u)),length:w,y,primary});
+          b.doors.push({x:x+(u-x)*d/l,z:z+(v-z)*d/l,normal:Math.atan2(sign*(v-z),sign*(x-u)),length:w,y,primary,glazedEntry});
         }:null;
-        if(generated.decorate(ring[i],at,grade,wall,l,primary,reportDoor,pane)){
+        const inset=(d,y,w,h,depth)=>glazedBay(x+(u-x)*d/l,y,z+(v-z)*d/l,
+          sign*(v-z)/l,sign*(x-u)/l,w,h,depth);
+        if(generated.decorate(ring[i],at,grade,wall,l,primary,reportDoor,pane,inset)){
           parent.userData.modelApplied?.add(original);
           // Only mark a streamed building after a learned opening survived
           // clipping. Its owning group drops the mark when the tile retires.
@@ -775,14 +853,14 @@ for(const original of source){
       b.edgeIndex=i;b.outerEdge=ring===rim[0];
       if(b.lafayette&&ring===rim[0]&&lafayetteWall(b,{x,z,u,v,l,sign,wall,base,box,quad,tri,ground,yaw,levels,coat}))return;
       if(b.east&&!outlets.some(o=>o.front.i===i)){
-        hallWall(b,{x,z,u,v,l,sign,wall,base,box,ground,light:LANTERN,entry:i===b.entryEdge});
+        hallWall(b,{x,z,u,v,l,sign,wall,base,box,ground,light:LANTERN,entry:i===b.entryEdge&&b.front?.entrance!=null});
         return;
       }
       if(b.heritage?.wall&&!outlets.some(o=>o.front.i===i)&&
-         heritageWall(b,{x,z,u,v,l,sign,wall,base,levels,box,quad,tri,entry:i===b.entryEdge,courtyard:ring!==rim[0],coat}))return;
+         heritageWall(b,{x,z,u,v,l,sign,wall,base,levels,box,quad,tri,entry:i===b.entryEdge&&b.front?.entrance!=null,courtyard:ring!==rim[0],coat}))return;
       if(index<0&&(!b.lift||b.stepped)&&height<=32&&(!academic||academic.type==='apartments')&&
          !temple&&!shrine&&!civic&&!['court','hall','timber','limestone'].includes(b.design)&&!outlets.some(o=>o.front.i===i)&&
-         streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,returnPane:pane,light:LANTERN,sheet:g.frontage,coat,signs})){
+         streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,glazedBay,glassSheet,returnPane:pane,light:LANTERN,sheet:g.frontage,coat,signs})){
         return;
       }
       if(academic){
@@ -795,17 +873,23 @@ for(const original of source){
         if(academic.minor&&minorPilot(b,{i,ring,sign,ground,box,tri,quad,signs,store:offset&&!visualOnly&&(parent.userData.climb??=createStore()),offset,parent,registerCampusArt}))return;
         if(academic.north&&northGateHall(b,{i,ring,sign,ground,box,tri,quad,signs,store:offset&&!visualOnly&&(parent.userData.climb??=createStore()),offset}))return;
         if(academic.west&&westCampus(b,{i,ring,sign,ground,box,tri,quad,signs,store:offset&&!visualOnly&&(parent.userData.climb??=createStore()),offset}))return;
-        if(academic.spec&&campusFront(b,{i,ring,sign,ground,box,tri,quad,signs}))return;
+        if(academic.spec&&campusFront(b,{i,ring,sign,ground,box,tri,quad,signs,glassSheet:glass,parent,lightWindows,
+          contact:offset&&!visualOnly&&(academic.spec[0]==='eastAsian'||academic.spec[0]==='moffitt')?
+            (x,z,w,d,yaw,lo,hi,sweepRadius)=>parent.userData.climb.add(climbBox(offset.x+x,offset.z+z,w/2,d/2,yaw,
+              offset.y+lo,offset.y+hi,'smooth',{noGrip:true,sweepRadius})):null}))return;
         const groundAt=d=>ground(x+(u-x)*d/l,z+(v-z)*d/l);
         const shops=ring===rim[0]?outlets.filter(o=>o.front.i===i).map(({front:p})=>({
           d:Math.hypot(p.a-x,p.c-z),w:Math.min(3.7,p.l/2),y:ground(p.a,p.c)
         })):[];
         const scenic=scenicEdge(b,ring,i);
-        const door=scenic||ring===rim[0]&&l>=4.5&&(b.front?.i===i||l>=Math.max(...lengths)*.82)
+        const door=scenic||ring===rim[0]&&l>=4.5&&b.front?.i===i&&
+          (academic.spec||academic.berkeley||b.front.entrance!=null)
           &&!shops.some(s=>Math.abs(s.d-l/2)<s.w+3);
         const plate=(y,width)=>{
           const nx=sign*(v-z)/l,nz=sign*(x-u)/l;
           const entry={x:(x+u)/2,z:(z+v)/2,primary:!academic.spec&&b.front?.i===i,normal:Math.atan2(nx,nz),length:l};
+          // The generic academic facade draws a glass inset on each leaf.
+          if(!scenic&&!academic.spec)entry.glazedEntry=true;
           if(scenic&&nx<-.95)Object.assign(entry,{id:'hewlett-scenic-r2',y,estimated:true,primary:true});
           b.doors.push(entry);
           if(!b.name||academic.spec||b.front?.i!==i)return;
@@ -820,7 +904,10 @@ for(const original of source){
             quad(p(a,0),p(a,.32),p(b,.32),p(b,0),n===4||n===5?'#fff0cb':color);
           }
         };
-        facade(academic,{at,arch,pane,l,wall,wallTop:measured?.wallTop??wall,base,door,primary:b.front?.i===i,shops,groundAt,plate});
+        const glaze=(d,y,w,h,entry)=>{
+          glazedBay(x+(u-x)*d/l,y,z+(v-z)*d/l,sign*(v-z)/l,sign*(x-u)/l,w,h,entry?.605:.17);
+        };
+        facade(academic,{at,arch,pane,glaze,l,wall,wallTop:measured?.wallTop??wall,base,door,primary:b.front?.i===i,shops,groundAt,plate});
         return;
       }
       // Eaves, recessed shadow line and painted molding follow the measured ring.
@@ -876,43 +963,32 @@ for(const original of source){
       }
       const fronts=ring===rim[0]?outlets.filter(o=>o.front.i===i):[];
       const storeSide=fronts.length>0;
-      // A default porch must lead to the same threshold used by the
-      // room fitter. Keep shop, heritage and authored entrances separate.
-      const plain=index<0&&!simplePart&&!b.lift&&!b.campusArt&&!b.model&&!b.authored&&
-        !b.profile&&!b.protected&&!b.tiered&&!b.heritage&&!b.styleInfo?.spec&&
-        !shrine&&!outlets.length&&!b.doors.length&&i===b.entryEdge&&l>=3.2&&height>=3&&
-        !/^(roof|carport|shed|ruins|construction|greenhouse|silo|bridge|storage_tank|grandstand|transformer_tower)$/.test(b.metadata?.use);
-      const porch=home&&ring===rim[0]&&b.front?.i===i&&height>2.8||
-        plain&&!(height>32&&(b.design==='glass'||b.design==='masonry'))&&(height<=5.2||l<=13||l<b.longest*.78);
-      if(porch){
-        const d=l/2,y=ground((x+u)/2,(z+v)/2);
-        if(plain)b.doors.push({x:(x+u)/2,z:(z+v)/2,normal:Math.atan2(sign*(v-z),sign*(x-u)),length:l,primary:true});
-        at(d,y+1.06,1.22,2.12,frame,.55);
-        at(d,y+1.58,.66,.62,dark,.58);
-        at(d,y+2.29,2.2,.17,tile,1.85);
-        at(d,y+.08,2.3,.16,trim,2.2);
-      }
+      const mapped=ring===rim[0]&&b.front?.i===i&&b.front.entrance!=null;
       // Keep the tower sheet above the first storey. Its base uses
       // the same street-facing doorway and pane record as low rises.
       const towerBase=index<0&&height>32&&!b.lift&&!b.part&&!b.model&&!b.authored&&!b.profile&&
         !b.campusArt&&!b.tiered&&!outlets.length&&(b.design==='glass'||b.design==='masonry');
       const lobbyDrawn=towerBase&&i===b.entryEdge&&streetfront(b,{x,z,u,v,l,sign,
-        wall:base+3.95,base,levels:1,box,ground,yaw,light:LANTERN,sheet:g.frontage,coat,signs});
-      const entry=!towerBase&&!b.lift&&!home&&!storeSide&&height>5.2 && l>13 && l>=Math.max(...lengths)*.78 && ring===rim[0];
+        wall:base+3.95,base,levels:1,box,ground,yaw,glazedBay,glassSheet,light:LANTERN,sheet:g.frontage,coat,signs});
+      const entry=mapped&&!lobbyDrawn&&!b.lift&&!storeSide&&height>3&&l>=3.2;
       if(entry){
-        (b.doors??=[]).push({x:(x+u)/2,z:(z+v)/2,normal:Math.atan2(sign*(v-z),sign*(x-u)),length:l});
-        const d=l*.5, y=ground((x+u)/2,(z+v)/2);
-        at(d,y+1.84,4.35,3.8,frame,.94);
-        at(d,y+1.68,3.3,3.46,dark,1.05);
-        at(d,y+1.7,.13,3.35,gold,1.17);
-        at(d,y+3.98,5.8,.46,tile,3.2);
-        if(mode!=='scan')roofs.put('roof_porch',(x+u)/2,y+4.06,(z+v)/2,yaw,1.78,.92,1.35,tile);
-        at(d,y+3.72,5.9,.14,gold,3.26);
-        for(const a of [-1,1]){
-          at(d+a*2.4,y+1.84,.43,3.72,trim,2.25);
-          at(d+a*1.92,y+2.58,.38,.68,LANTERN,1.3);
+        const nx=sign*(v-z)/l,nz=sign*(x-u)/l;
+        const glazedEntry=!b.model&&!b.authored&&!b.protected&&!b.campusArt&&!b.part&&
+          (/^(glass|glazed|sliding)$/i.test(b.doorType)||(!b.doorType||b.doorType==='unknown')&&
+           (b.design==='glass'||b.kind==='office'||b.kind==='retail'));
+        const d=b.front.entrance,px=x+(u-x)*d/l,pz=z+(v-z)*d/l,y=ground(px,pz);
+        b.doors.push({x:px,z:pz,normal:Math.atan2(nx,nz),length:l,glazedEntry,primary:true});
+        if(glazedEntry)for(const t of [-.63,.63])
+          glazedBay(px+nz*t,y+1.76,pz-nx*t,nx,nz,1.06,1.65,.59);
+        if(glazedEntry){
+          for(const s of [-1,1])at(d+s*1.67,y+1.84,1.01,3.8,frame,.94);
+          at(d,y+.44,2.32,.99,dark,1.05);
+          at(d,y+3.16,2.32,1.15,dark,1.05);
+        }else{
+          at(d,y+1.84,4.35,3.8,frame,.94);
+          at(d,y+1.68,3.3,3.46,dark,1.05);
         }
-        for(let n=0;n<3;n++)at(d,y+.09*n,6.3-n*.4,.14,'#c1abc1',4.9-n*.79);
+        at(d,y+1.7,.13,3.35,gold,1.17);
       }
       if((b.design==='glass'||b.design==='masonry')&&height>9){
         const sheet=g[b.design],nx=sign*(v-z)/l,nz=sign*(x-u)/l;
@@ -920,11 +996,20 @@ for(const original of source){
         const bottom=base+3.95,top=wall-.82;
         const a=pt(.01,bottom),b0=pt(.99,bottom),c=pt(.99,top),d=pt(.01,top);
         const w=cols/8,h=Math.max(1,levels-1)/8;
-        sheet.v.push(...a,...b0,...c,...a,...c,...d);
-        sheet.uv.push(0,0,w,0,w,h,0,0,w,h,0,h);
+        // One cut for the full bank of windows. The frame texture masks
+        // only the mullions and spandrels, regardless of storey count.
+        if(top>bottom){
+          sheet.v.push(...a,...b0,...c,...a,...c,...d);
+          sheet.uv.push(0,0,w,0,w,h,0,0,w,h,0,h);
+          glazedBay((x+u)/2,(top+bottom)/2,(z+v)/2,nx,nz,l*.98,top-bottom,.075);
+        }
         at(l/2,bottom,l+.38,.39,trim,.87);
         if(l>6)for(let j=0;j<=cols;j+=3)at(l*j/cols,(bottom+top)/2,.27,top-bottom,frame,.46);
-        if(!lobbyDrawn&&!storeSide&&!entry)at(l/2,base+2,l*.87,2.8,'#44607b',.48);
+        if(!lobbyDrawn&&!storeSide&&!entry){
+          glazedBay((x+u)/2,base+2,(z+v)/2,nx,nz,l*.87,2.8,.17);
+          for(let j=1;j<cols;j++)at(l*(.065+.87*j/cols),base+2,.085,2.8,frame,.38);
+          pane(l/2,base+2,l*.87,2.8);
+        }
         return;
       }
       if(['court','hall','timber'].includes(b.design)&&l>4){
@@ -952,7 +1037,9 @@ for(const original of source){
           for(let k=0;k<7;k++)at(l*.42-1.5+k*.5,h+.44,.065,.9,dark,1.84);
         }
       }
-      if(!home&&!tall && l>5)for(let k=1;k<cols;k+=guild?1:2)at(step*k,base+height/2,.18,height,frame,.43);
+      if(!home&&!tall && l>5)for(let k=1;k<cols;k+=guild?1:2){
+        at(step*k,base+height/2,.18,height,frame,.43);
+      }
       const halfPane=Math.min(1.09,rise/levels*.32);
       for(let j=0;j<levels;j++){
         const y=base+(j+.53)*rise/levels;
@@ -965,13 +1052,13 @@ for(const original of source){
         for(let k=0;k<cols;k++){
           const pos=step*(k+.5),w=Math.min(step*(tall?.76:.53),2.6);
           if(!j&&fronts.some(({front:f})=>Math.abs(pos-Math.hypot(f.a-x,f.c-z))<Math.min(3.7,f.l*.5)+w*.5))continue;
-          if((entry||porch) && !j && Math.abs(pos-l/2)<(porch?1.55+w/2:3))continue;
-          const lit=rand()<.18;
-          if(!lit)rand(); // Keep the original seeded sequence across block reloads.
-          // Match the painted 128px frame, including the 7px border
-          // and the meeting rail at row 46. Keep its light state.
-          if(!j)pane(pos,y,(w+.24)*114/128,halfPane*228/128,true,y+halfPane*36/128,lit);
-          (lit?g.warm:g.cool).push([x+(u-x)*pos/l,y,z+(v-z)*pos/l,w+.24,halfPane*2,.34,yaw]);
+          if(entry&&!j&&Math.abs(pos-b.front.entrance)<2.2+w/2)continue;
+          if(rand()>=.18)rand(); // Preserve the existing layout seed.
+          const span=(w+.24)*114/128,h=halfPane*228/128;
+          if(!j)pane(pos,y,span,h,true,y+halfPane*36/128);
+          glazedBay(x+(u-x)*pos/l,y,z+(v-z)*pos/l,sign*(v-z)/l,sign*(x-u)/l,span,h,.177);
+          at(pos,y,.065,h,dark,.38);
+          at(pos,y+halfPane*36/128,span,.065,dark,.38);
           if(!tall){
             at(pos,y-halfPane+.01,w+.48,.21,trim,.67);
             at(pos,y+halfPane+.03,w+.53,.24,tile,.81);
@@ -983,6 +1070,15 @@ for(const original of source){
         }
       }
     });
+  }
+  registerPanes(b,g.panes,paneStart,ground);
+  openPanes(g,paneStart,trimStart,boxStart,walls,glazedBay);
+  for(const [a,c,bottom,tint] of walls){
+    const start=g.v.length/3;
+    const emit=(p,q,r,s)=>(stone?stoneFace:quad)(p,q,r,s,tint);
+    if(openings.length)wallWithGlass(a,c,bottom,openings,emit);
+    else emit(a,c,[c[0],bottom,c[2]],[a[0],bottom,a[2]]);
+    if(!stone)g.walls.push(start,g.v.length/3,finish);
   }
   if(drawnPanes){
     for(const door of b.doors){
@@ -1060,12 +1156,23 @@ for(const {a,c,nx,nz,l,yaw} of fronts){
 }
 const edgeShells=edgeHalls(survey,list,ground,footprint);
 // Keep the original style and rebuild indices aligned with the survey.
-const campusFootprints=list.concat(edgeShells);
+const campusFootprints=surfaceHalls.concat(edgeShells);
 const clearOfSurvey=treeClearance(campusFootprints,inside);
 const treeFits=(x,z,r=0)=>!lowerSproulBuilding(x,z,r)&&clearOfSurvey(x,z,r);
-forecourts(list.filter(b=>b.name&&b.front&&!b.styleInfo?.spec).map(b=>b.front),list,null,treeFits);
+forecourts(surfaceHalls.filter(b=>b.name&&b.front&&!b.styleInfo?.spec).map(b=>b.front),surfaceHalls,null,treeFits);
 const entranceSigns=[];
-const entranceGround=entranceSteps(list,ground,city,offset,(x,z)=>{g=group(x,z)},box,quad,LANTERN,entranceSigns,compactGraphics);
+lighting.survey(campusFootprints);
+// These calls build only the outdoor approaches. Their LANTERN argument
+// marks the actual pedestal lenses, separate from facade window proxies.
+function approachBox(x,y,z,w,h,d,yaw,t,role){
+  if(t===LANTERN)lighting.lantern(x,z);
+  box(x,y,z,w,h,d,yaw,t,role);
+}
+const entranceGround=entranceSteps(list,ground,city,offset,(x,z)=>{g=group(x,z)},approachBox,quad,LANTERN,entranceSigns,compactGraphics);
+const doeHost=list.find(b=>b.entry?.id==='cal-doe-main');
+if(doeHost)gladeDoor(city,doeHost.entry,doeHost.landing,offset);
+const engineeringHost=list.find(b=>b.entry?.id==='cal-mclaughlin-main');
+if(engineeringHost)gladeDoor(city,engineeringHost.entry,engineeringHost.landing,offset);
 shopSigns(city,entranceSigns,ground);
 for(const [width,path] of data.paths)if(!width){
   for(let i=1;i<path.length;i++){
@@ -1153,9 +1260,12 @@ const slacklines=esplanade(city,garden,surface,offset);
 const halfColors=compactGraphics&&gl.capabilities.isWebGL2;
 const m=pavementMaterial(T,halfColors);
 const towerGround=campanileSteps(city,ground,offset,garden,m);
-const walkingGround=(x,z,treads=false)=>roads?.campusWalk?.(x,z)??eastAsianSurface(x,z,entranceGround(x,z,towerGround(x,z,treads),treads),treads);
+const gladeSill=doeHost?.entry.gladePair;
+const walkingGround=(x,z,treads=false)=>gladeSill&&gladeSill.passage(x,z)?doeHost.landing:
+  engineeringHost?.entry.gladePair?.passage(x,z)?engineeringHost.landing:
+  eastAsianSurface(x,z,roads?.campusWalk?.(x,z)??entranceGround(x,z,towerGround(x,z,treads),treads),treads);
 const palms=palmBuilder();
-const drawGround=await landscape(city,garden,surface,roofs,rand,offset,()=>({roads,outer}));
+const drawGround=await landscape(city,garden,surface,roofs,rand,offset,()=>({roads,outer}),lighting);
 // The textured walls, roofs and large architectural shapes stay in the skyline.
 // Cull fine trim as a block once even its nearest edge is distant.
 const fineTrim=new Set();
@@ -1232,8 +1342,12 @@ function showGround(camera,walking,altitude=0,playerX,playerZ){
   palms.follow(camera.position);
   garden.followPlanes?.(camera.position);
 }
-const wildlife=campusWildlife(city,garden.trees.concat(garden.pollards),data.paths,surface);
+
 const paint=trimPaint(lighting);
+// Restrict the additional receiver to outdoor campus furniture and stairs.
+// Building and interior batches retain their independent materials.
+const approachPaint=offset?lighting.receive(trimPaint(lighting)):paint;
+const facadeGlass=new T.MeshBasicMaterial({color:0xa6d4e3,transparent:true,opacity:.115,depthWrite:false,side:T.DoubleSide,forceSinglePass:true});
 const panels={glass:towerPaint(false),masonry:towerPaint(true)};
 const cube=new T.BoxGeometry(),dummy=new T.Object3D();
 // These static batches contain independent triangles. Write the shared face
@@ -1261,12 +1375,20 @@ function faceColors(values){
   return color;
 }
 function bake(parent){
-// Flat window sheets sit on solid, shadow-casting walls.
+// Glass shares the opening of its wall and does not cast a solid shadow.
 function add(mesh,cast=true){
   mesh.userData.districtShell=true;
   mesh.castShadow=cast;mesh.receiveShadow=true;parent.add(mesh);
 }
 for(const batch of bins.values()){
+  if(batch.clearGlass?.length){
+    const geo=new T.BufferGeometry();
+    geo.setAttribute('position',new T.Float32BufferAttribute(batch.clearGlass,3));
+    const mesh=new T.Mesh(geo,facadeGlass);
+    mesh.name='Facade glazing';
+    mesh.userData.glass=true;
+    add(mesh,false);
+  }
   if(batch.wtw)for(const chunk of batch.wtw){
     const geo=new T.BufferGeometry();
     geo.setAttribute('position',new T.Float32BufferAttribute(chunk.v,3));
@@ -1305,13 +1427,15 @@ for(const batch of bins.values()){
     geo.setAttribute('position',new T.Float32BufferAttribute(batch.v,3));
     geo.setAttribute('color',faceColors(batch.c));finishFaces(geo);add(new T.Mesh(geo,m));
   }
-  for(const [rows,material] of [[batch.boxes,paint],[batch.trim,paint],[batch.lights,lightWindows],[batch.warm,warm],[batch.cool,cool]]){
-    // Pack panes first. Shrinking the draw count skips only the trim suffix,
+  for(const [rows,material] of [[batch.boxes,paint],[batch.trim,paint],[batch.lights,lightWindows]]){
+    // Pack panes and their frames first. Skip only the decorative suffix,
     // without a second mesh, material, instance upload or shadow pass.
     const panes=rows===batch.trim?batch.panes:null;
-    const count=rows.length+(panes?.length||0);
+    const frames=rows===batch.trim?batch.windowFrames:null;
+    const fixed=(panes?.length||0)+(frames?.length||0);
+    const count=rows.length+fixed;
     if(!count)continue;
-    const mesh=new T.InstancedMesh(cube,material,count);
+    const mesh=new T.InstancedMesh(cube,parent===city&&material===paint?approachPaint:material,count);
     mesh.name=rows===batch.boxes?'Facade structure':rows===batch.trim?'Facade trim':'Windows';
     let index=0;
     function write([x,y,z,w,h,d,r,c]){
@@ -1321,11 +1445,12 @@ for(const batch of bins.values()){
       index++;
     }
     panes?.forEach(write);
+    frames?.forEach(write);
     rows.forEach(write);
     // Streamed neighbourhoods use the same distance check as campus.
     // The disposal handler releases the mesh when its block is unloaded.
     if(offset&&panes&&rows.length){
-      mesh.userData.paneCount=panes.length;
+      mesh.userData.paneCount=fixed;
       mesh.computeBoundingSphere();
       fineTrim.add(mesh);trimX=Infinity;
       mesh.addEventListener('dispose',()=>fineTrim.delete(mesh));
@@ -1578,8 +1703,9 @@ function drawBlock(parent,houses,segments,trees,sites,rails,key,cell){
  // Retain only doorway data and the existing footprint for each mounted
  // block. Omit decorative upper parts, generic frontage pins and roof data.
  parent.userData.publicDoors=shells.filter(b=>!b.lift&&!b.part&&(b.doors.length||b.outlets.length))
-   .map(({x,z,radius,doors,outlets,rim,name,height,kind,levels,doorType,seed,metadata,streetscape})=>({x,z,radius,doors,rim,name,height,kind,levels,doorType,seed,use:metadata?.use,fabric:streetscape?.fabric,
-     outlets:outlets.map(({front,name,theme,eave,kind,style,listing,returnPanes})=>({front,name,theme,eave,kind,style,listing,returnPanes}))}));
+   .map(({x,z,radius,doors,outlets,rim,name,height,campusArt})=>({
+     mountedFloor:!!campusArt?.mapAt,x,z,radius,doors,rim,name,height,
+     outlets:outlets.map(({front,name,theme,kind,style,listing})=>({front,name,theme,kind,style,listing}))}));
  parent.userData.entrances=shells.filter(b=>(!b.lift||b.campusArt?.entryId)&&(b.name||b.steps&&b.colonnade?.name)).map(b=>{
    if(b.university){
      const {x,z,yaw,id}=b.university;
@@ -1597,10 +1723,13 @@ if(preview)preview.invalidateArt=changed=>{
   roads.invalidateArt(changed);
 };
 outer.connect(roads);
-roads.campusTreeFits=treeFits;
+roads.campusTreeFits=garden.havilandClear?
+  (x,z,r)=>garden.havilandClear(x,z,r)&&treeFits(x,z,r):treeFits;
 roads.campusEntries=edgeEntries;
 roads.campusPosts=frontagePosts(list);
 roads.campusPaths=data.paths;
+roads.campusRange=campusRange(frame,roads,campusFootprints,onSteps);
+const wildlife=campusWildlife(city,garden.trees.concat(garden.pollards),data.paths,surface,roads);
 const surveyBlocks=new Map();
 for(const p of roads.campusPosts){
   const key=Math.floor(p.x/128)+','+Math.floor(p.z/128);
@@ -1625,5 +1754,5 @@ const climb={near(x,z,r,visit){
   architecture.userData.climb?.near(x,z,r,visit);
   roads.near(x,z,r,visit);
 }};
-return {lighting,climb,frame,roadHeight:drawStreets.roadHeight,ground:walkingGround,blocked,slacklines,wildlife,lucas:garden.lucas,city,outer,roads,showGround,list,points,styles,defaults,history,rebuild,lightWindows,paths:data.paths};
+return {lighting,climb,frame,roadHeight:drawStreets.roadHeight,ground:walkingGround,blocked,slacklines,wildlife,lucas:garden.lucas,city,outer,roads,showGround,list,surfaceHalls,points,styles,defaults,history,rebuild,lightWindows,paths:data.paths};
 }

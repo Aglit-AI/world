@@ -6,7 +6,7 @@
 // https://cdn.localdatacdn.com/ca/san-francisco/5628571/original/Ih5xjdsB7R.jpg
 // https://cdn3.localdatacdn.com/ca/san-francisco/5628571/original/8nHptPy4pZ.jpg
 // https://cdn3.localdatacdn.com/ca/san-francisco/5628571/original/jHh7WEdvCu.jpg
-// Red window surrounds, dark grille, service ledge and bulb-edged blade.
+// Red window surrounds, hinged panels, service ledge and bulb-edged blade.
 // Elevation, door offset, blade placement and paving are estimates.
 import {surface} from './campusMasonry.js'
 import {winding} from './shops.js'
@@ -50,30 +50,46 @@ function front(b,k){
   const {band,p}=surface(x,z,dx,dz,k)
   const put=(s,y,d,w,h,t,c)=>band(s,base+y,d,w,h,t,c)
   const red='#b34132',wood='#762921',iron='#252329',lamp='#ffc680'
-  put(l/2,2.68,.035,l,5.36,.08,red)
+  // Restaurantji views 1u6v0eM0r8 and Ih5xjdsB7R above, inspected 2026,
+  // capture dates unknown. High confidence in right hatch, red tiled apron
+  // and dark hinged panel. Opening sizes and sill heights estimated in metres.
+  const door=.81*l,half=.795
+  const span=(a,b,lo,hi,d,t,c)=>put((a+b)/2,(lo+hi)/2,d,b-a,hi-lo,t,c)
+  const pane=(a,b,lo,hi)=>band((a+b)/2,base+(lo+hi)/2,.065,b-a,hi-lo,.025,'#394446','pane')
+  span(0,l,3.28,5.36,.035,.08,red)
   for(const y of [3.47,4.86,5.31])put(l/2,y,.14,l,.15,.29,wood)
   put(l/2,5.42,.11,l,.08,.35,iron)
-  // Open service windows with a continuous counter and thin security bars.
+  let left=0
   for(const a of [.21,.515]){
-    const s=l*a,w=l*.278
-    put(s,2.07,.09,w,2.38,.09,iron)
-    put(s,2.06,.15,w-.16,2.17,.04,'#394446')
-    for(let n=-4;n<=4;n++)put(s+n*w/10,2.06,.19,.027,2.2,.035,iron)
-    for(const y of [1.56,2.68])put(s,y,.2,w,.045,.05,iron)
-    for(const side of [-1,1])put(s+side*w/2,2.07,.17,.115,2.54,.18,wood)
-    put(s,.96,.3,w+.17,.105,.5,'#b48a64')
-    for(const side of [-1,1])put(s+side*w*.34,.78,.23,.08,.29,.26,iron)
-    put(s,.44,.11,w-.2,.57,.07,wood)
-    put(s,.44,.16,w-.31,.46,.045,red)
+    const s=l*a,w=l*.278,lo=s-w/2,hi=s+w/2
+    span(left,lo,0,3.28,.035,.08,red)
+    left=hi
+    span(lo,hi,0,1.04,.035,.08,wood)
+    for(const side of [-1,1])put(s+side*w/2,2.14,.12,.095,2.28,.24,wood)
+    put(s,3.23,.12,w,.1,.24,wood)
+    if(a===.21){
+      const split=lo+w*.32
+      put(split,2.11,.115,.075,2.14,.19,wood)
+      pane(split+.0375,hi-.0475,1.04,3.18)
+      pane(lo+.0475,split-.0375,1.94,3.18)
+      span(lo+.0475,split-.0375,1.86,1.94,.12,.22,wood)
+    }else pane(lo+.0475,hi-.0475,1.04,3.18)
+    put(s,1.01,.18,w,.06,.36,wood)
+    const count=Math.round(w/.145)
+    for(let i=0;i<count;i++)put(lo+(i+.5)*w/count,.845,.095,w/count-.006,.26,.04,i%3?red:'#a23930')
+    put(s,.44,.13,w-.06,.53,.1,iron)
+    for(const side of [-1,1]){
+      const at=s+side*w*.34
+      put(at,.4,.195,.05,.4,.03,'#494541')
+      put(at,.26,.23,.14,.045,.04,iron)
+    }
   }
-  const door=.81*l
-  put(door,1.61,.1,1.85,3.22,.14,wood)
-  put(door,1.55,.18,1.59,3.1,.07,iron)
-  for(const side of [-1,1]){
-    put(door+side*.38,1.47,.23,.68,2.04,.05,'#314044')
-    put(door+side*.1,1.18,.29,.035,.42,.08,'#d3ad75')
-  }
-  put(door,2.82,.24,1.48,.39,.04,'#926341')
+  // No static backing or painted leaf across the entry anchor.
+  span(left,door-half,0,3.28,.035,.08,red)
+  span(door+half,l,0,3.28,.035,.08,red)
+  for(const side of [-1,1])put(door+side*(half+.065),1.64,.11,.13,3.28,.31,wood)
+  put(door,2.615,.11,2*half,.13,.31,wood)
+  pane(door-half,door+half,2.68,3.28)
   const [a,,c]=p(l*.46,base,0)
   k.signs.push({name:'TEETH',engraved:true,theme:{tint:'#ffe6bf'},plaque:base+4.13,
     letterHeight:.48,projection:.13,front:{a,c,nx:dz,nz:-dx,l:3.1}})
@@ -91,9 +107,10 @@ function front(b,k){
     }
     for(let n=0;n<3;n++)put(face,4.12-n*.1,1.14,.05,.047,1.32-n*.16,'#efeada')
   }
-  // Keep the approach level and the walking line free of furniture.
-  for(let n=0;n<8;n++)put((n+.5)*l/8,.012,.56,l/8-.016,.024,1.1,
-    n%2?'#b4aca1':'#bab2a6')
-  put(door,.033,.5,1.79,.018,.82,iron)
-  for(let n=-4;n<=4;n++)put(door+n*.175,.045,.5,.019,.008,.74,'#55504c')
+  // Estimated level approach. One slab per bay, no stacked grille strips.
+  const joints=[0,l*.071,l*.349,l*.654,door-half,door+half,l]
+  for(let i=1;i<joints.length;i++){
+    const a=joints[i-1],b=joints[i]
+    span(a+.004,b-.004,0,.024,.56,1.1,i%2?'#b4aca1':'#bab2a6')
+  }
 }

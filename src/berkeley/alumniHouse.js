@@ -15,7 +15,10 @@ export function alumniHouse(b,ground,roofs){
   const nx=Math.cos(axis),nz=Math.sin(axis);
   const X=(u,v)=>x+nz*u+nx*v,Z=(u,v)=>z-nx*u+nz*v;
   const normal=Math.atan2(nx,nz);
-  b.entry={id:'cal-alumni-south',x,z,normal,length:2.24,approach:6.4,side:'South entrance',
+  // ODAC entrance photo above, reviewed 2026, high confidence ground-level pair.
+  // Estimated 2.4 x 2.76 m opening matches inferredRoom, not a survey.
+  // https://www.openstreetmap.org/way/24025427 v17 (2025) two levels, medium confidence.
+  b.entry={id:'cal-alumni-south',x,y,z,normal,length:2.4,approach:6.4,side:'South entrance',
     evidence:'photo and mapped path',primary:true};
   Object.assign(b,{height:top-b.base,eave:top,shape:'flat',pitched:false,colour:'#d8c5a7',
     tile:'#80766a',outlets:[],campusArt:{wall},front:null});
@@ -59,9 +62,14 @@ export function alumniHouse(b,ground,roofs){
       slab(k,1.68,1.65,.24,.24,3.31,sand);
       slab(k,1.68,.13,.3,.3,.25,bronze);
     }
-    const panes=[-7.25,-5.55,-3.7,-1.14,0,1.14,3.35,5.6,7.9];
+    const panes=[-7.25,-5.55,-3.7,-1.2,0,1.2,3.35,5.6,7.9];
     for(let j=1;j<panes.length;j++){
       const a=panes[j-1],b=panes[j],mid=(a+b)/2;
+      if(j===4||j===5){
+        slab(mid,.18,3.04,b-a,.24,.56,steel);
+        slab(mid,.315,3.04,b-a-.09,.04,.46,bronze);
+        continue;
+      }
       slab(mid,.18,1.68,b-a,.24,3.32,steel);
       slab(mid,.315,1.33,b-a-.09,.04,2.48,j===3||j===7?'#958b75':j===4||j===5?'#344857':'#4d6866');
       slab(mid,.315,2.98,b-a-.09,.04,.55,'#384952');
@@ -69,8 +77,6 @@ export function alumniHouse(b,ground,roofs){
       else slab(mid,.35,2.19,b-a-.09,.03,.06,'#849a98');
     }
     for(const k of [-1,1]){
-      slab(k*.12,.42,1.12,.036,.07,.72,'#eed9aa');
-      slab(k*.57,.37,.15,1.1,.06,.15,bronze);
       slab(k*2.5,1.12,3.27,.34,.34,.035,'#fff0ca');
     }
     signs.push({name:'A L U M N I   H O U S E',engraved:true,theme:{tint:sand},

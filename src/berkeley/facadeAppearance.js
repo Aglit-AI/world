@@ -7,19 +7,6 @@ function tint(rgb) {
   return new T.Color().setRGB(rgb[0]/255, rgb[1]/255, rgb[2]/255, T.SRGBColorSpace).getHex();
 }
 const shade = (colour, intensity) => new T.Color(colour).multiplyScalar(intensity).getHex();
-// trimPaint recognizes these exact sRGB swatches. Use its existing per-room
-// lighting, edge shadow and reflections instead of shading glass as masonry.
-function glazing(colour) {
-  const sample = new T.Color(colour);
-  let closest, distance = Infinity;
-  for (const hex of [0x304960,0x263e50,0x324d5b,0x49617a,0x44484a,0x345969,0x475f72,0x43576a,0x384862]) {
-    const c = new T.Color(hex);
-    const delta = (c.r-sample.r)**2 + (c.g-sample.g)**2 + (c.b-sample.b)**2;
-    if (delta<distance) { closest=hex; distance=delta; }
-  }
-  return closest;
-}
-
 // Follow the sampled edge exactly, including height changes on terrace
 // roofs. All three strips share corner points and the existing facade batch.
 function eaveBand(start,end,point,sign,tri,quad,roof,fascia,soffit,pitched) {
@@ -75,7 +62,7 @@ export function decode(b, p, signature) {
     if (![d,w,h].every(Number.isFinite)) throw Error('Invalid door data');
     face(r,i).doors.push([d/10,w/10,h/10]);
   }
-  const pane = glazing(glass);
+
   const masonry = finish===3 || finish===7;
   for (const side of faces.values()) {
     const surface = side.colour ?? wall;
@@ -85,7 +72,7 @@ export function decode(b, p, signature) {
     side.sash = mix.lerp(new T.Color(surface),masonry?.48:.27).getHex();
     side.sill = shade(surface,masonry?1.16:1.06);
   }
-  function decorate(edge,at,ground,top,length,primary,reportDoor,reportPane) {
+  function decorate(edge,at,ground,top,length,primary,reportDoor,reportPane,inset) {
     const side = faces.get(edge);
     if (!side?.windows.length && !side?.doors.length) return false;
     const {surround,sash,sill} = side;
@@ -116,7 +103,8 @@ export function decode(b, p, signature) {
       if (height>1.55 && reserve(d,canopy/2,y,y+height+.27))
         doors.push([d,w,height,y,canopy]);
     }
-    for (const [d,w,h] of side.doors) doorway(d,w,h);
+    if(!p.estimated)for(const [d,w,h] of side.doors)doorway(d,w,h);
+    if(primary&&!doors.length&&b.front?.entrance!=null)doorway(b.front.entrance,2.25,2.85);
     const panes=[];
     for (const [d,y,width,height] of side.windows) {
       // Keep the measured center. The sill projects 12 cm on each side
@@ -132,15 +120,15 @@ export function decode(b, p, signature) {
     panes.sort((a,b)=>a.clipped-b.clipped);
     for (const {d,y,w,h} of panes) {
       if (!reserve(d,w/2+.12,y-h/2-.0975,y+h/2+.075)) continue;
-      // at() centers each box on the wall. Keep the backing and glass
-      // at the 20 cm structure threshold or above so both survive trim
-      // culling. Their visible faces are only 13 mm apart.
       const span=Math.min(w,h);
       const frame=Math.min(masonry?.074:.055,span*.085);
       const bar=Math.min(frame*.84,.028+span*.015);
       const ledge=Math.min(masonry?.096:.072,span*.13);
-      at(d,y,w+2*frame,h+2*frame,surround,.2);
-      at(d,y,w,h,pane,.226);
+      for(const s of [-1,1]){
+        at(d+s*(w+frame)/2,y,frame,h,surround,.2);
+        at(d,y+s*(h+frame)/2,w+2*frame,frame,surround,.2);
+      }
+      inset?.(d,y,w,h,.113);
       // Lap the lower rail into the opening. The frame cannot peek out
       // below the sill, even on the smallest surviving pane.
       at(d,y-h/2-ledge*.42,w+frame*3,ledge,sill,masonry?.376:.316);
@@ -153,23 +141,18 @@ export function decode(b, p, signature) {
         at(d,y+h/2-head,w+frame,bar,sash,.274);
       }
     }
-    // A guessed entrance cannot displace an observation or claim an
-    // otherwise empty wall. Let the original survey draw empty faces.
     if (!occupied.length) return false;
-    if (!doors.length && primary && length>4 && top-ground(length/2)>3.35) {
-      // Keep the wide lobby entrance for public buildings. A narrow home
-      // frontage only needs a single leaf when no mapped door is available.
-      const single=p.estimated && !b.outlets?.length && b.height<=13 && length<12 &&
-        (b.residential || !b.kind || ['building','house','residential','detached','terrace'].includes(b.kind));
-      if (single) doorway(length/2,1.05,2.2);
-      else doorway(length/2,2.25,2.85);
-    }
     for (const [d,w,h,y,canopy] of doors) {
-      reportDoor?.(d,w,h,y);
+      const clear=!!inset&&!/^(garage|overhead|loading|service|solid|wood|metal|emergency|exit)$/i.test(b.doorType||'');
+      reportDoor?.(d,w,h,y,clear);
       const jamb=Math.min(masonry?.12:.09,w*.1);
       const rail=Math.min(.085,w*.065), split=h-Math.min(.54,h*.19);
-      at(d,y+(h+jamb)/2,w+2*jamb,h+jamb,surround,.218);
-      at(d,y+h/2,w,h,pane,.246);
+      if(clear){
+        for(const s of [-1,1])at(d+s*(w+jamb)/2,y+h/2,jamb,h,surround,.218);
+        at(d,y+h+jamb/2,w+2*jamb,jamb,surround,.218);
+        at(d,y+.15,w,.3,sash,.246);
+        inset(d,y+(h+.3)/2,w,h-.3,.123);
+      }else at(d,y+(h+jamb)/2,w+2*jamb,h+jamb,surround,.218);
       at(d,y+split,w+jamb,rail,sash,.29);
       if (w>1.55) at(d,y+split/2,rail,split,sash,.272);
       at(d,y+h+jamb,canopy,.15,sill,.88);

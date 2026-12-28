@@ -174,9 +174,13 @@ function cantorLobby(kit,s,y,top){
   const h=top-y;
   const finishes=['floor','door-head','north-flight','south-flight','rails','counter','walls','arcade','ceiling','hall-floor','hall-ceiling','hall-trim','elevator-doors','wc-doors','water-north','water-south','balcony-208','turns','upper-flights','balcony-rails','upper-landing','upper-lift-doors','gallery-121','gallery-122','gallery-211','gallery-211-jambs','gallery-floor-joints'];
   if(kit.components)for(const part of finishes)kit.components.push({id:cantorID+'/111/'+part,glass:false,lightSource:false});
-  solid(0,-.24,.2,3,.48,.4,marble);
+  // https://museum.stanford.edu/sites/default/files/2026-12/4-color_map_for_website.pdf
+  // F1 (2026), Stanford 07-100 entrance photo below (undated, reviewed 2026).
+  // High confidence in axial approach, low in estimated opening and reveal sizes.
+  const clearWidth=portalHalf*2;
+  solid(0,-.24,lobbyStart/2,clearWidth,.48,lobbyStart,marble);
   solid(0,-.24,5.5,17.4,.48,10.2,marble);
-  solid(0,(h+3.6)/2,.2,3,h-3.6,.4,'#d6bd96');
+  solid(0,(h+3.6)/2,lobbyStart/2,clearWidth,h-3.6,lobbyStart,'#d6bd96');
   // Stone joints and staggered tile shades, without a second collision floor.
   for(let i=0;i<12;i++)for(let j=0;j<7;j++){
     const w=17.4/12,d=10.2/7;
@@ -184,7 +188,10 @@ function cantorLobby(kit,s,y,top){
       ['#d4d0c7','#ded9cf','#d8d5cb'][(i+2*j)%3]);
   }
   for(const side of [-1,1]){
-    trim(side*1.53,1.79,.18,.1,3.58,.47,rail);
+    // Jamb returns stop at the notch on both faces of the sill.
+    trim(side*(portalHalf+.05),1.8,lobbyStart/2,.1,3.6,lobbyStart+.06,rail);
+    for(const face of [-.045,lobbyStart+.045])
+      trim(side*(portalHalf+.075),1.8,face,.15,3.6,.03,edge);
     trim(side*8.61,2.24,5.5,.15,4.48,10.2,marble);
     trim(side*8.61,(h+4.48)/2,5.5,.15,h-4.48,10.2,cream);
     trim(side*5.1,2.27,.47,7.19,4.54,.12,marble);
@@ -331,12 +338,25 @@ function cantorLobby(kit,s,y,top){
   const roof=(j,r,level)=>at(Math.cos(j*Math.PI/16)*r,level,5.5+Math.sin(j*Math.PI/16)*r);
   const border=j=>roof(j,5.1/Math.max(Math.abs(Math.cos(j*Math.PI/16)),Math.abs(Math.sin(j*Math.PI/16))),h-1.42);
   for(const side of [-1,1])trim(side*6.9,h-.71,5.5,3.6,1.42,10.2,cream);
+  // Existing 111 photo study, retained 2026. Circular layout medium
+  // confidence. Hub, rib sections and glazing seats are estimates.
+  const hub=at(0,h-.19,5.5);
   for(let j=0;j<32;j++){
     const u=roof(j,1.65,h-.1),v=roof(j+1,1.65,h-.1);
     verts.push(...center,...u,...v);
     kit.quad(u,v,border(j+1),border(j),j%2?'#e4ded0':'#ede8dc');
-    kit.quad(roof(j,1.62,h-.14),roof(j+1,1.62,h-.14),roof(j+1,1.74,h-.16),roof(j,1.74,h-.16),edge);
-    kit.tri(at(0,h-.145,5.5),roof(j,1.65,h-.145),roof(j+.12,1.65,h-.145),rail);
+    // A deep reveal joins the pane to the underside of the rim.
+    const ring=(r,level,k)=>roof(j+k,r,h-level);
+    kit.quad(u,v,ring(1.65,.19,1),ring(1.65,.19,0),rail);
+    kit.quad(ring(1.65,.19,0),ring(1.65,.19,1),ring(1.9,.19,1),ring(1.9,.19,0),edge);
+    const left=ring(.17,.19,0),right=ring(.17,.19,1);
+    kit.tri(hub,left,right,edge);
+    kit.quad(left,right,ring(.17,.1,1),ring(.17,.1,0),rail);
+    // Constant-width radial bars, seated between the hub and rim.
+    const end=ring(1.65,.19,.1),start=ring(1.65,.19,0);
+    kit.quad(left,right,end,start,rail);
+    kit.quad(left,start,u,ring(.17,.1,0),edge);
+    kit.quad(right,end,ring(1.65,.1,.1),ring(.17,.1,1),edge);
   }
   if(kit.store&&kit.offset){
     const o=kit.offset;

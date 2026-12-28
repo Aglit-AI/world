@@ -8,7 +8,7 @@ export function registerStarr(level,u,v){
  return [width*((b-v)/(b-t)-.323),length*(u-r)/(r-l)];
 }
 export const depth=length-.35,north=18.2,south=-8.54;
-export const heights=[-8.35,-4.5,0,5.4],roof=10.65;
+export const heights=[-8.35,-4.5,0,5.4],roof=9.53;
 // Register on the L3 image and use the same fixed anchors on every
 // floor. The plans differ in page scale, not the building's survey frame.
 const xAt=v=>Math.round(registerStarr(3,1211,v)[0]*20)/20;
@@ -24,6 +24,9 @@ const guide='https://www.lib.berkeley.edu/sites/default/files/eal-floormap-rev20
 const f2=(u,v)=>registerStarr(2,u,v).map(n=>Math.round(n*20)/20);
 export const groupEntry=[f2(690,501)[0],bankEast,1.3,0];
 export const westStudy=[[...f2(308,677),4],[...f2(484,677),5.1]];
+// Berkeley EAL visitor guide pp.1–2, 2020 revision. Opposite the lifts
+// on 1, 3 and 4. Dimensions estimated from the core, fixtures inferred.
+export const wc={front:-1.5,turn:-3.15,back:-6.92,z:(bankEast+bankWest)/2,span:2.35,screen:1.46};
 const levels=['1','2','3','4'];
 function sheet(id,i){
  const rooms=[],doors=[],features=[],furniture=[];
@@ -57,7 +60,19 @@ function sheet(id,i){
  else {bridge(bankWest,westWell[0]);bridge(westWell[1],-18)}
  bridge(-6.8,end);
  door(6.925,-18,1.85,0);
- if(i===0)furniture.push([.75,-24,1.16,5.2]);
+ // L2 east recess below the entrance bridge. Keep the fixed glass
+ // distinct from the visitor exit marked on the library guide.
+ if(i===1){
+  add(-3.58,3.58,-4.1,0);
+  door(0,-4.1,7.16,0);
+ }
+ if(i===0){
+  // Visitor guide p1 and TWBTA lower-level sheet. Extend only into the
+  // open collection north of the study aisle, east of the staff core.
+  add(liftFace,north,bankEast,end);
+  door(liftFace,-20,0,2.6);
+  furniture.push([.75,-24,1.16,5.2]);
+ }
  if(i>0){
   add(i===2?-4:south,-1.5,bankEast,i===2?-18:-4.1,i===2?'Ready reference':i===1?'DS – PL':'Study area');
   door(-1.5,-20.1,0,2.5);
@@ -97,7 +112,18 @@ function sheet(id,i){
   mark('starr-lift-'+j,'lift','Elevator '+(j+1),liftFace,z,levels.filter(k=>k!==id),
    {shaftClear:true,liftAxis:'x',liftDir:-1});
  }
- if(i!==1)mark('starr-wc','restroom','Restrooms · lobby',-.76,-34.5,[],{planOnly:true});
+ if(i!==1){
+  const {front,turn,back,z,span,screen}=wc;
+  add(turn,front,bankWest,bankEast);
+  door(front,z,0,span);
+  for(const s of [-1,1]){
+   const edge=s<0?bankWest:bankEast;
+   add(back,turn,Math.min(z,edge),Math.max(z,edge),'Restroom');
+   door(turn,(edge+z+s*screen)/2,0,Math.abs(edge-z)-screen);
+   furniture.push([turn-.88,z+s*.32,1.18,.5],[back+.51,z+s*1.05,.82,.48]);
+  }
+  mark('starr-wc','restroom','Restrooms',(front+turn)/2,z);
+ }
  for(let k=0;k<3;k++){
   const [a,b]=k===2?[...westWell].reverse():eastWell;
   const sign=Math.sign(b-a),key='starr-flight-'+k;
@@ -112,9 +138,61 @@ function sheet(id,i){
    door(mid,b,x1-x0,0);
   }
  }
- return {id,building:'campus-slot-11',revision:6,y:heights[i],floorLabel:'Level '+id,
+ return {id,building:'campus-slot-11',revision:9,y:heights[i],floorLabel:'Level '+id,
   rooms,doors,features,furniture,estimated:true,excerpt:true,trainingEligible:false,
   source:guide+'#page='+(i<2?1:2),frame:{unit:'m',origin:'public threshold',xScale:1},
   links:levels.filter(k=>k!==id)};
 }
 export const starrPlans=levels.map(sheet);
+
+ // Bounds follow the two south window groups visible in TWBTA's
+ // evening elevation. Retain the centre service core and private offices.
+ // [floor index, along X, plane, start, end, sill, head] in plan metres.
+export const reveals=[
+  [1,true,0,-3.58,3.58,-4.41,-.62],
+  [2,false,south,-47.25,-38.35,1.94,4.95],
+  [3,false,south,-47.25,-38.35,5.87,9.24],
+  [3,false,south,-30.75,-11.85,5.87,9.24],
+  [2,false,north,-24.6,-8.33,.59,3.78],
+  [3,false,north,-24.6,-8.33,5.87,9.24],
+  [3,true,-depth,.4,9.3,5.87,9.24],
+  [3,true,-4.1,-.6,10.15,5.87,9.24]
+ ];
+ // Build perimeter runs from shared edges. Adjacent public rectangles
+ // remain open. Wells, shafts and the retained L3 facade have separate trim.
+export function starrPerimeter(f,i,wall,box,walnut){
+  const y=f.y,h=(heights[i+1]??roof)-y;
+  const regions=f.rooms.filter(r=>r.kind!=='stairs');
+  const edges=[...regions];
+  for(const [a,b] of i>=2?[eastWell,westWell]:[eastWell])
+   edges.push({x:x0,z:a,w:x1-x0,d:b-a});
+  const eq=(a,b)=>Math.abs(a-b)<.001;
+  for(const r of regions)for(const alongX of [true,false])for(const side of [0,1]){
+   const a=alongX?'x':'z',b=alongX?'z':'x',u=alongX?'w':'d',v=alongX?'d':'w';
+   const p=r[b]+side*r[v];
+   let runs=[[r[a],r[a]+r[u]]];
+   function skip(l,r){
+    runs=runs.flatMap(([a,b])=>r<=a||l>=b?[[a,b]]:[[a,Math.min(l,b)],[Math.max(r,a),b]]);
+   }
+   for(const s of edges)if(s!==r&&eq(s[b]+(1-side)*s[v],p))skip(s[a],s[a]+s[u]);
+   // Continuous sides of the service core, including shared stack walls.
+   if(i!==1&&alongX&&(eq(p,bankWest)||eq(p,bankEast)))skip(wc.back,wc.front);
+   if(!alongX&&eq(p,liftFace))for(const z of liftZ)skip(z-1.5,z+1.5);
+   if(i===2){
+    if(alongX&&eq(p,0))skip(-4,6);
+    if(!alongX&&eq(p,-4))skip(-18,0);
+    if(!alongX&&eq(p,6))skip(-4.1,0);
+    if(!alongX&&eq(p,8.7))skip(-8,-4.1);
+    if(alongX&&eq(p,-4.1))skip(6,8.7);
+    if(alongX&&eq(p,-8))skip(8.7,north);
+   }
+   for(const [floor,horizontal,plane,a,b] of reveals)
+    if(i===floor&&horizontal===alongX&&eq(p,plane))skip(a,b);
+   for(const [l,r] of runs){
+    if(r-l<.003)continue;
+    const m=(l+r)/2,a=alongX?r-l:.15,d=alongX?.15:r-l;
+    wall(alongX?m:p,y,alongX?p:m,a,h,d);
+    box(alongX?m:p,y+.135,alongX?p:m,alongX?a:.194,.27,alongX?.194:d,walnut);
+   }
+  }
+ }

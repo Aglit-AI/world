@@ -139,15 +139,27 @@ export async function roofBuilder(fetchAsset,inside,offset){
       if(!bark.boundingBox)bark.computeBoundingBox();
       pieces.stemHeight=bark.boundingBox.max.y;
     }
+    if(offset&&(name==='bush'||name==='bush_flowers')){
+      // Measure the near foliage once, excluding flowers above the leaves.
+      const geo=pieces.find(p=>p.leaves).lods[0];
+      if(!geo.boundingBox)geo.computeBoundingBox();
+      const {min,max}=geo.boundingBox;
+      pieces.crown={x:(max.x-min.x)/2,z:(max.z-min.z)/2,h:max.y};
+    }
     parts.set(name,pieces);
   }
   const batches=new Map(),obj=new T.Object3D(),missing=new Set();
   // Share each block's lifetime with its trunks. A distance-driven change
   // of leaf or bark mesh never removes a surface from under the player.
-  // Record low plants in a separate spatial index so they never block movement.
+  // Unmeasured plants remain inspection-only. Measured ones use a single shared contact.
   const trunks=[],understory=[];
-  function lowPlant(x,y,z,name,form){
-    if(offset)understory.push({x:offset.x+x,z:offset.z+z,base:offset.y+y,r:.2,low:true,tree:name,form});
+  function lowPlant(x,y,z,name,form,radius,height){
+    if(!offset)return;
+    const base=offset.y+y;
+    if(radius>0&&height>0){
+      trunks.push(round(offset.x+x,offset.z+z,radius,base,base+.28*height,'plant',
+        {dome:.64*height,base,low:true,tree:name,form}));
+    }else understory.push({x:offset.x+x,z:offset.z+z,base,r:.2,low:true,tree:name,form});
   }
   function trunk(x,y,z,radius,height,tree,form){
     if(!offset)return;
@@ -163,7 +175,11 @@ export async function roofBuilder(fetchAsset,inside,offset){
       }
       return;
     }
-    if(name==='bush'||name==='bush_flowers')lowPlant(x,y,z,species||(name==='bush'?'Shrub':'Flowering shrub'),'shrub');
+    if(pieces.crown){
+      const crown=pieces.crown;
+      lowPlant(x,y,z,species||(name==='bush'?'Shrub':'Flowering shrub'),'shrub',
+        .76*Math.min(crown.x*w,crown.z*d),crown.h*h);
+    }
     if(offset&&barkRadius[name])trunk(x,y,z,barkRadius[name]*Math.sqrt(w*d),pieces.stemHeight*h,species||(name.startsWith('pine')?'Pine':'Broadleaf tree'),name.startsWith('pine')?'pine':'tree');
     // Keep the fitted trunk collider and clearance. Explicit inventory
     // overrides own their geometry, proportions and colour.

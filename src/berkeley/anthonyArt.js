@@ -36,9 +36,9 @@ export function anthonyArt(b,{i,ring,sign,ground,box,quad,signs,parent,registerC
   const base=(a,d)=>{const [px,,pz]=pt(a,0,d);return ground(px,pz)};
   const roof=surveyRoof(b).edge(0,i),bottom=base(0,.24),eave=Math.min(roof-.14,bottom+4.05);
   const cedar=0x573327,ink=0x332c29,blue=0x396277;
-  function bar(a,y,d,w,h,t,col,contact=false){
+  function bar(a,y,d,w,h,t,col,contact=false,role){
     if(h<=.01||w<=.01)return;
-    const [X,,Z]=pt(a,y,d);box(X,y,Z,w,h,t,yaw,col);
+    const [X,,Z]=pt(a,y,d);box(X,y,Z,w,h,t,yaw,col,role);
     if(contact&&store&&offset)store.add(solid(X+offset.x,Z+offset.z,w/2,t/2,yaw,y+offset.y-h/2,y+offset.y+h/2,'wall'));
   }
   if(eave-bottom<2.2)return false;
@@ -64,7 +64,7 @@ export function anthonyArt(b,{i,ring,sign,ground,box,quad,signs,parent,registerC
       bar(c,g+h/2,.09,W+.2,h+.18,.22,ink);
       for(const side of [-1,1]){
         bar(c+side*W*.255,g+h/2,.23,W*.47,h,.12,cedar);
-        bar(c+side*W*.255,g+h*.64,.305,W*.36,h*.46,.05,0x425961);
+        bar(c+side*W*.255,g+h*.64,.305,W*.36,h*.46,.05,0x425961,false,'pane');
         bar(c+side*.107,g+.98,.36,.048,.34,.06,0xd4ae63);
       }
       const [X,,Z]=pt(c,0,0),entry={x:X,z:Z,length:W,primary:i===2,normal:yaw};
@@ -76,7 +76,7 @@ export function anthonyArt(b,{i,ring,sign,ground,box,quad,signs,parent,registerC
       const lo=g+.85,hi=eave-.47,h=hi-lo;
       if(h<.9)continue;
       bar(c,(lo+hi)/2,.082,w,h,.13,ink);
-      bar(c,(lo+hi)/2,.161,w-.13,h-.14,.04,0x465960);
+      bar(c,(lo+hi)/2,.161,w-.13,h-.14,.04,0x465960,false,'pane');
       for(let k=1;k<4;k++)bar(c+w*(k/4-.5),(lo+hi)/2,.195,.044,h,.05,ink);
       for(let k=1;k<3;k++)bar(c,lo+h*k/3,.196,w,.042,.05,ink);
       bar(c,lo-.05,.16,w+.18,.12,.33,cedar);

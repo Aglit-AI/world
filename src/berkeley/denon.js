@@ -104,15 +104,36 @@ function parquet({box,surface},walkIn){
   // Mitred oak planks. A dark seam catches the join along each chevron.
   const trim=walkIn ? .2 : 0;
   box(0x896144,0,-.055,-trim/2,20.4,.1,25.4-trim);
+  // https://www.louvre.fr/en/explore/the-palace/from-the-mona-lisa-to-the-wedding-feast-at-cana
+  // 2019 renovation, Room 711 (high confidence). The 2026 game shortcut
+  // and oak border are estimates (low), not a surveyed public entrance.
+  // museumRooms extends the level passage slab .028 m beyond its nominal
+  // length, half at each end. Butt the boards to it without a second skin.
+  const join=r-.028/2, field=join-.36;
+  if(walkIn){
+    const board=(left,right,start,end,color)=>{
+      box(color,(left+right)/2,-.02,(start+end)/2,right-left,.04,end-start);
+    };
+    const a=opening-portal.half,b=opening+portal.half;
+    for(const [left,right,end] of [[-10,a,r],[a,b,join],[b,10,r]]){
+      board(left,right,field,field+.026,0x67412a);
+      board(left,right,field+.026,field+.052,0xd4a875);
+      const n=Math.ceil((right-left)/1.25),span=(right-left)/n;
+      for(let k=0;k<n;k++){
+        const x=left+k*span;
+        board(x,x+span-.004,field+.052,end,k%2?0xb48052:0xad7549);
+      }
+    }
+  }
   const grain=[0xb48155,0xc49360,0xc89969,0xd1a272,0xb9895c,0xcf9c67];
   for(let i=-10;i<10;i++){
     const side=i%2?1:-1;
     for(let j=-53;j<54;j++){
       const color=grain[((i+10)*71+(j+53)*11+(i*j)**2)%grain.length];
-      if(walkIn&&j*.25-.195>=12.5)continue;
+      if(walkIn&&j*.25-.195>=field)continue;
       surface(1,1,(u,v)=>{
         const z=j*.25+v*.239-side*(u-.5)*.39;
-        return [i+u,0,walkIn?Math.min(z,12.5):z,color];
+        return [i+u,0,walkIn?Math.min(z,field):z,color];
       },false);
     }
   }

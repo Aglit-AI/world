@@ -1,6 +1,6 @@
 import {buildCirculation} from '../submaps/buildCirculation.js';
 import {installLifts} from './libraryLifts.js';
-import {groupEntry,westStudy,depth,north,south,heights,roof,liftFace,liftZ,bankEast,bankWest,eastWell,westWell,x0,x1,mid} from './starrPlan.js';
+import {starrPerimeter,reveals,wc,groupEntry,westStudy,depth,north,south,heights,roof,liftFace,liftZ,bankEast,bankWest,eastWell,westWell,x0,x1,mid} from './starrPlan.js';
 
 const stone=0xcac4b6,walnut=0x69432e,cherry=0xac7147,metal=0x554d44,cream=0xefe8d6;
 export function starrFloors(T,group,plans,parts,w,solid,gate,base){
@@ -8,70 +8,101 @@ export function starrFloors(T,group,plans,parts,w,solid,gate,base){
   if(Math.min(a,b,c)>.001)parts.push(['levels/'+id+'/'+parts.length,x,y,z,a,b,c,color,kind]);
  }
  function wall(x,y,z,a,b,c,color=stone){box(x,y+b/2,z,a,b,c,color,'solid','wall')}
- function plaque(text,x,y,z,yaw,width){
-  const canvas=document.createElement('canvas');canvas.width=640;canvas.height=96;
-  const pen=canvas.getContext('2d');pen.fillStyle='#352b25';pen.fillRect(0,0,640,96);
-  pen.fillStyle='#eac88b';pen.fillRect(10,13,5,70);pen.font='bold 44px Georgia,serif';pen.textAlign='center';
-  pen.fillText(text,320,64,590);
-  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
-  const m=new T.Mesh(new T.PlaneGeometry(width,width*.15),new T.MeshLambertMaterial({map}));
-  m.name=text;m.position.set(x,y,z);m.rotation.y=yaw;
-  m.userData={glass:false,lightSource:false,estimated:true};group.add(m);
+ // The guide documents a shared lobby and a T-shaped privacy return.
+ // Fittings and finish are estimates. Keep the two side passages clear.
+ function washrooms(y,h){
+  const {front,turn,back,z,span,screen}=wc;
+  const half=(bankEast-bankWest)/2;
+  const rear=(turn+back)/2;
+  wall(rear,y,z,turn-back,h,.12);
+  wall(turn,y,z,.13,h,2*screen);
+  wall(front,y+2.45,z,.15,h-2.45,span);
+  for(const s of [-1,1]){
+   const edge=z+s*half;
+   wall(front,y,z+s*(half+span/2)/2,.15,h,half-span/2);
+   wall((front+back)/2,y,edge,front-back,h,.14);
+   box(front,y+1.21,z+s*span/2,.21,2.42,.045,metal);
+   // Ceramic basin and recessed mirror frame on the divider.
+   const x=turn-.88;
+   wall(x,y,z+s*.32,1.18,.78,.5,walnut);
+   box(x,y+.82,z+s*.36,1.25,.08,.59,cream);
+   box(x,y+.863,z+s*.4,.73,.012,.32,0x929b99);
+   box(x,y+.95,z+s*.18,.045,.22,.05,metal);
+   box(x,y+1.04,z+s*.26,.045,.04,.19,metal);
+   box(x,y+1.57,z+s*.09,1.13,.91,.055,metal);
+   box(x,y+1.57,z+s*.125,1.06,.84,.024,0xb9c9cc);
+   const stall=z+s*1.05;
+   wall(back+.51,y,stall,.82,.39,.48,cream);
+   box(back+.21,y+.6,stall,.24,.51,.55,cream);
+   box(back+.59,y+.405,stall,.58,.045,.39,0x919899);
+   for(const side of [-1,1])box(back+.59,y+.438,stall+.19*side,.57,.04,.075,cream);
+   wall(back+.85,y,stall+s*.93,1.7,1.92,.075,0x998e81);
+   wall(back+1.66,y,z+s*.42,.075,1.92,.74,0x998e81);
+   box(rear,y+h-.265,z+s*2.55,1.5,.055,.31,0xffeed2,'emitter','linear');
+  }
  }
  const circulation=buildCirculation(plans,{
   slab(x,y,z,a,c){
    const step=c<.6;
-   box(x,y-.092,z,a,.184,c,step?0xb5b1aa:(x>6||x< -1.5)?0xb68a60:0xd7cfbc,'walk','deck');
-   if(step)box(x,y+.001,z,a,.004,.025,metal);
+   const wash=x<wc.front&&z>wc.z-4&&z<wc.z+4;
+   box(x,y-.092,z,a,.184,c,step?0xb5b1aa:wash?0xb6ada1:(x>6||x< -1.5)?0xb68a60:0xd7cfbc,'walk','deck');
   },wall
  });
- // Build perimeter runs from shared edges. Adjacent public rectangles
- // remain open. Wells, shafts and the retained L3 facade have separate trim.
- function perimeter(f,i){
-  const y=f.y,h=(heights[i+1]??roof)-y;
-  const regions=f.rooms.filter(r=>r.kind!=='stairs');
-  const edges=[...regions];
-  for(const [a,b] of i>=2?[eastWell,westWell]:[eastWell])
-   edges.push({x:x0,z:a,w:x1-x0,d:b-a});
-  const eq=(a,b)=>Math.abs(a-b)<.001;
-  for(const r of regions)for(const alongX of [true,false])for(const side of [0,1]){
-   const a=alongX?'x':'z',b=alongX?'z':'x',u=alongX?'w':'d',v=alongX?'d':'w';
-   const p=r[b]+side*r[v];
-   let runs=[[r[a],r[a]+r[u]]];
-   function skip(l,r){
-    runs=runs.flatMap(([a,b])=>r<=a||l>=b?[[a,b]]:[[a,Math.min(l,b)],[Math.max(r,a),b]]);
+ // Face-fixed glass, metal cap and separate wooden rail (TWBTA I-42, I-NL-451.049).
+ const edge=0x749493,steel=0xa6a8a2;
+ function guard(a,b,y,c,d,id){
+  const x=(a+c)/2,z=(b+d)/2,dx=Math.abs(c-a),dz=Math.abs(d-b);
+  const len=dx||dz,n=Math.ceil(len/1.48);
+  const sx=dx?0:a===x0?1:-1,sz=dz?0:[eastWell[0],westWell[0]].includes(b)?1:-1;
+  solid(x,y,z,dx||.09,1.11,dz||.09);
+  box(x-.052*sx,y-.154,z-.052*sz,dx||.1,.31,dz||.1,stone);
+  box(x+.024*sx,y+1.095,z+.024*sz,dx||.046,.036,dz||.046,steel);
+  box(x-.084*sx,y+.923,z-.084*sz,dx||.057,.047,dz||.057,walnut);
+  for(let k=0;k<n;k++){
+   const u=(k+.5)/n,px=a+(c-a)*u,pz=b+(d-b)*u;
+   w.pane(id+'/'+k,px+.024*sx,y-.28,y+1.08,pz+.024*sz,len/n-.01,!dx);
+   for(const sign of [-1,1]){
+    const t=u+sign*(.5/n-.09/len),X=a+(c-a)*t,Z=b+(d-b)*t;
+    for(const h of [-.216,-.072])box(X+.031*sx,y+h,Z+.031*sz,dx?.048:.082,.048,dz?.048:.082,steel);
    }
-   for(const s of edges)if(s!==r&&eq(s[b]+(1-side)*s[v],p))skip(s[a],s[a]+s[u]);
-   if(!alongX&&eq(p,liftFace))for(const z of liftZ)skip(z-1.5,z+1.5);
-   if(i===2){
-    if(alongX&&eq(p,0))skip(-4,6);
-    if(!alongX&&eq(p,north))skip(-18,-8);
-    if(!alongX&&eq(p,-4))skip(-18,0);
-    if(!alongX&&eq(p,6))skip(-4.1,0);
-    if(!alongX&&eq(p,8.7))skip(-8,-4.1);
-    if(alongX&&eq(p,-4.1))skip(6,8.7);
-    if(alongX&&eq(p,-8))skip(8.7,north);
+   box(px-.032*sx,y+.885,pz-.032*sz,dx?.042:.138,.046,dz?.042:.138,metal);
+   if(k)box(a+(c-a)*k/n+.024*sx,y+.4,b+(d-b)*k/n+.024*sz,.012,1.36,.012,edge);
+  }
+ }
+ // Use the controller's actual riser schedule. Offset the inclined
+ // panels inside the level guards to avoid coplanar glass at the top.
+ for(const f of plans)for(const feature of f.features){
+  for(const flight of feature.flights||[])for(const [,a,,b,width,rise,count] of flight.runs){
+   const span=b-a,len=Math.hypot(span,rise),n=Math.ceil(len/1.4);
+   const sign=Math.sign(span),left=span>0?x0+.11:x1-.11,right=span>0?x1-.11:x0+.11;
+   function beam(x,h,w,thick,color){
+    parts.push(['levels/flight/'+f.id+'/'+parts.length,x,f.y+h+rise/2,(a+b)/2,w,thick,len,color,'trim',false,-Math.atan(rise/span)]);
    }
-   if(i===3&&!alongX&&eq(p,south))skip(-28.7,-17.5);
-   for(const [l,r] of runs){
-    if(r-l<.003)continue;
-    const m=(l+r)/2,a=alongX?r-l:.15,d=alongX?.15:r-l;
-    wall(alongX?m:p,y,alongX?p:m,a,h,d);
-    box(alongX?m:p,y+.135,alongX?p:m,alongX?a:.194,.27,alongX?.194:d,walnut);
+   beam(left,.32,.108,1.18,stone);
+   beam(left+sign*.107,.94,.046,.045,steel);
+   beam(right,1.1,.047,.036,steel);
+   beam(right-sign*.094,.93,.055,.049,walnut);
+   for(let k=0;k<n;k++){
+    w.surface('flight/'+f.id+'/'+k,1,1,(u,v)=>{
+     const t=(k+.006+u*.988)/n;
+     return [right,f.y+t*rise-.12+1.205*v,a+span*t,0x99c2c5];
+    },false);
+    const t=(k+.5)/n,z=a+span*t,y=f.y+rise*t;
+    box(right-sign*.052,y+.89,z,.145,.045,.045,steel);
+    box(left+sign*.069,y+.91,z,.1,.046,.046,metal);
+    if(k)box(right,f.y+rise*k/n+.48,a+span*k/n,.015,1.2,.014,edge);
+   }
+   for(let k=0;k<count;k++){
+    const z=a+span*(k+.5)/count,y=f.y+rise*(k+1)/count;
+    for(const x of [left,right])solid(x,y-rise/count,z,.085,1.11+rise/count,Math.abs(span)/count);
+    box(right,y-.068,z,.082,.052,.055,steel);
+    box(mid,y-.013,z-span/count*.5,width-.33,.032,.027,0x79746d);
    }
   }
  }
- function guard(a,b,y,c,d,id){
-  const x=(a+c)/2,z=(b+d)/2,dx=Math.abs(c-a),dz=Math.abs(d-b);
-  solid(x,y,z,dx||.09,1.11,dz||.09);
-  w.pane(id,x,y+.16,y+1.04,z,dx||dz,!dx);
-  for(const h of [.105,1.065])box(x,y+h,z,dx||.1,h<1?.21:.06,dz||.1,h<1?metal:walnut);
-  const n=Math.ceil((dx||dz)/1.7);
-  for(let k=0;k<=n;k++)box(a+(c-a)*k/n,y+.54,b+(d-b)*k/n,.042,1.08,.042,metal);
- }
  for(const [i,f] of plans.entries()){
   const y=f.y,h=(heights[i+1]??roof)-y;
-  perimeter(f,i);
+  starrPerimeter(f,i,wall,box,walnut);
   for(const [a,b] of i>=2?[eastWell,westWell]:[eastWell]){
    for(const x of [x0,x1])guard(x,a,y,x,b,'spine/'+i+'/'+a+'/'+x);
    // Guard the drop at the blind end, never a flight's actual landing.
@@ -80,22 +111,17 @@ export function starrFloors(T,group,plans,parts,w,solid,gate,base){
     guard(x0,z,y,x1,z,'edge/'+i+'/'+a+'/'+z);
    }
   }
-  for(const p of f.features)if(p.kind==='stairs'){
-   const east=p.z> -10;
-   const t=p.z+(east?-.16:.16);
-   box(x0,y+1.33,t,.12,1.68,.84,walnut);
-   plaque(p.name,x0,y+1.66,t+.435,0,1.52);
-   plaque(p.name,x0,y+1.66,t-.435,Math.PI,1.52);
-  }
   // Back of each lift shaft, including the gap between the two cars.
   wall(liftFace+1.27,y,(liftZ[0]+liftZ[1])/2,2.54,h,.18,metal);
   for(const z of [bankWest,bankEast])wall(liftFace+1.28,y,z,2.56,h,.14);
-  if(i!==1){
-   plaque('RESTROOMS',-1.405,y+1.66,-34.5,Math.PI/2,2.08);
+  if(i!==1)washrooms(y,h);
+  function suspend(x,z,dx,dz){
+   const rise=h-.244-3.4;
+   for(const s of [-1,1])box(x+s*dx,y+3.4+rise/2,z+s*dz,.025,rise,.025,metal);
   }
-  plaque('LEVEL '+f.id+'   •   東亞圖書館',-1.405,y+2.43,-34.5,Math.PI/2,2.94);
   for(const [x,z] of [[1,-6],[1,-12],[1,-18],[1,-24],[1,-30],[1,-36],[6.95,-34]]){
    if(i===2&&z>=-18)continue;
+   suspend(x,z,0,1.1);
    box(x,y+3.28,z,.44,.065,2.82,0xffeed2,'emitter','linear');
    box(x,y+3.36,z,.52,.09,2.98,metal);
   }
@@ -104,10 +130,10 @@ export function starrFloors(T,group,plans,parts,w,solid,gate,base){
    box(r.x+r.w/2,y+h-.214,r.z+r.d/2,r.w,.06,r.d,cream);
   if(i===0){
    table(.75,y,-24,5.2);
-   plaque('STUDY AREA',-1.406,y+1.8,-24,Math.PI/2,2.15);
    continue;
   }
   for(const z of [-41,-47,-53]){
+   suspend(3,z,2,0);
    box(3,y+3.28,z,5,.065,.38,0xffefd2,'emitter','linear');
    box(3,y+3.36,z,5.08,.1,.44,metal);
    if(i!==1)table(3,y,z,3.1);
@@ -128,8 +154,6 @@ export function starrFloors(T,group,plans,parts,w,solid,gate,base){
    for(const [a,b] of [[11,cx-span/2],[cx+span/2,north]])wall((a+b)/2,y,bankEast,b-a,h,.15);
    wall(14.6,y,bankWest,7.2,h,.15);
    wall(cx,y+2.56,bankEast,span,h-2.56,.15);
-   box(cx,y+2.88,bankEast,span+.22,.64,.18,walnut);
-   plaque('GROUP STUDY',cx,y+2.84,bankEast+.1,0,span+.18);
    table(15.26,y,-34.5,3.3);
   }
   if(i===2)for(const z of [-22.2,-24.3,-26.4,-28.5])stack(13.5,y,z,5.6);
@@ -164,14 +188,16 @@ export function starrFloors(T,group,plans,parts,w,solid,gate,base){
   box(x,y+2.17,z,len-.22,.06,.118,0xffedca,'emitter','shelf');
   for(const side of [-1,1])box(x+side*(len/2-.18),y+1.966,z,.032,.44,.036,metal);
  }
- // The Level 4 glazed study bay sits behind the original bronze lattice.
- // Only the wall and its dark proxy are cut, preserving the actual ribs.
- wall(south,5.4,-23.1,.45,.47,11.2);
- wall(south,9.45,-23.1,.45,roof-9.45,11.2);
- w.pane('level4/south',south,5.87,9.45,-23.1,11.2,true);
- solid(south,5.4,-23.1,.18,roof-5.4,11.2);
- for(let j=0;j<=8;j++)box(south,7.66,-28.7+1.4*j,.22,3.58,.065,metal);
- for(const z of [-17.51,-28.69])box(south-.18,7.66,z,.62,3.58,.09,walnut);
+ // The district owns the only pane. Trim and collision share each
+ // opening so no interior wall or baseboard can cover the glazing.
+ for(const [i,alongX,p,a,b,lo,hi] of reveals){
+  const mid=(a+b)/2,width=b-a,bottom=heights[i],top=heights[i+1]??roof;
+  const x=alongX?mid:p,z=alongX?p:mid,w=alongX?width:.18,d=alongX?.18:width;
+  wall(x,bottom,z,w,lo-bottom,d);
+  wall(x,hi,z,w,top-hi,d);
+  solid(x,lo,z,w,hi-lo,d);
+  for(const t of [a,b])box(alongX?t:p,(lo+hi)/2,alongX?p:t,alongX?.07:.25,hi-lo,alongX?.25:.07,metal);
+ }
  // Top light diffuser and concrete spine. An indirect wash, not an exit.
  box(mid,roof-.18,-17.95,x1-x0,.21,22.3,cream);
  for(const x of [x0,x1])box(x,roof-.42,-17.95,.18,.48,22.3,stone);
@@ -184,8 +210,7 @@ export function starrFloors(T,group,plans,parts,w,solid,gate,base){
   levels:plans.map(f=>f.id),xs:[z],z:-liftFace,labels:{1:'Level 1',2:'Level 2',3:'Level 3',4:'Level 4'}}));
  const lifts=installLifts({T,root:cars,base,plans,liftBanks,zone:()=>{},
   wall:(x,y,z,a,b,c,color)=>wall(-z,y,x,c,b,a,color),
-  box:(x,y,z,a,b,c,color)=>box(-z,y,x,c,b,a,color),
-  plaque:(text,x,y,z,angle,w)=>plaque(text,-z,y,x,angle-Math.PI/2,w)});
+  box:(x,y,z,a,b,c,color)=>box(-z,y,x,c,b,a,color)});
  lifts.bind((x,z)=>gate(-z,heights[0],x,.12,2.56,1.56));
  function level(x,z,y){
   const from=lifts.ridingFrom?.(z,-x);

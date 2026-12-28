@@ -97,7 +97,16 @@ export async function walkGallery(site,origin,threshold,door,yaw,signal,entry,as
       for(const [a,b] of berkeley?(sign<0?[[vestibuleDepth,6.5],[9.5,lead]]:[[vestibuleDepth,lead]]):[[0,lead]]){
         const d=r+lead-(a+b)/2;
         barrier(x+sign*(w+.07),d,.14,b-a+.02,0,-.3,drop+soffit+.44);
-        slab(0xe6ddc9,x+sign*(w+.07),(drop+soffit)/2-.01,d,.14,drop+soffit+.04,b-a+.01);
+        if(sill){
+          // https://www.openstreetmap.org/node/2995259838 (2024, high: double door)
+          // https://naturalhistory.si.edu/sites/default/files/media/file/260505-natural-history-museum-map-digital.pdf#page=1
+          // 2026, high: Mall to Rotunda axis. Low: finish and dimensions,
+          // estimated from fossilHall .20 wall, .44 base and 2.76 head.
+          // Return the base inside the jamb, never into the clear width.
+          const depth=lead-.2,mid=r+.2+depth/2,u=x+sign*(w+.07);
+          slab(0x595549,u,.22,mid,.14,.44,depth);
+          slab(0xddd4bf,u,(soffit+.44)/2,mid,.14,soffit-.44,depth);
+        }else slab(0xe6ddc9,x+sign*(w+.07),(drop+soffit)/2-.01,d,.14,drop+soffit+.04,b-a+.01);
       }
       if(berkeley&&sign<0)slab(0xe6ddc9,x-1.27,drop+3.47,r+lead-8,.14,.55,3);
     }
@@ -119,7 +128,27 @@ export async function walkGallery(site,origin,threshold,door,yaw,signal,entry,as
         // for the guide and feet without laying a second floor over it.
         const deck=(mx,y,mz,width,depth)=>
           slab(0xdccbae,opening-mx,y-.088,r+lead-mz,width,.176,depth);
-        deck(sill.x+w,nmnh.y,sill.z+sill.d/2,sill.w,sill.d);
+        // One solid top. Bake the center joint and fine grain into the
+        // stone, aligned with the Rotunda central floor joint at x=0.
+        const pixels=new Uint8Array(256*64*4);
+        let seed=96;
+        for(let i=0;i<256*64;i++){
+          seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+          const col=i%256,n=(seed>>>28)-7-(col===127||col===128?26:0);
+          pixels.set([215+n,205+n,187+n,255],4*i);
+        }
+        const map=new T.DataTexture(pixels,256,64);
+        map.colorSpace=T.SRGBColorSpace;
+        map.generateMipmaps=true;
+        map.minFilter=T.LinearMipmapLinearFilter;
+        map.magFilter=T.LinearFilter;
+        map.needsUpdate=true;
+        const stone=new T.Mesh(new T.BoxGeometry(sill.w,.176,sill.d),
+          new T.MeshStandardMaterial({map,roughness:.88}));
+        stone.name="deep-time/mall-sill";
+        stone.position.set(opening-sill.x-w,nmnh.y-.088,r+lead-sill.z-sill.d/2);
+        stone.receiveShadow=true;
+        group.add(stone);
         mallRoute=buildCirculation([nmnh],{
           covered:(_,p)=>p===sill,slab:deck,
           wall(mx,y,mz,width,height,depth){
@@ -130,7 +159,10 @@ export async function walkGallery(site,origin,threshold,door,yaw,signal,entry,as
         });
         mallRoute.made.push({id:nmnh.id,x:sill.x,z:sill.z,w:sill.w,d:sill.d,y:nmnh.y});
       }else slab(0xdccbae,x,-.088,r+lead/2,2.4,.176,lead+.028);
-      slab(0xf1ead4,x,(soffit+2.7)/2,r+lead-.07,2.41,soffit-2.83,.14);
+      if(sill){
+        const top=soffit-.06;
+        slab(0xddd4bf,x,(top+2.76)/2,r+lead-.07,2*w,top-2.76,.14);
+      }else slab(0xf1ead4,x,(soffit+2.7)/2,r+lead-.07,2.41,soffit-2.83,.14);
       if(lead>1)slab(0xfff6c4,x,soffit-.09,r+lead/2,.44,.07,.83);
       return;
     }
@@ -155,6 +187,7 @@ export async function walkGallery(site,origin,threshold,door,yaw,signal,entry,as
       }
     }
   }
+  const seats=[];
   let windows;
   function* buildGallery(){
     passage();
@@ -162,10 +195,10 @@ export async function walkGallery(site,origin,threshold,door,yaw,signal,entry,as
     windows=module.windows?.(group,entry,r+lead);
     yield;
     if(berkeley)drawCourt(kit,barrier,windows);
-    plan.draw({kit,group,barrier,solid:barrier,walkIn:true,windows,passageLevel:level});
+    plan.draw({kit,group,seats,barrier,solid:barrier,walkIn:true,windows,passageLevel:level});
     yield;
     if(berkeley){
-      bio=installKoshland(group,galleryPlans.filter(f=>f.building===site.gallery),barrier,Y);
+      bio=installKoshland(group,galleryPlans.filter(f=>f.building===site.gallery),barrier,Y,seats);
       yield;
     }
     const room=kit.mesh(group);
@@ -269,7 +302,7 @@ export async function walkGallery(site,origin,threshold,door,yaw,signal,entry,as
     return decks[rise?Math.max(0,Math.min(decks.length-1,Math.round((y-Y)/rise))):0];
   }
   const roomName=(u,v,y)=>(berkeley&&courtRoom(v,-u))||levelAt(u,y,v).rooms.find(p=>p.name&&v>=p.x&&v<=p.x+p.w&&-u>=p.z&&-u<=p.z+p.d)?.name||site.name;
-  return {group,store,update,artView,drop,windows,floor:threshold,
+  return {group,store,seats,update,artView,drop,windows,floor:threshold,
     get openAir(){return openAir},
     ...(berkeley?{sweepEntry:true,exitLanding,solids:createSolids([store]),extendsRoom:(u,v)=>courtContains(v,-u)||bio.contains(v,-u)}:{}),
     // Retain the irregular footprint. Only extend beyond the north

@@ -118,13 +118,13 @@ export function frontage(b,paths){
   }
   return front;
 }
-export function storefront(b,{ground,box,put,quad,sheet}){
+export function storefront(b,{ground,box,put,quad,glassSheet,space,doorType}){
   const {a,c,nx,nz,l,yaw}=b.front;
   const y=ground(a,c),w=Math.min(l-.6,7.4),h=Math.min(3.45,b.eave-y-.56);
   if(h<2.45)return;
   const point=(u,v,d)=>[a+nz*u+nx*d,y+v,c-nx*u+nz*d];
   const piece=(u,v,d,width,height,depth,color)=>box(...point(u,v,d),width,height,depth,yaw,color);
-  const {type,tint,stock=type,cover,service,pane}=b.theme;
+  const {type,tint,stock=type,cover,service}=b.theme;
   const face=(u,v,d,w,h,color)=>{
     const l=u-w/2,r=u+w/2,b=v-h/2,t=v+h/2;
     quad(point(l,b,d),point(r,b,d),point(r,t,d),point(l,t,d),color);
@@ -146,12 +146,14 @@ export function storefront(b,{ground,box,put,quad,sheet}){
     if(Number.isFinite(grade))low=Math.min(low,grade);
   }
   const drop=Math.min(3,y-low)+.08;
-  piece(0,(.12-drop)/2,.4,w-.13,.12+drop,.86,'#8f8277');
-  // Deep frames, a recessed warm shop window and a continuous stone sill.
-  piece(0,h*.47,.38,w,h*.94,.25,wood);
-  piece(0,h*.48,.54,w-.24,h*.82,.13,cafe?'#653343':'#65414b');
+  const sill=space?.sill??.12;
+  piece(0,(sill-drop)/2,.4,w-.13,sill+drop,.86,'#8f8277');
+  const solidDoor=/^(garage|overhead|loading|service|solid|wood|metal|emergency|exit)$/i.test(
+    b.doorType??b.listing?.door??doorType??'');
+  const top=b.theme.estimated?Math.max(space?.hi??shopElevation(b,y).hi,sill+2.76):h-.28;
+  if(h>top)piece(0,(top+h)/2,.38,w,h-top,.25,wood);
   // Keep the sill and outer posts with the permanent frame.
-  if(b.theme.estimated){
+  if(b.theme.estimated&&!b.front.displayOnly){
     // Leave the threshold clear even while the moving door is unloaded.
     const span=w/2-1.2;
     for(const side of [-1,1]){
@@ -166,63 +168,56 @@ export function storefront(b,{ground,box,put,quad,sheet}){
     piece(side*(w/2-.15),h*.45,.7,.16,h*.9,.19,wood);
     piece(side*(w/2-.15),.29,.74,.26,.54,.34,brass);
   }
-  if(b.theme.estimated){
-    // Permanent frame. Only the two inset panes and closed leaves are
-    // replaced at entry. All distant details fit inside those openings.
-    const {edge,inner,lo,hi,lit,windows}=shopElevation(b,y);
-    const glass=lit?'#d9b28b':'#617789',oak='#633e2c';
+  if(b.front.displayOnly){
+    const {edge,lo,hi}=shopElevation(b,y);
+    if(edge>0&&hi>lo){
+      for(const level of [lo,hi])piece(0,level,.33,edge*2,.09,.72,wood);
+      for(const s of [-1,1])piece(s*edge/3,(lo+hi)/2,.7,.07,hi-lo,.08,wood);
+      if(space)space.glass(0,(lo+hi)/2,edge*2,hi-lo);
+      else glassSheet(point(-edge,lo,.63),point(edge,lo,.63),hi-lo,.63);
+    }
+  }else if(b.theme.estimated){
+    // Fitted bays keep their panes and moving leaves in the street batch.
+    const {edge,inner,lo,hi,windows}=shopElevation(b,y);
+    const oak='#633e2c';
     for(const side of [-1,1]){
       piece(side*1.39,1.38,.33,.38,2.76,.72,wood);
-      face(side*.6,1.38,.622,1.198,2.75,oak);
-      face(side*.6,.68,.63,.94,1.06,'#a86940');
-      face(side*.6,1.975,.63,.94,1.21,glass);
-      face(side*.16,1.13,.645,.05,.34,brass);
+      if(space)space.leaf(-side,oak,brass);
+      else{
+        if(!solidDoor){
+          for(const s of [-1,1])face(side*.6+s*.535,1.38,.622,.13,2.75,oak);
+          face(side*.6,.685,.622,.94,1.37,oak);
+          face(side*.6,2.67,.622,.94,.18,oak);
+        }else face(side*.6,1.38,.622,1.198,2.75,oak);
+        face(side*.6,.68,.63,.94,1.06,'#a86940');
+        if(!solidDoor)glassSheet(point(side*.6-.47,1.37,.63),point(side*.6+.47,1.37,.63),1.21,.63);
+        face(side*.16,1.13,.645,.05,.34,brass);
+      }
       if(!windows)continue;
       const span=edge-inner,mid=side*(edge+inner)/2,cy=(lo+hi)/2;
       piece(side*edge,cy,.33,.095,hi-lo+.1,.72,wood);
       for(const level of [lo,hi])piece(mid,level,.33,span+.08,.09,.72,wood);
-      // Keep the ceiling shade and low counter inside the glazing.
-      face(mid,cy,.63,span-.01,hi-lo-.01,glass);
-      face(mid,hi-(hi-lo)*.12,.635,span-.02,(hi-lo)*.22,lit?'#b68c6e':'#415774');
-      face(mid,lo+(hi-lo)*.15,.64,span-.02,(hi-lo)*.28,wood);
-      face(mid,lo+(hi-lo)*.29,.645,span-.02,.047,tint);
-      if(span>.78){
-        const top=lo+(hi-lo)*.29+.024;
-        if(cafe||stock==='bakery'||food){
-          face(mid+side*span*.18,top+.08,.647,.12,.16,cream);
-          face(mid-side*span*.13,top+.045,.647,span*.25,.09,stock==='bakery'?'#c4773e':brass);
-        }else{
-          for(const k of [-1,0,1]){
-            const height=(hi-lo)*(.13+((seed>>>((k+1)*3))%4)*.04);
-            face(mid+k*span*.23,top+height/2,.647,span*.16,height,k?tint:wood);
-          }
-        }
-      }
+      if(space)space.glass(mid,cy,span,hi-lo);
+      else glassSheet(point(mid-span/2,lo,.63),point(mid+span/2,lo,.63),hi-lo,.63);
       if(edge>3.45)piece(mid,cy,.71,.064,hi-lo,.075,wood);
     }
   }else{
-    // Recess the lit back wall behind the hand-built displays and counter.
-    const corner=(u,v)=>point(u,v,.627);
-    const a0=corner(.19-w/2,.42),a1=corner(w/2-.19,.42),a2=corner(w/2-.19,h-.28),a3=corner(.19-w/2,h-.28);
-    sheet.v.push(...a0,...a1,...a2,...a0,...a2,...a3);
-    sheet.uv.push(.753,.253,.997,.253,.997,.497,.753,.253,.997,.497,.753,.497);
-    // Keep a single batched window and vary the existing atlas sample.
-    // No illuminated merchandise shelves behind every restaurant.
-    if(pane!=null)for(let i=sheet.uv.length-12;i<sheet.uv.length;i+=2){
-      sheet.uv[i]+=(pane%4-3)*.25;sheet.uv[i+1]+=(2-(pane>>2))*.25;
+    // Existing counters and displays sit in front of clear, open bays.
+    const door=shopDoorOffset(b),finish=grill||noodle?wood:tint;
+    for(const [l,r] of [[.19-w/2,door-.625],[door+.625,w/2-.19]]){
+      if(r-l>.05)glassSheet(point(l,.48,.627),point(r,.48,.627),top-.48,.627);
     }
-    const cool=stock==='devices'||stock==='salon'||stock==='jewelry';
-    if(cool)for(let i=sheet.uv.length-11;i<sheet.uv.length;i+=2)sheet.uv[i]+=.25;
-    const shade=dessert?[.98,.91,.96]:grill?[.61,.84,.78]:dining?[.83,.52,.32]:
-      noodle?[.87,.66,.45]:cool?[.52,.65,.69]:[.72,.64,.55];
-    for(let i=0;i<6;i++)sheet.c.push(...shade);
-    const door=shopDoorOffset(b);
-    // Keep the threshold and clear width consistent with room entry.
-    piece(door,h*.44,.69,1.25,h*.88,.15,grill||noodle?wood:tint);
     const paneH=h*(grill||dessert ? .67 : dining ? .49 : .39),paneY=h*(grill||dessert ? .46 : .55);
-    piece(door,paneY,.8,.94,paneH,.09,grill?'#88aca5':dessert?'#c3dbe1':'#ffda8a');
-    if(grill||dessert)piece(door,h*.31,.87,.96,.07,.06,wood);
-    else piece(door,paneY,.87,.06,paneH,.06,wood);
+    if(solidDoor)piece(door,h*.44,.69,1.25,h*.88,.15,finish);
+    else{
+      const lo=paneY-paneH/2,hi=paneY+paneH/2;
+      for(const side of [-1,1])piece(door+side*.5475,h*.44,.69,.155,h*.88,.15,finish);
+      piece(door,lo/2,.69,.94,lo,.15,finish);
+      piece(door,(hi+h*.88)/2,.69,.94,h*.88-hi,.15,finish);
+      glassSheet(point(door-.47,lo,.8),point(door+.47,lo,.8),paneH,.8);
+    }
+    if(!solidDoor&&(grill||dessert))piece(door,h*.31,.87,.96,.07,.06,wood);
+    else if(!solidDoor)piece(door,paneY,.87,.06,paneH,.06,wood);
     piece(door+.43,1,.93,.075,.22,.13,brass);
     if(cafe&&door!==0){
       const scale=Math.min(1,(w*.66)/4.2);

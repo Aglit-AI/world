@@ -35,7 +35,7 @@ function moore(i){
   if(i){
     rooms.push(area(-inner,back,2*inner,rear));
     doors.push([0,back,2*inner,0]);
-    features.push(stair('moore-down',0,back+rear/2,String(i)));
+    features.push({...stair('moore-down',0,back+rear/2,String(i)),connectionId:'moore'});
   }
   for(const s of sides){
     for(const a of [-1.5,-.5,.5,1.5])furniture.push([a*pitch,lead+r+s*side,.29,.29]);
@@ -43,7 +43,7 @@ function moore(i){
     if(i===2)continue;
     rooms.push(area(s<0?-limit:outer,back,limit-outer,rear));
     doors.push([s*(outer+8.97)/2,back,8.97-outer,0]);
-    features.push(stair('moore-up/'+s,s*(limit+outer)/2,back+rear/2,String(i+2)));
+    features.push({...stair('moore-up/'+s,s*(limit+outer)/2,back+rear/2,String(i+2)),connectionId:'moore'});
   }
   return floor('moore',i+1,interval*i,rooms,doors,features,furniture);
 }
@@ -92,8 +92,8 @@ function wallace(i){
     const x=half*(2*(j+.5)/8-1);
     rooms.push(area(o+x-half/8,center-start+arc*(1-(x/half)**2)-breadth,half/4,2*breadth,'stairs'));
   }
-  if(i<2)features.push({...stair('oval-up',o+half,center-start,String(i+2)),name:'Atrium balcony'});
-  if(i)features.push({...stair('oval-down',o-half,center-start,String(i)),name:i===1?'Fossil hall':'Atrium balcony'});
+  if(i<2)features.push({...stair('oval-up',o+half,center-start,String(i+2)),connectionId:'oval',name:'Atrium balcony'});
+  if(i)features.push({...stair('oval-down',o-half,center-start,String(i)),connectionId:'oval',name:i===1?'Fossil hall':'Atrium balcony'});
   for(const s of sides)for(const z of [-5.9,0,5.9])furniture.push([o+s*8.14,center-z,.87,.87]);
   const plan=sheet(i+1,storey*i);
   return i===1?addCourtPlan(plan):plan;

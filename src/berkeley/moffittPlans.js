@@ -155,4 +155,140 @@ function registerLower(sheet){
   frame:{unit:'m',origin:'public threshold',xScale:1,estimated:true}};
 }
 const [one,two]=lowerPlans.map(registerLower);
-export const moffittPlans=[one,connect(two),connect(upperPlans[0]),...upperPlans.slice(1)];
+const sourcePlans=[one,connect(two),connect(upperPlans[0]),...upperPlans.slice(1)];
+
+// map-ref: cal-moffitt-29. UC Berkeley Library 08.2026 pp.1–5.
+// Paired lift core and F3 south sill register the diagram to the OSM shell.
+// Existing study excerpts retain their furniture. Bay depths and partitions
+// between labelled areas are estimates. The terrace is east, not south.
+export const eastWall=45.2,terraceZ=-28,terraceDoor=-15.3;
+export const liftXs=[14.4,17.4],liftZ=-18.6;
+export const floorEdges=[
+ [-15.2,-35,21.4,-1],[-15.2,-35,21.4,-1],[-15.2,-46,45.2,0],
+ [-15.2,-46,45.2,0],[-15.2,-46,45.2,0]
+];
+export function completePlan(source,press){
+ const id=source.id,n=+id,features=source.features.filter(p=>p.id!=='f'+id+'-lifts').map(p=>({...p}));
+ const rooms=source.rooms.slice(),doors=source.doors.slice(),furniture=source.furniture.slice();
+ const [l,t,r,b]=floorEdges[n-1];
+ function mark(key,kind,name,x,z){
+  features.push({building,id:key,floor:id,kind,name,x,z,estimated:true,planOnly:false,to:[],outdoors:kind==='exit'});
+ }
+ for(const [i,x] of liftXs.entries()){
+  mark('moffitt-lift-'+i,'lift','Elevator',x,liftZ);
+  Object.assign(features.at(-1),{shaftClear:true,liftDir:1,to:['1','2','3','4','5'].filter(k=>k!==id)});
+  doors.push([x,liftZ,1.56,0]);
+ }
+ function bay(name,x,z,w,d,kind='room',side=1){
+  const q={...room(name,x,z,w,d,kind),estimated:true,fit:true,side};
+  rooms.push(q);
+  doors.push([x+w/2,z+(side>0?d:0),Math.min(1.65,w-.3),0]);
+  if(kind==='restroom')mark('wc-'+id+'-'+x+'-'+z,kind,name,x+w/2,z+d/2);
+
+ }
+ // The classroom side is physically separate below F3. Keep the lift
+ // independent of the study bank, with its own gate and two return runs.
+ if(n<=3){
+  for(let i=features.length-1;i>=0;i--)if(/^f[12]-(wing|wing-lift|wc-ne|wc-se)$/.test(features[i].id))features.splice(i,1);
+  mark('class-lift','lift','Classroom elevator',25,-11);
+  Object.assign(features.at(-1),{shaftClear:true,liftDir:1,to:['1','2','3'].filter(k=>k!==id)});
+  doors.push([25,-11,1.56,0]);
+  for(const [lower,start,end,z] of [[1,33,41,-18],[2,41,33,-15]]){
+   if(n!==lower&&n!==lower+1)continue;
+   const up=n===lower,other=String(up?n+1:n-1);
+   mark('class-'+id+'-'+other,'stairs','Classroom stairs',up?start:end,z);
+   Object.assign(features.at(-1),{to:[other],connectionId:'class-'+lower,wingRun:true});
+   if(up)features.at(-1).flights=[{to:other,runs:[[start,z,end,z,2.2,rise,24]]}];
+   doors.push([up?start:end,z,0,2.2]);
+  }
+  if(n<3){
+   rooms.push({...room('',21.4,-29,23.8,27,'hall'),envelope:true,estimated:true});
+   if(n===1){
+    for(const [i,key] of ['106','102','104','103','101'].entries()){
+     const q=source.rooms.find(a=>a.id==='f1-'+key);
+     rooms.splice(rooms.indexOf(q),1);
+     if(i<3)bay(q.name,23+i*7,-28,7,6);
+     else bay(q.name,28+(i-3)*8,-9,8,6,'room',-1);
+    }
+   }else{
+    bay('Men’s restroom',23,-27,4,4,'restroom');
+    bay('Women’s restroom',28,-9,4,4,'restroom',-1);
+   }
+  }else mark('class-entry','service','To classrooms 101–106',25,-9);
+ }
+ if(n<=2){
+  for(const q of source.rooms){
+   if(!/^f1-(151|175|145)$|^f2-(261|265|267|27[13]|north-|south-)/.test(q.id))continue;
+   rooms.splice(rooms.indexOf(q),1);
+   // Leave a cross-aisle between Learning Studio and Discovery Hub.
+   // The testing-centre door must open onto the aisle north of the lifts.
+   const depth=q.id==='f2-265'?q.d-1.85:q.id==='f1-175'?q.d-1.8:q.d;
+   bay(q.name,q.x,Math.min(q.z,-1.1-depth),q.w,depth,'room',q.id==='f1-145'||q.id==='f1-151'||q.id.startsWith('f2-south')?-1:1);
+  }
+  if(n===2){
+   for(const key of ['f2-wc-n','f2-wc-s']){
+    const p=features.find(q=>q.id===key);
+    features.splice(features.indexOf(p),1);
+    bay(p.name,p.x-1.75,key.endsWith('n')?-27:-7,3.5,3.2,'restroom',key.endsWith('n')?1:-1);
+   }
+  }
+ }else{
+  if(n===3){
+   rooms.push(room('Main Entrance',2.5,-3.2,23.3,3.2,'hall'));
+   rooms.push(room('Study and collaborate',-14,-36,28,14));
+   mark('main-south','exit','Main Entrance',24.3,0);
+   rooms.push(room('Main entrance stairs',22.8,-8.5,3,7,'hall'),
+    room('Main entrance',20.55,-1.5,7.5,1.5,'hall'));
+   doors.push([24.3,-8.5,3,0]);
+   mark('welcome-counter','service','Welcome desk',7.8,-6.3);
+   mark('west-counter','service','Service desk',-9,-16.3);
+   doors.push([21.8,0,2.08,0],[24.3,0,2.08,0],[26.8,0,2.08,0],[9.32,-3.2,3,0]);
+   bay('Public restroom',-4.42,-6.7,2.9,3.5,'restroom');
+   bay('Snack Room 321',-14.6,-44,9,7);
+   bay('Pan Family Lounge 325',31,-34,13,7);
+   bay('Lactation Room',27,-6,3,4,'room',-1);
+   for(let i=0;i<6;i++)bay('Study booth '+String.fromCharCode(65+i),30+i*2.4,-5,2.4,3,'room',-1);
+   bay('Gender inclusive restroom',17,-44,8,7,'restroom');
+  }else{
+   if(n===4){
+    rooms.push(room('Study and collaborate',21.5,-34,15,23));
+    rooms.push(room('Study booths',1,-5,9,4));
+    mark('east-terrace','exit','Sonsini Family Terrace',eastWall,terraceDoor);
+    rooms.push(room('Sonsini Family Terrace',eastWall,terraceZ-15,8,30,'hall'));
+    doors.push([eastWall,terraceDoor,0,3],[eastWall+8,terraceDoor,0,3]);
+    if(press){
+     mark('press','service','Café Press',eastWall+4.4,terraceZ+6);
+     furniture.push([eastWall+2,terraceZ+6,3.6,7.2]);
+     for(const x of [0,3.6]){
+      furniture.push([eastWall+2,terraceZ-x,.9,.9]);
+      for(const side of [-1,1])furniture.push([eastWall+2,terraceZ-x+side*.86,.48,.48]);
+     }
+    }
+    bay('Gender inclusive restroom',25,-44,9,8,'restroom');
+    bay('Van Houten Studio 415',-14,-45,6,8);
+    bay('Mockingbird 417',-8,-45,6,8);
+    for(const [i,name] of ['Quail 431','Tern 433','Warbler 435'].entries())bay(name,37,-34+i*5,5,3.3);
+    for(const [i,name] of ['Kestrel 419','Hummingbird 421','Goldeneye 411','Egret 409','Condor 407'].entries())bay(name,-1+i*5,-35,4.6,3.2);
+    bay('Library Instruction Room 405',-14,-3.2,8,3,'room',-1);
+   }else{
+    rooms.push(room('Tang Family Gallery',41,-39,4,34));
+    rooms.push(room('Quiet study',22,-33,19,24));
+    bay('Women’s restroom',25,-44,5,8,'restroom');
+    bay('Men’s restroom',30,-44,5,8,'restroom');
+    for(const [i,name] of ['Palm 517','Redwood 519','Tamarack 521'].entries())bay(name,10+i*4.5,-39,4.5,4);
+    for(const [i,name] of ['Mesquite 513','Laurel 511','Juniper 509'].entries())bay(name,-6+i*5,-35,5,3.3);
+    bay('Ironwood 505',14,-5,4.5,4,'room',-1);
+    bay('Hemlock 503',18.5,-5,4.5,4,'room',-1);
+    bay('Wellness Room 501',28,-7,9,6,'room',-1);
+   }
+  }
+ }
+ rooms.push({...room('',l,t,r-l,b-t,'hall'),envelope:true,estimated:true});
+ const fitted=rooms.filter(q=>q.fit);
+ return {...source,revision:8,features,rooms:[...fitted,...rooms.filter(q=>!q.fit)],doors,furniture};
+
+}
+
+// Export the same floor inventory used by a mounted library for map search.
+// A room mount owns its furniture array and never mutates this catalog.
+export const moffittPlans=sourcePlans.map(f=>completePlan(f,true));

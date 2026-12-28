@@ -1,8 +1,76 @@
 // This document never imports the game or touches browser storage.
+// Explicit top-level artist link only, never automatic in an ordinary visit.
+// ?street=LAT,LON&heading=170.36&pitch=-5.72 (optionally &pano=ID)
+// ?street=1&start=LAT,LON&look=LAT,LON  or  ?street=1&x=EAST&y=SOUTH
+// Add &photo=1&pano=ID&fov=75 only for a known public contributor panorama.
+// Local x,y are Berkeley campus metres from the Campanile. look is WGS84.
+// https://developers.google.com/maps/documentation/urls/get-started
+async function streetReview(q){
+  const invalid=()=>{throw Error('Invalid Street View position or angle')};
+  for(const k of ['street','start','x','y','look','heading','pitch','pano','photo','fov'])
+    if(q.getAll(k).length>1)invalid();
+  function decimal(v,min,max){
+    if(!/^-?\d{1,5}(?:\.\d{1,12})?$/.test(v)||Number(v)<min||Number(v)>max)invalid();
+    return Number(v);
+  }
+  function coordinates(value){
+    const pair=value?.split(',');
+    if(pair?.length!==2)invalid();
+    return [decimal(pair[0],-90,90),decimal(pair[1],-180,180)];
+  }
+  const direct=q.get('street')!=='1',local=q.has('x')||q.has('y');
+  if(Number(direct)+Number(local)+Number(q.has('start'))!==1)invalid();
+  let point;
+  if(local){
+    const x=decimal(q.get('x'),-5000,5000),z=decimal(q.get('y'),-5000,5000);
+    const {projection}=await import('./berkeley/projection.js');
+    point=projection().coords(x,z);
+  }else point=coordinates(q.get(direct?'street':'start'));
+  const url=new URL('https://www.google.com/maps/@?api=1&map_action=pano');
+  url.searchParams.set('viewpoint',point.map(n=>n.toFixed(10)).join(','));
+  if(q.has('look')){
+    if(q.has('heading'))invalid();
+    const [lat,lon]=coordinates(q.get('look')),rad=Math.PI/180;
+    const a=point[0]*rad,b=lat*rad,d=(lon-point[1])*rad;
+    const east=Math.cos(b)*Math.sin(d);
+    const north=Math.cos(a)*Math.sin(b)-Math.sin(a)*Math.cos(b)*Math.cos(d);
+    if(Math.hypot(east,north)<1e-12)invalid();
+    const bearing=(Math.atan2(east,north)/rad+360)%360;
+    url.searchParams.set('heading',bearing.toFixed(5));
+  }else if(q.has('heading'))url.searchParams.set('heading',decimal(q.get('heading'),-180,360));
+  if(q.has('pitch'))url.searchParams.set('pitch',decimal(q.get('pitch'),-90,90));
+  if(q.has('pano')){
+    if(!/^[\w-]{1,256}$/.test(q.get('pano')))invalid();
+    url.searchParams.set('pano',q.get('pano'));
+  }
+  let destination=url.href;
+  if(q.has('photo')){
+    if(q.get('photo')!=='1'||!q.has('pano'))invalid();
+    const fov=q.has('fov')?decimal(q.get('fov'),10,100):75;
+    const heading=Number(url.searchParams.get('heading')??0);
+    // Contributor panoramas use Maps' shared 3a path. Here 90t is the
+    // horizon. Never take a URL, path, thumbnail or data blob as input.
+    const tilt=90-Number(url.searchParams.get('pitch')??0);
+    const angle=n=>String(Number(n.toFixed(8)));
+    const view=url.searchParams.get('viewpoint');
+    destination='https://www.google.com/maps/@'+view+',3a,'+angle(fov)+'y,'+
+      angle((heading+360)%360)+'h,'+angle(tilt)+'t/data=!3m4!1e1!3m2!1s'+q.get('pano')+'!2e10';
+  }
+  const policy=document.createElement('meta');
+  policy.name='referrer';policy.content='no-referrer';
+  document.head.append(policy);
+  location.replace(destination);
+}
 async function launch(){
   const hosted=location.origin==='https://world.dev.aglit.ai';
-  if(window!==window.top||(!hosted&&location.origin!=='http://localhost:8801')||
-     !('credentialless' in HTMLIFrameElement.prototype))return;
+  if(window!==window.top||(!hosted&&location.origin!=='http://localhost:8801'))return;
+  const params=new URLSearchParams(location.search);
+  if(params.has('street')){
+    try{await streetReview(params)}
+    catch{document.body.textContent='Invalid or unavailable Street View. Use street=LAT,LON and optional heading and pitch in degrees.'}
+    return;
+  }
+  if(!('credentialless' in HTMLIFrameElement.prototype))return;
   const read=async path=>{
     const r=await fetch(path,{credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer'});
     if(!r.ok)throw Error('Dev unavailable');
@@ -23,6 +91,9 @@ async function launch(){
     const {indoorMap}=await import(src+'indoorMap.js');
     let plans;
     if(plan==='beckman')plans=(await import(src+'berkeley/beckmanPlan.js')).beckmanPlans;
+    else if(plan==='starr')plans=(await import(src+'berkeley/starrPlan.js')).starrPlans;
+    else if(plan==='mccone')plans=(await import(src+'berkeley/mcconePlan.js')).mcconePlans();
+    else if(plan==='mlk')plans=(await import(src+'berkeley/mlkPlan.js')).unionPlans;
     else if(plan==='doe')plans=(await import(src+'berkeley/libraryPlans.js')).plans;
     else if(plan==='denon'||plan==='deep-time')
       plans=(await import(src+'berkeley/galleryPlans.js')).galleryPlans.filter(f=>f.building===plan);
@@ -30,7 +101,31 @@ async function launch(){
     document.title='World · '+plan+' · '+health.version.id;
     document.body.style.cssText='margin:0;height:100dvh;--world-surface:#fff9ed;--world-ink:#193c3c;--world-gold:#eac464;--f-body:system-ui;--f-display:serif';
     document.body.replaceChildren();
-    indoorMap(document.body,{name:plan,plans,id:plans[0].id,x:0,z:plan==='beckman'?21:0});
+    if(plan==='mccone'){
+      const site={name:'McCone Hall',plans,id:'G',room:'South entrance',x:0,z:0};
+      if(new URLSearchParams(location.search).get('mini')==='1'){
+        // Relative headings from the south sill. Draw only on demand.
+        const {indoorMini}=await import(src+'submaps/mini.js');
+        document.body.style.display='flex';
+        document.body.style.flexWrap='wrap';
+        for(const floor of plans){
+          const button=document.createElement('button'),canvas=document.createElement('canvas');
+          canvas.width=canvas.height=180;
+          canvas.style.cssText='display:block;border-radius:50%';
+          button.append(floor.id,canvas);
+          document.body.append(button);
+          let turn=0;
+          function draw(){
+            indoorMini(canvas.getContext('2d'),canvas.width,{...site,id:floor.id},turn*Math.PI/4);
+          }
+          button.onclick=()=>{turn=(turn+1)%8;draw()};
+          draw();
+        }
+      }else indoorMap(document.body,site);
+      return;
+    }
+    if(plan==='starr')indoorMap(document.body,{name:'C. V. Starr East Asian Library',plans,id:'3',x:0,z:0});
+    else indoorMap(document.body,{name:plan,plans,id:plans[0].id,x:0,z:plan==='beckman'?21:0});
     return;
   }
   const frame=document.createElement('iframe');

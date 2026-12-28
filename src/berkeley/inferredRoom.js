@@ -5,20 +5,21 @@ import {handmade} from './handmade.js';
 import {wallDetail} from './wallDetail.js';
 import {channingReception} from './channingReception.js';
 import * as T from 'three';
+import {roomFinish} from './roomFinish.js';
 import {box,createStore,createSolids} from '../climb/solids.js';
 import {miniature} from './miniatures.js';
 import {glazing} from './glazing.js';
 
 // The bounds are local to a single entrance. A fixed uniform layout lets
 // different streets share the same shader, including the shadow variant.
-function streetWindows(group,openings,key){
+export function streetWindows(group,openings,key){
   const bays=Array.from({length:12},()=>new T.Vector4(0,-1,0,0));
   group.userData.entrance=key;
   // Fitted shop displays project farther out than residential sashes.
   // Cut through the opaque backing and leave the sill and lintel intact.
   const storefront=openings.some(p=>p.framed);
   const reach=storefront ? .66 : openings.some(p=>p.display)?1.08:openings.some(p=>p.bay)?.84:.46;
-  const planes=new Float32Array(bays.length);
+  const planes=new Float32Array(bays.length),depths=new Float32Array(bays.length);
   const windows=glazing(group,`
     if(p.y>0.0 && p.y<5.1 && p.x<1.1 && p.x> -14.5)
     for(int i=0;i<12;i++){
@@ -27,16 +28,20 @@ function streetWindows(group,openings,key){
       float axis=glazingPlanes[i];
       float along=axis==0.0?p.z:p.x;
       float normal=axis==0.0?p.x:sign(axis)*(p.z-axis);
-      if(normal>-.24 && normal<(axis==0.0?${reach}:.46) &&
+      if(normal>-.24 && normal<glazingDepths[i] &&
          abs(along-b.x)<b.y && p.y>b.z && p.y<b.w){
         discard;
       }
-    }`,undefined,bays,planes);
+    }`,undefined,bays,planes,depths);
   const iron='#343649';
   openings.forEach(({id,v,lo,hi,width,pair,rail,side,plane},i)=>{
     const half=width/2,cy=(lo+hi)/2,h=hi-lo;
     const wood=openings[i].lit?'#61435a':'#433a55';
     bays[i].set(v,half,lo,hi);
+    const face=openings[i].face;
+    // Stop just past the opaque insert. Original rails and decorative
+    // ironwork in front of the pane survive the wall cut.
+    depths[i]=side?.46:face!=null?face+.005:reach;
     if(side){
       planes[i]=plane;
       const z=plane+side*.155;
@@ -51,7 +56,11 @@ function streetWindows(group,openings,key){
       if(rail!=null)block(iron,v,rail,z,width,.055,.085);
       return;
     }
-    windows.limit([-.24,lo,v-half],[reach,hi,v+half]);
+    windows.limit([-.24,lo,v-half],[depths[i],hi,v+half]);
+    if(face!=null){
+      windows.pane('bay-'+id,face,lo,hi,v,width,true);
+      return;
+    }
     const block=windows.frame.box;
     if(openings[i].framed){
       // The jambs, rails and posts already belong to the exterior.
@@ -68,28 +77,13 @@ function streetWindows(group,openings,key){
     if(rail!=null)block(wood,.15,rail,v,.095,.064,width);
   });
   const {glass,trim}=windows.install();
-  Object.assign(glass.userData.glazing,{evidence:'Procedural street frontage',estimated:true,training:false});
-  // The painted panes have a dark head and brighter sill. Carry that
-  // gradient into the same four vertices per pane. Blend the actual
-  // glass instead of punching noisy holes in the painted window.
-  const colors=glass.geometry.attributes.color,points=glass.geometry.attributes.position;
-  const tint=new T.Color();
-  openings.forEach(({lit,lo,hi,framed},i)=>{
-    for(let j=i*4;j<i*4+4;j++){
-      const upper=points.getY(j)>(lo+hi)/2;
-      tint.set(framed?(lit?(upper?'#b68c6e':'#d9b28b'):(upper?'#415774':'#617789')):
-        lit?(upper?'#f8ac62':'#ffe4ab'):(upper?'#263452':'#536882'));
-      colors.setXYZ(j,tint.r,tint.g,tint.b);
-    }
-  });
+  Object.assign(glass.userData.glazing,{evidence:openings.some(p=>p.face!=null)?
+    'Estimated from registered facade panes':'Procedural street frontage',estimated:true,training:false});
+  // Keep one neutral transmission while approaching the real room.
   glass.material.dispose();
-  glass.material=new T.MeshBasicMaterial({vertexColors:true,transparent:true,
-    opacity:.17,depthWrite:false,side:T.DoubleSide,forceSinglePass:true});
+  glass.material=new T.MeshBasicMaterial({color:0xa6d4e3,transparent:true,
+    opacity:.115,depthWrite:false,side:T.DoubleSide,forceSinglePass:true});
   windows.street=true;
-  windows.previewDistance=d2=>{
-    const t=Math.min(1,Math.max(0,(14-Math.sqrt(d2))/5));
-    glass.material.opacity=.94-.77*t*t*(3-2*t);
-  };
   windows.dispose=()=>{
     for(const m of [glass,trim]){m.geometry.dispose();m.material.dispose()}
   };
@@ -111,13 +105,26 @@ export function inferredRoom(origin,floor,site,yaw,name,optionsOrSignal,options=
       Math.sin(yaw)>.92 && depth>=5 && width>=5 && ceiling>=3){
     return channingReception(origin,floor,site,yaw,depth,width,ceiling);
   }
-  const group=new T.Group(),store=createStore(),kit=miniature();
-  const marks=foyerMaterials(kit,name);
+  // Generated shop bays belong to their street tile. Run the same layout
+  // for both passes. The tile owns structural boxes, the visitor owns
+  // only small props and the collision store. Never emit a box twice.
+  const bake=options.bakeShop;
+  const group=bake?null:new T.Group(),store=bake?null:createStore(),kit=bake?null:miniature();
+  const marks=options.fixedShop?{
+    box(color,u,h,v,w,t,d,rx=0,ry=0,rz=0){
+      if(!rx&&!ry&&!rz&&Math.max(w,t,d)>=.54)bake?.(color,u,h,v,w,t,d);
+      else if(!bake)kit.box(color,u,h,v,w,t,d,rx,ry,rz);
+    },
+    rod:kit?.rod??(()=>{}),bead:kit?.bead??(()=>{})
+  }:foyerMaterials(kit,name);
   const {box:slab,rod,bead,panel=slab,globe=bead,sign:exitFace=slab,inset=slab}=marks,[x,z]=site(0),y=origin.y+floor;
-  group.name=name+' · Inferred interior';
-  group.position.set(origin.x+x,y,origin.z+z);
-  group.rotation.y=yaw;
+  if(group){
+    group.name=name+' · Inferred interior';
+    group.position.set(origin.x+x,y,origin.z+z);
+    group.rotation.y=yaw;
+  }
   function solid(u,v,w,d,top=Infinity,lo=-Infinity){
+    if(bake)return;
     const [a,b]=site(u,v);
     store.add(box(origin.x+a,origin.z+b,w/2,d/2,yaw,y+lo,y+top,'smooth'));
   }
@@ -126,7 +133,7 @@ export function inferredRoom(origin,floor,site,yaw,name,optionsOrSignal,options=
   const {theme,compact,seed=0}=options;
   const furniture=[];
   // Floor plan axes are across the entrance and inward from the street.
-  const mark=(u,v,w,d)=>furniture.push([v,-u,d,w]);
+  const mark=(u,v,w,d)=>!bake&&furniture.push([v,-u,d,w]);
   const stock=theme?.stock||use;
   const home=use==='house',residential=home||use==='residential';
   const library=/library|bookstore|books/.test(use);
@@ -166,7 +173,7 @@ export function inferredRoom(origin,floor,site,yaw,name,optionsOrSignal,options=
   for(const p of options.streetPanes||[]){
     const {v,width}=p,lo=Math.max(.2,p.lo-floor),hi=Math.min(ceiling-.1,p.hi-floor);
     if(!Number.isFinite(v+width+lo+hi)||width<.45||hi-lo<.5||lo<.2||hi>ceiling-.08||
-       (p.side?v+width/2>-.26||v-width/2< -depth+.22:Math.abs(v)-width/2<1.55||Math.abs(v)+width/2>half-.1)||
+       (p.side?v+width/2>-.26||v-width/2< -depth+.22:Math.abs(v)-width/2<(p.face!=null?1.35:1.55)||Math.abs(v)+width/2>half-.1)||
        apertures.some(q=>q.side===p.side&&Math.abs(q.v-v)<(q.width+width)/2+.08))continue;
     apertures.push({...p,lo,hi,rail:p.rail==null?null:p.rail-floor});
     if(apertures.length===12)break;
@@ -177,19 +184,21 @@ export function inferredRoom(origin,floor,site,yaw,name,optionsOrSignal,options=
     const left=v-wing/2,right=v+wing/2;
     let start=left;
     for(const pane of apertures){
-      if(pane.side||side*pane.v<0)continue;
+      if(options.shellGlass||pane.side||side*pane.v<0)continue;
       const edge=pane.v-pane.width/2;
       slab(cream,lining,ceiling/2,(start+edge)/2,.2,ceiling,edge-start);
       slab(cream,lining,pane.lo/2,pane.v,.2,pane.lo,pane.width);
       slab(cream,lining,(ceiling+pane.hi)/2,pane.v,.2,ceiling-pane.hi,pane.width);
       start=edge+pane.width;
     }
-    slab(cream,lining,ceiling/2,(start+right)/2,.2,ceiling,right-start);
+    // The perforated exterior already owns this face, including partial
+    // panes crossing the room boundary. Retain the full contact surface.
+    if(!options.shellGlass)slab(cream,lining,ceiling/2,(start+right)/2,.2,ceiling,right-start);
     // Glass stays solid. Only the doorway is walkable.
     solid(contact,v,.2,wing,ceiling,0);
     slab(dark,-.04,head/2,side*(opening/2+.05),.08,head,.1);
   }
-  slab(cream,lining,(head+ceiling)/2,0,.2,ceiling-head,opening);
+  if(!options.shellGlass)slab(cream,lining,(head+ceiling)/2,0,.2,ceiling-head,opening);
   solid(contact,0,.2,opening,ceiling,head);
   const sideBay=options.ordinary&&!tenant&&!level&&!press?options.wing:null;
   const lights=Math.ceil(depth/3.5);
@@ -694,6 +703,7 @@ export function inferredRoom(origin,floor,site,yaw,name,optionsOrSignal,options=
     }
   }
   if(tenant&&!till)counter(back+1.15,0,1.7);
+  if(bake)return;
   if(options.ordinary&&!group.userData.estimate)
     group.userData.estimate={source:'footprint',estimated:true,trainingEligible:false};
   const mesh=kit.mesh(group);
@@ -714,9 +724,10 @@ export function inferredRoom(origin,floor,site,yaw,name,optionsOrSignal,options=
         'diffuseColor.rgb *= 0.79+0.42*texture2D(map,vMapUv).r;');
     };
   }
+  if(!mesh.material.map)roomFinish(mesh.material);
   mesh.material.emissive.setHex(0xffffff);
   mesh.material.emissiveIntensity=.09;
-  const windows=apertures.length?streetWindows(group,apertures,
+  const windows=apertures.length&&!options.shellGlass&&!options.fixedShop?streetWindows(group,apertures,
     'street/'+Math.round(x*100)+'/'+Math.round(z*100)):null;
   const extendsRoom=sideBay?(u,v)=>-u>=sideBay.near&&-u<=sideBay.far&&
     v*sideBay.side>=half&&v*sideBay.side<=half+sideBay.span:undefined;

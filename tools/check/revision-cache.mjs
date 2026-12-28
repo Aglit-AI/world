@@ -67,5 +67,19 @@ export function revisionCache(folder, hash, log) {
       for(const name of prior)if(content.test(name)&&!keep.has(name))unlinkSync(file(name));
     } catch(error) { log('Local Dev history unavailable ('+(error.code||'write failed')+').'); }
   }
-  return {read,remember};
+  // Only a retained manifest can authorize a path and digest together.
+  // remember() maintains cached after the initial scan across a Dev restart.
+  let scanned = false;
+  function readDigest(rel,digest) {
+    if (!scanned) {
+      try {
+        for (const name of readdirSync(folder)) if (manifest.test(name)) lookup(name.slice(0,10));
+        scanned = true;
+      } catch { return; }
+    }
+    for (const [id,record] of cached) {
+      if (record.index.get(rel) === digest && Date.now()-record.at < maxAge) return read(id,rel);
+    }
+  }
+  return {read,remember,readDigest};
 }

@@ -1,81 +1,98 @@
-// Only the parked door belongs to the streamed exterior. Hand off the
-// exact same aperture to openThreshold when the inside group mounts.
+// Public F1 pairs only. The streamed exterior owns the leaves throughout
+// the visit. The room owns contacts and receives eased travel from the pilot.
+import {Group} from 'three';
+import {box} from '../climb/solids.js';
 import {miniature} from './miniatures.js';
 import {sheet} from './glazing.js';
 
-const closed=new WeakMap();
-// Tile refresh can replace both the old mesh and the door object while
-// the interior remains mounted. Share the handoff across the two Bovard
-// representations. Retain no district geometry after a tile is released.
-const active=new Map();
-function portal(id){
-  if(id==='usc-bovard-east'||id==='usc-bovard-front')return 'usc-bovard';
-  if(id==='usc-doheny-front')return 'usc-doheny';
+const half=1.2,reach=half-.004,back=.046;
+const sides=[-1,1];
+// The two Bovard representations are alternatives for the same approach.
+// Retain only weak references to streamed art, never a tile or a room.
+const registered=new WeakSet();
+const portals=new Map([
+  ['usc-bovard-east',{}],['usc-doheny-front',{}],['usc-leavey-front',{}]
+]);
+portals.set('usc-bovard-front',portals.get('usc-bovard-east'));
+
+function swing(pair,angle){
+  for(let i=0;i<2;i++)pair.children[i].rotation.y=sides[i]*angle;
 }
-function park(state,mesh){
-  if(!mesh?.visible)return;
-  state.hidden.push(new WeakRef(mesh));
-  mesh.visible=false;
-}
+
 export function parkedEntry(parent,door,base,glazed){
-  const frame=miniature(),panes=miniature(),components=[];
-  const c=Math.cos(door.normal),s=Math.sin(door.normal);
-  const p=(a,h)=>[door.x-c*a,base+h,door.z+s*a];
-  const post=(a,h,w,t,col,depth=.09)=>frame.box(col,...p(a,h),w,t,depth,0,door.normal);
-  for(const sign of [-1,1]){
-    const a=sign*.6;
+  const portal=portals.get(door.id);
+  if(!portal)return;
+  const pair=new Group();
+  pair.name=door.id+' · hinged pair';
+  pair.position.set(door.x,base,door.z);
+  pair.rotation.y=door.normal-Math.PI/2;
+  for(const sign of sides){
+    // +X faces out. Put the hinge on the inner arris so the rails clear
+    // the masonry during the swing. Keep a small meeting gap at centre.
+    const hinge=new Group();
+    hinge.position.set(-back,0,sign*half);
+    pair.add(hinge);
+    const frame=miniature(),a=sign*.6;
+    const z=v=>(v-sign*half)*reach/half;
+    const post=(v,h,w,t,col,depth=.09)=>frame.box(col,back,h,z(v),depth,t,w*reach/half);
     if(!glazed){
-      // Keep the simplified opaque leaves consistent with the active
-      // hinged assembly in openThreshold.trim. Hardware dimensions are
-      // model estimates. No fixed handle remains when the leaves swing.
       post(a,1.37,1.2,2.74,'#633e2c',.07);
       for(const h of [.63,2.03])post(a,h,.94,1.02,'#a86940',.092);
       post(sign*.16,1.13,.05,.34,'#ecbd6c',.14);
-      continue;
+    }else{
+      for(const edge of [-1,1])post(a+edge*.535,1.37,.13,2.74,'#633e2c');
+      for(const [h,t] of [[.078,.156],[1.29,.16],[2.662,.156]])post(a,h,.96,t,'#633e2c');
+      post(a,.68,.96,1.06,'#a86940');
     }
-    // Match the hinged leaf in openThreshold.trim before it mounts.
-    for(const edge of [-1,1])post(a+edge*.535,1.37,.13,2.74,'#633e2c');
-    for(const [h,t] of [[.078,.156],[1.29,.16],[2.662,.156]])post(a,h,.96,t,'#633e2c');
-    post(a,.68,.96,1.06,'#a86940');
-    panes.surface(1,1,(u,v)=>[...p(a+.956*(u-.5),1.36+1.23*v),'#a6cedb'],false);
-    components.push({id:'usc-leavey/front/closed-'+sign,glass:true,lightSource:false,
-      first:components.length*6,count:6,collision:'closed-leaf',revision:'usc-door-2',estimated:true});
+    const mesh=frame.mesh(hinge);
+    mesh.name=door.id+'/leaf/'+sign;
+    // Independently drawn moving trim is outside the shell cut.
+    mesh.userData.detailTier=1;
+    mesh.userData.glazing={id:mesh.name,revision:'usc-door-4',estimated:true,glass:false,lightSource:false};
+    if(glazed){
+      const panes=miniature();
+      panes.surface(1,1,(u,v)=>[back,1.36+1.23*v,z(a+.956*(u-.5)),'#a6cedb'],false);
+      const win=sheet(panes,hinge,[{id:'usc-leavey/front/closed-'+sign,glass:true,lightSource:false,
+        first:0,count:6,collision:'moving-leaf',revision:'usc-door-4',estimated:true}]);
+      win.userData.detailTier=1;
+      Object.assign(win.userData.glazing,{revision:'usc-door-4',lightSource:false,evidence:'Leavey Library entrance'});
+    }
   }
-  const mesh=frame.mesh(parent);
-  mesh.name=door.id+' · closed';
-  mesh.userData.glazing={id:door.id+'/parked-frame',revision:glazed?'usc-door-2':'usc-door-3',estimated:true,glass:false,lightSource:false};
-  if(glazed){
-    const win=sheet(panes,mesh,components);
-    Object.assign(win.userData.glazing,{revision:'usc-door-2',lightSource:false,evidence:'Leavey Library entrance'});
-  }
-  closed.set(door,mesh);
-  const state=active.get(portal(door.id));
-  if(state)park(state,mesh);
+  swing(pair,portal.angle??0);
+  registered.add(door);
+  portal.pair=new WeakRef(pair);
+  parent.add(pair);
 }
+
 export function connectEntry(door,room){
-  const proxy=closed.get(door),key=portal(door.id);
-  if(key){
-    room.group.addEventListener('added',()=>{
-      let state=active.get(key);
-      if(!state)active.set(key,state={count:0,hidden:[]});
-      state.count++;
-      park(state,proxy);
-    });
-    room.group.addEventListener('removed',()=>{
-      const state=active.get(key);
-      if(!state||--state.count)return;
-      active.delete(key);
-      for(const ref of state.hidden){
-        const mesh=ref.deref();
-        if(mesh)mesh.visible=true;
-      }
-    });
-  }else if(proxy){
-    room.group.addEventListener('added',()=>{proxy.visible=false});
-    room.group.addEventListener('removed',()=>{proxy.visible=true});
-  }
-  // Use the bounded indoor sweep on these rooms only. Inferred venues
-  // share an object, so do not attach a flag to the reusable venue.
   room.sweepEntry=true;
+  const portal=portals.get(door.id);
+  // A fallback drawing can reuse Bovard’s ID without mounting a pair.
+  // Never give that drawing an invisible gate from the previous tile.
+  if(!registered.has(door)||!portal?.pair?.deref())return room;
+  const {position:{x,y,z},rotation:{y:yaw}}=room.group;
+  const c=Math.cos(yaw),s=Math.sin(yaw);
+  const contacts=sides.map(()=>room.store.add(box(x,z,.046,reach/2,yaw,y,y+2.74,'smooth',
+    {noGrip:true,sweepRadius:2.6})));
+  function pose(angle){
+    for(let i=0;i<2;i++){
+      const sign=sides[i],q=contacts[i];
+      const u=-back,v=sign*half,d=-sign*reach/2;
+      q.c=Math.cos(yaw+sign*angle);
+      q.s=Math.sin(yaw+sign*angle);
+      q.x=x+c*u+s*v+q.c*back+q.s*d;
+      q.z=z-s*u+c*v-q.s*back+q.c*d;
+    }
+  }
+  pose(0);
+  // Do not drive the exterior when a background resident is constructed.
+  // The active visit owns both approaches, occupancy and interrupted exits.
+  room.setEntranceProgress=t=>{
+    const angle=t*Math.PI/2;
+    portal.angle=angle;
+    const pair=portal.pair.deref();
+    if(pair)swing(pair,angle);
+    pose(angle);
+  };
   return room;
 }

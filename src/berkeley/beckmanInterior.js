@@ -122,7 +122,7 @@ function build(b,{box,tri,ground,offset,store}){
   art.approachProfile={run,landing,width:stairWidth,rise,steps:n,headroom:b.lift-art.level};
   for(let j=0;j<n-1;j++){
     const h=treadHeight(j+1);
-    block(0,h-.675,head+(j+.5)*run/(n-1),stairWidth,1.35,run/(n-1)+.003,0,'#cbbba6',null,{id:'south/tread/'+j,type:1});
+    block(0,h-.675,head+(j+.5)*run/(n-1),stairWidth,1.35,run/(n-1),0,'#cbbba6',null,{id:'south/tread/'+j,type:1});
   }
   // Paired handrails in Caltech's oblique south entrance photograph.
   // Heights, profile and post spacing are estimated. Keep the sill clear.
@@ -178,7 +178,19 @@ function build(b,{box,tri,ground,offset,store}){
     // Oak returns on the lobby face. No trim projects into either aisle.
     if(Math.abs(i)<=6){
       const panel=(d,h,w,t,depth,paint)=>block(s*(house+.15)+c*d,h,c*(house+.15)-s*d,w,t,depth,a,paint);
-      if(!passage){
+      // https://auditoriums.caltech.edu/documents/22112/beckman_house_venue.pdf
+      // https://auditoriums.caltech.edu/beckman-auditorium (gallery)
+      // Undated, reviewed 2026. Paired routes: medium confidence. Casing
+      // dimensions and finish estimated. Keep both plan openings clear.
+      if(passage){
+        const trim=.105;
+        for(const side of [-1,1]){
+          const d=side*(portalWidth+trim)/2;
+          panel(d,portalHead/2,trim,portalHead,.09,'#ab7951');
+          panel(d,.14,trim,.28,.12,'#564438');
+        }
+        panel(0,portalHead+.08,portalWidth+2*trim,.16,.1,'#ab7951');
+      }else{
         for(let j=-3;j<=3;j++)panel(j*.32,1.54,.285,2.76,.09,j%2?'#aa704b':'#915838');
         for(const h of [.15,2.96])panel(0,h,2.35,.095,.17,gold);
         if(i%2===0){
@@ -190,13 +202,8 @@ function build(b,{box,tri,ground,offset,store}){
       block(s*20.1,4.26,c*20.1,2.62,.19,3.65,a,'#e2c7a5');
     }
   }
-  // Narrow brass inlay picks out the two entrances from the south door.
+  // Keep the filtered floor continuous through both approaches.
   for(const side of [-1,1]){
-    for(let j=0;j<13;j++){
-      const u=(j+.5)/13,dx=portalX-.64,dz=doorZ-.23-portalZ;
-      block(side*(.64+dx*u),.007,portalZ+dz*(1-u),.05,.014,Math.hypot(dx,dz)/13,
-        -side*Math.atan2(dx,dz),gold);
-    }
     const wallSide=side<0?'west':'east';
     block(side*17,2.8,-4.4,.42,5.6,17.2,0,cream,'wall',{id:'orchestra/plaster/'+wallSide,type:2});
     // Continue to the ceiling behind the photographed upper sconces.

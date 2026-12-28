@@ -1,3 +1,4 @@
+import {stacksSurface} from './stacksSurface.js';
 // Vector tiles often dissolve a building relation into several independently
 // coloured polygons. Reassemble only where the geometry supports a shared
 // structure. Never force a city's style onto unrelated nearby buildings.
@@ -162,6 +163,10 @@ export function structuralParts(cells,inside){
 }
 
 export function staircase(b,{box,coat,ground}){
+  if(b.steps.stacksTerrace){
+    const {surface}=stacksSurface(ground);
+    return (x,z)=>surface(x,z)??b.eave;
+  }
   const {w,dx,dz,run,start}=b.steps,yaw=-Math.atan2(dz,dx);
   const foot=ground(b.x+dz*run/2,b.z-dx*run/2);
   const floor=start?b.base+start:Math.min(b.eave-.15,foot);

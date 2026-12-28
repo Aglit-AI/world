@@ -1,23 +1,26 @@
-// Original geometry from the library's public visual tour and biosplan.png.
+// https://libapps.s3.amazonaws.com/accounts/20577/images/biosplan.png (2018, high confidence:
+// entry, two mezzanines, paired stairs, lift and group rooms). Restrooms outside via VLSB stairs.
+// https://www.lib.berkeley.edu/sites/default/files/images/bios_vtour_atrim.jpg (undated,
+// reviewed 2026, high confidence glass bridges and steel V braces, estimated sections and spacing).
+// https://www.openstreetmap.org/relation/94099 (2024, building only). All interior dimensions estimated.
 // All positions relative to VLSB's public north entrance. No second shell.
 import * as T from 'three';
 import {buildCirculation} from '../submaps/buildCirculation.js';
 import {installLifts} from './libraryLifts.js';
 import {atrium} from './campusVisitFit.js';
 import {axis,mouth,clear,lift,ids,rise,stairs} from './koshlandPlan.js';
-
 const cream=0xe4dfcf,bronze=0x504844,oak=0x965236,steel=0x657579,rail=0x3a4446;
 const paper=0xf4ead3,green=0x33534d;
 const tones=[0x8a3530,0xc89449,0x47787d,0x415065,0x5a6246,0xbdaf89,0x633846];
 const base=atrium.storey;
-export function installKoshland(group,plans,barrier,Y){
+export function installKoshland(group,plans,barrier,Y,seats){
  const root=new T.Group();
  root.position.set(atrium.opening,0,axis);root.rotation.y=Math.PI;
  root.name='2101 · Marian Koshland Bioscience Library';group.add(root);
  group.koshland=root;
  const batches=new Map(),pose=new T.Object3D();
- function box(x,y,z,w,h,d,color,kind='finish',turn=0){
-  pose.position.set(x,y,z);pose.rotation.set(0,turn,0);pose.scale.set(w,h,d);pose.updateMatrix();
+ function box(x,y,z,w,h,d,color,kind='finish',turn=0,pitch=0){
+  pose.position.set(x,y,z);pose.rotation.set(pitch,turn,0);pose.scale.set(w,h,d);pose.updateMatrix();
   if(!batches.has(kind))batches.set(kind,[]);
   batches.get(kind).push([pose.matrix.clone(),color]);
  }
@@ -39,6 +42,16 @@ export function installKoshland(group,plans,barrier,Y){
   m.name=title;m.position.set(x,y,z);m.rotation.y=turn;
   m.userData={glass:false,lightSource:false,estimated:true};root.add(m);
  }
+ const studySeats=[];
+ function studyChair(x,y,z,side=1){
+  // The half-turn maps local -Z to gallery +Z for the near row.
+  stop(x,y,z,.46,.44,.44);
+  for(const dx of [-.18,.18])for(const dz of [-.17,.17])
+   box(x+dx,y+.19,z+dz,.04,.38,.04,oak);
+  box(x,y+.4,z,.46,.08,.44,green);
+  box(x,y+.63,z+side*.19,.46,.48,.055,oak);
+  studySeats.push({x:atrium.opening-x,y,z:axis-z,yaw:side>0?0:Math.PI,width:.46,height:.44});
+ }
  const sheets=ids.map(id=>plans.find(f=>f.id===id));
  const circulation=buildCirculation(sheets,{
   covered:(_,item)=>!item.koshland,wall,
@@ -52,7 +65,7 @@ export function installKoshland(group,plans,barrier,Y){
    }
    const stair=w===2.4&&d<.4;
    box(x,y-.075,z,w,.15,d,stair?0xb6ada0:0x71877d,stair?'finish':'carpet');
-   if(stair)box(x,y-.009,z,w,.018,.035,steel);
+   // Keep the tread top opaque and uninterrupted. No coplanar trim.
   }
  });
  // Clear 3.6 m through the atrium wall, then two open lanes around
@@ -109,15 +122,24 @@ export function installKoshland(group,plans,barrier,Y){
     plaque('GROUP STUDY',-60.326,y+2.65,gate,Math.PI/2,1.14);
     wall(-62.56,y,z+d/2,.72,.75,1.15,oak);
     box(-62.56,y+.756,z+d/2,.76,.045,1.19,paper);
-    wall(-62.32,y,z+d/2+.83,.43,.43,.4,green);
+    studyChair(-62.36,y,z+d/2+.84);
    }
    for(const z of [22.75,45.2]){
     wall(-57.42,y,z,2.8,.74,.96,oak);
-    for(const sign of [-1,1])wall(-57.42+sign*.8,y,z+.79,.48,.44,.48,green);
+    for(const sign of [-1,1])studyChair(-57.42+sign*.8,y,z+.85);
    }
   }
   if(i){
-   for(const z of [28.775,39.175])glass(-50.06,y+.04,z,.05,1.01,2.68);
+   for(const z of [28.775,39.175]){
+    glass(-50.06,y+.04,z,.05,1.01,2.68);
+    // Stay on the atrium face of the guard, clear of stair and lift openings.
+    box(-50.01,y-.105,z,.13,.21,2.68,steel);
+    box(-49.97,y+rise/2-.09,z,.09,rise,.09,rail);
+    for(const side of [-1,1]){
+     box(-50.06,y+.53,z+side*1.27,.06,1.06,.06,steel);
+     box(-49.93,y+.64,z+side*.64,.035,.035,Math.hypot(1.28,1.48),steel,'finish',0,-side*Math.atan2(1.48,1.28));
+    }
+   }
    // Cross the open atrium to the lift, with a return at its far end.
    glass(-45.54,y+.03,35.28,.05,1.02,5.14);
    for(const z of [30.15,37.85])glass(-47.75,y+.03,z,4.5,1.02,.045);
@@ -127,18 +149,16 @@ export function installKoshland(group,plans,barrier,Y){
   for(const [,a,b] of stairs){
    const dz=b-a;
    for(const x of [-52.74,-50.26]){
-    if(i===2){if(x< -52)glass(x,y+.03,(a+b)/2,.05,1.04,5.6);continue}
+    if(i===2){glass(x,y+.03,(a+b)/2,.05,1.04,Math.abs(dz));continue}
     // Side guards stay outside the 2.4m clear flight. Keep both ends open.
     stop(x,y,(a+b)/2,.08,rise+1,5.6);
-    // Steel stringer, open balustrade and timber grip follow the tread rise.
-    for(let step=0;step<10;step++){
-     const t=(step+.5)/10;
-     box(x,y+t*rise-.05,a+dz*t,.085,.38,.57,steel);
-     box(x,y+t*rise+.45,a+dz*t,.041,1.01,.041,rail);
-     for(let k=0;k<4;k++){
-      const u=(step+(k+.5)/4)/10;
-      box(x,y+u*rise+.94,a+dz*u,.085,.097,.15,oak);
-     }
+    // Continuous stringers bear under the 20 treads and meet the landing edges.
+    const pitch=-Math.atan(rise/dz),length=Math.hypot(rise,dz),mid=(a+b)/2;
+    box(x,y+rise/2-.115,mid,.19,.23,length,steel,'finish',0,pitch);
+    box(x,y+rise/2+1,mid,.08,.075,length,oak,'finish',0,pitch);
+    for(let step=0;step<=10;step++){
+     const t=step/10;
+     box(x,y+t*rise+.48,a+dz*t,.041,1.08,.041,rail);
     }
    }
    if(i===0)wall(-51.5,y,b,2.4,2.94,.07,steel);
@@ -222,7 +242,11 @@ export function installKoshland(group,plans,barrier,Y){
    if(pcs)monitor(x,base+.785,z+dz);
    for(const side of pcs?[1]:[-1,1]){
     const a=x+side*.94;
-    wall(a,base,z+dz,.48,.44,.49,oak);
+    const height=.44,width=.49;
+    wall(a,base,z+dz,.48,height,width,oak);
+    // The library child is turned 180 degrees. Register in gallery space
+    // just like stop(), facing the tabletop rather than the chair back.
+    seats.push({x:atrium.opening-a,y:base,z:axis-(z+dz),yaw:side*Math.PI/2,width,height});
     box(a+side*.21,base+.66,z+dz,.055,.51,.49,oak);
    }
   }
@@ -257,6 +281,26 @@ export function installKoshland(group,plans,barrier,Y){
  const lifts=installLifts({T,root,wall,box,zone:()=>{},plaque,base:Y,plans:sheets,
   liftBanks:[{id:lift.id,name:'Koshland',levels:ids,dir:1,xs:[lift.x],z:lift.z,labels:{2:'Entry',LM:'Lower',UM:'Upper'}}]});
  lifts.bind((x,z)=>stop(x,base,z,1.57,2.56,.12));
+ // https://guides.lib.berkeley.edu/Bioscience-Tour (reviewed 2026): three
+ // group areas by new journals, one with a media screen. The 2018 plan also
+ // locates study space at both upper stair ends. High confidence in zones,
+ // low in individual table positions, seat counts and dimensions (estimated).
+ function studyTable(x,y,z,media=false,shared=false){
+  const width=shared?1.92:2.36;
+  stop(x,y,z,width,.75,.88);
+  box(x,y+.715,z,width,.07,.88,oak);
+  for(const side of [-1,1]){
+   box(x+side*(width/2-.16),y+.34,z,.075,.68,.74,steel);
+   studyChair(x+side*.5,y,z+.86);
+   if(shared)studyChair(x+side*.5,y,z-.86,-1);
+  }
+  if(media)monitor(x-.79,y+.75,z);
+ }
+ // Stay west of the landing pillars and outside both 2.4 m stair mouths.
+ for(const z of [22.5,44.75])studyTable(-56.85,base+2*rise,z);
+ for(const x of [-33.96,-30.45])studyTable(x,base,55.36,x< -33,true);
+ studyTable(-24.06,base,51.24,false,true);
+ seats.push(...studySeats);
  finish(root,batches);
  return {circulation,lifts,
   contains:(x,z)=>x<=mouth+.08&&((x>=-22&&Math.abs(z-axis)<=3.08)||
@@ -270,7 +314,6 @@ export function installKoshland(group,plans,barrier,Y){
   }
  };
 }
-
 // Two tiled finishes, repeated in metres. The two inexpensive light fields
 // sample the strip centers in room space, independent of outdoor exposure.
 function finish(root,batches){

@@ -26,9 +26,9 @@ export function dormWall(b,{i,x,z,u,v,l,base,wall,box,signs,ground,sign,compact}
   if(l<1.1)return;
   const dx=(u-x)/l,dz=(v-z)/l,yaw=-Math.atan2(dz,dx);
   const site=(a,d)=>[x+a*dx+sign*dz*d,z+a*dz-sign*dx*d];
-  function bar(a,d,y,w,h,t,color){
+  function bar(a,d,y,w,h,t,color,role){
     const [px,pz]=site(a,d);
-    box(px,y,pz,w,h,t,yaw,color);
+    box(px,y,pz,w,h,t,yaw,color,role);
   }
   const trim=0xcfd0bd,sky=0x687983,top=wall-.13;
   const half=l/2,grade=ground(...site(half,.38));
@@ -40,7 +40,11 @@ export function dormWall(b,{i,x,z,u,v,l,base,wall,box,signs,ground,sign,compact}
   if(light<top-.2){
     bar(half,.08,(top+light)/2,l,top-light,.16,trim);
     bar(half,.165,light,l,.16,.22,green);
-    if(!compact)for(let a=.32;a<l;a+=.56)bar(a,.167,(top+light)/2,.035,top-light,.049,0xa7ae9a);
+    // Terminate siding at the window heads.
+    if(!compact)for(let a=.32;a<l;a+=.56){
+      const bottom=Math.max(light,top-.54*floor+1.065);
+      if(top>bottom)bar(a,.167,(top+bottom)/2,.035,top-bottom,.049,0xa7ae9a);
+    }
   }
   if(l<2.25)return;
   const entry=i===b.entryEdge;
@@ -53,6 +57,8 @@ export function dormWall(b,{i,x,z,u,v,l,base,wall,box,signs,ground,sign,compact}
     }
     if(!compact&&light>path){
       for(let h=light-.25;h>path+.2;h-=.4){
+        const row=Math.round((top-h)/floor-.54);
+        if(row>=0&&row<4&&Math.abs(h-(top-(row+.54)*floor))<1.07)continue;
         bar(a,.018,h,pitch-.02,.034,.05,shade);
       }
     }
@@ -73,7 +79,7 @@ export function dormWall(b,{i,x,z,u,v,l,base,wall,box,signs,ground,sign,compact}
       if(y<path+1||door&&y<path+3.48)continue;
       const w=Math.min(2.08,pitch*.64),out=k===0?.27:pale?.38:.09;
       bar(a,out,y,w+.19,2.13,.17,lintel);
-      bar(a,out+.115,y,w,1.88,.088,(j+k)%4?sky:0x445969);
+      bar(a,out+.115,y,w,1.88,.088,(j+k)%4?sky:0x445969,'pane');
       bar(a,out+.19,y,.083,1.94,.077,green);
       bar(a,out+.18,y+.13,w,.09,.073,green);
       if(!compact&&(j+2*k)%3)bar(a,out+.166,y+.57,w-.05,.67,.055,0xd1d1c6);

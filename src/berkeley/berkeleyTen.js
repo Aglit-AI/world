@@ -75,7 +75,7 @@ export function berkeleyWall(b,{i,ring,sign,ground,box,tri,signs,wall}){
       const h=top-base;
       if(Number.isFinite(h)&&h>8&&!b.outlets?.some(o=>[5,6].includes(o.front?.i))){
         if(i===6)return true;
-        const block=(s,y,d,w,a,t,c)=>box(...pt(s,y,d),w,a,t,yaw,c);
+        const block=(s,y,d,w,a,t,c)=>box(...pt(s,y,d),w,a,t,yaw,c,c===glass?'pane':undefined);
         const step=len/3,r=Math.min(step*.348,h*.223),spring=top-1.75-r;
         const sill=base+3.33,glass=0x42555c,light=0xe7decb,shadow=0x928773;
         const mid=(spring+sill)/2,span=spring-sill;
@@ -142,7 +142,7 @@ export function berkeleyWall(b,{i,ring,sign,ground,box,tri,signs,wall}){
   const nx=sign*(v-z)/L,nz=sign*(x-u)/L,yaw=Math.atan2(nx,nz);
   const at=(a,y,d)=>[(x+u)/2+nz*a+nx*d,y,(z+v)/2-nx*a+nz*d];
   const grade=(a,d=.15)=>{const [X,,Z]=at(a,0,d);return ground(X,Z)};
-  const block=(a,y,d,w,h,t,c)=>box(...at(a,y,d),w,h,t,yaw,c);
+  const block=(a,y,d,w,h,t,c,role)=>box(...at(a,y,d),w,h,t,yaw,c,role);
   const band=(y,h,t,c)=>block(0,y,t*.5,L,h,t,c);
   const primary=i===p.main,door=primary||p.side.includes(i);
   const classic=['stone','mining','grille','lintel','garden','triple','sash'].includes(k);
@@ -161,7 +161,7 @@ export function berkeleyWall(b,{i,ring,sign,ground,box,tri,signs,wall}){
   const portal=door&&width>=1.7&&H>3.04;
   if(portal){
     const [X,,Z]=at(0,0,0);
-    b.doors.push({x:X,z:Z,normal:yaw,length:width,primary,y:bottom});
+    b.doors.push({x:X,z:Z,normal:yaw,length:width,primary,y:bottom,glazedEntry:true});
     const count=triple?3:k==='auditorium'&&width>4?2:1;
     const span=width/count,h=Math.min(2.6,H-.85);
     block(0,bottom+h*.5,.085,width+.28,h+.18,.18,frame);
@@ -170,7 +170,7 @@ export function berkeleyWall(b,{i,ring,sign,ground,box,tri,signs,wall}){
       for(const s of [-1,1]){
         const c=a+s*span/4;
         block(c,bottom+h*.49,.195,span*.46,h*.96,.09,classic||timber?oak:frame);
-        block(c,bottom+h*.58,.25,span*.37,h*(classic ? .51:.73),.045,glass);
+        block(c,bottom+h*.58,.25,span*.37,h*(classic ? .51:.73),.045,glass,'pane');
         block(a+s*.138,bottom+1.1,.308,.052,.5,.066,0xc3985d);
       }
     }
@@ -232,7 +232,7 @@ export function berkeleyWall(b,{i,ring,sign,ground,box,tri,signs,wall}){
       if(y-h/2<grade(a)+.32||portal&&Math.abs(a)<(width+w)/2+.57&&y-h/2<bottom+3.96)continue;
       const d=projecting ? .55:k==='logs' ? .19:.105;
       block(a,y,d/2,w+.16,h+.18,d+.07,frame);
-      block(a,y,d+.055,w,h,.055,glass);
+      block(a,y,d+.055,w,h,.055,glass,'pane');
       const panes=k==='grille'?5:projecting||k==='lab'||k==='craft'?3:2;
       for(let t=1;t<panes;t++)block(a+w*(t/panes-.5),y,d+.11,.065,h,.055,frame);
       if(classic||timber||k==='oriel'||k==='lab')block(a,y+h*.16,d+.11,w,.07,.065,frame);

@@ -32,7 +32,10 @@ export function surveyRoof(b){
   const style=b.styleInfo?.type;
   const terrace=style==='terrace'||mid-lower>5&&mid-b.eave>3;
   const pitched=!terrace&&upper-b.eave>1.35&&['clay','classical','victorian'].includes(style);
-  if(b.profile){
+  if(b.name==='C V Starr East Asian Library'){
+    // Keep the sampled central rise and the lower edges on all four sides.
+    // The generic median deck loses this rise on a modern roof.
+  }else if(b.profile){
     // The survey already fits an apex to this tower.
   }else if(pitched){
     // A continuous hip follows every exterior and courtyard edge. Interior

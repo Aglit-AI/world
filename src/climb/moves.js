@@ -37,6 +37,31 @@ export function createMover(S, ground, say = () => {}) {
   }
   const clearOver = (v) => { const g = Math.max(ground(v.over.x, v.over.z), S.floor(v.over.x, v.over.z, v.top - 0.3)); if (g > v.top + 0.2) return false; const o = S.resolve(v.over.x, v.over.z, 0.36, Math.max(g, v.top - 1.2) + 0.5, _o); return Math.hypot(o.x - v.over.x, o.z - v.over.z) < 0.08 && S.ceiling(v.over.x, v.over.z, v.top) > v.top + 1.5; };
 
+  // Directional jump at a nearby crown. No push timer or automatic
+  // vault on a walk through foliage. Query only on the jump edge.
+  function ontoPlant(b, u) {
+    const [ux, uz] = u;
+    let land, distance = 1.15;
+    S.each(b.x, b.z, distance, q => {
+      if (!q.low || q.kind !== 'plant' || !q.dome || !q.r) return;
+      const dx = q.x - b.x, dz = q.z - b.z;
+      const d = dx * ux + dz * uz, side = dx * uz - dz * ux;
+      if (d < .3 || d >= distance || Math.abs(side) > q.r * .45) return;
+      const y = q.top + q.dome * Math.sqrt(1 - (side / q.r) ** 2);
+      if (y - b.y < .36 || y - b.y > CLIMB.vault) return;
+      const x = b.x + ux * d, z = b.z + uz * d;
+      if (!fits(S, x, z, y, ground)) return;
+      // Never cross a planter rim, railing or another trunk to get there.
+      for (let t = 0; t <= d; t += .15) {
+        const a = b.x + ux * t, c = b.z + uz * t;
+        if (S.resolve(a, c, .3, b.y + .18, _o).hit || S.ceiling(a, c, b.y + .1) < y + 1.7) return;
+      }
+      land = { x, z, y }; distance = d;
+    }, b.y);
+    if (!land) return;
+    onto(b, { land, lip: { x: land.x, z: land.z, y: land.y } }, u, .36, 0);
+  }
+
   function start(dt, i, b) {
     if (i.wm < 0.4) { push = 0; return; }
     const onFeet = i.base === 'ground' || i.base === 'dash', pace = Math.hypot(i.vx, i.vz), u = [i.wx, i.wz];
@@ -44,6 +69,9 @@ export function createMover(S, ground, say = () => {}) {
     if (!onFeet && i.base !== 'air' && !flying) return;
     const reach = Math.max(onFeet ? 0.5 + Math.min(pace, 10) * 0.1 : 0.66, i.walkUp ? (i.walkUp + .24) * 1.65 : .28);
     const v = survey(S, b.x, b.z, b.y, u[0], u[1], reach, onFeet ? CLIMB.step : CLIMB.air, ground);
+    if (!v && onFeet && i.walkUp && i.hands && i.jump && !i.drop && pace < 3.2) {
+      push = 0; ontoPlant(b, u); return;
+    }
     if (!v || v.into < (i.walkUp ? .37 : .5)) { push = 0; return; }
     // Walk up to a bench or examine a plinth without vaulting it on
     // approach. Start the timer at contact, facing the same fixed prop.

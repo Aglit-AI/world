@@ -93,6 +93,9 @@ export function addNorthside({city,ground,offset,store,points,trees,survey}){
   // Standalone shell includes the recessed café, both ends and roof.
   // Detail failures must never leave an empty lot with solid walls.
   mount('Etcheverry Hall');
+  // campus.json #11 is absent from model.json. Register only the mounted
+  // map outline. A second solid footprint would seal the F3 café recess.
+  city.userData.etcheverryOutline={name:'Etcheverry Hall',rim:[outline]};
   // Deep concrete spandrels, alternating brick and glazing, east entrances
   // and a lower west service elevation. Long rails share one box per floor.
   const endNorth=-2.34,endSouth=75.64;

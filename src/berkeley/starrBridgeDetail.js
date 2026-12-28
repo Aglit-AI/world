@@ -19,7 +19,7 @@ export function starrBridgeDetail(t, deck, point, quad, ground) {
   const delta = Number.isFinite(rise) && Math.abs(rise) <= .85 ? rise : 0;
   const bridge = (s,h,d) => point(t+s, deck+h+delta*(s-start)/(end-start), outer(s)+d);
   // The Glade end is the outside face of the existing south cheek.
-  const overlook = (s,h,d) => point(t-d, deck+h, s);
+  const overlook = (s,h,d) => point(t-s, deck+h, 9.4+d-6.435);
 
   function strip(frame,a,b,low,high,inner,face,key) {
     const section = s => [frame(s,low,inner),frame(s,high,inner),
@@ -64,8 +64,7 @@ export function starrBridgeDetail(t, deck, point, quad, ground) {
   }
   strip(bridge,start,end,1.06,1.095,-.11,-.055,'cap');
 
-  // Outboard apron and comb return below the Glade view. Existing coping
-  // projects to -6.28 and its top is deck + .8575. No railing across a tread.
+  // Keep the comb return on the street edge, parallel to the entrance walk.
   course(overlook,.58,4.04,-.34,.72,6.435,3);
   for (let i=0;i<23;i++) {
     const s=.66+i*.15;

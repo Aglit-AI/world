@@ -1,0 +1,134 @@
+// map-ref: campus-slot-56-south
+// UC Berkeley McCone BEP, generated 2023-04-27. Pages 18,20,22,24,26,28.
+// https://geography.berkeley.edu/sites/default/files/mccone_bep_2023.pdf
+// Earth Sciences and Map Library, undated. https://www.lib.berkeley.edu/sites/default/files/eartfloorplan.pdf
+// Reviewed 2026-12-28. Public routes only. Preserve the documented G,1–5
+// numbering. Lab, office and freight areas are excluded rather than guessed.
+// Left on the landscape sheet is south. Register the south exit at (109,520)
+// in the 1000px rendering. 787px to the north wall, 75m on OSM/model rim.
+// F5 uses the F1 frame after rescaling its longer 841px wall and shifting
+// the south edge from px68. Door widths, flights and room heights are fits.
+const source='https://geography.berkeley.edu/sites/default/files/mccone_bep_2023.pdf';
+export const point=(px,py)=>[(520-py)*.095,(px-109)*.095];
+export const ids=['G','1','2','3','4','5'],rise=3.32;
+
+export function mcconePlans(){
+ return ids.map((id,n)=>{
+  const rooms=[],features=[],doors=[],furniture=[],stairs=[],lifts=[];
+  const plan={id,building:'campus-slot-56-south',revision:2,floorLabel:n?'F'+n:'G',
+   y:n*rise,source:source+'#page='+(18+n*2),estimated:true,excerpt:true,trainingEligible:false,
+   rooms,features,doors,furniture,stairs,lifts};
+  function rect(a,b,c,d,name='',key='',kind='hall'){
+   const [x,z]=point(a,d);
+   const r={id:key||id+'-passage-'+rooms.length,name,x,z,w:(d-c)*.095,d:(b-a)*.095,kind};
+   rooms.push(r);return r;
+  }
+  function portal(px,py,along,width=1.4){
+   const [x,z]=point(px,py);
+   doors.push([x,z,along?width:0,along?0:width]);
+  }
+  function publicRoom(k,a,b,c,d,opening,type='Classroom',flip=false,side=false){
+   const r=rect(a,b,c,d,type+' '+k,k,type.includes('restroom')?'restroom':'room');
+   r.enclosed=true;
+   const px=side?b:opening,py=side?opening:flip?d:c;
+   portal(px,py,side);
+   if(r.kind==='restroom')features.push({id:'wc-'+k,name:type,kind:'restroom',
+    x:r.x+r.w/2,z:r.z+r.d/2,estimated:true});
+  }
+  // Both stair flights and the returning half landing use the open well.
+  // An ID shared by adjacent floors lets the map follow the same stairs.
+  function stair(k,px,py,dir,lo,hi){
+   const [x,z]=point(px,py),w=1.55,run=3.52,depth=5.12;
+   const a=x-w/2,b=x+w/2,m=z+run*dir;
+   rooms.push({id:k,x:x-w,z:Math.min(z,z+depth*dir),w:2*w,d:depth,kind:'stairs',name:''});
+   stairs.push({k,x,z,w,run,depth,dir,first:n===lo,last:n===hi});
+   doors.push([x,z,w*2,0]);
+   features.push({id:k,x,z:z-dir*.5,kind:'stairs',name:k,estimated:true,
+    to:[n>lo&&ids[n-1],n<hi&&ids[n+1]].filter(Boolean),
+    flights:n===hi?[]:[{to:ids[n+1],runs:[[a,z,a,m,w,rise/2,10],[b,m,b,z,w,rise/2,10]]}]});
+  }
+  function lift(k,px,py){
+   const [x,z]=point(px,py);
+   lifts.push({id:k,x,z});
+   rooms.push({id:k,x:x-1.49,z,w:2.98,d:2.55,kind:'lift',name:''});
+   features.push({id:k,name:k,kind:'lift',x,z,liftDir:-1,estimated:true,shaftClear:true,to:ids.filter(a=>a!==id)});
+   doors.push([x,z,1.56,0]);
+  }
+  stair('Stair 1',245,558,1,0,5);
+  if(n<2)stair('Stair 2',560,558,-1,0,1);
+  if(n)stair('Stair 3',597,462,-1,1,5);
+  lift('Lift 1',629,526);
+  lift('Lift 2',629,559);
+  lift('Lift 3',231,522);
+  if(!n){
+   features.push({id:'south',x:0,z:0,kind:'entrance',name:'South entrance',publicEntry:true});
+   doors.push([0,0,2.4,0]);
+   rect(109,182,497,544,'South lobby','lobby');
+   rect(182,231,474,544);
+   rect(231,307,474,504);
+   rect(201,245,544,578);
+   rect(109,182,429,497,'Seminar 55A','55A','room').enclosed=true;
+   rect(182,371,429,474,'Reading room 55','55','room').enclosed=true;
+   portal(182,481,true);portal(287,474,false);
+   rect(307,371,474,479);
+   rect(307,466,479,578,'Library desk','50','room');
+   rect(109,201,544,578);
+   rect(109,367,578,694,'Library stacks','53','room');
+   rect(367,466,578,694,'Reference','52','room');
+   rect(466,629,578,694,'Map collection','51','room');
+   rect(629,704,612,694);
+   rect(658,748,578,612);rect(704,748,612,672);
+   rect(466,835,479,505);
+   rect(560,629,505,578);
+   rect(812,835,505,621);
+   portal(182,520,true,2.4);portal(466,491,true,1.9);
+  }else{
+   // Two long galleries and their full cross passages. Split the eastern
+   // gallery around the south stair and northern stair/elevator junction.
+   rect(171,827,484,510);
+   rect(171,827,580,603);
+   rect(171,194,510,580);
+   rect(194,231,510,540);
+   rect(194,245,540,580);
+   rect(597,629,440,484);
+   rect(n===1?560:597,629,510,580);
+   rect(802,827,510,580);
+   if(n===1){
+    // BEP p20 stars at (615,422) and (816,698). The interior star
+    // at (252,561) identifies Stair 1 and is not a third facade exit.
+    rect(597,629,422,440);
+    rect(802,833,603,698);
+    for(const [name,px,py,face] of [['West',615,422,1],['East',816,698,-1]]){
+      const [x,z]=point(px,py);
+      features.push({id:'evac-'+name,x,z,face,kind:'exit',name:name+' exit',
+        emergencyOnly:true,outdoors:true,estimated:true});
+    }
+    publicRoom('165',188,272,603,694,220);
+    publicRoom('145',364,502,603,694,385);
+    publicRoom('141',502,645,603,694,533);
+   }
+   if(n===2){
+    publicRoom('265',202,315,603,694,225);
+    publicRoom('241',568,629,603,694,583);
+    rect(741,769,510,521);
+    publicRoom('220',715,800,521,574,756,'Conference');
+   }
+   if(n===3){
+    publicRoom('325',780,889,603,694,795);
+    rect(186,202,603,694);
+    publicRoom('369',117,186,630,694,650,'Conference',false,true);
+   }
+   if(n===5)publicRoom('575',117,171,492,614,558,'Seminar',false,true);
+   const [m,a,b,end,gate,w,c,d,top,door]=[
+    ['196',357,505,544,440,'146',357,505,544,375],
+    ['290',341,377,544,348,'258',341,395,544,361],
+    ['390',342,418,544,367,'366',342,418,544,355],
+    ['490',344,389,545,356,'Women',315,344,510,332],
+    ['592',340,397,545,356,'560',340,397,545,354]
+   ][n-1];
+   publicRoom(m,a,b,510,end,gate,"Men’s restroom");
+   publicRoom(w,c,d,top,580,door,"Women’s restroom",true);
+  }
+  return plan;
+ });
+}

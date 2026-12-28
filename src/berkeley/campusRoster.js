@@ -1,4 +1,5 @@
 // Plain descriptions shared with the NPC conversation service.
+import {t} from '../i18n.js';
 import {classmates} from './classmates.js';
 export const DISC_COURT=[[-155,-109],[-146,-117],[-137,-109],[-142,-102],[-151,-102]];
 export const DISC_PASS=2.65;
@@ -16,9 +17,13 @@ export function campusRoster(student,circuit,routes){
   add('Ari','Slackline club','balance',2,-24,0,'#db622d','messy',[],
     ['Still counting that as a landing!','We wrap the trunks before we tighten the lines. The trees have enough knots already.'],1);
   add('Zuri','Doe running club','run',-128,-65,0,'#2e63a7','bun',[],
-    ['One more lap around Doe!','My study partner promised to save my seat. That was four laps ago.']);
+    [t('cal.doe.zuri.1','One more lap around Doe!'),
+     t('cal.doe.zuri.2','My study partner promised to save my seat. That was four laps ago.'),
+     t('cal.doe.zuri.3','At Morrison Library in 1958, 75 students lined up to borrow art. Librarian Marc Gittelsohn had quite a Saturday.')]);
   add('Pax','Doe running club','run',-158,-57,0,'#eb9632','short',['earmuffs'],
-    ['Library voices on the north steps.','We sprint the straightaway and whisper on the way back.'],12);
+    [t('cal.doe.pax.1','Library voices on the north steps.'),
+     t('cal.doe.pax.2','We sprint the straightaway and whisper on the way back.'),
+     t('cal.doe.pax.3','Professor Herwin Schaefer started an art lending collection here in 1958. You could take home a print by Bay Area artist Midori Kono Thiel for a semester.')],12);
   for(const [name,delay] of [['Kavi',95],['Fern',202],['Pia',287],['Remy',-16],['Asha',-86],['Sven',-148],['Lou',410],['Noel',461]])
     add(name,'Running club','run',-144,-92,0,['#387590','#da7836','#6c5090'][count%3],delay%2?'ponytail':'short',[],['See you at the next turn!'],delay);
   ['Joss','Dara','Cleo'].forEach((name,i)=>add(name,'Flying disc club','disc',...DISC_COURT[i],0,
@@ -31,8 +36,14 @@ export function campusRoster(student,circuit,routes){
     ['Remember Josh Hug’s 61B lecture on hashing?','With separate chaining, two keys can land in the same bucket. You check which key matches.','Jules and I picked the same variable name. We’re still working on conflict resolution.'],0,{course:true,place:'Soda Hall, UC Berkeley'});
   const roles=['clarinet','snare','trumpet','trumpet','tuba'];
   ['Brian','Tess','Omar','Miko','Dax'].forEach((name,i)=>add(name,i===0?'Marching band · Clarinet':'Campus marching band',roles[i],6,8,0,'#153465','short',i===0?['glasses']:[],
-    [['Glasses up, clarinet out!','If I lose my place, I follow the snare. If Tess loses hers, we both follow the squirrels.'],
-     ['Left foot first!','If I miss a turn, the entire brass section ends up in the bushes.'],
+    [[
+      t('cal.band.brian.1','Glasses up, clarinet out!'),
+      t('cal.band.brian.2','If I lose my place, I follow the snare. If Tess loses hers, we both follow the squirrels.'),
+      t('cal.band.brian.3','Did you know Pat Flynn was in the Cal Band? He got his architecture degree here at Berkeley, too.')
+    ],
+     [t('cal.band.tess.1','Left foot first!'),
+      t('cal.band.tess.2','If I miss a turn, the entire brass section ends up in the bushes.'),
+      t('cal.band.tess.3','Charles Cushing went from student director of the Cal Band in 1927 to faculty director in 1930. Think they’d let me try one turn?')],
      ['Keep the line straight!','I use the tower clock to count down to rehearsal.'],
      ['Watch the plume!','I can march backward all the way to Doe. I just need somebody to steer.'],
      ['Make room for the big brass!','Found a squirrel in the bell this morning. Best seat on campus.']][i],i*1.83));
@@ -91,4 +102,30 @@ export function campusRoster(student,circuit,routes){
   add('Suki','CS 61A · Soda Hall','study',-79.35,-364.35,2.52,'#20716a','ponytail',['glasses'],
     ['Arden, you can still read the parent pointers.', 'Follow the little brown arrows. The big circles are tapioca.'],0,
     {key:'cs61a',base:'F',course:true,place:'Soda Hall, UC Berkeley'});
+  // Claire is a fictional Asian adult student on the Glade lawn.
+  add('Claire','Berkeley student','meet',-182.6,-119.35,-2.438,'#d52232','ponytail',['backpack'],
+    [t('cal.claire.league','I need to get to silver in League')],0,
+    {base:'F',height:1.54,skin:'#f0bd97',color:'#191722',eye:'#432720',ownDialogue:true,place:'Memorial Glade, UC Berkeley'});
+  // On the path shoulder, separate from the elevated kiosk and the FSM café.
+  // https://news.berkeley.edu/2017/10/03/press-a-library-cafe-with-a-new-look/
+  add('Anika','Berkeley student','meet',-225,-74.12,2.91,'#31716c','bun',['satchel'],
+    [t('cal.press.anika.1','When Press opened on Moffitt’s fourth-floor patio in 2017, they used a door from an aircraft hangar.'),
+     t('cal.press.anika.2','It kept the sun and rain off people waiting for coffee.')],0,
+    {base:'F',ownDialogue:true,place:'Moffitt Library, UC Berkeley'});
+  // Fictional students on the path shoulders. Each account stays at its site.
+  // https://digicoll.lib.berkeley.edu/record/243480/files/bene63.pdf#page=3
+  add('Della','Berkeley student','meet',-43.5,89,1.571,'#805392','long',['backpack'],
+    [t('cal.south.della.1','South Hall used to have a library on the first floor. Librarian Joseph Rowell spent ten weeks visiting other libraries.'),
+     t('cal.south.della.2','He came back wanting to shelve books by subject. Imagine finding a whole shelf on the thing you came to look up.')],0,
+    {base:'F',ownDialogue:true,place:'South Hall, UC Berkeley'});
+  // https://www.berkeley.edu/map/pimentel-hall/
+  add('Samir','Berkeley student','meet',152,-165.55,Math.PI,'#215481','short',['glasses'],
+    [t('cal.pimentel.samir.1','Guess what turns inside Pimentel Hall? The stage.'),
+     t('cal.pimentel.samir.2','While one professor teaches, someone else can set up the next chemistry demo.')],0,
+    {base:'M',ownDialogue:true,place:'Pimentel Hall, UC Berkeley'});
+  // https://digicoll.lib.berkeley.edu/record/54694/files/womensfaculty00reisrich.pdf#page=22
+  add('Leona','Berkeley student','meet',246,-7.8,Math.PI,'#8d4b28','bun',['satchel'],
+    [t('cal.club.leona.1','Lucy Ward Stebbins helped found the Women’s Faculty Club in 1919.'),
+     t('cal.club.leona.2','It took four years to get here. The club moved into this house by Strawberry Creek in October 1923.')],0,
+    {base:'F',ownDialogue:true,place:'Women’s Faculty Club, UC Berkeley'});
 }

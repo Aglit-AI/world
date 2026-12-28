@@ -39,6 +39,9 @@ import {tileBatches} from './vector.js';
 import {busyFrames,compactGraphics} from '../quality/index.js';
 
 import {N,projection} from './projection.js';
+// Only Dev requests the known, versioned index. Production never loads
+// experimental visits. Leave discovery off the critical startup path.
+let visitIndex;
 function missingScenery(error){
   if(document.getElementById('dev-version')){
     console.warn('[world] Location artwork unavailable',error);
@@ -1051,6 +1054,31 @@ export function streets(scene,ground,inside,build,refresh,frame){
             if(t.controller.signal.aborted)return;
           }
         }
+      }
+      // Install only full-detail visits, after the existing neighborhood art.
+      // Keep the tile's original projection if travel occurs during import.
+      let visits;
+      const tx=(i%N+N)%N;
+      if(document.getElementById('dev-version')){
+        visitIndex??=import('./visitIndex.js').catch(missingScenery);
+        visits=(await visitIndex)?.visitTiles[tx+','+j];
+        if(t.controller.signal.aborted)return;
+      }
+      if(visits?.length){
+        for(let start=0;start<visits.length;start+=4){
+          if(t.controller.signal.aborted)return;
+          const batch=await Promise.all(visits.slice(start,start+4).map(file=>
+            import(`./visits/${file}`).catch(missingScenery)));
+          for(const art of batch){
+            if(t.controller.signal.aborted)return;
+            if(!art)continue;
+            try{
+              const at=Object.assign(projection(),{ox,oz,span,original:frame.original});
+              await art.apply(result,at,key,tx,j);
+            }catch(error){missingScenery(error)}
+          }
+        }
+        if(t.controller.signal.aborted)return;
       }
       t.data=result;
       t.failed=!!streetError;

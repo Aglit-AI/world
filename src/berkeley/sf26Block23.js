@@ -10,6 +10,7 @@
 // https://commons.wikimedia.org/wiki/File:Chase_Center_-_July_2019_(7561).jpg
 // Glazing rhythm, finishes, canopy depth, bench and planting sizes estimated.
 import {surface} from './campusMasonry.js';
+import {addBench} from '../benches.js';
 
 const corners=[
   [37.7697352,-122.3865312], [37.7695317,-122.3865098],
@@ -41,7 +42,7 @@ export function apply(data,frame,key,i,j){
   const [x,z]=frame.position(37.7694815,-122.3865719);
   Object.assign(h,{anchor:{x,z},entryEdge:entry,height:26,levels:6,
     unknown:false,shape:'flat',tiered:true,pitched:false,
-    campusArt:{edgeHall:true,streetEdges:edges,wall:front,
+    campusArt:{edgeHall:true,streetEdges:edges,wall:front,fixtures:true,
       entryId:'sf-terry-francois-550',approach:12,pitch:-.19}});
 }
 
@@ -57,7 +58,7 @@ function front(b,k){
   });
   if(edge===undefined)return;
   const lobby=edge===b.entryEdge;
-  const {band}=surface(x,z,(u-x)/l,(v-z)/l,k);
+  const {band,p,yaw}=surface(x,z,(u-x)/l,(v-z)/l,k);
   const box=(s,y,d,w,h,t,c,role)=>band(s,base+y,d,w,h,t,c,role);
   const silver='#c7c9c4',ink='#303e45',glass='#496977',stone='#d6cfbf';
   const bays=lobby?4:l>20?8:6,w=l/bays;
@@ -73,22 +74,41 @@ function front(b,k){
       box(a,y+h/2-.34,.16,.075,h-1.14,.13,silver);
     }
   }
-  for(let i=0;i<=bays;i++)box(i*w,12.8,.17,.16,25.6,.37,silver);
+  for(let i=0;i<=bays;i++){
+    const foot=lobby&&i>0&&i<bays?4.04:0;
+    box(i*w,12.8+foot/2,.17,.16,25.6-foot,.37,silver);
+  }
   box(l/2,25.76,.17,l,.48,.42,stone);
   if(!lobby)return;
-  const m=.45*l;
-  box(l/2,2.02,.24,l,4.04,.14,ink);
+  // OSM node 12827466093 (2026, URL above): high confidence hinged
+  // entrance. Project onto the actual rendered edge, including reversed rings.
+  // Esri aerial above (viewed 2026, capture unknown): medium confidence
+  // covered setback. Frames, panel joints and sill sizes estimated, low confidence.
+  const m=((b.anchor.x-x)*(u-x)+(b.anchor.z-z)*(v-z))/l;
   for(const side of [-1,1]){
     const door=m+side*.56;
     box(door,1.37,.34,1.05,2.7,.09,'#335260','pane');
     box(door,.14,.42,1.05,.24,.06,silver);
     box(m+side*.14,1.2,.51,.055,.86,.11,'#d5b681');
+    for(const y of [.83,1.57])box(m+side*.14,y,.435,.055,.055,.12,silver);
+    for(const offset of [.035,1.1])box(m+side*offset,1.37,.4,.065,2.72,.12,silver);
+    for(const y of [.4,2.33])box(m+side*1.14,y,.46,.08,.21,.08,ink);
     const span=(side<0?m:l-m)-1.2;
-    for(let n=0;n<3;n++)box(m+side*(1.2+(n+.5)*span/3),1.38,.34,span/3-.09,2.64,.1,glass,'pane');
+    for(let n=0;n<3;n++){
+      const a=m+side*(1.2+(n+.5)*span/3);
+      box(a,1.38,.34,span/3-.09,2.64,.1,glass,'pane');
+      box(a-side*span/6,1.38,.39,.085,2.72,.17,silver);
+      box(a,.11,.4,span/3,.2,.21,ink);
+    }
     box(m+side*2.75,1.92,2.55,.18,3.84,.18,silver);
   }
   box(l/2,2.8,.39,l,.14,.16,silver);
   for(let i=0;i<8;i++)box((i+.5)*l/8,3.34,.34,l/8-.08,.93,.1,'#72949d','pane');
+  // Separate paving solids with narrow joints, no overlay across the walk.
+  box(m,.022,.56,2.34,.044,.27,silver);
+  for(let row=0;row<3;row++)for(let col=-1;col<=1;col++)
+    box(m+col*1.42,.016,1.27+row*1.15,1.407,.032,1.136,
+      (row+col)%2?'#c5c1b7':'#cbc7bc');
   box(m,3.91,1.64,6.24,.2,3.28,'#eeeae1');
   for(let i=-3;i<=3;i++)box(m+i*.93,3.76,1.65,.075,.13,3.22,ink);
   // Keep the approach clear between the paired doors and the curb.
@@ -99,4 +119,13 @@ function front(b,k){
   }
   for(const a of [l-2.57,l-.86])box(a,.23,2.17,.12,.46,.55,ink);
   for(let n=0;n<4;n++)box(l-1.72,.48,1.96+.14*n,2.04,.09,.11,'#ad7850');
+  // One continuous seating line. Local -Z faces the street. The district
+  // supplies the world offset and removes this batch when the block unloads.
+  if(k.fixtureKit&&k.offset&&!k.parent.userData.previewHall){
+    const {T}=k.fixtureKit;
+    const seat=new T.Matrix4().makeRotationY(yaw+Math.PI);
+    seat.scale(new T.Vector3(2.04/2.78,.525/.52,1));
+    seat.setPosition(...p(l-1.72,base,2.17));
+    addBench(k.parent,seat,k.offset);
+  }
 }

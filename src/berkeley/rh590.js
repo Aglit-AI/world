@@ -61,23 +61,38 @@ export function rhWall(b,{i,x,z,u,v,l,sign,base,wall,box,ground}){
   if(!corner)return true;
   const a=x+mid*dx,c=z+mid*dz,grade=ground(a+nx*1.8,c+nz*1.8)-base;
   const rise=Math.max(0,Math.min(1.25,h*.067-grade));
-  const foot=(grade+rise)/h,r=Math.min(1.88,l*.26),spring=.304-r/h;
-  const iron='#302d29';
+  // RH opening release (2022, high confidence, URL above): forged iron,
+  // vestibule then octagonal lobby. No surveyed sill or public plan found.
+  // Commons 2007 southwest view (medium): ~54 px clear in ~200 px
+  // of chamfer, shallow head, coursed piers. Relief and grade are estimates.
+  const foot=(grade+rise)/h,r=l*.135,spring=.271,crown=.286;
   if(foot>=spring)return true;
-  at(mid,.166,l,.332,cream,.14);
-  at(mid,(spring+foot)/2,2*r,spring-foot,iron,.16,.13);
-  for(let j=-8;j<=8;j++){
-    const d=j*r/8,top=spring+Math.sqrt(Math.max(0,r*r-d*d))/h;
-    at(mid+d,(spring+top)/2,r/8+.01,top-spring+.004,iron,.15,.14);
-    at(mid+d,(foot+top)/2,.042,top-foot,'#786749',.07,.24);
-  }
+  // Keep the entire sill-to-spring interval clear, including the backing.
+  const pier=mid-r,iron='#302d29';
   for(const side of [-1,1]){
-    const s=mid+side*(r+.38);
-    at(s,.167,.58,.302,light,.52,.24);
-    at(s,.294,.84,.033,stone,.7,.32);
+    const s=mid+side*(r+pier/2),edge=mid+side*(r+.085);
+    at(s,.17,pier,.34,stone,.14);
+    for(let j=0;j<11;j++){
+      const course=.34/11;
+      at(s,(j+.5)*course,pier,course-.0016,cream,.105,.166);
+    }
+    at(edge,(foot+spring)/2,.17,spring-foot,light,.36,.21);
+    at(edge,foot+.014,.17,.028,stone,.43,.24);
+    at(mid+side*(r+.31),.302,.29,.048,stone,.62,.3);
   }
-  at(mid,.322,2*r+2,.024,stone,.91,.38);
-  at(mid,.34,2*r+2.42,.014,light,1.1,.43);
+  // Segmental arch cut into the lintel. The iron fanlight stays above
+  // the opening, with no static bars or door panel across the route.
+  const segments=17,piece=2*r/segments;
+  for(let j=0;j<segments;j++){
+    const t=(2*j+1)/segments-1,s=mid+r*t;
+    const top=spring+(crown-spring)*(1-t*t);
+    at(s,(top+.34)/2,piece,.34-top,cream,.16,.09);
+    at(s,top+.005,piece,.01,light,.31,.215);
+    at(s,(spring+top)/2,piece,top-spring,iron,.08,.13);
+  }
+  at(mid,.302,.24,.036,stone,.48,.24);
+  at(mid,.326,2*r+.99,.023,stone,.91,.38);
+  at(mid,.34,2*r+1.18,.014,light,1.1,.43);
   const steps=Math.ceil(rise/.17);
   for(let k=0;k<steps;k++){
     const y=rise*(steps-k)/steps;

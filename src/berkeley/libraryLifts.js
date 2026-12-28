@@ -26,12 +26,14 @@ export function installLifts({G=localGame,T,root,wall,box,zone,plaque,inset=0,br
     const y=f.y,next=i?descending[i-1].y:high
     box(x,(next+y+2.56)/2,z,1.56,next-y-2.56,.15,stone)
     for(const s of [-1,1]){
-     box(x+s*.825,y+1.28,z+d*.094,.09,2.56,.08,brass)
+     // Butt the brass against the landing skin at .070. The former
+     // .054 back put both materials on the same 16 mm of reveal.
+     box(x+s*.825,y+1.28,z+d*.102,.09,2.56,.064,brass)
      parts.push({car,f,s,x,y:y+1.28,z,w:.78,h:2.56,l:.065,color:0x979b98})
     }
     box(x,y+2.6,z+d*.1,1.77,.09,.09,brass)
-    box(x,y+2.9,z+d*.1,1.94,.44,.09,iron)
-    plaque('LIFT   •   '+(b.labels?.[f.id]??f.id),x,y+2.9,z+d*.16,d===1?0:Math.PI,1.8)
+    if(plaque)box(x,y+2.9,z+d*.1,1.94,.44,.09,iron)
+    plaque?.('LIFT   •   '+(b.labels?.[f.id]??f.id),x,y+2.9,z+d*.16,d===1?0:Math.PI,1.8)
     box(x+1.09,y+1.2,z+d*.1,.18,.43,.08,brass)
     box(x+1.09,y+1.23,z+d*.149,.08,.08,.024,iron)
    }

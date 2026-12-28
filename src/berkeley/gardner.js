@@ -130,7 +130,9 @@ export function gardner({box,wall,slab,shelf,seat,plaque,zone,blocks,round,cube,
  }
  for(let i=0;i<4;i++){
   const y=-i*rise;
-  slab(cx,y,-1.8,5.95,3.7);
+  // At level A meet the circulation floor at z=0, clear of the lift.
+  if(i===0)slab(cx,y,-1.825,5.95,3.65);
+  else slab(cx,y,-1.8,5.95,3.7);
   const deck=plans[i+1];
   plaque(i?deck.id+'  •  '+deck.range:'A  •  DOE',cx,y+2.23,cz+2.49,0,3.12);
   box(cx,y+2.23,cz+2.31,3.25,.68,.3,teal);

@@ -339,7 +339,36 @@ if(query.has('lat')&&query.has('lon')&&Math.abs(lat)<=85&&Math.abs(lon)<=180&&Ma
     pitch=tower?.12:.045;
     distance=tower?46:Math.max(19,height*1.46,destination.name==='Doe Memorial Library'?40:26);
     if(destination.name==='C V Starr East Asian Library'){
-      if(query.get('view')==='entry'){
+      // Optional fixed Starr sightlines in the existing low-power Builder.
+      // Render the actual wing in place of the street section. No player,
+      // interaction handlers, door activation or automatic route traversal.
+      const study=new Map([
+        ['outside',[.13,1.56,3,0,1.53,-4]],
+        ['open',[.13,1.56,3,0,1.53,-4]],
+        ['outward',[.48,1.6,-4.8,0,1.4,2]],
+        ['lobby',[1.45,1.6,-3.1,3.52,1.32,-12]],
+        ['up',[2.37,1.57,-17.7,4.53,4.12,-23.5]],
+        ['down',[4.62,6.96,-30.08,4.31,1.32,-22.5]],
+        ['opposite',[6.89,1.62,-13.45,3.69,-.54,-10.79]],
+        ['lifts',[2,1.56,-34.55,7.85,1.57,-34.55]],
+        ['court',[4.7,-2.9,4,.25,-2.75,.1]],
+        ['stair',[6.42,-2.94,8.25,-2.65,.33,8.2]]
+      ]).get(query.get('starr'));
+      if(study){
+        const [{libraryWing},solids]=await Promise.all([import('./libraryWing.js'),import('../climb/solids.js')]);
+        const nx=Math.sin(door.normal),nz=Math.cos(door.normal);
+        const site=(u,v=0)=>[door.x+nx*u-nz*v,door.z+nz*u+nx*v];
+        const room=libraryWing(11,new V(),door.y,site,door.normal-Math.PI/2,{T,...solids});
+        world.add(room.group);
+        door.showSection(false);
+        // Pose the same authored leaves at the other end of their travel.
+        if(query.get('starr')==='open')door.setEntranceProgress(1);
+        const position=(x,y,z)=>{const [a,b]=site(z,-x);return new V(a,door.y+y,b)};
+        const eye=position(...study.slice(0,3));
+        target.copy(position(...study.slice(3)));
+        eye.sub(target);distance=eye.length();pitch=Math.asin(eye.y/distance);yaw=Math.atan2(eye.x,eye.z);
+        $('coverage').textContent=room.group.userData.revision+' · '+query.get('starr')+' · ';
+      }else if(query.get('view')==='entry'){
         target.set(-191.25,-1.9,-167.4);yaw=1.855;pitch=.16;distance=21;
       }else{
         target.set(-210,1.2,-159);yaw=.84;pitch=.055;distance=42;

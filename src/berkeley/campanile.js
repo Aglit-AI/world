@@ -352,6 +352,64 @@ function observationStairs(parent,store,offset,point,yaw,w,d){
   return {x:a,z:b,y:y+landing,yaw:yaw+Math.PI,base:y,cx:x,cz:z};
 }
 
+// Keep the modeled pair on the tower for the entire visit. The pilot
+// supplies eased travel in either direction. No animation clock in the lobby.
+// This is the existing artistic treatment, not a survey of the modern door.
+function northLeaves(parent,door,offset,store,patina){
+  const {x,y,z,normal}=door,nx=Math.sin(normal),nz=Math.cos(normal);
+  const contacts=[],leaves=[];
+  const hinge=1.165;
+  for(const k of [-1,1]){
+    const kit=miniature(),cx=-k*.565,pull=k*(.18-hinge);
+    // Fit the original three reliefs below the fixed 2.76 m head.
+    // Leave the iron surround, fanlight and stone reveals in the wall.
+    kit.box(patina,cx,1.38,0,1.13,2.72,.08);
+    kit.box('#34383d',-k*1.144,1.38,0,.028,2.72,.065);
+    for(const h of [.53,1.45,2.35]){
+      kit.box('#283d42',cx,h,.05,.85,.76,.055);
+      kit.box('#456261',cx,h,.085,.73,.63,.044);
+    }
+    kit.box('#ccad72',pull,1.36,.16,.07,.52,.12);
+    const leaf=kit.mesh(parent);
+    leaf.name=door.id+(k<0?'/left':'/right');
+    // Independent high-detail fitting. Its entire bounding sphere ends
+    // below the fanlight mask, outside the window cut in openThreshold.
+    leaf.userData.detailTier=1;
+    const px=x+nz*k*hinge+nx*.43,pz=z-nx*k*hinge+nz*.43;
+    leaf.position.set(px,y,pz);
+    const X=px+offset.x,Z=pz+offset.z,Y=y+offset.y;
+    function attach(u,v,w,d,lo,hi){
+      const q=solid(X,Z,w/2,d/2,normal,Y+lo,Y+hi,'smooth',
+        {noGrip:true,sweepRadius:2.48});
+      contacts.push(q);
+      return (c,s)=>{
+        q.c=c;q.s=s;
+        q.x=X+c*u+s*v;
+        q.z=Z-s*u+c*v;
+      };
+    }
+    const plate=attach(-k*.579,0,1.158,.08,.02,2.74);
+    const relief=attach(cx,.0735,.85,.067,.15,2.73);
+    const handle=attach(pull,.16,.07,.12,1.1,1.62);
+    leaves.push(t=>{
+      const angle=normal+k*t*(88*Math.PI/180);
+      leaf.rotation.y=angle;
+      const c=Math.cos(angle),s=Math.sin(angle);
+      plate(c,s);relief(c,s);handle(c,s);
+    });
+  }
+  function setEntranceProgress(t){
+    leaves[0](t);
+    leaves[1](t);
+  }
+  setEntranceProgress(0);
+  for(const q of contacts)store.add(q);
+  Object.defineProperties(door,{
+    setEntranceProgress:{value:setEntranceProgress},
+    northContacts:{value:contacts}
+  });
+}
+
 export function campanile(b,{parent,preview=false,ground,offset,store,stoneFace,box,quad:sharedQuad,material,faceColors,compactGraphics}){
   const crown=material&&faceColors&&crownDetails(parent,material,faceColors,compactGraphics);
   const quad=crown?.quad??sharedQuad;
@@ -415,13 +473,20 @@ export function campanile(b,{parent,preview=false,ground,offset,store,stoneFace,
       if(stairs)b.entry=door;
       // Patinated paired doors, deep jambs, fanlight and stepped lintel.
       at(0,floor+1.73,.19,2.65,3.6,.4,iron);
+      if(stairs){
+        door.doorType='hinged';
+        northLeaves(parent,door,offset,store,patina);
+      }
       for(const k of [-1,1]){
-        at(k*.6,floor+1.54,.43,1.13,3.04,.08,patina);
-        for(const h of [.53,1.54,2.54]){
-          at(k*.6,floor+h,.48,.85,.76,.055,'#283d42');
-          at(k*.6,floor+h,.515,.73,.63,.044,'#456261');
+        if(!stairs){
+          // Static builder preview has no visitor threshold or physics.
+          at(k*.6,floor+1.54,.43,1.13,3.04,.08,patina);
+          for(const h of [.53,1.54,2.54]){
+            at(k*.6,floor+h,.48,.85,.76,.055,'#283d42');
+            at(k*.6,floor+h,.515,.73,.63,.044,'#456261');
+          }
+          at(k*.18,floor+1.36,.59,.07,.52,.12,'#ccad72');
         }
-        at(k*.18,floor+1.36,.59,.07,.52,.12,'#ccad72');
         at(k*1.55,floor+1.86,.23,.46,3.8,.6,light);
         at(k*1.55,floor+.34,.3,.61,.68,.72,grey);
         at(k*1.55,floor+3.58,.31,.65,.29,.72,granite);

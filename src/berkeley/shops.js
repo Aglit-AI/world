@@ -108,6 +108,11 @@ function fitted(h,t,front){
     traditional||['books','bakery','tea'].includes(stock)?'framed':
     cover==='fascia'?'plain':'band';
   outlet.theme={...t.theme,stock,lettering,tint:colors[hash%colors.length],frame,cover,estimated:true};
+  // A tenant pin locates a business, not a door. Keep only entrances
+  // supported by the shop record or a matching mapped threshold.
+  const type=t.doorType??t.listing?.door;
+  front.displayOnly=!(type&&!/^(no|none|unknown)$/i.test(type))&&
+    !(h.mappedEntry&&Math.hypot(h.mappedEntry[0]-front.a,h.mappedEntry[1]-front.c)<1.2);
   const service=serviceStyle(t,stock);
   if(service&&front.l>=4.5&&!h.protected&&!(h.detailTier<=2)){
     const [tint,frame,lettering,cover,pane]=shopfronts[service];

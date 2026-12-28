@@ -48,7 +48,7 @@
       "status": "unknown",
       "sourceIds": [],
       "matchedViews": [],
-      "notes": null
+      "notes": "Evidence pending. Record shared helper and bay IDs, moving diagonal and grazing views of inner reveals and floor seams, hinge clearance, fixture classifications, registered emission, illumination budget, day/night pairs, grounded activities and dialogue."
     },
     "publicFloorLayouts": {
       "status": "unknown",
@@ -60,7 +60,7 @@
       "status": "unknown",
       "sourceIds": [],
       "matchedViews": [],
-      "notes": null
+      "notes": "Evidence pending. Register neighbors, paths, access, vegetation, terrain sections and buried levels with photos and plans. Identify source types, grade, uncertainty and actual LiDAR coverage separately from DEM and inferred surfaces."
     },
     "siteMap": {
       "installedFootprint": {
@@ -91,7 +91,7 @@
       "status": "unknown",
       "sourceIds": [],
       "matchedViews": [],
-      "notes": null,
+      "notes": "Evidence pending. Record covered shape, authored feature and floor IDs, selected and resolved arrival pose, competing POI, actual pin, authored override, approach, boundary, doorway, floor, exit, neighbors, retained source records and ordinary behavior outside. Record optional approved track or none, music owner and evidence of entry-only fetching and departure.",
       "mapRevision": null,
       "retrievedRevision": null
     },
@@ -99,7 +99,7 @@
       "status": "unknown",
       "sourceIds": [],
       "matchedViews": [],
-      "notes": null
+      "notes": "Required evidence pending. Record one continuous world, exterior owner, permanent openings, door and contact identity, floor alignment and uninterrupted two-way traversal through loading. Link the per-building researcher, grounded guide, dialogue line and interaction evidence in the private receipt. Require automatic walk-in doors from both sides without Enter or draft UI, snapping, hiding or automatic map movement. Only explicit player-confirmed Maps travel may relocate the player. Preserve confidence and source records internally. Include all actively worked-on visitable area epicenters in Popular for audit, including work in progress. No visible Tier 0 badges or draft labels. Retain internal status and evidence."
     }
   },
   "inferred": [],

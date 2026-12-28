@@ -9,6 +9,7 @@
 import {G} from '../core.js';
 import {NPCS,DIALOGUES} from '../data.js';
 import {dressStudent} from './studentLooks.js';
+import {gardnerWalker} from './gardnerWalker.js';
 
 // Locations use the same metric frame as the playable floor, never street grade.
 // The third line is an alternate opening, followed by the same reply.
@@ -110,6 +111,7 @@ const groups={
  ]}
 };
 export function libraryStudents(retire){
+ const walker=gardnerWalker(retire);
  const live=new Map(),visits=new Map(),looks=new Map();
  let active,host;
  function reset(){
@@ -117,6 +119,7 @@ export function libraryStudents(retire){
   live.clear();active=host=null;
  }
  function follow(site){
+  walker.follow(site);
   const floor=site?.plans?.find(f=>f.id===site.id);
   const group=groups[floor?.building]?.[site?.id];
   if(!group){if(active)reset();return}
@@ -179,5 +182,5 @@ export function libraryStudents(retire){
    NPCS[id]=def;DIALOGUES[id]={lines:line.map(text=>[id,text])};live.set(id,def);
   }
  }
- return {follow,reset};
+ return {follow,reset(){walker.reset();reset()}};
 }

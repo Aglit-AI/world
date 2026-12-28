@@ -178,7 +178,7 @@ export function neighborhood(frame,roads,ground,origin,blocked,preview=false,bui
   function fact(npc){
     source=null;
     // Lucas has a sitting routine but his own Creator dialogue.
-    if(npc.def?.lucasSeat)return;
+    if(npc.def?.lucasSeat||npc.def?.routine?.ownDialogue)return;
     if(!npc.def?.localGuide&&!npc.def?.routine)return;
     // An art visitor is here for the work, even beside another landmark.
     const voice=npc.def?.routine?.voice;

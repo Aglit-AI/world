@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {entryInside} from './entryFit.js';
+import {strips} from './glassOpenings.js';
 import {windowRows} from './facades.js';
 
 // Tints repeat across many panes. Cache linear colours, never meshes
@@ -17,7 +17,7 @@ const shade=(hex,n)=>'#'+scratch.copy(tone(hex)).multiplyScalar(n).getHexString(
 const mix=(a,b,t)=>'#'+scratch.copy(tone(a)).lerp(tone(b),t).getHexString();
 // Material hints never override explicit OSM colours. All dimensions
 // are metres, including the threshold, head height and sill on a sloped street.
-export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,returnPane,light,coat,sheet,signs}){
+export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,glazedBay,glassSheet,returnPane,light,coat,sheet,signs}){
   const dx=(u-x)/l,dz=(v-z)/l,nx=sign*dz,nz=-sign*dx;
   const height=wall-base;
   if(l<1.45||height<2.4)return false;
@@ -89,12 +89,13 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,re
   const put=(t,y,w,h,d,o,color)=>box(x+dx*t+nx*o,y,z+dz*t+nz*o,w,h,d,yaw,color);
   // Batch all finishes into one vertex-coloured atlas mesh per block.
   let shopGlass;
-  function finish(id,t,y,w,h,d,tint,portion=1){
+  function finish(id,t,y,w,h,d,tint,portion=1,leftU=0,rightU=1,topV=0){
     const a=x+dx*t+nx*d,c=z+dz*t+nz*d,p=dx*w*.5,q=dz*w*.5;
     const left=a-p,right=a+p,lo=y-h/2,hi=y+h/2,z0=c-q,z1=c+q;
     sheet.v.push(left,lo,z0,right,lo,z1,right,hi,z1,left,lo,z0,right,hi,z1,left,hi,z0);
-    const s=(id%4)/4,r=1-(id>>2)/4,i=4/1024,j=.25-i,bottom=r-i-(j-i)*portion;
-    sheet.uv.push(s+i,bottom,s+j,bottom,s+j,r-i,s+i,bottom,s+j,r-i,s+i,r-i);
+    const i=4/1024,size=.25-2*i,s=(id%4)/4+i,r=1-(id>>2)/4-i;
+    const start=s+leftU*size,end=s+rightU*size,top=r-topV*size,bottom=top-size*portion;
+    sheet.uv.push(start,bottom,end,bottom,end,top,start,bottom,end,top,start,top);
     const col=tone(tint);
     for(let k=0;k<6;k++)sheet.c.push(col.r,col.g,col.b);
   }
@@ -115,33 +116,13 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,re
     doorAt=b.front.entrance;
     doorIndex=Math.min(cols-1,Math.floor(doorAt/step));
   }
-  if(hasEntry&&ordinary&&doorAt==null&&b.rim?.[0].length<=64){
-    // Prefer a bay with room on both sides for a usable floor plan.
-    // Extra probes are bounded and only needed on irregular footprints.
-    const check=entryInside(b,(u,v)=>[x+u*nx+v*dx,z+u*nz+v*dz]);
-    const middle=Math.floor(cols/2);
-    const first=cols>2?Math.min(cols-2,Math.max(1,doorIndex)):doorIndex;
-    let fallback;
-    for(const j of new Set([first,middle,cols-1-middle,doorIndex,0,cols-1])){
-      const t=Math.max(1.56,Math.min(l-1.56,step*(j+.5)));
-      if(check(.6,t)||!check(-.25,t-1.5)||!check(-.25,t+1.5)||
-         !check(-2.75,t-1.5)||!check(-2.75,t+1.5)||!check(-2.75,t))continue;
-      fallback??=j;
-      if(l<5.1||check(-.25,t-2.5)&&check(-.25,t+2.5)&&
-         check(-5.25,t-2.5)&&check(-5.25,t+2.5)&&check(-5.25,t)){
-        fallback=j;break;
-      }
-    }
-    if(fallback!=null){
-      doorIndex=fallback;
-      const t=step*(doorIndex+.5);
-      if(t<1.56||t>l-1.56)doorAt=Math.max(1.56,Math.min(l-1.56,t));
-    }
-  }
   // Only retain ground-level bays reachable by this door's room (half
   // width at most 7 m). The room axis runs along the signed wall tangent.
-  const record=hasEntry&&!b.model&&!b.campusArt&&!b.authored&&!b.outlets?.length;
+  const record=doorAt!=null&&!b.model&&!b.campusArt&&!b.authored&&!b.outlets?.length;
   const threshold=doorAt??(doorIndex+.5)*step;
+  const clearEntry=record&&!/^(garage|overhead|loading|service|solid|wood|metal|emergency|exit)$/i.test(b.doorType||'')&&
+    (raw==='glass'||/^(glass|glazed|sliding)$/i.test(b.doorType||'')||
+      lobby&&!cottage&&!warehouse&&(modern||multi||b.kind==='office'||b.kind==='retail'));
   let panes,streetDoor;
   const cladding=brick||terraceRow?12:timber?13:panel?14:stucco?15:14;
   const trim=terraceSash?['#f5efdd','#e3decf','#d7d3c6','#f2e7ce'][(seed>>>8)&3]:
@@ -173,6 +154,19 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,re
     if(ribbon)for(let k=1;k<Math.min(rows,10);k++)
       put(l/2,base+k*floor+.36,l,.53,.38,.13,accent);
   }
+  const neighbourSkins=[];
+  let entryCut;
+  function skinPanels(j,wallH,floorBase,texture,plane,skin,cuts){
+    cuts.sort((a,b)=>a.lo-b.lo);
+    const lifts=Math.min(72,Math.ceil(wallH/span));
+    for(let i=0;i<lifts;i++){
+      const top=wall-i*span,bottom=i===lifts-1?floorBase:top-span;
+      strips(j*step,(j+1)*step,bottom,top,cuts,(a,b,lo,hi)=>{
+        finish(texture,(a+b)/2,(lo+hi)/2,b-a,hi-lo,plane+.01,skin,
+          (hi-lo)/span,a/step-j,b/step-j,(top-hi)/span);
+      });
+    }
+  }
   for(let j=0;j<cols;j++){
     const t=step*(j+.5),grade=ground(x+dx*t,z+dz*t);
     const floorY=b.lift?base:grade;
@@ -183,14 +177,9 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,re
     const texture=cladding===14&&inset?15:cladding;
     const floorBase=b.lift?base:Math.min(base,grade)-.45;
     const wallH=wall-floorBase;
-    if(plane>.09)put(t,(wall+floorBase)/2,step-.01,wallH-.09,plane,plane/2,skin);
-    // Anchor courses to the shared cornice. A slope cuts only the last
-    // strip rather than stretching every column to its own ground height.
-    const lifts=Math.min(72,Math.ceil(wallH/span));
-    for(let i=0;i<lifts;i++){
-      const top=wall-i*span,h=i===lifts-1?top-floorBase:span;
-      if(h>.001)finish(texture,t,top-h/2,step,h,plane+.01,skin,Math.min(1,h/span));
-    }
+    const cuts=[];
+    if(doorAt!=null&&clearEntry&&Math.abs(j-doorIndex)===1&&Math.abs(t-doorAt)<step/2+1)
+      neighbourSkins.push({j,wallH,floorBase,texture,plane,skin,cuts});
     const darkStrip=modern&&j%4!==2;
     if(!b.lift)put(t,grade+.12,step,.31,.19,plane,slate);
     for(let k=0;k<rows;k++){
@@ -200,7 +189,7 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,re
       if(k>0&&!b.lift&&y<grade+.15)continue;
       const available=y+floor-level;
       if(available<1.1)continue;
-      const entry=hasEntry&&j===doorIndex&&k===0&&available>2.48;
+      const entry=doorAt!=null&&j===doorIndex&&k===0&&available>2.48;
       if(!entry&&sharedTop!=null&&level<sharedTop-.1)continue;
       const shop=!k&&!b.lift&&(nearLobby||raw==='glass');
       const terrace=(k>0||b.lift)&&step>2.3&&(inset||lobby&&modern&&multi&&
@@ -227,27 +216,37 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,re
       const bay=narrow&&cols>=2&&step>2.25&&j===(doorIndex===0?1:0)&&!entry;
       const offset=plane+(bay?.40:.058);
       if(bay){
-        put(t,cy,w+.31,h+.35,.40,plane+.19,trim);
+        for(const s of [-1,1])put(t+s*(w+.155)/2,cy,.155,h+.35,.40,plane+.19,trim);
         put(t,high+.175,w+.44,.11,.55,plane+.22,slate);
         put(t,low-.17,w+.43,.11,.55,plane+.22,trim);
         for(const s of [-1,1])put(t+s*w*.287,cy,.064,h+.10,.085,offset+.085,trim);
       }
-      if(darkStrip&&!terrace&&!shop&&!entry){
+      if(darkStrip&&!terrace&&!shop&&!entry&&(!glazedBay||w<=.38)){
         finish(14,t,cy,step-.03,h+.15,plane+.026,dark);
       }
-      const lit=!shop&&!entry&&pattern<4;
-      // Keep the same joinery across storeys. Vary occupancy and blinds.
-      const style=shop||entry?4+pattern%4:(lit?8:0)+(pattern===17?2:paneFamily);
-      const tint=lit?'#fff2d4':shop?(shopGlass??=mix(glass,'#ffffff',.28)):glass;
-      // The existing solid surround doubles as the frame behind the panes.
-      // Omit the extra plaster patch and use the atlas rails upstairs.
+      const style=shop||entry?4+pattern%4:pattern===17?2:paneFamily;
+      const tint=shop?(shopGlass??=mix(glass,'#ffffff',.28)):glass;
       const sash=(traditional||stucco&&!modern&&!warehouse&&!shop&&!entry&&!terrace)&&
         !bay&&k<4&&h>1.2&&w>1.02;
-      put(t,cy,w+.12,h+.12,.079,offset,sash?sashTrim:slate);
+      const clear=glazedBay&&w>.38&&(!entry||clearEntry);
+      if(!clear)put(t,cy,w+.12,h+.12,.079,offset,sash?sashTrim:slate);
       // Painted shutter leaves sit outside the clear glazing.
       // Keep clear of the next opening and record the actual glazing.
       const shutters=shadeFront&&sash&&k<2&&step-w>.86&&((seed>>>7)&3)!==0;
-      if(shutters){
+      if(clear){
+        const margin=(sash||entry)?.065:0,span=w-2*margin;
+        const lo=low+margin,hi=high-margin;
+        const cut={l:t-span/2,r:t+span/2,lo,hi};
+        cuts.push(cut);
+        if(entry)entryCut=cut;
+        glazedBay(x+dx*t,cy,z+dz*t,nx,nz,span,hi-lo,offset+.067);
+        if(!entry&&sash&&!shutters){
+          if(w>=1.65&&w/h>.8)put(t,cy,.065,h,.065,offset+.08,sashTrim);
+          put(t,low+h*.62,w,.065,.065,offset+.08,sashTrim);
+        }
+        if(shutters)for(const side of [-1,1])
+          finish(13,t+side*((w+Math.min(.52,(step-w)*.4))/2+.055),cy,Math.min(.52,(step-w)*.4),h,offset+.055,slate);
+      }else if(shutters){
         const leaf=Math.min(.52,(step-w)*.4);
         for(const side of [-1,1])finish(13,t+side*((w+leaf)/2+.055),cy,leaf,h,offset+.055,slate);
         finish(style,t,cy,w-.13,h-.13,offset+.067,tint);
@@ -260,11 +259,11 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,re
         if(k<2)finish(15,t,low+h*.62,w,.064,offset+.079,sashTrim);
       }else finish(style,t,cy,w,h,offset+.05,tint);
       if(returnPane&&!k&&!entry&&!b.lift)
-        returnPane(t,cy,w-.13,h-.13,sash&&!shutters&&w>=1.65&&w/h>.8,sash&&!shutters?low+h*.62:null,lit);
+        returnPane(t,cy,w-.13,h-.13,sash&&!shutters&&w>=1.65&&w/h>.8,sash&&!shutters?low+h*.62:null,false);
       if(record&&!k&&!entry&&!b.lift&&Math.abs(t-threshold)+w/2<=7){
         const margin=(sash||shutters) ? .065 : 0;
         (panes??=[]).push({id:j,v:sign*(t-threshold),lo:low+margin,hi:high-margin,
-          width:w-2*margin,bay,lit,pair:sash&&!shutters&&w>=1.65&&w/h>.8,rail:sash&&!shutters?low+h*.62:null});
+          width:w-2*margin,bay,pair:sash&&!shutters&&w>=1.65&&w/h>.8,rail:sash&&!shutters?low+h*.62:null});
       }
       if(entry){
         // Independent door leaf and transom. Never stretch a handle to fit a facade.
@@ -292,7 +291,11 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,re
       }else if(terrace){
         put(t,y+.11,step,.19,1.04,.52,paper);
         put(t,y+1.15,step,.065,.09,1,slate);
-        finish(14,t,y+.68,step-.08,.88,.98,shade(glass,.55));
+        // Balcony glass is detached. It must never cut a second opening.
+        if(glassSheet){
+          const edge=s=>[x+dx*s+nx*.98,y+.24,z+dz*s+nz*.98];
+          glassSheet(edge(t-step/2+.04),edge(t+step/2-.04),.88);
+        }else finish(14,t,y+.68,step-.08,.88,.98,shade(glass,.55));
         for(const side of [-1,1])put(t+side*(step/2-.06),y+.66,.07,1,.09,1.02,slate);
       }else if(!shop){
         if(spandrel&&k>0)put(t,high+.18,step,.29,.48,offset+.13,slate);
@@ -313,12 +316,18 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,re
         }
       }
     }
+    if(neighbourSkins[neighbourSkins.length-1]?.j!==j)skinPanels(j,wallH,floorBase,texture,plane,skin,cuts);
+  }
+  // A mapped entrance may cross a cladding seam.
+  for(const {j,wallH,floorBase,texture,plane,skin,cuts} of neighbourSkins){
+    if(entryCut)cuts.push(entryCut);
+    skinPanels(j,wallH,floorBase,texture,plane,skin,cuts);
   }
   // An empty registry is meaningful. A narrow plain front must not
   // receive imitation panes on the room's interior side partitions.
   if(record&&streetDoor){
     streetDoor.streetPanes=panes??[];
-    streetDoor.glazedEntry=raw==='glass'||lobby&&!cottage&&!warehouse&&(modern||multi||b.kind==='office'||b.kind==='retail');
+    streetDoor.glazedEntry=clearEntry;
   }
   return true;
 }

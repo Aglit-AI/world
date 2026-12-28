@@ -126,7 +126,7 @@ import {buildCirculation} from '../submaps/buildCirculation.js';
 // F1 Quiet Study, F2 Study and Collaborate + south edge of Maker Studio 261.
 // Only assemble under the main-library root. No side effects from loading maps.
 // Render rows follow libraryWing. The caller owns batching and world transforms.
-export function buildMoffittLower({parts,sign}){
+export function buildMoffittLower({parts,sign,fullPlate=false}){
   const [one,two]=lowerPlans;
   const stop=f=>f.features.find(p=>p.id==='f'+f.id+'-central');
   const {well,flights:[flight]}=stop(one), {landing,runs}=flight;
@@ -178,6 +178,7 @@ export function buildMoffittLower({parts,sign}){
   const circulation=buildCirculation(construction,{
     slab(x,y,z,w,d){
       const tread=w<.5;
+      if(fullPlate&&!tread)return;
       box(tread?'tread':'deck',x,y-.09,z,w,.18,d,tread?stone:y===y1?0x849b9d:0xb6a58d,'walk');
     },
     wall:(x,y,z,w,h,d)=>wall('partition',x,y,z,w,h,d),
@@ -205,7 +206,7 @@ export function buildMoffittLower({parts,sign}){
   wall('column',cx,y2,cz,cw,ch-.2,cd,stone);
   // Close only exposed edges of the study excerpt. Subtract adjacent bands
   // so neither the corridors nor the stair mouths acquire a cross-wall.
-  for(const a of decks){
+  if(!fullPlate)for(const a of decks){
     const y=a.floor==='1'?y1:y2;
     for(const vertical of [true,false])for(const high of [true,false]){
       const lo=b=>vertical?b.z:b.x,hi=b=>vertical?bottom(b):right(b);
@@ -227,6 +228,8 @@ export function buildMoffittLower({parts,sign}){
     }
   }
   const apron=get(two,'north').z-mz;
+  // In the full building the studio and its door share the mapped bay.
+  if(!fullPlate){
   box('sill',mx,y2-.045,mz+apron/2,threshold.width,.09,apron,oak,'walk');
   wall('studio-limit',mx,y2,mz-.05,threshold.width,rise-.18,.1,ink);
   for(const dx of [-1,1])wall('jamb',mx+dx*threshold.width/2,y2,mz+apron/2,.1,rise-.18,apron+.1,oak);
@@ -237,6 +240,7 @@ export function buildMoffittLower({parts,sign}){
   for(const d of decks)box('soffit',d.x+d.w/2,d.floor==='1'?y2-.24:-.24,
     d.z+d.d/2,d.w,.1,d.d,paper);
   box('well-cap',(L+R)/2,-.24,spine,well.w,.1,well.d,paper);
+  }
   const furniture=[];
   function table(y,x,z,quiet){
     const w=quiet?1.65:2.5,d=quiet ? .85:1.05;
@@ -259,8 +263,8 @@ export function buildMoffittLower({parts,sign}){
   for(const x of [-21,-4,0])table(y1,x,-17.15,true);
   for(const x of [-20,-6,0])table(y2,x,-17.1,false);
   for(const x of [-21,-15,-10,.1])table(y2,x,-9.45,false);
-  sign?.('F1   QUIET STUDY',-17,y1+2.4,get(one,'quiet').z+.07,0,3);
-  sign?.('F2   STUDY + COLLABORATE',-12,y2+2.4,bottom(get(two,'study'))-.07,Math.PI,3.8);
+  if(!fullPlate)sign?.('F1   QUIET STUDY',-17,y1+2.4,get(one,'quiet').z+.07,0,3);
+  if(!fullPlate)sign?.('F2   STUDY + COLLABORATE',-12,y2+2.4,bottom(get(two,'study'))-.07,Math.PI,3.8);
   function surface(x,z,feet){
     if(!Number.isFinite(feet))return;
     if(x>=L&&x<=right(landing)&&z>=N&&z<=S&&Math.abs(feet-landing.y)<1.5)return landing.y;

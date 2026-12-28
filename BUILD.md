@@ -9,14 +9,12 @@ get only small hooks, agreed in TEAMS.md.
 
 ## 0. What works now (2026-12-22; replaces what older parts say)
 
-**Start.** The labelled button **Shape land** in the top row of the normal screen (mouse, touch) or **G**. It opens the home's tool
+**Start.** Select **Shape land** in the top row with a mouse or touch. It opens the home's tool
 bar over the 80 × 80 m around you: Raise, Lower, Flatten, Smooth, Ramp, Paint ground, Path, Water, Stream, Waterfall, Plant, Place,
 Restore, with Undo and Redo in words. A preview shows every change before it is made. On your own lot the same button opens the
 home tools. A hint tells a new player once.
 
-**Keys.** `G` Shape land, `=` House: away from home it brings the hero there, at home it opens the building tools. Both are shown on
-the button. The same key or Esc closes the tools; inside, the other one changes to its tools. Number keys (and the letters shown on
-the tools) choose a tool, Shift with a number one of its kinds, `[` and `]` the size, `Z` undoes. Nothing happens while somebody types.
+**Keys.** `=` activates House. Esc closes the tools. Number keys (and the letters shown on the tools) choose a tool, Shift with a number one of its kinds, `[` and `]` the size, `Z` undoes. Nothing happens while somebody types.
 
 **On a phone** (upright up to 760 px wide, sideways up to 480 px high; the conditions of `src/touch.css`): Done, Undo and Redo at the
 top, four tools and More by the thumb, the size and the kinds of the tool in hand above or beside them. More opens a drawer with every

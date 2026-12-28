@@ -4,7 +4,10 @@ const land=new Set(['grass','scrub','woods','field','grounds']);
 const oceanMammal=/^(Balaenopteridae|Eschrichtiidae|Delphinidae|Phocoenidae|Otariidae|Phocidae)$/;
 const freshwaterFish=/^(Cyprinidae|Leuciscidae|Gobionidae|Nemacheilidae|Siluridae|Prochilodontidae|Channidae|Centrarchidae|Salmonidae|Percidae|Ictaluridae|Cichlidae|Catostomidae|Esocidae|Cottidae|Fundulidae|Poeciliidae|Osmeridae|Acipenseridae|Gasterosteidae|Anguillidae)$/;
 const shoreBird=/^(Scolopacidae|Charadriidae|Recurvirostridae|Ardeidae|Threskiornithidae|Rallidae|Haematopodidae)$/;
-export function niche({cl,habitat,order,family,places}){
+// Survey and grid IDs differ. Use scientific names for aquatic species
+// in mixed families so weasels, badgers and voles retain their land sites.
+const bankMammals=new Set(['Lontra canadensis','Ondatra zibethicus']);
+export function niche({name,cl,habitat,order,family,places}){
   let site='green',motion='still';
   if(cl==='Aves'){
     motion='bird';
@@ -19,11 +22,11 @@ export function niche({cl,habitat,order,family,places}){
     else if(habitat==='Shrubland')site='scrub';
     else if(habitat==='Grassland')site='grass';
     else if(habitat==='Rock')site='stone';
-  }else if(oceanMammal.test(family)){
+  }else if(name==='Enhydra lutris'||oceanMammal.test(family)){
     site='sea';motion='swim';
   }else if(cl==='Actinopterygii'||/^(Carcharhiniformes|Myliobatiformes|Heterodontiformes|Rhinopristiformes|Orectolobiformes)$/.test(order)){
     site=freshwaterFish.test(family)?'fresh':'sea';motion='swim';
-  }else if(cl==='Amphibia'||order==='Crocodylia'||/^(Emydidae|Chelydridae|Trionychidae|Geoemydidae|Castoridae|Ornithorhynchidae)$/.test(family)){
+  }else if(bankMammals.has(name)||cl==='Amphibia'||order==='Crocodylia'||/^(Emydidae|Chelydridae|Trionychidae|Geoemydidae|Castoridae|Ornithorhynchidae)$/.test(family)){
     site='bank';
   }else if(cl==='Reptilia'){
     site=/^(Cheloniidae|Dermochelyidae)$/.test(family)?'coast':'dry';

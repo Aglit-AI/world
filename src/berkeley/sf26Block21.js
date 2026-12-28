@@ -34,16 +34,39 @@ function tavern(b,k){
   function panel(s,y,d,w,height,t,color){
     box(x+s*dx-d*dz,base+y,z+s*dz+d*dx,w,height,t,angle,color)
   }
+  // OSM way above (2026, high confidence): west edge ~17.0 m.
+  // IMG_0832 above (2016 upload): high confidence black divided lights,
+  // sheltered entry and metal rails. Relief, divisions and grades estimated.
   function windows(a,end,bottom,top,count,door=false){
-    const step=(end-a)/count,mid=(bottom+top)/2
-    panel((a+end)/2,mid,.075,end-a,top-bottom,.12,steel)
+    const step=(end-a)/count,mid=(bottom+top)/2,rise=top-bottom
+    const ground=bottom<deck,depth=door ? .09 : .15
+    panel((a+end)/2,mid,depth-.035,end-a,rise,.075,'#181b1d')
     for(let n=0;n<count;n++){
       const s=a+step*(n+.5)
-      panel(s,mid,.15,step-.09,top-bottom-.13,.05,n%3===1?'#476070':'#344650')
-      panel(s,top-.22*(top-bottom),.2,step,.07,.07,steel)
-      if(door)panel(s+(n?-.34:.34)*step,1.06,.25,.045,.58,.09,'#e2bf88')
-      else panel(s,bottom+.16,.19,step-.12,.09,.05,'#987553')
+      panel(s,mid,depth+.025,step-.075,rise-.11,.04,ground?'#263239':'#526975')
+      if(door){
+        panel(s,bottom+.105,depth+.06,step-.07,.15,.045,steel)
+        panel(s+(n?-.39:.39)*step,1.06,depth+.1,.034,.56,.08,'#a7a398')
+      }else{
+        panel(s,mid,depth+.065,.027,rise-.06,.045,steel)
+        if(ground)panel(s,bottom+.13,depth+.05,step-.1,.19,.009,'#aa713e')
+      }
     }
+    for(const t of door?[.77]:ground?[.25,.5,.75]:[.33,.66])
+      panel((a+end)/2,bottom+t*rise,depth+.095,end-a,.032,.035,steel)
+    if(!door)panel((a+end)/2,bottom-.035,.2,end-a,.07,.28,trim)
+  }
+  // Keep the streamed grade continuous. Flush landing and side rails only.
+  const entry=.1475*l
+  panel(entry,.012,1.04,.157*l,.024,1.94,'#89867f')
+  panel(entry,.03,.21,.135*l,.018,.19,'#aba99f')
+  for(const side of [-1,1]){
+    const jamb=entry+side*.071*l
+    panel(jamb,(deck-.52)/2,.32,.105,deck-.52,.53,steel)
+    const rail=entry+side*.076*l
+    for(const d of [.72,1.89])panel(rail,.47,d,.045,.94,.045,'#9b9b93')
+    panel(rail,.95,1.305,.052,.052,1.3,'#babbb6')
+    panel(rail,.45,1.305,.032,.032,1.17,'#828681')
   }
   panel(l/2,h/2,.018,l,h,.055,concrete)
   panel(l/2,deck-.22,.33,l,.46,.73,trim)

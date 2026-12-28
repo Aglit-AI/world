@@ -1,0 +1,2 @@
+
+Browser checks used ?site=0 through 8 with #walk. Seven crossed 1.45 m inside, Giauque and Calvin stayed outside. checks.txt lists component counts and walk.mjs results for closed leaves, 0.27 m radius, 1.88 m clearance, forward and reverse traversal, including Latimer stairs. No World streaming test. Keep existing live art and holds until sill position, terrain, moving leaf, shell cut and colliders agree. Independent art and daylight review still needed. Library belongs to Hildebrand, not the Latimer alias.

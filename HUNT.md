@@ -465,7 +465,7 @@ isOpen() -> bool
 **Done when**: every tab renders for a fresh save and for a full save without errors, crafting from the panel works through `G.sys.huntgear` only, HUD DOM writes happen only when a value changes.
 
 ## 9. Keys
-`HUNT_KEYS` codes, own `keydown`/`keyup` listeners in hunt.js (ignore repeats, ctrl/alt/meta, and any mode but play): **Tab** use tool (preventDefault while a run is active), **5** next tool (Shift: previous), **6** hone, **Y** aim, **N** pulse, **O** Field Book, parry held = brace. None is used by `src/input.js` or `src/systems/input.js`.
+`HUNT_KEYS` codes, own `keydown`/`keyup` listeners in hunt.js (ignore repeats, ctrl/alt/meta, and any mode but play): **Tab** use tool (preventDefault while a run is active), **5** next tool (Shift: previous), **6** hone, **Y** aim, **N** pulse, parry held = brace. None is used by `src/input.js` or `src/systems/input.js`.
 F stays shared through `G.focus`. Touch: huntui shows buttons for tool, next and hone when `ui-root` has `touch-on`.
 
 ## 10. Events (all through core `emit`; payload objects may be reused: copy what you keep)

@@ -3,7 +3,9 @@
 // Sierra white granite and copper, per Berkeley's 2007 building facts.
 import {box as solid} from '../climb/solids.js';
 
-export function stanleyHall(b,{box,tri,quad,signs,store,offset,ground,compactGraphics}){
+import {glazedBlocks} from './glassOpenings.js';
+
+export function stanleyHall(b,{box,tri,quad,glassSheet,signs,store,offset,ground,compactGraphics}){
   const rim=b.rim[0], [a,h]=rim[13], [p,q]=rim[15];
   const yaw=Math.atan2(p-a,q-h),cs=Math.cos(yaw),sn=Math.sin(yaw);
   const X=(x,z)=>a+x*cs+z*sn, Z=(x,z)=>h+z*cs-x*sn;
@@ -17,9 +19,10 @@ export function stanleyHall(b,{box,tri,quad,signs,store,offset,ground,compactGra
     if(store)store.add(solid(X(x,z)+offset.x,Z(x,z)+offset.z,w/2,d/2,yaw,
       offset.y+low,offset.y+high,kind));
   }
+  const skin=glazedBlocks(site,block,quad,glassSheet);
   function mass(x,u,z,v,top,tone=granite,low=0){
     const cx=(x+u)/2,cz=(z+v)/2,w=u-x,d=v-z;
-    block(cx,(top+low)/2,cz,w,top-low,d,tone);
+    skin.mass(x,u,z,v,low,top,tone);
     contact(cx,cz,w,d,low===0?-Infinity:low,top,low===0?'wall':'roof');
     block(cx,top-.13,cz,w+.59,.26,d+.59,copper);
     block(cx,top-.37,cz,w+.17,.21,d+.17,white);
@@ -28,7 +31,20 @@ export function stanleyHall(b,{box,tri,quad,signs,store,offset,ground,compactGra
 
   // Terrace heights are in campus survey metres. Keep the top of every
   // occupied volume walkable, including both sides of the deep south notch.
-  mass(0,22.1,0,56.86,25.89,white);
+  // https://www.openstreetmap.org/way/24025051 (2025): two approaches,
+  // high confidence. Preserve survey stations; OSM levels do not fit the tower.
+  // https://qb3.berkeley.edu/facilities/stanley-hall/ (accessed 2026)
+  // confirms first-floor cafe and atrium. Draft extents, not a surveyed plan.
+  const entry=35.11, sillX=1.35, clear=2.74, bay=4.55;
+  const foot=grade(-8.44,35.48),landing=Math.max(grade(0,entry)+1.52,foot+1.97);
+  const northEnd=16.2,southEnd=entry+bay,depth=12,ceiling=23.9;
+  // The roof stays continuous. Below it the three solids surround a void.
+  mass(0,22.1,0,56.86,25.89,white,ceiling);
+  for(const [x,u,z,v] of [[0,22.1,0,northEnd],[0,22.1,southEnd,56.86],
+      [depth,22.1,northEnd,southEnd]]){
+    skin.mass(x,u,z,v,0,ceiling,white);
+    contact((x+u)/2,(z+v)/2,u-x,v-z,-Infinity,ceiling);
+  }
   mass(22.1,24.48,34.98,56.86,25.89,white);
   mass(2.24,21.46,1.83,55.38,27.93,copper,25.89);
   mass(14.5,22.1,-5.86,29.63,32.57,granite,25.89);
@@ -104,8 +120,9 @@ export function stanleyHall(b,{box,tri,quad,signs,store,offset,ground,compactGra
   // native instanced materials; only muntins are distance-culled.
   function facade(axis,wall,dir){
     return (u,y,w,t,depth,d,color)=>{
-      if(axis==='x')block(wall+dir*depth,y,u,d,t,w,color);
-      else block(u,y,wall+dir*depth,w,t,d,color);
+      const draw=color===glass?skin.pane:t>.3&&w>.3&&d<=.32?skin.frame:block;
+      if(axis==='x')draw(wall+dir*depth,y,u,d,t,w,color);
+      else draw(u,y,wall+dir*depth,w,t,d,color);
     };
   }
   function pane(side,u,y,w,t,paired=false){
@@ -117,11 +134,25 @@ export function stanleyHall(b,{box,tri,quad,signs,store,offset,ground,compactGra
     if(!compactGraphics)side(u,y+t*.29,w,.082,.29,.105,slate);
   }
   const west=facade('x',0,-1), south=facade('z',56.86,1),north=facade('z',0,-1);
-  const entry=35.11;
-  for(const y of [14.37,19.27,24.61])west(28.42,y,57.18,.24,.18,.55,white);
+  // QB3 / Peg Skorpinski (2020 upload, capture unknown), high confidence
+  // in recess and broad stone courses, estimated joint spacing and shades.
+  // https://qb3.berkeley.edu/wp-content/uploads/2020/05/Stanley-Hall-Front.jpg-Peg-Skorpinski-1-scaled.jpg
+  west(28.42,24.61,57.18,.24,.18,.55,white);
+  for(const y of [14.37,19.27])for(const [l,r] of [[0,entry-bay],[southEnd,56.86]])
+    west((l+r)/2,y,r-l,.24,.18,.55,white);
+  // Projecting copper eave, warm timber underside and exposed brackets.
+  west(28.43,25.68,57.2,.34,.96,2.02,copper);
+  west(28.43,25.44,57.1,.14,.98,1.96,maple);
+  for(let i=0;i<25;i++)west(1.05+2.28*i,25.19,.16,.36,.93,2.02,0x75462e);
   for(let i=0;i<9;i++){
     const z=2.44+i*3.22;
-    west(z,18.81,2.36,9.68,.073,.23,granite);
+    // Stone panels terminate above the cafe glazing.
+    const low=i<5?13.97:19.39;
+    for(let k=0;k<4;k++){
+      const h=(23.65-low)/4;
+      west(z,low+(k+.5)*h,2.36,h-.028,.035,.11,
+        [0xd3d2cc,0xcbccc8,0xd9d8d1,0xd0d0cb][(k+i)%4]);
+    }
     pane(west,z,21.85,1.55,4.09);
     if(i<5)pane(west,z,16.82,1.51,3.2);
     west(z-1.54,19.58,.33,10.86,.16,.64,white);
@@ -171,7 +202,6 @@ export function stanleyHall(b,{box,tri,quad,signs,store,offset,ground,compactGra
 
   // The mapped path terminates at west station 35.11. Dimension the
   // flight from the ground at its foot, not from the hill behind the labs.
-  const foot=grade(-8.44,35.48),landing=Math.max(grade(0,entry)+1.52,foot+1.97);
   const steps=Math.ceil((landing-foot)/.154),run=5.85,tread=run/steps;
   const front=2.59,half=5.63;
   const slab=(x,top,z,w,d,col,walk=true)=>{
@@ -203,30 +233,80 @@ export function stanleyHall(b,{box,tri,quad,signs,store,offset,ground,compactGra
     quad([l,m,n],[x,y,f],[x,y-.096,f],[l,m-.096,n],dark);
     for(let j=0;j<=4;j++)block(-front-j*run/4,landing+.4-j*(landing-foot)/4,v,.093,1.01,.093,dark);
   }
-  west(entry,landing+2.16,9.41,4.38,.13,.32,slate);
-  for(const d of [-3.34,0,3.34]){
-    const z=entry+d;
-    west(z,landing+1.95,2.73,3.89,.28,.24,dark);
-    west(z,landing+3.36,2.52,.86,.37,.22,glass);
-    for(const dir of [-1,1]){
-      west(z+dir*.637,landing+1.39,1.23,2.76,.44,.21,maple);
-      west(z+dir*.637,landing+1.78,.94,1.5,.54,.12,glass);
-      west(z+dir*.147,landing+1.31,.047,.78,.65,.089,0xd4b476);
+  // https://qb3.berkeley.edu/wp-content/uploads/2025/11/2025bioscience-meeting-atrium-900x600px.jpg
+  // 2025 upload. Medium confidence in wood lining and dark paving with
+  // light inlays. Threshold depth, floor rhythm and partitions estimated.
+  const split=entry-bay, high=ceiling-landing;
+  const walls=[],seats=[];
+  const wall=(x,z,w,d,tone)=>{
+    walls.push({x,z,w,d});
+    block(x,landing+high/2,z,w,high,d,tone);
+    contact(x,z,w,d,landing,ceiling);
+  };
+  // Adjacent full-depth blocks share one collision plane. No decal overlays.
+  const span=southEnd-northEnd;
+  contact(depth/2,(northEnd+southEnd)/2,depth,span,-Infinity,landing);
+  for(let i=0;i<10;i++){
+    const x=i*1.2;
+    block(x+.57,landing/2,(northEnd+southEnd)/2,1.14,landing,span,i%2?0x515050:0x555454);
+    block(x+1.17,landing/2,(northEnd+southEnd)/2,.06,landing,span,0x989793);
+  }
+  wall(.16,(28.2+split)/2,.32,split-28.2,granite);
+  contact(.1,22.2,.2,12,landing,ceiling);
+  block(.1,landing+.29,22.2,.2,.58,12,granite);
+  block(.1,(landing+3.8+ceiling)/2,22.2,.2,ceiling-landing-3.8,12,white);
+  wall(depth-.09,(northEnd+southEnd)/2,.18,span,maple);
+  wall(depth/2,southEnd-.09,depth,.18,maple);
+  wall(depth/2,northEnd+.09,depth,.18,maple);
+  // Clear cross-passage from the public hall to the cafe.
+  wall(2.5,split,5,.2,maple);
+  wall(10,split,4,.2,maple);
+  for(const z of [split+.12,southEnd-.2]){
+    for(let i=0;i<14;i++){
+      const x=.45+i*.84;
+      if(z<entry&&x>4.95&&x<8.05)continue;
+      block(x,landing+high/2,z,.78,high-.12,.06,i%2?0x955831:0xa7663e);
     }
   }
+  // The central leaves stand open against the reveals. No fixed panel,
+  // frame, low-detail proxy or collider crosses the clear interval.
+  const head=landing+2.85;
   for(const dir of [-1,1]){
-    const z=entry+dir*5.3;
-    west(z,landing+2.45,.92,4.94,1.48,1.32,white);
-    contact(-1.48,z,1.32,.92,landing,landing+4.92);
+    const width=bay-clear/2;
+    const side=entry+dir*(bay+clear/2)/2;
+    skin.pane(sillX,landing+1.425,side,.12,2.85,width);
+    contact(sillX,side,.12,width,landing,head);
+    for(const delta of [clear/2+.07,bay-.07])
+      block(sillX,landing+high/2,entry+dir*delta,.2,high,.14,maple);
+    const z=entry+dir*(clear/2+.08);
+    skin.frame(sillX+clear/4,landing+1.4,z,clear/2,2.8,.1,maple);
+    skin.pane(sillX+clear/4,landing+1.62,z,clear/2-.28,1.84,.14);
+    contact(sillX+clear/4,z,clear/2,.14,landing,landing+2.8);
+    wall(sillX/2,entry+dir*(bay-.18),sillX,.36,granite);
   }
-  west(entry,landing+4.39,12.32,.64,1.21,2.95,white);
-  west(entry,landing+4.8,12.59,.18,1.29,3.12,copper);
-  contact(-1.29,entry,3.12,12.59,landing+4.07,landing+4.89,'roof');
-  for(let j=-2;j<=2;j++)pane(west,entry+j*1.87,21.74,1.37,4.19);
-  const doorX=X(0,entry),doorZ=Z(0,entry);
-  signs?.push({name:'S T A N L E Y   H A L L',engraved:true,theme:{tint:'#e0ded6'},
-    front:{a:doorX,c:doorZ,nx:-cs,nz:sn,l:5.81},plaque:landing+4.39,letterHeight:.54,projection:2.72});
-  b.doors.push({x:doorX,z:doorZ,normal:yaw-Math.PI/2,length:8.8,primary:true,chemSill:landing});
+  block(sillX,head+.1,entry,.32,.2,bay*2,maple);
+  skin.pane(sillX,(head+.2+ceiling)/2,entry,.12,ceiling-head-.2,bay*2);
+  contact(sillX,entry,.32,bay*2,head,ceiling);
+  for(let i=-2;i<=2;i++)
+    block(sillX,(head+.2+ceiling)/2,entry+i*1.58,.19,ceiling-head-.2,.085,dark);
+  block(sillX/2,ceiling-.12,entry,sillX,.24,bay*2,maple);
+  const door={x:X(sillX,entry),z:Z(sillX,entry),normal:yaw-Math.PI/2,
+    length:clear,primary:true,chemSill:landing};
+  b.doors.push(door);
+  // Keep local map bounds, seating and obstacles tied to the built floor.
+  b.stanleyPublicFloor={level:1,estimated:true,landing,door,walls,seats,
+    origin:[a,h],yaw,rooms:[[0,northEnd,depth,split],[0,split,depth,southEnd]]};
+  for(const z of [19.4,24.2,28.3]){
+    block(3,landing+.74,z,1.4,.08,1.2,maple);
+    block(3,landing+.35,z,.23,.7,.23,dark);
+    contact(3,z,1.4,1.2,landing,landing+.78);
+    for(const dir of [-1,1]){
+      const x=3+dir*1.08;
+      block(x,landing+.22,z,.48,.44,.5,slate);
+      contact(x,z,.48,.5,landing,landing+.44);
+      seats.push({x,z,y:landing+.44});
+    }
+  }
   const southEntry=48.98,base=grade(southEntry,57.32);
   labs(southEntry,base+1.71,3.94,3.52,.04,.32,dark);
   for(const dir of [-1,1])labs(southEntry+dir*.73,base+1.45,1.39,2.87,.24,.18,glass);
@@ -235,10 +315,12 @@ export function stanleyHall(b,{box,tri,quad,signs,store,offset,ground,compactGra
   b.doors.push({x:X(southEntry,57.32),z:Z(southEntry,57.32),normal:yaw,length:2.81,primary:false});
 
   // Mapped cafe to the north of the west entrance.
-  west(22.22,15.77,11.9,4.43,.11,.42,dark);
-  for(let i=0;i<7;i++)west(17.32+i*1.64,15.73,1.51,4.06,.357,.20,glass);
-  west(22.22,18.02,12.15,.41,.92,2.05,copper);
-  contact(-.92,22.22,2.05,12.15,17.81,18.23,'roof');
-  signs?.push({name:'K I K L O   C A F É',engraved:true,light:true,theme:{tint:'#48857c'},
-    front:{a:X(0,22.22),c:Z(0,22.22),nx:-cs,nz:sn,l:3.08},plaque:18.02,letterHeight:.36,projection:1.98});
+  for(let i=0;i<7;i++){
+    const z=16.2+(i+.5)*12/7;
+    west(z,landing+2.19,12/7,3.22,0,.14,glass);
+    west(z-6/7,landing+2.19,.09,3.22,0,.25,dark);
+  }
+  west(22.2,landing+3.9,12,.2,.92,2.05,copper);
+  contact(-.92,22.2,2.05,12,landing+3.8,landing+4,'roof');
+  skin.finish();
 }

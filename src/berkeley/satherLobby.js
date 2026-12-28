@@ -17,6 +17,9 @@ export function satherLobby(origin,floor,site,yaw,name,door){
   group.position.set(origin.x+x,Y,origin.z+z);
   group.rotation.y=yaw-Math.PI/2;
   const {stairs}=door;
+  // The pilot swaps the outdoor store for this one at the sill. Both
+  // query the same moving north leaves from the first connected frame.
+  for(const contact of door.northContacts??[])store.add(contact);
   // Transform the actual upper landing back into door coordinates.
   const c=Math.cos(group.rotation.y),s=Math.sin(group.rotation.y);
   const cx=(stairs.x-x)*c-(stairs.z-z)*s,cz=(stairs.x-x)*s+(stairs.z-z)*c;
@@ -33,8 +36,38 @@ export function satherLobby(origin,floor,site,yaw,name,door){
     const [u,v]=site(-b,a);
     return store.add(box(origin.x+u,origin.z+v,w/2,d/2,group.rotation.y,Y+lo,Y+top,'smooth',{noGrip:true}));
   }
-  // Terrazzo floor, paired brass bands, warm pendant lights and ticket counter.
-  slab(0xd8c3a1,0,-.075,back/2,half*2,.15,back+.02);
+  // cal-sather-north G: model datum y=0, north sill z=0, plan z=-5.13.
+  // https://www.openstreetmap.org/way/24024507 (2026, medium: outer ring only).
+  // https://www.berkeley.edu/map/campanile-sather-tower/ (undated, read 2026):
+  // high confidence 61 bells above, not a lobby display. Keep campanile.js's castings.
+  // https://visit.berkeley.edu/campus-attractions/campanile (undated, read 2026):
+  // high confidence lobby bag check, elevator then 38 steps. No measured interior
+  // plan: finishes, fittings and 2.4 m model opening are low-confidence estimates.
+  // One opaque surface. Bake the joints and border into the same mip chain.
+  const n=512,pixels=new Uint8Array(n*n*4);
+  let seed=73;
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+    const u=((i+.5)/n-.5)*2*half,v=(1-(j+.5)/n)*back;
+    const joint=Math.min(Math.abs(u-Math.round(u/.68)*.68),Math.abs(v-Math.round(v/.68)*.68));
+    const band=Math.abs(Math.abs(u)-1.68)<.052&&v<front;
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    const grain=(seed>>>28)-7-(joint<.009?28:0),p=(j*n+i)*4;
+    pixels[p]=(band?51:216)+grain;
+    pixels[p+1]=(band?83:195)+grain;
+    pixels[p+2]=(band?84:161)+grain;
+    pixels[p+3]=255;
+  }
+  const terrazzo=new T.DataTexture(pixels,n,n);
+  terrazzo.colorSpace=T.SRGBColorSpace;
+  terrazzo.generateMipmaps=true;
+  terrazzo.minFilter=T.LinearMipmapLinearFilter;
+  terrazzo.magFilter=T.LinearFilter;
+  terrazzo.needsUpdate=true;
+  const pavement=new T.Mesh(new T.BoxGeometry(2*half,.15,back),
+    new T.MeshStandardMaterial({map:terrazzo,roughness:.91}));
+  pavement.position.set(0,-.075,back/2);
+  pavement.material.addEventListener('dispose',()=>terrazzo.dispose());
+  group.add(pavement);
   // Stop the plaster ceiling and its collision at the shaft. A continuous
   // ride used to pass through the full ceiling, then the landing slab.
   const shaft=1.035,head=cz-shaft;
@@ -53,8 +86,7 @@ export function satherLobby(origin,floor,site,yaw,name,door){
     slab(0x595c57,cx+s*(shaft+.05),2.8+length/2,cz,.10,length,2*shaft);
     slab(0x595c57,cx,2.8+length/2,cz+s*(shaft+.05),2*shaft+.2,length,.10);
   }
-  for(let i=-5;i<=5;i++)slab(0xb6a58e,i*.68,.003,back/2,.012,.006,back);
-  for(let i=1;i<back/.68;i++)slab(0xb6a58e,0,.003,i*.68,half*2,.006,.012);
+  // Keep both the fixed reveals and their collision outside the mapped opening.
   for(const k of [-1,1]){
     const h=(half-1.2)/2;
     slab(stone,k*(half+.07),2.08,back/2,.14,4.2,back);
@@ -63,7 +95,7 @@ export function satherLobby(origin,floor,site,yaw,name,door){
     slab(stone,k*(1.2+h),2.08,.19,h*2,4.2,.16);
     block(k*(half+.05),back/2,.1,back);
     block(k*(1.2+h),.08,2*h,.16);
-    slab(green,k*1.68,.009,front*.5,.104,.017,front);
+
     for(let i=1;i<5;i++){
       const b=i*1.48;
       slab(trim,k*(half-.02),2.61,b,.09,2.62,.34);
@@ -83,19 +115,36 @@ export function satherLobby(origin,floor,site,yaw,name,door){
   block(0,back,half*2,.18);
   for(const b of [2,5]){
     rod(bronze,[0,4.17,b],[0,3.68,b],.034);
-    shell.bead(0xffeaba,0,3.48,b,.295,.25,.295);
+    const globe=new T.Mesh(new T.SphereGeometry(1,16,10),
+      new T.MeshStandardMaterial({color:0xffeaba,emissive:0xffcf88,emissiveIntensity:.55}));
+    globe.scale.set(.295,.25,.295);
+    globe.position.set(0,3.48,b);
+    group.add(globe);
     slab(bronze,0,3.68,b,.36,.08,.36);
   }
-  slab(oak,-2.89,.56,4,1.43,1.12,2.85);
+  // Recessed bag bays inside the original counter footprint. Continuous
+  // plinth, shelf and cheeks carry the top without narrowing the aisle.
+  slab(0x473124,-2.89,.06,4,1.38,.12,2.79);
+  slab(oak,-3.25,.61,4,.71,.98,2.85);
+  for(const y of [.15,.61])slab(oak,-2.535,y,4,.72,.06,2.85);
+  for(let i=0;i<=3;i++)slab(oak,-2.535,.64,2.61+i*(2.78/3),.72,.92,.07);
+  for(const z of [3.07,4,4.93]){
+    slab(bronze,-2.165,.61,z,.02,.047,.84);
+    slab(0x503324,-2.885,.405,z,.02,.45,.85);
+  }
   slab(green,-2.89,1.15,4,1.57,.1,2.99);
   block(-2.89,4,1.56,2.96,1.2);
-  for(let j=-4;j<=4;j++)slab(bronze,-2.16,.56,4+j*.297,.045,.88,.028);
+
   slab(bronze,2.65,.22,3.7,.88,.44,2.83);
   slab(oak,2.65,.47,3.7,.93,.09,2.92);
   block(2.65,3.7,.94,2.93,.52);
   // Cast arch and illuminated up indicator over the lift.
   for(const k of [-1,1]){
-    rod(bronze,[cx+k*1.36,.4,front-.15],[cx+k*1.36,2.91,front-.15],.055);
+    const post=cx+k*1.36;
+    slab(green,post,.16,front-.17,.22,.32,.16);
+    slab(bronze,post,.34,front-.17,.24,.04,.18);
+    rod(bronze,[post,.36,front-.15],[post,2.91,front-.15],.055);
+    slab(bronze,post,2.94,front-.17,.19,.06,.16);
     rod(green,[cx+k*.23,3.1,front-.16],[cx,3.36,front-.16],.044);
   }
   const skin=finish(shell,group);

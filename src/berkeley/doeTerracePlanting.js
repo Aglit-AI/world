@@ -1,0 +1,120 @@
+import {addClippedShrubs} from './clippedShrubs.js';
+import * as T from 'three';
+import {treeHeight,crownRadius} from './crown.js';
+
+// Ground side of the Main Stacks rim, between survey walks 238 and 301.
+// June 2019 panoramas CIHM0ogKEICAgIDEidSIUw / CIHM0ogKEICAgIDEibTjeg.
+// The survey fixes one canopy. Other offsets and branch spreads are
+// estimates. Leave the east return, its path and the terrace top alone.
+export function doeTerracePlanting(city,data,kit,ground,soil,trees,shade,shrubs,offset){
+ const fits=data.treeFits,limbs=[],roots=[];
+ const near=(rows,x,z,r)=>rows.some(([a,b])=>(a-x)**2+(b-z)**2<r*r);
+ const surveyed=data.trees.find(([x,z])=>x===-104&&z===-91);
+ if(!surveyed)return;
+ const grove=city.userData.stacksGrove;
+ const open=(x,z,r)=>x+r< -94.2&&soil(x,z,r)&&fits(x,z,r);
+ // Keep the recessed door and the two lamp bases outside the bed.
+ function clearBed(x,z,r){
+  const u=.96*(x+116.6)-.28*(z+84.6),v=.28*(x+116.6)+.96*(z+84.6);
+  if(u+r>21.35||Math.hypot(u-.35,v+2.4)<r+.42)return false;
+  // The terrace batch already fills the inner strip beside the wall.
+  return !grove||u< -1.5||v+r< -2.45;
+ }
+ function leader(a,b,r){
+  const dir=b.clone().sub(a),length=dir.length();
+  const matrix=new T.Matrix4().compose(a.clone().lerp(b,.5),
+   new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),dir.normalize()),
+   new T.Vector3(r,length+.055,r));
+  limbs.push(matrix);
+ }
+ function tree(x,z,height,radius,yaw,tint,planted=false){
+  const existing=trees.find(([a,b])=>a===x&&b===z);
+  if(!planted&&!open(x,z,.56))return;
+  const y=ground(x,z);
+  if(!existing&&!planted){
+   if(near(trees,x,z,3.15)||!fits(x,z,radius+.1))return;
+   const key='tree_round_a',width=radius/crownRadius[key];
+   kit.put(key,x,y-.16,z,yaw,width,height/treeHeight[key],width,tint);
+   trees.push([x,z,height]);
+   shade.push({x,z,r:radius,s:.62});
+  }
+  // Split just above the root flare. Only the main tree contributes a
+  // collision trunk and a canopy record. Leaders finish inside its crown.
+  if(planted)shade.push({x,z,r:radius,s:.52});
+  const h=existing?.[2]??height;
+  const root=new T.Vector3(x,y-.08,z);
+  for(let i=0;i<3;i++){
+   const a=yaw+i*2.094,d=.58+i*.12;
+   const at=(r,f,turn)=>{
+    // Train the lower forks away from the retaining wall, along the bed.
+    const u=r*Math.cos(a+turn),v=r*Math.sin(a+turn);
+    const depth=planted?-.25*r-.72*Math.abs(v):v;
+    return new T.Vector3(x+.96*u+.28*depth,y+h*f,z-.28*u+.96*depth);
+   };
+   const fork=at(d,.17+i*.024,.12),bend=at(d*1.54,.355,-.16);
+   leader(root,fork,.158-i*.019);
+   leader(fork,bend,.111-i*.014);
+   leader(bend,at(d*1.33,.56,.1),.072);
+   leader(fork,at(d*1.93,.45,.48),.069);
+  }
+  roots.push([x,z]);
+ }
+ tree(...surveyed,2.34,1.8,'#60793b');
+ if(grove){
+  // Reuse the artist's actual trunks and contacts, never a second row.
+  for(const [x,z,u] of grove)tree(x,z,6.2,2.65,u*.71,null,true);
+ }else{
+  tree(-97.65,-93.52,6.35,2.4,.52,'#496936');
+  tree(-109.6,-89.5,5.45,2.1,2.45,'#72893f');
+ }
+
+ // Stagger low mounds beside the walk. Keep the soil visible below the
+ // forks. Only accepted positions get a visible and climbable crown.
+ const beds=[];
+ let serial=0;
+ function bed(x,z,u,v,count,scale){
+  for(let i=0;i<count;i++){
+   const t=i/(count-1),a=++serial*2.39996;
+   const px=x+(u-x)*t+.11*Math.sin(a),pz=z+(v-z)*t+.09*Math.cos(a);
+   const size=scale*(.91+.09*Math.sin(a*3)),r=crownRadius.bush*size;
+   if(!clearBed(px,pz,r)||!open(px,pz,r+.09)||near(trees,px,pz,r+.32)||
+     shrubs.some(([sx,sz,sr])=>(px-sx)**2+(pz-sz)**2<(.71*(sr+r))**2))continue;
+   beds.push({x:px,y:ground(px,pz),z:pz,rx:r,rz:r*.91,yaw:a,
+    height:size*(1.18+.17*Math.sin(a)),
+    color:['#849652','#678349','#8f9f55','#6b8146'][serial%4]});
+   shrubs.push([px,pz,r]);
+   shade.push({x:px,z:pz,r,s:.36});
+  }
+ }
+ const prior=shrubs.length;
+ bed(-113.6,-90.46,-100.2,-94.58,12,.69);
+ bed(-99.15,-94.93,-95.53,-95.6,4,.59);
+ bed(-113.75,-88.86,-106.8,-91.1,6,.79);
+ bed(-102.7,-93.0,-99.2,-94,4,.59);
+ bed(-120.7,-86.5,-117.7,-87.12,3,.84);
+ bed(-119.4,-82.7,-117.05,-73.6,7,.84);
+ addClippedShrubs(city,beds,{kit,offset});
+ if(!limbs.length)return;
+ const stems=new T.InstancedMesh(new T.CylinderGeometry(.63,1,1,8),
+  new T.MeshStandardMaterial({color:0x584537,roughness:.93}),limbs.length);
+ limbs.forEach((matrix,i)=>stems.setMatrixAt(i,matrix));
+ stems.name='Doe terrace · low forks';
+ stems.castShadow=stems.receiveShadow=true;
+ stems.userData={glass:false,lightSource:false,estimated:true,roots,shrubs:shrubs.length-prior};
+ city.add(stems);
+}
+
+// Keep leaf litter on surveyed ground. Apply after plant acceptance so
+// the same soil mask can keep grass out without excluding the trees.
+export function doeLeafLitter(data,soil,surface,colors,stride){
+ const first=colors.length;
+ colors.push('#74573d','#7e6148','#705640');
+ for(let x=-114.5;x<=-95;x+=.5){
+  const wall=-84.6-(x+116.6)*6.9/23.6;
+  for(let z=Math.ceil((wall-5.4)*2)/2;z<wall-.1;z+=.5){
+   if(.96*(x+116.6)-.28*(z+84.6)>21.35||!soil(x,z,.38)||!data.treeFits(x,z,.12))continue;
+   const k=(z+445)*2*stride+(x+510)*2;
+   surface[k]=first+Math.abs((x*14+z*6+x*z*4)%3);
+  }
+ }
+}

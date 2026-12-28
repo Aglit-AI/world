@@ -9,12 +9,12 @@ import {bancroftGalleryCases} from './bancroftGalleryCases.js';
 import {buildCirculation} from '../submaps/buildCirculation.js';
 // The existing entrance owns the sill, moving door and external approach.
 // Register Iris's room in metres behind the streamed survey door.
-export function libraryWing(slot,origin,floor,site,yaw,{T,box,createStore,createSolids}){
+export function libraryWing(slot,origin,floor,site,yaw,{T,box,createStore,createSolids,moffittGround}){
  const group=new T.Group(),store=createStore(),seats=[],batches=new Map();
  const [X,Z]=site(0),angle=yaw+Math.PI/2,starr=slot===11,cafe=slot===29;
  const name=starr?'C. V. Starr East Asian Library':cafe?'Free Speech Movement Café':'Bancroft Library · Koret Lobby';
  group.position.set(origin.x+X,origin.y+floor,origin.z+Z);group.rotation.y=angle;
- group.name=name;group.userData={detailTier:1,estimated:true,trainingEligible:false,revision:starr?'starr-levels-6':'library-public-4',entrance:'campus-slot-'+slot};
+ group.name=name;group.userData={detailTier:1,estimated:true,trainingEligible:false,revision:starr?'starr-levels-10':'library-public-4',entrance:'campus-slot-'+slot};
  const finish=document.createElement('canvas');finish.width=finish.height=128;
  const ctx=finish.getContext('2d');
  ctx.fillStyle='#fcfaf5';ctx.fillRect(0,0,128,128);
@@ -22,7 +22,7 @@ export function libraryWing(slot,origin,floor,site,yaw,{T,box,createStore,create
   ctx.fillStyle=j%2?'#e4ded3':'#eeeae0';ctx.fillRect((j*53+j*j*7)%127,(j*17+j*j*3)%128,2,1);
  }
  ctx.fillStyle='#cdc4b9';ctx.fillRect(0,0,1,128);ctx.fillRect(0,0,128,1);
- const map=new T.CanvasTexture(finish);map.wrapS=map.wrapT=T.RepeatWrapping;map.colorSpace=T.SRGBColorSpace;
+ const map=new T.CanvasTexture(finish);map.wrapS=map.wrapT=T.RepeatWrapping;map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
  const obstacles=[],plans=starr?starrPlans:wingPlans[slot];
  function solid(x,y,z,w,h,d){
   obstacles.push([x,y,z,w,h,d]);
@@ -32,7 +32,7 @@ export function libraryWing(slot,origin,floor,site,yaw,{T,box,createStore,create
   const [a,b]=site(z,-x);
   return store.add(box(origin.x+a,origin.z+b,w/2,d/2,angle,origin.y+floor+y,origin.y+floor+y+h,'smooth',{noGrip:true}));
  }
- const {parts,w:windows}=starr?starrLevel(group,T,solid):cafe?moffittLevel(group,solid):koretLevel(group);
+ const {parts,w:windows}=starr?starrLevel(group):cafe?moffittLevel(group,solid):koretLevel(group);
  let koret;
  if(slot===22){
   group.userData.revision='koret-gallery-f2-3';
@@ -46,7 +46,35 @@ export function libraryWing(slot,origin,floor,site,yaw,{T,box,createStore,create
    wall:(x,y,z,w,h,d)=>parts.push(['koret/wall/'+x+'/'+z,x,y+h/2,z,w,h,d,0xeee5d7,'solid'])
   });
  }
- const moffitt=cafe?moffittLevels({group,T,parts,plans,obstacles,angle,floor}):null;
+ const moffitt=cafe?moffittLevels({group,T,parts,plans,obstacles,angle,floor,seats,body,grade:(x,z)=>moffittGround?.(...site(z,-x),true)}):null;
+ // One active task light follows the nearest actual diffuser. The shader
+ // supplies the remaining low-cost room spill. No shadow maps per fixture.
+ if(cafe){
+  const lights=parts.filter(row=>row[8]==='emitter'&&!row[0].startsWith('press/'))
+   .map(([id,x,y,z])=>({id,x,y,z,floorId:String(3+Math.floor(y/4.04)),kind:'panel',
+    color:0xffeed5,control:'room',groupId:'moffitt',lightSource:true}));
+  Object.assign(group.userData,{lights,revision:'moffitt-7'});
+  const light=new T.PointLight(0xffeed5,0,5.5,2);
+  light.userData={lightSource:true,glass:false,detailTier:1};
+  group.add(light);
+  const tick=moffitt.track;
+  moffitt.track=(u,v,y,inside)=>{
+   tick(u,v,y,inside);
+   const local=y-group.position.y;
+   let current=null,best=42;
+   if(inside)for(const lamp of lights){
+    const h=lamp.y-local;
+    if(h<1.8||h>3.94)continue;
+    const distance=(lamp.x+v)**2+(lamp.z-u)**2;
+    if(distance<best){best=distance;current=lamp}
+   }
+   if(current){
+    light.position.set(current.x,current.y-.08,current.z);
+    light.userData.id=current.id;
+   }
+   light.intensity=current?9*Math.max(0,1-best/42):0;
+  };
+ }
  const datum=origin.y+floor;
  const stack=starr?starrFloors(T,group,plans,parts,windows,solid,body,datum):null;
  if(!starr){
@@ -62,7 +90,7 @@ export function libraryWing(slot,origin,floor,site,yaw,{T,box,createStore,create
   const pendant=shape==='ribbed ellipsoid';
   const lit=pendant||kind==='emitter'||/linear|lightwell|diffuser|beam\d+$|\/light-?\d+$/.test(id)&&!id.startsWith('hall/beam')&&!id.startsWith('reading/beam');
   const round=shape==='horizontal disk'||shape==='cylinder';
-  const type=glass?'glass':lit?'lamp':Math.max(w,h,d)>2&&!round?'finish':'plain';
+  const type=glass?'glass':lit?'lamp':starr&&kind==='walk'?'deck':Math.max(w,h,d)>2&&!round?'finish':'plain';
   const key=type+(pendant?'/shade':round?'/round':'');
   if(!batches.has(key))batches.set(key,{type,round,pendant,items:[]});
   const m=new T.Object3D();m.position.set(x,y,z);m.scale.set(w,h,d);m.rotation.set(rx,ry,rz);m.updateMatrix();
@@ -77,11 +105,12 @@ export function libraryWing(slot,origin,floor,site,yaw,{T,box,createStore,create
  for(const {type,round,pendant,items} of batches.values()){
   const glass=type==='glass';
   const mat=new T.MeshStandardMaterial({roughness:glass?.2:.8,transparent:glass,opacity:glass?.23:1,depthWrite:!glass,
-   map:type==='finish'?map:null,emissive:type==='lamp'?0xffde91:0x1e1916});
+   map:type==='finish'||type==='deck'?map:null,emissive:type==='lamp'?0xffde91:0x1e1916});
   if(mat.map)mat.onBeforeCompile=s=>{
    s.vertexShader=s.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
     vec3 scaleM=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
-    vMapUv=uv*(abs(normal.y)>.5?scaleM.xz:abs(normal.x)>.5?scaleM.zy:scaleM.xy)/1.32;`);
+    vMapUv=uv*(abs(normal.y)>.5?scaleM.xz:abs(normal.x)>.5?scaleM.zy:scaleM.xy)/1.32;
+    ${type==='deck'?'if(abs(normal.y)>.5)vMapUv=(instanceMatrix*vec4(position,1.)).xz/.6;':''}`);
   };
   if(!glass&&type!=='lamp')libraryPools(mat,type,slot);
   const geometry=pendant?new T.SphereGeometry(.5,48,12):round?new T.CylinderGeometry(.5,.5,1,24):new T.BoxGeometry();
@@ -101,12 +130,16 @@ export function libraryWing(slot,origin,floor,site,yaw,{T,box,createStore,create
  }
  if(windows){
   const {glass,trim}=windows.install();
+  if(starr){
+   glass.material.opacity=.21;
+   Object.assign(glass.userData.glazing,{visibility:.79,evidence:'TWBTA Starr interior photographs I-42 and I-NL-451.049'});
+  }
   for(const m of [glass,trim]){
    Object.assign(m.userData,{glass:m===glass,lightSource:false});
    for(const part of m.userData.glazing.components||[])Object.assign(part,{glass:true,lightSource:false});
   }
  }
- librarySigns(group,T,slot);
+ if(!starr)librarySigns(group,T,slot);
  function label(u,v,y){
   if(koret&&inGallery(-v,u))return 'Bancroft Gallery';
   if(!starr)return cafe?(u< -3.2?'Café seating':'Passage'):(-v< -1.95?'Koret desk':'Koret Lobby');
@@ -129,7 +162,7 @@ export function libraryWing(slot,origin,floor,site,yaw,{T,box,createStore,create
   floorAt:(u,v,y)=>floor+(stack?stack.surface(-v,u,y-datum):(koret?.surface(-v,u,y-datum)??0)),
   ...moffitt,
   dispose(){
-   stack?.dispose();group.removeFromParent();
+   moffitt?.disposeLifts();stack?.dispose();group.removeFromParent();
    group.traverse(m=>{
     if(!m.isMesh)return;
     m.dispose?.();m.geometry.dispose();if(m.material.map!==map)m.material.map?.dispose();m.material.dispose();
@@ -142,10 +175,7 @@ export function libraryWing(slot,origin,floor,site,yaw,{T,box,createStore,create
 // Mounted on the visitor side of the actual desk, lintel or end wall.
 // Koret's two-line inscription follows Berkeley Library's 2018 lobby image.
 function librarySigns(group,T,slot){
- const signs=slot===11?[
-  ['INFORMATION',-.965,.54,-8.55,Math.PI/2,2.12],
-  ['←   READING ROOM',8.59,1.72,-5.99,-Math.PI/2,2.58]
- ]:slot===22?[
+ const signs=slot===22?[
   ['THE BANCROFT LIBRARY','KORET ENTRY HALL']
  ]:[['←   FREE SPEECH MOVEMENT CAFÉ',-2.95,2.13,-3.107,0,2.85]];
  for(const row of signs){
@@ -218,9 +248,16 @@ function libraryPools(mat,type,slot){
    vec3 sky=vec3(4.575,10.346,clamp(a.z,-28.,-9.))-a;
    lux+=.63/(1.+.13*dot(sky,sky));
    `:slot===29?`
+   float storey=clamp(floor((a.y+.01)/4.04),-2.,2.);
+   vec3 strip=vec3(clamp(floor((a.x+10.)/8.+.5),0.,storey<0.?3.:6.)*8.-10.,storey*4.04+3.55,
+    clamp(floor((-a.z-5.)/8.+.5),0.,storey<0.?3.:4.)*(-8.)-5.)-a;
+   strip.x-=clamp(strip.x,-1.45,1.45);
    vec3 ray=vec3(-9.75,3.09,-4.-1.3*clamp(floor((-a.z-4.)/1.3+.5),0.,4.))-a;
    vec3 sideLamp=vec3(a.x< -9.75?-12.28:-7.19,3.14,a.z< -6.15?-7.65:-4.65)-a;
    float lux=(1./(1.+.22*dot(ray,ray))+.55/(1.+.39*dot(sideLamp,sideLamp)))*smoothstep(3.1,3.6,-a.z);
+   lux*=step(abs(storey),.1);
+   lux+=1.55*smoothstep(.0,.42,strip.y)/(1.+.16*dot(strip,strip));
+   ray.y=max(ray.y,strip.y);
    `:`
    vec3 ray=vec3(0.,3.99,-1.-3.*clamp(floor((-a.z+.5)/3.),0.,3.))-a;
    vec3 sconce=vec3(-.95,3.2,a.z< -5.05?-7.94:-2.16)-a;
@@ -234,49 +271,24 @@ function libraryPools(mat,type,slot){
 // TWBTA locates the entrance on L3. The library's sheet 2 places Information
 // south of the door and the reading area along the north wall. Metric fit only.
 // Positive local X points toward the north end of the surveyed east elevation.
-function starrLevel(group,T,solid){
+function starrLevel(group){
  const parts=[],wood=0x946239,stone=0xc5bcb0,steel=0x372f29;
  const put=(id,x,y,z,w,h,d,c,kind='solid')=>parts.push([id,x,y,z,w,h,d,c,kind,false]);
- const w=glazing(group,`
-   if(p.z>-.44&&p.z<1.09&&abs(p.x)>1.38&&abs(p.x)<3.58&&p.y>.19&&p.y<3.51)discard;
-   float offsetSouth=-8.7494-.003297*p.z-p.x;
-   if(p.z> -28.7&&p.z< -17.5&&p.y>5.87&&p.y<9.45&&offsetSouth>-.36&&offsetSouth<.61)discard;
-   if(p.x>17.9&&p.x<19.55&&p.z> -17.67&&p.z< -8.33&&p.y>.59&&p.y<3.78)discard;`);
+ // The exterior retains the whole entry. Only interior guard glass lives here.
+ const w=glazing(group,'');
  w.street=true;
- w.limit([-3.65,-.05,-.5],[3.65,3.6,1.13]);
- w.limit([-9.6,5.8,-28.8],[-8.2,9.5,-17.4]);
- w.limit([17.85,.5,-17.8],[19.6,3.9,-8.2]);
- // Level 3 retains the original door, north glazing and furniture.
- // The public plan supplies the continuous slab and central well instead
- // of a second solid floor and a wall across the lower staircase.
  put('lobby/south',-4,2.7,-9,.18,5.4,18,stone);
  put('lobby/north',6,2.7,-2.05,.18,5.4,4.1,stone);
  put('aisle/downlight',7.35,4.14,-6.05,.32,.08,.32,0xffedce,'emitter');
  put('aisle/east',7.35,2.7,-4.1,2.7,5.4,.18,stone);
  put('aisle/north',8.7,2.7,-6.05,.18,5.4,3.9,wood);
  put('reading/return',13.45,2.7,-8,9.5,5.4,.18,wood);
- put('lobby/reveal',1,4.8,-.1,10,1.2,.2,stone);
- put('reading/upper',18.18,4.8,-13,.42,1.2,10,stone);
+ put('lobby/reveal',1,5.29,-.1,10,.22,.2,stone);
  put('lobby/front-south',-3.79,2.1,-.1,.42,4.2,.2,stone);
  put('lobby/front-north',4.79,2.1,-.1,2.42,4.2,.2,stone);
- for(const s of [-1,1]){
-  const x=s*2.48;
-  solid(x,0,-.07,2.2,3.55,.16);
-  put('entry/jamb/'+s,s*1.29,2.1,-.08,.18,4.2,.16,steel);
-  put('entry/sill/'+s,x,.095,-.06,2.2,.19,.3,steel);
-  put('entry/cap/'+s,x,3.855,-.06,2.2,.69,.3,steel);
-  w.pane('entry/side/'+s,x,.19,3.51,.02,2.2);
-  for(const dx of [-1.1,0,1.1])w.frame.box(steel,x+dx,1.85,.02,.066,3.35,.23);
-  w.frame.box(steel,x,2.76,.02,2.2,.08,.23);
- }
- put('entry/header',0,3.48,-.08,2.4,1.44,.16,steel);
- // Fixed panes with one continuous collision plane and open masonry reveals.
- solid(18.18,0,-13,.18,4.2,10);
- put('reading/sill',18.18,.295,-13,.42,.59,10,stone);
- put('reading/head',18.18,3.99,-13,.42,.42,10,stone);
- for(const side of [-1,1])put('reading/reveal/'+side,18.18,2.18,-13+side*4.835,.42,3.2,.33,stone);
- w.pane('reading/north',18.18,.59,3.78,-13,9.34,true);
- for(let i=0;i<=7;i++)w.frame.box(steel,18.18,2.185,-17.67+i*9.34/7,.22,3.19,.065);
+ for(let i=1;i<18;i++)put('lobby/joint/'+i,i<7?1:-.42,.002,-i,i<7?9.8:6.94,.003,.012,0x938c80,'trim');
+ for(let i=-3;i<6;i++)put('lobby/seam/'+i,i,.003,-3.4,.011,.003,6.7,0x938c80,'trim');
+ // Both north bands share the sill, reveals and collision in starrFloors.
  for(const z of [-17.6,-13,-8.4])put('reading/beam/'+z,12.1,4.05,z,12.2,.3,.32,0x928777);
  for(const x of [-1.5,2,7.35,9.06,14.94]){
   const z=x===7.35?-6.05:x>8?-13:-9;
@@ -291,7 +303,8 @@ function starrLevel(group,T,solid){
  }
  for(let i=0;i<17;i++)put('reading/board/'+i,12.1,.001,-17.8+i*.6,12.18,.002,.012,0x815e42,'trim');
  put('info/desk',-1.54,.49,-8.55,1.12,.98,6.7,wood);
- put('info/cap',-1.54,1,-8.55,1.26,.08,6.82,stone);
+ put('info/cap',-1.54,1,-8.55,1.26,.08,6.82,0x593523);
+ for(let i=0;i<33;i++)put('info/batten/'+i,-.967,.482,-11.76+i*.2,.034,.896,.046,0x764626,'trim');
  for(const z of [-10.25,-6.85]){
   put('info/stem/'+z,-1.45,1.21,z,.09,.35,.08,steel);
   put('info/display/'+z,-1.45,1.46,z,.09,.42,.64,0x26363e);
@@ -305,14 +318,20 @@ function starrLevel(group,T,solid){
 // survey edge. Extend the original side glazing to the west return.
 function moffittLevel(group,solid){
  const parts=[],w=glazing(group,`
+  if(p.x< -14.85&&p.x> -17.8&&p.z> -45.95&&p.z<0.&&p.y>4.42&&p.y<11.71)discard;
+  if(p.z> -1.4&&p.z<.45&&p.x> -15.24&&p.x<45.25&&p.y>4.42&&p.y<11.71)discard;
+  if(p.x>43.2&&p.x<48.&&p.z> -46.1&&p.z<0.&&p.y>4.&&p.y<11.98)discard;
+  if(p.x>22.74&&p.x<25.86&&p.z> -1.6&&p.z<2.1&&p.y>3.23&&p.y<6.5)discard;
+  if(p.z> -49.5&&p.z< -44.5&&p.x> -15.3&&p.x<45.4&&p.y>4.35&&p.y<11.75)discard;
   if(p.x< -14.88&&p.x> -16.7&&p.z> -9.88&&p.z< -3.32&&p.y>.64&&p.y<2.18)discard;`);
  w.street=true;
+ w.limit([-18,0,-50],[48,12,2.2]);
  w.limit([-16.75,.59,-10],[-14.8,2.25,-3.24]);
  w.limit([-1.24,0,-.36],[1.24,2.8,1.15]);
  const west=-15.21,shift=west+9.5;
  for(const raw of wings[29]){
   const a=raw.slice(),id=a[0];
-  if(id==='approach/room.daylight')continue;
+  if(id==='approach/east limit'||id==='approach/room.daylight')continue;
   if(/^approach\/room\.(slate|end|ceiling)$/.test(id)){
    a[1]+=shift/2;a[4]-=shift;
   }else if(/^approach\/room\.(sill|shade|post|window|rear)/.test(id))a[1]+=shift;

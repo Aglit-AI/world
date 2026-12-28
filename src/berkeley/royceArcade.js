@@ -9,6 +9,28 @@ import {sheet} from './glazing.js';
 const depth=4.2,stone='#ebcca1',edge='#c49669',walnut='#66402d',brick='#af614c',dark='#432d2a';
 const revision='royce-portico-1';
 
+// From Powell, the full name is carved over the middle arch. The shorter
+// name is on a pale course beside the east tower's paired openings.
+// https://commons.wikimedia.org/wiki/File:Royce_Hall_straight.JPG (2010)
+// https://commons.wikimedia.org/wiki/File:Royce_Hall_-_Front_View.jpg (2020)
+// Both inscriptions use the block's sign atlas. Dimensions are estimates.
+function inscription(signs,p,along,y,out,width,height,nx,nz,upper){
+  const [a,,c]=p(along,y,out);
+  const name=upper?'JOSIAH ROYCE HALL':'ROYCE HALL';
+  signs.push({name,engraved:true,theme:{tint:stone},plaque:y,letterHeight:height,
+    projection:.009,front:{a,c,nx,nz,l:width},paint(ctx){
+      ctx.font=upper?'40px Georgia, serif':'bold 42px Arial, sans-serif';
+      ctx.textAlign='center';
+      ctx.textBaseline='middle';
+      // The upper edges catch light inside the cuts. Darker individual
+      // letters sit proud of the masonry at the pedestrian approach.
+      ctx.fillStyle=upper?'#fff2cf':'#ad855e';
+      ctx.fillText(name,258,35,488);
+      ctx.fillStyle=upper?'#866344':'#382b25';
+      ctx.fillText(name,256,32,488);
+    }});
+}
+
 export function arcade(h,at,piece){
   const art=h.campusArt,{opening,edge:i}=art,w=opening/2;
   const bay=opening/3;
@@ -33,6 +55,17 @@ export function royceFront(b,kit){
   if(Math.abs(delta)===1)return;
   if(Math.abs(delta)===2){
     towerBase(l,base,delta,{p,band,arch},quad);
+    const nx=(v-z)/l,nz=(x-u)/l;
+    if(delta*nz<0){
+      // Fit the stone between the tower return and the first arch trim.
+      // The street-facing OSM edge runs east to west on this elevation.
+      const span=l/2-.88-.81-.14-.11;
+      if(span>1.12){
+        const a=nz>0?l-span/2:span/2;
+        band(a,base+3.48,.046,span,.39,.112,stone);
+        inscription(signs,p,a,base+3.48,.102,span-.06,.34,nx,nz,false);
+      }
+    }
     return;
   }
   const c=l/2,bay=l/3,r=bay/2-.575;
@@ -58,14 +91,37 @@ export function royceFront(b,kit){
           quad(arc(n,depth+.07,r+lo),arc(n+1,depth+.07,r+lo),arc(n+1,depth+.07,r+hi),arc(n,depth+.07,r+hi),tint);
       }
       for(const s of [-1,1]){
-        const pos=a+s*(r+.286);
-        band(pos,(foot+high)/2,depth-.45,.575,high-foot,.9,upper?brick:stone);
-        band(pos,(foot+spring)/2,depth+.04,.38,spring-foot,.28,stone);
-        for(const y of [foot+.12,spring-.24,spring-.06])band(pos,y,depth+.09,.63,.15,.43,edge);
+        const pos=a+s*(r+.2875);
+        if(upper){
+          band(pos,(foot+high)/2,depth-.45,.575,high-foot,.9,brick);
+          band(pos,(foot+spring)/2,depth+.04,.38,spring-foot,.28,stone);
+          for(const y of [foot+.12,spring-.24,spring-.06])band(pos,y,depth+.09,.63,.15,.43,edge);
+          continue;
+        }
+        // South elevation, 2023 (high confidence: two shared pale piers).
+        // https://img.apmcdn.org/794685ab6e61f45985decba0d8aa63cbf53c3bb3/square/dfc25f-2023-06-ucla-1400.jpg
+        // OpenFreeMap 2026, tile 14/2801/6540: prior 32.6 m facade estimate.
+        // Course heights and projections estimated. Keep the 1.15 m post
+        // footprint, sharing one base and impost between adjacent arches.
+        const shared=j+s*.5;
+        const inner=Math.abs(shared)<1;
+        if(inner&&j!==0)continue;
+        const axis=inner?c+shared*bay:pos,width=inner?1.15:.575;
+        const course=(lo,hi,projection,tint)=>{
+          // Rear face meets the intrados. Every course bears on the one below.
+          band(axis,(lo+hi)/2,depth+(projection-.91)/2,width,hi-lo,.91+projection,tint);
+        };
+        course(foot,foot+.32,.21,edge);
+        course(foot+.32,foot+.48,.15,stone);
+        course(foot+.48,spring-.48,.045,stone);
+        course(spring-.48,spring-.36,.12,edge);
+        course(spring-.36,spring-.13,.19,stone);
+        course(spring-.13,spring,.24,edge);
+        course(spring,high,.02,stone);
       }
     }
-    // Three sets of paneled doors beyond the vaulted porch.
-    arch(a,floor,base+4.11,1.12,.18,.18,walnut,true);
+    // Omit the fixed pane behind the existing closed exterior leaves.
+    arch(a,floor,base+4.11,1.12,.18,.18,walnut,true,true);
     for(const side of [-1,1]){
       const k=a+side*.53;
       band(k,floor+1.43,.24,1.01,2.86,.09,walnut);
@@ -102,7 +158,8 @@ export function royceFront(b,kit){
   }
   for(const [y,h] of [[9.99,.95],[10.56,.16],[10.78,.14]])band(c,base+y,depth-.38,l,h,.94,stone);
   for(let i=0;i<36;i++)band((i+.5)*l/36,base+10.35,depth+.08,.18,.18,.16,edge);
-  signs.push({name:'ROYCE HALL',engraved:true,theme:{tint:stone},plaque:base+9.98,letterHeight:.43,projection:.14,front:{a:p(c,0,depth)[0],c:p(c,0,depth)[2],nx:b.campusArt.dz,nz:-b.campusArt.dx,l:5}});
+  // The central string course extends .09 m beyond the arch face.
+  inscription(signs,p,c,base+9.98,depth+.09,Math.min(5,bay-.86),.45,(v-z)/l,(x-u)/l,true);
 }
 
 function towerBase(l,base,delta,{band,arch}){

@@ -1,13 +1,21 @@
+import {LANTERN} from '../anime/look/palette.js';
+import {unionDoor} from './mlkPlan.js';
 import * as T from 'three';
 import {box} from '../climb/solids.js';
 import {miniature} from './miniatures.js';
 import {unionX,unionZ,unionYaw,unionSite,unionRim,eshlemanRim,within} from './sproulFootprints.js';
 
+// F2 northeast tenant. Exterior doors only per the Student Union retail
+// directory. Fit the northern opening on the plan to the first clear bay.
+export const amazonDoor=.9+7.25/2;
+export const amazonSite=(u,v=0)=>unionSite(u,amazonDoor+v);
+export const amazonName='Amazon Hub Locker+';
 // Arrive on the walk, looking at the doors. MLK's main entrance is at the
 // Upper Sproul level. The store also has a frontage facing Bancroft.
 export const lowerSproulStops=[
-  ['MLK Student Union',...unionSite(12,37.7),...unionSite(0,37.7)],
-  ['MLK lobby · Illustrative',...unionSite(2,37.7),...unionSite(0,37.7)],
+  ['MLK Student Union',...unionSite(12,unionDoor),...unionSite(0,unionDoor)],
+  ['MLK lobby · Upper Sproul',...unionSite(4,unionDoor),...unionSite(0,unionDoor)],
+  [amazonName,...amazonSite(6),...amazonSite(0)],
   ['Cal Student Store',...unionSite(10,54),...unionSite(0,54)],
   ['Eshleman Hall',...unionSite(-86,35),...unionSite(-86,50.2)],
   ['Lower Sproul Plaza',...unionSite(-66,14),...unionSite(-84,39)]
@@ -88,7 +96,7 @@ function buildingSolid(store,ring,origin,top){
 export function lowerSproul(root,ground,origin,store){
   const group=new T.Group(),kit=miniature(),pos=[],uv=[],indices=[];
   const base=ground(...unionSite(-68,31));
-  const up=ground(...unionSite(1,37.7))-base;
+  const up=ground(...unionSite(1,unionDoor))-base;
   group.name='MLK Student Union • Cal Student Store • Eshleman Hall';
   group.position.set(unionX,base,unionZ);group.rotation.y=unionYaw;
   const y0=origin.y+base;
@@ -159,7 +167,14 @@ export function lowerSproul(root,ground,origin,store){
     slab(sand,.42,up+11.95,v,.93,13.65,.7);
   }
   sheet(2.852,49.7,2.852,25.7,canopy-.395,.8,0);
-  for(const v of [37.7,54]){
+  // Berkeley ODAC, Sproul-side entrance. Suspended globes sit between
+  // columns, clear of both the opening and the stair glazing.
+  for(const v of [unionDoor-2.2,unionDoor+2.2]){
+    kit.rod(metal,[1.42,canopy-.52,v],[1.42,up+3.39,v],.023);
+    kit.bead(LANTERN,1.42,up+3.22,v,.18);
+    kit.rod(metal,[1.42,up+3.02,v],[1.42,up+3.07,v],.065);
+  }
+  for(const v of [amazonDoor,unionDoor,54]){
     const sill=ground(...unionSite(.5,v))-base;
     slab(metal,.17,sill+1.55,v,.27,3.19,4.33);
     for(const k of [-1,1]){

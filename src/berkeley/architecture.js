@@ -235,34 +235,13 @@ export function towerPaint(stone){
   const ctx=c.getContext('2d');
   const rect=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h)};
   const shade='rgba(12,19,31,.26)',shine='rgba(255,255,255,.32)';
-  const sky=ctx.createLinearGradient(0,0,128,128);
-  sky.addColorStop(.52,'rgba(210,237,255,0)');
-  sky.addColorStop(.57,'rgba(210,237,255,.18)');
-  sky.addColorStop(.82,'rgba(210,237,255,.046)');
-  sky.addColorStop(1,'rgba(210,237,255,0)');
   rect(0,0,512,512,stone?'#c8ad94':'#405264');
   for(let i=0;i<8;i++)for(let j=0;j<8;j++){
     const x=i*64,y=j*64,w=stone?40:56,left=x+(64-w)/2;
-    const pattern=(i*37+j*97+i*j*13)%17,lit=pattern<3;
-    const grad=ctx.createLinearGradient(0,y,0,y+56);
-    grad.addColorStop(0,lit?'#d79458':stone?'#394259':'#426581');
-    grad.addColorStop(1,lit?'#ffe2a3':stone?'#6b7d90':'#8fb7c6');
-    rect(left-2,y+3,w+4,50,shade);rect(left,y+5,w,46,grad);
-    // Reflections align in columns and continue across floor divisions.
-    const horizon=35+Math.floor(Math.sin(i*1.6)*6);
-    if(!lit){
-      rect(left,y+horizon,w,51-horizon,'rgba(12,19,31,.17)');
-      rect(left,y+horizon-1,w,1,'rgba(209,241,255,.24)');
-      // Continue the diagonal sky band across neighbouring panes. Two
-      // repetitions fit the sheet exactly, including the wrapped edges.
-      const shift=((x+y)>>8)*256;
-      ctx.save();ctx.translate(shift,0);rect(left-shift,y+5,w,46,sky);ctx.restore();
-    }
-    if(pattern%4===1)for(let t=6;t<17+pattern;t+=4)rect(left,y+t,w,2,shade);
-    if(lit||pattern===6){
-      rect(left+2,y+33,w*.25,18,shade);rect(x+35,y+42,w*.35,9,shade);
-    }
-    rect(left,y+5,w,5,shade);rect(left,y+5,2,46,shade);
+    // Only the opaque frame belongs to the atlas. The continuous
+    // transparent sheet behind it is shared by the entire elevation.
+    rect(left-2,y+3,w+4,50,shade);
+    ctx.clearRect(left,y+5,w,46);
     rect(x+31,y+5,2,46,stone?'#745951':'#34475c');rect(x+33,y+6,1,45,shine);
     rect(x,y+52,64,3,stone?'#eed3b8':'#a4bcc0');rect(x,y+55,64,3,shade);
     if(stone){
@@ -275,5 +254,5 @@ export function towerPaint(stone){
     else rect(left+w-2,y+5,2,46,shine);
   }
   const map=new T.CanvasTexture(c);map.wrapS=map.wrapT=T.RepeatWrapping;map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
-  return new T.MeshToonMaterial({map,side:T.DoubleSide});
+  return new T.MeshToonMaterial({map,side:T.DoubleSide,alphaTest:.5});
 }

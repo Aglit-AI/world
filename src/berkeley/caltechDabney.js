@@ -94,7 +94,38 @@ export function dabneyGarden(h,data){
   h.campusArt.drawElevation=(b,kit)=>{
     if(kit.i===edge){
       const surfaceHeight=gardenSurfaces(kit);
-      if(surfaceHeight)plazaHeight=surfaceHeight;
+      if(surfaceHeight){
+        plazaHeight=surfaceHeight;
+        // https://filming.caltech.edu/photos/outdoor-spaces-at-caltech/courtyards
+        // Garden of Associates 1 & 2, April 2025. High confidence pale
+        // field and brick margins. Aggregate scale and tones estimated.
+        // Use the existing 18 m drape and its UVs, lighting and collision.
+        const plaza=kit.parent.children.find(m=>m.userData?.components?.[0]?.id==='caltech-dabney/garden/paving');
+        if(plaza&&!plaza.material.map){
+          const {T}=kit,n=512,pixels=new Uint8Array(n*n*4);
+          let seed=44635060;
+          for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+            const x=18*(i+.5)/n-9,z=-18*(j+.5)/n;
+            seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+            const grit=seed/4294967296;
+            const brick=Math.abs(x)>6.3;
+            const tone=brick
+              ? .89+.075*Math.sin(71*Math.floor(x/.29)+43*Math.floor(z/.145))
+              : .95+.025*Math.cos(2*x+Math.sin(z*3))*Math.sin(z*4+x);
+            const k=4*(j*n+i),v=Math.round(255*(tone+.05*(grit-.5)));
+            pixels[k]=pixels[k+1]=pixels[k+2]=v;
+            pixels[k+3]=255;
+          }
+          const finish=new T.DataTexture(pixels,n,n);
+          finish.generateMipmaps=true;
+          finish.magFilter=T.LinearFilter;
+          finish.minFilter=T.LinearMipmapLinearFilter;
+          finish.needsUpdate=true;
+          plaza.material.map=finish;
+          plaza.material.needsUpdate=true;
+          plaza.geometry.addEventListener('dispose',()=>finish.dispose());
+        }
+      }
       return gardenFront(b,kit);
     }
     if(!matched||!grade||kit.i!==library&&kit.i!==south)return false;
@@ -246,12 +277,45 @@ function endEntry(b,kit,ground,north){
     }
     return true;
   }
+  // https://library.caltech.edu/locations/dabney (undated, viewed 2026)
+  // https://library.caltech.edu/ld.php?content_id=67021769 (2022 p1)
+  // High confidence north axis and steps, medium tile finish (2006
+  // restoration), low dimensions. Nine columns retained, four rows
+  // estimated from landing depth. Keep the closed library boundary.
+  const size=128,texels=new Uint8Array(size*size*4);
+  for(let j=0;j<size;j++)for(let i=0;i<size;i++){
+    const edge=Math.min(i,j,size-1-i,size-1-j);
+    const grain=4*Math.sin(i*23+j*37+i*j*.31)+2*Math.cos(i*.16+j*.09);
+    const color=edge<2?[151,110,87]:[198,137,104];
+    const k=4*(j*size+i);
+    for(let n=0;n<3;n++)texels[k+n]=color[n]+grain;
+    texels[k+3]=255;
+  }
+  const tile=new T.DataTexture(texels,size,size);
+  tile.colorSpace=T.SRGBColorSpace;
+  tile.wrapS=tile.wrapT=T.RepeatWrapping;
+  tile.generateMipmaps=true;
+  tile.magFilter=T.LinearFilter;
+  tile.minFilter=T.LinearMipmapLinearFilter;
+  tile.needsUpdate=true;
+  const clay=new T.MeshLambertMaterial({map:tile});
+  let remaining=steps.length;
   for(const [c,d,h] of steps){
-    band(a,h-.435,c,4.1,.83,d,'#b57052');
-    // Put grout below the tile, including directly under the marker.
-    band(a,h-.012,c,4.1,.016,d,'#945c4a');
-    for(let j=-4;j<=4;j++)
-      band(a+j*4.1/9,h-.002,c,4.1/9-.012,.004,d-.008,'#c68663');
+    // One bearing block per walking solid. Match the top to walkAt
+    // and carry the same joints around each exposed nosing.
+    const geo=new T.BoxGeometry(4.1,.85,d);
+    const {uv,position,normal}=geo.attributes;
+    for(let i=0;i<uv.count;i++){
+      const across=position.getX(i)/4.1+.5,along=position.getZ(i)/d+.5;
+      uv.setXY(i,normal.getX(i)?along*(d===landingDepth?4:1):9*across,
+        normal.getY(i)?along*(d===landingDepth?4:1):(position.getY(i)-.425)/.15);
+    }
+    const block=new T.Mesh(geo,clay);
+    block.position.set(...p(a,h-.425,c));block.rotation.y=yaw;
+    block.name='Dabney · library terrace';
+    block.userData.components=[{id:id+'/terrace/'+c,glass:false,lightSource:false}];
+    geo.addEventListener('dispose',()=>{if(!--remaining){clay.dispose();tile.dispose()}});
+    parent.add(block);
   }
   const pane=new T.MeshBasicMaterial({color:'#627267',transparent:true,opacity:.39,
     depthWrite:false,side:T.DoubleSide});

@@ -49,11 +49,32 @@ function front(k,x,z,dx,dz,l){
   const brass='#c9a263',red='#963838',steel='#777a78'
   const mid=l/2,shop=l-2.05,m=shop/2
   const top=Math.min(4.05,h-.18)
-  // Infill behind the projecting plaster bays and recessed doors.
-  bar(mid,h/2,-.92,l,h,1.92,rose)
-  bar(mid,top/2,.08,l,top,.14,coal)
-  for(const s of [m,l-1]){
-    const w=s===m?1.85:1.34
+  // OSM way v6 (2023), node v3 (2026): high confidence address and height tag.
+  // Restaurantji front UEGmSColdS and oblique vIfyqMplIK above, undated,
+  // inspected 2026. High confidence open frame, divided lights and planters.
+  // Low confidence dimensions: estimated from jamb proportions. Exterior
+  // draft only, no verified interior registration or movable door in this hook.
+  const clear=2.16,head=2.54
+  const infill=(a,b,y,t)=>{
+    bar((a+b)/2,y,-.92,b-a,t,1.92,rose)
+    bar((a+b)/2,y,.10,b-a,t,.12,coal)
+  }
+  // Split both backing layers around the public recess down to grade.
+  bar(mid,(h+top)/2,-.92,l,h-top,1.92,rose)
+  infill(0,m-clear/2,head/2,head)
+  infill(m+clear/2,l,head/2,head)
+  infill(0,l,(top+head)/2,top-head)
+  for(const side of [-1,1]){
+    bar(m+side*(clear/2+.085),head/2,.35,.17,head,.56,coal)
+    bar(m+side*(clear/2+.095),.13,.38,.19,.26,.58,'#39383c')
+  }
+  // Shallow apron and inset metal strip, no raised step.
+  bar(m,.009,.52,clear,.018,1.04,'#bfb5a5')
+  bar(m,.022,.15,clear,.008,.075,steel)
+  bar(m,head+.06,.36,clear+.34,.12,.55,coal)
+  // Retain the separate private entrance.
+  {
+    const s=l-1,w=1.34
     bar(s,1.42,.16,w,2.84,.06,'#13151e')
     for(const side of [-1,1]){
       bar(s+side*w*.24,1.68,.21,w*.41,1.78,.05,glass)
@@ -63,22 +84,34 @@ function front(k,x,z,dx,dz,l){
     bar(s,.07,.39,w,.14,.56,steel)
   }
   for(const s of [m/2-.44,m*1.5+.44]){
-    const w=m-1.22
+    const w=m-1.48
     bar(s,1.79,.29,w,2.04,.24,glass)
     for(const p of [-1,0,1])bar(s+p*w*.48,1.8,.45,.085,2.12,.12,coal)
     bar(s,.76,.42,w+.1,.13,.36,coal)
-    bar(s,.51,.64,w*.88,.32,.43,'#753e35')
+    bar(s,.16,.75,w*.88,.32,.43,'#753e35')
+    bar(s,.32,.75,w*.9,.065,.47,'#a5644e')
     for(let n=-2;n<=2;n++){
       const a=s+n*w*.15
-      bar(a,.72,.65,.38,.24+.07*(n%2),.33,n%2?'#476143':'#64774a')
-      bar(a,.89,.72,.12,.12,.13,n%2?'#b44052':'#e69a84')
+      bar(a,.43,.75,.38,.24+.07*(n%2),.33,n%2?'#476143':'#64774a')
+      bar(a,.59,.82,.12,.12,.13,n%2?'#b44052':'#e69a84')
     }
   }
-  bar(m,3.03,.71,shop,.12,1.35,coal)
-  for(const s of [.22,m-1.04,m+1.04,shop-.22])bar(s,3.24,1.31,.055,.42,.055,steel)
-  bar(m,3.62,.34,shop,.76,.48,coal)
+  // Stepped half-round fanlight above the lintel, behind the bare canopy.
+  for(let i=-8;i<=8;i++){
+    const rise=.65*Math.sqrt(1-(i/8.5)**2)
+    bar(m+i*.12,2.68+rise/2,.21,.12,rise,.07,'#443c38')
+    bar(m+i*.12,2.68+rise,.26,.125,.055,.06,coal)
+  }
+  for(const i of [-1,0,1])bar(m+i*.48,2.97,.27,.035,.59,.045,coal)
+  bar(m,2.66,1.28,shop,.045,.045,steel)
+  for(const s of [.22,m-1.19,m+1.19,shop-.22]){
+    bar(s,2.66,.72,.045,.045,1.12,coal)
+    bar(s,2.99,1.28,.035,.69,.035,coal)
+    bar(s,3.32,.72,.035,.035,1.12,coal)
+  }
+  bar(m,3.69,.34,shop,.59,.48,coal)
   k.signs.push({name:'EL VALENCIANO',engraved:true,theme:{tint:coal},
-    plaque:base+3.62,letterHeight:.34,projection:.59,
+    plaque:base+3.69,letterHeight:.34,projection:.59,
     front:{a:x+m*dx,c:z+m*dz,nx:dz,nz:-dx,l:shop-.5}})
   const rows=h>9?2:h>5.8?1:0
   for(let n=0;n<rows;n++){
@@ -90,7 +123,7 @@ function front(k,x,z,dx,dz,l){
         bar(a,y,d+.08,1.13,t,.14,ivory)
         bar(a,y,d+.17,.97,t-.17,.07,glass)
         bar(a,y,d+.22,.052,t-.17,.06,coal)
-        bar(a,y+.12,d+.23,1,.07,.06,coal)
+        for(const row of [-1,0,1])bar(a,y+row*(t-.17)/4,d+.23,1,.045,.06,coal)
       }
       bar(s,y-t/2,d+.19,2.54,.13,.38,ivory)
     }

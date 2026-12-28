@@ -5,13 +5,17 @@
 // https://buffaloah.com/a/virtual/italy/flor/pds/vecc.html
 export function signoria(hidden,at,frame){
   const [x,z]=frame.position(43.76923825,11.2558909); // David / Hercules midpoint
+  // https://www.openstreetmap.org/node/2292273576 (2015, checked 2026)
+  // Top of stair way 1271960270. Medium confidence in entrance axis.
+  // Keep the paired pedestal midpoint for footprint selection only.
+  const [doorX,doorZ]=frame.position(43.7692225,11.2559321);
   const index=hidden.findIndex(h=>!h.lift&&h.rim.length===5&&h.height===19&&
     h.rim[0].some(([a,b])=>Math.hypot(a-x-1.7,b-z-10.3)<1.5)&&
     h.rim[0].some(([a,b])=>Math.hypot(a-x-10.7,b-z+34.1)<1.5));
   if(index<0)return;
   const [h]=hidden.splice(index,1);
   Object.assign(h,{name:'Palazzo Vecchio',tiered:true,shape:'flat',colour:'#ab9173',tile:'#925c47',
-    campusArt:{wall:front,x,z},anchor:{x,z}});
+    campusArt:{wall:front,x:doorX,z:doorZ},anchor:{x,z}});
   at(h.x,h.z).houses.push(h);
 }
 function front(b,{x,z,u,v,l,base,wall,box,tri,courtyard}){

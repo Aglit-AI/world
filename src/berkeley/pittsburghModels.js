@@ -2338,6 +2338,337 @@ export function pittsburgh({id,x,z,work},ground,{box,quad,tri,parent},store,offs
       contact(0,0,1.18,.35,2.87,0,1.42);
       break;
     }
+    case 'pittsburgh-thomas-armstrong':{
+      frame(0,0,.24);
+      const granite=0xb1aaa0,lit=0xd3cec4,edge=0xc1bbb1,shade=0x89857e;
+      const o=(a,y,b,w,h,d,c=granite,t=0,n=7)=>g.oval(a,y,b,w,h,d,c,t,0,n);
+      const rod=(p,q,r,t,c=granite)=>beam(p,q,r,c,t,7);
+      const tier=(y,h,r,t,c)=>g.disk(0,0,y,h,r,c,t,8);
+      slab(1.74,1.58,.16,shade);
+      block(0,.265,0,1.58,.21,1.44,granite);
+      block(0,.427,0,1.46,.114,1.34,edge);
+      tier(.484,.18,.817,.73,granite);
+      tier(.664,.48,.73,.654,granite);
+      tier(1.144,.082,.697,.697,lit);
+      tier(1.226,.17,.676,.502,edge);
+      tier(1.396,.11,.523,.523,shade);
+      tier(1.506,1.49,.492,.444,granite);
+      tier(2.996,.09,.472,.493,edge);
+      tier(3.086,.16,.485,.633,shade);
+      tier(3.246,.092,.646,.646,lit);
+      tier(3.338,.21,.576,.452,edge);
+      tier(3.548,.114,.464,.464,granite);
+      tier(3.662,.105,.406,.387,edge);
+      contact(0,0,1.5,1.4,1.23);
+      g.post(0,0,.55,3.77);
+      // Wreath and raised central shield on the shaft.
+      o(0,2.27,.461,.221,.273,.048,shade);
+      face([[-.138,2.39,.52],[.138,2.39,.52],[.103,2.18,.52],[0,2.1,.52],[-.103,2.18,.52]],edge);
+      for(let s of [-1,1]){
+        for(let j=0;j<11;j++){
+          const t=.19+j*.251;
+          o(s*.231*Math.sin(t),2.255-.304*Math.cos(t),.46-.095*Math.sin(t),.037,.076,.042,edge,-s*(t+.34),5);
+        }
+        rod([0,1.94,.467],[s*.117,1.875,.432],.022,.034,lit);
+      }
+      for(let i=-2;i<=2;i++)block(i*.035,2.248,.527,.013,.135,.011,granite);
+      block(0,2.358,.527,.241,.044,.012,lit);
+      // Staggered boots, pressed trousers and the long split back vent.
+      for(let s of [-1,1]){
+        const z=s<0?.054:-.042;
+        o(.137*s,3.812,z+.05,.084,.061,.166,shade,s*.04);
+        rod([s*.137,3.827,z],[s*.119,4.29,z+.025],.09,.106);
+        rod([s*.119,4.265,z+.025],[s*.103,4.82,0],.109,.137,edge);
+        rod([s*.132,3.919,z+.088],[s*.121,4.295,z+.129],.008,.014,lit);
+        rod([s*.12,4.31,z+.125],[s*.095,4.77,.136],.01,.017,lit);
+        block(s*.129,4.725,-.136,.249,.817,.117,granite,0,-s*.072);
+        rod([s*.184,4.37,-.196],[s*.157,5.01,-.185],.019,.007,edge);
+      }
+      o(0,5.078,-.012,.281,.486,.191,granite,0,11);
+      o(0,5.17,.074,.209,.328,.134,edge);
+      for(let s of [-1,1]){
+        face([[s*.06,5.566,.157],[s*.209,5.48,.124],[s*.135,5.406,.192],[s*.19,5.38,.165],[0,5.041,.224]],lit);
+        rod([s*.182,5.452,.16],[0,5.04,.223],.018,.009,shade);
+        rod([s*.208,5.419,-.008],[s*.319,5.073,-.012],.117,.09);
+      }
+      for(let j=0;j<4;j++)o(.023,4.926+j*.084,.211,.016,.017,.013,shade,0,5);
+      rod([-.319,5.086,-.01],[-.344,4.752,.083],.094,.066);
+      rod([.321,5.069,-.01],[.191,5.172,.243],.102,.071,edge);
+      o(-.345,4.682,.094,.053,.094,.057,edge);
+      o(.138,5.18,.261,.091,.055,.054,edge);
+      for(let j=0;j<4;j++){
+        rod([-.381+j*.022,4.68,.132],[-.37+j*.021,4.603,.119],.012,.009,lit);
+        rod([.162,5.144+j*.022,.298],[.075,5.154+j*.021,.287],.012,.009,lit);
+      }
+      rod([.189,5.194,.27],[.142,5.238,.253],.024,.016,lit);
+      rod([-.31,4.732,.119],[-.284,4.67,.129],.02,.014,lit);
+      rod([0,5.431,0],[0,5.671,0],.106,.093,edge);
+      for(const s of [-1,1])o(s*.046,5.511,.132,.053,.028,.026,shade,s*.18);
+      o(-.011,5.744,.017,.131,.174,.141,edge,0,10);
+      o(-.022,5.675,.06,.112,.098,.113,edge);
+      o(0,5.813,-.028,.142,.125,.149,granite,-.11,9);
+      for(const s of [-1,1]){
+        o(s*.121,5.727,.002,.026,.05,.026,granite);
+        rod([s*.105,5.829,.037],[s*.116,5.659,.053],.034,.022,shade);
+        rod([-.026+s*.016,5.772,.152],[-.026+s*.086,5.765,.124],.014,.01,lit);
+        o(-.026+s*.047,5.748,.151,.022,.008,.008,shade);
+      }
+      rod([-.022,5.761,.14],[-.034,5.701,.197],.016,.022,lit);
+      rod([-.073,5.663,.157],[.018,5.662,.171],.006,.006,shade);
+      o(-.027,5.621,.132,.061,.039,.041,edge);
+      break;
+    }
+    case 'pittsburgh-the-flow':{
+      // The slit narrows as the two folded webs rise. The upper lip
+      // turns back over the seam, leaving a dark soffit from below.
+      frame(0,0,.44);
+      const rust=0x84472f,ox=0x613425,cut=0x422720,rim=0xa16547;
+      function shell(rows,colors){
+        face(rows[0].slice().reverse(),cut);
+        for(let j=1;j<rows.length;j++){
+          const a=rows[j-1],b=rows[j];
+          for(let i=0;i<4;i++){
+            const k=(i+1)%4;
+            face([a[i],a[k],b[k],b[i]],colors[i]);
+          }
+        }
+        face(rows[rows.length-1],rim);
+      }
+      for(const s of [-1,1]){
+        const u=s*.66,v=s*.19,foot=grade(u,v);
+        block(u,foot-.038,v,.95,.116,1.12,0x84786a);
+        contact(u,v,.95,1.12,3.98);
+        const ring=(y,i,o,z,w)=>[[s*i,y,z+w],[s*o,y,z+w*.43],
+          [s*(o-.09),y,z-w],[s*i,y,z-w*.68]];
+        shell([ring(foot,.21,1.1,v,.53),ring(.63,.2,1.04,v,.5),
+          ring(3.76,.092,.673,v*.7,.36),ring(4.47,.034,.54,v*.5,.31),
+          ring(4.94,0,.456,0,.27)],s<0?[ox,cut,rust,cut]:[rust,ox,ox,cut]);
+        for(const b of [-1,1])g.disk(u+s*.35,v+b*.46,foot+.02,.032,.031,cut,.031,6);
+      }
+      shell([[[-.48,4.87,.22],[.45,4.87,.27],[.4,4.87,-.25],[-.44,4.87,-.26]],
+        [[-.42,5.18,.17],[.55,5.16,.22],[.48,5.15,-.34],[-.44,5.19,-.32]],
+        [[-.29,5.46,.09],[.77,5.4,.12],[.67,5.4,-.47],[-.33,5.48,-.43]],
+        [[.03,5.74,-.06],[1.14,5.62,-.04],[1.06,5.63,-.6],[-.03,5.75,-.59]],
+        [[.54,5.96,-.24],[1.48,5.89,-.23],[1.45,5.91,-.72],[.51,5.98,-.72]]],
+        [ox,cut,rust,rim]);
+      // Low slanted label on the street side of the second web.
+      block(.69,grade(.66,.19)+.193,.747,.62,.31,.026,cut,0,0,-.24);
+      block(.69,grade(.66,.19)+.193,.764,.588,.28,.013,0xc8bda6,0,0,-.24);
+      break;
+    }
+    case 'pittsburgh-phoenix':{
+      frame(0,0,-2.42);
+      slab(.92,.87,2.38,0xb1a898);
+      block(0,2.395,0,.89,.03,.84,0xc3baaa);
+      // The dark cleft spirals down the front. Use a much shallower
+      // opposing crease on the back, where the wings close together.
+      const levels=[[2.41,.21,.20,0,.56],[2.6,.23,.205,0,.48],
+        [3.06,.24,.22,-.02,.39],[3.45,.274,.233,-.028,.27],
+        [3.93,.286,.247,-.018,.06],[4.33,.289,.253,0,-.26],
+        [4.59,.275,.24,.012,-.59],[4.81,.251,.216,.01,-.96],
+        [5.04,.222,.195,0,-1.21],[5.19,.166,.14,-.018,-1.32],
+        [5.26,.085,.079,-.028,-1.36],[5.28,.015,.015,-.035,-1.4]];
+      const bands=levels.map(([y,w,d,u,t],j)=>Array.from({length:24},(_,i)=>{
+        const a=t+i*Math.PI/12;
+        const notch=i===0&&j<9?.53:i===12?.84:i===1||i===23?.93:1;
+        const r=notch*(1+.02*Math.sin(5*i+3*j));
+        return [u+w*r*Math.sin(a),y,d*r*Math.cos(a)];
+      }));
+      face(bands[0],0x302821);
+      for(let j=1;j<bands.length;j++){
+        for(let i=0;i<24;i++){
+          const k=(i+1)%24,a=bands[j-1],b=bands[j];
+          const ink=(i===0||k===0)&&j<10?0x211e1a:
+            [0x514337,0x584b3e,0x534738,0x4e4237][(i*7+j)%4];
+          face([a[i],a[k],b[k],b[i]],ink);
+          if((i===2||i===22||i===13)&&j<9)
+            beam(a[i],b[i],.009,0x69594a,.007,5);
+        }
+      }
+      face(bands[bands.length-1],0x615347);
+      break;
+    }
+    case 'pittsburgh-ascent-to-woman':{
+      // The light square paving stone is separate from the 14 ft carving.
+      frame(0,0,-1.46);
+      slab(1.08,1.08,.105,0xbab6ae);
+      const pale=0xa8a497,green=0x898d80,dark=0x555d55,high=0xbdb9a9;
+      const oval=(x,y,z,w,h,d,c,t=0,p=0)=>g.oval(x,y,z,w,h,d,c,t,p,9);
+      // Two continuous, unevenly cut lobes. Their common groove sweeps
+      // from the ankle round the hip and reappears at the shoulder.
+      const levels=[[0,.387,.32,0,-1.06],[.17,.342,.29,.024,-.82],
+        [.37,.294,.242,.051,-.47],[.58,.305,.22,.06,-.1],
+        [.84,.293,.201,.056,.31],[1.18,.218,.19,.047,.46],
+        [1.46,.226,.174,.01,.26],[1.66,.29,.192,-.014,.13],
+        [1.9,.26,.213,-.004,-.05],[2.14,.218,.205,.034,-.42],
+        [2.38,.205,.174,.069,-.93],[2.55,.194,.18,.064,-1.68],
+        [2.81,.256,.186,.01,-2.32],[3.12,.206,.18,-.016,-2.76],
+        [3.39,.19,.168,-.017,-3.22],[3.59,.219,.16,.006,-3.59],
+        [3.75,.268,.155,.005,-3.85],[3.86,.155,.119,-.025,-4.01],
+        [4.02,.103,.096,-.047,-4.24]];
+      const bands=levels.map(([y,w,d,u,t])=>Array.from({length:20},(_,i)=>{
+        const a=t+i*Math.PI/10,r=i%10===0?.66:i%10===1?.89:1;
+        return [u+r*w*Math.sin(a),y+.105,r*d*Math.cos(a)];
+      }));
+      face(bands[0],green);
+      for(let j=1;j<bands.length;j++)for(let i=0;i<20;i++){
+        const k=(i+1)%20,a=bands[j-1],b=bands[j];
+        face([a[i],a[k],b[k],b[i]],i%10===0?dark:i%10===9?high:i<10?pale:green);
+      }
+      face(bands[18],green);
+      // Low face turned outward from the waist and the raised profile.
+      oval(.048,2.14,.162,.174,.226,.115,pale,-.28);
+      oval(.05,2.19,.251,.109,.026,.017,dark,-.19);
+      oval(.047,2.145,.27,.039,.071,.028,high,-.17);
+      oval(.068,2.06,.251,.072,.013,.014,green,-.26);
+      oval(.031,2.289,.148,.18,.115,.12,green,.19);
+      oval(.052,4.173,.018,.203,.1992,.166,pale,.15);
+      oval(.174,4.174,.068,.139,.133,.104,green,-.22);
+      oval(.196,4.215,.146,.08,.021,.017,dark,.1);
+      oval(.275,4.162,.112,.065,.036,.042,high,-.25);
+      oval(-.142,4.206,-.037,.159,.129,.14,green,.26);
+      oval(-.299,4.22,-.054,.115,.071,.085,pale,-.24);
+      oval(.005,3.856,.106,.292,.074,.091,high,-.28);
+      const cut=(pts,r,c)=>pts.slice(1).forEach((q,i)=>beam(pts[i],q,r,c,r,6));
+      cut([[-.21,3.77,.108],[-.245,3.45,.128],[-.2,3.16,.148],
+        [.044,2.92,.172],[.217,2.744,.091]],.045,green);
+      cut([[.21,3.75,-.054],[.236,3.37,-.042],[.194,3.11,-.095],
+        [-.13,2.786,-.133]],.047,pale);
+      for(let i=0;i<3;i++){
+        const u=i*.049;
+        cut([[-.299+u,.154,.213],[-.15+u,.365,.202],
+          [.11+u,.693,.155],[.206+u*.4,.954,.093]],.013,high);
+        oval(-.075+i*.047,4.19,.163,.015,.133-i*.011,.019,green,.2);
+      }
+      break;
+    }
+    case 'pittsburgh-bigelow':{
+      frame(0,0,-.77);
+      const stone=0xb2aaa1,light=0xc5beb5,shade=0x898580;
+      const coat=0x45453c,edge=0x696555,recess=0x292d29,skin=0x565246;
+      slab(3.24,3.24,.29,shade);
+      const tier=(a,b,w,t,c)=>{
+        const ring=(y,k)=>[[-k,y,k],[k,y,k],[k,y,-k],[-k,y,-k]];
+        const p=ring(a,w/2),q=ring(b,t/2);
+        for(let i=0;i<4;i++)face([p[i],p[(i+1)%4],q[(i+1)%4],q[i]],c);
+        face(q,c);
+      };
+      tier(.29,.49,2.94,2.94,stone);
+      tier(.49,.58,2.94,2.7,light);
+      tier(.58,.74,2.53,2.53,shade);
+      tier(.74,.82,2.58,2.33,light);
+      tier(.82,1.35,2.17,2.13,stone);
+      tier(1.35,1.56,2.13,1.69,light);
+      tier(1.56,1.65,1.69,1.69,shade);
+      tier(1.65,3.48,1.57,1.36,stone);
+      tier(3.48,3.63,1.45,1.61,shade);
+      tier(3.63,3.86,1.62,1.84,stone);
+      tier(3.86,3.96,1.92,1.92,light);
+      tier(3.96,4.06,1.71,1.54,shade);
+      tier(4.06,4.23,1.4,1.29,stone);
+      tier(4.23,4.32,1.04,.99,recess);
+      contact(0,0,2.18,2.18,4.32);
+      block(0,1.073,1.083,1.12,.301,.027,shade);
+      block(0,1.073,1.1,1.02,.23,.018,stone);
+      // Raised name on the lower course.
+      const letters=['655656','722227','744557','746447','444447','755557','555775'];
+      letters.forEach((rows,i)=>[...rows].forEach((row,j)=>{
+        for(let k=0;k<3;k++)if(Number(row)&(4>>k))
+          block((i-3)*.119+(k-1)*.026,1.14-j*.027,1.113,.026,.027,.009,shade);
+      }));
+      const o=(a,y,b,w,h,d,c,t=0,p=0)=>g.oval(a,4.32+y,b,w,h,d,c,t,p,8);
+      const limb=(p,q,w,t,c)=>beam([p[0],4.32+p[1],p[2]],[q[0],4.32+q[1],q[2]],w,c,t,8);
+      for(const s of [-1,1]){
+        const z=s*.088;
+        o(.155*s,.069,z+.092,.102,.069,.204,recess);
+        limb([.155*s,.11,z],[s*.136,.7,z*.73],.104,.139,coat);
+        limb([.136*s,.7,z*.73],[s*.15,1.32,0],.14,.17,coat);
+        limb([s*.137,.21,z+.101],[s*.139,.68,z*.73+.132],.012,.008,edge);
+      }
+      // Bell-shaped skirts part above the forward knee.
+      for(let i=0;i<16;i++){
+        const a=i*.368+.198,b=a+.368;
+        const at=(t,y,r,d)=>[r*Math.sin(t),4.32+y,d*Math.cos(t)];
+        face([at(a,.85+.065*Math.cos(a),.38,.294),at(b,.85+.065*Math.cos(b),.38,.294),
+          at(b,1.64,.301,.223),at(a,1.64,.301,.223)],i%4===1?0x393c35:coat);
+        if(i%3===0)beam(at(a,.88,.38,.294),at(a,1.61,.3,.226),.019,edge,.005,5);
+      }
+      o(0,1.69,0,.328,.588,.233,coat);
+      o(0,2.113,-.018,.403,.208,.232,coat);
+      for(const s of [-1,1]){
+        limb([s*.252,2.213,.151],[.012,1.974,.245],.062,.023,edge);
+        limb([s*.282,2.025,.127],[s*.269,1.39,.17],.019,.013,recess);
+        for(let j=0;j<4;j++)o(.107*s,1.89-j*.125,.222,.018,.018,.013,edge);
+      }
+      limb([-.348,2.142,-.02],[-.425,1.74,.025],.131,.098,coat);
+      limb([-.425,1.74,.025],[-.429,1.34,.109],.106,.079,coat);
+      o(-.425,1.25,.115,.073,.115,.062,skin);
+      limb([.323,2.145,0],[.56,1.862,-.032],.133,.098,coat);
+      limb([.56,1.862,-.032],[.375,1.583,.185],.112,.078,coat);
+      o(.318,1.559,.193,.104,.067,.058,skin,.24);
+      for(let i=0;i<4;i++){
+        o(.265,1.526+i*.024,.232,.066,.014,.018,edge,.24);
+        o(-.47+i*.028,1.19,.146,.015,.062,.021,skin,.15);
+      }
+      limb([0,2.23,0],[-.013,2.47,.035],.119,.104,skin);
+      o(-.018,2.551,.044,.15,.1922,.163,skin,-.053,-.14);
+      o(-.02,2.606,-.017,.156,.136,.14,recess);
+      o(-.018,2.505,.183,.032,.066,.044,edge);
+      for(const s of [-1,1]){
+        o(-.018+s*.061,2.55,.193,.039,.014,.012,recess);
+        o(-.018+s*.059,2.577,.19,.051,.013,.014,edge,-.125*s);
+        o(-.018+s*.142,2.521,.03,.025,.048,.032,skin);
+        o(-.018+s*.039,2.449,.185,.057,.022,.029,recess,-.26*s);
+      }
+      o(-.018,2.392,.123,.09,.058,.067,coat);
+      break;
+    }
+    case 'pittsburgh-west-end-eagle':{
+      const pale=0xc2b9ab,stone=0xaba599,lip=0xd4ccbf,bronze=0x454539,quill=0x64624f;
+      slab(2.75,2.75,.29,0x88857c);
+      // Curved foot resolved in courses. Half-widths of the chamfered shaft.
+      const courses=[[.29,1.19],[.42,1.19],[.46,1.05],[.52,1.03],[.58,.91],
+        [.78,.73],[1.06,.61],[1.48,.53],[2.06,.49],[4.53,.414],[4.59,.49],
+        [4.68,.49],[4.72,.4],[4.98,.32],[5.05,.28]];
+      function course([y,w]){
+        const a=w*.81;
+        return [[-a,w],[a,w],[w,a],[w,-a],[a,-w],[-a,-w],[-w,-a],[-w,a]].map(([u,v])=>[u,y,v]);
+      }
+      let prev=course(courses[0]);
+      for(const r of courses.slice(1)){
+        const next=course(r);
+        for(let i=0;i<8;i++){
+          const j=(i+1)%8;
+          face([prev[i],prev[j],next[j],next[i]],i%2?stone:[.46,.58,4.72].includes(r[0])||r[0]===4.68?lip:pale);
+        }
+        prev=next;
+      }
+      face(prev,pale);
+      block(0,3.36,.466,.712,1.79,.064,bronze);
+      for(const s of [-1,1]){
+        block(.344*s,3.36,.503,.024,1.8,.02,quill);
+        block(0,3.36+s*.876,.503,.69,.026,.02,quill);
+      }
+      for(let i=0;i<23;i++)for(const s of [-1,1])
+        block(.159*s,3.91-i*.059,.503,.24-.016*(i%4),.013,.012,quill);
+      g.oval(0,5.22,0,.315,.299,.315,0x948972,0,0,12);
+      g.oval(0,5.84,.01,.188,.43,.196,bronze,0,.25,10);
+      g.oval(.034,6.16,.165,.131,.142,.138,quill,0,0,8);
+      beam([.09,6.16,.225],[.24,6.127,.283],.066,bronze,.024,6);
+      beam([.24,6.127,.283],[.231,6.063,.285],.028,bronze,.005,5);
+      for(const s of [-1,1]){
+        beam([.098*s,5.65,.07],[.121*s,5.456,.124],.057,bronze,.036,6);
+        for(let j=-1;j<=1;j++)beam([.12*s,5.47,.12],[.12*s+j*.04,5.408,.213],.019,quill,.01,5);
+        beam([.09*s,5.89,0],[.31*s,6.24,-.06],.136,bronze,.112,7);
+        for(let i=0;i<7;i++){
+          const u=i/6;
+          beam([s*(.11+.203*u),5.85+.38*u,-.09],
+            [s*(.198+.337*u),6.55+.58*u,-.23+.164*u],.064,i%2?quill:bronze,.009,5);
+          beam([.07*s,5.79,-.08],[s*(.072+.11*u),5.35,-.36+.068*u],.045,bronze,.023,5);
+        }
+      }
+      break;
+    }
     default:return;
   }
   const geo=new T.BufferGeometry();

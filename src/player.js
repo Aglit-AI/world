@@ -1777,11 +1777,11 @@ function readWish(it) {
   if (m > 0.02) { wishMag = Math.min(1, m); wishX = x / m; wishZ = z / m; } else { wishMag = 0; wishX = 0; wishZ = 0; }
 }
 /** Push (x,z) out of static obstacles and keep it inside the world. Result in _mv. */
-function resolveXZ(x, z) {
+function resolveXZ(x, z, walking = false) {
   const w = G.sys.world;
   if (w && w.resolveCircle) {
     _res.x = x; _res.z = z; _res.hit = false;
-    w.resolveCircle(x, z, P.shape ? P.shape.r : C.HERO_RADIUS, _res, P.climb ? P.pos.y + P.stepUp : undefined);    // feet height: climb/ · P.shape: being a creature (shapes/)
+    w.resolveCircle(x, z, P.shape ? P.shape.r : C.HERO_RADIUS, _res, P.climb ? P.pos.y + P.stepUp : undefined, walking);    // feet height: climb/ · P.shape: being a creature (shapes/)
     if (Number.isFinite(_res.x) && Number.isFinite(_res.z)) { x = _res.x; z = _res.z; }
   }
   const lim = C.WORLD_HALF - 3;
@@ -1825,7 +1825,8 @@ function shortRiser(x, z, dx, dz, distance, rise, floor) {
  */
 function groundMove(dt, vx, vz) {
   const p = P.pos, ox = p.x, oz = p.z;
-  resolveXZ(ox + vx * dt, oz + vz * dt);
+  const walking = G.sys.real && P.grounded && !P.ride && !P.deck && !P.seat;
+  resolveXZ(ox + vx * dt, oz + vz * dt, walking);
   let nx = _mv.x, nz = _mv.z;
   const gh0 = floorOf(ox, oz, p.y);
   let gh1 = floorOf(nx, nz, p.y);
@@ -1845,6 +1846,11 @@ function groundMove(dt, vx, vz) {
       if (along > 0) { dx -= ux * along; dz -= uz * along; }
     } else { dx = 0; dz = 0; }
     nx = ox + dx; nz = oz + dz;
+    // Bending along a contour can point back through a rail.
+    if (walking && (dx || dz)) {
+      resolveXZ(nx, nz, true);
+      nx = _mv.x; nz = _mv.z; dx = nx - ox; dz = nz - oz;
+    }
     gh1 = floorOf(nx, nz, p.y);
     d = Math.hypot(dx, dz);
     if (d > 1e-5 && gh1 - gh0 > d * TAN_WALK) { nx = ox; nz = oz; gh1 = gh0; d = 0; }

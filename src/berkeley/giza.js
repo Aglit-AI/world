@@ -41,6 +41,42 @@ function stoneAtlas(rand){
   return t;
 }
 
+// North court pavement visible west of the visitor stair (Petrie,
+// The Pyramids and Temples of Gizeh, Harvard edition PDF p.126).
+// The surviving edge and joint spacing are estimated. Stop at the foot
+// of the existing stair, within the terrain's level foundation strip.
+function northCourt(x,z,base,r,panel,store,offset){
+  const {east,half,run,landing}=khufuEntry;
+  const end=east-half-run,start=end-8,front=-r-landing;
+  const top=u=>.03+.09*Math.max(0,Math.min(1,(u-start)/1.5,(end-u)/1.4));
+  const cuts=[[0,1.5,3.34,4.92,6.6,8],[0,1.5,2.68,4.37,5.53,6.6,8],[0,1.5,3.05,4.61,6.6,8]];
+  const tones=['#eadaba','#efdfc1','#e6d1b0','#f2e3c9'];
+  // Three courses, narrow worn arrises and darker joint beds. Reuse
+  // the masonry atlas and draw call. No coplanar overlay on the stairs.
+  for(const [j,row] of cuts.entries()){
+    const near=front+landing*j/3,far=front+landing*(j+1)/3;
+    for(let i=1;i<row.length;i++){
+      const a=start+row[i-1],b=start+row[i],v=(3*i+j)%16/16,u=(i+j)*.143;
+      const corners=(inset,drop)=>[[a+inset,far-inset],[b-inset,far-inset],
+        [b-inset,near+inset],[a+inset,near+inset]].map(([p,q])=>[p,top(p)-drop,q]);
+      const rim=corners(.016,0),joint=corners(0,.012),bed=corners(0,.24);
+      const tone=tones[(i+3*j)%4];
+      panel(...rim,u,v+.004,u+(b-a)/23,v+.054,tone);
+      for(let k=0;k<4;k++){
+        const n=(k+1)%4;
+        panel(joint[k],joint[n],rim[n],rim[k],u,v+.006,u+.062,v+.011,tone,.56,1);
+        if(k===0&&j===2||k===2&&j===0||k===3&&i===1)
+          panel(bed[k],bed[n],joint[n],joint[k],u,v+.006,u+.062,v+.022,tone,.65,.87);
+      }
+    }
+  }
+  if(store){
+    const ox=offset.x+x,oy=offset.y+base;
+    store.add(solid(ox+(start+end)/2,offset.z+z+front+landing/2,(end-start)/2,landing/2,
+      0,-Infinity,oy+.12,'smooth',{material:'stone',noGrip:true,sampleTop:a=>oy+top(a-ox)}));
+  }
+}
+
 export function giza({id,x,z,work:w},ground,{parent,quad,box},store,offset){
   const base=ground(x,z),r=w.width/2,H=w.height;
   const king=id==='giza-khufu',small=id==='giza-menkaure',tip=king?5:1.4;
@@ -124,7 +160,10 @@ export function giza({id,x,z,work:w},ground,{parent,quad,box},store,offset){
   panel([-tip,H,-tip],[-tip,H,tip],[tip,H,tip],[tip,H,-tip],0,0,tip/10,tip/6,desert);
   const sampleTop=(a,b)=>offset.y+base+H*Math.min(1,
     (r-Math.max(Math.abs(a-offset.x-x),Math.abs(b-offset.z-z)))/(r-tip));
-  if(king)khufuPassage({x,z,base,r,H,width,panel,box,parent,store,offset,sampleTop});
+  if(king){
+    northCourt(x,z,base,r,panel,store,offset);
+    khufuPassage({x,z,base,r,H,width,panel,box,parent,store,offset,sampleTop});
+  }
   const geo=new T.BufferGeometry();
   geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
   geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));

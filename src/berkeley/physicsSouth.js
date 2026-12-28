@@ -5,17 +5,17 @@
 // https://www.zyzzyva.org/2023/07/19/for-oppenheimer-bay-area-was-the-spark/
 // The survey paths meet vertices 13 and 14. Bay spacing, trim and the
 // threshold heights are illustrative. The paired hall owns roof and solids.
-export function physicsSouth(b,{box,quad,tri,ground,signs,compactGraphics}){
+export function physicsSouth(b,{box,quad,tri,ground,signs,compactGraphics,wall,glaze}){
   const rim=b.rim[0],q=b.points;
   const ash=0xb6afa3,stone=0xd1cabc,light=0xebe3cf,shadow=0x82796d;
-  const reveal=0x394452,pane=0x597182,oak=0x9b5529,gold=0xd6a554;
+  const reveal=0x394452,oak=0x9b5529,gold=0xd6a554;
   let k=b.segments.slice(0,8).reduce((sum,n)=>sum+n,0);
   for(let i=8;i<=16;i++){
     // Follow the actual roof boundary, including its lower east run.
     const count=b.segments[i];
     for(let j=0;j<count;j++,k++){
       const p=k*3,x=q[p],z=q[p+2],u=q[p+3],v=q[p+5];
-      quad([x,-6,z],[u,-6,v],[u,q[p+4],v],[x,q[p+1],z],stone);
+      wall([x,q[p+1],z],[u,q[p+4],v],-6,stone);
     }
     const [x,z]=rim[i],[u,v]=rim[i+1],l=Math.hypot(u-x,v-z);
     const dx=(u-x)/l,dz=(v-z)/l,nx=-dz,nz=dx,yaw=-Math.atan2(dz,dx);
@@ -26,7 +26,7 @@ export function physicsSouth(b,{box,quad,tri,ground,signs,compactGraphics}){
       quad(at(left,y,d),at(right,y,d),at(right,y+h,d),at(left,y+h,d),c);
     }
     const east=i===13;
-    face(l/2,-5,.018,l,12.65,ash);
+    wall(at(0,7.65,.018),at(l,7.65,.018),-5,ash);
     block(l/2,7.68,.08,l,.32,.34,light);
     block(l/2,16.03,.11,l,.18,.44,shadow);
     block(l/2,16.48,.17,l,.72,.54,stone);
@@ -37,8 +37,11 @@ export function physicsSouth(b,{box,quad,tri,ground,signs,compactGraphics}){
     }
 
     function sash(a,foot,w,h){
-      face(a,foot,.055,w,h,reveal);
-      face(a,foot+.11,.078,w-.22,h-.22,pane);
+      glaze(at,a,foot+.11,w-.22,h-.22,.078);
+      for(const dir of [-1,1]){
+        face(a+dir*(w-.11)/2,foot,.055,.11,h,reveal);
+        face(a,foot+(dir>0?h-.11:0),.055,w-.22,.11,reveal);
+      }
       face(a,foot+.1,.094,.075,h-.2,light);
       face(a,foot+h*.65,.1,w-.17,.082,light);
       if(!compactGraphics)block(a,foot-.06,.11,w+.24,.12,.37,light);
@@ -82,7 +85,7 @@ export function physicsSouth(b,{box,quad,tri,ground,signs,compactGraphics}){
     for(const a of [0,l]){
       const [px,,pz]=at(a,0,0),foot=ground(px,pz)-.06;
       const head=foot+4.05;
-      b.doors.push({x:px,z:pz,normal:Math.atan2(nx,nz),primary:a===0,length:2.72});
+      b.doors.push({x:px,z:pz,normal:Math.atan2(nx,nz),primary:a===0,interiorWing:a===0?'south':null,shellGlass:true,length:2.72});
       block(a,foot+2,.23,3.44,4.22,.58,shadow);
       for(const side of [-1,1]){
         const leaf=a+side*.685;

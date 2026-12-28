@@ -1,3 +1,4 @@
+import {entryMark} from './entryMark.js';
 import {liftPath,stairPath} from './icons.js'
 
 import {floorDetails} from './circulation.js';
@@ -32,7 +33,72 @@ function compile(level){
   for(const f of floorDetails(level).features)if(Number.isFinite(f.x)&&Number.isFinite(f.z)){xs.push(f.x);zs.push(f.z)}
   const l=Math.min(...xs),t=Math.min(...zs),r=Math.max(...xs),b=Math.max(...zs);
   const span=Math.max(6,Math.hypot((r-l)*(level.frame?.xScale||1),b-t)*1.19);
-  const p={footprints,base,stairs,doors,windows,items,span,cx:(l+r)/2,cz:(t+b)/2};paths.set(level,p);return p;
+  // Door arrays also contain internal room openings. Only mark outside
+  // connections, snapping an offset icon to its nearest threshold.
+  const entries=[];
+  function entry(x,z,f){
+    let a=x,b=z,dir=0,best=2.25;
+    for(const [u,v,w,d] of level.doors||[]){
+      const dist=(x-u)**2+(z-v)**2;
+      if(dist<best){best=dist;a=u;b=v;dir=d>w?Math.PI/2:0}
+    }
+    entries.push({x:a,z:b,dir,f});
+  }
+  for(const f of floorDetails(level).features){
+    if((f.kind==='entrance'||f.kind==='exit')&&!f.planOnly&&Number.isFinite(f.x+f.z))entry(f.x,f.z,f);
+  }
+  if(!entries.length)for(const [i,id] of (level.doorIds||[]).entries()){
+    const door=level.doors?.[i];
+    if(door&&typeof id==='string'&&id.endsWith('sill'))entry(door[0],door[1]);
+  }
+  const p={entries,footprints,base,stairs,doors,windows,items,span,cx:(l+r)/2,cz:(t+b)/2};paths.set(level,p);return p;
+}
+// Lay out in unrotated canvas pixels. Only the badges move, never the
+// features used for travel. Radial clearance stays constant at every yaw.
+function layoutPins(level,p,size){
+  const scale=size/p.span,sx=scale*(level.frame?.xScale||1),pins=[];
+  for(const f of floorDetails(level).features){
+    if((f.kind==='entrance'||f.kind==='exit')&&!f.planOnly)continue;
+    const icon=symbols[f.kind];
+    if(!icon||!Number.isFinite(f.x)||!Number.isFinite(f.z))continue;
+    const x=(f.x-p.cx)*sx,y=(f.z-p.cz)*scale;
+    // Group neighbouring cars only at scales where the badges collide.
+    const bank=icon===lift&&pins.find(a=>a.icon===lift&&!!a.f.planOnly===!!f.planOnly&&
+      a.f.liftDir===f.liftDir&&Math.hypot(x-a.x,y-a.y)<Math.min(20,4.5*scale));
+    if(bank){
+      const n=bank.members.push(f);
+      bank.x+=(x-bank.x)/n;bank.y+=(y-bank.y)/n;
+    }else pins.push({f,icon,x,y,members:[f],connector:icon===lift||f.kind==='stairs'});
+  }
+  // Keep other symbols and thresholds fixed. Split the offset between
+  // two connectors and revisit neighbours in small multi-way clusters.
+  const fixed=p.entries.map(e=>({x:(e.x-p.cx)*sx,y:(e.z-p.cz)*scale,entry:true}));
+  const all=pins.concat(fixed);
+  for(const a of pins){a.ox=a.x;a.oy=a.y}
+  for(let pass=0;pass<6;pass++){
+    let changed=false;
+    for(let i=0;i<pins.length;i++){
+      const a=pins[i];
+      if(!a.connector)continue;
+      for(let j=0;j<all.length;j++){
+        const b=all[j];
+        if(b.connector&&j<=i)continue;
+        const dx=a.x-b.x,dy=a.y-b.y,d=Math.hypot(dx,dy);
+        if(d<(b.connector?26:b.entry?18:21)){
+          a.compact=true;
+          if(b.connector)b.compact=true;
+        }
+        const gap=(b.connector?20:b.entry?15:18)-d;
+        if(gap<.01)continue;
+        const shift=gap/(b.connector?2:1),u=d?shift*dx/d:shift,v=d?shift*dy/d:0;
+        a.x+=u;a.y+=v;
+        if(b.connector){b.x-=u;b.y-=v}
+        changed=true;
+      }
+    }
+    if(!changed)break;
+  }
+  p.size=size;p.pins=pins;
 }
 let last
 export function miniDestination(event,site){
@@ -59,12 +125,19 @@ export function indoorMini(ctx,size,site,yaw,player){
   ctx.scale(scale*(level.frame?.xScale||1),scale);ctx.translate(-p.cx,-p.cz);
   ctx.fillStyle='#f6eed6';ctx.fill(p.base);
   ctx.fillStyle='#78c5b4';ctx.fill(p.stairs);
-  ctx.fillStyle='#bd9873';ctx.fill(p.items);
+  const {traced}=floorDetails(level);
   for(const [path,kind] of p.footprints){
     ctx.fillStyle=kind==='partition'?'#283e52':kind==='step'?'#78c5b4':'#bd9873';
     ctx.fill(path);
+    if(traced&&kind==='partition'){
+      ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=.65/scale;ctx.stroke(path);
+    }
   }
-  ctx.strokeStyle='#283e52';ctx.lineWidth=.52;ctx.stroke(p.base);
+  // A registered desk can also have a full-height collision footprint.
+  ctx.fillStyle='#bd9873';ctx.fill(p.items);
+  if(!traced){
+    ctx.strokeStyle='#283e52';ctx.lineWidth=.52;ctx.stroke(p.base);
+  }
   ctx.strokeStyle='#fff9ec';ctx.lineWidth=Math.max(.87,3/scale);ctx.stroke(p.doors);
   ctx.strokeStyle='#087a70';ctx.lineWidth=1.6/scale;ctx.stroke(p.doors);
   ctx.strokeStyle='#4195bf';ctx.lineWidth=.7;ctx.stroke(p.windows);
@@ -75,16 +148,37 @@ export function indoorMini(ctx,size,site,yaw,player){
   const Y=(x,z)=>half+(x-p.cx)*sx*s+(z-p.cz)*scale*c;
   // Keep the rotating minimap symbol-only. The expanded plan owns text and floor names.
   last={plans:site.plans,id:level.id,size,pins:[]}
-  for(const f of floorDetails(level).features){
-    const icon=symbols[f.kind];
-    if(!icon||!Number.isFinite(f.x)||!Number.isFinite(f.z))continue;
+  if(p.size!==size)layoutPins(level,p,size);
+  for(const {x,y,ox,oy,members,f} of p.pins){
+    const a=half+x*c-y*s,b=half+x*s+y*c;
+    ctx.strokeStyle=f.planOnly?'#604c7c':'#0a6459';ctx.lineWidth=1.5;
+    for(const member of members){
+      const u=X(member.x,member.z),v=Y(member.x,member.z);
+      last.pins.push([u,v,member]);
+      // Translate each hit target by the same offset as its bank.
+      if(x!==ox||y!==oy)last.pins.push([u+(x-ox)*c-(y-oy)*s,v+(x-ox)*s+(y-oy)*c,member]);
+      if(Math.hypot(u-a,v-b)>8){
+        ctx.beginPath();ctx.moveTo(u,v);ctx.lineTo(a,b);ctx.stroke();
+      }
+    }
+  }
+  for(const {x,y,f,icon,connector,compact} of p.pins){
+    const a=half+x*c-y*s,b=half+x*s+y*c;
     ctx.save();
-    last.pins.push([X(f.x,f.z),Y(f.x,f.z),f]);
-    ctx.translate(X(f.x,f.z),Y(f.x,f.z));
+    ctx.translate(a,b);
     ctx.fillStyle=f.planOnly?'#604c7c':'#0a6459';
-    const r=icon===lift||f.kind==='stairs'?9:6;ctx.beginPath();ctx.roundRect(-r,-r,2*r,2*r,3);ctx.fill();
+    const r=connector?9:6;
+    ctx.beginPath();
+    if(compact)ctx.scale(.82,.82);
+    ctx.roundRect(-r,-r,2*r,2*r,compact?4:3);
+    ctx.fill();
     ctx.strokeStyle='white';ctx.lineWidth=1.3;ctx.lineJoin='round';ctx.stroke(icon);
     ctx.restore();
+  }
+  for(const e of p.entries){
+    const x=X(e.x,e.z),y=Y(e.x,e.z);
+    entryMark(ctx,x,y,angle+e.dir);
+    if(e.f)last.pins.push([x,y,e.f]);
   }
   ctx.restore();
   player?.(X(site.x,site.z),Y(site.x,site.z),north);

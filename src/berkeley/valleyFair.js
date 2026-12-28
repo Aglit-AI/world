@@ -15,6 +15,10 @@ import {surface} from './campusMasonry.js';
 // The source tile rounds the total to 15 m. Both roof pieces use
 // the same inclusive mapped height. Interior clearances are estimates.
 const mappedHeight=14.09;
+// 2026 review of https://www.westfield.com/en/united-states/valleyfair/maps
+// and https://www.openstreetmap.org/node/8200015526 (high confidence approach,
+// schematic Level 1 only). One level edge shared by the apron and lobby.
+const thresholdRise=.102;
 const frameColor='#525558',stone='#ded7c9';
 export function valleyFair(data,frame){
   for(const cell of data.cells.values())for(const h of cell.houses){
@@ -46,9 +50,11 @@ function floor({hall},ground,{quad,tri,parent}){
   const p=hall.roof.slice().reverse(),tiles=[];
   // The street surface is at ground + .082. Keep the authored walk
   // slightly above it and ease into the interior over the first 2.5 m.
+  const thresholdY=ground(hall.anchor.x,hall.anchor.z)+thresholdRise;
   const at=([x,z],y)=>{
     const blend=Math.min(1,Math.max(0,(z-z0)/2.5));
-    return [x,y??ground(x,z)+.102-.067*blend,z];
+    const level=Math.abs(z-z0)<.04&&Math.abs(x-x0)<2.1;
+    return [x,y??(level?thresholdY:ground(x,z)+thresholdRise-.067*blend),z];
   };
   let outside=0;
   const top=ground(hall.anchor.x,hall.anchor.z)+ceiling-.01;
@@ -279,14 +285,37 @@ function portal(b,kit){
     store.add(solid(offset.x+px,offset.z+pz,(c-a)/2,.045,-Math.atan2(dz,dx),
       offset.y+base+lo,offset.y+base+hi,'smooth',{noGrip:true,id}));
   }
-  pane('west',0,side,-.2,head);
-  pane('east',l-side,l,-.2,head);
+  // https://www.instagram.com/reel/Dct120jAUSj/ (2026 review, capture
+  // undated). Medium confidence dark recessed glass below the pale tower.
+  // Low confidence estimated shoe, gasket and jamb sections. Keep the
+  // entire center span clear on both faces, including the solid contacts.
+  const shoe=.115,gasket=.018,jamb=.065;
+  for(const [name,start] of [['west',0],['east',l-side]]){
+    const mid=start+side/2,foot=base+thresholdRise;
+    band(mid,foot+shoe/2,0,side,shoe,.145,frameColor);
+    band(mid,foot+shoe+gasket/2,0,side,gasket,.095,'#24292c');
+    const lo=thresholdRise+shoe+gasket;
+    for(const a of [start+jamb/2,start+side-jamb/2]){
+      band(a,base+(lo+head)/2,0,jamb,head-lo,.12,frameColor);
+      if(store){
+        const [px,,pz]=p(a,base,0);
+        store.add(solid(offset.x+px,offset.z+pz,jamb/2,.06,-Math.atan2(dz,dx),
+          offset.y+base+lo,offset.y+base+head,'smooth',{id:'valley-north/'+name+(a<mid?'-left':'-right'),noGrip:true}));
+      }
+    }
+    pane(name,start+jamb,start+side-jamb,lo,head);
+    if(store){
+      const [px,,pz]=p(mid,foot,0);
+      store.add(solid(offset.x+px,offset.z+pz,side/2,.0725,-Math.atan2(dz,dx),
+        offset.y+foot,offset.y+foot+shoe+gasket,'smooth',{id:'valley-north/'+name+'-shoe',noGrip:true}));
+    }
+  }
   pane('transom',0,l,head,ceiling);
   const glass=sheet(panes,parent,components);
-  Object.assign(glass.userData.glazing,{revision:'valley-north-1',lightSource:false,
+  Object.assign(glass.userData.glazing,{revision:'valley-north-2',lightSource:false,
     evidence:'Forest Avenue canopy, San Jose and Flickr oblique views'});
   for(const a of [side-.035,l-side+.035]){
-    band(a,base+head/2,0,.07,head,.1,frameColor);
+
     band(a,base+(head+ceiling)/2,0,.045,ceiling-head,.08,frameColor);
   }
   // Keep the rib undersides at the modeled clear head. The canopy

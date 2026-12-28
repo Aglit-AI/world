@@ -515,7 +515,11 @@ function kogure({block,l,H,site}){
   block(1.03,.82,.8,1.11,.09,.09,'#afb5ad');
 }
 
-export function akihabaraStorefronts(data,frame){dress(data,frame,akiba)}
+import {akihabaraCrossing} from './akihabaraCrossing.js';
+export function akihabaraStorefronts(data,frame){
+  dress(data,frame,akiba);
+  akihabaraCrossing(data,frame);
+}
 
 // Door positions from address nodes at 48.871912,2.3331349 and 48.8717877,2.3333518
 // Seven levels on both parcels. Bay counts and mansard profile inferred.

@@ -11,6 +11,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { revisionCache } from './revision-cache.mjs';
 import path from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { route } from '../../server/static.mjs';
 import { checkFiles, includeVendorModules } from './modules.mjs';
 
@@ -83,13 +84,34 @@ export function createVersions({ root, quietMs = 3000, keep = 80, inUseMs = 6 * 
   }
   tick(true);
 
+  // The document pins each import independently. A cached parent resolves its
+  // children through THIS page's map, even if a child changed in a later edit.
+  // Entry scripts and modules resolving assets/workers from their own URL stay
+  // on /v/. The prefix fallback also keeps unlisted relative imports pinned.
+  function moduleMap(v, json) {
+    const map = JSON.parse(json), prefix = '/v/' + v.id + '/';
+    map.imports['/m/assets/'] = '/assets/';
+    map.imports['/m/src/'] = prefix + 'src/';
+    for (const [rel, f] of v.files) {
+      if (!/^src\/[\w./-]+\.js$/.test(rel) || rel === 'src/main.js' || rel === 'src/session.js') continue;
+      f.localURL ??= /\bimport\s*\.\s*meta\b/.test(f.buf.toString('utf8'));
+      if (f.localURL) continue;
+      const key = '/m/' + rel;
+      map.imports[prefix + rel] = map.imports[key] = key + '?h=' + f.hash;
+    }
+    return JSON.stringify(map).replace(/</g, '\\u003c');
+  }
   const page = (v) => {                // index.html, pointed at this version, plus the small Dev badge
+    if (v.html) return v.html;
     const html = v.files.get('index.html').buf.toString('utf8')
       // Match the model loader's opt-in gzip URL, including on a cold Dev start.
       .replace('href="assets/anime/world/world.bin"', 'href="assets/anime/world/world.bin?model=gzip"')
       .replace(/(\b(?:src|href)=["'])(?:\.\/)?src\//g, '$1v/' + v.id + '/src/')
       .replace(/<\/body>/i, (badge ? badge.replace(/__ID__/g, v.id).replace(/__AT__/g, String(v.at)) : '') + '</body>');
-    return Buffer.from(html);
+    const mapped = badge ? html.replace(/(<script type="importmap">)([\s\S]*?)(<\/script>)/i,
+      (_, open, json, close) => open + moduleMap(v, json) + close) : html;
+    v.html = Buffer.from(mapped);
+    return v.html;
   };
   const send = (req, res, code, type, body, cache) => {
     res.writeHead(code, { 'Content-Type': type, 'Content-Length': body.length, 'Cache-Control': cache, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin' });
@@ -107,7 +129,32 @@ export function createVersions({ root, quietMs = 3000, keep = 80, inUseMs = 6 * 
         setImmediate(()=>archive.remember(v));
       }
       if (pagePolicy) res.setHeader('Content-Security-Policy', pagePolicy(body.toString('utf8')));
-      send(req, res, 200, TYPES['.html'], body, 'no-store'); return true;
+      res.setHeader('Vary', 'Accept-Encoding');
+      const gzip = (req.headers['accept-encoding'] || '').split(',').some(s => s.trim() === 'gzip');
+      if (gzip) {
+        v.gzip ??= gzipSync(body, {level: 3});
+        res.setHeader('Content-Encoding', 'gzip');
+      }
+      send(req, res, 200, TYPES['.html'], gzip ? v.gzip : body, 'no-store'); return true;
+    }
+    // Match /v/ for live vendor imports, including already open pages.
+    if (at.startsWith('/m/assets/')) { req.url = req.url.slice(2); live(req, res); return true; }
+    if (at.startsWith('/m/')) {
+      const match = /^\/m\/(src\/[\w./-]+\.js)\?h=([a-f0-9]{64})$/.exec(req.url);
+      if (match && route('/' + match[1])) {
+        const [, name, digest] = match;
+        let file = v?.files.get(name);
+        if (file?.hash !== digest) {
+          const prior = [...versions.values()].find(item => item.files.get(name)?.hash === digest);
+          file = prior ? prior.files.get(name) : archive?.readDigest(name, digest);
+        }
+        if (file) {
+          send(req, res, 200, TYPES['.js'], file.buf, 'public, max-age=86400, immutable');
+          return true;
+        }
+      }
+      send(req, res, 404, TYPES['.txt'], Buffer.from('Unavailable module. Please reload.\n'), 'no-store');
+      return true;
     }
     const m = /^\/v\/([^/]+)(\/.*)$/.exec(at);
     if (m) {

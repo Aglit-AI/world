@@ -89,6 +89,39 @@ export function leavey(h,frame){
       }
       box(0,3.38,0,3.7,1.24,.34,stone);
       box(0,4.14,front,4.94,.47,.65,stone);
+      // Daily Trojan (Entin, 2014) and Annenberg Media (April 2021):
+      // engraved lintel over the approach, light/dark square paving below.
+      // Use the existing stone faces and the district's shared sign atlas.
+      function inscription(name,y,width,height,out){
+        kit.signs.push({name,engraved:true,theme:{tint:stone},
+          plaque:base+y,letterHeight:height,projection:out+.012,
+          front:{a:x,c:z,nx:-dz,nz:dx,l:width},
+          paint(ctx){
+            // Both stone faces use the same 512 × 62 atlas crop.
+            const stretch=512*height/(62*width);
+            ctx.translate(256,33);
+            ctx.scale(stretch,1);
+            ctx.font='40px Georgia, serif';
+            ctx.fillStyle='#fff6de';ctx.fillText(name,1,1.5,480/stretch);
+            ctx.fillStyle='#504438';ctx.fillText(name,0,0,480/stretch);
+          }});
+      }
+      inscription('LEAVEY LIBRARY',4.14,3.58,.43,front+.325);
+      // The room owns the first 1.1 m and blends into the live ground
+      // there. Dress only the apron up to the posts. No new walking plane.
+      if(terrain){
+        const near=1.1,run=front+thick/2-near,half=post+span/2;
+        const grid=[0,.018,.982,1];
+        for(let row=0;row<8;row++)for(let col=0;col<8;col++){
+          const shade=(row%4===0||col%4===0)?'#bda992':'#d9cbb5';
+          shell.surface(3,3,(s,r)=>{
+            const [a,b]=point(half*(1-(col+grid[s*3])/4),near+run*(row+grid[r*3])/8);
+            const edge=s===0||s===1||r===0||r===1;
+            const h=terrain(a,b,true);
+            return [a,(Number.isFinite(h)?h:base)+(edge ? .009 : .012),b,edge?'#847666':shade];
+          },false);
+        }
+      }
       let start=4;
       for(let row=0;row<3;row++){
         const foot=6.3+row*5.1;
@@ -101,9 +134,15 @@ export function leavey(h,frame){
         start=foot+2.6;
       }
       box(0,(start+top-base)/2,0,l,top-base-start,.34,stone);
+      // McCarthy Quad view: two lines above the highest glazed bay.
+      // Fit them to the actual solid spandrel, clear of the upper panes.
+      if(top-base-start>2.2){
+        inscription('LEAVEY',start+1.57,3.16,.68,.17);
+        inscription('LIBRARY',start+.89,3.16,.68,.17);
+      }
       const mesh=shell.mesh(parent);
       mesh.name='Leavey · entrance pavilion';
-      mesh.userData.glazing={id:'usc-leavey/front/trim',revision:'leavey-front-3',glass:false,lightSource:false};
+      mesh.userData.glazing={id:'usc-leavey/front/trim',revision:'leavey-front-4',glass:false,lightSource:false};
       const pos=mesh.geometry.attributes.position,uv=[];
       for(let i=0;i<pos.count;i++)uv.push((pos.getX(i)*dx+pos.getZ(i)*dz)/1.92,pos.getY(i)/1.28);
       mesh.geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));

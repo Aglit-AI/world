@@ -1,3 +1,4 @@
+import {emit} from '../core.js';
 import {reviewedPlaces,artistPlaces} from './tierZeroPlaces.js';
 import {mapNav,mapTrip,mapBrowse} from '../mapControls.js';
 import {diveSites,divePin} from './dives/sites.js';
@@ -413,6 +414,11 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
   const widths=new Map(),pen=document.createElement('canvas').getContext('2d');
   pen.font=getComputedStyle(pins).getPropertyValue('--map-caption');
   const trip=$('.atlas-trip'),travel=$('.atlas-travel'),title=$('.atlas-destination');
+  const report=document.createElement('button');
+  report.type='button';report.className='atlas-report';
+  report.textContent=t('map.reportIssue','Report issue');
+  report.onclick=()=>emit('map:report',{name:title.textContent});
+  trip.querySelector('.atlas-place').append(report);
   const picture=$('.atlas-preview'),caption=$('.atlas-context');
   let tilePreview,guideRequest,guide;
   const summary=$('.atlas-guide');
@@ -568,7 +574,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
       const badge=document.createElement('small');
       badge.textContent=item.outdoor?(item.view?.art?t('floor.art','Art'):t('floor.outdoors','Outdoors'))+' · '+t('map.tierDraft','Tier 0 · Draft'):t('map.tierDraft','Tier 0 · Draft');
       button.append(badge);
-    }else if(item.tier===0&&item.status==='pass'){
+    }else if(item.tier===0&&(item.areaId||item.status==='pass')){
       const badge=document.createElement('small');
       badge.textContent='Tier 0';
       button.append(badge);
@@ -624,7 +630,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     travel.textContent=item.view?.gallery?t('museum.enter','Enter gallery'):item.dive?t('dive.teleport','Teleport'):t('map.travel','Travel');
     travel.hidden=!!item.pinOnly;
     trip.classList.toggle('pin-only',!!item.pinOnly);
-    title.textContent=label;title.title=label;
+    title.textContent=label;title.title=label;report.hidden=!label;
     travel.setAttribute('aria-label',t('map.to','Travel to {name}',{name:label}));
     trip.hidden=false;draw();showArea(item);
     if(item.reportOnly){
@@ -637,7 +643,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
       summary.textContent=t('guide.travelHint','This pin is a starting point. Encounters vary.');
       summary.hidden=false;
     }else showGuide(item);
-    // A Popular row is compact. Look up only the selected artwork's
+    // A search row is compact. Look up only the selected artwork's
     // street page, sharing the loader cache with the arriving scene.
     if(item.artId&&item.view?.art&&!Number.isFinite(item.view.pitch)&&!artById.has(item.artId)){
       const [lat,lon]=item.view.art;
@@ -761,32 +767,34 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
 
   }
   favorites.onclick=showViews;
-  // The starting point is always available, independent of Tier 0 certification.
-  const spawn={placeFirst:true,name:t('map.startGlade','UC Berkeley · Memorial Glade'),
-    loc:campusFrame.coords(gladeStart.x,gladeStart.z),yaw:gladeStart.yaw,resume:true};
-  const verified=[spawn,...reviewedPlaces.filter(p=>metres(p.loc,spawn.loc)>3)]
-    .map(p=>({...p,key:fold(p.name)}));
+  // Popular and random travel share this short, manually admitted list.
+  // Reuse outdoor starts. An area designation never certifies its buildings.
+  const areaCenters=[
+    {areaId:'uc-berkeley',name:'UC Berkeley',tier:0,outdoor:true,resume:true,
+      loc:campusFrame.coords(gladeStart.x,gladeStart.z),yaw:gladeStart.yaw}
+  ].slice(0,10);
+  // Individual approaches stay searchable, including provisional floor maps.
+  const searchPlaces=reviewedPlaces.map(p=>({...p,key:fold(p.name)}));
   // Public entrances only. An attempted interior is visitable before review,
   // but it never creates a passing receipt or changes the asset's art tier.
   function drafts(items){
     for(const item of items){
-      if(!item?.loc||verified.some(p=>p.name===item.name||metres(p.loc,item.loc)<3))continue;
-      verified.push(item===station?item:{...item,draftFloor:true});
+      if(!item?.loc||searchPlaces.some(p=>p.name===item.name||metres(p.loc,item.loc)<3))continue;
+      searchPlaces.push(item===station?item:{...item,draftFloor:true});
     }
   }
   const doe=near.find(p=>p.entry?.id==='cal-doe-main'&&p.name.includes('Main Stacks'))||
     near.find(p=>p.entry?.id==='cal-doe-main');
   if(doe)drafts([{...doe,name:'Doe Memorial Library · Main Stacks'}]);
-  // Surface working campus approaches on the first page. Reuse the exact
-  // search routes (including yaw and view) without claiming a floor review.
+  // Preserve the authored camera when an artist route matches a search result.
   drafts(galleries.filter(p=>p.campus&&p.gallery==='wallace-atrium'));
   for(const title of ['Memorial Church','Galen Stone Tower','Bovard','Royce Hall']){
     const route=authored.find(p=>!p.artId&&p.title===title);
-    if(route&&!verified.some(p=>p.name===route.name||metres(p.loc,route.loc)<3))verified.push(route);
+    if(route&&!searchPlaces.some(p=>p.name===route.name||metres(p.loc,route.loc)<3))searchPlaces.push(route);
   }
   // The Denon arrival faces the gallery door, away from the glass pyramid.
   drafts([destinations.find(p=>p.buildingId==='louvre-court'),...galleries,station]);
-  let popularOpen=!range,categoryOpen=false,page=0,collection=verified,lastPage=Math.max(0,Math.ceil(collection.length/pageSize)-1);
+  let popularOpen=!range,categoryOpen=false,page=0,collection=areaCenters,lastPage=Math.max(0,Math.ceil(collection.length/pageSize)-1);
   filter.setAttribute('aria-label',t('map.browse','Browse destinations'));
   filter.options[0].textContent=t('map.categories','Categories');
   let campuses=[],malls=[],mallPlan,directoryPlan,seafloor=[],bathymetry;
@@ -808,16 +816,12 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
   // after the map opens and keep an in-flight search or selection intact.
   const campusReady=import('./caltechMap.js').then(m=>{
     campuses=[m.campus];
-    if(m.beckmanDraft){
-      drafts([m.beckmanDraft]);
-      if(collection===verified)lastPage=Math.max(0,Math.ceil(collection.length/pageSize)-1);
-    }
+    if(m.beckmanDraft)drafts([m.beckmanDraft]);
   }).catch(()=>{});
   const ready=import('./mallAtlas.js').then(async module=>{
     mallPlan=module.mallPlan;directoryPlan=module.directoryPlan;
     malls=await module.mallDestinations();
     drafts(malls.filter(m=>m.mall?.paths?.length&&m.mall.shops?.length));
-    if(collection===verified)lastPage=Math.max(0,Math.ceil(collection.length/pageSize)-1);
   }).catch(()=>{});
   function sameArrival(p,item){
     if(p.buildingId)return p.buildingId===item.buildingId;
@@ -836,25 +840,18 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
       if(item.outdoor&&item.view?.art)item.artId=row.buildingId;
       // Keep the existing gallery or directory action for duplicate routes.
       // Different venues sharing an entrance remain separately selectable.
-      const at=verified.findIndex(p=>sameArrival(p,item));
-      if(at<0)verified.push(item);
-      else if(at>0&&verified[at].status!=='pass')verified[at]={...verified[at],...item};
+      const at=searchPlaces.findIndex(p=>sameArrival(p,item));
+      if(at<0)searchPlaces.push(item);
+      else if(searchPlaces[at].status!=='pass')searchPlaces[at]={...searchPlaces[at],...item};
     }
-    if(collection===verified)lastPage=Math.max(0,Math.ceil(collection.length/pageSize)-1);
   });
   const randomTravel=$('.atlas-random');
   randomTravel.hidden=!!range;
-  // Sample canonical Tier 0 approaches across all pages, including artist drafts.
-  // Do not sample the general search catalog, category pins or Glade fallback.
-  function choices(){
-    return verified.filter(p=>p.tier===0&&p.buildingId&&!p.pinOnly&&!p.range&&
-      (p.status==='pass'||p.status==='draft')&&p.loc?.every(Number.isFinite));
-  }
-  artistReady.then(()=>{randomTravel.disabled=!choices().length});
+  randomTravel.disabled=!areaCenters.length;
   randomTravel.onclick=()=>{
     if(range||travel.disabled)return;
-    const all=choices(),here=frame.coords(px,pz);
-    const away=all.filter(p=>metres(p.loc,here)>25&&p.buildingId!==selected?.buildingId);
+    const all=areaCenters,here=frame.coords(px,pz);
+    const away=all.filter(p=>metres(p.loc,here)>25&&p.areaId!==selected?.areaId);
     const pool=away.length?away:all;
     if(!pool.length)return;
     const pick=pool[Math.floor(Math.random()*pool.length)];
@@ -872,8 +869,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
       }
       return;
     }
-    if(popularOpen&&!input.value.trim()&&favorites.getAttribute('aria-pressed')!=='true')local();
-    else if(input.value.trim())local();
+    if(input.value.trim())local();
     else if(categoryOpen&&['Malls','Campuses'].includes(filter.value))filter.onchange();
     else if(!preview&&!categoryOpen&&!popularOpen&&favorites.getAttribute('aria-pressed')!=='true'&&nearDirectories().length)local();
   });
@@ -904,7 +900,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
   }
   function browse(showPopular){
     input.value='';filter.value='';categoryOpen=false;popularOpen=showPopular;
-    collection=verified;page=0;lastPage=Math.max(0,Math.ceil(collection.length/pageSize)-1);
+    collection=areaCenters;page=0;lastPage=Math.max(0,Math.ceil(collection.length/pageSize)-1);
     local();
   }
   popular.onclick=()=>browse(true);
@@ -1164,7 +1160,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
       !featured.some(q=>Math.abs(q.loc[0]-p.loc[0])+Math.abs(q.loc[1]-p.loc[1])<.0005));
     // Keep authored entrances and exact matches before the general suggestions.
     const indoor=[...gallerySearch(terms),...campuses.concat(malls).filter(p=>terms.every(t=>p.key.includes(t)))];
-    const listed=verified.filter(p=>p.buildingId&&words.every(w=>p.key.includes(w)));
+    const listed=searchPlaces.filter(p=>p.buildingId&&words.every(w=>p.key.includes(w)));
     const candidates=[...listed,...indoor,...featured,...matches.filter(i=>i.entry||i.key===key),...suggestions,
       ...matches.filter(i=>!i.entry&&i.key!==key),...songMatches(key)];
     // A campus tower is both a named building and an artwork. Keep the

@@ -39,7 +39,22 @@ export function arrivalHall(origin,floor,site,yaw,row){
  group.userData.plan={id,room:'arrival',revision:'r4',basis,confidence:1,estimated:true,
   trainingEligible:false,frame:'+x outward from sill, +z lateral',next:'Confirm clear width, first landing and bench positions',parts};
  const slab=(a,b,y)=>part('landing',stone,-(a+b)/2,y-.08,0,b-a,.16,2*h);
- slab(0,n?start:D,0);
+ // https://dac.berkeley.edu/wayfinding/campus-buildings/weill-hall
+ // North entrance photograph (Life Sciences Addition), year unknown.
+ // Confidence 2: dark mat inside a level sill. Confidence 1: dimensions,
+ // joints and colour. Inset every piece at y=0, with no overlay or lip.
+ if(lobby){
+  const edge=1.25,lip=.18,end=2.28;
+  slab(0,lip,0);
+  for(const side of [-1,1]){
+   part('landing',stone,-(lip+end)/2,-.08,side*(h+edge)/2,end-lip,.16,h-edge);
+  }
+  for(let i=0;i<5;i++){
+   const pitch=(end-lip)/5;
+   part('entry-mat',i%2?0x393d3b:0x343938,-lip-(i+.5)*pitch,-.08,0,pitch,.16,2*edge);
+  }
+  slab(end,D,0);
+ }else slab(0,n?start:D,0);
  if(n)slab(start+run,D,rise);
  part('ceiling',wall,-D/2,H+.06,0,D,.12,2*h,'wall');
  part('end',wall,-D,H/2,0,.16,H,2*h,'wall');
@@ -56,17 +71,37 @@ export function arrivalHall(origin,floor,site,yaw,row){
   part('back',trim,u,rise+.72,v+side*.25,2,.57,.08,'back');
   for(const k of [-1,1])part('leg',ink,u+k*.77,rise+.18,v,.12,.36,.48);
   seats.push({x:u,y:rise,z:v-side*.13,centerZ:v,yaw:side===1?Math.PI:0,width:2,height:.46});
-  for(let k=0;k<n;k++){
-   const a=-start-(k+.5)*.34;
-   part('guard',trim,a,level(a)+.48,side*1.64,.34,1.06,.09,'guard');
-   part('rail',brass,a,level(a)+1.04,side*1.64,.35,.06,.11);
+  // UC Berkeley DAC, undated, confidence 2 for entrance context only:
+  // https://dac.berkeley.edu/giannini-hall
+  // https://dac.berkeley.edu/hilgard-hall
+  // https://dac.berkeley.edu/wellman-hall
+  // Grade 1 estimates: retain the r5 split landing, run and rise. Carry
+  // a continuous grip on posts seated on the actual tread tops.
+  if(n){
+   const v=side*1.64;
+   for(let k=0;k<n;k++){
+    const a=-start-(k+.5)*.34;
+    part('post',trim,a,level(a)+.5,v,.065,1,.065);
+    for(const offset of [-.115,.115]){
+     const length=1-offset*.16/.34;
+     part('baluster',ink,a+offset,level(a)+length/2,v,.022,length,.022);
+    }
+    // Keep the uninterrupted collision envelope between the posts.
+    const [px,pz]=site(a,v);
+    store.add(box(origin.x+px,origin.z+pz,.17,.045,yaw,Y+level(a)-.05,Y+level(a)+1.03,'smooth',{noGrip:true}));
+   }
+   kit.rod(brass,[-start,1,v],[-start-run,1+rise,v],.035);
+   parts.push({id:id+'/arrival/rail-'+side,glass:false,collision:'guard'});
   }
  }
  part('lintel',wall,-.08,(H+2.76)/2,0,.16,H-2.76,2.4,'wall');
  for(let k=0;k<n;k++){
-  const u=-start-(k+.5)*.34;
-  part('step',stone,u,level(u)-.08,0,.34,.16,2*h);
-  part('nosing',brass,u+.15,level(u)-.012,0,.04,.025,2*h);
+  const u=-start-(k+.5)*.34,top=level(u);
+  // Closed risers bear down to slab datum. Inlay the leading 40 mm
+  // instead of layering a second face over the walking surface.
+  part('step',stone,u,(top-.16)/2-.02,0,.34,top+.12,2*h);
+  part('tread',stone,u-.02,top-.02,0,.30,.04,2*h);
+  part('nosing',brass,u+.15,top-.02,0,.04,.04,2*h);
  }
  for(let j=0;j<3;j++){
   const u=-1.6-j*(D-3.2)/2;

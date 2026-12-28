@@ -1,5 +1,7 @@
 // Entry level only. NPS historic structure report, vol. I, A-1 and
 // figs. 4.30–4.33. Ornament and the 1992–93 bronze remain studies.
+import {addBench} from '../benches.js';
+import {Matrix4,Vector3,CanvasTexture,Float32BufferAttribute,SRGBColorSpace} from 'three';
 import {east,lobby,posts,seat,plinth,liftFaces} from './washingtonPlan.js';
 
 const chalk='#e4ded0',stone='#d4cabb',verde='#59655e',bronze='#88623d',gold='#c49c63';
@@ -60,6 +62,95 @@ function houdon({box,rod,bead},floor){
   }
 }
 
+// G, east to west. NPS, updated 2025 (observed, confidence 2):
+// https://www.nps.gov/wamo/planyourvisit/physical-mobility.htm
+// ~46 in outside, 34 in after screening, 35 in at the turn. The text
+// does not locate that leaf on A-1. Keep the shared jamb and slope.
+// The existing key, shield and wreath study follows the HSR figures
+// above. Chip size, colours and sill joint are estimates (1, year unknown).
+function lobbyFinish(){
+  const canvas=document.createElement('canvas');
+  canvas.width=2048;
+  canvas.height=1024;
+  const ctx=canvas.getContext('2d');
+  // 112 texels per metre. Leave the origin white for the rest of the kit.
+  ctx.fillStyle='#ffffff';
+  ctx.fillRect(0,0,2048,1024);
+  ctx.translate(1024,432);
+  ctx.scale(112,112);
+  function tile(color,x,z,w,d){
+    ctx.fillStyle=color;
+    ctx.fillRect(x-w/2,z-d/2,w,d);
+  }
+  tile('#b8aca0',0,0,17.6,8);
+  tile('#c0b8ae',(passage+portal)/2,0,portal-passage,2*jamb);
+  tile('#928475',passage,0,.015,2*jamb);
+  for(const v of [1.93,3.187]){
+    tile(chalk,0,v,7.14,.235);
+    for(let i=-10;i<=10;i++){
+      for(const [a,b,w,d] of [[0,-.07,.305,.027],[-.14,0,.027,.16],
+        [-.047,.07,.21,.027],[.05,.027,.027,.109],[.136,0,.027,.16]])
+        tile(verde,i*.336+a,v+b,w,d);
+    }
+  }
+  const center=2.556;
+  tile(stone,0,center,1.46,.94);
+  for(let j=-3;j<=3;j++){
+    const len=.28-.027*Math.abs(j);
+    tile(j%2?'#91483c':'#e6d8c1',.151-len/2,center+j*.05,len,.05);
+  }
+  tile('#434957',.198,center,.096,.35);
+  for(const s of [-1,1])for(let j=0;j<12;j++){
+    const t=j*Math.PI/13;
+    ctx.save();
+    ctx.translate(-.414*Math.cos(t),center+s*.351*Math.sin(t));
+    ctx.rotate(-s*(t-1.21));
+    tile(verde,0,0,.088,.032);
+    ctx.restore();
+  }
+  // Seeded aggregate across all rooms, including both sides of the sill.
+  let seed=193;
+  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  for(const tint of ['#fff7e845','#52463c36','#8c776845']){
+    ctx.fillStyle=tint;
+    for(let i=0;i<32000;i++)
+      ctx.fillRect(random()*16.5-7.9,random()*6.3-2.5,.006+.012*random(),.006+.009*random());
+  }
+  const map=new CanvasTexture(canvas);
+  map.colorSpace=SRGBColorSpace;
+  map.anisotropy=4;
+  return map;
+}
+
+// Append the five quads last so only their vertices receive floor UVs.
+// Keep the pavilion's existing single opaque mesh and night lighting.
+function finishFloor(kit,floor,low,bench){
+  const assemble=kit.mesh;
+  kit.mesh=parent=>{
+    kit.mesh=assemble;
+    for(const {x,z,w,d} of lobby){
+      const passageway=x===passage;
+      floor(x,x+w,z,z+d,passageway?slope:()=>low,'#ffffff');
+    }
+    const mesh=assemble(parent);
+    const p=mesh.geometry.attributes.position;
+    const uv=new Float32BufferAttribute(new Float32Array(p.count*2),2);
+    for(let i=p.count-4*lobby.length;i<p.count;i++)
+      uv.setXY(i,(1024+112*p.getX(i))/2048,1-(432+112*p.getZ(i))/1024);
+    mesh.geometry.setAttribute('uv',uv);
+    const map=lobbyFinish();
+    mesh.material.map=map;
+    mesh.material.addEventListener('dispose',()=>map.dispose());
+    // The collision store already applied the pavilion origin. Register
+    // the continuous seat once on the same unload owner as the lamps.
+    const m=new Matrix4().makeRotationY(Math.PI);
+    m.scale(new Vector3(bench.hx*2/2.78,(bench.top-bench.lo)/.52,1));
+    m.setPosition(bench.x,bench.lo,bench.z);
+    addBench(parent.parent,m,null);
+    return mesh;
+  };
+}
+
 export function rooms({kit,block,pane,floor,lamps,ceiling}){
   const {box,rod,bead}=kit,low=-drop,cap=4.72,soffit=2.92;
   // Fill only the masonry outside the measured rooms. Pull the hidden
@@ -82,7 +173,6 @@ export function rooms({kit,block,pane,floor,lamps,ceiling}){
   wall(passage,portal,jamb,3.72,stone);
   for(const {x,z,w,d} of lobby){
     const passageway=x===passage,top=passageway?3.16:z===1.65?soffit:cap;
-    floor(x,x+w,z,z+d,passageway?slope:()=>low,passageway?'#c0b8ae':'#b8aca0');
     ceiling(x,x+w,z,z+d,top,chalk,cap+.15);
   }
   // The deep portal has a short stone lintel at its outer end.
@@ -116,7 +206,9 @@ export function rooms({kit,block,pane,floor,lamps,ceiling}){
     const z=s*(jamb-.059);
     pane('held-'+s,passage,passage+.79,z,z,low+.03,2.31);
     block(passage+.395,z,.79,.032,low,2.31);
-    for(const u of [passage,passage+.79])box(bronze,u,1.08,z,.031,2.46,.036);
+    for(const u of [passage,passage+.79])box(bronze,u,(low+.03+2.31)/2,z,.031,2.31-low-.03,.036);
+    // Tie the pull back to the open leaf without crossing the passage.
+    for(const y of [.82,1.18])box(bronze,passage+.68,y,z-s*.025,.024,.024,.05);
     box(gold,passage+.68,1,z-s*.05,.024,.4,.025);
     for(let i=0;i<6;i++)box('#aca59c',6.093,.38+i*.49,s*(jamb-.004),4.51,.013,.008);
     for(let j=1;j<5;j++)box('#aca59c',passage+j*.91,1.51,s*(jamb-.005),.012,3.14,.008);
@@ -181,29 +273,8 @@ export function rooms({kit,block,pane,floor,lamps,ceiling}){
   const [u,v,w,d]=seat;
   for(const x of [-3.37,-1.12,1.12,3.37])box(verde,x,low+.21,v,.145,.42,d-.08);
   for(let i=0;i<6;i++)box(i%2?'#c2bcb0':stone,u+w*((i+.5)/6-.5),low+.421,v,w/6-.005,.067,d);
-  block(u,v,w,d,low,low+.455,'thing');
-  // Key border set into the terrazzo, drawn in the same static batch.
-  for(const v of [1.93,3.187]){
-    box(chalk,0,low+.002,v,7.14,.003,.235);
-    for(let i=0;i<21;i++){
-      const x=(i-10)*.336;
-      for(const [a,b,w,d] of [[0,-.07,.305,.027],[-.14,0,.027,.16],
-        [-.047,.07,.21,.027],[.05,.027,.027,.109],[.136,0,.027,.16]])
-        box(verde,x+a,low+.005,v+b,w,.002,d);
-    }
-  }
-  // Terrazzo shield and wreath between the two key borders.
-  const center=2.556;
-  box(stone,0,low+.004,center,1.46,.005,.94);
-  for(let j=-3;j<=3;j++){
-    const len=.28-.027*Math.abs(j);
-    box(j%2?'#91483c':'#e6d8c1',.151-len/2,low+.009,center+j*.05,len,.003,.05);
-  }
-  box('#434957',.198,low+.009,center,.096,.003,.35);
-  for(const s of [-1,1])for(let j=0;j<12;j++){
-    const t=j*Math.PI/13;
-    box(verde,-.414*Math.cos(t),low+.009,center+s*.351*Math.sin(t),.088,.003,.032,0,s*(t-1.21));
-  }
+  const bench=block(u,v,w,d,low,low+.455,'thing');
+  finishFloor(kit,floor,low,bench);
   houdon(kit,low);
   block(...plinth,low,low+.546,'thing');
   block(plinth[0],0,.64,.9,low+.54,low+2.38,'thing');

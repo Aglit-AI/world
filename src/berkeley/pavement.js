@@ -1,3 +1,4 @@
+import {northRoadLift} from './northCampusWalks.js';
 import {hasWalk} from './streetLight.js';
 import {markings,roadPaint} from './markings.js';
 import {wallDetail} from './wallDetail.js';
@@ -146,7 +147,7 @@ function joinSidewalks(ctx,strokes,roads){
 export function roadSurface(T,city,ground,lighting,frameInfo,streetIndex){
   lighting?.connectSurface(ground);
   const patches=new Map(),dirty=new Set(),size=120,guard=2;
-  const roadLift=.082;
+  const roadLift=(x,z)=>frameInfo.home?northRoadLift(x,z):.082;
   // Keep tire contact on the rendered ribbon, including rounded ends,
   // crossings and sidewalks. Sample only patches actually reached by a bike.
   function roadHeight(x,z){
@@ -164,7 +165,7 @@ export function roadSurface(T,city,ground,lighting,frameInfo,streetIndex){
       for(let p=0;p<cover.length;p++)cover[p]=rgba[p*4+3];
       tile.cover=cover;
     }
-    return tile.cover[j*canvas.width+i]>=255*tile.mesh.material.alphaTest?ground(x,z)+roadLift:-Infinity;
+    return tile.cover[j*canvas.width+i]>=255*tile.mesh.material.alphaTest?ground(x,z)+roadLift(x,z):-Infinity;
   }
   const detail=pavementMap(T);
   function discard(mesh){
@@ -306,7 +307,7 @@ export function roadSurface(T,city,ground,lighting,frameInfo,streetIndex){
       if(vertices.has(key))return vertices.get(key);
       const id=positions.length/3;
       vertices.set(key,id);
-      positions.push(a,ground(a,b)+roadLift,b);
+      positions.push(a,ground(a,b)+roadLift(a,b),b);
       uv.push((a-ox)/width,1-(b-oz)/depth);
       const nx=ground(a-3,b)-ground(a+3,b),nz=ground(a,b-3)-ground(a,b+3);
       const k=1/Math.hypot(nx,6,nz);

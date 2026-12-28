@@ -23,7 +23,7 @@ export function sheet(kit,parent,components){
 // A wall is often baked into a block shared by many addresses. Restrict
 // openings to the occupied site's local coordinates, including the reveal
 // through the lining and the exterior. The source geometry is never changed.
-export function glazing(group,shape,dimensions=new T.Vector4(),bays=null,planes=null){
+export function glazing(group,shape,dimensions=new T.Vector4(),bays=null,planes=null,depths=null){
   const panes=miniature(),frame=miniature();
   group.updateWorldMatrix(true,false);
   const fromWorld=group.matrixWorld.clone().invert();
@@ -42,14 +42,16 @@ export function glazing(group,shape,dimensions=new T.Vector4(),bays=null,planes=
     panes.surface(columns,rows,point,wrap);
   }
   function apply(material){
+    const mask=shape;
     const previous=material.onBeforeCompile,key=material.customProgramCacheKey();
-    material.customProgramCacheKey=()=>key+'|glazing|'+shape+(bays?'|street-bays':'');
+    material.customProgramCacheKey=()=>key+'|glazing|'+mask+(bays?'|street-bays':'');
     material.onBeforeCompile=function(shader,renderer){
       previous.call(this,shader,renderer);
       shader.uniforms.glazingFromWorld={value:fromWorld};
       shader.uniforms.glazingDims={value:dimensions};
       if(bays)shader.uniforms.glazingBays={value:bays};
       if(planes)shader.uniforms.glazingPlanes={value:planes};
+      if(depths)shader.uniforms.glazingDepths={value:depths};
       // The landscape shader replaces project_vertex before this hook.
       // mvPosition includes instance and batch transforms. Undo only the
       // rigid camera transform so even a merged block shares the room frame.
@@ -57,12 +59,12 @@ export function glazing(group,shape,dimensions=new T.Vector4(),bays=null,planes=
         shader.vertexShader.replace('#include <clipping_planes_vertex>',`#include <clipping_planes_vertex>
         vec3 glazingWorld=(mvPosition.xyz-viewMatrix[3].xyz)*mat3(viewMatrix);
         glazingPoint=(glazingFromWorld*vec4(glazingWorld,1.0)).xyz;`);
-      shader.fragmentShader=(bays?'uniform vec4 glazingBays[12]; uniform float glazingPlanes[12];\n':'')+'uniform vec4 glazingDims; varying vec3 glazingPoint;\n'+
+      shader.fragmentShader=(depths?'uniform float glazingDepths[12];\n':'')+(bays?'uniform vec4 glazingBays[12]; uniform float glazingPlanes[12];\n':'')+'uniform vec4 glazingDims; varying vec3 glazingPoint;\n'+
         shader.fragmentShader.replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
         {
           vec3 p=glazingPoint;
           vec4 dims=glazingDims;
-          ${shape}
+          ${mask}
         }`);
     };
   }

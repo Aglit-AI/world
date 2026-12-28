@@ -25,6 +25,19 @@ export const southeast={id:'se',x:40.69,z:74.15,landing:1.54};
 // Outer node 9531601723 and handrailed stair 1034706080, not a ramp.
 export const northeast={id:'ne',x:42.33,z:0,landing:1.54};
 export const secondaryEntries=[southeast,northeast];
+// OSM node 4121837397 projects behind the north wall of Onderdonk Lobby.
+// The actual service window faces the public floor across from room 2040.
+// https://visit.berkeley.edu/node/534 (March 2025), https://bds.berkeley.edu/vlsb/rent
+// The fitted width, finish and visitor position are estimates.
+const micro={name:"Micro Yali's",x:35.18,wall:25.8,width:1.86,depth:.34};
+export function microApproach(name,north){
+  if(name!==micro.name||!north)return;
+  // Use the northeast flight already built in westCampus. Going straight
+  // ahead from the central entrance descends into Wallace Atrium instead.
+  const {x,z,normal}=north;
+  return {x:x-Math.cos(normal)*northeast.x,z:z+Math.sin(normal)*northeast.x,
+    normal,approach:12,pitch:.12};
+}
 // Same opening centres as the floor plan and transoms. Mechanism estimated.
 // Slide on the lobby side, clear of the 0.4 m deep jambs and fixed sidelights.
 // Fitted vestibule depth from the F2 plan, axes from survey edge 1..6.
@@ -33,7 +46,12 @@ const pitch=Math.hypot(102.6,31.2)/23;
 export const vestibuleDepth=5.1;
 const wing=pitch+1.61;
 const flanks=[-1,1].map(side=>({id:'north-'+side,x:side*pitch,z:0,north:true}));
-export const movingEntries=[...secondaryEntries,...flanks,...portals.map(z=>({
+// The primary sill is already in the plan and threshold cut. Register
+// only its moving leaves. At full travel adjacent pairs overlap in X,
+// so recess this track behind the jambs (sideLeaves adds .19 outward).
+// The sliding mechanism is inferred from the two existing flank pairs.
+const primary={id:'north',x:0,z:.60,north:true};
+export const movingEntries=[...secondaryEntries,...flanks,primary,...portals.map(z=>({
   id:'court-'+z,x:east(z)+.29,z,court:true
 }))];
 export function vlsbApproach(venue,a,b){
@@ -98,13 +116,16 @@ export function inOpenCourt(x,z){
   return inside;
 }
 export function courtHeight(x,z){
-  if(z<=vestibuleDepth)return drop;
+  // Only the central vestibule is below the east corridor. The northeast
+  // landing, door and public route to the cafe share the F2 datum.
+  if(z<=vestibuleDepth&&Math.abs(x)<wing)return drop;
   return z>10?storey:drop+(storey-drop)*Math.min(1,Math.max(0,(x-2)/34));
 }
 
 // A visitor crossing either threshold changes room at the actual facade.
 export function courtRoom(x,z){
   if(inOpenCourt(x,z))return 'Courtyard';
+  if(Math.abs(x-micro.x)<=micro.width/2&&z>=micro.wall&&z<micro.wall+1.8)return micro.name;
   if(z>=25.8&&z<=41.6&&x>=east(z)&&x<=40.8)return 'Onderdonk Lobby';
 }
 
@@ -132,11 +153,10 @@ export function addCourtPlan(plan){
     plan.furniture.push([east(mid),mid,.28,Math.abs(edge-lobbyAxis)]);
   }
   const lobbySource='https://bds.berkeley.edu/vlsb/rental';
-  // Mapped cafe projects to (35.18,25.23). Label the public side of
-  // the north lobby wall, not an unverified door or point in the wall.
-  plan.features.push({id:'vlsb-micro-yalis',kind:'shop',name:"Micro Yali's",
-    x:35.18,z:26.35,estimated:true,outdoors:false,to:[],source:lobbySource});
-  plan.sources=[plan.source,'https://bds.berkeley.edu/node/64',lobbySource];
+  plan.furniture.push([micro.x-micro.width/2,micro.wall,micro.width,micro.depth]);
+  plan.features.push({id:'vlsb-micro-yalis',kind:'shop',name:micro.name,
+    x:micro.x,z:micro.wall+1.25,estimated:true,outdoors:false,to:[],source:lobbySource});
+  plan.sources=[plan.source,'https://bds.berkeley.edu/node/64',lobbySource,'https://visit.berkeley.edu/node/534'];
   for(const entry of secondaryEntries){
     const {x,z,id}=entry;
     plan.doors.push([x,entry===northeast?6.5:60.5,3.2,0],[x,z,2.4,0]);
@@ -145,7 +165,7 @@ export function addCourtPlan(plan){
   plan.features.push({id:'vlsb-north-turn',kind:'passage',name:'To Onderdonk Lobby',
     x:2.8,z:8,estimated:true,outdoors:false,to:[],source:plan.source});
   plan.floorLabel='F2 · Entrances, courtyard and balcony';
-  plan.revision=9;
+  plan.revision=10;
   return plan;
 }
 
@@ -261,6 +281,18 @@ export function drawCourt(kit,barrier,windows){
     for(const [y,h,radius,color] of [[1.6,3.2,.43,cream],[.09,.18,.47,base],[3.1,.2,.49,iron]])
       kit.rod(color,[opening-x,storey+y-h/2,center-z],[opening-x,storey+y+h/2,center-z],radius);
     stop(x,z,.96,.96);
+  }
+  // Fixed glazed hatch and sill on the F2 wall. No public door or
+  // assumption of current service. Leave the courtyard door lane clear.
+  {
+    const {x,wall:z,width:w,depth:d}=micro;
+    box(base,x,storey+.48,z+d/2,w,.96,d);
+    box(stone,x,storey+.99,z+d/2,w,.06,d);
+    barrier(opening-x,center-z-d/2,w,d,0,storey-.02,storey+1.02);
+    box(0x394442,x,storey+1.56,z+.026,w,1.08,.05);
+    windows.pane('micro-yalis',opening-x,storey+1.02,storey+2.1,center-z-.083,w);
+    for(const s of [-1,0,1])trim(iron,x+s*(w/2-.027),storey+1.56,z+.09,.054,1.08,.064);
+    trim(iron,x,storey+2.12,z+.09,w,.06,.09);
   }
   // Follow the actual T, including the raked western screen's projecting foot.
   function edge(a,b,c,d){

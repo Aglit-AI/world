@@ -12,7 +12,7 @@ import {handmade} from './handmade.js';
 
 export function leaveyRooms(origin,floor,site,yaw,core=false,landing=false,ground){
   const group=new T.Group(),store=createStore(),kit=miniature(),lights=miniature();
-  const building='usc-leavey',revision=landing?'leavey-9':core?'leavey-9-core':'leavey-9-entry',id='1',high=3.25;
+  const building='usc-leavey',revision=landing?'leavey-10':core?'leavey-10-core':'leavey-10-entry',id='1',high=3.25;
   const [x,z]=site(0),y=origin.y+floor;
   group.position.set(origin.x+x,y,origin.z+z);
   group.rotation.y=yaw;
@@ -38,12 +38,13 @@ export function leaveyRooms(origin,floor,site,yaw,core=false,landing=false,groun
   // The active doorway blends the floor into the existing terrain over
   // 1.1 m. Follow interiorPilot.surface in the same local frame. This
   // patch only dresses the threshold, not the undocumented ramp beyond.
+  // Meet the interior flush, then lift clear of grade over the first cell.
   if(ground){
     kit.surface(4,5,(s,r)=>{
       const u=1.1*r,v=1.2-2.4*s;
       const [a,b]=site(u,v),h=ground(a,b,true);
       const rise=Number.isFinite(h)?(h-floor)*r:0;
-      return [u,rise+.009,v,'#c6b99f'];
+      return [u,rise+.009*Math.min(1,5*r),v,'#c6b99f'];
     },false);
   }
   area(t('usc.entry','Main Entrance'),-1.7,1.2,3.4,core?11.8:12.8);
@@ -135,11 +136,36 @@ export function leaveyRooms(origin,floor,site,yaw,core=false,landing=false,groun
       glass:null,lightSource:true,revision,estimated:true,light:{kind:'ceiling',control:'room',groupId:building+'/1',floorId:id,color:'#fff1db',position:[-d,high-.09,a]}});
   }
   const mesh=kit.mesh(group),emit=lights.mesh(group);
+  // https://libraries.usc.edu/sites/default/files/2023-10/Leavey_Library_tour_guide.pdf#page=2
+  // 2023 F1 plan: high confidence in the turn to circulation, dimensions estimated.
+  // https://libraries.usc.edu/sites/default/files/styles/16_9_xlarge/public/2019-07/leavey-interior-circulation.jpg?itok=eFxyyZrN
+  // USC 2019 upload: carpet at circulation (medium). Entry extent, 50 cm modules,
+  // alternating pile and wear are low-confidence finish estimates.
+  const size=256,pixels=new Uint8Array(size*size*4);
+  let seed=96;
+  const noise=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)-.5;
+  for(let j=0;j<size;j++)for(let i=0;i<size;i++){
+    const cross=((i>>6)^(j>>6))&1;
+    const thread=cross?j:i;
+    const joint=(i%64===0||j%64===0)?14:0;
+    const value=Math.round(234+cross*6+noise()*20+5*Math.cos(thread*Math.PI/2)-joint);
+    const offset=4*(j*size+i);
+    pixels[offset]=pixels[offset+1]=pixels[offset+2]=value;
+    pixels[offset+3]=255;
+  }
+  const pile=new T.DataTexture(pixels,size,size);
+  pile.wrapS=pile.wrapT=T.RepeatWrapping;
+  pile.generateMipmaps=true;
+  pile.minFilter=T.LinearMipmapLinearFilter;
+  pile.magFilter=T.LinearFilter;
+  pile.anisotropy=4;
+  pile.needsUpdate=true;
   const pos=mesh.geometry.attributes.position,uv=[];
   for(let i=0;i<pos.count;i++)uv.push(pos.getX(i),pos.getZ(i)+pos.getY(i));
   mesh.geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   const grain=new T.DataTexture(new Uint8Array([232,234,236,255,247,248,248,255,245,244,242,255,238,237,237,255]),2,2);
   grain.wrapS=grain.wrapT=T.RepeatWrapping;
+  grain.generateMipmaps=true;grain.minFilter=T.LinearMipmapLinearFilter;
   grain.repeat.set(8,8);grain.magFilter=T.LinearFilter;grain.needsUpdate=true;
   mesh.material.map=grain;
   mesh.userData.glazing={id:building+'/1/lining',revision,glass:false,lightSource:false};
@@ -158,6 +184,7 @@ export function leaveyRooms(origin,floor,site,yaw,core=false,landing=false,groun
   mesh.material.onBeforeCompile=shader=>{
     shader.uniforms.leaveyPanels={value:panelPositions};
     shader.uniforms.leaveyPower=power;
+    shader.uniforms.leaveyPile={value:pile};
     const attrs='varying vec3 leaveyPoint,leaveyNormal;\n';
     shader.vertexShader=attrs+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
@@ -165,6 +192,7 @@ export function leaveyRooms(origin,floor,site,yaw,core=false,landing=false,groun
       leaveyNormal=normal;
     `);
     shader.fragmentShader=attrs+`
+      uniform sampler2D leaveyPile;
       uniform float leaveyPower;
       uniform vec3 leaveyPanels[${panelPositions.length}];
       // The cross hall opens at both ends. A ray crossing either partition
@@ -175,7 +203,20 @@ export function leaveyRooms(origin,floor,site,yaw,core=false,landing=false,groun
         float depth=-(leaveyPoint.x+along*ray.x);
         return along>0. && along<1. && (depth<4.16 || depth>8.84);
       }
-    `+shader.fragmentShader.replace('#include <opaque_fragment>',`
+    `+shader.fragmentShader.replace('#include <map_fragment>',`
+      // Local metres, continuous across the open turn. Fade modest wear
+      // inside the clear door width without adding strips or collision.
+      vec2 hall=vec2(-leaveyPoint.x,leaveyPoint.z);
+      vec3 carpetSample=texture2D(leaveyPile,hall*.5).rgb;
+      vec3 baseColor=diffuseColor.rgb;
+      #include <map_fragment>
+      if(abs(leaveyPoint.y)<.0001 && leaveyNormal.y>.9 && leaveyPoint.x<=0. && leaveyPoint.x>-22.4){
+        float entry=length(hall-vec2(clamp(hall.x,0.,6.5),0.));
+        float turn=length(hall-vec2(6.5,clamp(hall.y,0.,10.)));
+        float wear=1.-smoothstep(.35,1.2,min(entry,turn));
+        diffuseColor.rgb=baseColor*carpetSample*(1.+.055*wear);
+      }
+    `).replace('#include <opaque_fragment>',`
       float received=0.;
       for(int i=0;i<${panelPositions.length};i++){
         vec3 ray=leaveyPanels[i]-leaveyPoint;
@@ -217,6 +258,6 @@ export function leaveyRooms(origin,floor,site,yaw,core=false,landing=false,groun
     },
     dispose(){
       for(const ob of [mesh,emit]){ob.geometry.dispose();ob.material.dispose()}
-      grain.dispose();group.removeFromParent();
+      pile.dispose();grain.dispose();group.removeFromParent();
     }};
 }

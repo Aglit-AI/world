@@ -20,7 +20,7 @@ export function doeReadingRoom(...args){
  return part.value
 }
 function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStore,createSolids}){
- const root=new T.Group(),rev='doe-north-dev-23',blocks=[],batches=new Map()
+ const root=new T.Group(),rev='doe-north-dev-25',blocks=[],batches=new Map()
  const [X,Z]=site(0),base=origin.y+floor, inset=1.22, width=doeScale
  root.position.set(origin.x+X,base,origin.z+Z)
  root.rotation.y=yaw-Math.PI/2
@@ -94,15 +94,30 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
   }
   return mat
  }
- const buried=[],below=()=>section.startsWith('Main Stacks ')||section==='Gardner stair'
- let section='north stairs',part=0
- function zone(name){section=name;part=0}
+ // Level A overlaps the outdoor switchback in plan. Keep the entire
+ // connector (including its signs and ceiling) on the stacks side of track().
+ const entranceZone='Circulation and Gardner entrance'
+ const buried=[],below=()=>section===entranceZone||section.startsWith('Main Stacks ')||section==='Gardner stair'
+ let section='north stairs',part=0,entranceStart=-1,entranceEnd=-1
+ function zone(name){
+  if(section===entranceZone)entranceEnd=blocks.length
+  if(name===entranceZone)entranceStart=blocks.length
+  section=name;part=0
+ }
  const pose=new T.Object3D()
- function box(x,y,z,w,h,d,color,g=cube,rx=0,rz=0,ry=0){
+ function spine(x,y,z,w,h,d,color){
+  box(x,y,z,w,h,d,color,cube,0,0,0,true)
+ }
+ function box(x,y,z,w,h,d,color,g=cube,rx=0,rz=0,ry=0,book=false){
   const pane=color.glass===true, glow=color.emitter===true
   const index=part++,id=color.componentId??(rev+'/'+section+'/'+index)
   const strip=color.strip===true,readingLamp=glow&&!!color.componentId&&!strip
   color=color.tint??color
+  // The static infill above each lift stops just inside the next
+  // slab. Leave the moving cabin, landing and door gates untouched.
+  if(w===1.56&&d===.15&&h>2&&plans.some(p=>Math.abs(p.y-y-h/2)<.0001)){
+   y-=.06;h-=.12
+  }
   const m=pose
   m.position.set(x,y,z+inset);m.rotation.set(rx,ry,rz,"YXZ");m.scale.set(w,h,d);m.updateMatrix()
   const kind=g!==cube||pane||glow?'':color===0xb99571?'boards':
@@ -122,16 +137,29 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
    for(const i of [1,5,9])e[i]*=scale
   }
   const key=(below()?'below/':'')+g.uuid+':'+(strip?'stack-strip':readingLamp?'reading-lamp':pane?'glass':glow?'lit':kind||'solid')
-  if(!batches.has(key))batches.set(key,{g,mat:material(kind,pane,glow),items:[],buriedBatch:below(),strip,readingLamp,glow,pane})
+  if(!batches.has(key))batches.set(key,{g,mat:material(kind,pane,glow),items:[],books:[],buriedBatch:below(),strip,readingLamp,glow,pane})
   const b=batches.get(key)
-  b.items.push([m.matrix.clone(),color,id])
+  // Keep shelf solids in the base draw. Individual bindings occupy a
+  // suffix of the same instance buffer, with their picking IDs alongside.
+  const list=book?b.books:b.items
+  list.push([m.matrix.clone(),color,id])
  }
- function wall(x,y,z,w,h,d,c=cream){box(x,y+h/2,z,w,h,d,c);blocks.push([x,y,z,w,h,d])}
+ function wall(x,y,z,w,h,d,c=cream){
+  // The top of the Morrison walnut wall used to share the Reference
+  // Hall tile plane. End the visible wall inside the slab, retaining
+  // the original collision and floor support through the entire joint.
+  const visible=h>.2&&plans.some(p=>Math.abs(p.y-y-h)<.0001)?h-.12:h
+  box(x,y+visible/2,z,w,visible,d,c)
+  blocks.push([x,y,z,w,h,d])
+ }
  // Record level slabs as they are built. A room outline may span a stair void.
  const readerDecks=[],cameraDecks=[]
  function slab(x,y,z,w,d,c=stone){
-  box(x,y-.1,z,w,.2,d,c)
-  cameraDecks.push({x,y:y-.2,z,w:w/2+.18/width,d:d/2+.18})
+  // The split stair has 5 mm of overlap between successive risers.
+  // Its last tread instead abuts the landing at exactly x = ±10.
+  const tread=y===6&&z===30&&w<1&&d===3.98
+  box(x,y-.1,z,tread?w-.005:w,.2,d,c)
+  cameraDecks.push({buried:below(),x,y:y-.2,z,w:w/2+.18/width,d:d/2+.18})
   if(plans.some(p=>p.y===y)&&w>1&&d>1)readerDecks.push([x,y,z,w,d])
  }
  const both=[-1,1],seats=[]
@@ -202,7 +230,11 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
  windows.frame.box('#78502f',0,2.91,innerZ+inset,span+.06,.09,.15)
  yield;
  zone('Glade vestibule')
- slab(0,0,-inset/2,8,inset)
+ // The permanent exterior carries the centre strip to this exact seam.
+ const jamb=1.2/width
+ for(const side of both)slab(side*(4+jamb)/2,0,-inset/2,4-jamb,inset)
+ readerDecks.push([0,0,-inset/2,jamb*2,inset])
+ cameraDecks.push({buried:false,x:0,y:-.2,z:-inset/2,w:jamb+.18/width,d:inset/2+.18})
  for(const s of both){
   wall(s*4,0,-inset/2,.35,6,inset)
   wall(s*2.625,0,-.55,2.75,6,.32)
@@ -355,10 +387,8 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
   if(x)plaque('REFERENCE HALL',x,10.89,z-.238,Math.PI,2.5)
  }
  plaque('HEYNS   •   MONMOUTH  →',20.79,8.29,22,-Math.PI/2,4.6)
- for(const s of both){
-  plaque('REFERENCE HALL',s*12,9.16,18.238,0,3.65)
-  plaque('↓   BROWN GALLERY   •   EXIT',s*12,11.15,25.83,Math.PI,3.62)
- }
+ // The opposite stair returns have no header to carry signs.
+ for(const s of both)plaque('REFERENCE HALL',s*12,9.16,18.238,0,3.65)
  yield;
  zone('Morrison lounge')
  slab(-17,0,10,26,19,0xb99571)
@@ -383,7 +413,7 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
     for(let k=0;k<17;k++){
      const h=.27+((j*7+k*3+i)%5)*.03
      const u=x-1.4+k*.175
-     box(u,.49+j*.46+h/2,z-side*.39,.157,h,.21,bindings[(i+j*3+k*5)%6])
+     spine(u,.49+j*.46+h/2,z-side*.39,.157,h,.21,bindings[(i+j*3+k*5)%6])
      if(k%3===0)box(u,.59+j*.46,z-side*.507,.15,.022,.02,linen)
     }
    }
@@ -503,8 +533,12 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
  for(const s of both){
   // Side bays step back into the exhibit wall, leaving a continuous aisle.
   slab(s*22,0,25.25,14,2.5)
-  if(s>0)slab(s*25,6,23.25,8,6.5,cream)
-  slab(s*18,6,26.25,6,.5,cream)
+  // The Heyns boards begin at x=17.7, z=26. Terminate both
+  // east tile returns at that seam instead of painting over the wood.
+  if(s>0){
+   slab(25,6,23,8,6,cream)
+   slab(16.35,6,26.25,2.7,.5,cream)
+  }else slab(-18,6,26.25,6,.5,cream)
   wall(s*15,0,25.25,.24,5.8,2.5)
   if(s>0)wall(22,0,26.5,14,5.8,.28)
   else {
@@ -558,7 +592,9 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
    box(x,4.66,rear-.31,3.45,.085,.31,light)
    study(s*(k*4.7+6.9),2.78,20.16,0,k+(s>0?1:0))
   }
-  plaque('THE ETRUSCANS UNCOVERED',s*22,5.14,26.26,Math.PI,5.6)
+  // Only the east bay has a continuous wall. Fit between the case
+  // top (4.875) and wall head (5.8), 1 cm in front of the plaster.
+  if(s>0)plaque('THE ETRUSCANS UNCOVERED',22,5.33,26.35,Math.PI,5.6)
   for(const d of [18.3,25.7]){
    seat(s*d,0,20.83,0,2.7,.56)
    wall(s*d,0,20.83,2.7,.44,.68,walnut)
@@ -675,7 +711,7 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
     box(x,6.18+.48*j,z,.83,.06,2.9,oak)
     for(let k=0;k<14;k++){
      const h=.28+.032*((i*7+j+k)%5)
-     box(x-side*.39,6.21+.48*j+h/2,z-1.29+.198*k,.16,h,.17,bindings[(i+2*j+k)%6])
+     spine(x-side*.39,6.21+.48*j+h/2,z-1.29+.198*k,.16,h,.17,bindings[(i+2*j+k)%6])
     }
    }
    if(side>0){
@@ -835,7 +871,7 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
   for(let j=0;j<6;j++){
    yield;
    box(s*33.45,6.1+j*.43,9,.74,.052,17.6,oak)
-   for(let n=0;n<102;n++)box(s*33.18,6.3+j*.43,.41+n*.17,.15,.32,.153,spines[(n*7+j*j)%6])
+   for(let n=0;n<102;n++)spine(s*33.18,6.3+j*.43,.41+n*.17,.15,.32,.153,spines[(n*7+j*j)%6])
   }
  }
  for(const z of [.57,17.45])for(let i=-16;i<=16;i++){
@@ -848,7 +884,7 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
    box(x,6.09+j*.416,z,2,.056,.72,oak)
    for(let b=0;b<12;b++){
     const h=.28+.035*((j+b)%3)
-    box(x-.866+b*.157,6.12+j*.416+h/2,z+dir*.31,.14,h,.094,spines[Math.abs(i*7+b*5+j*j)%6])
+    spine(x-.866+b*.157,6.12+j*.416+h/2,z+dir*.31,.14,h,.094,spines[Math.abs(i*7+b*5+j*j)%6])
    }
   }
  }
@@ -895,21 +931,33 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
  yield;
  const annex=gardner({box,wall,slab,shelf,seat,plaque,zone,blocks,round,cube,ball,bindings,light,oak,cream,iron,stone,brass,dark,windows,inset})
  const lifts=installLifts({G,plans,liftBanks:physicalLiftBanks(),T,root,wall,box,zone,plaque,inset,brass,iron,oak,stone,base})
- for(const {g,mat,items,buriedBatch,strip,readingLamp,glow,pane} of batches.values()){
+ const detail=[]
+ let detailed=true
+ function streetDetail(u,v){
+  // Measure from the wing, so the end windows retain detail too.
+  const d2=Math.max(0,u,-66-u)**2+Math.max(0,Math.abs(v)-33)**2
+  const near=d2<(detailed?34:26)**2
+  if(near===detailed)return
+  detailed=near
+  for(const {mesh,baseCount,total} of detail)mesh.count=near?total:baseCount
+ }
+ for(const {g,mat,items,books,buriedBatch,strip,readingLamp,glow,pane} of batches.values()){
   yield;
-  const mesh=new T.InstancedMesh(g,mat,items.length)
+  const baseCount=items.length,total=baseCount+books.length
+  const mesh=new T.InstancedMesh(g,mat,total)
+  if(books.length)detail.push({mesh,baseCount,total})
   // Spread first-render instance bounds and color uploads across the same work slices.
   const tint=new T.Color(),sphere=new T.Sphere(),ids=[]
   if(!g.boundingSphere)g.computeBoundingSphere()
   mesh.boundingSphere=new T.Sphere()
-  for(let i=0;i<items.length;i++){
+  for(let i=0;i<total;i++){
    if(i&&i%256===0)yield;
-   const [m,c,id]=items[i]
+   const [m,c,id]=i<baseCount?items[i]:books[i-baseCount]
    mesh.setMatrixAt(i,m);mesh.setColorAt(i,tint.set(c));ids.push(id)
    mesh.getMatrixAt(i,pose.matrix)
    mesh.boundingSphere.union(sphere.copy(g.boundingSphere).applyMatrix4(pose.matrix))
   }
-  items.length=0
+  items.length=books.length=0
   mesh.userData.ids=ids;mesh.userData.detailTier=1;mesh.receiveShadow=true;root.add(mesh)
   mesh.userData.glass=pane
   mesh.userData.lightSource=strip||readingLamp?true:glow?null:false
@@ -936,16 +984,26 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
   child.userData.lightSource=false
   for(const item of glazing.components||[])item.lightSource=false
  }
- const store=createStore()
+ const store=createStore(),entranceStore=createStore()
+ // Keep the static inventory for floor maps. Only query the connector's
+ // contacts while the same indoor route is visible, including swept moves.
+ let inStacks=false
+ const near=store.near
+ store.near=(x,z,r,visit)=>{
+  near(x,z,r,visit)
+  if(inStacks)entranceStore.near(x,z,r,visit)
+ }
  const obstacles=[]
- function solid(x,y,z,w,h,d,grip=false){
+ function solid(x,y,z,w,h,d,grip=false,target=store){
   obstacles.push([x,y,z,w,h,d])
   const [a,b]=site(-z-inset,x*width)
-  store.add(obstacle(origin.x+a,origin.z+b,d/2,w*width/2,yaw,base+y,base+y+h,grip?'thing':'smooth',{noGrip:!grip}))
+  const q=target.add(obstacle(origin.x+a,origin.z+b,d/2,w*width/2,yaw,base+y,base+y+h,grip?'thing':'smooth',{noGrip:!grip}))
+  if(target===entranceStore)store.all.push(q)
  }
  for(let i=0;i<blocks.length;i++){
   if(i%100===0)yield;
-  solid(...blocks[i])
+  const [x,y,z,w,h,d,grip]=blocks[i]
+  solid(x,y,z,w,h,d,grip,i>=entranceStart&&i<entranceEnd?entranceStore:store)
  }
  lifts.bind((x,z)=>{
   const [a,b]=site(-z-inset,x*width)
@@ -959,13 +1017,36 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
   // Keep the side landings separate from the lower flight at the turn.
   solid(s*10,0,27,.18,7.2,2)
  }
+ // The landing owns both leaves. The local collision source indexes the
+ // very same contacts when it takes over from the outdoor district.
+ let pair,localTravel=0,nearDoor=false
+ function setEntranceProgress(t){
+  pair?.move(t)
+ }
+ function park(){
+  nearDoor=false;localTravel=0
+  setEntranceProgress(0)
+ }
+ function approach(u,v,y,inside,travel){
+  if(!inside){localTravel=travel;nearDoor=travel>0;return}
+  const distance=Math.hypot(u+pair.recess,v)
+  nearDoor=Math.abs(y-base)<2.65&&distance<(nearDoor?4.6:3.65)
+  const step=Math.min(.08,G.time.dt||0)/.35
+  localTravel=T.MathUtils.clamp(localTravel+(nearDoor?step:-step),0,1)
+  setEntranceProgress(localTravel*localTravel*(3-2*localTravel))
+ }
  // The first flight rises two metres, then turns either way to the stacks.
  // Resolve the overlapping floors from the player's current height.
  // Keep the underground ceiling out of the Glade. Enter the well
  // through Circulation only, so the same XZ on the lawn stays outdoors.
- let inStacks=false
  const extendsRoom=(u,v)=>inStacks&&annex.extendsRoom(v/width,-u-inset)
  function track(u,v,y,inside){
+  if(!pair&&this.venue?.threshold?.gladePair){
+   pair=this.venue.threshold.gladePair
+   for(const contact of pair.contacts)store.add(contact)
+   if(this.open)pair.move(this.travel*this.travel*(3-2*this.travel))
+  }
+  if(pair&&this.open)approach(u,v,y,inside,this.travel)
   const x=v/width,z=-u-inset
   const next=inside&&(annex.level>0||x>26&&y<base+5&&(inStacks||z>0&&z<14))
   if(next!==inStacks){
@@ -1038,6 +1119,7 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
   if(car!=null&&Math.abs(y-base-car)<2.6)dist=Math.min(dist,.72)
   if(dy<=0)return dist
   for(const q of cameraDecks){
+   if(q.buried&&!inStacks)continue
    const gap=base+q.y-y
    if(gap<=0||gap>dy*dist+.18)continue
    const t=gap/dy
@@ -1046,10 +1128,11 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
   }
   return dist
  }
- return {group:root,floor,seats,windows,track,cameraLimit,extendsRoom,mapAt,drop:rise*3,showWindows(visible){dims.w=visible?1:0},update(inside){dims.y=dims.w=inside?1:0},store,solids:createSolids([store]),floorAt,contains,roomName,
+ return {group:root,floor,seats,windows,streetDetail,track,setEntranceProgress,park,cameraLimit,extendsRoom,mapAt,drop:rise*3,showWindows(visible){dims.w=visible?1:0},update(inside){dims.y=dims.w=inside?1:0},store,solids:createSolids([store]),floorAt,contains,roomName,
   dimensions:{depth:66.1},indoorArt:'berkeley-monmouth',
   dispose(){
    lifts.dispose()
+   park()
    root.removeFromParent()
    const textures=new Set()
    for(const sign of signs){sign.removeFromParent();sign.geometry.dispose();textures.add(sign.material.map);sign.material.dispose()}
@@ -1057,6 +1140,7 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
    for(const child of root.children){child.dispose?.();if(!child.isInstancedMesh)child.geometry.dispose();child.material.dispose()}
    for(const geo of [cube,round,bell,ball])geo.dispose()
    for(const map of maps.values())map.dispose()
+   entranceStore.clear()
    store.clear()
   }}
 }

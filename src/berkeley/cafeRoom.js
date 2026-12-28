@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {roomFinish} from './roomFinish.js';
 import {box,createStore,createSolids} from '../climb/solids.js';
 import {miniature} from './miniatures.js';
 
@@ -23,7 +24,6 @@ export function cafeRoom(origin,floor,site,yaw,name='Qualcomm Café',walkThrough
     for(let i=0;i<18;i++)slab(i%2?'#ddbb93':'#d5b18a',-5,-.1,-4.25+i*.5,10,.2,.5);
   }else{
     slab('#ddbb93',-5,-.1,0,10,.2,9);
-    for(let i=-8;i<=8;i++)slab('#b58862',-5,.001,i*.5,10,.002,.012);
   }
   slab(cream,-5,4.7-lining,0,10,.2,9);
   solid(-5,0,10,9,4.8,4.6);
@@ -33,11 +33,11 @@ export function cafeRoom(origin,floor,site,yaw,name='Qualcomm Café',walkThrough
     const opening=2.4,head=2.76,wing=(9-opening)/2;
     for(const side of [-1,1]){
       const v=side*(opening+wing)/2;
-      slab(cream,.1,2.3,v,.2,4.6,wing);
+      // The permanent storefront owns the glazing and its frame.
       solid(.1,v,.2,wing,4.6,0);
       slab(walnut,-.06,head/2,side*(opening/2+.05),.12,head,.1);
     }
-    slab(cream,.1,(head+4.6)/2,0,.2,4.6-head,opening);
+    // Preserve the lintel contact without a second wall over the transom.
     solid(.1,0,.2,opening,4.6,head);
   }
   for(const s of [-1,1]){
@@ -146,7 +146,9 @@ export function cafeRoom(origin,floor,site,yaw,name='Qualcomm Café',walkThrough
   g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
   g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   g.setIndex(indices);g.deleteAttribute('normal');g.computeVertexNormals();
-  mesh.material.map=map;
+  // Preserve the lettering UVs on the emissive map. The shared floor
+  // finish provides the board joints without a second coplanar layer.
+  roomFinish(mesh.material,'lettering');
   mesh.material.emissive.setHex(0xffffff);
   mesh.material.emissiveMap=map;
   mesh.material.emissiveIntensity=.055;

@@ -38,7 +38,7 @@ export function windowRows(rise,floors){
   return Math.max(1,Math.min(Math.round(floors),Math.floor(rise/2.4)));
 }
 
-export function facade(style,{at,pane,l,wall,wallTop,base,door,primary,shops,groundAt,plate,arch}){
+export function facade(style,{at,pane,glaze,l,wall,wallTop,base,door,primary,shops,groundAt,plate,arch}){
   const {type,coat,frame,library}=style;
   const classic=type==='classical',brick=type==='victorian',ribbon=['concrete','modern','terrace','drum'].includes(type);
   const stone=type==='arcade'?'#ffe3b5':brick?'#f3cf9f':classic?'#f6ead4':type==='terrace'?'#8bb4a4':'#d3c6b0';
@@ -75,8 +75,14 @@ export function facade(style,{at,pane,l,wall,wallTop,base,door,primary,shops,gro
       const w=bay*(balcony?.79:ribbon?.88:classic?.57:.49),wh=Math.min(h*.63,wall-y-h*.22-.84);
       if(wh<.48||y+h*.2+wh<grade[k]+.3)continue;
       const cy=y+h*.2+wh/2;
-      at(d,cy,w+.18,wh+.22,dark,.24);
-      at(d,cy,w,wh,glass,.34);
+      if(glaze){
+        glaze(d,cy,w,wh,false);
+        for(const s of [-1,1]){
+          at(d+s*(w+.09)/2,cy,.09,wh,dark,.24);
+          at(d,cy+s*(wh+.11)/2,w+.18,.11,dark,.24);
+        }
+      }
+      else at(d,cy,w,wh,glass,.34);
       if(!j)pane?.(d,cy,w,wh,true,!ribbon||type==='terrace'?cy+wh*.21:null);
       at(d,cy,.085,wh,frame,.44);
       if(!ribbon||type==='terrace'){
@@ -123,10 +129,18 @@ export function facade(style,{at,pane,l,wall,wallTop,base,door,primary,shops,gro
   }
   if(!entry)return;
   const width=Math.min(5.6,l-.5);
-  at(l/2,doorY+1.62,width,3.25,frame,.95);
-  at(l/2,doorY+1.45,Math.min(3.15,width-.32),2.93,dark,1.1);
+  if(glaze){
+    for(const s of [-1,1])at(l/2+s*(width/2+1.19)/2,doorY+1.62,width/2-1.19,3.25,frame,.95);
+    at(l/2,doorY+.46,2.38,.93,dark,1.1);
+    at(l/2,doorY+2.93,2.38,.63,dark,1.1);
+    at(l/2,doorY+1.77,.18,1.69,dark,1.1);
+  }else{
+    at(l/2,doorY+1.62,width,3.25,frame,.95);
+    at(l/2,doorY+1.45,Math.min(3.15,width-.32),2.93,dark,1.1);
+  }
   for(const s of [-1,1]){
-    at(l/2+s*.66,doorY+1.77,1.16,1.69,glass,1.21);
+    if(glaze)glaze(l/2+s*.64,doorY+1.77,1.10,1.69,true);
+    else at(l/2+s*.66,doorY+1.77,1.16,1.69,glass,1.21);
     at(l/2+s*.12,doorY+1.2,.055,.5,'#d8a055',1.39);
     at(l/2+s*(width/2-.16),doorY+1.56,.34,3.15,stone,1.42);
   }

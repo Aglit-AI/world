@@ -1,3 +1,4 @@
+import {sodaRooms} from './sodaArrival.js';
 import {preserved} from '../handmade.js';
 // Each reviewed location is a small on-demand module. The main bundle
 // contains only the catchment, viewpoint and load function for each one.
@@ -50,10 +51,16 @@ function inside(x,z,ring){
 }
 export function reviewedSites(G,root,origin,district){
   const {frame}=district,solids=createStore();
+  const sodaHost=district.list.find(b=>b.name==='Soda Hall');
+  const soda=()=>frame.home?sodaRooms.get(sodaHost):null;
   let site,node,plan,renderer,epoch=0,rev=-1,cx,cz,dx,dz,basis,next=0;
   // Keep retry delays local to the failed landmark.
   const retryAfter=new Map();
+  // Only trace explicit building polygons, never collision bounds or
+  // landmark catchment radii. Reproject once when the local frame moves.
+  let mapFootprints=[];
   function clear(){
+    mapFootprints=[];
     epoch++;
     if(node){retire(node);frame.reviewRevision=(frame.reviewRevision||0)+1}
     site=node=plan=renderer=null;
@@ -61,6 +68,12 @@ export function reviewedSites(G,root,origin,district){
   }
   function locate(){
     [cx,cz]=frame.position(site[1],site[2]);
+    if(plan){
+      const newman=site[0]==='newman';
+      const rings=newman?[plan.ring]:plan.models?.map(m=>m.poly)??(plan.footprint?[plan.footprint]:[]);
+      const x=cx-(newman?356.99:0),z=cz-(newman?723.39:0);
+      mapFootprints=rings.map(r=>({rim:[r.map(([u,v])=>[x+u,z+v])]}));
+    }
     if(site[0]==='bridge'){
       const [u,v]=frame.position(37.825498105,-122.4792127566);
       const length=Math.hypot(u-cx,v-cz);
@@ -168,6 +181,7 @@ export function reviewedSites(G,root,origin,district){
   }
   function follow(x,z,immediate=false){
     const now=performance.now();
+    soda()?.tick(x,z,origin,now,G.player.pos.y-origin.y);
     node?.userData.animateHall?.(x,z,G.env?.night);
     if(!immediate&&now<next)return;
     next=now+470;
@@ -193,6 +207,8 @@ export function reviewedSites(G,root,origin,district){
     if(node&&rev!==district.outer.revision)place();
   }
   function surface(x,z){
+    const entry=soda()?.surface(x,z);
+    if(entry!=null)return entry;
     if(node&&site[0]==='davisShields')return renderer.surface(x-cx,z-cz,node.position.y);
     if(!node||site[0]!=='bridge')return;
     const s=(x-cx)*dx+(z-cz)*dz,u=(z-cz)*dx-(x-cx)*dz;
@@ -211,9 +227,12 @@ export function reviewedSites(G,root,origin,district){
     return site[7];
   }
   function indoorMap(){
+    const player=G.player.pos;
+    const landing=soda()?.mapAt(player.x-origin.x,player.z-origin.z,player.y-origin.y);
+    if(landing)return landing;
     if(!node||site[0]!=='davisShields')return;
     const p=G.player.pos;
     return node.userData.mapAt(p.x-origin.x-cx,p.z-origin.z-cz,p.y-origin.y-node.position.y);
   }
-  return {surface,follow,arrive,clear,solids,indoorMap};
+  return {surface,follow,arrive,clear,solids,indoorMap,get mapFootprints(){return mapFootprints}};
 }

@@ -38,7 +38,7 @@ export function westCampus(b,{i,ring,sign,ground,box,tri,quad,signs,store,offset
   const grade=(a,d=0)=>ground(mx+a*nz+d*nx,mz-a*nx+d*nz);
   const top=surveyRoof(b).edge(0,i);
   const block=(a,y,d,w,h,t,col)=>{
-    if(w>.005&&h>.005)box(...point(a,y,d),w,h,t,angle,col);
+    if(w>.005&&h>.005)box(...point(a,y,d),w,h,t,angle,col,col===glass?'pane':undefined);
   };
   function contact(a,d,w,t,lo,hi){
     if(!store)return;
@@ -50,7 +50,7 @@ export function westCampus(b,{i,ring,sign,ground,box,tri,quad,signs,store,offset
       plaque:y,letterHeight:Math.min(1.3,width*.105),projection:d});
   }
   function entry(length,primary,side,approach){
-    const door={x:mx,z:mz,normal:angle,length,primary};
+    const door={x:mx,z:mz,normal:angle,length,primary,glazedEntry:!valley};
     if(valley)door.y=lower;
     if(valley&&primary)Object.assign(door,{id:'cal-vlsb-north',gallery:'wallace-atrium',doorType:'unknown'});
     b.doors.push(door);
@@ -59,11 +59,8 @@ export function westCampus(b,{i,ring,sign,ground,box,tri,quad,signs,store,offset
   function panes(a,lo,hi,width,cols,rows,d=.36){
     if(hi-lo<.6)return;
     const mid=(lo+hi)/2;
-    // The long fluted piers stand proud of the dark sash. Keep the
-    // distant shell behind the recess until a fitted room supplies glass.
-    // ODAC California-side photograph: recessed three-light steel
-    // sashes on the angled returns. Subdivisions estimated from the
-    // photo. Keep the distant backing where no room exists behind it.
+    // ODAC California-side photograph shows recessed three-light
+    // steel sashes. The subdivisions on the angled returns are estimated.
     const auditoriumReturn=valley&&((i>=8&&i<=10)||(i>=15&&i<=17))&&width>1.45;
     if(auditoriumReturn){
       rows=Math.max(3,Math.min(10,Math.round((hi-lo)/1.32)));

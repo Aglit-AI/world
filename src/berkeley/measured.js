@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {wallDetail} from './wallDetail.js';
 import {windowRows} from './facades.js';
+import {strips} from './glassOpenings.js';
 // One texture per tile, shared across block meshes. Let the surveyed wall
 // imagery drive the glazing pattern, with a small palette of lit/shaded tones.
 const sheets=new WeakMap();
@@ -46,9 +47,35 @@ export function paintWalls(parent,batches){
 }
 // Repaint measured surfaces with the district palette. Use the upper envelope
 // of the actual triangles for landings, including lower wings and terraces.
-export function measuredShell(b,{coat,tile,frame,tri,box,quad,batches}){
+export function measuredShell(b,{coat,tile,frame,tri,box,quad,glassSheet,batches}){
   const {triangles:t,height,levels}=b.model;
   const base=b.base,roofs=[],edges=new Set();
+  const halves=new Map(),walls=[];
+  // Match the two opposing halves of a vertical rectangle by their
+  // shared diagonal. Keep the original triangles for unmatched faces.
+  function pair(a,c,d){
+    if(!glassSheet||halves.size>=256||walls.length>=64)return false;
+    const [low,mid,high]=[a,c,d].sort((p,q)=>p[1]-q[1]);
+    if(high[1]<base+2.4||low[1]>base+.55)return false;
+    const lower=mid[1]===low[1];
+    if(!lower&&mid[1]!==high[1])return false;
+    const end=lower?high:low;
+    if(mid[0]!==end[0]||mid[2]!==end[2])return false;
+    const left=lower?low:mid,right=lower?mid:high;
+    if(Math.hypot(left[0]-right[0],left[2]-right[2])<2.4)return false;
+    const key=[left[0],left[2],right[0],right[2],low[1],high[1]].join(',');
+    const other=halves.get(key);
+    if(other){
+      if(other.lower===lower)return false;
+      halves.delete(key);
+      // Preserve the lower triangle's winding, including when the
+      // diagonal comes first in the original index order.
+      const bottom=lower?[a,c,d]:other.original;
+      const i=bottom.findIndex(p=>p[1]===high[1]);
+      walls.push([bottom[(i+1)%3],bottom[(i+2)%3],high[1]]);
+    }else halves.set(key,{lower,original:[a,c,d]});
+    return true;
+  }
   const floors=windowRows(height,levels||b.levels||height/3.25);
   function vertex(i){return [t[i],base+t[i+1],t[i+2]]}
   for(let i=0;i<t.length;i+=9){
@@ -71,7 +98,7 @@ export function measuredShell(b,{coat,tile,frame,tri,box,quad,batches}){
       const sheet=batches.get(bitmap);
       sheet.positions.push(...a,...c,...d);sheet.coords.push(...uv.subarray(k,k+6));
       b.model.mapped=true;
-    }else tri(a,c,d,coat);
+    }else if(!pair(a,c,d))tri(a,c,d,coat);
     // Only a wall triangle with a full foundation edge owns a row of bays.
     if(top<base+2.4||edges.size>64)continue;
     const [p,q]=[a,c,d].sort((u,v)=>u[1]-v[1]);
@@ -82,21 +109,27 @@ export function measuredShell(b,{coat,tile,frame,tri,box,quad,batches}){
     if(edges.has(key))continue;
     edges.add(key);
     quad(p,q,[q[0],base-5,q[2]],[p[0],base-5,p[2]],coat);
-    if(mapped||len<2.4)continue;
+  }
+  for(const {original} of halves.values())tri(...original,coat);
+  for(const [p,q,top] of walls){
+    const dx=q[0]-p[0],dz=q[2]-p[2],len=Math.hypot(dx,dz);
     const yaw=-Math.atan2(dz,dx),cols=Math.min(18,Math.max(1,Math.round(len/3)));
-    const step=Math.min(4.1,height/floors);
-    const bay=(u,y,w,h,depth,color)=>box(p[0]+u*dx,y,p[2]+u*dz,w,h,depth,yaw,color);
-    bay(.5,base+.21,len,.42,.24,frame);
+    const step=Math.min(4.1,height/floors),cuts=[];
+    const at=(u,y)=>[p[0]+u*dx/len,y,p[2]+u*dz/len];
+    box(...at(len/2,base+.21),len,.42,.24,yaw,frame);
     for(let row=0;row<Math.min(18,floors);row++){
       const y=base+(row+.54)*step;
       if(y+.94>=top)break;
+      if(!row&&b.outlets?.length||y-.71<p[1])continue;
       for(let j=0;j<cols;j++){
-        const u=(j+.5)/cols,w=Math.min(2.15,len/cols*.59);
-        if(!row&&b.outlets?.length)continue;
-        bay(u,y,w,1.42,.14,'#475f72');
-        bay(u,y-.77,w+.2,.13,.32,frame);
+        const u=(j+.5)*len/cols,w=Math.min(2.15,len/cols*.59);
+        const l=u-w/2,r=u+w/2,lo=y-.71,hi=y+.71;
+        cuts.push({l,r,lo,hi});
+        glassSheet(at(l,lo),at(r,lo),hi-lo);
+        box(...at(u,y-.77),w+.2,.13,.32,yaw,frame);
       }
     }
+    strips(0,len,p[1],top,cuts,(l,r,lo,hi)=>quad(at(l,lo),at(r,lo),at(r,hi),at(l,hi),coat));
   }
   return projectedRoof(roofs,base+height,b.model.originalShape ? 1e-11 : 1e-7);
 }

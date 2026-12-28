@@ -8,10 +8,21 @@ const rounded=new T.IcosahedronGeometry(1,1);
 const trunk=new T.CylinderGeometry(.65,1,1,18);
 const ring=new T.TorusGeometry(1,.15,6,20);
 const up=new T.Vector3(0,1,0);
+// Local props and building parts only. A packed RGB value passed as a
+// dimension can otherwise stretch a single face across the whole map.
+const maxPartSpan=10000;
+let warnedPart=false;
 export function miniature(detailed=false){
   const vertices=[],colors=[],indices=[],tint=new T.Color(),p=new T.Vector3(),q=new T.Quaternion();
   const axis=new T.Vector3(),rotation=new T.Euler();
   function add(g,color,x,y,z,w,h,d){
+    if(!Number.isFinite(x+y+z+w+h+d+q.w)||Math.max(Math.abs(w),Math.abs(h),Math.abs(d))>maxPartSpan){
+      if(!warnedPart){
+        warnedPart=true;
+        console.warn('Skipped invalid miniature part. Check dimensions and color order.',{x,y,z,w,h,d},new Error());
+      }
+      return;
+    }
     tint.set(color);
     const start=vertices.length/3,pos=g.attributes.position;
     for(let i=0;i<pos.count;i++){
@@ -24,6 +35,10 @@ export function miniature(detailed=false){
   }
   function box(color,x,y,z,w,h,d,rx=0,ry=0,rz=0){
     q.setFromEuler(rotation.set(rx,ry,rz));add(cube,color,x,y,z,w,h,d);
+  }
+  // Position-first callback for installLifts. Keep box itself color-first.
+  function boxAt(x,y,z,w,h,d,color){
+    box(color,x,y,z,w,h,d);
   }
   function bead(color,x,y,z,w,h=w,d=w,angle=0){
     q.setFromEuler(rotation.set(0,angle,0));add(detailed&&w>.18?rounded:bud,color,x,y,z,w,h,d);
@@ -61,5 +76,5 @@ export function miniature(detailed=false){
     parent.add(ob);
     return ob;
   }
-  return {box,bead,rod,hoop,surface,mesh};
+  return {box,boxAt,bead,rod,hoop,surface,mesh};
 }

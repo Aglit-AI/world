@@ -99,7 +99,7 @@ export function stanford(data,frame){
   const main=shells.find(h=>h.size>20000&&h.rim.some(courtyard));
   const common={colour:stone,tile:clay,shape:'flat',unknown:false,anchor:{x:door.x,z:door.z},
     pitched:false,tiered:true,metadata:{'building:material':'sandstone'}};
-  let mapAt;
+  let mapAt,entry;
   if(main){
     Object.assign(main,common,{name:'Main Quad',height:walkHeight,levels:1,
       campusArt:{door,wall:quadWall}});
@@ -112,7 +112,8 @@ export function stanford(data,frame){
     if(from!==to){from.splice(from.indexOf(church),1);to.push(church)}
     const court=main.rim.find(courtyard);
     gallery(to,court,common,door);
-    mapAt=sanctuary(court,to,common,door);
+    entry=northDoors(door);
+    mapAt=sanctuary(court,to,common,door,entry);
     if(mapAt){
       northPassage(data,main,court,to,common,door);
       // 01-500 sheet (2007) + ORSL ground diagram. Short branches
@@ -129,7 +130,7 @@ export function stanford(data,frame){
     gardens(data.cells,qx,qz);
   }
   Object.assign(church,common,{name:'Memorial Church',height:16.6,lift:main?walkHeight:0,
-    levels:2,campusArt:{door,edge,mapAt,fixtures:true,drawElevation:churchElevation,art:{id:'stanford-memorial-mosaic',x:door.x+door.dz*6,z:door.z-door.dx*6,radius:2.4},entryId:"stanford-memorial-north",approach:36,pitch:-.23,roof:nave,skyline:naveSky,wall:churchWall}});
+    levels:2,campusArt:{door,edge,mapAt,tickEntry:mapAt?entry.tickEntry:null,fixtures:true,drawElevation:churchElevation,art:{id:'stanford-memorial-mosaic',x:door.x+door.dz*6,z:door.z-door.dx*6,radius:2.4},entryId:"stanford-memorial-north",approach:36,pitch:-.23,roof:nave,skyline:naveSky,wall:churchWall}});
 }
 
 // OpenFreeMap z14/2631/6352 island centres. Campus-relative planting
@@ -286,7 +287,10 @@ function gallery(houses,court,common,door){
         const m=start+j*step;
         piece(m-.39,m+.39,run-.39,run+.39,3.18,{part:'post',campusArt:{wall(){}}});
       }
-      piece(start,end,0,run+.42,6.39,{part:'band',lift:5.93,campusArt:{wall:archway,roof:tileWalk,n}});
+      // Same inner edge as northPassage. No fixtures on the church runs.
+      const north=Math.abs(Math.abs(dist)-73.7)<2&&a>start&&a<end;
+      piece(start,end,0,run+.42,6.39,{part:'band',lift:5.93,
+        campusArt:{wall:archway,roof:tileWalk,n,fixtures:north}});
     }
   }
 }
@@ -328,11 +332,50 @@ const archCurve=Array.from({length:8},(_,i)=>{
   return [Math.cos(angle),.8*Math.sin(angle)];
 });
 
+// Stanford Inner Quad covered walk. ICO stanford-arches_0_0 and
+// Stanford Impact arches symmetry show pointed opal pendants hung from
+// timber beams. Alternate-beam spacing, drop and night output estimated.
+function northArcadeLights({T,parent,night},p,base,n,step){
+  // One lathed profile from the tip to the ceiling rose. Duplicate the
+  // neck ring so the dark metal never inherits the glass emission.
+  const profile=[
+    [0,-1.60],[.058,-1.54],[.14,-1.41],[.188,-1.30],[.19,-1.23],
+    [.163,-1.16],[.108,-1.11],[.072,-1.10],
+    [.072,-1.10],[.112,-1.085],[.112,-1.05],[.054,-1.01],
+    [.038,-.96],[.015,-.96],[.015,-.37],[.092,-.35],[.092,-.29],[0,-.29]
+  ];
+  const geometry=new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),16);
+  const count=geometry.attributes.position.count,colors=new Float32Array(3*count);
+  const opal=new T.Color('#f4ebd7'),bronze=new T.Color('#503e31');
+  for(let i=0;i<count;i++)(i%profile.length<8?opal:bronze).toArray(colors,3*i);
+  geometry.setAttribute('color',new T.BufferAttribute(colors,3));
+  const material=new T.MeshLambertMaterial({vertexColors:true});
+  material.customProgramCacheKey=()=>'stanford-north-arcade-opal-1';
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.arcadeNight=night;
+    shader.fragmentShader='uniform float arcadeNight;\n'+shader.fragmentShader.replace(
+      '#include <emissivemap_fragment>',
+      '#include <emissivemap_fragment>\n totalEmissiveRadiance += step(.5,vColor.r)*arcadeNight*vec3(1.24,.94,.56);');
+  };
+  const lamps=new T.InstancedMesh(geometry,material,Math.ceil(n/2)),matrix=new T.Matrix4();
+  lamps.name='Stanford · north arcade pendants';
+  const components=lamps.userData.components=[];
+  for(let j=0;j<n;j+=2){
+    const xyz=p((j+.5)*step,base,-1.81),id='stanford-main-quad/north/pendant-'+j;
+    lamps.setMatrixAt(j/2,matrix.makeTranslation(...xyz));
+    components.push({id:id+'/opal',glass:true,lightSource:true,instance:j/2},
+      {id:id+'/suspension',glass:false,lightSource:false,instance:j/2});
+  }
+  lamps.addEventListener('dispose',()=>{geometry.dispose();material.dispose()});
+  parent.add(lamps);
+}
+
 function archway(b,kit){
   if(kit.i)return;
   const {x,z,u,v,l,base,quad}=kit;
   const {p,band}=surface(x,z,(u-x)/l,(v-z)/l,kit);
   const n=b.campusArt.n,step=l/n,spring=base-2.82,r=step/2-.4;
+  if(kit.fixtureKit)northArcadeLights(kit.fixtureKit,p,base,n,step);
   for(let i=0;i<n;i++){
     const mid=(i+.5)*step;
     // A real opening. The intrados joins the shaded rear arch to the
@@ -370,13 +413,98 @@ const leafLength=portalRadius-churchEntry.inset-.01;
 const leafMid=churchEntry.hinge+leafLength/2;
 const pullDepth=churchEntry.hinge+leafLength-.20;
 // Inset from jamb, height, depth into vestibule, box size and finish.
-// Reuse the parked solids for both rendering and collision. A swinging
-// door volume would block the open path between the paired leaves.
+// The panel and pull carry oriented contact boxes. Trim follows their hinge.
 const leafParts=[
   [churchEntry.inset,1.935,leafMid,.1,3.18,leafLength,'#71402a'],
   [.21,churchRise+1.33,pullDepth,.045,.42,.055,gold]
 ];
+const leafAssembly=[...leafParts];
+for(let row=0;row<3;row++){
+  leafAssembly.push([.12,.86+row*1.01,leafMid,.024,.92,1.49,row===1?'#572d21':'#613523'],
+    [.136,.86+row*1.01,leafMid,.014,.76,1.32,'#834b30']);
+}
+for(const y of [1.14+churchRise,1.52+churchRise])leafAssembly.push([.152,y,pullDepth,.105,.052,.08,gold]);
 const clearPortal=2*(portalRadius-Math.max(...leafParts.map(([inset,,,w])=>inset+w/2)));
+// Panel proportions follow the existing Quad study. Swing and timing are
+// inferred from the modeled jambs and the former fully open position.
+function northDoors(door,initial=0){
+  const {x,z,dx,dz,length}=door,{inset,hinge}=churchEntry;
+  const parts=leafAssembly;
+  const footprints=[],bays=portalOffsets(length).map((a,i)=>({
+    a,i,held:false,t:initial,leaves:[-1,1].map(side=>{
+      const map=leafParts.map(()=>[0,0,0,0]);
+      footprints.push(...map);
+      return {side,map,pivot:a+side*(portalRadius-inset)};
+    })
+  }));
+  let draw,last;
+  function mount(base,{fixtureKit,store,offset}){
+    if(!fixtureKit)return;
+    const {T,parent}=fixtureKit;
+    const mesh=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial({roughness:.72}),6*parts.length);
+    mesh.name='stanford-memorial-north/f1/leaves';
+    mesh.castShadow=mesh.receiveShadow=true;
+    mesh.boundingSphere=new T.Sphere(new T.Vector3(x,base+1.94,z),length/2+2);
+    const matrix=new T.Matrix4(),size=new T.Vector3(),color=new T.Color(),contacts=[];
+    for(const {i,leaves} of bays)for(const {side,pivot} of leaves){
+      const start=(2*i+(side>0?1:0))*parts.length;
+      parts.forEach(([,height,,w,h,l,tint],j)=>{
+        mesh.setColorAt(start+j,color.set(tint));
+        if(store&&offset&&j<leafParts.length){
+          const y=offset.y+base+height;
+          contacts[start+j]=store.add(contact(offset.x+x+dx*pivot-dz*hinge,offset.z+z+dz*pivot+dx*hinge,
+            w/2,l/2,0,y-h/2,y+h/2,'smooth',{noGrip:true,sweepRadius:2}));
+        }
+      });
+    }
+    function pose({i,t,leaves}){
+      const angle=(1-t*t*(3-2*t))*Math.PI/2;
+      for(const {side,pivot,map} of leaves){
+        const start=(2*i+(side>0?1:0))*parts.length;
+        const turn=-side*angle,c=Math.cos(turn),s=Math.sin(turn),yaw=turn-Math.atan2(dz,dx);
+        parts.forEach(([recess,y,d,w,h,l],j)=>{
+          const u=side*(inset-recess),v=d-hinge;
+          const a=pivot+c*u+s*v,b=hinge-s*u+c*v;
+          const px=x+dx*a-dz*b,pz=z+dz*a+dx*b;
+          matrix.makeRotationY(yaw).scale(size.set(w,h,l)).setPosition(px,base+y,pz);
+          mesh.setMatrixAt(start+j,matrix);
+          const q=contacts[start+j];
+          if(q){
+            q.x=offset.x+px;q.z=offset.z+pz;q.c=Math.cos(yaw);q.s=Math.sin(yaw);
+          }
+          if(map[j]){
+            const rect=map[j];
+            rect[0]=a;rect[1]=b;rect[2]=w*c+l*Math.abs(s);rect[3]=l*c+w*Math.abs(s);
+          }
+        });
+      }
+      mesh.instanceMatrix.needsUpdate=true;
+    }
+    bays.forEach(pose);
+    parent.add(mesh);
+    draw=pose;
+    function detach(){
+      parent.removeEventListener('removed',detach);
+      if(draw===pose){draw=null;last=undefined}
+    }
+    parent.addEventListener('removed',detach);
+  }
+  function tickEntry(px,pz){
+    if(!draw)return;
+    const now=performance.now(),first=last===undefined,dt=first?0:Math.min(.08,(now-last)/1000);
+    last=now;
+    const a=(px-x)*dx+(pz-z)*dz,d=(pz-z)*dx-(px-x)*dz-hinge;
+    for(const bay of bays){
+      const lateral=Math.abs(a-bay.a),pad=bay.held ? .85 : 0;
+      bay.held=lateral<portalRadius+1.25+pad&&d> -5.2-pad&&d<6.4+pad;
+      // A fresh block can mount around a player already in the sweep.
+      const next=first&&bay.held&&d> -2&&d<3.8?1:
+        bay.held?Math.min(1,bay.t+dt/.62):Math.max(0,bay.t-dt/1.05);
+      if(next!==bay.t){bay.t=next;draw(bay)}
+    }
+  }
+  return {mount,tickEntry,footprints};
+}
 // Limit the crossing to the available width behind each curved return.
 // These intervals also keep the Quad's inner ring inside its outer ring.
 const churchBands=[[2,24,10.8],[24,31.6,8],[31.6,34.7,19],[34.7,41,22],
@@ -392,14 +520,6 @@ export function churchDeck(door,base,kit){
   };
   const {foot,landing,inner}=churchEntry;
   for(const a of portalOffsets(length)){
-    if(kit.store&&kit.offset){
-      const o=kit.offset;
-      for(const side of [-1,1])for(const [inset,y,d,w,h,l] of leafParts){
-        const [u,,v]=p(a+side*(portalRadius-inset),0,-d);
-        kit.store.add(contact(o.x+u,o.z+v,w/2,l/2,yaw,o.y+base+y-h/2,o.y+base+y+h/2,
-          'smooth',{noGrip:true}));
-      }
-    }
     slab(a,foot,landing,2*portalRadius,churchRise/2,'#bca588');
     slab(a,landing,inner,2*portalRadius,churchRise,'#d4c3a7');
     for(const [d,h] of [[-foot-.05,churchRise/2],[-landing-.05,churchRise]])
@@ -418,7 +538,7 @@ export const portalOffsets=length=>[-.286*length,0,.286*length];
 // drives roof triangulation, wall solids, terrain queries and the approach.
 // Registration from OpenFreeMap 14/2631/6352 with the ORSL plan rotated
 // north-up. The gallery stairs and east facilities remain plan-only.
-function sanctuary(court,houses,common,door){
+function sanctuary(court,houses,common,door,entry){
   const {x,z,dx,dz}=door;
   const at=(a,d)=>[x+a*dx-d*dz,z+a*dz+d*dx];
   const local=([u,v])=>[(u-x)*dx+(v-z)*dz,(v-z)*dx-(u-x)*dz];
@@ -442,9 +562,13 @@ function sanctuary(court,houses,common,door){
       rim:[[at(lo,.04),at(hi,.04),at(hi,2),at(lo,2)]],
       // The first pier is on the common Quad datum. Its ordinary wall
       // callback has the same collision store as the outside stairs.
-      campusArt:i===1?{components:['steps','thresholds','deck','joints'].map(part=>({
+      campusArt:i===1?{fixtures:true,components:['steps','thresholds','deck','joints'].map(part=>({
         id:'stanford-memorial-north/f1/'+part,glass:false,lightSource:false
-      })),wall(b,kit){if(kit.i===0)churchDeck(door,kit.base,kit)}}:{wall(){}}});
+      })),wall(b,kit){
+        if(kit.i!==0)return;
+        churchDeck(door,kit.base,kit);
+        entry.mount(kit.base,kit);
+      }}:{wall(){}}});
   }
   // The side portals lead across the open vestibule to the aisles.
   // Keep their map breaks clear of the first pew ends at ±6.8 m.
@@ -460,9 +584,7 @@ function sanctuary(court,houses,common,door){
   })];
   // Use the panel and pull footprints on F1 only. Keep them out of
   // churchFloor.furniture, which also constructs physical pew solids.
-  const parked=offsets.flatMap(q=>[-1,1].flatMap(side=>leafParts.map(
-    ([inset,,d,w,,depth])=>[q+side*(portalRadius-inset),d,w,depth])));
-  const churchPlans=[{...churchFloor,rooms,furniture:[...churchFloor.furniture,...parked],
+  const churchPlans=[{...churchFloor,rooms,furniture:[...churchFloor.furniture,...entry.footprints],
     doors:[...offsets.flatMap(q=>[[q,hinge,clearPortal,0],[q,vestibule,2*portalRadius,0]]),
       ...aisleDoors,...churchFloor.doors],
     features:offsets.map((q,i)=>({id:'quad-'+i,kind:'exit',
@@ -816,6 +938,10 @@ export function churchWall(b,{x,z,u,v,l,i,wall,base,box,tri,quad,fixtureKit,pier
   // central stained glass. The shared edge can differ by a tile pixel.
   const open=!!b.campusArt.mapAt;
   if(open){
+    // The isolated plan preview has no streamed pier. Mount the same
+    // exterior assembly in its scene at the fully open inspection pose.
+    if(!b.campusArt.tickEntry&&fixtureKit&&b.campusArt.door)
+      northDoors(b.campusArt.door,1).mount(floor,{fixtureKit});
     b.campusArt.portalComponents=[];
     const spring=floor+3.55,normal=Math.atan2(v-z,x-u);
     let left=0;
@@ -848,19 +974,11 @@ export function churchWall(b,{x,z,u,v,l,i,wall,base,box,tri,quad,fixtureKit,pier
     if(!open)arch(a,floor-.48,floor+3.55,2.49,.77,.62,'#3e2c31',true);
     if(open){
       for(const side of [-1,1]){
-        // Six leaves parked against the reveals. Their free edges and
-        // pulls face the vestibule. No face spans the opening. Panel
-        // proportions are estimates from the 2012 Quad view.
         const jamb=a+side*portalRadius;
         const leaf=(inset,y,d,w,h,depth,tint)=>band(jamb-side*inset,floor+y,d,w,h,depth,tint);
         leaf(-.34,1.77,.61,.66,3.56,.17,'#53372c');
-        for(const [inset,y,d,w,h,l,tint] of leafParts)leaf(inset,y,-d,w,h,l,tint);
-        for(let row=0;row<3;row++){
-          leaf(.12,.86+row*1.01,-leafMid,.024,.92,1.49,row===1?'#572d21':'#613523');
-          leaf(.136,.86+row*1.01,-leafMid,.014,.76,1.32,'#834b30');
+        for(let row=0;row<3;row++)
           leaf(churchEntry.inset,.55+row*1.28,-churchEntry.hinge,.115,.16,.095,'#815d39');
-        }
-        for(const y of [1.14+churchRise,1.52+churchRise])leaf(.152,y,-pullDepth,.105,.052,.08,gold);
         const bay=offset<0?'west':offset>0?'east':'center';
         const id='stanford-memorial-north/f1/'+bay+'/'+(side<0?'left':'right');
         for(const part of ['leaf','hinges','pull'])b.campusArt.portalComponents.push({

@@ -26,8 +26,24 @@ export function house({part,plans,floor,base,obstacles}){
  for(const r of main.rooms)if(r.kind==='hall'&&r.closedBoundary?.id.endsWith('-stair'))delete r.closedBoundary
  for(const [i,f] of plans.entries()){
   f.y=levels[i];f.planOnly=false
-  f.revision='usc-bovard-house-12'
+  f.revision='usc-bovard-house-13'
   f.links=plans.filter((_,j)=>Math.abs(j-i)===1).map(other=>other.id)
+  // USC 2022 https://trojanevents.usc.edu/wp-content/uploads/2022/09/Fact-Sheet-PDF.pdf
+  // p42 paired passages (moderate confidence), pp39–40 balcony banks.
+  // Upper passages, flush sills and casing sizes estimated (low confidence).
+  // Keep the jambs on the solid side of the map opening on both faces.
+  function portal(s,inner,outer,z,depth){
+   const width=outer-inner,x=s*(inner+outer)/2
+   f.doors.push([x,z,width,0])
+   for(const edge of [inner-.05,outer+.05]){
+    wall(s*edge,f.y,z,.1,2.7,depth+.12,wood)
+    for(const face of sides){
+     part(gold,s*edge,f.y+1.35,z+face*(depth/2+.068),.036,2.7,.016)
+    }
+   }
+   part(wood,x,f.y+2.85,z,width+.2,.3,depth+.12)
+   part(trim,x,f.y+3.04,z,width+.32,.08,depth+.16)
+  }
   if(i){
    f.rooms=[]
    f.floorLabel=i===1?'First balcony':'Second balcony'
@@ -40,7 +56,9 @@ export function house({part,plans,floor,base,obstacles}){
     wall(5.88*s,f.y,7.41,.16,3,3.98)
     wall(s*9.1,f.y,9.48,2.8,3,.16)
     wall(s*10.41,f.y,11.05,.18,3,3.3)
-    f.doors.push([s*6.75,9.4,1.9,0])
+    // The return wall extends to 5.96, beyond the cross wall at 5.8.
+    wall(s*5.88,f.y,9.48,.16,3,.16)
+    portal(s,5.96,7.7,9.48,.16)
    }
   }
   const next=plans[i+1],prev=plans[i-1]
@@ -63,9 +81,7 @@ export function house({part,plans,floor,base,obstacles}){
   if(i)wall(0,f.y,12.61,10.8,3,.18,wood)
   for(const s of sides){
    wall(s*9.35,f.y,12.61,2.3,3,.18,wood)
-   f.doors.push([s*6.8,12.7,2.8,0])
-   for(const a of [5.45,8.15])part(gold,s*a,f.y+1.5,12.68,.1,3,.16)
-   part(wood,s*6.8,f.y+3.21,12.61,2.8,.42,.18)
+   portal(s,5.4,8.2,12.61,.18)
   }
   const far=i?24.8:31.8
   room(f,'',-13.3,12.7,26.6,far-12.7)

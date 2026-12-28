@@ -1,7 +1,8 @@
+import { t } from '../i18n.js';
 import { mayBuild, mayDestroy } from '../net/editors.js';
 // =============================================================================
 // World — build/index.js
-// Shaping shared land (BUILD.md): the Shape land button (G) opens the home's own tool bar over the land around you, in the start
+// Shaping shared land (BUILD.md): the Shape land button opens the home's own tool bar over the land around you, in the start
 // area and on open land. The land is a grid of lot-sized tiles (area.js, map.js); together, the server checks every change
 // (server/build.mjs); alone, the land is kept in this browser. The House button (=) beside it: to the
 // own house, and there its building tools. An extra like the homestead: if it fails to load, the game plays on.
@@ -18,7 +19,7 @@ import { createThings } from './things.js';
 import * as tools from './tools.js';
 import { topButton, hintOnce, hintOpen, tickHint, closeHint, markShown } from './ui.js';
 
-export const KEY = tend.KEYS.land, HOUSE_KEY = tend.KEYS.house;
+export const HOUSE_KEY = tend.KEYS.house;
 const ME = 'me', STORE = 'aglitica.land', REACH = 40;                 // ME: this player's own undo book (the server keeps one per player); REACH: how far from the hero the view may go
 const HOUSE = '<path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>';
 const ICON = '<path d="M2 20h20L15 8l-4 6-3-3z"/><path d="M19 2v6M16 5h6"/>';
@@ -105,9 +106,9 @@ export function close() {
   const n = online(); if (n) n.bld({ open: 0 }); showWho();
 }
 function onKey(e) {
-  if ((e.code !== KEY && e.code !== HOUSE_KEY) || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return; const el = e.target; if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
+  if (e.code !== HOUSE_KEY || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return; const el = e.target; if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
   if (open) { e.preventDefault(); e.stopImmediatePropagation(); close(); return; }
-  if (canOpen()) { e.preventDefault(); e.stopImmediatePropagation(); if (e.code === KEY) openBuild(); else openHouse(); }
+  if (canOpen()) { e.preventDefault(); e.stopImmediatePropagation(); openHouse(); }
 }
 
 export function input(dt) { if (open) tend.input(dt); }
@@ -119,7 +120,7 @@ export function update(dt) {
   if (open) { if (G.mode !== 'play' || (G.combat && G.combat.inCombat)) close(); else tend.update(dt); }
   redraw(dt, false);
   const free = canOpen(), home = atHome(); button.show(free || open); houseB.show(free && !G.sys.home.visiting); houseB.title(home ? 'Build your house (=)' : 'Go to your house (=)'); oldHome(); tickHint(dt, G.mode === 'play' && !open && !G.uiHold);
-  if (free && !hintOpen()) { hintT += dt; if (hintT > 12 && !(G.combat && G.combat.inCombat) && !whyNot()) { hintT = -20; hintOnce({ id: 'shape', title: 'You can shape this land', text: 'Raise hills, dig ponds, make waterfalls, plant and build. Press Shape land here, or G. Undo takes any step back.', yes: ['Try it', openBuild], at: button.el }); } }
+  if (free && !hintOpen()) { hintT += dt; if (hintT > 12 && !(G.combat && G.combat.inCombat) && !whyNot()) { hintT = -20; hintOnce({ id: 'shape', title: t('build.shapeTitle', 'You can shape this land'), text: t('build.shapeHint', 'Select Shape land to raise hills, dig ponds, make waterfalls, plant and build. Undo takes any step back.'), yes: [t('build.try', 'Try it'), openBuild], at: button.el }); } }
 }
 /** The House button stands in for the plain picture button that only went home; the way back is in the list at the right. */
 let plain = null;
@@ -161,7 +162,7 @@ export async function init(c) {
   ground = createGround(ctx.scene, map, stage); things = createThings(ctx.scene, map, stage); G.sys.home.setMoreColliders(things.collide);
   tools.init(ctx.scene, { tile: () => tile, bad: (t, op) => { const p = t && t.plot; if (!p) return null; if (p.lock[Math.min(D, Math.round(op.z)) * (W + 1) + Math.min(W, Math.round(op.x))] === 3) return reasonOf('gate'); const v = p.items.length >= BUILD_LIMIT.items; return v ? reasonOf('items') : null; } });
   houseB = topButton({ id: 'house-tools', label: 'House', title: 'Go to your house (=)', key: '=', icon: HOUSE, click: openHouse });
-  button = topButton({ id: 'shape-land', label: 'Shape land', title: 'Shape the land (G)', key: 'G', icon: ICON, click: () => (open ? close() : openBuild()) });
+  button = topButton({ id: 'shape-land', label: t('build.shape', 'Shape land'), title: t('build.shape', 'Shape land'), icon: ICON, click: () => (open ? close() : openBuild()) });
   window.addEventListener('keydown', onKey, true);
   try { const r = await fetch(new URL('./default-map.json', import.meta.url)); start = r.ok ? await r.json() : null; } catch { start = null; }
   ready = true;

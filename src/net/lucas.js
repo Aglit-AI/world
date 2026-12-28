@@ -48,9 +48,10 @@ const acknowledgments = [
 ];
 let nextReply = Math.floor(Math.random() * acknowledgments.length);
 
-export async function askLucas(G,text,waypoints,notify){
+export async function askLucas(G,text,waypoints,notify,place=locationForFeedback(G)){
   if(needsCare(text)){notify(CARE_LINE);return}
-  const report=isReport(text),place=locationForFeedback(G);
+  const issue=/^There is a problem with (.+?)\. The issue is:/i.exec(text);
+  const report=!!issue||isReport(text);
   const nearby=G.sys.real?.guidePlaces?.() ?? waypoints
     .filter(w=>Math.hypot(w.x-place.x,w.z-place.z)<400 && place.world==='Dream Land')
     .sort((a,b)=>Math.hypot(a.x-place.x,a.z-place.z)-Math.hypot(b.x-place.x,b.z-place.z))
@@ -58,8 +59,8 @@ export async function askLucas(G,text,waypoints,notify){
   const feedback = /\b(?:feedback|suggestions?|i wish|i(?:['’]d| would) (?:like|love) (?:it if|to see)|it would be (?:great|nice|cool)|you should|we need|please consider|sugerencias?|me gustaría|sería genial)\b/i.test(text)
     || /^(?:i (?:really )?(?:love|like|dislike|hate)|me encanta|me gusta|no me gusta)\s/i.test(text);
   const topic=report?'World inaccuracy':feedback?'Suggestion':'Lucas question';
-  const save=post('/survey',{place,topic,
-    landmark:nearby[0]||'',details:cleanMessage(text),images:[]},20000)
+  const save=post('/survey',{lucas:true,place,topic,
+    landmark:issue?.[1]?.slice(0,160)||nearby[0]||'',details:cleanMessage(text),images:[]},20000)
     .then(async r=>r.status===201&&(await r.json()).saved===true).catch(()=>false);
   const reply=answer(text,nearby,report);
   const saved=await save;

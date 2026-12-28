@@ -4,7 +4,9 @@
 // Campbell Hall Replacement drawings for the section and materials.
 import {box as solid,round} from '../climb/solids.js';
 
-export function campbellHall(b,{box,tri,quad,signs,store,offset,ground,compactGraphics}){
+import {glazedBlocks} from './glassOpenings.js';
+
+export function campbellHall(b,{box,tri,quad,glassSheet,signs,store,offset,ground,compactGraphics}){
   const [x0,z0]=b.rim[0][0], [x1,z1]=b.rim[0][8];
   const yaw=Math.atan2(z0-z1,x1-x0),c=Math.cos(yaw),s=Math.sin(yaw);
   const pos=(x,y,z)=>[x0+c*x+s*z,y,z0+c*z-s*x];
@@ -16,6 +18,12 @@ export function campbellHall(b,{box,tri,quad,signs,store,offset,ground,compactGr
     const [a,,v]=pos(x,y,z);
     box(a,y,v,w,h,d,yaw,col);
   }
+  const facade=glazedBlocks(pos,piece,quad,glassSheet);
+  function surface(x,y,z,w,h,d,col){
+    if(col===pane||col===sky)facade.pane(x,y,z,w,h,d);
+    else if(h>.26&&Math.max(w,d)>.35&&Math.min(w,d)<=.22)facade.frame(x,y,z,w,h,d,col);
+    else piece(x,y,z,w,h,d,col);
+  }
   function contact(x,z,w,d,lo,top,kind='wall',more){
     if(!store)return;
     const [a,,v]=pos(x,0,z);
@@ -23,7 +31,8 @@ export function campbellHall(b,{box,tri,quad,signs,store,offset,ground,compactGr
   }
   function block(l,r,a,f,lo,top,col){
     const x=(l+r)/2,z=(a+f)/2;
-    piece(x,(lo+top)/2,z,r-l,top-lo,f-a,col);
+    if(lo===0)facade.mass(l,r,a,f,lo,top,col);
+    else piece(x,(lo+top)/2,z,r-l,top-lo,f-a,col);
     contact(x,z,r-l,f-a,lo===0?-Infinity:lo,top,lo===0?'wall':'roof');
   }
   // Joined rectangles follow the measured recesses at the west corners.
@@ -72,10 +81,10 @@ export function campbellHall(b,{box,tri,quad,signs,store,offset,ground,compactGr
   plant(4.15,7.8,21,23.5,30.88,32.5);
 
   // The nine north bays and eleven east bays share a 3.05 m module.
-  const north=(x,y,w,h,v,d,col)=>piece(x,y,-v,w,h,d,col);
-  const south=(x,y,w,h,v,d,col)=>piece(x,y,36.45+v,w,h,d,col);
-  const east=(z,y,w,h,v,d,col)=>piece(28.9+v,y,z,d,h,w,col);
-  const west=(z,y,w,h,v,d,col)=>piece(-v,y,z,d,h,w,col);
+  const north=(x,y,w,h,v,d,col)=>surface(x,y,-v,w,h,d,col);
+  const south=(x,y,w,h,v,d,col)=>surface(x,y,36.45+v,w,h,d,col);
+  const east=(z,y,w,h,v,d,col)=>surface(28.9+v,y,z,d,h,w,col);
+  const west=(z,y,w,h,v,d,col)=>surface(-v,y,z,d,h,w,col);
   const courses=[9.7,13.68,17.65,21.59,25.56,29.49];
   function windows(side,u,first,count,width=1.43,height=2.19){
     for(let i=first;i<count;i++){
@@ -110,7 +119,7 @@ export function campbellHall(b,{box,tri,quad,signs,store,offset,ground,compactGr
   for(let i=0;i<9;i++)north(1.64+i*3.05,32.38,2.61,.86,.02,.14,seam);
 
   // Panoramic glass stairs and the floating west brise soleil.
-  const screen=(z,y,w,h,v,d,col)=>piece(-3.83-v,y,z,d,h,w,col);
+  const screen=(z,y,w,h,v,d,col)=>surface(-3.83-v,y,z,d,h,w,col);
   for(let i=0;i<5;i++){
     const y=courses[i];
     for(let j=0;j<13;j++){
@@ -130,7 +139,7 @@ export function campbellHall(b,{box,tri,quad,signs,store,offset,ground,compactGr
   screen(20.36,28.55,20.69,.33,.26,.83,cream);
   contact(-4.3,22.76,.94,15.45,8.21,28.72);
   for(const z of [10.1,30.62]){
-    piece(-1.52,17.91,z,4.56,20.53,.13,pane);
+    facade.pane(-1.52,17.91,z,4.56,20.53,.13);
     for(let j=0;j<4;j++)piece(-3.76+j*1.5,17.91,z,.097,20.57,.33,steel);
     for(const y of courses)piece(-1.52,y-1.96,z,4.62,.15,.32,cream);
   }
@@ -139,7 +148,7 @@ export function campbellHall(b,{box,tri,quad,signs,store,offset,ground,compactGr
   // each portal rather than extrapolating the higher east-side grade.
   function doors(side,u,px,pz,normal,primary){
     const [x,,z]=pos(px,0,pz),base=ground(x,z)-.05,y=base+1.55;
-    b.doors.push({x,z,primary,normal,length:2.4});
+    b.doors.push({x,z,primary,normal,length:2.4,glazedEntry:true,shellGlass:true});
     side(u,y,4.67,3.3,.12,.21,deep);
     for(const dx of [-1.8,-.59,.59,1.8])side(u+dx,y,1.115,2.98,.23,.12,sky);
     side(u,base+2.57,4.66,.1,.3,.09,steel);
@@ -167,6 +176,8 @@ export function campbellHall(b,{box,tri,quad,signs,store,offset,ground,compactGr
     piece(x,link+.5,40.74,.06,.12,8.63,seam);
     for(let j=0;j<9;j++)piece(x,link+.5,36.64+j*1.023,.09,1.1,.09,steel);
   }
+
+  facade.finish();
 
   // Low southwest terrace, with its ribbed observatory shell. Panel colour
   // and the shutter slit are geometry, with no texture or extra draw call.

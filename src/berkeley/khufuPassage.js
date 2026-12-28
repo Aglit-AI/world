@@ -23,23 +23,39 @@ export function khufuPassage({x,z,base,r,H,width,panel,box,parent,store,offset,s
   // riser shares both its lower and upper edges with the adjacent treads.
   const at=(f,h,d)=>point(stairStart+run*f,h-sill,(f-1)*setback+d);
   const faces=['#c29968','#cda579','#b99062','#d3a570'];
+  // https://en.wikipedia.org/wiki/Great_Pyramid_of_Giza#Robbers'_Tunnel
+  // 2026 review, medium confidence: visitor opening ~7 m up, ~27 m to turn.
+  // https://livrepository.liverpool.ac.uk/3174669/1/443915.pdf#page=70
+  // Petrie (1883), via giza.js: first six courses, model-rounded metres.
+  // Low confidence for modern stair masonry: inferred backing and joints,
+  // not a survey. Keep the existing estimated run, tread count and sill.
+  const beds=[0,1.48,2.77,3.95,5.07,6.08,sill];
+  const flight=Math.hypot(run,setback);
+  // Carry each atlas row around the landing, clipping at tread height
+  // instead of stretching a whole row down the face of every step.
+  function support(left,right,start,end,top){
+    for(let i=0;i<beds.length-1&&beds[i]<top;i++){
+      const lo=beds[i],hi=Math.min(top,beds[i+1]);
+      const u=i*.137,v=i/16;
+      panel(left(lo),right(lo),right(hi),left(hi),
+        u+start/23,v,u+end/23,v+(hi-lo)/(beds[i+1]-lo)/16,faces[i%4],.84,1);
+    }
+  }
   for(let i=0;i<steps;i++){
     const a=i/steps,b=(i+1)/steps,h=sill*b;
-    slab(at(a,h,-landing),at(a,h,0),at(b,h,0),at(b,h,-landing),'#efd19d',i,2.4);
-    slab(at(a,h,-landing),at(a,sill*a,-landing),at(a,sill*a,0),at(a,h,0),faces[i%4],i+2,2.4);
-    // Narrow outside retaining edge, seated on the underlying rock steps.
-    const lo=Math.max(-.18,h-4.45);
-    for(const d of [-landing,0]){
-      slab(at(a,h,d),at(b,h,d),at(b,lo,d),at(a,lo,d),faces[i%4],i+5,.42);
-    }
+    const v=(i%16)/16,u=(i*.137)%1;
+    panel(at(a,h,-landing),at(a,h,0),at(b,h,0),at(b,h,-landing),
+      u,v+.002,u+landing/23,v+.002+flight/steps/16,'#efd19d');
+    panel(at(a,sill*a,-landing),at(a,sill*a,0),at(a,h,0),at(a,h,-landing),
+      u,v+.002,u+landing/23,v+.002+sill/steps/16,faces[i%4]);
+    support(y=>at(b,y,-landing),y=>at(a,y,-landing),b*flight,a*flight,h);
+    support(y=>at(a,y,0),y=>at(b,y,0),a*flight,b*flight,h);
   }
   slab(point(-half,0,-landing),point(-half,0,0),point(half,0,0),point(half,0,-landing),'#e7c492',2,2.4);
-  for(const [u,v,a,b] of [[-half,-landing,half,-landing],[half,-landing,half,0]]){
-    for(let i=0;i<5;i++){
-      const h=-i*.91;
-      slab(point(u,h,v),point(a,h,b),point(a,h-.91,b),point(u,h-.91,v),'#d8ae78',i,2.4);
-    }
-  }
+  const corner=flight+2*half;
+  const pier=(u,v)=>y=>point(u,y-sill,v);
+  support(pier(half,-landing),pier(-half,-landing),corner,flight,sill);
+  support(pier(half,0),pier(half,-landing),corner+landing,corner,sill);
   // Weathered iron balustrade on the drop side. The landing stays open
   // on the uphill and passage sides. Bars share the district box batch.
   const iron='#604e3a',brass='#b48954',rail=-landing+.07;

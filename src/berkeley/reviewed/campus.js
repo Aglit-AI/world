@@ -1,3 +1,4 @@
+import {sodaRooms} from './sodaArrival.js';
 // Curated fits are a small, explicit layer. A failed fit must leave the
 // surveyed building intact. Preview swaps replace only visual children.
 import * as T from 'three';
@@ -107,7 +108,7 @@ export function placeReviewed(b,parent,ground,compact){
     if(b.name==='Soda Hall')sodaEntrances(plan,ground);
     const kind=p.kind==='arcade'?'arcade':p.kind==='oval'?'sculpt':'architecture';
     const dev=preview();
-    if(dev&&latest[kind]!==original[kind]){
+    if(dev&&!plan.entrances&&latest[kind]!==original[kind]){
       try{model=stage(kind,latest[kind],plan,compact)}
       catch(error){
         latest[kind]=original[kind];
@@ -115,7 +116,7 @@ export function placeReviewed(b,parent,ground,compact){
       }
     }
     model??=build(kind,original[kind],plan,compact);
-    if(dev){
+    if(dev&&!plan.entrances){
       model[local]={kind,plan,compact,bounds:new T.Box3().setFromObject(model)};
       mounted.set(b.name,new WeakRef(model));
     }
@@ -124,6 +125,9 @@ export function placeReviewed(b,parent,ground,compact){
     model.name=b.name;model.userData.reviewed=true;
     parent.add(model);
     if(plan.entrances){
+      const lobby=sodaRooms.get(plan);
+      if(lobby)sodaRooms.set(b,lobby);
+      b.front=null;
       b.entry=plan.entrances[0];
       b.interiorDoors=b.publicEntrances=plan.entrances;
       b.doors.push(...plan.entrances);
@@ -143,6 +147,8 @@ export function floorOf(p,b,original){
   return (x,z)=>{
     const u=(x-b.x)*R[0][0]+(z-b.z)*R[1][0],v=(x-b.x)*R[0][1]+(z-b.z)*R[1][1];
     if(p.kind==='arcade'){
+      const landing=sodaRooms.get(p)?.surface(x,z,.46);
+      if(landing!=null)return landing-.24;
       const [a,c,l,r,y]=p.penthouse;
       if(u>=a&&u<=c&&v>=l&&v<=r)return base+y+.1;
       if(v>p.front-p.arcadeDepth)return base+p.eave+.05;

@@ -1,3 +1,4 @@
+import {floorCutout} from './campusFloorMask.js';
 import {outdoorArt} from './outdoorArt.js';
 import {shibuyaGround} from './shibuyaGround.js';
 import {tones} from './cover.js';
@@ -58,8 +59,9 @@ function surfaceMaterial(lighting,origin){
       float rim=min(d.x,d.y);
       transformed.y-=.18*smoothstep(-10.,0.,rim)+3.*smoothstep(10.,30.,rim);
     `);
-    shader.fragmentShader='uniform sampler2D detailMap; varying vec2 detailUV; varying vec3 groundMix;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+    shader.fragmentShader='uniform vec3 surveyOrigin; uniform sampler2D detailMap; varying vec2 detailUV; varying vec3 groundMix;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
+      ${floorCutout('detailUV*8.-surveyOrigin.xz')}
       vec4 small=texture2D(detailMap,detailUV.xy);
       vec4 broad=texture2D(detailMap,detailUV.yx*.375);
       float base=mix(small.b*.77+broad.b*.23,small.r,groundMix.x);
