@@ -8,7 +8,7 @@ using Microsoft.Web.WebView2.WinForms;
 
 [assembly: System.Reflection.AssemblyTitle("Aglit World")]
 [assembly: System.Reflection.AssemblyCompany("Aglit Labs")]
-[assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.0.3.0")]
 
 sealed class World : Form
 {

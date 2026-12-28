@@ -18,7 +18,7 @@ export function reportingStatus(){
   if(!opted&&!sharingErrors()&&!sharingVisits())return '';
   if(status)return status;
   if(sharingVisits()&&!opted&&!sharingErrors())return pageSent?'Visit sent to the analytics frame. Delivery is unconfirmed.':'Waiting to report this visit.';
-  const city='Waiting for 10 seconds in a new city outside your starting city.';
+  const city='Waiting for 10 seconds in a destination city.';
   return opted?city+(sharingErrors()?' Errors are reported separately.':''):'Waiting for a crash or error.';
 }
 function updateStatus(message){
@@ -27,14 +27,23 @@ function updateStatus(message){
   if(label)label.textContent=reportingStatus();
 }
 function forgetCookies(){
-  if(!available||sharingVisits()||allowed(key)||allowed(crashKey))return;
+  if(!available)return;
   try{
     for(const item of document.cookie.split(';')){
       const name=item.trim().split('=')[0];
-      if(/^__Host-worldga_ga(?:_[A-Z0-9]+)?$/.test(name))
+      if((!allowed(key)&&/^__Host-worldvirtual_ga(?:_[A-Z0-9]+)?$/.test(name))||
+         (!sharingVisits()&&!allowed(crashKey)&&/^__Host-worldga_ga(?:_[A-Z0-9]+)?$/.test(name)))
         document.cookie=name+'=; Max-Age=0; Path=/; Secure; SameSite=Strict';
     }
   }catch{}
+}
+// A journey starts only after the admitted trip actually moves the avatar.
+let sequence=0;
+export function teleported(){
+  if(!opted)return;
+  first=false;
+  current='';
+  seen.clear();
 }
 const seen=new Set(), waiting=new Set(), faults=[];
 export const sharing=()=>opted;
@@ -122,7 +131,7 @@ function send(){
     if(loaded){faults.length=0;waiting.clear()}
   }
 }
-function schedule(city){waiting.add(city);send()}
+function schedule(city){waiting.add({city,visit:++sequence});send()}
 export function sendFault(row){
   if(!sharingErrors()||faults.length>=8||!document.body)return;
   faults.push(row);send();
@@ -143,7 +152,7 @@ if(available)window.addEventListener('storage',e=>{
 // Count returning visitors at startup, before entering the game.
 if(needsPage())send();
 export function visit(parts, now){
-  if(!opted || document.hidden || seen.size>=128)return;
+  if(!opted || document.hidden || sequence>=128)return;
   const city=parts?.cityLabel||'';
   if(!city){current='';return}
   if(first){first=false;seen.add(city)}
