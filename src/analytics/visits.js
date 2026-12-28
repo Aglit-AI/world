@@ -61,8 +61,12 @@ addEventListener('message',e=>{
   }
   if(!Array.isArray(reports?.cities)||!enabled('world.shareGameCities.v2'))return;
   for(const row of reports.cities.slice(0,128)){
-    const {city,visit}=row||{};
-    if(!Number.isSafeInteger(visit)||visit<1||visit>128)continue;
+    // Open tabs from the previous release send only a city string.
+    // Keep their once-per-city behavior while routing them to Virtual too.
+    const legacy=typeof row==='string';
+    const city=legacy?row:row?.city;
+    const visit=legacy?city:row?.visit;
+    if(!legacy&&(!Number.isSafeInteger(visit)||visit<1||visit>128))continue;
     if(typeof city!=='string'||!/^[\p{L}\p{M} ,.’'()-]{1,100}$/u.test(city)||reported.has(visit)||reported.size>=128)continue;
     start(virtual);reported.add(visit);
     tag('event','game_city_visit',{game_city:city,page_title:city,send_to:virtual});
