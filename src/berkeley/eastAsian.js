@@ -158,7 +158,8 @@ function approach(t,block,point,ground,quad,contact){
       const a=f.start+i*pitch,b=a+pitch;
       slab(a,b,f.left,f.right,y(i+1),i%2?'#c6bcad':'#cfc6b9');
       block(t-a-.012,y(i+1)+riser/2,.024,riser,f.right-f.left,(f.left+f.right)/2,'#a09689');
-      block(t-a-.012,y(i)-.014,.042,.028,f.right-f.left,(f.left+f.right)/2,edge);
+      // Keep the 33 mm downhill lip flush with the preceding tread at a.
+      block(t-a-.0165,y(i)-.014,.033,.028,f.right-f.left,(f.left+f.right)/2,edge);
       for(const d of f.rails)contact?.(t-(a+b)/2,d,pitch,.066,y(i+1)-.1,y(i)+.94);
     }
     for(const d of f.rails){

@@ -66,7 +66,7 @@ export function streetBudget(){
   function pause(){
     return new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
   }
-  async function assemble(steps,signal){
+  async function assemble(steps,signal,yieldFrame=pause){
     let start=performance.now();
     for(;;){
       if(signal.aborted){
@@ -76,7 +76,7 @@ export function streetBudget(){
       const part=steps.next();
       if(part.done)return part.value;
       if(performance.now()-start>=(now<walkingUntil?1.5:frameMs>28?2:4)){
-        await pause();
+        await yieldFrame();
         start=performance.now();
       }
     }

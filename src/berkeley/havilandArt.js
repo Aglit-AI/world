@@ -37,7 +37,7 @@ const runs={
   moffitt:[0,1,2,5,8],hesse:[0,1,2,4,5],obrien:[0,2,3,6,7,8,9]
 };
 
-// One permanent pair per fitted sill. The wall is cut by openThreshold,
+// One permanent pair per fitted sill. District cuts the west wall once,
 // the joinery is independent of both the shell batch and the visiting room.
 // https://socialwelfare.berkeley.edu/sites/default/files/havilandsteps600px.jpg
 // West shows an open leaf. North motion and both travel angles are estimates.
@@ -270,6 +270,32 @@ export function havilandArt(b,{i,ring,sign,ground,box,quad,signs,store,offset,pa
       for(const s of sides)block(a+s*2.36,h+.035,d,.31,.42,3.43/steps+.01,stone);
     }
     door(a,y,2.42,2.78,'west',true,wood);
+    // Close the foundation and head across just the gap between jambs.
+    if(store&&offset){
+      const [dx,,dz]=point(a,y,0),Y=offset.y+y;
+      for(const [lo,hi] of [[-Infinity,Y],[Y+2.78,offset.y+top]])
+        store.add(solid(dx+offset.x,dz+offset.z,1.17,.18,yaw,lo,hi,'smooth',{noGrip:true}));
+    }
+    // The lit pendant and twin outer rails are visible in the two UC
+    // photographs. Follow the existing stair pitch, keeping its full width.
+    block(a,deck-.285,1.01,.19,.18,.19,brass);
+    block(a,deck-.46,1.01,.27,.17,.27,LANTERN);
+    const rails=miniature();
+    for(const s of sides){
+      const c=a+s*2.36;
+      const rail=d=>point(c,y+.92-rise*((d-2.37)/3.43-.5/steps),d);
+      rails.rod(metal,rail(2.37),rail(5.8),.035);
+      for(let k=0;k<steps;k++){
+        const d=2.37+3.43*(k+.5)/steps,h=y-rise*k/steps;
+        if(k%4===0||k===steps-1)block(c,h+.55,d,.063,.72,.063,metal);
+        if(store&&offset){
+          const [px,,pz]=point(c,h,d);
+          store.add(solid(offset.x+px,offset.z+pz,.155,3.43/steps/2,yaw,
+            offset.y+h-.2,offset.y+h+.955,'smooth',{noGrip:true}));
+        }
+      }
+    }
+    if(parent)rails.mesh(parent);
     if(deck-y>3.55)light(a,y+3.23,2.42,.65,.26,5,1,wood);
     for(const s of sides){
       planter(a+s*3.55,3.87,1.65);

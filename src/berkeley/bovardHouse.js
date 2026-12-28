@@ -26,7 +26,7 @@ export function house({part,plans,floor,base,obstacles}){
  for(const r of main.rooms)if(r.kind==='hall'&&r.closedBoundary?.id.endsWith('-stair'))delete r.closedBoundary
  for(const [i,f] of plans.entries()){
   f.y=levels[i];f.planOnly=false
-  f.revision='usc-bovard-house-13'
+  f.revision='usc-bovard-house-14'
   f.links=plans.filter((_,j)=>Math.abs(j-i)===1).map(other=>other.id)
   // USC 2022 https://trojanevents.usc.edu/wp-content/uploads/2022/09/Fact-Sheet-PDF.pdf
   // p42 paired passages (moderate confidence), pp39–40 balcony banks.
@@ -48,11 +48,21 @@ export function house({part,plans,floor,base,obstacles}){
    f.rooms=[]
    f.floorLabel=i===1?'First balcony':'Second balcony'
    room(f,'',-10.5,9.4,21,3.3)
-   slab(0,f.y,11.05,21,3.3)
+   // The F1 ceiling in uscArrival already spans the cross lobby at
+   // 5.40–5.58 m, including both wings. Reuse its top on balcony 1.
+   if(i>1)slab(0,f.y,11.05,21,3.3)
    wall(0,f.y,9.48,11.6,3,.16)
    for(const s of sides){
     room(f,'',s>0?5.8:-start,5.42,start-5.8,3.98)
-    slab(s*(start+5.8)/2,f.y,7.41,start-5.8,3.98)
+    if(i>1)slab(s*(start+5.8)/2,f.y,7.41,start-5.8,3.98)
+    else{
+     // The vestibule ceiling ends at 7.7 except at the stair recess.
+     // Fill only the two strips beside that recess, up to the flight.
+     const halfMouth=bovardFoot.width/2
+     for(const [a,b] of [[5.42,axis-halfMouth],[axis+halfMouth,9.4]]){
+      slab(s*(start+7.7)/2,f.y,(a+b)/2,start-7.7,b-a)
+     }
+    }
     wall(5.88*s,f.y,7.41,.16,3,3.98)
     wall(s*9.1,f.y,9.48,2.8,3,.16)
     wall(s*10.41,f.y,11.05,.18,3,3.3)

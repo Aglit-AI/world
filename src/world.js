@@ -992,6 +992,85 @@ function setParticleBudget() {
   const count = Math.ceil(weatherBudget * strength);
   if (wxPoints && wxPoints.geometry.drawRange.count !== count) wxPoints.geometry.setDrawRange(0, count);
 }
+// Rain and puddles use the same camera-relative transform. Select across
+// all mounted roots before writing either caller's four shader slots.
+export const rainCoverLimit = 4;
+const rainInverse = new THREE.Matrix4(), rainEye = new THREE.Vector3(), rainFeet = new THREE.Vector3();
+function rainPick() {
+  return { id: -1, score: Infinity, inverse: new THREE.Matrix4(), x: 0, y: 0, z: 0, w: 0, h: 0, t: 0 };
+}
+const rainNear = Array.from({length: rainCoverLimit}, rainPick);
+const eyeRoof = rainPick(), feetRoof = rainPick();
+let rainRadius = 0, rainId = 0;
+
+// Outside: squared distance to the actual box, including level separation.
+// Inside: prefer more lateral clearance. A floor-level probe would otherwise
+// tie all nine nested Custom House rectangles on their common bottom face.
+function rainDistance(p, b) {
+  const x = Math.abs(p.x-b.x)-b.w/2, z = Math.abs(p.z-b.z)-b.t/2;
+  const y = Math.max(b.bottom-p.y, p.y-b.top);
+  if (x <= 0 && y <= 0 && z <= 0) return Math.max(x, z);
+  return Math.max(0,x)**2 + Math.max(0,y)**2 + Math.max(0,z)**2;
+}
+function saveRainPick(slot, b, score) {
+  slot.id = rainId;
+  slot.score = score;
+  slot.inverse.copy(rainInverse);
+  slot.x = rainEye.x-b.x; slot.y = rainEye.y-(b.top+b.bottom)/2; slot.z = rainEye.z-b.z;
+  slot.w = b.w; slot.h = b.top-b.bottom; slot.t = b.t;
+}
+function collectRainCovers(covers, root) {
+  let node = root;
+  while (node && node.visible && node !== scene) node = node.parent;
+  if (node !== scene) return;
+  root.updateWorldMatrix(true, false);
+  rainInverse.copy(root.matrixWorld).invert();
+  rainEye.copy(camera.position).applyMatrix4(rainInverse);
+  rainFeet.copy(G.player?.pos ?? camera.position).applyMatrix4(rainInverse);
+  for (let i = 0; i < covers.length; i++) {
+    const b = covers[i];
+    if (Math.abs(rainEye.x-b.x) > rainRadius+b.w/2 || Math.abs(rainEye.z-b.z) > rainRadius+b.t/2 ||
+        rainEye.y > b.top+rainRadius || rainEye.y < b.bottom-rainRadius) continue;
+    rainId++;
+    const eye = rainDistance(rainEye,b), feet = rainDistance(rainFeet,b);
+    if (eye <= 0 && eye < eyeRoof.score) saveRainPick(eyeRoof,b,eye);
+    if (feet <= 0 && feet < feetRoof.score) saveRainPick(feetRoof,b,feet);
+    const score = Math.min(eye,feet);
+    let j = rainCoverLimit-1;
+    const spare = rainNear[j];
+    if (score >= spare.score) continue;
+    while (j && score < rainNear[j-1].score) {
+      rainNear[j] = rainNear[j-1];
+      j--;
+    }
+    rainNear[j] = spare;
+    saveRainPick(spare,b,score);
+  }
+}
+function writeRainCover(uniforms, slot) {
+  const m = uniforms.uRainBox.value[uniforms.uCoverCount.value++];
+  m.makeScale(2/slot.w, 2/slot.h, 2/slot.t).multiply(slot.inverse);
+  m.setPosition(2*slot.x/slot.w, 2*slot.y/slot.h, 2*slot.z/slot.t);
+}
+export function updateRainCovers(raining, uniforms = wxU) {
+  uniforms.uCoverCount.value = 0;
+  if (!raining || !G.sys.real || !G.sys.rainCovers?.size) return;
+  const box = uniforms.uBox.value;
+  rainRadius = .5 * Math.hypot(box.x, box.y, box.z);
+  rainId = 0;
+  eyeRoof.id = feetRoof.id = -1;
+  eyeRoof.score = feetRoof.score = Infinity;
+  for (let i = 0; i < rainCoverLimit; i++) rainNear[i].score = Infinity;
+  G.sys.rainCovers.forEach(collectRainCovers);
+  // Reserve both occupied volumes at a doorway, counting a shared box once.
+  if (eyeRoof.id !== -1) writeRainCover(uniforms,eyeRoof);
+  if (feetRoof.id !== -1 && feetRoof.id !== eyeRoof.id) writeRainCover(uniforms,feetRoof);
+  for (let i = 0; i < rainCoverLimit && uniforms.uCoverCount.value < rainCoverLimit; i++) {
+    const slot = rainNear[i];
+    if (slot.score === Infinity) break;
+    if (slot.id !== eyeRoof.id && slot.id !== feetRoof.id) writeRainCover(uniforms,slot);
+  }
+}
 function buildWeatherParticles() {
   const MAXN = WX_COUNT.high;
   const pos = new Float32Array(MAXN * 3), rnd = new Float32Array(MAXN);
@@ -1002,6 +1081,8 @@ function buildWeatherParticles() {
   geo.setAttribute('aRnd', new THREE.BufferAttribute(rnd, 1));
   geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
   wxU = {
+    uCoverCount: { value: 0 },
+    uRainBox: { value: Array.from({length: rainCoverLimit}, () => new THREE.Matrix4()) },
     uCam: { value: new THREE.Vector3() }, uBox: { value: new THREE.Vector3(40, 24, 40) }, uOffset: { value: new THREE.Vector3() },
     uTime: U.time, uSize: { value: 0.2 }, uLimit: { value: 90 }, uViewH: { value: 720 }, uSway: { value: 0 }, uShape: { value: 0 }, uOpacity: { value: 0 },
     uColor: { value: col('#ffffff') }, uColor2: { value: col('#ffffff') },
@@ -1011,6 +1092,8 @@ function buildWeatherParticles() {
     vertexShader: /* glsl */`
       attribute float aRnd;
       uniform vec3 uCam, uBox, uOffset;
+      uniform int uCoverCount;
+      uniform mat4 uRainBox[${rainCoverLimit}];
       uniform float uTime, uSize, uViewH, uSway, uLimit;
       varying float vFade; varying float vRnd;
       void main() {
@@ -1020,6 +1103,11 @@ function buildWeatherParticles() {
         p = mod(p - uCam, uBox) - 0.5 * uBox;            // wrap the box around the camera
         vec3 e = abs(p) / (0.5 * uBox);
         vFade = 1.0 - smoothstep(0.72, 1.0, max(e.x, max(e.y, e.z)));
+        for (int i = 0; i < ${rainCoverLimit}; ++i) {
+          if (i >= uCoverCount) break;
+          vec3 q = abs((uRainBox[i] * vec4(p, 1.0)).xyz);
+          if (max(q.x, max(q.y, q.z)) <= 1.0) vFade = 0.0;
+        }
         vRnd = aRnd;
         vec4 mv = viewMatrix * vec4(p + uCam, 1.0);
         gl_Position = projectionMatrix * mv;
@@ -1125,6 +1213,7 @@ function updateWeather(dt, playing) {
     wxU.uOffset.value.y += d.vy * dt;
     wxU.uOffset.value.z += env.windZ * d.wind * dt;
     wxU.uCam.value.copy(camera.position);
+    updateRainCovers(rain && wxPoints.visible);
     // Match the 3D target instead of oversizing each streak on reduced-resolution frames.
     wxU.uLimit.value = rain ? 36 + 54 * rainDensity : 90;
     wxU.uViewH.value = renderer.domElement.height * (rain || wxType === 'snow' ? stage.getLook()?.stats.scale ?? 1 : 1);

@@ -2,7 +2,7 @@
 // figs. 4.30–4.33. Ornament and the 1992–93 bronze remain studies.
 import {addBench} from '../benches.js';
 import {Matrix4,Vector3,CanvasTexture,Float32BufferAttribute,SRGBColorSpace} from 'three';
-import {east,lobby,posts,seat,plinth,liftFaces} from './washingtonPlan.js';
+import {east,lobby,posts,seat,plinth,liftFaces,ramp,screeningFloor} from './washingtonPlan.js';
 
 const chalk='#e4ded0',stone='#d4cabb',verde='#59655e',bronze='#88623d',gold='#c49c63';
 const {portal,passage,jamb,head,drop}=east;
@@ -68,14 +68,47 @@ function houdon({box,rod,bead},floor){
 // does not locate that leaf on A-1. Keep the shared jamb and slope.
 // The existing key, shield and wreath study follows the HSR figures
 // above. Chip size, colours and sill joint are estimates (1, year unknown).
+// NCPC 6176, final plan p.19. The plaza courses continue through the
+// recessed entrance. Dimensions and joint stagger estimated from the plan
+// and NPS 2023 queue view (NAMA_WAMO_Stairs_20231011_KGraczyk_34_1).
+// Keep the existing lobby art on the left half of the same texture.
+const scale=99,origin=east.portal-1;
+function paving(ctx){
+  const stone=['#c9bdb1','#c7b9ac','#d2c5b8','#c8bdb5','#c4b8ae'];
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(2048,0,2048,1024);
+  ctx.clip();
+  ctx.translate(2048-origin*scale,512);
+  ctx.scale(scale,scale);
+  ctx.strokeStyle='#827b73';
+  ctx.lineWidth=.012;
+  ctx.lineJoin='round';
+  for(let row=0;row<24;row++){
+    const r=7+row*.7,step=1.12/(r+.35);
+    for(let j=-15;j<=15;j++){
+      const a=(j+(row%2)*.5)*step;
+      ctx.beginPath();
+      ctx.arc(0,0,r,a,a+step);
+      ctx.arc(0,0,r+.7,a+step,a,true);
+      ctx.closePath();
+      ctx.fillStyle=stone[(row*7+(j+15)*3+(row*(j+15))%7)%stone.length];
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
 function lobbyFinish(){
   const canvas=document.createElement('canvas');
-  canvas.width=2048;
+  canvas.width=4096;
   canvas.height=1024;
   const ctx=canvas.getContext('2d');
   // 112 texels per metre. Leave the origin white for the rest of the kit.
   ctx.fillStyle='#ffffff';
-  ctx.fillRect(0,0,2048,1024);
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  paving(ctx);
   ctx.translate(1024,432);
   ctx.scale(112,112);
   function tile(color,x,z,w,d){
@@ -122,12 +155,23 @@ function lobbyFinish(){
   return map;
 }
 
-// Append the five quads last so only their vertices receive floor UVs.
+// Append paving and lobby last so only their vertices receive floor UVs.
 // Keep the pavilion's existing single opaque mesh and night lighting.
-function finishFloor(kit,floor,low,bench){
+function finishFloor(kit,floor,low,bench,apron){
   const assemble=kit.mesh;
   kit.mesh=parent=>{
     kit.mesh=assemble;
+    // Texture the actual planes. Keep all twelve apron strips and their
+    // walking diagonals, with shared samples at adjoining edges.
+    const {neck,north,south,half,edge,approach}=east;
+    const flat=()=>0,white='#ffffff',strips=12;
+    floor(portal,neck,north,south,flat,white);
+    floor(neck,ramp.x,-half,half,flat,white);
+    const breaks=[-half,ramp.foot,ramp.crest,half];
+    for(let j=1;j<breaks.length;j++)
+      floor(ramp.x,edge,breaks[j-1],breaks[j],screeningFloor,white);
+    for(let j=0;j<strips;j++)
+      floor(edge,approach,-half+2*half*j/strips,-half+2*half*(j+1)/strips,apron,white);
     for(const {x,z,w,d} of lobby){
       const passageway=x===passage;
       floor(x,x+w,z,z+d,passageway?slope:()=>low,'#ffffff');
@@ -135,8 +179,11 @@ function finishFloor(kit,floor,low,bench){
     const mesh=assemble(parent);
     const p=mesh.geometry.attributes.position;
     const uv=new Float32BufferAttribute(new Float32Array(p.count*2),2);
-    for(let i=p.count-4*lobby.length;i<p.count;i++)
-      uv.setXY(i,(1024+112*p.getX(i))/2048,1-(432+112*p.getZ(i))/1024);
+    const start=p.count-4*lobby.length;
+    for(let i=start-4*(strips+2+breaks.length-1);i<start;i++)
+      uv.setXY(i,(2048+scale*(p.getX(i)-origin))/4096,.5-scale*p.getZ(i)/1024);
+    for(let i=start;i<p.count;i++)
+      uv.setXY(i,(1024+112*p.getX(i))/4096,1-(432+112*p.getZ(i))/1024);
     mesh.geometry.setAttribute('uv',uv);
     const map=lobbyFinish();
     mesh.material.map=map;
@@ -151,7 +198,7 @@ function finishFloor(kit,floor,low,bench){
   };
 }
 
-export function rooms({kit,block,pane,floor,lamps,ceiling}){
+export function rooms({kit,block,pane,floor,lamps,ceiling,apron}){
   const {box,rod,bead}=kit,low=-drop,cap=4.72,soffit=2.92;
   // Fill only the masonry outside the measured rooms. Pull the hidden
   // ends of the lining back from the taper of the exterior stone.
@@ -168,7 +215,10 @@ export function rooms({kit,block,pane,floor,lamps,ceiling}){
   wall(-7.8,-3.73,-2.4,-.93,stone);
   wall(-7.8,-3.73,.93,3.72,stone);
   wall(-3.73,-1.59,-2.4,-1.47);
-  wall(-1.59,1.59,-2.4,1.65);
+  const side=1.5*liftFaces[0].width/1.56;
+  wall(-1.59,1.59,-2.4,-side);
+  wall(-1.59,1.59,side,1.65);
+  wall(.96,1.59,-side,side);
   wall(passage,portal,-2.4,-jamb,stone);
   wall(passage,portal,jamb,3.72,stone);
   for(const {x,z,w,d} of lobby){
@@ -216,6 +266,7 @@ export function rooms({kit,block,pane,floor,lamps,ceiling}){
     const {x:a,width}=liftFaces.find(face=>face.s===s);
     for(const side of [-1,1]){
       box(stone,a,2.055,side*(width/2+.089),.16,4.35,.177);
+      if(s<0)continue;
       box(bronze,a+s*.023,1.04,side*width/4,.053,2.4,width/2-.009);
       for(let j=0;j<4;j++)box(gold,a+s*.055,1.04,side*(j+.5)*width/8,.011,2.26,.016);
     }
@@ -274,7 +325,7 @@ export function rooms({kit,block,pane,floor,lamps,ceiling}){
   for(const x of [-3.37,-1.12,1.12,3.37])box(verde,x,low+.21,v,.145,.42,d-.08);
   for(let i=0;i<6;i++)box(i%2?'#c2bcb0':stone,u+w*((i+.5)/6-.5),low+.421,v,w/6-.005,.067,d);
   const bench=block(u,v,w,d,low,low+.455,'thing');
-  finishFloor(kit,floor,low,bench);
+  finishFloor(kit,floor,low,bench,apron);
   houdon(kit,low);
   block(...plinth,low,low+.546,'thing');
   block(plinth[0],0,.64,.9,low+.54,low+2.38,'thing');

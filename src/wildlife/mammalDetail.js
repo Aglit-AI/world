@@ -4,7 +4,8 @@
 export function mammalDetail(row,tri,compact=false){
   const name=row[1],sides=[-1,1],ink=0x1b1920,glint=0xfff7db;
   const {cos,sin,PI,hypot}=Math,round=compact?8:12;
-  const v=([x,y,z])=>[x*.001,y*.001,z*.001];
+  let scale=1;
+  const v=([x,y,z])=>[x*.001*scale,y*.001*scale,z*.001*scale];
   const face=(a,b,c,color)=>tri(v(a),v(b),v(c),color);
   // Sections from rump to snout. Each gives x, lower and upper y, half-width.
   function profile(rows,coat,belly,top=coat){
@@ -17,7 +18,7 @@ export function mammalDetail(row,tri,compact=false){
       }
       if(prev)for(let i=0;i<round;i++){
         const j=(i+1)%round,up=cos((i+.5)*PI*2/round);
-        const c=up<-.57?belly:up>.8?top:coat;
+        const c=up<-.57?belly:typeof top==='function'?top(up,x):up>.8?top:coat;
         if(prev[0][1]!==prev[round/2][1])face(prev[i],prev[j],loop[i],c);
         if(r)face(loop[i],prev[j],loop[j],c);
       }
@@ -62,6 +63,82 @@ export function mammalDetail(row,tri,compact=false){
   function eye(x,y,z,r,s){
     oval(x,y,s*z,r,r,r*.75,ink);
     if(!compact)oval(x+.24*r,y+.26*r,s*(z+.68*r),r*.23,r*.23,r*.14,glint,0,5,3);
+  }
+  // Adult silhouettes in mm. Field marks and cover references, Dec 2026:
+  // https://www.nps.gov/prsf/learn/nature/striped-skunk.htm
+  // https://www.nps.gov/grca/learn/nature/mt-lion.htm
+  // https://www.nps.gov/bith/learn/nature/bobcat.htm
+  // https://www.nps.gov/cwdw/learn/nature/gray-fox.htm
+  const white=0xf5f0df;
+  if(name==='Mephitis mephitis'||name==='Procyon lotor'||name==='Didelphis virginiana'){
+    const skunk=name==='Mephitis mephitis',possum=name==='Didelphis virginiana';
+    const fur=skunk?0x24232b:possum?0x858285:0x807568,faceFur=possum?white:fur;
+    scale=skunk?1:1.28;
+    const skin=0xd89689;
+    profile([[-218,149,149,0],[-197,83,213,59],[-139,69,251,96],[-47,65,237,92],[58,69,208,76],[114,89,184,56],[144,128,128,0]],fur,skunk?ink:0xa79e90,
+      skunk?(up,x)=>up>.38&&(x>=58||up<.91)?white:fur:fur);
+    profile([[76,146,146,0],[115,95,200,58],[158,92,187,55],[208,94,147,32],[249,108,132,13],[252,118,118,0]],faceFur,skunk?ink:white);
+    oval(247,122,0,13,11,16,possum?skin:ink);
+    for(const s of sides){
+      oval(119,187,s*47,20,possum?30:20,10,ink);
+      if(!skunk&&!possum){
+        oval(179,151,s*42,40,22,12,ink,-.16);
+        oval(179,171,s*39,32,7,10,white,-.22);
+      }
+      oval(180,149,s*40,11,11,8,skunk?0x886449:0xc59559);
+      eye(182,149,46,8,s);
+      for(const back of [true,false]){
+        const x=(back?-145:75)+s*10,z=s*(back?56:48);
+        stroke([[x,143,z,41],[x+(back?17:-10),76,z,26],[x-7,21,z,15,ink],[x,9,z,12,ink]],fur);
+        oval(x+11,10,z,29,10,16,possum?skin:ink);
+      }
+    }
+    if(skunk){
+      stroke([[148,190,0,7],[174,178,0,5],[209,147,0,3],[236,133,0,1]],white);
+      stroke([[-178,160,0,29],[-250,225,0,54],[-279,315,0,76],[-260,400,0,85],[-195,453,0,64],[-120,458,0,0]],fur,10);
+      for(const s of sides)stroke([[-196,188,s*23,11],[-260,249,s*55,17],[-277,320,s*69,21],[-254,400,s*78,20],[-195,454,s*56,15],[-124,457,0,0]],white);
+    }else if(possum){
+      stroke([[-182,145,0,22],[-260,85,0,16],[-345,36,6,12,skin],[-455,14,32,8,skin],[-524,16,86,4,skin],[-542,39,112,0,skin]],ink);
+    }else{
+      stroke([[-183,136,0,36],[-231,117,0,47,ink],[-272,91,0,49],[-316,71,0,49,ink],[-357,58,5,46],[-401,51,16,44,ink],[-441,49,34,38],[-477,52,50,26,ink],[-499,57,61,0,ink]],0xc5b9a7,9);
+    }
+    return name;
+  }
+  const bob=name==='Lynx rufus',cat=bob||name==='Puma concolor';
+  const red=name==='Vulpes vulpes',gray=name==='Urocyon cinereoargenteus',fox=red||gray;
+  if(cat||fox||name==='Canis latrans'){
+    // Scale the entire rig, including feet and markings, for smaller adults.
+    scale=bob?.61:fox?.53:cat?1:.82;
+    const coat=bob?0xb18a61:cat?0xc78e56:red?0xc45928:gray?0x827f7a:0xa68b68;
+    const light=0xefd8b4,dark=cat?0x423028:0x504439;
+    const flank=gray?0xbe6135:coat;
+    profile([[-610,531,531,0],[-563,391,678,118],[-420,335,750,157],[-196,362,712,135],[53,308,702,150],[232,286,738,174],[354,366,759,135],[447,605,605,0]],coat,light,cat?coat:gray?0x55535a:red?coat:0x726755);
+    stroke([[254,548,0,161],[394,653,0,138],[508,726,0,108]],coat,10);
+    const nose=cat?709:801;
+    profile([[393,723,723,0],[469,622,838,101],[558,610,850,123],[636,623,806,95],[nose,649,718,40],[nose+8,680,680,0]],coat,light);
+    for(const s of sides){
+      const z=86*s;
+      if(cat&&!bob)oval(489,829,z,51,58,29,dark,-.3);
+      else stroke([[489,789,z,61],[467,bob?912:959,112*s,18],[450,bob?954:985,121*s,0,dark]],coat);
+      oval(510,835,z,30,cat?34:51,23,0xbf8268,-.22);
+      oval(616,750,s*91,33,21,15,dark,.24);
+      oval(623,752,s*99,18,15,10,0xe4bb62);
+      eye(628,753,105,10,s);
+      oval(nose-38,664,s*37,56,37,42,white);
+      if(cat)oval(650,681,s*76,24,12,12,dark,-.68);
+      for(const hind of [true,false]){
+        const x=(hind?-417:251)+s*(hind?40:-37),w=s*105;
+        oval(x,469,w,hind?140:96,hind?224:198,79,coat,hind?.49:-.15);
+        stroke([[x,460,w,88],[x+(hind?60:-23),305,w,68],[x-(hind?84:6),159,w,43],[x-(hind?50:0),48,w,36,red?ink:flank]],flank);
+        oval(x+(hind?-17:34),33,w,cat?77:62,33,49,red?ink:light);
+      }
+      if(bob)for(let i=0;i<8;i++)oval(-318+i*73,494+61*(i%2),s*(i<5?133:146),22,15,13,dark,.49);
+    }
+    oval(nose,699,0,28,22,45,ink);
+    if(bob)stroke([[-551,562,0,47],[-674,521,0,48],[-742,490,0,32,dark],[-763,475,0,0,dark]],coat);
+    else if(cat)stroke([[-535,554,0,56],[-720,476,0,46],[-849,253,0,40],[-992,103,0,39],[-1144,82,15,40],[-1251,129,43,43,dark],[-1278,170,64,30,dark],[-1276,191,72,0,dark]],coat,9);
+    else stroke([[-540,549,0,55],[-725,440,0,98],[-905,261,0,fox?126:92],[-1081,168,0,90,gray?ink:coat],[-1238,139,0,0,red?white:ink]],coat,9);
+    return name;
   }
   if(name==='Hydrochoerus hydrochaeris'){
     const tawny=0xac774e,light=0xca9666,dark=0x684535,feet=0x503731;

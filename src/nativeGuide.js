@@ -296,10 +296,10 @@ export function nativeGuide(host,state,point,openRegion) {
         describe(page,row,{...data,notes,nearby:item.nearby,fishReference:place.value==='fin',region:regions[place.value.slice(6)]},site,i=>{
           place.value=keys[i];filter(true);
         },signal);
-        const mappedOnly=row.life&&!row.life.shape&&(!row.life.local||row.life.aphia);
+        const mappedOnly=row[4]!=='animal'&&row[4]!=='bird'&&row.life&&!row.life.shape&&(!row.life.local||row.life.aphia);
         const stage=element('div','animal-stage');
         const label=element('small','nature-caption',t('nature.approx','3D illustration · Size, shape and colors are estimates.'));
-        if(row.life?.aphia)label.textContent=row.life.shape==='range'
+        if(row.life?.aphia)label.textContent=row.life.shape==='range'&&row[4]!=='animal'&&row[4]!=='bird'
           ?t('nature.seaGlobe','Reported locations · Anatomy unresolved')
           :t('nature.seaModel','Group illustration · Approximate shape and colors, shown to fit.');
         if(!mappedOnly)(page.querySelector('i')||page.querySelector('h2')).after(stage,label);

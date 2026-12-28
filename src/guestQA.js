@@ -135,8 +135,8 @@ async function launch(){
   frame.title='World · artwork and interaction QA · published fits only';
   // New tabs do not inherit credentialless storage. Keep external navigation
   // (including Google Street View) out of the user's regular browser profile.
-  // Hosted guest Play requires a native form submission for the age and privacy choices.
-  frame.sandbox='allow-scripts allow-same-origin allow-pointer-lock'+(hosted?' allow-forms':'');
+  // Guest Play submits the same native age and privacy form on both allowed origins.
+  frame.sandbox='allow-scripts allow-same-origin allow-pointer-lock allow-forms';
   frame.allow='fullscreen; gamepad';
   frame.style.cssText='position:fixed;inset:0;border:0;width:100%;height:100%';
   // Build a fresh URL. Never inherit invitations, identity or arbitrary flags.
@@ -159,6 +159,7 @@ async function launch(){
   const time=query.get('time');
   if(query.getAll('time').length===1&&/^\d{1,10}$/.test(time))target.searchParams.set('time',time);
   if(query.get('meter')==='1')target.searchParams.set('meter','1');
+  if(location.origin==='http://localhost:8801'&&location.hash==='#dev'&&query.get('wallTrace')==='1')target.searchParams.set('wallTrace','1');
   const fps=query.get('fps');
   if(/^\d{2,3}$/.test(fps)&&Number(fps)>=10&&Number(fps)<=120)target.searchParams.set('fps',fps);
   for(const key of ['music','audio'])if(query.get(key)==='0')target.searchParams.set(key,'0');

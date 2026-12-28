@@ -17,7 +17,7 @@ function level(upper){
   const stairs={id:'gallery-stair',kind:'stairs',x:-8.42,z:upper?-3.5:-12.9,to:[other]}
   if(!upper)stairs.flights=[{to:other,runs:[[-8.42,-12,-8.42,-4.4,2,rise,25]]}]
   const lift={id:'gallery-lift',kind:'lift',x:8.42,z:-4.6,liftDir:-1,shaftClear:true,to:[other]}
-  return {building:id,id:upper?'2':'1',revision:1,floorLabel:upper?'F2':'F1',y:upper?rise:0,
+  return {building:id,id:upper?'2':'1',revision:upper?1:2,floorLabel:upper?'F2':'F1',y:upper?rise:0,
     features:[stairs,lift,...upper?[]:[{kind:'exit',id:'madison',name:'Madison Avenue',x:0,z:0,outdoors:true,to:[]}]],
     rooms:upper?[room(-10,-4.4,20.6,3.2,'Gallery'),room(-10,-22,3.6,17.6,''),room(6.4,-22,4.2,17.6,'')]:
       [room(-10,-4,20.6,4,'','hall'),room(-10,-22,20.6,18,'Sanctuary'),room(-10,-28.6,20.6,6.6,'Chancel')],
@@ -85,10 +85,25 @@ function church(door,yaw){
     wall(side*3.96,2.94,-4,4.56,1.26,.18,oak)
     pane(side*3.96,1.885,-4,4.56,2.11,.035,'clear')
     for(let k=0;k<5;k++)box(side*(1.69+1.12*k),1.92,-4,.105,3.84,.22,oak)
-    box(side*1.76,1.47,-3.24,.12,2.94,1.48,oak,true)
+    // PACA, restored main entrance. Open glass pair seen from the narthex.
+    const leaf=side*1.69
+    pane(leaf,1.47,-3.24,.036,2.9,1.48,'clear')
+    for(const y of [.055,2.885])box(leaf,y,-3.24,.066,.07,1.48,iron)
+    for(const z of [-3.95,-2.53])box(leaf,1.47,z,.048,2.84,.04,iron)
+    for(const face of [-1,1]){
+      box(leaf+face*.075,1.15,-2.72,.032,.54,.035,walnut)
+      for(const y of [.9,1.4])box(leaf+face*.045,y,-2.72,.09,.032,.035,gold)
+    }
+    // Match the projection of the paired pulls on both sides of the glass.
+    obstacles.push({x:leaf,y:1.15,z:-2.72,w:.184,h:.57,d:.035})
+    box(side*1.05,.006,-12.02,.081,.012,15.96,'#365452')
     wall(side*6.08,0,-2.6,.18,4.1,2.68,oak)
     for(let j=0;j<4;j++)box(side*5.72,4+j*2.6,.18,.54,.23,.69,cream)
   }
+  // Flush stone threshold and pale marble between the dark aisle inlays.
+  box(0,.007,-4,3.32,.014,.15,'#365452')
+  for(let j=0;j<16;j++)for(const side of [-1,1])
+    box(side*.504,.005,-4.565-j*.995,1.004,.01,.989,(j+(side>0?1:0))%3?'#eadac2':'#e5d4bb')
   wall(0,3.46,-.2,3.36,1.34,.4,lime)
   pane(0,3.23,-.17,3.36,.46,.03,'clear')
   wall(0,2.94,-4,3.36,1.26,.19,oak)

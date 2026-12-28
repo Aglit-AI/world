@@ -66,6 +66,23 @@ export function surveyRoof(b){
       p[1]=adj.length&&votes+Number(high[i])>(adj.length+1)/2?hi:lo;
     });
   }
+  // McLaughlin's steel-truss roof has a raised east attic behind the
+  // roundel. The generic hip pins every perimeter sample to 19.70 m,
+  // leaving the 23.87 m pediment hanging in space. Use the SAME indexed
+  // surface for the roof, wall closure and height queries. No overlay.
+  // https://engineering.berkeley.edu/wp-content/uploads/2025/04/20200730_Facilities_AVL_0109.jpg
+  if(b.name==='McLaughlin Hall'&&b.x===-107.2&&b.z===-196.8&&b.rim[0].length===9){
+    const r=b.rim[0],[a,c,top]=r[5],[e,f]=r[7];
+    const width=Math.hypot(e-a,f-c),nx=(f-c)/width,nz=(a-e)/width;
+    for(const v of vertices){
+      const dx=v[0]-(a+e)/2,dz=v[2]-(c+f)/2;
+      const depth=-dx*nx-dz*nz,side=Math.abs(dx*nz-dz*nx);
+      // Fit the high survey cluster on the portal, returning into the
+      // main pitch over the first two bays. Keep the north wing low.
+      const weight=Math.max(0,Math.min(1,(width/2-side)/1.55,(10-depth)/4));
+      if(weight>0)v[1]=Math.max(v[1],b.eave+(top-b.eave)*weight);
+    }
+  }
   // Doe's long north ridge runs all the way to both arched ends.
   // Survey returns along the verge rise from 12.1 to about 15.8 m.
   if(b.name==='Doe Memorial Library'){

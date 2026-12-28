@@ -1,7 +1,7 @@
 // Static direct light sampled on the actual receiving geometry. Heights
 // are relative to the lobby floor. No projected decals or per-bulb lights.
 // The three receiver groups keep the shell and house partition opaque.
-import {house,radius} from './beckmanPlan.js';
+import {house,radius,entrance} from './beckmanPlan.js';
 
 export function mountSurfaces(b,{T,parent,night},slots){
   const art=b.campusArt,data=art.receivers;
@@ -28,6 +28,7 @@ export function mountSurfaces(b,{T,parent,night},slots){
     }
     // Powers and cutoffs are visual estimates, not photometric readings.
     if(material===1){receive(outside,42,12);receive(path,2.8,5.6);}
+    else if(material===3)receive(outside,10,7,-1);
     else if(material===2)receive(wall,4.2,4.8,1);
     else if(x*x+z*z<house*house&&z> -11&&Math.abs(x)<16.8){
       receive(down,2.3,7.3,-1);
@@ -59,12 +60,28 @@ export function mountSurfaces(b,{T,parent,night},slots){
     for(const index of shape.index.array)indices.push(index+offset);
     shape.dispose();record(id,start);
   }
+  // Day and dusk venue views show diagonal joints either side of
+  // the recessed south doors. Only finish the six observed solid bays.
+  // A 20 mm facing over the lower wall's 160 mm outer half-depth.
+  // No horizontal caps, glazing, entry backing or additional walk surface.
+  const face=entrance.z+.18,half=face*Math.tan(Math.PI/32);
+  const color=new T.Color('#f1e7d2'),top=b.eave-(b.base-b.lift+art.level)-.27;
+  for(const bay of [-3,-2,-1,1,2,3]){
+    const angle=bay*Math.PI/16,s=Math.sin(angle),c=Math.cos(angle);
+    const start=indices.length;
+    for(let j=0;j<=24;j++)for(let i=0;i<=10;i++){
+      const u=half*(i/5-1),h=-1.6+(top+1.6)*j/24,k=flux.length;
+      vertex(face*s+u*c,h,face*c-u*s,s,0,c,color,3);
+      if(i&&j)indices.push(k-12,k-11,k,k-12,k,k-1);
+    }
+    record('south/facing/'+bay,start);
+  }
   const geo=new T.BufferGeometry();
   for(const [name,array,size] of [['position',xyz,3],['normal',normals,3],['color',rgb,3],['incident',flux,1],['finishId',finish,1]])
     geo.setAttribute(name,new T.Float32BufferAttribute(array,size));
   geo.setIndex(indices);
   const mat=new T.MeshLambertMaterial({vertexColors:true});
-  mat.customProgramCacheKey=()=>'beckman-receivers-3';
+  mat.customProgramCacheKey=()=>'beckman-receivers-4';
   mat.onBeforeCompile=shader=>{
     shader.uniforms.beckmanDusk=night;
     const fields='varying vec3 hallPoint; varying float hallLight; varying float hallFinish;\n';
@@ -78,14 +95,22 @@ export function mountSurfaces(b,{T,parent,night},slots){
       float stone=sin(92.*p.x+57.*p.y)*sin(88.*p.z+33.*p.x);
       float plaster=sin(117.*p.y+13.*p.z)*sin(102.*p.z-51.*p.y);
       float pattern=hallFinish<.5?.055*grain:(hallFinish<1.5?.067*stone:.034*plaster);
-      if(hallFinish>1.5){
+      if(hallFinish>2.5){
+        // Estimated joint pitch. Filter the diagonals at grazing angles.
+        float u=atan(p.x,p.z)*23./1.55;
+        vec2 grid=vec2(u+p.y/1.92,u-p.y/1.92);
+        vec2 aa=max(fwidth(grid),vec2(.001));
+        vec2 joint=1.-smoothstep(vec2(.005),vec2(.005)+aa,abs(fract(grid+.5)-.5));
+        joint*=min(vec2(1.),vec2(.015)/aa);
+        diffuseColor.rgb*=1.-.32*max(joint.x,joint.y);
+      }else if(hallFinish>1.5){
         vec2 dots=p.zy/.26;
         dots.x+=.5*mod(floor(dots.y),2.);
         float motif=1.-smoothstep(.085,.17,length(fract(dots)-.5));
         diffuseColor.rgb*=1.-.21*motif*(1.-smoothstep(.1,.5,length(fwidth(p.zy/.26))));
       }
       diffuseColor.rgb*=1.+pattern*(1.-smoothstep(.004,.035,length(fwidth(p))));`).replace(
-      '#include <opaque_fragment>',`float response=abs(hallFinish-1.)<.5?mix(.04,1.25,beckmanDusk):mix(.68,1.,beckmanDusk);
+      '#include <opaque_fragment>',`float response=(hallFinish>2.5||abs(hallFinish-1.)<.5)?mix(.04,1.25,beckmanDusk):mix(.68,1.,beckmanDusk);
       outgoingLight+=diffuseColor.rgb*vec3(1.,.67,.34)*hallLight*response;
       #include <opaque_fragment>`);
   };

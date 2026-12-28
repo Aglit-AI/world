@@ -10,7 +10,7 @@ export const newmanRing=[[359.76,763.85],[356.99,723.39],[385.15,721.45],[385.72
 const yaw=.0687,c=Math.cos(yaw),s=Math.sin(yaw),X=356.99,Z=723.39;
 export const point=(u,v)=>[X+c*u+s*v,Z-s*u+c*v];
 const local=(x,z)=>[(x-X)*c-(z-Z)*s,(x-X)*s+(z-Z)*c];
-const revision='newman-2';
+const revision='newman-3';
 export default {ring:newmanRing};
 export function matchesNewman(h,inside,dx=0,dz=0){
   const x=h.x-dx,z=h.z-dz;
@@ -126,12 +126,21 @@ export function newman(parent,ground,offset){
     block('#763d26',x-.26*Math.sin(a),.76,z-.26*Math.cos(a),4.72,.51,.09,a);
     for(const i of [-2,2])b(oak,x+i*Math.cos(a),.22,z-i*Math.sin(a),.11,.44,.47,0,a);
   }
-  // Court grade rises from the inside edge of the public approach.
-  const start=at(34,-8)-floor+.09,run=16.23;
-  const angle=Math.atan2(-start,run);
-  b('#c5bdaf',34,start/2-.1,.115,11,.2,Math.hypot(run,start),-angle);
-  solid(34,start-.1,.115,11,.2,run,0,{tilt:-start,thick:.2});
-  for(let i=1;i<9;i++)b('#8d867b',34,start*(1-i/9)+.006,-8+run*i/9,11,.012,.033);
+  // End the court grade at the canopy lip. The full outward leaf sweep
+  // stays on the gallery datum, including the return walk from the chapel.
+  const start=at(34,-8)-floor+.09,lip=6.3,run=lip+8;
+  const angle=Math.atan2(-start,run),length=Math.hypot(run,start);
+  // Offset along the slab normal so its top endpoints match the contact.
+  b('#c5bdaf',34,start/2-.1*Math.cos(angle),lip-run/2+.1*Math.sin(angle),
+    11,.2,length,-angle);
+  solid(34,start-.1,lip-run/2,11,.2,run,0,{tilt:-start,thick:.2});
+  for(let i=1;i<8;i++)b('#8d867b',34,start*(1-i/8)+.003,-8+run*i/8,11,.008,.033,-angle);
+  const depth=8.23-lip;
+  block('#b6afa2',34,-.1,lip+depth/2,11,.2,depth);
+  b('#827d73',34,.002,lip,11,.006,.035);
+  for(const u of [29.2,31,32.8,35.2,37,38.8])
+    b('#91897f',u,.002,lip+depth/2,.022,.006,depth);
+  b('#746c61',34,.004,8.095,2.4,.008,.12);
   for(let i=0;i<12;i++){
     const x=39.9+.29*Math.sin(i*7),z=-4+i*.87,h=at(x,z)-floor;
     for(let j=0;j<9;j++){

@@ -1,4 +1,4 @@
-import {moffittCuts,installMoffitt} from './moffittDoors.js';
+import {moffittCuts,installMoffitt,moffittDatum} from './moffittDoors.js';
 import {fsmTerraceDetail} from './fsmTerraceDetail.js';
 // Moffitt Undergraduate Library. The reference elevation shows a deep
 // canopy, pierced concrete guards and shaded study bands above a sloped path.
@@ -42,14 +42,16 @@ export function moffittFront(b,{i,ring,sign,ground,box,tri,quad,signs,parent,con
   band(top-.54,.13,1.83,.88,shadow);
   const n=Math.max(1,Math.round(length/6)),pitch=length/n;
   const heights=Array.from({length:n+1},(_,j)=>grade(j*pitch));
-  const rise=4.04;
+  // Register the bands to the permanent F3 sill. The measured roof edge
+  // is about .45 m higher than four nominal rises above the threshold.
+  const rise=4.04,sill=moffittDatum(ground);
   for(let row=1;row<=5;row++){
-    const floor=top-rise*row;
+    const floor=sill+(4-row)*rise;
     if(floor+rise<Math.min(...heights))break;
     for(let j=0;j<n;j++){
       const lo=j*pitch,hi=lo+pitch;
       const bottom=Math.max(floor+.22,Math.min(heights[j],heights[j+1])+.13);
-      const head=floor+rise-.54;
+      const head=(row===1?top:floor+rise)-.54;
       if(head-bottom<.65)continue;
       // One sheet per clear span. The concrete piers and bronze divisions
       // remain separate, and span() keeps both accessible entries clear.
@@ -60,7 +62,16 @@ export function moffittFront(b,{i,ring,sign,ground,box,tri,quad,signs,parent,con
         span(start,start+.075,(bottom+head)/2,head-bottom,.14,.18,bronze);
       }
       span(lo,hi,head-.48,.08,.11,.18,bronze);
-      if(floor<bottom-.49)continue;
+      // A ground-level threshold has neither a cantilever nor a guard.
+      // Require space under the projecting fascia at both ends of the bay.
+      if(floor-.34<=Math.max(heights[j],heights[j+1]))continue;
+      const ledge=(y,h,d,out,tint)=>{
+        const reach=out+d/2;
+        span(lo-(!j&&corner?reach:0),hi+(j===n-1&&end?reach:0),y,h,d,out,tint);
+      };
+      ledge(floor-.03,.43,1.57,.75,edge);
+      ledge(floor+.14,.17,1.62,.77,cap);
+      ledge(floor-.29,.1,1.44,.7,shadow);
       // Small openings between the solid upstand and concrete rail.
       span(lo,hi,floor+.49,.64,.25,1.36,(j+row)%3?stone:'#afa99e');
       span(lo,hi,floor+1.16,.17,.32,1.36,cap);
@@ -69,9 +80,6 @@ export function moffittFront(b,{i,ring,sign,ground,box,tri,quad,signs,parent,con
         span(t,t+.18,floor+.94,.31,.24,1.36,cap);
       }
     }
-    band(floor-.03,.43,1.57,.75,edge);
-    band(floor+.14,.17,1.62,.77,cap);
-    band(floor-.29,.1,1.44,.7,shadow);
   }
   // Cast concrete cores at the turns. A few reveals mark the formwork
   // without generating a separate material or mesh per panel.

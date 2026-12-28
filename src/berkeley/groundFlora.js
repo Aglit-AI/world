@@ -6,7 +6,7 @@ import {illustrate} from '../wildlife/illustration.js';
 
 export function groundFlora(frame,roads,ground,origin,blocked,root){
   const plants=new Set(),max=compactGraphics?1:3;
-  let rows=[],last,water,revision,artRevision;
+  let rows=[],last,water,revision;
   function drop(p){
     p.load.abort();plants.delete(p);
     if(p.figure){p.figure.obj.removeFromParent();p.figure.free()}
@@ -17,7 +17,7 @@ export function groundFlora(frame,roads,ground,origin,blocked,root){
   }
   function fits(p){
     const {x,z,r}=p;
-    if(roads.campusFloor?.(x,z,ground(x,z))||blocked(x,z)||!roads.clearSite(x,z,r)||roads.fishingWater(x,z,true))return false;
+    if(roads.indoorHabitat(x,z,ground(x,z),r)||blocked(x,z)||!roads.clearSite(x,z,r)||roads.fishingWater(x,z,true))return false;
     if(!['woods','grass','scrub','field'].includes(roads.surface(x,z)))return false;
     // Art can load after the street. Honor the same local footprint and
     // camera clearance as generated trees, including for late shrub meshes.
@@ -61,9 +61,8 @@ export function groundFlora(frame,roads,ground,origin,blocked,root){
       rows=entries.filter(e=>e.cl==='Plantae'&&e.form&&!/climb|epiphy|vine|aquatic|parasite|liana|hydro/i.test(e.form));
     }
     if(!rows.length||!root)return;
-    const dirty=revision!==roads.generation||water!==roads.waterVersion||artRevision!==roads.artGeneration;
-    artRevision=roads.artGeneration;
-    revision=roads.generation;water=roads.waterVersion;
+    const dirty=revision!==roads.habitatVersion()||water!==roads.waterVersion;
+    revision=roads.habitatVersion();water=roads.waterVersion;
     for(const p of plants){
       if((x-p.x)**2+(z-p.z)**2>31**2||dirty&&!fits(p))drop(p);
       else if(dirty&&p.figure)p.figure.obj.position.y=ground(p.x,p.z);

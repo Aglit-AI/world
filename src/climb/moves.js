@@ -21,6 +21,8 @@ const AUTO = { wall: 1, rock: 1, roof: 1, smooth: 1 }, sin = Math.sin, PI = Math
 
 export function createMover(S, ground, say = () => {}) {
   let m = null, pressed = null, push = 0, wait = 0; const _o = { x: 0, z: 0, hit: false };
+  // World-space origin and normal of a continuous grounded press.
+  let pressX = 0, pressZ = 0, pressNX = 0, pressNZ = 0;
   const end = (base, vx = 0, vy = 0, vz = 0) => { m = null; push = 0; return { done: true, base, vx, vy, vz }; };
   const face = (b, ux, uz, dt) => { let d = Math.atan2(ux, uz) - b.yaw; d = Math.atan2(sin(d), Math.cos(d)); b.yaw += d * (1 - Math.exp(-16 * dt)); };
   /** A way through points [x, y, z, at]; at = 0..1 of the time. */
@@ -65,35 +67,61 @@ export function createMover(S, ground, say = () => {}) {
   function start(dt, i, b) {
     if (i.wm < 0.4) { push = 0; return; }
     const onFeet = i.base === 'ground' || i.base === 'dash', pace = Math.hypot(i.vx, i.vz), u = [i.wx, i.wz];
+    if (!onFeet || i.jump || !i.walkUp) pressNX = pressNZ = 0; // start a fresh grounded press on return
     const flying = i.base === 'glide';
     if (!onFeet && i.base !== 'air' && !flying) return;
+    // Let falling feet reach a nearby floor before seeking another
+    // hold. Keep ledge catches available over a real drop.
+    if (i.walkUp && !onFeet && !flying && i.vy <= 0 && !i.jump) {
+      const floor = Math.max(ground(b.x,b.z),S.floor(b.x,b.z,b.y+.04,.05));
+      if (b.y-floor <= .45 || i.drop) { push=0; pressed=null; return; }
+    }
     const reach = Math.max(onFeet ? 0.5 + Math.min(pace, 10) * 0.1 : 0.66, i.walkUp ? (i.walkUp + .24) * 1.65 : .28);
     const v = survey(S, b.x, b.z, b.y, u[0], u[1], reach, onFeet ? CLIMB.step : CLIMB.air, ground);
     if (!v && onFeet && i.walkUp && i.hands && i.jump && !i.drop && pace < 3.2) {
       push = 0; ontoPlant(b, u); return;
     }
-    if (!v || v.into < (i.walkUp ? .37 : .5)) { push = 0; return; }
+    // Require a sustained approach into a single face. Directional jumps
+    // and deliberate flight contacts retain their original acquisition cone.
+    const automatic = i.walkUp && onFeet && !i.jump;
+    const alignment = !i.walkUp ? .5 : automatic ? .68 : flying || i.jump ? .37 : .55;
+    if (!v || v.into < alignment || (automatic && (i.wm < .55 || i.drop))) {
+      push = 0; pressed = null; return;
+    }
     // Walk up to a bench or examine a plinth without vaulting it on
     // approach. Start the timer at contact, facing the same fixed prop.
     const prop = onFeet && i.walkUp && v.kind === 'thing' && v.q.fixed;
     if (prop && (i.drop || v.into < .6)) { push = 0; return; }
-    if (prop && pressed !== v.q) push = 0;
-    pressed = prop ? v.q : null;
+    if (i.walkUp && pressed !== v.q) push = 0;
+    if (automatic) {
+      // A diagonal wish can meet the .68 cone while collision resolution
+      // still lets the feet slide along the wall. One solid may also own
+      // both faces of a jamb. Require pressure at the same place and face.
+      // Ignore normal travel into contact. Allow 12 cm of lateral settling
+      // (under a third of the body radius) and small changes in normal.
+      const along = (b.x - pressX) * pressNZ - (b.z - pressZ) * pressNX;
+      if (!push || Math.abs(along) > .12 || v.nx * pressNX + v.nz * pressNZ < .9) {
+        push = 0;
+        pressX = b.x; pressZ = b.z; pressNX = v.nx; pressNZ = v.nz;
+      }
+    }
+    pressed = i.walkUp ? v.q : null;
     if (i.walkUp ? v.d*v.into < i.walkUp+(prop ? .1 : .2) : v.d < .62) push += dt;
     else push = 0;
-    if (prop && push < .18 && !i.jump) return;
+    // A run along a curb or rail should not vault it on the first frame.
+    if (automatic && push < .18) return;
     // Streamed shells can expose their roof solid directly at a facade.
     // A fixed plinth extends down into terrain (lo = -Infinity). Its
     // visible top still has a finite height. Never infer this for actors.
     const auto = AUTO[v.kind] || (i.walkUp && v.kind === 'thing' && (v.q.fixed || Number.isFinite(v.q.lo)) && Number.isFinite(v.q.top));
     if (onFeet && i.walkUp && i.hands && i.breath > 0 && !i.drop &&
-        push >= .22 && auto && Number.isFinite(v.top) && v.top - b.y > CLIMB.vault) {
+        push >= .30 && auto && Number.isFinite(v.top) && v.top - b.y > CLIMB.vault) {
       m = { k: 'wall', approach: true, limit: Infinity, t: 0, ux: -v.nx, uz: -v.nz, leap: 0, lx: 0, lz: 1 };
       push = 0;
       return;
     }
     if (onFeet) {
-      const rise = v.top - b.y; if (!auto || !v.lip || rise > CLIMB.vault || !i.hands || (pace < 3.2 && push < 0.3)) return;
+      const rise = v.top - b.y; if (!auto || !v.lip || rise > CLIMB.vault || !i.hands || (pace < 3.2 && push < 0.3 && !(i.walkUp && i.jump))) return;
       if (v.deep <= CLIMB.thin && clearOver(v)) over(b, v, u, clamp(pace, 4.2, 9)); else if (v.land) onto(b, v, u, 0.34, Math.min(pace, 5)); return;
     }
     if (!i.hands || (!flying && (i.vy > 5 || i.vy < -17 || i.t < 0.08))) return;
@@ -153,6 +181,14 @@ export function createMover(S, ground, say = () => {}) {
     if (ny > m.limit) { ny = Math.max(b.y, m.limit); say('Jump to leap from the branches.'); }
     if (mz > 0) { const c = S.ceiling(b.x, b.z, b.y); if (ny > c - 1.7) { ny = Math.max(b.y, c - 1.7); low = true; } }
     for (const [ax, az] of [[sx, sz], [0, 0]]) { const tx = x0 + ax + m.ux * 0.14, tz = z0 + az + m.uz * 0.14; S.resolve(tx, tz, 0.38, ny + 0.1, _o); const l = Math.hypot(_o.x - tx, _o.z - tz); if (_o.hit && l > 1e-3 && l < 0.6) { b.x = _o.x; b.z = _o.z; const k = 1 - Math.exp(-14 * dt); m.ux = lerp(m.ux, -(_o.x - tx) / l, k); m.uz = lerp(m.uz, -(_o.z - tz) / l, k); const n = Math.hypot(m.ux, m.uz) || 1; m.ux /= n; m.uz /= n; hold = true; break; } }
+    // Resolve reports any collision, including no-grip rails. Require
+    // the wall survey to confirm a live grip before bridging a gap.
+    if (i.walkUp && !survey(S,b.x,b.z,b.y,m.ux,m.uz,.8,CLIMB.air,ground)) {
+      wait = .45;
+      b.x=x0; b.z=z0;
+      const floor = Math.max(ground(x0,z0),S.floor(x0,z0,y0+.025,.05));
+      return end(Math.abs(y0-floor)<=.04 ? 'ground' : 'air');
+    }
     if (!hold && !(m.gap > 0.6)) { const q = Math.min(2.5 * dt, 0.2); m.gap = (m.gap || 0) + q; b.x += m.ux * q; b.z += m.uz * q; hold = true; ny = b.y; } else if (hold) m.gap = 0;      // caught from a little way off: in to the wall first
     if (hold) b.y = Math.max(ny, g); face(b, m.ux, m.uz, dt);
     if (mz < 0 && b.y <= g + 0.02) return end('ground');

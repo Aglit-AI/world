@@ -113,13 +113,22 @@ html body #net.docked .net-stack .net-talk {
 }
 /* Keep the 44px touch target and Safari-safe 16px font. The transparent
    top and bottom borders leave a 32px card with 7.5px corners at .75 scale. */
-html body #net.docked .net-stack .net-talk input {
+html body #net.docked .net-stack .net-talk :is(input,.net-draft) {
   flex:none;position:absolute;inset:0 auto auto 0;width:133.333333%;height:58.666667px;
   transform-origin:top left;transform:scale(.75);min-width:0;
   padding:0 86px 0 10px;border:solid transparent;border-width:8px 0;border-radius:10px / 18px;
   font:600 16px/1.3 var(--f-body);background:#10283dd9 padding-box;color:#fffaf1;
   box-shadow:inset 0 0 0 1.33px #ffe2a185;
 }
+/* Paint only the highlight over the native field. Keep selection, IME and caret native. */
+html body #net.docked .net-stack .net-talk .net-draft {
+  pointer-events:none;user-select:none;white-space:pre;overflow:hidden;line-height:42.666667px;
+  color:transparent;text-shadow:none;background:none;box-shadow:none;
+  clip-path:inset(0 86px 0 10px);
+}
+#net .net-mention {background:rgb(255 214 108 / 24%);border-radius:.25em}
+#net .net-log .net-mention {color:#ffe196;font-weight:800}
+#net .net-draft .net-mention {box-shadow:inset 0 -2px #ffda78}
 html body #net.docked .net-stack .net-talk input::placeholder {
   color:#fffaf1;opacity:.92;font:600 16px/1.3 var(--f-body);
 }

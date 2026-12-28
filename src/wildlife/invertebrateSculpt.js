@@ -85,10 +85,10 @@ export function invertebrateSculpt(row,tri){
   r*=breadth;
   const rings=19,n=6;let old;
   for(let i=0;i<=rings;i++){
-   const t=i/rings,a=-T*1.62*(1-t),w=r*(.045+.49*t*t),d=r*(.05+.46*t*t);
+   const t=i/rings,a=-T*(upright?2.64:1.62)*reachRatio*(1-t),w=r*(.045+.49*t*t),d=r*(.05+.46*t*t);
    const next=[];
    for(let k=0;k<n;k++){
-    const h=T*k/n,b=d+w*cos(h),lat=w*sin(h)+r*(1-t)*(upright?1.43:.47);
+    const h=T*k/n,b=d+w*cos(h),lat=w*sin(h)+r*(1-t)*(upright?(f==='Turritellidae'?2.18:1.43):f==='Planorbidae'?.12:.47);
     next.push(upright?add(p,b*sin(a),lat,b*cos(a)):add(p,lat,-b*sin(a),b*cos(a)));
    }
    if(i)for(let k=0;k<n;k++){
@@ -103,6 +103,14 @@ export function invertebrateSculpt(row,tri){
    fly=o==='Diptera',wasp=o==='Hymenoptera'&&!ant&&!bee,grass=o==='Orthoptera',mantis=o==='Mantodea',
    stick=o==='Phasmida',bug=o==='Hemiptera',skate=f==='Gerridae',lady=f==='Coccinellidae',stag=f==='Lucanidae',
    leaf=f==='Phylliidae',hopper=f==='Tettigoniidae',ear=o==='Dermaptera',bumble=g==='Bombus',cicada=f==='Cicadidae';
+  // Field marks: https://hort.extension.wisc.edu/articles/rove-beetles-staphylinidae/
+  // Separate the wing covers from the abdomen, including the exposed
+  // flexible segments of a rove beetle. Both sides share one set of ratios.
+  const rove=f==='Staphylinidae',weevil=f==='Curculionidae',scarab=f==='Scarabaeidae';
+  const runner=f==='Carabidae',jewel=f==='Buprestidae',longhorn=f==='Cerambycidae';
+  const crane=/^(Limoniidae|Tipulidae|Pediciidae)$/.test(f),mosquito=f==='Culicidae';
+  const hopperWing=f==='Cicadellidae',caddis=o==='Trichoptera',thrips=o==='Thysanoptera';
+  const aphid=f==='Aphididae',flea=o==='Siphonaptera',silver=o==='Zygentoma'||o==='Archaeognatha';
   const damselfly=odon&&/^(Coenagrionidae|Calopterygidae|Lestidae|Euphaeidae|Platycnemididae)$/.test(f);
   const butterfly=lep&&/^(Nymphalidae|Pieridae|Papilionidae|Hesperiidae|Lycaenidae|Riodinidae)$/.test(f);
   const blue=pick([0x3087ae,0x57b8ce,0x29758b]);
@@ -118,25 +126,30 @@ export function invertebrateSculpt(row,tri){
   else if(fly)size(.006,.014);
   else size(.009,.025);
   // Lepidopteran scale is wingspan. Other insect scale is approximate body length.
-  const slender=stick||mantis||skate,slim=slender||odon;
-  const h=lep?.071:slender?.22:odon?.13:lady?.204:range(.144,.193);
+  const slender=stick||mantis||skate,slim=slender||odon||mosquito||crane||thrips;
+  const h=lep?.071:crane?.32:mosquito?.24:slender?.22:odon?.13:lady?.204:range(.144,.193);
   const head=[0,h+(mantis?.245:stick?.045:0),lep?.126:odon?.404:.391];
   const chest=[0,h,lep?.056:odon?.29:mantis?.093:.199];
   const abd=[0,h+(grass?.036:0),lep?-.076:odon?-.098:ant||wasp?-.27:-.152];
-  const width=lep?(butterfly?.031:.047):slim?.045:lady?.321:leaf?.19:bee?.163:ant?.123:beetle?.218:grass?.112:.154;
+  const width=rove?.113:scarab?.269:jewel||longhorn||hopperWing?.149:runner?.184:flea?.061:aphid?.19:lep?(butterfly?.031:.047):slim?.045:lady?.321:leaf?.19:bee?.163:ant?.123:beetle?.218:grass?.112:.154;
   const radius=lep?.039:odon?.074:mantis?.087:stick?.052:lady?.111:.106;
   oval(head,radius,radius*.84,radius*.94,lady?ink:body);
   eyes(head,radius*.72,radius*.21,radius*.51,radius*(odon||fly?.63:.31),odon?0x193931:fly?0x742925:0x100f15);
-  if(!odon)feelers(head,lep?.118:f==='Cerambycidae'?.81:grass&&f!=='Acrididae'?.62:fly?.056:.196,lep?.083:fly?.05:.206,butterfly);
+  if(weevil||mosquito){
+    const tip=add(head,0,weevil?-.09:.02,(weevil?.213:.36)*reachRatio);
+    link(head,tip,weevil?.049:.009,weevil?.028:.001,body,6);
+    if(weevil)feelers(mix(head,tip,.72),.137,.084,true);
+  }
+  if(!odon&&!weevil)feelers(head,caddis?.59:lep?.118:f==='Cerambycidae'?.81:grass&&f!=='Acrididae'?.62:fly?.056:.196,lep?.083:fly?.05:.206,butterfly);
   oval(chest,lep?.041:slim?.072:lady?.234:.145,lep?.04:slim?.067:.127,lep?.074:.132,bumble?amber:body);
   if(mantis||stick)link(chest,head,.054,.039,body,5);
   if(ant||wasp)link(chest,abd,.043,.024,body,5);
   for(const s of sides)for(let i=0;i<3;i++){
-   const j=1-i,l=lep?.147:odon?.178:skate?.86:slender?.53:.34;
+   const j=1-i,l=crane?.87:mosquito?.585:runner?.445:lep?.147:odon?.178:skate?.86:slender?.53:.34;
    const p=add(chest,s*l*.125,-l*.099,(lep?.034:.087)*j);
    const k=add(p,s*l*.65,l*.22,l*.48*j);
    const end=[s*l*(i===1?1.18:.957),.004,chest[2]+l*.99*j];
-   if(grass&&i===2){
+   if((grass||flea)&&i===2){
     const knee=add(p,s*.184,.234,-.41),heel=[s*.227,.032,-.122];
     link(p,knee,.093,.034,body,5);link(knee,heel,.025,.017,brown);link(heel,add(heel,s*.02,-.023,-.19),.017,0,brown);
    }else if(mantis&&i===0){
@@ -193,13 +206,37 @@ export function invertebrateSculpt(row,tri){
    }
   }else{
    const chitin=lady?(g==='Chilocorus'||g==='Exochomus'?ink:g==='Illeis'||g==='Psyllobora'?amber:red):body;
-   const high=lep?.031:slim?.047:lady?.218:beetle?.148:bee?.144:grass?.115:.099;
-   const len=wasp||ant?.217:.348;
+   const high=scarab?.19:rove?.082:hopperWing?.074:flea?.158:lep?.031:slim?.047:lady?.218:beetle?.148:bee?.144:grass?.115:.099;
+   const len=wasp||ant?.217:rove?.31:aphid?.257:.348;
    oval(abd,width,high,len,chitin,lady?10:7);
-   if(beetle||ear||grass||bug||o==='Blattodea'){
+   if(rove||silver){
+     for(let j=0;j<6;j++){
+       const taper=1-j*.092;
+       oval(add(abd,0,.007*j,-.012-j*.068),width*taper,high*taper,.068,j%2?body:tone(body,1.27),6);
+     }
+     if(silver)for(const s of [-1,0,1])link(add(abd,0,.04,-.34),add(abd,.134*s,.074,-.67),.009,0,cream);
+   }
+   if(aphid)for(const s of sides)link(add(abd,.093*s,.054,-.145),add(abd,.118*s,.142,-.21),.019,.011,ink);
+   if(caddis||hopperWing||thrips){
+     const spread=thrips?.061:hopperWing?.139:.188;
+     for(const s of sides){
+       const a=add(chest,0,.148,.033),b=add(chest,s*spread,0,.025);
+       const p=add(abd,0,.119,-.426),q=add(abd,s*spread*.54,-.01,-.392);
+       face(a,b,p,body);face(b,q,p,tone(body,1.38));
+       link(a,p,.009,.005,tone(body,1.55));
+     }
+   }
+   if(beetle||ear||grass||bug&&!aphid&&!hopperWing||o==='Blattodea'){
     for(const s of sides){
-     const e=add(abd,s*width*.44,high*.39,0);
-     oval(e,width*.553,high*.69,len*.923,chitin,7);
+     const e=add(abd,s*width*.44,high*.39,rove?.199:0);
+     oval(e,width*.553,high*.69,len*(rove?.391:.923),rove?tone(chitin,1.42):chitin,7);
+     if(jewel||runner||scarab){
+       const edge=tone(chitin,jewel?1.6:.73);
+       for(const stripe of [.25,.59]){
+         const p=add(abd,s*width*stripe,high*.92,len*.159);
+         link(p,add(p,0,-.037,-len*.77),.008,.004,edge);
+       }
+     }
      if(lady&&g!=='Cycloneda'){
       const n=name==='Adalia bipunctata'?1:g==='Psyllobora'?8:3;
       for(let j=0;j<n;j++){
@@ -237,12 +274,16 @@ export function invertebrateSculpt(row,tri){
   return odon?damselfly?'damselfly':'dragonfly':lady?'ladybird':beetle?'beetle':ant?'ant':bee?'bee':wasp?'wasp':fly?'fly':mantis?'mantis':stick?leaf?'leaf insect':'stick insect':grass?'jumping insect':ear?'earwig':cicada?'cicada':bug?'true bug':'six-legged insect';
  }
  if(group==='Arachnida'){
+  // https://extension.umn.edu/garden-and-home/home-maintenance/household-insects/pseudoscorpions
+  const harvest=o==='Opiliones',pseudo=o==='Pseudoscorpiones';
+  const acari=/^(Sarcoptiformes|Trombidiformes|Mesostigmata|Opilioacarida|Holothyrida)$/.test(o);
   const mite=f==='Eriophyidae',tick=o==='Ixodida',jump=f==='Salticidae',scorp=o==='Scorpiones',widow=g==='Latrodectus',
    web=f==='Nephilidae'||g==='Argiope',chunky=f==='Theraphosidae',crab=f==='Thomisidae';
-  size(...(mite?[.00014,.00027]:tick?[.002,.005]:chunky?[.045,.066]:scorp?[.024,.043]:web?[.016,.032]:jump?[.004,.012]:[.006,.018]));
+  size(...(acari&&!mite?[.00024,.0012]:pseudo?[.002,.005]:mite?[.00014,.00027]:tick?[.002,.005]:chunky?[.045,.066]:scorp?[.024,.043]:web?[.016,.032]:jump?[.004,.012]:[.006,.018]));
   const c=widow||g==='Phidippus'?0x19191e:g==='Misumena'?0xeee182:g==='Peucetia'?green:web?amber:brown;
   const body=[0,.168,.184],abd=[0,.189,-.159],w=jump?.199:web?.159:widow?.276:.235;
-  if(mite||tick)oval([0,.123,0],mite?.115:.336,.123,.479,c,9);
+  if(harvest)oval([0,.165,.016],.177,.151,.275,c,9);
+  else if(mite||tick||acari)oval([0,.123,0],mite?.115:.336,.123,.479,c,9);
   else{
    oval(body,jump?.234:.16,.151,.243,c,7);
    oval(abd,w,w*.9,.33,name==='Phidippus johnsoni'?red:c,9);
@@ -253,15 +294,15 @@ export function invertebrateSculpt(row,tri){
     for(let i=-1;i<=1;i++)dot(add(abd,.072*i,w*.81,.089-Math.abs(i)*.14),.034,cream);
    }
   }
-  const reach=(web?1.37:tick?.561:jump?.56:scorp?.532:range(.77,1.12))*reachRatio;
+  const reach=(harvest||f==='Pholcidae'?1.65:acari?.45:web?1.37:tick?.561:jump?.56:scorp?.532:range(.77,1.12))*reachRatio;
   for(const s of sides){
    for(let i=0;i<(mite?2:4);i++){
     const j=1.5-i,r=reach*(1-.106*Math.abs(j))*(crab&&i<2?1.42:1);
     const p=add(body,.084*s,-.044,j*.088),k=add(p,s*r*.55,.245,r*j*.287),a=add(p,s*r*.79,.119,r*j*.442);
-    const rad=chunky?.072:jump?.038:tick?.046:.024;
+    const rad=harvest||f==='Pholcidae'?.011:chunky?.072:jump?.038:tick?.046:.024;
     link(p,k,rad,rad*.78,c);link(k,a,rad*.82,rad*.63,web?ink:c);link(a,[s*r,.004,r*j*.676+.17],rad*.67,0,c);
    }
-   if(scorp){
+   if(scorp||pseudo){
     const q=add(body,s*.391,.023,.392);
     link(body,q,.047,.073,c);pincers(q,s,.105,c);
    }else if(!mite&&!tick){
@@ -278,7 +319,7 @@ export function invertebrateSculpt(row,tri){
    }
    link(p,add(p,0,-.123,.199),.061,0,ink,5);
   }
-  return mite?'gall mite':tick?'tick':scorp?'scorpion':jump?'jumping spider':web?'orb weaver':'spider';
+  return harvest?'harvestman':pseudo?'pseudoscorpion':mite?'gall mite':acari?'mite':tick?'tick':scorp?'scorpion':jump?'jumping spider':web?'orb weaver':'spider';
  }
  if(group==='Mollusca'){
   if(/^(Myopsida|Sepiida|Octopoda|Spirulida)$/.test(o)){
@@ -314,8 +355,8 @@ export function invertebrateSculpt(row,tri){
    }
    return 'limpet';
   }
-  const slug=/^(Ariolimacidae|Limacidae|Agriolimacidae)$/.test(f),nud=o==='Nudibranchia'||o==='Aplysiida'||o==='Cephalaspidea'||g==='Elysia';
-  const whelk=/^(Neogastropoda|Littorinimorpha)$/.test(o)||/^(Achatinidae|Bulimulidae|Orthalicidae|Lymnaeidae|Epitoniidae)$/.test(f);
+  const slug=/^(Ariolimacidae|Limacidae|Agriolimacidae|Arionidae|Milacidae|Veronicellidae|Philomycidae)$/.test(f),nud=/^(Chromodorididae|Discodorididae|Dorididae|Flabellinidae|Aplysiidae|Polyceridae)$/.test(f)||o==='Nudibranchia'||o==='Aplysiida'||o==='Cephalaspidea'||g==='Elysia';
+  const whelk=/^(Neogastropoda|Littorinimorpha)$/.test(o)||/^(Achatinidae|Bulimulidae|Orthalicidae|Lymnaeidae|Epitoniidae|Turritellidae|Conidae|Muricidae|Cerithiidae|Pyramidellidae)$/.test(f);
   const c=g==='Ariolimax'?0xe6c62d:g==='Rostanga'?red:g==='Elysia'?green:g==='Doris'?0xecd357:nud?pick([cream,red,brown]):0x99764e;
   size(...(slug?[.067,.144]:nud?[.025,.072]:[.014,.057]));
   const p=[0,.108,.296];oval([0,.086,-.055],nud?.202:.111,.085,.452,c,8);

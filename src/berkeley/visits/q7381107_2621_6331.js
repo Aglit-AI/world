@@ -21,10 +21,13 @@ const id='Q7381107',name='Russ Building',stone='#d8c4a3',light='#f1dfbb',bronze=
 // show a tall crossing with three arched branches. No surveyed F1 dimensions.
 const openings=[-1.42,1.42],half=.94,recess=1.65,depth=14
 const rooms=[[-3,-5,6,5],[-2.1,-14,4.2,9],[-6.2,-4.2,3.2,3.4],[3,-4.2,3.2,3.4]]
-const plans=[{building:id,revision:2,id:'1',floorLabel:'F1',y:0,
-  rooms:rooms.map(([x,z,w,d],i)=>({name:i?'':name,x,z,w,d,kind:'room'})),windows:[],furniture:[],
-  doors:openings.map(x=>[x,0,2*half,0]),
-  features:openings.map(x=>({kind:'exit',name:'Montgomery Street',x,z:0,outdoors:true,to:[]}))}]
+// Clear spans of the three doorless vaults, shared by the plan and the shell.
+const arches=rooms.slice(1).map(([x,z,w,d],i)=>i===0
+  ?[x+w/2,z+d,w,0]:[x<0?x+w:x,z+d/2,0,d])
+// Letter box (SFGATE 23607425) and end planter (Russ brochure 2025).
+// Estimated positions against the walls, outside the approach and door swings.
+const mail=[-4.62,-3.99,.82,.42,1.46],pot=[1.25,-13.55,.68,.68,.7]
+const fittings=[mail,pot]
 const jambs=[[-3,-2.36],[-.48,.48],[2.36,3]]
 // [centre, depth coordinate, width, thickness, height]. Shared map,
 // visible and contact boundaries, excluding all three open arches.
@@ -34,8 +37,27 @@ for(const s of [-1,1])walls.push(
   [s*2.55,-5.1,.9,.2,7.8],[s*2.2,-9.5,.2,9,5.6],
   [s*4.6,-.7,3.2,.2,5.5],[s*4.6,-4.3,3.2,.2,5.5],
   [s*6.3,-2.5,.2,3.8,5.5])
+// Closed lift banks. Include the projecting bronze and call stations in
+// both the walking contacts and the F1 map, leaving the stone piers recessed.
+const liftBays=[-6.55,-9.5,-12.45]
+const fronts=[]
+for(const side of [-1,1]){
+  for(const d of liftBays){
+    fronts.push([side*1.9875,d,.225,1.82,3.04],[side*2.05,d-1.2,.1,.52,1.38])
+  }
+  fronts.push([side*6.1,-2.5,.2,2,2.96])
+}
+const plans=[{building:id,revision:4,id:'1',floorLabel:'F1',y:0,
+  rooms:rooms.map(([x,z,w,d],i)=>({name:i?'':name,x,z,w,d,kind:'room'})),
+  windows:[],furniture:[...fronts,...fittings].map(([x,z,w,d])=>[x,z,w,d]),
+  doors:[...openings.map(x=>[x,0,2*half,0]),...arches],
+  features:[
+    ...openings.map(x=>({kind:'exit',name:'Montgomery Street',x,z:0,outdoors:true,to:[]})),
+    ...[-1,1].map(side=>({kind:'lift',name:'',x:side*1.875,z:liftBays[1],
+      planOnly:true,estimated:true,to:[]}))
+  ]}]
 const obstacles=[...jambs.map(([a,b])=>[(a+b)/2,0,0,b-a,3,.24]),
-  ...walls.map(([s,d,w,t,h])=>[s,0,d,w,h,t])]
+  ...[...walls,...fronts,...fittings].map(([s,d,w,t,h])=>[s,0,d,w,h,t])]
 
 export function apply(data,frame,key,i,j){
   if(i!==2621||j!==6331)return
@@ -165,7 +187,8 @@ export function apply(data,frame,key,i,j){
       const [s,d]=local(a,c)
       for(const leaf of leaves){
         const distance=Math.hypot(s-leaf.center,d)
-        const angle=leaf.side*1.53*Math.min(1,Math.max(0,(3.5-distance)/1.85))
+        const u=Math.min(1,Math.max(0,(3.5-distance)/1.85))
+        const angle=leaf.side*1.53*u*u*(3-2*u)
         if(leaf.pivot.rotation.y===angle)continue
         leaf.pivot.rotation.y=angle
         leaf.follow?.(angle)
@@ -308,13 +331,37 @@ function entry({T,parent,base,box},x,z,yaw,leaves,bindLeaf){
   const slab=(s,y,d,w,h,t,c)=>box(x+Math.cos(yaw)*s+Math.sin(yaw)*d,base+.045+y,
     z-Math.sin(yaw)*s+Math.cos(yaw)*d,w,h,t,yaw,c)
   const brass=new T.MeshStandardMaterial({color:0xd3a350,metalness:.42,roughness:.31})
-  const pane=new T.MeshStandardMaterial({color:0x9dbabe,transparent:true,opacity:.24,depthWrite:false,roughness:.14})
+  const pane=new T.MeshStandardMaterial({color:0x9dbabe,transparent:true,opacity:.24,depthWrite:false,roughness:.14,side:T.DoubleSide})
+  pane.forceSinglePass=true
   const lamp=new T.MeshStandardMaterial({color:0xffedc0,emissive:0xffd690,emissiveIntensity:1.85})
   function mesh(group,geometry,material,s,y,d){
     const m=new T.Mesh(geometry,material)
     m.position.set(s,y,d);group.add(m)
     return m
   }
+  const [mx,mz,mw,mt,mh]=mail
+  slab(mx,mh/2,mz-.025,mw-.06,mh,mt-.05,'#60432b')
+  for(const y of [.045,.96,mh-.045])slab(mx,y,mz,mw,.09,mt,bronze)
+  for(const side of [-1,1])slab(mx+side*(mw/2-.05),.73,mz,.065,1.34,mt,bronze)
+  slab(mx,1.22,mz+mt/2-.02,.53,.075,.04,'#221912')
+  slab(mx,1.29,mz+mt/2-.025,.6,.05,.05,'#d2ae68')
+  const [px,pz,pw,pt,ph]=pot
+  slab(px,ph/2,pz,pw-.08,ph,pt-.08,'#73523a')
+  slab(px,ph-.07,pz,pw,.12,pt,bronze)
+  slab(px,ph,pz,pw-.1,.016,pt-.1,'#38271f')
+  const leafShape=new T.SphereGeometry(1,7,5)
+  const foliage=new T.MeshStandardMaterial({color:0x476244,roughness:.85})
+  const spray=new T.InstancedMesh(leafShape,foliage,12)
+  const blade=new T.Object3D()
+  for(let i=0;i<12;i++){
+    const a=i*2.4,r=.08+.012*i,h=.38-.014*i
+    blade.position.set(px+r*Math.cos(a),ph+h*.72,pz+r*Math.sin(a))
+    blade.rotation.set(0,-a,-.2-.054*i,'YXZ')
+    blade.scale.set(.033,h,.075)
+    blade.updateMatrix()
+    spray.setMatrixAt(i,blade.matrix)
+  }
+  root.add(spray)
   const tile=texture(T,256,pavement)
   const finish=new T.MeshStandardMaterial({map:tile,roughness:.42})
   for(const [s,d,w,t] of rooms){
@@ -345,12 +392,15 @@ function entry({T,parent,base,box},x,z,yaw,leaves,bindLeaf){
       const bar=(s,y,w,h)=>mesh(pivot,new T.BoxGeometry(w,h,.09),brass,-side*s,y,0)
       for(const s of [.05,half-.05])bar(s,1.44,.1,2.88)
       for(const [y,h] of [[.13,.26],[1.28,.075],[2.35,.11],[2.81,.14]])bar(half/2,y,half-.2,h)
-      mesh(pivot,new T.BoxGeometry(half-.2,2.48,.026),pane,-side*half/2,1.5,0)
+      // Glass sits in the clear intervals of the brass rails, on the hinge plane.
+      for(const [lo,hi] of [[.26,1.2425],[1.3175,2.295],[2.405,2.74]]){
+        mesh(pivot,new T.PlaneGeometry(half-.2,hi-lo),pane,-side*half/2,(hi+lo)/2,0)
+      }
       for(const d of [-.08,.08])mesh(pivot,new T.BoxGeometry(.05,.53,.08),brass,-side*(half-.08),1.25,d)
     }
   }
   // Deep archivolts, fluted reveals and pierced grille above the twin doors.
-  mesh(root,new T.BoxGeometry(6.4,6.05,.04),pane,0,6.75,-.08)
+  mesh(root,new T.PlaneGeometry(6,4.07),pane,0,5.765,-.08)
   for(let i=-7;i<=7;i++){
     const a=i*.39,h=3+Math.sqrt(9-a*a)
     slab(a,3.69+h/2,.025,.105,h,.25,light)
@@ -386,13 +436,15 @@ function entry({T,parent,base,box},x,z,yaw,leaves,bindLeaf){
     face.lineTo(r,7.8);face.closePath()
     mesh(bay,new T.ExtrudeGeometry(face,{depth:.16,bevelEnabled:false}),cast,0,0,-.16)
   }
-  passage(0,-5,2.1,9,0)
+  for(const [i,[s,d,w,t]] of arches.entries()){
+    const room=rooms[i+1]
+    passage(s,d,(w||t)/2,w?room[3]:room[2],-Math.sign(s)*Math.PI/2)
+  }
   slab(0,7.89,-2.5,6.4,.18,5,stone)
   slab(0,5.52,-9.5,4.6,.2,9,stone)
   for(const side of [-1,1]){
-    passage(side*3,-2.5,1.7,3.2,-side*Math.PI/2)
     slab(side*4.6,5.52,-2.5,3.2,.2,3.8,stone)
-    for(const d of [-6.55,-9.5,-12.45]){
+    for(const d of liftBays){
       slab(side*2.03,1.52,d,.14,3.04,1.82,bronze)
       for(const leaf of [-1,1])slab(side*1.945,1.4,d+leaf*.4,.05,2.8,.78,'#62472e')
       for(let n=-3;n<=3;n++)slab(side*1.91,1.4,d+n*.23,.04,2.8,.035,'#bf9759')
@@ -400,6 +452,8 @@ function entry({T,parent,base,box},x,z,yaw,leaves,bindLeaf){
       slab(side*1.99,3.05,d,.26,.25,2.14,light)
       slab(side*1.99,3.5,d,.25,.12,.32,bronze)
       slab(side*2.065,.58,d-1.2,.08,1.16,.52,'#ab9076')
+      slab(side*2.05,1.22,d-1.2,.08,.32,.22,'#202124')
+      slab(side*2.005,1.24,d-1.2,.01,.21,.16,'#6094b1')
     }
     // Bound the lateral branches at the first observed closed gates.
     slab(side*6.13,1.48,-2.5,.15,2.96,2,bronze)
@@ -412,9 +466,9 @@ function entry({T,parent,base,box},x,z,yaw,leaves,bindLeaf){
     const bulb=mesh(root,new T.CylinderGeometry(.21,.21,.76,8),lamp,0,y,d)
     bulb.userData.lightSource=true
     bulb.userData.componentId=id+'-lantern-'+d
+    const glow=new T.PointLight(0xffda9d,d===-2.5?20:13,d===-2.5?10:8,2)
+    glow.position.set(0,y-.48,d)
+    root.add(glow)
     for(const s of [-.18,.18])for(const a of [-.18,.18])slab(s,y,d+a,.035,.79,.035,bronze)
   }
-  const glow=new T.PointLight(0xffda9d,27,12,2)
-  glow.position.set(0,3.25,-6)
-  root.add(glow)
 }

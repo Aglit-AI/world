@@ -5,7 +5,8 @@ import {carriage} from './carriage.js';
 // into its abutments, including short spans where a full viaduct won't fit.
 function railTop(ground,route,x,z,s){
   const deck=route.bridge?Math.max(0,Math.min(4.6,s*.095,(route.length-s)*.095)):0;
-  return ground(x,z)+deck+(route.kind==='tram'?.148:.355);
+  const top=ground(x,z)+deck+(route.kind==='tram'?.148:.355);
+  return route.stationSpan?Math.max(top,route.stationSpan.railFloor(ground,x,z)):top;
 }
 
 export function track(segment,{ground,box,quad}){
@@ -37,7 +38,7 @@ export function track(segment,{ground,box,quad}){
   if(route.bridge){
     strip(-1.86,1.86,-.5,-.5,'#4b5260');
     repeat(17,(a,y,b)=>{
-      const bottom=ground(a,b)-.5,h=y-.45-bottom;
+      const bottom=route.stationSpan?.bearing(ground,a,b)??(ground(a,b)-.5),h=y-.45-bottom;
       if(h<1)return;
       box(a,bottom+h*.5,b,1.15,h,2.08,yaw,'#acaa9e');
       box(a,y-.66,b,1.76,.47,3.65,yaw,'#817d80');

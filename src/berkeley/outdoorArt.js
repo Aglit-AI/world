@@ -116,7 +116,7 @@ export const outdoorArt={
     // pedestal at 26, 40 and 46 m elevation, below the asymmetric figure.
     dimensionsSource:'https://www.nps.gov/stli/learn/historyculture/statue-statistics.htm',
     height:92.99,
-    center:[40.68924551,-74.04454372],view:[40.688729,-74.044104],pitch:-.61,model:'liberty',clearance:45
+    center:[40.68924551,-74.04454372],view:[40.68864909,-74.04392105],pitch:-.51,model:'liberty',clearance:45
   },
   'beijing-mutianyu-14':{
     name:'Great Wall of China · Mutianyu',title:'The Great Wall at Mutianyu · Towers 12–18',type:'fortification',place:'Huairou, Beijing',tags:['watchtower','Ming','长城','wall','tower 14','towers 12–18','慕田峪','cable car'],

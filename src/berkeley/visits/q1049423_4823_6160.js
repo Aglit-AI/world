@@ -112,11 +112,17 @@ export function apply(data,frame,key,i,j){
   // Main gate, paired rusticated pilasters and the recessed blind arch.
   for(const sign of [-1,1]){
     for(const s of [2.02,3.43]){
-      for(let k=0;k<11;k++)part(axis,sign*s,-.38,.25+.49*k,.79,.47,.77,stone[(k+2)%6])
-      for(const y of [.18,5.48])part(axis,sign*s,-.38,y,.97,.32,.94,'#774533')
+      // NPS front views show four projecting piers. Keep one continuous
+      // shaft contact through the mortar joints and the wider foot below.
+      const x=sign*s,d=-.38,w=.79,t=.77
+      for(let k=0;k<11;k++)part(axis,x,d,.25+.49*k,w,.47,t,stone[(k+2)%6])
+      const [px,pz]=axis.at(x,d)
+      blocks.push({x:px,z:pz,y:2.7,w,h:5.37,t,yaw:axis.yaw})
+      for(const y of [.18,5.48])part(axis,x,d,y,.97,.32,.94,'#774533',true)
     }
-    part(axis,sign*5.1,.66,2.07,.93,1.35,.12,iron)
-    part(axis,sign*5.1,.58,2.07,.79,1.21,.045,'#695143')
+    // Back the plaques into the stone facing (outer surface at -.0735).
+    part(axis,sign*5.1,-.09,2.07,.93,1.35,.12,iron)
+    part(axis,sign*5.1,-.16,2.07,.79,1.21,.045,'#695143')
     for(const s of [4.8,10.6]){
       part(axis,sign*s,2.3,6.37,1.23,1.4,1.35,'#84523d')
       part(axis,sign*s,2.3,7.09,1.37,.18,1.47,'#593e35')
@@ -213,7 +219,7 @@ export function apply(data,frame,key,i,j){
       for(const j of [-1,1])
         part(axis,center+j*(half+.05),11.46,1.42,.12,2.84,.16,iron)
       part(axis,center,11.3,3.01,half*2,.67,.28,wood,true)
-      part(axis,center,6.7,3.27,1.35,.075,.38,LANTERN)
+      if(rest)part(axis,center,6.7,3.27,1.35,.075,.38,LANTERN)
     }
     part(axis,(last+s+4.49)/2,11.3,1.62,s+4.49-last,3.42,.22,wood,true)
     if(rest){
@@ -228,16 +234,49 @@ export function apply(data,frame,key,i,j){
         part(axis,s+j*3.21,5.47,1.06,2.04,2.12,.12,'#a09889',true)
       }
     }else{
+      // Steven Markos, Castle Clinton Fort Tour, 2025 room and 1941 close-up.
+      // Three waterfront scenes, left to right when facing the display.
+      // Case sizes and skyline relief are estimates within the existing bay.
+      const trim='#253041',rail='#9ca4a6'
+      for(let j=0;j<44;j++)
+        part(axis,s+(j-21.5)*.198,6.65,.053,.196,.02,9.08,
+          ['#966b49','#876042','#966e50','#80583d'][j%4])
+      part(axis,s,3.18,.51,8.72,.9,2.14,trim,true)
+      part(axis,s,3.18,2.43,8.72,.42,2.14,trim)
+      for(let j=0;j<=3;j++)
+        part(axis,s+(j-1.5)*2.88,3.18,1.59,.08,1.26,2.14,trim,true)
       for(let k=-1;k<=1;k++){
-        const c=s+2.69*k
-        part(axis,c,3.45,.48,2.42,.96,1.6,wood,true)
-        part(axis,c,3.45,1,2.39,.075,1.56,'#73979b')
-        for(let m=0;m<18;m++){
-          const h=.08+((m*7)%11)*(.012+.012*(k+1))
-          part(axis,c+(m%6-2.5)*.32,1.04+h/2,3.45+(Math.floor(m/6)-1)*.32,.24,h,.25,'#dec6a3')
+        const c=s+2.88*k
+        part(axis,c,2.16,1.59,2.8,1.26,.1,'#648398')
+        part(axis,c,3.22,1,2.8,.08,2.02,'#577889')
+        part(axis,c,2.87,1.06,2.8,.04,1.32,'#868361')
+        // part takes depth before elevation. Keep the relief on the tray,
+        // between the painted horizon and the front pane.
+        for(let row=0;row<3;row++)for(let col=0;col<8;col++){
+          if(k<0&&(col+row)%3)continue
+          const h=.08+((col*7+row*3)%11)*[.008,.022,.058][k+1]
+          part(axis,c+(col-3.5)*.33,2.43+row*.31,1.08+h/2,.24,h,.24,
+            ['#dac6a3','#b78e71','#cec3ad'][(col+row)%3])
         }
-        part(axis,c,4.26,1.42,2.39,.94,.024,'glass',true)
+        // Round waterfront landmark, from offshore fort to aquarium.
+        const center=axis.at(c,3.86)
+        for(let j=0;j<16;j++){
+          const angle=j*Math.PI/8
+          const rim=edge(center,[center[0]+Math.cos(angle),center[1]+Math.sin(angle)])
+          part(rim,0,.28,1.13,.116,.18,.06,'#986149')
+        }
+        if(k>=0)part(axis,c,3.86,1.24,.44,.04,.44,k?'#66716c':'#895345')
+        part(axis,c,4.235,1.59,2.8,1.26,.024,'glass',true)
+        part(axis,c,5.42,3.16,.14,.19,.14,trim)
+        part(axis,c,5.42,3.055,.11,.025,.11,LANTERN)
       }
+      part(axis,s,5.42,3.28,8.2,.07,.085,trim)
+      // One rail contact across the cases, shared by movement and F1.
+      part(axis,s,4.94,.95,8.64,.055,.055,rail)
+      const [x,z]=axis.at(s,4.94)
+      blocks.push({x,z,y:.52,w:8.64,h:.92,t:.055,yaw:axis.yaw})
+      for(let j=-2;j<=2;j++)
+        part(axis,s+j*2.15,4.94,.5,.05,.88,.05,rail)
     }
   }
   // Flagstaff clear of the southwest walk (OSM node 11016695721).
@@ -325,7 +364,7 @@ export function apply(data,frame,key,i,j){
       obstacles.push([x+a*c+b*s,0,z-a*s+b*c,Math.abs(c)*p.w/n+Math.abs(s)*p.t/m,p.h,Math.abs(s)*p.w/n+Math.abs(c)*p.t/m])
     }
   }
-  const plans=[{building:id,revision:2,id:'1',floorLabel:'F1',y:0,rooms,doors,features,
+  const plans=[{building:id,revision:4,id:'1',floorLabel:'F1',y:0,rooms,doors,features,
     footprints,windows:[],furniture:[]}]
   let floor,origin,terrain
   Object.assign(fort,{name,height:5.72,anchor:door,shape:'flat',pitched:false,tile:'#514947',
@@ -333,7 +372,12 @@ export function apply(data,frame,key,i,j){
       blockedAt:(x,z)=>Math.abs(x-X)<36&&Math.abs(z-Z)<36&&at(x-X,z-Z),
       walkAt(x,z){
         if(floor==null||Math.abs(x-X)>39||Math.abs(z-Z)>39)return
-        if(inside(outer,x-X,z-Z))return floor
+        if(inside(outer,x-X,z-Z)){
+          const [u,v]=plan(x-X,z-Z)
+          if(Math.abs(u+6.4)<4.356&&Math.abs(v-6.65)<4.54)return floor+.008
+          if(Math.abs(u)<1.715&&v>=0&&v<13.72)return floor+.018
+          return floor
+        }
         const d=Math.min(dist([x,z],[door.x,door.z]),dist([x,z],[back.x,back.z]))
         if(d<4)return floor+(terrain(x,z)-floor)*Math.max(0,(d-1.8)/2.2)
       },

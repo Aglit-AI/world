@@ -59,7 +59,9 @@ export function sodaArrival(T,scene,p,trim,tile){
      const leaf=new T.Group();leaf.name=e.id+(side<0?' north':' south');
      leaf.position.set(X(door),sill,v+side*1.14);scene.add(leaf);
      for(const a of [.042,1.09])panel(leaf,frame,0,1.22,-side*a,.084,2.4,.08);
-     for(const h of [.115,2.37])panel(leaf,frame,0,h,-side*.57,.084,h<1?.19:.1,1);
+     // Butt rails against the inside stile edges to avoid coplanar faces.
+     const start=.042+.04,end=1.09-.04;
+     for(const h of [.115,2.37])panel(leaf,frame,0,h,-side*(start+end)/2,.084,h<1?.19:.1,end-start);
      panel(leaf,glass,0,1.26,-side*.57,.022,2.13,.98).userData.glass=true;
      panel(leaf,frame,dir*.088,1.04,-side*.97,.055,.61,.045);
      panel(leaf,frame,-dir*.073,1.04,-side*.57,.09,.065,.96);
@@ -143,6 +145,20 @@ export function sodaArrival(T,scene,p,trim,tile){
    const hit=locate(x,z,pad);
    if(hit)return base+height(hit.e,Math.max(0,hit.t));
  }
+ // Match arcade.js's first plate, including the two actual 8 m
+ // recesses. The survey outline extends 5.1 m past the north wall.
+ // Keep the passage returns in the local store only. Their roof and
+ // walls have different heights from the adjacent building volume.
+ const ring=[],returns=new Set();
+ for(const e of p.entrances){
+   const at=(t,a)=>[e.x-e.dir*t*c+a*s,e.z+e.dir*t*s+a*c];
+   const first=ring.length;
+   ring.push(at(0,(e.dir<0?p.levels[0][0]:p.front)-e.v),
+     at(0,e.dir*half),at(depth,e.dir*half),at(depth,-e.dir*half),
+     at(0,-e.dir*half),at(0,(e.dir<0?p.front:p.levels[0][0])-e.v));
+   for(let i=1;i<=3;i++)returns.add(first+i);
+ }
+ p.contactShell={ring,returns,install};
  let installed,last=0;
  function install(store,o){
    installed=store;

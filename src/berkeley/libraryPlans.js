@@ -9,7 +9,7 @@ import {defaultLiftBanks} from '../submaps/liftReview.js';
 // Host door yaw sets world rotation. Car geometry and travel are estimates.
 const doe='https://www.lib.berkeley.edu/sites/default/files/doe-floorplan-allfloors.pdf';
 const stacks='https://www.lib.berkeley.edu/sites/default/files/stacks-allfloors.pdf';
-export const building='cal-doe-main', revision=16, rise=5.2, shaft=[58.68550845,-14.36794008];
+export const building='cal-doe-main', revision=17, rise=5.2, shaft=[58.68550845,-14.36794008];
 // Inverse Doe transform of the surveyed circular light at (-107.21,-80.62).
 const [sx,sz]=shaft,landingZ=sz+6;
 const room=(name,x,z,w,d,kind='room')=>({name,x,z,w,d,kind});
@@ -25,13 +25,17 @@ export const studyDoors=[[-4,7.5,0,2.77],[4,7.5,0,3]];
 export const copies=[['desk-print','printer',44.8],['desk-scan','scanner',48.55]];
 // 1: Doe F1 (July/Aug 2026), Brown Gallery and 190. A shares the datum,
 // Stacks page 1 (undated), Circulation and elevators. Fit via 190 and spiral.
+// The terrace west switchback extends to x 54.16, z 2.99 in the
+// Glade plan. Leave the retaining wall and its coping outside Level A.
+export const stairRecess={x:54.65,z:3.5};
 const lobby=plan('1',0,doe+'#page=1',[
   room('Morrison Library',-30,-1,26,21),room('Doe Memorial Library',-4,-1.22,8,21.22,'hall'),
   room('Room 190',4,-1,26,21),room('Library Makerspace',15,10,15,10,'studio'),
   room('Bernice Layne Brown Gallery',-29,20,58,4,'hall'),
   ...[-29,15].map(x=>room('',x,24,14,2.5,'hall')),
   room('Reference Hall ↑',-14,24,28,8,'stairs'),
-  room('Circulation',30,5.7,21,6,'hall'),room('Main Stacks · A',51,0,20,13),
+  room('Circulation',30,5.7,21,6,'hall'),room('Main Stacks · A',51,stairRecess.z,20,13-stairRecess.z),
+  room('',stairRecess.x,0,71-stairRecess.x,stairRecess.z,'hall'),
   room('Stair approach',sx-2,landingZ,4,-landingZ,'hall'),
   room('B ↓',sx-6,sz-6,12,12,'stairs')
 ],[[0,-1.22,2.5,0],innerDoor,...studyDoors,[0,20,8,0],[0,24,3.4,0],[30,8.5,0,3],[51,8.7,0,6],[sx,0,4,0],[sx,landingZ,4,0]],['2','B']);
@@ -68,18 +72,18 @@ for(const [,,x] of referenceBanks)upper.furniture.push([x,21.55,1.24,2.7]);
 for(let j=-7;j<=7;j++)if(j)for(const z of [5.2,12.8])upper.furniture.push([4*j,z,2.65,5.65]);
 for(const x of [20.96,28.04])for(let j=0;j<5;j++)upper.furniture.push([x,33+j*5.7,2.6,2.6]);
 function collection(id,index,range,study){
-  const west=id==='B'?-14:-28;
+  const west=id==='B'?-14:-28,westEnd=id==='B'?-31:-36;
   // Stacks (undated): B p2 A-DK34, C p3 DK35-JV, D p4 JX-ZA.
   // East/west aisles and elevator symbols. Align on spiral and west aisle.
   const f=plan(id,-index*rise,stacks+'#page='+(index+1),[
     // Keep the directory centre in the aisle north of the spiral.
     room('East · '+range,34,-30,44,30),room('',34,0,44,12,'hall'),
-    room('West · '+id,-36,west,70,-4-west),
+    room('West · '+id,westEnd,west,34-westEnd,-4-west),
     room('Study '+study,37.5,3,11,9,'studio'),room('Silent study',66.5,5.2,11,6.8,'studio'),
     room(id,sx-6,sz-6,12,12,'stairs')
   ],[[sx,landingZ,4,0],[34,id==='B'?-10:-16,0,5],[43,3,3,0],[72,5.2,3,0]],['1','B','C','D'].filter((_,j)=>Math.abs(j-index)===1));
   f.floorLabel='Level '+id;
-  f.range=range;f.study=study;f.west=west;f.shelves=[];
+  f.range=range;f.study=study;f.west=west;f.westEnd=westEnd;f.shelves=[];
   for(const x of [39,49,59,69])for(const z of [-27,-24,-21,-18])f.shelves.push([x,x===59&&z===-18?-4:z,7.5,.7]);
   for(const x of [40,47,71])for(const z of [-11.8,-6.2,-1.2])f.shelves.push([x,z,4.6,.72]);
   // B has one bank along the south wall. The wider C/D wings have
@@ -87,7 +91,7 @@ function collection(id,index,range,study){
   const rows=id==='B'?[-6.5]:[-26,-23,-20,-12,-9,-6];
   for(let x=-31;x<=29;x+=9)for(const z of rows){
     if(x===23&&z>=-9)continue; // west shaft and approach
-    f.shelves.push([x,z,6.6,.68]);
+    f.shelves.push(id==='B'&&x===-31?[-28.5,z,3.4,.68]:[x,z,6.6,.68]);
   }
   // Keep each room centre in front of the first chair row.
   f.furniture=[[43,9.5,6,1.3],[72,9.5,6,1.3]];

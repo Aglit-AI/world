@@ -136,6 +136,17 @@ function entrance(root,p,bar,quad,tri,frame,glass){
     return leaf;
   });
   let phase=0,last=0,held=false;
+  // Only the modeled deck behind the gate, excluding the outdoor apron.
+  const landing={kind:'hall',x:gate,z:-side,w:stop-gate,d:2*side};
+  const plans=[{building:'louvre-pyramide',id:'1',revision:1,floorLabel:'RDC',y:deck,
+    estimated:true,trainingEligible:false,rooms:[landing],doors:[[gate,0,0,2*jamb]],furniture:[],
+    features:[{kind:'exit',id:'west',publicEntry:true,x:gate,z:0,outdoors:true,to:[]}]}];
+  root.userData.mapAt=(dx,dz,y)=>{
+    if(Math.abs(y-deck)>.9)return;
+    const c=Math.cos(p.yaw),s=Math.sin(p.yaw),x=dx*c-dz*s,z=dx*s+dz*c;
+    if(x<=gate||x>=stop||Math.abs(z)>=side)return;
+    return {name:'Pyramide du Louvre',plans,id:'1',x,z,planAngle:-p.yaw,outline:true};
+  };
   root.userData.animateHall=(x,z)=>{
     const dx=x-root.position.x,dz=z-root.position.z;
     const c=Math.cos(p.yaw),s=Math.sin(p.yaw);
@@ -150,6 +161,75 @@ function entrance(root,p,bar,quad,tri,frame,glass){
       state.contacts[i]?.(leaf.position.z);
     });
   };
+}
+
+// Denon side to the west landing. Clip the paving at the 38.5 m
+// mitre and stop before the glazed satellite at v=42.03. Reuse these
+// same polygons for foot contact. No slab crosses a basin or ramp.
+const approach=[
+  [[-40.5,37.4],[-1.1,37.4],[0,38.5],[-40.5,38.5]],
+  [[0,38.5],[1.1,37.4],[41.3,37.4],[41.3,38.5]],
+  [[-40.5,38.5],[41.3,38.5],[41.3,41.3],[-40.5,41.3]],
+  [[-40.5,0],[-37.4,0],[-37.4,37.4],[-40.5,37.4]],
+  [[-37.4,0],[-21,0],[-21,side],[-37.4,side]],
+  [[37.4,1.1],[41.3,1.1],[41.3,37.4],[37.4,37.4]],
+  [[38.5,0],[41.3,0],[41.3,1.1],[37.4,1.1]]
+];
+
+// Eastern fountain groups and smaller single plumes. Positions fitted
+// to the mapped triangles, not to the camera. Reference views:
+// zeit.de/reisen/2013-09/fs-paris-luftbild-von-oben
+// commons.wikimedia.org/wiki/File:Cour_Napoléon_du_Louvre_(228021559).jpg
+function fountains(root,coarse,tri,frame){
+  const positions=[],flows=[];
+  const turn=2*Math.PI;
+  function spray(u,v,large){
+    const radius=large?2.32:.77;
+    const at=i=>[u+radius*Math.cos(i*turn/32),.166,v+radius*Math.sin(i*turn/32)];
+    for(let i=0;i<32;i++)tri(frame,[u,.166,v],at(i),at(i+1),0x496766);
+    const jets=large?17:3, drops=coarse?28:84;
+    for(let j=0;j<jets;j++){
+      const angle=turn*j/(jets-1),r=j===0?0:large?(j%2?1.22:.65):.16;
+      const height=(large?4.9:1.85)*(j===0?1:.85-.19*r+.09*Math.sin(7*j));
+      for(let i=0;i<drops;i++){
+        const phase=(i+j*.37)/drops,fan=angle+i*2.4;
+        positions.push(u+r*Math.cos(angle),.17,v+r*Math.sin(angle));
+        flows.push(phase,height,.37*Math.cos(fan),.37*Math.sin(fan));
+      }
+    }
+  }
+  for(const k of [-1,1]){
+    spray(26.77,26.77*k,true);
+    spray(-19.25,29.88*k,false);
+    spray(0,25.6*k,false);
+  }
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+  g.setAttribute('flow',new T.Float32BufferAttribute(flows,4));
+  g.computeBoundingSphere();g.boundingSphere.radius+=6;
+  // Ballistic droplets share one draw. Water stays visual, leaving the
+  // stone coping as the only raised contact around each pool.
+  const time={value:0};
+  const mat=new T.PointsMaterial({color:0xe8f7fb,size:coarse ? .39 : .26,
+    transparent:true,opacity:.64,depthWrite:false});
+  mat.customProgramCacheKey=()=> 'cour-napoleon-spray-v1';
+  mat.onBeforeCompile=shader=>{
+    shader.uniforms.jetTime=time;
+    shader.vertexShader='attribute vec4 flow; uniform float jetTime;\n'+
+      shader.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        float progress=fract(flow.x+jetTime*sqrt(9.81/(8.*flow.y)));
+        transformed.y+=4.*flow.y*progress*(1.-progress);
+        transformed.xz+=flow.zw*progress*(.6+progress);
+      `);
+    shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      diffuseColor.a*=1.-smoothstep(.12,.5,length(gl_PointCoord-.5));
+    `);
+  };
+  const mist=new T.Points(g,mat);
+  mist.onBeforeRender=()=>{time.value=performance.now()*.001};
+  root.add(mist);
 }
 
 export function sculpt(p,coarse){
@@ -234,6 +314,12 @@ export function sculpt(p,coarse){
     tri(frame,[-21,0,k],[-19,deck,k],[-19,0,k],stone);
     quad(frame,[-19,0,k],[-19,deck,k],[-p.pyramids[0][2],deck,k],[-p.pyramids[0][2],0,k],stone);
   }
+  // Slab courses stay in the courtyard frame across every mitre.
+  for(const section of approach){
+    const surface=section.map(([u,v])=>[u,paving,v]);
+    stoneFace(...surface,0xb6b0a6,([u,,v])=>[u,v]);
+  }
+  fountains(root,coarse,tri,frame);
   for(const walk of walks){
     const sign=Math.sign(walk[1][0]*walk[0][1]),scale=Math.SQRT1_2;
     const surface=walk.map(([u,v])=>[u,paving,v]);
@@ -312,7 +398,8 @@ export function contacts(p,solids,o,cx,cz,y){
       return base+h*Math.max(0,1-Math.max(Math.abs(X),Math.abs(Z))/w);
     };
     if(w!==17.6){
-      solids.add(box(x,z,w,w,p.yaw,base-2,base+h,'wall',{sampleTop:topAt}));
+      // Keep the glass slope solid without offering a vertical grip at its square bounds.
+      solids.add(box(x,z,w,w,p.yaw,base-2,base+h,'wall',{sampleTop:topAt,noGrip:true}));
       continue;
     }
     const add=(u,v,hx,hz,lo,hi,more)=>solids.add(box(x+u*c+v*s,z-u*s+v*c,
@@ -381,6 +468,7 @@ export function contacts(p,solids,o,cx,cz,y){
     }
     solids.add(box((l+r)/2,(t+b)/2,(r-l)/2,(b-t)/2,0,o.y+y-.88,o.y+y+h,'smooth',{footprint,boundary,noGrip:true}));
   }
+  for(const section of approach)patch(section,paving);
   for(const walk of walks)patch(walk,paving);
   for(const basin of p.pools){
     const inner=rim(basin)(.4,lip).map(([u,,v])=>[u,v]);

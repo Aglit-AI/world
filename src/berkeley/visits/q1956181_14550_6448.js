@@ -18,6 +18,17 @@ const room=(id,name,x,z,w,d)=>({id,name,x,z,w,d,kind:'hall',estimated:true})
 // /facilities/floor_map/, /accessibility/barrierfree/ and /rent/pdf/
 // ph-200-1..3, ch_1_200, te_a, tw_a. Seating is a reduced, walkable
 // arrangement. Escalator paths use steps. Dimensions are not surveyed.
+// 1F visitor route, checked 2026-12-28 against f-map.pdf and
+// https://www.geigeki.jp/facilities/shop/ (1F art shop and café photos)
+// https://www.geigeki.jp/wp-content/uploads/2025/06/シアターアートショップ.jpg
+// https://www.geigeki.jp/wp-content/uploads/2025/06/cafedemomo.jpg
+// The guide locates the uses. Bay limits, open trading passages, furniture
+// and fixture positions are estimates. No street or staff door inferred.
+const park={mid:6,span:5}
+const parkStart=park.mid-park.span/2,parkEnd=park.mid+park.span/2
+const shopFront={axis:'x',fixed:33,a:0,b:10,lo:7.3,hi:9.6}
+const cafeFront={axis:'z',fixed:33,a:22,b:30,lo:25,hi:27}
+const frontages=[shopFront,cafeFront]
 const banks=[
   ['studio',35,14,1,['B2','B1','1']],
   ['atrium',17,37,-1,['1','2','5']],
@@ -39,7 +50,7 @@ function theatrePlans(){
   const plans=[]
   const add=(code,y,areas)=>{
     const rooms=areas.map(([title,...r],i)=>room(code+'-'+i,title,...r))
-    const f={building:id,revision:2,id:code,y,rooms,floorLabel:code+'F',estimated:true,
+    const f={building:id,revision:code==='1'?4:2,id:code,y,rooms,floorLabel:code+'F',estimated:true,
       trainingEligible:false,doors:[],features:[],footprints:[],furniture:[],cuts:[],screens:[]}
     plans.push(f)
     return f
@@ -47,11 +58,16 @@ function theatrePlans(){
   const parking=add('B2',-9.5,[['',20,5,20,30],['Parking',40,5,20,30]])
   const b=add('B1',-5.5,[['',14,6,26,28],['Atelier East',14,1,26,5],['Atelier West',14,34,26,5],['Theatre East',40,2,32,17],
     ['Theatre West',40,21,32,17]])
-  const g=add('1',0,[['Atrium',0,0,40,33],['',0,33,22,7],['Café',22,33,8,7],['',30,33,10,7]])
-  g.features.push({kind:'entrance',id:'east',x:6,z:0,name:''},
-    {kind:'entrance',id:'north',x:0,z:6,name:''},
+  const g=add('1',0,[['Atrium',0,0,33,33],['',0,33,22,7],['Café',22,33,8,7],['',30,33,10,7],
+    ['Theatre Art Shop',33,0,7,10],['',33,10,7,23]])
+  g.features.push({kind:'entrance',id:'east',x:park.mid,z:0,name:''},
+    {kind:'entrance',id:'north',x:0,z:park.mid,name:''},
     {kind:'counter',id:'tickets',x:11,z:24,name:'Box Office'})
-  g.doors.push([6,0,5,0],[0,6,0,5],[26,33,2,0])
+  g.doors.push([park.mid,0,park.span,0],[0,park.mid,0,park.span])
+  for(const {axis,fixed,lo,hi} of frontages){
+    const mid=(lo+hi)/2
+    g.doors.push(axis==='x'?[fixed,mid,0,hi-lo]:[mid,fixed,hi-lo,0])
+  }
   g.furniture.push(...seats,[11,24,6.6,8])
   const p=add('2',6,[['',32,0,8,40],['',0,32,32,8],['',8,27,4,5],
     ['Playhouse Foyer',40,0,16,40],['Playhouse',...playhouse]])
@@ -336,6 +352,28 @@ function attachRooms({T,parent,origin,base,A,B,plans,rooms}){
     box(x,y+h/2,z,w,h,d,c)
     contact(x,z,w,d,y,y+h,'smooth')
   }
+  // Round café light in a solid panel, backed by the continuous fixed
+  // pane. Keep both faces and the reveal in the same local basis.
+  const surround=new T.Shape()
+  surround.moveTo(-1.5,-1.52)
+  surround.lineTo(1.5,-1.52)
+  surround.lineTo(1.5,1.52)
+  surround.lineTo(-1.5,1.52)
+  surround.closePath()
+  const aperture=new T.Path()
+  aperture.absarc(0,0,1,0,2*Math.PI,true)
+  surround.holes.push(aperture)
+  const frame=new T.Mesh(new T.ExtrudeGeometry(surround,{
+    depth:.12,bevelEnabled:false,curveSegments:28
+  }),new T.MeshStandardMaterial({color:0xe4daca,roughness:.78}))
+  frame.position.set(28.5,1.52,32.94)
+  frame.userData={componentId:id+'/cafe-frame',glass:false,lightSource:false}
+  root.add(frame)
+  const rim=new T.Mesh(new T.TorusGeometry(1,.045,8,56),
+    new T.MeshStandardMaterial({color:0x494444,metalness:.42,roughness:.38}))
+  rim.position.set(28.5,1.52,32.93)
+  rim.userData={componentId:id+'/cafe-rim',glass:false,lightSource:false}
+  root.add(rim)
   const lifts=installLifts({T,root,wall,box,zone:()=>{},base:base+origin.y,plans})
   lifts.bind((x,z)=>contact(x,z,1.6,.14,-6,36,'smooth'))
   for(const [x,y,z,sign=1] of chairs){
@@ -354,6 +392,8 @@ function attachRooms({T,parent,origin,base,A,B,plans,rooms}){
   batch.userData={componentId:id+'/interiors',glass:false,lightSource:false}
   root.add(batch)
   parent.addEventListener('removed',()=>{
+    frame.geometry.dispose()
+    rim.geometry.dispose()
     lifts.dispose()
     root.traverse(obj=>obj.material?.dispose())
   })
@@ -388,9 +428,11 @@ function install(b,r,o,e,w){
   const local=(p,q)=>[((p-ox)*B.dz-(q-oz)*B.dx)/det,((q-oz)*A.dx-(p-ox)*A.dz)/det]
   const sides=[A,B].map((a,i)=>{
     const point=(s,d=0)=>i?at(d,s):at(s,d)
-    const [x,z]=point(6),sign=i?-1:1
+    const [x,z]=point(park.mid),sign=i?-1:1
     const nx=sign*a.dz,nz=-sign*a.dx
-    return {...a,point,nx,nz,door:{x,z,normal:Math.atan2(nx,nz),width:5,primary:!i}}
+    // The two park bays share the same pier layout in facade metres.
+    const piers=[2.6,9.5,a.l-1].map(s=>({s,center:point(s,-.65),width:1.1}))
+    return {...a,point,nx,nz,piers,door:{x,z,normal:Math.atan2(nx,nz),width:park.span,primary:!i}}
   })
   const door=sides[0].door,plans=theatrePlans()
   let floor,terrain,origin,circulation,lifts,rooms,leaves=[]
@@ -426,13 +468,13 @@ function install(b,r,o,e,w){
     splitContact(i,wall){
       const s=sides.find(s=>s.edge===i)
       if(!s)return false
-      wall(ox,oz,...s.point(3.5))
-      wall(...s.point(8.5),...s.point(s.l))
+      wall(ox,oz,...s.point(parkStart))
+      wall(...s.point(parkEnd),...s.point(s.l))
       return true
     },
     blockedAt(p,q){
       const [x,z]=local(p,q)
-      if(inside(x,z))return (x<.22&&Math.abs(z-6)>2.35)||(x<=40&&z<.22&&Math.abs(x-6)>2.35)
+      if(inside(x,z))return (x<.22&&Math.abs(z-park.mid)>park.span/2-.15)||(x<=40&&z<.22&&Math.abs(x-park.mid)>park.span/2-.15)
       let hit=false
       for(let i=0,j=n-1;i<n;j=i++){
         const [a,c]=r[i],[u,v]=r[j]
@@ -449,11 +491,13 @@ function install(b,r,o,e,w){
         if(!leaf.mesh)continue
         const {side,sign,mesh,gate}=leaf
         const d=Math.hypot(p-side.door.x,q-side.door.z)
-        const target=Math.abs(feet)<2?Math.min(1,Math.max(0,(6-d)/2.5)):0
+        // Keep the full opening while occupied, including a jump at the sill.
+        const approach=feet>=-1.15&&feet<head?Math.min(1,Math.max(0,(6-d)/2.5)):0
+        const target=approach*approach*(3-2*approach)
         const next=leaf.open+Math.sign(target-leaf.open)*Math.min(Math.abs(target-leaf.open),G.time.dt*3.6)
         if(next===leaf.open)continue
         leaf.open=next
-        const [a,c]=side.point(6+sign*(1.25+next*2.55),.24)
+        const [a,c]=side.point(park.mid+sign*(park.span/4+next*(park.span/2+.05)),.24)
         mesh.position.set(a,floor+1.71,c)
         gate.x=origin.x+a
         gate.z=origin.z+c
@@ -526,16 +570,25 @@ function install(b,r,o,e,w){
         f.furniture.length=f.id==='1'?seats.length+1:0
       }
       rooms=buildRooms({plans,slab,contact,wall,piece,at})
+      const atrium=plans.find(f=>f.id==='1')
+      for(const side of sides)for(const {s,center:[a,c],width} of side.piers){
+        const h=width/2
+        if(store)store.add(solid(offset.x+a,offset.z+c,h,h,side.yaw,
+          offset.y+host.base,offset.y+host.base+4.8,'wall'))
+        if(s<16)atrium.footprints.push({kind:'partition',points:[
+          [-h,-h],[h,-h],[h,h],[-h,h]
+        ].map(([u,v])=>local(a+u*side.dx-v*side.dz,c+u*side.dz+v*side.dx))})
+      }
       leaves=[]
       if(store)for(const side of sides)for(const sign of [-1,1]){
-        const [a,c]=side.point(6+sign*1.25,.24)
+        const [a,c]=side.point(park.mid+sign*park.span/4,.24)
         const gate=store.add(solid(offset.x+a,offset.z+c,1.25,.055,side.yaw,
           offset.y+floor,offset.y+floor+3.42,'smooth',{sweepRadius:4,noGrip:true}))
         leaves.push({side,sign,gate,open:0,a,c})
       }
       circulation=rooms.circulation
-      contact(6,0,5,.3,head,8)
-      contact(0,6,.3,5,head,8)
+      contact(park.mid,0,park.span,.3,head,8)
+      contact(0,park.mid,.3,park.span,head,8)
       // Granite bands continue through both sills. Use the same grade blend
       // on the park side as the walking surface.
       function point(x,z){
@@ -578,15 +631,84 @@ function install(b,r,o,e,w){
       }
       // The guide marks dining on this side of 1F. The nearest public WC
       // symbols are on B1 and 2F, not behind this opening.
-      for(const x of [22,30])wall(x,36.5,.18,7,0,5.8,stone)
-      for(const x of [23.5,28.5])wall(x,33,3,.18,0,5.8,stone)
+      // The shop sits below the 2F gallery. Its front returns before
+      // the lift shaft at z=11.45. Keep the stair side clear through z=7.
+      const partition=(x,z,w,d)=>{
+        atrium.footprints.push({kind:'partition',points:[
+          [x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]]})
+      }
+      for(const [x,z,w,d] of [[22,36.5,.16,7],[30,36.5,.16,7],[36.5,10,7,.16]]){
+        wall(x,z,w,d,0,5.8,stone)
+        partition(x,z,w,d)
+      }
+      rooms.shopGlass=[]
+      for(const {axis,fixed,a,b,lo,hi} of frontages){
+        const along=axis==='x'
+        const rect=(u,v,t)=>along?[fixed,(u+v)/2,t,v-u]:[(u+v)/2,fixed,v-u,t]
+        wall(...rect(a,b,.16),3.15,5.8,stone)
+        wall(...rect(a,b,.18),3.04,3.15,metal)
+        for(const [u,v] of [[a,lo],[hi,b]]){
+          const frame=rect(u,v,.12)
+          partition(...frame)
+          contact(...frame,0,3.04)
+          const strip=(s,y)=>along?[fixed,y,s]:[s,y,fixed]
+          rooms.shopGlass.push([strip(u,.16),strip(v,.16),strip(v,3.04),strip(u,3.04)])
+          if(!along&&u===hi)continue // round surround built by attachRooms
+          const [x,z,w,d]=frame
+          piece(x,.08,z,w,.16,d,metal)
+          const count=Math.ceil((v-u)/1.85)
+          for(let j=0;j<=count;j++){
+            const s=u+.04+(v-u-.08)*j/count
+            piece(...strip(s,1.6),.08,2.88,.08,silver)
+          }
+        }
+      }
+      // Keep the entry lane and both sides of the print table walkable.
+      const display=(x,z,w,d,h)=>{
+        wall(x,z,w,d,0,h,oak)
+        piece(x,h+.025,z,w+.04,.05,d+.04,stone)
+        atrium.furniture.push([x,z,w,d])
+      }
+      display(36.3,4.4,1.25,3.2,.85)
+      display(39.35,5,.66,7,1)
+      const inks=['#b44b39','#2e5867','#dba349','#749284']
+      const paint=(...args)=>rooms.paint.push(args)
+      for(let j=0;j<6;j++){
+        const z=2+j*1.15
+        paint(39.81,2.2,z,.07,1.18,.86,metal)
+        paint(39.76,2.2,z,.04,1.08,.76,'#f7eed9')
+        paint(39.73,2.24,z,.03,.8,.56,inks[j%4])
+        paint(39.71,2.07,z,.02,.2,.34,inks[(j+2)%4])
+        for(const sign of [-1,1]){
+          paint(36.3+sign*.3,.94,3.15+j*.5,.43,.08,.35,inks[(j+sign+4)%4])
+          paint(39.35,1.19,z+sign*.23,.32,.28,.31,inks[(j+sign+5)%4])
+        }
+      }
+      // Suspended fixtures above the prints and café tables.
+      const pendant=(x,z,y)=>{
+        piece(x,(5.78+y)/2,z,.035,5.78-y,.035,metal)
+        piece(x,y,z,.36,.14,.36,metal)
+        piece(x,y-.09,z,.31,.04,.31,LANTERN)
+        rooms.lights.push({id:id+'/retail/'+x+'/'+z,kind:'panel',position:[x,y-.09,z],
+          floorId:'1',control:'dusk',group:'retail',lightSource:true})
+      }
+      for(const z of [3,4.4,5.8])pendant(36.3,z,3)
+      display(26,39.38,3,.8,1)
+      for(let i=0;i<7;i++)paint(24.8+i*.4,1.12,39.38,.31,.14,.42,i%2?stone:'#d79b53')
       for(const x of [23.5,28.5])for(const z of [35,38]){
         wall(x,z,1.1,.74,.74,.81,'#c58b58')
         piece(x,.37,z,.16,.74,.16,metal)
-        piece(x+.75,.46,z,.51,.12,.58,oak)
-        piece(x+.98,.49,z,.08,.98,.58,metal)
-        rooms.chairs.push([x+.75,0,z,-1])
-        plans.find(f=>f.id==='1').furniture.push([x,z,1.1,.74])
+        pendant(x,z,2.6)
+        atrium.furniture.push([x,z,1.1,.74])
+        for(const sign of [-1,1]){
+          const seat=x+sign*.84
+          piece(seat,.46,z,.51,.12,.58,oak)
+          piece(seat+sign*.23,.49,z,.08,.98,.58,metal)
+          for(const dz of [-.21,.21])piece(seat,.2,z+dz,.32,.4,.055,metal)
+          contact(seat,z,.51,.58,0,.52)
+          rooms.chairs.push([seat,0,z,-sign])
+          atrium.furniture.push([seat,z,.51,.58])
+        }
       }
       for(const [x,z] of seats){
         for(let j=-2;j<=2;j++)piece(x,.47,z+j*.112,2.78,.1,.1,'#99633f')
@@ -633,13 +755,22 @@ function install(b,r,o,e,w){
       band(l/2,6.5,-.4,l,3,1.25,stone)
       for(const y of [5,5.24,7.93])band(l/2,y,-.44,l,.11,1.38,metal)
       band(l/2,4.77,-.82,l,.23,2,oak)
-      for(const a of [3.5,8.5])band(a,2.41,0,.16,4.82,.24,metal)
-      band(6,3.57,0,5,.16,.28,metal)
+      for(const a of [parkStart,parkEnd])band(a,2.41,0,.16,4.82,.24,metal)
+      // Bridge the transom to the moving track behind the fixed glass.
+      band(park.mid,3.57,.12,park.span,.16,.44,metal)
       for(let a=1;a<l;a+=2){
-        if(a<3.5||a>8.5)band(a,2.4,0,.12,4.8,.2,metal)
+        if(a<parkStart||a>parkEnd)band(a,2.4,0,.12,4.8,.2,metal)
         band(a,4.62,-1.2,.36,.07,.36,LANTERN)
       }
-      for(const s of [2.6,9.5,l-1])band(s,2.4,-.65,1.1,4.8,1.1,stone)
+      for(const {s,width} of side.piers){
+        band(s,2.4,-.65,width,4.8,width,stone)
+        if(s>=16)continue
+        // Original playbill colours on the park-facing cases, clear of the tracks.
+        band(s,2.18,-1.22,.98,3.14,.04,metal)
+        band(s,2.18,-1.25,.88,2.98,.02,'#eee5df')
+        for(let k=0;k<7;k++)
+          band(s+.13*Math.sin(k),1.38+k*.29,-1.265,.54,.22,.01,k%3?'#a52559':'#385575')
+      }
       const [a,c]=side.point(7.5)
       signs.push({name:side===sides[0]?'東京芸術劇場':name,engraved:true,theme:{tint:metal},
         plaque:base+6.52,letterHeight:.75,projection:1.12,
@@ -658,10 +789,15 @@ function install(b,r,o,e,w){
       for(let j=0;j<32;j++)lamp('tickets',11+3.3*Math.cos(j*Math.PI/16),2.82,24+4*Math.sin(j*Math.PI/16))
       for(const s of sides)for(let a=1;a<s.l;a+=2)
         lamp('canopy',s===sides[0]?a:-1.2,4.62,s===sides[0]?-1.2:a)
-      parent.userData[id]={revision:'halls-2',lamps:[...lamps,...(rooms?.lights||[])]}
+      parent.userData[id]={revision:'arcade-4',lamps:[...lamps,...(rooms?.lights||[])]}
       const p=(x,y,z)=>{const [a,c]=at(x,z);return new T.Vector3(a,base+y,c)}
       const pane=(a,b,c,d)=>{
         for(const v of d?[a,b,c,a,c,d]:[a,b,c])panes.push(v.x,v.y,v.z)
+      }
+      // Same registered glass batch as the park curtain, independent of map state.
+      for(const corners of rooms?.shopGlass||[]){
+        const [a,b,c,d]=corners.map(([x,y,z])=>p(x,y+floor-base,z))
+        pane(a,b,c,d)
       }
       function beam(a,b,w=.115){
         const dir=b.clone().sub(a)
@@ -673,7 +809,7 @@ function install(b,r,o,e,w){
       for(const side of sides){
         const pt=(s,y)=>side===sides[0]?p(s,y,0):p(0,y,s)
         const end=side.l
-        for(const [a,b,y] of [[0,3.5,.075],[3.5,8.5,3.65],[8.5,end,.075]])
+        for(const [a,b,y] of [[0,parkStart,.075],[parkStart,parkEnd,3.65],[parkEnd,end,.075]])
           pane(pt(a,y),pt(b,y),pt(b,4.8),pt(a,4.8))
         pane(pt(0,8),pt(end,8),pt(end,38))
         for(let j=1;j<=24;j++){
@@ -728,6 +864,10 @@ function install(b,r,o,e,w){
           rail.position.y=sign*1.66
           mesh.add(rail)
         }
+        // A waist rail follows the leaf so the moving glass reads from either side.
+        const mid=new T.Mesh(new T.BoxGeometry(2.36,.055,.075),steel.material)
+        mid.position.y=-.68
+        mesh.add(mid)
         mesh.position.set(leaf.a,floor+1.71,leaf.c)
         mesh.rotation.y=leaf.side.yaw
         parent.add(mesh)

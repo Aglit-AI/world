@@ -107,10 +107,11 @@ export function realWildlife(root,origin,water){
     if(visitor&&(p.x-visitor.x)**2+(p.z-visitor.z)**2<=(p.x-x)**2+(p.z-z)**2)return;
     visitor={x,y,z,k,flying};
   }
-  function sighting(tag,flying=false,speciesId=tag?.speciesId){
+  function sighting(tag,flying=false,subject=tag){
+    const speciesId=subject?.speciesId;
     if(!tag?.name&&!speciesId)return;
     const id=speciesId||'campus_'+tag.name.toLowerCase().replaceAll(' ','_');
-    const k={id,name:tag.name};
+    const k={id,name:tag.name,model:subject?.modelId?{id:subject.modelId}:undefined};
     if(journalName(id,k))encounter(tag.x,tag.y,tag.z,k,flying);
   }
   function end(indoors=false){

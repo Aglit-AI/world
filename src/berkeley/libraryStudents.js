@@ -297,7 +297,15 @@ export function libraryStudents(retire){
     const k=name.charCodeAt(0)+i;
     const model={height:[1.62,1.73,1.68,1.78][k%4],skin:['#aa6646','#efb780','#865032','#fed1ae','#d79265'][k%5],
      hair:{style:base==='M'?'short':i%2?'ponytail':'bun',color:'#342a23'},extras:k%2?['glasses']:staff||chair?[]:['backpack'],outfit:{style:'jacket',top}};
-    dressStudent(id,name,'study',model,k,{base});
+    // A transferred student keeps the same appearance on the library shift.
+    const look=job?.look;
+    if(look){
+     model.height=look.height;
+     model.skin=look.skin;
+     model.hair.style=look.style;
+     model.extras=look.extras;
+    }
+    dressStudent(id,name,'study',model,k,{base,color:look?.color,eye:look?.eye});
     looks.set(id,model);
    }
    let repeat=visits.get(id)||false,wasTalking=false;

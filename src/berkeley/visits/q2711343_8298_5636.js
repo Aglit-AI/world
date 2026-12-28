@@ -18,8 +18,12 @@ const rows=Array.from(letters,(letter,n)=>({
   height:n<=14?.025*n:.35+.148*(n-14)
 }))
 const rowAt=x=>rows[Math.min(20,Math.max(0,Math.round((7.62-x)/.77)))]
-const foyerHeight=x=>Math.min(.35,Math.max(0,(2.7-x)*.35/5.46))
-const surface=(x,z)=>z> -3.8?foyerHeight(x):rowAt(x).height
+// Carry the foyer across the full P opening before stepping to Q.
+const landingY=rows[14].height,landingEnd=-4.9
+const onLanding=x=>Math.abs(x-rows[14].x)<1.155
+const foyerHeight=x=>Math.min(.35,Math.max(0,(2.7-x)*.35/4.93))
+const surface=(x,z)=>z> -3.8?foyerHeight(x):
+  z>landingEnd&&onLanding(x)?landingY:rowAt(x).height
 
 export function apply(data,frame,key,i,j){
   if(i!==8298||j!==5636)return
@@ -101,13 +105,15 @@ function theatre(world,local,edge){
   }
   for(const x of [2.53,3.64])barriers.push([x,.47,.43,.08,.92,0])
   barriers.push([3.08,.7,.54,.54,.82,0],[1.72,.48,.48,.48,.8,0],[9.69,.48,.48,.48,.8,0])
+  // N's folded seat faces along the aisle, clear of the return to the foyer.
+  barriers.push([-2.11,-4.19,.2,.47,1.075,landingY],[-1.855,-4.14,.31,.33,4.46,0])
   const rooms=[
     ['foyer',-5.09,-3.8,15.56,3.8,'Foyer','hall'],
     ['wc',-7.68,-3.8,2.59,3.8,'Toilettes','restroom'],
     ['audience',-8.52,-14.39,16.66,10.59,name,'hall'],
     ['stage',8.14,-14.39,2.33,10.59,'Scène','stage']
   ].map(([id,x,z,w,d,name,kind])=>({id,x,z,w,d,name,kind}))
-  const plan={building:id,id:'1',revision:1,y:0,rooms,
+  const plan={building:id,id:'1',revision:2,y:0,rooms,
     doors:[...portals.map(x=>[x,0,opening-.14,0]),[-3.175,-3.8,1.89,0],[-5.09,-1.9,0,1.44]],
     features:[...portals.map((x,i)=>({id:'exit'+i,kind:'exit',name,x,z:0,outdoors:true,to:[]})),
       {id:'toilettes',kind:'restroom',name:'Toilettes',x:-6.35,z:-1.85},
@@ -243,9 +249,11 @@ function draw({T,parent,night,signs},world,floor,origin,parts,seats){
   box(1.56,25.42,0,width,1.16,.24,sand)
   box(1.56,25.9,.14,width+.28,.24,.58,cream)
   // Single slope to row P. WC platform, reception and hall agree at the sills.
-  box(-5.45,.25,-1.9,5.38,.2,3.8,'#977255')
-  box(6.6,-.095,-1.9,7.8,.2,3.8,'#977255')
-  box(-.03,.075,-1.9,5.471,.2,3.8,'#977255',-Math.atan(.35/5.46))
+  box(-5.185,.25,-1.9,5.91,.2,3.8,'#977255')
+  box(6.6,-.1,-1.9,7.8,.2,3.8,'#977255')
+  const slope=Math.atan(.35/4.93)
+  box(.235-.1*Math.sin(slope),.175-.1*Math.cos(slope),-1.9,
+    Math.hypot(4.93,.35),.2,3.8,'#977255',-slope)
   box(1.36,3.86,-1.93,18.49,.19,3.8,umber)
   for(const x of [-6.4,-3.2,.2,3.1,7.2])box(x,3.74,-2.22,1.09,.065,.24,cream)
   // Pavement café furniture on the display side, outside the walking line.
@@ -258,9 +266,17 @@ function draw({T,parent,night,signs},world,floor,origin,parts,seats){
   put('shaft',3.08,.78,.7,.58,.074,.58,umber)
   put('shaft',3.08,.39,.7,.077,.78,.077,iron)
   for(const {x,height:y} of rows){
-    box(x,y-.095,-9.1,.77,.19,10.34,'#54232a')
-    for(const k of sides)box(x+.349,y+.008,-9.1+k*4.36,.057,.018,1.28,sand)
+    const end=onLanding(x)?landingEnd:-3.8
+    box(x,y-.095,(end-14.27)/2,.77,.19,end+14.27,'#54232a')
+    box(x+.349,y+.008,-13.46,.057,.018,1.28,sand)
+    if(end===landingEnd)box(x+.349,y+.008,-5.18,.057,.018,.56,sand)
+    else box(x+.349,y+.008,-4.74,.057,.018,1.28,sand)
   }
+  const px=rows[14].x
+  box(px,landingY-.095,(landingEnd-3.8)/2,2.31,.19,-3.8-landingEnd,'#54232a')
+  // Contrast the Q riser and the two reveals without a raised sill.
+  box(rows[15].x,landingY+.074,landingEnd+.006,.77,.148,.012,sand)
+  for(const x of [-4.17,-2.18])box(x,1.665,-3.8,.1,2.63,.33,oak)
   for(const {x,z,height:y} of seats){
     box(x,y+.45,z,.43,.125,.476,red)
     box(x-.18,y+.695,z,.095,.49,.473,velvet)
@@ -272,6 +288,11 @@ function draw({T,parent,night,signs},world,floor,origin,parts,seats){
   // Folded lateral strapontins keep the aisle clear.
   for(const {x,height:y,letter} of rows.slice(1,14)){
     for(const k of letter==='K'||letter==='F'||'LMN'.includes(letter)?sides:[-1]){
+      if(letter==='N'&&k===1){
+        box(-2.065,landingY+.72,-4.19,.11,.71,.47,velvet)
+        box(-2.165,landingY+.48,-4.19,.088,.42,.43,red)
+        continue
+      }
       box(x,y+.72,-9.1+k*4.97,.47,.71,.11,velvet)
       box(x,y+.48,-9.1+k*4.88,.43,.42,.088,red)
     }
@@ -285,7 +306,7 @@ function draw({T,parent,night,signs},world,floor,origin,parts,seats){
       box(-6.28,.177+n*.326,z,4.26,.317,.11,oak)
       box(4.12,.177+n*.326,z,12.5,.317,.11,oak)
     }
-    for(const x of [-7.7,-5,-1.94,.4,3.1,5.8,8.5])
+    for(const x of [-7.7,-5,k>0?-1.855:-1.94,.4,3.1,5.8,8.5])
       box(x,2.23,z-k*.17,.31,4.46,.33,sand)
     box(8.35,2.65,-9.1+k*4.31,.35,5.28,1.32,iron)
     for(let n=0;n<7;n++)box(8.1,2.67,-9.1+k*(3.7+n*.17),.19,5.3,.13,n%2?iron:'#19151d')
@@ -347,7 +368,7 @@ function draw({T,parent,night,signs},world,floor,origin,parts,seats){
       pose.updateMatrix()
       mesh.setMatrixAt(n,pose.matrix)
       mesh.setColorAt(n,new T.Color(tint))
-      return {id:id+'/1/'+kind+'/'+n,glass,finish:kind,lightSource:lit,revision:1}
+      return {id:id+'/1/'+kind+'/'+n,glass,finish:kind,lightSource:lit,revision:2}
     })
     mesh.addEventListener('dispose',()=>{geometry.dispose();mat.dispose()})
     parent.add(mesh)

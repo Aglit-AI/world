@@ -478,6 +478,7 @@ export function fieldRenderer(frame,city,roads,decode,campus){
     const label=original?(original.partial?'WTW partial '+original.triangles+' tris ':original.span?'WTW span · '+original.span+' m clearance · ':'full shape ')+original.weights+(original.wallEdges?' · WTW walls '+original.wallEdges:''):fit?(fit.estimated?'window fit mounted':'survey mounted'):'ordinary · '+reason(nearest,owner,x,z);
     return (nearest.name||(nearest.lift?'Pierpoint skybridge':nearest.kind)||'Building')+' · '+Math.round(Math.sqrt(best))+' m · '+label+
       (fit?.renderedEdges?(fit.renderedEdges.has(nearestEdge)?' · nearest wall fitted':' · nearest wall fallback'):'')+
+      (owner===nativeGroup?'':roads()?.wallTrace?.(owner,nearest,nearestEdge)??'')+
       ' · ≤60 m'+summary+' · Window fits '+estimated+' · Surveys '+surveyed;
   }
   function update(lat,lon,altitude,diagnostics){

@@ -29,7 +29,17 @@ function step(dt, act, s, wx, wz, wm) {
   if (giant.shakeOff(s,dt)) { mover.stop(); return true; }
   if (!free || (mover.now && !(s.base === 'climb' || s.base === 'air'))) { mover.stop(); giant.stop(); return false; }
   if (s.base === 'air' && v.y > 0 && !mover.now && solids.ceiling(p.x, p.z, p.y) - 1.65 < p.y) v.y = 0;                  // a roof overhead stops a jump
-  if (ON_FEET[s.base]) { const f = solids.floor(p.x, p.z, p.y + 0.05); if (f > heightAt(p.x, p.z) + 0.5 && Math.abs(f - p.y) < 0.2) { const h = solids.floor(p.x + wx * 0.3, p.z + wz * 0.3, p.y + 0.6, 0.05); if (h - f > 0.12 && !(solids.at(p.x, p.z, f - 0.04) || f).tilt) s.moveMul *= 0.62; } }   // up a steep roof
+  if (ON_FEET[s.base]) {
+    const f = solids.floor(p.x, p.z, p.y + 0.05);
+    if (f > heightAt(p.x, p.z) + 0.5 && Math.abs(f - p.y) < 0.2) {
+      const h = solids.floor(p.x + wx * 0.3, p.z + wz * 0.3, p.y + 0.6, 0.05);
+      if (h - f > 0.12) {
+        // A sampled stair may rise as fast as a roof. Its tread is a walk.
+        const support = solids.at(p.x, p.z, f - .04);
+        if (!support?.tilt && !support?.stair) s.moveMul *= .62;
+      }
+    }
+  }
   // Riders keep their hands on the reins. A carried object also prevents high climbs.
   i.hands = !P.ride && !(s.climbCdT > 0) && !s.sliding; if (i.hands && carrying() && (G.sys.real || s.base === 'glide' || s.base === 'air' || mover.now === 'hang' || mover.now === 'wall')) { i.hands = false; if (mover.now === 'hang' || mover.now === 'wall') mover.stop(); }
   // A thick pedestal can sit immediately behind a gallery wall. Walking

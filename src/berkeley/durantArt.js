@@ -8,6 +8,7 @@
 // https://commons.wikimedia.org/wiki/File:Durant_Hall_lion_statues_-_2015-07-25.JPG
 // The plans give the bays and centred end doors. East trim, dimensions,
 // carved details, planting and the fit to the local grade are estimates.
+import * as T from 'three';
 import {box as solid} from '../climb/solids.js';
 import {surveyRoof} from './surveyRoof.js';
 
@@ -95,7 +96,35 @@ export function durantCarvings({point,grade,contact,block,tri,quad}){
   return {carve,bud,rose,guardian};
 }
 
-export function durantHall(b,{i,ring,sign,ground,box,tri,quad,signs,store,offset,parent,registerCampusArt}){
+
+// Keep the photographed west leaf on the facade even while the visit streams.
+// Its hinge, handle and active swept contact use the same current transform.
+function westLeaf(parent,opening,ground){
+  const {x,y,z,normal}=opening;
+  const hinge=new T.Group(),half=opening.length/2;
+  hinge.position.set(x+half*Math.cos(normal),y,z-half*Math.sin(normal));
+  const pane=new T.Mesh(new T.BoxGeometry(2*half-.025,2.24,.032),
+    new T.MeshStandardMaterial({color:0xc3d9da,roughness:.15,transparent:true,opacity:.22,depthWrite:false}));
+  pane.position.set(-half,1.13,0);
+  hinge.add(pane);
+  const steel=new T.MeshStandardMaterial({color:0x81888a});
+  function rail(a,h,d,w,t){
+    const bar=new T.Mesh(new T.BoxGeometry(w,t,.043),steel);
+    bar.position.set(a,h,d);
+    hinge.add(bar);
+  }
+  for(const side of [-1,1]){
+    rail(-.82,1.03,side*.085,1.1,.041);
+    rail(-1.35,1.24,side*.085,.044,.45);
+  }
+  for(const h of [.045,2.225])rail(-half,h,0,half*2,.06);
+  parent.add(hinge);
+  const leaf={ground,angle:normal,hinge,half};
+  Object.defineProperty(opening,'durantLeaf',{value:leaf});
+  hinge.rotation.y=normal;
+}
+
+export function durantHall(b,{i,ring,sign,ground,openings,box,tri,quad,signs,store,offset,parent,registerCampusArt}){
   if(!matches(b)||ring!==b.rim[0])return false;
   if(i===1||i===3)return true;
   const west=i===0,north=i===2,south=i===5,end=north||south;
@@ -214,6 +243,13 @@ export function durantHall(b,{i,ring,sign,ground,box,tri,quad,signs,store,offset
   function door(y,w,primary){
     const [dx,dz]=primary?ring[1]:[mx,mz];
     const opening={x:dx,z:dz,normal:yaw,primary,length:w,y,glazedEntry:true};
+    if(primary){
+      opening.id='cal-durant-west';
+      westLeaf(parent,opening,ground);
+      // The sill splits the two surveyed west edges. Cut both before
+      // district triangulates their sloping wall strips.
+      openings.push({x:dx,z:dz,nx,nz,w,lo:y-.012,hi:y+2.27});
+    }
     b.doors.push(opening);
     if(primary)b.entry={...opening,id:'cal-durant-west',side:'west plaza',approach:5.4,
       evidence:'surveyed west path endpoint and campus access photograph'};
@@ -381,17 +417,12 @@ export function durantHall(b,{i,ring,sign,ground,box,tri,quad,signs,store,offset
     }
   }
   function plaza(){
-    const a=axis,y=grade(a)+.093,head=belt-1.75,h=head-y;
+    const a=axis,y=grade(a)+.093,h=2.27,head=y+h;
     door(y,1.64,true);
-    block(a,y+h/2,.078,1.94,h,.154,dark);
-    block(a,y+h/2,.178,1.62,h-.09,.063,0x293b41);
-    block(a,head-.241,.229,1.65,.409,.043,sky);
-    block(a,head-.486,.24,1.72,.066,.091,iron);
-    block(a,head+.198,.19,1.956,.378,.418,granite);
-    block(a,head+.385,.22,2.17,.097,.462,stone);
-    block(a,y+1.06,.358,1.15,.044,.042,granite);
-    block(a-.55,y+1.277,.354,.04,.461,.044,granite);
-    block(a,y+.032,.259,1.95,.065,.502,light);
+    block(a,head+.062,.19,1.94,.124,.42,iron);
+    block(a,head+.26,.19,1.956,.27,.418,granite);
+    block(a,head+.444,.22,2.17,.097,.462,stone);
+    block(a,y-.032,.251,1.95,.064,.502,light);
     for(const s of sides){
       block(a+s*.891,y+h/2,.213,.148,h,.428,iron);
       block(a+s*1.123,head+.212,.186,.31,.591,.424,stone);

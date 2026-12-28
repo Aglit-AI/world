@@ -240,7 +240,7 @@ export function survey(S, x, z, y, ux, uz, far, step, ground) {
   let d = 0, q = null; for (d = 0.2; d <= far; d += 0.08) { q = S.at(x + ux * d, z + uz * d, y + step); if (q) break; }
   // Some barriers are navigational guards. Keep their floor and camera
   // contacts without offering a vault or automatic handhold at a turn.
-  if (!q || q.noGrip || ((q.ridge || q.dome || q.tilt) && near(q, x, z) <= (q.tilt ? far + 0.4 : 0.35) && Math.abs(surface(q) - y) < 0.5)) return null;     // the roof one is standing on is a slope, not a wall
+  if (!q || q.noGrip || q.stair || ((q.ridge || q.dome || q.tilt) && near(q, x, z) <= (q.tilt ? far + 0.4 : 0.35) && Math.abs(surface(q) - y) < 0.5)) return null;     // the roof one is standing on is a slope, not a wall
   // Polygon footprints reject outside points without writing the scratch
   // projection. Use the actual facade, including courtyard and passage edges.
   const distance = near(q, x, z);
@@ -264,7 +264,9 @@ export function survey(S, x, z, y, ux, uz, far, step, ground) {
   // already behind it. Trace the stack and lip from the same solid.
   const depth = covers(q, x + ux * (d + .06), z + uz * (d + .06), .01) ? d + .06 : d;
   const w = {}, top = S.column(x + ux * depth, z + uz * depth, y + step, w), out = { d, into: -(nx * ux + nz * uz), nx, nz, kind: q.kind, q, top, lip: null, land: null, deep: 0, over: null };
-  if (!w.q) return null;                             // only a corner is grazed
+  // The highest part of the sampled stack may be a guard above a
+  // climbable base. It cannot supply an invisible lip or a handhold.
+  if (!w.q || w.q.noGrip || w.q.stair) return null;
   if (!Number.isFinite(top)) return out;
   // outwards to the edge: over the hero's head a roof may stick out
   let e = depth; for (let n = 0; ; n++) { const t = S.at(x + ux * (e - 0.08), z + uz * (e - 0.08), top - 0.06) || overhang(S, x + ux * (e - 0.08), z + uz * (e - 0.08), top); if (!t) break; e -= 0.08; if (n > 20) return out; }

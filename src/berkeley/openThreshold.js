@@ -101,9 +101,8 @@ export function openThreshold(root,origin,venue,floor,windows,streets=null){
   function mounted({group}){
     // Visit just the incoming block. Reuse this room's planes and material
     // variants. No additional cuts, scene rebuilds or per-frame scans.
-    group.updateWorldMatrix(true,true);
     const count=changes.size;
-    group.traverse(clipMesh);
+    visit(group);
     if(changes.size!==count){
       blocks.add(group);
       group.addEventListener('removed',removed);
@@ -113,7 +112,25 @@ export function openThreshold(root,origin,venue,floor,windows,streets=null){
   // Doe's enclosed connector extends past the library shell and under
   // exterior detail. Its own furnishings live separately in the scene.
   const library=venue.id==='cal-doe-main'&&windows;
-  function clipMesh(mesh){
+  // Parent-first traversal keeps even dormant trim current. Avoid a second
+  // recursive walk over the entire district just to update transforms.
+  function visit(node,rootNode=true){
+    // Most leaves cannot take a cut (especially at pre-opened doors).
+    // Refresh branches first, but defer automatic leaves until the cheap
+    // eligibility checks pass. Manual subtrees still use their own matrices.
+    if(!rootNode&&!node.children.length){
+      clipMesh(node,true);
+      return;
+    }
+    node.updateWorldMatrix(rootNode,false);
+    clipMesh(node);
+    // Preserve Three's opt-out for manually managed subtrees.
+    for(const child of node.children){
+      if(!child.matrixWorldAutoUpdate)child.traverse(clipMesh);
+      else visit(child,false);
+    }
+  }
+  function clipMesh(mesh,refresh=false){
     if(changes.has(mesh)||mesh.userData.vlsbLeaf)return;
     if(!mesh.isMesh||mesh.isSkinnedMesh)return;
     const grass=library&&mesh.material?.userData?.look?.kind==='grass';
@@ -132,6 +149,11 @@ export function openThreshold(root,origin,venue,floor,windows,streets=null){
     if(venue.ordinaryShell&&!ground&&!mesh.userData.districtShell)return;
     // Keep terrain clearance but never re-cut a pre-opened entrance.
     if(!ground&&(venue.wing===11||venue.source?.openShell))return;
+    // clipped() returns these single materials untouched. Avoid computing
+    // a cold instance bound just to discover there is no material change.
+    const original=mesh.material;
+    if(!Array.isArray(original)&&(!original||original.clippingPlanes?.length||original.isShaderMaterial))return;
+    if(refresh)mesh.updateWorldMatrix(false,false);
     const planes=ground?room:shell||door;
     // Include dormant LODs and artisan exterior meshes only where they
     // actually intersect this room. Never hide an entire neighboring tile.
@@ -148,7 +170,6 @@ export function openThreshold(root,origin,venue,floor,windows,streets=null){
     if(sphere&&!grass&&!atWindow){
       for(const plane of planes)if(plane.distanceToPoint(bounds.center)>bounds.radius)return;
     }
-    const original=mesh.material;
     const glaze=venue.ordinaryShell?atWindow:windows&&(planes!==room||library);
     const temporary=Array.isArray(original)?original.map(m=>clipped(m,planes,glaze)):clipped(original,planes,glaze);
     if(temporary===original)return;
@@ -165,10 +186,9 @@ export function openThreshold(root,origin,venue,floor,windows,streets=null){
     mesh.material=temporary;
   }
   try{
-    root.updateWorldMatrix(true,true);
     // Include the district's culled trim so it cannot paint over a
     // prepared window when its independent detail tier becomes visible.
-    root.traverse(clipMesh);
+    visit(root);
     streets?.addEventListener('street:mounted',mounted);
     renderer.localClippingEnabled=true;
     renderer.shadowMap.needsUpdate=true;

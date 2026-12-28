@@ -28,7 +28,14 @@ try {
     const id=Number(arg);
     if(!Number.isSafeInteger(id)||id<=0)throw Error('Choose a numeric report ID.');
     if(op==='show'){
-      out(db.prepare(query.replace('r.landmark,','r.landmark,r.lat_or_x,r.lon_or_z,r.details,')+' AND r.id=?').get(id)||null);
+      // A database may predate the first submission with 3D coordinates.
+      const columns=new Set(db.prepare('PRAGMA table_info(reports)').all().map(c=>c.name));
+      const position=['game_x','game_y','game_z','game_frame'].filter(key=>columns.has(key));
+      const fields=['landmark','lat_or_x','lon_or_z',...position,'details'].map(key=>'r.'+key).join(',');
+      const row=db.prepare(query.replace('r.landmark',fields)+' AND r.id=?').get(id);
+      if(row?.game_frame)row.game_frame=JSON.parse(row.game_frame);
+      if(row?.world==='Space')row.unit='km';
+      out(row||null);
     }else{
       const status=({claim:'in progress',release:'queued',finish:'verified'})[op];
       if(!['claim','release','finish'].includes(op)||op==='finish'&&!/^[a-f0-9]{7,40}$/.test(reference||''))throw Error('Use claim ID, release ID or finish ID <verified commit>.');

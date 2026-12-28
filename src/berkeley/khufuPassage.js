@@ -2,7 +2,7 @@
 // scene, replacement terrain, interaction trigger or separate light rig.
 import {box as solid} from '../climb/solids.js';
 import {t} from '../i18n.js';
-import {khufuEntry,khufuPlans} from './khufuPlan.js';
+import {khufuEntry,coveredKhufuPlans} from './khufuPlan.js';
 
 const {east,sill,lintel,half,depth,bend,run,landing,steps}=khufuEntry;
 const high=lintel-sill;
@@ -12,9 +12,9 @@ export function khufuPassage({x,z,base,r,H,width,panel,box,parent,store,offset,s
   // Keep positions in the same buffer and materials as the pyramid.
   const front=-width(sill),recess=width(sill)-width(lintel),setback=r+front;
   const point=(u,h,v)=>[east+u,sill+h,front+v];
-  function slab(a,b,c,d,colour,index,scale=1){
+  function slab(a,b,c,d,colour,index,scale=1,low=1,high=1){
     const v=(index%16)/16,u=(index*.137)%1;
-    panel(a,b,c,d,u,v+.002,u+scale/12,v+.060,colour);
+    panel(a,b,c,d,u,v+.002,u+scale/12,v+.060,colour,low,high);
   }
   const block=(u,h,v,w,height,length,colour)=>
     box(x+east+u,base+sill+h,z+front+v,w,height,length,0,colour);
@@ -68,8 +68,11 @@ export function khufuPassage({x,z,base,r,H,width,panel,box,parent,store,offset,s
     const p=(q,i,j)=>[q[0],q[1]+i*.033,q[2]+j*.033];
     const beam=(i,j,k,l)=>slab(p(a,i,j),p(b,i,j),p(b,k,l),p(a,k,l),h>.7?brass:iron,7,1);
     beam(1,1,1,-1);beam(1,-1,-1,-1);beam(-1,-1,-1,1);beam(-1,1,1,1);
-    block(0,h,rail,2*half,.07,.07,iron);
-    block(half-.05,h,-landing/2,.07,.07,landing,iron);
+    // Seat slimmer bars inside the posts. Equal 70 mm sections left
+    // coincident faces on the return and across the corner joint.
+    const postX=half-.05, endZ=-.06;
+    block((postX-half)/2,h,rail,postX+half,.06,.06,iron);
+    block(postX,h,(rail+endZ)/2,.06,.06,endZ-rail,iron);
   }
   for(const v of [rail,-landing/2,-.06])block(half-.05,.51,v,.07,1.04,.07,iron);
 
@@ -90,19 +93,26 @@ export function khufuPassage({x,z,base,r,H,width,panel,box,parent,store,offset,s
     ];
     return [...flank(-1,1),point(0,high-.21*chip(3),v),...flank(1,4).reverse()];
   };
+  // Bodsworth's view towards the bend (khufuPlan.js, p. 64): daylight
+  // falls away along the floor, with warm stone at the turn. Estimated
+  // vertex shading, continuous across sections and shared by both views.
+  const shade=v=>.46+.54*Math.exp(-(v-recess)/4)+.19*Math.exp(-Math.abs(v-bend)/2);
   const sections=24;
   let prev=section(recess,0);
   for(let i=1;i<=sections;i++){
     const v=i===sections?depth:recess+(bend-recess)*(i-1+.79+.21*Math.cos(i*1.57))/(sections-1);
     const cur=section(i===sections-1?bend:v,i);
+    const near=shade(prev[0][2]-front),far=shade(cur[0][2]-front);
     for(let j=0;j<10;j++){
       // The real passage turns left here. Show the start of that turn
       // behind a physical barrier, with no speculative chamber beyond.
       if(i===sections&&j>=7)continue;
       const colour=j>=3&&j<=6?'#ac845e':stone[(3*j+i)%stone.length];
-      slab(prev[j],cur[j],cur[j+1],prev[j+1],colour,i+j,1.8);
+      // Rotate the panel so both vertices of each cross section share
+      // the same multiplier. Keep the original winding.
+      slab(cur[j],cur[j+1],prev[j+1],prev[j],colour,i+j,1.8,far,near);
     }
-    slab(prev[0],prev[10],cur[10],cur[0],i%3?'#cfb189':'#d8b994',i,2.25);
+    slab(prev[0],prev[10],cur[10],cur[0],i%3?'#cfb189':'#d8b994',i,2.25,near,far);
     prev=cur;
   }
   slab(point(-half,0,depth),point(half,0,depth),point(half,high,depth),point(-half,high,depth),'#bb936a',8,2.2);
@@ -172,6 +182,7 @@ export function khufuPassage({x,z,base,r,H,width,panel,box,parent,store,offset,s
     out.hit=Math.hypot(u-x,v-z)>.0001;
     return true;
   }
+  const roofStart=Z+recess,plans=coveredKhufuPlans(recess);
   parent.userData.monumentVisit={resolveWalk,raisedDeck:true,
     surface(x,z,y){
       if(onDeck(x,z,y))return Y;
@@ -181,9 +192,9 @@ export function khufuPassage({x,z,base,r,H,width,panel,box,parent,store,offset,s
       }
     },
     mapAt(x,z,y){
-      if(z<Z||!onDeck(x,z,y))return;
+      if(z<roofStart||!onDeck(x,z,y))return;
       const name=t('art.khufuPassage','Great Pyramid of Khufu · North passage to the first bend');
-      return {name,room:name,id:'1',x:x-X,z:z-Z,plans:khufuPlans,planAngle:0,
+      return {name,room:name,id:'1',x:x-X,z:z-roofStart,plans,planAngle:0,
         estimated:true,trainingEligible:false,partial:true,outline:false,
         orientation:t('art.planEstimate','Estimated layout · Entrance at top')};
     }

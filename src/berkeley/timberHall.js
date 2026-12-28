@@ -1,3 +1,5 @@
+import {central} from './reviewed/zhonghedian.js';
+import {openTaiheBay} from './reviewed/taihedian.js';
 // Fit a raised timber hall to a mapped rectangle. Long halls keep a ridge,
 // square pavilions converge to a finial. Preserve nonrectangular footprints.
 // Hall of Supreme Harmony, reviewed/beijingPlan and reviewed/pavilions.
@@ -207,4 +209,152 @@ export function hallWall(b,{x,z,u,v,l,sign,wall,base,box,ground,light,entry}){
       }
     }
   }
+}
+
+// Taihe Dian, Palace Museum building 236465, OSM way 638449347.
+// Reuse the registered hall, including its surveyed yaw and all terrace parts.
+// Resolve the published total height including the 1.52 m ridge ornaments without moving the stairs.
+export function taihePlan(source) {
+  const parts=source.parts.slice();
+  const roof=parts.findIndex(p=>p.s==='hipped');
+  const upper=parts[roof];
+  parts[roof]={...upper,y:[upper.y[0],35.05-1.52],h:35.05-1.52-upper.y[0]};
+  const [, , , ,angle]=parts[0].b, c=Math.cos(angle), s=Math.sin(angle);
+  // beijingPlan now builds directly at the registered 59 m front.
+  // Preserve .40 m going through the upper flight and landing.
+  const back=parts[0].b[3]/2;
+  for(let i=0;i<parts.length;i++){
+    const p=parts[i], [x,z,,d,a]=p.b;
+    if(a===angle&&p.w&&!p.s&&z*c-x*s+d/2>back)parts[i]={...p,taiheStone:true};
+  }
+  // Keep mapped stone shoulders on either side of the central steps.
+  // Stack the three courses against the central decks, never above them.
+  for(const side of [-1,1])for(let i=0;i<3;i++){
+    const start=parts[0].b[2]/2-i;
+    const end=[66,59,53][i], depth=[40,34,28][i]-back;
+    const u=side*(start+end)/2,v=back+depth/2;
+    parts.push({b:[u*c-v*s,u*s+v*c,end-start,depth,angle],
+      y:[3*i,3*i+3],w:'#cec6b6'});
+  }
+  const vessels=[];
+  for(const side of [-1,1])for(let i=0;i<9;i++){
+    // Approximate row spacing inside the upper east and west rails.
+    const u=side*29.55,v=23+i*4;
+    vessels.push([u*c-v*s,u*s+v*c]);
+  }
+  const viewing=openTaiheBay(parts);
+  return {...source,parts,taihe:{c,s,vessels,viewing,central:central(parts)}};
+}
+
+// Use the pavilion's own batched material and side frames. The painted
+// lattice is opaque wood. The public route ends at the viewing apron.
+export function taiheBays(w,d,base,top,{sides,box,drum}){
+  const red='#ac3324',blue='#163b58',jade='#26685e',gold='#dfac50';
+  sides(w,d,(length,side)=>{
+    const count=side%2?5:11, bay=length/count;
+    const head=top-2.36, sill=base+.42;
+    box(0,base+.16,0,length,.32,.64,'#bda788');
+    box(0,head+.49,.31,length,.98,.86,blue);
+    box(0,top-.52,.46,length,1.04,1.25,jade);
+    for(const y of [head+.08,head+.88,top-.15])
+      box(0,y,.04+ (y>top-.5?1.07:.72),length,.095,.1,gold);
+    for(let i=0;i<count;i++){
+      const x=-length/2+i*bay, mid=x+bay/2;
+      // Shared corner shafts belong to the following face.
+      drum(x,.34,base,base+.54,.57,.49,'#d6c7ae',12);
+      drum(x,.34,base+.54,head+.12,.44,.38,red,12);
+      drum(x,.34,head-.24,head-.09,.45,.45,gold,12);
+      for(let k=0;k<3;k++){
+        box(x,head+.23+k*.42,.76+k*.19,1.02+k*.63,.33,.65+k*.23,k===1?blue:jade);
+        box(x,head+.23+k*.42,1.11+k*.305,.34,.21,.09,gold);
+      }
+      box(mid,head+.48,.77,bay*.56,.44,.12,jade);
+      box(mid,head+.48,.85,bay*.32,.13,.08,gold);
+      // The middle south bay is open above the sill. Keep its posts,
+      // lintel and brackets, and retain the original lattice elsewhere.
+      if(side===0&&i===5)continue;
+      const width=bay-.97, split=sill+(head-sill)*.38;
+      box(mid,(head+sill)/2,.065,width,head-sill,.14,'#681f18');
+      box(mid,(head+split)/2,.15,width-.17,head-split-.19,.06,'#302421');
+      for(let j=1;j<8;j++){
+        const t=mid+width*(j/8-.5);
+        box(t,(head+split)/2,.21,.064,head-split,.09,red);
+        if(j%2===0)box(t,(sill+split)/2,.17,.1,split-sill,.11,red);
+      }
+      for(let j=0;j<5;j++)
+        box(mid,split+(head-split)*j/5,.27,width,.085,.09,j===0?gold:red);
+      for(let j=0;j<4;j++){
+        const t=mid+width*((j+.5)/4-.5);
+        box(t,(sill+split)/2,.152,width*.2,split-sill-.43,.07,red);
+        box(t,split-.49,.21,.17,.17,.06,gold);
+      }
+    }
+  });
+}
+
+export function taiheFrieze(w,d,top,{box,sides}){
+  sides(w,d,(length,side)=>{
+    const n=side%2?5:11, pitch=length/n;
+    box(0,top-1.55,.12,length,3,.31,'#18473f');
+    for(let i=0;i<n;i++){
+      const x=(i+.5)*pitch-length/2;
+      box(x,top-1.51,.32,pitch-.28,1.56,.15,'#123049');
+      box(x,top-1.51,.43,pitch*.55,.21,.10,'#dcaa4e');
+      for(const end of [-1,1])box(x+end*pitch*.37,top-1.51,.43,.14,.96,.12,'#c99948');
+    }
+    for(const y of [top-.46,top-2.59])box(0,y,.44,length,.16,.26,'#dca64c');
+    if(side===0){
+      box(0,top-1.55,.77,2.18,3.04,.34,'#c89743');
+      box(0,top-1.55,.96,1.94,2.84,.09,'#112f64');
+    }
+  });
+}
+
+export function taiheBronzes(vessels,deck,{drum,box}){
+  const bronze='#45483b',rim='#847453';
+  for(const [x,z] of vessels){
+    const tier=(y,h,r,t,color)=>drum(x,z,deck+y,deck+y+h,r,t,color,12);
+    tier(0,.2,.87,.87,'#dbccb3');
+    tier(.2,.26,.72,.81,'#c3b397');
+    for(let i=0;i<3;i++){
+      const a=i*Math.PI*2/3;
+      drum(x+.38*Math.sin(a),z+.38*Math.cos(a),deck+.46,deck+.88,.14,.11,bronze,7);
+    }
+    tier(.83,.33,.47,.69,bronze);
+    tier(1.16,.36,.69,.53,bronze);
+    tier(1.52,.23,.44,.46,bronze);
+    tier(1.75,.09,.68,.66,rim);
+    tier(1.84,.18,.57,.14,bronze);
+    tier(2.02,.19,.09,.13,rim);
+    for(const side of [-1,1]){
+      box(x+side*.74,deck+1.55,z,.1,.54,.12,bronze);
+      box(x+side*.62,deck+1.77,z,.26,.1,.12,bronze);
+    }
+  }
+}
+
+
+// OpenFreeMap 20261220_080001_pt z14/13489/6207, metres relative to
+// the reviewed centre. The tile emits the raised roof and three stair
+// runs as separate buildings, plus one merged outline of the stonework.
+const taiheParts=[
+  // Zhonghedian room and raised roof, not the surrounding platform.
+  [-13.4,9.5,-76.1,-53.2],[-15.7,11.8,-77.9,-50.9],
+  [-67.5,66.3,11,76.9],[-67.5,66.3,11,91.1],
+  [-58.8,59.9,11,67.8],[-52.8,54.4,11.4,60],
+  [-2.9,6.7,59.1,91.1],[8.6,14.1,59.1,88.8],[-13,-7.5,59.5,89.3],
+  [-34,33.8,-20.6,20.6],[-31.3,31.5,-17.9,18.3],
+  [-26.7,26.9,-13.3,13.3],[-30.4,30.6,-17,16.9],
+  [26,33.8,-20.6,18.8],[-34,32.8,-20.6,-12.4],
+  [-34,-26.2,-18.8,20.6],[-33.1,33.8,12.3,20.6]
+];
+export function taiheDuplicate(b,cx,cz){
+  if(!b.rim?.[0]?.length||Math.abs(b.x-cx)>72||Math.abs(b.z-cz)>96)return false;
+  let l=Infinity,r=-Infinity,n=Infinity,s=-Infinity;
+  for(const [x,z] of b.rim[0]){
+    l=Math.min(l,x-cx);r=Math.max(r,x-cx);
+    n=Math.min(n,z-cz);s=Math.max(s,z-cz);
+  }
+  return taiheParts.some(([a,b,c,d])=>Math.max(Math.abs(l-a),Math.abs(r-b),
+    Math.abs(n-c),Math.abs(s-d))<1.55);
 }

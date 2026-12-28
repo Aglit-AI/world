@@ -39,27 +39,22 @@ export function moffittCuts(i,x,z,u,v,ground){
   return gaps.sort((a,b)=>a.lo-b.lo);
 }
 
-export function moffittShell(i,a,b,bottom,color,quad,ground){
+// Keep each surveyed entrance segment in the same deferred wall pass as
+// its neighbours. openPanes needs the whole face to resolve the glass above
+// the doors. wallWithGlass subtracts both kinds of opening in one pass.
+export function moffittShell(i,a,b,openings,ground){
   const gaps=moffittCuts(i,a[0],a[2],b[0],b[2],ground);
   if(!gaps.length)return false;
-  const p=t=>a.map((n,k)=>n+t*(b[k]-n));
-  const down=(v,h)=>[v[0],h,v[2]];
-  let start=0;
-  const full=(lo,hi)=>{
-    if(hi<=lo)return;
-    const l=p(lo),r=p(hi);
-    quad(l,r,down(r,bottom),down(l,bottom),color);
-  };
+  const dx=b[0]-a[0],dz=b[2]-a[2],len=Math.hypot(dx,dz);
   for(const {lo,hi,y,head} of gaps){
-    full(start,lo);
-    const l=p(lo),r=p(hi);
-    quad(l,r,down(r,head),down(l,head),color);
-    quad(down(l,y-.03),down(r,y-.03),down(r,bottom),down(l,bottom),color);
-    start=hi;
+    const mid=(lo+hi)/2;
+    openings.push({x:a[0]+dx*mid,z:a[2]+dz*mid,nx:dz/len,nz:-dx/len,
+      w:len*(hi-lo),lo:y-.03,hi:head});
   }
-  full(start,1);
   return true;
 }
+
+export const moffittDatum=datum;
 
 export function moffittContact(i,x,z,u,v,ground,wall,store,offset,solid,top){
   const gaps=moffittCuts(i,x,z,u,v,ground);

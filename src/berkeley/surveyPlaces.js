@@ -33,7 +33,7 @@ const libraryHosts=new Map([
 ]);
 const bent='The Bent of The Tau Beta Pi Association - CA Alpha Chapter';
 
-function roomAt(plan){
+export function roomAt(plan){
   const floor=plan.plans?.find(f=>f.id===plan.id);
   if(!floor)return '';
   const {x,z}=plan;

@@ -215,6 +215,7 @@ export function students(ground,origin,slacklines,root,tower,autos){
     let impact=0,spill=null;
     const speed=rider?3.85:look.deck&&delay?.64:role==='walk'?(look.walkClock?1.32:1.21+.09*(k%4)):role==='run'?3.56+.13*(k%5):route===band?1.52:lineRig?0.52:0;
     const pos={x,z,yaw};
+    if(look.pavingLift!=null)pos.lift=look.pavingLift;
     const game=games.get(role);
     const timeline=rider?bikeClock:game?game.clock:route===band?bandClock:role==='disc'?discClock:(look.walkClock??clock());
     timeline.ids.add(id);

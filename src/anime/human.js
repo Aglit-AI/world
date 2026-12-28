@@ -931,8 +931,23 @@ function accessories(look,dye,model,low){
   if(look.hat==='halo')
     put(new T.TorusGeometry(.122,.006,6,32).rotateX(1.41).rotateZ(-.15),gold,5,0,1.871,-.018);
   if(look.hat==='starclip'){
-    star(.086,1.699,.086,.033,gold,.25);
-    star(.108,1.668,.068,.014,ivory,-.27);
+    // Tilt the enamel clip along the temple. Keep the rim visible on pale hair
+    // and the gold independent of the outfit's trim.
+    const sun=rgb('#ffcb34');
+    function clip(points,depth,offset,colour){
+      const shape=new T.Shape(points.map(([x,y])=>new T.Vector2(x,y)));
+      const g=new T.ExtrudeGeometry(shape,{depth,bevelEnabled:false});
+      put(g.translate(0,0,offset).rotateY(.52),colour,5,.091,1.713,.091);
+    }
+    const points=Array.from({length:10},(_,i)=>{
+      const a=Math.PI/2+.19+i*Math.PI/5,r=i%2?.47:1;
+      return [Math.cos(a)*r,Math.sin(a)*r];
+    });
+    clip([[0,0],[.024,.006],[.061,-.062],[.024,-.031],[.033,-.061]],.005,-.009,sun);
+    clip([[.004,-.006],[.021,-.008],[.052,-.052]],.003,-.004,ivory);
+    clip(points.map(([x,y])=>[x*.053,y*.053]),.011,-.005,ink);
+    clip(points.map(([x,y])=>[x*.042,y*.042]),.004,.006,sun);
+    jewel(.094,1.718,.101,.009,.009,.005,ivory);
   }
   if(look.hat==='blossom'){
     for(let j=0;j<5;j++){

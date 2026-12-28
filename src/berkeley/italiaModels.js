@@ -377,6 +377,15 @@ export function italia({id,x,z,work},ground,{parent},store,offset){
     for(let i=1;i<levels.length;i++)grid(n,1,(u,v)=>{const [h,a]=levels[i-1+v];return at(u,a,h)},i===3?wash:c);
     grid(n,1,(u,v)=>v?at(u,r-.031,y-.121):[0,y-.121,0],pool);
     for(let i=0;i<2;i++)grid(n,1,(u,v)=>at(u,r+.092+.183*i+v*.034,y-.114),'#84bcac');
+    if(id==='italia-52332687'){
+      // Inscribed circles tangent to the ellipse at z = d*u. Their
+      // centres lie on the long axis. Keep both shoulders off the paving.
+      for(let i=-4;i<=4;i++){
+        const u=i/4, e2=1-w*w/(d*d);
+        post(0,d*e2*u,w*Math.sqrt(1-e2*u*u),y+.087);
+      }
+      return;
+    }
     // A few overlapping elliptical chords, to leave the surrounding
     // pavement passable and fit the long sides of oval basins.
     for(let j=-3;j<=3;j++){
@@ -837,7 +846,44 @@ export function italia({id,x,z,work},ground,{parent},store,offset){
 
     case 'italia-52332687':{
       const t=.067;
-      basin(t,7.942,9.46,.716,.372,0,4,marble);
+      const w=7.942,d=9.46;
+      basin(t,w,d,.716,.372,0,4,marble);
+      // Turismo Roma, P.za-Navonaturisti-e-font.4-fiumi-3561-f.F.Q.jpg
+      // and fontana_fiumi_piazza_navona.jpg. Estimate the apron and
+      // bollard spacing from the elevated view, retaining the mapped oval.
+      const bays=32,step=tau/bays,rail=1.45;
+      const paving=(a,r)=>{
+        const x=(w+r)*sin(a),z=(d+r)*cos(a);
+        return [x,grade(x,z)+.018,z];
+      };
+      const feet=Array.from({length:bays},(_,i)=>paving(i*step,rail));
+      around(bays,(a,i)=>{
+        // Stone panels with dark borders, cut into the same surface.
+        const panel=(u,v,r,s,c)=>grid(2,1,(p,q)=>
+          paving(a+step*(u+p*(v-u)),q?s:r),c);
+        const border='#877e73';
+        for(const [u,v] of [[0,.075],[.075,.925],[.925,1]]){
+          panel(u,v,-.1,.16,border);
+          panel(u,v,.16,rail-.12,u===.075?'#dfd6c6':border);
+          panel(u,v,rail-.12,rail+.16,border);
+        }
+        const [x,y,z]=feet[i],[X,Y,Z]=feet[(i+1)%bays];
+        disk(x,z,y-.08,.79,.185,'#9c9185',.185,10);
+        oval(x,y+.71,z,.185,.17,.185,'#b5a99b',0,0,10);
+        post(x,z,.185,y+.88);
+        const dx=X-x,dz=Z-z,len=Math.hypot(dx,dz);
+        beam([x,y+.53,z],[X,Y+.53,Z],.026,graphite,.026,6);
+        contact((x+X)/2,(z+Z)/2,len,.052,Math.max(y,Y)+.556,
+          Math.atan2(-dz,dx),Math.min(y,Y)+.504);
+        for(const k of sides){
+          const curl=(r,h)=>{
+            const u=k<0?r/len:1-r/len;
+            return [x+u*dx,y+u*(Y-y)+h,z+u*dz];
+          };
+          tube([curl(.16,.14),curl(.38,.22),curl(.49,.44),
+            curl(.37,.51),curl(.32,.41)],.016,graphite,false,4,7);
+        }
+      });
       post(0,0,4.626,7.88);
       const rocks=['#bcac97','#b5a692','#cbb9a3','#d4c5ac'];
       // Each pier rises separately, leaving daylight across both axes.

@@ -41,7 +41,8 @@ export function entranceSteps(list,ground,city,offset,group,box,quad,brass,signs
     b.entry={id:'cal-'+kind+'-main',x:mx,z:mz,normal:angle,approach:Math.max(7,apron+count*depth+2),
       side:'Entrance',evidence:'modeled facade',primary:true};
     group(mx,mz);
-    const pale='#ede1c9',stone=kind==='south'?'#c39772':'#c2b8aa',metal='#364449';
+    const doe=kind==='doe',pale='#ede1c9';
+    const stone=kind==='south'?'#c39772':'#c2b8aa',metal=doe?'#416b60':'#364449';
     function slab(u,v,y,w,h,d,color,solid=false){
       box(X(u,v),y,Z(u,v),w,h,d,angle,color);
       if(solid&&store)store.add(obstacle(offset.x+X(u,v),offset.z+Z(u,v),w/2,d/2,angle,-Infinity,offset.y+y+h/2));
@@ -60,6 +61,11 @@ export function entranceSteps(list,ground,city,offset,group,box,quad,brass,signs
     const bottom=split?Math.max(grade(-far,apron*.5),grade(far,apron*.5)):
       Math.max(grade(-half,far),grade(0,far),grade(half,far));
     const rise=(landing-bottom-.04)/count;
+    if(doe){
+      const wing=doeNorth({X,Z,grade,landing,half,apron,run,slab,quad,lantern,city,store,offset,angle});
+      routes.push({mx,mz,nx,nz,half,apron,run,depth,landing,rise,split,wing});
+      continue;
+    }
     slab(0,apron/2,landing-1.67,width,3.06,apron,stone);
     slab(0,apron/2,landing-.07,width+.04,.14,apron,pale);
     for(let k=0;k<count;k++){
@@ -113,10 +119,6 @@ export function entranceSteps(list,ground,city,offset,group,box,quad,brass,signs
     if(split){
       for(let j=-6;j<=6;j++)slab(j*.38,apron,landing+.46,.14,.92,.2,stone);
       slab(0,apron,landing+.96,width,.21,.44,pale,true);
-    }else if(kind==='doe'){
-      const wing=doeNorth({X,Z,grade,landing,half,apron,run,slab,quad,lantern,city,store,offset,angle});
-      routes.push({mx,mz,nx,nz,half,apron,run,depth,landing,rise,split,wing});
-      continue;
     }else for(const side of [-1,1]){
       // The rising east ramp meets the apron flush from the south.
       if(kind==='bancroft'&&side===-1)continue;
@@ -125,8 +127,69 @@ export function entranceSteps(list,ground,city,offset,group,box,quad,brass,signs
       slab(u,apron/2,landing+.32,.7,.15,apron,pale);
       if(kind==='bancroft')lantern(u,apron-.45,landing+.4);
     }
+    let eastCourt;
+    if(kind==='wheeler'){
+      // South flight, QA 2a4c6d0e39. Its level bottom course clears the
+      // east end but stands .48 m above the centre and 1.04 m above the
+      // west lawn. Estimated stone apron, tied into the existing terrain.
+      // Keep all nine treads, the landing and the surveyed facade fixed.
+      const cols=30,rows=8,runout=4,foot=landing-count*rise;
+      const grid=Array.from({length:cols+1},(_,i)=>{
+        const u=width*(i/cols-.5);
+        return Array.from({length:rows+1},(_,j)=>{
+          const t=j/rows,v=far+t*runout;
+          const y=foot+t*(grade(u,v)-foot);
+          return [X(u,v),y,Z(u,v)];
+        });
+      });
+      for(let i=0;i<cols;i++)for(let j=0;j<rows;j++){
+        const a=grid[i],b=grid[i+1];
+        quad(a[j],a[j+1],b[j+1],b[j],(i+j)%2?'#d7cdbd':'#dcd2c2');
+      }
+      for(const i of [0,cols]){
+        const u=i?half:-half,edge=grid[i];
+        const toe=j=>[edge[j][0],grade(u,far+j*runout/rows),edge[j][2]];
+        for(let j=0;j<rows;j++){
+          const a=i?j:j+1,b=i?j+1:j;
+          quad(edge[a],edge[b],toe(b),toe(a),stone);
+        }
+      }
+      // Use the a-c diagonal from district.quad for both foot and terrain
+      // queries. The existing onSteps mask also removes grass on this apron.
+      eastCourt=(across,v)=>{
+        if(Math.abs(across)>half||v<far||v>far+runout)return;
+        const x=(across+half)*cols/width,z=(v-far)*rows/runout;
+        const i=Math.min(cols-1,Math.floor(x)),j=Math.min(rows-1,Math.floor(z));
+        const p=x-i,q=z-j,a=grid[i],b=grid[i+1];
+        return a[j][1]*(1-Math.max(p,q))+a[j+1][1]*Math.max(0,q-p)
+          +b[j+1][1]*Math.min(p,q)+b[j][1]*Math.max(0,p-q);
+      };
+    }
+    if(kind==='mclaughlin'){
+      // East court pavers, fitted to the same approach transition as feet.
+      // The lower tread finishes at bottom+.04. Taper the paver finish
+      // to zero there so the first stone meets it without an extra lip.
+      // Retain the original six by eight courses and district quad diagonal.
+      const grid=Array.from({length:7},(_,i)=>Array.from({length:9},(_,j)=>{
+        const u=width*(i/6-.5),v=far+j*.6,h=grade(u,v);
+        const blend=Math.max(0,1-j/3);
+        return [X(u,v),h+blend*Math.max(0,bottom+.04-h)+.025*(1-blend),Z(u,v)];
+      }));
+      for(let i=0;i<6;i++)for(let j=0;j<8;j++){
+        const a=grid[i],b=grid[i+1];
+        quad(a[j],a[j+1],b[j+1],b[j],(i+j)%2?'#c4b4a0':'#a88776');
+      }
+      eastCourt=(across,v)=>{
+        if(Math.abs(across)>half||v<far||v>far+4.8)return;
+        const u=(across+half)*6/width,t=(v-far)/.6;
+        const i=Math.min(5,Math.floor(u)),j=Math.min(7,Math.floor(t));
+        const p=u-i,q=t-j,a=grid[i],b=grid[i+1];
+        return a[j][1]*(1-Math.max(p,q))+a[j+1][1]*Math.max(0,q-p)
+          +b[j+1][1]*Math.min(p,q)+b[j][1]*Math.max(0,p-q);
+      };
+    }
     const ramp=kind==='bancroft'?koretRamp(length,landing,grade):null;
-    routes.push({mx,mz,nx,nz,half,apron,run,depth,landing,rise,split,ramp});
+    routes.push({mx,mz,nx,nz,half,apron,run,depth,landing,rise,split,ramp,kind,eastCourt});
   }
   const cory=list.some(b=>b.name==='Cory Hall')?corySteps(ground,group,box,quad):null;
   const hall=list.some(b=>b.name==='Evans Hall')?hallApproaches(ground,group,box,quad,store,offset,signs,compact):null;
@@ -144,7 +207,12 @@ export function entranceSteps(list,ground,city,offset,group,box,quad,brass,signs
       const across=dx*s.nz-dz*s.nx,u=Math.abs(across),v=dx*s.nx+dz*s.nz;
       const ramp=s.ramp?.surface(across,v);
       if(ramp!=null)return ramp;
-      if(s.wing&&(u>s.half||v>s.apron+s.run))return s.wing(across,v,y);
+      if(s.wing)return s.wing(across,v,y,treads);
+      // Include the complete rendered court in the planting mask too.
+      if(s.eastCourt){
+        const h=s.eastCourt(across,v);
+        if(h!=null)return h;
+      }
       if(v<0||u>s.half+(s.split?s.run:0)||v>s.apron+(s.split?0:s.run))continue;
       const k=Math.max(0,(s.split?u-s.half:v-s.apron)/s.depth);
       return Math.max(y,s.landing-s.rise*(treads?Math.ceil(k):k));

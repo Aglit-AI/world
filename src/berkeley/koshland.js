@@ -1,3 +1,4 @@
+import {bookSpines} from './bookSpines.js';
 // https://libapps.s3.amazonaws.com/accounts/20577/images/biosplan.png (2018, high confidence:
 // entry, two mezzanines, paired stairs, lift and group rooms). Restrooms outside via VLSB stairs.
 // https://www.lib.berkeley.edu/sites/default/files/images/bios_vtour_atrim.jpg (undated,
@@ -53,26 +54,44 @@ export function installKoshland(group,plans,barrier,Y,seats){
   studySeats.push({x:atrium.opening-x,y,z:axis-z,yaw:side>0?0:Math.PI,width:.46,height:.44});
  }
  const sheets=ids.map(id=>plans.find(f=>f.id===id));
+ // The carpet above the ground floor is also the ceiling of the floor
+ // below. Keep the elevator shaft clear in both render and collision.
+ function carpet(x,y,z,w,d){
+  box(x,y-.075,z,w,.15,d,0x71877d,'carpet');
+  if(y>base+.01)stop(x,y-.15,z,w,.15,d);
+ }
  const circulation=buildCirculation(sheets,{
   covered:(_,item)=>!item.koshland,wall,
   slab(x,y,z,w,d){
    // Split every slab around the shaft, including the entry level.
    if(x-w/2<=-48.49&&x+w/2>=-45.51&&z-d/2<=30.16&&z+d/2>=32.69){
-    const tile=(a,b,u,v)=>{if(b-a>.001&&v-u>.001)box((a+b)/2,y-.075,(u+v)/2,b-a,.15,v-u,0x71877d,'carpet')};
+    const tile=(a,b,u,v)=>{if(b-a>.001&&v-u>.001)carpet((a+b)/2,y,(u+v)/2,b-a,v-u)};
     tile(x-w/2,-48.5,z-d/2,z+d/2);tile(-45.5,x+w/2,z-d/2,z+d/2);
     tile(-48.5,-45.5,z-d/2,30.15);tile(-48.5,-45.5,32.7,z+d/2);
     return;
    }
    const stair=w===2.4&&d<.4;
-   box(x,y-.075,z,w,.15,d,stair?0xb6ada0:0x71877d,stair?'finish':'carpet');
+   if(stair)box(x,y-.075,z,w,.15,d,0xb6ada0);
+   else carpet(x,y,z,w,d);
    // Keep the tread top opaque and uninterrupted. No coplanar trim.
   }
  });
+ // One sloped contact per flight. +Z in the library points toward
+ // gallery -Z. Rotate the south flight so its low end is always local -Z.
+ for(const m of circulation.made)if(m.dz){
+  const q=barrier(atrium.opening-m.x,axis-m.z-m.dz/2,m.w,Math.abs(m.dz),
+    m.dz>0?Math.PI:0,m.y-.15,m.y);
+  q.tilt=m.h;q.thick=.15;q.stair=true;
+ }
  // Clear 3.6 m through the atrium wall, then two open lanes around
  // the fossil case. The transparent returns have no opaque infill.
  for(const s of [-1,1]){
-  wall((mouth-22)/2,base,axis+s*3,22+mouth,3.58,.14,cream);
-  wall(mouth-.1,base,axis+s*2.4,.2,3.5,1.2,oak);
+  // Keep the original collision run. The first .20 m of its visible
+  // return is already the oak jamb and adjacent Wallace plaster.
+  stop((mouth-22)/2,base,axis+s*3,22+mouth,3.58,.14);
+  box((mouth-.2-22)/2,base+1.79,axis+s*3,22+mouth-.2,3.58,.14,cream);
+  stop(mouth-.1,base,axis+s*2.4,.2,3.5,1.2);
+  box(mouth-.1,base+1.81,axis+s*2.4,.2,3.62,1.2,oak);
   wall(-22,base,axis+s*13.49,.18,3.65,20.98);
   wall(-36,base,axis+s*18.95,.18,3.65,10);
   wall(-29,base,axis+s*23.95,14,3.65,.18);
@@ -82,10 +101,11 @@ export function installKoshland(group,plans,barrier,Y,seats){
   wall(-21.98,base,axis+s*.42,.15,2.75,.84,steel);
  }
  wall(-63,base,axis,.18,10.1,27.9);
- box(mouth-.08,base+3.14,axis,.24,.76,clear,oak);
+ // Flush with the top of the returns. Preserve the 2.76 m clear head.
+ box(mouth-.08,base+3.19,axis,.24,.86,clear,oak);
  plaque('2101   •   MARIAN KOSHLAND BIOSCIENCE LIBRARY',mouth+.055,base+3.06,axis,Math.PI/2,4.3);
  plaque('WALLACE ATRIUM   •   EXIT',mouth-.22,base+3.06,axis,-Math.PI/2,2.95);
- box(-19.1,base+3.54,axis,5.8,.16,6,cream);
+ box((mouth-.2-22)/2,base+3.54,axis,22+mouth-.2,.16,6,cream);
  box(-29,base+3.6,axis,14,.16,48,cream);
  box(-40.5,base+3.6,axis,9,.16,27.9,cream);
  // The single-height stacks stop at the tall study court.
@@ -151,7 +171,11 @@ export function installKoshland(group,plans,barrier,Y,seats){
    for(const x of [-52.74,-50.26]){
     if(i===2){glass(x,y+.03,(a+b)/2,.05,1.04,Math.abs(dz));continue}
     // Side guards stay outside the 2.4m clear flight. Keep both ends open.
-    stop(x,y,(a+b)/2,.08,rise+1,5.6);
+    // Match the sloping handrail and lower stringer. A full-storey
+    // rectangle leaves an invisible wall above the lower landing.
+    const guard=barrier(atrium.opening-x,axis-(a+b)/2,.08,Math.abs(dz),
+      dz>0?Math.PI:0,y-.23,y+1.04);
+    guard.tilt=rise;guard.thick=1.27;
     // Continuous stringers bear under the 20 treads and meet the landing edges.
     const pitch=-Math.atan(rise/dz),length=Math.hypot(rise,dz),mid=(a+b)/2;
     box(x,y+rise/2-.115,mid,.19,.23,length,steel,'finish',0,pitch);
@@ -308,6 +332,14 @@ export function installKoshland(group,plans,barrier,Y,seats){
   // Keep the origin sheet during motion, even as a direct Entry → Upper
   // trip passes the lower mezzanine. The lift releases it at arrival.
   floor:(y,x,z)=>lifts.ridingFrom?.(x,z)??sheets[Math.max(0,Math.min(2,Math.round((y-base)/rise)))],
+  supported(x,z,y){
+   // The gradient stencil can straddle a glass rail, stairwell or lift
+   // gate. Require real support at the feet, never the fallback datum.
+   const car=lifts.surface(x,z,undefined,y);
+   if(car==null&&x> -48.5&&x< -45.5&&z>30.15&&z<32.7)return false;
+   const h=car??circulation.surface(x,z,y);
+   return Number.isFinite(h)&&Math.abs(h-y)<=.45;
+  },
   surface(x,z,y){
    const feet=Number.isFinite(y)?y:base;
    return lifts.surface(x,z,undefined,feet)??circulation.surface(x,z,feet)??base;
@@ -357,6 +389,7 @@ function finish(root,batches){
       reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(1.,.88,.69)*luxBio;`);
    };
   }
+  if(kind==='books')bookSpines(mat);
   const geometry=kind==='bone'?new T.SphereGeometry(.5,12,9):
    kind==='horn'?new T.ConeGeometry(.5,1,10):new T.BoxGeometry();
   const mesh=new T.InstancedMesh(geometry,mat,items.length);

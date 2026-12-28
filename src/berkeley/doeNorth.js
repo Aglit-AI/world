@@ -8,11 +8,14 @@ import {box as support} from '../climb/solids.js';
 // 6.7 m either side. Stone courses and planting sizes are visual estimates.
 // Local u increases west; the step-free approach arrives from the east.
 export function doeNorth({X,Z,grade,landing,half,apron,run,slab,quad,lantern,city,store,offset,angle}){
-  const stone='#bcb9b2',cap='#dedbd2',shade='#999992';
+  const stone='#bec2c6',cap='#dee1e3',shade='#979da2';
   const point=(u,v,h)=>[X(u,v),h,Z(u,v)];
   // Carry paving and its walk surface up to the facade. Stopping at the
   // outer columns left a trench under the ground-floor windows.
   const rear=0,far=apron+run;
+  // Frontal Glade photograph. Keep the registered sill and toe. The bow,
+  // division of the nine risers and brick inlay proportions are estimates.
+  apron=3.25;
   // Keep the wide threshold open all the way out to both side walks.
   // Wrap the parapet around the stair cheeks, never across the walk.
   const wings=[];
@@ -48,7 +51,7 @@ export function doeNorth({X,Z,grade,landing,half,apron,run,slab,quad,lantern,cit
       const u=side*a,w=side*b,h=top(a),k=top(b);
       const p=(v,y)=>point(u,v,h+y),q=(v,y)=>point(w,v,k+y);
       const face=(a,b,c,d,color)=>side>0?quad(a,b,c,d,color):quad(d,c,b,a,color);
-      face(p(rear,0),p(apron,0),q(apron,0),q(rear,0),i%2?'#cccac3':'#d1cfc8');
+      face(p(rear,0),p(apron,0),q(apron,0),q(rear,0),i%2?'#c9cdd1':'#cfd3d6');
       face(p(apron,0),p(apron,-1.6),q(apron,-1.6),q(apron,0),stone);
       face(p(rear,0),q(rear,0),q(rear,-1.6),p(rear,-1.6),shade);
       if(i===n-1)face(q(rear,0),q(apron,0),q(apron,-1.6),q(rear,-1.6),stone);
@@ -64,15 +67,16 @@ export function doeNorth({X,Z,grade,landing,half,apron,run,slab,quad,lantern,cit
     for(let j=0;j<2;j++){
       const a=half+(j?4.15:.47),b=half+(j?10.35:4.15);
       const y=top((a+b)/2),u=side*(a+b)/2;
-      slab(u,apron,y-(j?.78:.42),b-a,j?1.96:2.54,.52,stone,true);
+      slab(u,apron,y-.78,b-a,1.96,.52,stone,true);
       slab(u,apron,y+.18,b-a,.14,.64,cap);
       // Berkeley's frontal view shows a third pair behind the open rails:
       // https://americancultures.berkeley.edu/sites/default/files/styles/openberkeley_widgets_spotlight_full/public/general/231101ucb153_0.jpg?itok=S9tZqC64
       // Estimate each axis at midspan. Keep the .53 m foot just inside
       // the .64 m coping and use the same lens registration as the piers.
       if(j)lantern(u,apron-.60,y);
-      if(j)for(let i=1;i<15;i++){
-        const t=side*(a+(b-a)*i/15);
+      const divisions=j?15:9;
+      for(let i=1;i<divisions;i++){
+        const t=side*(a+(b-a)*i/divisions);
         slab(t,apron,y+.53,.134,.65,.17,cap);
         slab(t,apron,y+.43,.225,.24,.25,stone);
       }
@@ -102,6 +106,42 @@ export function doeNorth({X,Z,grade,landing,half,apron,run,slab,quad,lantern,cit
   // The last tread is level across the flight. Ease the crossfall back
   // over both paving rows so the lower side has no drop at the nosing.
   const toe=Math.max(grade(-half,far),grade(0,far),grade(half,far))+.04;
+  const rise=(landing-toe)/9,depth=.33,lower=far-4*depth;
+  const middle=landing-5*rise;
+  // Sample the same twelve chords for the stair faces and walk surface.
+  function bow(u){
+    const t=Math.abs(u)*6/half,i=Math.min(5,Math.floor(t));
+    return .23*(1-(i*i+(2*i+1)*(t-i))/36);
+  }
+  function edge(u,k){
+    const curve=bow(u);
+    return k<5?apron+curve+k*depth:lower+curve+(k-5)*(depth-curve/4);
+  }
+  const granite='#cdd1d4';
+  for(let i=0;i<12;i++){
+    const a=half*(i/6-1),b=half*((i+1)/6-1);
+    const at=(u,k)=>point(u,edge(u,k),landing-rise*k);
+    const top=(u,k)=>point(u,edge(u,k),landing-rise*(k+1));
+    quad(point(a,0,landing),at(a,0),at(b,0),point(b,0,landing),granite);
+    for(let k=0;k<9;k++){
+      quad(at(a,k),top(a,k),top(b,k),at(b,k),stone);
+      quad(top(a,k),at(a,k+1),at(b,k+1),top(b,k),k===4?cap:granite);
+    }
+  }
+  // Only the intermediate terrace has brick. Leave continuous gray joints.
+  for(let band=0;band<2;band++)for(let i=0;i<10;i++){
+    const w=half/5,u=-half+(i+.5)*w;
+    slab(u,5.56+band*.88,middle+.004,w-.12,.008,.29,i%2?'#9a6056':'#a36c60');
+  }
+  for(const side of [-1,1]){
+    const u=side*(half+.22);
+    for(let k=0;k<9;k++){
+      const lo=edge(half,k),hi=edge(half,k+1),v=(lo+hi)/2;
+      const y=landing-(k+1)*rise;
+      slab(u,v,y-.33,.46,.96,hi-lo,stone,true);
+      slab(u,v,y+.19,.52,.08,hi-lo,cap);
+    }
+  }
   function footHeight(u,v){
     const t=(v-far)*.5;
     return toe+(grade(u,v)+.032-toe)*t;
@@ -111,13 +151,19 @@ export function doeNorth({X,Z,grade,landing,half,apron,run,slab,quad,lantern,cit
     const a=half*(i/6-1),b=half*((i+1)/6-1);
     for(let j=0;j<2;j++){
       const v=far+j;
-      quad(foot(a,v),foot(a,v+1),foot(b,v+1),foot(b,v),i%2?'#b7b6b0':'#bab9b2');
+      quad(foot(a,v),foot(a,v+1),foot(b,v+1),foot(b,v),i%2?'#bcc1c5':'#c1c6ca');
     }
   }
   // Small dressed-stone joints on the upper landing.
   for(let i=-4;i<=4;i++)slab(i*half/5,apron/2,landing,.016,.008,apron,shade);
   for(let i=1;i<4;i++)slab(0,i*apron/4,landing,half*2,.008,.016,shade);
-  return (u,v,y)=>{
+  return (u,v,y,treads)=>{
+    if(v>=0&&v<=far&&Math.abs(u)<=half){
+      const curve=bow(u),start=lower+curve;
+      const k=v<start?Math.max(0,Math.min(5,(v-apron-curve)/depth)):
+        5+4*(v-start)/(far-start);
+      return Math.max(y,landing-rise*(treads?Math.ceil(Math.min(k,9)):k));
+    }
     if(v>far&&v<=far+2&&Math.abs(u)<=half)return footHeight(u,v);
     if(v<rear||v>apron)return y;
     const d=Math.abs(u),wing=wings[u<0?0:1];

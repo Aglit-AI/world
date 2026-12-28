@@ -43,7 +43,8 @@ export function meet(k,place,depth,{showDetails=true}={}) {
     record:{id,kind:k.def?.kind||'animal',name:display,taxon:record.taxon,row}});
   emit('save:request',{});
   emit('wildlife:met', { id, count: count() });
-  if(showDetails)examine({...entry,id,kind:'animal',name:display});
+  // Keep encounter-specific appearance out of species flags and the journal.
+  if(showDetails)examine({...entry,id,model:k.model||{id:k.id},row:k.row,kind:'animal',name:display});
   if (open) { fill(); grid.scrollTop=0; }
   return true;
 }

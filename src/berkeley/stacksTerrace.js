@@ -54,6 +54,9 @@ export function stacksTerrace({box,quad:plainFace,ground,city,store,offset,brass
   if(store)store.add(obstacle(offset.x+X(10.075,38.195),offset.z+Z(10.075,38.195),
     16.125,.945,angle,offset.y+Math.min(deck,ramp(26.2))-.23,offset.y+Math.max(deck,ramp(26.2)),
     'roof',{noGrip:true,sampleTop:(x,z)=>offset.y+ramp(.96*(x-offset.x+116.6)-.28*(z-offset.z+84.6))}));
+  // West switchback: the dressed wall projects .115 m into the flight,
+  // its coping .29 m. Keep the two bars and their posts inside both.
+  const outerU=3.56-.465,innerU=1.32+.11;
   for(const [axis,a,b,m,w,y,h,n] of flights){
     const center=(a+b)/2,run=Math.abs(b-a);
     contact(axis?m:center,axis?center:m,axis?w:run,axis?run:w,Math.max(y,h),(x,z)=>{
@@ -70,7 +73,8 @@ export function stacksTerrace({box,quad:plainFace,ground,city,store,offset,brass
       edge(axis,p-.012,p+Math.abs(step)+.012,m,top-.034,w+.04,.068,cap);
     }
     for(const sign of [-1,1]){
-      const f=m+sign*(w/2-.055);
+      const upperWest=axis===1&&a===13.2&&b===20.6;
+      const f=upperWest?(sign>0?outerU:innerU):m+sign*(w/2-.055);
       for(let i=0;i<=4;i++){
         const k=a+(b-a)*i/4;
         edge(axis,k-.027,k+.027,f,y+(h-y)*i/4+.36,.054,1.12,silver,true);
@@ -85,6 +89,29 @@ export function stacksTerrace({box,quad:plainFace,ground,city,store,offset,brass
       }
     }
   }
+  // Continue the outside handrail around the flat return. This keeps
+  // the walker back from the two retaining faces during a camera turn.
+  // Leave the crossing between the inner posts completely open.
+  const lowerU=-1.36+.055,rearV=23.8-.465,landing=west+1.71;
+  function returnRail(axis,start,end,fixed,spans){
+    const mid=(start+end)/2,len=end-start;
+    const u=axis?fixed:mid,v=axis?mid:fixed;
+    for(const height of [.53,.93]){
+      edge(axis,start,end,fixed,landing+height+.0275,.06,.055,silver);
+      if(store)store.add(obstacle(offset.x+X(u,v),offset.z+Z(u,v),
+        axis ? .03 : len/2,axis ? len/2 : .03,angle,offset.y+landing+height,
+        offset.y+landing+height+.055,'smooth',{crossbar:true,noGrip:true}));
+    }
+    // The flights already supply the two end posts at the treads.
+    for(let i=1;i<=spans;i++){
+      if(!axis&&i===spans)break;
+      const k=start+len*i/spans;
+      edge(axis,k-.027,k+.027,fixed,landing+.36,.054,1.12,silver,true);
+    }
+  }
+  returnRail(1,21,rearV-.03,lowerU,2);
+  returnRail(1,20.6,rearV-.03,outerU,2);
+  returnRail(0,lowerU-.03,outerU+.03,rearV,3);
   edge(0,33.65,35.75,2.82,deck-.65,.1,.94,silver,true);
   // Staggered dressed-stone panels with recessed joints and a projecting coping.
   function wall(axis,a,b,f,side,bal=false,door=null){

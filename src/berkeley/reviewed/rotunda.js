@@ -1,6 +1,18 @@
 import {round,box} from '../../climb/solids.js';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+// Same radial extents for the visible masonry and the walk around each foot.
+// The inner plinth projects beyond the longer pedestal on the plaza side.
+function pierCourses(p){
+ const end=p.outer-p.col*2.08,deck=p.outer+p.col*.63;
+ return [
+  [p.inner-.30,end+.30,p.baseHalf*1.16,0,.67,'shade'],
+  [p.inner-.24,end+.24,p.baseHalf*1.11,.66,.95,'stone'],
+  [p.inner,deck,p.half+.275,0,p.shaft1-p.floor-.64,'wall'],
+  [p.inner-.245,deck+.245,p.half+.465,0,.54,'shade'],
+  [p.inner-.17,deck+.17,p.half+.355,.54,.79,'stone']
+ ];
+}
 export function sketch(p){
  const {floor:F,crown:H,inner:I,outer:O,drum:R,cap:C,eave:E,n:N,col:D,half:B,shaft1:L,shaft2:U,phase}=p,turn=2*Math.PI/N,base=new T.Group();
  base.position.set(p.c[0],0,p.c[1]);
@@ -15,7 +27,7 @@ export function sketch(p){
  function drum(yl,yh,rad,col,seg=96,x=0,r=0,g=base,top=rad){
    return piece(new T.CylinderGeometry(top,rad,yh-yl,seg),g,col,x,(yh+yl)*.5,r);
  }
- const h=H-F;
+ const finishes={shade,stone,wall},courses=pierCourses(p);
  const band=(E-H)*.14;
  const slab=O+1.8;
  drum(F-1.6,F-.48,slab*1.9,0xaf8664);
@@ -38,14 +50,11 @@ export function sketch(p){
  for(let i=0;i<N;i++){
   const a=phase+i*turn;
   const g=new T.Group();g.rotation.y=Math.PI/2-a;base.add(g);
-  const end=O-D*2.08,front=O-D,depth=end-I,mean=(end+I)*.5,foot=p.baseHalf;
+  const end=O-D*2.08,front=O-D,depth=end-I,mean=(end+I)*.5;
   box(g,0,mean,F,H,2*B*.92,depth,wall);
-  box(g,0,mean,F,F+.67,foot*2.32,depth+.6,shade);
-  box(g,0,mean,F+.66,F+.95,foot*2.22,depth+.48,stone);
   const deck=O+D*.63;
-  box(g,0,(deck+I)/2,F,L-.64,2*B+.55,deck-I,wall);
-  box(g,0,(deck+I)/2,F,F+.54,2*B+.93,deck-I+.49,shade);
-  box(g,0,(deck+I)/2,F+.54,F+.79,2*B+.71,deck-I+.34,stone);
+  for(const [from,to,half,lo,hi,finish] of courses)
+   box(g,0,(from+to)/2,F+lo,F+hi,2*half,to-from,finishes[finish]);
   box(g,0,(deck+I)/2,L-1.3,L-1.1,2*B+.7,deck-I+.26,shade);
   box(g,0,(deck+I)/2,L-1.1,L-.72,2*B+.97,deck-I+.55,stone);
   box(g,0,(deck+I)/2,L-.72,L-.55,2*B+1.16,deck-I+.8,cream);
@@ -149,7 +158,7 @@ export function sketch(p){
 }
 
 export function contacts(p,solids,origin,cx,cz,floor){
-  const turn=Math.PI*2/p.n;
+  const turn=Math.PI*2/p.n,courses=pierCourses(p);
     const x=cx+origin.x,z=cz+origin.z,y=floor+origin.y-p.floor;
     const F=y+p.floor,L=y+p.shaft1,U=y+p.shaft2,H=y+p.crown;
     solids.clear();
@@ -163,7 +172,8 @@ export function contacts(p,solids,origin,cx,cz,floor){
         solids.add(box(x+u*r,z+v*r,width,(to-from)/2,yaw,lo,hi));
       };
       const deck=p.outer+p.col*.63,front=p.outer-p.col;
-      pier(p.inner-.2,deck+.2,p.half+.37,F-.4,L-.55);
+      for(const [from,to,half,lo,hi] of courses) pier(from,to,half,F+lo,F+hi);
+      pier(p.inner-.4,deck+.4,p.half+.58,L-.72,L-.55);
       pier(p.inner,p.outer-p.col*2.08,p.half*.92,F,H);
       pier(p.inner,p.outer,p.half*1.065,U+.94,H+.52);
       pier(p.drum,p.outer,p.half*.84,H+.52,y+p.eave);

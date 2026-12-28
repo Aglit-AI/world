@@ -125,7 +125,7 @@ export function waterContacts(origin,outer,birds){
     const {k,recorded,plant,place,depth}=hit;
     clear();quiet=performance.now()+900;lastSea=G.sys.real.underwater;
     if(recorded)return examine({
-      id:plant?k.row[1]:journalId(k.id,k),kind:plant?'plant':'animal',taxon:k.row[1],
+      id:plant?k.row[1]:journalId(k.id,k),model:{id:k.id},row:k.row,kind:plant?'plant':'animal',taxon:k.row[1],
       name:plant?plantLabel(k.row[1]):journalName(k.id,k),place,...sightingFacts(k.row,depth)
     });
     if(plant)return recordPlant(k.row[1],'marine',k.row.life?.local,place,k.row,depth);

@@ -5,7 +5,7 @@
 // https://www.openstreetmap.org/way/422876632
 // https://alc.ucla.edu/undergraduate/contract-courses/attachment/royce-hall-vertical/
 // https://www.capitalprograms.ucla.edu/file/pdf/SeismicSafety/ROYCEHALL.pdf
-import {arcade,royceFront} from './royceArcade.js';
+import {arcade,royceFront,royceStairs} from './royceArcade.js';
 import {surface} from './campusMasonry.js';
 import {bovardWindows,bovardLanterns} from './bovardWindows.js';
 
@@ -51,7 +51,7 @@ function hall(data,frame,ucla,lat,lon,frontLat,frontLon,peak){
     }
     if(ucla)arcade(h,at,piece);
     const run=ucla?4.8:3.2;
-    piece(0,run/2,opening,run,{steps:{w:opening,dx,dz,run},part:'stairs',
+    piece(0,run/2,opening,run,{steps:{w:opening,dx,dz,run,flight:ucla?royceStairs:null},part:'stairs',
       height:ucla?1.22:.88,levels:1,colour:trim});
     return;
   }

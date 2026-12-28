@@ -159,7 +159,7 @@ export function moffittLevels({group,T,parts,plans:shared,obstacles,angle,floor,
    for(const t of [.08,.5,.92])piece('post',x+t*(X-x),y+t*h+.47,q,.055,.94,.055,ink,'trim');
   }
  }
- piece('ceiling',(16+right)/2,rise-.09,(aisle+south)/2,right-16,.18,south-aisle,stone,'trim');
+ // The continuous F4 plate already supplies the soffit above this stair.
  for(const [y,start,label] of [[-rise,join,'↑  F3  ·  WELCOME LOBBY'],[0,16,'↓  F2 STUDY  ·  F1 VIA F2']]){
   partition((start+right)/2,aisle,right-start,.12,y,y+rise);
   const x=(east+right)/2,z=(aisle+north)/2;
@@ -366,17 +366,22 @@ function completeBuilding({T,group,parts,seats,plans,base,body,sign}){
   if(n===5)slab(y+rise,l,t,r,b,stone,[]);
   if(n>=3)pane(cx,y,t,r-l,.09);
   else wall(cx,y,t,r-l,rise,.14);
+  // South structural glass and bronze frames live in moffittFront.
+  // Keep a physical indoor stop without a second sheet or opaque backing.
+  const southStop=(a,h,z,d)=>put('southStop',(a+h)/2,y+rise/2,z,h-a,rise,d,stone,'limit');
   if(n===3){
    welcomeHall(T,group,put);
    pane(l,y,(t-10)/2,.09,-10-t);
    wall(l,y,-1.6,.13,rise,3.2);
-   wall(-12.35,y,0,5.7,rise,.14);
-   for(const [a,h] of [[-9.5,-1.2],[1.2,5.57],[13.07,r]])wall((a+h)/2,y,-.095,h-a,rise,.14);
+   southStop(l,-1.2,-.095,.14);
+   southStop(1.2,5.57,-.095,.14);
+   southStop(13.07,r,-.095,.14);
+   wall(0,y+2.85,-.095,2.4,rise-2.85,.14);
    wall(9.32,y+2.85,-.095,7.5,rise-2.85,.14);
   }else{
    if(n>=4)pane(l,y,cz,.09,b-t);
    else wall(l,y,cz,.12,rise,b-t);
-   if(n>=4)pane(cx,y,b,r-l,.09);
+   if(n>=4)southStop(l,r,b,.09);
    else wall(cx,y,b,r-l,rise,.15);
   }
   if(n===4){
@@ -475,6 +480,31 @@ function completeBuilding({T,group,parts,seats,plans,base,body,sign}){
    seats.push({x:u,y,z:back+side*.92,width:.48,height:.45,yaw:side>0?Math.PI:0});
   }
  }
+ // Stop buried wall and header caps at the underside of the 18 cm plate.
+ // Use the finished rectangles after all shaft and stair cuts. Keep the
+ // original contact via libraryWing's limit rows, independent of the finish.
+ const plates=parts.filter(([id])=>id.startsWith('moffitt/plate/'));
+ const limits=[];
+ for(const row of parts){
+  const [id,x,y,z,w,h,d,,kind,glass,rx,rz]=row;
+  if(!id.startsWith('moffitt/')||glass||rx||rz||h<=.18||
+     (kind!=='solid'&&kind!=='trim'))continue;
+  let covered=0;
+  for(const [,u,v,q,W,H,D] of plates){
+   if(Math.abs(y+h/2-v-H/2)>.00001)continue;
+   const dx=Math.min(x+w/2,u+W/2)-Math.max(x-w/2,u-W/2);
+   const dz=Math.min(z+d/2,q+D/2)-Math.max(z-d/2,q-D/2);
+   if(dx>0&&dz>0)covered+=dx*dz;
+  }
+  if(covered<w*d-1e-7)continue;
+  if(kind==='solid'){
+   if(Math.max(w,h,d)>.25)limits.push([id+'/contact',x,y,z,w,h,d,0,'limit']);
+   row[8]='trim';
+  }
+  row[2]=y-.09;
+  row[5]=h-.18;
+ }
+ parts.push(...limits);
  const patio=new T.Group(),rows=[],chairs=[];
  patio.rotation.y=Math.PI/2;patio.position.set(eastWall,0,terraceZ);group.add(patio);
  buildMoffittPress({T,group:patio,parts:rows,seats:chairs},{x:-6,z:3.8,y:rise,yaw:0,floorId:'4'});

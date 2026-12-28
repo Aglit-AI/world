@@ -10,6 +10,8 @@ const contributors={
   'emanuel-leutze':{name:'Emanuel Leutze',aliases:['Emanuel Gottlieb Leutze']},
   'tom-shray':{name:'Tom Shray'},
   'john-mitchell':{name:'John Mitchell'},
+  'douglas-van-howd':{name:'Douglas Van Howd',aliases:['Douglas VanHowd','Doug Van Howd']},
+  'lynn-waldorf':{name:'Lynn Waldorf',aliases:['Pappy Waldorf','Lynn “Pappy” Waldorf']},
   'jane-sather':{name:'Jane K. Sather',aliases:['Jane Kroemer Sather']},
   'bruce-beasley':{name:'Bruce Beasley'},
   'gustave-eiffel':{name:'Gustave Eiffel',aliases:['Alexandre Gustave Eiffel','Eiffel and Company']},

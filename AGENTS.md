@@ -2,6 +2,16 @@
 
 World is an original open-world action RPG in the browser: plain JavaScript modules, three.js, no build step.
 
+## Required before modeling any building or district
+
+Every new chat must read the [World district skill](skills/world-district/SKILL.md) and use the [ONE-SHOT brief and role checklist](skills/world-district/ONE-SHOT.md).
+
+- Confirm the canonical site, active assignments and file owners. Avoid duplicate work. Preserve prior evidence and edits. Capture the Dev revision and baseline views before changing geometry.
+- Record dated sources. Inspect exact-site photos and actual floor plans for each level where available. Mark missing evidence and estimates.
+- Build one continuous playable place. Align grounds, exterior, openings, public interiors, circulation, collision, interactions and maps in one coordinate system.
+- Recheck concurrent edits and save complete files atomically. Never truncate a live file or publish a partial write.
+- Report source checks, served Dev revision, visual comparison, gameplay walkthrough and independent review separately. Mark unobserved checks UNKNOWN.
+
 ## Before you change code
 
 - Read the decisions at the top of `CONTRACT.md`; they override older text. The rest of that file says how modules fit together.
@@ -23,6 +33,8 @@ For wildlife, follow the [World district skill](skills/world-district/SKILL.md) 
 Follow [Localizing World](LOCALIZATION.md) for every player-facing change, including artwork hints and facts, fish names and notes, Journal entries, touch prompts and accessible labels. Use the shared browser-language lookup in `src/i18n.js`, supply English fallback and update each supported catalog. Keep gameplay IDs and player text unchanged. Check new records with `node tools/locale-report.mjs es` and inspect the affected screen in both languages.
 
 ## Try and check it
+
+For World Dev play checks, use Solo. When the current user has already confirmed the “Before you play” terms, privacy notice and age or guardian requirements, check the required box and continue without asking again. Reuse that approval across repeat checks of the same prompt for that user. Leave optional analytics off. This approval is limited to the unchanged World Dev prompt and does not cover other users or new terms.
 
 1. Run `python3 tools/serve.py 8080` and open http://127.0.0.1:8080/.
 2. Press `U` for the Try things panel: fights, slimes, travel, levels and time of day.

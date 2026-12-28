@@ -30,6 +30,37 @@ function inscription(signs,p,along,y,out,width,height,nx,nz,upper){
     }});
 }
 
+// The Powell view above shows a full-width flight without raised side
+// blocks. Keep the surveyed edge and the existing stair/landing datum.
+// Course depths and the lighter stone leading edge are estimates.
+export function royceStairs(b,{box,ground}){
+  const {w,dx,dz,run}=b.steps,yaw=-Math.atan2(dz,dx);
+  const x0=b.x+dz*run/2,z0=b.z-dx*run/2;
+  const foot=Math.min(ground(x0,z0),b.eave-.15);
+  const rise=b.eave-foot,count=Math.ceil(rise/.18),going=run/count;
+  const bottom=Math.min(foot,ground(x0-w*dx/2,z0-w*dz/2),
+    ground(x0+w*dx/2,z0+w*dz/2))-.3;
+  for(let i=0;i<count;i++){
+    const t=(i+.5)*going,top=foot+rise*(i+1)/count;
+    const x=x0-dz*t,z=z0+dx*t;
+    // Seat the stone on its riser. Neither box extends onto the next
+    // tread or the arcade deck, even on the last course.
+    const bed=top-.075;
+    box(x,(bottom+bed)/2,z,w,bed-bottom,going,yaw,'#bf9267');
+    box(x,(bed+top)/2,z,w,top-bed,going,yaw,i%2?'#efd6af':'#e9cfa6');
+  }
+  // Blend only across a riser. The middle half of each tread supports
+  // feet at the drawn height. Meet the court and the deck exactly.
+  return (x,z)=>{
+    const q=((z-z0)*dx-(x-x0)*dz)/going;
+    if(q<=0)return foot;
+    if(q>=count-.25)return b.eave;
+    const i=Math.round(q);
+    const blend=Math.max(0,Math.min(1,i===0?q*4:(q-i)*2+.5));
+    return foot+rise*(i+blend)/count;
+  };
+}
+
 export function arcade(h,at,piece){
   const art=h.campusArt,{opening,edge:i}=art,w=opening/2;
   const bay=opening/3;
@@ -42,7 +73,11 @@ export function arcade(h,at,piece){
   const blank={wall(){}};
   piece(0,-depth/2,opening,depth,{height:1.22,levels:1,part:'base',tile:stone,campusArt:blank});
   piece(0,-depth/2,opening,depth,{height:9.3,lift:9,levels:1,part:'band',tile:stone,campusArt:blank});
-  for(const j of [-.5,.5])piece(j*bay,-.45,1.15,.9,{height:7.25,levels:1,part:'post',colour:stone,campusArt:blank});
+  // The 1.15 m courses in royceFront already cover both passage sides
+  // of each pier. Keep the solid post and its end faces, but skip the
+  // coplanar stone panels on the two depth edges of the piece ring.
+  const pierArt={...blank,drawElevation:(_b,{i})=>i===1||i===3};
+  for(const j of [-.5,.5])piece(j*bay,-.45,1.15,.9,{height:7.25,levels:1,part:'post',colour:stone,campusArt:pierArt});
 }
 
 // The lower arcade is open all the way to the recessed doors. A curved

@@ -1,3 +1,4 @@
+import {proportions} from './catalogShapes.js';
 import {byAphia,seabirdForm} from './seabirds.js';
 import {sculptNormals} from './sculptNormals.js';
 import {seaForm} from './seaForms.js';
@@ -18,11 +19,22 @@ export function oceanFigure(T,kind,id,spec){
     }
   }
   function oval(x,y,z,w,h,d,c,n=8){
+    // A pole collapses to one vertex. Skip its zero-area triangles.
+    if(n%2)n++;
+    if(!spec?.portrait&&n>10)n=10;
     let last;
     for(let j=0;j<=n/2;j++){
       const t=j*tau/n-Math.PI/2;
       const ring=Array.from({length:n},(_,i)=>[x+w*cos(t)*cos(i*tau/n),y+h*sin(t),z+d*cos(t)*sin(i*tau/n)]);
-      if(last)stitch(last,ring,c);
+      if(last){
+        if(j===1||j===n/2){
+          for(let i=0;i<n;i++){
+            const k=(i+1)%n;
+            if(j===1)face(ring[i],last[k],ring[k],c);
+            else face(last[i],last[k],ring[i],c);
+          }
+        }else stitch(last,ring,c);
+      }
       last=ring;
     }
   }
@@ -40,6 +52,9 @@ export function oceanFigure(T,kind,id,spec){
   }
   const ink=0x101323,bone=0xffe3b3,rust=0xb24128;
   const detail=spec?.portrait;
+  // Keep the same taxon's proportions in both the dive batch and Journal.
+  // Never change measured overall length or an individually sculpted record.
+  const variant=spec?.regional&&spec.row?.[4]==='animal'?proportions(spec.row[1]):null;
   const shell=[0xa55535,0xad7048,0x79516c,0x995338,0x716789][id%5];
   if(kind==='bird'&&byAphia.has(spec.row.life?.aphia)){
     seabirdForm(byAphia.get(spec.row.life.aphia),{face,oval,tube});
@@ -75,12 +90,14 @@ export function oceanFigure(T,kind,id,spec){
     }
     // Expand a ribbed tube along a logarithmic spiral toward the aperture.
     let last;
-    const steps=detail?132:54,segments=detail?18:9;
+    const steps=detail?88:44,segments=detail?14:8;
+    const turns=variant?2.5*variant[0]:2.5;
+    const spire=/^(Turritellidae|Epitoniidae|Cerithiidae)$/.test(spec?.row?.[6])?.46:.195;
     for(let j=0;j<=steps;j++){
-      const t=j/steps,a=2.24-t*tau*2.5,r=.21*Math.exp(2.18*(t-1));
+      const t=j/steps,a=2.24-t*tau*turns,r=.21*Math.exp(2.18*(t-1));
       const ring=Array.from({length:segments},(_,k)=>{
         const b=k*tau/segments,w=r*(1+.77*cos(b));
-        return [-.055+w*cos(a),.35+w*sin(a),.195*(1-t)+r*.98*sin(b)];
+        return [-.055+w*cos(a),.35+w*sin(a),spire*(1-t)+r*.98*sin(b)];
       });
       if(last)for(let k=0;k<segments;k++){
         const h=(k+1)%segments,c=j===steps||k%5===1?bone:j%5===0?rust:shell;
@@ -89,13 +106,13 @@ export function oceanFigure(T,kind,id,spec){
       last=ring;
     }
   }else if(kind==='bivalve'){
-    const ribs=detail?48:24;
+    const ribs=(detail?40:20)+(variant?2*(id%5):0);
     for(const sign of [-1,1]){
       let last;
       for(let j=0;j<=8;j++){
         const r=j/8;
         const ring=Array.from({length:ribs+1},(_,i)=>{
-          const a=(i/ribs-.5)*2.56;
+          const a=(i/ribs-.5)*(spec?.row?.[6]==='Pectinidae'?2.85:2.32)*(variant?.[0]??1);
           return [.5*r*sin(a),.19+sign*(.02+.155*sin(r*Math.PI)**.7)*(1+.08*cos(i*Math.PI))*cos(a),.66*r*cos(a)-.28];
         });
         if(last)for(let i=0;i<ribs;i++){
@@ -371,12 +388,12 @@ export function oceanFigure(T,kind,id,spec){
       tube([x,-.07,z],[x*1.3,j===0?-2.6:-.47,z*1.3],.018,.002,0xed7591);
     }
   }else if(kind==='squid'||kind==='octopus'){
-    const squid=kind==='squid',skin=squid?0xb93447:0xc44723;
+    const squid=kind==='squid',steps=detail?16:8,skin=squid?0xb93447:0xc44723;
     if(squid){
       oval(-.194,.02,0,.258,.086,.092,skin,24);
       for(const s of [-1,1]){
         oval(-.331,.021,s*.079,.141,.024,.109,0xe66166,16);
-        for(let i=0;i<32;i++)oval(-.33+i*.009,.043+.02*sin(i*5),s*(.074+.015*sin(i*.1)),.003,.002,.003,0xff9472,4);
+        if(detail)for(let i=0;i<32;i++)oval(-.33+i*.009,.043+.02*sin(i*5),s*(.074+.015*sin(i*.1)),.003,.002,.003,0xff9472,4);
       }
     }else oval(-.10,.23,0,.176,.215,.165,skin,14);
     const y=squid?0:.142;
@@ -389,13 +406,13 @@ export function oceanFigure(T,kind,id,spec){
     for(let i=0;i<(squid?10:8);i++){
       const a=i*tau/8,long=i>=8;
       let p=[.064,y,0];
-      for(let j=1;j<=16;j++){
-        const t=j/16,r=t*(squid?.113:.5);
+      for(let j=1;j<=steps;j++){
+        const t=j/steps,r=t*(squid?.113:.5);
         const q=squid?[.075+t*(long?.485:.29)+.041*sin(a)*t,cos(a)*r-.12*t*t+.025*sin(t*7+a),sin(a)*r+.027*cos(t*8+a)]:
           [.064+r*sin(a+t*.67),.026+.113*(1-t)**5+.027*t*sin(t*9+a),r*cos(a+t*.67)];
         const w=long?.008+.012*Math.exp(-((t-.89)**2)*205):(.026*(1-t)+.003)*(squid?1:2);
-        tube(p,q,w+.0015,w,j%4===0?0xea7861:skin,7);
-        if(j%2===0&&!long)oval(q[0],q[1]-w*.85,q[2],w*.46,w*.35,w*.46,0xffbe97,6);
+        tube(p,q,w+.0015,w,j%4===0?0xea7861:skin,detail?7:5);
+        if(detail&&j%2===0&&!long)oval(q[0],q[1]-w*.85,q[2],w*.46,w*.35,w*.46,0xffbe97,6);
         p=q;
       }
     }
@@ -403,7 +420,11 @@ export function oceanFigure(T,kind,id,spec){
   if(spec?.regional){
     // Stable, subtle palette variation shared by the guide and dive batches.
     const gain=.87+.24*((id*17)%31)/30;
-    for(let i=0;i<colors.length;i+=3){colors[i]*=gain;colors[i+2]/=gain}
+    const height=variant?.[1]??1,width=variant?.[2]??1;
+    for(let i=0;i<colors.length;i+=3){
+      colors[i]*=gain;colors[i+2]/=gain;
+      positions[i+1]*=height;positions[i+2]*=width;
+    }
   }
   const g=new T.BufferGeometry();
   g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
@@ -411,8 +432,8 @@ export function oceanFigure(T,kind,id,spec){
   return g;
 }
 
-export function oceanPortrait(T,spec){
-  const g=oceanFigure(T,spec.shape,spec.row[0],{...spec,portrait:true});
+export function oceanPortrait(T,spec,compact=false){
+  const g=oceanFigure(T,spec.shape,spec.row[0],{...spec,portrait:!compact});
   g.scale(spec.size,spec.size,spec.size);g.computeBoundingBox();g.translate(0,-g.boundingBox.min.y,0);
   const material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
   return {obj:new T.Mesh(g,material),free(){g.dispose();material.dispose()}};

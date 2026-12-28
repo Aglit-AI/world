@@ -147,8 +147,8 @@ export function floorOf(p,b,original){
   return (x,z)=>{
     const u=(x-b.x)*R[0][0]+(z-b.z)*R[1][0],v=(x-b.x)*R[0][1]+(z-b.z)*R[1][1];
     if(p.kind==='arcade'){
-      const landing=sodaRooms.get(p)?.surface(x,z,.46);
-      if(landing!=null)return landing-.24;
+      // The exterior polygon now excludes the actual landing. Do not
+      // lower the adjacent jamb or its roof into a padded entrance.
       const [a,c,l,r,y]=p.penthouse;
       if(u>=a&&u<=c&&v>=l&&v<=r)return base+y+.1;
       if(v>p.front-p.arcadeDepth)return base+p.eave+.05;

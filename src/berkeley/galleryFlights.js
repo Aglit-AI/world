@@ -49,7 +49,7 @@ export function galleryFlight(site,goal,end,points){
     // A player passing underneath the curved stairs is still on the floor.
     base=Math.round(height-t);
     if(base<0||base>1||Math.abs(height-base-t)>.055)return;
-    up=target>base+1;
+    up=target>base+(wallace?1:2);
     points.splice(0,points.length,[x,z]);
   }else{
     if(!end?.next||!points.length||(!enter&&!leave))return;
@@ -60,6 +60,6 @@ export function galleryFlight(site,goal,end,points){
   for(let i=1;i<=count;i++)points.push(at(t+(last-t)*i/count));
   if(base!==undefined){
     if(!wallace)points.push([up?0:Math.sign(x)*(mining.outer+mining.limit)/2,mining.lead+2*mining.r+mining.rear/2]);
-    return {up,id:String(base+1+last)};
+    return {up,id:String(base+(wallace?1:2)+last)};
   }
 }

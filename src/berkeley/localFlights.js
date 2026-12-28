@@ -44,7 +44,7 @@ export function localFlights(frame,roads,ground,origin,blocked,root){
       const u=x+dx*s+dz*c,v=z+dz*s-dx*c;
       if(blocked(u,v))return;
       const y=ground(u,v);
-      if(!Number.isFinite(y))return;
+      if(!Number.isFinite(y)||roads.indoorHabitat(u,v,y))return;
       high=Math.max(high,y);low=Math.min(low,y);
       if(high-low>13)return;
       if(i%6===0){
@@ -138,7 +138,9 @@ export function localFlights(frame,roads,ground,origin,blocked,root){
       count=type.maxCount;
     }
     q.size=size;
-    q.batch=batch(root,q.name||'Sky',()=>flightModel(type,size,q.taxon),span,flightMotion);
+    const make=()=>flightModel(type,size,q.taxon);
+    if(q.k)q.k.model={makeGeometry:()=>make().scale(size.body,size.body,size.body)};
+    q.batch=batch(root,q.name||'Sky',make,span,flightMotion);
     q.start=G.time.playSec;
     flightMembers(q,Math.min(span,count));
     plan(q,q.start,false);

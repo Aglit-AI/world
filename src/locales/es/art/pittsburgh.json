@@ -158,5 +158,45 @@
   "pittsburgh-west-end-eagle": {
     "hint": "Al sur del quiosco de West End Park, sigue con la mirada la curva de la base de piedra hasta encontrar dos alas de bronce.",
     "fact": "Frank Vittor posó el águila sobre una esfera y le alzó las alas casi en vertical, como si el estrecho fuste de piedra se prolongara en el aire. Un año antes había ensayado un diseño parecido en Herron Hill Park."
+  },
+  "pittsburgh-leslie-victory": {
+    "hint": "En la esquina de Butler y la calle 46, busca una figura con un escudo redondo y una palma que le sobrepasa la cabeza.",
+    "fact": "Frank Vittor representó a la Victoria con el escudo contra el pecho y una palma en la otra mano, símbolo de victoria y de paz. Abajo, en el granito, se grabaron a mano los nombres de los vecinos del noveno distrito que combatieron en la Primera Guerra Mundial."
+  },
+  "pittsburgh-herron-hill": {
+    "hint": "Desde lo alto de la escalinata de Adelaide Street, busca un águila con las alas alzadas sobre una columna cubierta de nombres.",
+    "fact": "Frank Vittor curvó las puntas de las alas del águila hacia dentro, por encima de la cabeza. Bajo sus garras, la lista que rodea la columna recoge los nombres de 1.200 personas del quinto distrito que sirvieron en la Primera Guerra Mundial."
+  },
+  "pittsburgh-snowmen": {
+    "hint": "En el paseo al pie de Doherty Hall, busca un muñeco de nieve cuya esfera central oscura refleja los árboles.",
+    "fact": "Gary Hume prescindió de la zanahoria, los botones y los brazos de ramas. Entre las dos bolas claras hay una de esmalte oscuro que, vista desde el otro lado del césped, da la impresión de que la cabeza flota."
+  },
+  "pittsburgh-two-slender-lines": {
+    "hint": "Mira por encima de la horquilla de acero del patio de esculturas. Una línea plateada se inclina hacia la otra.",
+    "fact": "George Rickey situó el punto de equilibrio de cada hoja lejos de su centro. Sigue con la mirada el extremo corto bajo el eje y luego la larga punta que se alza sobre él. Las dos hojas pueden barrer un círculo más ancho que la altura de la obra."
+  },
+  "pittsburgh-carnegie": {
+    "hint": "En la explanada del museo, busca cuatro muros de color óxido que se separan a medida que suben.",
+    "fact": "Richard Serra dio a esta torre el apellido del magnate del acero Andrew Carnegie. Si miras hacia arriba entre las cuatro planchas inclinadas, verás que sus bordes enmarcan un trozo de cielo."
+  },
+  "pittsburgh-moore-reclining": {
+    "hint": "Junto a la fuente, busca una figura de bronce con una rodilla en alto y la cabeza apenas más grande que un codo.",
+    "fact": "Henry Moore hizo este bronce como modelo para una talla mucho mayor en travertino destinada a la sede de la UNESCO en París. La cintura se arquea tanto sobre la base que se ve la plaza a través del hueco que deja el cuerpo."
+  },
+  "pittsburgh-millennium-panther": {
+    "hint": "Desde el sendero que cruza el césped frente al William Pitt Union, busca la pantera que mantiene una pata en el aire sobre la roca.",
+    "fact": "Miriani Guido fundió la pantera en Parma, Italia, con una pata en el aire, como si estuviera a punto de dar otro paso. Bajo el bronce, los estudiantes de Pitt enterraron una cápsula del tiempo que se abrirá en 2051."
+  },
+  "pittsburgh-mao-yisheng": {
+    "hint": "Mira hacia Porter Hall desde el otro lado del césped. Busca a un hombre con una hoja que se curva casi hasta las rodillas.",
+    "fact": "Sun Lu y sus compañeros representaron a Mao Yisheng con una hoja tan ancha que se arquea bajo el brazo. Fue el primero en doctorarse en Carnegie Mellon y diseñó puentes sobre los ríos Qiantang y Yangtsé."
+  },
+  "pittsburgh-kraus-campo": {
+    "hint": "En la terraza del Posner Center, sigue el sendero hasta un banco blanco que se curva hacia dentro por ambos extremos.",
+    "fact": "Mel Bochner y Michael Van Valkenburgh convirtieron una plantilla de dibujo para trazar curvas en un lugar donde sentarse. Las filas de números siguen en línea recta incluso donde el borde da media vuelta."
+  },
+  "pittsburgh-our-lady-of-craig-street": {
+    "hint": "En la curva del sendero al este de la catedral, busca una figura con velo frente al muro de ladrillo.",
+    "fact": "Durante 76 años, Nuestra Señora de la calle Craig contempló la calle desde la fachada del convento. Cuando bajaron la figura, usaron ladrillos del mismo convento para construir la gruta dedicada a las Hermanas de la Misericordia."
   }
 }

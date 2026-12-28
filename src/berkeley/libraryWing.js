@@ -1,3 +1,4 @@
+import {bookSpines} from './bookSpines.js';
 import {bindKoretDoor} from './koretDoor.js';
 import {starrPlans} from './starrPlan.js';
 import {starrFloors} from './starrFloors.js';
@@ -10,7 +11,15 @@ import {bancroftGalleryCases} from './bancroftGalleryCases.js';
 import {buildCirculation} from '../submaps/buildCirculation.js';
 // The existing entrance owns the sill, moving door and external approach.
 // Register Iris's room in metres behind the streamed survey door.
-export function libraryWing(slot,origin,floor,site,yaw,{T,box,createStore,createSolids,moffittGround}){
+export function libraryWing(slot,origin,floor,site,yaw,options){
+ const steps=buildWing(slot,origin,floor,site,yaw,options);
+ if(options.assemble)return options.assemble(steps);
+ let part;
+ do{part=steps.next()}while(!part.done);
+ return part.value;
+}
+
+function* buildWing(slot,origin,floor,site,yaw,{T,box,createStore,createSolids,moffittGround}){
  const group=new T.Group(),store=createStore(),seats=[],batches=new Map();
  const [X,Z]=site(0),angle=yaw+Math.PI/2,starr=slot===11,cafe=slot===29;
  const name=starr?'C. V. Starr East Asian Library':cafe?'Free Speech Movement Café':'Bancroft Library · Koret Lobby';
@@ -20,10 +29,22 @@ export function libraryWing(slot,origin,floor,site,yaw,{T,box,createStore,create
  const ctx=finish.getContext('2d');
  ctx.fillStyle='#fcfaf5';ctx.fillRect(0,0,128,128);
  for(let j=0;j<2300;j++){
+  if(j&&j%512===0)yield;
   ctx.fillStyle=j%2?'#e4ded3':'#eeeae0';ctx.fillRect((j*53+j*j*7)%127,(j*17+j*j*3)%128,2,1);
  }
  ctx.fillStyle='#cdc4b9';ctx.fillRect(0,0,1,128);ctx.fillRect(0,0,128,1);
  const map=new T.CanvasTexture(finish);map.wrapS=map.wrapT=T.RepeatWrapping;map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+ let moffitt,stack,complete=false;
+ function dispose(){
+   moffitt?.disposeLifts();stack?.dispose();group.removeFromParent();
+   group.traverse(m=>{
+    if(!m.isMesh)return;
+    m.dispose?.();m.geometry.dispose();if(m.material.map!==map)m.material.map?.dispose();m.material.dispose();
+   });
+   map.dispose();store.clear();
+ }
+ try{
+ yield;
  const obstacles=[],plans=starr?starrPlans:wingPlans[slot];
  function solid(x,y,z,w,h,d){
   obstacles.push([x,y,z,w,h,d]);
@@ -37,7 +58,9 @@ export function libraryWing(slot,origin,floor,site,yaw,{T,box,createStore,create
  let koret;
  if(slot===22){
   group.userData.revision='koret-gallery-f2-4';
+  yield;
   bancroftGalleryShell(parts);
+  yield;
   bancroftGalleryCases(parts);
   galleryLights(group,T);
   // The existing hall tile spans both the roundel and the desk recess.
@@ -47,7 +70,8 @@ export function libraryWing(slot,origin,floor,site,yaw,{T,box,createStore,create
    wall:(x,y,z,w,h,d)=>parts.push(['koret/wall/'+x+'/'+z,x,y+h/2,z,w,h,d,0xeee5d7,'solid'])
   });
  }
- const moffitt=cafe?moffittLevels({group,T,parts,plans,obstacles,angle,floor,seats,body,grade:(x,z)=>moffittGround?.(...site(z,-x),true)}):null;
+ yield;
+ moffitt=cafe?moffittLevels({group,T,parts,plans,obstacles,angle,floor,seats,body,grade:(x,z)=>moffittGround?.(...site(z,-x),true)}):null;
  // One active task light follows the nearest actual diffuser. The shader
  // supplies the remaining low-cost room spill. No shadow maps per fixture.
  if(cafe){
@@ -77,26 +101,28 @@ export function libraryWing(slot,origin,floor,site,yaw,{T,box,createStore,create
   };
  }
  const datum=origin.y+floor;
- const stack=starr?starrFloors(T,group,plans,parts,windows,solid,body,datum):null;
- if(!starr){
-  const height=cafe?3.2:4.35,half=cafe?9.5:4;
+ yield;
+ stack=starr?starrFloors(T,group,plans,parts,windows,solid,body,datum):null;
+ // Moffitt owns the entire south lining, including the café returns.
+ if(!starr&&!cafe){
+  const height=4.35,half=4;
   for(const side of [-1,1]){
    // The Koret desk reveal already covers the south wall up to x=-2.
-   const edge=cafe&&side>0?2.5:slot===22&&side<0?2:half;
+   const edge=slot===22&&side<0?2:half;
    parts.push(['return/'+side,side*(edge+1.2)/2,height/2,-.09,edge-1.2,height,.16,0xcabfa8,'solid']);
   }
-  if(cafe)parts.push(['header',0,(height+2.76)/2,-.09,2.4,height-2.76,.16,0x998874,'solid']);
  }
- for(const [id,x,y,z,w,h,d,color,kind,glass,rx=0,rz=0,shape,ry=0] of parts){
+ for(let i=0;i<parts.length;i++){
+  const [id,x,y,z,w,h,d,,kind,glass,rx=0,rz=0,shape]=parts[i];
+  if(i%128===0)yield;
   if(kind==='limit'){solid(x,y-h/2,z,w,h,d);continue}
   const pendant=shape==='ribbed ellipsoid';
   const lit=pendant||kind==='emitter'||/linear|lightwell|diffuser|beam\d+$|\/light-?\d+$/.test(id)&&!id.startsWith('hall/beam')&&!id.startsWith('reading/beam');
   const round=shape==='horizontal disk'||shape==='cylinder';
-  const type=glass?'glass':lit?'lamp':starr&&kind==='walk'?'deck':Math.max(w,h,d)>2&&!round?'finish':'plain';
+  const type=glass?'glass':lit?'lamp':starr&&id.startsWith('levels/bindings/')?'books':starr&&kind==='walk'?'deck':Math.max(w,h,d)>2&&!round?'finish':'plain';
   const key=type+(pendant?'/shade':round?'/round':'');
   if(!batches.has(key))batches.set(key,{type,round,pendant,items:[]});
-  const m=new T.Object3D();m.position.set(x,y,z);m.scale.set(w,h,d);m.rotation.set(rx,ry,rz);m.updateMatrix();
-  batches.get(key).items.push([id,m.matrix,color]);
+  batches.get(key).items.push(parts[i]);
   if(id.endsWith('seat')){
    const base=0;
    seats.push({x,y:base,z,yaw:/chair-1|\-1 seat/.test(id)?0:Math.PI,width:w,height:y+h/2-base});
@@ -104,6 +130,9 @@ export function libraryWing(slot,origin,floor,site,yaw,{T,box,createStore,create
   if(kind==='solid'&&!rx&&!rz&&(!id.includes('chair')||id.endsWith('seat'))&&Math.max(w,h,d)>.25)
    solid(x,y-h/2,z,w,h,d);
  }
+ // Compose directly into the final instances. Keep just the original rows
+ // while batching, without a scene object and temporary matrix per part.
+ const pose=new T.Object3D(),tint=new T.Color();
  for(const {type,round,pendant,items} of batches.values()){
   const glass=type==='glass';
   const mat=new T.MeshStandardMaterial({roughness:glass?.2:.8,transparent:glass,opacity:glass?.23:1,depthWrite:!glass,
@@ -115,6 +144,7 @@ export function libraryWing(slot,origin,floor,site,yaw,{T,box,createStore,create
     ${type==='deck'?'if(abs(normal.y)>.5)vMapUv=(instanceMatrix*vec4(position,1.)).xz/.6;':''}`);
   };
   if(!glass&&type!=='lamp')libraryPools(mat,type,slot);
+  if(type==='books')bookSpines(mat);
   const geometry=pendant?new T.SphereGeometry(.5,48,12):round?new T.CylinderGeometry(.5,.5,1,24):new T.BoxGeometry();
   if(pendant){
    // Fold the shade around its vertical axis. All eight share this geometry.
@@ -127,8 +157,15 @@ export function libraryWing(slot,origin,floor,site,yaw,{T,box,createStore,create
    mat.flatShading=true;
   }
   const mesh=new T.InstancedMesh(geometry,mat,items.length);
-  items.forEach(([,matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,new T.Color(color))});
-  mesh.userData={detailTier:1,ids:items.map(a=>a[0]),glass,lightSource:type==='lamp'};mesh.receiveShadow=true;group.add(mesh);
+  group.add(mesh);
+  for(let i=0;i<items.length;i++){
+   if(i&&i%256===0)yield;
+   const [,x,y,z,w,h,d,color,,,rx=0,rz=0,,ry=0]=items[i];
+   pose.position.set(x,y,z);pose.scale.set(w,h,d);pose.rotation.set(rx,ry,rz);pose.updateMatrix();
+   mesh.setMatrixAt(i,pose.matrix);mesh.setColorAt(i,tint.set(color??0xffffff));
+  }
+  mesh.userData={detailTier:1,ids:items.map(a=>a[0]),glass,lightSource:type==='lamp'};mesh.receiveShadow=true;
+  yield;
  }
  if(windows){
   const {glass,trim}=windows.install();
@@ -148,7 +185,7 @@ export function libraryWing(slot,origin,floor,site,yaw,{T,box,createStore,create
   const f=stack.level(-v,u,y-datum);
   return f.rooms.find(r=>r.name&&-v>=r.x&&-v<=r.x+r.w&&u>=r.z&&u<=r.z+r.d)?.name||f.floorLabel;
  }
- return {group,store,seats,floor,windows,solids:createSolids([store]),roomName:label,
+ const result={group,store,seats,floor,windows,solids:createSolids([store]),roomName:label,
   ...(slot===22?{bindShopDoor:bindKoretDoor}:{}),
   ...(starr?{dimensions:stack.dimensions,drop:stack.drop,track:stack.track,contains:stack.contains}:cafe?{
    dimensions:{depth:10,half:8.855,opening:6.355,ceiling:3.5},
@@ -164,14 +201,15 @@ export function libraryWing(slot,origin,floor,site,yaw,{T,box,createStore,create
   },
   floorAt:(u,v,y)=>floor+(stack?stack.surface(-v,u,y-datum):(koret?.surface(-v,u,y-datum)??0)),
   ...moffitt,
-  dispose(){
-   moffitt?.disposeLifts();stack?.dispose();group.removeFromParent();
-   group.traverse(m=>{
-    if(!m.isMesh)return;
-    m.dispose?.();m.geometry.dispose();if(m.material.map!==map)m.material.map?.dispose();m.material.dispose();
-   });
-   map.dispose();store.clear();
-  }};
+  dispose
+ };
+ complete=true;
+ return result;
+ }finally{
+  // Cancellation via steps.return() also releases partially built lifts.
+  if(!complete)dispose();
+ }
+
 
 }
 

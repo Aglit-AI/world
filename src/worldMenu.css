@@ -309,6 +309,8 @@ html.tc-on body:has(.sky-land,.sky-water) #net.docked .net-hud {
 @media(max-width:480px) {
   #ui-root .menu-head .journal-map-link {font-size:16px;padding-inline:8px;gap:4px}
   #ui-root .menu-head .journal-map-link svg {display:none}
+  #ui-root .mp-map .menu-head {gap:6px;padding-inline:8px}
+  #ui-root .mp-map .journal-map-link {max-width:36vw;white-space:normal;text-wrap:balance}
 }
 #ui-root .menu-head .menu-purse .chip {color:var(--world-ink)}
 .menu-panel .btn,.modal-card .btn,dialog.angler button {min-height:44px;font-family:var(--f-body);border-radius:13px}
@@ -676,6 +678,17 @@ html:not(.world-keyboard) .dlg-choice kbd {display:none}
   background:radial-gradient(ellipse,#53503c45,transparent 70%);z-index:-1}
 .animal-stage canvas {display:block;position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:pan-y;transform:scaleY(-1)}
 .animal-stage canvas:active {cursor:grabbing}
+#ui-root .L-dialogue > .examine-animal {
+  position:absolute;left:50%;transform:translateX(-50%);width:min(92%,780px);
+  margin:0;min-height:0;overflow:hidden;border-radius:18px;pointer-events:auto;
+  box-shadow:0 10px 45px #07172645,inset 0 0 0 1px #fff9e680;
+}
+#ui-root .examine-animal canvas {touch-action:none}
+@media (prefers-reduced-motion:no-preference) {
+  #ui-root .examine-animal canvas {animation:examine-in .24s ease-out}
+}
+@keyframes examine-in {from {transform:scale(.72,-.72);opacity:0} to {transform:scale(1,-1);opacity:1}}
+
 #ui-root .animal-stage button {
   position:absolute;top:50%;margin-top:-22px;display:grid;place-items:center;
   border-radius:50%;padding:0;width:44px;color:var(--world-ink);background:#fffdf1cc

@@ -1,4 +1,5 @@
 import {t} from '../i18n.js';
+import {sanctuaryLayout,portalOffsets} from '../berkeley/stanford.js';
 
 // North portal midpoint, east along the facade, south toward the altar.
 // © OpenStreetMap contributors via OpenFreeMap 14/2631/6352, 2026-12-20.
@@ -6,7 +7,7 @@ import {t} from '../i18n.js';
 // https://music.stanford.edu/venues-facilities/venues/memorial-church
 // https://trees.stanford.edu/treewalks/innerquadtrees-2025-10-17.pdf
 // Room and fixture locations are schematic. Never use as collision bounds.
-export const revision='stanford-campus-20261227-7';
+export const revision='stanford-campus-20261228-8';
 // https://maps.stanford.edu/ada/pdf/ADAMAP01-500.pdf (13 July 2007)
 const outline='M-12.6 0H12.5V6.4Q14 8.6 12.4 10.4V24.6H14V29.1H17.6C27 31 28 45 14 47V52H9Q1 68 -9 52H-14Q-16 60 -23 58Q-32 53 -21 46C-28 38 -22 30 -14 30V24.5H-12.2V10.7Q-14 8.5 -12.3 6.8Z';
 const ink='#364749',sand='#ead7aa',gold='#ab7947',green='#226c61';
@@ -163,9 +164,10 @@ export function showPlans(host,position,signal){
      path('M2 -77.45H11','none',green,.38);
      // S. Patel, 17 October 2025. Numbering begins at outer southeast.
      let island=8;
-     for(const [u,v] of [[-62,-31],[-19,-20],[26,-9],[69,3],[-69,-2],[-26,8],[18,21],[61,31]]){
+     for(const [u,v,r] of [[-61.24,-32.22,8.34],[-18.11,-19.62,8.33],[25.94,-8.51,8.87],[68.5,3.1,8.48],
+       [-68.62,-2.14,8.35],[-25.83,8.98,8.45],[17.79,20.3,8.28],[61.75,31.47,9.5]]){
        const [cx,cy]=local(u,v);
-       node('circle',{cx,cy,r:9.1,fill:'#93b685',stroke:green,'stroke-width':.6});
+       node('circle',{cx,cy,r,fill:'#93b685',stroke:green,'stroke-width':.6});
        for(const [x,y] of [[-3,-2],[2,3],[4,-3]])node('circle',{cx:cx+x,cy:cy+y,r:3.2,fill:'#497d60'});
        label(cx,cy,String(island--),5.5,green);
      }
@@ -186,30 +188,31 @@ export function showPlans(host,position,signal){
      return;
    }
    path(outline,'#fffbeb',ink,.55);
-   rect(-11.9,.4,23.8,5,sand);
-   rect(-1,5.4,2,40,'#be7167');
-   path('M-8 46 Q0 51 8 46V52 Q0 66 -8 52Z',sand);
-   for(let i=0;i<4;i++)path('M-6 '+(43.7+.55*i)+'q6 4 12 0','none',gold,.2);
-   for(const side of [-1,1]){
-     for(let j=0;j<11;j++)rect(side<0?-6.7:1.1,8+j,5.6,.46,gold);
-     for(let j=0;j<12;j++){
-       const z=20+j*1.12,w=5;
-       path('M'+side+' '+z+'q'+side*w*.6+' 0 '+side*w+' -1','none',gold,.46);
-     }
-     for(let j=0;j<5;j++)rect(side*(12+j*1.4)-.24,34.1,.48,5.8,gold);
-     for(const z of [10,15,28,44])rect(side*8-.51,z,1.02,1.1,ink);
-     const x=side<0?-13.4:8.6;
-     rect(x,24.8,4.8,4,'#a2c8b9');
-     for(let i=0;i<6;i++)rect(x+.5+i*.65,25.2,.18,3.2,green);
-     // Same 25.08 m frontage and 3.64 m openings as the live north wall.
-     const offset=.286*Math.hypot(24.19,6.64);
-     rect(side*offset-1.82,-.4,3.64,.8,green);
-     rect(side*offset/2-(offset-3.64)/2,.04,offset-3.64,1.96,ink);
+   const {fixedFootprints,chancel,churchEntry,clearPortal}=sanctuaryLayout;
+   rect(-10.8,2,21.6,4,sand);
+   rect(-8,chancel.top,16,6,sand);
+   for(let j=0;j<chancel.count;j++){
+     const z=chancel.toe+j*(chancel.top-chancel.toe)/chancel.count;
+     rect(-chancel.half,z,chancel.half*2,.16,gold);
    }
-   rect(-1.82,-.4,3.64,.8,green);
-   rect(-2,54.5,4,1.6,gold);
+   rect(-.87,2,1.74,49,'#86263b');
+   for(const [x,z,w,d] of fixedFootprints)rect(x-w/2,z-d/2,w,d,gold);
+   for(const side of [-1,1]){
+     for(const z of [29.5,44.5])rect(side*7.94-.53,z-.545,1.06,1.09,ink);
+     for(const z of [8,13,18,23])rect(side*10.48-.29,z-.52,.58,1.04,ink);
+     {
+       const x=side<0?-13.4:8.6;
+       rect(x,24.8,4.8,4,'#a2c8b9');
+       for(let i=0;i<6;i++)rect(x+.5+i*.65,25.2,.18,3.2,green);
+     }
+   }
    label(0,-5.7,'Main Quad',1.85,green);
-   for(const [i,text] of ['West','Center','East'].entries())label((i-1)*.286*Math.hypot(24.19,6.64),-2.25,text,1.3,green);
+   const {foot,landing,hinge}=churchEntry;
+   portalOffsets(Math.hypot(24.19,6.64)).forEach((x,i)=>{
+     for(const z of [foot,landing])rect(x-1.82,z,3.64,.18,gold);
+     rect(x-clearPortal/2,hinge-.26,clearPortal,.52,green);
+     label(x,-2.6,['West','Center','East'][i],1.3,green);
+   });
    label(0,3.4,t('stanford.vest','Vestibule'));
    label(0,13,t('stanford.nave','Nave'),2);
    label(0,36,t('stanford.cross','Crossing'),1.8);
@@ -221,7 +224,7 @@ export function showPlans(host,position,signal){
      // Campus Access Guide sheet 01-500, east and west rear approaches.
      label(20,48,'← '+t('stanford.eastDoor','East entrance'),1.45,green);
      label(-21,46,t('stanford.westDoor','West entrance')+' ↘',1.45,green);
-     label(0,9,t('stanford.steps','Two steps'),1.5);
+     label(0,1.1,t('stanford.steps','Two steps'),1.2);
      label(0,61,t('stanford.noLift','No elevator'),1.6,green);
      // The university gives relative restroom directions only.
      label(-16,42,t('stanford.gallery','Gallery above'),1.4);

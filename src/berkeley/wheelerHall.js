@@ -1,7 +1,7 @@
 import {installLifts} from './libraryLifts.js'
 // Wheeler 150, campus-slot-122. W1 raked banks and stage, with the
 // existing quality pass folded into the batches. No duplicate exterior.
-const building='campus-slot-122',revision=5
+const building='campus-slot-122',revision=7,liftId='wheeler-nw'
 // https://classrooms.berkeley.edu/classroom-database/wheeler-auditorium-0150
 // 2018 refresh, checked 2026. High confidence: 744 seats, solid centre and two aisles.
 // https://haarchs.com/ucberkeley-wheelerhall (photos undated, reviewed 2026)
@@ -43,7 +43,7 @@ function makePlans(){
  rooms:[{name:'South lobby',x:-18,z:-lobby,w:36,d:lobby,kind:'hall'},
         {name:auditorium,x:-15,z:-36-shift,w:30,d:29,kind:'room'}],
  doors:[[0,0,2.4,0],[-axis,-lobby,2,0],[axis,-lobby,2,0]],
- features:[{id:'south',building,floor:'M',kind:'exit',name:'South exit',x:0,z:0,
+ features:[{id:'south',building,floor:'M',kind:'exit',name:'South exit · Mezzanine',x:0,z:0,
             outdoors:true,estimated:true,planOnly:false,to:[]},
    ...[-axis,axis].map(x=>({id:x<0?'150-west':'150-east',building,floor:'M',kind:'entrance',
     name:x<0?'150 west doors':'150 east doors',x,z:-lobby,estimated:true,planOnly:false,to:[]}))],
@@ -83,7 +83,14 @@ export function wheelerHall(origin,landing,site,yaw,{T,box:bound,createStore,cre
  const cube=new T.BoxGeometry(),temp=new T.Object3D(),map=grain(T),counts=new Map()
  const brass=0xb48242,oak=0x9d5826,stone=0xeadfc8,ink=0x282227,glow=0xffe3a0
  let zone='lobby',offset=0
- function solid(x,d,w,b,y,h,kind='smooth',rotation=0,extra={}){
+ // Static map evidence uses the same local frame and depth offset as
+ // the mounted contacts. Lift gates are reported separately by lifts.stops.
+ const fixed=[]
+ function solid(x,d,w,b,y,h,kind='smooth',rotation=0,extra={},moving=false){
+  if(!moving){
+   const c=Math.abs(Math.cos(rotation)),s=Math.abs(Math.sin(rotation))
+   fixed.push([x,y,-d-offset,w*c+b*s,h,b*c+w*s])
+  }
   const [a,c]=site(-d-offset,-x)
   const q=bound(origin.x+a,origin.z+c,w/2,b/2,angle+rotation,Y+y,Y+y+h,kind,{noGrip:kind!=='thing',...extra})
   return kind==='thing'?store.addDetail(q):store.add(q)
@@ -117,7 +124,7 @@ export function wheelerHall(origin,landing,site,yaw,{T,box:bound,createStore,cre
   box('wall',x,y+h/2,d,w,h,b,c)
   solid(x,d,w,b,y,h)
  }
- // Keep the existing survey sill and let openThreshold own the glazed outer pair.
+ // The permanent wheelerSouth pair and the lobby share this 2.4 m sill.
  for(const s of [-1,1]){
   wall(s*9.6,.13,16.8,5,.22,stone)
   // Doorway-sized cut through both the lobby wall and its solid.
@@ -158,7 +165,7 @@ export function wheelerHall(origin,landing,site,yaw,{T,box:bound,createStore,cre
    panel.scale.set(1,2.45,.075);panel.position.set(-s*.5,1.225,0)
    panel.userData={id:building+'/rear/leaf/'+x+'/'+s,glass:false,lightSource:false,estimated:true,revision}
    pivot.add(panel);group.add(pivot)
-   const leaf=solid(x+s*.5,7,1,.075,0,2.45,'smooth',0,{sweepRadius:1.6})
+   const leaf=solid(x+s*.5,7,1,.075,0,2.45,'smooth',0,{sweepRadius:1.6},true)
    doors.push({x,s,leaf,pivot,t:0})
   }
  }
@@ -389,7 +396,7 @@ export function wheelerHall(origin,landing,site,yaw,{T,box:bound,createStore,cre
   area('Northwest stairs',-25,-22,start,end,'stairs')
   along(-22,start,end)
   f.doors.push([liftX,-liftD,1.56,0])
-  mark('lift-'+id,'lift','Lift',liftX,liftD,ids.filter(t=>t!==id))
+  mark(liftId,'lift','Lift',liftX,liftD,ids.filter(t=>t!==id))
   if(i>0)mark('nw-'+(i-1),'stairs','Down to '+ids[i-1],west,end+.65,[ids[i-1]])
   else across(-25,-22,end)
   if(i===plans.length-1){
@@ -418,8 +425,17 @@ export function wheelerHall(origin,landing,site,yaw,{T,box:bound,createStore,cre
  const lifts=installLifts({T,root:group,base:Y,plans,zone:()=>{zone='lift'},
   wall:(x,y,z,w,h,b,c)=>wall(x,-z,w,h,b,c,y),
   box:(x,y,z,w,h,b,c)=>box('lift',x,y,-z,w,h,b,c),
-  liftBanks:[{id:'wheeler-nw',name,xs:[liftX],z:-liftD,dir:1,levels:['M','B','1','2','3']}]})
- lifts.bind((x,z)=>solid(x,-z,1.56,.12,0,2.56))
+  liftBanks:[{id:liftId,name,xs:[liftX],z:-liftD,dir:1,levels:['M','B','1','2','3']}]})
+ lifts.bind((x,z)=>solid(x,-z,1.56,.12,0,2.56,'smooth',0,{},true))
+ // Review the mounted auditorium pair in its fully open pose. The live
+ // map retains the actual pose. Each leaf pivots toward the south lobby.
+ function leafBounds(o,t){
+  const a=t*Math.PI/2,c=Math.cos(a),s=Math.sin(a)
+  return [o.x+o.s*(1-.5*c),0,-lobby+.5*s,c+.075*s,2.45,s+.075*c]
+ }
+ const obstacles=fixed.concat(doors.map(o=>leafBounds(o,0)))
+ const opened=fixed.concat(doors.map(o=>leafBounds(o,1)))
+ const reviewObstacles=()=>opened
  for(const {mat,items,glass,light,lightSource} of batches.values()){
   const mesh=new T.InstancedMesh(cube,mat,items.length)
   if(light)mesh.onBeforeRender=()=>{
@@ -436,11 +452,12 @@ export function wheelerHall(origin,landing,site,yaw,{T,box:bound,createStore,cre
   lifts.tick(-v,u,y-Y,within)
   const now=performance.now(),dt=Math.min(.08,(now-last)/1000)
   last=now
-  for(const o of doors){
+  for(const [i,o] of doors.entries()){
    const r=Math.hypot(v+o.x,u+lobby)
    const t=Math.min(1,Math.max(0,o.t+dt*(r<3?2.8:r>3.55?-1.8:0)))
    if(t===o.t)continue
    o.t=t
+   obstacles[fixed.length+i]=leafBounds(o,t)
    const a=o.s*t*Math.PI/2
    o.pivot.rotation.y=a
    const [x,z]=site(-lobby+o.s*.5*Math.sin(a),-o.x-o.s+o.s*.5*Math.cos(a))
@@ -483,7 +500,7 @@ export function wheelerHall(origin,landing,site,yaw,{T,box:bound,createStore,cre
   contains:(u,v,y)=>extendsRoom(u,v,y)||(u>=-36-shift&&Math.abs(v)<=(u< -lobby?15:18)),
   floorAt:(u,v,y=Y)=>landing+support(-v,-u,y),
   mapAt:(u,v,y=Y)=>({id:sheet(-v,-u,y).id,name,room:roomName(u,v,y),plans,
-   x:-v,z:u,planAngle:-angle,footY:y-Y,liftStops:lifts.stops,orientation:'Estimated layout · South entrance at bottom'}),
+   x:-v,z:u,planAngle:-angle,footY:y-Y,obstacles,reviewObstacles,liftStops:lifts.stops,orientation:'Estimated layout · South entrance at bottom'}),
   dispose(){
    lifts.dispose()
    group.removeFromParent()

@@ -132,21 +132,23 @@ export function campusRoster(student,circuit,routes){
     [t('cal.club.leona.1','Lucy Ward Stebbins helped found the Women’s Faculty Club in 1919.'),
      t('cal.club.leona.2','It took four years to get here. The club moved into this house by Strawberry Creek in October 1923.')],0,
     {base:'F',ownDialogue:true,place:'Women’s Faculty Club, UC Berkeley'});
-  // On the level grass between the two surveyed paths east of Koret.
-  // Leave room for each dancer's ±.46 m step and the full stair approach.
+  // Lower Sproul Plaza (OSM 417682507), east of Zellerbach Hall
+  // (24025430). Stay south of the entry walk and west of the MLK path.
+  // Face the common viewing point, with 4.2 m between spin axes in z.
+  // landscape.lowerSproulPaving adds .041 m above the survey surface.
   const trio=[
-    ['Chris',-59.25,-35.95,.92,'#c27033','long',[],1.76,'S',
+    ['Chris',-217,332,1.725,'#c27033','long',[],1.76,'S',
       [t('cal.bancroft.chris.1','Five, six, seven… Tommy, you’re early.'),
-       t('cal.bancroft.chris.2','We practice outside Bancroft so the only thing anyone hears inside is a page turning.')]],
-    ['Tommy',-60.85,-33.8,1.17,'#216c72','spiky',[],1.71,'M',
+       t('cal.zellerbach.chris.2','We got the plaza. Now we just need someone to book us inside Zellerbach.')]],
+    ['Tommy',-216.35,336.2,2.162,'#216c72','spiky',[],1.71,'M',
       [t('cal.bancroft.tommy.1','I swear Chris skipped a count.'),
        t('cal.bancroft.tommy.2','Try the side step with us. We turn when Robert nods.')]],
-    ['Robert',-57.95,-38.15,.68,'#3d4c95','short',['glasses'],1.83,'M',
+    ['Robert',-217.65,327.8,1.288,'#3d4c95','short',['glasses'],1.83,'M',
       [t('cal.bancroft.robert.1','I was just fixing my glasses. Now everybody’s spinning.'),
        t('cal.bancroft.robert.2','Let’s take that last eight again.')]]
   ];
   for(const [name,x,z,yaw,top,style,extras,height,base,lines] of trio)
-    add(name,'Bancroft dance practice','dance',x,z,yaw,top,style,extras,lines,0,
-      {base,height,ownDialogue:true,place:'Bancroft Library, UC Berkeley',
-       search:name+' · Bancroft dance practice',approach:[-53.4,-31.5]});
+    add(name,'Zellerbach dance practice','dance',x,z,yaw,top,style,extras,lines,0,
+      {base,height,ownDialogue:true,place:'Lower Sproul Plaza, Zellerbach Hall, UC Berkeley',
+       search:name+' · Zellerbach dance practice',approach:[-208,330.6],pavingLift:.041});
 }

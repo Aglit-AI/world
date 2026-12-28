@@ -58,22 +58,7 @@ export const keepName = (n) => remember(String(n || '').split('#')[0].trim().sli
 
 export function init(n) {
   net = n;
-  on('lucas:ask', payload => {
-    openTalk(true);
-    if(!payload?.building||heldDraft===null)return;
-    const input=talk.firstChild;
-    const name=String(payload.building).replace(/[@＠]/g,'at').replace(/\s+/g,' ').trim().slice(0,160);
-    const prefix='@lucas There is a problem with '+name+'. The issue is: ';
-    if(!input.value||input.value===prefix){
-      input.value=prefix;
-      input.setSelectionRange(prefix.length,prefix.length);
-    }else if(!input.value.startsWith(prefix)){
-      // Keep an unfinished private message available when the report closes.
-      priorLucasDraft ||= input.value;
-      input.value=prefix;
-    }
-    aim();
-  });
+  on('lucas:ask', payload => openTalk(true, payload?.report === true));
   on('travel:arrived', () => {
     if (leader() && members.length > 1 && !net.inHouse()) net.party('rally');
   });
@@ -104,7 +89,10 @@ export function init(n) {
   talk = el('div', 'net-talk', null, [input, send, keep(button('✕', 'net-close', closeTalk, 'Return to game'))], { hidden: true });
   const hint = el('small', 'net-chat-hint', '', null, { id: 'chat-hint' });
   input.setAttribute('aria-describedby', hint.id);
-  talk.append(hint);
+  const mirror = el('span', 'net-draft');
+  mirror.setAttribute('aria-hidden', 'true');
+  talk.append(mirror, hint);
+  input.addEventListener('scroll', () => { mirror.scrollLeft = input.scrollLeft; });
   for (const type of ['dragover','drop']) talk.addEventListener(type,e=>{
     if(e.dataTransfer?.types.includes('Files'))e.preventDefault();
   });
@@ -215,14 +203,17 @@ function chatLocked() {
 }
 // A separate audience for the entire session, even if the player deletes
 // the mention. A non-null draft (including '') means Lucas is the only target.
-let heldDraft = null, lucasDraft = '', priorLucasDraft = '';
-function openTalk(guide) {
+let heldDraft = null, lucasDraft = '', reportDraft = null, reportPlace = null;
+function openTalk(guide, report = false) {
   if (G.mode !== 'play') return;
   if (guide === true) {
     if (heldDraft === null) {
       heldDraft = talk.firstChild.value;
       talk.firstChild.maxLength = 512;
-      talk.firstChild.value = lucasDraft;
+      reportPlace = report ? reportDraft?.place ?? locationForFeedback(G) : null;
+      talk.firstChild.value = report ? reportDraft?.text ?? '@Lucas ' : lucasDraft;
+      if (!report) lucasDraft = '';
+      if (report) reportDraft = null;
     }
   } else if (net.choice !== 'alone') {
     if (!net.live) net.reconnect();
@@ -232,16 +223,38 @@ function openTalk(guide) {
   composing = true;
   aim(); syncComposer();
   showHistory();
-  free(); hold(); talk.firstChild.focus({preventScroll:true});
+  free(); hold();
+  const input = talk.firstChild;
+  input.focus({preventScroll:true});
+  if (guide) input.setSelectionRange(input.value.length, input.value.length);
 }
 function chatScope() {
   if (net.globalChat) return 'Global';
   return !net.world || typeof channel() === 'string' ? 'Private room' : 'Nearby';
 }
 let askingLucas = false;
+// Match the same single recipient as sendText, preserving the draft's spacing and case.
+function markedText(text) {
+  const direct = mention(text.trim().replace(/\s+/g, ' '));
+  if (!direct || direct.error) return document.createTextNode(text);
+  const start = text.search(/[@＠]/);
+  let end = start + 1;
+  for (const word of (direct.name || 'Lucas').split(' ')) {
+    end += text.slice(end).search(/\S/) + word.length;
+  }
+  const fragment = document.createDocumentFragment();
+  fragment.append(text.slice(0, start), el('span', 'net-mention', text.slice(start, end)), text.slice(end));
+  return fragment;
+}
 function syncSendButton() {
+  const input = talk.firstChild, mirror = talk.querySelector('.net-draft');
+  if (mirror.textContent !== input.value) {
+    mirror.replaceChildren(markedText(input.value));
+    mirror.scrollLeft = input.scrollLeft;
+  }
   const send = talk.querySelector('.net-send');
-  send.disabled = !talk.firstChild.value.trim();
+  const text = talk.firstChild.value.trim();
+  send.disabled = !text || (reportPlace !== null && /^@lucas$/i.test(text));
   return send;
 }
 function aim() {
@@ -257,29 +270,36 @@ function aim() {
   if (heldDraft !== null || direct?.guide) {
     if (heldDraft !== null) input.placeholder = chatText('chat.ask','Ask Lucas');
     input.setAttribute('aria-label', input.placeholder);
-    talk.lastChild.textContent = chatText('chat.lucasHint','Ask @Lucas for game fixes or changes. The team saves your message, in-game position and signed-in player ID. Leave out personal details.');
+    talk.lastChild.textContent = '';
     return;
   }
   talk.lastChild.textContent = direct ? direct.error || 'Private to ' + direct.name
     : net.choice === 'alone' ? ''
-    : !live ? chatText('chat.lucasReconnect','Reconnecting… You can still ask @Lucas for game fixes or changes.')
-    : (guest ? 'Sign in to post' : chatScope()) + ' · ' + chatText('chat.recipients','@Name#TAG privately · @Lucas for game fixes or changes');
+    : !live ? chatText('chat.lucasReconnect','Reconnecting…')
+    : (guest ? 'Sign in to post' : chatScope()) + ' · ' + chatText('chat.recipients','@Name#TAG privately');
 }
 async function guideQuestion(input, text) {
   if (!text || /The issue is:\s*$/i.test(text)) return line(chatText('chat.lucasPrompt','Tell @Lucas what you’d like fixed or changed in the game.'));
   if (askingLucas) return line('Lucas is still answering your last message.');
-  const place={...locationForFeedback(G),x:G.player.pos.x,z:G.player.pos.z};
+  const report = reportPlace;
+  const place = report ?? locationForFeedback(G);
+  reportPlace = null;
   const scope = conversation, draft = input.value, guideOnly = heldDraft !== null;
   askingLucas = true;
   input.value = ''; aim();
   const tell = message => { if (scope === conversation) line(message); };
-  push(el('div', 'net-private', null, [speaker(myHandle()), document.createTextNode(cleanMessage(text)), el('i', 'net-where', ' → Lucas')]));
+  push(el('div', 'net-private', null, [speaker(myHandle()), markedText(cleanMessage(draft)), el('i', 'net-where', ' → Lucas')]));
   try {
     const { askLucas } = await import('./lucas.js');
-    await askLucas(G, text, WAYPOINTS, tell, place);
+    await askLucas(G, text, WAYPOINTS, tell, place, !!report);
   } catch {
     if (scope === conversation) {
-      if (guideOnly && heldDraft === null) lucasDraft ||= draft;
+      if (report) {
+        if (heldDraft !== null && !reportPlace && !input.value) {
+          reportPlace = place;
+          input.value = draft;
+        } else reportDraft ??= {text:draft, place};
+      } else if (guideOnly && heldDraft === null) lucasDraft ||= draft;
       else if (!guideOnly && heldDraft !== null) heldDraft ||= draft;
       else if (!input.value) input.value = draft;
     }
@@ -296,7 +316,7 @@ function sendText() {
     if (direct) return line('Only Lucas can reply here. Close this box to message a player.');
     return guideQuestion(input, input.value.trim());
   }
-  if (net.choice === 'alone') return line(chatText('chat.solo','Join multiplayer to chat, or use @Lucas to request game fixes or changes.'));
+  if (net.choice === 'alone') return line(chatText('chat.solo','Join multiplayer to chat.'));
   if (!direct && net.live && !net.canBroadcast) {
     closeTalk(); emit('menu:open', { menu: 'journey' });
     return;
@@ -334,8 +354,11 @@ export function chatFailed(reason) {
 function closeTalk() {
   if (!composing) return;
   if (heldDraft !== null) {
-    lucasDraft = talk.firstChild.value || priorLucasDraft;
-    if(lucasDraft===priorLucasDraft)priorLucasDraft='';
+    if (reportPlace) {
+      const text = talk.firstChild.value;
+      if (text.trim() && !/^@lucas$/i.test(text.trim())) reportDraft = {text, place:reportPlace};
+      reportPlace = null;
+    } else if (talk.firstChild.value) lucasDraft = talk.firstChild.value;
     talk.firstChild.maxLength = NET.CHAT_MAX;
     talk.firstChild.value = heldDraft;
     heldDraft = null;
@@ -379,7 +402,7 @@ export function refresh() {
   const scope = net.choice === 'world' ? channelHash() : net.live ? net.room : net.choice;
   if (scope !== conversation) {
     conversation = scope;
-    clearPending(); closeTalk(); talk.firstChild.value = lucasDraft = priorLucasDraft = '';
+    clearPending(); closeTalk(); talk.firstChild.value = lucasDraft = ''; reportDraft = null;
     log.replaceChildren();
     followChat = true;
   }
@@ -602,8 +625,8 @@ export function line(text) {
   if (log.lastElementChild?.dataset.notice === text) return showHistory();
   const row = el('div', 'net-line');
   row.dataset.notice = text;
-  if (guide) row.append(el('b', 'net-guide', 'Lucas: '), text.slice('Lucas · '.length));
-  else row.textContent = text;
+  if (guide) row.append(el('b', 'net-guide', 'Lucas: '), markedText(text.slice('Lucas · '.length)));
+  else row.append(markedText(text));
   push(row);
 }
 function moderation(author) {
@@ -627,7 +650,7 @@ export function direct(m, text) {
   if (sent) clearPending();
   const row = el('div', 'net-private', null, [
     speaker(sent ? myHandle() : m.n), document.createTextNode(text),
-    el('i', 'net-where', sent ? ' · Private to ' + m.n : ' · Private'),
+    sent ? el('i', 'net-where', ' · Private to ', [el('span', 'net-mention', '@' + m.n)]) : el('i', 'net-where', ' · Private'),
   ]);
   const acts = m.author ? moderation(m.author) : el('span', 'net-moderate');
   const add = (label, fn) => {
@@ -685,7 +708,14 @@ const updateArrival = arrivalChat(G, text => {
   row.append(el('b','net-guide','Lucas: '),text);
   push(row);
 });
+let welcomed = false;
 export function update(dt) {
+  if (G.mode === 'title') welcomed = false;
+  if (!welcomed && G.mode === 'play' && !G.sys.enteringWorld && !G.uiHold &&
+      !talk.hidden && !document.hidden && !G.sys.real?.capturePreview) {
+    welcomed = true;
+    line('Lucas · ' + chatText('chat.worldWelcome', 'Welcome to the world! If you find any inaccuracies, @lucas <with the issue>.'));
+  }
   updateArrival();
   const busy = G.mode === 'menu';
   log.style.display = busy ? 'none' : '';

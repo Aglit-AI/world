@@ -33,22 +33,49 @@ export function floorDetails(f){
   // Generated floor bands are scanlines, not walls. The mounted solids
   // already supply the perimeter, courtyard edges and suite partitions.
   const footprints=f.footprints||[];
-  const traced=f.mapOrigin==='generated-collision'&&footprints.some(p=>p.kind==='partition');
-  const result={features,connectors,furniture,traced};cache.set(f,result);return result;
+  const generated=f.mapOrigin==='generated-collision';
+  const partitions=generated&&footprints.some(p=>p.kind==='partition');
+  // Only an explicitly banded floor can paint the outline below its fill.
+  const underlay=generated&&!partitions&&(f.building==='mounted-visit'||f.hallBands===true)
+    &&f.rooms.length>1&&f.rooms.every(r=>r.kind==='hall'&&!r.planOnly);
+  const result={features,connectors,furniture,traced:partitions||underlay,underlay};cache.set(f,result);return result;
 }
 // Display-only numbering. Preserve source IDs for routing and signage.
 // Keep source confidence on the record, outside the wayfinding text.
+// HUD and atlas also show non-plan text. Leave ordinary names untouched.
+export function worldLabel(value){
+  return typeof value==='string'&&/\bestimated\b/i.test(value)?mapLabel(value):value;
+}
 export function mapLabel(value){
  return String(value??'').split('·').map(part=>part.trim()
   .replace(/^(?:estimated (?:layout|excerpt|public area|gallery route|lobby)|plano estimado|recorrido parcial estimado|collision geometry only)$/i,'')
-  .replace(/^estimated\s+/i,'')
+  .replace(/(?:\s+[-–—:|]\s*)?(?:\(\s*estimated\s*\)|\[\s*estimated\s*\]|\bestimated\b)\s*$/i,'')
+  .replace(/\bestimated\b\s*(?:[:–—|]\s*|-\s+)?/gi,'').trim()
   .replace(/^floor(?=\s+\d)/i,'Floor')
   .replace(/^(floor|level|piso|planta)\s+([A-Z]?\d+)\s*(?:of|de|\/)\s*\d+$/i,'$1 $2'))
   .filter(Boolean).join(' · ');
 }
+// Only for mounted indoor displays. A dotted venue or city is not by
+// itself evidence of a room. Keep the full site record for reporting.
+export function indoorTitle(site,level=site.id){
+  const name=mapLabel(site.name),room=mapLabel(site.room);
+  const cut=name.lastIndexOf(' · '),suffix=cut<0?'':name.slice(cut+3);
+  const floor=site.plans?.find(f=>f.id===site.id);
+  const specific=suffix&&(
+    /^(?:(?:east|west|north|south|lower|upper|central|main|public)\s+)*(?:bowl|foyer|lobby|gallery|atrium|concourse|auditorium|reading room|aisle|vestibule|exhibition hall)$/i.test(suffix)||
+    floor?.rooms?.some(r=>!r.planOnly&&r.name&&mapLabel(r.name)===suffix));
+  const host=specific?name.slice(0,cut):name;
+  if(level!==site.id)return host;
+  const usable=s=>s&&s!==host&&s!==name&&!isGenericHall({name:s})&&
+    !/^(?:room|indoor|interior|inside|public area|unknown|unnamed|floor plan|(?:floor|level)\s*[-\w]+|stairs?|lift|elevator)$/i.test(s);
+  const local=host&&room.startsWith(host+' · ')?room.slice(host.length+3):room;
+  if(usable(local))return local;
+  return specific&&usable(suffix)?suffix:host;
+}
 export function floorName(f){
   const posted=f.floorLabel||f.levelLabel;
-  if(typeof posted==='string'&&posted.trim())return mapLabel(posted);
+  const label=typeof posted==='string'&&mapLabel(posted);
+  if(label)return label;
   const id=String(f.id).trim();
   if(f.building==='cal-doe-main'&&/^[BCD]$/.test(id))return 'B'+(id.charCodeAt(0)-65);
   if(/^-[1-9]\d*$/.test(id))return 'B'+id.slice(1);

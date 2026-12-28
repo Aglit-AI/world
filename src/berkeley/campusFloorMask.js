@@ -1,5 +1,8 @@
 // map-ref: cal-evans-west. The roof well ends above F8, over enclosed
 // lower floors. Reuse the district's shell fit without mounting the rooms.
+import {coversJacobs,jacobsCutout} from './jacobsPlan.js';
+import {unionSite,unionYaw} from './sproulFootprints.js';
+import {dining,unionDoor} from './mlkPlan.js';
 import {evansFaces} from './fittedHall.js';
 
 const sillX=-20.80146,sillZ=-168.67765,c=.96177,s=.273857;
@@ -16,7 +19,84 @@ const bands=[
   [32,east-.2,-22,22]
 ];
 
+// Stanley Hall · survey slot 48. Keep both meshes beneath the decks
+// open, including the sunken B1 terrace between the two south wings.
+const stanleyBands=[[9,22.1,12,39.66],[22.1,40.34,12,44.97],
+  [24.48,34.08,44.97,55],[40.34,51,12,57.32]];
+const stanleyLength=Math.hypot(54,16.6);
+// MLK over Lower Sproul. Only the F1 slab in buildDining owns this
+// cut, including the stair and double-height opening. Its coordinates
+// are depth west from the Upper Sproul sill and lateral toward Bancroft.
+// Static paving and soil must respect the footprint before room streaming.
+const [mlkX,mlkZ]=unionSite(0,unionDoor),mc=Math.cos(unionYaw),ms=Math.sin(unionYaw);
+const mlkMounted={value:0};
+export function trackMlkSlab(group){
+  // Count mounted copies across handoff. Neither camera nor player floor
+  // controls the terrain, so the F2 balcony sees the mounted F1 tables.
+  group.addEventListener('added',()=>{mlkMounted.value++});
+  group.addEventListener('removed',()=>{mlkMounted.value--});
+}
+// Durant Hall 28. Cavagnero ground plan (2010 renovation), west path 1367.
+// Ground survey delta = north*(-6.9,-24.6)/L + depth*(24.6,-6.9)/L.
+// Shared footprints for the landscape, outer terrain, mounted slabs and map.
+// Only the enclosed conference room is scenery. Do not extend through the sill.
+export const durantAreas=[
+  ['1','Entry',-1.67,1.67,0,7.9],
+  ['cross','Main hall',-1.67,1.67,7.9,12.35],
+  ['2','Reception',-1.67,1.67,12.35,16.75],
+  ['landing','Stair lobby',-6.87,-1.67,7.9,12.35],
+  ['north','North passage',1.67,6.63,5.62,7.9],
+  ['near','West stair',-10.95,-6.87,7.9,9.2],
+  ['far','East stair',-10.95,-6.87,11.05,12.35],
+  ['conference','Conference room',-10,-1.67,12.35,19.55]
+];
+const durantActive={value:0};
+export function trackDurantSlab(group){
+  let active=false;
+  const mount=()=>{if(!active){active=true;durantActive.value++}};
+  const retire=()=>{if(active){active=false;durantActive.value--}};
+  group.addEventListener('added',mount);
+  group.addEventListener('removed',retire);
+  if(group.parent)mount();
+  return ()=>{
+    retire();
+    group.removeEventListener('added',mount);
+    group.removeEventListener('removed',retire);
+  };
+}
+function belowDurant(x,z){
+  const dx=x+212.7,dz=z-91.6;
+  if(Math.abs(dx)>24||Math.abs(dz)>24)return false;
+  const len=Math.hypot(6.9,24.6);
+  const n=(-6.9*dx-24.6*dz)/len,d=(24.6*dx-6.9*dz)/len;
+  return durantAreas.some(([,,l,r,a,b])=>n>=l&&n<=r&&d>=a&&d<=b);
+}
+function durantCut(localXZ,shader){
+  if(!shader)return '';
+  shader.uniforms.uDurantSlabs=durantActive;
+  shader.fragmentShader='uniform float uDurantSlabs;\n'+shader.fragmentShader;
+  const spans=durantAreas.map(([,,l,r,a,b])=>
+    `(dn>=${l.toFixed(3)} && dn<=${r.toFixed(3)} && dd>=${a.toFixed(3)} && dd<=${b.toFixed(3)})`);
+  return `if(uDurantSlabs>0.5){
+    vec2 deltaDurant=(${localXZ})-vec2(-212.7,91.6);
+    vec2 northDurant=normalize(vec2(-6.9,-24.6));
+    float dn=dot(deltaDurant,northDurant);
+    float dd=dot(deltaDurant,vec2(-northDurant.y,northDurant.x));
+    if(${spans.join(' || ')}) discard;
+  }`;
+}
 export function belowFloor(x,z){
+  if(belowDurant(x,z))return true;
+  if(Math.abs(x-mlkX)<60&&Math.abs(z-mlkZ)<60){
+    const d=-mc*(x-mlkX)+ms*(z-mlkZ),v=ms*(x-mlkX)+mc*(z-mlkZ);
+    if(d>=dining.near&&d<=dining.far&&v>=dining.north&&v<=dining.south)return true;
+  }
+  if(x>109&&x<180&&z>-245&&z<-170){
+    const u=((x-110)*54-(z+228.3)*16.6)/stanleyLength;
+    const v=((x-110)*16.6+(z+228.3)*54)/stanleyLength;
+    if(stanleyBands.some(([l,r,n,s])=>u>=l&&u<=r&&v>=n&&v<=s))return true;
+  }
+  if(coversJacobs(x,z))return true;
   // Main Stacks · open circular stair below the patio.
   if((x+107.21)**2+(z+80.62)**2<5.76**2)return true;
   const dx=x-sillX,dz=z-sillZ;
@@ -30,7 +110,20 @@ export function belowFloor(x,z){
 
 // Cut both terrain meshes at the same boundaries as the planting mask.
 // Moving even a single survey corner would change the stair approach.
-export function floorCutout(localXZ){
+export function floorCutout(localXZ,shader){
+  if(shader){
+    shader.uniforms.uMlkSlabs=mlkMounted;
+    shader.fragmentShader='uniform float uMlkSlabs;\n'+shader.fragmentShader;
+  }
+  const mlk=shader?`
+    if(uMlkSlabs>0.5){
+      vec2 relMlk=(${localXZ})-vec2(${mlkX},${mlkZ});
+      float depthMlk=dot(relMlk,vec2(-${mc},${ms}));
+      float sideMlk=dot(relMlk,vec2(${ms},${mc}));
+      if(depthMlk>=${dining.near.toFixed(4)} && depthMlk<=${dining.far.toFixed(4)} &&
+         sideMlk>=${dining.north.toFixed(4)} && sideMlk<=${dining.south.toFixed(4)}) discard;
+    }`:'';
+
   const spans=bands.map(band=>{
     const [lo,hi,left,right]=band.map(value=>value.toFixed(6));
     return `(eastFloor>=${lo} && eastFloor<=${hi} &&
@@ -40,6 +133,13 @@ export function floorCutout(localXZ){
   // crosses both lower floors. Omit soil under the permanent plate only.
   // All door apertures are cut in district geometry, independent of this.
   return `{
+    ${mlk}
+    ${durantCut(localXZ,shader)}
+    ${jacobsCutout(localXZ)}
+    vec2 shDelta=(${localXZ})-vec2(110.,-228.3);
+    vec2 shLocal=vec2(dot(shDelta,vec2(54.,-16.6)),dot(shDelta,vec2(16.6,54.)))/length(vec2(54.,16.6));
+    if(${stanleyBands.map(([l,r,n,s])=>
+      `(shLocal.x>=${l.toFixed(3)} && shLocal.x<=${r.toFixed(3)} && shLocal.y>=${n.toFixed(3)} && shLocal.y<=${s.toFixed(3)})`).join(' || ')}) discard;
     vec2 gardnerWell=(${localXZ})-vec2(-107.21,-80.62);
     if(dot(gardnerWell,gardnerWell)<33.1776) discard;
     vec2 mf=(${localXZ})-vec2(-274.15,-27.4);

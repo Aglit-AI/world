@@ -1,3 +1,16 @@
+// Optional traced room, outer contour followed by floor voids. The bounding
+// rectangle remains the spatial index, never the walkable area of a void.
+export function roomContains(r,x,z){
+ if(!(x>=r.x&&z>=r.z&&x<=r.x+r.w&&z<=r.z+r.d))return false
+ if(!r.visitRings)return true
+ let inside=false
+ for(const ring of r.visitRings)for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+  const [a,b]=ring[i],[u,v]=ring[j]
+  if((b>z)!==(v>z)&&x<a+(z-b)*(u-a)/(v-b))inside=!inside
+ }
+ return inside
+}
+
 // Bounded walkable components in metres. Only constructed floors and
 // registered two-way connections participate. Never infer an exit from a name.
 export function checkAccess(site){
@@ -17,7 +30,7 @@ export function checkAccess(site){
    for(let j=Math.max(1,Math.ceil((z-top)/m));j<=endZ;j++)
     for(let i=Math.max(1,Math.ceil((x-left)/m));i<=endX;i++)fn(j*W+i,left+i*m,top+j*m)
   }
-  for(const r of rooms)rect(r.x,r.z,r.w,r.d,i=>a[i]=-1)
+  for(const r of rooms)rect(r.x,r.z,r.w,r.d,(i,x,z)=>{if(!r.visitRings||roomContains(r,x,z))a[i]=-1})
   for(const [x,y,z,w,h,d] of site.obstacles||[]){
    if(y+h<=(f.y||0)+.13||y>=(f.y||0)+1.85)continue
    rect(x-w/2-.32,z-d/2-.32,w+.64,d+.64,i=>a[i]=0)
@@ -65,7 +78,7 @@ export function checkAccess(site){
  for(let i=0;i<q.length;i++)for(const to of edges.get(q[i])||[])enqueue(to)
  for(const {f,rooms,rect,node} of levels.values())for(const r of rooms){
   let found=false
-  rect(r.x,r.z,r.w,r.d,i=>{if(!found&&reached.has(node(i)))found=true})
+  rect(r.x,r.z,r.w,r.d,(i,x,z)=>{if(!found&&reached.has(node(i))&&(!r.visitRings||roomContains(r,x,z)))found=true})
   if(!found)issues.push(f.id+' · unreachable '+(r.name||r.kind||'room'))
  }
  for(const {f,nearest} of levels.values()){

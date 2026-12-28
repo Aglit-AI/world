@@ -1,3 +1,7 @@
+// UC Berkeley, HMMB emergency plan (12 July 2017), sheets 16–19.
+// Mining Circle entry on 2. Positive threshold X is west. The lift door
+// faces west into the short return behind the stair. Fitted, not surveyed.
+export const mooreLift={id:'moore-west',face:10.2,z:17.12,end:18.72,levels:['2','3','4','1']};
 export const mining={h:13.2,r:5.9,lead:.64,pitch:7,side:3.18,interval:4.877,
   rear:3.1,inner:1.14,outer:7.24,limit:9.76};
 // Exhibit inspection centres in room metres, plus interaction radius.

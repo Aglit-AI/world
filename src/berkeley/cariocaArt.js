@@ -399,7 +399,7 @@ export const cariocaArt={
     mapPoint:"https://www.openstreetmap.org/way/368659554",approachSource:"https://www.openstreetmap.org/way/1072002259",
     survey:"Municipal record lists fountain as inactive. Plan and bearing follow mapped fountain way. Stone elevation, entangled tails and animal lengths estimated. Park access follows garden hours. Arrival on a mapped path.",surveySource:"https://www0.rio.rj.gov.br/patrimonio/imagens/projetos/projeto_fontes_chafarizes/fichas_fontes.pdf#page=5",
     center:[-22.91379088,-43.17596614],view:[-22.91375569,-43.17605595],pitch:-0.029,
-    model:'carioca',estimatedHeight:4.125,radius:5.586,clearance:0,pose:[[-9.3055,3.8472,-6.6115],[0.0,2.1287,0.0],40]
+    model:'carioca',estimatedHeight:4.125,radius:5.586,clearance:4.43,pose:[[-9.3055,3.8472,-6.6115],[0.0,2.1287,0.0],40]
   },
 
   'carioca-2100402868':{

@@ -600,40 +600,109 @@ export function istanbul({id,x,z,work},ground,{parent},store,offset){
     }
     case 'istanbul-109874498':{
       const t=-.692;
-      frame(0,0,t);
+      // Present a flat octagon face to each bay, including the gated stair.
+      frame(0,0,t+PI/8);
       disk(0,0,-.173,.391,4.645,grey,4.645,8);
       disk(0,0,.218,1.102,3.434,paleStone,3.434,8);
       disk(0,0,1.32,.165,3.579,marble,3.571,8);
-      post(0,0,3.317,1.485);
+      // ITU A|Z 12(2), pp.120,124 figs 1,7. Closed reservoir and the
+      // narrow bench corridor visible through the grille. Heights estimated.
+      // Four crossed rectangles cover precisely the eight flats of each
+      // disk. The apron is a step, not empty air in front of a round wall.
+      function octagon(r,top,lo){
+        for(let k=0;k<4;k++)contact(0,0,2*r*sin(PI/8),2*r*cos(PI/8),top,k*PI/4-PI/8,lo);
+      }
+      octagon(4.645,.218,-.173);
+      octagon(3.434,1.32,.218);
+      octagon(3.579,1.485,1.32);
+      disk(0,0,1.485,1.045,1.44,paleStone);
+      disk(0,0,2.53,.105,1.49,marble,1.46);
+      grid(32,9,(u,v)=>radial(tau*u,1.46*cos(1.28*v),2.635+.79*sin(1.28*v)),alabaster);
+      disk(0,0,3.39,.12,.43,shade,.38);
+      disk(0,0,3.51,.11,.36,darkBronze);
+      post(0,0,1.46,2.635,1.485);
+      post(0,0,1.05,3.39,2.635);
+      post(0,0,.43,3.62,3.39);
       for(let j=0;j<8;j++){
         const a=j*PI/4;
         side(t,a);
         const x=1.191,z=2.875;
-        disk(x,z,1.484,.285,.367,paleStone,.284,12);
-        disk(x,z,1.769,3.162,.205,'#485754',.188,16);
-        block(x,5.093,z,.571,.364,.571,alabaster,PI/8);
+        disk(x,z,1.485,.895,.319,marble,.319,12);
+        disk(x,z,2.38,.177,.337,verdigris,.245,12);
+        disk(x,z,2.557,2.354,.231,'#34353a',.217,16);
+        disk(x,z,4.911,.358,.221,patina,.349,12);
         block(x,5.331,z,.684,.125,.681,brass,PI/8);
-        post(x,z,.268,5.358,1.48);
+        post(x,z,.32,2.557,1.485);
+        post(x,z,.231,5.358,2.557);
+        // A. Savin, Nov 2021 frontal photograph. Continue the marble
+        // above each arch to the cornice, keeping the opening clear.
+        const arc=u=>[1.18*cos(PI*u),5.306+1.18*sin(PI*u),z];
         for(let k=0;k<13;k++){
           const p=(u,r)=>[r*cos(PI*u),5.306+r*sin(PI*u),z];
-          const l=k/13,m=(k+.973)/13;
-          plate([p(l,.953),p(m,.953),p(m,1.282),p(l,1.282)],[0,0,-.338],k%2?marble:shade,aged);
+          const l=k/13,m=(k+1)/13;
+          const left=arc(l),right=arc(m);
+          plate([p(l,.953),p(m,.953),right,left],[0,0,-.338],k%2?marble:alabaster,aged);
+          plate([left,right,[right[0],6.544,z],[left[0],6.544,z]],[0,0,-.338],marble,shade);
+          const [dx,dy]=p((l+m)/2,1.065);
+          face([[dx,dy+.092,z+.004],[dx+.087,dy,z+.004],[dx,dy-.092,z+.004],[dx-.087,dy,z+.004]],indigo);
+          face(path(8,u=>[dx+.063*cos(tau*u),dy+.063*sin(tau*u),z+.006]),gold);
         }
+        hoop(0,6.461,z+.033,.117,.025,brass,0,0,18);
         if(!j){
+          // ITU A|Z 12(2), p.120 fig.1. Keep the public flight outside
+          // the plinth contact and finish at the closed iron gate.
+          const sill=3.317,run=.2;
           for(let i=0;i<7;i++){
-            const h=.221+.18*i,z0=4.185-.203*i;
-            block(0,h-.092,z0,1.956,.189,.294,marble);
-            contact(0,z0,1.956,.294,h);
+            const h=1.485*(i+1)/7,z0=sill+(6.5-i)*run;
+            const w=i===0?2.52:i===1?2.22:1.84;
+            block(0,(h-.1)/2,z0,w,h+.1,run,marble);
+            contact(0,z0,w,run,h);
           }
+          for(let i=-6;i<=6;i++){
+            const x=i*.15,top=3.27-.58*Math.abs(x);
+            beam([x,1.485,sill],[x,top,sill],i%6?.012:.026,iron);
+          }
+          for(const k of sides){
+            beam([0,3.25,sill],[k*.9,2.728,sill],.021,iron);
+            beam([0,1.612,sill],[k*.9,1.612,sill],.021,iron);
+          }
+          for(const k of sides){
+            block(k*1.095,1.922,3.043,.35,.874,.43,marble);
+            contact(k*1.095,3.043,.35,.43,2.359,0,1.485);
+            for(let i=0;i<6;i++){
+              const a=k*(i+.5)*.15;
+              hoop(a,1.705,sill,.065,.009,iron,0,0,10);
+              hoop(a,3.127-.58*Math.abs(a),sill,.065,.009,iron,0,0,10);
+            }
+          }
+          contact(0,sill,1.84,.052,3.27,0,1.485);
         }else{
-          block(0,.793,3.167,2.411,1.095,.183,marble);
-          block(0,.518,3.468,1.514,.344,.604,paleStone);
-          block(0,.695,3.51,1.242,.021,.34,'#538990');
-          for(let k of sides)block(k*.688,.772,3.498,.143,.241,.529,marble);
-          block(0,.767,3.744,1.455,.245,.127,marble);
-          beam([0,1.079,3.234],[0,1.079,3.476],.066,brass,.057);
-          beam([0,1.117,3.471],[0,.946,3.47],.057,bronze);
-          contact(0,3.449,1.49,.694,.889);
+          // Curved projecting bowls and diamond-shaped tap plates.
+          // https://turkey1tabi.up.seesaa.net/image/E38389E382A4E38384E381AEE6B389E381A7.jpg
+          // https://www.istanbulwebguide.com/wp-content/uploads/2022/09/DSC_0018.jpg
+          block(0,1.8725,3.045,2.51,.775,.35,marble);
+          block(0,2.32,3.045,2.55,.12,.45,alabaster);
+          contact(0,3.045,2.55,.45,2.38,0,1.485);
+          block(0,1.685,2.735,1.72,.4,.27,aged);
+          block(0,1.919,2.695,1.81,.068,.35,paleStone);
+          contact(0,2.695,1.81,.35,1.953,0,1.485);
+          for(let i=-5;i<=5;i++)hoop(i*.214,2.05,3.227,.097,.014,paleStone,0,0,12);
+          const rim=(u,r,h)=>[.76*r*cos(PI*u),h,3.165+.53*r*sin(PI*u)];
+          grid(20,5,(u,v)=>rim(u,.48+.48*sin(v*PI/2),.218+.57*v),paleStone);
+          grid(20,8,(u,v)=>rim(u,.93+.085*cos(tau*v),.8+.067*sin(tau*v)),marble);
+          grid(20,2,(u,v)=>rim(u,.66+.19*v,.697+.103*v),shade);
+          face(path(21,u=>rim(u*21/20,.66,.697)),'#536d70');
+          for(let i=0;i<6;i++){
+            const a=(i+.5)*PI/6,d=.536*sin(a);
+            contact(.63*cos(a),3.165+d/2,.26,d,.867,0,.218);
+          }
+          plate([[0,1.723,3.273],[.212,1.314,3.273],[0,.943,3.273],[-.212,1.314,3.273]],
+            [0,0,-.11],patina,darkBronze);
+          hoop(0,1.314,3.282,.104,.016,bronze,0,0,16);
+          beam([0,1.314,3.27],[0,1.314,3.476],.046,brass,.037);
+          beam([0,1.35,3.471],[0,1.223,3.47],.037,bronze);
+          beam([0,1.34,3.418],[0,1.444,3.418],.014,brass);
+          beam([-.066,1.444,3.418],[.066,1.444,3.418],.017,brass);
         }
       }
       frame(0,0,t+PI/8);

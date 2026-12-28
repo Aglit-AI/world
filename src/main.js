@@ -251,19 +251,6 @@ function visitEarth({ real, destination, recover = false, link = null }) {
     emit('toast', { text: 'Full World could not load. Please try again.', kind: 'warn' });
   }
 }
-function returnToAdventure() {
-  if (!G.sys.real) return;
-  // Keep new gear, catches and progress. Serialization uses Dream Land's
-  // return point and sky rather than the streamed terrain's local coordinates.
-  guard('remember Full World', G.sys.real.remember);
-  const latest = G.sys.real.returnPoint && core.serialize();
-  const checkpoint = core.isUsableSave(latest) ? latest : adventure;
-  guard('leave Full World', G.sys.real.deactivate);
-  document.documentElement.classList.remove('exploring-earth');
-  adventure = null;
-  // game:start rebuilds the adventure NPCs and gear, and resumes the chosen channel.
-  if (checkpoint) startGame(checkpoint, true);
-}
 function quitToTitle() {
   if(G.sys.real){save(true);stability.clearCheckpoint();location.reload();return}
   if (G.sys.net) guard('net leave', G.sys.net.leave);
@@ -692,21 +679,28 @@ async function boot(hot) {
   else if (dreamSelected) prepareEditors();
   if (hotData) guard('compile', stage.compile);
 
-  // Share a single load across map previews, travel and saved adventures.
+  // Only a launch with the explicit world ID may install or start Dream.
   // A failed download leaves the current world playable and can be retried.
   let dreamJob, retryDownload = false;
   // Browsers may cache a failed module fetch for the life of the page.
   // Only change the URL on an explicit retry, and share the same installation.
   const loadDream = () => (retryDownload ? import('./worlds/dwamptopia/index.js?retry=1') : import('./worlds/dwamptopia/index.js'))
     .catch(err => { retryDownload = true; throw err; });
-  const prepareDream = G.sys.prepareDream = () => dreamJob ??= loadDream()
+  const prepareDream = G.sys.prepareDream = () => !dreamSelected || G.sys.real ? Promise.resolve(false) : (dreamJob ??= loadDream()
     .then(async m => { await Promise.all([world.prepareDream(), m.prepareTown(ctx)]); await m.install(ctx); }).then(() => { G.sys.dreamReady = true; return true; })
-    .catch(err => { dreamJob = null; stability.exception(err, 'world'); console.warn('[Dream Land] loading failed', err); return false; });
-  if (hotData && dreamSelected) await prepareDream();
-  on('ui:newGame', async () => { memSave = null; hotData = null; if (await prepareDream()) startGame(null); });
-  on('ui:continue', async () => { if (await prepareDream()) startGame(continueSave()); });
+    .catch(err => { dreamJob = null; stability.exception(err, 'world'); console.warn('[Dream Land] loading failed', err); return false; }));
+  if (dreamSelected) {
+    if (hotData) await prepareDream();
+    on('ui:newGame', async () => {
+      if (!await prepareDream() || G.sys.real) return;
+      memSave = null; hotData = null;
+      startGame(null);
+    });
+    on('ui:continue', async () => {
+      if (await prepareDream() && !G.sys.real) startGame(continueSave());
+    });
+  }
   on('ui:fullWorld', visitEarth);
-  on('ui:world', returnToAdventure);
   on('ui:quitToTitle', quitToTitle);
   on('ui:respawn', respawn);
   on('save:request', () => save(false));

@@ -165,12 +165,12 @@ export const savannaArt={
       {id:'kwame-nkrumah',name:"Kwame Nkrumah",aliases:["Osagyefo Kwame Nkrumah"],creator:false,role:"commissioner",source:"https://en.wikipedia.org/wiki/Black_Star_Gate"}
     ],
     hint:"Look for the black star above three rectangular openings north of the parade ground.",
-    fact:"Read the year below the five-pointed star. Ghana gained independence in 1957. This gate faces along the avenue, so the star appears in profile from the parade ground and opens out as you move round it.",
+    fact:"Read the year below the five-pointed star. Ghana gained independence in 1957. Walk around the gate to see how the star repeats on the sides of the crown.",
     source:"https://visitghana.com/independence-square/",reference:"https://www.openstreetmap.org/way/169866126",
     mapPoint:"https://www.openstreetmap.org/node/7745601775",
-    survey:"Centre on building way 169866126 underneath the mapped star. Length 24.95 m and depth 10 m. Estimated 12 m masonry, star rises above it. Service road through central opening. Approach on grass to one side. Local approach estimated.",surveySource:"https://www.archnet.org/sites/5629",
+    survey:"Centre on building way 169866126 underneath the mapped star. Length 24.95 m and depth 10 m. OSM parts 1493266977 and 607812178–179 place the attic at 20 m and crown support at 23 m. Star profile, balustrades and fittings estimated. Service road through central opening. Approach on grass to one side. Local approach estimated.",surveySource:"https://www.archnet.org/sites/5629",
     buildingFootprint:[25.04,10.08,1.759],center:[5.548998455555555,-0.19285713888888892],view:[5.54891323,-0.19274408],pitch:-0.348,
-    model:'savanna',estimatedHeight:15.842,radius:13.564,clearance:0,pose:[[36.97,9.938,3.397],[0,7.257,0],47]
+    model:'savanna',estimatedHeight:24.36,radius:13.564,clearance:0,pose:[[36.97,13.2,3.397],[0,11.85,0],47]
   },
 
   'savanna-169866122':{
@@ -183,9 +183,21 @@ export const savannaArt={
     hint:"Face the ocean side of the square and follow the white arches up over the reviewing stand.",
     fact:"The curves above the platform frame the sky over the Gulf of Guinea. Victor Adegbite designed Black Star Square as a parade ground for independent Ghana. The presidential stand gives the great sweep of concrete a second purpose on ceremonial days.",
     source:"https://www.visitaccracity.com/capitale/independence-arch/",reference:"https://miif.gov.gh/wp-content/uploads/2024/10/Global_Investor_OCT_2024_FINAL_LR.pdf#page=26",
-    mapPoint:"https://www.openstreetmap.org/way/169866122",approachSource:"https://www.openstreetmap.org/way/1443211749",
-    survey:"OSM 30 m height tag. Centre of the 50.7 × 17.7 m main footprint, excluding the north projection. Parabola, balcony and platform inferred from published views. Adjacent grandstands omitted. Arrival on a mapped path.",surveySource:"https://www.inkl.com/news/post-colonial-party-pads-the-architects-who-got-ghana-back-in-the-groove",
-    buildingFootprint:[51.1,23.82,0.201],center:[5.546474450000001,-0.1924081],view:[5.54631621,-0.19261194],pitch:-0.385,
+    mapPoint:"https://www.openstreetmap.org/way/169866122",approachSource:"https://www.openstreetmap.org/way/11529315",
+    survey:"OSM 30 m height tag. Centre of the 50.7 × 17.7 m main footprint, excluding the north projection. Parabola, balcony and platform inferred from published views. Grandstands follow the eight mapped outlines. Seating, glazing, deck heights and rear elevation estimated. Arrival on the parade axis of the mapped pedestrian square.",surveySource:"https://www.inkl.com/news/post-colonial-party-pads-the-architects-who-got-ghana-back-in-the-groove",
+    // OSM way, west/north offsets in the Arch frame, relative yaw,
+    // roof dimensions and indicative seat colour. No secondary art pins.
+    stands:[
+      [169866129,71,13.95,-.028,49.7,15.3,'#526353'],
+      [169866130,-75.55,9.2,-.014,49.5,16.1,'#536359'],
+      [169866124,125.15,66.9,-1.590,50.5,15.36,'#546a56'],
+      [169866121,125.15,124.1,-1.590,50.5,15.36,'#d3a634'],
+      [169866125,124.2,183.95,-1.590,50.5,15.36,'#9e4840'],
+      [169866123,-129.75,59.7,1.552,50.5,15.36,'#9e4840'],
+      [169866128,-130.6,119.2,1.552,50.5,15.36,'#d3a634'],
+      [169866127,-132.4,178.7,1.552,50.5,15.36,'#546a56']
+    ],
+    buildingFootprint:[51.1,23.82,0.201],center:[5.546474450000001,-0.1924081],view:[5.54711702,-0.19253964],pitch:-0.166,
     model:'savanna',height:30,radius:27.292,clearance:0,pose:[[-23.7,17.773,-68.519],[0,13.143,0],47]
   },
 

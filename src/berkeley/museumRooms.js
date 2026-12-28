@@ -4,7 +4,7 @@ import {galleryFlight} from './galleryFlights.js';
 import {handmade} from './handmade.js';
 import {buildCirculation} from '../submaps/buildCirculation.js';
 import {galleryPlans,hall} from './galleryPlans.js';
-import {mining,atrium} from './campusVisitFit.js';
+import {mooreLift,mining,atrium} from './campusVisitFit.js';
 // Small indoor scenes on World's existing walk, camera, journal and interaction
 // systems. See assets/museums/museum-galleries.md for measured vs reconstructed elements.
 import * as T from 'three';
@@ -57,15 +57,17 @@ export async function walkGallery(site,origin,threshold,door,yaw,signal,entry,as
       obstacles.push([opening-x,lo,lead+r-z,width*a+depth*b,hi-lo,depth*a+width*b]);
     }
     const q=box(X+x*c+z*s,Z+z*c-x*s,width/2,depth/2,normal+yaw,Y+lo,Y+hi,'smooth',{noGrip:true});
+    if(berkeley&&sample)q.stair=true;
     if(sample)q.sampleTop=(a,b)=>Y+sample(localX(a,b),localZ(a,b));
     return store.add(q);
   }
   const nmnh=site.gallery==='deep-time'&&galleryPlans.find(f=>f.building===site.gallery&&f.id==='1');
   const sill=nmnh&&nmnh.rooms.find(p=>p.kind==='passage'&&p.z===0);
   const ice=nmnh&&nmnh.rooms.find(p=>p.id==='nmnh-ice');
-  let bio,mallRoute;
+  let bio,mallRoute,west;
   function dispose(){
     bio?.lifts.dispose();
+    west?.dispose();
     group.removeFromParent();
     group.traverse(obj=>{
       if(!obj.isMesh)return;
@@ -116,6 +118,8 @@ export async function walkGallery(site,origin,threshold,door,yaw,signal,entry,as
         const a=sign*h,b=opening+sign*1.5;
         barrier((a+b)/2,-rear,Math.abs(a-b),.13);
       }
+    }else if(inMoore){
+      barrier((h-mooreLift.face)/2,-rear,h+mooreLift.face,.13);
     }else barrier(0,-rear,2*h,.13);
     barrier(x,r+.08,w*2,.18,0,2.76,ceiling);
     barrier(0,(r-rear)/2,2*h,r+rear,0,ceiling-.08,ceiling+.12);
@@ -202,6 +206,10 @@ export async function walkGallery(site,origin,threshold,door,yaw,signal,entry,as
       bio=installKoshland(group,galleryPlans.filter(f=>f.building===site.gallery),barrier,Y,seats);
       yield;
     }
+    if(inMoore){
+      west=module.westLift(T,group,kit,barrier,Y,galleryPlans.filter(f=>f.building==='moore'));
+      yield;
+    }
     const room=kit.mesh(group);
     // Keep the shared kit’s lit vertex colours and World’s day/night exposure.
     windows?.install(room);
@@ -258,6 +266,7 @@ export async function walkGallery(site,origin,threshold,door,yaw,signal,entry,as
     if(berkeley)openAir=within&&inOpenCourt(opening-x,lead+r-z);
     const height=p.y-Y;
     bio?.lifts.tick(opening-x,lead+r-z,height,within);
+    west?.tick(-x,lead+r-z,height,within);
     const balcony=inMoore&&(Math.abs(height-mining.interval)<1.25||Math.abs(height-2*mining.interval)<1.25);
     if(within&&(balcony||Math.abs(height)<1.25))for(const work of works){
       const [a,b,radius]=work.station;
@@ -295,6 +304,11 @@ export async function walkGallery(site,origin,threshold,door,yaw,signal,entry,as
   const decks=berkeley?plans.filter(f=>!['LM','UM'].includes(f.id)):plans;
   const north=berkeley&&plans.find(p=>p.id==='2');
   function levelAt(u,y,v){
+    if(west){
+      const departure=west.riding(v,-u);
+      if(departure)return plans.find(p=>p.id===departure.id);
+      return plans.find(p=>p.id===String(Math.max(1,Math.min(4,2+Math.round((y-Y)/mining.interval)))));
+    }
     if(bio?.contains(v,-u))return bio.floor(y-Y,v,-u);
     if(north&&courtContains(v,-u))return north;
     // Compare actual foot height in the room frame. At VLSB the north
@@ -304,16 +318,18 @@ export async function walkGallery(site,origin,threshold,door,yaw,signal,entry,as
     return decks[rise?Math.max(0,Math.min(decks.length-1,Math.round((y-Y)/rise))):0];
   }
   const roomName=(u,v,y)=>(berkeley&&courtRoom(v,-u))||levelAt(u,y,v).rooms.find(p=>p.name&&v>=p.x&&v<=p.x+p.w&&-u>=p.z&&-u<=p.z+p.d)?.name||site.name;
-  return {group,store,seats,update,artView,drop,windows,floor:threshold,
+  return {group,store,seats,update,artView,drop:inMoore?mining.interval:drop,windows,floor:threshold,
     get openAir(){return openAir},
-    ...(berkeley?{sweepEntry:true,exitLanding,solids:createSolids([store]),extendsRoom:(u,v)=>courtContains(v,-u)||bio.contains(v,-u)}:{}),
+    ...(berkeley?{sweepEntry:true,exitLanding,solids:createSolids([store]),
+      supportedWalk:(u,v,y)=>bio.contains(v,-u)&&bio.supported(v,-u,y-Y),
+      extendsRoom:(u,v)=>courtContains(v,-u)||bio.contains(v,-u)}:{}),
     // Retain the irregular footprint. Only extend beyond the north
     // wall inside the new gallery, including its perimeter solids.
     ...(ice?{extendsRoom:(u,v)=>v>=ice.x-.1&&v<=ice.x+ice.w+.1&&
       -u>=ice.z-.1&&-u<=ice.z+ice.d+.1}:{}),
     roomName:plans.length?roomName:undefined,
     mapAt:plans.length?(u,v,y)=>({name:site.name,room:roomName(u,v,y),id:levelAt(u,y,v).id,plans,x:v,z:-u,localizePlan,obstacles,
-      circulation:mallRoute??bio?.circulation,liftStops:bio?.lifts.stops,
+      circulation:mallRoute??bio?.circulation,liftStops:west?.stops??bio?.lifts.stops,
       footY:y-Y,stairGuide:berkeley||inMoore?galleryFlight:undefined,
       orientation:site.gallery==='denon'
         ?t('art.denonExcerpt','Room 711 only · The court passage is a game shortcut. The Pyramid route is outside this map.')
@@ -322,16 +338,17 @@ export async function walkGallery(site,origin,threshold,door,yaw,signal,entry,as
           :t('art.galleryEstimate','Estimated excerpt · Entrance at top')}):undefined,
     // The remote shell mask is centered on the entire occupied volume.
     // The entry and the glazing keep their original rotunda coordinates.
-    dimensions:{depth:lead+r+rear,ceiling,drop,...(site.gallery==='deep-time'?
+    dimensions:{depth:inMoore?mooreLift.end:lead+r+rear,ceiling,drop:inMoore?mining.interval:drop,...(site.gallery==='deep-time'?
       {half:(h+hall.end)/2,opening:(h-hall.end)/2}:{half:h,opening})},
     contains(u,v){
       // Include the full solid reveal. A handhold trace probes every
       // 8 cm and must hit the room's smooth, no-grip wall before the
       // exterior footprint becomes eligible behind the glazing.
+      if(inMoore&&-u>lead+r+rear)return v>=mooreLift.face-2.64&&v<h+.1&&-u<mooreLift.end+.1;
       if(u> -lead+.17)return Math.abs(v)<1.34;
       if(site.gallery==='deep-time'&&v< -h)return v>=-hall.end-.09;
       return Math.abs(v-opening)<h+.09;
     },
-    floorAt:(u,v,y)=>threshold-drop+(bio?.contains(v,-u)?bio.surface(v,-u,y-Y):berkeley&&courtContains(v,-u)?courtHeight(v,-u):mallRoute?.surface(v,-u,y-Y)??level(lead+u)),
+    floorAt:(u,v,y)=>threshold-drop+(west?.surface(v,-u,y-Y)??(bio?.contains(v,-u)?bio.surface(v,-u,y-Y):berkeley&&courtContains(v,-u)?courtHeight(v,-u):mallRoute?.surface(v,-u,y-Y)??level(lead+u))),
     dispose(){release();dispose()}};
 }
