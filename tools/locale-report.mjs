@@ -1,3 +1,4 @@
+import {lines as walkLines} from '../src/net/walkLines.js';
 // Translator inventory. Reads the same data and published index as World,
 // without rendering, mutating source data or contacting a translation service.
 import { readFile, readdir } from 'node:fs/promises';
@@ -16,6 +17,11 @@ function field(group, key, source, translated = messages[key]) {
   count.fields++;
   if (typeof translated === 'string' && translated.trim()) count.translated++;
   else missing.push({group, key, source});
+}
+import {calLines} from '../src/net/roomLines.js';
+for (const [stop, variants] of Object.entries({...walkLines,...calLines})) {
+  const prefix = calLines[stop] ? 'chat.cal.' : 'chat.walk.';
+  variants.forEach((source, i) => field('Lucas', prefix + stop + '.' + i, source));
 }
 // Inventory directly quoted UI messages. Computed keys and content records
 // need their own enumerators below. Never import browser-only game modules.

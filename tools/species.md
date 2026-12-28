@@ -42,6 +42,16 @@ An eligible site can remain empty. With peak individual weight P and total weigh
 
 The [iNaturalist API](https://api.inaturalist.org/v2/docs/) supplied 2016–2025 research-grade aggregate species counts in the 60 survey circles. The 8,420,416 summed reports include overlapping searches. Berkeley, Stanford and San Francisco use monthly bins. Elsewhere, the four three-month bins begin in December, March, June and September. A species needs at least 60 reports for monthly weights or 24 for quarterly weights. An area needs at least 8 candidate species, 240 total reports and 15 reports in every bin. The resulting 11,202 area profiles cover 3,371 species across 58 areas. Cairo and Nairobi retain neutral seasonal weights. A zero count never prohibits an encounter on its own.
 
+## Local bird flight and common species
+
+The flight renderer resolves the chosen local bird's catalogue row. It shares one articulated mesh and material across at most four birds, two on compact graphics. Route planning checks at most nine paths per search. The nearby ground population has a separate cap. A late bird tile preserves the current plants. Daylight, twilight and night activity apply to flight, including owls. Strong storms suppress flights.
+
+The December catalogue has 2,569 mapped birds. Flight is enabled for 2,557. The five penguin species, kiwi, ostrich, emu, cassowary, weka, takahē and Tasmanian nativehen keep their nonflying encounters. Short-flight species use longer rests. Anatomy uses original studies and measured wing, tail and bill traits where present. The shared fallback in `src/wildlife/birdTraits.js` uses the median wing chord by family or order, rounded to millimetres from the 1,877 measured birds in this catalogue, or art estimates. [AVONET](https://doi.org/10.6084/m9.figshare.16586228.v7) is credited in the source table. Plumage, open span, speed and wingbeat are artistic approximations.
+
+Build common-bird pages with `python3 tools/build-bird-ranges.py /path/to/a/fresh/cache`. Ship both sets of 32 compressed pages together with [source credits](../assets/species/bird-credits.json). This edition adds 83,239 species and area combinations for 104 widespread species in 7,143 coarse cells. Use the same half-open geohash bins for movement and Possible Locations. Five or more reports from one source are required. Counts inform relative weights only. These observations may reflect established introductions or brief visits. Seasonal weights are neutral for the additional data. Overlapping finer records take precedence and retain their seasonal profiles.
+
+An unidentified daytime flyover may use an otherwise empty flight slot over suitable terrain, rarely at sea. It cannot be recorded, trigger an encounter, or add a species to the map. Blank regions may also have local observations. None of the grids imply occupancy at a particular point or time.
+
 ## Updating the authoring data
 
 Schema 3 adds `diel_evidence` and `seasonal_count`, linked to stable taxon, area and source keys. The offline compiler reads `tools/activity.json.gz`. Store the input and its source notices together. Calendar totals never create new survey circles or sightings. Each habitat row adds optional daylight/twilight/night weights and a seasonal array in hundredths. A missing array is neutral. The calendar alone is insufficient to establish distribution.

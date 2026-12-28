@@ -69,6 +69,8 @@ export const outdoorArt={
     hint:'Follow the lawns of the Champ de Mars toward the Seine.',
     fact:'Émile Nouguier and Maurice Koechlin imagined four iron legs meeting at a point. Stephen Sauvestre added the sweeping arches that frame the sky beneath Gustave Eiffel’s tower.',
     source:'https://www.toureiffel.paris/en/the-monument/history',
+    dimensionsSource:'https://www.toureiffel.paris/fr/le-monument/chiffres-cle',
+    height:330,
     center:[48.85826,2.2945],view:[48.85704,2.29689],pitch:-.57,existing:'lattice',radius:69
   },
   'paris-triomphe':{
@@ -78,7 +80,9 @@ export const outdoorArt={
     hint:'Head up the Champs-Élysées to Place Charles de Gaulle.',
     fact:'Jean-François Chalgrin built a full-size arch of wood and canvas for Napoleon’s wedding in 1810. He used it to refine the design before the stone arch was finished.',
     source:'https://www.paris-arc-de-triomphe.fr/en/discover/genesis-and-first-stone',
-    center:[48.87379,2.29503],view:[48.87305,2.29505],pitch:-.32,existing:'arch',radius:23,clearance:24
+    dimensionsSource:'https://irem.univ-nantes.fr/wp-content/uploads/2022/07/arc-de-triomphe-demarche.pdf',
+    height:50,
+    center:[48.873778,2.295038],view:[48.87305,2.29505],pitch:-.32,existing:'arch',radius:23,clearance:24
   },
   'tokyo-tower':{
     name:'Tokyo Tower',artist:'Tachū Naitō',year:1958,type:'tower',place:'Minato, Japan',tags:['red','white','broadcast','東京タワー'],
@@ -86,7 +90,9 @@ export const outdoorArt={
     hint:'Look above the trees of Shiba Park.',
     fact:'Tachū Naitō helped design this 333-metre broadcasting tower. The bands that look red from the street are actually international orange, a color chosen for the view from a cockpit.',
     source:'https://en.tokyotower.co.jp/plan/towerpedia/',
-    center:[35.65858,139.74543],view:[35.65819,139.74596],pitch:-.78,existing:'broadcast',radius:41
+    dimensionsSource:'https://online.bunka.go.jp/heritages/detail/206677',
+    height:333,
+    center:[35.6585905,139.745446],view:[35.65819,139.74596],pitch:-.78,existing:'broadcast',radius:41
   },
   'ny-liberty':{
     name:'Statue of Liberty',artist:'Frédéric Auguste Bartholdi',year:1886,material:'Copper',type:'statue',
@@ -98,43 +104,58 @@ export const outdoorArt={
     source:'https://www.nps.gov/stli/learn/statue-of-liberty-facts.htm',
     // USGS_Lidar_Point_Cloud_NJ_SdL5_2014_LAS_2015. Fit the square
     // pedestal at 26, 40 and 46 m elevation, below the asymmetric figure.
+    dimensionsSource:'https://www.nps.gov/stli/learn/historyculture/statue-statistics.htm',
+    height:92.99,
     center:[40.68924551,-74.04454372],view:[40.688729,-74.044104],pitch:-.61,model:'liberty',clearance:45
   },
   'beijing-mutianyu-14':{
-    name:'Great Wall of China · Mutianyu',title:'The Great Wall at Mutianyu',type:'fortification',place:'Huairou, Beijing',tags:['watchtower','Ming','长城','wall','tower 14'],
+    name:'Great Wall of China · Mutianyu',title:'The Great Wall at Mutianyu · Towers 12–18',type:'fortification',place:'Huairou, Beijing',tags:['watchtower','Ming','长城','wall','tower 14','towers 12–18','慕田峪','cable car'],
     period:'Ming dynasty',material:'Brick and stone',
     credits:[credit('ming-builders','builders'),credit('xu-da','commander')],
-    hint:'Find the bend in the wall at Tower 14.',
-    fact:'General Xu Da’s builders traced the twists of this ridge in stone. Along the walkway, paired rows of openings gave Ming guards a view down both slopes.',
-    source:'https://en.mutianyugreatwall.com/article/4DlCBdg5GgT',
-    center:[40.440539,116.560119],view:[40.440352,116.560155],pitch:-.32,model:'wall',clearance:9
+    hint:'Climb the steps beside the upper cable-car station. Turn left for the pavilion and Tower 18, or right for Towers 14 to 12.',
+    fact:'Try finding a side of this wall that feels like the back. Ming builders gave the guards arrow slits overlooking both slopes, then tucked a drain along the inner edge. Rainwater still had to get off the mountain.',
+    source:'https://www.mutianyugreatwall.com/cndetailcon1106',
+    reference:'https://www.mutianyugreatwall.com/cndetailcon1654',
+    // Keep Tower 14 as the world datum. Sight along the public approach
+    // toward the opening in the parapet from way 85322143.
+    center:[40.440539,116.560119],view:[40.4401246,116.5591664],approachFocus:[40.4404989,116.5594443],
+    pitch:-.24,model:'wall',clearance:9
   },
   'giza-khufu':{
+    mapAliases:["The Great Pyramids","The Great Pyramid of Giza","Great Pyramids of Giza","Giza Plateau","Giza Necropolis","Pyramids of Egypt","Pyramids of Giza","Great Pyramid","Pyramid of Cheops","Pyramid of Khufu"],
     name:'Great Pyramid of Khufu',type:'pyramid',place:'Giza, Egypt',tags:['Cairo','Cheops','pyramids of giza','seven wonders'],
     period:'Fourth Dynasty',material:'Limestone',
     credits:[credit('khufu','tomb owner'),credit('merer','transport overseer','https://www.smithsonianmag.com/history/ancient-egypt-shipping-mining-farming-economy-pyramids-180956619/')],
     hint:'Start at the northern end of the Giza plateau.',
     fact:'One of Khufu’s builders left a diary. In it, an official named Merer recorded his crew’s boat trips to bring fine limestone from Tura for the pyramid’s smooth outer face.',
     source:'https://egymonuments.gov.eg/en/monuments/the-great-pyramid',
-    center:[29.979235,31.134203],view:[29.98061,31.13557],pitch:-.32,grade:62,model:'pyramid',width:230.4,height:138.5
+    gradeSource:'https://arxiv.org/pdf/1302.5622#page=37',
+    center:[29.979235,31.134203],view:[29.98061,31.13557],pitch:-.32,grade:59,model:'pyramid',width:230.4,height:138.5
   },
   'giza-khafre':{
+    mapAliases:["Khafre's Pyramid","Pyramid of Chephren","Pyramid of Khefren"],
     name:'Pyramid of Khafre',type:'pyramid',place:'Giza, Egypt',tags:['Cairo','Khefren','pyramids'],
     period:'Fourth Dynasty',material:'Limestone',
     credits:[credit('khafre','tomb owner')],
     hint:'Look for the middle pyramid at Giza.',
     fact:'Khafre’s masons set his tomb on higher ground than his father Khufu’s. The pale cap at the summit is a patch of the polished limestone that once covered most of the pyramid.',
     source:'https://egymonuments.gov.eg/en/monuments/pyramid-complex-of-khafre-khefren',
-    center:[29.976045,31.13049],view:[29.97771,31.12914],pitch:-.25,grade:68,model:'pyramid',width:215.3,height:136.4
+    spacingSource:'https://gizamedia.rc.fas.harvard.edu/documents/legon_de_10_1988.pdf#page=12',
+    // Both southern centres use Petrie’s axes, in metres relative to Khufu.
+    gradeSource:'https://arxiv.org/pdf/1302.5622#page=37',
+    center:[29.9760518,31.1307403],view:[29.97771,31.12914],pitch:-.25,grade:69,model:'pyramid',width:215.3,height:136.4
   },
   'giza-menkaure':{
+    mapAliases:["Menkaure's Pyramid","Pyramid of Mykerinos"],
     name:'Pyramid of Menkaure',type:'pyramid',place:'Giza, Egypt',tags:['Cairo','Mykerinos','pyramids'],
     period:'Fourth Dynasty',material:'Granite and limestone',
     credits:[credit('menkaure','tomb owner')],
     hint:'Walk southwest past Khafre’s pyramid.',
     fact:'The masons who built Menkaure’s tomb left some of the red granite rough. Near the base, you can still see the work that lay ahead of them when the king died.',
     source:'https://egymonuments.gov.eg/en/monuments/pyramid-complex-of-menkaure',
-    center:[29.9725,31.12825],view:[29.97163,31.12908],pitch:-.23,grade:70,model:'pyramid',width:104,height:61
+    spacingSource:'https://gizamedia.rc.fas.harvard.edu/documents/legon_de_10_1988.pdf#page=12',
+    gradeSource:'https://arxiv.org/pdf/1302.5622#page=37',
+    center:[29.972587,31.1282568],view:[29.97163,31.12908],pitch:-.23,grade:72,model:'pyramid',width:104,height:61
   },
   'chicago-cloud-gate':{
     name:'Cloud Gate',artist:'Anish Kapoor',material:'Stainless steel',type:'sculpture',place:'Millennium Park, Chicago',
@@ -144,6 +165,7 @@ export const outdoorArt={
     hint:'Look for the skyline reflected in Millennium Park.',
     fact:'Anish Kapoor gave Chicago a second skyline, one you can walk under. Above the arch, polished steel curves back on itself, folding the city and the sky into the same reflection.',
     source:'https://chicago.gov/city/en/depts/dca/supp_info/chicago_s_publicartcloudgateinmillenniumpark.html',
+    height:10.06,dimensionsSource:'https://pbcchicago.com/press_releases/millennium-park-sculpture-named-cloud-gate-by-artist-anish-kapoor/',
     // Cook County 2017 laser returns. Center of the curved steel roof.
     center:[41.88268156,-87.62331827],view:[41.882677,-87.62349],pitch:-.17,model:'bean',clearance:27
   },
@@ -156,7 +178,8 @@ export const outdoorArt={
     source:'https://www.nps.gov/wamo/planyourvisit/park-brochure.htm',
     // USGS_LPC_MD_VA_Sandy_NCR_2014_LAS_2015. Midpoints of opposing
     // marble faces at multiple heights, checked against the tip returns.
-    center:[38.88947412,-77.03524391],view:[38.88947412,-77.03383],pitch:-.53,model:'obelisk',clearance:38,height:169.3,width:16.8
+    dimensionsSource:'https://www.ngs.noaa.gov/PUBS_LIB/NOAA_TR_NOS_NGS_51_2015_02_16.pdf#page=32',
+    center:[38.88947412,-77.03524391],view:[38.88947412,-77.03383],pitch:-.53,model:'obelisk',clearance:38,height:169.046,width:16.802
   },
   'buenos-aires-obelisco':{
     name:'Obelisco de Buenos Aires',artist:'Alberto Prebisch',year:1936,type:'obelisk',place:'Plaza de la República, Argentina',tags:['9 de Julio','Corrientes'],
@@ -165,7 +188,8 @@ export const outdoorArt={
     hint:'Find the crossing of Corrientes and Avenida 9 de Julio.',
     fact:'Alberto Prebisch drew a slender obelisk to mark 400 years since the first founding of Buenos Aires. It took a crew of 150 just 31 days to raise it.',
     source:'https://turismo.buenosaires.gob.ar/es/article/%C2%BFqu%C3%A9-%C3%ADcono-porte%C3%B1o-se-relaciona-con-egipto-un-terremoto-y-la-primera-fundaci%C3%B3n-de-buenos',
-    center:[-34.60374,-58.38157],view:[-34.60416,-58.38157],pitch:-.54,model:'obelisk',clearance:11,height:67.5,width:6.8
+    dimensionsSource:'https://buenosaires.gob.ar/espacio-publico/paisaje-urbano/historia-del-obelisco',
+    center:[-34.6037094,-58.3816295],view:[-34.60416,-58.38157],pitch:-.54,model:'obelisk',clearance:11,height:67.5,width:6.8
   }
 };
 // Attachments are drawn by their existing campus, plaza, or street owners.
@@ -182,7 +206,7 @@ export const attachedStops={
   'stanford-memorial-mosaic':["Memorial Church mosaic",[37.427163,-122.17036],[37.427214,-122.170333],-.64,"Stanford Main Quad Antonio Paoletti Salviati Lorenzo Zampato mosaic"]
 };
 export const artRoutes=Object.entries(outdoorArt).map(([id,w])=>[
-  w.name,w.title||w.name,...w.view,...w.center,artTerms(w)+' monument',w.pitch,id
+  w.name,w.title||w.name,...w.view,...(w.approachFocus||w.center),artTerms(w)+' monument',w.pitch,id
 ]);
 for(const [id,[name,center,view,pitch,terms]] of Object.entries(attachedStops)){
   artRoutes.push([name,name,...view,...center,terms+' art artwork',pitch,id]);

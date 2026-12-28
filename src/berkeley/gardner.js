@@ -1,0 +1,193 @@
+import {strips} from './stacksLighting.js';
+import {plans,shaft,rise} from './libraryPlans.js';
+// Public routes based on the Library's floor plans. The stair radius,
+// shelf runs and room fittings are inferred. All floors use Doe's datum.
+export function gardner({box,wall,slab,shelf,seat,plaque,zone,blocks,round,cube,ball,bindings,light,oak,cream,iron,stone,brass,dark,windows,inset}){
+ const [cx,cz]=shaft,teal=0x346365,steel=0x666f74,white=0xeee8cf,red=0xb34732;
+ zone('Doe 190 workshop');
+ plaque('LIBRARY MAKERSPACE',22.5,3.58,19.3,Math.PI,6.6);
+ plaque('MAIN STACKS   →',29.77,4.19,8.5,-Math.PI/2,4.3);
+ for(const [i,x] of [17.5,22.5,27.5].entries()){
+  box(x,2.1,19.15,4.65,2.34,.17,teal);
+  wall(x,0,18.73,4.6,.9,1.12,steel);
+  box(x,.96,18.71,4.72,.14,1.29,oak);
+  for(let j=-5;j<=5;j++){
+   box(x+j*.38,1.81,19,.06,.83,.07,iron);
+   box(x+j*.38,1.49,18.95,.12,.36,.13,[red,brass,white][(j+6)%3]);
+   box(x+j*.38,2.69,18.91,.31,.44,.38,bindings[(j+6)%6]);
+  }
+  for(const s of [-1,1]){
+   const u=x+s*.73;
+   if(!i){
+    // Framed desktop printers with a floating gantry and print beds.
+    for(const a of [-1,1])for(const b of [-1,1])box(u+a*.44,1.48,16+b*.4,.06,1.21,.06,iron);
+    for(const y of [.94,2.08])box(u,y,16,.97,.1,.95,steel);
+    box(u,1.74,16,.93,.07,.08,iron);
+    box(u+.14*s,1.63,16,.19,.23,.18,red);
+    box(u,1.19,16,.33,.43,.33,teal,round);
+    box(u,2.39,16,.53,.22,.53,bindings[3],round,Math.PI/2);
+    windows.pane('printer-'+s,u,1,2,15.6+inset,.83);
+   }else if(i===1){
+    // Sewing stations with fabric, thread spools and needle plates.
+    box(u,.93,16,1.08,.14,.56,white);
+    box(u+.34,1.22,16,.27,.62,.5,white);
+    box(u,1.54,16,.95,.21,.48,white);
+    box(u-.34,1.26,16,.065,.43,.08,iron);
+    box(u+.26,1.78,16,.12,.28,.12,red,round);
+    box(u-.3,1.017,15.89,.54,.017,.61,teal);
+   }else{
+    box(u,.89,16,1.32,.06,1,teal);
+    for(let j=0;j<5;j++)box(u-.43+.18*j,1.08,16,.157,.18,.86,bindings[j],round,Math.PI/2);
+   }
+  }
+  plaque(['3D PRINTING','TEXTILES','PAPER + VINYL'][i],x,3.08,19,Math.PI,3);
+ }
+ zone('Circulation and Gardner entrance');
+ slab(40.5,0,8.7,21,6);slab(40.5,3.97,8.7,21,6,cream);
+ for(const s of [-1,1]){
+  wall(40.5,0,8.7+3*s,21,3.8,.26);
+  for(let j=0;j<5;j++)box(32+j*4,3.67,8.7+s*1.75,2.77,.1,.14,light);
+ }
+ slab(61,0,6.5,20,13);slab(61,4,6.5,20,13,cream);
+ wall(61,0,13,20,4,.24);wall(71,0,6.5,.24,4,13);
+ for(const s of [-1,1])wall(51,0,s<0?2.85:12.35,.24,4,s<0?5.7:1.3);
+ for(const [x,w] of [[54,6],[66,10]])wall(x,0,0,w,4,.22);
+ for(let i=0;i<8;i++){
+  const a=(i-3.5)*.31,x=63+3*Math.cos(a),z=7+3*Math.sin(a);
+  wall(x,0,z,1.08,1.03,1.03,teal);box(x,1.07,z,1.21,.1,1.19,oak);
+  if(i%3===1)box(x,1.39,z,.11,.56,.67,iron);
+ }
+ plaque('CIRCULATION',70.85,2.69,7,-Math.PI/2,5);
+ plaque('MAIN STACKS    B   C   D',59,3.02,.18,0,4.6);
+ box(59,3.02,.05,4.83,.94,.21,dark);
+ for(const x of [56.8,61.2]){
+  box(x,1.42,.18,.34,2.84,.53,steel);
+  box(x,1.16,.53,.38,.14,.34,teal);
+ }
+ // Full turn per level. The south sector is a level landing with openings
+ // into circulation above and the reading aisles below.
+ zone('Gardner stair');
+ const tau=2*Math.PI,pad=.53,count=36,step=(tau-2*pad)/count;
+ const end=-rise*3;
+ for(const t of [-1,1]){
+  wall(cx+6*t,end,cz,.22,4-end,12);
+  wall(cx+4*t,end,0,4,4-end,.19);
+ }
+ wall(cx,end,cz-6,12,4-end,.2);
+ slab(cx,4,cz,12,12,cream);
+ for(let i=0;i<48;i++){
+  const a=tau*i/48;
+  for(const r of [2.22,5.79]){
+   if(r>5&&Math.cos(a)>.91)continue;
+   const x=cx+r*Math.sin(a),z=cz+r*Math.cos(a);
+   blocks.push([x,end,z,r*.18,4-end,r*.18]);
+   box(x,(4+end)/2,z,r*.18,4-end,r*.18,r>5?cream:teal,round);
+  }
+ }
+ for(let i=0;i<4;i++){
+  const y=-i*rise;
+  slab(cx,y,-1.8,5.95,3.7);
+  plaque(['A  •  DOE','B  •  A – DK34','C  •  DK35 – JV','D  •  JX – ZA'][i],cx,y+2.23,cz+2.49,0,3.12);
+  box(cx,y+2.23,cz+2.31,3.25,.68,.3,teal);
+  for(let j=0;j<8;j++){
+   const a=tau*j/8;
+   box(cx+5.36*Math.sin(a),y+2.83,cz+5.36*Math.cos(a),.31,.58,.31,light,ball);
+  }
+  if(i===3)break;
+  for(let k=0;k<count;k++){
+   const a=pad+(k+.5)*step,h=y-(k+.5)*rise/count;
+   // Radial treads overlap slightly at the outer nosing.
+   for(const [r,d] of [[3.04,1.75],[4.86,1.95]]){
+    box(cx+r*Math.sin(a),h-.12,cz+r*Math.cos(a),(r+d/2)*step+.025,.24,d,stone,cube,0,0,a);
+   }
+   // The square wall segments at radius 5.79 reach inward to 5.05
+   // on diagonals. Keep both rails clear, even between posts.
+   for(const r of [2.64,4.87]){
+    const x=cx+r*Math.sin(a),z=cz+r*Math.cos(a);
+    box(x,h+.48,z,.066,1,.066,brass,round);
+    // Connect consecutive posts along the actual descending chord.
+    if(k+1<count){
+     const mid=a+step/2,run=2*r*Math.sin(step/2),drop=rise/count;
+     box(cx+r*Math.sin(mid)*Math.cos(step/2),h+1-drop/2,cz+r*Math.cos(mid)*Math.cos(step/2),
+         Math.hypot(run,drop)+.035,.103,.09,dark,cube,0,-Math.atan2(drop,run),mid);
+    }
+   }
+  }
+ }
+ let previousWest=-4;
+ for(const f of plans.slice(2)){
+  zone('Main Stacks '+f.id);
+  const y=f.y,back=f.west;
+  // Slabs wrap the stair well. Leave the west connection open on each floor.
+  for(const [x,z,w,d] of [[56,-21,44,18],[43.5,-6,19,12],[71.5,-6,13,12],[56,6,44,12],[-1,(back-4)/2,70,-4-back]]){
+   slab(x,y,z,w,d,0x9c9a88);
+   if(f.id==='B'&&x!==-1)slab(x,y+rise-.18,z,w,d,cream);
+   blocks.push([x,y+rise-.41,z,w,.2,d]);
+  }
+  // The upper storey only covers the part shared by both wings.
+  // Cap the additional footprint over B and C without doubling the slab.
+  if(back<previousWest)slab(-1,y+rise-.18,(back+previousWest)/2,70,previousWest-back,cream);
+  previousWest=back;
+  for(const z of [-30,12])wall(56,y,z,44,rise,.24);
+  wall(78,y,-9,.24,rise,42);
+  wall(34,y,4,.24,rise,16);
+  wall(34,y,(-30+back)/2,.24,rise,30+back);
+  wall(-36,y,(back-4)/2,.24,rise,-4-back);
+  for(const z of [back,-4])wall(-1,y,z,70,rise,.22);
+  for(const [j,[x,z,w,d]]of f.shelves.entries()){
+   shelf(x,y,z,w,2.28,d,steel);
+   for(let row=0;row<5;row++){
+    box(x,y+.21+row*.43,z,w+.03,.064,d+.16,white);
+    for(let q=0;q<6;q++)box(x+w*((q+.5)/6-.5),y+.42+row*.43,z,w/6-.045,.32+.06*((q+j)%2),d+.06,bindings[(row+j+q)%6]);
+   }
+   box(x,y+2.37,z,w+.06,.1,d+.2,teal);
+  }
+  strips(f,box,white);
+  for(const [x,z,w,d]of f.furniture){
+   for(const s of [-1,1]){
+    wall(x+s*5.5,y,7.5,.21,4.8,9,cream);
+    wall(x+s*3.5,y,3,4,.95,.18,teal);
+    blocks.push([x+s*3.5,y,3,4,4.6,.2]);
+    windows.pane('study-'+f.id+'-'+x+'-'+s,x+s*3.5,y+.95,y+3.8,3+inset,4);
+    wall(x+s*3.5,y+3.8,3,4,1,.19);
+    for(let n=-2;n<=2;n++){
+     const X=x+n*1.08,Z=z+s*1.04;
+     seat(X,y,Z,s>0?Math.PI:0,.54,.5);
+     box(X,y+.25,Z,.52,.5,.55,teal);
+     box(X,y+.74,Z+s*.24,.52,.62,.07,steel);
+    }
+   }
+   wall(x,y,z,w,.76,d,oak);
+   box(x,y+.82,z,w+.09,.12,d+.1,white);
+   box(x,y+3.56,3,3.1,.6,.18,dark);
+   plaque(x<60?f.study:'SILENT STUDY',x,y+3.56,2.89,Math.PI,3);
+  }
+  plaque('LEVEL '+f.id+'   •   '+f.range,59,y+2.65,11.8,Math.PI,5.6);
+  for(const x of [-24,0,24,37,72]){
+   const z=x<34?-4.18:11.8;
+   plaque('LEVEL '+f.id+'   •   '+(x<34?'WEST':'EAST'),x,y+2.97,z,Math.PI,4.65);
+  }
+ }
+ // Only the stair can change the active level. A climb onto a shelf cannot.
+ let level=0;
+ const inWell=(x,z)=>Math.abs(x-cx)<6&&z<0&&z>-12;
+ function elevation(x,z,dy){
+  if(!inWell(x,z))return -level*rise;
+  let angle=Math.atan2(x-cx,z-cz);
+  if(angle<0)angle+=tau;
+  const fraction=Math.min(1,Math.max(0,(angle-pad)/(tau-2*pad)));
+  const turn=Math.round(-dy/rise-fraction);
+  return -rise*Math.max(0,Math.min(3,turn+fraction));
+ }
+ function tick(x,z,dy){
+  if(inWell(x,z))level=Math.round(-elevation(x,z,dy)/rise);
+ }
+ function extendsRoom(x,z){
+  if(inWell(x,z))return true;
+  if(level){
+   return (x>=34&&x<=78&&z>=-30&&z<=12)||(x>=-36&&x<=34&&z>=plans[level+1].west&&z<=-4);
+  }
+  return (x>=29.9&&x<=51.1&&z>=5.7&&z<=11.7)||(x>=51&&x<=71&&z>=0&&z<=13);
+ }
+ return {tick,elevation,extendsRoom,get level(){return level}};
+}

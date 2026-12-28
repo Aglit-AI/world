@@ -1,5 +1,6 @@
 // A private, single-turn NPC conversation. No socket, shared chat history,
 // peer positions, device coordinates or attachment data enter this path.
+import { t } from '../i18n.js';
 import { needsCare, CARE_LINE } from '../talk/care.js';
 import { cleanMessage } from '../cleanMessage.js';
 import { locationForFeedback } from '../survey.js';
@@ -32,12 +33,20 @@ async function answer(text, nearby, report){
 
 export function isReport(text){
   const line=text.trim().replace(/\s+/g,' ');
-  if(/\b(?:fix(?:es|ing)?|broken|incorrect|inaccurate|missing|wrong|misplaced|floating|bug|glitch|should be|doesn['’]?t (?:look|match|belong|exist)|report)\b/i.test(line))return true;
+  if(/\b(?:fix(?:es|ing)?|not working|doesn['’]?t work|broken|incorrect|inaccurate|missing|wrong|misplaced|floating|bug|glitch|should be|doesn['’]?t (?:look|match|belong|exist)|report)\b/i.test(line))return true;
   if(/^(?:(?:can|could|would) you )?(?:(?:please|kindly) )?(?:add|remove|change|replace|repair|move|restore|correct|update|repaint|rename)\s+\S/i.test(line))return true;
   // Descriptions like "the church roof is red, not gray" are corrections.
   return /\b(?:is|are|has|have|looks?|should have)\b.{1,72}(?:,? (?:not|instead of|rather than) |,? but (?:it|they|here|in game)\b)/i.test(line)
     || /\b(?:should(?:n['’]?t| not) be|should have|too (?:tall|short|wide|narrow|high|low|steep|big|small)|isn['’]?t here|aren['’]?t here)\b/i.test(line);
 }
+
+const acknowledgments = [
+  () => t('chat.lucasThanks', 'Thanks for sharing! I’ve saved your feedback for the World team.'),
+  () => t('chat.lucasNoted', 'Got it! I’ve added your note to the team’s feedback list.'),
+  () => t('chat.lucasHeard', 'Thanks for helping us improve World! Your message is saved.'),
+  () => t('chat.lucasSaved', 'I’ve saved that for the team. Thanks for taking the time to write!')
+];
+let nextReply = Math.floor(Math.random() * acknowledgments.length);
 
 export async function askLucas(G,text,waypoints,notify){
   if(needsCare(text)){notify(CARE_LINE);return}
@@ -46,14 +55,17 @@ export async function askLucas(G,text,waypoints,notify){
     .filter(w=>Math.hypot(w.x-place.x,w.z-place.z)<400 && place.world==='Dream Land')
     .sort((a,b)=>Math.hypot(a.x-place.x,a.z-place.z)-Math.hypot(b.x-place.x,b.z-place.z))
     .slice(0,4).map(w=>w.name);
-  const save=post('/survey',{place,topic:report?'World inaccuracy':'Lucas question',
-    landmark:nearby[0]||'',details:cleanMessage(text),images:[]})
+  const feedback = /\b(?:feedback|suggestions?|i wish|i(?:['’]d| would) (?:like|love) (?:it if|to see)|it would be (?:great|nice|cool)|you should|we need|please consider|sugerencias?|me gustaría|sería genial)\b/i.test(text)
+    || /^(?:i (?:really )?(?:love|like|dislike|hate)|me encanta|me gusta|no me gusta)\s/i.test(text);
+  const topic=report?'World inaccuracy':feedback?'Suggestion':'Lucas question';
+  const save=post('/survey',{place,topic,
+    landmark:nearby[0]||'',details:cleanMessage(text),images:[]},20000)
     .then(async r=>r.status===201&&(await r.json()).saved===true).catch(()=>false);
   const reply=answer(text,nearby,report);
   const saved=await save;
-  notify(saved?(report?'Added to Lucas’s repair queue.':'Question saved with your in-game location.')
-    :'Couldn’t confirm saving your message. You can try again.');
+  if(!saved)throw Error('Survey save unconfirmed');
+  notify('Lucas · ' + acknowledgments[nextReply]());
+  nextReply = (nextReply + 1) % acknowledgments.length;
   const result=await reply;
   if(result)notify('Lucas · '+result);
-  else if(!report)notify(nearby.length?'Nearby · '+nearby.slice(0,2).join(' · ')+' (Lucas is offline)':'Lucas is offline. Try again in a moment.');
 }

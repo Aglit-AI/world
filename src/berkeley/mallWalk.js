@@ -1,3 +1,4 @@
+import {mallCorridor} from './mallCorridor.js';
 import * as T from 'three';
 import {G,on,emit} from '../core.js';
 import {box,createStore} from '../climb/solids.js';
@@ -5,9 +6,7 @@ import {miniature} from './miniatures.js';
 import {tagsDone} from '../kevins/tags.js';
 
 const clamp=T.MathUtils.clamp;
-// Keep intersection work and decorative geometry bounded on mobile. Reject
-// oversized plans before drawing so an incomplete route never traps a player.
-const MAX_SEGMENTS=96,MAX_METRES=3000,MAX_LABELS=64;
+const MAX_LABELS=64;
 function contains(q,x,z){
   const dx=x-q.x,dz=z-q.z;
   return Math.abs(dx*q.c+dz*q.s)<=q.h&&Math.abs(dz*q.c-dx*q.s)<=q.r;
@@ -57,11 +56,11 @@ function perimeter(paths){
 
 // One small atlas and one batch for all surveyed names. Place labels on
 // nearby wall faces, never across a passage or on top of another label.
-function signage(group,walls,labels){
+function signage(group,walls,labels,id){
   const signs=[];
   for(const label of labels){
     if(!label.name||signs.length>=MAX_LABELS)continue;
-    let best,dist=18*18;
+    let best,dist=label.limit ? .01 : 18*18;
     for(const w of walls){
       if(w.len<2)continue;
       const width=Math.min(4,w.len-.1),limit=(w.len-width)/2;
@@ -79,7 +78,7 @@ function signage(group,walls,labels){
   ctx.font='bold 25px sans-serif';ctx.textAlign='center';
   signs.forEach(({w,x,z,width,label},i)=>{
     const u=i%cols*256,v=Math.floor(i/cols)*64;
-    ctx.fillStyle=label.exit?'#096356':'#142f49';ctx.fillRect(u,v,256,64);
+    ctx.fillStyle='#142f49';ctx.fillRect(u,v,256,64);
     ctx.fillStyle='#fff5cf';ctx.fillText(label.name,u+128,v+41,238);
     for(const [a,b] of [[0,0],[1,0],[1,1],[0,1]]){
       const t=(a-.5)*width;
@@ -93,51 +92,31 @@ function signage(group,walls,labels){
   geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
   geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   geo.setIndex(index);
-  group.add(new T.Mesh(geo,new T.MeshBasicMaterial({map})));
+  const batch=new T.Mesh(geo,new T.MeshBasicMaterial({map}));
+  Object.assign(batch.userData,{componentId:id+'/directory-labels',glass:false,lightSource:null});
+  group.add(batch);
 }
 
 function build(mall,frame,origin,ground){
-  const entry=mall.entrances[0],level=entry.level;
-  const [ox,oz]=frame.position(entry.lat,entry.lon);
+  const {level,ox,oz,project,paths,spawn}=mallCorridor(mall,frame);
   const floor=ground(ox,oz)-5,group=new T.Group(),store=createStore();
   group.position.set(origin.x+ox,origin.y+floor,origin.z+oz);
   group.name=mall.name;
-  function project(lat,lon){
-    const [x,z]=frame.position(lat,lon);
-    return {x:x-ox,z:z-oz};
-  }
-  const paths=[];
-  let spawn,nearest=Infinity,segments=0,metres=0;
-  if(mall.paths.length>MAX_SEGMENTS)throw new Error('Too many mall paths');
-  for(const path of mall.paths){
-    if(path.level!==level)continue;
-    segments+=Math.max(0,path.points.length-1);
-    if(segments>MAX_SEGMENTS)throw new Error('Too many mall segments');
-    const r=clamp((path.width||5)/2,1.2,12);
-    let a;
-    for(const point of path.points){
-      const b=project(...point);
-      if(a){
-        const dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);
-        metres+=len;
-        if(!Number.isFinite(metres)||metres>MAX_METRES)throw new Error('Invalid mall route length');
-        if(len>.05){
-          const c=dx/len,s=dz/len,h=len/2+r;
-          const x=(a.x+b.x)/2,z=(a.z+b.z)/2;
-          paths.push({x,z,c,s,h,r,id:paths.length,rx:Math.abs(c)*h+Math.abs(s)*r,rz:Math.abs(s)*h+Math.abs(c)*r});
-          const t=clamp(-a.x*c-a.z*s,0,len),px=a.x+c*t,pz=a.z+s*t,d=px*px+pz*pz;
-          if(d<nearest){
-            const sign=t>len/2?-1:1;
-            // Leave room for the camera behind an end-of-passage arrival.
-            const advance=sign*Math.min(Math.max(0,4-r-(sign>0?t:len-t)),len/2);
-            spawn={segment:paths[paths.length-1],x:px+c*advance,z:pz+s*advance,yaw:Math.atan2(sign*c,sign*s)};nearest=d;
-          }
-        }
-      }
-      a=b;
+  // Square overlap is useful at turns, but would carry the floor two
+  // metres past a terminal stair or into the next building. Clip the
+  // wall, camera collision and walk recovery to the same endpoint.
+  const limits=[];
+  for(const q of paths){
+    if(!q.start&&!q.end)continue;
+    const shift=(q.start-q.end)/2;
+    q.x+=shift*q.c;q.z+=shift*q.s;q.h-=(q.start+q.end)/2;
+    q.rx=Math.abs(q.c)*q.h+Math.abs(q.s)*q.r;
+    q.rz=Math.abs(q.s)*q.h+Math.abs(q.c)*q.r;
+    for(const dir of [-1,1]){
+      if(!(dir<0?q.start:q.end))continue;
+      limits.push({x:q.x+dir*q.h*q.c,z:q.z+dir*q.h*q.s,name:'Draft ends here',limit:true});
     }
   }
-  if(!spawn)throw new Error('No mapped corridor on entrance level');
   const walls=perimeter(paths),kit=miniature(),slab=kit.box;
   const bounds=new T.Box2();
   for(const {x,z,c,s,h,r,rx,rz} of paths){
@@ -161,10 +140,12 @@ function build(mall,frame,origin,ground){
     // Brass threshold and dark stone border follow only exposed wall runs.
     slab('#655552',x-.15*s,.009,z+.15*c,len,.018,.3,0,yaw);
     slab('#dca961',x-.34*s,.009,z+.34*c,len,.018,.065,0,yaw);
+    // The mapped corridor stops at these solid boundaries. Use jointed
+    // opaque panels until a shop opening and the space behind it are known.
     const n=Math.ceil(len/3);
     for(let i=0;i<n;i++){
       const t=len*((i+.5)/n-.5);
-      if(len/n>.3)slab(i%3?'#85afb5':'#69979e',x+c*t,1.32,z+s*t,len/n-.15,2.13,.04,0,yaw);
+      if(len/n>.3)slab(i%3?'#c7bba9':'#bbae9c',x+c*t,1.32,z+s*t,len/n-.15,2.13,.04,0,yaw);
     }
   }
   // Limit jumps without inserting a city-sized ceiling into every grid cell.
@@ -174,16 +155,18 @@ function build(mall,frame,origin,ground){
   const mesh=kit.mesh(group);
   // Indoor colour stays readable at night without lights or shadow passes.
   mesh.material.dispose();mesh.material=new T.MeshBasicMaterial({vertexColors:true});
-  const labels=[{...spawn,name:mall.name}];
-  for(const list of [mall.entrances,mall.shops||[]]){
-    for(let i=0;i<list.length&&i<MAX_LABELS&&labels.length<MAX_LABELS;i++){
-      const item=list[i];
-      if(item.level!==level||!item.name)continue;
-      const exit=list===mall.entrances;
-      labels.push({...project(item.lat,item.lon),exit,name:exit?'EXIT · '+item.name:item.name});
-    }
+  Object.assign(mesh.userData,{componentId:mall.id+'/b1-corridor',glass:false,
+    lightSource:null,sourceRevision:'b1-extent-1'});
+  const labels=[...limits,{...spawn,name:mall.name}];
+  // A surface marker can be directly above a solid B1 wall. Only
+  // display it in the directory until its vertical connection is mapped.
+  for(const item of mall.shops||[]){
+    if(labels.length>=MAX_LABELS)break;
+    // Directory pins alone do not establish a current storefront.
+    if(!item.guideNumber||item.approachOnly||item.level!==level||!item.name)continue;
+    labels.push({...project(item.lat,item.lon),name:item.name});
   }
-  signage(group,walls,labels);
+  signage(group,walls,labels,mall.id);
   return {group,store,paths,spawn,segment:spawn.segment,floor,ox,oz};
 }
 

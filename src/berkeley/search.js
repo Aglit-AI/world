@@ -1,4 +1,5 @@
 import {t} from '../i18n.js';
+import {davisRoutes} from './davisRoutes.js';
 import {artRoutes} from './outdoorArt.js';
 import {listeningAreas} from '../musicPlaces.js';
 import {regionAt} from '../musicRegions.js';
@@ -24,7 +25,16 @@ const routes=[
   ['Andreessen Horowitz · New York City','200 Lafayette Street',40.7212377,-73.9979117,40.7214164,-73.9982756,'a16z andreessen horowitz nyc manhattan ny 200 lafayette street venture capital vc',-.28],
   ['Union Square Ventures · New York City','817 Broadway',40.7333954,-73.9913771,40.7331966,-73.9915242,'usv nyc manhattan ny 817 broadway venture capital vc',-.32],
   ['UCLA · Royce Hall','Royce Hall',34.072160,-118.442180,34.072483,-118.442182,'university of california los angeles dickson court'],
-  ['USC · Bovard','Bovard',34.020735,-118.285000,34.020895,-118.285361,'university of southern california hahn plaza'],
+  ['Caltech · Beckman Auditorium','Beckman Mall',34.138857,-118.125542,34.139190,-118.125539,'california institute of technology pasadena wedding cake'],
+  ['Caltech · Beckman Laboratories of Behavioral Biology','Beckman Mall',34.138547,-118.125692,34.138547,-118.125893,'pasadena beckman laboratories'],
+  ['Caltech · Baxter Hall','Beckman Mall',34.138547,-118.125408,34.138547,-118.125170,'pasadena ramo auditorium humanities social sciences'],
+  ['Caltech · Parsons-Gates Hall','Parsons-Gates Hall',34.137690,-118.125746,34.137365,-118.125903,'pasadena parsons gates administration'],
+  ['Caltech · Dabney Hall','Dabney Hall',34.137668,-118.125404,34.137327,-118.125328,'pasadena humanities'],
+  ['Caltech · Caltech Hall','Caltech Hall',34.136793,-118.125408,34.136874,-118.126080,'pasadena millikan library'],
+  ['USC · Bovard','Bovard',34.020735,-118.285000,34.020895,-118.285361,'university of southern california hahn plaza auditorium administration building trousdale parkway university park campus los angeles bov'],
+  ['USC · Leavey Library','Leavey Library',34.0216480,-118.2830307,34.0217082,-118.2829915,'university of southern california thomas dorothy leavey library lvl mccarthy quad university park campus los angeles circulation weingart'],
+  ['USC · Doheny Memorial Library','Doheny Memorial Library',34.020351,-118.284139,34.020277,-118.283969,'university of southern california dml edward l doheny junior memorial library alumni park university park campus los angeles',-.16],
+  ...davisRoutes,
   ['UC Davis · Water Tower','UC Davis Water Tower',38.534844,-121.751103,38.5350885,-121.750919,'university of california davis arboretum'],
   ['Tibo · Mission Bay','Plaza guide · Pierpoint Lane',37.7698412,-122.3879796,37.7698412,-122.3879528,'tibo guide openai orbital plaza pierpoint san francisco',.03],
   // OSM sidewalks 1213426360 and 1170889183 facing DataSF parcels 3788013 and 3775102.
@@ -56,6 +66,23 @@ const routes=[
   ['Mountain View · Caltrain Station','Mountain View Caltrain',37.3945000,-122.0759560,37.3944666,-122.0759771,'cal train commuter rail platform boarding transit castro street',-.12],
   ['UC Berkeley · Memorial Pool','Memorial Pool',37.8730643,-122.2601490,37.8730675,-122.2602164,'university of california berkeley reflecting pond northwest glade',.29],
   ['UC Berkeley · Memorial Glade','Memorial Glade',37.873015,-122.259835,37.872060,-122.257832,'university of california berkeley doe library campanile'],
+  ['Wellesley College · Academic Quad','Galen Stone Tower',42.293187,-71.3057867,42.2929641,-71.3053004,'wellesley massachusetts green hall galen stone tower welessely',-.43],
+  ['Wellesley College · Founders Hall','Founders Hall',42.2930074,-71.3056289,42.2926483,-71.3055682,'founders academic quad',-.15],
+  ['Wellesley College · Pendleton Hall','Pendleton Hall',42.2935552,-71.3059445,42.2939503,-71.3057138,'pendleton east west',-.13],
+  ['Wellesley College · Jewett Arts Center','Jewett Arts Center',42.2933307,-71.3062601,42.2934253,-71.306811,'jewett art music',-.14],
+  ['Wellesley College · Davis Museum','Davis Museum',42.2935555,-71.3071536,42.2935872,-71.3072929,'davis museum art plaza lobby maple stair second floor landing',-.12],
+  ['Wellesley College · Wang Campus Center','Wang Campus Center',42.2941078,-71.3088709,42.2942824,-71.3088233,'lulu chow wang campus center terrace lawn punchs alley punch s alley bistro',-.13],
+  ['Wellesley College · Clapp Library','Clapp Library',42.291849,-71.3057745,42.291467,-71.3064134,'margaret clapp library lake waban',-.15],
+  ['Wellesley College · Houghton Chapel','Houghton Chapel',42.2917772,-71.3048398,42.2914908,-71.3045815,'houghton chapel multifaith center',-.16],
+  ['Wellesley College · Billings Hall','Billings Hall',42.291427,-71.30494,42.2909928,-71.305389,'billings hall',-.14],
+  ['Wellesley College · Wang North Bridge','Wang North Bridge',42.2948609,-71.3092085,42.2947754,-71.3091563,'wang campus center main entrance second floor level 2 lulu chow north bridge foyer',-.08],
+  ['SFO · San Francisco International Airport','KSFO',37.6154,-122.3915,37.622,-122.38,'ksfo san francisco aeropuerto'],
+  ['OAK · Oakland San Francisco Bay Airport','KOAK',37.7125,-122.212,37.71,-122.226,'koak oakland aeropuerto'],
+  ['SJC · San José Mineta International Airport','KSJC',37.3668,-121.925,37.364,-121.929,'ksjc san jose aeropuerto'],
+  ['LAX · Los Angeles International Airport','KLAX',33.944,-118.4023,33.949,-118.41,'klax los angeles aeropuerto'],
+  ['JFK · John F. Kennedy International Airport','KJFK',40.6444,-73.782,40.649,-73.771,'kjfk new york aeropuerto'],
+  ['LHR · London Heathrow Airport','EGLL',51.4705,-.4543,51.477,-.458,'egll london heathrow londres aeropuerto'],
+  ["Living Water · St. John’s Presbyterian Church","2727 College Avenue, Berkeley",37.861172,-122.253144,37.861086,-122.25274,"livingwater church living water fellowship st johns saint john's presbyterian church center berkeley 2727 college avenue iglesia presbiteriana san juan"],
   ...artRoutes
 ].map(([name,title,a,b,c,d,tags,pitch,artId])=>({name,title,loc:[a,b],resume:true,artId,view:artId?{pitch,art:[c,d]}:pitch==null?true:{pitch},
   yaw:Math.atan2((d-b)*Math.cos(a*Math.PI/180),a-c),key:fold(name+' '+tags+(artId?' '+t('art.'+artId+'.name',name)+' '+t('art.'+artId+'.title',title):''))}));

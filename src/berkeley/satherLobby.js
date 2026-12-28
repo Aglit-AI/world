@@ -1,5 +1,7 @@
 import {handmade} from './handmade.js';
 import {glazing} from './glazing.js';
+import {campusGalleryPlans} from './campusGalleryPlans.js';
+import {towerFit} from './campusVisitFit.js';
 // Visitor lobby, car and both landings use the fitted north door frame.
 // The platform carries the same X/Z throughout its trip. No room transitions.
 import * as T from 'three';
@@ -32,8 +34,24 @@ export function satherLobby(origin,floor,site,yaw,name,door){
   }
   // Terrazzo floor, paired brass bands, warm pendant lights and ticket counter.
   slab(0xd8c3a1,0,-.075,back/2,half*2,.15,back+.02);
-  slab(trim,0,4.25,back/2,half*2,.18,back);
-  block(0,back/2,half*2,back,4.35,4.15);
+  // Stop the plaster ceiling and its collision at the shaft. A continuous
+  // ride used to pass through the full ceiling, then the landing slab.
+  const shaft=1.035,head=cz-shaft;
+  function soffit(left,right,a,b){
+    const mid=(left+right)/2,z=(a+b)/2;
+    slab(trim,mid,4.25,z,right-left,.18,b-a);
+    block(mid,z,right-left,b-a,4.35,4.15);
+  }
+  soffit(-half,half,0,head);
+  soffit(-half,cx-shaft,head,back);
+  soffit(cx+shaft,half,head,back);
+  // A dark return around the car, fitted within the tower. The cab and
+  // its doors are the original moving assembly, with the same floor stops.
+  const length=height-2.8;
+  for(const s of [-1,1]){
+    slab(0x595c57,cx+s*(shaft+.05),2.8+length/2,cz,.10,length,2*shaft);
+    slab(0x595c57,cx,2.8+length/2,cz+s*(shaft+.05),2*shaft+.2,length,.10);
+  }
   for(let i=-5;i<=5;i++)slab(0xb6a58e,i*.68,.003,back/2,.012,.006,back);
   for(let i=1;i<back/.68;i++)slab(0xb6a58e,0,.003,i*.68,half*2,.006,.012);
   for(const k of [-1,1]){
@@ -58,7 +76,7 @@ export function satherLobby(origin,floor,site,yaw,name,door){
     block(l,cz,.13,2.18);
   }
   slab(stone,0,3.47,.19,2.41,1.42,.16);
-  slab(stone,cx,3.47,front,2.05,1.42,.2);
+  slab(stone,cx,3.47,front-.14,2.05,1.42,.2);
   slab(green,cx,2.82,front-.095,2.29,.25,.28);
   slab(bronze,cx,2.85,front-.245,2.24,.055,.025);
   block(0,back,half*2,.18);
@@ -87,11 +105,21 @@ export function satherLobby(origin,floor,site,yaw,name,door){
     const hi=Math.min(4.06,lo+1.86);
     if(hi>lo+.25&&z<front-.18){
       windows=glazing(group,`
+        if(abs(p.x)<1.045&&p.y>2.98&&p.y<3.54&&p.z>-.58&&p.z<.31)discard;
         if(abs(p.x)>3.57&&abs(p.x)<dims.z+.105&&p.y>dims.y&&p.y<dims.w&&
           abs(p.z-dims.x)<.152+.39*clamp((dims.z-abs(p.x))/(dims.z-3.72),0.,1.))discard;`,
         new T.Vector4(z,lo,r,hi));
       windows.limit([-r-.15,lo,z-.62],[r+.15,hi,z+.62]);
+      windows.limit([-1.08,2.96,-.6],[1.08,3.56,.32]);
       const {box:edge}=windows.frame;
+      // Clear the fanlight through the original patinated leaves, the
+      // front stone and the inner plaster together. Retain the lintel.
+      windows.pane('entrance/fanlight',0,2.98,3.54,-.21,2.09);
+      for(const y of [2.98,3.54])edge(green,0,y,-.13,2.14,.055,.87);
+      for(const s of [-1,1]){
+        edge(green,s*1.04,3.26,-.13,.065,.58,.87);
+        edge(bronze,s*.35,3.26,-.215,.029,.56,.046);
+      }
       for(const sign of [-1,1]){
         windows.pane("side/"+sign,sign*(r-.03),lo,hi,z,.321,true);
         const run=r-3.72;
@@ -208,7 +236,29 @@ export function satherLobby(origin,floor,site,yaw,name,door){
     if(cam){Object.assign(G.cam,cam);cam=null}
     if(G.focus===lift)G.focus=null;
   }
-  return {group,store,floor,update,windows,park,retain:()=>!!ride||upper,dispose(){
+  const label=p=>p.key?{...p,name:t(p.key,p.name)}:p;
+  const localizePlan=f=>({...f,rooms:f.rooms.map(label),features:f.features.map(label),
+    floorLabel:f.floorKey?t(f.floorKey,f.floorLabel):f.floorLabel});
+  const plans=campusGalleryPlans.filter(f=>f.building===door.id).map(localizePlan);
+  function towerMap(p){
+    if(!plans.length)return;
+    const dx=p.x-origin.x-stairs.cx,dz=p.z-origin.z-stairs.cz;
+    const x=dx*c-dz*s,z=dx*s+dz*c,h=p.y-origin.y-stairs.base;
+    const inCab=Math.abs(x-towerFit.cabX)<1.08&&Math.abs(z-towerFit.cabZ)<1.05;
+    const atDeck=upper&&h>=towerFit.deck-.2&&h<towerFit.deck+3.6&&
+      Math.abs(x)<=door.glazing.radius&&Math.abs(z)<=door.glazing.distance;
+    const atStairs=upper&&h>=towerFit.landing-.25&&h<towerFit.deck+.2&&
+      Math.abs(x)<=towerFit.half+.08&&Math.abs(z)<4.58;
+    // The cab is continuous. Keep its departure map until the doors
+    // reopen. Only the player controls the lift. Map buttons just browse.
+    const id=ride&&inCab?(upper?'landing':'G'):atDeck?'deck':atStairs?'landing':
+      !upper&&p.y>=Y-1&&p.y<Y+4.35&&z>=-door.glazing.distance&&z<=4.54&&Math.abs(x)<half?'G':null;
+    if(!id)return;
+    const room=id==='G'?t('tower.lobby','Campanile lobby'):plans.find(f=>f.id===id).floorLabel;
+    return {name,room,id,plans,x,z,planAngle:-group.rotation.y,localizePlan,
+      orientation:t('art.galleryEstimate','Estimated excerpt · Entrance at top')};
+  }
+  return {group,store,floor,update,windows,park,towerMap,retain:()=>!!ride||upper,dispose(){
     if(ride&&G.player.deck===ride.deck)G.player.deck=null;
     park();
     const i=G.interactables.indexOf(lift);

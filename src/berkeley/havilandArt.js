@@ -207,6 +207,26 @@ export function havilandArt(b,{i,ring,sign,ground,box,quad,signs,store,offset}){
     block(a,y+3.1,1.43,span,.24,3.07,stone,true);
     block(a,y+2.94,2.91,span,.11,.15,metal);
     title(a,y+3.16,3.03,3.47,'MCCONE HALL');
+    // McCone south balcony, ODAC south approach. Estimated rail dimensions.
+    // Keep the narrow pickets decorative. Three continuous guard contacts.
+    if(south){
+      const floor=y+3.22,rail=0x817e75,run=span/2-.1;
+      const guard=(u,d,w,t)=>{
+        if(!store||!offset)return;
+        const [x,,z]=point(u,0,d);
+        store.add(solid(x+offset.x,z+offset.z,w/2,t/2,yaw,
+          floor+offset.y,floor+offset.y+1.04,'wall',{noGrip:true}));
+      };
+      for(const h of [.12,1.01])block(a,floor+h,2.87,2*run,.06,.06,rail);
+      guard(a,2.87,2*run,.075);
+      for(let j=0;j<=48;j++)block(a+run*(j/24-1),floor+.49,2.87,j%6?.023:.052,.98,.04,rail);
+      for(const side of sides){
+        const u=a+side*run;
+        guard(u,1.51,.075,2.72);
+        for(const h of [.12,1.01])block(u,floor+h,1.51,.06,.06,2.72,rail);
+        for(let j=0;j<14;j++)block(u,floor+.49,.15+j*2.72/14,.04,.98,j%7?.023:.052,rail);
+      }
+    }
     for(const s of sides){
       light(a+s*2.59,y+1.59,2.36,2.42,.22,2,1);
       block(a+s*(span/2-.25),y+1.51,2.42,.42,3.02,.46,stone,true);

@@ -1,3 +1,4 @@
+import { t } from '../i18n.js';
 // =============================================================================
 // World — wardrobe/meet.js (team Start / Wardrobe)
 // The first quest, "Meet the Creator", before "A Lantern for the Road". Lucas stands on Lamp Lane a few steps from where
@@ -29,7 +30,7 @@ DIALOGUES.mq0_lucas = Object.assign(lines(() => {
   ];
 }), { actions: [['starseeds', LOOK_PRICE], ['flag', 'met_creator']], next: 'mq0_offer' });   // actions run only without choices
 DIALOGUES.mq0_offer = {
-  lines: [['lucas_npc', 'I’m Lucas, the Creator. In chat, type @Lucas and ask what to see nearby. If the map looks wrong, say what needs fixing. We review reports one place at a time.']],
+  lines: [['lucas_npc', t('chat.lucasIntro','I’m Lucas, the Creator. Type @Lucas in chat to tell me what you’d like fixed or changed in the game. The team receives your message and in-game location.')]],
   choices: [
     { text: 'Report a place that looks wrong.', reportPlace:true },
     { text: 'Show me the wardrobe.', actions: [['flag', 'wardrobe_now']], goto: 'mq0_bye' },

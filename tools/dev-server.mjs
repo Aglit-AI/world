@@ -52,7 +52,12 @@ const ask=()=>fetch('/health',{cache:'no-store'}).then((r)=>r.json()).then((h)=>
 window.addEventListener('world:missing-scenery',()=>{expired=true;note='Scenery unavailable · click to reload';show()});
 el.onclick=()=>location.reload();show();ask();setInterval(show,1500);setInterval(ask,30000)})();</script>
 `;
-const historyPath=own?path.join(root,'tools','_local','dev-versions-'+port):null;
+// The shared World Dev host also restarts during active walks. Preserve only
+// opened builds so later imports resolve against the original module graph.
+// The supervised Dev process has write permission only inside --data.
+const historyRoot=data||(own?path.join(root,'tools','_local'):null);
+const historyPath=historyRoot&&(own||origin==='https://world.dev.aglit.ai')
+  ?path.join(historyRoot,'dev-versions-'+port):null;
 const versions = createVersions({ root, historyPath, log: (t) => console.log(t), badge, pagePolicy: pageCsp });
 setInterval(() => versions.tick(), 1000).unref();
 
@@ -87,7 +92,7 @@ const maps=new Map([
   ['/dev/survey',mapSource('roof-raster.py',r=>Array.isArray(r?.top)&&Array.isArray(r?.ground),16000)],
   ['/dev/transit',mapSource('transit.py',r=>Array.isArray(r?.stops),24000)]
 ]);
-let coop = null, voice = null, changed = 0, serverHeld = null;
+let coop = null, voice = null, serverPending = false, serverHeld = null;
 const receiveSurvey=surveys({data:data||path.join(root,'tools','_local'),origin:own?null:origin,ipOf:req=>last(req)});
 // Read the private export directly, outside the versioned game files.
 const fieldFile=path.join(root,'tools','_local','fieldFacades.json');
@@ -261,7 +266,7 @@ const server = http.createServer({ maxHeaderSize: 8192, headersTimeout: 10000, r
     res.writeHead(503,{'Cache-Control':'no-store'});return res.end();
   }
   if (get && at === '/auth/status') return json(res, { available: false, signedIn: false, preview: true });
-  if (get && at === '/health') return json(res, { ok: true, version: versions.status(), log: '/dev/log', uptime: Math.round(process.uptime()), newerServerWaiting: changed > 0, serverHeldBack: serverHeld, voice: voice ? voice.state() : { live: false, why: 'only the local game on this computer has live replies' }, ...coop.stats() });
+  if (get && at === '/health') return json(res, { ok: true, version: versions.status(), log: '/dev/log', uptime: Math.round(process.uptime()), newerServerWaiting: serverPending, serverHeldBack: serverHeld, voice: voice ? voice.state() : { live: false, why: 'only the local game on this computer has live replies' }, ...coop.stats() });
   if (get && at === '/dev/log') { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); res.end(versions.log() + lines.join('\n') + '\n'); return; }
   if (versions.handle(req, res, files)) return;
   files(req, res);
@@ -306,27 +311,33 @@ if (data) {
 }
 server.listen(port, '127.0.0.1', () => console.log(stamp() + ' World (work in progress) on ' + origin + '/, serving version ' + versions.current));
 
-// The running server keeps the modules it started with: this file, server/ and the game files those import. After one of them changes
-// it stops, for dev.sh to start it again, once nobody is playing or talking to a character or after ten minutes at most, and only when the changed files fit
-// together; otherwise it keeps running and says why. Edits to other game files need no restart.
+// dev.sh relaunches the server as soon as a quiet, valid server edit is ready,
+// even during active play or voice. Keep serving the last good graph on errors.
+// Client-only changes still go through the independent version manager.
 const me = path.relative(root, self).split(path.sep).join('/'), starts = [me, 'tools/check/modules.mjs', 'tools/check/versions.mjs','tools/check/revision-cache.mjs'];
 const sig = (rels) => rels.map((r) => { try { const s = statSync(path.join(root, ...r.split('/'))); return r + ':' + s.mtimeMs + ':' + s.size; } catch { return r + ':gone'; } }).join('\n');
 let watched = closure(root, starts), seenSig = sig([...watched.keys()]), quietSince = 0, checkedSig = '';
 const first = seenSig, before = new Set(checkFiles(watched, { scope: () => true }).map((p) => p.key));
 setInterval(() => {
   const now = Date.now(), s = sig([...watched.keys()]);
-  if (s !== seenSig) { seenSig = s; quietSince = now; return; }
+  if (s !== seenSig) {
+    seenSig = s; quietSince = now;
+    serverPending = s !== first;
+    serverHeld = null;
+    return;
+  }
   if (s === first || now - quietSince < 5000) return;
   if (s !== checkedSig) {
     const next = closure(root, starts), fresh = checkFiles(next, { scope: () => true }).filter((p) => !before.has(p.key));
     for (const [rel, text] of next) if (text === undefined && watched.get(rel) !== undefined) fresh.push({ file: rel, line: 0, msg: 'is missing', key: rel + ' | missing' });
     watched = next; seenSig = checkedSig = sig([...watched.keys()]);
-    if (!fresh.length) { if (serverHeld) note('the held-back server files fit together again'); serverHeld = null; changed ||= now; }
-    else {
+    if (!fresh.length) {
+      note('starting again with newer server files');
+      process.exit(0);
+    } else {
       const why = fresh.slice(0, 5).map((p) => p.file + (p.line ? ':' + p.line : '') + ' ' + p.msg);
       if (!serverHeld || serverHeld.join('\n') !== why.join('\n')) note('newer server files held back, keeping the running server: ' + why.join('; '));
-      serverHeld = why; changed = 0;
+      serverHeld = why; serverPending = false;
     }
   }
-  if (!serverHeld && changed && ((!coop.stats().players && !(voice && voice.talking())) || now - changed > 600000)) { note('starting again with newer server files'); process.exit(0); }
 }, 5000).unref();

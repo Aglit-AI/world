@@ -15,10 +15,15 @@ const loaded=new Map();
 async function catalog(kind,signal){
   if(loaded.has(kind))return loaded.get(kind);
   const doc=await data('orbits-'+kind,signal);
-  if(!loaded.has(kind)&&!signal.aborted)loaded.set(kind,doc.rows.map(orbit));
+  if(!loaded.has(kind)&&!signal.aborted)loaded.set(kind,doc.rows.map(record=>orbit(record,kind)));
   return loaded.get(kind);
 }
-function orbit(record){
+export async function savedMinor(kind,id){
+  if(!groups.some(([key])=>key===kind))return;
+  const rows=await catalog(kind,new AbortController().signal);
+  return rows.find(row=>row.name===id)?.body;
+}
+function orbit(record,kind){
   const row=elements(record);
   row.pos=xyz(0,0,0);
   row.update=jd=>{
@@ -34,7 +39,7 @@ function orbit(record){
   row.radius=(row.diameter||1329*10**(-record[11]/5)/Math.sqrt(.15))/2;
   let target;
   Object.defineProperty(row,'body',{get(){
-    return target??={id:row.name,minor:true,radius:row.radius,at(date){
+    return target??={id:row.name,minor:true,kind,radius:row.radius,at(date){
       row.update(2451545+MakeTime(date).tt);
       return row.pos.clone();
     }};

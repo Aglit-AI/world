@@ -17,7 +17,7 @@ export function groundFlora(frame,roads,ground,origin,blocked,root){
   }
   function fits(p){
     const {x,z,r}=p;
-    if(blocked(x,z)||!roads.clearSite(x,z,r)||roads.fishingWater(x,z,true))return false;
+    if(roads.campusFloor?.(x,z,ground(x,z))||blocked(x,z)||!roads.clearSite(x,z,r)||roads.fishingWater(x,z,true))return false;
     if(!['woods','grass','scrub','field'].includes(roads.surface(x,z)))return false;
     // Art can load after the street. Honor the same local footprint and
     // camera clearance as generated trees, including for late shrub meshes.

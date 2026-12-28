@@ -40,7 +40,7 @@ export function airRetention(meters,speed,dt,poweredMount){
 // as the feet clear the pad. Do not auto-accelerate into deep space.
 export function rocketLift(ride,it,meters){
   if(!ride?.takingOff)return false;
-  if(it.drop||it.jumpHeld||meters>=100000||(meters>1&&Math.hypot(it.moveX,it.moveZ)>.05))
+  if(it.drop||it.jumpHeld||meters>=100000||(meters>10&&Math.hypot(it.moveX,it.moveZ)>.05))
     ride.takingOff=false;
   return ride.takingOff;
 }

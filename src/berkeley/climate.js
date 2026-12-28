@@ -1,4 +1,5 @@
 // Coordinates are from the game map. Never request device location.
+import {sceneTime} from './astronomy.js';
 import timeZoneAt from '../../assets/vendor/tz-lookup.js';
 // Amount of sky covered, separate from visibility and precipitation.
 // Nearby US station reports describe each cloud layer by its coverage.
@@ -54,14 +55,14 @@ function degreesC(value,unit){
 
 export function climate(frame){
   const local={weather:'clear',rainScale:1,cloudCover:null,lightning:false,label:'Checking weather…',zone:'America/Los_Angeles'};
-  let clock,lastSecond=-1,reading,previousDate,previousHour;
+  let clock,lastSecond=null,reading,previousDate,previousHour;
   function zone(id){
     clock=new Intl.DateTimeFormat('en-GB',{timeZone:id,hourCycle:'h23',hour:'2-digit',minute:'2-digit',second:'2-digit',day:'2-digit',month:'2-digit',year:'numeric'});
-    local.zone=id;lastSecond=-1;previousDate=previousHour=undefined;
+    local.zone=id;lastSecond=null;previousDate=previousHour=undefined;
   }
   zone(local.zone);
   local.time=()=>{
-    const now=Date.now(),second=Math.floor(now/1000);
+    const now=sceneTime(),second=Math.floor(now/1000);
     if(lastSecond!==second){
       const v=Object.fromEntries(clock.formatToParts(now).map(p=>[p.type,p.value]));
       local.clockText=v.hour+':'+v.minute;

@@ -1,3 +1,4 @@
+import {plush} from '../../pet/plush.js';
 import * as T from 'three';
 import {divePets} from '../../divePets.js';
 import {chart} from './chart.js';
@@ -27,7 +28,7 @@ export async function openWater(loc,name,cancel,previous,arrival=false){
   // Vary mobile animals between visits. Keep a single seed while swimming
   // across adjacent bathymetry patches, including a return to the same bay.
   const seed=previous?.seed??Math.floor(Math.random()*2147483647);
-  const site={dive,name:title,loc:[a,b],continuous:true,seed};
+  const site={dive,name:title,loc:[a,b],continuous:true,seed,dolphinCat};
   const [data,regional,grid,survey]=await Promise.all([
     dive?tile(dive,signal):soundings(loc,signal).then(depth=>({depth,schools:[]})),
     schoolsHere(lat,lon,signal).catch(()=>[]),
@@ -165,4 +166,16 @@ export async function openWater(loc,name,cancel,previous,arrival=false){
     },
     dispose(){roaming.abort();lens.release();world.dispose()}
   };
+}
+
+// A fantasy mount, never a recordable wildlife encounter. Keep the seat
+// centred on the swimmer and the flukes behind the rider.
+function dolphinCat(style){
+  const pet=plush('dolphin_cat',{outfit:style});
+  const body=pet.root;
+  body.name='dolphin_cat';
+  body.children[0].rotation.y=Math.PI;
+  return {body,style,dispose:pet.dispose,follow(dt,speed){
+    pet.tick(dt,{speed:speed||0});
+  }};
 }

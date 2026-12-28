@@ -85,6 +85,8 @@ function judge() {
       geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, draws: stage.look.stats.calls };
   }
   clearWindow();
+  // Intentional idle gaps in the artist viewer aren't evidence of GPU overload.
+  if (globalThis.worldPreview?.economyQA && mid <= 1000/6+18 && (stage.gpuMs()??0)<15) return;
   if (mid > 39 || p95 > 55 || stalls >= 2) pressureUntil = at + 3500;
   if (Q.held || at < Q.quietTo) return;
   const skip = STEPS[Q.step].skip, cap = G.settings.fps === '30' ? 30 : 60 / skip, want = 1000 / cap, gpu = stage.gpuMs();

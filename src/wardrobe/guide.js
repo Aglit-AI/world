@@ -1,3 +1,4 @@
+import { t } from '../i18n.js';
 // Shared by Berkeley and the optional village. Loading a guide must not
 // start the village quest chain or require its opening cinematic.
 import {G, on, emit} from '../core.js';
@@ -21,7 +22,7 @@ if (!NPCS.lucas_npc) {
 }
 
 DIALOGUES.lucas_idle = Object.assign(lines(() => [
-  ['lucas_npc', 'Hi, ' + playerName() + '! I’m Lucas, the Creator. Open chat and type @Lucas to ask what’s nearby or tell me what needs fixing. Your message and game location go to the team.'],
+  ['lucas_npc', t('chat.lucasHello','Hi, {name}!',{name:playerName()}) + ' ' + t('chat.lucasIntro','I’m Lucas, the Creator. Type @Lucas in chat to tell me what you’d like fixed or changed in the game. The team receives your message and in-game location.')],
 ]), {
   choices: [
     { text: 'Ask Lucas for a world fix.', reportPlace:true },

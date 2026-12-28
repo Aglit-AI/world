@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {position,LY} from './models.js';
+import {sightline,LY} from './models.js';
 import {nebulae,visibleDeep} from './deepSky.js';
 import {t} from '../i18n.js';
 import {loadBeacons} from './universe.js';
@@ -71,7 +71,7 @@ export function bearings(G,observer,label,signal){
       if(!enabled||G.mode!=='play')return;
     }
     q.copy(camera.quaternion).invert();
-    earth.copy(position(bodies[0],date)).sub(observer);
+    earth.copy(sightline(bodies[0],date,observer)).sub(observer);
     const d=earth.length(),h2=d*d-6371*6371;
     const w=innerWidth,h=innerHeight,placed=[];
     const k=h*.5/Math.tan(camera.fov*Math.PI/360);
@@ -91,6 +91,8 @@ export function bearings(G,observer,label,signal){
     }
     for(const body of bodies){
       if(fade>0&&body.galaxy&&body.center&&body!==selected)distant.push(body);
+      if(body.type&&(body===selected||fade>0&&(!body.host||d>=55000*LY)))distant.push(body);
+      if((body.exoplanet||body.system!=null)&&body.center&&observer.distanceToSquared(body.center)<(.25*LY)**2)candidates.push(body);
       if(body.craft&&d>70000)continue;
       if(body.center||body.parent&&!body.craft&&body!==selected)continue;
       if(body.radius&&!body.galaxy)candidates.push(body);
@@ -107,12 +109,24 @@ export function bearings(G,observer,label,signal){
     for(const body of visible){
       const r=radiusOf(body);
       if(body.craft||body.id==='Earth'||!r)continue;
-      const dir=position(body,date).clone().sub(observer);
+      const dir=sightline(body,date,observer).clone().sub(observer);
       // Local moons and resolved exoplanets can be visible without a
       // label. Reuse the pilot's culled set for the centre interaction.
       if((body.parent&&body!==selected||body.rock||body.star)&&
          dir.lengthSq()<(k*r*10)**2)candidates.push(body);
       if(dir.lengthSq()<r*r*1e6)shadows.push({dir,body,limb:dir.lengthSq()-r*r});
+    }
+    // Test both the actual ray and a displaced label against nearer
+    // bodies. A HUD margin can otherwise push a star name onto a planet.
+    function blocked(body,km){
+      const along=delta.dot(earth);
+      if(body.id!=='Earth'&&along>0&&along*along>h2&&along-Math.sqrt(along*along-h2)<km)return true;
+      for(const {body:b,dir,limb} of shadows){
+        if(b.id===body.id)continue;
+        const z=dir.dot(delta);
+        if(z>0&&z*z>limb&&z-Math.sqrt(z*z-limb)<km)return true;
+      }
+      return false;
     }
     let labels=0,deepLabels=0,best=Infinity,aimed=null,hit=Infinity;
     projected.length=0;ids.clear();
@@ -121,21 +135,15 @@ export function bearings(G,observer,label,signal){
     if(stars)candidates.push(...stars);
     candidates.push(...distant);
     for(const body of candidates){
-      const deep=body.galaxy||body.nebula;
+      const deep=body.galaxy||body.nebula||!!body.type;
       if(ids.has(body.id))continue;
       ids.add(body.id);
-      delta.copy(position(body,date)).sub(observer);
+      delta.copy(sightline(body,date,observer)).sub(observer);
       const km=delta.length();
       const radius=radiusOf(body)||0;
-      if(!km||km<=radius||(!deep&&!body.star&&!body.rock&&km>(body.craft?60000:body===selected?1e14:8e9)))continue;
+      if(!km||km<=radius||(!deep&&!body.star&&!body.rock&&!body.exoplanet&&km>(body.craft?60000:body===selected?1e14:8e9)))continue;
       delta.normalize();
-      const along=delta.dot(earth);
-      if(body.id!=='Earth'&&along>0&&along*along>h2&&along-Math.sqrt(along*along-h2)<km)continue;
-      if(shadows.some(({body:b,dir,limb})=>{
-        if(b.id===body.id)return false;
-        const z=dir.dot(delta);
-        return z>0&&z*z>limb&&z-Math.sqrt(z*z-limb)<km;
-      }))continue;
+      if(blocked(body,km))continue;
       delta.applyQuaternion(q);
       let x=delta.x*k/Math.max(.001,-delta.z),y=-delta.y*k/Math.max(.001,-delta.z);
       if(delta.z>=0)continue;
@@ -165,6 +173,8 @@ export function bearings(G,observer,label,signal){
     const small=h<530;
     const top=-h*.5+(small?62:94),bottom=h*.5-(small?72:108);
     const phone=w<600&&h>600;
+    const touch=document.documentElement.classList;
+    const pad=touch.contains('tc-on')?(touch.contains('tc-left')?-1:1):0;
     const readout=top+(phone?90:small?40:64);
     const chat=phone?-h*.5+(w<390?254:205):top;
     projected.sort((a,b)=>Number(b.body===aimed)-Number(a.body===aimed)||a.priority-b.priority);
@@ -181,13 +191,23 @@ export function bearings(G,observer,label,signal){
         craft.push({body,x,y,km,px,alpha:dot*(1-T.MathUtils.smoothstep(km,18000,60000))});
         continue;
       }
-      const half=Math.min(w*.45,Math.max(18,label(body).length*3.6+6));
+      const name=label(body)+(body.type==='hole'&&!body.binaryPeriod?' · '+t('space.hole','Black hole'):'');
+      const half=Math.min(w*.45,Math.max(18,name.length*3.6+6));
       const anchorX=x,anchorY=y;
       const ceiling=phone&&x+half>-14?chat:x-half<Math.min(90,262-w/2)?readout:top;
       x=T.MathUtils.clamp(x,-w*.5+half+6,w*.5-half-6);
       const limit=v=>T.MathUtils.clamp(v,ceiling,bottom);
-      const clashes=v=>placed.some(p=>Math.abs(x-p.x)<half+p.half&&Math.abs(v-p.y)<18)||
-        x+half>10&&x-half<178&&v>9&&v<66;
+      const clashes=v=>{
+        if(placed.some(p=>Math.abs(x-p.x)<half+p.half&&Math.abs(v-p.y)<18)||
+          x+half>10&&x-half<178&&v>9&&v<66)return true;
+        if(body===aimed)return false;
+        // Keep the sky clear behind the thumbstick and the rise/boost
+        // buttons, including when the player mirrors the touch layout.
+        if(pad&&(pad*x+half>w*.5-192&&v>h*.5-(small?170:265)||
+          half-pad*x>w*.5-170&&v>h*.5-(small?112:155)))return true;
+        delta.set(x,-v,-k).normalize().applyQuaternion(camera.quaternion);
+        return blocked(body,km);
+      };
       y=limit(y-Math.min(h*.28,rim+14));
       if(clashes(y)){
         const other=limit(anchorY+Math.min(h*.22,rim+16));
@@ -206,9 +226,9 @@ export function bearings(G,observer,label,signal){
         tag.style.cssText='position:absolute;top:50%;left:50%;white-space:nowrap;line-height:14px;text-align:center;font-weight:600';
         panel.append(tag);
       }
-      const text=label(body);
+      const text=name;
       if(text!==tag.textContent)tag.textContent=text;
-      const color=body===aimed?'#ffdf86':deep?(body.nebula?'#e0ccff':'#c8ddff'):'';
+      const color=body===aimed?'#ffdf86':body.type==='hole'?'#ffbb8a':deep?(body.nebula?'#e0ccff':'#c8ddff'):'';
       if(tag.labelColor!==color){tag.style.color=color;tag.labelColor=color;}
       if(deep){
         if(!tag.firstElementChild){
@@ -219,6 +239,7 @@ export function bearings(G,observer,label,signal){
         }
         // The dot stays on the real projection when its name shifts near an edge.
         tag.firstElementChild.style.transform='translate(-50%,-50%) translate('+Math.round(anchorX-x)+'px,'+Math.round(anchorY-y-14)+'px)';
+        tag.firstElementChild.hidden=rim>5;
         const opacity=body===aimed?'1':body===selected?'.9':String(Math.round(82*fade)/100);
         if(tag.style.opacity!==opacity)tag.style.opacity=opacity;
         if(+opacity>=.1)visibleDeep.add(body);

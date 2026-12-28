@@ -300,6 +300,16 @@ html.tc-on body:has(.sky-land,.sky-water) #net.docked .net-hud {
 #ui-root .menu-x:is(:hover,:focus-visible),.L-title .make-look .look-back:hover,.L-title .make-look .look-launch button:hover {
   background:#ffdfa0!important;box-shadow:0 0 0 3px #ffd88077;
 }
+#ui-root .menu-head .journal-map-link {
+  display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;flex:none;
+  padding:5px 14px;color:#fff9ed;border:1px solid var(--world-gold);border-radius:14px;
+  font:700 18px/1 var(--f-body);background:#162c4666;cursor:pointer
+}
+#ui-root .menu-head .journal-map-link:is(:hover,:focus-visible) {background:var(--world-active);color:var(--world-ink)}
+@media(max-width:480px) {
+  #ui-root .menu-head .journal-map-link {font-size:16px;padding-inline:8px;gap:4px}
+  #ui-root .menu-head .journal-map-link svg {display:none}
+}
 #ui-root .menu-head .menu-purse .chip {color:var(--world-ink)}
 .menu-panel .btn,.modal-card .btn,dialog.angler button {min-height:44px;font-family:var(--f-body);border-radius:13px}
 #ui-root .modal-card h3,dialog.angler h3 {font:700 24px/1.15 var(--f-display);letter-spacing:normal}
@@ -822,3 +832,18 @@ html.world-keyboard #ui-root .wl-journal .wl-shortcut {display:flex;width:auto;m
 #ui-root .wl-journal .pet-equipment .bag-bike {width:100%;min-width:0;height:auto;min-height:48px;padding:7px;gap:6px;font-size:16px}
 #ui-root .wl-journal .pet-equipment .bag-bike svg {width:25px;height:25px;flex:none}
 #ui-root .wl-journal .pet-equipment .bag-bike span {font-size:13px;padding:4px 7px}
+
+#ui-root .site-plans {
+  width:100%; height:100%; min-height:0; display:flex; flex-direction:column;
+  align-items:center; gap:7px; padding:10px; background:var(--world-surface);
+  color:var(--world-ink); font:15px/1.3 var(--f-body); box-sizing:border-box;
+}
+.site-plans>div {max-width:100%}
+.site-plans select,.site-plans>button {font:inherit;color:inherit;background:#fff9ec;
+  border:1px solid #bfad8b;border-radius:10px;padding:5px 14px;min-height:44px;max-width:100%}
+.site-plans>svg,.site-plans>.plan-detail {flex:1;min-height:0;width:100%;background:#f5f1e1}
+.site-plans>p {margin:0;text-align:center}
+.site-plans>a {font-size:12px;color:inherit}
+.site-plans>button:focus-visible,.site-plans select:focus-visible {outline:3px solid #176560}
+
+#ui-root .plan-back[hidden]{display:none}

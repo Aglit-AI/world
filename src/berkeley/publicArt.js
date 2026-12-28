@@ -3,7 +3,7 @@ import {localize} from '../i18n.js';
 import {credit,artTerms} from './artCredits.js';
 import {gianniniWorks} from './gianniniArt.js';
 import {anthonyWorks} from './anthonyArt.js';
-import {wallDistance} from './mutianyuPath.js';
+import {wallDistance,forts,approachPath} from './mutianyuPath.js';
 import {outdoorArt,attachedStops} from './outdoorArt.js';
 import {collectArt} from '../artCollection.js';
 import {photographArt} from './artThumbnail.js';
@@ -114,7 +114,7 @@ const views={
   'giza-khafre':[[-164,40,-250],[0,62,0],47],
   'giza-menkaure':[[75,18,-118],[0,28,0],47],
   'chicago-cloud-gate':[[-18,3.6,8],[0,4.8,0],46],
-  'paris-triomphe':[[21,12,65],[0,24,0],60],
+  'paris-triomphe':[[62,12,26],[0,24,0],56],
   'paris-eiffel':[[202,125,146],[0,149,0],84],
   'tokyo-tower':[[176,126,160],[0,155,0],86],
   'dc-washington':[[152,65,58],[0,80,0],74],
@@ -153,6 +153,21 @@ export function artGuide(origin,frame,roads,seals,ground){
     DIALOGUES.world_artwork={lines:[[label.title||label.name,label.fact]],indoorView};
     if(!G.sys.quests.startDialogue('world_artwork'))return false;
     inspection=selected.anchor||selected;
+    if(inspection.wall){
+      // Never fly the camera to an unloaded section hundreds of metres
+      // away. Frame the closest structure, or the current rampart.
+      const u=selected.x-inspection.x,v=selected.z-inspection.z;
+      let a=u,b=v,best=52;
+      for(const [cx,cz] of forts){
+        const d=Math.hypot(u-cx,v-cz);
+        if(d<best){a=cx;b=cz;best=d}
+      }
+      // The pedestrian apron has its own view up the gate steps.
+      if(Math.hypot(selected.x-inspection.view[0],selected.z-inspection.view[1])<6){
+        [a,b]=approachPath[0];
+      }
+      inspection={...inspection,x:inspection.x+a,z:inspection.z+b};
+    }
     collectArt(id, work, ready => photographArt(G.sys.real, view, G.three.camera, ready));
     return true;
   }};
@@ -160,7 +175,16 @@ export function artGuide(origin,frame,roads,seals,ground){
     if(version===(roads.artGeneration??roads.generation)&&home===frame.home&&seen===campusRevision)return;
     seen=campusRevision;
     version=roads.artGeneration??roads.generation;home=frame.home;
-    points=roads.artPoints().filter(q=>q.work||artworks[q.id]);
+    // A long wall may occupy several streamed cells. The journal,
+    // nearby guides, camera and prompt still refer to one installation.
+    let ridge=false;
+    points=roads.artPoints().filter(q=>{
+      if(q.wall){
+        if(ridge||!q.group?.parent?.visible||!q.group.visible)return false;
+        ridge=true;
+      }
+      return q.work||artworks[q.id];
+    });
     if(home)for(const group of campusArt.values())for(const point of group){
       const work=artworks[point.id];
       // Offer the same action at the pedestrian overlook as at the base.
@@ -173,14 +197,22 @@ export function artGuide(origin,frame,roads,seals,ground){
     item.enabled=false;selected=null;
     if(G.focus===item)G.focus=null;
   }
-  function follow(x,z,inside){
+  function follow(x,z,inside,indoorArt=null){
     const p=G.player;
-    if(inside||G.mode!=='play'||(!p.grounded&&!p.ride)||p.deck||p.seat||p.climb?.on||p.action){hide();return}
+    if((inside&&!indoorArt)||G.mode!=='play'||(!p.grounded&&!p.ride)||p.deck||p.seat||p.climb?.on||p.action){hide();return}
     const now=performance.now();
     if(now-last<150&&version===(roads.artGeneration??roads.generation)&&home===frame.home&&seen===campusRevision)return;
     last=now;refresh();
     let best=null,dist=Infinity;
     for(const q of points){
+      if(indoorArt&&q.id!==indoorArt)continue;
+      if(q.id==='berkeley-monmouth'){
+        // Keep the Glade map destination. Load the mural on approach,
+        // but reserve Examine for visitors near its wall in Heyns.
+        const distance=Math.hypot(x-q.x,z-q.z);
+        if(distance<95)q.group?.userData.prepareArtwork?.(q.id);
+        if(indoorArt!==q.id||distance>7||p.pos.y<origin.y+q.viewBase-6.2)continue;
+      }
       if(q.group&&(!q.group.parent?.visible||!q.group.visible))continue;
       // A large work can be inspected along its perimeter or from its
       // map overlook. Sample ground at the visitor, not under the monument.
@@ -212,7 +244,7 @@ export function artGuide(origin,frame,roads,seals,ground){
          Math.hypot(x-best.view[0],z-best.view[1])>1){hide();return}
     }
     const surface=origin.y+ground(best.x,best.z);
-    const y=best.wall&&p.pos.y>=surface-1&&p.pos.y<surface+20?p.pos.y:surface;
+    const y=best.id==='berkeley-monmouth'?p.pos.y:best.wall&&p.pos.y>=surface-1&&p.pos.y<surface+20?p.pos.y:surface;
     if(!Number.isFinite(y)){hide();return}
     selected=best;
     Object.assign(item,{id:'art_'+best.id,ref:best.id,label:(best.work||artworks[best.id]).name,
@@ -248,7 +280,7 @@ export function artGuide(origin,frame,roads,seals,ground){
     const works=new Map();
     for(const q of points){
       if(q.group&&(!q.group.parent?.visible||!q.group.visible))continue;
-      const d=Math.min(Math.hypot(x-q.x,z-q.z),q.second?Math.hypot(x-q.second[0],z-q.second[1]):Infinity);
+      const d=q.wall?wallDistance(x-q.x,z-q.z):Math.min(Math.hypot(x-q.x,z-q.z),q.second?Math.hypot(x-q.second[0],z-q.second[1]):Infinity);
       if(d>radius||d>=(works.get(q.id)?.distance??Infinity))continue;
       const work=q.work||artworks[q.id];
       if(work)works.set(q.id,{id:q.id,name:work.title||work.name,distance:d,tier:q.detailTier,source:'authored'});

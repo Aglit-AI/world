@@ -345,7 +345,7 @@ function frame() {
   const combined = sharedJump();
   const swimming=!!G.sys.real && G.player.state==='swim';
   T.btn.fly.classList.toggle('off', swimming || !canFly() || combined);
-  const dashLabel = G.sys.space?.airborne ? t('space.boost','Boost') :
+  const dashLabel = G.sys.space?.airborne || G.player.ride?.space ? t('space.boost','Boost') :
     G.sys.real ? t('controls.sprint','Sprint') : t('touch.dash','Dodge');
   if (T.btn.dash.getAttribute('aria-label') !== dashLabel) T.btn.dash.setAttribute('aria-label', dashLabel);
   const gliding = !G.sys.space && G.player.state === 'glide', rising = poweredFlight();

@@ -25,7 +25,7 @@ const GM={Sun:132712440041.279419,Mercury:22031.868551,Venus:324858.592,
   Tethys:41.21353,Dione:73.11607,Rhea:153.94175,Titan:8978.1371,
   Iapetus:120.51511,Ariel:83.5,Umbriel:85.1,Titania:226.9,Oberon:205.3,Miranda:4.3,Triton:1428.49546};
 export function mu(body){
-  return GM[body.id]||body.gravity*body.radius**2/1000||0;
+  return GM[body.id]||body.gm||body.gravity*body.radius**2/1000||0;
 }
 export function gravity(body,altitude){
   return 1000*mu(body)/(body.radius+altitude/1000)**2;

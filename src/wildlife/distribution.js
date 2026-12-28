@@ -1,10 +1,12 @@
 // Public, coarse area records only. City IDs are release-local, numeric taxon IDs persist.
+import {regionalBirdCell,regionalBirdAreas} from './birdRanges.js';
 import {readPage} from '../speciesReader.js';
 import {cellAt,cellRows,rangeCells,marineCells,areaDirectory,surveyRows} from './grid.js';
 import {lifeReference,colStart,fishIdentity} from './life.js';
 
 export function inArea(city,lat,lon){
   if(typeof city==='number')return cellAt(lat,lon)===city;
+  if(city.birdCell!=null)return regionalBirdCell(lat,lon)===city.birdCell;
   const [,a,b,radius]=city;
   const dx=((lon-b+540)%360-180)*Math.cos((lat+a)*Math.PI/360);
   return Math.hypot(lat-a,dx)*111.2<=radius;
@@ -43,10 +45,15 @@ export async function possibleAreas(id,scientific,signal){
   if(['Sciurus niger','Falco peregrinus','Corvus brachyrhynchos','Spinus psaltria','Aphelocoma californica'].includes(scientific)){
     if(!cities.some(c=>inArea(c,37.8721,-122.259)))cities.unshift(['UC Berkeley',37.8721,-122.259,.62]);
   }
-  const cells=row?await rangeCells(row[0],signal).catch(()=>[]):[];
-  if(row?.[0]>=colStart&&!cities.length&&!cells.length){
+  const [cells,regional]=await Promise.all([
+    row?rangeCells(row[0],signal).catch(()=>[]):[],
+    row?.[5]==='Aves'?regionalBirdAreas(row[0],signal).catch(()=>[]):[]
+  ]);
+  // A live report may support this species outside its baked areas.
+  if(row&&(row[0]<1000000000||row[0]>=colStart)){
     const live=(await import('./nearby.js')).nearbyEvidence(row[0]);
-    if(live)cities.push(live.city);
+    if(live&&live.row[1]===row[1]&&!cities.some(c=>inArea(c,live.city[1],live.city[2]))&&
+       !cells.some(c=>cellAt(c.lat,c.lon)===cellAt(live.city[1],live.city[2])))cities.push(live.city);
   }
   const marine=(await import('./marineLife.js')).marineByName.get(scientific);
   if(marine){
@@ -84,7 +91,7 @@ export async function possibleAreas(id,scientific,signal){
     if(Math.abs(lat)>85)continue;
     cells.push({name:'OBIS speciesgrids · '+lat+'°, '+lon+'°',lat,lon,bits:4,zoom:6});
   }
-  return cities.map(([name,lat,lon,radius,,checklist,key])=>({name,lat,lon,radius,checklist,key,zoom:Math.min(10,Math.max(5,Math.floor(Math.log2(12000*Math.cos(lat*Math.PI/180)/radius))))})).concat(cells);
+  return cities.map(([name,lat,lon,radius,,checklist,key])=>({name,lat,lon,radius,checklist,key,zoom:Math.min(10,Math.max(5,Math.floor(Math.log2(12000*Math.cos(lat*Math.PI/180)/radius))))})).concat(cells,regional);
 }
 
 // Keep both directions of the same release in sync. A circle or a grid cell
@@ -95,7 +102,9 @@ export function distribution(){
     flight?.abort();flight=null;areas=areaKey=undefined;attemptAt=0;
   }
   function follow(lat,lon,now){
-    if(now<attemptAt)return;
+    // During a CDN retry delay allow the same bounded observation lookup
+    // as an uncovered area. A pending page still returns undefined.
+    if(now<attemptAt)return null;
     if(!book||!grid&&now>=refreshAt){
       if(!flight){
         const req=flight=new AbortController();

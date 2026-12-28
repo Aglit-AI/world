@@ -24,6 +24,26 @@ const forwarded = [
   'Upgrade', 'Sec-WebSocket-Key', 'Sec-WebSocket-Version', 'Sec-WebSocket-Extensions', 'Sec-WebSocket-Protocol',
 ];
 
+// Best-effort, per-isolate protection for distinct floor-plan reads. Normal
+// repeat opens are free. No persistence, third-party calls or checks on the
+// static CDN path. A shared campus connection may serve many players.
+const planReads = new Map();
+function allowPlan(request, path) {
+  const visitor = request.headers.get('CF-Connecting-IP');
+  if (!visitor) return true;
+  const now = Date.now();
+  let row = planReads.get(visitor);
+  if (!row || now >= row.until) {
+    if (!row && planReads.size >= 2048) planReads.delete(planReads.keys().next().value);
+    row = { until: now + 60000, seen: new Set() };
+    planReads.set(visitor, row);
+  }
+  if (row.seen.has(path)) return true;
+  if (row.seen.size >= 48) return false;
+  row.seen.add(path);
+  return true;
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url), here = url.origin;
@@ -40,6 +60,11 @@ export default {
     }
     const game = exact(env.GAME_ORIGIN);
     if (!game) return away();
+    if (url.pathname.startsWith('/floor-plans/')) {
+      if (request.headers.get('Sec-Fetch-Site') === 'cross-site') return new Response(null,{status:403,headers:plain});
+      if (url.pathname.length > 256) return new Response(null,{status:414,headers:plain});
+      if (!allowPlan(request,url.pathname)) return new Response(null,{status:429,headers:{...plain,'Retry-After':'60'}});
+    }
     // Public forecasts only. Auth, saves, WebSockets and private data
     // never enter the shared cache. The game host stays offline.
     if (url.pathname === '/weather') {

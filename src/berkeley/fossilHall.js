@@ -1,21 +1,31 @@
 import {collectSpecimen,deepTimeSpecimens} from './specimens.js';
-import {deepTime} from './deepTime.js';
+import {eastGallery} from './rotunda.js';
+import {galleryFit,hall} from './galleryPlans.js';
 
 // Smithsonian NMNH, first floor. Reconstruct the feeding mount and its
 // surrounding bay. The rest of the hall is outside this small indoor scene.
 import {Vector4} from 'three';
+import {t} from '../i18n.js';
 import {glazing} from './glazing.js';
-// The portico is a separate group. Align both layers with the four
-// windows flanking the entry. Retain the hall's independent guard solids.
+// The portico and the room are separate groups. Register the two
+// occupied rows to the exterior rhythm in museumApproach. Skip the
+// partition at x=12 and the end return, never cut through a cross wall.
 export function windows(group,entry,front){
+  const pitch=3.46,first=5.51;
   const w=glazing(group,`
-    if(p.z>8.53&&p.z<dims.x+.48&&abs(abs(abs(p.x)-7.24)-1.73)<.776&&
-      (abs(p.y-2.16)<1.197||abs(p.y-7.14)<1.197))discard;`,new Vector4(front,0,0,0));
+    if(p.z>8.53&&p.z<dims.x+.48&&
+      (abs(p.y-2.16)<1.197||abs(p.y-7.14)<1.197)){
+      float bay=(abs(p.x)-dims.y)/dims.z;
+      float indexX=floor(bay+.5);
+      if(indexX>=0. && (indexX<=1. || (p.x>0. && indexX>=3. && indexX<=8.)) &&
+          abs(bay-indexX)*dims.z<.776)discard;
+    }`,new Vector4(front,first,pitch,0));
   w.limit([-10,.88,8.5],[10,8.45,front+.52]);
+  w.limit([15,.88,8.5],[34.1,8.45,front+.52]);
   const deep=front+.49-8.64,mid=8.64+deep/2;
   const {box}=w.frame;
-  for(const s of [-1,1])for(const a of [5.51,8.97])for(const y of [2.16,7.14]){
-    const x=s*a;
+  for(const i of [-2,-1,1,2,4,5,6,7,8,9])for(const y of [2.16,7.14]){
+    const x=Math.sign(i)*Number((first+(Math.abs(i)-1)*pitch).toFixed(2));
     w.pane("portico/"+x+"/"+y,x,y-1.22,y+1.22,front+.21,1.59);
     for(const side of [-1,1]){
       box(0xd5c7ac,x+.79*side,y,mid,.11,2.52,deep);
@@ -30,8 +40,16 @@ export function windows(group,entry,front){
 }
 
 export function plan(){
-  const works=deepTimeSpecimens();
-  return {h:12,r:9,ceiling:10,works,collect:collectSpecimen,pitch:.045,dist:3.25,draw({kit,group,barrier,walkIn=false}){
+  // Keep specimens, approach ranges and inspection cameras in the east bay.
+  const shift=([x,...rest])=>[x+hall.center,...rest];
+  const works=deepTimeSpecimens().map(w=>({...w,station:shift(w.station),arrival:shift(w.arrival),
+    shot:{...w.shot,eye:shift(w.shot.eye),target:shift(w.shot.target)}}));
+  // The same exhibit ID appears beside the desk on the first-floor map.
+  // https://naturalhistory.si.edu/exhibits/african-bush-elephant
+  works.push({id:'nmnh-henry',name:t('art.henry','Henry · African bush elephant'),viewOnly:true,
+    fact:t('art.henry.story','Imagine telling a friend to meet you at the information desk when you could just say “under the elephant.” Henry stands thirteen feet tall. Circle the platform and watch how far those tusks reach past the tip of his trunk.'),
+    station:[0,0,5.58],shot:{eye:[3.56,2.42,7.21],target:[0,2.13,.36],width:5.42,height:4.62}});
+  return {...galleryFit['deep-time'],works,collect:collectSpecimen,pitch:.045,dist:3.25,draw({kit,group,barrier,walkIn=false}){
     const {box,rod}=kit;
     const trim=walkIn ? .25 : 0;
     box(0xb0a99c,0,-.09,-trim/2,24.5,.16,18.5-trim);
@@ -40,7 +58,7 @@ export function plan(){
     box(0xded8c8,0,10.11,0,24.5,.22,18.5);
     for(const s of [-1,1]){
       box(0xf9f9e9,0,9.96,3.3*s,21,.14,4.3);
-      box(0xe4ddca,12.09*s,5,0,.18,10,18.2);
+      if(s<0)box(0xe4ddca,12.09*s,5,0,.18,10,18.2);
       const opening=walkIn&&s===1;
       if(opening){
         for(const a of [-1,1]){
@@ -54,7 +72,7 @@ export function plan(){
         box(0x595549,0,.22,8.88*s,24,.44,.25);
         barrier(0,8.89*s,24,.57);
       }
-      box(0x696250,s*11.89,.22,0,.24,.44,18);
+      if(s<0)box(0x696250,s*11.89,.22,0,.24,.44,18);
       box(0x918a78,0,5.99,8.81*s,24,.17,.4);
       box(0xfff4dd,0,6.15,8.78*s,24,.15,.5);
       for(let x=-10;x<=10;x+=4){
@@ -86,9 +104,6 @@ export function plan(){
         }
       }
     }
-    // Keep visitors clear of the cantilevered tail as well as the raised island.
-    barrier(2.84,0,7.11,4.6);
-    barrier(-3.43,0,5.74,2.95);
-    deepTime(group);
+    eastGallery(group,kit,barrier);
   }};
 }

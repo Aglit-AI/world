@@ -44,6 +44,7 @@ let virtLookX = 0, virtLookY = 0;   // radians since the last update
 let stickX = 0, stickY = 0;         // virtual stick
 
 // mouse / pointer-lock state
+let cursorX=0,cursorY=0;
 let dragButtons = 0, dragX = 0, dragY = 0;
 let locked = false;
 let lockEverWorked = false, lockFails = 0, lockUnavailable = false;   // lockFails: refusals since the last success
@@ -69,7 +70,7 @@ function press(name) { pressed[name] = true; }
 function releaseAll() {
   for (const k in keys) delete keys[k];
   for (const b of BUTTONS) { kbm[b] = false; }
-  dragButtons = 0; edgeLook = 0;
+  dragButtons = 0; edgeLook = cursorX = cursorY = 0;
   mouseDX = 0; mouseDY = 0;
 }
 function onCanvas(e) {
@@ -162,7 +163,20 @@ function onMouseUp(e) {
 function onMouseMove(e) {
   if (fromTouch()) return;
   dragButtons &= e.buttons;
-  const free = !locked && !dragButtons && lockUnavailable && G.mode === 'play' && !G.uiHold && onCanvas(e);
+  const over = !locked && !dragButtons && G.mode === 'play' && !G.uiHold && onCanvas(e);
+  // Captured mice and drags already steer the camera. In a free cursor
+  // browser aim through the pixel under the pointer on the game canvas.
+  cursorX=cursorY=0;
+  const flight=over&&(G.player.ride?.space||G.sys.space?.airborne);
+  if(flight){
+    const box=canvas.getBoundingClientRect();
+    if(box.width&&box.height){
+      cursorX=2*(e.clientX-box.left)/box.width-1;
+      cursorY=1-2*(e.clientY-box.top)/box.height;
+      lastDevice='kbm';
+    }
+  }
+  const free = over && lockUnavailable && !flight;
   edgeLook = 0;
   if (free) {
     const u = e.clientX / Math.max(1, window.innerWidth);
@@ -327,7 +341,7 @@ export function init(ctx) {
   window.addEventListener('mouseup', onMouseUp, passive);
   window.addEventListener('mousemove', onMouseMove, passive);
   window.addEventListener('wheel', onWheel, active);
-  document.documentElement.addEventListener('mouseleave', () => { edgeLook = 0; }, passive);
+  document.documentElement.addEventListener('mouseleave', () => { edgeLook = cursorX = cursorY = 0; }, passive);
   try {   // an embedded browser can forbid capture outright: do not make the player click three times to find out
     const fp = document.featurePolicy;
     if (fp && typeof fp.features === 'function' && fp.features().includes('pointer-lock') && !fp.allowsFeature('pointer-lock')) lockUnavailable = true;   // unknown features also answer 'not allowed'
@@ -340,7 +354,7 @@ export function init(ctx) {
   document.addEventListener('pointerlockchange', onLockChange, passive);
   document.addEventListener('pointerlockerror', onLockError, passive);
   // Leaving play (menu, dialogue, death, title) must never leave a button stuck down.
-  on('mode:changed', () => { kbm.attack = false; G.intent.attackHeldT = 0; dragButtons = 0; edgeLook = 0; });
+  on('mode:changed', () => { kbm.attack = false; G.intent.attackHeldT = 0; dragButtons = 0; edgeLook = cursorX = cursorY = 0; });
 }
 
 /** Fill G.intent from every device. Called first thing each frame in every mode. */
@@ -372,26 +386,29 @@ export function update(dt) {
 
   // --- levels
   const held = (b) => kbm[b] || virt[b] || pad[b];
-  // Keyboard Space and the touch Rise button normally share Jump.
-  // Only a *keyboard* chord changes to boost. Keep Rise independent on
-  // the phone, even with a thumb on the movement stick.
-  const flight=G.sys.space?.airborne;
+  // Space is thrust from the pad through cruise. Touch Rise and gamepad
+  // Jump stay independent, including when a thumb is on the stick.
+  const ride=G.player.ride;
+  const powered=G.mode==='play'&&(G.sys.space?.airborne||ride?.space);
+  if(!powered||locked||dragButtons||G.uiHold||fromTouch()||lastDevice!=='kbm')cursorX=cursorY=0;
+  it.aimX=cursorX;it.aimY=cursorY;
   const navigating=G.sys.space?.navigating;
-  const chord=flight&&kbm.jump&&(len>.05||navigating);
-  it.boost=!!(flight&&(chord||virt.sprint||pad.sprint));
+  const keyBoost=powered&&kbm.jump;
+  it.boost=!!(powered&&(keyBoost||virt.sprint||pad.sprint));
+  if(it.boost&&ride?.space){
+    if(G.sys.space?!G.sys.space.airborne:G.player.grounded)ride.takingOff=true;
+  }
   if(it.boost&&!navigating&&len<=.05)it.moveZ=1;
-  // The usual W + Space chord also boosts a route. Its forward key
-  // must not cancel guidance or keep thrusting through the arrival.
-  if(navigating&&chord&&keys.KeyW&&!mx&&mz>0)it.moveZ=0;
-  it.jumpHeld = held('jump')&&!chord;
-  it.sprint = held('sprint')||it.boost;
+  if(navigating&&keyBoost&&keys.KeyW&&!mx&&mz>0)it.moveZ=0;
+  it.jumpHeld=!!(virt.jump||pad.jump||kbm.jump&&!powered);
+  it.sprint=held('sprint')||it.boost;
   const atk = held('attack');
   it.attackReleased = it.attackHeld && !atk;
   it.attackHeld = atk;
   it.attackHeldT = atk ? it.attackHeldT + dt : 0;
 
   // --- edges (true for this one frame)
-  it.jump = pressed.jump;
+  it.jump = pressed.jump && !(powered && !virt.jump && !pad.jump);
   it.dash = pressed.sprint;
   it.attack = pressed.attack;
   if (pressed.attack && !atk) it.attackReleased = true;   // tap shorter than a frame

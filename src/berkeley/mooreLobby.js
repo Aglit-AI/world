@@ -9,10 +9,14 @@
 import {DoubleSide,Vector4} from 'three';
 import {glazing} from './glazing.js';
 import {t} from '../i18n.js';
+import {G} from '../core.js';
 import {miniature} from './miniatures.js';
 
 const {PI,sin,cos,sqrt,abs,max}=Math;
-const H=13.2,R=5.90,pitch=7,side=3.18,interval=4.877;
+import {mining} from './campusVisitFit.js';
+const {h:H,r:R,pitch,side,interval}=mining;
+const globeHeight=7.92,bulbDrop=.866,bulbPitch=.62;
+const lampOutput=()=>.09+.49*Math.min(1,Math.max(0,G.env.night||0));
 const iron=0x33413e,steel=0x637870,light=0x9aaba0,shade=0x495b54;
 const gold=0xa77540,wood=0x5c361f,umber=0x41291d,glass=0xc6dbe0;
 const bricks=[0xb07849,0xb98252,0xab734b,0xc08b58,0xad7548];
@@ -65,7 +69,97 @@ function paving(k,walkIn){
 
 // Spherical triangular corners carry a circular lantern over a square bay.
 // Winding faces the viewer underneath. The Journal also exposes the outside.
-function vault(k,x,windows){
+// The hanging shades and the bulbs under the steel galleries share one
+// draw. Leave the leadwork, brass, supports and every other surface under
+// the global light. No individual point lights or added shadow passes.
+function lobbyLights(group){
+  const kit=miniature(),fixtures=[];
+  let first=0;
+  function lamp(id,kind,position,level,columns,rows,shape){
+    const count=6*columns*rows;
+    fixtures.push({id:'moore/'+id,kind,position,level,first,count,glass:kind==='pendant'?true:null,
+      lightSource:true,estimated:true,control:'room',group:'moore-hall'});
+    first+=count;
+    kit.surface(columns,rows,shape);
+  }
+  function install(){
+    const lights=kit.mesh(group),m=lights.material;
+    lights.name='Moore Lobby · lamps';
+    Object.assign(lights.userData,{ids:fixtures.map(f=>f.id),lightSource:true,fixtures,
+      revision:'moore-lamps-2',training:false});
+    m.emissive.setHex(0xffe6ba);
+    m.customProgramCacheKey=()=> 'moore-lamps-2';
+    m.onBeforeCompile=shader=>{
+      shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',
+        '#include <emissivemap_fragment>\n totalEmissiveRadiance *= diffuseColor.rgb;');
+    };
+    lights.onBeforeRender=()=>{
+      m.emissiveIntensity=lampOutput();
+    };
+  }
+  return {lamp,install};
+}
+
+// In Berkeley Engineering's HMMB atrium photograph, the light beneath
+// the green glass is centred on the pale floor insets. A second, warmer
+// band follows the ironwork. Only this room's opaque surfaces receive it.
+// Use the nearest lamp on each repeated span, with an analytic falloff
+// for its neighbours. Work per vertex is independent of fixture count.
+function galleryLight(room){
+  const mat=room.material,power={value:lampOutput()};
+  const previous=mat.onBeforeCompile,key=mat.customProgramCacheKey();
+  const before=room.onBeforeRender;
+  room.onBeforeRender=function(...args){
+    before?.apply(this,args);
+    power.value=lampOutput();
+  };
+  mat.customProgramCacheKey=()=>key+'|moore-spill-2';
+  mat.onBeforeCompile=function(shader,renderer){
+    previous.call(this,shader,renderer);
+    shader.uniforms.moorePower=power;
+    shader.vertexShader=`
+      varying vec2 mooreLight;
+      float mooreRow(float a,float d,float y,float run,float n){
+        float gap=run/n;
+        float u=(clamp(floor((a+.5*run)/gap),0.,n-1.)+.5)*gap-.5*run;
+        vec3 q=vec3(a-u,d,y);
+        float r=dot(q,q);
+        // The floor above the lamps intercepts their upward spill.
+        float reach=(1.-smoothstep(.37,.68,y))*(1.-smoothstep(4.05,4.76,-y));
+        return reach*(.14/(1.+.35*r)+.31/(1.+4.0*r));
+      }
+    `+shader.vertexShader.replace('#include <uv_vertex>',`
+      #include <uv_vertex>
+      {
+        vec3 p=position;
+        float bay=clamp(floor(p.x/${pitch.toFixed(4)}+.5),-1.,1.)*${pitch.toFixed(4)};
+        float level=clamp(floor((p.y+.23)/${interval.toFixed(4)})+1.,1.,2.);
+        float dy=p.y-level*${interval.toFixed(4)}+${bulbDrop.toFixed(4)};
+        float row=mooreRow(p.x-bay,abs(p.z)-${side.toFixed(4)},dy,
+          ${pitch.toFixed(4)},${Math.round(pitch/bulbPitch)}.);
+        row+=mooreRow(p.z,abs(p.x)-${(1.5*pitch).toFixed(4)},dy,
+          ${(side*2).toFixed(4)},${Math.round(side*2/bulbPitch)}.);
+        vec3 d=p-vec3(bay,${globeHeight.toFixed(4)},0.);
+        float aperture=(1.-smoothstep(2.76,3.43,abs(p.z)))*
+          (1.-smoothstep(10.1,10.62,abs(p.x)));
+        float shade=(1.-smoothstep(.05,2.0,d.y))*
+          (.12/(1.+.22*dot(d,d))+.19*aperture/(1.+.29*dot(d.xz,d.xz)));
+        float inside=(1.-smoothstep(5.76,5.94,abs(p.z)))*
+          (1.-smoothstep(13.01,13.24,abs(p.x)))*step(-.02,p.y);
+        mooreLight=inside*vec2(row,shade);
+      }
+    `);
+    shader.fragmentShader='uniform float moorePower; varying vec2 mooreLight;\n'+
+      shader.fragmentShader.replace('#include <lights_fragment_end>',`
+        #include <lights_fragment_end>
+        vec3 nearby=mooreLight.x*vec3(1.,.68,.33)+mooreLight.y*vec3(.94,1.,.71);
+        reflectedLight.indirectDiffuse+=diffuseColor.rgb*moorePower*min(nearby,vec3(.41));
+      `);
+  };
+  Object.assign(room.userData,{glass:false,lightSource:false,receivesFixtureGroup:'moore-hall'});
+}
+
+function vault(k,x,windows,lights){
   const a=pitch*.5,base=9.94,rad=2.80;
   const rise=r=>base+sqrt(max(0,2*a*a-r*r)),rim=rise(rad);
   function band(y,r,h,c){
@@ -114,7 +208,7 @@ function vault(k,x,windows){
   },false);
   k.rod(iron,[x,rim+1.49,0],[x,rim+1.61,0],.185);
   // Three suspended, leaded green-glass globes, one under each skylight.
-  const y=7.92;
+  const y=globeHeight;
   k.rod(iron,[x,y+.62,0],[x,rim+1.5,0],.029);
   for(const [dy,r,h,c] of [[.44,.28,.085,iron],[.53,.23,.08,gold],[.6,.14,.1,iron],
     [.68,.075,.1,shade],[-.52,.095,.13,iron],[-.61,.04,.08,gold]]){
@@ -124,7 +218,9 @@ function vault(k,x,windows){
     const d=(v-.5)*PI,t=u*2*PI,r=.487*cos(d);
     return [x+r*cos(t),y+.508*sin(d),r*sin(t)];
   }
-  k.surface(24,12,(u,v)=>[...globe(u,v),v<.24?0x8bb39a:v<.68?0xd3e5b9:0xb4d9bb]);
+  const shadeGlass=(u,v)=>[...globe(u,v),v<.24?0x8bb39a:v<.68?0xd3e5b9:0xb4d9bb];
+  if(lights)lights.lamp('pendant/'+x,'pendant',[x,y,0],'2',24,12,shadeGlass);
+  else k.surface(24,12,shadeGlass);
   function lead(u,v){
     const [a,b,c]=globe(u,v);
     return [x+(a-x)*1.013,y+(b-y)*1.013,c*1.013,shade];
@@ -134,7 +230,7 @@ function vault(k,x,windows){
 }
 
 // A complete gallery panel. Local positive Z is toward the hall.
-function panel(k,x,y,z,width,angle){
+function panel(k,x,y,z,width,angle,lights){
   const c=cos(angle),s=sin(angle),p=(a,b,d)=>[x+c*a+s*d,y+b,z-s*a+c*d];
   function block(col,a,b,d,w,h,t,tilt=0){
     k.box(col,...p(a,b,d),w,h,t,0,angle,tilt);
@@ -146,14 +242,22 @@ function panel(k,x,y,z,width,angle){
   block(iron,0,.955,0,width,.095,.14);
   block(light,0,1.012,0,width,.042,.164);
   block(steel,0,.192,0,width,.038,.061);
-  const braces=Math.round(width/.62),l=width/braces;
+  const braces=Math.round(width/bulbPitch),l=width/braces;
   for(let j=0;j<braces;j++){
     const a=(j+.5)*l-width/2;
     for(const side of [-1,1])
       block(side>0?steel:light,a,-.38,side*.024,Math.hypot(l,.55),.058,.057,side*Math.atan2(.55,l));
     block(steel,a,-.76,0,.098,.126,.092);
-    k.bead(0xffde86,...p(a,-.866,0),.092,.105,.092);
-    k.bead(0xfff8d7,...p(a,-.874,.036),.074);
+    if(lights){
+      const position=p(a,-bulbDrop,0),level=String(Math.round(y/interval));
+      lights.lamp('bulb/'+level+'/'+x+'/'+z+'/'+j,'bulb',position,level,6,4,(u,v)=>{
+        const t=u*2*PI,d=(v-.5)*PI,r=.092*cos(d);
+        return [position[0]+r*cos(t),position[1]+.105*sin(d),position[2]+r*sin(t),v>.7?0xffde86:0xfff8d7];
+      });
+    }else{
+      k.bead(0xffde86,...p(a,-bulbDrop,0),.092,.105,.092);
+      k.bead(0xfff8d7,...p(a,-.874,.036),.074);
+    }
   }
   const bars=Math.round(width/.155);
   for(let j=0;j<bars;j++){
@@ -177,7 +281,7 @@ function pillar(k,x,z,top){
   }
 }
 
-function galleries(k,barrier,walkIn,windows){
+function galleries(k,barrier,walkIn,windows,lights){
   // Shallow side vaults clear the upper walkway at the springing line.
   // Keep the higher semicircular opening beneath the original pendentive.
   const archHeight=t=>walkIn?12.12+1.32*sin(t):9.94+3.5*sin(t);
@@ -197,13 +301,13 @@ function galleries(k,barrier,walkIn,windows){
     k.box(0x90806b,0,y-.126,s*(side+width*.5),2*H,.245,width);
     k.box(0x877a64,s*(H+10.5)/2,y-.126,0,H-10.5,.245,2*side);
     for(const a of [-1,0,1]){
-      panel(k,a*pitch,y,s*side,pitch,s<0?0:PI);
+      panel(k,a*pitch,y,s*side,pitch,s<0?0:PI,lights);
       k.box(iron,a*pitch,y-.283,s*(side+width*.5),.146,.196,width);
     }
-    panel(k,10.5*s,y,0,side*2,-s*PI/2);
+    panel(k,10.5*s,y,0,side*2,-s*PI/2,lights);
   }
   for(const x of [-7,0,7]){
-    vault(k,x,windows);
+    vault(k,x,windows,lights);
     for(const s of [-1,1]){
       // Transverse brick barrels continue the pendentives to the long walls.
       if(walkIn)spandrel(d=>[x+d,s*3.5],s>0);
@@ -237,7 +341,7 @@ function circulation(k,barrier,solid){
   // Behind the arches two stairways rise inward from the side bays
   // to a shared landing. The first balcony is also the cross-passage to
   // the second pair. Keep the upper floor out of each stairwell.
-  const rear=3.10,inner=1.14,outer=7.24,limit=9.76;
+  const {rear,inner,outer,limit}=mining;
   const run=outer-inner,tread=run/27;
   const z=-R-rear*.5,depth=rear-.42;
   box(0x735036,0,7.42,-R-rear-.07,2*H+.3,15.12,.16);
@@ -479,6 +583,12 @@ export function windows(group,door){
       vec2 q=vec2(abs(p.x)-7.0*step(3.5,abs(p.x)),p.z);
       if(dot(q,q)<7.0756)discard;
     }`,new Vector4(step,spring,r,0));
+  const install=w.install;
+  w.install=room=>{
+    if(room)galleryLight(room);
+    // Compose the existing window cuts after the room lighting hook.
+    install(room);
+  };
   w.limit([-13,1,5.8],[13,13.6,6.88]);
   w.limit([-9.72,15.54,-2.75],[9.72,21.62,2.75]);
   const {frame:k,surface,pane}=w,{box,rod}=k;
@@ -543,10 +653,12 @@ export function plan(){
       shot:{eye:[-5.86,3.38,1.92],target:[2.6,7.66,-3.18],width:14.4,height:8.89}}
   ];
   return {h:H,r:R,ceiling:15.56,works,pitch:-.092,dist:3.24,
-    draw({kit,barrier,walkIn=false,solid,windows}){
+    draw({kit,group,barrier,walkIn=false,solid,windows}){
       paving(kit,walkIn);
       walls(kit,barrier,walkIn,windows);
-      galleries(kit,barrier,walkIn,windows);
+      const lights=walkIn&&group?lobbyLights(group):null;
+      galleries(kit,barrier,walkIn,windows,lights);
+      lights?.install();
       if(walkIn)circulation(kit,barrier,solid);
     }};
 }

@@ -4,11 +4,16 @@ const land=new Set(['grass','scrub','woods','field','grounds']);
 const oceanMammal=/^(Balaenopteridae|Eschrichtiidae|Delphinidae|Phocoenidae|Otariidae|Phocidae)$/;
 const freshwaterFish=/^(Cyprinidae|Leuciscidae|Gobionidae|Nemacheilidae|Siluridae|Prochilodontidae|Channidae|Centrarchidae|Salmonidae|Percidae|Ictaluridae|Cichlidae|Catostomidae|Esocidae|Cottidae|Fundulidae|Poeciliidae|Osmeridae|Acipenseridae|Gasterosteidae|Anguillidae)$/;
 const shoreBird=/^(Scolopacidae|Charadriidae|Recurvirostridae|Ardeidae|Threskiornithidae|Rallidae|Haematopodidae)$/;
-export function niche({cl,habitat,order,family}){
+export function niche({cl,habitat,order,family,places}){
   let site='green',motion='still';
   if(cl==='Aves'){
     motion='bird';
-    if(shoreBird.test(family)||habitat==='Wetland'||habitat==='Riverine')site='bank';
+    // Coarse reports of commensals must not populate open wilderness.
+    if(places?.[0]?.city?.birdCell!=null&&habitat==='Human Modified')site='urban';
+    else if(family==='Spheniscidae'||/^(Procellariiformes|Phaethontiformes|Suliformes)$/.test(order)||
+       (family==='Laridae'&&!habitat))site='coast';
+    else if(shoreBird.test(family)||habitat==='Wetland'||habitat==='Riverine'||
+       (!habitat&&/^(Anseriformes|Podicipediformes|Gaviiformes)$/.test(order)))site='bank';
     else if(habitat==='Coastal'||habitat==='Marine')site='coast';
     else if(habitat==='Forest'||habitat==='Woodland')site='woods';
     else if(habitat==='Shrubland')site='scrub';
@@ -52,6 +57,7 @@ export function terrain(roads,x,z){
     if(kind==='lake'||kind==='stream')return ['fresh'];
     return [];
   }
+  if(surface==='urban'||surface==='hard')return ['urban'];
   if(!land.has(surface)&&surface!=='sand'&&surface!=='stone')return [];
   const out=[];
   if(land.has(surface))out.push('green');

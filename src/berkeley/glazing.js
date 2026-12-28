@@ -48,10 +48,11 @@ export function glazing(group,shape,dimensions=new T.Vector4()){
       previous.call(this,shader,renderer);
       shader.uniforms.glazingFromWorld={value:fromWorld};
       shader.uniforms.glazingDims={value:dimensions};
+      // The landscape shader replaces project_vertex before this hook.
       // mvPosition includes instance and batch transforms. Undo only the
       // rigid camera transform so even a merged block shares the room frame.
       shader.vertexShader='uniform mat4 glazingFromWorld; varying vec3 glazingPoint;\n'+
-        shader.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
+        shader.vertexShader.replace('#include <clipping_planes_vertex>',`#include <clipping_planes_vertex>
         vec3 glazingWorld=(mvPosition.xyz-viewMatrix[3].xyz)*mat3(viewMatrix);
         glazingPoint=(glazingFromWorld*vec4(glazingWorld,1.0)).xyz;`);
       shader.fragmentShader='uniform vec4 glazingDims; varying vec3 glazingPoint;\n'+
@@ -64,7 +65,7 @@ export function glazing(group,shape,dimensions=new T.Vector4()){
     };
   }
   function install(skin){
-    apply(skin.material);
+    if(skin)apply(skin.material);
     sheet(panes,group,components);
     const trim=frame.mesh(group);
     trim.name='Window joinery';

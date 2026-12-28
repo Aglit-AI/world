@@ -1,0 +1,42 @@
+// View adapters only. Keep the saved plans immutable. Locations in plan metres.
+// The Doe spiral and split stair use gardner.js and doeReadingRoom.js.
+// The elevator bank is schematic, from the public Main Stacks A–D floor plans.
+// https://www.lib.berkeley.edu/sites/default/files/stacks-allfloors.pdf
+const cache=new WeakMap();
+export function floorDetails(f){
+  if(cache.has(f))return cache.get(f);
+  const doe=f.building==='cal-doe-main'&&f.rooms.some(r=>r.name==='Morrison Library'&&r.x===-30&&r.w===26);
+  const features=[...(f.features||[])];
+  const add=(kind,name,x,z,planOnly=true)=> {
+    if(!features.some(p=>p.kind===kind))features.push({kind,name,x,z,planOnly,to:[],estimated:true});
+  };
+  let furniture=f.furniture||[];
+  if(doe){
+    // Reuse the fitted lounge only while the room still matches its authored frame.
+    if(f.id==='1'&&!f.furniture?.some(([x,,w])=>x<0&&w<3)){
+      furniture=furniture.filter(([x])=>x>=0);
+      for(const x of [-10,-19,-26])furniture.push([x-1.4,9,1.22,1.16],[x+1.4,9,1.22,1.16],[x,11,2.2,1.14],[x,13.24,2.9,1.16]);
+      for(let j=0;j<8;j++)furniture.push([-5.75-3.18*j,18.77,3.16,.78]);
+      furniture.push([-15.29,18.05,2.72,.38]);
+    }
+  }
+  if(!f.building&&f.doors?.length===1)add('exit','',f.doors[0][0],f.doors[0][1],false);
+  const connectors=features.filter(p=>['stairs','lift','exit','restroom','emergency'].includes(p.kind));
+  const result={features,connectors,furniture};cache.set(f,result);return result;
+}
+// Display-only numbering. Preserve source IDs for routing and signage.
+export function floorName(f){
+  const posted=f.floorLabel||f.levelLabel;
+  if(typeof posted==='string'&&posted.trim())return posted.trim();
+  const id=String(f.id).trim();
+  if(f.building==='cal-doe-main'&&/^[BCD]$/.test(id))return 'B'+(id.charCodeAt(0)-65);
+  if(/^-[1-9]\d*$/.test(id))return 'B'+id.slice(1);
+  if(/^[1-9]\d*$/.test(id))return 'F'+id;
+  if(/^(?:B|F)\d+$/i.test(id))return id.toUpperCase();
+  if(/^\d+F$/i.test(id))return 'F'+id.slice(0,-1);
+  return id==='0'?'G':id;
+}
+export function directions(f,c,plans){
+  return (c.to||[]).map(id=>plans.find(p=>p.id===id)).filter(Boolean)
+    .map(p=>((p.floorOrder??p.y)>(f.floorOrder??f.y)?'↑':'↓')+floorName(p)).join(' ');
+}

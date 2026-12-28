@@ -113,7 +113,8 @@ export function realWildlife(root,origin,water){
     const k={id,name:tag.name};
     if(journalName(id,k))encounter(tag.x,tag.y,tag.z,k,flying);
   }
-  function end(){
+  function end(indoors=false){
+    if(indoors)return clear();
     if(loaded&&water.offer(post)){
       chosen=water;
       return true;

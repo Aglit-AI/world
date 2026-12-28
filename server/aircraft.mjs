@@ -20,7 +20,11 @@ function compact(data) {
     const course = a.track ?? a.true_heading;
     if (!finite(course) || course<0 || course>360) continue;
     if(planes.length===96)break;
-    planes.push({id:a.hex, size:+a.category[1], lat:a.lat, lon:a.lon,
+    // Keep airline-style callsigns only. Exclude registrations, free text and squawks.
+    const ident=typeof a.flight==='string'?a.flight.trim():'';
+    const flight=/^[A-Z]{3}[0-9][A-Z0-9]{0,4}$/.test(ident)&&ident!==a.r?ident:undefined;
+    const type=typeof a.t==='string'&&/^[A-Z0-9]{2,4}$/.test(a.t)?a.t:undefined;
+    planes.push({id:a.hex,flight,type, size:+a.category[1], lat:a.lat, lon:a.lon,
       at:Math.round(data.now-1000*a.seen_pos), height:surface ? null : Math.round(feet*.3048),
       course, speed:Math.round(a.gs*.514444),
       climb:Math.round((a.geom_rate ?? a.baro_rate ?? 0)*.0508)/10});
@@ -55,7 +59,30 @@ async function load(key) {
 }
 
 // Same interface as forecast for the existing public address cache.
+// A sustained focus on a recently reported airline flight can request
+// one origin estimate. No raw traces, client coordinates or identifiers
+// are forwarded to the client beyond the already visible flight.
+const observed=new Map(),origins=new Map();
+let lastLookup=-Infinity;
+async function flightOrigin(id,flight){
+  const now=Date.now(),key=id+'/'+flight,plane=observed.get(key);
+  if(!plane||now-plane.at>90000)return [404];
+  const hit=origins.get(key);
+  if(hit?.until>now)return [200,{origin:await hit.value,ttl:60}];
+  // Reserve position capacity. Share the existing quota with history.
+  if(now-lastLookup<10000||credits<3||active>=maxLoads||now<resume)return [503,{retry:60}];
+  lastLookup=now;credits--;active++;
+  const value=import('./flight-origin.mjs').then(m=>m.lookup(plane)).catch(()=>null)
+    .finally(()=>{active--});
+  origins.set(key,{until:now+900000,value});
+  const origin=await value;
+  if(!origin)origins.get(key).until=now+90000;
+  return [200,{origin,ttl:60}];
+}
+
 export async function airTraffic(url) {
+  const origin=/^\/aircraft\?origin=([a-f0-9]{6})&flight=([A-Z]{3}[0-9][A-Z0-9]{0,4})$/.exec(url);
+  if(origin)return flightOrigin(origin[1],origin[2]);
   const match=/^\/aircraft\?lat=(-?\d{1,2}\.\d)&lon=(-?\d{1,3}\.\d)$/.exec(url);
   if (!match || Math.abs(+match[1])>85.1 || Math.abs(+match[2])>180) return [400];
   const key=Number(match[1])+'/'+Number(match[2]), now=Date.now();
@@ -76,6 +103,11 @@ export async function airTraffic(url) {
     cache.set(key,cell);
   }
   const data=await cell.pending;
+  if(data){
+    for(const [key,p] of observed)if(now-p.at>90000)observed.delete(key);
+    for(const [key,entry] of origins)if(now>=entry.until)origins.delete(key);
+    for(const p of data.planes)if(p.flight&&p.size>=2)observed.set(p.id+'/'+p.flight,p);
+  }
   return data ? [200,{...data,ttl:Math.max(0,Math.floor((cell.until-Date.now())/1000))}]
     : [503,{retry:Math.max(60,Math.ceil((resume-Date.now())/1000))}];
 }

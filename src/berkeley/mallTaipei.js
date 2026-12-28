@@ -2,11 +2,19 @@
 // OSM way 450732440 gives addr:floor=B1 despite level=-2 on the corridors.
 // B1 confirmed by https://media.taiwan.net.tw/en-us/portal/travel/details/tourismservicesite_a15010000h_000193
 // Entrances use surface coordinates and the destination floor. Stop corridors
-// at the stair landings, without flattening stairs into walkable floor space.
+// at same-level entrance nodes where the stairs branch off. Never project
+// the sloping ways onto the flat floor. End caps stay on the mapped line.
 const place = (name, lat, lon) => ({ name, lat, lon, level: -1 });
 const corridor = points => ({ level: -1, points, width: 4 });
 
+const crossing = points => ({...corridor(points),limitStart:true,limitEnd:true});
+
+// This node is inside the Y3 cross-passage, between the two aisles.
+const eastJunction=[25.0485107,121.5180158]; // 11222641912
+
 export const mallTaipei = {
+  id: 'taipei-city-mall',
+  visitorMap: 'https://media.taiwan.net.tw/en-us/portal/travel/details/tourismservicesite_a15010000h_000193',
   name: 'Taipei City Mall',
   city: 'Taipei',
   aliases: ['台北地下街', '臺北地下街', 'Taipei City Mall (Y Zone)', 'Y Underground Street', '台北地下街（Y區）'],
@@ -15,6 +23,7 @@ export const mallTaipei = {
     place('Y3', 25.0487981, 121.5180143),
     place('Y5', 25.0488964, 121.5173706),
     place('Y27', 25.0503037, 121.510663),
+    place('Y1', 25.0485849, 121.5186581), // 3505143997, surface only
   ],
   paths: [
     // 1174010662, both aisles and the west turn
@@ -35,16 +44,22 @@ export const mallTaipei = {
       [25.0487114, 121.5173487], [25.0486057, 121.5180348],
     ]),
     // Cross-passages east to west, retaining shared OSM junctions.
-    corridor([ // 1043812652
+    crossing([ // 1043812652
       [25.0483526, 121.5179842], [25.0484216, 121.517998],
-      [25.0485107, 121.5180158], [25.0486057, 121.5180348],
-      [25.048713, 121.5180563], [25.0487438, 121.5180627],
+      eastJunction, [25.0486057, 121.5180348],
+      [25.048713, 121.5180563], [25.0487438, 121.5180627], // steps 1215533503 branch west
+      [25.0488035, 121.518075], // entrance 11262183528, still -2
     ]),
-    corridor([ // 1215533496
+    // 1211274428 reversed. Both stair branches at 11225066907
+    // (Y1 and Y2U) leave this floor. Stop before steps 1211274425.
+    {...corridor([eastJunction, [25.0484424,121.5184693],
+      [25.0484094,121.518688]]),limitEnd:true},
+    crossing([ // 1215533496
       [25.0484523, 121.5172939], [25.0485291, 121.5173101],
-      [25.0487114, 121.5173487], [25.048849, 121.5173775],
+      [25.0487114, 121.5173487], [25.048849, 121.5173775], // steps 1215533495 branch west
+      [25.0489014, 121.5173883], // entrance 11262183520, still -2
     ]),
-    corridor([ // 1174010665
+    crossing([ // 1174010665
       [25.0489048, 121.5165839], [25.0488314, 121.5165698],
       [25.0486503, 121.516535], [25.0485925, 121.5165239],
     ]),
@@ -62,5 +77,5 @@ export const mallTaipei = {
     place('新美心印尼餐廳', 25.0499457, 121.5116572), // 7004093445
     place('阿昌哥印尼料理', 25.0500631, 121.5109192), // 7004093446
   ],
-  note: 'Y Zone, B1. Partial entrance and shop coverage. Tenants may change. Corridor widths are unknown and default to 4 m. © OpenStreetMap contributors (ODbL).',
+  note: 'Y Zone, B1. Y1, Y3, Y5 and Y27 mark street locations only. Stairs are unconnected. Shop pins are unconfirmed. Corridor widths are unknown and default to 4 m. © OpenStreetMap contributors (ODbL).',
 };

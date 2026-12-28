@@ -1,16 +1,30 @@
-export const roomAPI=1;
+import {G} from '../core.js'
+import {gladeBays,doeScale} from './doePlan.js'
+import {glazing} from './glazing.js'
+import {illuminateStacks} from './stacksLighting.js'
+import {gardner} from './gardner.js'
+import {plans,rise} from './libraryPlans.js'
+export const roomAPI=2;
 // Doe Memorial Library, inferred public circulation and furnishings.
 // Anchor the interior to the actual Glade landing. Keep the exterior,
 // apron, nine stairs and moving threshold under their existing owners.
-export function doeReadingRoom(origin,floor,site,yaw,{T,box:obstacle,createStore,createSolids}){
- const root=new T.Group(),rev='doe-north-dev-2',blocks=[],batches=new Map()
- const [X,Z]=site(0),base=origin.y+floor, inset=1.22, width=.96
+// Preserve synchronous callers. Street previews build the same room in slices.
+export function doeReadingRoom(...args){
+ const steps=buildRoom(...args)
+ if(args[4].assemble)return args[4].assemble(steps)
+ let part
+ do{part=steps.next()}while(!part.done)
+ return part.value
+}
+function* buildRoom(origin,floor,site,yaw,{T,box:obstacle,createStore,createSolids}){
+ const root=new T.Group(),rev='doe-north-dev-16',blocks=[],batches=new Map()
+ const [X,Z]=site(0),base=origin.y+floor, inset=1.22, width=doeScale
  root.position.set(origin.x+X,base,origin.z+Z)
  root.rotation.y=yaw-Math.PI/2
  root.scale.x=width
  root.name='Doe Memorial Library · Morrison and North Reading Rooms'
- root.userData={detailTier:1,estimated:true,trainingEligible:false,revision:rev}
- const cream=0xeadbc1,stone=0xcabca6,brass=0x876039,iron=0x393633,oak=0xb57339,dark=0x503226,sky={glass:true,tint:0xafdef3},light={emitter:true,tint:0xffdf96}
+ root.userData={entrance:"cal-doe-main",detailTier:1,estimated:true,trainingEligible:false,revision:rev}
+ const cream=0xeadbc1,stone=0xcabca6,brass=0x876039,iron=0x393633,oak=0xb57339,dark=0x503226,light={emitter:true,tint:0xffdf96}
  const cube=new T.BoxGeometry(), round=new T.CylinderGeometry(.5,.5,1,16),bell=new T.CylinderGeometry(.22,.5,1,16),ball=new T.SphereGeometry(.5,10,7)
  // Tiled finishes in metres. Reuse the same small maps across the instanced
  // geometry, with UV repeats scaled by the dimensions of each box face.
@@ -35,12 +49,20 @@ export function doeReadingRoom(origin,floor,site,yaw,{T,box:obstacle,createStore
     }
     if(kind==='boards'){line('#8b7059',0,j,256,1);line('#9a7f66',(j*3)%256,j,1,32)}
    }
+  }else if(kind==='spines'){
+   for(let x=0;x<256;){
+    const w=6+Math.floor(rand()*10)
+    line('rgba(49,27,13,'+rand()*.38+')',x,0,w,256)
+    line('#443629',x,0,1,256);line('#fff8cf',x+1,0,1,256)
+    for(const y of [6,23,25])line('#e0bf83',x+2,y,w-3,1)
+    x+=w
+   }
   }else if(kind==='fabric'){
    for(let i=0;i<256;i+=4){line('#c1ab98',i,0,1,256);line('#cdbfa9',0,i,256,1)}
    for(let i=0;i<256;i+=32)line('#aa8469',i,0,3,256)
   }else{
    for(let i=0;i<5000;i++)line('rgba(120,95,66,.13)',rand()*256,rand()*256,rand()*3,rand()*2)
-   for(let j=0;j<256;j+=64){
+   if(kind!=='matte')for(let j=0;j<256;j+=64){
     line('#bbaa97',0,j,256,1.6);line('#fffdf4',0,j+2,256,1)
     for(let i=kind==='tile'?0:j%128;i<256;i+=kind==='tile'?64:128)line('#b9a590',i,j,1.6,64)
    }
@@ -69,26 +91,52 @@ export function doeReadingRoom(origin,floor,site,yaw,{T,box:obstacle,createStore
   }
   return mat
  }
+ const buried=[],below=()=>section.startsWith('Main Stacks ')||section==='Gardner stair'
  let section='north stairs',part=0
  function zone(name){section=name;part=0}
- function box(x,y,z,w,h,d,color,g=cube,rx=0,rz=0){
+ function box(x,y,z,w,h,d,color,g=cube,rx=0,rz=0,ry=0){
   const pane=color.glass===true, glow=color.emitter===true
+  const index=part++,id=color.componentId??(rev+'/'+section+'/'+index)
+  const strip=color.strip===true,readingLamp=glow&&!!color.componentId&&!strip
   color=color.tint??color
-  const id=rev+'/'+section+'/'+part++
   const m=new T.Object3D()
-  m.position.set(x,y,z+inset);m.rotation.set(rx,0,rz);m.scale.set(w,h,d);m.updateMatrix()
+  m.position.set(x,y,z+inset);m.rotation.set(rx,ry,rz,"YXZ");m.scale.set(w,h,d);m.updateMatrix()
   const kind=g!==cube||pane||glow?'':color===0xb99571?'boards':
     color===velvet||color===claret||color===0x475746?'fabric':
     color===walnut||color===oak||color===dark?'grain':
-    Math.max(w,h,d)<1.4?'':color===stone&&h<=.21?'tile':color===cream||color===stone?'ashlar':''
-  const key=g.uuid+':'+(pane?'glass':glow?'lit':kind||'solid')
-  if(!batches.has(key))batches.set(key,{g,mat:material(kind,pane,glow),items:[]})
+    section.startsWith('Main Stacks ')&&h>=.32&&h<.39&&bindings.includes(color)?'spines':
+    Math.max(w,h,d)<.5||color===iron||color===brass?'':color===stone&&h<=.24?'tile':
+    (color===cream||color===stone)&&Math.max(w,h,d)>=1.4?'ashlar':'matte'
+  // Raised north eave at 12.12, landing ~= -5.1.
+  // Compress only the high vault and clerestory above the bookshelves.
+  // Transform the complete vertical basis, including rotated coffer tiles.
+  if(section==='North Reading Room'||section==='vault'){
+   const e=m.matrix.elements,halfY=(Math.abs(e[1])+Math.abs(e[5])+Math.abs(e[9]))*.5
+   const fit=h=>h<=9?h:9+(h-9)*.70
+   const bottom=fit(y-halfY),top=fit(y+halfY),scale=halfY?(top-bottom)/(2*halfY):1
+   e[13]=(bottom+top)*.5
+   for(const i of [1,5,9])e[i]*=scale
+  }
+  const key=(below()?'below/':'')+g.uuid+':'+(strip?'stack-strip':readingLamp?'reading-lamp':pane?'glass':glow?'lit':kind||'solid')
+  if(!batches.has(key))batches.set(key,{g,mat:material(kind,pane,glow),items:[],buriedBatch:below(),strip,readingLamp,glow,pane})
   const b=batches.get(key)
   b.items.push([m.matrix,color,id])
  }
  function wall(x,y,z,w,h,d,c=cream){box(x,y+h/2,z,w,h,d,c);blocks.push([x,y,z,w,h,d])}
- const slab=(x,y,z,w,d,c=stone)=>box(x,y-.1,z,w,.2,d,c)
- const both=[-1,1]
+ // Record level slabs as they are built. A room outline may span a stair void.
+ const readerDecks=[]
+ function slab(x,y,z,w,d,c=stone){
+  box(x,y-.1,z,w,.2,d,c)
+  if(plans.some(p=>p.y===y)&&w>1&&d>1)readerDecks.push([x,y,z,w,d])
+ }
+ const both=[-1,1],seats=[]
+ function seat(x,y,z,angle,w,h){
+  seats.push({x,y,z:z+inset,yaw:angle,width:w,height:h})
+ }
+ function shelf(x,y,z,w,h,d,c){
+  box(x,y+h/2,z,w,h,d,c)
+  blocks.push([x,y,z,w,h+.1,d,true])
+ }
 
  for(const s of both){
   box(s*2.18,3,24,.32,5.9,.54,stone)
@@ -98,6 +146,55 @@ export function doeReadingRoom(origin,floor,site,yaw,{T,box:obstacle,createStore
   box(s*5,8,25.65,9.8,.12,.28,brass)
  }
 
+ // World glazing coordinates include the reveal between the survey and lining.
+ // Cut only occupied panes. Leave the surrounding facade and piers intact.
+ const dims=new T.Vector4(inset,0,0,0)
+ // The bronze perimeter in campusFronts uses an outward offset.
+ const sash=-.13
+ const windows=glazing(root,`
+   if(dims.w>.5){
+     // The original survey can have a lower roof than a newer room
+     // when the Dev client loads the room independently. Remove only
+     // exterior fragments inside the two upper ceiling volumes.
+     if(p.y>11.8 && abs(p.x)<34.03 && p.z>dims.x && p.z<dims.x+18. &&
+        p.y<9.3+.70*sqrt(max(0.,135.73-pow(abs(p.z-dims.x-9.),2.))))discard;
+     if(p.x>17.65 && p.x<31.34 && p.z>26.+dims.x && p.z<64.25+dims.x &&
+        p.y>10. && p.y<15.67)discard;
+     float x=abs(p.x), z=p.z-dims.x;
+     if(dims.y>.5 && p.y>-.1 && p.y<3.84 &&
+       ((p.x>29.95 && p.x<51.1 && z>5.7 && z<11.7) ||
+        (p.x>51. && p.x<71. && z>-.04 && z<13.) ||
+        (p.x>53. && p.x<65. && z>-12. && z<.04)))discard;
+     if(dims.y>.5 && p.y<0. && p.y>-16. &&
+        ((p.x>34. && p.x<78. && z>-30. && z<12.)||
+        (p.x>-36. && p.x<=34. && z>-28. && z< -4.)))discard;
+     float bay=floor(x/5.);
+     if(p.z>-.72 && z<.24 && p.y>9. && p.y<13.9 &&
+       (x<4.275 || (bay>=1. && bay<=5. && abs(x-5.*bay-2.5)<1.78)))discard;
+     float t=abs(z-9.);
+     if(x>33.65 && x<39. && t<3.97 && p.y>9.01 &&
+       p.y<9.+.70*(6.+sqrt(max(0.,16.-t*t))))discard;
+     if(p.x>30.99 && p.x<35. && z>28.06 && z<63.34 &&
+       abs(mod(z-28.06,2.94)-1.47)<1.21 && p.y>9.1 && p.y<14.5)discard;
+     if(p.z>-.75 && p.z<.96 && x<1.22 && p.y>2.92 && p.y<4.84)discard;
+     if(p.z>-.77 && z<.86 && (
+       ${gladeBays.map(b=>`(abs(p.x-(${b.x.toFixed(3)}))<${(b.width/2).toFixed(3)} && p.y>${b.sill} && p.y<${b.head})`).join(' || ')}
+     ))discard;
+   }
+ `,dims)
+ windows.limit([-39,-17,-31],[79,18,66])
+ windows.pane('vestibule',0,2.92,4.36,4+inset,2.76)
+ windows.pane('glade-center',0,9,13.9,sash,8.55)
+ for(const s of both){
+  for(let j=0;j<5;j++)windows.pane('glade-'+s+'-'+j,s*(7.5+5*j),9,13.9,sash,3.56)
+  windows.surface('arch-'+s,40,1,(u,v)=>{
+   const t=8*u-4
+   return [s*34,9+v*.70*(6+Math.sqrt(Math.max(0,16-t*t))),9+t+inset,0xa6d4e3]
+  },false)
+ }
+ for(let i=0;i<12;i++)windows.pane('heyns-'+i,31.18,9.1,14.5,29.53+i*2.94+inset,2.43,true)
+ windows.frame.box('#78502f',0,2.91,4+inset,2.82,.09,.15)
+ yield;
  zone('Glade vestibule')
  slab(0,0,-inset/2,8,inset)
  for(const s of both){
@@ -106,22 +203,29 @@ export function doeReadingRoom(origin,floor,site,yaw,{T,box:obstacle,createStore
   wall(s*2.69,0,4,2.62,5.8,.25)
   for(const x of [1.44,3.6])box(s*x,1.5,-.34,.12,3,.13,brass)
  }
- wall(0,2.76,-.55,2.5,3.24,.32)
+ wall(0,2.76,-.55,2.5,.16,.32)
+ wall(0,4.84,-.55,2.5,1.16,.32)
+ windows.pane('entrance-transom',0,2.92,4.84,sash,2.44)
+ for(const x of [-.61,0,.61])box(x,3.88,sash-inset,.07,1.92,.05,iron)
+ box(0,3.88,sash-inset,2.44,.075,.05,iron)
  slab(0,6,-inset/2,8,inset)
  box(0,4.22,23.8,4.7,.32,.54,stone)
  box(0,5.2,23.8,.78,.36,.78,light,ball)
- slab(0,0,10,8,20);slab(0,0,22,40,4)
+ slab(0,0,10,8,20);slab(0,0,22,58,4)
  // The inner transom stays open below the glazing.
- box(0,3.64,4,2.76,1.44,.08,sky);box(0,5.08,4,2.8,1.44,.3,cream)
+ box(0,5.08,4,2.8,1.44,.3,cream)
  wall(3,0,11,1.55,1,3.8,dark);box(3,1.04,11,1.7,.1,4,oak)
  for(let i=0;i<5;i++){
   box(0,5.4,2+i*4.4,1,.42,1,light,ball)
-  for(const s of both)if(s>0||i!==1)box(3.76*s,2.8,2+i*4.35,.42,5.6,.7,stone)
+  for(const s of both)if(i!==1)box(3.76*s,2.8,2+i*4.35,.42,5.6,.7,stone)
  }
  // UC Berkeley Law, Guide to Peaceful Campus Spots p. 2. First right off
  // Memorial Glade. Room bounds and furnishing positions are inferred.
+ yield;
  zone('Morrison doorway')
- wall(4,0,10,.34,6,20)
+ wall(4,0,3,.34,6,6)
+ wall(4,0,14.5,.34,6,11)
+ wall(4,3.35,7.5,.34,2.65,3)
  wall(-4,0,3,.34,6,6)
  wall(-4,0,14.5,.34,6,11)
  wall(-4,3.35,7.5,.34,2.65,3)
@@ -131,7 +235,7 @@ export function doeReadingRoom(origin,floor,site,yaw,{T,box:obstacle,createStore
  }
  box(-4,3.43,7.5,.64,.22,3.55,walnut)
  for(const side of both){
-  for(const [z,d] of side<0?[[3,6],[14.5,11]]:[[10,20]]){
+  for(const [z,d] of [[3,6],[14.5,11]]){
    box(side*3.79,.68,z,.11,1.36,d,walnut)
    for(const y of [.11,1.35,5.56])box(side*3.69,y,z,.19,.13,d,y===5.56?stone:brass)
   }
@@ -151,21 +255,110 @@ export function doeReadingRoom(origin,floor,site,yaw,{T,box:obstacle,createStore
   const sign=new T.Mesh(new T.PlaneGeometry(w,w/6.4),new T.MeshBasicMaterial({map}))
   sign.position.set(x,y,z+inset);sign.rotation.y=angle
   sign.userData.detailTier=1;root.add(sign);signs.push(sign)
+  if(below()){sign.visible=false;buried.push(sign)}
  }
  plaque('MORRISON LIBRARY',-3.65,3.83,7.5,Math.PI/2,3.2)
- plaque('NORTH READING ROOM',0,4.2,23.49,Math.PI,3.9)
+
+ // https://www.lib.berkeley.edu/sites/default/files/doe-floorplan-allfloors.pdf
+ // Room 190 faces Morrison. Furniture and finishes are inferred.
+ yield;
+ zone('190 study space')
+ plaque('190   STUDY SPACE',3.65,3.83,7.5,-Math.PI/2,3.2)
+ slab(17,0,10,26,19,0xb99571)
+ slab(17,5.8,10,26,19,cream)
+ wall(30,0,3.75,.28,6,6.5)
+ wall(30,0,14.75,.28,6,9.5)
+ wall(30,3.5,8.5,.28,2.5,3)
+ wall(17,0,19.5,26,6,.3)
+ // Cut the lining, glass and exterior from the very same floor-one bays.
+ // Window heads leave room for the upstairs slab. Shelves stay between bays.
+ function gladeWall(side){
+  const timber=side<0?walnut:cream
+  // The glass and bars share one plane just inside the measured facade.
+  const paneZ=sash-inset,lining=paneZ+.54
+  slab(side*17,0,(lining+.5)/2,26,.5-lining,0xb99571)
+  slab(side*17,5.8,(lining+.5)/2,26,.5-lining,cream)
+  wall(side*30,0,(lining+.5)/2,.28,5.8,.5-lining,timber)
+  let end=4
+  for(const {id,x,width:w,sill,head,side:s} of gladeBays){
+   if(s!==side)continue
+   const left=Math.abs(x)-w/2
+   wall(side*(end+left)/2,0,lining,left-end,5.8,.32,timber)
+   wall(x,0,lining,w,sill,.32,walnut)
+   wall(x,head,lining,w,5.8-head,.32,timber)
+   blocks.push([x,sill,paneZ,w,head-sill,.045])
+   end=left+w
+   windows.pane(id,x,sill,head,paneZ+inset,w)
+   const h=head-sill,mid=(head+sill)/2
+   for(const t of both){
+    // The bronze perimeter is already on the facade. Return the wall
+    // to that edge without a second sash visible at oblique angles.
+    box(x+t*(w/2+.035),mid,paneZ+.29,.07,h,.61,timber)
+    box(x,mid+t*(h/2+.035),paneZ+.29,w,.07,.61,stone)
+    box(x+t*w/4,mid,paneZ,.036,h,.036,iron)
+   }
+   box(x,mid,paneZ,.062,h,.045,iron)
+   box(x,mid,paneZ,w+.04,.064,.045,iron)
+   box(x,sill,lining+.27,w+.54,.14,.6,oak)
+   if(side<0){
+    for(const t of both){
+     for(let j=0;j<5;j++)box(x+t*(1.52+j*.088),2.74,lining+.43+.052*(j%2),.105,4.4,.18,j%2?claret:velvet)
+     box(x+t*1.71,1.81,lining+.46,.52,.12,.26,giltTrim)
+    }
+    box(x,4.99,lining+.45,4.11,.09,.09,giltTrim)
+    for(let j=0;j<3;j++)box(x,.19+j*.28,lining+.32,w,.045,.52,oak)
+    for(let j=-6;j<=6;j++)box(x+j*.19,.56,lining+.43,.122,.59,.23,bindings[(j+6)%6])
+   }
+  }
+  wall(side*(end+30)/2,0,lining,30-end,5.8,.32,timber)
+ }
+ const giltTrim=0xc59960
+ gladeWall(1)
+
+ for(let i=0;i<5;i++){
+  const x=7.5+i*5
+
+  for(const z of [4,11,16]){
+   box(x,5.57,z,2.25,.12,.4,light)
+   box(x,.79,z,3.28,.09,1.28,oak)
+   blocks.push([x,0,z,3.28,.9,1.28])
+   for(const s of both)for(const t of both){
+    box(x+1.45*s,.38,z+.47*t,.09,.76,.09,iron)
+    seat(x+.85*s,0,z+.91*t,t>0?Math.PI:0,.53,.51)
+    box(x+.85*s,.45,z+.91*t,.53,.12,.52,0x475746)
+    box(x+.85*s,.22,z+.91*t,.15,.44,.15,iron)
+    box(x+.85*s,.69,z+1.17*t,.53,.55,.09,0x475746)
+   }
+   box(x+.69,.85,z,.46,.022,.34,linen)
+  }
+ }
+ yield;
+ zone('gallery directions')
+ plaque('↑  REFERENCE HALL   •   HEYNS  ←',0,4.55,31.95,Math.PI,3.65)
+ plaque('NORTH READING ROOM',0,10.29,18.32,0,3.7)
+ plaque('HEYNS   •   MONMOUTH  →',20.79,8.29,22,-Math.PI/2,4.6)
+ for(const s of both){
+  plaque('REFERENCE HALL',s*12,10,18.32,0,3.65)
+  plaque('↓   MORRISON   •   EXIT',s*12,11.15,25.83,Math.PI,3.62)
+ }
+ yield;
  zone('Morrison lounge')
  slab(-17,0,10,26,19,0xb99571)
+ blocks.push([-17,5.7,10,26,.1,19])
  wall(-30,0,10,.28,6,19,walnut)
- for(const z of [.5,19.5])wall(-17,0,z,26,6,.3,walnut)
+ wall(-17,0,19.5,26,6,.3,walnut)
  // Line the recessed cases with pilasters, brass rails and a continuous cornice.
  const bindings=[0x533028,0x784837,0x37443a,0xb27943,0x3e3435,0x6a2421]
- for(const side of both){
+ gladeWall(-1)
+ for(const side of [1]){
   const z=10+side*9.15
   for(let i=0;i<8;i++){
    const x=-5.75-3.18*i
    box(x,2.9,z,3.16,5.8,.43,dark)
    if(side===1&&i===3)continue
+   // Bookcase lip and the ceiling above it stop a climb at the cornice.
+   blocks.push([x,0,z-side*.38,3.16,4.2,.78,true])
+   box(x,4.15,z-side*.38,3.16,.1,.78,oak)
    for(let j=0;j<9;j++){
     box(x,.46+j*.46,z-side*.27,3.16,.07,.48,oak)
     for(let k=0;k<17;k++){
@@ -199,6 +392,7 @@ export function doeReadingRoom(origin,floor,site,yaw,{T,box:obstacle,createStore
   box(x,5.63,z,.58,.08,.58,brass)
  }
  function chair(x,z,dir,col,w=1.22){
+  seat(x,0,z-dir*.1,dir>0?Math.PI:0,w-.38,.59)
   blocks.push([x,0,z,w,1.02,1.16])
   box(x,.24,z,w,.29,1.05,walnut)
   box(x,.48,z,w-.1,.27,1.07,col)
@@ -233,17 +427,126 @@ export function doeReadingRoom(origin,floor,site,yaw,{T,box:obstacle,createStore
    box(u,4.5,v,.16,.28,.16,light,ball)
   }
  }
+ // Brown Gallery. Inferred case spacing and original studies inspired by
+ // Berkeley's 2026 exhibition The Etruscans Uncovered.
+ // https://update.lib.berkeley.edu/2026/02/18/brown-gallery-exhibit-the-etruscans-uncovered-the-phoebe-a-hearst-collection-at-uc-berkeley/
+ yield;
+ zone('Bernice Layne Brown Gallery')
+ const oxide=0xa34c2e,bronze=0x47746a,gilt=0xc69853,ink=0x292829
+ function study(x,y,z,angle,i){
+  const canvas=document.createElement('canvas')
+  canvas.width=640;canvas.height=800
+  const c=canvas.getContext('2d'),colors=['#c46343','#537d75','#a98446','#834533']
+  c.fillStyle='#212525';c.fillRect(0,0,640,800)
+  c.fillStyle=colors[i%4];c.fillRect(28,28,584,556)
+  c.save();c.translate(320,302);c.rotate(i%2?-.11:.07)
+  c.strokeStyle=c.fillStyle='#f1d29b';c.lineWidth=6
+  for(let j=0;j<3;j++){
+   c.beginPath();c.arc(0,0,218+j*9,0,Math.PI*2);c.stroke()
+  }
+  for(let j=0;j<40;j++){
+   c.rotate(Math.PI/20);c.fillRect(199,-3,14,6)
+  }
+  c.fillStyle='#242327'
+  if(i%2){
+   // A leaping deer and olive branch
+   const deer=new Path2D('M-130 -40 Q-35 -8 41 -60 L96 -129 L94 -154 L114 -134 L164 -111 L150 -98 L112 -102 L79 -12 L153 47 L148 96 L130 55 L43 22 L85 101 L33 44 L10 13 L-52 24 L-157 90 L-89 15 L-164 37 L-115 -7 L-155 -65 Z')
+   c.fill(deer);c.fillStyle='#ead69a';c.fillRect(115,-124,6,6)
+   for(let j=-4;j<=4;j++){c.beginPath();c.ellipse(j*23,132-Math.abs(j)*8,18,7,j%2?.6:-.6,0,7);c.fill()}
+  }else{
+   c.fill(new Path2D('M-71 -154 L71 -154 L44 -130 L44 -82 C188 -66 108 79 37 127 L68 150 L-68 150 L-37 127 C-108 79 -188 -66 -44 -82 L-44 -130 Z'))
+   for(const s of both){
+    c.strokeStyle='#242327';c.lineWidth=15;c.beginPath();c.ellipse(s*84,-57,43,58,s*.4,0,7);c.stroke()
+   }
+   c.fillStyle='#dfab66'
+   for(const a of [-41,-28,27,40])c.fillRect(-98,a,196,5)
+   for(let j=-3;j<=3;j++){c.beginPath();c.ellipse(j*26,0,8,17,.52,0,7);c.fill()}
+  }
+  c.restore()
+  c.fillStyle='#ffedce';c.textAlign='center';c.font='34px Georgia'
+  c.fillText(['Clay and fire','Tomb painting','Bronze vessels','Animals in art'][i%4],320,666)
+  c.font='19px Georgia';c.fillText('T H E   E T R U S C A N S   U N C O V E R E D',320,731)
+  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace
+  const panel=new T.Mesh(new T.PlaneGeometry(1.65,2.06),new T.MeshBasicMaterial({map}))
+  panel.position.set(x,y,z+inset);panel.rotation.y=angle
+  root.add(panel);signs.push(panel)
+ }
+ plaque('BERNICE LAYNE BROWN GALLERY',0,4.96,19.68,Math.PI,6.1)
+ box(0,4.96,19.8,6.34,1.14,.22,walnut)
+ plaque('↑   REFERENCE HALL',0,4.2,23.48,Math.PI,3.95)
+ for(const s of both){
+  // Side bays step back into the exhibit wall, leaving a continuous aisle.
+  slab(s*22,0,25.25,14,2.5)
+  slab(s*25,6,23.25,8,6.5,cream)
+  slab(s*18,6,26.25,6,.5,cream)
+  wall(s*15,0,25.25,.24,5.8,2.5)
+  wall(s*22,0,26.5,14,5.8,.28)
+  wall(s*29,0,23.25,.3,5.8,6.5)
+  for(const z of [20.21,23.77])box(s*14.5,.012,z,29,.023,.08,brass)
+  for(const x of [4.35,9.5,14.63,19.6,24.1,28.55]){
+   box(s*x,2.89,20.22,.51,5.78,.42,stone)
+   for(const y of [.23,5.45])box(s*x,y,20.24,.77,.43,.64,cream)
+   box(s*x,5.68,22,.42,.26,4.1,cream)
+   box(s*x,5.22,22,.07,.81,.07,brass,round)
+   box(s*x,4.81,22,.87,.17,.87,gilt,round)
+   box(s*x,4.65,22,.71,.27,.71,light,ball)
+  }
+  for(const k of [0,1,2,3,4]){
+   const x=s*[4.97,11.34,17.7,22,26.35][k],rear=k<2?23.84:26.34
+   const id='brown-'+s+'-'+k
+   box(x,2.71,rear-.07,3.67,4.33,.13,walnut)
+   box(x,2.73,rear-.15,3.5,4.08,.07,ink)
+   study(x,3.15,rear-.2,Math.PI,k+(s<0?1:0))
+   wall(x,0,rear-.55,3.49,.83,1.01,walnut)
+   blocks.push([x,.83,rear-.55,3.49,1.1,1.01])
+   for(const y of [.84,1.93]){
+    for(const d of [.12,1.06])box(x,y,rear-d,3.52,.057,.064,gilt)
+    for(const t of both)box(x+t*1.73,y,rear-.59,.06,.057,.96,gilt)
+   }
+   for(const t of both){
+    box(x+t*1.73,1.38,rear-1.06,.054,1.1,.054,gilt)
+    windows.pane(id+'-side-'+t,x+t*1.73,.84,1.93,rear-.59+inset,.94,true)
+   }
+   windows.pane(id+'-front',x,.84,1.93,rear-1.06+inset,3.46)
+   windows.surface(id+'-lid',1,1,(u,v)=>[x+(u-.5)*3.46,1.93,rear-1.06+inset+v*.94,0xaddce2],false)
+   box(x,.88,rear-.58,3.4,.05,.86,linen)
+   for(const t of [-1,0,1]){
+    const X=x+t*1.06,Z=rear-.55,c=[bronze,oxide,ink,gilt][(k+t+1)%4]
+    const h=t===0?.52:.33
+    box(X,.93,Z,.44,.08,.44,c,round)
+    box(X,.98+h*.5,Z,.54,h,.54,c,ball)
+    box(X,.98+h,Z,.22,.22,.22,c,round)
+    box(X,1.08+h,Z,.28,.046,.28,gilt,round)
+    for(const r of [-1,1])box(X,.98+h*.5+r*.054,Z,.539,.025,.539,gilt,round)
+    box(X,.97,Z-.32,.38,.021,.15,linen,cube,-.42)
+   }
+   box(x,4.66,rear-.31,3.45,.085,.31,light)
+   study(s*(k*4.7+6.9),2.78,20.16,0,k+(s>0?1:0))
+  }
+  plaque('THE ETRUSCANS UNCOVERED',s*22,5.14,26.26,Math.PI,5.6)
+  for(const d of [18.3,25.7]){
+   seat(s*d,0,20.83,0,2.7,.56)
+   wall(s*d,0,20.83,2.7,.44,.68,walnut)
+   box(s*d,.49,20.83,2.8,.14,.74,0x475746)
+  }
+  for(const z of [14,18]){
+   const x=s*3.57
+   box(x,2.76,z,.16,2.33,1.98,brass)
+   study(x-s*.1,2.76,z,-s*Math.PI/2,z===14?1:2)
+  }
+ }
+ yield;
  zone('Brown Gallery and split stair')
- wall(0,0,32.2,42,12,.4)
+ wall(-3.5,0,32.2,35,12,.4)
  for(const side of both){
   box(side*6,2.98,26,7.98,5.96,3.99,stone)
   box(side*12,2.88,25.98,4,5.76,3.96,stone)
   box(side*6,4,27.96,8,.32,.27,brass,cube,0,side*.464)
  }
- for(const s of both){wall(s*2.15,0,26,.26,5.7,4);wall(s*14,0,29,.32,6,6);wall(s*12,0,19.97,16,5.8,.28)}
+ for(const s of both){wall(s*2.15,0,26,.26,5.7,4);wall(s*14,0,29,.32,6,6);wall(s*16.5,0,19.97,25,5.8,.28)}
  for(const s of both){
-  wall(s*10.8,0,24,18.4,5.8,.25)
-  wall(s*20,0,22,.3,6,4)
+  wall(s*8.3,0,24,13.4,5.8,.25)
+
   for(let i=0;i<24;i++){
    const x=s*(2+(i+.5)/3),y=2+(i+1)/6
    slab(x,y,30,1/3+.005,3.98)
@@ -259,7 +562,8 @@ export function doeReadingRoom(origin,floor,site,yaw,{T,box:obstacle,createStore
  slab(0,6,22,42,8);slab(0,12,25,42,14,cream)
  for(const s of both){
   wall(s*21,6,22,.28,6,8)
-  wall(s*17.5,6,26,7,6,.3)
+  if(s<0)wall(-17.5,6,26,7,6,.3)
+  else wall(15.85,6,26,3.7,6,.3)
   for(let j=0;j<4;j++){
    const x=s*(3+j*5)
    box(x,11.36,22,1.2,.52,1.2,light,ball)
@@ -269,8 +573,93 @@ export function doeReadingRoom(origin,floor,site,yaw,{T,box:obstacle,createStore
  // Close the gap above the split stairs and the vault spring lines.
  for(const s of both){
   wall(s*12,10.5,26,4,1.5,.24)
-  box(0,16.45,9+s*8.85,68,1.1,.44,cream)
+  box(0,14.14,9+s*8.85,68,.6,.44,cream)
  }
+ // Second floor east wing. Door and furnishings are inferred from the
+ // library's directions and https://life.berkeley.edu/library-crawl/
+ // Keep the center aisle facing the existing Monmouth artwork at (-116.8,3.4).
+ yield;
+ zone('Heyns Reading Room')
+ const east=24.5
+ slab(east,6,45.1,13.6,38.2,0xb99571)
+ slab(east,15.6,45.1,13.6,38.2,walnut)
+ wall(17.7,6,45.1,.28,9.6,38.2)
+ blocks.push([31.3,6,45.1,.28,9.6,38.2])
+ wall(31.3,6,45.1,.28,3.1,38.2)
+ wall(31.3,14.5,45.1,.28,1.1,38.2)
+ for(const z of [27,63.77])wall(31.3,9.1,z,.28,5.4,z<30?2.12:.86)
+ wall(east,6,64.2,13.6,9.6,.28)
+ wall(25.9,6,26,10.8,9.6,.28)
+ wall(19.1,9.45,26,2.8,6.15,.28,walnut)
+ plaque('HEYNS READING ROOM',19.1,9.98,25.79,Math.PI,3.1)
+ for(const x of [17.77,20.43])box(x,7.73,26,.18,3.46,.43,walnut)
+ for(const side of both){
+  const x=east+side*6.35
+  shelf(x,6,45.7,.83,2.65,35.4,dark)
+  box(x,8.69,45.7,.89,.14,35.4,oak)
+  for(let i=0;i<12;i++){
+   const z=29.53+i*2.94
+   box(x,7.34,z-1.47,.84,2.68,.13,oak)
+   for(let j=0;j<5;j++){
+    box(x,6.18+.48*j,z,.83,.06,2.9,oak)
+    for(let k=0;k<14;k++){
+     const h=.28+.032*((i*7+j+k)%5)
+     box(x-side*.39,6.21+.48*j+h/2,z-1.29+.198*k,.16,h,.17,bindings[(i+2*j+k)%6])
+    }
+   }
+   if(side>0){
+    // Carry the stone lining between the glass and the surveyed east
+    // facade. The window head hides the underside of the exterior cornice.
+    for(const s of both){
+     box(31.79,11.8+s*2.72,z,1.35,.12,2.54,stone)
+     box(31.79,11.8,z+s*1.24,1.35,5.44,.08,stone)
+    }
+    box(31.07,14.54,z,.24,.16,2.81,walnut)
+    box(31.07,9.08,z,.36,.16,2.81,walnut)
+    for(const s of both)box(31.3,11.8,z+s*1.345,.28,5.4,.26,cream)
+    for(const t of [-1,0,1]){
+     box(x+.07,11.8,z+t*.72,.14,5.5,.055,iron)
+     box(x+.07,11.8+t*1.41,z,.14,.055,2.47,iron)
+    }
+   }
+   box(x,14.98,z,.91,.42,2.96,walnut)
+  }
+  for(let i=0;i<5;i++){
+   const z=33+i*5.7,u=east+side*3.54
+   blocks.push([u,6,z,2.6,1,2.6])
+   box(u,6.4,z,.34,.8,.34,walnut,round)
+   box(u,6.81,z,2.14,.12,2.14,oak,round)
+   box(u,7.13,z,.07,.57,.07,brass,round)
+   box(u,7.45,z,.52,.25,.52,light,bell)
+   for(const t of both){
+    seat(u,6,z+t*1.27,t>0?Math.PI:0,.56,.52)
+    box(u,6.26,z+t*1.27,.56,.52,.54,walnut)
+    box(u,6.87,z+t*1.51,.57,.8,.1,oak)
+   }
+   box(u,14.1,z,.052,2.6,.052,brass,round)
+   box(u,12.78,z,.91,.33,.91,brass,bell)
+   box(u,12.64,z,.65,.18,.65,light,ball)
+  }
+ }
+ for(let i=0;i<13;i++){
+  const z=27.5+i*2.91
+  box(east,15.27,z,13.6,.32,.23,dark)
+  for(let j=-2;j<=2;j++)box(east+j*2.6,15.25,z+1.24,2.36,.34,2.11,oak)
+ }
+ shelf(east,6,63.38,13.2,2.65,.82,walnut)
+ box(east,8.7,63.38,13.2,.16,1.06,oak)
+ // Glade reveals follow the upper lining rather than cutting off at
+ // the glass. Dimensions here are already in fitted room metres.
+ yield;
+ zone('Glade window reveals')
+ for(let i=-5;i<=5;i++){
+  const x=i===0?0:Math.sign(i)*(Math.abs(i)*5+2.5),w=i===0?8.52:3.54
+  for(const s of both){
+   box(x,11.45+s*2.46,-.61,w,.13,1.35,stone)
+   box(x+s*w/2,11.45,-.61,.09,4.93,1.35,cream)
+  }
+ }
+ yield;
  zone('North Reading Room')
  slab(0,6,9,68,18,0xb99571)
  for(const s of both){
@@ -297,9 +686,9 @@ export function doeReadingRoom(origin,floor,site,yaw,{T,box:obstacle,createStore
   wall(32.85*s,9,0,2.3,7,.5)
   for(let i=0;i<5;i++){
    const x=s*(7.5+5*i)
-   box(x,12.5,0,3.56,7,.12,sky)
-   for(const j of [-1,1])box(x+j*.59,12.5,0,.067,7,.25,iron)
-   for(const y of [11.3,13.64])box(x,y,0,3.6,.08,.25,iron)
+
+   for(const j of [-1,1])box(x+j*.59,12.5,sash-inset,.067,7,.05,iron)
+   for(const y of [11.3,13.64])box(x,y,sash-inset,3.6,.08,.05,iron)
   }
   box(1.7*s,12.5,0,.35,7,.6,cream,round)
   wall(s*34,6,9,.5,3,18)
@@ -311,16 +700,16 @@ export function doeReadingRoom(origin,floor,site,yaw,{T,box:obstacle,createStore
   }
   for(let i=0;i<40;i++){
    const z=-3.9+i*.2,top=15+Math.sqrt(16-z*z)
-   box(s*34,(9+top)/2,z+9,.12,top-9,.201,sky)
+
    box(s*34,(top+21)/2,z+9,.43,21-top,.205,cream)
   }
   for(let j=-2;j<=2;j++)box(34*s,13.7,9+j*1.5,.23,9.4,.074,iron)
   for(let j=1;j<=4;j++)box(34*s,9+j*1.6,9,.25,.08,8,iron)
   blocks.push([34*s,6,9,.45,10,18])
  }
- box(0,12.5,0,8.55,7,.12,sky)
- for(let j=-2;j<=2;j++)box(j*1.42,12.5,0,.08,7,.18,iron)
- for(const y of [11.3,13.64])box(0,y,0,8.6,.08,.18,iron)
+
+ for(let j=-2;j<=2;j++)box(j*1.42,12.5,sash-inset,.08,7,.05,iron)
+ for(const y of [11.3,13.64])box(0,y,sash-inset,8.6,.08,.05,iron)
  blocks.push([0,6,0,68,10,.4])
  for(const z of [0,18])for(let i=0;i<4;i++)box(0,15.55+i*.16,z,68,.15,.66+i*.18,i%2?brass:dark)
  // Painted clock surround facing the long desks
@@ -332,6 +721,7 @@ export function doeReadingRoom(origin,floor,site,yaw,{T,box:obstacle,createStore
  box(0,12.15,17.4,1.15,.12,1.15,cream,round,Math.PI/2)
  box(.18,12.24,17.3,.51,.045,.05,iron,cube,0,.48);box(-.09,12.31,17.3,.06,.45,.05,iron,cube,0,.58)
 
+ yield;
  zone('vault')
  // Three shallow segmental vaults. Tile tangent follows dz/dy.
  for(let k=-10;k<=10;k++){
@@ -351,10 +741,11 @@ export function doeReadingRoom(origin,floor,site,yaw,{T,box:obstacle,createStore
   }
   for(const x of [-33.3,-11,11,33.3])tile(x,-.06,1.61,.63,1.04,cream)
  }
+ yield;
  zone('reference shelves')
  const spines=[0x883c30,0x2d5348,0x3c5266,0x815c39,0xb29158,0x542b26]
  for(const s of both){
-  wall(s*33.52,6,9,.58,2.7,17.6,dark)
+  shelf(s*33.52,6,9,.78,2.7,17.6,dark)
   for(let j=0;j<6;j++){
    box(s*33.45,6.1+j*.43,9,.74,.052,17.6,oak)
    for(let n=0;n<102;n++)box(s*33.18,6.3+j*.43,.41+n*.17,.15,.32,.153,spines[(n*7+j*j)%6])
@@ -363,7 +754,7 @@ export function doeReadingRoom(origin,floor,site,yaw,{T,box:obstacle,createStore
  for(const z of [.57,17.45])for(let i=-16;i<=16;i++){
   if(z>9&&(Math.abs(i)<=1||Math.abs(i)===9))continue
   const x=i*2,dir=z<9?1:-1
-  wall(x,6,z,2,2.62,.55,dark)
+  shelf(x,6,z,2,2.62,.72,dark)
   box(x,8.66,z,2,.12,.87,brass)
   for(let j=0;j<6;j++){
    box(x,6.09+j*.416,z,2,.056,.72,oak)
@@ -375,6 +766,7 @@ export function doeReadingRoom(origin,floor,site,yaw,{T,box:obstacle,createStore
  }
  for(const s of both)for(let j=-7;j<=7;j++){
   const x=j*4,z=9+s*3.8
+  yield;
   zone('desks/'+s+'/'+j)
   // Leave sightlines and a cross aisle below each entrance.
   if(!j)continue
@@ -388,6 +780,7 @@ export function doeReadingRoom(origin,floor,site,yaw,{T,box:obstacle,createStore
    }
    for(let n=-2;n<=2;n++){
     const X=x+t*1.04,Z=z+n
+    seat(X,6,Z,-t*Math.PI/2,.52,.51)
     box(X,6.47,Z,.49,.077,.52,oak)
     for(const u of both)for(const v of both)box(X+.19*u,6.23,Z+v*.2,.051,.46,.051,dark)
     box(X+t*.22,6.7,Z,.061,.46,.18,oak,cube,0,-t*.12)
@@ -395,28 +788,60 @@ export function doeReadingRoom(origin,floor,site,yaw,{T,box:obstacle,createStore
    }
   }
   for(const d of [-1.74,0,1.74]){
-   box(x,6.91,z+d,.28,.11,.28,iron,round)
-   box(x,7.2,z+d,.052,.58,.052,brass,round)
-   box(x,7.46,z+d,.62,.046,.052,brass)
-   box(x,7.52,z+d,.09,.14,.09,brass,ball)
+   // Paired reading lamps in Berkeley Life's North Room photo. The
+   // source is the disc below each shade, never the warm brass itself.
+   const fixture='cal-doe-main/north/desk/'+s+'/'+j+'/'+d+'/'
+   const partColor=(name,tint,emitter=false)=>({componentId:fixture+name,tint,emitter})
+   box(x,6.91,z+d,.28,.11,.28,partColor('foot',iron),round)
+   box(x,7.2,z+d,.052,.58,.052,partColor('stem',brass),round)
+   box(x,7.46,z+d,.62,.046,.052,partColor('arm',brass))
+   box(x,7.52,z+d,.09,.14,.09,partColor('cap',brass),ball)
    for(const t of both){
-    box(x+t*.275,7.35,z+d,.26,.21,.26,brass,bell)
-    box(x+t*.275,7.245,z+d,.235,.031,.235,light,round)
+    box(x+t*.275,7.35,z+d,.26,.21,.26,partColor('shade/'+t,brass),bell)
+    box(x+t*.275,7.232,z+d,.235,.031,.235,partColor('diffuser/'+t,light.tint,true),round)
    }
   }
   if(j%2)for(const t of both)box(x+.37,6.896,z+.66+t*.15,.42,.045,.31,0xffedc5,cube,-t*.14)
   if(j%3===0){box(x-.51,6.87,z-1,.32,.028,.4,iron);box(x-.36,7.01,z-1,.025,.29,.4,iron,cube,0,-.24)}
  }
- for(const {g,mat,items} of batches.values()){
+ yield;
+ const annex=gardner({box,wall,slab,shelf,seat,plaque,zone,blocks,round,cube,ball,bindings,light,oak,cream,iron,stone,brass,dark,windows,inset})
+ for(const {g,mat,items,buriedBatch,strip,readingLamp,glow,pane} of batches.values()){
+  yield;
   const mesh=new T.InstancedMesh(g,mat,items.length)
   items.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,new T.Color(c))})
   mesh.userData.ids=items.map(row=>row[2]);mesh.userData.detailTier=1;mesh.receiveShadow=true;root.add(mesh)
+  mesh.userData.glass=pane
+  mesh.userData.lightSource=strip||readingLamp?true:glow?null:false
+  const night=()=>T.MathUtils.clamp(G.env.night,0,1)
+  if(strip){
+   mesh.userData.lightGroup='cal-doe-main/stacks'
+   mat.emissive.setHex(0xfff5dd)
+   mesh.onBeforeRender=()=>{mat.emissiveIntensity=.85+.65*night()}
+  }else if(buriedBatch&&!pane&&!glow){
+   mesh.onBeforeRender=illuminateStacks(mat,inset,night)
+  }else if(readingLamp){
+   mesh.userData.lightGroup='cal-doe-main/north/desks'
+   // One shared material. Remain lit by day, brighten smoothly at dusk.
+   mesh.onBeforeRender=()=>{mat.emissiveIntensity=.55+1.05*T.MathUtils.clamp(G.env.night,0,1)}
+  }
+  if(buriedBatch){mesh.visible=false;buried.push(mesh)}
  }
 
+ windows.install()
+ for(const child of root.children){
+  const glazing=child.userData.glazing
+  if(!glazing)continue
+  child.userData.glass=glazing.glass
+  child.userData.lightSource=false
+  for(const item of glazing.components||[])item.lightSource=false
+ }
  const store=createStore()
- function solid(x,y,z,w,h,d){
+ const obstacles=[]
+ function solid(x,y,z,w,h,d,grip=false){
+  obstacles.push([x,y,z,w,h,d])
   const [a,b]=site(-z-inset,x*width)
-  store.add(obstacle(origin.x+a,origin.z+b,d/2,w*width/2,yaw,base+y,base+y+h,'smooth',{noGrip:true}))
+  store.add(obstacle(origin.x+a,origin.z+b,d/2,w*width/2,yaw,base+y,base+y+h,grip?'thing':'smooth',{noGrip:!grip}))
  }
  for(const bounds of blocks)solid(...bounds)
  // Separate the two side flights from the first run and the upper gallery.
@@ -424,20 +849,75 @@ export function doeReadingRoom(origin,floor,site,yaw,{T,box:obstacle,createStore
   solid(s*6,0,28,8,7,.24)
   solid(s*12,0,26,4,5.75,.2)
   solid(s*14,0,27,.2,12,2)
+  // Keep the side landings separate from the lower flight at the turn.
+  solid(s*10,0,27,.18,7.2,2)
  }
  // The first flight rises two metres, then turns either way to the stacks.
  // Resolve the overlapping floors from the player's current height.
+ // Keep the underground ceiling out of the Glade. Enter the well
+ // through Circulation only, so the same XZ on the lawn stays outdoors.
+ let inStacks=false
+ const extendsRoom=(u,v)=>inStacks&&annex.extendsRoom(v/width,-u-inset)
+ function track(u,v,y,inside){
+  const x=v/width,z=-u-inset
+  const next=inside&&(annex.level>0||x>26&&y<base+5&&(inStacks||z>0&&z<14))
+  if(next!==inStacks){
+   inStacks=next
+   for(const obj of buried)obj.visible=next
+  }
+  if(inStacks)annex.tick(x,z,y-base)
+ }
+ // Match readers to this particular mounted room, even with a street preview.
+ // Keep live scene references out of serializable floor plans.
+ Object.defineProperty(root,'readerFloor',{value:{
+  obstacles,
+  supports(x,y,z){
+   if(y<0&&!inStacks)return false
+   if(Math.abs(floorAt(-z-inset,x*width,base+y)-floor-y)>.02)return false
+   if(!readerDecks.some(([a,b,c,w,d])=>b===y&&Math.abs(x-a)+.38/width<w/2&&Math.abs(z-c)+.38<d/2))return false
+   return !seats.some(s=>s.y===y&&Math.abs((x-s.x)*width)<s.width/2+.4&&Math.abs(z+inset-s.z)<.75)
+  }
+ }})
+ function mapAt(u,v,y){
+  const x=v/width,z=-u-inset
+  const id=annex.level?plans[annex.level+1].id:y>=base+4.8?'2':'1'
+  return {id,plans,x,z,obstacles,name:'Doe · Main Stacks',room:roomName(u,v,y)}
+ }
+ function roomName(u,v,y){
+  const z=-u-inset,x=v/width
+  if(annex.level){
+   const wing=x<34?'West':Math.abs(x-59)<6&&z<0&&z>-12?'Stairs':'East'
+   return 'Main Stacks · Level '+plans[annex.level+1].id+' · '+wing
+  }
+  if(x>=30&&z<16)return x>51?'Main Stacks · A':'Circulation'
+  if(x>15&&z>=10&&z<19.5&&y<base+5)return 'UC Berkeley Library Makerspace'
+  if(z>=26&&x>16&&y>=base+5)return 'Heyns Reading Room'
+  if(z>=24&&z<=32&&Math.abs(x)<=14)return 'Doe Memorial Library'
+  if(y>=base+5)return z<18?'North Reading Room':'Reference Hall'
+  if(z>=20)return 'Bernice Layne Brown Gallery'
+  return x<-4?'Morrison Library':x>4?'Room 190 · Study Space':'Doe Memorial Library'
+ }
  function floorAt(u,v,y){
   const z=-u-inset,x=Math.abs(v/width)
+  if(extendsRoom(u,v))return floor+annex.elevation(v/width,z,y-base)
+  if(v/width>16 && z>=26 && y>base+4)return floor+6
   if(z>=28)return floor+Math.min(6,2+Math.max(0,x-2)*.5)
-  if(y>base+4)return floor+6
-  return floor+Math.max(0,z-24)*.5
+  if(y>base+5.4)return floor+6
+  return x>14?floor:floor+Math.max(0,z-24)*.5
  }
- return {group:root,floor,store,solids:createSolids([store]),floorAt,
+ // The narrow east wing continues past the stairwell. Do not replace the
+ // exterior collision of neighbouring buildings with a large bounding box.
+ function contains(u,v){
+  const x=v/width,z=-u-inset
+  if(annex.level)return false
+  return z<=32.55 ? Math.abs(x)<=34.6 : x>=17.3&&x<=31.7&&z<=64.6
+ }
+ return {group:root,floor,seats,windows,track,extendsRoom,mapAt,drop:rise*3,showWindows(visible){dims.w=visible?1:0},update(inside){dims.y=dims.w=inside?1:0},store,solids:createSolids([store]),floorAt,contains,roomName,
+  dimensions:{depth:66.1},indoorArt:'berkeley-monmouth',
   dispose(){
    root.removeFromParent()
    for(const sign of signs){sign.removeFromParent();sign.geometry.dispose();sign.material.map.dispose();sign.material.dispose()}
-   for(const child of root.children){child.dispose();child.material.dispose()}
+   for(const child of root.children){child.dispose?.();if(!child.isInstancedMesh)child.geometry.dispose();child.material.dispose()}
    for(const geo of [cube,round,bell,ball])geo.dispose()
    for(const map of maps.values())map.dispose()
    store.clear()

@@ -1,0 +1,23 @@
+{
+  "title": "Regional bird evidence, December 2026",
+  "sources": [
+    {
+      "dataset": "EOD – eBird Observation Dataset",
+      "citation": "Imani J, Audette C, Auer T, Barker S, Barry J, Charnoky M, Crowley C, Curtis J, Davies I, Davis C, Diaz R, Feinberg S, Fink D, Ganger J, Garrett J, Hanks C, Hayes M, Hochachka W, Iliff M, Jordan A, Ligocki S, Long T, Morris W, Morrow S, Oldham L, Padilla Obregon F, Robinson O, Rodewald A, Schloss M, Sims B, Smith A, Smith J, Smith M, Stillman A, Stokowski M, Strimas-Mackey M, Sullivan B, Tedeschi A, Weber D, Wolf H, Wood C (2026). EOD – eBird Observation Dataset. Cornell Lab of Ornithology. Sampling event dataset https://doi.org/10.15468/aomfnb",
+      "publisher": "Cornell Lab of Ornithology",
+      "url": "https://doi.org/10.15468/aomfnb",
+      "licence": "CC BY 4.0",
+      "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "via": "https://www.gbif.org/dataset/4fa7b334-ce0d-4e88-aaae-2e0c138d049e"
+    },
+    {
+      "dataset": "GBIF human observations",
+      "citation": "Additional human observations made available under CC0 1.0 by contributors to GBIF.org, accessed 2026-12-28. https://creativecommons.org/publicdomain/zero/1.0/",
+      "url": "https://techdocs.gbif.org/en/openapi/v2/maps",
+      "licence": "CC0 1.0",
+      "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+    }
+  ],
+  "accessed": "2026-12-28",
+  "method": "We filtered 2016–2025 observations marked present without flagged geospatial issues for selected bird species with exact accepted GBIF matches. We reduced counts to weighted presence in 1.40625-degree geographic cells. Each qualifying cell had at least five reports of that species in eBird or, separately, five CC0 reports with stated uncertainty up to 10 km. Where both qualified we kept only eBird. Coverage ends at the Web Mercator map limits. These aggregates do not establish residency, native status, abundance, precise sites or season. Observer effort varies and poorly surveyed areas have gaps. The source organizations and observers do not endorse the simulation."
+}

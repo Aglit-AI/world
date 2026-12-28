@@ -23,6 +23,14 @@ import path from 'node:path';
 import { addrKey, netKey } from './addr.mjs';
 import { isUsableSave } from '../src/core.js';
 import { validate as checkWorld, BYTES as WORLD_BYTES } from '../src/creator/doc.js';
+import { wingPlans } from '../src/berkeley/wingPlans.js';
+import { plans as davisPlans } from '../src/berkeley/reviewed/davisPlans.js';
+import { beckmanPlans } from '../src/berkeley/beckmanPlan.js';
+import { plans as wellesleyPlans, davisPlans as wellesleyMuseumPlans } from '../src/berkeley/wellesleyPlans.js';
+import { plans as libraryPlans } from '../src/berkeley/libraryPlans.js';
+import {galleryPlans} from '../src/berkeley/galleryPlans.js';
+import {fortPlans} from '../src/berkeley/fortPlan.js';
+import {khufuPlans} from '../src/berkeley/khufuPlan.js';
 import { villageTables, useVillages } from './village-store.mjs';
 
 const KB = 1024, MB = 1024 * KB, DAY = 86400000;
@@ -210,13 +218,23 @@ export function open(dir, opts = {}) {
   sweep();
   const sweeper = setInterval(() => { try { sweep(); } catch { /* next time */ } }, 6 * 3600000); sweeper.unref();
   const villages = villageTables(db, tx, fullNow);
+  // Public authored maps are shared by all players, independent of saves.
+  // Older pinned clients can still ask for the matching building revision.
+  db.exec(`CREATE TABLE IF NOT EXISTS building_floor_plans(
+    building TEXT NOT NULL, floor_id TEXT NOT NULL, revision INTEGER NOT NULL,
+    layout TEXT NOT NULL, PRIMARY KEY(building,revision,floor_id)
+  ) WITHOUT ROWID`);
+  const seedFloor=db.prepare('INSERT OR IGNORE INTO building_floor_plans(building,floor_id,revision,layout) VALUES(?,?,?,?)');
+  tx(()=>{for(const plan of [...galleryPlans,...fortPlans,...khufuPlans,...libraryPlans,...wellesleyPlans,...wellesleyMuseumPlans,...beckmanPlans,...davisPlans,...Object.values(wingPlans).flat()])seedFloor.run(plan.building,plan.id,plan.revision,JSON.stringify(plan))});
+  const readFloors=db.prepare('SELECT layout FROM building_floor_plans WHERE building=? AND revision=? ORDER BY floor_id');
+  const floorPlans=(id,rev)=>readFloors.all(id,rev).map(row=>JSON.parse(row.layout));
   log('store: open');
 
   return {
     full: fullNow,
     petPurchases:petPurchases(db),
     limits: { bytes: maxBytes, guests: maxGuests },
-    villages,
+    villages, floorPlans,
     /** The guest a raw cookie key belongs to, or null. Touches it once a day; refresh = time to send the cookie again. */
     guest(key) {
       if (!key) return null;
@@ -533,6 +551,13 @@ export function attach(target, opts) {
   /** Answers /save requests and returns true; anything else is left alone. */
   function handle(req, res) {
     const at = String(req.url).split('?', 1)[0];
+    if (req.method==='GET' && at.startsWith('/floor-plans/')){
+      const match=/^\/floor-plans\/([a-z0-9-]{1,80})\/([0-9]{1,9})$/.exec(at);
+      const maps=match?store.floorPlans(match[1],Number(match[2])):[];
+      res.writeHead(maps.length?200:404,{'Content-Type':'application/json','Cache-Control':'no-store'});
+      res.end(JSON.stringify(maps));
+      return true;
+    }
     if (at !== '/save' && !at.startsWith('/save/')) return false;
     route(req, res, at).catch(() => { if (!res.headersSent) send(res, 500, { error: 'Not saved on the server. Your journey is safe in this browser.' }); else res.destroy(); });
     return true;

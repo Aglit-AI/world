@@ -4,7 +4,7 @@ import {activeRegions} from './starSurface.js';
 // Magnetic loops are illustrative, in the same rotating frame as the
 // paired spots. One ribbon batch for the whole star, in stellar radii.
 export function prominences(){
-  const points=[],strips=[],params=[],samples=[];
+  const points=[],strips=[],params=[],samples=[],regions=[];
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const strands=matchMedia('(max-width: 700px), (pointer: coarse)').matches?4:6;
   const eye=new T.Vector3(),view=new T.Matrix3(),matrix=new T.Matrix4();
@@ -25,6 +25,7 @@ export function prominences(){
           .addScaledVector(east,-Math.cos(theta)*Math.sin(span)+span*arch*.13*Math.sin(3*theta+seed))
           .addScaledVector(north,span*arch*(.19*Math.sin(seed)+.16*Math.cos(3*theta+seed)));
         if((j===0||j===strands-1)&&i%2===0)samples.push({p,t,span});
+        if(j===strands-1&&i===steps/2)regions.push({lat,lon,span,apex:p});
         const v=points.length/3;
         for(const side of [-1,1]){
           points.push(...p.toArray());
@@ -75,7 +76,11 @@ export function prominences(){
         float core=exp(-edge*8.);
         vec3 rgb=mix(vec3(1.,.12,.035),vec3(1.,.93,.45),min(1.,core+.38*flow+flare));
         float alpha=(.43+.42*flow+.15*core+flare)*pow(1.-min(edge,1.),2.);
-        gl_FragColor=vec4(rgb,clamp(alpha*fade,0.,1.));
+        // A magnetic loop merges into its two footprints. Ease out
+        // the ribbon where the photospheric flare takes over.
+        float join=smoothstep(0.,.03,min(v.x,1.-v.x));
+        float thread=.5+.5*cos(v.y*45.+1.8*sin(v.x*32.+v.z-clock*1.6));
+        gl_FragColor=vec4(rgb,clamp(alpha*fade*join*(.76+.24*thread),0.,1.));
       }`});
   material.forceSinglePass=true;
   const stage=new T.Scene(),mesh=new T.Mesh(geo,material);
@@ -108,5 +113,5 @@ export function prominences(){
     renderer.autoClear=false;
     try{renderer.render(stage,camera);}finally{renderer.autoClear=clear;}
   }
-  return {draw,get feature(){return feature;},dispose(){geo.dispose();material.dispose();}};
+  return {draw,regions,get feature(){return feature;},dispose(){geo.dispose();material.dispose();}};
 }

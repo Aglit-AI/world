@@ -26,9 +26,9 @@ export function campusRoster(student,circuit,routes){
   add('Poppy','Strawberry Creek angler','fishing',-141.8,191.5,Math.PI,'#a53e60','braid',['satchel'],
     ['I got a bite! Wait. That was me.','Glazed in the morning, sprinkles by noon. The really big ones lurk under Sather Gate.']);
   add('Jules','CS study group','study',-74,-366,-.36,'#355296','messy',['glasses','backpack'],
-    ['My shower reminder hit a stack overflow.','I wrote a scheduler for finals. Somehow a shower is still waiting for a free thread.']);
+    ['I’m so screwed for Gitlet.','I merged two branches and got a file that’s half my code, half a cry for help.','Talia said she’d bring coffee from Moffitt. That was two merges ago.'],0,{course:true,place:'Soda Hall, UC Berkeley'});
   add('Rumi','CS study group','study',-76,-365.7,.52,'#4b8874','bun',['glasses'],
-    ['I can smell the deadline.','My code finally passed. Now I just have to pass the exam. And find some soap.']);
+    ['Remember Josh Hug’s 61B lecture on hashing?','With separate chaining, two keys can land in the same bucket. You check which key matches.','Jules and I picked the same variable name. We’re still working on conflict resolution.'],0,{course:true,place:'Soda Hall, UC Berkeley'});
   const roles=['clarinet','snare','trumpet','trumpet','tuba'];
   ['Brian','Tess','Omar','Miko','Dax'].forEach((name,i)=>add(name,i===0?'Marching band · Clarinet':'Campus marching band',roles[i],6,8,0,'#153465','short',i===0?['glasses']:[],
     [['Glasses up, clarinet out!','If I lose my place, I follow the snare. If Tess loses hers, we both follow the squirrels.'],
@@ -81,4 +81,14 @@ export function campusRoster(student,circuit,routes){
   add('Hannah','Ultimate Frisbee · Memorial Glade','disc',...DISC_COURT[4],0,'#b34a59','ponytail',[],
     ['Riley, hit me on the break side!', 'Catch, plant, pivot. Then I send it back up the lawn to Joss.'],4,
     {base:'F',height:1.69,color:'#362335',search:'Hannah · Ultimate Frisbee',place:'Memorial Glade, UC Berkeley'});
+  // Fictional study group, not instructor quotations. Keep the entrance path clear.
+  // https://sp21.datastructur.es/materials/lectures/lec20/lec20
+  // https://sp21.datastructur.es/materials/proj/proj2/proj2
+  // https://cs61a.org/fa26/projects/cats/
+  add('Arden','CS 61A · Soda Hall','study',-78.1,-365.95,-1.2,'#803446','short',['backpack'],
+    ['Did you make it to 61A today?', 'Suki drew the whole environment diagram on a napkin. Then somebody spilled boba on the global frame.'],0,
+    {key:'cs61a',base:'M',course:true,place:'Soda Hall, UC Berkeley'});
+  add('Suki','CS 61A · Soda Hall','study',-79.35,-364.35,2.52,'#20716a','ponytail',['glasses'],
+    ['Arden, you can still read the parent pointers.', 'Follow the little brown arrows. The big circles are tapioca.'],0,
+    {key:'cs61a',base:'F',course:true,place:'Soda Hall, UC Berkeley'});
 }
