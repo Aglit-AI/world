@@ -71,8 +71,11 @@ export function init() {
   giant = giantMover(solids, say);
   P.floors.push(giant.floor);
   // A toe pad must not borrow the higher return flight across a rail.
-  P.floors.push((x, z, y) => solids.floor(x, z, y + P.stepUp, G.sys.real?.stairFooting?.(x,z) ? 0 : .3,
-    G.sys.real && !P.ride && !i.drop && (P.grounded || P.vel.y <= 0) ? y : -Infinity));
+  P.floors.push((x, z, y) => {
+    const turn = G.sys.real?.stairFooting?.(x, z);
+    return solids.floor(x, z, y + (turn ? Math.min(.23, P.stepUp) : P.stepUp), turn ? .001 : .3,
+      G.sys.real && !P.ride && !i.drop && (P.grounded || P.vel.y <= 0) ? y : -Infinity);
+  });
   P.climb = { step, late, strike: giant.strike, get on() { return mover.now !== null || giant.on; } };           // on: the body is on something built, upright whatever the ground's slope
   import('./hands.js').then((m) => { hands = m; }).catch((err) => console.warn('[climb] hands', err));
   on('enemy:attack', ({ enemy, phase }) => { if (phase === 'strike') giant.strike(enemy); });

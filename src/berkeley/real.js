@@ -850,7 +850,7 @@ async function build(coordinates){
         // Airborne feet can land from above. A higher flight beside them
         // is a side contact, including the terrain climb's forward probe.
         if(from&&(stairFooting(p.x,p.z)||stairFooting(out.x,out.z))&&
-           origin.y+ground(out.x-origin.x,out.z-origin.z)>feet){
+           origin.y+ground(out.x-origin.x,out.z-origin.z)>Math.min(feet,p.y+.23)){
           out.x=p.x;out.z=p.z;out.hit=true;
         }
         return out;

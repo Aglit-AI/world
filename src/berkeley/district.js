@@ -1,3 +1,4 @@
+import {koretShell,koretContact} from './koretDoor.js';
 import {coryWest} from './coryWest.js';
 import {moffittShell,moffittContact} from './moffittDoors.js';
 import {wallWithGlass} from './glassOpenings.js';
@@ -594,6 +595,8 @@ for(const original of source){
     }else for(const ring of rim)for(let n=0;n<ring.length;n++){
       const [x,z]=ring[n],[u,v]=ring[(n+1)%ring.length];
       // Only the owning floor can substitute the two jamb runs for this edge.
+      if(ring===rim[0]&&academic?.spec?.[0]==='bancroft'&&
+         koretContact(n,x,z,u,v,ring,ground,wall,store,offset,climbBox,top))continue;
       if(ring===rim[0]&&academic?.spec?.[0]==='moffitt'&&
          moffittContact(n,x,z,u,v,ground,wall,store,offset,climbBox,top))continue;
       if(cory&&ring===rim[0]&&cory.split(n,x,z,u,v,wall))continue;
@@ -655,7 +658,7 @@ for(const original of source){
           inside(x-offset.x,z-offset.z,rim[0])
       }));
     }
-    store.add(climbBox(offset.x+x0+w/2,offset.z+z0+d/2,w/2,d/2,0,(b.campusArt?.interior||academic?.spec?.[0]==='moffitt')?top-.22:b.lift?offset.y+base:-Infinity,top,'roof',{...sample,footprint,boundary}));
+    store.add(climbBox(offset.x+x0+w/2,offset.z+z0+d/2,w/2,d/2,0,(b.campusArt?.interior||academic?.spec?.[0]==='moffitt'||academic?.spec?.[0]==='bancroft')?top-.22:b.lift?offset.y+base:-Infinity,top,'roof',{...sample,footprint,boundary}));
   }
   if(gallery||reviewed){
     // Reviewed shells retain the survey collision ring. Use the studied
@@ -776,6 +779,10 @@ for(const original of source){
       }else for(let j=0;j<count[i];j++,vertexIndex++){
         const a=point(vertexIndex),c=point(vertexIndex+1===end?start:vertexIndex+1);
         const bottom=portal?court.lintel:b.lift?base:base-9;
+        if(academic?.spec?.[0]==='bancroft'&&ring===rim[0]&&koretShell(i,a,c,bottom,wallColour,quad,ring,ground)){
+          wall=Math.min(wall,a[1],c[1]);
+          continue;
+        }
         if(academic?.spec?.[0]==='moffitt'&&ring===rim[0]&&moffittShell(i,a,c,bottom,wallColour,quad,ground)){
           wall=Math.min(wall,a[1],c[1]);
           continue;
@@ -874,7 +881,7 @@ for(const original of source){
         if(academic.north&&northGateHall(b,{i,ring,sign,ground,box,tri,quad,signs,store:offset&&!visualOnly&&(parent.userData.climb??=createStore()),offset}))return;
         if(academic.west&&westCampus(b,{i,ring,sign,ground,box,tri,quad,signs,store:offset&&!visualOnly&&(parent.userData.climb??=createStore()),offset}))return;
         if(academic.spec&&campusFront(b,{i,ring,sign,ground,box,tri,quad,signs,glassSheet:glass,parent,lightWindows,
-          contact:offset&&!visualOnly&&(academic.spec[0]==='eastAsian'||academic.spec[0]==='moffitt')?
+          contact:offset&&!visualOnly&&(academic.spec[0]==='eastAsian'||academic.spec[0]==='moffitt'||academic.spec[0]==='bancroft')?
             (x,z,w,d,yaw,lo,hi,sweepRadius)=>parent.userData.climb.add(climbBox(offset.x+x,offset.z+z,w/2,d/2,yaw,
               offset.y+lo,offset.y+hi,'smooth',{noGrip:true,sweepRadius})):null}))return;
         const groundAt=d=>ground(x+(u-x)*d/l,z+(v-z)*d/l);

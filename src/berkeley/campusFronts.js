@@ -1,3 +1,4 @@
+import {koretDoor} from './koretDoor.js';
 import * as T from 'three';
 import {box as doorContact} from '../climb/solids.js';
 import {gladeBays,doeScale} from './doePlan.js';
@@ -94,7 +95,7 @@ export function campusFront(b,{i,ring,sign,ground,box,tri,quad,signs,glassSheet,
   // Local right cross up must face outward on either survey winding.
   const point=(d,y,out)=>[x+u*(L/2-sign*d)+nx*out,y,z+v*(L/2-sign*d)+nz*out];
   const [mx,,mz]=point(0,0,0);
-  const grade=b.landing??ground(mx,mz);
+  const grade=b.landing??(ground(mx,mz)+(kind==='bancroft' ? .66 : 0));
   const south=kind==='south',doe=kind==='doe',wheel=kind==='wheeler',sproul=kind==='sproul';
   const stone=south?'#f3cf97':'#f9ecd2',shade=south?'#693e37':'#998979',glass='#263e50';
   const top=Math.min((wheel||kind==='bancroft')?b.eave:Infinity,...Array.from({length:end-start+1},(_,j)=>ring[(start+j)%ring.length][2]));
@@ -138,10 +139,10 @@ export function campusFront(b,{i,ring,sign,ground,box,tri,quad,signs,glassSheet,
   block(0,cornice+.34,L+.7,.32,stone,.56,1.12);
   block(0,cornice-.39,L,.22,stone,.45,.8);
   if(kind==='bancroft'){
-    koretApproachDetail({ring,ground,quad});
+    koretApproachDetail({ring,ground,quad,contact,grade});
     // East entrance of Doe Annex, including the gallery behind the main lobby.
     // https://dac.berkeley.edu/wayfinding/campus-buildings/bancroft-library
-    const pale=0xe3ded2,trim=0xc4bcae,iron=0x403934;
+    const pale=0xe3ded2,trim=0xc4bcae;
     // Recessed clerestory and deep projecting cornice on the east annex.
     for(let j=-12;j<=12;j++){
       const d=j*L/26;
@@ -165,11 +166,7 @@ export function campusFront(b,{i,ring,sign,ground,box,tri,quad,signs,glassSheet,
         block(d,bottom-.13,stile*1.75,.18,pale,.49,.45);
       }
     }
-    block(0,grade+2.04,2.73,4.15,iron,.25,.37);
-    block(0,grade+3.39,2.38,.9,glass,.49,.17,'pane');
     for(const s of [-1,1]){
-      block(s*.61,grade+1.69,1.02,2.15,glass,.51,.16,'pane');
-      block(s*.21,grade+1.12,.068,.53,0xc29a64,.69,.14);
       block(s*1.54,grade+2,.44,4.36,pale,.57,1.09);
       block(s*1.6,grade+2,.14,4.31,trim,1.12,.16);
       block(s*1.54,grade+4.07,.71,.26,pale,.68,1.31);
@@ -178,7 +175,7 @@ export function campusFront(b,{i,ring,sign,ground,box,tri,quad,signs,glassSheet,
     block(0,head+.41,4.19,.23,trim,.64,1.32);
     block(0,head+.6,4.52,.24,pale,.7,1.46);
     signs.push({name:'THE BANCROFT LIBRARY',engraved:true,theme:{tint:'#e3ded2'},front:{a:mx,c:mz,nx,nz,l:3.23},plaque:head,letterHeight:.38,projection:1.26});
-    b.doors.push({x:mx,z:mz,primary:true,normal:Math.atan2(nx,nz),length:2.64});
+    koretDoor(b,parent,contact,mx,mz,Math.atan2(nx,nz),grade);
     return true;
   }
   if(doe){

@@ -1,3 +1,4 @@
+import {bindKoretDoor} from './koretDoor.js';
 import {starrPlans} from './starrPlan.js';
 import {starrFloors} from './starrFloors.js';
 import {moffittLevels} from './moffittLevels.js';
@@ -147,6 +148,7 @@ export function libraryWing(slot,origin,floor,site,yaw,{T,box,createStore,create
   return f.rooms.find(r=>r.name&&-v>=r.x&&-v<=r.x+r.w&&u>=r.z&&u<=r.z+r.d)?.name||f.floorLabel;
  }
  return {group,store,seats,floor,windows,solids:createSolids([store]),roomName:label,
+  ...(slot===22?{bindShopDoor:bindKoretDoor}:{}),
   ...(starr?{dimensions:stack.dimensions,drop:stack.drop,track:stack.track,contains:stack.contains}:cafe?{
    dimensions:{depth:10,half:8.855,opening:6.355,ceiling:3.5},
    contains:(u,v)=>u>=-10.1&&-v<=(u< -3.2?-4.4:2.6)&&-v>=(u< -3.2?-15.31:-9.6)
@@ -361,12 +363,7 @@ function moffittLevel(group,solid){
 // The Koret desk is SOUTH of the circular hall, not on its west axis.
 // Rotate the jambs, paired piers, sconces and desk as one assembly.
 function koretLevel(group){
- const parts=[],w=glazing(group,`
-   if(abs(p.x)<1.13&&p.z>-.44&&p.z<.85&&p.y>2.97&&p.y<3.79)discard;`);
- w.street=true;
- w.limit([-1.25,0,-.49],[1.25,3.9,1.12]);
- w.pane('koret/transom',0,2.97,3.79,.065,2.26);
- for(const x of [-.57,0,.57])w.frame.box(0x483e32,x,3.38,.065,.045,.82,.12);
+ const parts=[];
  for(const raw of wings[22]){
   const a=raw.slice(),id=a[0];
   if(id==='koret/inlaid border'||id==='koret/marble'||id.startsWith('detail/inlay'))continue;
@@ -406,8 +403,8 @@ function koretLevel(group){
   parts.push(['hall/inlay/'+i,1.68*Math.cos(a),.005,-5.05+1.68*Math.sin(a),.069,.008,.226,
    i%2?trim:0x745846,'trim',false,0,0,'',-a]);
  }
- for(const [y,h] of [[2.865,.21],[4.07,.56]])
-  parts.push(['entry/rail/'+y,0,y,-.08,2.4,h,.16,0x513e30,'solid']);
- for(const dx of [-1.165,1.165])parts.push(['entry/stile/'+dx,dx,3.38,-.08,.07,.82,.16,0x513e30,'solid']);
- return {parts,w};
+ // East lining terminates at the permanent exterior jambs.
+ parts.push(['entry/south',-1.6,2.15,-.145,.8,4.3,.13,0xeee5d7,'solid'],
+  ['entry/north',2.6,2.15,-.145,2.8,4.3,.13,0xeee5d7,'solid']);
+ return {parts};
 }
