@@ -2518,10 +2518,14 @@ function journalEntries(host,tab,entries,point) {
 SCREENS.quests = { custom: true, build(host) {
   closeGuide();
   const tab = menu.tab.journal || 'quests';
+  const scrollLeft = host.querySelector('.journal-tabs')?.scrollLeft ?? 0;
   host.innerHTML = '<nav class="journal-tabs" aria-label="' + msg('menu.quests','Journal') + '">' +
     Object.entries(journalTabs).map(([id, label]) =>
       '<button data-act="journalTab" data-arg="' + id + '" aria-pressed="' + (id === tab) + '">' +
       msg('journal.' + id, label) + '</button>').join('') + '</nav>';
+  const tabs = host.querySelector('.journal-tabs');
+  tabs.scrollLeft = scrollLeft;
+  tabs.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'nearest'});
   if (tab === 'nature' || tab === 'undiscovered') {
     const panel=host.querySelector('.journal-tabs');
     const source=tab==='nature'?import('./nativeGuide.js'):import('./discoveryGuide.js');
