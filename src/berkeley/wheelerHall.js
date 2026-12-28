@@ -1,7 +1,8 @@
+import {strips} from './glassOpenings.js'
 import {installLifts} from './libraryLifts.js'
 // Wheeler 150, campus-slot-122. W1 raked banks and stage, with the
 // existing quality pass folded into the batches. No duplicate exterior.
-const building='campus-slot-122',revision=7,liftId='wheeler-nw'
+const building='campus-slot-122',revision=9,liftId='wheeler-nw'
 // https://classrooms.berkeley.edu/classroom-database/wheeler-auditorium-0150
 // 2018 refresh, checked 2026. High confidence: 744 seats, solid centre and two aisles.
 // https://haarchs.com/ucberkeley-wheelerhall (photos undated, reviewed 2026)
@@ -73,7 +74,14 @@ function grain(T){
  return map
 }
 
-export function wheelerHall(origin,landing,site,yaw,{T,box:bound,createStore,createSolids,env}){
+export function wheelerHall(origin,landing,site,yaw,options){
+ const steps=buildHall(origin,landing,site,yaw,options)
+ if(options.assemble)return options.assemble(steps)
+ let part
+ do{part=steps.next()}while(!part.done)
+ return part.value
+}
+function* buildHall(origin,landing,site,yaw,{T,box:bound,createStore,createSolids,env,panes=[]}){
  const group=new T.Group(),store=createStore(),seats=[],doors=[],batches=new Map()
  const angle=yaw+Math.PI/2,[X,Z]=site(0),Y=origin.y+landing
  group.position.set(origin.x+X,Y,origin.z+Z)
@@ -124,16 +132,35 @@ export function wheelerHall(origin,landing,site,yaw,{T,box:bound,createStore,cre
   box('wall',x,y+h/2,d,w,h,b,c)
   solid(x,d,w,b,y,h)
  }
+ let walnut,lifts,slide,complete=false
+ function dispose(){
+  slide?.material.map.dispose()
+  slide?.material.dispose()
+  slide?.geometry.dispose()
+  lifts?.dispose()
+  group.removeFromParent()
+  for(const m of group.children)if(m.isInstancedMesh)m.dispose()
+  for(const {mat} of batches.values())mat.dispose()
+  cube.dispose();walnut?.dispose();map.dispose();store.clear();group.clear()
+ }
+ try{
+ // Only the wall lining is cut. The same solid protects each fixed pane.
+ const holes=panes.slice().sort((a,b)=>a.lo-b.lo)
+ function lining(x,w,y,h){
+  solid(x,.13,w,.22,y,h)
+  strips(x-w/2,x+w/2,y,y+h,holes,(l,r,lo,hi)=>
+   box('wall',(l+r)/2,(lo+hi)/2,.13,r-l,hi-lo,.22,stone))
+ }
  // The permanent wheelerSouth pair and the lobby share this 2.4 m sill.
  for(const s of [-1,1]){
-  wall(s*9.6,.13,16.8,5,.22,stone)
+  lining(s*9.6,16.8,0,5)
   // Doorway-sized cut through both the lobby wall and its solid.
   wall(s*18,1.9,.25,5,3.8,stone)
   wall(s*18,(6.2+lobby)/2,.25,5,lobby-6.2,stone)
   wall(s*18,5,.25,2.36,2.4,stone,2.64)
   for(const d of [3.72,6.28])box('trim',s*18,1.32,d,.31,2.64,.16,oak)
  }
- wall(0,.13,2.4,2.24,.22,stone,2.76)
+ lining(0,2.4,2.76,2.24)
  for(let i=0;i<36;i++)for(let j=0;j<11;j++)
   box('tile',i-17.5,-.07,(j+.5)*lobby/11,1,.14,lobby/11,(i+j)%2?0xb49775:0xc5ab86)
  for(let j=-21;j<=21;j++){
@@ -155,7 +182,8 @@ export function wheelerHall(origin,landing,site,yaw,{T,box:bound,createStore,cre
   box('plaster',x,2.38,6.8,w,4.76,.11,0xf1e8d5)
   box('dado',x,.61,6.7,w,1.22,.16,0xc8bda9)
  }
- const walnut=new T.MeshStandardMaterial({color:0x633c29,roughness:.52,map})
+ yield
+ walnut=new T.MeshStandardMaterial({color:0x633c29,roughness:.52,map})
  for(const x of [-axis,axis]){
   wall(x,7,2,4.55,.36,0x583625,2.45)
   box('exit',x,2.74,7.24,.56,.22,.09,0x39ef92)
@@ -188,6 +216,7 @@ export function wheelerHall(origin,landing,site,yaw,{T,box:bound,createStore,cre
  }
 
  for(let row=0;row<18;row++)for(let side of [-1,1])for(let j=0;j<=lastSeat(row);j++){
+  if(j===0)yield
   const x=side*seatX(j), d=rowDepth(row,x)
   const y=floor(d),a=Math.atan(.016*x)
   const seat=(tag,q,h,z,w,H,b,c,tilt=0)=>box(tag,x+q*Math.cos(a)+z*Math.sin(a),y+h,d+q*Math.sin(a)-z*Math.cos(a),w,H,b,c,0,tilt,a)
@@ -208,6 +237,26 @@ export function wheelerHall(origin,landing,site,yaw,{T,box:bound,createStore,cre
    seat('arm',hand*.308,.583,.046,.021,.045,.078,0x404046)
    seat('guide',hand*.32,.574,.046,.009,.018,.045,0xffedbf)
   }
+  // Reserve small study groups in the actual curved rows. Leave the end
+  // seats and cross aisles open. Occupied chairs never offer a second sit.
+  const seed=(row*79+j*37+(side+1)*23)%101
+  if(row>1&&j!==9&&j!==10&&j!==lastSeat(row)&&seed<31){
+   const skin=[0x975938,0xe9b488,0xb77a58,0x744332,0xd49871][seed%5]
+   const hair=[0x32221c,0x19151b,0x593e29,0x9d673e][seed%4]
+   const shirt=[0x24477a,0xc19a4a,0x3a5555,0x895249,0x354357,0x675478,0x8c969f][seed%7]
+   const h=1.19+(seed%6)*.016
+   seat('jeans',0,.59,-.21,.34,.12,.4,0x27364b)
+   seat('knees',0,.343,-.363,.316,.47,.128,0x27364b)
+   seat('sweater',0,(.62+h-.11)/2,-.086,.366,h-.73,.245,shirt,-.085)
+   seat('face',0,h,-.115,.197,.218,.194,skin)
+   seat('hair',0,h+.098,-.107,.211,.093,.22,hair)
+   seat('hair',0,h+.005,-.021,.206,seed%3?.14:.29,.059,hair)
+   if(seed%2===0){
+    seat('notebook',0,.738,-.285,.26,.019,.184,0xe3d7b5,-.18)
+    seat('hand',.11,.761,-.246,.075,.047,.09,skin)
+   }
+   continue
+  }
   seats.push({x,y,z:-d-shift,yaw:Math.PI+a,width:.54,height:.535})
   solid(x,d,.54,.64,y-.07,1.12,'thing',a)
  }
@@ -222,6 +271,52 @@ export function wheelerHall(origin,landing,site,yaw,{T,box:bound,createStore,cre
  box('mask',0,1.98,35.51,20,9,.28,0x16141a)
  for(let s of [-1,1])for(let j=0;j<12;j++)box('velour',s*(9.4+j*.093),1.98,35.21+.08*(j%2),.13,9,.16,j%2?0x142442:0x24497b)
  box('screen',0,2,35.25,13.5,7.25,.1,0xfff9e8)
+ // Fictional class prompts inspired by https://cs61a.org/ topics. Keep
+ // the same projected slide for every visitor on a Berkeley calendar day.
+ if(typeof document!=='undefined'&&T.CanvasTexture){
+  const c=document.createElement('canvas')
+  c.width=1024;c.height=512
+  const ctx=c.getContext('2d')
+  if(ctx){
+   const lessons=[
+    ['32','Python lambdas, or something','double = lambda x: x * 2','What does double("Cal") return?'],
+    ['08','Higher-order functions','twice = lambda f, x: f(f(x))','What happens if f adds one?'],
+    ['12','Recursion','def count(n): return 0 if n == 0 else 1 + count(n-1)','Which call gets to go home first?'],
+    ['15','Lists and aliases','a = [61]    # then b = a','If b.append("A") runs, what is in a?'],
+    ['19','Trees','def is_leaf(t): return not branches(t)','Can the root also be a leaf?'],
+    ['24','Iterators','it = iter([6, 1, "A"])','What do two calls to next(it) leave?'],
+    ['27','Generators','def go(): yield "Bears"','When does the body actually run?']
+   ]
+   const date=new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',year:'numeric',month:'numeric',day:'numeric'})
+   const texture=new T.CanvasTexture(c)
+   texture.colorSpace=T.SRGBColorSpace
+   slide=new T.Mesh(new T.PlaneGeometry(13.4,6.7),new T.MeshBasicMaterial({map:texture}))
+   slide.position.set(0,2,-35.18-offset)
+   group.add(slide)
+   let next=0,prior=''
+   slide.onBeforeRender=()=>{
+    const now=Date.now()
+    if(now<next)return
+    next=now+15000
+    const key=date.format(now)
+    if(key===prior)return
+    prior=key
+    const [m,d,y]=key.split('/').map(Number)
+    const day=Date.UTC(y,m-1,d)/86400000
+    const [num,title,example,question]=lessons[(day*3+Math.floor(day/7))%lessons.length]
+    ctx.fillStyle='#102f44';ctx.fillRect(0,0,1024,512)
+    function line(text,y,font,color){
+     ctx.font=font;ctx.fillStyle=color;ctx.fillText(text,58,y,910)
+    }
+    line('CS 61A    /    LECTURE '+num+'    /    WHEELER 150',83,'bold 32px sans-serif','#ffcf67')
+    line(title,174,'bold 56px sans-serif','#fffef1')
+    line(example,273,'39px monospace','#a7e3d7')
+    line(question,368,'36px sans-serif','#fffef1')
+    line('Discuss with a neighbor     ·     Course reference   John DeNero',463,'25px sans-serif','#c0d4de')
+    texture.needsUpdate=true
+   }
+  }
+ }
  box('lectern',-.65,-1.92,32.1,1.1,1.16,.77,0xb86123)
  box('desk',-1.52,-2.09,32.1,.68,.82,.77,oak)
  box('mic',-.55,-1.2,32,.035,.4,.04,ink,.4)
@@ -251,6 +346,7 @@ export function wheelerHall(origin,landing,site,yaw,{T,box:bound,createStore,cre
   solid((l+r)/2,(a+b)/2,r-l,b-a,y-.18,.18)
  }
  for(const [i,f] of plans.entries()){
+  yield
   const {id,y}=f,h=rise-.18
   zone='floor-'+id
   function area(label,l,r,a,b,kind='hall'){
@@ -422,7 +518,8 @@ export function wheelerHall(origin,landing,site,yaw,{T,box:bound,createStore,cre
  for(const [x,d,w,b] of [[-20.15,25.5,9.7,29],[20.15,25.5,9.7,29],
   [0,42.3,50,4.6],[4,48.8,42,8.4]])
   box('tile',x,roof-.09,d,w,.18,b,cream)
- const lifts=installLifts({T,root:group,base:Y,plans,zone:()=>{zone='lift'},
+ yield
+ lifts=installLifts({T,root:group,base:Y,plans,zone:()=>{zone='lift'},
   wall:(x,y,z,w,h,b,c)=>wall(x,-z,w,h,b,c,y),
   box:(x,y,z,w,h,b,c)=>box('lift',x,y,-z,w,h,b,c),
   liftBanks:[{id:liftId,name,xs:[liftX],z:-liftD,dir:1,levels:['M','B','1','2','3']}]})
@@ -437,15 +534,22 @@ export function wheelerHall(origin,landing,site,yaw,{T,box:bound,createStore,cre
  const opened=fixed.concat(doors.map(o=>leafBounds(o,1)))
  const reviewObstacles=()=>opened
  for(const {mat,items,glass,light,lightSource} of batches.values()){
+  yield
   const mesh=new T.InstancedMesh(cube,mat,items.length)
+  group.add(mesh)
   if(light)mesh.onBeforeRender=()=>{
    mat.emissiveIntensity=T.MathUtils.lerp(light[0],light[1],env?.night??0)
   }
   mesh.userData={revision,glass,lightSource,estimated:true,trainingEligible:false,ids:items.map(a=>a[1])}
-  items.forEach(([m,,color],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,new T.Color(color))})
+  const tint=new T.Color()
+  for(let i=0;i<items.length;i++){
+   if(i&&i%256===0)yield
+   const [matrix,,color]=items[i]
+   mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,tint.set(color))
+  }
   mesh.receiveShadow=true
   mesh.computeBoundingSphere()
-  group.add(mesh)
+  items.length=0
  }
  let last=0
  function track(u,v,y=Y,within=true){
@@ -495,16 +599,16 @@ export function wheelerHall(origin,landing,site,yaw,{T,box:bound,createStore,cre
  }
  const extendsRoom=(u,v,y=Y)=>wing(-v,-u)||
   (Math.abs(y-Y)<2&&Math.abs(v)>=18&&Math.abs(v)<=25&&-u>=2&&-u<=11)
- return {group,store,seats,solids:createSolids([store]),floor:landing,drop:2*rise,totalHeight:roof,
+ const result={group,store,seats,solids:createSolids([store]),floor:landing,drop:2*rise,totalHeight:roof,
   track,roomName,extendsRoom,
   contains:(u,v,y)=>extendsRoom(u,v,y)||(u>=-36-shift&&Math.abs(v)<=(u< -lobby?15:18)),
   floorAt:(u,v,y=Y)=>landing+support(-v,-u,y),
   mapAt:(u,v,y=Y)=>({id:sheet(-v,-u,y).id,name,room:roomName(u,v,y),plans,
    x:-v,z:u,planAngle:-angle,footY:y-Y,obstacles,reviewObstacles,liftStops:lifts.stops,orientation:'Estimated layout · South entrance at bottom'}),
-  dispose(){
-   lifts.dispose()
-   group.removeFromParent()
-   for(const m of group.children)if(m.isInstancedMesh){m.dispose();m.material.dispose()}
-   cube.dispose();walnut.dispose();map.dispose();store.clear();group.clear()
-  }}
+  dispose}
+ complete=true
+ return result
+ }finally{
+  if(!complete)dispose()
+ }
 }

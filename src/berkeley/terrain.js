@@ -420,6 +420,15 @@ export function terrain(world,survey,invalidate,frame,lighting){
     const u=ox+x/span,v=oz+z/span;
     const i=Math.floor(u),j=Math.floor(v);
     const tile=j>=0&&j<N&&tiles.get(tileKey(i,j))?.data;
+    // Match the loaded Jianshe Road elevation (~1 m above sea level)
+    // during cold arrival. The stock 96 m fallback otherwise leaves the
+    // player in the air when the first terrain tile replaces the street.
+    let approach=0;
+    if(!tile&&(i===13658||i===13657)&&j===6714){
+      const east=(u-13658.033228914)*2099.6714,south=(v-6714.193479470)*2099.6714;
+      approach=1-T.MathUtils.smoothstep(Math.hypot(east,south),55,360);
+      if(approach===1)return 1-96;
+    }
     const a=(u-i)*256-.5,b=(v-j)*256-.5;
     const col=Math.floor(a),row=Math.floor(b),dx=a-col,dz=b-row;
     let y;
@@ -436,7 +445,7 @@ export function terrain(world,survey,invalidate,frame,lighting){
       y=(read(col,row)*(1-dx)+read(col+1,row)*dx)*(1-dz)+(read(col,row+1)*(1-dx)+read(col+1,row+1)*dx)*dz;
     }else{
       // Continue the nearest loaded contour while its neighbour is arriving.
-      if(!tiles.size)return frame.home?survey(x,z):0;
+      if(!tiles.size)return frame.home?survey(x,z):-95*approach;
       const ca=clamp(col,0,254),cb=clamp(row,0,254);
       let weight=0,sum=0;
       for(let side=-1;side<=1;side+=2){
@@ -451,8 +460,8 @@ export function terrain(world,survey,invalidate,frame,lighting){
           sum+=T.MathUtils.lerp(surfaceValue(along,k),surfaceValue(along,k+1),clamp(a-ca,0,1))*w;weight+=w;
         }
       }
-      if(!weight)return frame.home?survey(x,z):0;
-      y=sum/weight;
+      if(!weight)return frame.home?survey(x,z):-95*approach;
+      y=T.MathUtils.lerp(sum/weight,-95,approach);
     }
     // Apply at mesh corners so roads, feet and the rendered triangles agree.
     // Seoul, Geunjeongjeon. Terrarium 14/13970/6344, 2026-12-28:
@@ -641,6 +650,18 @@ export function terrain(world,survey,invalidate,frame,lighting){
         const datum=(north+south)/2;
         const grade=T.MathUtils.lerp(datum,z<0?north:south,T.MathUtils.smoothstep(Math.abs(z),41,78));
         y=T.MathUtils.lerp(grade,y,T.MathUtils.smoothstep(edge,0,37));
+      }
+    }
+    // Qiusong Hall, Huzhou. On the live walk the DEM climbed 2.4 m
+    // between the gate and study, covering the rear floor. Sample the
+    // street by the gate and blend outside the frontage plus one grid cell.
+    if(i===13658&&j===6714&&tile){
+      const east=(u-13658.033228914)*2099.6714,south=(v-6714.193479470)*2099.6714;
+      const along=.72629*east+.6874*south,out=.72629*south-.6874*east;
+      const margin=Math.max(Math.abs(along)-48,Math.abs(out-2)-25);
+      if(margin<19){
+        const street=surfaceValue(tile,51*256+7);
+        y=T.MathUtils.lerp(street,y,T.MathUtils.smoothstep(margin,0,19));
       }
     }
     // Meridian Gate. The surface tile includes the towers (68–70 m)

@@ -11,7 +11,7 @@ Select the pencil beside your character at login, or open **Character** with **C
 | Hemline | With a skirt on, open **Skirt length** and choose **Short**, **Knee-length**, **Mid-calf** or **Ankle-length**. **Original** restores the cut’s default. |
 | How far the skirt flares | Adjust **Skirt width** independently of length. Use **Side** and **Back** to check the fit. |
 | Shoes and socks | **Outfit → Boots** controls shoes. **Legwear** controls bare legs, knee socks or tights under skirts. |
-| Proportions and posture | **Body** includes height, build, shoulders, chest, waist, hips, head size and posture. **Preview pose** includes a T-pose and hand detail. |
+| Proportions and posture | **Body → Height** ranges from 60% to 125% of the base height. Try 65% for a child-sized character. Below 90%, the head becomes proportionally larger. **Body** also includes build, shoulders, chest, waist, hips, head size and posture. **Preview pose** includes a T-pose and hand detail. |
 | Face and hair | **Face** includes complexion, age lines, eyes, jaw and facial hair. **Hair** controls cut, length, volume, fringe and color. |
 | Accessories and effects | **Accessories** has headwear, face, back and belt slots, plus a separate effect. Choose **Original** to clear an override. |
 | Detail on this device | **Body → 3D detail** offers Automatic, High and Mobile. This preference stays on this device. |

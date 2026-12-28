@@ -829,7 +829,7 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
     const occluded=air.active&&air.height<12;
     const brightSky=air.active&&air.height<5&&observer.dot(air.up)<-observer.length()*.08;
     const hideStars=brightSky||(air.active&&air.height<.22)||air.belowHorizon(camera);
-    if(field&&model)field.update(camera,observer,now,hideStars||observer.length()>1e5*LY,null);
+    if(field&&model)field.update(camera,observer,now,hideStars||observer.length()>1e5*LY,null,G.intent);
     if(model)atlas.update(now,observer,current,flight,null,{field,camera,model,flight,current,piloting,date,localBodies,passing:manual.meshes});
     if(!occluded&&model&&terrain.height>10)rocks(observer,date,current.minor?current:null,manual.meshes);
     const focus=showBearings(camera,date,localBodies,nav.target||selected(),

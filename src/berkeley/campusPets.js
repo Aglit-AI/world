@@ -14,7 +14,7 @@ const walks=[
   ['Koda','cat','#9096a4',1.06,-169.9,-157.99,2.02,2.6],
   ['Luna','cat','#f2dfc7',.94,-125.5,-66.19,-1.29,2.1],
   ['Max','dog','#4c3841',1.2,-217.94,-113.05,1.35,2.1],
-  ['Grace','dog','#b36b46',1.3,-78.35,-86.77,.28,4],
+  ['Grace','dog','#b36b46',1.3,-4.47,12.14,0,1.12],
   ['Oliver','cat','#de8247',1,-43.01,-43.98,-2.35,2.42],
   ['Pancake','mustache','#955436',1.08,8.04,13.4,-2.85,2.93],
   ['Bella','dog','#f1dab3',1.16,-4.22,-14.74,.26,4],
@@ -95,14 +95,21 @@ export function campusPetGeometry(id) {
   const size=dogs.has(id)?dogs.get(id)[1]/38:pet[3];
   return petGeometry(pet[1],pet[2]).scale(size,size,size);
 }
-export function campusPets(city,ground){
+export function campusPets(city,ground,lucas){
   const pose=new T.Object3D();
   const pets=walks.map(([name,kind,fur,size,x,z,yaw,reach],i)=>{
     const modelId=campusId(name),bird=kind==='bird',record=dogs.get(modelId);
     if(record)size=record[1]/38;
+    // Lucas sits on the wall. Centre Grace's circuit on the plaza side
+    // so her nearest pass leaves room for his legs and the seat coping.
+    const circle=modelId==='campus_grace';
+    if(circle&&lucas){
+      x=lucas.x+2.32*Math.sin(lucas.yaw);
+      z=lucas.z+2.32*Math.cos(lucas.yaw);
+    }
     const make=()=>petGeometry(kind,fur);
     const speciesId=bird?'bird':kind==='cat'||kind==='mustache'?'cat':'dog';
-    return {name,modelId,speciesId,speciesName:journalName(speciesId,{}),bird,size,top:kind==='chihuahua'?.67:kind==='golden'?.54:.56,x,z,yaw,dx:Math.sin(yaw),dz:Math.cos(yaw),reach,offset:i*4.71,
+    return {name,modelId,circle,speciesId,speciesName:journalName(speciesId,{}),bird,size,top:kind==='chihuahua'?.67:kind==='golden'?.54:.56,x,z,yaw,dx:Math.sin(yaw),dz:Math.cos(yaw),reach,offset:i*4.71,
       model:batch(city,name,make,1,bird?wildlifeMotion:stride)};
   });
   return (x,z,time,home)=>{
@@ -113,13 +120,15 @@ export function campusPets(city,ground){
       const fade=ease((32-Math.sqrt(d2))/7),scale=q.size*fade;
       const span=2*q.reach/(q.bird?.74:q.size*.85),half=span+2.8;
       const t=time+q.offset,leg=t%half,turn=Math.floor(t/half)%2;
-      const u=Math.min(1,leg/span),step=4*u*(1-u);
+      const u=Math.min(1,leg/span),step=q.circle?1:4*u*(1-u);
       const along=q.reach*(2*ease(u)-1)*(turn?-1:1);
-      const a=q.x+q.dx*along,b=q.z+q.dz*along;
-      const phase=along*(turn?-1:1)*(q.bird?17:19/q.size);
+      const angle=q.circle?t*q.size*.76/q.reach:0;
+      const a=q.x+(q.circle?q.reach*Math.sin(angle):q.dx*along);
+      const b=q.z+(q.circle?q.reach*Math.cos(angle):q.dz*along);
+      const phase=q.circle?angle*q.reach*19/q.size:along*(turn?-1:1)*(q.bird?17:19/q.size);
       const hop=Math.abs(Math.sin(phase))*step,look=Math.sin(t*2.7);
       const y=ground(a,b,true)+scale*(.005+hop*(q.bird?.11:.014));
-      const yaw=q.yaw+Math.PI*(turn+ease((leg-span-1.6)/1.1));
+      const yaw=q.circle?angle+Math.PI/2:q.yaw+Math.PI*(turn+ease((leg-span-1.6)/1.1));
       pose.position.set(a,y,b);pose.rotation.set(0,yaw,0);pose.scale.setScalar(scale);
       if(q.bird)q.model.show(pose,look*.39,hop,(1-step)*Math.max(0,look),0);
       else q.model.show(pose,Math.sin(phase)*step,Math.cos(phase)*step,.48*Math.sin(t*3.4),.38*(1-step)*Math.max(0,look));

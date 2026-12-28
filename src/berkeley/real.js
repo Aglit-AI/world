@@ -6,6 +6,7 @@ import {outdoorArt} from './outdoorArt.js';
 const mapPyramids=Object.values(outdoorArt).filter(a=>a.model==='pyramid'&&a.center&&a.width);
 import {faceLink} from '../worldLinks.js';
 import {t} from '../i18n.js';
+import {traveled,travelWait} from '../move/cooldown.js';
 import {waterContacts} from './dives/contacts.js';
 import {swell} from './dives/swell.js';
 import { slacklineSurface } from './slackline.js';
@@ -327,7 +328,7 @@ async function build(coordinates){
     return {kind,y:origin.y+district.ground(x,z)+.035,depth:kind==='stream'?.78:2};
   }
 
-  const pets=campusPets(district.city,ground);
+  const pets=campusPets(district.city,ground,district.lucas);
   const scenery=landforms(root,roads,ground);
   const sky=starlight(root,frame,asset,G.three.renderer);
   const remote=coordinates&&Math.hypot(...frame.position(...coordinates))>2500;
@@ -676,6 +677,14 @@ async function build(coordinates){
         if(snapshots.length>12)snapshots.pop();
       }catch{} // A missing canvas context must never interrupt play.
     };
+  }
+  // Only user trips need admission. Restore and return from space also use mapTravel.
+  function requestTrip(...args){
+    const text=travelWait();
+    if(text)return emit('toast',{text,kind:'warn'});
+    if(G.sys.net?.live)return G.sys.net.requestTravel(args[0],args[1],()=>mapTravel(...args));
+    mapTravel(...args);
+    traveled();
   }
   function mapTravel(...args){
     G.sys.space?.close();
@@ -1450,7 +1459,7 @@ async function build(coordinates){
     if(frame.home&&cafe)door(cafe.name,{...interior.entrance(cafe.name),id:'etch-va-cafe',side:'Etcheverry Plaza'});
     for(const [name,,,d] of roads.entrances())door(name,d);
     names.unshift(...art.names());
-    return atlas(body,close,frame,toLocal(),names,mapTravel,developerMap?readCoverage:null,null,previous,G.cam,
+    return atlas(body,close,frame,toLocal(),names,requestTrip,developerMap?readCoverage:null,null,previous,G.cam,
       locationKey()===saveKey?snapshots:[],range,underwater,mapHalls.concat(localOutlines));
   }
   // Only on explicit @Lucas requests. Reuse the streamed map without
@@ -1609,7 +1618,7 @@ async function build(coordinates){
       const [x,z]=toLocal();
       return visits.ownerAt(x,z,interior.roomName,interior.inside(),arrivalPlan)??
         (reviewed.indoorMap?.()?.room||interior.roomName||monumentMap()?.room||visits.nearbyName(x,z));
-    },get terrainRevision(){return outer.revision},marker,visitLucas,partyTrip:(lat,lon)=>go(lat,lon),surveyPoint,guidePlaces,visitorPosition,placeVisitor,arriveTogether,fishingWater,footHeight:(x,z)=>local(x,z)?(indoorFloor(x,z)??ground(x-origin.x,z-origin.z,true))+origin.y:undefined,
+    },get terrainRevision(){return outer.revision},marker,visitLucas,partyTrip:requestTrip,surveyPoint,guidePlaces,visitorPosition,visitorCoords:(x,z)=>frame.coords(x-origin.x,z-origin.z),placeVisitor,arriveTogether,fishingWater,footHeight:(x,z)=>local(x,z)?(indoorFloor(x,z)??ground(x-origin.x,z-origin.z,true))+origin.y:undefined,
     // A short ground-level sightline, only when an NPC can speak.
     clearRemarkPath(from,to){
       if(!root.visible||transport.riding||interior.inside()||interior.insideCafe())return false;

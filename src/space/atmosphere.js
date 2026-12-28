@@ -6,6 +6,8 @@ import {horizon} from './sky.js';
 import {airRetention,flightClearance,rocketLift,flightPitch,descentSpeed} from '../pet/travel.js';
 
 const smooth=T.MathUtils.smoothstep,clamp=T.MathUtils.clamp;
+// Finish blending before paying for another full city pass. Distances in km.
+const districtEnd=.95;
 const rad=Math.PI/180, Y=new T.Vector3(0,1,0);
 
 // World space is east/up/south in metres. Astronomy uses equatorial km.
@@ -241,8 +243,8 @@ export function atmosphere(G,earth,observer,pilot,layers=skyLayers()){
     const painted=!!mount||!!(direct&&!p.ride&&p.model?.visible&&p.model.parent===world);
     arm.copy(airVelocity()).applyQuaternion(inv).multiplyScalar(1000);
     G.sys.mount?.syncRocket?.(dt,yaw,pitch,clamp(G.intent.lookX*5,-.45,.45),arm,pose.power);
-    const floor=height<1.45?(G.sys.real?.footHeight?.(p.pos.x,p.pos.z)??0):0;
-    if(height<1.45){
+    const floor=height<districtEnd?(G.sys.real?.footHeight?.(p.pos.x,p.pos.z)??0):0;
+    if(height<districtEnd){
       const localEye=point.copy(offset).applyQuaternion(inv);
       if(!projected){eye.position.x+=localEye.x*1000;eye.position.z+=localEye.z*1000;}
       eye.position.y+=height*1000+Math.max(0,floor)-p.pos.y;
@@ -453,12 +455,12 @@ export function skyLayers(){
         cloud*=.14+.86*smoothstep(-.22,.32,dot(normalize(p),day));
         col=mix(col,cloud,w);a=mix(a,1.,w);
       }
-      if(h<1.45){
+      if(h<${districtEnd}){
         // The World composite is already graded and sRGB encoded.
         vec3 local=pow(texture2D(terrain,v).rgb,vec3(2.2));
-        float skyMix=smoothstep(.19,1.28,h);
+        float skyMix=smoothstep(.19,.84,h);
         float horizontal=h*sqrt(max(0.,1.-cosine*cosine))/max(.01,-cosine);
-        float groundMix=max(smoothstep(.38,1.43,h),smoothstep(.32,1.05,horizontal)*smoothstep(.18,.62,h));
+        float groundMix=max(smoothstep(.38,${districtEnd},h),smoothstep(.32,1.05,horizontal)*smoothstep(.18,.62,h));
         float localWeight=1.-mix(skyMix,groundMix,smoothstep(.02,.32,-cosine));
         col=mix(col,local,localWeight);a=mix(a,1.,localWeight);
       }
@@ -487,17 +489,23 @@ export function skyLayers(){
   const zero=new T.Vector2();
   function district(renderer,world,eye,roots,dt){
     renderer.getDrawingBufferSize(size);
-    if(!target||target.image.width!==size.x||target.image.height!==size.y){
+    const look=getLook();
+    // The graded pass already produces display RGB. Send it straight to
+    // the blend texture instead of copying the canvas back every frame.
+    if(!target||!!target.isWebGLRenderTarget!==!!look||
+       u.terrain.value.image.width!==size.x||u.terrain.value.image.height!==size.y){
       release();
-      target=new T.FramebufferTexture(size.x,size.y);u.terrain.value=target;
+      target=look?new T.WebGLRenderTarget(size.x,size.y,{depthBuffer:false}):new T.FramebufferTexture(size.x,size.y);
+      u.terrain.value=target.texture||target;
     }
     const visible=roots.filter(o=>o.visible);
     try{
       for(const o of visible)o.visible=false;
-      const look=getLook();
-      if(look)look.render(dt,updateVisible);
-      else renderer.render(world,eye);
-      renderer.copyFramebufferToTexture(zero,target);
+      if(look)look.render(dt,updateVisible,target);
+      else{
+        renderer.render(world,eye);
+        renderer.copyFramebufferToTexture(zero,target);
+      }
     }finally{for(const o of visible)o.visible=true;}
   }
   // Loading the orbital relief can take us straight past the normal
@@ -534,7 +542,7 @@ export function skyLayers(){
   function bake(renderer,world,view,roots,pos,floor,radius,offset,orientation,local,height,approach){
     if(tile||!target)return;
     tile=new T.WebGLRenderTarget(384,384,{depthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
-    capture.sourceFrame.value=target;
+    capture.sourceFrame.value=u.terrain.value;
     capture.radius.value=radius;
     capture.clipFromGround.value.multiplyMatrices(view.projectionMatrix,view.matrixWorldInverse)
       .multiply(matrix.makeTranslation(pos.x,Math.max(0,floor),pos.z));

@@ -111,7 +111,7 @@ class Player {
     this.used = HERO_IDS.map(() => Object.create(null)); this.lastAct = -1e9; this.acts = new Bucket(5, 10, now);
     this.known = new Set(); this.sent = new Map(); this.fix = new Set(); this.owed = [];
     this.statusB = new Bucket(20, 48, now); this.partyB = new Bucket(0.4, 5, now); this.chatB = new Bucket(0.5, 5, now); this.near = new Set(); this.shush = new Set(); this.ears = false; this.emoteB = new Bucket(0.7, 3, now);
-    this.tpB = new Bucket(1, 4, now); this.callB = new Bucket(0.5, 3, now); this.profB = new Bucket(2, 8, now); this.pingB = new Bucket(2, 5, now); this.helpB = new Bucket(1, 4, now);
+    this.tpB = new Bucket(1000 / NET.TELEPORT_MS, 1, now); this.callB = new Bucket(0.5, 3, now); this.profB = new Bucket(2, 8, now); this.pingB = new Bucket(2, 5, now); this.helpB = new Bucket(1, 4, now);
   }
   get here() { return this.link !== null; }
   get away() { return (this.flags & PF.AWAY) !== 0; }
@@ -645,7 +645,7 @@ function inSight(a, b, radius = NET.SEE_PLAYER) {
   const east = Math.min(dl, 360 - dl) * 111320 * Math.cos((a.lat + b.lat) * Math.PI / 360);
   return north * north + east * east <= radius * radius;
 }
-const globeMessages = new Set(['leave','ping','prof','chat','ears','hush','globalMute','emote','report','ride','wpet','shape','mark','party']);
+const globeMessages = new Set(['leave','ping','prof','chat','ears','hush','globalMute','emote','report','ride','wpet','shape','mark','party','travel']);
 const channelKey = (channel, globe) => globe ? 'earth:' + channel : channel;
 SAY.party = partyMessage;
 
@@ -1221,6 +1221,15 @@ SAY.call = (link, p, room, m, now) => {
 };
 
 // ---- jumps: anywhere on the island ('free'), to a Waylamp, the village, a friend, or a few steps back to safe ground ------------------------------------
+// Earth sends geographic positions, not Dream Land's local coordinates.
+// Authorize one landing, allowing for the map's safe entrance adjustment.
+SAY.travel = (link, p, room, m, now) => {
+  if (!room.globe || !isInt(m.id, 1, Number.MAX_SAFE_INTEGER) ||
+      !isNum(m.lat, -85.052, 85.052) || !isNum(m.lon, -180, 180)) return bad(link, 'travel');
+  const ok = p.tpB.take(1, now);
+  if (ok) p.landing = { lat: m.lat, lon: m.lon, until: now + NET.TELEPORT_MS };
+  link.send({ t: 'travel', id: m.id, wait: ok ? 0 : Math.max(1, Math.ceil((1 - p.tpB.v) * NET.TELEPORT_MS)) });
+};
 SAY.tp = (link, p, room, m, now) => {
   if (!inside(m.x, m.z)) return bad(link, 'tp');
   let ok = false;
@@ -1230,7 +1239,8 @@ SAY.tp = (link, p, room, m, now) => {
   else if (m.why === 'friend') { const q = isInt(m.p, 0, room.players.length - 1) ? room.players[m.p] : null; ok = !!q && q !== p && q.here && flat(q.x, q.z, m.x, m.z) < 9; }
   else if (m.why === 'free') ok = true;
   else return bad(link, 'tp why');
-  if (!ok || !p.tpB.take(1, now)) {
+  if (ok && m.why !== 'safe' && !p.tpB.take(1, now)) return sendBack(link, p, room, now, true, 1);
+  if (!ok) {
     link.trouble(1, 'tp');
     const s = m.why === 'safe' && p.safes[0];              // never back into the deep water it is trying to leave
     if (s) place(p, s.x, Math.max(heightAt(s.x, s.z), -1), s.z);
@@ -1278,6 +1288,12 @@ function onState(link, p, room, u8, now) {
     // Preserve row identity across idle refreshes. The sequence number and
     // last contact above still advance. Compare every field sent to peers.
     const prev = p.geo;
+    // Don't let raw position packets bypass the trip limit. Ordinary motion
+    // and flight can continue between landings, including on a slow link.
+    const elapsed = Math.max(0, now - (p.geoAt ?? now));
+    if (p.landing && now < p.landing.until && inSight(p.landing, s, 100)) p.landing = null;
+    else if (prev && !inSight(prev, s, 100 + Math.min(elapsed, 2000) * .35) && !p.tpB.take(1, now)) return;
+    p.geoAt = now;
     if (prev && prev.lat === s.lat && prev.lon === s.lon && prev.y === s.y &&
         prev.yaw === s.yaw && prev.speed === s.speed && prev.state === s.state &&
         prev.hero === s.hero && prev.hp === s.hp && prev.flags === s.flags) return;

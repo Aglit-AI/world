@@ -8,6 +8,7 @@ import { G, emit, heightAt, slopeAt, inWorld } from '../core.js';
 import { WAYPOINTS } from '../data.js';
 import * as audio from '../audio.js';   // sfxOut may be missing in older audio.js: then travel is silent
 import { whyNot as homeWhyNot, goHome } from '../home/travel.js';
+import { traveled, travelWait } from './cooldown.js';
 import { PF } from '../net/protocol.js';
 
 const FOLD = 0.2, POP = 0.36, PUFF = 0.7, FAR = 90;   // seconds, seconds, seconds, metres (no puff past this: PERF.md)
@@ -30,7 +31,7 @@ export function whyNot() {
   if (G.mode !== 'play' && G.mode !== 'menu') return 'Not right now.';
   if (G.dialogue && G.dialogue.active) return 'Finish talking first.';
   const t = sys('temples'); try { if (t && t.info && t.info().inside) return 'Not from inside a temple.'; } catch { /* half-booted */ }
-  return '';
+  return travelWait();
 }
 
 /** A map marker was clicked. Returns 'go' (travel started), 'no' (refused, already said why) or null (not a place to travel). */
@@ -132,6 +133,7 @@ function stepJob(dt) {
     if (job.t < FOLD) return;
     const ok = jump(job.target);
     if (!ok) { job.phase = 'pop'; job.t = 0; job.failed = true; return; }  // refused: unfold where we stood
+    if (job.target.kind !== 'friend') traveled();
     if (job.target.kind !== 'home') emit('travel:arrived');
     clearOfFriends();
     if (job.ride) { const m = sys('mount'); try { if (m && m.call) m.call(); } catch { /* it waits to be called */ } }

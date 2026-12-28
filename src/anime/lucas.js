@@ -22,17 +22,17 @@ const PI = Math.PI, TAU = PI * 2, WHITE = '#f6f8fd', FOLD = '#aebfe2', SKY = '#6
 export const LUCAS = {
   // Keep Lucas recognizable on both the shared stand-in and the full Mazat rig.
   portrait:'lucas',
-  pattern:{cut:'sweep',coat:'puffer',lower:'tapered',jaw:'round',volume:106,
-    eyeSize:118,eyeOpen:124,eyeTilt:91,cheeks:109,chin:86,nose:73,
-    smile:124,mouth:86,brow:102,sleeve:'cuff'},
+  pattern:{cut:'wispy',face:'rounds',hat:'beret',coat:'puffer',lower:'tapered',jaw:'round',volume:110,
+    eyeSize:130,eyeOpen:145,eyeTilt:98,cheeks:120,chin:75,nose:73,
+    smile:119,mouth:92,brow:103,sleeve:'cuff'},
   height: 1.22, headScale: 1.16, build: 'small', skin: '#fff1de',
-  hair: { color: HAIR, shade: '#1d2747', style: 'sweep', length: 0.3 },
+  hair: { color: HAIR, shade: '#1d2747', style: 'wispy', length: 0.3 },
   eyes: { color: '#719fee', style: 'round', brow: 'soft' }, mouth: 'smile',
   outfit: { style: 'tunic', top: WHITE, trim: SKY, bottom: NAVY, boots: WHITE, gloves: null, accent: SKY },
   extras: [], weapon: null,
 };
 // a child on the boy's base: short legs and arms, narrow shoulders, a small trunk, bigger feet under a larger head
-const HEAD_SIZE = 1.48;
+const HEAD_SIZE = 1.82;
 /** A child's face from the boy's: short soft chin, fuller cheeks, larger eyes set a little lower, a smaller nose and mouth. */
 function childFace(p, eye) {
   const ex = eye.x, ey = eye.y - 0.002, sx = Math.sign(p.x) || 1, front = smooth(eye.z - 0.035, eye.z - 0.005, p.z);
@@ -57,12 +57,15 @@ const ID = 'npc:lucas_npc';
 /** His figure. Hidden until the anime body is dressed; villagers.js logs his name when that fails. */
 export function buildLucas(build) {
   const h = figure('lucas_npc', LUCAS, BODY, { must: true, builder: build }), step = h.update;
-  // From his seat Lucas looks up at visitors, with a little sideways tilt.
-  const tilt = new THREE.Quaternion(), angle = new THREE.Euler();
+  // Seated visitors never enter the standing idle scheduler.
   h.carryBody = (sk, pose) => {
-    if (h.anim !== 'sit') return;
-    angle.set(-.15, 0, .045 + .026 * Math.sin(h.phase || 0));
-    pose.q[HEADB].multiply(tilt.setFromEuler(angle));
+    if (h.gesture || h.atk || h.heldArms) return;
+    const seated = h.anim === 'sit';
+    if (!seated && h.anim !== 'idle') return;
+    const { clock, face } = sk.pp;
+    face.happy = Math.max(face.happy || 0, .73 + .07 * Math.sin(clock * 1.8));
+    if (seated) wallIdle(pose, clock, face);
+    else turn(pose, HEADB, -.14, 0, .046 * Math.sin(clock * 1.6));
   };
   h.update = (dt, move) => { step(dt, move); if (h.skin && h.skin.pp && h.skin.pp.def !== MANNER) { h.skin.pp.def = MANNER; h.skin.pp.tempo = 1.15; h.skin.pp.nextMoment = 3; } };
   return h;
@@ -219,12 +222,56 @@ const HIPS = 0, SPINE = 1, CHEST = 2, NECKB = 4, HEADB = 5, LUA = 7, LLA = 8, RU
 const _e = new THREE.Euler(), _q = new THREE.Quaternion(), _r = V(0, 0, 0), _d = V(0, 0, 0), UP = V(0, 1, 0), c01 = (x) => clamp(x, 0, 1);
 const turn = (O, i, x, y, z) => O.q[i].multiply(_q.setFromEuler(_e.set(x, y, z, 'YXZ')));
 function reach(O, left, side, up, fwd, elbow, w) { const s = left ? 1 : -1; _r.set(s, 0, 0); _d.set(s * side, up, fwd).normalize(); O.q[left ? LUA : RUA].slerp(_q.setFromUnitVectors(_r, _d), w); O.q[left ? LLA : RLA].slerp(_q.setFromAxisAngle(UP, -s * elbow * DEG), w); }
+const LSHIN = 15, RSHIN = 19, LFOOT = 16, RFOOT = 20, RHAND = 13;
+const beat = (t, start, peak, release, end) => smooth(start, peak, t) * smooth(end, release, t);
+
+function hello(O, t, w, f) {
+  const flutter = Math.sin((t - .4) * 10) * beat(t, .28, .6, 1.55, 2);
+  // The elbow opens first. The wrist trails the forearm on each reversal.
+  O.q[RUA].slerp(_q.setFromEuler(_e.set(0, .55, .38)), w);
+  O.q[RLA].slerp(_q.setFromEuler(_e.set(0, .16, -1.76 + .29 * flutter)), w);
+  turn(O, RHAND, -.84 * w, 0, w * (.18 * Math.sin(t * 10 - 5) - .14));
+  turn(O, CHEST, 0, .10 * w, -.055 * w);
+  turn(O, HEADB, -.05 * w, -.08 * w, .17 * w);
+  f.happy = Math.max(f.happy || 0, w);
+  f.aa = lerp(f.aa || 0, .32, w);
+}
+
+function giggle(O, t, w, f) {
+  const laugh = .5 + .5 * Math.cos(13 * (t - .48));
+  turn(O, SPINE, (.07 + .07 * laugh) * w, 0, .06 * w);
+  turn(O, HEADB, (-.17 + .08 * Math.cos(13 * (t - .57))) * w, 0, -.14 * w);
+  f.blink = beat(t, .28, .43, .82, 1.12) * w;
+  f.happy = Math.max(f.happy || 0, w);
+  f.aa = lerp(f.aa || 0, .24 + .32 * laugh, w);
+}
+
+function wallIdle(O, clock, f) {
+  const t = clock % 18, sway = Math.sin(clock * 1.53);
+  const peek = beat(t, 4, 4.75, 5.4, 6.2) - .7 * beat(t, 6, 6.7, 7, 7.75);
+  const kick = beat(t, 12.7, 13.5, 14.7, 16);
+  const phase = clock * 4.2 + .65 * Math.sin(clock * 1.8);
+  const swing = (.18 + .09 * sway + .16 * kick) * Math.sin(phase);
+  const lift = .18 + .22 * kick;
+  // Swing from the knees. Keep the seat fixed and let the shoes follow.
+  turn(O, LSHIN, -lift + swing, 0, 0);
+  turn(O, RSHIN, -lift - swing, 0, 0);
+  turn(O, LFOOT, .10 + .11 * Math.sin(phase - .55), 0, .04);
+  turn(O, RFOOT, .10 - .11 * Math.sin(phase - .55), 0, -.04);
+  turn(O, SPINE, .09 * Math.abs(peek) - .08 * kick, 0, .036 * sway + .12 * peek);
+  turn(O, HEADB, -.15 + .04 * Math.sin(clock * 2.6), -.12 * peek, .07 * sway + .19 * peek);
+  if (!f.aa && !f.oh && !f.ih) f.aa = .17 + .045 * sway + .14 * Math.abs(peek);
+  if (t < 2.8) hello(O, t - .35, beat(t, .35, .88, 2, 2.8), f);
+  if (t > 9 && t < 11) giggle(O, t - 9, beat(t, 9, 9.36, 10.25, 11), f);
+}
 const MANNER = {
-  openSmile: true, blink: { gap: 2.2, spread: 2.6, dbl: 0.16, lid: 0.07, slow: 1.7 },
+  openSmile: true, blink: { gap: 2.2, spread: 2.6, dbl: 0.16, lid: 0.012, slow: 1.7 },
   gait: (O, ph, run, w) => { turn(O, SPINE, 0.04 * w, 0, 0); turn(O, CHEST, 0, Math.sin(ph) * 0.07 * w, 0); turn(O, HEADB, 0, 0, Math.sin(ph) * 0.05 * w); },
   land: (O, t, w) => { turn(O, SPINE, 0.1 * w * Math.exp(-t * 4), 0, 0); },
   victory: (O, t, w, sk, f) => { reach(O, true, 0.4, 1, 0.1, 30, w); reach(O, false, 0.4, 1, 0.1, 30, w); f.happy = 1; },
   moments: {
+    hello: { dur: 2.4, fn: (O, t, w, sk, f) => hello(O, t, w, f) },
+    giggle: { dur: 2, fn: (O, t, w, sk, f) => giggle(O, t, w, f) },
     // leans to one side and then the other to see better
     peek: { dur: 4.2, fn: (O, t, w, sk, f) => { const s = Math.sin(c01(t / 1.9) * PI) - Math.sin(c01((t - 2) / 2) * PI); turn(O, SPINE, 0.12 * w, 0, -0.16 * s * w); turn(O, HEADB, 0.04 * w, 0, -0.24 * s * w); reach(O, true, 0.32, -0.9, -0.35, 28, w); reach(O, false, 0.32, -0.9, -0.35, 28, w); f.relaxed = 0.3; } },
     // rocks on his feet, pleased with an idea

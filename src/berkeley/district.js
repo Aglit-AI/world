@@ -565,7 +565,7 @@ for(const original of source){
   if(measured)b.ridges=[];
   if(b.campusArt?.interior&&!visualOnly){
     const store=offset?(parent.userData.climb??=createStore()):null;
-    b.campusArt.interior(b,{box,tri,ground,store,offset,solid:climbBox});
+    b.campusArt.interior(b,{box,tri,ground,store,offset,solid:climbBox,parent,T});
   }
   const fitted=mode==='street'?drawStreetRoof(form,cap,tile,coat,b.glass,tri,box):
     b.campusArt?.roof?b.campusArt.roof(b,cap,{tri,quad,box}):
@@ -869,7 +869,10 @@ for(const original of source){
       }else for(let j=0;j<count[i];j++,vertexIndex++){
         const a=point(vertexIndex),c=point(vertexIndex+1===end?start:vertexIndex+1);
         const bottom=portal?court.lintel:b.lift?base:base-9;
-        if(academic?.spec?.[0]==='wheeler'&&ring===rim[0]&&wheelerShell(i,a,c,bottom,wallColour,quad,ring,b.landing)){
+        if(academic?.spec?.[0]==='wheeler'&&ring===rim[0]&&wheelerShell(i,a,c,bottom,wallColour,
+          // Keep the physical doorway cut, then subtract all panes through
+          // the remaining strips, including those directly above the door.
+          (l,r,foot,_,tint)=>walls.push([l,r,foot[1],tint]),ring,b.landing)){
           wall=Math.min(wall,a[1],c[1]);
           continue;
         }

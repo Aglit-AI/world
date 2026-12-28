@@ -2,16 +2,26 @@
 
 ## Site ownership and dispatch
 
+Finish the building first. Use the building prompt in skills/world-district/ONE-SHOT.md for every site, including older assignments. Preserve existing people and wildlife. Defer new character lore, animal encounters and clothing until the coordinator approves the building after a live walkthrough. The second pass uses the same site ID, artist chat, evidence and built geometry. Track building and lore completion separately. A site remains unfinished until both pass.
+
+Use `node tools/districts.mjs artist-queue claims.ndjson` on the registered source to generate a private Aglit import stream. Keep the standard queue header. Supply one deduplicated row per unassigned site with site, name, output, claim (private evidence reference and approach), optional owner and no message. Reconcile active jobs before import. Only use authorized files, owners and groups. Never reimport a dispatched site. The compiler does not start jobs, alter holds or reserve slots.
+
+For a verified building use `node tools/districts.mjs artist-lore receipt.json` to render the follow-up for its original chat. The private receipt must include site, claim, artistChat, buildingStatus "approved", reviewer, reviewedBuild (equal to build), build, walkEvidence, and files mapping source paths to verified SHA-256 hashes. On chat completion, create a review for the coordinator. The coordinator inspects the served site, evidence and real walkthrough, returns defects to the original artist and marks only passing work complete. Recheck the served build and evidence before dispatch. A task marked succeeded is insufficient. Apply the following lore checklist only in this second pass.
+
+
 Before each dispatch, check the canonical site, aliases and active assignments. Record the artist, original chat ID and file ownership in the private site receipt. Never duplicate an active assignment. For follow-ups, always resume the original artist chat with only the changed requirement, receipt path and Dev build. Keep the existing claim, evidence and edits. If the chat cannot be located, record the gap and hold dispatch.
 
 Only for an unassigned site, the coordinator fills two fields in the block below. Include the exact property and address, existing owner, independent reviewer, one integrator, registered root, writable files, neighboring owners, dependencies, private receipt paths, evidence, baseline Dev build and start/look coordinates in that record. Missing evidence belongs in the record as a gap.
 
 ```text
 Complete one World building | [canonical ID] | [claim and evidence path]
+Read Walkable map examples in skills/world-district/SKILL.md. Compare the Doe doorway and split-room diagrams and Wheeler activity. Check this site at eye height and on its floor map.
 
 Do NOT message the coordinator, send progress, or ask for review on completion. Finish independently and leave evidence only in the assigned private receipt, or the task's own result when read-only. Record blockers there. Never dispatch downstream.
 
 Own this whole property from the street through every supported public floor and back. Reuse the existing assignment and prior work. Read the registered World AGENTS.md, CONTRACT.md and skills/world-district/{SKILL.md,ONE-SHOT.md}, including the artist checklist. Confirm the identity against the address, rendered module and map. Respect sync holds, adjacent owners and assigned files. Use only the live registered project. Preserve concurrent work and save complete files atomically.
+
+Before modeling, search Google Images for the exact name, local spelling and address. Inspect original photos from multiple independent angles including both returns, roof, approach and interior. Check Google Maps photos, compare Google 3D with the mapped footprint and terrain, and use M → View Street in Google Street View at two verified poses before and after. Check available LiDAR point clouds and record acquisition date, coverage, units and datum. Separate ground and roof returns. Measure grades against paths, foundations, sills, steps, landings and neighboring buildings. Never treat a tree or roof as the street. Use public floor plans and OSM or Overture parts and entrances. Save original URLs, dates, pose, confidence, mismatches and permission-safe references. Record inaccessible sources as unknown and use independent alternatives. No automated collection, restricted copies or model training.
 
 Capture the baseline approach. Check the exact footprint, parts, entrances, terrain and open building fields against dated plans, photos, accessibility guides and actual Street View poses. Inventory every floor, public room and connector before drawing. Record sources, scale anchors, estimates and gaps separately. Respect private boundaries. Never invent access.
 
@@ -19,8 +29,7 @@ Build one continuous site. Join the street, accessible approach, grade, stairs a
 
 Connect every supported public level, including basements, mezzanines and public parking. Build landings, stair runs, rails, staffed counters, rooms, public facilities, furniture, usable seats, artwork, signs and actual lit fixtures. Align collision, accessible routes, working lifts, minimap and expanded floor maps to the same geometry. Keep the player supported during streaming. No scene swaps or automatic relocation.
 
-### Local outfits belong in the lore pass
-Design wearable outfits for characters alongside the local stories. Check dated photos from multiple angles and sources for clothing suited to the place, season, activity and period. Build reusable garment pieces, textures, colors and accessories with the existing avatar wardrobe and equip them on appropriate characters. Include player-wearable variants where supported. Preserve individual variation and never assign clothing by inferred ethnicity or make ceremonial dress a regional default. Record sources, outfit IDs, wearers and uncertainty in the private receipt. Inspect fit and clipping while walking, sitting, working and dancing in daylight and after dark. Check that the garments stay visible on approach and work with existing equipment.
+Finish the building first. Use the building prompt in skills/world-district/ONE-SHOT.md for every site, including older assignments. Preserve existing people and wildlife. Defer new character lore, animal encounters and clothing until the coordinator approves the building after a live walkthrough. The second pass uses the same site ID, artist chat, evidence and built geometry. Track building and lore completion separately. A site remains unfinished until both pass.
 
 In one isolated Chrome tab open http://localhost:8801/src/guestQA.html?start=LAT,LON&look=TARGET_LAT,TARGET_LON&fps=24&audio=0&meter=1#dev using the claim coordinates. Check the build and credentialless guest frame. Use only the assigned QA slot. Press Play. For the unchanged World guest prompt covered by standing approval and confirmed eligibility, accept the standard Terms, acknowledge Privacy, leave optional analytics off, press Continue and verify Solo. Never sign in, change the player's session or accept another agreement. If blocked, record the exact step and build. Do not bypass isolation or launch duplicate tabs.
 
@@ -29,6 +38,23 @@ Walk in from both sides of the street. Cross every public entrance both ways wit
 Fix failures at their source, verify the served module and caller, then repeat the failed walk and neighboring controls. Continue through the full building. A plan, research, artwork, one repaired feature, a stationary gap in place of a working door, missing floors, unproven lift travel or an untested route leaves the task incomplete. When blocked, save progress, continue independent work and give the precise remaining dependency and next action. Do not open duplicate jobs.
 
 Leave one summary under 900 characters in the assigned private receipt, or the task result for read-only work. Include ID, owner, paths, saved and served SHA-256, Dev revision and pose, visual difference, floor-by-floor walk results and first remaining defect. If an adjacent owner controls a missing connection, name that owner and shared boundary. Keep full evidence in the existing private record. Separate research, implementation, delivery, walk and independent review. Close only your own temporary tab when finished. Never certify your own work, publish or release.
+```
+
+## Second pass after the verified walkthrough
+
+```text
+Continue the verified building | [canonical ID] | [claim and evidence path]
+Read Walkable map examples in skills/world-district/SKILL.md. Compare the Doe doorway and split-room diagrams and Wheeler activity. Check this site at eye height and on its floor map.
+
+Read the original artist receipt, verified Dev revision and current floor plan. Confirm the same openings and walkable surfaces remain. If they differ, reopen the building issue first. Stay within the assigned files. Use the district skill and keep existing art and people.
+
+Research local lore from archives, local news, oral histories and community accounts. Corroborate anecdotes and distinguish folklore from fact. Write original dialogue for named fictional characters with a reason to be there. Reference real people through documented history. Add a welcome, a specific local fact and a personal remark. Give characters believable activities, working interactions and routes on the correct floor. Keep public paths clear.
+
+Check local species records, dated photos, plant inventories and habitat. Register supported trees, shrubs, flowers and wildlife with existing IDs, textures and discovery interactions. Respect seasons, wildlife limits, water, paving and building masks. Do not invent species or disclose sensitive locations.
+
+Design wearable outfits for characters alongside the local stories. Check dated photos from multiple angles and sources for clothing suited to the place, season, activity and period. Build reusable garment pieces, textures, colors and accessories with the existing avatar wardrobe and equip them on appropriate characters. Include player-wearable variants where supported. Preserve individual variation and never assign clothing by inferred ethnicity or make ceremonial dress a regional default. Record sources, outfit IDs, wearers and uncertainty in the private receipt. Inspect fit and clipping while walking, sitting, working and dancing in daylight and after dark. Check that the garments stay visible on approach and work with existing equipment.
+
+Use the assigned isolated guest slot. Verify each greeting, activity cycle, route, seat, discovery and outfit in the actual scene. Recheck the building approach, map, lighting, entrances and exit. Fix regressions and record build, proof and gaps in the original private receipt. Do NOT message the coordinator or delegate. No release.
 ```
 
 ## Required brief for either role

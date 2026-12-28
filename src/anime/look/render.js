@@ -197,7 +197,7 @@ export function createLook(renderer, scene, camera, { quality = 'auto', hour = 1
   }
 
   // ---------- post chain ----------
-  function post() {
+  function post(output = null) {
     const strength = view === 'nobloom' || view === 'plain' ? 0 : time.bloom;
     const n = strength === 0 && view !== 'bloom' ? 0 : downs.length;
     let src = sceneRT;
@@ -206,8 +206,8 @@ export function createLook(renderer, scene, camera, { quality = 'auto', hour = 1
     for (let i = n - 2; i >= 0; i--) { const last = i === n - 2, low = last ? downs[n - 1] : ups[i + 1], u = M.up.uniforms; u.t.value = downs[i].texture; u.tLow.value = low.texture; u.px.value.set(wide / low.width, wide / low.height); u.w.value.set(W[i] / sum, last ? W[n - 1] / sum : 1); draw(M.up, ups[i]); }
     const c = M.composite.uniforms, graded = view !== 'nograde' && view !== 'plain' && view !== 'bloom'; c.t.value = sceneRT.texture; c.tBloom.value = n ? (ups[0] || downs[0]).texture : sceneRT.texture;
     c.uG.value.set(time.exposure, time.sat, time.vig, graded ? 1 : 0); c.uB.value.set(view === 'bloom' ? 1 : strength, view === 'bloom' ? 0 : 1, fxaa ? 1 : 0);
-    draw(M.composite, fxaa ? ldrRT : null);
-    if (fxaa) { M.fxaa.uniforms.t.value = ldrRT.texture; M.fxaa.uniforms.px.value.set(1 / canvasW, 1 / canvasH); draw(M.fxaa, null); }
+    draw(M.composite, fxaa ? ldrRT : output);
+    if (fxaa) { M.fxaa.uniforms.t.value = ldrRT.texture; M.fxaa.uniforms.px.value.set(1 / canvasW, 1 / canvasH); draw(M.fxaa, output); }
   }
 
   const look = {
@@ -218,7 +218,7 @@ export function createLook(renderer, scene, camera, { quality = 'auto', hour = 1
     /** Debug view: 'final' | 'nograde' | 'nobloom' | 'plain' (neither) | 'bloom' (the bloom buffer alone). */
     set stage(v) { view = v; },
     adaptive, flash: 0, maxRatio: 3,
-    render(dt = 1 / 60, updateScene = null) {
+    render(dt = 1 / 60, updateScene = null, output = null) {
       adaptive = look.adaptive; poll(); adapt(dt); const d = Math.min(Math.max(dt, 0), .1); seconds += d;
       for (let i = 0; i < R.length; i++) wNow[i] = ease(wNow[i], wTo[i], 2.3, d);               // 99% there after 2 s
       for (const k in skyNow) skyNow[k] = ease(skyNow[k], skyTo[k], .77, d);                      // 99% after 6 s
@@ -266,7 +266,7 @@ export function createLook(renderer, scene, camera, { quality = 'auto', hour = 1
       try { renderer.render(scene, camera); }
       finally { if (world) map.render = cachedShadow; if (manual) scene.matrixWorldAutoUpdate = true; end(); }
       stats.calls = renderer.info.render.calls; stats.triangles = renderer.info.render.triangles;
-      begin('post'); post(); end();
+      begin('post'); post(output); end();
       renderer.setRenderTarget(exp); renderer.autoClear = clear;
     },
     /** CSS pixels. The canvas keeps its CSS size; its buffer is capped at the tier's pixel count. */

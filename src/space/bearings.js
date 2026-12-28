@@ -9,6 +9,7 @@ import {distanceKm} from '../distance.js';
 // Catalog markers are bearings, never substitutes for angular-size meshes.
 export function bearings(G,observer,label,signal){
   let milky;
+  const ray=new T.Vector3(),cross=new T.Vector3();
   const projected=[],pool=[],ids=new Set();
   const tags=new Map(),delta=new T.Vector3(),earth=new T.Vector3(),q=new T.Quaternion();
   const panel=document.createElement('div');
@@ -128,9 +129,25 @@ export function bearings(G,observer,label,signal){
       }
       return false;
     }
-    let labels=0,deepLabels=0,best=Infinity,aimed=null,hit=Infinity;
+    let labels=0,deepLabels=0,best=Infinity,aimed=null,rank=Infinity;
     projected.length=0;ids.clear();
-    const reach=w<700?14:10;
+    const reach=w<700||G.intent.device!=='kbm'?42:32;
+    const px=(G.intent.aimX||0)*w*.5,py=-(G.intent.aimY||0)*h*.5;
+    const pointer=px!==0||py!==0;
+    ray.set(px,-py,-k).normalize();
+    // Direct surface hits beat assistance. Prefer the free cursor, with
+    // camera centre as a fallback for steering, dragging and locked input.
+    function consider(body,km,radius,miss,along,gap,focused,base){
+      const inside=radius>0&&miss<=radius&&along>0;
+      if(!inside&&gap>reach+(focused?14:0))return false;
+      const level=base+(inside?0:1);
+      const score=inside?along-Math.sqrt(Math.max(0,(radius-miss)*(radius+miss))):
+        gap-(focused?9:0);
+      if(level<rank||level===rank&&score<best){
+        rank=level;best=score;aimed=body;
+      }
+      return true;
+    }
     const cap=w<700?5:8,deepCap=w<700?3:5;
     if(stars)candidates.push(...stars);
     candidates.push(...distant);
@@ -149,19 +166,14 @@ export function bearings(G,observer,label,signal){
       if(delta.z>=0)continue;
       const separation=Math.hypot(x,y),rim=k*radius/km;
       const focused=focus?.id===body.id;
-      // Ray through the optical centre. Resolve overlapping discs by the
-      // first surface on this ray, independent of label and HUD offsets.
-      const miss=km*Math.hypot(delta.x,delta.y);
-      const inside=radius>0&&miss<=radius;
-      const tiny=rim<reach&&separation<=reach+(focused?2:0);
-      if((inside||tiny)&&(!deep||body===selected||fade>.14)){
-        const entry=inside?-delta.z*km-Math.sqrt(Math.max(0,(radius-miss)*(radius+miss))):km;
-        // Keep a resolvable touch target for a craft crossing a large disc.
-        if(inside||body.craft&&separation<=reach){
-          if(entry<hit){hit=entry;aimed=body;}
-        }else if(hit===Infinity&&separation<best){best=separation;aimed=body;}
+      let close=false;
+      if(!deep||body===selected||fade>.14){
+        if(pointer)close=consider(body,km,radius,km*cross.crossVectors(delta,ray).length(),
+          km*delta.dot(ray),Math.hypot(x-px,y-py)-rim,focused,0);
+        close=consider(body,km,radius,km*Math.hypot(delta.x,delta.y),
+          -km*delta.z,separation-rim,focused,2)||close;
       }
-      if(!labelsVisible&&!inside&&!tiny)continue;
+      if(!labelsVisible&&!close)continue;
       if(Math.abs(x)>w*.5||Math.abs(y)>h*.5)continue;
       const item=pool[projected.length]??={};
       item.body=body;item.x=x;item.y=y;item.km=km;item.rim=rim;item.deep=deep;

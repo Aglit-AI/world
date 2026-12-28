@@ -269,6 +269,8 @@ export default {
   "map.me": "Centrar en el jugador",
   "map.street": "Abrir Google Street View en otra pestaña",
   "map.location": "Se encuentra en {place}.",
+  "map.cooldown": {"one":"Espera {count} segundo para volver a viajar.","other":"Espera {count} segundos para volver a viajar."},
+  "map.unavailable": "No se puede viajar ahora. Inténtalo de nuevo.",
   "map.travel": "Viajar",
   "map.clear": "Borrar destino",
   "map.address": "Dirección o lugar",

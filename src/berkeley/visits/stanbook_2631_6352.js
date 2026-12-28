@@ -50,6 +50,19 @@ export function apply(data,frame,key,i,j){
     const world=(x,z)=>[u+x*c+z*s,v-x*s+z*c]
     const local=(x,z)=>[(x-u)*c-(z-v)*s,(x-u)*s+(z-v)*c]
     const art=storefront(world,local,yaw,edge,ring.map(p=>local(...p)))
+    // bindVisitSlab controls terrain fragments. parks.flowerSite checks
+    // roads.surface separately for both new and already seeded flowers.
+    // Chain the tile's prior paving (including adjacent artwork).
+    if(data.mask){
+      const previous=data.mask.paving
+      data.mask.paving=(px,pz)=>{
+        if(Math.abs(px-u)<=32&&Math.abs(pz-v)<=32){
+          const [x,z]=local(px,pz)
+          if(art.hardscape(x,z))return true
+        }
+        return previous?.(px,pz)??false
+      }
+    }
     Object.assign(b,handmade,{name,anchor:art.door,campusArt:art,kind:'shop',levels:2,
       lift:0,height:10.2,shape:'flat',pitched:false,unknown:false,colour:sand,tile:'#746657'})
     return
@@ -224,6 +237,15 @@ function storefront(world,local,yaw,edge,rim){
       ...leaves.map((_,i)=>({id:'door-'+i,glass:true,lightSource:false})),
       ...lights.map((position,i)=>({id:'lamp-'+i,glass:false,lightSource:true,
         light:{kind:'lamp',position,floorId:position[1]>H?'2':'1',control:'always',groupId:id}}))],
+    hardscape:(x,z)=>shop(x,z)||portal(x,z)||approach(x,z),
+    // The west steps and landing belong to the bookstore. Leave the
+    // neighboring POIs intact, and let mapAt own the interior at the sill.
+    outdoorTitleAt(px,pz,feet){
+      if(floor==null||!terrain)return
+      const [x,z]=local(px,pz)
+      if(z<=-lip||!(portal(x,z)||approach(x,z)))return
+      if(Math.abs(feet-grade(x,z))<=.85)return name
+    },
     tickEntry(px,pz){
       const [x,z]=local(px,pz),dt=Math.min(.08,G.time.dt||0)
       if(car&&G.player?.pos)car.tick(x,z,G.player.pos.y-base,true)

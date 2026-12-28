@@ -1,3 +1,4 @@
+import {plantId} from './berkeley/plantIdentity.js';
 import {marineByName} from './wildlife/marineLife.js';
 // The keys are saved plant IDs. Preserve the old Durant Hall 'Magnolia'
 // key as an alias for the same garden hybrid. Sources in references/plants.md.
@@ -58,14 +59,14 @@ const notes=new Map([
   ['Flowering shrub',['','Compare the number of petals, the arrangement of flowers and whether leaves grow in pairs. Flower color alone is unreliable.','This planting has no verified species tag.']],
 ]);
 export function plantGuide(id) {
-  const key=id==='Magnolia'?'Saucer magnolia':id;
+  const key=id==='Magnolia'?'Saucer magnolia':plantId(id);
   const info=notes.get(key),marine=marineByName.get(key);
   if(!info&&marine?.mode==='plant')return {
     scientific:key,marineId:marine.row[0],description:t('dive.trait.'+marine.shape,marine.note),
     habitat:t('dive.simRange','{zone} · {min}–{max} m in World',{zone:t('dive.bottom','Seabed'),min:marine.min,max:marine.max})
   };
   if(!info) return /^[A-Z][a-z]+ (?:× )?[a-z][a-z-]+$/.test(key)
-    ? {scientific:key,description:t('plant.mapped','Name from a mapped planting. The model illustrates the growth form.')} : {};
+    ? {scientific:key} : {};
   const [scientific,description,habitat,places]=info;
   const bounds=key==='Cork Oak'?[6,14]:key==='Saucer magnolia'?[4,7]:null;
   const surveyHeight=bounds?.map(h=>number(h*.3048,{maximumFractionDigits:2})).join('–');

@@ -164,6 +164,7 @@ export function reviewedSites(G,root,origin,district){
   function covers(b){
     if(!node||preserved(b)||b.campusArt||b.authored||b.draw||b.steps||b.colonnade||b.entryId||b.profile)return false;
     const x=b.x-cx,z=b.z-cz;
+    if(site[0]==='qiusong')return renderer.covers(b,cx,cz);
     if(site[0]==='beijing')return taiheDuplicate(b,cx,cz);
     if(site[0]==='newman')return renderer.matchesNewman(b,inside,cx-356.99,cz-723.39);
     if(site[0]==='coit'||site[0]==='davisShields')return renderer.covers(b,cx,cz);

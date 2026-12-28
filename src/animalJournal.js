@@ -60,6 +60,11 @@ export function fieldGuide(host, tab, entries, selection, openRegion, visitArt) 
     if (guide.breed) bio.append(node('strong','animal-breed',guide.breed));
     if (guide.scientific && guide.scientific !== entry.name) bio.append(node('i','animal-scientific',guide.scientific));
     if (guide.description || entry.note) bio.append(node('p','',guide.description || entry.note));
+    if(guide.details?.length){
+      const list=node('ul');
+      for(const line of guide.details)list.append(node('li','',line));
+      bio.append(list);
+    }
     const facts = node('dl');
     function fact(label, value) {
       if (!value) return;

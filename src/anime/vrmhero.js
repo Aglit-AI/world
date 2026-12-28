@@ -335,11 +335,11 @@ function evaluate(sk, dt, move01) {
     sample(m, 'tread', t, T); const w = smooth(0.12, 0.6, h.moveAmt);
     sk.swimT += dt * (0.75 + move01 * 0.7);
     if (w > 0.002) { sample(m, 'swim', sk.swimT, _t2); mixPose(T, _t2, w); }
-    T.hy += (C.SWIM_DEPTH - 0.2) / (sk.hipH * sk.scale) + 0.03; air = true;   // the clips have the water line at the root, the controller at chest height
+    T.hy += (C.SWIM_DEPTH - 0.2) / (sk.hipH * sk.scale * (sk.stature || 1)) + 0.03; air = true;   // the clips have the water line at the root, the controller at chest height
   } else {                                                                     // glide, climb, dash, plunge, wave, anything new
     proc = true; carryPose(h, ch, T);
     air = a === 'launch' || a === 'glide' || a === 'climb' || a === 'plunge' || a === 'dash' || a === 'sit' || a === 'rest' || a === 'ride' || a === 'hang' || a === 'vault' || a === 'pull'; T.stick = air ? 0 : 1;
-    if (a === 'ride' || a === 'sit') T.hy *= h.hipY / (sk.hipH * sk.scale);     // the seat is a height in metres: longer legs must not lift the hips off it
+    if (a === 'ride' || a === 'sit') T.hy *= h.hipY / (sk.hipH * sk.scale * (sk.stature || 1));     // the seat is a height in metres: longer legs must not lift the hips off it
     hold = armed ? 1 : 0;
   }
   if (a !== 'walk' && a !== 'run' && a !== 'sprint') sk.gaitAge += dt;

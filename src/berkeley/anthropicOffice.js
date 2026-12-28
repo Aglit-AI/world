@@ -883,9 +883,9 @@ function laneTrim(b,kit,p,band){
       for(const side of [-1,1])band((j+side*.85)*w,y+1.25,.31,.065,.92,.09,bronze);
     }
   }
-  for(const s of [-1,1]){
-    // A narrow planted margin only, outside the door and the lane.
-    const a=m+(s>0?11.3:-10);
+  {
+    // Preserve the east return. The west stone and planting share a site below.
+    const a=m+11.3;
     band(a,base+.09,.48,7,.46,.85,'#a69a82');
     // Cast seat ends stay inside the existing planted margin.
     for(const end of [-1,1]){
@@ -1185,6 +1185,81 @@ function bronzeSteps({x,z,u,v},ground,kit,store,offset){
 }
 
 
+// Pierpoint Lane, south edge at 1515. Surfacedesign photographs
+// uber2106-131-edit (seated figure, rough face), 139-edit (reverse view
+// toward Third) and 118 (low planting and the two distinct bridge spans).
+// https://www.sdisf.com/pierpoint-lane
+// https://metropolismag.com/projects/wandering-through-uber-hqs-secret-garden/
+// Montana Elk Mountain sandstone. Fit within the existing western bay of
+// the mapped F1 wall, OpenFreeMap 14/2621/6333. Length, bedding,
+// species mix and offsets estimated. Use one site owner for both the
+// physical seat and its interaction. No new plaza or walk-height layer.
+function westLaneSeat(west,tx,tz,frontage,grade,kit,store,offset){
+  const {p,yaw,band}=surface(west[0],west[1],tx,tz,kit);
+  const mid=frontage/2-9,half=3.2,front=2.05,back=1.22;
+  const at=(a,d)=>{
+    const [x,,z]=p(mid+a,0,d);
+    return grade(x,z)+.09;
+  };
+  const y=at(0,front);
+  if(!Number.isFinite(y))return;
+  const top=y+.45;
+  // The dressed seat stops at a bevel. The split face has shallow
+  // irregular breaks across the grain. Each stone face owns its edges.
+  let seed=1515;
+  const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+  const slices=[];
+  let bottom=y-.2;
+  for(let i=0;i<=24;i++){
+    const a=half*(i/12-1),foot=Math.min(y,at(a,front),at(a,back))-.13;
+    if(!Number.isFinite(foot))return;
+    bottom=Math.min(bottom,foot);
+    const point=(h,d)=>p(mid+a,h,d);
+    slices.push([point(foot,back),point(top,back),point(top,front-.055),
+      point(top-.048,front-.014*rand()),point(y+.28+.036*rand(),front-.044*rand()),
+      point(y+.13+.04*rand(),front-.057*rand()),point(foot,front-.025)]);
+  }
+  for(let i=1;i<slices.length;i++){
+    const l=slices[i-1],r=slices[i];
+    for(let j=0;j<6;j++){
+      const tint=j===0?'#92745c':j===1?'#c5aa83':j===2?'#d6bb95':
+        ['#997152','#a97e5e','#ad8562','#996e51','#b28d68'][Math.floor(rand()*5)];
+      kit.quad(l[j],r[j],r[j+1],l[j+1],tint);
+    }
+  }
+  for(const k of [-1,1]){
+    const row=k<0?slices[0]:slices.at(-1);
+    const center=p(mid+k*half,y+.22,(front+back)/2);
+    for(let j=0;j<row.length;j++){
+      const a=row[j],b=row[(j+1)%row.length];
+      kit.tri(center,k<0?a:b,k<0?b:a,'#ad8b6a');
+    }
+  }
+  // A bed of narrow blades and silver flower spikes behind the stone.
+  // Stop below the transoms and inside the ends of the existing bay.
+  band(mid,(bottom+y+.05)/2,.74,half*2,y+.05-bottom,.96,'#594836');
+  for(let i=0;i<46;i++){
+    const a=mid-3+i*6/45,d=.56+.38*rand(),rise=.31+.38*rand();
+    for(let n=0;n<7;n++){
+      const q=n*2.4+i,x=.18*Math.sin(q),z=.16*Math.cos(q);
+      const h=y+.05+rise*(.56+.44*rand());
+      const left=p(a-.04,y+.05,d),right=p(a+.04,y+.05,d);
+      const tip=p(a+x,h,d+z);
+      const tint=['#557349','#798e62','#849477','#405c40'][(i+n)%4];
+      kit.tri(left,tip,right,tint);
+      kit.tri(right,tip,left,tint);
+      if(n===0||n===3)band(a+x,h+.05,d+z,.023,.14,.025,'#d2d1af');
+    }
+  }
+  if(!store||!offset)return;
+  const [x,,z]=p(mid,y,(front+.26)/2);
+  store.add(solid(offset.x+x,offset.z+z,half,(front-.26)/2,yaw,
+    offset.y+bottom,offset.y+top,'thing',{noGrip:true}));
+  // The sitting line is 17 cm behind the lip. stand() advances
+  // .55 m plus radius toward the promenade, clearing that lip by .38 m.
+  pierpointSeat(kit,offset,p(mid,y,front-.17),yaw,2*half-.12,top-y);
+}
+
 // June 2025 southwest oblique, Wikimedia File:1515_Third_Street.jpg.
 // The utility cabinet and two circular stands are south of palm 199444.
 // Estimated offsets from the south jamb, in the curb strip only.
@@ -1283,6 +1358,7 @@ function thirdVolumes(data,h,wells){
     const {parent,quad}=kit;
     if(parent)grades.set(parent,grade);
     thirdHardware(ground[3],ground[4],grade,kit,store,offset);
+    westLaneSeat(west,tx,tz,frontage,grade,kit,store,offset);
     const point=(u,v)=>{
       const [px,pz]=at(u,v);
       return [px,grade(px,pz)+.087,pz];
@@ -1323,8 +1399,8 @@ function thirdVolumes(data,h,wells){
       return {l,barrier,p,yaw};
     }
     const lane=projection(0),south=projection(3);
-    for(const delta of [-10,11.3]){
-      const mid=lane.l/2+delta;
+    {
+      const mid=lane.l/2+11.3;
       lane.barrier(mid,.48,7,.85,.46);
       // Cast ends in laneTrim. Leave the planted middle unseatable.
       for(const end of [-1,1]){

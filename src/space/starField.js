@@ -201,10 +201,12 @@ export function regionalSky(scene,signal,discovered,withFigures=false){
     });
   }
 
-  function bearings(camera,observer){
+  function bearings(camera,observer,aim){
     visible.length=near.length=0;
     const slope=Math.tan(camera.fov*Math.PI/360);
     let aimed=null,best=slope*slope*.04;
+    const x=(aim?.aimX||0)*slope*camera.aspect,y=(aim?.aimY||0)*slope;
+    let pointed=null,cursorBest=best;
     rotation.invert();
     for(const tile of loaded.values())if(tile.cloud.visible){
       if(tile.cloud.material.uniforms.amount.value<.25)continue;
@@ -214,21 +216,26 @@ export function regionalSky(scene,signal,discovered,withFigures=false){
           visible.push(item);
           const miss=(v.x*v.x+v.y*v.y)/(v.z*v.z);
           if(miss<best){aimed=item.star;best=miss;}
+          if(x||y){
+            const gap=(v.x/v.z+x)**2+(v.y/v.z+y)**2;
+            if(gap<cursorBest){pointed=item.star;cursorBest=gap;}
+          }
         }
       }
     }
     visible.sort((a,b)=>b.score-a.score);
-    // Reserve one place in the existing label budget for the sightline.
+    // Keep both sightlines within the existing label budget.
     if(aimed)near.push(aimed);
+    if(pointed&&pointed!==aimed)near.push(pointed);
     const cap=observer.length()<.15*LY?9:12;
     for(const item of visible){
       if(near.length===cap)break;
       const member=patterns?.byName.get(item.star.id);
       if(member)item.star.figure=member.figure;
-      if(item.star!==aimed)near.push(item.star);
+      if(item.star!==aimed&&item.star!==pointed)near.push(item.star);
     }
   }
-  function update(camera,observer,now,daylight,frame){
+  function update(camera,observer,now,daylight,frame,aim){
     if(signal.aborted)return;
     if(withFigures&&!patterns&&!loadingFigures&&!daylight&&observer.length()<3*LY&&now>=retryFigures){
       loadingFigures=true;
@@ -267,7 +274,7 @@ export function regionalSky(scene,signal,discovered,withFigures=false){
       else tile.cloud.quaternion.identity();
       tile.cloud.position.copy(camera.position);
     }
-    if(scan)bearings(camera,observer);
+    if(scan)bearings(camera,observer,aim);
   }
   signal.addEventListener('abort',()=>{
     for(const controller of pending.values())controller.abort();

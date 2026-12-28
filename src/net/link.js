@@ -12,7 +12,7 @@ const BEAT = 2000, DEAD = 9000;             // ms between pings; a seated player
 const FULL = 2048;                          // bytes still waiting to leave: positions are skipped, they would only arrive stale
 // Mirror server/rooms.mjs. Once seated, Dream Land systems still run locally
 // but their packets would consume the socket's frame budget before being ignored.
-const globeMessages = new Set(['leave','ping','prof','chat','ears','hush','globalMute','emote','report','ride','wpet','shape','mark','party']);
+const globeMessages = new Set(['leave','ping','prof','chat','ears','hush','globalMute','emote','report','ride','wpet','shape','mark','party','travel']);
 const GLOBE_REFRESH = 15000;
 function sameState(a, b) {
   // encodeState puts the sequence in bytes 1 and 2. Compare every other field.
