@@ -23,6 +23,7 @@ function trim(root,x,z,yaw,floor,sliding,venue,store,center){
   const kit=miniature(),patina=venue.threshold?.stairs;
   // Carry the building's own finishes through to its operable leaves.
   const [oak,panel,brass]=patina?['#34383d','#426463','#ccad72']:
+    venue.id==='hewlett-scenic-r2'?['#254a69','#36668a','#c1c6bc']:
     venue.id==='cal-hmmb-south'?['#71472f','#523826','#d6ac64']:
     venue.id==='cal-vlsb-north'?['#423931','#2a2d33','#bf9965']:
     venue.remote?['#563624','#563624','#c1a15e']:['#633e2c','#a86940','#ecbd6c'];
@@ -106,6 +107,14 @@ export function openThreshold(root,origin,venue,floor,windows,streets=null,store
   const shell=venue.remote&&cut(center.clone().addScaledVector(side,venue.opening||0),
     out,side,-depth-.25,1.24,half+.28,-.16,ceiling+.18);
   const bounds=new T.Sphere(),changes=new Map(),copies=new Map(),blocks=new Set();
+  // Shadow passes draw separate materials, sometimes cloned for the
+  // door's clip planes. Keep the same pane apertures on those copies.
+  class GlazedDepth extends T.MeshDepthMaterial{
+    constructor(){
+      super({depthPacking:T.RGBADepthPacking});
+      windows.apply(this);
+    }
+  }
   let frame,closed=false;
   function close(){
     if(closed)return;
@@ -144,7 +153,7 @@ export function openThreshold(root,origin,venue,floor,windows,streets=null,store
       m.clippingPlanes=planes;
       m.clipIntersection=true;
       m.clipShadows=true;
-      if(windows&&planes!==room)windows.apply(m);
+      if(windows&&(planes!==room||venue.id==='cal-doe-main'))windows.apply(m);
       variants.set(planes,m);
     }
     return variants.get(planes);
@@ -153,6 +162,10 @@ export function openThreshold(root,origin,venue,floor,windows,streets=null,store
     const change=changes.get(mesh);
     if(!change)return;
     if(mesh.material===change.temporary)mesh.material=change.original;
+    if(change.depth){
+      if(mesh.customDepthMaterial===change.depth)mesh.customDepthMaterial=change.previousDepth;
+      change.depth.dispose();
+    }
     changes.delete(mesh);
   }
   function removed({target}){
@@ -172,26 +185,50 @@ export function openThreshold(root,origin,venue,floor,windows,streets=null,store
       renderer.shadowMap.needsUpdate=true;
     }
   }
+  // Doe's enclosed connector extends past the library shell and under
+  // exterior detail. Its own furnishings live separately in the scene.
+  const library=venue.id==='cal-doe-main'&&windows;
   function clipMesh(mesh){
-    if(!mesh.visible&&mesh.name!=='Facade trim'&&mesh.name!=='Windows')return;
-    if(!mesh.isMesh||mesh.isSkinnedMesh||mesh.userData.detailTier===1)return;
+    if(changes.has(mesh))return;
+    if(!mesh.isMesh||mesh.isSkinnedMesh)return;
+    const grass=library&&mesh.material?.userData?.look?.kind==='grass';
+    const deferred=mesh.userData.detailTier===1||(!grass&&!mesh.visible&&mesh.name!=='Facade trim'&&mesh.name!=='Windows');
+    // A hidden detail mesh may be shown later without another mount event.
+    // Cut it once, only when its bounds overlap authored window volumes.
+    if(deferred&&!windows?.intersects)return;
     const g=mesh.geometry;
     // groundChunks shares its grid across indexed draw ranges. Remove
     // protruding hillside only above the floor inside the room footprint.
     const ground=mesh.renderOrder<0&&Number.isFinite(g.drawRange.count)&&!mesh.matrixAutoUpdate;
     const planes=ground?room:shell||door;
+    // Include dormant LODs and artisan exterior meshes only where they
+    // actually intersect this room. Never hide an entire neighboring tile.
+    if(deferred){
+      const source=mesh.isInstancedMesh?mesh:g;
+      if(!source.boundingSphere)source.computeBoundingSphere?.();
+      if(!source.boundingSphere||!windows.intersects(bounds.copy(source.boundingSphere).applyMatrix4(mesh.matrixWorld)))return;
+    }
     const sphere=mesh.isInstancedMesh?mesh.boundingSphere:g.boundingSphere;
-    if(sphere){
+    if(sphere&&!grass){
       bounds.copy(sphere).applyMatrix4(mesh.matrixWorld);
       // Clerestories and light wells can lie well beyond the door.
-      if(!windows||planes===room||!windows.intersects(bounds)){
+      if(!windows||(planes===room&&venue.id!=='cal-doe-main')||!windows.intersects(bounds)){
         for(const plane of planes)if(plane.distanceToPoint(bounds.center)>bounds.radius)return;
       }
     }
     const original=mesh.material;
     const temporary=Array.isArray(original)?original.map(m=>clipped(m,planes)):clipped(original,planes);
     if(temporary===original)return;
-    changes.set(mesh,{original,temporary});
+    const change={original,temporary};
+    const publicWindow=venue.id==='cal-sather-north'||venue.id==='cal-hmmb-south'||
+      venue.id==='cal-vlsb-north'||venue.id==='gallery-denon'||venue.id==='gallery-deep-time';
+    const useAperture=(venue.id==='cal-doe-main'||venue.id==='cal-playhouse-north')&&planes===door||
+      (publicWindow&&planes!==room&&sphere&&windows?.intersects(bounds));
+    if(useAperture&&windows&&mesh.castShadow&&!mesh.customDepthMaterial){
+      change.previousDepth=mesh.customDepthMaterial;
+      mesh.customDepthMaterial=change.depth=new GlazedDepth();
+    }
+    changes.set(mesh,change);
     mesh.material=temporary;
   }
   try{

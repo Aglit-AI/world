@@ -1,4 +1,5 @@
 import {handmade,preserved} from './handmade.js';
+import {glazing} from './monumentGlazing.js';
 import {wallDistance} from './mutianyuPath.js';
 import {box as solid} from '../climb/solids.js';
 
@@ -70,17 +71,30 @@ export async function placeOutdoor(data,frame,key,works,regional=false,signal,ce
     const names=new Set(works.map(([,w])=>w.model));
     for(const name of names){
       if(signal?.aborted)return;
-      if(!/^[a-z][a-z0-9]*$/.test(name))throw Error('Invalid public art module');
-      const module=await import('./'+name+'Models.js');
-      if(typeof module[name]!=='function')throw Error('Missing sculpture '+name);
-      models[name]=module[name];
+      try{
+        if(typeof name!=='string'||!/^[a-z][a-z0-9]*$/.test(name))throw Error('Invalid public art module');
+        const module=await import('./'+name+'Models.js');
+        if(typeof module[name]!=='function')throw Error('Missing sculpture '+name);
+        models[name]=module[name];
+      }catch(error){
+        if(signal?.aborted)return;
+        // Never clear footprints or plantings for a missing mesh. Other
+        // collections sharing this street tile can still be displayed.
+        console.warn('[world] Art collection unavailable',name,error);
+        if(document.getElementById('dev-version'))window.dispatchEvent(new Event('world:missing-scenery'));
+      }
     }
     if(signal?.aborted)return;
   }
   if(works.some(([,w])=>w.model==='bean'))models.bean=(await import('./cloudGate.js')).cloudGate;
   if(works.some(([,w])=>w.model==='pyramid'))models.pyramid=(await import('./giza.js')).giza;
   if(works.some(([,w])=>w.model==='liberty'))models.liberty=(await import('./liberty.js')).liberty;
-  if(works.some(([,w])=>w.model==='wall'))models.wall=(await import('./mutianyu.js')).mutianyu;
+  let ridgeCells;
+  if(works.some(([,w])=>w.model==='wall')){
+    const ridge=await import('./mutianyu.js');
+    models.wall=ridge.mutianyu;
+    ridgeCells=ridge.ridgeCells;
+  }
   // Generated trees belong to the cell containing their trunk. A small
   // sculpture need only inspect the few blocks reached by its sightline.
   function* nearby(x,z,reach){
@@ -93,9 +107,23 @@ export async function placeOutdoor(data,frame,key,works,regional=false,signal,ce
     }
   }
   for(const [id,work] of works){
+    if(regional&&!models[work.model])continue;
     const [x,z]=frame.position(...work.center),k=key(x,z);
     const radius=work.radius||work.width/2||({wall:6,liberty:40,bean:11})[work.model];
     changed.add(k);
+    if(work.model==='liberty'&&cellSize){
+      // Suppress generated lawn in the masonry and across the rear sill.
+      // Only this street tile needs the fort plan. Leave the island green.
+      const c=Math.cos(.575),s=Math.sin(.575);
+      const pt=(a,b)=>[x+a*c+b*s,z+b*c-a*s];
+      const points=Array.from({length:22},(_,j)=>{
+        const t=(j-1)*Math.PI/11,r=j%2?41:31;
+        return pt(Math.sin(t)*r,Math.cos(t)*r);
+      });
+      installCourt(data,frame,key,cellSize,{source:id,local:true,surfaceBuilt:true,points},changed);
+      installCourt(data,frame,key,cellSize,{source:id+'-apron',local:true,
+        points:[pt(-3.2,-30.96),pt(3.2,-30.96),pt(3.2,-37),pt(-3.2,-37)]},changed);
+    }
     if(regional&&work.pavedArea)installCourt(data,frame,key,cellSize,work.pavedArea,changed);
     else if(regional){
       // The loaded model may own its paving, e.g. the slab of a sundial.
@@ -108,17 +136,26 @@ export async function placeOutdoor(data,frame,key,works,regional=false,signal,ce
     if(!data.cells.has(k))data.cells.set(k,{houses:[],roads:[],rails:[],trees:[],sites:[]});
     // Reuse the district renderer even on tiles missing the landmark POI.
     if(work.existing){
+      // Street POIs can be rounded or point to a ticket office. Reuse the
+      // owner, but anchor both the supports and the prompt at the plan centre.
+      const target=data.cells.get(k);
       let site;
-      for(const cell of data.cells.values()){
+      for(const [key,cell] of data.cells){
         site=cell.sites.find(s=>s.type===work.existing&&Math.hypot(s.x-x,s.z-z)<80);
-        if(site)break;
+        if(!site)continue;
+        if(cell!==target){
+          cell.sites.splice(cell.sites.indexOf(site),1);
+          changed.add(key);
+          target.sites.push(site);
+        }
+        break;
       }
       if(!site){
-        site={kind:'monument',type:work.existing,x,z,name:work.name};
-        data.cells.get(k).sites.push(site);
+        site={kind:'monument',type:work.existing,name:work.name};
+        target.sites.push(site);
       }
-      Object.assign(site,handmade);
-      site.art={...handmade,id,x:site.x,z:site.z,radius:work.radius,view:frame.position(...work.view)};
+      Object.assign(site,handmade,{x,z});
+      site.art={...handmade,id,x,z,radius:work.radius,view:frame.position(...work.view)};
       continue;
     }
     // An installation may span two plinths but still has a single record and arrival.
@@ -189,13 +226,20 @@ export async function placeOutdoor(data,frame,key,works,regional=false,signal,ce
       part.trees=part.trees.filter(treeFitsArt);
       if(part.trees.length!==before)changed.add(cell);
     }
-    data.cells.get(k).sites.push({...handmade,kind:'monument',id,x,z,work,draw:models[work.model]||draw,
-      art:{...handmade,id,x,z,radius,work,second,edgeAt,view:frame.position(...work.view),square:['wall','pyramid','obelisk'].includes(work.model),wall:work.model==='wall'}});
+    const site={...handmade,kind:'monument',id,x,z,work,draw:models[work.model]||draw,
+      art:{...handmade,id,x,z,radius,work,second,edgeAt,view:frame.position(...work.view),square:['wall','pyramid','obelisk'].includes(work.model),wall:work.model==='wall'}};
+    if(work.model==='wall'&&ridgeCells&&cellSize){
+      for(const [slot,ridge] of ridgeCells(x,z,key)){
+        if(!data.cells.has(slot))data.cells.set(slot,{houses:[],roads:[],rails:[],trees:[],sites:[]});
+        data.cells.get(slot).sites.push({...site,ridge});
+        changed.add(slot);
+      }
+    }else data.cells.get(k).sites.push(site);
   }
   return changed;
 }
 
-export function draw({id,x,z,work:w},ground,{box,quad,tri},store,offset){
+export function draw({id,x,z,work:w},ground,{box,quad,tri,parent},store,offset){
   const base=ground(x,z);
   const p=(a,h,b)=>[x+a,base+h,z+b];
   const block=(a,h,b,width,height,depth,color,yaw=0)=>box(...p(a,h,b),width,height,depth,yaw,color);
@@ -215,22 +259,69 @@ export function draw({id,x,z,work:w},ground,{box,quad,tri},store,offset){
   if(w.model==='obelisk'){
     const r=w.width/2,h=w.height;
     const dc=id==='dc-washington';
-    // The stone break at 150 feet and windows at 500 feet belong to
-    // Washington. Prebisch's much narrower shaft has one opening per side.
-    const shoulder=dc?152.4:63.5,top=dc?5.23:2.43;
+    // NGS 2013–14 used the present public entrance as the zero. Keep the
+    // historic 500 ft shoulder and 504 ft windows on the same shifted datum.
+    // Buenos Aires: municipal Esquema de remate, 3.5 m square at +63 m.
+    const shift=dc?(555*12+5.125)*.0254-h:0;
+    const shoulder=dc?152.4-shift:63,top=dc?(34*12+5.5)*.0254/2:1.75;
     course(-4,0,r,r,cream);
     if(dc){
-      const join=45.72,mid=r+(top-r)*join/shoulder;
+      const join=45.72-shift,mid=r+(top-r)*join/shoulder;
       course(0,join,r,mid,'#dacbbb');
       course(join,shoulder,mid,top,cream);
     }else course(0,shoulder,r,top,'#f1ece1');
-    course(shoulder,h,top,0,'#ebdcc4');
-    const y=dc?151.2:62.5,face=top+(r-top)*(1-y/shoulder);
-    for(const side of [-1,1])for(const d of dc?[-1.45,1.45]:[0]){
-      block(d,y,side*face,dc?.91:1,dc?1.22:.72,.12,'#4b4545');
-      block(side*face,y,d,.12,dc?1.22:.72,dc?.91:1,'#4b4545');
+
+    // Cut each face around the actual aperture. Window spacing, reveals,
+    // and the size of the single Buenos Aires opening are approximations.
+    const windows=glazing(parent);
+    const sill=dc?504*.3048-shift:63.16;
+    const half=dc?.4572:.5,ends=dc?[-1.45,1.45]:[0];
+    const widthAt=y=>top*(h-y)/(h-shoulder);
+    const head=dc?h-.225:h;
+    const stone=dc?'#ebdcc4':'#f1ece1',reveal=dc?'#aa9981':'#c5bfaf';
+    for(const sign of [-1,1])for(const eastWest of [true,false]){
+      const high=sill+(dc?(eastWest&&sign>0?24.5:18)*.0254:.72);
+      const pt=(u,y,d=0)=>{
+        const edge=sign*(widthAt(y)-d);
+        return eastWest?p(edge,y,u):p(u,y,edge);
+      };
+      function strip(y,t,l,m,a,b){
+        quad(pt(l,y),pt(m,y),pt(b,t),pt(a,t),stone);
+      }
+      strip(shoulder,sill,-top,top,-widthAt(sill),widthAt(sill));
+      let l=-widthAt(sill),a=-widthAt(high);
+      for(const centre of ends){
+        const u=centre-half,v=centre+half;
+        strip(sill,high,l,u,a,u);
+        const aperture=depth=>[pt(u,sill,depth),pt(v,sill,depth),pt(v,high,depth),pt(u,high,depth)];
+        const outer=aperture(0),inner=aperture(.16);
+        for(let i=0;i<4;i++){
+          const j=(i+1)%4;
+          quad(outer[i],outer[j],inner[j],inner[i],reveal);
+        }
+        windows.pane(...inner);
+        l=a=v;
+      }
+      strip(sill,high,l,widthAt(sill),a,widthAt(high));
+      if(dc)strip(high,head,-widthAt(high),widthAt(high),-widthAt(head),widthAt(head));
+      else tri(pt(-widthAt(high),high),pt(widthAt(high),high),pt(0,h),stone);
     }
-    obstacle(0,0,w.width,w.width,h);
+    if(dc)course(head,h,widthAt(head),0,'#b7b8b4');
+    windows.finish();
+
+    // Use the local width at each height. A single base-sized box used to
+    // leave climbers standing several metres out in the air near the peak.
+    function taper(lo,hi,a,b){
+      if(!store)return;
+      const n=Math.ceil((a-b)/.2),step=(hi-lo)/n;
+      for(let i=0;i<n;i++){
+        const width=2*(a+(b-a)*(i+.5)/n);
+        obstacle(0,0,width,width,lo+(i+1)*step,0,lo+i*step);
+      }
+    }
+    obstacle(0,0,w.width,w.width,0);
+    taper(0,shoulder,r,top);
+    taper(shoulder,h,top,0);
     return;
   }
 }

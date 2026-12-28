@@ -577,12 +577,20 @@ function updateNpcs(dt) {
   if ((lateCd -= dt) <= 0) { lateCd = 1; if (Object.keys(NPCS).length !== list.length) { buildNpcs(); applyNpcVisibility(); } }
   if (globalBarkCd > 0) globalBarkCd -= dt;
   const talking = dlg.active ? dlg.npc : null;
+  const belowCampus = G.sys.real?.belowCampus;
   for (let i = 0; i < list.length; i++) {
     const npc = list[i];
     if (npc.bark) { npc.bark.t -= dt; if (npc.bark.t <= 0) npc.bark = null; }
     if (!npc.visible) continue;
     const routine = npc.def.routine;
     if(npc!==bumped)routine?.move(npc);
+    // Keep the outdoor routes moving overhead, but don't draw their feet
+    // through the ceiling. Library readers belong to the current floor.
+    if(belowCampus && npc!==talking && !npc.id.startsWith('cal_reader_') && npc.y>p.y+2.4){
+      if(npc.humanoid)npc.humanoid.root.visible=false;
+      npc.bark=null;
+      continue;
+    }
     // An overflight should not build, animate or trigger greetings from
     // people several storeys below the rider.
     const dy = camera && npc !== talking ? p.y - npc.y : 0;
@@ -842,7 +850,7 @@ function queueSay(id, delay) {
   if (qs.pendingSay.indexOf(id) < 0) qs.pendingSay.push(id);
   sayQueue.push({ id, npcId: null, t: delay });
 }
-function updateDialogue(dt) {
+export function updateDialogue(dt) {
   if (dlg.active) {
     if (G.mode === 'play') setMode('dialogue');        // a menu was opened and closed mid-conversation
     if (G.mode !== 'dialogue' || (G.sys.talk && G.sys.talk.active())) return;

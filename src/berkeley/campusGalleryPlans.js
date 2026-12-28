@@ -1,0 +1,121 @@
+import {addCourtPlan} from './vlsbCourt.js';
+// Public portions of three handmade visits. The plans follow the installed
+// geometry, not the full campus buildings. All distances are game metres.
+import {mining,atrium,towerFit,fossilStations} from './campusVisitFit.js';
+const sources={
+  moore:'https://www.iitk.ac.in/nicee/wcee/article/1636.pdf#page=2',
+  'wallace-atrium':'https://bds.berkeley.edu/sites/bds.berkeley.edu/files/pdf/VLSB_BEP-2019.pdf#page=32',
+  'cal-sather-north':'https://visit.berkeley.edu/campus-attractions/campanile'
+};
+const sides=[-1,1];
+const area=(x,z,w,d,kind='hall',name='',key)=>({x,z,w,d,kind,name,key});
+const pin=(id,kind,x,z,name='',key,to=[])=>({id,kind,x,z,name,key,to,estimated:true});
+const exit=(z=0)=>({...pin('outside','exit',0,z),outdoors:true});
+const stair=(id,x,z,...to)=>pin(id,'stairs',x,z,'',null,to);
+function floor(building,id,y,rooms,doors,features,furniture=[]){
+  return {building,id:String(id),revision:1,y,rooms,doors,features,furniture,
+    links:[...new Set(features.flatMap(f=>f.to))],estimated:true,excerpt:true,trainingEligible:false,
+    frame:{origin:building==='cal-sather-north'?'tower axis':'public threshold',unit:'m'},source:sources[building]};
+}
+function moore(i){
+  const {h,r,lead,side,interval,pitch,rear,inner,outer,limit}=mining;
+  const back=lead+2*r,rooms=[],features=[],doors=[],furniture=[];
+  if(!i){
+    rooms.push(area(-1.2,0,2.4,lead),area(-h,lead,h*2,2*r,'room','Moore Lobby','museum.mooreRoom'));
+    doors.push([0,0,2.4,0],[0,lead,2.4,0]);
+    features.push(exit(),pin('moore-vaults','art',4.8,lead+r-.38,'Guastavino Vaults','art.moore-vaults.name'),
+      pin('moore-galleries','art',-4.8,lead+r-.18,'Moore Lobby Galleries','art.moore-galleries.name'));
+  }else{
+    for(const s of sides){
+      rooms.push(area(-h,s<0?lead:lead+r+side,2*h,r-side),
+        area(s<0?-h:10.5,lead+r-side,h-10.5,2*side));
+    }
+  }
+  if(i){
+    rooms.push(area(-inner,back,2*inner,rear));
+    doors.push([0,back,2*inner,0]);
+    features.push(stair('moore-down',0,back+rear/2,String(i)));
+  }
+  for(const s of sides){
+    for(const a of [-1.5,-.5,.5,1.5])furniture.push([a*pitch,lead+r+s*side,.29,.29]);
+    rooms.push(area(s<0?-outer:inner,back,outer-inner,rear,'stairs'));
+    if(i===2)continue;
+    rooms.push(area(s<0?-limit:outer,back,limit-outer,rear));
+    doors.push([s*(outer+8.97)/2,back,8.97-outer,0]);
+    features.push(stair('moore-up/'+s,s*(limit+outer)/2,back+rear/2,String(i+2)));
+  }
+  return floor('moore',i+1,interval*i,rooms,doors,features,furniture);
+}
+function wallace(i){
+  const {opening:o,lead,h,r,storey,lowerEnd,run,half,start,arc,breadth}=atrium;
+  const center=lead+r,rooms=[],doors=[],features=[],furniture=[];
+  const lower=lead-lowerEnd,upper=lower-run;
+  // F2 wraps around the east court and returns to the south balcony.
+  // Keep a single floor so both ways back to the north door stay visible.
+  const sheet=(id,y)=>({...floor('wallace-atrium',id,y,rooms,doors,features,furniture),revision:2});
+  if(i<2)rooms.push(area(-1.2,upper,2.4,run,'stairs'));
+  if(i===1){
+    rooms.push(area(-1.2,0,2.4,upper,'hall','North entrance','museum.north'));
+    doors.push([0,0,2.4,0],[0,upper,2.4,0]);
+    features.push(exit(),stair('north-stair',0,lower-.5,'1'));
+  }
+  if(!i){
+    rooms.push(area(-1.2,lower,2.4,lowerEnd));
+    doors.push([0,lower,2.4,0],[0,lead,2.4,0]);
+    features.push(stair('north-stair',0,upper+.5,'2'));
+    const {osborn,wallace}=fossilStations;
+    rooms.push(area(o-h,lead,2*h,2*r,'room','Wallace Atrium','museum.wallaceRoom'));
+    furniture.push([o+1.14,center,4.61,2.25]);
+    features.push(pin('ucmp-osborn','specimen',o-osborn[0],center-osborn[1],'Osborn · T. rex','museum.osborn'),
+      pin('ucmp-wallace','specimen',o-wallace[0],center-wallace[1],'Wallace · Pteranodon','museum.wallace'));
+  }else{
+    // A stepped approximation of the elliptical well. The contacts in
+    // wallaceAtrium use the continuous rim rather than the map segments.
+    for(const s of sides){
+      rooms.push(area(o-h,s<0?lead:center+4.41,2*h,r-4.41));
+      for(let j=-3;j<3;j++){
+        const t=(j+.5)/3,edge=6.94*Math.sqrt(1-t*t);
+        rooms.push(area(s<0?o-h:o+edge,center+j*1.47,h-edge,1.47));
+      }
+    }
+  }
+  // Flat returns join the curved tread ends to the oval balcony rim.
+  // The top balcony only has the arrival on the positive model-x side.
+  if(i)for(const side of i===1?[-1,1]:[1]){
+    rooms.push(area(o+(side>0?-7.04:half),center-start-breadth,7.04-half,2*breadth));
+  }
+  for(let j=0;j<8;j++){
+    const x=half*(2*(j+.5)/8-1);
+    rooms.push(area(o+x-half/8,center-start+arc*(1-(x/half)**2)-breadth,half/4,2*breadth,'stairs'));
+  }
+  if(i<2)features.push(stair('oval-up',o+half,center-start,String(i+2)));
+  if(i)features.push(stair('oval-down',o-half,center-start,String(i)));
+  for(const s of sides)for(const z of [-5.9,0,5.9])furniture.push([o+s*8.14,center-z,.87,.87]);
+  const plan=sheet(i+1,storey*i);
+  return i===1?addCourtPlan(plan):plan;
+}
+
+// Plan axes run across the north threshold and into the tower. The model
+// uses the fitted survey rim. These half-spans are rounded to 1 cm.
+function tower(){
+  const {deck,landing,opening,lip,half,end,turn,cabX,cabZ}=towerFit;
+  const site='cal-sather-north',w=5.29,d=5.13,front=cabZ-1;
+  const lift=to=>pin('sather-lift','lift',cabX,cabZ,'',null,[to]);
+  const lobby=floor(site,'G',0,[area(-3.72,-d,7.44,d+front),area(cabX-1.01,front,2.02,2.03)],
+    [[0,-d,2.4,0],[cabX,front,2.02,0]],[exit(-d),lift('landing'),pin('counter','service',-2.89,4-d)],
+    [[-2.89,4-d,1.56,2.96],[2.65,3.7-d,.94,2.93]]);
+  const stairwell=floor(site,'landing',landing,[area(-half,end,half,2.03),area(-half,-turn,half*2,turn-end),
+    area(-half,-end,half,end*2,'stairs'),area(0,-end,half,end*2,'stairs')],
+    [[cabX,end,half,0]],[lift('G'),stair('sather-38',1.03,end-.48,'deck')]);
+  const rooms=[area(-opening,-d,opening*2,lip+d),area(-opening,end,opening*2,d-end),
+    area(0,lip,opening,end-lip,'stairs')],posts=[];
+  for(const s of sides){
+    rooms.push(area(s<0?-w:opening,-d,w-opening,2*d));
+    for(const k of sides)posts.push([s*(w+2.98)/2,k*(d+2.98)/2,w-2.98,d-2.98]);
+  }
+  const terrace=floor(site,'deck',deck,rooms,[[.86,end,opening,0]],
+    [stair('sather-38',1.03,end-.48,'landing'),pin('carillon','art',0,-3.5,'Carillon','tower.carillon')],posts);
+  return [lobby,{...stairwell,floorLabel:'Lift landing',floorKey:'tower.landing'},
+    {...terrace,floorLabel:'Observation deck',floorKey:'tower.deck'}];
+}
+export const campusGalleryPlans=[...[0,1,2].map(moore),...[0,1,2].map(wallace),...tower()];

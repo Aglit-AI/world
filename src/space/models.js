@@ -1,7 +1,8 @@
 import {moons,quarter} from './moons.js';
 import * as T from 'three';
 import {relief,paint} from './planet.js';
-import {JupiterMoons,HelioVector, RotationAxis, Rotation_EQD_EQJ, RotateVector, SiderealTime, Vector, MakeTime} from './astronomy.js';
+import {LIGHT_SPEED} from './physical.js';
+import {BaryState,JupiterMoons,HelioVector, RotationAxis, Rotation_EQD_EQJ, RotateVector, SiderealTime, Vector, MakeTime} from './astronomy.js';
 
 
 export const PC = 3.08567758149e13, LY = 9.46073047258e12, AU = 149597870.7;
@@ -65,13 +66,7 @@ function relative(m,date){
 const frames=new WeakMap();
 export function position(body,date) {
   if(body.minor)return body.at(date);
-  // Circular approximation. The ascending node and some conjunction epochs
-  // are unknown. This offset is for illustration, not transit prediction.
-  if(body.orbit){
-    const {epoch,period,across,near}=body.orbit;
-    const angle=2*Math.PI*((+date/86400000+2440587.5-epoch)%period)/period;
-    return body.center.clone().addScaledVector(across,Math.sin(angle)).addScaledVector(near,Math.cos(angle));
-  }
+  if(body.orbit)return body.orbit.at(date);
   if(body.center)return body.center;
   let frame=frames.get(date);
   if(!frame||frame.ms!==+date){
@@ -86,6 +81,72 @@ export function position(body,date) {
     positions.set(body,positions.get(id).clone().add(delta));
   }
   return positions.get(body).clone();
+}
+// A visible disk shows where the body was when its light left it. Keep
+// position() geometric for gravity, contact, tracking and flight control.
+// Interpolate short ephemeris segments so turning the camera costs no orbit
+// solves. Each source holds just the two endpoints of its current segment.
+const segments=new Map();
+function sample(key,ms,step,evaluate){
+  const t=Math.floor(ms/step)*step;
+  let s=segments.get(key);
+  if(s?.t!==t){
+    const a=s?.t===t-step?s.b:evaluate(new Date(t));
+    const b=s?.t===t+step?s.a:evaluate(new Date(t+step));
+    segments.set(key,s={t,a,b});
+  }
+  return s.a.clone().lerp(s.b,(ms-t)/step);
+}
+const barySun=date=>eq(BaryState('Sun',date)).multiplyScalar(AU);
+const rays=new WeakMap();
+const delayWeight=(km,r)=>T.MathUtils.smoothstep(km/r,4,18)*(1-T.MathUtils.smoothstep(km/AU,55,120));
+export function sightline(body,date,observer,center=position(body,date)){
+  if(body.craft||body.minor||body.center||(!body.parent&&!Object.hasOwn(solar,body.id)))return center;
+  const km=center.distanceTo(observer),r=body.radius||solar[body.id];
+  // Let the local surface frame take over smoothly. The solar ephemeris
+  // is not a model of the motion of the Sun through interstellar space.
+  const weight=delayWeight(km,r);
+  if(!weight)return center;
+  let frame=rays.get(date);
+  if(frame?.ms!==+date||!frame.eye.equals(observer)){
+    frame={ms:+date,eye:observer.clone(),origin:sample('now',+date,900000,barySun),seen:new Map()};
+    rays.set(date,frame);
+  }
+  const id=body.id;
+  if(frame.seen.has(id))return frame.seen.get(id);
+  const step=body.parent?10000:id==='Moon'?30000:120000;
+  const emitted=ms=>sample(id,ms,step,t=>position(body,t))
+    .add(sample('sun/'+id,ms,900000,barySun)).sub(frame.origin);
+  // Iterate once for the change in range. A heliocentric subtraction
+  // alone would miss the displacement of the Sun between the two times.
+  const initial=emitted(+date-km*1000/LIGHT_SPEED);
+  const seen=emitted(+date-initial.distanceTo(observer)*1000/LIGHT_SPEED).lerp(center,1-weight);
+  frame.seen.set(id,seen);
+  return seen;
+}
+// A disk, its rotation and its terminator refer to the same emission
+// time. Use the local spherical terrain frame as the surface takes over.
+export function projectGlobe(mesh,body,seen,date,km,scale){
+  mesh.scale.setScalar(scale);
+  const r=body.radius;
+  if(mesh.userData.polar){
+    const blend=body.id==='Earth'?T.MathUtils.smoothstep(km-r,100,1500):
+      T.MathUtils.smoothstep(km/r,1.15,2.5);
+    const polar=1+(mesh.userData.polar-1)*blend;
+    // Catalog radii are volumetric mean radii.
+    mesh.scale.multiplyScalar(1/Math.cbrt(polar));
+    mesh.scale.y*=polar;
+  }
+  const sun=mesh.material?.userData.sunward;
+  if(sun){
+    sun.value.copy(seen).negate();
+    if(body.orbit)sun.value.add(body.center);
+    sun.value.normalize();
+  }
+  if(!body.center){
+    const delay=body.parent||Object.hasOwn(solar,body.id)?delayWeight(km,r)*km*1000/LIGHT_SPEED:0;
+    orient(mesh,body.id,delay?new Date(+date-delay):date);
+  }
 }
 export function orient(mesh,id,date) {
   if(mesh.userData.minor)return;
@@ -153,7 +214,7 @@ export async function globe(body,signal) {
   }
   if(!map)paint(mat,body,luminous,sphere.userData.elevationMap);
   const flatten={Earth:.99665,Mars:.9941,Jupiter:.9351,Saturn:.902,Uranus:.977,Neptune:.983};
-  sphere.scale.y=flatten[body.id]||1;
+  sphere.scale.y=sphere.userData.polar=flatten[body.id]||1;
   if(body.id==='Earth'){
     // The atmosphere pass owns scattering while the camera is inside the shells.
     const strength=sphere.userData.atmosphere={value:1};

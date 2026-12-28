@@ -1,4 +1,8 @@
+import {creekHost,creekEdge} from './creeksideEast.js';
 import {preserved} from './handmade.js';
+import {universityPark} from './usc.js';
+import {scenicHost,scenicEdge} from './hewlettScenic.js';
+import {universitySetback,universityPortal} from './university1995.js';
 import {berkeleyStyle,berkeleyWall} from './berkeleyTen.js';
 import {durantStyle,durantHall} from './durantArt.js';
 import {philosophyStyle,philosophyArt} from './philosophyArt.js';
@@ -27,7 +31,7 @@ import {treeClearance} from './treeSpace.js';
 import {campusWildlife} from './campusWildlife.js';
 import {streams,insideCreekSurvey} from './creeks.js';
 import {alumniHouse} from './alumniHouse.js';
-import {campusFront,campusStyle} from './campusFronts.js';
+import {campusFront,campusStyle,campusCopper} from './campusFronts.js';
 import {enclaveEdge,enclaveWest} from './enclave.js';
 import {rhCorner,rhWall} from './rh590.js';
 import {mclaughlin} from './mclaughlin.js';
@@ -57,7 +61,7 @@ import {palette,towerPaint} from './architecture.js';
 import {decorate} from './details.js';
 import {pave,pavementMaterial,roadSurface} from './pavement.js';
 import {recreation,frontage,storefront} from './amenities.js';
-import {box as climbBox,createStore} from '../climb/solids.js';
+import {box as climbBox,round as climbRound,createStore} from '../climb/solids.js';
 import {projection,gladeStart} from './projection.js';
 import { streets, footprint } from './streets.js';
 import {esplanade} from './esplanade.js';
@@ -329,11 +333,14 @@ for(const h of list){
   }
   // Keep the complete authored assembly (wall, door, public room and
   // landings) on one tier. An optional fit must not move just the shell.
-  if(h.name==='The Campanile (Sather Tower)'||h.name==='Valley Life Sciences Building'||
+  if(h.name==='Wheeler Hall'||h.name==='Moffitt Undergraduate Library'||h.name==='Bancroft Library'||
+     h.name==='C V Starr East Asian Library'||h.name==='Doe Memorial Library'||h.name==='The Campanile (Sather Tower)'||h.name==='Valley Life Sciences Building'||
      h.name==='Hearst Memorial Mining Building'){
     h.detailTier=1;
     h.protected=true;
   }
+  if(creekHost(h)){h.detailTier=1;h.protected=true}
+  if(scenicHost(h)){h.detailTier=1;h.protected=true}
   h.front=frontage(h,close);
   h.styleInfo=styleOf(h);
   if(h.name==='Alumni House')alumniHouse(h,ground,roofs);
@@ -490,6 +497,10 @@ for(const original of source){
   const point=measured?.sides?i=>[q[3*i],measured.height(q[3*i],q[3*i+2]),q[3*i+2]]:
     measured?measured.point:i=>[q[3*i],cap,q[3*i+2]];
   if(measured)b.ridges=[];
+  if(b.campusArt?.interior&&!visualOnly){
+    const store=offset?(parent.userData.climb??=createStore()):null;
+    b.campusArt.interior(b,{box,tri,ground,store,offset,solid:climbBox});
+  }
   const fitted=b.campusArt?.roof?b.campusArt.roof(b,cap,{tri,quad,box}):
     b.heritage?.roof?heritageRoof(b,cap,b.roofBudget,tile,{tri,quad,box}):
     b.east&&hallRoof(b,cap,b.roofBudget,tile,{tri,quad,box});
@@ -507,8 +518,18 @@ for(const original of source){
       box(x,deck+.48,z,1.1,.09,.84,yaw,'#ece6d8');
     }
   }
+  if(automaticDesign&&mode==='scan'&&academic&&!generated)campusCopper(b,measured,quad,box);
   const stairs=b.steps&&staircase(b,{box,coat,ground});
-  if(!gallery&&!reviewed&&!b.model&&!stairs)for(let i=0;i<f.length;i+=3)tri(point(f[i]),point(f[i+1]),point(f[i+2]),tile,true);
+  if(!gallery&&!reviewed&&!b.model&&!stairs){
+    const link=mode==='scan'&&b.name==='Bancroft Library';
+    for(let i=0;i<f.length;i+=3){
+      const a=point(f[i]),d=point(f[i+1]),e=point(f[i+2]);
+      // Stone risers and a zinc deck where the annex meets Doe.
+      const paint=link&&Math.min(a[1],d[1],e[1])<6.1?
+        (Math.max(a[1],d[1],e[1])>6.1?0xddd3be:0x879c96):tile;
+      tri(a,d,e,paint,true);
+    }
+  }
   if(offset&&!visualOnly){
     const store=parent.userData.climb??=createStore();
     // Only the ground-floor footprint opens into the court. Keep the scanned roof.
@@ -528,6 +549,8 @@ for(const original of source){
       for(const edge of measured.edges)wall(...edge);
     }else for(const ring of rim)for(let n=0;n<ring.length;n++){
       const [x,z]=ring[n],[u,v]=ring[(n+1)%ring.length];
+      // Only the owning floor can substitute the two jamb runs for this edge.
+      if(ring===rim[0]&&b.campusArt?.splitContact?.(n,wall))continue;
       wall(x,z,u,v);
     }
     for(const r of b.ridges||[]){
@@ -573,10 +596,17 @@ for(const original of source){
       }
       return edge;
     }
-    store.add(climbBox(offset.x+x0+w/2,offset.z+z0+d/2,w/2,d/2,0,b.lift?offset.y+base:-Infinity,top,'roof',{...sample,footprint,boundary}));
+    store.add(climbBox(offset.x+x0+w/2,offset.z+z0+d/2,w/2,d/2,0,b.campusArt?.interior?top-.22:b.lift?offset.y+base:-Infinity,top,'roof',{...sample,footprint,boundary}));
   }
   if(gallery||reviewed){
-    if(b.front)b.doors.push({x:b.front.a,z:b.front.c,normal:b.front.yaw,length:b.front.l,primary:true});
+    // Reviewed shells retain the survey collision ring. Use the studied
+    // north and west approaches instead of an arbitrary nearest road.
+    const edge=reviewed&&b.name==='Latimer Hall'?6:reviewed&&b.name==='Pimentel Hall'?0:-1;
+    if(edge>=0){
+      const ring=b.rim[0],[a,c]=ring[edge],[u,v]=ring[(edge+1)%ring.length],s=winding(ring);
+      b.doors.push({x:(a+u)/2,z:(c+v)/2,normal:Math.atan2(s*(v-c),s*(a-u)),
+        length:2.4,primary:true,chemReveal:edge===6?1.6:0});
+    }else if(b.front)b.doors.push({x:b.front.a,z:b.front.c,normal:b.front.yaw,length:b.front.l,primary:true});
     continue;
   }
   if(stairs)continue;
@@ -618,10 +648,24 @@ for(const original of source){
       const [u,v]=ring[(i+1)%ring.length],l=lengths[i],yaw=-Math.atan2(v-z,u-x);
       if(!l){vertexIndex+=count[i];return}
       const startFace=g.v.length/3;
+      if(b.university&&ring===rim[0]&&i>=3&&i<=5){
+        // These edges already supply the side returns and the closed threshold
+        // to the collision store. Draw one shared entrance in place of the wall.
+        if(i===4)universityPortal(b,parent,ground);
+        vertexIndex+=count[i];
+        return;
+      }
       const portal=original===court?.building&&i<2;
       const wallColour=surveyed?surveyed.colour(ring[i]):coat;
       let wall=Infinity;
       const spans=measured?.sides?.get(ring[i]);
+      // A custom elevation supplies both the wall and its openings. Do not
+      // emit the usual continuous wall or a second set of window decals.
+      if(b.campusArt?.drawElevation&&ring===rim[0]&&!portal&&!spans?.length&&count[i]===1&&
+         b.campusArt.drawElevation(b,{i,box,tri,quad,signs,x,z,u,v,l,base,top:point(vertexIndex)[1],parent,T,night:lighting.night})){
+        vertexIndex++;
+        return;
+      }
       if(spans?.length){
         vertexIndex+=count[i];
         const painted=spans.some(s=>s.painted);
@@ -665,6 +709,7 @@ for(const original of source){
          mclaughlin(b,{ring,i,sign,ground,box,tri,signs}))return;
       const height=Math.min(eave,wall)-base;
       const at=(d,y,w,h,t,depth=.26)=>box(x+(u-x)*d/l,y,z+(v-z)*d/l,w,h,depth,yaw,t);
+      if(automaticDesign&&creekEdge(b,ring,i,ground,box))return;
       if(generated){
         const grade=d=>ground(x+(u-x)*d/l,z+(v-z)*d/l);
         const primary=ring===rim[0]&&i===b.entryEdge;
@@ -689,7 +734,9 @@ for(const original of source){
         return;
       }
       if(b.campusArt&&(!b.campusArt.streetEdges||b.campusArt.streetEdges.has(i))){
-        b.campusArt.wall(b,{i,x,z,u,v,l,base,wall,box,tri,quad,signs,courtyard:ring!==rim[0]});
+        b.campusArt.wall(b,{i,x,z,u,v,l,base,wall,box,tri,quad,signs,courtyard:ring!==rim[0],
+          parent,offset,store:offset&&!visualOnly?parent.userData.climb:null,
+          fixtureKit:b.campusArt.fixtures?{T,parent,night:lighting.night}:null});
         return;
       }
       if(simplePart){
@@ -725,11 +772,14 @@ for(const original of source){
         const shops=ring===rim[0]?outlets.filter(o=>o.front.i===i).map(({front:p})=>({
           d:Math.hypot(p.a-x,p.c-z),w:Math.min(3.7,p.l/2),y:ground(p.a,p.c)
         })):[];
-        const door=ring===rim[0]&&l>=4.5&&(b.front?.i===i||l>=Math.max(...lengths)*.82)
+        const scenic=scenicEdge(b,ring,i);
+        const door=scenic||ring===rim[0]&&l>=4.5&&(b.front?.i===i||l>=Math.max(...lengths)*.82)
           &&!shops.some(s=>Math.abs(s.d-l/2)<s.w+3);
         const plate=(y,width)=>{
           const nx=sign*(v-z)/l,nz=sign*(x-u)/l;
-          b.doors.push({x:(x+u)/2,z:(z+v)/2,primary:!academic.spec&&b.front?.i===i,normal:Math.atan2(nx,nz),length:l});
+          const entry={x:(x+u)/2,z:(z+v)/2,primary:!academic.spec&&b.front?.i===i,normal:Math.atan2(nx,nz),length:l};
+          if(scenic&&nx<-.95)Object.assign(entry,{id:'hewlett-scenic-r2',y,estimated:true,primary:true});
+          b.doors.push(entry);
           if(!b.name||academic.spec||b.front?.i!==i)return;
           signs.push({name:b.name,theme:{tint:'#243c57'},plate:true,eave:wall,
             front:{nx,nz,a:(x+u)/2,c:(z+v)/2,l:width}});
@@ -1008,7 +1058,9 @@ const slacklines=esplanade(city,garden,surface,offset);
   // on the public approach. There is no painting on the exterior facade.
   const heynsPoint=points.find(([name])=>name==='Washington Rallying the Troops at Monmouth');
   if(heynsPoint){
-    const [,x,z]=heynsPoint,center=surface(x,z)+8.6;
+    const [,x,z]=heynsPoint;
+    const landing=list.find(b=>b.entry?.id==='cal-doe-main')?.landing;
+    const center=Number.isFinite(landing)?landing+11.48:surface(x,z)+8.6;
     const room=new T.Group();
     room.name='Doe · Heyns Reading Room';
     room.userData.indoorArtwork=true;
@@ -1020,7 +1072,7 @@ const slacklines=esplanade(city,garden,surface,offset);
       if(!loading&&performance.now()>=retryAt){
         loading=true;
         import('./monmouth.js').then(({monmouthFigure})=>{
-          if(room.parent)monmouthFigure(room,true);
+          if(room.parent)monmouthFigure(room,false);
         }).catch(error=>{
           // The prompt checks proximity every 150 ms. A retired Dev version
           // cannot recover by importing the same missing module on each check.
@@ -1038,7 +1090,7 @@ const slacklines=esplanade(city,garden,surface,offset);
 const halfColors=compactGraphics&&gl.capabilities.isWebGL2;
 const m=pavementMaterial(T,halfColors);
 const towerGround=campanileSteps(city,ground,offset,garden,m);
-const walkingGround=(x,z,treads=false)=>eastAsianSurface(x,z,entranceGround(x,z,towerGround(x,z,treads),treads),treads);
+const walkingGround=(x,z,treads=false)=>roads?.campusWalk?.(x,z)??eastAsianSurface(x,z,entranceGround(x,z,towerGround(x,z,treads),treads),treads);
 const palms=palmBuilder();
 const drawGround=await landscape(city,garden,surface,roofs,rand,offset,()=>({roads,outer}));
 // The textured walls, roofs and large architectural shapes stay in the skyline.
@@ -1333,16 +1385,20 @@ function drawBlock(parent,houses,segments,trees,sites,rails,key,cell){
        site.draw(site,ground,{box,quad,tri,parent,put:roofs.put,addBench},store,offset);
        continue;
      }
-     const surfaces=monument(site.type,site.x,site.z,ground,{box,quad,tri});
+     const surfaces=monument(site.type,site.x,site.z,ground,{box,quad,tri,parent});
      if(offset){
        const store=parent.userData.climb??=createStore();
-       for(const {x,z,width,depth,lo,top,kind,material} of surfaces){
-         store.add(climbBox(offset.x+x,offset.z+z,width/2,depth/2,0,offset.y+lo,offset.y+top,kind,{material}));
+       for(const {x,z,width,depth,yaw=0,radius,lo,top,kind,material} of surfaces){
+         const a=offset.x+x,b=offset.z+z;
+         store.add(radius
+           ?climbRound(a,b,radius,offset.y+lo,offset.y+top,kind,{material})
+           :climbBox(a,b,width/2,depth/2,yaw,offset.y+lo,offset.y+top,kind,{material}));
        }
      }
    }else recreation(site,{box,quad,tri,put:roofs.put,ground,inside});
  }
- const shells=houses.filter(h=>!frame.surveyCovers?.(h)).map(h=>footprint(h,ground));
+ const shells=universityPark(houses.filter(h=>!frame.surveyCovers?.(h)),frame,inside)
+   .map(h=>footprint(universitySetback(h,frame,ground),ground));
  // Morgan Hall (OSM way 24024680) is west of the bundled campus survey.
  // Streamed tiles can omit the name and way ID. Match the point in the
  // exterior, excluding courtyards, after projecting into this block's frame.
@@ -1405,6 +1461,10 @@ function drawBlock(parent,houses,segments,trees,sites,rails,key,cell){
    }
    store.add(deck);
  }:null;
+ if(support)for(const b of shells){
+   const crown=b.campusArt?.uscCrown;
+   if(crown)support(crown.x,crown.z,crown.width/2,crown.depth/2,crown.yaw,b.eave,b.base+crown.top,0);
+ }
  for(const s of segments)if(s.deck){
    g=group(s[0],s[1]);
    renderDeck(s,ground,quad,box,support);
@@ -1438,6 +1498,10 @@ function drawBlock(parent,houses,segments,trees,sites,rails,key,cell){
    .map(({x,z,radius,doors,outlets,rim,name,height,kind,levels,doorType})=>({x,z,radius,doors,rim,name,height,kind,levels,doorType,
      outlets:outlets.map(({front,name,theme,eave,kind,style,listing})=>({front,name,theme,eave,kind,style,listing}))}));
  parent.userData.entrances=shells.filter(b=>(!b.lift||b.campusArt?.entryId)&&(b.name||b.steps&&b.colonnade?.name)).map(b=>{
+   if(b.university){
+     const {x,z,yaw,id}=b.university;
+     return [b.name,x,z,{id,x,z,normal:yaw,approach:7.6,evidence:'modeled facade'}];
+   }
    const d=b.doors?.find(p=>p.primary)||b.doors?.[0];
    const entry=d?.primary&&b.campusArt?{...d,id:b.campusArt.entryId,approach:b.campusArt.approach||10,pitch:b.campusArt.pitch,evidence:'modeled facade'}:null;
    return [b.name||b.colonnade?.name,d?.x??b.front?.a??b.x,d?.z??b.front?.c??b.z,entry];

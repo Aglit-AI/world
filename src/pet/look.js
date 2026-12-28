@@ -4,7 +4,7 @@
 // MCP connector all use this file. Whatever comes in, cleanLook() returns a complete, allowed look and never throws.
 // The name is plain text. It may hold an apostrophe, so whoever shows it still writes it as text (textContent), never as HTML.
 // =============================================================================
-export const LOOK_V = 2;                                     // 2: every slime starts as Kevin
+export const LOOK_V = 2;                                     // 2: legacy default remains readable
 export const NAME_MAX = 16;                                  // characters as a person counts them
 export const SIZE = Object.freeze({ min: 0.7, max: 1.35, step: 0.05 });
 
@@ -94,8 +94,15 @@ export function cleanLook(raw, base = DEFAULT_LOOK) {
   return out;
 }
 export const sameLook = (a, b) => FIELDS.every((k) => a[k] === b[k]);
-/** A new look by chance; name, size and `stay` are kept. rnd() gives 0..1. */
-export function randomLook(keep = DEFAULT_LOOK, rnd = Math.random) {
+const names = ['Pip','Dewdrop','Boba','Taffy','Mochi','Puddle','Fizz','Pico','Clover','Peaches','Sprout','Pebble','Nori','Miso','Jellybean','Pogo','Puff','Wisp','Biscuit','Lumi','Chai','Bubbles','Plum','Pippa'];
+export function slimeName(previous, rnd = Math.random) {
+  const pool = names.filter(name => name !== previous);
+  return pool[Math.min(pool.length-1, Math.floor(rnd()*pool.length))];
+}
+
+/** New slimes get a name. Restyling keeps the owner's name, size and stay preference. */
+export function randomLook(keep, rnd = Math.random) {
+  keep ??= { ...DEFAULT_LOOK, name: slimeName(null, rnd) };
   const one = (a) => a[Math.min(a.length - 1, Math.floor(rnd() * a.length))], id = (k, none = 0) => (rnd() < none ? CHOICES[k][0].id : one(CHOICES[k]).id);
   const free = rnd() < 0.45, hue = rnd() * 360, p = one(PRESETS);
   return cleanLook({

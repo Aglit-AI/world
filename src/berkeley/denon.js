@@ -3,6 +3,7 @@
 import {t} from '../i18n.js';
 import * as T from 'three';
 import {miniature} from './miniatures.js';
+import {glazing,sheet} from './glazing.js';
 
 async function paint(url,signal){
   const response=await fetch(url,{signal});
@@ -14,14 +15,8 @@ async function paint(url,signal){
     canvas.width=image.width;canvas.height=image.height;
     const ctx=canvas.getContext('2d');
     ctx.drawImage(image,0,0);
-    // A thin moulding shadow falls on the paint rather than obscuring the
-    // panel behind a reflecting plane. Retain the entire reproduction.
-    for(const [w,h] of [[canvas.width,0],[0,canvas.height]]){
-      const wash=ctx.createLinearGradient(0,0,w,h);
-      wash.addColorStop(0,'#170e0760');wash.addColorStop(.017,'#170e0700');
-      wash.addColorStop(.986,'#170e0700');wash.addColorStop(1,'#170e0740');
-      ctx.fillStyle=wash;ctx.fillRect(0,0,canvas.width,canvas.height);
-    }
+    // Keep the photographed colour intact. The gilt moulding, recess
+    // and case glazing live in front of this surface in the gallery.
     return canvas;
   }finally{image.close()}
 }
@@ -98,6 +93,66 @@ function parquet({box,surface},walkIn){
     }
   }
 }
+import {galleryFit,guards} from './galleryPlans.js';
+
+// Fit the Salle des États ceiling grid to the modeled court roof. Stop
+// one bay before the sloping roof and dormers over the street. The
+// opening is bounded vertically so a neighbouring wing is never cut.
+export function windows(group,entry,front){
+  const {opening,r}=galleryFit.denon;
+  const roof=14.2,top=roof+.22;
+  const w=glazing(group,`
+    if(p.y>10.79&&p.y<dims.x+.04&&abs(p.x)<7.5&&abs(p.z+1.)<9.)discard;
+    if(p.z>dims.z-.08&&p.z<dims.w+.29&&p.y>2.93&&
+       length(p.xy-vec2(dims.y,2.93))<1.16)discard;`,
+    new T.Vector4(top,opening,r,front));
+  w.limit([-7.51,10.78,-10.01],[7.51,top+.05,8.01]);
+  const {box}=w.frame;
+  const lining=0xe0ded6,cap=0x777e81;
+  const height=top-10.8;
+  for(const sign of [-1,1]){
+    box(lining,sign*7.57,10.8+height/2,-1,.15,height,18.25);
+    box(lining,0,10.8+height/2,-1+9.07*sign,15,height,.15);
+    box(cap,sign*7.55,top,-1,.21,.21,18.32);
+    box(cap,0,top,-1+9.05*sign,15.24,.21,.21);
+  }
+  // The visible lower grid stays separate from the weather glazing.
+  // One two-sided sheet batch, with one range per light and no emission.
+  for(let i=0;i<=10;i++){
+    const x=-7.5+1.5*i;
+    box(cap,x,top,-1,.073,.12,18);
+    for(let j=0;j<9&&i<10;j++){
+      w.surface('roof/'+i+'/'+j,1,1,(u,v)=>[x+1.5*u,top,-10+2*(j+v),0xb3cfdb],false);
+    }
+  }
+  for(let j=0;j<=9;j++)box(cap,0,top,-10+2*j,15,.12,.072);
+  // Keep the original radial bars outside the glass. The same aperture
+  // clears the lining, both headers and the court wall beside Veronese.
+  w.limit([opening-1.2,2.91,r-.09],[opening+1.2,4.13,front+.3]);
+  const fan=(a,q,z)=>[opening+q*Math.cos(a),2.93+q*Math.sin(a),z];
+  w.surface('entry/fanlight',24,1,(u,v)=>[...fan(Math.PI*u,v*1.16,front+.14),0xb0cfda],false);
+  for(const z of [r-.015,front+.18]){
+    box(cap,opening,2.93,z,2.36,.065,.079);
+    for(let i=0;i<24;i++)
+      w.frame.rod(cap,fan(Math.PI*i/24,1.16,z),fan(Math.PI*(i+1)/24,1.16,z),.034);
+  }
+  return w;
+}
+
+// The low-reflection case stands clear of the frontmost gilt rail.
+// This is a real pane inside the existing visitor guard, never a copy
+// of the painting or an overlay on the inspection camera.
+function displayCase(group,kit){
+  const glass=miniature(),z=-12.19;
+  glass.surface(1,1,(u,v)=>[(u-.5)*2.27,.78+3.19*v,z,0xdde8e7],false);
+  const cover=sheet(glass,group,[{id:'denon/inv779/case',first:0,count:6,
+    collision:'behind-guard',lightSource:false}]);
+  cover.material.opacity=.028;
+  Object.assign(cover.userData.glazing,{kind:'clear',visibility:.972});
+  for(const side of [-1,1])kit.box(0x88928f,side*1.14,2.375,z-.05,.022,3.2,.12);
+  for(const y of [.78,3.97])kit.box(0x88928f,0,y,z-.05,2.3,.022,.12);
+}
+
 export async function plan(signal){
   const [lisa,cana]=await Promise.all([
     paint(new URL('../../assets/museums/inv779.jpg',import.meta.url),signal),
@@ -115,11 +170,14 @@ export async function plan(signal){
       station:[0,6.35,5.9],arrival:[-1.2,4.3,.15],
       shot:{eye:[0,4.42,-.8],target:[0,4.42,12.29],width:10.79,height:7.56}}
   ];
-  return {h:10,r:12.5,ceiling:10.8,works,pitch:.075,dist:2.95,draw({kit,group,barrier,walkIn=false}){
+  return {...galleryFit.denon,revealHeight:4.34,works,pitch:.075,dist:2.95,draw({kit,group,barrier,walkIn=false}){
     const {box,rod}=kit;
     parquet(kit,walkIn);
     box(0xe4e4df,0,10.9,0,20.5,.2,25.5);
-    box(0xfffef4,0,10.78,0,15,.09,20);
+    if(walkIn){
+      barrier(0,-1,15,18,0,14.35,14.48);
+      displayCase(group,kit);
+    }else box(0xfffef4,0,10.78,0,15,.09,20);
     for(let x=-7.5;x<=7.5;x+=1.5)box(0x8e969b,x,10.7,0,.06,.13,20);
     for(let z=-10;z<=10;z+=2)box(0xa5a8a9,0,10.7,z,15,.13,.06);
     for(const a of [-1,1]){
@@ -176,14 +234,10 @@ export async function plan(signal){
       }
       prior=[x,z];
     }
-    for(let i=-5;i<=5;i++){
-      const front=-12.4+2.72*Math.sqrt(1-(i*.62/3.64)**2);
-      barrier(i*.62,(-12.5+front)/2,.65,front+12.68);
-    }
+    for(const guard of guards.denon)barrier(...guard);
     hanging(kit,group,lisa,.534,.794,1.62,-12.28,1);
     hanging(kit,group,cana,9.94,6.77,4.42,12.29,-1);
     for(let i=-5;i<=5;i++)rod(0x797370,[i,.02,11.54],[i,.63,11.54],.023);
     rod(0xc4bbae,[-5,.63,11.54],[5,.63,11.54],.027);
-    barrier(0,12,10.75,1.1);
   }};
 }

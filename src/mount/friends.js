@@ -23,7 +23,7 @@ export function clear() { for (const s of [...herd.keys()]) drop(s); }
 function dress(c, k) {
   if (c.src === k) return;
   c.src = k; const look = mountLook(k);
-  if (c.m && c.m.look.form === look.form && sameLook(c.m.look, look)) return;
+  if (c.m && c.m.look.form === look.form && sameLook(c.m.look, look) && JSON.stringify(c.m.look.outfit)===JSON.stringify(look.outfit)) return;
   if (c.m) c.m.dispose();
   c.m = buildMount(look); c.m.root.name = 'cathorse:' + c.f.slot; c.cast = true; scene.add(c.m.root);
 }

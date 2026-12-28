@@ -6,7 +6,9 @@
 export function doeNorth({X,Z,grade,landing,half,apron,run,slab,quad,lantern}){
   const stone='#bcb9b2',cap='#dedbd2',shade='#999992';
   const point=(u,v,h)=>[X(u,v),h,Z(u,v)];
-  const far=apron+run;
+  // Carry paving and its walk surface up to the facade. Stopping at the
+  // outer columns left a trench under the ground-floor windows.
+  const rear=0,far=apron+run;
   // Keep the wide threshold open all the way out to both side walks.
   // Wrap the parapet around the stair cheeks, never across the walk.
   const wings=[];
@@ -21,10 +23,10 @@ export function doeNorth({X,Z,grade,landing,half,apron,run,slab,quad,lantern}){
       const u=side*a,w=side*b,h=top(a),k=top(b);
       const p=(v,y)=>point(u,v,h+y),q=(v,y)=>point(w,v,k+y);
       const face=(a,b,c,d,color)=>side>0?quad(a,b,c,d,color):quad(d,c,b,a,color);
-      face(p(1.95,0),p(apron,0),q(apron,0),q(1.95,0),i%2?'#cccac3':'#d1cfc8');
+      face(p(rear,0),p(apron,0),q(apron,0),q(rear,0),i%2?'#cccac3':'#d1cfc8');
       face(p(apron,0),p(apron,-1.6),q(apron,-1.6),q(apron,0),stone);
-      face(p(1.95,0),q(1.95,0),q(1.95,-1.6),p(1.95,-1.6),shade);
-      if(i===n-1)face(q(1.95,0),q(apron,0),q(apron,-1.6),q(1.95,-1.6),stone);
+      face(p(rear,0),q(rear,0),q(rear,-1.6),p(rear,-1.6),shade);
+      if(i===n-1)face(q(rear,0),q(apron,0),q(apron,-1.6),q(rear,-1.6),stone);
     }
     // Dressed piers and the open stone balustrade outside each return.
     for(const d of [half+.47,half+4.15,half+10.35]){
@@ -67,7 +69,14 @@ export function doeNorth({X,Z,grade,landing,half,apron,run,slab,quad,lantern}){
   }
   // Carry the foot of the flight onto the Glade path. Follow the local
   // crossfall so the western end doesn't leave a floating stone slab.
-  const foot=(u,v)=>point(u,v,grade(u,v)+.032);
+  // The last tread is level across the flight. Ease the crossfall back
+  // over both paving rows so the lower side has no drop at the nosing.
+  const toe=Math.max(grade(-half,far),grade(0,far),grade(half,far))+.04;
+  function footHeight(u,v){
+    const t=(v-far)*.5;
+    return toe+(grade(u,v)+.032-toe)*t;
+  }
+  const foot=(u,v)=>point(u,v,footHeight(u,v));
   for(let i=0;i<12;i++){
     const a=half*(i/6-1),b=half*((i+1)/6-1);
     for(let j=0;j<2;j++){
@@ -79,8 +88,8 @@ export function doeNorth({X,Z,grade,landing,half,apron,run,slab,quad,lantern}){
   for(let i=-4;i<=4;i++)slab(i*half/5,apron/2,landing,.016,.008,apron,shade);
   for(let i=1;i<4;i++)slab(0,i*apron/4,landing,half*2,.008,.016,shade);
   return (u,v,y)=>{
-    if(v>far&&v<=far+2&&Math.abs(u)<=half)return grade(u,v)+.032;
-    if(v<1.95||v>apron)return y;
+    if(v>far&&v<=far+2&&Math.abs(u)<=half)return footHeight(u,v);
+    if(v<rear||v>apron)return y;
     const d=Math.abs(u),wing=wings[u<0?0:1];
     return d<=wing.end?Math.max(y,landing-wing.drop*(d-half)):y;
   };

@@ -1,4 +1,7 @@
+import {galleryFlight} from './galleryFlights.js';
 import {handmade} from './handmade.js';
+import {galleryPlans,hall} from './galleryPlans.js';
+import {mining,atrium} from './campusVisitFit.js';
 // Small indoor scenes on World's existing walk, camera, journal and interaction
 // systems. See assets/museums/museum-galleries.md for measured vs reconstructed elements.
 import * as T from 'three';
@@ -6,13 +9,14 @@ import {G} from '../core.js';
 import {t} from '../i18n.js';
 import {DIALOGUES} from '../data.js';
 import {collectArt} from '../artCollection.js';
-import {box,createStore} from '../climb/solids.js';
+import {courtContains,courtHeight,drawCourt} from './vlsbCourt.js';
+import {box,createStore,createSolids} from '../climb/solids.js';
 import {photographArt} from './artThumbnail.js';
 import {miniature} from './miniatures.js';
 
 // All exhibit positions, collision and inspection cameras share the
 // coordinate frame of the doorway. All dimensions are in metres.
-export async function walkGallery(site,origin,threshold,door,yaw,signal,entry){
+export async function walkGallery(site,origin,threshold,door,yaw,signal,entry,assemble){
   const load=({
     denon:()=>import('./denon.js'),
     'deep-time':()=>import('./fossilHall.js'),
@@ -24,13 +28,13 @@ export async function walkGallery(site,origin,threshold,door,yaw,signal,entry){
   const plan=await module.plan(signal);
   if(signal.aborted){plan.dispose?.();signal.throwIfAborted()}
   const {h,r,ceiling,works}=plan;
-  const berkeley=site.gallery==='wallace-atrium',mining=site.gallery==='moore';
+  const berkeley=site.gallery==='wallace-atrium',inMoore=site.gallery==='moore';
   // North entrance to VLSB is on the floor above the fossil cast.
   // Offset the gallery west to stay clear of the open court.
-  const lead=berkeley ? 25.2 : mining ? .64 : site.gallery==='deep-time' ? .72 : 3;
-  const drop=berkeley?3.64:0;
-  const opening=berkeley?-5.4:site.gallery==='denon'?7.35:0;
-  const rear=r+(mining?3.1:0);
+  const lead=plan.lead??(berkeley?atrium.lead:mining.lead);
+  const drop=berkeley?atrium.drop:0;
+  const opening=plan.opening??(berkeley?atrium.opening:0);
+  const rear=r+(inMoore?mining.rear:0);
   const [ox,oz]=door(-lead-r,opening);
   const normal=yaw+Math.PI/2,c=Math.cos(normal),s=Math.sin(normal);
   const group=new T.Group(),store=createStore(),kit=miniature();
@@ -40,7 +44,14 @@ export async function walkGallery(site,origin,threshold,door,yaw,signal,entry){
   group.name=site.name;
   Object.assign(group.userData,handmade,{gallery:site.gallery});
   const localX=(a,b)=>(a-X)*c-(b-Z)*s,localZ=(a,b)=>(a-X)*s+(b-Z)*c;
+  // Use the collision frame, including rotated rails. Keep the same array
+  // while walking so the shared guide can reuse its flood field.
+  const obstacles=berkeley||inMoore?[]:undefined;
   function barrier(x,z,width,depth,yaw=0,lo=-.22,hi=ceiling,sample){
+    if(obstacles&&!sample){
+      const a=Math.abs(Math.cos(yaw)),b=Math.abs(Math.sin(yaw));
+      obstacles.push([opening-x,lo,lead+r-z,width*a+depth*b,hi-lo,depth*a+width*b]);
+    }
     const q=box(X+x*c+z*s,Z+z*c-x*s,width/2,depth/2,normal+yaw,Y+lo,Y+hi,'smooth',{noGrip:true});
     if(sample)q.sampleTop=(a,b)=>Y+sample(localX(a,b),localZ(a,b));
     return store.add(q);
@@ -56,26 +67,40 @@ export async function walkGallery(site,origin,threshold,door,yaw,signal,entry){
   }
   // Corridor datum follows the broad treads, with level landings at
   // each end. The approach blends only outside the wall plane.
-  const lowerEnd=8,run=7.28,steps=22;
+  const {lowerEnd,run}=atrium,steps=22;
   const level=d=>drop*Math.min(1,Math.max(0,(d-lowerEnd)/run));
   function passage(){
     const {box:slab,rod}=kit;
     const x=opening,w=1.2;
+    // Denon's court arch rises above the usual flat vestibule ceiling.
+    const soffit=plan.revealHeight??3.76;
     for(const sign of [-1,1]){
       const a=sign*h,b=x+sign*w;
       barrier((a+b)/2,r+.075,Math.abs(a-b),.17);
-      barrier(h*sign,(r-rear)/2,.18,r+rear+.1);
-      barrier(x+sign*1.27,r+lead/2,.14,lead+.1,0,-.3,drop+4.2);
-      slab(0xe6ddc9,x+sign*1.27,drop/2+1.87,r+lead/2,.14,drop+3.8,lead+.01);
+      if(sign<0||site.gallery!=='deep-time')barrier(h*sign,(r-rear)/2,.18,r+rear+.1);
+      // Split the east wall, rails and backing at the same F2 return.
+      for(const [a,b] of berkeley&&sign<0?[[0,6.5],[9.5,lead]]:[[0,lead]]){
+        const d=r+lead-(a+b)/2;
+        barrier(x+sign*1.27,d,.14,b-a+.02,0,-.3,drop+soffit+.44);
+        slab(0xe6ddc9,x+sign*1.27,(drop+soffit)/2-.01,d,.14,drop+soffit+.04,b-a+.01);
+      }
+      if(berkeley&&sign<0)slab(0xe6ddc9,x-1.27,drop+3.47,r+lead-8,.14,.55,3);
     }
-    barrier(0,-rear,2*h,.13);
+    if(berkeley){
+      barrier(0,-rear,2*h,.13,0,-.22,atrium.storey-.29);
+      barrier(0,-rear,2*h,.13,0,atrium.storey+2.9,ceiling);
+      for(const sign of [-1,1]){
+        const a=sign*h,b=opening+sign*1.5;
+        barrier((a+b)/2,-rear,Math.abs(a-b),.13);
+      }
+    }else barrier(0,-rear,2*h,.13);
     barrier(x,r+.08,2.4,.18,0,2.76,ceiling);
     barrier(0,(r-rear)/2,2*h,r+rear,0,ceiling-.08,ceiling+.12);
-    slab(0xf3edda,x,drop+3.76,r+lead/2,2.4,.12,lead);
+    slab(0xf3edda,x,drop+soffit,r+lead/2,2.4,.12,lead);
     if(!drop){
       slab(0xdccbae,x,-.088,r+lead/2,2.4,.176,lead+.028);
-      slab(0xf1ead4,x,3.23,r+lead-.07,2.41,.93,.14);
-      if(lead>1)slab(0xfff6c4,x,3.67,r+lead/2,.44,.07,.83);
+      slab(0xf1ead4,x,(soffit+2.7)/2,r+lead-.07,2.41,soffit-2.83,.14);
+      if(lead>1)slab(0xfff6c4,x,soffit-.09,r+lead/2,.44,.07,.83);
       return;
     }
     slab(0xf3eee2,x,-.081,r+lowerEnd/2,2.4,.162,lowerEnd);
@@ -89,29 +114,34 @@ export async function walkGallery(site,origin,threshold,door,yaw,signal,entry){
     for(const side of [-1,1]){
       const u=x+side*1.12;
       const rail=d=>[u,level(d)+.94,r+d];
-      for(const [a,b] of [[0,lowerEnd],[lowerEnd,top],[top,lead]])
+      for(const [a,b] of [[0,lowerEnd],[lowerEnd,top],...(berkeley&&side<0?[[top,lead-9.5],[lead-6.5,lead]]:[[top,lead]])])
         rod(0x51473e,rail(a),rail(b),.049);
       for(let i=0;i<13;i++){
         const d=1.02+1.91*i;
+        if(berkeley&&side<0&&Math.abs(lead-d-8)<1.6)continue;
         slab(0x8f7559,u,level(d)+.875,r+d,.17,.068,.063);
         slab(0x95857a,x+side*1.187,level(d)+1.8,r+d,.028,3.6,.056);
       }
     }
-    for(let i=0;i<7;i++){
-      const d=1.8+i*3.6;
-      slab(0xd4cabc,x,level(d)+3.66,r+d,2.4,.3,3.61);
-      slab(0xfffdee,x,level(d)+3.49,r+d,.5,.07,1.6);
-    }
   }
   let windows;
-  try{
+  function* buildGallery(){
     passage();
+    yield;
     windows=module.windows?.(group,entry,r+lead);
-    plan.draw({kit,group,barrier,solid:barrier,walkIn:true,windows});
+    yield;
+    if(berkeley)drawCourt(kit,barrier,windows);
+    plan.draw({kit,group,barrier,solid:barrier,walkIn:true,windows,passageLevel:level});
+    yield;
     const room=kit.mesh(group);
     // Keep the shared kit’s lit vertex colours and World’s day/night exposure.
     windows?.install(room);
-    room.receiveShadow=false;
+    room.receiveShadow=!!windows;
+  }
+  try{
+    if(assemble)await assemble(buildGallery());
+    else for(const _ of buildGallery()){} // direct entry
+    signal.throwIfAborted();
   }catch(error){dispose();throw error}
   let focused,viewing;
   function artView(aspect){
@@ -133,6 +163,9 @@ export async function walkGallery(site,origin,threshold,door,yaw,signal,entry){
     DIALOGUES.world_artwork={lines:[[work.name,work.fact]],indoorView:true};
     if(!G.sys.quests.startDialogue('world_artwork'))return false;
     viewing=work;
+    // A natural history mount can be examined without adding a fossil
+    // or a wildlife sighting to the Journal.
+    if(work.viewOnly)return true;
     // An accession belongs to its collection even if its maker is unknown.
     const record={...work,view:site.loc,center:site.loc,gallery:site.gallery,place:site.name};
     const collect=plan.collect??collectArt;
@@ -142,8 +175,12 @@ export async function walkGallery(site,origin,threshold,door,yaw,signal,entry){
   function update(within){
     const p=G.player.pos,x=localX(p.x,p.z),z=localZ(p.x,p.z);
     let next,range=Infinity;
-    if(within&&Math.abs(p.y-Y)<1.25)for(const work of works){
-      const [a,b,radius]=work.station,d=(a-x)**2+(b-z)**2;
+    const height=p.y-Y;
+    const balcony=inMoore&&(Math.abs(height-mining.interval)<1.25||Math.abs(height-2*mining.interval)<1.25);
+    if(within&&(balcony||Math.abs(height)<1.25))for(const work of works){
+      const [a,b,radius]=work.station;
+      // Upper Moore viewers stand at the rail, not in the open well.
+      const d=(a-x)**2+((balcony?(mining.r+mining.side)/2:b)-z)**2;
       if(d<radius*radius&&d<range){range=d;next=work}
     }
     if(next!==focused){
@@ -163,15 +200,44 @@ export async function walkGallery(site,origin,threshold,door,yaw,signal,entry){
     if(i>=0)G.interactables.splice(i,1);
   }
   G.interactables.unshift(inspect);
+  const label=p=>p.key?{...p,name:t(p.key,p.name)}:p;
+  const localizePlan=f=>({...f,rooms:f.rooms.map(label),features:f.features.map(label)});
+  const plans=galleryPlans.filter(f=>f.building===site.gallery).map(localizePlan);
+  // A flat flood must not use a sloping flight as a passage between
+  // two disconnected landings. These masks affect guidance only.
+  if(inMoore)for(const sign of [-1,1]){
+    obstacles.push([sign*(mining.inner+mining.outer)/2,0,lead+2*r+mining.rear/2,.3,3*mining.interval,mining.rear]);
+  }
+  if(berkeley)obstacles.push([opening,0,lead+r-atrium.start+atrium.arc,.3,3*atrium.storey,2*atrium.breadth]);
+  const decks=plans;
+  const north=berkeley&&plans.find(p=>p.id==='2');
+  function levelAt(u,y,v){
+    if(north&&courtContains(v,-u))return north;
+    // Compare actual foot height in the room frame. At VLSB the north
+    // entrance descends from the level above the fossil display.
+    if(north&&u>-lead)return level(lead+u)>drop/2?north:decks[0];
+    const rise=berkeley?atrium.storey:inMoore?mining.interval:0;
+    return decks[rise?Math.max(0,Math.min(decks.length-1,Math.round((y-Y)/rise))):0];
+  }
+  const roomName=(u,v,y)=>levelAt(u,y,v).rooms.find(p=>p.name&&v>=p.x&&v<=p.x+p.w&&-u>=p.z&&-u<=p.z+p.d)?.name||site.name;
   return {group,store,update,artView,drop,windows,floor:threshold,
-    dimensions:{depth:lead+r+rear,half:h,ceiling,drop,opening},
+    ...(berkeley?{sweepEntry:true,solids:createSolids([store]),extendsRoom:(u,v)=>courtContains(v,-u)}:{}),
+    roomName:plans.length?roomName:undefined,
+    mapAt:plans.length?(u,v,y)=>({name:site.name,room:roomName(u,v,y),id:levelAt(u,y,v).id,plans,x:v,z:-u,localizePlan,obstacles,
+      footY:y-Y,stairGuide:obstacles?galleryFlight:undefined,
+      orientation:t('art.galleryEstimate','Estimated excerpt · Entrance at top')}):undefined,
+    // The remote shell mask is centered on the entire occupied volume.
+    // The entry and the glazing keep their original rotunda coordinates.
+    dimensions:{depth:lead+r+rear,ceiling,drop,...(site.gallery==='deep-time'?
+      {half:(h+hall.end)/2,opening:(h-hall.end)/2}:{half:h,opening})},
     contains(u,v){
       // Include the full solid reveal. A handhold trace probes every
       // 8 cm and must hit the room's smooth, no-grip wall before the
       // exterior footprint becomes eligible behind the glazing.
       if(u> -lead+.17)return Math.abs(v)<1.34;
+      if(site.gallery==='deep-time'&&v< -h)return v>=-hall.end-.09;
       return Math.abs(v-opening)<h+.09;
     },
-    floorAt:u=>threshold-drop+level(lead+u),
+    floorAt:(u,v)=>threshold-drop+(berkeley&&courtContains(v,-u)?courtHeight(v,-u):level(lead+u)),
     dispose(){release();dispose()}};
 }

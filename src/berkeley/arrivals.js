@@ -3,12 +3,13 @@
 import { region } from '../locality.js';
 import { visit } from '../session.js';
 import { berkeleyMusicArea } from '../musicRegions.js';
+import {undergroundName} from './campusMap.js';
 export function arrivals(frame,roads,list,points,show){
   const bins=new Map(),recent=new Map(),areas=[],lines=new Map();
   let version=-1,active,last,next=0,cooldown=0;
   const bin=(x,z)=>Math.floor(x/80)*65536+Math.floor(z/80);
   function add(name,x,z,r,shop=false){
-    if(!name||!Number.isFinite(x+z))return;
+    if(!name||!Number.isFinite(x+z)||frame.home&&undergroundName(name))return;
     const key=bin(x,z);
     if(!bins.has(key))bins.set(key,[]);
     bins.get(key).push({name,x,z,r,shop,id:name.toLowerCase().trim()});
@@ -309,8 +310,21 @@ export function arrivals(frame,roads,list,points,show){
     const live={campus:berkeleyMusicArea({lat,lon})};
     return (campusHall(area)||campusHall(live))&&area.campus!==live.campus;
   }
-  function follow(x,z,overhead=false){
+  let roomTitle='',roomSince=0;
+  function follow(x,z,overhead=false,indoor=''){
     const now=performance.now();
+    if(indoor!==roomTitle){roomTitle=indoor;roomSince=now}
+    if(indoor){
+      queued?.cancel();candidate=null;
+      if(now-roomSince>500&&current?.name!==indoor){
+        serial++;request?.abort();request=null;pending=active=null;
+        travelling=waiting=false;
+        current={name:indoor,x,z,subtitle:subtitle(indoor,regionAt(x,z))};
+        last={x,z};cooldown=streetAfter=now+2200;
+        show(indoor,current.subtitle,false);
+      }
+      return;
+    }
     if(queued&&leftCampusArea(queued.area,x,z))queued.cancel();
     if(now<next)return;
     next=now+260;
@@ -372,6 +386,7 @@ export function arrivals(frame,roads,list,points,show){
     if(shop&&active?.shop&&shop.id===active.id)return;
     let best=null,score=Infinity;
     function consider(name,id,d,r,penalty=0){
+      if(frame.home&&undergroundName(name))return;
       if(d>r||id===candidate?.id||id===displayed?.id||id===current?.name.toLowerCase().trim()||now-(recent.get(id)??-Infinity)<60000)return;
       if(d+penalty<score){score=d+penalty;best={name,id,x,z,r}}
     }

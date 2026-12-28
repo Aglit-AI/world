@@ -100,9 +100,9 @@ export function terrain(world,survey,invalidate,frame,lighting){
   world.add(land.root);
   let settle,revision=0,cx=Infinity,cz=Infinity,changed=true,retry=0;
   // Surface elevation includes the pyramid stones. Restore the rock platform
-  // before placing the models. Khufu and Khafre use approximate base heights
-  // from https://www.nature.com/articles/s40494-020-0356-9 ; Menkaure uses
-  // the upper end of the reported range as an estimate. DEM datum is -96 m.
+  // before placing the models. Use the three corresponding platform estimates
+  // in Nell & Ruggles, table 12, rather than the surrounding rock elevations.
+  // https://arxiv.org/pdf/1302.5622#page=37. DEM datum is -96 m.
   const pyramids=Object.values(outdoorArt).filter(w=>w.model==='pyramid');
   let plateau=[],gridX,gridZ,gridSpan;
   // Keep the signed DEM for the map. Only the walkable mesh stops at sea level.

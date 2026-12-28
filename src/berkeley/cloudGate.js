@@ -5,18 +5,25 @@ import {box as solid} from '../climb/solids.js';
 // arch opens into the deeper omphalos. Individual contours are estimates.
 // https://pbcchicago.com/press_releases/millennium-park-sculpture-named-cloud-gate-by-artist-anish-kapoor/
 // https://chicago.gov/city/en/depts/dca/supp_info/chicago_s_publicartcloudgateinmillenniumpark.html
+// One meridian for the steel, the head clearance and the walkable crown.
+// u is the north–south position divided by half the length.
+function section(u){
+  const r=Math.sqrt(Math.max(0,1-u*u));
+  const crown=3.9+6.16*r;
+  const sill=3.9-6.16*r+5.92*r**14*(1+6*u*u)-.60*r**22*(1+8*u*u);
+  return {half:6.4*r,mid:(crown+sill)/2,rise:(crown-sill)/2,lift:3.55*r**24};
+}
 function shell(){
   const axial=80,around=112,positions=[-10.06,3.9,0],indices=[];
   // Cross sections shrink to a common tangent at either tip. Lift the
   // entrance and the inner chamber independently so both lips stay rounded.
   for(let i=1;i<axial;i++){
-    const t=Math.PI*(i/axial-.5),u=Math.sin(t),r=Math.cos(t);
-    const crown=3.9+6.16*r;
-    const sill=3.9-6.16*r+5.92*r**14*(1+6*u*u)-.60*r**22*(1+8*u*u);
+    const u=Math.sin(Math.PI*(i/axial-.5));
+    const {half,mid,rise,lift}=section(u);
     for(let j=0;j<around;j++){
       const a=j*Math.PI*2/around,s=Math.sin(a);
-      const chamber=3.55*r**24*Math.max(0,-s)**23;
-      positions.push(10.06*u,(crown+sill+(crown-sill)*s)*.5+chamber,6.40*r*Math.cos(a));
+      const chamber=lift*Math.max(0,-s)**23;
+      positions.push(10.06*u,mid+rise*s+chamber,half*Math.cos(a));
     }
   }
   const last=positions.length/3;
@@ -161,6 +168,25 @@ export function cloudGate({x,z},ground,{parent},store,offset){
   geometry.addEventListener('dispose',()=>{steel.dispose();panorama.dispose()});
   if(!store)return;
   const X=offset.x+x,Y=offset.y+base,Z=offset.z+z;
-  for(const dx of [-6,6])store.add(solid(X,Z+dx,2.5,4,yaw,-Infinity,Y+8,'wall'));
-  store.add(solid(X,Z,3.5,4.5,yaw,Y+3.66,Y+10.06,'wall'));
+  function sampleTop(x,z){
+    const {half,mid,rise}=section((z-Z)/10.06);
+    return Y+mid+rise*Math.sqrt(Math.max(0,1-((x-X)/(half||1))**2));
+  }
+  // Local detail grid only. Sample more finely where the lip drops towards
+  // the paving. The hollow under the centre stays open from either plaza.
+  const knots=[0,1.5,2.75,3.35,3.85,4.25,4.65,5.05,5.5,6.1,6.9,7.6,8.2,8.8,9.4,9.82,10.06];
+  for(let i=1;i<knots.length;i++){
+    const a=knots[i-1],b=knots[i],z=(a+b)/2;
+    const {half,mid,rise,lift}=section(z/10.06);
+    const n=Math.ceil(half/.8),step=half/n;
+    for(let j=0;j<n;j++){
+      const x=(j+.5)*step,s=Math.sqrt(1-(x/half)**2);
+      const lo=Y+mid-rise*s+lift*s**23;
+      for(const sx of [-1,1])for(const sz of [-1,1]){
+        const q=solid(X+sx*x,Z+sz*z,step/2,(b-a)/2,0,lo,Y+10.06,'wall',
+          {sampleTop,crossbar:true,material:'metal'});
+        store.addDetail(q);
+      }
+    }
+  }
 }

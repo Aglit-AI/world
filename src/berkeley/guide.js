@@ -1,6 +1,8 @@
 // Only answer for a neighbouring footprint. The named sites also have
 // short offline introductions for visitors without a network connection.
+import {t} from '../i18n.js';
 const campus=[
+  ["Living Water · St. John’s Presbyterian Church",t('cal.walk.livingWater.light',"Look up under the copper roof. The high windows soften the light that falls across the wooden pews."),"https://www.stjohnsberkeley.org/%E2%AD%90-facility-rentals/tour/"],
   ['Doe Memorial Library','Charles Doe left a quarter of his estate to build this library. The North Reading Room is inside.','https://www.berkeley.edu/map/doe-memorial-library/'],
   ['The Campanile (Sather Tower)','See the color change near the top? The tower is granite, but the pointed roof is white marble.','https://visit.berkeley.edu/campus-attractions/campanile-sather-tower/history-campanile/about'],
   ['Soda Hall','Soda Hall opened in 1994. Those little alcoves were designed for students and faculty to stop and talk between labs.','https://dac.berkeley.edu/node/2013'],
@@ -26,6 +28,8 @@ export function buildingStory(frame,origin,buildings,facts,npc){
         if(d<best){name=b.name;best=d}
       }
     }
+    if(Math.hypot(x-412,z-1212)<12||Math.hypot(x-449,z-1217)<15)
+      name="Living Water · St. John’s Presbyterian Church";
     if((x+147.6)**2+(z-202)**2<16**2)name='Sather Gate';
   }
   if(!name)return;

@@ -48,7 +48,17 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,li
     for(let k=0;k<6;k++)sheet.c.push(col.r,col.g,col.b);
   }
   const hasEntry=l>4.5&&lobby;
-  const doorIndex=modern?Math.floor(cols*.48):seed%cols;
+  // Use only a mapped point on this street-facing wall. Preserve the
+  // other bays, including the continuous upper rows and all shop fronts.
+  let doorIndex=modern?Math.floor(cols*.48):seed%cols,doorAt;
+  if(hasEntry&&b.mappedEntry&&!b.model&&!b.authored&&!b.campusArt&&!b.outlets?.length){
+    const [a,c]=b.mappedEntry,d=(a-x)*dx+(c-z)*dz;
+    const j=Math.floor(d/step);
+    if(Math.abs((a-x)*nx+(c-z)*nz)<=.75&&d>1.25&&d<l-1.25&&
+       Math.abs(d-step*(j+.5))<step*.37&&step>2.45){
+      doorAt=d;doorIndex=j;
+    }
+  }
   const cladding=brick?12:timber?13:stucco?15:14;
   const trim=brick||stucco?paper:slate;
   const span=brick?2.04:3.45;
@@ -76,6 +86,9 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,li
     const darkStrip=modern&&j%4!==2;
     if(!b.lift)put(t,grade+.12,step,.31,.19,plane,slate);
     for(let k=0;k<rows;k++){
+      const moved=k===0&&j===doorIndex&&doorAt!=null;
+      const center=moved?doorAt:step*(j+.5);
+      const t=center,grade=moved?ground(x+dx*t,z+dz*t):floorY;
       const y=base+k*floor,level=k||b.lift?y:grade;
       if(k>0&&!b.lift&&y<grade+.15)continue;
       const available=y+floor-level;
@@ -83,7 +96,9 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,li
       const entry=hasEntry&&j===doorIndex&&k===0&&available>2.48;
       const shop=!k&&!b.lift&&(nearLobby||raw==='glass');
       const terrace=(k>0||b.lift)&&inset&&step>2.3;
-      const high=Math.max(entry?grade+2.25:-Infinity,Math.min(y+floor-.48,level+(entry||shop?3.5:2.72)));
+      const traditional=!warehouse&&!modern&&!shop&&!entry&&!terrace&&
+        (brick||timber||year>0&&year<1945||b.design==='rowhouse');
+      const high=Math.max(entry?grade+2.25:-Infinity,Math.min(y+floor-.48,level+(entry||shop?3.5:traditional?Math.min(3.4,floor*.87):2.72)));
       const low=entry?grade+.04:shop?grade+.16:level+Math.min(warehouse?1.56:terrace?.28:.79,available*.34);
       const h=high-low;
       if(h<.6)continue;
@@ -109,7 +124,18 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,li
       const style=lit?8+pattern:shop||entry?4+pattern%4:pattern%4;
       const tint=lit?'#fff2d4':shop?mix(glass,'#ffffff',.28):glass;
       put(t,cy,w+.12,h+.12,.079,offset,slate);
-      finish(style,t,cy,w,h,offset+.05,tint);
+      // Raised sash frames and a shaded reveal, in the existing texture
+      // batch. Limit the extra detail to the first four visible storeys.
+      const sash=traditional&&!bay&&k<4&&h>1.2&&w>1.02;
+      if(sash){
+        const pair=w>=1.65,trimW=.065;
+        finish(15,t,cy,w+.095,h+.095,offset+.05,trim);
+        if(pair){
+          const paneW=(w-3*trimW)/2;
+          for(const side of [-1,1])finish(style,t+side*(paneW+trimW)/2,cy,paneW,h-.13,offset+.067,tint);
+        }else finish(style,t,cy,w-.13,h-.13,offset+.067,tint);
+        finish(15,t,low+h*.62,w,.064,offset+.079,trim);
+      }else finish(style,t,cy,w,h,offset+.05,tint);
       if(entry){
         // Independent door leaf and transom. Never stretch a handle to fit a facade.
         put(t,grade+2.21,w+.12,.095,.12,offset+.09,slate);
@@ -120,7 +146,7 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,li
         put(t,Math.min(high-.01,grade+2.76),w+.45,.034,.12,1.1,light);
         // Detached homes get a small timber portico if the entrance
         // has room. Keep posts off the walking line and out of the road.
-        if(house&&!narrow&&step>2.52&&available>=3.05&&(seed%4)!==0){
+        if(house&&!narrow&&!moved&&step>2.52&&available>=3.05&&(seed%4)!==0){
           const cap=Math.min(high+.14,grade+2.86);
           put(t,cap,2.32,.16,1.1,.63,trim);
           put(t,cap+.10,2.46,.09,1.18,.65,b.tile||slate);

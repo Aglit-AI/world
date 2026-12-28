@@ -100,7 +100,8 @@ const bands={
 };
 export function paint(mat,body,luminous,elevationMap){
   const shift=mat.userData.shift={value:0};
-  const band=bands[body.id];
+  const sunward=luminous?null:mat.userData.sunward={value:new T.Vector3()};
+  const band=body.band||bands[body.id];
   const rock=body.id==='Mercury';
   let paint;
   if(luminous)paint=body.star?`
@@ -138,6 +139,15 @@ export function paint(mat,body,luminous,elevationMap){
     diffuseColor.rgb*=.76+.36*smoothstep(.38,.51,n)+.085*field(128.*p);`;
   mat.onBeforeCompile=shader=>{
     shader.uniforms.radialShift=shift;
+    if(sunward){
+      // Each globe sees sunlight from its own direction even when several
+      // worlds share a single directional light and camera-relative scene.
+      shader.uniforms.toSun=sunward;
+      const lights=T.ShaderChunk.lights_fragment_begin.replace(
+        'getDirectionalLightInfo( directionalLight, directLight );',
+        '$&\nif(dot(toSun,toSun)>.5)directLight.direction=mat3(viewMatrix)*toSun;');
+      shader.fragmentShader='uniform vec3 toSun;\n'+shader.fragmentShader.replace('#include <lights_fragment_begin>',lights);
+    }
     if(luminous)shader.uniforms.spotFeet={value:spotFeet};
     if(elevationMap)shader.uniforms.reliefMap={value:elevationMap};
     if(band){
@@ -148,6 +158,6 @@ export function paint(mat,body,luminous,elevationMap){
     shader.fragmentShader=weather+(luminous?stellarPaint:'')+'varying vec3 planet; uniform float radialShift; uniform sampler2D reliefMap; uniform vec3 lowBand,highBand;\n'+shader.fragmentShader.replace(
       '#include <color_fragment>','#include <color_fragment>\n{vec3 p=normalize(planet);'+paint+' diffuseColor.rb*=vec2(1.-radialShift,1.+radialShift);}');
   };
-  mat.customProgramCacheKey=()=>body.star?'stellar':body.id;
+  mat.customProgramCacheKey=()=>body.star?'stellar':body.band?'exo-'+band[2]:body.id;
 }
 

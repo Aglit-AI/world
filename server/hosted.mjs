@@ -23,6 +23,7 @@ import { remote } from './voice/remote.mjs';
 import { attach as attachDesign, fromEnv as designerFrom } from './design/door.mjs';
 import { policy, avatarPolicy, avatarWorker, metricsPolicy } from './csp.mjs';
 import { addrKey } from './addr.mjs';
+import {petShop} from './pet-shop.mjs';
 import { attachAuth, DEV_LOGIN } from './auth.mjs';
 
 /** An https origin written exactly the way browsers send it, or an error. */
@@ -125,9 +126,14 @@ export async function start(root, attach) {
   const json = (res, body) => { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); res.end(JSON.stringify(body)); };
   const receiveDiagnostic=diagnostics(origin,root);
   const receiveSurvey=surveys({data:process.env.AGLIT_DATA_DIR,origin,ipOf:visitor});
+  let shop;
   const server = http.createServer({ maxHeaderSize: 8192, headersTimeout: 10000, requestTimeout: 20000, connectionsCheckingInterval: ROOM.checkMs, keepAliveTimeout: 5000 }, (req, res) => {
     if (req.method==='GET' && (req.url==='/channels/earth'||req.url==='/channels/dream'))
       return hub.channelCounts(res,req.url==='/channels/earth');
+    if(req.url==='/pet-shop'||req.url.startsWith('/pet-shop/')){
+      if(shop)return shop.handle(req,res);
+      res.writeHead(503,{'Cache-Control':'no-store'});return res.end();
+    }
     if (req.url === '/diagnostics') return receiveDiagnostic(req,res);
     if (req.url === '/survey') return receiveSurvey(req,res);
     const at = String(req.url).split('?', 1)[0], get = req.method === 'GET';
@@ -179,6 +185,8 @@ export async function start(root, attach) {
     const { retireChannelOwner } = await import('./edits.mjs');
     store = openStore(process.env.AGLIT_DATA_DIR, { ...limits, log: t => console.log(t) });
     hub.opts.channelStore = store.villages;
+    shop=petShop({store,accountOf:req=>accountOf?.(req),origin,live:open&&cfg.environment==='production'});
+    hub.opts.ownsPet=shop.owns;
     const { guestOf } = attachStore(server, { store, origin, ipOf: last, needAddr: true,
       accountOf: req => accountOf?.(req) });
     // Only the public World installation using the same-machine service.

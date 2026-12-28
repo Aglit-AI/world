@@ -41,7 +41,16 @@ async function launch(){
     }
     target.searchParams.set(key,pair.join(','));
   }
-  // Only a language tag is forwarded. The game checks it against its own catalog.
+  // Only use normal game cadence for a deliberate motion/performance review.
+  if(query.get('qaRate')==='full')target.searchParams.set('qaRate','full');
+  // Match day and night from the same isolated QA pose. Unix seconds only.
+  const time=query.get('time');
+  if(query.getAll('time').length===1&&/^\d{1,10}$/.test(time))target.searchParams.set('time',time);
+  if(query.get('meter')==='1')target.searchParams.set('meter','1');
+  const fps=query.get('fps');
+  if(/^\d{2,3}$/.test(fps)&&Number(fps)>=10&&Number(fps)<=120)target.searchParams.set('fps',fps);
+  for(const key of ['music','audio'])if(query.get(key)==='0')target.searchParams.set(key,'0');
+  // The game checks language against its own catalog.
   const lang=query.get('lang');
   if(lang && /^[a-z]{2,3}(?:-[a-z0-9]{2,8}){0,2}$/i.test(lang))target.searchParams.set('lang',lang);
   if(!hosted&&location.hash==='#dev')target.hash='dev';

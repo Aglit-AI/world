@@ -28,7 +28,7 @@ function decimal(value) {
   return Number(value);
 }
 const between = (x, a, b) => Number.isFinite(x) && x >= a && x <= b;
-const queryKeys = ['go','lat','lon','lng','depth','x','y','z','ly','unit','heading','tilt','start','look','room','with'];
+const queryKeys = ['go','lat','lon','lng','depth','x','y','z','ly','unit','heading','tilt','start','look','room','with','time'];
 const inviteKeys = ['party','secret','channel'];
 
 // Also used for warm launches and text pasted into Join Party. Rebuild the

@@ -1,7 +1,7 @@
 import {t} from '../i18n.js';
 import {data,asset} from './models.js';
 let currentFlight,validUntil=0;
-function fleet(){
+export function fleet(){
   if(Date.now()>validUntil){
     validUntil=Date.now()+1800000;
     currentFlight=import('./craft.js').then(m=>m.fleet()).catch(()=>[]);

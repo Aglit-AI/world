@@ -8,6 +8,7 @@ import {plantGuide} from './plantNotes.js';
 import {plantId} from './berkeley/plantIdentity.js';
 import {readPage,listPage} from './speciesReader.js';
 import {cellAt,cellRows,surveyRows} from './wildlife/grid.js';
+import {regionalBirds} from './wildlife/birdRanges.js';
 import {inArea} from './wildlife/distribution.js';
 import {sightingsFor} from './sightingMap.js';
 import {menuIcon} from './worldMenu.js';
@@ -35,11 +36,38 @@ function unseen(){
     const scientific=plantGuide(row.id).scientific;
     if(scientific)names.add(scientific);
   }
-  return ([id,sci,group])=>{
+  const isUnseen=([id,sci,group])=>{
     if(names.has(sci)||ids.has('catalog_'+id))return false;
     if(group==='Plantae')return !names.has(plantId(sci));
     return !ids.has(journalId('catalog_'+id,{taxon:sci}));
   };
+  // Records only accumulate during a journey. New journeys reset menu state.
+  return {isUnseen,recorded:ids.size+names.size};
+}
+
+// A checkpoint is the start of one catalogue batch plus the offset of the
+// first eligible species. Back from Maps can seek there without retaining
+// the preceding rows or replaying their requests.
+async function marinePage(query,mark,isUnseen,signal){
+  const {seaSearch,seaSpec}=await import('./wildlife/seaCatalog.js');
+  signal.throwIfAborted();
+  const stream=await seaSearch(query,signal,null,mark?.position);
+  const part=[];
+  let skip=mark?.skip||0;
+  while(!stream.done){
+    const position=stream.position,batch=await stream.next();
+    signal.throwIfAborted();
+    for(let i=skip;i<batch.length;i++){
+      const row=batch[i],[id,sci,en,es,group,cl,family]=row;
+      if(!['plant','animal','bird'].includes(group)||seaSpec(row).guideOnly)continue;
+      const info=[id,sci,group==='plant'?'Plantae':cl,family,en,es];
+      if(!isUnseen(info))continue;
+      if(part.length===size)return {part,next:{position,skip:i}};
+      part.push(info);
+    }
+    skip=0;
+  }
+  return {part};
 }
 
 // These plantings are part of World’s fitted Durant garden, separate from
@@ -71,13 +99,15 @@ async function regional(book,area,point,group,signal){
     });
     // Bind both request groups to this load before either can reject on
     // a fast filter change. Labels may fall back to the scientific name.
-    const [sheets]=await Promise.all([
+    const [sheets,,birds]=await Promise.all([
       Promise.all([...keys.map(k=>surveyRows(k,signal)),cellRows(cellAt(lat,lon),signal)]),
-      Promise.all(reads).catch(()=>signal.throwIfAborted())
+      Promise.all(reads).catch(()=>signal.throwIfAborted()),
+      regionalBirds(lat,lon,signal).catch(()=>{signal.throwIfAborted();return []})
     ]);
     for(const sheet of sheets)for(const [id,sci,cl,family] of sheet){
       if(!rows.has(sci))rows.set(sci,[id,sci,cl,family,labels.get(sci)||'']);
     }
+    for(const b of birds)if(!rows.has(b.name))rows.set(b.name,[b.num,b.name,b.cl,b.family,b.en,b.es]);
     if(keys.includes('berkeley'))addGarden(rows);
   }
   signal.throwIfAborted();
@@ -92,8 +122,8 @@ export function discoveryGuide(host,state,here,openRegion){
   const labels={bird:t('nature.birds','Birds'),plant:t('nature.plants','Plants'),animal:t('nature.other','Other animals')};
   const hasPoint=Number.isFinite(here?.lat)&&Number.isFinite(here?.lon);
   const lifetime=new AbortController();
-  let task,timer,book,items=[],page=0,cursor,more=false,preferredArea,regionalKey='',pool;
-  const isUnseen=unseen();
+  let task,timer,book,items=[],page=0,marineQuery=null,preferredArea,regionalKey='',pool;
+  const {isUnseen,recorded}=unseen();
   const pager=speciesPager(delta=>displayPage(page+delta,true));
   total.setAttribute('role','status');
   area.setAttribute('aria-label',t('nature.area','Area'));
@@ -149,32 +179,30 @@ export function discoveryGuide(host,state,here,openRegion){
   async function displayPage(target,turn=false){
     const {signal}=task;
     try{
-      if(cursor&&more&&items.length<=(target+1)*size){
+      let count=items.length,more=false,part;
+      if(marineQuery!==null){
         busy();
-        const {seaSpec}=await import('./wildlife/seaCatalog.js');
-        while(!cursor.done&&items.length<=(target+1)*size){
-          const batch=await cursor.next();
-          if(signal.aborted)return;
-          for(const row of batch){
-            const [id,sci,en,es,,cl,family]=row;
-            if(!['plant','animal','bird'].includes(row[4])||seaSpec(row).guideOnly)continue;
-            const info=[id,sci,row[4]==='plant'?'Plantae':cl,family,en,es];
-            if(isUnseen(info))items.push(info);
-          }
-        }
-        more=!cursor.done;
+        const marks=state.marineMarks;
+        if(!marks[target])target=0;
+        const result=await marinePage(marineQuery,marks[target],isUnseen,signal);
+        if(signal.aborted)return;
+        part=result.part;
+        more=!!result.next;
+        if(more)marks[target+1]=result.next;
+        count=target*size+part.length;
       }
       if(signal.aborted)return;
-      const pages=Math.ceil(items.length/size);
+      const pages=Math.ceil(count/size);
       page=state.page=Math.max(0,Math.min(target,pages-1));
-      const start=page*size,part=items.slice(start,start+size);
+      const start=page*size;
+      part??=items.slice(start,start+size);
       if(!part.length){
         results.replaceChildren(node('p','',search.value.trim()?
           t('discovery.empty','No undiscovered species match this search.'):
           t('discovery.done','No undiscovered species in this list. Try another area or group.')));
       }else results.replaceChildren(...part.map(choice));
       total.textContent=more?t('discovery.range','{start}–{end} shown',{start:number(start+1),end:number(start+part.length)}):
-        t('discovery.count',{one:'{count} species left',other:'{count} species left'},{count:items.length});
+        t('discovery.count',{one:'{count} species left',other:'{count} species left'},{count});
       pager.update(page,more?null:pages,more);
       results.scrollTop=turn?0:state.scroll||0;
       const selected=results.querySelector('[aria-pressed=true]');
@@ -192,7 +220,10 @@ export function discoveryGuide(host,state,here,openRegion){
     const key=area.value,sea=key==='sea',type=sea?'':group.value,q=norm(search.value);
     const city=book.cities[book.keys.indexOf(key)];
     preferredArea=city?{lat:city[1],lon:city[2]}:here;
-    if(!restore)Object.assign(state,{page:0,scroll:0,selected:null});
+    if(!restore||sea&&recorded!==state.recorded){
+      Object.assign(state,{page:0,scroll:0,selected:null,marineMarks:[]});
+    }
+    state.recorded=recorded;
     Object.assign(state,{area:key,group:type,query:search.value});
     group.disabled=sea;
     if(sea)group.value='';
@@ -200,15 +231,10 @@ export function discoveryGuide(host,state,here,openRegion){
     search.setAttribute('aria-label',search.placeholder);
     notice.textContent=openRegion?t('discovery.hint','Choose a species to see possible locations and plan your trip.'):
       t('discovery.real','Open this Journal in the real world to explore locations.');
-    cursor=null;items=[];more=false;
+    marineQuery=sea?q:null;items=[];
     busy();
     try{
-      if(sea){
-        const {seaSearch}=await import('./wildlife/seaCatalog.js');
-        const stream=await seaSearch(q,signal);
-        if(signal.aborted)return;
-        cursor=stream;more=true;
-      }else{
+      if(!sea){
         const cacheKey=key==='world'?key+type:key;
         if(regionalKey!==cacheKey){
           const next=await regional(book,key,preferredArea,type,signal);
@@ -228,8 +254,10 @@ export function discoveryGuide(host,state,here,openRegion){
       book=await readPage('index.json',lifetime.signal);
       if(lifetime.signal.aborted)return;
       if(hasPoint)area.add(new Option(t('nature.here','Life near here'),'here'));
-      area.add(new Option(t('discovery.regions','All mapped regions'),'world'));
-      if(globalThis.DecompressionStream)area.add(new Option(t('nature.sea','Marine life · worldwide'),'sea'));
+      if(globalThis.DecompressionStream){
+        area.add(new Option(t('discovery.regions','All mapped regions'),'world'));
+        area.add(new Option(t('nature.sea','Marine life · worldwide'),'sea'));
+      }
       book.keys.forEach((key,i)=>area.add(new Option(book.cities[i][0],key)));
       if([...area.options].some(o=>o.value===state.area))area.value=state.area;
       group.add(new Option(t('nature.any','All groups'),''));

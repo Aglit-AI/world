@@ -72,15 +72,22 @@ export function habitats(T,scene,location,bottom,clock,mobile,rocks){
   }
   // Short patrols use the same instance transforms for rendering and picking.
   // The camera does not move them. Keep their full path over open water.
+  // Small shoals are a visual approximation, never an abundance estimate.
+  const schooling=new Set(['Clupeidae','Engraulidae','Atherinidae','Osmeridae','Caesionidae','Myctophidae','Carangidae','Scombridae']);
   const swimmers=new Map();
   function swim(){
     for(const [spec,spot] of swimmers){
       const mesh=active.get(spec);
       if(!mesh)continue;
-      const a=spot.angle+clock.value*(spec.size>5?.085:.16),r=spec.shape==='angler'?.26:Math.min(8,2+spec.size);
-      temp.position.set(spot.px+r*Math.sin(a),-spot.depth,spot.pz+r*Math.cos(a));
-      temp.rotation.y=a;temp.scale.setScalar(spot.scale);temp.updateMatrix();
-      mesh.setMatrixAt(0,temp.matrix);mesh.instanceMatrix.needsUpdate=true;
+      const radius=spec.shape==='angler'?.26:Math.min(8,2+spec.size);
+      for(let i=0;i<mesh.count;i++){
+        const a=spot.angle+clock.value*(spec.size>5?.085:.16)-Math.ceil(i/2)*.24;
+        const r=radius+(i%2?1:-1)*Math.ceil(i/2)*.28;
+        temp.position.set(spot.px+r*Math.sin(a),-spot.depth,spot.pz+r*Math.cos(a));
+        temp.rotation.y=a;temp.scale.setScalar(spot.scale*(1-.09*Math.sin(i*2)));temp.updateMatrix();
+        mesh.setMatrixAt(i,temp.matrix);
+      }
+      mesh.instanceMatrix.needsUpdate=true;
     }
   }
   let lastX,lastZ,lastY;
@@ -129,7 +136,8 @@ export function habitats(T,scene,location,bottom,clock,mobile,rocks){
       const tracked=swimmers.get(spec);
       // Keep the same patrol across vertical bands and cell boundaries.
       if(tracked&&(tracked.px-x)**2+(tracked.pz-z)**2+(tracked.depth-y)**2<(range+12)**2)continue;
-      const cap=shape==='krill'?(mobile?12:24):visitor||squid||shape==='angler'?1:
+      const shoal=(shape==='fish'||shape==='lantern')&&size<=.55&&schooling.has(spec.row?.[6]);
+      const cap=shoal?(mobile?3:5):shape==='krill'?(mobile?12:24):visitor||squid||shape==='angler'?1:
         spec.regional?(mobile?3:6):shape==='rockfish'?(mobile?5:9):
         shape==='grass'?(mobile?55:90):shape==='kelp'?(mobile?20:36):
         size<.6?(mobile?18:30):(mobile?9:17);
@@ -169,7 +177,7 @@ export function habitats(T,scene,location,bottom,clock,mobile,rocks){
           if(shape==='otter'&&home)depth=1.4;
         }
         if(visitor){
-          const r=Math.min(8,2+size)+size*.5;
+          const r=Math.min(8,2+size)+size*.5+(shoal?.56:0);
           if(depth<.32*size||floor-depth<.34*size)continue;
           if(Math.min(bottom(px+r,pz),bottom(px-r,pz),bottom(px,pz+r),bottom(px,pz-r))<depth+.4*size)continue;
         }
@@ -189,6 +197,10 @@ export function habitats(T,scene,location,bottom,clock,mobile,rocks){
       candidates.sort((a,b)=>a.distance-b.distance);
       const mesh=active.get(spec)||batch(spec,cap);
       if(visitor||shape==='angler')swimmers.set(spec,candidates[0]);
+      if(shoal){
+        const anchor=candidates[0];
+        for(let i=0;i<cap;i++)candidates[i]=anchor;
+      }
       if(shape==='krill'){
         // One small sample of a swarm in a single instanced batch.
         const anchor=candidates[0];

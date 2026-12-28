@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {asset,orient} from './models.js';
 import {t} from '../i18n.js';
+import {activeRegions,spotFeet} from './starSurface.js';
 
 const rad=Math.PI/180;
 const clamp=T.MathUtils.clamp;
@@ -9,6 +10,12 @@ const clamp=T.MathUtils.clamp;
 // Lunar modules: https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_sites.html
 // The gas and ice giants use overflight locations, not fixed storm longitudes.
 export function landmarks(id){
+  if(id==='Sun'){
+    const alias=t('study.spots.name','Sunspots')+' '+t('study.loop.name','Solar prominence');
+    return activeRegions.map(([lat,lon],i)=>({
+      id:'Sun-'+(i+1),lat,lon,alias,name:t('space.activeRegion','Active region {number}',{number:i+1})
+    }));
+  }
   const north=t('space.northPole','North Pole'),south=t('space.southPole','South Pole');
   const equator=t('space.equator','Equator');
   const rows={
@@ -62,6 +69,13 @@ export function mapCaption(m,width,w,h,marks,boxes,gap,vertical=false){
   return false;
 }
 
+// Sample grain in the Sun's rotating frame so it stays put while dragging.
+function grain(x,y,z,scale){
+  let h=Math.imul(Math.floor(x*scale),73856093)^Math.imul(Math.floor(y*scale),19349663)^Math.imul(Math.floor(z*scale),83492791);
+  h=Math.imul(h^(h>>>16),0x45d9f3b);
+  return (h>>>24)/255;
+}
+
 // A small north-up orthographic map, reusing the orbit elevation tiles.
 // Draw only the visible rectangle, with lower resolution during a drag.
 export function planetMap(body,signal,invalidate,grid){
@@ -72,7 +86,11 @@ export function planetMap(body,signal,invalidate,grid){
     Uranus:[153,216,220],Neptune:[79,124,212],Mercury:[179,165,148],
     Moon:[179,175,188],Mars:[224,128,88]}[body.id];
   let cache='',here;
-  const lunar=body.id==='Moon';
+  const lunar=body.id==='Moon',solar=body.id==='Sun';
+  const feet=solar&&Array.from({length:spotFeet.length/4},(_,i)=>{
+    const k=4*i;
+    return [Math.asin(spotFeet[k+1]),Math.atan2(-spotFeet[k+2],spotFeet[k]),1/Math.sqrt(spotFeet[k+3])];
+  });
   let lunarDraw,view;
   if(lunar)import('./lunarMap.js').then(({lunarMap})=>{
     if(signal.aborted)return;
@@ -117,15 +135,28 @@ export function planetMap(body,signal,invalidate,grid){
     const sl=Math.sin(lat),cl=Math.cos(lat);
     const max=small?96:drag?185:425,ratio=Math.min(1,max/Math.max(w,h));
     const width=Math.ceil(w*ratio),height=Math.ceil(h*ratio),key=[width,height,lon,lat,zoom].join();
+    const project=(a,b)=>{
+      const c=Math.cos(a),s=Math.sin(a),front=c*Math.cos(b-lon);
+      return {x:X+r*c*Math.sin(b-lon),y:Y-r*(cl*s-sl*front),depth:sl*s+cl*front};
+    };
+    if(solar&&!small)view={X,Y,r,lon,lat};
     if(cache!==key){
       cache=key;image.width=width;image.height=height;
       const pixels=paint.createImageData(width,height),rgb=pixels.data;
+      const co=Math.cos(lon),so=Math.sin(lon);
       for(let j=0;j<height;j++){
         const y=(Y-(j+.5)*h/height)/r;
         for(let i=0;i<width;i++){
           const x=((i+.5)*w/width-X)/r,z2=1-x*x-y*y;
           if(z2<=0)continue;
           const z=Math.sqrt(z2),s=cl*y+sl*z;
+          const k=(i+j*width)*4;
+          if(solar){
+            const front=cl*z-sl*y,px=front*co-x*so,pz=-front*so-x*co;
+            const heat=.56*z+.28*grain(px,s,pz,165)+.16*grain(px,s,pz,42);
+            rgb[k]=244+30*heat;rgb[k+1]=86+143*heat;rgb[k+2]=23+96*heat*heat;rgb[k+3]=255;
+            continue;
+          }
           let light=.67+.33*z+.13*(y-x);
           if(grid){
             const a=Math.asin(clamp(s,-1,1)),b=lon+Math.atan2(x,cl*z-sl*y);
@@ -134,17 +165,29 @@ export function planetMap(body,signal,invalidate,grid){
             const slope=grid[row*720+(col+719)%720]+grid[Math.max(0,row-1)*720+col]-2*grid[k];
             light*=clamp(.94+grid[k]/15900+slope/4400,.42,1.45);
           }else if(bands)light*=.97+.10*Math.sin(s*bands)+.045*Math.cos(s*3*bands);
-          const k=(i+j*width)*4;
           rgb[k]=base[0]*light;rgb[k+1]=base[1]*light;rgb[k+2]=base[2]*light;rgb[k+3]=255;
         }
       }
       paint.putImageData(pixels,0,0);
+      if(solar){
+        // Keep the paired spots anchored to the same feet as the 3D prominences.
+        paint.save();paint.scale(width/w,height/h);
+        paint.beginPath();paint.arc(X,Y,r,0,7);paint.clip();
+        for(const [a,b,size] of feet){
+          const {x,y,depth}=project(a,b),d=Math.max(.75,r*size)*4;
+          if(depth<=0||x<-d||x>w+d||y<-d||y>h+d)continue;
+          paint.save();paint.translate(x,y);paint.rotate(Math.atan2(y-Y,x-X));
+          paint.scale(Math.max(.08,depth),1);
+          const spot=paint.createRadialGradient(0,0,0,0,0,d);
+          spot.addColorStop(0,'#55243b');spot.addColorStop(.14,'#883228');
+          spot.addColorStop(.25,'#d85b23');spot.addColorStop(.4,'#fffaa2c0');
+          spot.addColorStop(1,'#fff68500');
+          paint.fillStyle=spot;paint.fillRect(-d,-d,2*d,2*d);paint.restore();
+        }
+        paint.restore();
+      }
     }
     ctx.drawImage(image,0,0,w,h);
-    const project=(a,b)=>{
-      const c=Math.cos(a),s=Math.sin(a),front=c*Math.cos(b-lon);
-      return {x:X+r*c*Math.sin(b-lon),y:Y-r*(cl*s-sl*front),depth:sl*s+cl*front};
-    };
     ctx.save();ctx.lineWidth=1;ctx.strokeStyle='#fff5de3d';
     for(let i=0;i<17;i++){
       ctx.beginPath();let active=false;
@@ -209,6 +252,12 @@ export function planetMap(body,signal,invalidate,grid){
   function pick(x,y){
     if(!view)return null;
     const {X,Y,r,lon,lat}=view,a=lat+(Y-y)/r,b=(x-X)/r;
+    if(solar){
+      const v=(Y-y)/r,q=1-b*b-v*v;
+      if(q<0)return null;
+      const z=Math.sqrt(q),sl=Math.sin(lat),cl=Math.cos(lat);
+      return {lat:Math.asin(clamp(sl*z+cl*v,-1,1))/rad,lon:wrap(lon+Math.atan2(b,cl*z-sl*v))/rad};
+    }
     if(Math.abs(a)>Math.PI/2||Math.abs(b)>Math.PI)return null;
     return {lat:a/rad,lon:wrap(lon+b)/rad};
   }
@@ -221,6 +270,16 @@ export function planetMap(body,signal,invalidate,grid){
     const you=here&&project(here.lat,here.lon);
     if(you&&you.depth>=0)bounds.push({left:you.x-18,right:you.x+18,top:you.y-17,bottom:you.y+17});
     ctx.font=font;ctx.textBaseline='middle';ctx.lineJoin='round';
+    if(solar){
+      const note=t('study.model','Simulated solar activity'),right=10+ctx.measureText(note).width;
+      let line=h-16;
+      for(const box of bounds)if(box.left<right+5&&box.bottom>line-10&&box.top<line+10)line=box.top-13;
+      if(line>12){
+        bounds.push({left:5,right:right+4,top:line-10,bottom:line+10});
+        ctx.lineWidth=4;ctx.strokeStyle='#11263e';ctx.strokeText(note,10,line);
+        ctx.fillStyle='#fff1bf';ctx.fillText(note,10,line);
+      }
+    }
     const visible=marks.filter(m=>mapCaption(m,ctx.measureText(m.body.name).width,w,h,marks,bounds,15));
     for(const m of visible){
       const {x,y,body:site}=m;
@@ -241,6 +300,7 @@ export function planetMap(body,signal,invalidate,grid){
   }
   const map={body,sites,locate,center,draw,track,mini,
     ready:()=>!!here&&(!lunar||!!(grid&&lunarDraw))};
+  if(solar)map.pick=pick;
   if(lunar)Object.assign(map,{pixelsPerRadian,pick,release:()=>lunarDraw?.release()});
   return map;
 }

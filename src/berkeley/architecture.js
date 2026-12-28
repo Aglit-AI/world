@@ -83,10 +83,47 @@ const schemes={
   glass:[['#7193ac','#709a9d','#587591'],'#374c62','#37526a'],
   urban:[['#d6cbbd','#dec5af','#d3d6cd'],'#657480','#63677a']
 };
-export function palette(b,style){
-  const s=schemes[b.design];if(!s)return {};
-  return {coat:b.colour||s[0][style%3],tile:s[1],frame:s[2],
-    mode:b.design==='hall'?'temple':['court','timber','compact'].includes(b.design)?'simple':'flat'};
+// Neighbour evidence is a rendering hint only. Never feed it back into
+// matching, survey coverage, roof sampling or subsequent votes.
+export function nearbyFinish(neighbours,field){
+  if(!neighbours||neighbours.length<3)return;
+  const counts=new Map();
+  let total=0,most=0,result;
+  for(const sample of neighbours){
+    const value=sample[field];
+    if(!value)continue;
+    total++;
+    const n=(counts.get(value)||0)+1;
+    counts.set(value,n);
+    if(n>most){most=n;result=value}
+  }
+  if(most>=3&&most*3>=total*2)return result;
+}
+
+const plaster=['#e6ddc9','#c6d3cf','#dad3c7','#ebd4b7','#c9b5a4','#e9e5dc','#c7beb2','#d6b7a1'];
+const masonry=['#cbb8a4','#d9cebc','#c8c4bd','#ddd5c3','#c8b4a8','#d6c2ad','#b6b6af','#e5ddcf'];
+const lowRoof=['#635953','#656971','#7b685e','#915b49','#555b62','#796e65','#766059','#615e5a'];
+const flatRoof=['#95918b','#aca9a0','#838381','#797977','#94999b','#b4b1a8','#827f79','#9f9b92'];
+const clayRoof=['#a85a42','#98523b','#b26348','#ad654c'];
+const brickCoat=['#a75f4c','#b7735e','#ad6752','#975846'];
+export function palette(b,style,seed=b.seed){
+  const s=schemes[b.design];
+  const look=s?{coat:b.colour||s[0][style%3],tile:s[1],frame:s[2],
+    mode:b.design==='hall'?'temple':['court','timber','compact'].includes(b.design)?'simple':'flat'}:{};
+  if(seed===undefined||b.model||b.profile||b.campusArt||b.authored||b.lift||b.part||b.tiered||
+     b.styleInfo||(b.kind&&b.kind!=='residential')||b.height>30||b.size<25||b.size>1500||
+     (b.design&&!['compact','urban','limestone','rowhouse','brick','masonry'].includes(b.design)))return look;
+  // The same geographic seed drives both distances. Independent bits
+  // prevent a given wall shade always receiving the same roof.
+  const home=!b.kind&&b.height<=13&&b.size<450;
+  const flat=b.shape?b.shape==='flat':!home&&!b.pitched;
+  // Vary only estimates for common material swatches. Direct finishes
+  // always win, including imagery sampled after the neighbourhood pass.
+  const wall=b.nearCoat==='#ad6752'?brickCoat[(seed>>>6)&3]:b.nearCoat;
+  const roof=b.nearTile==='#b75940'?clayRoof[(seed>>>13)&3]:b.nearTile;
+  if(!b.colour)look.coat=wall||look.coat||(home?plaster:masonry)[(seed>>>6)&7];
+  if(!b.tile)look.tile=roof||look.tile||(b.roofWarm?clayRoof[(seed>>>13)&3]:(flat?flatRoof:lowRoof)[(seed>>>13)&7]);
+  return look;
 }
 
 // A tiled sheet per facade keeps skyscrapers affordable. Pane lighting is

@@ -1,12 +1,15 @@
-import {inWater,canSummon,enginePower} from '../pet/travel.js';
+import {premium,isPremium} from '../pet/catalog.js';
+import {ownsPet,refreshPets} from '../pet/shop.js';
+import {outfit} from '../pet/outfits.js';
+import {abilities,inWater,canSummon,enginePower} from '../pet/travel.js';
 // =============================================================================
 import {t as translate} from '../i18n.js';
-// World: mount/index.js — everybody's own Cat Horse (MOUNT.md).
+// World: mount/index.js — everybody's own Duck Horse (MOUNT.md).
 // Free from the first minute, in old saves too; its look is kept with the journey in G.world.mount (look.js).
 //   Z (or the round button on a touch screen) calls it; it gallops over and you are up. Z again, and you are down.
 //   It trots, gallops, jumps, lands softly like a cat and swims with its head up. It will not go indoors or into
 //   a temple, and a hit in a fight knocks the rider off.
-//   getLook() / setLook(look)   the player's Cat Horse; setLook cleans it, shows it and saves it
+//   getLook() / setLook(look)   the player's Duck Horse; setLook cleans it, shows it and saves it
 //   riding()                    what other players see: { k: look, r: 0 at home | 1 riding | 2 out } (relay.js, friends.js)
 // player.js reads three hooks while riding: P.ride = { h, flight } (seat height and powered flight), P.rideMul, P.rideJump.
 // =============================================================================
@@ -20,7 +23,7 @@ import * as sfx from './sound.js';
 import * as friends from './friends.js';
 
 export { buildCatHorse, cleanLook };
-const RIDE_MUL = 1.55, RIDE_JUMP = 1.15, DEEP = 1.35;      // a Cat Horse wades up to about its chest
+const RIDE_MUL = 1.55, RIDE_JUMP = 1.15, DEEP = 1.35;      // a Duck Horse wades up to about its chest
 const damp = (a, b, r, dt) => a + (b - a) * (1 - Math.exp(-r * dt));
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const voices = () => !ship && m?.look.form!==buffalo && m?.look.form!==bear && m?.look.form!==bike && !(G.settings && G.settings.voices === false);
@@ -28,7 +31,7 @@ const say = (t) => { const u = G.sys.ui; if (u && u.toast) u.toast(t, 'info'); }
 
 let scene = null, playing = false, m = null;
 const cat='cat_horse', buffalo='winged_buffalo', bear='galactic_bear', bike='bike';
-// the Cat Horse in the world: where it is, where it is heading, and what it is doing
+// the Duck Horse in the world: where it is, where it is heading, and what it is doing
 const s = { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0, vy: 0, speed: 0, shown: false, coming: false, riding: false, air: false,
   swim: false, stillT: 0, stepT: 0, purrT: 12, stuck: 0, noRideT: 0, detailT: 0, odd: false, hint: false };
 const st = { speed: 0, air: false, vy: 0, swim: false, still: true, fight: false };
@@ -41,16 +44,16 @@ export const isOpen = () => false;
 
 function rebuild(look) {
   if (m) m.dispose();
-  m = buildMount(mountLook(look, G.world.stable?.active || G.world.companion)); m.root.visible = s.shown; scene.add(m.root); place();
+  m = buildMount(mountLook({...look,outfit:G.world.outfits?.[G.world.stable?.active]}, G.world.stable?.active || G.world.companion)); m.root.visible = s.shown; scene.add(m.root); place();
   if (post) post.label = m.look.name;
-  if (btn) btn.setAttribute('aria-label', m.look.form ? translate('mount.ride','Ride {name} or hop down',{name:m.look.name}) : translate('mount.cat','Call Cat Horse or hop down'));
+  if (btn) btn.setAttribute('aria-label', m.look.form ? translate('mount.ride','Ride {name} or hop down',{name:m.look.name}) : translate('mount.cat','Call Duck Horse or hop down'));
 }
 
 // Rideable companions share one saddle slot, independent of the catch limit.
-// Retain the player's original title choice and their custom Cat Horse look.
+// Retain the player's original title choice and their custom Duck Horse look.
 function setupStable(){
-  const w=G.world,old=w.stable,choice=mountLook(w.mount,w.companion).form||'';
-  const valid=id=>id===cat||id===buffalo||id===bear||id===bike||!!choice&&id===choice;
+  const w=G.world,old=w.stable,choice=isPremium(w.companion)?'':mountLook(w.mount,w.companion).form||'';
+  const valid=id=>ownsPet(id)||id===cat||id===buffalo||id===bear||id===bike||!!choice&&id===choice;
   const resume=old?.choice===choice&&valid(old.active);
   const active=resume?old.active:choice||cat;
   const shown=resume?old.shown===true:!!choice;
@@ -60,9 +63,15 @@ function setupStable(){
 }
 function stableInfo(){
   const {choice,active,shown,farm}=G.world.stable;
-  const entries=[{id:cat,name:G.world.mount.name,type:'Cat Horse'},{id:buffalo,name:'Winged Buffalo',type:'Winged Buffalo'}];
+  const chicken=translate('animal.winged_buffalo.name','Buffalo Chicken');
+  const entries=[{id:cat,name:G.world.mount.name,type:'Duck Horse'},{id:buffalo,name:chicken,type:chicken}];
   const bearName=translate('pets.bear','Galactic Bear');
   entries.push({id:bear,name:bearName,type:bearName});
+  for(const [id,spec] of Object.entries(premium)){
+    if(!ownsPet(id))continue;
+    const name=translate('animal.'+id+'.name',spec.name);
+    entries.push({id,name,type:name});
+  }
   const extra = companion(choice);
   if (extra) entries.push({id:choice,name:extra.name,type:'Companion'});
   if(G.sys.pet)entries.push({id:'pet_slime',name:G.sys.pet.getLook().name,type:'Slime'});
@@ -80,6 +89,14 @@ function visibleCompanion(){
   if(!stable||stable.active===bike||!s.shown||!m?.root?.visible)return null;
   const name=stable.active===cat?m.look.name:cleanName(stable.names?.[stable.active],m.look.name);
   return {x:s.x,y:s.y,z:s.z,name};
+}
+function dress(id, raw){
+  if(isPremium(id)&&!ownsPet(id))return;
+  const style=outfit(id,raw);
+  if(!style)return;
+  (G.world.outfits??={})[id]=style;
+  if(G.world.stable?.active===id)rebuild(getLook());
+  remember();
 }
 function remember(){
   emit('save:request',{});emit('pets:changed',{});
@@ -149,7 +166,7 @@ export function setLook(look, { save = true } = {}) {
   return l;
 }
 
-/** Where the rules say no Cat Horse: inside a house or a temple. */
+/** Where the rules say no Duck Horse: inside a house or a temple. */
 function canCycle() { return G.player.grounded && !G.player.deck && G.player.state !== 'swim'; }
 function noRideHere() { return !!(G.env && G.env.indoors) || insideTemple; }
 // A dismounted companion must use the same solid roof as the rider.
@@ -263,7 +280,7 @@ function mount() {
   if (!ship && m.look.form === bike && !canCycle()) { s.coming = false; return; }
   if(!ship)m.rider?.(p.hum);
   s.riding = true; s.coming = false;
-  p.ride = { h: m.seatY, flight: m.look.form === buffalo || m.look.form === bear, gallop: !m.look.form }; p.rideMul = RIDE_MUL; p.rideJump = RIDE_JUMP;
+  p.ride = { h: m.seatY, flight: abilities(m.look.form).fly, gallop: !m.look.form }; p.rideMul = RIDE_MUL; p.rideJump = RIDE_JUMP;
   if(ship?.userData.car){p.ride={h:0,car:true};p.rideMul=2.8;p.rideJump=1;}
   else if(ship||m.look.form===bear){
     p.ride={h:ship?14:m.seatY,flight:true,space:true,rocket:!!ship,descending:false};
@@ -277,7 +294,7 @@ function mount() {
   if (voices()) sfx.trill(s.x, s.z, { pitch: pitch() });
   emit('mount:ride', { on: true }); post.enabled = false;
 }
-/** Down again. knocked: thrown off by a hit (the hero tumbles; the Cat Horse shies away). */
+/** Down again. knocked: thrown off by a hit (the hero tumbles; the Duck Horse shies away). */
 export function dismount(knocked = false, impact = false) {
   if (!s.riding) return;
   if(ship){
@@ -296,7 +313,7 @@ export function dismount(knocked = false, impact = false) {
   const p = G.player;
   if(p.ride?.attitude&&p.model)p.model.rotation.set(0,p.yaw,0);
   s.riding = false; p.ride = null; p.rideMul = 1; p.rideJump = 1;
-  // the Cat Horse steps forward and to the side so the hero is standing free
+  // the Duck Horse steps forward and to the side so the hero is standing free
   const side = s.yaw + Math.PI / 2 * (knocked ? -1 : 1);
   s.vx = Math.sin(side) * (knocked ? 4 : 2) + Math.sin(s.yaw) * 1.5; s.vz = Math.cos(side) * (knocked ? 4 : 2) + Math.cos(s.yaw) * 1.5;
   s.stillT = 0;
@@ -307,7 +324,7 @@ export function dismount(knocked = false, impact = false) {
 // ---- once a frame ----
 function rideFrame(dt) {
   const p = G.player, ps = p.state;
-  // things you cannot do on a Cat Horse: you get down first
+  // things you cannot do on a Duck Horse: you get down first
   if (noRideHere() || ps === 'climb' || (ps === 'glide' && !p.ride.flight) || ps === 'plunge' || ps === 'dead' || p.seat || p.action || (p.carryMul && p.carryMul !== 1)) { dismount(); return; }
   // Jumping or going over an edge leaves the bike on the ground.
   if ((p.ride.bike||p.ride.car) && !canCycle()) { dismount(); return; }
@@ -372,7 +389,7 @@ function offered() {
 }
 function use() {
   const journal=G.sys.wildlife?.journal;
-  if(journal && !m.look.form && journal.meet({id:'cat_horse',name:'Cat Horse'}))return true;
+  if(journal && !m.look.form && journal.meet({id:'cat_horse',name:'Duck Horse'}))return true;
   if (!s.riding) { mount(); return true; } return false; }
 
 export function update(dt) {
@@ -465,9 +482,18 @@ function touchButton() {
 function start() {
   playing = true;
   if (!G.world.mount) { const seed = [...String(G.world.slot || '') + (G.player.heroId || '')].reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7); G.world.mount = starterLook(Math.abs(seed) + Date.now() % 997); }
+  const saved=G.world.stable;
   const l = getLook(); G.world.mount = l; setupStable(); rebuild(l);
+  const stable=G.world.stable,initial=stable.active;
+  refreshPets().then(()=>{
+    if(!playing||G.world?.stable!==stable||s.riding||stable.shown||stable.active!==initial||
+        !isPremium(saved?.active)||!ownsPet(saved.active))return;
+    stable.active=saved.active;
+    stable.shown=saved.shown===true&&G.sys.pet?.getLook().stay===true;
+    rebuild(getLook());
+  });
   s.riding = false; s.coming = false; show(false);
-  if (btn) btn.setAttribute('aria-label', m.look.form ? translate('mount.ride','Ride {name} or hop down',{name:m.look.name}) : translate('mount.cat','Call Cat Horse or hop down'));
+  if (btn) btn.setAttribute('aria-label', m.look.form ? translate('mount.ride','Ride {name} or hop down',{name:m.look.name}) : translate('mount.cat','Call Duck Horse or hop down'));
   const p = G.player; s.x = p.pos.x + 2.5; s.z = p.pos.z; s.y = p.pos.y; s.yaw = p.yaw;
   if (!post) post = { id: 'mount', kind: 'mount', x: 0, y: 0, z: 0, radius: 0.4, prompt: 'Ride', label: l.name, enabled: false, auto: false, obj: null, ref: null, _m: null, use };
   if (!G.interactables.includes(post)) G.interactables.push(post);
@@ -509,6 +535,6 @@ export function init(ctx) {
   on('hero:down', () => { if (s.riding) dismount(true); });
   on('mode:changed',({mode})=>{if(mode==='title'||mode==='boot')pastureMounts(scene,[],0)});
   on('pet:select', ({kind})=>{if(kind!=='mount')restMount()});
-  G.sys.mount = { flightRoots:()=>ship?[ship]:s.riding&&m?[m.root]:[], syncRocket(...args){if(ship)positionVehicle(...args);else if(args.length)bearAttitude(args[0],args[3],args[4],args[5]);}, rideVehicle, rideRocket:rideVehicle, visibleCompanion, rename, call, dismount, isRiding, isOpen, getLook, riding, buildCatHorse, cleanLook, stableInfo, manage };
+  G.sys.mount = { flightRoots:()=>ship?[ship]:s.riding&&m?[m.root]:[], syncRocket(...args){if(ship)positionVehicle(...args);else if(args.length)bearAttitude(args[0],args[3],args[4],args[5]);}, rideVehicle, rideRocket:rideVehicle, visibleCompanion, dress, rename, call, dismount, isRiding, isOpen, getLook, riding, buildCatHorse, cleanLook, stableInfo, manage };
   window.__mount = { ...G.sys.mount, mount: () => mount(), state: () => ({ ...s }), friends };
 }

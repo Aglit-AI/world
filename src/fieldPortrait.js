@@ -1,5 +1,6 @@
 // Reuse the game's single offscreen photo studio. Render at most one visible
 // model per frame. Only small encoded portraits survive after the model is freed.
+import { dressable } from './pet/outfits.js';
 import { G } from './core.js';
 import { nativeSpecies } from './wildlife/nativeSpecies.js';
 import { fieldSketch } from './fieldSketch.js';
@@ -34,7 +35,7 @@ export function portrait(entry) {
   box.setAttribute('aria-hidden', 'true');
   if (entry.image) { show(box, entry.image); return box; }
   const { id, kind } = entry;
-  const look = currentLook(id);
+  const look = entry.look ?? currentLook(id);
   const {form,catalog}=entry;
   const key = JSON.stringify([kind,id,form,catalog,look]);
   if (cache.has(key)) { show(box, cache.get(key)); return box; }
@@ -54,7 +55,7 @@ async function next() {
       if (!cache.has(key) && G.three?.renderer) {
         const { photographFigure } = await import('./creator/photo.js');
         if (!box.isConnected) continue;
-        const url = photographFigure(await fieldFigure(request));
+        const url = photographFigure(await fieldFigure(request),request.kind==='pet');
         if (url) {
           if (cache.size >= 64) cache.delete(cache.keys().next().value);
           cache.set(key, url);
@@ -70,7 +71,8 @@ async function next() {
 }
 
 function currentLook(id) {
-  return id === 'pet_slime' ? G.sys.pet?.getLook() : id === 'cat_horse' ? G.sys.mount?.getLook() : null;
+  if(dressable(id))return {...(id==='cat_horse'?G.sys.mount?.getLook():{}),outfit:G.world?.outfits?.[id]};
+  return id==='pet_slime'?G.sys.pet?.getLook():null;
 }
 export async function fieldFigure(entry, signal = new AbortController().signal) {
   const { id, kind, look = currentLook(id) } = entry;
@@ -105,10 +107,9 @@ export async function fieldFigure(entry, signal = new AbortController().signal) 
     return { obj:model.root, free:() => model.dispose() };
   }
   if(id==='dolphin_cat'){
-    const [{dolphinCat},T]=await Promise.all([import('./berkeley/dives/craft.js'),import('three')]);
-    const {body:obj}=dolphinCat(T);
-    obj.rotation.y=Math.PI;
-    return {obj,free(){obj.traverse(m=>{if(m.isMesh){m.geometry.dispose();m.material.dispose()}})}};
+    const {plush}=await import('./pet/plush.js');
+    const model=plush(id,look);
+    return {obj:model.root,free:model.dispose};
   }
   if (id === 'campus_bee') {
     const THREE = await import('three');
@@ -163,7 +164,7 @@ export async function fieldFigure(entry, signal = new AbortController().signal) 
     model = buildSlime(look);
   } else {
     const { buildMount, mountLook, companion } = await import('./mount/companion.js');
-    if (id !== 'cat_horse' && id !== 'winged_buffalo' && id !== 'galactic_bear' && !companion(id)) return null;
+    if (!dressable(id) && !companion(id)) return null;
     model = buildMount(mountLook(look, id));
     if (model.ready) await model.ready;
   }

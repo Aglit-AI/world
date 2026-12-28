@@ -8,6 +8,11 @@ import {outdoorArt} from './outdoorArt.js';
 const spanish=new Intl.Locale(locale).language==='es';
 // Latitude, longitude, tolerance in metres, exact aliases, English, Spanish, source or artwork ID.
 const sites=[
+  // https://www.calnewman.org/history
+  [37.865654,-122.253390,80,'Newman Hall – Holy Spirit Parish|Newman Hall|Holy Spirit Parish',
+    'Look up in the chapel. A ring of glass lets daylight in above the concrete walls.',
+    'Mira hacia arriba en la capilla. Entra luz por una franja de vidrio sobre los muros.',
+    'berkeley-newman-hall'],
   [37.87206,-122.25783,100,'The Campanile (Sather Tower)|Campanile|Sather Tower|The Campanile',
     'UC Berkeley’s clock tower houses 61 bells beneath a white marble spire.',
     'La torre del reloj de UC Berkeley alberga 61 campanas bajo una aguja de mármol.',

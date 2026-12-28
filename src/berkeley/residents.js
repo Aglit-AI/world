@@ -1,6 +1,7 @@
 // Only the regular market extras take street posts. Their usual
 // animation budget, dialogue, hit reactions and near/far limits still apply.
 import {C,G,hashStr} from '../core.js';
+import {libraryStudents} from './libraryStudents.js';
 import {visitorVoice} from './monumentTalk.js';
 import {NPCS,DIALOGUES} from '../data.js';
 import {disposeTree} from '../toon.js';
@@ -129,6 +130,7 @@ function viewingLanes(points,x,z){
 }
 
 export function residents(frame,roads,ground,origin,blocked,locals){
+  const readers=libraryStudents(retireVisitor);
   const occupied=new Map();
   let lastX=Infinity,lastZ=Infinity,next=0,generation=-1,castSize=-1;
   const scratch={},hosts=campusHosts(frame,roads,ground,origin,blocked,scratch);
@@ -280,6 +282,7 @@ export function residents(frame,roads,ground,origin,blocked,locals){
     if(G.mode!=='play')return;
     if(now<next)return;
     next=now+500;
+    readers.follow(frame.home?G.sys.real?.indoorMap:null);
     if(generation===roads.generation&&castSize===G.npcs.length&&Math.hypot(x-lastX,z-lastZ)<14)return;
     generation=roads.generation;castSize=G.npcs.length;lastX=x;lastZ=z;
     const art=visitorSites?.()||[];
@@ -339,6 +342,7 @@ export function residents(frame,roads,ground,origin,blocked,locals){
     }
   }
   function reset(){
+    readers.reset();
     hosts.reset();
     if(visitors===null)visitors=undefined;
     for(const post of occupied.values())release(post);
@@ -348,29 +352,52 @@ export function residents(frame,roads,ground,origin,blocked,locals){
   return {follow,reset};
 }
 
-// Two straight stretches and rounded ends keep the shoppers in mapped
-// pedestrian lanes without path searches, object creation or wall probes.
-function walkLap(id,x,z,[run,radius,speed,start],origin,ground){
+// Use the same rounded lane for the initial post, travel and wall checks.
+function lapPoint(out,x,z,[run,radius],distance){
   const leg=run+Math.PI*radius;
-  let travelled=start;
+  distance=((distance%(2*leg))+2*leg)%(2*leg);
+  const back=distance>=leg,side=back?-1:1,d=distance%leg;
+  const angle=Math.max(0,d-run)/radius;
+  out.x=x+radius*(1-side*Math.cos(angle));
+  out.z=z+run/2+side*(Math.min(d,run)-run/2+radius*Math.sin(angle));
+  out.angle=angle+(back?Math.PI:0);
+  return out;
+}
+function walkLap(id,x,z,lane,origin,ground,clear,roads){
+  const [,,speed,start]=lane,point={};
+  let travelled=start,direction=1,checked=0,generation,retry=0,stopped=false;
   const talking=()=>G.dialogue.active&&G.dialogue.npcId===id;
   return {
     pedestrian:true,
     move(n){
       if(n.down)return;
       const paused=talking();
-      if(!paused)travelled+=G.time.dt*speed;
-      const distance=travelled%(2*leg);
-      const back=distance>=leg,side=back?-1:1,d=distance%leg;
-      const angle=Math.max(0,d-run)/radius;
-      const a=x+radius*(1-side*Math.cos(angle));
-      const b=z+run/2+side*(Math.min(d,run)-run/2+radius*Math.sin(angle));
+      if(generation!==roads.generation){generation=roads.generation;checked=0;retry=0}
+      if(!paused){
+        retry=Math.max(0,retry-G.time.dt);
+        // Check a short arc before entering it, even after a long frame.
+        // A .48 m clearance disc at its midpoint covers a .30 m body
+        // throughout a .34 m arc, including the rounded ends.
+        if(!checked&&!retry){
+          for(let i=0;i<2;i++){
+            lapPoint(point,x,z,lane,travelled+direction*.17);
+            if(clear(point.x,point.z)){checked=.34;break}
+            direction=-direction;
+          }
+          if(!checked)retry=.5;
+        }
+        stopped=!checked;
+        const step=Math.min(checked,G.time.dt*speed);
+        travelled+=direction*step;
+        checked-=step;
+      }
+      const {x:a,z:b,angle}=lapPoint(point,x,z,lane,travelled);
       n._it.x=n.x=origin.x+a;
       n._it.z=n.z=origin.z+b;
       const dx=G.player.pos.x-n.x,dz=G.player.pos.z-n.z;
       if(dx*dx+dz*dz>76*76&&!paused)return;
       n._it.y=n.y=origin.y+ground(a,b)+.133;
-      const face=paused?Math.atan2(dx,dz):angle+(back?Math.PI:0);
+      const face=paused?Math.atan2(dx,dz):angle+(direction<0?Math.PI:0);
       const turn=face-n.yaw;
       n.yaw+=Math.atan2(Math.sin(turn),Math.cos(turn))*Math.min(1,G.time.dt*14);
       if(n.humanoid){
@@ -379,14 +406,14 @@ function walkLap(id,x,z,[run,radius,speed,start],origin,ground){
       }
     },
     animate(h,dt){
-      const paused=talking(),pose=paused?'talk':'walk';
+      const paused=talking(),pose=paused?'talk':stopped?'idle':'walk';
       if(h.anim!==pose)h.setAnim(pose);
-      if(!paused){
+      if(!paused&&!stopped){
         h.cycleM=1.5*h.k;
         h.phase=2*Math.PI*((travelled-speed*dt)%h.cycleM)/h.cycleM;
         h.blendT=1;
       }
-      h.update(dt,paused?0:speed/C.SPRINT_SPEED);
+      h.update(dt,paused||stopped?0:speed/C.SPRINT_SPEED);
     }
   };
 }
@@ -410,12 +437,20 @@ function campusHosts(frame,roads,ground,origin,blocked,scratch){
     // Keep these posts independent of player position and random market extras.
     // Only step aside for a wall, tree, road or creek at the exact post.
     let x,z;
-    // Authored walking lanes use the plaza paving, including mapped
-    // pedestrian ways. Never offset a lane toward a bench or storefront.
-    for(const [dx,dz] of p.walk?[[0,0]]:[[0,0],[1.7,0],[-1.7,0],[0,1.7],[0,-1.7]]){
-      const a=cx+east+dx,b=cz+south+dz;
-      if((!p.walk&&!roads.clearSite(a,b,.48))||blocked(a,b))continue;
-      if(G.sys.climb.solids.resolve(origin.x+a,origin.z+b,.48,origin.y+ground(a,b)+.25,scratch).hit)continue;
+    // Check the actual phase on the lane rather than its nominal base.
+    const clear=(a,b)=>{
+      const h=ground(a,b);
+      return Number.isFinite(h)&&!blocked(a,b)&&
+        !G.sys.climb.solids.resolve(origin.x+a,origin.z+b,.48,origin.y+h+.25,scratch).hit;
+    };
+    const laneX=cx+east,laneZ=cz+south;
+    if(p.walk){
+      const start=lapPoint({},laneX,laneZ,p.walk,p.walk[3]);
+      if(!clear(start.x,start.z))return;
+      x=start.x;z=start.z;
+    }else for(const [dx,dz] of [[0,0],[1.7,0],[-1.7,0],[0,1.7],[0,-1.7]]){
+      const a=laneX+dx,b=laneZ+dz;
+      if(!roads.clearSite(a,b,.48)||!clear(a,b))continue;
       x=a;z=b;break;
     }
     if(x===undefined)return;
@@ -423,7 +458,7 @@ function campusHosts(frame,roads,ground,origin,blocked,scratch){
     dressStudent(id,name,p.walk?'walk':'meet',model,index,{base,color});
     const yaw=Math.atan2(cx-x,cz-z);
     let waveUntil=0,near=false;
-    const routine=p.walk?walkLap(id,x,z,p.walk,origin,ground):{
+    const routine=p.walk?walkLap(id,laneX,laneZ,p.walk,origin,ground,clear,roads):{
       pedestrian:true,
       move(n){
         if(n.down)return;

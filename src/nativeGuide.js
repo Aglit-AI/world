@@ -298,7 +298,10 @@ export function nativeGuide(host,state,point,openRegion) {
         if(!mappedOnly)(page.querySelector('i')||page.querySelector('h2')).after(stage,label);
         // The atlas and spawner share a stable numeric ID. Reading a
         // distribution never adds a discovery or fetches another animal.
-        if(openRegion && (row.life?row.life.local:row[4]==='animal'||row[4]==='bird')){
+        // Survey plants carry their verified city rows in the detail page.
+        // A wider native range without survey evidence has no travel pin.
+        const plantSites=!row.life&&row[4]==='plant'&&row[8]?.length?row[8]:null;
+        if(openRegion && (row.life?row.life.local:plantSites||row[4]==='animal'||row[4]==='bird')){
           const locate=element('button','sighting-button',t('guide.real','Possible Locations'));
           locate.insertAdjacentHTML('afterbegin',menuIcon('Map'));
           const status=element('small');
@@ -311,7 +314,13 @@ export function nativeGuide(host,state,point,openRegion) {
               if(signal.aborted||!locate.isConnected)return;
               const site=cities[keys.indexOf(place.value)];
               const preferredArea=site?{lat:site[1],lon:site[2]}:point;
-              const region=sightingsFor(display(row),{scientific:row[1],group:row[5],preferredArea},'catalog_'+(row.life?.local||row[0]));
+              const areas=plantSites?.map(([i])=>{
+                const [name,lat,lon,radius]=cities[i];
+                const zoom=Math.min(10,Math.max(5,Math.floor(Math.log2(12000*Math.cos(lat*Math.PI/180)/radius))));
+                return {name,lat,lon,radius,zoom,key:keys[i]};
+              });
+              const group=row[4]==='plant'?'Plantae':row[5];
+              const region=sightingsFor(display(row),{scientific:row[1],group,preferredArea,areas},'catalog_'+(row.life?.local||row[0]));
               if(region)openRegion(region);
               else status.textContent=t('guide.noLocations','No mapped areas are available for this species.');
             }catch(error){

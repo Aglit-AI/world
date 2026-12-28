@@ -174,14 +174,19 @@ export function stanleyHall(b,{box,tri,quad,signs,store,offset,ground,compactGra
   const foot=grade(-8.44,35.48),landing=Math.max(grade(0,entry)+1.52,foot+1.97);
   const steps=Math.ceil((landing-foot)/.154),run=5.85,tread=run/steps;
   const front=2.59,half=5.63;
-  const slab=(x,top,z,w,d,col)=>{
+  const slab=(x,top,z,w,d,col,walk=true)=>{
     block(x,(top+foot-1.5)/2,z,w,top-foot+1.5,d,col);
-    contact(x,z,w,d,-Infinity,top);
+    if(walk)contact(x,z,w,d,-Infinity,top);
   };
   slab(-front/2,landing,entry,front,2*half,granite);
+  // Local +X climbs from the west path. Keep the visible treads decorative.
+  const mid=-front-run/2;
+  if(store)store.add(solid(X(mid,entry)+offset.x,Z(mid,entry)+offset.z,
+    half,run/2,yaw+Math.PI/2,-Infinity,foot+offset.y,"wall",
+    {tilt:landing-foot,thick:landing-foot+1.5}));
   for(let i=0;i<steps;i++){
     const x=-front-(i+.5)*tread,top=landing-(landing-foot)*(i+1)/(steps+1);
-    slab(x,top,entry,tread,2*half,i%2?0xc8c4b9:0xc4c2b9);
+    slab(x,top,entry,tread,2*half,i%2?0xc8c4b9:0xc4c2b9,false);
     block(x-tread*.5+.029,top+.006,entry,.06,.017,2*half,0xe5e1d2);
   }
   for(const dir of [-1,1]){
@@ -221,7 +226,7 @@ export function stanleyHall(b,{box,tri,quad,signs,store,offset,ground,compactGra
   const doorX=X(0,entry),doorZ=Z(0,entry);
   signs?.push({name:'S T A N L E Y   H A L L',engraved:true,theme:{tint:'#e0ded6'},
     front:{a:doorX,c:doorZ,nx:-cs,nz:sn,l:5.81},plaque:landing+4.39,letterHeight:.54,projection:2.72});
-  b.doors.push({x:doorX,z:doorZ,normal:yaw-Math.PI/2,length:8.8,primary:true});
+  b.doors.push({x:doorX,z:doorZ,normal:yaw-Math.PI/2,length:8.8,primary:true,chemSill:landing});
   const southEntry=48.98,base=grade(southEntry,57.32);
   labs(southEntry,base+1.71,3.94,3.52,.04,.32,dark);
   for(const dir of [-1,1])labs(southEntry+dir*.73,base+1.45,1.39,2.87,.24,.18,glass);

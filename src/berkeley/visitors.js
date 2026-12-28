@@ -5,6 +5,13 @@ function guide(id,name,title,east,south,base,height,skin,style,color,top,extras,
   return {id,name,title,east,south,base,height,skin,style,color,top,extras,line};
 }
 export const visitorGroups=[
+  // Summer 2024 walking tour p3, west arc of the Beckman Mall footpath.
+  // https://thisis.caltech.edu/documents/33801/Walking_Tour_Revision-Summer-2024-booklet.pdf
+  {place:'Beckman Mall, Caltech',lat:34.138884,lon:-118.125687,people:[
+    guide('caltech_ines','Inés','Architecture sketcher',0,1,'F',1.65,'#bc805e','ponytail','#332737','#ad512d',['satchel'],
+      'I keep losing count whenever someone walks between the columns.',
+      'There are 32 around Beckman Auditorium. Look up at the hanging lamps. They’re shaped like clusters of atoms.')
+  ]},
   // https://visit.stanford.edu/explore-campus
   // https://quake06.stanford.edu/4-repair-monuments
   // https://news.stanford.edu/stories/2016/06/stanford-class-2016-box

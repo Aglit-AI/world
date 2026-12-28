@@ -94,8 +94,23 @@ export async function browseArt(offset,size,signal){
 // The atlas and dense street tiles share the same paged posting tree.
 // Do not queue subsequent records until the previous area has been installed.
 export async function* localArtBatches(i,j,signal){
-  const d=await artDirectory();
   i=((i%N)+N)%N;
+  // The Panhandle has an authored landscape attached to the installation.
+  // Let this one near tile draw it directly from its source even when
+  // directory pages are unavailable. Keep the atlas and journal ID intact.
+  let resident;
+  if(i===2619&&j===6332){
+    signal?.throwIfAborted();
+    const local=await import('./friscoArt.js').catch(()=>null);
+    const work=local?.friscoArt?.['sf-crows'];
+    if(work){
+      resident='sf-crows';
+      const first=await translatedRows([[resident,work]],signal);
+      signal?.throwIfAborted();
+      yield first;
+    }
+  }
+  const d=await artDirectory();
   const cell=(i>>7)+128*(j>>7);
   if(!(d.bits.charCodeAt(cell>>3)&(1<<(cell&7))))return;
   const token='g'+(i+j*N);
@@ -107,7 +122,9 @@ export async function* localArtBatches(i,j,signal){
     const count=3*d.chunk;
     for(let n=0;n<ids.length;n+=count){
       signal?.throwIfAborted();
-      yield await records(d,ids.slice(n,n+count),signal);
+      const rows=await records(d,ids.slice(n,n+count),signal);
+      const pending=resident?rows.filter(([id])=>id!==resident):rows;
+      if(pending.length)yield pending;
     }
     if(ids.length<1024)return;
     cursor=ids.at(-1)+1;

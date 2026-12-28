@@ -9,6 +9,12 @@ import * as THREE from 'three';
 const guestQA=(location.origin==='http://localhost:8801'||location.origin==='https://world.dev.aglit.ai') &&
   window!==window.top &&
   (window.name==='world-guest-qa'||document.referrer===location.origin+'/src/guestQA.html');
+// Only the existing isolated guest review frame. Never cap a player's game.
+const sessionQuery=new URLSearchParams(location.search);
+const requestedFPS=Number(sessionQuery.get('fps'));
+const sessionFPS=Number.isInteger(requestedFPS)&&requestedFPS>=10&&requestedFPS<=120?requestedFPS:Infinity;
+const economyQA=guestQA&&sessionQuery.get('qaRate')!=='full';
+let reviewActiveUntil=0;
 if(guestQA){
   if(window.credentialless!==true||!document.getElementById('dev-version')||
      !/^\/v\/[a-f0-9]{10}\/src\/main\.js$/.test(new URL(import.meta.url).pathname))
@@ -27,10 +33,16 @@ if(guestQA){
   };
   window.WebSocket=class { constructor(){throw Error('QA is offline for multiplayer')} };
   choose('alone');
+  if(economyQA){
+    const wake=()=>{reviewActiveUntil=performance.now()+8000};
+    wake();
+    for(const event of ['pointerdown','pointermove','keydown','wheel','focus'])
+      window.addEventListener(event,wake,{capture:true,passive:true});
+  }
 }
 // Mark an isolated hosted guest as read only without enabling live reload.
 // The loopback Dev server alone offers the preview watcher.
-if(guestQA)globalThis.worldPreview={revision:0,guestQA:true};
+if(guestQA)globalThis.worldPreview={revision:0,guestQA:true,economyQA};
 if(['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&document.getElementById('dev-version')){
   if(!guestQA)globalThis.worldPreview={revision:0};
   import('./worldPreview.js').then(m=>m.watch(globalThis.worldPreview,core.G)).catch(console.warn);
@@ -149,7 +161,7 @@ function resize() {
 // -----------------------------------------------------------------------------
 // 3. SAVE
 // -----------------------------------------------------------------------------
-let lastSaveAt = -1e9, saveQueued = false, autosaveT = 0;
+let lastSaveAt = -1e9, saveQueued = false, autosaveT = 0, nextFlightFix = 0;
 let memSave = null;                // the latest save, held here only while the browser refuses to store it
 const continueSave = () => memSave || core.loadFromStorage() || hotData;
 const canSave = () => (!G.sys.real || !!G.sys.real.returnPoint) && started && G.mode !== 'boot' && G.mode !== 'title';
@@ -323,15 +335,23 @@ function frame(rawDt) {
   guard('input', input.update, dt);
   // Space uses the normal play HUD and input. Leave the parked Earth player
   // out of locomotion, combat and interactions while keeping the room connected.
-  if (G.sys.space && (G.mode === 'play' || G.mode === 'menu')) {
+  const examining = G.mode === 'dialogue' && G.dialogue.id === 'world_species';
+  if (G.sys.space && (G.mode === 'play' || G.mode === 'menu' || examining)) {
     if (net) guard('net begin', net.begin, dt);
-    if (G.mode === 'play' && !G.uiHold) guard('space input', G.sys.space.input, dt);
+    if (examining) guard('dialogue', quests.updateDialogue, dt);
+    else if (G.mode === 'play' && !G.uiHold) guard('space input', G.sys.space.input, dt);
     if (net) guard('net end', net.end, dt);
     guard('audio', audio.update, dt);
     guard('ui', ui.update, dt);
     guard('render', draw, dt);
     guard('input end', input.endFrame);
-    if (saveQueued) save(false);
+    if (G.mode==='play'&&!G.uiHold) autosaveT += dt;
+    if (autosaveT >= C.AUTOSAVE_SEC) save(true);
+    else if (saveQueued) save(false);
+    if (G.sys.space && T.now >= nextFlightFix) {
+      nextFlightFix=T.now+2;
+      G.sys.real?.remember();
+    }
     return;
   }
   if (G.sys.space) G.sys.space.close();
@@ -343,6 +363,8 @@ function frame(rawDt) {
   if (G.sys.build) guard('build input', G.sys.build.input, dt);   // build/: shared building in the start area (BUILD.md)
   if (net) guard('net begin', net.begin, dt);
   const exploring = !!G.sys.real;
+  // Preserve the aircraft action before clearing combat inputs on Earth.
+  G.intent.trackAircraft=exploring&&G.mode==='play'&&G.player.state==='glide'&&G.intent.lockOn;
   // Fishing and placement can use a tap. No combat action should follow it
   // on Earth, whether it came from touch, keyboard, mouse or controller.
   if (exploring) {
@@ -432,7 +454,13 @@ function frame(rawDt) {
 let lastT = 0, drivenT = -1e9;     // drivenT: when a test last stepped the game by hand (__dbg.step)
 /** Frames per second to aim for: the player's limit, and far fewer when little is to be seen. */
 function frameLimit(t) {
-  const cap = G.settings.fps === 'max' ? 1000 : Number(G.settings.fps) || 60;
+  // Live simulation needs at least 20 updates per second.
+  const requested=G.sys.net?.live?Math.max(24,sessionFPS):sessionFPS;
+  let cap = Math.min(requested,G.settings.fps === 'max' ? 1000 : Number(G.settings.fps) || 60);
+  if(economyQA){
+    if(!document.hasFocus()&&!document.pointerLockElement)return Math.min(cap,3);
+    cap=Math.min(cap,t<reviewActiveUntil?24:6);
+  }
   if (t - drivenT < 120000 && !document.hasFocus()) return 2;          // a test tab in the background: it draws its own frames
   // Visible background windows still receive animation frames on macOS.
   // Preserve the network simulation cadence when sharing a room.
@@ -454,8 +482,26 @@ function loop(t) {
   const raw = (t - lastT) / 1000;
   lastT = t;
   if (document.hidden || !(raw > 0)) return;   // the clock stands still while the tab is hidden
+  const start=reviewMeter?performance.now():0;
   frame(raw > 0.5 ? 1 / 60 : raw);
+  if(reviewMeter)reviewMeter(t,performance.now()-start);
 }
+
+// Local, opt-in readout of actual synchronous work. No telemetry or storage.
+const reviewMeter=guestQA&&sessionQuery.get('meter')==='1'?(()=>{
+  const label=document.createElement('output');
+  label.style.cssText='position:fixed;bottom:2px;right:4px;background:#101722e0;color:white;padding:4px;z-index:2147483647;pointer-events:none;font:12px monospace';
+  document.body.appendChild(label);
+  let since=0,count=0,work=0;
+  return (t,cost)=>{
+    if(!since||t-since>5000){since=t;count=work=0;return}
+    count++;work+=cost;
+    if(t-since<3000)return;
+    const seconds=(t-since)/1000;
+    label.textContent=(count/seconds).toFixed(1)+' fps · '+Math.round(work/seconds)+' ms/s main thread';
+    since=t;count=work=0;
+  };
+})():null;
 
 // -----------------------------------------------------------------------------
 // 6. DEBUG HOOKS (always on; built from the public module APIs)

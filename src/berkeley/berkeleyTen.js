@@ -22,7 +22,7 @@ const plans=[
   // https://fpf.berkeley.edu/services-resources
   [47,'Blum Hall',-88,-328.6,6,4,[],3.3,3.65,'screen',0xd4cebc,0x887f6e],
   [60,'Donner Laboratory',125.5,-279.1,18,0,[15],3.55,3.85,'ribbon',0xd5cdb8,0x958e7c],
-  [14,'Hearst Memorial Mining Building',49.9,-265.8,16,5,[],4.6,4.95,'mining',0xd6cbb6,0x756252],
+  [14,'Hearst Memorial Mining Building',49.9,-265.8,16,5,[],4.6,4.95,'mining',0xd6cbb6,0xad4d35],
   // Western and southern courts.
   // https://dac.berkeley.edu/wayfinding/campus-buildings/dwinelle-hall
   // https://pe.berkeley.edu/  https://ced.berkeley.edu/about-ced/our-spaces
@@ -32,7 +32,7 @@ const plans=[
   [4,'Hearst Memorial Gymnasium',80.3,274.1,30,20,[6],5.45,6.1,'grille',0xeee6d6,0x998478],
   [6,'Bauer Wurster Hall',267.2,164.9,38,4,[0],4.3,3.9,'brise',0xb1ada3,0x838282],
   [7,'Social Sciences Building',-11,215.8,25,9,[13,23],3.65,3.85,'sash',0xe2d5bc,0xa6563d],
-  [24,'California Hall',-223.1,19.6,5,1,[0],3.74,4.65,'lintel',0xd4ccba,0x587872],
+  [24,'California Hall',-223.1,19.6,5,1,[0],3.74,4.65,'lintel',0xd4ccba,0xb95239],
   [43,'Anthropology and Art Practice Building',209.6,248.7,24,17,[],4.65,3.86,'terrace',0xbeb6a7,0x857f74],
   [45,'Hargrove Music Library',148.9,178.8,7,4,[],4.25,4.2,'louvers',0xccad88,0x847a71],
   [50,'Stephens Hall',22.2,80.6,35,28,[7],4.08,4.55,'oriel',0xe3d19e,0x845445],

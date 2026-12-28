@@ -582,7 +582,7 @@ function chat(text) {
   if (!m || !net.canTalk || !ears || (direct ? !directChat || direct.error || direct.guide : !canBroadcast)) return false;
   return link.send({ t: 'chat', m, to: direct ? 'direct' : globalChat ? 'global' : 'near' });
 }
-let ears = false; // Chat is an explicit choice each session, including for private invitations.
+let ears = true; // Keep the player’s choice across reconnects for this session.
 function syncEars() { link.send({ t: 'ears', on: ears ? 1 : 0, global: globalChat, direct: directChat }); }
 function setEars(on) { ears = !!on; if (joined) syncEars(); panel.refresh(); }
 function say(id) { return net.canTalk && canBroadcast && ears && !!words(id) && link.send({ t: 'say', id }); }

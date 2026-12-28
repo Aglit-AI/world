@@ -9,6 +9,10 @@ import {animalRow,distribution,inArea} from '../wildlife/distribution.js';
 import {activity,chance,conditions,rhythm,season} from '../wildlife/activity.js';
 import {terrain,niche} from '../wildlife/habitat.js';
 import {groundFlora} from './groundFlora.js';
+import {localFlights} from './localFlights.js';
+import {regionalBirdCell,regionalBirds} from '../wildlife/birdRanges.js';
+import {canFly} from '../wildlife/birdTraits.js';
+import {flightType} from './flightModel.js';
 import {fishIdentity,colStart} from '../wildlife/life.js';
 import {illustrate} from '../wildlife/illustration.js';
 import {batch} from './campusWildlife.js';
@@ -21,7 +25,8 @@ const spanish=locale.startsWith('es');
 const angle=2*Math.PI;
 export function population(frame,roads,ground,origin,blocked,root){
   const ranges=distribution(),active=new Set(),limit=compactGraphics?2:4;
-  let list,table,gen,px=Infinity,pz=Infinity,retry=0,waterVersion;
+  const flights=localFlights(frame,roads,ground,origin,blocked,root);
+  let list,table,gen,px=Infinity,pz=Infinity,retry=0,waterVersion,coverVersion;
   const pose=new T.Object3D(),flora=groundFlora(frame,roads,ground,origin,blocked,root);
   function drop(q){
     q.load.abort();
@@ -31,7 +36,8 @@ export function population(frame,roads,ground,origin,blocked,root){
   }
   function reset(){
     for(const q of active)drop(q);
-    ranges.clear();flora.reset();localReports([]);table=list=undefined;px=pz=Infinity;retry=0;
+    region?.abort();region=null;regional=[];plants=[];regionKey=-1;regionRetry=regionDue=0;
+    ranges.clear();flights.reset();flora.reset();localReports([]);table=list=undefined;px=pz=Infinity;retry=0;
   }
   function group(entries,campus){
     const options=new Map();
@@ -41,8 +47,20 @@ export function population(frame,roads,ground,origin,blocked,root){
       if(e.cl==='Plantae'||e.name==='Sebastes chrysomelas')continue;
       if(campus&&(campusBirds.has(e.name)||frame.home&&towerBirds.has(e.name)))continue;
       const meta=niche(e);
+      const type=e.cl==='Aves'&&flightType(e);
+      // Swifts do not forage on the ground. Keep the original hovering
+      // hummingbird study, but don't make the others hop on the pavement.
+      if(type?.family==='Apodidae'||type?.family==='Hemiprocnidae'||type?.hummer&&e.name!=='Calypte anna')continue;
+      if(type?.bankOnly)meta.site='bank';
       if(!options.has(meta.site))options.set(meta.site,[]);
-      options.get(meta.site).push({...e,...meta,curve:rhythm(e)});
+      const candidate={...e,...meta,curve:rhythm(e)};
+      options.get(meta.site).push(candidate);
+      // Built-up land is separate from green habitat. Only documented
+      // urban birds can forage here. fits() excludes traffic and buildings.
+      if(type?.urban&&meta.site!=='urban'&&!type.swift&&!type.bankOnly){
+        if(!options.has('urban'))options.set('urban',[]);
+        options.get('urban').push({...candidate,site:'urban'});
+      }
     }
     return options;
   }
@@ -82,9 +100,8 @@ export function population(frame,roads,ground,origin,blocked,root){
     for(const sign of [0,-1,1]){
       const u=x+dx*half*sign,v=z+dz*half*sign;
       if(!Number.isFinite(ground(u,v))||blocked(u,v))return false;
-      if(wet){
-        if(!terrain(roads,u,v).includes(e.site))return false;
-      }else if(!roads.clearSite(u,v,Math.max(.35,q.width*.55))||roads.fishingWater(u,v,true))return false;
+      if((wet||e.site==='urban')&&!terrain(roads,u,v).includes(e.site))return false;
+      if(!wet&&(!roads.clearSite(u,v,Math.max(.35,q.width*.55))||roads.fishingWater(u,v,true)))return false;
     }
     return true;
   }
@@ -119,38 +136,83 @@ export function population(frame,roads,ground,origin,blocked,root){
     }
     q.start=G.time.playSec;
   }
-  let onCampus,fallback,localList=[],combined,baseList;
+  let onCampus,fallback,needsBirds=false,birdsOnly=false,localList=[],combined,baseList;
+  let region,regional=[],plants=[],regionKey=-1,regionRetry=0,regionDue=0;
+  // Fetch a single coarse tile in the active landscape. The current
+  // population remains playable while this request is pending.
+  function followBirds(lat,lon,now){
+    const key=regionalBirdCell(lat,lon);
+    if(key===regionKey&&(!regionRetry||now<regionRetry))return;
+    region?.abort();regionKey=key;regionRetry=0;
+    if(regional.length){regional=[];combined=null}
+    const request=region=new AbortController();
+    // Give evidence the first chance before allocating a distant mesh.
+    // A slow or offline tile must not keep the sky empty indefinitely.
+    regionDue=now+2200;
+    regionalBirds(lat,lon,request.signal).then(items=>{
+      if(request.signal.aborted)return;
+      regionDue=0;retry=0;
+      if(items.length){regional=items;combined=null}
+    }).catch(()=>{
+      if(request.signal.aborted)return;
+      regionDue=0;retry=0;regionRetry=performance.now()+60000;
+    });
+  }
   function localReports(items){
     localList=items;combined=null;
   }
   function update(x,z,lat,lon,campus,now){
     const base=ranges.follow(lat,lon,now);
     fallback=base===null||!!base?.marineOnly;
-    if(base!==baseList){baseList=base;combined=null}
-    let entries=base;
-    if(fallback&&localList.length){
+    if(base!==baseList){
+      baseList=base;combined=null;
+      needsBirds=!!base&&!fallback&&!base.some(canFly);
+      birdsOnly=!!base&&!fallback&&base.every(e=>e.cl==='Aves'||e.cl==='Plantae');
+    }
+    let entries;
+    if(base!==undefined){
+      followBirds(lat,lon,now);
       if(!combined){
-        const ids=new Set((base||[]).map(r=>r.num));
-        combined=[...(base||[]),...localList.filter(r=>!ids.has(r.num))];
+        const result=[...(base||[])],ids=new Set(result.map(e=>e.num));
+        // A local record keeps its seasonal and activity weights. Never
+        // give it another draw when the same bird also has coarse evidence.
+        for(const e of localList){
+          if(!fallback&&!(needsBirds&&e.cl==='Aves')&&!(birdsOnly&&e.cl==='Insecta'))continue;
+          if(!ids.has(e.num)){ids.add(e.num);result.push(e)}
+        }
+        for(const e of regional)if(!ids.has(e.num))result.push(e);
+        combined=list&&list.length===result.length&&result.every((e,i)=>e===list[i])?list:result;
       }
       entries=combined;
     }
     const changed=entries!==list||campus!==onCampus;
     if(changed){
+      const refill=!!entries&&list&&campus===onCampus;
       list=entries;onCampus=campus;
       table=entries?group(entries,campus):null;
-      flora.reset();
-      for(const q of active)drop(q);
+      if(!entries)flights.reset();
+      // A bird tile must not rebuild the flora or cancel its pending models.
+      const nextPlants=campus||!entries?[]:entries.filter(e=>e.cl==='Plantae');
+      if(nextPlants.length!==plants.length||nextPlants.some((e,i)=>plants[i]!==e)){
+        plants=nextPlants;flora.reset();
+      }
+      // Late reports from another group must not evict animals already here.
+      for(const q of active)if(!refill||!entries.some(e=>e.num===q.e.num&&e.places===q.e.places))drop(q);
       retry=0;
     }
-    // null = outside all supported areas. undefined = a load is pending or failed.
+    // An empty list can still support an unidentified distant flyover.
+    // Undefined means the local survey is still loading.
     if(!entries||!root)return entries;
-    const dirty=gen!==roads.generation||waterVersion!==roads.waterVersion;
+    const dirty=gen!==roads.generation||waterVersion!==roads.waterVersion||coverVersion!==roads.coverVersion;
     if(!dirty&&!changed&&(x-px)**2+(z-pz)**2<9&&now<retry)return entries;
-    gen=roads.generation;waterVersion=roads.waterVersion;px=x;pz=z;retry=now+8500;
+    gen=roads.generation;waterVersion=roads.waterVersion;coverVersion=roads.coverVersion;px=x;pz=z;retry=now+8500;
     // The campus has its own individually mapped specimens.
-    if(!campus)flora.refill(entries,x,z,lat,lon);
+    if(plants.length)flora.refill(plants,x,z,lat,lon);
     const c=conditions(G.sys.real,G.time.hours);
+    // Use the full local survey before the ground-only campus exclusions
+    // and before testing whether every walking encounter slot is occupied.
+    flights.follow(entries,x,z,lat,lon,c,dirty,now,now>=regionDue);
+    if(now<regionDue)retry=Math.min(retry,regionDue);
     for(const q of active){
       const d=(q.x-x)**2+(q.z-z)**2;
       if(d>42**2||dirty&&!fits(q)){drop(q);continue}
@@ -162,7 +224,7 @@ export function population(frame,roads,ground,origin,blocked,root){
         else q.leaving=G.time.playSec;
       }
     }
-    if(active.size===limit)return entries;
+    if(active.size===limit||!table.size)return entries;
     // Compute activity just once per candidate during a refill.
     for(const options of table.values())for(const e of options)e.awake=activity(e,c);
     // Anchor cell jitter to the globe, not to a camera or a travel origin.
@@ -194,7 +256,8 @@ export function population(frame,roads,ground,origin,blocked,root){
     return entries;
   }
   function animate(x,z,time){
-    let nearest,best=11*11;
+    let nearest=flights.animate(x,z,time);
+    let best=nearest?(nearest.labelX-x)**2+(nearest.labelZ-z)**2:11*11;
     for(const q of active){
       if(q.start===undefined)continue;
       const fade=q.leaving==null?1:1-smooth((time-q.leaving)/2);
@@ -232,7 +295,8 @@ export function population(frame,roads,ground,origin,blocked,root){
     }
     return nearest;
   }
-  return {update,animate,reset,localReports,get fallback(){return fallback},nearPlants:flora.near,get birds(){
+  return {update,animate,reset,localReports,hideFlights:flights.hide,get fallback(){return fallback},get needsBirds(){return needsBirds},get birdsOnly(){return birdsOnly},nearPlants:flora.near,get birds(){
+    if(flights.visible)return true;
     for(const q of active)if(q.e.cl==='Aves'&&q.start!==undefined&&q.leaving==null&&!q.contact?.held)return true;
     return false;
   }};

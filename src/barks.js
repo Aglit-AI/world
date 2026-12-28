@@ -1,13 +1,11 @@
 // =============================================================================
 // barks.js: the wordless voices of the cast.
-// Direct conversations turn the text into quick, pitched snippets of original speech.
-// Combat adds short locally synthesized efforts. No player audio is used.
-//   * a spoken line follows the letters as they type out. Commas and full
-//     stops are pauses, a question rises, an exclamation starts high. Octave accents vary with each reading;
+// Direct conversations play one short reaction. Combat keeps its own effort sounds.
+//   * streamed replies get a short window for the opening phrase to arrive.
 //   * every speaker has a voice of their own: pitch, mouth size, home vowel, pace, tune, roughness, breath;
 //   * only the character the player is talking to speaks. Waves and overhead bubbles are silent.
 //   * the hero in front makes quiet effort sounds: jump, hard landing, dash, attacks, being hit;
-//   * skipping a line fades its voice; a new line fades the old one, so nothing piles up;
+//   * advancing a line fades its voice; a new line fades the old one, so nothing piles up;
 //   * plays on the effects bus (effects volume, master, mute, hidden tab all apply), quieter than the music;
 //   * Settings > Character voices (G.settings.voices, on unless set to false).
 // audio.js owns the AudioContext and hands it over through initBarks(getOut).
@@ -22,10 +20,10 @@ const VOW = {
   a: [740, 1180, 2500], e: [500, 1750, 2500], i: [330, 2150, 2850], o: [500, 880, 2400],
   u: [350, 850, 2300], m: [270, 1000, 2250], h: [680, 1250, 2600], //  m = closed lips (nasal hum), h = open breath
 };
-// Where the mouth comes from before a vowel: lips, tongue, throat. [first formant, second formant, how far the sound dips]
-const FROM = { lip: [260, 850, 0.6], tongue: [290, 1650, 0.45], hum: [270, 1000, 0.25], stop: [300, 1400, 0.85] };
 // Short sounds. Syllable: [vowel, duration (s), start pitch ×, end pitch ×, loudness, breath 0..1, gap after (s)]
 const S = {
+  hey:     [['h', .05, 1, 1.08, .32, .78, 0], ['e', .19, 1.08, 1.26, .93, .08, 0], ['i', .11, 1.24, 1.05, .65, .06, 0]],
+  growl:   [['u', .12, .84, .72, .9, .28, 0], ['m', .24, .72, .82, 1, .2, 0]],
   hum:     [['m', 0.15, 1.0, 1.04, 0.8, 0.05, 0.03], ['m', 0.2, 1.12, 1.04, 0.9, 0.05, 0]],         // "mm-hm"
   hm:      [['m', 0.22, 1.03, 0.94, 0.9, 0.08, 0]],                                                 // thinking "hm."
   ask:     [['m', 0.26, 0.98, 1.3, 0.95, 0.06, 0]],                                                 // "hm?"
@@ -57,14 +55,9 @@ const EFFORT = {
 export const EFFORTS = Object.keys(EFFORT);
 // What each mood may sound like, in order of preference (a speaker's favourites are tried first).
 const MOOD = {
-  question: ['ask', 'eh', 'hm'], alarm: ['whoa', 'gasp', 'ha'], joke: ['chuckle', 'ha'], sad: ['sigh', 'sad', 'hm'],
-  greet: ['greet', 'oh', 'hum'], excited: ['ha', 'oh', 'chuckle', 'whoa'], thinking: ['hm', 'hum', 'sigh'],
-  neutral: ['hum', 'hm', 'oh', 'grunt'], startle: ['gasp', 'whoa'], hurt: ['ow', 'grunt'], annoyed: ['huff', 'grunt'],
-};
-// How a mood bends a spoken line: pitch ×, tune ×, pace ×, breath +
-const BEND = {
-  alarm: [1.12, 1.2, 1.12, 0.05], excited: [1.07, 1.3, 1.06, 0], joke: [1.04, 1.35, 1.0, 0.04], greet: [1.05, 1.25, 1.0, 0],
-  sad: [0.94, 0.6, 0.78, 0.14], thinking: [0.97, 0.7, 0.82, 0.05], question: [1.02, 1.05, 1.0, 0], neutral: [1, 1, 1, 0],
+  cheer: ['whoa', 'ha', 'chuckle'], question: ['ask', 'eh'], alarm: ['whoa', 'gasp'], joke: ['chuckle', 'ha'], sad: ['sad', 'sigh'],
+  greet: ['hey', 'greet'], excited: ['ha', 'oh', 'chuckle'], thinking: ['hm', 'hum'],
+  neutral: ['hum', 'oh'], startle: ['gasp', 'whoa'], hurt: ['ow', 'grunt'], annoyed: ['growl', 'huff'],
 };
 // Voice profiles. f0 Hz · size = formant scale (bigger = smaller head) · home = the vowel their mouth rests in · rate = syllables a second ·
 // tune = the little melody they speak in (semitones, repeated) · clip 0..1 = how separate the syllables are · tilt = how soft the tone is
@@ -115,28 +108,24 @@ function dice(seed) { let h = hashStr(seed) >>> 0; return () => { h = (h + 0x6d2
 
 /** The mood of a line, from its wording. */
 export function moodOf(text) {
-  const t = String(text || '').trim(), lo = t.toLowerCase();
-  if (!t) return 'neutral';
-  if (/\b(ha(ha)+|heh|hehe|hee|kidding|joking|funny)\b/.test(lo)) return 'joke';
-  if (/^(hello|hi|hey|welcome|greetings|good (morning|evening|day)|ah,? (there|hello)|oh,? (it's|there) you)/.test(lo)) return 'greet';
-  const bang = t.indexOf('!') >= 0, caps = /\b[A-Z]{3,}\b/.test(t);
-  if ((bang || caps) && /\b(look out|watch out|careful|run|help|behind|stop|wait|no+|danger|quick|hurry|get down|monsters?)\b/.test(lo)) return 'alarm';
-  if (/\b(sorry|miss(ed)?|lost|gone|alone|tired|afraid|sad|cry|grief|never came back|dark days|forgive)\b/.test(lo)) return 'sad';
-  if (/\?["')\s]*$/.test(t) || (t.indexOf('?') >= 0 && !bang)) return 'question';
-  if (/\.\.\.|…/.test(t) && !bang) return 'thinking';
-  if (bang) return 'excited';
+  const t = String(text || '').trim().toLowerCase().replaceAll('’', "'");
+  // A warning can start with "Hey!". Keep ordinary mentions of monsters or lost items friendly.
+  if (/\b(look out|watch out|get down|behind you|we're under attack)\b|\b(run|help|danger|careful|stop)[!！]/.test(t)) return 'alarm';
+  if (/^(gr{2,}|how dare you|stay away from me|get out of here|leave me alone|i'm furious|you'll pay)\b|😡|🤬/.test(t)) return 'annoyed';
+  if (/\b(i miss (you|him|her|them)|rest in peace|died|funeral|i'm (so )?(sorry|sad|afraid|scared)|never came back|passed away|heartbroken|forgive me|my condolences)\b|😢|😭/.test(t)) return 'sad';
+  if (/^(hello|hi|hey|welcome|greetings|good (morning|evening|day)|hola|bonjour|hallo|ciao|olá)\b|^(你好|こんにちは|안녕)|👋/.test(t)) return 'greet';
+  if (/\b(ha(ha)+|heh|hehe|hee|kidding|joking|funny)\b|😂/.test(t)) return 'joke';
+  if (/[?？¿]/.test(t)) return 'question';
+  if (/^(wow|whoa|amazing|hooray|hurray|yay|bravo)\b|🎉|🥳/.test(t)) return 'cheer';
+  if (/[!！]|\b(thank you|thanks|wonderful|great work|we did it)\b/.test(t)) return 'excited';
+  if (/^(hmm+|let me think|i wonder)\b|(?:\.\.\.|…)$/.test(t)) return 'thinking';
   return 'neutral';
 }
 
-// -----------------------------------------------------------------------------
-const TYPED = 62;         // characters a second: how fast ui.js types a line out
-const LONGEST = 380;      // letters of one line that are spoken at most
-const LINE = 0.042;       // loudness (rms) of a spoken line into the effects bus
 const SHORT = 0.045, EFF = 0.032;                             // ... of a short sound, and of an effort sound
 const MIN_GAP = 0.16;     // short sounds closer together than this stay silent
 let getOut = () => null;
-let pace = 1;             // a computer that cannot keep up types more slowly: seconds of game per second of sound, lately
-let last = '', lastStart = -1, cur = null, line = null, inited = false;
+let last = '', lastStart = -Infinity, cur = null, line = null, inited = false;
 
 export function voicesOn() {
   const s = G.settings;
@@ -154,20 +143,14 @@ function near(opts) {
 function fade(s, now, tau) { if (s) try { s.g.gain.cancelScheduledValues(now); s.g.gain.setTargetAtTime(0, now, tau); s.stop(now + tau * 8); } catch (e) { /* gone */ } }
 function quiet(tau) {
   const o = getOut(), now = o ? o.ac.currentTime : 0;
-  if (o) { fade(cur, now, tau); if (line) for (const s of line.parts) fade(s, now, tau); }
+  if (o) fade(cur, now, tau);
   cur = line = null;
 }
 
-function pick(v, mood) {
+function pick(v, mood, previous = '') {
+  if (v.wet) return ['question', 'startle', 'alarm'].includes(mood) ? 'blubq' : 'blub';
   const opts = MOOD[mood] || MOOD.neutral;
-  const order = [];
-  if (v.wet) order.push(mood === 'question' || mood === 'startle' || mood === 'alarm' ? 'blubq' : 'blub', 'blubq', 'blub');
-  for (const f of v.fav) if (opts.indexOf(f) >= 0) order.push(f);
-  for (const o of opts) order.push(o);
-  if (mood === 'neutral' || mood === 'greet') for (const f of v.fav) order.push(f);
-  order.push('hm', 'oh', 'hum');
-  for (const o of order) if (o !== last) return o;
-  return 'oh';
+  return v.fav.find(f => opts.includes(f) && f !== previous) || opts.find(f => f !== previous) || opts[0];
 }
 
 // Ordinary talks carry the npc id (companions may speak under their hero id).
@@ -186,43 +169,36 @@ export function bark(id, mood, opts) {
   if (!o || vol <= 0.05) return '';
   const now = o.ac.currentTime;
   if (now - lastStart < MIN_GAP) return '';
-  const v = voiceFor(id), name = pick(v, mood || 'neutral');
+  const v = voiceFor(id), name = pick(v, mood, last);
   quiet(0.02);
   lastStart = now; last = name;
   try { cur = render(o.ac, o.out, v, syllables(v, S[name], Math.random), now + 0.01, SHORT * vol); } catch (e) { cur = null; }
   return name;
 }
 
-/** Murmur a line while it types out. opts { x, z, cps (characters a second), vol }. */
+// A reply may begin with just one streamed token. Wait up to 180 ms for context.
 export function speak(id, text, opts) {
-  if (!voicesOn() || !talkingTo(id)) return false;
-  const o = getOut(), vol = near(opts) * ((opts && opts.vol) || 1);
-  if (!o || vol <= 0.05) return false;
   quiet(0.02);
-  lastStart = o.ac.currentTime;
-  line = { id, text: String(text || ''), cps: (opts && opts.cps) || TYPED, vol, typed: !(opts && opts.cps), at: 0, n: 0, begun: G.time.now, real: performance.now(), parts: [], until: 0 };
-  follow();
+  if (!voicesOn() || !talkingTo(id) || !getOut()) return false;
+  const vol = near(opts) * (opts?.vol ?? 1);
+  if (vol <= 0.05) return false;
+  const pending = line = { id, text: String(text || ''), vol };
+  if (opts?.cps) setTimeout(() => { if (line === pending) react(); }, 180);
+  else react();
   return true;
 }
-/** Say each clause when the typing gets to it, by the game's own clock, so words and voice stay together on a slow computer too. */
-function follow() {
-  const o = getOut(); if (!line || !o) return;
-  if (!talkingTo(line.id) || !voicesOn()) { quiet(0.015); return; }
-  const L = line, now = o.ac.currentTime, cps = L.cps * pace, typed = (G.time.now - L.begun) * L.cps;
-  if (L.typed && G.mode === 'dialogue' && typed > 8 && typed < L.text.length - 12 && !document.querySelector('.dlg.typing')) { quiet(0.05); return; }   // the player skipped to the end
-  for (;;) {
-    const c = clause(L.text, L.at);
-    if (!c || c.from > LONGEST) { if (now > L.until && (L.typed || typed > L.text.length + L.cps * 3) || performance.now() - L.real > 30000) line = null; return; }
-    const at = Math.max(now + 0.02 + Math.max(0, c.from - typed) / cps, L.until ? L.until + 0.05 : 0);
-    if (at > now + 0.22) return;                                                                 // not yet: asked again in a tenth of a second
-    try { const part = sayClause(o.ac, o.out, L.id, L.text, c, cps, L.n++, at, LINE * L.vol); L.parts.push(part); L.until = part.until; } catch (e) { /* this clause stays silent */ }
-    L.at = c.to;
-  }
+
+function react() {
+  const { id, text, vol } = line, o = getOut();
+  if (!o || !talkingTo(id) || !voicesOn() || !text.trim()) { quiet(0.02); return; }
+  const now = o.ac.currentTime, mood = moodOf(text);
+  // Leave sad lines quiet and give consecutive lines of exposition room.
+  if (mood === 'sad' || now - lastStart < MIN_GAP || (mood === 'neutral' && now - lastStart < 2.2)) { line = null; return; }
+  lastStart = now;
+  try { cur = reaction(o.ac, o.out, id, mood, now + 0.01, vol); }
+  catch { quiet(0.02); }
 }
 
-// The low recording is pitched down one octave. Both recordings have 26
-// matching 210 ms slots, so a pitch change never stretches a syllable.
-let chatter = null, lowChatter = null;
 async function voiceBuffer(ac, url) {
   try {
     const response = await fetch(url);
@@ -230,11 +206,93 @@ async function voiceBuffer(ac, url) {
   } catch { /* The formant voice still works offline. */ }
   return null;
 }
+
+// Each performance has six cuts: greeting, agreement, cheer, question,
+// a second acknowledgement and a short exclamation. Times in centiseconds.
+const cuts = [
+  0, 54, 99, 129, 170, 209,
+  239, 297, 356, 383, 421, 486,
+  519, 570, 626, 653, 710, 762,
+  797, 847, 902, 942, 999, 1064, 1093,
+];
+const slots = { greet: 0, hum: 1, ha: 2, ask: 3, eh: 3, oh: 4, whoa: 5, gasp: 5 };
+// Five cuts per male performer. Their takes differ in delivery, so map
+// moods by performance instead of pitching the same clip up and down.
+const maleCuts = [0, 54, 108, 154, 184, 232, 289, 356, 417, 487, 531, 609, 697, 761, 826, 865];
+const maleCast = [
+  { base: 165, greet: [0, 2], neutral: [3, 2], question: [2, 3], excited: [0, 4], joke: [1, 2], alarm: [4, 3] },
+  { base: 110, greet: [3, 0], neutral: [2, 0], question: [0, 2], excited: [3, 1], joke: [1, 3], alarm: [4, 0] },
+  { base: 135, greet: [0, 4], neutral: [2, 4], question: [3, 2], excited: [4, 0], joke: [1, 4], alarm: [4, 3] },
+];
+// Semitones relative to each character's usual speaking pitch.
+const maleInflection = { thinking: -1, question: 1, excited: 1, cheer: 1, joke: 1 };
+const recent = new Map();
+let reactions = null, maleReactions = null;
 export async function loadChatter(ac) {
-  [chatter, lowChatter] = await Promise.all([
-    voiceBuffer(ac, new URL('../assets/voice/chatter.wav', import.meta.url)),
-    voiceBuffer(ac, new URL('../assets/voice/chatter-low.wav', import.meta.url)),
+  [reactions, maleReactions] = await Promise.all([
+    voiceBuffer(ac, new URL('../assets/voice/anime-reactions.wav', import.meta.url)),
+    voiceBuffer(ac, new URL('../assets/voice/male-reactions.wav', import.meta.url)),
   ]);
+}
+
+function reaction(ac, out, id, mood, at, vol, remember = true) {
+  const key = String(id).replace(/_npc$/, ''), v = voiceFor(id);
+  const lastTake = remember ? recent.get(key) : null;
+  const previous = lastTake?.name || '';
+  const low = lowerVoice(id);
+  const voice = v.f0 >= 210 ? 0 : 2;
+  if (low && maleReactions && !v.wet && !v.tones && !v.duet) {
+    const role = v.f0 >= 145 ? 0 : v.f0 < 120 ? 1 : 2;
+    const actor = maleCast[role];
+    const choices = actor[mood === 'cheer' ? 'excited' : mood === 'thinking' ? 'neutral' : mood];
+    if (choices) {
+      const offset = role * 5;
+      const slot = offset + (lastTake?.slot === offset + choices[0] ? choices[1] : choices[0]);
+      // Keep the speaker's register. A repeat settles back toward it instead
+      // of stacking pitch shifts on the last line.
+      const preferred = maleInflection[mood] ?? 0;
+      const step = lastTake?.name === mood && lastTake.step === preferred
+        ? (preferred === 0 ? -1 : 0) : preferred;
+      if (remember) recent.set(key, { name: mood, slot, step });
+      const register = Math.max(0.93, Math.min(1.12, Math.pow(v.f0 / actor.base, 0.18)));
+      const rate = register * 2 ** (step / 12);
+      return playTake(ac, out, maleReactions, maleCuts, slot, rate, mood, at, vol);
+    }
+  }
+  let name = pick(v, mood, previous);
+  if (!v.wet && !v.tones && !v.duet) {
+    if (mood === 'greet') name = previous === 'greet' ? 'hey' : 'greet';
+    if (mood === 'question') name = previous === 'ask' ? 'oh' : 'ask';
+    if (mood === 'joke') name = previous === 'giggle' ? 'chuckle' : 'giggle';
+    if (mood === 'cheer') name = previous === 'ha' ? 'greet' : 'ha';
+  }
+  // Some sounds serve multiple moods. Compare actual clips across lines.
+  const take = name === 'giggle' ? [4, 0, 0, 1][voice] : slots[name];
+  let slot = take == null ? null : voice * 6 + take;
+  if (slot != null && slot === lastTake?.slot) {
+    name = mood === 'greet' ? 'hey' : mood === 'joke' ? 'chuckle' : 'hm';
+    slot = null;
+  }
+  if (remember) recent.set(key, { name, slot });
+  if (low || !reactions || slot == null || v.wet || v.tones || v.duet) {
+    const profile = name === 'growl' ? { ...v, rough: 0.85, tilt: 1.1 } : v;
+    return render(ac, out, profile, syllables(profile, name === 'giggle' ? S.chuckle : S[name], Math.random), at, SHORT * vol);
+  }
+  const rate = Math.max(0.88, Math.min(1.13, Math.pow(v.f0 / 215, 0.22)));
+  return playTake(ac, out, reactions, cuts, slot, rate, mood, at, vol);
+}
+
+function playTake(ac, out, buffer, boundaries, slot, rate, mood, at, vol) {
+  const start = boundaries[slot] / 100, duration = (boundaries[slot + 1] - boundaries[slot]) / 100;
+  const src = ac.createBufferSource(), g = ac.createGain();
+  src.buffer = buffer;
+  src.playbackRate.value = rate;
+  g.gain.value = (mood === 'neutral' || mood === 'thinking' ? 0.58 : 0.68) * vol;
+  src.connect(g); g.connect(out);
+  const part = { g, until: at + duration / rate, stop: t => src.stop(t) };
+  src.onended = () => { g.disconnect(); if (cur === part) cur = line = null; };
+  src.start(at, start, duration);
+  return part;
 }
 
 // Eight 350 ms slots, including silence between cuts. Decode once after audio unlocks.
@@ -285,28 +343,15 @@ function effort(kind, gap, chance) {
 /** Audition into any context (an OfflineAudioContext, say): one short sound, a whole line, or an effort sound. */
 export function renderBark(ac, out, id, sound, t) { return S[sound] ? render(ac, out, voiceFor(id), syllables(voiceFor(id), S[sound], dice(id + sound)), t || 0, SHORT) : null; }
 export function renderLine(ac, out, id, text, t) {
-  let at = 0, n = 0, until = 0;
-  for (let c; (c = clause(text, at)); at = c.to) until = sayClause(ac, out, id, text, c, TYPED, n++, Math.max((t || 0) + c.from / TYPED, until && until + 0.05), LINE).until;
-  return until;
+  if (!String(text || '').trim() || moodOf(text) === 'sad') return t || 0;
+  return reaction(ac, out, id, moodOf(text), t || 0, 1, false).until;
 }
 export function renderEffort(ac, out, id, kind, t) { return EFFORT[kind] ? render(ac, out, voiceFor(id), syllables(voiceFor(id), EFFORT[kind][0], dice(id + kind)), t || 0, EFF) : null; }
 export const SOUNDS = Object.keys(S);
 
 // -----------------------------------------------------------------------------
-// From words to syllables: { t, d (s from the start), f [formants], from (FROM entry or null), p0, p1 (Hz), loud, br }
-// -----------------------------------------------------------------------------
-const semi = (s) => Math.pow(2, s / 12);
-const LONG = { ee: 'i', ea: 'i', ie: 'i', oo: 'u', ou: 'o', ow: 'o', au: 'o', aw: 'o', ai: 'e', ay: 'e', ey: 'e', ei: 'e', oa: 'o' };
 /** The mouth for a vowel, pulled towards the one this speaker rests in. */
 function mouth(v, vowel) { const a = VOW[vowel] || VOW.a, h = VOW[v.home] || a, k = vowel === 'h' ? 0 : 0.4; return a.map((f, i) => (f + (h[i] - f) * k) * v.size); }
-function before(c) { return /[mn]/.test(c) ? FROM.hum : /[bpwfv]/.test(c) ? FROM.lip : /[lrdjyszt]/.test(c) ? FROM.tongue : /[kgcqx]/.test(c) ? FROM.stop : null; }
-
-/** The next stretch of words up to a comma or full stop, from letter `at` on: { from, to, words, mark } or null. */
-function clause(text, at) {
-  const re = /[^.,!?;:…—()]+[.,!?;:…—()"'\s]*/g; re.lastIndex = at;
-  for (let m; (m = re.exec(text));) if (/[aeiouy]/i.test(m[0])) return { from: m.index, to: m.index + m[0].length, words: m[0] };
-  return null;
-}
 // Keep a stable register for the named cast even before their models load.
 // Other villagers use their model's frame. Dovie shares a rig with the boys.
 const LOW_CHAT = new Set(['sorrel', 'tock', 'lucas', 'brannoc', 'orrin', 'fenwick',
@@ -315,72 +360,10 @@ function lowerVoice(id) {
   const key = id.replace(/_npc$/, '');
   if (LOW_CHAT.has(key)) return true;
   if (Object.hasOwn(P, key) || key === 'dovie_reed') return false;
-  const npc = G.npcs?.find(n => n.id === id);
+  const npc = G.npcs?.find(n => n.id === id || n.id === key || n.id === key + '_npc');
   return (npc?.humanoid?.model?.frame ?? npc?.def?.model?.frame) === 'male';
 }
 
-// Sample letters in reading order at a pace that fits the typing. At slow frame
-// rates keep the syllables fast and let the next clause wait for the text.
-function sayClause(ac, out, id, text, c, cps, nth, t0, level) {
-  const v = voiceFor(id);
-  if (!chatter || v.tones || v.wet || v.duet) {
-    return render(ac, out, v, phrase(id, text, c, cps, nth), t0, level);
-  }
-  const words = c.words.toLowerCase(), letters = [...words.matchAll(/[a-z]/g)];
-  const r = dice(id + '|' + words), [pitch, tune, pace] = BEND[moodOf(text)] || BEND.neutral;
-  const room = Math.max(0.11, words.trimEnd().length / Math.max(38, cps));
-  const count = Math.min(letters.length, Math.max(1, Math.round(room * (14 + v.rate) * pace)));
-  const step = Math.min(0.083, room / count), slot = chatter.duration / 26;
-  const g = ac.createGain(), soft = ac.createBiquadFilter(), sources = [];
-  soft.type = 'lowpass'; soft.frequency.value = 5600; soft.Q.value = 0.3;
-  soft.connect(g); g.connect(out);
-  const low = lowerVoice(id);
-  let until = t0, shifted = false;
-  for (let i = 0; i < count; i++) {
-    const x = count > 1 ? i / (count - 1) : 0, last = i === count - 1;
-    const letter = letters[Math.round(x * (letters.length - 1))];
-    const accent = v.tune[(nth + i) % v.tune.length] * tune * 0.48 + (r() - 0.5) * 1.8;
-    const lift = last && words.includes('?') ? 3.5 : words.includes('!') ? 1.5 : 0;
-    const rate = Math.min(3.45, (1.6 + 0.0036 * v.f0) * pitch * semi(accent + lift - 1.7 * x));
-    const t = t0 + i * step, d = Math.min(slot / rate, step * (last ? 1.6 : 1.12));
-    const src = ac.createBufferSource(), env = ac.createGain();
-    // Start in the speaker's usual register and keep octave jumps isolated.
-    shifted = i > 0 && !shifted && Math.random() < 0.2;
-    src.buffer = low !== shifted && lowChatter ? lowChatter : chatter;
-    src.playbackRate.value = rate;
-    src.connect(env); env.connect(soft);
-    const amp = level * (i % 2 ? 4.8 : 5.8);
-    env.gain.setValueAtTime(0, t);
-    env.gain.linearRampToValueAtTime(amp, t + 0.004);
-    env.gain.setValueAtTime(amp, t + d * 0.68);
-    env.gain.linearRampToValueAtTime(0, t + d);
-    src.start(t, (letter[0].charCodeAt(0) - 97) * slot, d * rate);
-    sources.push(src);
-    until = t + d;
-  }
-  sources[sources.length - 1].onended = () => g.disconnect();
-  return { g, until, stop: (t) => { for (const src of sources) src.stop(t); } };
-}
-
-/** One clause as syllables. nth = which clause of the line it is. */
-function phrase(id, text, c, cps, nth) {
-  const v = voiceFor(id), r = dice(id + '|' + c.words), [bp, bt, br8, bb] = BEND[moodOf(text)] || BEND.neutral, out = [], rate = v.rate * br8;
-  const words = c.words.toLowerCase(), sounds = [...words.matchAll(/([^aeiouy\s]?)([aeiouy]+)/g)];
-  const room = Math.max(0.12, words.replace(/[^a-z]+$/, '').length / cps + 0.04), n = Math.max(1, Math.min(sounds.length, Math.round(room * rate))), d = Math.min(1.5 / rate, Math.max(0.6 / rate, room / (n + 0.3)));
-  const mark = (/[.,!?;:…—]/.exec(words) || [''])[0], bang = words.indexOf('!') >= 0, ask = words.indexOf('?') >= 0;
-  let at = 0;
-  for (let i = 0; i < n; i++) {
-    const s = sounds[Math.floor(i * sounds.length / n)], x = n > 1 ? i / (n - 1) : 1, lastOne = i === n - 1;
-    const vowel = LONG[s[2].slice(0, 2)] || (s[2][0] === 'y' ? 'i' : s[2][0]);
-    let p = v.tune[(i + nth) % v.tune.length] * bt * 0.8 + (r() - 0.5) * 0.7 - 1.6 * x + (bang ? 2.2 * (1 - x) : 0), end = -0.5;
-    if (lastOne) { if (ask) { p += 1.5; end = 4; } else if (mark === ',' || mark === ';' || mark === ':') end = 1; else { p -= 0.8; end = -2.2; } }
-    const len = lastOne ? d * 1.3 : d, f = v.f0 * bp * semi(p);
-    out.push({ t: at, d: len, f: mouth(v, vowel), from: before(s[1]), p0: f, p1: f * semi(end), loud: (i % 2 ? 0.8 : 1) * (0.92 + r() * 0.16) * (bang ? 1.1 : 1), br: Math.min(0.8, v.breath + bb), last: lastOne });
-    at += len;
-  }
-  return out;
-}
-/** The same for a short sound from the tables. */
 function syllables(v, list, r) {
   const out = [], sp = 1 / v.speed, j = 1 + (r() - 0.5) * 0.05; let t = 0;
   list.forEach((s, i) => {
@@ -463,7 +446,7 @@ function render(ac, out, v, list, t0, level) {
   env.gain.setTargetAtTime(0, until + 0.02, 0.03);
   for (const n of src) { n.start(t0); n.stop(end); }
   const me = { g, until, stop: (t) => { for (const n of src) n.stop(Math.min(end, t)); } };
-  osc.onended = () => { try { g.disconnect(); } catch (e) { /* done */ } if (cur === me) cur = null; };
+  osc.onended = () => { try { g.disconnect(); } catch (e) { /* done */ } if (cur === me) cur = line = null; };
   return me;
 }
 
@@ -479,8 +462,8 @@ export function initBarks(getOutFn) {
     if (!p.speaker || p.speaker === 'narrator' || !talkingTo(p.speaker)) { quiet(0.03); return; }
     speak(p.speaker, p.text, p.cps ? { cps: p.cps } : null);
   });
-  on('dialogue:more', (p) => { if (p && line && line.id === p.speaker && String(p.text || '').startsWith(line.text)) line.text = p.text; });   // live replies arrive in pieces
-  on('dialogue:close', () => { if (line) quiet(0.05); });
+  on('dialogue:more', (p) => { if (p && line && !cur && line.id === p.speaker && String(p.text || '').startsWith(line.text)) line.text = p.text; });   // live replies arrive in pieces
+  on('dialogue:close', () => { quiet(0.05); });
   on('npc:startle', (p) => { if (p && p.id) bark(p.id, 'startle', p); });
   on('npc:hurt', (p) => { if (p && p.id) bark(p.id, p.annoyed ? 'annoyed' : 'hurt', p); });
   // the hero in front: quiet, and not at every step of a long fight
@@ -491,12 +474,8 @@ export function initBarks(getOutFn) {
   on('action:start', attackVoice);
   on('hit', (p) => { if (p && p.target === 'hero' && !p.blocked && !p.shield && p.kind !== 'dot' && p.kind !== 'fall') effort('hurt', 0.5, p.heavy ? 1 : 0.8); });
   on('hero:down', () => effort('down', 0, 1));
-  let real = performance.now(), game = G.time.now;
   setInterval(() => {
-    const r1 = performance.now(), g1 = G.time.now;
-    if (g1 > game && r1 - real < 1000) pace += (Math.max(0.2, Math.min(1, (g1 - game) * 1000 / (r1 - real))) - pace) * 0.2;
-    real = r1; game = g1;
-    if (line) follow();
+    if (line && (!voicesOn() || !talkingTo(line.id) || (cur && getOut()?.ac.currentTime > cur.until))) quiet(0.03);
     if (!voicesOn()) return;
     if (!requestedEfforts) {
       const o = getOut();

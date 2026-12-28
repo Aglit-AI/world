@@ -544,6 +544,9 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream){
         paving.add(mesh);
         patches.set(laying.key,{i:laying.i,j:laying.j,mesh});
         laying=null;
+        // A room can be open before this patch arrives. Use the mesh as the
+        // event root so paving.remove restores its material ahead of disposal.
+        city.dispatchEvent({type:'street:mounted',group:mesh});
       }
       return;
     }

@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {miniature} from './miniatures.js';
+import {towerFit} from './campusVisitFit.js';
 import {box as solid,round} from '../climb/solids.js';
 
 export const campanileStone={granite:'#d6d2c9',light:'#e7e2d8'};
@@ -186,7 +187,7 @@ function carillon({box,rod,bead,surface}){
 // Two continuous contact planes avoid camera bob at every riser.
 function observationStairs(parent,store,offset,point,yaw,w,d){
   const kit=miniature(),{box:slab,rod}=kit;
-  const landing=61-38*.17,mid=61-19*.17;
+  const {landing,mid,opening,lip,half,end,turn,cabX,cabZ}=towerFit;
   const [x,y,z]=point(0,0,0);
   const floor=offset.y+y;
   const piece=(u,v,width,depth,lo,hi,extra)=>{
@@ -196,11 +197,20 @@ function observationStairs(parent,store,offset,point,yaw,w,d){
   // Cap the lift and switchback below the viewing deck. Above it only
   // the visible guardrails border the opening. The return landing has
   // 2.95 m headroom and the last covered tread still has over 2.4 m.
-  const opening=1.72,lip=-1.76;
-  const half=2.06,end=2.47,turn=4.32,rail=0x415354,gold=0xe0af65;
+  const rail=0x415354,gold=0xe0af65;
   const trim=0xf4efdf,stone=0xd7d2c3,tile=0x9d5640,grout=0xc38a74;
   piece(0,0,2*w+.24,2*d+.24,-Infinity,landing,{noGrip:false,kind:'wall'});
-  slab(tile,0,landing-.08,0,2*w,.16,2*d);
+  // Leave a real opening through the landing for the moving cab. The
+  // continuous contact at this height also supports the closed lift stop
+  // when the lobby detail has streamed out.
+  const clear=1.035;
+  function tileStrip(left,right,a,b){
+    slab(tile,(left+right)/2,landing-.08,(a+b)/2,right-left,.16,b-a);
+  }
+  tileStrip(-w,w,-d,cabZ-clear);
+  tileStrip(-w,w,cabZ+clear,d);
+  tileStrip(-w,cabX-clear,cabZ-clear,cabZ+clear);
+  tileStrip(cabX+clear,w,cabZ-clear,cabZ+clear);
   // The lift opens onto the first flight. Leave the lower storage floors closed.
   slab(0x395152,-1,landing+1.41,4.57,2.05,2.82,.07);
   for(const s of [-1,1]){
@@ -291,7 +301,7 @@ function observationStairs(parent,store,offset,point,yaw,w,d){
   // Keep the shared kit’s lit vertex colours and World’s day/night exposure.
   mesh.position.set(x,y,z);
   mesh.rotation.y=yaw;
-  const [a,,b]=point(-1.03,0,3.47);
+  const [a,,b]=point(cabX,0,cabZ);
   return {x:a,z:b,y:y+landing,yaw:yaw+Math.PI,base:y,cx:x,cz:z};
 }
 
@@ -301,7 +311,7 @@ export function campanile(b,{parent,preview=false,ground,offset,store,stoneFace,
   const {x,z,w,d,yaw,c,s}=footprint(b.rim[0]),y=b.base;
   const {granite,light}=campanileStone,grey='#c4c0bb',shade='#9c9999';
   const marble='#ecece5',patina='#426463',bronze='#776247',iron='#34383d';
-  const deck=61,spire=75,tip=307*.3048;
+  const deck=towerFit.deck,spire=75,tip=307*.3048;
   const pitch=2.14,r=.84,spring=67.15,archEnd=pitch+r;
   // Use the fitted footprint and foundation, including the stepped hillside.
   // The hall builder moves finished geometry out of this temporary group.

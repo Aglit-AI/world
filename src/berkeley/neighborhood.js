@@ -6,6 +6,7 @@ import {G} from '../core.js';
 import {fauna} from './fauna.js';
 import {conditions} from '../wildlife/activity.js';
 import {population} from './population.js';
+import {canFly} from '../wildlife/birdTraits.js';
 import {sfxOut} from '../audio.js';
 const buffers=new Map();
 const floraPatterns={
@@ -60,11 +61,13 @@ export function neighborhood(frame,roads,ground,origin,blocked,preview=false,bui
     return ((lat-37.8721)/.0043)**2+((lon+122.259)/.0063)**2<1 ||
       ((lat-37.4339)/.0069)**2+((lon+122.169)/.0087)**2<1;
   }
-  function load(lat,lon,now,hasSurvey){
+  function load(lat,lon,now,hasSurvey,supplement){
+    // Fill at most one missing group. Never retry for an unlucky draw.
+    const coverage=supplement||(hasSurvey?'survey':'local');
     const month=Math.floor(G.sys.real?.climate?.monthPosition??new Date().getUTCMonth())+1;
-    if(covered!==hasSurvey||!hasSurvey&&month!==lookupMonth){
+    if(covered!==coverage||(!hasSurvey||supplement)&&month!==lookupMonth){
       lookupMonth=month;
-      covered=hasSurvey;last='';queryAt=0;failed=false;request?.abort();
+      covered=coverage;last='';queryAt=0;failed=false;request?.abort();
     }
     const key=lat.toFixed(2)+','+lon.toFixed(2);
     if(failed&&now>=queryAt){last='';failed=false}
@@ -95,9 +98,9 @@ export function neighborhood(frame,roads,ground,origin,blocked,preview=false,bui
     const [a,b]=key.split(',');
     for(const [i,group] of ['Aves','Insecta','Mammalia','Plantae'].entries()){
       if(preview&&group!=='Aves'&&group!=='Plantae')continue;
-      // The release supplies local animal lists. Only use the native monthly
-      // lookup outside land coverage. Cultivated plants are independent.
-      if(hasSurvey&&group!=='Plantae')continue;
+      // Release-covered areas use only their missing group. Cultivated
+      // plants have an independent lookup.
+      if(hasSurvey&&group!=='Plantae'&&supplement!==group)continue;
       setTimeout(async()=>{
         if(signal.aborted)return;
         const url=new URL('https://api.inaturalist.org/v1/observations/species_counts');
@@ -105,6 +108,9 @@ export function neighborhood(frame,roads,ground,origin,blocked,preview=false,bui
         // Include cultivated and evergreen plants even outside their flowering season.
         if(group==='Plantae'){url.searchParams.delete('month');url.searchParams.delete('wild');url.searchParams.set('quality_grade','research,needs_id')}
         else url.searchParams.set('native','true');
+        // In a birds-only area at night, require actual evening or overnight
+        // reports. Do not assume every moth flies at night.
+        if(group==='Insecta'&&supplement===group)url.searchParams.set('hour','19,20,21,22,23,0,1,2,3,4,5');
         if(!preview&&!hasSurvey&&group==='Plantae'){
           url.searchParams.set('quality_grade','research');
           url.searchParams.set('wild','true');url.searchParams.set('native','true');
@@ -124,8 +130,9 @@ export function neighborhood(frame,roads,ground,origin,blocked,preview=false,bui
             roads.planting(flora);
           }
           if(subset.length)animals.set(group,subset);
-          if(!preview&&!hasSurvey&&residents){
-            import('../wildlife/nearby.js').then(({resolveNearby})=>resolveNearby(group,data.results,a,b,signal)).then(candidate=>{
+          if(!preview&&(!hasSurvey||supplement===group)&&residents){
+            import('../wildlife/nearby.js').then(({resolveNearby})=>resolveNearby(group,data.results,a,b,signal,
+              t=>canFly({...t,cl:'Aves'}),supplement)).then(candidate=>{
               if(!candidate||signal.aborted)return;
               local.push(candidate);residents.localReports(local.slice());
             }).catch(()=>{});
@@ -146,13 +153,20 @@ export function neighborhood(frame,roads,ground,origin,blocked,preview=false,bui
     const onCampus=campus(lat,lon);
     const survey=residents?.update(x,z,lat,lon,onCampus,now);
     const live=survey===null||residents?.fallback;
-    load(lat,lon,now,!preview&&!live);
+    const sky=conditions(G.sys.real,G.time.hours);
+    let supplement;
+    if(!preview&&!live&&globalThis.DecompressionStream&&!navigator.connection?.saveData){
+      if(residents.birdsOnly&&sky.night>.5)supplement='Insecta';
+      else if(residents.needsBirds&&sky.day>.05)supplement='Aves';
+    }
+    // Wait for the area result before starting a live lookup. Otherwise
+    // the survey request and its fallback start two sets of lookups.
+    if(preview||survey!==undefined)load(lat,lon,now,!preview&&!live,supplement);
     if(preview)return;
     if(!towerReady&&frame.home&&x*x+z*z<125*125){
       towerReady=true;
       prepareTower();
     }
-    const sky=conditions(G.sys.real,G.time.hours);
     wildlife.update(x,z,live?animals:noLiveAnimals,onCampus,frame.home,sky);
     if(now>callAt&&G.env.weather!=='storm'){
       const daytime=sky.altitude>-4;
@@ -183,5 +197,5 @@ export function neighborhood(frame,roads,ground,origin,blocked,preview=false,bui
     if(story?.url)source=story;
     return story?.text;
   }
-  return {follow,fact,nearPlants:visit=>residents?.nearPlants(visit),get animal(){return animal},get birds(){return animals.get('Aves')},get source(){return source},reset(){residents?.reset();wildlife?.reset();animal=null;request?.abort();facts.length=0;animals.clear();roads.planting(new Set());last='';next=0;failed=false;queryAt=0}};
+  return {follow,fact,hideFlights:residents?.hideFlights,nearPlants:visit=>residents?.nearPlants(visit),get animal(){return animal},get birds(){return animals.get('Aves')},get source(){return source},reset(){residents?.reset();wildlife?.reset();animal=null;request?.abort();facts.length=0;animals.clear();roads.planting(new Set());last='';next=0;failed=false;queryAt=0}};
 }

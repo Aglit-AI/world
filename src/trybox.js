@@ -143,8 +143,8 @@ export function buildQuestList(host, resume, questDetail, rounds) {
   const info=node('div'), card=node('article'), controls=node('div');
   info.append(node('strong',(done&4?'✓ ':'')+t('questList.lucas', 'Visit Lucas, the Creator')),
     node('p',G.sys.real
-      ? t('questList.lucasReal', 'Talk to Lucas at the Campanile in Berkeley. From anywhere, open chat and type @Lucas followed by your question.')
-      : t('questList.lucasDream', 'Talk to Lucas on Dwamp Lane. From anywhere, open chat and type @Lucas followed by your question.')),
+      ? t('questList.lucasReal', 'Talk to Lucas at the Campanile in Berkeley. Use @Lucas in chat to request game fixes or changes.')
+      : t('questList.lucasDream', 'Talk to Lucas on Dwamp Lane. Use @Lucas in chat to request game fixes or changes.')),
     node('p',t('questList.location', 'Ask what to explore nearby, or say what needs fixing. The team saves the message and your in-game location.')));
   const visit=node('button',done&4?t('questList.revisit', 'Visit again'):t('questList.visit', 'Visit Lucas')), ask=node('button',t('questList.ask', 'Ask Lucas'));
   visit.classList.add('gold');

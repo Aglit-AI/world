@@ -1,3 +1,4 @@
+import {birdColors,wingChord} from './birdTraits.js';
 import {meadowDetail} from './meadowDetail.js';
 import {birdDetail} from './birdDetail.js';
 import {diveProfiles} from './diveProfiles.js';
@@ -29,20 +30,7 @@ export function animalSculpt(row,tri,compact=false){
  const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
  const pick=arr=>arr[Math.floor(rnd()*arr.length)];
  const {cos,sin,PI,pow}=Math,black=0x1c2328,white=0xf0ead7,amber=0xd69640;
- const base=pick([0x97775e,0x79624d,0x6a5c4f,0xa18a76,0x605d58]),slate=0x515964,green=0x557843;
- const palette={
-  Corvus:[0x1e2532,0x252835,0x303448,black],Turdus:[0x595649,0xbc6033,0x494640,amber],
-  'Turdus merula':[black,black,0x313135,amber],Anas:[0x877764,0xbab0a1,0x255947,amber],
-  'Branta canadensis':[0x685847,0xede2c2,black,black],Pelecanus:[white,white,white,amber],
-  Egretta:[white,white,white,black],Ardea:[0x7d8f9e,white,0x9aaab5,amber],
-  'Cardinalis cardinalis':[0xba3330,0xcf3c31,0xbc2824,0xff7543],Aphelocoma:[0x346399,0xddd4b5,0x31568c,black],
-  'Cyanocitta stelleri':[0x244780,0x3665a5,0x1f2632,black],Phoenicopterus:[0xffafa1,0xffd9cf,0xffc2b9,black],
-  'Pelecanus occidentalis':[0x635d56,0x796958,0xe4cfa0,0xd09549],Cyanocitta:[0x446da4,white,0x4175ad,black],Junco:[slate,white,0x333640,0xe5b094],
-  Sialia:[0x306eb6,0xbe673d,0x2364ae,black],Zenaida:[0x967c69,0xd2b09c,0xa38b7c,black],
-  Columba:[0x81848e,0xa1a4ae,0x4d6165,black],Larus:[0x8594a3,white,white,amber],
-  'Buteo jamaicensis':[0x633d2c,0xe1d7b7,0x5f432f,black],'Calypte anna':[0x466531,0x9ca48e,0xb32b65,black],
-  'Spinus psaltria':[0x31352a,0xdccb34,black,black],Poecile:[0x867e75,white,black,black],
- };
+ const base=pick([0x97775e,0x79624d,0x6a5c4f,0xa18a76,0x605d58]),slate=0x515964;
  let scale=1;
  const v=([x,y,z])=>[x*scale,y*scale,z*scale];
  const face=(a,b,c,color)=>tri(v(a),v(b),v(c),color);
@@ -131,8 +119,8 @@ export function animalSculpt(row,tri,compact=false){
    const shore=order==='Charadriiformes'&&fam!=='Laridae',owl=order==='Strigiformes',parrot=order==='Psittaciformes';
    const raptor=owl||parrot||/Accipitriformes|Falconiformes/.test(order),swift=/Apodidae|Hirundinidae/.test(fam);
    const finch=/Fringillidae|Passerellidae|Cardinalidae/.test(fam),hummer=fam==='Trochilidae';
-   const [back,breast,head,bill]=palette[name]||palette[gen]||(parrot?[green,0x8dba48,green,slate]:[base,pick([0xd8c3a4,white,0xbea384]),base,black]);
-   const wing=(traits.wing||Math.cbrt(traits.mass||38)*24)/1000;
+   const [back,breast,head,bill]=birdColors(name,fam,order);
+   const wing=wingChord(fam,order,traits);
    scale=wing*(water?1.22:swift?.74:.96);
    const tail=(traits.tail?traits.tail*.001/scale:.54),beak=(traits.culmen?traits.culmen*.001/scale:finch?.099:.18);
    const thick=water?.345:owl?.36:.245+rnd()*.065,hip=(wader?.92:shore?.54:water?.13:.245)+thick;
@@ -145,6 +133,7 @@ export function animalSculpt(row,tri,compact=false){
      for(let j=0;j<3;j++)tube(curve[j],curve[j+1],.098-.012*j,.088-.012*j,flamingo?head:0xb8b6ad,8);
    }else tube([.21,hip+.09,0],[hx,hy,0],.2,hr*.78,head,8);
    solid(hx,hy,0,hr*1.08,hr,hr,head,0,9,5);
+   if(name==='Eolophus roseicapilla')solid(hx-hr*.36,hy+hr*.89,0,hr*.92,hr*.29,hr*.71,0xf7cfd3,-.24);
    if(/Cyanocitta|Cardinalis|Lophophanes|Upupa|Vanellus/.test(gen))tube([hx,hy+hr*.8,0],[hx-hr*.78,hy+hr*1.65,0],hr*.51,0,head);
    const tip=hx+hr*.86+beak;
    tube([hx+hr*.72,hy,0],[tip,hy-.026,0],hummer?.016:finch||raptor?.078:water?.066:.044,water?.043:raptor?.033:0,bill,6);

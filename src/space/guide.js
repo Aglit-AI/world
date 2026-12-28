@@ -144,5 +144,5 @@ export function spaceArrival(body,host,observer,label,intergalactic){
   else if(host){topic=host==='Andromeda'?'Andromeda':'galaxy';name=host;}
   else if(observer.length()<.01*LY)topic='solar';
   else topic=intergalactic?'between':'milky';
-  return {id:'space/'+(name||topic),greeting:()=>draw(topic,name)};
+  return {id:'space/'+(name||topic),place:name,greeting:()=>draw(topic,name)};
 }

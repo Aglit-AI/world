@@ -300,6 +300,16 @@ html.tc-on body:has(.sky-land,.sky-water) #net.docked .net-hud {
 #ui-root .menu-x:is(:hover,:focus-visible),.L-title .make-look .look-back:hover,.L-title .make-look .look-launch button:hover {
   background:#ffdfa0!important;box-shadow:0 0 0 3px #ffd88077;
 }
+#ui-root .menu-head .journal-map-link {
+  display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;flex:none;
+  padding:5px 14px;color:#fff9ed;border:1px solid var(--world-gold);border-radius:14px;
+  font:700 18px/1 var(--f-body);background:#162c4666;cursor:pointer
+}
+#ui-root .menu-head .journal-map-link:is(:hover,:focus-visible) {background:var(--world-active);color:var(--world-ink)}
+@media(max-width:480px) {
+  #ui-root .menu-head .journal-map-link {font-size:16px;padding-inline:8px;gap:4px}
+  #ui-root .menu-head .journal-map-link svg {display:none}
+}
 #ui-root .menu-head .menu-purse .chip {color:var(--world-ink)}
 .menu-panel .btn,.modal-card .btn,dialog.angler button {min-height:44px;font-family:var(--f-body);border-radius:13px}
 #ui-root .modal-card h3,dialog.angler h3 {font:700 24px/1.15 var(--f-display);letter-spacing:normal}
@@ -544,6 +554,21 @@ html.world-keyboard #ui-root .wl-journal .wl-shortcut {display:flex;width:auto;m
 .wl-pet:nth-child(3) .wl-scene {background:radial-gradient(ellipse at 50% 72%,#ffffdf,transparent 65%),linear-gradient(145deg,#acd6cc,#dce9c5 60%,#f9dfba)}
 .wl-scene:before {content:'';position:absolute;bottom:10%;height:16%;width:64%;border-radius:50%;background:radial-gradient(ellipse,#725a4652,transparent 70%);z-index:-1}
 #ui-root .wl-scene .field-portrait {position:absolute;inset:10% 1% 2%;width:98%;height:88%;background:none;box-shadow:none}
+.wl-journal:has(.wl-tailor) :is(.wl-pet,.wl-extra,.pet-equipment,footer,.wl-shortcut) {display:none!important}
+.wl-tailor {grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;align-items:center;background:#fffdf7;border-radius:18px}
+.wl-tailor .wl-scene {height:100%;min-height:320px;border-radius:18px}
+.wl-fittings {display:grid;gap:8px;padding:18px}
+.wl-fittings label {display:flex;align-items:center;justify-content:space-between;gap:8px;font:700 17px var(--f-body)}
+.wl-fittings :is(select,input) {cursor:pointer;min-width:0;width:53%;height:44px;border-radius:12px;border:1px solid var(--world-line);background:#fffaf0;color:var(--world-ink);font:inherit;padding:4px}
+@media(min-width:721px) and (max-height:680px){
+  .wl-fittings {padding:8px 14px;gap:3px}
+  .wl-fittings .wl-actions {padding-top:3px}
+}
+@media(max-width:720px){
+  .wl-tailor {grid-template-columns:1fr}
+  .wl-tailor .wl-scene {height:30dvh;min-height:136px;position:sticky;top:-18px;z-index:1}
+  .wl-fittings {padding:10px}
+}
 .wl-status {position:absolute;left:10px;top:10px;border-radius:16px;background:#fffdf1ea;color:#3c5166;font-weight:700;font-size:14px;padding:4px 11px}
 .on .wl-status {background:#28645f;color:#fffdf2}
 .wl-name,.wl-edit {display:flex;align-items:center;justify-content:center;max-width:100%;gap:4px;margin:0}
@@ -558,6 +583,49 @@ html.world-keyboard #ui-root .wl-journal .wl-shortcut {display:flex;width:auto;m
 .wl-journal footer {display:flex;align-items:center;justify-content:center;gap:14px;flex:none;border-top:1px solid var(--world-line);padding:9px}
 .wl-journal footer span {font-weight:700;font-variant-numeric:tabular-nums}
 .wl-journal footer button:first-child svg {transform:rotate(180deg)}
+/* A single swipeable shelf. Vertical gestures continue to the surrounding menu. */
+#ui-root .wl-journal {width:min(834px,94vw)}
+#ui-root .wl-journal .wl-scroll {padding:10px 12px;touch-action:pan-x pan-y}
+.wl-collections {display:flex;justify-content:center;gap:6px;margin-bottom:8px}
+#ui-root .wl-journal .wl-collections button {min-height:36px;font-size:15px}
+#ui-root .wl-collections button[aria-pressed=true] {background:#334c61;color:#fff6dc}
+#ui-root .wl-journal .wl-grid {
+  display:flex;gap:10px;overflow-x:auto;overscroll-behavior-x:contain;
+  touch-action:pan-x pan-y;scroll-snap-type:x proximity;scrollbar-width:none;
+  padding:3px;min-width:0;position:relative;
+}
+.wl-grid::-webkit-scrollbar {display:none}
+#ui-root .wl-grid .wl-pet {flex:0 0 clamp(174px,calc((100% - 30px)/4),199px);scroll-snap-align:start;padding-bottom:9px}
+#ui-root .wl-grid .wl-pet .wl-scene {height:clamp(102px,18dvh,142px);flex:none}
+#ui-root .wl-pet .wl-status {left:7px;top:6px;font-size:12px;padding:2px 8px}
+#ui-root .wl-grid .wl-pet h3 {font-size:18px;line-height:1.1}
+#ui-root .wl-pet .wl-name {margin-top:2px;padding:0 4px}
+#ui-root .wl-pet .wl-name button {min-width:32px;width:32px;min-height:37px}
+#ui-root .wl-pet .wl-actions {gap:4px;padding:7px 4px 0}
+#ui-root .wl-pet .wl-actions button {font-size:14px;min-height:37px;padding:0 9px}
+#ui-root .wl-pet small {font-size:14px}
+#ui-root .wl-journal .wl-locked .wl-scene {background:radial-gradient(ellipse at 50% 70%,#fff9c9,transparent 70%),linear-gradient(140deg,#c2b9ed,#fce1ea)}
+#ui-root .wl-locked .wl-status {background:#563a72;color:#fff1bc}
+#ui-root .wl-locked h3 {margin:12px 0 7px}
+#ui-root .wl-locked .wl-actions .wl-main {min-width:127px;background:#563a72}
+#ui-root .wl-journal footer {padding:3px 12px;gap:10px}
+.wl-journal footer input {width:min(240px,50vw);accent-color:#405b70;cursor:grab;opacity:.42;touch-action:none}
+.wl-journal footer input:active {cursor:grabbing}
+.wl-journal:is(:hover,:focus-within) footer input {opacity:1}
+#ui-root .wl-journal:has(.wl-tailor) .wl-collections {display:none}
+#ui-root .wl-journal .wl-grid:has(.wl-tailor) {display:block;overflow:visible}
+.wl-offer .wl-fittings {gap:14px;text-align:center}
+.wl-offer p {margin:0;line-height:1.4}
+.wl-extra>small {display:block;margin-top:4px}
+.wl-journal:has(.wl-tailor) .wl-grid {scroll-snap-type:none}
+#ui-root .wl-journal:has(.wl-tailor) .wl-scroll {touch-action:pan-y}
+#ui-root .wl-journal .wl-extra .dive-pets {margin:7px 0 2px}
+#ui-root .wl-journal .wl-extra .dive-pets~small {font-size:14px;line-height:1.2}
+.wl-offer a {display:inline-flex;align-items:center;min-height:44px;border-radius:24px;padding:0 15px;text-decoration:none;font-weight:700}
+@media(pointer:coarse){
+  #ui-root .wl-pet .wl-actions button,#ui-root .wl-journal .wl-collections button {min-height:44px}
+  .wl-journal footer input {opacity:1}
+}
 .wl-extra details {margin-top:15px}
 .wl-extra summary {padding:12px;cursor:pointer;font-weight:700}
 .wl-pen {display:inline-flex;flex-direction:column;padding:8px;gap:5px}
@@ -764,3 +832,18 @@ html.world-keyboard #ui-root .wl-journal .wl-shortcut {display:flex;width:auto;m
 #ui-root .wl-journal .pet-equipment .bag-bike {width:100%;min-width:0;height:auto;min-height:48px;padding:7px;gap:6px;font-size:16px}
 #ui-root .wl-journal .pet-equipment .bag-bike svg {width:25px;height:25px;flex:none}
 #ui-root .wl-journal .pet-equipment .bag-bike span {font-size:13px;padding:4px 7px}
+
+#ui-root .site-plans {
+  width:100%; height:100%; min-height:0; display:flex; flex-direction:column;
+  align-items:center; gap:7px; padding:10px; background:var(--world-surface);
+  color:var(--world-ink); font:15px/1.3 var(--f-body); box-sizing:border-box;
+}
+.site-plans>div {max-width:100%}
+.site-plans select,.site-plans>button {font:inherit;color:inherit;background:#fff9ec;
+  border:1px solid #bfad8b;border-radius:10px;padding:5px 14px;min-height:44px;max-width:100%}
+.site-plans>svg,.site-plans>.plan-detail {flex:1;min-height:0;width:100%;background:#f5f1e1}
+.site-plans>p {margin:0;text-align:center}
+.site-plans>a {font-size:12px;color:inherit}
+.site-plans>button:focus-visible,.site-plans select:focus-visible {outline:3px solid #176560}
+
+#ui-root .plan-back[hidden]{display:none}

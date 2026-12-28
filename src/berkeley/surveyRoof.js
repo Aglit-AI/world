@@ -63,6 +63,28 @@ export function surveyRoof(b){
       p[1]=adj.length&&votes+Number(high[i])>(adj.length+1)/2?hi:lo;
     });
   }
+  // Doe's long north ridge runs all the way to both arched ends.
+  // Survey returns along the verge rise from 12.1 to about 15.8 m.
+  if(b.name==='Doe Memorial Library'){
+    for(const v of vertices){
+      const depth=(v[0]+157.6)*.28045+(v[2]+52.2)*.95987;
+      if(depth<21){
+        const ridge=12.12+4.1*Math.max(0,1-Math.abs(depth-10.2)/10.2);
+        v[1]=Math.max(v[1],ridge-Math.max(0,depth-19)*.8);
+      }
+    }
+  }
+  // The west link to Doe is a low flat deck. A single hip across
+  // Bancroft raised it into the Heyns windows. Use the lower sample
+  // cluster only in this band, retaining the upper roof beyond the link.
+  if(b.name==='Bancroft Library'){
+    for(const v of vertices){
+      const east=(v[0]+157.6)*.95987-(v[2]+52.2)*.28045;
+      const south=(v[0]+157.6)*.28045+(v[2]+52.2)*.95987;
+      const blend=Math.min(1,(38.1-east)/.85,(south-27)/2,(68-south)/2);
+      if(blend>0)v[1]+=(5.8-v[1])*blend;
+    }
+  }
   // The mesh starts with perimeter runs. Each run omits its final corner,
   // which belongs to the next edge, and each hole has its own set of runs.
   let offset=0,segment=0;

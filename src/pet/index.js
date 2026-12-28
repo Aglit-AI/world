@@ -73,7 +73,7 @@ function start(event) {
     ? cleanLook({...pending,stay:saved?.stay??false})
     : saved||randomLook();
   playing=true;G.world.pet=l;pet.setLook(l);
-  if(pending&&!event?.returning&&(!saved||!sameLook(saved,l))){
+  if(!saved||(pending&&!event?.returning&&!sameLook(saved,l))){
     emit('pet:changed',{look:l});emit('save:request',{});
   }
   pet.s.born = false; still = 1; fightT = 0;

@@ -1,3 +1,6 @@
+import {courtCuts} from './vlsbCourt.js';
+import * as T from 'three';
+import {miniature} from './miniatures.js';
 import {osborn,boneMesh} from './deepTime.js';
 import {carvedStone} from './carvedStone.js';
 import {collectSpecimen,berkeleySpecimens} from './specimens.js';
@@ -64,40 +67,235 @@ export function specimenFigure(id){
 }
 
 import {glazing} from './glazing.js';
+import {atrium,courtBay,courtPoint} from './campusVisitFit.js';
 // Across the west wing of the reconstructed hall the open court
 // begins at x = -12.42 - .033*z. Return the reveals to the sloping wall.
 // The lower level is below the court, so keep its skirting intact.
+// Low-cost metre-scale finish for the opaque room kit only. The court
+// and display glass remain a separate single sheet with no colour map.
+function finishRoom(room,centres){
+  const mat=room.material,size=128,pixels=new Uint8Array(size*size*4);
+  let seed=1930;
+  for(let i=0;i<pixels.length;i+=4){
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    const v=seed>>>24,n=v<7?174:222+(v>>3);
+    pixels[i]=pixels[i+1]=pixels[i+2]=n;pixels[i+3]=255;
+  }
+  const grain=new T.DataTexture(pixels,size,size);
+  grain.wrapS=grain.wrapT=T.RepeatWrapping;
+  grain.generateMipmaps=true;grain.minFilter=T.LinearMipmapLinearFilter;
+  grain.magFilter=T.LinearFilter;grain.needsUpdate=true;
+  mat.map=grain;
+  // The same 14 positions repeat under each oval. Bake one small
+  // irradiance field from the actual lamp centres, shared by all levels.
+  // No per-lamp shadow maps or per-frame light loop.
+  const n=64,field=new Uint8Array(n*n);
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+    const x=(i+.5)*22/n-11,z=(j+.5)*18/n-9;
+    let energy=0;
+    for(const [a,b] of centres){
+      const d=1+.16*((x-a)**2+(z-b)**2);
+      energy+=1/(d*d);
+    }
+    field[j*n+i]=Math.min(255,Math.round(energy*160));
+  }
+  const pools=new T.DataTexture(field,n,n,T.RedFormat);
+  pools.minFilter=pools.magFilter=T.LinearFilter;pools.needsUpdate=true;
+  mat.addEventListener('dispose',()=>pools.dispose());
+  mat.customProgramCacheKey=()=> 'wallace-mineral-lamps-7';
+  mat.onBeforeCompile=shader=>{
+    shader.uniforms.wallaceLight={value:pools};
+    shader.vertexShader='varying vec3 wallaceLocal;\n'+shader.vertexShader.replace('#include <uv_vertex>',`
+      wallaceLocal=position;
+      #include <uv_vertex>
+      vec3 axis=abs(normal);
+      vMapUv=(axis.y>.7?position.xz:(axis.x>axis.z?position.zy:position.xy))/.84;
+    `);
+    shader.fragmentShader='varying vec3 wallaceLocal; uniform sampler2D wallaceLight;\n'+
+      shader.fragmentShader.replace('#include <color_fragment>',`
+        #include <color_fragment>
+        bool upperLanding=wallaceLocal.z>${atrium.r+atrium.lowerEnd+atrium.run}&&
+          abs(wallaceLocal.x-(${atrium.opening}))<1.2&&abs(wallaceLocal.y-${atrium.drop})<.003;
+        if(abs(wallaceLocal.y)<.003||upperLanding){
+          vec2 cell=floor(wallaceLocal.xz/.9);
+          float grain=texture2D(map,wallaceLocal.xz*2.15).r;
+          float band=fract(dot(cell,vec2(.38197,.61803)));
+          diffuseColor.rgb*=vec3(.96,.925,.874)*(.97+.055*band+.53*(grain-.91));
+        }
+      `).replace('#include <lights_fragment_end>',`
+        #include <lights_fragment_end>
+        vec2 floorUV=wallaceLocal.xz/vec2(22.,18.)+.5;
+        float spill=texture2D(wallaceLight,floorUV).r;
+        float within=(1.-smoothstep(8.5,9.,abs(wallaceLocal.z)))*(1.-smoothstep(13.1,13.6,wallaceLocal.y));
+        float along=wallaceLocal.z-${atrium.r};
+        float across=abs(wallaceLocal.x-(${atrium.opening}));
+        // Blend adjacent emitters along the stair. Evaluate height at
+        // the nearest point on each strip, including its actual incline.
+        float passage=0.;
+        if(along>0.&&across<1.35){
+          float station=clamp((along-1.8)/3.6,0.,6.);
+          float first=min(floor(station),5.);
+          for(int j=0;j<2;j++){
+            float panel=(first+float(j))*3.6+1.8;
+            float nearD=panel+clamp(along-panel,-.8,.8);
+            float rise=clamp((nearD-${atrium.lowerEnd.toFixed(1)})/${atrium.run},0.,1.)*${atrium.drop};
+            vec3 delta=vec3(across,along-nearD,rise+3.455-wallaceLocal.y);
+            float weight=1.-abs(station-first-float(j));
+            passage+=weight*smoothstep(0.,.7,delta.z)/(1.+.22*dot(delta,delta));
+          }
+          passage*=smoothstep(0.,.6,along);
+        }
+        // Warm indirect light over the centre of the well, falling
+        // away toward the perimeter. Keep the upper soffit lit locally.
+        // Nearest fixture on each straight run, with a second row in
+        // the wide lobby. Positions match the runs in drawCourt.
+        vec2 hall=vec2(${atrium.opening},${atrium.r+atrium.lead})-wallaceLocal.xz;
+        float eastLight=0.;
+        if(hall.x>1.19&&hall.y>6.35&&hall.y<60.65){
+          float hx=3.2+4.*clamp(floor((hall.x-1.2)*.25),0.,9.);
+          bool south=hall.y>41.75;
+          float hy=3.17+mix(${atrium.drop},${atrium.storey},south?1.:clamp((hx-2.)/34.,0.,1.));
+          vec3 offsetA=vec3(hall-vec2(hx,south?59.:8.),hy-wallaceLocal.y);
+          eastLight=smoothstep(0.,.55,offsetA.z)/(1.+.24*dot(offsetA,offsetA));
+          if(hall.x>32.){
+            for(int row=0;row<2;row++){
+              float startZ=row==0?12.:28.;
+              float hz=startZ+4.*clamp(floor((hall.y-startZ+2.)*.25),0.,row==0?11.:3.);
+              vec3 offsetB=vec3(hall-vec2(39.2-4.*float(row),hz),${atrium.storey+3.17}-wallaceLocal.y);
+              eastLight+=smoothstep(0.,.55,offsetB.z)/(1.+.24*dot(offsetB,offsetB));
+            }
+          }
+        }
+        if(abs(hall.x)<1.7&&hall.y>=42.6){
+          float hz=44.+4.*clamp(floor((hall.y-42.)*.25),0.,3.);
+          vec3 delta=vec3(hall-vec2(0.,hz),7.72-wallaceLocal.y);
+          eastLight+=smoothstep(0.,.55,delta.z)/(1.+.24*dot(delta,delta));
+        }
+        float rr=dot(wallaceLocal.xz,wallaceLocal.xz);
+        float overhead=1./(1.+.062*rr);
+        float crown=smoothstep(13.6,14.4,wallaceLocal.y);
+        reflectedLight.indirectDiffuse+=diffuseColor.rgb*(
+          vec3(1.,.82,.59)*overhead*(.12+.63*crown)+
+          vec3(.53,.46,.35)*spill*within+vec3(.9,.82,.67)*(passage+eastLight));
+      `);
+  };
+  Object.assign(room.userData,{glass:false,lightSource:false});
+}
 export function windows(group){
   const w=glazing(group,`
-    if(p.x< -10.69&&p.x> -13.22&&abs(abs(p.z)-2.95)<2.12 &&
-        abs(abs(p.y-8.965)-2.275)<1.36)discard;`);
+    ${courtCuts}
+    if(abs(p.x+5.4)<1.5&&abs(p.z+8.75)<.38&&p.y>4.553&&p.y<7.45)discard;
+    if(p.x< -10.64&&p.x> -12.73&&abs(p.z)<${courtBay.half}&&
+        ((p.y>${atrium.storey+courtBay.sill}&&p.y<${2*atrium.storey-.30})||
+         (p.y>${2*atrium.storey+.12}&&p.y<${atrium.storey+courtBay.head})))discard;`);
   const {box}=w.frame;
-  w.limit([-13.28,5.25,-5.14],[-10.6,12.68,5.14]);
-  const metal=0x4f5856,pale=0xe8e5dc;
-  for(const z of [-2.95,2.95])for(const y of [6.69,11.24]){
-    w.pane("court/"+z+"/"+y,-12.28,y-1.37,y+1.37,z,4.27,true);
-    for(const sign of [-1,1]){
-      const side=z+sign*2.12,l=1.74+.033*side;
-      box(pale,-10.72-l/2,y,side,l,2.91,.127);
-      box(pale,-11.59-.0165*z,y+sign*1.36,z,1.82+.033*z,.13,4.36);
-      box(metal,-12.27,y,side,.12,2.78,.099);
-      box(metal,-12.27,y+sign*1.36,z,.12,.091,4.26);
-      box(0xbebdb6,-10.74,y,side,.14,2.86,.088);
+  const lamps=miniature(),ids=[],centres=[];
+  w.downlight=(level,j,x,y,z)=>{
+    lamps.rod(0xfffcea,[x,y-.31,z],[x,y-.344,z],.164);
+    ids.push('wallace-atrium/downlight/'+level+'/'+j);
+    if(level===1)centres.push([x,z]);
+  };
+  w.ceilingLight=(j,x,z)=>{
+    lamps.rod(0xffd7a3,[x,14.425,z],[x,14.382,z],.157);
+    ids.push('wallace-atrium/ceiling/'+j);
+  };
+  w.limit([-38.8,4.49,-7.34],[-37.1,7.62,7.84]);
+  w.courtLight=(x,y,z)=>{
+    lamps.rod(0xfff2db,[x,y+.04,z],[x,y,z],.17);
+    ids.push('wallace-atrium/east-hall/'+(ids.length));
+  };
+  w.passageLight=(i,x,y,z,tilt,length)=>{
+    lamps.box(0xfffdee,x,y,z,.5,.055,length,tilt);
+    ids.push('wallace-atrium/north-passage/'+i);
+  };
+  const install=w.install;
+  w.install=room=>{
+    if(room)finishRoom(room,centres);
+    if(ids.length){
+      const lights=lamps.mesh(group);
+      lights.name='Wallace Atrium · Recessed lights';
+      lights.material.emissive.setHex(0xffefd2);
+      lights.receiveShadow=false;
+      Object.assign(lights.userData,{glass:false,lightSource:true,lightGroup:'wallace-atrium/downlights',ids});
     }
-    box(0xb7af9f,-10.65,y-1.33,z,.41,.12,4.53);
-    for(let i=-1;i<=1;i++)box(metal,-12.24,y,z+i*1.06,.107,2.73,.056);
-    box(metal,-12.23,y+.58,z,.095,.053,4.24);
+    install(room);
+    for(const child of group.children){
+      const part=child.userData.glazing;
+      if(!part)continue;
+      Object.assign(child.userData,{glass:part.glass,lightSource:false});
+      for(const c of part.components||[])Object.assign(c,{glass:true,lightSource:false});
+    }
+  };
+  // Ratcliff's courtyard elevation shows one sloping six-bay screen
+  // across the balconies. The slab between levels stays opaque.
+  // https://www.ratcliffarch.com/projects/uc-berkeley-valley-life-sciences-building
+  const {half,wall,skew,foot,head,sill}=courtBay;
+  const {storey}=atrium;
+  w.limit([wall-foot-.34,storey,-half-.18],[-10.52,storey+head+.1,half+.18]);
+  const steel=0x566067,stone=0xe2d9c8,glass=0xabcfdb;
+  w.surface('court/slope',6,6,(u,v)=>[...courtPoint(v,(2*u-1)*half),glass],false);
+  for(const sign of [-1,1]){
+    const z=sign*half,back=wall+skew*z;
+    w.surface('court/return/'+sign,1,6,(u,v)=>{
+      const [x,y]=courtPoint(v,z);
+      return [x+(back-x)*u,y,z,glass];
+    },false);
+    box(stone,(back-10.68)/2,storey+(head+sill)/2,z, -10.68-back,head-sill,.13);
+    for(const y of [storey+sill,storey+head]){
+      const front=courtPoint(y===storey+sill?0:1,z)[0];
+      w.frame.rod(steel,[front,y,z],[back,y,z],.055);
+    }
+  }
+  for(const [lo,hi] of [[storey+sill,2*storey-.3],[2*storey+.12,storey+head]]){
+    for(const y of [lo,hi])box(stone,-11.62,y,0,1.93,.12,2*half+.1);
+    // The floor ends at the original collision line, before the glass.
+    for(let j=-3;j<=3;j++)box(steel,-10.74,lo+.44,j*half/3,.05,.98,.05);
+    for(const h of [.22,.45,.68,.91])box(steel,-10.74,lo+h,0,.06,.04,2*half);
+  }
+  for(let j=0;j<=6;j++){
+    const z=half*(j/3-1);
+    w.frame.rod(steel,courtPoint(0,z),courtPoint(1,z),j===0||j===6?.071:.034);
+    w.frame.rod(steel,courtPoint(j/6,-half),courtPoint(j/6,half),.038);
   }
   return w;
 }
 
 export function plan(){
-  return {h:10.8,r:8.75,ceiling:14.9,works:berkeleySpecimens(),collect:collectSpecimen,
-    pitch:-.075,dist:3.06,draw({kit,group,barrier,walkIn=false,solid}){
+  return {h:atrium.h,r:atrium.r,ceiling:14.9,works:berkeleySpecimens(),collect:collectSpecimen,
+    pitch:-.075,dist:3.06,draw({kit,group,barrier,walkIn=false,solid,windows,passageLevel}){
       const {box,rod,bead}=kit;
       const white=0xf4f1eb,concrete=0xdddcd5,seam=0xbdb5a4,grey=0xbabbb9,steel=0x6b6c71,chrome=0x96979a;
+      // Continuous soffit over the two landings and inclined flight.
+      // The original seven panels are an estimated fit, not a survey.
+      if(walkIn&&passageLevel&&windows?.passageLight){
+        const {opening:x,r,lowerEnd:lo,run,lead}=atrium,hi=lo+run;
+        // Finish both level runs flush. Stop short of the stair nosings,
+        // moving entrance leaves and the fossil hall floor at d=0.
+        for(const [a,b] of [[0,lo],[hi,lead]]){
+          const y=passageLevel((a+b)/2)+.001;
+          for(const sign of [-1,1]){
+            box(0x756958,x+sign*1.02,y,r+(a+b)/2,.034,.002,b-a-.06);
+            if(sign<0&&a===hi)continue;
+            box(0x524a40,x+sign*1.178,y+.064,r+(a+b)/2,.04,.128,b-a-.06);
+          }
+          for(let d=a+.9;d<b-.2;d+=.9)box(seam,x,y,r+d,2.01,.002,.01);
+        }
+        const slope=Math.atan2(atrium.drop,run);
+        for(const [a,b,tilt] of [[0,lo,0],[lo,hi,-slope],[hi,lead,0]]){
+          const d=(a+b)/2;
+          box(0xd4cabc,x,passageLevel(d)+3.66,r+d,2.4,.3,(b-a)/Math.cos(tilt)+.09,tilt);
+        }
+        for(let i=0;i<7;i++){
+          const d=1.8+i*3.6,tilt=d>lo&&d<hi?-slope:0;
+          const y=passageLevel(d)+3.455,len=1.6/Math.cos(tilt);
+          box(0x827f76,x,y+.04,r+d,.56,.082,len+.08,tilt);
+          windows.passageLight(i,x,y,r+d,tilt,len);
+        }
+      }
       const trim=walkIn ? .25 : 0;
       box(0xe4dccb,0,-.08,-trim/2,22,.16,18-trim);
+      // Light aggregate terrazzo beneath the rope line. Thin dividers
+      // are part of the opaque kit and don't create collision ridges.
       for(let i=-11;i<=11;i++)box(seam,i*.9,.001,-trim/2,.009,.002,18-trim);
       for(let j=-9;j<=9;j++)box(seam,0,.001,j*.9,22,.002,.009);
       for(const s of [-1,1]){
@@ -122,18 +320,25 @@ export function plan(){
           panel(i%3===0?0x634f41:0x875e45,x,1.98,s*8.7,2.31,3.96,.16);
           panel(0x383633,x,.12,s*8.54,2.34,.24,.15);
           for(let j=1;j<6;j++)panel(0xbba68d,x,.69*j,s*8.605,2.3,.016,.018);
-          if(Math.abs(i)<=2&&(!opening||i!==-2)){
-            panel(0x394450,x,1.92,s*8.51,2.29,3.84,.19);
-            for(let n of [-1,1]){
-              panel(0x849998,x+.56*n,1.44,s*8.4,1.04,2.65,.076);
-              panel(0xc7cecb,x+.11*n,1.25,s*8.31,.03,.48,.09);
-            }
-            panel(0xc9d0bb,x,3.29,s*8.41,2.23,.73,.09);
+          // Joe Parks, Berkeley T-rex: pale lining, timber panels and
+          // glass display cabinetry. Only the passage is a doorway.
+          // https://commons.wikimedia.org/wiki/File:Berkeley_T-rex_-_Flickr_-_Joe_Parks.jpg
+          const exhibit=windows&&(opening?i===1||i===2:Math.abs(i)<=1);
+          if(exhibit){
+            const stile=0x535858;
+            panel(0xdecfb5,x,1.61,s*8.55,2.26,2.18,.06);
+            panel(0xad8965,x,.405,s*8.44,2.25,.66,.31);
+            for(const sign of [-1,1])panel(stile,x+sign*1.1,1.64,s*8.41,.065,2.12,.29);
+            for(const y of [.73,1.37,2.01,2.65])panel(stile,x,y,s*8.405,2.24,.046,.302);
+            windows.pane('case/'+s+'/'+i,x,.73,2.65,s*8.256,2.19);
+          }else{
+            panel(0xe8dfd0,x,2.44,s*8.55,2.307,2.99,.066);
+            panel(0x765439,x,.94,s*8.51,2.31,.058,.12);
           }
           for(const y of [6.31,10.83]){
-            box(0x7d807a,x,y,s*8.61,2.31,3.58,.18);
-            box(0xadb5ac,x,y,s*8.49,2.21,3.52,.09);
-            box(0xe3c999,x,y+1.53,s*8.35,2.19,.32,.22);
+            const stone=[0xeee9df,0xe9e4da,0xefece6][(i+4)%3];
+            box(stone,x,y,s*8.68,2.307,3.61,.15);
+            box(0xbaac98,x,y-1.76,s*8.58,2.31,.079,.1);
           }
         }
         for(const z of [-5.9,0,5.9]){
@@ -141,11 +346,19 @@ export function plan(){
           rod(concrete,[x,0,z],[x,14.7,z],.38);
           barrier(x,z,.87,.87);
           box(0x62544c,s*10.67,1.94,z,.21,3.88,5.18);
-          box(0x698286,s*10.53,1.72,z,.18,3.28,4.9);
+          box(0xe5ddce,s*10.53,2.44,z,.18,2.87,4.92);
+          box(0x997353,s*10.49,.98,z,.24,.081,5.09);
         }
         if(opening){
           barrier((-10.8+left)/2,8.6,10.8+left,.77);
           barrier((right+10.8)/2,8.6,10.8-right,.77);
+        }else if(walkIn){
+          barrier(0,-8.6,21.6,.77,0,-.22,atrium.storey-.29);
+          barrier(0,-8.6,21.6,.77,0,atrium.storey+2.9,14.9);
+          for(const sign of [-1,1]){
+            const a=sign*10.8,b=atrium.opening+sign*1.5;
+            barrier((a+b)/2,-8.6,Math.abs(a-b),.77);
+          }
         }else barrier(0,8.6*s,21.6,.77);
       }
       // Three white oval balconies and the curved flight behind the mount.
@@ -162,7 +375,7 @@ export function plan(){
       // In the walk-in room the landing slots line up with the ends of
       // the stair rails. Keep both flights ascending left to right. A
       // reversed run would pass through the heads of people below it.
-      const half=5.42,breadth=.85,start=-1.82,arc=1.50,storey=4.55;
+      const {half,breadth,start,arc,storey}=atrium;
       const near=start+breadth,far=start-breadth;
       const rim=z=>6.94*Math.sqrt(Math.max(0,1-(z/4.41)**2));
       function rail(a,b,lo,hi){
@@ -273,7 +486,8 @@ export function plan(){
           }
           if(!(j%3)){
             const [u,,v]=oval(a,y,1.4);
-            rod(0xfffcea,[u,y-.31,v],[u,y-.344,v],.164);
+            if(windows?.downlight)windows.downlight(level,j,u,y,v);
+            else rod(0xfffcea,[u,y-.31,v],[u,y-.344,v],.164);
           }
         }
         if(!walkIn||level===3)steelwork(0,Math.PI*2,40,(a,h)=>oval(a,y+h));
@@ -294,6 +508,23 @@ export function plan(){
       box(0xf6faf5,0,14.86,0,22,.22,18);
       for(let i=-9;i<=9;i++)box(concrete,i,14.7,0,.061,.23,18);
       for(let i=-8;i<=8;i+=2)box(white,0,14.64,i,22,.31,.074);
+      // Ratcliff's upward view: circular inset, eight illuminated
+      // fittings in a warm centre, and a broader pale surround.
+      function disk(ink,y,r,above){
+        const point=(u,r,h)=>[r*Math.cos(2*Math.PI*u),h,r*Math.sin(2*Math.PI*u),ink];
+        kit.surface(48,1,(u,v)=>point(u,r*v,y));
+        kit.surface(48,1,(u,v)=>point(u,r,y+v*(above-y)));
+      }
+      disk(0xdedbd1,14.48,3.57,14.63);
+      disk(0xf7f4e9,14.46,3.46,14.49);
+      disk(0x676762,14.43,2.15,14.465);
+      disk(0x83766a,14.42,2.08,14.435);
+      for(let j=0;j<8;j++){
+        const a=j*Math.PI/4,x=1.69*Math.cos(a),z=1.69*Math.sin(a);
+        rod(0x4e4943,[x,14.39,z],[x,14.425,z],.202);
+        if(windows?.ceilingLight)windows.ceilingLight(j,x,z);
+        else rod(0xffd7a3,[x,14.425,z],[x,14.382,z],.157);
+      }
       box(0x514b3e,-1.14,.11,0,4.57,.22,2.21);
       box(0x726955,-1.14,.24,0,4.61,.064,2.25);
       const mount=specimenFigure('ucmp-osborn').obj;

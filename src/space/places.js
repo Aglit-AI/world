@@ -1,4 +1,5 @@
 import {t,number} from '../i18n.js';
+import {survey} from './systems.js';
 import {account} from '../account.js';
 
 const fold=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
@@ -10,7 +11,17 @@ export function places(ui,bodies,label,distance,choose){
   const tabs=['nearby','popular','favorites'].map(k=>$('.atlas-'+k));
   const [prev,next]=pages.querySelectorAll('button');
   let layer,mode,page,rows=[],selected,query,revision=0,version='',key,saved,available=[],locked=false;
-  let planet=null,galaxies=[],patterns;
+  let planet=null,galaxies=[],patterns,catalog,loading;
+  const compact=s=>fold(s).replace(/[\s·'’.-]/g,'').replace('proximacentauri','proximacen');
+  function loadCatalog(){
+    if(catalog)return Promise.resolve(catalog);
+    return loading??=survey().then(db=>{
+      catalog=db;version='';return db;
+    }).catch(()=>{
+      loading=null;
+      if(layer==='1')status.textContent=t('space.failed','Download failed. Please try again.');
+    });
+  }
   const name=b=>planet?b.name:label(b);
   function category(b){
     if(planet)return label(planet.body);
@@ -18,7 +29,8 @@ export function places(ui,bodies,label,distance,choose){
     if(b.craft)return t('space.vehicles','Spacecraft');
     if(b.parent||b.id==='Moon')return t('space.satellites','Moons');
     if(b.galaxy)return t('space.galaxies','Galaxies');
-    if(b.type==='hole')return t('space.hole','Black hole');
+    if(b.catalogPlanet||b.exoplanet)return t('exo.planets','Exoplanets');
+    if(b.type)return t('space.'+b.type,{hole:'Black hole',pulsar:'Pulsar',whiteDwarf:'White dwarf'}[b.type]);
     if(b.star||b.id==='Sun')return t('space.stellar','Stars');
     return t('space.planets','Planets');
   }
@@ -29,8 +41,27 @@ export function places(ui,bodies,label,distance,choose){
     save.setAttribute('aria-label',active?t('space.unstar','Remove from favorites'):t('space.starPlace','Add to favorites'));
   }
   function clear(){selected=null;trip.hidden=true;}
-  function pick(b){
+  async function pick(b){
     if(!b||ui.target.disabled)return;
+    if(b.catalogPlanet&&!catalog)return;
+    const selectionRevision=++revision;
+    if(b.catalogPlanet){
+      status.textContent=t('exo.loading','Loading planetary system…');
+      try{
+        const group=await catalog.load(b.system);
+        if(selectionRevision!==revision||ui.target.disabled)return;
+        b=group.planets.find(p=>p.id===b.id);
+        status.textContent='';
+        if(!b.center){
+          selected=b;trip.hidden=false;
+          $('.atlas-destination').textContent=b.id;
+          favoriteState();updateTrip();return;
+        }
+      }catch{
+        if(selectionRevision===revision)status.textContent=t('space.failed','Download failed. Please try again.');
+        return;
+      }
+    }
     if(ui.visitPlace)return ui.visitPlace(planet?.body||b,planet?b:null,true);
     if(planet)return;
     choose(b);selected=b;trip.hidden=false;favoriteState();
@@ -41,6 +72,15 @@ export function places(ui,bodies,label,distance,choose){
     if(!selected)return;
     const km=rows.find(r=>r.body===selected)?.km;
     const guide=$('.atlas-guide');
+    if(selected.exoplanet&&!selected.center){
+      const record=selected.describe();
+      const details=record.range+' · '+record.description;
+      if(guide.textContent!==details)guide.textContent=details;
+      guide.hidden=false;
+      ui.site.hidden=ui.actions.hidden=ui.fly.hidden=true;
+      return;
+    }
+    ui.fly.hidden=false;
     const caption=[ui.detail(selected)||(selected.parent?label({id:selected.parent}):''),km==null?'':distance(km)].filter(Boolean).join(' · ');
     if(guide.textContent!==caption)guide.textContent=caption;
     guide.hidden=!caption;
@@ -58,9 +98,12 @@ export function places(ui,bodies,label,distance,choose){
     if(reset){page=0;list.scrollTop=side.scrollTop=0;}
     for(const [i,tab] of tabs.entries())tab.setAttribute('aria-pressed',String(i===mode));
     filter.hidden=!!planet||mode!==1;
+    const term=mode===3?compact(query):'';
     const items=mode===2?saved.map(id=>available.find(b=>b.id===id)||{id,name:id}):
       mode===0?rows.filter(r=>planet||r.km>0).map(r=>r.body):
-      mode===3?available.filter(b=>fold(name(b)+' '+b.id+' '+category(b)+' '+(b.alias||'')+(b.id==='Mars'?' '+ui.site.textContent:'')).includes(query)):
+      mode===3?available.filter(b=>b.catalogPlanet?
+        (b.search??=[b.id,b.alias,category(b)].map(compact).join('|')).includes(term):
+        fold(name(b)+' '+b.id+' '+category(b)+' '+(b.type?ui.detail(b)+' ':'')+(b.alias||'')+(b.id==='Mars'?' '+ui.site.textContent:'')).includes(query)):
       available.filter(b=>!filter.value||category(b)===filter.value);
     const count=Math.max(1,Math.ceil(items.length/pageSize));
     page=Math.min(page,count-1);pages.hidden=count===1;
@@ -74,6 +117,11 @@ export function places(ui,bodies,label,distance,choose){
       if(mode===0){
         const small=document.createElement('small');
         small.textContent=distance(rows.find(r=>r.body===item).km);button.append(small);
+      }
+      if(mode!==0&&(item.type||item.unplaced)){
+        const small=document.createElement('small');
+        small.textContent=item.candidate?t('hole.candidate','Black hole candidate'):item.type?category(item):t('exo.noDistance','Distance unknown');
+        button.append(small);
       }
       button.disabled=ui.target.disabled;
       button.onclick=async()=>{
@@ -92,7 +140,7 @@ export function places(ui,bodies,label,distance,choose){
     }
     list.replaceChildren(fragment);
   }
-  function tab(i){revision++;mode=i;input.value=query='';filter.value='';render(true);}
+  function tab(i){revision++;clear();mode=i;input.value=query='';filter.value='';render(true);}
   tabs.forEach((el,i)=>el.onclick=()=>tab(i));
   filter.onchange=()=>render(true);
   prev.onclick=()=>{page--;render();list.scrollTop=side.scrollTop=0;};
@@ -105,11 +153,22 @@ export function places(ui,bodies,label,distance,choose){
   input.onkeydown=e=>{if(e.key!=='Escape')e.stopPropagation();};
   input.oninput=()=>{revision++;if(!input.value)tab(1);};
   form.onsubmit=async e=>{
-    e.preventDefault();const id=++revision;
+    e.preventDefault();clear();const id=++revision;
     query=fold(input.value);
     if(!query)return tab(1);
+    // The map redraws less frequently than the index resolves. Searching
+    // during that interval still needs to see every row in the catalog.
+    if(layer==='1'&&!available.some(b=>b.catalogPlanet)){
+      status.textContent=t('exo.loading','Loading planetary system…');
+      const db=catalog||await loadCatalog();
+      if(id!==revision||!db)return;
+      if(!available.some(b=>b.catalogPlanet))available=available.concat(db.rows);
+    }
     mode=3;render(true);
-    const exact=available.find(b=>fold(name(b))===query||fold(b.id)===query);
+    const term=compact(query);
+    const exact=(layer==='1'&&catalog?.byName.get(input.value.trim()))||
+      available.find(b=>b.catalogPlanet?(b.match??=compact(b.id))===term:
+        fold(name(b))===query||fold(b.id)===query||b.alias&&compact(b.alias)===term);
     if(exact)return pick(exact);
     if(planet)return;
     const mars=available.find(b=>b.id==='Mars');
@@ -132,7 +191,8 @@ export function places(ui,bodies,label,distance,choose){
     layer=id;clear();version='';available=[];rows=[];
     key='world.space.favorites.v1.'+(account.state==='in'?account.who:'guest')+'.'+layer;
     try{saved=JSON.parse(localStorage.getItem(key)||'[]').filter(s=>typeof s==='string');}catch{saved=[];}
-    input.placeholder=layer==='1'||layer==='3'?t('space.lookup','Star name or HIP number'):t('space.search','Search destinations');
+    if(layer==='1')loadCatalog();
+    input.placeholder=layer==='1'?t('exo.search','Star, planet or black hole'):layer==='3'?t('space.lookup','Star name or HIP number'):t('space.search','Search destinations');
     input.setAttribute('aria-label',input.placeholder);
     tab(1);status.textContent='';
   }
@@ -140,10 +200,17 @@ export function places(ui,bodies,label,distance,choose){
     if(layer==='3'&&sky!==patterns){patterns=sky;version='';}
     locked=!!ground;
     rows=entries.filter(r=>belongs(r.body)).sort((a,b)=>a.km-b.km);
-    const newVersion=[bodies.length,ui.target.disabled,layer].join('/');
+    const newVersion=[bodies.length,ui.target.disabled,layer,layer==='1'&&catalog?.rows.length].join('/');
     if(version!==newVersion){
       version=newVersion;
       available=planet?planet.sites:bodies.filter(belongs);
+      if(layer==='1'){
+        // Keep the index out of the simulation, DOM select and sky renderer.
+        const special=available.filter(b=>b.type),stars=available.filter(b=>!b.type&&!b.exoplanet);
+        const holes=special.filter(b=>b.type==='hole'),rest=special.filter(b=>b.type!=='hole');
+        const worlds=catalog?.rows||[];
+        available=[...holes.slice(0,2),...worlds.slice(0,2),...rest,...holes.slice(2),...worlds.slice(2,12),...stars,...worlds.slice(12)];
+      }
       if(layer==='0'){
         const order=['Sun','Mercury','Venus','Earth','Moon','Mars','Jupiter','Saturn','Uranus','Neptune'];
         const rank=b=>order.includes(b.id)?order.indexOf(b.id):b.craft?10:11;
@@ -160,7 +227,7 @@ export function places(ui,bodies,label,distance,choose){
         // Search, places and favourites use the same catalogue as the
         // visible point field. Keep it out of the orbital simulation.
         for(const b of galaxies)if(!known.has(b.id))available.push(b);
-        available.sort((a,b)=>Number(!!b.galaxy)-Number(!!a.galaxy));
+        available.sort((a,b)=>Number(b.type==='hole')-Number(a.type==='hole')||Number(!!b.galaxy)-Number(!!a.galaxy));
       }
       const old=filter.value;
       filter.replaceChildren(new Option(t('map.all','All places'),''));
