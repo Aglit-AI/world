@@ -1855,7 +1855,7 @@ function pickFocus() {
   let speaker = null, speakerScore = Infinity;
   for (let i = 0; i < near.length + (bench ? 1 : 0); i++) {
     const it = i === near.length ? bench : near[i];
-    if (!it.enabled) continue;
+    if (!it.enabled || it.kind === 'mount') continue;
     const dx = it.x - p.x, dz = it.z - p.z, d = Math.hypot(dx, dz);
     if (d > C.INTERACT_RANGE + it.radius || Math.abs(it.y - p.y) > 3.6) continue;
     let score = Math.max(0, d - it.radius);
@@ -1878,7 +1878,7 @@ function pickFocus() {
   }
   if (best?.kind === 'artwork' && speaker &&
       (speaker.ref.def.routine?.artVisitor || best.ref === 'berkeley-campanile')) best = speaker;
-  G.focus = best;
+  G.focus = best || G.sys.mount?.ridePrompt() || null;
 }
 function updateArea() {
   const p = G.player.pos, cur = G.env.area;

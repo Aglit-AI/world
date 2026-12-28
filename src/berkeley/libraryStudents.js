@@ -4,6 +4,8 @@
 // https://www.lib.berkeley.edu/visit/morrison
 // https://www.lib.berkeley.edu/visit/bancroft/mark-twain-papers
 // https://ieas.berkeley.edu/node/421
+// Historical exhibit in the modeled gallery, March–August 2026.
+// https://update.lib.berkeley.edu/2026/02/18/brown-gallery-exhibit-the-etruscans-uncovered-the-phoebe-a-hearst-collection-at-uc-berkeley/
 import {G} from '../core.js';
 import {NPCS,DIALOGUES} from '../data.js';
 import {dressStudent} from './studentLooks.js';
@@ -11,6 +13,18 @@ import {dressStudent} from './studentLooks.js';
 // Locations use the same metric frame as the playable floor, never street grade.
 // The third line is an alternate opening, followed by the same reply.
 const groups={
+ // Fictional dialogue. Berkeley's Bioscience-Tour documents the paired
+ // specimens, computer stations and cookbook collection inside 2101.
+ 'wallace-atrium':{'2':[
+   ['Anika','MCB · Koshland Library',-24.02,37.14,-1.9,'F','#487c65',
+    'I told my lab partner to meet me by the dinosaur.',
+    'He’s downstairs with the T. rex. I’m up here with the baby Triceratops. We’ve both been on time for twenty minutes.',
+    'Next time I’m sending a species name with the room number.'],
+   ['Ravi','Nutritional Sciences · Koshland',-29.55,47.55,.8,'M','#954c38',
+    'Did you know they keep cookbooks behind the research computers?',
+    'I came in to look up enzyme kinetics. Now I’m trying to figure out if my rice cooker can make flan.',
+    'How much of a custard recipe can I cite in a lab report?']
+ ]},
  'cal-doe-main':{
   '1':[
    ['Leena','English · Morrison',-14.4,10.2,-1.4,'F','#206568',
@@ -25,6 +39,10 @@ const groups={
     'Dev, try typing “recursion” into my Cats project.',
     'It autocorrects to “recession.” My dad wants me to switch majors.',
     'I let my dad test the autocorrect project. Huge mistake.'],
+   ['Pia','Classics · Brown Gallery',-11.34,21.78,0,'F','#873d39',
+    'We’re supposed to figure out what people cared about from the things they left behind.',
+    'If anyone excavates my backpack, they’ll think we worshipped the little fork from the pasta salad.',
+    'The Hearst collection has Etruscan metalwork. My collection has three bent forks.'],
    ['Samir','Research assistant · Circulation',61.8,6.8,1.55,'M','#2a666f',
     'Did you come through 190 too?',
     'I told my group to meet at the library. One’s upstairs in Doe. One’s three floors down. One’s in Oakland.',
@@ -66,13 +84,26 @@ const groups={
     'I should probably order Jules another coffee.']
  ]},
  'campus-slot-22':{'2':[
-   ['Ellis','American literature · Bancroft',-2,-5.5,.9,'M','#3d4589',
+   ['Ellis','American literature · Bancroft',.94,-6.48,-1.1,'M','#3d4589',
     'I’m here for the Mark Twain Papers.',
     'I thought my essay was due next Friday. I’d love to see how Samuel Clemens asked for an extension.',
     'How funny do you have to be to get an extension on a humor essay?']
  ]},
- 'campus-slot-11':{'3':[
-   ['Mei','Japanese reading group · Starr',2.6,-13.55,-1.4,'F','#76362f',
+ 'campus-slot-11':{
+  '2':[
+   ['Hana','East Asian history · Level 2',12.55,-33.86,2.1,'F','#365959',
+    'I said “meet me on the second floor.” Everyone went upstairs.',
+    'You walk in on three. That’s twenty minutes of our group project I’m never getting back.',
+    'Are you here for the history study group, or did you also just discover what floor this is?']
+  ],
+  '4':[
+   ['Jun','Korean language · Level 4',-6.96,-18.1,1.33,'M','#683b2c',
+    'I’m learning Korean vocabulary with a timer.',
+    'Every time the sun moves the pattern on the desk, I’m supposed to know ten more words. It’s been cloudy. Huge day for me.',
+    'See those bronze screens? Best study timer on campus.']
+  ],
+  '3':[
+   ['Mei','Japanese reading group · Starr',11.38,-10.94,-1.52,'F','#76362f',
     'I got through a whole page without looking anything up.',
     'Then I turned it over. That was the list of everyone who worked on the book.',
     'I was feeling really good about my Japanese for one whole page.']
@@ -90,7 +121,9 @@ export function libraryStudents(retire){
   const group=groups[floor?.building]?.[site?.id];
   if(!group){if(active)reset();return}
   const doe=floor.building==='cal-doe-main';
-  const matches=o=>o.visible&&o.userData?.entrance===floor.building&&(!doe||o.readerFloor?.obstacles===site.obstacles);
+  const bio=floor.building==='wallace-atrium';
+  const matches=o=>o.visible&&(bio?o.userData?.gallery===floor.building&&!!o.koshland:
+   o.userData?.entrance===floor.building&&(!doe||o.readerFloor?.obstacles===site.obstacles));
   if(active===group&&host?.parent===G.three.scene&&matches(host))return;
   reset();
   host=G.three.scene.children.find(matches);
@@ -103,8 +136,8 @@ export function libraryStudents(retire){
    if(doe&&!host.readerFloor.supports(x,y,z))continue;
    if(!floor.rooms.some(r=>r.kind!=='stairs'&&x>r.x+.42&&x<r.x+r.w-.42&&z>r.z+.42&&z<r.z+r.d-.42))continue;
    if(site.obstacles.some(([a,b,c,w,h,d])=>b<y+1.85&&b+h>y+.06&&Math.abs(x-a)<w/2+.45&&Math.abs(z-c)<d/2+.45))continue;
-   const spot=host.localToWorld(host.position.clone().set(x,y,z+(floor.frame?.zInset||0)));
-   const facing=host.rotation.y+yaw;
+   const spot=(bio?host.koshland:host).localToWorld(host.position.clone().set(x,y,z+(floor.frame?.zInset||0)));
+   const facing=host.rotation.y+yaw+(bio?Math.PI:0);
    if(!looks.has(id)){
     const k=name.charCodeAt(0)+i;
     const model={height:[1.62,1.73,1.68,1.78][k%4],skin:['#aa6646','#efb780','#865032','#fed1ae','#d79265'][k%5],

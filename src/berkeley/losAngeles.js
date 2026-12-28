@@ -84,7 +84,7 @@ function facade(b,kit){
     for(let j=0;j<n;j++){
       const a=(j+.5)*l/n;
       for(const y of [base+3.2,base+7.35]){
-        band(a,y,.07,1.54,2.7,.1,glass);
+        band(a,y,.07,1.54,2.7,.1,glass,'pane');
         band(a,y,.15,.09,2.7,.1,trim);
         band(a,y-1.32,.12,1.9,.2,.26,pale);
       }

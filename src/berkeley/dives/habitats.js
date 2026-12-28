@@ -76,22 +76,23 @@ export function habitats(T,scene,location,bottom,clock,mobile,rocks){
   const schooling=new Set(['Clupeidae','Engraulidae','Atherinidae','Osmeridae','Caesionidae','Myctophidae','Carangidae','Scombridae']);
   const swimmers=new Map();
   function swim(){
-    for(const [spec,spot] of swimmers){
+    for(const [spec,patrol] of swimmers){
       const mesh=active.get(spec);
       if(!mesh)continue;
       const radius=spec.shape==='angler'?.26:Math.min(8,2+spec.size);
       for(let i=0;i<mesh.count;i++){
-        const a=spot.angle+clock.value*(spec.size>5?.085:.16)-Math.ceil(i/2)*.24;
-        const r=radius+(i%2?1:-1)*Math.ceil(i/2)*.28;
+        const spot=patrol[i],member=spot.member||0;
+        const a=spot.angle+clock.value*(spec.size>5?.085:.16)-Math.ceil(member/2)*.24;
+        const r=radius+(member%2?1:-1)*Math.ceil(member/2)*.28;
         temp.position.set(spot.px+r*Math.sin(a),-spot.depth,spot.pz+r*Math.cos(a));
-        temp.rotation.y=a;temp.scale.setScalar(spot.scale*(1-.09*Math.sin(i*2)));temp.updateMatrix();
+        temp.rotation.y=a;temp.scale.setScalar(spot.scale*(1-.09*Math.sin(member*2)));temp.updateMatrix();
         mesh.setMatrixAt(i,temp.matrix);
       }
       mesh.instanceMatrix.needsUpdate=true;
     }
   }
   let lastX,lastZ,lastY;
-  let drift,loading,pending=[],sampleDepth,sampleFloor,recheck=0;
+  let reports,drift,loading,pending=[],sampleDepth,sampleFloor,recheck=0;
   function update(x,y,z){
     const floor=bottom(x,z),near=floor-y<=(mobile?25:35);
     const changed=sampleDepth==null||Math.abs(y-sampleDepth)>=12||
@@ -100,7 +101,7 @@ export function habitats(T,scene,location,bottom,clock,mobile,rocks){
       loading=new AbortController();
       const {signal}=loading;
       recheck=clock.value+1.5;
-      import('../../wildlife/seaCatalog.js').then(({neighbors})=>neighbors(loc,location.seed,mobile,signal,floor,y)).then(({found:extra,drift:layers})=>{
+      reports=import('../../wildlife/seaCatalog.js').then(({neighbors})=>neighbors(loc,location.seed,mobile,signal,floor,y)).then(({found:extra,drift:layers})=>{
         if(signal.aborted)return;
         drift=layers;
         sampleDepth=y;sampleFloor=near?floor:null;
@@ -125,7 +126,9 @@ export function habitats(T,scene,location,bottom,clock,mobile,rocks){
       for(const id of at(x+u,z+v)||[])nearby.add(id);
     }
     for(const spec of roster){
-      const {shape,spacing,size,min,max,mode}=spec;
+      const {shape,size,min,max,mode}=spec;
+      const little=spec.regional&&(shape==='fish'||shape==='lantern')&&size<=.55;
+      const spacing=little?5:spec.spacing;
       const water=mode==='water',squid=shape==='squid';
       const id=spec.row?.[0]||23,range=squid?32:radius;
       const moving=water||['crab','octopus','lobster','shrimp','rockfish'].includes(shape);
@@ -133,11 +136,15 @@ export function habitats(T,scene,location,bottom,clock,mobile,rocks){
       const authored=!spec.row||spec.sites.includes(site);
       if(!spec.regional&&!authored&&!nearby?.has(id)){release(spec);continue}
       const visitor=visitors.has(shape)||shape==='fish'||shape==='lantern';
-      const tracked=swimmers.get(spec);
+      const tracked=swimmers.get(spec)?.[0];
       // Keep the same patrol across vertical bands and cell boundaries.
-      if(tracked&&(tracked.px-x)**2+(tracked.pz-z)**2+(tracked.depth-y)**2<(range+12)**2)continue;
+      const reach=little?13:range+12;
+      if(tracked&&(tracked.px-x)**2+(tracked.pz-z)**2+(tracked.depth-y)**2<reach*reach)continue;
       const shoal=(shape==='fish'||shape==='lantern')&&size<=.55&&schooling.has(spec.row?.[6]);
-      const cap=shoal?(mobile?3:5):shape==='krill'?(mobile?12:24):visitor||squid||shape==='angler'?1:
+      // Each patrol uses a separately checked local route, sharing one mesh.
+      const members=shoal?(mobile?3:5):1;
+      const routes=little?(mobile?4:7):1;
+      const cap=shoal||little?routes*members:shape==='krill'?(mobile?12:24):visitor||squid||shape==='angler'?1:
         spec.regional?(mobile?3:6):shape==='rockfish'?(mobile?5:9):
         shape==='grass'?(mobile?55:90):shape==='kelp'?(mobile?20:36):
         size<.6?(mobile?18:30):(mobile?9:17);
@@ -171,7 +178,7 @@ export function habitats(T,scene,location,bottom,clock,mobile,rocks){
           const shallow=Math.max(min,size*(visitor?.34:.18)),deep=Math.min(floor-size*.4,max);
           if(deep<shallow)continue;
           // Pelagic strata are fixed independently of the viewer's exact depth.
-          const step=shape==='krill'?2:spec.regional?8:squid?160:shape==='angler'?55:15,level=Math.max(0,Math.round((y-shallow)/step));
+          const step=shape==='krill'?2:little?4:spec.regional?8:squid?160:shape==='angler'?55:15,level=Math.max(0,Math.round((y-shallow)/step));
           depth=Math.min(deep,shallow+(level+random(i,j,salt+5)*.44)*step);
           if(squid&&home)depth=1200;
           if(shape==='otter'&&home)depth=1.4;
@@ -196,10 +203,14 @@ export function habitats(T,scene,location,bottom,clock,mobile,rocks){
       if(!candidates.length){release(spec);continue}
       candidates.sort((a,b)=>a.distance-b.distance);
       const mesh=active.get(spec)||batch(spec,cap);
-      if(visitor||shape==='angler')swimmers.set(spec,candidates[0]);
-      if(shoal){
-        const anchor=candidates[0];
-        for(let i=0;i<cap;i++)candidates[i]=anchor;
+      if(visitor||shape==='angler'){
+        const patrol=candidates.slice(0,routes);
+        candidates.length=0;
+        for(const anchor of patrol){
+          candidates.push(anchor);
+          for(let member=1;member<members;member++)candidates.push({...anchor,member});
+        }
+        swimmers.set(spec,candidates);
       }
       if(shape==='krill'){
         // One small sample of a swarm in a single instanced batch.
@@ -269,5 +280,5 @@ export function habitats(T,scene,location,bottom,clock,mobile,rocks){
       }
     }
   }
-  return {update,clear,pick,driftAt:depth=>drift?.(depth)||0};
+  return {update,clear,pick,ready:()=>reports,driftAt:depth=>drift?.(depth)||0};
 }

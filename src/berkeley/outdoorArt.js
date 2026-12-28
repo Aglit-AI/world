@@ -3,6 +3,16 @@ import {N} from './projection.js';
 // Geographic center and pedestrian viewing position are deliberately distinct.
 // Only the mounted mesh supplies the interaction. Routes work before tile load.
 export const outdoorArt={
+  'caltech-fleming-cannon':{
+    name:'Fleming Cannon',place:'Caltech · Olive Walk',type:'historic landmark',
+    material:'Painted carriage and metal',credits:[],
+    tags:['Fleming House','red cannon','Olive Walk','Pasadena','Caltech'],
+    hint:'Look south of Olive Walk in front of Fleming House.',
+    fact:'Caltech’s walking tour dates this 1.3-ton landmark to around 1870. It marks Commencement and the end of each academic term.',
+    center:[34.13680174,-118.12315464],view:[34.13683726,-118.12315464],
+    pitch:-.12,model:'fleming',radius:1.76,clearance:0,
+    inspectionFootprint:[3.52,1.94,0],status:'draft',trainingEligible:false
+  },
   'berkeley-campanile':{
     name:'The Campanile (Sather Tower)',year:1915,yearEvent:'completion',artist:'John Galen Howard',
     material:'Granite, steel and white marble',type:'bell tower',place:'UC Berkeley',height:93.5736,

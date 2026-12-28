@@ -16,6 +16,7 @@ const stub = (...points) => ({...passage(...points),limitEnd:true});
 
 export const mallTokyo = {
   id: 'yaechika',
+  lowerGuide:true,
   visitorMap: 'https://www.yaechika.com/floormap/',
   name: 'Yaesu Shopping Mall',
   city: 'Tokyo',

@@ -55,7 +55,9 @@ export function shoppingCenter(data,frame){
       if(edge>=0)faces.set(edge,{shops:names?names.split('|'):[],main:names===rows[0][2]});
     }
     if(![...faces.values()].some(f=>f.main))continue;
-    const art={id,wall,faces,entryId:'stanford-shopping-'+id,approach:9.4,pitch:-.11};
+    // Only the cut pavilion has a walkable door. The remaining signs
+    // sit on continuous shell walls and must never register as entrances.
+    const art={id,wall,faces};
     if(id==='apple'&&!pavilion(h,cell,art,frame))continue;
     Object.assign(h,{campusArt:art,name:rows[0][2].split('|')[0],height,
       tiered:true,shape:'flat',unknown:false,pitched:false,colour:id==='bloomingdales'?milk:sand,
@@ -78,10 +80,6 @@ function wall(b,kit){
     const [s,plaque,f]=p(a,base+y,0);
     signs.push({name,engraved:true,plaque,letterHeight:h,projection:d,light,theme:{tint:t},
       front:{a:s,c:f,nx:dz,nz:-dx,l:w}});
-  };
-  const entry=(a,d=0)=>{
-    const [s,,f]=p(a,base,d);
-    b.doors.push({x:s,z:f,primary:main&&!b.doors.some(v=>v.primary),length:3.1,normal:Math.atan2(dz,-dx)});
   };
   const rise=cap-base;
   if(id==='apple'&&main){
@@ -133,7 +131,6 @@ function wall(b,kit){
     const a=(j+.5)*step;
     const dark=/Burberry|Tesla|Sephora|Piana|Vuitton|Aritzia/.test(name);
     const tint=dark?night:timber?oak:/Hermès/.test(name)?'#e79f52':/Occitane/.test(name)?'#efc148':milk;
-    entry(a);
     if(!anchor&&step>w+2){
       // Flank broad shop windows with additional display bays, keeping
       // neighbouring store names on separate, uninterrupted fascias.

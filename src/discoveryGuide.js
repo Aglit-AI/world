@@ -6,10 +6,9 @@ import {journalId} from './animalIdentity.js';
 import {guideLabel,plantLabel} from './fieldLabels.js';
 import {plantGuide} from './plantNotes.js';
 import {plantId} from './berkeley/plantIdentity.js';
-import {readPage,listPage} from './speciesReader.js';
-import {cellAt,cellRows,surveyRows} from './wildlife/grid.js';
-import {regionalBirds} from './wildlife/birdRanges.js';
-import {inArea} from './wildlife/distribution.js';
+import {readPage} from './speciesReader.js';
+import {nearbySpecies} from './localSpecies.js';
+import {gardenArea} from './wildlife/distribution.js';
 import {sightingsFor} from './sightingMap.js';
 import {menuIcon} from './worldMenu.js';
 import {speciesPager} from './speciesPager.js';
@@ -70,13 +69,11 @@ async function marinePage(query,mark,isUnseen,signal){
   return {part};
 }
 
-// These plantings are part of World’s fitted Durant garden, separate from
-// the regional wildlife survey. The pin is the shared public approach.
-const garden={name:'Durant Hall · Berkeley',lat:37.87093,lon:-122.25989,radius:.15,zoom:17};
 function addGarden(rows){
   for(const key of ['Cork Oak','Saucer magnolia','Yellow fortnight lily']){
     const scientific=plantGuide(key).scientific;
-    if(!scientific)continue;
+    const garden=gardenArea(scientific);
+    if(!garden)continue;
     const other=rows.get(scientific);
     if(!other)rows.set(scientific,[key,scientific,'Plantae','',plantLabel(key),'',[garden]]);
     else rows.set(scientific,[...other.slice(0,6),[garden],true]);
@@ -91,24 +88,9 @@ async function regional(book,area,point,group,signal){
     for(const sheet of sheets)for(const row of sheet)rows.set(row[1],row);
     if(!group||group==='plant')addGarden(rows);
   }else{
-    const {lat,lon}=point,keys=book.keys.filter((k,i)=>inArea(book.cities[i],lat,lon));
-    const labels=new Map();
-    const reads=keys.map(async key=>{
-      const parts=await Promise.all(book.pages[key].map((_,i)=>listPage(key,i,spanish?'es':'en',signal)));
-      for(const page of parts)for(const r of page)if(r[2])labels.set(r[1],r[2]);
-    });
-    // Bind both request groups to this load before either can reject on
-    // a fast filter change. Labels may fall back to the scientific name.
-    const [sheets,,birds]=await Promise.all([
-      Promise.all([...keys.map(k=>surveyRows(k,signal)),cellRows(cellAt(lat,lon),signal)]),
-      Promise.all(reads).catch(()=>signal.throwIfAborted()),
-      regionalBirds(lat,lon,signal).catch(()=>{signal.throwIfAborted();return []})
-    ]);
-    for(const sheet of sheets)for(const [id,sci,cl,family] of sheet){
-      if(!rows.has(sci))rows.set(sci,[id,sci,cl,family,labels.get(sci)||'']);
-    }
-    for(const b of birds)if(!rows.has(b.name))rows.set(b.name,[b.num,b.name,b.cl,b.family,b.en,b.es]);
-    if(keys.includes('berkeley'))addGarden(rows);
+    const {species,surveys}=await nearbySpecies(book,point,signal);
+    for(const {num,name,cl,family,en,es} of species)rows.set(name,[num,name,cl,family,en||'',es||'']);
+    if(surveys.some(s=>s.key==='berkeley'))addGarden(rows);
   }
   signal.throwIfAborted();
   return [...rows.values()];
@@ -168,7 +150,7 @@ export function discoveryGuide(host,state,here,openRegion){
     const heading=node('strong','',name),sub=node('small','',name===row[1]?row[3]||labels[cl]:row[1]);
     const text=node('span');
     text.append(heading,sub);
-    button.title=t('discovery.locate','Show possible locations for {species}',{species:name});
+    button.title=t('discovery.locate','Show locations for {species}',{species:name});
     button.disabled=!openRegion;
     button.append(text);
     button.insertAdjacentHTML('beforeend',menuIcon('Map'));
@@ -229,7 +211,7 @@ export function discoveryGuide(host,state,here,openRegion){
     if(sea)group.value='';
     search.placeholder=sea?t('nature.latinPrefix','Genus or scientific name'):t('nature.search','Name or family');
     search.setAttribute('aria-label',search.placeholder);
-    notice.textContent=openRegion?t('discovery.hint','Choose a species to see possible locations and plan your trip.'):
+    notice.textContent=openRegion?t('discovery.hint','Choose a species to see locations and plan your trip.'):
       t('discovery.real','Open this Journal in the real world to explore locations.');
     marineQuery=sea?q:null;items=[];
     busy();

@@ -8,7 +8,8 @@ export const popularSights = [
   [37.71548, -119.67723, 'Tunnel View · Yosemite', 'Sights'],
   [-33.98748, 18.43259, 'Kirstenbosch · Cape Town', 'Gardens'],
   [34.1184, -118.30051, 'Griffith Observatory · Los Angeles', 'Sights'],
-  [48.86103, 2.33571, 'Louvre Pyramid · Paris', 'Sights'],
+  // West plaza, 60 m west and 19 m north of the apex (reviewed/sites.js).
+  [48.8611977, 2.3350397, 'Louvre Pyramid · Paris', 'Sights', 'louvre-court'],
 
   [37.78027, -122.51128, 'Lands End Coastal Trail · San Francisco', 'Trails'],
   [37.88525, -122.26286, 'Rose Garden · Berkeley', 'Gardens'],

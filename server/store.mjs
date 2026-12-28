@@ -30,6 +30,7 @@ import { plans as wellesleyPlans, davisPlans as wellesleyMuseumPlans } from '../
 import { plans as libraryPlans } from '../src/berkeley/libraryPlans.js';
 import {galleryPlans} from '../src/berkeley/galleryPlans.js';
 import {fortPlans} from '../src/berkeley/fortPlan.js';
+import {washingtonPlans} from '../src/berkeley/washingtonPlan.js';
 import {khufuPlans} from '../src/berkeley/khufuPlan.js';
 import { villageTables, useVillages } from './village-store.mjs';
 
@@ -225,7 +226,7 @@ export function open(dir, opts = {}) {
     layout TEXT NOT NULL, PRIMARY KEY(building,revision,floor_id)
   ) WITHOUT ROWID`);
   const seedFloor=db.prepare('INSERT OR IGNORE INTO building_floor_plans(building,floor_id,revision,layout) VALUES(?,?,?,?)');
-  tx(()=>{for(const plan of [...galleryPlans,...fortPlans,...khufuPlans,...libraryPlans,...wellesleyPlans,...wellesleyMuseumPlans,...beckmanPlans,...davisPlans,...Object.values(wingPlans).flat()])seedFloor.run(plan.building,plan.id,plan.revision,JSON.stringify(plan))});
+  tx(()=>{for(const plan of [...galleryPlans,...fortPlans,...washingtonPlans,...khufuPlans,...libraryPlans,...wellesleyPlans,...wellesleyMuseumPlans,...beckmanPlans,...davisPlans,...Object.values(wingPlans).flat()])seedFloor.run(plan.building,plan.id,plan.revision,JSON.stringify(plan))});
   const readFloors=db.prepare('SELECT layout FROM building_floor_plans WHERE building=? AND revision=? ORDER BY floor_id');
   const floorPlans=(id,rev)=>readFloors.all(id,rev).map(row=>JSON.parse(row.layout));
   log('store: open');

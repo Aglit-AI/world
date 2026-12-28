@@ -85,7 +85,7 @@ export function decode(b, p, signature) {
     side.sash = mix.lerp(new T.Color(surface),masonry?.48:.27).getHex();
     side.sill = shade(surface,masonry?1.16:1.06);
   }
-  function decorate(edge,at,ground,top,length,primary,reportDoor) {
+  function decorate(edge,at,ground,top,length,primary,reportDoor,reportPane) {
     const side = faces.get(edge);
     if (!side?.windows.length && !side?.doors.length) return false;
     const {surround,sash,sill} = side;
@@ -145,6 +145,7 @@ export function decode(b, p, signature) {
       // below the sill, even on the smallest surviving pane.
       at(d,y-h/2-ledge*.42,w+frame*3,ledge,sill,masonry?.376:.316);
       const divisions=w>3.2?3:w>1.65?2:1;
+      reportPane?.(d,y,w,h,divisions>1,h>1.6?y+h/2-Math.min(h*.34,masonry?.62:.48):null);
       for (let j=1;j<divisions;j++)
         at(d+w*(j/divisions-.5),y,bar,h+frame,sash,.256);
       if (h>1.6) {

@@ -62,6 +62,9 @@ export function havilandArt(b,{i,ring,sign,ground,box,quad,signs,store,offset}){
   function door(a,y,w,h,side,primary,finish=metal){
     const [px,,pz]=point(a,y,0);
     const entry={x:px,z:pz,length:w,normal:yaw,primary};
+    // Preserve the drawn sill. At the west portico the stair landing
+    // is raised above the terrain used by ordinary street entrances.
+    if(key==='haviland')entry.havilandSill=y;
     b.doors.push(entry);
     if(primary)b.entry={...entry,id:'cal-'+key+'-'+side,side,approach:key==='haviland'?10:5,
       evidence:key==='hesse'||key==='obrien'?'estimated from campus entrance description':'surveyed path endpoint'};
@@ -151,10 +154,25 @@ export function havilandArt(b,{i,ring,sign,ground,box,quad,signs,store,offset}){
     const rise=Math.max(0,y-grade(a,5.8)),steps=Math.max(1,Math.ceil(rise/.16));
     const foot=Math.min(y-.24,grade(a,2.3)-.12);
     block(a,(y+foot)/2,1.17,5.72,y-foot,2.4,stone,true);
+    // The body can touch the next riser before the foot probe reaches it.
+    // Keep the flat landing, but sample one approach beneath the brick treads.
+    if(store&&offset){
+      const [cx,,cz]=point(a,y,2.37+3.43/2);
+      const left=grade(a-2.23,5.8),center=grade(a,5.8),right=grade(a+2.23,5.8);
+      store.add(solid(cx+offset.x,cz+offset.z,2.23,3.43/2,yaw,
+        offset.y+Math.min(left,center,right,y)-.35,offset.y+y,'smooth',{noGrip:true,
+          sampleTop(px,pz){
+            const dx=px-offset.x-cx,dz=pz-offset.z-cz;
+            const u=Math.max(-1,Math.min(1,(dx*nz-dz*nx)/2.23));
+            const toe=center+Math.abs(u)*((u<0?left:right)-center);
+            const t=Math.max(0,Math.min(1,.5+(dx*nx+dz*nz)/3.43));
+            return offset.y+y+t*(Math.min(y,toe)-y);
+          }}));
+    }
     for(let k=0;k<steps;k++){
       const d=2.37+3.43*(k+.5)/steps,h=y-rise*k/steps;
       const base=Math.min(grade(a,d)-.15,h-.18);
-      block(a,(base+h)/2,d,4.46,h-base,3.43/steps+.008,k%2?brick:0xa95e48,true);
+      block(a,(base+h)/2,d,4.46,h-base,3.43/steps+.008,k%2?brick:0xa95e48);
       for(const s of sides)block(a+s*2.36,h+.035,d,.31,.42,3.43/steps+.01,stone);
     }
     door(a,y,2.42,2.78,'west',true,wood);

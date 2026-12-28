@@ -100,6 +100,7 @@ function onKeyDown(e) {
   if (e.ctrlKey || e.altKey) return;                // leave browser shortcuts alone
   lastDevice = 'kbm';
   if (e.repeat) return;
+  if (code === 'KeyF' && G.focus?.kind === 'mount') return;
   keys[code] = true;
   const b = KEY_BUTTON[code];
   if (b === 'confirm' && e.target && e.target.tagName === 'BUTTON') return;   // the browser clicks a focused button itself
@@ -167,7 +168,7 @@ function onMouseMove(e) {
   // Captured mice and drags already steer the camera. In a free cursor
   // browser aim through the pixel under the pointer on the game canvas.
   cursorX=cursorY=0;
-  const flight=over&&(G.player.ride?.space||G.sys.space?.airborne);
+  const flight=over&&(G.player.ride?.space||G.sys.space?.airborne||G.sys.real?.underwater);
   if(flight){
     const box=canvas.getBoundingClientRect();
     if(box.width&&box.height){
@@ -390,7 +391,8 @@ export function update(dt) {
   // Jump stay independent, including when a thumb is on the stick.
   const ride=G.player.ride;
   const powered=G.mode==='play'&&(G.sys.space?.airborne||ride?.space);
-  if(!powered||locked||dragButtons||G.uiHold||fromTouch()||lastDevice!=='kbm')cursorX=cursorY=0;
+  const aiming=powered||(G.mode==='play'&&G.sys.real?.underwater);
+  if(!aiming||locked||dragButtons||G.uiHold||fromTouch()||lastDevice!=='kbm')cursorX=cursorY=0;
   it.aimX=cursorX;it.aimY=cursorY;
   const navigating=G.sys.space?.navigating;
   const keyBoost=powered&&kbm.jump;
@@ -398,7 +400,7 @@ export function update(dt) {
   if(it.boost&&ride?.space){
     if(G.sys.space?!G.sys.space.airborne:G.player.grounded)ride.takingOff=true;
   }
-  if(it.boost&&!navigating&&len<=.05)it.moveZ=1;
+  if(it.boost&&!navigating&&len<=.05&&!virt.jump&&!pad.jump)it.moveZ=1;
   if(navigating&&keyBoost&&keys.KeyW&&!mx&&mz>0)it.moveZ=0;
   it.jumpHeld=!!(virt.jump||pad.jump||kbm.jump&&!powered);
   it.sprint=held('sprint')||it.boost;
@@ -418,6 +420,7 @@ export function update(dt) {
   it.interactHeld = held('interact');
   it.lockOn = pressed.lockOn;
   it.drop = pressed.drop;
+  it.dropHeld = held('drop');
   it.confirm = pressed.confirm;
   it.cancel = pressed.cancel;
   it.switchTo = pendSwitch; pendSwitch = 0;

@@ -4,11 +4,54 @@
 import {box as solid} from '../climb/solids.js';
 import {surface} from './campusMasonry.js';
 import {libraryEntrance} from './caltechTechHub.js';
-import {hallFrame} from './caltechHallPlan.js';
+import {hallFrame,hallApproach} from './caltechHallPlan.js';
 
 const half=hallFrame.width/2,outer=hallFrame.depth/2,pitch=hallFrame.width/3;
-const inset=7.35,post=.56,columns=[-half,-pitch/2,pitch/2,half];
+const inset=hallApproach.inset,post=.56,columns=[-half,-pitch/2,pitch/2,half];
 const cream='#eee8da',stone='#d9d3c8';
+// The library guide locates the ramp, not its profile. Estimate two
+// tapered approaches along the arcade, keeping the outer walk clear.
+// No indoor floor or active lift stops on the visitor side of the glass.
+export function hallLanding(h,cell){
+  const art=h.campusArt;
+  if(!art.pavilion||!cell?.sites||!art.walkEdges)return;
+  const {x,inset,depth,half,run,rise}=hallApproach;
+  const cx=h.anchor.x+x,inner=h.anchor.z-inset-.12,cz=inner-depth/2;
+  const id='caltech-tower/1/nw-approach';
+  if(cell.sites.some(site=>site.id===id))return;
+  // Use the same outdoor walking hook as Parsons, without a room map.
+  art.mapAt??=()=>undefined;
+  cell.sites.push({kind:'monument',id,x:cx,z:cz,glass:false,lightSource:false,
+    draw(site,ground,{tri},store,offset){
+      const y=(Number.isFinite(h.base)?h.base:ground(h.anchor.x,h.anchor.z))+rise;
+      const extent=half+run;
+      const toe=side=>ground(cx+side*extent,cz);
+      const west=toe(-1),east=toe(1);
+      const height=a=>y+((a<0?west:east)-y)*Math.max(0,Math.abs(a)-half)/run;
+      art.walkAt=(X,Z)=>{
+        const a=X-cx;
+        if(Math.abs(a)<=extent&&Math.abs(Z-cz)<=depth/2)return height(a);
+      };
+      // Each strip has its own flush joints and the same planar collision.
+      for(const [a,b,count] of [[-extent,-half,6],[-half,half,4],[half,extent,6]]){
+        const lo=height(a),hi=height(b);
+        if(store)store.add(solid(offset.x+cx+(a+b)/2,offset.z+cz,depth/2,(b-a)/2,
+          Math.PI/2,offset.y+Math.min(lo,hi)-.55,offset.y+lo,'smooth',{tilt:hi-lo,thick:.55}));
+        const point=(u,z)=>[cx+u,height(u),z];
+        for(let j=0;j<count;j++){
+          const left=a+(b-a)*j/count,right=a+(b-a)*(j+1)/count;
+          for(const [l,r,color] of [[left,right-.012,j%2?'#c7bcac':'#cfc4b4'],[right-.012,right,'#938979']]){
+            const p=point(l,inner),q=point(r,inner),s=point(l,inner-depth),t=point(r,inner-depth);
+            tri(p,q,t,color);tri(p,t,s,color);
+            const bottom=v=>[v[0],v[1]-.55,v[2]];
+            tri(s,t,bottom(t),'#ac9f8c');tri(s,bottom(t),bottom(s),'#ac9f8c');
+          }
+        }
+      }
+    }
+  });
+}
+
 export function recessWalks(h,cx,cz){
   const outline=h.rim[0],ends=[];
   // Restrict this edit to the two long parallel tower edges. Rotunda,

@@ -2,9 +2,9 @@
 // shields-library-main-stairs_13-3.jpg and 20200121-shields-students-stairs.
 // Landing and rise are estimates. Local x heads toward the courtyard.
 import * as T from 'three';
-import {bank} from './davisPlans.js';
-export const upper=5.4,mid=upper/2;
-export const split={bottom:19,turn:24.5,end:27.7,axis:1,half:1.9,span:7};
+import {bank,split} from './davisPlans.js';
+export {split};
+export const upper=split.upper,mid=upper/2;
 // Use the actual T-shaped footprint including the intermediate platform.
 // The F1 passages alongside the central flight remain lobby space.
 export function onGrandStair(x,z){
@@ -23,7 +23,7 @@ function soffit(root,ivory){
  const beam=new T.Mesh(new T.ExtrudeGeometry(profile,{depth:.88,curveSegments:32,bevelEnabled:false}),
   new T.MeshStandardMaterial({color:ivory,roughness:.84}));
  beam.rotation.y=Math.PI/2;
- beam.position.set(16.72,0,axis);
+ beam.position.set(split.deck-.88,0,axis);
  beam.userData={componentId:'west-stair-soffit',glass:false,lightSource:false};
  beam.receiveShadow=true;
  root.add(beam);
@@ -53,10 +53,63 @@ function westLanding(put,wall,ivory,y){
  // Narrow reveal between the doors. No invented button state or exit arrows.
  put(trim,bank.x,y+1.12,z+.145,.16,.36,.045);
 }
+// Inner west elevation. F2 sheet v~1254 at the returns, v~1226 at
+// the crown. OSM 25055441 has its central face near local x=37.5.
+// Preserve the stair guard and original public limits. No court door inferred.
+function courtBay(root,put,wall,solid,ivory){
+ const {axis,span}=split,grid=0xd8ddd5,pane=0xb1d9db;
+ const sill=.65,head=9.85,roof=14,back=28;
+ const face=t=>37.7-2.1*(t/span)**2;
+ const profile=new T.Shape();
+ profile.moveTo(back,span-axis);
+ // Infill between the stair structure and the inner face of the court bay.
+ // It sits behind the landing guard and does not create an exit.
+ wall(0xaaa497,(back+split.end)/2,axis,back-split.end,span*2,.24,-.24);
+ for(let i=-span;i<=span;i++){
+  const x=face(i),z=axis+i;
+  profile.lineTo(x,-z);
+  put(grid,x,5.25,z,.18,9.2,.061,Math.atan(-4.2*i/(span*span)));
+  if(i===span)break;
+  const next=face(i+1),mx=(x+next)/2,mz=z+.5;
+  const angle=Math.atan2(next-x,1),len=Math.hypot(1,next-x);
+  put(ivory,mx,sill/2,mz,.34,sill,len+.012,angle);
+  put(pane,mx,(head+sill)/2,mz,.068,head-sill,len,angle);
+  solid.push([mx,0,mz,.34,sill,len,angle]);
+  solid.push([mx,sill,mz,.068,head-sill,len,angle]);
+  solid.push([(back+mx)/2,-.24,mz,mx-back,.24,1]);
+  // Pale perimeter caps and separate frame seams, clear of the vision area.
+  put(grid,mx,sill-.035,mz,.39,.07,len+.012,angle);
+  put(grid,mx,head-.045,mz,.26,.09,len+.012,angle);
+  for(let j=1;j<10;j++)put(grid,mx,sill+j*(head-sill)/10,mz,.16,.055,len+.01,angle);
+  solid.push([(back+mx)/2,head,mz,mx-back,roof-head,1]);
+ }
+ profile.lineTo(back,-span-axis);
+ profile.closePath();
+ // The unregistered volume above the glass stays closed. A continuous
+ // curved soffit and base meet all supports without covering the panes.
+ for(const [name,y,depth,color] of [['base',-.24,.24,0xaaa497],['upper',head,roof-head,ivory]]){
+  const shell=new T.Mesh(new T.ExtrudeGeometry(profile,{depth,bevelEnabled:false}),
+   new T.MeshStandardMaterial({color,roughness:.88}));
+  shell.rotation.x=-Math.PI/2;shell.position.y=y;
+  shell.receiveShadow=true;
+  shell.userData={componentId:'court-'+name,glass:false,lightSource:false};
+  root.add(shell);
+ }
+ for(const i of [-6,-2,2,6]){
+  const x=face(i)-.36,z=axis+i;
+  put(0xe3d8be,x,head/2,z,.32,head,.32);
+  solid.push([x,0,z,.32,head,.32]);
+ }
+ const depth=face(span)-back;
+ for(const side of [-1,1]){
+  const width=side<0?7:6;
+  wall(ivory,back+depth/2,axis+side*(span+width/2),depth,width,roof);
+ }
+}
 export function westHall({root,put,wall,solid,ramps,ivory,oak,metal,mint}){
  if(root)soffit(root,ivory);
  const {bottom,turn,end,axis,half,span}=split;
- const iron=0x343438,tread=0x776e64,edge=0xd6cabb,glazing=0xb1d9db;
+ const iron=0x343438,tread=0x776e64,edge=0xd6cabb;
  // Preserve all the unmodeled wings and the closed storeys above the west hall.
  wall(ivory,14.8,1,26.4,90,8.1,9.85);
  for(const side of [-1,1]){
@@ -76,9 +129,9 @@ export function westHall({root,put,wall,solid,ramps,ivory,oak,metal,mint}){
   wall(ivory,x,z,x1-x0,z1-z0,.22,upper-.22);
   put(mint,x,upper-.009,z,x1-x0,.024,z1-z0);
  }
- slab(1.6,17.6,-44,46);
- slab(17.6,28,-44,axis-span);
- slab(17.6,28,axis+span,46);
+ slab(1.6,split.deck,-44,46);
+ slab(split.deck,28,-44,axis-span);
+ slab(split.deck,28,axis+span,46);
  // The west reading area sees through two bays to either side of the lantern.
  wall(ivory,1.86,axis,.32,10,4.45,upper);
  for(const side of [-1,1]){
@@ -89,23 +142,15 @@ export function westHall({root,put,wall,solid,ramps,ivory,oak,metal,mint}){
   if(side<0)wall(ivory,1.86,-19.3,.32,.6,4.45,upper);
   solid.push([1.53,upper,axis+side*11.7,.25,4.45,13.45]);
  }
- // Multi-storey courtyard window. Keep glass independent of the structural grid.
- wall(ivory,27.85,axis,.3,14,.65);
- wall(glazing,27.85,axis,.095,14,9.2,.65);
- for(let i=-7;i<=7;i++)put(metal,27.77,5.25,axis+i,.13,9.2,.07);
- for(let i=0;i<=9;i++)put(metal,27.76,.70+i,axis,.13,.065,14);
- for(const side of [-1,1]){
-  put(ivory,27.57,4.92,axis+side*5.95,.32,9.84,.32);
-  solid.push([27.57,0,axis+side*5.95,.32,9.84,.32]);
- }
+ courtBay(root,put,wall,solid,ivory);
  function guard(x,z,w,d,y){
   solid.push([x,y,z,w,1.08,d]);
   const n=Math.ceil(Math.max(w,d)/1.25);
   for(let i=0;i<=n;i++)put(iron,x+(w>d?w*(i/n-.5):0),y+.54,z+(d>w?d*(i/n-.5):0),.06,1.08,.06);
   for(const h of [.24,.49,.74,1.03])put(iron,x,y+h,z,w,.048,d);
  }
- guard(17.6,axis,.085,14,upper);
- for(const side of [-1,1])guard((17.6+turn)/2,axis+side*span,turn-17.6,.085,upper);
+ guard(split.deck,axis,.085,span*2,upper);
+ for(const side of [-1,1])guard((split.deck+turn)/2,axis+side*span,turn-split.deck,.085,upper);
  // A broad central run meets a level platform. Both returns share the same
  // rise, with +local-z of each ramp rotated to point uphill.
  const depth=end-turn,center=turn+depth/2;

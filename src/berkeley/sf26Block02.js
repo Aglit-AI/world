@@ -36,8 +36,8 @@ function storefront(b,k){
   const {box,l,base,wall}=k
   const [x,z,u,v]=face.reverse?[k.u,k.v,k.x,k.z]:[k.x,k.z,k.u,k.v]
   const dx=(u-x)/l,dz=(v-z)/l,angle=-Math.atan2(dz,dx)
-  const band=(s,y,d,w,h,t,color)=>
-    box(x+s*dx+d*dz,base+y,z+s*dz-d*dx,w,h,t,angle,color)
+  const band=(s,y,d,w,h,t,color,role)=>
+    box(x+s*dx+d*dz,base+y,z+s*dz-d*dx,w,h,t,angle,color,role)
   const ink='#242329', plaster='#e7dfcf', trim='#faf0da', glass='#456073'
   const h=wall-base,m=l/2
   band(m,h/2,.025,l,h,.06,plaster)
@@ -52,7 +52,7 @@ function storefront(b,k){
     const half=Math.min(1.095,pitch*.44)
     for(const s of [l*.19,m,l*.81]){
       band(s,y,.09,1.69,2*half,.12,trim)
-      band(s,y,.16,1.44,2*half-.20,.06,glass)
+      band(s,y,.16,1.44,2*half-.20,.06,glass,'pane')
       band(s,y+.12*half,.21,1.45,.075,.07,plaster)
       band(s,y-half+.025,.22,1.82,.13,.39,trim)
     }
@@ -62,7 +62,7 @@ function storefront(b,k){
   band(m,1.48,.09,l,2.96,.14,ink)
   for(const [s,w] of [[.89,1.25],[l*.31,1.51],[l*.51,1.61],[l*.71,1.51],[l*.9,1.34]]){
     const door=s===.89||s===l*.71
-    band(s,door?1.27:1.49,.18,w,door?2.25:1.81,.065,glass)
+    band(s,door?1.27:1.49,.18,w,door?2.25:1.81,.065,glass,'pane')
     band(s,2.68,.18,w,.39,.065,'#769099')
     if(door)band(s+.43,1.17,.265,.05,.56,.11,'#dcad72')
   }

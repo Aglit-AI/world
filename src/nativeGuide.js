@@ -3,7 +3,8 @@
 import {fishPages} from './wildlife/fishPages.js';
 import {t,number,locale} from './i18n.js';
 import {readPage,listPage,detail} from './speciesReader.js';
-import {taxonName,synonyms,cellAt,cellRows,surveyRows} from './wildlife/grid.js';
+import {taxonName,synonyms,cellAt} from './wildlife/grid.js';
+import {nearbySpecies} from './localSpecies.js';
 import {prefixSearch,colStart} from './wildlife/life.js';
 import {guideLabel} from './fieldLabels.js';
 import {menuIcon} from './worldMenu.js';
@@ -49,6 +50,8 @@ function credits(date){
   details.append(element('p','',t('nature.grid','One-degree cells show recorded presence, including introduced populations. They do not establish native status or a sighting at an exact spot. Scientific names include accepted names and synonyms from Catalogue of Life.')));
   const refs=[
     ['Bánki et al. · Catalogue of Life 2026 Base · CC BY 4.0','https://doi.org/10.48580/dgzzv'],
+    ['Imani et al. (2026) · eBird · Cornell Lab of Ornithology · GBIF','https://doi.org/10.15468/aomfnb'],
+    ['eBird · CC BY 4.0 + GBIF · CC0',new URL('../assets/species/bird-credits.json',import.meta.url)],
     ['GeoNames · CC BY 4.0','https://www.geonames.org/'],
     ['GBIF · CC0 · 2016–2025','https://www.gbif.org/occurrence/search'],
     ['OBIS (2026) · IOC of UNESCO','https://obis.org/'],
@@ -75,6 +78,7 @@ function describe(page,row,data,area,chooseCity,signal) {
   const title=element('h2','',name);
   page.replaceChildren(element('small','nature-kind',labels[group]||labels[kind]||row.life?.kingdom),title);
   if(name!==scientific)page.append(element('i','animal-scientific',scientific));
+  if(data.nearby?.regional)page.append(element('p','nature-count',t('nature.regionalBird','Reported in the surrounding 1.4° area. The reports do not establish an exact location or native range.')));
   const local=sites.find(s=>s[0]===area);
   const facts=element('dl');
   function fact(key,val){if(val)facts.append(element('dt','',key),element('dd','',val))}
@@ -84,9 +88,12 @@ function describe(page,row,data,area,chooseCity,signal) {
   }else if(local){
     const [city,count,where]=local,[place,,,km,flora]=data.cities[city];
     page.append(element('p','nature-count',t('nature.count','{reports} research-grade observations within {km} km of {city}',{reports:number(count),km,city:place})));
-    fact(t('nature.native','Listed native in'),where);
-    page.append(element('small','',t('nature.scope','The native listing covers a region. Local populations may be introduced.')));
-    if(kind==='plant'&&!where.startsWith(flora))fact(t('nature.kew','Kew native region'),flora);
+    // Compact local references carry a count but may omit native origin.
+    if(typeof where==='string'&&where){
+      fact(t('nature.native','Listed native in'),where);
+      page.append(element('small','',t('nature.scope','The native listing covers a region. Local populations may be introduced.')));
+      if(kind==='plant'&&flora&&where&&!where.startsWith(flora))fact(t('nature.kew','Kew native region'),flora);
+    }
   }
   if(data.region){
     fact(t('nature.kew','Kew native region'),data.region);
@@ -106,7 +113,7 @@ function describe(page,row,data,area,chooseCity,signal) {
   fact(t('nature.forage','Foraging'),terms(traits.forage));
   if(kind==='bird'||kind==='animal'){
     // Avoid contradicting a reviewed owl profile with a legacy binary flag.
-    const selected=area>=0?area:sites[0]?.[0];
+    const selected=area>=0?area:(data.nearby?undefined:sites[0]?.[0]);
     if(selected!=null)import('./wildlife/timing.js').then(({timing})=>timing(data.keys[selected],scientific,signal)).then(hint=>{
       if(signal.aborted||!facts.isConnected||!hint)return;
       fact(t('nature.when','When to look'),hint.period);
@@ -124,7 +131,7 @@ function describe(page,row,data,area,chooseCity,signal) {
     const {cid,kingdom,cl,local}=row.life;
     fact(t('nature.kingdom','Kingdom'),kingdom);
     fact(t('nature.class','Class'),cl);
-    page.append(element('p','nature-count',local?t('nature.evidence','This species has mapped reports. Check Possible Locations for the covered areas.'):t('nature.referenceOnly','Taxonomic reference. A name alone does not establish local presence.')));
+    page.append(element('p','nature-count',local?t('nature.evidence','This species has mapped reports. Check Locations for the covered areas.'):t('nature.referenceOnly','Taxonomic reference. A name alone does not establish local presence.')));
     if(row.life.aphia){
       fact(t('nature.phylum','Phylum'),row.life.phylum);
       fact(t('nature.reports','OBIS records'),number(row.life.reports));
@@ -169,7 +176,7 @@ function describe(page,row,data,area,chooseCity,signal) {
   for(const [i,n,where] of sites){
     const label=data.cities[i][0];
     const b=element('button','',label);
-    b.title=n===null?label:label+' · '+number(n)+' · '+where;
+    b.title=n===null?label:[label,number(n),where].filter(Boolean).join(' · ');
     b.setAttribute('aria-pressed',String(i===area));b.onclick=()=>chooseCity(i);
     places.append(b);
   }
@@ -264,7 +271,7 @@ export function nativeGuide(host,state,point,openRegion) {
     }
     function matches(r,q){
       if(!q)return true;
-      if(!searchText.has(r))searchText.set(r,norm([r[1],r[2],r[6],r[7]].join(' ')));
+      if(!searchText.has(r))searchText.set(r,norm([r[1],r[2],r[3],r[6],r[7]].join(' ')));
       return searchText.get(r).includes(q);
     }
     async function choose(item){
@@ -280,16 +287,16 @@ export function nativeGuide(host,state,point,openRegion) {
           const known=await animalRow('catalog_'+item.life.local,signal).catch(()=>null);
           if(known){
             row=known.slice();if(item.life.cid)row.life=item.life;
-            if(!row[2])row[2]=item[2];
-            if(!row[3])row[3]=item[3];
+            if(!guideLabel(row[2]))row[2]=item[2];
+            if(!guideLabel(row[3]))row[3]=item[3];
           }
         }
         if(signal.aborted)return;
-        describe(page,row,{...data,notes,fishReference:place.value==='fin',region:regions[place.value.slice(6)]},keys.indexOf(place.value),i=>{
+        const site=keys.indexOf(item.nearby?.key||place.value);
+        describe(page,row,{...data,notes,nearby:item.nearby,fishReference:place.value==='fin',region:regions[place.value.slice(6)]},site,i=>{
           place.value=keys[i];filter(true);
         },signal);
-        if(row.life&&!row.life.shape&&!row.life.local)return;
-        const mappedOnly=row.life?.aphia&&!row.life.shape;
+        const mappedOnly=row.life&&!row.life.shape&&(!row.life.local||row.life.aphia);
         const stage=element('div','animal-stage');
         const label=element('small','nature-caption',t('nature.approx','3D illustration · Size, shape and colors are estimates.'));
         if(row.life?.aphia)label.textContent=row.life.shape==='range'
@@ -301,32 +308,39 @@ export function nativeGuide(host,state,point,openRegion) {
         // Survey plants carry their verified city rows in the detail page.
         // A wider native range without survey evidence has no travel pin.
         const plantSites=!row.life&&row[4]==='plant'&&row[8]?.length?row[8]:null;
-        if(openRegion && (row.life?row.life.local:plantSites||row[4]==='animal'||row[4]==='bird')){
-          const locate=element('button','sighting-button',t('guide.real','Possible Locations'));
+        if(openRegion && (row.life||['plant','animal','bird'].includes(row[4]))){
+          const locate=element('button','sighting-button',t('guide.real','Locations'));
           locate.insertAdjacentHTML('afterbegin',menuIcon('Map'));
           const status=element('small');
           status.setAttribute('role','status');
           locate.onclick=async()=>{
-            status.textContent='';
+            status.textContent=t('guide.locationsLoading','Loading locations…');
             locate.disabled=true;
             try{
               const {sightingsFor}=await import('./sightingMap.js');
               if(signal.aborted||!locate.isConnected)return;
               const site=cities[keys.indexOf(place.value)];
               const preferredArea=site?{lat:site[1],lon:site[2]}:point;
-              const areas=plantSites?.map(([i])=>{
+              const sites=plantSites?.map(([i])=>{
                 const [name,lat,lon,radius]=cities[i];
                 const zoom=Math.min(10,Math.max(5,Math.floor(Math.log2(12000*Math.cos(lat*Math.PI/180)/radius))));
                 return {name,lat,lon,radius,zoom,key:keys[i]};
               });
-              const group=row[4]==='plant'?'Plantae':row[5];
-              const region=sightingsFor(display(row),{scientific:row[1],group,preferredArea,areas},'catalog_'+(row.life?.local||row[0]));
+              const group=row[4]==='plant'?'Plantae':row[5],scientific=row[1];
+              const {journalRange}=await import('./wildlife/distribution.js');
+              const {id,areas}=await journalRange({
+                scientific,group,sites,family:row[6],kingdom:row.life?.kingdom,catalogId:row.life?.cid?row[0]:undefined,
+                local:row.life?.local||(!row.life&&group!=='Plantae'?row[0]:undefined),
+                surveyId:plantSites?row[0]:undefined
+              },signal);
+              if(signal.aborted||!locate.isConnected)return;
+              const region=sightingsFor(display(row),{scientific,group,preferredArea,areas},id);
               if(region)openRegion(region);
               else status.textContent=t('guide.noLocations','No mapped areas are available for this species.');
             }catch(error){
               if(signal.aborted)return;
               console.warn('Location map unavailable',error);
-              status.textContent=t('guide.locationError','Possible locations could not load. Reopen the map to try again.');
+              status.textContent=t('guide.locationError','Locations could not load. Reopen the map to try again.');
             }finally{locate.disabled=false}
           };
           if(mappedOnly)page.append(locate,status);else label.after(locate,status);
@@ -343,30 +357,27 @@ export function nativeGuide(host,state,point,openRegion) {
     let hereRows;
     async function cellList(signal){
       if(hereRows)return hereRows;
-      const {inArea}=await import('./wildlife/distribution.js');
-      const jobs=[];
-      cities.forEach((site,i)=>{if(inArea(site,point.lat,point.lon))jobs.push(surveyRows(keys[i],signal))});
-      jobs.push(cellRows(cellAt(point.lat,point.lon),signal));
-      const result=new Map();
-      for(const rows of await Promise.all(jobs)){
-        for(const [id,name,cl,family,order,,,,,,,form] of rows){
-          if(result.has(id))continue;
-          const kind=cl==='Plantae'?'plant':cl==='Aves'?'bird':'animal';
-          const row=[id,name,'','',kind,cl,family,order,[],form?{form}:{}];
-          if(id>=colStart)row.life={cid:(id-colStart).toString(36).toUpperCase(),shape:cl,local:id};
-          else row.life={local:id,shape:cl};
-          result.set(id,row);
-        }
-      }
+      const {species}=await nearbySpecies(data,point,signal);
       signal.throwIfAborted();
-      return hereRows=[...result.values()].sort((a,b)=>a[1].localeCompare(b[1]));
+      const sort=new Intl.Collator(locale,{sensitivity:'base'});
+      hereRows=species.map(({num,name,cl,family,order,form,habitat,active,en,es,places,key})=>{
+        const kind=cl==='Plantae'?'plant':cl==='Aves'?'bird':'animal';
+        const row=[num,name,en||'',es||'',kind,cl,family,order,[],{form,habitat,activity:active}];
+        row.life={local:num,shape:cl};
+        if(num>=colStart)row.life.cid=(num-colStart).toString(36).toUpperCase();
+        // Source context is separate from the selected species' complete
+        // record. A remote survey must not supply a local seasonal peak.
+        row.nearby={key,regional:places?.[0]?.city?.birdCell!=null};
+        return row;
+      });
+      return hereRows.sort((a,b)=>sort.compare(display(a),display(b))||a[1].localeCompare(b[1]));
     }
     function filter(keep=false){
       listing?.abort();listing=new AbortController();
       release();
       const {signal}=listing,area=place.value,q=norm(search.value);
       const sea=area==='sea'||area==='sea-local',globalBook=sea||area==='life',nearHere=area==='here';
-      search.placeholder=globalBook?t('nature.latinPrefix','Genus or scientific name'):nearHere?t('nature.localPrefix','Scientific name or family'):t('nature.search','Name or family');
+      search.placeholder=globalBook?t('nature.latinPrefix','Genus or scientific name'):t('nature.search','Name or family');
       search.setAttribute('aria-label',search.placeholder);
       group.disabled=globalBook||area==='fin'||area.startsWith('flora-');
       if(group.disabled)group.value='';

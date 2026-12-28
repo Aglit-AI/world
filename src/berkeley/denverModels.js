@@ -1,11 +1,41 @@
 import * as T from 'three';
 import {carvedStone as sculpture,reliefFinish} from './carvedStone.js';
 
+// Commons Park. Limit the estimated stone apron to the area around
+// the steel, short of the mapped sidewalk. Coordinates are east and south.
+const arcCourt=[[-3.4,-3.6],[3,-3.6],[3,2.8],[-3.4,2.8]];
+denver.pavingOutline=id=>id==='denver-arc-five'?arcCourt:null;
+
+function arcPaving({grade,face}){
+  const [[west,north],,[east,south]]=arcCourt;
+  const stone=[0xc88c70,0xd5a083,0xb77d64,0xd3a58c,0xc79379,0xbf896f];
+  // Shared samples keep the running bond on grade without moving the base.
+  const rows=16,cols=16,dx=(east-west)/cols,dz=(south-north)/rows;
+  const heights=Array.from({length:rows+1},(_,j)=>
+    Array.from({length:cols+1},(_,i)=>grade(west+i*dx,north+j*dz)));
+  for(let j=0;j<rows;j++){
+    for(let i=0;i<cols;){
+      const end=Math.min(cols,i+(i===0&&j%2?1:2));
+      const corner=(k,l,lift)=>[west+k*dx,heights[l][k]+lift,north+l*dz];
+      const slab=[corner(i,j,.014),corner(i,j+1,.014),corner(end,j+1,.014),corner(end,j,.014)];
+      // Narrow inset stone face over a darker joint. No extra mesh or collider.
+      face(slab,0x805d4d);
+      const top=slab.map(([x,y,z],n)=>{
+        const opposite=slab[(n+2)%4];
+        return [x+Math.sign(opposite[0]-x)*.006,y+.004,z+Math.sign(opposite[2]-z)*.006];
+      });
+      face(top,stone[(i*7+j*5+i*j)%stone.length]);
+      i=end;
+    }
+  }
+}
+
 // Metres. Local +Z faces the viewer before the site rotation. Internal dimensions
 // and surface colours are estimates from the two city photographs per record.
 export function denver({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
   const g=sculpture(x,z,ground,store,offset);
   const {frame,grade,contact,post,face,grid,block,oval,beam,disk,tube}=g;
+  if(id==='denver-arc-five')arcPaving(g);
   const {sin,cos,PI,sqrt,hypot}=Math, tau=2*PI;
   const steel=0xb9c3c8, iron=0x303337, rust=0x8f482e, stone=0xc7bbaa, red=0xcd2d23;
   function bar([a,y,b],[u,v,w],width,depth,c){
@@ -78,20 +108,24 @@ export function denver({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     case 'denver-arc-five':{
       frame(0,0,2.96);
       for(let j=-2;j<=2;j++){
-        const ring=(t,r,d)=>[r*sin(t),2.48-r*cos(t),j*.255+d];
+        const patina=[0x643828,0x81412b,0x703522,0x894930,0x603122][j+2];
+        const ring=(t,r,d)=>[r*sin(t),2.47-r*cos(t),j*.255+d];
         const at=u=>(u*222.5-111.25+j*26.1)*PI/180;
         for(const s of [-1,1]){
-          grid(40,1,(u,v)=>ring(at(u),2.21+.26*v,s*.122),rust);
-          grid(40,1,(u,v)=>ring(at(u),2.34+s*.13,.244*v-.122),0x6e3928);
+          // Keep the cut profile square and orient the two skins outwards.
+          grid(40,1,(u,v)=>ring(at(u),2.34-s*.13*(2*v-1),s*.122),patina);
+          grid(40,1,(u,v)=>ring(at(u),2.34+s*.13,s*.244*(v-.5)),s>0?0x593020:0x48271c);
           const t=at((s+1)/2);
-          face([[2.21,-.122],[2.47,-.122],[2.47,.122],[2.21,.122]].map(([r,d])=>ring(t,r,d)),0xa56042);
+          const cut=[[2.21,-.122],[2.47,-.122],[2.47,.122],[2.21,.122]];
+          face((s<0?cut:cut.reverse()).map(([r,d])=>ring(t,r,d)),0x9c5838);
         }
       }
       for(let i=-9;i<=9;i++){
         const t=i*.30;
         contact(2.35*sin(t),0,.76,1.28,2.9-2.35*cos(t),0,1.99-2.35*cos(t));
       }
-      block(0,.022,0,1.35,.08,1.32,iron);
+      // Recess the shoe into the paving at the common tangent.
+      block(0,-.035,0,1.05,.11,1.27,0x47332c);
       break;
     }
     case 'denver-national-velvet':{
@@ -601,14 +635,25 @@ export function denver({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
         const rings=rows.map(ring);
         rings.slice(1).forEach((row,i)=>row.forEach((p,j)=>{
           const k=(j+1)%13,q=rings[i];
-          face([q[j],p,row[k]],blue);face([row[k],q[k],q[j]],0x18589e);
+          face([q[j],row[k],p],blue);face([row[k],q[j],q[k]],0x18589e);
         }));
       }
       hide([[1.9,-.49,.83,1.1],[3.45,-.54,1.78,1.8],[4.98,-.74,1.98,2.13],[6.5,-.59,1.72,1.72],[8.3,.13,1.86,1.78],[9.39,.86,1.77,1.77],[10.27,1.7,1.52,1.65],[11.43,2.14,1.26,1.1],[11.93,2.2,.1,.13]]);
       for(const j of [-1,1]){
         const y=grade(j,-.81);
-        beam([j,y+.31,-.85],[j*.96,4.49,-.89],.76,blue,1.02,10);
-        oval(j,y+.48,-.37,.85,.57,1.38,blue,0,0,10);
+        // One angular ankle and foot, widening towards the glass at ground level.
+        const footRing=([h,b,w,d],i)=>Array.from({length:10},(_,k)=>{
+          const t=(k+.32*(i%2))*tau/10;
+          return [j+w*sin(t),y+h,b+d*cos(t)];
+        });
+        const paw=[[-.08,-.53,.83,1.29],[.33,-.51,.84,1.28],
+          [.89,-.78,.72,.96],[1.85,-.99,.78,.91],[3.32,-1,.92,1.04]].map(footRing);
+        face(paw[0].slice().reverse(),blue);
+        paw.slice(1).forEach((row,i)=>row.forEach((p,k)=>{
+          const n=(k+1)%row.length,lower=paw[i];
+          face([lower[k],lower[n],p],blue);
+          face([p,lower[n],row[n]],0x195ca2);
+        }));
         oval(j*.98,3.02,-1.25,.93,1.96,1.11,blue,0,-.27,10);
         tube([[j*1.25,9,.43],[j*1.85,8.26,2.22],[j*1.79,9.2,3.68]],.65,blue,false,9,10);
         oval(j*1.77,9.54,3.91,.56,.95,.39,blue,j*.16,.16,9);
@@ -631,7 +676,13 @@ export function denver({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
       beam([1.39,6.34,0],[2.89,6.69,0],.538,steel,.286,12);
       beam([1.49,5.85,0],[2.67,6.08,0],.44,silver,.182,12);
       beam([1.63,6.01,0],[2.63,6.286,0],.435,0x293845,.103,10);
-      oval(2.89,6.74,0,.221,.22,.326,0x334250);
+      oval(2.89,6.74,0,.221,.22,.326,0x586671);
+      // Hang small reflective plates tangent to the skin, on both flanks.
+      function tag(x,y,z,a,i){
+        const dx=.072*cos(a),dz=-.072*sin(a);
+        face([[x-dx,y,z-dz],[x,y-.102,z],[x+dx,y,z+dz],[x,y+.068,z]],
+          [0xd7dfe2,0x697781,0xbac6ce,0xf1f3ef,0x83939e][i%5]);
+      }
       for(let i=0;i<17;i++){
         const a=i*tau/17;
         const x=.894+.899*cos(a),z=.892*sin(a),y=5.19-.143*cos(a);
@@ -640,28 +691,32 @@ export function denver({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
       }
       for(const j of [-1,1]){
         const y=grade(1.53,j*.64);
+        // Exposed concrete beneath each planted forepaw, within its contact.
+        block(1.57,y-.13,j*.68,1.1,.32,.7,0x999891);
+        block(1.57,y+.045,j*.68,1.11,.05,.71,0xc2bfb5);
         beam([.69,3.58,j*.62],[1.5,y+.29,j*.68],.48,steel,.245,10);
-        oval(1.72,y+.21,j*.68,.54,.29,.34,steel);
+        oval(1.67,y+.29,j*.68,.46,.25,.34,steel);
         oval(-1.13,1.04,j*.74,1.24,.95,.72,silver,.47);
         oval(-.47,.26,j*.94,1.26,.33,.39,steel);
-        beam([.55,6.56,j*.51],[.27,7.62,j*.76],.41,silver,.028,7);
+        beam([.55,6.56,j*.51],[.35,7.36,j*.72],.41,silver,.23,7);
+        beam([.35,7.36,j*.72],[.33,7.6,j*.76],.23,steel,.083,7);
         oval(1.81,6.57,j*.637,.148,.11,.093,iron);
         oval(1.84,6.61,j*.717,.037,.028,.025,steel,0,0,6);
         for(let row=0;row<6;row++){
           const t=.16+.116*row;
           for(let n=0;n<9;n++){
-            const a=.29+n*.316,r=1.07-.23*t;
-            const x=.48+.4*t+r*cos(a),y=3.44+2.7*t-.147*r*cos(a),z=j*r*sin(a);
-            face([[x-.083,y,z],[x,y+.158,z],[x+.083,y,z],[x,y-.144,z]],(n+row)%3?steel:0x748696);
+            const a=.21+n*.335+.08*(row%2),r=1.06-.23*t;
+            const x=.48+.4*t+.989*r*cos(a),y=3.44+2.7*t-.147*r*cos(a),z=j*r*sin(a);
+            tag(x,y,z,Math.atan2(cos(a),j*sin(a)),n+row*2);
           }
         }
         contact(1.57,j*.68,1.11,.71,3.6);
       }
-      tube([[-2.1,1,0],[-2.94,.39,.77],[-3.28,.36,1.41],[-2.73,.33,1.75]],.21,steel);
+      tube([[-2.1,1,0],[-2.84,.85,.48],[-3.21,1.25,.58],[-3.18,1.93,.49],[-3.03,2.24,.4]],.19,steel);
       for(let i=0;i<390;i++){
         const v=1-2*i/390,a=i*2.4,r=sqrt(1-v*v),u=1.45*cos(a)*r;
-        const x=-.32+.86*u+1.37*v,y=2.84-.506*u+2.33*v,z=1.14*r*sin(a);
-        face([[x-.073,y,z],[x,y+.08,z+.02],[x+.073,y,z],[x,y-.097,z-.012]],i%3?0xc4cdd1:0x657684);
+        const x=-.32+cos(.53)*u+2.72*sin(.53)*v,y=2.84-sin(.53)*u+2.72*cos(.53)*v,z=1.14*r*sin(a);
+        tag(x,y,z,Math.atan2(cos(.53)*r*cos(a)/1.44+sin(.53)*v/2.7,r*sin(a)/1.12),i);
       }
       contact(-1.26,0,3.55,2.66,3.96);
       break;

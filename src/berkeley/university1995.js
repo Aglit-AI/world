@@ -1,6 +1,6 @@
-// Golden Bear Center, not the campus Chávez building. 
+// Golden Bear Center, not the campus Chávez building.
 // © OpenStreetMap contributors, ODbL. OpenFreeMap 14/2627/6327, 20261220.
-// r2, CBRE 1995 University plates 3–7. See Extensions+Addresses.
+// CBRE 1995 University plates 3–7. See Extensions+Addresses.
 // Only the public setback is walkable. The four glazed leaves are the stop.
 import * as T from 'three';
 import {handmade} from './handmade.js';

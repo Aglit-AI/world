@@ -7,7 +7,7 @@ export default {
   "discovery.of": "{page} de {pages}",
   "discovery.retry": "Volver a intentar",
   "discovery.error": "No se pudo cargar esta lista de especies.",
-  "discovery.locate": "Ver posibles ubicaciones de {species}",
+  "discovery.locate": "Ver ubicaciones de {species}",
   "discovery.empty": "No hay especies por descubrir que coincidan con esta búsqueda.",
   "discovery.done": "No quedan especies por descubrir en esta lista. Prueba otra zona u otro grupo.",
   "discovery.range": "Se muestran {start}–{end}",
@@ -15,7 +15,7 @@ export default {
     "one": "{count} especie por descubrir",
     "other": "{count} especies por descubrir"
   },
-  "discovery.hint": "Elige una especie para ver posibles ubicaciones y planear tu viaje.",
+  "discovery.hint": "Elige una especie para ver ubicaciones y planear tu viaje.",
   "discovery.real": "Abre el diario en el mundo real para explorar las ubicaciones.",
   "discovery.regions": "Todas las regiones del mapa",
   "guide.travelPreview": "Ver viaje a {name}",

@@ -1,6 +1,7 @@
 import {moons,quarter} from './moons.js';
 import * as T from 'three';
-import {relief,paint} from './planet.js';
+import {relief,paint,weather} from './planet.js';
+import {stellarProfile} from './starSurface.js';
 import {LIGHT_SPEED} from './physical.js';
 import {BaryState,JupiterMoons,HelioVector, RotationAxis, Rotation_EQD_EQJ, RotateVector, SiderealTime, Vector, MakeTime} from './astronomy.js';
 
@@ -231,9 +232,44 @@ export async function globe(body,signal) {
       ring.rotation.x=Math.PI/2; sphere.add(ring);
     }
   }
-  if(luminous || body.id==='Earth') {
-    const halo=new T.Mesh(new T.SphereGeometry(luminous?1.23:1.034,80,48),new T.ShaderMaterial({
-      uniforms:{strength:sphere.userData.atmosphere||(sphere.userData.corona={value:1}),tint:{value:new T.Color(luminous?body.color||0xff9b32:0x479dff)}},
+  if(luminous){
+    // Streamers use the same shell and fade as the old rim. Project the
+    // shell onto the sightline's closest point so rays fan out from the
+    // limb even when the camera is close, at any viewing angle.
+    const {activity,stellarTime,embers,filament}=stellarProfile(body).uniforms;
+    sphere.add(new T.Mesh(new T.SphereGeometry(1.32,80,48),new T.ShaderMaterial({
+      uniforms:{strength:sphere.userData.corona={value:1},activity,stellarTime,embers,filament},
+      vertexShader:`
+        varying vec3 shell,ray;
+        void main(){
+          vec4 p=modelViewMatrix*vec4(position,1.);
+          shell=position;
+          ray=p.xyz*normalMatrix;
+          gl_Position=projectionMatrix*p;
+        }`,
+      fragmentShader:weather+`
+        varying vec3 shell,ray;
+        uniform float strength,stellarTime;
+        uniform vec3 activity,embers,filament;
+        void main(){
+          vec3 d=normalize(ray),limb=shell-d*dot(shell,d);
+          float h=max(0.,length(limb)-1.);
+          vec3 direction=limb/max(.001,length(limb));
+          float t=stellarTime*.17*activity.z+activity.y;
+          vec3 q=direction*(4.+4.*activity.x)+.25*sin(t+direction.zxy*5.);
+          float shape=field(q+h*2.);
+          float line=field(q*5.+1.9*shape+.35*sin(2.*t-h*16.));
+          float rayLength=.037+.14*shape*shape+.07*smoothstep(.5,.87,line);
+          float light=exp(-h/rayLength)*(.24+.42*line+.36*shape)+.58*exp(-57.*h);
+          vec3 tint=mix(embers,filament,.18+.45*line+.35*exp(-h*40.));
+          gl_FragColor=vec4(tint,strength*light*(1.-smoothstep(.14,.317,h)));
+          #include <colorspace_fragment>
+        }`,
+      side:T.BackSide,transparent:true,depthWrite:false,blending:T.AdditiveBlending
+    })));
+  }else if(body.id==='Earth') {
+    const halo=new T.Mesh(new T.SphereGeometry(1.034,80,48),new T.ShaderMaterial({
+      uniforms:{strength:sphere.userData.atmosphere,tint:{value:new T.Color(0x479dff)}},
       vertexShader:'varying float rim; void main(){vec4 p=modelViewMatrix*vec4(position,1.);rim=abs(dot(normalize(normalMatrix*normal),normalize(p.xyz)));gl_Position=projectionMatrix*p;}',
       fragmentShader:'uniform float strength; uniform vec3 tint; varying float rim; void main(){gl_FragColor=vec4(tint,strength*smoothstep(0.,.64,rim)*.8);}',
       side:T.BackSide,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));

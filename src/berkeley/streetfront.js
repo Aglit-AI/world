@@ -1,53 +1,105 @@
 import * as T from 'three';
+import {entryInside} from './entryFit.js';
 import {windowRows} from './facades.js';
 
-const shade=(hex,n)=>'#'+new T.Color(hex).multiplyScalar(n).getHexString();
-const mix=(a,b,t)=>'#'+new T.Color(a).lerp(new T.Color(b),t).getHexString();
+// Tints repeat across many panes. Cache linear colours, never meshes
+// or per-building data. Bound the cache for long flights.
+const tones=new Map(),scratch=new T.Color();
+function tone(hex){
+  let c=tones.get(hex);
+  if(!c){
+    if(tones.size>=512)tones.clear();
+    c=new T.Color(hex);tones.set(hex,c);
+  }
+  return c;
+}
+const shade=(hex,n)=>'#'+scratch.copy(tone(hex)).multiplyScalar(n).getHexString();
+const mix=(a,b,t)=>'#'+scratch.copy(tone(a)).lerp(tone(b),t).getHexString();
 // Material hints never override explicit OSM colours. All dimensions
 // are metres, including the threshold, head height and sill on a sloped street.
-export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,light,coat,sheet,signs}){
+export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,returnPane,light,coat,sheet,signs}){
   const dx=(u-x)/l,dz=(v-z)/l,nx=sign*dz,nz=-sign*dx;
   const height=wall-base;
   if(l<1.45||height<2.4)return false;
-  const seed=b.seed||0;
-  const raw=b.metadata?.['building:material']?.trim().toLowerCase(),year=b.metadata?.year;
-  const warehouse=b.kind==='industry'||!b.kind&&height<7&&b.size>420&&!b.stepped;
-  const brick=/^(brick|brickwork|bricks|clay_brick)$/.test(raw)||!raw&&b.design==='brick';
-  // A footprint alone gives no evidence of exposed wood.
-  const timber=/^(wood|timber|wooden|wood_cladding|wood_panels)$/.test(raw);
-  const modern=!warehouse&&!brick&&!timber&&(b.stepped||raw==='glass'||year>1995||
-    b.size>370&&height>9&&b.design!=='masonry'&&seed%5!==1);
   const lobby=b.entryEdge===b.edgeIndex;
-  const nearLobby=modern&&lobby;
+  const sharedTop=b.outerEdge===false?undefined:b.shared?.get(b.edgeIndex);
+  // The continuous structural wall is already drawn by district. Skip
+  // invisible cladding only when a neighbour covers the complete rise.
+  if(!lobby&&sharedTop>=wall&&b.outerEdge&&b.rim[0].length>2)return true;
+  const seed=b.seed||0;
+  const fabric=b.streetscape?.fabric;
+  const raw=b.metadata?.['building:material']?.trim().toLowerCase(),year=b.metadata?.year;
+  const use=b.metadata?.use,style=String(b.metadata?.architecture||'').toLowerCase();
+  const attached=!!b.shared?.size||use==='terrace'||b.design==='rowhouse';
+  const multi=b.residential||b.kind==='residential'||use==='apartments'||use==='dormitory';
+  const cottage=/^(house|bungalow|detached|semidetached_house|cabin)$/.test(use);
+  const warehouse=b.kind==='industry'||!b.kind&&!cottage&&!attached&&!multi&&b.height<7&&height<7&&b.size>420&&!b.stepped;
+  const stone=/^(limestone|granite|sandstone|stone|natural_stone|stonework|masonry)$/.test(raw)||!raw&&b.design==='limestone';
+  const classical=stone||/victorian|georgian|baroque|renaissance|classical|haussmann/.test(style);
+  const brick=/^(brick|brickwork|bricks|clay_brick|red_brick|yellow_brick|buff_brick)$/.test(raw)||!raw&&b.design==='brick';
+  // A footprint alone gives no evidence of exposed wood.
+  const timber=/^(wood|timber|wooden|wood_cladding|wood_panels|clapboard)$/.test(raw);
+  const modern=!warehouse&&!brick&&!timber&&!classical&&(b.stepped||raw==='glass'||year>1995||
+    b.design==='glass'||/modernist|international_style/.test(style)||
+    b.size>370&&height>9&&!multi&&!attached&&b.design!=='masonry'&&!(year>0&&year<1945));
+  const nearLobby=modern&&lobby&&!multi&&!cottage;
   const house=lobby&&!b.lift&&!b.kind&&!modern&&!warehouse&&b.size>=55&&b.size<=350&&
     b.height<=13&&height>2.95&&!b.outlets?.length&&l>5&&l<18&&(!b.design||b.design==='rowhouse');
-  const narrow=house&&b.design==='rowhouse';
+  const narrow=house&&attached&&l<=10.5;
+  const compact=b.design==='compact';
+  const painted=!raw&&!modern&&!warehouse&&!classical&&!brick&&!timber;
+  // Reuse the existing sill, cornice and pane budget. Never change
+  // door bays or window counts to express a neighbourhood estimate.
+  const context=b.streetscape;
+  const local=context&&!b.styleInfo&&!b.model&&!b.authored&&!b.profile&&!b.campusArt&&
+    !b.part&&!b.lift&&!b.tiered&&!b.outlets?.length&&!modern&&!warehouse&&!style&&
+    !b.metadata?.historic&&(!b.kind||b.kind==='residential')&&height<=25;
+  const family=local&&painted?context.joinery:null;
+  const older=local&&(year>0?year<1945:context.old);
+  const terraceSash=local&&!(year>=1960)&&(older||family==='sash'&&(attached||cottage||height<=10)||
+    family==='canal'&&attached||painted&&context.brick);
+  const shadeFront=family==='shutter'&&lobby&&height>4.5&&!(year>=1980);
+  const plasterFront=!(year>=1960)&&(family==='render'||family==='stone');
+  const screen=family==='screen'||family==='panel';
+  const spandrel=screen&&!compact&&height>5&&lobby&&((seed>>>10)&3)!==0;
+  const courtyard=painted&&(fabric==='plaza'||fabric==='terracotta');
+  const terraceRow=painted&&attached&&fabric==='canal';
+  const panel=painted&&(compact||fabric==='compact'||fabric==='compactLots');
+  const wideHouse=house&&!attached&&l>=9&&height<=8&&!brick&&!classical&&!compact;
+  const walkup=lobby&&multi&&!modern&&height>6&&height<=28;
+  const ribbon=modern&&!multi&&!cottage&&(b.kind==='office'||use==='office'||raw==='glass');
   const stucco=!modern&&!brick&&!timber&&!warehouse&&b.size<450;
-  const slate=['#364554','#394452','#433e42','#45535d'][seed%4];
-  const surface=b.colour||coat;
+  const slate=terraceSash?['#384742','#433833','#303f50','#504744'][(seed>>>12)&3]:
+    plasterFront?'#515453':courtyard?['#334f51','#516655','#745040','#385570'][(seed>>>9)&3]:
+    terraceRow?'#31453d':panel?'#474544':['#364554','#394452','#433e42','#45535d'][seed%4];
+  const surface=b.colour||b.nearCoat||coat;
   const glass=b.glass||['#82aabb','#749497','#89a9ce','#7c8e9b','#9dada8'][seed%5];
-  const dark=b.colour||mix(slate,surface,.16);
-  const paper=b.colour||['#efe7d7','#ccd9d9','#e1c6aa','#dbdbd9'][seed%4];
+  const dark=b.colour||(modern?mix(slate,surface,.16):slate);
+  const paper=['#efe7d7','#ccd9d9','#e1c6aa','#dbdbd9'][seed%4];
   const rows=windowRows(height,levels);
   const floor=height/rows;
   // Estimate bay spacing from use and construction. A colour seed should
   // never decide how many openings a wall has.
-  const pitch=warehouse?5.2:b.kind==='hotel'?3.65:b.residential||b.kind==='residential'?3.45:
+  const period=classical||year>0&&year<1945;
+  const domestic=house||b.residential||b.kind==='residential';
+  const periodSash=!modern&&!warehouse&&(period||narrow||domestic&&(brick||timber));
+  const pitch=warehouse?5.2:wideHouse?4.25:compact?2.75:ribbon?3.8:b.kind==='hotel'?3.65:periodSash?Math.min(3.1,Math.max(2.4,floor*.83)):domestic?3.45:
     raw==='glass'||brick?2.65:timber&&raw?3:b.stepped||year>1995||b.size>370&&height>9?3.2:3.45;
   const cols=Math.max(1,Math.round(l/pitch)),step=l/cols;
   const put=(t,y,w,h,d,o,color)=>box(x+dx*t+nx*o,y,z+dz*t+nz*o,w,h,d,yaw,color);
   // Batch all finishes into one vertex-coloured atlas mesh per block.
-  const col=new T.Color();
+  let shopGlass;
   function finish(id,t,y,w,h,d,tint,portion=1){
     const a=x+dx*t+nx*d,c=z+dz*t+nz*d,p=dx*w*.5,q=dz*w*.5;
-    const A=[a-p,y-h/2,c-q],B=[a+p,y-h/2,c+q],C=[a+p,y+h/2,c+q],D=[a-p,y+h/2,c-q];
-    sheet.v.push(...A,...B,...C,...A,...C,...D);
+    const left=a-p,right=a+p,lo=y-h/2,hi=y+h/2,z0=c-q,z1=c+q;
+    sheet.v.push(left,lo,z0,right,lo,z1,right,hi,z1,left,lo,z0,right,hi,z1,left,hi,z0);
     const s=(id%4)/4,r=1-(id>>2)/4,i=4/1024,j=.25-i,bottom=r-i-(j-i)*portion;
     sheet.uv.push(s+i,bottom,s+j,bottom,s+j,r-i,s+i,bottom,s+j,r-i,s+i,r-i);
-    col.set(tint);
+    const col=tone(tint);
     for(let k=0;k<6;k++)sheet.c.push(col.r,col.g,col.b);
   }
-  const hasEntry=l>4.5&&lobby;
+  const ordinary=!b.model&&!b.authored&&!b.campusArt&&!b.profile&&!b.part&&!b.tiered&&!b.lift&&!b.outlets?.length;
+  const hasEntry=lobby&&(l>4.5||ordinary&&l>=3.2);
   // Use only a mapped point on this street-facing wall. Preserve the
   // other bays, including the continuous upper rows and all shop fronts.
   let doorIndex=modern?Math.floor(cols*.48):seed%cols,doorAt;
@@ -59,19 +111,75 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,li
       doorAt=d;doorIndex=j;
     }
   }
-  const cladding=brick?12:timber?13:stucco?15:14;
-  const trim=brick||stucco?paper:slate;
+  if(hasEntry&&ordinary&&b.front?.entrance!=null&&b.front.i===b.edgeIndex){
+    doorAt=b.front.entrance;
+    doorIndex=Math.min(cols-1,Math.floor(doorAt/step));
+  }
+  if(hasEntry&&ordinary&&doorAt==null&&b.rim?.[0].length<=64){
+    // Prefer a bay with room on both sides for a usable floor plan.
+    // Extra probes are bounded and only needed on irregular footprints.
+    const check=entryInside(b,(u,v)=>[x+u*nx+v*dx,z+u*nz+v*dz]);
+    const middle=Math.floor(cols/2);
+    const first=cols>2?Math.min(cols-2,Math.max(1,doorIndex)):doorIndex;
+    let fallback;
+    for(const j of new Set([first,middle,cols-1-middle,doorIndex,0,cols-1])){
+      const t=Math.max(1.56,Math.min(l-1.56,step*(j+.5)));
+      if(check(.6,t)||!check(-.25,t-1.5)||!check(-.25,t+1.5)||
+         !check(-2.75,t-1.5)||!check(-2.75,t+1.5)||!check(-2.75,t))continue;
+      fallback??=j;
+      if(l<5.1||check(-.25,t-2.5)&&check(-.25,t+2.5)&&
+         check(-5.25,t-2.5)&&check(-5.25,t+2.5)&&check(-5.25,t)){
+        fallback=j;break;
+      }
+    }
+    if(fallback!=null){
+      doorIndex=fallback;
+      const t=step*(doorIndex+.5);
+      if(t<1.56||t>l-1.56)doorAt=Math.max(1.56,Math.min(l-1.56,t));
+    }
+  }
+  // Only retain ground-level bays reachable by this door's room (half
+  // width at most 7 m). The room axis runs along the signed wall tangent.
+  const record=hasEntry&&!b.model&&!b.campusArt&&!b.authored&&!b.outlets?.length;
+  const threshold=doorAt??(doorIndex+.5)*step;
+  let panes,streetDoor;
+  const cladding=brick||terraceRow?12:timber?13:panel?14:stucco?15:14;
+  const trim=terraceSash?['#f5efdd','#e3decf','#d7d3c6','#f2e7ce'][(seed>>>8)&3]:
+    plasterFront?'#f0e9db':brick||stucco||classical?paper:slate;
+  const accent=timber||compact?'#594334':lobby?mix(slate,surface,.17):slate;
+  const belt=classical||walkup||period&&attached;
+  const sillTone=classical?mix(surface,'#fff6df',.48):trim;
+  const sashTrim=terraceSash||plasterFront?trim:courtyard||panel?slate:!modern&&!warehouse&&(brick||timber||stucco||year>0&&year<1945)?mix(trim,'#fff9e8',.55):trim;
   const span=brick?2.04:3.45;
+  const paneFamily=modern||warehouse?0:period||terraceRow||brick||terraceSash?3:screen?0:panel||cottage?2:1;
+  const tallPane=terraceRow||courtyard&&multi||terraceSash||plasterFront||shadeFront;
   const faceSeed=seed^Math.imul(b.edgeIndex+1,0x9e3779b1);
-  put(l/2,wall-.12,l+.13,.19,.44,.1,nearLobby?paper:trim);
-  put(l/2,wall-.29,l+.06,.12,.24,.1,slate);
+  const cornice=terraceSash||plasterFront;
+  put(l/2,wall-.12,l+.13,screen?.12:.19,cornice?.58:.44,.1,screen?slate:nearLobby?paper:trim);
+  put(l/2,wall-.29,l+.06,cornice?.17:.12,cornice?.36:.24,.1,plasterFront?trim:slate);
+  // Architectural lines belong to the whole elevation, not each pane.
+  if(lobby&&l>4&&!b.lift&&ordinary){
+    if(belt){
+      for(let k=1;k<Math.min(7,rows);k++){
+        const y=base+k*floor;
+        put(l/2,y-.15,l,.19,.46,.13,sillTone);
+        if(k===1||k===rows-1)put(l/2,y-.31,l,.1,.32,.11,accent);
+      }
+      for(const end of [.15,l-.15])put(end,base+height/2,.27,height-.38,.27,.11,sillTone);
+    }else if(wideHouse||compact){
+      put(l/2,wall-.28,l+.22,.24,.65,.23,accent);
+      if(compact&&rows>1)put(l/2,base+floor-.16,l,.16,.58,.22,accent);
+    }
+    if(ribbon)for(let k=1;k<Math.min(rows,10);k++)
+      put(l/2,base+k*floor+.36,l,.53,.38,.13,accent);
+  }
   for(let j=0;j<cols;j++){
     const t=step*(j+.5),grade=ground(x+dx*t,z+dz*t);
     const floorY=b.lift?base:grade;
     if(wall-floorY<.3)continue;
     const inset=modern&&!lobby&&j%5===1&&cols>=3;
     const plane=inset?.045:modern?.23:stucco?.065:brick?.07:.12;
-    const skin=modern?(nearLobby?paper:inset?paper:dark):surface;
+    const skin=b.colour||b.nearCoat||(modern?(nearLobby||inset||multi?surface:dark):surface);
     const texture=cladding===14&&inset?15:cladding;
     const floorBase=b.lift?base:Math.min(base,grade)-.45;
     const wallH=wall-floorBase;
@@ -87,26 +195,33 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,li
     if(!b.lift)put(t,grade+.12,step,.31,.19,plane,slate);
     for(let k=0;k<rows;k++){
       const moved=k===0&&j===doorIndex&&doorAt!=null;
-      const center=moved?doorAt:step*(j+.5);
-      const t=center,grade=moved?ground(x+dx*t,z+dz*t):floorY;
+      const t=moved?doorAt:step*(j+.5),grade=moved?ground(x+dx*t,z+dz*t):floorY;
       const y=base+k*floor,level=k||b.lift?y:grade;
       if(k>0&&!b.lift&&y<grade+.15)continue;
       const available=y+floor-level;
       if(available<1.1)continue;
       const entry=hasEntry&&j===doorIndex&&k===0&&available>2.48;
+      if(!entry&&sharedTop!=null&&level<sharedTop-.1)continue;
       const shop=!k&&!b.lift&&(nearLobby||raw==='glass');
-      const terrace=(k>0||b.lift)&&inset&&step>2.3;
+      const terrace=(k>0||b.lift)&&step>2.3&&(inset||lobby&&modern&&multi&&
+        j%3===1&&k<=6&&!b.lift&&ordinary);
+      const picture=wideHouse&&!entry&&!k&&j===(doorIndex<cols/2?cols-1:0);
       const traditional=!warehouse&&!modern&&!shop&&!entry&&!terrace&&
-        (brick||timber||year>0&&year<1945||b.design==='rowhouse');
-      const high=Math.max(entry?grade+2.25:-Infinity,Math.min(y+floor-.48,level+(entry||shop?3.5:traditional?Math.min(3.4,floor*.87):2.72)));
-      const low=entry?grade+.04:shop?grade+.16:level+Math.min(warehouse?1.56:terrace?.28:.79,available*.34);
+        (brick||timber||period||attached);
+      const high=Math.max(entry?grade+2.25:-Infinity,Math.min(y+floor-.48,level+(entry||shop?3.5:traditional||tallPane?Math.min(3.4,floor*.87):panel?2.49:2.72)));
+      const low=entry?grade+.04:shop?grade+.16:level+Math.min(warehouse?1.56:terrace?.28:picture?.49:ribbon?.68:tallPane?.52:panel?1.04:.79,available*.34);
       const h=high-low;
       if(h<.6)continue;
       const pane=faceSeed^Math.imul(j+1,0x85ebca6b)^Math.imul(k+1,0xc2b2ae35);
       const pattern=(Math.imul(pane^(pane>>>16),0x27d4eb2d)>>>0)%23;
       const cy=(high+low)/2;
       const w=entry?Math.min(step-.16,shop?1.78:1.02):shop?step-.15:
-        Math.min(step-.25,step*(terrace?.89:brick?.51:warehouse?.83:stucco?.57:.69));
+        Math.min(step-.25,step*(ribbon?.96:terrace?.89:picture?.83:terraceRow?.47:terraceSash?Math.min(.54,Math.max(.39,h*.55/step)):
+          plasterFront?.50:screen?.76:courtyard?.48:walkup?.53:panel?.74:periodSash?Math.min(.61,Math.max(.4,h*.59/step)):brick?.51:warehouse?.83:modern?.82:timber?.56:stucco?.57:.69));
+      // A wall split at a surveyed entrance must not put a window
+      // across the door leaf on the neighbouring segment.
+      if(!k&&!entry&&ordinary&&b.front?.entrance!=null&&b.mappedEntry&&
+         Math.hypot(x+dx*t-b.mappedEntry[0],z+dz*t-b.mappedEntry[1])<w/2+1.27)continue;
       // One street-facing bay per narrow home. Use the same pane sheet
       // and batch as flat windows, with shallow returns, sill and mullions.
       const bay=narrow&&cols>=2&&step>2.25&&j===(doorIndex===0?1:0)&&!entry;
@@ -121,28 +236,43 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,li
         finish(14,t,cy,step-.03,h+.15,plane+.026,dark);
       }
       const lit=!shop&&!entry&&pattern<4;
-      const style=lit?8+pattern:shop||entry?4+pattern%4:pattern%4;
-      const tint=lit?'#fff2d4':shop?mix(glass,'#ffffff',.28):glass;
-      put(t,cy,w+.12,h+.12,.079,offset,slate);
-      // Raised sash frames and a shaded reveal, in the existing texture
-      // batch. Limit the extra detail to the first four visible storeys.
-      const sash=traditional&&!bay&&k<4&&h>1.2&&w>1.02;
-      if(sash){
-        const pair=w>=1.65,trimW=.065;
-        finish(15,t,cy,w+.095,h+.095,offset+.05,trim);
+      // Keep the same joinery across storeys. Vary occupancy and blinds.
+      const style=shop||entry?4+pattern%4:(lit?8:0)+(pattern===17?2:paneFamily);
+      const tint=lit?'#fff2d4':shop?(shopGlass??=mix(glass,'#ffffff',.28)):glass;
+      // The existing solid surround doubles as the frame behind the panes.
+      // Omit the extra plaster patch and use the atlas rails upstairs.
+      const sash=(traditional||stucco&&!modern&&!warehouse&&!shop&&!entry&&!terrace)&&
+        !bay&&k<4&&h>1.2&&w>1.02;
+      put(t,cy,w+.12,h+.12,.079,offset,sash?sashTrim:slate);
+      // Painted shutter leaves sit outside the clear glazing.
+      // Keep clear of the next opening and record the actual glazing.
+      const shutters=shadeFront&&sash&&k<2&&step-w>.86&&((seed>>>7)&3)!==0;
+      if(shutters){
+        const leaf=Math.min(.52,(step-w)*.4);
+        for(const side of [-1,1])finish(13,t+side*((w+leaf)/2+.055),cy,leaf,h,offset+.055,slate);
+        finish(style,t,cy,w-.13,h-.13,offset+.067,tint);
+      }else if(sash){
+        const pair=w>=1.65&&w/h>.8,trimW=.065;
         if(pair){
           const paneW=(w-3*trimW)/2;
           for(const side of [-1,1])finish(style,t+side*(paneW+trimW)/2,cy,paneW,h-.13,offset+.067,tint);
         }else finish(style,t,cy,w-.13,h-.13,offset+.067,tint);
-        finish(15,t,low+h*.62,w,.064,offset+.079,trim);
+        if(k<2)finish(15,t,low+h*.62,w,.064,offset+.079,sashTrim);
       }else finish(style,t,cy,w,h,offset+.05,tint);
+      if(returnPane&&!k&&!entry&&!b.lift)
+        returnPane(t,cy,w-.13,h-.13,sash&&!shutters&&w>=1.65&&w/h>.8,sash&&!shutters?low+h*.62:null,lit);
+      if(record&&!k&&!entry&&!b.lift&&Math.abs(t-threshold)+w/2<=7){
+        const margin=(sash||shutters) ? .065 : 0;
+        (panes??=[]).push({id:j,v:sign*(t-threshold),lo:low+margin,hi:high-margin,
+          width:w-2*margin,bay,lit,pair:sash&&!shutters&&w>=1.65&&w/h>.8,rail:sash&&!shutters?low+h*.62:null});
+      }
       if(entry){
         // Independent door leaf and transom. Never stretch a handle to fit a facade.
         put(t,grade+2.21,w+.12,.095,.12,offset+.09,slate);
         if(w>1.45)put(t,grade+1.13,.052,2.14,.12,offset+.09,slate);
         for(const side of w>1.45?[-1,1]:[1])put(t+side*(w>1.45?.115:.34),grade+1.08,.038,.47,.066,offset+.17,'#cfbc8c');
         put(t,grade+.06,w+.56,.12,.78,.44,'#c6bcb1');
-        put(t,Math.min(high+.08,grade+2.85),w+.65,.14,1.2,.62,slate);
+        put(t,Math.min(high+.08,grade+2.85),w+(panel?1.03:.65),courtyard?.24:.14,panel?1.42:1.2,.62,slate);
         put(t,Math.min(high-.01,grade+2.76),w+.45,.034,.12,1.1,light);
         // Detached homes get a small timber portico if the entrance
         // has room. Keep posts off the walking line and out of the road.
@@ -157,17 +287,38 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,li
             put(a,bottom+.25,.24,.55,.24,.98,slate);
           }
         }
-        b.doors.push({x:x+dx*t,z:z+dz*t,normal:Math.atan2(nx,nz),length:w});
+        streetDoor={x:x+dx*t,z:z+dz*t,normal:Math.atan2(nx,nz),length:w};
+        b.doors.push(streetDoor);
       }else if(terrace){
         put(t,y+.11,step,.19,1.04,.52,paper);
         put(t,y+1.15,step,.065,.09,1,slate);
         finish(14,t,y+.68,step-.08,.88,.98,shade(glass,.55));
         for(const side of [-1,1])put(t+side*(step/2-.06),y+.66,.07,1,.09,1.02,slate);
       }else if(!shop){
-        put(t,low-.095,w+.26,.115,.29,offset+.04,trim);
-        if(brick||timber)put(t,high+.12,w+.31,.15,.22,offset,trim);
+        if(spandrel&&k>0)put(t,high+.18,step,.29,.48,offset+.13,slate);
+        else if(screen&&k>0&&!(compact&&lobby&&k<2))put(t,high+.105,Math.min(step,w+.38),.115,.48,offset+.13,slate);
+        else put(t,low-.095,w+(cornice?.41:.26),plasterFront?.17:.115,.29,offset+.04,trim);
+        if(brick||timber||classical)put(t,high+.12,w+.31,.15,.22,offset,sillTone);
+        if(ordinary&&lobby&&!bay&&k<5){
+          if(walkup&&k>0&&j%2===0&&w>1.1){
+            // Shallow guards rather than an extra walkable slab.
+            put(t,low+.64,w+.26,.065,.16,offset+.29,accent);
+            for(const s of [-1,0,1])put(t+s*w*.52,low+.29,.048,.72,.08,offset+.29,accent);
+          }else if(classical&&w<step-.64){
+            for(const s of [-1,1])put(t+s*(w/2+.135),cy,.14,h+.29,.18,offset,sillTone);
+          }else if(picture||compact&&k<2){
+            put(t,high+.17,w+.48,.13,.68,offset+.22,accent);
+            if(picture)for(const s of [-1,1])put(t+s*w*.29,cy,.071,h,.065,offset+.11,trim);
+          }
+        }
       }
     }
+  }
+  // An empty registry is meaningful. A narrow plain front must not
+  // receive imitation panes on the room's interior side partitions.
+  if(record&&streetDoor){
+    streetDoor.streetPanes=panes??[];
+    streetDoor.glazedEntry=raw==='glass'||lobby&&!cottage&&!warehouse&&(modern||multi||b.kind==='office'||b.kind==='retail');
   }
   return true;
 }

@@ -1,6 +1,7 @@
 // Caltech FPDC Baxter Hall, HSS "Baxter entrance", auditorium gallery
 // and April 2026 access sheet. The west lift serves stage access, not a
 // wheelchair transfer into the house. Do not create a ticket office.
+import {panelMount} from './caltechPanel.js';
 import {surface} from './campusMasonry.js';
 import {LANTERN} from '../anime/look/palette.js';
 
@@ -118,6 +119,8 @@ function elevation(b,kit,ground,south){
 // photograph. The lamp is inside. Keep the outer canopy non-emissive.
 function westLight({T,parent,night},at,along,floor,half,yaw){
   const source=at(along,floor+2.85,-1.52);
+  panelMount({T,parent,point:source,yaw,id:'caltech-east/west/lobby',
+    width:1.52,depth:.64,thickness:.07,ceiling:floor+5.60});
   function mount(geo,mat,point,component,label){
     const mesh=new T.Mesh(geo,mat);
     mesh.position.set(...point);mesh.rotation.y=yaw;

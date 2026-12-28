@@ -4,7 +4,7 @@ import {miniature} from './miniatures.js';
 import {handmade} from './handmade.js';
 import {wallDetail} from './wallDetail.js';
 
-// Adapted from / Chemistry, chem-walk-1.
+// Adapted from Chemistry, chem-walk-1.
 // Only the public arrival bay fits the pilot's single streamed aperture.
 // No laboratory, bridge, library, party-wall connection or upper-floor access.
 const designs=new Map([

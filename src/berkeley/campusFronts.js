@@ -1,6 +1,7 @@
 import {gladeBays,doeScale} from './doePlan.js';
 import {moffittFront} from './moffittFront.js';
 import {eastAsian} from './eastAsian.js';
+import {koretApproachDetail} from './koretApproachDetail.js';
 // End indices are exclusive, following the surveyed exterior in model.json.
 // Keep a run of collinear survey edges together so bays don't restart mid-window.
 const fronts=new Map([
@@ -53,8 +54,24 @@ export function campusFront(b,{i,ring,sign,ground,box,tri,quad,signs}){
         blockEnd(10.22+d,9+h*.5,.205,h,0x34454c)
         blockEnd(10.22+d,9+h+.13,.22,.28,0xf3e7cf,.38)
       }
-      for(let k=-2;k<=2;k++)blockEnd(10.22+k*1.5,12,.085,6,0x272b2c,.41)
-      for(let k=1;k<=3;k++)blockEnd(10.22,9+k*1.12,8,.08,0x272b2c,.41)
+      // Keep the arch lattice with the wall too. The thin old boxes were
+      // distance-culled as trim, leaving two unbroken dark semicircles.
+      function lattice(d,y,w,h,out){
+        const along=side*(34.52+out)
+        const pt=(t,v)=>[(x+x1)/2+along*Math.cos(angle)+(10.22+d+t)*Math.sin(angle),
+          b.landing+y+v,(z+z1)/2-along*Math.sin(angle)+(10.22+d+t)*Math.cos(angle)]
+        const r=side*w/2
+        quad(pt(-r,0),pt(-r,h),pt(r,h),pt(r,0),0x272b2c)
+      }
+      for(let k=-2;k<=2;k++){
+        const d=k*1.5
+        lattice(d,9.04,.085,4.12+.70*Math.sqrt(16-d*d),.41)
+      }
+      for(let k=1;k<=4;k++){
+        const rise=k*1.12
+        const half=Math.min(3.94,Math.sqrt(16-Math.max(0,(rise+.04)/.70-6)**2))
+        lattice(0,9+rise-.04,2*half,.08,.43)
+      }
     }
     return true
   }
@@ -70,9 +87,9 @@ export function campusFront(b,{i,ring,sign,ground,box,tri,quad,signs}){
   const stone=south?'#f3cf97':'#f9ecd2',shade=south?'#693e37':'#998979',glass='#263e50';
   const top=Math.min((wheel||kind==='bancroft')?b.eave:Infinity,...Array.from({length:end-start+1},(_,j)=>ring[(start+j)%ring.length][2]));
   const H=top-grade;
-  const block=(d,y,w,h,color,out=.25,depth=.24)=>{
+  const block=(d,y,w,h,color,out=.25,depth=.24,role)=>{
     const [px,,pz]=point(d,0,out);
-    box(px,y,pz,w,h,depth,yaw,color);
+    box(px,y,pz,w,h,depth,yaw,color,role);
   };
   // Inset glass and a shaped stone arch share the same spring line.
   function opening(d,y,w,h,arched,door=false){
@@ -103,6 +120,7 @@ export function campusFront(b,{i,ring,sign,ground,box,tri,quad,signs}){
   block(0,cornice+.34,L+.7,.32,stone,.56,1.12);
   block(0,cornice-.39,L,.22,stone,.45,.8);
   if(kind==='bancroft'){
+    koretApproachDetail({ring,ground,quad});
     // East entrance of Doe Annex, including the gallery behind the main lobby.
     // https://dac.berkeley.edu/wayfinding/campus-buildings/bancroft-library
     const pale=0xe3ded2,trim=0xc4bcae,iron=0x403934;
@@ -110,7 +128,7 @@ export function campusFront(b,{i,ring,sign,ground,box,tri,quad,signs}){
     for(let j=-12;j<=12;j++){
       const d=j*L/26;
       block(d,top-.97,L/34,.71,pale,.99,.26);
-      block(d,top-.97,L/48,.51,'#3b4f51',1.14,.065);
+      block(d,top-.97,L/48,.51,'#3b4f51',1.14,.065,'pane');
     }
     block(0,top-1.43,L+.34,.17,trim,.81,1.18);
     block(0,top-.43,L+.32,.13,'#557768',.85,1.14);
@@ -123,16 +141,16 @@ export function campusFront(b,{i,ring,sign,ground,box,tri,quad,signs}){
         const h=row===0?3.88:(cornice-head-.72)*.5-.55;
         if(h<=.2)continue;
         block(d,bottom+h/2,stile*1.55+.21,h+.23,trim,.21,.31);
-        block(d,bottom+h/2,stile*1.55,h,glass,.41,.16);
+        block(d,bottom+h/2,stile*1.55,h,glass,.41,.16,'pane');
         for(const s of [-1,1])block(d+s*stile*.268,bottom+h/2,.06,h,pale,.52,.06);
         for(let j=1;j<4;j++)block(d,bottom+h*j/4,stile*1.55,.061,pale,.52,.06);
         block(d,bottom-.13,stile*1.75,.18,pale,.49,.45);
       }
     }
     block(0,grade+2.04,2.73,4.15,iron,.25,.37);
-    block(0,grade+3.39,2.38,.9,glass,.49,.17);
+    block(0,grade+3.39,2.38,.9,glass,.49,.17,'pane');
     for(const s of [-1,1]){
-      block(s*.61,grade+1.69,1.02,2.15,glass,.51,.16);
+      block(s*.61,grade+1.69,1.02,2.15,glass,.51,.16,'pane');
       block(s*.21,grade+1.12,.068,.53,0xc29a64,.69,.14);
       block(s*1.54,grade+2,.44,4.36,pale,.57,1.09);
       block(s*1.6,grade+2,.14,4.31,trim,1.12,.16);
@@ -150,10 +168,22 @@ export function campusFront(b,{i,ring,sign,ground,box,tri,quad,signs}){
     // doors is twice a normal bay and divided by two slender stone shafts.
     const bay=5*doeScale, ledge=grade+.34*H, head=grade+13.9;
     const bronze='#465e50',copper='#568c77',marble='#efe3cc';
-    function panes(d,y,w,h,cols,rows,door=false){
-      // One flush distant backing, entirely inside the live aperture.
-      // Glass, muntins and sash are owned only by the mounted room.
-      block(d,y+h/2,w-.08,h-.08,door?'#49312a':'#304960',.08,.08);
+    // Match the live sash in doeReadingRoom when the room is absent.
+    // All faces stay inside its discard volume, including the scaled jambs.
+    // Single outward quads replace the old solid backing boxes.
+    const upperRails=[2.3*.70,4.64*.70]; // North Reading Room vault fit above 9 m
+    function panes(d,y,w,h,bars,rails){
+      function face(left,bottom,right,upper,out,tint){
+        quad(point(d+left,y+bottom,out),point(d+right,y+bottom,out),
+          point(d+right,y+upper,out),point(d+left,y+upper,out),tint);
+      }
+      const edge=w/2-.04;
+      if(!bars)block(d,y+h/2,w-.08,h-.08,'#49312a',.08,.08);
+      else{
+        face(-edge,.04,edge,h-.04,.12,'#304960');
+        for(const x of bars)face(x*doeScale-.04,.04,x*doeScale+.04,h-.04,.16,'#393633');
+        for(const t of rails)face(-edge,t-.04,edge,t+.04,.17,'#393633');
+      }
       for(const s of [-1,1])block(d+s*(w/2+.067),y+h/2,.12,h+.1,bronze,.13,.16);
       block(d,y+h+.07,w+.24,.12,bronze,.13,.16);
       block(d,y-.13,w+.36,.21,marble,.57,.72);
@@ -165,7 +195,7 @@ export function campusFront(b,{i,ring,sign,ground,box,tri,quad,signs}){
     for(const side of [-1,1]){
       for(let j=0;j<5;j++){
         const d=side*(j+1.5)*bay;
-        panes(d,grade+9,3.56*doeScale,4.9,3,3);
+        panes(d,grade+9,3.56*doeScale,4.9,[-.59,.59],upperRails);
 
         column(side*(j+2)*bay,ledge,top-ledge-1.47,.58,1.06);
       }
@@ -187,11 +217,11 @@ export function campusFront(b,{i,ring,sign,ground,box,tri,quad,signs}){
     }
     for(const opening of gladeBays){
       panes(-opening.x*doeScale,grade+opening.sill,opening.width*doeScale,
-        opening.head-opening.sill,2,2);
+        opening.head-opening.sill,[-opening.width/4,0,opening.width/4],[(opening.head-opening.sill)/2]);
     }
-    panes(0,grade+9,8.55*doeScale,4.9,6,3);
-    panes(0,grade+.05,2.34,2.68,2,2,true);
-    panes(0,grade+2.92,2.44*doeScale,1.92,4,2);
+    panes(0,grade+9,8.55*doeScale,4.9,[-2.84,-1.42,0,1.42,2.84],upperRails);
+    panes(0,grade+.05,2.34,2.68);
+    panes(0,grade+2.92,2.44*doeScale,1.92,[-.61,0,.61],[.96]);
     for(const side of [-1,1])block(side*1.51,grade+2.5,.58,5,bronze,.37,.44);
     block(0,ledge+.47,5.65,.74,marble,1.05,2.1);
     block(0,ledge+.93,5.81,.23,copper,1.07,2.18);

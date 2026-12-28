@@ -6,16 +6,30 @@ import {box,createStore,createSolids} from '../climb/solids.js';
 import {wallDetail} from './wallDetail.js';
 import {handmade} from './handmade.js';
 
-const X=-291.41,Z=189.3,revision='creekside-east-2';
+const X=-291.41,Z=189.3,revision='creekside-east-4';
 export function creekHost(b){
   return b.name==='Creekside Center'&&Math.hypot(b.x+302.4,b.z-191.3)<.1&&
     !b.campusArt&&!b.profile&&!b.outlets?.length&&b.rim[0].length===16;
 }
-export function creekEdge(b,ring,i,ground,draw){
+export function creekEdge(b,ring,i,ground,draw,quad){
   if(!creekHost(b)||ring!==b.rim[0]||!(i===5||i===6))return false;
   const y=ground(X,Z);
   if(!Number.isFinite(y)||b.eave-y<3.5)return false;
   if(i===6)return true;
+  // Estimated apron to the near edge of path 1468. Follow the terrain
+  // collider, including crossfall. Keep the shared path and its grade intact.
+  if(quad){
+    const point=(u,v)=>{
+      const z=Z+v,x=X+u*(-289.5+(z-191.5)/13.7-1.02-X);
+      return [x,ground(x,z)+.018,z];
+    };
+    const cuts=[0,.18,.53,1];
+    for(let j=0;j<4;j++)for(let i=0;i<3;i++){
+      const a=cuts[i],b=cuts[i+1],v=(j-2)*.59,w=v+.59;
+      quad(point(a,v),point(a,w),point(b,w),point(b,v),
+        i===1?'#d1ac53':(i+j)%2?'#c4bbaa':'#c8bfaf');
+    }
+  }
   b.doors.push({id:'campus-slot-51/east',x:X,z:Z,normal:Math.PI/2,length:2.4,
     y,primary:true,estimated:true,doorType:'sliding'});
   const panel=(v,h,w,t,color,offset=.05)=>draw(X+offset,y+h,Z+v,.078,t,w,0,color);
@@ -43,20 +57,26 @@ export function creekReception(origin,floor,site,yaw,depth,width,h){
     components.push({id:room+'/'+key,revision,estimated:true,confidence:1,trainingEligible:false,
       basis:'DSP waiting room and entrance photos, scaled to streamed footprint',
       next:'Public view from doorway toward '+key.split('/')[0],glass:false,
+      floor:'F1',position:[u,a,v],size:[w,t,d],color,reflection:'diffuse',
+      lightSource:key.startsWith('light/')||key==='cove'?null:false,
       kind:'opaque',visibility:0,transmission:0,collision:kind||'detail'});
     if(!kind)return;
     const [px,pz]=site(u,v);
     store.add(box(origin.x+px,origin.z+pz,w/2,d/2,yaw,kind==='thing'?y:y+a-t/2,y+a+t/2,kind,{noGrip:kind!=='thing'}));
   }
   const plaster='#ede4d5',wood='#946242',ink='#463f39';
-  part('floor','#aca091',D/2,-.08,0,depth,.16,width);
-  part('ceiling',plaster,D/2,h+.08,0,depth,.16,width,'smooth');
+  // The north jamb meets a skewed wall. Keep the lining behind the rim
+  // and continue only the clear door width to the threshold plane.
+  const inset=.11,mid=(D-inset)/2,span=depth-inset;
+  part('floor','#aca091',mid,-.08,0,span,.16,width);
+  part('sill','#aca091',-inset/2,-.08,0,inset,.16,2.4);
+  part('ceiling',plaster,mid,h+.08,0,span,.16,width,'smooth');
   part('rear',plaster,D+.06,h/2,0,.12,h,width,'smooth');
   part('lintel',plaster,-.06,(h+2.76)/2,0,.12,h-2.76,2.4,'smooth');
   for(const s of [-1,1]){
-    part('side/'+s,plaster,D/2,h/2,s*(B+.06),depth,h,.12,'smooth');
-    part('return/'+s,plaster,-.06,h/2,s*(B+1.2)/2,.12,h,B-1.2,'smooth');
-    part('skirt/'+s,ink,D/2,.07,s*(B-.02),depth,.14,.04);
+    part('side/'+s,plaster,mid,h/2,s*(B+.06),span,h,.12,'smooth');
+    part('return/'+s,plaster,-inset-.06,h/2,s*(B+1.2)/2,.12,h,B-1.2,'smooth');
+    part('skirt/'+s,ink,mid,.07,s*(B-.02),span,.14,.04);
   }
   const end=Math.max(D+1.45,-7),run=-end-1.25,n=Math.floor(run/.76);
   const colors=['#98b1ac','#ded6a9','#b4c4bb','#d6cdb6','#8da7ad'];
@@ -92,8 +112,8 @@ export function creekReception(origin,floor,site,yaw,depth,width,h){
   mesh.material.emissive.setHex(0xffedce);
   mesh.material.emissiveIntensity=.1;
   Object.assign(group.userData,handmade,{room,revision,components,trainingEligible:false});
-  const name='Creekside reception',id='G';
-  const plans=[{building:'campus-slot-51',revision:1,id,y:0,estimated:true,trainingEligible:false,
+  const name='Creekside reception',id='F1';
+  const plans=[{building:'campus-slot-51',revision:3,id,y:0,estimated:true,trainingEligible:false,
     rooms:[{name,x:-B,z:0,w:width,d:-stop,kind:'hall'}],doors:[[0,0,2.4,0]],links:[],
     furniture:[[0,-stop,width,.91],...seats.map(s=>[s.z,-s.x,.72,s.width])]}];
   return {group,store,floor,seats,mapAt:(u,v)=>({id,plans,x:v,z:-u,name,room:name}),

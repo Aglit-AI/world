@@ -10,16 +10,18 @@ export async function readPage(path,signal){
   }
   const url=new URL('../assets/species/'+path,import.meta.url);
   let response=await fetch(url,{signal});
-  // A gateway can briefly lose the origin. Retry the same release once,
-  // only while the caller still needs it. Respect explicit server backoff.
-  if((response.status===502||response.status===503||response.status===504)&&!response.headers.has('Retry-After')){
+  // A brief gateway outage can outlast one retry. Allow an extra backoff
+  // for catalogue searches only. Never keep fetching for a stale query.
+  const retries=/^life-(index|\d+)\.bin$/.test(path)?2:1;
+  for(let attempt=0;attempt<retries;attempt++){
+    if(![502,503,504].includes(response.status)||response.headers.has('Retry-After'))break;
     response.body?.cancel().catch(()=>{});
-    await new Promise(resolve=>setTimeout(resolve,350+Math.random()*200));
+    await new Promise(resolve=>setTimeout(resolve,350*3**attempt+Math.random()*200));
     signal.throwIfAborted();
     if(cache.has(path))return cache.get(path);
     response=await fetch(url,{signal});
   }
-  if(!response.ok)throw Error('Species page '+response.status);
+  if(!response.ok)throw Error('Species page '+response.status+' ('+path+')');
   const packed=path.endsWith('.bin');
   if(packed&&(!response.body||!globalThis.DecompressionStream))throw Error('Compressed species data unavailable');
   const page=packed?

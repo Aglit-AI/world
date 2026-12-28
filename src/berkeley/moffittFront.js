@@ -1,3 +1,4 @@
+import {fsmTerraceDetail} from './fsmTerraceDetail.js';
 // Moffitt Undergraduate Library. The reference elevation shows a deep
 // canopy, pierced concrete guards and shaded study bands above a sloped path.
 // https://capitalstrategies.berkeley.edu/moffitt-renovation
@@ -8,9 +9,10 @@ export function moffittFront(b,{i,ring,sign,ground,box,tri,quad,signs}){
   const [a,c]=ring[i],[h,k]=ring[(i+1)%ring.length];
   const length=Math.hypot(h-a,k-c),u=(h-a)/length,v=(k-c)/length;
   const nx=sign*v,nz=-sign*u,yaw=-Math.atan2(v,u),mid=length*.5;
+  if(i===2)fsmTerraceDetail({a,c,u,v,nx,nz,yaw,ground,box,tri,quad});
   const x=(a+h)*.5,z=(c+k)*.5,top=b.eave;
   const stone='#b7b2a7',cap='#dfdcd1',edge='#8b8881',shadow='#4e514f',bronze='#373c3c';
-  const block=(t,y,w,H,d,out,color)=>box(a+u*t+nx*out,y,c+v*t+nz*out,w,H,d,yaw,color);
+  const block=(t,y,w,H,d,out,color,role)=>box(a+u*t+nx*out,y,c+v*t+nz*out,w,H,d,yaw,color,role);
   const grade=t=>ground(a+u*t,c+v*t);
   const gaps=(b.outlets||[]).filter(o=>o.front?.i===i).map(({front:f})=>{
     const center=(f.a-a)*u+(f.c-c)*v,r=Math.min(3.7,f.l*.5)+.35;
@@ -32,14 +34,14 @@ export function moffittFront(b,{i,ring,sign,ground,box,tri,quad,signs}){
   }
   // Eaves and floors stay level across the grade. Only the downhill
   // elevations expose the lower tiers. Clip each course at actual shops.
-  function span(lo,hi,y,H,d,out,color){
+  function span(lo,hi,y,H,d,out,color,role){
     let left=lo;
     for(const g of gaps){
       if(y-H*.5>=g.head||g.hi<=left||g.lo>=hi)continue;
-      if(g.lo>left)block((left+g.lo)*.5,y,g.lo-left,H,d,out,color);
+      if(g.lo>left)block((left+g.lo)*.5,y,g.lo-left,H,d,out,color,role);
       left=g.hi;
     }
-    if(hi>left)block((left+hi)*.5,y,hi-left,H,d,out,color);
+    if(hi>left)block((left+hi)*.5,y,hi-left,H,d,out,color,role);
   }
   gaps.sort((a,b)=>a.lo-b.lo);
   const corner=i===0||i===1||i===2||i===5;
@@ -64,7 +66,7 @@ export function moffittFront(b,{i,ring,sign,ground,box,tri,quad,signs}){
       for(let p=0;p<panes;p++){
         const start=lo+p*pitch/panes;
         span(start,start+pitch/panes,(bottom+head)/2,head-bottom,.08,.087,
-          ['#354447','#3e4d50','#374748','#424f50'][(p+j+row)%4]);
+          ['#354447','#3e4d50','#374748','#424f50'][(p+j+row)%4],'pane');
         span(start,start+.075,(bottom+head)/2,head-bottom,.14,.18,bronze);
       }
       span(lo,hi,head-.48,.08,.11,.18,bronze);

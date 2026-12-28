@@ -1,5 +1,6 @@
 import {handmade,preserved} from './handmade.js';
 import {glazing} from './monumentGlazing.js';
+import {monumentRange} from './monument.js';
 import {wallDistance} from './mutianyuPath.js';
 import {box as solid} from '../climb/solids.js';
 
@@ -86,9 +87,15 @@ export async function placeOutdoor(data,frame,key,works,regional=false,signal,ce
     }
     if(signal?.aborted)return;
   }
+  if(works.some(([,w])=>w.model==='fleming'))models.fleming=(await import('./flemingCannon.js')).flemingCannon;
   if(works.some(([,w])=>w.model==='bean'))models.bean=(await import('./cloudGate.js')).cloudGate;
   if(works.some(([,w])=>w.model==='pyramid'))models.pyramid=(await import('./giza.js')).giza;
-  if(works.some(([,w])=>w.model==='liberty'))models.liberty=(await import('./liberty.js')).liberty;
+  const dcEntry=works.some(([id])=>id==='dc-washington')?(await import('./washington.js')).pavilion:null;
+  let fortSite;
+  if(works.some(([,w])=>w.model==='liberty')){
+    fortSite=await import('./liberty.js');
+    models.liberty=fortSite.liberty;
+  }
   let ridgeCells;
   if(works.some(([,w])=>w.model==='wall')){
     const ridge=await import('./mutianyu.js');
@@ -111,18 +118,24 @@ export async function placeOutdoor(data,frame,key,works,regional=false,signal,ce
     const [x,z]=frame.position(...work.center),k=key(x,z);
     const radius=work.radius||work.width/2||({wall:6,liberty:40,bean:11})[work.model];
     changed.add(k);
-    if(work.model==='liberty'&&cellSize){
-      // Suppress generated lawn in the masonry and across the rear sill.
-      // Only this street tile needs the fort plan. Leave the island green.
-      const c=Math.cos(.575),s=Math.sin(.575);
+    let edgeAt;
+    if(id==='dc-washington'&&dcEntry){
+      edgeAt=dcEntry.distance;
+      const a=work.width/2,b=dcEntry.half,c=dcEntry.approach;
+      installCourt(data,frame,key,cellSize,{source:id,local:true,surfaceBuilt:true,
+        points:[[-a,-a],[-a,a],[a,a],[a,b],[c,b],[c,-b],[a,-b],[a,-a]].map(([u,v])=>[x+u,z+v])},changed);
+    }
+    if(work.model==='liberty'){
+      const {fortWall,fortDistance,fort:{yaw,entry}}=fortSite;
+      const c=Math.cos(yaw),s=Math.sin(yaw);
       const pt=(a,b)=>[x+a*c+b*s,z+b*c-a*s];
-      const points=Array.from({length:22},(_,j)=>{
-        const t=(j-1)*Math.PI/11,r=j%2?41:31;
-        return pt(Math.sin(t)*r,Math.cos(t)*r);
-      });
-      installCourt(data,frame,key,cellSize,{source:id,local:true,surfaceBuilt:true,points},changed);
-      installCourt(data,frame,key,cellSize,{source:id+'-apron',local:true,
-        points:[pt(-3.2,-30.96),pt(3.2,-30.96),pt(3.2,-37),pt(-3.2,-37)]},changed);
+      edgeAt=(dx,dz)=>fortDistance(dx*c-dz*s,dx*s+dz*c);
+      if(cellSize){
+        const points=fortWall.map(([u,v])=>pt(u,v));
+        installCourt(data,frame,key,cellSize,{source:id,local:true,surfaceBuilt:true,points},changed);
+        installCourt(data,frame,key,cellSize,{source:id+'-apron',local:true, surfaceBuilt:true,
+          points:[pt(-3.2,-entry+.04),pt(3.2,-entry+.04),pt(3.2,-entry-6),pt(-3.2,-entry-6)]},changed);
+      }
     }
     if(regional&&work.pavedArea)installCourt(data,frame,key,cellSize,work.pavedArea,changed);
     else if(regional){
@@ -155,7 +168,8 @@ export async function placeOutdoor(data,frame,key,works,regional=false,signal,ce
         target.sites.push(site);
       }
       Object.assign(site,handmade,{x,z});
-      site.art={...handmade,id,x,z,radius:work.radius,view:frame.position(...work.view)};
+      site.art={...handmade,id,x,z,radius:work.radius,edgeAt:monumentRange(work.existing),
+        view:frame.position(...work.view)};
       continue;
     }
     // An installation may span two plinths but still has a single record and arrival.
@@ -173,7 +187,6 @@ export async function placeOutdoor(data,frame,key,works,regional=false,signal,ce
     // trunks or remove a swath of forest for the long aerial views.
     // A linear installation needs a narrow strip along the long axis.
     // Reuse this footprint for prompt distance and tree clearance.
-    let edgeAt;
     if(work.inspectionDisks?.length){
       // Disconnected casts can share a station. Keep the intervening
       // street, water and planting outside the discovery footprint.
@@ -203,7 +216,7 @@ export async function placeOutdoor(data,frame,key,works,regional=false,signal,ce
       const t=Math.max(0,Math.min(1,(dx*ex+dz*ez)/(distance*distance)));
       return (dx-t*ex)**2+(dz-t*ez)**2>3.5**2;
     };
-    for(const [cell,part] of parts){
+    for(const [cell,part] of (work.model==='fleming'?[]:parts)){
       if(covers&&part.houses.some(h=>covers(h.x,h.z))){
         const keep=part.houses.filter(h=>preserved(h)||h.authored||h.campusArt||h.model||h.residence||!covers(h.x,h.z));
         if(keep.length!==part.houses.length){
@@ -228,6 +241,7 @@ export async function placeOutdoor(data,frame,key,works,regional=false,signal,ce
     }
     const site={...handmade,kind:'monument',id,x,z,work,draw:models[work.model]||draw,
       art:{...handmade,id,x,z,radius,work,second,edgeAt,view:frame.position(...work.view),square:['wall','pyramid','obelisk'].includes(work.model),wall:work.model==='wall'}};
+    if(id==='dc-washington')site.pavilion=dcEntry;
     if(work.model==='wall'&&ridgeCells&&cellSize){
       for(const [slot,ridge] of ridgeCells(x,z,key)){
         if(!data.cells.has(slot))data.cells.set(slot,{houses:[],roads:[],rails:[],trees:[],sites:[]});
@@ -239,8 +253,10 @@ export async function placeOutdoor(data,frame,key,works,regional=false,signal,ce
   return changed;
 }
 
-export function draw({id,x,z,work:w},ground,{box,quad,tri,parent},store,offset){
-  const base=ground(x,z);
+export function draw({id,x,z,work:w,pavilion},ground,{box,quad,tri,parent},store,offset){
+  const grade=ground(x,z);
+  const entry=pavilion&&parent&&store?pavilion({x,z,base:grade,ground,parent,store,offset}):null;
+  const base=entry?.datum??grade;
   const p=(a,h,b)=>[x+a,base+h,z+b];
   const block=(a,h,b,width,height,depth,color,yaw=0)=>box(...p(a,h,b),width,height,depth,yaw,color);
   function obstacle(a,b,width,depth,top,yaw=0,lo=-Infinity,extra){
@@ -267,8 +283,11 @@ export function draw({id,x,z,work:w},ground,{box,quad,tri,parent},store,offset){
     course(-4,0,r,r,cream);
     if(dc){
       const join=45.72-shift,mid=r+(top-r)*join/shoulder;
-      course(0,join,r,mid,'#dacbbb');
-      course(join,shoulder,mid,top,cream);
+      if(entry)entry.shaft(r,top,join,shoulder);
+      else{
+        course(0,join,r,mid,'#eee3d1');
+        course(join,shoulder,mid,top,'#e6daca');
+      }
     }else course(0,shoulder,r,top,'#f1ece1');
 
     // Cut each face around the actual aperture. Window spacing, reveals,
@@ -319,8 +338,9 @@ export function draw({id,x,z,work:w},ground,{box,quad,tri,parent},store,offset){
         obstacle(0,0,width,width,lo+(i+1)*step,0,lo+i*step);
       }
     }
-    obstacle(0,0,w.width,w.width,0);
-    taper(0,shoulder,r,top);
+    const start=entry?.lid??0;
+    if(!entry)obstacle(0,0,w.width,w.width,0);
+    taper(start,shoulder,r+(top-r)*start/shoulder,top);
     taper(shoulder,h,top,0);
     return;
   }

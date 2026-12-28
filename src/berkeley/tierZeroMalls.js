@@ -29,7 +29,7 @@ function basement(mall){
 export const places=[
   approach(walk,-3.050622,'stanford-shopping'),
   approach(appleDirectory,-1.532027),
-  ...(valley?[approach(valley,-.026639)]:[]),
+  ...(valley?[approach(valley,-.026336769)]:[]),
   basement(mallTokyo),
   basement(mallTaipei),
   basement(mallSeoul)

@@ -27,7 +27,7 @@ export function seen(id, info) { return recordedAnimal(flags(),id,info); }
 export function count() { let n = 0; for (const k of KINDS) if (seen(k.id)) n++; return n; }
 
 /** First meeting: remember it, say so. Returns true only the first time. */
-export function meet(k,place,depth) {
+export function meet(k,place,depth,{showDetails=true}={}) {
   const f = flags(), id = journalId(k.id,k);
   if (!f || recordedAnimal(f,id)) return false;
   // Never save a nickname as a new species, even when a visitor lacks metadata.
@@ -39,11 +39,13 @@ export function meet(k,place,depth) {
   const entry={...record,place:place||fieldPlace(),...sightingFacts(k.row,depth)};
   f[FLAG + id]=entry;
   const display=journalName(id,record);
+  // The toast can reuse this one loaded row. Keep it out of saved flags.
+  const row=k.row&&id==='catalog_'+k.row[0]?k.row:undefined;
   emit('journal:recorded',{tab:'animals',name:record.name,
-    record:{id,kind:k.def?.kind||'animal',name:display,taxon:record.taxon}});
+    record:{id,kind:k.def?.kind||'animal',name:display,taxon:record.taxon,row}});
   emit('save:request',{});
   emit('wildlife:met', { id, count: count() });
-  examine({...entry,id,kind:'animal',name:display});
+  if(showDetails)examine({...entry,id,kind:'animal',name:display});
   if (open) { fill(); grid.scrollTop=0; }
   return true;
 }
@@ -66,7 +68,7 @@ export function init(ctx) {
   on('mode:changed', ({mode}) => { if (open && mode !== 'play') toggle(false); });
 }
 
-let derpy,premiumButton,prev,next,position,back,goBack,extras,scroller;
+let prev,next,position,back,goBack,extras,scroller;
 function callMount() {
   toggle(false);
   G.sys.mount?.call();
@@ -90,17 +92,11 @@ function make() {
   scroller = el('div','','wl-scroll scroll');
   grid = el('div','','wl-grid');
   extras = el('div','','wl-extra');
-  const tabs=el('nav','','wl-collections');
-  derpy=el('button',t('pets.derpy','Derpy'));
-  premiumButton=el('button',t('pets.premium','Premium'));
-  derpy.onclick=()=>jump(grid.firstElementChild);
-  premiumButton.onclick=()=>jump(grid.querySelector('[data-premium]'));
-  tabs.append(derpy,premiumButton);
   grid.tabIndex=0;
   grid.setAttribute('aria-label',title);
   grid.onscroll=layout;
   new ResizeObserver(layout).observe(grid);
-  scroller.append(tabs,grid,extras);
+  scroller.append(grid,extras);
   const pager = el('footer');
   prev = iconButton(t('pets.prevPet', 'Previous pet'), menuIcon('Next'), () => turn(-1));
   next = iconButton(t('pets.nextPet', 'Next pet'), menuIcon('Next'), () => turn(1));
@@ -140,14 +136,6 @@ function layout(){
   position.value=grid.scrollLeft;
   position.parentNode.hidden=max<=1;
   position.setAttribute('aria-valuetext',String(1+Math.round(grid.scrollLeft/(step||1))));
-  const first=grid.querySelector('[data-premium]');
-  const inShop=first&&first.getBoundingClientRect().left<=grid.getBoundingClientRect().left+grid.clientWidth*.5;
-  derpy.setAttribute('aria-pressed',String(!inShop));
-  premiumButton.setAttribute('aria-pressed',String(!!inShop));
-}
-function jump(node){
-  if(!node)return;
-  grid.scrollTo({left:node.offsetLeft-grid.firstElementChild.offsetLeft,behavior:'smooth'});
 }
 function turn(delta){
   const step=grid.children[1]?.offsetLeft-grid.children[0]?.offsetLeft;
@@ -202,7 +190,6 @@ function showOffer(id,trigger){
 }
 function offer(id){
   const tile=el('article','','wl-pet wl-locked'),scene=el('div','','wl-scene');
-  tile.dataset.premium=id;
   const name=speciesName(id,premium[id].name);
   scene.append(portrait({id,kind:'pet'}),el('span',t('pets.premium','Premium'),'wl-status'));
   const buy=el('button',t('pets.buy','Buy · $5'),'wl-main');
@@ -365,13 +352,15 @@ function card(p) {
   const wild = index != null, slime = id === 'pet_slime', mount = G.sys.mount;
   const tile = el('article', '', 'wl-pet' + (shown ? ' on' : ''));
   const scene = el('div','','wl-scene');
-  if(isPremium(id))tile.dataset.premium=id;
   const lead = wild && pets.outNow() === index;
   scene.append(portrait({ id, kind:'pet', name:p.type }),
     el('span',riding ? t('pets.riding', 'Riding') : lead ? t('pets.leader', 'Leader') :
       shown ? t('pets.active', 'With you') : t('pets.resting', 'Resting'),'wl-status'));
   const row = el('div','','wl-actions');
-  if(!wild&&dressable(id))action(t('pets.customize','Customize'),button=>tailor(p,button));
+  if(!wild)row.classList.add('wl-companion');
+  function customize(){
+    if(dressable(id))action(t('pets.customize','Customize'),button=>tailor(p,button));
+  }
   if(id==='dolphin_cat'){
     const title=el('div','','wl-name');
     title.append(el('h3',p.name));
@@ -382,6 +371,7 @@ function card(p) {
         G.sys.real?.rideCat(!riding);
       },'wl-main');
     }else row.append(el('small',t('dive.waterOnly','Enter the ocean to ride')));
+    customize();
     tile.append(row);
     return tile;
   }
@@ -396,21 +386,19 @@ function card(p) {
     row.append(button); return button;
   }
   const allowed=canSummon(G,id,wild?pets.species(id):undefined);
-  if(shown||allowed)action(shown ? t('pets.dismiss', 'Dismiss') : t('pets.summon', 'Summon'), () => {
+  if(shown||allowed)action(shown ? t('pets.unsummon', 'Unsummon') : t('pets.summon', 'Summon'), () => {
     if (wild) { if (shown) pets.home(index); else pets.call(index); }
     else if (!mount.manage(id,shown ? 'dismiss' : 'summon')) return;
+    else if (!shown && !slime) { toggle(false); return; }
     fill();
   },'wl-main');
+  if(!wild)customize();
   if(!allowed&&!riding&&!wild){tile.append(row);return tile}
   if (slime) action(t('pets.customize', 'Customize'), () => {
     if (!shown && !mount.manage(id,'summon')) return;
     toggle(false); G.sys.pet.openStyler();
   });
-  else if (!wild) action(riding ? t('pets.dismount', 'Dismount') : t('pets.ride', 'Ride'), () => {
-    if (riding) { mount.dismount(); fill(); }
-    else if (mount.manage(id,'ride')) toggle(false);
-  });
-  else {
+  else if (wild) {
     if (allowed && shown && !lead) action(t('pets.makeLeader', 'Make leader'), () => { pets.call(index); fill(); });
     if (!shown && KIND[id]?.lays && !p.baby)
       action(t('pets.collect', 'Collect egg'), () => { pets.harvest(index); refreshEggs(); }).dataset.egg = index;
@@ -479,10 +467,8 @@ export function toggle(want, parent = null) {
   root.style.display = open ? 'flex' : 'none';
   goBack = open ? parent : null;
   back.hidden = !goBack;
-  scroller.querySelector('.pet-equipment')?.remove();
   if (open) {
     grid.scrollLeft=0;
-    scroller.prepend(G.sys.ui.petEquipment(()=>toggle(false)));
     fill(); fillExtras(); scroller.scrollTop = 0;
     refreshPets().then(changed=>{
       if(changed&&open&&!grid.querySelector('.wl-tailor,.wl-edit'))fill();

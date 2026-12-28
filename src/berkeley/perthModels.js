@@ -895,7 +895,7 @@ export function perth({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
       contact(rim(t)[0]-.572,.064,1.143,.304,rim(t)[1],0,Math.max(.17,foot(t-1/3)[1]));
     }
   }else if(id==='perth-hughie-edwards'){
-    frame(0,0,2.476);
+    frame(0,0,3.491);
     disk(0,0,-.116,.148,.651,grey,.65,32);
     for(let j=-12;j<=12;j++){
       const t=j*.088;

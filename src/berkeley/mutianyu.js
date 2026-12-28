@@ -73,7 +73,17 @@ export function mutianyu({x,z,preview=false,ridge},ground,{box,quad},store,offse
     }
     const bottom=Math.min(...sides.flatMap(j=>sides.map(k=>
       grade(a+j*l*.56*c-k*w*.56*s,b+j*l*.56*s+k*w*.56*c))))-floor-1;
-    collider(point(0,0,0),l,w,-t,-Infinity,floor);
+    // A padded floor query normally reaches back over a ledge. At an
+    // open gate that holds the runner on the tower until a sudden drop
+    // partway down the adjoining flight. Keep the pad on real outer edges.
+    collider(point(0,0,0),l,w,-t,-Infinity,floor,{project:(m,n,out)=>{
+      const dx=m-offset.x-x-a,dz=n-offset.z-z-b;
+      const u=out.u=dx*c+dz*s,v=out.v=dz*c-dx*s;
+      const du=u-Math.max(-l/2,Math.min(l/2,u)),dv=v-Math.max(-w/2,Math.min(w/2,v));
+      out.x=m-du*c+dv*s;out.z=n-du*s-dv*c;
+      if(Math.abs(v)<half&&((i>0&&du<-.01)||(i<forts.length-1&&du>.01)))return Infinity;
+      return Math.hypot(du,dv);
+    }});
     slab(-.38,l+.32,.25,w+.32,slate);
     slab(-.22,l+.58,.13,w+.58,ledge);
     slab(-.08,l+.34,.16,w+.34,paving);
@@ -319,11 +329,32 @@ export function mutianyu({x,z,preview=false,ridge},ground,{box,quad},store,offse
             return offset.y+a[1]+hi+(b[1]-a[1])*Math.min(1,Math.max(0,f));
           }});
       }
-      // Narrow strips avoid triangular holes at the ends of rotated decks.
-      // A shallow overlap at the mitres carries feet through each turn.
-      const turn=Math.abs(A.nx-B.nx)+Math.abs(A.nz-B.nz);
-      const bands=turn>.35?6:turn>.08?3:1;
-      for(let j=0;j<bands;j++)rail(0,l,(2*j+1-bands)*half/bands,2*half/bands+.025,-Infinity,0);
+      // Project one continuous walking surface between the actual cut
+      // lines. A stack of overlapping rectangular strips held the uphill
+      // height past the bend, then dropped the player when its pad expired.
+      // v is transverse distance, so each end shifts by v times its skew.
+      const aw=c*A.nz-s*A.nx,bw=c*B.nz-s*B.nx;
+      const skewA=(c*A.nx+s*A.nz)/aw,skewB=(c*B.nx+s*B.nz)/bw;
+      const overhang=half*Math.max(Math.abs(c*A.nx+s*A.nz),Math.abs(c*B.nx+s*B.nz));
+      const fraction=(u,v)=>Math.max(0,Math.min(1,(u-v*skewA)/(l+v*(skewB-skewA))));
+      collider(at(l/2,0,0),l+2*overhang,2*half,-Math.atan2(s,c),-Infinity,Math.max(A.y,B.y),{
+        project(m,n,out){
+          const dx=m-offset.x-x-A.a,dz=n-offset.z-z-A.b;
+          const u=dx*c+dz*s,v=dz*c-dx*s;
+          out.u=u-l/2;out.v=v;out.x=m;out.z=n;
+          // Only a centimetre of overlap across a shared seam. Keep
+          // the normal lateral collision distance along the stone sides.
+          if(Math.abs(v)>half+1||u<v*skewA-.01||u>l+v*skewB+.01)return Infinity;
+          const edge=half*(aw+fraction(u,v)*(bw-aw));
+          const excess=v-Math.max(-edge,Math.min(edge,v));
+          out.x+=s*excess;out.z-=c*excess;
+          return Math.abs(excess);
+        },
+        sampleTop(m,n){
+          const dx=m-offset.x-x-A.a,dz=n-offset.z-z-A.b;
+          return offset.y+A.y+rise*fraction(dx*c+dz*s,dz*c-dx*s);
+        }
+      });
       const steps=Math.abs(rise/l)>.095;
       const count=steps?Math.ceil(Math.abs(rise)/.19):Math.ceil(l/1.14);
       for(let j=0;j<count;j++){
@@ -413,7 +444,21 @@ export function mutianyu({x,z,preview=false,ridge},ground,{box,quad},store,offse
     const top=y+.13,angle=-Math.atan2(dz,dx);
     const lip=p(a+2.455*dx/L,top,b+2.455*dz/L);
     box(lip[0],top-.19,lip[2],2.18,.38,2.85,angle,paving);
-    collider(lip,2.18,2.85,angle,-Infinity,top);
+    // The gate crosses a sloping bend. Start at the ridge elevation
+    // under each side of the landing, then ease onto the level top.
+    // Reuse the adjacent survey cuts even when their owner cell differs.
+    const before=links[gateRun][gateNode-1],after=links[gateRun][gateNode];
+    const den=1+before.c*after.c+before.s*after.s;
+    const tx=(before.c+after.c)/den,tz=(before.s+after.s)/den;
+    const west=(y-height-grade(...paths[gateRun][gateNode-1]))/before.l;
+    const east=(grade(...paths[gateRun][gateNode+1])+height-y)/after.l;
+    collider(lip,2.18,2.85,angle,-Infinity,top,{sampleTop:(m,n)=>{
+      const px=m-offset.x-x-a,pz=n-offset.z-z-b;
+      const along=px*tx+pz*tz,d=(px*dx+pz*dz)/L;
+      const wall=y+along*(along<0?west:east);
+      const t=Math.max(0,Math.min(1,(d-1.365)/1.18));
+      return offset.y+wall+(top-wall)*t*t*(3-2*t);
+    }});
     flight(gate,bend,top,landing,3.54);
     flight(bend,foot,landing,base,0);
     function flight([a,b],[u,v],high,low,skip){
@@ -422,13 +467,24 @@ export function mutianyu({x,z,preview=false,ridge},ground,{box,quad},store,offse
       const count=Math.max(2,Math.ceil(Math.abs(rise)/.18)+1);
       const step=span/count;
       const at=(d,h,w=0)=>p(a+d*c-s*w,h,b+d*s+c*w);
+      // One continuous support per flight. A quadratic run-in over
+      // one tread meets the end landings at zero slope. The middle
+      // line goes through the visible tread centres in either direction.
+      // The two flight axes turn at the bend. Extend only their shared
+      // ends to span the outside corner, with no extension past the foot.
+      const apron=.15,begin=skip?skip:skip-apron,end=skip?L+apron:L;
+      const sampled=(m,n)=>{
+        const u=Math.max(0,Math.min(span,(m-offset.x-x-a)*c+(n-offset.z-z-b)*s-skip));
+        const v=span-u;
+        const run=u<step?u*u/(2*step):v<step?span-step-v*v/(2*step):u-step/2;
+        return offset.y+high-rise*run/(span-step);
+      };
+      collider(at((begin+end)/2,high),end-begin,2.85,yaw,-Infinity,Math.max(high,low),{sampleTop:sampled});
       for(let j=0;j<count;j++){
         const d=skip+step*(j+.5),h=high-rise*j/(count-1);
-        const middle=at(d,h);
         // Bury the skirt down to the local slope, even at the upper gate.
         const depth=Math.max(.28,h-grade(a+c*d,b+s*d)+1.32);
         box(...at(d,h-depth/2),step+.014,depth,2.85,yaw,stone[(j+3)%7]);
-        collider(middle,step+.016,2.85,yaw,-Infinity,h);
         for(const side of sides){
           const m=side*1.34;
           box(...at(d,h+.1,m),step+.015,.20,.17,yaw,cap);

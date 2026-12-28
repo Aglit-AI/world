@@ -1,3 +1,4 @@
+import {clear as libraryWidth} from './koshlandPlan.js';
 import {courtCuts} from './vlsbCourt.js';
 import * as T from 'three';
 import {miniature} from './miniatures.js';
@@ -102,21 +103,45 @@ function finishRoom(room,centres){
   const pools=new T.DataTexture(field,n,n,T.RedFormat);
   pools.minFilter=pools.magFilter=T.LinearFilter;pools.needsUpdate=true;
   mat.addEventListener('dispose',()=>pools.dispose());
-  mat.customProgramCacheKey=()=> 'wallace-mineral-lamps-7';
+  mat.customProgramCacheKey=()=> 'wallace-mineral-lamps-11';
   mat.onBeforeCompile=shader=>{
     shader.uniforms.wallaceLight={value:pools};
-    shader.vertexShader='varying vec3 wallaceLocal;\n'+shader.vertexShader.replace('#include <uv_vertex>',`
-      wallaceLocal=position;
+    shader.vertexShader='varying vec3 wallaceLocal; varying float wallaceVertical;\n'+shader.vertexShader.replace('#include <uv_vertex>',`
+      wallaceLocal=position; wallaceVertical=abs(normal.y);
       #include <uv_vertex>
       vec3 axis=abs(normal);
       vMapUv=(axis.y>.7?position.xz:(axis.x>axis.z?position.zy:position.xy))/.84;
     `);
-    shader.fragmentShader='varying vec3 wallaceLocal; uniform sampler2D wallaceLight;\n'+
+    shader.fragmentShader='varying vec3 wallaceLocal; varying float wallaceVertical; uniform sampler2D wallaceLight;\n'+
       shader.fragmentShader.replace('#include <color_fragment>',`
         #include <color_fragment>
         bool upperLanding=wallaceLocal.z>${atrium.r+atrium.lowerEnd+atrium.run}&&
           abs(wallaceLocal.x-(${atrium.opening}))<1.2&&abs(wallaceLocal.y-${atrium.drop})<.003;
-        if(abs(wallaceLocal.y)<.003||upperLanding){
+        // Fit one terrazzo pattern across the lobby, turns and shallow
+        // north incline. Use the existing mipmapped mineral grain.
+        vec2 planXZ=vec2(${atrium.opening},${atrium.r+atrium.lead})-wallaceLocal.xz;
+        float datum=planXZ.y<10.0 ? mix(${atrium.drop},${atrium.storey},clamp((planXZ.x-2.)/34.,0.,1.)):${atrium.storey};
+        // Reuse the mipmapped mineral texture on pale corridor walls.
+        // Meter-based coursing stays aligned across separate wall pieces.
+        if(planXZ.x>1.19 && wallaceLocal.y>datum+.18 && wallaceLocal.y<datum+3.7
+           && wallaceVertical<.25 && min(diffuseColor.r,min(diffuseColor.g,diffuseColor.b))>.45){
+          vec2 course=vMapUv*.84/vec2(1.28,.56);
+          course.x+=.5*mod(floor(course.y),2.);
+          vec2 aa=max(fwidth(vMapUv*.84/vec2(1.28,.56)),vec2(.0001));
+          vec2 joint=(1.-smoothstep(vec2(.001),vec2(.006)+aa*.5,abs(fract(course+.5)-.5)))*min(vec2(1.),.012/aa);
+          float grain=texture2D(map,vMapUv*.48).r-.91;
+          diffuseColor.rgb*=(1.+.63*grain)*(1.-.18*max(joint.x,joint.y));
+        }
+        vec2 grid=planXZ/1.25;
+        vec2 footprint=max(fwidth(grid),vec2(.0001));
+        if((planXZ.x>1.19||planXZ.y>42.69)&&abs(wallaceLocal.y-datum)<.004){
+          vec2 seam=abs(fract(grid+.5)-.5);
+          vec2 line=1.-smoothstep(vec2(.001),vec2(.005)+footprint*.5,seam);
+          line*=min(vec2(1.),.009/footprint);
+          float fleck=texture2D(map,planXZ*2.4).r-.91;
+          float tint=fract(dot(floor(grid),vec2(.275,.419)));
+          diffuseColor.rgb*=vec3(1.,.97,.93)*(.97+.05*tint+.69*fleck)*(1.-.26*max(line.x,line.y));
+        }else if(abs(wallaceLocal.y)<.003||upperLanding){
           vec2 cell=floor(wallaceLocal.xz/.9);
           float grain=texture2D(map,wallaceLocal.xz*2.15).r;
           float band=fract(dot(cell,vec2(.38197,.61803)));
@@ -149,7 +174,7 @@ function finishRoom(room,centres){
         // away toward the perimeter. Keep the upper soffit lit locally.
         // Nearest fixture on each straight run, with a second row in
         // the wide lobby. Positions match the runs in drawCourt.
-        vec2 hall=vec2(${atrium.opening},${atrium.r+atrium.lead})-wallaceLocal.xz;
+        vec2 hall=planXZ;
         float eastLight=0.;
         if(hall.x>1.19&&hall.y>6.35&&hall.y<60.65){
           float hx=3.2+4.*clamp(floor((hall.x-1.2)*.25),0.,9.);
@@ -169,6 +194,16 @@ function finishRoom(room,centres){
         if(abs(hall.x)<1.7&&hall.y>=42.6){
           float hz=44.+4.*clamp(floor((hall.y-42.)*.25),0.,3.);
           vec3 delta=vec3(hall-vec2(0.,hz),7.72-wallaceLocal.y);
+          eastLight+=smoothstep(0.,.55,delta.z)/(1.+.24*dot(delta,delta));
+        }
+        if(abs(hall.x-40.69)<1.75&&hall.y>60.5){
+          float hz=63.+4.*clamp(floor((hall.y-61.)*.25),0.,2.);
+          vec3 delta=vec3(hall-vec2(40.69,hz),7.72-wallaceLocal.y);
+          eastLight+=smoothstep(0.,.55,delta.z)/(1.+.24*dot(delta,delta));
+        }
+        if(abs(hall.x-42.33)<1.78&&hall.y<9.65){
+          float hz=1.6+3.2*clamp(floor(hall.y/3.2),0.,2.);
+          vec3 delta=vec3(hall-vec2(42.33,hz),7.72-wallaceLocal.y);
           eastLight+=smoothstep(0.,.55,delta.z)/(1.+.24*dot(delta,delta));
         }
         float rr=dot(wallaceLocal.xz,wallaceLocal.xz);
@@ -199,7 +234,12 @@ export function windows(group){
     lamps.rod(0xffd7a3,[x,14.425,z],[x,14.382,z],.157);
     ids.push('wallace-atrium/ceiling/'+j);
   };
-  w.limit([-38.8,4.49,-7.34],[-37.1,7.62,7.84]);
+  // Reapply the apertures when the district streams a replacement shell.
+  w.street=true;
+  w.limit([-11.4,3.6,32.8],[.6,6.43,35.1]);
+  w.limit([-49.1,4.5,32.4],[-46.4,7.38,35.5]);
+  w.limit([-47.4,4.5,-41.5],[-44.8,7.38,-38.9]);
+  w.limit([-38.8,4.49,-7.34],[-36.65,20.22,7.84]);
   w.courtLight=(x,y,z)=>{
     lamps.rod(0xfff2db,[x,y+.04,z],[x,y,z],.17);
     ids.push('wallace-atrium/east-hall/'+(ids.length));
@@ -260,6 +300,35 @@ export function windows(group){
   return w;
 }
 
+// In-game directions, fitted between existing wall joints. Lettering is estimated.
+function northSigns(group){
+  const {opening,r,lead,drop}=atrium;
+  // From the east corridor, the stairs are left and the north door right.
+  // From the entrance, face the opposite lintel to find the court route.
+  const junction=r+lead-8;
+  for(const [x,y,z,angle,label,w,h] of [
+    [opening+1.18,drop+1.7,r+17.255,-Math.PI/2,'← F1 Atrium   ·   North exit →',1.66,.35],
+    [opening+1.18,1.7,r+5.795,-Math.PI/2,'F2   North exit  →',1.6,.35],
+    [opening-1.185,drop+3.35,junction,Math.PI/2,'F2   Onderdonk Lobby  ·  Courtyard',2.26,.27]
+  ]){
+    const canvas=document.createElement('canvas');
+    canvas.width=512;canvas.height=112;
+    const ctx=canvas.getContext('2d');
+    ctx.fillStyle='#173a46';ctx.fillRect(0,0,512,112);
+    ctx.fillStyle='#d6ae6b';ctx.fillRect(0,104,512,8);
+    ctx.fillStyle='#fff9e7';ctx.textAlign='center';ctx.font='bold 44px sans-serif';
+    ctx.fillText(label,256,68,476);
+    const map=new T.CanvasTexture(canvas);
+    map.colorSpace=T.SRGBColorSpace;
+    const sign=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshLambertMaterial({map}));
+    sign.position.set(x,y,z);
+    sign.rotation.y=angle;
+    sign.name=label;
+    Object.assign(sign.userData,{estimated:true,glass:false,lightSource:false});
+    group.add(sign);
+  }
+}
+
 export function plan(){
   return {h:atrium.h,r:atrium.r,ceiling:14.9,works:berkeleySpecimens(),collect:collectSpecimen,
     pitch:-.075,dist:3.06,draw({kit,group,barrier,walkIn=false,solid,windows,passageLevel}){
@@ -269,13 +338,14 @@ export function plan(){
       // The original seven panels are an estimated fit, not a survey.
       if(walkIn&&passageLevel&&windows?.passageLight){
         const {opening:x,r,lowerEnd:lo,run,lead}=atrium,hi=lo+run;
+        northSigns(group);
         // Finish both level runs flush. Stop short of the stair nosings,
         // moving entrance leaves and the fossil hall floor at d=0.
         for(const [a,b] of [[0,lo],[hi,lead]]){
           const y=passageLevel((a+b)/2)+.001;
           for(const sign of [-1,1]){
             box(0x756958,x+sign*1.02,y,r+(a+b)/2,.034,.002,b-a-.06);
-            if(sign<0&&a===hi)continue;
+            if(a===hi)continue;
             box(0x524a40,x+sign*1.178,y+.064,r+(a+b)/2,.04,.128,b-a-.06);
           }
           for(let d=a+.9;d<b-.2;d+=.9)box(seam,x,y,r+d,2.01,.002,.01);
@@ -299,7 +369,15 @@ export function plan(){
       for(let i=-11;i<=11;i++)box(seam,i*.9,.001,-trim/2,.009,.002,18-trim);
       for(let j=-9;j<=9;j++)box(seam,0,.001,j*.9,22,.002,.009);
       for(const s of [-1,1]){
-        box(white,s*10.9,7,0,.2,15.7,18.3);
+        if(s===1&&walkIn){
+          const y=atrium.storey,top=y+3.5;
+          box(white,10.9,(y-.85)/2,0,.2,y+.85,18.3);
+          box(white,10.9,(14.85+top)/2,0,.2,14.85-top,18.3);
+          for(const side of [-1,1]){
+            const span=9.15-libraryWidth/2;
+            box(white,10.9,y+1.75,side*(libraryWidth+span)/2,.2,3.5,span);
+          }
+        }else box(white,s*10.9,7,0,.2,15.7,18.3);
         const opening=walkIn&&s===1,left=-6.6,right=-4.2;
         // The adjacent timber panels and skirting reach slightly beyond
         // their own bays. Trim each layer to the same clear passage.

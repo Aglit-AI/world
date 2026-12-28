@@ -1,6 +1,62 @@
 // Fit a raised timber hall to a mapped rectangle. Long halls keep a ridge,
 // square pavilions converge to a finial. Preserve nonrectangular footprints.
-export function tradition(h,nearby){
+// Hall of Supreme Harmony, reviewed/beijingPlan and reviewed/pavilions.
+// Transfer bay spacing and roof proportions, never the hall's dimensions.
+// The local frame follows the inner moat in OpenStreetMap z14 13488–9/6207.
+// Bounds stop short of the enclosing wall. This is not a city-wide radius.
+export function palaceFrame(frame,x,z){
+  const [a,b]=frame.position(39.9158956,116.3908139);
+  if(Math.abs(x-a)<600&&Math.abs(z-b)<800)return {a,b};
+}
+function palaceFit(h,{a,b}){
+  const m=h.metadata,ring=h.rim[0];
+  const stone=!h.lift&&h.height<=3.1&&!h.unknown&&h.colour?.toLowerCase?.()==='#b4a995';
+  if(h.inferred||h.stepped||h.profile||h.part||h.model||h.authored||h.campusArt||
+     h.styleInfo||h.surveyHeight||h.detailTier===1||h.edited||h.colonnade||h.steps||
+     h.size<12||h.size>6500||h.height>44||!stone&&h.rim.length!==1||ring.length>96||
+     h.shape&&!['hipped','gabled','pyramidal'].includes(h.shape)||
+     m?.year>=1950||m?.architecture&&!/traditional|chinese|pagoda|ming|qing/i.test(m.architecture)||
+     /steel|concrete|glass|curtain_wall|metal/i.test(m?.['building:material'])||
+     m?.use&&!/^(yes|palace|gatehouse|temple|pavilion|historic|museum|public|shrine|religious)$/.test(m.use)||
+     h.kind&&!/^(museum|place_of_worship|castle|attraction|historic)$/.test(h.kind)||
+     h.outlets?.length||h.tenants?.length||h.levels>4)return;
+  const x=h.x-a,z=h.z-b;
+  // Keep the reviewed hall and its raised pieces untouched.
+  if(Math.abs(x)<36&&Math.abs(z)<23)return;
+  let west=Infinity,east=-Infinity,north=Infinity,south=-Infinity;
+  for(const [px,pz] of ring){
+    const u=px-a-.042*(pz-b),v=pz-b+.042*(px-a);
+    if(u< -374||u>372||v< -567||v>391)return;
+    west=Math.min(west,u);east=Math.max(east,u);north=Math.min(north,v);south=Math.max(south,v);
+  }
+  const long=Math.max(east-west,south-north),short=Math.min(east-west,south-north);
+  if(long>115||!stone&&(short<2||h.size<long*short*.64))return;
+  const name=h.name||'',gate=m?.use==='gatehouse'||/[门門]$/.test(name);
+  const pavilion=/[阁閣亭榭]$/.test(name)||h.shape==='pyramidal';
+  const main=gate||pavilion||/[宫宮殿堂]$/.test(name)||m?.use==='palace'||
+    h.size>260&&short>10&&long<short*3.6;
+  const band=h.height-(h.lift||0);
+  const plinth=!h.lift&&h.height<=3.1&&!h.unknown;
+  const trim=!!h.lift&&band<2.7;
+  const gallery=short<5||long>short*4;
+  const flat=plinth||trim||h.lift||h.tiered||h.size<long*short*.91||short<3.4||h.height<3.6;
+  const formal=main||!gallery&&Math.abs(x-.042*z)<160||/firebrick|indianred|#b22222|#cd5c5c/i.test(h.colour);
+  // A palette hint is not a mapped finish. Keep the colour channels free
+  // for a later sampled roof or a more specific material observation.
+  h.design=main?'hall':'court';
+  h.east={hall:main,pavilion,gate,imperial:true,flat,plinth,trim,gallery,
+    // The reviewed upper roof rises 14 m over 32.65 m depth.
+    // Keep its section ratio for compatible halls, within the source height.
+    section:14/32.65,wall:plinth?'#b4a995':formal?'#a5392c':'#954334',
+    roof:plinth?'#b4a995':formal?'#dc963a':gallery?'#52635d':'#bb8137'};
+  if(!flat&&h.unknown&&!h.measured&&!h.levels)
+    h.height=Math.max(4.3,Math.min(main?17:8,3.4+short*(main?h.east.section+.12:.36)));
+  return true;
+}
+
+export function tradition(h,nearby,court){
+  if(court&&palaceFit(h,court))return h;
+  if(h.tiered||h.authored||h.campusArt||h.profile||h.surveyHeight||h.detailTier===1)return h;
   if(h.part||h.lift||h.model||h.stepped||h.size<28||h.size>6500)return h;
   const m=h.metadata;
   if(h.shape==='flat'||m?.architecture&&!/traditional|chinese|japanese|pagoda|shinto/i.test(m.architecture)||
@@ -34,6 +90,7 @@ export function tradition(h,nearby){
 }
 
 export function hallRoof(b,y,rise,tint,{tri,quad,box}){
+  if(b.east.flat)return;
   const ring=b.rim[0];
   if(b.rim.length>1||rise<.58)return;
   let dx=0,dz=1,len=0;
@@ -46,7 +103,7 @@ export function hallRoof(b,y,rise,tint,{tri,quad,box}){
   const a=Math.min(...X)+w,c=Math.min(...Z)+d,x=a*dx-c*dz,z=a*dz+c*dx;
   if(b.size<w*d*3.05||Math.min(w,d)<1.6)return;
   if(w<d){[w,d]=[d,w];[dx,dz]=[-dz,dx]}
-  const {hall,pavilion,japanese}=b.east,lip=Math.min(d*.31,hall?1.65:.68);
+  const {hall,pavilion,japanese,imperial}=b.east,lip=Math.min(d*.31,imperial?(hall?1.12:.48):hall?1.65:.68);
   const yaw=-Math.atan2(dz,dx),brass=hall?'#f2c06a':'#9e9ea3',frame=japanese?'#503730':hall?'#8d3031':'#554341';
   const tiers=hall&&rise>4.8?pavilion&&rise>7?3:2:1;
   const point=(u,h,v)=>[x+dx*u-dz*v,h,z+dz*u+dx*v];
@@ -55,7 +112,7 @@ export function hallRoof(b,y,rise,tint,{tri,quad,box}){
   for(let j=0;j<tiers;j++){
     const k=1-j*.18,W=w*k+lip,D=d*k+lip;
     const bottom=y+j*rise/tiers,H=rise/tiers;
-    const ridge=pavilion&&W/D<1.45?0:Math.max(0,W-D*(hall?.82:.32));
+    const ridge=b.shape==='gabled'&&imperial?W*.98:pavilion&&W/D<1.45?0:Math.max(0,W-D*(hall?.82:.32));
     const kick=Math.min(H*.31,hall?.96:.28);
     function sample(u,v){
       const s=Math.max(0,Math.min(1,(W-Math.abs(u))/(W-ridge),(D-Math.abs(v))/D));
@@ -70,7 +127,8 @@ export function hallRoof(b,y,rise,tint,{tri,quad,box}){
       return point(p,sample(p,q),q);
     };
     for(let side=0;side<4;side++){
-      const count=hall?10:6;
+      // Ordinary wings share the silhouette, with fewer subdivisions.
+      const count=imperial?(hall?4:2):hall?10:6;
       for(let i=0;i<count;i++){
         const p=2*i/count-1,q=2*(i+1)/count-1;
         const left=edge(side,p,0),right=edge(side,q,0);
@@ -79,7 +137,8 @@ export function hallRoof(b,y,rise,tint,{tri,quad,box}){
         quad(down(left,.12),down(right,.12),down(right,.31),down(left,.31),frame);
         const inner=edge(side,q,.28),innerL=edge(side,p,.28);
         quad(down(left,.31),down(right,.31),down(inner,.35),down(innerL,.35),frame);
-        for(let r=0;r<4;r++)face(edge(side,p,r/4),edge(side,q,r/4),edge(side,q,(r+1)/4),edge(side,p,(r+1)/4));
+        const steps=imperial?2:4;
+        for(let r=0;r<steps;r++)face(edge(side,p,r/steps),edge(side,q,r/steps),edge(side,q,(r+1)/steps),edge(side,p,(r+1)/steps));
       }
       if(hall)box(...edge(side,1,0),.22,.44,.22,yaw,brass);
     }
@@ -99,8 +158,11 @@ export function hallWall(b,{x,z,u,v,l,sign,wall,base,box,ground,light,entry}){
   const {hall,japanese}=b.east,dx=(u-x)/l,dz=(v-z)/l,nx=sign*dz,nz=-sign*dx,yaw=-Math.atan2(dz,dx);
   const timber=japanese?'#452d28':hall?'#a4322c':'#713e32',brass=hall?'#eab653':'#b69c7f';
   const beam=hall&&!japanese?'#246566':'#3f4147';
-  const at=(t,y,w,h,d,o,c)=>box(x+dx*t+nx*o,y,z+dz*t+nz*o,w,h,d,yaw,c);
-  const bays=Math.max(1,Math.min(13,2*Math.floor(l/(hall?7.5:6))+1)),step=l/bays;
+  const at=(t,y,w,h,d,o,c,role)=>box(x+dx*t+nx*o,y,z+dz*t+nz*o,w,h,d,yaw,c,role);
+  if(b.east.plinth||b.east.trim)return;
+  const imperial=b.east.imperial;
+  const pitch=imperial?(b.east.gallery?3.25:4.6):hall?3.75:3;
+  const bays=Math.max(1,Math.min(13,2*Math.floor(l/(2*pitch))+1)),step=l/bays;
   at(l/2,wall-.28,l+.28,.54,.54,.18,beam);
   at(l/2,wall-.59,l+.2,.09,.58,.18,brass);
   at(l/2,base+.19,l+.42,.52,.57,.15,'#b8ab9f');
@@ -108,7 +170,7 @@ export function hallWall(b,{x,z,u,v,l,sign,wall,base,box,ground,light,entry}){
     const t=i*step;
     at(t,(wall+base)/2,.26,wall-base,.33,.24,timber);
     at(t,wall-.52,.59,.25,.84,.29,beam);
-    if(hall){
+    if(hall&&!imperial){
       at(t,wall-.28,1.08,.18,1.2,.39,timber);
       at(t,wall-.13,.64,.16,1.48,.43,brass);
       at(t,base+.36,.5,.54,.5,.24,'#cfbda7');
@@ -117,7 +179,17 @@ export function hallWall(b,{x,z,u,v,l,sign,wall,base,box,ground,light,entry}){
     const mid=t+step/2,door=entry&&i===Math.floor(bays/2);
     const grade=ground(x+dx*mid,z+dz*mid),low=door?grade:base+.87,high=wall-.83;
     if(high-low<.7)continue;
-    const width=step*.74;
+    const width=step*(imperial?.67:.74);
+    if(imperial&&!door){
+      // Solid lower rail, dark lattice and a green bracket over each post.
+      // Avoid adding a second projecting window kit to the courtyard.
+      const sill=low+(high-low)*.24;
+      at(mid,(high+sill)/2,width,high-sill,.1,.085,b.glass||'#3c3532','pane');
+      at(mid,sill,width+.08,.12,.18,.15,timber);
+      at(mid,(sill+high)/2,.065,high-sill,.09,.17,timber);
+      if(hall||step>4)at(mid,sill+(high-sill)*.64,width,.075,.1,.17,brass);
+      continue;
+    }
     at(mid,(low+high)/2,width,high-low,.1,.085,door?'#612529':'#3f414b');
     at(mid,high,width+.18,.13,.19,.17,brass);
     for(let k=-2;k<=2;k++)at(mid+k*width*.22,(low+high)/2,.055,high-low,.08,.17,timber);

@@ -1,13 +1,15 @@
 // Public arrival points only. Preserve private evidence in the shared review folder.
+import {gardenArrival} from './caltechGardenBounds.js';
+import {approachLoc,approachYaw} from './beckmanPlan.js';
 export const places=[
   {
     buildingId:'caltech-drum',name:'Caltech · Beckman Auditorium',
-    loc:[34.138857,-118.125542],yaw:0,
+    loc:approachLoc,yaw:approachYaw,
     floorMapId:'caltech-drum',status:'draft',tier:0
   },
   {
-    buildingId:'caltech-dabney-garden',name:'Caltech · Garden of the Associates',
-    loc:[34.137401153,-118.125187755],yaw:Math.PI,
+    buildingId:'caltech-dabney-garden',name:'Caltech · Garden of the Associates · East gate',
+    loc:gardenArrival,yaw:-Math.PI/2,
     outdoor:true,status:'draft',tier:0
   }
 ];

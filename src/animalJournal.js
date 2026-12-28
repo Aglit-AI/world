@@ -38,8 +38,9 @@ export function fieldGuide(host, tab, entries, selection, openRegion, visitArt) 
   });
   root.append(index,page);
   host.append(root);
-  let model;
+  let model,lookup;
   function select(entry) {
+    lookup?.abort();
     model?.dispose();
     selection[tab] = entry.id;
     for (const [i,button] of buttons.entries()) {
@@ -90,15 +91,42 @@ export function fieldGuide(host, tab, entries, selection, openRegion, visitArt) 
       }
     } else fact(t('guide.sighting','First recorded'),entry.place);
     bio.append(facts);
-    const observations = !fossils && G.sys.real && (tab==='materials' ? sampleRange(entry) : entry.kind==='plant'&&Number.isSafeInteger(entry.catalog) ? sightingsFor(entry.name,{scientific:entry.id},'catalog_'+entry.catalog) : sightingsFor(entry.name,guide,entry.id));
+    const plant=entry.kind==='plant',catalog=plant&&Number.isSafeInteger(entry.catalog)?entry.catalog:undefined;
+    const scientific=guide.scientific||(catalog?entry.id:'');
+    const observations = !fossils && G.sys.real && (tab==='materials' ? sampleRange(entry) :
+      sightingsFor(entry.name,plant?{...guide,scientific,group:'Plantae'}:guide,catalog?'catalog_'+catalog:entry.id));
+    // An authored garden may have only a saved label. Resolve the scientific
+    // identity from the field guide, never from translated display text.
+    const plantLookup=G.sys.real&&plant&&!guide.marineId&&scientific.includes(' ');
     if (guide.scientific === 'Sciurus niger') {
       bio.append(node('p','',t('guide.foxRange','Native to the central and eastern United States and parts of Canada and Mexico. Introduced populations also live in California.')));
     }
-    if (observations) {
-      const view = node('button','sighting-button',t('guide.real','Possible Locations'));
+    if (observations||plantLookup) {
+      const view = node('button','sighting-button',t('guide.real','Locations'));
       view.insertAdjacentHTML('afterbegin',menuIcon('Map'));
-      view.onclick = () => openRegion(observations);
       bio.append(view);
+      if(!plantLookup)view.onclick=()=>openRegion(observations);
+      else{
+        const status=node('small');
+        status.setAttribute('role','status');bio.append(status);
+        view.onclick=async()=>{
+          const {signal}=lookup=new AbortController();
+          view.disabled=true;status.textContent=t('guide.locationsLoading','Loading locations…');
+          try{
+            const {journalRange}=await import('./wildlife/distribution.js');
+            const group='Plantae';
+            const {id,areas}=await journalRange({scientific,group,local:catalog},signal);
+            if(signal.aborted||!view.isConnected)return;
+            const region=sightingsFor(entry.name,{...guide,scientific,group,areas},id);
+            if(region)openRegion(region);
+            else status.textContent=t('guide.noLocations','No mapped areas are available for this species.');
+          }catch(error){
+            if(signal.aborted)return;
+            if(observations)openRegion(observations);
+            else status.textContent=t('guide.locationError','Locations could not load. Reopen the map to try again.');
+          }finally{view.disabled=false}
+        };
+      }
     }
     page.replaceChildren(stage,bio);
     page.scrollTop = 0;
@@ -119,5 +147,5 @@ export function fieldGuide(host, tab, entries, selection, openRegion, visitArt) 
     }
   }
   select(entries.find(e => e.id === selection[tab]) || entries[0]);
-  return () => model?.dispose();
+  return () => {lookup?.abort();model?.dispose()};
 }

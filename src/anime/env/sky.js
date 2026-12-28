@@ -234,7 +234,22 @@ void main(){
     col += vec3(.075, .145, .31)*exp(-ml*.18)*glowK*uMoonVis*above*(1. - disc);
     col += vec3(.30, .40, .80)*exp(-ml*.62)*.40*glowK*uMoonVis*(1. - disc)*above; col = mix(col, mc, disc*uMoonVis*above); }
   if (uSunVis > .001 && sd > .5) { float radius=uSunRadius, an = length(cross(d,uSunDir))/radius, aa = max(px/radius, .01), disc = 1. - smoothstep(1. - aa, 1. + aa, an), vis = uSunVis*smoothstep(-.002, .055, y);
-    col = mix(col, key*1.25, clamp((exp(-(an - 1.)*.85)*.60 + exp(-an*.16)*.26)*vis, 0., 1.)); col = mix(col, key*2.6 + .5, disc*vis); }
+    if(uEarth>.5){
+      // Angular scattering around the true photosphere. Keep the Moon
+      // in front, even at new moon when its lit face is turned away.
+      float sep=length(uMoonDir-uSunDir);
+      float lunar=1.-smoothstep(uMoonRadius-px,uMoonRadius+px,length(d-uMoonDir));
+      float overlap=clamp((uMoonRadius+radius-sep)/(2.*radius),0.,1.);
+      float uncovered=1.-min(overlap,pow(min(1.,uMoonRadius/radius),2.));
+      float h=max(0.,an-1.);
+      vec3 warm=mix(vec3(1.,.42,.14),vec3(1.,.87,.60),smoothstep(.01,.33,uSunDir.y));
+      col+=vis*warm*uncovered*(.70*exp(-h*.32)+.25*exp(-h*.06));
+      col=mix(col,vec3(.012,.019,.042),lunar*vis*(1.-smoothstep(2.,4.,sep/radius)));
+      vis*=1.-lunar;
+      col=mix(col,vec3(1.,.96,.84),vis*uncovered*.66*exp(-h*.76));
+      col=mix(col,key*2.6+.5,disc*vis);
+    }else{
+    col = mix(col, key*1.25, clamp((exp(-(an - 1.)*.85)*.60 + exp(-an*.16)*.26)*vis, 0., 1.)); col = mix(col, key*2.6 + .5, disc*vis); } }
   if (y > .04 && uWisp > .01) { vec2 c = d.xz/(y + .16), u = vec2(c.x*.82 + c.y*.57, c.y*.82 - c.x*.57), bend = vec2(0., texture2D(uNoise, u*.045 + uWind*.05).r - .5);
     float streak = texture2D(uNoise, u*vec2(.075, .10) + bend*.22 + vec2(uWind*.32, 0.)).a, patchy = texture2D(uNoise, u*.034 + vec2(uWind*.16, .41)).r, fine = texture2D(uNoise, u*vec2(.26, .52) + bend*.5 + vec2(uWind*.6, 0.)).a;
     float w = smoothstep(.50, .92, streak*.72 + fine*.28 + (patchy - .5)*.62); col = mix(col, mix(uLit, key, .25*pow(side, 6.)), w*uWisp*smoothstep(.05, .30, y)); }

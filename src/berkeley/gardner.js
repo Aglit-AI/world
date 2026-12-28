@@ -1,12 +1,12 @@
 import {strips} from './stacksLighting.js';
-import {plans,shaft,rise} from './libraryPlans.js';
+import {liftBanks,plans,shaft,rise,copies} from './libraryPlans.js';
 // Public routes based on the Library's floor plans. The stair radius,
 // shelf runs and room fittings are inferred. All floors use Doe's datum.
 export function gardner({box,wall,slab,shelf,seat,plaque,zone,blocks,round,cube,ball,bindings,light,oak,cream,iron,stone,brass,dark,windows,inset}){
  const [cx,cz]=shaft,teal=0x346365,steel=0x666f74,white=0xeee8cf,red=0xb34732;
  zone('Doe 190 workshop');
  plaque('LIBRARY MAKERSPACE',22.5,3.58,19.3,Math.PI,6.6);
- plaque('MAIN STACKS   →',29.77,4.19,8.5,-Math.PI/2,4.3);
+ plaque('MAIN STACKS   •   LEVEL A',29.845,4.19,8.5,-Math.PI/2,4.3);
  for(const [i,x] of [17.5,22.5,27.5].entries()){
   box(x,2.1,19.15,4.65,2.34,.17,teal);
   wall(x,0,18.73,4.6,.9,1.12,steel);
@@ -48,12 +48,56 @@ export function gardner({box,wall,slab,shelf,seat,plaque,zone,blocks,round,cube,
   wall(40.5,0,8.7+3*s,21,3.8,.26);
   for(let j=0;j<5;j++)box(32+j*4,3.67,8.7+s*1.75,2.77,.1,.14,light);
  }
- slab(61,0,6.5,20,13);slab(61,4,6.5,20,13,cream);
+ // The A visitor diagram shows two print points and one scan station.
+ // Cabinet and equipment finishes are inferred. No active display or lamp.
+ for(const [,kind,x] of copies){
+  blocks.push([x,0,6.32,2.68,1.43,.92]);
+  box(x,.39,6.32,2.55,.78,.82,teal);
+  box(x,.83,6.32,2.68,.1,.92,oak);
+  const printer=kind==='printer';
+  plaque(printer?'PRINT   •   LEVEL A':'SCAN   •   LEVEL A',x,2.18,5.85,0,2.46);
+  for(const dx of printer?[-.65,.65]:[0]){
+   const u=x+dx;
+   if(printer){
+    box(u,1.12,6.32,.82,.48,.63,white);
+    box(u,1.39,6.3,.77,.065,.57,steel);
+    box(u,1.17,6.645,.66,.14,.026,iron);
+    box(u,1.1,6.65,.46,.02,.22,cream);
+   }else{
+    box(u,.97,6.32,1.12,.18,.71,iron);
+    box(u,1.09,6.31,1.08,.06,.67,white);
+    box(u+.38,1.02,6.68,.21,.05,.04,teal);
+   }
+  }
+ }
+ // Remove shaft footprints from both the rendered slabs and solid ceilings.
+ function deck(x,z,w,d,y,color,cap=false,west=false){
+  const b=liftBanks[west?2:1],lo=b.xs[0]-1.5,hi=b.xs.at(-1)+1.5;
+  const a=Math.min(b.z,b.z-b.dir*2.55),c=a+2.55;
+  function piece(l,r,t,u){
+   if(r<=l||u<=t)return;
+   const X=(l+r)/2,Z=(t+u)/2;
+   slab(X,y,Z,r-l,u-t,color);
+   if(cap){
+    if(cap==='B'&&!west)slab(X,y+rise-.18,Z,r-l,u-t,cream);
+    blocks.push([X,y+rise-.41,Z,r-l,.2,u-t]);
+   }
+  }
+  const L=x-w/2,R=x+w/2,U=z-d/2,V=z+d/2;
+  if(R<=lo||L>=hi||V<=a||U>=c)return piece(L,R,U,V);
+  piece(L,lo,U,V);piece(hi,R,U,V);
+  piece(lo,hi,U,a);piece(lo,hi,c,V);
+ }
+ deck(61,6.5,20,13,0,stone);slab(61,4,6.5,20,13,cream);
  wall(61,0,13,20,4,.24);wall(71,0,6.5,.24,4,13);
  for(const s of [-1,1])wall(51,0,s<0?2.85:12.35,.24,4,s<0?5.7:1.3);
+ // Both faces of one overhead board. Keep the full map opening under it.
+ wall(51,2.86,8.7,.21,.94,6,dark);
+ plaque('CIRCULATION   •   LEVEL A',50.88,3.31,8.7,-Math.PI/2,4.5);
+ plaque('DOE   •   ROOM 190   •   NORTH EXIT',51.12,3.31,8.7,Math.PI/2,4.5);
  for(const [x,w] of [[54,6],[66,10]])wall(x,0,0,w,4,.22);
  for(let i=0;i<8;i++){
-  const a=(i-3.5)*.31,x=63+3*Math.cos(a),z=7+3*Math.sin(a);
+  const a=(i-3.5)*.31,x=63+3*Math.cos(a),z=8.8+3*Math.sin(a);
   wall(x,0,z,1.08,1.03,1.03,teal);box(x,1.07,z,1.21,.1,1.19,oak);
   if(i%3===1)box(x,1.39,z,.11,.56,.67,iron);
  }
@@ -87,7 +131,8 @@ export function gardner({box,wall,slab,shelf,seat,plaque,zone,blocks,round,cube,
  for(let i=0;i<4;i++){
   const y=-i*rise;
   slab(cx,y,-1.8,5.95,3.7);
-  plaque(['A  •  DOE','B  •  A – DK34','C  •  DK35 – JV','D  •  JX – ZA'][i],cx,y+2.23,cz+2.49,0,3.12);
+  const deck=plans[i+1];
+  plaque(i?deck.id+'  •  '+deck.range:'A  •  DOE',cx,y+2.23,cz+2.49,0,3.12);
   box(cx,y+2.23,cz+2.31,3.25,.68,.3,teal);
   for(let j=0;j<8;j++){
    const a=tau*j/8;
@@ -120,9 +165,7 @@ export function gardner({box,wall,slab,shelf,seat,plaque,zone,blocks,round,cube,
   const y=f.y,back=f.west;
   // Slabs wrap the stair well. Leave the west connection open on each floor.
   for(const [x,z,w,d] of [[56,-21,44,18],[43.5,-6,19,12],[71.5,-6,13,12],[56,6,44,12],[-1,(back-4)/2,70,-4-back]]){
-   slab(x,y,z,w,d,0x9c9a88);
-   if(f.id==='B'&&x!==-1)slab(x,y+rise-.18,z,w,d,cream);
-   blocks.push([x,y+rise-.41,z,w,.2,d]);
+   deck(x,z,w,d,y,0x9c9a88,f.id,x===-1);
   }
   // The upper storey only covers the part shared by both wings.
   // Cap the additional footprint over B and C without doubling the slab.
@@ -144,12 +187,13 @@ export function gardner({box,wall,slab,shelf,seat,plaque,zone,blocks,round,cube,
   }
   strips(f,box,white);
   for(const [x,z,w,d]of f.furniture){
+   const front=x<60?3:5.2;
    for(const s of [-1,1]){
-    wall(x+s*5.5,y,7.5,.21,4.8,9,cream);
-    wall(x+s*3.5,y,3,4,.95,.18,teal);
-    blocks.push([x+s*3.5,y,3,4,4.6,.2]);
-    windows.pane('study-'+f.id+'-'+x+'-'+s,x+s*3.5,y+.95,y+3.8,3+inset,4);
-    wall(x+s*3.5,y+3.8,3,4,1,.19);
+    wall(x+s*5.5,y,(front+12)/2,.21,4.8,12-front,cream);
+    wall(x+s*3.5,y,front,4,.95,.18,teal);
+    blocks.push([x+s*3.5,y,front,4,4.6,.2]);
+    windows.pane('study-'+f.id+'-'+x+'-'+s,x+s*3.5,y+.95,y+3.8,front+inset,4);
+    wall(x+s*3.5,y+3.8,front,4,1,.19);
     for(let n=-2;n<=2;n++){
      const X=x+n*1.08,Z=z+s*1.04;
      seat(X,y,Z,s>0?Math.PI:0,.54,.5);
@@ -159,8 +203,9 @@ export function gardner({box,wall,slab,shelf,seat,plaque,zone,blocks,round,cube,
    }
    wall(x,y,z,w,.76,d,oak);
    box(x,y+.82,z,w+.09,.12,d+.1,white);
-   box(x,y+3.56,3,3.1,.6,.18,dark);
-   plaque(x<60?f.study:'SILENT STUDY',x,y+3.56,2.89,Math.PI,3);
+   box(x,y+3.56,front,3.1,.6,.18,dark);
+   plaque(x<60?f.study:'SILENT STUDY',x,y+3.56,front-.11,Math.PI,3);
+   plaque('LEVEL '+f.id+'   •   STAIRS '+(x<60?'→':'←'),x,y+3.56,front+.11,0,3);
   }
   plaque('LEVEL '+f.id+'   •   '+f.range,59,y+2.65,11.8,Math.PI,5.6);
   for(const x of [-24,0,24,37,72]){
@@ -168,7 +213,7 @@ export function gardner({box,wall,slab,shelf,seat,plaque,zone,blocks,round,cube,
    plaque('LEVEL '+f.id+'   •   '+(x<34?'WEST':'EAST'),x,y+2.97,z,Math.PI,4.65);
   }
  }
- // Only the stair can change the active level. A climb onto a shelf cannot.
+ // Only a lift or stair can change the active level. A climb onto a shelf cannot.
  let level=0;
  const inWell=(x,z)=>Math.abs(x-cx)<6&&z<0&&z>-12;
  function elevation(x,z,dy){
@@ -189,5 +234,5 @@ export function gardner({box,wall,slab,shelf,seat,plaque,zone,blocks,round,cube,
   }
   return (x>=29.9&&x<=51.1&&z>=5.7&&z<=11.7)||(x>=51&&x<=71&&z>=0&&z<=13);
  }
- return {tick,elevation,extendsRoom,get level(){return level}};
+ return {arrive(id,bank){if(!bank.stacks)return;level=id==="1"?0:plans.findIndex(p=>p.id===id)-1},tick,elevation,extendsRoom,get level(){return level}};
 }

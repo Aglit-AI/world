@@ -1,17 +1,27 @@
 // Routes in threshold coordinates. The walkable floor can change midway
 // through a flight, while two different flights occupy the same map pixels.
-import {atrium,mining} from './campusVisitFit.js';
+import {atrium,mining,northLandings} from './campusVisitFit.js';
 
 export function galleryFlight(site,goal,end,points){
   const {x,z,footY}=site;
   if(!Number.isFinite(footY))return;
   const wallace=site.plans[0].building==='wallace-atrium';
-  const target=goal.floor==='north'?1:Number(goal.floor);
+  const target=Number(goal.floor);
   const rise=wallace?atrium.storey:mining.interval;
   const height=footY/rise;
   let t,at,enter,leave;
   if(wallace){
     const {opening,half,lead,r,start,arc,breadth}=atrium;
+    const {upper,lower}=northLandings;
+    // Floor selection flips halfway down. Finish the same flight even
+    // when the next route search already points to the oval stair.
+    const onNorth=Math.abs(x)<1.2&&z>upper+.5&&z<lower-.5;
+    if(onNorth||(end?.id==='north-stair'&&end.next&&points.length)){
+      const up=onNorth?target>=2:end.next==='2';
+      if(onNorth)points.splice(0,points.length,[x,z]);
+      points.push([0,up?upper:lower]);
+      return {up,id:up?'2':'1'};
+    }
     const curve=u=>lead+r-start+arc*(1-u*u);
     const u=(opening-x)/half;
     if(Math.abs(u)<1&&Math.abs(z-curve(u))<breadth)t=(u+1)/2;

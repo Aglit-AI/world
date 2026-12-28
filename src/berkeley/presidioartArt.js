@@ -27,7 +27,8 @@ export const presidioartArt={
     survey:"Center and long axis from the four plinth corners. USGS ground 114.07 m, cap near 2.75 m, highest sampled point 6.25 m above grade. Unsampled sword tip estimated from the side profile. Arrival on southwest lawn inside the balustrade. San Francisco cast presented in 1926."
   },
   'presidioart-393275338':{
-    model:"presidioart",name:"El Cid Campeador",type:"sculpture",material:"Bronze on granite",
+    // FAMSF 1937.11, Medium. Daderot DSC09241 (2026), lawn view.
+    model:"presidioart",name:"El Cid Campeador",type:"sculpture",material:"Bronze on a pale stepped plinth",
     artist:"Anna Hyatt Huntington",year:1927,yearEvent:"Cast",
     place:"Legion of Honor, Lincoln Park, San Francisco",
     tags:["California","USA","FAMSF","1937.11","1937","1921","equestrian","Spain"],
@@ -48,7 +49,7 @@ export const presidioartArt={
     center:[37.78521262,-122.50039647],view:[37.78513914,-122.50034657],
     estimatedHeight:7.86,width:3.34,depth:5.14,radius:3.08,clearance:0,
     yaw:2.27,pitch:-.268,pose:[[7.91,2.44,9.32],[0,4.14205,0],59],
-    survey:"Four mapped granite corners define the footprint. USGS grade 113.96 m, bronze mount near 3.05 m and peak 7.86 m above grade. Lance and banner angles inferred from photos and sparse high returns. Southeast lawn approach. The original dates to 1921 and this cast was installed in 1937."
+    survey:"Four mapped corners define the plinth footprint. The Fine Arts Museums of San Francisco list a poured concrete base. A May 2026 photograph shows a broad lower slab, a narrower step and a beveled cap, but does not establish the facing material. USGS grade 113.96 m, bronze mount near 3.05 m and peak 7.86 m above grade. Lance and banner angles inferred from photos and sparse high returns. Southeast lawn approach. The original dates to 1921 and this cast was installed in 1937."
   },
   'presidioart-3102310161':{
     model:"presidioart",name:"Pax Jerusalemme",type:"sculpture",material:"Painted steel",

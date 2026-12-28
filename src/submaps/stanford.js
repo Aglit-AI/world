@@ -6,7 +6,7 @@ import {t} from '../i18n.js';
 // https://music.stanford.edu/venues-facilities/venues/memorial-church
 // https://trees.stanford.edu/treewalks/innerquadtrees-2025-10-17.pdf
 // Room and fixture locations are schematic. Never use as collision bounds.
-export const revision='stanford-campus-20261227-6';
+export const revision='stanford-campus-20261227-7';
 // https://maps.stanford.edu/ada/pdf/ADAMAP01-500.pdf (13 July 2007)
 const outline='M-12.6 0H12.5V6.4Q14 8.6 12.4 10.4V24.6H14V29.1H17.6C27 31 28 45 14 47V52H9Q1 68 -9 52H-14Q-16 60 -23 58Q-32 53 -21 46C-28 38 -22 30 -14 30V24.5H-12.2V10.7Q-14 8.5 -12.3 6.8Z';
 const ink='#364749',sand='#ead7aa',gold='#ab7947',green='#226c61';
@@ -149,11 +149,18 @@ export function showPlans(host,position,signal){
      label(128,89,'↕ Elevator',2.2,green);stairs(144,86);label(152,89,'Stairs',2.2);
      return;
    }
-   svg.setAttribute('viewBox',quad?'-99 -88 198 155':'-33 -8 66 73');
+   svg.setAttribute('viewBox',quad?'-99 -105 198 172':'-33 -8 66 73');
    if(quad){
-     rect(-94,-80,188,86,sand);
+     // Memorial Court and the mapped passage to the Inner Quad.
+     rect(-94,-81,188,87,sand);
+     rect(-21,-100,39.3,19,'#fff7df');
      rect(-88,-74,176,74,'#fff7df');
      path('M-88 -1.6H88V-72.4H-88Z','none',gold,1.25).setAttribute('stroke-dasharray','1 5.25');
+     rect(-3.55,-81.1,4.6,9.7,'#fff7df');
+     path('M-3.55 -81V-73.7 M1.05 -81V-73.7','none',green,.52);
+     path('M-1.39 -98.97L-1.28 -77.55L-1.15 -73.61L.37 -37.08','none',green,.58);
+     label(26,-77.45,'North passage',3.4,green);
+     path('M2 -77.45H11','none',green,.38);
      // S. Patel, 17 October 2025. Numbering begins at outer southeast.
      let island=8;
      for(const [u,v] of [[-62,-31],[-19,-20],[26,-9],[69,3],[-69,-2],[-26,8],[18,21],[61,31]]){
@@ -163,12 +170,14 @@ export function showPlans(host,position,signal){
        label(cx,cy,String(island--),5.5,green);
      }
      path(outline,sand,ink,.65);
-     label(0,-81,'The Oval ↑',4.3);label(-44,-37,'Main Quad',5.4);
+     label(0,-101,'The Oval ↑',3.7);label(0,-92,'Memorial Court',3.9);label(-44,-37,'Main Quad',5.4);
      label(0,23,'Memorial Church',4.6);label(51,-6,t('stanford.arcade','Arcade'),4);
      label(60,32,'Hoover Tower →',4.2);
      if(position&&Math.abs(position.y)<3){
        const [cx,cy]=local((position.lon+122.170262)*88400,(37.427487-position.lat)*111320);
-       if(Math.abs(cx)<88&&cy>=-74&&cy<=0){
+       const throughGate=cx>=-3.55&&cx<=1.05&&cy>=-81.1&&cy< -73.7;
+       const memorialCourt=cx>=-21&&cx<=18.3&&cy>=-100&&cy< -81;
+       if(throughGate||memorialCourt||(Math.abs(cx)<88&&cy>=-74&&cy<=0)){
          node('circle',{cx,cy,r:2.6,fill:'#176bd3',stroke:'white','stroke-width':.8});
          notice.textContent=t('plan.here','Blue dot indicates your position');return;
        }

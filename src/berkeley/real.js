@@ -232,8 +232,8 @@ async function build(coordinates){
   }
   const divePost={id:'world_dive',kind:'ocean',enabled:false,auto:false,radius:0,label:'',use(){
     if(!this.enabled||G.uiHold||G.mode!=='play'||G.player.state!=='swim')return false;
-    if(sea)sea.descend();
-    else if(!seaRequest)void dive();
+    if(sea||seaRequest)return false;
+    void dive();
     return true;
   }};
   let divingForward=false;
@@ -251,7 +251,8 @@ async function build(coordinates){
     }
     // A deliberate downward swim can cross the surface without a menu.
     // Latch until the swimmer levels off to avoid retries over shallows.
-    const diving=G.mode==='play'&&!G.uiHold&&!G.intent.jumpHeld&&G.intent.moveZ>.6&&G.cam.pitch>.52;
+    const diving=G.mode==='play'&&!G.uiHold&&!G.intent.jumpHeld&&
+      (G.intent.dropHeld||(G.intent.moveZ>.6&&G.cam.pitch>.52));
     if(diving&&!divingForward&&!sea&&!seaRequest)void dive();
     divingForward=diving;
     if(sea?.surfaced){leaveSea();return}
@@ -259,7 +260,8 @@ async function build(coordinates){
       nextSounding=performance.now()+5000;
       void dive(sea);
     }
-    divePost.enabled=!G.uiHold&&!sea?.walking&&(!seaRequest||!!sea);
+    divePost.enabled=!G.uiHold&&!sea&&!seaRequest;
+    if(!divePost.enabled&&G.focus===divePost)G.focus=null;
     divePost.prompt=t('dive.action','Dive');
     divePost.x=p.pos.x;divePost.y=p.pos.y;divePost.z=p.pos.z;
   }
@@ -626,10 +628,20 @@ async function build(coordinates){
   }
   function mapTravel(...args){
     G.sys.space?.close();
+    // A free pin keeps swimmers in their current layer. Named sites and
+    // bottom walkers retain their authored or seabed arrival.
+    const freePin=sea&&args[7]?.droppedPin;
+    if(args[7]?.droppedPin)args[7]=undefined;
+    const depth=freePin&&!sea.walking?sea.depth:0;
+    if(freePin){
+      args[3]=true;
+      args[4]=G.cam.yaw;
+      args[7]={pitch:G.cam.pitch};
+    }
     go(...args);
-    if(landing&&!landing.mall&&!landing.art)landing.oceanArrival=true;
+    if(landing&&!landing.mall&&!landing.art)landing.oceanArrival=depth>0?{depth}:true;
   }
-  function go(lat,lon,name,exact=false,yaw,region,entry,view=false,mall){
+  function go(lat,lon,name,exact=false,yaw,region,entry,view=false,mall,banner){
     leaveSea();
     leaveMall();
     interior.leave();
@@ -674,7 +686,7 @@ async function build(coordinates){
     api.musicTravel++;
     api.musicDestination=region?.musicDistrict
       ? {kind:'district',name:region.musicDistrict,city:region[0],lat,lon} : null;
-    visits.announce(landmark||name,a,b,region,true);
+    visits.announce(landmark||name,a,b,region,true,landmark?undefined:banner);
     // Only explicit map travel changes position. Museum results are
     // pedestrian approaches. The physical door owns the rest of the visit.
     if(mall){api.capturePreview=null;void enterMall(mall,trip)}
@@ -769,7 +781,7 @@ async function build(coordinates){
       open:(x,z,pad)=>local(x,z)||far.open(x,z,pad),
       keep(x,z,o){if(!local(x,z))return far.keep(x,z,o);o.x=x;o.z=z;return o}
     };
-    G.sys.world={...base,resolveCircle(x,z,r,out={},feet){
+    G.sys.world={...base,get indoorCamera(){return interior.sheltered||interior.thresholdCamera},cameraLimit:interior.cameraLimit,resolveCircle(x,z,r,out={},feet){
       if(!local(x,z))return base.resolveCircle(x,z,r,out,feet);
       if(Number.isFinite(feet)){
         const p=G.player.pos;
@@ -907,7 +919,7 @@ async function build(coordinates){
     if(underground?.update(x,z)){samples.reset();clearPlant();art.hide();landing=null;api.altitude=0;return;}
     const avatar=G.player.pos;
     for(const visit of monumentVisits())visit.update?.(avatar.x,avatar.z,avatar.y);
-    const inMonument=api.inMonument=!!monumentMap();
+    const monument=monumentMap(),inMonument=api.inMonument=!!monument;
     if(inMonument)G.env.indoors=true;
     const insideRoom=interior.update(x,z)||inMonument;
     if(interior.activeDoor)landing=null;
@@ -917,7 +929,7 @@ async function build(coordinates){
     reviewed.follow(x,z);
     const oldGround=origin.y+(interior.surface(G.player.pos.x,G.player.pos.z)??ground(x,z,true));
     followSeals(x,z,oldGround);
-    detail("artwork",()=>art.follow(x,z,insideRoom||transport.riding||interior.inTower,insideRoom?interior.indoorArt:null));
+    detail("artwork",()=>art.follow(x,z,insideRoom||transport.riding||interior.inTower,insideRoom?interior.indoorArt:null,monument?.exhibit));
     const altitude=Math.max(0,G.player.pos.y-oldGround);
     api.altitude=altitude;
     detail("weather",()=>api.climate.follow(x,z));

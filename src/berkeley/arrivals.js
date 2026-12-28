@@ -4,6 +4,7 @@ import { region } from '../locality.js';
 import { visit } from '../session.js';
 import { berkeleyMusicArea } from '../musicRegions.js';
 import {undergroundName} from './campusMap.js';
+import {ridgePlace} from './mutianyuPath.js';
 export function arrivals(frame,roads,list,points,show){
   const bins=new Map(),recent=new Map(),areas=[],lines=new Map();
   let version=-1,active,last,next=0,cooldown=0;
@@ -258,23 +259,29 @@ export function arrivals(frame,roads,list,points,show){
     show(area.name,current.subtitle,false,cue);
     return true;
   }
-  function announce(name,x,z,known,travel=false){
+  // A curated map label can supply a location while the area is still
+  // streaming. Keep it out of the locality cache and music selection.
+  function travelSubtitle(title,parts,banner){
+    const area=subtitle(title,parts)||banner?.location;
+    return [banner?.detail,area].filter(Boolean).join(' · ');
+  }
+  function announce(name,x,z,known,travel=false,banner){
     candidate=queued=null;
     travelling=travel;
     sampleUntil=0;
     const ticket=++serial;
     request?.abort();request=null;refreshAfter=0;
     const now=performance.now();
-    pending=current=active=last=null;
+    pending=current=active=last=ridgeActive=null;
     waiting=true;
     for(const [id,time] of recent)if(now-time>60000)recent.delete(id);
     cooldown=now+2200;
     locality(x,z,known).then(parts=>{
       if(ticket!==serial)return;
       waiting=false;
-      const title=name||parts[0];
+      const title=banner?.title||name||parts[0];
       if(!title){travelling=false;return}
-      pending={name:title,subtitle:subtitle(title,parts),x,z,known,travel,until:performance.now()+2500};
+      pending={name:title,subtitle:travelSubtitle(title,parts,banner),banner,awaitingArea:!parts.length,x,z,known,travel,until:performance.now()+2500};
     });
   }
   function nearbyName(x,z){
@@ -310,6 +317,27 @@ export function arrivals(frame,roads,list,points,show){
     const live={campus:berkeleyMusicArea({lat,lon})};
     return (campusHall(area)||campusHall(live))&&area.campus!==live.campus;
   }
+  // Each tower is a landmark inside one music region. A visit to B
+  // rearms A immediately, independent of generic POI name cooldowns.
+  let ridgeActive=null;
+  function ridgeArrival(x,z,now){
+    const fort=ridgePlace(frame,x,z,ridgeActive);
+    if(!fort){ridgeActive=null;return false}
+    if(fort===ridgeActive)return true;
+    ridgeActive=fort;
+    const kind=fort[5];
+    const label=kind==='beacon'?'Signal Platform':kind==='pavilion'?'Gabled Pavilion':'Watchtower '+kind;
+    const name='Mutianyu · '+label;
+    candidate=null;
+    active=null;
+    last={x,z};
+    cooldown=streetAfter=now+4200;
+    if(current?.name!==name){
+      current={name,x,z,subtitle:'Huairou, Beijing, China'};
+      show(name,current.subtitle,false);
+    }
+    return true;
+  }
   let roomTitle='',roomSince=0;
   function follow(x,z,overhead=false,indoor=''){
     const now=performance.now();
@@ -338,8 +366,11 @@ export function arrivals(frame,roads,list,points,show){
       locality(x,z).then(parts=>{
         if(ticket!==serial||!parts.length)return;
         const place=pending||current;
-        if(!place||place.subtitle||Math.hypot(place.x-x,place.z-z)>250)return;
-        place.subtitle=subtitle(place.name,parts);
+        if(!place||(place.subtitle&&!place.awaitingArea)||Math.hypot(place.x-x,place.z-z)>250)return;
+        place.awaitingArea=false;
+        const text=travelSubtitle(place.name,parts,place.banner);
+        if(!text||text===place.subtitle)return;
+        place.subtitle=text;
         if(!pending&&place.subtitle)show(place.name,place.subtitle,true);
       });
     }
@@ -368,6 +399,7 @@ export function arrivals(frame,roads,list,points,show){
       else return;
     }
     if(overhead){queued?.cancel();candidate=null}
+    else if(!queued&&ridgeArrival(x,z,now))return;
     else if(walkArea(x,z,now))return;
     if(queued)return;
     // Passing a shop takes less time than the general landmark cooldown.
@@ -418,7 +450,7 @@ export function arrivals(frame,roads,list,points,show){
     candidate=queued=null;travelling=false;
     serial++;request?.abort();request=null;waiting=false;
     sampleUntil=0;
-    pending=current=active=last=cached=null;
+    pending=current=active=last=cached=ridgeActive=null;
     cooldown=streetAfter=next=refreshAfter=0;recent.clear();
     bins.clear();lines.clear();areas.length=0;districts.length=0;version=frontVersion=-1;fronts=[];doors=[];
   }

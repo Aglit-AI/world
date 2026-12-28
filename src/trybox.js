@@ -65,6 +65,8 @@ export function init() {
     if (e.code !== 'KeyL' || e.defaultPrevented || e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.isComposing ||
         e.target?.closest?.('input,textarea,select,[contenteditable=true]') || G.uiHold) return;
     if (G.mode !== 'play' && !(G.mode === 'menu' && (G.menu === 'quests' || G.menu === 'pause'))) return;
+    // A posted L (Lower) belongs to the open lift before this global binding.
+    if (G.mode === 'play' && document.querySelector('.lift-stops button:enabled[data-stop^="L"]')) return;
     e.preventDefault(); e.stopImmediatePropagation();
     emit('quest:travel', {});
   }, true);

@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {weather} from './planet.js';
-import {spotFeet,stellarPaint} from './starSurface.js';
+import {stellarProfile,stellarPaint} from './starSurface.js';
 
 // The optical surface on a star and the reference cloud level on a giant
 // are navigable in a vehicle. Neither has a rocky floor to walk on.
@@ -15,21 +15,20 @@ export const envelope=b=>photosphere(b)||!!(b?.band||skies[b?.id]);
 // kilometres. Cast against the same sphere in a local tangent frame. The
 // stable quadratic root keeps the limb continuous down to the last metre.
 export function cloudDeck(body){
-  const r=body.radius,band=body.band||skies[body.id],star=!band,solar=body.id==='Sun';
-  const hot=solar?0xffef99:body.color||0xd6eaff;
+  const r=body.radius,band=body.band||skies[body.id],star=!band;
+  const profile=star?stellarProfile(body).uniforms:null;
   const uniforms={
-    high:{value:new T.Color(star?hot:band[1])},
-    low:{value:new T.Color(star?solar?0xdb3610:hot:band[0])},
+    high:star?profile.emberPeak:{value:new T.Color(band[1])},
+    low:star?profile.emberBase:{value:new T.Color(band[0])},
     star:{value:star?1:0},view:{value:new T.Matrix3()},
     lens:{value:new T.Vector2()},offset:{value:new T.Vector2()},close:{value:new T.Vector2()},
     above:{value:0},radius:{value:r},opacity:{value:0},time:{value:0}
   };
-  if(star&&!solar)uniforms.low.value.multiplyScalar(.25);
   const phases=star?Array.from({length:14},()=>new T.Vector2()):null;
   const chase=new T.Vector3();
-  if(star)Object.assign(uniforms,{phases:{value:phases},eye:{value:new T.Vector2()},
-    heightKm:{value:0},power:{value:0},basis:{value:new T.Matrix3()},spotFeet:{value:spotFeet}});
-  const mat=new T.ShaderMaterial({uniforms,defines:solar?{PHOTOSPHERE:1,SOLAR_ACTIVE:1}:star?{PHOTOSPHERE:1}:{},transparent:true,depthWrite:false,depthTest:false,
+  if(star)Object.assign(uniforms,profile,{time:profile.stellarTime,phases:{value:phases},eye:{value:new T.Vector2()},
+    heightKm:{value:0},power:{value:0},basis:{value:new T.Matrix3()}});
+  const mat=new T.ShaderMaterial({uniforms,defines:star?{PHOTOSPHERE:1}:{},transparent:true,depthWrite:false,depthTest:false,
     vertexShader:`varying vec2 p;
       void main(){p=position.xy;gl_Position=vec4(position.xy,0.,1.);}`,
     fragmentShader:`
@@ -85,7 +84,10 @@ export function cloudDeck(body){
           float granule=field(point*size+.065*sin(.35*time+point.y*size*.12));
           float seam=1.-smoothstep(.012,.105,abs(granule-.45));
           heat=.29+.56*granule-.26*seam;
-          float local=1.-smoothstep(650.,9200.,depth);
+          // A supergiant exceeds the limit of the globe noise by
+          // orders of magnitude. Bridge the gap with the same local
+          // convection bands, whose origin stays in double precision.
+          float local=1.-smoothstep(650.,9200.,depth/max(1.,radius/2400000.));
           if(local>0.){
             float distant=smoothstep(0.,15.,log2(1.+depth));
             float level=clamp((log2(max(.001,depth)*62.5)-1.65*distant)/3.,0.,12.999);
@@ -178,6 +180,27 @@ export function cloudDeck(body){
         color=mix(color,haze,veil*.40*exp(-edge*4.));
         #endif
         vec3 sky=mix(low*.26,haze,air*air);
+        #ifdef PHOTOSPHERE
+        // A fringe of fine jets marks the horizon even between large
+        // active regions. Use the local azimuth, independent of screen UV.
+        if(edge<0.&&edge>-.48){
+          vec3 azimuth=basis*normalize(vec3(ray.x,0.,ray.z));
+          float h=-edge,t=stellarTime*activity.z*.46+activity.y;
+          float lane=dot(azimuth,vec3(42.,-16.,29.))*activity.x;
+          // Hot pockets climb with the stream. Bend neighbouring
+          // strands together so they open out above each bright patch.
+          float drift=sin(lane*.32+.7*t-13.*h)+.46*sin(lane*.9+t-24.*h);
+          lane+=4.2*h*drift;
+          float bend=noise(vec2(lane*.45,h*4.-t*.38));
+          float jet=noise(vec2(3.7*lane+3.*bend,h*8.-t));
+          float thread=noise(vec2(lane*10.+5.*bend,h*15.-t*2.));
+          float hot=smoothstep(.25,.88,jet*.53+bend*.24+thread*.23);
+          float rim=exp(-h/(.021+.127*hot*hot))*(1.-smoothstep(.22,.47,h));
+          float knot=smoothstep(.71,.93,thread)*smoothstep(.54,.84,jet);
+          sky=mix(sky,embers,.5*rim)+filament*rim*(.48+hot+1.8*knot);
+          air=max(air,rim*(.55+.45*hot));
+        }
+        #endif
         vec3 c=mix(sky,color,mask);
         gl_FragColor=vec4(c,opacity*max(mask,air));
         #include <colorspace_fragment>
@@ -235,7 +258,7 @@ export function cloudDeck(body){
       }
       u.above.value=(Math.max(0,h)+eyeHeight)/r;
       u.opacity.value=1-T.MathUtils.smoothstep(h/r,.055,.22);
-      if(!reduced)u.time.value+=dt;
+      if(!reduced&&!star)u.time.value+=dt;
       const clear=renderer.autoClear;
       renderer.autoClear=false;
       try{renderer.render(scene,camera);}finally{renderer.autoClear=clear;}

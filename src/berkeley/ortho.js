@@ -1,3 +1,4 @@
+import {visitEvidence} from './attributes.js';
 import {tiers} from './laser.js';
 
 // Get a small georeferenced patch for the current view. Image providers
@@ -21,6 +22,9 @@ async function composite(source,lat,lon,signal,canvas){
   const bbox=[a-d,b-d,a+d,b+d].map(v=>v.toFixed(2)).join(',');
   let ctx;
   async function draw(url,x=0,y=0,n=w){
+    const tile=url.match(/\/(16|17)\/(\d+)\/(\d+)(?:\.jpg)?$/);
+    const key='ortho/'+source+'/'+(tile?tile[0]:bbox);
+    const store=visitEvidence();
     const res=await fetch(url,{signal,credentials:'omit',referrerPolicy:'no-referrer'});
     if(!res.ok||!res.headers.get('content-type')?.startsWith('image/'))throw Error('No coverage');
     const blob=await res.blob();
@@ -34,6 +38,24 @@ async function composite(source,lat,lon,signal,canvas){
         if(!ctx)throw Error('Image canvas unavailable');
       }
       ctx.drawImage(bmp,x,y,n,n);
+      // Archive the original encoded image, never the blended canvas.
+      // Respect freshness and keep a georeferenced pointer for other imagery.
+      if(res)store?.then(m=>{
+        if(!m||signal.aborted||!m.allowed(res))return;
+        const merc=y=>Math.atan(Math.sinh(y/R))/rad;
+        let bounds;
+        if(tile){
+          const factor=16384/2**Number(tile[1]),i=+tile[source==='gsi'?2:3],j=+tile[source==='gsi'?3:2];
+          const lat=y=>merc(Math.PI*R*(1-y*factor/8192));
+          bounds=[lat(j+1),i*factor*360/16384-180,lat(j),(i+1)*factor*360/16384-180];
+        }else bounds=[merc(b-d),(a-d)/R/rad,merc(b+d),(a+d)/R/rad];
+        const policy=res.headers.get('cache-control')||'';
+        const age=Number(policy.match(/(?:^|,)[ ]*max-age=(\d+)/i)?.[1]||0);
+        const life=Math.min(604800000,(age-Number(res.headers.get('age')||0))*1000);
+        const keep=life>0&&!/no-cache/i.test(policy);
+        const file=keep?blob:new Blob([url],{type:'text/uri-list'});
+        m.save(key,source+' aerial '+(keep?'image':'reference'),bounds,url,file,keep?life:604800000);
+      });
     }finally{bmp.close()}
   }
   if(source==='usgs-tiles'){
@@ -95,9 +117,19 @@ export function ortho(frame,inside,changed){
     const request=loading=new AbortController(),signal=request.signal;
     const timer=setTimeout(()=>request.abort(),16200);
     try{
-      const response=await fetch('/dev/survey?lat='+lat+'&lon='+lon,{signal,headers:{'X-World-Map':'1'}});
+      const url='/dev/survey?lat='+lat+'&lon='+lon;
+      const response=await fetch(url,{signal,headers:{'X-World-Map':'1'}});
       const data=response.ok?await response.json():null;
       if(!data?.top||!data.ground||!(data.step>0)||loading!==request||signal.aborted)return;
+      const width=(data.top[0]?.length-1)*data.step,height=(data.top.length-1)*data.step;
+      if(width>0&&height>0&&width<=4000&&height<=4000){
+        const [s,w]=frame.coords(x+data.x0,z+data.z0+height),[n,e]=frame.coords(x+data.x0+width,z+data.z0);
+        visitEvidence()?.then(m=>{
+          if(!m||signal.aborted)return;
+          const file=m.allowed(response)?new Blob([JSON.stringify(data)],{type:'application/json'}):new Blob([url],{type:'text/uri-list'});
+          m.save('surface/'+lat.toFixed(4)+'/'+lon.toFixed(4),'Dev elevation survey',[s,w,n,e],url,file);
+        });
+      }
       scans.unshift({...data,cx:x,cz:z});
       if(scans.length>4)scans.pop();
       revision++;changed();

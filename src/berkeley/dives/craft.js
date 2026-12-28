@@ -1,4 +1,3 @@
-import {plush} from '../../pet/plush.js';
 // Metres, bow toward -Z. Batch rigid parts by joint, with colour per vertex.
 function assembly(T){
   const parts=[];
@@ -116,17 +115,5 @@ export function companion(T,kind){
   return {body,row,follow(time){
     beat.value=Math.sin(time*(turtle?2.1:3.4));
     body.rotation.x=beat.value*.065;
-  }};
-}
-
-// A fantasy mount, never a recordable wildlife encounter. Keep the seat
-// centred on the swimmer and the flukes behind the rider.
-export function dolphinCat(style){
-  const pet=plush('dolphin_cat',{outfit:style});
-  const body=pet.root;
-  body.name='dolphin_cat';
-  body.children[0].rotation.y=Math.PI;
-  return {body,style,dispose:pet.dispose,follow(dt,speed){
-    pet.tick(dt,{speed:speed||0});
   }};
 }

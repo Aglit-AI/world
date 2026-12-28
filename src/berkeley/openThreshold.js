@@ -49,7 +49,7 @@ function trim(root,x,z,yaw,floor,sliding,venue,store,center){
     const leaf=miniature();
     // Only a continuous room can back a glazed leaf. Each pane travels
     // with its own hinge and keeps the door's existing physical gate.
-    const clear=sliding||venue.authored;
+    const clear=sliding||venue.authored||venue.glazedEntry;
     if(clear){
       for(const v of [.065,1.135])leaf.box(oak,0,1.37,-sign*v,.086,2.74,.13);
       for(const [y,h] of [[.078,.156],[1.29,.16],[2.662,.156]])
@@ -138,25 +138,32 @@ export function openThreshold(root,origin,venue,floor,windows,streets=null,store
     renderer.localClippingEnabled=previous;
     renderer.shadowMap.needsUpdate=true;
   }
-  function clipped(base,planes){
+  function clipped(base,planes,glaze){
     if(!base||base.clippingPlanes?.length||base.isShaderMaterial)return base;
     let variants=copies.get(base);
     if(!variants)copies.set(base,variants=new Map());
-    if(!variants.has(planes)){
+    // A wall and a window can share the same base material. Keep their
+    // shader variants separate so only intersecting batches use glazing.
+    const variant=venue.ordinaryShell&&glaze?windows:planes;
+    if(!variants.has(variant)){
       // Material.copy serialises userData. Some decorations keep live
       // textures there. Preserve those references on a temporary copy.
       const source=Object.create(base,{userData:{value:{}}});
       const m=new base.constructor().copy(source);
       m.userData={...base.userData};
+      // Three's built-in material copy omits custom shader switches and hooks.
+      // Keep the same exterior shading on both sides of the threshold.
+      if(base.defines)m.defines={...base.defines};
+      m.onBeforeRender=base.onBeforeRender;
       m.onBeforeCompile=base.onBeforeCompile;
       m.customProgramCacheKey=base.customProgramCacheKey;
       m.clippingPlanes=planes;
       m.clipIntersection=true;
       m.clipShadows=true;
-      if(windows&&(planes!==room||venue.id==='cal-doe-main'))windows.apply(m);
-      variants.set(planes,m);
+      if(glaze)windows.apply(m);
+      variants.set(variant,m);
     }
-    return variants.get(planes);
+    return variants.get(variant);
   }
   function restore(mesh){
     const change=changes.get(mesh);
@@ -200,30 +207,35 @@ export function openThreshold(root,origin,venue,floor,windows,streets=null,store
     // groundChunks shares its grid across indexed draw ranges. Remove
     // protruding hillside only above the floor inside the room footprint.
     const ground=mesh.renderOrder<0&&Number.isFinite(g.drawRange.count)&&!mesh.matrixAutoUpdate;
+    // A generated room occupies a bay in the district shell. Do not swap
+    // materials on nearby cars, trees, signs or independently drawn art
+    // just because their combined bounding spheres touch the storefront.
+    if(venue.ordinaryShell&&!ground&&!mesh.userData.districtShell)return;
     const planes=ground?room:shell||door;
     // Include dormant LODs and artisan exterior meshes only where they
     // actually intersect this room. Never hide an entire neighboring tile.
-    if(deferred){
-      const source=mesh.isInstancedMesh?mesh:g;
-      if(!source.boundingSphere)source.computeBoundingSphere?.();
-      if(!source.boundingSphere||!windows.intersects(bounds.copy(source.boundingSphere).applyMatrix4(mesh.matrixWorld)))return;
-    }
-    const sphere=mesh.isInstancedMesh?mesh.boundingSphere:g.boundingSphere;
-    if(sphere&&!grass){
-      bounds.copy(sphere).applyMatrix4(mesh.matrixWorld);
-      // Clerestories and light wells can lie well beyond the door.
-      if(!windows||(planes===room&&venue.id!=='cal-doe-main')||!windows.intersects(bounds)){
-        for(const plane of planes)if(plane.distanceToPoint(bounds.center)>bounds.radius)return;
-      }
+    // A streamed block may arrive before its first culling pass. Use the
+    // same cached bounds as Three, including all instances, even on frame one.
+    const source=mesh.isInstancedMesh?mesh:g;
+    if(!source.boundingSphere&&!grass)source.computeBoundingSphere?.();
+    const sphere=source.boundingSphere;
+    if(sphere)bounds.copy(sphere).applyMatrix4(mesh.matrixWorld);
+    const atWindow=windows&&(planes!==room||library)&&
+      (sphere?windows.intersects(bounds):windows.street);
+    if(deferred&&!atWindow)return;
+    // Clerestories and light wells can lie well beyond the door.
+    if(sphere&&!grass&&!atWindow){
+      for(const plane of planes)if(plane.distanceToPoint(bounds.center)>bounds.radius)return;
     }
     const original=mesh.material;
-    const temporary=Array.isArray(original)?original.map(m=>clipped(m,planes)):clipped(original,planes);
+    const glaze=venue.ordinaryShell?atWindow:windows&&(planes!==room||library);
+    const temporary=Array.isArray(original)?original.map(m=>clipped(m,planes,glaze)):clipped(original,planes,glaze);
     if(temporary===original)return;
     const change={original,temporary};
-    const publicWindow=venue.id==='cal-sather-north'||venue.id==='cal-hmmb-south'||
+    const publicWindow=windows?.street||venue.id==='cal-sather-north'||venue.id==='cal-hmmb-south'||
       venue.id==='cal-vlsb-north'||venue.id==='gallery-denon'||venue.id==='gallery-deep-time';
     const useAperture=(venue.id==='cal-doe-main'||venue.id==='cal-playhouse-north')&&planes===door||
-      (publicWindow&&planes!==room&&sphere&&windows?.intersects(bounds));
+      (publicWindow&&planes!==room&&atWindow);
     if(useAperture&&windows&&mesh.castShadow&&!mesh.customDepthMaterial){
       change.previousDepth=mesh.customDepthMaterial;
       mesh.customDepthMaterial=change.depth=new GlazedDepth();

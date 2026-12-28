@@ -1,18 +1,20 @@
 // Caltech Filming, Garden of the Associates, April 2025. The path
 // junction comes from the campus tile. Paving and lamp offsets estimated.
-import {round} from '../climb/solids.js';
+import {gardenBoundary,gardenGates} from './caltechGardenBounds.js';
+import {round,box as solid} from '../climb/solids.js';
 import {LANTERN} from '../anime/look/palette.js';
 
 const courts=new WeakMap();
 const posts=[[-7.6,-12.4],[7.7,-12.4],[7.7,-3.2]];
-export function gardenSite(cell,{x,z}){
+export function gardenSite(cell,{x,z},unit,axis,onGrade){
   if(!cell||cell.sites.some(s=>s.id==='caltech-dabney-garden'))return;
-  const ring=[[-9,-18],[9,-18],[9,-.45],[-9,-.45]].map(([a,c])=>[x+a,z+c]);
+  const ring=[[-9,-18],[9,-18],[9,0],[-9,0]].map(([a,c])=>[x+a,z+c]);
   cell.sites.push({id:'caltech-dabney-garden',kind:'monument',x,z:z-9,ring,
     draw(site,ground,{parent},store,offset){
       // The site and elevation are mounted in this order in the same
       // owner block. Keep the grade and collision handles local to it.
-      courts.set(parent,{ground,store,offset,x,z});
+      onGrade?.(ground,store,offset);
+      courts.set(parent,{ground,store,offset,x,z,unit,axis});
     }});
 }
 
@@ -20,6 +22,7 @@ export function gardenSurfaces({T,parent,box,night}){
   const court=courts.get(parent);
   if(!court)return;
   courts.delete(parent);
+  perimeter(T,parent,court);
   const {ground,store,offset,x,z}=court;
   const dark='#383b37';
   const lamps=posts.map(([a,c],i)=>{
@@ -49,8 +52,8 @@ export function gardenSurfaces({T,parent,box,night}){
 
   // Drape a single mesh over the outdoor grade. Compute incident light
   // from the three heads, never from the glazed doors or metal caps.
-  const geo=new T.PlaneGeometry(18,17.55,36,36);
-  geo.rotateX(-Math.PI/2);geo.translate(0,0,-9.225);
+  const geo=new T.PlaneGeometry(18,18,36,36);
+  geo.rotateX(-Math.PI/2);geo.translate(0,0,-9);
   const p=geo.attributes.position,energy=new Float32Array(p.count);
   for(let i=0;i<p.count;i++){
     const a=p.getX(i),c=p.getZ(i),h=ground(x+a,z+c)-datum+.049;
@@ -60,6 +63,16 @@ export function gardenSurfaces({T,parent,box,night}){
       if(d<36)energy[i]+=9*(v-h)*(1-d/36)**2/(1+d+(v-h)**2)**1.5;
     }
   }
+  // Same half-metre grid and triangle diagonal as PlaneGeometry.
+  // Sample the actual draped surface, including its small visual offset.
+  const walk=(px,pz)=>{
+    const u=(px-x+9)*2,v=(pz-z+18)*2;
+    if(u<0||u>36||v<0||v>36)return;
+    const i=Math.min(35,Math.floor(u)),j=Math.min(35,Math.floor(v));
+    const a=u-i,c=v-j,k=j*37+i;
+    const corner=a+c<=1?p.getY(k)*(1-a-c):p.getY(k+38)*(a+c-1);
+    return datum+corner+p.getY(k+1)*Math.min(a,1-c)+p.getY(k+37)*Math.min(c,1-a);
+  };
   geo.computeVertexNormals();geo.setAttribute('gardenEnergy',new T.BufferAttribute(energy,1));
   const mat=new T.MeshLambertMaterial({color:'#d4bfa1'});
   mat.onBeforeCompile=shader=>{
@@ -82,4 +95,73 @@ export function gardenSurfaces({T,parent,box,night}){
   mesh.position.copy(lights.position);mesh.name='Dabney Garden · bordered plaza';
   mesh.userData.components=[{id:'caltech-dabney/garden/paving',glass:false,lightSource:false}];
   geo.addEventListener('dispose',()=>mat.dispose());parent.add(mesh);
+  return walk;
+}
+
+// The garden wall ends at the two building wings. Event admission
+// does not establish ordinary access. Closed gates are a World boundary.
+function perimeter(T,parent,{ground,store,offset,x,z,unit,axis}){
+  const panels=[];
+  const at=([u,v])=>[x+(u-axis)*unit,z+(v-1430)*unit];
+  const gates=gardenGates.map(at);
+  const corners=gardenBoundary.map(at);
+  function section(id,X,Z,width,depth,yaw,lo,hi,color){
+    panels.push({id:'caltech-dabney/garden/'+id,X,Z,width,depth,yaw,lo,hi,color});
+  }
+  for(let i=0;i<3;i++){
+    const [u,v]=corners[i],[q,r]=corners[i+1];
+    const length=Math.hypot(q-u,r-v),dx=(q-u)/length,dz=(r-v)/length,yaw=-Math.atan2(dz,dx);
+    const pos=a=>[u+a*dx,v+a*dz];
+    const spans=[];
+    let start=0;
+    for(const j of [[0],[],[1,2]][i]){
+      const [gx,gz]=gates[j],a=(gx-u)*dx+(gz-v)*dz,half=1.17;
+      spans.push([start,a-half,null],[a-half,a+half,j]);
+      start=a+half;
+    }
+    spans.push([start,length,null]);
+    for(const [lo,hi,gate] of spans){
+      const mid=(lo+hi)/2,[X,Z]=pos(mid),y=ground(X,Z);
+      const barrier=(a,b,w,lo,hi)=>{
+        if(store)store.add(solid(offset.x+a,offset.z+b,w/2,.14,yaw,
+          offset.y+lo,offset.y+hi,'wall',{noGrip:true}));
+      };
+      if(gate!==null){
+        barrier(X,Z,hi-lo,y-.25,y+2);
+        const part='gate/'+gate+'/';
+        for(let j=0;j<=16;j++){
+          const [a,b]=pos(lo+(hi-lo)*j/16),post=j===0||j===16;
+          section(part+'bar/'+j,a,b,post?.18:.035,post?.28:.05,yaw,y-.08,y+(post?2:1.86),'#49483c');
+        }
+        for(const [j,h] of [.14,1.76].entries())
+          section(part+'rail/'+j,X,Z,hi-lo,.068,yaw,y+h,y+h+.075,'#49483c');
+      }else{
+        const count=Math.ceil((hi-lo)/3.5);
+        for(let j=0;j<count;j++){
+          const w=(hi-lo)/count,[a,b]=pos(lo+w*(j+.5)),h=ground(a,b);
+          const id='wall/'+i+'/'+spans.findIndex(s=>s[0]===lo)+'/'+j;
+          barrier(a,b,w,h-.28,h+2);
+          section(id,a,b,w+.006,.27,yaw,h-.28,h+1.88,j%2?'#d5bea0':'#d9c3a2');
+          section(id+'/cap',a,b,w+.008,.32,yaw,h+1.88,h+2,'#b89974');
+        }
+      }
+    }
+  }
+  const geo=new T.BoxGeometry(),mat=new T.MeshLambertMaterial();
+  mat.onBeforeCompile=shader=>{
+    shader.vertexShader='varying vec2 gateUV;\n'+shader.vertexShader.replace(
+      '#include <begin_vertex>','#include <begin_vertex>\n gateUV=position.xy;');
+    shader.fragmentShader='varying vec2 gateUV;\n'+shader.fragmentShader.replace(
+      '#include <color_fragment>',`#include <color_fragment>
+      float grain=sin(76.*gateUV.x+7.*sin(45.*gateUV.y))*sin(110.*gateUV.y);
+      diffuseColor.rgb*=1.+.038*grain*(1.-smoothstep(.005,.04,length(fwidth(gateUV))));`);
+  };
+  const mesh=new T.InstancedMesh(geo,mat,panels.length),pose=new T.Object3D();
+  mesh.name='Dabney Garden · wall and three gates';
+  mesh.userData.components=panels.map(({id,X,Z,width,depth,yaw,lo,hi,color},i)=>{
+    pose.position.set(X,(lo+hi)/2,Z);pose.rotation.y=yaw;pose.scale.set(width,hi-lo,depth);
+    pose.updateMatrix();mesh.setMatrixAt(i,pose.matrix);mesh.setColorAt(i,new T.Color(color));
+    return {id,glass:false,lightSource:false};
+  });
+  mesh.addEventListener('dispose',()=>{geo.dispose();mat.dispose()});parent.add(mesh);
 }

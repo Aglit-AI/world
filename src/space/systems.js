@@ -3,6 +3,7 @@
 import * as T from 'three';
 import {PC,AU,LY,data,xyz} from './models.js';
 import {starRow} from './starField.js';
+import {identifyRemnant} from './stellarCatalog.js';
 import {t,number} from '../i18n.js';
 
 let index;
@@ -91,11 +92,12 @@ function hostStar(h,row,center,system){
   const star=row?starRow(row):{id,star:true};
   star.center=center;
   star.system=system;star.hostPlanet=h[6][0];
-  if(r>0)star.radius=r*695700;
+  if(r>0){star.radius=r*695700;star.estimatedRadius=false;}
+  identifyRemnant(star,id);
   if(k>0){
     star.temperature=k-273.15;
     star.color=new T.Color(k<3700?0xff9667:k<5000?0xffc077:k<6200?0xffecb5:k<7800?0xfffcf5:0xb0cdff);
-    star.catalogTemperature=true;
+    star.temperatureSource='NASA Exoplanet Archive';
   }
   if(h[7]>0)star.gm=h[7]*132712440041.279419;
   return star;

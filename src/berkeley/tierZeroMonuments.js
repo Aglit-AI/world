@@ -3,8 +3,9 @@
 import {t} from '../i18n.js';
 
 const interiors=[
+  ['dc-washington',t('art.washingtonVisit','Washington, DC · Washington Monument · Ground level'),[38.8894998,-77.0350214],-1.859584],
   ['giza-khufu','Giza · Great Pyramid of Khufu',[29.98028424,31.13403707],1.2017829],
-  ['ny-liberty','Liberty Island · Statue of Liberty',[40.68954699,-74.04480151],0.5759107],
+  ['ny-liberty','Liberty Island · Statue of Liberty',[40.68957231,-74.04482302],0.575],
   ['denon',t('museum.denon','Louvre · Salle des États · Room 711'),[48.8603282,2.3365128],-.351],
   ['deep-time',t('museum.deep','Smithsonian · Deep Time · Hall of Fossils'),[38.890653,-77.025957],-3.1339],
   ['moore',t('museum.moore','Hearst Memorial Mining Building · Moore Lobby'),[37.87407332,-122.25713017],-2.81612],

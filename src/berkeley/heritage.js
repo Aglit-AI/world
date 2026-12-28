@@ -95,7 +95,7 @@ export function heritageRoof(b,y,rise,tint,{tri,quad,box}){
         for(let j=0;j<count;j++){
           const u=(2*(j+.5)/count-1)*(w-hip*.25);
           box(...point(u,.32,sign*d*.87),.95,rise*.55,d*.21,yaw,stone);
-          box(...point(u,.32,sign*d*.98),.7,rise*.42,.055,yaw,b.glass||'#384862');
+          box(...point(u,.32,sign*d*.98),.7,rise*.42,.055,yaw,b.glass||'#384862','pane');
           box(...point(u,.61,sign*d*.87),1.09,.12,d*.25,yaw,tint);
         }
       }
@@ -124,7 +124,7 @@ export function heritageWall(b,{x,z,u,v,l,sign,wall,base,levels,box,quad,tri,ent
   const dx=(u-x)/l,dz=(v-z)/l,yaw=-Math.atan2(dz,dx);
   const out=sign*(courtyard?-1:1),nx=out*dz,nz=-out*dx;
   const p=(t,y,q)=>[x+dx*t+nx*q,y,z+dz*t+nz*q];
-  const at=(t,y,w,h,d,color,offset=.09)=>box(...p(t,y,offset),w,h,d,yaw,color);
+  const at=(t,y,w,h,d,color,offset=.09,role)=>box(...p(t,y,offset),w,h,d,yaw,color,role);
   const trim=frame?'#543535':arc?'#e5cda6':'#a29385',glass=b.glass||'#43576a';
   const rows=Math.max(1,Math.min(8,levels||1,Math.floor((wall-base)/2.35)));
   const bays=Math.max(1,Math.min(11,Math.round(l/(frame?2.8:3.6))));
@@ -149,7 +149,7 @@ export function heritageWall(b,{x,z,u,v,l,sign,wall,base,levels,box,quad,tri,ent
       if(arc&&!j){
         const r=Math.min(pitch*.41,step*.31),spring=low+step*.57;
         const color=door?'#654637':courtyard?'#524844':glass;
-        at(t,(spring+low)/2,2*r,spring-low,.06,color,.07);
+        at(t,(spring+low)/2,2*r,spring-low,.06,color,.07,door||courtyard?undefined:'pane');
         const turn=(k,d)=>p(t+(r+d)*Math.cos(k*Math.PI/8),spring+(r+d)*Math.sin(k*Math.PI/8),.105);
         for(let n=0;n<8;n++){
           tri(p(t,spring,.105),turn(n,0),turn(n+1,0),color);
@@ -163,7 +163,7 @@ export function heritageWall(b,{x,z,u,v,l,sign,wall,base,levels,box,quad,tri,ent
       }
       const mid=low+(door?1.1:step*.56),w=door?1.36:kind==='ashlar'?width*.62:width;
       at(t,mid,w+.21,door?2.2:h+.18,.19,trim);
-      at(t,mid,w,door?2.15:h,.09,door?'#583d38':glass,.185);
+      at(t,mid,w,door?2.15:h,.09,door?'#583d38':glass,.185,door?undefined:'pane');
       if(!door){
         at(t,mid,.07,h,.055,trim,.24);
         at(t,mid-h*.5,w+.28,.095,.29,trim,.17);
@@ -171,4 +171,182 @@ export function heritageWall(b,{x,z,u,v,l,sign,wall,base,levels,box,quad,tri,ent
     }
   }
   return true;
+}
+
+// Low-cost silhouettes for ordinary street buildings. No edits to the
+// footprint or mapped shape. Irregular outlines retain the wing builder.
+export function streetRoof(b,mode){
+  if(b.partSlope&&b.lift>=2.4&&!b.model&&!b.profile&&!b.authored&&!b.part&&!b.campusArt&&
+     !b.stepped&&!b.surveyHeight&&!b.heritage&&!b.protected&&b.rim.length===1&&b.faces?.length){
+    const angle=b.partSlope.direction*Math.PI/180,dx=Math.cos(angle),dz=Math.sin(angle);
+    let lo=Infinity,hi=-Infinity;
+    for(const [x,z] of b.rim[0]){
+      const v=(z-b.z)*dx-(x-b.x)*dz;
+      lo=Math.min(lo,v);hi=Math.max(hi,v);
+    }
+    // OSM direction is downhill clockwise from north. The renderer has
+    // south-positive Z. Keep a thin edge above the underside of the roof.
+    const mid=(lo+hi)/2,rise=Math.min(b.partSlope.rise,b.height-b.lift-.08);
+    if(hi-lo>.45&&rise>.12)return {x:b.x-dz*mid,z:b.z+dx*mid,dx,dz,w:0,d:(hi-lo)/2,
+      rise,kind:'skillion',yaw:-angle,outline:b};
+  }
+  const m=b.metadata,shape=b.shape||m?.roofShape;
+  if(b.rim.length!==1||b.rim[0].length>24||b.size<20||b.size>1250||
+     b.height<3.6||b.height>32||b.model||b.lift||b.profile||b.part||b.campusArt||
+     b.authored||b.stepped||b.tiered||b.surveyHeight||b.east||b.heritage||b.styleInfo||
+     b.edited||b.protected||b.steps||b.colonnade||b.draw||b.entryId||b.residence||
+     b.townsend||b.lafayette||b.rh||b.enclave||b.fittings?.length||
+     m?.historic||m?.architecture||shape&&shape!=='gambrel'&&shape!=='skillion'||
+     !shape&&(mode!=='simple'&&mode!=='guild'&&mode!=='flat'||
+       b.kind&&!['residential','office','market','cafe','restaurant','hotel'].includes(b.kind)))return;
+  const context=b.streetscape,local=context?.roof;
+  if(shape&&!b.faces?.length)return;
+  const levels=b.levels||b.estimate;
+  const attached=!!b.shared?.size||m?.use==='terrace'||b.design==='rowhouse';
+  const upper=!shape&&!local&&!Number.isFinite(b.roofHeight)&&b.height>=11&&b.height<=28&&
+    b.size>=160&&(!levels||levels>=3)&&(b.kind==='office'||b.kind==='residential'||
+      b.design==='urban'||b.design==='masonry')&&mode==='flat';
+  if(!shape&&!upper&&(mode==='flat'&&!local||b.height>16||b.size>600))return;
+  const r=b.rim[0];
+  let longest=0,dx=0,dz=0;
+  for(let i=0;i<r.length;i++){
+    const p=r[i],q=r[(i+1)%r.length],u=q[0]-p[0],v=q[1]-p[1],n=u*u+v*v;
+    if(n>longest){longest=n;dx=u;dz=v}
+  }
+  if(longest<4)return;
+  const inv=1/Math.sqrt(longest);
+  dx*=inv;dz*=inv;
+  let a=Infinity,c=Infinity,e=-Infinity,f=-Infinity;
+  for(const p of r){
+    const u=p[0]*dx+p[1]*dz,v=p[1]*dx-p[0]*dz;
+    a=Math.min(a,u);c=Math.min(c,v);e=Math.max(e,u);f=Math.max(f,v);
+  }
+  let w=(e-a)/2,d=(f-c)/2;
+  if(Math.min(w,d)<1.6)return;
+  if(!shape&&!upper){
+    if(b.size<3.94*w*d)return;
+    // Reject clipped corners and bays that would leave an overhang.
+    let corners=0;
+    for(const p of r){
+      const u=p[0]*dx+p[1]*dz,v=p[1]*dx-p[0]*dz;
+      if(Math.min(u-a,e-u,v-c,f-v)>.14)return;
+      if(Math.min(u-a,e-u)<.18&&Math.min(v-c,f-v)<.18)
+        corners|=1<<((u<a+w?0:1)+(v<c+d?0:2));
+    }
+    if(corners!==15)return;
+  }
+  const x=(a+w)*dx-(c+d)*dz,z=(a+w)*dz+(c+d)*dx;
+  if(d>w){const t=w;w=d;d=t;const n=dx;dx=-dz;dz=n}
+  let kind=shape;
+  if(!kind){
+    if(upper&&d>=4.6&&w>=6.5)kind='setback';
+    else if(mode==='flat'&&!local)return;
+    else if(local==='flat')return b.roofHeight?undefined:{kind:'flat'};
+    else if(local)kind=local;
+    else if(attached||w>d*2.2)kind='gable';
+    else if(w<d*1.13&&d<6.5)kind='pyramid';
+    else kind='hip';
+  }
+  const setback=kind==='setback';
+  const pitch=kind==='gambrel'?.68:kind==='skillion'?.24:
+    context?.fabric==='canal'?.58:context?.fabric==='compact'?.32:kind==='gable'?.48:.4;
+  const budget=setback?b.height/(levels||Math.round(b.height/3.45)):
+    Number.isFinite(b.roofHeight)?b.roofHeight:Math.min(d*pitch,b.height*.27,3.65);
+  const rise=Math.min(budget,b.height-Math.max(3.05,(levels||1)*(setback?0:2.5)));
+  if(rise<(shape?.2:.45)||setback&&(rise<2.6||rise>4.4))return;
+  if(setback){
+    w-=1.65;d-=1.65;
+    // Each boundary segment must lie outside a common side of the
+    // inset rectangle. Reject courtyards and re-entrant notches.
+    let mask=0;
+    for(let i=-1;i<r.length;i++){
+      const p=i<0?r[r.length-1]:r[i],u=(p[0]-x)*dx+(p[1]-z)*dz,v=(p[1]-z)*dx-(p[0]-x)*dz;
+      const side=(u< -w-.25?1:u>w+.25?2:0)|(v< -d-.25?4:v>d+.25?8:0);
+      if(i>=0&&!(mask&side))return;
+      mask=side;
+    }
+  }
+  return {x,z,dx,dz,w,d,rise,kind,yaw:-Math.atan2(dz,dx),outline:shape?b:undefined};
+}
+
+export function drawStreetRoof(plan,y,tint,coat,glass,tri,box){
+  const {x,z,dx,dz,w,d,rise,kind,yaw}=plan;
+  const point=(u,h,v)=>[x+dx*u-dz*v,y+h*rise,z+dz*u+dx*v];
+  const top=y+rise;
+  if(kind==='setback'){
+    // One existing storey moves back. Keep the lower deck accessible.
+    box(x,y+.15*rise,z,2*w,.3*rise,2*d,yaw,coat);
+    box(x,y+.57*rise,z,2*w-.1,.54*rise,2*d-.1,yaw,glass||'#40576a');
+    box(x,y+.92*rise,z,2*w,.16*rise,2*d,yaw,tint);
+    return {x,z,w,d,yaw,top,solid:true};
+  }
+  const hip=kind==='pyramid'?w:kind==='hip'?d:0;
+  const single=kind==='skillion',barn=kind==='gambrel';
+  if(plan.outline){
+    // Clip the actual triangulation at each change in pitch. This keeps
+    // every corner and recess of a mapped gambrel or skillion roof.
+    const {rim,faces}=plan.outline;
+    const vertices=rim[0].map(([a,c])=>[a,(c-z)*dx-(a-x)*dz,c]);
+    const clip=(polygon,k,sign)=>{
+      const out=[];
+      let p=polygon.at(-1);
+      for(const q of polygon){
+        if((p[1]-k)*(q[1]-k)<0){
+          const t=(k-p[1])/(q[1]-p[1]);
+          out.push([p[0]+t*(q[0]-p[0]),k,p[2]+t*(q[2]-p[2])]);
+        }
+        if((q[1]-k)*sign>=0)out.push(q);
+        p=q;
+      }
+      return out;
+    };
+    const breaks=single?[-d,d]:[-d,-.65*d,0,.65*d,d];
+    const project=p=>[p[0],height(p[0],p[2]),p[2]];
+    for(let i=0;i<faces.length;i+=3){
+      const face=[vertices[faces[i]],vertices[faces[i+1]],vertices[faces[i+2]]];
+      for(let j=1;j<breaks.length;j++){
+        const poly=single?face:clip(clip(face,breaks[j-1]-.000000001,1),breaks[j]+.000000001,-1);
+        if(poly.length<3)continue;
+        const a=project(poly[0]);
+        for(let k=2;k<poly.length;k++){
+          const b=project(poly[k-1]),c=project(poly[k]);
+          if((b[2]-a[2])*(c[0]-a[0])>(b[0]-a[0])*(c[2]-a[2]))tri(a,b,c,tint,true);
+          else tri(a,c,b,tint,true);
+        }
+      }
+    }
+    for(let i=0;i<vertices.length;i++){
+      const a=vertices[i],c=vertices[(i+1)%vertices.length];
+      const edge=a[1]<c[1]?breaks:breaks.slice().reverse();
+      let p=project(a);
+      for(let k=1;k<=edge.length;k++){
+        const v=edge[k];
+        if(k<edge.length&&(v-a[1])*(v-c[1])>=0)continue;
+        const t=k===edge.length?1:(v-a[1])/(c[1]-a[1]);
+        const q=project([a[0]+t*(c[0]-a[0]),0,a[2]+t*(c[2]-a[2])]);
+        const l=[p[0],y,p[2]],r=[q[0],y,q[2]];
+        if(q[1]>y+.00001)tri(l,r,q,coat);
+        if(p[1]>y+.00001)tri(l,q,p,coat);
+        p=q;
+      }
+    }
+  }else{
+    const base=[point(-w,0,-d),point(-w,0,d),point(w,0,d),point(w,0,-d)];
+    const left=point(-w+hip,1,0),right=hip===w?left:point(w-hip,1,0);
+    const ridge=[left,left,right,right];
+    for(let i=0;i<4;i++){
+      const j=(i+1)%4,slope=hip>0||i%2===1;
+      tri(base[i],base[j],ridge[j],slope?tint:coat,slope);
+      if(ridge[i]!==ridge[j])tri(base[i],ridge[j],ridge[i],tint,true);
+    }
+  }
+  // Exact height of the same piecewise planes used above.
+  function height(a,c){
+    const v=(c-z)*dx-(a-x)*dz;
+    if(single)return y+rise*Math.max(0,Math.min(1,(v/d+1)*.5));
+    const t=Math.max(0,1-Math.abs(v)/d);
+    if(barn)return y+rise*(t<=.35?2*t:.7+(t-.35)*(.3/.65));
+    return y+rise*(hip?Math.min(t,Math.max(0,(w-Math.abs((a-x)*dx+(c-z)*dz))/hip)):t);
+  }
+  return {x,z,w,d,yaw,top,height,clipped:!!plan.outline};
 }

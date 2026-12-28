@@ -1,6 +1,7 @@
 // Stable contributor IDs span works and cities. A name in the label may
 // also be a patron, a donor, or the subject. Never infer authorship from text.
 const contributors={
+  'jean-antoine-houdon':{name:'Jean-Antoine Houdon',aliases:['Jean Antoine Houdon','Houdon']},
   'clinton-day':{name:'Clinton Day'},
   'john-galen-howard':{name:'John Galen Howard'},
   'emanuel-leutze':{name:'Emanuel Leutze',aliases:['Emanuel Gottlieb Leutze']},

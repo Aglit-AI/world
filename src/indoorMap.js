@@ -1,12 +1,15 @@
-import {guidance,setGuide,route} from './submaps/guideIndoor.js';
-import {floorDetails,directions,floorName} from './submaps/circulation.js';
+import {floorIcons} from './submaps/icons.js';
+import {checkAccess} from './submaps/access.js';
+
+import {floorDetails,directions,floorName,isGenericHall} from './submaps/circulation.js';
 
 import {t} from './i18n.js';
 // Public plans are versioned independently of journeys. The pinned copy is
 // also the offline fallback while a server is waiting for a new version.
-export function indoorMap(body,site,yaw=0){
+export function indoorMap(body,site,yaw=0,pick,onTravel){
  const {plans,x,z,id}=site,controller=new AbortController();
- let selected=id,picked=false;
+ let selected=id,picked=false,access;
+ const registered=()=>access??=checkAccess(site);
  const add=(parent,tag,text,cls)=>{
    const node=document.createElement(tag);
    if(text)node.textContent=text;
@@ -14,6 +17,11 @@ export function indoorMap(body,site,yaw=0){
    parent.append(node);return node;
  };
  const panel=add(body,'section',null,'indoor-plan');
+ const scoped=['usc-bovard','wallace-atrium'].includes(plans[0]?.building);
+ if(scoped)panel.classList.add('floor-choices');
+ const planOnly=t('floor.planOnly','Plan only');
+ const reference=(floor,item)=>scoped&&(floor.planOnly||item?.planOnly);
+ const named=(floor,item,name)=>reference(floor,item)?name+' · '+planOnly:name;
  add(panel,'style',`
  .indoor-plan{display:grid;grid-template-columns:minmax(0,1fr) clamp(195px,25%,295px);width:100%;height:100%;min-height:0;color:var(--world-ink);font-family:var(--f-body);background:var(--world-surface)}
  .indoor-plan .diagram{display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-height:0;min-width:0;padding:12px;background:radial-gradient(#d5cbb8 1px,transparent 1px) 0 0/18px 18px}
@@ -36,13 +44,27 @@ export function indoorMap(body,site,yaw=0){
  .indoor-plan small{background:#fff9e8;padding:4px 8px;justify-self:start}
  @media(max-width:660px) and (orientation:portrait){.indoor-plan{grid-template-columns:1fr;grid-template-rows:58% 42%}.indoor-plan aside{border-left:none;border-top:1px solid #cbbb9b}.indoor-plan .diagram{padding:6px}}
  @media(max-height:480px){.indoor-plan .diagram{padding:3px}.indoor-plan nav{gap:6px;padding:4px 4px 6px;max-height:106px}.indoor-plan nav button{padding:7px 10px;font-size:15px}.indoor-plan small{font-size:12px}}
+ .indoor-plan.compact{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
+ .indoor-plan.compact aside{border:0;padding:4px 12px;max-height:32vh}
+ .indoor-plan.compact .map-directory,.indoor-plan.compact aside>p,.indoor-plan.compact aside>h2{display:none}
+ .indoor-plan.compact .place-action{display:flex;align-items:center;gap:10px;justify-content:center;padding:4px 0}
+ .indoor-plan.compact .place-action button{background:#194c49;color:white;width:auto;margin:0}
+ .indoor-plan.compact .place-action:empty{display:none}
+ .indoor-plan.compact .diagram{grid-template-rows:auto minmax(0,1fr) auto}
+ .indoor-plan.floor-choices .diagram{grid-template-columns:minmax(0,1fr)}
+ .indoor-plan.floor-choices nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr));align-content:start}
+ .indoor-plan.floor-choices nav button{min-width:0;white-space:normal;overflow-wrap:anywhere}
+ .indoor-plan.floor-choices .place-action{flex-wrap:wrap;overflow-wrap:anywhere}
+ .indoor-plan.floor-choices [data-reference]{fill:#66577b;stroke:#fff;stroke-dasharray:.28 .18}
  `);
+ panel.classList.add('compact')
  const main=add(panel,'div',null,'diagram'),nav=add(main,'nav');
  const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
- main.append(svg);svg.setAttribute('role','img');
- add(main,'small',site.orientation|| (site.outline?t('plan.roomOutline','Room outline · Entrance at top'):plans[0].building==='caltech-drum'?t('caltech.orientation','Estimated layout · Stage at top'):plans[0].building==='ucd-3390'?t('davis.orientation','Estimated layout · West entrance at left'):t('floor.estimate','Estimated layout · Glade at top')));
+ main.append(svg);svg.setAttribute('role','group');
+ const note=add(main,'small',site.orientation|| (site.outline?t('plan.roomOutline','Room outline · Entrance at top'):plans[0].building==='caltech-drum'?t('caltech.orientation','Estimated layout · Stage at top'):plans[0].building==='ucd-3390'?t('davis.orientation','Estimated layout · West entrance at left'):t('floor.estimate','Estimated layout · Glade at top')));
+ const orientation=note.textContent;
  const side=add(panel,'aside'),buttons=new Map();
- const level=floorName;
+ const level=f=>named(f,null,floorName(f));
  const draw=(tag,attrs,text)=>{
    const el=document.createElementNS(ns,tag);
    for(const [k,v]of Object.entries(attrs))el.setAttribute(k,String(v));
@@ -53,42 +75,50 @@ export function indoorMap(body,site,yaw=0){
   // Filter the building directory across levels without walking or moving the player.
   const actions=new Map();
   for(const [key,b]of buttons)b.setAttribute('aria-pressed',String(key===f.id));
+  if(scoped)requestAnimationFrame(()=>{
+   const button=buttons.get(f.id);
+   if(!panel.isConnected||button?.getAttribute('aria-pressed')!=='true')return;
+   const box=button.getBoundingClientRect(),view=nav.getBoundingClientRect();
+   if(box.top<view.top||box.bottom>view.bottom)nav.scrollTop+=box.top-view.top-4;
+  });
   svg.replaceChildren();side.replaceChildren();side.scrollTop=0;
-  const rooms=f.rooms,left=Math.min(...rooms.map(r=>r.x),...(f.features||[]).map(p=>p.x-1)),top=Math.min(...rooms.map(r=>r.z),...(f.features||[]).map(p=>p.z-1));
-  const w=Math.max(...rooms.map(r=>r.x+r.w),...(f.features||[]).map(p=>p.x+1))-left,d=Math.max(...rooms.map(r=>r.z+r.d),...(f.features||[]).map(p=>p.z+1))-top;
+  const rooms=f.rooms,left=Math.min(...rooms.map(r=>r.x),...floorDetails(f).features.map(p=>p.x-1)),top=Math.min(...rooms.map(r=>r.z),...floorDetails(f).features.map(p=>p.z-1));
+  const w=Math.max(...rooms.map(r=>r.x+r.w),...floorDetails(f).features.map(p=>p.x+1))-left,d=Math.max(...rooms.map(r=>r.z+r.d),...floorDetails(f).features.map(p=>p.z+1))-top;
   svg.setAttribute('viewBox',[left-3,top-3,w+6,d+6].join(' '));
   const title=site.name+' · '+level(f);
   svg.setAttribute('aria-label',title);
   const doe=f.building==='cal-doe-main';
   add(side,'h2',doe?(f.id==='1'?'Doe · Main Stacks A':f.id==='2'?'Doe · '+level(f):'Main Stacks · '+f.id):title);
+  if(location.hash==='#dev'){
+   const report=add(side,'details')
+   const summary=add(report,'summary','Check floor connections')
+   import('./submaps/liftReview.js').then(({reviewLifts})=>{
+    if(!report.isConnected)return
+    const {count,issues}=reviewLifts(site)
+    issues.push(...(site.circulation?.issues||[]),...registered().issues)
+    for(const level of plans)for(const p of level.features||[]){
+     if(p.kind==='stairs'&&(p.planOnly||!p.to?.length))issues.push(level.id+' · '+(p.name||p.id)+' · check stair landings')
+    }
+    summary.textContent=count+' lift markers · '+issues.length+' connection flags'
+    for(const issue of issues)add(report,'p',issue)
+    add(report,'p','Geometry review only. Walk each route both ways.')
+   }).catch(()=>{summary.textContent='Connection review unavailable'})
+  }
   const here=f.id===id&&Number.isFinite(x)&&Number.isFinite(z);
   if(Number.isFinite(x)&&Number.isFinite(z))add(side,'p',here?t('floor.here','You are here')+' · '+site.room:t('floor.on','You are on')+' '+level(plans.find(a=>a.id===id)));
-  // Normal map selections only highlight. Keep the optional route review
-  // available to the floor-plan author without adding controls to the map.
-  const live=location.hash==='#dev'&&new URLSearchParams(location.search).get('guideReview')==='1'
-    &&Number.isFinite(x)&&Number.isFinite(z)&&site.obstacles&&(doe||site.stairGuide);
-  const guide=live&&guidance(site),path=guide&&here&&route(site);
-  if(guide){
-   add(side,'strong',guide.goal.name);
-   if(path&&path.name!==guide.goal.name)add(side,'p',path.name);
-   const stop=add(side,'button',t('floor.stop','Stop guidance'));stop.type='button';
-   stop.onclick=()=>{setGuide(site,null);render(f)};
-  }
-  let offer;
+  const action=add(side,'div',null,'place-action')
+  action.setAttribute('aria-live','polite')
   function destination(btn,goal){
-   if(!live)return;
-   offer?.remove();
-   if(goal.planOnly||goal.emergencyOnly)return;
-   offer=add(side,'button',t('floor.guide','Guide me')+' → '+goal.name);
-   offer.type='button';offer.style.background='#c2e7d9';
-   if(directory.hidden)results.before(offer);
-   else btn.after(offer);
-   offer.onclick=()=>{
-    setGuide(site,{...goal,floor:f.id});
-    selected=id;picked=true;render(plans.find(p=>p.id===id));
-   };
-   if(!directory.hidden&&btn.closest('details:not([open])'))search.before(offer);
-   offer.scrollIntoView({block:'nearest'});
+   action.replaceChildren()
+   add(action,'strong',named(f,goal,goal.name))
+   const mounted=plans.find(level=>level.id===f.id)
+   const travel=onTravel&&mounted&&!mounted.planOnly&&!goal.emergencyOnly&&!goal.planOnly&&!f.planOnly&&site.arrival?.(mounted,goal,registered())
+   if(travel){
+    const go=add(action,'button',t('floor.teleport','Teleport'))
+    go.type='button'
+    go.onclick=()=>{if(travel())onTravel();else go.replaceWith('Location unavailable')}
+   }else if(onTravel&&!reference(f,goal))add(action,'span',t('floor.unavailable','No safe arrival yet'))
+   results.replaceChildren();search.value='';side.scrollTop=0
   }
   const search=add(side,'input'),results=add(side,'div');
   search.type='search';search.placeholder=t('floor.find','Find a room, shop or restroom');
@@ -96,7 +126,7 @@ export function indoorMap(body,site,yaw=0){
   search.style.cssText='width:100%;box-sizing:border-box;font-size:16px;padding:9px;border:1px solid #bfad8b;border-radius:8px;margin-bottom:8px';
   search.onkeydown=e=>{if(e.key!=='Escape')e.stopPropagation()};
   search.oninput=()=>{
-   offer?.remove();
+   action.replaceChildren();
    results.replaceChildren();
    const q=search.value.trim().toLowerCase();
    directory.hidden=!!q;
@@ -104,11 +134,11 @@ export function indoorMap(body,site,yaw=0){
    for(const plan of plans){
     const features=floorDetails(plan).features;
     for(const p of [...features,...plan.rooms]){
-     if(!features.includes(p)&&(!p.name||features.length&&(p.kind==='stairs'||p.kind==='art'||p.name==='Library Makerspace')))continue;
+     if(!features.includes(p)&&(!p.name||isGenericHall(p)||features.length&&(p.kind==='stairs'||p.kind==='art'||p.name==='Library Makerspace')))continue;
      const aliases={restroom:'wc bathroom toilet washroom restroom',lift:'lift elevator',shop:'shop store',store:'shop store'};
      const name=p.name||p.kind,desc=[name,p.kind,aliases[p.kind],t('floor.'+p.kind,p.kind)].join(' ').toLowerCase();
      if(!q.split(/\s+/).every(word=>desc.includes(word)))continue;
-     const hit=add(results,'button',level(plan)+' · '+name+(p.planOnly?' · '+t('floor.planOnly','Plan only'):''));hit.type='button';
+     const hit=add(results,'button',level(plan)+' · '+(plan.planOnly?name:named(plan,p,name)));hit.type='button';
      hit.onclick=()=>{
       if(plan.id===f.id){
        const match=features.includes(p)?marks.find(a=>a.id===p.id&&a.x===p.x&&a.z===p.z):rooms[plan.rooms.indexOf(p)];
@@ -128,15 +158,12 @@ export function indoorMap(body,site,yaw=0){
    draw('path',{d,stroke:'#00786c','stroke-width':2,'vector-effect':'non-scaling-stroke','pointer-events':'none'});
   }
   for(const [x,z,a,b]of [...floorDetails(f).furniture,...(f.shelves||[])])draw('rect',{x:x-a/2,y:z-b/2,width:a,height:b,rx:.18,fill:'#ab9070'});
+  for(const {points,kind} of f.footprints||[])
+    draw('polygon',{points:points.join(' '),fill:kind==='partition'?'#283e52':kind==='step'?'#78c5b4':'#bd9873','pointer-events':'none'});
   for(const p of f.windows||[])draw('path',{d:'M'+(p.x-p.width/2)+' -1h'+p.width,stroke:'#329cc2','stroke-width':.73});
-  if(path?.points.length){
-   const points=path.points.map(p=>p.join(',')).join(' ');
-   for(const [color,weight] of [['#fffaf0',6],['#006892',3.5]])
-    draw('polyline',{points,stroke:color,'stroke-width':weight,'vector-effect':'non-scaling-stroke',
-      'stroke-linejoin':'round',fill:'none','pointer-events':'none'});
-  }
   const size=Math.max(.45,Math.min(1.75,Math.max(w,d)*.045),w*.019);
   const marks=floorDetails(f).features, pins=[];
+  if(scoped)note.textContent=orientation+([...marks,...rooms].some(p=>reference(f,p))?' · ⬚ '+planOnly:'');
   let routes;
   if(marks.length){
 
@@ -150,20 +177,23 @@ export function indoorMap(body,site,yaw=0){
     const color={entrance:'#176747',elevator:'#66538e',exit:'#176747',emergency:'#993d31',restroom:'#345878',water:'#145f89',computer:'#775520',printer:'#475461',scanner:'#475461',stairs:'#17625e',lift:'#66538e',art:'#a74a23',service:'#1c527d',specimen:'#714c29',studio:'#73501d'}[p.kind];
     const detail=(kinds[p.kind]||p.kind)+(p.name?' · '+p.name:'');
     const link=(p.to||[]).map(k=>plans.find(a=>a.id===k)).filter(Boolean);
-    const info=detail+(link.length?' → '+directions(f,p,plans):'')+(p.planOnly?' · '+t('floor.planOnly','Plan only'):'');
+    const info=reference(f,p)?named(f,p,detail):detail+(link.length?' → '+directions(f,p,plans):'');
     const r=symbols[p.kind]?size*.98:size*1.12;
     const pin=draw('rect',{x:p.x-r,y:p.z-r,width:r*2,height:r*2,rx:r*.38,fill:color||'#244864',stroke:'white','stroke-width':.22});
-    const glyph=draw('text',{x:p.x,y:p.z,'dominant-baseline':'central','text-anchor':'middle','font-size':r*(icon.length>1?.95:1.44),'font-weight':800,fill:'white'},icon);
+    if(reference(f,p))pin.setAttribute('data-reference','');
+    const glyph=floorIcons[p.kind]?draw('path',{d:floorIcons[p.kind],transform:'translate('+p.x+' '+p.z+') scale('+r/9+')',fill:'none',stroke:'white','stroke-width':1.45,'stroke-linecap':'round','stroke-linejoin':'round'}):draw('text',{x:p.x,y:p.z,'dominant-baseline':'central','text-anchor':'middle','font-size':r*(icon.length>1?.95:1.44),'font-weight':800,fill:'white'},icon);
     const btn=add(routes,'button');btn.type='button';btn.dataset.kind=p.kind;
     const key=add(btn,'b',icon);key.style.color=color||'#244864';
     const kind=kinds[p.kind]||p.kind;
     const label=p.name?(p.name.toLowerCase().includes(kind.toLowerCase())?p.name:kind+' · '+p.name):kind;
-    add(btn,'span',label+(live&&link.length?' → '+directions(f,p,plans):'')+(p.planOnly?' · '+t('floor.planOnly','Plan only'):''));
+    add(btn,'span',named(f,p,label));
     btn.title=info;btn.setAttribute('aria-label',info);
     const open=()=>{
      highlight(btn,p.x,p.z);
      destination(btn,{...p,name:label});
     };
+    pin.setAttribute('tabindex','0');pin.setAttribute('role','button');pin.setAttribute('aria-label',info)
+    pin.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}}
     pins.push(pin,glyph);
     btn.onclick=open;actions.set(p,open);
     for(const target of [pin,glyph]){target.style.cursor='pointer';target.onclick=open}
@@ -173,13 +203,14 @@ export function indoorMap(body,site,yaw=0){
 
   const items=[];
   for(const [j,r]of rooms.entries()){
-   if(!r.name||marks.length&&(r.kind==='stairs'||r.kind==='art'||r.name==='Library Makerspace'))continue;
+   if(!r.name||isGenericHall(r)||marks.length&&(r.kind==='stairs'||r.kind==='art'||r.name==='Library Makerspace'))continue;
    const n=items.length+1,px=r.x+r.w/2,pz=r.z+r.d/2;
    const crowded=marks.some(p=>Math.hypot(p.x-px,p.z-pz)<size*2.16);
    const dot=draw('circle',{cx:px,cy:pz,r:size,fill:'#27465b',stroke:'#fff6dc','stroke-width':.18});
    const label=draw('text',{x:px,y:pz,'dominant-baseline':'central','text-anchor':'middle','font-size':size*1.2,'font-weight':700,fill:'white'},n);
    if(crowded){dot.remove();label.remove()}
-   const btn=add(side,'button');btn.type='button';if(!crowded)add(btn,'b',String(n));add(btn,'span',r.name);
+   if(reference(f,r))dot.setAttribute('data-reference','');
+   const btn=add(side,'button');btn.type='button';if(!crowded)add(btn,'b',String(n));add(btn,'span',named(f,r,r.name));
    const choose=()=>{
     highlight(btn,px,pz,regions[j]);
     destination(btn,{name:r.name,x:px,z:pz,planOnly:r.planOnly,emergencyOnly:r.emergencyOnly});
@@ -287,6 +318,7 @@ export function indoorMap(body,site,yaw=0){
   buttons.set('*',stack);
   stack.onclick=()=>{
    selected='*';side.replaceChildren();svg.replaceChildren();
+   if(scoped)note.textContent=orientation;
    for(const [key,b] of buttons)b.setAttribute('aria-pressed',String(key==='*'));
    const levels=plans.slice().sort((a,b)=>(b.floorOrder??b.y)-(a.floorOrder??a.y)),rooms=levels.flatMap(a=>a.rooms);
    const X=(x,z)=>x-.51*z,Z=(x,z)=>z*.32+x*.075;
@@ -299,14 +331,20 @@ export function indoorMap(body,site,yaw=0){
    const last=new Map();
    for(const [j,f]of levels.entries()){
     const offset=j*step;
-    const b=add(side,'button');b.type='button';add(b,'b',level(f));add(b,'span',f.rooms.find(a=>a.name)?.name||'');
+    const b=add(side,'button');b.type='button';add(b,'b',level(f));add(b,'span',f.rooms.find(a=>a.name&&!isGenericHall(a))?.name||'');
     b.onclick=()=>buttons.get(f.id).click();
     for(const r of f.rooms){
      const shape=draw('polygon',{points:[[r.x,r.z],[r.x+r.w,r.z],[r.x+r.w,r.z+r.d],[r.x,r.z+r.d]].map(([a,c])=>X(a,c)+','+(Z(a,c)+offset)).join(' '),fill:r.kind==='stairs'?'#60aaa0':f.id===id?'#f4cd81':'#fff5de',stroke:'#456066','stroke-width':.55});
      shape.style.cursor='pointer';shape.onclick=b.onclick;
     }
-    draw('text',{x:left,y:top+offset+5,'font-size':5,'font-weight':800,fill:'#163944'},level(f));
-    for(const p of f.features||[])if(p.to?.length){
+    const heading=draw('text',{x:left,y:top+offset+5,'font-size':5,'font-weight':800,fill:'#163944'},level(f));
+    if(scoped){
+     heading.setAttribute('pointer-events','none');
+     const width=Math.max(...xs)-left;
+     const length=heading.getComputedTextLength()||level(f).length*3;
+     if(length>width)heading.setAttribute('font-size',5*width/length);
+    }
+    for(const p of floorDetails(f).features)if(p.to?.length){
      const px=X(p.x,p.z),py=Z(p.x,p.z)+offset,prev=last.get(p.id),color=p.planOnly?'#7459a2':'#16665b';
      if(prev)draw('line',{x1:prev[0],y1:prev[1],x2:px,y2:py,stroke:color,'stroke-width':1,'stroke-dasharray':p.planOnly?'2 1':'none','pointer-events':'none'});
      draw('circle',{cx:px,cy:py,r:1.65,fill:color,'pointer-events':'none'});last.set(p.id,[px,py]);
@@ -315,7 +353,8 @@ export function indoorMap(body,site,yaw=0){
    add(side,'p',t('floor.legend','Solid lines show stairs. Dotted lines show planned elevator routes.'));
   };
  }
- render(plans.find(f=>f.id===id));
+ const first=plans.find(f=>f.id===id)
+ render(first,pick&&floorDetails(first).features.find(p=>p===pick||p.id===pick.id&&p.x===pick.x&&p.z===pick.z));
  const {building,revision}=plans[0];
  if(!site.outline)fetch('/floor-plans/'+encodeURIComponent(building)+'/'+revision,{signal:controller.signal}).then(r=>r.ok&&r.headers.get('content-type')?.includes('application/json')?r.json():null).then(rows=>{
    if(controller.signal.aborted||!Array.isArray(rows)||rows.length!==plans.length)return;

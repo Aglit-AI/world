@@ -20,7 +20,8 @@ export function satherLobby(origin,floor,site,yaw,name,door){
   // Transform the actual upper landing back into door coordinates.
   const c=Math.cos(group.rotation.y),s=Math.sin(group.rotation.y);
   const cx=(stairs.x-x)*c-(stairs.z-z)*s,cz=(stairs.x-x)*s+(stairs.z-z)*c;
-  const height=stairs.y-floor,half=3.72,back=cz+1.03,front=cz-1;
+  const inset=towerFit.cabZ-towerFit.end;
+  const height=stairs.y-floor,half=3.72,back=cz+1.03,front=cz-inset;
   const stone=0xe5decc,trim=0xf4ecd9,green=0x335354,bronze=0xb89758,oak=0x755139;
   const {box:slab,rod}=shell;
   function finish(kit,parent){
@@ -168,8 +169,13 @@ export function satherLobby(origin,floor,site,yaw,name,door){
     for(let j=-3;j<=3;j++)k.box(0x758b85,j*.115,1.64,.06,.034,1,.018);
     for(const y of [1.06,2.22])k.box(bronze,0,y,.042,.88,.034,.022);
     const panel=finish(k,car);
-    panel.position.set(sign*1.51,0,-.982);
-    panels.push(panel);
+    panel.position.z=.018-inset;
+    // Keep each leaf inside its jamb, including beside the upper return flight.
+    const pos=panel.geometry.attributes.position;
+    const original=pos.array.slice();
+    panel.geometry.computeBoundingSphere();
+    panel.visible=false;
+    panels.push({panel,sign,pos,original});
   }
   const lift={id:'sather-elevator',kind:'door',enabled:false,radius:1,auto:false,
     prompt:t('tower.ride','Take elevator'),use};
@@ -204,8 +210,15 @@ export function satherLobby(origin,floor,site,yaw,name,door){
     const smooth=q=>(q=Math.min(1,Math.max(0,q)),q*q*(3-2*q));
     const f=smooth((seconds-.47)/5.2),travel=upper?1-f:f;
     const opening=1-smooth(seconds/.45)+smooth((seconds-5.69)/.45);
-    panels[0].position.x=-.5-1.01*opening;
-    panels[1].position.x=.5+1.01*opening;
+    for(const {panel,sign,pos,original} of panels){
+      const offset=.5+1.01*opening;
+      panel.visible=offset-.499<1.01;
+      if(!panel.visible||panel.position.x===sign*offset)continue;
+      panel.position.x=sign*offset;
+      for(let i=0;i<pos.count;i++)
+        pos.setX(i,sign*Math.min(sign*original[3*i],1.01-offset));
+      pos.needsUpdate=true;
+    }
     car.position.y=height*travel;
     deck.y=Y+car.position.y;
     for(let i=0;i<7;i++)lights[i].visible=i<=Math.round(6*travel);
@@ -239,7 +252,18 @@ export function satherLobby(origin,floor,site,yaw,name,door){
   const label=p=>p.key?{...p,name:t(p.key,p.name)}:p;
   const localizePlan=f=>({...f,rooms:f.rooms.map(label),features:f.features.map(label),
     floorLabel:f.floorKey?t(f.floorKey,f.floorLabel):f.floorLabel});
-  const plans=campusGalleryPlans.filter(f=>f.building===door.id).map(localizePlan);
+  const groundY=floor-stairs.base;
+  const plans=campusGalleryPlans.filter(f=>f.building===door.id)
+    .map(f=>localizePlan(f.id==='G'?{...f,y:groundY}:f));
+  function liftStops(){
+    const dx=stairs.x-stairs.cx,dz=stairs.z-stairs.cz;
+    const x=dx*c-dz*s,z=dx*s+dz*c-inset;
+    const mounted=!!group.parent&&car.parent===group&&panels.every(({panel})=>panel.parent===car);
+    const levels=['G','landing'];
+    // The moving deck carries the rider. Neither landing has a separate collision gate.
+    return levels.map(floor=>({id:'sather-lift',floor,x,z,dir:-1,levels,
+      y:floor==='G'?groundY:stairs.y-stairs.base,mounted,gate:false}));
+  }
   function towerMap(p){
     if(!plans.length)return;
     const dx=p.x-origin.x-stairs.cx,dz=p.z-origin.z-stairs.cz;
@@ -255,7 +279,7 @@ export function satherLobby(origin,floor,site,yaw,name,door){
       !upper&&p.y>=Y-1&&p.y<Y+4.35&&z>=-door.glazing.distance&&z<=4.54&&Math.abs(x)<half?'G':null;
     if(!id)return;
     const room=id==='G'?t('tower.lobby','Campanile lobby'):plans.find(f=>f.id===id).floorLabel;
-    return {name,room,id,plans,x,z,planAngle:-group.rotation.y,localizePlan,
+    return {name,room,id,plans,x,z,planAngle:-group.rotation.y,localizePlan,liftStops,
       orientation:t('art.galleryEstimate','Estimated excerpt · Entrance at top')};
   }
   return {group,store,floor,update,windows,park,towerMap,retain:()=>!!ride||upper,dispose(){

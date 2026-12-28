@@ -130,7 +130,11 @@ export async function footprints(tx,tz,signal){
     }
     const db=await catalog;
     if(!db||controller.signal.aborted)return null;
-    const id=address((tx%N+N)%N,tz);
+    const column=(tx%N+N)%N,id=address(column,tz);
+    // Cache only the exact published archive version and tile.
+    const evidence=globalThis.location&&['localhost','127.0.0.1','[::1]','world.dev.aglit.ai'].includes(location.hostname)&&('indexedDB' in globalThis)
+      ?import('./arrivalEvidence.js').catch(()=>null):null;
+    const key='overture/'+db.url+'/14/'+column+'/'+tz;
     let find=db.root;
     for(let depth=0;depth<4;depth++){
       const entry=find(id);
@@ -139,7 +143,10 @@ export async function footprints(tx,tz,signal){
       if(offset+length>(tile?db.tilesSize:db.leafSize))return null;
       if(tile){
         const data=await range(db.url,db.tilesAt+offset,length,controller.signal);
-        return (await expand(data,db.compression,5*1024*KB)).buffer;
+        const buffer=(await expand(data,db.compression,5*1024*KB)).buffer;
+        if(!controller.signal.aborted)evidence?.then(m=>m?.save(key,'Overture Maps / buildings',m.tileBounds(column,tz),
+          db.url+'#14/'+column+'/'+tz,new Blob([buffer],{type:'application/vnd.mapbox-vector-tile'})));
+        return buffer;
       }
       if(length>128*KB)return null;
       find=db.leaves.get(offset);

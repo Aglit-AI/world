@@ -9,7 +9,11 @@ export function streetBudget(){
     if(now&&dt>0&&dt<250){
       frameMs+=(dt-frameMs)*.08;
       if(((a-x)**2+(b-z)**2)>(.016*dt)**2)settle=tick+170;
-    }else{choice=null;frameMs=17}
+    }else{
+      // choose() resets dwell when the candidate changes. A long frame
+      // alone must not restart the same visible room's admission timer.
+      frameMs=17;
+    }
     x=a;z=b;now=tick;
     matrix=three.camera.matrixWorldInverse.elements;
     projection=three.camera.projectionMatrix.elements;

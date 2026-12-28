@@ -14,10 +14,13 @@ export const mallSeoul = {
     'Express Bus Terminal Underground Shopping Center', 'GoToMall'],
   source: 'https://www.openstreetmap.org/way/1354860678',
   entrances: [
-    { name: 'Express Bus Terminal Station Exit 8-1', approachOnly:true, lat: 37.5060148, lon: 127.0038235, level: -1 },
+    { name: 'Express Bus Terminal Station Exit 8-1 · Unconnected', approachOnly:true, lat: 37.5060148, lon: 127.0038235, level: -1 },
   ],
+  // The operator tour shows polished tile. Joint spacing is estimated.
+  // https://gotomall.kr/tour/gotomall
+  tiledAisle:true,
   paths: [
-    { level: -1, width: 4, points: [
+    { level: -1, width: 4, limitStart:true, limitEnd:true, points: [
       [37.5052138, 127.0015],
       [37.5055442, 127.0025881],
       [37.5059156, 127.0038235],
@@ -30,5 +33,5 @@ export const mallSeoul = {
   // G-008 conflicts with the visitor directory. Keep the unit out of
   // search and scene signs until a dated storefront matches its location.
   shops: [],
-  note: t('mall.seoulRoute','Exit 8-1 is about 137 m from the mall. The connecting route is unmapped. The north aisle and its 4 m width are estimates.')+' © OpenStreetMap contributors (ODbL).',
+  note: t('mall.seoulApproach','Station Exit 8-1 is a street reference. Visit Seoul lists a 137 m approach. No stairs or lift connect to this draft. The north aisle and its 4 m width are estimates.')+' © OpenStreetMap contributors (ODbL).',
 };

@@ -4,7 +4,7 @@ const kinds=new Map();
 for(const [kind,entries] of Object.entries({
   cafe:'bubble_tea frozen_yogurt cafe coffee_shop coffee bakery pastry ice_cream tea confectionery',
   restaurant:'ramen noodle restaurant fast_food food_court bar pub biergarten',
-  market:'bicycle grocery garden_centre shop supermarket marketplace greengrocer convenience florist books bookstore retail mall',
+  market:'bicycle grocery garden_centre clothes fashion boutique hairdresser beauty barber shoes jewelry jewellery mobile_phone electronics computer shop supermarket marketplace greengrocer convenience florist books bookstore retail mall',
   school:'school kindergarten college university',
   museum:'museum gallery arts_centre theatre opera',
   library:'library archives',

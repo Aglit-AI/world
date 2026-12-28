@@ -38,7 +38,7 @@ export function windowRows(rise,floors){
   return Math.max(1,Math.min(Math.round(floors),Math.floor(rise/2.4)));
 }
 
-export function facade(style,{at,l,wall,wallTop,base,door,primary,shops,groundAt,plate,arch}){
+export function facade(style,{at,pane,l,wall,wallTop,base,door,primary,shops,groundAt,plate,arch}){
   const {type,coat,frame,library}=style;
   const classic=type==='classical',brick=type==='victorian',ribbon=['concrete','modern','terrace','drum'].includes(type);
   const stone=type==='arcade'?'#ffe3b5':brick?'#f3cf9f':classic?'#f6ead4':type==='terrace'?'#8bb4a4':'#d3c6b0';
@@ -77,6 +77,7 @@ export function facade(style,{at,l,wall,wallTop,base,door,primary,shops,groundAt
       const cy=y+h*.2+wh/2;
       at(d,cy,w+.18,wh+.22,dark,.24);
       at(d,cy,w,wh,glass,.34);
+      if(!j)pane?.(d,cy,w,wh,true,!ribbon||type==='terrace'?cy+wh*.21:null);
       at(d,cy,.085,wh,frame,.44);
       if(!ribbon||type==='terrace'){
         at(d,cy+wh*.21,w,.078,stone,.49);

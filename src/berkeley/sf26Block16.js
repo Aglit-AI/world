@@ -52,7 +52,7 @@ function valencia(b,k){
   if(b.campusArt.reverse){[x,u]=[u,x];[z,v]=[v,z]}
   const dx=(u-x)/l,dz=(v-z)/l;
   const {band,p}=surface(x,z,dx,dz,k);
-  const box=(s,y,d,w,h,t,c)=>band(s,base+y,d,w,h,t,c);
+  const box=(s,y,d,w,h,t,c,role)=>band(s,base+y,d,w,h,t,c,role);
   const cream='#f4e8cd',wood='#aa6336',ink='#302732',glass='#425964';
   const m=.45*l;
   // Three separately framed openings in the same brick street wall.
@@ -63,8 +63,8 @@ function valencia(b,k){
     box(s,3.25,.14,w,.15,.2,cream);
     for(let i=0;i<4;i++){
       const a=s+w*((i+.5)/4-.5);
-      box(a,3.7,.11,w/4-.08,.7,.06,'#665451');
-      if(s!==m)box(a,1.65,.12,w/4-.1,2.94,.08,glass);
+      box(a,3.7,.11,w/4-.08,.7,.06,'#665451','pane');
+      if(s!==m)box(a,1.65,.12,w/4-.1,2.94,.08,glass,'pane');
     }
     if(s!==m)box(s,1.56,.2,.09,3.12,.14,cream);
   }
@@ -74,12 +74,12 @@ function valencia(b,k){
   for(const side of [-1,1]){
     const leaf=m+side*.54;
     box(leaf,1.56,.16,1.07,3.12,.13,wood);
-    box(leaf,1.66,.24,.84,2.58,.05,glass);
+    box(leaf,1.66,.24,.84,2.58,.05,glass,'pane');
     box(leaf,1.09,.29,.87,.09,.08,wood);
     box(m+side*.14,1.22,.34,.043,.48,.08,cream);
     for(let i=0;i<3;i++){
       const a=m+side*(1.51+i*.82);
-      box(a,1.72,.14,.77,2.74,.08,i===1?'#526d75':glass);
+      box(a,1.72,.14,.77,2.74,.08,i===1?'#526d75':glass,'pane');
       box(a-side*.41,1.59,.19,.086,3.18,.16,cream);
       box(a,.24,.18,.83,.48,.14,cream);
       box(a,2.62,.2,.84,.075,.12,cream);

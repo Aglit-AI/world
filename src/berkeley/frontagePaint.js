@@ -136,8 +136,17 @@ export function frontagePaint(lighting){
         rect(x+3,y+4,w+1,h+1,shade);
         rect(x,y,w,h,'#243345');rect(x,y,w>h?w:1,w>h?1:h,'#d0e2e7');
       };
-      const sash=retail?126:i%2?187:66;
-      bar(sash,0,5,256);bar(0,retail?63:175,retail?256:sash===66?68:256,5);
+      // All four families share the original sheet and lit variants.
+      if(retail){
+        bar(126,0,5,256);bar(0,63,256,5);
+      }else if(i%4===3){
+        bar(125,0,6,256);bar(0,83,256,5);bar(0,171,256,5);
+      }else if(i%4===2){
+        bar(123,0,10,256);bar(0,41,256,5);
+      }else if(i%4===1){
+        bar(0,114,256,8);
+        rect(11,123,234,118,'rgba(34,52,64,.22)');
+      }else bar(0,207,256,4);
       rect(0,0,256,12,'rgba(25,33,41,.48)');rect(0,248,256,4,'#b7ced7');
     }else{
       // Match the four-texel gutter used by streetfront. All four

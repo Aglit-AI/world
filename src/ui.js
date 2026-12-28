@@ -1,5 +1,5 @@
 import {indoorMap} from './indoorMap.js';
-import {indoorMini} from './submaps/mini.js';
+import {indoorMini,miniDestination} from './submaps/mini.js';
 import {distanceKm,shortDistance} from './distance.js';
 import {landReadings,showLocality,formatTemperature} from './weather/landReadings.js';
 import {inWater,flightElevation} from './pet/travel.js';
@@ -563,9 +563,11 @@ function buildHud() {
   const q = (s) => L.querySelector(s);
   hud.mini = q('.mini'); hud.miniMap = q('.mini-map'); hud.miniFx = q('.mini-fx'); hud.miniN = q('.mini-n');
   hud.skyIc = q('.sky-ic'); hud.skyTime = q('.sky-time'); hud.skyWx = q('.sky-wx');
-  hud.mini.onclick = () => {
+  hud.mini.onclick = event => {
     if (G.mode !== 'play' || G.uiHold || justArrived()) return;
+    hud.indoorPick=miniDestination(event,G.sys.real?.indoorMap);
     click(); ACT.launch('map');
+    hud.indoorPick=null;
   };
   if (typeof ResizeObserver !== 'undefined') {
     new ResizeObserver(() => { hud.miniS = 0; }).observe(hud.mini);
@@ -731,7 +733,9 @@ function updateHud(dt) {
   }
   if (!G.sys.space && (G.player.grounded || (G.player.state==='glide' &&
       ((!G.intent.jumpHeld && !upward) || !highFlight)))) climbArmed=true;
-  if (climbArmed && !launching && highFlight && (upward || G.intent.jumpHeld)) {
+  const burning=p.ride?.space&&(G.intent.boost||G.intent.moveZ>.05||p.ride.takingOff);
+  if (climbArmed && !launching && highFlight && (upward || G.intent.jumpHeld || burning) &&
+      performance.now()>=flightRetryAt) {
     climbArmed=false;
     launchRocket();
   }
@@ -786,7 +790,7 @@ function setBossPhase(phase) {
 
 /** 5 Hz refresh of everything that changes slowly or is costly to compute. */
 function refreshSlow(heroId) {
-  setCls(hud.tbDrop, 'show', G.sys.space ? G.sys.space.canDescend : (G.player.state === 'climb' || G.player.state === 'glide'));
+  setCls(hud.tbDrop, 'show', G.sys.space ? G.sys.space.canDescend : (!!G.sys.real?.underwater || G.player.state === 'climb' || G.player.state === 'glide'));
   const wet=G.sys.real&&(G.player.state==='swim'||G.sys.real.underwater);
   const land=(!G.sys.space||G.sys.space.earthMap)&&!wet&&G.sys.real;
   const elevation=G.sys.space?.elevation??(land&&G.player.ride?.space?flightElevation(G):undefined);
@@ -826,7 +830,7 @@ function refreshSlow(heroId) {
     hud.skyIc.setAttribute('aria-label',t('dive.elevation','Elevation'));
     const c=G.sys.real.waterTemperature?.(depth);
     setTxt(hud.skyTime,elevation+(Number.isFinite(c)?' · ≈'+formatTemperature(c):''));
-    hud.skyTime.title=Number.isFinite(c)?'NOAA WOA23 · 1991–2020 · '+elevation:'';
+    hud.skyTime.title=Number.isFinite(c)?'NOAA WOA23 · 1991–2020 annual average · 1° grid · '+elevation:'';
     setTxt(hud.skyWx,name);
     hud.skyWx.title=[name,elevation].filter(Boolean).join(' · ');
   }else{
@@ -965,11 +969,12 @@ function refreshHints() {
   const free = dev === 'kbm' && !G.intent.pointerLocked;
   const inFlight=G.sys.space?.airborne;
   const rocket=inFlight||G.player.ride?.space;
-  const sig = dev + st + (inFlight?'boost':rocket?'r':'') + (free ? 'f' : '');
+  const interactKey = G.focus?.kind === 'mount' ? 'R' : 'F';
+  const sig = dev + st + interactKey + (inFlight?'boost':rocket?'r':'') + (free ? 'f' : '');
   if (sig === hud.hintSig) return;
   hud.hintSig = sig;
   const pad = dev === 'gamepad';           // key caps on the buttons follow the device in use
-  setTxt(hud.prKey, pad ? 'LB' : 'F'); setTxt(hud.skill.key, pad ? 'Y' : 'E'); setTxt(hud.ult.key, pad ? 'RB' : 'Q');
+  setTxt(hud.prKey, pad ? 'LB' : interactKey); setTxt(hud.skill.key, pad ? 'Y' : 'E'); setTxt(hud.ult.key, pad ? 'RB' : 'Q');
   const set = HINTS[dev];
   let h = '';
   if (set) {
@@ -1655,7 +1660,7 @@ const MENU_META = {
   storefront: ['', 'board'], business: ['', 'board'],
   friends: ['Friends', 'heart'],
   art: ['Art', 'board'], passport: ['Passport', 'quest'], survey: ['Survey', 'board'], explore: ['Explore', 'map'], controls: ['Controls', 'menu'], pause: ['Menu', 'menu'], map: ['Map', 'map'], character: ['Character', 'hero'],
-  quests: ['Journal', 'quest'], speciesMap: ['Species map', 'map'], journey: ['Account', 'save'], shop: ['Shop', 'glint'], cooking: ['Cookpot', 'pot'],
+  quests: ['Journal', 'quest'], speciesMap: ['Locations', 'map'], journey: ['Account', 'save'], shop: ['Shop', 'glint'], cooking: ['Cookpot', 'pot'],
   forge: ['Forge', 'anvil'], loom: ['The Skyloom', 'loom'], commissions: ['Warden Board', 'board'], settings: ['Settings', 'gear'],
 };
 const QUICK_MENUS = ['character', 'quests', 'map'];
@@ -1749,11 +1754,11 @@ function renderMenuFrame() {
   let name = id === 'business' ? menu.arg.name : t('menu.' + id, meta[0]);
   if (id === 'shop' && SHOPS[menu.arg]) name = SHOPS[menu.arg].name;
   if (id === 'map' && G.sys.space && !menu.arg?.fieldRegion) name = t('space.Earth','Earth');
-  else if (id === 'map' && G.sys.real) name = menu.arg?.fieldRegion?.taxon ?
-    t('guide.real','Possible Locations') : t('space.Earth','Earth');
+  else if (id === 'map' && G.sys.real) name = (menu.arg?.fieldRegion?.taxon||menu.arg?.fieldRegion?.locationPreview) ?
+    t('guide.real','Locations') : t('space.Earth','Earth');
   const purse = id === 'quests' && G.sys.real?.map && globalThis.DecompressionStream ?
     '<button type="button" class="journal-map-link" data-act="speciesMap">' + menuIcon('Map') +
-      msg('menu.speciesMap','Species map') + '</button>' : ['shop', 'forge', 'loom'].includes(id) ? '<div class="menu-purse"></div>' : '';
+      msg('menu.speciesMap','Locations') + '</button>' : ['shop', 'forge', 'loom'].includes(id) ? '<div class="menu-purse"></div>' : '';
   ui.L.menu.innerHTML = menuFrame(id, '<span>' + esc(name) + '</span>', !!menu.returnTo, purse);
   menu.body = ui.L.menu.querySelector('.menu-body');
   menu.purse = ui.L.menu.querySelector('.menu-purse');
@@ -2271,6 +2276,7 @@ export function petEquipment(close) {
 
 
 let launching = false, flightWarm=false, climbArmed = true, lastFlightHeight = Infinity;
+let flightRetryAt=0,flightRetryDelay=0;
 // Measured above local ground, so a mountaintop alone cannot trigger a switch.
 function canSwitchToSpace(fromMap=false,threshold=120) {
   const p=G.player;
@@ -2297,12 +2303,19 @@ async function launchRocket(origin,destination) {
     const departure=!destination&&direct?await flight.departureModel():null;
     if(departure&&!canSwitchToSpace()){departure.discard();climbArmed=true;return;}
     flight.launch(G,resumeGame,direct,destination,departure);
+    flightRetryAt=flightRetryDelay=0;
     climbArmed=false;
     if (origin) resumeGame();
   } catch (error) {
     console.warn('[space]',error);
-    toast(t('space.failed','Download failed. Please try again.'),'info');
+    if(origin||!flightRetryDelay)toast(t('space.failed','Download failed. Please try again.'),'info');
+    if(!origin){
+      flightRetryDelay=Math.min(30000,flightRetryDelay*2||1500);
+      flightRetryAt=performance.now()+flightRetryDelay;
+    }
   } finally {
+    // An interrupted load must not strand a held burn in local flight.
+    if(!origin&&!G.sys.space)climbArmed=true;
     launching = false;
     if (origin) {
       origin.disabled = false;
@@ -2769,7 +2782,7 @@ SCREENS.map = {
         if(layer==='earth')return earth();
         if(layer==='indoor'){
           // Keep the plan renderer with the HUD even after a live version rolls off.
-          mapView.release=indoorMap(body,indoor,G.cam.yaw);
+          mapView.release=indoorMap(body,indoor,G.cam.yaw,hud.indoorPick,resumeGame);
           return;
         }
         if(G.sys.space){

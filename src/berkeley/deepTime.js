@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {t} from '../i18n.js';
 import {carvedStone,reliefFinish} from './carvedStone.js';
+import {feedingRim} from './galleryPlans.js';
 
 // David H. Koch Hall of Fossils, Smithsonian NMNH. Original interpretation
 // from the views credited in assets/museums/museum-galleries.md. Metres, +Y up, audience at +Z.
@@ -375,8 +376,7 @@ function mount(g){
 }
 
 function island(g){
-  const outline=[[-.65,-1.43],[-.65,.491],[.426,1.61],[1.235,2.159],
-    [4.678,2.159],[6.32,.716],[6.32,-1.193],[5.27,-2.152],[.478,-2.152]];
+  const outline=feedingRim;
   const edge=(i,y,k)=>{const [x,z]=outline[i];return [2.83+(x-2.83)*k,y,z*k]};
   const bands=[[0,.95],[.047,.95,0x817e79],[.057,.984,0xa29d92],[.263,.984,0xbdb7aa],
     [.28,.992,0xe0dacc],[.307,.992,0x837e75],[.313,1,0xc4bfb6],[.413,1,0xd2cfc8],[deck,.997,0xe6e3da]];

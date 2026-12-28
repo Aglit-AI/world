@@ -1,11 +1,13 @@
 import {G} from '../../core.js';
 import {seabedWindow} from './seabed.js';
 import {outcrops} from './outcrops.js';
-import {swell} from './swell.js';
+import {swell,waveGLSL} from './swell.js';
+import {scatterGLSL} from './sunlight.js';
+import {bubbleTrail} from './bubbles.js';
 import {habitats} from './habitats.js';
 import {shoalSculpt} from '../../wildlife/shoalSculpt.js';
 import {surfaceView,swimmer} from './surface.js';
-import {submarine,companion,dolphinCat} from './craft.js';
+import {submarine,companion} from './craft.js';
 
 
 // One coloured mesh per species. Ring sections run from the tail to the nose.
@@ -73,7 +75,7 @@ export function ocean(T,{depth,schools},site,mobile=false){
         float t=surfaceTime*.54;
         float net=sin(p.x+.7*sin(p.y+t)+t)+cos(p.y+.8*cos(p.x-t)-.56*t);
         float glint=1.-smoothstep(.0,.26,abs(net));
-        diffuseColor.rgb*=1.+(.23*glint-.035)*(1.-smoothstep(6.,45.,-bedPoint.y));
+        diffuseColor.rgb*=1.+(.47*glint-.06)*(1.-smoothstep(6.,45.,-bedPoint.y));
       }
     `);
   };
@@ -81,36 +83,51 @@ export function ocean(T,{depth,schools},site,mobile=false){
   const rocks=outcrops(T,scene,bedHeight,site,mobile);
   scene.add(new T.HemisphereLight(0xc8ffff,0x5c92b3,1.7));
   const sun=new T.DirectionalLight(0xfff6db,2);sun.position.set(-2,5,3);scene.add(sun);
-  const surface=new T.PlaneGeometry(8*dx,8*dz,64,64);surface.rotateX(Math.PI/2);
-  for(let i=0;i<surface.attributes.position.count;i++)surface.attributes.position.setY(i,.18*Math.sin(i*37));
-  surface.computeVertexNormals();
+  // A local grid follows the camera, with wave phase fixed in world metres.
+  const segments=mobile?32:56;
+  const surface=new T.PlaneGeometry(200,200,segments,segments);
+  surface.rotateX(Math.PI/2);
   const waterClock={value:0};
+  const bubbles=bubbleTrail(T,scene,mobile);
+  const waterColor={value:new T.Color()};
   const underside=new T.Mesh(surface,new T.ShaderMaterial({
-    uniforms:{clock:waterClock,waterColor:{value:new T.Color()}},
-    vertexShader:`varying vec3 ray;
+    uniforms:{clock:waterClock,waterColor},
+    vertexShader:waveGLSL+`uniform float clock; varying vec3 ray;
       void main(){
-        ray=position-cameraPosition;
-        gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
+        vec3 p=position;
+        p.xz+=cameraPosition.xz;
+        p.y=swellY(p.xz,clock);
+        ray=p-cameraPosition;
+        gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
       }`,
-    fragmentShader:`uniform float clock; uniform vec3 waterColor; varying vec3 ray;
+    fragmentShader:scatterGLSL+`uniform float clock; varying vec3 ray;
       void main(){
         vec3 dir=normalize(ray);
         vec2 p=(cameraPosition.xz+ray.xz)*1.4;
         float a=sin(p.x+sin(p.y*1.5+clock)+clock*.6);
         float b=sin(p.y+sin(p.x*.78-clock*.7)-clock*.5);
         float crest=pow(max(0.,a*b),4.);
-        float sun=pow(max(dot(dir,normalize(vec3(.25,1.,-.23))),0.),12.);
-        float glow=exp(-length(ray)*.042);
+        float sun=pow(max(dot(dir,normalize(vec3(-.4,1.,.6))),0.),12.);
+        float glow=exp(-length(ray)*.042)*(1.-smoothstep(35.,90.,-cameraPosition.y));
         vec3 light=vec3(.16,.63,.74)+vec3(.43,.35,.24)*(crest+sun);
-        float shafts=sin(dir.x*28.+dir.z*18.+cameraPosition.x*.2+sin(dir.z*35.));
-        vec3 scatter=waterColor*(.44+clamp(.56+dir.y,0.,1.)*.87+shafts*.065);
-        gl_FragColor=vec4(mix(scatter,light,glow),1.);
+        float edge=smoothstep(55.,94.,length(ray.xz));
+        gl_FragColor=vec4(mix(waterLight(dir),light,glow*(1.-edge)),1.);
       }`
   }));
+  underside.frustumCulled=false;
   // Give every view ray the same water scattering, even when no bottom
   // geometry is in range. The shell never follows the geographic horizon.
   const volume=new T.Mesh(new T.SphereGeometry(100,24,12),
-    new T.MeshBasicMaterial({color:0x052e45,side:T.BackSide,depthWrite:false}));
+    new T.ShaderMaterial({
+      uniforms:{waterColor},side:T.BackSide,depthWrite:false,
+      vertexShader:`varying vec3 ray;
+        void main(){
+          ray=position;
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        }`,
+      fragmentShader:scatterGLSL+`varying vec3 ray;
+        void main(){gl_FragColor=vec4(waterLight(normalize(ray)),1.);}`
+    }));
   volume.renderOrder=-2;
   scene.add(underside,volume);
   const horizon=surfaceView(T,scene);
@@ -129,7 +146,7 @@ export function ocean(T,{depth,schools},site,mobile=false){
   }
   // Snow and local plankton share one point batch. The second range stays
   // out of the draw until a regional depth envelope supports it.
-  const snow=mobile?300:750,patches=mobile?96:192;
+  const snow=mobile?390:900,patches=mobile?96:192;
   const specks=new T.BufferGeometry(),xyz=[],kinds=[];
   for(let i=0;i<snow+patches;i++){
     const patch=i>=snow;
@@ -142,7 +159,7 @@ export function ocean(T,{depth,schools},site,mobile=false){
   }
   specks.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
   specks.setAttribute('kind',new T.Float32BufferAttribute(kinds,1));
-  const plankton=new T.Points(specks,new T.PointsMaterial({color:0xcbfffe,size:.018,transparent:true,opacity:.32,depthWrite:false}));
+  const plankton=new T.Points(specks,new T.PointsMaterial({color:0xcbfffe,size:.024,transparent:true,opacity:.45,depthWrite:false}));
   plankton.frustumCulled=false;
   const driftCenter=new T.Vector3(),mixLife=new T.Vector4(0,0,0,0);
   plankton.material.onBeforeCompile=shader=>{
@@ -155,9 +172,10 @@ export function ocean(T,{depth,schools},site,mobile=false){
       float seed=fract(position.x*27.13+position.z*3.71);
       float phase=seed*6.28+driftTime*.34;
       bool living=kind>.5;
-      float extent=living?5.:12.;
-      vec3 offset=vec3(driftTime*.078+.32*sin(phase),-driftTime*(.025+.065*seed),.25*cos(phase));
-      float strength=1.;
+      // Mix finer suspended particles with nearer, slowly tumbling flakes.
+      float extent=living?5.:mix(6.,13.,seed);
+      vec3 offset=vec3(driftTime*.105+.36*sin(phase),-driftTime*(.025+.065*seed),.25*cos(phase));
+      float strength=.77+.38*sin(phase*2.3+position.y);
       vec3 pigment=vec3(1.);
       if(living){
         strength=kind<1.5?life.x:kind<2.5?life.y:kind<3.5?life.z:life.w;
@@ -165,10 +183,12 @@ export function ocean(T,{depth,schools},site,mobile=false){
         offset=vec3(.096*driftTime+.12*sin(phase),.13*cos(phase),.055*driftTime);
         if(kind<1.5)offset.y+=.065*pow(max(0.,sin(phase*5.)),6.);
       }
-      vec3 local=mod(position+offset-driftCenter+extent,2.*extent)-extent;
-      vec3 transformed=local+driftCenter;
+      vec3 center=living?driftCenter:cameraPosition;
+      vec3 local=mod(position+offset-center+extent,2.*extent)-extent;
+      vec3 transformed=local+center;
+      strength*=smoothstep(.24,1.25,length(transformed-cameraPosition))*smoothstep(.05,.4,-transformed.y);
       mote=vec4(pigment,strength*(1.-smoothstep(.72,1.,length(local)/extent)));
-    `).replace('gl_PointSize = size;', 'gl_PointSize=size*(.55+seed)*(living?.64:1.);');
+    `).replace('gl_PointSize = size;', 'gl_PointSize=size*(.82+seed)*(living?.55:1.);');
     shader.fragmentShader='varying vec4 mote;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
       diffuseColor*=mote;
       diffuseColor.a*=1.-smoothstep(.28,.51,length(gl_PointCoord-.5));
@@ -177,10 +197,20 @@ export function ocean(T,{depth,schools},site,mobile=false){
   scene.add(plankton);
   const groups=new Map();
   const order=schools.map((_,i)=>i);
+  // Keep offshore candidates behind observed schools. A shallow record
+  // must not suppress all other depth bands throughout the dive.
+  const observed=schools.length;
   function addRoaming(rows){
-    if(schools.length||!rows.length)return;
-    schools.push(rows[(site.seed>>>0)%rows.length]);
-    order.push(0);
+    if(!rows.length)return;
+    const start=(site.seed>>>0)%rows.length;
+    const known=new Set(schools.map(s=>s.id));
+    for(let i=0;i<rows.length;i++){
+      const s=rows[(start+i)%rows.length];
+      if(known.has(s.id))continue;
+      known.add(s.id);
+      order.push(schools.length);
+      schools.push(s);
+    }
   }
   const rotation=(site.seed||0)%628/100;
   let cycle=55;
@@ -312,7 +342,7 @@ export function ocean(T,{depth,schools},site,mobile=false){
     footDepthMix=onFoot?clamp(1-(limit-y)/2,0,1):0;
     if(mode==='dive'&&!sub&&(!follow||follow.sub)){sub=submarine(T);scene.add(sub.body)}
     if(follow?.cat&&(!cat||cat.style!==G.world?.outfits?.dolphin_cat)){
-      cat?.dispose();cat=dolphinCat(G.world?.outfits?.dolphin_cat);scene.add(cat.body);
+      cat?.dispose();cat=site.dolphinCat(G.world?.outfits?.dolphin_cat);scene.add(cat.body);
     }
     if(cat){
       cat.body.visible=!!follow?.cat;
@@ -366,11 +396,14 @@ export function ocean(T,{depth,schools},site,mobile=false){
       pet.body.rotation.y=yaw+(turtle?-.8:.7)*Math.cos(time*.62);
       pet.follow(time);
     }
+    const powered=!!sub?.body.visible;
+    bubbles(time,x,y,z,powered?yaw+Math.PI:(follow?.heading??yaw+Math.PI),
+      Math.hypot(follow?.speed??thrust,lift),powered,mode==='dive'&&!pilot);
     driftCenter.set(x,-y,z);
     if(mode==='dive')scene.background.copy(blue).lerp(deep,Math.min(1,y/180));
     else scene.background.copy(horizon.sky);
     scene.fog.color.copy(scene.background);
-    underside.material.uniforms.waterColor.value.copy(scene.background).convertLinearToSRGB();
+    waterColor.value.copy(scene.background).convertLinearToSRGB();
     volume.visible=mode==='dive';
     volume.position.copy(camera.position);
     underside.visible=volume.visible&&y<100;
@@ -387,10 +420,10 @@ export function ocean(T,{depth,schools},site,mobile=false){
     const budget=mobile?2:4;
     // Rotate at most one species, only after its nearby fish have moved
     // out of reach. Keep the remaining groups and their animation phase.
-    if(time>cycle&&order.length>budget){
+    if(time>cycle&&observed>budget){
       cycle=time+12;
-      const slot=order.findIndex(j=>groups.has(j)&&!groups.get(j).userData.close);
-      if(slot>=0)order.push(...order.splice(slot,1));
+      const slot=order.findIndex(j=>j<observed&&groups.has(j)&&!groups.get(j).userData.close);
+      if(slot>=0)order.splice(observed-1,0,...order.splice(slot,1));
     }
     let remaining=budget;
     for(const j of order){
@@ -398,9 +431,13 @@ export function ocean(T,{depth,schools},site,mobile=false){
       // OBIS central 90% of available point-depth samples. Fallback is a
       // deliberately narrow simulated band for shallow reef and coastal fish.
       const [low,high]=school.sample||[3,school.family==='Carangidae'?40:16];
-      const layer=clamp(follow?3+Math.round((y-3)/12)*12:8+Math.round((y-8)/22)*22,low,high);
+      const small=len<=.38&&!school.roaming;
+      const spacing=small?6:follow?12:22,origin=small?0:follow?3:8;
+      const layer=clamp(origin+spacing*Math.round((y-origin)/spacing),low,high);
       if(mode!=='dive'||Math.abs(y-layer)>(groups.has(j)?24:15)||d<=low+.5||!remaining||
          (school.family==='Osmeridae'&&d>260)){drop(j);continue}
+      // Inference fills a gap only. Render at most one such school.
+      if(school.roaming&&remaining!==budget){drop(j);continue}
       remaining--;
       const count=school.roaming?18:len>1?9:mobile?20:36;
       if(!groups.has(j)){
@@ -411,27 +448,31 @@ export function ocean(T,{depth,schools},site,mobile=false){
       const mesh=groups.get(j),radius=Math.max(1.25,len*4.7);
       // Address each cell by a stable slot. Only the trailing strip recycles
       // when crossing a boundary, so fish still in reach keep their poses.
-      const side=3,slots=9,span=school.roaming?8:Math.max(11,radius+6);
-      const ax=Math.floor(x/span-side/2)+1,az=Math.floor(z/span-side/2)+1;
+      const side=3,slots=9,span=school.roaming?8:small?6:Math.max(11,radius+6);
+      const ax=Math.round(x/span-.21)-1,az=Math.round(z/span-.25)-1;
       const levels=mesh.userData.levels;
       mesh.userData.close=false;
       let visible=0;
       for(let i=0;i<count;i++){
         const phase=i*2.399,timePhase=rotation+time*.31+phase*.017+Math.PI;
-        const a=timePhase+(i%6-2.5)*.21+j*.74-.37+(i%4)*1.57,r=radius*(1+.32*Math.cos(phase));
         const slot=i%slots;
+        const a=timePhase+(slot%6-2.5)*.21+j*.74-.37+(slot%4)*1.57;
+        const r=radius*(1+.32*Math.cos(phase));
         const cellX=ax+((slot%side-ax)%side+side)%side;
         const cellZ=az+((Math.floor(slot/side)-az)%side+side)%side;
-        const fx=(cellX+.5)*span+r*Math.sin(a)+.55*Math.cos(phase);
-        const fz=(cellZ+.5)*span-r*Math.cos(a)+.38*Math.sin(phase);
+        const fx=(cellX+.21)*span+r*Math.sin(a)+.55*Math.cos(phase);
+        const fz=(cellZ+.25)*span-r*Math.cos(a)+.38*Math.sin(phase);
         // Fixed vertical strata: reassign only the most distant layer.
         const step=Math.floor(i/slots);
         // Interleave two stable strata so one stays close during descent.
         if(school.roaming){
           const target=clamp(16*Math.round((y-step*8)/16)+step*8,low,high);
           if(!Number.isFinite(levels[i])||Math.abs(y-levels[i])>9+Math.sin(phase))levels[i]=target;
-        }else if(!Number.isFinite(levels[i])||Math.abs(y-levels[i])>21+3*Math.sin(phase)){
-          levels[i]=follow?clamp(layer+10*(step===0?0:step%2?1:-1),low,high):layer;
+        }else if(!Number.isFinite(levels[i])||Math.abs(y-levels[i])>(small?7:21)+1.5*Math.sin(phase)){
+          // Keep pairs of fish together instead of isolating each member
+          // ten metres above or below its neighbours in the same cell.
+          const offset=small?(step<2?-1.8:1.8):step<2?0:step===2?8:-8;
+          levels[i]=clamp(layer+offset,low,high);
         }
         const band=levels[i];
         const fy=band+((j%3)-.5)*radius*.32+radius*(.37*Math.sin(phase)+.12*Math.sin(time*2+phase));
@@ -470,7 +511,7 @@ export function ocean(T,{depth,schools},site,mobile=false){
     }
     return !rocks.blocked(a,p);
   }
-  return {scene,camera,tick,subjects,visibleFromCamera,addRoaming,
+  return {scene,camera,tick,subjects,visibleFromCamera,addRoaming,regionalReady:habitat.ready,
     get localPoint(){return [x,z]},
     get walking(){return walking},
     get feetDepth(){return y+footOffset},

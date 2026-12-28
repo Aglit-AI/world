@@ -1,50 +1,100 @@
-// Wang Campus Center, independent public entry studies. Approximate 2006
+// Wang Campus Center, independent entry studies. Approximate 2006
 // diagram, Architectural Record pp.112–117. Reconcile before extending.
 // Pure data shared by the store, collision, guide and both map views.
 export const wangId='wellesley-wang-campus-center',mapId='wellesley-wang-punchs-alley';
 export const sill=.42,entryX=-3.15,halfDoor=1.575;
+// South elevation, Architectural Record July 2006 p.113. Unequal
+// openings are estimates. The playable doorway remains a separate gap.
+export const southDepth=5.19;
+export const southLights=[
+ [-6.18,entryX-halfDoor-.085,'west-pane'],
+ [entryX+halfDoor+.42,-.09,'east-pane'],
+ [1.02,2.14,'east-middle'],[2.42,3.68,'east-pair'],[3.86,6.18,'east-end']
+];
 export const wangSeats=[[-2.15,-2.85],[0,-2.85],[2.15,-2.85]];
-export const wangFurniture=[[0,-4.38,11.1,.81],[-4.2,-3.8,.36,.42],[4.2,-3.8,.36,.42],
+// MSME Terrace Level sheet 04. Project the two ends of the counter
+// against the sloped frontage. A straight run approximates the bend.
+const counter=[.53,-4.06,5.88,.81];
+export const wangFurniture=[counter,[-4.2,-3.8,.36,.42],[4.2,-3.8,.36,.42],
  ...wangSeats.map(([x,z])=>[x,z,.46,.46]),[4.5,-1.45,1.25,.72]];
 export const wangObstacles=wangFurniture.map(([x,z,w,d])=>[x,0,z,w,1.1,d]);
-// Interior +Z points south, with the southwest path at the bottom of M.
-export const plans=[{building:mapId,revision:2,id:'1',y:0,
- floorLabel:'Ground Level',furniture:wangFurniture,
- rooms:[{x:-6.3,z:-5.4,w:12.6,d:5.4,name:'Punch’s Alley',kind:'room'}],
+// The Aug 2026 access map places Terrace Lawn west of the building.
+// The bistro exit opens onto the terrace on the south elevation.
+export const plans=[{building:mapId,revision:5,id:'1',y:0,
+ floorLabel:'Terrace Level',furniture:wangFurniture,
+ windows:southLights.map(([a,b])=>({x:(a+b)/2,z:0,width:b-a})),
+ rooms:[{x:-6.3,z:-southDepth,w:12.6,d:southDepth,name:'Punch’s Alley',kind:'room'}],
  doors:[[entryX,0,halfDoor*2,0]],
  features:[
-  {kind:'exit',name:'Terrace Lawn',x:entryX,z:0,outdoors:true,to:[]},
-  {kind:'service',name:'Bistro counter',x:1.08,z:-3.38,to:[]},
+  {kind:'exit',name:'South terrace',x:entryX,z:0,outdoors:true,to:[]},
+  {kind:'service',name:'Bistro counter',x:1.08,z:counter[1]+counter[3]/2+.65,to:[]},
   {kind:'service',name:'Window table',x:3.26,z:-1.42,to:[]}
  ]}];
 
 // North door on the second level has its own map frame. Do not imply a
 // routable internal connection to the ground-level pub across the building.
-plans.push({building:'wellesley-wang-north-bridge',revision:1,id:'2',y:0,
- floorLabel:'Level 2 · Bridge',furniture:[],
- rooms:[{x:-3.2,z:-3.9,w:6.4,d:3.9,name:'Bridge foyer',kind:'room'}],
- doors:[[0,0,2.24,0]],
+// Unshifted threshold coordinates. Lower and upper lights share a bay.
+// College Road level, architect's plan. The playable cut ends before
+// Lobby / Forum 11. Its rear limit is not a surveyed partition.
+// Clear opening only. Leaf type and swing remain unknown.
+export const bridgeEntry={half:3.2,depth:3.9,gap:1.12};
+export const bridgeBays=[[1.22,2.11,''],[2.21,3.11,'-outer']];
+export const bridgeWindows=[-1,1].flatMap(side=>bridgeBays.map(([lo,hi])=>
+ ({x:side*(lo+hi)/2,z:0,width:hi-lo})));
+plans.push({building:'wellesley-wang-north-bridge',revision:4,id:'2',y:0,
+ floorLabel:'College Road Level',furniture:[],windows:bridgeWindows,
+ rooms:[{x:-bridgeEntry.half,z:-bridgeEntry.depth,w:2*bridgeEntry.half,d:bridgeEntry.depth,name:'Bridge entry',kind:'room'}],
+ doors:[[0,0,2*bridgeEntry.gap,0]],
  features:[{kind:'exit',name:'North bridge',x:0,z:0,outdoors:true,to:[]}]});
 
 // Davis, Architecture January 1994, plans, sections and stair photograph.
 // One leg of the scissor stair only. Width published as 5 ft. Registration,
-// rise and tread count are provisional. No implied gallery or lift access.
+// rise and tread count are provisional. Only the adjacent bay is estimated.
 export const davisEntry=-4.25,davisHalf=1.17;
+// College Visit image and Sep 2026 plaza reception. Approximate
+// perspective-corrected mullion centres over the existing 7.36 m span.
+export const davisFrames=[0,.162,.255,.465,.615,.703,.906,1].map(t=>-1.64+t*7.36);
+export const davisBays=davisFrames.slice(1).map((x,i)=>[davisFrames[i]+.0345,x-.0345]);
+export const davisSide=[davisEntry+davisHalf+.11,-2.539];
 export const davisFlight={foot:2.35,going:.31,count:18,rise:3.06,width:1.524,
   near:-4.98,lowEnd:4.65,highEnd:-5.28};
 const {foot,going,count,rise,width,near,lowEnd,highEnd}=davisFlight;
 const head=foot-going*count,back=near-width,middle=near-width/2;
-const common={building:'wellesley-davis-plaza-lobby',revision:2,furniture:[]};
+export const davisStairGeometry={head,back,middle,stepHeight:rise/count};
+const mapleRun=[foot,middle,head,middle,width,rise,count];
+// map-ref: wellesley-davis-maple
+// Architecture, Jan 1994, PDF 82 (plans), 83 (5 ft clear), 84 (sections).
+// Inspected 2026-12-27. Local metres, plaza edge tangent +X, outward +Z.
+// Historical topology only. The door axis differs from the present plaza.
+// The connecting opening and the extent of this single bay are estimates.
+const planSheet='https://www.usmodernist.org/AJ/A-1994-01.pdf#page=82';
+const landingX=(highEnd+head)/2,passageDepth=1.2;
+const link={x:landingX-width/2,z:back-passageDepth,w:width,d:passageDepth,kind:'hall',name:'Gallery passage'};
+const bay={x:highEnd,z:link.z-4.4,w:foot-highEnd,d:4.4,kind:'room',name:'Gallery'};
+const galleryCase=[bay.x+bay.w*.62,bay.z+.25,2.8,.5];
+export const davisGallery={link,bay,landingX,galleryCase};
+const common={building:'wellesley-davis-plaza-lobby',revision:4,furniture:[],source:planSheet};
 const flight={x:head,z:back,w:foot-head,d:width,name:'Maple stair',kind:'stairs'};
-const step={kind:'stairs',id:'wellesley-davis-maple',x:(head+foot)/2,z:middle,name:'Maple stair'};
+// Show the symbol at the first tread approached from each landing.
+// The route continues past the midpoint to the opposite landing.
+const step={kind:'stairs',id:'wellesley-davis-maple',z:middle};
+export const davisHandoff=(head+foot)/2;
 export const davisPlans=[
+ // Floor 1 · sheet 82 keys 1–2. Estimated door (-4.25,0) and stair foot
+ // (2.35,-5.742), registered to the plaza rather than the historic short edge.
  {...common,id:'1',y:0,floorLabel:'Plaza level',
+  windows:[davisSide,...davisBays].map(([a,b])=>({x:(a+b)/2,z:0,width:b-a})),
   rooms:[{x:-5.72,z:-4.8,w:2.98,d:4.8,name:'Entrance',kind:'hall'},
          {x:-2.74,z:-4.8,w:8.46,d:4.8,name:'Davis Museum lobby',kind:'room'},
          {x:foot,z:back,w:lowEnd-foot,d:-4.8-back,name:'Lower landing',kind:'hall'},flight],
   doors:[[davisEntry,0,2*davisHalf,0],[-2.74,-2.4,0,4.8],[(foot+lowEnd)/2,-4.8,lowEnd-foot,0],[foot,middle,0,width]],
-  features:[{kind:'exit',x:davisEntry,z:0,name:'Davis Plaza',outdoors:true,to:[]},{...step,to:['2']}]},
- {...common,id:'2',y:rise,floorLabel:'Level 2 · Landing',
-  rooms:[{x:highEnd,z:back,w:head-highEnd,d:width,name:'Upper landing',kind:'room'},flight],
-  doors:[[head,middle,0,width]],features:[{...step,to:['1']}]}
+  features:[{kind:'exit',x:davisEntry,z:0,name:'Davis Plaza',outdoors:true,to:[]},
+    {...step,x:foot-going/2,name:'Maple stairs ↑ 2',to:['2'],flights:[{to:'2',runs:[mapleRun]}]}]},
+ // Floor 2 · sheet 82, key 6 wings flank the core. Section 84 shows
+ // split levels. Head at (-3.23,-5.742), +3.06 and east turn inferred.
+ {...common,id:'2',y:rise,floorLabel:'Level 2 · Landing and gallery',
+  rooms:[{x:highEnd,z:back,w:head-highEnd,d:width,name:'Upper landing',kind:'room'},flight,link,bay],
+  furniture:[galleryCase],
+  doors:[[head,middle,0,width],[landingX,back,width,0],[landingX,link.z,width,0]],
+  features:[{...step,x:head+going/2,name:'Maple stairs ↓ 1',to:['1']}]}
 ];

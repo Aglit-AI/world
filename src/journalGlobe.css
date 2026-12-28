@@ -1,13 +1,26 @@
 /* Loaded only with a Journal overview. Keep species lists independently scrollable. */
-#ui-root .mp-speciesMap {width:min(1170px,96vw);height:min(690px,94dvh)}
+#ui-root .menu-panel:is(.mp-speciesMap,.mp-map:has(.atlas:is(.journal-locations,.location-preview))) {
+  position:fixed;inset:0;box-sizing:border-box;width:100%;height:100dvh;max-width:none;max-height:none;border-radius:0;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)
+}
+#ui-root .menu-panel.geo-expanded .menu-body {padding:0;overflow:hidden}
+#ui-root .menu-panel.geo-expanded .menu-body :is(.atlas.observations,.geo-panel) {display:flex;flex:1;gap:0}
+#ui-root .menu-panel.geo-expanded :is(.geo-main,.geo-map,.map-view) {flex:1;min-width:0;max-height:none;aspect-ratio:auto;border-radius:0}
+#ui-root .menu-panel.geo-expanded :is(.geo-side,.map-side,.geo-tools,.geo-note,.geo-main .geo-key) {display:none}
+#ui-root .geo-expand {display:grid;place-content:center}
+#ui-root .geo-place {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#ui-root .geo-place h2 {flex:1 0 130px}
+#ui-root .geo-side .geo-travel {font-size:16px;min-height:44px;white-space:normal;padding:6px 10px}
+#ui-root .geo-side .geo-travel[hidden] {display:none}
+#ui-root .geo-place,.geo-detail,.geo-credits {flex:none}
 #ui-root .mp-speciesMap .menu-body {display:flex;overflow:hidden;min-height:0;padding:14px 16px 16px}
-.geo-panel {display:grid;grid-template-columns:minmax(0,1fr) clamp(265px,26vw,315px);gap:18px;min-height:0}
+.geo-panel {display:grid;flex:1;grid-template-columns:minmax(0,1fr) clamp(265px,26vw,315px);gap:18px;min-height:0}
 .geo-main,.geo-side {display:flex;flex-direction:column;min-height:0;min-width:0;gap:9px}
 .geo-main {justify-content:center}
 #ui-root .geo-tools {display:flex;flex-wrap:nowrap;justify-content:space-between;gap:10px}
 #ui-root .geo-tools select {max-width:265px;flex:1 1 60%;font-size:18px}
 .geo-tools strong {text-align:right;font:600 17px/1.1 var(--f-body);color:#346359}
-.geo-map {position:relative;min-height:0;flex:0 1 auto;aspect-ratio:1.9;overflow:hidden;border-radius:13px;border:1px solid #91ada7;background:#d7eaeb}
+.geo-map {position:relative;min-height:0;flex:1;overflow:hidden;border-radius:13px;border:1px solid #91ada7;background:#d7eaeb}
 .geo-map>p {margin:18px}
 .journal-globe {position:absolute;inset:0;overflow:hidden;background:linear-gradient(165deg,#e2f0ef,#c2dfe5);isolation:isolate;touch-action:none}
 #ui-root .journal-globe canvas {display:block;width:100%;height:100%;touch-action:none;cursor:crosshair;outline-offset:-4px}
@@ -46,20 +59,20 @@
 #ui-root .observations .geo-switch[aria-pressed=true] {background:var(--world-active);box-shadow:var(--world-focus)}
 @media(max-width:760px) and (min-height:521px){
   #ui-root .mp-speciesMap .menu-body {padding:9px 10px}
-  .geo-panel {grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,auto) minmax(145px,1fr);gap:7px}
+  .geo-panel {grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,55%) minmax(145px,1fr);gap:7px}
   .geo-side {border-left:none;border-top:1px solid var(--world-line);padding:5px 0 0;gap:4px}
   .geo-main {gap:5px}
   #ui-root .geo-tools select {font-size:16px}
   #ui-root .geo-side h2 {font-size:20px;margin:0}
   .geo-main .geo-note,.geo-side .geo-detail,.geo-tools strong,.geo-key {font-size:15px}
   .geo-key {gap:3px 9px}
-  .geo-map {width:100%;aspect-ratio:1.85;max-height:34dvh}
+  .geo-map {width:100%}
   #ui-root .geo-side .species-pages {flex:none}
 }
 @media(max-width:760px) and (max-height:705px) and (min-height:521px){
   #ui-root .mp-speciesMap .menu-head {min-height:50px;padding-block:3px}
   #ui-root .mp-speciesMap .menu-body {padding-block:5px}
-  .geo-map {max-height:26dvh}
+  .geo-panel {grid-template-rows:minmax(0,53%) minmax(145px,1fr)}
   .geo-main .geo-note {font-size:14px}
   .geo-credits summary {padding:4px 0}
 }
@@ -74,7 +87,38 @@
   #ui-root .geo-side h2 {font-size:18px}
 }
 @media(max-height:365px){.geo-main .geo-note {display:none}}
-@media(max-height:420px),(max-width:440px){
+@media(max-height:520px),(max-width:440px){
   #ui-root .journal-globe .atlas-nav {display:flex;gap:2px;inset:auto 4px 4px auto}
   #ui-root .journal-globe .atlas-nav button {background:#fffdf0d4}
+}
+
+/* A single low-profile control strip. Keep the map interactive while details scroll. */
+#ui-root .mp-map .menu-body>.map.atlas.heat-range {
+  display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;
+  gap:6px;flex:1;min-height:0
+}
+#ui-root .mp-map .atlas.heat-range .map-side {
+  display:flex;max-height:43dvh;min-height:0;padding:0 3px;gap:2px;overflow:auto;flex-direction:column
+}
+#ui-root .menu-panel.geo-expanded .menu-body>.atlas.heat-range {display:flex}
+#ui-root .mp-map.geo-expanded .atlas.heat-range .map-side {display:none}
+#ui-root .heat-toolbar {
+  display:flex;align-items:center;flex:none;flex-wrap:wrap;gap:6px 12px;position:sticky;top:0;
+  padding-block:4px;background:var(--world-surface);z-index:2
+}
+#ui-root .heat-toolbar>b {flex:1 1 130px;font:700 22px/1.05 var(--f-display);overflow-wrap:anywhere}
+#ui-root .heat-toolbar .geo-switch {border-radius:12px;padding:6px 14px;min-height:44px}
+#ui-root .heat-toolbar .geo-switch[aria-pressed=true] {box-shadow:none;background:#fffbee}
+#ui-root .heat-info:not([hidden]) {display:flex;flex-direction:column;gap:9px;padding:5px 5px 12px;flex:none}
+#ui-root .heat-info a {overflow-wrap:anywhere}
+#ui-root .heat-key {display:flex;align-items:center;justify-content:center;gap:6px;
+  font:600 15px/1.1 var(--f-body);color:#395467;flex-wrap:nowrap}
+#ui-root .heat-key i {flex:none;height:9px;width:clamp(60px,10vw,125px);border-radius:10px}
+#ui-root .geo-tools .heat-key {margin-left:auto}
+@media(max-width:650px) {
+  #ui-root .heat-toolbar {gap:4px 6px}
+  #ui-root .heat-toolbar>b {font-size:18px;flex-basis:96px}
+  #ui-root .heat-toolbar .geo-switch {padding-inline:9px;font-size:16px}
+  #ui-root .heat-toolbar .heat-key {order:4;width:100%;font-size:14px}
+  #ui-root .geo-tools .heat-key {display:grid;text-align:center;font-size:13px;gap:2px}
 }

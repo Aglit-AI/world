@@ -68,7 +68,7 @@ export async function openWater(loc,name,cancel,previous,arrival=false){
   const map=chart(world,data.depth);
   let floor=world.sounding(...world.point),surfaced=false;
   const roaming=new AbortController();
-  if(!dive&&!data.schools.length&&floor>500){
+  if(!dive&&floor>500){
     roamingSchools(lat,lon,AbortSignal.any([cancel,roaming.signal])).then(world.addRoaming)
       .catch(error=>{if(!cancel.aborted&&!roaming.signal.aborted)console.warn('Offshore schools unavailable',error)});
   }
@@ -94,7 +94,6 @@ export async function openWater(loc,name,cancel,previous,arrival=false){
         pet?t('dive.companion','Dive companion'):title,bottom));
     },
     companions:world.companions,
-    descend(){stroke=.8;upstroke=0},
     rise(){upstroke=.8;stroke=0},
     downSpeed:0,sub:false,cat:false,
     get walking(){return !this.sub&&!this.cat&&world.walking},
@@ -117,7 +116,7 @@ export async function openWater(loc,name,cancel,previous,arrival=false){
       world.setDepth(from.swimDepth,from.walking,false,motion.speed);
       this.sub=from.sub;this.cat=from.cat;
     },
-    mini(ctx,size){map(ctx,size,this.depth,floor,G.cam.yaw)},
+    mini(ctx,size){map(ctx,size,G.cam.yaw)},
     draw(renderer,dt,renderSurface){
       const {player:p,cam,intent}=G;
       const camera=world.camera,live=G.three.camera;
@@ -128,17 +127,21 @@ export async function openWater(loc,name,cancel,previous,arrival=false){
       follow.yaw=cam.yaw;follow.pitch=cam.pitch;
       follow.dist=G.sys.player.cameraDistance?.()||cam.dist;
       follow.sub=this.sub;follow.cat=this.cat;follow.heading=p.yaw;follow.speed=p.speed;
+      // Use the existing Drop control for a vertical descent independent
+      // of camera aim. A deliberate descent cancels a queued upward stroke.
+      const sinking=!G.uiHold&&(intent.dropHeld||intent.drop)&&!intent.jumpHeld&&!intent.jump;
+      if(sinking)upstroke=stroke=0;
       const rise=!G.uiHold&&(upstroke>0||intent.jumpHeld||intent.jump);
-      follow.rise=rise;
+      follow.rise=rise||(!G.uiHold&&!sinking&&this.downSpeed<-.12);
       upstroke=Math.max(0,upstroke-dt);
-      const press=!G.uiHold&&intent.interactHeld&&G.focus?.kind==='ocean';
-      if(rise)stroke=0;
+      // Forward motion takes over from the brief surface entry stroke.
+      if(rise||world.depth>.4&&Math.abs(intent.moveZ)>.05)stroke=0;
       const speed=this.travelSpeed(intent.sprint)||2.56;
-      const down=G.uiHold?0:rise?-speed:press?speed:stroke>0?2.56:this.downSpeed;
+      const down=G.uiHold?0:rise?-speed:sinking?speed:stroke>0?2.56:this.downSpeed;
       this.downSpeed=0;
       stroke=Math.max(0,stroke-dt);
       floor=world.tick(dt,0,0,down/1.6,follow);
-      const top=world.depth<=.01&&stroke===0&&!press;
+      const top=world.depth<=.01&&stroke===0;
       surfaced=floor<world.minDepth||top&&down<=0;
       if(surfaced){renderSurface(dt);return}
       lens.prepare(renderer,after=>renderSurface(dt,after),world.depth);

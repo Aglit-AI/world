@@ -53,6 +53,24 @@ Walk near each exhibit to see **Examine**. Paintings and architectural details g
 
 Both international museum façades are partial game reconstructions, with short entrance passages to the displays. They compress the much longer real visitor routes. The Denon court door is a mapped opening of unconfirmed public access. The game omits the Pyramid arrival, admission process and change of level. Entrance studies use [Pavillon Denon](https://commons.wikimedia.org/wiki/File:Entr%C3%A9e_Pavillon_Denon_Louvre.jpg) and the [Smithsonian portico](https://quantico.usmc-mccs.org/activity/bfbcc16d-1c52-4bad-8071-af6de4948b12) for architectural cues. Scales, ornament and locations of the interior bays relative to the doors are illustrative. Use the museums’ official directions for an actual visit.
 
+### Museum entrance geometry
+
+The court and Mall doors use the floor plan origin for the centre of the closed leaves, their temporary collision and the working hinges’ midpoint. The distant door is an opaque stand-in until the room loads. The entire stand-in disappears when the working doors take over. Each leaf has one clear upper pane and an opaque lower panel. The trim uses vertex colours and shared lighting. The glass adds no light.
+
+The 2.4 m width measures between jambs. The opened leaves still take up space. The two entrance lines on each plan mark the ends of one level passage. All spans below describe game geometry.
+
+- **Denon** follows a 3 m court shortcut into Room 711 beside the Veronese. Return through the same opening. The [visitor route](https://api-www.louvre.fr/sites/default/files/2025-09/2025-chefsdoeuvres-ENG-light.pdf#page=9) goes through the Grande Galerie. Public access through the [court door](https://www.openstreetmap.org/node/11263885414) is unconfirmed.
+- **Natural History** follows the [south entrance](https://www.openstreetmap.org/node/2995259838) through a 0.72 m passage to the Rotunda. Turn right on entering to reach the 4.66 m opening to Fossils Hall. Return through the Rotunda to the Mall. The [first-floor plan](https://naturalhistory.si.edu/sites/default/files/media/file/260505-natural-history-museum-map-digital.pdf#page=1) distinguishes this approach from the ground-floor Constitution Avenue entrance.
+
+### Public floor registration
+
+| Sheet and game floor | Entrance and two fixed references | Scene and plan discrepancy |
+| --- | --- | --- |
+| [Louvre, p. 2, Niveau 1](https://api-www.louvre.fr/sites/default/files/2026-03/2026_Plan_confort.pdf#page=2) · printed August 2025 update · floor 1, revision 2 | The Grande Galerie edge has openings toward 712 and 710. The far end faces 701 between 700 and 702. | The mapped room is about 22.7 × 40.5 m. The 20 × 25 m game room ends at the portrait wall. The court shortcut replaces the gallery approach. |
+| [Natural History, p. 1, first floor](https://naturalhistory.si.edu/sites/default/files/media/file/260505-natural-history-museum-map-digital.pdf#page=1) · May 2026 · floor 1, revision 3 | From the Mall, Henry sits on the Rotunda axis. The east opening leads to Fossils Hall on the visitor’s right. | The game centres the desk beneath Henry. The sheet offsets the information symbol to the east. The icon alone cannot fix the counter position. Only one fossil display is modeled. |
+
+The closed door centres, working hinges and passage ends use the same threshold frame in museumApproach.js, openThreshold.js and museumRooms.js. In galleryPlans.js and denon.js the portrait and Veronese face each other 24.57 m apart. In fossilHall.js and rotunda.js the east passage is 4.66 m wide between jambs. These dimensions are game estimates. Both game floors are level inside. No stairs, lifts, additional exits, toilets, shops or step-free connections are inferred from the sheets.
+
 ## Musée du Louvre · Salle des États
 
 The [Louvre room guide](https://www.louvre.fr/en/explore/the-palace/from-the-mona-lisa-to-the-wedding-feast-at-cana) identifies Room 711, Denon wing, level 1. The portrait in its protective case faces Veronese’s banquet. The game uses a roughly 20 × 25 m room with dark walls, parquet, a gridded ceiling light, gilded frames and a curved visitor rail. The room proportions, hanging heights, rail positions and mouldings are estimates. The model simplifies the freestanding display into an end bay with a transparent cover. It omits other paintings and visitor queues.

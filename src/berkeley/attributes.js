@@ -5,7 +5,13 @@ import {furnitureIndex,furnitureQuery} from './streetFurniture.js';
 import {plantingIndex,plantingQuery} from './planting.js';
 import {roadIndex,roadQuery} from './roadside.js';
 // The base tiles merge features by render height and discard original tags.
-// Fetch one bounded window of attributes, without persisting city profiles.
+// Only Dev retains bounded public source packets for subsequent visits.
+let archive;
+export function visitEvidence(){
+  if(!globalThis.location||!['localhost','127.0.0.1','[::1]','world.dev.aglit.ai'].includes(location.hostname)||
+     !('indexedDB' in globalThis))return;
+  return archive??=import('./arrivalEvidence.js').catch(()=>null);
+}
 import {Color} from 'three';
 import {nearbyFinish} from './architecture.js';
 import {identity} from './details.js';
@@ -17,7 +23,8 @@ export function architecturalTags(t,prior){
   const roofMaterial=t['roof:material']||t['building:roof:material']||prior?.roofMaterial;
   const year=parseInt(t.start_date,10)||prior?.year;
   const historic=t.historic||prior?.historic;
-  if(architecture||material||roofMaterial||year||historic)return {architecture,roofMaterial,year,historic,'building:material':material};
+  const use=t.building&&t.building!=='yes'?t.building:prior?.use;
+  if(architecture||material||roofMaterial||year||historic||use)return {architecture,roofMaterial,year,historic,use,'building:material':material};
 }
 
 // Use the first recognized value in a compound tag. An explicit paint
@@ -139,8 +146,19 @@ export function attributes(frame,refresh){
       '(node[name][~"^(shop|amenity|tourism|leisure|historic|office|craft)$"~"."];'+
       'way[name][~"^(shop|amenity|tourism|leisure|historic|office|craft)$"~"."];);out center 360;'+
       'way[building];out geom 600;node(w)["entrance"~"^(main|yes)$"];out body 250;'+roadQuery+furnitureQuery+plantingQuery;
-    fetch('https://overpass-api.de/api/interpreter?'+new URLSearchParams({data}),{signal,headers:{Accept:'application/json'},credentials:'omit',referrerPolicy:'no-referrer'})
-      .then(r=>{if(!r.ok)throw Error();return r.json()}).then(result=>{
+    const endpoint='https://overpass-api.de/api/interpreter';
+    const key='osm-base/'+reach+'/'+Math.round((s+n)*1000)+'/'+Math.round((w+e)*1000);
+    async function windowData(){
+      const store=visitEvidence();
+      const r=await fetch(endpoint+'?'+new URLSearchParams({data}),{signal,headers:{Accept:'application/json'},credentials:'omit',referrerPolicy:'no-referrer'});
+      if(!r.ok)throw Error();
+      if(!store)return r.json();
+      const raw=await r.blob(),result=JSON.parse(await raw.text());
+      if(current()&&!signal.aborted&&result.elements?.length&&!result.remark)
+        store.then(m=>m?.allowed(r)&&m.save(key,'OpenStreetMap contributors / ODbL',[s,w,n,e],endpoint+'?'+new URLSearchParams({data}),raw));
+      return result;
+    }
+    windowData().then(result=>{
         if(signal.aborted||!current())return;
         if(!Array.isArray(result.elements))throw Error('Missing building attributes');
         cells.clear();finishesByCell.clear();names.length=features.length=0;
@@ -176,14 +194,17 @@ export function attributes(frame,refresh){
              !/^(bench|toilets|parking|waste_basket|bicycle_parking|vending_machine|recycling)$/.test(t.amenity)){
             const shop=t.shop||t.craft||/^(cafe|restaurant|bar|fast_food|bank|pharmacy|pub|ice_cream|clinic|dentist)$/.test(t.amenity);
             if(shop){
-              const id=row.type+':'+row.id,style=t.shop||t.craft||t.amenity;
+              const id=row.type+':'+row.id;
+              const cuisine=t.cuisine?.split(';')[0]?.trim().toLowerCase();
+              const food=/^(cafe|restaurant|fast_food|ice_cream)$/.test(t.amenity);
+              const style=t.shop||t.craft||(food&&/^(ramen|noodle|coffee|tea|bubble_tea|ice_cream)$/.test(cuisine)?cuisine:t.amenity);
               const info=identity({class:style,name});
               const kind=t.shop||t.craft?'market':info?.kind;
               const groundFloor=t.level==null||String(t.level).split(';').includes('0');
               if(Math.hypot(a-x,b-z)<560)fresh.set(id,{x:a,z:b,name,kind,style,groundFloor,
                 // Keep only listing fields from this shop's existing map response.
                 listing:{
-                  website:t.website||t['contact:website']||t.url,
+                  node:id,style,website:t.website||t['contact:website']||t.url,
                   yelp:t['contact:yelp']||t.yelp,
                   hours:t.opening_hours,phone:t.phone||t['contact:phone'],cuisine:t.cuisine,
                   street:t['addr:street'],number:t['addr:housenumber'],city:t['addr:city'],
@@ -191,7 +212,7 @@ export function attributes(frame,refresh){
                 }});
             }else names.push([name,a,b,!!(t.historic||t.tourism||t.leisure==='park'),'poi']);
           }
-          if(!t.building||row.type!=='way')continue;
+          if(!t.building||t.indoor||row.type!=='way')continue;
           const way=outline(row,frame);
           const entries=doors.size&&row.nodes?[...new Set(row.nodes)].map(id=>doors.get(id)).filter(Boolean):[];
           const mains=entries.filter(e=>e.main);
@@ -351,7 +372,7 @@ export function attributes(frame,refresh){
     }
     if(info?.kind==='residential'&&h.size>480&&b.height<45){
       b.residential=true;
-      if(!fallback&&!levels&&!measured&&(!h.levels&&(h.height===5||h.unknown)||h.quad&&h.levels)){
+      if(!fallback&&!levels&&!measured&&!h.measured&&h.unknown&&(!h.levels||h.quad)){
         b.levels=Math.min(7,Math.max(3,Math.round(Math.sqrt(h.size)/16)));
         b.height=b.levels*3.25+1;
       }

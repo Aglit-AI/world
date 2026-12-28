@@ -197,14 +197,16 @@ export function artGuide(origin,frame,roads,seals,ground){
     item.enabled=false;selected=null;
     if(G.focus===item)G.focus=null;
   }
-  function follow(x,z,inside,indoorArt=null){
+  function follow(x,z,inside,indoorArt=null,exhibit=null){
     const p=G.player;
-    if((inside&&!indoorArt)||G.mode!=='play'||(!p.grounded&&!p.ride)||p.deck||p.seat||p.climb?.on||p.action){hide();return}
+    if((inside&&!indoorArt&&!exhibit)||G.mode!=='play'||(!p.grounded&&!p.ride)||p.deck||p.seat||p.climb?.on||p.action){hide();return}
     const now=performance.now();
     if(now-last<150&&version===(roads.artGeneration??roads.generation)&&home===frame.home&&seen===campusRevision)return;
     last=now;refresh();
-    let best=null,dist=Infinity;
-    for(const q of points){
+    // An exhibit belongs to the currently mounted room. Its anchor is
+    // for inspection and the Journal, never a second outdoor arrival.
+    let best=exhibit,dist=Infinity;
+    if(!exhibit)for(const q of points){
       if(indoorArt&&q.id!==indoorArt)continue;
       if(q.id==='berkeley-monmouth'){
         // Keep the Glade map destination. Load the mural on approach,
@@ -244,7 +246,7 @@ export function artGuide(origin,frame,roads,seals,ground){
          Math.hypot(x-best.view[0],z-best.view[1])>1){hide();return}
     }
     const surface=origin.y+ground(best.x,best.z);
-    const y=best.id==='berkeley-monmouth'?p.pos.y:best.wall&&p.pos.y>=surface-1&&p.pos.y<surface+20?p.pos.y:surface;
+    const y=exhibit||best.id==='berkeley-monmouth'?p.pos.y:best.wall&&p.pos.y>=surface-1&&p.pos.y<surface+20?p.pos.y:surface;
     if(!Number.isFinite(y)){hide();return}
     selected=best;
     Object.assign(item,{id:'art_'+best.id,ref:best.id,label:(best.work||artworks[best.id]).name,

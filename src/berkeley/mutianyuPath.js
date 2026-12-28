@@ -63,4 +63,22 @@ export function wallDistance(x,z){
   }
   return Math.sqrt(d);
 }
+// Use the same east/south origin and rotated cuts as the built wall.
+// The approach follows the path, including the sharp turn east of 14.
+// Never infer park numbers from array offsets or translated POI labels.
+export function ridgePlace(frame,x,z,held){
+  if(frame.home)return null;
+  const [ox,oz]=frame.position(40.440539,116.560119);
+  const u=x-ox,v=z-oz;
+  if(!(u>=-498&&u<=134&&v>=-644&&v<=269))return null;
+  for(const fort of forts){
+    const [a,b,t,l,w]=fort,dx=u-a,dz=v-b,keep=fort===held;
+    if(Math.abs(dx)>22||Math.abs(dz)>22)continue;
+    const c=Math.cos(t),s=Math.sin(t);
+    const along=Math.abs(dx*c+dz*s)-l/2,across=Math.abs(dz*c-dx*s)-w/2;
+    if(along<=(keep?3:.35)&&across<=(keep?2:.35))return fort;
+    if(along<=(keep?9:5)&&wallDistance(u,v)<=(keep?3.5:2.54))return fort;
+  }
+  return null;
+}
 export {forts,threshold,paths,links,tower14,gateRun,gateNode,approachPath};

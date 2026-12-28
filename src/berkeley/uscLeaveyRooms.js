@@ -10,9 +10,9 @@ import {uscDirectory} from './uscFloorDirectory.js';
 import {leaveyDirectory,leaveyLanding} from './uscLeaveyPlans.js';
 import {handmade} from './handmade.js';
 
-export function leaveyRooms(origin,floor,site,yaw,core=false,landing=false){
+export function leaveyRooms(origin,floor,site,yaw,core=false,landing=false,ground){
   const group=new T.Group(),store=createStore(),kit=miniature(),lights=miniature();
-  const building='usc-leavey',revision=landing?'leavey-8':core?'leavey-8-core':'leavey-8-entry',id='1',high=3.25;
+  const building='usc-leavey',revision=landing?'leavey-9':core?'leavey-9-core':'leavey-9-entry',id='1',high=3.25;
   const [x,z]=site(0),y=origin.y+floor;
   group.position.set(origin.x+x,y,origin.z+z);
   group.rotation.y=yaw;
@@ -35,6 +35,17 @@ export function leaveyRooms(origin,floor,site,yaw,core=false,landing=false){
   // The fixed sidelights reach 1.85 m either side of the door axis.
   // Keep the first return behind their outer edges, then narrow the hall.
   area('',-2.02,0,4.04,1.2);
+  // The active doorway blends the floor into the existing terrain over
+  // 1.1 m. Follow interiorPilot.surface in the same local frame. This
+  // patch only dresses the threshold, not the undocumented ramp beyond.
+  if(ground){
+    kit.surface(4,5,(s,r)=>{
+      const u=1.1*r,v=1.2-2.4*s;
+      const [a,b]=site(u,v),h=ground(a,b,true);
+      const rise=Number.isFinite(h)?(h-floor)*r:0;
+      return [u,rise+.009,v,'#c6b99f'];
+    },false);
+  }
   area(t('usc.entry','Main Entrance'),-1.7,1.2,3.4,core?11.8:12.8);
   if(core){
     // Tour p2: lift bank opposite the two restrooms. The octagonal
@@ -95,22 +106,27 @@ export function leaveyRooms(origin,floor,site,yaw,core=false,landing=false){
   side(15.08,9,18);side(22.32,4,18);end(17.92,15,22.4);
   // Collision-only glazing returns. The permanent facade owns both panes.
   for(const s of [-1,1]){
+    obstacles.push([s*1.53,0,.07,.66,high,.14]);
     const [X,Z]=site(-.07,s*1.53);
     store.add(box(origin.x+X,origin.z+Z,.07,.33,yaw,y,y+high,'smooth',{noGrip:true}));
   }
   const counter=t('usc.circulation','Circulation');
   part(grey,10,8.35,5,.9,.51,1.02,true);
-  part('#e4ded3',10,8.35,5.12,.98,1.06,.08);
-  furniture.push([10,8.35,5,.9]);
+  part('#e4ded3',10,8.35,5.12,.98,1.06,.08,true);
+  furniture.push([10,8.35,5.12,.98]);
   for(const a of [8.5,11.5]){
     part('#303139',a,8.55,.08,.08,1.25,.3);
     part('#303139',a,8.55,.5,.06,1.48,.33);
   }
-  for(const d of [12.2,16.4]){
-    part(wood,18.7,d,2.6,1.1,.75,.1,true);
-    for(const s of [-1,1])part(grey,18.7+s,d,.13,1,.35,.7);
-    furniture.push([18.7,d,2.6,1.1]);
-
+  // Estimated loose furniture. Leave the full entry width clear for the
+  // turn into study, and derive contacts and map marks from each top.
+  for(const [a,d,w,l] of [[21.1,12.65,1.1,2.6],[18.7,16.4,2.6,1.1]]){
+    part(wood,a,d,w,l,.75,.1,true);
+    for(const s of [-1,1]){
+      const along=l>w;
+      part(grey,a+(along?0:s),d+(along?s:0),along?1:.13,along?.13:1,.35,.7,true);
+    }
+    furniture.push([a,d,w,l]);
   }
   for(const [a,d] of [[0,3],[0,10],[5,6.5],[10,6.5],[14,6.5],[18.7,7],[18.7,12],[18.7,16]]){
     part(grey,a,d,.58,1.32,high-.04,.08);

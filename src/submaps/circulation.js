@@ -2,11 +2,19 @@
 // The Doe spiral and split stair use gardner.js and doeReadingRoom.js.
 // The elevator bank is schematic, from the public Main Stacks A–D floor plans.
 // https://www.lib.berkeley.edu/sites/default/files/stacks-allfloors.pdf
+// Keep passage geometry and names of actual destinations, e.g. Reference Hall.
+export function isGenericHall(p){
+  if(p.landmark===true)return false;
+  const name=(p.name||'').trim();
+  if(!name)return ['passage','hallway','corridor'].includes(p.kind);
+  return /^(?:(?:main|central|side|upper|lower|north|south|east|west|public|entry|long|connecting|ground floor|[FB]\d+)\s+)*(?:hallway|hall|corridor|passage|passageway)(?:\s+\d+)?$/i.test(name)
+    || (p.kind==='passage'&&/^(?:east\s*↔\s*west|north\s*↔\s*south)$/i.test(name));
+}
 const cache=new WeakMap();
 export function floorDetails(f){
   if(cache.has(f))return cache.get(f);
   const doe=f.building==='cal-doe-main'&&f.rooms.some(r=>r.name==='Morrison Library'&&r.x===-30&&r.w===26);
-  const features=[...(f.features||[])];
+  const features=(f.features||[]).filter(p=>!isGenericHall(p));
   const add=(kind,name,x,z,planOnly=true)=> {
     if(!features.some(p=>p.kind===kind))features.push({kind,name,x,z,planOnly,to:[],estimated:true});
   };

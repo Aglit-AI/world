@@ -1,5 +1,6 @@
 import * as T from 'three';
-import {PC,LY,xyz,data,dispose} from './models.js';
+import {PC,LY,AU,xyz,data,dispose} from './models.js';
+import {identifyRemnant} from './stellarCatalog.js';
 import {figures} from './figures.js';
 import {starPaint,radiusOf,stellarSize} from './sky.js';
 import {asset} from '../berkeley/surveyAssets.js';
@@ -10,9 +11,34 @@ const starColor=bv=>new T.Color(0xaacaff).lerp(white,clamp((bv+.2)/.6,0,1))
   .lerp(orange,clamp((bv-.4)/1.5,0,1));
 // Use the same proper-motion epoch for route destinations and their streamed points.
 const years=(Date.now()/86400000-10957.5)/365.25;
+// The HYG point HYG 118441 and the named white dwarf are one object.
+// Evaluate the relative visual orbit at the same epoch as the primary's
+// HYG proper motion, once per catalog load. Position angles run from
+// celestial north through east. Bond et al. (2017), Table 4.
+// https://doi.org/10.3847/1538-4357/aa6af8
+export function siriusB(){
+  const primary=starRow(['Sirius',-.494323,2.476731,-.758485,-1.44,.009,953,-1207,-1221]);
+  const center=primary.center,los=center.clone().normalize();
+  const east=new T.Vector3().crossVectors(new T.Vector3(0,1,0),los).normalize();
+  const north=new T.Vector3().crossVectors(los,east);
+  const rad=Math.PI/180,e=.59142,i=136.336*rad,node=45.400*rad,w=149.161*rad;
+  const m=(2000+years-1994.5715)*2*Math.PI/50.1284;
+  let E=m;
+  for(let j=0;j<7;j++)E-=(E-e*Math.sin(E)-m)/(1-e*Math.cos(E));
+  const a=7.4957*(center.length()/PC)*AU;
+  const x=a*(Math.cos(E)-e),y=a*Math.sqrt(1-e*e)*Math.sin(E);
+  const u=x*Math.cos(w)-y*Math.sin(w),v=x*Math.sin(w)+y*Math.cos(w);
+  center.addScaledVector(north,u*Math.cos(node)-v*Math.sin(node)*Math.cos(i))
+    .addScaledVector(east,u*Math.sin(node)+v*Math.cos(node)*Math.cos(i))
+    .addScaledVector(los,v*Math.sin(i));
+  return {id:'Sirius B',alias:'HYG 118441',type:'whiteDwarf',star:true,center,mag:8.44,bv:-.03,
+    color:starColor(-.03),radius:5800,temperature:25200-273.15,temperatureSource:'NASA · Hubble'};
+}
 export function starRow([id,a,b,c,mag,bv,vx=0,vy=0,vz=0],defer=false){
+  if(id==='HYG 118441'||id==='Sirius B')return siriusB();
   const center=xyz(a,b,c).addScaledVector(xyz(vx,vy,vz),years*1e-8).multiplyScalar(PC);
   const star={id,center,star:true,mag,bv,color:starColor(bv??.65)};
+  identifyRemnant(star);
   if(defer!==true)stellarSize(star,center.length()/PC,bv);
   return star;
 }
@@ -48,7 +74,7 @@ function sky(stars,discovered){
     candidates.length=0;
     let minimum=Infinity,count=0;
     for(let i=0;i<stars.length;i++){
-      const star=stars[i],{distance,flux,named,radius}=photo[i];
+      const star=stars[i],{distance,flux,named}=photo[i],radius=star.radius||photo[i].radius;
       offset.subVectors(star.center,observer);
       const d=offset.length();
       if(d<minimum){minimum=d;closest=star;}

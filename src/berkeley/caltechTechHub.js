@@ -1,13 +1,13 @@
 // Caltech Library TechHub rendering and access guide. Restricted space.
 // Estimate pair widths from the design drawing. Neither door creates a
 // transport point, public map position, or gap in the physical boundary.
-import {hallFrame,hall9} from './caltechHallPlan.js';
+import {hallFrame,hall9,hallApproach} from './caltechHallPlan.js';
 const metal='#534f4b',stone='#d8d3c8',oak='#945f43';
 export function libraryEntrance(b,kit,side){
   const {T,parent,x,u,z,base,top,box}=kit,{x:cx,z:cz}=b.anchor;
-  const floor=base+.22,head=floor+2.36,cap=floor+3.18;
+  const floor=base+hallApproach.rise,head=floor+2.36,cap=floor+3.18;
   const west=Math.min(x,u),east=Math.max(x,u);
-  const name=side<0?'north':'south',center=cx-6.52;
+  const name=side<0?'north':'south',center=cx+hallApproach.x;
   const panes=[];
   const panel=(a,c,lo,hi,paint,depth=.24,recess=0)=>{
     box((a+c)/2,(lo+hi)/2,z+side*recess,c-a,hi-lo,depth,0,paint);

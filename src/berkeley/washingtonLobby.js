@@ -1,0 +1,210 @@
+// Entry level only. NPS historic structure report, vol. I, A-1 and
+// figs. 4.30–4.33. Ornament and the 1992–93 bronze remain studies.
+import {east,lobby,posts,seat,plinth,liftFaces} from './washingtonPlan.js';
+
+const chalk='#e4ded0',stone='#d4cabb',verde='#59655e',bronze='#88623d',gold='#c49c63';
+const {portal,passage,jamb,head,drop}=east;
+export const slope=x=>-drop*Math.min(1,Math.max(0,(portal-x)/(portal-passage)));
+
+function houdon({box,rod,bead},floor){
+  const [x,,w,d]=plinth;
+  box(verde,x,floor+.22,0,w-.09,.44,d-.09);
+  box(stone,x,floor+.44,0,w,.064,d);
+  box('#524b3b',x,floor+.505,0,w-.08,.08,d-.08);
+  const patina='#5b5443',coat='#47463d',edge='#827356',face='#75664e';
+  const p=(a,b,c)=>[x+a,floor+.54+b,c];
+  const line=(c,a,b,r,n=false)=>rod(c,p(...a),p(...b),r,n);
+  const form=(c,a,b,f,...size)=>bead(c,...p(a,b,f),...size);
+  // In the west recess he faces east. Walking stick at his right,
+  // bundled rods and the hanging sword under the opposite arm.
+  for(const s of [-1,1]){
+    const step=s===1?.135:-.068;
+    form(patina,step+.055,.071,.134*s,.167,.068,.077,-s*.17);
+    line(coat,[step,.08,.134*s],[step,.53,.101*s],.083,true);
+    line(edge,[step,.47,.102*s],[step,.523,.102*s],.088);
+    line(patina,[step,.53,.101*s],[0,.935,.094*s],.111);
+    form(coat,-.11,.854,.152*s,.11,.365,.112);
+  }
+  for(let i=0;i<11;i++){
+    const a=2*Math.PI*i/11,u=-.05+.108*Math.cos(a),v=-.36+.108*Math.sin(a);
+    line(patina,[u,0,v],[u,1.285,v],.031);
+  }
+  for(const h of [.17,.86,1.15])line(edge,[-.05,h,-.36],[-.05,h+.052,-.36],.145);
+  line(coat,[.12,1.07,-.405],[-.26,.07,-.49],.037);
+  form(edge,.117,1.076,-.406,.059,.042,.105);
+  line(coat,[0,1.385,0],[-.01,.91,0],.225,true);
+  form(coat,0,1.355,0,.158,.128,.273);
+  form(patina,.105,1.237,0,.068,.25,.128);
+  for(const s of [-1,1]){
+    line(edge,[.15,1.449,s*.145],[.16,1.01,s*.068],.016);
+    for(let j=0;j<6;j++)form(edge,.17,1.32-.052*j,s*(.089-.004*j),.012);
+    form(edge,.009,1.394,.245*s,.106,.052,.087);
+  }
+  line(coat,[0,1.363,-.212],[-.062,1.315,-.393],.089);
+  line(coat,[-.062,1.315,-.393],[.138,1.219,-.342],.074,true);
+  form(face,.15,1.186,-.332,.063,.087,.044);
+  line(coat,[0,1.364,.22],[.012,1.095,.296],.084,true);
+  line(coat,[.012,1.095,.296],[.21,.966,.384],.066,true);
+  form(face,.219,.954,.391,.067,.055,.054);
+  line(edge,[.24,.969,.395],[.142,.004,.296],.016);
+  form(edge,.237,.969,.401,.041);
+  form(edge,.048,1.482,0,.122,.074,.125);
+  form(face,.034,1.667,0,.123,.162,.12);
+  form(face,.139,1.659,.013,.044,.041,.022);
+  form(face,.096,1.57,0,.064,.059,.071);
+  form(patina,-.035,1.74,0,.141,.099,.141);
+  form(coat,-.135,1.553,0,.069,.118,.059);
+  for(const s of [-1,1]){
+    form(coat,.144,1.696,s*.047,.01,.009,.021);
+    for(let i=0;i<3;i++)form(patina,-.028,1.734-.04*i,s*.107,.082,.034,.04);
+  }
+}
+
+export function rooms({kit,block,pane,floor,lamps,ceiling}){
+  const {box,rod,bead}=kit,low=-drop,cap=4.72,soffit=2.92;
+  // Fill only the masonry outside the measured rooms. Pull the hidden
+  // ends of the lining back from the taper of the exterior stone.
+  function wall(a,b,c,d,tint=chalk){
+    const x=(a+b)/2,z=(c+d)/2;
+    block(x,z,b-a,d-c,low-.35,cap,'wall');
+    const u=Math.max(-portal+.15,a),v=Math.min(portal-.15,b);
+    const w=Math.max(-portal+.15,c),q=Math.min(portal-.15,d);
+    box(tint,(u+v)/2,(cap+low-.2)/2,(w+q)/2,v-u,cap-low+.2,q-w);
+  }
+  wall(-portal,portal,-portal,-2.4);
+  wall(-portal,portal,3.72,portal);
+  wall(-portal,-7.8,-2.4,3.72,stone);
+  wall(-7.8,-3.73,-2.4,-.93,stone);
+  wall(-7.8,-3.73,.93,3.72,stone);
+  wall(-3.73,-1.59,-2.4,-1.47);
+  wall(-1.59,1.59,-2.4,1.65);
+  wall(passage,portal,-2.4,-jamb,stone);
+  wall(passage,portal,jamb,3.72,stone);
+  for(const {x,z,w,d} of lobby){
+    const passageway=x===passage,top=passageway?3.16:z===1.65?soffit:cap;
+    floor(x,x+w,z,z+d,passageway?slope:()=>low,passageway?'#c0b8ae':'#b8aca0');
+    ceiling(x,x+w,z,z+d,top,chalk,cap+.15);
+  }
+  // The deep portal has a short stone lintel at its outer end.
+  box(stone,portal-.19,(head+3.16)/2,0,.36,3.16-head,jamb*2);
+  block(portal-.2,0,.4,2*jamb,head,3.16,'wall');
+  pane('transom',passage,passage,-jamb,jamb,2.32,3.16);
+  // The one-way lettering on the public approach is visible in BBB's
+  // portal photograph. Left as you walk west is south (+z). The glass
+  // remains clear between the strokes. No mirrored instruction on return.
+  function ink(x0,y0,x1,y1,width=.011){
+    const dx=x1-x0,dy=y1-y0,k=width/Math.hypot(dx,dy);
+    kit.surface(1,1,(u,v)=>[passage+.006,2.851-y0-u*dy-(v-.5)*k*dx,
+      .709-x0-u*dx+(v-.5)*k*dy,'#332b25'],false);
+  }
+  ink(.014,.066,.168,.066,.021);
+  for(const y of [.003,.129])ink(.075,y,.012,.066,.019);
+  const letters={
+    E:[[0,0,0,1],[0,0,.69,0],[0,.5,.57,.5],[0,1,.69,1]],
+    N:[[0,1,0,0],[0,0,.71,1],[.71,1,.71,0]],
+    T:[[0,0,.76,0],[.38,0,.38,1]],
+    R:[[0,1,0,0],[0,0,.56,0],[.56,0,.7,.12],[.7,.12,.7,.37],
+       [.7,.37,.56,.5],[.56,.5,0,.5],[.35,.5,.74,1]]
+  };
+  for(const [i,ch] of [...'ENTER'].entries())for(const [a,b,c,d] of letters[ch]){
+    ink(.094*i+.091*a,.181+.091*b,.094*i+.091*c,.181+.091*d);
+  }
+  block(passage,0,.04,2*jamb,2.32,3.16);
+  box(bronze,passage,2.32,0,.05,.04,2*jamb);
+  for(const s of [-1,1]){
+    // The interior glass leaves are held open, as on the public route.
+    const z=s*(jamb-.059);
+    pane('held-'+s,passage,passage+.79,z,z,low+.03,2.31);
+    block(passage+.395,z,.79,.032,low,2.31);
+    for(const u of [passage,passage+.79])box(bronze,u,1.08,z,.031,2.46,.036);
+    box(gold,passage+.68,1,z-s*.05,.024,.4,.025);
+    for(let i=0;i<6;i++)box('#aca59c',6.093,.38+i*.49,s*(jamb-.004),4.51,.013,.008);
+    for(let j=1;j<5;j++)box('#aca59c',passage+j*.91,1.51,s*(jamb-.005),.012,3.14,.008);
+    // Both elevator faces terminate the walk. No elevator destination.
+    const {x:a,width}=liftFaces.find(face=>face.s===s);
+    for(const side of [-1,1]){
+      box(stone,a,2.055,side*(width/2+.089),.16,4.35,.177);
+      box(bronze,a+s*.023,1.04,side*width/4,.053,2.4,width/2-.009);
+      for(let j=0;j<4;j++)box(gold,a+s*.055,1.04,side*(j+.5)*width/8,.011,2.26,.016);
+    }
+    // The west waiting side has the smaller, plain surround. The
+    // bronze relief and winged disk belong only to the east return.
+    if(s<0){
+      box(stone,a,2.315,0,.195,.15,width+.398);
+      continue;
+    }
+    box(stone,a,4.17,0,.195,.18,1.83);
+    box(bronze,a+s*.025,3.15,0,.064,1.81,1.42);
+    for(const h of [2.32,3.98])box(gold,a+s*.062,h,0,.025,.037,1.36);
+    for(const v of [-.65,.65])box(gold,a+s*.062,3.15,v,.025,1.66,.037);
+    // The winged disk in the architect's east-lobby photograph is
+    // carved relief. Keep the entire lintel on the stone material.
+    if(s===1){
+      bead(stone,a+.12,4.4,0,.062,.129,.128);
+      for(const side of [-1,1])for(let j=0;j<8;j++){
+        const v=side*(.139+j*.075);
+        rod(stone,[a+.122,4.51,v],[a+.117,4.269+.016*j,v+side*.102],.023);
+      }
+    }
+  }
+  bead('#ac8555',1.663,3.05,0,.059,.168,.445);
+  bead('#b79362',1.68,3.445,0,.078,.265,.215);
+  bead('#bc9962',1.717,3.431,.192,.042,.046,.067);
+  for(const s of [-1,1])for(let j=0;j<6;j++)
+    bead(gold,1.67,2.555+j*.052,s*(.034+.09*j),.022,.083,.04,-s*.2);
+  // The 2023 NPS view looks east along the south corridor. The seat,
+  // pendant garlands and upright sconces are on the visitor's right.
+  for(const [x,z,w,d] of posts){
+    rod(stone,[x,low,z],[x,soffit,z],w/2);
+    for(const y of [low+.078,soffit-.078])rod(stone,[x,y-.078,z],[x,y+.078,z],.11);
+    block(x,z,w,d,low,soffit,'wall');
+  }
+  for(const [z,w,s] of [[3.72,7.53,-1],[1.65,3.18,1]]){
+    box(stone,0,.55,z+s*.026,w,1.42,.05);
+    for(const y of [-.06,1.23])box(verde,0,y,z+s*.046,w,.102,.092);
+    box(chalk,0,soffit-.06,z+s*.067,w,.12,.134);
+    for(let j=1;j<Math.round(w/.89);j++)
+      box('#aaab9e',w*(j/Math.round(w/.89)-.5),.56,z+s*.053,.011,1.24,.006);
+  }
+  for(const j of [-1,0,1]){
+    const x=2.56*j;
+    box(bronze,x,2.09,3.633,.181,.69,.074);
+    for(const y of [1.78,2.40])box(bronze,x,y,3.565,.185,.038,.178);
+    for(const dx of [-.079,.079])box(bronze,x+dx,2.09,3.49,.013,.619,.019);
+    lamps.sconce('-1-'+j,x,2.09,3.551);
+  }
+  for(let k=-1;k<1;k++)for(let j=0;j<16;j++){
+    const node=i=>[(k+i/16)*2.56,2.28-.51*Math.sin(i*Math.PI/16),3.611];
+    rod(bronze,node(j),node(j+1),.017);
+  }
+  for(const x of [-2.44,2.44])box(chalk,x,soffit-.076,2.68,.21,.152,2.07);
+  const [u,v,w,d]=seat;
+  for(const x of [-3.37,-1.12,1.12,3.37])box(verde,x,low+.21,v,.145,.42,d-.08);
+  for(let i=0;i<6;i++)box(i%2?'#c2bcb0':stone,u+w*((i+.5)/6-.5),low+.421,v,w/6-.005,.067,d);
+  block(u,v,w,d,low,low+.455,'thing');
+  // Key border set into the terrazzo, drawn in the same static batch.
+  for(const v of [1.93,3.187]){
+    box(chalk,0,low+.002,v,7.14,.003,.235);
+    for(let i=0;i<21;i++){
+      const x=(i-10)*.336;
+      for(const [a,b,w,d] of [[0,-.07,.305,.027],[-.14,0,.027,.16],
+        [-.047,.07,.21,.027],[.05,.027,.027,.109],[.136,0,.027,.16]])
+        box(verde,x+a,low+.005,v+b,w,.002,d);
+    }
+  }
+  // Terrazzo shield and wreath between the two key borders.
+  const center=2.556;
+  box(stone,0,low+.004,center,1.46,.005,.94);
+  for(let j=-3;j<=3;j++){
+    const len=.28-.027*Math.abs(j);
+    box(j%2?'#91483c':'#e6d8c1',.151-len/2,low+.009,center+j*.05,len,.003,.05);
+  }
+  box('#434957',.198,low+.009,center,.096,.003,.35);
+  for(const s of [-1,1])for(let j=0;j<12;j++){
+    const t=j*Math.PI/13;
+    box(verde,-.414*Math.cos(t),low+.009,center+s*.351*Math.sin(t),.088,.003,.032,0,s*(t-1.21));
+  }
+  houdon(kit,low);
+  block(...plinth,low,low+.546,'thing');
+  block(plinth[0],0,.64,.9,low+.54,low+2.38,'thing');
+}

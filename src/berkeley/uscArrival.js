@@ -9,6 +9,7 @@ import {referenceRoom} from './dohenyReferenceRoom.js';
 import {bovardDirectory,bovardFoot} from './uscBovardPlans.js';
 import {uscDirectory} from './uscFloorDirectory.js';
 import {dohenyDirectory} from './uscDohenyPlans.js';
+import {compactOpening,dohenyLifts,openDohenyLobby} from './dohenyLifts.js';
 import {G} from '../core.js';
 import {handmade} from './handmade.js';
 
@@ -110,13 +111,13 @@ function bovardLighting(group,lining,high,branches){
   }};
 }
 
-export function uscArrival(origin,floor,site,yaw,bovard,extended=false,reading=false,branches=false){
+export function uscArrival(origin,floor,site,yaw,bovard,extended=false,reading=false,branches=false,stepped=false,house=null){
   let reference;
   const group=new T.Group(),kit=miniature(),store=createStore(),obstacles=[],furniture=[];
   const [x,z]=site(0),y=origin.y+floor;
   group.position.set(origin.x+x,y,origin.z+z);
   group.rotation.y=yaw;
-  const building=bovard?'usc-bovard':'usc-doheny',revision=bovard?(branches?'usc-bovard-7':'usc-bovard-7-core'):reading?'usc-doheny-9':extended?'usc-doheny-9-hall':'usc-doheny-9-entry';
+  const building=bovard?'usc-bovard':'usc-doheny',revision=bovard?(branches?'usc-bovard-11':'usc-bovard-11-core'):reading?'usc-doheny-13':extended?'usc-doheny-13-hall':'usc-doheny-13-entry';
   group.name=building;
   Object.assign(group.userData,handmade,{revision,estimated:true,trainingEligible:false});
   const half=bovard?4.4:4,depth=bovard?(branches?12.7:12):extended?19:13,high=bovard?5.4:7;
@@ -144,12 +145,17 @@ export function uscArrival(origin,floor,site,yaw,bovard,extended=false,reading=f
       // (299,535); transverse passage between y=373 and y=280.
       part(stone,side*(half-.09),high/2,5,.18,high,10,true);
       part(stone,side*(half-.09),high/2,(15.2+depth)/2,.18,high,depth-15.2,true);
+    }else if(!bovard&&side===1){
+      const {start,end}=compactOpening;
+      part(stone,half-.09,high/2,start/2,.18,high,start,true);
+      part(stone,half-.09,high/2,(depth+end)/2,.18,high,depth-end,true);
     }else{
       const length=branches?9.4:depth;
       part(bovard?brick:stone,side*(half-.09),high/2,length/2,.18,high,length,true);
     }
     part(stone,side*(half+1.2)/2,high/2,.09,half-1.2,high,.18,true);
     for(let d=1;d<depth;d+=2.5){
+      if(!bovard&&!extended&&side===1&&d>=compactOpening.start&&d<=compactOpening.end)continue;
       if((extended&&d>9.7&&d<15.5)||(branches&&d>9.4))continue;
       part(stone,side*(half-.26),high/2,d,.25,high,.38,true);
       part(cream,side*(half-.29),high-.46,d,.38,.28,.55);
@@ -172,7 +178,15 @@ export function uscArrival(origin,floor,site,yaw,bovard,extended=false,reading=f
   function mark(id,kind,name,x,z,planOnly=false){
     features.push({id:building+'-'+id,kind,name,x,z,estimated:true,to:[],planOnly});
   }
-  mark('front','exit',bovard?'Trousdale Parkway':'Alumni Park',0,.6);
+  // One operable public threshold. Its indoor icon points back out.
+  // Only the tower model has the exterior stair assembly.
+  const front=bovard?[t('usc.entry','Main entrance'),'Trousdale Parkway',
+    stepped?t('floor.stairs','Stairs'):''].filter(Boolean).join(' · '):
+      t('usc.entry','Main entrance')+' · Alumni Park · '+t('floor.stairs','Stairs');
+  mark('front','exit',front,0,.6);
+  if(bovard)Object.assign(features[0],{publicEntry:true,approach:stepped?'stairs':null,stepFree:stepped?false:null});
+  else Object.assign(features[0],{publicEntry:true,approach:'stairs',stepFree:false,
+    source:'https://libraries.usc.edu/sites/default/files/2021-09/Doheny%20Memorial%20Library%20self-guided%20tour%20brochure.pdf#page=4'});
   features[0].outdoors=true;
   if(bovard){
     zone(t('usc.vestibule','Vestibule'),0,lower);
@@ -213,18 +227,22 @@ export function uscArrival(origin,floor,site,yaw,bovard,extended=false,reading=f
       const south=s>0;
       function bay(label,a,b,near,far){
         const w=b-a,l=far-near,x=s*(a+b)/2,z=(near+far)/2;
-        rooms.push({x:south?a:-b,z:near,w,d:l,kind:'hall',name:label});
+        const room={x:south?a:-b,z:near,w,d:l,kind:'hall',name:label};
+        rooms.push(room);
         part('#994a35',x,-.09,z,w,.18,l);
         part(cream,x,high+.09,z,w,.18,l,true);
         for(let d=near+.28;d<far;d+=.48)part('#c47855',x,.006,d,w,.012,.022);
+        return room;
       }
       function partition(a,d,w,l){
         part(cream,s*a,high/2,d,w,high,l,true);
         part(wood,s*a,.16,d,w+.02,.32,l+.02);
       }
       bay(south?t('usc.southLobby','South lobby'):t('usc.northLobby','North lobby'),4.4,10.5,rear,depth);
-      bay(south?t('usc.southVest','South vestibule'):t('usc.northVest','North vestibule'),5.8,7.7,4.5,rear);
-      partition(7.45,depth-.09,6.1,.18);
+      const vestibule=south?t('usc.southVest','South vestibule'):t('usc.northVest','North vestibule');
+      const vestibuleRoom=bay(vestibule,5.8,7.7,4.5,rear);
+      if(house)partition(4.9,depth-.09,1,.18);
+      else partition(7.45,depth-.09,6.1,.18);
       partition(10.41,11.05,.18,3.3);
       partition(5.1,9.49,1.4,.18);
       partition(9.1,9.49,2.8,.18);
@@ -235,22 +253,42 @@ export function uscArrival(origin,floor,site,yaw,bovard,extended=false,reading=f
       const near=axis-width/2,far=axis+width/2,end=across+.18;
       partition(7.61,(4.5+near)/2,.18,near-4.5);
       partition(7.61,(far+rear)/2,.18,rear-far);
-      bay(south?t('usc.southStair','South stairs'):t('usc.northStair','North stairs'),7.7,end,near,far);
+      // The little recess is part of the vestibule. Its centre is
+      // inside avatar clearance of the terminal wall, so never expose
+      // a second named destination beside the plan-only stair pin.
+      const recess=bay('',7.7,end,near,far);
+      recess.locationLabel=vestibule;
+      recess.closedBoundary={id:building+(south?'-south-stair':'-north-stair'),
+        x:s*across,z:axis,passable:false,planOnly:true};
       for(const d of [near-.09,far+.09])partition((7.7+end)/2,d,end-7.7,.18);
-      partition(across+.09,axis,.18,width);
+      if(house)delete recess.closedBoundary;
+      else partition(across+.09,axis,.18,width);
       doors.push([s*7.7,axis,0,width]);
       partition(6.75,4.59,1.9,.18);
-      for(const leaf of [-1,1])part(wood,s*(6.75+leaf*.375),1.33,4.73,.735,2.66,.1);
+      for(const leaf of [-1,1])part(wood,s*(6.75+leaf*.375),1.33,4.73,.735,2.66,.1,true);
       part(wood,s*6.75,4.21,rear,1.9,2.38,.28,true);
       doors.push([s*4.4,11.165,0,2.71],[s*6.75,rear,1.54,0]);
-      mark(south?'south-outer':'north-outer','entrance',t('usc.closedDoor','Closed side door'),s*6.75,4.77,true);
+      // Keep the fixed leaves out of the entrance and exit directories.
+      // Preserve the boundary ID for review without emitting a passage.
+      vestibuleRoom.closedBoundary={id:building+(south?'-south-outer':'-north-outer'),
+        x:s*6.75,z:4.78,passable:false,planOnly:true,name:t('usc.closedDoor','Closed side door')};
     }
     // The stage and the control booths are not walkable from this segment.
 
   }else{
-    zone(t('usc.entry','Main entrance'),0,lower);
+    // The main door already has one public marker. Preserve its
+    // location label without a duplicate room target under the exit.
+    zone('',0,lower);
+    rooms[0].locationLabel=t('usc.entry','Main entrance');
     zone('',lower,upper,'stairs');
     zone(t('usc.pavilion','Entrance Pavilion'),upper,depth);
+    // p4: the pavilion stair is continuous across both zone seams.
+    // Match the rendered wall returns and projecting pilasters at each
+    // landing instead of drawing solid lines across the public walk.
+    for(const d of [lower,upper]){
+      const atPier=Math.abs(d-1-2.5*Math.round((d-1)/2.5))<=.19;
+      doors.push([0,d,span-2*(atPier?.385:.18),0]);
+    }
     for(let i=1;i<=9;i++){
       const run=(upper-lower)/9,h=landing*i/9;
       part(cream,0,h/2,lower+(i-.5)*run,span,h,run+.002);
@@ -267,10 +305,12 @@ export function uscArrival(origin,floor,site,yaw,bovard,extended=false,reading=f
     }
     const desk=extended?18.1:11.42;
     part(wood,0,landing+.53,desk,5.4,1.06,1,true);
-    part(gold,0,landing+1.08,desk,5.5,.07,1.08);
+    part(gold,0,landing+1.08,desk,5.5,.07,1.08,true);
     for(let i=-5;i<=5;i++)part('#985432',i*.47,landing+.5,desk-.52,.38,.82,.06);
-    furniture.push([0,desk,5.4,1]);
-    mark('pavilion','stairs',t('usc.pavilion','Entrance Pavilion'),0,(lower+upper)/2);
+    furniture.push([0,desk,5.5,1.08]);
+    // OSM 442277394 is outside on the park approach. This is the
+    // separate indoor flight on the F1 plan, never a link to G.
+    mark('pavilion','stairs',t('usc.pavilion','Entrance Pavilion')+' · F1',0,(lower+upper)/2);
     mark('circulation','service',t('usc.circulation','Circulation'),0,desk-1.42);
     if(extended){
       const rise=high-landing,mid=landing+rise/2;
@@ -297,22 +337,35 @@ export function uscArrival(origin,floor,site,yaw,bovard,extended=false,reading=f
         reference=referenceRoom({group,part,rooms,doors,features,furniture,landing,wall,aisle,finish});
       }else wall(-12.2,15.11,16.4,.18);
       wall(-20.31,12.6,.18,5.2);
-      wall(9.4,10.09,10.8,.18);wall(4.5,15.11,1,.18);
+      openDohenyLobby(wall);wall(4.5,15.11,1,.18);
       wall(14.71,15.9,.18,11.8);wall(5.09,18.5,.18,6.6);
       wall(9.9,21.71,9.8,.18);
       // Fixed leaves indicate a documented destination outside the draft.
       // Do not register an exit or guide through an unbuilt space.
       function closed(a,d){
         for(const s of [-1,1]){
-          part(wood,a,landing+1.31,d+s*.44,.08,2.62,.86);
+          part(wood,a,landing+1.31,d+s*.44,.08,2.62,.86,true);
           part(gold,a+.055,landing+1.1,d+s*.13,.06,.37,.06);
         }
       }
       closed(-20.17,12.8);
-      mark('treasure','entrance',t('usc.treasure','Treasure Room'),-19.8,12.8,true);
+      // The published room remains in the plan-only directory. A
+      // second entrance glyph here would imply a working connection.
+      const approach=rooms.find(r=>r.x===-20.4&&r.z===10);
+      if(approach)approach.closedBoundary={id:'usc-doheny-treasure',x:-20.13,z:12.8,
+        name:t('usc.treasure','Treasure Room'),planOnly:true,passable:false};
 
     }
   }
+  const id='1',live={building,revision,id,y:0,rooms,features,doors,furniture,links:[],
+    estimated:true,trainingEligible:false,source:bovard?
+      'https://trojanevents.usc.edu/wp-content/uploads/2022/09/Fact-Sheet-PDF.pdf#page=42':
+      'https://libraries.usc.edu/sites/default/files/2021-09/Doheny%20Memorial%20Library%20self-guided%20tour%20brochure.pdf#page=4'};
+  const plans=bovard?bovardDirectory(live,house?null:obstacles):uscDirectory(live,dohenyDirectory(live));
+  const audience=house?.({part,plans,base:y});
+  // USC Libraries tour p4, Hall of Honor side. See map-ref: usc-doheny-lifts.
+  const attachLifts=bovard?null:dohenyLifts({group,plans,part,store,site,origin,yaw,
+    base:y,landing,extended,obstacles});
   const mesh=kit.mesh(group);
   const {position,normal}=mesh.geometry.attributes,uv=[];
   for(let i=0;i<position.count;i++){
@@ -328,22 +381,41 @@ export function uscArrival(origin,floor,site,yaw,bovard,extended=false,reading=f
     light.position.set(-7,4.1,0);group.add(light);
   }
   const lobby=bovard?bovardLighting(group,mesh,high,branches):null;
-  const id='1',live={building,revision,id,y:0,rooms,features,doors,furniture,links:[],
-    estimated:true,trainingEligible:false,source:bovard?
-      'https://trojanevents.usc.edu/wp-content/uploads/2022/09/Fact-Sheet-PDF.pdf#page=42':
-      'https://libraries.usc.edu/sites/default/files/2021-09/Doheny%20Memorial%20Library%20self-guided%20tour%20brochure.pdf#page=4'};
-  const plans=bovard?bovardDirectory(live):uscDirectory(live,dohenyDirectory(live));
+  // The USC access sheet identifies a separate automatic door facing
+  // Childs Way. It does not give an indoor landing or a traversable link.
+  const orientation=audience?'Trousdale Parkway · Estimated public seating and stairs':bovard?(stepped
+    ?t('usc.bovardEntry','Trousdale Parkway at top. The game entrance has stairs. Only the F1 lobby area is playable.')
+    :t('usc.bovardCore','Trousdale Parkway at top. Only the F1 lobby area is playable. Step-free access is unverified.'))
+    :t('usc.dohenyAccess',
+    'Alumni Park at top. Steps on the approach and inside the pavilion. The automatic door facing Childs Way is outside the playable area.');
+  // A directory patch may abut a live hallway. The guide paints all
+  // room rectangles first, so exclude the reference-only F1 regions.
+  if(!bovard)for(const r of plans.find(p=>p.id==='1').rooms)if(r.planOnly){
+    obstacles.push([r.x+r.w/2,0,r.z+r.d/2,r.w,2,r.d]);
+    // The mini displays the first segment only. Keep the warning on
+    // that segment for closed rooms and for reduced-footprint fallbacks.
+    const parts=r.name.split(' · ');
+    const status=parts.pop();
+    parts[0]+=' ('+status+')';
+    r.name=parts.join(' · ');
+  }
   const name=bovard?'Bovard Auditorium':'Doheny Memorial Library';
   const at=(u,v)=>rooms.find(r=>v>=r.x&&v<=r.x+r.w&&-u>=r.z&&-u<=r.z+r.d);
-  return {group,store,floor,update:lobby?.update??reference?.update,solids:createSolids([store]),floorAt:u=>floor+grade(-u),
+  const arrival={group,store,floor,update:lobby?.update??reference?.update,solids:createSolids([store]),floorAt:(u,v,feet=y)=>floor+(audience?audience.at(v,-u,feet):grade(-u)),
     // Keep the main terrain clip at the pavilion. The connected wing
     // has its own footprint outside that rectangle, excluding the court.
     extendsRoom:reading?(u,v)=>-u>=20.2&&-u<=64&&v>=-25.6&&v<=-11:undefined,
-    contains:extended||branches?(u,v)=>!!at(u,v):undefined,
-    mapAt(u,v){
+    contains:audience?(u,v)=>audience.within(v,-u):extended||branches?(u,v)=>!!at(u,v):undefined,
+    mapAt(u,v,feet=y){
+      if(audience){
+        const f=audience.deck(feet),r=f.rooms.findLast(a=>v>=a.x&&v<=a.x+a.w&&-u>=a.z&&-u<=a.z+a.d)
+        return {plans,id:f.id,x:v,z:-u,name,orientation,room:r?.name||f.floorLabel,planAngle:Math.PI/2-yaw,outline:true,obstacles,circulation:audience.circulation,
+          stairGuide:(site,goal,end,points)=>audience.stairGuide(site,goal,end,points,feet)}
+      }
       const room=at(u,v);
-      if(room)return {plans,id,x:v,z:-u,name,room:room.name||t('floor.stairs','Stairs'),planAngle:Math.PI/2-yaw,outline:true,obstacles};
+      if(room)return {plans,id,x:v,z:-u,name,orientation,room:room.name||room.locationLabel||t('floor.stairs','Stairs'),planAngle:Math.PI/2-yaw,outline:true,obstacles};
     },
     dispose(){reference?.dispose();lobby?.dispose();group.removeFromParent();mesh.geometry.dispose();mesh.material.dispose()}
   };
+  return attachLifts?attachLifts(arrival,orientation):arrival;
 }

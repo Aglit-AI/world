@@ -1,5 +1,6 @@
 import {t,number} from '../i18n.js';
 import {survey} from './systems.js';
+import {isNeutronStar,stellarName,starDetail} from './stellarCatalog.js';
 import {account} from '../account.js';
 
 const fold=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
@@ -30,7 +31,8 @@ export function places(ui,bodies,label,distance,choose){
     if(b.parent||b.id==='Moon')return t('space.satellites','Moons');
     if(b.galaxy)return t('space.galaxies','Galaxies');
     if(b.catalogPlanet||b.exoplanet)return t('exo.planets','Exoplanets');
-    if(b.type)return t('space.'+b.type,{hole:'Black hole',pulsar:'Pulsar',whiteDwarf:'White dwarf'}[b.type]);
+    if(isNeutronStar(b))return t('star.neutron','Neutron stars');
+    if(b.type)return stellarName(b);
     if(b.star||b.id==='Sun')return t('space.stellar','Stars');
     return t('space.planets','Planets');
   }
@@ -103,7 +105,7 @@ export function places(ui,bodies,label,distance,choose){
       mode===0?rows.filter(r=>planet||r.km>0).map(r=>r.body):
       mode===3?available.filter(b=>b.catalogPlanet?
         (b.search??=[b.id,b.alias,category(b)].map(compact).join('|')).includes(term):
-        fold(name(b)+' '+b.id+' '+category(b)+' '+(b.type?ui.detail(b)+' ':'')+(b.alias||'')+(b.id==='Mars'?' '+ui.site.textContent:'')).includes(query)):
+        fold(name(b)+' '+b.id+' '+category(b)+' '+(b.type||b.star?starDetail(b)+' ':'')+(b.alias||'')+(b.id==='Mars'?' '+ui.site.textContent:'')).includes(query)):
       available.filter(b=>!filter.value||category(b)===filter.value);
     const count=Math.max(1,Math.ceil(items.length/pageSize));
     page=Math.min(page,count-1);pages.hidden=count===1;
@@ -118,9 +120,11 @@ export function places(ui,bodies,label,distance,choose){
         const small=document.createElement('small');
         small.textContent=distance(rows.find(r=>r.body===item).km);button.append(small);
       }
-      if(mode!==0&&(item.type||item.unplaced)){
+      const kind=!planet&&(item.type||item.star||item.id==='Sun')?stellarName(item):'';
+      if(mode!==0&&(kind||item.unplaced)){
         const small=document.createElement('small');
-        small.textContent=item.candidate?t('hole.candidate','Black hole candidate'):item.type?category(item):t('exo.noDistance','Distance unknown');
+        small.textContent=item.type==='pulsar'&&item.id.endsWith(' Pulsar')?
+          t('star.singleNeutron','Neutron star'):kind||t('exo.noDistance','Distance unknown');
         button.append(small);
       }
       button.disabled=ui.target.disabled;
@@ -190,7 +194,10 @@ export function places(ui,bodies,label,distance,choose){
     planet=surface;
     layer=id;clear();version='';available=[];rows=[];
     key='world.space.favorites.v1.'+(account.state==='in'?account.who:'guest')+'.'+layer;
-    try{saved=JSON.parse(localStorage.getItem(key)||'[]').filter(s=>typeof s==='string');}catch{saved=[];}
+    try{
+      const ids=JSON.parse(localStorage.getItem(key)||'[]').filter(s=>typeof s==='string');
+      saved=[...new Set(ids.map(id=>id==='HYG 118441'?'Sirius B':id))];
+    }catch{saved=[];}
     if(layer==='1')loadCatalog();
     input.placeholder=layer==='1'?t('exo.search','Star, planet or black hole'):layer==='3'?t('space.lookup','Star name or HIP number'):t('space.search','Search destinations');
     input.setAttribute('aria-label',input.placeholder);

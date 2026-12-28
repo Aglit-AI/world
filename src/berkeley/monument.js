@@ -3,10 +3,21 @@ import {glazing} from './monumentGlazing.js';
 
 // Bearings from the four mapped supports, not the street grid. Local +Z
 // points down the Champs-Élysées on the arch. The map uses this same frame.
-const bearings={arch:1.13595,lattice:.799,broadcast:-.5857};
+const plans={
+  arch:{yaw:1.13595,halfWidth:22.5,halfDepth:11},
+  lattice:{yaw:.799,spacing:100,footing:25},
+  broadcast:{yaw:-.5857,spacing:80,footing:6.8}
+};
+// A player directly below the structure or beside any foot can inspect it.
+// The gaps between piers remain open in the physical and map geometry.
+export function monumentRange(type){
+  const {yaw,spacing,footing,halfWidth,halfDepth}=plans[type];
+  const c=Math.cos(yaw),s=Math.sin(yaw),w=halfWidth??(spacing+footing)/2,d=halfDepth??w;
+  return (dx,dz)=>Math.hypot(Math.max(0,Math.abs(dx*c-dz*s)-w),Math.max(0,Math.abs(dx*s+dz*c)-d));
+}
 export function monument(type,x,z,ground,{box,quad,tri,parent}){
   const base=ground(x,z),surfaces=[];
-  const yaw=bearings[type]??0,c=Math.cos(yaw),s=Math.sin(yaw);
+  const plan=plans[type]??plans.lattice,{yaw}=plan,c=Math.cos(yaw),s=Math.sin(yaw);
   const point=(u,h,v)=>[x+c*u+s*v,base+h,z-s*u+c*v];
   const block=(u,h,v,w,d,t,color)=>box(...point(u,h,v),w,d,t,yaw,color);
   // Use the solid structure for handholds, skipping trim and individual braces.
@@ -20,7 +31,7 @@ export function monument(type,x,z,ground,{box,quad,tri,parent}){
     // https://irem.univ-nantes.fr/wp-content/uploads/2022/07/arc-de-triomphe-demarche.pdf
     // Clear spans at paving level. No plinth or trim inside either opening.
     const stone='#e7cda3',shadow='#b39381';
-    const W=22.5,D=11,main=7.31,minor=4.22,pw=W-main,pd=D-minor;
+    const {halfWidth:W,halfDepth:D}=plan,main=7.31,minor=4.22,pw=W-main,pd=D-minor;
     const cx=W-pw/2,cz=D-pd/2;
     for(const a of sides)for(const b of sides){
       const u=a*cx,v=b*cz;
@@ -78,7 +89,7 @@ export function monument(type,x,z,ground,{box,quad,tri,parent}){
   // corner is a separate braced leg. Above it they merge into one shaft.
   // SETE: 125 m overall, 25 m per footing. Bunka: 80 m leg centres.
   // Tokyo's mapped foundation sides are ~6.8 m (the diagonal is ~9.6 m).
-  const footing=red?6.8:25,spacing=red?80:100;
+  const {footing,spacing}=plan;
   const firstWidth=red?5.6:23,plinth=red?7:4;
   const toe=[plinth,(spacing+firstWidth)/2,firstWidth];
   // H3–H27 from the tower elevation, in metres above its structural datum.
@@ -94,7 +105,7 @@ export function monument(type,x,z,ground,{box,quad,tri,parent}){
      [171.7,6.4],[181.1,5.93],[190.2,5.47],[199,5.03],[207.5,4.61],
      [215.65,4.32],[223.55,4.04],[231.2,3.78],[238.6,3.52],[245.75,3.27],
      [252.65,3.267],[253,1.5],[265,1.47],[277.3,1.35],[292.7,1.2],[305.2,1],[312.6,.75]]:
-    [toe,[19,52,14],[38,43,12],[57,35,10],[76,29,9],[96,24,8],[115,20],[135,16],[156,13],[179,10.5],[205,8],[231,6.4],[255,5.3],[276,4.5]];
+    [toe,[19,52,14],[38,43,12],[57.63,30.4,12.4],[76,25,10],[96,20,8],[115.73,17],[135,15],[156,13],[179,10.5],[205,8],[231,6.4],[255,5.3],[276.13,4.5],[288,4],[300,1.8]];
   // Derive a stepped profile from the same rings as the lattice. Keep
   // the four lower legs separate so the plaza under the tower stays open.
   for(let i=1;i<sections.length;i++){
@@ -171,32 +182,67 @@ export function monument(type,x,z,ground,{box,quad,tri,parent}){
       // Follow the taper to the first deck. Both haunches meet a leg.
       const arc=i=>{
         const t=i*Math.PI/20,h=12+37*Math.sin(t);
-        const r=h<19?61.5-(h-4)*9.5/15:h<38?52-(h-19)*9/19:43-(h-38)*8/19;
+        const r=h<19?61.5-(h-4)*9.5/15:h<38?52-(h-19)*9/19:43-(h-38)*12.6/19.63;
         return [43*Math.cos(t),h,r-.75];
       };
       for(let i=0;i<20;i++){
         const [a,b,v]=arc(i),[c,d,w]=arc(i+1);
         quad(p(a,b,v),p(c,d,w),p(c,d+1.45,w),p(a,b+1.45,v),iron);
-        if(b>18)strut([a,b,v],[a*.82,53,35],.34,brass);
+        if(b>18)strut([a,b,v],[a*.82,53,33],.34,brass);
       }
     }
   }
   const observationGlass=glazing(parent);
-  // Horizontal decks and mullions, with no opaque box behind the windows.
-  if(!red)for(const [h,w,d] of [[57,72,5],[115,43,6],[276,17,7]]){
-    block(0,h-d+.4,0,w+1,.8,w+1,shade);
-    block(0,h-.6,0,w+2,1.2,w+2,brass);
-    for(const side of sides){
-      const r=w/2,lo=h-d+.8,hi=h-1.2;
-      for(const swap of [false,true]){
-        const at=(u,y)=>swap?point(side*r,y,u):point(u,y,side*r);
-        observationGlass.pane(at(-r,lo),at(r,lo),at(r,hi),at(-r,hi));
-        for(let j=-4;j<=4;j++)box(...at(w*j/9,(lo+hi)/2),.42,hi-lo,.42,yaw,iron);
+  if(!red){
+    // OSM relations 4114839 and 4114842. The first floor looks down
+    // through an open centre. The four curved glass edges are approximated.
+    const first=57.63,half=35.1,inner=13,span=half-inner;
+    for(const side of sides)for(const swap of [false,true]){
+      const centre=side*(half+inner)/2;
+      const u=swap?centre:0,v=swap?0:centre;
+      const w=swap?span:2*half,d=swap?2*inner:span;
+      block(u,first-.39,v,w,.78,d,shade);
+      solid(u,v,w,d,first-.78,first,'roof');
+      const at=(a,h,b)=>swap?point(side*b,h,a):point(a,h,side*b);
+      const bar=(a,h,b,w,k,d,color)=>box(...at(a,h,b),swap?d:w,k,swap?w:d,yaw,color);
+      // The perimeter truss carries the first platform over the arches.
+      for(const h of [52.8,56.7])bar(0,h,half-.24,2*half,.52,.48,iron);
+      for(let j=-8;j<8;j++){
+        const a=j*half/8,b=(j+1)*half/8;
+        const y=j%2?52.8:56.7,z=j%2?56.7:52.8;
+        quad(at(a-.21,y,half-.24),at(a+.21,y,half-.24),
+          at(b+.21,z,half-.24),at(b-.21,z,half-.24),iron);
       }
-      for(const b of sides)block(side*r,h-d/2,b*r,.5,d,.5,iron);
+      for(const r of [inner,half]){
+        observationGlass.pane(at(-r,first,r),at(r,first,r),at(r,first+1.22,r),at(-r,first+1.22,r));
+        bar(0,first+1.22,r,2*r,.095,.1,brass);
+        solid(swap?side*r:0,swap?0:side*r,swap?.12:2*r,swap?2*r:.12,first,first+1.22,'wall','glass');
+      }
     }
-    solid(0,0,w,w,h-d,h-lip,'wall','glass');
-    solid(0,0,w+2,w+2,h-lip,h,'roof');
+    // Madame Brasserie, Pavillon Eiffel and Pavillon Ferrié occupy three sides only.
+    // The post spacing and eaves projection are inferred.
+    function glazedRoom(u,v,w,d,lo,hi){
+      block(u,lo+.32,v,w,.64,d,iron);
+      block(u,hi-.32,v,w+.4,.64,d+.4,brass);
+      for(const side of sides)for(const swap of [false,true]){
+        const half=(swap?d:w)/2;
+        const at=(a,h)=>swap?point(u+side*w/2,h,v+a):point(u+a,h,v+side*d/2);
+        observationGlass.pane(at(-half,lo+.64),at(half,lo+.64),at(half,hi-.64),at(-half,hi-.64));
+        const n=Math.ceil(half*2/3.6);
+        for(let k=0;k<=n;k++)box(...at(half*(2*k/n-1),(lo+hi)/2),.19,hi-lo-1.28,.19,yaw,iron);
+      }
+      solid(u,v,w,d,lo,hi-lip,'wall','glass');
+      solid(u,v,w+.4,d+.4,hi-lip,hi,'roof');
+    }
+    glazedRoom(.05,-24.05,26.3,14.5,first,64);
+    glazedRoom(24.65,-.55,13.5,25.9,first,64);
+    glazedRoom(-25.2,-.7,13.4,25.8,first,64);
+    block(0,115.33,0,40.3,.8,40.3,shade);
+    solid(0,0,40.3,40.3,114.93,115.73,'roof');
+    glazedRoom(0,0,36.7,36.7,115.73,120);
+    glazedRoom(0,0,17,17,276.13,281);
+    block(0,281.56,0,11,1.12,11,iron);
+    solid(0,0,11,11,281,282.12,'roof');
   }
   if(red){
     // H11/H12/H13 measure 27, 28 and 29 m across. The clipped corners
@@ -256,9 +302,9 @@ export function monument(type,x,z,ground,{box,quad,tri,parent}){
   }
   observationGlass.finish();
   // Include the terminal cap in the overall published height.
-  const start=red?312.6:276,height=red?333:330,cap=red?.28:1.4,step=(height-start-cap)/10;
+  const start=red?312.6:300,height=red?333:330,cap=red?.28:1.4,step=(height-start-cap)/10;
   for(let i=0;i<10;i++){
-    const w=red?1.4-.12*i:(10-i)*.59;
+    const w=red?1.4-.12*i:3.45-.24*i;
     block(0,start+(i+.5)*step,0,w,step,w,red?iron:i%2?cream:iron);
     solid(0,0,w,w,start+i*step,start+(i+1)*step);
   }

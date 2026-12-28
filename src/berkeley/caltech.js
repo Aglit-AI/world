@@ -3,21 +3,24 @@
 // OpenFreeMap 14/2815/6537, Dec 20 2026. Keep the streamed footprints,
 // including Caltech Hall's octagonal east end. Estimated exterior finishes.
 // Recesses are opaque. Beckman's south bay opens to a provisional hall.
+import {parsons} from './caltechParsons.js';
 import {baxter} from './caltechBaxter.js';
 import {dabneyGarden} from './caltechDabney.js';
 import {lookoutRoom,lookoutWindows} from './caltechLookout.js';
-import {recessWalks,coveredWalk} from './caltechArcades.js';
+import {recessWalks,coveredWalk,hallLanding} from './caltechArcades.js';
 import {hall9,hallFrame} from './caltechHallPlan.js';
 import {mountLights} from './beckmanLights.js';
 import {beckman} from './beckmanInterior.js';
 import {surface} from './campusMasonry.js';
 
 const walnutDoor='#4d3235',ivory='#f5ecd8',stone='#d5be99',bronze='#786047',shadow='#34404b';
+// Total heights for west, east and parsons from Overture 2026-12-16
+// (USGS lidar). Local grade and individual floor datums remain estimates.
 export const caltechSites=[
   ['Beckman Auditorium',34.139190,-118.125539,1692,13,1,'drum'],
-  ['Beckman Laboratories of Behavioral Biology',34.138427,-118.125893,2840,14,3,'west'],
-  ['Baxter Hall',34.138428,-118.125170,2668,14,3,'east'],
-  ['Parsons-Gates Hall',34.137365,-118.125903,687,10,2,'parsons'],
+  ['Beckman Laboratories of Behavioral Biology',34.138427,-118.125893,2840,17.2,3,'west'],
+  ['Baxter Hall',34.138428,-118.125170,2668,15.9,3,'east'],
+  ['Parsons-Gates Hall',34.137365,-118.125903,687,13.2,2,'parsons'],
   ['Dabney Hall',34.137327,-118.125328,901,11,2,'dabney'],
   ['Caltech Hall',34.136874,-118.126080,772,4.88,1,'tower']
 ];
@@ -40,6 +43,7 @@ export function caltech(data,frame){
     Object.assign(h,{name,height,levels,unknown:false,tiered:true,pitched:false,
       colour:drum?ivory:tower?'#aaa69b':'#e2cea9',shape:'flat',tile:drum?ivory:'#afa697',
       campusArt:{id:'caltech-'+style,style,center:[x,z],wall:drum?auditorium:facade,roof:drum?cone:null}});
+    if(style==='parsons')parsons(h,data);
     if(style==='east')baxter(h,data);
     if(style==='dabney')dabneyGarden(h,data);
     if(drum){
@@ -54,6 +58,7 @@ export function caltech(data,frame){
       recessWalks(h,cx,cz);
       const rim=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,c])=>[cx+hallFrame.width/2*a,cz+hallFrame.depth/2*c]);
       const cell=Array.from(data.cells.values()).find(c=>c.houses.includes(h));
+      hallLanding(h,cell);
       cell.houses.push({x:cx,z:cz,anchor,rim:[rim],size:hallFrame.width*hallFrame.depth,lift:height,height:43.9,
         levels:8,shape:'flat',tiered:true,unknown:false,colour:'#464447',tile:'#ccc5b9',
         campusArt:{id:'caltech-tower-upper',wall:upperHall,drawElevation:libraryWindows}});
@@ -221,7 +226,57 @@ function southElevation(b,kit){
   });
   mesh.addEventListener('dispose',()=>{geo.dispose();mat.dispose()});
   parent.add(mesh);
-  // District skips the standard face here. The existing elevated wall
-  // collider remains above the lintel and leaves the entrance below free.
+  // Estimated paired sliders under the transom. The visible passage and
+  // walkAt share the same sill, including when the terrain tile changes.
+  const art=b.campusArt,floor=base-b.lift+art.level;
+  if(Number.isFinite(floor)&&base-floor>1.9){
+    const h=base-floor,w=opening/2;
+    const paneGeo=new T.PlaneGeometry(w-.08,h-.12);
+    const panels=new T.InstancedMesh(paneGeo,mat,2);
+    const frameGeo=new T.BoxGeometry(),trim=new T.MeshLambertMaterial({color:0x584238});
+    const frames=new T.InstancedMesh(frameGeo,trim,12);
+    panels.name='Beckman · south sliding glass doors';
+    panels.userData.components=['west','east'].map(side=>({
+      id:'caltech-drum/south/door/'+side,glass:true,lightSource:false,estimated:true
+    }));
+    frames.name='Beckman · south door frames';
+    const pose=new T.Object3D();
+    function update(open){
+      for(let i=0;i<2;i++){
+        const sign=2*i-1,x=cx+sign*w*(.5+open),y=floor+h/2;
+        pose.position.set(x,y,cz+.24);pose.scale.set(1,1,1);pose.updateMatrix();
+        panels.setMatrixAt(i,pose.matrix);
+        let n=i*6;
+        function rail(dx,dy,dz,width,height,depth){
+          pose.position.set(x+dx,y+dy,cz+dz);pose.scale.set(width,height,depth);
+          pose.updateMatrix();frames.setMatrixAt(n++,pose.matrix);
+        }
+        for(const k of [-1,1]){
+          rail(k*(w-.06)/2,0,.24,.06,h,.08);
+          rail(0,k*(h-.09)/2,.24,w,.09,.08);
+        }
+        rail(0,1.02-h/2,.24,w,.08,.08);
+        rail(-sign*(w/2-.17),1.12-h/2,.32,.04,.46,.04);
+      }
+      panels.instanceMatrix.needsUpdate=frames.instanceMatrix.needsUpdate=true;
+    }
+    let amount=0,last=0;
+    update(amount);
+    for(const m of [panels,frames]){
+      m.boundingSphere=new T.Sphere(new T.Vector3(cx,floor+h/2,cz),opening+h);
+      parent.add(m);
+    }
+    panels.addEventListener('dispose',()=>paneGeo.dispose());
+    frames.addEventListener('dispose',()=>{frameGeo.dispose();trim.dispose()});
+    art.tickEntry=(px,pz)=>{
+      const near=Math.abs(px-cx)<w+.8&&Math.abs(pz-cz)<4.4;
+      if(amount===(near?1:0)){last=0;return}
+      const now=performance.now(),delta=last?Math.min(1,(now-last)/270):.08;
+      last=now;
+      amount=near?Math.min(1,amount+delta):Math.max(0,amount-delta);
+      if(near&&Math.abs(pz-cz)<1.2)amount=1;
+      update(amount);
+    };
+  }
   return true;
 }

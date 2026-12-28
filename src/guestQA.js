@@ -16,6 +16,23 @@ async function launch(){
   if(hosted){
     if(health.voice?.live!==false||auth.available!==true)return;
   }else if(auth.preview!==true||auth.available!==false)return;
+  // Real floor renderer in isolation. No WebGL, multiplayer, or saved position.
+  const plan=new URLSearchParams(location.search).get('plan');
+  if(plan){
+    const src='/v/'+health.version.id+'/src/';
+    const {indoorMap}=await import(src+'indoorMap.js');
+    let plans;
+    if(plan==='beckman')plans=(await import(src+'berkeley/beckmanPlan.js')).beckmanPlans;
+    else if(plan==='doe')plans=(await import(src+'berkeley/libraryPlans.js')).plans;
+    else if(plan==='denon'||plan==='deep-time')
+      plans=(await import(src+'berkeley/galleryPlans.js')).galleryPlans.filter(f=>f.building===plan);
+    if(!plans?.length)throw Error('Unknown floor plan');
+    document.title='World · '+plan+' · '+health.version.id;
+    document.body.style.cssText='margin:0;height:100dvh;--world-surface:#fff9ed;--world-ink:#193c3c;--world-gold:#eac464;--f-body:system-ui;--f-display:serif';
+    document.body.replaceChildren();
+    indoorMap(document.body,{name:plan,plans,id:plans[0].id,x:0,z:plan==='beckman'?21:0});
+    return;
+  }
   const frame=document.createElement('iframe');
   frame.credentialless=true;
   if(frame.credentialless!==true)return;

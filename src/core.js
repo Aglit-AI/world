@@ -641,6 +641,7 @@ export function createIntent() {
     skill: false, ult: false,     // edges
     interact: false, interactHeld: false, // edge / level
     switchTo: 0,                  // edge: 0 = none, 1..4 = party slot
+    dropHeld: false,              // sustained vertical movement underwater
     lockOn: false, drop: false,   // edges (toggle target lock / let go of a climb, cancel glide)
     menu: null,                   // edge: null | 'pause' | 'map' | 'character' | 'inventory' | 'quests' | 'starcall'
     confirm: false, cancel: false, // edges (menus, dialogue)

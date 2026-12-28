@@ -6,6 +6,8 @@
 const fromV=v=>2+.073*(1715-v),fromU=u=>1+.072*(u-741);
 export const bank={wall:fromU(455),face:[fromV(1438),fromV(1399)],
  x:fromV(1418.5),z:fromU(485)};
+// Shared fitted landings. X runs into the hall and positive Z points south.
+export const split={bottom:19,turn:24.5,end:27.7,axis:1,half:1.9,span:7,upper:5.4,deck:17.6};
 const studyBreak=(start,end)=>[(fromV(start)+fromV(end))/2,bank.wall,fromV(start)-fromV(end),0];
 export function westPlans(t=(key,text)=>text){
  const rooms=[
@@ -18,12 +20,9 @@ export function westPlans(t=(key,text)=>text){
   ['welcome','service',t('davis.welcome','Welcome Desk'),17.1,6,true],
   ['wellness','service',t('davis.wellness','Wellness Info Desk'),14,-13],
   ['pc','computer',t('davis.computers','Computers'),5.8,-15.7],
-  ['west-stair','stairs',t('davis.stairs','Stairs'),20.5,-24.4,true],
-  ['central-stair','stairs',t('davis.stairs','Stairs'),26,1,true],
-  ['west-lift','lift',t('davis.lift','Elevator'),bank.x,bank.z,true],
   ['west-wc','restroom',t('davis.wc','Restrooms'),21,-29,true]
  ].map(([id,kind,name,x,z,planOnly=false])=>({id,kind,name,x,z,to:[],estimated:true,planOnly}));
- const first={building:'ucd-3390',id:'1',revision:13,estimated:true,trainingEligible:false,y:0,rooms,features,
+ const first={building:'ucd-3390',id:'1',revision:15,estimated:true,trainingEligible:false,y:0,rooms,features,
   furniture:[[9,11,1.6,8],[13,-15,6,1.2],[5.5,-17,3,1.25],
    // Welcome, low divider and four clear screens. Photo-estimated lanes.
    [18.6,6,1.18,3.2],[4.95,-2.24,.25,3.12],
@@ -118,27 +117,9 @@ export function westPlans(t=(key,text)=>text){
   const pin=(key,kind,name,x,z,to=[])=>features.push({id:key,kind,name,x,z,to,estimated:true,
    confidence:'estimated',source:sheet,planOnly:true});
   const point=(key,kind,name,u,v)=>pin(key,kind,name,X(v),Z(u));
-  // The two lift banks and west stair align on each posted sheet.
-  // Only connect matching symbols. Links are map references, never travel.
-  const order=['LL','1','2','3','4'],i=order.indexOf(id);
-  const adjacent=[order[i-1],order[i+1]].filter(Boolean);
-  const lift=t('davis.lift','Elevator'),stairs=t('davis.stairs','Stairs'),rest=t('davis.wc','Restrooms');
-  pin('west-lift','lift',lift,bank.x,bank.z,order.filter(k=>k!==id));
-  if(id!=='4')pin('west-stair','stairs',stairs,X(746),Z(198),adjacent.filter(k=>k!=='4'));
-  pin('east-lift','lift',lift,X(183),Z(455),order.filter(k=>k!==id));
-  // Keep the sheet symbol on F3 separate from the modeled F1–F2 flights.
-  if(id!=='4')pin('central-stair','stairs',stairs,X(710),Z(379),
-   id==='2'?['1']:id==='LL'?['1']:[]);
+  const rest=t('davis.wc','Restrooms');
   pin(id+'-wc','restroom',rest,2+.073*(1715-v),1+.072*(u-741));
   wc.forEach(([px,py],n)=>point(id+'-wc-'+(n+1),'restroom',rest,px,py));
-  pin('south-stair','stairs',stairs,X(505),Z(549),adjacent);
-  // The lower-level southwest symbol has no counterpart on F1.
-  if(id==='LL')pin('southwest-stair','stairs',stairs,X(680),Z(536));
-  if(id==='2'||id==='3')pin('southwest-stair','stairs',stairs,X(665),Z(532),[id==='2'?'3':'2']);
-  if(id!=='LL'){
-   pin('north-stair','stairs',stairs,X(111),Z(190),adjacent);
-   pin('northeast-stair','stairs',stairs,X(110),Z(454),adjacent);
-  }
   if(id==='LL'){
    point('LL-pc','computer','IET 91',291,844);
    point('LL-print','printer',printer,337,852);
@@ -149,16 +130,6 @@ export function westPlans(t=(key,text)=>text){
   result.push({building:first.building,id,revision:first.revision,floorLabel:id+' · '+title,
    estimated:true,trainingEligible:false,planOnly:true,frame,floorOrder:id==='LL'?0:Number(id),y:null,rooms,doors:openings[id],furniture:[],
    links:[],source:first.source,sheet,features});
- }
- for(const f of first.features){
-  if(f.id==='west-lift')f.to=['LL','2','3','4'];
-  if(f.id==='west-stair'||f.id==='central-stair')f.to=['LL','2'];
- }
- first.features.push({...mark('1',['east-lift','lift',t('davis.lift','Elevator'),892,359]),
-  id:'east-lift',source:first.sheet,confidence:'estimated',to:['LL','2','3','4']});
- for(const [key,u,v] of [['south-stair',527,505],['north-stair',190,111],['northeast-stair',454,110]]){
-  first.features.push({id:key,kind:'stairs',name:t('davis.stairs','Stairs'),x:X(v),z:Z(u),
-   source:first.sheet,to:key==='south-stair'?['LL','2']:['2'],confidence:'estimated',planOnly:true,estimated:true});
  }
  // Outside the playable west segment use pins, never walkable room envelopes.
  for(const [id,kind,name,u,v] of [
@@ -179,7 +150,7 @@ export function westPlans(t=(key,text)=>text){
  ])first.features.push({id,kind,name,x:X(v),z:Z(u),to:[],source:first.sheet,
   planOnly:true,confidence:'estimated',estimated:true});
  const second=result.find(f=>f.id==='2');
- second.y=5.4;
+ second.y=split.upper;
  // F2 microform station and chair. Estimated fit around the published pin.
  const reader=second.features.find(f=>f.id==='reader');
  second.furniture=[[reader.x,reader.z,.86,1.55],[reader.x-.79,reader.z,.47,.48]];
@@ -188,17 +159,57 @@ export function westPlans(t=(key,text)=>text){
  second.shelves=[-11,12].flatMap(z=>[5.3,8.5,11.7].map(x=>[x,z,.72,5.6]));
  // Do not paint Reference Collection across the open stairwell.
  const reference=second.rooms.find(r=>r.name===label('reference','Reference Collection'));
- reference.w=17.6-reference.x;
+ const {bottom,turn,end,axis,half,span,deck}=split;
+ const north=axis-span,south=axis+span,center=(turn+end)/2;
+ // Stop reference shading at the actual cross aisle. Leave the stairwell clear.
  const landing=label('landing','Second-floor landing');
- // The open well between the return flights has no walkable deck.
- for(const [x,z,w,d] of [[15.2,bank.wall,2.4,21-bank.wall],[17.6,bank.wall,10.1,-6-bank.wall],[17.6,8,10.1,13]]){
-  second.rooms.push({name:x===15.2?landing:'',kind:'hall',x,z,w,d,planOnly:true,
+ const deckStart=15.2;
+ reference.w=deckStart-reference.x;
+ for(const [x,z,w,d] of [[deckStart,bank.wall,deck-deckStart,21-bank.wall],
+   [deck,bank.wall,end-deck,north-bank.wall],[deck,south,end-deck,21-south]]){
+  second.rooms.push({name:x===deckStart?landing:'',kind:'hall',x,z,w,d,planOnly:true,
    estimated:true,confidence:'estimated',source:second.sheet});
  }
- Object.assign(first.features.find(f=>f.id==='central-stair'),{x:19,z:1});
- Object.assign(second.features.find(f=>f.id==='central-stair'),{x:26,z:-6});
- second.features.push({id:'central-return-south',kind:'stairs',name:t('davis.stairs','Stairs'),
-  x:26,z:8,to:['1'],estimated:true,confidence:'estimated',source:second.sheet,planOnly:true});
+ // The graphic uses the very same runs as the collision surfaces.
+ function stairArea(f,x,z,w,d){
+  f.rooms.push({name:'',kind:'stairs',x,z,w,d,planOnly:true,estimated:true,
+   confidence:'estimated',source:f.sheet});
+ }
+ stairArea(first,bottom,axis-half,turn-bottom,2*half);
+ stairArea(first,turn,axis-half,end-turn,2*half);
+ stairArea(second,turn,north,end-turn,span-half);
+ stairArea(second,turn,axis+half,end-turn,span-half);
+ // Published symbols are location evidence. They do not identify an
+ // operating car, a service pattern or an accessible path between levels.
+ for(const f of result){
+  const id=f.id;
+  function add(key,kind,code,text,x,z,to=[]){
+   f.features.push({id:key,kind,name:label(code,text),x,z,to,estimated:true,
+    confidence:'estimated',planOnly:true,source:f.sheet});
+  }
+  function stairs(key,code,text,u,v){
+   add(key,'stairs',code,text,fromV(v),fromU(u));
+  }
+  add('west-lift','lift','westLift','West elevators',bank.x,bank.z);
+  add('east-lift','lift','eastLift','East elevators',fromV(357),fromU(893));
+  // F4 also shows the west stair beside the bank. Only the central stair is absent there.
+  stairs('west-stair','westStair','West stairs',389,1466);
+  if(id==='1'){
+   add('central-stair','stairs','grandStair','Grand stairs',bottom,axis,['2']);
+  }else if(id==='2'){
+   add('central-stair','stairs','grandNorth','Grand stairs · north landing',center,north,['1']);
+   add('central-return-south','stairs','grandSouth','Grand stairs · south landing',center,south,['1']);
+  }else if(id!=='4')stairs('central-stair','centerStair','Central stairs',744,1394);
+  const u=id==='LL'?1059:id==='1'?1028:1079;
+  stairs('south-stair','southStair','South stairs',u,988);
+  if(id==='LL'||id==='2'||id==='3'){
+   stairs('southwest-stair','swStair','Southwest stairs',1050,id==='LL'?1337:1306);
+  }
+  if(id!=='LL'){
+   stairs('north-stair','northStair','North stairs',373,218);
+   stairs('northeast-stair','neStair','Northeast stairs',890,218);
+  }
+ }
  return result;
 }
 export const plans=westPlans();

@@ -27,7 +27,7 @@ export function northGateHall(b,{i,ring,sign,ground,box,tri,quad,signs,store,off
   const mx=(x+u)/2,mz=(z+v)/2,top=surveyRoof(b).edge(0,i);
   const point=(a,y,d)=>[mx+nz*a+nx*d,y,mz-nx*a+nz*d];
   const grade=a=>ground(mx+nz*a,mz-nx*a);
-  const block=(a,y,d,w,h,t,color)=>box(...point(a,y,d),w,h,t,yaw,color);
+  const block=(a,y,d,w,h,t,color,role)=>box(...point(a,y,d),w,h,t,yaw,color,role);
   const court=i>=4&&i<=11;
   const threshold=i===5?[7,6]:i===14?[15]:i===1?[2]:[];
   const doors=threshold.map(k=>(ring[k][0]-mx)*nz-(ring[k][1]-mz)*nx)
@@ -54,7 +54,7 @@ export function northGateHall(b,{i,ring,sign,ground,box,tri,quad,signs,store,off
   function lights(a,w,lo,hi,cols,rows){
     const mid=(lo+hi)*.5;
     block(a,mid,.086,w+.15,hi-lo+.17,.14,sash);
-    block(a,mid,.164,w,hi-lo,.04,glass);
+    block(a,mid,.164,w,hi-lo,.04,glass,'pane');
     for(let n=1;n<cols;n++)block(a+w*(n/cols-.5),mid,.2,.047,hi-lo,.048,sash);
     for(let n=1;n<rows;n++)block(a,lo+(hi-lo)*n/rows,.2,w,.05,.05,sash);
     block(a,lo-.093,.16,w+.27,.105,.31,beam);

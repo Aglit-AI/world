@@ -3,26 +3,19 @@ import {hasSurface} from './surface.js';
 import {envelope,photosphere} from './cloudDeck.js';
 import {mu,LIGHT_SPEED} from './physical.js';
 import {discs} from './discs.js';
-import {poweredSpeed} from '../pet/travel.js';
+import {flightSpeed,descentSpeed} from '../pet/travel.js';
 import * as T from 'three';
 import {LY,position,sightline,projectGlobe,globe,dispose} from './models.js';
 import {radiusOf} from './sky.js';
 import {t,number} from '../i18n.js';
 import {compactKm,shortDistance} from '../distance.js';
 
-// Hold at light speed briefly before continuing to interstellar speeds.
-// Full sustained thrust beyond it doubles speed every two seconds.
+// Sustained boost continues through light speed. Above three light-years
+// per second the intergalactic drive doubles speed every two seconds of burn.
 const cruise=3*LY;
 export const limit=1e9*LY;
 export function compactLy(km){
   return km<.01*LY?compactKm(km):number(km/LY,{notation:'compact',maximumFractionDigits:2})+' '+t('space.ly','ly');
-}
-
-// Close to a world, movement alone remains steerable. A shallow power
-// curve lets short transfers build speed without running away at lunar
-// distances. Only an explicit boost can reach light speed and beyond.
-function localSpeed(gap){
-  return Math.min(.20*LIGHT_SPEED,110+.44*gap/(1+(gap/3000)**.45));
 }
 
 // Powered approach only. Distances are kilometres above the actual ground.
@@ -36,14 +29,15 @@ function closingLimit(gap,body){
     const rate=T.MathUtils.lerp(1.16,.52,T.MathUtils.smoothstep(h/body.radius,.04,.32));
     return .0045+h*rate;
   }
-  const normal=.0017+h*(.30+.60*h/(h+.45)+.65*h/(h+200));
+  const near=descentSpeed(h*1000)*.001;
+  const normal=T.MathUtils.lerp(near,.0017+h*(.9+.65*h/(h+200)),T.MathUtils.smoothstep(h,2,20));
   if(!hasSurface(body)&&body?.id!=='Earth')return normal;
   // Give each limb time to grow across the viewport, then hand back
   // the same low-speed controls. This only affects powered radial closure.
   const fraction=h/body.radius;
   const entry=(1-T.MathUtils.smoothstep(fraction,3,26))*T.MathUtils.smoothstep(h,.15,45)*
     (envelope(body)?T.MathUtils.smoothstep(fraction,.004,.15):1);
-  return T.MathUtils.lerp(normal,.0017+.52*h,entry);
+  return T.MathUtils.lerp(normal,.003+.72*h,entry);
 }
 
 // Keep the camera at zero and project nearby bodies by their angular radius.
@@ -53,7 +47,7 @@ export function pilot(scene,observer,signal,terrain,G){
   const lights=discs(scene);
   const targets=[],pool=[],nearbyStars=new Set();
   const meshes=new Map(),pending=new Set(),failed=new Map();
-  let held=0,reference=null;
+  let reference=null;
   // A saved flight below the nominal edge of the atmosphere must resume
   // at its true height until the local terrain supplies its elevation.
   let earthFloor=6371.002;
@@ -62,7 +56,7 @@ export function pilot(scene,observer,signal,terrain,G){
   let primary=null;
   const state={free:false,orbit:false,rate:0,t:0,thrust:0,near:null,region:'',visible:[]};
   function reset(){
-    lights.hide();terrain.clear();primary=null;state.free=state.orbit=false;reference=null;held=0;velocity.setScalar(0);state.near=null;state.rate=state.thrust=0;
+    lights.hide();terrain.clear();primary=null;state.free=state.orbit=false;reference=null;velocity.setScalar(0);state.near=null;state.rate=state.thrust=0;
     state.visible.length=0;
     for(const mesh of meshes.values())dispose(mesh);
     meshes.clear();
@@ -166,7 +160,6 @@ export function pilot(scene,observer,signal,terrain,G){
     }
     if(dt>0){
       if(guided){
-        held=0;
         nav.guide(dt,date,state.boost);
       }else if(power){
         // Fine control near a surface. Sustained thrust crosses the scales
@@ -185,39 +178,34 @@ export function pilot(scene,observer,signal,terrain,G){
           wanted.y-=wanted.z*it.aimY/projection[5];
         }
         wanted.normalize().applyQuaternion(camera.quaternion);
+        // At the camera pole remove the tiny residual sideways component.
+        if((rock||floor&&source?.body.id==='Earth'&&Number.isFinite(state.inwardLimit))&&wanted.dot(state.up)<-.999999)
+          wanted.copy(state.up).negate();
         const star=photosphere(active);
-        const down=star?-wanted.dot(state.up):0;
+        let down=star?-wanted.dot(state.up):0;
+        // At the photosphere a shallow aim into the surface should skim it.
+        // Project the blocked part of thrust out before applying the burn.
+        // Keep a straight dive radial instead of amplifying tiny aim errors.
+        if(star && down>0 && down<.995 && closest<.25){
+          const skim=(1-T.MathUtils.smoothstep(closest,.001,.25))*
+            (1-T.MathUtils.smoothstep(down,.8,.995));
+          wanted.addScaledVector(state.up,down*skim).normalize();
+          down=-wanted.dot(state.up);
+        }
         const approach=star?T.MathUtils.smoothstep(down,.025,.23):0;
         let speed;
         if(!state.boost||currentSpeed<c*.99999){
           // Recompute the burn at the current distance, even on one continuous
           // press from the ground. Extra thrust applies only on stellar entry.
-          const base=T.MathUtils.clamp(closest*(.008+.12*approach),.032,300+1500*approach);
-          const open=closest/(closest+5);
-          const speedup=1+open*(state.boost?2.3:2.3-.85*T.MathUtils.smoothstep(closest,100,4000));
-          speed=Math.min(c,poweredSpeed(currentSpeed*1000,burn*speedup,base*1000)/1000);
+          speed=Math.min(c,flightSpeed(currentSpeed*1000,burn,closest*1000,state.boost,approach)/1000);
           if(!state.boost){
-            const cap=Math.max(localSpeed(closest),approach*Math.min(.20*c,closest*2.6));
+            const cap=.20*c; // Same cruise ceiling at every altitude.
             // Release boost without discarding the current flight heading.
             speed=currentSpeed>cap?cap+(currentSpeed-cap)*Math.exp(-dt*4):Math.min(speed,cap);
           }
-          held=state.boost?Number.EPSILON:0;
-        }else{
-          held+=burn;
-          if(held<3&&currentSpeed<=c*1.00001)speed=c;
-          else if(currentSpeed<cruise)speed=Math.min(cruise,currentSpeed*Math.exp(.75*burn));
-          else speed=Math.min(limit,currentSpeed*2**(burn/2));
-        }
-        if(star){
-          // Braking only the radial component can fling an angled approach
-          // past the limb at light speed. Scale the whole commanded vector
-          // during descent. Leave ascent, ballistic orbits and flybys free.
-          const skim=(1-T.MathUtils.smoothstep(closest,.25,4))*
-            (1-T.MathUtils.smoothstep(-down,0,.12));
-          const braking=Math.max(approach,skim);
-          const limit=state.inwardLimit/Math.max(.33,down)+.036;
-          if(braking>0&&speed>limit)speed=limit/(braking+(1-braking)*limit/speed);
-        }
+        }else if(currentSpeed<cruise){
+          speed=Math.min(cruise,currentSpeed*Math.exp(.75*burn));
+        }else speed=Math.min(limit,currentSpeed*2**(burn/2));
         wanted.multiplyScalar(speed);
         // A narrow capture cone makes distant bodies reachable on touch.
         // Never turn the camera or affect strafing, reverse or radial thrust.
@@ -251,11 +239,11 @@ export function pilot(scene,observer,signal,terrain,G){
             if(target.body===terrain.body)delta.copy(terrain.relative).negate().normalize();
             else delta.subVectors(target.center,observer).normalize();
             if(delta.dot(wanted)>speed*.9994){
-              const gap=Math.max(0,target.d-target.r*surface(target.body));
-              // Keep approach braking, but never redirect a mouse burn
-              // toward a nearby marker or the last map selection.
-              if(!mouse)wanted.copy(delta);
-              wanted.setLength(Math.min(speed,closingLimit(gap,target.body)));
+              const gap=target.body===active?closest:Math.max(0,target.d-target.r*surface(target.body));
+              // Preserve transverse velocity when braking toward a target.
+              if(!mouse)wanted.copy(delta).multiplyScalar(speed);
+              const excess=wanted.dot(delta)-closingLimit(gap,target.body);
+              if(excess>0)wanted.addScaledVector(delta,-excess);
             }
           }
         }
@@ -268,7 +256,6 @@ export function pilot(scene,observer,signal,terrain,G){
           velocity.normalize().lerp(wanted.normalize(),alpha).setLength(targetSpeed);
         }else velocity.lerp(wanted,alpha);
       }else{
-        held=0;
         if(!state.free)velocity.multiplyScalar(Math.exp(-1.35*dt));
         else kick();
         if(!state.free&&velocity.length()<.0001)velocity.setScalar(0);
@@ -281,7 +268,7 @@ export function pilot(scene,observer,signal,terrain,G){
       // Keep tangential momentum, including on an unpowered orbital pass.
       if(!state.free){
         for(const {body,center,d,r} of targets){
-          if(body===guided||body===terrain.body||body.craft||body.minor||(body.center&&!hasSurface(body))||d>r*800)continue;
+          if(body===guided||body===terrain.body||(floor&&body.id==='Earth'&&Number.isFinite(state.inwardLimit)&&!rock)||body.craft||body.minor||(body.center&&!hasSurface(body))||d>r*800)continue;
           delta.subVectors(center,observer).normalize();
           const inward=velocity.dot(delta);
           const max=closingLimit(d-r*surface(body),body);
@@ -312,7 +299,7 @@ export function pilot(scene,observer,signal,terrain,G){
         if(chord>0&&along-Math.sqrt(chord)<step){
           step=Math.max(0,along-Math.sqrt(chord));
 
-          velocity.setScalar(0);held=0;state.free=false;
+          velocity.setScalar(0);state.free=false;
         }
       }
       if(rock)terrain.finish(wanted.multiplyScalar(step),velocity,state);
@@ -328,7 +315,7 @@ export function pilot(scene,observer,signal,terrain,G){
     }
     state.thrust=power?Math.min(1,.15+Math.log1p(state.rate)/36):0;
     state.visible.length=0;state.near=null;
-    model.visible=false;lights.begin(camera);
+    model.visible=false;lights.begin(camera,observer);
     let best=Infinity;
     for(const {body,center,r} of targets){
       delta.subVectors(center,observer);
@@ -398,7 +385,7 @@ export function pilot(scene,observer,signal,terrain,G){
   }
   // The same sky surrounds map arrivals and transfers before manual steering.
   function background(camera,bodies,date,current,destination){
-    lights.begin(camera);
+    lights.begin(camera,observer);
     for(const body of bodies){
       if(body===current||body===destination||body.center&&!body.exoplanet||body.craft||body.minor||body.galaxy||!body.radius)continue;
       const center=sightline(body,date,observer),d=delta.subVectors(center,observer).length();

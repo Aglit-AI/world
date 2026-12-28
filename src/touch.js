@@ -50,7 +50,7 @@ const VB = {}; for (const b of PAD) VB[b[0]] = b[1];
 
 const T = {
   root: null, hud: null, zones: null, pad: null, lookZone: null,
-  stick: null, knob: null, dismount: null, btn: {}, visible: false, device: 'none',
+  stick: null, knob: null, btn: {}, visible: false, device: 'none',
   stickId: null, sx: 0, sy: 0, radius: 56, looks: new Map(), downs: new Map(),
   cdSig: '', raf: 0, built: false, busy: false,
 };
@@ -135,16 +135,6 @@ function bindInteraction() {
     inp('setVirtualButton', 'interact', true);
     inp('setVirtualButton', 'interact', false);
   });
-  // Dismount is not a focus target. Offer it in the same slot only when free.
-  const button = T.dismount = document.createElement('button');
-  button.type = 'button';
-  button.className = 'hud-prompt tc-dismount';
-  button.innerHTML = '<span class="pr-verb">' + msg('pets.dismount', 'Dismount') + '</span>';
-  button.addEventListener('click', () => {
-    const mount = G.sys.mount;
-    if (!G.sys.space && G.mode === 'play' && !G.focus && !G.uiHold && mount?.isRiding() && !mount.isOpen()) mount.dismount();
-  });
-  prompt.after(button);
 }
 
 function bindButton(n) {
@@ -363,7 +353,7 @@ function frame() {
     T.btn.jump.querySelector('.tc-g').innerHTML = svg(G.sys.space || swimming || rising || G.player.grounded ? GLYPH.jump : gliding ? GLYPH.drop : GLYPH.fly);
   }
   const lock = T.btn.lock, p = G.player;
-  T.dismount.classList.toggle('on', !!(!G.sys.space && G.sys.real && !G.focus && !G.uiHold && G.sys.mount?.isRiding()));
+
   lock.classList.toggle('off', !!G.settings.autoTarget && !p.lockOn && !p.targetId && !G.combat.inCombat && !lock.classList.contains('down'));
 }
 

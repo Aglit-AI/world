@@ -2,9 +2,25 @@
 // and the 2025 Garden of Associates images. The archival proportions
 // are a study. No registration of today's indoor visitor boundary.
 import {gardenSite,gardenSurfaces} from './caltechGarden.js';
+import {gardenBoundary} from './caltechGardenBounds.js';
+import {box as solid} from '../climb/solids.js';
 import {surface} from './campusMasonry.js';
 
-export const gardenAxis=4061;
+export const gardenAxis=4061,gardenPitch=6.73;
+// April 2026 accessibility sheet, west wing. Symbols locate a bay,
+// not a surveyed threshold. The north door is on Library plan 67021769.
+export const dabneySouth=[4021,1451],dabneyNorth=[4020.5,1371];
+export const dabneyPath=[[3994.2,1448.25],[3998.64,1457.61],[4020.28,1457.32],[4052.34,1456.89]];
+const landingDepth=1.8,treadDepth=.35,approach=landingDepth+2*treadDepth;
+// Place directory symbols on exterior surfaces, never in a closed leaf.
+// The actual portal locations remain separate from the viewing points.
+export function dabneyStops(metresPerUnit){
+  return {
+    library:[dabneyNorth[0],dabneyNorth[1]-landingDepth/2/metresPerUnit],
+    lounge:[gardenAxis,1430-1.2/metresPerUnit],
+    hall:dabneyPath[2]
+  };
+}
 export function dabneyGarden(h,data){
   const ring=h.rim[0];
   // Tile 14/2815/6537. Inner north wall (4036,1430) to (4093,1430).
@@ -16,8 +32,56 @@ export function dabneyGarden(h,data){
   const [x,z]=ring[edge],[u]=ring[(edge+1)%ring.length];
   h.anchor={x:x+(u-x)*(gardenAxis-4036)/57,z};
   const cell=Array.from(data.cells.values()).find(c=>c.houses.includes(h));
+  let grade,plazaHeight;
+  const library=(edge+ring.length-2)%ring.length,south=(edge+2)%ring.length;
+  const matched=ring.length===6&&Math.abs(ring[library][1]-z+(u-x)*59/57)<.15&&
+    Math.abs(ring[south][1]-z-(u-x)*21/57)<.15;
+  if(matched){
+    h.campusArt.door={x:(ring[library][0]+x)/2,z:ring[library][1]};
+    // Exterior steps only. Do not activate a library floor on the terrace.
+    h.campusArt.mapAt=()=>undefined;
+    // A custom blockedAt replaces the street footprint query. Keep the
+    // whole hall and include the private court behind the three gates.
+    // Follow the two outer wings back from the east wall to the library.
+    if(cell?.sites&&h.rim.length===1){
+      const unit=(u-x)/57;
+      const outline=[ring[library],...gardenBoundary.map(([a,b])=>
+        [h.anchor.x+(a-gardenAxis)*unit,z+(b-1430)*unit]),
+        ring[south],ring[(south+1)%ring.length]];
+      const xs=outline.map(p=>p[0]),zs=outline.map(p=>p[1]);
+      const left=Math.min(...xs)-.5,right=Math.max(...xs)+.5;
+      const north=Math.min(...zs)-.5,bottom=Math.max(...zs)+.5;
+      h.campusArt.blockedAt=(px,pz)=>{
+        if(px<left||px>right||pz<north||pz>bottom)return false;
+        let inside=false;
+        for(let i=0,j=outline.length-1;i<outline.length;j=i++){
+          const [a,b]=outline[j],[c,d]=outline[i],dx=c-a,dz=d-b;
+          const t=Math.max(0,Math.min(1,((px-a)*dx+(pz-b)*dz)/(dx*dx+dz*dz||1)));
+          // Half wall thickness plus the player radius at a closed leaf.
+          if((px-a-t*dx)**2+(pz-b-t*dz)**2<.25)return true;
+          if((b>pz)!==(d>pz)&&px<a+dx*(pz-b)/dz)inside=!inside;
+        }
+        return inside;
+      };
+    }
+  }
   if(cell?.sites){
-    gardenSite(cell,h.anchor);
+    gardenSite(cell,h.anchor,(u-x)/57,gardenAxis,(ground,store,offset)=>{
+      grade=ground;
+      if(!matched)return;
+      const X=(ring[library][0]+x)/2,Z=ring[library][1];
+      const terrace=northTerrace(ground,X,Z);
+      h.campusArt.walkAt=(px,pz)=>{
+        const garden=plazaHeight?.(px,pz);
+        if(garden!=null)return garden;
+        if(Math.abs(px-X)>2.05||pz>Z||pz<Z-approach)return;
+        return terrace.find(([c,d])=>Z-pz<=c+d/2)?.[2];
+      };
+      if(!store)return;
+      for(const [c,d,y] of terrace){
+        store.add(solid(offset.x+X,offset.z+Z-c,2.05,d/2,0,offset.y+y-.85,offset.y+y,'smooth'));
+      }
+    });
     // Leave mapped trees and the planted perimeter alone. Do not scatter
     // procedural trunks on the central paving or either public path.
     for(const c of data.cells.values())if(c.trees?.length)c.trees=c.trees.filter(([u,v,type])=>{
@@ -27,7 +91,15 @@ export function dabneyGarden(h,data){
         a>0&&a<15.8&&Math.abs(d+7.43)<1.4);
     });
   }
-  h.campusArt.drawElevation=(b,kit)=>kit.i===edge&&gardenFront(b,kit);
+  h.campusArt.drawElevation=(b,kit)=>{
+    if(kit.i===edge){
+      const surfaceHeight=gardenSurfaces(kit);
+      if(surfaceHeight)plazaHeight=surfaceHeight;
+      return gardenFront(b,kit);
+    }
+    if(!matched||!grade||kit.i!==library&&kit.i!==south)return false;
+    return endEntry(b,kit,grade,kit.i===library);
+  };
 }
 
 function arch(T,r,h){
@@ -36,11 +108,11 @@ function arch(T,r,h){
   p.absarc(0,h,r,0,Math.PI,false);p.closePath();
   return p;
 }
-const frame='#483834',oak='#875839';
+const frame='#593032',oak='#875839';
 function gardenFront(b,kit){
   const {T,parent,base,top,box,x,z,u,l}=kit;
-  gardenSurfaces(kit);
-  const floor=base+.17,spring=2.79,r=1.68,pitch=6.73,center=b.anchor.x;
+
+  const floor=base+.17,spring=2.79,r=1.68,pitch=gardenPitch,center=b.anchor.x;
   const wall=new T.Shape();
   wall.moveTo(0,-1.5);wall.lineTo(l,-1.5);wall.lineTo(l,top-base);wall.lineTo(0,top-base);wall.closePath();
   const offsets=[-pitch,0,pitch];
@@ -88,6 +160,18 @@ function gardenFront(b,kit){
       for(const y of [.84,1.48,2.1])bar(sign*1.39,y,.46,.046);
       box(a+sign*.13,floor+1.15,z+.023,.035,.39,.06,0,'#b78b57');
     }
+    // Divided wood lights and repeated diagonal tracery in the
+    // library gallery and Pasadena's 2006 restoration photograph.
+    for(const side of [-1,1]){
+      bar(side*.565,1.68,.042,1.75);
+      for(const y of [1.22,1.69,2.15])bar(side*.565,y,1.05,.038);
+    }
+    for(let j=-4;j<4;j++){
+      const x0=j*.32,x1=x0+.32,y0=spring+.07,y1=spring+.58;
+      const a0=j%2?y1:y0,a1=j%2?y0:y1;
+      kit.quad([a+x0,floor+a0-.03,z+.055],[a+x0,floor+a0+.03,z+.055],
+        [a+x1,floor+a1+.03,z+.055],[a+x1,floor+a1-.03,z+.055],frame);
+    }
     return {id:'caltech-dabney/garden/bay/'+i,glass:true,lightSource:false};
   });
   windows.addEventListener('dispose',()=>{panes.dispose();glass.dispose()});parent.add(windows);
@@ -111,5 +195,95 @@ function gardenFront(b,kit){
   const {band}=surface(x,z,1,0,kit);
   band(l/2,floor+6.12,.18,l,.16,.46,'#b89a73');
   band(l/2,floor+6.33,.27,l,.26,.67,'#755441');
+  return true;
+}
+
+// First-floor north library door. The photograph shows a tiled terrace
+// and three rises. Lengths are estimates, sampled from the outside grade.
+function northTerrace(ground,x,z){
+  const y=ground(x,z-approach);
+  return [[landingDepth/2,landingDepth,y+.45],
+    [landingDepth+treadDepth/2,treadDepth,y+.30],
+    [approach-treadDepth/2,treadDepth,y+.15]];
+}
+
+function endEntry(b,kit,ground,north){
+  const {T,parent,x,z,l,base,top}=kit;
+  const dir=north?1:-1,{band,p,yaw}=surface(x,z,dir,0,kit);
+  const a=north?l/2:l*(4093-dabneySouth[0])/88,X=x+dir*a;
+  const steps=north?northTerrace(ground,X,z):[];
+  const floor=north?steps[0][2]:ground(X,z)+.035;
+  const radius=north?1.02:1.21,height=north?3.08:3.28;
+  const id='caltech-dabney/'+(north?'library-north':'hall-south');
+  const stone='#c2ac8c',stucco='#e5d4b6',bronze='#47352b';
+  // Build to the jambs. No shell or painted window behind either door.
+  const wall=(lo,hi,bottom,cap)=>band((lo+hi)/2,(bottom+cap)/2,-.22,
+    hi-lo,cap-bottom,.44,stucco);
+  wall(0,a-radius,base-2,top);wall(a+radius,l,base-2,top);
+  wall(a-radius,a+radius,base-2,floor);wall(a-radius,a+radius,floor+height,top);
+  for(const s of [-1,1]){
+    band(a+s*(radius+.13),floor+height/2,.03,.26,height,.5,stone);
+    band(a+s*(radius-.048),floor+height/2,-.23,.096,height,.34,bronze);
+  }
+  band(a,floor+height+.16,.03,radius*2+.52,.32,.49,stone);
+  band(a,floor-.05,-.15,2*radius,.1,.48,stone);
+  band(l/2,top-.22,.06,l,.32,.47,'#965640');
+  function panel(key,w,h,d,y,c,material,glass){
+    const geo=glass?new T.PlaneGeometry(w,h):new T.BoxGeometry(w,h,d),mesh=new T.Mesh(geo,material);
+    mesh.name='Dabney · '+key;
+    mesh.position.set(...p(a,y,c));mesh.rotation.y=yaw;
+    mesh.userData.components=[{id:id+'/'+key,glass,lightSource:false}];
+    geo.addEventListener('dispose',()=>material.dispose());parent.add(mesh);
+  }
+  if(!north){
+    // Campus sheet confirms a powered entry. No registered photograph
+    // resolves its leaf material, swing, operator or transom.
+    panel('closed',radius*2-.16,height,.09,floor+height/2,-.31,
+      new T.MeshLambertMaterial({color:'#705243'}),null);
+    // Preserve the existing provisional exterior outside the entry bay.
+    for(const [lo,hi] of [[0,a-2.1],[a+2.1,l]]){
+      b.campusArt.wall(b,{...kit,x:x-lo,u:x-hi,v:z,l:hi-lo,wall:top});
+    }
+    return true;
+  }
+  for(const [c,d,h] of steps){
+    band(a,h-.435,c,4.1,.83,d,'#b57052');
+    // Put grout below the tile, including directly under the marker.
+    band(a,h-.012,c,4.1,.016,d,'#945c4a');
+    for(let j=-4;j<=4;j++)
+      band(a+j*4.1/9,h-.002,c,4.1/9-.012,.004,d-.008,'#c68663');
+  }
+  const pane=new T.MeshBasicMaterial({color:'#627267',transparent:true,opacity:.39,
+    depthWrite:false,side:T.DoubleSide});
+  pane.forceSinglePass=true;
+  panel('glazing',2*radius-.19,height,.012,floor+height/2,-.28,pane,true);
+  band(a,floor+height/2,-.214,.075,height,.106,bronze);
+  for(const h of [.13,2.43,3.01])band(a,floor+h,-.217,radius*2,.12,.116,bronze);
+  for(const s of [-1,1]){
+    band(a+s*.12,floor+1.13,-.14,.033,.41,.052,'#b59a64');
+    band(a+s*1.36,floor+1.89,.14,.17,.37,.22,bronze);
+    // Enclosures are visible. The images do not resolve a working bulb.
+    for(const h of [1.70,2.08])band(a+s*1.36,floor+h,.15,.22,.045,.25,bronze);
+  }
+  const covers=new T.BoxGeometry(.12,.265,.026);
+  const coverMat=new T.MeshLambertMaterial({color:'#867d69'});
+  const fixtures=new T.InstancedMesh(covers,coverMat,2);
+  fixtures.name='Dabney · north fixture covers';
+  fixtures.userData.components=[-1,1].map((side,i)=>{
+    fixtures.setMatrixAt(i,new T.Matrix4().makeTranslation(...p(a+side*1.36,floor+1.89,.257)));
+    return {id:id+'/cover/'+i,glass:null,lightSource:null};
+  });
+  fixtures.addEventListener('dispose',()=>{covers.dispose();coverMat.dispose()});parent.add(fixtures);
+  // Teal diamond pattern around the north portal, documented by the
+  // 2006 restoration and the library gallery. No assumed upper doorway.
+  for(let j=-5;j<=5;j++)for(let k=0;k<13;k++){
+    const dx=j*.48,y=.33+k*.48;
+    if(Math.abs(dx)<1.4&&y<3.6)continue;
+    const c=(u,v)=>p(a+dx+u,floor+y+v,.008);
+    kit.quad(c(-.063,0),c(0,-.075),c(.063,0),c(0,.075),k%3?'#467c7a':'#90694c');
+  }
+  band(a,floor+3.04,.22,2.16,.085,.74,'#316465');
+  band(a,floor-.085,-2.07,6.8,.17,4.15,oak);
+  band(a,floor+3.57,-2.07,6.8,.15,4.15,stucco);
   return true;
 }

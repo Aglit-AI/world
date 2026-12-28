@@ -1,4 +1,4 @@
-// First revision. Provisional library interiors only. Existing public thresholds own exterior and moving leaves.
+// Provisional library interiors only. Existing public thresholds own exterior and moving leaves.
 export const wings={"11":[["hall/mat",0,-0.1,-1.5,2.8,0.2,3,"#9c673f","walk",false,0,0,""],
 ["hall/riser0",0,0.07999999999999999,-3.17,2.8,0.2,0.34,"#9c673f","walk",false,0,0,""],
 ["hall/riser1",0,0.26,-3.51,2.8,0.2,0.34,"#9c673f","walk",false,0,0,""],

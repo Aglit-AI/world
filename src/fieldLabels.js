@@ -6,6 +6,7 @@ import { t, localize, locale } from './i18n.js';
 
 const prompts = new Map([
   ['Use', t('action.use', 'Use')],
+  ['Dismount', t('pets.dismount', 'Dismount')],
   ['Ride', t('pets.ride', 'Ride')],
   ['Examine', t('action.examine', 'Examine')],
   ['Record', t('action.record', 'Record')],

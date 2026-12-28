@@ -273,7 +273,6 @@ html.exploring-earth .tc-drop { --col: 2.18; --row: 0; }
 
 /* Reuse the desktop interaction prompt next to the character. Keep the
    gold verb and localized subject, with a full tap target and no keycap. */
-html:not(.tc-on) .tc-dismount, html.rs-on .tc-dismount,
 html.tc-on #ui-root .hud-prompt kbd { display: none; }
 html.tc-on #ui-root .hud-prompt, html.tc-on #ui-root.touch-on .talk-near {
   --prompt-offset: clamp(18px, 5vw, 50px);

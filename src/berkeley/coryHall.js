@@ -6,7 +6,7 @@ import {miniature} from './miniatures.js';
 import {glazing} from './glazing.js';
 import {box,createStore,createSolids} from '../climb/solids.js';
 
-const id='campus-slot-1',revision='cory-sw-2',D=21,H=5.6,S=2.4,A=4,B=10.6,C=12,E=18.6;
+const id='campus-slot-1',revision='cory-sw-4',D=21,H=5.6,S=2.4,A=4,B=10.6,C=12,E=18.6;
 const yaw=Math.atan2(-9.3,-32.5),c=Math.cos(yaw),s=Math.sin(yaw);
 const site=(u,v=0)=>[-7.8+c*u+s*v,-312.4-s*u+c*v];
 export function coryEntry(district,ground){
@@ -112,7 +112,16 @@ function arrival(origin,floor,rise){
     const [x,z]=site(-(A+E)/2,v);
     store.add(box(origin.x+x,origin.z+z,(E-A)/2,.04,yaw,y,y+top,'smooth',{noGrip:true}));
   }
-  const plans=[];
+  // map-ref: cal-cory-sw
+  // F1 and F2, UC Berkeley ODAC, Accessible entrances (undated, checked 2026-12-28).
+  // https://odac.berkeley.edu/wayfinding/campus-buildings/cory-hall
+  // No plan sheet used. EECS Cory-floorplans.pdf unavailable. Prior Google views:
+  // F1 March 2025 glass pair https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=37.8748721,-122.2580155&heading=82&pitch=0&fov=16
+  // F2 October 2025 north approach https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=37.87533,-122.25785&heading=170&pitch=0&fov=85
+  // Metres [v,-u] from SW (-7.8,-312.4), rotated by yaw along the mapped west edge.
+  // ODAC locates NW on F2, outside this SW model at about [40.4,19.5].
+  // No verified passage to NW. Both halls, stair link and floor rise are estimates.
+  const plans=[],landing=(B+C)/2;
   for(const level of [1,2]){
     const h=level===1?0:rise,ceiling=level===1?rise-.28:top;
     const furniture=[];
@@ -143,13 +152,18 @@ function arrival(origin,floor,rise){
       draw(oak,d,h+1.18,S-.16,1.34,2.36,.052);
       draw(alloy,d-.48,h+1,S-.21,.19,.05,.07);
     }
-    const name=level===1?'Cory Hall · 1':'Cory Hall · 2';
+    const name='Cory Hall · F'+level;
+    // Each landing opens into the hall only where the partition ends.
+    const lo=level===1?0:E,hi=level===1?A:D;
+    const doors=[[S,(lo+hi)/2,0,hi-lo]];
+    if(level===1)doors.unshift([0,0,2.4,0]);
     plans.push({id:String(level),building:id,revision,y:h,estimated:true,
+      source:'https://odac.berkeley.edu/wayfinding/campus-buildings/cory-hall',
       rooms:[{id:'sw.'+level,kind:'hall',name,x:-H,z:0,w:width,d:D},
-        {id:'flight.'+level,kind:'stairs',x:S,z:level===1?0:A,w:span,d:level===1?E:D-A}],
-      doors:level===1?[[0,0,2.4,0]]:[],furniture,
-      features:[{kind:'stairs',x:shaft,z:level===1?A:E,to:[String(3-level)],estimated:true},
-        ...(level===1?[{kind:'exit',name:'Cory Hall',x:0,z:0,to:[],estimated:true}]:[])]});
+        {id:'flight.'+level,kind:'stairs',name:'Stairs · F'+level+' (estimated)',x:S,z:level===1?0:landing,w:span,d:level===1?landing:D-landing}],
+      doors,furniture,
+      features:[{id:'stair.'+level,kind:'stairs',name:'F'+level+' to F'+(3-level)+' (estimated)',x:shaft,z:level===1?A:E,to:[String(3-level)],estimated:true},
+        ...(level===1?[{id:'SW1',kind:'exit',name:'Southwest exit · F1',x:0,z:0,to:[],estimated:true}]:[])]});
   }
   const mesh=kit.mesh(group);
   finish(mesh);
@@ -162,8 +176,8 @@ function arrival(origin,floor,rise){
   return {group,store,seats,floor,windows,solids:createSolids([store]),floorAt,
     mapAt(u,v,height){
       if(u>0||u< -D||Math.abs(v)>H)return;
-      const level=v>S?-u>=(B+C)/2:upper(height);
-      return {plans,id:level?'2':'1',x:v,z:-u,name:group.name,room:plans[+level].rooms[0].name,outline:true};
+      const level=v>S?-u>=landing:upper(height);
+      return {plans,id:level?'2':'1',x:v,z:-u,name:group.name,room:plans[+level].rooms[v>S?1:0].name,outline:true};
     },
     dispose(){
       group.removeFromParent();

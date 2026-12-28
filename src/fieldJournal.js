@@ -26,7 +26,7 @@ export function recordPlant(name,form,catalog,place,row,depth) {
     const rows=plants();
     rows.push(saved);
     G.world.recordedPlants=rows;
-    emit('journal:recorded',{tab:'plants',name,record:{id:name,kind:'plant',name:plantLabel(name),form,...reference}});
+    emit('journal:recorded',{tab:'plants',name,record:{id:name,kind:'plant',name:plantLabel(name),form,row,...reference}});
     emit('save:request',{});
   }
   return examine({...saved,id:name,kind:'plant',name:plantLabel(name)});

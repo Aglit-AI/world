@@ -1,4 +1,4 @@
-import {valleyExtent} from './valleyExtent.js';
+import {valleyExtent,coverDepth,portalWidth} from './valleyExtent.js';
 import {t,locale} from '../i18n.js';
 import {fold} from './search.js';
 
@@ -93,7 +93,7 @@ export function directoryPlan(site,back,query,player){
   const [lat,lon]=site.entry,aspect=Math.cos(lat*Math.PI/180);
   const project=([a,b])=>[(b-lon)*aspect,lat-a];
   const extent=site.id==='valley'?valleyExtent(site):null;
-  const north=extent?northEntrance(site,project,extent):null;
+  const north=extent?northEntrance(site,project,extent,player):null;
   if(north)legend.after(north);
   const points=site.outlines.flat().concat(site.paths.flatMap(p=>p.slice(1))).map(project);
   const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
@@ -125,15 +125,11 @@ export function directoryPlan(site,back,query,player){
       const [cx,cy]=xy(location);
       draw('circle',{cx,cy,r:2.1,fill:'#ffc85a',stroke:'#68400d','stroke-width':.9});
     }
-    const [x,y]=xy(site.entry);
+    const [x,y]=xy(extent?.threshold??site.entry);
     const showEntry=garden||(site.entryLevel!=null&&site.entryLevel===level);
     if(north){
       north.hidden=!showEntry;
-      if(showEntry){
-        const {entry,junction}=extent;
-        for(const line of [[entry,junction],extent.passage])
-          draw('polyline',{points:line.map(xy).join(' '),fill:'none',stroke:'#276392','stroke-width':3});
-      }
+      if(showEntry)drawNorthWalk(draw,xy,extent,3);
     }
     if(showEntry)draw('rect',{x:x-4,y:y-4,width:8,height:8,fill:'#14705e',stroke:'white'});
     const dots=shops.map((shop,i)=>{
@@ -180,10 +176,18 @@ export function directoryPlan(site,back,query,player){
   return box;
 }
 
+// Split both views at the same sill as the sidewalk and hall strips.
+function drawNorthWalk(draw,xy,{arrival,threshold,junction,passage},width){
+  draw('polyline',{points:[arrival,threshold].map(xy).join(' '),fill:'none',
+    stroke:'#b6550e','stroke-width':3});
+  for(const line of [[threshold,junction],passage])
+    draw('polyline',{points:line.map(xy).join(' '),fill:'none',stroke:'#276392','stroke-width':width});
+}
+
 // Forest Avenue, Level 1. Draw the existing directory geometry.
 // The outdoor footway and door are separate points, with no inferred stairs.
-function northEntrance(site,project,extent){
-  const {entry,junction,west,east}=extent,lon=entry[1];
+function northEntrance(site,project,extent,player){
+  const {threshold:entry,junction,west,east}=extent,lon=entry[1];
   const section=document.createElement('details');
   section.open=true;
   const heading=document.createElement('summary');
@@ -207,8 +211,12 @@ function northEntrance(site,project,extent){
   for(const ring of site.outlines)draw('polygon',{points:ring.map(xy).join(' '),fill:'#e5dbc5',stroke:'#998667'});
   for(const [level,...points] of site.paths)if(level===site.entryLevel)
     draw('polyline',{points:points.map(xy).join(' '),fill:'none',stroke:'#958c81','stroke-width':2});
-  for(const points of [[entry,junction],extent.passage])
-    draw('polyline',{points:points.map(xy).join(' '),fill:'none',stroke:'#276392','stroke-width':4});
+  // Keep the public footway distinct from the indoor hall. The same
+  // modeled threshold is their common endpoint, not a shop POI.
+  const [doorX,doorY]=xy(entry);
+  drawNorthWalk(draw,xy,extent,4);
+  const roofY=doorY-coverDepth*2.05;
+  draw('path',{d:'M'+(doorX-7)+' '+roofY+'H'+(doorX+7),stroke:'#3a4a51','stroke-width':2});
   for(const point of [west,east]){
     const [x,y]=xy(point);
     draw('rect',{x:x-3,y:y-6,width:6,height:12,fill:'#902f25',stroke:'#fff'});
@@ -219,15 +227,26 @@ function northEntrance(site,project,extent){
     draw('text',{x:x+(left?-8:8),y:y+4,'font-size':12,'font-weight':600,
       'text-anchor':left?'end':'start',fill:'#222e38',stroke:'#f7f2e6','stroke-width':3,'paint-order':'stroke'},label);
   }
-  mark(site.approach,t('mall.outside','Outdoor start'),'#c56a11');
-  mark(site.entry,t('mall.northDoor','North entrance'),'#14705e',true);
+  mark(extent.arrival,t('mall.outside','Outdoor start'),'#c56a11');
+  mark(entry,t('mall.northDoor','North entrance'),'#14705e',true);
   mark(junction,t('mall.crossHall','Junction'),'#276392',true);
   for(const [level,name,a,b] of site.shops){
     if(level===site.entryLevel&&['Saint Laurent','Prada'].includes(name))
       mark([a,b],name,'#894422',b<lon);
   }
+  // State the estimated dimensions separately from the OSM run.
+  draw('rect',{x:6,y:160,width:308,height:48,rx:5,fill:'#f7f2e6',stroke:'#998667'});
+  draw('text',{x:16,y:178,'font-size':12,'font-weight':600,fill:'#253c49'},
+    t('mall.coveredApproach','Sidewalk to north door · 10.8 m'));
+  draw('text',{x:16,y:197,'font-size':11,fill:'#253c49'},
+    t('mall.coverDimensions','Cover {depth} m · Opening {width} m (est.)',{depth:coverDepth,width:portalWidth}));
+  if(player){
+    const [x,y]=xy(player);
+    if(x>=6&&x<=314&&y>=6&&y<=151)
+      draw('circle',{cx:x,cy:y,r:3.5,fill:'#1747bb',stroke:'white','stroke-width':1.5});
+  }
   const caption=document.createElement('p');
-  caption.textContent=t('mall.northNote','North up · Blue shows the draft walk. Red bars mark its limits. Gray shows directory paths only. From the entrance, the junction is about 31 m ahead. Return via the north hall.');
+  caption.textContent=t('mall.northApproachKey','North up · Orange marks the sidewalk. The dark bar marks the canopy edge. Blue shows the hall, red bars its limits and gray the remaining directory paths. The junction is about 31 m inside. Return via the north hall.');
   section.append(caption);
   return section;
 }

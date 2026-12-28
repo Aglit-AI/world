@@ -87,12 +87,24 @@ const lines={
     ["lucas.space.hole.0","{place}! Beyond the event horizon, even light can\u2019t get back out. Let\u2019s admire this one from the polite side."],
     ["lucas.space.hole.1","We made it to {place}! You can orbit a black hole. I am extremely attached to the word \u2018orbit\u2019 here."]
   ],
+  magnetar:[
+    ["lucas.space.magnetar.0","A magnetar! {place} gave away its secret with X-ray outbursts. My fridge magnets are suddenly very shy."],
+    ["lucas.space.magnetar.1","A neutron star that can power bursts with magnetic energy. I am keeping my compass in my pocket."]
+  ],
+  neutron:[
+    ["lucas.space.neutron.0","This neutron star is cooling off. It still gives off X-rays. I think we have very different ideas of chilly."],
+    ["lucas.space.neutron.1","Seven seconds between those faint X-ray pulses! Just enough time to say the name of this star. Almost."]
+  ],
+  fastPulsar:[
+    ["lucas.space.fastPulsar.0","About 174 turns in ONE second! I spun around twice and had to sit down."],
+    ["lucas.space.fastPulsar.1","A millisecond pulsar and a white dwarf share an orbit here. That is one very compact dance floor."]
+  ],
   pulsar:[
     ["lucas.space.pulsar.0","{place} is a spinning neutron star. Its beam sweeps past us like a lighthouse. A lighthouse made of star leftovers!"],
     ["lucas.space.pulsar.1","A pulsar! Every flash is another sweep of a rotating beam. The universe made a metronome."]
   ],
   whiteDwarf:[
-    ["lucas.space.whiteDwarf.0","Sirius B packs roughly a Sun\u2019s worth of mass into something about as wide as Earth. I thought my suitcase was dense."],
+    ["lucas.space.whiteDwarf.0","A white dwarf! Imagine fitting a star’s core into a ball about as wide as Earth. I thought my suitcase was packed."],
     ["lucas.space.whiteDwarf.1","A white dwarf! This is the hot core left over from a star. I\u2019m looking at the future of our Sun and I have feelings."]
   ],
   milky:[
@@ -135,7 +147,7 @@ export function spaceArrival(body,host,observer,label,intergalactic){
   let topic,name;
   if(body&&!body.pin){
     name=label(body);
-    topic=Object.hasOwn(lines,body.id)?body.id:
+    topic=body.id==='PSR J0437-4715'?'fastPulsar':Object.hasOwn(lines,body.id)?body.id:
       body.minor?'minor':body.parent?'moon':body.id.startsWith('TRAPPIST-1')?'trappist':
       body.orbit?'exo':body.type&&Object.hasOwn(lines,body.type)?body.type:
       body.star?'star':body.galaxy?'galaxy':null;

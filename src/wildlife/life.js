@@ -2,7 +2,16 @@
 // A catalogue record alone never establishes a place, season, or a native range.
 import {readPage} from '../speciesReader.js';
 export const colStart=10000000000;
-export const lifeReference=(num,signal)=>readPage('ref-'+(num%128)+'.bin',signal).then(b=>b[num]);
+// The field supplement uses the same IDs as the base release. It can
+// extend existing records without rewriting 2M alphabetic catalogue rows.
+export const fieldReference=(num,signal)=>readPage('field-ref-'+(num%128)+'.bin',signal).then(b=>b[num]);
+export const baseReference=(num,signal)=>readPage('ref-'+(num%128)+'.bin',signal).then(b=>b[num]);
+export async function lifeReference(num,signal){
+  const source=(await baseReference(num,signal))||await fieldReference(num,signal);
+  if(source)return source;
+  const row=(await readPage('cube-actors-'+num%128+'.bin',signal))[num];
+  if(row)return [row,[]];
+}
 export async function fishIdentity(num,signal){
   const records=await readPage('life-fish.json',signal);
   return records.find(r=>r[num>=colStart?0:1]===num);

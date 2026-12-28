@@ -1,3 +1,5 @@
+import {taipeiAccess} from './taipeiAccess.js';
+import {yaechikaGuide} from './yaechikaGuide.js';
 import {mallCorridor} from './mallCorridor.js';
 import {t} from '../i18n.js';
 import {directoryDestination} from './mallDirectoryPlan.js';
@@ -63,7 +65,7 @@ export function mallPlan(mall,back){
     svg.querySelector('g').append(path);
   }
   const picker=document.createElement('select');
-  const label=place=>place.guideNumber?t('mall.foodNumber','{name} · Dining {number}',{name:place.name,number:place.guideNumber}):place.name;
+  const label=place=>place.accessPlan?place.name+' · '+place.accessPlan.destination:place.guideNumber?t('mall.foodNumber','{name} · Dining {number}',{name:place.name,number:place.guideNumber}):place.name;
   picker.className='atlas-filter';picker.style.cssText='width:100%;min-height:44px';
   picker.setAttribute('aria-label',t('mall.b1Picker','B1 start and map landmarks'));
   const detail=document.createElement('div');
@@ -75,7 +77,13 @@ export function mallPlan(mall,back){
   ring.setAttribute('fill','none');ring.setAttribute('stroke','#be3022');
   ring.setAttribute('r','6');ring.setAttribute('stroke-width','2');
   ring.setAttribute('pointer-events','none');
+  const access=mall.id==='taipei-city-mall'&&mall.entrances.some(e=>e.accessPlan)
+    ?taipeiAccess(mall.entrances,local,e=>focusPoint(places.indexOf(e))):null;
   function focusPoint(i){
+    if(access&&places[i].accessPlan){
+      access.show(places[i]);
+      access.root.open=true;
+    }else if(access)access.root.open=false;
     const [x,y]=project(dots[i]);
     picker.selectedIndex=i;
     ring.setAttribute('cx',x);ring.setAttribute('cy',y);
@@ -116,13 +124,17 @@ export function mallPlan(mall,back){
   const guide=document.createElement('a');
   guide.textContent=t('mall.guide','Visitor guide ↗');guide.style.display='block';
   guide.href=mall.visitorMap;guide.target='_blank';guide.rel='noopener noreferrer';
-  box.querySelector('button').before(guide);
-  box.querySelector('button').textContent=t('mall.back','Back to results');
+  const backButton=box.querySelector('button');
+  backButton.before(guide);
+  backButton.textContent=t('mall.back','Back to results');
   // Sum the authored centerlines once, excluding the collision end caps.
   const length=Math.round(segments.reduce((sum,q)=>sum+2*(q.h-q.r),0));
   box.querySelector('p').textContent=t('mall.b1Network',
     'B1 draft · {length} m of mapped passages in total. Travel starts inside. Use Exit to street to leave. Stairs and lifts are unconnected.',{length})+' '+mall.note;
-  box.querySelector('a').href=mall.source;
-  box.querySelector('button').onclick=back;
+  const source=box.querySelector('a');
+  source.href=mall.source;
+  backButton.onclick=back;
+  if(access)source.before(access.root);
+  if(mall.id==='yaechika'&&mall.lowerGuide)source.before(yaechikaGuide());
   return box;
 }

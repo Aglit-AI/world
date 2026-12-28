@@ -58,7 +58,7 @@ function front(b,k){
   if(edge===undefined)return;
   const lobby=edge===b.entryEdge;
   const {band}=surface(x,z,(u-x)/l,(v-z)/l,k);
-  const box=(s,y,d,w,h,t,c)=>band(s,base+y,d,w,h,t,c);
+  const box=(s,y,d,w,h,t,c,role)=>band(s,base+y,d,w,h,t,c,role);
   const silver='#c7c9c4',ink='#303e45',glass='#496977',stone='#d6cfbf';
   const bays=lobby?4:l>20?8:6,w=l/bays;
   for(let floor=0;floor<6;floor++){
@@ -68,7 +68,7 @@ function front(b,k){
     if(lobby&&!floor)continue;
     for(let n=0;n<bays;n++){
       const a=(n+.5)*w;
-      box(a,y+h/2-.34,.06,w-.12,h-1.14,.13,(n+floor)%3?glass:'#587887');
+      box(a,y+h/2-.34,.06,w-.12,h-1.14,.13,(n+floor)%3?glass:'#587887','pane');
       box(a,y+h-1.64,.15,w-.12,.075,.09,ink);
       box(a,y+h/2-.34,.16,.075,h-1.14,.13,silver);
     }
@@ -80,15 +80,15 @@ function front(b,k){
   box(l/2,2.02,.24,l,4.04,.14,ink);
   for(const side of [-1,1]){
     const door=m+side*.56;
-    box(door,1.37,.34,1.05,2.7,.09,'#335260');
+    box(door,1.37,.34,1.05,2.7,.09,'#335260','pane');
     box(door,.14,.42,1.05,.24,.06,silver);
     box(m+side*.14,1.2,.51,.055,.86,.11,'#d5b681');
     const span=(side<0?m:l-m)-1.2;
-    for(let n=0;n<3;n++)box(m+side*(1.2+(n+.5)*span/3),1.38,.34,span/3-.09,2.64,.1,glass);
+    for(let n=0;n<3;n++)box(m+side*(1.2+(n+.5)*span/3),1.38,.34,span/3-.09,2.64,.1,glass,'pane');
     box(m+side*2.75,1.92,2.55,.18,3.84,.18,silver);
   }
   box(l/2,2.8,.39,l,.14,.16,silver);
-  for(let i=0;i<8;i++)box((i+.5)*l/8,3.34,.34,l/8-.08,.93,.1,'#72949d');
+  for(let i=0;i<8;i++)box((i+.5)*l/8,3.34,.34,l/8-.08,.93,.1,'#72949d','pane');
   box(m,3.91,1.64,6.24,.2,3.28,'#eeeae1');
   for(let i=-3;i<=3;i++)box(m+i*.93,3.76,1.65,.075,.13,3.22,ink);
   // Keep the approach clear between the paired doors and the curb.

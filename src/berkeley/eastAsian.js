@@ -1,3 +1,4 @@
+import {starrBridgeDetail} from './starrBridgeDetail.js';
 // C.V. Starr East Asian Library. South elevation and close-ups of the bronze
 // screens and east entry: www.ruthchek.com/projects/uc-berkeley-cv-starr-east-asian-library
 // Use one static batch with the rest of campus, including the grille linework.
@@ -5,14 +6,48 @@ const deck=-3.48,half=5.7,landing=3.7,tread=.35,riser=.153,count=14;
 const foot=landing+tread*count,toe=deck-count*riser;
 const eastLength=Math.hypot(7.6,26);
 const along=-7.6/eastLength,across=-26/eastLength;
-const centerX=-188.8-.49*7.6,centerZ=-159.4-.49*26;
+// East entrance 9438441526 between corners 260542070 and 260542071
+// on OSM way 24024349. Keep stair contacts and the door on the same axis.
+const axis=.323;
+const centerX=-188.8-axis*7.6,centerZ=-159.4-axis*26;
+
+// Path 214, the angled L3 arm on TWBTA's plan. Metres along the facade
+// and out from it. The campus DEM at (-193.6,-191.5) is about -4.48.
+// This is a model fit to the join with 170, not a surveyed bridge height.
+const join=6.245,end=23.408,width=3.02,fall=1;
+const inner=s=>Math.max(0,s-join)*(3.4554/19.306);
+const level=s=>deck-fall*Math.max(0,s-join)/(end-join);
+
+function northWalk(t,point,quad){
+  // The edge artist owns fascia and guard. Supply an already graded frame
+  // with zero additional rise so their trim and our floor stay coincident.
+  const graded=(a,y,d)=>point(a,y+level(a-t)-deck,d);
+  starrBridgeDetail(t,deck,graded,quad,()=>deck);
+  const at=(s,d,h=0)=>point(t+s,level(s)+h,inner(s)+d);
+  function panel(a,b){
+    const l=at(a,0),r=at(a,width-.15),u=at(b,0),v=at(b,width-.15);
+    quad(l,r,v,u,'#d4ccbf');
+    quad(l,u,at(b,0,-.34),at(a,0,-.34),'#afa598');
+    quad(at(a,0,-.34),at(b,0,-.34),at(b,width-.15,-.34),at(a,width-.15,-.34),'#998f82');
+    quad(at(a,0,.003),at(a+.015,0,.003),at(a+.015,width-.19,.003),at(a,width-.19,.003),'#968f85');
+  }
+  panel(half,join);
+  const pitch=(end-join)/28;
+  for(let i=0;i<28;i++)panel(join+i*pitch,join+(i+1)*pitch);
+  // Short return from the stair slab to the start of the coping.
+  quad(at(half,width-.15),at(half,3.7),at(join,3.7),at(join,width-.15),'#c7bcaa');
+}
 
 // Match the surveyed east face. Feet land on the exact treads while the
 // controller climbs a continuous incline, as on the west Campanile steps.
 export function eastAsianSurface(x,z,y,treads=false){
-  if(x< -195||x> -179||z< -183||z> -164)return y;
+  if(x< -196||x> -179||z< -193||z> -160)return y;
   const dx=x-centerX,dz=z-centerZ;
-  const sideways=Math.abs(dx*along+dz*across),out=dz*along-dx*across;
+  const s=dx*along+dz*across,sideways=Math.abs(s),out=dz*along-dx*across;
+  if(s>=half&&s<=end){
+    const d=out-inner(s);
+    if(d>=0&&d<=(s<=join?landing:width))return Math.max(y,level(s));
+  }
   if(sideways>half+.22||out<-.2||out>foot+1.1)return y;
   const step=Math.max(0,Math.min(count,(out-landing)/tread));
   const top=out>foot?toe:deck-riser*(treads?Math.ceil(step):Math.min(count,step));
@@ -60,11 +95,12 @@ function approach(t,block,point,ground,quad){
       quad(a[j],b[j],b[k],a[k],j?'#667073':'#e0ddd0');
     }
   }
-  for(const side of [-1,1]){
-    const d=t+side*(half+.27);
-    block(d,deck-1.29,.55,4.13,landing+.62,landing/2+.21,'#aea395');
-    block(d,deck+.81,.62,.095,landing+.68,landing/2+.21,light);
-  }
+  const south=t-half-.27,north=t+half+.27;
+  block(south,deck-1.29,.55,4.13,landing+.62,landing/2+.21,'#aea395');
+  block(south,deck+.81,.62,.095,landing+.68,landing/2+.21,light);
+  // Return only around the stair head. Keep the bridge mouth clear.
+  block(north,deck-1.29,.55,4.13,1.20,3.62,'#aea395');
+  block(north,deck+.81,.62,.095,1.23,3.635,light);
 }
 
 export function eastAsian(b,{i,ring,sign,ground,box,quad,signs}){
@@ -75,7 +111,7 @@ export function eastAsian(b,{i,ring,sign,ground,box,quad,signs}){
   const [x,z]=ring[i],[a,c]=ring[end],length=Math.hypot(a-x,c-z);
   const u=(a-x)/length,v=(c-z)/length,nx=sign*v,nz=-sign*u,yaw=-Math.atan2(v,u);
   const point=(t,h,out)=>[x+u*t+nx*out,h,z+v*t+nz*out];
-  const block=(t,y,w,h,d,out,color)=>box(...point(t,y,out),w,h,d,yaw,color);
+  const block=(t,y,w,h,d,out,color,role)=>box(...point(t,y,out),w,h,d,yaw,color,role);
   const east=i===4,south=i===3,top=b.eave;
   const stone='#e5dfd2',joint='#aca498',rim='#4a3832',bronze='#b78649',gold='#e3b875';
   // An uninterrupted dark roof lip and a grid of honed stone panels.
@@ -105,7 +141,7 @@ export function eastAsian(b,{i,ring,sign,ground,box,quad,signs}){
       const center=left+w*.5;
       for(let j=0;j<2;j++){
         const cy=base+(j+.5)*(mid-base);
-        block(center,cy,w-.08,mid-base-.17,.07,.59,j?'#314357':'#3f474c');
+        block(center,cy,w-.08,mid-base-.17,.07,.59,j?'#314357':'#3f474c','pane');
         block(center,cy+.1,w-.08,.25,.04,.65,'#815633');
         block(center,cy-.77,w-.08,.085,.04,.65,'#cea067');
       }
@@ -130,7 +166,7 @@ export function eastAsian(b,{i,ring,sign,ground,box,quad,signs}){
     }
   }
   function slit(t){
-    block(t,top-6,.92,8.65,.15,.32,'#1c2e40');
+    block(t,top-6,.92,8.65,.15,.32,'#1c2e40','pane');
     block(t-.53,top-6,.13,8.95,.89,.6,rim);
     block(t+.43,top-6,.085,8.65,.12,.43,'#cca15e');
   }
@@ -142,39 +178,42 @@ export function eastAsian(b,{i,ring,sign,ground,box,quad,signs}){
       block(t,(floor+top-13.25)/2,1.28,top-13.25-floor,.2,.2,'#354459');
     }
   }else if(east){
-    const t=length*.49,[px,,pz]=point(t,0,0),floor=deck;
+    const t=length*axis,[px,,pz]=point(t,0,0),floor=deck;
     approach(t,block,point,ground,quad);
+    northWalk(t,point,quad);
     const bridge=floor+4.18;
     screen(t-5.7,11.4,bridge+3.9,4);
     // The glass entrance bridge sits above the doors. Keep its supports
     // near the wall so the path in front stays unobstructed.
-    block(t,floor+3.94,11.6,8.06,.55,.46,'#1e2c35');
+    block(t-.96,floor+3.94,9.68,8.06,.55,.46,'#1e2c35');
+    block(t+4.84,floor+5.92,1.92,4.1,.55,.46,'#1e2c35');
+    block(t+4.84,floor+1.94,1.92,3.88,.2,.14,stone);
     for(let k=-3;k<=3;k++){
-      block(t+k*1.6,floor+1.98,1.48,3.84,.16,.78,'#324d5b');
-      block(t+k*1.6,bridge+1.8,1.49,3.5,.16,.78,'#536b72');
-      block(t+k*1.6+.77,floor+3.88,.083,7.76,.13,.94,bronze);
+      if(k<3)block(t+k*1.6,floor+1.98,1.48,3.84,.16,.78,'#324d5b','pane');
+      block(t+k*1.6,bridge+1.8,1.49,3.5,.16,.78,'#536b72','pane');
+      block(t+k*1.6+.77,k>=2?floor+5.82:floor+3.88,.083,k>=2?3.88:7.76,.13,.94,bronze);
     }
     for(const side of [-1,1]){
       block(t+side*.16,floor+1.44,.075,1.01,.16,.98,gold);
-      block(t+side*5.64,floor+2.01,.46,4.15,1.27,.86,joint);
+      block(t+side*5.64,floor+2.01,.46,4.15,side>0 ? .41:1.27,side>0 ? .41:.86,joint);
     }
     block(t,bridge,12.15,.54,3.35,1.55,'#a19b89');
-    block(t,bridge+.78,12,1.02,.12,3.07,'#74939a');
+    block(t,bridge+.78,12,1.02,.12,3.07,'#74939a','pane');
     block(t,bridge+1.33,12,.11,.15,3.08,rim);
     block(t,bridge+3.57,12.14,.22,3.52,1.68,'#45666b');
     for(let k=-3;k<=3;k++)block(t+k*1.91,bridge+.8,.055,1.08,.13,3.16,rim);
     // Above the right-hand cheek, the projecting concrete volume and
     // its pier frame the open bridge below the small east grille.
-    block(t+4.57,floor+2.09,1.77,4.18,2.45,2.21,'#bcb4a9');
+    block(t+4.57,floor+2.09,1.77,4.18,.72,3.08,'#bcb4a9');
     block(t+3.02,bridge+.38,5.48,1.55,3.53,1.82,'#d1c8bc');
     block(t+3.02,bridge+.41,5.18,1.34,.12,3.66,'#a39d94');
     block(t+3.02,bridge+1.17,5.53,.1,3.67,1.87,stone);
-    block(3.24,top-4.82,.35,5.31,.5,.72,rim);
-    for(let j=0;j<4;j++)block(3.24,top-2.54-j*1.49,.23,.11,.77,.44,rim);
-    const [sx,,sz]=point(3.34,0,0);
+    block(1.87,top-4.82,.35,5.31,.5,.72,rim);
+    for(let j=0;j<4;j++)block(1.87,top-2.54-j*1.49,.23,.11,.77,.44,rim);
+    const [sx,,sz]=point(1.77,0,0);
     signs.push({name:'C.V. STARR EAST ASIAN LIBRARY',engraved:true,theme:{tint:stone},
-      front:{a:sx,c:sz,nx,nz,l:6.48},plaque:top-8.04,letterHeight:.66,projection:.33});
-    b.doors.push({x:px,z:pz,normal:Math.atan2(nx,nz),primary:true,length:11.6});
+      front:{a:sx,c:sz,nx,nz,l:3.46},plaque:top-8.04,letterHeight:.32,projection:.33});
+    b.doors.push({x:px,z:pz,y:deck,normal:Math.atan2(nx,nz),primary:true,length:2.4});
   }else{
     // Uphill side and short west return use the same cladding and deep fins.
     slit(4.1);slit(length-4.1);
