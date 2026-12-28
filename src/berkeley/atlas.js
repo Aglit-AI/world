@@ -178,6 +178,7 @@ const sfQuery=key=>/^(sf|san francisco)( ca| california)?( usa| united states)?$
 // pagination. Travel for me draws only from this same list across all pages.
 const areaWalks=[
   ['berkeley',{...walk('uc-berkeley','UC Berkeley · Memorial Glade',[37.873015,-122.259835],[37.872060,-122.257832],-.154386),tier:0}],
+  ['huzhou',routeWalk('huzhou-qiusong','Huzhou · Qiusong Hall',authored.find(p=>p.name==='Huzhou · Qiusong Hall'))],
   ['tokyo',walk('tokyo-akihabara','Tokyo · Akihabara',[35.6995855,139.7711704],[35.6998020,139.7711927],-.243179)],
   ['paris',walk('paris-louvre','Paris · Cour Napoléon',[48.8603282,2.3365128],[48.861027,2.335859],-.06559)],
   ['giza',landmarkWalk('giza','Giza · Great Pyramid','giza-khufu')],

@@ -6,7 +6,7 @@ World is an original open-world action RPG in the browser: plain JavaScript modu
 
 Every new chat must read the [World district skill](skills/world-district/SKILL.md) and use the [ONE-SHOT brief and role checklist](skills/world-district/ONE-SHOT.md).
 
-- Confirm the canonical site, active assignments and file owners. Avoid duplicate work. Preserve prior evidence and edits. Capture the Dev revision and baseline views before changing geometry.
+- Check the canonical site and active assignments. Record the original artist chat ID and file owners in the site receipt. Never duplicate an active assignment. Always reuse that chat for follow-ups, sending only the changed requirement, receipt path and Dev build. Preserve prior evidence and edits. Capture the Dev revision and baseline views before changing geometry.
 - Record dated sources. Inspect exact-site photos and actual floor plans for each level where available. Mark missing evidence and estimates.
 - Build one continuous playable place. Align grounds, exterior, openings, public interiors, circulation, collision, interactions and maps in one coordinate system.
 - Recheck concurrent edits and save complete files atomically. Never truncate a live file or publish a partial write.

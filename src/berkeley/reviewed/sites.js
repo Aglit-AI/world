@@ -8,6 +8,7 @@ import {box,round,createStore} from '../../climb/solids.js';
 import {compactGraphics as coarse} from '../../quality/index.js';
 import {retire} from './campus.js';
 const sites=[
+ ['qiusong',30.86086095,120.10326919,390,-8.8,9.3,.18,'Qiusong Hall · 虬松堂'],
  ['davisShields',38.5396151,-121.7497878,440,-22,5,.15,'Peter J. Shields Library'],
  ['newman',37.8655614,-122.2537695,310,0,0,0,'Newman Hall – Holy Spirit Parish'],
  ['coit',37.802377,-122.405841,370,-8.7,-38,.23,'Coit Tower'],
@@ -26,6 +27,7 @@ const sites=[
  ['shop',37.8723029,-122.268629,277,-11,24,.07,'McDonald’s']
 ];
 const load={
+  qiusong:()=>import('./qiusong.js').then(m=>[m,m]),
   davisShields:()=>import('./davisShields.js').then(m=>[m,m]),
   newman:()=>import('../newmanHall.js').then(m=>[m,m]),
   coit:()=>import('./coit.js').then(m=>[m,m]),
@@ -101,7 +103,10 @@ export function reviewedSites(G,root,origin,district){
     // Seoul's plaza ribbon is .082 above the shared terrain triangles.
     const floor=plan.seoul?district.outer.height(cx,cz)+.082:district.ground(cx,cz),y=origin.y+floor;
     node.position.set(cx,floor,cz);
-    if(site[0]==='davisShields'){
+    if(site[0]==='qiusong'){
+      node.position.y=floor+.14;
+      renderer.contacts(node,solids,origin,cx,cz,node.position.y);
+    }else if(site[0]==='davisShields'){
       node.position.y=floor+.6;
       renderer.contacts(node,solids,origin,cx,cz,node.position.y);
     }else if(site[0]==='rotunda'){
@@ -195,7 +200,9 @@ export function reviewedSites(G,root,origin,district){
     p.seoul?.inscriptions(T,node);
     node.name=site[7];locate();place();root.add(node);
     // Limit automatic wildflowers and grass to the edges of hard plazas.
-    if(key==='beijing'){
+    if(key==='qiusong'){
+      frame.reviewPaving=(x,z)=>art.paved(x-cx,z-cz);
+    }else if(key==='beijing'){
       const {c,s,central}=p.taihe;
       // A positive 2D building test on the marble below the feet must
       // not send the arrival to a road outside the east balustrade.
@@ -264,7 +271,7 @@ export function reviewedSites(G,root,origin,district){
       const h=plan.seoul.surface(x-cx,z-cz);
       if(h!=null)return node.position.y+h;
     }
-    if(node&&site[0]==='davisShields')return renderer.surface(x-cx,z-cz,node.position.y);
+    if(node&&(site[0]==='davisShields'||site[0]==='qiusong'))return renderer.surface(x-cx,z-cz,node.position.y);
     if(!node||site[0]!=='bridge')return;
     const s=(x-cx)*dx+(z-cz)*dz,u=(z-cz)*dx-(x-cx)*dz;
     if(Math.abs(s)>plan.span*.5||Math.abs(u)>plan.width*.5)return;

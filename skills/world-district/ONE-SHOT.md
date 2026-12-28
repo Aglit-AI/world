@@ -1,11 +1,15 @@
 # One-shot World route prompts
 
-## Fresh chat dispatch
+## Site ownership and dispatch
 
-The coordinator fills two fields in the block below. Use the same claim for follow-ups. Include the exact property and address, existing owner, independent reviewer, one integrator, registered root, writable files, neighboring owners, dependencies, private receipt paths, evidence, baseline Dev build and start/look coordinates in that record. Reconcile aliases and active tickets once before dispatch. Missing evidence belongs in the record as a gap.
+Before each dispatch, check the canonical site, aliases and active assignments. Record the artist, original chat ID and file ownership in the private site receipt. Never duplicate an active assignment. For follow-ups, always resume the original artist chat with only the changed requirement, receipt path and Dev build. Keep the existing claim, evidence and edits. If the chat cannot be located, record the gap and hold dispatch.
+
+Only for an unassigned site, the coordinator fills two fields in the block below. Include the exact property and address, existing owner, independent reviewer, one integrator, registered root, writable files, neighboring owners, dependencies, private receipt paths, evidence, baseline Dev build and start/look coordinates in that record. Missing evidence belongs in the record as a gap.
 
 ```text
 Complete one World building | [canonical ID] | [claim and evidence path]
+
+Do NOT message the coordinator, send progress, or ask for review on completion. Finish independently and leave evidence only in the assigned private receipt, or the task's own result when read-only. Record blockers there. Never dispatch downstream.
 
 Own this whole property from the street through every supported public floor and back. Reuse the existing assignment and prior work. Read the registered World AGENTS.md, CONTRACT.md and skills/world-district/{SKILL.md,ONE-SHOT.md}, including the artist checklist. Confirm the identity against the address, rendered module and map. Respect sync holds, adjacent owners and assigned files. Use only the live registered project. Preserve concurrent work and save complete files atomically.
 
@@ -15,13 +19,16 @@ Build one continuous site. Join the street, accessible approach, grade, stairs a
 
 Connect every supported public level, including basements, mezzanines and public parking. Build landings, stair runs, rails, staffed counters, rooms, public facilities, furniture, usable seats, artwork, signs and actual lit fixtures. Align collision, accessible routes, working lifts, minimap and expanded floor maps to the same geometry. Keep the player supported during streaming. No scene swaps or automatic relocation.
 
+### Local outfits belong in the lore pass
+Design wearable outfits for characters alongside the local stories. Check dated photos from multiple angles and sources for clothing suited to the place, season, activity and period. Build reusable garment pieces, textures, colors and accessories with the existing avatar wardrobe and equip them on appropriate characters. Include player-wearable variants where supported. Preserve individual variation and never assign clothing by inferred ethnicity or make ceremonial dress a regional default. Record sources, outfit IDs, wearers and uncertainty in the private receipt. Inspect fit and clipping while walking, sitting, working and dancing in daylight and after dark. Check that the garments stay visible on approach and work with existing equipment.
+
 In one isolated Chrome tab open http://localhost:8801/src/guestQA.html?start=LAT,LON&look=TARGET_LAT,TARGET_LON&fps=24&audio=0&meter=1#dev using the claim coordinates. Check the build and credentialless guest frame. Use only the assigned QA slot. Press Play. For the unchanged World guest prompt covered by standing approval and confirmed eligibility, accept the standard Terms, acknowledge Privacy, leave optional analytics off, press Continue and verify Solo. Never sign in, change the player's session or accept another agreement. If blocked, record the exact step and build. Do not bypass isolation or launch duplicate tabs.
 
 Walk in from both sides of the street. Cross every public entrance both ways without a prompt. Check leaf travel, obstruction, reversal and closure. Strafe beside glass before entry, inside looking out and after exit by day and night. Walk every supported floor and stair both ways. Call each public lift, board, ride to every served stop, exit onto supported floors and ride back. Check the moving car, doors, collision, headroom, map level and return route. Verify seating, facilities and adjoining paths. Compare the rotating minimap and expanded map to each actual doorway, staircase and lift landing. Repeat after streaming out and back. Compare cold and warm arrivals and record stalls separately from missing geometry.
 
 Fix failures at their source, verify the served module and caller, then repeat the failed walk and neighboring controls. Continue through the full building. A plan, research, artwork, one repaired feature, a stationary gap in place of a working door, missing floors, unproven lift travel or an untested route leaves the task incomplete. When blocked, save progress, continue independent work and give the precise remaining dependency and next action. Do not open duplicate jobs.
 
-Return one private summary under 900 characters to the coordinator for the designated integrator and independent reviewer. Include ID, owner, paths, saved and served SHA-256, Dev revision and pose, visual difference, floor-by-floor walk results and first remaining defect. If an adjacent owner controls a missing connection, name that owner and shared boundary. Keep full evidence in the existing private record. Separate research, implementation, delivery, walk and independent review. Close only your own temporary tab when finished. Never certify your own work, publish or release.
+Leave one summary under 900 characters in the assigned private receipt, or the task result for read-only work. Include ID, owner, paths, saved and served SHA-256, Dev revision and pose, visual difference, floor-by-floor walk results and first remaining defect. If an adjacent owner controls a missing connection, name that owner and shared boundary. Keep full evidence in the existing private record. Separate research, implementation, delivery, walk and independent review. Close only your own temporary tab when finished. Never certify your own work, publish or release.
 ```
 
 ## Required brief for either role
@@ -56,6 +63,8 @@ In play, observe a complete activity cycle, approach each counter, use seating a
 Every building, regardless of size, fame or name, requires an assigned lore researcher and a grounded fictional guide who actually delivers building-specific dialogue in the served world. Record a named owner per canonical building ID. The route artist is the default researcher and integrates the dialogue even when a separate researcher is named. Reuse a nearby guide where appropriate, with a distinct, reachable conversation for each site. Ground the person on a stable walkable public surface, outside when access is restricted. Keep the route clear. Never imply a personal connection or visit without evidence.
 
 For every building, record the research owner, sources, confidence, guide ID, world or indoor floor anchor, dialogue key, actual localized line, trigger, served revision and independent interaction evidence. Verify that a player hears or reads that building’s line on foot and while mounted, including after re-entry. A research packet, unused string, generic district greeting or guide spawn alone cannot pass. If lore is scarce, use a verified site-specific observation and keep the research gap explicit. If no safe placement or supported line is available, record the missing evidence and owner, mark delivery incomplete and never invent a story. Report buildings with verified dialogue against the entire building inventory.
+
+Follow SKILL.md’s local outfit rule during lore research, wardrobe creation and movement checks.
 
 Apply SKILL.md’s area lore and fictional guide rules to every area. Read original campus or local news, archives and relevant Reddit threads for traditions, unusual student memories and documented creator or public figure connections. Record exact URLs, dates, confidence, corroboration and gaps. Separate anecdotes from facts. Never copy posts, invent quotes, visits or endorsements. Use only original fictional guides. Real public figures and creators are factual text mentions only. Never animate public figures or recognizable copyrighted characters.
 
@@ -131,6 +140,8 @@ Save your private receipt even if blocked. Record role, owner, site, sources act
 ARTIST | Deliver one continuous world through exit and return. Attach the interior in place to the exterior-owned permanent openings, doors and contacts. Preserve that same site throughout the walk. Check existing claims, previous fixes and live source before editing. In one temporary reference tab inspect the photos and both actual Street View angles before drawing. Verify snapped positions, headings and imagery dates. Close it after use. No extra game tab. Reuse matched baseline frames and hand off both poses to the reviewer.
 
 Staff every documented reception and circulation desk and service counter at its actual location. Show seated study in libraries and varied purposeful activity. Check furniture contact, unique NPC IDs and usable player seats after re-entry. No generic idle crowd.
+
+Follow SKILL.md’s local outfit rule during lore research, wardrobe creation and movement checks.
 
 Deliver a working conversation for every building. Own the research unless a named lore researcher supplies the private packet. Verify proposed lines against that packet. Keep dialogue short, original, localized and tied to the landmark. Bind stable guide IDs to safe walkable positions, inside to a floor and room. Keep bodies, patrols and prompts clear of all routes and door sweeps. Support conversation while mounted, cooldowns and clean unload. Use local activation without world scans. Hand off exact anchors, evidence gaps and performance measurements.
 
