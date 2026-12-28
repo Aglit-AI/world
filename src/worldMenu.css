@@ -1,5 +1,8 @@
 /* World menu surfaces. Shared by game panels, confirmations and character design. */
 :root {
+  --world-hud-top:max(14px,env(safe-area-inset-top));
+  --world-hud-edge:14px;
+  --world-action-height:44px;
   --world-ink:#2b3d55;
   --world-gold:#eace91;
   --world-line:#dfd4bd;
@@ -11,7 +14,7 @@
 }
 .world-icon {width:1.25em;height:1.25em;flex:none;display:block}
 .world-mark {width:40px;height:40px;flex:none}
-#ui-root .hud-tr {right:max(14px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));pointer-events:auto}
+#ui-root .hud-tr {right:max(var(--world-hud-edge),env(safe-area-inset-right));top:var(--world-hud-top);pointer-events:auto}
 html body #ui-root .hud-tr .hud-btns {
   display:flex;align-items:center;justify-content:flex-end;gap:clamp(3px,1vw,12px);margin:0;flex-wrap:nowrap;
 }
@@ -34,7 +37,7 @@ html.tc-on body #ui-root .hud-tr .hud-btns .hbtn[data-menu=map] {display:none}
 }
 @media (max-width:355px) {
   html body #ui-root .hud-tr .hud-btns {gap:2px}
-  #ui-root .hud-tr {right:max(6px,env(safe-area-inset-right))}
+  :root {--world-hud-edge:6px}
 }
 /* Keep the compass opposite the actions, above the small-screen composer. */
 :root {
@@ -42,7 +45,7 @@ html.tc-on body #ui-root .hud-tr .hud-btns .hbtn[data-menu=map] {display:none}
   --world-chat-top:calc(var(--world-mini-size) + 76px);
 }
 #ui-root .hud-tl {
-  left:calc(15px + env(safe-area-inset-left));top:calc(16px + env(safe-area-inset-top));
+  left:max(var(--world-hud-edge),env(safe-area-inset-left));top:var(--world-hud-top);
   margin:0;
 }
 #ui-root .hud-tl .mini {
@@ -135,6 +138,7 @@ html.tc-on body:has(.sky-land,.sky-water) #net.docked .net-hud {
   :root {
     --world-mini-size:clamp(80px,26vw,100px);
     --world-actions-bottom:118px;
+    --world-action-height:93px;
     --world-chat-top:max(122px,calc(var(--world-mini-size) + 76px));
   }
   html body #ui-root .hud-tr .hud-btns {

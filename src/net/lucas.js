@@ -1,5 +1,6 @@
 // A private, single-turn NPC conversation. No socket, shared chat history,
 // peer positions, device coordinates or attachment data enter this path.
+import { available, generate } from '../talk/device.js';
 import { t } from '../i18n.js';
 import { needsCare, CARE_LINE } from '../talk/care.js';
 import { cleanMessage } from '../cleanMessage.js';
@@ -8,27 +9,13 @@ import { locationForFeedback } from '../survey.js';
 const post=(path,body,ms=10000)=>fetch(path,{method:'POST',credentials:'same-origin',
   headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(ms)});
 
-async function answer(text, nearby, report){
-  let talk;
+async function answer(text, nearby, report) {
+  if (!available()) return;
   try {
-    const open=await post('/voice/open',{who:'lucas_npc'});
-    if(!open.ok)return;
-    talk=(await open.json()).talk;
-    if(!talk)return;
-    const r=await post('/voice/say',{talk,text,guide:{nearby,report}},85000);
-    if(!r.ok)return;
-    let last='',end='';
-    for(const line of (await r.text()).split('\n')){
-      if(!line)continue;
-      const event=JSON.parse(line);
-      if(event.care)return CARE_LINE;
-      if(typeof event.text==='string')last=event.text;
-      if(event.end)end=event.end;
-    }
-    if(end==='refused')return 'I can help with places and map fixes. Can you ask another way?';
-    if(end==='ok'&&last)return cleanMessage(last.slice(0,420));
-  } catch { /* A busy or offline model must never lose an accepted report. */ }
-  finally { if(talk)post('/voice/end',{talk}).catch(()=>{}); }
+    const result = await generate('You are Lucas, a friendly World guide. Give a brief, family-friendly answer in the player’s language. Never claim to perform actions.\n' +
+      JSON.stringify({ nearby, report, text }));
+    return cleanMessage(result.slice(0, 420));
+  } catch { /* Feedback receipts work without AI. */ }
 }
 
 export function isReport(text){
@@ -59,7 +46,12 @@ export async function askLucas(G,text,waypoints,notify,place=locationForFeedback
     .slice(0,4).map(w=>w.name);
   const feedback = /\b(?:feedback|suggestions?|i wish|i(?:['’]d| would) (?:like|love) (?:it if|to see)|it would be (?:great|nice|cool)|you should|we need|please consider|sugerencias?|me gustaría|sería genial)\b/i.test(text)
     || /^(?:i (?:really )?(?:love|like|dislike|hate)|me encanta|me gusta|no me gusta)\s/i.test(text);
-  const topic=report?'World inaccuracy':feedback?'Suggestion':'Lucas question';
+  if (!report && !feedback) {
+    const result = await answer(text, nearby, false);
+    notify('Lucas · ' + (result || t('talk.failed', 'No reply. Try again.')));
+    return;
+  }
+  const topic=report?'World inaccuracy':'Suggestion';
   const save=post('/survey',{lucas:true,place,topic,
     landmark:String(issue?.[1]||nearby[0]||'').slice(0,160),details:cleanMessage(text),images:[]},20000)
     .then(async r=>r.status===201&&(await r.json()).saved===true).catch(()=>false);

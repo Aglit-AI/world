@@ -731,7 +731,7 @@ async function boot(hot) {
   window.addEventListener('pagehide', () => save(true));
   window.addEventListener('pageshow', e => { if (e.persisted) save(true); });
 
-  // talking freely with the characters is an extra too: without live replies on this server the choice never appears
+  // talking freely with the characters is an extra too: only devices with a ready local model offer free text
   import('./talk/index.js').then((m) => { m.init(); G.sys.talk = m; }).catch((err) => console.warn('[main] open conversations are not available', err));
   import('./move/teleport.js').then((m) => m.init(ctx)).catch((err) => console.warn('[main] one-click travel is not available', err));   // MOVE.md
   import('./gestures/index.js').then((m) => { m.init(ctx); G.sys.gestures = m; }).catch((err) => console.warn('[main] gestures are not available', err));   // GESTURES.md

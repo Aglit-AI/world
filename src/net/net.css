@@ -202,3 +202,18 @@ html.tc-on body #net.docked.writing .net-stack {
 }
 html.tc-busy #net.docked .net-talk,.tending #net.docked .net-talk {display:none}
 .net-tag > div > i {display:none}
+
+/* Keep the message field immediately below the launcher row, even with an empty log. */
+@media (orientation:portrait) {
+  html body #net.docked .net-stack,html.tc-on body #net.docked .net-stack {
+    --dock-y:calc(var(--world-hud-top) + var(--world-action-height) + 3px);
+    --chat-width:min(264px,46vw);
+    left:auto;right:max(var(--world-hud-edge),env(safe-area-inset-right));
+    top:var(--dock-y);bottom:auto;align-items:flex-end;justify-content:flex-start;
+  }
+  html body #net.docked .net-stack .net-talk {order:-1}
+  html body #net.docked .net-stack .net-log {margin:0}
+  html.tc-on body #net.docked.writing .net-stack {
+    top:calc(var(--visible-chat-offset,0px) + var(--chat-y));
+  }
+}

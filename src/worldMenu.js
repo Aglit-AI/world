@@ -106,10 +106,11 @@ export function hudActions() {
     '<kbd aria-hidden="true">' + key + '</kbd></button>').join('');
 }
 
-export function mainMenu() {
-  const tiles = keys.map(([label, action, key]) =>
+export function mainMenu(showNPCs = false) {
+  const entries = showNPCs ? [...keys, ['My NPCs', 'npcs']] : keys;
+  const tiles = entries.map(([label, action, key]) =>
     '<button type="button" class="world-tile" data-act="launch" data-arg="' + action + '"' +
-    (key ? ' aria-keyshortcuts="' + key + '"' : '') + '>' + menuIcon(label) + msg('menu.' + action, label) +
+    (key ? ' aria-keyshortcuts="' + key + '"' : '') + '>' + menuIcon(action === 'npcs' ? 'Character' : label) + msg('menu.' + action, label) +
     (key ? '<kbd aria-hidden="true">' + key + '</kbd>' : '') + '</button>');
   return '<div class="world-launcher scroll"><div class="world-grid">' + tiles.join('') +
     '</div><div class="world-rule">' + menuIcon('Star') + '</div>' +
