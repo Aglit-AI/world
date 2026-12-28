@@ -8,5 +8,6 @@ stages:
   - id: package
     name: Package World for Microsoft Store
     manualApproval: true
+    employeeId: d942cdcb-a4d8-4ecd-bfa7-c55106a6bc18
     workingDirectory: .
     command: powershell.exe -NoProfile -ExecutionPolicy Bypass -File native/windows/build.ps1

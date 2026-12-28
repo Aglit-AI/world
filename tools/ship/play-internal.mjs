@@ -146,7 +146,13 @@ async function main() {
     console.log(JSON.stringify({ app, track: 'internal', releases }));
     return;
   }
-  check((summaries.releases ?? []).every(r => r.releaseLifecycleState === 'RELEASE_LIFECYCLE_STATE_PUBLISHED'),
+  // Update only the known first internal draft. Recheck in the edit before
+  // uploading anything and preserve its notes and targeting.
+  const draftsBefore = (summaries.releases ?? []).filter(r => r.releaseLifecycleState === 'RELEASE_LIFECYCLE_STATE_DRAFT');
+  const initialDraft = draftsBefore.length === 1 && draftsBefore[0].activeArtifacts?.length === 1 &&
+    Number(draftsBefore[0].activeArtifacts[0].versionCode) === 1 && Number(build) > 1;
+  check((summaries.releases ?? []).every(r => r.releaseLifecycleState === 'RELEASE_LIFECYCLE_STATE_PUBLISHED' ||
+      (initialDraft && r === draftsBefore[0])),
     'Pending internal release. Inspect Play Console.');
 
   // Never replay an ambiguous edit, upload or commit. Leave the original receipt available for reconciliation.
@@ -161,10 +167,13 @@ async function main() {
   const track = edit + '/tracks/internal';
   const { tracks } = await play(edit + '/tracks');
   const internal = tracks.filter(t => t.track === 'internal');
-  check(internal.length === 1 && tracks.every(t => (t.releases ?? []).every(r =>
-    r.status === 'completed' && r.versionCodes?.length && r.versionCodes.every(code => Number(code) < Number(build)))),
+  const existing = (internal[0]?.releases ?? []).filter(r => r.status === 'draft');
+  check(internal.length === 1 && existing.length === draftsBefore.length &&
+    tracks.every(t => (t.releases ?? []).every(r =>
+      (r.status === 'completed' && r.versionCodes?.length && r.versionCodes.every(code => Number(code) < Number(build))) ||
+      (initialDraft && t === internal[0] && r === existing[0] && r.versionCodes?.length === 1 && r.versionCodes[0] === '1'))),
     'Conflicting Play release or missing internal track.');
-  const active = internal[0].releases ?? [];
+  const active = (internal[0].releases ?? []).filter(r => r.status === 'completed');
   const prior = await play(edit + '/bundles');
   check((prior.bundles ?? []).every(b => b.versionCode < Number(build)), 'Existing or newer Play build.');
 
@@ -172,7 +181,7 @@ async function main() {
   const bundle = await play(edit + '/bundles?uploadType=media', 'POST', bytes);
   check(bundle.versionCode === Number(build) && bundle.sha256 === sha256, 'Play did not confirm the exact bundle.');
   checkpoint('stage internal draft');
-  const draft = { name: 'World ' + version + ' (' + build + ')', versionCodes: [build], status: 'draft' };
+  const draft = { ...existing[0], name: 'World ' + version + ' (' + build + ')', versionCodes: [build], status: 'draft' };
   await play(track, 'PUT', { track: 'internal', releases: [...active, draft] });
   const staged = await play(track);
   const drafts = staged.releases?.filter(r => r.status === 'draft');
