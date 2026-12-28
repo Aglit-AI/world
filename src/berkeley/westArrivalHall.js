@@ -99,18 +99,43 @@ export function arrivalHall(origin,floor,site,yaw,row){
  }
  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
  mesh.material.map=finish();mesh.material.emissive.setHex(0x12100d);
+ // The active room replaces the outdoor solids. Keep its climb contact
+ // on the same two visible landings and run used by floorAt, including
+ // the upper landing. Never extend a full-width slab into the street.
+ const threshold=(u,v)=>ag&&u>0&&u<=1.1&&Math.abs(v)<=1.2;
+ const c=Math.cos(yaw),s=Math.sin(yaw);
+ const uAt=(a,b)=>(a-group.position.x)*c-(b-group.position.z)*s;
+ if(n){
+  const [a,b]=site(-D/2,0);
+  store.add(box(origin.x+a,origin.z+b,D/2,h,yaw,Y-.16,Y+rise,'smooth',{
+   noGrip:true,sampleTop:(px,pz)=>Y+level(uAt(px,pz))
+  }));
+  if(ag){
+   const [a,b]=site(.55,0);
+   store.add(box(origin.x+a,origin.z+b,.55,1.2,yaw,Y-.16,Y,'smooth',{noGrip:true}));
+  }
+  group.userData.plan.revision='r5';
+  for(const part of parts)if(/\/(landing|step)-/.test(part.id))part.collision='continuous';
+ }
  // Map coordinates run from the entry toward the rear. A split landing
  // stays on this floor. Never switch storeys from horizontal position.
  const rooms=[{kind:'hall',x:-h,z:0,w:2*h,d:D}];
- if(n)rooms.push({kind:'stairs',x:-1.64,z:start,w:3.28,d:run});
+ if(n){
+  Object.assign(rooms[0],{id:id+'/arrival',name:name+' · estimated arrival'});
+  rooms.push({id:id+'/arrival/stairs',kind:'stairs',name:'Interior steps',x:-1.64,z:start,w:3.28,d:run});
+ }
  const plans=[{id:'1',y:0,rooms,doors:[[0,0,2.4,0]],
   furniture:seats.map(s=>[s.centerZ,-s.x,.55,s.width])}];
+ if(n)Object.assign(plans[0],{building:id,revision:'r5',estimated:true,planOnly:true,confidence:1,floorLabel:'F1'});
  return {group,seats,store,solids:createSolids([store]),floor,
+  sweepEntry:!!n,
+  // After crossing the opening, resume the normal exterior solver.
+  exitLanding:(a,b,px,pz)=>uAt(a,b)>=0&&uAt(px,pz)>0,
   mapAt(u,v){
-   if(u>0||u< -D||Math.abs(v)>h)return;
-   return {name:group.name,room:name,id:'1',plans,x:v,z:-u,outline:true};
+   if((u>0&&!threshold(u,v))||u< -D||Math.abs(v)>h)return;
+   return {name:group.name,room:name,id:'1',plans,x:v,z:Math.max(0,-u),outline:true};
   },
   floorAt:u=>floor+level(u),
-  extendsRoom:(u,v)=>ag&&u>0&&u<=1.1&&Math.abs(v)<=1.2,
+  extendsRoom:threshold,
   dispose(){group.removeFromParent();g.dispose();mesh.material.dispose();group.traverse(o=>{if(o.isPointLight)o.dispose()})}};
 }
