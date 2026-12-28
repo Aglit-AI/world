@@ -146,13 +146,17 @@ async function main() {
     console.log(JSON.stringify({ app, track: 'internal', releases }));
     return;
   }
-  // Update only the known first internal draft. Recheck in the edit before
+  // Accept the first internal draft or an older World pipeline draft. Recheck before
   // uploading anything and preserve its notes and targeting.
   const draftsBefore = (summaries.releases ?? []).filter(r => r.releaseLifecycleState === 'RELEASE_LIFECYCLE_STATE_DRAFT');
-  const initialDraft = draftsBefore.length === 1 && draftsBefore[0].activeArtifacts?.length === 1 &&
-    Number(draftsBefore[0].activeArtifacts[0].versionCode) === 1 && Number(build) > 1;
+  const priorCode = String(draftsBefore[0]?.activeArtifacts?.[0]?.versionCode ?? '');
+  const priorName = draftsBefore[0]?.releaseName;
+  const ownedDraft = draftsBefore.length === 1 && draftsBefore[0].activeArtifacts?.length === 1 &&
+    /^[1-9]\d*$/.test(priorCode) && Number(priorCode) < Number(build) &&
+    (priorCode === '1' || (/^World \d+\.\d+(?:\.\d+)? \(\d+\)$/.test(priorName) &&
+      priorName.endsWith(' (' + priorCode + ')')));
   check((summaries.releases ?? []).every(r => r.releaseLifecycleState === 'RELEASE_LIFECYCLE_STATE_PUBLISHED' ||
-      (initialDraft && r === draftsBefore[0])),
+      (ownedDraft && r === draftsBefore[0])),
     'Pending internal release. Inspect Play Console.');
 
   // Never replay an ambiguous edit, upload or commit. Leave the original receipt available for reconciliation.
@@ -171,7 +175,8 @@ async function main() {
   check(internal.length === 1 && existing.length === draftsBefore.length &&
     tracks.every(t => (t.releases ?? []).every(r =>
       (r.status === 'completed' && r.versionCodes?.length && r.versionCodes.every(code => Number(code) < Number(build))) ||
-      (initialDraft && t === internal[0] && r === existing[0] && r.versionCodes?.length === 1 && r.versionCodes[0] === '1'))),
+      (ownedDraft && t === internal[0] && r === existing[0] && r.versionCodes?.length === 1 && r.versionCodes[0] === priorCode &&
+        (priorCode === '1' || r.name === priorName)))),
     'Conflicting Play release or missing internal track.');
   const active = (internal[0].releases ?? []).filter(r => r.status === 'completed');
   const prior = await play(edit + '/bundles');
@@ -192,7 +197,9 @@ async function main() {
   checkpoint('validate draft');
   await play(edit + ':validate', 'POST');
   checkpoint('commit internal draft');
-  const saved = await play(edit + ':commit?changesNotSentForReview=true&changesInReviewBehavior=ERROR_IF_IN_REVIEW', 'POST');
+  // Play rejects changesNotSentForReview on automatic review accounts.
+  // The track release stays a draft. Never interrupt a pending review.
+  const saved = await play(edit + ':commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW', 'POST');
   check(saved.id === editId, 'Unconfirmed edit commit.');
   checkpoint('committed');
   const final = await play('/tracks/internal/releases');
