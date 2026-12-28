@@ -23,11 +23,33 @@ export async function clientAssets(root) {
       if (info.isDirectory()) continue;
       if (!info.isFile()) throw Error('Unexpected link or device in client files');
       if (!route('/' + name) || /\.html$/i.test(name)) continue;
-      hash.update(JSON.stringify([name, info.size]) + '\n').update(await readFile(file));
-      files.push({ name, file, size: info.size });
+      const body = await readFile(file);
+      hash.update(JSON.stringify([name, info.size]) + '\n').update(body);
+      files.push({ name, file, size: info.size, digest: createHash('sha256').update(body).digest('hex') });
     }
   }
   return { prefix: '/r/' + hash.digest('hex').slice(0, 24), files };
+}
+
+// Both full clients stay in the verified archive. Only the final static upload
+// shares data. Never alias modules, or families with a changed, new or missing file.
+export function staticUpload(versions, current, count) {
+  const omit = new Set(), rules = [], probes = [];
+  const previous = [...versions.keys()].find(key => key !== current);
+  if (previous && count > 20000) {
+    for (const family of ['life-', 'cube-', 'sea-', 'alias-', 'zone-', 'marine-', 'field-', 'names-', 'ref-']) {
+      const stem = 'assets/species/' + family;
+      const group = key => versions.get(key).filter(f => f.name.startsWith(stem));
+      const a = group(current), b = group(previous);
+      if (!a.length || a.length !== b.length ||
+          a.some((file, i) => file.name !== b[i].name || file.digest !== b[i].digest)) continue;
+      rules.push(previous + '/' + stem + '* ' + current + '/' + stem + ':splat 200');
+      for (const file of b) omit.add(previous.slice(1) + '/' + file.name);
+      probes.push({ url: previous + '/' + b[0].name, digest: b[0].digest });
+    }
+  }
+  if (count - omit.size > 20000) throw Error('Client export would exceed the free static file limit');
+  return { omit, rules, probes };
 }
 
 // Rewrite entry points in the package before the host computes CSP hashes.

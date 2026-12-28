@@ -1,11 +1,11 @@
 // Only the dedicated output of tools/pack-cdn.mjs may be published.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { lstat, readdir, readFile } from 'node:fs/promises';
+import { constants, cp, lstat, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
-import { clientAssets } from '../client-assets.mjs';
+import { clientAssets, staticUpload } from '../client-assets.mjs';
 import { appLinks } from '../app-links.mjs';
 
 const [mode, dir, prefix] = process.argv.slice(2);
@@ -59,8 +59,10 @@ async function validate(root) {
       'Missing or changed association file: ' + name);
   }
   check(releases.has(prefix) && releases.size <= 2, 'Expected current and optional previous release');
+  const versions = new Map();
   for (const release of releases) {
     const client = await clientAssets(path.join(root, release));
+    versions.set(release, client.files);
     check(client.prefix === release, 'Client fingerprint mismatch');
     for (const { name } of client.files) {
       check(!name.startsWith('src/secrets/') || name === 'src/secrets/places.js', 'Unexpected secrets file');
@@ -69,12 +71,29 @@ async function validate(root) {
   }
   check((await readFile(path.join(root, 'offline.js'))).equals(await readFile(path.join(root, prefix.slice(1), 'src/offline.js'))),
     'Offline worker does not match the current client');
-  check(actual.size === expected.size && actual.size <= 20001 && [...expected].every(f => actual.has(f)),
+  check(actual.size === expected.size && [...expected].every(f => actual.has(f)),
     'Incomplete export or unexpected files');
   check((await readFile(path.join(root, 'src/analytics/visits.html'), 'utf8'))
     .includes('src="' + prefix + '/src/analytics/visits.js"'), 'Analytics page has wrong release');
   check(actual.has(entry.slice(1)) && (await readFile(path.join(root, 'index.html'), 'utf8')).includes(marker),
     'Export has wrong entry point');
+  return staticUpload(versions, prefix, actual.size - 1); // _headers is configuration
+}
+
+// Wrangler reads only this temporary tree. The signed-off export remains
+// unchanged for verification, retries and the other half of paired publication.
+async function upload(root, plan) {
+  if (!plan.rules.length) return deploy(root);
+  const tmp = await mkdtemp(path.join(path.dirname(root), 'static-'));
+  try {
+    const target = path.join(tmp, 'public');
+    await cp(root, target, { recursive: true, mode: constants.COPYFILE_FICLONE,
+      filter: src => !plan.omit.has(path.relative(root, src).split(path.sep).join('/')) });
+    await writeFile(path.join(target, '_redirects'), plan.rules.join('\n') + '\n', { flag: 'wx' });
+    deploy(target);
+  } finally {
+    await rm(tmp, { recursive: true, force: true });
+  }
 }
 
 async function confirmTarget() {
@@ -112,7 +131,7 @@ function deploy(root) {
   check(result.status === 0, 'Wrangler ' + mode + ' failed (' + (result.error?.code ?? result.signal ?? result.status) + ')');
 }
 
-async function verify(root) {
+async function verify(root, plan) {
   const version = process.env.WORLD_SERVER_VERSION;
   check(/^[0-9a-f]{12}$/.test(version || ''), 'Expected a checked server revision');
   const local = await readFile(path.join(root, entry));
@@ -123,6 +142,12 @@ async function verify(root) {
       const js = await get(entry);
       check(js.status === 200 && js.headers.get('x-world-client') === prefix && /\bimmutable\b/i.test(js.headers.get('cache-control')) &&
         local.equals(Buffer.from(await js.arrayBuffer())), 'Live immutable module mismatch');
+      for (const probe of plan.probes) {
+        const response = await get(probe.url);
+        check(response.status === 200 &&
+          createHash('sha256').update(Buffer.from(await response.arrayBuffer())).digest('hex') === probe.digest,
+          'Previous wildlife asset mismatch');
+      }
       const page = await get('/');
       check(page.status === 200 && page.headers.get('x-world-client') === prefix && (await page.text()).includes(marker), 'Live page version mismatch');
       for (const [name, body] of appLinks) {
@@ -145,11 +170,11 @@ try {
   check(process.argv.length === 5 && ['preflight', 'publish', 'verify'].includes(mode) && dir && version.test(prefix),
     'Usage: node tools/ship/publish-cdn.mjs preflight|publish|verify DIR /r/<24 lowercase hex>');
   const root = path.resolve(dir);
-  await validate(root);
-  if (mode === 'verify') await verify(root);
+  const plan = await validate(root);
+  if (mode === 'verify') await verify(root, plan);
   else {
     await confirmTarget();
-    deploy(root);
+    await upload(root, plan);
   }
   console.log('World CDN ' + mode + ' succeeded for ' + prefix);
 } catch (error) {
