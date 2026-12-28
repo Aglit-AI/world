@@ -24,6 +24,23 @@ export function registerCampusArt(group,id,points){
   });
 }
 export const artworks={
+  'berkeley-lower-sproul-bear':{
+    name:'Golden Bear',place:'Lower Sproul Plaza, UC Berkeley',type:'sculpture',
+    material:'Gilded bronze',year:1980,unplaced:true,mapAliases:[],
+    tags:['Lower Sproul','Class of 1929','ASUC'],
+    credits:[credit('tom-hardy','sculptor','https://stories.lib.berkeley.edu/wp-content/uploads/2018/06/Bear_Walking_Tour.pdf#page=2')],
+    fact:'The Class of 1929 gave Berkeley this bear. Its outline inspired the Student Union logo.',
+    source:'https://studentunion.berkeley.edu/wp-content/uploads/2014/11/brand_book_web.pdf#page=28'
+  },
+  // Building and creator confirmed. Do not emit a visit pin or a
+  // collectible until the actual wall and visitor station are located.
+  'berkeley-mlk-black-lives':{
+    name:'The Black Lives Mural',place:'MLK Student Union, UC Berkeley',type:'mural',
+    tags:['MLK Student Union','Creative Lab','Black Lives Mural'],mapAliases:[],unplaced:true,
+    credits:[credit('noelle-nunez','designer','https://studentunion.berkeley.edu/black-excellence/')],
+    fact:'Noelle Nunez of the Creative Lab included Maya Angelou, Malcolm X and Martin Luther King Jr. in this work.',
+    source:'https://studentunion.berkeley.edu/black-excellence/'
+  },
   'berkeley-durant-lions':{
     name:'Durant Hall guardian lions',place:'UC Berkeley',material:'Stone',type:'sculpture',
     tags:['statues','guardian lions','Durant Hall','Old Art Gallery','Albert Bender'],
@@ -188,8 +205,15 @@ export function artGuide(origin,frame,roads,seals,ground){
     if(home)for(const group of campusArt.values())for(const point of group){
       const work=artworks[point.id];
       // Offer the same action at the pedestrian overlook as at the base.
-      if(work?.view&&group.length===1)points.push({...point,view:frame.position(...work.view)});
-      else points.push(point);
+      if(work?.view&&group.length===1){
+        const [lat,lon]=Array.isArray(work.view)?work.view:[];
+        if(Number.isFinite(lat)&&Number.isFinite(lon)){
+          points.push({...point,view:frame.position(lat,lon)});
+          continue;
+        }
+        console.warn('[map] Using local position for invalid artwork view',point.id);
+      }
+      points.push(point);
     }
     if(home&&seals)for(const [x,z] of seals.centers)points.push({...handmade,id:'berkeley-glade-seals',x,z,radius:1});
   }
@@ -294,10 +318,45 @@ export function artGuide(origin,frame,roads,seals,ground){
     deactivate(){inspection=null;hide();points=[];const i=G.interactables.indexOf(item);if(i>=0)G.interactables.splice(i,1)},
     names(){
       refresh();
-      return points.map(q=>{
-        const a=q.work||artworks[q.id];
-        return [a.name,...(q.view||[q.x,q.z]),false,'artwork',a.title||a.name,artTerms(a),q.id,q.work];
-      });
+      // A streamed record must not prevent the other pins or the map from
+      // opening. Keep a usable approach even if its search metadata fails.
+      const rows=[];
+      for(const q of points){
+        try{
+          const a=q.work||artworks[q.id];
+          const [x,z]=q.view??[q.x,q.z];
+          if(typeof a?.name!=='string'||!a.name.trim()||!Number.isFinite(x)||!Number.isFinite(z))
+            throw Error('Missing artwork name or local map position');
+          const title=typeof a.title==='string'&&a.title||a.name;
+          let work=q.work;
+          if(work){
+            for(const pos of [work.view,work.center]){
+              if(!Array.isArray(pos)||!Number.isFinite(pos[0])||!Number.isFinite(pos[1]))
+                throw Error('Invalid artwork view or center');
+            }
+            // Atlas uses these lists for matching nearby street pins.
+            if(work.mapAliases!=null&&(!Array.isArray(work.mapAliases)||work.mapAliases.some(v=>typeof v!=='string'))){
+              console.warn('[map] Ignoring malformed mapAliases for artwork',q.id);
+              work={...work,mapAliases:[]};
+            }
+            if(work.inspectionDisks!=null&&(!Array.isArray(work.inspectionDisks)||work.inspectionDisks.some(d=>!Array.isArray(d)||d.length<3||!d.every(Number.isFinite)))){
+              console.warn('[map] Ignoring malformed inspectionDisks for artwork',q.id);
+              work={...work,inspectionDisks:[]};
+            }
+            if(work.title&&work.title!==title)work={...work,title};
+          }
+          let terms;
+          try{terms=artTerms(work||a)}
+          catch(error){
+            console.warn('[map] Using name and title for artwork search',q.id,error);
+            terms=a.name+' '+title;
+          }
+          rows.push([a.name,x,z,false,'artwork',title,terms,q.id,work]);
+        }catch(error){
+          console.warn('[map] Skipping invalid artwork pin',q?.id,error);
+        }
+      }
+      return rows;
     }
   };
 }

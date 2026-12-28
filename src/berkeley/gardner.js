@@ -133,7 +133,7 @@ export function gardner({box,wall,slab,shelf,seat,plaque,zone,blocks,round,cube,
  }
  for(let i=0;i<4;i++){
   const y=-i*rise;
-  slab(cx,y,mouth-1.825,5.95,3.65,null);
+  // elevation() owns the landing sector. A rectangular deck here would overlap the flight.
   const deck=plans[i+1];
   plaque(i?deck.id+'  •  '+deck.range:'A  •  DOE',cx,y+2.23,cz+2.49,0,3.12);
   box(cx,y+2.23,cz+2.31,3.25,.68,.3,teal);

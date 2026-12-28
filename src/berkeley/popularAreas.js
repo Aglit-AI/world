@@ -14,7 +14,7 @@ export const popularAreas=[
   ...officePlaces,
   ...popularSights,
   ...artRoutes.map(([name,,lat,lon,,,,,id])=>[lat,lon,name,'Art',id]),
-  [37.873015,-122.259835,"UC Berkeley · Memorial Glade"],
+  [37.873015,-122.259835,"UC Berkeley * Memorial Glade"],
   [37.42749,-122.17025,"Stanford · Main Quad"],
   [42.293187,-71.3057867,"Wellesley College · Academic Quad","Campuses"],
   [37.428395,-122.166726,"Stanford · Hoover Tower"],

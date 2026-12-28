@@ -1,4 +1,4 @@
-import {moffittCut,installMoffitt} from './moffittDoors.js';
+import {moffittCuts,installMoffitt} from './moffittDoors.js';
 import {fsmTerraceDetail} from './fsmTerraceDetail.js';
 // Moffitt Undergraduate Library. The reference elevation shows a deep
 // canopy, pierced concrete guards and shaded study bands above a sloped path.
@@ -16,8 +16,7 @@ export function moffittFront(b,{i,ring,sign,ground,box,tri,quad,signs,parent,con
   const block=(t,y,w,H,d,out,color,role)=>box(a+u*t+nx*out,y,c+v*t+nz*out,w,H,d,yaw,color,role);
   const grade=t=>ground(a+u*t,c+v*t);
   const gaps=[];
-  const cut=moffittCut(i,a,c,h,k,ground);
-  if(cut){
+  for(const cut of moffittCuts(i,a,c,h,k,ground)){
     // Deep guards sit outward of the measured face. Clear the door head
     // and leave room at the turns for the actual bronze jamb returns.
     gaps.push({lo:cut.lo*length-.045,hi:cut.hi*length+.045,foot:cut.y-.25,head:cut.head+.06});

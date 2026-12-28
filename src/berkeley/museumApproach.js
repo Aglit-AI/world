@@ -1,3 +1,4 @@
+import {mallDoors,mallFront} from './nmnhSouth.js';
 import {handmade} from './handmade.js';
 // Entrance bays for the reconstructed galleries. Keep doors visible even
 // where the streamed neighborhood has only a coarse or missing footprint.
@@ -33,14 +34,15 @@ export function museumApproach(venue,origin,ground){
     store.add(box(px,pz,base/2,base/2,normal,floor+head,floor+top));
   }
   const width=paris?36:54,mid=paris?-6:11,depth=paris?29:22,top=paris?14.2:13.2;
+  const south=court&&mallFront(group,slab,warm,white,shade);
   for(const k of [-1,1]){
     const edge=mid+k*width*.5,w=Math.abs(edge)-1.2,at=(edge+k*1.2)/2;
-    slab(warm,at,top/2-.5,-.12,w,top+1,.66);
+    if(!south)slab(warm,at,top/2-.5,-.12,w,top+1,.66);
     slab(shade,at,.13,.25,w,.28,.32);
     block(at,-.12,w,.66,top);
     slab(warm,edge,top/2-1,-depth/2,.6,top+2,depth);
     block(edge,-depth/2,.6,depth,top);
-    for(let i=1;i<=7;i++)slab(shade,at,.51*i,.213,w,.024,.024);
+    if(!south)for(let i=1;i<=7;i++)slab(shade,at,.51*i,.213,w,.024,.024);
   }
   slab(warm,mid,top/2-.5,-depth,width,top+1,.6);
   block(mid,-depth,width,.6,top);
@@ -48,7 +50,7 @@ export function museumApproach(venue,origin,ground){
   slab(warm,0,(top+2.76)/2,-.12,2.41,top-2.76,.66);
   for(const h of [4.36,top-1.4,top-.7,top-.21])slab(white,mid,h,.38,width+.66,.21,.54);
   for(const k of [-1,1]){
-    for(let j=0;j<(!paris&&k===1?11:5);j++){
+    if(!south)for(let j=0;j<5;j++){
       const a=k*(2.05+j*3.46);
       if(Math.abs(a-mid)>width/2-.84||Math.abs(a)<2.5)continue;
       for(const h of [2.16,7.14,10.47]){
@@ -184,9 +186,9 @@ export function museumApproach(venue,origin,ground){
     group.add(pane);
     wall.geometry.addEventListener('dispose',()=>{pane.geometry.dispose();pane.material.dispose()});
   }
+  if(south)return {store,group,y,courtY:y,courtSurface,gradeCurrent,...mallDoors(venue,group,store,wall,south)};
   const shut=miniature();
-  // Match the closed hinges in openThreshold at site(0), the origin of
-  // both museum plans. The entire distant door retires on room mount.
+  // Denon court only.
   const oak=0x563624,brass=0xc1a15e;
   shut.box(oak,0,2.824,.29,2.6,.128,1.02);
   for(const k of [-1,1]){

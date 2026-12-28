@@ -78,34 +78,11 @@ export function moffittLevels({group,T,parts,plans:shared,obstacles,angle,floor,
  // Only the last metres of each approach follow local road grade. The
  // actual floor slab, kiosk, paired gates and player stay in the sill frame.
  const southRun=2.6,eastRun=3.5,rim=eastWall+8;
- const southDelta=(grade(24.3,southRun)??floor)-floor;
  const eastDelta=(grade(rim+eastRun,terraceDoor)??(floor+rise))-floor-rise;
- // The survey rises ~3.54 m between the two south approaches. A short
- // exterior ramp would be under terrain. Hold the high sill at its actual
- // grade and descend inside the envelope, clearing the F4 slab above.
- const stairStart=-8.5,stairEnd=-1.5,run=stairEnd-stairStart,steps=22;
- const slope=Math.atan2(southDelta,run);
- // The entrance assembly owns the widened landing and east deck.
- const landingWidth=z=>z>=stairEnd?3.75:1.5;
- for(let i=0;i<steps;i++){
-  const z=stairStart+run*(i+.5)/steps,h=southDelta/steps;
-  parts.push(['moffitt/south/tread/'+i,24.3,h*(i+.5),z,3,h,run/steps+.004,0xbeb8ae,'walk']);
-  parts.push(['moffitt/south/nose/'+i,24.3,h*(i+1)+.004,z-run/steps*.44,3,.008,.035,0x474b49,'trim']);
- }
- for(const side of [-1,1]){
-  const x=24.3+side*1.5;
-  parts.push(['moffitt/south/stringer/'+side,x,rise/2,-5,.12,rise,7,0xc6c1b9,'solid']);
-  parts.push(['moffitt/south/guard/'+side,x,rise+.54,-5,.09,1.08,7,0xa7babd,'solid',true]);
-  parts.push(['moffitt/south/cap/'+side,x,rise+1.12,-5,.13,.09,7,0x354348,'trim']);
-  parts.push(['moffitt/south/rail/'+side,x-side*.13,southDelta/2+.9,-5,.085,.09,
-    Math.hypot(run,southDelta),0xb7966d,'trim',false,-slope]);
- }
- parts.push(['moffitt/south/endguard',24.3,rise+.54,stairStart,3,1.08,.09,0xa7babd,'solid',true]);
  const levelAt=feet=>Math.max(0,Math.min(4,2+Math.round((feet-base)/rise)));
  function floorAt(u,v,feet=base){
   const x=-v,z=u,localY=feet-base;
-  if(z>=stairStart&&Math.abs(x-24.3)<landingWidth(z)&&localY>-.7&&localY<rise+1.5)
-   return floor+southDelta*Math.min(1,(z-stairStart)/run);
+  if(z>=0&&z<=southRun&&Math.abs(x-9.32)<3.75)return floor;
   if(x>rim&&Math.abs(z-terraceDoor)<1.55)return floor+rise+eastDelta*Math.min(1,(x-rim)/eastRun);
   const car=lifts.surface(x,z,null,localY);
   if(car!==undefined)return floor+car;
@@ -129,16 +106,16 @@ export function moffittLevels({group,T,parts,plans:shared,obstacles,angle,floor,
  const wells=[one.features.find(p=>p.well).well,two.features.find(p=>p.id==='f2-main').well];
  const bounds=[...wells,...plans.flatMap(f=>f.rooms.filter(r=>r.envelope||r.name==='Sonsini Family Terrace'))];
  const boundary=(u,v)=>bounds.some(r=>inRoom(r,u,v));
- const extendsRoom=(u,v)=>u>=0&&u<=southRun&&Math.abs(v+24.3)<3.75||
+ const extendsRoom=(u,v)=>u>=0&&u<=southRun&&Math.abs(v+9.32)<3.75||
   -v>=rim&&-v<=rim+eastRun&&Math.abs(u-terraceDoor)<1.5;
  function exitLanding(X,Z,A,B){
   const x=c*(X-group.position.x)-s*(Z-group.position.z);
   const z=s*(X-group.position.x)+c*(Z-group.position.z);
   const dx=c*(A-X)-s*(B-Z),dz=s*(A-X)+c*(B-Z);
-  return z>southRun-.45&&z+dz>=southRun&&Math.abs(x-24.3)<3.75||
+  return z>southRun-.45&&z+dz>=southRun&&Math.abs(x-9.32)<3.75||
     x>rim+eastRun-.45&&x+dx>=rim+eastRun&&Math.abs(z-terraceDoor)<1.5;
  }
- const activeFloor=(u,v,feet)=>Math.abs(v+24.3)<landingWidth(u)&&u>=stairStart&&feet-base>-.7&&feet-base<rise+1.5?plans[2]:plans[levelAt(feet)];
+ const activeFloor=(u,v,feet)=>plans[levelAt(feet)];
  const roomName=(u,v,feet=base)=>activeFloor(u,v,feet).rooms.find(r=>!r.planOnly&&inRoom(r,u,v))?.name||'Moffitt Library';
  function planAt(u,v,feet=base){
   return {id:lifts.ridingFrom(-v,u)?.id??activeFloor(u,v,feet).id,plans,liftStops:lifts.stops,obstacles,circulation,footY:feet-base,name:'Moffitt Library',x:-v,z:u,
@@ -219,15 +196,11 @@ export function moffittLevels({group,T,parts,plans:shared,obstacles,angle,floor,
   if(id==='3'){
 
    const [cx,z,w]=portal;
-   for(const [l,r] of [[cx+w/2,7.82],[10.82,16]])wall((l+r)/2,z,r-l,.15);
+   wall((cx+w/2+5.55)/2,z,5.55-cx-w/2,.15);
    add('lintel',cx,3.37,z,w,1.34,.15,oak);
-
-
-   // Lead from the threshold to the first flight, ending before the nosing.
-   add('wayfinding',2,.009,-6.9,4.18,.012,.18,oak);
-   add('wayfinding',4,.009,-8.43,.18,.012,2.88,oak);
-
-   sign('KORET GALLERY',13.45,2.6,z-.085,Math.PI,3);
+   // No cross-wall or stair on the sight line from the three public pairs.
+   wall(5.55,-5.45,.16,4.5,3.73,ink);
+   sign('KORET GALLERY',15.67,2.76,-6,-Math.PI/2,2);
    for(let i=0;i<5;i++){
     const az=-6-i*3.1;
     if(az+1.1>aisle&&az-1.1<south)continue;
@@ -242,6 +215,7 @@ export function moffittLevels({group,T,parts,plans:shared,obstacles,angle,floor,
   }
 
   for(const x of [0,11.8])for(const z of [-6,-12,-18]){
+   if(id==='3'&&x>0&&z>-18)continue;
    add('housing',x,3.77,z,3.8,.18,.38,ink);
    add('strip',x,3.66,z,3.65,.04,.28,0xffedd0,'emitter');
 
@@ -301,7 +275,7 @@ export function moffittLevels({group,T,parts,plans:shared,obstacles,angle,floor,
    }
   }
  }
- const lifts=completeBuilding({T,group,parts,seats,plans,base,body,sign,southDelta});
+ const lifts=completeBuilding({T,group,parts,seats,plans,base,body,sign});
  return {floorAt,boundary,extendsRoom,exitLanding,contains:boundary,planAt,mapAt:planAt,roomName,
   track(u,v,y,inside){lifts.tick(-v,u,y-base,inside)},disposeLifts:lifts.dispose,
   circulation,drop:-one.y,dimensions:{depth:46.2,half:30.3,opening:-15,drop:-one.y,ceiling:3*rise}};
@@ -309,7 +283,7 @@ export function moffittLevels({group,T,parts,plans:shared,obstacles,angle,floor,
 
 // Complete the registered plates around the retained custom flights. Cut every
 // landing from the finish and soffit before the shared renderer batches them.
-function completeBuilding({T,group,parts,seats,plans,base,body,sign,southDelta}){
+function completeBuilding({T,group,parts,seats,plans,base,body,sign}){
  const stone=0xd4cec2,oak=0xc79963,ink=0x243a41;
  const put=(key,x,y,z,w,h,d,color,kind='trim',glass=false)=>{
   parts.push(['moffitt/'+key+'/'+parts.length,x,y,z,w,h,d,color,kind,glass]);
@@ -373,7 +347,6 @@ function completeBuilding({T,group,parts,seats,plans,base,body,sign,southDelta})
    const a=plans[0].features.find(p=>p.well).well;
    if(n===2)holes.push([a.x,a.z,a.x+a.w,a.z+a.d]);
   }
-  if(n===4)holes.push([22.8,-8.5,25.8,-1.5],[20.55,-1.5,28.05,0]);
   if(n===3)holes.push([23.5,-13.55,26.5,-11],[33,-16.1,41,-13.9]);
   if(n<3){
    const z=n===1?-18:-15,start=n===1?33:41,end=n===1?41:33;
@@ -394,35 +367,16 @@ function completeBuilding({T,group,parts,seats,plans,base,body,sign,southDelta})
   if(n>=3)pane(cx,y,t,r-l,.09);
   else wall(cx,y,t,r-l,rise,.14);
   if(n===3){
-   // Slatted oak service island, welcome podium and accessible counter.
-   for(const [x,z,w,h] of [[-9,-17,3,.9],[7.8,-7,2.4,.8]]){
-    wall(x,y,z,w,h,.8,oak);
-    put('counterCap',x,y+h+.035,z,w+.14,.07,.96,stone);
-    for(let j=0;j<w-.1;j+=.12)put('flute',x-w/2+j+.06,y+h/2,z+.41,.043,h,.035,0x916545);
-    put('register',x+.42,y+h+.27,z,.53,.32,.08,ink);
-    put('registerStem',x+.42,y+h+.12,z,.07,.16,.07,ink);
-    f.furniture.push([x,z,w,.8]);
-   }
+   welcomeHall(T,group,put);
    pane(l,y,(t-10)/2,.09,-10-t);
    wall(l,y,-1.6,.13,rise,3.2);
    wall(-12.35,y,0,5.7,rise,.14);
-   // Do not close the surveyed high sill with an assumed 3.5 m wall.
-   // Return the high vestibule to the existing centre flight.
-   for(const [a,h] of [[-9.5,-1.2],[1.2,20.55],[28.05,r]])wall((a+h)/2,y,0,h-a,rise,.14);
-   const sill=southDelta;
-   wall(24.3,y,0,7.5,sill-.17,.16);
-   for(const side of [-1,1]){
-    wall(24.3+side*3.75,y+sill,-.75,.1,2.85,1.5,ink);
-    wall(24.3+side*2.625,y+sill,-1.5,2.25,1.5,.1,ink);
-   }
-   for(let i=0;i<24;i++)put('rib',3+i*.18,y+1.68,-.1,.085,3.36,.09,oak);
+   for(const [a,h] of [[-9.5,-1.2],[1.2,5.57],[13.07,r]])wall((a+h)/2,y,-.095,h-a,rise,.14);
+   wall(9.32,y+2.85,-.095,7.5,rise-2.85,.14);
   }else{
    if(n>=4)pane(l,y,cz,.09,b-t);
    else wall(l,y,cz,.12,rise,b-t);
-   if(n===4){
-    for(const [a,h] of [[l,20.55],[28.05,r]])pane((a+h)/2,y,b,h-a,.09);
-    wall(24.3,y+2.85,b,7.5,rise-2.85,.15);
-   }else if(n===5)pane(cx,y,b,r-l,.09);
+   if(n>=4)pane(cx,y,b,r-l,.09);
    else wall(cx,y,b,r-l,rise,.15);
   }
   if(n===4){
@@ -440,7 +394,7 @@ function completeBuilding({T,group,parts,seats,plans,base,body,sign,southDelta})
   }else if(n===3||n===5)pane(r,y,cz,.09,b-t);
   else wall(r,y,cz,.14,rise,b-t);
   for(let x=-10;x<r;x+=8)for(let z=-5;z>t;z-=8){
-   if(n===3&&x===22&&z===-5||x===14&&z===-21||x===6&&z===-13||n===3&&x<0&&z===-5||n<=3&&x===22&&z===-13)continue;
+   if(n===3&&x===6&&(z===-5||z===-13)||x===14&&z===-21||x===6&&z===-13||n===3&&x<0&&z===-5||n<=3&&x===22&&z===-13)continue;
    put('lightTray',x,y+3.64,z,3.12,.14,.34,ink);
    put('lineLight',x,y+3.55,z,3,.04,.26,0xffeed5,'emitter');
   }
@@ -527,4 +481,82 @@ function completeBuilding({T,group,parts,seats,plans,base,body,sign,southDelta})
  for(const [key,x,y,z,w,h,d,...style] of rows)parts.push([key,eastWall+z,y,terraceZ-x,d,h,w,...style]);
  for(const q of chairs)seats.push({...q,x:eastWall+q.z,z:terraceZ-q.x,yaw:q.yaw+Math.PI/2});
  return lifts;
+}
+
+
+// UC Capital Strategies lobby perspective and August 2026 F3 plan.
+// The staff work surfaces and joinery are estimates. Keep two clear
+// monitored lanes between the Welcome Desk and north-south service run.
+function welcomeHall(T,group,put){
+ const canvas=document.createElement('canvas');
+ canvas.width=256;canvas.height=256;
+ const pen=canvas.getContext('2d');
+ pen.fillStyle='#c69365';pen.fillRect(0,0,256,256);
+ for(let j=0;j<320;j++){
+  pen.strokeStyle=j%3?'rgba(92,43,16,.12)':'rgba(255,232,177,.26)';
+  pen.lineWidth=.3+j%4*.23;
+  pen.beginPath();
+  for(let i=0;i<=32;i++){
+   const t=i*Math.PI/16;
+   pen.lineTo(j*97%256+Math.sin(t+j)*1.3+Math.cos(t*2+j*.15)*.65,i*8);
+  }
+  pen.stroke();
+ }
+ const grain=new T.CanvasTexture(canvas);
+ grain.wrapS=grain.wrapT=T.RepeatWrapping;grain.colorSpace=T.SRGBColorSpace;
+ grain.repeat.set(1.7,1);
+ const oak=new T.MeshStandardMaterial({map:grain,roughness:.56});
+ const rim=new T.MeshStandardMaterial({color:0x958776,roughness:.41});
+ const black=0x29292b;
+ function desk(x,z,w,d,h){
+  put('counterBounds',x,h/2,z,w,h,d,black,'limit');
+  put('plinth',x,.05,z,w-.19,.1,d-.19,0x75503b);
+  for(const top of [false,true]){
+   const a=w/2-(top?0:.025),b=d/2-(top?0:.025),r=.16;
+   const shape=new T.Shape();
+   shape.moveTo(-a+r,-b);shape.lineTo(a-r,-b);
+   shape.quadraticCurveTo(a,-b,a,-b+r);shape.lineTo(a,b-r);
+   shape.quadraticCurveTo(a,b,a-r,b);shape.lineTo(-a+r,b);
+   shape.quadraticCurveTo(-a,b,-a,b-r);shape.lineTo(-a,-b+r);
+   shape.quadraticCurveTo(-a,-b,-a+r,-b);
+   const geo=new T.ExtrudeGeometry(shape,{depth:top ? .055 : h-.145,bevelEnabled:false,curveSegments:6});
+   const mesh=new T.Mesh(geo,top?rim:oak);
+   mesh.rotation.x=-Math.PI/2;mesh.position.set(x,top?h-.055:.09,z);
+   mesh.name=top?'Honed counter edge':'Oak veneer';
+   group.add(mesh);
+  }
+ }
+ desk(10.55,-9.2,2.25,1.12,.89);
+ desk(6.65,-14,1.15,6.3,.94);
+ for(const [x,z,h,side] of [[11.13,-9.21,.89,false],[6.68,-11.72,.94,true],[6.68,-14.15,.94,true],[6.68,-16.32,.94,true]]){
+  const part=(id,u,y,v,w,H,d,c)=>put(id,x+(side?v:u),h+y,z+(side?-u:v),side?d:w,H,side?w:d,c);
+  part('stand',0,.018,0,.32,.036,.25,0xddd9d0);
+  part('neck',0,.17,0,.084,.32,.06,0xb1ada4);
+  part('monitor',0,.363,0,.55,.328,.054,black);
+  part('screen',0,.363,-.029,.51,.29,.008,0x42566a);
+  part('keyboard',0,.014,-.32,.412,.028,.153,0x474345);
+ }
+ // Open security portals. The black uprights frame two walkable lanes.
+ for(const x of [7.11,8.25,9.39]){
+  put('gateFoot',x,.21,-9.38,.103,.42,.46,black,'solid');
+  for(const z of [-9.565,-9.195])put('gate',x,1.08,z,.064,1.55,.08,black,'solid');
+  for(const y of [.72,1.825])put('crosspiece',x,y,-9.38,.072,.08,.46,black);
+ }
+ for(let i=0;i<54;i++)put('oakBatten',5.66,1.72,-3.25-i*.083,.07,3.44,.071,
+  [0xc59465,0xc69872,0xd6a57b,0xbf8e67][i%4]);
+ const letters=document.createElement('canvas');letters.width=768;letters.height=96;
+ const p=letters.getContext('2d');
+ p.fillStyle='#403c38';p.font='52px sans-serif';p.textAlign='center';
+ p.fillText('MOFFITT LIBRARY',384,66);
+ const label=new T.CanvasTexture(letters);label.colorSpace=T.SRGBColorSpace;
+ const name=new T.Mesh(new T.PlaneGeometry(3.5,.4375),
+  new T.MeshStandardMaterial({map:label,alphaTest:.4,roughness:.6}));
+ name.position.set(5.701,1.84,-5.45);name.rotation.y=Math.PI/2;
+ group.add(name);
+ put('beam',10.7,3.56,-7.76,10.7,.56,.44,0xbeb4a5);
+ for(const x of [5.56,15.84])put('pier',x,1.67,-7.76,.46,3.34,.46,0xbcb3a7,'solid');
+ for(const x of [6.86,9.32,11.78])for(const [z,d] of [[-3.89,6.8],[-10.98,5.58]]){
+  put('lightReveal',x,3.794,z,.132,.07,d+.075,0x756e65);
+  put('lineLight',x,3.75,z,.09,.024,d,0xfff2dc,'emitter');
+ }
 }

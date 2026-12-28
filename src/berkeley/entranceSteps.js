@@ -114,7 +114,7 @@ export function entranceSteps(list,ground,city,offset,group,box,quad,brass,signs
       for(let j=-6;j<=6;j++)slab(j*.38,apron,landing+.46,.14,.92,.2,stone);
       slab(0,apron,landing+.96,width,.21,.44,pale,true);
     }else if(kind==='doe'){
-      const wing=doeNorth({X,Z,grade,landing,half,apron,run,slab,quad,lantern});
+      const wing=doeNorth({X,Z,grade,landing,half,apron,run,slab,quad,lantern,city,store,offset,angle});
       routes.push({mx,mz,nx,nz,half,apron,run,depth,landing,rise,split,wing});
       continue;
     }else for(const side of [-1,1]){

@@ -10,7 +10,7 @@ import {doeScale} from './doePlan.js';
 // and the permanent visible stair use this same angular and vertical datum.
 export const stairPad=.53,stairCount=36,turn=2*Math.PI;
 export const stairMouth=shaft[1]+6;
-export function mountGardnerStair(city,x,z,y,offset){
+export function mountGardnerStair(city,x,z,y,offset,deck){
   const vertices=[],colors=[],tint=new T.Color();
   const stone=0xc8bfae,edge=0xeee8d8,lining=0xd6ccbb,metal=0x71553b;
   function face(a,b,c,d,color){
@@ -41,9 +41,17 @@ export function mountGardnerStair(city,x,z,y,offset){
   }
   for(let level=0;level<4;level++){
     const h=-level*rise;
-    const corner=(s,k)=>[s*2.975,h,k];
-    face(corner(-1,2.35),corner(1,2.35),corner(1,6),corner(-1,6),stone);
-    face(corner(-1,2.35),corner(1,2.35),[2.975,h-.19,2.35],[-2.975,h-.19,2.35],edge);
+    // Match the flat sector in elevation(). The old rectangular corners
+    // covered two treads on either side at the 3.52 m walking radius.
+    const corner=Math.atan2(2.975,6);
+    const cuts=[-stairPad,-corner,-.3,-.15,0,.15,.3,corner,stairPad];
+    const outer=a=>Math.min(6/Math.cos(a),2.975/Math.abs(Math.sin(a)));
+    for(let i=1;i<cuts.length;i++){
+      const a=cuts[i-1],b=cuts[i];
+      for(const height of [h,h-.19])face(p(a,2.35,height),p(b,2.35,height),
+        p(b,outer(b),height),p(a,outer(a),height),stone);
+      face(p(a,2.35,h),p(b,2.35,h),p(b,2.35,h-.19),p(a,2.35,h-.19),edge);
+    }
     // Rail across the inner edge of each landing, with open ends onto the runs.
     for(let j=0;j<=8;j++){
       const a=(j/8-.5)*2*stairPad;
@@ -86,5 +94,42 @@ export function mountGardnerStair(city,x,z,y,offset){
     poses.forEach((m,i)=>mesh.setMatrixAt(i,m));
     root.add(mesh);
   }
-  city.add(root);
+  // A round opening in physical metres, independent of plan X scaling.
+  // The soffit reaches the stair enclosure but leaves the entire glass clear.
+  const light=new T.Group();
+  light.scale.x=1/doeScale;
+  light.position.y=deck-y;
+  root.add(light);
+  const stoneMat=new T.MeshStandardMaterial({color:0xc6bfb2,side:T.DoubleSide,roughness:.84});
+  const curb=new T.Mesh(new T.CylinderGeometry(4,4,.62,32,1,true),stoneMat);
+  curb.position.y=.04;
+  light.add(curb);
+  const soffit=new T.Mesh(new T.RingGeometry(4,5.97,32),stoneMat);
+  soffit.rotation.x=Math.PI/2;soffit.position.y=-.27;
+  light.add(soffit);
+  const glass=new T.Mesh(new T.ConeGeometry(4,.59,32,1,true),
+    new T.MeshPhongMaterial({color:0x9dc5d0,transparent:true,opacity:.19,depthWrite:false,
+      side:T.DoubleSide,forceSinglePass:true}));
+  glass.name='Gardner · skylight';glass.userData.glass=true;
+  glass.position.y=.645;
+  light.add(glass);
+  const ribs=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial({color:0x445153}),16);
+  for(let i=0;i<16;i++){
+    const a=i*turn/16;
+    pose.position.set(2*Math.sin(a),.653,2*Math.cos(a));
+    pose.scale.set(.055,.052,Math.hypot(4,.59));
+    pose.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),
+      new T.Vector3(4*Math.sin(a),-.59,4*Math.cos(a)).normalize());
+    ribs.setMatrixAt(i,pose.matrix.compose(pose.position,pose.quaternion,pose.scale));
+  }
+  light.add(ribs);
+  // real.js hides the campus below grade. Attach the single assembly to
+  // the same scene as the active floor, following campus lifetime only.
+  const world=city.parent;
+  if(!offset||!world){city.add(root);return}
+  root.position.add(offset);
+  const mount=()=>world.parent.add(root);
+  world.addEventListener('added',mount);
+  world.addEventListener('removed',()=>root.removeFromParent());
+  if(world.parent)mount();
 }

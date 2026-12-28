@@ -5,7 +5,7 @@ import {LANTERN} from '../anime/look/palette.js';
 import * as T from 'three';
 import {box,createStore,createSolids} from '../climb/solids.js';
 import {miniature} from './miniatures.js';
-import {glazing} from './glazing.js';
+import {sheet} from './glazing.js';
 import {unionYaw} from './sproulFootprints.js';
 import {t} from '../i18n.js';
 import {layout,unionPlans,bank,washrooms} from './mlkPlan.js';
@@ -43,22 +43,16 @@ export function unionLobby(origin,floor,site){
   block(white,(start+near)/2,(top+lintel)/2,-H-.12,near-start,top-lintel,.24);
   block(white,D/2,top/2,H+.12,D,top,.24);
   for(const side of [-1,1]){
-    block(stone,-.15,top/2,side*(H+1.2)/2,.3,top,H-1.2);
+    stop(-.15,top/2,side*(H+1.2)/2,.3,top,H-1.2);
     for(let i=0;i<20;i++)if(i*.45>=throat)draw(i%3?oak:'#bc8356',D-.025,top/2,side*(i+.5)*.45,.05,top,.432);
   }
-  block(stone,-.15,(top+2.76)/2,0,.3,top-2.76,2.4);
-  const windows=glazing(group,`
-    if(p.x>-.55 && p.x<.86 && abs(p.z)<8.7 && p.y<8.82 &&
-       ((abs(p.z)>1.29 && p.y>.26) || p.y>2.98)) discard;`);
-  windows.limit([-.55,.26,-8.7],[.86,8.82,8.7]);
-  windows.pane('transom',-.08,2.98,8.82,0,2.58,true);
-  for(const side of [-1,1]){
-    windows.pane('east-'+side,-.08,.26,8.82,side*4.995,7.41,true);
-    for(let k=0;k<=4;k++)windows.frame.box(steel,-.08,4.54,side*(1.29+7.41*k/4),.16,8.56,.08);
-  }
-  for(const h of [.26,2.98,4.5,6.6,8.82]){
-    if(h===.26){for(const side of [-1,1])windows.frame.box(steel,-.08,h,side*5,.17,.1,7.4)}
-    else windows.frame.box(steel,-.08,h,0,.17,.1,17.4);
+  stop(-.15,(top+2.76)/2,0,.3,top-2.76,2.4);
+  // All exterior glazing stays on the building. Only the stair and mezzanine
+  // balustrades belong to this room. No discard shader on its interior.
+  const panes=miniature(),components=[];
+  function surface(id,cols,rows,point,wrap){
+    components.push({id:'mlk-lobby/'+id,first:components.length*6,count:6,collision:'solid'});
+    panes.surface(cols,rows,point,wrap);
   }
   // Same plan coordinates as the indoor map: d is depth, v is lateral.
   // The schematic identifies two rooms only. Furniture, material,
@@ -124,7 +118,7 @@ export function unionLobby(origin,floor,site){
       draw(steel,d-w/2+.025,h+.004,7,.05,.008,4);
     }
     for(const v of [S+.06,H-.06]){
-      windows.surface('rail-'+a+'-'+v,1,1,(t,k)=>{
+      surface('rail-'+a+'-'+v,1,1,(t,k)=>{
         const d=a+t*(b-a);
         return [-d,ramp(d)-.15+k*1.18,v,0x389886];
       },false);
@@ -143,7 +137,7 @@ export function unionLobby(origin,floor,site){
   block(white,(D+E)/2,rise/2,S,D-E,rise,.18);
   block(white,E,rise/2,7,.18,rise,4);
   stop(E,rise+.51,-2,.12,1.06,14);
-  windows.pane('kerr-balcony',-E,rise,rise+1.04,-2,14,true);
+  surface('kerr-balcony',1,1,(i,j)=>[-E,rise+1.04*j,-9+14*i,0xa6d4e3],false);
   draw(oak,E,rise+1.05,-2,.12,.085,14);
   for(let v=-9;v<=5;v+=2)draw(steel,E,rise+.52,v,.08,1.04,.053);
   for(const h of [0,rise]){
@@ -190,7 +184,7 @@ export function unionLobby(origin,floor,site){
   lamps.material.emissiveIntensity=.65;
   const mesh=kit.mesh(group);
   mesh.material.emissive.setHex(0x24211d);
-  windows.install(mesh);
+  sheet(panes,group,components);
   const upper=h=>h>y+rise-1.45;
   const flight=(d,v)=>d>=D&&d<=dining.foot&&Math.abs(v)<=throat;
   const below=(d,v)=>d>=dining.near&&d<=dining.far&&v>=dining.north&&v<=dining.south;
@@ -205,7 +199,7 @@ export function unionLobby(origin,floor,site){
     const d=-u;
     return d>=0&&d<=D&&v<=H&&(v>=-H||d>=start&&d<=far&&v>=(d<near?left:north));
   }
-  return {group,store,seats,floor,windows,contains,drop:dining.drop,
+  return {group,store,seats,floor,contains,drop:dining.drop,
     extendsRoom:(u,v,h)=>flight(-u,v)||below(-u,v)&&(h<y-2||-u>dining.foot),sweepEntry:true,solids:createSolids([store]),floorAt,
     mapAt(u,v,h){
       if(flight(-u,v)||below(-u,v)&&h<y-2){

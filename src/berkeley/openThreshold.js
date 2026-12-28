@@ -114,7 +114,7 @@ export function openThreshold(root,origin,venue,floor,windows,streets=null){
   // exterior detail. Its own furnishings live separately in the scene.
   const library=venue.id==='cal-doe-main'&&windows;
   function clipMesh(mesh){
-    if(changes.has(mesh))return;
+    if(changes.has(mesh)||mesh.userData.vlsbLeaf)return;
     if(!mesh.isMesh||mesh.isSkinnedMesh)return;
     const grass=library&&mesh.material?.userData?.look?.kind==='grass';
     const deferred=mesh.userData.detailTier===1||(!grass&&!mesh.visible&&mesh.name!=='Facade trim'&&mesh.name!=='Windows');

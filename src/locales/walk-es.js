@@ -1,4 +1,8 @@
 export default {
+  'cal.poppy.title':'Pescador de donas',
+  'cal.poppy.visit':'Pesca con donas · Poppy en la fuente de Ludwig',
+  'cal.poppy.bite':'Casi pesco uno',
+  'cal.poppy.glaze':'Tommy dice que en esta fuente no hay peces. ¿Entonces quién se comió las chispitas?',
   "chat.walk.mulford-hall.0": "En la venta de Mulford elegiría el pino torcido para que quepan más regalos.",
   "chat.walk.mulford-hall.1": "Traen pinos desde la Sierra y a mí me preocupa cómo llevar uno en el bus.",
   "chat.walk.mulford-hall.2": "Yo traería suéter a Mulford aunque en Forestales lo llamen práctica de campo.",

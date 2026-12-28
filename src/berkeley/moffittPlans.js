@@ -59,8 +59,8 @@ function level(n,title,rooms,tables,desk){
  }
  if(n===3){
   mark('south','exit','Free Speech Movement Café · South',entry[0],entry[1]);
-  mark('welcome','service','Welcome lobby',0,-6);
-  mark('gallery','gallery','Koret Gallery',10,-7);
+  mark('welcome','service','Welcome lobby',9.32,-4.6);
+  mark('gallery','gallery','Koret Gallery',14.7,-7);
  }
  for(const r of extra.rooms)if(r.name)
   mark('study-'+id+'-'+r.z,'study',r.name,r.x+r.w*.72,r.z+r.d/2);
@@ -81,9 +81,9 @@ function level(n,title,rooms,tables,desk){
   source:'https://www.lib.berkeley.edu/sites/default/files/moff-allfloors.pdf#page='+id};
 }
 export const upperPlans=[
- // Sheet 3, north band above service. FSM remains the only registered sill.
- level(3,'FSM Café · Welcome lobby',[...cafe,room('Welcome lobby',-4.5,-22,12.5,18.8,'hall'),
-  room('Koret Gallery',8,-22,8,18.8)],[],{name:'Service desk',x:-1,z:-14}),
+ // Sheet 3. The main and FSM doors lead to one level public lobby.
+ level(3,'FSM Café · Welcome lobby',[...cafe,room('Welcome lobby',5.55,-10.1,8.35,10.1,'hall'),
+  room('Koret Gallery',13.9,-10.1,2.1,6.9)],[]),
  // Sheet 4, west collaborative band and central tables. North rooms excluded.
  level(4,'Collaborative study',[room('Collaborative study',-4.5,-22,20.5,18.8)],
   [-1,12].flatMap(x=>[-19,-14,-9].map(z=>[x,z,3,1.25])),{name:'Technology help',x:12,z:-5.2}),
@@ -125,10 +125,11 @@ function connect(sheet){
  const up=sheet.id==='2',start=up?join:16,stop=mainStop(up);
  const hall=(x,z,w,d)=>({...room('',x,z,w,d,'hall'),extension:true,estimated:true});
  // Keep the well out of the gallery footprint on the player's map.
- const rooms=up?sheet.rooms:sheet.rooms.flatMap(r=>r.name!=='Koret Gallery'?[r]:[
-  {...r,w:west-r.x},room('',west,r.z,start-west,north-r.z,'hall'),
-  room('',west,south,start-west,r.z+r.d-south,'hall')
- ]);
+ const rooms=up?sheet.rooms:[...sheet.rooms,
+  room('Service desk',5.55,-18.2,8.35,8.1,'hall'),
+  room('',-4.5,-22,10.05,18.8,'hall'),
+  room('',5.55,-22,10.45,3.8,'hall'),
+  room('',west,-18.2,start-west,north+18.2,'hall')];
  return {...sheet,revision:5,
   rooms:[...rooms,hall(start,aisle,right-start,north-aisle),
    hall(east,north,right-east,south-north)],
@@ -234,15 +235,12 @@ export function completePlan(source,press){
   }
  }else{
   if(n===3){
-   rooms.push(room('Main Entrance',2.5,-3.2,23.3,3.2,'hall'));
    rooms.push(room('Study and collaborate',-14,-36,28,14));
-   mark('main-south','exit','Main Entrance',24.3,0);
-   rooms.push(room('Main entrance stairs',22.8,-8.5,3,7,'hall'),
-    room('Main entrance',20.55,-1.5,7.5,1.5,'hall'));
-   doors.push([24.3,-8.5,3,0]);
-   mark('welcome-counter','service','Welcome desk',7.8,-6.3);
-   mark('west-counter','service','Service desk',-9,-16.3);
-   doors.push([21.8,0,2.08,0],[24.3,0,2.08,0],[26.8,0,2.08,0],[9.32,-3.2,3,0]);
+   mark('main-south','exit','Main Entrance',9.32,0);
+   mark('welcome-counter','service','Welcome Desk',10.55,-8.15);
+   mark('west-counter','service','Service Desk',7.87,-14);
+   furniture.push([10.55,-9.2,2.25,1.12],[6.65,-14,1.15,6.3]);
+   doors.push([6.82,0,2.08,0],[9.32,0,2.08,0],[11.82,0,2.08,0]);
    bay('Public restroom',-4.42,-6.7,2.9,3.5,'restroom');
    bay('Snack Room 321',-14.6,-44,9,7);
    bay('Pan Family Lounge 325',31,-34,13,7);
@@ -285,7 +283,7 @@ export function completePlan(source,press){
  }
  rooms.push({...room('',l,t,r-l,b-t,'hall'),envelope:true,estimated:true});
  const fitted=rooms.filter(q=>q.fit);
- return {...source,revision:8,features,rooms:[...fitted,...rooms.filter(q=>!q.fit)],doors,furniture};
+ return {...source,revision:n===3?9:8,features,rooms:[...fitted,...rooms.filter(q=>!q.fit)],doors,furniture};
 
 }
 

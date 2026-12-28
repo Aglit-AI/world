@@ -1,9 +1,13 @@
+import * as T from 'three';
+import {addBench} from '../benches.js';
+import {box as support} from '../climb/solids.js';
+
 // North entrance from Memorial Glade. Berkeley's north elevation, access
 // path and door photos: https://odac.berkeley.edu/wayfinding/campus-buildings/doe-memorial-library
 // The survey path meets the door axis at (-158.9,-56.6) with junctions
 // 6.7 m either side. Stone courses and planting sizes are visual estimates.
 // Local u increases west; the step-free approach arrives from the east.
-export function doeNorth({X,Z,grade,landing,half,apron,run,slab,quad,lantern}){
+export function doeNorth({X,Z,grade,landing,half,apron,run,slab,quad,lantern,city,store,offset,angle}){
   const stone='#bcb9b2',cap='#dedbd2',shade='#999992';
   const point=(u,v,h)=>[X(u,v),h,Z(u,v)];
   // Carry paving and its walk surface up to the facade. Stopping at the
@@ -17,6 +21,27 @@ export function doeNorth({X,Z,grade,landing,half,apron,run,slab,quad,lantern}){
     const drop=(landing-grade(side*end,3.45)-.045)/(end-half);
     const top=d=>landing-drop*(d-half);
     wings.push({side,end,drop});
+    // OSM 9336410134, 9336410156 and 9336410157 on the east walk.
+    // Backless concrete seats. Positions projected from the mapped nodes.
+    // Dimensions and direction estimated. Each foot meets its own grade.
+    if(side<0){
+      const seats=city.userData.doeWalkSeats=[];
+      for(const [u,v] of [[-19.008,2.678],[-23.419,2.862],[-28.099,2.805]]){
+        const x=X(u,v),z=Z(u,v),y=top(-u);
+        seats.push([x,z]);
+        slab(u,v,y+.408,2.24,.12,.54,cap);
+        for(const a of [-.78,.78]){
+          const bottom=top(-u-a)-.012;
+          slab(u+a,v,(bottom+y+.348)/2,.2,y+.348-bottom,.46,stone);
+        }
+        if(store){
+          store.add(support(offset.x+x,offset.z+z,1.12,.27,angle,offset.y+y-.045,
+            offset.y+y+.468,'smooth',{noGrip:true}));
+          addBench(city,new T.Matrix4().makeRotationY(angle)
+            .scale(new T.Vector3(2.24/2.78,.9,1)).setPosition(x,y,z),offset);
+        }
+      }
+    }
     const n=Math.ceil((end-half)/1.45);
     for(let i=0;i<n;i++){
       const a=half+(end-half)*i/n,b=half+(end-half)*(i+1)/n;
@@ -41,6 +66,11 @@ export function doeNorth({X,Z,grade,landing,half,apron,run,slab,quad,lantern}){
       const y=top((a+b)/2),u=side*(a+b)/2;
       slab(u,apron,y-(j?.78:.42),b-a,j?1.96:2.54,.52,stone,true);
       slab(u,apron,y+.18,b-a,.14,.64,cap);
+      // Berkeley's frontal view shows a third pair behind the open rails:
+      // https://americancultures.berkeley.edu/sites/default/files/styles/openberkeley_widgets_spotlight_full/public/general/231101ucb153_0.jpg?itok=S9tZqC64
+      // Estimate each axis at midspan. Keep the .53 m foot just inside
+      // the .64 m coping and use the same lens registration as the piers.
+      if(j)lantern(u,apron-.60,y);
       if(j)for(let i=1;i<15;i++){
         const t=side*(a+(b-a)*i/15);
         slab(t,apron,y+.53,.134,.65,.17,cap);

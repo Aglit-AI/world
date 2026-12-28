@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {lincolnBust} from './campanileLincoln.js';
 import {miniature} from './miniatures.js';
 import {towerFit} from './campusVisitFit.js';
 import {box as solid,round} from '../climb/solids.js';
@@ -495,6 +496,11 @@ export function campanile(b,{parent,preview=false,ground,offset,store,stoneFace,
       for(const [h,width,t,col] of [[3.78,3.83,.22,shade],[4.11,3.64,.49,light],[4.43,4.04,.17,grey],[4.58,4.24,.16,light]]){
         at(0,floor+h,.25,width,t,.74,col);
       }
+    }else if(side===0){
+      const [a,,b]=p(0,0),base=ground(a+.41*nx,b+.41*nz);
+      lincolnBust(parent,a,base,b,angle,preview||!store);
+      collision(0,d+.34,.485,.34,base-y-.22,base-y+2.25,'wall');
+      collision(0,d+.39,.42,.39,base-y+2.25,base-y+3.31,'wall');
     }else{
       at(0,3.4,.02,.34,1.86,.08,iron);
       at(0,2.43,.07,.61,.13,.18,light);

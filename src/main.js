@@ -451,11 +451,16 @@ function frame(rawDt) {
   if (saveQueued) save(false);
 }
 
+let lastLiveFrame = -Infinity;
 let lastT = 0, drivenT = -1e9;     // drivenT: when a test last stepped the game by hand (__dbg.step)
 /** Frames per second to aim for: the player's limit, and far fewer when little is to be seen. */
 function frameLimit(t) {
-  // Live simulation needs at least 20 updates per second.
-  const requested=G.sys.net?.live?Math.max(24,sessionFPS):sessionFPS;
+  // Keep the frame cadence through a brief reconnect, without treating a
+  // disconnected seat as live for simulation, input or menu pause rules.
+  const net=G.sys.net;
+  if(net?.live)lastLiveFrame=t;
+  const keepPace=net?.live||(G.sys.real&&G.mode==='play'&&net?.recovering&&t-lastLiveFrame<10000);
+  const requested=keepPace?Math.max(24,sessionFPS):sessionFPS;
   let cap = Math.min(requested,G.settings.fps === 'max' ? 1000 : Number(G.settings.fps) || 60);
   if(economyQA){
     if(!document.hasFocus()&&!document.pointerLockElement)return Math.min(cap,3);
@@ -464,7 +469,7 @@ function frameLimit(t) {
   if (t - drivenT < 120000 && !document.hasFocus()) return 2;          // a test tab in the background: it draws its own frames
   // Visible background windows still receive animation frames on macOS.
   // Preserve the network simulation cadence when sharing a room.
-  if (!document.hasFocus() && !G.sys.net?.live && !document.pointerLockElement)
+  if (!document.hasFocus() && !keepPace && !document.pointerLockElement)
     return Math.min(cap, G.mode === 'title' ? 3 : 8);
   return G.sys.quality ? G.sys.quality.frames(cap, t) : cap;            // fewer in menus, on the title and behind another window (src/quality/)
 }

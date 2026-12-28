@@ -36,7 +36,7 @@ export function libraryWing(slot,origin,floor,site,yaw,{T,box,createStore,create
  const {parts,w:windows}=starr?starrLevel(group):cafe?moffittLevel(group,solid):koretLevel(group);
  let koret;
  if(slot===22){
-  group.userData.revision='koret-gallery-f2-3';
+  group.userData.revision='koret-gallery-f2-4';
   bancroftGalleryShell(parts);
   bancroftGalleryCases(parts);
   galleryLights(group,T);
@@ -54,7 +54,7 @@ export function libraryWing(slot,origin,floor,site,yaw,{T,box,createStore,create
   const lights=parts.filter(row=>row[8]==='emitter'&&!row[0].startsWith('press/'))
    .map(([id,x,y,z])=>({id,x,y,z,floorId:String(3+Math.floor(y/4.04)),kind:'panel',
     color:0xffeed5,control:'room',groupId:'moffitt',lightSource:true}));
-  Object.assign(group.userData,{lights,revision:'moffitt-7'});
+  Object.assign(group.userData,{lights,revision:'moffitt-8'});
   const light=new T.PointLight(0xffeed5,0,5.5,2);
   light.userData={lightSource:true,glass:false,detailTier:1};
   group.add(light);
@@ -81,7 +81,8 @@ export function libraryWing(slot,origin,floor,site,yaw,{T,box,createStore,create
  if(!starr){
   const height=cafe?3.2:4.35,half=cafe?9.5:4;
   for(const side of [-1,1]){
-   const edge=cafe&&side>0?2.5:half;
+   // The Koret desk reveal already covers the south wall up to x=-2.
+   const edge=cafe&&side>0?2.5:slot===22&&side<0?2:half;
    parts.push(['return/'+side,side*(edge+1.2)/2,height/2,-.09,edge-1.2,height,.16,0xcabfa8,'solid']);
   }
   if(cafe)parts.push(['header',0,(height+2.76)/2,-.09,2.4,height-2.76,.16,0x998874,'solid']);
@@ -323,7 +324,6 @@ function moffittLevel(group,solid){
   if(p.x< -14.85&&p.x> -17.8&&p.z> -45.95&&p.z<0.&&p.y>4.42&&p.y<11.71)discard;
   if(p.z> -1.4&&p.z<.45&&p.x> -15.24&&p.x<45.25&&p.y>4.42&&p.y<11.71)discard;
   if(p.x>43.2&&p.x<48.&&p.z> -46.1&&p.z<0.&&p.y>4.&&p.y<11.98)discard;
-  if(p.x>22.74&&p.x<25.86&&p.z> -1.6&&p.z<2.1&&p.y>3.23&&p.y<6.5)discard;
   if(p.z> -49.5&&p.z< -44.5&&p.x> -15.3&&p.x<45.4&&p.y>4.35&&p.y<11.75)discard;
   if(p.x< -14.88&&p.x> -16.7&&p.z> -9.88&&p.z< -3.32&&p.y>.64&&p.y<2.18)discard;`);
  w.street=true;
@@ -403,8 +403,5 @@ function koretLevel(group){
   parts.push(['hall/inlay/'+i,1.68*Math.cos(a),.005,-5.05+1.68*Math.sin(a),.069,.008,.226,
    i%2?trim:0x745846,'trim',false,0,0,'',-a]);
  }
- // East lining terminates at the permanent exterior jambs.
- parts.push(['entry/south',-1.6,2.15,-.145,.8,4.3,.13,0xeee5d7,'solid'],
-  ['entry/north',2.6,2.15,-.145,2.8,4.3,.13,0xeee5d7,'solid']);
  return {parts};
 }

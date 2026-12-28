@@ -5,7 +5,7 @@ import {glazing} from './glazing.js'
 import {illuminateStacks} from './stacksLighting.js'
 import {installLifts} from './libraryLifts.js'
 import {gardner} from './gardner.js'
-import {plans,physicalLiftBanks,rise,northDoors,heynsDoor,innerDoor,studyDoors,referenceBanks} from './libraryPlans.js'
+import {plans,physicalLiftBanks,rise,shaft,northDoors,heynsDoor,innerDoor,studyDoors,referenceBanks} from './libraryPlans.js'
 // Cross-version mounts require the host's running game, including its clock.
 export const roomAPI=3;
 // Doe Memorial Library, inferred public circulation and furnishings.
@@ -20,7 +20,7 @@ export function doeReadingRoom(...args){
  return part.value
 }
 function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStore,createSolids}){
- const root=new T.Group(),rev='doe-north-dev-26',blocks=[],batches=new Map()
+ const root=new T.Group(),rev='doe-north-dev-27',blocks=[],batches=new Map()
  const [X,Z]=site(0),base=origin.y+floor, inset=1.22, width=doeScale
  root.position.set(origin.x+X,base,origin.z+Z)
  root.rotation.y=yaw-Math.PI/2
@@ -31,7 +31,7 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
  const cube=new T.BoxGeometry(), round=new T.CylinderGeometry(.5,.5,1,16),bell=new T.CylinderGeometry(.22,.5,1,16),ball=new T.SphereGeometry(.5,10,7)
  // Tiled finishes in metres. Reuse the same small maps across the instanced
  // geometry, with UV repeats scaled by the dimensions of each box face.
- const maps=new Map(),walnut=0x744027,velvet=0xa32d24,claret=0x7e2120,linen=0xcda970
+ const maps=new Map(),honey=0xd69a55,walnut=0x744027,velvet=0xa32d24,claret=0x7e2120,linen=0xcda970
  function finish(kind){
   if(maps.has(kind))return maps.get(kind)
   const canvas=document.createElement('canvas')
@@ -41,7 +41,23 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
   ctx.fillStyle='#faf7ee';ctx.fillRect(0,0,256,256)
   function line(color,x,y,w,h){ctx.fillStyle=color;ctx.fillRect(x,y,w,h)}
-  if(kind==='boards'||kind==='grain'){
+  if(kind==='readingWood'){
+   // Long grain runs down the 5.55 m tables and up the chair stiles.
+   // The sinusoidal offsets close at the repeat and vary across the boards.
+   for(let i=0;i<256;i+=32){
+    line('rgba(117,56,16,'+(.035+rand()*.1)+')',i,0,32,256)
+    for(let n=0;n<46;n++){
+     const x=i+rand()*32,phase=x*.07
+     ctx.beginPath()
+     for(let y=0;y<=256;y+=4){
+      const a=y*Math.PI/128
+      ctx.lineTo(x+Math.sin(a+phase)*2.2+Math.sin(3*a+phase)*.76,y)
+     }
+     ctx.strokeStyle=n%4?'rgba(80,32,7,.105)':'rgba(255,237,183,.55)'
+     ctx.lineWidth=.3+rand()*.8;ctx.stroke()
+    }
+   }
+  }else if(kind==='boards'||kind==='grain'){
    for(let j=0;j<256;j+=32){
     line('rgba(80,40,20,'+rand()*.17+')',0,j,256,32)
     for(let n=0;n<40;n++){
@@ -78,7 +94,7 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
  function material(kind,pane,glow){
   const map=kind?finish(kind):null
   const mat=new T.MeshStandardMaterial({map,transparent:pane,opacity:pane?.24:1,depthWrite:!pane,
-   roughness:pane?.2:kind==='fabric'?.95:kind==='boards'?.48:.72,
+   roughness:pane?.2:kind==='fabric'?.95:kind==='boards'?.48:kind==='readingWood'?.39:.72,
    emissive:glow?0xffbc61:pane?0x98b8c9:0x231e19,emissiveMap:map})
   if(map){
    mat.customProgramCacheKey=()=>'doe-metric-v1'
@@ -121,6 +137,7 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
   const m=pose
   m.position.set(x,y,z+inset);m.rotation.set(rx,ry,rz,"YXZ");m.scale.set(w,h,d);m.updateMatrix()
   const kind=g!==cube||pane||glow?'':color===0xb99571?'boards':
+    section.startsWith('desks/')&&(color===oak||color===walnut||color===honey)?'readingWood':
     color===velvet||color===claret||color===0x475746?'fabric':
     color===walnut||color===oak||color===dark?'grain':
     section.startsWith('Main Stacks ')&&h>=.32&&h<.39&&bindings.includes(color)?'spines':
@@ -158,7 +175,7 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
   // The split stair has 5 mm of overlap between successive risers.
   // Its last tread instead abuts the landing at exactly x = ±10.
   const tread=y===6&&z===30&&w<1&&d===3.98
-  if(c!==null)box(x,y-.1,z,tread?w-.005:w,.2,d,c)
+  box(x,y-.1,z,tread?w-.005:w,.2,d,c)
   cameraDecks.push({buried:below(),x,y:y-.2,z,w:w/2+.18/width,d:d/2+.18})
   if(plans.some(p=>p.y===y)&&w>1&&d>1)readerDecks.push([x,y,z,w,d])
  }
@@ -895,20 +912,30 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
   // Leave sightlines and a cross aisle below each entrance.
   if(!j)continue
   blocks.push([x,6,z,2.65,1.15,5.65])
-  box(x,6.79,z,1.57,.13,5.55,oak)
-  box(x,6.7,z,1.46,.09,5.43,dark)
+  // Berkeley Life, Library Crawl (10 Oct 2024), North Room foreground.
+  // Stepped edge, framed legs and open-backed chairs. Keep the top at 6.855.
+  box(x,6.82,z,1.57,.07,5.55,honey)
+  box(x,6.765,z,1.52,.04,5.5,walnut)
+  box(x,6.73,z,1.555,.03,5.53,oak)
+  box(x,6.685,z,1.46,.06,5.43,oak)
   for(const t of both){
    for(const u of both){
-    box(x+u*.56,6.34,z+t*2.43,.17,.68,.17,oak)
+    box(x+u*.56,6.388,z+t*2.43,.17,.444,.17,oak)
+    box(x+u*.56,6.6325,z+t*2.43,.205,.045,.205,walnut)
     box(x+u*.56,6.09,z+t*2.43,.23,.18,.23,dark)
    }
    for(let n=-2;n<=2;n++){
     const X=x+t*1.04,Z=z+n
     seat(X,6,Z,-t*Math.PI/2,.52,.51)
     box(X,6.47,Z,.49,.077,.52,oak)
-    for(const u of both)for(const v of both)box(X+.19*u,6.23,Z+v*.2,.051,.46,.051,dark)
-    box(X+t*.22,6.7,Z,.061,.46,.18,oak,cube,0,-t*.12)
-    box(X+t*.25,6.94,Z,.076,.112,.55,oak)
+    for(const v of both){
+     box(X-t*.19,6.216,Z+v*.2,.051,.432,.051,oak)
+     box(X+t*.19,6.216,Z+v*.2,.056,.432,.051,oak)
+     box(X,6.18,Z+v*.2,.34,.035,.03,walnut)
+     box(X+t*.22,6.698,Z+v*.2,.047,.395,.052,oak,cube,0,-t*.15)
+    }
+    box(X+t*.22,6.698,Z,.044,.395,.14,honey,cube,0,-t*.15)
+    box(X+t*.25,6.94,Z,.076,.112,.55,honey)
    }
   }
   for(const d of [-1.74,0,1.74]){
@@ -920,13 +947,34 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
    box(x,7.2,z+d,.052,.58,.052,partColor('stem',brass),round)
    box(x,7.46,z+d,.62,.046,.052,partColor('arm',brass))
    box(x,7.52,z+d,.09,.14,.09,partColor('cap',brass),ball)
+   box(x,6.991,z+d,.104,.052,.104,partColor('socket',brass),round)
+   box(x,7.407,z+d,.089,.062,.089,partColor('neck',brass),round)
    for(const t of both){
+    box(x+t*.275,7.49,z+d,.086,.088,.086,partColor('finial/'+t,brass),ball)
     box(x+t*.275,7.35,z+d,.26,.21,.26,partColor('shade/'+t,brass),bell)
+    box(x+t*.275,7.249,z+d,.272,.013,.272,partColor('rim/'+t,brass),round)
     box(x+t*.275,7.232,z+d,.235,.031,.235,partColor('diffuser/'+t,light.tint,true),round)
    }
   }
-  if(j%2)for(const t of both)box(x+.37,6.896,z+.66+t*.15,.42,.045,.31,0xffedc5,cube,-t*.14)
-  if(j%3===0){box(x-.51,6.87,z-1,.32,.028,.4,iron);box(x-.36,7.01,z-1,.025,.29,.4,iron,cube,0,-.24)}
+  // Jami Smith / UC Berkeley Library, North Room, published 28 Mar 2022.
+  // Alternate occupied work surfaces, clear of lamp feet and the seat line.
+  const side=(j<0?-s:s)
+  if(j%2){
+   const X=x+side*.46,Z=z+(j%4===1?-1:1)
+   box(X,6.86,Z,.33,.01,.474,j<0?0x475746:claret)
+   for(const t of both){
+    box(X,6.879,Z+t*.115,.318,.028,.226,0xe3cd9f)
+    box(X,6.9,Z+t*.115,.319,.006,.225,0xfff2d8,cube,-t*.09)
+   }
+  }
+  if(j%3===0){
+   const X=x-side*.51,Z=z-1
+   box(X,6.869,Z,.32,.028,.4,iron)
+   box(X-side*.042,6.884,Z,.147,.004,.34,0x222326)
+   box(X+side*.083,6.884,Z,.077,.004,.12,0x696866)
+   box(X-side*.184,7.017,Z,.021,.28,.4,iron,cube,0,side*.2)
+   box(X-side*.172,7.015,Z,.005,.249,.37,0x526270,cube,0,side*.2)
+  }
  }
  yield;
  const annex=gardner({box,wall,slab,shelf,seat,plaque,zone,blocks,round,cube,ball,bindings,light,oak,cream,iron,stone,brass,dark,windows,inset})
@@ -1079,7 +1127,7 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
   if(annex.level){
    const deck=plans[annex.level+1]
    const study=deck.rooms.find(r=>r.kind==='studio'&&x>r.x&&x<r.x+r.w&&z>r.z&&z<r.z+r.d)
-   const wing=study?.name||(x<34?'West':Math.abs(x-59)<6&&z<0&&z>-12?'Spiral stairs':'East')
+   const wing=study?.name||(x<34?'West':Math.abs(x-shaft[0])<6&&Math.abs(z-shaft[1])<6?'Spiral stairs':'East')
    return 'Main Stacks · Level '+deck.id+' · '+wing
   }
   if(y<base+4.8&&annex.extendsRoom(x,z)){
