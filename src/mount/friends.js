@@ -4,6 +4,7 @@
 // While they ride, it is under them. While it is only out, it trots after them here: that walk is made on this screen.
 // =============================================================================
 import { G, heightAt } from '../core.js';
+import {poseFish} from '../pet/travel.js';
 import { buildMount, mountLook } from './companion.js';
 import { sameLook } from './look.js';
 import * as sfx from './sound.js';
@@ -68,12 +69,13 @@ export function update(dt) {
     c.stillT = c.speed < 0.3 ? c.stillT + dt : 0;
     c.st.riding = rd.r === 1; c.st.speed = c.speed; c.st.still = c.stillT > 1;
     c.m.root.position.set(c.x, c.y, c.z); c.m.root.rotation.y = c.yaw; c.m.root.visible = true;
+    if(c.m.look.form==='dolphin_cat')poseFish(c.m.root,c,dt,c.st.swim);
     const lvl = f.dist < 24 ? 0 : f.dist < 45 ? 1 : 2, cast = f.dist < SHADOW;
     c.m.ground?.(heightAt);
     c.m.setDetail(lvl);
     if (cast !== c.cast) { c.cast = cast; c.m.root.traverse((o) => { if (o.isMesh && !o.userData.isOutline) o.castShadow = cast; }); }
     if (lvl < 2 || odd) c.m.tick(lvl < 2 ? dt : dt * 2, c.st);
-    if (c.m.look.form !== 'bike' && c.m.look.form !== 'galactic_bear' && c.speed > 0.6 && !c.st.air && !c.st.swim && f.dist < 30) {
+    if (c.m.look.form !== 'bike' && c.m.look.form !== 'galactic_bear' && c.m.look.form !== 'dolphin_cat' && c.speed > 0.6 && !c.st.air && !c.st.swim && f.dist < 30) {
       c.stepT -= dt * (c.speed > 7 ? 3.4 : 1.6 + c.speed * 0.45);
       if (c.stepT <= 0) { c.stepT = 1; sfx.step(c.x, c.z, { hard: c.speed > 7 ? 0.6 : 0.2, vol: 0.2 }); }
     }

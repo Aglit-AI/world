@@ -12,6 +12,7 @@ import { cleanLook, sameLook, DEFAULT_LOOK, randomLook } from './look.js';
 import { buildSlime as build, tick } from './model.js';
 import { makeCompanion } from './follow.js';
 import * as styler from './styler.js';
+import * as cannon from './cannon.js';
 import * as wings from './wings.js';
 import * as soar from './soar.js';
 import * as friends from './friends.js';
@@ -61,10 +62,11 @@ function offered() {
   if (!pet.fig.root.visible || G.mode !== 'play' || G.combat.inCombat || G.uiHold || _h.air || pet.s.moving) return false;
   const p = G.player, dx = pet.s.x - p.pos.x, dz = pet.s.z - p.pos.z, d = Math.hypot(dx, dz); if (d > 2.7 || still < 0.12) return false;
   const a = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - p.yaw), Math.cos(Math.atan2(dx, dz) - p.yaw))); if (a > (d < 1.1 ? 1.6 : 0.95)) return false;
-  for (const it of G.interactables) if (it !== post && it.enabled && !it.auto && Math.hypot(it.x - p.pos.x, it.z - p.pos.z) < 3.4 + (it.radius || 0)) return false; return true;
+  for (const it of G.interactables) if (it !== post && it.kind !== 'mount' && it.enabled && !it.auto && Math.hypot(it.x - p.pos.x, it.z - p.pos.z) < 3.4 + (it.radius || 0)) return false; return true;
 }
 
 function start(event) {
+  cannon.clear();
   // A title edit belongs to this entry only. Restores keep the saved
   // follower status, including a slime deliberately left at home.
   const pending=G.sys.titlepick?.starterForGame?.(G.world.pet);
@@ -72,11 +74,14 @@ function start(event) {
   const l=pending&&!event?.returning
     ? cleanLook({...pending,stay:saved?.stay??false})
     : saved||randomLook();
+  if(event?.isNew)l.stay=false;
   playing=true;G.world.pet=l;pet.setLook(l);
   if(!saved||(pending&&!event?.returning&&!sameLook(saved,l))){
     emit('pet:changed',{look:l});emit('save:request',{});
   }
-  pet.s.born = false; still = 1; fightT = 0;
+  pet.s.born=false;still=1;fightT=0;
+  // The destination sets the final spawn point after game:start. Join on its first frame.
+  pet.show(false);
   post = { id: 'pet', kind: 'pet', x: 0, y: 0, z: 0, radius: 0.1, prompt: 'Examine', label: l.name, enabled: false, auto: false, obj: null, ref: null, _m: null, use }; G.interactables.push(post);
 }
 const near = (p, r) => !p || !Number.isFinite(p.x) || Math.hypot(p.x - pet.s.x, p.z - pet.s.z) < r;
@@ -87,8 +92,8 @@ export function init(ctx) {
   on('pet:select', ({kind})=>{
     if(kind!=='slime' && !getLook().stay) setLook({stay:true});
   });
-  on('mode:changed', ({ mode }) => { if (mode === 'title' || mode === 'boot') { playing = false; styler.close(); pet.show(false); soar.clear(); } });
-  on('player:teleport', () => { if (playing) pet.s.born = false; still = 1; });
+  on('mode:changed', ({ mode }) => { if (mode === 'title' || mode === 'boot') { playing = false; cannon.clear(); styler.close(); pet.show(false); soar.clear(); } });
+  on('player:teleport', () => { cannon.clear(); if (playing) pet.s.born = false; still = 1; });
   const glad = (t, spin) => () => { if (!seen()) return; pet.mood('happy', t); pet.jump(3.8); pet.burst(5, pet.trail); if (spin) pet.s.spin = 1; };
   on('chest:opened', (p) => { if (seen() && near(p, 14)) glad(2.4)(); }); on('hero:levelup', (p) => { if (p && p.heroId === G.player.heroId) glad(3, true)(); });
   on('shard:collected', glad(2)); on('shrine:solved', glad(2.6, true)); on('boss:defeated', glad(3.5, true)); on('quest:completed', glad(2.4)); on('waypoint:activated', glad(2.4));
@@ -98,9 +103,25 @@ export function init(ctx) {
 /** Try things: be here now. */
 export function call() { if (!playing || !pet || getLook().stay || !canSummon(G,'pet_slime')) return false; pet.join(); return true; }
 
+function ready(){
+  const p=G.player;
+  return playing && G.mode==='play' && !G.uiHold && !styler.isOpen() && !G.sys.space &&
+    !pet.look.stay && !pet.s.held && !G.combat.inCombat && !G.env.indoors &&
+    p.grounded && !p.ride && !p.deck && !p.seat && !p.action && !p.climb?.on &&
+    !(p.carryMul && p.carryMul!==1) && !inWater(G);
+}
+export function canFly(){return !cannon.busy() && ready()}
+export function fly(){
+  if(!canFly())return false;
+  cannon.summon(scene,pet);
+  return true;
+}
+
 /** main.js, every frame after the hero has moved. The styler runs while the rest of the game stands still. */
 export function update(dt) {
-  if (!pet || !playing) return; if (styler.isOpen()) return;
+  if (!pet || !playing) return;
+  if(cannon.busy())cannon.update(dt,ready());
+  if (styler.isOpen()) return;
   if (G.mode !== 'play' && G.mode !== 'dialogue' && G.mode !== 'dead' && !(G.sys.net && G.sys.net.live)) return;
   const p = G.player, look = pet.look, v = Math.hypot(p.vel.x, p.vel.z); still = v > 0.4 || p.action ? 0 : still + dt; fightT = G.combat.inCombat ? 2.5 : fightT - dt; tick(dt); friends.update(dt);
   if (look.stay || (G.sys.real && inWater(G) && !pet.s.held)) { if (pet.fig.root.visible) pet.show(false); post.enabled = false; return; }

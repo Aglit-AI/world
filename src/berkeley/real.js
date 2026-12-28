@@ -667,8 +667,7 @@ async function build(coordinates){
       const [a,b,heading]=artLanding(u,v,view.art);
       G.sys.player.teleport(origin.x+a,origin.z+b,heading);
     }else if(exact&&!blocked(u,v))G.sys.player.teleport(origin.x+u,origin.z+v,yaw);
-    else if(name==='Slime cannon')G.sys.player.teleport(origin.x+u,origin.z+v-1.8,0);
-    else if(frame.home&&(parkLife.visit(name)||campusCast.arrive(name))){} // face the activity from its sideline
+    else if(frame.home&&campusCast.arrive(name)){} // face the activity from its sideline
     else if(frame.home&&name==='Eucalyptus Grove')G.sys.player.teleport(origin.x-543,origin.z+65,-1.14);
     else travel(u,v,entry);
     if(view?.favorite){
@@ -1003,7 +1002,7 @@ async function build(coordinates){
     if(transport.riding||G.player.seat?.bench)landing=null;
     if(altitude<75){
       detail("residents",()=>residentsHere.follow(x,z,art.visitorSites));
-      detail("parks",()=>parkLife.follow(x,z,art.visitorSites));
+      detail("parks",()=>parkLife.follow(x,z));
       detail("students",()=>campusCast.follow(x,z));
     }
     if(wildlife.end(insideRoom))divePost.enabled=false;
@@ -1215,7 +1214,6 @@ async function build(coordinates){
     if(frame.home&&cafe)door(cafe.name,{...interior.entrance(cafe.name),id:'etch-va-cafe',side:'Etcheverry Plaza'});
     for(const [name,,,d] of roads.entrances())door(name,d);
     names.unshift(...art.names());
-    names.push(...parkLife.names());
     return atlas(body,close,frame,toLocal(),names,mapTravel,developerMap?readCoverage:null,null,previous,G.cam,
       locationKey()===saveKey?snapshots:[],range,underwater,list);
   }

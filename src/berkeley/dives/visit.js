@@ -1,6 +1,5 @@
 import {plush} from '../../pet/plush.js';
 import * as T from 'three';
-import {divePets} from '../../divePets.js';
 import {chart} from './chart.js';
 import {G,emit} from '../../core.js';
 import {t} from '../../i18n.js';
@@ -62,7 +61,6 @@ export async function openWater(loc,name,cancel,previous,arrival=false){
     emit('toast',{text:t('dive.shallow','Too shallow')});
     return null;
   }
-  divePets(world.companions);
   const [ox,oz]=world.localPoint;
   const follow={x:ox,z:oz},saved=new T.Vector3();
   const map=chart(world,data.depth);

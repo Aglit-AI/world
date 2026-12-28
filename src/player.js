@@ -1877,14 +1877,11 @@ function doJump() {
 }
 const reducedLaunchMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 /** A slime cannon gives a full arc even after releasing the interact button. */
-export function launch(yaw, barrel) {
+export function launch(yaw) {
   if (G.mode !== 'play' || !P.grounded || P.deck || P.seat || P.climb?.on || S.dead || S.stunned) return false;
   if (P.ride) G.sys.mount.dismount();
   dropAction(true);
   const ux = Math.sin(yaw), uz = Math.cos(yaw);
-  P.pos.x = barrel.x + ux * .66;
-  P.pos.y = barrel.y + 1.66;
-  P.pos.z = barrel.z + uz * .66;
   doJump();
   S.jumped = false;
   S.launched = true;

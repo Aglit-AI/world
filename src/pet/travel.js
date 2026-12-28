@@ -91,3 +91,23 @@ export function travelLabel(id,species){
   return [a.swim&&t('pets.swim','Swim'),a.dive&&t('pets.dive','Dive'),a.fly&&t('pets.fly','Fly'),
     a.space&&t('pets.space','Space travel')].filter(Boolean).join(' · ');
 }
+
+// The slime and sea pets share a ballistic hop and a brief landing beat.
+export function hopPhase(phase,dt,speed){
+  return (phase+dt*(1.75+speed*.13))%1;
+}
+export function hopHeight(phase,speed){
+  const u=Math.min(1,phase/.8);
+  return 4*u*(1-u)*Math.min(.55,.2+speed*.045)*Math.min(1,speed/1.4);
+}
+export function landHop(actor,dt,speed,wet){
+  actor.bounce=wet||speed<.07?0:hopPhase(actor.bounce||0,dt,speed);
+  return hopHeight(actor.bounce,speed);
+}
+
+// The swimming rig is centred at the waterline. Clear the fins on land.
+export function poseFish(root,actor,dt,wet){
+  const hop=landHop(actor,dt,actor.speed,wet);
+  root.position.y+=.56+hop;
+  root.rotation.x=hop*.32;
+}
