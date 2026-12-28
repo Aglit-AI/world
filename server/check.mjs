@@ -443,7 +443,9 @@ try {
   q.act('ult'); await wait(60); E.hp = Math.round(E.maxHp * 0.52); q.hit(E.id, 5000, 'ult'); await wait(100); q.hit(E.id, 2000, 'ult'); await wait(100); q.hit(E.id, 2000, 'ult');
   const ph = await until(() => r2.got('boss', (m) => m.r.ph === 1)); check('its second phase follows its HP', ph && ph.r.iv > 0);
   const roar = E.hp; q.hit(E.id, 2000, 'ult'); await wait(120); check('and it cannot be hurt while it roars', E.hp === roar);
-  await wait(1500); for (const b of [q, r2]) b.lamp('wl_fen_deep');
+  // A second lamp trip can still be on cooldown. Move both actors beyond
+  // the leash but within sight so they receive the reset broadcast.
+  for (const b of [q, r2]) b.put(ar.x, ar.z - ar.leash - 5);
   check('it goes back to sleep when everyone has gone', await until(() => r2.got('boss', (m) => m.on === 0 && m.r.hp === m.r.mh) && E.hp === E.maxHp && !E.group.fighting));
 
   part('A room nobody plays in');
