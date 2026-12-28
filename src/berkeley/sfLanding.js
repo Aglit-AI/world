@@ -44,7 +44,7 @@ export function apply(data,frame,key,i,j){
     if(kind==='lobby'){
       if(target!==cell){cell.houses.splice(cell.houses.indexOf(h),1);target.houses.push(h)}
       Object.assign(h,spec,{name,fittings:null});
-      Object.assign(h.campusArt,{front,screen,entryId:'sf-landing-1395',approach:18,pitch:-.23});
+      Object.assign(h.campusArt,{...landingEntry(q,front,anchor),front,screen,entryId:'sf-landing-1395',approach:18,pitch:-.23});
     }else target.houses.push({...spec,part:'band'});
   }
   volume('lobby',[...r.slice(0,neck+1),shoulder,hinge],15.4,4,white,'#c6c9c6');
@@ -58,6 +58,124 @@ export function apply(data,frame,key,i,j){
     ring:[[-8,-16],[1,-16],[13,-6],[10,2],[3,-2],[-5,-11]].map(([x,z])=>p(x,z))});
   if(!data.names.some(([n,x,z])=>n===name&&Math.hypot(x-a,z-c)<180))
     data.names.push([name,anchor.x,anchor.z,true,'building',undefined,[r]]);
+}
+
+// https://www.openstreetmap.org/node/9531523644 (2022, high: main entrance)
+// https://www.openstreetmap.org/way/1034697188 (2026 inspection, high: frontage)
+// https://mindesignco.com/project/22nd-street-building/ Damonte 03 (2024 upload,
+// medium: glazed pair, transom and screen). https://www.fletcher.studio/the-landing
+// (2020 site plan upload, medium: hillside circulation). No surveyed section:
+// clear size, opening motion, finishes and shallow public vestibule are estimates.
+function landingEntry(ring,i,anchor){
+  const [x,z]=ring[i],[u,v]=ring[i+1],l=Math.hypot(u-x,v-z);
+  const dx=(u-x)/l,dz=(v-z)/l,yaw=-Math.atan2(dz,dx);
+  const s=(anchor.x-x)*dx+(anchor.z-z)*dz,half=.96,height=2.82,depth=3.2;
+  const at=(t,d=0)=>[x+t*dx-d*dz,z+t*dz+d*dx];
+  [anchor.x,anchor.z]=at(s);
+  const left=s-half,right=s+half;
+  return {
+    splitContact(n,contact){
+      if(n!==i)return false;
+      contact(x,z,...at(left));
+      contact(...at(right),u,v);
+      return true;
+    },
+    interior(b,{store,offset,solid}){
+      if(!store||!offset)return;
+      const y=offset.y+b.base;
+      function add(t,d,w,h,bottom,top,kind='wall'){
+        const [a,c]=at(t,d);
+        store.add(solid(offset.x+a,offset.z+c,w/2,h/2,yaw,y+bottom,y+top,kind));
+      }
+      add(s,0,2*half,.24,height,b.height);
+      add(l/2,depth/2,l,depth,-.18,0,'floor');
+      add(l/2,depth,l,.16,-.18,4.26);
+      for(const t of [0,l])add(t,depth/2,.16,depth,-.18,4.26);
+    },
+    drawElevation(b,ctx){
+      if(ctx.i!==i)return false;
+      const {box,base,top,T,parent,night}=ctx;
+      function bar(t,y,d,w,h,thick,color){
+        const [a,c]=at(t,d);
+        box(a,base+y,c,w,h,thick,yaw,color);
+      }
+      // Only the upper floors and foundation have continuous backing.
+      bar(l/2,-4.59,.09,l,8.82,.18,steel);
+      bar(l/2,(top-base+4.26)/2,.09,l,top-base-4.26,.18,white);
+      bar(l/2,2.13,depth,l,4.26,.16,'#978575');
+      bar(l/2,4.2,depth/2,l,.12,depth,'#ddd8cc');
+      for(const t of [0,l])bar(t,2.13,depth/2,.16,4.26,depth,steel);
+      for(const [a,c] of [[0,left],[right,l]]){
+        bar((a+c)/2,-.25,0,c-a,.58,.16,steel);
+        const n=Math.max(1,Math.round((c-a)/1.72));
+        for(let k=0;k<n;k++)bar(a+(c-a)*(a===right?k+1:k)/n,2.13,0,.078,4.26,.15,steel);
+      }
+      bar(l/2,height+.05,0,l,.10,.15,steel);
+      for(const side of [-1,1])bar(s+side*(half+.045),2.13,0,.09,4.26,.17,'#adb1ae');
+      const room=new T.Group();
+      room.position.set(x,base,z);
+      room.rotation.y=yaw;
+      parent.add(room);
+      const glass=new T.MeshStandardMaterial({color:0x86a8ae,transparent:true,opacity:.26,
+        roughness:.22,depthWrite:false,side:T.DoubleSide});
+      function pane(node,t,y,d,w,h){
+        const mesh=new T.Mesh(new T.PlaneGeometry(w,h),glass);
+        mesh.position.set(t,y,d);
+        node.add(mesh);
+        return mesh;
+      }
+      pane(room,left/2,1.43,0,left,2.78);
+      pane(room,(right+l)/2,1.43,0,l-right,2.78);
+      pane(room,l/2,3.59,0,l,1.34);
+      // Matte aggregate lives in the tread material, never in a second surface.
+      const grain=new Uint8Array(64*64*4);
+      for(let k=0;k<grain.length;k+=4){
+        const tone=224+((Math.imul(k>>2,2654435761)>>>24)%26);
+        grain.set([tone,tone,tone,255],k);
+      }
+      const finish=new T.DataTexture(grain,64,64);
+      finish.wrapS=finish.wrapT=T.RepeatWrapping;
+      finish.repeat.set(l,depth);
+      finish.generateMipmaps=true;
+      finish.minFilter=T.LinearMipmapLinearFilter;
+      finish.needsUpdate=true;
+      const floor=new T.Mesh(new T.BoxGeometry(l,.18,depth),
+        new T.MeshStandardMaterial({map:finish,color:0xb6afa3,roughness:.94}));
+      floor.position.set(l/2,-.09,depth/2);
+      room.add(floor);
+      const metal=new T.MeshStandardMaterial({color:0xb8bdbb,roughness:.45});
+      const eyes=new T.Vector3();
+      for(const side of [-1,1]){
+        const leaf=new T.Group();
+        leaf.position.set(s+side*half,0,.12);
+        room.add(leaf);
+        pane(leaf,-side*half/2,height/2,0,half-.10,height-.16);
+        function rail(t,y,w,h,d=.06){
+          const piece=new T.Mesh(new T.BoxGeometry(w,h,d),metal);
+          piece.position.set(-side*t,y,0);
+          leaf.add(piece);
+        }
+        for(const t of [.025,half-.025])rail(t,height/2,.05,height);
+        for(const y of [.04,height-.04])rail(half/2,y,half-.10,.08);
+        rail(half-.13,1.16,.036,.58,.17);
+        // Both leaves fold inward. Derive travel from the camera on either side.
+        leaf.children[1].onBeforeRender=(renderer,scene,camera)=>{
+          if(!camera.isPerspectiveCamera)return;
+          room.worldToLocal(camera.getWorldPosition(eyes));
+          const distance=Math.hypot(eyes.x-s,eyes.z);
+          leaf.rotation.y=side*Math.PI/2*(1-T.MathUtils.smoothstep(distance,1.65,3.1));
+          leaf.updateMatrixWorld(true);
+        };
+      }
+      if(night){
+        const light=new T.PointLight(0xffe2bb,7,5);
+        light.position.set(s,3.65,1.55);
+        room.add(light);
+      }
+      wall(b,{...ctx,wall:top});
+      return true;
+    }
+  };
 }
 
 function wall(b,{i,x,z,u,v,l,base,wall:cap,box,quad,signs}){
@@ -78,13 +196,7 @@ function wall(b,{i,x,z,u,v,l,base,wall:cap,box,quad,signs}){
   if(kind==='lobby'&&(i===front||i===screen)){
     const entry=i===front;
     if(entry){
-      const door=(b.anchor.x-x)*dx+(b.anchor.z-z)*dz;
-      sheet(.02,l-.02,-.4,4.66,.04,'#223942');
-      for(const t of [.04,.18,.32,.49,.87,.99])bar(l*t,2.12,.11,.084,4.2,.14,steel);
-      bar(l/2,2.87,.11,l,.095,.12,'#96a3a3');
-      for(const t of [-1,0,1])bar(door+t*.96,1.41,.17,.078,2.82,.16,'#a9adab');
-      for(const t of [-1,1])bar(door+t*.16,1.19,.285,.045,.68,.065,white);
-      const [a,,c]=at(door,0,0);
+      const {x:a,z:c}=b.anchor;
       b.doors.push({x:a,z:c,normal:Math.atan2(dz,-dx),length:1.92,primary:true});
       signs.push({name:'1395',engraved:true,theme:{tint:dark},plaque:base+3.56,
         letterHeight:.28,projection:.18,front:{a,c,nx:dz,nz:-dx,l:1.78}});
@@ -193,7 +305,8 @@ function approach({x,z},ground,{box,quad,tri}){
     }
   }
   // Mapped public stair flights 1384297918/13/15/20/22/23/14.
-  // Keep the walking surface on the existing terrain and the rail to one side.
+  // https://www.openstreetmap.org/way/1384297918 (2026, high: 8 steps,
+  // uphill and handrail). Width and concrete skirts estimated. Retain terrain grade.
   for(const [a,c,b,d,count] of [[-7.9,-13.3,-10.5,-13,8],[-12.8,-12.9,-15.8,-12.7,9],
     [-17.6,-12.7,-20.6,-12.6,9],[-30.2,-12.5,-33.9,-12.4,11],
     [-40.6,-11.4,-47.8,-8.5,21],[-49.5,-8.3,-57.2,-8.7,21],[-58.7,-7.7,-61.1,.5,23]]){
@@ -202,9 +315,13 @@ function approach({x,z},ground,{box,quad,tri}){
     for(let k=0;k<count;k++){
       quad(point(k,-.81,.09),point(k,.81,.09),point(k+1,.81,.09),point(k+1,-.81,.09),
         k%2?'#bfbcb2':'#aba99d');
-      if(k%4===0)box(...point(k,.76,.53),.06,1,.06,0,steel);
+      for(const side of [-.81,.81]){
+        const j=side<0?k:k+1,m=side<0?k+1:k;
+        quad(point(j,side,.09),point(m,side,.09),point(m,side,-.14),point(j,side,-.14),'#938f84');
+      }
+      if(k%4===0)box(...point(k,.76,.48),.06,1.10,.06,0,steel);
     }
-    box(...point(count,.76,.53),.06,1,.06,0,steel);
+    box(...point(count,.76,.48),.06,1.10,.06,0,steel);
     for(let k=0;k<count;k+=4){
       const j=Math.min(count,k+4);
       quad(point(k,.76,.98),point(j,.76,.98),point(j,.76,1.06),point(k,.76,1.06),steel);

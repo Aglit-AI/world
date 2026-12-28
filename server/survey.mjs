@@ -1,6 +1,6 @@
-// Private, write-only from the browser. No player ID, IP or original filename
-// in storage. Inspect surveys.sqlite in the server data directory locally.
-import { mkdirSync } from 'node:fs';
+// Private, write-only from the browser. Only explicit @lucas submissions can
+// carry a World account ID. Never persist an IP, cookie or original filename.
+import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { screen } from './talk.mjs';
 import { needsCare } from '../src/talk/care.js';
@@ -18,13 +18,16 @@ function validate(input) {
   if(!coords.every(Number.isFinite))return;
   if(world==='World' ? Math.abs(lat)>90 || Math.abs(lon)>180 :
     !['Home','Dream Land'].includes(world) || Math.max(Math.abs(x),Math.abs(z))>1e7)return;
+  // Older anonymous World feedback contains only geographic coordinates.
+  // Lucas also needs the two horizontal axes in the active game frame.
+  if(input.lucas===true&&(!Number.isFinite(x)||!Number.isFinite(z)||Math.max(Math.abs(x),Math.abs(z))>5e7))return;
   if(needsCare(details))return;
   const description=screen(details.trim()).text;
   if(!description)return;
   return [world,...coords,topic,screen(landmark.trim()).text || '',description];
 }
 
-export function surveys({data,origin,hosts=()=>[],ipOf=req=>req.socket.remoteAddress}){
+export function surveys({data,origin,hosts=()=>[],accountOf=()=>null,ipOf=req=>req.socket.remoteAddress}){
   let db,opening,active=0;
   const limits=new Map();
   async function open(){
@@ -32,16 +35,33 @@ export function surveys({data,origin,hosts=()=>[],ipOf=req=>req.socket.remoteAdd
     const dir=join(data,'surveys');
     mkdirSync(dir,{recursive:true,mode:0o700});
     const connection=new DatabaseSync(join(dir,'surveys.sqlite'));
-    connection.exec(`
+    try{
+      connection.exec(`
+      PRAGMA busy_timeout=500;
       PRAGMA max_page_count=131072;
+      BEGIN IMMEDIATE;
       CREATE TABLE IF NOT EXISTS reports(
         id INTEGER PRIMARY KEY, received TEXT DEFAULT CURRENT_TIMESTAMP,
         world TEXT, lat_or_x REAL, lon_or_z REAL, topic TEXT, landmark TEXT, details TEXT,
         image1 BLOB, image2 BLOB, image3 BLOB
       )`);
-    db=connection;
+      // Keep prior reports anonymous, including older Lucas questions.
+      const columns=new Set(connection.prepare('PRAGMA table_info(reports)').all().map(c=>c.name));
+      for(const [name,type] of [['lucas','INTEGER NOT NULL DEFAULT 0'],['player_id','TEXT'],['game_x','REAL'],['game_z','REAL']]){
+        if(!columns.has(name))connection.exec(`ALTER TABLE reports ADD COLUMN ${name} ${type}`);
+      }
+      connection.exec('CREATE INDEX IF NOT EXISTS reports_by_player ON reports(player_id) WHERE player_id IS NOT NULL; COMMIT');
+      db=connection;
+    }catch(error){
+      connection.close(); // Rolls back an incomplete migration.
+      throw error;
+    }
   }
-  return async function receive(req,res){
+  async function ready(){
+    if(!db)await (opening??=open().finally(()=>{opening=null;}));
+    return db;
+  }
+  async function receive(req,res){
     const reply=(code)=>{
       if(res.destroyed)return;
       res.writeHead(code,{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
@@ -78,10 +98,21 @@ export function surveys({data,origin,hosts=()=>[],ipOf=req=>req.socket.remoteAdd
       try{input=JSON.parse(Buffer.concat(chunks).toString());}catch{return reply(400);}
       const row=validate(input);
       if(!row)return reply(400);
-      if(!db)await (opening??=open().finally(()=>{opening=null;}));
-      db.prepare('INSERT INTO reports(world,lat_or_x,lon_or_z,topic,landmark,details) VALUES(?,?,?,?,?,?)').run(...row);
+      await ready();
+      const lucas=input.lucas===true;
+      // Read the verified session only after the last await. The requester
+      // cannot submit a player ID on behalf of another user.
+      const player=lucas?accountOf(req)??null:null;
+      db.prepare(`INSERT INTO reports(world,lat_or_x,lon_or_z,topic,landmark,details,lucas,player_id,game_x,game_z)
+        VALUES(?,?,?,?,?,?,?,?,?,?)`).run(...row,lucas?1:0,player,lucas?input.place.x:null,lucas?input.place.z:null);
       reply(201);
     }catch{reply(503);}
     finally{active--;}
+  }
+  receive.unlinkPlayer=async player=>{
+    if(!data||!player||(!db&&!existsSync(join(data,'surveys','surveys.sqlite'))))return;
+    const connection=await ready();
+    connection.prepare('UPDATE reports SET player_id=NULL WHERE player_id=?').run(player);
   };
+  return receive;
 }

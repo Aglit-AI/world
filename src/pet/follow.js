@@ -5,6 +5,7 @@
 // =============================================================================
 import { G, C, heightAt, slopeAt, inWorld } from '../core.js';
 import { buildSlime, makeTrail, SCALE } from './model.js';
+import { hopPhase, hopHeight } from './travel.js';
 import { soar, rest as furl } from './soar.js';
 
 const PI = Math.PI, TAU = PI * 2, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), damp = (a, b, r, dt) => a + (b - a) * (1 - Math.exp(-r * dt));
@@ -36,7 +37,7 @@ export function makeCompanion(look, host, { scene, mine = false } = {}) {
     if (!mine) return false; const c = G.cam, dx = c.x - h.x, dz = c.z - h.z, l = Math.hypot(dx, dz) || 1, room = 0.75 * fig.look.size;
     if (((x - h.x) * dx + (z - h.z) * dz) / l > 0.35 && toLine(x, z, h.x, h.z, c.x, c.z) < room + 0.25) return true;                // between the hero and the camera
     const f = G.mode === 'dialogue' ? G.cam.focus : null; if (f && toLine(x, z, h.x, h.z, f.x, f.z) < room + 0.35) return true;
-    const t = G.focus; return !!(t && t.kind !== 'pet' && Math.hypot(t.x - x, t.z - z) < room + 0.45);
+    const t = G.focus; return !!(t && t.kind !== 'pet' && t.prompt !== 'Fly' && Math.hypot(t.x - x, t.z - z) < room + 0.45);
   }
   /** Choose where to be: beside the hero as the camera sees it, on the side it is already on, on open ground. */
   function choose(h) {
@@ -95,7 +96,7 @@ export function makeCompanion(look, host, { scene, mine = false } = {}) {
       }
       // ---- hops: the faster, the longer; the body stretches going up and spreads where it lands
       const run = posing ? 0 : Math.hypot(s.vx, s.vz), onWater = !h.air && wet(s.x, s.z), gait = s.float > 0.5 ? 0 : Math.min(1, run / 1.4); let lift = 0, want = 1;
-      if (gait > 0.05 && !onWater) { const p0 = s.phase; s.phase = (s.phase + dt * (1.75 + run * 0.13)) % 1; const k = s.phase, air = Math.min(1, k / 0.8); lift = 4 * air * (1 - air) * Math.min(0.55, 0.2 + run * 0.045) * gait; want = 1 + gait * (k > 0.8 ? -0.26 * Math.sin((k - 0.8) / 0.2 * PI) : 0.13 * Math.sin(air * PI)); if (s.phase < p0) s.shed = 9; } else s.phase = 0;
+      if (gait > 0.05 && !onWater) { const p0 = s.phase; s.phase = hopPhase(s.phase,dt,run); const k = s.phase, air = Math.min(1, k / 0.8); lift = hopHeight(k,run); want = 1 + gait * (k > 0.8 ? -0.26 * Math.sin((k - 0.8) / 0.2 * PI) : 0.13 * Math.sin(air * PI)); if (s.phase < p0) s.shed = 9; } else s.phase = 0;
       s.sit = damp(s.sit, !posing && h.still && !s.moving && !h.air ? 1 : 0, 3, dt);
       if (s.jumpV || s.jump > 0) { s.jump += s.jumpV * dt; s.jumpV -= 15 * dt; if (s.jump <= 0) { s.jump = 0; s.jumpV = 0; s.swellV -= 3; } }
       s.swellV += (-150 * s.swell - 9 * s.swellV) * dt; s.swell = Math.max(-0.35, Math.min(0.35, s.swell + s.swellV * dt));                // the jelly keeps shaking a little

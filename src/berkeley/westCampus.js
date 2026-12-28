@@ -6,6 +6,7 @@
 // entrances, stair heights and trim sizes are visual estimates.
 import {box as solid} from '../climb/solids.js';
 import {atrium,courtBay,courtPoint} from './campusVisitFit.js';
+import {southeast,northeast} from './vlsbCourt.js';
 import {surveyRoof} from './surveyRoof.js';
 
 const limestone=0xe0dcd1,ivory=0xf1ecdf,shadow=0xa89f91,bronze=0x423931;
@@ -37,7 +38,7 @@ export function westCampus(b,{i,ring,sign,ground,box,tri,quad,signs,store,offset
   const grade=(a,d=0)=>ground(mx+a*nz+d*nx,mz-a*nx+d*nz);
   const top=surveyRoof(b).edge(0,i);
   const block=(a,y,d,w,h,t,col)=>{
-    if(w>.005&&h>.005)box(...point(a,y,d),w,h,t,angle,col);
+    if(w>.005&&h>.005)box(...point(a,y,d),w,h,t,angle,col,col===glass?'pane':undefined);
   };
   function contact(a,d,w,t,lo,hi){
     if(!store)return;
@@ -49,7 +50,7 @@ export function westCampus(b,{i,ring,sign,ground,box,tri,quad,signs,store,offset
       plaque:y,letterHeight:Math.min(1.3,width*.105),projection:d});
   }
   function entry(length,primary,side,approach){
-    const door={x:mx,z:mz,normal:angle,length,primary};
+    const door={x:mx,z:mz,normal:angle,length,primary,glazedEntry:!valley};
     if(valley)door.y=lower;
     if(valley&&primary)Object.assign(door,{id:'cal-vlsb-north',gallery:'wallace-atrium',doorType:'unknown'});
     b.doors.push(door);
@@ -58,8 +59,18 @@ export function westCampus(b,{i,ring,sign,ground,box,tri,quad,signs,store,offset
   function panes(a,lo,hi,width,cols,rows,d=.36){
     if(hi-lo<.6)return;
     const mid=(lo+hi)/2;
-    // The long fluted piers stand proud of the dark sash. Keep the
-    // distant shell behind the recess until a fitted room supplies glass.
+    // ODAC California-side photograph shows recessed three-light
+    // steel sashes. The subdivisions on the angled returns are estimated.
+    const auditoriumReturn=valley&&((i>=8&&i<=10)||(i>=15&&i<=17))&&width>1.45;
+    if(auditoriumReturn){
+      rows=Math.max(3,Math.min(10,Math.round((hi-lo)/1.32)));
+      for(const side of [-1,1]){
+        block(a+side*(width/2+.09),mid,.28,.18,hi-lo+.28,.56,limestone);
+        block(a+side*(width/2-.035),mid,.46,.07,hi-lo,.08,iron);
+      }
+      block(a,hi+.09,.28,width+.36,.18,.56,ivory);
+      for(let j=3;j<rows;j+=3)block(a,lo+(hi-lo)*j/rows,.48,width,.105,.08,iron);
+    }
     if(valley&&i===1){
       d=.155;
       for(const side of [-1,1]){
@@ -151,7 +162,9 @@ export function westCampus(b,{i,ring,sign,ground,box,tri,quad,signs,store,offset
 
   if(gate){
     const w=east?7.1:15.36,apron=east?1.54:2.24;
-    const steps=11,run=steps*.37;
+    // Chan Shun's stair way 38939547 runs 4.67 m out from the door.
+    // The ODAC California-side photo shows two rails and high stone cheeks.
+    const steps=11,tread=east?(4.67-apron)/steps:.37,run=steps*tread;
     const low=Math.max(grade(-w/2,apron+run),grade(0,apron+run),grade(w/2,apron+run));
     const rise=(lower-low)/steps,toe=apron+run;
     // ODAC, VLSB-Building-CNR-Side. Fan paving at the foot of the north
@@ -219,13 +232,29 @@ export function westCampus(b,{i,ring,sign,ground,box,tri,quad,signs,store,offset
       }));
     }
     for(let k=0;k<steps;k++){
-      const d=apron+.37*(k+.5),height=lower-rise*(k+1);
-      block(0,height-1.65,d,w,3.3,.37,shadow);
-      block(0,height-.058,d,w+.08,.116,.4,limestone);
+      const d=apron+tread*(k+.5),height=lower-rise*(k+1);
+      block(0,height-1.65,d,w,3.3,tread,shadow);
+      block(0,height-.058,d,w+.08,.116,tread+.03,limestone);
     }
-    for(const a of [-w*.46,-w*.157,w*.157,w*.46]){
+    if(east)for(const side of [-1,1]){
+      const d=apron+run*.6,a=side*2.93;
+      block(a,lower-1.13,d/2,1.23,2.68,d,limestone);
+      block(a,lower+.25,d/2,1.27,.08,d+.05,ivory);
+      contact(a,d/2,1.27,d,-Infinity,lower+.29);
+    }
+    const rails=east?[-.77,.77]:[-w*.46,-w*.157,w*.157,w*.46];
+    for(const a of rails){
       for(const k of [0,3,6,9,steps])
-        block(a,lower-k*rise+.4,apron+.37*k,.08,1.1,.08,iron);
+        block(a,lower-k*rise+.4,apron+tread*k,.08,1.1,.08,iron);
+      if(store){
+        const [px,,pz]=point(a,0,apron+run/2),ox=px+offset.x,oz=pz+offset.z;
+        store.add(solid(ox,oz,.044,run/2,angle,low+offset.y-.13,lower+offset.y+.95,'smooth',{
+          noGrip:true,sampleTop(x,z){
+            const t=.5+((x-ox)*nx+(z-oz)*nz)/run;
+            return offset.y+.95+lower+(low-lower)*t;
+          }
+        }));
+      }
       for(const delta of [0,.09])
         quad(point(a-.043,lower+.95-delta,apron),point(a-.043,low+.95-delta,apron+run),
           point(a+.043,low+.95-delta,apron+run),point(a+.043,lower+.95-delta,apron),iron);
@@ -237,6 +266,62 @@ export function westCampus(b,{i,ring,sign,ground,box,tri,quad,signs,store,offset
       for(const d of [.72,1.48])block(0,lower+.001,d,w,.003,.014,shadow);
     }
     entry(i===1?2.4:bayWidth,i===1,east?'East':i===1?'North':'South',15);
+    if(i===1){
+      // OSM way 1034706080 runs 12 m from the northeast F2 door to
+      // footway 1034706081. Tread count and landing depths are estimates.
+      const a=-northeast.x,y=lower+atrium.storey-atrium.drop;
+      const lip=2.35,end=12,heel=grade(a,end)+.024;
+      const count=Math.max(3,Math.ceil((y-heel)/.165));
+      const flight=Math.min(count*.365,end-lip-1.1),toe=lip+flight;
+      const base=Math.max(heel,grade(a,toe)+.045);
+      const level=d=>d<=lip?y:d<toe?y+(base-y)*(d-lip)/flight:
+        base+(heel-base)*(d-toe)/(end-toe);
+      const body=(d,h,depth)=>{
+        block(a,h-.9,d,3.5,1.8,depth,shadow);
+        block(a,h-.06,d,3.52,.12,depth+.009,limestone);
+      };
+      // Overlap the F2 floor by 2 cm, just as on the southeast landing.
+      body((lip-.02)/2,y,lip+.02);
+      for(let j=0;j<count;j++){
+        const d=lip+(j+.5)*flight/count;
+        body(d,level(d),flight/count);
+        block(a,level(d)+.002,d-flight/count/2+.045,3.4,.004,.028,bronze);
+      }
+      const path=(side,d,offset=0)=>point(a+side*1.75,level(d)+offset,d);
+      for(let j=0;j<5;j++){
+        const u=toe+(end-toe)*j/5,v=toe+(end-toe)*(j+1)/5;
+        quad(path(-1,u),path(-1,v),path(1,v),path(1,u),j%2?0xcac4b9:0xc4bfb6);
+        for(const sign of [-1,1]){
+          const l=sign>0?u:v,r=sign>0?v:u;
+          quad(path(sign,l),path(sign,r),path(sign,r,-.38),path(sign,l,-.38),shadow);
+        }
+      }
+      function support(x,width,start,finish,height){
+        if(!store)return;
+        const d=(start+finish)/2,[px,,pz]=point(x,0,d),ox=px+offset.x,oz=pz+offset.z;
+        store.add(solid(ox,oz,width/2,(finish-start)/2,angle,-Infinity,y+offset.y+height,'smooth',{
+          noGrip:true,sampleTop(X,Z){return offset.y+height+level(d+(X-ox)*nx+(Z-oz)*nz)}
+        }));
+      }
+      support(a,3.5,0,end,0);
+      for(const side of [-1,1]){
+        // Closed street proxy lies within the moving room aperture.
+        block(a+side*.6,y+1.37,1.34,1.18,2.72,.06,bronze);
+        for(const h of [.64,1.98])block(a+side*.6,y+h,1.38,1.04,1.06,.035,glass);
+        block(a+side*1.31,y+1.38,1.26,.20,2.76,.34,iron);
+        contact(a+side*1.31,1.26,.20,.34,y,y+2.76);
+        const x=a+side*1.58;
+        support(x,.066,lip-.38,toe+.38,.94);
+        for(const d of [lip-.38,lip,lip+flight/2,toe,toe+.38])
+          block(x,level(d)+.43,d,.061,1.02,.061,iron);
+        for(const [u,v] of [[lip-.38,lip],[lip,toe],[toe,toe+.38]])for(const h of [.55,.92]){
+          const rail=(d,w)=>point(x+w,level(d)+h,d);
+          quad(rail(u,-.04),rail(v,-.04),rail(v,.04),rail(u,.04),iron);
+        }
+      }
+      block(a,y+2.875,1.3,2.8,.2,.38,iron);
+    }
+    if(i===20&&b.entry?.id==='cal-vlsb-north')southLanding(b.entry,ground,box,quad,store,offset);
     inscription(east?'CHAN SHUN AUDITORIUM':'T H E   L I F E   S C I E N C E S',east?4.35:17.2,head+.48,.53);
   }
   // Reference elevation: the three dark hoods, divided upper lights,
@@ -260,17 +345,40 @@ export function westCampus(b,{i,ring,sign,ground,box,tri,quad,signs,store,offset
     const a=(j-(n-1)/2)*pitch,door=gate&&Math.abs(j-(n-1)/2)<=1;
     const w=bayWidth;
     if(door){
-      if(i===1&&j===(n-1)/2){
-        // openThreshold clips exactly ±1.2 m to a 2.76 m head. Keep
-        // every static leaf and handle inside that cut. The bronze jambs
-        // fill the remainder without a second pane behind either hinge.
-        doorway(0,lower,2.4,2.76);
+      if(i===1){
+        // Three north pairs, at -pitch, 0 and +pitch. Leave the full
+        // 2.4 x 2.76 m clear for the gallery. Only the jambs are solid.
+        // Keep closed distance proxies off the clipping planes even
+        // after the campus mesh has been rounded to float positions.
         const jamb=(w-2.4)/2;
-        for(const side of [-1,1])block(side*(1.2+jamb/2),lower+1.38,.38,jamb,2.76,.68,bronze);
+        for(const side of [-1,1]){
+          const x=a+side*.6,post=a+side*(1.2+jamb/2);
+          block(x,lower+1.38,.57,1.18,2.72,.10,bronze);
+          for(const [y,h] of [[.72,1.04],[1.98,1.19]])
+            block(x,lower+y,.64,1.02,h,.035,glass);
+          block(a+side*.14,lower+1.1,.72,.054,.65,.075,0xbf9965);
+          block(post,lower+1.38,.38,jamb,2.76,.68,bronze);
+          contact(post,.38,jamb,.68,lower,lower+2.76);
+        }
+        block(a,lower+2.916,.38,w,.30,.68,iron);
       }else doorway(a,lower,w,3.12);
       panes(a,lower+3.41,head-.16,w,3,6);
       block(a,lower+3.22,.9,w+.42,.33,1.53,iron);
-      for(let row=0;row<4;row++){
+      if(east){
+        // Deep diamond grille above the double doors. Keep the narrow
+        // bronze horizontals behind it, as in ODAC's California elevation.
+        for(let j=-3;j<=3;j++){
+          const center=j*w/7;
+          for(let row=0;row<6;row++){
+            const step=(head-lower-3.78)/6,y=lower+3.55+step*row;
+            for(const sign of [-1,1]){
+              const lo=center-sign*(w/14-.01),hi=center+sign*(w/14-.01);
+              quad(point(lo-.019,y,.595),point(lo+.019,y,.595),
+                point(hi+.019,y+step,.595),point(hi-.019,y+step,.595),iron);
+            }
+          }
+        }
+      }else for(let row=0;row<4;row++){
         const y=lower+3.65+row*(head-lower-4)/4,h=(head-lower-4)/4;
         for(const s of [-1,1]){
           const line=(t,dy)=>point(a+s*t*w*.475,y+dy*h,.566);
@@ -291,6 +399,19 @@ export function westCampus(b,{i,ring,sign,ground,box,tri,quad,signs,store,offset
     for(let k=0;k<=(east?1:n);k++){
       const a=east?(k-.5)*4.76:(k-n*.5)*pitch;
       const base=lower+(Math.abs(a)<8?.04:1),rise=head-base;
+      if(east){
+        for(let j=0;j<18;j++){
+          const angle=j*Math.PI/9,next=angle+Math.PI/9;
+          const shaft=(t,y)=>point(a+.54*Math.cos(t),y,.62+.54*Math.sin(t));
+          quad(shaft(angle,base),shaft(angle,head),shaft(next,head),shaft(next,base),
+            j%2?0xd6d2c9:limestone);
+        }
+        block(a,lower+.068,.62,1.29,.136,1.29,limestone);
+        for(const y of [base+.11,base+.28,head-.42,head-.23,head-.09])
+          block(a,y,.62,1.24,.14,1.24,ivory);
+        contact(a,.62,1.24,1.24,lower,head);
+        continue;
+      }
       block(a,base+rise/2,.47,1.28,rise,1.04,limestone);
       block(a,base+.29,.66,1.52,.58,1.25,ivory);
       block(a,head-.22,.59,1.53,.39,1.33,ivory);
@@ -361,6 +482,9 @@ function valleyCourt(b,{ring,i,ground,box,quad,store,offset}){
     const n=Math.max(2,Math.round(len/3.45)),spacing=len/n;
     for(let j=0;j<n;j++)for(let h=1.86;h+1.25<cap;h+=tower?4.55:3.56){
       const s=(j+.5)*spacing,w=Math.min(spacing*.56,1.58);
+      // Keep the east lobby, its curved bay and upper grid clear of the
+      // decorative shell windows, including their projecting sills.
+      if(i===4&&Math.abs(s-len/2)<(h<3?8.35:4.7)&&h<16)continue;
       band(s,h,.1,w,2.08,.07,0x51463d);
       band(s,h+.28,.149,w-.13,1.32,.04,0x657174);
       band(s,h-.39,.18,w,.077,.09,bronze);
@@ -378,9 +502,15 @@ function courtPaving(ring,y,quad,store,offset){
   // re-entrant corners, so no tile extends through a classroom wall.
   function tile(a,b,c,d,n,m){
     const point=(u,v)=>mix(mix(a,b,u/n),mix(d,c,u/n),v/m);
-    for(let j=0;j<m;j++)for(let k=0;k<n;k++)
-      quad(point(k,j),point(k+1,j),point(k+1,j+1),point(k,j+1),
-        [0xd7cbbb,0xddd3c4,0xd9cfc2,0xd2c7b9][(k*7+j*3+k*j)%4]);
+    // One bed per patch. Reveal a thin aggregate joint between paving
+    // stones without adding contact edges or coplanar overlay geometry.
+    const bed=([x,,z])=>[x,y-.006,z],joint=.005;
+    quad(bed(a),bed(b),bed(c),bed(d),0x918a80);
+    const tones=[0xd7cbbb,0xddd3c4,0xd9cfc2,0xd2c7b9,0xd9d1c7,0xd7ccbf,0xdbd2c8];
+    for(let j=0;j<m;j++)for(let k=0;k<n;k++){
+      const l=k+joint,r=k+1-joint,t=j+joint,b=j+1-joint;
+      quad(point(l,t),point(r,t),point(r,b),point(l,b),tones[(k*11+j*3+k*j*5)%tones.length]);
+    }
   }
   tile(p[0],p[1],p[2],p[7],10,9);
   const far=t=>mix(p[4],p[5],t);
@@ -400,4 +530,75 @@ function courtPaving(ring,y,quad,store,offset){
   const center=far(.5);
   store.add(solid(center[0]+offset.x,center[2]+offset.z,40,40,0,
     offset.y+y-.24,offset.y+y,'smooth',{footprint,noGrip:true}));
+}
+
+// OSM 9531601738. The stairs face south. The ramp returns east along
+// the facade. Both approaches use one F2 datum and the live survey at foot.
+function southLanding(entry,ground,box,quad,store,offset){
+  const {normal}=entry,s=Math.sin(normal),c=Math.cos(normal);
+  const {x,z}=southeast,y=entry.y+atrium.storey-atrium.drop;
+  const point=(a,h,d)=>[entry.x-c*a-s*d,h,entry.z+s*a-c*d];
+  const grade=(a,d)=>{const [u,,v]=point(a,0,d);return ground(u,v)};
+  const block=(a,h,d,w,t,l,color)=>box(...point(a,h,d),w,t,l,normal,color);
+  function deck(a,d,w,l,top){
+    if(!store)return;
+    const [u,,v]=point(a,0,d),ox=u+offset.x,oz=v+offset.z;
+    store.add(solid(ox,oz,w/2,l/2,normal,-Infinity,y+offset.y,'smooth',{
+      noGrip:true,sampleTop(X,Z){
+        return offset.y+top(a-(X-ox)*c+(Z-oz)*s,d-(X-ox)*s-(Z-oz)*c);
+      }}));
+  }
+  // Keep the ramp outside the projecting pier bases. The mapped
+  // footway centreline falls inside their trim at this survey resolution.
+  const d=z+2.45,half=.8,start=d+half,end=78.82,foot=grade(x,end)+.018;
+  block(x,y-.63,(start+z)/2,3.4,1.26,start-z+.04,limestone);
+  deck(x,(start+z)/2,3.4,start-z+.04,()=>y);
+  // Distant facade leaves sit wholly inside the live glazing cut.
+  // The mounted room replaces them with the two moving components.
+  for(const side of [-1,1]){
+    block(x+side*.6,y+1.37,z+1.34,1.18,2.72,.06,bronze);
+    for(const h of [.64,1.98])block(x+side*.6,y+h,z+1.38,1.04,1.06,.035,glass);
+    block(x+side*1.31,y+1.38,z+1.26,.20,2.76,.34,iron);
+    if(store){
+      const [u,,v]=point(x+side*1.31,0,z+1.26);
+      store.add(solid(u+offset.x,v+offset.z,.10,.17,normal,offset.y+y,offset.y+y+2.76,'wall'));
+    }
+  }
+  block(x,y+2.875,z+1.3,2.8,.2,.38,iron);
+  const count=Math.max(3,Math.ceil((y-foot)/.17)),tread=(end-start)/count;
+  for(let i=0;i<count;i++){
+    const h=y+(foot-y)*(i+1)/count,d=start+tread*(i+.5);
+    block(x,h-.46,d,3.4,.92,tread,shadow);
+    block(x,h-.052,d,3.42,.104,tread+.012,limestone);
+  }
+  deck(x,(start+end)/2,3.4,end-start,(_,d)=>y+(foot-y)*(d-start)/(end-start));
+  const a=x+1.7,b=53.94,low=grade(b,d)+.025;
+  const ramp=u=>y+(low-y)*(u-a)/(b-a);
+  const face=(u,v,t=0)=>point(u,ramp(u)+t,v);
+  quad(face(a,d-half),face(a,d+half),face(b,d+half),face(b,d-half),0xc3bdaf);
+  deck((a+b)/2,d,b-a,2*half,ramp);
+  for(const side of [-1,1]){
+    const q=d+side*half;
+    if(store){
+      const [u,,v]=point((a+b)/2,0,q),ox=u+offset.x,oz=v+offset.z;
+      store.add(solid(ox,oz,(b-a)/2,.028,normal,offset.y+Math.min(low,y)-.1,
+        offset.y+Math.max(low,y)+.93,'smooth',{noGrip:true,
+          sampleTop(X,Z){return offset.y+.93+ramp((a+b)/2-(X-ox)*c+(Z-oz)*s)}
+        }));
+    }
+    quad(face(a,q),face(b,q),face(b,q,-.42),face(a,q,-.42),shadow);
+    quad(face(a,q,-.42),face(b,q,-.42),face(b,q),face(a,q),shadow);
+    for(let i=0;i<=8;i++){
+      const u=a+(b-a)*i/8;
+      block(u,ramp(u)+.44,q,.054,.95,.054,iron);
+    }
+    for(const h of [.52,.9])quad(face(a,q-.04,h),face(a,q+.04,h),face(b,q+.04,h),face(b,q-.04,h),iron);
+    for(let i=0;i<=3;i++){
+      const h=y+(foot-y)*i/3;
+      block(x+side*1.58,h+.42,start+(end-start)*i/3,.064,1,.064,iron);
+    }
+    const u=x+side*1.58;
+    quad(point(u-.045,y+.9,start),point(u-.045,foot+.9,end),
+         point(u+.045,foot+.9,end),point(u+.045,y+.9,start),iron);
+  }
 }

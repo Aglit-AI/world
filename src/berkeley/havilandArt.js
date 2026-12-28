@@ -1,3 +1,9 @@
+import {G} from '../core.js';
+import {miniature} from './miniatures.js';
+import {sheet} from './glazing.js';
+import {LANTERN} from '../anime/look/palette.js';
+import {mcconeExterior} from './mcconeExterior.js';
+import {mcconeEntry} from './mcconeEntry.js';
 // Haviland and the academic buildings beyond the East Asian Library.
 // Pairing ledger, recorded before photo review. Zero-based campus.json building,
 // model.json building, centre, rim size. Neither array is reordered or rewritten.
@@ -31,7 +37,91 @@ const runs={
   moffitt:[0,1,2,5,8],hesse:[0,1,2,4,5],obrien:[0,2,3,6,7,8,9]
 };
 
-export function havilandArt(b,{i,ring,sign,ground,box,quad,signs,store,offset}){
+// One permanent pair per fitted sill. The wall is cut by openThreshold,
+// the joinery is independent of both the shell batch and the visiting room.
+// https://socialwelfare.berkeley.edu/sites/default/files/havilandsteps600px.jpg
+// West shows an open leaf. North motion and both travel angles are estimates.
+function havilandLeaves(parent,entry,side,y,w,h,offset,store){
+  const {x,z,normal:yaw}=entry,nx=Math.sin(yaw),nz=Math.cos(yaw);
+  const id='cal-haviland-'+side,hinge=w*.485,span=hinge-.005;
+  const leaves=[],contacts=[],bound=new WeakSet();
+  const X=x+offset.x,Y=y+offset.y,Z=z+offset.z;
+  // These individual moving meshes are high-detail fittings, never a wall
+  // or fixed window that the pilot should perforate on entry.
+  function fitting(mesh,label,px=x,pz=z){
+    mesh.name=id+'/'+label;
+    mesh.userData.detailTier=1;
+    mesh.position.set(px,y,pz);
+    mesh.rotation.y=yaw;
+    return mesh;
+  }
+  const frame=miniature();
+  for(const s of sides){
+    const edge=Math.max(1.2,w/2+.17),width=edge-hinge;
+    frame.box(wood,s*(hinge+width/2),h/2,.15,width,h,.35);
+    contacts.push(solid(X+nz*s*(hinge+width/2)+nx*.15,Z-nx*s*(hinge+width/2)+nz*.15,
+      width/2,.175,yaw,Y,Y+h,'smooth',{noGrip:true}));
+    const px=x+nz*s*hinge+nx*.34,pz=z-nx*s*hinge+nz*.34;
+    const kit=miniature(),glass=miniature(),cx=-s*span/2;
+    const lo=.315*h,hi=.925*h,lightWidth=.39*w,stile=(span-lightWidth)/2;
+    // Preserve the original divided light, lower timber panel and brass
+    // pull. The clear area has no wooden rectangle behind its glass.
+    kit.box(0x80503c,cx,(lo+.01)/2,0,span,lo-.01,.105);
+    kit.box(wood,cx,(hi+h)/2,0,span,h-hi,.105);
+    for(const edge of sides)kit.box(wood,cx+edge*(span-stile)/2,(hi+lo)/2,0,stile,hi-lo,.105);
+    for(const j of [1,2])kit.box(wood,cx,lo+(hi-lo)*j/3,0,lightWidth,.055,.105);
+    const grip=s*(.14-hinge);
+    kit.box(brass,grip,1.06,.092,.055,.49,.085);
+    const label=s<0?'left':'right';
+    const leaf=fitting(kit.mesh(parent),label,px,pz);
+    glass.surface(1,1,(u,v)=>[cx+(u-.5)*lightWidth,lo+v*(hi-lo),0,pane],false);
+    const window=fitting(sheet(glass,parent,[{id:id+'/'+label+'/glass',first:0,count:6,
+      collision:'moving-leaf'}]),label+'/glass',px,pz);
+    window.userData.glazing.evidence='Haviland existing divided lights, tint estimated';
+    const contact=solid(px+offset.x,pz+offset.z,span/2,.06,yaw,Y,Y+h,'smooth',
+      {noGrip:true,sweepRadius:span+.16});
+    const pull=solid(px+offset.x,pz+offset.z,.0275,.0425,yaw,Y+.815,Y+1.305,'smooth',
+      {noGrip:true,sweepRadius:2*span+.16});
+    contacts.push(contact,pull);
+    leaves.push({leaf,window,contact,pull,grip,s,cx,px:px+offset.x,pz:pz+offset.z});
+  }
+  frame.box(wood,0,h+.05,.15,w+.34,.1,.35);
+  // The common cut is taller than the basement entry. Retain the wall
+  // between its head and the existing canopy when the opening is active.
+  if(h+.1<2.76)frame.box(stone,0,(h+.1+2.76)/2,-.065,2.4,2.76-h-.1,.12);
+  fitting(frame.mesh(parent),'frame');
+  function bind(target){
+    if(!target||bound.has(target))return;
+    bound.add(target);
+    for(const q of contacts)target.add(q);
+  }
+  function pose(t){
+    for(const part of leaves){
+      const angle=yaw+part.s*t*(88*Math.PI/180);
+      part.leaf.rotation.y=part.window.rotation.y=angle;
+      const q=part.contact;
+      q.c=Math.cos(angle);q.s=Math.sin(angle);
+      q.x=part.px+q.c*part.cx;q.z=part.pz-q.s*part.cx;
+      const pull=part.pull;
+      pull.c=q.c;pull.s=q.s;
+      pull.x=part.px+q.c*part.grip+q.s*.092;
+      pull.z=part.pz-q.s*part.grip+q.c*.092;
+    }
+  }
+  pose(0);
+  bind(store);
+  entry.entranceId=id;
+  entry.doorType='hinged';
+  // Live motion must not be copied into serialized building descriptions.
+  Object.defineProperty(entry,'setEntranceProgress',{value(t){
+    // The pilot temporarily substitutes the visit store near the sill.
+    // Index the same swept contacts there once, including on a new visit.
+    if(t>0)bind(G.sys.climb?.solids?.localSource?.(X,Z,Y));
+    pose(t);
+  }});
+}
+
+export function havilandArt(b,{i,ring,sign,ground,box,quad,signs,store,offset,parent}){
   const key=b.styleInfo?.haviland;
   if(ring!==b.rim[0]||!runs[key])return false;
   const breaks=runs[key],index=breaks.indexOf(i);
@@ -48,7 +138,7 @@ export function havilandArt(b,{i,ring,sign,ground,box,quad,signs,store,offset}){
   function block(a,y,d,w,h,t,color,contact=false){
     if(w<=0||h<=0||t<=0)return;
     const [px,,pz]=point(a,y,d);
-    box(px,y,pz,w,h,t,yaw,color);
+    box(px,y,pz,w,h,t,yaw,color,color===pane?'pane':undefined);
     if(contact&&store&&offset)store.add(solid(px+offset.x,pz+offset.z,w/2,t/2,yaw,
       y+offset.y-h/2,y+offset.y+h/2,'wall'));
   }
@@ -61,10 +151,17 @@ export function havilandArt(b,{i,ring,sign,ground,box,quad,signs,store,offset}){
   }
   function door(a,y,w,h,side,primary,finish=metal){
     const [px,,pz]=point(a,y,0);
-    const entry={x:px,z:pz,length:w,normal:yaw,primary};
+    const entry={x:px,z:pz,length:w,normal:yaw,primary,glazedEntry:true};
+    // Preserve the drawn sill. At the west portico the stair landing
+    // is raised above the terrain used by ordinary street entrances.
+    if(key==='haviland')entry.havilandSill=y;
     b.doors.push(entry);
     if(primary)b.entry={...entry,id:'cal-'+key+'-'+side,side,approach:key==='haviland'?10:5,
       evidence:key==='hesse'||key==='obrien'?'estimated from campus entrance description':'surveyed path endpoint'};
+    if(key==='haviland'&&parent&&offset){
+      havilandLeaves(parent,entry,side,y,w,h,offset,store);
+      return;
+    }
     block(a,y+h/2,.15,w+.34,h+.2,.35,finish);
     for(const s of sides){
       const c=a+s*w/4;
@@ -73,11 +170,11 @@ export function havilandArt(b,{i,ring,sign,ground,box,quad,signs,store,offset}){
       block(a+s*.14,y+1.06,.62,.055,.49,.085,brass);
     }
   }
-  function title(a,y,d,w,name){
+  function title(a,y,d,w,name,depth=.14,gap=.025){
     // signs.js applies projection from the wall origin, including the plaque depth.
     const [px,,pz]=point(a,y,0);
-    block(a,y,d-.07,w,.52,.14,metal);
-    signs.push({name,engraved:true,theme:{tint:'#efe2c1'},plaque:y,projection:d+.025,
+    block(a,y,d-depth/2,w,.52,depth,metal);
+    signs.push({name,engraved:true,theme:{tint:'#efe2c1'},plaque:y,projection:d+gap,
       letterHeight:Math.min(.27,w/(name.length*.83)),front:{a:px,c:pz,nx,nz,l:w}});
   }
   function planter(a,d,w){
@@ -151,10 +248,25 @@ export function havilandArt(b,{i,ring,sign,ground,box,quad,signs,store,offset}){
     const rise=Math.max(0,y-grade(a,5.8)),steps=Math.max(1,Math.ceil(rise/.16));
     const foot=Math.min(y-.24,grade(a,2.3)-.12);
     block(a,(y+foot)/2,1.17,5.72,y-foot,2.4,stone,true);
+    // The body can touch the next riser before the foot probe reaches it.
+    // Keep the flat landing, but sample one approach beneath the brick treads.
+    if(store&&offset){
+      const [cx,,cz]=point(a,y,2.37+3.43/2);
+      const left=grade(a-2.23,5.8),center=grade(a,5.8),right=grade(a+2.23,5.8);
+      store.add(solid(cx+offset.x,cz+offset.z,2.23,3.43/2,yaw,
+        offset.y+Math.min(left,center,right,y)-.35,offset.y+y,'smooth',{noGrip:true,
+          sampleTop(px,pz){
+            const dx=px-offset.x-cx,dz=pz-offset.z-cz;
+            const u=Math.max(-1,Math.min(1,(dx*nz-dz*nx)/2.23));
+            const toe=center+Math.abs(u)*((u<0?left:right)-center);
+            const t=Math.max(0,Math.min(1,.5+(dx*nx+dz*nz)/3.43));
+            return offset.y+y+t*(Math.min(y,toe)-y);
+          }}));
+    }
     for(let k=0;k<steps;k++){
       const d=2.37+3.43*(k+.5)/steps,h=y-rise*k/steps;
       const base=Math.min(grade(a,d)-.15,h-.18);
-      block(a,(base+h)/2,d,4.46,h-base,3.43/steps+.008,k%2?brick:0xa95e48,true);
+      block(a,(base+h)/2,d,4.46,h-base,3.43/steps+.008,k%2?brick:0xa95e48);
       for(const s of sides)block(a+s*2.36,h+.035,d,.31,.42,3.43/steps+.01,stone);
     }
     door(a,y,2.42,2.78,'west',true,wood);
@@ -174,7 +286,9 @@ export function havilandArt(b,{i,ring,sign,ground,box,quad,signs,store,offset}){
       block(a+s*2.65,deck+1.14,1.12,.08,.08,2.23,metal);
     }
     block(a,deck,1.12,5.96,.39,2.49,stone,true);
-    title(a,deck-.055,2.4,4.15,'HAVILAND HALL');
+    // Keep the backing in the structural batch with the balcony when trim
+    // fades out. Extra depth goes into the deck, preserving the outer face.
+    title(a,deck-.055,2.4,4.15,'HAVILAND HALL',.21,.005);
     for(let j=-13;j<=13;j++)block(a+j*.204,deck+.67,2.21,.044,.95,.054,metal);
     for(const h of [.32,1.14])block(a,deck+h,2.21,5.42,.08,.09,metal);
     return true;
@@ -186,69 +300,22 @@ export function havilandArt(b,{i,ring,sign,ground,box,quad,signs,store,offset}){
   // https://odac.berkeley.edu/navigating-cal/buildings/mccone-hall
   if(key==='mccone'){
     const south=i===5,west=i===9,a=south?anchor(6):west?anchor(10):0;
-    band(top-.13,.26,.29,shade);
-    band(top-.32,.12,.17,metal);
-    // East wall meets Hesse. Keep the exposed upper rows above its roof.
-    bays(-half+.22,half-.22,3.63,(c,w)=>{
-      const low=grade(c);
-      if(i!==2)block(c-w/2,top-(top-low)/2,.055,.065,top-low,.145,shade);
-      for(let k=0;k<7;k++){
-        const y=top-1.97-3.22*k;
-        if(y<low+1.17||(i===2&&y<12.6))break;
-        if((south||west)&&Math.abs(c-a)<5.32&&y<grade(a)+4.43)continue;
-        light(c,y,Math.min(w*.52,1.73),1.69,.12,2,2);
-        block(c,y-.97,.17,w*.56,.1,.39,shade);
-      }
-    });
+    const fixedGlass=mcconeExterior(b,{i,parent,ground,grade,point,yaw,top,half,a});
     if(!south&&!west)return true;
-    // Paths 1596 (south) and 510 (west) hit the surveyed splits.
-    const y=grade(a),span=south?9.72:8.34;
-    door(a,y,2.21,2.46,south?'south':'west',south);
+    if(south){
+      // The ramp meets the landing on its open side. Keep the toe approach
+      // and stair runout clear, with no legacy posts or ghost rail contacts.
+      mcconeEntry(b,{a,point,grade,block,light:fixedGlass,quad,yaw,store,offset,
+        planter:(u,d,w)=>planter(u+(u-a>10?.9:0),d,w)});
+      return true;
+    }
+    // Path 510, west entrance.
+    const y=grade(a),span=8.34;
+    door(a,y,2.21,2.46,'west',false);
     block(a,y+3.1,1.43,span,.24,3.07,stone,true);
     block(a,y+2.94,2.91,span,.11,.15,metal);
-    title(a,y+3.16,3.03,3.47,'MCCONE HALL');
-    // McCone south balcony, ODAC south approach. Estimated rail dimensions.
-    // Keep the narrow pickets decorative. Three continuous guard contacts.
-    if(south){
-      const floor=y+3.22,rail=0x817e75,run=span/2-.1;
-      const guard=(u,d,w,t)=>{
-        if(!store||!offset)return;
-        const [x,,z]=point(u,0,d);
-        store.add(solid(x+offset.x,z+offset.z,w/2,t/2,yaw,
-          floor+offset.y,floor+offset.y+1.04,'wall',{noGrip:true}));
-      };
-      for(const h of [.12,1.01])block(a,floor+h,2.87,2*run,.06,.06,rail);
-      guard(a,2.87,2*run,.075);
-      for(let j=0;j<=48;j++)block(a+run*(j/24-1),floor+.49,2.87,j%6?.023:.052,.98,.04,rail);
-      for(const side of sides){
-        const u=a+side*run;
-        guard(u,1.51,.075,2.72);
-        for(const h of [.12,1.01])block(u,floor+h,1.51,.06,.06,2.72,rail);
-        for(let j=0;j<14;j++)block(u,floor+.49,.15+j*2.72/14,.04,.98,j%7?.023:.052,rail);
-      }
-    }
-    for(const s of sides){
-      light(a+s*2.59,y+1.59,2.36,2.42,.22,2,1);
-      block(a+s*(span/2-.25),y+1.51,2.42,.42,3.02,.46,stone,true);
-    }
-    if(west){
-      // Projecting glazed landing above the ground-floor recess.
-      block(a,y+6.19,1.39,span,.26,3.02,stone,true);
-      light(a,y+4.68,span-.38,2.6,2.81,7,2);
-      for(const s of sides)block(a+s*(span/2-.12),y+4.71,1.45,.16,2.89,2.9,pane);
-    }else{
-      const far=grade(a,6.4)+.04;
-      quad(point(a-1.28,y+.05,.58),point(a-1.28,far,6.4),
-        point(a+1.28,far,6.4),point(a+1.28,y+.05,.58),shade);
-      for(const s of sides){
-        planter(a+s*3.28,4.07,2.74);
-        for(let j=0;j<=4;j++){
-          const d=.58+5.82*j/4,h=y+.05+(far-y-.05)*j/4;
-          block(a+s*1.29,h+.44,d,.057,.88,.057,metal);
-          if(j<4)block(a+s*1.29,h+.88+(far-y-.05)/8,d+.7275,.07,.07,1.49,metal);
-        }
-      }
-    }
+    // The west facade above this canopy belongs to the terrace bay.
+    for(const s of sides)block(a+s*(span/2-.25),y+1.51,2.42,.42,3.02,.46,stone,true);
     return true;
   }
 
@@ -304,21 +371,42 @@ export function havilandArt(b,{i,ring,sign,ground,box,quad,signs,store,offset}){
     if(i===1||i===4)return true; // Party walls with O'Brien and McCone.
     band(top-.14,.28,.41,stone);
     band(top-.37,.17,.26,shade);
-    bays(-half+.36,half-.36,7.1,(c,w,j)=>{
+    // UC Berkeley BEP p27 (2016) shows three north exits in thirds.
+    // ODAC 0372 and 0373: rustication, divided leaves and high transom.
+    // Only the centre bay has confirmed public entry at grade.
+    bays(-half+.36,half-.36,i===0?12.1:7.1,(c,w,j)=>{
       const y=grade(c),high=top-y;
       for(const s of sides){
         const p=c+s*(w/2-.42);
         for(let h=top-.76;h>y-.32;h-=.54)block(p,h,.12,.73,.49,.3,stone);
       }
-      const gate=i===0&&j%2===0;
-      if(gate){
-        const primary=Math.abs(c)<.5;
-        const h=Math.max(2.33,Math.min(3.63,high-1.76));
-        door(c,y,2.67,h,'north',primary,wood);
-        light(c,y+h+.61,2.72,.91,.25,6,2,ivory);
+      if(i===0){
+        const primary=j===1,width=j===2?2.4:3.27;
+        const h=Math.max(2.87,Math.min(j===2?4.06:5.25,high-1.81));
+        const col=j===2?4:6,pitch=width/col;
         if(primary){
-          title(c+2.16,y+1.63,.2,1.38,'HESSE HALL');
-          for(const s of sides)block(c+s*1.77,y+.4,.83,.17,.8,.17,metal,true);
+          const [x,,z]=point(c,y,0),entry={x,z,length:2.4,normal:yaw,primary:true,
+            glazedEntry:true,hesseSill:y,doorType:'hinged'};
+          b.doors.push(entry);
+          b.entry={...entry,id:'cal-hesse-north',side:'north',approach:5,evidence:'UC BEP p27 and ODAC 0373'};
+          title(c+3.04,y+3.13,.2,1.44,'HESSE HALL');
+          for(const s of sides)block(c+s*1.96,y+.41,.73,.11,.82,.11,metal,true);
+        }
+        for(const s of sides)for(let k=0;k<Math.floor((h+.97)/.52);k++){
+          block(c+s*(width/2+.39),y+.26+.52*k,.16,.69,.49,.28,stone);
+        }
+        // A clipped closed proxy behind the swinging leaves. Retain the
+        // tall fixed timber panel and divided upper lights above the sill.
+        block(c,y+h/2,.12,width,h,.16,wood);
+        for(let n=0;n<col;n++)for(let r=0;r<7;r++){
+          const x=c+(n+.5-col/2)*pitch,t=y+(r+.5)*h/7;
+          block(x,t,.214,pitch-.082,h/7-.09,.05,0x553322);
+          block(x,t,.253,pitch-.145,h/7-.16,.039,r>1?pane:wood);
+        }
+        if(j!==2)light(c,y+h+.58,width,1.05,.18,7,3,ivory);
+        if(primary){
+          block(c,y+h+.03,.41,.2,.16,.28,metal);
+          block(c,y+h-.065,.47,.16,.04,.15,LANTERN);
         }
       }else if(high>3.3){
         light(c,top-1.96,w*.53,1.89,.16,5,3,stone);

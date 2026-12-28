@@ -74,11 +74,34 @@ function streetWall(b,kit){
   panel(0,end,-.5,H,.1,'#a5adb4');
   for(let j=0;j<4;j++){
     const y=floor+j*pitch;
-    panel(.08,end,y+.2,y+2.89,.14,ink);
-    panel(.12,end-.1,y+.35,y+2.74,.16,j%2?'#567989':'#537082');
-    bar(0,end,y+2.1,.21,.125,.15,'#a2b0b1');
-    bar(0,end,y+.17,.22,.18,.42,edge);
-    for(let a=1.6;a<end;a+=1.6)band(a,base+y+1.5,.2,.079,2.56,.14,ink);
+    // Third Street office wing, floors 2–5. Rafael Viñoly Architects, 2016 upload:
+    // https://www.vinoly.com/wp-content/uploads/2016/05/UCSF-Diller_ext_01.jpg
+    // High confidence: paired frames, solid sill and ribbed metal above glazing.
+    // https://www.openstreetmap.org/way/142845120 (2026): ~83.5 m east run.
+    // Use the mapped run, not the disputed level count. Bay pitch, frame
+    // offsets and projections are visual estimates (low confidence).
+    const left=.08,right=end-.08,span=right-left;
+    const bays=Math.max(1,Math.round(span/4.8)),step=span/bays;
+    const cap=Math.min(H,y+pitch);
+    panel(left,right,y+.26,y+2.89,.14,ink);
+    panel(left+.04,right-.04,y+.32,y+2.82,.16,j%2?'#567989':'#537082');
+    bar(left,right,y+2.1,.22,.09,.14,'#a2b0b1');
+    // Return the sill into the backing. Keep the frame feet above its top.
+    bar(left,right,y-.10,.29,.84,.46,'#aab3b6');
+    bar(left,right,y+.29,.56,.06,.12,'#d6d9d6');
+    bar(left,right,y-.56,.24,.08,.32,ink);
+    const head=j===3?H-.28:cap-.60;
+    bar(left,right,(y+2.89+head)/2,.20,head-y-2.89,.26,'#667078');
+    for(let h=y+3.04;h<head-.04;h+=.21)
+      bar(left,right,h,.36,.05,.10,'#929ca0');
+    for(let i=0;i<=bays;i++){
+      const a=left+i*step;
+      band(a,base+y+1.605,.24,.09,2.57,.18,ink);
+      if(i===bays)break;
+      for(const fraction of [.42,.58])
+        band(a+fraction*step,base+y+1.605,.21,.065,2.57,.14,ink);
+      if(i)band(a,base+(y+2.89+head)/2,.43,.055,head-y-2.89,.06,'#525d65');
+    }
   }
   panel(0,start,-.4,floor,.135,'#344f58');
   panel(end,start,floor,H,.15,'#536368');

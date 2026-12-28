@@ -2,11 +2,19 @@
 // The Doe spiral and split stair use gardner.js and doeReadingRoom.js.
 // The elevator bank is schematic, from the public Main Stacks A–D floor plans.
 // https://www.lib.berkeley.edu/sites/default/files/stacks-allfloors.pdf
+// Keep passage geometry and names of actual destinations, e.g. Reference Hall.
+export function isGenericHall(p){
+  if(p.landmark===true)return false;
+  const name=(p.name||'').trim();
+  if(!name)return ['passage','hallway','corridor'].includes(p.kind);
+  return /^(?:(?:main|central|side|upper|lower|north|south|east|west|public|entry|long|connecting|ground floor|[FB]\d+)\s+)*(?:hallway|hall|corridor|passage|passageway)(?:\s+\d+)?$/i.test(name)
+    || (p.kind==='passage'&&/^(?:east\s*↔\s*west|north\s*↔\s*south)$/i.test(name));
+}
 const cache=new WeakMap();
 export function floorDetails(f){
   if(cache.has(f))return cache.get(f);
   const doe=f.building==='cal-doe-main'&&f.rooms.some(r=>r.name==='Morrison Library'&&r.x===-30&&r.w===26);
-  const features=[...(f.features||[])];
+  const features=(f.features||[]).filter(p=>!isGenericHall(p));
   const add=(kind,name,x,z,planOnly=true)=> {
     if(!features.some(p=>p.kind===kind))features.push({kind,name,x,z,planOnly,to:[],estimated:true});
   };
@@ -22,19 +30,32 @@ export function floorDetails(f){
   }
   if(!f.building&&f.doors?.length===1)add('exit','',f.doors[0][0],f.doors[0][1],false);
   const connectors=features.filter(p=>['stairs','lift','exit','restroom','emergency'].includes(p.kind));
-  const result={features,connectors,furniture};cache.set(f,result);return result;
+  // Generated floor bands are scanlines, not walls. The mounted solids
+  // already supply the perimeter, courtyard edges and suite partitions.
+  const footprints=f.footprints||[];
+  const traced=f.mapOrigin==='generated-collision'&&footprints.some(p=>p.kind==='partition');
+  const result={features,connectors,furniture,traced};cache.set(f,result);return result;
 }
 // Display-only numbering. Preserve source IDs for routing and signage.
+// Keep source confidence on the record, outside the wayfinding text.
+export function mapLabel(value){
+ return String(value??'').split('·').map(part=>part.trim()
+  .replace(/^(?:estimated (?:layout|excerpt|public area|gallery route|lobby)|plano estimado|recorrido parcial estimado|collision geometry only)$/i,'')
+  .replace(/^estimated\s+/i,'')
+  .replace(/^floor(?=\s+\d)/i,'Floor')
+  .replace(/^(floor|level|piso|planta)\s+([A-Z]?\d+)\s*(?:of|de|\/)\s*\d+$/i,'$1 $2'))
+  .filter(Boolean).join(' · ');
+}
 export function floorName(f){
   const posted=f.floorLabel||f.levelLabel;
-  if(typeof posted==='string'&&posted.trim())return posted.trim();
+  if(typeof posted==='string'&&posted.trim())return mapLabel(posted);
   const id=String(f.id).trim();
   if(f.building==='cal-doe-main'&&/^[BCD]$/.test(id))return 'B'+(id.charCodeAt(0)-65);
   if(/^-[1-9]\d*$/.test(id))return 'B'+id.slice(1);
-  if(/^[1-9]\d*$/.test(id))return 'F'+id;
+  if(/^[1-9]\d*$/.test(id))return 'Floor '+id;
   if(/^(?:B|F)\d+$/i.test(id))return id.toUpperCase();
   if(/^\d+F$/i.test(id))return 'F'+id.slice(0,-1);
-  return id==='0'?'G':id;
+  return id==='0'?'G':mapLabel(id);
 }
 export function directions(f,c,plans){
   return (c.to||[]).map(id=>plans.find(p=>p.id===id)).filter(Boolean)

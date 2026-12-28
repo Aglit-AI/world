@@ -11,15 +11,15 @@ export function mountSurfaces(b,{T,parent,night},slots){
     const [x,h,z]=f.position;
     return [x,h-(f.scope==='outdoor'?art.level:0),z];
   });
-  const outside=lights('pendant'),wall=lights('orchestra-wall'),down=lights('balcony-soffit');
+  const outside=lights('pendant'),path=lights('path'),wall=lights('orchestra-wall'),down=lights('balcony-soffit');
   function vertex(x,y,z,nx,ny,nz,color,material){
     xyz.push(x,y,z);normals.push(nx,ny,nz);rgb.push(color.r,color.g,color.b);
     finish.push(material);
     let value=0;
-    function receive(sources,power,reach){
+    function receive(sources,power,reach,direction=0){
       for(const [u,v,w] of sources){
         const dx=u-x,dy=v-y,dz=w-z,r2=dx*dx+dy*dy+dz*dz;
-        if(r2>=reach*reach)continue;
+        if(r2>=reach*reach||direction*dy>0)continue;
         const incidence=(nx*dx+ny*dy+nz*dz)/Math.sqrt(r2+.025);
         if(incidence<=0)continue;
         const edge=1-r2/(reach*reach);
@@ -27,10 +27,10 @@ export function mountSurfaces(b,{T,parent,night},slots){
       }
     }
     // Powers and cutoffs are visual estimates, not photometric readings.
-    if(material===1)receive(outside,42,12);
-    else if(material===2)receive(wall,3.8,4.8);
+    if(material===1){receive(outside,42,12);receive(path,2.8,5.6);}
+    else if(material===2)receive(wall,4.2,4.8,1);
     else if(x*x+z*z<house*house&&z> -11&&Math.abs(x)<16.8){
-      receive(down,2.3,7.3);receive(wall,4.2,6);
+      receive(down,2.3,7.3,-1);
     }
     flux.push(Math.min(value,1.1));
   }
@@ -64,7 +64,7 @@ export function mountSurfaces(b,{T,parent,night},slots){
     geo.setAttribute(name,new T.Float32BufferAttribute(array,size));
   geo.setIndex(indices);
   const mat=new T.MeshLambertMaterial({vertexColors:true});
-  mat.customProgramCacheKey=()=>'beckman-receivers-1';
+  mat.customProgramCacheKey=()=>'beckman-receivers-3';
   mat.onBeforeCompile=shader=>{
     shader.uniforms.beckmanDusk=night;
     const fields='varying vec3 hallPoint; varying float hallLight; varying float hallFinish;\n';
@@ -78,8 +78,15 @@ export function mountSurfaces(b,{T,parent,night},slots){
       float stone=sin(92.*p.x+57.*p.y)*sin(88.*p.z+33.*p.x);
       float plaster=sin(117.*p.y+13.*p.z)*sin(102.*p.z-51.*p.y);
       float pattern=hallFinish<.5?.055*grain:(hallFinish<1.5?.067*stone:.034*plaster);
+      if(hallFinish>1.5){
+        vec2 dots=p.zy/.26;
+        dots.x+=.5*mod(floor(dots.y),2.);
+        float motif=1.-smoothstep(.085,.17,length(fract(dots)-.5));
+        diffuseColor.rgb*=1.-.21*motif*(1.-smoothstep(.1,.5,length(fwidth(p.zy/.26))));
+      }
       diffuseColor.rgb*=1.+pattern*(1.-smoothstep(.004,.035,length(fwidth(p))));`).replace(
-      '#include <opaque_fragment>',`outgoingLight+=diffuseColor.rgb*vec3(1.,.67,.34)*hallLight*mix(.04,1.25,beckmanDusk);
+      '#include <opaque_fragment>',`float response=abs(hallFinish-1.)<.5?mix(.04,1.25,beckmanDusk):mix(.68,1.,beckmanDusk);
+      outgoingLight+=diffuseColor.rgb*vec3(1.,.67,.34)*hallLight*response;
       #include <opaque_fragment>`);
   };
   const mesh=new T.Mesh(geo,mat);

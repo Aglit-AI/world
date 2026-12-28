@@ -2,10 +2,11 @@
 // hooks. Keep the instruments on these moving bones while the outfit loads.
 import * as T from 'three';
 import {G} from '../core.js';
-import {reach} from '../anime/hold/arm.js';
+import {reach,RSH,fkArm} from '../anime/hold/arm.js';
 import {DISC_COURT,DISC_PASS} from './campusRoster.js';
 import {carryUmbrella,poseStudent} from './studentProps.js';
 
+const armPose=Array.from({length:4},()=>new T.Quaternion());
 const chest=3,head=5;
 const point=new T.Vector3(),off=new T.Vector3(),axis=new T.Vector3(),lean=new T.Euler();
 function anchor(group,sk,bone,x,y,z){
@@ -38,7 +39,10 @@ export function prepareActivity(h,role,delay){
   function pose(){
     if(role==='disc'){
       const n=DISC_COURT.length,phase=(now()/DISC_PASS-delay+n)%n;
-      kit.raise=1-T.MathUtils.smoothstep(Math.min(phase,n-phase),.14,.44);
+      const ease=T.MathUtils.smoothstep;
+      kit.raise=1-ease(phase,.16,.36)+ease(phase,n-.32,n-.05);
+      kit.wind=ease(phase,0,.075)*(1-ease(phase,.075,.14));
+      kit.release=ease(phase,.075,.16)*(1-ease(phase,.16,.39));
     }else poseStudent(h,role,now());
   }
   function grip(sk,p,isLeft,x,y,z,along){
@@ -54,6 +58,24 @@ export function prepareActivity(h,role,delay){
       const bend=.17+.31*crouch+.09*Math.sin(now()*4+delay);
       q[2].setFromEuler(lean.set(.12+(.22*crouch)-(pass?0:.23*hit),swing*.65,.04*Math.sin(now()*3+delay)));
       q[head].setFromEuler(lean.set(-.31+.24*hit,0,0));
+      if(role==='volleyball'){
+        // The front foot goes first on approach and comes back last.
+        // Each foot covers a full step while the hips travel half of it.
+        const u=kit.rally.progress,split=Math.min(u,1-u);
+        const swing=Math.sin(2*Math.PI*u)**2;
+        const spread=Math.asin(.42*split/(sk.hipH*sk.scale*.88));
+        const flex=.16+.36*crouch+.08*lift+.025*Math.sin(now()*3+delay);
+        const left=flex+(u<.5?.25*swing:0),right=flex+(u>.5?.25*swing:0)+.36*lift;
+        q[14].setFromEuler(lean.set(-left-spread,0,.13));
+        q[15].setFromEuler(lean.set(2*left,0,0));
+        q[16].setFromEuler(lean.set(spread-left,0,0));
+        q[18].setFromEuler(lean.set(-right+spread,0,-.13));
+        q[19].setFromEuler(lean.set(2*right+.44*lift,0,0));
+        q[20].setFromEuler(lean.set(-spread-right,0,0));
+        p.hy-=.45*(flex*flex+spread*spread);
+        p.stick=1-swing;
+        return;
+      }
       q[14].setFromEuler(lean.set(-bend-.1,0,.1));
       q[15].setFromEuler(lean.set(2*bend,0,0));
       q[18].setFromEuler(lean.set(-bend+.1,0,-.1));
@@ -76,7 +98,7 @@ export function prepareActivity(h,role,delay){
       q[chest].copy(h.torso.quaternion);q[head].copy(h.head.quaternion);
       q[14].copy(h.legL.quaternion);q[18].copy(h.legR.quaternion);
     }else if(role==='disc'){
-      q[chest].setFromAxisAngle(up,-.23+kit.raise*.56);
+      q[chest].multiply(leanTurn.setFromAxisAngle(up,.32*kit.wind-.34*kit.release));
     }else if(role==='study'||role==='fishing'||clarinet){
       q[head].copy(h.head.quaternion);
     }
@@ -152,8 +174,12 @@ export function prepareActivity(h,role,delay){
       grip(sk,p,true,.71,.12+.07*Math.sin(t*2.7),.062);
       grip(sk,p,false,-.73,.18-.07*Math.sin(t*2.7),.087);
     }else if(role==='disc'){
-      anchor(gear,sk,chest,0,0,0);
-      grip(sk,p,false,-.32-.1*kit.raise,-.37+.54*kit.raise,.21+.19*kit.raise);
+      if(kit.talking||!kit.raise)return;
+      // Fade out of the natural arm swing only as the disc arrives.
+      for(let i=0;i<4;i++)armPose[i].copy(p.q[RSH+i]);
+      placeHand(sk,p,false,right,point.set(-.16,1.26,.48));
+      for(let i=0;i<4;i++)p.q[RSH+i].slerp(armPose[i],1-kit.raise);
+      fkArm(sk,p,false);
     }else if(role==='dance'){
       anchor(gear,sk,chest,0,0,0);
       const beat=t*5.4;
@@ -162,7 +188,7 @@ export function prepareActivity(h,role,delay){
     }
   };
 }
-const up=new T.Vector3(0,1,0);
+const up=new T.Vector3(0,1,0),leanTurn=new T.Quaternion();
 
 // Mirror the local hero's spring and landing on the root so the detailed
 // villager and its stand-in fall together, even during an outfit swap.

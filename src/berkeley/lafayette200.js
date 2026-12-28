@@ -99,6 +99,7 @@ export function lafayetteWall(b,{x,z,u,v,l,sign,wall,base,box,quad,tri,ground,ya
     at(d,y+1.38,door.length+.32,2.76,.18,.1,wood);
     face(d,y+1.39,door.length,2.53,.25,iron);
     face(d,y+1.63,door.length-.16,1.72,.27,glass);
+    door.glazedEntry=true;
   }
   // Thin steel landings and alternating flights, batched with the wall.
   const s=mid,w=3.15;

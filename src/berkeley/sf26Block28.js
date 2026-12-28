@@ -40,9 +40,16 @@ function flats(b,k){
   put(l/2,h/2,.04,l,h,.08,fog)
   put(l/2,rise/2,.10,l,rise,.14,slate)
   put(l/2,rise,.17,l,.12,.26,ivory)
-  put(center,rise*.49,.19,1.12,rise*.7,.1,ivory)
-  put(center,rise*.49,.26,.94,rise*.6,.06,glass)
-  // Paired doors in the shadow of the porch and a shared flight.
+  // Google, inspected 2026 (capture undated), NE view of parcel 4106012:
+  // https://streetviewpixels-pa.googleapis.com/v1/thumbnail?cb_client=maps_sv.tactile&w=500&h=350&pitch=-9&yaw=240&thumbfov=55&ll=37.758335,-122.39031
+  // Observed (2): pale arch, shadowed entry, brown stairs and narrow lower light.
+  // Estimated (1): arch profile, recess, paired leaves and sill dimensions in metres.
+  const low=rise*.48
+  put(center,low,.19,.88,rise*.72,.10,ivory)
+  put(center,low,.25,.72,rise*.62,.04,shade)
+  put(center,low,.275,.62,rise*.55,.02,glass)
+  put(center,rise*.12,.245,.96,.07,.22,ivory)
+  // Closed private flats. The shared porch faces Minnesota, with no public lobby.
   const entry=l*.198
   put(entry,rise+floor*.43,.12,l*.344,floor*.86,.13,shade)
   for(const side of [-1,1]){
@@ -51,16 +58,30 @@ function flats(b,k){
     put(s,rise+floor*.5,.26,.57,floor*.32,.04,glass)
     put(s,rise+floor*.19,.26,.55,floor*.19,.04,'#715747')
     put(s-side*.29,rise+floor*.31,.31,.072,.11,.06,'#c69e60')
-    put(entry+side*1.02,rise+floor*.44,.32,.13,floor*.88,.19,ivory)
+    put(entry+side*1.02,rise+floor*.44,.51,.14,floor*.88,.78,ivory)
+    put(entry+side*1.02,rise+floor*.59,.86,.20,.105,.20,'#d4c6af')
+    put(entry+side*.98,rise*.5,.53,.16,rise,.87,slate)
+    put(entry+side*.98,rise*.5,1.085,.16,rise,.24,slate)
+    put(entry+side*.98,rise,1.085,.19,.065,.27,fog)
   }
-  put(entry,rise/2,.52,2.07,rise,.85,slate)
+  // Narrow vertical strips form the elliptical underside of the porch head.
+  for(let n=-12;n<=12;n++){
+    const q=2*n/25,t=floor*(.29-.21*Math.sqrt(1-q*q))
+    put(entry+.95*q,rise+floor*.88-t/2,.52,1.9/25,t,.76,ivory)
+  }
+  put(entry,rise+floor*.88,.55,2.23,.09,.81,ivory)
+  put(entry,rise/2,.52,1.8,rise,.85,slate)
+  put(entry,rise,.60,1.8,.045,.70,'#795f50')
+  put(entry,rise+.035,.34,1.77,.025,.16,'#b59e83')
+  // Flush apron between the existing planting pits, clear of the tree trunks.
+  put(entry,.012,3.15,1.84,.024,.50,'#918982')
   for(let a=0;a<8;a++){
     const top=rise*(8-a)/8,d=1.055+.248*a
-    put(entry,top/2,d,1.84,top,.25,'#897e77')
-    put(entry,top,d,1.86,.045,.27,'#b5aca2')
+    put(entry,top/2,d,1.80,top,.248,'#674e46')
+    put(entry,top,d,1.82,.045,.248,'#94786a')
     for(const side of [-1,1]){
-      put(entry+side*.95,top+.36,d,.07,.78,.07,shade)
-      put(entry+side*.95,top+.75,d,.105,.09,.26,shade)
+      put(entry+side*.88,top+.36,d,.07,.78,.07,shade)
+      put(entry+side*.88,top+.75,d,.105,.09,.26,shade)
     }
   }
   function sash(s,y,d,w,a=0){

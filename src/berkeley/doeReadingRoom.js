@@ -1,10 +1,13 @@
-import {G} from '../core.js'
+import {buildCirculation} from '../submaps/buildCirculation.js'
+import {G as localGame} from '../core.js'
 import {gladeBays,doeScale} from './doePlan.js'
 import {glazing} from './glazing.js'
 import {illuminateStacks} from './stacksLighting.js'
+import {installLifts} from './libraryLifts.js'
 import {gardner} from './gardner.js'
-import {plans,rise} from './libraryPlans.js'
-export const roomAPI=2;
+import {plans,physicalLiftBanks,rise,northDoors,heynsDoor,innerDoor,studyDoors,referenceBanks} from './libraryPlans.js'
+// Cross-version mounts require the host's running game, including its clock.
+export const roomAPI=3;
 // Doe Memorial Library, inferred public circulation and furnishings.
 // Anchor the interior to the actual Glade landing. Keep the exterior,
 // apron, nine stairs and moving threshold under their existing owners.
@@ -16,8 +19,8 @@ export function doeReadingRoom(...args){
  do{part=steps.next()}while(!part.done)
  return part.value
 }
-function* buildRoom(origin,floor,site,yaw,{T,box:obstacle,createStore,createSolids}){
- const root=new T.Group(),rev='doe-north-dev-16',blocks=[],batches=new Map()
+function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStore,createSolids}){
+ const root=new T.Group(),rev='doe-north-dev-26',blocks=[],batches=new Map()
  const [X,Z]=site(0),base=origin.y+floor, inset=1.22, width=doeScale
  root.position.set(origin.x+X,base,origin.z+Z)
  root.rotation.y=yaw-Math.PI/2
@@ -91,15 +94,31 @@ function* buildRoom(origin,floor,site,yaw,{T,box:obstacle,createStore,createSoli
   }
   return mat
  }
- const buried=[],below=()=>section.startsWith('Main Stacks ')||section==='Gardner stair'
- let section='north stairs',part=0
- function zone(name){section=name;part=0}
- function box(x,y,z,w,h,d,color,g=cube,rx=0,rz=0,ry=0){
+ // Level A overlaps the outdoor switchback in plan. Keep the entire
+ // connector (including its signs and ceiling) on the stacks side of track().
+ const entranceZone='Circulation and Gardner entrance'
+ const buried=[],below=()=>section===entranceZone||section.startsWith('Main Stacks ')||section==='Gardner stair'
+ let section='north stairs',part=0,entranceStart=-1,entranceEnd=-1
+ function zone(name){
+  if(section===entranceZone)entranceEnd=blocks.length
+  if(name===entranceZone)entranceStart=blocks.length
+  section=name;part=0
+ }
+ const pose=new T.Object3D()
+ function spine(x,y,z,w,h,d,color){
+  box(x,y,z,w,h,d,color,cube,0,0,0,true)
+ }
+ function box(x,y,z,w,h,d,color,g=cube,rx=0,rz=0,ry=0,book=false){
   const pane=color.glass===true, glow=color.emitter===true
   const index=part++,id=color.componentId??(rev+'/'+section+'/'+index)
   const strip=color.strip===true,readingLamp=glow&&!!color.componentId&&!strip
   color=color.tint??color
-  const m=new T.Object3D()
+  // The static infill above each lift stops just inside the next
+  // slab. Leave the moving cabin, landing and door gates untouched.
+  if(w===1.56&&d===.15&&h>2&&plans.some(p=>Math.abs(p.y-y-h/2)<.0001)){
+   y-=.06;h-=.12
+  }
+  const m=pose
   m.position.set(x,y,z+inset);m.rotation.set(rx,ry,rz,"YXZ");m.scale.set(w,h,d);m.updateMatrix()
   const kind=g!==cube||pane||glow?'':color===0xb99571?'boards':
     color===velvet||color===claret||color===0x475746?'fabric':
@@ -118,15 +137,29 @@ function* buildRoom(origin,floor,site,yaw,{T,box:obstacle,createStore,createSoli
    for(const i of [1,5,9])e[i]*=scale
   }
   const key=(below()?'below/':'')+g.uuid+':'+(strip?'stack-strip':readingLamp?'reading-lamp':pane?'glass':glow?'lit':kind||'solid')
-  if(!batches.has(key))batches.set(key,{g,mat:material(kind,pane,glow),items:[],buriedBatch:below(),strip,readingLamp,glow,pane})
+  if(!batches.has(key))batches.set(key,{g,mat:material(kind,pane,glow),items:[],books:[],buriedBatch:below(),strip,readingLamp,glow,pane})
   const b=batches.get(key)
-  b.items.push([m.matrix,color,id])
+  // Keep shelf solids in the base draw. Individual bindings occupy a
+  // suffix of the same instance buffer, with their picking IDs alongside.
+  const list=book?b.books:b.items
+  list.push([m.matrix.clone(),color,id])
  }
- function wall(x,y,z,w,h,d,c=cream){box(x,y+h/2,z,w,h,d,c);blocks.push([x,y,z,w,h,d])}
+ function wall(x,y,z,w,h,d,c=cream){
+  // The top of the Morrison walnut wall used to share the Reference
+  // Hall tile plane. End the visible wall inside the slab, retaining
+  // the original collision and floor support through the entire joint.
+  const visible=h>.2&&plans.some(p=>Math.abs(p.y-y-h)<.0001)?h-.12:h
+  box(x,y+visible/2,z,w,visible,d,c)
+  blocks.push([x,y,z,w,h,d])
+ }
  // Record level slabs as they are built. A room outline may span a stair void.
- const readerDecks=[]
+ const readerDecks=[],cameraDecks=[]
  function slab(x,y,z,w,d,c=stone){
-  box(x,y-.1,z,w,.2,d,c)
+  // The split stair has 5 mm of overlap between successive risers.
+  // Its last tread instead abuts the landing at exactly x = ±10.
+  const tread=y===6&&z===30&&w<1&&d===3.98
+  if(c!==null)box(x,y-.1,z,tread?w-.005:w,.2,d,c)
+  cameraDecks.push({buried:below(),x,y:y-.2,z,w:w/2+.18/width,d:d/2+.18})
   if(plans.some(p=>p.y===y)&&w>1&&d>1)readerDecks.push([x,y,z,w,d])
  }
  const both=[-1,1],seats=[]
@@ -164,7 +197,7 @@ function* buildRoom(origin,floor,site,yaw,{T,box:obstacle,createStore,createSoli
      if(dims.y>.5 && p.y>-.1 && p.y<3.84 &&
        ((p.x>29.95 && p.x<51.1 && z>5.7 && z<11.7) ||
         (p.x>51. && p.x<71. && z>-.04 && z<13.) ||
-        (p.x>53. && p.x<65. && z>-12. && z<.04)))discard;
+        (p.x>52.68 && p.x<64.69 && z>-20.37 && z<.04)))discard;
      if(dims.y>.5 && p.y<0. && p.y>-16. &&
         ((p.x>34. && p.x<78. && z>-30. && z<12.)||
         (p.x>-36. && p.x<=34. && z>-28. && z< -4.)))discard;
@@ -183,7 +216,8 @@ function* buildRoom(origin,floor,site,yaw,{T,box:obstacle,createStore,createSoli
    }
  `,dims)
  windows.limit([-39,-17,-31],[79,18,66])
- windows.pane('vestibule',0,2.92,4.36,4+inset,2.76)
+ const [,innerZ,span]=innerDoor
+ windows.pane('vestibule',0,2.92,4.36,innerZ+inset,span)
  windows.pane('glade-center',0,9,13.9,sash,8.55)
  for(const s of both){
   for(let j=0;j<5;j++)windows.pane('glade-'+s+'-'+j,s*(7.5+5*j),9,13.9,sash,3.56)
@@ -193,14 +227,18 @@ function* buildRoom(origin,floor,site,yaw,{T,box:obstacle,createStore,createSoli
   },false)
  }
  for(let i=0;i<12;i++)windows.pane('heyns-'+i,31.18,9.1,14.5,29.53+i*2.94+inset,2.43,true)
- windows.frame.box('#78502f',0,2.91,4+inset,2.82,.09,.15)
+ windows.frame.box('#78502f',0,2.91,innerZ+inset,span+.06,.09,.15)
  yield;
  zone('Glade vestibule')
- slab(0,0,-inset/2,8,inset)
+ // The permanent exterior carries the centre strip to this exact seam.
+ const jamb=1.2/width
+ for(const side of both)slab(side*(4+jamb)/2,0,-inset/2,4-jamb,inset)
+ readerDecks.push([0,0,-inset/2,jamb*2,inset])
+ cameraDecks.push({buried:false,x:0,y:-.2,z:-inset/2,w:jamb+.18/width,d:inset/2+.18})
  for(const s of both){
   wall(s*4,0,-inset/2,.35,6,inset)
   wall(s*2.625,0,-.55,2.75,6,.32)
-  wall(s*2.69,0,4,2.62,5.8,.25)
+  wall(s*(2+span/4),0,innerZ,4-span/2,5.8,.25)
   for(const x of [1.44,3.6])box(s*x,1.5,-.34,.12,3,.13,brass)
  }
  wall(0,2.76,-.55,2.5,.16,.32)
@@ -213,7 +251,7 @@ function* buildRoom(origin,floor,site,yaw,{T,box:obstacle,createStore,createSoli
  box(0,5.2,23.8,.78,.36,.78,light,ball)
  slab(0,0,10,8,20);slab(0,0,22,58,4)
  // The inner transom stays open below the glazing.
- box(0,5.08,4,2.8,1.44,.3,cream)
+ box(0,5.08,innerZ,span+.04,1.44,.3,cream)
  wall(3,0,11,1.55,1,3.8,dark);box(3,1.04,11,1.7,.1,4,oak)
  for(let i=0;i<5;i++){
   box(0,5.4,2+i*4.4,1,.42,1,light,ball)
@@ -229,9 +267,11 @@ function* buildRoom(origin,floor,site,yaw,{T,box:obstacle,createStore,createSoli
  wall(-4,0,3,.34,6,6)
  wall(-4,0,14.5,.34,6,11)
  wall(-4,3.35,7.5,.34,2.65,3)
- for(const z of [6,9]){
-  box(-4,1.68,z,.54,3.36,.23,walnut)
-  box(-3.7,1.66,z,.06,3.32,.07,brass)
+ const [mx,mz,,opening]=studyDoors[0]
+ for(const s of both){
+  const z=mz+s*(opening+.23)/2
+  wall(mx,0,z,.54,3.36,.23,walnut)
+  box(mx+.3,1.66,z,.06,3.32,.07,brass)
  }
  box(-4,3.43,7.5,.64,.22,3.55,walnut)
  for(const side of both){
@@ -254,16 +294,21 @@ function* buildRoom(origin,floor,site,yaw,{T,box:obstacle,createStore,createSoli
   map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
   const sign=new T.Mesh(new T.PlaneGeometry(w,w/6.4),new T.MeshBasicMaterial({map}))
   sign.position.set(x,y,z+inset);sign.rotation.y=angle
-  sign.userData.detailTier=1;root.add(sign);signs.push(sign)
+  Object.assign(sign.userData,{detailTier:1,estimated:true,glass:false,lightSource:false})
+  root.add(sign);signs.push(sign)
   if(below()){sign.visible=false;buried.push(sign)}
  }
- plaque('MORRISON LIBRARY',-3.65,3.83,7.5,Math.PI/2,3.2)
+ for(const [x,z] of studyDoors){
+  const side=Math.sign(x)
+  plaque(side<0?'MORRISON LIBRARY':'190   STUDY SPACE',x-side*.185,3.86,z,-side*Math.PI/2,3.2)
+  plaque(side<0?'← GLADE   •   BROWN GALLERY →':'← BROWN GALLERY   •   GLADE →',
+   x+side*.185,3.86,z,side*Math.PI/2,3.2)
+ }
 
  // https://www.lib.berkeley.edu/sites/default/files/doe-floorplan-allfloors.pdf
  // Room 190 faces Morrison. Furniture and finishes are inferred.
  yield;
  zone('190 study space')
- plaque('190   STUDY SPACE',3.65,3.83,7.5,-Math.PI/2,3.2)
  slab(17,0,10,26,19,0xb99571)
  slab(17,5.8,10,26,19,cream)
  wall(30,0,3.75,.28,6,6.5)
@@ -335,12 +380,15 @@ function* buildRoom(origin,floor,site,yaw,{T,box:obstacle,createStore,createSoli
  yield;
  zone('gallery directions')
  plaque('↑  REFERENCE HALL   •   HEYNS  ←',0,4.55,31.95,Math.PI,3.65)
- plaque('NORTH READING ROOM',0,10.29,18.32,0,3.7)
- plaque('HEYNS   •   MONMOUTH  →',20.79,8.29,22,-Math.PI/2,4.6)
- for(const s of both){
-  plaque('REFERENCE HALL',s*12,10,18.32,0,3.65)
-  plaque('↓   MORRISON   •   EXIT',s*12,11.15,25.83,Math.PI,3.62)
+ // Plaques use mounted coordinates. The North Room wall above 9 m
+ // compresses vertically with the vault, while Canvas planes do not.
+ for(const [x,z,w] of northDoors){
+  plaque('NORTH READING ROOM',x,10.89,z+.238,0,w===4?3.7:2.5)
+  if(x)plaque('REFERENCE HALL',x,10.89,z-.238,Math.PI,2.5)
  }
+ plaque('HEYNS   •   MONMOUTH  →',20.79,8.29,22,-Math.PI/2,4.6)
+ // The opposite stair returns have no header to carry signs.
+ for(const s of both)plaque('REFERENCE HALL',s*12,9.16,18.238,0,3.65)
  yield;
  zone('Morrison lounge')
  slab(-17,0,10,26,19,0xb99571)
@@ -353,6 +401,7 @@ function* buildRoom(origin,floor,site,yaw,{T,box:obstacle,createStore,createSoli
  for(const side of [1]){
   const z=10+side*9.15
   for(let i=0;i<8;i++){
+   yield;
    const x=-5.75-3.18*i
    box(x,2.9,z,3.16,5.8,.43,dark)
    if(side===1&&i===3)continue
@@ -364,7 +413,7 @@ function* buildRoom(origin,floor,site,yaw,{T,box:obstacle,createStore,createSoli
     for(let k=0;k<17;k++){
      const h=.27+((j*7+k*3+i)%5)*.03
      const u=x-1.4+k*.175
-     box(u,.49+j*.46+h/2,z-side*.39,.157,h,.21,bindings[(i+j*3+k*5)%6])
+     spine(u,.49+j*.46+h/2,z-side*.39,.157,h,.21,bindings[(i+j*3+k*5)%6])
      if(k%3===0)box(u,.59+j*.46,z-side*.507,.15,.022,.02,linen)
     }
    }
@@ -433,7 +482,9 @@ function* buildRoom(origin,floor,site,yaw,{T,box:obstacle,createStore,createSoli
  yield;
  zone('Bernice Layne Brown Gallery')
  const oxide=0xa34c2e,bronze=0x47746a,gilt=0xc69853,ink=0x292829
- function study(x,y,z,angle,i){
+ const posters=new Map()
+ function poster(i){
+  if(posters.has(i))return posters.get(i)
   const canvas=document.createElement('canvas')
   canvas.width=640;canvas.height=800
   const c=canvas.getContext('2d'),colors=['#c46343','#537d75','#a98446','#834533']
@@ -467,6 +518,11 @@ function* buildRoom(origin,floor,site,yaw,{T,box:obstacle,createStore,createSoli
   c.fillText(['Clay and fire','Tomb painting','Bronze vessels','Animals in art'][i%4],320,666)
   c.font='19px Georgia';c.fillText('T H E   E T R U S C A N S   U N C O V E R E D',320,731)
   const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace
+  posters.set(i,map)
+  return map
+ }
+ function study(x,y,z,angle,i){
+  const map=poster(i%4)
   const panel=new T.Mesh(new T.PlaneGeometry(1.65,2.06),new T.MeshBasicMaterial({map}))
   panel.position.set(x,y,z+inset);panel.rotation.y=angle
   root.add(panel);signs.push(panel)
@@ -477,10 +533,21 @@ function* buildRoom(origin,floor,site,yaw,{T,box:obstacle,createStore,createSoli
  for(const s of both){
   // Side bays step back into the exhibit wall, leaving a continuous aisle.
   slab(s*22,0,25.25,14,2.5)
-  slab(s*25,6,23.25,8,6.5,cream)
-  slab(s*18,6,26.25,6,.5,cream)
+  // The Heyns boards begin at x=17.7, z=26. Terminate both
+  // east tile returns at that seam instead of painting over the wood.
+  if(s>0){
+   slab(25,6,23,8,6,cream)
+   slab(16.35,6,26.25,2.7,.5,cream)
+  }else slab(-18,6,26.25,6,.5,cream)
   wall(s*15,0,25.25,.24,5.8,2.5)
-  wall(s*22,0,26.5,14,5.8,.28)
+  if(s>0)wall(22,0,26.5,14,5.8,.28)
+  else {
+   for(const x of [-26.2,-17.8])wall(x,0,26.5,5.6,5.8,.28)
+   wall(-25.05,6,19.97,8.1,5.95,.22)
+   wall(-26.2,6,26.5,5.6,6,.28)
+   wall(-20.8,6,26.5,.4,6,.28)
+   slab(-25,12,25.75,8,11.5,cream)
+  }
   wall(s*29,0,23.25,.3,5.8,6.5)
   for(const z of [20.21,23.77])box(s*14.5,.012,z,29,.023,.08,brass)
   for(const x of [4.35,9.5,14.63,19.6,24.1,28.55]){
@@ -492,7 +559,9 @@ function* buildRoom(origin,floor,site,yaw,{T,box:obstacle,createStore,createSoli
    box(s*x,4.65,22,.71,.27,.71,light,ball)
   }
   for(const k of [0,1,2,3,4]){
+    yield;
    const x=s*[4.97,11.34,17.7,22,26.35][k],rear=k<2?23.84:26.34
+   if(s<0&&k===3)continue // public elevator approach
    const id='brown-'+s+'-'+k
    box(x,2.71,rear-.07,3.67,4.33,.13,walnut)
    box(x,2.73,rear-.15,3.5,4.08,.07,ink)
@@ -523,7 +592,9 @@ function* buildRoom(origin,floor,site,yaw,{T,box:obstacle,createStore,createSoli
    box(x,4.66,rear-.31,3.45,.085,.31,light)
    study(s*(k*4.7+6.9),2.78,20.16,0,k+(s>0?1:0))
   }
-  plaque('THE ETRUSCANS UNCOVERED',s*22,5.14,26.26,Math.PI,5.6)
+  // Only the east bay has a continuous wall. Fit between the case
+  // top (4.875) and wall head (5.8), 1 cm in front of the plaster.
+  if(s>0)plaque('THE ETRUSCANS UNCOVERED',22,5.33,26.35,Math.PI,5.6)
   for(const d of [18.3,25.7]){
    seat(s*d,0,20.83,0,2.7,.56)
    wall(s*d,0,20.83,2.7,.44,.68,walnut)
@@ -547,27 +618,61 @@ function* buildRoom(origin,floor,site,yaw,{T,box:obstacle,createStore,createSoli
  for(const s of both){
   wall(s*8.3,0,24,13.4,5.8,.25)
 
-  for(let i=0;i<24;i++){
-   const x=s*(2+(i+.5)/3),y=2+(i+1)/6
-   slab(x,y,30,1/3+.005,3.98)
-   box(x,y+.53,28.12,.07,1,.07,brass)
-   box(x,y+1,28.12,.42,.09,.12,dark,cube,0,s*.464)
-  }
   slab(s*12,6,29,4,6)
   wall(s*14,6,29,.24,6,6)
   wall(s*5,6,26,10,6,.24)
  }
- for(let i=0;i<12;i++)slab(0,(i+1)/6,24+(i+.5)/3,4,.34)
+ const circulation=buildCirculation(plans,{
+  slab,wall,
+  covered:(f,r)=>r.kind==='stairs'?r.id!=='doe-split':!r.wallSegments&&!(f.id==='2'&&r.x===-29),
+  trim(x,y,z,dx){
+   if(!dx)return
+   box(x,y+.53,z-1.88,.07,1,.07,brass)
+   box(x,y+1,z-1.88,.42,.09,.12,dark,cube,0,Math.sign(dx)*.464)
+  }
+ })
  slab(0,2,30,4,4)
  slab(0,6,22,42,8);slab(0,12,25,42,14,cream)
  for(const s of both){
-  wall(s*21,6,22,.28,6,8)
+  if(s>0)wall(21,6,22,.28,6,8)
+  else for(const z of [19.75,25.25])wall(-21,6,z,.28,6,z<22?3.5:1.5)
   if(s<0)wall(-17.5,6,26,7,6,.3)
   else wall(15.85,6,26,3.7,6,.3)
   for(let j=0;j<4;j++){
    const x=s*(3+j*5)
    box(x,11.36,22,1.2,.52,1.2,light,ball)
    box(x,11.84,22,.35,.32,8,stone)
+  }
+ }
+ yield;
+ zone('Reference Hall equipment')
+ // Sheet 2 inset. Paired scanners, four dark displays and two printers.
+ // Profiles, oak counters and hardware finishes are estimated.
+ for(const [,kind,x] of referenceBanks){
+  const z=21.55
+  blocks.push([x,6,z,1.24,kind==='scanner'?1.04:1.48,2.7])
+  box(x,6.78,z,1.24,.09,2.7,oak)
+  box(x,6.39,z,.16,.78,2.53,walnut)
+  for(const side of both){
+   const d=z+side*.67
+   box(x,6.37,z+side*1.24,1.12,.74,.1,walnut)
+   if(kind==='scanner'){
+    box(x+.24,6.9,d,.57,.15,.83,iron)
+    box(x+.24,7,d,.55,.055,.8,cream)
+    box(x+.5,6.94,d,.08,.04,.22,dark)
+   }else if(kind==='computer'){
+    for(const s of both){
+     box(x+s*.13,7.02,d,.08,.39,.09,iron)
+     box(x+s*.16,7.26,d,.06,.39,.65,iron)
+     box(x+s*.195,7.26,d,.014,.33,.59,0x253236)
+     box(x+s*.43,6.847,d,.18,.04,.48,dark)
+    }
+   }else{
+    box(x+.21,7.1,d,.66,.55,.75,cream)
+    box(x+.545,7.13,d,.02,.16,.58,iron)
+    box(x+.5,7.05,d,.23,.025,.46,linen)
+    box(x+.18,7.4,d,.58,.065,.69,stone)
+   }
   }
  }
  // Close the gap above the split stairs and the vault spring lines.
@@ -590,21 +695,23 @@ function* buildRoom(origin,floor,site,yaw,{T,box:obstacle,createStore,createSoli
  for(const z of [27,63.77])wall(31.3,9.1,z,.28,5.4,z<30?2.12:.86)
  wall(east,6,64.2,13.6,9.6,.28)
  wall(25.9,6,26,10.8,9.6,.28)
- wall(19.1,9.45,26,2.8,6.15,.28,walnut)
- plaque('HEYNS READING ROOM',19.1,9.98,25.79,Math.PI,3.1)
- for(const x of [17.77,20.43])box(x,7.73,26,.18,3.46,.43,walnut)
+ const [hx,hz,hw]=heynsDoor
+ wall(hx,9.45,hz,2.8,6.15,.28,walnut)
+ plaque('HEYNS READING ROOM',hx,9.98,hz-.155,Math.PI,3.1)
+ for(const s of both)wall(hx+s*(hw/2+.09),6,hz,.18,3.46,.43,walnut)
  for(const side of both){
   const x=east+side*6.35
   shelf(x,6,45.7,.83,2.65,35.4,dark)
   box(x,8.69,45.7,.89,.14,35.4,oak)
   for(let i=0;i<12;i++){
+   yield;
    const z=29.53+i*2.94
    box(x,7.34,z-1.47,.84,2.68,.13,oak)
    for(let j=0;j<5;j++){
     box(x,6.18+.48*j,z,.83,.06,2.9,oak)
     for(let k=0;k<14;k++){
      const h=.28+.032*((i*7+j+k)%5)
-     box(x-side*.39,6.21+.48*j+h/2,z-1.29+.198*k,.16,h,.17,bindings[(i+2*j+k)%6])
+     spine(x-side*.39,6.21+.48*j+h/2,z-1.29+.198*k,.16,h,.17,bindings[(i+2*j+k)%6])
     }
    }
    if(side>0){
@@ -652,23 +759,29 @@ function* buildRoom(origin,floor,site,yaw,{T,box:obstacle,createStore,createSoli
  // the glass. Dimensions here are already in fitted room metres.
  yield;
  zone('Glade window reveals')
+ // Span from the exterior bronze sash into the room jamb at z=0.
+ const front=sash-inset-.05,back=.07,mid=(front+back)/2,depth=back-front
  for(let i=-5;i<=5;i++){
   const x=i===0?0:Math.sign(i)*(Math.abs(i)*5+2.5),w=i===0?8.52:3.54
   for(const s of both){
-   box(x,11.45+s*2.46,-.61,w,.13,1.35,stone)
-   box(x+s*w/2,11.45,-.61,.09,4.93,1.35,cream)
+   box(x,11.45+s*2.46,mid,w,.13,depth,stone)
+   box(x+s*w/2,11.45,mid,.09,4.93,depth,cream)
   }
  }
  yield;
  zone('North Reading Room')
  slab(0,6,9,68,18,0xb99571)
- for(const s of both){
-  wall(s*9.5,6,18,15,10,.45)
-  wall(s*26.5,6,18,15,10,.45)
-  for(const x of [2,17,19])box(x*s,8.65,17.65,.4,5.3,.49,stone)
-  for(const x of [0,18])box(x*s,11.1,17.64,x?3:5,.42,.64,stone)
+ let west=-34
+ for(const [x,z,w] of northDoors){
+  const edge=x-w/2
+  wall((west+edge)/2,6,z,edge-west,10,.45)
+  west=x+w/2
+  // Keep the entire trim on the solid side of each jamb.
+  for(const s of both)box(x+s*(w/2+.2),8.65,z-.35,.4,5.3,.49,stone)
+  box(x,11.1,z-.36,w+1,.42,.64,stone)
+  wall(x,11,z,w,5,.45)
  }
- for(const x of [-18,0,18])wall(x,11,18,x?2:4,5,.45)
+ wall((west+34)/2,6,18,34-west,10,.45)
  wall(0,6,0,68,3,.42)
  for(let i=-6;i<=6;i++){
   if(!i)continue
@@ -691,6 +804,13 @@ function* buildRoom(origin,floor,site,yaw,{T,box:obstacle,createStore,createSoli
    for(const y of [11.3,13.64])box(x,y,sash-inset,3.6,.08,.05,iron)
   }
   box(1.7*s,12.5,0,.35,7,.6,cream,round)
+  // Both end arches: campusFronts places the outer stone arch at
+  // 34.52 + .38 metres. Only the room has horizontal scale applied.
+  // Join the inner arch to the inside of that trim, including the sill.
+  const outside=(34.52+.38-.18)/width
+  const reach=outside-34, center=s*(34+reach/2)
+  box(center,8.92,9,reach,.14,8.12,stone)
+  for(const side of both)box(center,12,9+side*4.04,reach,6.04,.12,cream)
   wall(s*34,6,9,.5,3,18)
   for(const z of [2.5,15.5])wall(s*34,9,z,.5,7,5)
   for(const z of [2.5,15.5]){
@@ -702,6 +822,7 @@ function* buildRoom(origin,floor,site,yaw,{T,box:obstacle,createStore,createSoli
    const z=-3.9+i*.2,top=15+Math.sqrt(16-z*z)
 
    box(s*34,(top+21)/2,z+9,.43,21-top,.205,cream)
+   box(center,top+.12,z+9,reach,.26,.205,cream)
   }
   for(let j=-2;j<=2;j++)box(34*s,13.7,9+j*1.5,.23,9.4,.074,iron)
   for(let j=1;j<=4;j++)box(34*s,9+j*1.6,9,.25,.08,8,iron)
@@ -725,6 +846,7 @@ function* buildRoom(origin,floor,site,yaw,{T,box:obstacle,createStore,createSoli
  zone('vault')
  // Three shallow segmental vaults. Tile tangent follows dz/dy.
  for(let k=-10;k<=10;k++){
+    yield;
   const a=k*.085, y=9+11.65*Math.cos(a),z=9+11.65*Math.sin(a)
   const tile=(x,r,w,h,d,c)=>box(x,y+r*Math.cos(a),z+r*Math.sin(a),w,h,d,c,cube,a)
   for(const center of [-22,0,22]){
@@ -747,12 +869,14 @@ function* buildRoom(origin,floor,site,yaw,{T,box:obstacle,createStore,createSoli
  for(const s of both){
   shelf(s*33.52,6,9,.78,2.7,17.6,dark)
   for(let j=0;j<6;j++){
+   yield;
    box(s*33.45,6.1+j*.43,9,.74,.052,17.6,oak)
-   for(let n=0;n<102;n++)box(s*33.18,6.3+j*.43,.41+n*.17,.15,.32,.153,spines[(n*7+j*j)%6])
+   for(let n=0;n<102;n++)spine(s*33.18,6.3+j*.43,.41+n*.17,.15,.32,.153,spines[(n*7+j*j)%6])
   }
  }
  for(const z of [.57,17.45])for(let i=-16;i<=16;i++){
   if(z>9&&(Math.abs(i)<=1||Math.abs(i)===9))continue
+  yield;
   const x=i*2,dir=z<9?1:-1
   shelf(x,6,z,2,2.62,.72,dark)
   box(x,8.66,z,2,.12,.87,brass)
@@ -760,7 +884,7 @@ function* buildRoom(origin,floor,site,yaw,{T,box:obstacle,createStore,createSoli
    box(x,6.09+j*.416,z,2,.056,.72,oak)
    for(let b=0;b<12;b++){
     const h=.28+.035*((j+b)%3)
-    box(x-.866+b*.157,6.12+j*.416+h/2,z+dir*.31,.14,h,.094,spines[Math.abs(i*7+b*5+j*j)%6])
+    spine(x-.866+b*.157,6.12+j*.416+h/2,z+dir*.31,.14,h,.094,spines[Math.abs(i*7+b*5+j*j)%6])
    }
   }
  }
@@ -806,11 +930,35 @@ function* buildRoom(origin,floor,site,yaw,{T,box:obstacle,createStore,createSoli
  }
  yield;
  const annex=gardner({box,wall,slab,shelf,seat,plaque,zone,blocks,round,cube,ball,bindings,light,oak,cream,iron,stone,brass,dark,windows,inset})
- for(const {g,mat,items,buriedBatch,strip,readingLamp,glow,pane} of batches.values()){
+ const lifts=installLifts({G,plans,liftBanks:physicalLiftBanks(),T,root,wall,box,zone,plaque,inset,brass,iron,oak,stone,base})
+ const detail=[]
+ let detailed=true
+ function streetDetail(u,v){
+  // Measure from the wing, so the end windows retain detail too.
+  const d2=Math.max(0,u,-66-u)**2+Math.max(0,Math.abs(v)-33)**2
+  const near=d2<(detailed?34:26)**2
+  if(near===detailed)return
+  detailed=near
+  for(const {mesh,baseCount,total} of detail)mesh.count=near?total:baseCount
+ }
+ for(const {g,mat,items,books,buriedBatch,strip,readingLamp,glow,pane} of batches.values()){
   yield;
-  const mesh=new T.InstancedMesh(g,mat,items.length)
-  items.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,new T.Color(c))})
-  mesh.userData.ids=items.map(row=>row[2]);mesh.userData.detailTier=1;mesh.receiveShadow=true;root.add(mesh)
+  const baseCount=items.length,total=baseCount+books.length
+  const mesh=new T.InstancedMesh(g,mat,total)
+  if(books.length)detail.push({mesh,baseCount,total})
+  // Spread first-render instance bounds and color uploads across the same work slices.
+  const tint=new T.Color(),sphere=new T.Sphere(),ids=[]
+  if(!g.boundingSphere)g.computeBoundingSphere()
+  mesh.boundingSphere=new T.Sphere()
+  for(let i=0;i<total;i++){
+   if(i&&i%256===0)yield;
+   const [m,c,id]=i<baseCount?items[i]:books[i-baseCount]
+   mesh.setMatrixAt(i,m);mesh.setColorAt(i,tint.set(c));ids.push(id)
+   mesh.getMatrixAt(i,pose.matrix)
+   mesh.boundingSphere.union(sphere.copy(g.boundingSphere).applyMatrix4(pose.matrix))
+  }
+  items.length=books.length=0
+  mesh.userData.ids=ids;mesh.userData.detailTier=1;mesh.receiveShadow=true;root.add(mesh)
   mesh.userData.glass=pane
   mesh.userData.lightSource=strip||readingLamp?true:glow?null:false
   const night=()=>T.MathUtils.clamp(G.env.night,0,1)
@@ -836,14 +984,31 @@ function* buildRoom(origin,floor,site,yaw,{T,box:obstacle,createStore,createSoli
   child.userData.lightSource=false
   for(const item of glazing.components||[])item.lightSource=false
  }
- const store=createStore()
+ const store=createStore(),entranceStore=createStore()
+ // Keep the static inventory for floor maps. Only query the connector's
+ // contacts while the same indoor route is visible, including swept moves.
+ let inStacks=false
+ const near=store.near
+ store.near=(x,z,r,visit)=>{
+  near(x,z,r,visit)
+  if(inStacks)entranceStore.near(x,z,r,visit)
+ }
  const obstacles=[]
- function solid(x,y,z,w,h,d,grip=false){
+ function solid(x,y,z,w,h,d,grip=false,target=store){
   obstacles.push([x,y,z,w,h,d])
   const [a,b]=site(-z-inset,x*width)
-  store.add(obstacle(origin.x+a,origin.z+b,d/2,w*width/2,yaw,base+y,base+y+h,grip?'thing':'smooth',{noGrip:!grip}))
+  const q=target.add(obstacle(origin.x+a,origin.z+b,d/2,w*width/2,yaw,base+y,base+y+h,grip?'thing':'smooth',{noGrip:!grip}))
+  if(target===entranceStore)store.all.push(q)
  }
- for(const bounds of blocks)solid(...bounds)
+ for(let i=0;i<blocks.length;i++){
+  if(i%100===0)yield;
+  const [x,y,z,w,h,d,grip]=blocks[i]
+  solid(x,y,z,w,h,d,grip,i>=entranceStart&&i<entranceEnd?entranceStore:store)
+ }
+ lifts.bind((x,z)=>{
+  const [a,b]=site(-z-inset,x*width)
+  return store.add(obstacle(origin.x+a,origin.z+b,.07,.81*width,yaw,base,base+3,'smooth',{noGrip:true}))
+ })
  // Separate the two side flights from the first run and the upper gallery.
  for(const s of both){
   solid(s*6,0,28,8,7,.24)
@@ -852,13 +1017,36 @@ function* buildRoom(origin,floor,site,yaw,{T,box:obstacle,createStore,createSoli
   // Keep the side landings separate from the lower flight at the turn.
   solid(s*10,0,27,.18,7.2,2)
  }
+ // The landing owns both leaves. The local collision source indexes the
+ // very same contacts when it takes over from the outdoor district.
+ let pair,localTravel=0,nearDoor=false
+ function setEntranceProgress(t){
+  pair?.move(t)
+ }
+ function park(){
+  nearDoor=false;localTravel=0
+  setEntranceProgress(0)
+ }
+ function approach(u,v,y,inside,travel){
+  if(!inside){localTravel=travel;nearDoor=travel>0;return}
+  const distance=Math.hypot(u+pair.recess,v)
+  nearDoor=Math.abs(y-base)<2.65&&distance<(nearDoor?4.6:3.65)
+  const step=Math.min(.08,G.time.dt||0)/.35
+  localTravel=T.MathUtils.clamp(localTravel+(nearDoor?step:-step),0,1)
+  setEntranceProgress(localTravel*localTravel*(3-2*localTravel))
+ }
  // The first flight rises two metres, then turns either way to the stacks.
  // Resolve the overlapping floors from the player's current height.
  // Keep the underground ceiling out of the Glade. Enter the well
  // through Circulation only, so the same XZ on the lawn stays outdoors.
- let inStacks=false
  const extendsRoom=(u,v)=>inStacks&&annex.extendsRoom(v/width,-u-inset)
  function track(u,v,y,inside){
+  if(!pair&&this.venue?.threshold?.gladePair){
+   pair=this.venue.threshold.gladePair
+   for(const contact of pair.contacts)store.add(contact)
+   if(this.open)pair.move(this.travel*this.travel*(3-2*this.travel))
+  }
+  if(pair&&this.open)approach(u,v,y,inside,this.travel)
   const x=v/width,z=-u-inset
   const next=inside&&(annex.level>0||x>26&&y<base+5&&(inStacks||z>0&&z<14))
   if(next!==inStacks){
@@ -866,11 +1054,12 @@ function* buildRoom(origin,floor,site,yaw,{T,box:obstacle,createStore,createSoli
    for(const obj of buried)obj.visible=next
   }
   if(inStacks)annex.tick(x,z,y-base)
+  lifts.tick(x,z,y-base,inside,inStacks,annex)
  }
  // Match readers to this particular mounted room, even with a street preview.
  // Keep live scene references out of serializable floor plans.
  Object.defineProperty(root,'readerFloor',{value:{
-  obstacles,
+  obstacles,stairVisible:true,stairInset:inset,stairElevation:annex.elevation,
   supports(x,y,z){
    if(y<0&&!inStacks)return false
    if(Math.abs(floorAt(-z-inset,x*width,base+y)-floor-y)>.02)return false
@@ -880,26 +1069,38 @@ function* buildRoom(origin,floor,site,yaw,{T,box:obstacle,createStore,createSoli
  }})
  function mapAt(u,v,y){
   const x=v/width,z=-u-inset
-  const id=annex.level?plans[annex.level+1].id:y>=base+4.8?'2':'1'
-  return {id,plans,x,z,obstacles,name:'Doe · Main Stacks',room:roomName(u,v,y)}
+  const id=lifts.ridingFrom?.(x,z)?.id??(annex.level?plans[annex.level+1].id:y>=base+4.8?'2':'1')
+  return {id,plans,x,z,obstacles,liftStops:lifts.stops,circulation,name:'Doe · Main Stacks',room:roomName(u,v,y)}
  }
  function roomName(u,v,y){
   const z=-u-inset,x=v/width
+  const from=lifts.ridingFrom?.(x,z)
+  if(from)y=base+from.y
   if(annex.level){
-   const wing=x<34?'West':Math.abs(x-59)<6&&z<0&&z>-12?'Stairs':'East'
-   return 'Main Stacks · Level '+plans[annex.level+1].id+' · '+wing
+   const deck=plans[annex.level+1]
+   const study=deck.rooms.find(r=>r.kind==='studio'&&x>r.x&&x<r.x+r.w&&z>r.z&&z<r.z+r.d)
+   const wing=study?.name||(x<34?'West':Math.abs(x-59)<6&&z<0&&z>-12?'Spiral stairs':'East')
+   return 'Main Stacks · Level '+deck.id+' · '+wing
   }
-  if(x>=30&&z<16)return x>51?'Main Stacks · A':'Circulation'
+  if(y<base+4.8&&annex.extendsRoom(x,z)){
+   if(z<0)return 'Main Stacks · Level A · Spiral stairs'
+   return x>=51?'Main Stacks · Level A · Circulation':'Room 190 ↔ Main Stacks'
+  }
   if(x>15&&z>=10&&z<19.5&&y<base+5)return 'UC Berkeley Library Makerspace'
   if(z>=26&&x>16&&y>=base+5)return 'Heyns Reading Room'
-  if(z>=24&&z<=32&&Math.abs(x)<=14)return 'Doe Memorial Library'
-  if(y>=base+5)return z<18?'North Reading Room':'Reference Hall'
+  if(z>=24&&z<=32&&Math.abs(x)<=14&&(z>=26||y<base+4.8))return 'Brown Gallery ↔ Reference Hall'
+  if(y>=base+4.8)return z<18?'North Reading Room':'Reference Hall'
   if(z>=20)return 'Bernice Layne Brown Gallery'
   return x<-4?'Morrison Library':x>4?'Room 190 · Study Space':'Doe Memorial Library'
  }
  function floorAt(u,v,y){
   const z=-u-inset,x=Math.abs(v/width)
+  const car=lifts.surface(v/width,z,inStacks,y-base)
+  if(car!=null)return floor+car
   if(extendsRoom(u,v))return floor+annex.elevation(v/width,z,y-base)
+  const step=circulation.surface(v/width,z,y-base)
+  if(step!=null)return floor+step
+  if(v/width < -14 && z>=24 && z<32.55)return floor+(y>=base+4.8?6:0)
   if(v/width>16 && z>=26 && y>base+4)return floor+6
   if(z>=28)return floor+Math.min(6,2+Math.max(0,x-2)*.5)
   if(y>base+5.4)return floor+6
@@ -912,14 +1113,34 @@ function* buildRoom(origin,floor,site,yaw,{T,box:obstacle,createStore,createSoli
   if(annex.level)return false
   return z<=32.55 ? Math.abs(x)<=34.6 : x>=17.3&&x<=31.7&&z<=64.6
  }
- return {group:root,floor,seats,windows,track,extendsRoom,mapAt,drop:rise*3,showWindows(visible){dims.w=visible?1:0},update(inside){dims.y=dims.w=inside?1:0},store,solids:createSolids([store]),floorAt,contains,roomName,
+ // Intersect the view ray with actual slab undersides, leaving stair voids open.
+ function cameraLimit(u,v,y,du,dv,dy,dist){
+  const x=v/width,z=-u-inset,car=lifts.surface(x,z,inStacks)
+  if(car!=null&&Math.abs(y-base-car)<2.6)dist=Math.min(dist,.72)
+  if(dy<=0)return dist
+  for(const q of cameraDecks){
+   if(q.buried&&!inStacks)continue
+   const gap=base+q.y-y
+   if(gap<=0||gap>dy*dist+.18)continue
+   const t=gap/dy
+   if(Math.abs(x+dv*t/width-q.x)<=q.w&&Math.abs(z-du*t-q.z)<=q.d)
+    dist=Math.min(dist,Math.max(.35,(gap-.18)/dy))
+  }
+  return dist
+ }
+ return {group:root,floor,seats,windows,streetDetail,track,setEntranceProgress,park,cameraLimit,extendsRoom,mapAt,drop:rise*3,showWindows(visible){dims.w=visible?1:0},update(inside){dims.y=dims.w=inside?1:0},store,solids:createSolids([store]),floorAt,contains,roomName,
   dimensions:{depth:66.1},indoorArt:'berkeley-monmouth',
   dispose(){
+   lifts.dispose()
+   park()
    root.removeFromParent()
-   for(const sign of signs){sign.removeFromParent();sign.geometry.dispose();sign.material.map.dispose();sign.material.dispose()}
+   const textures=new Set()
+   for(const sign of signs){sign.removeFromParent();sign.geometry.dispose();textures.add(sign.material.map);sign.material.dispose()}
+   for(const texture of textures)texture.dispose()
    for(const child of root.children){child.dispose?.();if(!child.isInstancedMesh)child.geometry.dispose();child.material.dispose()}
    for(const geo of [cube,round,bell,ball])geo.dispose()
    for(const map of maps.values())map.dispose()
+   entranceStore.clear()
    store.clear()
   }}
 }

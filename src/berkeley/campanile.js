@@ -182,6 +182,52 @@ function carillon({box,rod,bead,surface}){
   }
 }
 
+// Inferred display fit only. The cabinet is closed to visitors.
+function playingCabin(kit,parent,piece,x,y,z,yaw){
+  const [u,v,w,d]=towerFit.playingCabin;
+  const base=towerFit.deck,h=2.32,frame=0x293235,oak=0x996039;
+  const block=(color,a,b,c,width,height,depth)=>
+    kit.box(color,u+a,base+b,v+c,width,height,depth);
+  piece(u,v,w,d,base,base+h);
+  for(const sign of [-1,1]){
+    for(const side of [-1,1])
+      block(frame,sign*(w/2-.03),h/2,side*(d/2-.03),.06,h,.06);
+    block(frame,sign*(w/2-.02),h/2,0,.04,h,.035);
+    for(const t of [-.76,.76])
+      block(frame,t,h/2,sign*(d/2-.02),.035,h,.04);
+  }
+  block(frame,0,.035,0,w,.07,d);
+  block(frame,0,h-.045,0,w,.09,d);
+  // Transparent shell. Opaque trim, instrument and seat stay batched.
+  const glass=new T.Mesh(new T.BoxGeometry(w-.04,h-.16,d-.04),
+    new T.MeshStandardMaterial({color:0xd9ecee,roughness:.17,transparent:true,
+      opacity:.16,depthWrite:false,side:T.DoubleSide}));
+  glass.name='sather-cabin-r1.glazing';
+  glass.userData={glass:true,lightSource:false,estimated:true};
+  glass.rotation.y=yaw;
+  glass.position.set(u,base+.07+(h-.16)/2,v).applyAxisAngle(new T.Vector3(0,1,0),yaw);
+  glass.position.add(new T.Vector3(x,y,z));
+  parent.add(glass);
+  for(const sign of [-1,1]){
+    block(oak,sign*.86,.66,.43,.095,1.18,.48);
+    block(oak,sign*.48,.32,-.31,.085,.5,.27);
+  }
+  block(0x563721,0,.59,-.31,1.17,.1,.31);
+  block(oak,0,1.18,.54,1.81,.35,.16);
+  block(0x513724,0,1.39,.56,1.84,.07,.24);
+  // Five octaves plus top C. Pedal compass is illustrative.
+  for(let i=0,n=0;i<=60;i++){
+    const raised=[1,3,6,8,10].includes(i%12);
+    const a=(n-17.5-(raised ? .5:0))*.043;
+    if(!raised)n++;
+    const b=raised?1.18:1.055;
+    kit.rod(raised?0x754328:0xe1b778,[u+a,base+b,v+(raised ? .19:.065)],
+      [u+a,base+b,v+.48],.013);
+    if(i<25)block(raised?0x603822:0xc99358,a*1.55+.70,raised ? .225:.16,
+      raised ? .31:.2,.042,.055,raised ? .28:.5);
+  }
+}
+
 // Public ascent from the top elevator stop. The stair count and the
 // observation level are fixed. Tread dimensions and turn are reconstructed.
 // Two continuous contact planes avoid camera bob at every riser.
@@ -296,6 +342,7 @@ function observationStairs(parent,store,offset,point,yaw,w,d){
   guard(-opening,lip,opening,lip);
   guard(-opening,end,0,end);
   carillon(kit);
+  playingCabin(kit,parent,piece,x,y,z,yaw);
   const mesh=kit.mesh(parent);
   mesh.name='Sather Tower · elevator landing, 38 stairs and carillon';
   // Keep the shared kit’s lit vertex colours and World’s day/night exposure.
@@ -303,6 +350,64 @@ function observationStairs(parent,store,offset,point,yaw,w,d){
   mesh.rotation.y=yaw;
   const [a,,b]=point(cabX,0,cabZ);
   return {x:a,z:b,y:y+landing,yaw:yaw+Math.PI,base:y,cx:x,cz:z};
+}
+
+// Keep the modeled pair on the tower for the entire visit. The pilot
+// supplies eased travel in either direction. No animation clock in the lobby.
+// This is the existing artistic treatment, not a survey of the modern door.
+function northLeaves(parent,door,offset,store,patina){
+  const {x,y,z,normal}=door,nx=Math.sin(normal),nz=Math.cos(normal);
+  const contacts=[],leaves=[];
+  const hinge=1.165;
+  for(const k of [-1,1]){
+    const kit=miniature(),cx=-k*.565,pull=k*(.18-hinge);
+    // Fit the original three reliefs below the fixed 2.76 m head.
+    // Leave the iron surround, fanlight and stone reveals in the wall.
+    kit.box(patina,cx,1.38,0,1.13,2.72,.08);
+    kit.box('#34383d',-k*1.144,1.38,0,.028,2.72,.065);
+    for(const h of [.53,1.45,2.35]){
+      kit.box('#283d42',cx,h,.05,.85,.76,.055);
+      kit.box('#456261',cx,h,.085,.73,.63,.044);
+    }
+    kit.box('#ccad72',pull,1.36,.16,.07,.52,.12);
+    const leaf=kit.mesh(parent);
+    leaf.name=door.id+(k<0?'/left':'/right');
+    // Independent high-detail fitting. Its entire bounding sphere ends
+    // below the fanlight mask, outside the window cut in openThreshold.
+    leaf.userData.detailTier=1;
+    const px=x+nz*k*hinge+nx*.43,pz=z-nx*k*hinge+nz*.43;
+    leaf.position.set(px,y,pz);
+    const X=px+offset.x,Z=pz+offset.z,Y=y+offset.y;
+    function attach(u,v,w,d,lo,hi){
+      const q=solid(X,Z,w/2,d/2,normal,Y+lo,Y+hi,'smooth',
+        {noGrip:true,sweepRadius:2.48});
+      contacts.push(q);
+      return (c,s)=>{
+        q.c=c;q.s=s;
+        q.x=X+c*u+s*v;
+        q.z=Z-s*u+c*v;
+      };
+    }
+    const plate=attach(-k*.579,0,1.158,.08,.02,2.74);
+    const relief=attach(cx,.0735,.85,.067,.15,2.73);
+    const handle=attach(pull,.16,.07,.12,1.1,1.62);
+    leaves.push(t=>{
+      const angle=normal+k*t*(88*Math.PI/180);
+      leaf.rotation.y=angle;
+      const c=Math.cos(angle),s=Math.sin(angle);
+      plate(c,s);relief(c,s);handle(c,s);
+    });
+  }
+  function setEntranceProgress(t){
+    leaves[0](t);
+    leaves[1](t);
+  }
+  setEntranceProgress(0);
+  for(const q of contacts)store.add(q);
+  Object.defineProperties(door,{
+    setEntranceProgress:{value:setEntranceProgress},
+    northContacts:{value:contacts}
+  });
 }
 
 export function campanile(b,{parent,preview=false,ground,offset,store,stoneFace,box,quad:sharedQuad,material,faceColors,compactGraphics}){
@@ -368,13 +473,20 @@ export function campanile(b,{parent,preview=false,ground,offset,store,stoneFace,
       if(stairs)b.entry=door;
       // Patinated paired doors, deep jambs, fanlight and stepped lintel.
       at(0,floor+1.73,.19,2.65,3.6,.4,iron);
+      if(stairs){
+        door.doorType='hinged';
+        northLeaves(parent,door,offset,store,patina);
+      }
       for(const k of [-1,1]){
-        at(k*.6,floor+1.54,.43,1.13,3.04,.08,patina);
-        for(const h of [.53,1.54,2.54]){
-          at(k*.6,floor+h,.48,.85,.76,.055,'#283d42');
-          at(k*.6,floor+h,.515,.73,.63,.044,'#456261');
+        if(!stairs){
+          // Static builder preview has no visitor threshold or physics.
+          at(k*.6,floor+1.54,.43,1.13,3.04,.08,patina);
+          for(const h of [.53,1.54,2.54]){
+            at(k*.6,floor+h,.48,.85,.76,.055,'#283d42');
+            at(k*.6,floor+h,.515,.73,.63,.044,'#456261');
+          }
+          at(k*.18,floor+1.36,.59,.07,.52,.12,'#ccad72');
         }
-        at(k*.18,floor+1.36,.59,.07,.52,.12,'#ccad72');
         at(k*1.55,floor+1.86,.23,.46,3.8,.6,light);
         at(k*1.55,floor+.34,.3,.61,.68,.72,grey);
         at(k*1.55,floor+3.58,.31,.65,.29,.72,granite);

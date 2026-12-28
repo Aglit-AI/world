@@ -1,4 +1,4 @@
-import {box as solid,round} from '../climb/solids.js';
+import {box as solid,round,covers} from '../climb/solids.js';
 import {beckmanPlans,entrance,portalAngle,portalHead,portalWidth,portalX,portalZ,stage,rows,house,radius} from './beckmanPlan.js';
 import {t} from '../i18n.js';
 const pi=Math.PI,cream='#f0e6d0',gold='#bc944d',walnut='#643c2b',wine='#81293f',floor='#aa7958';
@@ -14,12 +14,25 @@ export function beckman(h,x,z){
   h.x=x;h.z=z;
   const art=h.campusArt;
   art.door=h.anchor;art.entryId='caltech-drum-south';
+  // Travel consumes a scalar along the outward normal. Land on the
+  // mall path, 77 cm beyond the toe at the Popular arrival's northing.
+  art.approach=entrance.toe+.77-doorZ;
   art.interior=build;
   art.mapAt=(u,v,y)=>{
     const a=u-x,b=v-z;
-    if(Math.hypot(a,b)>radius-.12||y<art.level-.6||y>art.level+3.8)return;
+    const outside=b>=doorZ;
+    if(outside){
+      // Follow the tread underfoot. The bottom rises are more than
+      // 60 cm below the lobby datum on this grade.
+      const surface=art.walkAt?.(u,v);
+      if(surface==null||b>=entrance.toe||Math.abs(a)>=entrance.stairWidth/2||
+         y<surface-(h.base-h.lift)-.6||y>art.level+3.8)return;
+    }else if(Math.hypot(a,b)>radius-.12||y<art.level-.6||y>art.level+3.8)return;
     return {id:'1',plans:beckmanPlans,x:a,z:b,name:h.name,
-      room:onStage(a,b)?t('caltech.stage','Stage'):b>0&&Math.hypot(a,b)>house?t('caltech.lobby','Lobby'):t('caltech.main','Main floor')};
+      room:b>entrance.head?t('caltech.stairs','Stairs'):
+        b>doorZ+.2?t('caltech.southWalk','South walk'):
+        Math.abs(b-doorZ)<=.2&&Math.abs(a)<entrance.width/2?t('caltech.southEntry','South entrance'):
+        onStage(a,b)?t('caltech.stage','Stage'):b>0&&Math.hypot(a,b)>house?t('caltech.lobby','Lobby'):t('caltech.main','Main floor')};
   };
 }
 function build(b,{box,tri,ground,offset,store}){
@@ -39,7 +52,7 @@ function build(b,{box,tri,ground,offset,store}){
     if(!kind)return;
     if(store)store.add(solid(offset.x+cx+x,offset.z+cz+z,w/2,d/2,a,
       offset.y+y+h-height/2,offset.y+y+h+height/2,kind));
-    if(kind==='wall'||kind==='thing')barriers.push([x,z,Math.cos(a),Math.sin(a),w/2,d/2]);
+    if(kind==='wall'||kind==='thing')barriers.push(solid(x,z,w/2,d/2,a));
   }
   const polar=(a,r,h)=>[cx+r*Math.sin(a),y+h,cz+r*Math.cos(a)];
   for(let i=0;i<32;i++){
@@ -53,35 +66,70 @@ function build(b,{box,tri,ground,offset,store}){
       for(const j of [-1,1])block(j*(w/2-.1),lintel/2,doorZ,.2,lintel,.4,0,walnut,'wall');
       b.doors.push({x:cx,z:cz+doorZ,normal:0,length:entrance.width,primary:true,estimated:true});
     }
-    const col=a+step/2;
-    const x=Math.sin(col)*25.72,z=Math.cos(col)*25.72;
-    if(store)store.add(round(offset.x+cx+x,offset.z+cz+z,.27,-Infinity,offset.y+b.eave,'wall'));
-    barriers.push([x,z,1,0,.23,.23]);
+    if(i===0||i===31){
+      // caltech.auditorium draws the two south piers at the ends of
+      // the tangent bay. Keep the widening upper bands above the walk.
+      const yaw=i*step,half=25.6*Math.tan(step/2);
+      const x=s*25.6-c*half,z=c*25.6+s*half,band=(b.eave-datum)/6;
+      for(let k=0;k<6;k++){
+        const r=(.29+k*.056)/2;
+        if(store)store.add(solid(offset.x+cx+x,offset.z+cz+z,r,r,yaw,
+          offset.y+datum+k*band-.005,offset.y+datum+(k+1)*band+.005,'wall'));
+        if(!k)barriers.push(solid(x,z,r,r,yaw));
+      }
+    }else{
+      const col=a+step/2,x=Math.sin(col)*25.72,z=Math.cos(col)*25.72;
+      const pierRadius=.27;
+      if(store)store.add(round(offset.x+cx+x,offset.z+cz+z,pierRadius,-Infinity,offset.y+b.eave,'wall'));
+      barriers.push(round(x,z,pierRadius));
+    }
     // Fluted gold ceiling seen from the audience, separate from the roof.
     tri([cx,y+14,cz],polar(a+step/2,22.85,10.4),polar(a-step/2,22.85,10.4),i%2?gold:'#d3b160');
     block(s*21.8,10.35,c*21.8,4.34,.28,.5,a,cream);
   }
   if(store)store.add(round(offset.x+cx,offset.z+cz,radius,offset.y+y-.22,offset.y+y,'smooth'));
   // One shared run from the mall, with actual local grade at the outer end.
-  const {run,stairWidth}=entrance;
+  const {run,stairWidth,head,landing}=entrance;
   // Fit the lowest toe across the whole stair. A center-only measurement
   // left a larger first step on the low side of the cross slope.
-  const toe=cz+doorZ+run;
-  const edge=Math.min(ground(cx-stairWidth/2,toe),ground(cx,toe),ground(cx+stairWidth/2,toe));
+  const toe=cz+entrance.toe;
+  const west=ground(cx-stairWidth/2,toe),middle=ground(cx,toe),east=ground(cx+stairWidth/2,toe);
+  const edge=Math.min(west,middle,east);
   const rise=y-edge;
   const n=Math.max(3,Math.ceil(Math.abs(rise)/.15));
   const treadHeight=j=>-rise*j/n;
-  art.approach={run,width:stairWidth,rise,steps:n,headroom:b.lift-art.level};
-  for(let j=0;j<n;j++){
-    const h=treadHeight(j);
-    block(0,h-.45,doorZ+(j+.5)*run/n,stairWidth,.9,run/n+.01,0,'#cbbba6','smooth',{id:'south/tread/'+j,type:1});
+  // Concrete apron from the stair head to the south sill. No claimed
+  // ramp or invented side connection to the wheelchair platform.
+  // Flush stone sill spans the sliding track at z + .24. Keep a single
+  // level solid from the lobby chord through both finishes to the stair.
+  const sill=.48;
+  block(0,-.675,doorZ+sill/2,stairWidth,1.35,sill,0,'#b49d76',null,
+    {id:'south/sill',type:1});
+  block(0,-.675,doorZ+(landing+sill)/2,stairWidth,1.35,landing-sill,0,'#d6cbb6',null,
+    {id:'south/walk',type:1});
+  // Both ground queries and the player's solid follow the same grade.
+  // Do not let a radius query hit the next vertical riser before its tread.
+  function southHeight(x,z){
+    const dt=Math.min(1,Math.abs(x)*2/stairWidth);
+    const low=middle+((x<0?west:east)-middle)*dt;
+    return y+(low-y)*Math.max(0,Math.min(1,(z-head)/run));
+  }
+  if(store)store.add(solid(offset.x+cx,offset.z+cz+(doorZ+entrance.toe)/2,
+    stairWidth/2,(entrance.toe-doorZ)/2,0,offset.y+Math.min(y,edge)-1.35,
+    offset.y+Math.max(y,west,middle,east),'smooth',{
+      sampleTop:(u,v)=>offset.y+southHeight(u-offset.x-cx,v-offset.z-cz)
+    }));
+  art.approachProfile={run,landing,width:stairWidth,rise,steps:n,headroom:b.lift-art.level};
+  for(let j=0;j<n-1;j++){
+    const h=treadHeight(j+1);
+    block(0,h-.675,head+(j+.5)*run/(n-1),stairWidth,1.35,run/(n-1),0,'#cbbba6',null,{id:'south/tread/'+j,type:1});
   }
   // Paired handrails in Caltech's oblique south entrance photograph.
   // Heights, profile and post spacing are estimated. Keep the sill clear.
   const railHeight=.91,railHalf=.036,steel='#6c6962';
   for(const side of [-1,1]){
     const x=side*2.04;
-    const at=(t,dx,dy)=>[cx+x+dx,y+railHeight-rise*t+dy,cz+doorZ+run*t];
+    const at=(t,dx,dy)=>[cx+x+dx,y+railHeight-rise*t+dy,cz+head+run*t];
     const section=[[-1,-1],[1,-1],[1,1],[-1,1]];
     for(let k=0;k<4;k++){
       const [u,v]=section[k],[r,s]=section[(k+1)%4];
@@ -90,16 +138,26 @@ function build(b,{box,tri,ground,offset,store}){
       tri(a,b,c,steel);tri(a,c,d,steel);
     }
     for(let k=0;k<=4;k++){
-      const t=k/4,h=treadHeight(Math.min(n-1,Math.floor(t*n)));
+      const t=k/4,h=treadHeight(Math.min(n,1+Math.floor(t*(n-1))));
       const height=railHeight-rise*t-h;
-      block(x,h+height/2,doorZ+run*t,.072,height,.072,0,steel);
+      block(x,h+height/2,head+run*t,.072,height,.072,0,steel);
     }
-    const z=doorZ+run/2;
-    barriers.push([x,z,1,0,railHalf,run/2]);
+    const z=head+run/2;
+    barriers.push(solid(x,z,railHalf,run/2));
     if(store)store.add(solid(offset.x+cx+x,offset.z+cz+z,railHalf,run/2,0,
       offset.y+Math.min(y,edge)-.16,offset.y+y+railHeight+railHalf,'wall',
       {tilt:-rise,thick:railHeight+.2,noGrip:true}));
   }
+  // Two bollards flank the steps in the daytime and dusk gallery.
+  // Place each base on its own terrain sample, outside both handrails.
+  art.pathPosts=[-1,1].map(side=>{
+    const x=side*(stairWidth/2+.43),z=entrance.toe-.88;
+    const foot=ground(cx+x,cz+z);
+    const postRadius=.13;
+    if(store)store.add(round(offset.x+cx+x,offset.z+cz+z,postRadius,offset.y+foot-.14,offset.y+foot+1.28,'thing'));
+    barriers.push(round(x,z,postRadius));
+    return [x,foot-datum,z];
+  });
   // Radial lobby partition, two audience portals and an inset control booth.
   for(let i=-10;i<=10;i++){
     const a=i*portalAngle/2,s=Math.sin(a),c=Math.cos(a);
@@ -120,7 +178,19 @@ function build(b,{box,tri,ground,offset,store}){
     // Oak returns on the lobby face. No trim projects into either aisle.
     if(Math.abs(i)<=6){
       const panel=(d,h,w,t,depth,paint)=>block(s*(house+.15)+c*d,h,c*(house+.15)-s*d,w,t,depth,a,paint);
-      if(!passage){
+      // https://auditoriums.caltech.edu/documents/22112/beckman_house_venue.pdf
+      // https://auditoriums.caltech.edu/beckman-auditorium (gallery)
+      // Undated, reviewed 2026. Paired routes: medium confidence. Casing
+      // dimensions and finish estimated. Keep both plan openings clear.
+      if(passage){
+        const trim=.105;
+        for(const side of [-1,1]){
+          const d=side*(portalWidth+trim)/2;
+          panel(d,portalHead/2,trim,portalHead,.09,'#ab7951');
+          panel(d,.14,trim,.28,.12,'#564438');
+        }
+        panel(0,portalHead+.08,portalWidth+2*trim,.16,.1,'#ab7951');
+      }else{
         for(let j=-3;j<=3;j++)panel(j*.32,1.54,.285,2.76,.09,j%2?'#aa704b':'#915838');
         for(const h of [.15,2.96])panel(0,h,2.35,.095,.17,gold);
         if(i%2===0){
@@ -132,14 +202,13 @@ function build(b,{box,tri,ground,offset,store}){
       block(s*20.1,4.26,c*20.1,2.62,.19,3.65,a,'#e2c7a5');
     }
   }
-  // Narrow brass inlay picks out the two entrances from the south door.
+  // Keep the filtered floor continuous through both approaches.
   for(const side of [-1,1]){
-    for(let j=0;j<13;j++){
-      const u=(j+.5)/13,dx=portalX-.64,dz=doorZ-.23-portalZ;
-      block(side*(.64+dx*u),.007,portalZ+dz*(1-u),.05,.014,Math.hypot(dx,dz)/13,
-        -side*Math.atan2(dx,dz),gold);
-    }
-    block(side*17,2.8,-4.4,.42,5.6,17.2,0,cream,'wall',{id:'orchestra/plaster/'+(side<0?'west':'east'),type:2});
+    const wallSide=side<0?'west':'east';
+    block(side*17,2.8,-4.4,.42,5.6,17.2,0,cream,'wall',{id:'orchestra/plaster/'+wallSide,type:2});
+    // Continue to the ceiling behind the photographed upper sconces.
+    // Keep the existing lower wall and all walking barriers unchanged.
+    block(side*17,8,-4.4,.42,4.8,17.2,0,cream,null,{id:'upper/plaster/'+wallSide,type:2});
     block(side*12,3,-11.3,10.6,6,.36,0,walnut,'wall');
   }
   block(0,stage.rise/2,stage.lip-stage.depth/2,stage.width,stage.rise,stage.depth,0,'#2d2730','smooth');
@@ -168,9 +237,6 @@ function build(b,{box,tri,ground,offset,store}){
   for(const j of [-1,1]){
     const x=j*(stage.width/2+.2);
     for(const delta of [-.23,.23])block(x+delta,2.9,stage.lip+.35,.055,5.8,.07,0,cream);
-    for(const z of [-7,-3,1,5]){
-      block(j*16.65,3.1,z,.23,1.2,.36,0,gold);
-    }
   }
   // Balcony is visible but not a destination until vertical access is known.
   for(let i=-8;i<=8;i++){
@@ -182,12 +248,14 @@ function build(b,{box,tri,ground,offset,store}){
   art.blockedAt=(u,v)=>{
     const dx=u-cx,dz=v-cz;
     // Include the outside ends of the rail profiles, beyond the colonnade.
-    if(Math.abs(dx)>27||dz< -27||dz>doorZ+run+.32)return false;
-    return barriers.some(([x,z,c,s,w,d])=>Math.abs((dx-x)*c-(dz-z)*s)<w+.32&&Math.abs((dx-x)*s+(dz-z)*c)<d+.32);
+    if(Math.abs(dx)>27||dz< -27||dz>entrance.toe+.32)return false;
+    return barriers.some(q=>covers(q,dx,dz,.32));
   };
   art.walkAt=(u,v)=>{
     const x=u-cx,z=v-cz;
-    if(Math.abs(x)<stairWidth/2&&z>=doorZ&&z<doorZ+run)return y+treadHeight(Math.min(n-1,Math.floor((z-doorZ)*n/run)));
+    if(Math.abs(x)<stairWidth/2&&z>=doorZ&&z<entrance.toe){
+      return southHeight(x,z);
+    }
     if(Math.hypot(x,z)<radius)return y+(onStage(x,z)?stage.rise:0);
   };
 }

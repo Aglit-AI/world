@@ -2,10 +2,12 @@
 // April 2026 accessibility map, auditorium house plot and seating chart.
 // No routing or position changes from browsing a diagram.
 import {t} from '../i18n.js';
-import {beckmanPlans} from './beckmanPlan.js';
-import {hall9,hallB,hallFrame} from './caltechHallPlan.js';
+import {beckmanPlans,approachLoc,approachYaw,entrance,portalX,portalZ,portalWidth,portalAngle,house as houseRadius,radius,rows,stage} from './beckmanPlan.js';
+import {hall9,hallB,hallFrame,hallApproach} from './caltechHallPlan.js';
 import {ramoSouth,baxterWest} from './caltechBaxter.js';
-import {gardenAxis} from './caltechDabney.js';
+import {eastSteps,parsonsEast,riserAt} from './caltechParsons.js';
+import {gardenView,gardenGates,gardenBoundary,gardenThrough,sanPasqual} from './caltechGardenBounds.js';
+import {gardenAxis,gardenPitch,dabneyStops,dabneyPath} from './caltechDabney.js';
 import {caltechSites} from './caltech.js';
 import {projection} from './projection.js';
 
@@ -14,23 +16,56 @@ const chart='https://events.caltech.edu/documents/6711/seating-chart-beckman-aud
 const house='https://auditoriums.caltech.edu/documents/22112/beckman_house_venue.pdf';
 const frame=projection();
 frame.center(34.139190,-118.125539);
-const revision='caltech-2026-12-28.10';
-const loc=[34.138857,-118.125542];
+const stops=dabneyStops(frame.span/4096);
+const revision='caltech-2026-12-28.18-hall-nw1';
+// OSM way 44635126. No mapped spur from the walk to either stair.
+const gatesWalk=[[34.137691,-118.1257444],[34.137205,-118.1257362]];
+// One metric registration for both views. The April 2026 sheet puts
+// the bend about 12 m north of the east gate. Project its station onto
+// way 44635126 without drawing a link to either of the stair flights.
+const gatesCenter=[(2815+parsonsEast[0]/4096-frame.ox)*frame.span,
+  (6537+parsonsEast[1]/4096-frame.oz)*frame.span];
+const gatesUnit=Math.hypot(79,1);
+function gatesOffset(along,out){
+  return [(along+79*out)/gatesUnit,(79*along-out)/gatesUnit];
+}
+function gatesRelative(lat,lon){
+  const [u,v]=frame.position(lat,lon);
+  return [u-gatesCenter[0],v-gatesCenter[1]];
+}
+const eastPath=gatesWalk.map(p=>gatesRelative(...p));
+const alongGate=([u,v])=>(u+79*v)/gatesUnit;
+const turnFraction=(-12-alongGate(eastPath[0]))/(alongGate(eastPath[1])-alongGate(eastPath[0]));
+const gatesBend=eastPath[0].map((v,i)=>v+(eastPath[1][i]-v)*turnFraction);
+const gatesLanding=gatesOffset(0,eastSteps.depth/2);
+// The access sheet's blue segment heads east to the next walk.
+// Only the directory uses this estimated alignment. The path continuing
+// south past the stairs is a general footway, shown in gray.
+const gatesCrossing=[[34.137663,-118.125563],[34.137206,-118.125547]];
+const [upper,lower]=gatesCrossing.map(p=>gatesRelative(...p));
+const bearingSlope=8.27/40.86;
+const crossT=(gatesBend[1]-upper[1]+bearingSlope*(upper[0]-gatesBend[0]))/
+  (lower[1]-upper[1]-bearingSlope*(lower[0]-upper[0]));
+const gatesJoin=upper.map((v,i)=>v+crossT*(lower[i]-v));
+const loc=approachLoc;
 const names=['Beckman Auditorium','Beckman Labs','Baxter Hall','Parsons-Gates','Dabney Hall','Caltech Hall'];
 const plans=[
   {id:'grounds',label:t('caltech.grounds','Campus'),source:site},
   {id:'orchestra',label:t('caltech.main','Main floor'),source:house},
   {id:'balcony',label:t('caltech.balcony','Balcony'),source:chart},
-  {id:'hall9',label:t('caltech.hall9','Hall · 9'),source:hall9.source},
-  {id:'hallB',label:t('caltech.hallB','Hall · B'),source:hallB.source},
+  {id:'hall9',label:t('caltech.hallStudy9','Hall · 9 · Study'),source:hall9.source},
+  {id:'hallB',label:t('caltech.hallStacksB','Hall · B · Collections'),source:hallB.source},
   {id:'ramo',label:'Ramo',source:'https://auditoriums.caltech.edu/ramo-auditorium/ramo-stage-seating'},
   {id:'dabney',label:'Dabney',source:'https://octech.clubs.caltech.edu/concerts'},
-  {id:'baxter',label:'Baxter',source:'https://auditoriums.caltech.edu/ramo-auditorium/ramo-accessibility'}
+  {id:'baxter',label:'Baxter',source:'https://auditoriums.caltech.edu/ramo-auditorium/ramo-accessibility'},
+  {id:'parsons',label:'Gates',source:site},
+  {id:'dabney1',label:'Dabney · 1',source:'https://library.caltech.edu/ld.php?content_id=67021769'},
+  {id:'dabneyB',label:'Dabney · B',source:'https://library.caltech.edu/ld.php?content_id=67021785'}
 ];
 export const campus={
   name:t('caltech.map','Caltech · Campus and Beckman Auditorium'),category:'Campuses',
-  loc,resume:true,view:true,yaw:0,
-  key:'caltech california institute of technology pasadena campus map garden of associates dabney lounge baxter ramo auditorium caltech hall library basement ninth floor biblioteca plano beckman auditorium mall seating balcony orchestra auditorio balcon platea',
+  loc,resume:true,view:true,yaw:approachYaw,
+  key:'caltech california institute of technology pasadena parsons gates campus map garden of associates dabney lounge dabney library first floor baxter ramo auditorium caltech hall library basement ninth floor biblioteca plano beckman auditorium mall seating balcony orchestra auditorio balcon platea',
   directory:{id:'caltech',revision,city:'Pasadena',plans,render}
 };
 
@@ -95,6 +130,9 @@ function render(back,player){
     outline([[3898,1081],[3961,1081],[3961,1265],[3898,1265]]);
     outline([[4035,1081],[4094,1081],[4094,1264],[4034,1264]]);
     outline([[3910,1373],[3945,1372],[3946,1451],[3910,1452]]);
+    const [gx,gy]=tilePoint(...parsonsEast),extent=riserAt(eastSteps.n-1)*.83;
+    draw('rect',{x:gx,y:gy-extent,width:eastSteps.depth*.83,height:2*extent,
+      fill:'#997c59',transform:'rotate(-.725 '+gx+' '+gy+')'});
     outline([[4005,1371],[4036,1371],[4036,1430],[4093,1430],[4093,1451],[4005,1451]]);
     outline([[3860,1500],[3908,1500],[3908,1515],[3913,1515],[3913,1520],[3918,1520],
       [3918,1516],[3926,1508],[3938,1508],[3947,1517],[3947,1529],[3938,1538],
@@ -104,26 +142,43 @@ function render(back,player){
     const [pondX,pondY]=tilePoint(3949,1509);
     draw('rect',{x:pondX,y:pondY,width:29,height:11,fill:'#8fcdd5'});
     const path=(...pts)=>line(pts.map(p=>point(...p)));
-    path([34.138884,-118.125687],[34.137779,-118.125692],[34.137703,-118.125601],[34.137668,-118.125746],[34.137206,-118.125735]);
-    path([34.138884,-118.125408],[34.137779,-118.125408],[34.137668,-118.125404],[34.137548,-118.125402]);
-    path([34.137663,-118.125563],[34.137206,-118.125547],[34.137206,-118.125735],[34.137175,-118.125778],[34.137175,-118.125907],[34.136953,-118.125907]);
+    path([34.138884,-118.125687],[34.137779,-118.125692],[34.137703,-118.125601],gatesWalk[0]);
+    const campusGates=([dx,dz])=>[gx+dx*.83,gy+dz*.83];
+    line([eastPath[0],gatesBend,gatesJoin].map(campusGates));
+    line([gatesBend,eastPath[1]].map(campusGates),'#817768',1.5);
+    path([34.138884,-118.125408],[34.137779,-118.125408],[34.137668,-118.125404]);
+    path(...gatesCrossing,gatesWalk[1],[34.137175,-118.125778],[34.137175,-118.125907],[34.136953,-118.125907]);
+    for(const [dx,dz] of [gatesBend,gatesLanding])
+      draw('circle',{cx:gx+dx*.83,cy:gy+dz*.83,r:1.5,fill:'#2b5456',stroke:'white','stroke-width':.5});
     line([tilePoint(4020,1271),tilePoint(4030,1273),tilePoint(4103,1273)]);
-    for(const mark of [ramoSouth,baxterWest]){
+    line(dabneyPath.map(p=>tilePoint(...p)));
+    line([tilePoint(...stops.hall),tilePoint(4020,1505)]);
+    for(const mark of [ramoSouth,baxterWest,stops.hall,stops.library]){
       const [x,y]=tilePoint(...mark);
       draw('circle',{cx:x,cy:y,r:1.8,fill:'#2b5456'});
     }
-    // The north audience path ends at the garden doors. The cross
-    // path continues east, not through the enclosed performance space.
-    line([tilePoint(gardenAxis,1344),tilePoint(gardenAxis,1430)]);
-    line([tilePoint(gardenAxis,1415),tilePoint(4105,1415)]);
+    line(gardenBoundary.map(p=>tilePoint(...p)),'#886f52',1.3);
+    line(gardenThrough.map(p=>tilePoint(...p)));
+    const [vx,vy]=tilePoint(...gardenView);
+    draw('rect',{x:vx-2.3,y:vy-2.3,width:4.6,height:4.6,fill:'#14705e'});
     // Public covered walks, outside the enclosed first floor. No
     // shortcut through the library, stair projection or pavilion.
     line([tilePoint(4020,1505),tilePoint(3855,1504),tilePoint(3855,1488),tilePoint(3832,1488)]);
     line([tilePoint(4020,1541),tilePoint(3859,1541),tilePoint(3844,1540)]);
     line([tilePoint(3855,1504),tilePoint(3846,1504),tilePoint(3847,1540)]);
+    // map-ref: caltech-hall-west · outside level 1 only. Same local metres
+    // as the arcade, projected from the structural anchor, not annex centre.
+    const [hx,hz]=point(34.136875,-118.126137);
+    const {x:door,inset,depth,half,run}=hallApproach;
+    const ramp=a=>[hx+(door+a)*.83,hz-(inset+.12+depth/2)*.83];
+    line([ramp(-half-run),ramp(half+run)],'#8a5b3c',1.6);
+    line([ramp(-half),ramp(half)],'#294b48',2.4);
     path([34.136953,-118.125654],[34.136793,-118.125654]);
     path([34.138547,-118.125692],[34.138547,-118.125408]);
-    path([34.137668,-118.125746],[34.137668,-118.125043]);
+    line(sanPasqual.map(p=>tilePoint(...p)));
+    line([tilePoint(...sanPasqual[3]),tilePoint(4020.39,1344.04),tilePoint(...stops.library)]);
+    line([tilePoint(4020.39,1344.04),tilePoint(...gardenGates[0])]);
+    line([tilePoint(...gardenGates[1]),tilePoint(...gardenThrough[1])]);
     text(8,18,'N ↑','start');
     for(const [i,[x,y]] of coords.entries()){
       const left=i===1||i===3||i===5;
@@ -131,6 +186,10 @@ function render(back,player){
       text(edge,y+4,names[i],left?'end':'start');
     }
     text(205,154,'Beckman Mall','start');
+    // Same door and stair limits as the orchestra view and the world.
+    const southPoint=z=>[cx,cy+.83*z];
+    line([southPoint(entrance.z),southPoint(entrance.head)],'#957a56',3);
+    line([southPoint(entrance.head),southPoint(entrance.toe)],'#674e35',3);
     const [ax,ay]=point(...loc);
     draw('rect',{x:ax-3,y:ay-3,width:6,height:6,fill:'#14705e'});
     if(player){
@@ -138,33 +197,76 @@ function render(back,player){
       if(x>4&&y>4&&x<316&&y<276)draw('circle',{cx:x,cy:y,r:4,fill:'#1747bb',stroke:'white'});
     }
     caption.textContent=t('caltech.site','North up · Green marks arrival. Blue lines show selected paths.');
-    note.textContent=t('caltech.siteNote','Estimated campus map. The blue dot shows your position when you are in this area.');
+    note.textContent=t('caltech.siteNote','Estimated campus map. The blue dot shows your position when you are in this area.')+' '+
+      t('caltech.hallRamp','Caltech Hall · 1 · Brown marks the northwest ramp to the badge entrance.');
   }
   function seating(balcony){
-    // The chart is schematic. Reverse its south-up page so the stage
-    // remains north. Blocks represent sections, never individual seats.
-    draw('circle',{cx:160,cy:139,r:129,fill:'#e8deca',stroke:'#ab9474'});
-    draw('path',{d:'M94 42 L226 42 L212 75 Q160 91 108 75 Z',fill:'#c7ac83'});
-    text(160,64,t('caltech.stage','Stage'));
-    const section=(a,b,r1,r2,color)=>{
+    // Reverse the south-up ticket chart. The house plot is stage-up.
+    // Keep every caption upright, including those beside angled rows.
+    caption.textContent='Beckman Auditorium · '+plans[balcony?2:1].label;
+    text(12,18,'N ↑','start');
+    if(balcony){
+      draw('circle',{cx:160,cy:139,r:129,fill:'#e8deca',stroke:'#ab9474'});
+      draw('path',{d:'M94 42 L226 42 L212 75 Q160 91 108 75 Z',fill:'#c7ac83'});
+      text(160,64,t('caltech.stage','Stage'));
       const pt=(angle,r)=>[160+r*Math.sin(angle),56+r*Math.cos(angle)];
       const arc=(a,b,r)=>Array.from({length:13},(_,i)=>pt(a+(b-a)*i/12,r));
-      draw('polygon',{points:arc(a,b,r1).concat(arc(b,a,r2)).join(' '),fill:color});
-    };
-    for(let i=-2;i<=2;i++){
-      const c=i*.265;
-      const lo=balcony?112:45,hi=balcony?170:164;
-      section(c-.112,c+.112,lo,hi,balcony?'#abc8df':'#a2cabb');
-      const mid=(lo+hi)/2;
-      text(160+mid*Math.sin(c),59+mid*Math.cos(c),String([300,200,100,200,300][i+2]));
+      for(let i=-2;i<=2;i++){
+        const c=i*.265,a=c-.112,b=c+.112;
+        draw('polygon',{points:arc(a,b,112).concat(arc(b,a,170)).join(' '),fill:'#abc8df'});
+        const [x,y]=pt(c,141);
+        text(x,y+4,String([300,200,100,200,300][i+2]));
+      }
+      note.textContent=t('caltech.upper','Balcony seating diagram only. Stairs and access remain unverified.');
+      return;
     }
-    if(!balcony){
-      section(-.38,-.15,147,164,'#5175a7');
-      text(160,248,t('caltech.lobby','Lobby'));
+    const k=4.25,at=(x,z)=>[160+x*k,108+z*k];
+    const rect=(x,z,w,d,fill)=>draw('rect',{x:160+(x-w/2)*k,y:108+z*k,width:w*k,height:d*k,fill});
+    draw('circle',{cx:160,cy:108,r:radius*k,fill:'#e8deca',stroke:'#ab9474'});
+    draw('circle',{cx:160,cy:108,r:houseRadius*k,fill:'#fff8e8',stroke:'#ab9474'});
+    rect(0,stage.lip-stage.depth,stage.width,stage.depth,'#c7ac83');
+    text(160,53,t('caltech.stage','Stage'));
+    for(const {x,z,w,a} of rows){
+      const u=w*Math.cos(a)/2,v=w*Math.sin(a)/2;
+      line([at(x-u,z+v),at(x+u,z-v)],'#77ab99',2.6);
     }
-    caption.textContent='Beckman Auditorium · '+plans[balcony?2:1].label;
-    note.textContent=balcony?t('caltech.upper','Seating diagram only. Balcony access and stairs are unverified. Travel stays outside.'):
-      t('caltech.lower','Seating diagram only. Blue marks the west wheelchair platform. Travel stays outside.');
+    for(const [x,z,number] of [[-13,-4,300],[-8,1,200],[0,3,100],[8,1,200],[13,-4,300]]){
+      const [u,v]=at(x,z);
+      draw('rect',{x:u-11,y:v-7,width:22,height:14,rx:3,fill:'#fff8e8'});
+      text(u,v+4,String(number));
+    }
+    const platform=main.features.find(p=>p.id==='beckman-west');
+    const [wx,wy]=at(platform.x,platform.z);
+    line([[wx,wy],[85,wy],[68,wy-8]],'#405f92',1);
+    draw('circle',{cx:wx,cy:wy,r:4.5,fill:'#405f92',stroke:'white'});
+    text(65,wy-6,t('caltech.westRear','West rear'),'end');
+    for(const side of [-1,1]){
+      const u=side*portalX;
+      const du=portalWidth/2*Math.cos(portalAngle),dv=side*portalWidth/2*Math.sin(portalAngle);
+      line([at(u-du,portalZ+dv),at(u+du,portalZ-dv)],'#22635b',4);
+    }
+    text(160,198,t('caltech.lobby','Lobby'));
+    rect(0,entrance.z,entrance.stairWidth,entrance.landing,'#d9cbb5');
+    rect(0,entrance.head,entrance.stairWidth,entrance.run,'#c5ae8d');
+    const half=entrance.stairWidth/2;
+    for(let j=0;j<=6;j++){
+      const z=entrance.head+entrance.run*j/6;
+      line([at(-half,z),at(half,z)],'#7e6548',1);
+    }
+    const [ax,ay]=at(...frame.position(...approachLoc));
+    draw('rect',{x:ax-3.5,y:ay-3.5,width:7,height:7,fill:'#14705e',stroke:'white'});
+    line([at(-entrance.width/2,entrance.z),at(entrance.width/2,entrance.z)],'#22635b',3);
+    const [,sy]=at(0,entrance.z);
+    line([[170,sy],[213,sy]],'#22635b',1);
+    text(216,sy+4,t('caltech.southEntry','South entrance'),'start');
+    text(144,229,t('caltech.southWalk','South walk'),'end');
+    text(177,257,t('caltech.stairs','Stairs'),'start');
+    text(144,ay+4,'Beckman Mall','end');
+    if(player){
+      const [cx,cy]=at(...frame.position(...player));
+      if(cx>4&&cx<316&&cy>4&&cy<276)draw('circle',{cx,cy,r:4,fill:'#1747bb',stroke:'white'});
+    }
+    note.textContent=t('caltech.lower','Green marks the outdoor arrival. The model uses steps, a level walk and the south doors. Blue marks the approximate west wheelchair platform. Step-free entry and the stage ramp are not mapped.');
   }
   // North-up, traced from the Library's separate level sheets. These
   // coordinates are diagram pixels only and never feed route planning.
@@ -270,45 +372,175 @@ function render(back,player){
     caption.textContent='Baxter Hall · Ramo Auditorium';
     note.textContent=t('caltech.baxterNote','Ramo faces the south path. The west entrance serves the stage elevator. The audience and stage have separate wheelchair access. Both doors stay closed in World.');
   }
+  function gates(){
+    const {depth,n}=eastSteps,scale=11.5,x=103,y=173;
+    const at=([u,v])=>[x+scale*u,y+scale*v];
+    const step=(a,c)=>at(gatesOffset(a,c));
+    const [start,end]=eastPath.map(at);
+    const walkX=h=>start[0]+(end[0]-start[0])*(h-start[1])/(end[1]-start[1]);
+    const bend=at(gatesBend);
+    line([bend,[walkX(271),271]],'#817768',2.5);
+    line([[walkX(9),9],bend,at(gatesJoin)],'#478197',3);
+    const block=(a,c,d,e,fill)=>draw('polygon',{points:[step(a,d),step(a,e),step(c,e),step(c,d)].join(' '),fill});
+    block(-14,8,-8.3,0,'#d4bb99');
+    const edge=riserAt(n-1);
+    block(-edge,edge,0,depth,'#eadfc9');
+    for(const side of [-1,1])for(let j=0;j<n;j++){
+      const h=side*riserAt(j);
+      line([step(h,0),step(h,depth)],'#997c59',1);
+    }
+    line([step(-edge,depth),step(edge,depth)],'#745a40',4);
+    line([step(-.96,0),step(.96,0)],'#572c1b',5);
+    text(14,29,'N ↑','start');
+    text(54,87,'Parsons-Gates');
+    text(54,y+4,t('caltech.closedGate','Closed gate'));
+    text(191,22,t('caltech.pathBend','A · Path bend'),'start');
+    text(191,90,t('caltech.eastWalk','East path'),'start');
+    text(191,124,t('caltech.northSteps','North stairs'),'start');
+    text(191,y+4,'B · '+t('caltech.landing','Landing'),'start');
+    text(191,227,t('caltech.southSteps','South stairs'),'start');
+    for(const [pt,label] of [[gatesBend,'A'],[gatesLanding,'B']]){
+      const [cx,cy]=at(pt);
+      draw('circle',{cx,cy,r:8,fill:'#fffaf0',stroke:'#2b5456','stroke-width':1.5});
+      text(cx,cy+4,label);
+    }
+    if(player){
+      const [cx,cy]=at(gatesRelative(...player));
+      if(cx>5&&cx<315&&cy>5&&cy<275)draw('circle',{cx,cy,r:4,fill:'#1747bb',stroke:'white'});
+    }
+    caption.textContent='Parsons-Gates · '+t('caltech.eastSteps','East stairs');
+    note.textContent=t('caltech.gatesNote','At A the mapped accessible path turns east. Gray marks the footpath south. B is the stair landing at the closed gate. Caltech marks a manual accessible entrance on the east side. Its connection to the landing is unverified.');
+  }
   function garden(){
     // The local view and campus overview use the same north entrance
     // axis. The east gate is the mapped gate, not a second lounge door.
-    const at=(a,b)=>[27+2.03*(a-4005),35+2.03*(b-1344)];
+    const k=1.55;
+    const at=(a,b)=>[36+k*(a-4005),26+k*(b-1311)];
     const path=(...points)=>line(points.map(p=>at(...p)),'#478197',3);
-    const [left,top]=at(4036,1370),[right,bottom]=at(4093,1430);
+    const [left,top]=at(4036,1338),[right,bottom]=at(4093,1430);
     draw('rect',{x:left,y:top,width:right-left,height:bottom-top,fill:'#dce4c6'});
     const boundary=[[4005,1371],[4036,1371],[4036,1430],[4093,1430],[4093,1451],[4005,1451]];
     draw('polygon',{points:boundary.map(p=>at(...p)).join(' '),fill:'#cfb592',stroke:'#a88a67'});
-    path([3996,1345],[4036,1344],[gardenAxis,1344],[4106,1343]);
-    path([gardenAxis,1344],[gardenAxis,1430]);
-    path([gardenAxis,1415],[4105,1415]);
-    text(16,19,'N ↑','start');
-    text(141,24,'San Pasqual Walk');
-    text(left-31,153,'Dabney');text(left-31,166,'Hall');
-    text(149,228,'Dabney Lounge');
-    text(216,117,'Garden of the','start');text(216,130,'Associates','start');
-    text(214,168,t('caltech.gate','East gate'),'start');
-    text(215,211,t('caltech.gardenDoors','Garden doors'),'start');
-    for(const [a,b] of [[4093,1415],[gardenAxis,1430]]){
+    path([3996,1344.5],gardenGates[0]);
+    path(gardenGates[1],gardenThrough[1]);
+    path(...gardenThrough);
+    line(gardenBoundary.map(p=>at(...p)),'#886f52',2);
+    // Thin gray strokes show enclosed paths only. Break at the three
+    // stair segments. No through-route from the outer walk to the hall.
+    const inside=(...pts)=>line(pts.map(p=>at(...p)),'#9d987e',1.6);
+    inside([4041.77,1343.79],[4060.58,1343.74],[4088.02,1343.56]);
+    inside([4060.58,1343.74],[4060.53,1366.65]);
+    inside([4060.58,1370.39],[4060.86,1414.75],stops.lounge);
+    inside([4060.86,1414.75],gardenGates[2]);
+    for(const [a,b,vertical] of [[4039,1344,false],[4090,1344,false],[4060.55,1368.5,true]]){
       const [x,y]=at(a,b);
-      draw('circle',{cx:x,cy:y,r:4,fill:'#2b5456',stroke:'white'});
+      for(const d of [-2,0,2])line(vertical?[[x-4,y+d],[x+4,y+d]]:[[x+d,y-4],[x+d,y+4]],'#756349',1.3);
     }
-    const [gx,gy]=at(gardenAxis,1404);
+    // Keep the closed gate visible above both path segments.
+    path(gardenGates[2],gardenView);
+    for(const [a,b] of gardenGates){
+      const [x,y]=at(a,b);
+      draw('rect',{x:x-2.5,y:y-5,width:5,height:10,fill:'#594636'});
+    }
+    path(...dabneyPath);
+    // The mapped path continues down steps to the east. No straight
+    // blue connection from that flight to the powered hall entrance.
+    const [stepX,stepY]=at(...dabneyPath[3]);
+    for(let j=0;j<6;j++)line([[stepX+3+j*4,stepY-3],[stepX+3+j*4,stepY+3]],'#76593d',1.6);
+    text(16,19,'N ↑','start');
+    text(141,15,'San Pasqual Walk');
+    text(left-24,161,'Dabney');text(left-24,174,'Hall');
+    text(135,231,'Dabney Lounge');
+    text(247,117,'Garden of the');text(247,130,'Associates');
+    text(207,185,t('caltech.gate','East gate'),'start');
+    text(209,215,t('caltech.gardenDoors','Garden doors'),'start');
+    const spacing=gardenPitch*4096/frame.span;
+    for(const side of [-1,0,1]){
+      const [x,y]=at(gardenAxis+side*spacing,1430);
+      line([[x-6,y],[x+6,y]],'#2b5456',4);
+    }
+    const [nx,ny]=at(...stops.library);
+    for(let j=0;j<3;j++)line([[nx-8,ny-7-j*2],[nx+8,ny-7-j*2]],'#76593d',1);
+    draw('circle',{cx:nx,cy:ny,r:6.5,fill:'#fff7e8',stroke:'#2b5456'});
+    text(nx,ny+4,'1');
+    text(nx,ny-16,t('caltech.dabLibrary','Library'));
+    const [sx,sy]=at(...stops.hall);
+    draw('circle',{cx:sx,cy:sy,r:3.5,fill:'#2b5456',stroke:'white'});
+    line([[sx,sy+4],[sx,sy+13],[74,sy+13]],'#2b5456',1);
+    text(78,sy+17,t('caltech.powered','Power-assisted entry'),'start');
+    const [gx,gy]=at(...gardenView);
     draw('rect',{x:gx-3.5,y:gy-3.5,width:7,height:7,fill:'#14705e',stroke:'white'});
     const scale=frame.span/4096;
-    line([[26,263],[26+10*2.03/scale,263]],'#223743',2);text(74,267,'10 m','start');
+    line([[231,264],[231+10*k/scale,264]],'#223743',2);text(269,268,'10 m','start');
     if(player){
       const [u,v]=frame.position(...player);
       const [x,y]=at((frame.ox-2815)*4096+u/scale,(frame.oz-6537)*4096+v/scale);
       if(x>6&&x<314&&y>6&&y<274)draw('circle',{cx:x,cy:y,r:4,fill:'#1747bb',stroke:'white'});
     }
     caption.textContent='Dabney Hall · Garden of the Associates';
-    note.textContent=t('caltech.gardenNote','Green marks the outdoor arrival. The concert approach crosses the garden from the north. The lounge doors stay closed in World.');
+    note.textContent=t('caltech.gardenNote','Green marks the east gate viewpoint. Gray paths are inside the private garden. Gates are closed in World. 1 marks the library landing. The powered hall entrance faces south.');
+  }
+  // Caltech Library, March 2022 sheets 67021769 and 67021785. Use
+  // sheet coordinates independently. No inferred full-building link.
+  function dabneyLibrary(first){
+    const scale=.67,ox=first?155:143,oy=first?176:140;
+    const at=(x,y)=>[74+(x-ox)*scale,28+(y-oy)*scale];
+    function room(x,y,w,h,fill){
+      const [a,b]=at(x,y);
+      draw('rect',{x:a,y:b,width:w*scale,height:h*scale,fill,stroke:'#8c8274','stroke-width':.75});
+    }
+    function mark(x,y,label,right=false){
+      const [a,b]=at(x,y),edge=right?234:65;
+      line([[a,b],[edge,b]],'#47616c',1);
+      draw('circle',{cx:a,cy:b,r:2.5,fill:'#264952'});
+      text(edge+(right?3:-3),b+4,label,right?'start':'end');
+    }
+    text(12,18,'N ↑','start');
+    if(first){
+      room(155,176,227,343,'#efe2cb');
+      room(175,195,189,126,'#b8deed');
+      room(308,324,58,68,'#cec8bd');
+      room(294,398,74,121,'#cec8bd');
+      room(163,494,80,25,'#cec8bd');
+      room(168,334,32,102,'#bad2e5');
+      room(206,367,34,38,'#a59ac8');
+      for(let j=0;j<6;j++)line([at(245,369+j*8),at(290,369+j*8)],'#83694b',1);
+      text(...at(269,229),t('caltech.periodicals','Periodicals'));
+      text(...at(269,285),t('caltech.dabReading','Reading room'));
+      mark(269,176,t('caltech.northDoor','North door'),true);
+      mark(238,325,t('caltech.dabReturn','Returns'));
+      mark(186,369,t('caltech.stairs','Stairs'));
+      mark(224,393,t('caltech.dabLift','Lift'));
+      mark(269,384,t('caltech.dabSteps','Steps'),true);
+      mark(156,469,t('caltech.westDoor','West'));
+      line([at(247,519),at(290,519)],'#f7f2e6',3);
+      text(151,273,t('caltech.toHall','To Dabney Hall'));
+    }else{
+      room(143,140,227,374,'#efe2cb');
+      room(154,151,204,94,'#b8deed');
+      for(const x of [154,208,262,316])for(let j=0;j<6;j++)
+        line([at(x+j*7,155),at(x+j*7,224)],'#658da2',1);
+      room(270,253,65,13,'#99789c');
+      room(154,309,33,99,'#bad2e5');
+      room(190,325,41,54,'#a59ac8');
+      room(282,299,76,56,'#b8deed');
+      room(154,412,83,92,'#cec8bd');
+      room(271,360,89,144,'#cec8bd');
+      text(...at(256,241),'A – K');
+      text(...at(320,333),'AV');
+      mark(173,337,t('caltech.stairs','Stairs'));
+      mark(211,369,t('caltech.dabLift','Lift'));
+      mark(313,259,t('caltech.microfilm','Microfiche'),true);
+      text(...at(196,464),'HSS');text(...at(316,464),'HSS');
+    }
+    caption.textContent='Dabney · '+t('caltech.dabLibrary','Library')+' · '+(first?'1':'B');
+    note.textContent=first?t('caltech.dab1Note','Plan only. The external north door and the internal entrance from the hall both have steps. Library staff control the lift.'):
+      t('caltech.dabBNote','Plan only. The southwest stairs serve the library basement. There is no connection to the hall basement. The lift is locked.');
   }
   function show(i){
     buttons.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
     svg.replaceChildren();link.href=plans[i].source;
-    if(i===0)grounds();else if(i<3)seating(i===2);else if(i<5)library(i===3);else if(i===5)ramo();else if(i===6)garden();else baxter();
+    if(i===0)grounds();else if(i<3)seating(i===2);else if(i<5)library(i===3);else if(i===5)ramo();else if(i===6)garden();else if(i===7)baxter();else if(i===8)gates();else dabneyLibrary(i===9);
     svg.setAttribute('aria-label',caption.textContent+' '+note.textContent);
   }
   show(0);return box;

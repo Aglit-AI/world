@@ -12,6 +12,12 @@ const crossing = points => ({...corridor(points),limitStart:true,limitEnd:true})
 // This node is inside the Y3 cross-passage, between the two aisles.
 const eastJunction=[25.0485107,121.5180158]; // 11222641912
 
+// OSM 1215533503/04 + 1477792956/57/52 and 1215533495/94 +
+// 1477792954/55/53. The branch is distinct from the end of the hall.
+// Qsquare's storey numbers are destination labels, not mall elevations.
+const y3Branch=[25.0487438,121.5180627],y5Branch=[25.048849,121.5173775];
+const y3Sidewalk=[25.0487237,121.5179989],y5Sidewalk=[25.0488283,121.5173573];
+
 export const mallTaipei = {
   id: 'taipei-city-mall',
   visitorMap: 'https://media.taiwan.net.tw/en-us/portal/travel/details/tourismservicesite_a15010000h_000193',
@@ -20,8 +26,14 @@ export const mallTaipei = {
   aliases: ['台北地下街', '臺北地下街', 'Taipei City Mall (Y Zone)', 'Y Underground Street', '台北地下街（Y區）'],
   source: 'https://www.openstreetmap.org/way/450732440',
   entrances: [
-    place('Y3', 25.0487981, 121.5180143),
-    place('Y5', 25.0488964, 121.5173706),
+    {...place('Y3',25.0487981,121.5180143),accessPlan:{
+      destination:'Qsquare B2',branch:y3Branch,
+      landing:[[25.048766,121.5179294],[25.0488107,121.5179385]],
+      facade:[25.04879,121.5180127],sidewalk:y3Sidewalk}},
+    {...place('Y5',25.0488964,121.5173706),accessPlan:{
+      destination:'Qsquare B1',branch:y5Branch,
+      landing:[[25.0488704,121.5172407],[25.0489154,121.5172493]],
+      facade:[25.0488913,121.5173696],sidewalk:y5Sidewalk}},
     place('Y27', 25.0503037, 121.510663),
     place('Y1', 25.0485849, 121.5186581), // 3505143997, surface only
   ],
@@ -47,7 +59,7 @@ export const mallTaipei = {
     crossing([ // 1043812652
       [25.0483526, 121.5179842], [25.0484216, 121.517998],
       eastJunction, [25.0486057, 121.5180348],
-      [25.048713, 121.5180563], [25.0487438, 121.5180627], // steps 1215533503 branch west
+      [25.048713, 121.5180563], y3Branch, // steps 1215533503 branch west
       [25.0488035, 121.518075], // entrance 11262183528, still -2
     ]),
     // 1211274428 reversed. Both stair branches at 11225066907
@@ -56,7 +68,7 @@ export const mallTaipei = {
       [25.0484094,121.518688]]),limitEnd:true},
     crossing([ // 1215533496
       [25.0484523, 121.5172939], [25.0485291, 121.5173101],
-      [25.0487114, 121.5173487], [25.048849, 121.5173775], // steps 1215533495 branch west
+      [25.0487114, 121.5173487], y5Branch, // steps 1215533495 branch west
       [25.0489014, 121.5173883], // entrance 11262183520, still -2
     ]),
     crossing([ // 1174010665

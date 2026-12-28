@@ -27,12 +27,13 @@ export function mountLook(raw, form = raw?.form) {
   const look = cleanLook(raw);
   look.outfit=outfit(form||'cat_horse',raw?.outfit);
   if (titles.has(raw?.rank)) look.rank = raw.rank;
-  if (isPremium(form) || form === 'bike' || form === 'winged_buffalo' || form === 'galactic_bear' || companion(form)) look.form = form;
+  if (form === 'dolphin_cat' || isPremium(form) || form === 'bike' || form === 'winged_buffalo' || form === 'galactic_bear' || companion(form)) look.form = form;
   return look;
 }
 
 export function buildMount(look) {
   const id = look.form;
+  if (id === 'dolphin_cat') return plush(id,{...look,name:t('dive.cat','Cat Fish'),size:1});
   if (id === 'bike') return bicycle(look);
   if(isPremium(id))return plush(id,{...look,size:1,name:t('animal.'+id+'.name',premium[id].name)});
   if (!id) return plush('cat_horse',look);

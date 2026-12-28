@@ -344,8 +344,8 @@ export function registry(frame,offset,roads){
     // distinguish hinges from a track. Keep estimates out of measured data.
     const tag=b.doorType??model.doorType;
     const known=tag==='sliding'||tag==='hinged';
-    model.doorType=known?tag:/^(supermarket|hospital|mall)$/.test(b.kind)?'sliding':'unknown';
-    model.doorTypeSource=known?'metadata':model.doorType==='unknown'?'unknown':'estimated';
+    model.doorType=known?tag:'unknown';
+    model.doorTypeSource=known?'metadata':'unknown';
     return {doorType:model.doorType,doorTypeSource:model.doorTypeSource,triangles:model.triangles.length/9,partial:model.partial,galleryId:model.galleryId,wallDigest:model.wallDigest,weights:model.weights,digest:model.digest,span:b.lift||0,
       url:location.origin+'/?start='+format(x+dx*14/d,z+dz*14/d)+'&look='+format(b.x,b.z)+'#dev'};
   }

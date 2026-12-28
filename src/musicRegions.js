@@ -1,4 +1,4 @@
-import { musicPlaces, approvedRecording } from './musicPlaces.js';
+import { musicPlaces, approvedRecording, placeSoundtracks } from './musicPlaces.js';
 import { musicCities } from './musicCities.js';
 
 // Approximate pilot footprints in game [latitude, longitude].
@@ -31,6 +31,32 @@ function inside(lat, lon, polygon) {
 const rad = Math.PI / 180, earth = 6371000;
 const valid = (lat, lon) => Number.isFinite(lat) && Math.abs(lat) <= 90 &&
   Number.isFinite(lon) && Math.abs(lon) <= 180;
+
+// Keep opt-in footprint queries local even on the live audio tick. Limit
+// footprints to site scale so a mistyped coordinate cannot fill the index.
+const placeCells = new Map();
+const cell = n => Math.floor(n * 100);
+const cellKey = (y,x) => y * 40000 + x;
+for (const place of placeSoundtracks) {
+  const ring = place?.footprint;
+  if (!place?.buildingId || !approvedRecording(place.trackId) ||
+      !Array.isArray(ring) || ring.length < 3 ||
+      !ring.every(p => Array.isArray(p) && valid(p[0],p[1]))) continue;
+  const ys = ring.map(p => cell(p[0])), xs = ring.map(p => cell(p[1]));
+  const south = Math.min(...ys), north = Math.max(...ys);
+  const west = Math.min(...xs), east = Math.max(...xs);
+  if (north-south > 2 || east-west > 2) continue;
+  for (let y=south; y<=north; y++) for (let x=west; x<=east; x++) {
+    const key = cellKey(y,x);
+    if (!placeCells.has(key)) placeCells.set(key,[]);
+    placeCells.get(key).push(place);
+  }
+}
+export function placeSoundtrackAt(lat,lon) {
+  const sites = placeCells.get(cellKey(cell(lat),cell(lon)));
+  if (sites) for (const site of sites) if (inside(lat,lon,site.footprint)) return site;
+  return null;
+}
 
 // Haversine term, also correct for a crossing of the date line.
 function separation(lat, lon, other) {
@@ -380,6 +406,8 @@ function score(point, district, current=null, live=false, city, source) {
 
 export function regionAt(lat,lon,district,locality) {
   if (!valid(lat,lon)) return null;
+  const site = placeSoundtrackAt(lat,lon);
+  if (site) return site.trackId;
   const point = {lat,lon};
   district = trusted(point,district);
   const city = cityKey(locality || district?.city);

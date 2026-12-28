@@ -57,7 +57,23 @@ export function streetLight(origin){
     brush.fillStyle=wash;brush.fillRect(0,0,64,64);return c;
   }
   const shade=stamp('#b00000'),pool=stamp('#00ed00');
-  const fixtures=[];
+  // The permanent survey and the streamed blocks share one atlas.
+  // Only actual lamp lenses enter this list, never entire window batches.
+  const fixtures=[],surveyLights=[],surveyWalls=new Path2D(),receivers=new WeakSet();
+  function survey(houses){
+    for(const b of houses){
+      if(b.lift)continue;
+      for(const ring of b.rim){
+        if(!ring.length)continue;
+        surveyWalls.moveTo(ring[0][0],ring[0][1]);
+        for(const [x,z] of ring)surveyWalls.lineTo(x,z);
+        surveyWalls.closePath();
+      }
+    }
+  }
+  function lantern(x,z,radius=5.2){
+    if(Number.isFinite(x+z))surveyLights.push([x,z,radius]);
+  }
   let ground,material;
   function block(parent,houses,trees,segments,sites,roads){
     const walls=new Path2D(),bridges=new Map(),lights=[];
@@ -109,7 +125,28 @@ export function streetLight(origin){
           mesh.setMatrixAt(i,m.makeScale(1,scale,1).setPosition(x,y,z));
           mesh.setColorAt(i,color.set(streetStyle?.pole??'#324150'));
         });
-        mesh.name='Sidewalk lanterns';parent.add(mesh);
+        mesh.name='Sidewalk lanterns';
+        mesh.userData.lightSource=true;
+        mesh.userData.control='dusk';
+        mesh.userData.lighting='street-atlas';
+        parent.add(mesh);
+      }
+    }
+    // A street sign may already own the mapped lamp pole. Its geometry
+    // suppresses the regular shaft below, but the lamp still lights the road.
+    for(const site of sites)if(site.type==='roadSign'&&site.pole?.kind==='lamp')
+      lights.push([site.x,site.z,5.8]);
+    // An artist's outdoor fixture may have its own custom sidewalk receiver.
+    // Extend its pool onto the street atlas only. Keep downlights and indoor
+    // components on their authored receivers, never infer bulbs from paint.
+    for(const mesh of parent.children){
+      const parts=mesh.userData.components;
+      if(!Array.isArray(parts)||mesh.userData.bakedLighting)continue;
+      for(const part of parts){
+        if(!part.lightSource||part.kind!=='streetlamp'||part.scope!=='outdoor'||
+           part.control!=='dusk'||part.bakedLighting||!Array.isArray(part.position))continue;
+        const [x,,z]=part.position;
+        if(Number.isFinite(x+z))lights.push([x,z,5.8]);
       }
     }
     parent.userData.streetLight={lights,walls,bridges,trees};
@@ -123,9 +160,17 @@ export function streetLight(origin){
     ctx.setTransform(2,0,0,2,256-2*a,256-2*b);
     ctx.fillStyle='#000';ctx.fillRect(a-128,b-128,256,256);
     ctx.lineJoin=ctx.lineCap='round';ctx.globalCompositeOperation='lighter';
+    const masks=[];
+    const campus=a>=-644&&a<=474&&b>=-579&&b<=489;
+    if(campus){
+      masks.push(surveyWalls);
+      for(const [u,v,r] of surveyLights)if(Math.abs(u-a)<134&&Math.abs(v-b)<134)
+        ctx.drawImage(pool,u-r,v-r,2*r,2*r);
+    }
     for(const item of city.children){
       const layer=item.userData.streetLight;if(!layer)continue;
       const {walls,trees,lights,bridges}=layer;
+      masks.push(walls);
       for(const [width,path] of bridges){
         ctx.strokeStyle='#370000';ctx.lineWidth=width+5;ctx.stroke(path);
         ctx.strokeStyle='#660000';ctx.lineWidth=width+1;ctx.stroke(path);
@@ -138,6 +183,11 @@ export function streetLight(origin){
       for(const [u,v,r] of lights)if(Math.abs(u-a)<134&&Math.abs(v-b)<134)
         ctx.drawImage(pool,u-r,v-r,2*r,2*r);
     }
+    // Mask after *all* pools, so neighboring blocks cannot paint through
+    // another block's exterior. Keep the red contact layer and court holes.
+    ctx.globalCompositeOperation='darken';ctx.fillStyle='#ff00ff';
+    for(const path of masks)ctx.fill(path,'evenodd');
+    ctx.globalCompositeOperation='source-over';
     tex.needsUpdate=true;
   }
   function attach(shader){
@@ -148,7 +198,11 @@ export function streetLight(origin){
     shader.vertexShader='uniform vec2 streetCenter,streetOrigin; varying vec2 streetUv;\n'+
       shader.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
-        streetUv=(position.xz+(modelMatrix[3].xz-streetOrigin)-streetCenter)/256.;
+        vec2 streetPoint=position.xz;
+        #ifdef USE_INSTANCING
+          streetPoint=(instanceMatrix*vec4(position,1.)).xz;
+        #endif
+        streetUv=(streetPoint+(modelMatrix[3].xz-streetOrigin)-streetCenter)/256.;
       `);
     shader.fragmentShader='uniform sampler2D streetLight; uniform float streetNight; varying vec2 streetUv;\n'+
       shader.fragmentShader.replace('#include <opaque_fragment>',`
@@ -158,5 +212,19 @@ export function streetLight(origin){
         #include <opaque_fragment>
       `);
   }
-  return {block,follow,attach,night,connectSurface(fn){ground=fn}};
+  // The flagstone generator shares its material across rolling patches.
+  // Chain once, preserving each receiver's own colour, UV and cutout code.
+  function receive(mat){
+    if(receivers.has(mat))return mat;
+    receivers.add(mat);
+    const compile=mat.onBeforeCompile,key=mat.customProgramCacheKey();
+    mat.customProgramCacheKey=()=>key+'|street-pools';
+    mat.onBeforeCompile=function(shader,renderer){
+      compile.call(this,shader,renderer);
+      attach(shader);
+    };
+    mat.needsUpdate=true;
+    return mat;
+  }
+  return {block,follow,attach,night,survey,lantern,receive,connectSurface(fn){ground=fn}};
 }

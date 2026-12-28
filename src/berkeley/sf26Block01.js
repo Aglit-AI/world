@@ -7,6 +7,8 @@
 // Street photo: offset door, silver fascia, ochre pier, paired red bells,
 // pavement table and chairs. Bay divisions, setbacks and upper floor pattern
 // are estimates. Keep the rest of the retail strip free of guessed names.
+import {addBench} from '../benches.js'
+
 export function apply(data,frame,key,i,j){
   if(i!==2620||j!==6333)return
   const [x,z]=frame.position(37.765,-122.4196)
@@ -23,10 +25,49 @@ export function apply(data,frame,key,i,j){
     })
     if(edge<0)continue
     const faces=new Map([[edge,{reverse:north(ring[edge])}]])
-    b.campusArt={id:'sf26-01-mission-plaza-2029',faces,streetEdges:new Set([edge]),wall:plaza}
+    // OSM way 260351412 and node 2248278382, both 2017, high confidence
+    // for identity and footprint. Register grade at the street sill, not the roof centre.
+    const [a,c]=ring[edge], [e,f]=ring[(edge+1)%ring.length]
+    const length=Math.hypot(e-a,f-c),reverse=north(ring[edge])
+    const at=s=>{
+      const t=reverse?s/length:1-s/length
+      return [a+(e-a)*t,c+(f-c)*t]
+    }
+    const [sx,sz]=at(entry)
+    b.anchor={x:sx,z:sz}
+    b.campusArt={id:'sf26-01-mission-plaza-2029',faces,streetEdges:new Set([edge]),wall:plaza,
+      drawElevation(host,k){
+        if(k.i!==edge)return false
+        plaza(host,{...k,wall:k.top})
+        return true
+      },
+      splitContact(i,wall){
+        if(i!==edge)return false
+        wall(...at(0),...at(left))
+        wall(...at(right),...at(length))
+        return true
+      },
+      // Use perimeter contacts instead of a solid volume under the roof.
+      // The streamed room owns the walking floor. Cap only the lintel here.
+      interior(host,{store,offset,solid}){
+        if(!store)return
+        host.cafeOrigin=offset
+        const [tx,tz]=at(16.73),out=(reverse?-1:1)*.82/length
+        store.add(solid(offset.x+tx+(f-c)*out,offset.z+tz-(e-a)*out,.36,.305,
+          -Math.atan2(f-c,e-a),offset.y+host.base,offset.y+host.base+.78,'wall'))
+        store.add(solid(offset.x+sx,offset.z+sz,clear/2,.18,-Math.atan2(f-c,e-a),
+          offset.y+host.base+head,offset.y+host.base+3.08,'wall'))
+      }
+    }
     return
   }
 }
+
+// Restaurantji street photograph JHNzXziLbT above, reviewed 2026, capture
+// year unknown. High confidence in the right-hand entry, divided transoms,
+// flush approach and lamp. Metres from north jamb datum are photo estimates,
+// low confidence in widths and room depth. No surveyed interior plan.
+const entry=18.94,clear=1.34,left=entry-clear/2,right=entry+clear/2,head=2.38
 
 function plaza(b,k){
   if(k.courtyard)return
@@ -44,7 +85,10 @@ function plaza(b,k){
   })
   const clay='#c57349',sun='#e39a68',iron='#302f32',blue='#255779'
   const pane='#364852',alloy='#bcbfbb',milk='#f2e9cf',h=wall-base
-  band(l/2,h/2,.02,l,h,.06,clay)
+  // No fixed backing behind the display or the public opening.
+  band(l/2,(h+3.08)/2,-.055,l,h-3.08,.21,clay)
+  for(const [start,end] of [[0,15.34],[20.1,l]])
+    band((start+end)/2,1.54,-.055,end-start,3.08,.21,clay)
   band(l/2,h-.2,.16,l,.32,.4,sun)
   band(l/2,3.88,.14,l,.16,.32,'#894b39')
   // Paired glazing above the shop line, grouped by structural pier.
@@ -79,25 +123,73 @@ function plaza(b,k){
     band(s,y,.47,.27,.25,.15,'#aa3025')
     band(s,y+.05,.56,.16,.06,.04,'#f58b60')
   }
-  band(17.72,1.54,.08,4.76,3.08,.1,iron)
-  band(16.76,1.59,.15,2.5,2.41,.06,'#283438')
-  band(18.75,1.28,.15,1.16,2.38,.06,'#514a39')
-  band(18.75,2.75,.15,1.16,.42,.06,pane)
-  label('2029',18.75,2.76,.89,.24,.21,milk)
-  band(18.31,1.14,.23,.055,.59,.12,alloy)
-  band(18.75,.045,.31,1.27,.09,.52,'#857a6e')
+  const frame='#242325',bronze='#514339'
+  const fill=(a,b,lo,hi,d,t,color)=>band((a+b)/2,(lo+hi)/2,d,b-a,hi-lo,t,color)
+  // The room's lateral axis points north. Its window cut excludes the
+  // jamb clearance required by the room fitter.
+  const display={id:'2029-display',v:entry-16.44,width:1.84,lo:base+.37,
+    hi:base+2.36,display:true,framed:true,lit:true}
+  b.doors.push({id:'sf26-01-mission-plaza-2029-entry',name:'The Sandwich Place',
+    x:u-entry*dx,z:v-entry*dz,y:base,normal:Math.atan2(dz,-dx),
+    length:clear,primary:true,streetPanes:[display]})
+  // Recessed metal jambs, display base and divided clerestory.
+  for(const [a,b] of [[15.34,15.52],[17.36,17.43],[left-.11,left],[right,20.1]])
+    fill(a,b,0,3.08,.065,.32,frame)
+  fill(15.52,left-.11,0,.37,.05,.24,bronze)
+  fill(15.48,left-.09,.32,.37,.14,.16,alloy)
+  fill(15.52,left-.11,2.36,2.49,.07,.24,frame)
+  fill(left,right,head,2.49,.07,.24,frame)
+  fill(15.52,19.61,3,3.08,.07,.24,frame)
+  for(const s of [16.12,16.75,17.98])band(s,2.745,.11,.047,.51,.13,frame)
+  // Single thin transparent surface per light, including the number fanlight.
+  if(k.T&&k.parent){
+    const {T,parent}=k
+    const glass=new T.MeshStandardMaterial({color:0x718889,transparent:true,
+      opacity:.34,roughness:.2,side:T.DoubleSide,depthWrite:false})
+    const lite=(a,b,lo,hi)=>{
+      const s=(a+b)/2
+      const sheet=new T.Mesh(new T.PlaneGeometry(b-a,hi-lo),glass)
+      sheet.rotation.y=angle
+      sheet.position.set(u-s*dx+.06*dz,base+(lo+hi)/2,v-s*dz-.06*dx)
+      parent.add(sheet)
+    }
+    for(const [a,b] of [[15.52,17.36],[17.43,left-.11]]){
+      lite(a,b,.37,2.36)
+      lite(a,b,2.49,3)
+    }
+    lite(left,right,2.49,3)
+    if(k.night){
+      const lamp=new T.PointLight(0xffe4b9,2.1,3.6)
+      lamp.position.set(u-17.78*dx+.42*dz,base+2.85,v-17.78*dz-.42*dx)
+      parent.add(lamp)
+    }
+  }
+  label('2029',entry,2.76,.89,.24,.18,milk)
+  // Flush sill at the anchor, supported display plinth and soffit light.
+  fill(left,right,-.045,.012,.23,.44,'#92897c')
+  fill(15.34,left,0,.12,.16,.26,'#6d645b')
+  band(17.78,3,.33,.32,.16,.3,iron)
+  band(17.78,2.9,.33,.23,.04,.22,milk)
   band(17.72,3.39,.26,5.16,.64,.52,alloy)
   for(const y of [3.1,3.68])band(17.72,y,.54,5.2,.055,.08,milk)
   label('SANDWICH PLACE',17.72,3.4,4.39,.34,.59,blue)
   for(const [s,y,w,t,c] of [[17.5,1.39,.6,.39,milk],[17.81,1.92,.24,.31,'#b84032'],
-    [16.1,2.5,.37,.18,alloy],[16.83,2.5,.34,.21,milk],[16.43,1.51,.65,.1,'#e2ad51']])
-    band(s,y,.205,w,t,.035,c)
+    [16.1,2.62,.37,.18,alloy],[16.83,2.62,.34,.21,milk],[16.43,1.51,.65,.1,'#e2ad51']])
+    band(s,y,.082,w,t,.035,c)
   // Keep the cafe setting north of the threshold, within the window bay.
   band(16.73,.75,.82,.72,.06,.61,alloy)
   band(16.73,.38,.82,.08,.74,.08,iron)
   band(16.73,.04,.82,.48,.06,.41,iron)
   for(const side of [-1,1]){
     const s=16.73+side*.67
+    // Seat centres are district-local. addBench applies the origin once and
+    // releases both registrations when the owning tile is removed.
+    if(k.T&&k.parent&&b.cafeOrigin){
+      const seat=new k.T.Matrix4().makeRotationY(Math.atan2(side*dx,side*dz))
+      seat.scale(new k.T.Vector3(.43/2.78,.48/.52,.45))
+      seat.setPosition(u-s*dx+.82*dz,base,v-s*dz-.82*dx)
+      addBench(k.parent,seat,b.cafeOrigin)
+    }
     band(s,.45,.82,.43,.06,.45,iron)
     for(const offset of [-.18,.18]){
       band(s-side*.18,.22,.82+offset,.035,.44,.035,alloy)

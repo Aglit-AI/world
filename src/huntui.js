@@ -972,7 +972,7 @@ function payOf(w, first) {
 const TABS = ['writs', 'kettle', 'belt', 'gallwork', 'harness', 'book'];
 const TAB_ICON = { writs: 'slate', kettle: 'pot', belt: 'belt', gallwork: 'bench', harness: 'coat', book: 'book' };
 const freshSel = () => ({ writ: null, supper: null, tool: null, hero: null, weapon: null, piece: null, beast: null, side: 'weapons', blow: 'edge', el: 'none', cond: 'whole', part: null });
-const P = { open: false, tab: 'writs', sel: freshSel(), body: null, dirty: false, hadLock: false, frame: -1, wantClose: false, ask: null, result: null, padT: 0, padDir: 0, fresh: false, el: null };
+const P = { open: false, tab: 'writs', sel: freshSel(), body: null, dirty: false, hadLock: false, frame: -1, ask: null, result: null, padT: 0, padDir: 0, fresh: false, el: null };
 
 function dirty() { if (P.open) P.dirty = true; }
 
@@ -989,7 +989,7 @@ export function open(tab, arg) {
 function showPanel() {
   const inp = G.sys.input;
   P.hadLock = !!G.intent.pointerLocked || !!ask(inp, 'wasCaptured');
-  P.open = true; P.frame = G.time.frame; P.wantClose = false; P.ask = null; P.padT = 0.3;
+  P.open = true; P.frame = G.time.frame; P.ask = null; P.padT = 0.3;
   G.menu = 'hunt';
   setMode('menu');
   ask(inp, 'exitPointerLock');
@@ -1199,8 +1199,6 @@ function bindPanel() {
     if (!P.open || G.mode !== 'menu' || e.ctrlKey || e.metaKey || e.altKey) return;
     const d = direction(e);
     if (d) { if (moveFocus(d[0], d[1])) e.preventDefault(); return; }
-    // the Field Book key shuts what it opened; done on the next frame, so that hunt.js does not see 'play' in the same event
-    if (e.code === HUNT_KEYS.book && !e.repeat && G.time.frame > P.frame + 1) P.wantClose = true;
     if (e.code === 'Tab') {                         // keep the focus inside the dialog
       const box = P.ask ? n.querySelector('.hp-ask') : n, all = Array.from(box.querySelectorAll('button[data-act]')).filter((b) => b.offsetParent !== null);
       if (!all.length) return;
@@ -1212,7 +1210,6 @@ function bindPanel() {
 /** Gamepad and Esc arrive through G.intent; the frame that opened the panel is skipped (its F or A is still "pressed"). */
 function panelInput(dt) {
   const it = G.intent;
-  if (P.wantClose) { P.wantClose = false; close(); return; }
   if (G.time.frame <= P.frame) return;
   if (it.cancel) { click(); if (P.ask) closeAsk(); else close(); return; }
   const pad = it.device === 'gamepad';

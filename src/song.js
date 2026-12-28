@@ -52,6 +52,8 @@ for (const type of ['pointerdown', 'keydown', 'touchend']) addEventListener(type
 let earthArea, earthTrack, lastEarth, playingEarth = false;
 function explorationTrack(area, now) {
   if (!area) return lastEarth;
+  // A live place never becomes the held district anchor.
+  if (approvedRecording(area.trackId)) return 'regions/' + area.trackId;
   const anchor = area.score || area;
   if (anchor !== earthArea) {
     earthArea = anchor;
@@ -198,12 +200,13 @@ export function song(ac, out, want, now) {
   if (BATTLE[key]) battleUntil = now + 3.5;
   const battle = BATTLE[key] ? key : explore && BATTLE[cur] && now < battleUntil ? cur : null;
   const earth = explore && !space && !battle && real && !G.sys.enteringWorld;
+  const area = earth && real.musicArea();
   const target = battle || (explore && space ? 'regions/signal-bloom' :
-    earth ? explorationTrack(real.musicArea(), now) :
+    earth ? explorationTrack(area, now) :
     explore && G.sys.enteringWorld ? cur : nature);
   requestTrack(ac, out, enabled ? (target || cur) : null);
   const ready = enabled ? playableFile() : null;
-  if (earth && ready && ready === target) lastEarth = ready;
+  if (earth && !area?.trackId && ready && ready === target) lastEarth = ready;
   switchTo(ready, now, ready && ready === target ? !!earth : playingEarth && !!ready);
   if (!key) hush(true);
   // Only rewind the current recording. A shared destination keeps the same playhead.

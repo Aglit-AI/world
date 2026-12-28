@@ -169,7 +169,14 @@ export function plant(x,z,n,size,habitat,flora,{ground,box,tri,put,trunk,lowPlan
     return;
   }
   const scale=size*(garden?.71:grove?1.16:1);
-  const tint=garden&&accent<.13?'#f6b4bc':accent<.36?'#64af62':accent<.7?'#87bf49':'#a5ca59';
+  // Use the existing habitat and nearby flora without changing the
+  // collision envelope, species assignment or number of plants.
+  const tint=garden&&accent<.13?'#f6b4bc':
+    grove?(accent<.36?'#386a53':accent<.7?'#517d45':'#70944b'):
+    has('desert')?(accent<.5?'#869366':'#a5a862'):
+    has('banana')||has('fern')?(accent<.5?'#398453':'#68a54b'):
+    habitat==='street'?(accent<.34?'#51865d':accent<.7?'#779949':'#94af56'):
+    accent<.36?'#64af62':accent<.7?'#87bf49':'#a5ca59';
   const width=scale*(habitat==='street'?.76:.89+.21*accent);
   put(kind,x,y,z,yaw,width,vertical||scale,width*(.86+.21*roll),tint,mapped?.label);
   if(!mapped&&roll>.68)shrub(size*.83);

@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {TIMES} from '../anime/look/palette.js';
+import {referenceStar} from './stellarCatalog.js';
 
 // A soft painted band around the IAU galactic plane. Only catalog points
 // represent individual stars. The background has no observer translation.
@@ -34,34 +35,47 @@ export function starPaint(coverage){
   return new T.ShaderMaterial({
     uniforms:{amount:{value:0},coverage:{value:coverage}},
     transparent:true,depthWrite:false,vertexColors:true,blending:T.AdditiveBlending,
-    vertexShader:`varying vec3 tint;uniform float amount;
+    vertexShader:`varying vec3 tint;varying float spread;uniform float amount;
       ${coverage?'attribute float sector;uniform float coverage[48];':''}
       void main(){
         float weight=amount${coverage?'*(1.-coverage[int(sector)])':''};
         tint=color*weight*weight;float b=max(max(color.r,color.g),color.b);
-        gl_PointSize=1.+4.5*sqrt(b);
+        // Only bright stars need extra pixels. Preserve the original
+        // core width across the streamed catalog's brightness fade.
+        spread=1.+3.3*smoothstep(.32,1.,b*weight);
+        gl_PointSize=(1.+4.5*sqrt(b))*spread;
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }`,
-    fragmentShader:`varying vec3 tint;
+    fragmentShader:`varying vec3 tint;varying float spread;
       void main(){
         vec2 q=gl_PointCoord*2.-1.;float r=dot(q,q);
-        float glow=exp(-r*3.)+.8*exp(-r*18.);
+        float core=r*spread*spread;
+        float glow=exp(-core*3.)+.8*exp(-core*18.);
+        glow+=.11*(spread-1.)*exp(-r*4.)*(1.-smoothstep(.6,1.,r));
         gl_FragColor=vec4(sqrt(tint),glow);
       }`
   });
 }
 
 // Prefer individual reference radii to a photometric size estimate.
-const solarRadii={'Proxima Centauri':.1542,'Sirius':1.711,'Vega':2.36,"Barnard's Star":.196,'Ross 128':.197};
 export function radiusOf(body){
   if(body.radius)return body.radius;
-  return solarRadii[body.id]?695700*solarRadii[body.id]:null;
+  const ref=referenceStar(body.id);
+  return ref?695700*ref[0]:null;
 }
 
 // Approximate B-V colour temperature (Ballesteros 2012, arXiv:1201.1809).
 // Infer emitting area from visual luminosity relative to the Sun, using
 // Planck radiance at 550 nm. Extinction and unresolved binaries bias this.
 export function stellarSize(star,pc,bv){
+  if(star.type)return;
+  const ref=referenceStar(star.id);
+  if(ref?.[1]){
+    star.radius=ref[0]*695700;
+    star.temperature=ref[1]-273.15;
+    star.temperatureSource=ref[3];
+    return;
+  }
   const known=radiusOf(star);
   if(known)star.radius=known;
   if(!Number.isFinite(bv)||!Number.isFinite(star.mag)||!(pc>0))return;

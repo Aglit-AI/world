@@ -145,12 +145,20 @@ export function gladeGame(root,ground,role,clock,raining){
     }
     // Positive delta is follow-through. Plant the leading foot before impact.
     const distance=Math.abs(delta),s=T.MathUtils.smoothstep;
-    const step=stride*(1-s(distance,.1,volley ? .82 : .54));
+    // Complete both steps before takeoff and stay over the landing spot.
+    const jumping=volley&&kind==='jump';
+    pos.progress=1-s(distance,jumping?.39:.1,jumping?1.12:volley?.82:.54);
+    const step=stride*pos.progress;
     pos.x=p.x+p.fx*step;pos.z=p.z+p.fz*step;
     pos.step=step;
     pos.jump=pos.lift=kind==='jump'?Math.max(0,.43-4.905*delta*delta):0;
     pos.hit=1-s(distance,.025,.32);
     pos.crouch=1-s(Math.abs(delta+.32),0,.31);
+    if(jumping){
+      const load=1-s(Math.abs(delta+.42),0,.19);
+      const land=1-s(Math.abs(delta-.39),0,.21);
+      pos.crouch=Math.max(load,.78*land);
+    }
     pos.kind=kind;pos.delta=delta;
     pos.handY=strokes[kind][0];pos.reach=strokes[kind][1];
   }

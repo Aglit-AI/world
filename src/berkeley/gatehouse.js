@@ -46,27 +46,48 @@ function wall(b,kit){
   const dx=(u-x)/l,dz=(v-z)/l,m=l/2;
   const {p,band}=surface(x,z,dx,dz,kit);
   const strip=(a,c,y,h,d,t)=>quad(p(a,y,d),p(a,y+h,d),p(c,y+h,d),p(c,y,d),t);
-  const door=i===b.campusArt.edge,bays=Math.max(1,Math.round(l/1.42));
-  const glass=['#253641','#354953','#425761','#324650','#50626b'];
+  // OSM way 760209335 (2020, URL above): ~2.64 m west centre facet,
+  // high confidence in outline only. May 2025 Commons view above: broad
+  // three-row glazing and terrace guard, medium confidence. Bay spacing,
+  // glass tint, frame depths and centred door dimensions are estimates.
+  const door=i===b.campusArt.edge,bays=Math.max(1,Math.round(l/2.65));
   const step=(cap-base-1.04)/3;
+  const pane=(a,c,low,high,tint,d=.045)=>{
+    if(c>a&&high>low)band((a+c)/2,(low+high)/2,d,c-a,high-low,.028,tint,'pane');
+  };
   for(let j=0;j<bays;j++){
     const a=j*l/bays,c=(j+1)*l/bays;
     for(let row=0;row<3;row++){
-      strip(a,c,base+row*step+.08,step-.14,.045,glass[(j+row+i*3)%5]);
+      if(door&&!row)continue;
+      const y=base+row*step;
+      pane(a+.035,c-.035,y+.035,y+step-.035,['#344a50','#40565c','#52686e'][row]);
     }
-    band(a,(base+cap-1)/2,.11,.082,cap-base-1,.11,silver);
+    band(a,(base+cap-1)/2,.085,.082,cap-base-1,.115,silver);
     band(a,cap+.54,.08,.055,1.08,.055,silver);
+    pane(a+.026,c-.026,cap+.055,cap+1.015,'#82999d',.08);
   }
   for(const y of [base+step,base+2*step,cap-1.03])band(m,y,.12,l,.09,.14,silver);
   strip(0,l,cap-1,1,.17,blue);
   for(const y of [cap-1,cap])band(m,y,.19,l+.08,.11,.22,white);
-  for(const y of [cap+.45,cap+1.04])band(m,y,.11,l+.04,.065,.08,silver);
+  band(m,cap+1.04,.11,l,.065,.08,silver);
   if(!door)return;
-  strip(m-1.17,m+1.17,base,2.72,.22,'#182735');
-  for(const d of [-1.11,0,1.11])band(m+d,base+1.34,.27,.095,2.68,.13,silver);
-  for(const d of [-.19,.19])band(m+d,base+1.21,.38,.048,.82,.065,white);
-  band(m,base+2.67,.28,2.34,.105,.15,silver);
-  b.doors.push({...b.anchor,normal:Math.atan2(dz,-dx),length:2.32,primary:true});
+  // One framed pair replaces the bottom bay. Keep the street approach
+  // level and the marker centred on the same span as the two leaves.
+  const half=Math.min(1.11,m-.085),head=base+Math.min(2.67,step-.12);
+  for(const side of [-1,1]){
+    const centre=m+side*half/2,jamb=m+side*half;
+    pane(centre-half/2+.035,centre+half/2-.035,base+.105,head-.04,'#31474e',.07);
+    band(jamb,(base+head)/2,.106,.09,head-base,.145,silver);
+    band(centre,base+.065,.095,half-.065,.105,.09,silver);
+    band(m+side*.19,base+1.21,.225,.048,.82,.065,white);
+    for(const h of [.86,1.56])band(m+side*.19,base+h,.15,.044,.044,.15,silver);
+  }
+  band(m,(base+head)/2,.095,.078,head-base,.105,silver);
+  band(m,head,.105,l-.08,.105,.14,silver);
+  pane(.04,m-half-.04,base+.04,head-.04,'#40565c');
+  pane(m+half+.04,l-.04,base+.04,head-.04,'#40565c');
+  pane(.04,l-.04,head+.05,base+step-.04,'#52686e');
+  b.doors.push({...b.anchor,normal:Math.atan2(dz,-dx),length:2*half+.09,primary:true});
 }
 
 function canopy({x,z,anchor,height},ground,{quad,tri,box},store,offset){

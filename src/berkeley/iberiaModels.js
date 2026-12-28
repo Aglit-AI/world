@@ -520,13 +520,17 @@ export function iberia({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
   case 'iberia-maman': {
     // Individual bronze rods bound around a hollow core. The last knuckle
     // stays above the local promenade even where the riverbank slopes down.
-    const iron=0x473e3d,polish=0x716460,oxide=0x635754;
-    O(0,7.43,-.38,1.03,1.15,1.33,iron,-.22);
-    O(.1,7.47,.91,.64,.54,.58,iron);
-    radial(15,(a,j)=>{
-      const p=(r,y,t)=>[1.04*r*cos(t),y,1.31*r*sin(t)-.38];
-      Tub([p(.79,6.82,a-.2),p(1.02,7.41,a),p(.84,8.12,a+.2),p(.17,8.57,a+.34)],.054,j%3?oxide:polish,false,5,9);
-    });
+    const iron=0x392f2a,polish=0x887059,oxide=0x56463c;
+    // Low wound bronze collar under the leg roots, above the open sling.
+    O(0,7.19,-.38,.87,.71,.98,iron,-.14);
+    O(.06,7.37,.62,.49,.35,.46,iron);
+    for(let k=0;k<5;k++){
+      const loop=Array.from({length:18},(_,i)=>{
+        const a=i*tau/18,r=.84+.047*sin(3*a+k)+.025*k;
+        return [r*cos(a),6.66+.157*k+.09*sin(a+k*.73),1.09*r*sin(a)-.38];
+      });
+      Tub(loop,.099,k%2?iron:oxide,true,6,24);
+    }
     radial(8,(a,j)=>{
       const t=a+.21*sin(13*j),h=8.79+.31*cos(3*a);
       const pt=(r,y,b=t)=>[4.475*r*cos(b),y,5.135*r*sin(b)];
@@ -550,10 +554,21 @@ export function iberia({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
       }
       P(foot[0],foot[2],.23,3.8);
     });
-    radial(18,a=>{
-      Tub([[.84*cos(a),6.81,.84*sin(a)-.43],[.79*cos(a+.22),5.94,.79*sin(a+.22)-.43],[0,5.51,-.43]],.022,edge,false,4,6);
+    // Opposed strands cross between the rings. Leave the marble visible.
+    radial(12,a=>{
+      for(const s of pair){
+        const wire=(r,y,t)=>[r*cos(t),y,r*sin(t)-.43];
+        Tub([wire(.84,6.74,a),wire(.82,6.15,a+s*.53),
+          wire(.64,5.77,a+s*.94),wire(.26,5.54,a+s*1.26)],.018,edge,false,4,7);
+      }
     });
-    for(let k=0;k<5;k++)H(0,5.63+k*.21,-.43,.83-.37*(1-k*.25)**3,.019,edge,PI/2,0,18);
+    for(const [r,y] of [[.27,5.54],[.64,5.77],[.82,6.15],[.85,6.47]])
+      H(0,y,-.43,r,.022,edge,PI/2,0,24);
+    radial(4,a=>{
+      const rib=(r,y,t)=>[r*cos(t),y,r*sin(t)-.43];
+      Tub([rib(.86,6.73,a),rib(.86,6.15,a+.42),rib(.65,5.73,a+.74),
+        [0,5.48,-.43]],.054,oxide,false,5,9);
+    });
     radial(9,a=>O(.54*cos(a),6.03+.16*cos(3*a),.54*sin(a)-.43,.17,.23,.17,pale,0,0,7));
     radial(5,a=>O(.28*cos(a),5.78+.06*cos(3*a),.28*sin(a)-.43,.16,.205,.16,pale,0,0,7));
     break;
@@ -586,15 +601,29 @@ export function iberia({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
   case 'iberia-puppy': {
     // Tangent rosettes sit on the planted surface. Vary petal rotation,
     // size and colour in broad beds instead of axis-aligned floating spikes.
-    const leaf=0x56822d;
-    function clump(x,y,z,w,h,d,n){
-      O(x,y,z,w,h,d,leaf,0,0,14);
+    const leaf=0x41632a;
+    const flowers=[0xad2041,0xffbe26,0xd94c78,0xffefd2,0x64822e,0x554689];
+    const bed=(a,b,c)=>flowers[Math.floor(3+2.94*sin(a*1.8+sin(c*2.4)+b))];
+    function clump(x,y,z,w,h,d,n,tint){
+      // Colour the planting beneath the petals so distant beds stay legible.
+      const skin=(i,j)=>{
+        const t=tau*i/16,u=PI*(j/10-.5);
+        return [x+w*cos(u)*cos(t),y+h*sin(u),z+d*cos(u)*sin(t)];
+      };
+      for(let i=0;i<16;i++)for(let j=0;j<10;j++){
+        const mid=skin(i+.5,j+.5);
+        const ink=tint??bed(...mid);
+        const q=[skin(i,j),skin(i,j+1),skin(i+1,j+1),skin(i+1,j)];
+        if(j===0)q.pop();
+        if(j===9)q.splice(2,1);
+        F(q,ink);
+      }
       for(let k=0;k<n;k++){
         const u=2*(k+.5)/n-1,t=2.399963*k,l=sqrt(1-u*u);
         const a=x+w*l*cos(t),b=y+h*u,c=z+d*l*sin(t);
-        if(b<.12)continue;
-        const ink=[0xf44379,0xffcb38,0xec5893,0xfff0db,0x95c83e,0xcf3d60][Math.floor(3+2.94*sin(a*1.8+sin(c*2.4)+b))];
-        const r=.19+.058*sin(k*73.71);
+        if(b<.32)continue;
+        const ink=tint??bed(a,b,c);
+        const r=Math.min(.19+.058*sin(k*73.71),d*.34);
         const v=new T.Vector3(l*cos(t)/w,u/h,l*sin(t)/d).normalize();
         const right=new T.Vector3(-v.z,0,v.x).normalize();
         const up=new T.Vector3().crossVectors(v,right);
@@ -608,21 +637,45 @@ export function iberia({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
         if(k%3===0)F([bud(0,-.065,.086),bud(.067,.052,.086),bud(-.067,.052,.086)],0xfadb72);
       }
     }
+    // Jointed stone edge around the planted bed. Keep its cap level
+    // and sample the plaza at each lower corner in the artwork frame.
+    const rim=(i,r)=>{
+      const a=tau*i/32;
+      const round=v=>Math.sign(v)*abs(v)**.71;
+      const u=3.54*r*round(cos(a)),v=-.74+4.54*r*round(sin(a));
+      return [u,r===1?Math.min(.26,grade(u,v)-.06):.32,v];
+    };
+    for(let i=0;i<32;i++){
+      const a=rim(i,1),b=rim(i+1,1),c=[a[0],.32,a[2]],d=[b[0],.32,b[2]];
+      const e=rim(i,.94),f=rim(i+1,.94);
+      F([a,c,d,b],i%3?0xd3c3a8:0xc5b599);
+      F([c,e,f,d],0xe6dcc7);
+      F([e,[0,.32,-.74],f],leaf);
+    }
+    // Museum Square's low tubular rail stands just outside the stonework.
+    // Follow the local paving without extending the solid planting box.
+    const rail=Array.from({length:32},(_,i)=>{
+      const [u,,v]=rim(i,1.08);
+      const y=grade(u,v),top=[u,y+.91,v];
+      if(i%2===0){
+        L([u,y-.04,v],top,.022,0xb4afa1,.022,7);
+        D(u,v,y-.012,.045,.074,0x85847f,.063,8);
+      }
+      return top;
+    });
+    Tub(rail,.031,0xc9c5b8,true,7,64);
     clump(0,4.51,-1,3.63,4.41,4.91,285);
     clump(0,8.41,1.24,3.26,2.94,2.93,206);
     clump(0,7.94,3.67,2.61,1.71,2.42,116);
     for(const s of pair){
-     clump(s*1.79,2.64,2.6,1.24,2.79,1.32,67);
-     clump(s*2.31,1.87,-2.3,1.52,1.97,2.36,72);
-     L([s*1.8,9.8,.89],[s*2.73,12.4,.32],1.49,leaf,.18);
-     clump(s*2.14,10.9,.6,.96,1.22,.99,48);
-     ball(s*1.29,9.34,3.79,.29,dark);
+      clump(s*1.65,2.83,2.14,1.18,2.73,1.29,67);
+      clump(s*1.59,.77,2.53,1.03,.65,1.09,32);
+      clump(s*2.13,1.98,-2.3,1.52,1.87,2.36,72);
+      L([s*1.8,9.8,.89],[s*2.73,12.32,.32],1.49,leaf,.18);
+      clump(s*2.14,10.9,.6,.96,1.22,.99,48);
+      clump(s*1.29,9.34,3.79,.31,.24,.27,14,0x523646);
     }
-    O(0,8.33,6,.65,.48,.32,0x37302b);
-    for(const s of pair){
-      O(s*.218,8.23,6.29,.088,.059,.04,0x181714);
-      O(s*1.23,9.38,3.996,.081,.065,.05,0xacaa96);
-    }
+    clump(0,8.33,5.97,.61,.46,.3,36,0x51457e);
     C(0,-.74,7.1,9.1,9.1);C(0,4.18,4.8,3.73,9.6,0,6.32);
     break;
   }

@@ -33,7 +33,12 @@ const paths=[
   [threshold(3,1),[-265.99,-320.68],[-262.32,-307.19],[-260.41,-295.6],[-257.63,-282.12],[-256.6,-271.7],[-253.97,-259.82],[-249.56,-254.69],[-242.23,-241.05],[-238.86,-216.42],[-237.44,-206.74],[-234.42,-198.09],[-229.96,-190.25],[-221.26,-178.45],[-212.17,-167.0],[-205.28,-160.41],[-189.53,-145.77],threshold(4,-1)],
   [threshold(4,1),[-177.12,-113.04],[-175.07,-100.43],[-170.33,-87.4],[-157.77,-67.74],[-152.2,-60.4],[-145.31,-58.05],[-137.9,-59.09],[-127.04,-57.79],[-116.34,-55.34],[-98.7,-43.33],threshold(5,-1)],
   [threshold(5,1),[-63.99,-5.03],[-57.16,4.46],[-48.22,12.03],[-41.86,13.41],[-17.89,4.99],threshold(6,-1)],
-  [threshold(6,1),[10.77,2.98],[12.99,14.36],[29.6,49.73],[38.48,71.11],[50.13,98.27],threshold(7,-1)],
+  // https://www.openstreetmap.org/way/85322148 (2025, high: paved route)
+  // https://www.openstreetmap.org/way/539306268 (2017, medium: east wall)
+  // Tower 14: split the turn ahead of node 939115048. Estimated controls
+  // (low confidence, no tread survey) keep the inside stone joints apart
+  // across the 2.54 m half-deck without moving the portal or next station.
+  [threshold(6,1),[10.61,2.26],[12.08,4.67],[12.99,14.36],[29.6,49.73],[38.48,71.11],[50.13,98.27],threshold(7,-1)],
   [threshold(7,1),[65.3,136.54],[79.45,173.8],[85.22,187.96],[91.87,198.36],[97.79,209.48],[104.29,223.63],threshold(8,-1)]
 ];
 function segments(path){
@@ -62,5 +67,23 @@ export function wallDistance(x,z){
     }
   }
   return Math.sqrt(d);
+}
+// Use the same east/south origin and rotated cuts as the built wall.
+// The approach follows the path, including the sharp turn east of 14.
+// Never infer park numbers from array offsets or translated POI labels.
+export function ridgePlace(frame,x,z,held){
+  if(frame.home)return null;
+  const [ox,oz]=frame.position(40.440539,116.560119);
+  const u=x-ox,v=z-oz;
+  if(!(u>=-498&&u<=134&&v>=-644&&v<=269))return null;
+  for(const fort of forts){
+    const [a,b,t,l,w]=fort,dx=u-a,dz=v-b,keep=fort===held;
+    if(Math.abs(dx)>22||Math.abs(dz)>22)continue;
+    const c=Math.cos(t),s=Math.sin(t);
+    const along=Math.abs(dx*c+dz*s)-l/2,across=Math.abs(dz*c-dx*s)-w/2;
+    if(along<=(keep?3:.35)&&across<=(keep?2:.35))return fort;
+    if(along<=(keep?9:5)&&wallDistance(u,v)<=(keep?3.5:2.54))return fort;
+  }
+  return null;
 }
 export {forts,threshold,paths,links,tower14,gateRun,gateNode,approachPath};

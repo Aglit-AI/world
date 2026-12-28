@@ -94,6 +94,15 @@
 </script>
 <!-- No inline handlers: the content policy blocks them. The watchdog above already reports a script that fails to arrive. -->
 <script type="module" src="src/session.js"></script>
+<!-- Dev serves individual modules. Fetch the pinned World graph while main loads.
+     The normal Play path still owns scene creation, recovery and error handling. -->
+<script type="module">
+if (document.getElementById('dev-version') && !new URLSearchParams(location.search).getAll('world').includes('dwamptopia')) {
+  const base=new URL('./berkeley/',document.getElementById('world-entry').src);
+  import(new URL('real.js',base).href).catch(()=>{});
+  import(new URL('surveyAssets.js',base).href).then(m=>m.preload()).catch(()=>{});
+}
+</script>
 <script type="module" id="world-entry" src="src/main.js"></script>
 </body>
 </html>

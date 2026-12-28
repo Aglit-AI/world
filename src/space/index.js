@@ -6,6 +6,7 @@ import {mu,temperature,LIGHT_SPEED} from './physical.js';
 import {bearings} from './bearings.js';
 import {mapNav,mapTrip,mapBrowse} from '../mapControls.js';
 import {objects} from './remnants.js';
+import {stellarClock} from './starSurface.js';
 import {extras,fleet} from './extras.js';
 import {moons,quarter} from './moons.js';
 import {loadMoons} from './models.js';
@@ -27,7 +28,8 @@ import {emit,G as worldState} from '../core.js';
 import {unlockTitle} from '../titles.js';
 import {spacePet} from '../pet/travel.js';
 import {chart} from './chart.js';
-import {regionalSky,starRow} from './starField.js';
+import {regionalSky,starRow,siriusB} from './starField.js';
+import {starDetail} from './stellarCatalog.js';
 import {firmament,radiusOf,horizon} from './sky.js';
 import {INK} from '../anime/look/palette.js';
 import {sceneTime,useOrbitSky} from '../berkeley/astronomy.js';
@@ -100,9 +102,7 @@ function controls() {
 
 function detail(b){
   if(b.craft)return 'SGP4 · '+new Date(b.epoch).toISOString().slice(0,16).replace('T',' ')+' UTC';
-  if(b.type)return t('space.'+b.type,{hole:'Black hole',pulsar:'Pulsar',whiteDwarf:'White dwarf'}[b.type])+
-    (b.mass?' · ≈'+number(b.mass)+' M☉':'');
-  return b.spectrum||'';
+  return starDetail(b)+(b.type==='hole'&&b.mass?' · ≈'+number(b.mass)+' M☉':'');
 }
 let satellites=[],loadedQuarter;
 export async function prepareDestination(id){
@@ -120,7 +120,7 @@ export async function resumeLink(fix){
     !vector(fix.view,4)||Math.abs(Math.hypot(...fix.view)-1)>.001)return;
   const [x,y,z]=fix.pos;
   const fallback={kind:'space',xyz:[x/LY,-z/LY,y/LY],resume:fix};
-  const id=fix.id;
+  const id=fix.id==='HYG 118441'?'Sirius B':fix.id;
   if(typeof id!=='string'||!vector(fix.offset,3)||!vector(fix.rotation,4)||
     ![fix.pitch,fix.yaw,fix.zoom,fix.roll].every(Number.isFinite))return fallback;
   try{
@@ -159,15 +159,20 @@ function catalog(){
     return xyz(Math.cos(ra*rad)*Math.cos(dec*rad),Math.sin(ra*rad)*Math.cos(dec*rad),Math.sin(dec*rad));
   }
   for(const [id,ra,dec,pc,r] of giants){
-    bodies.push({id,host:id.split('-')[0],star:true,radius:r*solar.Sun,center:direction(ra,dec).multiplyScalar(pc*PC),color:new T.Color(0xffa36a)});
+    bodies.push({id,host:id.split('-')[0],star:true,giantCandidate:true,estimatedRadius:true,radius:r*solar.Sun,center:direction(ra,dec).multiplyScalar(pc*PC),color:new T.Color(0xffa36a)});
   }
   bodies.push(...moons.filter(m=>m.parent==='Jupiter'));
   if(loadedQuarter===quarter())bodies.push(...satellites);
+  const aliases={'Sagittarius A*':'Sgr A*','Cygnus X-1':'Cyg X-1',
+    'Crab Pulsar':'PSR B0531+21 PSR J0534+2200','Vela Pulsar':'PSR B0833-45 PSR J0835-4510'};
   for(const [id,ra,dec,pc,type,mass,host,binaryPeriod] of objects){
     bodies.push({id,host,type,mass,binaryPeriod,candidate:!!binaryPeriod&&Number(id.slice(7))>3,
-      alias:id==='Sagittarius A*'?'Sgr A*':id==='Cygnus X-1'?'Cyg X-1':'',center:direction(ra,dec).multiplyScalar(pc*PC),
-      radius:mass?2.95325*mass:type==='whiteDwarf'?5800:12,estimatedRadius:type==='pulsar',star:type!=='hole'});
+      alias:aliases[id]||'',center:direction(ra,dec).multiplyScalar(pc*PC),
+      // Representative neutron-star radii, except the 2024 NICER fit for J0437.
+      radius:type==='hole'?2.95325*mass:id==='PSR J0437-4715'?11.36:12,
+      estimatedRadius:type!=='hole',star:type!=='hole'});
   }
+  bodies.push(siriusB());
   return bodies;
 }
 
@@ -330,7 +335,7 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
       zoom=camera.fov/45;piloting=true;
     }
     motion.free=false;
-    if(G.player.ride?.rocket)G.player.ride.takingOff=false;
+    if(G.player.ride?.space)G.player.ride.takingOff=false;
     if(body.star)register(body);
     return bodies.find(other=>other.id===body.id)||body;
   },topSpeed,manual.velocity,camera);
@@ -471,7 +476,7 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
   }
   function ensureRide(){
     if(!G.player.ride?.space)G.sys.mount?.rideVehicle(rocket,'rocket');
-    if(G.player.ride?.rocket)G.player.ride.takingOff=false;
+    if(G.player.ride?.space)G.player.ride.takingOff=false;
   }
   async function travel(body,spawn=false,site=null) {
     if(signal.aborted||busy||flight||!spawn&&body===current&&model&&!piloting) return;
@@ -615,7 +620,7 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
     }
     if(body?.star&&body.radius){
       const gap=terrain.body===body?terrain.height:observer.distanceTo(body.center)-body.radius;
-      return {body,temp:body.temperature,source:body.catalogTemperature?'NASA Exoplanet Archive':t('space.colorTemp','Estimated from stellar color'),
+      return {body,temp:body.temperature,source:body.temperatureSource||(Number.isFinite(body.temperature)?t('space.colorTemp','Estimated from stellar color'):undefined),
         range:gap>=.01*LY?compactLy(gap):gap>=10000?compactKm(gap,2):distanceKm(Math.max(0,gap))};
     }
     if(body?.minor||body?.craft){
@@ -664,6 +669,8 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
     const now=performance.now(),dt=G.mode!=='play'||G.uiHold||document.hidden||now-prevTime>500?0:Math.min(motion.free||terrain.walking ? .35:.15,(now-prevTime)/1000),date=new Date(sceneTime());
     const elapsed=(now-prevTime)*.001;
     prevTime=now;frameDate=date;
+    const solarDt=study.zoom>1&&!document.hidden?Math.min(.1,elapsed):dt;
+    if(!reduceMotion.matches)stellarClock.value+=solarDt;
     lens+=(study.zoom-lens)*(reduceMotion.matches?1:1-Math.exp(-Math.min(.1,elapsed)*7));
     if(!flight&&now-lastClock>1000){
       lastClock=now;refresh();
@@ -852,7 +859,6 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
     if(riding)rider??=flightRider(bear);
     // Keep the feature alive during an inspection. The ship, navigation
     // and physics remain paused with every other Examine dialogue.
-    const solarDt=study.zoom>1&&!document.hidden?Math.min(.1,elapsed):dt;
     if(terrain.draw(renderer,camera,solarDt,ship,bear,riding,chase,rider,pose))return;
     // A luminous disc fills more of the hull's sky throughout approach.
     const glow=photosphere(terrain.body)?Math.pow(terrain.body.radius/

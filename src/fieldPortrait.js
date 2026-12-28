@@ -4,6 +4,7 @@ import { dressable } from './pet/outfits.js';
 import { G } from './core.js';
 import { nativeSpecies } from './wildlife/nativeSpecies.js';
 import { fieldSketch } from './fieldSketch.js';
+import { menuIcon } from './worldMenu.js';
 
 const cache = new Map(), pending = [];
 let running = false;
@@ -29,6 +30,11 @@ function show(box, url) {
   img.onload = () => box.replaceChildren(img);
   img.src = url;
 }
+// A discovery shouldn't flash another species while its model is loading.
+function placeholder(entry) {
+  return ['art','fossil','material'].includes(entry.kind)
+    ? fieldSketch(entry) : menuIcon('Journal');
+}
 export function portrait(entry) {
   const box = document.createElement('span');
   box.className = 'field-portrait';
@@ -36,14 +42,31 @@ export function portrait(entry) {
   if (entry.image) { show(box, entry.image); return box; }
   const { id, kind } = entry;
   const look = entry.look ?? currentLook(id);
-  const {form,catalog}=entry;
-  const key = JSON.stringify([kind,id,form,catalog,look]);
+  const {form,catalog,taxon,row,name}=entry;
+  const key = JSON.stringify([kind,id,form,catalog,look,taxon]);
   if (cache.has(key)) { show(box, cache.get(key)); return box; }
-  if (kind !== 'pet') box.innerHTML = fieldSketch(entry);
+  if (kind !== 'pet') box.innerHTML = placeholder(entry);
   if (kind === 'art') return box;
-  requests.set(box, { id, kind, key, look, form, catalog, taxon:entry.taxon });
+  requests.set(box, { id, kind, key, look, form, catalog, taxon, row, name });
   observe(box);
   return box;
+}
+
+// The photo studio hides flat ground shadows (<2 cm) and frames a subject
+// with a minimum radius of 20 cm. A life-sized bee can be smaller than both.
+// Fit only this disposable, single-mesh miniature, never a scene actor.
+function fitMiniature(figure) {
+  const obj=figure?.obj;
+  if(!obj?.isMesh)return;
+  if(!obj.geometry.boundingBox)obj.geometry.computeBoundingBox();
+  const {min,max}=obj.geometry.boundingBox;
+  const height=(max.y-min.y)*Math.abs(obj.scale.y);
+  const span=Math.max((max.x-min.x)*Math.abs(obj.scale.x),height,(max.z-min.z)*Math.abs(obj.scale.z));
+  if(!(span>0&&Number.isFinite(span)))return;
+  if(span<.5||span>12||height<.02){
+    obj.scale.multiplyScalar(1/span);
+    if(height<span*.025)obj.rotation.x-=.32;
+  }
 }
 
 async function next() {
@@ -55,7 +78,10 @@ async function next() {
       if (!cache.has(key) && G.three?.renderer) {
         const { photographFigure } = await import('./creator/photo.js');
         if (!box.isConnected) continue;
-        const url = photographFigure(await fieldFigure(request),request.kind==='pet');
+        const figure=await fieldFigure(request);
+        if(!box.isConnected||!G.three?.renderer){figure?.free();continue}
+        if(request.kind!=='pet')fitMiniature(figure);
+        const url = photographFigure(figure,request.kind==='pet');
         if (url) {
           if (cache.size >= 64) cache.delete(cache.keys().next().value);
           cache.set(key, url);
@@ -63,7 +89,7 @@ async function next() {
       }
       if (cache.has(key)) show(box, cache.get(key));
     } catch (error) { console.warn('Unable to preview', request.id, error); }
-    if (!cache.has(key) && !box.firstChild) box.innerHTML = fieldSketch(request);
+    if (!cache.has(key) && !box.firstChild) box.innerHTML = placeholder(request);
     break;
   }
   if (pending.length) requestAnimationFrame(next);
@@ -77,6 +103,11 @@ function currentLook(id) {
 export async function fieldFigure(entry, signal = new AbortController().signal) {
   const { id, kind, look = currentLook(id) } = entry;
   if (kind === 'material') return (await import('./sampleFigure.js')).sampleFigure(id);
+  if (kind === 'plant' && entry.row?.[4]==='plant' && entry.row[1]===id &&
+      (entry.catalog===entry.row[0]||entry.catalog==null&&entry.form==='marine')) {
+    const {illustrate}=await import('./wildlife/illustration.js');
+    return signal.aborted?null:illustrate(entry.row,signal);
+  }
   if (kind === 'plant' && Number.isSafeInteger(entry.catalog)) {
     const {hasPlantFigure,plantFigure}=await import('./plantFigure.js');
     if(hasPlantFigure(id))return plantFigure(entry);
@@ -88,9 +119,12 @@ export async function fieldFigure(entry, signal = new AbortController().signal) 
   if (kind === 'plant') return (await import('./plantFigure.js')).plantFigure(entry);
   if (kind === 'art') return (await import('./artFigure.js')).artFigure(entry);
   if (/^catalog_\d+$/.test(id)) {
-    const { animalRow } = await import('./wildlife/distribution.js');
-    if (signal.aborted) return null;
-    let row = await animalRow(id,signal);
+    let row=entry.row;
+    if(!row||'catalog_'+row[0]!==id||row[1]!==entry.taxon){
+      const { animalRow } = await import('./wildlife/distribution.js');
+      if (signal.aborted) return null;
+      row=await animalRow(id,signal);
+    }
     if(!row&&entry.taxon&&!signal.aborted){
       const {exactSpecies}=await import('./wildlife/life.js');
       const candidate=await exactSpecies(entry.taxon,'Animalia',signal);

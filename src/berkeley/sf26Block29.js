@@ -52,19 +52,39 @@ function lofts(b,k){
   for(let a=0;a<bays;a++){
     const s=pitch*(a+.5),w=pitch-(lobby ? .48 : .76)
     slab(s,1.69,.12,w,3.24,.1,dark)
+    // SocketSite 2014 photo above, left edge (medium confidence): pale
+    // projecting piers framing dark inset bays. Cars mask the door.
+    // 2026 OSM anchors fix bay span only. Returns, sash, door hardware
+    // and flush apron below are low-confidence estimates in metres.
+    if(face.n!==3){
+      for(const e of [-1,1]){
+        slab(s+e*(w/2+.065),1.72,.25,.13,3.44,.36,sage)
+        slab(s+e*(w/2-.035),1.71,.28,.07,3.28,.14,steel)
+      }
+      slab(s,3.34,.26,w,.1,.32,trim)
+    }
     if(lobby){
-      slab(s,1.34,.19,1.78,2.64,.08,glass)
+      for(const e of [-1,1]){
+        slab(s+e*.445,1.39,.195,.82,2.37,.07,glass)
+        slab(s+e*.445,.12,.25,.82,.16,.08,steel)
+        for(const y of [.94,1.44])slab(s+e*.11,y,.28,.036,.035,.1,trim)
+      }
+      slab(s,2.64,.25,1.86,.13,.09,steel)
       for(const e of [-.89,0,.89])slab(s+e,1.34,.25,.07,2.64,.09,steel)
       for(const e of [-.11,.11])slab(s+e,1.19,.33,.035,.55,.06,trim)
       slab(s,2.99,.2,1.78,.46,.07,glass)
       slab(s,3.39,.77,l-.12,.12,1.54,steel)
       slab(s,3.31,1.5,l-.15,.08,.08,trim)
-      slab(s,.055,.42,2.1,.11,.82,'#a5a39a')
+      slab(s,.024,.33,1.86,.048,.21,steel)
+      for(const e of [-1,0,1])
+        slab(s+e*.72,.012,.98,.712,.024,1.09,e?'#aaa99e':'#b6b4a9')
     }else if(face.n===3){
       for(let r=0;r<10;r++)slab(s,.21+r*.31,.2,w-.16,.285,.08,r===7?glass:'#687b76')
     }else{
       for(const e of [-1,0,1])slab(s+e*(w-.16)/3,1.84,.19,(w-.16)/3-.08,2.61,.08,glass)
-      slab(s,2.55,.25,w,.08,.08,steel)
+      for(const e of [-1,1])slab(s+e*(w-.16)/6,1.84,.25,.065,2.61,.075,steel)
+      slab(s,2.55,.27,w,.08,.08,steel)
+      slab(s,.49,.29,w,.1,.38,trim)
     }
     for(let r=0;r<3;r++){
       const y=3.58+(r+.5)*step

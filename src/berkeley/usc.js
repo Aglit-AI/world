@@ -94,11 +94,14 @@ function facade({base,box,tri,quad},x,z,nx,nz){
   const p=(a,y,d)=>[x+nz*a+nx*d,base+y,z-nx*a+nz*d];
   const slab=(a,y,w,h,col,d=.12,t=.14)=>box(...p(a,y,d),w,h,t,yaw,col);
   function arch(a,y,w,h,col=glass,d=.14,border=.19,open=0){
-    const r=w/2,spring=y+h-r;
-    slab(a,(y+open+spring)/2,w,spring-y-open,col,d,.08);
+    // The fallback tower's inner arch is wider than twice the
+    // available head. Preserve the crown but flatten its fan so neither
+    // the infill nor a negative-height backing slab crosses the door.
+    const r=w/2,rise=open?Math.min(r,h-open):r,spring=y+h-rise;
+    if(spring>y+open)slab(a,(y+open+spring)/2,w,spring-y-open,col,d,.08);
     if(open)for(const s of [-1,1])slab(a+s*(w+2.4)/4,y+open/2,(w-2.4)/2,open,col,d,.08);
     for(const side of [-1,1])slab(a+side*(r+border/2),(y+spring)/2,border,spring-y,stone,d+.04,.12);
-    const at=(i,radius,depth)=>p(a+radius*Math.cos(i*Math.PI/12),spring+radius*Math.sin(i*Math.PI/12),depth);
+    const at=(i,radius,depth)=>p(a+radius*Math.cos(i*Math.PI/12),spring+(rise+(radius-r))*Math.sin(i*Math.PI/12),depth);
     for(let i=0;i<12;i++){
       tri(p(a,spring,d+.04),at(i,r,d+.04),at(i+1,r,d+.04),col);
       quad(at(i,r,d+.1),at(i,r+border,d+.1),at(i+1,r+border,d+.1),at(i+1,r,d+.1),stone);

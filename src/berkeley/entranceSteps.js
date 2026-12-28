@@ -1,3 +1,4 @@
+import {stacksTerrace} from './stacksTerrace.js';
 import {doeNorth} from './doeNorth.js';
 import {corySteps,onCorySteps} from './corySteps.js';
 import {hallApproaches} from './fittedHall.js';
@@ -7,14 +8,24 @@ import {box as obstacle,createStore} from '../climb/solids.js';
 // Width of the flight, upper apron, step count, tread depth, landing lift.
 // The survey includes terrain, but it doesn't resolve individual stone courses.
 const plan={
+  // McLaughlin east steps and flanking column bases. Estimated from
+  // Berkeley Engineering's Facilities east view. F2 accessible entry
+  // remains on the north O'Brien Breezeway, not this ceremonial flight.
+  mclaughlin:[4.45,1.86,6,.33,1.16],
   doe:[13.4,4.6,9,.42,.98],wheeler:[30,2.75,9,.49,1.02],
   sproul:[18.5,3.25,12,.52,1.68],bancroft:[6,2.3,6,.42,.66],
   south:[5.1,3.9,12,.39,2.12]
 };
 export function entranceSteps(list,ground,city,offset,group,box,quad,brass,signs,compact){
   const routes=[],store=offset&&(city.userData.climb??=createStore());
+  let terrace;
+  if(list.some(b=>b.steps?.stacksTerrace)){
+    group(-99,-70);
+    terrace=stacksTerrace({box,quad,ground,city,store,offset,brass});
+  }
   for(const b of list){
-    const spec=b.styleInfo?.spec;
+    const spec=b.name==='McLaughlin Hall'&&b.rim[0].length===9?
+      ['mclaughlin',5,7]:b.styleInfo?.spec;
     if(!spec||!plan[spec[0]])continue;
     const [kind,start,end]=spec,[width,apron,count,depth,lift]=plan[kind];
     const r=b.rim[0],[x,z]=r[start],[a,c]=r[end%r.length],length=Math.hypot(a-x,c-z);
@@ -114,6 +125,10 @@ export function entranceSteps(list,ground,city,offset,group,box,quad,brass,signs
   const cory=list.some(b=>b.name==='Cory Hall')?corySteps(ground,group,box,quad):null;
   const hall=list.some(b=>b.name==='Evans Hall')?hallApproaches(ground,group,box,quad,store,offset,signs,compact):null;
   return (x,z,y,treads)=>{
+    const patio=terrace?.(x,z,treads);
+    // Keep the full outline for planting masks. During play use the
+    // height-limited climb contacts, never an unconditional overhead deck.
+    if(patio!=null)return store&&y!==-1000?y:patio;
     if(cory&&onCorySteps(x,z))return cory(x,z,treads);
     if(hall)y=hall(x,z,y,treads);
     for(const s of routes){

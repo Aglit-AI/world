@@ -4,7 +4,7 @@ import {miniature} from './miniatures.js';
 import {handmade} from './handmade.js';
 import {wallDetail} from './wallDetail.js';
 
-// Adapted from / Chemistry, chem-walk-1.
+// Adapted from Chemistry, chem-walk-1.
 // Only the public arrival bay fits the pilot's single streamed aperture.
 // No laboratory, bridge, library, party-wall connection or upper-floor access.
 const designs=new Map([
@@ -31,7 +31,13 @@ export function chemistryEntry(b,door,site,depth,half){
   return {name:b.name,site,depth,half,ceiling,yaw:door.normal-Math.PI/2,outward:door.normal,
     offset:.8,radius:1,exit:'Outside',inferred:true,doorType:door.doorType??'unknown',
     create(origin,floor,site,yaw){
-      return arrival(origin,floor,site,yaw,b.name,spec,depth,half,ceiling);
+      const room=arrival(origin,floor,site,yaw,b.name,spec,depth,half,ceiling);
+      // Bind the physical owner at mount. The pilot can reuse its inferred
+      // venue for another hall. Only the artist can move the leaf and its
+      // matching contact together. The pilot handles timing and reversals.
+      if(typeof door.setEntranceProgress==='function')
+        room.setEntranceProgress=door.setEntranceProgress.bind(door);
+      return room;
     }};
 }
 function arrival(origin,floor,site,yaw,name,spec,D,B,H){
@@ -111,14 +117,10 @@ function arrival(origin,floor,site,yaw,name,spec,D,B,H){
   const id='G',plans=[{building:'campus-slot-'+slot,id,y:0,...estimate,
     frame:{origin:'streamed sill',unit:'m',x:'along frontage',z:'inward'},
     rooms:[{name:basis,x:-B,z:0,w:2*B,d:D,kind:'hall'}],doors:[[0,0,2.4,0]],links:[],furniture}];
-  // Keep glass IDs tied to this doorway, not the reusable public-room prompt.
+  // This ID identifies the aperture only. The shell owns its panes and
+  // contacts, including Stanley’s already parked pair. A primary map pin
+  // alone supplies neither a moving panel nor an optical measurement.
   const chemistryDoor={id:room,authored:true};
-  for(const sign of [-1,1]){
-    parts.push({...estimate,id:room+'/leaf/'+sign+'/top',glass:true,kind:'tinted',
-      visibility:.885,transmission:null,collision:'moving-leaf',revision:'chem-glass-1',
-      basis:'Public window material estimate. No measured transmission.',
-      next:'Confirm pane extent and tint on the selected entrance'});
-  }
   return {group,store,floor,seats,chemistryDoor,solids:createSolids([store]),
     mapAt:(u,v)=>({id,plans,x:v,z:-u,name,room:basis}),
     dispose(){group.removeFromParent();mesh.geometry.dispose();mesh.material.dispose()}};

@@ -1,3 +1,4 @@
+import {doeTerracePlanting} from './doeTerracePlanting.js';
 import {bayShrub,gardenShrubs} from './plantIdentity.js';
 import {besideDurantPlant} from './durantGarden.js';
 import {crownRadius,treeHeight as heights} from './crown.js';
@@ -54,7 +55,8 @@ function fitTree(x,z,h,n,fits){
 
 // Run once when assembling campus. Only accepted plantings contribute to
 // baked shadows, collision and the squirrel routes.
-export function campusTrees(data,kit,rand,ground,inside,soil){
+export function campusTrees(data,kit,rand,ground,inside,soil,city,offset){
+  const terraceShrubs=[];
   const fits=data.treeFits,trees=[],shade=[];
   // Retain the surveyed tree count, heights and exclusion radii. Infer the
   // dark evergreen canopy only beside the mapped branches of Strawberry Creek.
@@ -84,6 +86,7 @@ export function campusTrees(data,kit,rand,ground,inside,soil){
       if(besideDurantPlant(u,v))continue;
       const name=bayShrub(u,v,j===0),[mesh,tint,rise]=gardenShrubs.get(name);
       kit.put(mesh,u,ground(u,v)-.13,v,a,size,size*rise,size,tint,name);
+      if(u> -125&&u< -90&&v> -101&&v< -70)terraceShrubs.push([u,v,crownRadius.bush*size]);
     }
   }
   // The separate trunk survey includes small trees missed by the canopy scan.
@@ -101,6 +104,7 @@ export function campusTrees(data,kit,rand,ground,inside,soil){
     trees.push([x,z,tree.h*heights[tree.key]]);
     shade.push({x,z,r:tree.r,s:.56});
   }
+  if(city)doeTerracePlanting(city,data,kit,ground,soil,trees,shade,terraceShrubs,offset);
   data.trees=trees;
   return shade;
 }

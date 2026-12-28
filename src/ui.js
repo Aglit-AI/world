@@ -1,5 +1,6 @@
+import {entryMark} from './submaps/entryMark.js';
 import {indoorMap} from './indoorMap.js';
-import {indoorMini} from './submaps/mini.js';
+import {indoorMini,miniDestination} from './submaps/mini.js';
 import {distanceKm,shortDistance} from './distance.js';
 import {landReadings,showLocality,formatTemperature} from './weather/landReadings.js';
 import {inWater,flightElevation} from './pet/travel.js';
@@ -519,7 +520,7 @@ const hud = {
   slowT: 0, trackSig: '', buffSig: '', hintSig: '', purseSig: '', skySig: '',
   flash: { t: 0, dur: 0, alpha: 0 }, comboShown: 0, focusRef: null, focusSig: '',
   bossPhases: 0, fpsT: 0, fpsN: 0, lowHp: 0, denyT: 0, shrineT: 0, saveT: 0,
-  beacon: { has: false, x: 0, y: 0, z: 0, label: '' },
+  beacon: { has: false, onMap: false, x: 0, y: 0, z: 0, label: '' },
 };
 const RING_SK = 2 * Math.PI * 17, RING_ST = 2 * Math.PI * 15;
 export function itemDenied() {
@@ -563,9 +564,11 @@ function buildHud() {
   const q = (s) => L.querySelector(s);
   hud.mini = q('.mini'); hud.miniMap = q('.mini-map'); hud.miniFx = q('.mini-fx'); hud.miniN = q('.mini-n');
   hud.skyIc = q('.sky-ic'); hud.skyTime = q('.sky-time'); hud.skyWx = q('.sky-wx');
-  hud.mini.onclick = () => {
+  hud.mini.onclick = event => {
     if (G.mode !== 'play' || G.uiHold || justArrived()) return;
+    hud.indoorPick=miniDestination(event,G.sys.real?.indoorMap);
     click(); ACT.launch('map');
+    hud.indoorPick=null;
   };
   if (typeof ResizeObserver !== 'undefined') {
     new ResizeObserver(() => { hud.miniS = 0; }).observe(hud.mini);
@@ -731,7 +734,9 @@ function updateHud(dt) {
   }
   if (!G.sys.space && (G.player.grounded || (G.player.state==='glide' &&
       ((!G.intent.jumpHeld && !upward) || !highFlight)))) climbArmed=true;
-  if (climbArmed && !launching && highFlight && (upward || G.intent.jumpHeld)) {
+  const burning=p.ride?.space&&(G.intent.boost||G.intent.moveZ>.05||p.ride.takingOff);
+  if (climbArmed && !launching && highFlight && (upward || G.intent.jumpHeld || burning) &&
+      performance.now()>=flightRetryAt) {
     climbArmed=false;
     launchRocket();
   }
@@ -786,7 +791,7 @@ function setBossPhase(phase) {
 
 /** 5 Hz refresh of everything that changes slowly or is costly to compute. */
 function refreshSlow(heroId) {
-  setCls(hud.tbDrop, 'show', G.sys.space ? G.sys.space.canDescend : (G.player.state === 'climb' || G.player.state === 'glide'));
+  setCls(hud.tbDrop, 'show', G.sys.space ? G.sys.space.canDescend : (!!G.sys.real?.underwater || G.player.state === 'climb' || G.player.state === 'glide'));
   const wet=G.sys.real&&(G.player.state==='swim'||G.sys.real.underwater);
   const land=(!G.sys.space||G.sys.space.earthMap)&&!wet&&G.sys.real;
   const elevation=G.sys.space?.elevation??(land&&G.player.ride?.space?flightElevation(G):undefined);
@@ -826,7 +831,7 @@ function refreshSlow(heroId) {
     hud.skyIc.setAttribute('aria-label',t('dive.elevation','Elevation'));
     const c=G.sys.real.waterTemperature?.(depth);
     setTxt(hud.skyTime,elevation+(Number.isFinite(c)?' · ≈'+formatTemperature(c):''));
-    hud.skyTime.title=Number.isFinite(c)?'NOAA WOA23 · 1991–2020 · '+elevation:'';
+    hud.skyTime.title=Number.isFinite(c)?'NOAA WOA23 · 1991–2020 annual average · 1° grid · '+elevation:'';
     setTxt(hud.skyWx,name);
     hud.skyWx.title=[name,elevation].filter(Boolean).join(' · ');
   }else{
@@ -920,7 +925,11 @@ function refreshTracker() {
     if (step.objectives.length > 1 || max > 1) rows += '<div class="tr-obj' + (done ? ' done' : '') + '"><i></i><span>' + msg('quest.' + id + '.step.' + a.step + '.objective.' + i, objLabel(o)) + '</span>' + (max > 1 ? '<b>' + cur + '/' + max + '</b>' : '') + '</div>';
     if (!done && !bc.has) {
       const m = core.objectiveMarker(o);
-      if (m) { bc.has = true; bc.x = m.x; bc.z = m.z; bc.y = Math.max(core.heightAt(m.x, m.z), 0) + 2.4; }
+      if (m) {
+        bc.has = true;
+        bc.onMap = o.type !== 'talk' || o.npc === MAP_NPC_ID;
+        bc.x = m.x; bc.z = m.z; bc.y = Math.max(core.heightAt(m.x, m.z), 0) + 2.4;
+      }
     }
   }
   if (sig !== hud.trackSig) {
@@ -965,11 +974,12 @@ function refreshHints() {
   const free = dev === 'kbm' && !G.intent.pointerLocked;
   const inFlight=G.sys.space?.airborne;
   const rocket=inFlight||G.player.ride?.space;
-  const sig = dev + st + (inFlight?'boost':rocket?'r':'') + (free ? 'f' : '');
+  const interactKey = G.focus?.kind === 'mount' ? 'R' : 'F';
+  const sig = dev + st + interactKey + (inFlight?'boost':rocket?'r':'') + (free ? 'f' : '');
   if (sig === hud.hintSig) return;
   hud.hintSig = sig;
   const pad = dev === 'gamepad';           // key caps on the buttons follow the device in use
-  setTxt(hud.prKey, pad ? 'LB' : 'F'); setTxt(hud.skill.key, pad ? 'Y' : 'E'); setTxt(hud.ult.key, pad ? 'RB' : 'Q');
+  setTxt(hud.prKey, pad ? 'LB' : interactKey); setTxt(hud.skill.key, pad ? 'Y' : 'E'); setTxt(hud.ult.key, pad ? 'RB' : 'Q');
   const set = HINTS[dev];
   let h = '';
   if (set) {
@@ -1034,6 +1044,7 @@ function mPlace(dx, dz, cy, sy, ppm, half, clampRim) {
   _mx = half + rx; _my = half + ry;
   return _min || clampRim;
 }
+const MAP_NPC_ID = 'lucas_npc';
 function updateMinimap() {
   if (!hud.miniS) measureMini();
   const S = hud.miniS;
@@ -1078,11 +1089,12 @@ function updateMinimap() {
   const npcs = G.npcs;
   for (let i = 0; i < npcs.length; i++) {
     const n = npcs[i];
-    if (n.visible === false) continue;
+    if (n.id !== MAP_NPC_ID || n.visible === false) continue;
     const dx = n.x - p.x, dz = n.z - p.z;
     if (dx * dx + dz * dz > R2 || !mPlace(dx, dz, cy, sy, ppm, half, false)) continue;
-    if (n.marker === 'quest' || n.marker === 'turnin') mStar(ctx, _mx, _my, 6, n.marker === 'quest' ? '#ffc83a' : '#3fd0c0');
-    else mDot(ctx, _mx, _my, 3.2, n.marker === 'shop' ? '#ff8fb0' : '#3fd0c0', INK);
+    const color = '#4285ff';
+    if (n.marker === 'quest' || n.marker === 'turnin') mStar(ctx, _mx, _my, 6, color);
+    else mDot(ctx, _mx, _my, 3.2, color, INK);
   }
   const en = G.enemies;
   for (let i = 0; i < en.length; i++) {
@@ -1094,7 +1106,7 @@ function updateMinimap() {
     if (e.boss) mDot(ctx, _mx, _my, 2, '#fff8ea', null);
   }
   const bc = hud.beacon;
-  if (bc.has && mPlace(bc.x - p.x, bc.z - p.z, cy, sy, ppm, half, true)) {
+  if (bc.has && bc.onMap && mPlace(bc.x - p.x, bc.z - p.z, cy, sy, ppm, half, true)) {
     const pulse = 1 + 0.18 * Math.sin(ui.clock * 4);
     mStar(ctx, _mx, _my, (_min ? 7.5 : 5.5) * pulse, '#ffe95e');
   }
@@ -1112,7 +1124,15 @@ function miniPlayer(ctx,half,yaw){
   ctx.fillStyle = '#fff8ea'; ctx.fill(); ctx.lineWidth = 1.8; ctx.strokeStyle = INK; ctx.lineJoin = 'round'; ctx.stroke();
   ctx.restore();
 }
+// Same village thresholds as the civilian shelter routes.
+const islandDoors=(VILLAGE.buildings||[]).filter(b=>['house','inn','hall','smithy'].includes(b.kind)).map(b=>{
+  const yaw=b.yaw||0;
+  return {x:b.x+Math.sin(yaw)*b.d/2,z:b.z+Math.cos(yaw)*b.d/2,yaw};
+});
 function drawIslandLocations(ctx, p, cy, sy, ppm, half, R2) {
+  for(const d of islandDoors){
+    if(mPlace(d.x-p.x,d.z-p.z,cy,sy,ppm,half,false))entryMark(ctx,_mx,_my,G.cam.yaw-d.yaw);
+  }
   const w = G.world;
   for (let i = 0; i < SHRINES.length; i++) {
     const s = SHRINES[i], dx = s.x - p.x, dz = s.z - p.z;
@@ -1655,7 +1675,7 @@ const MENU_META = {
   storefront: ['', 'board'], business: ['', 'board'],
   friends: ['Friends', 'heart'],
   art: ['Art', 'board'], passport: ['Passport', 'quest'], survey: ['Survey', 'board'], explore: ['Explore', 'map'], controls: ['Controls', 'menu'], pause: ['Menu', 'menu'], map: ['Map', 'map'], character: ['Character', 'hero'],
-  quests: ['Journal', 'quest'], speciesMap: ['Species map', 'map'], journey: ['Account', 'save'], shop: ['Shop', 'glint'], cooking: ['Cookpot', 'pot'],
+  quests: ['Journal', 'quest'], speciesMap: ['Locations', 'map'], journey: ['Account', 'save'], shop: ['Shop', 'glint'], cooking: ['Cookpot', 'pot'],
   forge: ['Forge', 'anvil'], loom: ['The Skyloom', 'loom'], commissions: ['Warden Board', 'board'], settings: ['Settings', 'gear'],
 };
 const QUICK_MENUS = ['character', 'quests', 'map'];
@@ -1749,11 +1769,11 @@ function renderMenuFrame() {
   let name = id === 'business' ? menu.arg.name : t('menu.' + id, meta[0]);
   if (id === 'shop' && SHOPS[menu.arg]) name = SHOPS[menu.arg].name;
   if (id === 'map' && G.sys.space && !menu.arg?.fieldRegion) name = t('space.Earth','Earth');
-  else if (id === 'map' && G.sys.real) name = menu.arg?.fieldRegion?.taxon ?
-    t('guide.real','Possible Locations') : t('space.Earth','Earth');
+  else if (id === 'map' && G.sys.real) name = (menu.arg?.fieldRegion?.taxon||menu.arg?.fieldRegion?.locationPreview) ?
+    t('guide.real','Locations') : t('space.Earth','Earth');
   const purse = id === 'quests' && G.sys.real?.map && globalThis.DecompressionStream ?
     '<button type="button" class="journal-map-link" data-act="speciesMap">' + menuIcon('Map') +
-      msg('menu.speciesMap','Species map') + '</button>' : ['shop', 'forge', 'loom'].includes(id) ? '<div class="menu-purse"></div>' : '';
+      msg('menu.speciesMap','Locations') + '</button>' : ['shop', 'forge', 'loom'].includes(id) ? '<div class="menu-purse"></div>' : '';
   ui.L.menu.innerHTML = menuFrame(id, '<span>' + esc(name) + '</span>', !!menu.returnTo, purse);
   menu.body = ui.L.menu.querySelector('.menu-body');
   menu.purse = ui.L.menu.querySelector('.menu-purse');
@@ -1925,6 +1945,12 @@ ACT.launch = action => {
 ACT.close = () => closeMenu();
 // An action that enters play should leave the entire panel stack.
 function resumeGame() { menu.returnTo = null; closeMenu(); }
+on('map:report',({name})=>{
+  if(!G.sys.net)return toast(t('menu.chatLoading','Chat is still loading.'),'info');
+  menu.hadLock=false;
+  resumeGame();
+  emit('lucas:ask',{building:name});
+});
 ACT.dismiss = resumeGame;
 ACT.together = () => { resumeGame(); emit('net:open', {}); };   // src/net/panel.js
 ACT.myworld = () => { resumeGame(); if (G.sys.homemade?.inside) G.sys.homemade.leave(); };
@@ -2271,6 +2297,7 @@ export function petEquipment(close) {
 
 
 let launching = false, flightWarm=false, climbArmed = true, lastFlightHeight = Infinity;
+let flightRetryAt=0,flightRetryDelay=0;
 // Measured above local ground, so a mountaintop alone cannot trigger a switch.
 function canSwitchToSpace(fromMap=false,threshold=120) {
   const p=G.player;
@@ -2297,12 +2324,19 @@ async function launchRocket(origin,destination) {
     const departure=!destination&&direct?await flight.departureModel():null;
     if(departure&&!canSwitchToSpace()){departure.discard();climbArmed=true;return;}
     flight.launch(G,resumeGame,direct,destination,departure);
+    flightRetryAt=flightRetryDelay=0;
     climbArmed=false;
     if (origin) resumeGame();
   } catch (error) {
     console.warn('[space]',error);
-    toast(t('space.failed','Download failed. Please try again.'),'info');
+    if(origin||!flightRetryDelay)toast(t('space.failed','Download failed. Please try again.'),'info');
+    if(!origin){
+      flightRetryDelay=Math.min(30000,flightRetryDelay*2||1500);
+      flightRetryAt=performance.now()+flightRetryDelay;
+    }
   } finally {
+    // An interrupted load must not strand a held burn in local flight.
+    if(!origin&&!G.sys.space)climbArmed=true;
     launching = false;
     if (origin) {
       origin.disabled = false;
@@ -2560,13 +2594,13 @@ function mapMarkersHtml() {
   }
   h += waypointMarkers();
   for (const n of G.npcs) {
-    if (n.visible === false) continue;
+    if (n.id !== MAP_NPC_ID || n.visible === false) continue;
     const def = n.def || NPCS[n.id] || {};
     const m = MARK_ICON[n.marker];
     h += mk(n.x, n.z, 'mk-npc' + (m ? ' has' : ''), m ? icon(m[0], m[1]) : '<i></i>', 'npc:' + n.id, def.name || '');
   }
   const bc = hud.beacon;
-  if (bc.has) h += mk(bc.x, bc.z, 'mk-obj', icon('lumen', '#ffe95e'), 'obj', 'Tracked objective');
+  if (bc.has && bc.onMap) h += mk(bc.x, bc.z, 'mk-obj', icon('lumen', '#ffe95e'), 'obj', 'Tracked objective');
   if (G.sys.home && G.sys.home.mapMark) { const q = G.sys.home.mapMark(); if (q) h += mk(q.x, q.z, 'mk-home go', q.icon, 'home', q.name + ' · click to go there'); }
   if (G.sys.worldboss) h += G.sys.worldboss.mapHtml(mk, icon);   // world foes (src/worldboss)
   if (G.sys.village) h += G.sys.village.mapHtml(mk);              // player villages (src/village)
@@ -2760,16 +2794,27 @@ SCREENS.map = {
       earthBack.setAttribute('aria-label',earthBack.title);
       earthBack.innerHTML=menuIcon('Back');
       earthBack.onclick=()=>{select.value='earth';show('earth');select.focus()};
-      ui.L.menu.querySelector('.menu-title > span').replaceWith(earthBack,select);
+      const heading=ui.L.menu.querySelector('.menu-title');
+      const siteTitle=heading.querySelector('span');
+      const menuBack=heading.parentElement.querySelector('.world-back');
+      if(indoor)siteTitle.textContent=indoor.name;
       let revision=0;
       function show(layer){
         const request=++revision;
-        earthBack.hidden=layer!=='indoor';
+        // A plan has a static title. Detach the picker entirely so neither
+        // its arrow nor its keyboard shortcuts are available inside.
+        if(layer==='indoor'){
+          menuBack?.remove();
+          heading.replaceChildren(earthBack,siteTitle);
+        }else if(select.parentNode!==heading){
+          if(menuBack)heading.before(menuBack);
+          heading.replaceChildren(select);
+        }
         clearMapView();body.replaceChildren();
         if(layer==='earth')return earth();
         if(layer==='indoor'){
           // Keep the plan renderer with the HUD even after a live version rolls off.
-          mapView.release=indoorMap(body,indoor,G.cam.yaw);
+          mapView.release=indoorMap(body,indoor,G.cam.yaw,hud.indoorPick,resumeGame);
           return;
         }
         if(G.sys.space){

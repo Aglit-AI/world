@@ -13,7 +13,7 @@ export function materialLayer(view,side,data,center){
   const title=document.createElement('b'),note=document.createElement('p');
   title.textContent=data.name;
   note.setAttribute('role','status');
-  note.textContent=t('guide.locationsLoading','Loading possible locations…');
+  note.textContent=t('guide.locationsLoading','Loading locations…');
   side.replaceChildren(title,note);
   view.closest('.atlas').classList.add('observations');
   let closed=false,points=[],selected;
@@ -78,7 +78,7 @@ export function materialLayer(view,side,data,center){
     for(const [label,url] of materialSources(data.id))source(label,url);
     buttons.firstElementChild?.click();
   }).catch(()=>{
-    if(!closed)note.textContent=t('guide.locationError','Possible locations could not load. Reopen the map to try again.');
+    if(!closed)note.textContent=t('guide.locationError','Locations could not load. Reopen the map to try again.');
   });
   return draw;
 }

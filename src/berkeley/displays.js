@@ -29,7 +29,54 @@ export function display(type,{piece,quad,point,w,h,seed}){
     shelf(.042);
     box(.5,.045,.94,.012,gold,1.12,.025);
 
-    if(type==='books'){
+    if(type==='fashion'){
+      box(.5,.85,.88,.026,ink);
+      for(const u of [.27,.71]){
+        const fabric=tone(u<.5?1:4);
+        line(u,.85,u,.76,cream);
+        taper(u,.64,.4,.16,.12,fabric);
+        taper(u,.23,.32,.24,.42,fabric);
+        taper(u,.22,.32,.32,.03,cream,1);
+        line(u-.06,.75,u,.7,cream,1);
+        line(u+.06,.75,u,.7,cream,1);
+      }
+    }else if(type==='salon'){
+      oval(.5,.62,.58,.64,gold);oval(.5,.62,.52,.58,sky,1);
+      line(.36,.54,.54,.8,cream,1.02,.04);
+      box(.5,.16,.07,.19,ink,1.06);box(.5,.11,.47,.04,ink,1.07);
+      box(.5,.29,.44,.18,tone(1),1.055);box(.5,.21,.53,.07,ink,1.09);
+    }else if(type==='jewelry'){
+      taper(.5,.08,.55,.29,.19,ink);taper(.5,.27,.29,.68,.42,ink);
+      taper(.5,.69,.68,.23,.12,ink);
+      for(const s of [-1,1])line(.5+s*.17,.77,.5,.44,gold,1,.036);
+      oval(.5,.42,.095,.115,cream,1.02);
+    }else if(type==='devices'||type==='shoes'){
+      for(let j=0;j<2;j++){
+        if(j)shelf(.45);
+        for(const u of [.26,.73]){
+          const y=.07+j*.41;
+          if(type==='devices'){
+            box(u,y+.155,.22,.31,ink);box(u,y+.16,.186,.245,tone(j),.98,.03);
+            line(u-.07,y+.15,u+.02,y+.26,cream);
+          }else{
+            taper(u,y+.038,.4,.18,.128,tone(j),1);
+            taper(u,y,.42,.4,.044,cream,1.015);
+            box(u-.057,y+.15,.14,.08,tone(j),1,.045);
+          }
+        }
+      }
+    }else if(type==='goods'){
+      // Unknown stock stays abstract instead of turning every store into a grocer.
+      for(let j=0;j<2;j++){
+        const y=.065+j*.365;
+        if(j)shelf(y-.02);
+        for(let i=0;i<3;i++){
+          const u=.19+.31*i,tall=.14+.04*((variant+i+j)%4);
+          box(u,y+tall/2,.23,tall,tone(i+j));
+          box(u,y+tall*.6,.13,.033,cream,.96,.02);
+        }
+      }
+    }else if(type==='books'){
       for(let row=0;row<2;row++){
         const base=.064+.43*row;
         if(row)shelf(base-.022);

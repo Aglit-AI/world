@@ -52,12 +52,28 @@ export function oslo({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
         const r=(a/.56)**2+((h-1.85)/1.11)**2;
         return .62-depth/(1+exp((r-.955)*26));
       }
-      grid(46,64,(u,v)=>{const a=(u-.5)*1.35,h=v*3;return [a,h,relief(a,h)]},marble);
-      for(const s of [-1,1]){
-        grid(7,16,(u,v)=>[s*(.675+.067*sin(PI*u)*cos(v*21+u*7)),3*v,.62-1.24*u],0xc7c4b7);
-        grid(12,6,(u,v)=>[(u-.5)*1.35,s>0?3:0,.62-v*1.24],marble);
-      }
-      block(0,1.47,-.62,1.35,3.06,.04,0xcdcabb);
+      // Kvaal's full view shows a falling crown and a chipped lower flank.
+      // Share the boundary samples so the rough shell meets the hollow.
+      const front=(u,v)=>{
+        const t=2*u-1;
+        const crown=3-.18*u*u-.042*sin(PI*u)**2+.012*sin(37*u)*sin(PI*u);
+        const h=v*crown;
+        const ankle=Math.max(0,1-h/1.05);
+        const a=t*(.68+.046*ankle-.056*v**6+.016*sin(39*v+4*t)+.008*cos(83*v));
+        const rough=Math.min(1,Math.max(0,((a/.56)**2+((h-1.85)/1.11)**2-.89)*4));
+        const chip=.018*sin(102*u+31*v)*cos(93*v)-.105*ankle*u;
+        return [a,h,relief(a,h)+rough*chip];
+      };
+      const flank=(u,v,d)=>{
+        const [a,h,b]=front(u,v);
+        return [a*(1-.13*d),h,b-(b+.64)*d];
+      };
+      grid(46,64,front,marble);
+      grid(46,64,(u,v)=>flank(1-u,v,1),0xcdcabb);
+      grid(1,64,(d,v)=>flank(0,v,1-d),0xc7c4b7);
+      grid(1,64,(d,v)=>flank(1,v,d),0xbdbbab);
+      grid(46,1,(u,d)=>flank(u,1,d),0xe6e3d6);
+      grid(46,1,(u,d)=>flank(u,0,1-d),0xc7c4b7);
       contact(0,0,1.42,1.28,3);
       break;
     }
@@ -423,7 +439,23 @@ export function oslo({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
         for(let i=0;i<4;i++){
           const z=.079+.032*i,h=.157-.016*i;
           beam(pt(-.039,h,z),pt(.039,h-.01,z+.016),.006,shine,.005,5);
-          if(turn)beam(pt(-.047,-.002,z),pt(.047,-.002,z),.005,crease,.005,4);
+        }
+        // Only the two free feet expose their tread. Leave the meeting
+        // soles planar at the balance point. Split lugs flank a worn channel.
+        if(turn){
+          for(const s of [-1,1]){
+            for(const z of [-.061,-.026,.011,.093,.13,.167,.204,.239]){
+              const w=z<.02?.049:z>.22?.052:.061;
+              const lug=(h,k)=>[[.009,.003],[w,-.012],[w,.011],[.009,.025]]
+                .map(([x,d])=>pt(s*x*k,h,z+d*k));
+              loft([lug(.002,1),lug(-.009,.93)],sole);
+            }
+            // Raised patina along the heel counter and the curved toe seam.
+            tube([pt(s*.054,.069,-.065),pt(s*.069,.084,.002),
+              pt(s*.061,.13,.047),pt(s*.053,.15,.067)],.006,edge,false,5,6);
+            tube([pt(s*.061,.063,.17),pt(s*.056,.074,.209),
+              pt(s*.031,.078,.244),pt(0,.078,.259)],.006,shine,false,5,6);
+          }
         }
       };
       shoe(axis,datum,.005,0,-1);shoe(axis,datum,.005,0,1);

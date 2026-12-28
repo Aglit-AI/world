@@ -1,8 +1,8 @@
 // Public, coarse area records only. City IDs are release-local, numeric taxon IDs persist.
 import {regionalBirdCell,regionalBirdAreas} from './birdRanges.js';
 import {readPage} from '../speciesReader.js';
-import {cellAt,cellRows,rangeCells,marineCells,areaDirectory,surveyRows} from './grid.js';
-import {lifeReference,colStart,fishIdentity} from './life.js';
+import {cellAt,cellRows,rangeCells,marineCells,areaDirectory,surveyRows,taxonName,cubeCells} from './grid.js';
+import {lifeReference,fieldReference,colStart,fishIdentity,exactSpecies} from './life.js';
 
 export function inArea(city,lat,lon){
   if(typeof city==='number')return cellAt(lat,lon)===city;
@@ -30,23 +30,97 @@ export async function animalRow(id,signal=new AbortController().signal){
   return fish.find(row=>row[0]===num);
 }
 
+// These are fitted plantings. The public approach is deliberately separate
+// from survey radii, a player's saved sighting and the plant's native range.
+export function gardenArea(scientific){
+  if(['Quercus suber','Magnolia × soulangeana','Dietes bicolor'].includes(scientific)){
+    return {name:'Durant Hall · Berkeley',lat:37.87093,lon:-122.25989,radius:.15,zoom:17};
+  }
+}
+
+// Look only at the exact name in the indexed OBIS catalogue. Reject
+// homonyms and conflicting classifications, even when the label matches.
+async function aquaticMatch(scientific,kingdom,family,signal){
+  const {seaSearch}=await import('./seaCatalog.js');
+  const stream=await seaSearch(scientific,signal);
+  const batch=await stream.next();
+  const matches=batch.filter(row=>row[1]===scientific);
+  if(matches.length!==1||(!stream.done&&batch.at(-1)[1]===scientific))return;
+  const [row]=matches;
+  if(row.life.kingdom!==kingdom||family&&row[6]&&row[6]!==family)return;
+  return row[0];
+}
+
+// Called only by Locations, never while opening the Journal or paging the
+// catalogue. Preserve direct survey evidence when a crosswalk is missing.
+export async function journalRange({scientific,group,local,surveyId,sites,kingdom,family,catalogId},signal){
+  const plant=group==='Plantae';
+  const garden=plant&&gardenArea(scientific);
+  const extra=garden?[garden]:[];
+  if(sites)extra.push(...sites);
+  const compressed=!!globalThis.DecompressionStream;
+  if(!local&&catalogId>=colStart&&compressed){
+    const record=await fieldReference(catalogId,signal).catch(()=>{signal.throwIfAborted();return null});
+    if(record?.[0][1]===scientific)local=catalogId;
+  }
+  if(!local&&plant&&scientific&&compressed){
+    try{
+      if(surveyId){
+        const [cid,accepted]=(await taxonName(surveyId,signal))||[];
+        if(cid){
+          const candidate=colStart+parseInt(cid,36);
+          const [row]=(await lifeReference(candidate,signal))||[];
+          if(row?.[4]==='plant'&&row[1]===(accepted||scientific))local=candidate;
+        }
+      }
+      if(!local&&!kingdom){
+        const match=await exactSpecies(scientific,'Plantae',signal);
+        if(match&&(!family||!match[6]||family===match[6])){
+          catalogId=match[0];
+          local=match.life.local;
+          if(!local&&(await fieldReference(match[0],signal))?.[0][1]===scientific)local=match[0];
+        }
+      }
+    }catch(error){
+      if(signal.aborted||!extra.length)throw error;
+    }
+  }
+  if(!local&&catalogId>=colStart&&compressed){
+    // Match by the numeric identity of the selected Catalogue of Life row.
+    // Coarse occurrence-only taxa have no model page and remain map-only.
+    const record=await cubeCells(catalogId,signal).catch(()=>{signal.throwIfAborted();return []});
+    if(record.length)local=catalogId;
+  }
+  if(!local&&!extra.length&&scientific&&kingdom&&compressed){
+    local=await aquaticMatch(scientific,kingdom,family,signal);
+  }
+  const id=local?'catalog_'+local:'';
+  if(!extra.length)return {id};
+  if(local){
+    const more=await possibleAreas(id,scientific,signal).catch(()=>{signal.throwIfAborted();return []});
+    const seen=new Set(extra.map(p=>p.key).filter(Boolean));
+    for(const p of more)if(!p.key||!seen.has(p.key))extra.push(p);
+  }
+  return {id,areas:extra};
+}
+
 // The map and the world picker use the same area keys, radii and snapshot.
 // Campus populations are local exceptions, e.g. the introduced fox squirrel.
 export async function possibleAreas(id,scientific,signal){
-  const [index,marineCodes]=await Promise.all([readPage('index.json',signal),
-    marineCells(scientific,signal).catch(()=>[])]);
-  if(!id?.startsWith('catalog_')){
-    const keys=await readPage('animal-keys.json',signal);
-    id='catalog_'+keys[scientific];
-  }
-  const row=await animalRow(id,signal);
+  // The area index, occurrence grid and taxon reference are independent.
+  // Resolve only pages for this one species, in parallel on cold opens.
+  const record=id?.startsWith('catalog_')?animalRow(id,signal):
+    readPage('animal-keys.json',signal).then(keys=>animalRow('catalog_'+keys[scientific],signal));
+  const [index,marineCodes,row]=await Promise.all([readPage('index.json',signal),
+    marineCells(scientific,signal).catch(()=>[]),record]);
   if(!marineCodes.length&&row?.life?.aphia)marineCodes.push(...((await readPage('sea-aliases.bin',signal))[row.life.aphia]||[]));
   const cities=(row?.[8]||[]).map(([i,n,key])=>[...index.cities[i],n===null?key:undefined,index.keys[i]]);
   if(['Sciurus niger','Falco peregrinus','Corvus brachyrhynchos','Spinus psaltria','Aphelocoma californica'].includes(scientific)){
     if(!cities.some(c=>inArea(c,37.8721,-122.259)))cities.unshift(['UC Berkeley',37.8721,-122.259,.62]);
   }
+  const num=row?.[0]||Number(id.slice(8));
   const [cells,regional]=await Promise.all([
-    row?rangeCells(row[0],signal).catch(()=>[]):[],
+    Number.isSafeInteger(num)&&num>0?rangeCells(num,signal).catch(()=>[]):[],
     row?.[5]==='Aves'?regionalBirdAreas(row[0],signal).catch(()=>[]):[]
   ]);
   // A live report may support this species outside its baked areas.
@@ -133,7 +207,7 @@ export function distribution(){
       pages.forEach((rows,j)=>{
         if(!rows){grid=null;refreshAt=now+30000;return}
         const broad=j===sites.length;
-        if(broad&&rows.some(r=>r[2]!=='Plantae'&&(r[10]&1)))hasLand=true;
+        if(broad&&rows.some(r=>r[2]!=='Plantae'&&(r[10]&9)))hasLand=true;
         for(const [num,name,cl,family,order,habitat,active,reports,curve,months,,form] of rows){
           if(!byId.has(num))byId.set(num,{num,name,cl,family,order,habitat,active,curve,form,places:[]});
           const species=byId.get(num);

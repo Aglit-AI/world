@@ -17,7 +17,7 @@ export function fortWood({parent,store,offset,ground,p,tri,yaw,base}){
   const voidAt=(x,z)=>inRoom(lateral(x,z),along(x,z))||
     Math.abs(lateral(x,z))<1.9&&along(x,z)>-3.2&&along(x,z)<0;
   function deck(a,b){
-    let poly=[p(0,rise,0),a,b];
+    let poly=[p(0,fort.terrace,0),a,b];
     // Emit each piece outside the next half plane, then clip the remainder.
     for(const dist of [(x,z)=>depth-along(x,z),(x,z)=>along(x,z),
                        (x,z)=>half-lateral(x,z),(x,z)=>half+lateral(x,z)]){
@@ -105,8 +105,9 @@ export function fortWood({parent,store,offset,ground,p,tri,yaw,base}){
   }
   lights(group,'1P/transom',[-1.54,-.77,0,.77,1.54],[low+.07,(low+high)/2,high-.07]);
   block(0,0,3.25,.25,3,7);
-  box(0xcbbca8,0,7,depth/2,2*half+.3,.3,depth+.3);
-  block(0,depth/2,2*half,depth,6.85,7.15);
+  // The exterior promenade crosses the lobby roof, above the 1P stairs.
+  box(0xc4b6a4,0,(6.85+fort.terrace)/2,depth/2,2*half,fort.terrace-6.85,depth);
+  block(0,depth/2,2*half,depth,6.85,fort.terrace);
   for(let j=1;j<7;j++)box(cream,0,6.72,j*2,2*half,.27,.27);
   for(let j=-2;j<=2;j++)box(cream,j*2.2,6.72,depth/2,.27,.27,depth);
   box(0xc4b6a4,0,-.09,end/2,2*half,.18,end+.2);

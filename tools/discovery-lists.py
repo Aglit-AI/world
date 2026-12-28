@@ -24,6 +24,10 @@ def publish():
         for row, *_ in read(f"ref-{i}.bin").values():
             labels[row[0]] = row[2:4]
 
+        if (root / f"field-ref-{i}.bin").exists():
+            for row, *_ in read(f"field-ref-{i}.bin").values():
+                labels.setdefault(row[0],row[2:4])
+
     # Use the encounter files in preference to catalogue-wide native ranges.
     sources = [f"survey-{key}.bin" for key in read("index.json")["keys"]]
     sources += [f"zone-{code}.bin" for code in read("zones.json")]
@@ -32,6 +36,11 @@ def publish():
         for ident, name, group, family, *_ in read(source):
             kind = "plant" if group == "Plantae" else "bird" if group == "Aves" else "animal"
             groups[kind][ident] = [ident, name, group, family, *labels.get(ident, ("", ""))]
+    # Candidate identities are only fetched by the explicit worldwide list.
+    for page in sorted(root.glob("cube-actors-*.bin")):
+        for row in read(page.name).values():
+            num,name,en,es,kind,group,family=row[:7]
+            groups[kind].setdefault(num,[num,name,group,family,en,es])
     for kind, records in groups.items():
         rows = sorted(records.values(), key=lambda r: r[1])
         raw = json.dumps(rows, separators=(",", ":"), ensure_ascii=False).encode()

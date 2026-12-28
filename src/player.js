@@ -1,4 +1,4 @@
-import {poweredSpeed,flightElevation,airRetention,rocketLift} from './pet/travel.js';
+import {flightSpeed,descentSpeed,flightPitch,flightElevation,airRetention,rocketLift} from './pet/travel.js';
 // =============================================================================
 // Lumenreach — player.js
 // Procedural cel-shaded humanoids (heroes + NPCs) with part-based animation,
@@ -1777,11 +1777,11 @@ function readWish(it) {
   if (m > 0.02) { wishMag = Math.min(1, m); wishX = x / m; wishZ = z / m; } else { wishMag = 0; wishX = 0; wishZ = 0; }
 }
 /** Push (x,z) out of static obstacles and keep it inside the world. Result in _mv. */
-function resolveXZ(x, z) {
+function resolveXZ(x, z, walking = false) {
   const w = G.sys.world;
   if (w && w.resolveCircle) {
     _res.x = x; _res.z = z; _res.hit = false;
-    w.resolveCircle(x, z, P.shape ? P.shape.r : C.HERO_RADIUS, _res, P.climb ? P.pos.y + P.stepUp : undefined);    // feet height: climb/ · P.shape: being a creature (shapes/)
+    w.resolveCircle(x, z, P.shape ? P.shape.r : C.HERO_RADIUS, _res, P.climb ? P.pos.y + P.stepUp : undefined, walking);    // feet height: climb/ · P.shape: being a creature (shapes/)
     if (Number.isFinite(_res.x) && Number.isFinite(_res.z)) { x = _res.x; z = _res.z; }
   }
   const lim = C.WORLD_HALF - 3;
@@ -1825,7 +1825,8 @@ function shortRiser(x, z, dx, dz, distance, rise, floor) {
  */
 function groundMove(dt, vx, vz) {
   const p = P.pos, ox = p.x, oz = p.z;
-  resolveXZ(ox + vx * dt, oz + vz * dt);
+  const walking = G.sys.real && P.grounded && !P.ride && !P.deck && !P.seat;
+  resolveXZ(ox + vx * dt, oz + vz * dt, walking);
   let nx = _mv.x, nz = _mv.z;
   const gh0 = floorOf(ox, oz, p.y);
   let gh1 = floorOf(nx, nz, p.y);
@@ -1845,6 +1846,11 @@ function groundMove(dt, vx, vz) {
       if (along > 0) { dx -= ux * along; dz -= uz * along; }
     } else { dx = 0; dz = 0; }
     nx = ox + dx; nz = oz + dz;
+    // Bending along a contour can point back through a rail.
+    if (walking && (dx || dz)) {
+      resolveXZ(nx, nz, true);
+      nx = _mv.x; nz = _mv.z; dx = nx - ox; dz = nz - oz;
+    }
     gh1 = floorOf(nx, nz, p.y);
     d = Math.hypot(dx, dz);
     if (d > 1e-5 && gh1 - gh0 > d * TAN_WALK) { nx = ox; nz = oz; gh1 = gh0; d = 0; }
@@ -1877,14 +1883,11 @@ function doJump() {
 }
 const reducedLaunchMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 /** A slime cannon gives a full arc even after releasing the interact button. */
-export function launch(yaw, barrel) {
+export function launch(yaw) {
   if (G.mode !== 'play' || !P.grounded || P.deck || P.seat || P.climb?.on || S.dead || S.stunned) return false;
   if (P.ride) G.sys.mount.dismount();
   dropAction(true);
   const ux = Math.sin(yaw), uz = Math.cos(yaw);
-  P.pos.x = barrel.x + ux * .66;
-  P.pos.y = barrel.y + 1.66;
-  P.pos.z = barrel.z + uz * .66;
   doJump();
   S.jumped = false;
   S.launched = true;
@@ -1998,8 +2001,7 @@ function stepFly(dt, act) {
   // Resolve a fresh tap on release, so continuing to hold the takeoff
   // button, or pressing and holding again to climb, never folds the wings.
   if (act.jump) S.foldTap = .22;
-  const drive=P.ride?.space&&G.sys.real;
-  if(!drive&&P.ride?.takingOff&&above>12)P.ride.takingOff=false;
+  const drive=!!P.ride?.space;
   // Ease only the default downward launch framing above the horizon.
   // A camera drag or cursor aim immediately takes ownership of the view.
   if(drive&&P.ride.takingOff){
@@ -2010,7 +2012,7 @@ function stepFly(dt, act) {
   const rising=act.jumpHeld||liftOff;
   if(drive){
     if(act.drop)P.ride.descending=true;
-    if(act.jumpHeld||act.boost)P.ride.descending=false;
+    else if(rising||act.boost||act.moveZ>.05)P.ride.descending=false;
   }
   const fold = !drive&&(act.drop || (S.foldTap > 0 && !act.jumpHeld));
   S.foldTap = act.jumpHeld ? Math.max(0, S.foldTap - dt) : 0;
@@ -2023,23 +2025,34 @@ function stepFly(dt, act) {
   }
   const go = wishMag > 0.05, sp = go ? (act.sprint ? FLY.fast : FLY.speed) * wishMag : 0;
   const forward = go ? Math.max(0, act.moveZ) : 0;
-  const boost=drive&&act.boost&&go;
-  const thrust=boost?Math.min(120,poweredSpeed(Math.hypot(v.x,v.y,v.z),dt*2.5)):sp;
-  let horizontal=drive&&liftOff?0:thrust,vertical;
-  let heading=Math.atan2(wishX,wishZ);
-  if(drive&&forward&&!rising){
-    // Match the actual perspective ray, including the third-person boom.
-    // The hull eases into a turn while thrust follows the input immediately.
-    const eye=G.three.camera, projection=eye.projectionMatrix.elements;
-    flightRay.set(act.moveX+forward*(act.aimX||0)/projection[0],
-      forward*(act.aimY||0)/projection[5],-forward).applyQuaternion(eye.quaternion).setLength(thrust);
-    heading=Math.atan2(flightRay.x,flightRay.z);
-    horizontal=Math.hypot(flightRay.x,flightRay.z);
-    vertical=flightRay.y;
+  // Carry the full burn through launch, steering and boost release.
+  const powered=drive&&(go||rising)&&!P.ride.descending;
+  let heading=Math.atan2(wishX,wishZ),horizontal=sp,vertical;
+  if(powered){
+    const speed=Math.hypot(v.x,v.y,v.z);
+    const burn=dt*(rising?1:wishMag)*(act.sprint?1.6:1);
+    // Use the last local acceleration profile while orbital assets load.
+    // The actual altitude and velocity continue through the handoff.
+    const thrust=flightSpeed(speed,burn,Math.min(above,120),act.boost);
+    horizontal=0;
+    vertical=v.y<0?damp(v.y,5,3.2,dt):thrust;
+    if(go&&!liftOff){
+      // Aim through the real lens and spend one burn on the whole vector.
+      const eye=G.three.camera,projection=eye.projectionMatrix.elements;
+      const aim=rising?0:forward;
+      flightRay.set(act.moveX+aim*(act.aimX||0)/projection[0],
+        aim*(act.aimY||0)/projection[5],-act.moveZ).applyQuaternion(eye.quaternion);
+      if(rising)flightRay.y+=1;
+      flightRay.setLength(thrust);
+      heading=Math.atan2(flightRay.x,flightRay.z);
+      horizontal=Math.hypot(flightRay.x,flightRay.z);
+      if(flightRay.y<-.999999*thrust)horizontal=0;
+      vertical=Math.max(-descentSpeed(above),flightRay.y);
+    }
   }
   if (go) P.yaw = dampAngle(P.yaw, heading, 5, dt);
   // Releasing thrust coasts under gravity. Explicit Fall allows lateral
-  // steering without firing the main engine again until Rise.
+  // steering until forward thrust, Boost or Rise re-engages the engine.
   const fall=drive&&!rising&&(P.ride.descending||!go);
   const verticalDt=fall?(G.time.fallDt??dt):dt;
   // Hold forward + sprint while aiming at a high aircraft. Keep normal
@@ -2056,10 +2069,10 @@ function stepFly(dt, act) {
     const push=go?12*wishMag*verticalDt*(act.sprint?1.6:1):0;
     if(push){v.x+=wishX*push;v.z+=wishZ*push;}
   }else if(!escorting){
-    const bearing=vertical!==undefined?heading:P.yaw;
+    const bearing=powered?heading:P.yaw;
     const dx=Math.sin(bearing)*horizontal,dz=Math.cos(bearing)*horizontal;
-    v.x=boost?dx:damp(v.x,dx,3.2,dt);
-    v.z=boost?dz:damp(v.z,dz,3.2,dt);
+    v.x=powered?dx:damp(v.x,dx,3.2,dt);
+    v.z=powered?dz:damp(v.z,dz,3.2,dt);
   }
   // Use the player's pitch, independent of saddle framing and obstacle avoidance.
   // Keep the normal third-person view level. Only forward input follows the view.
@@ -2073,12 +2086,9 @@ function stepFly(dt, act) {
     if (!G.sys.real) up *= clamp((FLY.ceiling + (lift ? 25 : 0) - p.y) / 12, 0, 1);
   }
   const initialY=v.y;
-  if(drive&&rising&&(liftOff||S.baseT>.15)){
-    v.y=v.y<0?damp(v.y,5,3.2,dt):Math.min(120,poweredSpeed(v.y,dt*(act.sprint?1.6:1)));
-  }else if(fall){
-    earthFall(v,verticalDt);
-  }else if(vertical!==undefined)v.y=boost?vertical:damp(v.y,vertical,3.2,dt);
-  else if(!escorting)v.y=damp(v.y,up,drive?1.35:4.5,dt);
+  if(powered)v.y=vertical;
+  else if(fall)earthFall(v,verticalDt);
+  else if(!escorting)v.y=damp(v.y,up,4.5,dt);
   if(escorting){
     const steer=traffic.steering;
     P.yaw=dampAngle(P.yaw,Math.atan2(steer.x,steer.z),5,dt);
@@ -2103,7 +2113,7 @@ function stepFly(dt, act) {
     }
   }
   p.x = nx; p.z = nz;
-  if(drive&&ny<=0&&v.y<0&&!act.jumpHeld&&(gh< -C.SWIM_DEPTH||G.sys.real.oceanAt(nx,nz))){
+  if(drive&&ny<=0&&v.y<0&&!act.jumpHeld&&(gh< -C.SWIM_DEPTH||G.sys.real?.oceanAt?.(nx,nz))){
     // Cross the mean waterline only once. Ground and dive share the
     // camera while the mounted boom retracts and the swimmer surfaces.
     p.y=0;P.fallStart=0;enterSwim(true);return;
@@ -2496,17 +2506,26 @@ function stepSwim(dt, act) {
     const sea=G.sys.real.underwater;
     const sp=(sea?.travelSpeed(fast)||(fast?C.SWIM_FAST_SPEED:C.SWIM_SPEED))*wishMag;
     let vx=wishX*sp,vz=wishZ*sp;
-    if(sea&&!sea.walking){
-      // Rotate just the forward component into the camera's vertical plane.
-      // The map controller owns X/Z and the dive owns positive-down metres.
+    if(sea&&sp>0){
+      // Use the same lens projection as flight. The dive camera uses
+      // yaw - PI and negative pitch, with positive depth pointing down.
+      const lens=G.three.camera.projectionMatrix.elements;
+      const aim=act.moveZ>0&&!act.jumpHeld?act.moveZ:0;
+      const right=act.moveX+aim*(act.aimX||0)/lens[0];
+      const up=aim*(act.aimY||0)/lens[5];
+      const s=Math.sin(G.cam.pitch),c=Math.cos(G.cam.pitch);
+      const forward=act.moveZ*c+up*s,down=act.moveZ*s-up*c;
       const sx=Math.sin(G.cam.yaw),sz=Math.cos(G.cam.yaw);
-      const forward=vx*sx+vz*sz,tilt=G.cam.pitch;
-      const loss=forward*(1-Math.cos(tilt));
-      vx-=sx*loss;vz-=sz*loss;
-      sea.downSpeed=forward*Math.sin(tilt);
+      const scale=sp/Math.max(.001,Math.hypot(right,forward,down));
+      // Stay planted until the player deliberately swims upward.
+      if(!sea.walking||down<-.12){
+        vx=(sx*forward-sz*right)*scale;
+        vz=(sz*forward+sx*right)*scale;
+        sea.downSpeed=down*scale;
+      }
     }
     steer(vx,vz,(sea?.sub?42:sea?.cat?30:wishMag>.01?13:6)*dt);
-    if(wishMag>.05)P.yaw=dampAngle(P.yaw,Math.atan2(wishX,wishZ),6,dt);
+    if(wishMag>.05&&Math.hypot(vx,vz)>.01)P.yaw=dampAngle(P.yaw,Math.atan2(vx,vz),6,dt);
     p.y=groundMove(dt,v.x,v.z);
     v.y=0; P.fallStart=p.y; S.jumpBufT=0;
     if(P.ride||!G.sys.real.oceanAt(p.x,p.z)||onDeck(p.x,p.z,p.y)){
@@ -2655,8 +2674,8 @@ export function update(dt) {
     }
   }
 
-  // Equipping a rocket on a pad starts the engine in the normal flight
-  // controller. Restoring an airborne save or changing mounts never jumps.
+  // Boarding a grounded space mount starts the normal flight controller.
+  // Restoring an airborne save never starts a new launch.
   if(free&&P.ride?.takingOff&&P.grounded&&!P.deck&&!P.seat){
     startGlide();
     P.airTime=0;P.grounded=false;S.coyoteT=0;S.hop=S.hopVis=0;
@@ -2691,7 +2710,8 @@ export function update(dt) {
 
   // --- bookkeeping others read
   const sp = P.seat?.bench ? 0 : Math.hypot(p.x - x0, p.z - z0) / dt;
-  P.speed = sp < 40 ? damp(P.speed, sp, 25, dt) : 0;      // (teleports do not count as speed)
+  P.speed = P.ride?.space&&S.base==='glide'?Math.hypot(v.x,v.y,v.z):
+    sp < 40 ? damp(P.speed, sp, 25, dt) : 0;      // teleports do not count as speed
   P.moving = P.speed > 0.3;
   if (S.base !== 'ground' && S.base !== 'swim') P.sprinting = false;
 
@@ -2817,7 +2837,7 @@ export function update(dt) {
 
 // ---- public controller API ---------------------------------------------------------------------
 /** Put the hero on the ground at (x,z): zero velocity, camera snapped behind, emits 'player:teleport'. */
-export function teleport(x, z, yaw) {
+export function teleport(x, z, yaw, indoorLanding) {
   P.rocketExit=null;
   S.tumble = null;
   P.seat = null;
@@ -2826,7 +2846,8 @@ export function teleport(x, z, yaw) {
   z = Number.isFinite(z) ? z : WORLD.spawn.z;
   if (TERRAIN.far) { TERRAIN.far.keep(x, z, _mv); x = _mv.x; z = _mv.z; } else { x = clamp(x, -lim, lim); z = clamp(z, -lim, lim); }
   dropAction(true);
-  const p = P.pos, v = P.vel, gh = heightAt(x, z), deep = gh < -C.SWIM_DEPTH;
+  const indoors = Number.isFinite(indoorLanding?.floorY);
+  const p = P.pos, v = P.vel, gh = indoors ? indoorLanding.floorY : heightAt(x, z), deep = !indoors && gh < -C.SWIM_DEPTH;
   p.x = x; p.z = z; p.y = deep ? FLOAT_Y : gh;
   v.x = 0; v.y = 0; v.z = 0;
   if (Number.isFinite(yaw)) { P.yaw = yaw; G.cam.yaw = yaw; }
@@ -2839,7 +2860,7 @@ export function teleport(x, z, yaw) {
   CAM.snap = true;
   refreshLabel();
   EV_TP.x = p.x; EV_TP.y = p.y; EV_TP.z = p.z;
-  emit('player:teleport', EV_TP);
+  if(!indoors) emit('player:teleport', EV_TP);
 }
 
 /** Resume powered World flight after teleport and any required remount. */
@@ -2852,7 +2873,7 @@ export function resumeFlight(altitude) {
       !Number.isFinite(altitude) || altitude <= 0 || altitude > 20000) return false;
   const p = P.pos, floor = G.sys.real.footHeight(p.x, p.z);
   if (!Number.isFinite(floor)) return false;
-  if(P.ride?.rocket)P.ride.takingOff=false;
+  if(P.ride?.space)P.ride.takingOff=false;
   // Enter the same controller state as takeoff before raising the hero.
   // Clear velocity and fall history so the first frame is already hovering.
   startGlide();
@@ -3059,7 +3080,14 @@ export function updateCamera(dt) {
   const it = G.intent, p = P.pos;
   if (mode === 'play' || mode === 'dead') {
     cam.yaw = wrapAngle(cam.yaw - it.lookX);
-    cam.pitch = clamp(cam.pitch + it.lookY, C.CAM_PITCH_MIN, C.CAM_PITCH_MAX);
+    const trim=P.ride?.flight ? .245:0;
+    const submerged=!!G.sys.real?.underwater;
+    const maxPitch=submerged?flightPitch:P.ride?.space?flightPitch-trim:C.CAM_PITCH_MAX;
+    const minPitch=submerged?-flightPitch:C.CAM_PITCH_MIN;
+    // Ease out of a vertical view on surfacing or landing.
+    const ceiling=cam.pitch>maxPitch?damp(cam.pitch,maxPitch,5,dt):maxPitch;
+    const lower=cam.pitch<minPitch?damp(cam.pitch,minPitch,5,dt):minPitch;
+    cam.pitch = clamp(cam.pitch + it.lookY, lower, ceiling);
     cam.dist = clamp(cam.dist + it.zoom, C.CAM_DIST_MIN, C.CAM_DIST_MAX);
   }
   if (mode === 'dead') cam.yaw = wrapAngle(cam.yaw + 0.08 * dt);
@@ -3110,7 +3138,7 @@ export function updateCamera(dt) {
   CAM.buffalo=damp(previousTrim,P.ride?.flight?1:0,ease,dt);
   const remaining=exiting?1-smoothstep(.06,.95,P.rocketExit):0;
   CAM.rocket=exiting?Math.min(CAM.rocket||0,remaining):damp(CAM.rocket||0,P.ride?.rocket?1:0,ease,dt);
-  if(splash)cam.pitch=clamp(cam.pitch+.245*(previousTrim-CAM.buffalo),C.CAM_PITCH_MIN,C.CAM_PITCH_MAX);
+  if(splash||exiting)cam.pitch=clamp(cam.pitch+.245*(previousTrim-CAM.buffalo),C.CAM_PITCH_MIN,flightPitch);
   const tx = p.x, ty = p.y + CAM.rocket*9 + CAM.buffalo * .51 + (P.shape ? P.shape.up : 1.35) + S.hopVis * 0.5, tz = p.z;
   if (CAM.snap || Math.abs(tx - CAM.tx) + Math.abs(ty - CAM.ty) + Math.abs(tz - CAM.tz) > 30) {
     CAM.tx = tx; CAM.ty = ty; CAM.tz = tz; CAM.dist = cam.dist; CAM.dlg = 0; CAM.lift = -1; CAM.snap = false;
@@ -3141,19 +3169,20 @@ export function updateCamera(dt) {
   }
 
   // --- boom with terrain / obstacle collision (pulls in at once, eases back out)
-  const oy = Math.max(ly, heightAt(lx, lz) + 0.35);
+  const indoor = G.sys.world?.indoorCamera;
+  const oy = Math.max(ly, (indoor ? p.y : heightAt(lx, lz)) + 0.35);
   // a slope right behind the hero: look over it from higher up instead of ramming the camera into the hero's back
   const need = Math.min(wantDist, 3.6);
   let lift = 0;
-  if (cam.pitch > -0.2) for (; lift < 0.9; lift += 0.15) {
+  if (!indoor && cam.pitch > -0.2) for (; lift < 0.9; lift += 0.15) {
     const p = Math.min(cam.pitch + lift, 1.3), c = Math.cos(p);
     const h = raycastTerrain(lx, oy, lz, -Math.sin(cam.yaw) * c, Math.sin(p), -Math.cos(cam.yaw) * c, need + 0.6);
     if (h < 0) break;
   }
-  CAM.lift = CAM.lift < 0 ? lift : damp(CAM.lift, lift, lift > CAM.lift ? 9 : 2.5, dt);
+  CAM.lift = indoor || CAM.lift < 0 ? lift : damp(CAM.lift, lift, lift > CAM.lift ? 9 : 2.5, dt);
   // Ease the lens above the pad before a tall vehicle reaches the ground.
   // A ray through the hull should never pull the camera inside the engines.
-  let pitch = Math.min(1.3, cam.pitch + CAM.lift + CAM.buffalo * .245 * (1 - CAM.dlg));
+  let pitch = Math.min(P.ride?.space||exiting||splash?flightPitch:1.3, cam.pitch + CAM.lift + CAM.buffalo * .245 * (1 - CAM.dlg));
   if(P.ride?.rocket||splash||exiting){
     const clear=Math.max(0,oy-Math.max(0,heightAt(p.x,p.z))-2);
     const limit=-Math.asin(Math.min(1,clear/Math.max(1,wantDist)));
@@ -3166,9 +3195,11 @@ export function updateCamera(dt) {
   if (hit >= 0) maxD = Math.min(maxD, Math.max(0.6, hit - 0.45));
   maxD = Math.min(maxD, boomClear(G.sys.world, heightAt, lx, oy, lz, bx, by, bz, maxD));
   maxD = outside(lx, lz, bx, bz, maxD);
+  if (indoor) maxD = G.sys.world.cameraLimit(lx, oy, lz, bx, by, bz, maxD);
   boomEase(CAM, maxD, dt);
   let cx = lx + bx * CAM.dist, cy = oy + by * CAM.dist, cz = lz + bz * CAM.dist;
-  const floor = Math.max(heightAt(cx, cz), C.SEA_LEVEL) + 0.4;                     // never under the ground or the sea
+  // A basement can sit below sea level. Keep the lens on the occupied floor.
+  const floor = (indoor ? Math.min(p.y, heightAt(cx, cz)) : Math.max(heightAt(cx, cz), C.SEA_LEVEL)) + 0.4;
   if (cy < floor) cy = floor;
 
   // --- field of view: a little wider when moving fast, a little tighter in conversation

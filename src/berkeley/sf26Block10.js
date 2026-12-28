@@ -65,7 +65,19 @@ function store(b,k){
       const s=side*width*.328,w=width*.225
       panel(s,2.04,.145,w+.19,3.38,.12,ink)
       panel(s,2.04,.216,w,3.17,.035,glass)
-      panel(s,2.04,.255,.075,3.23,.07,ink)
+      // https://communitythriftstore.b-cdn.net/wp-content/uploads/2026/01/cts-frontofstore.webp
+      // 2026 upload, capture date unknown. High confidence: three lights,
+      // high transom and deep pink returns on the north storefront.
+      // Divisions estimated from the left display (roughly 50/55/45 px).
+      if(door){
+        for(const edge of [-1,1]){
+          panel(s+edge*(w/2+.045),2.04,.225,.09,3.36,.25,edge<0?'#c61962':'#ff519d')
+          panel(s+edge*w*.18,2.04,.27,.064,3.17,.098,ink)
+        }
+        panel(s,2.87,.266,w,.075,.078,ink)
+        panel(s,3.67,.235,w,.09,.24,ink)
+        panel(s,.52,.26,w,.07,.19,ink)
+      }else panel(s,2.04,.255,.075,3.23,.07,ink)
       panel(s,.46,.28,w+.22,.14,.31,rose)
       for(let j=-1;j<=1;j++){
         const a=s+j*w*.29
@@ -81,8 +93,17 @@ function store(b,k){
       tri(at(mid,3.86,.27),arc(j+1,r),arc(j,r),glass)
       quad(arc(j,r),arc(j+1,r),arc(j+1,r+.16),arc(j,r+.16),ink)
     }
-    for(const s of [-r,-.78,0,.78,r])panel(s,1.91,.31,.065,3.82,.08,white)
-    for(const y of [2.22,3.52,3.85])panel(0,y,.32,2*r,.085,.09,white)
+    // Dark divided fanlight above the silver transom. The photographed
+    // center seam ends at the door head. Heights and offsets are estimates.
+    for(const side of [-1,1]){
+      const shift=side*r*.32, rise=Math.sqrt(r*r-shift*shift)
+      panel(shift,3.86+rise/2,.306,.05,rise,.065,ink)
+      panel(side*r,1.91,.31,.075,3.82,.08,ink)
+      panel(side*.92,1.76,.31,.065,3.52,.08,white)
+    }
+    panel(0,1.11,.31,.06,2.22,.08,white)
+    for(const y of [2.22,3.52])panel(0,y,.32,2*r,.085,.09,white)
+    panel(0,3.88,.32,2*r,.09,.09,ink)
     for(const s of [-.12,.12])panel(s,1.06,.39,.038,.42,.075,'#deb276')
     panel(0,3.7,.37,3.14,.24,.06,rose)
     function letters(s,y,name,w,size){
@@ -93,8 +114,12 @@ function store(b,k){
     letters(width*.328,4.54,'COMMUNITY',3.62,.35)
     letters(width*.328,4.07,'THRIFT STORE',3.9,.34)
     letters(-width*.328,4.32,'623 VALENCIA',3.85,.34)
-    // Low stoop and two steel bicycle hoops, clear of the entrance.
-    panel(0,.047,.49,3.58,.094,.94,'#b5aaa0')
+    // Vehicle hides sill. Estimate a shallow concrete apron at grade,
+    // with recessed joints outside the central approach and a metal sill.
+    panel(0,.009,.62,3.58,.018,1.12,'#847d79')
+    panel(0,.019,.62,2.18,.014,1.12,'#b5aaa0')
+    for(const side of [-1,1])panel(side*1.45,.019,.62,.68,.014,1.12,'#aea59e')
+    panel(0,.033,.38,1.84,.014,.13,'#bcbcb6')
     for(const s of [-5.8,-4.48]){
       for(const a of [-.34,.34])panel(s+a,.39,1.96,.064,.78,.064,ink)
       panel(s,.78,1.96,.74,.068,.068,ink)

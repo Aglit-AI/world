@@ -2,7 +2,7 @@
 // https://library.ucdavis.edu/floor-map-shields/  •  https://campusmap.ucdavis.edu/
 import * as T from 'three';
 import {box} from '../../climb/solids.js';
-import {westHall,upper,onGrandStair} from './davisGrandStair.js';
+import {westHall,upper,mid,split,onGrandStair} from './davisGrandStair.js';
 import {furnishings} from './davisFurnishings.js';
 import {bank,westPlans} from './davisPlans.js';
 import {t} from '../../i18n.js';
@@ -26,7 +26,9 @@ export function covers(b,cx,cz){
 export function sculpt(plan,coarse){
  const root=new T.Group(),parts=new Map(),solid=[],ramps=[];
  root.rotation.y=yaw;
- const plans=westPlans(t),rooms=plans[0].rooms;
+ const plans=westPlans(t),first=plans[0],second=plans.find(f=>f.id==='2');
+ const grand=first.features.find(f=>f.id==='central-stair');
+ const landings=second.features.filter(f=>f.id==='central-stair'||f.id==='central-return-south');
  // Localize the matching server revision with the same labels as the offline map.
  const localizePlan=row=>plans.find(f=>f.id===row.id&&f.revision===row.revision)??row;
  const stone=0xc9b9aa,band=0xa8988c,metal=0x416564,glass=0x426274,oak=0xaa693b,
@@ -150,6 +152,13 @@ export function sculpt(plan,coarse){
  wash.target.position.set(10,0,1);
  wash.userData={componentId:'west-hall-wash',group:'west-entry-hall',glass:false,lightSource:false};
  root.add(spill,wash,wash.target);
+ // Terrain updates can rebuild contacts just after animateHall moved the leaves.
+ // Keep the broad phase indexed at rest and immediately restore the actual pose.
+ let syncDoor;
+ root.userData.bindDoorContacts=sync=>{
+  syncDoor=sync;
+  leaves.forEach((door,i)=>sync(i,door.position.z));
+ };
  let diffuser,pendant;
  root.userData.animateHall=(x,z,night=0)=>{
   // Estimated response to World dusk. Shared falloff across the threshold.
@@ -163,7 +172,7 @@ export function sculpt(plan,coarse){
   const open=Math.max(0,Math.min(1,(6-Math.hypot(u,v-1))/3));
   leaves.forEach((door,i)=>{
    door.position.z=1+(2*i-1)*(1.15+2.28*open);
-   root.userData.syncDoor?.(i,door.position.z);
+   syncDoor?.(i,door.position.z);
   });
  };
  // Public part of level one. Keep staff spaces and other floors closed.
@@ -328,12 +337,13 @@ export function sculpt(plan,coarse){
   const hanging=color===0xfff1d1,lamp=color===0xffe3a2,casework=color===0x344f50,ceiling=color===0xffefbf;
   const shrub=[0x596735,0x758047,0x4e683f].includes(color);
   const fixture=color===0x54493d;
-  const shape=shrub?new T.IcosahedronGeometry(.5,1):
+  const column=color===0xe3d8be;
+  const shape=column?new T.CylinderGeometry(.5,.5,1,16):shrub?new T.IcosahedronGeometry(.5,1):
    fixture?new T.CylinderGeometry(.5,.5,1,24):
    hanging?new T.SphereGeometry(.5,24,8,0,Math.PI*2,Math.PI/2,Math.PI/2):
    lamp||casework?new T.SphereGeometry(.5,16,12):cube;
   const mesh=new T.InstancedMesh(shape,material,rows.length);
-  const slot=high?'west-clerestory':gate?'entry-gate':hanging?'grand-pendant':court?'court-grid-glass':lamp?'west-diffuser':casework?'west-housing':ceiling?'ceiling-panel':
+  const slot=column?'court-column':color===0xd8ddd5?'court-mullion':high?'west-clerestory':gate?'entry-gate':hanging?'grand-pendant':court?'court-grid-glass':lamp?'west-diffuser':casework?'west-housing':ceiling?'ceiling-panel':
    transom?'transom':pane?'west-vision':block?'lantern':color===glass?'shell':'finish-'+color.toString(16);
   mesh.userData.componentId=slot;
   mesh.userData.glass=gate||color===glass?null:pane||block;
@@ -367,14 +377,19 @@ export function sculpt(plan,coarse){
   const [x,z]=local(a,b);
   if(y< -1||y>=9.8)return;
   const atStair=onGrandStair(x,z);
-  const upstairs=y>=upper-.32&&x>1.6&&x<28&&z>=bank.wall&&z<21;
-  const floor=upstairs?plans.find(f=>f.id==='2'):plans[0];
+  // The two return runs are drawn on F2. Change sheets at their common
+  // landing, in either direction, only while on the raised stair surface.
+  const returning=atStair&&x>=split.turn&&Math.abs(z-split.axis)>split.half&&y>=mid-.1;
+  const upstairs=returning||(y>=upper-.32&&x>1.6&&x<28&&z>=bank.wall&&z<21);
+  const floor=upstairs?second:first;
+  const end=upstairs&&landings.find(p=>Math.abs(x-p.x)<(split.end-split.turn)/2&&
+   (returning||Math.abs(z-p.z)<1.1)&&(z-split.axis)*(p.z-split.axis)>0);
   const room=floor.rooms.find(r=>x>=r.x&&x<=r.x+r.w&&z>=r.z&&z<=r.z+r.d);
   if(!upstairs&&!room&&!atStair)return;
   const reader=upstairs&&floor.features.find(f=>f.id==='reader');
   const atReader=reader&&Math.abs(z-reader.z)<1.1&&x>reader.x-2.1&&x<reader.x+.44;
   const atBank=x>bank.face[0]-1&&x<bank.face[1]+1&&z>=bank.wall&&z<bank.wall+2.7;
-  const name=atStair?t('davis.stairs','Stairs'):atBank?t('davis.liftLanding','Elevator landing'):
+  const name=end?end.name:atStair?grand.name:atBank?t('davis.liftLanding','Elevator landing'):
    atReader?reader.name:
    room?.name||t('davis.landing','Second-floor landing');
   return {name:'Peter J. Shields Library',plans,localizePlan,id:floor.id,room:name,x,z,planAngle:-yaw,obstacles:solid};
@@ -384,17 +399,17 @@ export function sculpt(plan,coarse){
 export function contacts(node,store,origin,cx,cz,base){
  const panels=[-1,1].map(side=>store.add(box(origin.x+cx+track*c+(1+side*1.15)*s,
   origin.z+cz-track*s+(1+side*1.15)*c,.06,1.15,yaw,origin.y+base,origin.y+base+4.1,'smooth',{noGrip:true,sweepRadius:4})));
- node.userData.syncDoor=(i,v)=>{
+ node.userData.bindDoorContacts((i,v)=>{
   panels[i].x=origin.x+cx+track*c+v*s;
   panels[i].z=origin.z+cz-track*s+v*c;
- };
+ });
  for(const [x,z,width,run,start,rise,angle] of node.userData.ramps){
   const low=origin.y+base+start;
   store.add(box(origin.x+cx+x*c+z*s,origin.z+cz+z*c-x*s,width/2,run/2,
    yaw+angle,origin.y+base,low,'smooth',{tilt:rise,thick:upper+.2,noGrip:true}));
  }
- for(const [x,y,z,w,h,d] of node.userData.solid)
-  store.add(box(origin.x+cx+x*c+z*s,origin.z+cz+z*c-x*s,w/2,d/2,yaw,origin.y+base+y,origin.y+base+y+h));
+ for(const [x,y,z,w,h,d,angle=0] of node.userData.solid)
+  store.add(box(origin.x+cx+x*c+z*s,origin.z+cz+z*c-x*s,w/2,d/2,yaw+angle,origin.y+base+y,origin.y+base+y+h));
 }
 export function surface(a,b,base){
  const [x,z]=local(a,b);

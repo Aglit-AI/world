@@ -3,7 +3,7 @@ import {regions,terrainShader} from './regions.js';
 import * as T from 'three';
 import {position,sightline,solar,orient} from './models.js';
 import {horizon} from './sky.js';
-import {airRetention,flightClearance,rocketLift} from '../pet/travel.js';
+import {airRetention,flightClearance,rocketLift,flightPitch,descentSpeed} from '../pet/travel.js';
 
 const smooth=T.MathUtils.smoothstep,clamp=T.MathUtils.clamp;
 const rad=Math.PI/180, Y=new T.Vector3(0,1,0);
@@ -44,7 +44,7 @@ export function atmosphere(G,earth,observer,pilot,layers=skyLayers()){
     angles.setFromQuaternion(view.quaternion,'YXZ');
     yaw=angles.y;pitch=angles.x;eyeBase=fov=view.fov;
     arm.copy(view.position).sub(p.pos);
-    dist=Math.max(1,Math.hypot(arm.x,arm.z)/Math.max(.05,Math.cos(pitch)));
+    dist=Math.max(1,Math.hypot(arm.x,arm.z)/Math.max(.001,Math.cos(pitch)));
     focus=arm.y+dist*Math.sin(pitch);
     roll=angles.z;shoulder=0;approaching=false;active=true;
   }
@@ -74,7 +74,7 @@ export function atmosphere(G,earth,observer,pilot,layers=skyLayers()){
       // relative to the screen as the surface frame levels out.
       const c=Math.cos(roll),s=Math.sin(roll);
       yaw-=c*it.lookX+s*it.lookY;
-      pitch=clamp(pitch+s*it.lookX-c*it.lookY,-1.565,1.565);
+      pitch=clamp(pitch+s*it.lookX-c*it.lookY,-flightPitch,flightPitch);
     }
     fov=clamp(fov*Math.exp(it.zoom*.07),9,85);
     const steering=Math.hypot(it.moveZ,it.moveX)>.05;
@@ -82,7 +82,7 @@ export function atmosphere(G,earth,observer,pilot,layers=skyLayers()){
     const rising=lifting||it.jumpHeld;
     if(height<100){
       if(it.drop&&canDescend)dropped=true;
-      if(rising||it.boost)dropped=false;
+      else if(rising||it.boost||it.moveZ>.05)dropped=false;
       pilot.state.free=!rising&&(dropped||!steering);
     }else{
       if(rising||steering)pilot.state.free=false;
@@ -125,10 +125,9 @@ export function atmosphere(G,earth,observer,pilot,layers=skyLayers()){
     up.subVectors(observer,center).normalize();
     const it=G.intent;
     if(height<4&&dt>0){
-      // Recover the local lens and its pitch range gradually on approach.
+      // Recover the local lens without steering the pilot out of a dive.
       const k=(1-smooth(height,.08,4))*(1-Math.exp(-dt*2.2));
-      const trim=p.ride?.flight ? .245:0;
-      pitch+=(clamp(pitch,-Math.min(1.3,1.2+trim),1.25-trim)-pitch)*k;
+      if(!p.ride?.space)pitch+=(clamp(pitch,-1.2,1.25)-pitch)*k;
       fov+=(G.cam.fov-fov)*k;
     }
     roll*=Math.exp(-dt*.95);
@@ -156,11 +155,9 @@ export function atmosphere(G,earth,observer,pilot,layers=skyLayers()){
       pilot.velocity.sub(wind);
       pilot.velocity.multiplyScalar(airRetention((height+base)*1000,pilot.velocity.length()*1000,dt,!!p.ride?.space)).add(wind);
     }
-    // Limit the inward component as terrain approaches, retaining lateral steering.
-    const maxDown=height<90000?Math.max(.006,height*.49):Infinity;
-    const inward=-pilot.velocity.dot(up);
-    if(!pilot.state.free&&inward>maxDown)pilot.velocity.addScaledVector(up,inward-maxDown);
-    pilot.state.inwardLimit=maxDown;pilot.state.up=up;
+    // Near Earth use actual clearance, independent of map elevation.
+    pilot.state.up=up;
+    pilot.state.inwardLimit=height<1600?descentSpeed(height*1000)*.001:Infinity;
     input.applyQuaternion(axisQuaternion.copy(camera.quaternion).invert());
   }
   const axisQuaternion=new T.Quaternion();
@@ -223,6 +220,7 @@ export function atmosphere(G,earth,observer,pilot,layers=skyLayers()){
     // Project the actual mounted actor with the original camera boom.
     // The world origin remains close even when the observer is light years away.
     shoulder+=(smooth(Math.log1p(height),.22,2.8)-shoulder)*(1-Math.exp(-dt*3));
+    if(approaching)shoulder=Math.min(shoulder,smooth(height,.18,1.45));
     if(p.ride?.space){
       const adapt=1-Math.exp(-dt*5);
       dist+=((G.cam.dist+(p.ride.rocket?28.4:2.4))-dist)*adapt;
@@ -268,7 +266,10 @@ export function atmosphere(G,earth,observer,pilot,layers=skyLayers()){
     // distances can span the camera near plane and reveal the sky below.
     if(height<500)layers.globe(earthMesh?.geometry);
     if(height<85&&earthMesh)earthMesh.visible=false;
-    renderer.render(scene,camera);
+    // At low altitude every ray in a downward view hits opaque ground.
+    // Avoid drawing a second sky and the orbital scene behind that ground.
+    if(height<80&&belowHorizon(camera))renderer.clear();
+    else renderer.render(scene,camera);
     const eyeOffset=point.copy(lens).multiplyScalar(.001).applyQuaternion(local).add(offset);
     layers.sky(renderer,camera,eyeOffset,rotation.quaternion,height,center,date,moon);
     if(!painted)return false;
@@ -375,6 +376,12 @@ export function skyLayers(){
     void main(){
       vec3 d=normalize(dir*vec3((v*2.-1.)*span,-1.));
       float b=dot(d,at),r=length(at),cosine=b/r;
+      // The centre of a close downward view already contains the full
+      // district colour. Skip relief and clouds where their weight is zero.
+      if(h<=.38&&cosine<=-.32&&h*sqrt(max(0.,1.-cosine*cosine))<=-.32*cosine){
+        gl_FragColor=vec4(texture2D(terrain,v).rgb,1.);
+        return;
+      }
       float land=b*b-max(0.,r-6371.)*(r+6371.);
       float stop=b<0.&&land>=0.?-b-sqrt(land):1.e9;
       float haze=exp(-max(h,0.)*.064);

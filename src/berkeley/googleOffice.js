@@ -35,14 +35,36 @@ export function googleOffice(data,frame,key,owner){
   const k=key(x,z);
   if(!data.cells.has(k))data.cells.set(k,{houses:[],roads:[],rails:[],trees:[],sites:[]});
   const [a,c]=frame.position(37.4217445,-122.0807166);
+  // OSM node 6943795162 (2022, high confidence public west entry).
+  // https://www.openstreetmap.org/node/6943795162
+  // Overture buildings 2026-12-16 cites the same way 741753434 v5 (2025).
+  const [wx,wz]=ring[2],[ex,ez]=ring[3],length=Math.hypot(ex-wx,ez-wz);
+  const dx=(ex-wx)/length,dz=(ez-wz)/length;
+  const center=(a-wx)*dx+(c-wz)*dz;
+  const at=t=>[wx+dx*(center+t),wz+dz*(center+t)];
+  const [ax,az]=at(0);
   const size=ring.reduce((s,[u,v],i)=>{
     const [p,q]=ring[(i+1)%ring.length];
     return s+(u-x)*(q-z)-(v-z)*(p-x);
   },0)/2;
   data.cells.get(k).houses.push({x,z,rim:[ring],size,height:9.6,levels:3,lift:0,
     name:'Google Gradient Canopy',colour:'#41647a',tile:ink,shape:'flat',
-    tiered:true,unknown:false,pitched:false,anchor:{x:a,z:c},
-    campusArt:{wall,roof,entryId:'google-gradient-west',approach:30,pitch:-.21}});
+    tiered:true,unknown:false,pitched:false,anchor:{x:ax,z:az},
+    campusArt:{wall,roof,drawElevation,
+      splitContact(i,add){
+        if(i!==2)return false;
+        add(wx,wz,...at(-half));
+        add(...at(half),ex,ez);
+        return true;
+      },
+      // The district's shell hook keeps roof contact at the roof instead
+      // of filling the footprint to grade. Only supply the exterior header.
+      interior(b,{store,offset,solid}){
+        if(!store||!offset)return;
+        store.add(solid(offset.x+ax,offset.z+az,half,.18,-Math.atan2(dz,dx),
+          offset.y+b.base+clear,offset.y+b.eave,'wall'));
+      },
+      entryId:'google-gradient-west',approach:30,pitch:-.21}});
 }
 
 // One continuous grid. The first and last half-bays meet at each corner.
@@ -74,7 +96,7 @@ function roof(b,cap,{quad}){
 }
 
 function wall(b,kit){
-  const {i,x,z,u,v,l,base,wall:cap,signs,quad}=kit;
+  const {i,x,z,u,v,l,base,wall:cap,quad}=kit;
   const dx=(u-x)/l,dz=(v-z)/l,c=l/2;
   const {p,band}=surface(x,z,dx,dz,kit);
   const face=(a,d,h,k,depth,t)=>quad(p(a,h,depth),p(d,k,depth),p(d,k-.32,depth),p(a,h-.32,depth),t);
@@ -83,20 +105,69 @@ function wall(b,kit){
     quad(p(a,cap,0),p(a,h,0),p(d,k,0),p(d,cap,0),j<4?'#8dbac6':'#739db5');
     face(a,d,h,k,.08,silver);
     face(a,d,h-.33,k-.33,.07,wood);
+    if(i===2)continue;
     const top=h-.64;
     band(a,(base+top)/2,.08,.15,top-base,.2,j%4?ink:wood);
     if(j%3===1)quad(p(a+.2,base+5,.04),p(a+.2,cap-.2,.04),
       p(d-.2,cap-.2,.04),p(d-.2,base+6,.04),'#6694a9');
   }
   for(const y of [base+3.5,base+4.8,cap-.1])band(c,y,.13,l,.18,.3,silver);
-  if(i!==2)return;
-  b.doors.push({x:(x+u)/2,z:(z+v)/2,normal:Math.atan2(dz,-dx),length:6,primary:true});
+}
+
+// https://visit.withgoogle.com/guide/map/ (2026 access, medium confidence)
+// Store east of the public threshold, Cafe and Huddle to the south. Locator
+// only. Use the mapped entry grade, not an inferred lobby floor or stair.
+// https://media.big.dk/2023/10/Gradient-Canopy-23-09-BIG-THA-6241-2288.jpg
+// BIG, 2023: sheltered glazed frontage and warm framing (medium). Estimated
+// opening, reveal, bay spacing and tint. No measured optical coefficients.
+const half=1.65,clear=3;
+function drawElevation(b,kit){
+  if(kit.i!==2)return false;
+  const {x,z,u,v,l,base,top,parent,T}=kit;
+  const dx=(u-x)/l,dz=(v-z)/l;
+  const {p,band}=surface(x,z,dx,dz,kit);
+  const {x:ax,z:az}=b.anchor;
+  const c=(ax-x)*dx+(az-z)*dz,head=base+clear;
+  wall(b,{...kit,wall:top});
+  b.doors.push({x:ax,z:az,normal:Math.atan2(dz,-dx),length:2*half,primary:true});
+  // A single two-sided glass mesh. No fixed leaf, decal or sill in the gap.
+  const vertices=[];
+  function pane(a,d,lo,hi){
+    const A=p(a,lo,0),B=p(d,lo,0),C=p(d,hi,0),D=p(a,hi,0);
+    vertices.push(...A,...B,...C,...A,...C,...D);
+  }
+  for(const side of [-1,1]){
+    const jamb=c+side*half,end=side<0?0:l;
+    const span=Math.abs(end-jamb),count=Math.ceil(span/2.6);
+    const mid=(jamb+end)/2;
+    band(mid,base-4.46,0,span,9.08,.18,ink);
+    pane(Math.min(jamb,end),Math.max(jamb,end),base+.08,head);
+    band(mid,head,.04,span,.11,.19,ink);
+    for(let j=0;j<count;j++){
+      const post=jamb+side*(j===0?.09:j*span/count);
+      const height=top-base;
+      band(post,base+height/2,.08,j===0?.18:.085,height,.21,ink);
+      if(j%2===0&&Math.abs(post-c)<6.4)band(post,base+1.98,.29,.15,3.96,.26,wood);
+    }
+  }
+  for(let j=0;j<8;j++){
+    const h=rise(j/8)-.65;
+    if(h>0)band(j*l/8,top+h/2,.08,.12,h,.2,j%4?ink:wood);
+  }
+  pane(0,l,head,top);
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+  geometry.computeVertexNormals();
+  const glass=new T.Mesh(geometry,new T.MeshStandardMaterial({color:'#77a8b9',
+    roughness:.23,transparent:true,opacity:.48,depthWrite:false,side:T.DoubleSide}));
+  glass.name='Gradient Canopy west glazing';
+  parent.add(glass);
+  band(c,head+.1,.12,2*half,.2,.32,ink);
   band(c,base+4,.98,13,.24,2.8,wood);
   band(c,base+4.2,2.32,13,.32,.22,silver);
-  band(c,base+3.44,.4,10,.87,.3,silver);
-  for(const offset of [-3,-1.5,0,1.5,3])band(c+offset,base+1.5,.24,.1,3,.19,silver);
-  for(const offset of [-1.35,-.15,.15,1.35])band(c+offset,base+1.22,.33,.06,.68,.09,wood);
-  signs.push({name:'Google Visitor Experience',engraved:true,theme:{tint:silver},
-    plaque:base+3.44,letterHeight:.61,projection:.58,
-    front:{a:(x+u)/2,c:(z+v)/2,nx:dz,nz:-dx,l:9.7}});
+  for(const s of [-1,1]){
+    band(c+s*5.7,base+1.94,1.95,.2,3.88,.2,ink);
+    band(c+s*5.7,base+3.79,1.1,.22,.18,2.35,wood);
+  }
+  return true;
 }

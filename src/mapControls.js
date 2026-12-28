@@ -27,13 +27,17 @@ export function mapBrowse(preview=false,address=msg('map.address','Address or pl
           <option value="">${msg('map.all','All places')}</option><option value="Underwater">${msg('map.category.Underwater','Underwater')}</option><option value="Trails">${msg('map.category.Trails','Trails')}</option><option value="Gardens">${msg('map.category.Gardens','Gardens')}</option>
           <option value="Art">${msg('map.category.Art','Art')}</option><option value="Sights">${msg('map.category.Sights','Sights')}</option><option value="Cities">${msg('map.category.Cities','Cities')}</option><option value="Campuses">${msg('map.category.Campuses','Campuses')}</option><option value="Offices">${msg('map.category.Offices','Offices')}</option><option value="Transit">${msg('map.category.Transit','Transit')}</option><option value="Malls">${msg('map.category.Malls','Malls')}</option>
         </select>
+
+      </div>
+      <div class="atlas-status" role="status"></div>
+      <div class="atlas-list scroll"></div>
+      <div class="atlas-footer">
+        ${earth?`<button type="button" class="atlas-random" disabled>${msg('map.travelForMe','Travel for me')}</button>`:''}
         <div class="atlas-pages" hidden>
           <button type="button" aria-label="${msg('map.previous','Previous page')}">‹</button>
           <span role="status" aria-live="polite" aria-atomic="true"></span>
           <button type="button" aria-label="${msg('map.next','Next page')}">›</button>
         </div>
-      </div>
-      <div class="atlas-status" role="status"></div>
-      <div class="atlas-list scroll"></div>`;
+      </div>`;
 }
 

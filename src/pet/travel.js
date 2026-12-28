@@ -45,6 +45,15 @@ export function rocketLift(ride,it,meters){
   return ride.takingOff;
 }
 
+// Leave a small horizontal component so lookAt retains yaw at the poles.
+export const flightPitch=Math.PI/2-.001;
+// Powered descent in m/s. Constant optical flow at height blends into
+// a stopping-distance curve and a 3 m/s touchdown. Free fall bypasses it.
+export function descentSpeed(meters){
+  const h=Math.max(0,meters);
+  return Math.sqrt(9+20*h+.72*.72*h*h);
+}
+
 export const spacePet='galactic_bear';
 // Metres per second. Integrate a gentle initial burn exactly, then
 // increase acceleration with speed. Both flight controllers use this law.
@@ -52,6 +61,15 @@ export function poweredSpeed(speed,dt,scale=32){
   if(dt<=0)return speed;
   const k=.32+.1*Math.min(1,speed/145);
   return speed+(speed+scale)*Math.expm1(k*dt);
+}
+// Both controllers integrate the same burn from the current velocity.
+// Inputs are m/s, seconds of throttle, and metres above the nearest surface.
+export function flightSpeed(speed,burn,meters,boost,approach=0){
+  const h=Math.max(0,meters),open=1-5000/(h+5000);
+  const far=Math.max(0,Math.min(1,(h-100000)/3900000));
+  const gain=boost?1.55+1.75*open:1+open*(2.3-.85*far*far*(3-2*far));
+  const scale=Math.max(32,Math.min(300000+1500000*approach,h*(.008+.12*approach)));
+  return poweredSpeed(speed,burn*gain,scale);
 }
 // Actual forward acceleration in m/s². Log compression keeps takeoff,
 // interplanetary acceleration and the speed cap visually distinct.
@@ -72,4 +90,24 @@ export function travelLabel(id,species){
   const a=abilities(id,species);
   return [a.swim&&t('pets.swim','Swim'),a.dive&&t('pets.dive','Dive'),a.fly&&t('pets.fly','Fly'),
     a.space&&t('pets.space','Space travel')].filter(Boolean).join(' · ');
+}
+
+// The slime and sea pets share a ballistic hop and a brief landing beat.
+export function hopPhase(phase,dt,speed){
+  return (phase+dt*(1.75+speed*.13))%1;
+}
+export function hopHeight(phase,speed){
+  const u=Math.min(1,phase/.8);
+  return 4*u*(1-u)*Math.min(.55,.2+speed*.045)*Math.min(1,speed/1.4);
+}
+export function landHop(actor,dt,speed,wet){
+  actor.bounce=wet||speed<.07?0:hopPhase(actor.bounce||0,dt,speed);
+  return hopHeight(actor.bounce,speed);
+}
+
+// The swimming rig is centred at the waterline. Clear the fins on land.
+export function poseFish(root,actor,dt,wet){
+  const hop=landHop(actor,dt,actor.speed,wet);
+  root.position.y+=.56+hop;
+  root.rotation.x=hop*.32;
 }

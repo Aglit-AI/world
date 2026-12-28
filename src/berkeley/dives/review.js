@@ -1,28 +1,51 @@
 // Non-playable art contact sheet. No game boot, storage, accounts or input.
 const T=await import(new URL('/assets/vendor/three/build/three.module.js',location.origin));
 import {ocean} from './ocean.js';
-import {bottomGrid} from './ranges.js';
+import {bottomGrid,schoolsHere,roamingSchools} from './ranges.js';
+import {soundings} from './bathymetry.js';
 import {chart} from './chart.js';
 const renderer=new T.WebGLRenderer({antialias:true});
 const mobile=innerWidth<600;
 const width=mobile?390:1000,height=mobile?844:560;
 renderer.setSize(width,height);
 import {diveSites} from './sites.js';
-const grid=await bottomGrid(new AbortController().signal);
-for(const [dive,,lat,lon] of diveSites){
-  const data=await (await fetch('./'+dive+'.json')).json();
-  const world=ocean(T,data,{dive,loc:[lat,lon],grid},mobile);
+// Offshore mode samples uncurated ocean away from the named dive tiles.
+const offshore=new URLSearchParams(location.search).has('offshore');
+const sites=offshore?[[null,'North Pacific',25,-150],[null,'North Atlantic',32,-40]]:diveSites;
+const signal=new AbortController().signal;
+const grid=offshore?null:await bottomGrid(signal);
+for(const [dive,name,lat,lon] of sites){
+  const loc=[lat,lon];
+  const data=offshore?{depth:await soundings(loc,signal),schools:await schoolsHere(lat,lon,signal)}:
+    await (await fetch('./'+dive+'.json')).json();
+  const world=ocean(T,data,{dive,loc,grid:offshore?await bottomGrid(signal,loc):grid,continuous:offshore,seed:0},mobile);
   world.camera.aspect=width/height;world.camera.updateProjectionMatrix();
-  world.companions('auto');
-  const floor=world.tick(.6,0,0,0);
+  if(offshore){
+    world.jump(0,0);
+    world.addRoaming(await roamingSchools(lat,lon,signal));
+  }else world.companions('auto');
+  const floor=offshore?world.sounding(0,0):world.tick(.6,0,0,0);
   function still(label,subjectDepth){
     renderer.render(world.scene,world.camera);
     const card=document.createElement('section');
     card.innerHTML='<img alt=""><h3></h3><aside><canvas width="288" height="288"></canvas><small></small><span></span></aside>';
     card.querySelector('img').src=renderer.domElement.toDataURL();
     card.querySelector('h3').textContent=label+' · '+(subjectDepth??(world.mode==='dive'?world.depth:world.height)).toFixed(1)+' m / '+Math.round(floor)+' m · '+renderer.info.render.calls+' draws';
-    chart(world,data.depth)(card.querySelector('canvas').getContext('2d'),288,world.depth,floor,Math.PI);
+    chart(world,data.depth)(card.querySelector('canvas').getContext('2d'),288,Math.PI);
     document.body.append(card);
+  }
+  if(offshore){
+    const follow={x:0,z:0,heading:Math.PI,yaw:Math.PI,pitch:-.04,dist:2.4,speed:0};
+    for(const depth of [8,75,600]){
+      world.setDepth(depth);
+      // Let the normal regional requests and staggered mesh creation finish.
+      world.tick(1.6,0,0,0,follow);
+      await world.regionalReady();
+      for(let i=0;i<6;i++)world.tick(.05,0,0,0,follow);
+      still(name,depth);
+    }
+    world.dispose();
+    continue;
   }
   still(dive);
   function portrait(name,offset,aim=0){

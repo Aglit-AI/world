@@ -1,3 +1,4 @@
+import {sodaArrival,sodaRooms} from './sodaArrival.js';
 // Surveyed roof plates and penthouse. Gallery openings and the cladding are estimates.
 export function arcade(T,p,compact=false){
  const scene=new T.Group(),trim=[],skin=[],uv=[],unit=new T.BoxGeometry().toNonIndexed()
@@ -22,7 +23,13 @@ export function arcade(T,p,compact=false){
  // Low wing, followed by progressively set-back plates with clean, level caps.
  for(let k=0;k<levels.length;k++){
   const [z,y]=levels[k],lo=k?levels[k-1][1]:footing
-  tile(cx,(lo+y)/2,(end+z)/2,w,y-lo,end-z)
+  if(k===0&&p.entrances){
+   // Split the first plate around both passages. Leave the upper floors intact.
+   const station=p.entrances[0].v,north=station-1.94,south=station+1.94
+   tile(cx,(lo+y)/2,(z+north)/2,w,y-lo,north-z)
+   tile(cx,(lo+y)/2,(south+end)/2,w,y-lo,end-south)
+   tile(cx,(lo+y)/2,station,w-16,y-lo,3.88)
+  }else tile(cx,(lo+y)/2,(end+z)/2,w,y-lo,end-z)
   box(cx,y-.07,(end+z)/2,w+.18,.17,end-z+.1,roof)
   tile(cx,y+.27,z+.11,w,.63,.22)
   box(cx,y+.62,z+.11,w+.13,.095,.34,edge)
@@ -37,15 +44,16 @@ export function arcade(T,p,compact=false){
    const m=Math.round((end-z)/pitch),d=(end-z)/m
    for(let i=0;i<m;i++){
     const Z=z+d*(i+.5)
-    if(p.entrances?.some(e=>e.dir===s&&Math.abs(e.v-Z)<2.15+d*.36&&
-        y0-S*.29<e.grade+3.25&&y0+S*.29>e.grade))continue
-    box(X+s*.04,y0,Z,.15,S*.57,d*.72,glass)
+    if(p.entrances?.some(e=>e.dir===s&&Math.abs(e.v-Z)<2.03+d*.39&&
+        y0-S*.23<e.grade+3.25&&y0+S*.29>e.grade))continue
+    box(X+s*.04,y0,Z,.15,S*.46,d*.72,glass)
     if(!compact){
-     box(X+s*.12,y0,Z,.087,S*.57,.074,bronze)
-     box(X+s*.14,y0-S*.29,Z,.3,.12,d*.79,edge)
+     box(X+s*.12,y0,Z,.087,S*.46,.074,0x203239)
+     box(X+s*.14,y0-S*.23,Z,.3,.12,d*.79,edge)
     }
    }
-   box(X+s*.063,y-.17,(z+end)/2,.17,.24,end-z,edge)
+   box(X+s*.02,y-.17,(z+end)/2,.06,.34,end-z,cap)
+   box(X+s*.022,y-.416,(z+end)/2,.064,.15,end-z,0x5b3537)
   }
  }
  const [a,b,l,r,top]=p.penthouse
@@ -53,6 +61,11 @@ export function arcade(T,p,compact=false){
  box((a+b)/2,top,(l+r)/2,b-a+.4,.2,r-l+.45,roof)
  box((a+b)/2,top-.23,r+.06,b-a,.26,.22,edge)
  for(let i=0;i<3;i++)box((a+b)/2,top-1.23+i*.31,r+.09,(b-a)*.81,.17,.18,edge)
+ // Metal cap rail and open stanchions above the five tiled arches.
+ box(cx,E+.90,f-.32,w,.05,.05,edge)
+ box(cx,E+.49,f-.32,w,.04,.04,edge)
+ for(let j=0;j<=20;j++)box(left+j*w/20,E+.48,f-.32,.052,.86,.05,edge)
+ box(cx,E-.68,f+.016,w,.12,.048,0x663a3a)
  // Keep the light exterior distinct from the deeply shaded recessed corridor.
  tile(cx,(deck+footing)/2,(f+end)/2,w,deck-footing,D)
  box(cx,deck+.028,f-D*.5,w+.18,.15,D+.17,cap)
@@ -91,6 +104,41 @@ export function arcade(T,p,compact=false){
  }
  box(cx,E+.04,f-.23,w+.19,.17,.74,edge)
  box(cx,base-.07,f-.23,w,.17,.94,roof)
+ // The plaza exposes another storey below Le Roy. The south return
+ // retains the earlier gallery structure. Blinds vary by window bay.
+ const west=p.entrances?.find(e=>e.dir===-1)
+ if(west){
+  const {u,v,grade}=west
+  for(let j=-3;j<=6;j++){
+   if(!j)continue
+   const z=v+j*3.84,y=grade+2.07
+   box(u-.028,y,z,.106,1.77,2.62,glass)
+   box(u-.096,y,z,.06,1.78,.073,0x243434)
+   box(u-.09,y-.93,z,.21,.1,2.76,edge)
+   if(!compact)for(let i=0;i<6+(j+3)%5;i++){
+    box(u-.087,y+.82-i*.098,z,.01,.077,2.51,0x879b96)
+   }
+  }
+ }
+ // Le Roy projecting bay and soffit, above the recessed passage.
+ const east=p.entrances?.find(e=>e.dir===1)
+ if(east){
+  const {u,v}=east,h=levels[0][1]
+  box(u+.37,h+.04,v,.75,.49,5.06,cap)
+  box(u+.38,h-.21,v,.77,.12,5.08,0x573638)
+  box(u+.39,h+3.58,v,.78,.27,5.07,edge)
+  const bayGlass=new T.MeshStandardMaterial({color:0x699eae,opacity:.39,transparent:true,side:T.DoubleSide,depthWrite:false})
+  const pane=(x,z,width,yaw)=>{
+   const m=new T.Mesh(new T.PlaneGeometry(width,3.17),bayGlass)
+   m.position.set(x,h+1.86,z);m.rotation.y=yaw;m.userData.glass=true;scene.add(m)
+  }
+  pane(u+.72,v,4.96,Math.PI/2)
+  for(const side of [-1,1]){
+   pane(u+.36,v+side*2.48,.72,0)
+   box(u+.76,h+1.86,v+side*2.46,.09,3.19,.095,0x202c32)
+  }
+  box(u+.76,h+1.86,v,.09,3.19,.095,0x202c32)
+ }
  // The pale roof strip is a single watertight extrusion. Its five roof lights
  // cut through to the gallery and are visible from overhead and below.
  const lid=new T.Shape()
@@ -115,52 +163,17 @@ export function arcade(T,p,compact=false){
   box(cx+side*span*.55,4.33,f+1.86,.25,.42,4,bronze)
  }
  for(let i=0;i<n;i++)box(cx,4.62,f+.3+i*.38,span*1.21,.22,.13,bronze)
- // Fit double glass doors to each sampled grade. The frame, hardware,
- // finish and sign are illustrative, batched with the existing trim.
- if(p.entrances){
-  const canvas=document.createElement('canvas')
-  canvas.width=512;canvas.height=128
-  const ctx=canvas.getContext('2d')
-  ctx.fillStyle='#193f44';ctx.fillRect(0,0,512,128)
-  ctx.font='bold 41px sans-serif';ctx.fillStyle='#fff2ce';ctx.textAlign='center'
-  const map=new T.CanvasTexture(canvas)
-  map.colorSpace=T.SRGBColorSpace
-  const material=new T.MeshBasicMaterial({map})
-  for(const {u,v,dir,grade,level} of p.entrances){
-   const part=(a,h,out,width,height,depth,color)=>box(u+dir*out,grade+h,v+a,depth,height,width,color)
-   part(0,1.45,.155,4.3,3.5,.34,0x253d3f)
-   part(0,1.42,.346,4.1,2.85,.06,0x71949c)
-   for(const side of [-1,1]){
-    part(1.97*side,1.4,.398,.13,2.85,.17,bronze)
-    part(.57*side,1.22,.409,1.13,2.46,.14,0x243939)
-    part(.57*side,1.36,.498,1.01,2.05,.074,0x3e6470)
-    part(.57*side,1.02,.56,1.03,.088,.085,cap)
-    part(.14*side,1.05,.613,.047,.59,.06,0xe9cf89)
-    part(1.52*side,2.48,.431,.78,.08,.1,bronze)
-   }
-   part(0,2.52,.445,3.98,.095,.18,bronze)
-   part(0,3.18,.53,4.48,.13,1.05,edge)
-   part(0,3.10,.83,3.87,.055,.14,0xffe1a0)
-   const row=level-3
-   ctx.fillText('SODA HALL    ·    '+level,256,47+row*64)
-   const geo=new T.PlaneGeometry(3.65,.46),uv=geo.attributes.uv
-   for(let i=0;i<uv.count;i++)uv.setY(i,(uv.getY(i)+1-row)/2)
-   const sign=new T.Mesh(geo,material)
-   sign.position.set(u+dir*.46,grade+2.81,v)
-   sign.rotation.y=dir*Math.PI/2
-   scene.add(sign)
-  }
- }
+ if(p.entrances)sodaRooms.set(p,sodaArrival(T,scene,p,box,tile))
  const data=new Uint8Array(128*128*4)
  for(let j=0;j<128;j++)for(let i=0;i<128;i++){
-  const k=i+128*j,V=(i%16===0||j%16===0)?-19:Math.sin(Math.floor(i/16)*41+Math.floor(j/16)*83)*6
-  data.set([114+V,143+V,142+V,255],4*k)
+  const k=i+128*j,V=(i%16===0||j%16===0)?18:Math.sin(Math.floor(i/16)*41+Math.floor(j/16)*83)*16+Math.cos(Math.floor(i/16)*13+Math.floor(j/16)*5)*9
+  data.set([124+V,147+V,142+V,255],4*k)
  }
  const map=new T.DataTexture(data,128,128);map.colorSpace=T.SRGBColorSpace;map.wrapS=map.wrapT=T.RepeatWrapping
  map.generateMipmaps=true;map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.LinearFilter;map.needsUpdate=true
  const shell=new T.BufferGeometry()
  shell.setAttribute('position',new T.Float32BufferAttribute(skin,3));shell.setAttribute('uv',new T.Float32BufferAttribute(uv,2));shell.computeVertexNormals()
- const stone=new T.Mesh(shell,new T.MeshStandardMaterial({map,roughness:.87}))
+ const stone=new T.Mesh(shell,new T.MeshStandardMaterial({map,roughness:.54}))
  const details=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial({roughness:.73}),trim.length)
  const matrix=new T.Matrix4(),color=new T.Color()
  trim.forEach(([x,y,z,w,h,d,c],i)=>{details.setMatrixAt(i,matrix.makeScale(w,h,d).setPosition(x,y,z));details.setColorAt(i,color.set(c))})

@@ -3,7 +3,9 @@
 // and heading in mapTravel, which still checks the outdoor collision grid.
 // Doe shares its entrance and plan with the underground Stacks.
 export const places=[
-  {buildingId:'cal-vlsb-north',name:'VLSB · Wallace Atrium',
+  {buildingId:'mlk-lobby',name:'MLK Student Union · Upper Sproul',
+   loc:[37.86908059,-122.25930544],yaw:-1.41579633,floorMapId:'mlk-lobby',status:'draft',tier:0,resume:true},
+  {buildingId:'cal-vlsb-north',name:'VLSB · Wallace Atrium & Koshland Bioscience Library',
    loc:[37.87189030,-122.26230110],yaw:.298,floorMapId:'wallace-atrium',status:'draft',tier:0,
    resume:true,view:{gallery:'wallace-atrium'}},
   {buildingId:'cal-hmmb-south',name:'Hearst Memorial Mining Building · Moore Lobby',
@@ -17,6 +19,12 @@ export const places=[
    loc:[37.87225414,-122.26093383],yaw:-2.87505184,floorMapId:'campus-slot-29',status:'draft',tier:0,resume:true},
   {buildingId:'campus-slot-22',name:'UC Berkeley · Bancroft Library · Koret Lobby',
    loc:[37.87232728,-122.25856934],yaw:-1.28055397,floorMapId:'campus-slot-22',status:'draft',tier:0,resume:true},
+  {buildingId:'campus-slot-5',name:'UC Berkeley · Evans Hall · West Entrance',
+   loc:[37.87354673,-122.25814363],yaw:2.02009524,floorMapId:'campus-slot-5',status:'draft',tier:0,resume:true},
+  {buildingId:'campus-slot-56',name:'UC Berkeley · McCone Hall · South Entrance',
+   loc:[37.87374770,-122.25958178],yaw:-2.85150572,floorMapId:'campus-slot-56-south',status:'draft',tier:0,resume:true},
+  {buildingId:'campus-slot-57',name:'UC Berkeley · Hesse Hall · North Entrance',
+   loc:[37.87448580,-122.25944651],yaw:0.28854598,floorMapId:'campus-slot-57',status:'draft',tier:0,resume:true},
   {buildingId:'campus-slot-11',name:'UC Berkeley · C. V. Starr East Asian Library',
-   loc:[37.87363403,-122.25990274],yaw:-1.28641155,floorMapId:'campus-slot-11',status:'draft',tier:0,resume:true}
+   loc:[37.87339669,-122.25990884],yaw:-3.06,floorMapId:'campus-slot-11',status:'draft',tier:0,resume:true}
 ];

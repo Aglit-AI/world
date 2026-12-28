@@ -3,20 +3,34 @@
 // backing-buffer pixels, so a reduced resolution also reduces preload work.
 export function streetBudget(){
   let now=0,frameMs=17,x=0,z=0,settle=0,choice,since=0,keepUntil=0;
-  let matrix,projection,height,offset;
+  let matrix,projection,height,offset,walkingUntil=0;
   function begin(three,origin,a,b){
     const tick=performance.now(),dt=tick-now;
+    const moved=(a-x)**2+(b-z)**2;
+    // Walking only shortens assembly slices. Keep the same room
+    // selection and visible detail as when standing here.
+    if(now&&moved>(.00045*Math.min(100,dt))**2)walkingUntil=tick+180;
     if(now&&dt>0&&dt<250){
       frameMs+=(dt-frameMs)*.08;
-      if(((a-x)**2+(b-z)**2)>(.016*dt)**2)settle=tick+170;
-    }else{choice=null;frameMs=17}
+      if(moved>(.016*dt)**2)settle=tick+170;
+    }else{
+      // choose() resets dwell when the candidate changes. A long frame
+      // alone must not restart the same visible room's admission timer.
+      frameMs=17;
+    }
     x=a;z=b;now=tick;
     matrix=three.camera.matrixWorldInverse.elements;
     projection=three.camera.projectionMatrix.elements;
     height=three.renderer.domElement.height;
     offset=origin;
   }
+  const doeLimit2=mounted=>mounted?104**2:94**2;
   function score(v,d2,current){
+    // A pan shouldn't tear down a nearby hall or cancel its sliced build.
+    // Keep one slot and yield to approaches inside the 20 m door zone.
+    const doe=v.id==='cal-doe-main';
+    if(doe&&d2>=doeLimit2(current))return Infinity;
+    if(current&&v.authored&&!v.remote&&(doe||d2<55**2))return Math.min(d2*.8,20**2);
     if(d2>(current?132**2:110**2))return Infinity;
     // Walking up to a door must work even while looking back.
     if(d2<20**2)return d2*(current ? .8 : 1);
@@ -39,7 +53,8 @@ export function streetBudget(){
   function choose(next,current){
     if(choice!==next){choice=next;since=now}
     if(next&&next===current){keepUntil=now+900;return next}
-    if(next&&((next.x-x)**2+(next.z-z)**2<20**2||now-since>=(frameMs>28?300:145))){
+    const near=next&&(next.x-x)**2+(next.z-z)**2<20**2;
+    if(next&&(near||now-since>=(frameMs>28?300:145))){
       keepUntil=now+900;
       return next;
     }
@@ -60,11 +75,11 @@ export function streetBudget(){
       }
       const part=steps.next();
       if(part.done)return part.value;
-      if(performance.now()-start>=(frameMs>28?2:4)){
+      if(performance.now()-start>=(now<walkingUntil?1.5:frameMs>28?2:4)){
         await pause();
         start=performance.now();
       }
     }
   }
-  return {begin,score,choose,pause,assemble};
+  return {begin,score,choose,pause,assemble,doeLimit2};
 }

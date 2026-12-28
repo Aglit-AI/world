@@ -49,7 +49,7 @@ export function plan(){
   works.push({id:'nmnh-henry',name:t('art.henry','Henry · African bush elephant'),viewOnly:true,
     fact:t('art.henry.story','Imagine telling a friend to meet you at the information desk when you could just say “under the elephant.” Henry stands thirteen feet tall. Circle the platform and watch how far those tusks reach past the tip of his trunk.'),
     station:[0,0,5.58],shot:{eye:[3.56,2.42,7.21],target:[0,2.13,.36],width:5.42,height:4.62}});
-  return {...galleryFit['deep-time'],works,collect:collectSpecimen,pitch:.045,dist:3.25,draw({kit,group,barrier,walkIn=false}){
+  return {...galleryFit['deep-time'],works,collect:collectSpecimen,pitch:.045,dist:3.25,draw({kit,group,barrier,seats=[],walkIn=false}){
     const {box,rod}=kit;
     const trim=walkIn ? .25 : 0;
     box(0xb0a99c,0,-.09,-trim/2,24.5,.16,18.5-trim);
@@ -105,5 +105,23 @@ export function plan(){
       }
     }
     eastGallery(group,kit,barrier);
+
+    // NMNH Deep Time, tour scene 15, left face (reviewed 2026, capture undated).
+    // https://naturalhistory2.si.edu/vt3/NMNH/DT/panos/15/l/l1/02/l1_l_02_02.jpg
+    // High confidence: pale integral bench, recessed metal toe and divider.
+    // Low confidence: dimensions and position in this compressed room (estimates).
+    // Keep the main aisle and Ice Age opening clear. Face the feeding mount.
+    const x=hall.center,z=8.19,width=3.1,height=.46,depth=.52;
+    box(0x756e64,x,.05,z+.04,width-.14,.1,depth-.08);
+    box(0xd9d3c9,x,.25,z,width,.30,depth);
+    box(0xf1eee5,x,height-.03,z,width,.06,depth);
+    box(0xe6e1d8,x,.49,z+.33,width,.98,.14);
+    const elbow=[x,.67,z-.17];
+    rod(0x807b72,[x,.67,z+.26],elbow,.021);
+    rod(0x807b72,elbow,[x,height,z-.17],.021);
+    barrier(x,z+.07,width,depth+.14,0,0,.98);
+    for(const side of [-1,1]){
+      seats.push({x:x+side*width/4,y:0,z,yaw:Math.PI,width:width/2-.08,height});
+    }
   }};
 }

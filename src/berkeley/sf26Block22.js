@@ -63,23 +63,31 @@ function clubhouse(b,k){
     part(entry+side*1.38,2.02,.3,.18,.32,.2,'#ffdf99')
   }
   part(entry,2.58,.61,3.35,.16,1.24,blue)
-  // Gate viewed from the boulevard. Short overlapping steps trace the crown.
+  // Gate: club photo P1030454.JPG above (undated, reviewed 2026).
+  // High confidence in open twin curved rails and slender vertical ties.
+  // Span, rise, tie spacing and footings estimated. OSM v8 (2026) marks
+  // this private, with a ~26 m west edge, no surveyed public threshold.
   const depth=2.36
   for(const side of [-1,1]){
     const s=entry+side*3.25
-    part(s,1.68,depth,.095,3.36,.095,iron)
+    part(s,1.72,depth,.095,3.44,.095,iron)
     part(s,.23,depth,.28,.46,.28,silver)
-    for(let n=0;n<13;n++){
-      const a=(n+.5)/13
-      part(entry+side*a*3.25,3.86-.52*a*a,depth,.27,.088,.085,iron)
+    // Seat each upright on its own baseplate, outside the approach.
+    part(s,.48,depth,.245,.04,.245,iron)
+    for(let n=0;n<16;n++){
+      const a=(n+.5)/16
+      const crown=3.94-.56*a*a
+      const station=entry+side*a*3.25
+      part(station,crown,depth,.214,.077,.074,iron)
+      part(station,crown-.39,depth,.214,.074,.064,iron)
+      if(n===5||n===12)part(station,crown-.195,depth,.035,.39,.04,iron)
     }
-    part(entry+side*2.25,3.51,depth,.046,.28,.05,iron)
   }
-  part(entry,3.37,depth,6.55,.056,.07,iron)
-  part(entry,3.94,depth,4.38,.38,.14,iron)
+  part(entry,3.745,depth,.035,.39,.04,iron)
+  part(entry,4.055,depth,3.24,.235,.095,iron)
   signs.push({name:'MARIPOSA HUNTERS POINT YACHT CLUB',engraved:true,
-    theme:{tint:cream},plaque:base+3.94,letterHeight:.17,projection:depth+.085,
-    front:{a:x+entry*dx,c:z+entry*dz,nx:-dz,nz:dx,l:4.22}})
+    theme:{tint:cream},plaque:base+4.055,letterHeight:.135,projection:depth+.055,
+    front:{a:x+entry*dx,c:z+entry*dz,nx:-dz,nz:dx,l:3.16}})
   // OSM SFMTA 869-04003 and adjacent bent mast, in the same local frame.
   function station([a,c]){
     return [(a-x)*dx+(c-z)*dz,(c-z)*dx-(a-x)*dz]

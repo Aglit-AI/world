@@ -12,8 +12,7 @@ if(typeof document!=='undefined'&&!document.querySelector('link[data-journal-glo
   document.head.append(sheet);
 }
 
-export const colors=['#72abcf','#236299','#ce641e'];
-export const surveyColor='#157363';
+import {worldHeat} from './locationHeat.js';
 export function coordinates({lat,lon}){
   const deg=n=>number(n,{maximumFractionDigits:2})+'°';
   return deg(lat)+', '+deg(lon);
@@ -22,14 +21,6 @@ export function gridPoint(code,columns){
   const step=360/columns;
   return {code,lat:(Math.floor(code/columns)+.5)*step-90,lon:(code%columns+.5)*step-180};
 }
-export function legendItem(parent,color,text,circle=false){
-  const item=document.createElement('span'),swatch=document.createElement('i');
-  swatch.style.background=color;
-  if(circle)swatch.style.borderRadius='50%';
-  item.append(swatch,text);
-  parent.append(item);
-}
-
 let coast,regions;
 const countries=globalThis.Intl?.DisplayNames&&new Intl.DisplayNames([locale],{type:'region'});
 export function areaName(p,columns){
@@ -54,25 +45,33 @@ async function land(signal){
   return coast=path;
 }
 
-// For dense layers keep one pixel per cell. Pan and zoom composite a single
-// bitmap, even with 50,000+ marine cells. No draw loop when the map is still.
-function bitmap(counts,columns,stops){
-  const sheet=document.createElement('canvas');
-  sheet.width=columns;sheet.height=columns/2;
-  const ctx=sheet.getContext('2d');
-  counts.forEach((n,i)=>{
-    if(!n)return;
-    ctx.fillStyle=colors[band(n,stops)];
-    ctx.fillRect(i%columns,sheet.height-1-Math.floor(i/columns),1,1);
-  });
-  return sheet;
+// Keep Back/Close in the menu frame. Expansion gives the map the entire body.
+export function expandControl(nav,signal){
+  const panel=nav.closest('.menu-panel');
+  if(!panel)return;
+  const button=document.createElement('button');
+  button.type='button';button.className='geo-expand';
+  function expand(on){
+    panel.classList.toggle('geo-expanded',on);
+    button.title=on?t('geo.collapse','Show details'):t('geo.expand','Expand map');
+    button.setAttribute('aria-label',button.title);
+    button.setAttribute('aria-pressed',String(on));
+    button.innerHTML='<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="'+
+      (on?'M4 9h5V4m6 0v5h5m0 6h-5v5m-6 0v-5H4':'M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5')+'"/></svg>';
+  }
+  button.onclick=()=>expand(!panel.classList.contains('geo-expanded'));
+  expand(false);nav.append(button);
+  signal.addEventListener('abort',()=>{panel.classList.remove('geo-expanded');button.remove()},{once:true});
+  return ()=>expand(false);
 }
-const band=(n,[a,b])=>n>=b?2:n>=a?1:0;
+
+// The source heat raster is independent of panning and display pixel ratio.
 const clamp=(n,limit)=>Math.max(-limit,Math.min(limit,n));
-export async function globe(host,signal,{counts,columns,stops,spots=[],camera={},active,describe,pick,title}){
+export async function globe(host,signal,{counts,columns,overview=false,spots=[],camera={},active,describe,pick,title}){
   const shape=await land(signal);
   signal.throwIfAborted();
-  const pixels=counts&&bitmap(counts,columns,stops);
+  const surveys=spots.filter(p=>p.circle),cells=spots.filter(p=>!p.circle);
+  let pixels,closeView;
   const box=document.createElement('div'),canvas=document.createElement('canvas'),hint=document.createElement('span');
   box.className='journal-globe';
   canvas.tabIndex=0;canvas.setAttribute('role','application');
@@ -109,30 +108,24 @@ export async function globe(host,signal,{counts,columns,stops,spots=[],camera={}
     for(let v=-180;v<=180;v+=increment){ctx.moveTo(v,-90);ctx.lineTo(v,90)}
     for(let v=-90;v<=90;v+=increment){ctx.moveTo(-180,v);ctx.lineTo(180,v)}
     ctx.strokeStyle='#547a8c30';ctx.stroke();
-    if(pixels){
-      ctx.imageSmoothingEnabled=false;
-      ctx.globalAlpha=.88;
-      ctx.drawImage(pixels,-180,-90,360,180);
+    if(!pixels||closeView!==(zoom>4)){
+      closeView=zoom>4;
+      pixels=worldHeat(counts,columns,spots,overview,zoom);
     }
+    ctx.imageSmoothingEnabled=true;
+    ctx.drawImage(pixels,-180,-90,360,180);
     ctx.restore();
-    for(const p of spots){
-      const [px,py]=screen(p);
-      if(px< -12||px>w+12||py< -12||py>h+12)continue;
-      ctx.fillStyle=p.color||colors[band(p.count,stops)];
-      if(p.circle){
-        ctx.beginPath();ctx.arc(px,py,p.count?5:3.8,0,2*Math.PI);
-        ctx.fill();ctx.strokeStyle='#fffbed';ctx.lineWidth=1.1;ctx.stroke();
-      }else{
-        const r=Math.max(p.count?3:1.6,(p.step||1)*unit/2);
-        ctx.fillRect(px-r,py-r,2*r,2*r);
-      }
-    }
     for(const p of [active,hover]){
       if(!p)continue;
       const [px,py]=screen(p);
-      ctx.beginPath();ctx.arc(px,py,8,0,2*Math.PI);
-      ctx.strokeStyle='#17374e';ctx.lineWidth=4;ctx.stroke();
-      ctx.strokeStyle=p===active?'#ffde83':'#fff';ctx.lineWidth=2;ctx.stroke();
+      ctx.beginPath();
+      for(const dx of [-1,1])for(const dy of [-1,1]){
+        ctx.moveTo(px+dx*5,py+dy*10);
+        ctx.lineTo(px+dx*10,py+dy*10);
+        ctx.lineTo(px+dx*10,py+dy*5);
+      }
+      ctx.strokeStyle='#fff';ctx.lineWidth=4;ctx.stroke();
+      ctx.strokeStyle='#17374e';ctx.lineWidth=2;ctx.stroke();
     }
     hint.hidden=!hover;
     if(hover){
@@ -158,15 +151,28 @@ export async function globe(host,signal,{counts,columns,stops,spots=[],camera={}
   };
   minus.onclick=()=>scale(1/1.65);
   reset.onclick=()=>{x=y=0;zoom=1;hover=null;redraw()};
-  function nearest(lon,lat,radius){
-    let found,dist=radius*radius;
+  function nearest(lon,lat,touch){
+    let found,dist=((touch?12:8)/unit)**2;
     function consider(p){
       const d=(p.lon-lon)**2+(p.lat-lat)**2;
       if(d<=dist){found=p;dist=d}
     }
-    for(const p of spots)consider(p);
+    for(const p of surveys)consider(p);
+    if(found)return found;
+    const radius=(touch?10:4)/unit;
+    dist=radius**2;
+    for(const p of cells){
+      const half=Math.max((p.count?3:2)/unit,(p.step||1)/2);
+      if(Math.max(Math.abs(p.lon-lon),Math.abs(p.lat-lat))<=half){
+        if(!found)dist=Infinity;
+        consider(p);
+      }
+    }
+    if(found)return found;
     if(counts){
       const step=360/columns,a=Math.floor((lon+180)/step),b=Math.floor((lat+90)/step);
+      const index=b*columns+a;
+      if(a>=0&&a<columns&&counts[index])return {...gridPoint(index,columns),count:counts[index]};
       const r=Math.ceil(radius/step);
       for(let j=Math.max(0,b-r);j<=Math.min(columns/2-1,b+r);j++){
         for(let i=Math.max(0,a-r);i<=Math.min(columns-1,a+r);i++){
@@ -183,11 +189,13 @@ export async function globe(host,signal,{counts,columns,stops,spots=[],camera={}
   };
   function target(e){
     const [u,v]=local(e);
-    return nearest(x+u/unit,y-v/unit,Math.max(.999,(e.pointerType==='touch'?19:10)/unit));
+    const lon=x+u/unit,lat=y-v/unit;
+    return nearest(lon,lat,e.pointerType==='touch')||
+      (Math.abs(lat)<=85&&Math.abs(lon)<=180?{point:true,lat,lon}:null);
   }
   function select(p){
     if(!p)return;
-    active=p;hover=null;redraw();pick(p);
+    collapse?.();active=p;hover=null;redraw();pick(p);
   }
   const pointers=new Map();
   let drag;
@@ -262,6 +270,8 @@ export async function globe(host,signal,{counts,columns,stops,spots=[],camera={}
   signal.addEventListener('abort',()=>{
     observer.disconnect();cancelAnimationFrame(frame);box.remove();
   },{once:true});
-  host.append(box);observer.observe(box);draw();
+  host.append(box);
+  const collapse=expandControl(box.querySelector('.atlas-nav'),signal);
+  observer.observe(box);draw();
   return {focus:()=>canvas.focus({preventScroll:true})};
 }

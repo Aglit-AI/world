@@ -22,6 +22,7 @@ async function review(){
   }
   const T=await import(new URL('/assets/vendor/three/build/three.module.js',location.origin).href);
   const key=new URLSearchParams(location.search).get('hall');
+  let portalPose;
   const hall=['south','sproul','stanford','hoover','cantor'].includes(key)?key:'wheeler';
   const name=hall==='cantor'?'Stanford · Cantor Arts Center':hall==='hoover'?'Stanford · Hoover Tower':hall==='stanford'?'Stanford · Memorial Church':hall[0].toUpperCase()+hall.slice(1)+' Hall';
   document.getElementById('angle').href='?hall='+hall+'&view='+(view==='angle'?'front':'angle');
@@ -53,7 +54,7 @@ async function review(){
     box(0,-.1,0,46,.2,45,0,'#c4b39b');
     target=[0,6.6,0];span=26;nx=0;nz=-1;height=14.4;
     if(view==='lift'){target=[10.45,1.2,-2.2];nx=.99;nz=-.14;span=6;height=4}
-    for(const [label,mode] of [['Steps','front'],['Lift','lift'],['Lobby','lobby'],['North stairs','north'],['South stairs','south'],['Balcony 208','balcony'],['Return flight','down'],['Passage','passage'],['Elevator','landing'],['Return','return'],['Exit','exit'],['Skylight','sky'],['F1 detail','lobby-plan'],['F2 detail','balcony-plan']]){
+    for(const [label,mode] of [['Steps','front'],['Lift','lift'],['Lobby','lobby'],['North stairs','north'],['South stairs','south'],['Balcony 208','balcony'],['Return flight','down'],['Passage','passage'],['F1 elevator','landing'],['F2 elevator','lift208'],['Gallery 211','gallery211'],['211 exit','back208'],['Gallery 121','gallery121'],['Gallery 122','gallery122'],['Return','return'],['Exit','exit'],['Skylight','sky'],['F1 detail','lobby-plan'],['F2 detail','balcony-plan']]){
       const link=document.createElement('a');link.href='?hall=cantor&view='+mode;
       link.textContent=label;document.getElementById('angle').before(link);
     }
@@ -83,7 +84,8 @@ async function review(){
         quad([x,base,z],[u,base,v],[u,top,v],[x,top,z],b.colour);
         b.campusArt.wall(b,kit);
       });
-      quad(...ring.map(([x,z])=>[x,top,z]),b.tile);
+      const lid=ring.map(([x,z])=>[x,top,z]);
+      for(let j=1;j+1<lid.length;j++)tri(lid[0],lid[j],lid[j+1],b.tile);
       b.campusArt.roof?.(b,top,{tri,quad,box});
     }
     nx=Math.sin(.259);nz=-Math.cos(.259);
@@ -105,7 +107,7 @@ async function review(){
   }else if(hall==='stanford'){
     // Orthogonal study using the north edge measured on OpenFreeMap
     // (z14/2631/6352). Exclude adjacent buildings and streamed terrain.
-    const {churchElevation,nave}=await import('./berkeley/stanford.js');
+    const {churchElevation,nave,portalOffsets,churchDeck,northPassage}=await import('./berkeley/stanford.js');
     span=Math.hypot(24.19,6.64);
     const w=span/2,door={x:0,z:0,dx:1,dz:0,length:span};
     // Keep the front open. The old full-width preview box covered every
@@ -114,7 +116,34 @@ async function review(){
     for(const side of [-1,1])box(side*w,8.3,16,.25,16.6,32,0,'#e4b881');
     box(0,8.3,32,w*2,16.6,.22,0,'#e4b881');
     box(0,-.1,21,2*w,.2,50,0,'#bca18b');
+    churchDeck(door,0,{box,tri,quad});
     churchElevation(church,{x:-w,z:0,u:w,v:0,l:span,i:0,base:8.1,top:16.6,box,tri,quad,T,parent:scene,night});
+    if(view==='quad-in'||view==='quad-out'){
+      // Isolate the surveyed north edges. The cut and arch builder are
+      // shared with the live Quad. No surrogate wall across either end.
+      const court=[[-89.68,-73.24],[-89.02,.82],[87.65,-.46],[87.58,-74.2]];
+      const shell={rim:[[[-20.95,-80.81],[18.27,-81.24],[18,-60],[-21,-60]],court],campusArt:{}};
+      const spans=[];
+      northPassage({cells:new Map()},shell,court,spans,{},door);
+      const gate=spans[0],ring=gate.rim[0];
+      box(0,-.11,-50,48,.22,100,0,'#c7ae8a');
+      for(const side of [-1,1]){
+        const [x,z]=ring[side<0?0:1],[u,v]=ring[side<0?3:2];
+        box(x+side*7,4.05,(z+v)/2,14,8.1,v-z,0,'#e4b881');
+      }
+      ring.forEach(([x,z],i)=>{
+        const [u,v]=ring[(i+1)%4],l=Math.hypot(u-x,v-z);
+        quad([x,5.93,z],[u,5.93,v],[u,8.1,v],[x,8.1,z],'#e4b881');
+        gate.campusArt.wall(gate,{x,z,u,v,l,i,base:5.93,box,tri,quad});
+      });
+      portalPose=view==='quad-in'?[[-1.33,1.68,-89],[-1.15,2.4,-73]]:[[-1,1.68,-65],[-1.35,2.4,-80]];
+    }
+    const portalView=/^(west|center|east)-(in|out)$/.exec(view);
+    if(portalView){
+      const index=['west','center','east'].indexOf(portalView[1]);
+      const x=portalOffsets(span)[index],enter=portalView[2]==='in';
+      portalPose=[[x,enter?1.68:1.98,enter?-4.6:4.6],[x,1.76,enter?3:-3]];
+    }
     const controls=document.getElementById('angle');
     const variant=(label,mode,dusk)=>{
       const a=document.createElement('a');
@@ -122,7 +151,13 @@ async function review(){
       a.textContent=label;controls.before(a);
     };
     variant(night.value?'Day':'Night',view,!night.value);
+    variant('Quad in','quad-in',night.value);variant('Quad out','quad-out',night.value);
     variant('Front','front',night.value);variant('Behind glass','rear',night.value);
+    for(const bay of ['West','Center','East']){
+      const mode=bay.toLowerCase();
+      variant(bay+' in',mode+'-in',night.value);
+      variant(bay+' out',mode+'-out',night.value);
+    }
     variant('Nave','nave',night.value);variant('Exit','exit',night.value);
     controls.href='?hall=stanford&view=angle&time='+(night.value?'night':'day');
     const plan=controls.nextElementSibling;
@@ -169,11 +204,13 @@ async function review(){
   const range=Math.max(span*.86,height*1.28);
   const eye=[target[0]+nx*range+nz*offset,target[1]+(offset?7:1),target[2]+nz*range-nx*offset];
   if(hall==='stanford'){
-    const pose={rear:[[0,12.2,17],[0,12.2,0]],nave:[[0,1.68,3],[0,5,27]],exit:[[0,1.68,10],[0,2.6,0]]}[view];
+    const pose=portalPose||{rear:[[0,12.2,17],[0,12.2,0]],nave:[[0,1.98,3],[0,5,27]],exit:[[0,1.98,10],[0,2.6,0]]}[view];
     if(Array.isArray(pose)){eye.splice(0,3,...pose[0]);target=pose[1]}
   }
   if(hall==='cantor'){
-    const pose={north:[[-7.72,3.23,6.2],[-7.72,6.6,16.7]],south:[[7.72,3.23,6.2],[7.72,6.6,16.7]],
+    const pose={lift208:[[1.22,8.84,23.5],[-2,8.45,24.2]],
+      gallery211:[[0,8.84,24.8],[0,8.84,34]],back208:[[0,8.84,31],[0,8.84,19]],
+      gallery121:[[0,3.23,24.3],[-1.1,3.23,34]],gallery122:[[-1,3.23,33],[8,3.23,33]],north:[[-7.72,3.23,6.2],[-7.72,6.6,16.7]],south:[[7.72,3.23,6.2],[7.72,6.6,16.7]],
       balcony:[[0,8.84,20.8],[0,5.7,6.2]],down:[[1.3,8.84,16.7],[7.72,5.9,16.7]],passage:[[0,3.23,10],[0,3.05,23]],landing:[[1.22,3.23,23.5],[-2,2.86,24.2]],return:[[0,3.23,24.3],[0,3.23,4]],lobby:[[0,3.23,2.3],[0,5.2,12]],exit:[[0,3.23,11],[0,3.2,1]],sky:[[0,3.23,8],[0,14.4,8.75]]}[view];
     if(Array.isArray(pose)){eye.splice(0,3,...pose[0]);target=pose[1]}
   }
@@ -195,7 +232,7 @@ async function review(){
     renderer.setSize(w,h);renderer.render(scene,camera);
   }
   new ResizeObserver(draw).observe(host);draw();
-  status.textContent=name+(hall==='cantor'?' · lobby study · ':hall==='hoover'&&view.startsWith('approach')?' · paving only, grade unverified · ':' · shell + frontage · ')+eye.map(n=>n.toFixed(1)).join(', ');
+  status.textContent=hall==='stanford'&&view.startsWith('quad-')?'Inner Quad · north passage study · flat ground':name+(hall==='cantor'?' · lobby and galleries · ':hall==='hoover'&&view.startsWith('approach')?' · paving only, grade unverified · ':' · shell + frontage · ')+eye.map(n=>n.toFixed(1)).join(', ');
   const save=document.createElement('a');save.textContent='PNG';save.href='#';
   save.download=hall+'-'+view+(night.value?'-night':'')+'.png';save.onclick=()=>{save.href=renderer.domElement.toDataURL()};
   status.after(save);

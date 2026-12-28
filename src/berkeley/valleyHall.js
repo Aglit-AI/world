@@ -4,7 +4,7 @@
 // Positions follow the directory. Widths and the draft cutoffs are estimates.
 import {directories} from './mallDirectories.js';
 
-import {valleyExtent} from './valleyExtent.js';
+import {valleyExtent,portalWidth} from './valleyExtent.js';
 
 export const ceilingHeight=5.4;
 const site=directories.find(d=>d.id==='valley');
@@ -21,6 +21,8 @@ export function valleyHall(frame,ring){
   if(i<0||Math.hypot(cx-x+2.735,cz-z-31.46)>.3)return;
   const [a,b]=ring[i],[u,v]=ring[(i+1)%ring.length];
   const edge=d=>[x+d,b+(v-b)*(x+d-a)/(u-a)];
+  const [tx,tz]=frame.position(...extent.threshold);
+  if(Math.hypot(tx-x,tz-edge(0)[1])>.04)return;
   const west=frame.position(...extent.west),east=frame.position(...extent.east);
   const bendW=frame.position(...extent.bendW),bendE=frame.position(...extent.bendE);
   const fork=frame.position(...extent.fork),turn=frame.position(...extent.turn);
@@ -40,8 +42,8 @@ export function valleyHall(frame,ring){
     const [u,v]=roof[(k+1)%roof.length];
     area+=(x-a)*(v-b)-(u-a)*(z-b);
   });
-  return {west,bendW,bendE,fork,turn,east,maxZ:fork[1]+2,outer,roof,area:area/2,first:i+1,anchor:{x,z},junction:[cx,cz],half,width:2.7,
-    door:edge(0),approach:frame.position(...site.approach)};
+  return {west,bendW,bendE,fork,turn,east,maxZ:fork[1]+2,outer,roof,area:area/2,first:i+1,anchor:{x,z},junction:[cx,cz],half,width:portalWidth,
+    door:edge(0),approach:frame.position(...extent.arrival)};
 }
 
 // The shared indoor renderer uses rectangular rooms. Transfer positions
@@ -69,16 +71,27 @@ export function valleyStudy(hall){
   margin((right+half)/2,end,right-half,1.4);
   margin((left+right)/2,end+4,right-left,1.4);
   for(const x of [left,right])margin(x,center,1.4,4);
+  // East wall fractions from the north sill. Keep the guide inside the public hall.
+  const frontage={stop:.16,span:.20,depth:.36};
+  const stop=-1+frontage.stop*(end+1),join=2*stop+1;
+  margin(half-frontage.depth/2,stop,frontage.depth+.65,frontage.span*(end+1)+.6);
   const rooms=[
-    {x:-half,z:-1,w:2*half,d:end+1,name:'North hall',kind:'hall'},
+    {x:-half,z:join,w:2*half,d:end-join,name:'North hall',kind:'hall'},
     {x:-half,z:end,w:2*half,d:4,name:'Junction',kind:'hall'},
     {x:left,z:end,w:-half-left,d:4,name:'West passage',kind:'hall'},
     {x:half,z:end,w:split-half,d:4,name:'East passage',kind:'hall'},
-    {x:split,z:end,w:right-split,d:4,name:'East bend',kind:'hall'}];
-  const plans=[{building:'valley',revision:4,id:'1',y:0,
+    {x:split,z:end,w:right-split,d:4,name:'East bend',kind:'hall'},
+    {x:-half,z:-1,w:2*half,d:join+1,name:'Prada window',kind:'hall'}];
+  // map-ref: valley-forest-l1
+  // Westfield Valley Fair, undated Level 1 (B1-L1), store 50984, checked 2026-12-27.
+  // https://www.westfield.com/en/united-states/valleyfair/maps
+  // OSM 0, metres, north up. Sill to T straightened. East display span estimated
+  // from Forest Avenue photo and earlier interior review. No retail door implied.
+  const plans=[{building:'valley',revision:5,id:'1',y:0,
+    source:'https://www.westfield.com/en/united-states/valleyfair/maps',
     floorLabel:'Level 1 · Forest Avenue',furniture:[],rooms,
     windows:[-1,1].map(s=>({x:s*(half-side),width:2*side})),
-    doors:[[0,-1,hall.width,0],[0,end,2*half,0],[-half,center,0,4],[half,center,0,4],[split,center,0,4]],
+    doors:[[0,-1,hall.width,0],[0,join,2*half,0],[0,end,2*half,0],[-half,center,0,4],[half,center,0,4],[split,center,0,4]],
     features:[{id:'valley-north',kind:'exit',x:0,z:-1,name:'Forest Avenue',outdoors:true,to:[]}]}];
   const model=[...hall.roof.slice().reverse(),junction];
   const drawing=[[-half,-1],[-half,end],[w,end],[left,end],[left,end+4],[w,end+4],[0,end+4],
@@ -100,9 +113,9 @@ export function valleyStudy(hall){
       const pos=n=>(1-u-v)*drawing[i][n]+u*drawing[j][n]+v*drawing[k][n];
       const x=pos(0),z=pos(1);
       return {name:site.name,plans,id:'1',x,z,planAngle:0,obstacles,
-        room:rooms[z<end?0:x< -half?2:x>split?4:x>half?3:1].name,
+        room:rooms[z<join?5:z<end?0:x< -half?2:x>split?4:x>half?3:1].name,
         orientation:'Level 1 schematic · Forest Avenue exit at top · Both passages end in the draft'};
     }
   }
-  return {door:{x:door[0],z:door[1]},mapAt};
+  return {door:{x:door[0],z:door[1]},mapAt,frontage};
 }

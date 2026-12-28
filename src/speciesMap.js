@@ -1,14 +1,15 @@
 // Journal coverage is a read-only projection of published area pages.
 // Do not load the global name catalogue, change discovery flags or place pins.
-import {locale,t,number} from './i18n.js';
+import {locale,t} from './i18n.js';
 import {guideLabel} from './fieldLabels.js';
 import {menuIcon} from './worldMenu.js';
 import {speciesPager} from './speciesPager.js';
-import {readPage,listPage} from './speciesReader.js';
-import {surveyRows,cellRows} from './wildlife/grid.js';
+import {readPage} from './speciesReader.js';
+import {areaSpecies} from './localSpecies.js';
 import {regionalBirds} from './wildlife/birdRanges.js';
 import {sightingsFor} from './sightingMap.js';
-import {globe,areaName,gridPoint,legendItem,colors} from './journalGlobe.js';
+import {globe,areaName,gridPoint} from './journalGlobe.js';
+import {heatKey} from './locationHeat.js';
 
 const pageSize=10,spanish=locale.startsWith('es');
 const groupOf=cl=>cl==='Aves'?'bird':cl==='Plantae'?'plant':'animal';
@@ -55,7 +56,11 @@ function credits(){
   }
   source('Natural Earth · 1:110m','https://www.naturalearthdata.com/');
   source('iNaturalist','https://www.inaturalist.org/');
+  source('Bánki et al. · Catalogue of Life 2026 Base · CC BY 4.0','https://doi.org/10.48580/dgzzv');
   source('GBIF · CC0','https://www.gbif.org/occurrence/search');
+  source('M. Trekels (2026) · Global Biodiversity Data Cube v2 · CC BY 4.0','https://doi.org/10.5281/zenodo.18474988');
+  source('GBIF · 2026-01-05','https://doi.org/10.15468/dl.7q6xex');
+  source(t('heat.sample','Sampled records · 1950–2025'),new URL('../assets/species/cube-credits.json',import.meta.url));
   source('GeoNames · CC BY 4.0','https://www.geonames.org/');
   source('Imani et al. (2026) · eBird · Cornell Lab of Ornithology · GBIF','https://doi.org/10.15468/aomfnb');
   source('CC BY 4.0','https://creativecommons.org/licenses/by/4.0/');
@@ -65,25 +70,16 @@ function credits(){
   return info;
 }
 async function localRows(p,key,signal){
-  if(key==='common'){
+  if(key==='common'&&!p.circle){
     const birds=await regionalBirds(p.lat,p.lon,signal);
     return birds.map(b=>[b.num,b.name,b.cl,b.family,b.en,b.es]);
   }
-  const labels=new Map();
-  // City pages have vetted common names. Keep the exact scientific name
-  // where the wider survey has no translated entry.
-  if(p.key){
-    const book=await readPage('index.json',signal);
-    const pages=await Promise.all(book.pages[p.key].map((_,i)=>listPage(p.key,i,spanish?'es':'en',signal)))
-      .catch(()=>{signal.throwIfAborted();return []});
-    for(const page of pages)for(const r of page)if(r[2])labels.set(r[1],r[2]);
-  }
-  const rows=p.key?await surveyRows(p.key,signal):await cellRows(p.code,signal);
+  const rows=await areaSpecies(p,signal);
   const unique=new Map();
-  for(const [id,name,cl,family] of rows){
-    if(!unique.has(name))unique.set(name,[id,name,cl,family,labels.get(name)]);
+  for(const {num,name,cl,family,en,es} of rows){
+    if(!unique.has(name))unique.set(name,[num,name,cl,family,en,es]);
   }
-  return [...unique.values()].filter(r=>key==='all'||groupOf(r[2])===key);
+  return [...unique.values()].filter(r=>key==='all'||groupOf(r[2])===(key==='common'?'bird':key));
 }
 async function marineRows(p,offset,signal){
   const {seaSearch}=await import('./wildlife/seaCatalog.js');
@@ -100,9 +96,17 @@ async function marineRows(p,offset,signal){
 const label=r=>(spanish&&guideLabel(r[5]))||guideLabel(r[4])||r[1];
 export function speciesMap(host,state,here,openRegion){
   const panel=element('section','geo-panel'),tools=element('div','geo-tools nature-controls');
-  const layer=element('select'),summary=element('strong'),legend=element('div','geo-key');
-  const map=element('div','geo-map'),note=element('p','geo-note'),mapCol=element('div','geo-main');
+  const layer=element('select'),legend=element('div','geo-key');
+  const map=element('div','geo-map'),mapCol=element('div','geo-main');
   const side=element('section','geo-side'),heading=element('h2'),detail=element('p','geo-detail');
+  const travel=element('button','btn geo-travel',t('geo.preview','Preview travel'));
+  travel.hidden=true;
+  travel.onclick=()=>{
+    state.scroll=index.scrollTop;
+    openRegion({locationPreview:{loc:[state.area.lat,state.area.lon],name:heading.textContent,point:!!state.area.point}});
+  };
+  const place=element('div','geo-place');
+  place.append(heading,travel);
   const index=element('div','geo-list scroll'),pager=speciesPager(delta=>showPage(state.page+delta,true));
   const layers={
     common:t('geo.common','Common birds'),
@@ -115,10 +119,10 @@ export function speciesMap(host,state,here,openRegion){
   for(const [value,name] of Object.entries(layers))layer.add(new Option(name,value));
   layer.setAttribute('aria-label',t('geo.layer','Map layer'));
   layer.value=state.key||'common';
-  summary.setAttribute('role','status');detail.setAttribute('role','status');
-  tools.append(layer,summary);
-  mapCol.append(tools,map,legend,note);
-  side.append(heading,detail,index,pager.root,credits());
+  detail.setAttribute('role','status');
+  tools.append(layer,legend);
+  mapCol.append(tools,map);
+  side.append(place,detail,index,pager.root,credits());
   panel.append(mapCol,side);
   host.replaceChildren(panel);
   let load,listing,paging,pool;
@@ -133,7 +137,7 @@ export function speciesMap(host,state,here,openRegion){
     const b=element('button','geo-choice'),text=element('span');
     text.append(element('b','',name),element('small','',name===scientific?family:scientific));
     b.append(text);b.insertAdjacentHTML('beforeend',menuIcon('Map'));
-    b.title=t('discovery.locate','Show possible locations for {species}',{species:name});
+    b.title=t('discovery.locate','Show locations for {species}',{species:name});
     b.onclick=()=>{
       const range=sightingsFor(name,{scientific,group,preferredArea:state.area},'catalog_'+id);
       if(!range)return;
@@ -170,9 +174,13 @@ export function speciesMap(host,state,here,openRegion){
     if(!restore)Object.assign(state,{page:0,focus:null,scroll:0});
     state.area=p;
     heading.textContent=areaName(p,key==='common'?256:360);
-    const kind=p.circle?t('geo.survey','Local survey'):key==='common'?
-      t('geo.birdCell','1.4° area'):t('geo.cell','1° area');
-    detail.textContent=kind+' · '+countLabel(p,key==='sea');
+    travel.hidden=Math.abs(p.lat)>85;
+    if(p.point){
+      detail.textContent=t('geo.unmapped','No records here on this layer.');
+      side.scrollTop=0;index.replaceChildren();pager.root.hidden=true;
+      return;
+    }
+    detail.textContent=countLabel(p,key==='sea');
     side.scrollTop=0;index.replaceChildren(busy());pager.root.hidden=true;
     try{
       if(key!=='sea'){
@@ -188,28 +196,20 @@ export function speciesMap(host,state,here,openRegion){
     load?.abort();listing?.abort();paging?.abort();
     load=new AbortController();
     const {signal}=load,key=state.key=layer.value,sea=key==='sea',birds=key==='common';
-    const stops=birds?[5,15]:sea?[50,500]:[25,150];
     if(!restore){state.focus=null;state.page=0;state.view={}}
     index.replaceChildren();map.replaceChildren(busy());pager.root.hidden=true;
-    summary.textContent=heading.textContent=detail.textContent='';
-    legend.replaceChildren();
-    legend.append(element('b','',sea?t('geo.taxaKey','Taxa per area'):t('geo.speciesKey','Species per area')));
-    legendItem(legend,colors[0],'1–'+number(stops[0]-1));
-    legendItem(legend,colors[1],number(stops[0])+'–'+number(stops[1]-1));
-    legendItem(legend,colors[2],number(stops[1])+'+');
-    note.textContent=sea?t('geo.seaHint','Choose a 1° area to see aquatic records, including species only found in the guide.'):
-      birds?t('geo.birdHint','Pick a 1.4° area to see common birds. Blank areas lack reports.'):
-      t('geo.hint','Pick a circle for a local survey or a square for a 1° area. Each counts species separately.');
+    travel.hidden=true;
+    heading.textContent=detail.textContent='';
+    heatKey(legend,true);
     try{
       const data=await readPage(sea?'journal-marine.bin':'journal-coverage.bin',signal);
       if(signal.aborted)return;
-      const records=sea?{counts:data,columns:360}:birds?{counts:data.birds,columns:256}:{spots:surveySpots(data,key)};
-      const count=records.spots?.length??records.counts.reduce((n,c)=>n+(c>0),0);
-      summary.textContent=t('geo.areas',{one:'{count} mapped area',other:'{count} mapped areas'},{count});
+      const spots=sea?[]:birds?surveySpots(data,'bird').filter(p=>p.circle):surveySpots(data,key);
+      const records=sea?{counts:data,columns:360}:birds?{counts:data.birds,columns:256,spots}:{spots};
       const active=restore&&state.area||nearest(records,state.area||here);
       map.replaceChildren();
-      await globe(map,signal,{...records,stops,active,camera:state.view??={},title:layers[key],
-        describe:p=>areaName(p,records.columns||360)+' · '+countLabel(p,sea),pick:p=>showArea(p)});
+      await globe(map,signal,{...records,overview:true,active,camera:state.view??={},title:layers[key],
+        describe:p=>areaName(p,records.columns||360)+(p.point?'':' · '+countLabel(p,sea)),pick:p=>showArea(p)});
       if(!signal.aborted)showArea(active,restore);
     }catch{if(!signal.aborted)retry(map,()=>change())}
   }

@@ -143,7 +143,18 @@ function joan(g){
     g.oval(s*.102,5.268,1.358,.018,.029,.035,d,0,0,6);
     seam(g,l,[[s*.185,5.406,.788],[s*.203,5.287,.923],[s*.156,5.171,1.219],[s*.145,5.178,1.311]],.019);
     seam(g,d,[[s*.164,5.125,1.254],[s*.26,5.124,.88],[s*.328,5.171,.63],[.205,5.437,.441]],.014);
-    seam(g,l,[[s*.371,4.386,.168],[s*.391,4.622,.501],[s*.34,4.752,.788],[s*.226,4.747,.912],[0,4.724,.985]],.026);
+    // Raised breast collar with a dropped centre and rolled edges.
+    const collar=[[.409,4.394,.168],[.399,4.617,.501],[.344,4.748,.788],
+      [.231,4.716,.916],[.117,4.679,.962],[0,4.621,.991]];
+    const edge=(i,h)=>[s*collar[i][0],collar[i][1]+h,collar[i][2]];
+    g.grid(5,1,(u,v)=>edge(Math.round(5*u),.116*(v-.5)),m);
+    for(const h of [-.058,.058])seam(g,l,collar.map((_,i)=>edge(i,h)),.011);
+    for(const i of [2,3])g.oval(...edge(i,0),.028,.035,.028,l,0,0,7);
+    if(s===1){
+      g.face([[-.073,4.683,1.001],[.073,4.683,1.001],[.061,4.568,1.001],
+        [0,4.518,1.001],[-.061,4.568,1.001]],d);
+      g.oval(0,4.613,1.001,.042,.048,.018,l,0,0,8);
+    }
     seam(g,l,[[s*.321,4.629,-.108],[s*.283,4.661,-.695],[s*.222,4.625,-.923],[0,4.559,-1.029]],.03);
     g.block(s*.316,4.616,-.562,.025,.11,.116,light);
   }
@@ -305,11 +316,23 @@ function cid(g){
   g.oval(-.314,7.203,-.297,.087,.106,.108,l,0,0,8);
   g.beam([-.882,6.722,-2.086],[.291,7.716,1.628],.031,l,.033,8);
   g.beam([.29,7.713,1.614],[.432,7.86,2.119],.085,bright,.002,5);
-  g.grid(6,8,(u,v)=>{
+  // Fasten the pennant to the actual shaft, leaving daylight between ties.
+  const shaft=z=>{
+    const t=(z+2.086)/3.714;
+    return [-.882+1.173*t,6.722+.994*t,z];
+  };
+  const cloth=(u,v)=>{
     const z=1.453-.702*u*(1-v)-.938*v-.128*v*v+.079*sin(v*6);
-    return [.241+.315*(z-1.453)+.093*sin(10*u+11*v)*(1-v),
-      7.663-.188*u*(1-v)-1.33*v-.044*sin(PI*u)*v,z];
-  },metal);
+    const [x,y]=shaft(z);
+    return [x+.108*sin(10*u+11*v)*sin(PI*v),
+      y-.097-1.03*v-.044*sin(PI*u)*v,z];
+  };
+  g.grid(12,10,cloth,metal);
+  for(let i=0;i<=4;i++){
+    const u=i/4,p=cloth(u,0),[x,y,z]=shaft(p[2]);
+    seam(g,l,[p,[x-.043,y,z],[x,y+.041,z],[x+.043,y,z],p],.014,6);
+  }
+  for(const u of [0,1])seam(g,l,Array.from({length:11},(_,i)=>cloth(u,i/10)),.012);
 }
 
 // Pax Jerusalemme. Local Z runs toward the path beyond the planting.

@@ -1,0 +1,154 @@
+// map-ref: cal-mccone-upper-detail
+// UC Berkeley, inspected 2026-12-28. Room anchors from mcconePlan in the
+// shared south-entry frame (0.095 m/px, +X west, +Z north, p28 normalized).
+// https://geography.berkeley.edu/sites/default/files/mccone_bep_2023.pdf
+// 2023-04-27 pp20/22/24/26/28, levels 1–5. Furniture positions estimated.
+// https://classrooms.berkeley.edu/classroom-database/mccone-0141 (April 2026)
+// https://files.constantcontact.com/10f429b6501/5f3bd3c3-32b6-43b0-a7a4-74198880c910.jpg (575, published spring 2019)
+// https://facilities.berkeley.edu/home/inclusive-restrooms (single vs multi)
+const steel=0x92999a, enamel=0xf3f1e7, charcoal=0x34353a;
+
+export function mcconeDetail({plan,box,seat,stop}) {
+  // u runs along the teaching wall, v from the corridor towards that wall.
+  // Reverse v in the opposite bank of washrooms.
+  function frame(room, reverse=false) {
+    const {x,z,w,d}=room, y=plan.y, sign=reverse?1:-1;
+    const at=v=>x+(reverse?0:w)+sign*v;
+    function part(u,h,v,width,height,depth,color,kind) {
+      box(at(v),y+h,z+u,depth,height,width,color,kind);
+    }
+    function block(u,v,width,depth,height) {
+      stop(at(v),y,z+u,depth,height,width);
+      plan.furniture.push([at(v),z+u,depth,width]);
+    }
+    function chair(u,v,dir=1) {
+      const fixed=room.id==='141', paint=fixed?charcoal:0x243349;
+      part(u,.435,v,.46,.065,.43,paint);
+      part(u,.69,v-dir*.205,.45,.39,.046,paint);
+      for(const side of [-1,1]) {
+        const a=u+side*.19;
+        part(a,.23,v,.039,.43,.07,fixed?0xd9d8ce:steel);
+        part(a,.04,v,.05,.08,.41,fixed?0xd9d8ce:steel);
+        part(a,.48,v-dir*.19,.027,.25,.04,steel);
+      }
+      block(u,v,.46,.45,.87);
+      seat(at(v),y,z+u,-dir*Math.PI/2,.46,.47);
+    }
+    function table(u,v,width,depth) {
+      part(u,.735,v,width,.046,depth,0xb28254,'oak');
+      part(u,.763,v,width-.008,.014,depth-.008,room.id==='141'?0x49474a:0xe0bd8b,'oak');
+      for(const side of [-1,1]) {
+        const a=u+side*(width/2-.14);
+        part(a,.37,v,.065,.7,.095,steel);
+        part(a,.035,v,.08,.07,depth-.06,charcoal);
+      }
+      block(u,v,width,depth,.77);
+    }
+    return {part,block,chair,table,span:d,depth:w};
+  }
+
+  function classroom(room,banks,rows,pitch) {
+    const {part,block,chair,table,span,depth}=frame(room);
+    const fixed=room.id==='141', screen=fixed||room.id==='575'||room.id==='145';
+    const mid=span/2, board=Math.min(span-1, fixed?8.2:6.4);
+    part(mid,1.72,depth-.11,board,1.9,.09,steel);
+    for(let i=-1;i<=1;i++) {
+      part(mid+i*board/3,1.72,depth-.167,board/3-.06,1.8,.03,fixed?0x29292a:enamel);
+    }
+    part(mid,.81,depth-.205,board,.045,.14,steel);
+    if(screen) {
+      const width=Math.min(board*.64,3.55);
+      part(mid,2.76,depth-.21,width+.2,.115,.15,charcoal);
+      part(mid,1.85,depth-.239,width,1.76,.04,charcoal);
+      part(mid,1.85,depth-.266,width-.09,1.67,.02,0xe4e3dc);
+      const podium=mid-board*.34;
+      part(podium,.51,depth-1.04,.82,1.02,.56,charcoal,'oak');
+      part(podium,1.045,depth-1.04,.9,.05,.62,0x50494a,'oak');
+      part(podium,1.19,depth-1.12,.42,.25,.055,0x222329);
+      block(podium,depth-1.04,.9,.62,1.32);
+    }
+    const aisle=1.05;
+    const run=banks.reduce((sum,n)=>sum+n*pitch,0)+aisle*(banks.length-1);
+    for(let row=0;row<rows;row++) {
+      let left=(span-run)/2;
+      const v=1.29+row*(depth-3.68)/(rows-1);
+      for(const count of banks) {
+        // Shorten the outside tables at the rear of 145 for the door approaches.
+        const trim=room.id==='145' && !row && count===4 ? 2 : 0;
+        const start=left+(left<mid?trim*pitch:0);
+        const length=(count-trim)*pitch;
+        table(start+length/2,v+.49,length-.05,.41);
+        for(let i=0;i<count-trim;i++) chair(start+(i+.5)*pitch,v);
+        left+=count*pitch+aisle;
+      }
+    }
+  }
+
+  function meeting(room) {
+    const {chair,table,span,depth}=frame(room);
+    const count=Math.floor((span-2.6)/.84);
+    table(span/2,depth/2,count*.84,1.18);
+    for(let i=0;i<count;i++) for(const dir of [-1,1])
+      chair(span/2+(i-(count-1)/2)*.84,depth/2-dir*.89,dir);
+  }
+
+  // Wet wall opposite the entrance. Leave the front aisle continuous and
+  // return the open stall leaves against the side panels.
+  function restroom(room,reverse) {
+    const {part,block,span,depth}=frame(room,reverse);
+    const single=['290','464','592'].includes(room.id);
+    const back=depth-.11;
+    part(span/2,1.06,back,span-.2,2.12,.055,0xd2dfda,'tile');
+    part(span/2,2.14,back,span-.2,.05,.06,0x557572,'tile');
+    const basins=span>10?4:span>4.8?2:1;
+    const wash=Math.min(span*.46,basins*.94+.2);
+    for(let i=0;i<basins;i++) {
+      const u=.11+(i+.5)*wash/basins;
+      part(u,1.49,back-.05,.65,.87,.05,steel);
+      part(u,1.49,back-.082,.6,.82,.02,0xb1c8cd);
+      part(u,.62,back-.24,.09,.33,.09,steel);
+      part(u,.49,back-.13,.09,.09,.26,steel);
+      part(u,.76,back-.3,.61,.12,.49,enamel);
+      part(u,.824,back-.34,.43,.012,.29,0xabc2c1);
+      for(const side of [-1,1]) part(u+side*.266,.835,back-.3,.08,.05,.5,enamel);
+      part(u,.9,back-.12,.045,.16,.045,steel);
+      part(u,.975,back-.18,.045,.04,.16,steel);
+      block(u,back-.3,.61,.5,.86);
+    }
+    const start=wash+.25, available=span-start-.13;
+    const count=single?1:Math.max(1,Math.floor(available/1.38));
+    const bay=available/count;
+    for(let i=0;i<count;i++) {
+      const a=start+i*bay,u=a+bay/2;
+      if(!single) {
+        part(a,.997,back-.81,.045,1.69,1.62,0x71918f);
+        part(a,1,back-1.58,.075,2,.075,steel);
+        part(a+.049,.997,back-1.15,.043,1.69,.88,0x587978);
+        part(a+.09,1.02,back-.8,.052,.095,.12,steel);
+        block(a+.025,back-.81,.1,1.62,1.99);
+      }
+      part(u,.2,back-.32,.33,.4,.49,enamel);
+      part(u,.405,back-.43,.41,.09,.55,enamel);
+      part(u,.454,back-.45,.26,.012,.36,0x96aeaf);
+      part(u,.69,back-.12,.055,.62,.055,steel);
+      part(u,.92,back-.12,.19,.075,.09,steel);
+      block(u,back-.38,.41,.67,.46);
+    }
+  }
+
+  for(const room of plan.rooms) {
+    switch(room.id) {
+      case '141': classroom(room,[6,6,6],5,.56); break;
+      case '145': classroom(room,[4,7,4],5,.61); break;
+      case '165': classroom(room,[3,4],4,.69); break;
+      case '241': classroom(room,[4],4,.77); break;
+      case '265': case '325': classroom(room,[5,5],4,.71); break;
+      case '575': classroom(room,[4],6,.76); break;
+      case '220': case '369': meeting(room); break;
+      case '196': case '290': case '390': case '490': case '592':
+        restroom(room,false); break;
+      case '146': case '258': case '366': case 'Women': case '464': case '560':
+        restroom(room,true); break;
+    }
+  }
+}

@@ -122,13 +122,25 @@ export function students(ground,origin,slacklines,root,tower,autos){
     const [x,z]=DISC_COURT[i];
     // Cut to meet the pass, plant for the catch and pivot toward the receiver.
     const n=DISC_COURT.length,phase=(t-i+n)%n;
-    const cut=T.MathUtils.smoothstep(Math.min(phase,n-phase),.14,.92);
-    out.x=x+cut*Math.sin(t*2.1+i*1.4)*1.6;
-    out.z=z+cut*Math.sin(t*1.57-i)*1.4;
-    out.y=ground(out.x,out.z)+1.28;
     const next=DISC_COURT[(i+1)%n],prev=DISC_COURT[(i+n-1)%n];
-    const pivot=T.MathUtils.smoothstep(phase,0,.14)*(1-T.MathUtils.smoothstep(phase,.25,n-.8));
-    out.yaw=Math.atan2(prev[0]+(next[0]-prev[0])*pivot-out.x,prev[1]+(next[1]-prev[1])*pivot-out.z);
+    const incoming=Math.atan2(prev[0]-x,prev[1]-z),outgoing=Math.atan2(next[0]-x,next[1]-z);
+    const turn=Math.atan2(Math.sin(outgoing-incoming),Math.cos(outgoing-incoming));
+    const along=incoming+turn/2+Math.sign(turn)*Math.PI/2;
+    const ease=T.MathUtils.smoothstep;
+    // Run along the sideline, turn on planted feet, then cut back for the pass.
+    // Different starts and distances keep the five routes out of lockstep.
+    const start=.55+.16*i,end=start+1.1,back=n-1.12,stop=n-.32;
+    const length=2.8+.18*i;
+    const distance=length*(ease(phase,start,end)-ease(phase,back,stop));
+    const u=T.MathUtils.clamp((phase-start)/(end-start),0,1);
+    const v=T.MathUtils.clamp((phase-back)/(stop-back),0,1);
+    out.speed=6*length/DISC_PASS*(u*(1-u)/(end-start)+v*(1-v)/(stop-back));
+    out.x=x+distance*Math.sin(along);
+    out.z=z+distance*Math.cos(along);
+    out.y=ground(out.x,out.z)+1.28;
+    const side=along-outgoing;
+    out.yaw=incoming+turn*ease(phase,0,.14)+side*ease(phase,start-.25,start)
+      -(turn+side)*ease(phase,end,end+.38)-side*(ease(phase,back-.28,back)-ease(phase,stop,stop+.23));
     return out;
   }
   const a={},b={};
@@ -138,9 +150,15 @@ export function students(ground,origin,slacklines,root,tower,autos){
     disc.visible=(x+146)**2+(z+111)**2<85**2;
     if(!disc.visible)return;
     const t=throwTime(),turn=Math.floor(t),u=T.MathUtils.smoothstep(t-turn,.14,1);
-    thrower(turn%DISC_COURT.length,t,a);thrower((turn+1)%DISC_COURT.length,t,b);
+    if(!u)thrower(turn%DISC_COURT.length,t,a);
     const bow=u*(1-u);
-    disc.position.set(a.x+(b.x-a.x)*u+bow*2,a.y+(b.y-a.y)*u+bow*6.6,a.z+(b.z-a.z)*u-bow*2);
+    // Same right-hand reach as studentMotion. During flight both endpoints
+    // stay at the contact marks even while the receiver is finishing a cut.
+    const from=DISC_COURT[turn%DISC_COURT.length],to=DISC_COURT[(turn+1)%DISC_COURT.length];
+    const yaw=u===0?a.yaw:Math.atan2(to[0]-from[0],to[1]-from[1]);
+    const dx=.48*Math.sin(yaw)-.16*Math.cos(yaw),dz=.48*Math.cos(yaw)+.16*Math.sin(yaw);
+    disc.position.set(from[0]+dx+(to[0]-from[0]-2*dx)*u+bow*2,
+      1.28+ground(...from)*(1-u)+ground(...to)*u+bow*6.6,from[1]+dz+(to[1]-from[1]-2*dz)*u-bow*2);
     disc.rotation.z=.32*(u-.5);
   }
   const movingStops=new Map();
@@ -190,14 +208,13 @@ export function students(ground,origin,slacklines,root,tower,autos){
     const route=rider?rider.route:role==='walk'?(look.route||(delay<0?west:south)):role==='run'?(delay<0?glade:delay>=400?green:doe):['snare','trumpet','tuba','clarinet'].includes(role)?band:null;
     const lineRig=role==='balance'?slacklines[delay]:null;
     let impact=0,spill=null;
-    const speed=rider?3.85:look.deck&&delay?.64:role==='walk'?(look.walkClock?1.32:1.21+.09*(k%4)):role==='run'?3.56+.13*(k%5):role==='disc'?1.19:route===band?1.52:lineRig?0.52:0;
+    const speed=rider?3.85:look.deck&&delay?.64:role==='walk'?(look.walkClock?1.32:1.21+.09*(k%4)):role==='run'?3.56+.13*(k%5):route===band?1.52:lineRig?0.52:0;
     const pos={x,z,yaw};
     const game=games.get(role);
     const timeline=rider?bikeClock:game?game.clock:route===band?bandClock:role==='disc'?discClock:(look.walkClock??clock());
     timeline.ids.add(id);
     const track={route,speed,delay,clock:timeline};
     if(look.search){
-      searchable.push([look.search,x,z,false]);
       if(route)movingStops.set(look.search,track);
       else if(game)stops.push([look.search,COURTS[role].x-6,COURTS[role].z-2,x,z]);
       else stops.push([look.search,...(look.approach||[x,z+3.7]),x,z]);
@@ -208,8 +225,9 @@ export function students(ground,origin,slacklines,root,tower,autos){
       movingStops.set('Campus marching band · Campanile',track);
     }
     const routine={
+      ownDialogue:look.ownDialogue,
       pedestrian:!rider&&!lineRig&&!look.deck&&(role==='walk'||role==='run'||role==='meet')?timeline:null,
-      get rally(){return !!game&&!pos.walking},
+      get rally(){return role==='disc'||(!!game&&!pos.walking)},
       move(n){
         if(n.down)return;
         if((game||role==='disc'||look.key==='sproul')&&(G.player.pos.x-origin.x-x)**2+(G.player.pos.z-origin.z-z)**2>115**2)return;
@@ -311,7 +329,7 @@ export function students(ground,origin,slacklines,root,tower,autos){
           }
         }
         const welcome=look.host&&(t+delay)%8<1.45;
-        const pace=pos.walking?pos.speed:speed;
+        const pace=role==='disc'?(pos.speed>.08?pos.speed:0):pos.walking?pos.speed:speed;
         const anim=talking?'talk':timeline.stopped||pos.browsing?'idle':welcome?'talk':role==='run'?'run':pace?'walk':'idle';
         if(h.anim!==anim)h.setAnim(anim);
         if((role==='walk'&&!look.deck)||role==='volleyball')carryUmbrella(h,raining(),k);
@@ -333,25 +351,14 @@ export function students(ground,origin,slacklines,root,tower,autos){
       }
     };
     cast.push({id,name,title,model,x:x+origin.x,z:z+origin.z,yaw,services:[],routine,
-      talk:[{when:null,dialogue:id}],barks:look.course?[line[0]]:[line[0],...smallTalk],line});
+      talk:[{when:null,dialogue:id}],barks:look.course||look.ownDialogue?[line[0]]:[line[0],...smallTalk],line});
   }
   campusRoster(student,circuit,{south,west,glade,green,doeWalk,churchClock:clock()});
   const fair=sproulFair(root,ground,origin,student,stops,searchable);
   return {
     follow,arrive,
-    get names(){
-      const pins=[['Campanile steps',-32,9.8,true],['Flying disc · Memorial Glade',-146,-94,true],['Florian · Dance practice at Lower Sproul',-218,312,true],['Slackline club · Nia and Ari',-4,-22,true],['Doe running club · Zuri and Pax',-155,-57,true],
-      ['Doughnut fishing · Poppy at Sather Gate',-144,194,true],['CS study group · Jules and Rumi at Soda Hall',-75,-362,true],
-      ['Brian · Clarinet in the marching band',6.4,8.2,true],['Campus marching band · Campanile',6,9,true]];
-      pins.push(...searchable);
-      for(const pin of pins){
-        const track=movingStops.get(pin[0]);
-        if(!track)continue;
-        track.route(a,track.clock.read()*track.speed-track.delay);
-        pin[1]=a.x;pin[2]=a.z;
-      }
-      return pins;
-    },
+    // Keep fixed destinations on the map without exposing student positions.
+    names:[['Campanile steps',-32,9.8,true],['Flying disc · Memorial Glade',-146,-94,true],...searchable],
     activate(){
       fair.activate();
       for(const def of cast){

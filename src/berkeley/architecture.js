@@ -3,12 +3,21 @@ import * as T from 'three';
 // Work from local patterns, never a list of cities. Nearby street names
 // describe historic lanes even where individual buildings are unmapped.
 export function characterize(cells,names){
-  let han=0,kana=0,french=0;
-  const old=[],grid=[];
+  let han=0,kana=0,french=0,south=0,lowlands=0,central=0,streets=0;
+  const old=[],grid=[],streetsSeen=new Set();
   for(const [name,x,z] of names){
     if(/[\u3400-\u9fff]/u.test(name))han++;
     if(/[\u3040-\u30ff]/u.test(name))kana++;
-    if(/^(Rue|Quai|Allée|Chemin|Impasse|Place|Boulevard) (de |des |du |la |aux |[A-ZÉ])/u.test(name))french++;
+    // A named road may span dozens of vector tile segments.
+    // Count its vocabulary once, keeping all points for proximity below.
+    if(!streetsSeen.has(name)){
+      streetsSeen.add(name);
+      if(/^(Rue|Quai|Allée|Chemin|Impasse|Place|Boulevard) (de |des |du |la |aux |[A-ZÉ])/u.test(name))french++;
+      if(/^(Calle|Carrer|Rua|Travessa|Praça|Piazza|Via|Plaza|Passeig|Largo) /i.test(name))south++;
+      if(/(?:straat|gracht|kade|plein|steeg|laan|dijk)$/i.test(name))lowlands++;
+      if(/(?:straße|strasse|gasse|platz|allee)$/i.test(name))central++;
+      if(/ (Street|Road|Lane|Crescent|Terrace|Avenue)$/i.test(name))streets++;
+    }
     if(/胡同|四合院|牌楼|宮殿|宫殿|故宫|王府|古街|古城|寺庙|古迹|古蹟|hutong/i.test(name))old.push([x,z]);
     if(/\b(?:avenue|broadway|\d+(?:th|st|nd|rd) street)\b/i.test(name))grid.push([x,z]);
   }
@@ -17,21 +26,87 @@ export function characterize(cells,names){
   const stoneBlocks=french>=16;
   for(const [key,data] of cells){
     const [i,j]=key.split(',').map(Number);
-    let high=0,total=0,homes=0;
+    let high=0,total=0,homes=0,flats=0,small=0,built=0,mid=0,observed=0,gables=0,hips=0;
+    let examples,walls,roofs,dated=0,early=0,specified=0,brick=0;
+    // Read only source finishes in the neighbourhood pass. These small
+    // distributions are shared by the block and never become mapped tags.
     for(let u=i-1;u<=i+1;u++)for(let v=j-1;v<=j+1;v++){
       const group=cells.get(u+','+v);
       if(group)for(const b of group.houses){
         total++;
         if(b.height>=24)high++;
+        if(b.part||b.lift||b.tiered||b.size<25||b.size>1500)continue;
+        // Hand-authored ordinary buildings can supply a roof family.
+        // Never use an inferred neighbour, landmark or secondary volume.
+        if((b.authored||b.campusArt||b.profile)&&!b.inferred&&!b.stepped&&!b.paletteTile&&
+           !b.metadata?.historic&&(!b.kind||b.kind==='residential')&&b.height<17&&b.size<600&&
+           (b.shape==='gabled'||b.shape==='hipped'||b.shape==='flat')&&b.rim.length===1)
+          (examples??=[]).push(b);
+        built+=b.size;
+        if(b.height<10&&b.size<145)small++;
+        if(b.height>=10&&b.height<24)mid++;
+        if(b.shape&&!b.inferred&&!b.stepped&&!b.model&&b.height<17&&b.size<600){
+          observed++;
+          if(b.shape==='flat')flats++;
+          else if(b.shape==='gabled')gables++;
+          else if(b.shape==='hipped')hips++;
+        }
+        if(b.height<25&&(!b.kind||b.kind==='residential')&&!b.model&&!b.authored&&!b.campusArt){
+          const meta=b.metadata;
+          if(meta?.year>0){dated++;if(meta.year<1945)early++}
+          const material=meta?.['building:material'];
+          if(material){
+            specified++;
+            if(/^(brick|bricks|brickwork|red_brick|yellow_brick|buff_brick)$/i.test(material))brick++;
+          }
+          if(b.colour)(walls??=[]).push(b.colour);
+          if(b.tile&&!b.paletteTile)(roofs??=[]).push(b.tile);
+        }
         if(!b.kind&&!b.part&&!b.lift&&b.height<=13&&b.size>=55&&b.size<=350)homes++;
       }
     }
     const dense=high>=6&&high>=total*.23;
+    // Street vocabulary can bias an estimated finish, never a material
+    // tag or a building's dimensions. Use density and height to separate
+    // different kinds of streets within the same region.
+    const compact=small>=12&&small>=total*.44;
+    const urban=built>40000||mid>=8&&mid>total*.42;
+    const fabric=dense?'central':japanese?'compact':localScript?'urban':
+      lowlands>=6&&lowlands>south&&lowlands>french?'canal':
+      south>=6&&south>french?(urban||compact?'plaza':'terracotta'):
+      stoneBlocks?'stone':urban?'urban':compact?'compactLots':
+      homes>=6&&homes>=total*.45?'garden':'mixed';
+    // Weak context affects joinery and colour only. Keep it independent
+    // of density so a taller block does not erase the street's character.
+    const joinery=japanese?'screen':localScript?'panel':
+      lowlands>=6&&lowlands>south&&lowlands>french?'canal':
+      south>=6&&south>french?'shutter':central>=6?'render':
+      french>=6?'stone':streets>=6?'sash':null;
+    const district={fabric,joinery,old:dated>=5&&early*4>=dated*3,
+      brick:specified>=5&&brick*4>=specified*3,walls:walls?.length>=4?walls:null,roofs:roofs?.length>=4?roofs:null,
+      flat:flats>=5&&flats>=total*.6,
+      roof:observed<4?null:flats*3>=observed*2?'flat':gables*3>=observed*2?'gable':
+        hips*3>=observed*2?'hip':null};
     const near=(dots,r)=>dots.some(([x,z])=>(x-i*128-64)**2+(z-j*128-64)**2<r*r);
     const lanes=localScript&&near(old,205);
     const avenue=near(grid,350);
     for(const h of data.houses){
+      if(!h.part&&!h.lift&&!h.model&&!h.authored&&!h.profile&&!h.campusArt&&!h.tiered)h.streetscape=district;
       const name=h.name||'';
+      if(examples?.length>=2&&h.streetscape===district&&!h.shape&&!h.inferred&&
+         !h.metadata?.architecture&&!h.metadata?.historic&&(!h.kind||h.kind==='residential')&&
+         h.size>=25&&h.size<=600&&h.height<17&&h.rim.length===1&&!district.roof){
+        let shape,first,votes=0;
+        for(const e of examples){
+          if(e===h||e.rim===h.rim||(e.x-h.x)**2+(e.z-h.z)**2>85**2||
+             Math.abs(e.height-h.height)>3.6||e.size<h.size*.55||e.size>h.size*1.8||
+             e.metadata?.use&&h.metadata?.use&&e.metadata.use!==h.metadata.use)continue;
+          if(first&&(first.x-e.x)**2+(first.z-e.z)**2<9)continue;
+          if(shape&&shape!==e.shape){votes=0;break}
+          first??=e;shape=e.shape;votes++;
+        }
+        if(votes>=2)h.streetscape={...district,roof:shape==='gabled'?'gable':shape==='hipped'?'hip':'flat',nearbyHandmade:true};
+      }
       const historic=localScript&&/寺$|道观$|神社$|大殿$|宫$|皇庙$|佛堂$/.test(name);
       if(historic&&!h.kind){h.kind='place_of_worship';h.style='traditional'}
       const low=h.height<15&&!['industry','clinic','station'].includes(h.kind);
@@ -105,13 +180,27 @@ const masonry=['#cbb8a4','#d9cebc','#c8c4bd','#ddd5c3','#c8b4a8','#d6c2ad','#b6b
 const lowRoof=['#635953','#656971','#7b685e','#915b49','#555b62','#796e65','#766059','#615e5a'];
 const flatRoof=['#95918b','#aca9a0','#838381','#797977','#94999b','#b4b1a8','#827f79','#9f9b92'];
 const clayRoof=['#a85a42','#98523b','#b26348','#ad654c'];
+// Fallback swatches only. Preserve variation within the same row and
+// between blocks. Separate palette indices keep roofs independent.
+const finishes={
+  canal:['#874e40','#784336','#b36646','#d6c4a8','#a35a43','#69433b','#b38a67','#e6dfcf'],
+  plaza:['#ebd7ae','#c18161','#ded8c5','#e9b776','#e7dfcd','#bd8e7d','#c4c8b9','#f2e6ce'],
+  terracotta:['#f0e6d3','#e8d4b1','#f3eddb','#c9d8d3','#d6ac84','#f1ddc7','#e1bd9d','#e7e6de'],
+  stone:['#dfd4bc','#dac9ae','#e7ddc7','#d3bfab','#e4d9c2','#b5ab9f','#e8e3d6','#c8bda8'],
+  compact:['#ebe8df','#b8b6b0','#e1d7be','#929ca1','#f0e8da','#857267','#cbc3bb','#bfcdc7'],
+  garden:['#e2dcc7','#b4c4c7','#d2c4b3','#bac7ae','#e7d3b4','#ebebe3','#a4b4ba','#d4b6a7'],
+  compactLots:['#cfb9a2','#dee2d4','#bbc7bd','#e7d8c2','#ccaa93','#ece4d5','#c4b8ab','#b6b5a8'],
+  urban:['#c5b6a7','#ece3d4','#adaeab','#d2c4b5','#bba18d','#d8d8cf','#c9c7b8','#ded0bc'],
+  central:['#8f9a9e','#b9bcb8','#d5c9b7','#ada699','#d7d6cf','#979691','#c4af95','#b8c2c2']
+};
+const slateRoof=['#454e58','#646a72','#495767','#6a7175','#576168','#4f555e','#686967','#4f5867'];
 const brickCoat=['#a75f4c','#b7735e','#ad6752','#975846'];
 export function palette(b,style,seed=b.seed){
   const s=schemes[b.design];
   const look=s?{coat:b.colour||s[0][style%3],tile:s[1],frame:s[2],
     mode:b.design==='hall'?'temple':['court','timber','compact'].includes(b.design)?'simple':'flat'}:{};
   if(seed===undefined||b.model||b.profile||b.campusArt||b.authored||b.lift||b.part||b.tiered||
-     b.styleInfo||(b.kind&&b.kind!=='residential')||b.height>30||b.size<25||b.size>1500||
+     b.styleInfo||(b.kind&&!['residential','market','cafe','restaurant'].includes(b.kind))||b.height>30||b.size<25||b.size>1500||
      (b.design&&!['compact','urban','limestone','rowhouse','brick','masonry'].includes(b.design)))return look;
   // The same geographic seed drives both distances. Independent bits
   // prevent a given wall shade always receiving the same roof.
@@ -121,8 +210,21 @@ export function palette(b,style,seed=b.seed){
   // always win, including imagery sampled after the neighbourhood pass.
   const wall=b.nearCoat==='#ad6752'?brickCoat[(seed>>>6)&3]:b.nearCoat;
   const roof=b.nearTile==='#b75940'?clayRoof[(seed>>>13)&3]:b.nearTile;
-  if(!b.colour)look.coat=wall||look.coat||(home?plaster:masonry)[(seed>>>6)&7];
-  if(!b.tile)look.tile=roof||look.tile||(b.roofWarm?clayRoof[(seed>>>13)&3]:(flat?flatRoof:lowRoof)[(seed>>>13)&7]);
+  const context=b.streetscape,f=context?.fabric;
+  const regional=finishes[f],wi=(seed>>>6)&7,ri=(seed>>>13)&7;
+  const local=context?.walls,tiles=context?.roofs;
+  const residential=home||b.kind==='residential';
+  const likelyBrick=context?.brick&&!b.metadata?.['building:material']&&residential&&b.height<25;
+  const wallSet=likelyBrick?brickCoat:b.design==='brick'?brickCoat:regional;
+  if(!b.colour)look.coat=wall||(local&&residential&&wi<6?local[(seed>>>16)%local.length]:null)||
+    (wallSet?wallSet[wi%wallSet.length]:look.coat)||(home?plaster:masonry)[wi];
+  if(!b.tile){
+    const clay=f==='plaza'||f==='terracotta'||f==='canal';
+    const slate=f==='compact'||f==='stone';
+    const deck=flat||!b.shape&&(look.mode==='flat'||context?.flat);
+    look.tile=roof||(tiles&&residential&&!b.shape&&ri<6?tiles[(seed>>>3)%tiles.length]:null)||
+      (b.roofWarm||!deck&&clay&&ri<7?clayRoof[ri&3]:deck?flatRoof[ri]:slate?slateRoof[ri]:lowRoof[ri]);
+  }
   return look;
 }
 
@@ -133,34 +235,13 @@ export function towerPaint(stone){
   const ctx=c.getContext('2d');
   const rect=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h)};
   const shade='rgba(12,19,31,.26)',shine='rgba(255,255,255,.32)';
-  const sky=ctx.createLinearGradient(0,0,128,128);
-  sky.addColorStop(.52,'rgba(210,237,255,0)');
-  sky.addColorStop(.57,'rgba(210,237,255,.18)');
-  sky.addColorStop(.82,'rgba(210,237,255,.046)');
-  sky.addColorStop(1,'rgba(210,237,255,0)');
   rect(0,0,512,512,stone?'#c8ad94':'#405264');
   for(let i=0;i<8;i++)for(let j=0;j<8;j++){
     const x=i*64,y=j*64,w=stone?40:56,left=x+(64-w)/2;
-    const pattern=(i*37+j*97+i*j*13)%17,lit=pattern<3;
-    const grad=ctx.createLinearGradient(0,y,0,y+56);
-    grad.addColorStop(0,lit?'#d79458':stone?'#394259':'#426581');
-    grad.addColorStop(1,lit?'#ffe2a3':stone?'#6b7d90':'#8fb7c6');
-    rect(left-2,y+3,w+4,50,shade);rect(left,y+5,w,46,grad);
-    // Reflections align in columns and continue across floor divisions.
-    const horizon=35+Math.floor(Math.sin(i*1.6)*6);
-    if(!lit){
-      rect(left,y+horizon,w,51-horizon,'rgba(12,19,31,.17)');
-      rect(left,y+horizon-1,w,1,'rgba(209,241,255,.24)');
-      // Continue the diagonal sky band across neighbouring panes. Two
-      // repetitions fit the sheet exactly, including the wrapped edges.
-      const shift=((x+y)>>8)*256;
-      ctx.save();ctx.translate(shift,0);rect(left-shift,y+5,w,46,sky);ctx.restore();
-    }
-    if(pattern%4===1)for(let t=6;t<17+pattern;t+=4)rect(left,y+t,w,2,shade);
-    if(lit||pattern===6){
-      rect(left+2,y+33,w*.25,18,shade);rect(x+35,y+42,w*.35,9,shade);
-    }
-    rect(left,y+5,w,5,shade);rect(left,y+5,2,46,shade);
+    // Only the opaque frame belongs to the atlas. The continuous
+    // transparent sheet behind it is shared by the entire elevation.
+    rect(left-2,y+3,w+4,50,shade);
+    ctx.clearRect(left,y+5,w,46);
     rect(x+31,y+5,2,46,stone?'#745951':'#34475c');rect(x+33,y+6,1,45,shine);
     rect(x,y+52,64,3,stone?'#eed3b8':'#a4bcc0');rect(x,y+55,64,3,shade);
     if(stone){
@@ -173,5 +254,5 @@ export function towerPaint(stone){
     else rect(left+w-2,y+5,2,46,shine);
   }
   const map=new T.CanvasTexture(c);map.wrapS=map.wrapT=T.RepeatWrapping;map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
-  return new T.MeshToonMaterial({map,side:T.DoubleSide});
+  return new T.MeshToonMaterial({map,side:T.DoubleSide,alphaTest:.5});
 }

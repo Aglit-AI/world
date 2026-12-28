@@ -16,6 +16,9 @@ const stub = (...points) => ({...passage(...points),limitEnd:true});
 
 export const mallTokyo = {
   id: 'yaechika',
+  lowerGuide:true,
+  // https://www.yaechika.com/floormap/ (2026). B1 tile pitch 0.60 m estimated, confidence 1.
+  tiledAisle: true,
   visitorMap: 'https://www.yaechika.com/floormap/',
   name: 'Yaesu Shopping Mall',
   city: 'Tokyo',
@@ -40,8 +43,9 @@ export const mallTokyo = {
   ],
   // Orange restaurant numbers on the December 2026 visitor guide, page 1.
   // https://www.yaechika.com/wp-content/themes/yaechika_v1/_floormap/map_abroad.pdf
+  // Official listings above (undated), 2026 OSM nodes. Tenant confidence 3, doors unknown.
   shops: [
-    { name: 'Starbucks', guideNumber:17, lat: 35.6799399, lon: 139.7704676, level: -1 }, // 13608896291
+    { name: 'Starbucks Coffee', guideNumber:17, lat: 35.6799399, lon: 139.7704676, level: -1 }, // 13608896291
     { name: 'Bubby’s Yaechika', guideNumber:18, lat: 35.6799925, lon: 139.7701276, level: -1 }, // 5640927727
   ],
   note: 'East entrance marked at street level. The connection to B1 is unconfirmed. Partial B1 passages © OpenStreetMap contributors (ODbL). Eastern tunnels continue the mapped B1 paths at layer -1. Widths are unknown and default to 4 m.',

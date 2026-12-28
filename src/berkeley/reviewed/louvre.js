@@ -5,14 +5,37 @@ import * as T from 'three';
 import {box} from '../../climb/solids.js';
 
 const pyramids=[[0,0,17.6,21.6,18],[0,-46,3.97,4.86,4],[45.8,0,3.97,4.86,4],[0,46,3.97,4.86,4]];
+// Cour Napoléon. OSM ways 53815251–256 and 53815258, © OpenStreetMap
+// contributors (ODbL). Fit the diagonals to the existing pyramid frame.
+// Basin corners and the paving courses are estimates in local metres.
 const pools=[
- [[18.8,-16.8],[18.8,16.8],[35.6,0]],
- ...[-1,1].flatMap(k=>[
-   [[-36.3,37*k],[-2.9,37*k],[-19.6,20.3*k]],
-   [[-16.8,18.8*k],[16.8,18.8*k],[0,35.6*k]],
-   [[2.9,37*k],[37,37*k],[37,2.9*k]]
- ])
+  [[18.25,-17.75],[18.25,17.75],[36,0]],
+  ...[-1,1].flatMap(k=>[
+    [[-37.4,37.4*k],[-1.1,37.4*k],[-19.25,19.25*k]],
+    [[-17.75,18.25*k],[17.75,18.25*k],[0,36*k]],
+    [[1.1,37.4*k],[37.4,37.4*k],[37.4,1.1*k]]
+  ])
 ];
+const paving=.065,lip=.235;
+// Inner and outer edges satisfy |u| + |v| = 36 and 38.5 respectively.
+// Clip the mitres at the axes. Never extend an end under a satellite.
+const walks=[-1,1].flatMap(k=>[
+  [[0,36*k],[36,0],[38.5,0],[0,38.5*k]],
+  [[0,36*k],[-18,18*k],[-19.25,19.25*k],[0,38.5*k]]
+]);
+function rim(basin){
+  const lengths=basin.map(([x,z],i)=>{
+    const [a,b]=basin[(i+1)%3];
+    return Math.hypot(a-x,b-z);
+  });
+  const perimeter=lengths.reduce((a,b)=>a+b,0);
+  const [x,z]=basin.reduce(([u,v],[a,b],i)=>{
+    const w=lengths[(i+1)%3]/perimeter;
+    return [u+a*w,v+b*w];
+  },[0,0]);
+  const [[a,b],[c,d]]=basin,r=Math.abs((x-a)*(d-b)-(z-b)*(c-a))/lengths[0];
+  return (inset,h)=>basin.map(([u,v])=>[u+(x-u)*inset/r,h,v+(z-v)*inset/r]);
+}
 const plan={yaw:-.361,pyramids,pools};
 export default plan;
 
@@ -97,20 +120,70 @@ export function sculpt(p,coarse){
     }
     quad(frame,[x-w,.16,z-w],[x-w,.16,z+w],[x+w,.16,z+w],[x+w,.16,z-w],0x485564);
   }
-  for(const basin of p.pools){
-    const mid=basin.reduce(([x,z],[u,v])=>[x+u/3,z+v/3],[0,0]);
-    const ring=(t,h)=>basin.map(([x,z])=>[mid[0]+t*(x-mid[0]),h,mid[1]+t*(z-mid[1])]);
-    const top=ring(1,.18),foot=ring(1,-1.36),inner=ring(.91,.18),water=ring(.91,.107);
-    tri(frame,...water,0x649ea8);
-    for(let i=0;i<3;i++){
-      const j=(i+1)%3;
-      quad(frame,top[i],top[j],inner[j],inner[i],stone);
-      quad(frame,top[i],top[j],foot[j],foot[i],0x877b70);
-      quad(frame,water[i],water[j],inner[j],inner[i],edge);
-      const a=ring(.87,.115),b=ring(.85,.115);
-      quad(frame,a[i],a[j],b[j],b[i],0x91c1bf);
+  // One opaque batch for the stone. UVs use metres so the paving rhythm
+  // carries through the midpoint of a walk and the ends meet on a mitre.
+  const vertices=[],uv=[],colors=[];
+  function stoneFace(a,b,c,d,t,project){
+    col.set(t);
+    for(const v of [a,b,c,a,c,d]){
+      vertices.push(...v);colors.push(col.r,col.g,col.b);
+      uv.push(...project(v));
     }
   }
+  for(const walk of walks){
+    const sign=Math.sign(walk[1][0]*walk[0][1]),scale=Math.SQRT1_2;
+    const surface=walk.map(([u,v])=>[u,paving,v]);
+    stoneFace(...surface,0xbeb9b1,([u,,v])=>[(u-sign*v)*scale,
+      (Math.abs(u)+Math.abs(v)-36)*scale]);
+    for(let i=0;i<4;i++){
+      const a=surface[i],b=surface[(i+1)%4];
+      quad(frame,a,b,[b[0],-.88,b[2]],[a[0],-.88,a[2]],0x756f68);
+    }
+  }
+  for(const basin of p.pools){
+    const ring=rim(basin),water=ring(.4,.159);
+    tri(frame,...water,0x80a6a2);
+    // Dark rolled nose, a lighter crown and a short reveal down to water.
+    const profile=[[0,-1.36],[0,.158],[.018,.20],[.058,.229],[.10,lip],[.37,lip],[.40,.21],[.40,.159]];
+    const rims=profile.map(([inset,h])=>ring(inset,h));
+    for(let i=0;i<3;i++){
+      const j=(i+1)%3,[x,z]=basin[i],[a,b]=basin[j],len=Math.hypot(a-x,b-z);
+      const project=([u,h,v])=>[((u-x)*(a-x)+(v-z)*(b-z))/len,
+        Math.abs((v-z)*(a-x)-(u-x)*(b-z))/len+h-.5];
+      for(let k=1;k<rims.length;k++){
+        const prev=rims[k-1],next=rims[k];
+        stoneFace(prev[i],prev[j],next[j],next[i],k===1?0x444748:k===5?0x565a5b:0x4b5053,project);
+      }
+      const near=ring(.56,.164),far=ring(.64,.164);
+      quad(frame,near[i],near[j],far[j],far[i],0x92b4af);
+    }
+  }
+  // Two longitudinal slab rows, tight cross joints and flecked coping.
+  const geo=new T.BufferGeometry();
+  for(const [key,data,n] of [['position',vertices,3],['color',colors,3],['uv',uv,2]])
+    geo.setAttribute(key,new T.Float32BufferAttribute(data,n));
+  geo.computeVertexNormals();
+  const material=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.73});
+  material.customProgramCacheKey=()=> 'cour-napoleon-stone-1';
+  material.onBeforeCompile=shader=>{
+    shader.vertexShader='varying vec2 courtUv;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n courtUv = uv;');
+    shader.fragmentShader='varying vec2 courtUv;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      vec2 unit=courtUv / vec2(1.17,.88388);
+      vec2 width=max(fwidth(unit),vec2(.0001));
+      vec2 seams=abs(fract(unit+.5)-.5)/width;
+      float joint=1.-smoothstep(.0,.84,min(seams.x,seams.y));
+      float fade=1.-smoothstep(.08,.44,max(width.x,width.y));
+      float variation=fract(sin(dot(floor(unit),vec2(13.87,87.53)))*317.5);
+      float grain=fract(sin(dot(floor(courtUv*134.),vec2(18.53,9.42)))*781.73);
+      diffuseColor.rgb*=1.+fade*((variation-.5)*.135-.35*joint)
+        +(grain-.5)*.24*(1.-smoothstep(.003,.018,max(width.x,width.y)));
+    `);
+  };
+  const pavingMesh=new T.Mesh(geo,material);
+  pavingMesh.name='Cour Napoléon · basin coping and diagonal walks';
+  pavingMesh.receiveShadow=true;root.add(pavingMesh);
   for(const data of [frame,glass]){
     const g=new T.BufferGeometry();
     g.setAttribute('position',new T.Float32BufferAttribute(data[0],3));
@@ -134,5 +207,49 @@ export function contacts(p,solids,o,cx,cz,y){
       const X=(a-x)*c-(b-z)*s,Z=(a-x)*s+(b-z)*c;
       return base+h*Math.max(0,1-Math.max(Math.abs(X),Math.abs(Z))/w);
     }}));
+  }
+  // These low contacts end at the visible edges. A rectangular collider
+  // over the whole basin would also cover the neighbouring crossing.
+  function patch(points,h){
+    const ring=points.map(([u,v])=>[o.x+cx+c*u+s*v,o.z+cz+c*v-s*u]);
+    const xs=ring.map(a=>a[0]),zs=ring.map(a=>a[1]);
+    const l=Math.min(...xs),r=Math.max(...xs),t=Math.min(...zs),b=Math.max(...zs);
+    function footprint(x,z){
+      let inside=false;
+      for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+        const [a,d]=ring[i],[m,n]=ring[j];
+        if((d>z)!==(n>z)&&x<(m-a)*(z-d)/(n-d)+a)inside=!inside;
+      }
+      return inside;
+    }
+    // If streamed terrain falls below an edge, resolve toward the actual
+    // diagonal rather than ejecting the walker to a bounding-box side.
+    const winding=Math.sign(ring.reduce((sum,[x,z],i)=>{
+      const [u,v]=ring[(i+1)%ring.length];
+      return sum+x*v-z*u;
+    },0));
+    function boundary(x,z){
+      let best=Infinity,result;
+      for(let i=0;i<ring.length;i++){
+        const [a,d]=ring[i],[m,n]=ring[(i+1)%ring.length],dx=m-a,dz=n-d;
+        const l=dx*dx+dz*dz;
+        if(l<1e-8)continue;
+        const k=Math.max(0,Math.min(1,((x-a)*dx+(z-d)*dz)/l));
+        const px=a+k*dx,pz=d+k*dz,dist=(px-x)**2+(pz-z)**2;
+        if(dist>=best)continue;
+        const f=winding/Math.sqrt(l);
+        result={x:px,z:pz,nx:dz*f,nz:-dx*f};best=dist;
+      }
+      return result;
+    }
+    solids.add(box((l+r)/2,(t+b)/2,(r-l)/2,(b-t)/2,0,o.y+y-.88,o.y+y+h,'smooth',{footprint,boundary,noGrip:true}));
+  }
+  for(const walk of walks)patch(walk,paving);
+  for(const basin of p.pools){
+    const inner=rim(basin)(.4,lip).map(([u,,v])=>[u,v]);
+    for(let i=0;i<3;i++){
+      const j=(i+1)%3;
+      patch([basin[i],basin[j],inner[j],inner[i]],lip);
+    }
   }
 }

@@ -6,7 +6,7 @@ import {cloudDeck,envelope,photosphere} from './cloudDeck.js';
 import {reliefPatch} from './reliefPatch.js';
 import {walker} from './walk.js';
 import {gravity} from './physical.js';
-import {rocketLift} from '../pet/travel.js';
+import {rocketLift,flightPitch} from '../pet/travel.js';
 
 const {clamp,smoothstep:smooth}=T.MathUtils,rad=Math.PI/180;
 const solid=new Set(['Moon','Mars','Mercury','Venus']);
@@ -57,7 +57,7 @@ export function surface(G,observer,signal){
     clear();body=b;mesh=m;
     if(envelope(b)){
       deck=cloudDeck(b);
-      if(b.id==='Sun')arcs=prominences();
+      if(photosphere(b))arcs=prominences(b);
     }
     else{
       patch=reliefPatch(body,signal);
@@ -72,15 +72,16 @@ export function surface(G,observer,signal){
   // grazing view, with the limb in sight and forward thrust intersecting it.
   function approach(b,m,site,camera,date){
     bind(b,m,date);
-    // Only explicit visits to a named loop start a little south of it.
-    // Aim once at an actual point on the arch. Free flight never auto-aims.
-    const region=site&&arcs?.regions.find(p=>p.lat===site.lat&&p.lon===site.lon);
+    // On an explicit map visit, put one nearby structure in view. This
+    // aims once at a real ribbon vertex. Piloting and resume never auto-aim.
+    const region=site?arcs?.regions.find(p=>p.lat===site.lat&&p.lon===site.lon):
+      arcs?.regions[b.id==='Sun'?3:0];
     let altitude=arrivalHeight(b);
     if(region){
       const halfWidth=Math.tan(45*rad/2)*innerWidth/Math.max(1,innerHeight);
       const arc=region.span*clamp(1.18/halfWidth,2.9,6.6);
-      altitude=Math.max(altitude,b.radius*(1/Math.cos(Math.hypot(arc,region.span)+.035)-1));
-      basis.copy(horizon(axes,site.lat-arc/rad,site.lon)).invert();
+      altitude=Math.max(altitude,b.radius*(1/Math.cos(Math.hypot(arc,region.span)+Math.min(.035,region.span*.6))-1));
+      basis.copy(horizon(axes,region.lat-arc/rad,region.lon)).invert();
     }else if(site)basis.copy(horizon(axes,site.lat,site.lon)).invert();
     else{
       if(b.orbit)point.subVectors(b.center,center);
@@ -168,7 +169,7 @@ export function surface(G,observer,signal){
     }else if(dt){
       const c=Math.cos(angle.z),s=Math.sin(angle.z);
       yaw-=c*it.lookX+s*it.lookY;
-      if(it.lookX||it.lookY)pitch=clamp(pitch-c*it.lookY+s*it.lookX,-1.565,1.565);
+      if(it.lookX||it.lookY)pitch=clamp(pitch-c*it.lookY+s*it.lookX,-flightPitch,flightPitch);
       const level=1-smooth(h,1,180);
       const roll=angle.z*Math.exp(-dt*level*1.4);
       camera.quaternion.copy(basis).multiply(look.setFromEuler(angle.set(pitch,yaw,roll)));
@@ -248,7 +249,7 @@ export function surface(G,observer,signal){
   function draw(renderer,camera,dt,ship,bear,riding,chase,rider,pose){
     if(deck){
       deck.draw(renderer,camera,local,h,lat,lon,dt,pose,riding);
-      arcs?.draw(renderer,camera,axes,relative,body.radius,dt);
+      arcs?.draw(renderer,camera,axes,relative,body.radius);
       return false;
     }
     if(!body||h>=patch.reach)return false;

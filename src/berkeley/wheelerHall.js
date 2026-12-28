@@ -1,6 +1,15 @@
+import {installLifts} from './libraryLifts.js'
 // Wheeler 150, campus-slot-122. W1 raked banks and stage, with the
 // existing quality pass folded into the batches. No duplicate exterior.
-const building='campus-slot-122',revision=3
+const building='campus-slot-122',revision=5
+// https://classrooms.berkeley.edu/classroom-database/wheeler-auditorium-0150
+// 2018 refresh, checked 2026. High confidence: 744 seats, solid centre and two aisles.
+// https://haarchs.com/ucberkeley-wheelerhall (photos undated, reviewed 2026)
+// Medium confidence: wood ends, hooded lights and pitched carpet. W1/S1 dimensions,
+// row counts and curvature are estimates. Keep seat locations common to map and room.
+const rowDepth=(row,x)=>10.65+row*.94+.008*x*x
+const lastSeat=row=>row<12?20:19
+const seatX=j=>j<10?.28+.56*j:7.8+.56*(j-10)
 const lobby=10.7,shift=lobby-7,axis=8.4
 const floor=d=>-2.88*Math.max(0,Math.min(1,(d-10)/18))
 const finishes = {
@@ -14,16 +23,39 @@ const emission = {lantern:[.62,.96],panel:[.78,1.06],guide:[.38,.72],sconce:[.55
 
 
 const name='Wheeler Hall',auditorium='Wheeler 150'
-const plans=[{building,revision,id:'1',floorLabel:'F1',y:0,estimated:true,trainingEligible:false,
- frame:{unit:'m',origin:'public threshold',xScale:1},
+// UC Berkeley ODAC, undated, checked 2026-12-28. High confidence in five
+// floors, north basement, south mezzanine, NW stair, lift and B/1 restrooms.
+// https://english.berkeley.edu/ confirms third-floor numbering (322, 2026).
+// No measured plan. Low confidence in B/1/M/2/3 order, rises, cross passages,
+// room assignments and fittings. South sill, metres, +x east, -z north,
+// rotated with the mounted survey edge 8-9. campus.json[140], Q12072823,
+// https://www.openstreetmap.org/relation/7981332 (2026 review, outline only).
+const source='https://odac.berkeley.edu/wayfinding/campus-buildings/wheeler-hall'
+const ids=['B','1','M','2','3'],rise=3.4,run=7.2,start=31,end=start+run
+const west=-23.5,liftX=-19.5,liftD=44.6
+const levels=ids.map((id,i)=>({id,y:(i-2)*rise,source,building,revision,
+ floorLabel:(['Basement','First','Mezzanine','Second','Third'][i])+' (estimated)',
+ estimated:true,excerpt:true,trainingEligible:false,
+ frame:{unit:'m',origin:'public threshold',xScale:1}}))
+function makePlans(){
+ const plans=levels.map(f=>({...f,rooms:[],doors:[],features:[],furniture:[]}))
+ Object.assign(plans[2],{
  rooms:[{name:'South lobby',x:-18,z:-lobby,w:36,d:lobby,kind:'hall'},
         {name:auditorium,x:-15,z:-36-shift,w:30,d:29,kind:'room'}],
  doors:[[0,0,2.4,0],[-axis,-lobby,2,0],[axis,-lobby,2,0]],
- features:[{id:'south',building,floor:'1',kind:'exit',name:'South exit',x:0,z:0,
+ features:[{id:'south',building,floor:'M',kind:'exit',name:'South exit',x:0,z:0,
             outdoors:true,estimated:true,planOnly:false,to:[]},
-   ...[-axis,axis].map(x=>({id:x<0?'150-west':'150-east',building,floor:'1',kind:'entrance',
+   ...[-axis,axis].map(x=>({id:x<0?'150-west':'150-east',building,floor:'M',kind:'entrance',
     name:x<0?'150 west doors':'150 east doors',x,z:-lobby,estimated:true,planOnly:false,to:[]}))],
- furniture:[-10.6,0,10.6].map(x=>[x,-19-shift,x?5.95:11,16.9])}]
+ furniture:Array.from({length:18},(_,row)=>{
+   const end=seatX(lastSeat(row)),inner=seatX(10),centre=seatX(9)
+   return [[-end,-inner],[-centre,centre],[inner,end]].map(([left,right])=>{
+    const x=(left+right)/2
+    return [x,-rowDepth(row,x)-shift,right-left+.54,.64]
+   })
+ }).flat()})
+ return plans
+}
 
 // One mipmapped grain shared by all opaque batches. World lighting supplies daylight.
 function grain(T){
@@ -88,7 +120,11 @@ export function wheelerHall(origin,landing,site,yaw,{T,box:bound,createStore,cre
  // Keep the existing survey sill and let openThreshold own the glazed outer pair.
  for(const s of [-1,1]){
   wall(s*9.6,.13,16.8,5,.22,stone)
-  wall(s*18,lobby/2,.25,5,lobby,stone)
+  // Doorway-sized cut through both the lobby wall and its solid.
+  wall(s*18,1.9,.25,5,3.8,stone)
+  wall(s*18,(6.2+lobby)/2,.25,5,lobby-6.2,stone)
+  wall(s*18,5,.25,2.36,2.4,stone,2.64)
+  for(const d of [3.72,6.28])box('trim',s*18,1.32,d,.31,2.64,.16,oak)
  }
  wall(0,.13,2.4,2.24,.22,stone,2.76)
  for(let i=0;i<36;i++)for(let j=0;j<11;j++)
@@ -144,19 +180,26 @@ export function wheelerHall(origin,landing,site,yaw,{T,box:bound,createStore,cre
   box('side panel',s*14.75,-1.65,30,.1,2.46,1.6,oak)
  }
 
- for(let row=0;row<18;row++)for(let side of [-1,1])for(let j=0;j<(row<12?21:20);j++){
-  const x=side*(j<10?.28+.56*j:7.8+.56*(j-10)), d=10.65+row*.94+.008*x*x
+ for(let row=0;row<18;row++)for(let side of [-1,1])for(let j=0;j<=lastSeat(row);j++){
+  const x=side*seatX(j), d=rowDepth(row,x)
   const y=floor(d),a=Math.atan(.016*x)
   const seat=(tag,q,h,z,w,H,b,c,tilt=0)=>box(tag,x+q*Math.cos(a)+z*Math.sin(a),y+h,d+q*Math.sin(a)-z*Math.cos(a),w,H,b,c,0,tilt,a)
   seat('pedestal',0,.22,0,.11,.54,.19,ink)
-  seat('cushion',0,.47,-.04,.49,.13,.46,0x293c58)
-  seat('shell',0,.72,.22,.52,.65,.1,0x182434,.14)
-  seat('piping',0,1.04,.265,.49,.025,.091,0x8395ab)
-  seat('arm',side*.25,.665,0,.063,.08,.45,0x393339)
+  // S1 in the deployed position. Keep the shared arm inside each paired rank.
+  seat('shell',0,.416,-.102,.452,.048,.40,0x272d36)
+  seat('cushion',0,.487,-.102,.442,.096,.39,0x455c79)
+  seat('shell',0,.717,.196,.49,.64,.056,0x272d36,.14)
+  seat('piping',0,.728,.165,.482,.61,.016,0x9baab4,.14)
+  seat('cushion',0,.727,.125,.463,.584,.072,0x455c79,.14)
+  seat('arm',side*.26,.66,.008,.064,.045,.43,0x272d36)
+  if(j===10||(j===0&&side===1))seat('arm',-side*(j===10 ? .26 : .28),.66,.008,.064,.045,.43,0x272d36)
   if(j===9||j===10){
-   const q=side*(j===9?.27:-.27)
-   seat('cheek',q,.4,0,.07,.58,.37,oak)
-   seat('guide',q*1.14,.59,.08,.025,.054,.067,glow)
+   const hand=j===9?side:-side
+   seat('pedestal',hand*.255,.28,.018,.044,.53,.105,0x404046)
+   seat('pedestal',hand*.255,.016,.02,.071,.03,.236,0x404046,-Math.atan(.16))
+   seat('cheek',hand*.283,.377,.01,.029,.515,.32,0xb56e38)
+   seat('arm',hand*.308,.583,.046,.021,.045,.078,0x404046)
+   seat('guide',hand*.32,.574,.046,.009,.018,.045,0xffedbf)
   }
   seats.push({x,y,z:-d-shift,yaw:Math.PI+a,width:.54,height:.535})
   solid(x,d,.54,.64,y-.07,1.12,'thing',a)
@@ -191,6 +234,192 @@ export function wheelerHall(origin,landing,site,yaw,{T,box:bound,createStore,cre
  solid(-.65,32.1,1.1,.77,-2.5,1.16,'thing')
  solid(-1.52,32.1,.68,.77,-2.5,.82,'thing')
  solid(0,35.32,20,.6,-2.5,9)
+ // Each wing connects to the north passage. All partitions, sill marks and
+ // seats below use the same plan frame. Keep the auditorium's own rake intact.
+ offset=0
+ const plans=makePlans()
+ const tile=0xbdaa8b,cream=0xe9ddc9
+ const slab=(l,r,a,b,y,c=tile)=>{
+  box('tile',(l+r)/2,y-.09,(a+b)/2,r-l,.18,b-a,c)
+  solid((l+r)/2,(a+b)/2,r-l,b-a,y-.18,.18)
+ }
+ for(const [i,f] of plans.entries()){
+  const {id,y}=f,h=rise-.18
+  zone='floor-'+id
+  function area(label,l,r,a,b,kind='hall'){
+   f.rooms.push({x:l,z:-b,w:r-l,d:b-a,kind,name:label})
+  }
+  function mark(key,kind,label,x,d,to=[],extra={}){
+   f.features.push({building,floor:id,id:key,name:label,kind,x,z:-d,to,
+    estimated:true,planOnly:false,...extra})
+  }
+  const across=(l,r,d)=>wall((l+r)/2,d,r-l,h,.14,cream,y)
+  const along=(x,a,b)=>wall(x,(a+b)/2,.14,h,b-a,cream,y)
+  function portal(lo,hi,fixed,side=false){
+   const p=(lo+hi)/2
+   if(side){along(fixed,lo,p-.9);along(fixed,p+.9,hi)}
+   else{across(lo,p-.9,fixed);across(p+.9,hi,fixed)}
+   const x=side?fixed:p,d=side?p:fixed
+   wall(x,d,side ? .14:1.8,h-2.42,side?1.8:.14,oak,y+2.42)
+   for(const s of [-.94,.94])
+    box('trim',x+(side?0:s),y+1.21,d+(side?s:0),side ? .21:.08,2.42,side ? .08:.21,oak)
+   f.doors.push([x,-d,side?0:1.8,side?1.8:0])
+  }
+  function light(x,d,w=1.1){
+   box('panel',x,y+h-.07,d,w,.1,.46,glow)
+  }
+  // Public teaching inventory from ODAC. Loose furniture is a sparse
+  // estimated arrangement, not a claim about bookable capacity.
+  function teaching(n,l,r,a,b){
+   const x=(l+r)/2,d=(a+b)/2
+   area('Wheeler '+n,l,r,a,b,'room')
+   light(x,d,2)
+   box('board',x,y+1.6,b-.11,r-l-1.2,1.35,.06,0x233f36)
+   box('trim',x,y+.9,b-.16,r-l-1.1,.06,.19,oak)
+   for(const row of [-1,1]){
+    const depth=d+.32+row*(b-a)*.17
+    box('desk',x,y+.735,depth,3.5,.07,.59,oak)
+    solid(x,depth,3.5,.59,y,.77,'thing')
+    f.furniture.push([x,-depth,3.5,.59])
+    for(const sign of [-1,1])box('pedestal',x+sign*1.52,y+.35,depth,.09,.7,.48,ink)
+    for(const q of [-1.32,-.44,.44,1.32]){
+     const cx=x+q,cd=depth-.73
+     box('cushion',cx,y+.435,cd,.49,.09,.45,0x416175)
+     box('shell',cx,y+.66,cd-.21,.49,.48,.06,oak)
+     for(const s of [-1,1])box('pedestal',cx+s*.19,y+.2,cd,.045,.4,.38,ink)
+     solid(cx,cd,.5,.48,y,.9,'thing')
+     seats.push({x:cx,y,z:-cd,yaw:Math.PI,width:.49,height:.48})
+     f.furniture.push([cx,-cd,.5,.48])
+    }
+   }
+  }
+  // The west run and the parallel return hall are separate so walking
+  // past the stairs does not change floor. The shaft has no fixed floor.
+  slab(-25,-22,11,start,y)
+  slab(-25,-22,end,40,y)
+  slab(-22,-15.3,11,40,y)
+  slab(15.3,25,11,40,y)
+  slab(-25,25,40,liftD,y)
+  slab(-17,25,liftD,53,y)
+  area('North hall',-25,25,40,liftD)
+  across(-15.3,15.3,40)
+  along(-25,11,liftD)
+  along(25,11,53)
+  along(-17,liftD,53)
+  across(-17,25,53)
+  across(-25,-21,liftD)
+  across(-18,-17,liftD)
+  for(let x=-22;x<=22;x+=5.5)light(x,42.2)
+  for(const s of [-1,1]){
+   along(s*15.3,11,40)
+   const left=s<0?-25:15.3,right=s<0?-15.3:25
+   if(id==='M'){
+    slab(s<0?-25:18,s<0?-18:25,2,11,y)
+    along(s*25,2,11)
+    along(s*18,lobby,11)
+    across(s<0?-25:18,s<0?-18:25,2)
+    across(s<0?-18:15.3,s<0?-15.3:18,11)
+    f.doors.push([s*18,-5,0,2.4])
+    area('Lobby passage',s<0?-25:18,s<0?-18:25,2,11)
+    light(s*21,5)
+    box('tile',s*21.5,y+h+.09,6.5,7,.18,9,cream)
+   }else across(left,right,11)
+   const rooms=s<0?(id==='1'?[100,104,106]:id==='2'?[200,202]:[])
+                    :(id==='1'?[108,120,122,124]:id==='2'?[220,224]:[])
+   const limit=s<0?28.8:40
+   area(s<0?'West hall':'East hall',rooms.length&&s<0?-18.5:left,
+    rooms.length&&s>0?18.5:right,11,limit)
+   if(s<0)area('Stair landing',-22,-15.3,limit,40)
+   for(let d=13;d<40;d+=4.6)light(s*16.9,d)
+   if(!rooms.length){
+    for(let d=14;d<limit;d+=5)light(s*22,d)
+    continue
+   }
+   const l=s<0?-25:18.5,r=s<0?-18.5:25
+   for(const [j,n] of rooms.entries()){
+    const a=11+j*(limit-11)/rooms.length,b=11+(j+1)*(limit-11)/rooms.length
+    portal(a,b,s*18.5,true)
+    across(l,r,b)
+    teaching(n,l,r,a,b)
+   }
+  }
+  if(id==='B'||id==='1'){
+   area('Restroom',-17,-10,liftD,53,'restroom')
+   portal(-17,-10,liftD)
+   along(-10,liftD,53)
+   mark('wc-'+id,'restroom','Restroom',-13.5,liftD-.65)
+   light(-14,47);light(-14,51)
+   // Offset screen, accessible end stall, two cubicles and a wash counter.
+   wall(-13,46.45,3.7,2.15,.12,cream,y)
+   for(const x of [-14,-12])wall(x,51.55,.09,2.05,2.9,0xb7c1ba,y)
+   for(const x of [-15.5,-13,-11]){
+    const span=x===-15.5?3:2
+    wall(x-span/2+.37,50.1,.74,2.05,.09,0xb7c1ba,y)
+    box('ceramic',x,y+.23,52,.48,.46,.75,0xfffaf0)
+    box('ceramic',x,y+.65,52.39,.52,.61,.22,0xfffaf0)
+    solid(x,52.1,.52,.92,y,.96,'thing')
+    box('rail',x,y+.79,52.82,.84,.055,.06,brass)
+   }
+   for(const d of [47.5,48.7]){
+    box('ceramic',-10.46,y+.81,d,.72,.16,1.1,0xfffaf0)
+    box('basin',-10.5,y+.894,d,.46,.018,.68,0xacc1bd)
+    box('tap',-10.25,y+1,d,.055,.24,.06,brass)
+    box('mirror',-10.1,y+1.55,d,.04,.81,1,0xb2c4cc)
+    solid(-10.46,d,.72,1.1,y,.89,'thing')
+   }
+  }else area('Lift lobby',-17,-10,liftD,53)
+  const north=id==='1'?[102,126,130]:id==='2'?[204,222]:[]
+  if(!north.length){
+   area('North gallery',-10,25,liftD,53)
+   for(let x=-7;x<=23;x+=5)light(x,49)
+  }else{
+   if(id==='2')along(-10,liftD,53)
+   north.forEach((n,j)=>{
+    const l=-10+j*35/north.length,r=l+35/north.length
+    if(j)along(l,liftD,53)
+    portal(l,r,liftD)
+    teaching(n,l,r,liftD,53)
+   })
+  }
+  if(id!=='1'&&id!=='B')light(-14,49)
+  if(i===0)slab(-25,-22,start,end,y)
+  light(west,30);light(west,39.2)
+  area('South landing',-25,-22,28.8,start)
+  area('North landing',-25,-22,end,40)
+  area('Northwest stairs',-25,-22,start,end,'stairs')
+  along(-22,start,end)
+  f.doors.push([liftX,-liftD,1.56,0])
+  mark('lift-'+id,'lift','Lift',liftX,liftD,ids.filter(t=>t!==id))
+  if(i>0)mark('nw-'+(i-1),'stairs','Down to '+ids[i-1],west,end+.65,[ids[i-1]])
+  else across(-25,-22,end)
+  if(i===plans.length-1){
+   across(-25,-22,start)
+   continue
+  }
+  mark('nw-'+i,'stairs','Up to '+ids[i+1],west,start-.65,[ids[i+1]],
+   {flights:[{to:ids[i+1],runs:[[west,-start,west,-end,3,rise,20]]}]})
+  for(let j=0;j<20;j++){
+   const d=start+(j+.5)*run/20,top=y+(j+1)*rise/20
+   box('tread',west,top-.14,d,2.96,.28,run/20,0xb8a78d)
+   box('nosing',west,top-.025,d-run/40-.006,2.96,.05,.012,oak)
+   if(j%4===0)for(const s of [-1,1])
+    box('rail',west+s*1.28,top+.42,d,.055,.88,.055,ink)
+  }
+  const pitch=Math.atan(rise/run),length=Math.hypot(run,rise)
+  box('stringer',west,y+rise/2-.28,start+run/2,2.96,.24,length,stone,0,pitch)
+  for(const s of [-1,1])
+   box('rail',west+s*1.28,y+rise/2+.95,start+run/2,.074,.074,length,oak,0,pitch)
+ }
+ // Opaque top caps follow the U, leaving the auditorium shell independent.
+ const roof=levels.at(-1).y+rise
+ for(const [x,d,w,b] of [[-20.15,25.5,9.7,29],[20.15,25.5,9.7,29],
+  [0,42.3,50,4.6],[4,48.8,42,8.4]])
+  box('tile',x,roof-.09,d,w,.18,b,cream)
+ const lifts=installLifts({T,root:group,base:Y,plans,zone:()=>{zone='lift'},
+  wall:(x,y,z,w,h,b,c)=>wall(x,-z,w,h,b,c,y),
+  box:(x,y,z,w,h,b,c)=>box('lift',x,y,-z,w,h,b,c),
+  liftBanks:[{id:'wheeler-nw',name,xs:[liftX],z:-liftD,dir:1,levels:['M','B','1','2','3']}]})
+ lifts.bind((x,z)=>solid(x,-z,1.56,.12,0,2.56))
  for(const {mat,items,glass,light,lightSource} of batches.values()){
   const mesh=new T.InstancedMesh(cube,mat,items.length)
   if(light)mesh.onBeforeRender=()=>{
@@ -203,7 +432,8 @@ export function wheelerHall(origin,landing,site,yaw,{T,box:bound,createStore,cre
   group.add(mesh)
  }
  let last=0
- function track(u,v){
+ function track(u,v,y=Y,within=true){
+  lifts.tick(-v,u,y-Y,within)
   const now=performance.now(),dt=Math.min(.08,(now-last)/1000)
   last=now
   for(const o of doors){
@@ -217,12 +447,45 @@ export function wheelerHall(origin,landing,site,yaw,{T,box:bound,createStore,cre
    Object.assign(o.leaf,{x:origin.x+x,z:origin.z+z,c:Math.cos(angle+a),s:Math.sin(angle+a)})
   }
  }
- const roomName=u=>u< -lobby?auditorium:'South lobby'
- return {group,store,seats,solids:createSolids([store]),floor:landing,drop:2.88,track,roomName,
-  contains:(u,v)=>u>=-36-shift&&Math.abs(v)<=(u< -lobby?15:18),
-  floorAt:u=>landing+floor(-u-shift),
-  mapAt:(u,v)=>({id:'1',name,room:roomName(u),plans,x:-v,z:u,planAngle:-angle}),
+ // Use foot height only to select the stacked flight. Across each landing
+ // the analytic ramp meets the adjacent slab without a teleport or step.
+ function wing(x,d){
+  return (d>=11&&d<=40&&Math.abs(x)>=15.3&&Math.abs(x)<=25)||
+   (d>=40&&d<=liftD&&Math.abs(x)<=25)||
+   (d>=liftD&&d<=53&&x>=-17&&x<=25)||
+   (d>=liftD&&d<=liftD+2.55&&Math.abs(x-liftX)<=1.5)
+ }
+ const clamp=(x,max)=>Math.min(max,Math.max(0,x))
+ function support(x,d,y){
+  const feet=y-Y
+  if(!wing(x,d))return Math.abs(x)>18?0:floor(d-shift)
+  const car=lifts.surface(x,-d,undefined,feet)
+  if(car!=null)return car
+  if(x< -22&&d>=start&&d<=end){
+   const gain=(d-start)*rise/run
+   const flight=clamp(Math.round((feet-gain)/rise)+2,plans.length-2)
+   return plans[flight].y+gain
+  }
+  return plans[clamp(Math.round(feet/rise)+2,plans.length-1)].y
+ }
+ function sheet(x,d,y){
+  if(!wing(x,d))return plans[2]
+  return lifts.ridingFrom(x,-d)??plans[clamp(Math.round(support(x,d,y)/rise)+2,plans.length-1)]
+ }
+ function roomName(u,v,y=Y){
+  const x=-v,d=-u
+  return sheet(x,d,y).rooms.find(r=>x>=r.x&&x<=r.x+r.w&&u>=r.z&&u<=r.z+r.d)?.name??name
+ }
+ const extendsRoom=(u,v,y=Y)=>wing(-v,-u)||
+  (Math.abs(y-Y)<2&&Math.abs(v)>=18&&Math.abs(v)<=25&&-u>=2&&-u<=11)
+ return {group,store,seats,solids:createSolids([store]),floor:landing,drop:2*rise,totalHeight:roof,
+  track,roomName,extendsRoom,
+  contains:(u,v,y)=>extendsRoom(u,v,y)||(u>=-36-shift&&Math.abs(v)<=(u< -lobby?15:18)),
+  floorAt:(u,v,y=Y)=>landing+support(-v,-u,y),
+  mapAt:(u,v,y=Y)=>({id:sheet(-v,-u,y).id,name,room:roomName(u,v,y),plans,
+   x:-v,z:u,planAngle:-angle,footY:y-Y,liftStops:lifts.stops,orientation:'Estimated layout · South entrance at bottom'}),
   dispose(){
+   lifts.dispose()
    group.removeFromParent()
    for(const m of group.children)if(m.isInstancedMesh){m.dispose();m.material.dispose()}
    cube.dispose();walnut.dispose();map.dispose();store.clear();group.clear()

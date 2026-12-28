@@ -27,14 +27,80 @@ export function apply(data,frame,key,i,j){
       return near(p,north)&&near(q,south)||near(q,north)&&near(p,south)
     })
     if(edge<0)continue
-    b.campusArt={id,streetEdges:new Set([edge]),reverse:near(ring[edge],south),wall:lobby}
+    // OSM v3 2020 (URL above), 10 m shared shell, confidence 2. SF address
+    // register checked 2026. Earlier panorama annotations, dates unknown.
+    // Confidence 1: vestibule extent, grade, open leaves and finishes estimated.
+    const reverse=near(ring[edge],south)
+    const pair=[ring[edge],ring[(edge+1)%ring.length]]
+    const [a,c]=reverse?pair.reverse():pair
+    const len=Math.hypot(c[0]-a[0],c[1]-a[1])
+    const dx=(c[0]-a[0])/len,dz=(c[1]-a[1])/len
+    const half=2.18,gap=.82,depth=2.85,face=.16
+    // Local plan axes point south along the facade and west into the building.
+    const at=(s,t)=>[a[0]+(.44*len+s)*dx+(face-t)*dz,a[1]+(.44*len+s)*dz-(face-t)*dx]
+    const [cx,cz]=at(0,0)
+    const local=(x,z)=>[(x-cx)*dx+(z-cz)*dz,(z-cz)*dx-(x-cx)*dz]
+    const rooms=[{id:'entry',name:'Entrance',kind:'hall',x:-half,z:0,w:2*half,d:depth}]
+    const plans=[{building:id,id:'1',revision:1,name:'Ground floor',rooms,
+      doors:[[-gap,0,gap,0]],features:[],furniture:[]}]
+    b.campusArt={id,streetEdges:new Set([edge]),reverse,door:{x:cx,z:cz},
+      half,depth,gap,face,wall:lobby,
+      mapAt(x,z,y){
+        const [s,t]=local(x,z)
+        if(Math.abs(s)>half||t<0||t>depth||y<-.6||y>3)return
+        return {name:'654 Minnesota Street',room:'Entrance',outline:true,
+          orientation:'Estimated entrance only · Minnesota Street at top',
+          x:s,z:t,id:'1',plans,planAngle:Math.atan2(dz,dx)}
+      },
+      blockedAt(x,z){
+        const [s,t]=local(x,z)
+        if(t>=0&&t<depth&&Math.abs(s)<half)
+          return Math.abs(s)>=gap&&(t<.1||(t<.86&&Math.abs(s)<gap+.12))
+        let inside=false
+        for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+          const [p,q]=ring[i],[u,v]=ring[j]
+          if((q>z)!==(v>z)&&x<p+(u-p)*(z-q)/(v-q))inside=!inside
+        }
+        return inside
+      },
+      splitContact(n,wall){
+        if(n!==edge)return false
+        wall(...a,...at(-half,face))
+        wall(...at(half,face),...c)
+        for(const side of [-1,1])wall(...at(side*gap,0),...at(side*half,0))
+        return true
+      },
+      interior(b,{ground,store,offset,solid}){
+        const floor=ground(cx,cz)
+        b.campusArt.floor=floor
+        if(!store||!offset)return
+        function slab(s,t,w,d,lo,hi){
+          const [x,z]=at(s,t)
+          store.add(solid(offset.x+x,offset.z+z,w/2,d/2,-Math.atan2(dz,dx),
+            offset.y+floor+lo,offset.y+floor+hi,'smooth',{noGrip:true}))
+        }
+        slab(0,depth/2,half*2,depth,-.12,.02)
+        slab(0,depth+.06,half*2,.12,0,3)
+        for(const side of [-1,1]){
+          slab(side*(half+.06),depth/2,.12,depth,0,3)
+          slab(side*(gap+.06),.43,.08,.86,0,2.4)
+        }
+      },
+      drawElevation(b,k){
+        if(k.i!==edge)return false
+        lobby(b,{...k,wall:k.top})
+        return true
+      }
+    }
     return
   }
 }
 
 function lobby(b,k){
   if(k.courtyard||!b.campusArt.streetEdges.has(k.i))return
-  const {base,wall,l,box}=k
+  const {wall,l,box,T,parent}=k
+  const {half,depth,gap,face,floor}=b.campusArt
+  const base=floor??k.base
   const [x,z,u,v]=b.campusArt.reverse?[k.u,k.v,k.x,k.z]:[k.x,k.z,k.u,k.v]
   const dx=(u-x)/l,dz=(v-z)/l,yaw=-Math.atan2(dz,dx)
   // North to south, positive relief east. The viewer's left is south.
@@ -43,10 +109,21 @@ function lobby(b,k){
     box(x+a*dx+d*dz,base+y,z+a*dz-d*dx,w,h,t,yaw+angle,c)
   }
   const H=wall-base,ochre='#c6ac54',cream='#d8d0b6',silver='#9aa4ae'
-  const blue='#344e63',shade='#292e30',trim='#53606b'
-  // A shallow portal built out from the intact collision wall.
-  bay(0,1.66,.055,5.26,3.32,.10,shade)
+  const shade='#292e30',trim='#53606b'
+  function pane(s,y,d,w,h,turn=0){
+    if(!T||!parent)return
+    const glass=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshStandardMaterial({
+      color:0x78969e,transparent:true,opacity:.38,depthWrite:false,side:T.DoubleSide,roughness:.23}))
+    const a=.44*l+s
+    glass.position.set(x+a*dx+d*dz,base+y,z+a*dz-d*dx)
+    glass.rotation.y=yaw+turn
+    parent.add(glass)
+  }
+  // Fill the two unequal runs of the replaced wall only up to the recess.
   for(const side of [-1,1]){
+    const end=l*(side<0?.44:.56)
+    bay(side*(end+half)/2,H/2,-.07,end-half,H,.14,b.coat??cream)
+    bay(side*2.39,1.66,.04,.41,3.32,.21,shade)
     bay(side*3.76,1.66,.18,2.32,3.32,.34,ochre)
     bay(side*2.58,1.64,.18,.09,3.28,.34,'#887236')
     bay(side*6.68,H/2,.043,3.52,H-.04,.08,side<0?'#c1c8d0':cream)
@@ -54,18 +131,33 @@ function lobby(b,k){
   }
   bay(0,(H+3.3)/2,.17,9.84,H-3.3,.32,ochre)
   bay(0,3.32,.2,5.24,.08,.35,'#705f36')
-  bay(0,.075,.31,5.17,.15,.61,'#a29a89')
-  bay(0,1.51,.124,4.55,2.72,.04,'#182b32')
-  // Sidelights and a transom over the aluminium double doors.
-  for(const side of [-1,1]){
-    bay(side*1.51,1.36,.15,1.30,2.22,.032,'#314448')
-    bay(side*1.51,.79,.18,1.30,.036,.04,silver)
-    bay(side*.426,1.33,.16,.79,2.14,.036,'#263942')
-    for(const s of [.025,.845,2.2])bay(side*s,1.54,.19,.055,2.62,.05,silver)
-    bay(side*.426,.32,.19,.79,.14,.045,trim)
-    bay(side*.107,1.26,.25,.032,.44,.065,'#d4d6ca')
+  bay(0,(H+2.86)/2,-.08,2*half,H-2.86,.16,cream)
+  bay(0,3.08,.07,5.18,.44,.14,shade)
+  // No inferred route beyond the entrance. All fixed panes end at the jambs.
+  const mid=face-depth/2
+  bay(0,1.45,face-depth-.06,half*2,2.9,.12,'#b4ab95')
+  bay(0,2.92,mid,half*2,.12,depth,cream)
+  for(let n=0;n<8;n++)for(let row=0;row<6;row++){
+    const t=(row+.5)*depth/6
+    bay((n-3.5)*half/4,-.04,face-t,half/4,.12,depth/6,(n+row)%2?'#958e82':'#9d968a')
   }
-  for(const y of [.20,2.44,2.84])bay(0,y,.192,4.46,.06,.055,silver)
+  for(const side of [-1,1]){
+    bay(side*(half+.06),1.45,mid,.12,2.9,depth,cream)
+    bay(side*(half-.02),.10,mid,.04,.16,depth,trim)
+    const s=side*(half+gap)/2
+    pane(s,1.28,face,half-gap-.05,2.27)
+    for(const y of [.09,.79])bay(s,y,face,half-gap,.065,.06,silver)
+    for(const a of [gap+.03,half])bay(side*a,1.43,face,.06,2.86,.075,silver)
+    // Double leaves shown fully open inward, pulls outside the clear aisle.
+    const rail=side*(gap+.06)
+    for(const t of [.04,.84])bay(rail,1.21,face-t,.06,2.38,.05,silver)
+    for(const y of [.12,2.37])bay(rail,y,face-.44,.06,.09,.8,silver)
+    bay(rail+side*.048,1.23,face-.83,.04,.42,.04,trim)
+    pane(rail,1.24,face-.44,.76,2.17,Math.PI/2)
+    bay(s,.015,.49,half-gap,.03,.66,'#a29a89')
+  }
+  pane(0,2.64,face,half*2,.34)
+  for(const y of [2.44,2.84])bay(0,y,face,half*2,.06,.075,silver)
   // Small dark metal address numerals, with the missing bars cut individually.
   const bars=[[0,.15],[-.084,.075],[.084,.075],[0,0],[-.084,-.075],[.084,-.075],[0,-.15]]
   for(const [s,segments] of [[.25,'013456'],[0,'01356'],[-.25,'1235']]){
@@ -78,7 +170,8 @@ function lobby(b,k){
     bay(s,y,d,w+.13,h+.13,.05,trim)
     for(let n=0;n<count;n++){
       const a=s+w*((n+.5)/count-.5)
-      bay(a,y,d+.034,w/count-.055,h,.035,n%2?blue:'#405d70')
+      pane(a,y,d+.034,w/count-.055,h)
+      for(const side of [-1,1])bay(a+side*(w/count-.04)/2,y,d+.05,.035,h,.05,silver)
       bay(a,y+h*.31,d+.056,w/count-.055,.035,.025,trim)
     }
     bay(s,y-h/2-.06,d+.064,w+.19,.085,.15,silver)

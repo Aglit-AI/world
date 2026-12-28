@@ -1,5 +1,3 @@
-import {shortValue,shortDistance} from '../../distance.js';
-
 // North-up chart. Rasterize the same depth surface used for swimming once per visit.
 // The only animated part of the chart is the diver's position and heading.
 export function chart(world,depth){
@@ -26,7 +24,7 @@ export function chart(world,depth){
   }
   ink.putImageData(pixels,0,0);
   const trail=[];
-  return (ctx,S,depth,floor,yaw)=>{
+  return (ctx,S,yaw)=>{
     const [x,z]=world.point;
     ctx.save();
     ctx.translate(S/2,S/2);ctx.rotate(yaw+Math.PI);
@@ -43,10 +41,6 @@ export function chart(world,depth){
     for(const [u,v] of trail)ctx.lineTo((u-x)*scale,(v-z)*scale);
     ctx.strokeStyle='#112c41';ctx.lineWidth=3;ctx.stroke();
     ctx.strokeStyle='#ffdf95';ctx.lineWidth=1.5;ctx.stroke();
-    ctx.restore();
-    ctx.save();ctx.font='bold 12px system-ui';ctx.textAlign='center';
-    ctx.fillStyle='#062532de';ctx.fillRect(S*.18,S*.65,S*.64,19);
-    ctx.fillStyle='white';ctx.fillText(shortValue(depth)+' / ~'+shortDistance(floor),S*.5,S*.65+14,S*.62);
     ctx.restore();
   };
 }

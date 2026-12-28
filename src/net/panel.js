@@ -1,3 +1,4 @@
+import { locationForFeedback } from '../survey.js';
 import { arrivalChat } from './arrivalChat.js';
 import { distanceKm } from '../distance.js';
 import { t as chatText } from '../i18n.js';
@@ -57,7 +58,22 @@ export const keepName = (n) => remember(String(n || '').split('#')[0].trim().sli
 
 export function init(n) {
   net = n;
-  on('lucas:ask', () => openTalk(true));
+  on('lucas:ask', payload => {
+    openTalk(true);
+    if(!payload?.building||heldDraft===null)return;
+    const input=talk.firstChild;
+    const name=String(payload.building).replace(/[@＠]/g,'at').replace(/\s+/g,' ').trim().slice(0,160);
+    const prefix='@lucas There is a problem with '+name+'. The issue is: ';
+    if(!input.value||input.value===prefix){
+      input.value=prefix;
+      input.setSelectionRange(prefix.length,prefix.length);
+    }else if(!input.value.startsWith(prefix)){
+      // Keep an unfinished private message available when the report closes.
+      priorLucasDraft ||= input.value;
+      input.value=prefix;
+    }
+    aim();
+  });
   on('travel:arrived', () => {
     if (leader() && members.length > 1 && !net.inHouse()) net.party('rally');
   });
@@ -199,12 +215,13 @@ function chatLocked() {
 }
 // A separate audience for the entire session, even if the player deletes
 // the mention. A non-null draft (including '') means Lucas is the only target.
-let heldDraft = null, lucasDraft = '';
+let heldDraft = null, lucasDraft = '', priorLucasDraft = '';
 function openTalk(guide) {
   if (G.mode !== 'play') return;
   if (guide === true) {
     if (heldDraft === null) {
       heldDraft = talk.firstChild.value;
+      talk.firstChild.maxLength = 512;
       talk.firstChild.value = lucasDraft;
     }
   } else if (net.choice !== 'alone') {
@@ -240,7 +257,7 @@ function aim() {
   if (heldDraft !== null || direct?.guide) {
     if (heldDraft !== null) input.placeholder = chatText('chat.ask','Ask Lucas');
     input.setAttribute('aria-label', input.placeholder);
-    talk.lastChild.textContent = chatText('chat.lucasHint','Ask @Lucas for game fixes or changes. The team saves your message and in-game location. Leave out personal details.');
+    talk.lastChild.textContent = chatText('chat.lucasHint','Ask @Lucas for game fixes or changes. The team saves your message, in-game position and signed-in player ID. Leave out personal details.');
     return;
   }
   talk.lastChild.textContent = direct ? direct.error || 'Private to ' + direct.name
@@ -249,8 +266,9 @@ function aim() {
     : (guest ? 'Sign in to post' : chatScope()) + ' · ' + chatText('chat.recipients','@Name#TAG privately · @Lucas for game fixes or changes');
 }
 async function guideQuestion(input, text) {
-  if (!text) return line(chatText('chat.lucasPrompt','Tell @Lucas what you’d like fixed or changed in the game.'));
+  if (!text || /The issue is:\s*$/i.test(text)) return line(chatText('chat.lucasPrompt','Tell @Lucas what you’d like fixed or changed in the game.'));
   if (askingLucas) return line('Lucas is still answering your last message.');
+  const place={...locationForFeedback(G),x:G.player.pos.x,z:G.player.pos.z};
   const scope = conversation, draft = input.value, guideOnly = heldDraft !== null;
   askingLucas = true;
   input.value = ''; aim();
@@ -258,7 +276,7 @@ async function guideQuestion(input, text) {
   push(el('div', 'net-private', null, [speaker(myHandle()), document.createTextNode(cleanMessage(text)), el('i', 'net-where', ' → Lucas')]));
   try {
     const { askLucas } = await import('./lucas.js');
-    await askLucas(G, text, WAYPOINTS, tell);
+    await askLucas(G, text, WAYPOINTS, tell, place);
   } catch {
     if (scope === conversation) {
       if (guideOnly && heldDraft === null) lucasDraft ||= draft;
@@ -316,7 +334,9 @@ export function chatFailed(reason) {
 function closeTalk() {
   if (!composing) return;
   if (heldDraft !== null) {
-    lucasDraft = talk.firstChild.value;
+    lucasDraft = talk.firstChild.value || priorLucasDraft;
+    if(lucasDraft===priorLucasDraft)priorLucasDraft='';
+    talk.firstChild.maxLength = NET.CHAT_MAX;
     talk.firstChild.value = heldDraft;
     heldDraft = null;
   }
@@ -359,7 +379,7 @@ export function refresh() {
   const scope = net.choice === 'world' ? channelHash() : net.live ? net.room : net.choice;
   if (scope !== conversation) {
     conversation = scope;
-    clearPending(); closeTalk(); talk.firstChild.value = lucasDraft = '';
+    clearPending(); closeTalk(); talk.firstChild.value = lucasDraft = priorLucasDraft = '';
     log.replaceChildren();
     followChat = true;
   }
@@ -721,7 +741,7 @@ function mapPins() {
   const one = (x, z, color, text, star) => { const d = el('div', 'net-mk' + (star ? ' star' : ''), null, [el('span', 'net-dot', null, null, { style: 'background:' + color }), text ? el('span', '', text) : null]); d.style.left = pct(x); d.style.top = pct(z); return d; };
   const kids = [];
   for (const f of heroes.all()) if ((f.seen || f.far) && !f.hidden) {
-    const d = one(f.pos.x, f.pos.z, f.color, f.name, false);
+    const d = one(f.pos.x, f.pos.z, heroes.playerMapColor, f.name, false);
     if (G.sys.travel) { d.className += ' go'; d.dataset.act = 'mark'; d.dataset.arg = 'friend:' + f.slot; d.title = f.name + ' · click to go to them'; d.style.pointerEvents = 'auto'; d.style.cursor = 'pointer'; }   // one-click travel (src/move/teleport.js)
     kids.push(d);
   }

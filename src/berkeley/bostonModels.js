@@ -1690,7 +1690,16 @@ export function boston({id,x,z,work},ground,{box,quad,tri,parent,addBench},store
     for(let i=0;i<4;i++){
       frame(0,0,yaw+i*Math.PI/2);
       block(0,.298,3.241,6.66,.316,.234,ash);
-      block(0,.439,3.241,6.66,.094,.268,stone);
+      // A rolled granite coping above a narrow shadow course. Match the
+      // four mitres by making the half-span equal to the local setback.
+      const lip=[[3.107,.389],[3.375,.389],[3.375,.403],[3.358,.411],
+        [3.375,.425],[3.363,.457],[3.332,.479],[3.292,.486],
+        [3.19,.486],[3.142,.476],[3.116,.451],[3.107,.418],[3.107,.389]];
+      for(let j=1;j<lip.length;j++){
+        const [a,h]=lip[j-1],[b,k]=lip[j];
+        g.face([[-a,h,a],[a,h,a],[b,k,b],[-b,k,b]],
+          j===3||j===4?cut:j===7||j===8?lit:stone);
+      }
       contact(0,3.241,6.66,.268,.486);
       // Recessed pointed niche and lion-head spout over water leaves.
       block(0,1.096,1.118,.58,1.756,.134,ash);
@@ -4016,7 +4025,14 @@ export function boston({id,x,z,work},ground,{box,quad,tri,parent,addBench},store
     limb([[-2.35,4.43,-.48,.77],[-2.69,4.506,.926,.903],[-1.53,4.859,1.51,.923],[.87,5.38,1.65,.708]],copper);
     beam([.71,5.349,1.64],[.87,5.38,1.65],.743,shadow,.744,18);
     beam([.83,5.376,1.648],[.88,5.385,1.65],.749,burnish,.745,18);
-    for(let j=0;j<3;j++)egg(-.92+j*.474,4.59+j*.127,2.309,.131,.126,.073,burnish);
+    // Dark centres on the three sleeve buttons and a smaller stud
+    // beyond the cuff. Follow the rising sleeve and its changing radius.
+    for(const [x,y,z,r] of [[-.92,4.69,2.34,.133],[-.446,4.84,2.366,.13],
+      [.028,4.99,2.351,.124],[1.195,5.34,2.115,.092]]){
+      beam([x,y,z-.125],[x,y,z+.045],r,shadow,r,12);
+      beam([x,y,z+.045],[x,y,z+.073],r,0xb17a4d,r*.84,12);
+      beam([x,y,z+.073],[x,y,z+.078],r*.58,copper,r*.58,12);
+    }
     limb([[.84,5.39,1.65,.61],[1.69,5.387,1.362,.63],[2.501,4.97,.955,.496],[2.796,4.419,.746,.44]],copper);
     for(let i=0;i<4;i++){
       const z=.041+i*.308;
@@ -4219,7 +4235,19 @@ export function boston({id,x,z,work},ground,{box,quad,tri,parent,addBench},store
       const s=i%2?1:-1, a=[.046,-.085,-.095,.123][i], w=i%2?.318:.273;
       // Projecting seat carries the full foot, not just the heel.
       block(0,.914,1.534,.979,.218,.826,patina);
-      block(0,.712,1.493,.975,.193,.788,rock);
+      // Each bronze seat projects over a granite pier with a battered
+      // shoulder. Carry the projection down through the water plane.
+      block(0,.406,1.524,.97,.25,.834,rock);
+      const foot=[[-.485,1.107],[.485,1.107],[.485,1.941],[-.485,1.941]];
+      const neck=foot.map(([x,z])=>[x*.91,1.524+(z-1.524)*.87]);
+      for(let j=0;j<4;j++){
+        const k=(j+1)%4;
+        const at=([x,z],y)=>[x,y,z];
+        g.face([at(foot[j],.531),at(neck[j],.625),
+          at(neck[k],.625),at(foot[k],.531)],0xd6cbb3);
+      }
+      block(0,.715,1.524,.883,.18,.726,rock);
+      block(0,.804,1.524,.959,.027,.794,shade);
       contact(0,1.524,.98,.84,1.024);
       rings([[0,1.021,1.16,.26,.285],[0,1.155,1.179,.33,.312],[0,1.31,1.144,.283,.283],
         [a*.45,1.55,1.088,.223,.214],[a*.61,1.704,1.064,.219,.206],[a*.83,1.881,1.03,w*.87,.238],

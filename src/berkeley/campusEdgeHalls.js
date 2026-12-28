@@ -92,18 +92,22 @@ function elevation(b,k,ground){
  strip(H-.12,.24,.33,id===99?wood:pale);
  if(l<2.25&&!front)return;
  const door=(width,top,material)=>{
-  panel(mid,floor-.08,width,top+.08,.11,0x253337);
+  if(modern||theatre||arena)band(mid,floor+top/2,.11,width,top,.008,glass,'pane');
+  else panel(mid,floor-.08,width,top+.08,.11,0x253337);
   for(const dir of [-1,1]){
    band(mid+dir*width/2,floor+top/2,.16,.14,top,.23,material);
    band(mid+dir*.14,floor+1.12,.21,.05,.55,.09,0xdcb775);
   }
   band(mid,floor+top/2,.15,.055,top,.08,material);
   band(mid,floor+top,.19,width+.3,.16,.39,material);
-  b.doors.push({x:gx,z:gz,length:width,normal:Math.atan2((v-z)/l,(x-u)/l),primary:true});
+  b.doors.push({x:gx,z:gz,length:width,normal:Math.atan2((v-z)/l,(x-u)/l),primary:true,glazedEntry:modern||theatre||arena});
  };
  const bay=(a,y,w,h,trim,split)=>{
-  panel(a,y,w,h,.055,trim);
-  panel(a,y+.11,w-.2,h-.22,.076,glass);
+  for(const s of [-1,1]){
+   panel(a+s*(w-.1)/2,y,.1,h,.055,trim);
+   panel(a,y+(s>0?h-.11:0),w-.2,.11,.055,trim);
+  }
+  band(a,y+h/2,.073,w-.2,h-.22,.006,glass,'pane');
   if(split)panel(a,y,.075,h,.09,trim);
   panel(a,y+h*.69,w,.065,.095,trim);
  };
@@ -122,7 +126,10 @@ function elevation(b,k,ground){
    panel(a,H-10,.12,9.6,.05,0x72695f);
    band(a-.15,H-5.2,.12,.21,9.7,.36,0xc7b7a0);
    if(lobby){
-    panel(a,B,pitch-.24,6.4,.05,0x354448);
+    if(!front||Math.abs(a-mid)>(pitch+3.3)/2)
+     band(a,B+3.2,.05,pitch-.24,6.4,.008,glass,'pane');
+    else if(B+6.4>floor+3.12)
+     band(a,(B+6.4+floor+3.12)/2,.05,pitch-.24,B+6.4-floor-3.12,.008,glass,'pane');
     panel(a,B+3.3,pitch-.25,.16,.09,bronze);
     band(a-pitch/2+.1,B+3.2,.26,.29,6.4,.56,0xd0c1aa);
    }
@@ -277,31 +284,31 @@ function weillNorth(b,k,ground){
  const step=(k.wall-base)/6;
  // Recessed charcoal vestibule. The second entrance is part of the same
  // portal, so a player arriving here should see just one destination.
- pane(mid,base-.06,6.6,3.58,.12,0x252e32);
+ for(const s of [-1,1])pane(mid+s*2.83,base-.06,.94,3.58,.12,0x252e32);
  for(const side of [-1,1]){
   const center=mid+side*1.18;
   for(const leaf of [-1,1]){
    const s=center+leaf*.56;
-   pane(s,base+.1,1.045,2.47,.17,0x485e67);
+   band(s,base+1.335,.17,1.045,2.47,.008,0x485e67,'pane');
    band(s-leaf*.39,base+1.13,.24,.045,.62,.088,0xe3ded0);
    band(s,base+.24,.2,1.06,.21,.06,steel);
   }
   for(const j of [-1,0,1])band(center+j*1.12,base+1.29,.185,.075,2.62,.095,bronze);
   band(center,base+2.64,.18,2.32,.12,.14,steel);
-  pane(center,base+2.72,2.22,.55,.17,0x567078);
+  band(center,base+2.995,.17,2.22,.55,.008,0x567078,'pane');
   band(mid+side*3.2,base+1.78,.33,.56,3.56,.79,stone);
  }
  band(mid-2.66,base+1.08,.22,.2,.27,.09,0x315575);
  band(mid-2.66,base+1.08,.275,.105,.12,.03,pale);
  band(mid,base+3.48,.57,7.05,.24,1.28,stone);
- b.doors.push({x:a,z:c,normal:Math.atan2(dz,-dx),length:4.6,primary:true});
+ b.doors.push({x:a,z:c,normal:Math.atan2(dz,-dx),length:4.6,primary:true,glazedEntry:true});
  const n=5,w=l/n;
  for(let j=0;j<n;j++){
   const s=(j+.5)*w,depth=j%2?.28:.57;
   for(let f=0;f<6;f++){
    const y=base+step*f;
    if(f||j===0||j===4){
-    pane(s,y+.45,w-.28,step-.86,.13,0x354954);
+    band(s,y+.02+step/2,.13,w-.28,step-.86,.008,0x354954,'pane');
     pane(s,y+.54,.085,step-1.03,.16,steel);
     pane(s,y+step*.73,w-.28,.09,.17,steel);
    }

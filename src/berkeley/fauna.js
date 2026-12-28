@@ -35,6 +35,9 @@ export function fauna(roads,ground,origin,blocked,root){
     return surface!=='water'&&surface!=='hard'&&surface!=='snow'&&surface!=='court'&&
       !blocked(x,z)&&roads.clearSite(x,z,.51);
   }
+  function safe(q,kind){
+    return roads.campusRange(q,-q.reach,q.reach,kind==='butterfly'?.85:.42);
+  }
   function settle(p,x,z){
     // Stable small home ranges on a jittered grid. Test both ends before
     // choosing a range, never inside the animation loop. Keep living sites
@@ -52,6 +55,7 @@ export function fauna(roads,ground,origin,blocked,root){
       const yaw=rng()*turn,dx=Math.sin(yaw),dz=Math.cos(yaw);
       const reach=p.def.kind==='bird'?.84:1.31;
       if(!clear(u,v)||!clear(u+reach*dx,v+reach*dz)||!clear(u-reach*dx,v-reach*dz))continue;
+      if(!safe({x:u,z:v,dx,dz,reach},p.def.kind))continue;
       p.rows.push({x:u,z:v,dx,dz,yaw,reach,start:now,time:rng()*17,rate:rng.range(.86,1.13),
         scale:rng.range(.965,1.035)*p.def.size,name:p.name});
     }
@@ -63,6 +67,7 @@ export function fauna(roads,ground,origin,blocked,root){
   }
   function update(x,z,animals,campus,home,c){
     if(!root)return;
+    const revision=roads.generation+(home&&campus ? roads.waterVersion+roads.maskVersion : 0);
     // Authored residents supplement both survey and live observation pools.
     for(const {id,name,routes} of campusResidents){
       let p=pools.get(id);
@@ -80,6 +85,10 @@ export function fauna(roads,ground,origin,blocked,root){
         p={taxon:def.taxon,name,def,rows,batch:batch(root,name,()=>wildlifeModel(def),rows.length,
           def.kind==='squirrel'?undefined:wildlifeMotion)};
         pools.set(id,p);
+      }
+      if(p.revision!==revision){
+        for(const q of p.rows)q.unsafe=!safe(q,p.def.kind);
+        p.revision=revision;
       }
       p.rate=availability(p.def,c);
     }
@@ -106,13 +115,13 @@ export function fauna(roads,ground,origin,blocked,root){
         pools.set(group,p);
       }
       p.rate=availability(p.def,c);
-      const changed=p.generation!==roads.generation;
+      const changed=p.revision!==revision;
       p.rows=p.rows.filter(q=>{
         if((q.x-x)**2+(q.z-z)**2>=46*46)return false;
         if(!changed)return true;
-        return (!p.oakEdge||green.has(roads.surface(q.x,q.z)))&&clear(q.x,q.z);
+        return (!p.oakEdge||green.has(roads.surface(q.x,q.z)))&&clear(q.x,q.z)&&safe(q,p.def.kind);
       });
-      p.generation=roads.generation;
+      p.revision=revision;
       if(p.rate>0&&p.rows.length<limit)settle(p,x,z);
     }
   }
@@ -121,6 +130,7 @@ export function fauna(roads,ground,origin,blocked,root){
     for(const p of pools.values()){
       const kind=p.def.kind;
       for(const q of p.rows){
+        if(q.unsafe&&!q.contact?.trapped&&!q.contact?.held)continue;
         if(!q.contact?.trapped&&hash2(Math.floor(q.x*10),Math.floor(q.z*10),287)>=p.rate)continue;
         const d=Math.hypot(q.x-x,q.z-z),s=q.scale*smooth((39-d)/8)*smooth((time-q.start)*1.5);
         if(s<.01)continue;

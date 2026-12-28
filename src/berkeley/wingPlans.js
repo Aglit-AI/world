@@ -1,3 +1,6 @@
+import {starrPlans} from './starrPlan.js';
+import {moffittPlans} from './moffittPlans.js';
+import {galleryPlan} from './bancroftGalleryShell.js';
 // Local X points right when looking out of each library. Interior Z is negative.
 // Only the modeled public area is mapped, never the whole survey rectangle.
 const room=(name,x,z,w,d,kind='room')=>({name,x,z,w,d,kind});
@@ -9,13 +12,35 @@ function floor(slot,id,y,rooms,doors,features,furniture=[]){
 }
 const door=[0,0,2.4,0];
 export const wingPlans={
- 29:[floor(29,'3',0,[room('Passage',-9.5,-3.2,12,3.2,'hall'),room('Café seating',-9.5,-10,5,6.8)],
-  [door,[-7,-3.2,4.8,0]],[mark('south','exit','South',0,0)], [[-8.52,-4.65,1.24,.75],[-8.52,-7.65,1.24,.75],[-5.53,-6.35,1.24,.75]])],
- 22:[floor(22,'2',0,[room('Koret Lobby',-4,-8.43,8,8.43,'hall')],[door],
-  [mark('east','exit','East',0,0),mark('koret','service','Koret',0,-7.8)])],
- 11:[floor(11,'3',3.24,[room('Reading area',-5.5,-18,11,8.88),room('',-1.4,-9.12,2.8,6.12,'stairs')],
-  [[0,-9.12,2.8,0]],[mark('reading-stair','stairs','Lobby',0,-7,['2'])],
-  [-2.94,2.94].flatMap(x=>[-11.5,-15.6].map(z=>[x,z,2.5,1.16]))),
-  floor(11,'2',0,[room('East lobby',-1.4,-3,2.8,3,'hall'),room('',-1.4,-9.12,2.8,6.12,'stairs')],
-  [door,[0,-3,2.8,0]],[mark('east','exit','East',0,0),mark('reading-stair','stairs','Reading area',0,-6,['3'])])]
+ // map-ref: cal-moffitt-29
+ // UC Berkeley Library, August 2026, inspected 2026-12-27.
+ // https://www.lib.berkeley.edu/sites/default/files/moff-allfloors.pdf
+ // pp 1–2: testing and maker spaces, projected from paired lifts. Plan only.
+ // p 3: welcome lobby south of service, Koret east. Retain the FSM threshold.
+ // pp 4–5: collaboration and technology help, then quiet central study.
+ // Local metres along the 30.37 m south edge, west -x, north -z. The main
+ // door offset, interior dimensions, stair axes and 4.04 m rise are estimates.
+ 29:moffittPlans,
+ // map-ref: cal-bancroft-22-f2
+ // UC Berkeley Library, Doe Library and Annex, Floor 2, p.1 (undated
+ // edition, inspected 2026-12-27). East entrance, Koret hall and Exhibit
+ // Gallery north of the roundel. The desk and case style follow Library
+ // photos bancroft-00906_web and 2redesign-bancgallery-5448.
+ // Metres from east sill, +X north, -Z west. Approx. 14 px/m on the
+ // 2050 px sheet near (0,-5.05). Approach compressed to fit the host.
+ // Bay dimensions, lined opening and furniture positions are estimates.
+ 22:[koretGallery({...floor(22,'2',0,[room('Koret Entry Hall',-1.95,-9.06,5.95,9.06,'hall'),room('',-3.38,-6.54,1.43,2.98,'hall')],
+  [door,[-1.95,-5.05,0,2.98]],[mark('east','exit','East entrance',0,0),mark('koret','service','Koret desk',-2.77,-5.05)],
+  [[-1.52,-2.16,.94,.95],[-1.52,-7.94,.94,.95],[-3.95,-5.05,.92,1.72],
+   [6.65,-12.1,1.04,2.38],[9.9,-11.6,.92,2.12]]),
+  revision:2,excerpt:true,floorLabel:'F2 · Koret and Bancroft Gallery',source:'https://www.lib.berkeley.edu/sites/default/files/doe_2.pdf#page=1'})],
+ 11:starrPlans
 };
+
+function koretGallery(base){
+ const plan=galleryPlan(base);
+ // Report the clear span between the two 80 mm liners on the map.
+ const opening=plan.doors.at(-1);
+ plan.doors[plan.doors.length-1]=[...opening.slice(0,3),2.64];
+ return plan;
+}

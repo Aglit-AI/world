@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {spotFeet,stellarPaint} from './starSurface.js';
+import {stellarProfile,stellarPaint} from './starSurface.js';
 import {REGIONS,PAPER} from '../anime/look/palette.js';
 
 const {meadow,highlands}=REGIONS;
@@ -104,10 +104,8 @@ export function paint(mat,body,luminous,elevationMap){
   const band=body.band||bands[body.id];
   const rock=body.id==='Mercury';
   let paint;
-  if(luminous)paint=body.star?`
-    vec3 hot=diffuseColor.rgb;
-    diffuseColor.rgb=radiance(p,.25*hot,hot,hot,0.);`:`
-    diffuseColor.rgb=radiance(p,vec3(.708,.037,.005),vec3(1.,.863,.319),vec3(0.),0.);`;
+  if(luminous)paint=`
+    diffuseColor.rgb=radiance(p,emberBase,emberPeak,vec3(0.),0.);`;
   else if(elevationMap)paint=`
     vec2 uvh=vec2(atan(-p.z,p.x)/6.2831853,.5-asin(clamp(p.y,-1.,1.))/3.14159265);
     vec2 stepH=vec2(1./720.,1./360.);
@@ -148,7 +146,7 @@ export function paint(mat,body,luminous,elevationMap){
         '$&\nif(dot(toSun,toSun)>.5)directLight.direction=mat3(viewMatrix)*toSun;');
       shader.fragmentShader='uniform vec3 toSun;\n'+shader.fragmentShader.replace('#include <lights_fragment_begin>',lights);
     }
-    if(luminous)shader.uniforms.spotFeet={value:spotFeet};
+    if(luminous)Object.assign(shader.uniforms,stellarProfile(body).uniforms);
     if(elevationMap)shader.uniforms.reliefMap={value:elevationMap};
     if(band){
       shader.uniforms.lowBand={value:new T.Color(band[0])};

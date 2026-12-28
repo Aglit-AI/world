@@ -284,13 +284,39 @@ function nearby(list,x,z,range,count){
   return rows.sort((a,b)=>a.distance-b.distance).slice(0,count);
 }
 
-export function campusWildlife(city,trees,paths,ground){
+// North campus, in the fixed Campanile frame. Only sample on placement
+// and streamed geometry changes. Keep the authored routes intact.
+export function campusRange(frame,roads,buildings,onSteps){
+  return (q,start,end,pad=.42)=>{
+    const {x,z,dx,dz}=q;
+    if(!frame.home||x< -265||x>65||z< -260||z> -60)return true;
+    const n=Math.ceil((end-start)/.42)||1;
+    for(let i=0;i<=n;i++){
+      const t=start+(end-start)*i/n,u=x+dx*t,v=z+dz*t;
+      if(!roads.campusTreeFits(u,v,pad)||onSteps(u,v)||
+         onSteps(u+dz*pad,v-dx*pad)||onSteps(u-dz*pad,v+dx*pad)||
+         roads.surface(u,v)==='hard'||roads.fishingWater(u,v,false,true)||
+         !roads.clearSite(u,v,pad))return false;
+    }
+    // Include secondary doors and the clear space in front of the sill.
+    for(const b of buildings){
+      if(Math.abs(x-b.x)>b.radius+10||Math.abs(z-b.z)>b.radius+10)continue;
+      for(const door of b.doors||[]){
+        const a=door.x-x,c=door.z-z,t=Math.max(start,Math.min(end,a*dx+c*dz));
+        if((a-dx*t)**2+(c-dz*t)**2<(2+pad)**2)return false;
+      }
+    }
+    return true;
+  };
+}
+
+export function campusWildlife(city,trees,paths,ground,roads){
   const animals=territories(city,trees),water=shoals(paths),pose=new T.Object3D();
   const landN=compactGraphics?5:9,waterN=compactGraphics?2:4;
   const fox=batch(city,'Fox squirrels',foxSquirrel,landN);
   const shell=batch(city,'Strawberry Creek crayfish',crawdad,waterN);
   const fish=batch(city,'Roach minnows and sticklebacks',minnow,4*waterN);
-  let nextLight=-1,foraging=1;
+  let nextLight=-1,foraging=1,revision,nextCheck=0;
   let px=Infinity,pz=Infinity,land=[],pools=[],visible=false;
   // Lawn regulars share the tree squirrels' mesh, contact path and cap.
   for(const [x,z,yaw,run] of foxLawns){
@@ -309,7 +335,7 @@ export function campusWildlife(city,trees,paths,ground){
     // Phase is distance driven on bark, including the trip down.
     const stride=rise*q.rise*24;
     const beat=Math.sin(up>.8?stride:phase*19)*walk;
-    const radius=q.r+.22*(1-up)+q.run*(1-back+out)-up*.009*q.scale;
+    const radius=q.r+.22*(1-up)+(q.safeRun??q.run)*(1-back+out)-up*.009*q.scale;
     const a=q.x+q.dx*radius,b=q.z+q.dz*radius;
     const scale=q.scale*.73*ease((36-Math.hypot(x-a,z-b))/8);
     if(scale<.03)return;
@@ -355,9 +381,27 @@ export function campusWildlife(city,trees,paths,ground){
     if(!active&&!visible)return;
     visible=active;
     if(!visible){land=[];pools=[];px=Infinity}
-    else if((x-px)**2+(z-pz)**2>16){
+    else if((x-px)**2+(z-pz)**2>16||
+      (time>=nextCheck||time<nextCheck-1)&&revision!==roads.generation+roads.waterVersion+roads.maskVersion){
+      nextCheck=time+1;
+      revision=roads.generation+roads.waterVersion+roads.maskVersion;
       px=x;pz=z;
-      land=nearby(animals,x,z,40,animals.length);
+      land=nearby(animals,x,z,40,animals.length).filter(q=>{
+        if(q.checked!==revision){
+          q.checked=revision;
+          // The lawn animation starts .44 m from its anchor. Tree runs
+          // include the inward shift onto bark. Try a short run before
+          // withholding a resident, and restore full travel after reload.
+          const start=q.lawn ? .44 : q.r-.012;
+          q.safeRun=q.run;
+          q.safe=roads.campusRange(q,start,q.r+.22+q.run,.28);
+          if(!q.safe){
+            q.safeRun=q.run*.45;
+            q.safe=roads.campusRange(q,start,q.r+.22+q.safeRun,.28);
+          }
+        }
+        return q.safe||q.contact?.trapped||q.contact?.held;
+      });
       pools=nearby(water,x,z,28,waterN);
     }
     if(time>=nextLight||time<nextLight-2){

@@ -2,7 +2,7 @@ import {G} from '../../core.js';
 import {seabedWindow} from './seabed.js';
 import {outcrops} from './outcrops.js';
 import {swell,waveGLSL} from './swell.js';
-import {sunlight} from './sunlight.js';
+import {scatterGLSL} from './sunlight.js';
 import {bubbleTrail} from './bubbles.js';
 import {habitats} from './habitats.js';
 import {shoalSculpt} from '../../wildlife/shoalSculpt.js';
@@ -89,9 +89,9 @@ export function ocean(T,{depth,schools},site,mobile=false){
   surface.rotateX(Math.PI/2);
   const waterClock={value:0};
   const bubbles=bubbleTrail(T,scene,mobile);
-  const rays=sunlight(T,scene,waterClock,mobile);
+  const waterColor={value:new T.Color()};
   const underside=new T.Mesh(surface,new T.ShaderMaterial({
-    uniforms:{clock:waterClock,waterColor:{value:new T.Color()}},
+    uniforms:{clock:waterClock,waterColor},
     vertexShader:waveGLSL+`uniform float clock; varying vec3 ray;
       void main(){
         vec3 p=position;
@@ -100,28 +100,34 @@ export function ocean(T,{depth,schools},site,mobile=false){
         ray=p-cameraPosition;
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
       }`,
-    fragmentShader:`uniform float clock; uniform vec3 waterColor; varying vec3 ray;
+    fragmentShader:scatterGLSL+`uniform float clock; varying vec3 ray;
       void main(){
         vec3 dir=normalize(ray);
         vec2 p=(cameraPosition.xz+ray.xz)*1.4;
         float a=sin(p.x+sin(p.y*1.5+clock)+clock*.6);
         float b=sin(p.y+sin(p.x*.78-clock*.7)-clock*.5);
         float crest=pow(max(0.,a*b),4.);
-        float sun=pow(max(dot(dir,normalize(vec3(.25,1.,-.23))),0.),12.);
+        float sun=pow(max(dot(dir,normalize(vec3(-.4,1.,.6))),0.),12.);
         float glow=exp(-length(ray)*.042)*(1.-smoothstep(35.,90.,-cameraPosition.y));
         vec3 light=vec3(.16,.63,.74)+vec3(.43,.35,.24)*(crest+sun);
-        float shafts=sin(dir.x*28.+dir.z*18.+cameraPosition.x*.2+sin(dir.z*35.+clock*.37)+clock*.46);
-        shafts*=1.-smoothstep(18.,70.,-cameraPosition.y);
-        vec3 scatter=waterColor*(.44+clamp(.56+dir.y,0.,1.)*.87+shafts*.065);
-        float edge=smoothstep(65.,98.,length(ray.xz));
-        gl_FragColor=vec4(mix(mix(scatter,light,glow),waterColor,edge),1.);
+        float edge=smoothstep(55.,94.,length(ray.xz));
+        gl_FragColor=vec4(mix(waterLight(dir),light,glow*(1.-edge)),1.);
       }`
   }));
   underside.frustumCulled=false;
   // Give every view ray the same water scattering, even when no bottom
   // geometry is in range. The shell never follows the geographic horizon.
   const volume=new T.Mesh(new T.SphereGeometry(100,24,12),
-    new T.MeshBasicMaterial({color:0x052e45,side:T.BackSide,depthWrite:false}));
+    new T.ShaderMaterial({
+      uniforms:{waterColor},side:T.BackSide,depthWrite:false,
+      vertexShader:`varying vec3 ray;
+        void main(){
+          ray=position;
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        }`,
+      fragmentShader:scatterGLSL+`varying vec3 ray;
+        void main(){gl_FragColor=vec4(waterLight(normalize(ray)),1.);}`
+    }));
   volume.renderOrder=-2;
   scene.add(underside,volume);
   const horizon=surfaceView(T,scene);
@@ -140,7 +146,7 @@ export function ocean(T,{depth,schools},site,mobile=false){
   }
   // Snow and local plankton share one point batch. The second range stays
   // out of the draw until a regional depth envelope supports it.
-  const snow=mobile?300:750,patches=mobile?96:192;
+  const snow=mobile?390:900,patches=mobile?96:192;
   const specks=new T.BufferGeometry(),xyz=[],kinds=[];
   for(let i=0;i<snow+patches;i++){
     const patch=i>=snow;
@@ -166,9 +172,10 @@ export function ocean(T,{depth,schools},site,mobile=false){
       float seed=fract(position.x*27.13+position.z*3.71);
       float phase=seed*6.28+driftTime*.34;
       bool living=kind>.5;
-      float extent=living?5.:12.;
+      // Mix finer suspended particles with nearer, slowly tumbling flakes.
+      float extent=living?5.:mix(6.,13.,seed);
       vec3 offset=vec3(driftTime*.105+.36*sin(phase),-driftTime*(.025+.065*seed),.25*cos(phase));
-      float strength=1.;
+      float strength=.77+.38*sin(phase*2.3+position.y);
       vec3 pigment=vec3(1.);
       if(living){
         strength=kind<1.5?life.x:kind<2.5?life.y:kind<3.5?life.z:life.w;
@@ -176,10 +183,12 @@ export function ocean(T,{depth,schools},site,mobile=false){
         offset=vec3(.096*driftTime+.12*sin(phase),.13*cos(phase),.055*driftTime);
         if(kind<1.5)offset.y+=.065*pow(max(0.,sin(phase*5.)),6.);
       }
-      vec3 local=mod(position+offset-driftCenter+extent,2.*extent)-extent;
-      vec3 transformed=local+driftCenter;
+      vec3 center=living?driftCenter:cameraPosition;
+      vec3 local=mod(position+offset-center+extent,2.*extent)-extent;
+      vec3 transformed=local+center;
+      strength*=smoothstep(.24,1.25,length(transformed-cameraPosition))*smoothstep(.05,.4,-transformed.y);
       mote=vec4(pigment,strength*(1.-smoothstep(.72,1.,length(local)/extent)));
-    `).replace('gl_PointSize = size;', 'gl_PointSize=size*(.55+seed)*(living?.64:1.);');
+    `).replace('gl_PointSize = size;', 'gl_PointSize=size*(.82+seed)*(living?.55:1.);');
     shader.fragmentShader='varying vec4 mote;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
       diffuseColor*=mote;
       diffuseColor.a*=1.-smoothstep(.28,.51,length(gl_PointCoord-.5));
@@ -188,10 +197,20 @@ export function ocean(T,{depth,schools},site,mobile=false){
   scene.add(plankton);
   const groups=new Map();
   const order=schools.map((_,i)=>i);
+  // Keep offshore candidates behind observed schools. A shallow record
+  // must not suppress all other depth bands throughout the dive.
+  const observed=schools.length;
   function addRoaming(rows){
-    if(schools.length||!rows.length)return;
-    schools.push(rows[(site.seed>>>0)%rows.length]);
-    order.push(0);
+    if(!rows.length)return;
+    const start=(site.seed>>>0)%rows.length;
+    const known=new Set(schools.map(s=>s.id));
+    for(let i=0;i<rows.length;i++){
+      const s=rows[(start+i)%rows.length];
+      if(known.has(s.id))continue;
+      known.add(s.id);
+      order.push(schools.length);
+      schools.push(s);
+    }
   }
   const rotation=(site.seed||0)%628/100;
   let cycle=55;
@@ -384,9 +403,8 @@ export function ocean(T,{depth,schools},site,mobile=false){
     if(mode==='dive')scene.background.copy(blue).lerp(deep,Math.min(1,y/180));
     else scene.background.copy(horizon.sky);
     scene.fog.color.copy(scene.background);
-    underside.material.uniforms.waterColor.value.copy(scene.background).convertLinearToSRGB();
+    waterColor.value.copy(scene.background).convertLinearToSRGB();
     volume.visible=mode==='dive';
-    rays.visible=volume.visible&&y<40;
     volume.position.copy(camera.position);
     underside.visible=volume.visible&&y<100;
     sun.intensity=2*Math.exp(-y/48);
@@ -402,10 +420,10 @@ export function ocean(T,{depth,schools},site,mobile=false){
     const budget=mobile?2:4;
     // Rotate at most one species, only after its nearby fish have moved
     // out of reach. Keep the remaining groups and their animation phase.
-    if(time>cycle&&order.length>budget){
+    if(time>cycle&&observed>budget){
       cycle=time+12;
-      const slot=order.findIndex(j=>groups.has(j)&&!groups.get(j).userData.close);
-      if(slot>=0)order.push(...order.splice(slot,1));
+      const slot=order.findIndex(j=>j<observed&&groups.has(j)&&!groups.get(j).userData.close);
+      if(slot>=0)order.splice(observed-1,0,...order.splice(slot,1));
     }
     let remaining=budget;
     for(const j of order){
@@ -418,6 +436,8 @@ export function ocean(T,{depth,schools},site,mobile=false){
       const layer=clamp(origin+spacing*Math.round((y-origin)/spacing),low,high);
       if(mode!=='dive'||Math.abs(y-layer)>(groups.has(j)?24:15)||d<=low+.5||!remaining||
          (school.family==='Osmeridae'&&d>260)){drop(j);continue}
+      // Inference fills a gap only. Render at most one such school.
+      if(school.roaming&&remaining!==budget){drop(j);continue}
       remaining--;
       const count=school.roaming?18:len>1?9:mobile?20:36;
       if(!groups.has(j)){
@@ -491,7 +511,7 @@ export function ocean(T,{depth,schools},site,mobile=false){
     }
     return !rocks.blocked(a,p);
   }
-  return {scene,camera,tick,subjects,visibleFromCamera,addRoaming,
+  return {scene,camera,tick,subjects,visibleFromCamera,addRoaming,regionalReady:habitat.ready,
     get localPoint(){return [x,z]},
     get walking(){return walking},
     get feetDepth(){return y+footOffset},

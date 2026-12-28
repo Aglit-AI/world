@@ -1,4 +1,4 @@
-import {inWater,canSummon} from '../pet/travel.js';
+import {abilities,landHop,inWater,canSummon} from '../pet/travel.js';
 import { ledge } from '../pet/follow.js';
 import { t } from '../i18n.js';
 import { speciesName } from '../fieldLabels.js';
@@ -11,6 +11,7 @@ import { FARM as pen, nearFarm } from './pasture.js';
 import { animalPerk } from '../mount/perks.js';
 import { buildMount } from '../mount/companion.js';
 import { KIND } from './kinds.js';
+import { SEA } from './sea/index.js';
 import { nativeType, nativePets } from './nativePets.js';
 
 import { MAX_FOLLOWERS, RECRUITMENT_ENABLED } from './rules.js';
@@ -203,6 +204,7 @@ function walk(a, p, yaw, dt, t, rank) {
   a.still = v < 0.25 ? a.still + dt : 0;
   B.i = Math.floor(t / 7); B.rest = a.still > 1 ? t % 7 : 0; B.walk = v > 0.25 ? 1 : 0;
   a.root.position.set(x, a.y, z); a.root.rotation.set(0, a.yaw, 0);
+  if (a.marine) a.root.position.y+=landHop(a,dt,v,a.swim);
   if (a.native) return;
   if (a.model) {
     if (a.hop > 0) { a.root.position.y += .3*Math.sin(Math.PI*a.hop/.55); a.hop -= dt; }
@@ -228,6 +230,8 @@ function one(key, q, p, yaw, dt, t, rank, owner) {
       H.scene.add(model.root);
       a = { model, root:model.root, k:{ id:q.k, size:1 }, baby:!!q.b };
     }
+    const kind=species(q.k);
+    a.marine=SEA.includes(kind)||abilities(q.k,kind).dive;
     walkers.set(key,a); a.x = NaN; a.vx = a.vz = a.still = a.elapsed = 0;
     a.local = local ? q : null; a.owner = owner?.slot;
     a.life = local ? token(q) : owner ? q.life : null;

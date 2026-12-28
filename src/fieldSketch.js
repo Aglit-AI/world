@@ -99,7 +99,7 @@ export function fieldSketch({id='',name='',kind='',tab=''}={}) {
   }
   if(kind==='fish'||key.startsWith('fish '))return svg(fish(s));
   if(cats.has(pet)||/\bcat\b/.test(s)&&!s.includes('horse'))return svg(companion(pet,true));
-  if(dogs.has(pet)||/\bdog\b/.test(s))return svg(companion(pet,false));
+  if(id==='dog'||kind==='dog'||id==='stray_0'||key.startsWith('campus ')&&dogs.has(pet))return svg(companion(pet,false));
   if(/\bbee\b|honeybee|bumblebee/.test(s))return svg(bee);
   if(/peregrine|falcon|hawk|eagle/.test(s))return svg(falcon);
   if(pet==='blueberry'||pet==='lychee'||kind==='bird')return svg(bird(pet==='lychee'?'#fffaf3':'#438dea'));
@@ -126,5 +126,5 @@ export function fieldSketch({id='',name='',kind='',tab=''}={}) {
   if(/slime/.test(s))return svg(path('M3 32C4 15 18 10 21 4Q28 9 40 19C57 43 5 48 3 32Z','#68c9c4')+eye(16,27)+eye(31,27)+path('M21 30q3 3 6 0'));
   if(/chicken|hen|bird|duck|owl/.test(s))return svg(bird(gold));
   if(/plant|fern|wheat|pine|tree|oak|palm|shrub|flower|berry|mint|glowcap/.test(s))return svg(plant(s));
-  return svg(companion(pet,false));
+  return menuIcon('Journal',cls);
 }

@@ -1,0 +1,237 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "World revision receipt reference list",
+  "type": "array",
+  "minItems": 1,
+  "items": {
+    "type": "object",
+    "required": [
+      "id",
+      "buildingId",
+      "publisher",
+      "locator",
+      "claim",
+      "reason",
+      "nextEvidence",
+      "floorIds",
+      "componentIds",
+      "url",
+      "year",
+      "yearBasis",
+      "inspectedOn",
+      "confidence",
+      "status",
+      "independentIds"
+    ],
+    "properties": {
+      "id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "buildingId": {
+        "type": "string",
+        "minLength": 1
+      },
+      "publisher": {
+        "type": "string",
+        "minLength": 1
+      },
+      "locator": {
+        "type": "string",
+        "minLength": 1
+      },
+      "claim": {
+        "type": "string",
+        "minLength": 1
+      },
+      "reason": {
+        "type": "string",
+        "minLength": 1
+      },
+      "nextEvidence": {
+        "type": "string",
+        "minLength": 1
+      },
+      "floorIds": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1
+        },
+        "uniqueItems": true
+      },
+      "componentIds": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1
+        },
+        "uniqueItems": true,
+        "minItems": 1
+      },
+      "url": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "pattern": "^https?://"
+      },
+      "year": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "minimum": 1,
+        "maximum": 9999
+      },
+      "yearBasis": {
+        "enum": [
+          "captured",
+          "revised",
+          "published",
+          "unknown"
+        ]
+      },
+      "inspectedOn": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "format": "date"
+      },
+      "confidence": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "minimum": 0,
+        "maximum": 4
+      },
+      "status": {
+        "enum": [
+          "lead",
+          "unknown",
+          "estimated",
+          "observed",
+          "corroborated",
+          "verified"
+        ]
+      },
+      "independentIds": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1
+        },
+        "uniqueItems": true
+      }
+    },
+    "oneOf": [
+      {
+        "properties": {
+          "status": {
+            "const": "lead"
+          },
+          "confidence": {
+            "const": null
+          }
+        }
+      },
+      {
+        "properties": {
+          "status": {
+            "const": "unknown"
+          },
+          "confidence": {
+            "const": 0
+          }
+        }
+      },
+      {
+        "properties": {
+          "status": {
+            "const": "estimated"
+          },
+          "confidence": {
+            "const": 1
+          }
+        }
+      },
+      {
+        "properties": {
+          "status": {
+            "const": "observed"
+          },
+          "confidence": {
+            "const": 2
+          },
+          "url": {
+            "type": "string"
+          },
+          "inspectedOn": {
+            "type": "string"
+          }
+        }
+      },
+      {
+        "properties": {
+          "status": {
+            "const": "corroborated"
+          },
+          "confidence": {
+            "const": 3
+          },
+          "url": {
+            "type": "string"
+          },
+          "inspectedOn": {
+            "type": "string"
+          },
+          "independentIds": {
+            "minItems": 1
+          }
+        }
+      },
+      {
+        "properties": {
+          "status": {
+            "const": "verified"
+          },
+          "confidence": {
+            "const": 4
+          },
+          "url": {
+            "type": "string"
+          },
+          "inspectedOn": {
+            "type": "string"
+          },
+          "independentIds": {
+            "minItems": 1
+          }
+        }
+      }
+    ],
+    "if": {
+      "properties": {
+        "yearBasis": {
+          "const": "unknown"
+        }
+      }
+    },
+    "then": {
+      "properties": {
+        "year": {
+          "type": "null"
+        }
+      }
+    },
+    "else": {
+      "properties": {
+        "year": {
+          "type": "integer"
+        }
+      }
+    }
+  }
+}

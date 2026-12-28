@@ -56,11 +56,19 @@ export function classmates(student,circuit,routes,discCourt){
       t('cal.walk.olivia.1',"Serena says we could get to Living Water faster if I stopped saying hi to every dog."),
       t('cal.walk.olivia.2',"Okay, but that one remembers me.")
     ]],
-    ['Lana',library,37,'F',1.72,'#dca078','#272238','#704331','#397d76','bun','satchel','I know a window seat where you can watch the whole lawn.'],
+    ['Lana',library,37,'F',1.72,'#dca078','#272238','#704331','#397d76','bun','satchel',[
+      t('cal.walk.lana.1','I know a window seat where you can watch the whole lawn.'),
+      t('cal.walk.lana.2','Inside Doe, look for Morrison Library on the first floor. Bring a paper book.'),
+      t('cal.walk.lana.3','A tip I saw on r/berkeley says the armchairs are great for naps. I’m hoping to finish a chapter first.')
+    ]],
     ['Tiffany',gate,27,'S',1.65,'#f0be99','#402834','#693c36','#71579e','short','backpack','I’m saving the last doughnut for my lab partner.'],
     ['Riley',discCourt,3,'G',1.66,'#ebba97','#282038','#764b31','#388694','messy',null,'Hannah always cuts toward Doe when I fake a forehand. Watch this!'],
     ['Joseph',west,8,'M',1.78,'#dca16d','#221f34','#6b3d2f','#2b5584','short','backpack','I’m rehearsing my presentation on the walk to class.'],
-    ['Toby',glade,143,'M',1.72,'#efb685','#783b2c','#533632','#1c529a','messy','backpack','I’m taking a breather after that last set.'],
+    ['Toby',glade,143,'M',1.72,'#efb685','#783b2c','#533632','#1c529a','messy','backpack',[
+      t('cal.walk.toby.1','I’m taking a breather after that last set.'),
+      t('cal.walk.toby.bowl','See how the Glade dips like a bowl? Back in the 1950s, Lawrence Halprin wanted to bring that shape back. There were buildings here then.'),
+      t('cal.walk.toby.2','The Main Stacks run under Memorial Glade. Does lying here count as spending the afternoon at the library?')
+    ]],
     ['Mina',sproul,41,'F',1.78,'#d8946e','#34293c','#663b2b','#23807a','ponytail','satchel','We’re taking the long way to dance practice.'],
     ['Sebasina',south,84,'S',1.64,'#f1be9c','#322133','#744623','#ad426b','long','backpack','I’m hunting for a spot to read in the sun.'],
     ['Sebastian',glade,56.3,'M',1.81,'#e4aa78','#232033','#643c32','#206467','spiky','glasses','Cynthia says it’s a casual ride. She’s already lapped the running club.',null,-1],
@@ -103,12 +111,21 @@ export function classmates(student,circuit,routes,discCourt){
   student('Mike',"La Val's Pizza",'meet',-238.2,-385.2,-2.84,'#355188','messy',['backpack','kippah'],
     ["We fixed the bug. Now we’re trying to figure out who ordered pineapple.", "Save a slice for Fliex and Vikas. They’re still up at Soda."],0,
     {base:'M',skin:'#f0bb90',color:'#92542d',eye:'#653722',search:"Mike · La Val's Pizza",place:"La Val's Pizza",approach:[-238.9,-389]});
+  // Berkeley EECS colloquium, 19 Oct 2016, Soda 306. The course figures
+  // describe that term. https://eecs.berkeley.edu/research/colloquium/161019-2/
   const soda=[
-    ['Fliex',-80.1,-365.3,-1.42,'#486a51','#dca277','short','Mike owes me a coffee for every missing bracket.'],
-    ['Vikas',-81.2,-367.4,-.05,'#924632','#975535','curly','I found the missing bracket. It was on the whiteboard.']
+    ['Fliex',-80.1,-365.3,-1.42,'#486a51','#dca277','short',[
+      t('cal.walk.fliex.1','Mike owes me a coffee for every missing bracket.'),
+      t('cal.walk.fliex.2','In 2016, John DeNero gave a talk right here in Soda 306 about teaching CS 61A to nearly 1,600 students.'),
+      t('cal.walk.fliex.3','Imagine if Mike had made that bet with the whole class.')
+    ]],
+    ['Vikas',-81.2,-367.4,-.05,'#924632','#975535','curly',[
+      t('cal.walk.vikas.1','I found the missing bracket. It was on the whiteboard.'),
+      t('cal.walk.vikas.2','CS 61A had 47 sections back when DeNero gave that talk at Soda. I can barely get three people to agree on a study time.')
+    ]]
   ];
   for(const [name,x,z,yaw,top,skin,style,line] of soda)
-    student(name,'Soda Hall','meet',x,z,yaw,top,style,['backpack'],[line],0,
+    student(name,'Soda Hall','meet',x,z,yaw,top,style,['backpack'],line,0,
       {base:'M',skin,color:'#281f30',eye:'#653722',search:name+' · Soda Hall'});
   const walks=[
     [grove,'Robin','Sasha','Ian'],[creek,'Cam','Malik','Elise'],[east,'Ana','Jamie','Priya'],

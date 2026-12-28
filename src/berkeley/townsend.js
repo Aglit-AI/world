@@ -1,6 +1,7 @@
 // 180 Townsend, San Francisco. SapphireDreamer, 10 October 2024, CC0 1.0.
 // https://commons.wikimedia.org/wiki/File:Andreessen_Horowitz_building_at_night.jpg
 // © OpenStreetMap contributors, ODbL: https://www.openstreetmap.org/way/129176903
+// OSM v8 (2026), high confidence address and edge, not door position.
 // OpenFreeMap 14/2621/6332 simplifies the long side walls. The same two
 // Townsend endpoints survive. Snap only the finish to this existing edge.
 export function townsendFront(b,frame){
@@ -54,14 +55,37 @@ export function townsendWall(b,{wall,ground,box,quad,tri,light}){
     }
     for(const dir of [-1,1]){
       block(s+dir*r,low+h/2,.115,.105,h,.11,iron);
-      const offset=door ? .91 : r/3;
+      if(door)continue;
+      const offset=r/3;
       panel(s+dir*offset,low,.088,.062,h+Math.sqrt(r*r-offset*offset),iron);
     }
     panel(s,spring-.05,.096,w,.105,iron);
     if(door){
-      panel(s,low,.094,.085,h,iron);
-      for(const dir of [-1,1])block(s+dir*.15,low+1.16,.143,.045,.57,.075,stone);
-      b.doors.push({x:x+dx*s,z:z+dz*s,normal:Math.atan2(-dz,dx),length:1.82,primary:true});
+      // 2024 Commons photo above: dark paired frames and narrow sidelights
+      // (high confidence). Estimated 150/200 px span, medium confidence.
+      // Keep the head below the spring even on a short mapped shell.
+      const half=.75*r,head=Math.min(low+2.35,spring-.06);
+      const leafH=head-low,centerY=low+leafH/2;
+      const frameDepth=.126;
+      for(const dir of [-1,1]){
+        const leaf=s+dir*half/2;
+        panel(leaf,low,.078,half,leafH,'#485459');
+        block(s+dir*half,centerY,frameDepth,.13,leafH,.12,iron);
+        block(leaf,head-.13,frameDepth,half,.22,.12,iron);
+        block(leaf,low+.09,frameDepth,half,.18,.12,iron);
+        block(s+dir*.15,low+1.16,.16,.045,.57,.075,trim);
+      }
+      block(s,centerY,frameDepth,.18,leafH,.12,iron);
+      block(s,head,.12,w,.09,.11,iron);
+      // Fanlight bars are independent of the wider door stiles.
+      for(const k of [-.5,0,.5]){
+        const top=spring+r*Math.sqrt(1-k*k);
+        panel(s+k*r,head,.105,.044,top-head,iron);
+      }
+      const chord=Math.sqrt(.75)*r;
+      panel(s,spring+.5*r,.109,2*chord,.044,iron);
+      const [doorX,,doorZ]=at(s,low,frameDepth);
+      b.doors.push({x:doorX,z:doorZ,normal:yaw,length:2*half,primary:true,glazedEntry:true});
     }else{
       for(let j=1;j<4;j++)panel(s,low+j*h/4,.091,w,.052,iron);
       block(s,low-.06,.135,w+.32,.13,.27,upper?trim:iron);

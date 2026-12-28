@@ -32,7 +32,10 @@ function stoop({block},base,width,run,landing,count,rise){
 // F1 and F2 align at the lift shaft and the twin stair openings.
 const cantorID='stanford-cantor-arts-center';
 const lobbyHalf=8.7,lobbyStart=.4,lobbyEnd=10.6,portalHalf=1.5;
-const lobbyDesk=[4.12,7.8,2.72,.82];
+// F1 sheet, information symbol (217,661), local crop (765,2050).
+// Register the visitor side of the desk. Counter size remains estimated.
+const information=[(290-217)*.056,(766-661)*.056];
+const lobbyDesk=[information[0],information[1]+1.02,2.72,.82];
 // Directory 2024, F1. Aligned to the 2026 visitor plan at the front
 // steps, paired flights, water fountains and east elevator. A map symbol
 // indicates the landing only. No through-routing into an unbuilt floor.
@@ -44,6 +47,15 @@ const upperRise=(stairs.count+stairs.upperCount)*stairs.rise;
 const flights=[-1,1].map(side=>({side,x:side*(stairs.inner+stairs.outer)/2,
   w:stairs.outer-stairs.inner,z:(stairs.start+stairs.turn)/2,d:stairs.count*stairs.run}));
 const neck=2.05,crossStart=14.6,crossEnd=18.8,hallEnd=23.1;
+// Visitor directories (Dec 2024 and Dec 2026). Shared gallery
+// envelope beyond the elevator. North is negative local x. Keep
+// the inner courtyard and exterior wall outside this cut on both floors.
+const northEdge=-5.45,southEdge=9.85,galleryEnd=35.2;
+// Gallery 211, opening x=276..311 on the 2024 F2 crop (765,525).
+// The opening is slightly north of the lobby axis.
+const galleryDoor=(290-(276+311)/2)*.056,halfDoor=(311-276)*.056/2;
+const partition=2.05,opening=[27,32.5];
+const galleryDepth=galleryEnd-hallEnd;
 const hallRooms=[
   {x:-neck,z:lobbyEnd,w:neck*2,d:crossStart-lobbyEnd,name:'Passage',kind:'hall'},
   {x:-5.7,z:crossStart,w:11,d:crossEnd-crossStart,name:'Restroom hall',kind:'hall'},
@@ -53,36 +65,46 @@ const hallRooms=[
 // not inside the fixture. The directory and the current guide both
 // put one drinking fountain beside each restroom vestibule.
 const basins=[-4.18,3.66].map(x=>[x,crossEnd-.3,.64,.6]);
-const lobbyPlan={building:cantorID,revision:5,id:'1',floorLabel:'F1',y:1.55,
-  rooms:[{x:-lobbyHalf,z:lobbyStart,w:2*lobbyHalf,d:lobbyEnd-lobbyStart,name:'Main Lobby · 111',kind:'hall'},...hallRooms],
-  doors:[[0,lobbyStart,portalHalf*2,0],...[lobbyEnd,crossStart,crossEnd].map(z=>[0,z,2*neck,0])],
+// One shaft beside both landings, independent of the exterior platform
+// lift. A shared position does not create an operational elevator route.
+const liftDoor={x:-neck+.18,z:20.95};
+const elevatorPin=floor=>({id:'cantor-east-elevator',kind:'lift',
+  name:'Elevator · F'+floor+' landing',...liftDoor,planOnly:true,to:[]});
+const stairID=side=>side<0?'cantor-north-stair':'cantor-south-stair';
+const lobbyPlan={building:cantorID,revision:8,id:'1',floorLabel:'F1',y:1.55,
+  rooms:[{x:-lobbyHalf,z:lobbyStart,w:2*lobbyHalf,d:lobbyEnd-lobbyStart,name:'Main Lobby · 111',kind:'hall'},...hallRooms,
+    {x:northEdge,z:hallEnd,w:partition-northEdge,d:galleryDepth,name:'Sarah Love Miedel Gallery · 121',kind:'room'},
+    {x:partition,z:hallEnd,w:southEdge-partition,d:galleryDepth,name:'Stanford Family Gallery · 122',kind:'room'}],
+  doors:[[0,lobbyStart,portalHalf*2,0],...[lobbyEnd,crossStart,crossEnd].map(z=>[0,z,2*neck,0]),
+    [0,hallEnd,2*neck,0],[partition,(opening[0]+opening[1])/2,0,opening[1]-opening[0]]],
   furniture:[lobbyDesk,...basins],
   features:[
     {kind:'exit',name:'Lomita Drive · Main steps',x:0,z:lobbyStart,to:[],outdoors:true},
-    {kind:'service',name:'Information desk',x:4.12,z:7.15,to:[]},
+    {kind:'service',name:'Information desk',x:information[0],z:information[1],to:[]},
     ...basins.map(([x,z])=>({kind:'water',name:x<0?'North fountain':'South fountain',x,z:z-.85,to:[]})),
-    {kind:'lift',name:'Elevator · F1 landing',x:-neck,z:20.95,planOnly:true,to:[]},
+    elevatorPin(1),
     {kind:'restroom',name:'Men',x:-5.7,z:16.7,planOnly:true,to:[]},
     {kind:'restroom',name:'Women',x:5.3,z:16.7,planOnly:true,to:[]},
-    ...flights.map(({side,x})=>({kind:'stairs',name:(side<0?'North':'South')+' stairs',
+    ...flights.map(({side,x})=>({id:stairID(side),kind:'stairs',name:(side<0?'North':'South')+' stairs',
       x,z:stairs.start,to:['2']}))
   ]};
 const stairRooms=flights.map(({side})=>({
   x:side<0?-stairs.outer:stairs.meet,z:stairs.turn,w:stairs.outer-stairs.meet,
   d:crossStart-stairs.turn,name:(side<0?'North':'South')+' turn',kind:'stairs'
 }));
-const balconyPlan={building:cantorID,revision:5,id:'2',floorLabel:'F2',y:1.55+upperRise,
+const balconyPlan={building:cantorID,revision:8,id:'2',floorLabel:'F2',y:1.55+upperRise,
   rooms:[
     {x:-stairs.meet,z:11.31,w:stairs.meet*2,d:crossStart-11.31,name:'Upper landing',kind:'hall'},
     ...stairRooms,
     {x:-lobbyHalf,z:crossStart,w:lobbyHalf*2,d:crossEnd-crossStart,name:'Geballe Family Balcony · 208',kind:'hall'},
-    {x:-neck,z:crossEnd,w:neck*2,d:hallEnd-crossEnd,name:'Elevator landing',kind:'hall'}
+    {x:-neck,z:crossEnd,w:neck*2,d:hallEnd-crossEnd,name:'Elevator landing',kind:'hall'},
+    {x:northEdge,z:hallEnd,w:southEdge-northEdge,d:galleryDepth,name:'Ruth Levison Halperin Gallery · 211',kind:'room'}
   ],
-  doors:[[0,crossStart,2*stairs.meet,0],[0,crossEnd,2*neck,0],
+  doors:[[galleryDoor,hallEnd,2*halfDoor,0],[0,crossStart,2*stairs.meet,0],[0,crossEnd,2*neck,0],
     ...flights.map(({side})=>[stairs.meet*side,(stairs.turn+crossStart)/2,0,crossStart-stairs.turn])],
   furniture:[],
-  features:[{kind:'lift',name:'Elevator · F2 landing',x:-neck,z:20.95,planOnly:true,to:[]},
-    ...flights.map(({side})=>({kind:'stairs',name:(side<0?'North':'South')+' stairs',
+  features:[elevatorPin(2),
+    ...flights.map(({side})=>({id:stairID(side),kind:'stairs',name:(side<0?'North':'South')+' stairs',
       x:side*stairs.meet,z:(stairs.turn+crossStart)/2,to:['1']}))]
 };
 const obstacles=[lobbyDesk,...basins].map(([x,z,w,d])=>[x,1.55,z,w,1.1,d]);
@@ -110,7 +132,7 @@ export function lobbyStudy(pt,dx,dz){
   return {door:{x,z,dx,dz},mapAt(px,pz,feet){
     if(feet<.45||feet>balconyPlan.y+2.2)return;
     const a=(px-x)*dx+(pz-z)*dz,d=(pz-z)*dx-(px-x)*dz;
-    if(d<0||d>hallEnd)return;
+    if(d<0||d>galleryEnd)return;
     // Switch on the shared turn, not over the level F1 hall below.
     const lateral=Math.abs(a);
     const inFlight=lateral>=stairs.inner&&lateral<=stairs.outer;
@@ -122,6 +144,8 @@ export function lobbyStudy(pt,dx,dz){
       level.rooms.find(r=>a>=r.x&&a<=r.x+r.w&&d>=r.z-.01&&d<=r.z+r.d+.01);
     const lower=!up&&inFlight&&d>=stairs.start&&d<=stairs.turn;
     if(!room&&!lower)return;
+    if(up&&Math.abs(d-hallEnd)<.09&&Math.abs(a-galleryDoor)>halfDoor)return;
+    if(!up&&Math.abs(a-partition)<.09&&d>=hallEnd&&(d<opening[0]||d>opening[1]))return;
     // Limit the upper map to the landing and the two stair wells.
     if(up&&d<crossStart&&lateral>stairs.outer)return;
     if(up&&Math.abs(a)>stairs.meet&&d<stairs.turn-.02)return;
@@ -132,12 +156,13 @@ export function lobbyStudy(pt,dx,dz){
 }
 
 // The same notch cuts both the terrain contact and the triangulated roof.
-// Continue to the first elevator. Do not cut into adjacent galleries.
+// Return to the elevator neck on each side. No cuts into the courtyard.
 export function lobbyNotch(pt){
   const at=(a,d)=>pt(a,-3.25-d);
   return [pt(-9,0),at(-9,0),at(-portalHalf,0),at(-portalHalf,lobbyStart),
     at(-lobbyHalf,lobbyStart),at(-lobbyHalf,crossEnd),at(-neck,crossEnd),
-    at(-neck,hallEnd),at(neck,hallEnd),at(neck,crossEnd),at(lobbyHalf,crossEnd),
+    at(-neck,hallEnd),at(northEdge,hallEnd),at(northEdge,galleryEnd),
+    at(southEdge,galleryEnd),at(southEdge,hallEnd),at(neck,hallEnd),at(neck,crossEnd),at(lobbyHalf,crossEnd),
     at(lobbyHalf,lobbyStart),at(portalHalf,lobbyStart),at(portalHalf,0),at(9,0),pt(9,0)];
 }
 function cantorLobby(kit,s,y,top){
@@ -147,11 +172,15 @@ function cantorLobby(kit,s,y,top){
   const solid=(a,h,d,w,b,l,t)=>block(a,y+h,-3.25-d,w,b,l,t);
   const marble='#c2bfb6',cream='#f1ebdf',rail='#57483b',edge='#9a9387';
   const h=top-y;
-  const finishes=['floor','door-head','north-flight','south-flight','rails','counter','walls','arcade','ceiling','hall-floor','hall-ceiling','hall-trim','elevator-doors','wc-doors','water-north','water-south','balcony-208','turns','upper-flights','balcony-rails','upper-landing','upper-lift-doors'];
+  const finishes=['floor','door-head','north-flight','south-flight','rails','counter','walls','arcade','ceiling','hall-floor','hall-ceiling','hall-trim','elevator-doors','wc-doors','water-north','water-south','balcony-208','turns','upper-flights','balcony-rails','upper-landing','upper-lift-doors','gallery-121','gallery-122','gallery-211','gallery-211-jambs','gallery-floor-joints'];
   if(kit.components)for(const part of finishes)kit.components.push({id:cantorID+'/111/'+part,glass:false,lightSource:false});
-  solid(0,-.24,.2,3,.48,.4,marble);
+  // https://museum.stanford.edu/sites/default/files/2026-12/4-color_map_for_website.pdf
+  // F1 (2026), Stanford 07-100 entrance photo below (undated, reviewed 2026).
+  // High confidence in axial approach, low in estimated opening and reveal sizes.
+  const clearWidth=portalHalf*2;
+  solid(0,-.24,lobbyStart/2,clearWidth,.48,lobbyStart,marble);
   solid(0,-.24,5.5,17.4,.48,10.2,marble);
-  solid(0,(h+3.6)/2,.2,3,h-3.6,.4,'#d6bd96');
+  solid(0,(h+3.6)/2,lobbyStart/2,clearWidth,h-3.6,lobbyStart,'#d6bd96');
   // Stone joints and staggered tile shades, without a second collision floor.
   for(let i=0;i<12;i++)for(let j=0;j<7;j++){
     const w=17.4/12,d=10.2/7;
@@ -159,7 +188,10 @@ function cantorLobby(kit,s,y,top){
       ['#d4d0c7','#ded9cf','#d8d5cb'][(i+2*j)%3]);
   }
   for(const side of [-1,1]){
-    trim(side*1.53,1.79,.18,.1,3.58,.47,rail);
+    // Jamb returns stop at the notch on both faces of the sill.
+    trim(side*(portalHalf+.05),1.8,lobbyStart/2,.1,3.6,lobbyStart+.06,rail);
+    for(const face of [-.045,lobbyStart+.045])
+      trim(side*(portalHalf+.075),1.8,face,.15,3.6,.03,edge);
     trim(side*8.61,2.24,5.5,.15,4.48,10.2,marble);
     trim(side*8.61,(h+4.48)/2,5.5,.15,h-4.48,10.2,cream);
     trim(side*5.1,2.27,.47,7.19,4.54,.12,marble);
@@ -229,6 +261,35 @@ function cantorLobby(kit,s,y,top){
       trim(end-side*.1,3.37,z,.14,.18,r.d,marble);
     }
   }
+  // The upper doorway is narrower than the lower gallery entrance.
+  // Use closed slabs for the floor and ceiling and leave the jamb gap
+  // empty through the full depth. No transfer to an unbuilt rear room.
+  slab(northEdge,southEdge,hallEnd,galleryEnd,-.48,0,marble);
+  slab(northEdge,southEdge,hallEnd,galleryEnd,lowerTop,deck,cream);
+  slab(northEdge,southEdge,hallEnd,galleryEnd,h-.42,h,cream);
+  for(const [lo,hi] of [[hallEnd,opening[0]],[opening[1],galleryEnd]])
+    slab(partition-.09,partition+.09,lo,hi,0,lowerTop,cream);
+  for(const side of [-1,1]){
+    const x=side<0?northEdge:southEdge;
+    const jamb=galleryDoor+side*halfDoor;
+    slab(Math.min(x,jamb),Math.max(x,jamb),hallEnd-.09,hallEnd+.09,deck,h-.42,cream);
+    trim(jamb+side*.05,deck+1.55,hallEnd,.1,3.1,.24,edge);
+  }
+  slab(galleryDoor-halfDoor,galleryDoor+halfDoor,hallEnd-.09,hallEnd+.09,deck+3.1,h-.42,cream);
+  trim(galleryDoor,deck+3.14,hallEnd,2*halfDoor+.2,.08,.24,edge);
+  const galleryCenter=(northEdge+southEdge)/2,midDepth=(hallEnd+galleryEnd)/2;
+  // Neutral estimated finishes. No assumptions about current artwork.
+  for(const [level,ceiling] of [[0,lowerTop],[deck,h-.42]]){
+    const high=ceiling-level;
+    for(const side of [-1,1]){
+      const x=(side<0?northEdge:southEdge)-side*.04;
+      trim(x,level+high/2,midDepth,.08,high,galleryDepth,'#eee9df');
+      trim(x-side*.045,level+.085,midDepth,.028,.17,galleryDepth,marble);
+    }
+    trim(galleryCenter,level+high/2,galleryEnd-.045,southEdge-northEdge,high,.09,'#ede7dc');
+    for(let j=1;j<11;j++)
+      trim(galleryCenter,level+.003,hallEnd+j*galleryDepth/11,southEdge-northEdge-.2,.008,.013,'#aba69c');
+  }
   // Stone joints on the level portion of the balcony only.
   for(let i=-7;i<=7;i++)trim(i*1.12,deck+.006,16.74,.018,.012,4.02,edge);
   for(const side of [-1,1]){
@@ -247,13 +308,14 @@ function cantorLobby(kit,s,y,top){
     trim(a+.21,.965,z-.085,.055,.085,.058,'#cdcfc8');
   }
   // Aligned elevator doors. No ride, control or routing claim.
+  const {x:liftX,z:liftZ}=liftDoor;
   for(const level of [0,deck]){
     for(const sign of [-1,1]){
-      trim(-neck+.13,level+1.17,20.95+sign*.42,.09,2.34,.82,'#86888a');
-      trim(-neck+.16,level+1.2,20.95+sign*.9,.15,2.4,.12,rail);
+      trim(liftX-.05,level+1.17,liftZ+sign*.42,.09,2.34,.82,'#86888a');
+      trim(liftX-.02,level+1.2,liftZ+sign*.9,.15,2.4,.12,rail);
     }
-    trim(-neck+.16,level+2.43,20.95,.14,.17,1.92,rail);
-    trim(-neck+.15,level+1.13,19.72,.1,.26,.16,edge);
+    trim(liftX-.02,level+2.43,liftZ,.14,.17,1.92,rail);
+    trim(liftX-.03,level+1.13,liftZ-1.23,.1,.26,.16,edge);
   }
   for(const end of [-5.7,5.3]){
     const side=Math.sign(end);
@@ -276,12 +338,25 @@ function cantorLobby(kit,s,y,top){
   const roof=(j,r,level)=>at(Math.cos(j*Math.PI/16)*r,level,5.5+Math.sin(j*Math.PI/16)*r);
   const border=j=>roof(j,5.1/Math.max(Math.abs(Math.cos(j*Math.PI/16)),Math.abs(Math.sin(j*Math.PI/16))),h-1.42);
   for(const side of [-1,1])trim(side*6.9,h-.71,5.5,3.6,1.42,10.2,cream);
+  // Existing 111 photo study, retained 2026. Circular layout medium
+  // confidence. Hub, rib sections and glazing seats are estimates.
+  const hub=at(0,h-.19,5.5);
   for(let j=0;j<32;j++){
     const u=roof(j,1.65,h-.1),v=roof(j+1,1.65,h-.1);
     verts.push(...center,...u,...v);
     kit.quad(u,v,border(j+1),border(j),j%2?'#e4ded0':'#ede8dc');
-    kit.quad(roof(j,1.62,h-.14),roof(j+1,1.62,h-.14),roof(j+1,1.74,h-.16),roof(j,1.74,h-.16),edge);
-    kit.tri(at(0,h-.145,5.5),roof(j,1.65,h-.145),roof(j+.12,1.65,h-.145),rail);
+    // A deep reveal joins the pane to the underside of the rim.
+    const ring=(r,level,k)=>roof(j+k,r,h-level);
+    kit.quad(u,v,ring(1.65,.19,1),ring(1.65,.19,0),rail);
+    kit.quad(ring(1.65,.19,0),ring(1.65,.19,1),ring(1.9,.19,1),ring(1.9,.19,0),edge);
+    const left=ring(.17,.19,0),right=ring(.17,.19,1);
+    kit.tri(hub,left,right,edge);
+    kit.quad(left,right,ring(.17,.1,1),ring(.17,.1,0),rail);
+    // Constant-width radial bars, seated between the hub and rim.
+    const end=ring(1.65,.19,.1),start=ring(1.65,.19,0);
+    kit.quad(left,right,end,start,rail);
+    kit.quad(left,start,u,ring(.17,.1,0),edge);
+    kit.quad(right,end,ring(1.65,.1,.1),ring(.17,.1,1),edge);
   }
   if(kit.store&&kit.offset){
     const o=kit.offset;

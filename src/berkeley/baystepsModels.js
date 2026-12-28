@@ -132,6 +132,43 @@ export function baysteps({id,x,z,work},ground,{parent},store,offset){
     rod(mix(p,q,.39),q,.034,bronze,.068,11);
     ball(...p,.054,.045,.054,edge);ball(...q,.068,.065,.068,bronze);
   }
+  // Dark cuts in the dressed band, following the actual stone face.
+  function inscription(label,cx,y,front,step){
+    const cuts={
+      A:'61 18 35',C:'20 06 68',D:'60 01 15 57 76',E:'20 06 35 68',
+      G:'20 06 68 85 54',H:'06 35 28',I:'02 17 68',J:'02 28 86 63',
+      L:'06 68',M:'60 04 42 28',N:'60 08 82',O:'02 28 86 60',
+      P:'60 02 25 53',R:'60 02 25 53 48',U:'06 68 82',Y:'04 24 47'
+    };
+    for(const [i,ch] of [...label].entries()){
+      if(ch===' ')continue;
+      const pt=n=>{
+        const x=cx+step*(i-(label.length-1)/2+.31*(n%3-1));
+        return [x,y+.054*(1-Math.floor(n/3)),front(x)+.003];
+      };
+      for(const [a,b] of cuts[ch].split(' '))rod(pt(+a),pt(+b),.006,0x413d39,.006,5);
+    }
+  }
+  function kingStone(w,d,h,cx,half,depth,label){
+    // Preserve both old contacts, including the low footing on sloping tiles.
+    contact(0,0,w*.84,d*.84,.1);
+    contact(0,0,w,d,h);
+    const low=Math.min(-.08,...pair.flatMap(i=>pair.map(j=>grade(cx+i*half,j*depth)-.08)));
+    const top=h-.075;
+    block(cx,(top+low)/2,0,half*2,top-low,depth*2,0xcac8c4);
+    // Split granite above and below the smoother inscription strip.
+    for(const [lo,hi] of [[low,.867],[1.098,top]]){
+      const rim=path(13,(_,j)=>[cx+half*(j/6-1),lo,depth]);
+      for(let j=0;j<12;j++){
+        const a=rim[j],b=rim[j+1],c=[b[0],hi,depth],e=[a[0],hi,depth];
+        const peak=[(a[0]+b[0])/2,lo+(hi-lo)*(.5+.19*sin(j*4)),depth+.034+.021*cos(j*7)];
+        face([a,b,peak],0xb4b2b0);face([b,c,peak],0xc2c0be);
+        face([c,e,peak],0xd3d1ce);face([e,a,peak],0xcac8c5);
+      }
+    }
+    block(cx,h-.0375,0,half*1.88,.075,depth*1.83,0x544c42);
+    inscription(label,cx,.982,()=>depth,.087);
+  }
   let plinth=0,start=0;
   switch(id){
     case 'baysteps-302034119':{
@@ -182,15 +219,14 @@ export function baysteps({id,x,z,work},ground,{parent},store,offset){
       course(.821,.691,1.443,plinth,.724,dark);
       block(-.876,.986,-.136,.035,.624,.575,dark);
       for(let j=0;j<9;j++)block(-.895,1.194-j*.05,-.141,.006,.008,j===0?.268:.421-.013*(j%3),edge);
-      const label='JUAN MARICHAL';
-      const strokes={J:'02 28 86 63',U:'06 68 82',A:'61 18 35',N:'60 08 82',M:'60 04 42 28',R:'60 02 25 53 48',I:'02 17 68',C:'20 06 68',H:'06 35 28',L:'06 68'};
-      for(let i=0;i<label.length;i++){
-        if(label[i]===' ')continue;
-        const pt=n=>{
-          const x=.101*(i-6)+.032*(n%3-1);
-          return [x,1.069-.066*Math.floor(n/3),bow(x)+.004];
-        };
-        for(const [a,b] of strokes[label[i]].split(' '))rod(pt(+a),pt(+b),.007,0x4e4840,.007,5);
+      inscription('JUAN MARICHAL',0,1.003,bow,.101);
+      // Broken granite arrises under the dark bronze plate.
+      for(let j=0;j<18;j++){
+        const a=.874*(j/9-1),b=.874*((j+1)/9-1),x=(a+b)/2;
+        const p=[a,.432,bow(a)],q=[b,.432,bow(b)],r=[b,.89,bow(b)],s=[a,.89,bow(a)];
+        const chip=[x,.65+.083*sin(5*j),bow(x)+.027+.013*cos(4*j)];
+        face([p,q,chip],0xaaa8a5);face([q,r,chip],0xbfbdb8);
+        face([r,s,chip],0xd4d1cb);face([s,p,chip],0xc8c6c1);
       }
       start=g.vertices.length;
       player([-.234,1.37,0],[-.486,2.026,.015],[-.467,2.298,.036],1.04,[
@@ -216,7 +252,8 @@ export function baysteps({id,x,z,work},ground,{parent},store,offset){
       break;
     }
     case 'baysteps-13106059073':{
-      pedestal(1.9,1.72,plinth=1.524,'30');start=g.vertices.length;
+      kingStone(1.9,1.72,plinth=1.524,0,.81,.71,'ORLANDO CEPEDA');
+      start=g.vertices.length;
       player([-.026,1.356,0],[.037,2.187,.028],[.03,2.5,.069],-.315,[
         [[-.192,1.31,0],[-.293,.751,.112],[-.378,.127,.023],[-.522,.08,.256]],
         [[.162,1.307,0],[.221,.724,-.013],[.287,.128,-.118],[.411,.08,.125]]
@@ -227,7 +264,12 @@ export function baysteps({id,x,z,work},ground,{parent},store,offset){
       break;
     }
     case 'baysteps-13106059074':{
-      pedestal(2.49,1.87,plinth=1.524,'36',true);start=g.vertices.length;
+      kingStone(2.49,1.87,plinth=1.524,.38,.819,.74,'GAYLORD PERRY');
+      // Low stone return beside the planted foot, inside the original footprint.
+      const sill=Math.min(-.08,grade(-1.22,0)-.06);
+      block(-.83,(.55+sill)/2,0,.79,.55-sill,.57,0xbdbbb6);
+      block(1.209,.984,0,.026,.51,.46,0x655e50);
+      start=g.vertices.length;
       player([.116,1.61,0],[.715,2.188,.019],[1.067,2.498,.036],1.276,[
         [[.25,1.59,-.071],[.315,.876,.066],[.517,.123,.06],[.792,.082,.122]],
         [[.019,1.621,.051],[-.466,1.06,.185],[-1.188,1.283,.187],[-1.438,1.089,.197]]

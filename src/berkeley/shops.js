@@ -6,7 +6,7 @@ const recipes=[
   ['books','books bookstore',/bookstore|bookshop|\bbooks\b|librairie|書店|书店|書房/i,'#39516e'],
   ['pharmacy','pharmacy',/pharmacy|apothecary|pharmacie|薬局|药房|藥局/i,'#258474'],
   ['bike','bicycle',/bicycle|bike shop|cyclery|自転車|自行车/i,'#366482'],
-  ['bakery','bakery pastry confectionery',/bakery|boulangerie|p[aâ]tisserie|bread|パン屋|面包|麵包|糕点/i,'#b56239'],
+  ['bakery','bakery pastry confectionery',/bakery|doughnuts?|donuts?|boulangerie|p[aâ]tisserie|bread|パン屋|面包|麵包|糕点/i,'#b56239'],
   ['icecream','ice_cream frozen_yogurt',/ice cream|gelato|sorbet|冰淇淋|アイスクリーム/i,'#de7886'],
   ['tea','tea bubble_tea',/\b(tea|teahouse|matcha|boba)\b|茶館|茶馆|奶茶|抹茶/i,'#497854'],
   ['noodles','ramen noodle',/ramen|noodle|udon|ラーメン|うどん|そば|面馆|麵館|拉面|拉麵/i,'#a42f33'],
@@ -44,6 +44,98 @@ export function winding(ring){
   return Math.sign(area)||1;
 }
 
+// The listing describes the trade. Joinery, fabrics and stock are
+// estimates, independent of the wall finish and the entrance position.
+const trade=new Map([
+  ['clothes','fashion'],['fashion','fashion'],['boutique','fashion'],
+  ['hairdresser','salon'],['beauty','salon'],['barber','salon'],
+  ['shoes','shoes'],['jewelry','jewelry'],['jewellery','jewelry'],
+  ['mobile_phone','devices'],['electronics','devices'],['computer','devices']
+]);
+const accents={
+  fashion:['#373d46','#804053','#325950'],salon:['#75505c','#245250','#403840'],
+  shoes:['#814b32','#3d4b64','#343432'],jewelry:['#234a43','#413352','#262d38'],
+  devices:['#213d5c','#24676c','#343943']
+};
+// A restaurant pin can carry multiple cuisine values. Choose a service
+// layout from the full listing, never from a tenant name or address.
+function serviceStyle(t,stock){
+  const food=typeof t.listing?.cuisine==='string'?t.listing.cuisine.toLowerCase().split(';').map(s=>s.trim()):[];
+  if(stock==='icecream')return 'dessert';
+  if(stock==='noodles')return 'noodle';
+  if(stock!=='restaurant')return;
+  if(food?.some(k=>/^(shawarma|kebab|gyros|doner|falafel)$/.test(k)))return 'grill';
+  if(food?.some(k=>/^(indian|pakistani|nepalese|curry)$/.test(k)))return 'dining';
+  if(food?.includes('pizza'))return 'pizza';
+  if(food?.some(k=>/^(noodle|ramen|udon|soba)$/.test(k)))return 'noodle';
+  if(food?.some(k=>/^(burger|sandwich|hot_dog|burrito|tacos)$/.test(k)))return 'counter';
+}
+const shopfronts={
+  dessert:['#ae315c','#486856','light','stripe',4],
+  grill:['#225953','#303b39','plain','fascia',7],
+  dining:['#963e27','#593121','framed','canvas',8],
+  noodle:['#902e26','#402b28','framed','curtain',10],
+  pizza:['#913328','#284738','band','stripe',6],
+  counter:['#2d4964','#4e3931','plain','valance',5]
+};
+function fitted(h,t,front){
+  const outlet={...t,front,eave:h.eave,design:h.design};
+  if(h.campusArt||h.authored||h.profile||h.model||h.part||h.tiered||!t.theme)return outlet;
+  const style=trade.has(t.style)?t.style:t.listing?.style||t.style;
+  const stock=trade.get(style)||(t.theme.type==='market'?'goods':t.theme.type);
+  let hash=2166136261;
+  for(const c of (t.name||String(h.seed??style)))hash=Math.imul(hash^c.codePointAt(0),16777619)>>>0;
+  const fabric=h.streetscape?.fabric;
+  const arcade=fabric==='plaza'||fabric==='terracotta',compact=fabric==='compact';
+  const colors=accents[stock]||(arcade?[t.theme.tint,'#284e5c','#9b402c','#336451','#834458']:
+    compact?[t.theme.tint,'#263748','#7c392d','#385248','#524046']:
+    [t.theme.tint,'#324854','#614338','#36584a','#713f42']);
+  const frame=['#49362c','#29383d','#73543b','#344944'][(hash>>>5)&3];
+  const flat=['jewelry','devices','salon','bike','pharmacy','books'].includes(stock);
+  const cover=front.space<1.65||flat?'fascia':
+    compact&&['tea','noodles','restaurant'].includes(stock)?'curtain':
+    stock==='fashion'?'canvas':arcade&&front.space>2.2?(hash&1?'stripe':'valance'):
+    stock==='noodles'||stock==='tea'&&h.design==='court'?'curtain':
+    ['canvas','stripe','fascia','valance'][(hash>>>10)&3];
+  // Estimate the sign treatment from the host and the fitted bay.
+  // Keep a chain's palette stable across differently sized branches.
+  const material=h.metadata?.['building:material']?.trim().toLowerCase();
+  const year=h.metadata?.year;
+  const traditional=year>0&&year<1945||['brick','stone','wood','timber'].includes(material)||
+    ['brick','masonry','rowhouse'].includes(h.design)||!material&&!year&&(fabric==='stone'||fabric==='canal');
+  const lettering=stock==='devices'||material==='glass'?'plain':
+    ['jewelry','fashion','salon'].includes(stock)?'light':
+    traditional||['books','bakery','tea'].includes(stock)?'framed':
+    cover==='fascia'?'plain':'band';
+  outlet.theme={...t.theme,stock,lettering,tint:colors[hash%colors.length],frame,cover,estimated:true};
+  // A tenant pin locates a business, not a door. Keep only entrances
+  // supported by the shop record or a matching mapped threshold.
+  const type=t.doorType??t.listing?.door;
+  front.displayOnly=!(type&&!/^(no|none|unknown)$/i.test(type))&&
+    !(h.mappedEntry&&Math.hypot(h.mappedEntry[0]-front.a,h.mappedEntry[1]-front.c)<1.2);
+  const service=serviceStyle(t,stock);
+  if(service&&front.l>=4.5&&!h.protected&&!(h.detailTier<=2)){
+    const [tint,frame,lettering,cover,pane]=shopfronts[service];
+    Object.assign(outlet.theme,{service,tint,frame,lettering,pane,cover:front.space>=1.65?cover:'fascia'});
+  }
+  return outlet;
+}
+
+// The fitted doorway, interaction point and room must share one axis.
+// Preserve the offset counter layout only on existing custom cafes.
+export function shopDoorOffset(shop){
+  return shop.theme.type==='coffee'&&!shop.theme.estimated?-.345*Math.min(shop.front.l-.6,7.4):0;
+}
+
+// One elevation for a generated shop, in metres from its threshold.
+// Keep the full window intact if an irregular footprint fits a narrower room.
+export function shopElevation(shop,floor){
+  const edge=Math.min(shop.front.l-.6,7.4)/2-.26;
+  const hi=Math.min(shop.eave-floor-1.31,2.68);
+  const lit=!['devices','salon','jewelry'].includes(shop.theme.stock);
+  return {edge,lo:.56,hi,lit,inner:1.58,windows:edge>=2.04&&hi>=1.63};
+}
+
 export function fitShops(h,paths){
   if(!h.tenants?.length)return [];
   const ring=h.rim[0],slots=[],sign=winding(ring);
@@ -53,6 +145,7 @@ export function fitShops(h,paths){
   let row;
   if(street&&h.tenants.length>1&&h.tenants.every(t=>t.listing?.street===street)){
     for(let i=0;i<ring.length;i++){
+      if(h.shared?.has(i))continue;
       const [x,z]=ring[i],[u,v]=ring[(i+1)%ring.length],len=Math.hypot(u-x,v-z);
       if(len<5*h.tenants.length)continue;
       const along=t=>((t.x-x)*(u-x)+(t.z-z)*(v-z))/len;
@@ -66,7 +159,7 @@ export function fitShops(h,paths){
     }
   }
   for(let i=0;i<ring.length;i++){
-    if(row&&row.i!==i)continue;
+    if(row&&row.i!==i||!row&&h.shared?.has(i))continue;
     const [x,z]=ring[i],[u,v]=ring[(i+1)%ring.length],len=Math.hypot(x-u,z-v);
     if(len<4.5)continue;
     const nx=sign*(v-z)/len,nz=sign*(x-u)/len,dx=(u-x)/len,dz=(v-z)/len;
@@ -85,7 +178,7 @@ export function fitShops(h,paths){
       slots.push({a,c,nx,nz,l,i,street,space,yaw:Math.atan2(nx,nz)});
     }
   }
-  if(row)return row.tenants.map((t,j)=>({...t,front:slots[j],eave:h.eave,design:h.design}));
+  if(row)return row.tenants.map((t,j)=>fitted(h,t,slots[j]));
   const out=[];
   for(const t of h.tenants){
     let best,score=Infinity;
@@ -96,7 +189,7 @@ export function fitShops(h,paths){
     }
     if(!best||score>85)continue;
     best.taken=true;
-    out.push({...t,front:best,eave:h.eave,design:h.design});
+    out.push(fitted(h,t,best));
     if(out.length===5)break;
   }
   return out;

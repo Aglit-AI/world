@@ -97,6 +97,38 @@ function signage(group,walls,labels,id){
   group.add(batch);
 }
 
+// A continuous grid in aisle metres across every bend. Mask only the
+// floor slab so trim, walls and overhead panels retain their own finish.
+function aisleTiles(mesh,mall,axis){
+  const material=mesh.material;
+  const {position,normal}=mesh.geometry.attributes;
+  const paving=new Float32Array(position.count*3);
+  for(let i=0;i<position.count;i++){
+    if(Math.abs(position.getY(i))>.0001||normal.getY(i)<.99)continue;
+    const x=position.getX(i),z=position.getZ(i);
+    paving[3*i]=axis.c*x+axis.s*z;
+    paving[3*i+1]=axis.c*z-axis.s*x;
+    paving[3*i+2]=1;
+  }
+  mesh.geometry.setAttribute('paving',new T.BufferAttribute(paving,3));
+  mesh.userData.floor={componentId:mall.id+'/tile',glass:false,lightSource:false,
+    estimated:true,sourceRevision:'seoul-tile-1'};
+  material.customProgramCacheKey=()=> 'seoul-tile-1';
+  material.onBeforeCompile=shader=>{
+    shader.vertexShader='attribute vec3 paving; varying vec3 tileData;\n'+
+      shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntileData=paving;');
+    shader.fragmentShader='varying vec3 tileData;\n'+shader.fragmentShader.replace(
+      '#include <color_fragment>',`#include <color_fragment>
+        vec2 tilePos=tileData.xy/0.6;
+        vec2 footprint=max(fwidth(tilePos),vec2(.0001));
+        vec2 edge=abs(fract(tilePos+.5)-.5)/footprint;
+        float fade=1.0-smoothstep(.1,.5,max(footprint.x,footprint.y));
+        float joint=1.0-smoothstep(0.0,.8,min(edge.x,edge.y));
+        float shade=sin(dot(floor(tilePos),vec2(7.43,13.21)));
+        diffuseColor.rgb*=1.0+tileData.z*fade*(.024*shade-.18*joint);`);
+  };
+}
+
 function build(mall,frame,origin,ground){
   const {level,ox,oz,project,paths,spawn}=mallCorridor(mall,frame);
   const floor=ground(ox,oz)-5,group=new T.Group(),store=createStore();
@@ -157,6 +189,7 @@ function build(mall,frame,origin,ground){
   mesh.material.dispose();mesh.material=new T.MeshBasicMaterial({vertexColors:true});
   Object.assign(mesh.userData,{componentId:mall.id+'/b1-corridor',glass:false,
     lightSource:null,sourceRevision:'b1-extent-1'});
+  if(mall.tiledAisle)aisleTiles(mesh,mall,spawn.segment);
   const labels=[...limits,{...spawn,name:mall.name}];
   // A surface marker can be directly above a solid B1 wall. Only
   // display it in the directory until its vertical connection is mapped.

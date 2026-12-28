@@ -40,6 +40,7 @@ export function reserveChurch(x,z){
   if(x<409||x>503||z<1189||z>1250)return false;
   return coversChurch(x,z)||nearest(...local(x,z)).d<2.8;
 }
+export const churchFootprint={rim:[plan.map(([u,v])=>world(u,v))]};
 export const churchSite={...handmade,id:'way-38059507',kind:'monument',type:'living-water',
   x:446,z:1213,name:"St. John’s Presbyterian Church · Living Water",draw};
 function draw(site,ground,{parent,addBench},store,offset){

@@ -4,6 +4,7 @@
 // https://www.costar.com/article/390354131/how-anthropic-is-growing-its-office-empire-in-downtown-san-francisco
 // https://500howard.buildingengines.com/geofire/BDPW?conid=2520978593&id_client_site_rel=0&id_site=145755250
 // https://www.theeastcut.org/open-space/
+import * as T from 'three';
 import {finishBatch,entrancePaving} from './sfOfficePanes.js';
 import {pierpointSpans,firstRise,officeRise} from './pierpointSpans.js';
 import {gatehouse} from './gatehouse.js';
@@ -66,7 +67,7 @@ export function orbital({x,z,ring},ground,{tri},store,offset){
 // OSM Third St ways 46594527, 396957211 and 620728084 have two
 // lanes each. The generic 12 m strip covers the concrete sidewalks
 // (675897306, 675897366) about 5 m from each carriageway centre.
-// Fit two 4 m lanes between the tracks and each walk on this block.
+// Fit the Third frontage to the curb-tree row. Keep the opposite side unchanged.
 function pierpointPaving(data,frame){
   const [x,z]=frame.position(37.7697903,-122.3892671);
   for(const part of data.cells.values())for(const s of part.roads){
@@ -86,8 +87,12 @@ function pierpointPaving(data,frame){
     // tracks and the pedestrian network in their original positions.
     const across=dx-.075*dz;
     if(dz< -77||dz>96||Math.min(Math.abs(across),Math.abs(across+21))>1.5)continue;
-    s[4]=8;
-    if(s.crossing)s.crossing.w=8;
+    // Along 1515, median tree axis ~4.4 m from the streamed centre.
+    // Subtract half a 5 ft planting well. Width is an estimate, taper
+    // back to the existing strip outside the photographed frontage.
+    const blend=Math.min(1,Math.max(0,Math.min(dz-8,96-dz)/6));
+    s[4]=Math.abs(across)<1.5?8-.75*blend:8;
+    if(s.crossing)s.crossing.w=s[4];
   }
 }
 
@@ -117,8 +122,6 @@ export function anthropicOffice(data,frame,missionBay=false,key,officeOnly=false
     });
   }
   if(missionBay&&!officeOnly){
-    // Preserve the existing tree clearance pass before changing the paint.
-    if(house)thirdWalk(data,house,key);
     pierpointPaving(data,frame);
     pierpointRoute(data,frame,key);
   }
@@ -135,7 +138,8 @@ export function anthropicOffice(data,frame,missionBay=false,key,officeOnly=false
     if(j>=0){
       const [x,z]=ring[j],[u,v]=ring[(j+1)%ring.length],t=reverse ? .72 : .28;
       edge=j;
-      foundryPlaza(data,frame,key);
+      // Anchor both pavement meshes to the same streamed wall endpoint.
+      foundryPlaza(data,key,reverse?u:x,reverse?v:z);
       anchor={x:x+(u-x)*t,z:z+(v-z)*t};
     }
   }
@@ -157,7 +161,7 @@ export function anthropicOffice(data,frame,missionBay=false,key,officeOnly=false
   Object.assign(house,{name,anchor,height,levels,unknown:false,shape:'flat',
     pitched:false,tiered:true,colour:missionBay?'#283747':'#6191a5',tile:'#617382',
     metadata:{...house.metadata,'building:material':'glass'},
-    campusArt:{fixtures:true,wall:missionBay?thirdWall:curtain,reverse,edge,missionBay,entryId:missionBay?'sf-third-1515':'sf-foundry-iv',approach:missionBay?3.25:4,pitch:missionBay?-.32:-.42}});
+    campusArt:{fixtures:true,wall:missionBay?thirdWall:curtain,reverse,edge,missionBay,entryId:missionBay?'sf-third-1515':'sf-foundry-iv',approach:missionBay?3.25:4,pitch:missionBay?-.14:-.42}});
   if(!missionBay){
     const r=house.rim[0],[a,c]=r[edge],[u,v]=r[(edge+1)%r.length];
     const length=Math.hypot(u-a,v-c);
@@ -175,13 +179,43 @@ export function anthropicOffice(data,frame,missionBay=false,key,officeOnly=false
         const [a,c]=r[i],[u,v]=r[(i+1)%r.length],l=Math.hypot(u-a,v-c);
         return l>12&&l<15;
       }))house.campusArt.plaza=returns;
-      const posts=[];
-      for(const i of house.campusArt.plaza||[]){
+      const posts=[],walls=[...(house.campusArt.plaza||[])];
+      // The next short run faces First. Check its direction as well as
+      // length so changes to the mapped recess cannot select another wall.
+      if(walls.length===2){
+        const i=(edge-sign*3+r.length)%r.length;
+        const [a,c]=r[i],[u,v]=r[(i+1)%r.length],l=Math.hypot(u-a,v-c);
+        if(l>12&&l<15&&sign*((u-a)*dz-(v-c)*dx)>.98*l){
+          house.campusArt.firstBay=i;
+          walls.push(i);
+        }
+      }
+      for(const i of walls){
         const [a,c]=r[reverse?(i+1)%r.length:i],[u,v]=r[reverse?i:(i+1)%r.length];
         const len=Math.hypot(u-a,v-c),{p,yaw}=surface(a,c,(u-a)/len,(v-c)/len,{});
-        for(const along of plazaPosts(len)){
-          const [px,,pz]=p(along,0,.18);
-          posts.push({px,pz,yaw});
+        const first=i===house.campusArt.firstBay;
+        for(const along of first?[len*.15,len*.76]:plazaPosts(len)){
+          const [px,,pz]=p(along,0,first ? .94 : .18);
+          posts.push({px,pz,yaw,first});
+        }
+      }
+      // OSM 113505811 is the upper outline. Deacon node 11019019812
+      // projects ~3 m behind it. SF Planning, Today's Downtown Gallery
+      // p.11 and the 2026 entrance view show an open, roofed arcade.
+      // Fit the photographed return to existing mullions. The rear glass
+      // offset and platform limits are estimates, not indoor survey data.
+      let arcade=null;
+      if(!reverse&&edge===r.length-1&&walls.length===3){
+        const pitch=length/Math.round(length/2.05);
+        const start=pitch,end=12*pitch,depth=5.15;
+        const point=(a,d)=>[x+dx*a+dz*d,z+dz*a-dx*d];
+        const [sx,sz]=frame.position(37.7883643,-122.3965256);
+        const artAlong=(sx-x)*dx+(sz-z)*dz;
+        if(artAlong>center+3&&artAlong<center+6){
+          arcade={start,end,depth,artAlong,x,z,u,v,length};
+          house.rim=[[...r,point(start,0),point(start,-depth),point(end,-depth),point(end,0)]];
+          // Move the threshold while keeping the sidewalk camera fixed.
+          Object.assign(house.campusArt,{arcade,approach:4.55+depth,pitch:-.18});
         }
       }
       const grades=house.campusArt.grades=new WeakMap();
@@ -194,47 +228,107 @@ export function anthropicOffice(data,frame,missionBay=false,key,officeOnly=false
       const prior=data.mask.paving;
       data.mask.paving=(u,v)=>{
         const a=(u-x)*dx+(v-z)*dz,d=(u-x)*dz-(v-z)*dx;
-        if(a>=-12&&a<=length&&d>=0&&d<=5.6&&!treePits.some(([e,f])=>Math.hypot(e-u,f-v)<.44))return true;
+        if(arcade&&a>=arcade.start&&a<=arcade.end&&d>=-arcade.depth&&d<=0)return true;
+        if(a>=-foundryWidth&&a<=length&&d>=0&&d<=5.6&&!treePits.some(([e,f])=>Math.hypot(e-u,f-v)<.44))return true;
         return !!prior?.(u,v);
       };
       const [lx,,lz]=surface(x,z,dx,dz,{}).p(-9,0,5);
       const lamp=![...data.cells.values()].some(part=>part.sites.some(site=>
         site.kind==='lamp'&&Math.hypot(site.x-lx,site.z-lz)<4));
-      cell.sites.push({kind:'monument',x,z,dx,dz,center,length,anchor,grades,lamp,treePits,posts,draw:howardColumns});
+      cell.sites.push({kind:'monument',x,z,dx,dz,center,length,anchor,grades,lamp,treePits,posts,arcade,draw:howardColumns});
     }
   }
   if(missionBay){
     const outline=house.rim[0];
     house.campusArt.materials=i=>frame.original?.materials?.(outline,i);
-    thirdVolumes(data,house);
+    thirdVolumes(data,house,officeOnly?[]:thirdWalk(data,frame,key));
   }
-  if(!data.names.some(([n])=>n===name))data.names.push([name,house.anchor.x,house.anchor.z,true]);
+  // Both street shells are closed structural bases. Keep mounted facade
+  // pins and lighting, but exclude the bases from district.publicDoors
+  // (which offers inferred rooms). Neither plan establishes visitor access.
+  house.part='base';
+  const art=house.campusArt;
+  let arrival;
+  if(art.arcade){
+    const {x,z,u,v,length,depth}=art.arcade;
+    arrival=outside(anchor.x,anchor.z,(u-x)/length,(v-z)/length,-depth,4.6);
+  }else if(art.lobbyOnly){
+    const [x,z]=house.rim[0][3],[u,v]=house.rim[0][4],l=Math.hypot(u-x,v-z);
+    const {a,width}=entryRuns('south',l).find(q=>q.id==='office');
+    const dx=(u-x)/l,dz=(v-z)/l;
+    arrival=outside(x+a*dx,z+a*dz,dx,dz,0,width);
+  }
+  // The shared grade anchor can be far from the address. Keep the major
+  // map label on the sidewalk even before the detailed block mounts.
+  if(arrival&&!data.names.some(([n])=>n===name))data.names.push([name,...arrival,true]);
+  function outside(x,z,dx,dz,depth,length){
+    const entry=art.exteriorEntry={x:x+dz*depth,z:z-dx*depth,normal:Math.atan2(dz,-dx),
+      length,primary:true,side:'Exterior'};
+    return [entry.x+dz*art.approach,entry.z-dx*art.approach];
+  }
 }
 
 const ink='#253e55',metal='#bcd1d5',light='#fff0cf';
+function howardFoot(ground,u,v,base){
+  const grade=ground?.(u,v);
+  return Number.isFinite(grade)?Math.min(base,grade)-.27:base-.27;
+}
 function howardPiers(center,length){
   const columns=[];
   for(let a=center-2.85;a>.52;a-=5.7)columns.push(a);
   for(let a=center+2.85;a<Math.min(length-.52,center+9);a+=5.7)columns.push(a);
   return columns;
 }
-function howardColumns({x,z,dx,dz,center,length,anchor,grades,lamp,treePits,posts},ground,kit,store,offset){
+function howardColumns({x,z,dx,dz,center,length,anchor,grades,lamp,treePits,posts,arcade},ground,kit,store,offset){
   const {p,yaw}=surface(x,z,dx,dz,kit);
   if(kit.parent)grades.set(kit.parent,{ground,lamp});
   treeGrates(treePits,ground,kit);
+  const datum=ground(anchor.x,anchor.z);
+  if(!Number.isFinite(datum))return;
+  // Construct from the sampled footing to the lower face of each rail.
+  // Site geometry and the climb store share the same vertical interval.
+  for(const {px,pz,yaw,first} of posts){
+    const foot=ground(px,pz)-.15,cap=datum+7.8;
+    if(!Number.isFinite(foot)||foot>=cap)continue;
+    if(first){
+      const at=(j,y)=>[px+.31*Math.cos(j*Math.PI/8),y,pz+.31*Math.sin(j*Math.PI/8)];
+      for(let j=0;j<16;j++)kit.quad(at(j,foot),at(j,cap),at(j+1,cap),at(j+1,foot),'#e2dccf');
+      if(store)store.add(round(px+offset.x,pz+offset.z,.31,foot+offset.y,cap+offset.y,'wall'));
+    }else{
+      kit.box(px,(foot+cap)/2,pz,.37,cap-foot,.47,yaw,'#ddd6cb');
+      if(store)store.add(solid(px+offset.x,pz+offset.z,.185,.235,yaw,foot+offset.y,cap+offset.y,'wall'));
+    }
+  }
+  if(arcade){
+    const {start,end,depth,artAlong}=arcade;
+    const [rx,,rz]=p((start+end)/2,0,-depth/2);
+    if(store)store.add(solid(offset.x+rx,offset.z+rz,(end-start)/2,depth/2,yaw,
+      offset.y+datum+7.3,offset.y+datum+46,'roof'));
+    // Dark stone dais behind the western pair of piers. This is a
+    // platform contact only. The art node does not supply an outline.
+    const left=Math.max(center+2.95,artAlong-2.5),right=center+9;
+    const [px,,pz]=p((left+right)/2,0,-depth/2);
+    const y=ground(px,pz);
+    if(Number.isFinite(y)){
+      kit.box(px,y+.1,pz,right-left,.66,depth,yaw,'#474545');
+      kit.box(px,y+.455,pz,right-left,.05,depth,yaw,'#666260');
+      if(store)store.add(solid(offset.x+px,offset.z+pz,(right-left)/2,depth/2,yaw,
+        offset.y+y-.23,offset.y+y+.48,'thing'));
+    }
+  }
   if(!store)return;
   const [px,,pz]=p(-9,0,5),grade=ground(px,pz)+offset.y;
   if(lamp&&Number.isFinite(grade))store.add(round(px+offset.x,pz+offset.z,.18,grade,grade+8,'thing'));
-  const base=ground(anchor.x,anchor.z)+offset.y;
-  if(!Number.isFinite(base))return;
-  for(const post of posts)
-    store.add(solid(post.px+offset.x,post.pz+offset.z,.185,.235,post.yaw,base-.3,base+5.9,'wall'));
+  const base=datum+offset.y;
   for(const a of howardPiers(center,length)){
     const [u,,v]=p(a,0,.68);
-    store.add(solid(offset.x+u,offset.z+v,.52,.615,yaw,base-.27,base+7.31,'wall'));
+    const foot=howardFoot(ground,u,v,datum);
+    store.add(solid(offset.x+u,offset.z+v,.52,.615,yaw,offset.y+foot,base+7.3,'wall'));
   }
-  const [u,,v]=p(length/2,0,.275);
-  store.add(solid(offset.x+u,offset.z+v,length/2,.275,yaw,base-.35,base+7.3,'smooth'));
+  for(const [a,c] of arcade?[[0,arcade.start],[arcade.end,length]]:[[0,length]]){
+    const [u,,v]=p((a+c)/2,0,.275);
+    store.add(solid(offset.x+u,offset.z+v,(c-a)/2,.275,yaw,base-.35,base+7.3,'smooth'));
+  }
 }
 function treeGrates(wells,ground,kit){
   for(const [u,v] of wells){
@@ -273,8 +367,22 @@ function howardWalk(b,kit,p,band,center,length){
     lamps.face('corner',p(-9.16,y+8.49,7.44),p(-8.84,y+8.49,7.44),
       p(-8.84,y+8.49,8.1),p(-9.16,y+8.49,8.1));
   }
-  entrancePaving(kit,p,center,ground,lamps.mount()||[],{
-    id:'sf-foundry-iv/walk',start:-12-center,width:length+12,depth:5.6});
+  const arcade=b.campusArt.arcade,doorDepth=arcade?-arcade.depth:.55;
+  // Manager's 189889614 dusk photograph, lit barrel at the northeast
+  // soffit edge. Position relative to the corner pier is approximate.
+  // Exclude the older tenant letters and flare in the canopy glass.
+  const spot=finishBatch(kit,'sf-foundry-iv/soffit',true,'downlight','#fff4df');
+  const a=.82,d=.98,h=kit.base+7.3;
+  band(a,h-.03,d,.26,.06,.26,'#888480');
+  band(a,h-.125,d,.09,.14,.09,'#7a7974');
+  band(a,h-.285,d,.193,.18,.193,'#474747');
+  spot.face('corner',p(a-.08,h-.377,d-.08),p(a+.08,h-.377,d-.08),
+    p(a+.08,h-.377,d+.08),p(a-.08,h-.377,d+.08));
+  if(arcade)entrancePaving(kit,p,center,ground,[],{
+    id:'sf-foundry-iv/arcade',start:arcade.start-center,width:arcade.end-arcade.start,
+    depth:arcade.depth,inset:-arcade.depth,doorDepth});
+  entrancePaving(kit,p,center,ground,[...(lamps.mount()||[]),...spot.mount()],{doorDepth,
+    id:'sf-foundry-iv/walk',start:-foundryWidth-center,width:length+foundryWidth,depth:5.6});
 }
 // Owner's roof view 191715466. The green screen wraps the two short
 // returns, four main bays per wall, with the silver grid visible above.
@@ -286,32 +394,50 @@ function plazaPosts(l){
 function plazaGlass(b,kit,side){
   const {base,top,l}=kit,rev=b.campusArt.reverse;
   const x=rev?kit.u:kit.x,z=rev?kit.v:kit.z;
-  const {p,band}=surface(x,z,((rev?kit.x:kit.u)-x)/l,((rev?kit.z:kit.v)-z)/l,kit);
-  const panes=finishBatch(kit,'sf-foundry-iv/plaza-'+side);
+  const dx=((rev?kit.x:kit.u)-x)/l,dz=((rev?kit.z:kit.v)-z)/l;
+  const {p,band}=surface(x,z,dx,dz,kit);
+  const first=kit.i===b.campusArt.firstBay;
+  const panes=finishBatch({...kit,indexedPanes:true},first?'sf-foundry-iv/first':'sf-foundry-iv/plaza-'+side);
+  // Foundry IV gallery 191715466 (above), exterior only. No floor plan used.
+  // Same wall basis as surface(). face copies coordinates before the next pane.
+  const bl=[0,0,0],tl=[0,0,0],tr=[0,0,0],br=[0,0,0];
+  function panel(id,u,v,lo,hi,d=0){
+    bl[0]=tl[0]=x+dx*u+dz*d; bl[2]=tl[2]=z+dz*u-dx*d;
+    br[0]=tr[0]=x+dx*v+dz*d; br[2]=tr[2]=z+dz*v-dx*d;
+    bl[1]=br[1]=lo; tl[1]=tr[1]=hi;
+    panes.face(id,bl,tl,tr,br);
+  }
   const step=(top-base-7.8)/8;
   const strip=(a,c,lo,hi,d,t)=>kit.quad(p(a,lo,d),p(a,hi,d),p(c,hi,d),p(c,lo,d),t);
   strip(0,l,base-9,base+.105,0,ink);
   const pitch=l/4;
   for(let row=0;row<9;row++){
     const lo=row?base+7.8+(row-1)*step:base+.105,hi=base+7.8+row*step;
-    const screened=row>0&&row<=5;
+    const screened=!first&&row>0&&row<=5;
     for(let j=0;j<4;j++){
       const a=pitch*j,c=a+pitch;
       strip(a,c,lo,hi,-.85,screened?(j%2?'#174a48':'#245759'):'#294353');
-      for(let k=0;k<2;k++){
-        const u=a+k*pitch/2,v=u+pitch/2;
-        panes.face(row+'/'+j+'/'+k,p(u,lo,0),p(u,hi,0),p(v,hi,0),p(v,lo,0));
+      const count=first&&row>0&&row<=4?1:2;
+      for(let k=0;k<count;k++){
+        const u=a+k*pitch/count,v=u+pitch/count,id=row+'/'+j+'/'+k;
+        if(first&&row===0){
+          panel(id,u,v,lo,base+3.7);
+          panel('transom/'+id,u,v,base+4.5,hi);
+        }else panel(id,u,v,lo,hi);
       }
-      band(a+pitch/2,(hi+lo)/2,.03,.064,hi-lo,.105,'#799a9c');
+      if(count===2)band(a+pitch/2,(hi+lo)/2,.03,.064,hi-lo,.105,'#799a9c');
     }
     band(l/2,lo+.09,.055,l,.18,.22,metal);
-    for(let j=1;j<4;j++)band(l/2,lo+j*(hi-lo)/4,.074,l,.055,.14,'#759499');
+    for(let j=1;j<4;j++){
+      if(first&&row===0&&j===2)continue;
+      band(l/2,lo+j*(hi-lo)/4,.074,l,.055,.14,'#759499');
+    }
     if(screened){
       // Outer point-supported glass stops short of the inside corner.
       const cut=side?3:0;
       for(let j=0;j<4;j++){
         const a=j*pitch+(j===cut&&!side ? .45 : 0),c=(j+1)*pitch-(j===cut&&side ? .45 : 0);
-        panes.face('outer/'+row+'/'+j,p(a,lo,.44),p(a,hi,.44),p(c,hi,.44),p(c,lo,.44));
+        panel('outer/'+row+'/'+j,a,c,lo,hi,.44);
         band((a+c)/2,hi-.04,.44,c-a,.08,.1,'#497d78');
         band(a+.06,hi-.075,.26,.09,.12,.52,'#afc1ba');
       }
@@ -323,14 +449,32 @@ function plazaGlass(b,kit,side){
   }
   for(const a of [0,l])kit.quad(p(a,base,-.85),p(a,top,-.85),p(a,top,0),p(a,base,0),ink);
   for(const h of [base+.105,top])kit.quad(p(0,h,-.85),p(l,h,-.85),p(l,h,0),p(0,h,0),ink);
-  for(const a of plazaPosts(l))band(a,base+2.8,.18,.37,6.2,.47,'#ddd6cb');
+  // Gallery 191715466, First Street detail. Silver beam bears directly
+  // on the round columns. The plaza frame only projects to its outer skin.
+  const depth=first?1.43:.47;
+  band(l/2,base+7.9,depth/2,l,.2,depth,metal);
+  if(first){
+    band(l/2,base+4.1,0,l,.8,.125,'#8aa4ab');
+    band(l/2,base+4.5,.105,l,.09,.16,metal);
+    band(l/2,base+3.7,.105,l,.09,.16,metal);
+  }
   band(l/2,top-.32,.14,l,.64,.38,metal);
   panes.mount();
 }
 function howardElevation(b,kit){
+  const {edge,arcade}=b.campusArt;
+  if(arcade&&kit.i>edge&&kit.i<=edge+4)return true;
+  if(arcade&&kit.i===edge){
+    const {x,z,u,v,length:l,start,end,depth}=arcade;
+    const {p}=surface(x,z,(u-x)/l,(v-z)/l,kit);
+    // Restore the original roof over the notched ground footprint.
+    kit.quad(p(start,kit.top,-depth),p(end,kit.top,-depth),
+      p(end,kit.top,0),p(start,kit.top,0),b.tile);
+    kit={...kit,x,z,u,v,l};
+  }
   if(kit.i!==b.campusArt.edge){
     const side=b.campusArt.plaza?.indexOf(kit.i)??-1;
-    if(side<0)return false;
+    if(side<0&&kit.i!==b.campusArt.firstBay)return false;
     plazaGlass(b,kit,side);
     return true;
   }
@@ -438,34 +582,80 @@ function curtain(b,kit){
   // Korea Times / Feb 27 2026, entrance photograph 9848ea71.
   const center=(b.anchor.x-x)*dx+(b.anchor.z-z)*dz;
   howardWalk(b,kit,p,band,center,l);
-  const head=lobby-.5,back=kit.open ? -1.55 : .08;
-  // Continue the sill down the slope at the actual front of the glazing.
-  strip(0,l,base-9,9.08,.55,ink);
-  band(m,base+.08,.55,l,.1,.115,metal);
-  strip(0,l,base,head-base,back,'#243137');
-  strip(0,l,head,.5,.08,ink);
-  for(const a of [0,l])
-    kit.quad(p(a,base,back),p(a,head,back),p(a,head,.55),p(a,base,.55),ink);
-  for(const h of [base+.08,head])kit.quad(p(0,h,back),p(l,h,back),p(l,h,.55),p(0,h,.55),'#626569');
-  const leaf=(id,a,c,lo,hi)=>{
-    const sill=Math.max(base+.08,lo);
-    panes.face(id,p(a,sill,.55),p(a,hi,.55),p(c,hi,.55),p(c,sill,.55));
-  };
+  const head=lobby-.5,arcade=b.campusArt.arcade;
+  const doorDepth=arcade?-arcade.depth:.55;
   const left=center-2.3,right=center+2.3;
-  for(let j=0;j<bays;j++){
-    const a=j*w,c=a+w;
-    leaf('transom/'+j,a,c,base+3.45,head);
-    if(a<left)leaf('ne/'+j,a,Math.min(c,left),base,base+3.45);
-    if(c>right)leaf('sw/'+j,Math.max(a,right),c,base,base+3.45);
-    const lo=a>left&&a<right?base+3.45:base;
-    band(a,(lo+head)/2,.55,.085,head-lo,.12,metal);
+  // Split the actual sill, back shades and transom rails at the returns.
+  // No rail or collision bar runs across the open front of the arcade.
+  const spans=arcade?[[0,arcade.start,.55],[arcade.start,arcade.end,doorDepth],[arcade.end,l,.55]]:[[0,l,.55]];
+  for(const [a,c,d] of spans){
+    const back=d-2.1;
+    strip(a,c,base-9,9.08,d,ink);
+    // 500 Howard, 2026 review of manager gallery (photo date unknown):
+    // https://500howard.buildingengines.com/photo/orig/189889614_Ext.%20Corner%20from%20405%20Dusk.tif_7.jpg
+    // Existing four-leaf layout retained. Low confidence on hardware sizes
+    // and reveal depth (visual estimates). No public lobby plan established.
+    const side=(lo,hi)=>{
+      if(hi<=lo)return;
+      band((lo+hi)/2,base+.08,d,hi-lo,.1,.115,metal);
+      strip(lo,hi,base,head-base,back,'#243137');
+    };
+    side(a,Math.min(c,left));
+    side(Math.max(a,right),c);
+    const lo=Math.max(a,left),hi=Math.min(c,right),top=base+3.45;
+    if(hi>lo){
+      strip(lo,hi,top,head-top,back,'#243137');
+      for(const e of [lo,hi])
+        kit.quad(p(e,base+.08,back),p(e,top,back),p(e,top,d),p(e,base+.08,d),metal);
+      kit.quad(p(lo,top,back),p(hi,top,back),p(hi,top,d),p(lo,top,d),metal);
+    }
+    for(const e of [a,c])kit.quad(p(e,base,back),p(e,head,back),p(e,head,d),p(e,base,d),ink);
+    // 2018 OSM way 113505811 v10, https://www.openstreetmap.org/way/113505811
+    // 2026 Overture z14/2621/6331, https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-12-16.0/buildings.pmtiles
+    // Same OSM source. High confidence in mapped 46 m height, no sill elevation.
+    // https://500howard.buildingengines.com/photo/orig/192140270_Int.%20Lby%20GymDesk%26Plaza_CAC_Foundry_D800E_125-Edit%20%283680x2203%29.jpg
+    // Manager lobby-to-plaza view (undated, checked 2026). Medium confidence
+    // in dark inset mat at glass, low in estimated 1.35 m depth and width.
+    // Tile the existing sill surface edge to edge, never overlay the floor.
+    const floor=(x0,x1,z0,z1,tint)=>{
+      if(x1<=x0)return;
+      const h=base+.08;
+      kit.quad(p(x0,h,z0),p(x1,h,z0),p(x1,h,z1),p(x0,h,z1),tint);
+    };
+    if(hi>lo){
+      floor(a,c,back,d-1.35,'#626569');
+      floor(a,lo,d-1.35,d,'#626569');
+      floor(hi,c,d-1.35,d,'#626569');
+      floor(lo,hi,d-1.35,d,'#333338');
+    }else floor(a,c,back,d,'#626569');
+    kit.quad(p(a,head,back),p(c,head,back),p(c,head,d),p(a,head,d),'#626569');
+    for(const h of [3.45,4.5,5.55,6.6])band((a+c)/2,base+h,d,c-a,.08,.12,metal);
   }
-  for(let j=0;j<4;j++)leaf('door/'+j,left+1.15*j,left+1.15*(j+1),base,base+3.45);
-  for(const h of [3.45,4.5,5.55,6.6])band(m,base+h,.55,l,.08,.12,metal);
+  if(arcade){
+    const {start,end}=arcade;
+    kit.quad(p(start,head,doorDepth),p(start,head,.08),p(end,head,.08),p(end,head,doorDepth),'#827b70');
+    for(const e of [start,end])kit.quad(p(e,base-.4,doorDepth),p(e,head,doorDepth),
+      p(e,head,.55),p(e,base-.4,.55),'#924e40');
+  }
+  strip(0,l,head,.5,.08,ink);
+  const leaf=(id,a,c,lo,hi,d)=>{
+    const sill=Math.max(base+.08,lo);
+    panes.face(id,p(a,sill,d),p(a,hi,d),p(c,hi,d),p(c,sill,d));
+  };
+  for(let j=0;j<bays;j++){
+    const a=j*w,c=a+w,d=arcade&&a>=arcade.start&&a<arcade.end?doorDepth:.55;
+    leaf('transom/'+j,a,c,base+3.45,head,d);
+    if(a<left)leaf('ne/'+j,a,Math.min(c,left),base,base+3.45,d);
+    if(c>right)leaf('sw/'+j,Math.max(a,right),c,base,base+3.45,d);
+    const lo=a>left&&a<right?base+3.45:base;
+    band(a,(lo+head)/2,d,.085,head-lo,.12,metal);
+  }
   // Pale panel joints stop at the column returns. The plaque is visible
   // on the pier to the right of the entry. No guessed lettering or logo.
+  const grade=b.campusArt.grades.get(kit.parent)?.ground;
   for(const a of howardPiers(center,l)){
-    band(a,base+3.52,.68,1.04,7.58,1.23,'#e0dacb');
+    const [u,,v]=p(a,0,.68),foot=howardFoot(grade,u,v,base);
+    band(a,(foot+head)/2,.68,1.04,head-foot,1.23,'#e0dacb');
     for(const h of [2.28,4.58,6.88]){
       strip(a-.52,a+.52,base+h,.014,1.3,'#bdb6aa');
       for(const edge of [a-.523,a+.523])
@@ -480,9 +670,19 @@ function curtain(b,kit){
   for(const a of [0,l])kit.quad(p(a,head,.08),p(a,head,1.31),
     p(a,lobby,1.31),p(a,lobby,.08),'#854d41');
   kit.quad(p(0,lobby,.08),p(l,lobby,.08),p(l,lobby,1.31),p(0,lobby,1.31),'#8b5144');
-  for(let j=-2;j<=2;j++)band(center+j*1.15,base+1.72,.6,.095,3.45,.16,metal);
-  for(const s of [-1,1])for(const t of [-1,1])
-    band(center+s*1.15+t*.19,base+1.23,.74,.055,.84,.09,light);
+  // Closed private entry. Keep the glass, stiles and pulls on each leaf.
+  for(let j=0;j<4;j++){
+    const a=left+j*1.15,c=a+1.15,pull=j%2?a+.19:c-.19;
+    leaf('door/'+j,a+.045,c-.045,base+.08,base+3.45,doorDepth);
+    for(const edge of [a+.024,c-.024])
+      band(edge,base+1.765,doorDepth,.048,3.37,.105,metal);
+    band((a+c)/2,base+.14,doorDepth,1.054,.12,.105,metal);
+    for(const sign of [-1,1]){
+      band(pull,base+1.23,doorDepth+sign*.145,.055,.84,.055,light);
+      for(const h of [.88,1.58])
+        band(pull,base+h,doorDepth+sign*.071,.043,.043,.142,metal);
+    }
+  }
   const y=base+5.38;
   for(let j=0;j<=4;j++){
     const a=center-3.9+j*1.95;
@@ -497,8 +697,7 @@ function curtain(b,kit){
   panes.mount();
   band(center,y,3.58,7.8,.065,.055,'#b8ded8');
   addressDigits(band,'500',center,y,3.71,1.1,1.65,'#edf1ea');
-  const [doorX,,doorZ]=p(center,base,.55);
-  b.doors.push({x:doorX,z:doorZ,normal:Math.atan2(dz,-dx),length:4.6,primary:true});
+  if(arcade)b.doors.push(b.campusArt.exteriorEntry);
 }
 
 
@@ -524,29 +723,35 @@ function addressDigits(band,digits,center,y,d,height,pitch,tint){
 // Southwest view, Third at Warriors Way, and the gold soffit on Pierpoint:
 // https://commons.wikimedia.org/wiki/File:1515_Third_Street.jpg
 // https://www.gooood.cn/topic-mission-bay-uber-headquarters-by-shop-architects.htm
-// Estimated spacing. Keep the mapped sidewalk and use the district's trees
-// for both shadows and collisions. No additional trunks over mapped trees.
-function thirdWalk(data,h,key){
-  const ring=h.rim[0],s=winding(ring);
-  ring.forEach(([x,z],i)=>{
-    const [u,v]=ring[(i+1)%ring.length],l=Math.hypot(u-x,v-z);
-    if(l<24||s*(v-z)>-.93*l)return;
-    for(let d=7;d<l-4;d+=12){
-      const a=x+((u-x)*d+s*(v-z)*3.6)/l,c=z+((v-z)*d-s*(u-x)*3.6)/l;
-      const cell=data.cells.get(key(a,c));
-      if(!cell)continue;
-      let clear=true;
-      for(const part of data.cells.values()){
-        if(part.trees.some(([p,q])=>(a-p)**2+(c-q)**2<16)||
-           part.roads.some(([p,q,dx,dz,w,,,raised])=>{
-             if(raised||w<4||Math.abs(a-p)>w+4||Math.abs(c-q)>w+4)return false;
-             const t=Math.max(-.5,Math.min(.5,((a-p)*dx+(c-q)*dz)/(dx*dx+dz*dz||1)));
-             return (a-p-t*dx)**2+(c-q-t*dz)**2<(w/2+.6)**2;
-           })){clear=false;break}
-      }
-      if(clear)cell.trees.push([a,c,'garden','fanPalm']);
+// SF Public Works Street Tree List tkzw-k3nq. 1515 03rd St, 5 ft
+// curb-side cutouts. The 2025-06-15 oblique confirms alternating crowns.
+// Coordinates stay fixed. Crown dimensions and height are estimates.
+function thirdWalk(data,frame,key){
+  const wells=[];
+  for(const [lat,lon,id] of [
+    [37.769024,-122.389144,199444],[37.769074,-122.389151,188093],
+    [37.769132,-122.389157,199445],[37.769187,-122.389160,188094],
+    [37.769243,-122.389170,199446],[37.769302,-122.389172,188095],
+    [37.769364,-122.389176,199447],[37.769418,-122.389182,188096],
+    [37.769474,-122.389189,199448],[37.769532,-122.389194,188097],
+    [37.769588,-122.389201,199449]
+  ]){
+    const [x,z]=frame.position(lat,lon),cell=data.cells.get(key(x,z));
+    if(!cell)continue;
+    wells.push([x,z]);
+    let duplicate=false;
+    for(const part of data.cells.values()){
+      if(part.trees.some(([u,v,s])=>s==='mapped'&&Math.hypot(u-x,v-z)<2))duplicate=true;
     }
-  });
+    if(duplicate)continue;
+    const palm=id>=199444;
+    const plant=palm?
+      {kind:'fanPalm',label:'Mexican fan palm',height:10.5,spread:.52}:
+      {kind:'tree_round_b',label:'Hybrid strawberry tree',rise:.73,spread:.45,tint:'#54744e'};
+    plant.footwayRadius=Math.max(.2,.75*plant.spread)+.2;
+    if(data.treeFits(x,z,(palm?2.85:3.37)*plant.spread+.45))cell.trees.push([x,z,'mapped',plant]);
+  }
+  return wells;
 }
 
 // 1515 Third, SHoP ground plan sheet 31 and west / north elevations
@@ -585,16 +790,27 @@ function laneElevation(b,kit){
   band(l/2,head,0,l,.1,.11,bronze);
   band(l/2,top-.06,0,l,.12,.14,frame);
   band(l/2,base+.09,0,l,.09,.12,frame);
+  const office=runs.find(q=>q.id==='office');
   let bay=0;
   function fixed(left,right){
     const count=Math.max(1,Math.round((right-left)/1.62));
     for(let k=0;k<count;k++){
-      const a=left+(right-left)*k/count,c=left+(right-left)*(k+1)/count;
+      // Fit the address cassette beside the office jamb. Stop the
+      // lower lite at its reveal and retain the continuous transom.
+      // Third runs south to north. The 2025 southwest oblique places
+      // the black marker between the retail and office pairs.
+      const marker=office&&right===office.lo&&count>1;
+      const cut=marker?office.a-2.28:right;
+      const edge=j=>marker&&j<count?left+(cut-left)*j/(count-1):left+(right-left)*j/count;
+      const a=edge(k),c=edge(k+1);
       const id='fixed/'+bay;
       face(a,c,base,head,back,['#3d545c','#50646a','#40515a','#3c4b51'][bay%4]);
       face(a,c,head,top,back,bay%3?'#855e40':'#996f4c');
       if(bay%3===1)band((a+c)/2,(top+base)/2,-.73,.18,top-base,.2,'#b6a792');
-      pane(id,a,c,base+.075,head);
+      if(marker&&k===count-1){
+        pane(id,office.a-1.1,c,base+.075,head);
+        face(a,office.a-1.1,base,head,0,frame);
+      }else pane(id,a,c,base+.075,head);
       pane(id+'/upper',a,c,head,top-.06);
       band(a,(top+base)/2,0,.075,top-base,.115,frame);
       if(side==='lane'&&a>l*.72){
@@ -621,16 +837,20 @@ function laneElevation(b,kit){
       for(const h of [.82,1.56])band(pull,base+h,.074,.043,.043,.12,cap);
     }
     if(id==='office'){
-      const [px,,pz]=p(a,base,0);
-      b.doors.push({x:px,z:pz,normal:Math.atan2(dz,-dx),length:width,primary:true});
+      b.doors.push(b.campusArt.exteriorEntry);
       // 1515 marker and pin lights in SFGATE photograph 31006653.
-      band(a+1.69,base+1.55,.093,1.18,3.1,.15,'#293039');
-      band(a+1.69,base+1.54,.174,1.16,.018,.02,'#768085');
-      addressDigits(band,'1515',a+1.69,base+1.85,.19,.32,.264,'#f3f3e9');
+      band(a-1.69,base+1.55,.093,1.18,3.1,.15,'#293039');
+      for(const edge of [a-1.1,a-2.28])
+        band(edge,base+1.55,.089,.034,3.1,.178,'#454e56');
+      band(a-1.69,base+3.095,.093,1.18,.035,.17,'#505660');
+      band(a-1.69,base+1.54,.174,1.16,.018,.02,'#768085');
+      addressDigits(band,'1515',a-1.69,base+1.85,.19,.32,.264,'#f3f3e9');
       const lights=finishBatch(kit,'1515/soffit',true),y=top-.21;
       for(const s of [-1,1])for(let j=0;j<3;j++){
         const t=a+s*(1.2+j*1.64);
-        band(t,y+.06,1.14,.21,.115,.21,frame);
+        // Keep the emitting lens just below its non-emitting housing.
+        // Extend through gaps in the slats to the backing at top-.06.
+        band(t,y+.081,1.14,.21,.158,.21,frame);
         lights.face(s+'/'+j,p(t-.07,y,1.07),p(t+.07,y,1.07),p(t+.07,y,1.21),p(t-.07,y,1.21));
       }
       const lamps=lights.mount(),grade=b.campusArt.grades.get(kit.parent);
@@ -829,7 +1049,7 @@ function thirdWall(b,kit){
   band(m+3.99,base+1.55,.84,1.18,3.1,.15,'#293039');
   band(m+3.99,base+1.54,.925,1.16,.018,.02,'#768085');
   addressDigits(band,'1515',m+3.99,base+1.85,.934,.32,.264,'#f3f3e9');
-  b.doors.push({...b.anchor,normal:Math.atan2(dz,-dx),length:5.56,primary:true});
+  // Unregistered fallback skin. No doorway at the Pierpoint grade datum.
 }
 
 
@@ -965,12 +1185,47 @@ function bronzeSteps({x,z,u,v},ground,kit,store,offset){
 }
 
 
+// June 2025 southwest oblique, Wikimedia File:1515_Third_Street.jpg.
+// The utility cabinet and two circular stands are south of palm 199444.
+// Estimated offsets from the south jamb, in the curb strip only.
+function thirdHardware([x,z],[u,v],ground,kit,store,offset){
+  const l=Math.hypot(u-x,v-z),{p,band,yaw}=surface(x,z,(u-x)/l,(v-z)/l,kit);
+  const d=7.04;
+  const point=a=>{
+    const [x,,z]=p(a,0,d);
+    return [x,ground(x,z)+.087,z];
+  };
+  const [cx,y,cz]=point(7.43);
+  if(!Number.isFinite(y))return;
+  band(7.43,y+.06,d,1.27,.2,.83,'#959689');
+  band(7.43,y+.91,d,1.19,1.58,.74,'#515951');
+  band(7.43,y+1.73,d,1.24,.07,.8,'#717971');
+  for(const side of [-1,1]){
+    band(7.43+side*.29,y+.91,d+.378,.565,1.53,.023,'#60675f');
+    band(7.43+side*.06,y+.78,d+.419,.024,.23,.038,'#b2b6ae');
+  }
+  if(store)store.add(solid(offset.x+cx,offset.z+cz,.635,.422,yaw,
+    offset.y+y-.04,offset.y+y+1.765,'thing'));
+  for(const a of [5.16,6.2]){
+    const [rx,h,rz]=point(a);
+    if(!Number.isFinite(h))continue;
+    // Sweep a small tube, leaving the middle of each hoop open.
+    const ring=(i,j)=>{
+      const t=(i/22-.5)*4.4,q=j*Math.PI/3,r=.443+.027*Math.cos(q);
+      return p(a+r*Math.sin(t),h+.246+r*Math.cos(t),d+.027*Math.sin(q));
+    };
+    for(let i=0;i<22;i++)for(let j=0;j<6;j++)
+      kit.quad(ring(i,j),ring(i+1,j),ring(i+1,j+1),ring(i,j+1),'#c5caca');
+    if(store)store.add(solid(offset.x+rx,offset.z+rz,.47,.04,yaw,offset.y+h-.025,offset.y+h+.716,'thing'));
+  }
+}
+
 // Third St's covered walk widens from 12 ft to 21 ft 6 in.
 // https://sfplanning.s3.amazonaws.com/commissions/cpcpackets/2008.0850OFA-02%20UBER.pdf#page=5
 // Keep the four upper corners and landing positions. Only the street-level
 // west wall steps back. The lower roof surfaces are quantized approximations
 // of the surveyed relief, not an atrium extending to street level.
-function thirdVolumes(data,h){
+function thirdVolumes(data,h,wells){
   const outer=h.rim[0],art=h.campusArt,i=art.edge;
   if(h.rim.length!==1||outer.length!==4||art.reverse)return;
   const [a,b,c,d]=outer.map((_,k)=>outer[(k+i)%4]);
@@ -1001,13 +1256,18 @@ function thirdVolumes(data,h){
   // southern bay reaches the same walk, with a wider sheltered section.
   const prior=data.mask.paving;
   const ux=(d[0]-a[0])/length,uz=(d[1]-a[1])/length;
+  const curb=-3.6;
+  const cuts=wells.map(([px,pz])=>[(px-a[0])*uz-(pz-a[1])*ux,(px-a[0])*ux+(pz-a[1])*uz]);
   data.mask.paving=(px,pz)=>{
     const along=(px-a[0])*ux+(pz-a[1])*uz;
     const across=(px-a[0])*uz-(pz-a[1])*ux;
-    return along>=-2.5&&along<length&&across>=-2.85&&across<=(along<turn?walk:deep)||!!prior?.(px,pz);
+    if(cuts.some(([u,v])=>Math.abs(u-across)<.65&&Math.abs(v-along)<.65))return !!prior?.(px,pz);
+    return along>=-2.5&&along<length&&across>=curb&&across<=(along<turn?walk:deep)||!!prior?.(px,pz);
   };
-  cell.sites.push({kind:'monument',x,z,draw(_,grade,{parent,quad},store,offset){
+  cell.sites.push({kind:'monument',x,z,draw(_,grade,kit,store,offset){
+    const {parent,quad}=kit;
     if(parent)grades.set(parent,grade);
+    thirdHardware(ground[3],ground[4],grade,kit,store,offset);
     const point=(u,v)=>{
       const [px,pz]=at(u,v);
       return [px,grade(px,pz)+.087,pz];
@@ -1016,10 +1276,21 @@ function thirdVolumes(data,h){
       const count=Math.ceil((end-start)/1.25);
       for(let k=0;k<count;k++){
         const v=start+(end-start)*k/count,t=start+(end-start)*(k+1)/count;
-        for(const [left,right,colour] of [[-2.85,-.12,'#bdbcb7'],[-.12,0,'#97999e'],[0,inside,'#b5a89c']]){
+        for(const [left,right,colour] of [[curb,curb+.16,'#97999e'],[curb+.16,-.12,'#bdbcb7'],[-.12,0,'#97999e'],[0,inside,'#b5a89c']]){
           const corners=[point(left,v),point(left,t),point(right,t),point(right,v)];
           if(corners.every(q=>Number.isFinite(q[1])))quad(...corners,colour);
         }
+      }
+    }
+    // Keep planting beds flush and clear of the curb lip. The well
+    // survives when a late route or roof check suppresses its crown.
+    for(const [u,v] of cuts){
+      const lo=Math.max(curb+.16,u-.762),hi=lo+1.524;
+      for(const [l,r,near,far,t] of [[lo,hi,-.762,.762,'#68635b'],
+        [lo+.055,hi-.055,-.707,.707,'#584938']]){
+        const corners=[point(l,v+near),point(l,v+far),point(r,v+far),point(r,v+near)];
+        for(const q of corners)q[1]+=l===lo ? .013 : .019;
+        if(corners.every(q=>Number.isFinite(q[1])))quad(...corners,t);
       }
     }
     if(!store)return;
@@ -1039,7 +1310,7 @@ function thirdVolumes(data,h){
     const lane=projection(0),south=projection(3);
     for(const delta of [-10,11.3])lane.barrier(lane.l/2+delta,.48,7,.85,.46);
     const office=entryRuns('south',south.l).find(q=>q.id==='office');
-    south.barrier(office.a+1.69,.093,1.18,.15,3.1);
+    south.barrier(office.a-1.69,.093,1.18,.15,3.1);
   }});
   art.grades=grades;
   const cut=(u,v,r,s)=>[at(u,v),at(u,s),at(r,s),at(r,v)];
@@ -1117,20 +1388,32 @@ function pierpointTower(data,frame){
     if(r.length!==4||!corners.every(([x,z])=>r.some(([u,v])=>Math.hypot(x-u,z-v)<1)))continue;
     Object.assign(h,{levels:11,unknown:false,pitched:false,tiered:true,shape:'flat',
       colour:'#263945',metadata:{...h.metadata,'building:material':'glass'},
-      campusArt:{wall:towerWall,reverse:winding(r)<0}});
+      campusArt:{wall:towerWall,drawElevation:towerCorner,reverse:winding(r)<0,fixtures:true,walks:new WeakMap()}});
     const [[x,z],,,[u,v]]=corners;
     const length=Math.hypot(x-u,z-v),dx=(x-u)/length,dz=(z-v)/length;
     // Match the exact local axes of towerWalk. The grass patch samples on
     // a coarser grid, so allow half a blade cell at the outer boundary.
+    const previous=data.mask.paving;
     data.mask.paving=(px,pz)=>{
       const a=(px-u)*dx+(pz-v)*dz,d=(px-u)*dz-(pz-v)*dx;
       return (a>=-.55&&a<=length+.55&&d>=-.55&&d<=3.8)||
-        (a>=-7.55&&a<=.55&&d>=-18.55&&d<=3.8);
+        (a>=-7.55&&a<=.55&&d>=-18.55&&d<=3.8)||!!previous?.(px,pz);
     };
-    cell.sites.push({kind:'monument',x:u,z:v,u:x,v:z,draw:towerWalk,
+    cell.sites.push({kind:'monument',x:u,z:v,u:x,v:z,walks:h.campusArt.walks,draw:towerWalk,
       art:{id:'sf-pierpoint-ichiren',x:u+dx*artA+dz*artD,z:v+dz*artA-dx*artD,radius:1.5}});
     return;
   }
+}
+
+// Open only the street-level corner visible behind Ichiren-Bozu in
+// the Art Plugged and Art and Architecture SF views. Retain wall backing
+// on the remaining bays. No modeled room or passage behind the shades.
+function towerCorner(b,kit){
+  const sign=b.campusArt.reverse?-1:1;
+  const dx=sign*(kit.u-kit.x)/kit.l,dz=sign*(kit.v-kit.z)/kit.l;
+  if(dx>=-.94&&dz>=-.94)return false;
+  towerWall(b,{...kit,wall:kit.top,fixtureKit:kit,cornerOpen:true});
+  return true;
 }
 
 // Local +a runs north from the SW corner on Third and west on Pierpoint.
@@ -1147,6 +1430,19 @@ function towerWall(b,kit){
   const bronze='#986748',rim='#d6ae7b',iron='#35434a';
   const floor=base+firstRise,top=wall-.54,step=officeRise;
   const panel=(a,c,y,h,d,t)=>quad(p(a,y,d),p(a,y+h,d),p(c,y+h,d),p(c,y,d),t);
+  const glazing=kit.cornerOpen?finishBatch(kit.fixtureKit,'sf-pierpoint/'+(south?'lane-glass':'third-glass')):null;
+  const last=Math.min(n,Math.round(12/w));
+  if(glazing){
+    const left=south?l-last*w:0,right=south?l:last*w;
+    const head=floor-.68;
+    panel(0,l,head,wall-head,0,'#263945');
+    panel(0,l,base-9,9.11,0,iron);
+    if(left>0)panel(0,left,base,head-base,0,iron);
+    if(right<l)panel(right,l,base,head-base,0,iron);
+    panel(left,right,base,head-base,-1.08,'#29393c');
+    for(const a of [left,right])quad(p(a,base,-1.08),p(a,head,-1.08),p(a,head,.08),p(a,base,.08),iron);
+    for(const h of [base+.11,head])quad(p(left,h,-1.08),p(left,h,.08),p(right,h,.08),p(right,h,-1.08),bronze);
+  }
   // Ten occupied levels above the storefront, then the mechanical screen.
   for(let k=0;k<11;k++){
     const y=floor+k*step;
@@ -1207,42 +1503,74 @@ function towerWall(b,kit){
   for(let j=0;j<n;j++){
     const a=j*w;
     const door=west&&(j===1||j===2);
-    panel(a+.055,a+w-.055,base-.65,3.86,.08,door?'#56717b':'#375564');
-    panel(a+.055,a+w-.055,base+3.21,head-base-3.21,.09,'#748d90');
+    if(glazing&&(west?j<last:j>=n-last)){
+      const pane=(name,lo,hi)=>glazing.face(name+'/'+j,p(a,lo,.08),p(a,hi,.08),p(a+w,hi,.08),p(a+w,lo,.08));
+      pane(door?'leaf':'fixed',base+(door ? .28 : .11),base+3.21);
+      pane('transom',base+3.21,head);
+    }else{
+      panel(a+.055,a+w-.055,base-.65,3.86,.08,door?'#56717b':'#375564');
+      panel(a+.055,a+w-.055,base+3.21,head-base-3.21,.09,'#748d90');
+    }
     band(a,base+1.91,.21,.095,4.95,.28,door?rim:iron);
     if(door){
       band(a+w/2,base+.14,.23,w,.28,.15,bronze);
       band(a+(j===1?w-.16:.16),base+1.35,.39,.055,1.25,.11,rim);
     }
-    if(commons&&j%4===0)band(a+w*.5,head-.085,1.15,.65,.045,.13,'#ffedbd');
+    if(commons&&j%4===0&&!(south&&l-a-w*.5<12))
+      band(a+w*.5,head-.085,1.15,.65,.045,.13,'#ffedbd');
     if(south&&j>n*.53&&j<n-3)for(let t=0;t<5;t++)
       band(a+(t+.5)*w/5,base+1.98,.32,.086,4.72,.25,t%2?bronze:'#bd8658');
   }
   band(m,base+3.21,.21,l,.1,.26,bronze);
   band(m,base+.055,.14,l,.11,.23,iron);
+  glazing?.mount();
+  if(south&&kit.fixtureKit&&l>14){
+    // Henrik Kam, 2021 Art Plugged interview p.6, view along Pierpoint.
+    // Three rows visible in the soffit by Ichiren-Bozu. The six stations,
+    // spacing, brightness and warm hue are estimates for this corner only.
+    const lenses=finishBatch(kit.fixtureKit,'sf-pierpoint/soffit',true);
+    const y=head-.104;
+    for(let j=0;j<6;j++)for(let k=0;k<3;k++){
+      const a=l-1-j*2,d=.4+k*.6;
+      band(a,y+.054,d,.18,.105,.18,iron);
+      lenses.face(j+'/'+k,p(a-.055,y,d-.055),p(a+.055,y,d-.055),
+        p(a+.055,y,d+.055),p(a-.055,y,d+.055));
+    }
+    const lamps=lenses.mount(),walk=b.campusArt.walks.get(kit.fixtureKit.parent);
+    if(walk){
+      // Both patches share the tower corner datum and meet along a=0.
+      // Keep below the existing Pierpoint paving at the through route.
+      const patch=(id,start,width,inset,depth)=>entrancePaving(kit.fixtureKit,
+        walk.p,0,walk.ground,lamps,{id:'sf-pierpoint/'+id,start,width,inset,depth,pavers:true,output:1.15});
+      patch('corner',-7,7,-18,21.25);
+      patch('third',0,walk.length,0,3.25);
+    }
+  }
 }
 
 const artA=-4.55,artD=-6.45;
 // Join the Third St frontage to the Pierpoint approach in the same local
 // frame. Negative a goes south, negative d goes east. Keep the bend flush.
-function towerWalk({x,z,u,v},ground,kit,store,offset){
-  const l=Math.hypot(u-x,v-z),{p,band}=surface(x,z,(u-x)/l,(v-z)/l,kit);
-  const at=(a,d)=>{const [x,,z]=p(a,0,d);return [x,ground(x,z)+.065,z]};
-  const path=(a0,a1,d0,d1,rows,cols)=>{
-    for(let j=0;j<rows;j++)for(let k=0;k<cols;k++){
-      const a=a0+j*(a1-a0)/rows,c=a0+(j+1)*(a1-a0)/rows;
-      const d=d0+k*(d1-d0)/cols,e=d0+(k+1)*(d1-d0)/cols;
-      const corners=[at(a,d),at(c,d),at(c,e),at(a,e)];
-      if(corners.every(q=>Number.isFinite(q[1])))kit.quad(...corners,['#bcb6a9','#c9c3b7','#ccc7bc','#c6bfb3'][(j+2*k)%4]);
-    }
-  };
-  path(0,l,0,3.25,24,4);
-  path(-7,0,-18,3.25,7,20);
+function towerWalk({x,z,u,v,walks},ground,kit,store,offset){
+  const l=Math.hypot(u-x,v-z),{p,band,yaw}=surface(x,z,(u-x)/l,(v-z)/l,kit);
+  if(kit.parent)walks.set(kit.parent,{p,ground,length:l});
+  const at=(a,d)=>{const [x,,z]=p(a,0,d);return [x,ground(x,z)+.088,z]};
+  // The two lit paver patches are emitted by the south wall in this
+  // same cell. Avoid a duplicate surface under the illuminated slabs.
+  if(store){
+    const [ax,y,az]=at(artA,artD);
+    if(Number.isFinite(y))store.add(solid(offset.x+ax,offset.z+az,1.08,1.345,yaw,
+      offset.y+y-.135,offset.y+y+.27,'thing'));
+  }
   for(const a of [9,20]){
     const y=at(a,.48)[1];
     if(!Number.isFinite(y))continue;
     for(const side of [-1,1])band(a+side*1.12,y+.17,.52,.24,.45,.56,'#968d7e');
     for(let j=0;j<6;j++)band(a,y+.42,.26+j*.104,3,.095,.086,j%2?'#bb8354':'#946141');
+    if(store){
+      const [bx,,bz]=p(a,0,.52);
+      store.add(solid(offset.x+bx,offset.z+bz,1.5,.303,yaw,offset.y+y-.055,offset.y+y+.4675,'thing'));
+    }
   }
   ichiren(p,band,at,kit,store,offset);
 }
@@ -1418,8 +1746,13 @@ function officeCrossings(data,frame,missionBay){
 
 // Foundry Square IV, East Cut photo (2020). Estimate the two low
 // circular planted seats along the plaza return. Keep the diagonal open.
-function foundryPlaza(data,frame,key){
-  const [x,z]=frame.position(37.7885394,-122.396473);
+// Concrete sidewalk ways 772259104 and 772259127 meet at
+// 37.7885453, -122.3962359, about 15.3 m along First from the recess.
+// Allow a further half walk beyond their centreline. The crossing paint
+// and curb warnings remain with the street layer.
+const foundryWidth=16.8;
+function foundryPlaza(data,key,wallX,wallZ){
+  const x=wallX-13.5*Math.SQRT1_2,z=wallZ-13.5*Math.SQRT1_2;
   const cell=data.cells.get(key(x,z));
   if(!cell)return;
   const prior=data.mask.paving,wells=[];
@@ -1428,7 +1761,7 @@ function foundryPlaza(data,frame,key){
     // still checks buildings, road edges, deck volumes and late arrivals.
     if(wells.some(([x,z])=>(u-x)**2+(v-z)**2<.42**2))return !!prior?.(u,v);
     const a=(u-x+v-z)*Math.SQRT1_2,d=(u-x-v+z)*Math.SQRT1_2;
-    return a>=0&&a<=13.5&&d>=0&&d<=14||!!prior?.(u,v);
+    return a>=0&&a<=13.5&&d>=0&&d<=foundryWidth||!!prior?.(u,v);
   };
   // Three tree pits visible behind the seats in the East Cut view.
   // Photo estimates only, leave the southeast approach open.
@@ -1460,7 +1793,7 @@ function plazaSurface({x,z,seats,wells},ground,kit,store,offset){
     const [u,,v]=p(a,0,d);
     return [u,ground(u,v)+.091,v];
   };
-  for(let i=0;i<9;i++)for(let j=0;j<10;j++){
+  for(let i=0;i<9;i++)for(let j=0;j<12;j++){
     const a=1.5*i,d=1.4*j;
     const slab=[at(a,d),at(a+1.5,d),at(a+1.5,d+1.4),at(a,d+1.4)];
     if(slab.every(q=>Number.isFinite(q[1])))kit.quad(...slab,'#bdbcb7');
@@ -1540,6 +1873,7 @@ function pierpointRoute(data,frame,key){
     if(!data.cells.has(k))data.cells.set(k,{houses:[],roads:[],sites:[],trees:[],rails:[]});
     data.cells.get(k).sites.push({kind:'monument',...site});
   };
+  const pavingCells=new Map();
   function walk(path,branch){
     // Split each strip at the same bisector on both sides of a bend.
     const tangent=(i)=>{
@@ -1551,9 +1885,19 @@ function pierpointRoute(data,frame,key){
       const div=1+u*a+v*c;
       return [x,z,(v+c)/div,-(u+a)/div];
     });
+    // Carry chainage over bends and cell boundaries so the paving courses
+    // never restart at a streamed seam. Keep all original site anchors.
+    let along=0;
     for(let i=1;i<edges.length;i++){
       const start=edges[i-1],end=edges[i];
-      post({x:(start[0]+end[0])/2,z:(start[1]+end[1])/2,start,end,branch,draw:pierpointStrip});
+      const x=(start[0]+end[0])/2,z=(start[1]+end[1])/2,k=key(x,z);
+      const length=Math.hypot(end[0]-start[0],end[1]-start[1]);
+      if(!pavingCells.has(k))pavingCells.set(k,[]);
+      const strips=pavingCells.get(k);
+      const first=!strips.length;
+      strips.push({start,end,branch,along,length});
+      post({x,z,first,strips,draw:pierpointStrip});
+      along+=length;
     }
   }
   walk(path,null);
@@ -1591,24 +1935,80 @@ function pierpointRoute(data,frame,key){
   post({x,z,draw:pierpointRacks});
 }
 
-function pierpointStrip({start,end,branch},ground,{quad}){
-  const l=Math.hypot(end[0]-start[0],end[1]-start[1]),n=Math.ceil(l/1.4);
-  const lift=branch?(branch==='east' ? .105 : .092):.099;
-  const point=(j,d)=>{
-    const coord=i=>start[i]+(end[i]-start[i])*j/n;
-    const x=coord(0)+coord(2)*d,z=coord(1)+coord(3)*d;
-    return [x,ground(x,z)+lift,z];
-  };
-  // Almond precast core, dark steel inlays and textured lateral bands.
-  // Heights clear the ordinary .082 m road paint without adding a step.
-  const bands=branch?[[-1.15,1.15,'#bdbcb7']]:[[-3.048,-1.95,'#97999e'],[-1.95,-1.91,'#614f41'],
-    [-1.91,1.91,'#bdbcb7'],[1.91,1.95,'#614f41'],[1.95,3.048,'#97999e']];
-  for(const [a,b,tint] of bands){
-    for(let j=0;j<n;j++){
-      const q=[point(j,a),point(j+1,a),point(j+1,b),point(j,b)];
-      if(q.every(v=>Number.isFinite(v[1])))quad(...q,tint);
+// Surfacedesign photographs uber2107-057 and uber2106-139 (2020 park)
+// https://www.sdisf.com/pierpoint-lane
+// https://metropolismag.com/projects/wandering-through-uber-hqs-secret-garden/
+// Precast field and inset stone courses. Module sizes, offsets, colour
+// variation and aggregate are visual estimates. No photographic textures.
+let laneMaterial;
+function laneFinish(){
+  if(laneMaterial)return laneMaterial;
+  const pixels=new Uint8Array(512*512*4);
+  let seed=1515;
+  const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)>>>8)/16777216;
+  const tones=Uint8Array.from({length:128},()=>220+28*rand());
+  for(let y=0,i=0;y<512;y++)for(let x=0;x<512;x++){
+    // Wrap half units at the edge with the same face and chamfer.
+    const row=y>>5,u=(x+32*(row%2))&511;
+    const tone=tones[row*8+(u>>6)];
+    const face=!(u%64)||!(y%32)?129:y%32===1?251:u%64===63?tone-25:tone;
+    const grain=rand()<.11?rand()*65-43:rand()*10-5;
+    const value=Math.min(255,face+grain);
+    pixels[i++]=value;pixels[i++]=value;pixels[i++]=value;pixels[i++]=255;
+  }
+  const map=new T.DataTexture(pixels,512,512);
+  map.generateMipmaps=true;
+  map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.LinearFilter;
+  map.needsUpdate=true;
+  map.wrapS=map.wrapT=T.RepeatWrapping;
+  map.colorSpace=T.SRGBColorSpace;
+  map.anisotropy=4;
+  laneMaterial=new T.MeshLambertMaterial({map,vertexColors:true});
+  return laneMaterial;
+}
+
+function pierpointStrip({first,strips},ground,{parent}){
+  if(!first)return;
+  const positions=[],colors=[],uv=[],indices=[];
+  // Maintain the former grades, widths and bisectors. Only the surface
+  // courses change. Keep one indexed mesh per loaded street cell.
+  for(const {start,end,branch,along,length} of strips){
+    const n=Math.ceil(length/1.4);
+    const lift=branch?(branch==='east' ? .105 : .092):.099;
+    const bands=branch?[[-1.15,1.15,'#c7c5bc',3.68,1.84]]:
+      [[-3.048,-1.95,'#acafb3',2.88,1.95],[-1.95,-1.91,'#796b60',3.6,.64],
+       [-1.91,1.91,'#d1cfca',2.44,2.44],[1.91,1.95,'#796b60',3.6,.64],
+       [1.95,3.048,'#acafb3',2.88,1.95]];
+    for(const [a,b,tint,w,h] of bands){
+      const color=new T.Color(tint);
+      let last=-1;
+      for(let j=0;j<=n;j++){
+        const coord=i=>start[i]+(end[i]-start[i])*j/n;
+        const k=positions.length/3;
+        for(const d of [a,b]){
+          const x=coord(0)+coord(2)*d,z=coord(1)+coord(3)*d;
+          const y=ground(x,z)+lift;
+          if(!Number.isFinite(y))break;
+          positions.push(x,y,z);
+          colors.push(color.r,color.g,color.b);
+          uv.push((along+length*j/n)/w,(d-a)/h);
+        }
+        if(positions.length!==3*(k+2)){last=-1;continue}
+        if(last>=0)indices.push(last,k,k+1,last,k+1,last+1);
+        last=k;
+      }
     }
   }
+  if(!indices.length)return;
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  geo.setIndex(indices);geo.computeVertexNormals();
+  const mesh=new T.Mesh(geo,laneFinish());
+  mesh.name='Pierpoint Lane · precast walk and stone courses';
+  mesh.receiveShadow=true;
+  parent.add(mesh);
 }
 
 function rainGarden({x,z},ground,kit,store,offset){

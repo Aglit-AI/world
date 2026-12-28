@@ -22,7 +22,7 @@ const titles = new Map([
   ['jacaranda-patio', 'Jacaranda Patio'],
 ]);
 // One representative district per additional recording. These centres also
-// cover gaps in streamed labels. Never use a building as a playback trigger.
+// cover gaps in streamed labels. Discovery pins do not trigger playback.
 const secondary = [
   ["a-slice-at-midnight","A Slice at Midnight","East Village, New York",40.7266,-73.9818],
   ["above-the-palms","Above the Palms","Leblon, Rio de Janeiro",-22.984,-43.223],
@@ -175,7 +175,7 @@ const shared = [
   ["wheatpaste-waltz","Bengaluru · Lalbagh Glass House",12.9499,77.58714,165],
   ["ink-on-water","Kyoto · Arashiyama Bamboo Grove",35.01725,135.672,185],
   ["slow-breakers","Sydney · Mrs Macquarie’s Chair",-33.85937,151.22229,170],
-  ["signal-bloom","Soda Hall, Berkeley",37.875674,-122.258724,57],
+  ["copper-traces","Soda Hall, Berkeley",37.875674,-122.258724,57],
   // Include the authored Third Street arrival 127 m from the centre.
   ["signal-bloom","OpenAI, Mission Bay",37.768722,-122.389464,145],
   ["signal-bloom","Anthropic, SoMa",37.78857,-122.39625,95],
@@ -190,6 +190,23 @@ const shared = [
   // A centre pin only offers travel if search finds an authored pedestrian route.
   trackId, title: titles.get(trackId), place, lat, lon, radius, visit: [lat,lon],
 }));
+
+// Optional artist bindings, independent of map publication and the regional
+// pins above. Use a stable site ID, approved recording ID and a tight polygon
+// of [latitude, longitude] pairs. List smaller nested places first.
+// No media URLs, proximity radii or map imports belong here.
+export const placeSoundtracks = [
+  // Soda Hall survey ring (campus.json, building 100) with short, 2.8 m
+  // wide approach strips at the reviewed cal-soda-3 and cal-soda-4 doors.
+  {buildingId:'cal-soda-3', trackId:'copper-traces', footprint:[
+    [37.87539088,-122.25887668], [37.87544388,-122.25846928],
+    [37.87573906,-122.25852999], [37.87574468,-122.25848618],
+    [37.87576951,-122.25849129], [37.87576389,-122.25853509],
+    [37.87593613,-122.25857284], [37.87588313,-122.25898024],
+    [37.87571135,-122.25894486], [37.87570573,-122.25898867],
+    [37.87568091,-122.25898356], [37.87568652,-122.25893976],
+  ]},
+];
 
 export function listeningAreas(regionAt) {
   // Resolve each pin once without streaming district data. A nearby signature

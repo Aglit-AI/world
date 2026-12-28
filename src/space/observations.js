@@ -3,7 +3,8 @@ import {remnantGuide} from './remnants.js';
 import {t,locale} from '../i18n.js';
 import {examine} from '../speciesExam.js';
 import {landmarks} from './planetMap.js';
-import {spotFeet} from './starSurface.js';
+import {stellarProfile} from './starSurface.js';
+import {isNeutronStar,stellarName} from './stellarCatalog.js';
 
 // Keep space descriptions and their translations in the flight package.
 if(new Intl.Locale(locale).language==='es'){
@@ -11,6 +12,24 @@ if(new Intl.Locale(locale).language==='es'){
   Object.assign(base.default,notes.default);
 }
 const entries={
+  aStar:[t('study.aStar.name',"Photospheric glow"),
+    t('study.aStar.note',"This glow shows light escaping the visible layer of a hot star. The blue streamers are a way to picture that light. They do not trace a measured outflow."),
+    'universe/stars/types'],
+  starspot:[t('study.starspot.name',"Starspot"),
+    t('study.starspot.note',"Magnetic fields can slow the rise of hot gas. The cooler patch looks dark only because the rest of the star is so bright."),
+    'sun/sunspots'],
+  arch:[t('study.arch.name',"Stellar prominence"),
+    t('study.arch.note',"Trace the two feet of this arch. Charged gas follows a curved magnetic field high above the bright surface. The shape here is an illustration."),
+    'sun/solar-storms-and-flares'],
+  eruption:[t('study.eruption.name',"Stellar flare"),
+    t('study.eruption.note',"A tangled magnetic field can suddenly rearrange itself and release a flash of energy. Even tiny Proxima Centauri can unleash flares bright enough to spot from Earth."),
+    'universe/exoplanets/neighboring-stars-bad-behavior-large-and-frequent-flares'],
+  wind:[t('study.wind.name',"Stellar wind"),
+    t('study.wind.note',"Follow the streamers out into space. Light from a hot star can push on atoms in its outer layers and drive a wind that carries some of the star away."),
+    'https://svs.gsfc.nasa.gov/11109/'],
+  plume:[t('study.plume.name',"Convection plume"),
+    t('study.plume.note',"Hot gas rises in enormous bubbles. In a red supergiant like Betelgeuse, a single plume can lift material high enough for it to cool into a cloud of dust."),
+    'missions/hubble/what-is-betelgeuse-inside-the-strange-volatile-star'],
   loop:[t('study.loop.name',"Solar prominence"),
     t('study.loop.note',"Follow the arch back to its two feet. Charged gas streams along twisted magnetic fields. Some of these enormous loops hang over the Sun for months."),
     'https://www.nasa.gov/image-article/what-solar-prominence/'],
@@ -76,19 +95,22 @@ export function observations(G,terrain,signal){
     if(subject){
       const guide=subject.describe?.()||remnantGuide(subject,factor);
       if(!examine({name:subject.id,guide}))return false;
-      magnify=1;
+      magnify=isNeutronStar(subject)||subject.type==='whiteDwarf'?1.22:1;
       const gaia=subject.binaryPeriod;
-      source={title:subject.exoplanet?'NASA Exoplanet Archive':gaia?'ESA · Gaia DR4':'NASA',
-        text:guide.description,url:subject.url||(gaia?'https://gea.esac.esa.int/archive/documentation/GDR4/Gaia_archive/chap_datamodel/sec_dm_performance_verification/ssec_dm_bh_two_body_orbit.html':
+      source={title:guide.credit||(subject.exoplanet?'NASA Exoplanet Archive':gaia?'ESA · Gaia DR4':'NASA'),
+        text:G.dialogue.text,url:guide.url||subject.url||(gaia?'https://gea.esac.esa.int/archive/documentation/GDR4/Gaia_archive/chap_datamodel/sec_dm_performance_verification/ssec_dm_bh_two_body_orbit.html':
           subject.type==='hole'?'https://science.nasa.gov/universe/black-holes/':'https://science.nasa.gov/universe/stars/types/')};
       return true;
     }
     if(local!==terrain.body)return false;
     const [name,description,path]=entries[key];
-    if(!examine({name,guide:{description}}))return false;
-    magnify=local.id==='Sun'?({loop:2,flare:2.5,spots:2.1,plasma:1.5}[key]||1):1;
-    const title=local.id==='Sun'?'NASA · '+t('study.model','Simulated solar activity'):'NASA';
-    source={title,text:description,url:path.startsWith('https://')?path:'https://science.nasa.gov/'+path+'/'};
+    const scientific=local.star?stellarName(local):'';
+    const range=local.giantCandidate?t('study.candidate',"This object is a red supergiant candidate. At this distance several stars can look like one. Its size and surface are estimates."):undefined;
+    if(!examine({name,guide:{description,scientific,range}}))return false;
+    magnify={loop:2,flare:2.5,spots:2.1,plasma:1.5,arch:1.65,eruption:2,wind:1.55,plume:1.55,aStar:1.55,starspot:2}[key]||1;
+    const title=local.id==='Sun'?'NASA · '+t('study.model','Simulated solar activity'):
+      local.star?'NASA · '+t('study.stellarModel','Simulated stellar activity'):'NASA';
+    source={title,text:G.dialogue.text,url:path.startsWith('https://')?path:'https://science.nasa.gov/'+path+'/'};
     return true;
   }};
   G.interactables.push(action);
@@ -125,14 +147,17 @@ export function observations(G,terrain,signal){
     point.copy(terrain.relative);
     if(hit)point.addScaledVector(direction,along-Math.sqrt(disc));
     point.normalize().applyQuaternion(inverse);
-    if(b.id==='Sun'){
-      for(let i=0;i<spotFeet.length;i+=4){
-        const dx=point.x-spotFeet[i],dy=point.y-spotFeet[i+1],dz=point.z-spotFeet[i+2];
-        if((dx*dx+dy*dy+dz*dz)*spotFeet[i+3]<1.5)return 'spots';
+    if(b.id==='Sun'||b.star&&b.radius){
+      const {kind,feet}=stellarProfile(b);
+      if(kind==='aStar')return 'aStar';
+      if(kind!=='wind'&&kind!=='plume'){
+        for(let i=0;i<feet.length;i+=4){
+          const dx=point.x-feet[i],dy=point.y-feet[i+1],dz=point.z-feet[i+2];
+          if((dx*dx+dy*dy+dz*dz)*feet[i+3]<1.5)return kind==='solar'?'spots':'starspot';
+        }
       }
       return 'plasma';
     }
-    if(b.star&&b.radius)return 'plasma';
     for(const s of sites)if(s.center.dot(point)>s.edge||h<10&&s.center.dot(over)>s.edge)return s.key;
     if(Object.hasOwn(entries,b.id))return b.id;
   }
@@ -143,7 +168,8 @@ export function observations(G,terrain,signal){
     subject=object;factor=rate;
     key=subject?'body':choose(camera,b);
     if(!key)return;
-    action.label=subject?subject.id:entries[key][0];action.enabled=true;G.focus=action;
+    action.label=subject?(subject.star&&subject.type?stellarName(subject):subject.id):entries[key][0];
+    action.enabled=true;G.focus=action;
   }
   function input(it){
     if(!it.interact||G.focus!==action||!action.enabled)return false;

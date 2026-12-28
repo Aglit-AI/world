@@ -56,18 +56,30 @@ function front(b,k){
     // Recessed pedestrian approach beside the stair core.
     const door=Math.min(2.48,h*.26)
     slab(mid,door/2,.1,l*.83,door,.08,shadow)
-    slab(mid,door*.56,.15,l*.57,door*.76,.05,'#506066')
-    for(const s of [-.31,0,.31])slab(mid+s*l,door/2,.2,.055,door,.07,iron)
-    slab(mid+.14,1,.25,.04,.5,.05,'#cbbea4')
+    // Zillow exterior above (2011 stamp): partly obscured private entry.
+    // Low confidence: leaf width, transom, pull and concrete joints estimated.
+    const leaf=l*.49, latch=mid+leaf/2
+    slab(mid,door*.47,.16,leaf,door*.76,.05,'#506066')
+    slab(mid,door*.925,.16,l*.75,door*.12,.05,'#748085')
+    for(const s of [mid-l*.39,mid-leaf/2,latch,mid+l*.39])
+      slab(s,door/2,.19,.065,door,.14,iron)
+    slab(mid,door*.85,.19,l*.8,.08,.14,iron)
+    slab(mid,.155,.19,leaf,.15,.09,steel)
+    for(const y of [.87,1.27])slab(latch-.12,y,.25,.035,.035,.13,steel)
+    slab(latch-.12,1.07,.315,.035,.435,.035,'#cbbea4')
     slab(mid,door+.09,.46,l,.13,.94,iron)
     slab(mid,door-.01,.58,.52,.045,.16,'#ffe4aa')
-    slab(mid,.04,1.21,l,.08,2.42,'#ada89e')
-    for(const d of [.7,1.5])slab(mid,.083,d,l,.008,.019,'#787672')
+    // Solid adjacent pours without raised seam strips.
+    slab(mid,.045,.26,l*.81,.09,.34,cap)
+    slab(mid,.04,.915,l,.08,.97,'#ada89e')
+    slab(mid,.04,1.91,l,.08,1.02,'#a8a499')
     return
   }
   if(lo===2){
     for(const s of [.08,l-.08])slab(s,h/2,.13,.11,h,.12,'#874537')
-    for(const f of [.15,.34,.51,.68,.85,.966]){
+    // OSM v4 (2020) 12 m mapped height, high confidence in outline.
+    // 2011 exterior: five visible openings, medium confidence, levels estimated.
+    for(const f of [.235,.425,.61,.79,.954]){
       const y=f*h
       slab(mid,y,.115,.79,.8,.07,'#d27b60')
       slab(mid,y,.166,.64,.65,.055,'#422f2e')
@@ -90,6 +102,17 @@ function front(b,k){
       slab(s,y,.17,pitch-.21,height-.18,.045,n===1?cream:'#adbec0')
       slab(s,y+height*.22,.204,pitch-.21,height*.33,.04,row?'#ced7d4':'#91a5ae')
       slab(s,y+height*.05,.24,pitch-.09,.085,.07,iron)
+      // Unit 1 (undated) and 2011 exterior show horizontal guards.
+      // Medium confidence in placement, rail count and spacing estimated.
+      if(lo===3&&n===1){
+        const foot=y-height*.5
+        for(const edge of [s-pitch/2,s+1.5*pitch]){
+          slab(edge,foot+.55,.39,.05,1.1,.05,iron)
+          for(const rise of [.12,1.04])slab(edge,foot+rise,.325,.05,.05,.18,iron)
+        }
+        for(let bar=1;bar<=7;bar++)
+          slab(s+pitch/2,foot+bar*.15,.39,2*pitch,bar===7?.055:.032,.045,steel)
+      }
       slab(s,y-height*.5,.24,pitch,.09,.28,cap)
     }
     slab(mid,y+height*.53,.16,l,.15,.19,iron)

@@ -239,8 +239,8 @@ function slide(right, ahead) { const s = Math.sin(view.yaw), c = Math.cos(view.y
 function twoFingers() { const [a, b] = [...ptr.ids.values()]; if (!a || !b) return; const n = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) || 1, a: Math.atan2(b.y - a.y, b.x - a.x) }; if (pinch) { pan(-(n.x - pinch.x) * 1.3, (n.y - pinch.y) * 1.3); view.wantDist = clamp(view.wantDist * pinch.d / n.d, 8, 45); view.dist = view.wantDist; let t = n.a - pinch.a; t = Math.atan2(Math.sin(t), Math.cos(t)); view.turnTo = undefined; view.yaw += t; } pinch = n; }
 function onUp(e) { ptr.ids.delete(e.pointerId); if (ptr.mode === 'two') { if (!ptr.ids.size) { ptr.mode = null; ptr.in = false; } pinch = null; return; } if (ptr.mode === 'tool' && isOpen) { if (e.type === 'pointercancel') cancelStroke(); else finishStroke(); } ptr.mode = null; ptr.down = false; layer.classList.remove('turn'); if (ptr.device === 'touch') ptr.in = false; }
 const LEAVE = { KeyU: 1 };
-/** The keys of the two buttons on the normal screen (src/build/index.js): each opens its tools and closes them again. */
-export const KEYS = { land: 'KeyG', house: 'Equal' };
+/** The House shortcut is shared with the gameplay HUD in src/build/index.js. */
+export const KEYS = { house: 'Equal' };
 /** Go to the land, house or things tools. false when there are none here. */
 export function useGroup(g) { if (g === group && shows(tool)) return true; const t = tools.find((q) => q.group === g && shows(q)); if (!t) return false; pick(t.id); return true; }
 function onKey(e) {
@@ -248,7 +248,7 @@ function onKey(e) {
   if (card.hidden && guard(tool, 'take', e)) return;
   if (typing || e.metaKey || e.ctrlKey || e.altKey) return; const onButton = e.target && e.target.tagName === 'BUTTON'; if (onButton && (e.code === 'Enter' || e.code === 'Space')) return; if (e.code === 'Tab') return; e.preventDefault(); if (!card.hidden) return; keys[e.code] = true; if (e.repeat) return;
   if (e.shiftKey && /^Digit[1-9]$/.test(e.code) && tool.options) { const i = +e.code.slice(5) - 1; if (i < tool.options.length) setOpt(i); return; }
-  if (e.code === KEYS.land || e.code === KEYS.house) { const g = e.code === KEYS.land ? 'land' : 'house'; if (g === group) home.closeTending(); else if (!useGroup(g)) say('Houses stand on your own land. Press Done, then House.', false); return; }
+  if (e.code === KEYS.house) { if (group === 'house') home.closeTending(); else if (!useGroup('house')) say('Houses stand on your own land. Press Done, then House.', false); return; }
   const t = tools.find((q) => q.key === e.code && q.group === group && shows(q)) || tools.find((q) => q.key === e.code && shows(q)); if (t) { pick(t.id); return; }
   if (e.code === 'KeyZ') { if (e.shiftKey) doRedo(); else doUndo(); } else if (e.code === 'KeyJ') stepSize(-1); else if (e.code === 'KeyK') stepSize(1); else if (e.code === 'KeyR') turnObject(e.shiftKey ? -1 : 1); else if (e.code === 'KeyI') home.closeTending(); else if (e.code === 'Tab') stepGroup(); else if ((e.code === 'Delete' || e.code === 'Backspace') && tool.remove) guard(tool, 'remove', E); else if (LEAVE[e.code]) say('Press Done first.', false);
 }

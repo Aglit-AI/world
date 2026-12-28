@@ -76,7 +76,7 @@ export function gianniniArt(b,{i,ring,sign,ground,box,tri,quad,signs,store,offse
   const low=b.base+1.46,top=b.eave;
   function slab(a,y,d,w,h,t,c,contact=false){
     const p=point(a,y,d);
-    box(...p,w,h,t,yaw,c);
+    box(...p,w,h,t,yaw,c,c===glass?'pane':undefined);
     if(store&&contact)store.add(solid(p[0]+offset.x,p[2]+offset.z,w/2,t/2,yaw,
       contact==='foot'?-Infinity:offset.y+y-h/2,offset.y+y+h/2,'wall'));
   }
@@ -108,7 +108,9 @@ export function gianniniArt(b,{i,ring,sign,ground,box,tri,quad,signs,store,offse
     const [px,,pz]=point(a,y,0);
     const door={x:px,y,z:pz,normal:yaw,length:w,primary};
     b.doors.push(door);
-    if(primary)b.entry={...door,id:'cal-giannini-main',side:'southeast',approach:9,evidence:'modeled facade'};
+    // Map arrivals sample bare terrain before the climb store can support
+    // the player. Start on the path beyond the lower flight (7.2–10.4 m).
+    if(primary)b.entry={...door,id:'cal-giannini-main',side:'southeast',approach:11.8,evidence:'modeled facade'};
     slab(a,y+h/2,.23,w+.46,h+.3,.36,shade);
     slab(a,y+h/2,.43,w,h,.075,'#283942');
     for(let j=-4;j<=4;j++){

@@ -1,10 +1,8 @@
 import {premium,isPremium} from '../pet/catalog.js';
 import {checkout,ownsPet,refreshPets} from '../pet/shop.js';
 import {CHOICES,PRESETS} from '../pet/look.js';
-import {dressable,outfit} from '../pet/outfits.js';
-import {canSummon} from '../pet/travel.js';
-import {travelLabel} from '../pet/travel.js';
-import { divePets } from '../divePets.js';
+import {outfit} from '../pet/outfits.js';
+import {canSummon,inWater,travelLabel} from '../pet/travel.js';
 import { portrait } from '../fieldPortrait.js';
 import { t, number } from '../i18n.js';
 import { speciesName } from '../fieldLabels.js';
@@ -20,14 +18,14 @@ import { G, emit, on } from '../core.js';
 import { KINDS, KIND } from './kinds.js';
 import { nearFarm, herd } from './pasture.js';
 import * as pets from './pets.js';
-let root = null, grid = null, head = null, open = false, uiRoot = null;
+let root = null, grid = null, open = false, uiRoot = null;
 
 function flags() { const q = G.quests; if (!q) return null; return q.flags || (q.flags = {}); }
 export function seen(id, info) { return recordedAnimal(flags(),id,info); }
 export function count() { let n = 0; for (const k of KINDS) if (seen(k.id)) n++; return n; }
 
 /** First meeting: remember it, say so. Returns true only the first time. */
-export function meet(k,place,depth) {
+export function meet(k,place,depth,{showDetails=true}={}) {
   const f = flags(), id = journalId(k.id,k);
   if (!f || recordedAnimal(f,id)) return false;
   // Never save a nickname as a new species, even when a visitor lacks metadata.
@@ -39,11 +37,13 @@ export function meet(k,place,depth) {
   const entry={...record,place:place||fieldPlace(),...sightingFacts(k.row,depth)};
   f[FLAG + id]=entry;
   const display=journalName(id,record);
+  // The toast can reuse this one loaded row. Keep it out of saved flags.
+  const row=k.row&&id==='catalog_'+k.row[0]?k.row:undefined;
   emit('journal:recorded',{tab:'animals',name:record.name,
-    record:{id,kind:k.def?.kind||'animal',name:display,taxon:record.taxon}});
+    record:{id,kind:k.def?.kind||'animal',name:display,taxon:record.taxon,row}});
   emit('save:request',{});
   emit('wildlife:met', { id, count: count() });
-  examine({...entry,id,kind:'animal',name:display});
+  if(showDetails)examine({...entry,id,kind:'animal',name:display});
   if (open) { fill(); grid.scrollTop=0; }
   return true;
 }
@@ -66,7 +66,7 @@ export function init(ctx) {
   on('mode:changed', ({mode}) => { if (open && mode !== 'play') toggle(false); });
 }
 
-let derpy,premiumButton,prev,next,position,back,goBack,extras,scroller;
+let prev,next,position,back,goBack,extras,scroller;
 function callMount() {
   toggle(false);
   G.sys.mount?.call();
@@ -81,26 +81,15 @@ function make() {
   const header = el('header');
   brandHeader(header);
   back = iconButton(t('pets.back', 'Back to Menu'), worldBack, leave);
-  head = el('span', '', 'wl-n');
-  const shortcut = el('button',t('pets.call','Summon / ride'),'wl-shortcut');
-  shortcut.prepend(el('kbd','Z'));
-  shortcut.setAttribute('aria-keyshortcuts','Z');
-  shortcut.onclick = callMount;
-  header.append(back, el('h2',title), head, shortcut, iconButton(t('pets.close', 'Close pets'),worldClose,() => toggle(false)));
+  header.append(back, el('h2',title), iconButton(t('pets.close', 'Close pets'),worldClose,() => toggle(false)));
   scroller = el('div','','wl-scroll scroll');
   grid = el('div','','wl-grid');
   extras = el('div','','wl-extra');
-  const tabs=el('nav','','wl-collections');
-  derpy=el('button',t('pets.derpy','Derpy'));
-  premiumButton=el('button',t('pets.premium','Premium'));
-  derpy.onclick=()=>jump(grid.firstElementChild);
-  premiumButton.onclick=()=>jump(grid.querySelector('[data-premium]'));
-  tabs.append(derpy,premiumButton);
   grid.tabIndex=0;
   grid.setAttribute('aria-label',title);
   grid.onscroll=layout;
   new ResizeObserver(layout).observe(grid);
-  scroller.append(tabs,grid,extras);
+  scroller.append(grid,extras);
   const pager = el('footer');
   prev = iconButton(t('pets.prevPet', 'Previous pet'), menuIcon('Next'), () => turn(-1));
   next = iconButton(t('pets.nextPet', 'Next pet'), menuIcon('Next'), () => turn(1));
@@ -115,7 +104,7 @@ function make() {
     if (!open || e.isComposing || e.defaultPrevented || !(e.target instanceof Element)) return;
     if (e.key === 'Escape') {
       e.preventDefault(); e.stopImmediatePropagation();
-      const cancel = grid.querySelector('.wl-tailor [data-cancel]') || e.target.closest('.wl-edit')?.querySelector('[data-cancel]');
+      const cancel = grid.querySelector('.wl-tailor [data-cancel]');
       if (cancel) cancel.click(); else leave();
     } else if (grid.querySelector('.wl-tailor')||e.target===position) return;
     else if (e.code === 'KeyZ' && !e.repeat && !e.altKey && !e.metaKey && !e.ctrlKey && !e.target.closest('input,select')) {
@@ -140,14 +129,6 @@ function layout(){
   position.value=grid.scrollLeft;
   position.parentNode.hidden=max<=1;
   position.setAttribute('aria-valuetext',String(1+Math.round(grid.scrollLeft/(step||1))));
-  const first=grid.querySelector('[data-premium]');
-  const inShop=first&&first.getBoundingClientRect().left<=grid.getBoundingClientRect().left+grid.clientWidth*.5;
-  derpy.setAttribute('aria-pressed',String(!inShop));
-  premiumButton.setAttribute('aria-pressed',String(!!inShop));
-}
-function jump(node){
-  if(!node)return;
-  grid.scrollTo({left:node.offsetLeft-grid.firstElementChild.offsetLeft,behavior:'smooth'});
 }
 function turn(delta){
   const step=grid.children[1]?.offsetLeft-grid.children[0]?.offsetLeft;
@@ -202,7 +183,6 @@ function showOffer(id,trigger){
 }
 function offer(id){
   const tile=el('article','','wl-pet wl-locked'),scene=el('div','','wl-scene');
-  tile.dataset.premium=id;
   const name=speciesName(id,premium[id].name);
   scene.append(portrait({id,kind:'pet'}),el('span',t('pets.premium','Premium'),'wl-status'));
   const buy=el('button',t('pets.buy','Buy · $5'),'wl-main');
@@ -278,36 +258,8 @@ function stablePets() {
   return G.world?.stable ? G.sys.mount.stableInfo().filter(p => p.id !== 'bike') : [];
 }
 export function petCount() {
-  return (G.sys.real?1:0) + stablePets().length + (G.world?.pets?.list?.filter(q => pets.species(q.k)).length || 0);
+  return stablePets().length + (G.world?.pets?.list?.filter(q => pets.species(q.k)).length || 0);
 }
-function nameField(p, save) {
-  const line = el('div','','wl-name');
-  const name = el('h3',p.name);
-  const rename = iconButton(t('pets.rename', 'Rename {name}', { name: p.name }), menuIcon('Pencil'), edit);
-  function view() { line.replaceChildren(name,rename); }
-  function edit() {
-    const form = el('form','','wl-edit'), input = el('input');
-    input.setAttribute('aria-label',t('pets.name', 'Name of your {type}', { type: p.type }));
-    input.value = p.name;
-    input.maxLength = 16;
-    const ok = iconButton(t('pets.save', 'Save name'),menuIcon('SaveName'),null);
-    ok.type = 'submit';
-    const cancel = iconButton(t('pets.cancel', 'Cancel rename'),worldClose,() => { view(); rename.focus(); });
-    cancel.dataset.cancel = '';
-    form.onsubmit = e => {
-      e.preventDefault();
-      p.name = save(input.value.trim() || p.name);
-      name.textContent = p.name;
-      rename.setAttribute('aria-label',rename.title = t('pets.rename', 'Rename {name}', { name: p.name }));
-      view(); rename.focus();
-    };
-    form.append(input,ok,cancel);
-    line.replaceChildren(form);
-    input.focus(); input.select();
-  }
-  view(); return line;
-}
-
 // Work on a draft. The portrait uses exactly the gear the journey will save.
 function tailor(p,trigger){
   returnLeft=grid.scrollLeft;
@@ -318,6 +270,7 @@ function tailor(p,trigger){
   const controls={};
   let timer;
   function preview(){
+    if(!draft){scene.replaceChildren(portrait({id,kind:'pet',name:p.type}));return}
     const look={...(id==='cat_horse'?G.sys.mount.getLook():{}),outfit:{...draft}};
     scene.replaceChildren(portrait({id,kind:'pet',look}));
   }
@@ -334,13 +287,17 @@ function tailor(p,trigger){
     };
     label.append(input);fields.append(label);
   }
-  fields.append(el('h3',p.name));
-  field('body',t('pets.coat','Coat'));
-  field('trim',bear?t('pets.suit','Flight suit'):t('pets.trim','Accents'));
-  field('hat',t('slime.hat','Hat'));field('neck',t('slime.neck','Neckwear'));
-  if(bear){
-    fields.append(el('h3',t('pets.rocket','Rocket')));
-    field('hull',t('pets.hull','Hull'));field('fins',t('pets.fins','Nose and fins'));field('bands',t('pets.bands','Bands'));
+  const name=el('input'),label=el('label',t('pets.name','Name of your {type}',{type:p.type}));
+  name.type='text';name.maxLength=16;name.value=p.name;
+  label.append(name);fields.append(label);
+  if(draft){
+    field('body',t('pets.coat','Coat'));
+    field('trim',bear?t('pets.suit','Flight suit'):t('pets.trim','Accents'));
+    field('hat',t('slime.hat','Hat'));field('neck',t('slime.neck','Neckwear'));
+    if(bear){
+      fields.append(el('h3',t('pets.rocket','Rocket')));
+      field('hull',t('pets.hull','Hull'));field('fins',t('pets.fins','Nose and fins'));field('bands',t('pets.bands','Bands'));
+    }
   }
   const roll=el('button',t('slime.surprise','Surprise me'));
   roll.onclick=()=>{
@@ -355,9 +312,19 @@ function tailor(p,trigger){
   const cancel=el('button',t('pets.discard','Cancel'));
   cancel.dataset.cancel='';
   cancel.onclick=()=>{clearTimeout(timer);panel.remove();grid.scrollLeft=returnLeft;trigger.focus({preventScroll:true})};
-  done.onclick=()=>{clearTimeout(timer);G.sys.mount.dress(id,draft);fill()};
-  actions.append(roll,cancel,done);fields.append(actions);panel.append(scene,fields);
-  grid.append(panel);scroller.scrollTop=0;preview();controls.body.focus({preventScroll:true});
+  done.onclick=()=>{
+    clearTimeout(timer);
+    const next=name.value.trim();
+    if(next&&next!==p.name){
+      if(p.index!=null)pets.rename(p.index,next);
+      else G.sys.mount.rename(id,next);
+    }
+    if(draft)G.sys.mount.dress(id,draft);
+    fill();
+  };
+  if(draft)actions.append(roll);
+  actions.append(cancel,done);fields.append(actions);panel.append(scene,fields);
+  grid.append(panel);scroller.scrollTop=0;preview();(controls.body||name).focus({preventScroll:true});
 }
 
 function card(p) {
@@ -365,52 +332,49 @@ function card(p) {
   const wild = index != null, slime = id === 'pet_slime', mount = G.sys.mount;
   const tile = el('article', '', 'wl-pet' + (shown ? ' on' : ''));
   const scene = el('div','','wl-scene');
-  if(isPremium(id))tile.dataset.premium=id;
   const lead = wild && pets.outNow() === index;
   scene.append(portrait({ id, kind:'pet', name:p.type }),
     el('span',riding ? t('pets.riding', 'Riding') : lead ? t('pets.leader', 'Leader') :
       shown ? t('pets.active', 'With you') : t('pets.resting', 'Resting'),'wl-status'));
   const row = el('div','','wl-actions');
-  if(!wild&&dressable(id))action(t('pets.customize','Customize'),button=>tailor(p,button));
-  if(id==='dolphin_cat'){
-    const title=el('div','','wl-name');
-    title.append(el('h3',p.name));
-    tile.append(scene,title,el('small',travelLabel(id)));
-    if(G.sys.real.canRideCat){
-      action(riding?t('pets.dismount','Dismount'):t('pets.ride','Ride'),()=>{
-        toggle(false);
-        G.sys.real?.rideCat(!riding);
-      },'wl-main');
-    }else row.append(el('small',t('dive.waterOnly','Enter the ocean to ride')));
-    tile.append(row);
-    return tile;
-  }
-  tile.append(scene, nameField(p,value => wild ? pets.rename(index,value) : mount.rename(id,value)));
+  if(!wild)row.classList.add('wl-companion');
+  const title=el('div','','wl-name');
+  title.append(el('h3',p.name));
+  tile.append(scene,title);
   if(p.type!==p.name)tile.append(el('small',p.type));
   const skills=travelLabel(id,wild?pets.species(id):null);
-  if(skills) tile.append(el('small',skills));
+  if(skills&&!(slime&&shown)) tile.append(el('small',skills));
   if (wild && !G.sys.real) tile.append(el('small',animalPerk(id).label));
   function action(label,fn,cls) {
     const button = el('button',label,cls);
     button.onclick = () => fn(button);
     row.append(button); return button;
   }
+  const seaCat=id==='dolphin_cat'&&inWater(G);
+  if(seaCat&&G.sys.real?.canRideCat){
+    action(riding?t('pets.dismount','Dismount'):t('pets.ride','Ride'),()=>{
+      toggle(false);
+      G.sys.real.rideCat(!riding);
+    },'wl-main');
+  }
   const allowed=canSummon(G,id,wild?pets.species(id):undefined);
-  if(shown||allowed)action(shown ? t('pets.dismiss', 'Dismiss') : t('pets.summon', 'Summon'), () => {
+  if(!seaCat&&(shown||allowed))action(shown ? t('pets.unsummon', 'Unsummon') : t('pets.summon', 'Summon'), () => {
     if (wild) { if (shown) pets.home(index); else pets.call(index); }
     else if (!mount.manage(id,shown ? 'dismiss' : 'summon')) return;
+    else if (!shown && !slime) { toggle(false); return; }
     fill();
+  },'wl-main');
+  if(!slime)action(t('pets.customize','Customize'),button=>tailor(p,button));
+  if(slime&&shown&&allowed&&!G.sys.space)action(t('pets.fly','Fly'),()=>{
+    toggle(false);
+    if(!G.sys.pet.fly())emit('toast',{kind:'info',text:t('mount.ground','Call your companion outside on dry land.')});
   },'wl-main');
   if(!allowed&&!riding&&!wild){tile.append(row);return tile}
   if (slime) action(t('pets.customize', 'Customize'), () => {
     if (!shown && !mount.manage(id,'summon')) return;
     toggle(false); G.sys.pet.openStyler();
   });
-  else if (!wild) action(riding ? t('pets.dismount', 'Dismount') : t('pets.ride', 'Ride'), () => {
-    if (riding) { mount.dismount(); fill(); }
-    else if (mount.manage(id,'ride')) toggle(false);
-  });
-  else {
+  else if (wild) {
     if (allowed && shown && !lead) action(t('pets.makeLeader', 'Make leader'), () => { pets.call(index); fill(); });
     if (!shown && KIND[id]?.lays && !p.baby)
       action(t('pets.collect', 'Collect egg'), () => { pets.harvest(index); refreshEggs(); }).dataset.egg = index;
@@ -424,13 +388,7 @@ function card(p) {
 }
 function fillExtras() {
   extras.replaceChildren();
-  if (G.sys.real) {
-    const dive=divePets(G.sys.real.underwater?.companions);
-    dive.title=t('dive.petHint','Swim solo or choose By site for a sea turtle at reefs and a dolphin in open water.');
-    dive.querySelector('select').setAttribute('aria-description',dive.title);
-    extras.append(dive);
-    return;
-  }
+  if(G.sys.real)return;
   const barns = el('details'), visit = el('button',t('pets.visit', 'Visit farm'));
   barns.append(el('summary',t('pets.barns', 'Barns · Lamp Lane')));
   visit.onclick = () => {
@@ -449,14 +407,10 @@ function fill() {
     const species = pets.species(q.k);
     if (species) all.push({index, id:q.k, name:q.n, type:petType(q.k, species.name, q.b), shown:!q.rest, baby:q.b});
   });
-  if(G.sys.real){
-    const riding=!!G.sys.real.underwater?.cat,name=t('dive.cat','Cat Fish');
-    all.splice(3,0,{id:'dolphin_cat',name,type:name,riding,shown:riding});
-  }
+  const fish=all.find(p=>p.id==='dolphin_cat');
+  if(fish&&inWater(G))fish.shown=fish.riding=!!G.sys.real?.underwater?.cat;
   clearInterval(purchaseTimer);
   const unlocked=stablePets().filter(p=>isPremium(p.id));
-  const count=all.length+unlocked.length;
-  head.textContent=t('pets.count',{one:'{count} pet',other:'{count} pets'},{count});
   const cards=all.map(card);
   const specials=Object.keys(premium).map(id=>{
     const pet=unlocked.find(p=>p.id===id);
@@ -479,13 +433,11 @@ export function toggle(want, parent = null) {
   root.style.display = open ? 'flex' : 'none';
   goBack = open ? parent : null;
   back.hidden = !goBack;
-  scroller.querySelector('.pet-equipment')?.remove();
   if (open) {
     grid.scrollLeft=0;
-    scroller.prepend(G.sys.ui.petEquipment(()=>toggle(false)));
     fill(); fillExtras(); scroller.scrollTop = 0;
     refreshPets().then(changed=>{
-      if(changed&&open&&!grid.querySelector('.wl-tailor,.wl-edit'))fill();
+      if(changed&&open&&!grid.querySelector('.wl-tailor'))fill();
     });
     G.sys.input?.exitPointerLock();
   } else {

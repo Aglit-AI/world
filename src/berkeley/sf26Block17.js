@@ -51,21 +51,39 @@ function fourth(b,k){
       if(i%3===0)put(s-pitch/2,1.84,.2,.31,3.68,.44,stone)
     }
   }
-  // Double doors beside the long counter window.
+  // https://www.openstreetmap.org/node/5512661856 (2026 revision, high confidence POI).
+  // https://caseyspizzas.com/new-gallery — 4thstreet_open.jpg, year unknown.
+  // High confidence: black transom grid, pale slatted screens and warm sconces.
+  // Low confidence: retained door location, rail heights, sill depth and spacing
+  // in metres estimated. The close-up excludes the entrance and pavement.
   put(0,1.83,.09,12,3.66,.18,ink)
   const cuts=[-6,-3.72,-1.44,.84,3.12,4.21,5.3,6]
+  // Project the frame past the pane faces, with a low continuous door saddle.
+  for(const s of cuts)put(s,1.83,.225,.074,3.66,.09,ink)
+  put(0,2.83,.222,12,.075,.084,ink)
+  put(4.21,.015,.3,2.1,.03,.24,'#afa99d')
   for(let i=1;i<cuts.length;i++){
     const a=cuts[i-1],w=cuts[i]-a,s=a+w/2,door=i===5||i===6
     put(s,3.22,.2,w-.08,.72,.05,'#839799')
     put(s,1.44,.2,w-.09,2.71,.05,door?'#30434a':'#536569')
     if(door){
-      put(s+(i===5 ? .38 : -.38),1.12,.3,.04,.64,.1,milk)
-      put(s,.14,.24,w-.09,.19,.04,'#968878')
+      const pull=s+(i===5 ? .38 : -.38)
+      put(s,.135,.235,w-.08,.21,.056,'#596063')
+      put(s,2.48,.242,w-.08,.09,.068,ink)
+      for(const y of [.85,1.39])put(pull,y,.286,.04,.04,.13,'#929591')
+      put(pull,1.12,.347,.036,.58,.038,'#d4d0c7')
     }else if(i<=4){
-      put(s,.74,.24,w-.1,.39,.04,'#94603f')
-      put(s,.97,.29,w-.09,.09,.17,oak)
-      put(s,2.58,.24,.022,.46,.025,ink)
-      put(s,2.31,.26,.15,.12,.07,'#ffdc97')
+      put(s,.12,.232,w-.074,.24,.105,'#32383a')
+      put(s,.26,.257,w-.074,.04,.155,ink)
+      for(let row=0;row<7;row++)
+        put(s,.33+row*.09,.241,w-.09,.082,.032,row%2?'#e4b981':'#edc592')
+      for(const offset of [-.52,.52])put(s+offset,.595,.268,.042,.63,.025,oak)
+      put(s,.93,.25,w-.09,.05,.07,'#f2cd97')
+      put(s-.48,2.34,.24,.079,.12,.03,ink)
+      put(s-.53,2.29,.252,.126,.03,.031,ink)
+      put(s-.59,2.22,.251,.065,.13,.033,ink)
+      put(s-.59,2.15,.26,.17,.076,.052,ink)
+      put(s-.59,2.098,.259,.136,.028,.048,'#ffdd9c')
     }
   }
   signs.push({name:"CASEY'S",engraved:true,theme:{tint:milk},plaque:base+1.86,

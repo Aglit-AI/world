@@ -81,20 +81,16 @@ function localStory(real,area,lat,lon){
   }
 }
 export function arrivalChat(game, line) {
-  const counts=new Map();
+  // Keep greetings for this app load, including across travel and world changes.
+  const seen = new Set();
   function draw(key,options){
-    const previous=counts.get(key);
-    const n=options.length;
-    let i=Math.floor(Math.random()*(previous==null||n===1?n:n-1));
-    if(n>1&&previous!=null&&i>=previous)i++;
-    counts.set(key,i);
+    const i=Math.floor(Math.random()*options.length);
     return t((calLines[key]?'chat.cal.':'chat.walk.')+key+'.'+i,options[i]);
   }
   function announce(place,body){
     const greeting=t('chat.welcome','Welcome to {place}!',{place});
     line(/^Welcome to |^¡Bienvenid/i.test(body)?body:[greeting,body].filter(Boolean).join(' '));
   }
-  const seen = new Map();
   let guide, loading, candidate, active, next = 0, quietUntil = 0;
   // The game loop stops in hidden tabs. Drop pending work immediately too.
   document.addEventListener('visibilitychange', clear);
@@ -115,11 +111,6 @@ export function arrivalChat(game, line) {
     candidate?.request?.abort();
     candidate = null;
   }
-  function remember(id, until) {
-    seen.delete(id);
-    seen.set(id, until);
-    if (seen.size > 96) seen.delete(seen.keys().next().value);
-  }
   async function welcome(real, visit) {
     const request = visit.request = new AbortController();
     const timer = setTimeout(() => request.abort(), 6000);
@@ -131,11 +122,11 @@ export function arrivalChat(game, line) {
       const {city, id} = visit.area;
       active = id;
       const key = result?.district ? id : city;
-      if (seen.get(key) > now) return;
+      if (seen.has(key)) return;
       const place = result?.district || city;
       if(result?.fact)announce(place,result.fact);
-      remember(city, Infinity); // Missing tiles should never add a city greeting.
-      if (key !== city) remember(id, now + 300000);
+      seen.add(city); // Missing tiles should never add a city greeting.
+      seen.add(key);
       quietUntil = now + 12000;
     } catch {
       // Optional guide data can be unavailable offline. Avoid a request loop.
@@ -169,7 +160,7 @@ export function arrivalChat(game, line) {
     }
     candidate.last = now;
     if (candidate.request || now - candidate.since < (space ? 3000 : area.story||area.district ? 4000 : 10000)) return;
-    if (active === area.id || seen.get(area.id) > now) {
+    if (active === area.id || seen.has(area.id)) {
       if (area.district || area.story) active = area.id;
       return;
     }
@@ -185,15 +176,15 @@ export function arrivalChat(game, line) {
       };
       announce(area.place,[details[area.story],draw(area.story,calLines[area.story]||lines[area.story])].filter(Boolean).join(' '));
       active=area.id;
-      remember(active,now+180000);
-      remember(area.city,Infinity);
+      seen.add(active);
+      seen.add(area.city);
       quietUntil=now+30000;
       return;
     }
     if (space) {
       announce(area.place||t('chat.space','space'),area.greeting());
       active = area.id;
-      remember(active, now + 300000);
+      seen.add(active);
       quietUntil = now + 12000;
     } else void welcome(real, candidate);
   };

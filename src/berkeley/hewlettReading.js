@@ -5,6 +5,12 @@ import {handmade} from './handmade.js';
 
 // GTU library-bg.jpg and ref_desk.jpg, checked 2026-12-27. Only the public
 // first floor, up to the reference counter. No staff, lounge or stack route.
+// GTU photos published Nov 2023 by The Architect's Newspaper (checked 2026-12-28):
+// https://www.archpaper.com/wp-content/uploads/2023/11/A7402263.jpg
+// https://www.archpaper.com/wp-content/uploads/2023/11/B0000337.jpg
+// High confidence in dark mottled flooring and timber spindle chairs in the
+// photographed aisle. Low confidence in material, dimensions and transfer to
+// Scenic. Reuse the aisle-r3 study proportions only, not its unlocated room.
 export function hewlettReading(origin,floor,site,yaw){
   const group=new T.Group(),store=createStore(),kits=new Map(),parts=[],seats=[],furniture=[];
   const [x,z]=site(0),y=origin.y+floor;
@@ -15,7 +21,7 @@ export function hewlettReading(origin,floor,site,yaw){
     shell:'West-facing OSM rim, first-floor slab and concrete beam grid in GTU atrium view',
     reference:'GTU reference desk image, honey wood end panels, central column and counter',
     gallery:'GTU atrium view, framed work and slatted reveals. Blank mounts only',
-    study:'Public computer access in GTU visitor policy. Seating inferred from desk scale',
+    study:'GTU visitor computer access. A7402263 spindle seating, estimated spacing and desk supports',
     lighting:'Linear ceiling fittings in GTU reference image'
   };
   Object.assign(group.userData,handmade,{revision,estimated:true,trainingEligible:false,verifiedArea:0,parts});
@@ -25,18 +31,18 @@ export function hewlettReading(origin,floor,site,yaw){
     const [a,b]=site(u,v);
     const climb=solid&&zone!=='shell';
     if(climb&&/^(reference\/desk|study\/bench|study\/seat|gallery\/plinth)/.test(id))furniture.push([u,v,w,d]);
-    const finish=id==='shell/floor'?'tile':color===stone||color===ash?'matte':
+    const finish=id==='shell/floor'?'mottle':color===stone||color===ash?'matte':
       color===oak||color===edge?'grain':'plain';
     if(!kits.has(finish))kits.set(finish,miniature());
     const kit=kits.get(finish);
     if(solid)store.add(box(origin.x+a,origin.z+b,w/2,d/2,yaw,y+h-t/2,y+h+t/2,climb?'thing':'smooth',{noGrip:!climb}));
     const first=parts.length;
-    parts.push({id:'gtu/scenic/'+id,revision,finish,confidence:1,roomId:"gtu/scenic/1",bounds:[u,h,v,w,t,d],basis:basis[zone],next:'Check '+zone+' against a current visitor-level plan or oblique photo',
+    parts.push({id:'gtu/scenic/'+id,revision,finish,confidence:1,roomId:"gtu/scenic/1",bounds:[u,h,v,w,t,d],basis:id==='shell/floor'?'A7402263 and B0000337 dark mottled finish, estimated at Scenic':basis[zone],next:'Check '+zone+' against a current visitor-level plan or oblique photo',
       estimated:true,trainingEligible:false,verifiedArea:0,glass:false,kind:'opaque',visibility:0,transmission:0,
       collision:climb?'thing':solid?'solid':id==='shell/floor'?'pilot surface':'detail',index:first});
     kit.box(color,u,h,v,w,t,d);
   }
-  part('shell/floor',stone,-6,-.09,0,12,.18,12);
+  part('shell/floor','#605852',-6,-.09,0,12,.18,12);
   part('shell/ceiling',ash,-6,3.62,0,12,.24,12,true);
   part('shell/back',ash,-11.9,1.75,0,.2,3.5,12,true);
   for(const s of [-1,1]){
@@ -75,15 +81,26 @@ export function hewlettReading(origin,floor,site,yaw){
     part('reference/screen'+s,steel,-8.78,1.46,s*1.4,.09,.42,.61);
   }
   part('study/bench',oak,-4.8,.74,4.45,5.3,.12,1,true);
+  // Four end legs leave all three knee spaces open. Dimensions in metres
+  // are estimates. Keep the centre aisle and 2.4 m Scenic opening clear.
+  for(const end of [-1,1])for(const side of [-1,1]){
+    part('study/support'+end+'/'+side,edge,-4.8+end*2.46,.34,4.45+side*.38,.1,.68,.1,true);
+  }
   for(let i=0;i<3;i++){
     const u=-3.1-1.7*i;
-    part('study/support'+i,edge,u,.34,4.45,.15,.68,.89,true);
     part('study/stand'+i,steel,u,.95,4.57,.12,.3,.13);
     part('study/monitor'+i,steel,u,1.25,4.57,.7,.43,.09);
     part('study/keys'+i,steel,u,.824,4.16,.52,.034,.17);
-    seats.push({x:u,y:0,z:3.39,yaw:0,width:.61,height:.48});
-    part('study/seat'+i,edge,u,.24,3.39,.61,.48,.62,true);
-    part('study/back'+i,oak,u,.7,3.12,.61,.53,.09,true);
+    const v=3.56,width=.46,depth=.45;
+    seats.push({x:u,y:0,z:v,yaw:0,width,height:.48});
+    part('study/seat'+i,edge,u,.45,v,width,.06,depth,true);
+    for(const dx of [-.17,.17])for(const dz of [-.177,.177]){
+      part('study/leg'+i+'/'+dx+'/'+dz,edge,u+dx,.21,v+dz,.035,.42,.035,true);
+    }
+    for(let k=-2;k<=2;k++){
+      part('study/spindle'+i+'/'+k,edge,u+.085*k,.69,v-.19,.026,.42,.026);
+    }
+    part('study/back'+i,oak,u,.932,v-.19,width,.064,.066,true);
   }
   const meshes=[];
   for(const [key,kit] of kits){
@@ -133,12 +150,14 @@ function finishMap(key){
   for(let j=0;j<64;j++)for(let i=0;i<64;i++){
     const u=i*Math.PI/32,v=j*Math.PI/32;
     const level=key==='grain'?236+9*Math.sin(13*v+Math.sin(u))+5*Math.cos(21*v+2*Math.sin(2*u)):
-      key==='tile'?(i%32===0||j%32===0?206:243+3*Math.cos(2*u+v)):
+      key==='mottle'?235+5*Math.cos(3*u+2*v)+4*Math.sin(7*v-u)+
+        6*Math.sin(13*u+19*v)*Math.cos(12*v-9*u)+4*Math.cos(21*u-17*v):
       245+4*Math.cos(9*u+17*v)*Math.sin(23*v-u);
     data.set([level,level,level,255],4*(64*j+i));
   }
   const map=new T.DataTexture(data,64,64);
   map.wrapS=map.wrapT=T.RepeatWrapping;
+  if(key==='mottle')map.anisotropy=4;
   map.generateMipmaps=true;map.minFilter=T.LinearMipmapLinearFilter;
   map.magFilter=T.LinearFilter;map.needsUpdate=true;
   maps.set(key,map);

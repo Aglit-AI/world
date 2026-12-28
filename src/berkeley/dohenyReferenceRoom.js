@@ -1,3 +1,6 @@
+// https://libraries.usc.edu/sites/default/files/2021-09/Doheny%20Memorial%20Library%20self-guided%20tour%20brochure.pdf#page=4
+// USC 2021 p4: room placement high confidence. Tile pitch, chair joinery,
+// and clearances estimated (low confidence), not surveyed dimensions.
 // USC Times reference room. Tour p4, 2017 DML 121 report p50,
 // USC Today GR55267. Estimated dimensions in the entrance frame.
 import * as T from 'three';
@@ -54,10 +57,16 @@ export function referenceRoom({group,part:solidPart,rooms,doors,features,furnitu
       for(const k of [-1,1]){
         box(walnut,x+k*2,landing+.37,d,.16,.74,1.1);
         for(const offset of [-1.55,0,1.55]){
-          box(walnut,x+offset,landing+.45,d+k*.96,.55,.1,.53);
-          box(walnut,x+offset,landing+.7,d+k*1.19,.55,.55,.09);
+          part(walnut,x+offset,landing+.45,d+k*.96,.55,.1,.53,true);
+          // Rear uprights carry the back. Leave daylight under each seat.
+          for(const edge of [-.23,.23]){
+            box(walnut,x+offset+edge,landing+.2,d+k*.75,.065,.4,.065);
+            box(walnut,x+offset+edge,landing+.2,d+k*1.17,.065,.4,.065);
+            box(walnut,x+offset+edge,landing+.735,d+k*1.17,.065,.47,.065);
+          }
+          box(walnut,x+offset,landing+.84,d+k*1.17,.395,.23,.055);
         }
-        part(walnut,x,landing+.23,d+k*.96,3.7,.42,.16,true);
+        part(walnut,x,landing+.655,d+k*.54,3.84,.13,.09,true);
       }
     }
   }
@@ -104,15 +113,24 @@ export function referenceRoom({group,part:solidPart,rooms,doors,features,furnitu
   const power={value:1};
   // Evaluate the closest three rows of diffusers. Room-local light
   // cannot leak through unrelated buildings, the courtyard or other levels.
-  mesh.material.customProgramCacheKey=()=> 'dml-reference-1';
+  mesh.material.customProgramCacheKey=()=> 'dml-reference-2';
   mesh.material.onBeforeCompile=shader=>{
     shader.uniforms.dmlPower=power;
+    shader.uniforms.dmlFloor={value:landing};
     const vary='varying vec3 dmlP,dmlN;\n';
     shader.vertexShader=vary+shader.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\n dmlP=position;dmlN=normal;');
-    shader.fragmentShader=vary+'uniform float dmlPower;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
-      if(abs(dmlP.y-1.44)<.005 && dmlN.y>.95)
-        outgoingLight*=mix(vec3(.28,.17,.14),vec3(1.),mod(floor(dmlP.x/.74)+floor(dmlP.z/.74),2.));
+    shader.fragmentShader=vary+'uniform float dmlPower,dmlFloor;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+      // Integrate each checker across the pixel footprint before lighting.
+      vec2 tile=dmlP.xz/.74;
+      vec2 span=max(fwidth(tile),vec2(.0001));
+      if(abs(dmlP.y-dmlFloor)<.005 && dmlN.y>.95){
+        vec2 lo=abs(mod(tile-.5*span,2.)-1.);
+        vec2 hi=abs(mod(tile+.5*span,2.)-1.);
+        vec2 wave=(lo-hi)/span;
+        diffuseColor.rgb*=mix(vec3(.28,.17,.14),vec3(1.),clamp(.5-.5*wave.x*wave.y,0.,1.));
+        outgoingLight*=mix(vec3(.28,.17,.14),vec3(1.),clamp(.5-.5*wave.x*wave.y,0.,1.));
+      }
       float bay=clamp(floor((-dmlP.x-22.95)/4.72+.5),0.,8.);
       float energy=0.;
       for(int row=-1;row<=1;row++){

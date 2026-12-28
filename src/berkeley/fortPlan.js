@@ -1,8 +1,29 @@
 // Fort Wood, Liberty Island. The entrance returns, paired columns, staircase,
 // upper gallery and level names are based on the NPS visitor photo sequence.
-// All metric fits and the approach alignment within the 11-point model are
-// estimates. The lift sequence above 1P and restricted spaces are omitted.
-export const fort={half:5.9,depth:14,entry:31,rise:3.6,start:4.5,end:11.1,flight:2.25,edge:3.7,balcony:2.8};
+// The door axis and terrace are fitted to the 2014 USGS New Jersey cloud.
+// Room dimensions remain estimates. The stair ends at 1P below the terrace.
+export const fort={half:5.9,depth:14,entry:38.35,rise:3.6,start:4.5,end:11.1,flight:2.25,edge:3.7,balcony:2.8,
+  yaw:.575,terrace:7.7};
+// Outer masonry relative to the surveyed pedestal. The eleven points are
+// unequal. The short edge at the rear is the recessed entrance, facing -Z.
+export const fortWall=[
+  [-46.8,-11.5],[-35.8,0.1],[-47.2,10.9],[-34,17],
+  [-34,36.4],[-18.4,33.4],[0.1,52.3],[17.7,34.2],
+  [33.7,36.9],[33.3,17.8],[45.8,10.3],[34.5,-0.4],
+  [44.8,-12],[32.6,-17.2],[33,-33.3],[17,-33.5],
+  [10.3,-46.9],[2.5,-38.35],[-3,-38.35],[-11.4,-46.5],
+  [-17.2,-33.4],[-33.6,-33.7],[-33.9,-17.3]
+];
+export function fortDistance(u,v){
+  let inside=false,nearest=Infinity;
+  for(let i=0,j=fortWall.length-1;i<fortWall.length;j=i++){
+    const [x,z]=fortWall[j],[a,b]=fortWall[i],dx=a-x,dz=b-z;
+    if((b>v)!==(z>v)&&u<x+dx*(v-z)/dz)inside=!inside;
+    const t=Math.max(0,Math.min(1,((u-x)*dx+(v-z)*dz)/(dx*dx+dz*dz)));
+    nearest=Math.min(nearest,(u-x-t*dx)**2+(v-z-t*dz)**2);
+  }
+  return inside?0:Math.sqrt(nearest);
+}
 const {half,depth,rise,start,end,flight,edge,balcony}=fort;
 const room=(x,z,w,d,kind='hall')=>({x,z,w,d,kind});
 const floor=(id,y,rooms,doors,features,furniture)=>({

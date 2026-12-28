@@ -1,7 +1,7 @@
 import {premium,isPremium} from '../pet/catalog.js';
 import {ownsPet,refreshPets} from '../pet/shop.js';
 import {outfit} from '../pet/outfits.js';
-import {abilities,inWater,canSummon,enginePower} from '../pet/travel.js';
+import {poseFish,abilities,inWater,canSummon,enginePower} from '../pet/travel.js';
 // =============================================================================
 import {t as translate} from '../i18n.js';
 // World: mount/index.js — everybody's own Duck Horse (MOUNT.md).
@@ -30,7 +30,7 @@ const voices = () => !ship && m?.look.form!==buffalo && m?.look.form!==bear && m
 const say = (t) => { const u = G.sys.ui; if (u && u.toast) u.toast(t, 'info'); };
 
 let scene = null, playing = false, m = null;
-const cat='cat_horse', buffalo='winged_buffalo', bear='galactic_bear', bike='bike';
+const fish='dolphin_cat', cat='cat_horse', buffalo='winged_buffalo', bear='galactic_bear', bike='bike';
 // the Duck Horse in the world: where it is, where it is heading, and what it is doing
 const s = { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0, vy: 0, speed: 0, shown: false, coming: false, riding: false, air: false,
   swim: false, stillT: 0, stepT: 0, purrT: 12, stuck: 0, noRideT: 0, detailT: 0, odd: false, hint: false };
@@ -53,10 +53,11 @@ function rebuild(look) {
 // Retain the player's original title choice and their custom Duck Horse look.
 function setupStable(){
   const w=G.world,old=w.stable,choice=isPremium(w.companion)?'':mountLook(w.mount,w.companion).form||'';
-  const valid=id=>ownsPet(id)||id===cat||id===buffalo||id===bear||id===bike||!!choice&&id===choice;
+  const valid=id=>id===fish&&!!G.sys.real||ownsPet(id)||id===cat||id===buffalo||id===bear||id===bike||!!choice&&id===choice;
   const resume=old?.choice===choice&&valid(old.active);
   const active=resume?old.active:choice||cat;
-  const shown=resume?old.shown===true:!!choice;
+  // A starter mount is available in Pets, but only a saved summon replaces the slime.
+  const shown=resume&&old.shown===true;
   const farm=Array.isArray(old?.farm)?[...new Set(old.farm.filter(id=>(valid(id)||id==='pet_slime'&&!choice)&&(!shown||id!==active)))]:[];
   w.stable={choice,active,shown,farm,names:old?.names || {}};
   if (shown || w.pets?.list?.some(q=>q && !q.rest)) G.sys.pet.setLook({stay:true});
@@ -74,15 +75,23 @@ function stableInfo(){
   }
   const extra = companion(choice);
   if (extra) entries.push({id:choice,name:extra.name,type:'Companion'});
-  if(G.sys.pet)entries.push({id:'pet_slime',name:G.sys.pet.getLook().name,type:'Slime'});
+  if(G.sys.real){
+    const name=translate('dive.cat','Cat Fish');
+    entries.push({id:fish,name,type:name});
+  }
+  if(G.sys.pet)entries.unshift({id:'pet_slime',name:G.sys.pet.getLook().name,type:'Slime'});
   entries.push({id:bike,name:'Bicycle',type:'Bicycle'});
   for(const p of entries){
     if(p.id!==cat&&p.id!=='pet_slime')p.name=cleanName(G.world.stable.names[p.id],p.name);
-    p.shown=p.id==='pet_slime'?!G.sys.pet.getLook().stay:p.id===active&&shown;
+    p.shown=p.id==='pet_slime'?!!activeSlime():p.id===active&&shown;
     p.farm=!p.shown&&farm.includes(p.id);
     p.riding=p.id!=='pet_slime'&&p.shown&&s.riding;
   }
   return entries;
+}
+function activeSlime(){
+  const pet=G.sys.pet.companion();
+  return pet&&!pet.look.stay?pet:null;
 }
 function visibleCompanion(){
   const stable=G.world?.stable;
@@ -125,6 +134,8 @@ function manage(id,action){
   }
   if(bring&&(!canSummon(G,id)||noRideHere()||G.player.deck)){say(translate('mount.ground','Call your companion outside on dry land.'));return false}
   if(bring&&id===bike&&!canCycle()){say(translate('mount.bike','Call your bicycle on dry ground.'));return false}
+  if(action==='ride'&&id===fish)return false;
+  if(action==='ride'&&id==='pet_slime')return G.sys.pet.fly();
   if(action==='ride'&&(G.combat.inCombat||G.player.seat||G.player.action||G.player.carryMul&&G.player.carryMul!==1)){
     say(translate('mount.busy','Finish your current action before riding.'));return false;
   }
@@ -140,6 +151,7 @@ function manage(id,action){
     stable.shown=true;s.coming=false;
     s.vx=s.vz=s.vy=s.stuck=s.speed=0;s.air=s.swim=false;
     arrive(true);
+    if(action==='summon' && id!==bike && id!==fish) rideHint();
     if(action==='ride'||G.sys.space?.airborne&&id===bear){
       mount();
       if(G.sys.space?.airborne){
@@ -182,10 +194,16 @@ const depth = (x, z) => -heightAt(x, z);
 
 // ---- the player's own commands ----
 /** Z / the touch button: call it, get up, get down. */
+function rideHint(){
+  if(!G.sys.space && document.documentElement.classList.contains('world-keyboard'))
+    say(translate('pets.rideHint','Press R to ride and R again to dismount.'));
+}
 export function call() {
   if (G.sys.space || !playing || !m || G.mode !== 'play' || G.uiHold || isOpen()) return false;
   if (s.riding) { dismount(); return true; }
   if(inWater(G))return false;
+  if(activeSlime())return G.sys.pet.fly();
+  if(m.look.form===fish)return !G.world.stable.shown&&manage(fish,'summon');
   const p = G.player;
   if (m.look.form === bike && !canCycle()) return false;
   if (p.deck) { say(translate('mount.land','Your companion would rather stay on land.')); return false; }                  // aboard a skiff (sea/)
@@ -194,7 +212,7 @@ export function call() {
   const stable=G.world.stable;
   if(G.sys.pet.companion()?.s.held)return false;
   emit('pet:select',{kind:'mount'});
-  if(!stable.shown){stable.shown=true;stable.farm=stable.farm.filter(k=>k!==stable.active);remember()}
+  if(!stable.shown){if(stable.active!==bike)rideHint();stable.shown=true;stable.farm=stable.farm.filter(k=>k!==stable.active);remember()}
   const d = Math.hypot(s.x - p.pos.x, s.z - p.pos.z);
   if (s.shown && d < 3.2 && !s.swim) { mount(); return true; }
   if (!s.shown || d > 40) arrive();
@@ -275,6 +293,7 @@ function positionVehicle(dt=0,yaw=G.cam.yaw+Math.PI,pitch=-G.cam.pitch,bank=0,ve
 
 }
 function mount() {
+  if(!ship&&m.look.form===fish)return;
   if(inWater(G)){s.coming=false;return}
   const p = G.player;
   if (!ship && m.look.form === bike && !canCycle()) { s.coming = false; return; }
@@ -284,10 +303,9 @@ function mount() {
   if(ship?.userData.car){p.ride={h:0,car:true};p.rideMul=2.8;p.rideJump=1;}
   else if(ship||m.look.form===bear){
     p.ride={h:ship?14:m.seatY,flight:true,space:true,rocket:!!ship,descending:false};
-    if(ship){
-      p.ride.contact=ship.userData.contact;
-      p.ride.takingOff=!G.sys.space&&p.grounded;
-    }
+    // Both space mounts launch on boarding. Summoning never starts a burn.
+    p.ride.takingOff=G.sys.space ? !G.sys.space.airborne : p.grounded;
+    if(ship)p.ride.contact=ship.userData.contact;
   }
   else if (m.look.form === bike) { p.ride.bike = true; p.rideJump = 1; }
   s.x = p.pos.x; s.z = p.pos.z; s.yaw = p.yaw;
@@ -380,17 +398,26 @@ function place() {
   m.root.rotation.set(0,s.yaw,0,'YXZ');
 }
 
-/** The interactable: "Ride", and for a moment after getting down, "Make it yours". */
+// Keep the saddle available on R even when another interaction owns the prompt.
 function offered() {
-  if (!s.shown || s.riding || G.mode !== 'play' || G.combat.inCombat || G.uiHold || noRideHere() || s.swim) return false;
-  const p = G.player, d = Math.hypot(s.x - p.pos.x, s.z - p.pos.z); if (d > 3) return false;
-  for (const it of G.interactables) if (it !== post && it.enabled && !it.auto && Math.hypot(it.x - p.pos.x, it.z - p.pos.z) < 2.6 + (it.radius || 0)) return false;
-  return true;
+  if (!playing || !m || G.mode !== 'play' || G.uiHold || isOpen() || G.sys.space || G.combat.inCombat) return false;
+  if (s.riding) return true;
+  const p = G.player;
+  if(activeSlime())return !noRideHere() && G.sys.pet.canFly();
+  return m.look.form!==fish && s.shown && !s.swim && !noRideHere() && !p.deck && !p.seat && !p.action &&
+    !(p.carryMul && p.carryMul !== 1) && !G.sys.pet.companion()?.s.held &&
+    Math.abs(s.y - p.pos.y) <= 3.6 && Math.hypot(s.x - p.pos.x, s.z - p.pos.z) <= 4.5;
 }
 function use() {
-  const journal=G.sys.wildlife?.journal;
-  if(journal && !m.look.form && journal.meet({id:'cat_horse',name:'Duck Horse'}))return true;
-  if (!s.riding) { mount(); return true; } return false; }
+  if (!offered()) return false;
+  if(!s.riding&&activeSlime())return G.sys.pet.fly();
+  if (s.riding) dismount();
+  else {
+    if (!m.look.form) G.sys.wildlife?.journal.meet({id:'cat_horse',name:'Duck Horse'},undefined,undefined,{showDetails:false});
+    mount();
+  }
+  return true;
+}
 
 export function update(dt) {
   if (btn) btn.hidden = !(playing && G.mode === 'play' && !G.uiHold && !isOpen());
@@ -415,10 +442,21 @@ export function update(dt) {
   if (G.world.stable.shown && !s.riding && !noRideHere() && !G.player.deck &&
       (!s.shown || Math.hypot(s.x - G.player.pos.x, s.z - G.player.pos.z) > 36)) arrive(true);
   if (s.riding) rideFrame(dt);
+  const slime=!s.riding&&activeSlime();
+  post.prompt = slime ? 'Fly' : s.riding ? 'Dismount' : 'Ride';
+  post.label = ship ? '' : (slime||m).look.name;
+  const target=slime?.s||s;
+  post.x=target.x;post.y=target.y;post.z=target.z;
+  post.enabled = offered();
+  if (!G.interactables.includes(post)) G.interactables.push(post);
   if(ship){positionVehicle(dt,G.cam.yaw+Math.PI,-G.cam.pitch-.245,clampBank());return;}
   if (!s.riding && s.shown) walkFrame(dt);
-  if (!s.shown) { post.enabled = false; return; }
+  if (!s.shown) {
+    if(!slime)post.enabled=false;
+    return;
+  }
   place();
+  if(m.look.form===fish)poseFish(m.root,s,dt,s.swim);
   st.power=localBurn(dt);
   if(G.player.ride?.space){
     if(s.air)bearAttitude(dt,clampBank());
@@ -438,16 +476,12 @@ export function update(dt) {
   if (lvl < 2 || s.odd) m.tick(lvl < 2 ? dt : dt * 2, st);
   m.root.visible = dc < 140;
   // sounds: paws, a purr now and then when you stand with it
-  if (m.look.form !== bike && m.look.form !== bear && s.speed > 0.6 && !s.air && !s.swim) {
+  if (m.look.form !== bike && m.look.form !== bear && m.look.form !== fish && s.speed > 0.6 && !s.air && !s.swim) {
     s.stepT -= dt * (s.speed > 7 ? 3.4 : 1.6 + s.speed * 0.45);
     if (s.stepT <= 0) { s.stepT = 1; sfx.step(s.x, s.z, { hard: s.speed > 7 ? 0.7 : 0.2, vol: s.riding ? 0.3 : 0.25 }); }
   }
   const near = Math.hypot(s.x - p.pos.x, s.z - p.pos.z) < 4;
   if (!m.look.form && st.still && near && !st.fight) { s.purrT -= dt; if (s.purrT <= 0) { s.purrT = 18 + Math.random() * 14; if (voices()) (Math.random() < 0.7 ? sfx.purr : sfx.meow)(s.x, s.z, { pitch: pitch() }); } }
-  // the prompt
-  post.prompt = !m.look.form && !G.sys.wildlife?.journal.seen('cat_horse') ? 'Examine' : 'Ride';
-  post.x = s.x; post.y = s.y; post.z = s.z; post.label = m.look.name;
-  post.enabled = offered(); if (!G.interactables.includes(post)) G.interactables.push(post);
 }
 export function frame(dt) { friends.update(dt); tell(dt); return false; }
 
@@ -499,9 +533,13 @@ function start() {
   if (!G.interactables.includes(post)) G.interactables.push(post);
 }
 function onKey(e) {
-  if (e.code !== 'KeyZ' || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (!['KeyR','KeyZ'].includes(e.code) || e.metaKey || e.ctrlKey || e.altKey || e.isComposing || e.defaultPrevented || e.repeat) return;
   const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
-  if (!e.repeat && !e.defaultPrevented) call();
+  if (e.code === 'KeyZ') { call(); return; }
+  if (t?.tagName === 'SELECT' || !use()) return;
+  // Consume only a successful saddle action before the parry and brace listeners.
+  e.preventDefault();
+  e.stopImmediatePropagation();
 }
 // Store flight direction independently of the camera and the ground
 // animation, which writes the mount transform every frame.
@@ -523,7 +561,7 @@ function bearAttitude(dt,bank,velocity=G.player.vel,power=0){
 export function init(ctx) {
   scene = ctx.scene; friends.init(scene); touchButton();
   const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = new URL('./mount.css', import.meta.url).href; document.head.append(css);
-  addEventListener('keydown', onKey);
+  addEventListener('keydown', onKey, true);
   on('game:start', start);
   on('mode:changed', ({ mode }) => { if (mode === 'title' || mode === 'boot') { finishExit(); if (s.riding) dismount(); playing = false; show(false); m?.dispose(); m = null; sentModel = null; friends.clear(); } });
   on('player:teleport', () => {
@@ -535,6 +573,6 @@ export function init(ctx) {
   on('hero:down', () => { if (s.riding) dismount(true); });
   on('mode:changed',({mode})=>{if(mode==='title'||mode==='boot')pastureMounts(scene,[],0)});
   on('pet:select', ({kind})=>{if(kind!=='mount')restMount()});
-  G.sys.mount = { flightRoots:()=>ship?[ship]:s.riding&&m?[m.root]:[], syncRocket(...args){if(ship)positionVehicle(...args);else if(args.length)bearAttitude(args[0],args[3],args[4],args[5]);}, rideVehicle, rideRocket:rideVehicle, visibleCompanion, dress, rename, call, dismount, isRiding, isOpen, getLook, riding, buildCatHorse, cleanLook, stableInfo, manage };
+  G.sys.mount = { flightRoots:()=>ship?[ship]:s.riding&&m?[m.root]:[], syncRocket(...args){if(ship)positionVehicle(...args);else if(args.length)bearAttitude(args[0],args[3],args[4],args[5]);}, rideVehicle, rideRocket:rideVehicle, ridePrompt:()=>post?.enabled ? post : null, visibleCompanion, dress, rename, call, dismount, isRiding, isOpen, getLook, riding, buildCatHorse, cleanLook, stableInfo, manage };
   window.__mount = { ...G.sys.mount, mount: () => mount(), state: () => ({ ...s }), friends };
 }

@@ -2472,7 +2472,6 @@ function onKeyDown(e) {
     case HUNT_KEYS.hone: if (slateOpen()) startHone(); break;
     case HUNT_KEYS.aim: if (run) cycleAim(e.shiftKey ? -1 : 1); break;
     case HUNT_KEYS.pulse: if (run) pulse(); break;
-    case HUNT_KEYS.book: if (!G.uiHold && !e.defaultPrevented && slateOpen()) openPanel('book'); break;
     case HUNT_KEYS.brace: bracePress(); break;          // read passively: the key belongs to the timed defence
     default: break;
   }

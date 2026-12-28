@@ -1,8 +1,12 @@
+import {belowFloor,floorCutout} from './campusFloorMask.js';
+import {northCampusWalks} from './northCampusWalks.js';
 import {esplanadeWalk} from './esplanadeWalk.js';
 import {physicsAccess,physicsGrounds} from './physicsGrounds.js';
 import {sodaAccess,sodaGrounds} from './sodaGrounds.js';
 import {maskCorySteps,onCorySteps} from './corySteps.js';
 import {durantGarden} from './durantGarden.js';
+import {doeLeafLitter} from './doeTerracePlanting.js';
+import {havilandPath} from './havilandPath.js';
 import {campusTrees,plantingMasks} from './campusTrees.js';
 import {groundChunks} from './groundChunks.js';
 import {factoryGround} from './gladeSite.js';
@@ -227,7 +231,7 @@ function crossings(city,paths,creeks,ground,wet){
 
 // A single signed distance field lets flagstones, the dirt margin and the
 // grass cutoff share a boundary even where several survey paths intersect.
-export async function landscape(city,data,heightAt,kit,rand,offset,stream){
+export async function landscape(city,data,heightAt,kit,rand,offset,stream,lighting){
   const W=1701,H=1601;
   const lanes=new Float32Array(W*H).fill(-3);
   // Reuse the creek mask for the static road fallback. The detailed paint
@@ -306,8 +310,10 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream){
     const i=Math.round((x+510)*2),j=Math.round((z+445)*2);
     return i<0||i>=W||j<0||j>=H||stones&&surface[j*W+i]>=2?-3:lanes[j*W+i];
   };
-  const flagstones=(x,z)=>onCorySteps(x,z)?-3:inside(x,z,true);
+  const flagstones=(x,z)=>onCorySteps(x,z)||belowFloor(x,z)?-3:inside(x,z,true);
+  northCampusWalks(lanes,surface,W,colors.push('#b9b7b1')-1);
   const soil=(x,z,pad=0)=>{
+    if(belowFloor(x,z))return false;
     // Mining Circle basin and its coping, Alameda County 2021 returns.
     if((x-75.01)**2+(z+180.55)**2<(9.15+pad)**2)return false;
     // Class of 1877 sundial in esplanade.js. Cover the rotated slab and rounded ends.
@@ -322,10 +328,12 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream){
   const physics=physicsAccess(data,lanes,W);
   const esplanade=esplanadeWalk(city,heightAt,lanes,surface,colors,W);
   plantingMasks.set(data.treeFits,soil);
-  const occluders=campusTrees(data,kit,rand,heightAt,inside,soil);
+  const occluders=campusTrees(data,kit,rand,heightAt,inside,soil,city,offset);
   durantGarden(city,data,kit,heightAt,soil,occluders);
   sodaGrounds(data,kit,heightAt,soil,occluders,{surface,colors,W});
   if(physics)city.userData.physicsGrounds=physicsGrounds(data,kit,heightAt,soil,occluders);
+  doeLeafLitter(data,soil,surface,colors,W);
+  havilandPath(city,data,heightAt,offset,lighting,lanes,surface,colors,W);
   // The Memorial Pool walk, its approaches and the Glade paths share the
   // survey's lane mask. Mark only bare pedestrian samples as hard paving
   // so pavingRows cannot lay village flagstones over them. Preserve the
@@ -362,7 +370,7 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream){
     const base=Math.round((j+.5)*(H-1)/res)*W;
     for(let i=0;i<res;i++){
       const k=base+Math.round((i+.5)*(W-1)/res);
-      if(surface[k]||lanes[k]>=0)alpha[(j*res+i)*4+3]=0;
+      if(surface[k]||lanes[k]>=0||belowFloor((i+.5)*850/res-510,(j+.5)*800/res-445))alpha[(j*res+i)*4+3]=0;
     }
   }
   const geo=new T.PlaneGeometry(850,800,340,320);geo.rotateX(-Math.PI/2);geo.translate(-85,0,-45);
@@ -371,6 +379,15 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream){
   if(offset){ground.rect.x+=offset.x;ground.rect.y+=offset.z}
   geo.computeVertexNormals();
   const turf=terrainMat(ground);
+  const shade=turf.onBeforeCompile,program=turf.customProgramCacheKey();
+  turf.customProgramCacheKey=()=>program+'-floor-cut';
+  turf.onBeforeCompile=shader=>{
+    shade(shader);
+    shader.fragmentShader=shader.fragmentShader.replace('#include <clipping_planes_fragment>',`
+      #include <clipping_planes_fragment>
+      ${floorCutout('vWP.xz-uGR.xy-vec2(510.,445.)')}
+    `);
+  };
   if(offset){
     // Composite just the survey margin over the mapped land. Stay in the
     // opaque pass so paths, players, water and glass still use the turf depth.
@@ -387,6 +404,7 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream){
       `);
     };
   }
+  if(offset)lighting?.receive(turf);
   city.add(groundChunks(geo,turf,offset?-1:0).root);
   // One rolling 100 m grass patch covers both surveyed and live tile terrain.
   // Keep the height grid aligned with both the 2.5 m and the 10 m triangles.
@@ -541,6 +559,7 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream){
       do { part=laying.job.next(); } while(!part.done && performance.now()<until);
       if(part.done){
         const mesh=part.value;
+        lighting?.receive(mesh.material);
         paving.add(mesh);
         patches.set(laying.key,{i:laying.i,j:laying.j,mesh});
         laying=null;

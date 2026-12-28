@@ -30,6 +30,9 @@ export function doorLeaf(store, x, y, z, yaw, center = 0) {
   };
 }
 
+// A low crown is a one-way foothold, never a trunk, wall or ceiling.
+// The same contact carries the plant identity for Examine.
+const foliage = q => q.low && q.kind === 'plant';
 const _l = { d: 0, x: 0, z: 0, u: 0, v: 0 };
 /** How far (x, z) is from the footprint of q (0 inside). _l keeps the nearest point, in world metres and in the solid's own. */
 function near(q, x, z) {
@@ -55,7 +58,7 @@ const HEAD = 1.15, under = (q) => (q.sampleTop && q.kind === 'roof' && !q.bounda
 export function surfaceOf(q, x, z) { near(q, x, z); return surface(q); }
 // A swept vertical interval at the closest point of the real footprint.
 export function overlapsColumn(q,x,z,pad,bottom,top){
-  return q.lo<=top&&near(q,x,z)<=pad&&surface(q)>bottom&&under(q)<=top;
+  return !foliage(q)&&q.lo<=top&&near(q,x,z)<=pad&&surface(q)>bottom&&under(q)<=top;
 }
 export const covers = (q, x, z, pad = 0) => near(q, x, z) <= pad;
 
@@ -93,14 +96,65 @@ export function createSolids(sources) {
     for (let n = 0; n < sources.length; n++) sources[n].near(x, z, r, visit);
   };
   /** Push a circle at foot height y out of what is in its way there. out: { x, z, hit }. */
-  function resolve(x, z, r, y, out, from) {
+  function resolve(x, z, r, y, out, from, walking = false) {
     out.tree=null;
     let px = x, pz = z, hit = false, moved = false;
+    const stride = walking ? Math.hypot(x - from.x, z - from.z) : 0;
+    let lastX = 0, lastZ = 0, lastClearance = 0;
     const push = (q) => {
       // Open frames have individual crossbars at torso height. Check only
       // the occupied vertical interval, leaving the space below open.
-      if (q.lo > y + (q.crossbar ? HEAD : 0)) return;
-      const d = near(q, px, pz); if (d >= r || surface(q) <= y || ((q.tilt || q.sampleTop) && under(q) > y + HEAD)) return;
+      if (foliage(q) || q.lo > y + (q.crossbar ? HEAD : 0)) return;
+      // For a walking circle, clip the requested displacement against a
+      // supporting plane of each convex footprint. The whole segment stays
+      // on the starting side, even across a thin rail. Existing overlap
+      // spends no movement budget and can only stay constant or decrease.
+      if (walking && !q.project && !q.footprint && !q.boundary && !q.tilt &&
+          !q.sampleTop && !q.ridge && !q.dome) {
+        if (q.top <= y) return;
+        const gap = near(q, from.x, from.z);
+        if (gap > r + stride) return;
+        let nx, nz;
+        if (gap > 1e-7) {
+          nx = (from.x - _l.x) / gap; nz = (from.z - _l.z) / gap;
+        } else if (q.r !== undefined) {
+          const len = Math.hypot(_l.u, _l.v);
+          if (len < 1e-7) return; // Any direction leaves the centre of a post.
+          nx = _l.u / len; nz = _l.v / len;
+        } else {
+          // A newly streamed box may already cover the centre. Keep
+          // the nearest face fixed for this step, including on rotated rails.
+          if (q.hx - Math.abs(_l.u) < q.hz - Math.abs(_l.v)) {
+            const side = _l.u < 0 ? -1 : 1;
+            nx = side * q.c; nz = -side * q.s;
+          } else {
+            const side = _l.v < 0 ? -1 : 1;
+            nx = side * q.s; nz = side * q.c;
+          }
+        }
+        const into = (from.x - px) * nx + (from.z - pz) * nz - Math.max(0, gap - r);
+        if (into <= 1e-9) return;
+        // At a rail joint a separating plane at the destination can
+        // prove a parallel step clear even when the start tangent can't.
+        const end = near(q, px, pz);
+        if (end >= r - 1e-9 && (from.x - _l.x) * (px - _l.x) +
+            (from.z - _l.z) * (pz - _l.z) >= r * end - 1e-9) return;
+        px += nx * into; pz += nz * into;
+        // At a jamb beside a wall, the second projection can undo the
+        // first. Slide along the second tangent to their intersection
+        // instead of alternating until the entire step is discarded.
+        const lost = (from.x - px) * lastX + (from.z - pz) * lastZ - lastClearance;
+        const det = nx * lastZ - nz * lastX;
+        if (lost > 1e-9 && Math.abs(det) > 1e-6) {
+          px -= nz * (lost / det); pz += nx * (lost / det);
+        }
+        lastX = nx; lastZ = nz; lastClearance = Math.max(0, gap - r);
+        moved = hit = true;
+        if (q.tree) out.tree = q;
+        return;
+      }
+      const d = near(q, px, pz); if (d >= r - (walking ? 1e-9 : 0) || surface(q) <= y || ((q.tilt || q.sampleTop) && under(q) > y + HEAD)) return;
+      lastX = lastZ = lastClearance = 0;
       const nx = _l.x, nz = _l.z, u = _l.u, v = _l.v; moved = hit = true;
       if(q.tree)out.tree=q;
       if (d > 1e-4) { const k = r / d; px = nx + (px - nx) * k; pz = nz + (pz - nz) * k; return; }
@@ -129,19 +183,45 @@ export function createSolids(sources) {
       let a = u, b = v; if (q.hx - Math.abs(u) < q.hz - Math.abs(v)) a = (u < 0 ? -1 : 1) * (q.hx + r); else b = (v < 0 ? -1 : 1) * (q.hz + r);
       px = q.x + a * q.c + b * q.s; pz = q.z - a * q.s + b * q.c;
     };
-    for (let n = 0; n < 3; n++) { moved = false; each(px, pz, r, push, y); if (!moved) break; }
+    for (let n = 0; n < 3; n++) {
+      moved = false;
+      if (walking) each(from.x, from.z, r + stride, push, y);
+      else each(px, pz, r, push, y);
+      if (!moved) break;
+    }
+    // Conflicting contacts or a deep insertion must never eject the player.
+    if (walking && (moved || Math.hypot(px - from.x, pz - from.z) > stride + 1e-8 ||
+        (px - from.x) * (x - from.x) + (pz - from.z) * (z - from.z) < -1e-9)) {
+      px = from.x; pz = from.z;
+    }
     out.x = px; out.z = pz; out.hit = hit; return out;
   }
   /** The highest top at or below y that carries feet at (x, z), or -1e9. pad: how far over the edge a foot still holds. */
-  function floor(x, z, y, pad = 0.3) { let h = -1e9; each(x, z, pad, (q) => { if ((!q.sampleTop && !(q.tilt < 0) && q.top > y) || near(q, x, z) > pad) return; const t = surface(q); if (t <= y && t > h) h = t; }, y); return h; }
+  function floor(x, z, y, pad = 0.3, feet = -Infinity) {
+    let h = -1e9;
+    each(x, z, pad, q => {
+      if (foliage(q)) {
+        // Do not apply the walking step allowance or toe overhang to
+        // leaves. Only descending feet or a foot already on top can land.
+        if (feet < q.top || near(q, x, z) > 0) return;
+        const t = surface(q);
+        if (t <= feet + .025 && t > h) h = t;
+        return;
+      }
+      if ((!q.sampleTop && !(q.tilt < 0) && q.top > y) || near(q, x, z) > pad) return;
+      const t = surface(q);
+      if (t <= y && t > h) h = t;
+    }, y);
+    return h;
+  }
   /** The lowest underside above y over (x, z), or Infinity. */
-  function ceiling(x, z, y) { let h = Infinity; each(x, z, 0.1, (q) => { if ((q.tilt || q.sampleTop || (q.lo > y && q.lo < h)) && near(q, x, z) <= 0.1) { const u = under(q); if (u > y && u < h) h = u; } }, y); return h; }
+  function ceiling(x, z, y) { let h = Infinity; each(x, z, 0.1, (q) => { if (!foliage(q) && (q.tilt || q.sampleTop || (q.lo > y && q.lo < h)) && near(q, x, z) <= 0.1) { const u = under(q); if (u > y && u < h) h = u; } }, y); return h; }
   /** What fills the point (x, z) at height y, or null. */
-  function at(x, z, y) { let f = null; each(x, z, 0.01, (q) => { if (!f && near(q, x, z) <= 0.01 && under(q) <= y && surface(q) > y) f = q; }, y); return f; }
+  function at(x, z, y) { let f = null; each(x, z, 0.01, (q) => { if (!f && !foliage(q) && near(q, x, z) <= 0.01 && under(q) <= y && surface(q) > y) f = q; }, y); return f; }
   /** Going up from height y at (x, z) through everything that is stacked there: where it ends. what.q = the solid on top. */
   function column(x, z, y, what = {}) {
     let t = y, go = true; what.q = null;
-    for (let n = 0; go && n < 8; n++) { go = false; each(x, z, 0.01, (q) => { if (near(q, x, z) > 0.01 || under(q) > t + 0.6) return; const h = surface(q); if (h > t + 1e-4) { t = h; what.q = q; go = true; } }, t); }
+    for (let n = 0; go && n < 8; n++) { go = false; each(x, z, 0.01, (q) => { if (foliage(q) || near(q, x, z) > 0.01 || under(q) > t + 0.6) return; const h = surface(q); if (h > t + 1e-4) { t = h; what.q = q; go = true; } }, t); }
     return t;
   }
   const api = { sources, each, resolve, floor, ceiling, at, column, localSource: null };
@@ -196,7 +276,7 @@ export function survey(S, x, z, y, ux, uz, far, step, ground) {
   return out;
 }
 /** Part of a roof that ends a little lower than its wall touches it. */
-function overhang(S, x, z, top) { let f = null; S.each(x, z, 0.01, (q) => { if (!f && (q.ridge || q.dome || q.lo > -Infinity) && near(q, x, z) <= 0.01 && under(q) <= top && surface(q) > top - 1.6) f = q; }, top - .06); return f; }
+function overhang(S, x, z, top) { let f = null; S.each(x, z, 0.01, (q) => { if (!f && !foliage(q) && (q.ridge || q.dome || q.lo > -Infinity) && near(q, x, z) <= 0.01 && under(q) <= top && surface(q) > top - 1.6) f = q; }, top - .06); return f; }
 function edgeTop(S, x, z, top) { const q = overhang(S, x, z, top); return q ? surfaceOf(q, x, z) : top; }
 /** Is there room for a hero to stand with feet at y? */
 export function fits(S, x, z, y, ground) { if (ground(x, z) > y + 0.3 || S.ceiling(x, z, y + 0.1) < y + 1.5) return false; const o = S.resolve(x, z, 0.3, y + 0.46, _f); return Math.hypot(o.x - x, o.z - z) < 0.12; }
@@ -207,7 +287,7 @@ const _f = { x: 0, z: 0, hit: false };
 export function through(S, a, b, give = 0.7) {
   const y = Math.max(a.y, b.y) + give, mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2, R = Math.hypot(b.x - a.x, b.z - a.z) / 2; let bad = null;
   S.each(mx, mz, R + 0.1, (q) => {
-    if (bad || q.lo > y || (!q.sampleTop && q.top + (q.rise || q.dome || q.tilt || 0) <= y)) return;
+    if (bad || foliage(q) || q.lo > y || (!q.sampleTop && q.top + (q.rise || q.dome || q.tilt || 0) <= y)) return;
     let t0 = 0, t1 = 1;
     if (q.r !== undefined) {
       const r = Math.max(0.05, q.r - 0.3), dx = b.x - a.x, dz = b.z - a.z, fx = a.x - q.x, fz = a.z - q.z, A = dx * dx + dz * dz, B = fx * dx + fz * dz, C = fx * fx + fz * fz - r * r, D = B * B - A * C;

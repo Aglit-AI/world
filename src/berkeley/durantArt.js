@@ -107,7 +107,7 @@ export function durantHall(b,{i,ring,sign,ground,box,tri,quad,signs,store,offset
   const point=(a,y,d)=>[mx+nz*a+nx*d,y,mz-nx*a+nz*d];
   const grade=(a,d=0)=>ground(mx+nz*a+nx*d,mz-nx*a+nz*d);
   const along=([px,pz])=>(px-mx)*nz-(pz-mz)*nx;
-  const block=(a,y,d,w,h,t,c)=>box(...point(a,y,d),w,h,t,yaw,c);
+  const block=(a,y,d,w,h,t,c)=>box(...point(a,y,d),w,h,t,yaw,c,c===pane||c===sky?'pane':undefined);
   function contact(a,d,w,t,y,lo=-Infinity,kind='thing'){
     if(!store)return;
     const [px,,pz]=point(a,0,d);
@@ -155,7 +155,6 @@ export function durantHall(b,{i,ring,sign,ground,box,tri,quad,signs,store,offset
     block(a,y,.076,w+.29,h+.24,.13,shade);
     block(a,y,.158,w+.13,h+.1,.055,iron);
     block(a,y,.196,w,h,.044,pane);
-    block(a,y+h*.22,.224,w,h*.55,.02,sky);
     block(a,y-h*.065,.245,w+.07,.084,.071,bronze);
     for(const s of sides)block(a+s*(w/2+.105),y,.183,.14,h+.15,.24,stone);
     block(a,y-h/2-.119,.19,w+.47,.17,.43,light);
@@ -214,7 +213,7 @@ export function durantHall(b,{i,ring,sign,ground,box,tri,quad,signs,store,offset
 
   function door(y,w,primary){
     const [dx,dz]=primary?ring[1]:[mx,mz];
-    const opening={x:dx,z:dz,normal:yaw,primary,length:w,y};
+    const opening={x:dx,z:dz,normal:yaw,primary,length:w,y,glazedEntry:true};
     b.doors.push(opening);
     if(primary)b.entry={...opening,id:'cal-durant-west',side:'west plaza',approach:5.4,
       evidence:'surveyed west path endpoint and campus access photograph'};

@@ -53,7 +53,7 @@ export function rocket(){
     if(!solids?.each)return false;
     axis.set(0,1,0).applyQuaternion(root.quaternion);
     const dx=x-from.x,dz=z-from.z,span=Math.hypot(dx,dz);
-    const steps=Math.min(12,Math.max(1,Math.ceil(span/1.6)));
+    const steps=Math.min(48,Math.max(1,Math.ceil(span/1.6)));
     const flat=Math.hypot(axis.x,axis.z);
     const sections=Math.max(1,Math.ceil(20*flat/2.5));
     const lo=Math.min(from.y,y),hi=Math.max(from.y,y);

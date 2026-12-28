@@ -120,11 +120,11 @@ export function mainMenu() {
 
 export function controlsGuide() {
   const keyboard = [['W A S D', msg('controls.move','Move')], [msg('controls.mouse','Mouse'), msg('controls.look','Look around')], ['Shift', msg('controls.sprint','Sprint')], [msg('controls.space','Space'), msg('controls.jumpReel','Jump or reel in')],
-    ['F', msg('controls.interact','Interact or examine')], ['Z', msg('controls.bike','Ride or dismount')], ['I', msg('controls.menu','Menu')], ['Esc', msg('controls.back','Go back')],
+    ['F', msg('controls.interact','Interact or examine')], ['Z', msg('pets.summon','Summon')], ['R', msg('controls.bike','Ride or dismount')], ['I', msg('controls.menu','Menu')], ['Esc', msg('controls.back','Go back')],
     ...keys.filter(k => k[2]).map(([label,action,key]) => [key, action === 'chat' ? msg('controls.focus','Focus chat') : msg('menu.' + action,label)])];
   const touch = [[msg('controls.dragLeft','Drag left'), msg('controls.move','Move')], [msg('controls.dragRight','Drag right'), msg('controls.look','Look around')], [msg('controls.tapJump','Tap Jump'), msg('controls.jump','Jump')],
     [msg('controls.tapRecord','Tap Examine'), msg('controls.record','Learn about a nearby animal or plant')], [msg('controls.tapReel','Tap Reel in'), msg('controls.catch','Catch a fish')],
-    [msg('controls.pets','Menu › Pets'), msg('controls.ride','Choose a vehicle')], [msg('controls.journal','Menu › Journal'), msg('controls.fields','Quests, animals and plants')],
+    [msg('controls.pets','Menu › Pets'), msg('controls.managePets','Summon or customize a pet')], [msg('controls.journal','Menu › Journal'), msg('controls.fields','Quests, animals and plants')],
     [msg('controls.menu','Menu'), msg('controls.chat','Chat, Emoji and Point')]];
   const rows = list => list.map(([key, label]) => '<div><dt>' + label + '</dt><dd>' + key + '</dd></div>').join('');
   return '<div class="scroll world-guide"><dl class="guide-keys">' + rows(keyboard) +

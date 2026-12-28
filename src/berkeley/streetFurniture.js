@@ -1,3 +1,6 @@
+import {streetTags} from './streetRegions.js';
+const materials=new Map([['wood','#875637'],['metal','#58666a'],['steel','#77828a'],
+  ['concrete','#b3aca1'],['stone','#9b9588'],['cast_iron','#35443d']]);
 // Append to the existing bbox query. A venue's outdoor_seating=yes locates
 // the venue, not its patio. Only accept separately mapped furniture.
 export const furnitureQuery='(node[amenity~"^(bench|table|outdoor_seating)$"];'+
@@ -45,6 +48,8 @@ export function furnitureIndex(){
     for(const row of rows){
       const p=mapped(row,frame);
       if(!p||!(Math.hypot(x-p.x,z-p.z)<320))continue;
+      const t=row.tags;
+      p.tint=streetTags({colour:t.colour||t.color}).style.pole||materials.get(t.material);
       const id=row.type+row.id;
       if(seen.has(id))continue;
       seen.add(id);
@@ -92,16 +97,16 @@ export function placeFurniture(paths,sites,cell,houses,inside,clear,surface){
       if(blocked(x,z)||blocked(x+c*w+s*d,z-s*w+c*d)||blocked(x-c*w+s*d,z+s*w+c*d)||
          blocked(x+c*w-s*d,z-s*w-c*d)||blocked(x-c*w-s*d,z+s*w-c*d))continue;
       placed.push({x,z,r});
-      sites.push({kind:'monument',type,x,z,yaw,draw});
+      sites.push({kind:'monument',type,x,z,yaw,tint:p.tint,draw});
     }
   }
 }
 
 // Reuse distance-culled props and the bench interaction registered by roofs.
-function draw({x,z,yaw,type},ground,{put}){
+function draw({x,z,yaw,type,tint},ground,{put}){
   const y=ground(x,z),c=Math.cos(yaw),s=Math.sin(yaw);
   const seats=type==='bench'?[0]:type==='table'?[]:[-.78,.78];
-  const wood=type==='outdoor_seating'?'#9e633f':'#875637';
+  const wood=tint||(type==='outdoor_seating'?'#9e633f':'#875637');
   if(!Number.isFinite(y))return;
   if(type!=='bench'){
     for(const u of [-.65,.65])for(const v of [-.4,.4]){

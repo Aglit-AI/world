@@ -358,10 +358,28 @@ function circulation(k,barrier,solid){
   }
   barrier(0,-R,inner*2,.21,0,-.15,interval-.3);
   function landing(x,y,w){
-    box(0x756959,x,y-.14,z,w,.264,rear);
-    box(0xc5b699,x,y-.024,z,w,.048,rear);
+    // https://odac.berkeley.edu/wayfinding/campus-buildings/hearst-memorial-mining-building
+    // Undated, consulted 2026. Hall-end stairs: confidence 2. Bearing
+    // dimensions, joint spacing and stone colours: estimates (confidence 1).
+    box(0x756959,x,y-.16,z,w,.224,rear);
+    // Replace raised seam boxes with flush joints in the walking surface.
+    const course=rear/6;
+    for(let i=0;i<6;i++){
+      const start=z-rear/2+i*course,joint=i ? .012 : 0;
+      if(joint)strip(k,x-w/2,y,start,w,joint,0x958670);
+      strip(k,x-w/2,y,start+joint,w,course-joint,i%2 ? 0xc5b699 : 0xccbea4);
+    }
+    for(const b of [-1,1]){
+      const end=x+b*w/2,rim=z+b*rear/2;
+      face(k,[end,y-.048,z-b*rear/2],[end,y,z-b*rear/2],
+        [end,y,z+b*rear/2],[end,y-.048,z+b*rear/2],0xb6a68c);
+      face(k,[x-b*w/2,y-.048,rim],[x+b*w/2,y-.048,rim],
+        [x+b*w/2,y,rim],[x-b*w/2,y,rim],0xb6a68c);
+      // Seat both incoming flights at the centre and the inward edge
+      // of each outer landing. Span the well to the rear masonry.
+      if(x*b<=0)box(0x65594d,end-b*.07,y-.299,z,.30,.168,rear+.04);
+    }
     solid(x,z,w,rear,0,y-.272,y);
-    for(let i=-2;i<=2;i++)box(0xa49276,x,y+.002,z+i*.51,w,.004,.015);
     box(0x98724a,x,y+1.45,z-rear/2+.018,w,.82,.06);
     box(0xeadbb1,x,y+1.48,z-rear/2+.062,w-.24,.56,.051);
     box(iron,x,y+1.9,z-rear/2+.08,w,.047,.111);

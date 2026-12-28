@@ -44,22 +44,58 @@ function shop(b,k){
   piece(m,4,.21,l,.16,.34,iron)
   piece(m,3.03,.23,l,.16,.35,silver)
   piece(m,2.91,.24,l,.07,.32,iron)
-  // Dark inner door behind a pair of warm timber reveals.
-  piece(m,1.44,.13,1.94,2.88,.07,'#39261f')
-  piece(m,1.5,.18,1.46,2.52,.04,'#694431')
-  piece(m,.06,.41,2,.12,.83,'#ded7c9')
+  // March 2026 Souvla photo above, high confidence in bay order.
+  // https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=37.7608194,-122.42144&heading=270
+  // June 2025 panorama confirms proportions (entry width estimated at 26% relative
+  // to the mapped edge). Depths and finishes estimated. Exterior study only.
+  const half=l*.13
+  piece(m,1.44,.14,half*2,2.88,.06,'#34221b')
+  // Paired glazed timber leaves with metal kick plates and meeting stiles.
   for(const side of [-1,1]){
-    piece(m+side*.97,1.45,.24,.13,2.9,.25,oak)
-    piece(m+side*.12,1.25,.25,.045,.51,.09,'#dbb376')
-    piece(m+side*.52,2.61,.32,.14,.12,.14,'#ffda94')
-    const w=m-1.28,s=m+side*(1.05+w/2)
-    piece(s,1.87,.16,w,1.93,.07,side<0?'#87979b':'#9caaa9')
-    piece(s,.89,.25,w+.1,.095,.32,silver)
-    piece(s,.44,.15,w-.18,.63,.08,'#656663')
-    piece(s,.44,.2,w-.3,.51,.05,grey)
-    piece(s,2.25,.23,w,.06,.08,grey)
-    piece(s+side*.32,1.88,.22,.065,1.94,.09,grey)
-    piece(s+side*w/2,1.44,.23,.14,2.88,.19,silver)
+    const a=m+side*half/2
+    piece(a,1.54,.19,half-.08,2.49,.05,'#51443a')
+    piece(a,.17,.22,half-.06,.32,.06,'#776760')
+    for(const y of [.36,2.76])piece(a,y,.23,half,.09,.08,oak)
+    piece(m+side*.04,1.44,.23,.075,2.88,.08,oak)
+    piece(m+side*.13,1.27,.31,.032,.54,.09,iron)
+    piece(m+side*half,1.44,.29,.11,2.88,.35,oak)
+  }
+  // Flush mosaic landing with two inlaid dark borders, no raised slab.
+  const span=2*half-.11
+  piece(m,.012,.65,span,.024,.72,'#e0d6cb')
+  for(const d of [.23,1.07]){
+    piece(m,.012,d,span,.024,.12,iron)
+    for(let i=0;i<12;i++){
+      const step=span/12,a=m-span/2+(i+.5)*step
+      piece(a,.027,d,step*.68,.006,.026,'#ede2d5')
+      piece(a-step*.28,.027,d+.032,.026,.006,.038,'#ede2d5')
+    }
+  }
+  for(const side of [-1,1]){
+    const w=m-half-.27,s=m+side*(half+.06+w/2)
+    const pickup=side>0 // South is left when viewed from Valencia.
+    const sill=pickup?1.12:.79
+    piece(s,sill/2,.27,w,sill,.36,'#685c5b')
+    piece(s,sill,.34,w,.055,.29,iron)
+    piece(s+side*w/2,1.44,.29,.13,2.88,.32,grey)
+    if(pickup){
+      piece(s,1.99,.2,w,1.72,.14,'#a19c9c')
+      piece(s,2.49,.29,w-.16,.63,.06,iron)
+      piece(s,2.49,.33,w-.29,.5,.04,'#657075')
+      piece(s,1.64,.29,.92,.92,.07,'#432f20')
+      for(const sign of [-1,1]){
+        piece(s+sign*.47,1.64,.41,.05,.96,.32,silver)
+        piece(s+sign*.46,1.64,.58,.03,.94,.035,iron)
+      }
+      piece(s,2.11,.36,1,.05,.22,silver)
+      piece(s,1.17,.42,1.08,.08,.48,silver)
+    }else{
+      piece(s,1.83,.17,w,2.05,.07,'#a79f8e')
+      piece(s,1.16,.22,w,.65,.04,'#c7c1b5')
+      piece(s,1.49,.25,w,.035,.04,iron)
+      piece(s,2.83,.32,w,.07,.25,iron)
+      piece(s-side*w/2,1.83,.4,.065,2.1,.14,iron)
+    }
     const tree=m+side*(m-.56)
     piece(tree,.23,.73,.62,.46,.62,'#754939')
     piece(tree,.46,.73,.68,.08,.68,'#aa7359')

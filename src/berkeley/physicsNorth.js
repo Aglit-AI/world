@@ -6,12 +6,11 @@ import {box as solid} from '../climb/solids.js';
 
 const stone=0xd0c8b7, pale=0xe6ddc9, ash=0xb6ab99, granite=0x948d82;
 const bronze=0x514d45, dark=0x303940, brick=0xa45842;
-const panes=[0x43576a,0x49617a,0x475f72,0x345969];
 
 // Outer ring runs south along the west elevation. The roof and shell
 // contacts belong to the combined building. Close each wall against
 // its exact perimeter samples, including the lower east return.
-function elevation(b,{box,quad,ground,compactGraphics},i,bays,left=0,right=0){
+function elevation(b,{box,quad,ground,compactGraphics,wall,glaze},i,bays,left=0,right=0){
   const ring=b.rim[0], [x,z]=ring[i], [u,v]=ring[(i+1)%ring.length];
   const length=Math.hypot(u-x,v-z), dx=(u-x)/length,dz=(v-z)/length;
   const yaw=Math.atan2(-dz,dx),nx=-dz,nz=dx;
@@ -31,7 +30,7 @@ function elevation(b,{box,quad,ground,compactGraphics},i,bays,left=0,right=0){
   let top=Infinity;
   for(let j=start;j<start+b.segments[i];j++){
     const a=point(j),c=point((j+1)%end);
-    quad([a[0],bottom,a[2]],[c[0],bottom,c[2]],c,a,stone);
+    wall(a,c,bottom,stone);
     top=Math.min(top,a[1],c[1]);
   }
   const mid=length/2;
@@ -45,9 +44,11 @@ function elevation(b,{box,quad,ground,compactGraphics},i,bays,left=0,right=0){
     for(let row=0;row<3;row++){
       const y=b.base+2.94+row*5.42;
       if(y+h/2>top-1 || y-h/2<grade+.18)continue;
-      // Keep the main glazed opening visible when small trim retires.
-      panel(s,y,.034,w+.22,h+.23,granite);
-      piece(s,y,.015,w,h,.22,panes[(i+j*3+row)%4]);
+      glaze(at,s,y-h/2,w,h,.125);
+      for(const dir of [-1,1]){
+        panel(s+dir*(w/2+.055),y,.034,.11,h+.22,granite);
+        panel(s,y+dir*(h/2+.055),.034,w,.11,granite);
+      }
       piece(s,y-h/2-.09,.12,w+.39,.16,.38,pale);
       panel(s,y+.68,.15,w+.04,.074,bronze);
       panel(s,y,.147,.083,h,bronze);
@@ -74,8 +75,8 @@ export function physicsNorth(b,ctx){
   const head=floor+4.2,cap=top-.86;
   const height=cap-head;
   // Jointed pale surround and a shadowed grid over the three entrances.
-  piece(0,(head+floor)/2,.11,11.55,head-floor,.36,bronze);
-  panel(0,head+height/2,.17,10.8,height,dark);
+  ctx.glaze(at,0,head,10.8,height,.17);
+  for(const side of [-1,1])piece(side*1.8,floor+2,.15,.32,4,.36,bronze);
   const rows=Math.max(1,Math.round(height/1.08));
   for(let j=0;j<=rows;j++)
     piece(0,head+j*height/rows,.255,10.96,.145,.27,pale);
@@ -86,15 +87,17 @@ export function physicsNorth(b,ctx){
   piece(0,head,.27,11.65,.38,.72,ash);
   piece(0,cap,.23,12,.32,.72,pale);
   for(const s of [-3.6,0,3.6]){
-    piece(s,floor+1.94,.28,3.28,3.86,.22,dark);
+    ctx.glaze(at,s,floor+.1,2.72,3.78,.385);
+    piece(s,floor+3.94,.28,3.28,.12,.22,dark);
+    piece(s,floor+1.52,.41,.075,2.84,.1,bronze);
     for(const dir of [-1,1]){
-      piece(s+dir*.68,floor+1.48,.34,1.28,2.77,.21,0x324d5b);
+      piece(s+dir*1.5,floor+1.94,.28,.28,3.88,.22,dark);
       piece(s+dir*.15,floor+1.29,.51,.052,.59,.094,0xbaac8d);
     }
     piece(s,floor+2.99,.41,2.85,.1,.105,ash);
     piece(s,floor+.28,.43,2.72,.32,.08,bronze);
     const [a,,k]=at(s,floor,.45);
-    b.doors.push({x:a,z:k,y:floor,normal:yaw,length:2.72,primary:s===0});
+    b.doors.push({x:a,z:k,y:floor,normal:yaw,length:2.72,primary:s===0,interiorWing:s===0?'north':null,glazedEntry:true,shellGlass:true});
   }
   signs?.push({name:'PHYSICS NORTH',engraved:true,theme:{tint:'#e6ddc9'},
     front:{a:x,c:z,nx,nz,l:3.02},plaque:floor+3.47,letterHeight:.265,projection:.42});

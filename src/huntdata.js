@@ -1076,8 +1076,8 @@ export const CONDITION = [   // what the hunt HUD says instead of a health bar (
 // -----------------------------------------------------------------------------
 /** Keyboard codes owned by hunt.js (free in input.js). F (intent.interact) is shared through G.focus. */
 // R (parry), V, Z, H, K, RMB, LT and RT belong to src/systems/input.js. `brace` only WATCHES whether the parry key is still held.
-export const HUNT_KEYS = { use: 'Tab', cycle: 'Digit5', hone: 'Digit6', aim: 'KeyY', pulse: 'KeyN', book: 'KeyG', brace: 'KeyR' };
-export const HUNT_KEY_LABELS = { use: 'Tab', cycle: '5', hone: '6', aim: 'Y', pulse: 'N', book: 'G', brace: 'R' };
+export const HUNT_KEYS = { use: 'Tab', cycle: 'Digit5', hone: 'Digit6', aim: 'KeyY', pulse: 'KeyN', brace: 'KeyR' };
+export const HUNT_KEY_LABELS = { use: 'Tab', cycle: '5', hone: '6', aim: 'Y', pulse: 'N', brace: 'R' };
 
 export const HUNT_MUSIC = {
   hunt_trail: { root: 57, scale: 'dorian',    bpm: 84,  lead: 'pluck', mood: 'hushed' },

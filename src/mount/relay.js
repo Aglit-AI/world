@@ -9,7 +9,7 @@ import { outfit } from '../pet/outfits.js';
 import { cleanLook } from './look.js';
 import { titles } from '../title-data.js';
 import { SHAPE_IDS } from '../shapes/ids.js';
-const forms = new Set([...SHAPE_IDS, 'tock', 'sorrel', 'maren', 'niv', 'winged_buffalo', 'galactic_bear', 'bike']);
+const forms = new Set([...SHAPE_IDS, 'tock', 'sorrel', 'maren', 'niv', 'winged_buffalo', 'dolphin_cat', 'galactic_bear', 'bike']);
 export function mountLook(raw, form = raw?.form) {
   const k = cleanLook(raw);
   k.outfit=outfit(form||'cat_horse',raw?.outfit);
@@ -29,6 +29,7 @@ export function addRide(SAY) {
     if (b.n < 1) return link.trouble(1, 'ride rate');
     b.n--;
     const k=m.k===undefined&&p.ride?p.ride.k:wire(m.k);
+    if(k.form==='dolphin_cat'&&m.r===1)return;
     if(isPremium(k.form)&&(!link.account||!link.hub.opts.ownsPet?.(link.account,k.form)))return;
     p.ride = { k, r: m.r };
     return room.cast({ t: 'ride', p: p.slot, ...p.ride }, p);

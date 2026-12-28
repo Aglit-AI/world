@@ -1,6 +1,6 @@
 // BCJ pavilion. See stanfordApplePlan for scale, anchors and public scope.
-import {half,front,back,depth,head,entry,returnAt,soffit,roofBase,id,threshold,normal,
-  sales,service,cabinets,stripWidth,partition,runs,exits,appleStudy} from './stanfordApplePlan.js';
+import {half,inDividerStone,front,back,depth,head,entry,returnAt,soffit,roofBase,id,threshold,normal,
+  sales,service,cabinets,stripWidth,partition,runs,frontBays,frontFins,finDepth,finWidth,gardenDoor,exits,appleStudy,floorColumns as cols,sillOffsets} from './stanfordApplePlan.js';
 import {miniature} from './miniatures.js';
 import {sheet} from './glazing.js';
 import {box as solid} from '../climb/solids.js';
@@ -24,7 +24,10 @@ export function pavilion(h,cell,art,frame){
   h.size=h.rim[0].reduce((s,[a,b],i,r)=>{
     const [c,d]=r[(i+1)%r.length];return s+(a-x)*(d-z)-(c-x)*(b-z);
   },0)/2;
-  Object.assign(art,appleStudy(cx,cz,dx,dz));
+  Object.assign(art,appleStudy(cx,cz,dx,dz),{entryId:id,approach:9.4,pitch:-.11});
+  // Share the actual first-row floor vertices, extending just beyond
+  // both jambs. The garden only uses these when the matching plaza loads.
+  art.sill=sillOffsets.map(a=>at(a,0));
   // The entry grade is a model datum, not a surveyed floor height.
   // Fit the tile edges at all three public approaches to sampled terrain.
   cell.sites.push({kind:'monument',x:cx,z:cz,draw(site,ground){
@@ -40,7 +43,8 @@ export function pavilion(h,cell,art,frame){
     art.walkAt=(X,Z)=>{
       if(Math.abs(X-cx)>24||Math.abs(Z-cz)>20)return;
       const a=(X-cx)*dx+(Z-cz)*dz,d=(Z-cz)*dx-(X-cx)*dz;
-      if(Math.abs(a)>half||d<0||d>depth)return;
+      if(d<0)return art.apronAt?.(X,Z);
+      if(Math.abs(a)>half||d>depth||inDividerStone(a,d))return;
       const f=(1+a/half)*cols/2,g=d*rows/depth;
       const i=Math.min(cols-1,Math.floor(f)),j=Math.min(rows-1,Math.floor(g));
       const u=f-i,v=g-j,n=j*(cols+1)+i;
@@ -73,11 +77,8 @@ export function appleRoom(b,kit){
     store.add(solid(offset.x+px,offset.z+pz,w/2,t/2,yaw,offset.y+base+lo,offset.y+base+hi,
       kind,{noGrip:true,...more}));
   }
-  for(const [i,e] of exits.entries()){
-    const [px,,pz]=point(e.x,e.d,0),sign=Math.sign(e.x);
-    b.doors.push({x:px,z:pz,length:entry,primary:i===0,
-      normal:sign?Math.atan2(sign*dx,sign*dz):Math.atan2(dz,-dx)});
-  }
+  const [doorX,,doorZ]=point(gardenDoor.x,gardenDoor.d,0);
+  b.doors.push({x:doorX,z:doorZ,length:gardenDoor.w,primary:true,normal:Math.atan2(dz,-dx)});
 
   const panes=miniature(),components=[];
   let index=0;
@@ -90,15 +91,37 @@ export function appleRoom(b,kit){
   }
   function fixed(name,a,d,w,t,lo,hi){
     pane(name,1,1,(s,v)=>point(a+w*(s-.5),d+t*(s-.5),lo+(hi-lo)*v));
-    block(a,d,w||.08,t||.08,lo,hi);
+    block(a,d,w||.08,t||.08,lo,hi,'smooth',{id:id+'/'+name});
   }
   for(const [i,[a,w]] of runs.entries()){
     const side=i?'south':'north';
-    fixed(side+'-front',a+w/2,0,w,0,-.16,soffit);
-    for(let j=0;j<=6;j++){
-      const k=a+j*w/6;
-      pane(side+'-fin-'+j,1,1,(s,t)=>point(k,.34*s,(soffit+.1)*t-.1),'decorative');
-      piece(k,0,soffit-.12,.044,.21,.18,metal);
+    const bays=frontBays[i],contact=id+'/'+side+'-front';
+    // One uninterrupted solid per run. Separate sheets keep their own
+    // glass ranges without snagging the player at coplanar seams.
+    block(a+w/2,0,w,.08,-.16,soffit,'smooth',{id:contact});
+    for(const {name,left,right,ordinal} of bays){
+      pane(name,1,1,(s,t)=>point(left+(right-left)*s,0,(soffit+.16)*t-.16));
+      Object.assign(components.at(-1),{contact,ordinal,role:'fixed',left,right});
+    }
+    for(const [j,k] of frontFins[i].entries()){
+      // Keep the entire fin contact and its top clip on the fixed side
+      // of each jamb, including the two ends beside the entry.
+      const name=side+'-fin-'+j;
+      pane(name,1,1,(s,t)=>point(k,finDepth*s,(soffit+.1)*t-.1));
+      block(k,finDepth/2,finWidth,finDepth,-.1,soffit,'smooth',{id:id+'/'+name});
+      // BCJ / Peter Aaron, 2017 publication, glass fin detail (observed, 2/4):
+      // https://www.gooood.cn/en/apple-store-stanford-by-bohlin-cywinksi-jackson.htm
+      // Polished arris and patch clamps. Hardware sizes and heights estimated
+      // (1/4). Keep the exposed edge inside the fin's existing contact.
+      piece(k,finDepth-.008,(soffit-.1)/2,finWidth,soffit+.1,.016,'#769691');
+      piece(k,finDepth/2,soffit-.045,finWidth,.09,finDepth,metal);
+      // Only internal joints get the wider fittings. No plates over the sill.
+      if(j>0&&j<bays.length){
+        for(const y of [head,soffit-.17]){
+          piece(k,0,y,.106,.154,.066,'#596568');
+          piece(k,-.036,y,.076,.112,.008,silver);
+        }
+      }
     }
     const e=exits[i+1],reach=(front-entry)/2;
     fixed(side+'-corner',e.x,reach/2,0,reach,-.16,soffit);
@@ -107,11 +130,18 @@ export function appleRoom(b,kit){
     piece(e.x,returnAt,head+.04,.12,.08,entry,metal);
     for(const s of [-1,1]){
       piece(e.x,returnAt+s*(entry/2+.02),head/2,.06,head,.04,silver);
-      if(!i)piece(s*(entry/2+.02),0,head/2,.04,head,.06,silver);
     }
   }
-  fixed('front-transom',0,0,entry,0,head,soffit);
-  piece(0,0,head+.04,entry,.08,.12,metal);
+  // Garden Walk is the open state. Use the floor map's actual mouth for
+  // both jambs and keep the entire transom contact at or above the head.
+  // BCJ plan (2017 publication): 48 px at 32 ft / 102 px, estimated 4.59 m.
+  const {x:doorA,d:doorD,w:clear}=gardenDoor;
+  for(const sign of [-1,1]){
+    const jamb=doorA+sign*(clear/2+finWidth/2);
+    piece(jamb,doorD,head/2,finWidth,head,.08,silver);
+  }
+  fixed('front-transom',doorA,doorD,clear,0,head,soffit);
+  piece(doorA,doorD,head+.04,clear,.08,.12,metal);
 
   // Keep both rear passages clear through the full depth of the display wall.
   const thick=back-front;
@@ -123,20 +153,23 @@ export function appleRoom(b,kit){
   block(0,front+thick/2,2*half,thick,3.04,6.02);
   // Side envelopes and built-in stock displays. No public opening at rear.
   const span=depth-back;
+  // Keep the exposed shelf noses inside the same cabinet outlines
+  // used by the floor plan and the collision boxes.
+  const rearReach=cabinets[2][3],sideReach=cabinets[3][2];
   for(const s of [-1,1]){
     piece(s*(half+.24),back+span/2,3.1,.48,6.6,span,stone);
     block(s*(half+.24),back+span/2,.48,span,-.2,6.4);
     piece(s*(half+.9),front+thick/2,3.1,1.8,6.6,thick,stone);
     block(s*(half+.9),front+thick/2,1.8,thick,-.2,6.4);
     for(let j=0;j<4;j++)piece(s*(half-.12),back+1.4+j*1.97,1.34,.24,2.61,1.82,'#78716b');
-    for(let j=0;j<7;j++)piece(s*(half-.24),back+span/2,.35+j*.34,.16,.048,span-.5,silver);
+    for(let j=0;j<7;j++)piece(s*(half-sideReach+.08),back+span/2,.35+j*.34,.16,.048,span-.5,silver);
 
   }
   piece(0,depth-.09,3.1,2*half,6.6,.18,stone);
   for(let j=0;j<12;j++){
     const a=(j-5.5)*2.51;
     piece(a,depth-.22,1.36,2.38,2.45,.12,'#726a60');
-    for(let k=0;k<6;k++)piece(a,depth-.34,.32+k*.4,2.38,.044,.24,silver);
+    for(let k=0;k<6;k++)piece(a,depth-rearReach+.12,.32+k*.4,2.38,.044,.24,silver);
   }
   for(const [a,d,w,t,h] of cabinets)block(a,d,w,t,-.1,h,'thing');
 
@@ -163,7 +196,7 @@ export function appleRoom(b,kit){
       return offset.y+base+crown(Math.max(0,Math.min(1,t)));
     }});
   const glass=sheet(panes,parent,components);
-  Object.assign(glass.userData.glazing,{revision:'stanford-apple-3',kind:'clear',
+  Object.assign(glass.userData.glazing,{revision:'stanford-apple-4',kind:'clear',
     evidence:'BCJ Stanford floor plan and section, Peter Aaron / Esto',lightSource:false});
 
   // One front display strip in the stone partition, and the reverse
@@ -216,25 +249,44 @@ export function appleRoom(b,kit){
         piece(a+j*.91,d+.113,top+.15,.37,.23,.01,'#7195a7');
       }
     }
-    if(tops)finishTables(tops,kit.fixtureKit,source,yaw+(rear?Math.PI:0),ids);
+    if(tops)finishTables(tops,kit.fixtureKit,source,yaw+(rear?Math.PI:0),ids,
+      rear?[]:emitters.filter(e=>!e.width));
   }
 }
 
 // One receiver batch. Estimate diffuse light from the display strip at
 // each vertex in facade metres. The insert alone remains in the light pass.
-function finishTables(tops,fixture,source,yaw,ids){
+function finishTables(tops,fixture,source,yaw,ids,lamps){
   const mesh=tops.mesh(fixture.parent),material=mesh.material;
   mesh.name='Apple · Maple displays';
   mesh.position.set(...source.center);
   mesh.rotation.y=yaw;
   Object.assign(mesh.userData,{componentIds:ids,lightSource:false,glass:false,
-    sourceRevision:'apple-tables-1',litBy:source.id});
-  material.customProgramCacheKey=()=> 'apple-maple-1';
+    sourceRevision:'apple-tables-2',litBy:[source.id,...lamps.map(l=>l.id)]});
+  // Transform the front-room fixtures to this batch's display-relative
+  // frame once. The partition cuts their contribution to the rear room.
+  const {T}=fixture,{position,normal}=mesh.geometry.attributes;
+  const down=new Float32Array(position.count);
+  const ray=new T.Vector3(),n=new T.Vector3(),vertex=new T.Vector3();
+  const inverse=mesh.quaternion.clone().invert();
+  const local=lamps.map(l=>new T.Vector3(...l.center).sub(mesh.position).applyQuaternion(inverse));
+  for(let i=0;i<position.count;i++){
+    vertex.fromBufferAttribute(position,i);
+    n.fromBufferAttribute(normal,i);
+    for(const lamp of local){
+      ray.subVectors(lamp,vertex);
+      const r2=Math.max(.01,ray.lengthSq());
+      down[i]+=.37*Math.max(ray.y,0)*Math.max(n.dot(ray),0)/(r2*r2);
+    }
+  }
+  mesh.geometry.setAttribute('downlight',new T.Float32BufferAttribute(down,1));
+  material.customProgramCacheKey=()=> 'apple-maple-2';
   material.onBeforeCompile=shader=>{
     shader.uniforms.appleNight=fixture.night;
     shader.uniforms.appleHalfSpan={value:source.width/2};
-    shader.vertexShader='uniform float appleHalfSpan; varying float panelFlux; varying vec2 grainUV;\n'+
+    shader.vertexShader='attribute float downlight; varying float ceilingFlux; uniform float appleHalfSpan; varying float panelFlux; varying vec2 grainUV;\n'+
       shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+        ceilingFlux=downlight;
         grainUV=position.xz;
         panelFlux=0.0;
         for(int i=-2;i<=2;i++){
@@ -244,16 +296,17 @@ function finishTables(tops,fixture,source,yaw,ids){
           float r2=max(dot(ray,ray),0.01);
           panelFlux+=max(dot(normal,ray),0.0)*max(ray.z,0.0)/(r2*r2);
         }`);
-    shader.fragmentShader='uniform float appleNight; varying float panelFlux; varying vec2 grainUV;\n'+
+    shader.fragmentShader='uniform float appleNight; varying float ceilingFlux; varying float panelFlux; varying vec2 grainUV;\n'+
       shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
         float grain=grainUV.y*190.0+1.2*sin(grainUV.x*3.2+grainUV.y*11.0);
         diffuseColor.rgb*=1.0+0.045*sin(grain)*exp(-fwidth(grain));`)
-      .replace('#include <opaque_fragment>',`outgoingLight+=diffuseColor.rgb*vec3(1.0,0.58,0.24)*panelFlux*appleNight;
+      .replace('#include <opaque_fragment>',`outgoingLight+=diffuseColor.rgb*appleNight*(
+          vec3(1.0,0.58,0.24)*panelFlux+vec3(1.0,0.85,0.69)*ceilingFlux);
         #include <opaque_fragment>`);
   };
 }
 
-const cols=40,rows=26;
+const rows=26;
 // Evaluate fixture-to-floor transfer once per vertex. Only the shared
 // time-of-day uniform changes during play. No extra light or shadow passes.
 function stoneFloor({parent,base,fixtureKit},art,point){

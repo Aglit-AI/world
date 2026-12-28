@@ -125,7 +125,7 @@ export async function start(root, attach) {
   const port = Number(process.env.PORT || 8080), files = staticHandler(root, { memory: true, ipOf: visitor, clientPrefix: cfg.clientPrefix }), csp = policy(root, frame, false, open && cfg.environment === 'production'), campusCsp = policy(root, frame, true);
   const json = (res, body) => { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); res.end(JSON.stringify(body)); };
   const receiveDiagnostic=diagnostics(origin,root);
-  const receiveSurvey=surveys({data:process.env.AGLIT_DATA_DIR,origin,ipOf:visitor});
+  const receiveSurvey=surveys({data:process.env.AGLIT_DATA_DIR,origin,ipOf:visitor,accountOf:req=>accountOf?.(req)});
   let shop;
   const server = http.createServer({ maxHeaderSize: 8192, headersTimeout: 10000, requestTimeout: 20000, connectionsCheckingInterval: ROOM.checkMs, keepAliveTimeout: 5000 }, (req, res) => {
     if (req.method==='GET' && (req.url==='/channels/earth'||req.url==='/channels/dream'))
@@ -199,6 +199,7 @@ export async function start(root, attach) {
     // Close live and reserved seats for this profile. A normal network
     // disconnect would otherwise hold the old seat for a reconnect.
     const onDeleted = (player, name) => {
+      receiveSurvey.unlinkPlayer(player).catch(()=>console.warn('World survey account unlink failed'));
       for (const room of hub.rooms.values()) {
         retireChannelOwner(room, player);
         for (const seat of room.seated()) {
