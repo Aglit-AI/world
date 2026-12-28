@@ -7,6 +7,10 @@ description: Improve a real place in World from images, mapped footprints, grade
 
 Do NOT message the coordinator, send progress, or ask for review on completion. Finish independently and leave evidence only in the assigned private receipt, or the task's own result when read-only. Record blockers there. Never dispatch downstream.
 
+## Artist checkpoints
+
+Use the [one-shot brief and periodic hints](ONE-SHOT.md#periodic-artist-hints). Before handoff, show a real route from outside to a textured room, sit in a usable chair and stand, find a furnished public restroom by map, and return by the stairs or lift. Record inapplicable checks with evidence. Check room finishes in daylight and working lamplight. A room label or a furniture mesh alone proves none of these interactions. Review the actual served walk before adding new stories. Send failed checks back to the original owner with the exact pose, floor and symptom.
+
 ## Walkable map examples
 
 Use Doe Library as a reference for connecting detail to navigation. Compare [the library plans](../../src/berkeley/libraryPlans.js), [the reading room](../../src/berkeley/doeReadingRoom.js) and [the building wing](../../src/berkeley/libraryWing.js) with current public floor plans and your own walk. Copy the checks, never another building's layout. These diagrams are schematic.
