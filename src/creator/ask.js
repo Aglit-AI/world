@@ -6,7 +6,8 @@
 // Every sentence here is true for the state it is shown in; nothing pretends to be
 // an assistant's reply (CONTRACT.md).
 // =============================================================================
-import { G } from '../core.js';
+import { t } from '../i18n.js';
+import { G, on } from '../core.js';
 import { dress, el, button, shield } from './look.js';
 import { linkState, madeChanges, talker } from './lucas.js';
 
@@ -25,6 +26,9 @@ let own = null, box = null, body = null, tabs = {}, page = 'now', styled = false
 
 export function init(api) {
   own = api.own;
+  on('talk:availability', () => {
+    if (box && !box.hidden && page === 'now') show('now');
+  });
   own.provide('panel', (tab) => { open(tab); return true; });
   window.addEventListener('keydown', (e) => { if (box && !box.hidden && e.key === 'Escape') { e.stopPropagation(); close(); } }, true);
 }
@@ -56,7 +60,7 @@ function state(s) {
 
 function now(s) {
   body.append(state(s));
-  if (G.sys.talk?.available?.() && talker()) body.append(button('Say something to Lucas', () => { close(); G.sys.talk.meet(talker()); }, { cls: 'say' }));
+  if (G.sys.talk?.available?.() && talker()) body.append(button(t('talk.to', 'Talk to {name}', { name: 'Lucas' }), () => { close(); G.sys.talk.meet(talker()); }, { cls: 'say' }));
   if (s.busy) {
     body.append(el('h3', '', 'His hands are busy.'), el('p', '', (s.name || 'Your assistant') + ' is making a change in your world right now. When it is done it will be listed under Changes, and you can undo it there.'));
   } else if (s.connected) {

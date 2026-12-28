@@ -17,9 +17,7 @@ import path from 'node:path';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { readFile, access } from 'node:fs/promises';
 import { staticHandler } from './static.mjs';
-import { attach as attachVoice } from './voice/voice.mjs';
 import { attach as attachLink } from './link/index.mjs';
-import { remote } from './voice/remote.mjs';
 import { attach as attachDesign, fromEnv as designerFrom } from './design/door.mjs';
 import { policy, avatarPolicy, avatarWorker, metricsPolicy } from './csp.mjs';
 import { addrKey } from './addr.mjs';
@@ -150,7 +148,7 @@ export async function start(root, attach) {
       !Number.isInteger(earthSeats) || earthSeats<1 || earthSeats>200)
     throw new Error('Invalid hosted multiplayer limits');
   server.maxConnections = ROOM.connections + Math.max(0,maxLinks-64);
-  // Outermost: the link, voice and store handlers listen on the same server and may answer before the handler above, so the
+  // Outermost: the link and store handlers listen on the same server and may answer before the handler above, so the
   // Funnel refusal and the content policy sit on emit itself, ahead of every listener, whatever order they were added in.
   const emit = server.emit.bind(server);
   server.emit = (ev, req, out, ...rest) => {
@@ -174,9 +172,6 @@ export async function start(root, attach) {
     profileOf: id => store.readProfile(id), guestName: (...args) => store?.guestName(...args),
     maxLinks, earthSeats, maxPerIp: 4, roomsPerIp: 3, maxRooms: 64, privateRooms: 6, joinRate: [0.5, 12], ipOf: cfg.forwarded === true ? last : () => '' });
   attachLink(server, cfg.forwarded === true ? { origin, ipOf: last } : { origin });     // The Creator link (LINK.md 6 lists the paths a proxy must pass)
-  // live replies come from the reply service on a Mac (server/voice/_mac/service.mjs); without these two settings the characters keep to their written lines
-  const { AGLIT_VOICE_URL: url, AGLIT_VOICE_TOKEN: token } = process.env;
-  if (voiceOn(process.env)) attachVoice(server, { origin, accountOf: req => accountOf?.(req), engine: remote({ url, token }), playerOf: (req) => last(req) || req.socket.remoteAddress || '?' });
   // Lucas' drawings (server/design/): off unless AGLIT_DESIGN=team and a designer are given; never on the public game without the owner's decision
   attachDesign(server, { origin, engine: designerFrom(process.env), playerOf: (req) => last(req) || req.socket.remoteAddress || '?' });
   // players' journeys, kept in the one data folder the hosting gives (its own small disk); without it they stay in each browser
@@ -193,6 +188,7 @@ export async function start(root, attach) {
     // A remote voice engine (or a Dev preview) must never receive login grants.
     // The public proxy rewrites Origin to the private installation address.
     // Bind to the operator's production login, never to a browser hostname.
+    const { AGLIT_VOICE_URL: url, AGLIT_VOICE_TOKEN: token } = process.env;
     const localIdentity = open && cfg.environment === 'production' && login === 'https://console.aglit.ai' &&
       /^http:\/\/127\.0\.0\.1:[1-9]\d{0,4}\/?$/.test(url) && token?.length >= 24
       ? { origin: new URL(url).origin, token } : undefined;

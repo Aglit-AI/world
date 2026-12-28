@@ -1680,7 +1680,7 @@ const MENU_META = {
   privateParty: ['Private party','heart'],
   storefront: ['', 'board'], business: ['', 'board'],
   friends: ['Friends', 'heart'],
-  art: ['Art', 'board'], passport: ['Passport', 'quest'], survey: ['Survey', 'board'], explore: ['Explore', 'map'], controls: ['Controls', 'menu'], pause: ['Menu', 'menu'], map: ['Map', 'map'], character: ['Character', 'hero'],
+  art: ['Art', 'board'], passport: ['Passport', 'quest'], survey: ['Survey', 'board'], explore: ['Explore', 'map'], controls: ['Controls', 'menu'], npcs: ['My NPCs', 'hero'], pause: ['Menu', 'menu'], map: ['Map', 'map'], character: ['Character', 'hero'],
   quests: ['Journal', 'quest'], speciesMap: ['Locations', 'map'], journey: ['Account', 'save'], shop: ['Shop', 'glint'], cooking: ['Cookpot', 'pot'],
   forge: ['Forge', 'anvil'], loom: ['The Skyloom', 'loom'], commissions: ['Warden Board', 'board'], settings: ['Settings', 'gear'],
 };
@@ -1690,6 +1690,7 @@ const ACT = {};                  // action name -> fn(arg, element)
 
 /** Open a menu (ids as in G.menu). From play it pauses the world; from the title only 'settings' opens, as an overlay. */
 export function openMenu(id, arg) {
+  if (id === 'npcs' && !G.sys.talk?.available()) return;
   if (!HAS_DOM || !ui.built || !MENU_META[id] || (extraPanels.has(id) && G.sys.real)) return;
   if (G.mode === 'title') {
     const child = id === 'controls' || id === 'journey';
@@ -1931,7 +1932,14 @@ SCREENS.art = { custom:true, build(host) { artCollection(host,artworks,G.sys.rea
   }:null); } };
 SCREENS.passport = { custom:true, build:passport };
 SCREENS.survey = { custom:true, build(host) { survey(host,G); } };
-SCREENS.pause = { render: mainMenu };
+SCREENS.pause = { render: () => mainMenu(!!G.sys.talk?.available()) };
+SCREENS.npcs = { custom:true, build(host) {
+  G.sys.talk?.roster(host, target => {
+    menu.hadLock = false;
+    resumeGame();
+    G.sys.talk.meet(target);
+  });
+} };
 SCREENS.controls = { render: controlsGuide };
 ACT.launch = action => {
   if (action === 'pets') {
@@ -3304,6 +3312,10 @@ function bindEvents() {
   on('boot:ready', (e) => { ui.hasSave = !!(e && e.hasSave); refreshTitle(); hideBoot();
     // Let boot start its shared district warmup with the same coordinates first.
     if (worldResume) queueMicrotask(resumePreview);
+  });
+  on('talk:availability', ready => {
+    if (!ready && menu.id === 'npcs') closeMenu();
+    if (menu.id === 'pause') menu.dirty = true;
   });
   on('mode:changed', (e) => applyMode(e && e.mode ? e.mode : G.mode));
   on('game:start', () => {

@@ -16,6 +16,7 @@ private struct Game: NSViewRepresentable {
 
     func makeNSView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
+        config.userContentController.addScriptMessageHandler(WorldModel(Navigation.game), contentWorld: .page, name: "worldModel")
         config.preferences.isElementFullscreenEnabled = true
         config.mediaTypesRequiringUserActionForPlayback = []
         let page = WKWebView(frame: .zero, configuration: config)

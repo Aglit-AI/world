@@ -22,6 +22,13 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
+import com.google.mlkit.genai.common.FeatureStatus;
+import com.google.mlkit.genai.prompt.Generation;
+import com.google.mlkit.genai.prompt.java.GenerativeModelFutures;
+import org.json.JSONObject;
+import java.util.Collections;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.TextView;
@@ -133,7 +140,44 @@ public final class MainActivity extends Activity {
         });
     }
 
+    private GenerativeModelFutures model;
+
+    private void installLocalChat() {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return;
+        WebViewCompat.addWebMessageListener(web, "worldModel", Collections.singleton("https://" + game.getAuthority()),
+                (view, message, origin, main, reply) -> {
+            if (!main || !isGame(origin) || view != web) return;
+            try {
+                JSONObject request = new JSONObject(message.getData());
+                int id = request.getInt("id");
+                String prompt = request.optString("prompt", "");
+                if (prompt.length() > 4096) return;
+                if (model == null) model = GenerativeModelFutures.from(Generation.INSTANCE.getClient());
+                var status = model.checkStatus();
+                java.util.concurrent.Executor ui = this::runOnUiThread;
+                status.addListener(() -> {
+                    try {
+                        if (status.get() != FeatureStatus.AVAILABLE || view != web) {
+                            reply.postMessage(id + ":");
+                        } else if (prompt.isEmpty()) {
+                            reply.postMessage(id + ":ready");
+                        } else {
+                            var result = model.generateContent(prompt);
+                            result.addListener(() -> {
+                                try {
+                                    String text = result.get().getCandidates().get(0).getText();
+                                    reply.postMessage(id + ":" + (text == null ? "" : text));
+                                } catch (Exception e) { reply.postMessage(id + ":"); }
+                            }, ui);
+                        }
+                    } catch (Exception e) { reply.postMessage(id + ":"); }
+                }, ui);
+            } catch (Exception e) { /* Malformed or unsupported requests time out closed. */ }
+        });
+    }
+
     private void setUpWebView() {
+        installLocalChat();
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);        // the save lives in the page's storage, kept across closing and updates
@@ -253,6 +297,7 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (model != null) model.getGenerativeModel().close();
         if (Build.VERSION.SDK_INT >= 33 && backCallback != null) {
             getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback((android.window.OnBackInvokedCallback) backCallback);
         }

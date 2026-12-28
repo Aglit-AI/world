@@ -761,6 +761,12 @@ function setSpeaker(speakerId) {
   if (!got) { _focus.x = npc.x; _focus.y = npc.y + ((h && h.height) || 1.6) * 0.88; _focus.z = npc.z; }
   G.cam.focus = _focus;
 }
+// Guest chat is a single greeting with no quest actions. Leave must work even
+// inside the ordinary dialogue's first 100 ms input debounce.
+export function endGuestTalk() {
+  if (dlg.active && dlg.id === 'talk_meet' && !dlg.npcId) closeDialogue();
+}
+
 /** Next line, or finish the dialogue. Ignored while choices are offered. */
 export function advance() {
   if (!dlg.active || dlg.choiceDefs) return false;
@@ -1224,9 +1230,14 @@ export function interact() {
   const it = G.focus;
   if (!it || !it.enabled || G.mode !== 'play') return false;
   const m = it._m;
-  if (typeof it.use === 'function') return !!it.use(it);        // things added by other modules bring their own action
+  // Campus residents supply their own authored dialogue via use().
+  if (it.kind === 'npc') {
+    const started = typeof it.use === 'function' ? it.use(it) : talkTo(it.ref);
+    if (started && it.prompt === 'Talk') G.sys.talk?.open(it.ref);
+    return !!started;
+  }
+  if (typeof it.use === 'function') return !!it.use(it);
   switch (it.kind) {
-    case 'npc': return talkTo(it.ref);
     case 'waypoint': return useWaypoint(m);
     case 'chest': return useChest(m);
     case 'shrine': return useShrine(m.shrine);
