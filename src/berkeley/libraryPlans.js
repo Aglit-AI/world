@@ -126,7 +126,7 @@ const spiral=to=>feature('gardner-stair','stairs',
  'Main Stacks · '+to.map(k=>k==='1'?'A (Doe F1)':'Level '+k).join(' / '),sx,landingZ-1.3,to);
 
 lobby.features=[
- feature('doe-split','stairs','F2 · Reference Hall',0,24,['2']),spiral(['B']),
+ {...feature('doe-split','stairs','F2 · Reference Hall',0,24,['2']),connectionId:'doe-gallery-stair'},spiral(['B']),
  feature('brown','art','Bernice Layne Brown Gallery · The Etruscans',-10,22),
  feature('makers','studio','Library Makerspace',22,15),
  feature('desk','service','Circulation',64.4,7)
@@ -135,8 +135,8 @@ lobby.features=[
 lobby.features[0].flights=[{to:'2',runs:[[0,24,0,28,4,2,12],[-2,30,-10,30,3.98,4,24]]}]
 lobby.features[0].flights[0].branches=[{after:1,runs:[[2,30,10,30,3.98,4,24]]}]
 upper.features=[
- feature('doe-split','stairs','F1 · Brown Gallery (east)',12,27,['1']),
- feature('doe-split-west','stairs','F1 · Brown Gallery (west)',-12,27,['1']),
+ {...feature('doe-split','stairs','F1 · Brown Gallery (east)',12,27,['1']),connectionId:'doe-gallery-stair'},
+ {...feature('doe-split-west','stairs','F1 · Brown Gallery (west)',-12,27,['1']),connectionId:'doe-gallery-stair'},
  feature('berkeley-monmouth','art','Washington Rallying the Troops at Monmouth',24.5,62),
  feature('north-clock','art','North Reading Room · Clock',0,16)
 ];
