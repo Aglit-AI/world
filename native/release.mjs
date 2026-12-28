@@ -11,7 +11,7 @@ process.umask(0o077);
 const [platform, step] = process.argv.slice(2);
 const root = fileURLToPath(new URL('../', import.meta.url));
 const versionFile = JSON.parse(readFileSync(new URL('version.json', import.meta.url)));
-const { version } = versionFile;
+const version = versionFile[platform + "Version"] ?? versionFile.version;
 const build = String(versionFile[platform]);
 const extensions = { ios: 'ipa', macos: 'pkg', android: 'aab' };
 const android = platform === 'android';
