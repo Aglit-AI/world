@@ -379,8 +379,15 @@ html.world-keyboard #ui-root .world-tile kbd,.world-guide .guide-keys dd {
 html.world-keyboard .guide-touch,html:not(.world-keyboard) .guide-keys {display:none}
 .world-extra summary {font:700 18px var(--f-body);cursor:pointer;padding:12px 0}
 .world-extra {margin-top:12px;border-top:1px solid var(--world-line)}
-#ui-root .journal-tabs {display:flex;flex:none;gap:7px;margin-bottom:.75em;flex-wrap:wrap}
-#ui-root .journal-tabs button,#ui-root .world-tile,.field-list li>div,.passport-head>div {
+#ui-root .journal-tabs {
+  display:flex;flex:none;gap:clamp(4px,1vw,7px);margin-bottom:.75em;padding:3px;
+  overflow-x:auto;overscroll-behavior-x:contain;touch-action:pan-x pan-y;
+  scrollbar-width:thin;scrollbar-color:transparent transparent;
+}
+#ui-root .journal-tabs:is(:hover,:focus-within) {scrollbar-color:var(--gold-deep) transparent}
+#ui-root .journal-tabs::-webkit-scrollbar {height:7px}
+#ui-root .journal-tabs:is(:hover,:focus-within)::-webkit-scrollbar-thumb {background:var(--gold-deep);border-radius:7px}
+#ui-root .world-tile,.field-list li>div,.passport-head>div {
   min-width:0;white-space:normal;overflow-wrap:anywhere;hyphens:auto;
 }
 [dir=rtl] .world-back .world-icon {transform:scaleX(-1)}
@@ -395,6 +402,10 @@ html.world-keyboard .guide-touch,html:not(.world-keyboard) .guide-keys {display:
 #ui-root .bag-bike span {border-radius:24px;background:#306b70;color:#fffbec;padding:7px 19px;font-size:18px}
 .bag-bike svg {width:32px;height:32px}
 .bag-bike span {margin-left:auto}
+#ui-root .journal-tabs button {
+  flex:1 0 max-content;white-space:nowrap;padding:3px 10px;font-size:clamp(16px,2vw,18px);
+  scroll-margin-inline:3px;
+}
 #ui-root .journal-tabs [aria-pressed=true],#ui-root .bag-bike:hover {background:var(--world-active);box-shadow:var(--world-focus)}
 .field-list {list-style:none;margin:0;padding:0 6px}
 .field-list li {display:flex;align-items:center;gap:15px;padding:14px 5px;border-bottom:1px solid var(--world-line);font-size:18px}
@@ -406,10 +417,6 @@ html.world-keyboard .guide-touch,html:not(.world-keyboard) .guide-keys {display:
 #ui-root .field-portrait svg {width:86%;height:86%}
 #ui-root .record-toast {background:var(--world-surface);color:var(--world-ink);padding:4px 20px 4px 4px;gap:11px;box-shadow:0 0 0 2px var(--world-gold),0 6px 18px #0b183955}
 #ui-root .record-toast .field-portrait {width:48px;height:48px;border-radius:50%}
-@media (max-width:480px){
-  #ui-root .journal-tabs {gap:4px}
-  #ui-root .journal-tabs button {padding-inline:3px;font-size:clamp(14px,4vw,17px);min-width:0}
-}
 .field-list small {display:block;color:var(--ink-soft);font-weight:500}
 .field-list .empty {justify-content:center}
 #ui-root .swap-page .pause-actions {flex:none}
@@ -762,7 +769,6 @@ html:not(.world-keyboard) .dlg-choice kbd {display:none}
 
 /* Search and paginate reference taxa separately from recorded discoveries. */
 /* Journal species browsing shares the field guide colours and focus treatment. */
-#ui-root .journal-tabs button[data-arg="undiscovered"] {flex:1.6}
 #ui-root .species-pages:not([hidden]),#ui-root .discovery-foot {
   display:flex;align-items:center;justify-content:space-between;gap:10px;
   color:var(--world-ink);font:700 17px var(--f-body);font-variant-numeric:tabular-nums;
@@ -786,10 +792,6 @@ html:not(.world-keyboard) .dlg-choice kbd {display:none}
 .discovery-choice small {margin-top:3px;font:italic 500 15px/1.1 var(--f-body);color:#40655b}
 .discovery-choice .world-icon {color:#43756b;flex:none}
 #ui-root .discovery-foot {border-top:1px solid var(--world-line);padding:8px 3px 0}
-@media(max-width:820px) {
-  #ui-root .journal-tabs {display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(105px,1.4fr);gap:4px}
-  #ui-root .journal-tabs button {font-size:clamp(14px,3.3vw,17px);padding:3px 1px}
-}
 @media(max-width:620px){
   #ui-root .discovery-grid {grid-template-columns:minmax(0,1fr)}
   #ui-root .discovery-note {font-size:15px}
@@ -800,9 +802,6 @@ html:not(.world-keyboard) .dlg-choice kbd {display:none}
   #ui-root .nature-list .species-pages {justify-content:center;gap:12px}
 }
 @media(max-height:500px) {
-  #ui-root .journal-tabs {display:flex;gap:4px;flex-wrap:nowrap;overflow-x:auto;touch-action:pan-x}
-  #ui-root .journal-tabs button {flex:1 0 max-content;padding:3px 8px;font-size:16px}
-  #ui-root .journal-tabs button[data-arg="undiscovered"] {flex:1 0 max-content}
   #ui-root .discovery-note {display:none}
   #ui-root .discovery-book {gap:4px}
   #ui-root .discovery-foot {padding-top:3px}
