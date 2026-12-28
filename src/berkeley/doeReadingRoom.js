@@ -20,7 +20,7 @@ export function doeReadingRoom(...args){
  return part.value
 }
 function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStore,createSolids}){
- const root=new T.Group(),rev='doe-north-dev-25',blocks=[],batches=new Map()
+ const root=new T.Group(),rev='doe-north-dev-26',blocks=[],batches=new Map()
  const [X,Z]=site(0),base=origin.y+floor, inset=1.22, width=doeScale
  root.position.set(origin.x+X,base,origin.z+Z)
  root.rotation.y=yaw-Math.PI/2
@@ -158,7 +158,7 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
   // The split stair has 5 mm of overlap between successive risers.
   // Its last tread instead abuts the landing at exactly x = ±10.
   const tread=y===6&&z===30&&w<1&&d===3.98
-  box(x,y-.1,z,tread?w-.005:w,.2,d,c)
+  if(c!==null)box(x,y-.1,z,tread?w-.005:w,.2,d,c)
   cameraDecks.push({buried:below(),x,y:y-.2,z,w:w/2+.18/width,d:d/2+.18})
   if(plans.some(p=>p.y===y)&&w>1&&d>1)readerDecks.push([x,y,z,w,d])
  }
@@ -197,7 +197,7 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
      if(dims.y>.5 && p.y>-.1 && p.y<3.84 &&
        ((p.x>29.95 && p.x<51.1 && z>5.7 && z<11.7) ||
         (p.x>51. && p.x<71. && z>-.04 && z<13.) ||
-        (p.x>53. && p.x<65. && z>-12. && z<.04)))discard;
+        (p.x>52.68 && p.x<64.69 && z>-20.37 && z<.04)))discard;
      if(dims.y>.5 && p.y<0. && p.y>-16. &&
         ((p.x>34. && p.x<78. && z>-30. && z<12.)||
         (p.x>-36. && p.x<=34. && z>-28. && z< -4.)))discard;
@@ -1059,7 +1059,7 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
  // Match readers to this particular mounted room, even with a street preview.
  // Keep live scene references out of serializable floor plans.
  Object.defineProperty(root,'readerFloor',{value:{
-  obstacles,
+  obstacles,stairVisible:true,stairInset:inset,stairElevation:annex.elevation,
   supports(x,y,z){
    if(y<0&&!inStacks)return false
    if(Math.abs(floorAt(-z-inset,x*width,base+y)-floor-y)>.02)return false
@@ -1097,10 +1097,10 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
   const z=-u-inset,x=Math.abs(v/width)
   const car=lifts.surface(v/width,z,inStacks,y-base)
   if(car!=null)return floor+car
+  if(extendsRoom(u,v))return floor+annex.elevation(v/width,z,y-base)
   const step=circulation.surface(v/width,z,y-base)
   if(step!=null)return floor+step
   if(v/width < -14 && z>=24 && z<32.55)return floor+(y>=base+4.8?6:0)
-  if(extendsRoom(u,v))return floor+annex.elevation(v/width,z,y-base)
   if(v/width>16 && z>=26 && y>base+4)return floor+6
   if(z>=28)return floor+Math.min(6,2+Math.max(0,x-2)*.5)
   if(y>base+5.4)return floor+6

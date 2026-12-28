@@ -1,13 +1,13 @@
 // Main Stacks only. Reuse the same fixture grid for geometry and diffuse
 // lighting. Dimensions are fitted to the game aisles, not surveyed.
 // https://commons.wikimedia.org/wiki/File:Gardner_(MAIN)_Stacks_Level_C_2.JPG
-import {rise} from './libraryPlans.js';
+import {rise,shaft} from './libraryPlans.js';
 const run=4.54,height=4.37,pitch=6;
 export function strips(f,box,white){
   for(const west of [true,false]){
     const first=west?-32:37,back=west?f.west+2:-27;
     for(let x=first;x<(west?34:78);x+=pitch)for(let z=back;z<(west?-4:12);z+=pitch){
-      if(x>52&&x<66&&z<0&&z>-12)continue;
+      if(Math.abs(x-shaft[0])<6+run/2&&Math.abs(z-shaft[1])<6.2)continue;
       const id='cal-doe-main/stacks/'+f.id+'/'+x+'/'+z;
       box(x,f.y+height+.09,z,run+.11,.14,.25,{componentId:id+'/housing',tint:white});
       box(x,f.y+height,z,run,.05,.17,{componentId:id+'/tube',tint:0xfff5dd,strip:true,emitter:true});
@@ -39,7 +39,7 @@ export function illuminateStacks(mat,inset,night){
       vec2 baseXZ=west?vec2(-32.0,deck<1.5?-12.0:-26.0):vec2(37.0,-27.0);
       vec2 lastXZ=west?vec2(28.0,deck<1.5?-6.0:-8.0):vec2(73.0,9.0);
       vec2 lamp=clamp(baseXZ+${pitch.toFixed(1)}*floor((sp.xz-baseXZ)/${pitch.toFixed(1)}+.5),baseXZ,lastXZ);
-      if(lamp.x>52.0&&lamp.x<66.0&&lamp.y<0.0&&lamp.y> -12.0)lamp.y=lamp.y< -6.0?-15.0:3.0;
+      if(abs(lamp.x-58.686)<8.27&&abs(lamp.y+14.368)<6.2)lamp.y=lamp.y< -14.368?-21.0:-3.0;
       vec3 ray=vec3(lamp.x,${height}-deck*${rise},lamp.y)-sp;
       ray.x-=clamp(ray.x,-${run/2},${run/2});
       float r2=dot(ray,ray);

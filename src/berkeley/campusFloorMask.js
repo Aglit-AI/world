@@ -17,6 +17,8 @@ const bands=[
 ];
 
 export function belowFloor(x,z){
+  // Main Stacks · open circular stair below the patio.
+  if((x+107.21)**2+(z+80.62)**2<5.76**2)return true;
   const dx=x-sillX,dz=z-sillZ;
   if(Math.abs(dx)>44||Math.abs(dz)>44)return false;
   const north=-s*dx-c*dz,inward=c*dx-s*dz;
@@ -38,6 +40,8 @@ export function floorCutout(localXZ){
   // crosses both lower floors. Omit soil under the permanent plate only.
   // All door apertures are cut in district geometry, independent of this.
   return `{
+    vec2 gardnerWell=(${localXZ})-vec2(-107.21,-80.62);
+    if(dot(gardnerWell,gardnerWell)<33.1776) discard;
     vec2 mf=(${localXZ})-vec2(-274.15,-27.4);
     vec2 mp=vec2(dot(mf,vec2(29.3,-8.)),dot(mf,vec2(8.,29.3)))/length(vec2(29.3,8.));
     if(mp.x>-15.2 && mp.x<45.2 && mp.y>-46. && mp.y<0.) discard;

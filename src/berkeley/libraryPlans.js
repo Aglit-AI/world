@@ -9,7 +9,9 @@ import {defaultLiftBanks} from '../submaps/liftReview.js';
 // Host door yaw sets world rotation. Car geometry and travel are estimates.
 const doe='https://www.lib.berkeley.edu/sites/default/files/doe-floorplan-allfloors.pdf';
 const stacks='https://www.lib.berkeley.edu/sites/default/files/stacks-allfloors.pdf';
-export const building='cal-doe-main', revision=14, rise=5.2, shaft=[59,-6];
+export const building='cal-doe-main', revision=15, rise=5.2, shaft=[58.68550845,-14.36794008];
+// Inverse Doe transform of the surveyed circular light at (-107.21,-80.62).
+const [sx,sz]=shaft,landingZ=sz+6;
 const room=(name,x,z,w,d,kind='room')=>({name,x,z,w,d,kind});
 function plan(id,y,source,rooms,doors,links){
   return {building,revision,id,y,source,rooms,doors,links,estimated:true,trainingEligible:false,
@@ -30,8 +32,9 @@ const lobby=plan('1',0,doe+'#page=1',[
   ...[-29,15].map(x=>room('',x,24,14,2.5,'hall')),
   room('Reference Hall ↑',-14,24,28,8,'stairs'),
   room('Circulation',30,5.7,21,6,'hall'),room('Main Stacks · A',51,0,20,13),
-  room('B ↓',53,-12,12,12,'stairs')
-],[[0,-1,2.4,0],innerDoor,...studyDoors,[0,20,8,0],[0,24,3.4,0],[30,8.5,0,3],[51,8.7,0,6],[59,0,4,0]],['2','B']);
+  room('Stair approach',sx-2,landingZ,4,-landingZ,'hall'),
+  room('B ↓',sx-6,sz-6,12,12,'stairs')
+],[[0,-1,2.4,0],innerDoor,...studyDoors,[0,20,8,0],[0,24,3.4,0],[30,8.5,0,3],[51,8.7,0,6],[sx,0,4,0],[sx,landingZ,4,0]],['2','B']);
 lobby.windows=gladeBays;
 lobby.sources=[doe,stacks];
 lobby.floorLabel='F1 · Doe / Level A';
@@ -73,11 +76,11 @@ function collection(id,index,range,study){
     room('East · '+range,34,-30,44,30),room('',34,0,44,12,'hall'),
     room('West · '+id,-36,west,70,-4-west),
     room('Study '+study,37.5,3,11,9,'studio'),room('Silent study',66.5,5.2,11,6.8,'studio'),
-    room(id,53,-12,12,12,'stairs')
-  ],[[59,0,4,0],[34,id==='B'?-10:-16,0,5],[43,3,3,0],[72,5.2,3,0]],['1','B','C','D'].filter((_,j)=>Math.abs(j-index)===1));
+    room(id,sx-6,sz-6,12,12,'stairs')
+  ],[[sx,landingZ,4,0],[34,id==='B'?-10:-16,0,5],[43,3,3,0],[72,5.2,3,0]],['1','B','C','D'].filter((_,j)=>Math.abs(j-index)===1));
   f.floorLabel='Level '+id;
   f.range=range;f.study=study;f.west=west;f.shelves=[];
-  for(const x of [39,49,59,69])for(const z of [-27,-24,-21,-18])f.shelves.push([x,z,7.5,.7]);
+  for(const x of [39,49,59,69])for(const z of [-27,-24,-21,-18])f.shelves.push([x,x===59&&z===-18?-4:z,7.5,.7]);
   for(const x of [40,47,71])for(const z of [-11.8,-6.2,-1.2])f.shelves.push([x,z,4.6,.72]);
   // B has one bank along the south wall. The wider C/D wings have
   // north and south banks with an uninterrupted east-west centre aisle.
@@ -116,7 +119,7 @@ for(const f of plans)for(const b of liftBanks)if(b.levels.includes(f.id)){
 // Doe F1 and Gardner A share one floor key. Use posted names in
 // selection-only directories, which omit the route-review arrows.
 const spiral=to=>feature('gardner-stair','stairs',
- 'Main Stacks · '+to.map(k=>k==='1'?'A (Doe F1)':'Level '+k).join(' / '),shaft[0],-1.3,to);
+ 'Main Stacks · '+to.map(k=>k==='1'?'A (Doe F1)':'Level '+k).join(' / '),sx,landingZ-1.3,to);
 
 lobby.features=[
  feature('doe-split','stairs','F2 · Reference Hall',0,24,['2']),spiral(['B']),
