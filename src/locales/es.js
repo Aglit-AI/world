@@ -820,8 +820,6 @@ export default {
   "menu.npcs": "Mis personajes",
   "talk.unavailable": "El chat del dispositivo no está disponible temporalmente.",
   "talk.message": "Mensaje para {name}",
-  "talk.leave": "Salir",
-  "talk.story": "Continuar el diálogo",
   "talk.hi": "¡Hola!",
   "talk.you": "Tú",
   "talk.failed": "Sin respuesta. Inténtalo de nuevo.",
