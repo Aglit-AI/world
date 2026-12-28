@@ -1,5 +1,6 @@
 // A stable perk for every companion, independent of roster ordering and of
 // the player's character. Stats are read directly, so they never stack.
+import {isPremium} from '../pet/catalog.js';
 const swift = { label: 'Speed +15%', stats: { moveSpd: 0.15 } };
 const wind = { label: 'Fly higher', lift: true };
 const might = { label: 'Attack +12%', stats: { atkPct: 0.12 } };
@@ -13,7 +14,7 @@ export function registerCompanions(assign) {
   for (const [id, value] of assign({ swift, wind, might, ward, song })) perks.set(id, value);
 }
 export function perk(id) {
-  if (!id || typeof id !== 'string') return;
+  if (!id || typeof id !== 'string'||isPremium(id)) return;
   if (perks.has(id)) return perks.get(id);
   let h = 0;
   for (let i = 0; i < id.length; i++) h = (31 * h + id.charCodeAt(i)) | 0;

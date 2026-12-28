@@ -573,6 +573,49 @@ html.world-keyboard #ui-root .wl-journal .wl-shortcut {display:flex;width:auto;m
 .wl-journal footer {display:flex;align-items:center;justify-content:center;gap:14px;flex:none;border-top:1px solid var(--world-line);padding:9px}
 .wl-journal footer span {font-weight:700;font-variant-numeric:tabular-nums}
 .wl-journal footer button:first-child svg {transform:rotate(180deg)}
+/* A single swipeable shelf. Vertical gestures continue to the surrounding menu. */
+#ui-root .wl-journal {width:min(834px,94vw)}
+#ui-root .wl-journal .wl-scroll {padding:10px 12px;touch-action:pan-x pan-y}
+.wl-collections {display:flex;justify-content:center;gap:6px;margin-bottom:8px}
+#ui-root .wl-journal .wl-collections button {min-height:36px;font-size:15px}
+#ui-root .wl-collections button[aria-pressed=true] {background:#334c61;color:#fff6dc}
+#ui-root .wl-journal .wl-grid {
+  display:flex;gap:10px;overflow-x:auto;overscroll-behavior-x:contain;
+  touch-action:pan-x pan-y;scroll-snap-type:x proximity;scrollbar-width:none;
+  padding:3px;min-width:0;position:relative;
+}
+.wl-grid::-webkit-scrollbar {display:none}
+#ui-root .wl-grid .wl-pet {flex:0 0 clamp(174px,calc((100% - 30px)/4),199px);scroll-snap-align:start;padding-bottom:9px}
+#ui-root .wl-grid .wl-pet .wl-scene {height:clamp(102px,18dvh,142px);flex:none}
+#ui-root .wl-pet .wl-status {left:7px;top:6px;font-size:12px;padding:2px 8px}
+#ui-root .wl-grid .wl-pet h3 {font-size:18px;line-height:1.1}
+#ui-root .wl-pet .wl-name {margin-top:2px;padding:0 4px}
+#ui-root .wl-pet .wl-name button {min-width:32px;width:32px;min-height:37px}
+#ui-root .wl-pet .wl-actions {gap:4px;padding:7px 4px 0}
+#ui-root .wl-pet .wl-actions button {font-size:14px;min-height:37px;padding:0 9px}
+#ui-root .wl-pet small {font-size:14px}
+#ui-root .wl-journal .wl-locked .wl-scene {background:radial-gradient(ellipse at 50% 70%,#fff9c9,transparent 70%),linear-gradient(140deg,#c2b9ed,#fce1ea)}
+#ui-root .wl-locked .wl-status {background:#563a72;color:#fff1bc}
+#ui-root .wl-locked h3 {margin:12px 0 7px}
+#ui-root .wl-locked .wl-actions .wl-main {min-width:127px;background:#563a72}
+#ui-root .wl-journal footer {padding:3px 12px;gap:10px}
+.wl-journal footer input {width:min(240px,50vw);accent-color:#405b70;cursor:grab;opacity:.42;touch-action:none}
+.wl-journal footer input:active {cursor:grabbing}
+.wl-journal:is(:hover,:focus-within) footer input {opacity:1}
+#ui-root .wl-journal:has(.wl-tailor) .wl-collections {display:none}
+#ui-root .wl-journal .wl-grid:has(.wl-tailor) {display:block;overflow:visible}
+.wl-offer .wl-fittings {gap:14px;text-align:center}
+.wl-offer p {margin:0;line-height:1.4}
+.wl-extra>small {display:block;margin-top:4px}
+.wl-journal:has(.wl-tailor) .wl-grid {scroll-snap-type:none}
+#ui-root .wl-journal:has(.wl-tailor) .wl-scroll {touch-action:pan-y}
+#ui-root .wl-journal .wl-extra .dive-pets {margin:7px 0 2px}
+#ui-root .wl-journal .wl-extra .dive-pets~small {font-size:14px;line-height:1.2}
+.wl-offer a {display:inline-flex;align-items:center;min-height:44px;border-radius:24px;padding:0 15px;text-decoration:none;font-weight:700}
+@media(pointer:coarse){
+  #ui-root .wl-pet .wl-actions button,#ui-root .wl-journal .wl-collections button {min-height:44px}
+  .wl-journal footer input {opacity:1}
+}
 .wl-extra details {margin-top:15px}
 .wl-extra summary {padding:12px;cursor:pointer;font-weight:700}
 .wl-pen {display:inline-flex;flex-direction:column;padding:8px;gap:5px}

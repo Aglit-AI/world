@@ -164,7 +164,7 @@ export async function fieldFigure(entry, signal = new AbortController().signal) 
     model = buildSlime(look);
   } else {
     const { buildMount, mountLook, companion } = await import('./mount/companion.js');
-    if (id !== 'cat_horse' && id !== 'winged_buffalo' && id !== 'galactic_bear' && !companion(id)) return null;
+    if (!dressable(id) && !companion(id)) return null;
     model = buildMount(mountLook(look, id));
     if (model.ready) await model.ready;
   }

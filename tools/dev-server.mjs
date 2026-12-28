@@ -24,6 +24,7 @@ import { open, realpath } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { staticHandler } from '../server/static.mjs';
+import {petShop} from '../server/pet-shop.mjs';
 import { exactOrigin } from '../server/hosted.mjs';
 import { policy, inlineHashes, avatarPolicy, avatarWorker } from '../server/csp.mjs';
 import { attach } from '../server/index.mjs';
@@ -220,6 +221,7 @@ async function regionalPlan(req,res){
     res.end(bytes);
   }catch{if(!res.headersSent)deny()}finally{await handle?.close().catch(()=>{})}
 }
+let shop,accountOf;
 const server = http.createServer({ maxHeaderSize: 8192, headersTimeout: 10000, requestTimeout: 20000, keepAliveTimeout: 5000 }, (req, res) => {
   if(req.url.startsWith('/dev/wtw-regions/'))return regionalPlan(req,res);
   // Also guard previous Dev snapshots that contained originalTiles.
@@ -254,6 +256,10 @@ const server = http.createServer({ maxHeaderSize: 8192, headersTimeout: 10000, r
     }
     return Promise.resolve(maps.get(at)(lat,lon)).then(result=>{if(!res.destroyed)json(res,result)});
   }
+  if(at==='/pet-shop'||at.startsWith('/pet-shop/')){
+    if(shop)return shop.handle(req,res);
+    res.writeHead(503,{'Cache-Control':'no-store'});return res.end();
+  }
   if (get && at === '/auth/status') return json(res, { available: false, signedIn: false, preview: true });
   if (get && at === '/health') return json(res, { ok: true, version: versions.status(), log: '/dev/log', uptime: Math.round(process.uptime()), newerServerWaiting: changed > 0, serverHeldBack: serverHeld, voice: voice ? voice.state() : { live: false, why: 'only the local game on this computer has live replies' }, ...coop.stats() });
   if (get && at === '/dev/log') { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); res.end(versions.log() + lines.join('\n') + '\n'); return; }
@@ -274,7 +280,7 @@ server.on('clientError', (_e, socket) => { if (socket.writable) socket.end('HTTP
 server.maxConnections = 200;
 // With --origin http://localhost:<port> only this computer plays: no proxy adds an address, and sign-in, which needs https, stays off.
 const last = own ? (req) => req.socket.remoteAddress : (req) => String(req.headers['x-forwarded-for'] || '').split(',').pop().trim();      // Tailscale Serve adds the player's address
-coop = attach(server, { origin, data, localBuildingQueue: own ? path.join(root,'tools','_local') : null, maxLinks: 96, maxPerIp: 16, sandbox: true, ipOf: last, land: data ? path.join(data, 'shared-land.json') : null });
+coop = attach(server, { origin, data, accountOf:req=>accountOf?.(req), localBuildingQueue: own ? path.join(root,'tools','_local') : null, maxLinks: 96, maxPerIp: 16, sandbox: true, ipOf: last, land: data ? path.join(data, 'shared-land.json') : null });
 attachLink(server, { origin, ipOf: last });
 if (own) {
   try {
@@ -289,7 +295,8 @@ if (own) {
 if (data) {
   const { open: openStore, attach: attachStore } = await import('../server/store.mjs');
   const store = openStore(data, { log: t => console.log(t) });
-  let accountOf;
+  shop=petShop({store,accountOf:req=>accountOf?.(req),origin,live:false});
+  coop.hub.opts.ownsPet=shop.owns;
   const { guestOf } = attachStore(server, { store, origin, ipOf: last, needAddr: true,
     accountOf: req => accountOf?.(req) });
   if (!own) {

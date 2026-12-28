@@ -11,6 +11,8 @@ import { buildCatHorse } from './model.js';
 import { BASE, makeBike } from '../riders/bike.js';
 import { seatFor, sitOn } from '../riders/pose.js';
 import { t } from '../i18n.js';
+import {premium,isPremium} from '../pet/catalog.js';
+import {detail} from '../pet/sculpt.js';
 import { plush } from '../pet/plush.js';
 
 // The server separately validates the full wire format in relay.js.
@@ -25,13 +27,14 @@ export function mountLook(raw, form = raw?.form) {
   const look = cleanLook(raw);
   look.outfit=outfit(form||'cat_horse',raw?.outfit);
   if (titles.has(raw?.rank)) look.rank = raw.rank;
-  if (form === 'bike' || form === 'winged_buffalo' || form === 'galactic_bear' || companion(form)) look.form = form;
+  if (isPremium(form) || form === 'bike' || form === 'winged_buffalo' || form === 'galactic_bear' || companion(form)) look.form = form;
   return look;
 }
 
 export function buildMount(look) {
   const id = look.form;
   if (id === 'bike') return bicycle(look);
+  if(isPremium(id))return plush(id,{...look,size:1,name:t('animal.'+id+'.name',premium[id].name)});
   if (!id) return plush('cat_horse',look);
   if (id === 'winged_buffalo') return plush(id,{...look,name:t('animal.winged_buffalo.name','Buffalo Chicken'),size:1});
   if (id === 'galactic_bear') return rocketMount(look);
@@ -135,13 +138,13 @@ function bicycle(look) {
 // Keep the bear geometry out of startup and tolerate dismissal while loading.
 function rocketMount(look){
   const root=new THREE.Group();
-  let craft,disposed=false,time=0,throttle=0;
+  let craft,disposed=false,time=0,throttle=0,level=0;
   const ready=import('../space/bear.js').then(({bearRocket})=>{
     if(disposed)return;
-    craft=bearRocket(look.outfit);root.add(craft);
+    craft=bearRocket(look.outfit);detail(craft,level);root.add(craft);
   }).catch(error=>console.warn('[mount] Galactic Bear',error));
   return {root,ready,look:{...look,name:t('pets.bear','Galactic Bear'),size:1},seatY:.94,
-    setDetail(){},
+    setDetail(next){level=next;if(craft)detail(craft,next)},
     tick(dt,st){
       time+=dt;
       if(!craft)return;
@@ -152,7 +155,7 @@ function rocketMount(look){
     },
     dispose(){
       disposed=true;root.removeFromParent();
-      root.traverse(o=>{if(o.isMesh&&!o.userData.sharedGeometry){o.geometry.dispose();o.material.dispose();}});
+      root.traverse(o=>{if(o.isMesh&&!o.userData.sharedGeometry){o.geometry.dispose();if(o.material.isShaderMaterial)o.material.dispose();}});
     }
   };
 }

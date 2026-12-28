@@ -14,6 +14,7 @@
 // A journey is only ever data: parsed as JSON within size, depth and type limits, checked with the game's own validators, stored as text,
 // read back as text. It is never evaluated or used as a file name, path, command, template or import. Every query is a prepared statement.
 import http from 'node:http';
+import {petPurchases} from './pet-shop.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import { foldName, freeBase } from './worlds.mjs';
 import { createHash, randomBytes, randomInt } from 'node:crypto';
@@ -213,6 +214,7 @@ export function open(dir, opts = {}) {
 
   return {
     full: fullNow,
+    petPurchases:petPurchases(db),
     limits: { bytes: maxBytes, guests: maxGuests },
     villages,
     /** The guest a raw cookie key belongs to, or null. Touches it once a day; refresh = time to send the cookie again. */

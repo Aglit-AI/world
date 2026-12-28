@@ -59,6 +59,8 @@ export default {
       const value = request.headers.get(name);
       if (value !== null) headers.set(name, value);
     }
+    if(url.pathname==='/pet-shop/webhook'&&request.method==='POST'&&request.headers.has('Stripe-Signature'))
+      headers.set('Stripe-Signature',request.headers.get('Stripe-Signature'));
     const cookies = (request.headers.get('Cookie') || '').split(';').map(pair => pair.trim()).filter(worldCookie);
     if (cookies.length) headers.set('Cookie', cookies.join('; '));
     // The game accepts its own origin only. A page of ours becomes the game's own page; any other site stays a stranger.

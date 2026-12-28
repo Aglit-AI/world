@@ -4,6 +4,7 @@
 //   down  ride { p, k, r }    to everybody else; a newcomer finds the same in the player's card as rd { k, r }
 // The look is cleaned again here, and the Cat Horse's name stays with its owner: strangers never see words from it.
 // =============================================================================
+import {isPremium} from '../pet/catalog.js';
 import { outfit } from '../pet/outfits.js';
 import { cleanLook } from './look.js';
 import { titles } from '../title-data.js';
@@ -13,7 +14,7 @@ export function mountLook(raw, form = raw?.form) {
   const k = cleanLook(raw);
   k.outfit=outfit(form||'cat_horse',raw?.outfit);
   if (titles.has(raw?.rank)) k.rank = raw.rank;
-  if (forms.has(form)) k.form = form;
+  if (forms.has(form)||isPremium(form)) k.form = form;
   return k;
 }
 
@@ -27,7 +28,9 @@ export function addRide(SAY) {
     b.n = Math.min(BURST, b.n + Math.max(0, now - b.at) / 1000 * PER_SEC); b.at = now;
     if (b.n < 1) return link.trouble(1, 'ride rate');
     b.n--;
-    p.ride = { k: m.k === undefined && p.ride ? p.ride.k : wire(m.k), r: m.r };
+    const k=m.k===undefined&&p.ride?p.ride.k:wire(m.k);
+    if(isPremium(k.form)&&(!link.account||!link.hub.opts.ownsPet?.(link.account,k.form)))return;
+    p.ride = { k, r: m.r };
     return room.cast({ t: 'ride', p: p.slot, ...p.ride }, p);
   };
 }

@@ -1,3 +1,5 @@
+import {premium,isPremium} from '../pet/catalog.js';
+import {checkout,ownsPet,refreshPets} from '../pet/shop.js';
 import {CHOICES,PRESETS} from '../pet/look.js';
 import {dressable,outfit} from '../pet/outfits.js';
 import {canSummon} from '../pet/travel.js';
@@ -64,9 +66,7 @@ export function init(ctx) {
   on('mode:changed', ({mode}) => { if (open && mode !== 'play') toggle(false); });
 }
 
-// Resizing only reflows the cards. A half-edited name and current page survive.
-const columns=4,size=columns*2;
-let page = 0, prev, next, position, back, goBack, extras, scroller;
+let derpy,premiumButton,prev,next,position,back,goBack,extras,scroller;
 function callMount() {
   toggle(false);
   G.sys.mount?.call();
@@ -90,12 +90,24 @@ function make() {
   scroller = el('div','','wl-scroll scroll');
   grid = el('div','','wl-grid');
   extras = el('div','','wl-extra');
-  scroller.append(grid, extras);
+  const tabs=el('nav','','wl-collections');
+  derpy=el('button',t('pets.derpy','Derpy'));
+  premiumButton=el('button',t('pets.premium','Premium'));
+  derpy.onclick=()=>jump(grid.firstElementChild);
+  premiumButton.onclick=()=>jump(grid.querySelector('[data-premium]'));
+  tabs.append(derpy,premiumButton);
+  grid.tabIndex=0;
+  grid.setAttribute('aria-label',title);
+  grid.onscroll=layout;
+  new ResizeObserver(layout).observe(grid);
+  scroller.append(tabs,grid,extras);
   const pager = el('footer');
-  prev = iconButton(t('pets.prev', 'Previous page'), menuIcon('Next'), () => turn(-1));
-  next = iconButton(t('pets.next', 'Next page'), menuIcon('Next'), () => turn(1));
-  position = el('span');
-  position.setAttribute('aria-live','polite');
+  prev = iconButton(t('pets.prevPet', 'Previous pet'), menuIcon('Next'), () => turn(-1));
+  next = iconButton(t('pets.nextPet', 'Next pet'), menuIcon('Next'), () => turn(1));
+  position=el('input');
+  position.type='range';position.min=0;position.step=1;
+  position.setAttribute('aria-label',t('pets.scroll','Scroll through pets'));
+  position.oninput=()=>{grid.scrollLeft=Number(position.value)};
   pager.append(prev, position, next);
   root.append(header, scroller, pager);
   uiRoot.appendChild(root);
@@ -105,11 +117,11 @@ function make() {
       e.preventDefault(); e.stopImmediatePropagation();
       const cancel = grid.querySelector('.wl-tailor [data-cancel]') || e.target.closest('.wl-edit')?.querySelector('[data-cancel]');
       if (cancel) cancel.click(); else leave();
-    } else if (grid.querySelector('.wl-tailor')) return;
+    } else if (grid.querySelector('.wl-tailor')||e.target===position) return;
     else if (e.code === 'KeyZ' && !e.repeat && !e.altKey && !e.metaKey && !e.ctrlKey && !e.target.closest('input,select')) {
       e.preventDefault(); e.stopImmediatePropagation(); callMount();
-    } else if (!e.target.closest('input,select') && ['PageUp','PageDown'].includes(e.key)) {
-      e.preventDefault(); e.stopImmediatePropagation(); turn(e.key === 'PageUp' ? -1 : 1);
+    } else if (!e.target.closest('input,select') && (['PageUp','PageDown'].includes(e.key)||e.target===grid&&['ArrowLeft','ArrowRight'].includes(e.key))) {
+      e.preventDefault(); e.stopImmediatePropagation(); turn(['PageUp','ArrowLeft'].includes(e.key)?-1:1);
     } else navigate(root,e);
   }, true);
 }
@@ -118,11 +130,88 @@ function leave() {
   toggle(false);
   parent?.();
 }
-function turn(delta) {
-  if ((delta < 0 ? prev : next).disabled) return;
-  page += delta; fill();
-  scroller.scrollTop = 0;
-  if (document.activeElement?.disabled) (delta > 0 ? prev : next).focus();
+function layout(){
+  if(!open||grid.querySelector('.wl-tailor'))return;
+  const max=grid.scrollWidth-grid.clientWidth;
+  prev.disabled=grid.scrollLeft<=1;
+  next.disabled=grid.scrollLeft>=max-1;
+  const step=grid.children[1]?.offsetLeft-grid.children[0]?.offsetLeft;
+  position.max=Math.max(1,max);
+  position.value=grid.scrollLeft;
+  position.parentNode.hidden=max<=1;
+  position.setAttribute('aria-valuetext',String(1+Math.round(grid.scrollLeft/(step||1))));
+  const first=grid.querySelector('[data-premium]');
+  const inShop=first&&first.getBoundingClientRect().left<=grid.getBoundingClientRect().left+grid.clientWidth*.5;
+  derpy.setAttribute('aria-pressed',String(!inShop));
+  premiumButton.setAttribute('aria-pressed',String(!!inShop));
+}
+function jump(node){
+  if(!node)return;
+  grid.scrollTo({left:node.offsetLeft-grid.firstElementChild.offsetLeft,behavior:'smooth'});
+}
+function turn(delta){
+  const step=grid.children[1]?.offsetLeft-grid.children[0]?.offsetLeft;
+  if(step)grid.scrollBy({left:delta*step,behavior:'smooth'});
+}
+
+let purchaseTimer,returnLeft=0;
+function showOffer(id,trigger){
+  returnLeft=grid.scrollLeft;
+  const name=speciesName(id,premium[id].name);
+  const panel=el('section','','wl-tailor wl-offer'),scene=el('div','','wl-scene');
+  const fields=el('div','','wl-fittings'),actions=el('div','','wl-actions');
+  const status=el('small',t('pets.checking','Checking availability…'));
+  status.setAttribute('role','status');
+  const cancel=el('button',t('pets.discard','Cancel'));
+  cancel.dataset.cancel='';
+  cancel.onclick=()=>{clearInterval(purchaseTimer);panel.remove();grid.scrollLeft=returnLeft;trigger.focus({preventScroll:true});layout()};
+  fields.append(el('h3',name),el('p',t('pets.support','Enjoy the game and want more developed? Help us out by purchasing a premium pet')),
+    el('strong',t('pets.once','$5 USD · One-time purchase')),status,actions);
+  scene.append(portrait({id,kind:'pet'}));
+  actions.append(cancel);
+  panel.append(scene,fields);
+  grid.append(panel);scroller.scrollTop=0;cancel.focus({preventScroll:true});
+  checkout(id).then(result=>{
+    if(!panel.isConnected)return;
+    if(result.owned){fill();return}
+    if(!result.url){
+      status.textContent=result.signIn?t('pets.login','Sign in to World to buy and keep this pet.'):
+        t('pets.unavailable','Checkout is unavailable right now. No payment was taken.');
+      return;
+    }
+    status.textContent=t('pets.returnAfter','After payment, return here to meet your pet.');
+    const pay=el('a',t('pets.stripe','Continue to Stripe'),'wl-main');
+    pay.href=result.url;pay.target='_blank';pay.rel='noopener noreferrer';
+    pay.onclick=()=>{
+      pay.remove();
+      status.textContent=t('pets.wait','Waiting for Stripe to confirm your payment…');
+      let tries=0;
+      clearInterval(purchaseTimer);
+      purchaseTimer=setInterval(async()=>{
+        if(!panel.isConnected||++tries>60){
+          clearInterval(purchaseTimer);
+          status.textContent=t('pets.reopen','Reopen Pets to check your purchase.');
+          return;
+        }
+        await refreshPets();
+        if(panel.isConnected&&ownsPet(id))fill();
+      },3000);
+    };
+    actions.append(pay);
+  });
+}
+function offer(id){
+  const tile=el('article','','wl-pet wl-locked'),scene=el('div','','wl-scene');
+  tile.dataset.premium=id;
+  const name=speciesName(id,premium[id].name);
+  scene.append(portrait({id,kind:'pet'}),el('span',t('pets.premium','Premium'),'wl-status'));
+  const buy=el('button',t('pets.buy','Buy · $5'),'wl-main');
+  buy.setAttribute('aria-label',t('pets.buyName','Buy {name} for $5',{name}));
+  buy.onclick=()=>showOffer(id,buy);
+  const actions=el('div','','wl-actions');
+  actions.append(buy);
+  tile.append(scene,el('h3',name),el('small',t('pets.rideable','Rideable · Customizable')),actions);
+  return tile;
 }
 function iconButton(label, icon, action) {
   const button = el('button');
@@ -221,6 +310,7 @@ function nameField(p, save) {
 
 // Work on a draft. The portrait uses exactly the gear the journey will save.
 function tailor(p,trigger){
+  returnLeft=grid.scrollLeft;
   const id=p.id,bear=id==='galactic_bear';
   const draft=outfit(id,G.world.outfits?.[id]);
   const panel=el('section','','wl-tailor'),scene=el('div','','wl-scene');
@@ -264,7 +354,7 @@ function tailor(p,trigger){
   const done=el('button',t('common.done','Done'),'wl-main');
   const cancel=el('button',t('pets.discard','Cancel'));
   cancel.dataset.cancel='';
-  cancel.onclick=()=>{clearTimeout(timer);panel.remove();trigger.focus()};
+  cancel.onclick=()=>{clearTimeout(timer);panel.remove();grid.scrollLeft=returnLeft;trigger.focus({preventScroll:true})};
   done.onclick=()=>{clearTimeout(timer);G.sys.mount.dress(id,draft);fill()};
   actions.append(roll,cancel,done);fields.append(actions);panel.append(scene,fields);
   grid.append(panel);scroller.scrollTop=0;preview();controls.body.focus({preventScroll:true});
@@ -275,6 +365,7 @@ function card(p) {
   const wild = index != null, slime = id === 'pet_slime', mount = G.sys.mount;
   const tile = el('article', '', 'wl-pet' + (shown ? ' on' : ''));
   const scene = el('div','','wl-scene');
+  if(isPremium(id))tile.dataset.premium=id;
   const lead = wild && pets.outNow() === index;
   scene.append(portrait({ id, kind:'pet', name:p.type }),
     el('span',riding ? t('pets.riding', 'Riding') : lead ? t('pets.leader', 'Leader') :
@@ -334,7 +425,10 @@ function card(p) {
 function fillExtras() {
   extras.replaceChildren();
   if (G.sys.real) {
-    extras.append(divePets(G.sys.real.underwater?.companions),el('small',travelLabel('dolphin')),el('small',t('dive.petHint','Swim solo or choose By site for a sea turtle at reefs and a dolphin in open water.')));
+    const dive=divePets(G.sys.real.underwater?.companions);
+    dive.title=t('dive.petHint','Swim solo or choose By site for a sea turtle at reefs and a dolphin in open water.');
+    dive.querySelector('select').setAttribute('aria-description',dive.title);
+    extras.append(dive);
     return;
   }
   const barns = el('details'), visit = el('button',t('pets.visit', 'Visit farm'));
@@ -350,7 +444,7 @@ function fillExtras() {
   if (trapped) extras.append(trapped);
 }
 function fill() {
-  const all = stablePets().map(p => ({ ...p, type: petType(p.id, p.type, false) }));
+  const all = stablePets().filter(p=>!isPremium(p.id)).map(p => ({ ...p, type: petType(p.id, p.type, false) }));
   pets.list().forEach((q,index) => {
     const species = pets.species(q.k);
     if (species) all.push({index, id:q.k, name:q.n, type:petType(q.k, species.name, q.b), shown:!q.rest, baby:q.b});
@@ -359,15 +453,21 @@ function fill() {
     const riding=!!G.sys.real.underwater?.cat,name=t('dive.cat','Cat Fish');
     all.splice(3,0,{id:'dolphin_cat',name,type:name,riding,shown:riding});
   }
-  const total = Math.max(1, Math.ceil(all.length / size));
-  page = Math.min(page,total - 1);
-  head.textContent = t('pets.count', { one: '{count} pet', other: '{count} pets' }, { count: all.length });
-  grid.style.setProperty('--columns', Math.max(1,Math.min(all.length,columns)));
-  grid.replaceChildren(...all.slice(page*size,(page+1)*size).map(card));
-  if (!all.length) grid.append(el('p',t('pets.empty', 'No pets yet.')));
-  prev.disabled = page === 0; next.disabled = page === total-1;
-  position.textContent = t('pets.page', 'Page {page} of {total}', { page: page + 1, total });
-  position.parentNode.hidden = total === 1;
+  clearInterval(purchaseTimer);
+  const unlocked=stablePets().filter(p=>isPremium(p.id));
+  const count=all.length+unlocked.length;
+  head.textContent=t('pets.count',{one:'{count} pet',other:'{count} pets'},{count});
+  const cards=all.map(card);
+  const specials=Object.keys(premium).map(id=>{
+    const pet=unlocked.find(p=>p.id===id);
+    return pet?card(pet):offer(id);
+  });
+  const firstWild=all.findIndex(p=>p.index!=null);
+  cards.splice(firstWild<0?cards.length:firstWild,0,...specials);
+  const left=grid.querySelector('.wl-tailor')?returnLeft:grid.scrollLeft;
+  grid.replaceChildren(...cards);
+  grid.scrollLeft=left;
+  requestAnimationFrame(layout);
   clearInterval(eggTimer);
   if (open && grid.querySelector('[data-egg]')) {
     refreshEggs(); eggTimer = setInterval(refreshEggs,1000);
@@ -381,12 +481,16 @@ export function toggle(want, parent = null) {
   back.hidden = !goBack;
   scroller.querySelector('.pet-equipment')?.remove();
   if (open) {
-    page = 0;
+    grid.scrollLeft=0;
     scroller.prepend(G.sys.ui.petEquipment(()=>toggle(false)));
     fill(); fillExtras(); scroller.scrollTop = 0;
+    refreshPets().then(changed=>{
+      if(changed&&open&&!grid.querySelector('.wl-tailor,.wl-edit'))fill();
+    });
     G.sys.input?.exitPointerLock();
   } else {
     clearInterval(eggTimer);
+    clearInterval(purchaseTimer);
     grid.replaceChildren(); extras.replaceChildren();
   }
   G.uiHold = open;

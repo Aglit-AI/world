@@ -1,3 +1,5 @@
+import {premium,isPremium} from '../pet/catalog.js';
+import {ownsPet,refreshPets} from '../pet/shop.js';
 import {outfit} from '../pet/outfits.js';
 import {inWater,canSummon,enginePower} from '../pet/travel.js';
 // =============================================================================
@@ -50,8 +52,8 @@ function rebuild(look) {
 // Rideable companions share one saddle slot, independent of the catch limit.
 // Retain the player's original title choice and their custom Duck Horse look.
 function setupStable(){
-  const w=G.world,old=w.stable,choice=mountLook(w.mount,w.companion).form||'';
-  const valid=id=>id===cat||id===buffalo||id===bear||id===bike||!!choice&&id===choice;
+  const w=G.world,old=w.stable,choice=isPremium(w.companion)?'':mountLook(w.mount,w.companion).form||'';
+  const valid=id=>ownsPet(id)||id===cat||id===buffalo||id===bear||id===bike||!!choice&&id===choice;
   const resume=old?.choice===choice&&valid(old.active);
   const active=resume?old.active:choice||cat;
   const shown=resume?old.shown===true:!!choice;
@@ -65,6 +67,11 @@ function stableInfo(){
   const entries=[{id:cat,name:G.world.mount.name,type:'Duck Horse'},{id:buffalo,name:chicken,type:chicken}];
   const bearName=translate('pets.bear','Galactic Bear');
   entries.push({id:bear,name:bearName,type:bearName});
+  for(const [id,spec] of Object.entries(premium)){
+    if(!ownsPet(id))continue;
+    const name=translate('animal.'+id+'.name',spec.name);
+    entries.push({id,name,type:name});
+  }
   const extra = companion(choice);
   if (extra) entries.push({id:choice,name:extra.name,type:'Companion'});
   if(G.sys.pet)entries.push({id:'pet_slime',name:G.sys.pet.getLook().name,type:'Slime'});
@@ -84,6 +91,7 @@ function visibleCompanion(){
   return {x:s.x,y:s.y,z:s.z,name};
 }
 function dress(id, raw){
+  if(isPremium(id)&&!ownsPet(id))return;
   const style=outfit(id,raw);
   if(!style)return;
   (G.world.outfits??={})[id]=style;
@@ -474,7 +482,16 @@ function touchButton() {
 function start() {
   playing = true;
   if (!G.world.mount) { const seed = [...String(G.world.slot || '') + (G.player.heroId || '')].reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7); G.world.mount = starterLook(Math.abs(seed) + Date.now() % 997); }
+  const saved=G.world.stable;
   const l = getLook(); G.world.mount = l; setupStable(); rebuild(l);
+  const stable=G.world.stable,initial=stable.active;
+  refreshPets().then(()=>{
+    if(!playing||G.world?.stable!==stable||s.riding||stable.shown||stable.active!==initial||
+        !isPremium(saved?.active)||!ownsPet(saved.active))return;
+    stable.active=saved.active;
+    stable.shown=saved.shown===true&&G.sys.pet?.getLook().stay===true;
+    rebuild(getLook());
+  });
   s.riding = false; s.coming = false; show(false);
   if (btn) btn.setAttribute('aria-label', m.look.form ? translate('mount.ride','Ride {name} or hop down',{name:m.look.name}) : translate('mount.cat','Call Duck Horse or hop down'));
   const p = G.player; s.x = p.pos.x + 2.5; s.z = p.pos.z; s.y = p.pos.y; s.yaw = p.yaw;
