@@ -23,6 +23,8 @@ Own this whole property from the street through every supported public floor and
 
 Before modeling, search Google Images for the exact name, local spelling and address. Inspect original photos from multiple independent angles including both returns, roof, approach and interior. Check Google Maps photos, compare Google 3D with the mapped footprint and terrain, and use M → View Street in Google Street View at two verified poses before and after. Check available LiDAR point clouds and record acquisition date, coverage, units and datum. Separate ground and roof returns. Measure grades against paths, foundations, sills, steps, landings and neighboring buildings. Never treat a tree or roof as the street. Use public floor plans and OSM or Overture parts and entrances. Save original URLs, dates, pose, confidence, mismatches and permission-safe references. Record inaccessible sources as unknown and use independent alternatives. No automated collection, restricted copies or model training.
 
+Treat the property and its immediate surroundings as a continuous walk from the assigned Popular anchor. Repair the nearest broken connection first. Match adjoining sidewalks, curbs, crossings, trees, planted beds, benches, lamp posts and public art to evidence. Check both sides of bridges, underpasses and ramps. Respect neighboring owners. Record the next contiguous gap and coordinates without claiming a radius complete.
+
 Capture the baseline approach. Check the exact footprint, parts, entrances, terrain and open building fields against dated plans, photos, accessibility guides and actual Street View poses. Inventory every floor, public room and connector before drawing. Record sources, scale anchors, estimates and gaps separately. Respect private boundaries. Never invent access.
 
 Build one continuous site. Join the street, accessible approach, grade, stairs and landscaping to the exterior and every public entrance. Match shape, roof, finishes, columns and bays. Cut each opening once through the wall and collision. Use the real door mechanism, moving contacts, sill and clear width. Keep glass transparent where supported, with proper framing, depth and reflections. Keep rooms visible through glazing and skylights without crossing a trigger. Preserve terrain, ordinary camera culling and floor support.
@@ -30,6 +32,12 @@ Build one continuous site. Join the street, accessible approach, grade, stairs a
 Connect every supported public level, including basements, mezzanines and public parking. Build landings, stair runs, rails, staffed counters, rooms, public facilities, furniture, usable seats, artwork, signs and actual lit fixtures. Align collision, accessible routes, working lifts, minimap and expanded floor maps to the same geometry. Keep the player supported during streaming. No scene swaps or automatic relocation.
 
 Finish the building first. Use the building prompt in skills/world-district/ONE-SHOT.md for every site, including older assignments. Preserve existing people and wildlife. Defer new character lore, animal encounters and clothing until the coordinator approves the building after a live walkthrough. The second pass uses the same site ID, artist chat, evidence and built geometry. Track building and lore completion separately. A site remains unfinished until both pass.
+
+Finish real rooms. Apply scale-correct textures to floors, walls, stone, timber, roofs, upholstery, shelving and book spines. Separate shadows, lamps, curtains and glare from base colors. Check roughness, dark or clear glazing and actual marked lights at night. Match signs to real fixtures only. Register art inside and out. Make chairs and benches sittable, reserve occupied seats and verify sit, facing, stand and exit. Build documented public restrooms with doors, privacy turns, stalls, toilets, basins, mirrors and accessible clearance. Keep uncertain fittings in the evidence notes. Map real services where they stand.
+
+Use one registered shell and interior. No distance swaps, hidden rooms on approach or second wall behind glass. Remove overlapping surfaces at hinges, thresholds, underground ceilings, grass and stairs. Align openings with trim and moving leaves. Support stair flights and rails. Check camera angles, corners, falling, unintended climbing and floor changes. Use batches and bounded preparation so the first entry stays responsive. A slow door must have cold and warm timings.
+
+Every building gets a floor map. Infer missing layouts from multiple views within the verified shell and keep sources, year, confidence and reasons in the record. Leave inaccessible rooms unclaimed. Use a single connected outline per room, yellow thresholds, stair and lift symbols, public toilets and named destinations. Verify automatic floor detection, map back and close, legible anchored labels and unclipped floor tabs. Prefer official names, otherwise B2, B1, F1, F2. Keep Estimated, Plan Only, construction notes and anonymous corridor labels out of player UI.
 
 In one isolated Chrome tab open http://localhost:8801/src/guestQA.html?start=LAT,LON&look=TARGET_LAT,TARGET_LON&fps=24&audio=0&meter=1#dev using the claim coordinates. Check the build and credentialless guest frame. Use only the assigned QA slot. Press Play. For the unchanged World guest prompt covered by standing approval and confirmed eligibility, accept the standard Terms, acknowledge Privacy, leave optional analytics off, press Continue and verify Solo. Never sign in, change the player's session or accept another agreement. If blocked, record the exact step and build. Do not bypass isolation or launch duplicate tabs.
 
@@ -47,6 +55,8 @@ Continue the verified building | [canonical ID] | [claim and evidence path]
 Read Walkable map examples in skills/world-district/SKILL.md. Compare the Doe doorway and split-room diagrams and Wheeler activity. Check this site at eye height and on its floor map.
 
 Read the original artist receipt, verified Dev revision and current floor plan. Confirm the same openings and walkable surfaces remain. If they differ, reopen the building issue first. Stay within the assigned files. Use the district skill and keep existing art and people.
+
+Give the place an activity people recognize. In a lecture hall students take notes and discuss a changing question. In a library a desk attendant helps readers find a collection. Use a small shared schedule tied to local time. Greetings begin with Welcome to the place by name, followed by a specific sourced fact and an original aside. Test routes against doors, walls, rails and changing floor heights. Leave room for players. Protect real people's privacy and do not fabricate their quotes.
 
 Research local lore from archives, local news, oral histories and community accounts. Corroborate anecdotes and distinguish folklore from fact. Write original dialogue for named fictional characters with a reason to be there. Reference real people through documented history. Add a welcome, a specific local fact and a personal remark. Give characters believable activities, working interactions and routes on the correct floor. Keep public paths clear.
 
@@ -236,3 +246,20 @@ Use the actual Popular arrival after all streamed layers settle. Compare a scree
 - Pair every interior interval on faceted floor scans and preserve voids. Draw continuous floor fills with real wall and partition outlines. Keep picking strips out of room labels. Show seats as furniture at their actual scale without a second oversized marker per seat.
 - Transform mounted contacts into plan coordinates, including furniture and doors in their open pose. Give each stair a shared connection ID and reciprocal destinations at the actual landings. Check counter access, thresholds and return routes against the walk. Resolve access warnings at their source.
 - During disposal, release owned resources without changing the child list being traversed. After streaming the block out and back in, recheck the building, doors, indoor map and console.
+
+
+## Periodic artist hints
+
+Export with `node tools/districts.mjs artist-hints`. These are reminders for the existing task. Send only the current phase's first unmet check after an interval without evidence. Skip acknowledged checks, avoid repeated identical reminders and stop at handoff, pause or completion. Never launch another writer. Use the original artist for fixes. A completed chat still needs independent review of the served build before task closure.
+
+```artist-hints
+research|Check the exact address, several photo angles, actual Street View poses, plans and grade. Save source URL, year, confidence and discrepancies before drawing.
+site|Walk from the nearest anchor. Tie curbs, landscaping, trees, seats, lamps and registered art to the same terrain. Check roof, basement and neighboring seams.
+shell|Strafe past the facade, then look out from inside. Check window transparency, uninterrupted views, moving door collisions and flicker at hinges. No distance variants.
+rooms|Walk each public floor both ways. Check a working entrance, real stair support, both lift directions and a reachable furnished restroom. Fix any dead end.
+finish|Inspect floor grain, shelves, books, glass tint and lamp emission at eye level. Sit, stand and leave a free chair. Remove imaginary signage and overlapping faces.
+map|Compare each floor with the walk. Check yellow door gaps, restroom, stairs, lift, room names and player heading. Reject false room splits, clipped tabs and Estimated text.
+walk|Repeat both street approaches in one quiet guest tab. Compare matched Street View angles, day and night, first and repeat entry. Record stalls, blocked paths and fixes.
+lore|Only after building review, add a local activity, sourced story, original dialogue, wearable clothing and supported species. Verify routes, seats and discovery.
+handoff|Compare saved and served digests, leave evidence and remaining gaps privately, close your own tab. A reviewer checks the walk and returns defects to the original artist.
+```

@@ -106,8 +106,17 @@ function artistBriefs(){
   function requireTerms(body,words){
     for(const word of words)if(!body?.includes(word))throw Error('Missing artist instruction '+word);
   }
-  requireTerms(building,['Google Images','Google Maps photos','Google 3D','Street View','LiDAR','floor plans','Walk','Do NOT message']);
+  requireTerms(building,['Google Images','Google Maps photos','Google 3D','Street View','LiDAR','floor plans','textures','sittable','restrooms','yellow thresholds','Walk','Do NOT message']);
   requireTerms(lore,['lore','characters','species','clothing','Do NOT message']);
+  if(op==='artist-hints'){
+    const block=spec.split('```artist-hints\n')[1]?.split('\n```')[0];
+    const phases=['research','site','shell','rooms','finish','map','walk','lore','handoff'];
+    const hints=block?.trim().split('\n').map(row=>row.split('|'));
+    if(hints?.length!==phases.length||hints.some(([phase,message,...rest],i)=>
+      phase!==phases[i]||!message?.trim()||rest.length))throw Error('Invalid artist hints');
+    console.log(JSON.stringify(Object.fromEntries(hints),null,2));
+    return;
+  }
   const id=x=>typeof x==='string'&&/^[a-z0-9][a-z0-9._-]{0,95}$/i.test(x);
   const text=x=>typeof x==='string'&&!!x.trim()&&!/[\x00-\x1f]/.test(x);
   function render(template,r){
@@ -151,7 +160,7 @@ function artistBriefs(){
   for(const line of [{project,owners,teamGroup,employeeGroup},...jobs])console.log(JSON.stringify(line));
 }
 
-if(op==='artist-queue'||op==='artist-lore'){
+if(op==='artist-queue'||op==='artist-lore'||op==='artist-hints'){
   artistBriefs();
 }else if(op==='audit'){
   await audit();
