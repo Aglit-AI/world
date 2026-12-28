@@ -1,5 +1,8 @@
 // Spanish. IDs are the gameplay species/zone IDs, never the translated names.
 export default {
+  'pets.rollName':'Nombre al azar','pets.coat':'Pelaje','pets.trim':'Detalles',
+  'pets.suit':'Traje de vuelo','pets.rocket':'Cohete','pets.hull':'Casco',
+  'pets.fins':'Punta y aletas','pets.bands':'Franjas','pets.discard':'Cancelar',
   'field.discovered':'¡Descubriste {name}!',
   'botany.Wild Daisy.detail':'Los radios blancos del borde y las diminutas flores amarillas del centro son flores individuales. Juntas forman un capítulo.',
   'botany.Wild Daisy.site':'Prados y céspedes abiertos.',
@@ -189,8 +192,8 @@ export default {
   'pets.lost': '{name} ha caído y ya no forma parte de tu colección.',
   'pets.joined': '{name} se ha unido a tus mascotas.',
   'animal.pet_slime.name': 'Slime',
-  'animal.cat_horse.name': 'Gato caballo',
-  'animal.winged_buffalo.name': 'Búfalo alado',
+  'animal.cat_horse.name': 'Pato caballo',
+  'animal.winged_buffalo.name': 'Pollo búfalo',
   'animal.campus_peregrine_falcon.name': 'Halcón peregrino',
   'animal.campus_fox_squirrel.name': 'Ardilla zorro',
 

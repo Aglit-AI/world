@@ -4,12 +4,14 @@
 //   down  ride { p, k, r }    to everybody else; a newcomer finds the same in the player's card as rd { k, r }
 // The look is cleaned again here, and the Cat Horse's name stays with its owner: strangers never see words from it.
 // =============================================================================
+import { outfit } from '../pet/outfits.js';
 import { cleanLook } from './look.js';
 import { titles } from '../title-data.js';
 import { SHAPE_IDS } from '../shapes/ids.js';
 const forms = new Set([...SHAPE_IDS, 'tock', 'sorrel', 'maren', 'niv', 'winged_buffalo', 'galactic_bear', 'bike']);
 export function mountLook(raw, form = raw?.form) {
   const k = cleanLook(raw);
+  k.outfit=outfit(form||'cat_horse',raw?.outfit);
   if (titles.has(raw?.rank)) k.rank = raw.rank;
   if (forms.has(form)) k.form = form;
   return k;

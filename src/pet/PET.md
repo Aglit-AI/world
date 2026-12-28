@@ -1,6 +1,6 @@
 # The pet slime
 
-Every player has their own slime from the first minute. Old saves get the default one the first time they open. It is named Kevin, like every slime, until its owner renames it.
+Every player has their own slime from the first minute. New slimes start with a random name. The die beside the name picks another, and changing clothes preserves the saved name.
 It is never a target, blocks nobody and does no damage.
 
 ## Where things live

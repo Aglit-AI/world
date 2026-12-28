@@ -9,7 +9,7 @@ const grazing=new Map(),idle={speed:0,still:true};
 export function pastureMounts(scene,ids,dt){
   if(!grazing.size&&!ids.length)return;
   const here=!G.sys.real&&nearFarm(G.player.pos);
-  for(const [id,model] of grazing)if(!here||!ids.includes(id)){
+  for(const [id,model] of grazing)if(!here||!ids.includes(id)||model.style!==G.world.outfits?.[id]){
     model.dispose();grazing.delete(id);
   }
   if(!here)return;
@@ -17,8 +17,8 @@ export function pastureMounts(scene,ids,dt){
     const id=ids[i],slime=id==='pet_slime';
     let model=grazing.get(id);
     if(!model){
-      model=slime?buildSlime(G.sys.pet.getLook()):buildMount(mountLook(G.world.mount,id));
-      grazing.set(id,model);scene.add(model.root);
+      model=slime?buildSlime(G.sys.pet.getLook()):buildMount(mountLook({...G.world.mount,outfit:G.world.outfits?.[id]},id));
+      model.style=G.world.outfits?.[id];grazing.set(id,model);scene.add(model.root);
     }
     const x=FARM.x-2.2+4*i,z=FARM.z+8;
     model.root.position.set(x,heightAt(x,z),z);

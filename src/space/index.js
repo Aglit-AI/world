@@ -207,7 +207,7 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
   // Ascents keep the existing World mount. Build the distant chase rig
   // only if the rider actually needs it for another body or a route.
   function prepareChase(){
-    ship=rocket();chase=chaseView(ship);bear=bearRocket();
+    ship=rocket();chase=chaseView(ship);bear=bearRocket(G.world.outfits?.galactic_bear);
     // World-style stepped light and dark ink silhouettes on the two foreground figures.
     const ink=new T.MeshBasicMaterial({color:INK,side:T.BackSide});
     for(const figure of [ship,bear]){

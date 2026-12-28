@@ -21,7 +21,7 @@ for (const [species, names] of [
 export const companionNames = new Map([
   ['dog','Domestic dog'],['cat','Domestic cat'],['bird','Bird'],
   ['campus_bee','Bee'],['campus_peregrine_falcon','Peregrine falcon'],
-  ['pet_slime','Slime'],['cat_horse','Cat Horse'],['winged_buffalo','Winged buffalo'],
+  ['pet_slime','Slime'],['cat_horse','Duck Horse'],['winged_buffalo','Buffalo Chicken'],
   ['chicken','Chicken'],
 ]);
 const speciesIds = new Map([

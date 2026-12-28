@@ -1,3 +1,5 @@
+import {CHOICES,PRESETS} from '../pet/look.js';
+import {dressable,outfit} from '../pet/outfits.js';
 import {canSummon} from '../pet/travel.js';
 import {travelLabel} from '../pet/travel.js';
 import { divePets } from '../divePets.js';
@@ -101,9 +103,10 @@ function make() {
     if (!open || e.isComposing || e.defaultPrevented || !(e.target instanceof Element)) return;
     if (e.key === 'Escape') {
       e.preventDefault(); e.stopImmediatePropagation();
-      const cancel = e.target.closest('.wl-edit')?.querySelector('[data-cancel]');
+      const cancel = grid.querySelector('.wl-tailor [data-cancel]') || e.target.closest('.wl-edit')?.querySelector('[data-cancel]');
       if (cancel) cancel.click(); else leave();
-    } else if (e.code === 'KeyZ' && !e.repeat && !e.altKey && !e.metaKey && !e.ctrlKey && !e.target.closest('input,select')) {
+    } else if (grid.querySelector('.wl-tailor')) return;
+    else if (e.code === 'KeyZ' && !e.repeat && !e.altKey && !e.metaKey && !e.ctrlKey && !e.target.closest('input,select')) {
       e.preventDefault(); e.stopImmediatePropagation(); callMount();
     } else if (!e.target.closest('input,select') && ['PageUp','PageDown'].includes(e.key)) {
       e.preventDefault(); e.stopImmediatePropagation(); turn(e.key === 'PageUp' ? -1 : 1);
@@ -216,6 +219,57 @@ function nameField(p, save) {
   view(); return line;
 }
 
+// Work on a draft. The portrait uses exactly the gear the journey will save.
+function tailor(p,trigger){
+  const id=p.id,bear=id==='galactic_bear';
+  const draft=outfit(id,G.world.outfits?.[id]);
+  const panel=el('section','','wl-tailor'),scene=el('div','','wl-scene');
+  const fields=el('div','','wl-fittings'),actions=el('div','','wl-actions');
+  const controls={};
+  let timer;
+  function preview(){
+    const look={...(id==='cat_horse'?G.sys.mount.getLook():{}),outfit:{...draft}};
+    scene.replaceChildren(portrait({id,kind:'pet',look}));
+  }
+  function field(key,text){
+    const label=el('label',text),choices=CHOICES[key];
+    const input=el(choices?'select':'input');
+    if(choices)for(const c of choices)input.add(new Option(t('slime.'+key+'.'+c.id,c.name),c.id));
+    else input.type='color';
+    controls[key]=input;
+    input.value=draft[key];
+    input.oninput=()=>{
+      draft[key]=input.value;
+      clearTimeout(timer);timer=setTimeout(preview,choices?0:90);
+    };
+    label.append(input);fields.append(label);
+  }
+  fields.append(el('h3',p.name));
+  field('body',t('pets.coat','Coat'));
+  field('trim',bear?t('pets.suit','Flight suit'):t('pets.trim','Accents'));
+  field('hat',t('slime.hat','Hat'));field('neck',t('slime.neck','Neckwear'));
+  if(bear){
+    fields.append(el('h3',t('pets.rocket','Rocket')));
+    field('hull',t('pets.hull','Hull'));field('fins',t('pets.fins','Nose and fins'));field('bands',t('pets.bands','Bands'));
+  }
+  const roll=el('button',t('slime.surprise','Surprise me'));
+  roll.onclick=()=>{
+    const pick=list=>list[Math.floor(Math.random()*list.length)];
+    [draft.body,draft.trim]=pick(PRESETS);
+    if(bear){[draft.fins,draft.hull]=pick(PRESETS);draft.bands=draft.trim}
+    for(const key of ['hat','neck'])draft[key]=pick(CHOICES[key]).id;
+    for(const key in controls)controls[key].value=draft[key];
+    preview();
+  };
+  const done=el('button',t('common.done','Done'),'wl-main');
+  const cancel=el('button',t('pets.discard','Cancel'));
+  cancel.dataset.cancel='';
+  cancel.onclick=()=>{clearTimeout(timer);panel.remove();trigger.focus()};
+  done.onclick=()=>{clearTimeout(timer);G.sys.mount.dress(id,draft);fill()};
+  actions.append(roll,cancel,done);fields.append(actions);panel.append(scene,fields);
+  grid.append(panel);scroller.scrollTop=0;preview();controls.body.focus({preventScroll:true});
+}
+
 function card(p) {
   const { id, shown, riding, index } = p;
   const wild = index != null, slime = id === 'pet_slime', mount = G.sys.mount;
@@ -226,6 +280,7 @@ function card(p) {
     el('span',riding ? t('pets.riding', 'Riding') : lead ? t('pets.leader', 'Leader') :
       shown ? t('pets.active', 'With you') : t('pets.resting', 'Resting'),'wl-status'));
   const row = el('div','','wl-actions');
+  if(!wild&&dressable(id))action(t('pets.customize','Customize'),button=>tailor(p,button));
   if(id==='dolphin_cat'){
     const title=el('div','','wl-name');
     title.append(el('h3',p.name));
@@ -239,7 +294,8 @@ function card(p) {
     tile.append(row);
     return tile;
   }
-  tile.append(scene, nameField(p,value => wild ? pets.rename(index,value) : mount.rename(id,value)), el('small',p.type));
+  tile.append(scene, nameField(p,value => wild ? pets.rename(index,value) : mount.rename(id,value)));
+  if(p.type!==p.name)tile.append(el('small',p.type));
   const skills=travelLabel(id,wild?pets.species(id):null);
   if(skills) tile.append(el('small',skills));
   if (wild && !G.sys.real) tile.append(el('small',animalPerk(id).label));
@@ -300,7 +356,7 @@ function fill() {
     if (species) all.push({index, id:q.k, name:q.n, type:petType(q.k, species.name, q.b), shown:!q.rest, baby:q.b});
   });
   if(G.sys.real){
-    const riding=!!G.sys.real.underwater?.cat,name=t('dive.cat','Dolphin Cat');
+    const riding=!!G.sys.real.underwater?.cat,name=t('dive.cat','Cat Fish');
     all.splice(3,0,{id:'dolphin_cat',name,type:name,riding,shown:riding});
   }
   const total = Math.max(1, Math.ceil(all.length / size));

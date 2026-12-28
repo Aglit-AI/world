@@ -544,6 +544,21 @@ html.world-keyboard #ui-root .wl-journal .wl-shortcut {display:flex;width:auto;m
 .wl-pet:nth-child(3) .wl-scene {background:radial-gradient(ellipse at 50% 72%,#ffffdf,transparent 65%),linear-gradient(145deg,#acd6cc,#dce9c5 60%,#f9dfba)}
 .wl-scene:before {content:'';position:absolute;bottom:10%;height:16%;width:64%;border-radius:50%;background:radial-gradient(ellipse,#725a4652,transparent 70%);z-index:-1}
 #ui-root .wl-scene .field-portrait {position:absolute;inset:10% 1% 2%;width:98%;height:88%;background:none;box-shadow:none}
+.wl-journal:has(.wl-tailor) :is(.wl-pet,.wl-extra,.pet-equipment,footer,.wl-shortcut) {display:none!important}
+.wl-tailor {grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;align-items:center;background:#fffdf7;border-radius:18px}
+.wl-tailor .wl-scene {height:100%;min-height:320px;border-radius:18px}
+.wl-fittings {display:grid;gap:8px;padding:18px}
+.wl-fittings label {display:flex;align-items:center;justify-content:space-between;gap:8px;font:700 17px var(--f-body)}
+.wl-fittings :is(select,input) {cursor:pointer;min-width:0;width:53%;height:44px;border-radius:12px;border:1px solid var(--world-line);background:#fffaf0;color:var(--world-ink);font:inherit;padding:4px}
+@media(min-width:721px) and (max-height:680px){
+  .wl-fittings {padding:8px 14px;gap:3px}
+  .wl-fittings .wl-actions {padding-top:3px}
+}
+@media(max-width:720px){
+  .wl-tailor {grid-template-columns:1fr}
+  .wl-tailor .wl-scene {height:30dvh;min-height:136px;position:sticky;top:-18px;z-index:1}
+  .wl-fittings {padding:10px}
+}
 .wl-status {position:absolute;left:10px;top:10px;border-radius:16px;background:#fffdf1ea;color:#3c5166;font-weight:700;font-size:14px;padding:4px 11px}
 .on .wl-status {background:#28645f;color:#fffdf2}
 .wl-name,.wl-edit {display:flex;align-items:center;justify-content:center;max-width:100%;gap:4px;margin:0}

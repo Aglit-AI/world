@@ -73,7 +73,7 @@ export default {
   "dive.recordAnimal": "Toca un animal para registrarlo",
   "dive.saved": "{name} · Registrado en Animales",
   "dive.companion": "Compañero de buceo",
-  "dive.cat": "Gato delfín",
+  "dive.cat": "Gato pez",
   "dive.waterOnly": "Entra al mar para montar",
   "dive.pets": "Compañeros de buceo",
   "dive.turtle": "Tortuga marina",

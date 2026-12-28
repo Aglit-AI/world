@@ -361,7 +361,7 @@ export default {
   "mount.outside": "Tu compañero te espera fuera.",
   "mount.drop": "Primero suelta lo que llevas.",
   "mount.ride": "Montar en {name} o bajar",
-  "mount.cat": "Llamar al gato caballo o bajar",
+  "mount.cat": "Llamar al pato caballo o bajar",
   "story.chapter": "Misión principal · Capítulo {chapter}",
   "story.main": "Misión principal",
   "story.side": "Misión secundaria",

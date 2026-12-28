@@ -1,3 +1,4 @@
+import {G} from '../../core.js';
 import {seabedWindow} from './seabed.js';
 import {outcrops} from './outcrops.js';
 import {swell} from './swell.js';
@@ -310,13 +311,15 @@ export function ocean(T,{depth,schools},site,mobile=false){
     // the last two metres. Both the camera and swim physics keep their anchor.
     footDepthMix=onFoot?clamp(1-(limit-y)/2,0,1):0;
     if(mode==='dive'&&!sub&&(!follow||follow.sub)){sub=submarine(T);scene.add(sub.body)}
-    if(follow?.cat&&!cat){cat=dolphinCat(T);scene.add(cat.body)}
+    if(follow?.cat&&(!cat||cat.style!==G.world?.outfits?.dolphin_cat)){
+      cat?.dispose();cat=dolphinCat(G.world?.outfits?.dolphin_cat);scene.add(cat.body);
+    }
     if(cat){
       cat.body.visible=!!follow?.cat;
       if(cat.body.visible){
         cat.body.position.set(x,-y,z);
         cat.body.rotation.y=follow.heading+Math.PI;
-        cat.follow(time,follow.speed);
+        cat.follow(dt,follow.speed);
       }
     }
     if(sub)sub.body.visible=mode==='dive'&&!pilot&&(!follow||follow.sub);
@@ -497,6 +500,6 @@ export function ocean(T,{depth,schools},site,mobile=false){
       footDepthMix=walking?1:0;
       y=bedHeight(x,z)-(walking?footOffset:clearance);lift=0;pitch=pilot?-.45:-.18;
     },
-    dispose(){habitat.clear();hero?.release();lamp.dispose();sand.dispose();scene.traverse(o=>{if(o.isMesh||o.isPoints){o.geometry.dispose();o.material.dispose();if(o.isInstancedMesh)o.dispose()}})}
+    dispose(){cat?.dispose();habitat.clear();hero?.release();lamp.dispose();sand.dispose();scene.traverse(o=>{if(o.isMesh||o.isPoints){o.geometry.dispose();o.material.dispose();if(o.isInstancedMesh)o.dispose()}})}
   };
 }

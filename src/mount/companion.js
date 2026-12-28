@@ -4,13 +4,14 @@ import * as THREE from 'three';
 import { HEROES } from '../data.js';
 import { G } from '../core.js';
 import { titles } from '../title-data.js';
+import { outfit } from '../pet/outfits.js';
 import { cleanLook } from './look.js';
 import { makeFigure, dropFigure } from '../net/figure.js';
 import { buildCatHorse } from './model.js';
 import { BASE, makeBike } from '../riders/bike.js';
 import { seatFor, sitOn } from '../riders/pose.js';
 import { t } from '../i18n.js';
-import { buildBuffalo } from './buffalo.js';
+import { plush } from '../pet/plush.js';
 
 // The server separately validates the full wire format in relay.js.
 // Only create a model when this destination has registered its definition.
@@ -22,6 +23,7 @@ export function companion(id) {
 }
 export function mountLook(raw, form = raw?.form) {
   const look = cleanLook(raw);
+  look.outfit=outfit(form||'cat_horse',raw?.outfit);
   if (titles.has(raw?.rank)) look.rank = raw.rank;
   if (form === 'bike' || form === 'winged_buffalo' || form === 'galactic_bear' || companion(form)) look.form = form;
   return look;
@@ -30,8 +32,8 @@ export function mountLook(raw, form = raw?.form) {
 export function buildMount(look) {
   const id = look.form;
   if (id === 'bike') return bicycle(look);
-  if (!id) return buildCatHorse(look);
-  if (id === 'winged_buffalo') return buildBuffalo(look);
+  if (!id) return plush('cat_horse',look);
+  if (id === 'winged_buffalo') return plush(id,{...look,name:t('animal.winged_buffalo.name','Buffalo Chicken'),size:1});
   if (id === 'galactic_bear') return rocketMount(look);
   const def = companion(id);
   if (!def) return buildCatHorse(cleanLook(look));
@@ -136,7 +138,7 @@ function rocketMount(look){
   let craft,disposed=false,time=0,throttle=0;
   const ready=import('../space/bear.js').then(({bearRocket})=>{
     if(disposed)return;
-    craft=bearRocket();root.add(craft);
+    craft=bearRocket(look.outfit);root.add(craft);
   }).catch(error=>console.warn('[mount] Galactic Bear',error));
   return {root,ready,look:{...look,name:t('pets.bear','Galactic Bear'),size:1},seatY:.94,
     setDetail(){},
@@ -150,7 +152,7 @@ function rocketMount(look){
     },
     dispose(){
       disposed=true;root.removeFromParent();
-      root.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});
+      root.traverse(o=>{if(o.isMesh&&!o.userData.sharedGeometry){o.geometry.dispose();o.material.dispose();}});
     }
   };
 }
