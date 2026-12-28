@@ -1878,7 +1878,7 @@ function drawBlock(parent,houses,segments,trees,sites,rails,key,cell){
  parent.userData.posts=frontagePosts(shells);
  // Retain only doorway data and the existing footprint for each mounted
  // block. Omit decorative upper parts, generic frontage pins and roof data.
- parent.userData.publicDoors=shells.filter(b=>!b.lift&&!b.part&&(b.doors.length||b.outlets.length))
+ parent.userData.publicDoors=shells.filter(b=>!b.lift&&(!b.part||b.doors.some(d=>d.officeLobby))&&(b.doors.length||b.outlets.length))
    .map(({x,z,radius,doors,outlets,rim,name,height,campusArt})=>({
      mountedFloor:!!campusArt?.mapAt,x,z,radius,doors,rim,name,height,
      outlets:outlets.map(({front,name,theme,kind,style,listing})=>({front,name,theme,kind,style,listing}))}));

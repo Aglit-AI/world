@@ -7,8 +7,8 @@ import {regionAt} from '../musicRegions.js';
 // These are pedestrian viewpoints. Keep the actual coordinates out of labels.
 const routes=[
   ['Googleplex · Gradient Canopy','Google Visitor Experience',37.421690,-122.081055,37.4217445,-122.0807166,'google mountain view charleston east googleplex visitor experience'],
-  ['Anthropic · San Francisco','500 Howard Street',37.78857,-122.39625,37.78849,-122.39674,'anthropic claude foundry square iv soma san francisco'],
-  ['OpenAI · San Francisco','1515 Third Street',37.7697988,-122.3889828,37.7697055,-122.3889184,'openai open ai mission bay san francisco 1515 third 3rd street pierpoint lane',-.33],
+  ['Anthropic · San Francisco','500 Howard Street',37.788327914,-122.396444754,37.78840763,-122.3965062,'anthropic claude foundry square iv soma san francisco',-.18],
+  ['OpenAI · San Francisco','1515 Third Street',37.769031916,-122.389101241,37.76903406,-122.38906443,'openai open ai mission bay san francisco 1515 third 3rd street pierpoint lane',-.14],
   ['Newman Hall – Holy Spirit Parish','2700 Dwight Way',37.865654,-122.253390,37.865509,-122.253377,'newman hall holy spirit parish 2700 dwight way college avenue berkeley chapel'],
   ['Thrive City · Gatehouse','Misalignment Museum',37.767939,-122.389227,37.7679237,-122.3889185,'gatehouse misalignment museum chase center thrive city third 3rd street san francisco mission bay west plaza',-.16],
   ['Orbital · FUTUREFORMS','Pierpoint Lane · Mission Bay',37.7698751,-122.3880225,37.7698200,-122.3878670,'orbital sculpture futureforms openai pierpoint lane bridgeview way san francisco mission bay',-.22],
@@ -36,7 +36,7 @@ const routes=[
   ['USC · Doheny Memorial Library','Doheny Memorial Library',34.020351,-118.284139,34.020277,-118.283969,'university of southern california dml edward l doheny junior memorial library alumni park university park campus los angeles',-.16],
   ...davisRoutes,
   ['UC Davis · Water Tower','UC Davis Water Tower',38.534844,-121.751103,38.5350885,-121.750919,'university of california davis arboretum'],
-  ['Tibo · Mission Bay','Plaza guide · Pierpoint Lane',37.7698412,-122.3879796,37.7698412,-122.3879528,'tibo guide openai orbital plaza pierpoint san francisco',.03],
+  ['Tibo · Mission Bay','Third Street guide · 1515 Third',37.769031916,-122.389101241,37.7690493,-122.3890825,'tibo guide openai third street mission bay san francisco',.03],
   // OSM sidewalks 1213426360 and 1170889183 facing DataSF parcels 3788013 and 3775102.
   ['a16z · San Francisco','180 Townsend Street',37.77912035,-122.39227093,37.77936919,-122.39260615,'andreessen horowitz a16z sf soma san francisco 180 townsend street venture capital vc office',-.18],
   ['Accel · San Francisco','35 South Park Street',37.78170053,-122.39348250,37.78156306,-122.39331619,'accel partners sf soma san francisco 35 south park street venture capital vc office',-.24],

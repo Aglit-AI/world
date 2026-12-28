@@ -5,6 +5,7 @@
 // https://500howard.buildingengines.com/geofire/BDPW?conid=2520978593&id_client_site_rel=0&id_site=145755250
 // https://www.theeastcut.org/open-space/
 import * as T from 'three';
+import {officePair} from './officeLobby.js';
 import {finishBatch,entrancePaving} from './sfOfficePanes.js';
 import {pierpointSpans,firstRise,officeRise} from './pierpointSpans.js';
 import {gatehouse} from './gatehouse.js';
@@ -243,9 +244,8 @@ export function anthropicOffice(data,frame,missionBay=false,key,officeOnly=false
     house.campusArt.materials=i=>frame.original?.materials?.(outline,i);
     thirdVolumes(data,house,officeOnly?[]:thirdWalk(data,frame,key));
   }
-  // Both street shells are closed structural bases. Keep mounted facade
-  // pins and lighting, but exclude the bases from district.publicDoors
-  // (which offers inferred rooms). Neither plan establishes visitor access.
+  // Keep the structural base. Only the two fitted reception doors
+  // register an interior. Retail leaves and upper bands stay independent.
   house.part='base';
   const art=house.campusArt;
   let arrival;
@@ -263,7 +263,7 @@ export function anthropicOffice(data,frame,missionBay=false,key,officeOnly=false
   if(arrival&&!data.names.some(([n])=>n===name))data.names.push([name,...arrival,true]);
   function outside(x,z,dx,dz,depth,length){
     const entry=art.exteriorEntry={x:x+dz*depth,z:z-dx*depth,normal:Math.atan2(dz,-dx),
-      length,primary:true,side:'Exterior'};
+      id:art.entryId,length,primary:true,side:'Exterior'};
     return [entry.x+dz*art.approach,entry.z-dx*art.approach];
   }
 }
@@ -670,8 +670,9 @@ function curtain(b,kit){
   for(const a of [0,l])kit.quad(p(a,head,.08),p(a,head,1.31),
     p(a,lobby,1.31),p(a,lobby,.08),'#854d41');
   kit.quad(p(0,lobby,.08),p(l,lobby,.08),p(l,lobby,1.31),p(0,lobby,1.31),'#8b5144');
-  // Closed private entry. Keep the glass, stiles and pulls on each leaf.
+  // The centre pair moves. Preserve both outer sidelights.
   for(let j=0;j<4;j++){
+    if(arcade&&(j===1||j===2))continue;
     const a=left+j*1.15,c=a+1.15,pull=j%2?a+.19:c-.19;
     leaf('door/'+j,a+.045,c-.045,base+.08,base+3.45,doorDepth);
     for(const edge of [a+.024,c-.024])
@@ -697,7 +698,7 @@ function curtain(b,kit){
   panes.mount();
   band(center,y,3.58,7.8,.065,.055,'#b8ded8');
   addressDigits(band,'500',center,y,3.71,1.1,1.65,'#edf1ea');
-  if(arcade)b.doors.push(b.campusArt.exteriorEntry);
+  if(arcade)b.doors.push(officePair(kit.parent,b.campusArt.exteriorEntry,base+.08,false));
 }
 
 
@@ -822,13 +823,13 @@ function laneElevation(b,kit){
   let cursor=0;
   for(const {id,a,lo,hi,width,n} of runs){
     fixed(cursor,lo);
-    face(lo,hi,base,top,back,'#273941');
+    face(lo,hi,id==='office'?head:base,top,back,'#273941');
     for(const edge of [lo,hi]){
       band(edge,(base+top)/2,.015,.105,top-base,.16,frame);
       quad(p(edge,base,back),p(edge,top,back),p(edge,top,0),p(edge,base,0),'#64544a');
     }
     pane(id+'/upper',lo,hi,head,top-.06);
-    for(let j=0;j<n;j++){
+    if(id!=='office')for(let j=0;j<n;j++){
       const a0=lo+j*width/n,a1=lo+(j+1)*width/n;
       pane(id+'/'+j,a0,a1,base+.075,head);
       if(j)band(a0,(base+head)/2,.02,.072,head-base,.09,frame);
@@ -837,7 +838,7 @@ function laneElevation(b,kit){
       for(const h of [.82,1.56])band(pull,base+h,.074,.043,.043,.12,cap);
     }
     if(id==='office'){
-      b.doors.push(b.campusArt.exteriorEntry);
+      b.doors.push(officePair(kit.parent,b.campusArt.exteriorEntry,base+.075,true));
       // 1515 marker and pin lights in SFGATE photograph 31006653.
       band(a-1.69,base+1.55,.093,1.18,3.1,.15,'#293039');
       for(const edge of [a-1.1,a-2.28])

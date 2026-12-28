@@ -86,6 +86,12 @@ function registeredEntry(b,door){
   if(!Number.isFinite(x+z+normal)||b.height<3||!b.rim?.length)return;
   const nx=Math.sin(normal),nz=Math.cos(normal);
   const site=(u,v=0)=>[x+nx*u-nz*v,z+nz*u+nx*v];
+  if(door.officeLobby&&Number.isFinite(door.y)&&door.createLobby){
+    return {name:b.name,site,yaw:normal-Math.PI/2,outward:normal,floor:door.y,
+      depth:8,half:4,ceiling:3.75,offset:.8,radius:1,inferred:true,
+      exit:door.id==='sf-third-1515'?'Third Street':'Foundry Square',
+      doorType:'hinged',glazedEntry:true,create:door.createLobby};
+  }
   if(b.name==='South Hall'&&door.id==='cal-south-main'&&door.southRoom&&Number.isFinite(door.y)){
     return {name:b.name,site,floor:door.y,yaw:normal-Math.PI/2,outward:normal,
       doorType:'hinged',portico:true,glazedEntry:true,previewGlass:true,
@@ -484,7 +490,7 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
     if(hasFloor(host))return [];
     const doors=host.interiorDoors??host.doors??[];
     return doors.filter(d=>Number.isFinite(d.normal)&&!d.stairs&&!d.gallery&&(
-      d.entranceId==='cal-haviland-west'||
+      d.officeLobby||d.entranceId==='cal-haviland-west'||
       d.southRoom||d.id==='cal-durant-west'||d.evansWest||d.primary&&(Number.isFinite(d.hesseSill)||host.name==='McCone Hall')||
       ['usc-leavey-front','usc-bovard-east','usc-doheny-front','usc-bovard-front','cal-mclaughlin-main'].includes(d.id)));
   }
