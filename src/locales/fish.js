@@ -4,7 +4,7 @@ export default {
   'pets.derpy':'Peculiares','pets.premium':'Prémium','pets.scroll':'Desplazar la lista de mascotas',
   'pets.checking':'Consultando disponibilidad…','pets.buy':'Comprar · 5 US$',
   'pets.buyName':'Comprar {name} por 5 US$','pets.rideable':'Montura personalizable',
-  'pets.once':'5 US$ · Pago único','pets.stripe':'Continuar con Stripe',
+  'pets.once':'5 US$ más impuestos aplicables · Pago único','pets.stripe':'Continuar con Stripe',
   'pets.support':'¿Te gusta el juego y quieres que sigamos desarrollándolo? Ayúdanos comprando una mascota prémium.',
   'pets.login':'Inicia sesión en World para comprar y conservar esta mascota.',
   'pets.unavailable':'El pago no está disponible ahora. No se te ha cobrado nada.',

@@ -21,7 +21,10 @@ export function petPurchases(db){
   const lookup=db.prepare('SELECT reference FROM pet_orders WHERE player=? AND pet=? AND live=?');
   const paid=db.prepare(`INSERT OR IGNORE INTO pet_receipts SELECT ?,?,reference FROM pet_orders
     WHERE reference=? AND pet=? AND live=?`);
-  const reverse=db.prepare('INSERT OR IGNORE INTO pet_reversals VALUES (?)');
+  // Dashboard links need not copy product metadata to the charge. Keep only
+  // known pet refunds, or tagged ones delivered ahead of their checkout.
+  const reverse=db.prepare(`INSERT OR IGNORE INTO pet_reversals SELECT ?
+    WHERE ? OR EXISTS (SELECT 1 FROM pet_receipts WHERE intent=?)`);
   return {
     list:(player,live)=>owned.all(player,+live).map(row=>row.pet),
     order(player,id,live){
@@ -29,7 +32,7 @@ export function petPurchases(db){
       return lookup.get(player,id,+live).reference;
     },
     pay:(session,id,live)=>paid.run(session.id,session.payment_intent,session.client_reference_id,id,+live),
-    reverse:intent=>reverse.run(intent)
+    reverse:(intent,tagged)=>reverse.run(intent,+tagged,intent)
   };
 }
 
@@ -82,12 +85,16 @@ export function petShop({store,accountOf,origin,live,env=process.env}){
       if(!data||data.livemode!==live)return send(400);
       if(['checkout.session.completed','checkout.session.async_payment_succeeded'].includes(event.type)){
         const pet=[...config.links].find(([,link])=>link.id===data.payment_link)?.[0];
+        const tax=data.total_details?.amount_tax??0;
         if(pet&&data.object==='checkout.session'&&data.mode==='payment'&&data.payment_status==='paid'&&
-          data.currency==='usd'&&data.amount_total===priceCents&&data.amount_subtotal===priceCents&&
+          data.currency==='usd'&&data.amount_subtotal===priceCents&&
+          Number.isSafeInteger(tax)&&tax>=0&&!data.total_details?.amount_discount&&!data.total_details?.amount_shipping&&
+          (data.amount_total===priceCents||data.amount_total===priceCents+tax)&&
           /^cs_/.test(data.id)&&/^pi_/.test(data.payment_intent)&&/^[a-f0-9]{48}$/.test(data.client_reference_id))
           db.pay(data,pet,live);
-      }else if(event.type==='charge.refunded'&&data.refunded&&data.metadata?.world_pet&&
-        isPremium(data.metadata.world_pet)&&/^pi_/.test(data.payment_intent))db.reverse(data.payment_intent);
+      }else if(event.type==='charge.refunded'&&data.object==='charge'&&data.refunded&&/^pi_/.test(data.payment_intent)){
+        db.reverse(data.payment_intent,isPremium(data.metadata?.world_pet));
+      }
       return send(200);
     }
     const player=accountOf(req);

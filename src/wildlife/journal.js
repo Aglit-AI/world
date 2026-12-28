@@ -166,7 +166,7 @@ function showOffer(id,trigger){
   cancel.dataset.cancel='';
   cancel.onclick=()=>{clearInterval(purchaseTimer);panel.remove();grid.scrollLeft=returnLeft;trigger.focus({preventScroll:true});layout()};
   fields.append(el('h3',name),el('small',travelLabel(id)),el('p',t('pets.support','Enjoy the game and want more developed? Help us out by purchasing a premium pet')),
-    el('strong',t('pets.once','$5 USD · One-time purchase')),status,actions);
+    el('strong',t('pets.once','$5 USD plus applicable tax · One-time purchase')),status,actions);
   scene.append(portrait({id,kind:'pet'}));
   actions.append(cancel);
   panel.append(scene,fields);

@@ -49,7 +49,7 @@ The look is kept with the journey in `G.world.pet`, inside the existing `lumenre
 
 The signed-in account owns purchases in the existing SQLite store. Journey data holds appearance only. Test and live purchases are separate. No KV namespace is needed.
 
-1. On the operator machine, supply STRIPE_ACCOUNT_ID and STRIPE_SECRET_KEY from the merchant secret store. Run `node tools/pet-listings.mjs` for test mode or add `--live` for production. Keep the API key off the game host.
+1. On the operator machine, supply STRIPE_ACCOUNT_ID and STRIPE_SECRET_KEY from the merchant secret store. Run `node tools/pet-listings.mjs` to provision test mode. With `--live` the tool only verifies existing products and payment links. Supply WORLD_PET_PRODUCTS as a JSON object mapping each pet identifier to its Stripe product ID. Each link needs world_pet metadata matching the product. Keep the API key off the game host.
 2. Configure the Stripe endpoint at the game's public `/pet-shop/webhook` for `checkout.session.completed`, `checkout.session.async_payment_succeeded` and `charge.refunded`. The address worker must forward Stripe-Signature on this route.
 3. Supply the printed WORLD_PET_LINKS JSON and the endpoint's WORLD_PET_WEBHOOK_SECRET through the protected server environment. Keep the signing secret out of source, public settings and client builds.
 4. In test mode, start in the signed-in Pets menu so checkout receives the account reference. Confirm a paid pet survives a new session and a full refund removes access. Avoid distributing bare payment links, which omit that reference.

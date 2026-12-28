@@ -22,10 +22,14 @@ async function api(route,body,idempotency){
 }
 const merchant=await api('account');
 if(merchant.id!==account||live&&!merchant.charges_enabled)throw Error('Check merchant identity and payment availability.');
+// Live products have artwork and tax codes in the Dashboard. Keep this path read-only.
+const products=live?JSON.parse(process.env.WORLD_PET_PRODUCTS||'{}'):{};
 const links={};
 for(const [pet,{name}] of Object.entries(premium)){
-  const id='world_pet_'+pet;
+  const id=live?products[pet]:'world_pet_'+pet;
+  if(live&&!/^prod_[A-Za-z0-9]+$/.test(id))throw Error('Set WORLD_PET_PRODUCTS for '+pet);
   let product=await api('products/'+id);
+  if(live&&!product)throw Error('Check existing product '+id);
   if(!product)product=await api('products',{
     id,name:'World · '+name,description:'One rideable, customizable premium pet for your World account.',
     'metadata[world_pet]':pet,'default_price_data[currency]':'usd',
@@ -41,6 +45,7 @@ for(const [pet,{name}] of Object.entries(premium)){
     link=page.data.find(l=>l.metadata?.world_pet===pet);
     cursor=page.has_more?'&starting_after='+encodeURIComponent(page.data.at(-1).id):'';
   }while(!link&&cursor);
+  if(live&&!link)throw Error('Check the active Dashboard link and world_pet metadata for '+id);
   if(!link)link=await api('payment_links',{
     'line_items[0][price]':price.id,'line_items[0][quantity]':1,
     'metadata[world_pet]':pet,'payment_intent_data[metadata][world_pet]':pet,
