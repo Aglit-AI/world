@@ -30,7 +30,10 @@ export function lifeRow(data){
   const [sci,cid,kingdom,cl,order,family,shape,form,local,en,es]=data;
   const kind=kingdom==='Plantae'?'plant':cl==='Aves'?'bird':kingdom==='Animalia'?'animal':'taxon';
   const key=colStart+parseInt(cid,36);
-  const row=[key,sci,en||'',es||'',kind,shape||cl,family,order,[],form?{form}:{}];
+  // Omitted trailing columns are common in the compact index. Keep
+  // the actual shape flag for population eligibility, even when a
+  // class-level illustration can be built for the Journal.
+  const row=[key,sci,en||'',es||'',kind,shape||cl||'',family||'',order||'',[],form?{form}:{}];
   row.life={cid,kingdom,cl,shape,local};
   return row;
 }

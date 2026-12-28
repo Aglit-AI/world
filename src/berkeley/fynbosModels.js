@@ -944,13 +944,62 @@ export function fynbos({id,x,z,work},ground,{parent},store,offset){
     case 'fynbos-ct4':{
       frame(0,0,-1.57);
       const rose='#b47e72',fawn='#e3ddd1';
-      disk(0,0,-.156,.317,1.694,slate,1.671,38);
-      disk(0,0,.161,.166,1.464,grey,1.446,32);
-      lathe([[.315,.414],[.47,.478],[.591,.369],[.681,.554],[.811,.976],[1.008,1.131],[1.093,1.176],[1.17,1.106],[1.065,1.016],[.914,.836],[.874,.301]],rose,38);
-      hoop(0,1.074,0,1.143,.041,alabaster,PI*.5);
-      disk(0,0,.878,.119,.819,'#9b7770',.924,32);
-      disk(0,0,.896,.621,.321,alabaster,.293,12);
-      for(let h of [1.033,1.417,1.526])disk(0,0,h,.067,.408,fawn,.393,18);
+      // City of Cape Town, Garden walk stop 15. Commons Rutherfoord
+      // Fountain 01/02 (2018-03-02) and Keen, Under Devil's Peak p.38.
+      // Estimate the six-sided footing from the broad front and angled
+      // returns. Keep the original approach, figure and inscription axis.
+      const radius=1.32,flat=radius*cos(PI/6),step=.165;
+      const hex=(r,y)=>path(6,u=>radial(tau*u+PI/6,r,y));
+      const foot=hex(radius,step);
+      const bottom=Math.min(-.12,...foot.map(([u,,v])=>grade(u,v)-.08));
+      const skirt=hex(radius,bottom);
+      // The three inscribed rectangles share one top and exactly cover
+      // the hexagon without projecting a wall across its corners.
+      for(let j=0;j<3;j++)contact(0,0,radius,2*flat,step,j*PI/3);
+      const inset=hex(radius-.12,step+.003);
+      face(inset,'#857d76');
+      for(let j=0;j<6;j++){
+        const k=(j+1)%6;
+        face([skirt[j],skirt[k],foot[k],foot[j]],'#665f5b');
+        face([foot[j],foot[k],inset[k],inset[j]],'#a59d91');
+      }
+      block(0,step+.003,(flat+.44)/2,.014,.006,flat-.44,'#534c46');
+      // Short run of the photographed hexagonal paving around the stone.
+      // Sample the walk at each corner, without a new raised floor.
+      const tile=.128,pitch=tile*Math.sqrt(3);
+      for(let i=-9;i<=9;i++)for(let j=-8;j<=8;j++){
+        const u=1.5*tile*i,v=pitch*(j+(i%2)*.5);
+        if(Math.hypot(u,v)>work.radius-tile)continue;
+        if(Math.max(Math.abs(v),Math.abs(u)*cos(PI/6)+Math.abs(v)/2)<flat-.1)continue;
+        face(hex(tile-.002,0).map(([a,,b])=>[u+a,grade(u+a,v+b)+.018,v+b]),
+          ['#a89d90','#b8afa4','#ada497'][Math.abs(i*7+j*11)%3]);
+      }
+      disk(0,0,step,.205,.451,'#67635d',.446,32);
+      disk(0,0,.37,.083,.443,'#afa291',.369,32);
+      disk(0,0,.453,.386,.294,'#c9ac92',.294,40);
+      // Shallow curved inscription and curled edges under the basin.
+      for(let j=0;j<11;j++){
+        const arc=[.36,.55,.73,.83,.8,.76,.72,.68,.57,.42,.19][j];
+        const y=.773-j*.027;
+        for(let k=-4;k<=4;k++){
+          const a=k*arc/4.6;
+          block(...radial(a,.296,y),.054*arc,.009,.004,'#654f42',a);
+        }
+      }
+      for(const sign of sides){
+        const a=sign*.94;
+        for(const y of [.461,.803])
+          hoop(...radial(a,.307,y),.055,.018,'#d8bfa6',0,a,16);
+      }
+      disk(0,0,.82,.089,.31,'#d3baa2',.435,32);
+      post(0,0,.451,.91,step);
+      lathe([[.884,.398],[.936,.704],[.991,.827],[1.136,.847],
+        [1.159,.83],[1.188,.853],[1.21,.846],[1.21,.774],
+        [1.16,.764],[1.042,.709],[1.018,.327]],rose,44);
+      disk(0,0,1.027,.012,.704,'#716651',.704,44);
+      post(0,0,.853,1.21,.884);
+      disk(0,0,1.039,.478,.321,alabaster,.293,12);
+      for(let h of [1.04,1.417,1.526])disk(0,0,h,.067,.408,fawn,.393,18);
       disk(0,0,1.576,.166,.399,alabaster,.38,24);
       profiles([[1.728,.329,.333],[1.857,.301,.311],[2.222,.253,.264,-.073],[2.571,.211,.183,-.029],[2.797,.169,.144,.023],[3.141,.253,.137,.051],[3.233,.112,.119,.038]],fawn,38,.088);
       head(.034,3.482,.041,.308,white,shade,grey,.163);
@@ -961,7 +1010,6 @@ export function fynbos({id,x,z,work},ground,{parent},store,offset){
       oval(.26,2.417,.209,.112,.149,.12,alabaster);
       disk(.263,.203,2.508,.125,.061,alabaster,.077,13);
       hoop(.342,2.543,.211,.079,.018,white);
-      post(0,0,1.153,1.123);
       break;
     }
     case 'fynbos-ct5':{

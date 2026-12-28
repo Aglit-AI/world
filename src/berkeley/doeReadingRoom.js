@@ -1,3 +1,4 @@
+import {bookSpines} from './bookSpines.js';
 import {buildCirculation} from '../submaps/buildCirculation.js'
 import {G as localGame} from '../core.js'
 import {gladeBays,doeScale} from './doePlan.js'
@@ -5,7 +6,7 @@ import {glazing} from './glazing.js'
 import {illuminateStacks} from './stacksLighting.js'
 import {installLifts} from './libraryLifts.js'
 import {gardner} from './gardner.js'
-import {plans,physicalLiftBanks,rise,shaft,northDoors,heynsDoor,innerDoor,studyDoors,referenceBanks} from './libraryPlans.js'
+import {plans,physicalLiftBanks,rise,shaft,stairRecess,northDoors,heynsDoor,innerDoor,studyDoors,referenceBanks} from './libraryPlans.js'
 // Cross-version mounts require the host's running game, including its clock.
 export const roomAPI=3;
 // Doe Memorial Library, inferred public circulation and furnishings.
@@ -68,14 +69,6 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
     }
     if(kind==='boards'){line('#8b7059',0,j,256,1);line('#9a7f66',(j*3)%256,j,1,32)}
    }
-  }else if(kind==='spines'){
-   for(let x=0;x<256;){
-    const w=6+Math.floor(rand()*10)
-    line('rgba(49,27,13,'+rand()*.38+')',x,0,w,256)
-    line('#443629',x,0,1,256);line('#fff8cf',x+1,0,1,256)
-    for(const y of [6,23,25])line('#e0bf83',x+2,y,w-3,1)
-    x+=w
-   }
   }else if(kind==='fabric'){
    for(let i=0;i<256;i+=4){line('#c1ab98',i,0,1,256);line('#cdbfa9',0,i,256,1)}
    for(let i=0;i<256;i+=32)line('#aa8469',i,0,3,256)
@@ -92,7 +85,8 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
   return map
  }
  function material(kind,pane,glow){
-  const map=kind?finish(kind):null
+  const bindingsMap=kind==='spines'||kind==='volume'
+  const map=kind&&!bindingsMap?finish(kind):null
   const mat=new T.MeshStandardMaterial({map,transparent:pane,opacity:pane?.24:1,depthWrite:!pane,
    roughness:pane?.2:kind==='fabric'?.95:kind==='boards'?.48:kind==='readingWood'?.39:.72,
    emissive:glow?0xffbc61:pane?0x98b8c9:0x231e19,emissiveMap:map})
@@ -108,12 +102,12 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
     `)
    }
   }
+  if(bindingsMap)bookSpines(mat,kind==='volume')
   return mat
  }
- // Level A overlaps the outdoor switchback in plan. Keep the entire
- // connector (including its signs and ceiling) on the stacks side of track().
+ // Level A overlaps the outdoor switchback in plan. Gate contacts only.
  const entranceZone='Circulation and Gardner entrance'
- const buried=[],below=()=>section===entranceZone||section.startsWith('Main Stacks ')||section==='Gardner stair'
+ const below=()=>section===entranceZone||section.startsWith('Main Stacks ')||section==='Gardner stair'
  let section='north stairs',part=0,entranceStart=-1,entranceEnd=-1
  function zone(name){
   if(section===entranceZone)entranceEnd=blocks.length
@@ -121,8 +115,9 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
   section=name;part=0
  }
  const pose=new T.Object3D()
- function spine(x,y,z,w,h,d,color){
-  box(x,y,z,w,h,d,color,cube,0,0,0,true)
+ function spine(x,y,z,w,h,d,color,alongZ=false){
+  // Rotate the local spine axis with the shelf, keeping its world bounds.
+  box(x,y,z,alongZ?d:w,h,alongZ?w:d,color,cube,0,0,alongZ?Math.PI/2:0,true)
  }
  function box(x,y,z,w,h,d,color,g=cube,rx=0,rz=0,ry=0,book=false){
   const pane=color.glass===true, glow=color.emitter===true
@@ -136,7 +131,7 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
   }
   const m=pose
   m.position.set(x,y,z+inset);m.rotation.set(rx,ry,rz,"YXZ");m.scale.set(w,h,d);m.updateMatrix()
-  const kind=g!==cube||pane||glow?'':color===0xb99571?'boards':
+  const kind=g!==cube||pane||glow?'':book?'volume':color===0xb99571?'boards':
     section.startsWith('desks/')&&(color===oak||color===walnut||color===honey)?'readingWood':
     color===velvet||color===claret||color===0x475746?'fabric':
     color===walnut||color===oak||color===dark?'grain':
@@ -159,7 +154,9 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
   // Keep shelf solids in the base draw. Individual bindings occupy a
   // suffix of the same instance buffer, with their picking IDs alongside.
   const list=book?b.books:b.items
-  list.push([m.matrix.clone(),color,id])
+  // Keep the fitted transform, including vault corrections, without a
+  // Matrix4 object per piece. Copy it straight into the instance buffer.
+  list.push([m.matrix.toArray(),color,id])
  }
  function wall(x,y,z,w,h,d,c=cream){
   // The top of the Morrison walnut wall used to share the Reference
@@ -202,6 +199,12 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
  // The bronze perimeter in campusFronts uses an outward offset.
  const sash=-.13
  const windows=glazing(root,`
+   // Clear landscape within the permanent stair lining while looking
+   // through the glass. Keep contacts, floor selection and rooms separate.
+   vec2 well=p.xz-vec2(${shaft[0]},dims.x+(${shaft[1]}));
+   if(p.y>-${(3*rise).toFixed(3)} && p.y<4. &&
+      (length(well*vec2(${doeScale},1.))<3.98 ||
+       (p.y<0. && length(well)<5.48)))discard;
    if(dims.w>.5){
      // The original survey can have a lower roof than a newer room
      // when the Dev client loads the room independently. Remove only
@@ -213,8 +216,10 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
      float x=abs(p.x), z=p.z-dims.x;
      if(dims.y>.5 && p.y>-.1 && p.y<3.84 &&
        ((p.x>29.95 && p.x<51.1 && z>5.7 && z<11.7) ||
-        (p.x>51. && p.x<71. && z>-.04 && z<13.) ||
-        (p.x>52.68 && p.x<64.69 && z>-20.37 && z<.04)))discard;
+        (p.x>51. && p.x<71. && z>-.04 && z<13. &&
+         (p.x>${stairRecess.x} || z>${stairRecess.z})) ||
+        (p.x>52.68 && p.x<64.69 && z>-20.37 && z< -8.36) ||
+        (abs(p.x-${shaft[0]})<2. && z> -8.38 && z<.04)))discard;
      if(dims.y>.5 && p.y<0. && p.y>-16. &&
         ((p.x>34. && p.x<78. && z>-30. && z<12.)||
         (p.x>-36. && p.x<=34. && z>-28. && z< -4.)))discard;
@@ -313,7 +318,6 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
   sign.position.set(x,y,z+inset);sign.rotation.y=angle
   Object.assign(sign.userData,{detailTier:1,estimated:true,glass:false,lightSource:false})
   root.add(sign);signs.push(sign)
-  if(below()){sign.visible=false;buried.push(sign)}
  }
  for(const [x,z] of studyDoors){
   const side=Math.sign(x)
@@ -369,7 +373,7 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
     }
     box(x,4.99,lining+.45,4.11,.09,.09,giltTrim)
     for(let j=0;j<3;j++)box(x,.19+j*.28,lining+.32,w,.045,.52,oak)
-    for(let j=-6;j<=6;j++)box(x+j*.19,.56,lining+.43,.122,.59,.23,bindings[(j+6)%6])
+    for(let j=-6;j<=6;j++)spine(x+j*.19,.56,lining+.43,.122,.59,.23,bindings[(j+6)%6])
    }
   }
   wall(side*(end+30)/2,0,lining,30-end,5.8,.32,timber)
@@ -728,7 +732,7 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
     box(x,6.18+.48*j,z,.83,.06,2.9,oak)
     for(let k=0;k<14;k++){
      const h=.28+.032*((i*7+j+k)%5)
-     spine(x-side*.39,6.21+.48*j+h/2,z-1.29+.198*k,.16,h,.17,bindings[(i+2*j+k)%6])
+     spine(x-side*.39,6.21+.48*j+h/2,z-1.29+.198*k,.16,h,.17,bindings[(i+2*j+k)%6],true)
     }
    }
    if(side>0){
@@ -888,7 +892,7 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
   for(let j=0;j<6;j++){
    yield;
    box(s*33.45,6.1+j*.43,9,.74,.052,17.6,oak)
-   for(let n=0;n<102;n++)spine(s*33.18,6.3+j*.43,.41+n*.17,.15,.32,.153,spines[(n*7+j*j)%6])
+   for(let n=0;n<102;n++)spine(s*33.18,6.3+j*.43,.41+n*.17,.15,.32,.153,spines[(n*7+j*j)%6],true)
   }
  }
  for(const z of [.57,17.45])for(let i=-16;i<=16;i++){
@@ -901,7 +905,7 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
    box(x,6.09+j*.416,z,2,.056,.72,oak)
    for(let b=0;b<12;b++){
     const h=.28+.035*((j+b)%3)
-    spine(x-.866+b*.157,6.12+j*.416+h/2,z+dir*.31,.14,h,.094,spines[Math.abs(i*7+b*5+j*j)%6])
+    spine(x-.866+b*.157,6.12+j*.416+h/2,z+dir*.335,.14,h,.094,spines[Math.abs(i*7+b*5+j*j)%6])
    }
   }
  }
@@ -979,21 +983,10 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
  yield;
  const annex=gardner({box,wall,slab,shelf,seat,plaque,zone,blocks,round,cube,ball,bindings,light,oak,cream,iron,stone,brass,dark,windows,inset})
  const lifts=installLifts({G,plans,liftBanks:physicalLiftBanks(),T,root,wall,box,zone,plaque,inset,brass,iron,oak,stone,base})
- const detail=[]
- let detailed=true
- function streetDetail(u,v){
-  // Measure from the wing, so the end windows retain detail too.
-  const d2=Math.max(0,u,-66-u)**2+Math.max(0,Math.abs(v)-33)**2
-  const near=d2<(detailed?34:26)**2
-  if(near===detailed)return
-  detailed=near
-  for(const {mesh,baseCount,total} of detail)mesh.count=near?total:baseCount
- }
  for(const {g,mat,items,books,buriedBatch,strip,readingLamp,glow,pane} of batches.values()){
   yield;
   const baseCount=items.length,total=baseCount+books.length
   const mesh=new T.InstancedMesh(g,mat,total)
-  if(books.length)detail.push({mesh,baseCount,total})
   // Spread first-render instance bounds and color uploads across the same work slices.
   const tint=new T.Color(),sphere=new T.Sphere(),ids=[]
   if(!g.boundingSphere)g.computeBoundingSphere()
@@ -1001,7 +994,7 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
   for(let i=0;i<total;i++){
    if(i&&i%256===0)yield;
    const [m,c,id]=i<baseCount?items[i]:books[i-baseCount]
-   mesh.setMatrixAt(i,m);mesh.setColorAt(i,tint.set(c));ids.push(id)
+   mesh.instanceMatrix.array.set(m,i*16);mesh.setColorAt(i,tint.set(c));ids.push(id)
    mesh.getMatrixAt(i,pose.matrix)
    mesh.boundingSphere.union(sphere.copy(g.boundingSphere).applyMatrix4(pose.matrix))
   }
@@ -1021,7 +1014,6 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
    // One shared material. Remain lit by day, brighten smoothly at dusk.
    mesh.onBeforeRender=()=>{mat.emissiveIntensity=.55+1.05*T.MathUtils.clamp(G.env.night,0,1)}
   }
-  if(buriedBatch){mesh.visible=false;buried.push(mesh)}
  }
 
  windows.install()
@@ -1034,7 +1026,7 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
  }
  const store=createStore(),entranceStore=createStore()
  // Keep the static inventory for floor maps. Only query the connector's
- // contacts while the same indoor route is visible, including swept moves.
+ // contacts on the indoor route, including swept moves.
  let inStacks=false
  const near=store.near
  store.near=(x,z,r,visit)=>{
@@ -1096,11 +1088,7 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
   }
   if(pair&&this.open)approach(u,v,y,inside,this.travel)
   const x=v/width,z=-u-inset
-  const next=inside&&(annex.level>0||x>26&&y<base+5&&(inStacks||z>0&&z<14))
-  if(next!==inStacks){
-   inStacks=next
-   for(const obj of buried)obj.visible=next
-  }
+  inStacks=inside&&(annex.level>0||x>26&&y<base+5&&(inStacks||z>0&&z<14))
   if(inStacks)annex.tick(x,z,y-base)
   lifts.tick(x,z,y-base,inside,inStacks,annex)
  }
@@ -1176,7 +1164,7 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
   }
   return dist
  }
- return {group:root,floor,seats,windows,streetDetail,track,setEntranceProgress,park,cameraLimit,extendsRoom,mapAt,drop:rise*3,showWindows(visible){dims.w=visible?1:0},update(inside){dims.y=dims.w=inside?1:0},store,solids:createSolids([store]),floorAt,contains,roomName,
+ return {group:root,floor,seats,windows,track,setEntranceProgress,park,cameraLimit,extendsRoom,mapAt,drop:rise*3,showWindows(visible){dims.w=visible?1:0},update(inside){dims.y=inside?1:0},store,solids:createSolids([store]),floorAt,contains,roomName,
   dimensions:{depth:66.1},indoorArt:'berkeley-monmouth',
   dispose(){
    lifts.dispose()

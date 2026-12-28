@@ -10,35 +10,38 @@ import {box as solid,createStore,createSolids,doorLeaf} from '../climb/solids.js
 import {buildCirculation} from '../submaps/buildCirculation.js';
 import {installLifts} from './libraryLifts.js';
 import {G} from '../core.js';
-import {evansFaces,evansLevels,westCourtFace,moveWestPair} from './fittedHall.js';
+import {evansFaces,evansLevels,westCourtFace,moveWestPair,eastDepth,eastMotion} from './fittedHall.js';
 
 const access='https://odac.berkeley.edu/wayfinding/campus-buildings/evans-hall';
-const building='campus-slot-5',revision=100;
+const building='campus-slot-5',revision=104;
 const ids=['G','1','2','3','4','5','6','7','8','9','10'];
 const cream=0xe0ddd1,steel=0x454744,oak=0x996748,porcelain=0xf2f0e8;
 // October 1981 Berkeley Campus Space Plan II.1.3–6 (PDF pp 15–18),
 // reconciled with ODAC, Statistics, Economics and Math room listings.
 // Fit to the mounted cores. Bounds and open door positions are estimates.
-// Exclude private offices and former uses without evidence of public access.
+// MGSA Office Draw supplies numbers and adjacency only. Generic work
+// areas represent those bays without identities or real access claims.
 function teachingPlan(f,n){
   const {west,east,side,bay,wing}=evansFaces();
+  const names={'611':'Peixotto Room','938':'MUSA lounge','970':'Math reception','1011':'Jerzy Neyman room','1015':'Math lounge'};
   function space(id,x,z,X,Z,door,glass='',lobby=false){
     const w=X-x,d=Z-z;
-    f.rooms.push({id:f.id+'-space-'+id,x,z,w,d,kind:'room',name:lobby?id:'Evans '+id,
+    f.rooms.push({id:f.id+'-space-'+id,x,z,w,d,kind:'room',number:lobby?null:id,name:lobby?id:'Evans '+id+(names[id]?' · '+names[id]:''),
       estimated:true,door,glass,lobby});
-    if(!lobby){
-      const gap=1.6;
+    {
+      // The corridor-facing lobby edge is open over its full width.
+      const gap=lobby?(door==='N'||door==='S'?d:w):1.6;
       f.doors.push(door==='N'||door==='S'?[door==='N'?X:x,z+d/2,0,gap]:
         [x+w/2,door==='E'?Z:z,gap,0]);
     }
   }
   if(!n){
-    // West classrooms beside the stair lobby. The photographed solid
-    // apron stays in place until the lower window reveals are surveyed.
-    space('03',-2.5*bay,west,-1.5*bay,6,'E');
-    space('05',-1.5*bay,west,-3.8,6,'E');
-    space('07',3.8,west,1.5*bay,6,'E');
-    space('09',1.5*bay,west,2.5*bay,6,'E');
+    // ODAC explicitly lists Window for 03/05/07/09. The fitted west
+    // podium owns the return, pane and jambs. Keep the room-side guard.
+    space('03',-2.5*bay,west,-1.5*bay,6,'E','W');
+    space('05',-1.5*bay,west,-3.8,6,'E','W');
+    space('07',3.8,west,1.5*bay,6,'E','W');
+    space('09',1.5*bay,west,2.5*bay,6,'E','W');
     // Two auditoria and five classrooms between the banks.
     space('10',0,8,12,20,'W');
     for(const [i,id] of ['06','04','02'].entries())space(id,-9,8+i*4,0,12+i*4,'S');
@@ -54,27 +57,125 @@ function teachingPlan(f,n){
     for(const [i,id] of ['87','85','81'].entries())
       space(id,-side+.2,17+i*5,-22,22+i*5,'N');
   }
-  if(n===1)space('East lobby',-bay/2,32,bay/2,east,'W','E',true);
+  if(n===1){
+    space('East lobby',-bay/2,32,bay/2,eastDepth(),'W','E',true);
+    f.doors.push([0,eastDepth(),2.4,0]);
+    space('North lobby',22,wing[0],side,wing[1],'S','N',true);
+  }
   if(n===2)space('North landing',22,wing[0],side,wing[1],'S','N',true);
   if(n===3){
     space('330',-9,8,-1,17,'E');
     space('332',-1,8,7,17,'E');
     space('334',7,8,14,17,'E');
+    // Space Plan II.1.5, PDF p17. The second teaching row opens
+    // onto the same cross hall, not into the east perimeter rooms.
+    space('340',-9,20,-1,28,'W');
+    space('342',-1,20,7,28,'W');
+    space('344',7,20,14,28,'W');
   }
+  // CDSS Rediscovering Texts as Data and Data 100 FA19 list 458.
+  if(n===4)space('458',4,25,14,30,'E');
   if(n===5)space('597',-side,wing[0]-2*wing[2],-22,wing[1]-2*wing[2],'N','S');
   if(n===6){
+    space('611',-bay,west,bay,6,'E','W');
     space('639',22,wing[0],side,wing[1],'S','N');
     space('648',22,wing[0]+2*wing[2],side,wing[1]+2*wing[2],'S','N');
   }
+  // MGSA sheets read north to south across the page. All fourteen
+  // standard units per long face meet either a pier or a central divider.
+  // At the short ends omit corners and the undivided N3 window.
+  const study=(...args)=>{
+    space(...args);
+    f.rooms.at(-1).study=true;
+  };
+  if(n>=7){
+    if(n<10){
+      // Transcribed in sheet order, including the jump over 777.
+      const eastRow=[
+        [753,755,757,759,761,763,765,767,769,771,773,775,779,781],
+        [853,855,857,859,861,863,865,867,869,871,873,875,877,879],
+        [951,953,955,957,959,961,963,965,967,969,971,973,975,977]
+      ][n-7];
+      for(let i=0;i<14;i++){
+        const a=(6-i)*bay/2,b=(7-i)*bay/2;
+        study(String(n*100+27-2*i),a,west,b,6,'E','W');
+        const id=eastRow[i];
+        if(id!==959&&id!==961)study(String(id),a,32,b,east,'W','E');
+      }
+    }else{
+      // Ten wider offices. Snap partitions to the nearest half-bay.
+      const numbers=[1053,1055,1057,1061,1063,1065,1067,1071,1073,1075];
+      numbers.forEach((id,i)=>{
+        const cut=j=>(7-Math.round(14*j/10))*bay/2;
+        study(String(id),cut(i+1),32,cut(i),east,'W','E');
+      });
+      study('1032',2*bay,west,3.5*bay,9.85,'E','W');
+    }
+    // z increases east. A seminar bay takes two half windows.
+    const north=[[739,741,743,745],[839,841,843,845],[939,939,941,943],[1039,1041,1043,1045]];
+    const south=[[796,795,794,793,791,789],[895,893,891,891,889,887],
+      [993,991,989,989,987,985],[1095,1093,1091,1089,1087,1085]];
+    const cut=i=>wing[0]+i*wing[2]/2;
+    north[n-7].forEach((id,i)=>{
+      if(id!==939)study(String(id),22,cut(i),side,cut(i+1),'S','N');
+    });
+    south[n-7].forEach((id,i)=>{
+      if(id===989&&i===2)study('989',-side,cut(0),-22,cut(2),'N','S');
+      if(id!==891&&id!==989)study(String(id),-side,cut(i-2),-22,cut(i-1),'N','S');
+    });
+  }
   if(n===7){
+    // MGSA east up. Rooms 720 and 762 open on opposite ring
+    // corridors. Room 730 faces the same cross hall as 736.
+    study('710',-9,8,-6,11.5,'W');
+    study('712',-6,8,0,11.5,'W');
+    study('714',0,8,3,11.5,'W');
+    study('716',3,8,6,11.5,'W');
+    space('720',6,8,11.2,11.5,'W');
+    study('724',11.2,8,14,11.5,'W');
+    study('744',5.46,11.5,14,17,'E');
+    space('730',-9,11.5,-4.28,17,'E');
+    study('770',-9,26.7,-6,30,'E');
+    study('768',-6,26.7,0,30,'E');
+    study('766',0,26.7,3,30,'E');
+    study('764',3,26.7,6,30,'E');
+    space('762',6,26.7,11.2,30,'E');
+    study('756',11.2,26.7,14,30,'E');
     space('732',-9,19,-4.28,26.7,'W');
     space('740',-4.28,19,5.46,26.7,'W');
     space('748',5.46,19,14,26.7,'W');
     space('736',-4.28,11.5,5.46,17,'E');
   }
-  if(n===8)space('891',-side,wing[0],-22,wing[1],'N','S');
-  if(n===9)space('939',22,wing[0],side,wing[1],'S','N');
-  if(n===10)space('1015',-1.5*bay,west,1.5*bay,9.85,'E','W');
+  if(n===8){
+    space('891',-side,wing[0],-22,wing[1],'N','S');
+    // Two back-to-back clusters, doors facing the ring and cross hall.
+    const row=(ids,z,Z,door)=>{
+      const cut=i=>-9+i*23/ids.length;
+      ids.forEach((id,i)=>study(String(id),cut(i),z,cut(i+1),Z,door));
+    };
+    row([810,812,814,816,818,820,822,824],8,12,'W');
+    row([838,836,834,832,830,828,826],12,16,'E');
+    row([840,842,844,846,848,850,852,854],19,24.4,'W');
+    row([870,868,866,864,862,860,858,856],24.4,30,'E');
+  }
+  if(n===9){
+    space('939',22,wing[0],side,wing[1],'S','N');
+    // MGSA 9, 959 and 961 meet on the structural pier. Their other
+    // ends align with the paired E4 and E5 window dividers.
+    space('959',bay/2,32,bay,east,'W','E');
+    space('961',0,32,bay/2,east,'W','E');
+    study('958',5.46,26,14,30,'E');
+    [968,966,964,962].forEach((id,i)=>study(String(id),-5.6+i*2.765,26,-5.6+(i+1)*2.765,30,'E'));
+    space('938',9.55,11.5,14,16,'E');
+    // Public counter only. No access through to staff work areas.
+    space('970',-9,22,-5.6,26,'W');
+  }
+  if(n===10){
+    // The Neyman seminar room is immediately south of the commons.
+    // The divider lands on the central metal bar of W6.
+    space('1011',-3*bay,west,-bay,9.85,'E','W');
+    space('1015',-bay,west,2*bay,9.85,'E','W');
+  }
 }
 
 function sheet(n,y){
@@ -107,7 +208,10 @@ function sheet(n,y){
   teachingPlan(f,n);
   // Turn beside the north shafts (x=14..20), then enter the lobby from the side.
   if(top)rect(12,west+2,2,18-(west+2));
-  if(n===9)rect(-9,16,3.4,6);
+  if(n===9){
+    rect(-9,16,3.4,6);
+    rect(9.55,16,4.45,4,'North elevator lobby');
+  }
   for(const [bank,centers] of [['north',[15.5,18.5]],['south',[15.5,18.5,21.5]]]){
     for(const [i,c] of centers.entries()){
       const north=bank==='north';
@@ -371,6 +475,7 @@ export function evansHall(origin,floor,site,yaw){
   function classroom(f,r,H,lines){
     const {x,z,w,d,glass,door,lobby}=r,y=f.y,cx=x+w/2,cz=z+d/2;
     slab(cx,y,cz,w,d);
+    circulation.made.push({id:f.id,x,z,w,d,y});
     ceiling(cx,y+H,cz,w,d);
     // Hall lining already subtracts the whole shared edge. Restore just
     // the two jamb runs. Adjacent rooms share one merged contact.
@@ -381,6 +486,12 @@ export function evansHall(origin,floor,site,yaw){
       const dims=(m,l,t)=>along?[m,edge,l,t]:[edge,m,t,l];
       if(side===glass){
         const [a,b,W,D]=dims(mid,len,.1);
+        if(lobby&&side==='E'){
+          const width=(w-2.4)/2;
+          for(const sign of [-1,1])stop(a+sign*(1.2+width/2),y,b,width,H,D);
+          stop(a,y+2.76,b,2.4,H-2.76,D);
+          continue;
+        }
         stop(a,y,b,W,H,D);
         // The lower north pane continues below this landing. Close the
         // deep recess at the slab and make the contact edge visible.
@@ -417,7 +528,90 @@ export function evansHall(origin,floor,site,yaw){
       box(a,y+H-.04,b,1.18,.08,.46,steel);
       fixture(f,r,a,y+H-.09,b,1.1,.023,.39);
     }
-    if(lobby)return;
+    // Furniture positions are estimated. Use the same local seats,
+    // plan obstacles and physical contacts as the west lobby.
+    function furnishing(a,b,W,D,h,ink,seat=false){
+      box(a,y+h-.045,b,W,.09,D,ink,'wood');
+      box(a,y+(h-.09)/2,b,W*.76,h-.09,D*.88,steel);
+      stop(a,y,b,W,h,D,'thing');
+      f.furniture.push([a,b,W,D]);
+      if(seat)seats.push({x:-b,y,z:a,yaw:W>D?-Math.PI/2:0,width:Math.max(W,D),height:h});
+    }
+    if(lobby){
+      // Along a solid return, clear of the glazing and centre path.
+      if(door==='S')furnishing(cx,z+.49,2.12,.54,.46,oak,true);
+      else furnishing(x+.49,cz,.54,2.12,.46,oak,true);
+      return;
+    }
+    if(r.number==='611'){
+      for(const a of [x+.68,cx+1.85]){
+        furnishing(a,cz,.58,2.55,.46,0x43695a,true);
+        furnishing(a+1.21,cz,.8,2.38,.75,oak);
+        box(a+1.21,y+.774,cz+.45,.33,.048,.24,0x6a3941);
+      }
+      return;
+    }
+    if(r.study){
+      // Keep the first 1.45 m free to turn in from the corridor.
+      // Desk and chair face the side partition, never the outer glass.
+      const across=door==='E'||door==='W',dir=door==='E'||door==='N'?-1:1;
+      const at=(a,b,U,V)=>across?[x+a,cz+dir*b,U,V]:[cx+dir*b,z+a,V,U];
+      const ink=[0x526955,0x485976,0x764d40][Number(r.number)%3];
+      function part(a,b,U,V,h,t,c){
+        const [i,j,W,D]=at(a,b,U,V);
+        box(i,y+h,j,W,t,D,c);
+      }
+      const reach=(across?d:w)/2-1.15;
+      furnishing(...at(.48,reach,.76,1.7),.75,oak);
+      const [a,b,W,D]=at(1.34,reach,.49,.49);
+      furnishing(a,b,W,D,.465,ink);
+      seats.push({x:-b,y,z:a,yaw:across?Math.PI:Math.PI/2,width:.49,height:.465});
+      part(.29,reach,.075,.6,1.12,.38,steel);
+      part(.34,reach,.025,.54,1.12,.32,0x253849);
+      part(.29,reach,.09,.08,.84,.18,steel);
+      part(.63,reach,.18,.44,.769,.038,steel);
+      part(.49,reach+.6,.38,.25,.8,.1,ink);
+      part(.49,reach+.6,.33,.21,.862,.024,porcelain);
+      part(.1,reach,.06,1.45,1.83,.52,0xc3b299);
+      part(.14,reach-.39,.025,.24,1.82,.31,porcelain);
+      return;
+    }
+    if(r.number==='970'){
+      furnishing(cx,z+2.68,w-.23,.68,1.04,oak);
+      box(cx,y+.77,z+2.36,w-.32,.5,.07,cream);
+      return;
+    }
+    if(r.number==='938'){
+      // https://math.berkeley.edu/~musa/office — lending shelves,
+      // microwave, printer and a sitting area. Leave the approach clear.
+      furnishing(x+.48,cz,.58,2.3,.46,0x486358,true);
+      furnishing(x+w-.52,cz,.72,2.45,.88,oak);
+      for(const sign of [-1,1]){
+        box(x+w-.53,y+1.09,cz+sign*.61,.55,.42,.73,porcelain);
+        box(x+w-.812,y+1.09,cz+sign*.61,.03,.29,.55,sign<0?steel:0x263339);
+      }
+      stop(cx,y,z+.31,2.52,2.12,.44);
+      f.furniture.push([cx,z+.31,2.52,.44]);
+      for(const side of [-1,1])box(cx+side*1.23,y+1.06,z+.31,.06,2.12,.44,oak,'wood');
+      for(let j=0;j<=5;j++){
+        box(cx,y+.08+j*.4,z+.31,2.42,.05,.44,oak,'wood');
+        if(j<5)for(let k=0;k<18;k++){
+          const h=.22+.02*((k+j)%5);
+          box(cx-1.1+k*.128,y+.105+j*.4+h/2,z+.31,.115,h,.31,
+            [0x4f6266,0x774939,0x968159,0x324467][(k+j)%4]);
+        }
+      }
+      return;
+    }
+    if(r.number==='959'||r.number==='961'){
+      // A narrow seminar bay with the aisle beside the table. Neither
+      // board nor seat backs cross the east window reveal.
+      furnishing(x+.49,cz+.38,.46,2.25,.46,oak,true);
+      furnishing(x+1.17,cz+.38,.72,2.32,.76,oak);
+      box(x+w-.108,y+1.58,cz,.07,1.22,2.48,porcelain);
+      box(x+w-.163,y+.94,cz,.18,.055,2.48,steel);
+      return;
+    }
     // Rows parallel to the centre aisle, with a clear path from the door
     // to the opposite wall. Keep the board on masonry beside the opening.
     const along=door==='E'||door==='W';
@@ -429,7 +623,7 @@ export function evansHall(origin,floor,site,yaw){
     };
     const length=Math.min(5,depth-1);
     board(.094,1.67,.05,length,1.4,steel);
-    board(.125,1.67,.02,length-.1,1.3,['Evans 732','Evans 748','Evans 1015'].includes(r.name)?0xd6e6e4:0x354341);
+    board(.125,1.67,.02,length-.1,1.3,['732','748','762','1015'].includes(r.number)?0xd6e6e4:0x354341);
     board(.175,.97,.19,length,.05,oak);
     const rows=Math.max(1,Math.floor((span/2-.76)/1.6));
     const step=(span/2-.76)/rows,blocks=depth>7?2:1;
@@ -442,6 +636,16 @@ export function evansHall(origin,floor,site,yaw){
       box(a,y+.2,b,W*.7,.4,D*.7,steel);
       box(u,y+.74,v,A,.07,B,oak,'wood');
       box(u,y+.36,v,A*.48,.72,B*.9,steel);
+      if(['340','342','344','458'].includes(r.number)){
+        const stations=Math.max(1,Math.floor(run/1.18));
+        for(let k=0;k<stations;k++){
+          const dz=run*((k+.5)/stations-.5);
+          box(u,y+.89,v+dz,.055,.26,.09,steel);
+          box(u,y+1.16,v+dz,.068,.37,.62,steel);
+          box(u+.04,y+1.16,v+dz,.015,.315,.56,0x253745);
+          box(u+.135,y+.798,v+dz,.14,.025,.41,0x393d40);
+        }
+      }
       stop(a,y,b,W,.47,D,'thing');
       stop(u,y,v,A,.78,B,'thing');
       f.furniture.push([a,b,W,D],[u,v,A,B]);
@@ -552,6 +756,10 @@ export function evansHall(origin,floor,site,yaw){
   // Build matching contacts once in the resident visit store.
   const westLeaves=Array.from({length:2},()=>doorLeaf(store,group.position.x,base,group.position.z,yaw));
   moveWestPair(null,0,westLeaves);
+  const depth=eastDepth(),[ex,ez]=site(-depth,0);
+  const eastLeaves=Array.from({length:2},()=>doorLeaf(store,origin.x+ex,base+first,origin.z+ez,yaw));
+  let eastTravel=0,lastEast=performance.now();
+  eastMotion(null,0,eastLeaves);
   group.userData.estimate={id:building,revision,confidence:1,trainingEligible:false};
   return {group,store,seats,floor,solids:createSolids([store]),glazedEntryId:'campus-slot-5-west',
     sweepEntry:true,
@@ -584,8 +792,19 @@ export function evansHall(origin,floor,site,yaw){
           moveWestPair(this.venue.source,t*t*(3-2*t),westLeaves);
         }
       }
+      // Follow the player on either side of the sill. Never move the
+      // west leaves or change the registered visit when crossing here.
+      const now=performance.now(),step=Math.min(80,now-lastEast)/350;
+      lastEast=now;
+      const near=Math.abs(h-base-first)<1.65&&Math.abs(v)<2.7&&Math.abs(u+depth)<3.6;
+      eastTravel=Math.max(0,Math.min(1,eastTravel+(near?step:-step)));
+      eastMotion(this.venue.source,eastTravel*eastTravel*(3-2*eastTravel),eastLeaves);
       north.tick(v,-u,h-base,inside);
       south.tick(-u,-v,h-base,inside);
+    },
+    roomName(u,v,h=G.player.pos.y){
+      const f=closest(h-base);
+      return f.rooms.find(q=>covers(q,v,-u))?.name||'Evans Hall · '+f.floorLabel;
     },
     mapAt(u,v,h){
       const x=v,z=-u;
@@ -599,6 +818,7 @@ export function evansHall(origin,floor,site,yaw){
         planAngle:Math.PI/2-yaw,outline:true,circulation,liftStops};
     },
     dispose(){
+      eastMotion(this.venue?.source,0);
       spill.dispose();
       north.dispose();south.dispose();group.removeFromParent();
       root.traverse(m=>{

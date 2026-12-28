@@ -27,7 +27,8 @@ function net(parent,volley,ground,x,z){
     for(let j=-7;j<=7;j++){
       const v=j*.065,w=2*Math.sqrt(.49**2-v*v);
       kit.box(navy,v,.227,0,.012,.012,w);
-      kit.box(navy,0,.227,v,w,.012,.012);
+      // Tuck cross cords 11 mm below the playing face, with 1 mm of contact at each knot.
+      kit.box(navy,0,.216,v,w,.012,.012);
     }
   }
   kit.mesh(parent).position.set(x,y,z);

@@ -22,7 +22,9 @@ export function mountPair(group,world,origin,id,site,yaw,floor){
   group.add(entry);
   const track={add(q){contacts.push(q);return world.add(q)}};
   const frame=miniature();
-  for(const s of [-1,1])frame.box(bronze,0,1.39,1.24*s,.19,2.78,.08);
+  // Stop at the header underside so the bronze faces share only an edge.
+  const clearHeight=2.76;
+  for(const s of [-1,1])frame.box(bronze,0,clearHeight/2,1.24*s,.19,clearHeight,.08);
   frame.box(bronze,0,2.81,0,.19,.1,2.56);
   frame.mesh(entry);
   const swing=[-1,1].map(s=>{

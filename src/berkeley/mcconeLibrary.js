@@ -83,7 +83,7 @@ export function mcconeLibrary({plan,box,seat,stop,point}){
       const pitch=(w-.16)/count;
       for(let j=0;j<count;j++){
         const k=seed+row*7+j*11, h=.215+(k%5)*.014;
-        box(x-w/2+.08+(j+.5)*pitch,y+.02+h/2,z,pitch-.012,h,.51-(k%3)*.018,bindings[(k+Math.floor(k/5))%bindings.length]);
+        box(x-w/2+.08+(j+.5)*pitch,y+.02+h/2,z,pitch-.012,h,.51-(k%3)*.018,bindings[(k+Math.floor(k/5))%bindings.length],'books');
       }
     }
     box(x,2.016,z,w,.048,.59,steel);

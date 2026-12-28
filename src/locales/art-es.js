@@ -76,6 +76,8 @@ export default {
   "art.berkeley-mitchell.name": "Fuente Mitchell",
   "art.berkeley-mitchell.hint": "Busca entre los cuatro bancos de madera al norte del Campanile.",
   "art.berkeley-mitchell.fact": "Fíjate en la boquita de bronce sobre la pila en forma de concha. Los cadetes de Berkeley costearon la fuente que diseñó John Galen Howard en memoria de su armero, John Mitchell. La criatura desapareció y, en 2014, Tom Shray la recreó a partir de fotos antiguas.",
+  "art.berkeley-pappy-waldorf.hint": "Busca entre las secuoyas del extremo oeste de Faculty Glade.",
+  "art.berkeley-pappy-waldorf.fact": "El balón de fútbol americano descansa junto a su rodilla. Douglas Van Howd situó al entrenador Lynn «Pappy» Waldorf frente al bosque de secuoyas que lleva el nombre de Brutus Hamilton, el director de deportes que lo trajo a Cal en 1947. Sus equipos disputaron tres ediciones del Rose Bowl.",
   "art.berkeley-rondo-ii.hint": "Acércate al estanque de Hearst Mining Circle.",
   "art.berkeley-rondo-ii.fact": "Bruce Beasley ocultó bajo el agua los soportes de sus seis aros de acero. En un día sin viento, cuesta distinguir dónde termina la escultura y dónde empieza su reflejo.",
   "art.paris-eiffel.name": "Torre Eiffel",

@@ -93,7 +93,19 @@ export const campusReaders={
   ['Aldo','Reference · Koshland',-28.06,40.02,Math.PI/2,'M','#355c77',
    'Are you cooking dinner or writing a history paper?',
    'For dinner I’d start with the main floor cookbooks. For a history of dinner, try the mezzanine collection.',
-   'What are we researching today, a recipe or the people who made it?',staff]
+   'What are we researching today, a recipe or the people who made it?',staff],
+  // Same staff aisle as Sumiko (32.94), behind the F2 circulation counter.
+  // Keep the two additions after the established readers to preserve their looks.
+  ['Tong','Circulation · Koshland',-28.06,34.49,Math.PI/2,'M','#256962',
+   'Returning a book? I can check it in right here.',
+   'Sumiko taught me to look for forgotten bookmarks. Today I found a map of campus with a croissant drawn next to every café.',
+   'Did you leave a pastry map in a cookbook by any chance?',
+   {activity:staff,look:{height:1.76,skin:'#eabb92',style:'short',color:'#201f29',eye:'#503025',extras:['glasses','backpack']}}],
+  ['Mariya','Course reserves · Koshland',-28.06,36,Math.PI/2,'F','#984461',
+   'Here for a course reserve? Tell me the course number and I’ll look it up.',
+   'If Tong asks, that pastry map is mine. I was timing the walk from the circulation desk to the nearest muffin.',
+   'Back for another book, or did Tong send you over about my map?',
+   {activity:staff,look:{height:1.67,skin:'#e4ac85',style:'braid',color:'#57352e',eye:'#48614c',extras:['satchel']}}]
  ]}
 };
 

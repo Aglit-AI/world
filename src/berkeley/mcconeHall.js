@@ -1,3 +1,4 @@
+import {bookSpines} from './bookSpines.js';
 // The south entrance is the single datum for plans, meshes, seats and collision.
 import * as T from 'three';
 import {box as solid,createStore,createSolids} from '../climb/solids.js';
@@ -79,7 +80,8 @@ export function mcconeHall(origin,floor,site,yaw){
   for(const [kind,rows] of batches){
     const lamp=kind==='lamp';
     const mat=lamp?new T.MeshBasicMaterial():new T.MeshStandardMaterial({roughness:.84});
-    if(!lamp){
+    if(kind==='books')bookSpines(mat);
+    else if(!lamp){
       const bytes=new Uint8Array(64*64*4);
       for(let i=0;i<4096;i++){
         const x=i%64,z=i>>6;

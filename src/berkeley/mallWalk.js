@@ -95,6 +95,7 @@ function signage(group,walls,labels,id){
   const batch=new T.Mesh(geo,new T.MeshBasicMaterial({map}));
   Object.assign(batch.userData,{componentId:id+'/directory-labels',glass:false,lightSource:null});
   group.add(batch);
+  return signs;
 }
 
 // A continuous grid in aisle metres across every bend. Mask only the
@@ -199,8 +200,10 @@ function build(mall,frame,origin,ground){
     if(!item.guideNumber||item.approachOnly||item.level!==level||!item.name)continue;
     labels.push({...project(item.lat,item.lon),name:item.name});
   }
-  signage(group,walls,labels,mall.id);
-  return {group,store,paths,spawn,segment:spawn.segment,floor,ox,oz};
+  const signs=signage(group,walls,labels,mall.id)||[];
+  const directory=signs.filter(({label})=>!label.limit&&label.name!==mall.name)
+    .map(({x,z,label})=>({x,z,name:label.name,kind:'shop',to:[],planOnly:true}));
+  return {group,store,paths,spawn,segment:spawn.segment,floor,ox,oz,mapLevel:level,directory};
 }
 
 export function mallWalk(root,origin,district,ground,remember,arriveOutside){
@@ -340,5 +343,5 @@ export function mallWalk(root,origin,district,ground,remember,arriveOutside){
     room.interact?.(x,z,exit);
     return true;
   }
-  return {streetPoint,activate(){active=true},deactivate(){leave();active=false},leave,enter,update,artView:aspect=>room?.artView?.(aspect),get floor(){return room?.floor}};
+  return {streetPoint,activate(){active=true},deactivate(){leave();active=false},leave,enter,update,artView:aspect=>room?.artView?.(aspect),get corridor(){return room?.directory?room:undefined},get floor(){return room?.floor}};
 }

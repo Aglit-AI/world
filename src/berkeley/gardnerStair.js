@@ -41,6 +41,20 @@ export function mountGardnerStair(city,x,z,y,offset,deck){
   }
   for(let level=0;level<4;level++){
     const h=-level*rise;
+    // Return the open arc to the existing four-metre-wide corridor.
+    // The last solid segment ends four facets either side of due south.
+    const lip=4*turn/64,ex=5.5*Math.sin(lip),ez=5.5*Math.cos(lip);
+    for(const side of [-1,1]){
+      const a=side*ex,b=side*2;
+      const top=level?h+rise-.19:h+4;
+      face([a,h,ez],[b,h,5.9],[b,top,5.9],[a,top,ez],lining);
+    }
+    // Close the exposed floor build-up above each lower exit, keeping
+    // the same clear height as the Level A connector. No door or barrier.
+    if(level){
+      const low=h+4,high=h+rise-.19;
+      face([-2,low,5.9],[2,low,5.9],[2,high,5.9],[-2,high,5.9],lining);
+    }
     // Match the flat sector in elevation(). The old rectangular corners
     // covered two treads on either side at the 3.52 m walking radius.
     const corner=Math.atan2(2.975,6);
@@ -66,7 +80,10 @@ export function mountGardnerStair(city,x,z,y,offset,deck){
       face(p(a,2.35,top),p(b,2.35,top),p(b,5.53,top),p(a,5.53,top),stone);
       face(p(a,2.35,lo),p(b,2.35,lo),p(b,5.53,lo),p(a,5.53,lo),lining);
       face(p(a,2.35,lo),p(b,2.35,lo),p(b,2.35,top),p(a,2.35,top),edge);
-      face(p(b,2.35,top),p(b,5.53,top),p(b,5.53,top-rise/stairCount),p(b,2.35,top-rise/stairCount),edge);
+      // First and last steps meet flat landings at half a riser.
+      if(!k)face(p(a,2.35,h),p(a,5.53,h),p(a,5.53,top),p(a,2.35,top),edge);
+      const next=k===stairCount-1?h-rise:top-rise/stairCount;
+      face(p(b,2.35,top),p(b,5.53,top),p(b,5.53,next),p(b,2.35,next),edge);
       for(const r of [2.64,4.87]){
         const high=h+1-k*rise/stairCount;
         beam(p(a,r,top),p(a,r,high),.05,.05,metal);

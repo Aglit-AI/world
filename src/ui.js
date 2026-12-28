@@ -1,4 +1,5 @@
 import {entryMark} from './submaps/entryMark.js';
+import {worldLabel,indoorTitle} from './submaps/circulation.js';
 import {indoorMap} from './indoorMap.js';
 import {indoorMini,miniDestination} from './submaps/mini.js';
 import {distanceKm,shortDistance} from './distance.js';
@@ -447,6 +448,11 @@ function showArea(name, subtitle, cue) {
     areaNext = { name, subtitle, cue };
     return;
   }
+  if(G.sys.real&&!G.sys.space){
+    name=cue?.indoorTitle||worldLabel(name);
+    subtitle=worldLabel(subtitle);
+    if(!name)return;
+  }
   areaCue = cue;
   areaNext = null;
   areaBox.innerHTML = '<svg class="area-line" viewBox="0 0 240 14" aria-hidden="true"><path d="M2 7h78l8-5 8 10 8-10 8 10 8-5h118"/><circle cx="2" cy="7" r="2"/><circle cx="120" cy="7" r="3"/><circle cx="238" cy="7" r="2"/></svg>' +
@@ -859,7 +865,7 @@ function refreshSlow(heroId) {
       key === 'mist' && climate ? t('weather.fog','Fog') :
       t('weather.' + key, key === 'moon' ? 'Starlit' : weather.name);
     if (hud.skyIc.getAttribute('aria-label') !== condition) hud.skyIc.setAttribute('aria-label',condition);
-    const label = G.sys.real ? G.sys.real.mapCity :
+    const label = G.sys.real ? worldLabel(G.sys.real.mapCity) :
       t('weather.day','Day {day} · {weather}',{day:G.time.day,weather:condition});
     showLocality(hud.skyWx,label);
   }
@@ -1771,7 +1777,9 @@ function renderMenuFrame() {
   if (id === 'map' && G.sys.space && !menu.arg?.fieldRegion) name = t('space.Earth','Earth');
   else if (id === 'map' && G.sys.real) name = (menu.arg?.fieldRegion?.taxon||menu.arg?.fieldRegion?.locationPreview) ?
     t('guide.real','Locations') : t('space.Earth','Earth');
-  const purse = id === 'quests' && G.sys.real?.map && globalThis.DecompressionStream ?
+  const purse = id === 'map' ?
+    '<button type="button" class="journal-map-link" data-act="reportProblem">' + msg('map.reportIssue','Report problem') + '</button>' :
+    id === 'quests' && G.sys.real?.map && globalThis.DecompressionStream ?
     '<button type="button" class="journal-map-link" data-act="speciesMap">' + menuIcon('Map') +
       msg('menu.speciesMap','Locations') + '</button>' : ['shop', 'forge', 'loom'].includes(id) ? '<div class="menu-purse"></div>' : '';
   ui.L.menu.innerHTML = menuFrame(id, '<span>' + esc(name) + '</span>', !!menu.returnTo, purse);
@@ -1945,12 +1953,12 @@ ACT.launch = action => {
 ACT.close = () => closeMenu();
 // An action that enters play should leave the entire panel stack.
 function resumeGame() { menu.returnTo = null; closeMenu(); }
-on('map:report',({name})=>{
+ACT.reportProblem = () => {
   if(!G.sys.net)return toast(t('menu.chatLoading','Chat is still loading.'),'info');
   menu.hadLock=false;
   resumeGame();
-  emit('lucas:ask',{building:name});
-});
+  emit('lucas:ask',{report:true});
+};
 ACT.dismiss = resumeGame;
 ACT.together = () => { resumeGame(); emit('net:open', {}); };   // src/net/panel.js
 ACT.myworld = () => { resumeGame(); if (G.sys.homemade?.inside) G.sys.homemade.leave(); };
@@ -2780,7 +2788,7 @@ SCREENS.map = {
       select.className='world-map-view';
       select.setAttribute('aria-label',t('space.layer','Map view'));
       const indoor=!G.sys.space&&G.sys.real?.indoorMap;
-      if(indoor)select.add(new Option(indoor.name,'indoor'));
+      if(indoor)select.add(new Option(indoorTitle(indoor),'indoor'));
       if(G.sys.real)select.add(new Option(t('space.Earth','Earth'),'earth'));
       for(const id of ['Moon','Sun','Mars','Mercury','Venus','Jupiter','Saturn','Uranus','Neptune'])
         select.add(new Option(t('space.'+id,id),id));
@@ -2797,7 +2805,7 @@ SCREENS.map = {
       const heading=ui.L.menu.querySelector('.menu-title');
       const siteTitle=heading.querySelector('span');
       const menuBack=heading.parentElement.querySelector('.world-back');
-      if(indoor)siteTitle.textContent=indoor.name;
+      if(indoor)siteTitle.textContent=indoorTitle(indoor);
       let revision=0;
       function show(layer){
         const request=++revision;
@@ -2814,7 +2822,7 @@ SCREENS.map = {
         if(layer==='earth')return earth();
         if(layer==='indoor'){
           // Keep the plan renderer with the HUD even after a live version rolls off.
-          mapView.release=indoorMap(body,indoor,G.cam.yaw,hud.indoorPick,resumeGame);
+          mapView.release=indoorMap(body,indoor,G.cam.yaw,hud.indoorPick,resumeGame,title=>{if(request===revision)siteTitle.textContent=title});
           return;
         }
         if(G.sys.space){
@@ -3437,6 +3445,10 @@ function bindEvents() {
   on('area:subtitle', ({ name, subtitle }) => {
     if (!G.sys.real || !areaBox || !subtitle) return;
     if (areaNext?.name === name) areaNext.subtitle = subtitle;
+    if(!G.sys.space){
+      name=(areaCue?.sourceName===name&&areaCue?.valid()&&areaCue.indoorTitle)||worldLabel(name);
+      subtitle=worldLabel(subtitle);
+    }
     if (areaT <= 0 || areaBox.querySelector('.area-name')?.textContent !== name) return;
     const line = areaBox.querySelector('.area-sub') || document.createElement('div');
     line.className = 'area-sub'; line.textContent = subtitle;

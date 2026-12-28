@@ -868,6 +868,13 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
   }
   G.sys.space={
     input,close,returnToWorld,linkView,checkpoint,mini:atlas.mini,
+    surveyPoint(){
+      // Preserve simulation axes in km. Body-relative offsets retain surface
+      // detail that can be lost when adding a distant star's position.
+      const fix=checkpoint();
+      const {x,y,z}=observer;
+      return {world:'Space',x,y,z,body:fix?.id,offset:fix?.offset,rotation:fix?.rotation};
+    },
     get source(){return study.source;},
     arrival(){
       if(!model||flight||busy||nav.target||earthMap||signal.aborted)return;

@@ -5,19 +5,45 @@ const outline=[[-32.2,-2.1],[-21.3,-12.5],[-10.9,-2.1],[-14.7,1.6],[2.3,19.1],[6
 const id='Q14684115',name='Humboldt Bank Building',shop='Men’s Wearhouse'
 const bone='#e1d9c8',ivory='#f5ecda',sand='#b9a488',brass='#b08a52',iron='#292d2e'
 const stops=[0,4.65],gap=1.02
-const spans=[[-7.4,-gap],[gap,4.65-gap],[4.65+gap,7.4]]
+const [retail,lobby]=stops
+const spans=[[-7.4,retail-gap],[retail+gap,lobby-gap],[lobby+gap,7.4]]
+const columns=[-7.03,-2.325,2.325,7.03]
+const columnWidth=x=>Math.abs(x)>6?.97:.88
+// Use the clear span between stone reveals for each glazed bay.
+const bays=[-4.65,...stops].map((center,i)=>{
+  const left=columns[i]+columnWidth(columns[i])/2
+  const right=columns[i+1]-columnWidth(columns[i+1])/2
+  const lights=center<0?[[left,right]]:
+    [[left,center-gap-.1],[center+gap+.1,right]]
+  return {center,left,right,lights}
+})
 // Plan axes: +x southwest along the street, +z out. Extents beyond the
 // two photographed entries are estimates. No public lift stop above F1.
+// Seligman, https://www.seligmangroup.com/785-market (1-exterior, 2-lobby).
+// Newmark 785 Market leasing plans show tenant floors, not a public F1
+// connection. Keep the shop and lobby linked only by the Market apron.
 const spaces=[[-7,-11,9.55,11,shop],[2.8,-12,4.2,12,name]]
 const fixtures=[[-5.45,-5.5,1.1,5],[-3.42,-6.6,.9,4],[1.75,-6.6,.78,4]]
 const walls=[[-7.1,-5.5,.2,11],[2.675,-6,.25,12],[7.1,-6,.2,12],
   [-2.225,-11.1,9.55,.2],[4.9,-12.1,4.2,.2]]
-const plans=[{building:id,revision:1,id:'1',floorLabel:'F1',y:0,
-  rooms:spaces.map(([x,z,w,d,name])=>({x,z,w,d,name,kind:'room'})),
-  doors:stops.map(x=>[x,0,gap*2,0]),windows:[{x:-4.65,z:0,width:3.4}],
-  furniture:fixtures,features:stops.map(x=>({kind:'exit',name:'Market Street',x,z:0,outdoors:true,to:[]}))}]
+// Projecting stonework and closed bronze faces share their F1 contacts
+// with the plan. Depths estimated from the Seligman entry view.
+const liftBays=[-3.1,-6.1,-9.1]
+const pier=[3.04,-4.65,.48,.64],rear=[4.9,-11.845,2.1,.31]
+const lobbyEdges=[pier,rear,...liftBays.map(d=>[6.865,d,.27,1.97])]
+// Both indoorMap and submaps/mini draw the street glazing at plan z=-1.
+const planZ=z=>z-1
+const plans=[{building:id,revision:3,id:'1',floorLabel:'F1',y:0,
+  rooms:spaces.map(([x,z,w,d,name])=>({x,z:planZ(z),w,d,name,kind:'room'})),
+  doors:stops.map(x=>[x,planZ(0),gap*2,0]),
+  windows:bays.flatMap(b=>b.lights.map(([a,c])=>({x:(a+c)/2,z:planZ(0),width:c-a}))),
+  furniture:[...fixtures,...lobbyEdges].map(([x,z,w,d])=>[x,planZ(z),w,d]),
+  features:stops.map(x=>({kind:'exit',name:'Market Street',x,z:planZ(0),outdoors:true,to:[]}))}]
 const obstacles=[...spans.map(([a,b])=>[(a+b)/2,0,0,b-a,3,.24]),
-  ...walls.map(([x,z,w,d])=>[x,0,z,w,4.4,d]),...fixtures.map(([x,z,w,d])=>[x,0,z,w,1.6,d])]
+  ...walls.map(([x,z,w,d])=>[x,0,z,w,4.4,d]),...fixtures.map(([x,z,w,d])=>[x,0,z,w,1.6,d]),
+  ...lobbyEdges.map(([x,z,w,d])=>[x,0,z,w,4.3,d])]
+
+const planObstacles=obstacles.map(([x,y,z,w,h,d])=>[x,y,planZ(z),w,h,d])
 
 export function apply(data,frame,key,i,j){
   if(i!==2621||j!==6332)return
@@ -80,7 +106,10 @@ export function apply(data,frame,key,i,j){
         const [x,z]=at(s,d),o=k.offset
         k.store.add(k.solid(o.x+x,o.z+z,w/2,t/2,yaw,o.y+floor+lo,o.y+floor+hi,kind))
       }
-      for(const p of obstacles.slice(3))solid(p[0],p[2],p[3],p[5],0,p[4])
+      // Support the flat sill all the way to the graded brick apron.
+      solid(0,.25,14.8,.5,-.14,0,'roof')
+      for(const x of columns)solid(x,.38,columnWidth(x)+.12,1.08,0,7.2)
+      for(const p of obstacles.slice(spans.length))solid(p[0],p[2],p[3],p[5],0,p[4])
       for(const [a,c,w,t] of spaces){
         solid(a+w/2,c+t/2,w,t,-.15,0,'roof')
         solid(a+w/2,c+t/2,w,t,4.3,4.5,'roof')
@@ -111,7 +140,7 @@ export function apply(data,frame,key,i,j){
     },
     mapAt(a,b,y){
       const [x,z]=local(a,b),r=room(x,z)
-      if(r&&y>-.7&&y<4.3)return {name,plans,id:'1',room:r[4],x,z,planAngle:-yaw,obstacles}
+      if(r&&y>-.7&&y<4.3)return {name,plans,id:'1',room:r[4],x,z:planZ(z),planAngle:-yaw,obstacles:planObstacles}
     }
   }
 }
@@ -240,35 +269,44 @@ function market({T,parent,box,base,signs},at,yaw,width,leaves,grades){
   for(let i=-15;i<=15;i++)slab(i*.47,8.69,.67,.16,.31,.45,sand)
   label('HUMBOLDT SAVINGS BANK',0,8.07,.53,5.4,.38,'#736655')
   for(const s of [-1,1])slab(s*(width/2-.08),3.6,.26,.16,7.2,.56,bone)
-  for(const s of [-7.03,-2.325,2.325,7.03]){
-    const w=Math.abs(s)>6?.97:.88
+  for(const s of columns){
+    const w=columnWidth(s)
     slab(s,3.6,.17,w,7.2,.64,bone)
     slab(s,.44,.2,w+.12,.88,.76,'#82766c')
     mesh(new T.CylinderGeometry(.33,.43,5.82,16),porcelain,s,3.87,.49)
     for(const h of [1,6.67,7.07])slab(s,h,.47,w+.25,.19,.89,ivory)
     for(const side of [-1,1])mesh(new T.TorusGeometry(.16,.055,6,16),porcelain,s+side*.26,6.89,.88)
   }
-  for(const center of [-4.65,0,4.65]){
+  // One two-sided surface per light, independent of the active map.
+  function pane(a,b,lo,hi,paint,d=.05,host=group){
+    mesh(new T.PlaneGeometry(b-a,hi-lo),paint,(a+b)/2,(lo+hi)/2,d,host)
+  }
+  for(const {center,left,right,lights} of bays){
     slab(center,6.78,.11,3.82,.84,.51,iron)
     slab(center,6.32,.12,3.82,.15,.51,brass)
-    mesh(new T.BoxGeometry(3.84,3.31,.026),tint,center,4.64,.04)
+    pane(left,center-.68,4.03,6.245,tint)
+    pane(center-.62,center+.62,4.03,6.245,tint)
+    pane(center+.68,right,4.03,6.245,tint)
+    if(center!==retail){
+      pane(left,right,3.01,3.425,tint)
+      pane(left,right,3.555,3.87,tint)
+    }
     for(const split of [-.65,.65])slab(center+split,5.12,.09,.06,2.31,.12,iron)
     slab(center,3.95,.12,3.84,.16,.26,iron)
     slab(center,2.96,.05,3.84,.1,.23,brass)
     if(center===0){
-      slab(0,3.45,.14,3.58,.92,.26,iron)
+      slab(0,3.45,.14,right-left,.92,.26,iron)
       label('MEN’S WEARHOUSE',0,3.45,.28,3.12,.32,'#d9bf8a')
     }else{
       slab(center,3.49,.78,3.69,.13,1.66,'#263331')
       slab(center,3.29,1.56,3.69,.39,.1,iron)
       if(center>0)label('785',center,3.29,1.625,.69,.2,'#fcf7df')
     }
+    for(const [a,b] of lights)pane(a,b,center<0 ? .36 : 0,2.91,clear)
     if(center<0){
-      mesh(new T.BoxGeometry(3.84,2.55,.036),clear,center,1.64,.05)
       slab(center,.18,.05,3.84,.36,.28,iron)
     }else for(const side of [-1,1]){
-      mesh(new T.BoxGeometry(.9,2.89,.036),clear,center+side*1.47,1.46,.05)
-      slab(center+side*1.075,1.46,.07,.1,2.92,.19,brass)
+      slab(center+side*(gap+.05),1.46,.07,.1,2.92,.19,brass)
     }
   }
   leaves.length=0
@@ -280,7 +318,8 @@ function market({T,parent,box,base,signs},at,yaw,width,leaves,grades){
     for(const s of [.045,gap-.045])bar(s,1.45,.09,2.9)
     bar(gap/2,.14,gap-.18,.28);bar(gap/2,2.84,gap-.18,.12)
     for(const d of [-.08,.08])bar(gap-.075,1.15,.045,.5,d)
-    mesh(new T.BoxGeometry(gap-.18,2.5,.024),clear,-side*gap/2,1.53,0,pivot)
+    const mid=-side*gap/2
+    pane(mid-gap/2+.09,mid+gap/2-.09,.28,2.78,clear,0,pivot)
   }
 
   for(const [s,d,w,t] of walls)slab(s,2.16,d,w,4.32,t,bone)
@@ -290,6 +329,12 @@ function market({T,parent,box,base,signs},at,yaw,width,leaves,grades){
     const c=canvas.getContext('2d')
     c.fillStyle=lobby?'#eee0c8':'#815d42';c.fillRect(0,0,256,256)
     if(lobby){
+      // Fine mineral streaks beneath the diamond joints.
+      for(let i=0;i<14;i++){
+        const x=(i*97)%256
+        c.strokeStyle='rgba(129,98,68,.09)'
+        c.beginPath();c.moveTo(x,0);c.bezierCurveTo(x-32,72,x+32,184,x,256);c.stroke()
+      }
       c.strokeStyle='#b9a489';c.lineWidth=1.5
       c.beginPath();c.moveTo(0,0);c.lineTo(256,256);c.moveTo(0,256);c.lineTo(256,0);c.stroke()
     }else{
@@ -315,33 +360,62 @@ function market({T,parent,box,base,signs},at,yaw,width,leaves,grades){
       flooring(mid,c/2,w-1,t,true)
       for(const side of [-1,1]){
         slab(mid+side*1.85,-.025,c/2,.5,.05,t,iron)
-        slab(mid+side*2.06,.23,c/2,.09,.46,t,iron)
+        if(side<0)slab(mid-2.06,.23,c/2,.09,.46,t,iron)
+        else{
+          let end=0
+          for(const bay of liftBays){
+            const start=bay+.985
+            slab(mid+2.06,.23,(end+start)/2,.09,.46,end-start,iron)
+            end=bay-.985
+          }
+          slab(mid+2.06,.23,(end+c)/2,.09,.46,end-c,iron)
+        }
         slab(mid+side*1.93,4.13,c/2,.36,.25,t,ivory)
       }
     }
   }
   // Seligman lobby photograph, 2021 upload. Portal on the right as seen
   // from Market, three bronze lift faces and black marble skirting.
-  for(const d of [-3.1,-6.1,-9.1]){
-    slab(6.9,1.49,d,.21,2.98,1.97,sand)
-    for(const side of [-1,1])slab(6.77,1.33,d+side*.405,.08,2.66,.79,brass)
-    slab(6.78,3.36,d,.19,.68,.33,brass)
+  const [px,pz,pw,pt]=pier
+  slab(px,.27,pz,pw,.54,pt,sand)
+  slab(px,.29,pz,pw-.012,.39,pt+.012,bone)
+  slab(px-.035,2.29,pz,pw-.07,3.5,pt-.1,ivory)
+  slab(px,4.08,pz,pw,.16,pt,ivory)
+  for(const d of liftBays){
+    // Recess the paired doors behind rose stone jambs and a bronze head.
+    for(const side of [-1,1])slab(6.865,1.33,d+side*.8975,.27,2.66,.175,'#c69982')
+    slab(6.865,3.33,d,.27,1.34,1.97,'#c69982')
+    slab(6.85,2.74,d,.24,.16,1.62,brass)
+    slab(6.97,1.33,d,.06,2.66,1.62,iron)
+    for(const side of [-1,1])slab(6.89,1.33,d+side*.405,.08,2.66,.79,brass)
+    slab(6.69,3.36,d,.19,.68,.33,brass)
     slab(2.88,1.99,d,.15,1.68,1.28,iron)
     slab(2.97,1.99,d,.05,1.5,1.12,bone)
     for(let n=-2;n<=2;n++)slab(3.01,1.82,d+n*.17,.04,.45+.13*(2-Math.abs(n)),.13,'#75695e')
   }
   // Restricted rear return. No invented stops, directories or private floors.
-  slab(4.9,1.54,-11.87,2.1,3.08,.22,brass)
+  const [rx,rz,rw,rt]=rear
+  slab(rx,1.54,rz-.045,rw,3.08,rt-.09,brass)
+  slab(rx,3.54,rz-.045,rw,.92,rt-.09,'#574735')
+  for(const side of [-1,1])slab(rx+side*.94,3.54,-11.73,.12,.92,.08,brass)
+  for(const h of [.37,2.82,3.06])slab(rx,h,-11.68,1.65,.06,.035,brass)
   slab(4.9,1.52,-11.73,1.77,2.85,.08,'#aa9d83')
   const lamp=new T.MeshStandardMaterial({color:0xffebbf,emissive:0xffcf8a,emissiveIntensity:1.6})
   for(const s of [4.9,-4.4,-.48])for(const d of [-1.6,-4.6,-7.6,-10.6]){
     const hall=s>0
     slab(s,4.24,d,hall?.64:.33,.16,hall?.64:.33,brass)
+    if(hall){
+      for(const [h,r] of [[4.06,.295],[3.89,.17]])
+        mesh(new T.CylinderGeometry(r,r,.055,16),metal,s,h,d)
+    }
     const bulb=mesh(new T.SphereGeometry(hall?.27:.13,12,8),lamp,s,4.15,d)
     bulb.userData={componentId:id+'-light-'+s+'-'+d,lightSource:true}
   }
-  const pool=new T.PointLight(0xffdda5,19,9,2)
-  pool.position.set(4.9,3.56,-5);group.add(pool)
+  for(const [s,power,range] of [[4.9,19,9],[-.48,14,7]]){
+    const pool=new T.PointLight(0xffdda5,power,range,2)
+    pool.position.set(s,3.56,-4.6)
+    group.add(pool)
+  }
   // Retail layout estimated. Keep the central aisle free through the turn.
   for(const [s,d,w,t] of fixtures){
     slab(s,.12,d,w,.24,t,'#4d362d')

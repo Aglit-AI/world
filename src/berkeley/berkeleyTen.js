@@ -22,7 +22,7 @@ const plans=[
   // https://fpf.berkeley.edu/services-resources
   [47,'Blum Hall',-88,-328.6,6,4,[],3.3,3.65,'screen',0xd4cebc,0x887f6e],
   [60,'Donner Laboratory',125.5,-279.1,18,0,[15],3.55,3.85,'ribbon',0xd5cdb8,0x958e7c],
-  [14,'Hearst Memorial Mining Building',49.9,-265.8,16,5,[],4.6,4.95,'mining',0xd6cbb6,0xad4d35],
+  [14,'Hearst Memorial Mining Building',49.9,-265.8,16,5,[],4.6,4.95,'mining',0xe2dfd5,0xa44933],
   // Western and southern courts.
   // https://dac.berkeley.edu/wayfinding/campus-buildings/dwinelle-hall
   // https://pe.berkeley.edu/  https://ced.berkeley.edu/about-ced/our-spaces
@@ -57,7 +57,7 @@ export function berkeleyStyle(b,style){
 }
 
 const cream=0xeee5d1,bronze=0x443d35,iron=0x354143,oak=0x71472f,stone=0xb5a891;
-export function berkeleyWall(b,{i,ring,sign,ground,box,tri,signs,wall}){
+export function berkeleyWall(b,{i,ring,sign,ground,box,tri,signs,wall,southCuts,glassTriangle}){
   const p=b.styleInfo?.berkeley;
   if(!p||ring!==b.rim[0]||b.outlets?.some(o=>o.front?.i===i))return false;
   const {kind:k,slot:id}=p;
@@ -79,6 +79,13 @@ export function berkeleyWall(b,{i,ring,sign,ground,box,tri,signs,wall}){
         const step=len/3,r=Math.min(step*.348,h*.223),spring=top-1.75-r;
         const sill=base+3.33,glass=0x42555c,light=0xe7decb,shadow=0x928773;
         const mid=(spring+sill)/2,span=spring-sill;
+        // 2014 NoeHill front elevation. Retain the surveyed trim, remove
+        // opaque blue fill. The mounted room clips this single distant skin.
+        function opening(s,lo,hi,w,d){
+          const p=pt(s-w/2,lo,d),q=pt(s+w/2,lo,d),a=pt(s+w/2,hi,d),b=pt(s-w/2,hi,d);
+          glassTriangle(p,q,a);glassTriangle(p,a,b);
+          southCuts.push({center:pt(s,lo,0),tx:nz,tz:-nx,w,lo,hi});
+        }
         // Continuous entablature. Keep the lettering clear of the capitals.
         block(0,top-.83,.22,len,1.53,.51,light);
         block(0,top-.16,.45,len+.38,.27,.95,cream);
@@ -89,26 +96,47 @@ export function berkeleyWall(b,{i,ring,sign,ground,box,tri,signs,wall}){
           front:{a:(x+u)/2,c:(z+v)/2,nx,nz,l:len*.72}});
         for(const j of [-1,0,1]){
           const s=j*step;
-          block(s,mid,.17,2*r,span,.24,glass);
+          opening(s,sill,spring,2*r,.29);
           const edge=(q,d)=>pt(s+Math.cos(q*Math.PI/20)*d,spring+Math.sin(q*Math.PI/20)*d,.33);
           for(let q=0;q<20;q++){
-            tri(pt(s,spring,.33),edge(q,r),edge(q+1,r),glass);
+            const a=edge(q,r),b=edge(q+1,r);
+            glassTriangle(pt(s,spring,.29),pt(s+Math.cos(q*Math.PI/20)*r,a[1],.29),
+              pt(s+Math.cos((q+1)*Math.PI/20)*r,b[1],.29));
+            // Fill the spandrel above the arch, behind its pale stone trim.
+            const high=spring+r,at=(i,y)=>pt(s+Math.cos(i*Math.PI/20)*r,y,.22);
+            tri(at(q+1,b[1]),at(q,a[1]),at(q,high),p.coat);
+            tri(at(q+1,b[1]),at(q,high),at(q+1,high),p.coat);
             const tone=q===9||q===10?cream:q%2?light:0xded2bd;
             tri(edge(q,r),edge(q,r+.39),edge(q+1,r+.39),tone);
             tri(edge(q,r),edge(q+1,r+.39),edge(q+1,r),tone);
           }
-          for(let n=-4;n<=4;n++){
-            const a=n*r/4,dy=Math.sqrt(Math.max(0,r*r-a*a));
-            block(s+a,mid+dy/2,.38,n%2?.072:.125,span+dy,.10,bronze);
+          southCuts.push({center:pt(s,0,0),tx:nz,tz:-nx,w:2*r,lo:spring,hi:spring+r});
+          // The front elevation shows radial bars above the transom.
+          // Keep this grille on the exterior even after the room mounts.
+          for(let n=-4;n<=4;n++)block(s+n*r/4,mid,.43,n%2?.072:.125,span,.08,bronze);
+          const fan=(a,d)=>pt(s+Math.cos(a)*d,spring+Math.sin(a)*d,.43);
+          function bar(a,b,c,d){tri(a,b,c,bronze);tri(a,c,d,bronze)}
+          for(let n=0;n<32;n++){
+            const a=n*Math.PI/32,b=(n+1)*Math.PI/32;
+            bar(fan(a,r*.62),fan(a,r*.72),fan(b,r*.72),fan(b,r*.62));
+          }
+          for(let n=1;n<10;n++){
+            const a=n*Math.PI/10;
+            bar(fan(a-.024,r*.72),fan(a-.017,r),fan(a+.017,r),fan(a+.024,r*.72));
           }
           for(let n=0;n<=3;n++)block(s,spring-n*span/3,.39,2*r,n===0?.16:.078,.12,bronze);
           block(s,sill-.13,.38,2*r+.8,.26,.77,cream);
           if(j){
             const [gx,,gz]=pt(s,0,.23),floor=ground(gx,gz);
-            if(sill>floor+.6)block(s,(sill+floor)/2,.15,2*r+.54,sill-floor,.36,stone);
+            // The shell already supplies stone between the three lower lights.
+            if(sill-2.32>floor)block(s,(sill-2.32+floor)/2,.15,2*r+.54,sill-2.32-floor,.36,stone);
             for(const a of [-1,0,1]){
-              block(s+a*r*.57,sill-1.48,.36,r*.47,1.68,.11,bronze);
-              block(s+a*r*.57,sill-1.48,.43,r*.40,1.51,.05,glass);
+              const x=s+a*r*.57;
+              opening(x,sill-2.235,sill-.725,r*.40,.43);
+              for(const t of [-1,1]){
+                block(x+t*r*.218,sill-1.48,.36,r*.036,1.68,.11,bronze);
+                block(x,sill-1.48+t*.797,.36,r*.4,.084,.11,bronze);
+              }
             }
           }
         }
@@ -144,7 +172,10 @@ export function berkeleyWall(b,{i,ring,sign,ground,box,tri,signs,wall}){
   const grade=(a,d=.15)=>{const [X,,Z]=at(a,0,d);return ground(X,Z)};
   const block=(a,y,d,w,h,t,c,role)=>box(...at(a,y,d),w,h,t,yaw,c,role);
   const band=(y,h,t,c)=>block(0,y,t*.5,L,h,t,c);
-  const primary=i===p.main,door=primary||p.side.includes(i);
+  // The west path reaches the joint between segments 1 and 2, not the
+  // midpoint of segment 1. The visitor module owns that portal and south.
+  const cal=id===24&&b.californiaVisitor;
+  const primary=i===p.main,door=!cal&&(primary||p.side.includes(i));
   const classic=['stone','mining','grille','lintel','garden','triple','sash'].includes(k);
   const timber=['logs','portico','craft','shingle'].includes(k);
   const frame=timber?oak:k==='haas'?0x355552:classic?bronze:iron;
@@ -229,6 +260,11 @@ export function berkeleyWall(b,{i,ring,sign,ground,box,tri,signs,wall}){
       const w=step*(broad ? .91:k==='logs' ? .44:classic ? .55:.72);
       const h=pitch*(broad ? .73:k==='grille' ? .72:k==='logs' ? .32:.58);
       const y=sill+pitch*.54;
+      if(cal&&y-h/2< -9.72){
+        const [X,,Z]=at(a,y,0);
+        if(Math.hypot(X+213.95,Z-49.75)<2.1+w/2||Math.hypot(X+234.2,Z-22)<2.1+w/2)continue;
+      }
+
       if(y-h/2<grade(a)+.32||portal&&Math.abs(a)<(width+w)/2+.57&&y-h/2<bottom+3.96)continue;
       const d=projecting ? .55:k==='logs' ? .19:.105;
       block(a,y,d/2,w+.16,h+.18,d+.07,frame);

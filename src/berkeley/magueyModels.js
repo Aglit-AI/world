@@ -164,25 +164,80 @@ export function maguey({id,x,z,work},ground,{parent},store,offset){
   }
   switch(id){
     case 'maguey-4143247400':{
-      // UNAM documents twenty 4 m square I-beam units over a 15 m run.
-      // The tilt sequence and the two bearing lines are fitted estimates.
+      // UNAM 0325024, PDF p.79: twenty 4 m steel squares over 15 m.
+      // Quarter turn and bearing fit from Bestiario geométrico (UNAM)
+      // and Conoce CU, Paseo de las Esculturas (2018). Outdoor work.
       frame(0,0,-.146);
       const stops=['#f8ce16','#ffb913','#ff9913','#f2841b','#eb6e1b','#e45b1d','#db4620','#d43221','#cf2620','#bb231e'];
+      // The yellow portal casts a warm reflected edge on the inside
+      // flanges. Keep the section, supports, clear span and yaw unchanged.
+      const lip=stops.map(hex=>new T.Color(hex).lerp(new T.Color('#ffdc76'),.16));
+      const web=stops.map(hex=>new T.Color(hex).multiplyScalar(.77));
+      // Closed I section (radius, depth). Each radius runs to its own
+      // mitre. No overlapping flange ends or daylight behind the web.
+      const outer=2,inner=1.8535,depth=.105;
+      const section=[
+        [outer,depth],[outer,.067],[1.986,.067],[1.986,-.067],
+        [outer,-.067],[outer,-depth],[inner,-depth],[inner,-.067],
+        [1.878,-.067],[1.878,.067],[inner,.067],[inner,depth]
+      ];
+      const corners=[[-1,1],[1,1],[1,-1],[-1,-1]];
+      const run=15-2*depth,slab=.115;
+      // Sample both edges so the low footing reaches the volcanic grade
+      // without leveling the surrounding path or adding an indoor floor.
+      let bottom=-.12;
+      for(const k of sides)for(let i=0;i<=10;i++)
+        bottom=Math.min(bottom,grade(k*1.34,7.5-1.5*i)-.08);
+      block(0,(slab+bottom)/2,0,2.68,slab-bottom,15,shade);
+      contact(0,0,2.68,15,slab,0,bottom);
       for(let j=0;j<20;j++){
-        const u=j/19,angle=(u-.5)*PI*.85,c=cos(angle),s=sin(angle),z=7.397-u*14.794;
-        const g=Math.min(.096,grade(0,z)),h=.258+2*(Math.abs(s)+c),ink=stops[Math.floor(j/2)];
+        const u=j/19,angle=u*PI/2,c=cos(angle),s=sin(angle),z=(.5-u)*run;
+        const h=.258+outer*(s+c),ink=stops[Math.floor(j/2)];
         const p=(a,b,d)=>[a*c-b*s,h+b*c+a*s,z+d];
-        for(let k=0;k<4;k++){
-          const point=(a,r,d)=>[p(a,r,d),p(-r,a,d),p(-a,-r,d),p(r,-a,d)][k];
-          bar(point(-2,1.932,0),point(2,1.932,0),.108,.087,ink);
-          for(let d of [-.086,.086])bar(point(-2,1.932,d),point(2,1.932,d),.157,.038,ink);
+        const rings=section.map(([r,d])=>corners.map(([a,b])=>p(a*r,b*r,d)));
+        for(let i=0;i<rings.length;i++){
+          const row=rings[i],next=rings[(i+1)%rings.length];
+          const tint=i===2||i===8?web[j>>1]:i===5||i===11?lip[j>>1]:ink;
+          for(let k=0;k<4;k++){
+            const t=(k+1)%4;
+            face([row[k],row[t],next[t],next[k]],tint);
+          }
         }
-        const a=p(s>0?-2:2,-2,0)[0];
-        block(a,(g-.118+.255)/2,z,.536,.373-g,.407,shade);
-        block(a,.242,z,.319,.068,.298,slate);
-        contact(a,z,.535,.408,.253);
-        // Keep the throat of the frames open to a pedestrian.
-        for(let k of sides)contact(k*1.804,z,.24,.211,3.64,0,h-1.508);
+        // Intersect the two lower edges with each concrete bearing.
+        // A vertex can fall inside a seat, so split the sloping top there.
+        const low=x=>h+Math.max((s*x-outer)/Math.max(c,1e-8),
+          (-c*x-outer)/Math.max(s,1e-8));
+        const corner=outer*(s-c);
+        for(const k of sides){
+          const left=k*1.14-.15,right=k*1.14+.15;
+          const xs=corner>left&&corner<right?[left,corner,right]:[left,right];
+          for(let i=1;i<xs.length;i++){
+            const a=xs[i-1],b=xs[i],ya=low(a),yb=low(b);
+            const side=d=>[[a,slab,z+d],[b,slab,z+d],[b,yb,z+d],[a,ya,z+d]];
+            const front=side(depth),back=side(-depth);
+            face(front,shade);face(back.slice().reverse(),shade);
+            if(i===1)face([back[0],front[0],front[3],back[3]],grey);
+            if(i===xs.length-1)face([front[1],back[1],back[2],front[2]],grey);
+            face([front[3],front[2],back[2],back[3]],shade);
+          }
+          contact(k*1.14,z,.3,depth*2,low(k*1.14),0,slab);
+        }
+        // Follow the inclined sides instead of a fixed pair of invisible
+        // posts at ±1.804 m. Keep contacts off the centre of the aperture.
+        const radius=(outer+inner)/2;
+        for(let i=0;i<4;i++){
+          const edge=([a,b])=>p(a*radius,b*radius,0);
+          const [ax,ay]=edge(corners[i]),[bx,by]=edge(corners[(i+1)%4]);
+          const dx=bx-ax,dy=by-ay,length=2*radius;
+          const count=Math.max(1,Math.ceil(Math.abs(dx)/.62));
+          const width=Math.abs(dx)/count+.15*Math.abs(dy)/length;
+          const halfHeight=(Math.abs(dy)/count+.15*Math.abs(dx)/length)/2;
+          for(let n=0;n<count;n++){
+            const t=(n+.5)/count,x=ax+t*dx,y=ay+t*dy;
+            if(Math.abs(x)<.9||y-halfHeight>3.64)continue;
+            contact(x,z,width,2*depth,y+halfHeight,0,y-halfHeight);
+          }
+        }
       }
       break;
     }
@@ -1119,4 +1174,212 @@ export function maguey({id,x,z,work},ground,{parent},store,offset){
   mesh.position.set(x,base,z);
   mesh.castShadow=mesh.receiveShadow=true;
   parent.add(mesh);
+  if(id==="maguey-4143247400")pedregal(x,z,ground,parent,store,offset);
+}
+
+// Pedregal de San Ángel · offsets in metres east/south of 4143247400.
+// OpenStreetMap contributors, ODbL, 2026-12-28. Main path 156360962,
+// junctions 26804606, 233443292, 26530901 and scrub way 1085907994.
+// https://www.openstreetmap.org/way/156360962
+// https://www.openstreetmap.org/way/1085907994
+// Xitle basalt and palo loco scrub, UNAM 2019, PDF p31:
+// https://tesiunamdocumentos.dgb.unam.mx/ptd2019/agosto/0793199/0793199.pdf#page=31
+// Opposite views of the yellow end, concrete feet and low lava ledges:
+// https://mxc.com.mx/wp-content/uploads/2015/10/Archivo-MXCityPaseo-de-las-Esculturas-coatl-2.png
+// https://i0.wp.com/conocecu.wordpress.com/wp-content/uploads/2018/11/paseo-de-las-esculturas-coatl-unam-cu.jpg?fit=1200%2C800&ssl=1
+// https://img.chilango.com/2021/05/coatl-de-helen-escobedo-espacio-escultorico-de-la-unam.jpg
+// Positions of individual outcrops and plants are estimates, not specimens.
+// Retain the district's graded pavement, original art IDs and separate MUAC.
+function pedregal(x,z,ground,parent,store,offset){
+  const {base,vertices,rgb,indices,face,grade,post}=sculpture(x,z,ground,store,offset);
+  const walk=[
+    [139.5,48],[123.8,46.1],[108.2,44.1],[90.8,41.9],[80.1,50.9],[55.3,37.7],
+    [35.5,42.5],[25.4,39.1],[16.7,25.8],[2,8.4],[-10.1,5.8],[-21.1,-18.1],
+    [-36.3,-30.8],[-67.6,-30.5],[-81.1,-25.7],[-96.4,-36.2],[-98.3,-57.9]];
+  const paths=[walk,[
+    [-135.8,-57.9],[-98.3,-57.9],[-80.6,-68.2],[-47,-102.3],[-41.5,-117],[-24.6,-154]],
+    [
+    [1,140.4],[6.2,137],[31.2,134.4],[37,137.7],[39.9,137],[43.1,133],
+    [47.8,131],[52.5,132.1],[55.2,134.3],[59.2,137.7],[62.6,137.5],[65.4,136.4],
+    [67.5,133.9],[68.6,130.3],[67.9,126.7],[67.5,123.8],[68.4,119.8],[71.1,116.5],
+    [75.3,114.9],[84.2,111.1],[86,108.4],[86.7,105.5],[86.3,102.2],[84.2,98.3],
+    [82.5,95],[83.3,90.3],[86.3,87.4],[90.5,85.1],[92.5,82.4],[93,79.5],
+    [91.8,76],[89,73.1],[86.2,71.3],[84.7,68.8],[85.3,66.3],[90.8,41.9],
+    [93.7,27.4],[95.7,23.2],[105,18.8],[108.4,13.4],[105,2.7],[115,-12],
+    [114.7,-16],[112.5,-20.7],[109.8,-22.7],[103.5,-20.7],[99.2,-19.2],[92.8,-20.1],
+    [87.9,-22.3],[85.1,-25.9],[83.6,-30.8],[84.6,-36.6],[86.6,-40.9],[87.7,-47.1],
+    [89.4,-52.3],[90.3,-60.2],[90.2,-65.4],[90,-72],[90.8,-75.7],[93.2,-81.2],
+    [96.1,-85.8],[97.7,-88.9],[97.2,-92.1],[92.1,-96.5],[85.7,-100.8],[80.2,-103.7],
+    [71.3,-100.2],[68.4,-100.3],[66,-104.6],[64.6,-107.1],[64.9,-111.8],[67.8,-115.2],
+    [68.4,-118.7],[66.7,-124.1],[67.9,-127.6],[70.6,-130.8],[73.8,-131],[77.1,-133.4],
+    [79.9,-136.2],[83.6,-141.7],[85.1,-144.3],[89.2,-153.8]],
+    [
+    [99,168.8],[97.6,150.1],[96,128.8],[99.5,89.6],[103.5,68.6],[108.2,44.1],
+    [112.2,23.7],[122.7,-31.1],[123.1,-57.6],[118.7,-85.9],[109.1,-111.7]]];
+  const scrub=[
+    [114.1,348.5],[21.8,352.5],[9.5,286.5],[1.5,229.7],[-2.1,207.7],[3.7,201.6],
+    [6.8,178.9],[-3.6,161.1],[-18.7,-192.8],[64.4,-177.3],[71.7,-172],[77.7,-164.4],
+    [83.3,-152],[88.9,-138.2],[101,-108.9],[105.8,-97],[108.6,-88.9],[110.9,-86.9],
+    [111.2,-83.5],[115.4,-81.3],[117.1,-74.8],[118.8,-73.4],[120.8,-59.3],[121.7,-30.9],
+    [110.4,27.5],[80.7,25.4],[77.8,63.9],[102.9,66.5],[98.2,88.5],[94,129.3],
+    [95.3,185.6],[114.1,348.5]];
+  // Protect the six existing works and the view corridors to them.
+  const art=[[-62.7,-62.2,7],[32.6,-57.4,10],[-36.5,-106.4,7],
+    [-66.9,-21.1,8],[-90,.92,6]];
+  let seed=4143247400;
+  const rand=()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296};
+  const pick=list=>list[Math.floor(rand()*list.length)];
+  const segments=[];
+  for(const line of paths)for(let j=1;j<line.length;j++){
+    const [a,b]=line[j-1],[u,v]=line[j],dx=u-a,dz=v-b;
+    segments.push([a,b,dx,dz,1/(dx*dx+dz*dz)]);
+  }
+  function clear(a,b,r){
+    if(Math.abs(a)<4.4+r&&Math.abs(b)<10.6+r)return false;
+    if(Math.abs(a-2.65)<3.6+r&&b>7&&b<16.5+r)return false;
+    for(const [u,v,w] of art)if((a-u)**2+(b-v)**2<(w+r)**2)return false;
+    const margin=(1.65+r)**2;
+    for(let j=0;j<segments.length;j++){
+      const [u,v,dx,dz,inv]=segments[j];
+      const t=Math.min(1,Math.max(0,((a-u)*dx+(b-v)*dz)*inv));
+      if((a-u-dx*t)**2+(b-v-dz*t)**2<margin)return false;
+    }
+    return true;
+  }
+  function reserve(a,b){
+    let yes=false;
+    for(let j=1;j<scrub.length;j++){
+      const [u,v]=scrub[j-1],[p,q]=scrub[j];
+      if((v>b)!==(q>b)&&a<u+(p-u)*(b-v)/(q-v))yes=!yes;
+    }
+    // West shoulder adjoining the mapped trail. Stop before buildings
+    // 50507349 and 272187560 and the hardscape to the south.
+    return (yes&&a<97&&b> -139&&b<126)||
+      (a>=-99&&a<0&&b>-119&&b<23&&(b>-69||a>-54));
+  }
+  const basalt=['#403c3b','#51494a','#403f43','#393a3d','#494448'];
+  const skins=['#655e58','#716558','#554f4e','#655f60'];
+  const green=['#687437','#586931','#7a803e','#425735','#536032'];
+  const straw=['#b6a263','#c2b073','#948443','#929451','#777f40'];
+  // Irregular column joints, inset broken tops and warm weathered lips.
+  function rock(a,b,r,h,solid){
+    const y=grade(a,b),start=tau*rand(),n=r>.8?7:5;
+    const low=[],rim=[],peak=[a+.13*r,y+h,b-.09*r];
+    for(let j=0;j<n;j++){
+      const t=start+tau*(j+rand()*.26)/n;
+      const u=r*cos(t),v=.82*r*sin(t),f=.57+.35*rand();
+      low.push([a+u,y-.22-r*.35,b+v]);
+      rim.push([a+u*f,y+h*(.48+.45*rand()),b+v*f]);
+    }
+    for(let i=0;i<n;i++){
+      const j=(i+1)%n;
+      face([low[i],low[j],rim[j],rim[i]],pick(basalt));
+      face([rim[i],rim[j],peak],pick(skins));
+    }
+    if(solid&&h>.45)post(a,b,r*.6,y+h*.91,y-.4,'rock');
+  }
+  // Arching grass and folded succulent leaves grow out of the sampled soil.
+  function tuft(a,b,h,wide){
+    const y=grade(a,b)-.045,n=wide?13:7;
+    const start=rand()*tau;
+    for(let j=0;j<n;j++){
+      const t=start+j*2.4,u=cos(t),v=sin(t),w=h*(wide ? .094 : .046);
+      const l=h*(.53+.54*rand()),d=h*(.2+.65*j/n);
+      const left=[a-v*w,y,b+u*w],right=[a+v*w,y,b-u*w];
+      const tip=[a+d*u,y+l*(1-.44*j/n),b+d*v];
+      if(wide){
+        const mid=[a+.38*d*u,y+l*.57,b+.38*d*v];
+        face([left,tip,mid],pick(['#567765','#729074','#748b61']));
+        face([mid,tip,right],pick(['#335647','#4c6744','#53664b']));
+      }else face([left,tip,right],pick(straw));
+    }
+  }
+  function stem(p,q,r){
+    for(let j=0;j<4;j++){
+      const t=j*PI/2,u=cos(t)*r,v=sin(t)*r;
+      face([[p[0]+u,p[1],p[2]+v],[p[0]-v,p[1],p[2]+u],
+        [q[0]-v*.58,q[1],q[2]+u*.58],[q[0]+u*.58,q[1],q[2]+v*.58]],j%2?'#635046':'#89755c');
+    }
+  }
+  function thicket(a,b,h){
+    const y=grade(a,b),joint=[a+h*.044,y+h*.36,b-h*.05];
+    stem([a,y-.15,b],joint,h*.055);
+    const start=rand()*tau;
+    for(let i=0;i<5;i++){
+      const t=start+i*2.4,dx=h*.29*cos(t),dz=h*.29*sin(t);
+      const p=[a+dx,y+h*(.59+.32*rand()),b+dz];
+      stem(joint,p,h*.029);
+      const cap=[p[0],p[1]+h*.24,p[2]],root=[p[0],p[1]-h*.13,p[2]];
+      const edge=[];
+      for(let j=0;j<5;j++){
+        const u=t+j*tau/5,r=h*(.19+.12*rand());
+        edge.push([p[0]+cos(u)*r,p[1]+h*.08*rand(),p[2]+sin(u)*r]);
+      }
+      for(let j=0;j<5;j++){
+        const k=(j+1)%5;
+        face([root,edge[j],edge[k]],pick(['#344932','#465231','#455534']));
+        face([edge[k],edge[j],cap],pick(green));
+      }
+    }
+    if(h>1.6)post(a,b,.054*h,y+h*.49,y-.15,'plant');
+  }
+  // Fine shoulder material follows both bends through the first view.
+  // The road renderer owns the 2.30 m walk. Do not lay a second deck.
+  for(let j=1;j<walk.length;j++){
+    const [a,b]=walk[j-1],[u,v]=walk[j],l=Math.hypot(u-a,v-b);
+    const nx=(b-v)/l,nz=(u-a)/l;
+    for(const side of [-1,1])for(let d=.4;d<l;d+=.62+rand()*.83){
+      const w=side*(1.86+rand()*1.18),px=a+nz*d+nx*w,pz=b-nx*d+nz*w;
+      if(!reserve(px,pz)||!clear(px,pz,.35))continue;
+      if(rand()<.54)rock(px,pz,.14+.21*rand(),.07+.19*rand(),false);
+      else tuft(px,pz,.17+rand()*.27,false);
+    }
+  }
+  // Broken lava fans and straw patches beside, never across, the steel.
+  for(const side of [-1,1])for(let i=0;i<115;i++){
+    const a=side*(3.9+rand()*9),b=rand()*31-15;
+    if(Math.hypot(a-2.65,b-9.12)<3.4||!clear(a,b,.23))continue;
+    if(i%4===0)rock(a,b,.36+rand()*.31,.16+.22*rand(),false);
+    else tuft(a,b,.25+.43*rand(),i%8===1);
+  }
+  // The ground at the yellow portal stays low. Smaller fractures and
+  // grass at the slab edge keep the sightline through all twenty frames.
+  for(let i=0;i<90;i++){
+    const u=(i%2?1:-1)*(2.5+rand()*1.9),v=rand()*12-6;
+    const a=u*cos(-.146)+v*sin(-.146),b=v*cos(-.146)-u*sin(-.146);
+    if(b>4.1||Math.abs(a)<2.2)continue;
+    if(i%3)tuft(a,b,.17+rand()*.18,false);
+    else rock(a,b,.14+.23*rand(),.07+.09*rand(),false);
+  }
+  for(let i=0;i<435;i++){
+    const radius=i<150?9+rand()*38:35+rand()*114,t=rand()*tau;
+    const a=radius*cos(t),b=radius*sin(t);
+    if(!reserve(a,b)||!clear(a,b,2.5))continue;
+    const size=.7+rand()*1.5;
+    rock(a,b,size,size*(.32+.31*rand()),true);
+    if(i%3!==0){
+      const h=.86+rand()*(radius<20?1.35:3.4);
+      const u=a+size*.81,v=b+size*.56;
+      if(clear(u,v,h*.6))thicket(u,v,h);
+    }
+    for(let j=0;j<(radius<38?6:2);j++){
+      const u=a+(rand()-.5)*5,v=b+(rand()-.5)*5;
+      if(!clear(u,v,.75))continue;
+      if(j%3===0)rock(u,v,.42+.32*rand(),.17+.23*rand(),false);
+      else tuft(u,v,.36+.56*rand(),j%3===1);
+    }
+  }
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+  geometry.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  geometry.computeBoundingSphere();
+  const material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+  const mesh=new T.Mesh(geometry,material);
+  mesh.position.set(x,base,z);
+  mesh.name='Pedregal · Paseo de las Esculturas';
+  mesh.receiveShadow=true;
+  parent.add(mesh);
+  geometry.addEventListener('dispose',()=>material.dispose());
 }

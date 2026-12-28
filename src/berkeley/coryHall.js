@@ -61,7 +61,8 @@ function arrival(origin,west,night){
   solid(wall,(A+E)/2,top/2,S,E-A,top,.16);
   solid(wall,A/2,(top+rise)/2,S,A,top-rise,.16);
   solid(wall,A,(top+rise)/2,shaft,.16,top-rise,span);
-  draw(wall,E,rise/2,shaft,.16,rise,span);
+  // Support the upper slab from below without covering the last tread.
+  draw(wall,E+.08,(rise-.26)/2,shaft,.16,rise-.26,span);
   solid(wall,(D+E)/2,rise/2,S,D-E,rise,.16);
   draw('#b7b4a9',(D+E)/2,rise-.13,shaft,D-E,.26,span);
   draw('#bab7af',(B+C)/2,mid-.1,shaft,C-B,.2,span);

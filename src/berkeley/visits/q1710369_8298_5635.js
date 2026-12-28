@@ -12,6 +12,11 @@ const angle=-.228,c=Math.cos(angle),s=Math.sin(angle),rise=1.12
 const stone='#dcc8a8',ivory='#f2e4c9',shadow='#a88d6d',slate='#505762'
 const gold='#d5a14e',blue='#28364d',wood='#543327',bronze='#425958'
 const sides=[-1,1]
+// Rue de Châteaudun, IMG_0692. Street datum is one stair flight below
+// the portico. Keep the existing clear span between the two iron screens.
+const tubs=sides.flatMap(k=>[5,10].map(x=>[k*x,4.45,1.28,1.28,.98]))
+const screens=sides.map(k=>[k*10.24,3.68,6.54,.07,1.6])
+const forecourt=[...tubs,...screens]
 const portals=[[-9.6,2.15,3.7],[0,3.45,6.5],[9.6,2.15,3.7]]
 // Art, Culture et Foi Paris, Notre-Dame-de-Lorette, chapels and glazing.
 // The sacristy is the only pictorial window. Keep public panes translucent.
@@ -92,8 +97,8 @@ function lorette(world,local){
   const perimeter=sides.flatMap(k=>[[k*16.2,-31.2,.5,45.6,10],
     [k*14.6,-53,3.6,2,10],[k*13.4,-58.6,.5,10.8,10],[k*6.85,-64,13.7,.5,10]])
   const leaves=portals.flatMap(([x,w])=>sides.map(k=>[x+k*(w/2-.08),-5.15,.12,w*.5]))
-  const walls=[...front,...blocks,...posts,...seats,...leaves,...perimeter]
-  const plan={building:id,id:'1',revision:2,y:rise,rooms,furniture:walls.map(a=>a.slice(0,4)),
+  const walls=[...front,...blocks,...posts,...seats,...leaves,...perimeter,...forecourt]
+  const plan={building:id,id:'1',revision:3,y:rise,rooms,furniture:walls.map(a=>a.slice(0,4)),
     doors:[...portals.map(([x,w])=>[x,-5.5,w-.28,0]),[11.65,-11.65,0,2.2],
       ...sides.map(k=>[k*11.48,-48,0,5.8])],
     features:portals.map(([x])=>({id:'exit'+x,kind:'exit',name,x,z:-5.5,outdoors:true,to:[]}))}
@@ -114,7 +119,7 @@ function lorette(world,local){
     },
     blockedAt(px,pz){
       const [x,z]=local(px,pz)
-      if(Math.abs(x)>17||z>4||z< -70)return false
+      if(Math.abs(x)>17||z>5.1||z< -70)return false
       if(z< -52&&Math.abs(x)>5.2&&Math.abs(x)<13.4&&z> -64)return true
       return walls.some(([a,b,w,d])=>Math.abs(x-a)<w/2&&Math.abs(z-b)<d/2)
     },
@@ -132,6 +137,7 @@ function lorette(world,local){
         store.add(solid(offset.x+u,offset.z+v,w/2,d/2,angle,y+lo,y+h,'wall'))
       }
       for(const a of [...front,...blocks,...posts,...perimeter])contact(...a)
+      for(const [x,z,w,d,h] of forecourt)contact(x,z,w,d,h-rise,-rise)
       for(const a of seats)contact(...a,.88)
       for(const [x,w,h] of portals)contact(x,-5.5,w,.56,10,h)
       for(const a of leaves)contact(...a,Math.abs(a[0])<3?6.5:3.7)
@@ -180,13 +186,20 @@ function draw({T,parent,night,signs},world,floor,origin,{front,blocks,posts,seat
     box(0,-.66,z,w,1.32,d,'#c3b49f')
   for(const k of sides){
     for(const x of [5.55,11.55])box(k*x,.012,-30,.17,.022,43,blue)
-    for(const x of [5,10]){
-      box(k*x,.49,4.45,1.28,.98,1.28,shadow)
-      round(k*x,1.38,4.45,.14,1.2,.14,wood)
-      bead(k*x,2.03,4.45,1.43,1.57,1.43,'#486443')
+  }
+  for(const [x,z,w,d,h] of tubs){
+    box(x,h/2-rise,z,w,h,d,shadow)
+    for(const k of sides){
+      box(x+k*(w/2-.045),h/2-rise,z,.09,h+.04,d+.04,slate)
+      box(x,h/2-rise,z+k*(d/2-.045),w-.18,h+.02,.09,slate)
+      box(x,h/2-rise,z+k*(d/2+.01),w-.18,h-.18,.025,wood)
     }
-    for(let n=0;n<25;n++)box(k*(7+n*.27),.8,3.68,.042,1.6,.042,slate)
-    box(k*10.24,1.3,3.68,6.54,.07,.07,slate)
+    round(x,1.38-rise,z,.14,1.2,.14,wood)
+    bead(x,2.03-rise,z,1.43,1.57,1.43,'#486443')
+  }
+  for(const [x,z,w,d,h] of screens){
+    for(let n=-12;n<=12;n++)box(x+n*(w-.06)/24,h/2-rise,z,.042,h,.042,slate)
+    for(const y of [.22,1.3])box(x,y-rise,z,w,d,d,slate)
   }
   for(const piece of [...front,...blocks]){
     if(piece===font)continue

@@ -163,6 +163,7 @@ export function structuralParts(cells,inside){
 }
 
 export function staircase(b,{box,coat,ground}){
+  if(b.steps.flight)return b.steps.flight(b,{box,ground});
   if(b.steps.stacksTerrace){
     const {surface}=stacksSurface(ground);
     return (x,z)=>surface(x,z)??b.eave;

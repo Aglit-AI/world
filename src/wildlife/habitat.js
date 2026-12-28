@@ -36,7 +36,9 @@ export function niche({name,cl,habitat,order,family,places}){
   }else if(cl==='Mollusca'||cl==='Animalia'){
     if(/^(Unionida|Sphaeriida)$/.test(order)||/^(Cambaridae|Astacidae|Parastacidae|Lymnaeidae)$/.test(family))site='fresh';
     else if(!/^(Stylommatophora|Polydesmida|Scolopendromorpha|Scutigeromorpha|Julida|Spirobolida)$/.test(order)&&!/^(Armadillidiidae|Oniscidae|Philosciidae|Porcellionidae)$/.test(family))site='sea';
-  }else if(order==='Chiroptera')motion='bat';
+  }else if(name==='Puma concolor'||name==='Lynx rufus')site='cover';
+  else if(name==='Mephitis mephitis')site='edge';
+  else if(order==='Chiroptera')motion='bat';
   else if(order==='Primates'||family==='Sciuridae')site='woods';
   if(site==='sea'&&motion==='still'){
     if(/^(Myopsida|Oegopsida|Sepiida|Octopoda)$/.test(order))motion='swim';
@@ -65,6 +67,8 @@ export function terrain(roads,x,z){
   const out=[];
   if(land.has(surface))out.push('green');
   if(surface==='woods')out.push('woods');
+  if(surface==='woods'||surface==='scrub')out.push('cover');
+  if(land.has(surface)&&surface!=='grounds')out.push('edge');
   if(surface==='scrub'||surface==='woods'||surface==='grass')out.push('scrub');
   if(surface==='grass'||surface==='field')out.push('grass');
   if(surface==='stone')out.push('stone');

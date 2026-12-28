@@ -370,13 +370,15 @@ export function plan(){
       for(let j=-9;j<=9;j++)box(seam,0,.001,j*.9,22,.002,.009);
       for(const s of [-1,1]){
         if(s===1&&walkIn){
-          const y=atrium.storey,top=y+3.5;
-          box(white,10.9,(y-.85)/2,0,.2,y+.85,18.3);
+          // The library kit owns the full F2 portal, not just the clear
+          // passage. Its .20 m oak returns replace this plaster through
+          // both faces. Stop below the carpet and above the ceiling slab.
+          const sill=atrium.storey-.15,top=atrium.storey+3.62;
+          const half=libraryWidth/2+1.2,span=9.15-half;
+          box(white,10.9,(sill-.85)/2,0,.2,sill+.85,18.3);
           box(white,10.9,(14.85+top)/2,0,.2,14.85-top,18.3);
-          for(const side of [-1,1]){
-            const span=9.15-libraryWidth/2;
-            box(white,10.9,y+1.75,side*(libraryWidth+span)/2,.2,3.5,span);
-          }
+          for(const side of [-1,1])
+            box(white,10.9,(sill+top)/2,side*(half+span/2),.2,top-sill,span);
         }else box(white,s*10.9,7,0,.2,15.7,18.3);
         const opening=walkIn&&s===1,left=-6.6,right=-4.2;
         // The adjacent timber panels and skirting reach slightly beyond
@@ -497,7 +499,7 @@ export function plan(){
           const edge=t=>oval(t,y);
           steelwork(a,b,count,(t,h)=>oval(t,y+h));
           for(let j=0;j<count;j++){
-            rail(edge(a+(b-a)*j/count),edge(a+(b-a)*(j+1)/count),y-.08,y+2.62);
+            rail(edge(a+(b-a)*j/count),edge(a+(b-a)*(j+1)/count),y-.08,y+1.093);
           }
         }
         for(const s of level===1?[-1,1]:[1]){
@@ -514,7 +516,7 @@ export function plan(){
             const a=[s*x0,y,z],b=[s*rim(z),y,z];
             const p=(f,h)=>[a[0]+(b[0]-a[0])*f,y+h,z];
             steelwork(0,1,2,p);
-            rail(a,b,y-.07,y+2.38);
+            rail(a,b,y-.07,y+1.093);
           }
         }
       }
@@ -533,7 +535,15 @@ export function plan(){
           solid((a[0]+b[0])/2,(a[2]+b[2])/2,run/12,Math.abs(b[2]-a[2])+2*breadth,
             0,a[1]-.49,b[1],top);
           for(const d of [-breadth,breadth])
-            rail(point(j/12,0,d),point((j+1)/12,0,d),level?a[1]-.21:-.15,b[1]+2.28);
+            {
+              // The guard follows the visible .485 m stringer and
+              // 1.05 m rail. Keep the void below each flight clear.
+              const p=point(j/12,0,d),q=point((j+1)/12,0,d);
+              const dx=q[0]-p[0],dz=q[2]-p[2];
+              const guard=barrier((p[0]+q[0])/2,(p[2]+q[2])/2,.086,Math.hypot(dx,dz),
+                Math.atan2(dx,dz),p[1]-.485,p[1]+1.093);
+              guard.tilt=q[1]-p[1];guard.thick=1.578;
+            }
         }
         // Close each tread to both curved stringers. The stair rises along
         // X so that its full width stays level at the inside of the bend.

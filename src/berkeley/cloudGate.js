@@ -1,7 +1,8 @@
 import * as T from 'three';
+import {millenniumHall} from './millenniumHall.js';
 import {box as solid} from '../climb/solids.js';
 
-// Cloud Gate, AT&T Plaza. The envelope is 66 × 42 × 33 feet. A 12-foot
+// Cloud Gate, Grainger Plaza. The envelope is 66 × 42 × 33 feet. A 12-foot
 // arch opens into the deeper omphalos. Individual contours are estimates.
 // https://pbcchicago.com/press_releases/millennium-park-sculpture-named-cloud-gate-by-artist-anish-kapoor/
 // https://chicago.gov/city/en/depts/dca/supp_info/chicago_s_publicartcloudgateinmillenniumpark.html
@@ -105,22 +106,23 @@ function park(){
   return texture;
 }
 
-function polishedSteel(panorama){
+function polishedSteel(panorama,night){
   const material=new T.MeshPhongMaterial({shininess:104,specular:0xe4efff});
   material.onBeforeCompile=shader=>{
     shader.uniforms.gatePark={value:panorama};
+    shader.uniforms.gateNight=night;
     shader.vertexShader='varying vec3 gatePoint;\n'+shader.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\ngatePoint=position;');
-    shader.fragmentShader='varying vec3 gatePoint; uniform sampler2D gatePark;\n'+
+      '#include <begin_vertex>\ngatePoint=mat3(modelMatrix)*position;');
+    shader.fragmentShader='varying vec3 gatePoint; uniform sampler2D gatePark; uniform float gateNight;\n'+
       shader.fragmentShader.replace('#include <opaque_fragment>',`
         vec3 p=gatePoint;
         vec3 ray=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
         float shade=1.;
         // Inside the concavity, approximate one further reflection in
         // the opposite lobe before the ray reaches the plaza or skyline.
-        if(abs(p.x)<4.8&&p.y<7.){
-          vec3 center=vec3(sign(ray.x)*6.35,3.5,0.);
-          vec3 scale=vec3(1./3.38,1./3.68,1./4.84);
+        if(abs(p.z)<4.8&&p.y<7.){
+          vec3 center=vec3(0.,3.5,sign(ray.z)*6.35);
+          vec3 scale=vec3(1./4.84,1./3.68,1./3.38);
           vec3 o=(p-center)*scale,d=ray*scale;
           float a=dot(d,d),b=dot(o,d),disc=b*b-a*(dot(o,o)-1.);
           if(disc>0.&&b<0.){
@@ -136,17 +138,15 @@ function polishedSteel(panorama){
         vec3 mirrored=texture2D(gatePark,uvGate).rgb;
         // The near paving has parallax. Filter its joints at grazing angles.
         vec2 floorXZ=p.xz+ray.xz*max(p.y,0.)/max(-ray.y,.015);
-        vec2 tile=floorXZ/vec2(1.28,.82);
+        vec2 tile=(floorXZ+vec2(${(-W).toFixed(4)},${D.toFixed(4)}))/${tile};
         vec2 seam=abs(fract(tile+.5)-.5)/max(fwidth(tile),vec2(.008));
         float joint=1.-smoothstep(.1,1.1,min(seam.x,seam.y));
-        float nearGate=1.-smoothstep(.48,1.18,length(floorXZ*vec2(.096,.17)));
+        float nearGate=1.-smoothstep(.48,1.18,length(floorXZ*vec2(.17,.096)));
         vec3 plaza=mix(vec3(.61,.566,.488),vec3(.105,.122,.149),nearGate);
         plaza*=1.-.32*joint*(1.-smoothstep(.04,.36,length(fwidth(tile))));
         mirrored=mix(mirrored,plaza,smoothstep(.023,.115,-ray.y));
-        vec3 daylight=vec3(1.);
-        #ifdef USE_FOG
-          daylight=clamp(vec3(.075)+fogColor*vec3(1.52,1.22,1.08),vec3(.08),vec3(1.17));
-        #endif
+        // The district can replace the entire Three fog chunk.
+        vec3 daylight=mix(vec3(1.),vec3(.13,.16,.24),gateNight);
         outgoingLight=shade*mirrored*daylight+reflectedLight.directSpecular+.028*outgoingLight;
         #include <opaque_fragment>
       `);
@@ -154,8 +154,324 @@ function polishedSteel(panorama){
   return material;
 }
 
-export function cloudGate({x,z},ground,{parent},store,offset){
-  const base=ground(x,z),geometry=shell(),panorama=park(),steel=polishedSteel(panorama);
+// Retain the existing roof envelope and Cloud Gate anchor above Millennium Hall.
+// IMI, 2025-01-28, installer interview: nominal 24-inch porcelain, 1/8-inch
+// open joints. Registration to the west edge and tread breaks is inferred.
+// https://info.imiweb.org/blog/anchoring-the-bean-the-new-porcelain-tile-plaza-in-chicagos-millennium-park
+// https://archatrak.com/products/3cm-porcelain-pavers/
+// Aspect, offsets, approach grades, tree and lamp spacing are estimates.
+// City plan: https://www.chicago.gov/content/dam/city/depts/dca/MillenniumPark/map/mpmap.jpg
+// Aerial: https://content.r9cdn.net/rimg/dimg/87/01/89108978-lm-7155-164b877fb35.jpg
+// NE stairs: https://unsplash.com/photos/MMWFV6O2VTE
+// West: https://cdn.choosechicago.com/uploads/2019/05/RP_MIL-PARK-SKATING-2.jpg-1800x1202.jpg
+// https://en.wikipedia.org/wiki/Grainger_Plaza • OSM way 137060274
+const tile=.6096,W=-19.812,E=16.764,D=32.004,rise=.96;
+cloudGate.outline=[[W,-D],[E+3,-D],[E+3,D],[W,D],[W,-D]];
+
+function grainger(x,z,ground,kit,store,offset){
+  const {parent,box,lighting}=kit;
+  const grade=ground(x+17,z),base=grade+rise,low=-4.1-rise;
+  const stone=0xcac1b4,cap=0xe3dac9,iron=0x344044,steel=0x9aa7ab;
+  const block=(a,y,b,w,h,d,c)=>box(x+a,base+y,z+b,w,h,d,0,c,'windowFrame');
+  function barrier(a,b,w,d,top,bottom=-6){
+    if(store)store.add(solid(offset.x+x+a,offset.z+z+b,w/2,d/2,0,
+      offset.y+base+bottom,offset.y+base+top,'wall'));
+  }
+  // Local meshes are owned by the same street block as the artwork.
+  function add(name,geo,mat,a=0,y=0,b=0){
+    const m=new T.Mesh(geo,mat);
+    m.name=name;m.position.set(x+a,base+y,z+b);m.receiveShadow=true;
+    parent.add(m);
+    geo.addEventListener('dispose',()=>mat.dispose());
+    return m;
+  }
+  // Single roof surface. Filter the aggregate and joints with mipmaps.
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=512;
+  const pen=canvas.getContext('2d');
+  let seed=137060274;
+  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  // Subpixel joint coverage, shared at both sides of the repeating grid.
+  const gap=64*.003175/tile;
+  pen.fillStyle='#584f46';pen.fillRect(0,0,512,512);
+  for(let i=0;i<8;i++)for(let j=0;j<8;j++){
+    const v=193+Math.floor(rand()*14);
+    pen.fillStyle='rgb('+v+','+(v-4)+','+(v-10)+')';
+    pen.fillRect(i*64+gap/2,j*64+gap/2,64-gap,64-gap);
+  }
+  for(let i=0;i<31000;i++){
+    pen.fillStyle=rand()<.5?'#44353026':'#ffffff55';
+    pen.fillRect(rand()*512,rand()*512,1.5,1.5);
+  }
+  const map=new T.CanvasTexture(canvas);
+  map.colorSpace=T.SRGBColorSpace;map.wrapS=map.wrapT=T.RepeatWrapping;
+  map.repeat.set((E-W)/(8*tile),2*D/(8*tile));map.anisotropy=4;
+  const paving=lighting.receive(new T.MeshLambertMaterial({map}));
+  paving.addEventListener('dispose',()=>map.dispose());
+  const roof=new T.PlaneGeometry(E-W,2*D).rotateX(-Math.PI/2);
+  add('Grainger Plaza',roof,paving,(W+E)/2);
+  // Only vertical edges block the lower walk. The roof and approach
+  // profile feed campusWalk directly, including the Popular landing.
+  const flight=16,run=1.75;
+  parent.userData.graingerWalk=(px,pz)=>{
+    const a=px-x,b=Math.abs(pz-z);
+    if(b>D||a<W)return;
+    if(a<=E)return base;
+    if(b<=flight&&a<E+run)return base-.16*Math.floor((a-E)/.35+1);
+    if(b>flight&&b<30&&a<=E+3)return base-rise*T.MathUtils.clamp((b-flight-2)/12,0,1);
+  };
+  // Rink overlook. Three recessed bays, fixed glazing, copper-green
+  // canopy, limestone end wings and the iron pickets between the piers.
+  const bay=7.8;
+  // Retain both wings and continuous roof guard. The center bay now
+  // owns its sidelights, jambs, transom, floor and moving leaf contacts.
+  const half=3.55;
+  for(const k of [-1,1]){
+    const center=k*(D+half)/2;
+    block(W+1,low/2,center,1,-low-.08,D-half,0x4d4840);
+    barrier(W+.25,center,.5,D-half,1.06,low);
+  }
+  const hall=millenniumHall(x+W+.29,z,base,base+low,kit,store,offset);
+  if(store&&offset)parent.userData.rinkHall=hall;
+  block(W+.2,-.46,0,.4,.52,2*D,stone);
+  block(W+.18,-.11,0,.54,.18,2*D,cap);
+  barrier(W+.25,0,.5,2*half,1.06,-1.65);
+  const panes=[],lights=[];
+  for(let i=-1;i<=1;i++){
+    const b=i*bay;
+    block(W+.25,-1.08,b,.45,.72,bay-.7,0xb8a790);
+    block(W-.67,-1.55,b,1.8,.2,bay-.72,0x215452);
+    block(W-1.52,-1.75,b,.1,.2,bay-.72,0x143f40);
+    for(let j=-2;j<=2;j++)if(i||Math.abs(j)===2)panes.push([W+.29,(low-1.65)/2,b+j*1.42]);
+    for(let j=-2.5;j<=2.5;j++)if(i||Math.abs(j)>1)block(W+.29,(low-1.65)/2,b+j*1.42,.17,-low-1.65,.08,iron);
+    for(const y of [.17,.77,1.02])block(W+.21,y,b,.075,.055,bay-.7,iron);
+    for(let j=-15;j<=15;j++)block(W+.21,.59,b+j*.224,.027,.82,.027,iron);
+  }
+  for(const i of [-1.5,-.5,.5,1.5]){
+    block(W+.18,(low+1)/2,i*bay,.63,1-low,.7,stone);
+    block(W+.18,1.04,i*bay,.78,.08,.84,cap);
+  }
+  for(const s of [-1,1]){
+    const len=D-12.05,b=s*(12.05+len/2);
+    block(W+.25,(low-.72)/2,b,.5,-low-.72,len,stone);
+    block(W+.21,.96,b,.38,.16,len,cap);
+    for(let i=0;i<44;i++)block(W+.21,.44,s*(12.05+(i+.5)*len/44),.21,.88,.17,stone);
+    block((W+E)/2,(low+.2)/2,s*(D-.2),E-W,.2-low,.4,stone);
+    barrier((W+E)/2,s*(D-.2),E-W,.4,.2,low-.2);
+  }
+  function instances(name,geo,mat,points){
+    const mesh=new T.InstancedMesh(geo,mat,points.length);
+    mesh.name=name;
+    points.forEach(([a,y,b],i)=>mesh.setMatrixAt(i,new T.Matrix4().makeTranslation(x+a,base+y,z+b)));
+    mesh.addEventListener('dispose',()=>{geo.dispose();mat.dispose()});
+    parent.add(mesh);
+    return mesh;
+  }
+  const glass=instances('Rink frontage',new T.BoxGeometry(.035,-low-1.69,1.34),
+    new T.MeshPhongMaterial({color:0x739399,transparent:true,opacity:.67,shininess:80}),panes);
+  glass.userData.components=panes.map((_,i)=>({id:'grainger-window-'+i,instance:i,glass:true,lightSource:false}));
+
+  // Wide six-rise flight. Leave each level landing open at both ends.
+  // Promenade paving itself forms the bottom landing.
+  // Precast panel breaks meet the same tile lines as the handrails.
+  const cuts=[-flight,-24*tile,-17*tile,-10*tile,-3*tile,3*tile,10*tile,17*tile,24*tile,flight];
+  for(let i=0;i<5;i++){
+    const top=-.16*(i+1),a=E+.35*i+.175;
+    for(let j=1;j<cuts.length;j++){
+      const left=cuts[j-1],right=cuts[j];
+      block(a,top-.09,(left+right)/2,.35,.18,right-left-.005,(i+j)%2?0xbeb9af:stone);
+      if(j>1)block(a,top-.094,left,.35,.172,.005,0x716c63);
+    }
+  }
+  block(E-.12,-.56,0,.24,1.08,2*D,stone);
+  for(const s of [-1,1]){
+    block(E+1.5,-.55,s*17,3,1.1,2,stone);
+    block(E+2.92,-.08,s*17,.16,1.76,2,stone);
+    fixed(E+2.92,s*17,.16,2,-rise,.8);
+    // The side of the last ramp landing meets the full-height deck.
+    block(E-.12,.25,s*31,.24,.5,2,stone);
+    fixed(E-.12,s*31,.24,2,-rise,.5);
+    const angle=Math.atan(rise/12),length=Math.hypot(12,rise);
+    const ramp=new T.BoxGeometry(3,.16,length).translate(0,-.08,0).rotateX(s*angle);
+    add('Chase Promenade ramp',ramp,lighting.receive(new T.MeshLambertMaterial({color:stone})),E+1.5,-rise/2,s*24);
+    for(const a of [E+.08,E+2.92]){
+      const rail=new T.CylinderGeometry(.035,.035,length,8).rotateX(Math.PI/2+s*angle);
+      add('Ramp handrail',rail,new T.MeshPhongMaterial({color:steel}),a,.94-rise/2,s*24);
+      for(let j=0;j<=6;j++)block(a,.47-.16*j,s*(18+2*j),.05,.94,.05,steel);
+      for(let j=0;j<12;j++)fixed(a,s*(18.5+j),.08,1,-.08*(j+1),.975-.08*j);
+    }
+    // End beds and layered canopy at the sides of the promenade.
+    for(let i=0;i<3;i++){
+      const a=-12+8*i,b=s*36,y=ground(x+a,z+b)-base;
+      block(a,y+.22,b,7.6,.44,4.6,stone);
+      block(a,y+.48,b,7.28,.08,4.28,0x514638);
+      barrier(a,b,7.6,4.6,y+.52,y-.1);
+    }
+  }
+  for(let i=-2;i<=2;i++){
+    const b=i*7.5,a=E+2.62;
+    block(a,-rise+.25,b,.42,.5,.42,iron);
+    block(a,2.45-rise,b,.115,3.9,.115,iron);
+    block(a,4.44-rise,b,.28,.08,.28,iron);
+    for(const s of [-1,1]){
+      block(a,4.11-rise,b+s*.48,.05,.05,.96,iron);
+      block(a,3.1-rise,b+s*.54,.032,1.96,.76,s<0?0x20445d:0x934438);
+    }
+    lights.push([a,4.84-rise,b]);
+    barrier(a,b,.42,.42,4.54-rise,-rise);
+  }
+  const bulb=new T.MeshLambertMaterial({color:0xfff5dd,emissive:0xffcc87});
+  const globes=instances('Grainger Plaza opal globes',new T.SphereGeometry(.28,14,10).scale(1,1.24,1),bulb,lights);
+  globes.onBeforeRender=()=>{bulb.emissiveIntensity=1.6*lighting.night.value};
+  globes.userData.components=lights.map(([a,y,b],i)=>({id:'grainger-globe-'+i,instance:i,glass:true,
+    lightSource:true,kind:'streetlamp',position:[x+a,base+y,z+b],scope:'outdoor',
+    control:'dusk',color:0xffcc87,groupId:'grainger-east'}));
+
+  // ULI plan, sheet 2: rink to west, Chase Promenade Central to east.
+  // https://casestudies.uli.org/wp-content/uploads/2016/06/MillenniumParkPDF.pdf#page=2
+  // City reopening June 2024, precast stairs, ramps and new surfacing.
+  // https://www.linkedin.com/posts/chicagodcase_selfie-activity-7210595954452832256-CaGr
+  // https://unsplash.com/photos/r5I5zyDgB0A and https://unsplash.com/photos/MMWFV6O2VTE
+  // Steel returns flanking the approach. Stations inferred, leaving the
+  // arch axis clear and the feet inboard of the existing banner lights.
+  let gardenSeed=2025;
+  const gardenRandom=()=>((gardenSeed=Math.imul(gardenSeed,1664525)+1013904223>>>0)/4294967296);
+  const metal=[],wood=[],foliage=[];
+  function rod(batch,a,y,b,u,h,v,r,color){
+    const delta=new T.Vector3(u-a,h-y,v-b);
+    const m=new T.Matrix4().makeRotationFromQuaternion(
+      new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),delta.clone().normalize()));
+    m.scale(new T.Vector3(r,delta.length,r));
+    batch.push([m.setPosition(x+(a+u)/2,base+(y+h)/2,z+(b+v)/2),color]);
+  }
+  function fixed(a,b,w,d,lo,hi){
+    if(store)store.add(solid(offset.x+x+a,offset.z+z+b,w/2,d/2,0,
+      offset.y+base+lo,offset.y+base+hi,'smooth',{noGrip:true}));
+  }
+  for(const s of [-1,1])for(const b of [s*10*tile,s*24*tile]){
+    const foot=E+run;
+    for(const [a,y] of [[E-.36,0],[foot+.36,-rise]]){
+      rod(metal,a,y,b,a,y+.94,b,.026,steel);
+      block(a,y+.012,b,.128,.024,.128,iron);
+    }
+    for(const y of [.58,.94]){
+      rod(metal,E-.36,y,b,E,y,b,.027,steel);
+      rod(metal,E,y,b,foot,y-rise,b,.027,steel);
+      rod(metal,foot,y-rise,b,foot+.36,y-rise,b,.027,steel);
+    }
+    fixed(E-.18,b,.36,.075,0,.967);
+    fixed(foot+.18,b,.36,.075,-rise,.967-rise);
+    for(let k=0;k<5;k++)fixed(E+(k+.5)*.35,b,.35,.075,
+      -.16*(k+1),.967-rise*k/5);
+  }
+  // Grainger Plaza Gardens, site design group, completed 2025.
+  // https://www.site-design.com/case-study/millennium-park-cloud-gate-grainger-plaza-gardens
+  // https://www.hinesinc.com/signatureprojects (plaza planters)
+  // https://www.emol.com/noticias/Tendencias/2019/09/04/960082/Fotos-arte-urbano.html
+  // Keep the lower tree line and both ramp heads clear.
+  // Raised planting and seat coping in the end bays, kept inside the
+  // existing deck. Positions, stone profiles and branch forms estimated.
+  function tuft(a,y,b,w,h,d,color,angle=0){
+    const m=new T.Matrix4().makeRotationY(angle).scale(new T.Vector3(w,h,d));
+    foliage.push([m.setPosition(x+a,base+y,z+b),color]);
+  }
+  function specimen(a,b,pine){
+    const brown=pine?0x654a37:0x77563e,H=pine?3.74:1.85;
+    rod(wood,a,.38,b,a+.18,H,b,.105,brown);
+    for(let k=0;k<9;k++){
+      const angle=k*2.4,len=(pine?1.57:1.09)*(.83+gardenRandom()*.22);
+      const u=a+.18+Math.cos(angle)*len,v=b+Math.sin(angle)*len;
+      const y=H*(.66+k*.041);
+      rod(wood,a+.18*y/H,y-.48,b,u,y,v,pine?.046:.032,brown);
+      tuft(u,y+.14,v,pine?1.03:.74,pine?.54:.33,.72,
+        pine?[0x284b36,0x345741,0x43654c][k%3]:[0x688039,0x87934b,0x536832][k%3],angle);
+      if(!pine)tuft(u,y+.5,v,.073,.17,.073,0x993a2d);
+    }
+    tuft(a+.18,H+.23,b,1,.54,1,pine?0x385e46:0x81964d);
+    fixed(a+.08,b,.38,.28,.38,H);
+  }
+  for(const s of [-1,1]){
+    const start=W+1.5,end=E-3.65,span=end-start,mid=(start+end)/2;
+    const edge=D-10*tile,back=D-.4,front=edge+.64;
+    // A continuous low wall has four usable sections per end. Each one
+    // faces the steel. addBench uses the same centre and finished height.
+    block(mid,.17,s*(edge+.32),span,.34,.56,0xb4aa99);
+    for(let n=0;n<12;n++){
+      const a=start+(n+.5)*span/12;
+      block(a,.405,s*(edge+.32),span/12-.008,.13,.64,n%3?cap:0xd9cfc0);
+    }
+    fixed(mid,s*(edge+.32),span,.64,0,.47);
+    if(offset)for(let n=0;n<4;n++){
+      const a=start+(n+.5)*span/4;
+      kit.addBench(parent,new T.Matrix4().makeRotationY(s>0?Math.PI:0)
+        .scale(new T.Vector3((span/4-.06)/2.78,.47/.52,1))
+        .setPosition(x+a,base,z+s*(edge+.28)),offset);
+    }
+    const depth=back-front,b=s*(back+front)/2;
+    block(mid,.19,b,span-.48,.38,depth,0x554436);
+    for(const a of [start+.12,end-.12])block(a,.235,b,.24,.47,depth,stone);
+    fixed(mid,b,span-.48,depth,0,.38);
+    for(const a of [start+.12,end-.12])fixed(a,b,.24,depth,0,.47);
+    for(let j=0;j<5;j++)specimen(start+span*(j+.5)/5,b+s*(j%2?.46:-.32),j%2===0);
+    // Scalloped drifts of low foliage with seed heads on the seat side.
+    for(let j=0;j<40;j++)for(let row=0;row<3;row++){
+      const a=start+1+j*(span-2)/39,v=s*(front+.84+row*1.55+.22*Math.sin(.57*j));
+      const h=.26+.13*gardenRandom()+row*.06;
+      tuft(a,.38+h*.56,v,.73,h,.66,[0x7b9047,0x596d36,0x879955][(row+Math.floor(j/5))%3],j);
+      if(!row)for(let k=-1;k<=1;k++){
+        const u=a+k*.17,t=.95+gardenRandom()*.32;
+        rod(wood,u,.51,v,u+.09,t,v,.009,0x9a9252);
+        tuft(u+.09,t,v,.046,.118,.046,j%7<4?0xdac492:0x9c80ae);
+      }
+    }
+  }
+  function detailBatch(name,geo,rows,mat){
+    const mesh=new T.InstancedMesh(geo,mat,rows.length);
+    mesh.name=name;
+    rows.forEach(([matrix,color],i)=>{
+      mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,new T.Color(color));
+    });
+    mesh.receiveShadow=true;mesh.castShadow=true;
+    mesh.addEventListener('dispose',()=>{geo.dispose();mat.dispose()});
+    parent.add(mesh);
+  }
+  detailBatch('Grainger · east stair returns',new T.CylinderGeometry(1,1,1,10),metal,
+    new T.MeshPhongMaterial({shininess:48}));
+  detailBatch('Grainger · pine and sumac branches',new T.CylinderGeometry(.76,1,1,6),wood,
+    new T.MeshLambertMaterial());
+  detailBatch('Grainger · canopy and understory',new T.IcosahedronGeometry(1,1),foliage,
+    new T.MeshLambertMaterial({flatShading:true}));
+
+  const crowns=[],bark=[];
+  function tree(a,b,bed){
+    const y=ground(x+a,z+b)-base+(bed ? .52 : 0),h=4+rand()*1.6;
+    bark.push([a,y+h/2,b,h]);
+    barrier(a,b,.38,.38,y+h,y);
+    for(let k=0;k<8;k++){
+      const t=k*2.4,r=k===7?0:1.6+rand()*.45;
+      crowns.push([a+r*Math.sin(t),y+h+(k===7?3:rand()*1.8),b+r*Math.cos(t),1.65+rand()*.72]);
+    }
+  }
+  for(const s of [-1,1])for(let j=-1;j<=1;j++)tree(-4+8*j,s*36,true);
+  for(let j=-4;j<=4;j++)tree(40,j*7.4,false);
+  for(const [rows,geo,name] of [[bark,new T.CylinderGeometry(.13,.25,1,9),'Trunks'],
+    [crowns,new T.IcosahedronGeometry(1,1),'Chase Promenade crowns']]){
+    const leaves=rows===crowns;
+    const mesh=instances(name,geo,new T.MeshLambertMaterial({flatShading:true}),rows);
+    rows.forEach(([a,y,b,h],i)=>{
+      const matrix=new T.Matrix4().makeRotationY(rand()*6.28);
+      matrix.scale(leaves?new T.Vector3(h,h*1.2,h):new T.Vector3(1,h,1));
+      mesh.setMatrixAt(i,matrix.setPosition(x+a,base+y,z+b));
+      mesh.setColorAt(i,leaves?new T.Color().setHSL(.21+rand()*.08,.34,.09+rand()*.12):new T.Color(0x665546));
+    });
+    mesh.castShadow=true;
+  }
+  return base;
+}
+
+export function cloudGate({x,z},ground,kit,store,offset){
+  const {parent}=kit;
+  const base=grainger(x,z,ground,kit,store,offset),geometry=shell(),panorama=park(),steel=polishedSteel(panorama,kit.lighting.night);
   const mesh=new T.Mesh(geometry,steel);
   mesh.name='Cloud Gate';
   // 2017 Cook County (USGS 3DEP). The principal axis of high steel
@@ -174,7 +490,7 @@ export function cloudGate({x,z},ground,{parent},store,offset){
   }
   // Local detail grid only. Sample more finely where the lip drops towards
   // the paving. The hollow under the centre stays open from either plaza.
-  const knots=[0,1.5,2.75,3.35,3.85,4.25,4.65,5.05,5.5,6.1,6.9,7.6,8.2,8.8,9.4,9.82,10.06];
+  const knots=[0,1.5,2.75,3.35,3.85,4.25,4.56,4.65,4.78,4.92,5.05,5.5,6.1,6.9,7.6,8.2,8.8,9.4,9.82,10.06];
   for(let i=1;i<knots.length;i++){
     const a=knots[i-1],b=knots[i],z=(a+b)/2;
     const {half,mid,rise,lift}=section(z/10.06);

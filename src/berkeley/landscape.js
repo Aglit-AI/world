@@ -13,7 +13,7 @@ import {factoryGround} from './gladeSite.js';
 import {memorialPool} from './memorialPool.js';
 import {previewPool,mountPoolSeats} from './poolPreview.js';
 import {poolSeats} from './poolSeats.js';
-import {unionX,unionZ,unionYaw} from './sproulFootprints.js';
+import {unionX,unionZ,unionYaw,unionRim,unionSite} from './sproulFootprints.js';
 import {channel,streams,creekSection,insideCreekSurvey} from './creeks.js';
 import * as T from 'three';
 import { bakeGround, bakeGroundAsync, grassField, terrainMat } from '../anime/look/cohesion.js';
@@ -390,9 +390,10 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream,lighti
   turf.customProgramCacheKey=()=>program+'-floor-cut';
   turf.onBeforeCompile=shader=>{
     shade(shader);
+    const campusCut=floorCutout('vWP.xz-uGR.xy-vec2(510.,445.)',shader);
     shader.fragmentShader=shader.fragmentShader.replace('#include <clipping_planes_fragment>',`
       #include <clipping_planes_fragment>
-      ${floorCutout('vWP.xz-uGR.xy-vec2(510.,445.)')}
+      ${campusCut}
     `);
   };
   if(offset){
@@ -446,11 +447,24 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream,lighti
   glade.closePath();
   const mask=document.createElement('canvas');mask.width=mask.height=128;
   const ctx=mask.getContext('2d',{willReadFrequently:true});
+  // MLK is built separately in mlk.js and absent from data.buildings.
+  // Use its permanent shell, including the Bancroft notch beyond the
+  // survey edge. Keep the full grass mask separate from the smaller F1 terrain cut.
+  const mlkMask=new Path2D();
+  unionRim.forEach(([u,v],i)=>{
+    const [x,z]=unionSite(u,v);
+    if(i)mlkMask.lineTo(x,z);else mlkMask.moveTo(x,z);
+  });
+  mlkMask.closePath();
+  // Edge halls (including Haas) are mounted separately. Some rims extend
+  // beyond the survey bounds. Use their actual rings on both sides of the seam.
+  const edgeGrassHalls=data.edgeGrassHalls||[];
+  const grassHalls=data.buildings.concat(edgeGrassHalls);
   function moveGrass(x,z){
     const a=Math.round(x/20)*20-50,b=Math.round(z/20)*20-50;
     const {roads,outer}=stream();
     const outside=a< -510||b< -445||a+100>340||b+100>355;
-    const rev=outside?roads.generation+roads.coverVersion+outer.revision+(roads.artGeneration||0):0;
+    const rev=roads.habitatVersion()+(outside?roads.coverVersion+outer.revision:0);
     const moved=a!==lastX||b!==lastZ;
     const regrade=moved||lastHeight!==outer.revision;
     const now=performance.now();
@@ -478,9 +492,11 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream,lighti
     }
     // The streamed road mask excludes the campus. Rasterize the survey
     // footprints once per patch, retaining courtyard holes and a wall margin.
-    if(a<=340&&a+100>=-510&&b<=355&&b+100>=-445){
+    const halls=(a<=340&&a+100>=-510&&b<=355&&b+100>=-445)?grassHalls:edgeGrassHalls;
+    if(halls.length){
+      ctx.fillStyle=ctx.strokeStyle='#000';
       ctx.lineWidth=1.2;
-      for(const h of data.buildings){
+      for(const h of halls){
         if(h.x+h.radius<a-1||h.x-h.radius>a+101||h.z+h.radius<b-1||h.z-h.radius>b+101)continue;
         ctx.beginPath();
         for(const ring of h.rim||[]){
@@ -522,6 +538,10 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream,lighti
         if(width){ctx.lineWidth=width+(width>=7?3.4:1.3);ctx.stroke()}else ctx.fill();
       },a-18,b-18,a+118,b+118);
     }
+    // Same half-wall margin as the survey pass, in district metres.
+    ctx.fillStyle=ctx.strokeStyle='#000';
+    ctx.lineWidth=1.2;
+    ctx.fill(mlkMask);ctx.stroke(mlkMask);
     const cover=ctx.getImageData(0,0,128,128).data;
     const rgba=lawn.shade.image.data;
     hasGrass=false;
@@ -537,6 +557,7 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream,lighti
       const hard=surveyed?slope>.47:!['grass','woods','scrub','field'].includes(outer.material(u,v,slope));
       // VERT_GRASS reads shade alpha as the blade height mask. Keep
       // roots above its .35 cutoff while trimming flowering spikes too.
+      if(!hard&&roads.indoorHabitat(u,v,heights[h]-(offset?.y||0),.68)){rgba[k*4+3]=0;continue}
       rgba[k*4+3]=hard?0:shortTurf?122:255;
       if(!hard)hasGrass=true;
     }

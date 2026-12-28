@@ -13,7 +13,8 @@ import {G} from '../core.js';
 import {miniature} from './miniatures.js';
 
 const {PI,sin,cos,sqrt,abs,max}=Math;
-import {mining} from './campusVisitFit.js';
+import {installLifts} from './libraryLifts.js';
+import {mining,mooreLift} from './campusVisitFit.js';
 const {h:H,r:R,pitch,side,interval}=mining;
 const globeHeight=7.92,bulbDrop=.866,bulbPitch=.62;
 const lampOutput=()=>.09+.49*Math.min(1,Math.max(0,G.env.night||0));
@@ -219,7 +220,7 @@ function vault(k,x,windows,lights){
     return [x+r*cos(t),y+.508*sin(d),r*sin(t)];
   }
   const shadeGlass=(u,v)=>[...globe(u,v),v<.24?0x8bb39a:v<.68?0xd3e5b9:0xb4d9bb];
-  if(lights)lights.lamp('pendant/'+x,'pendant',[x,y,0],'2',24,12,shadeGlass);
+  if(lights)lights.lamp('pendant/'+x,'pendant',[x,y,0],'3',24,12,shadeGlass);
   else k.surface(24,12,shadeGlass);
   function lead(u,v){
     const [a,b,c]=globe(u,v);
@@ -249,7 +250,7 @@ function panel(k,x,y,z,width,angle,lights){
       block(side>0?steel:light,a,-.38,side*.024,Math.hypot(l,.55),.058,.057,side*Math.atan2(.55,l));
     block(steel,a,-.76,0,.098,.126,.092);
     if(lights){
-      const position=p(a,-bulbDrop,0),level=String(Math.round(y/interval));
+      const position=p(a,-bulbDrop,0),level=String(1+Math.round(y/interval));
       lights.lamp('bulb/'+level+'/'+x+'/'+z+'/'+j,'bulb',position,level,6,4,(u,v)=>{
         const t=u*2*PI,d=(v-.5)*PI,r=.092*cos(d);
         return [position[0]+r*cos(t),position[1]+.105*sin(d),position[2]+r*sin(t),v>.7?0xffde86:0xfff8d7];
@@ -344,7 +345,9 @@ function circulation(k,barrier,solid){
   const {rear,inner,outer,limit}=mining;
   const run=outer-inner,tread=run/27;
   const z=-R-rear*.5,depth=rear-.42;
-  box(0x735036,0,7.42,-R-rear-.07,2*H+.3,15.12,.16);
+  // Keep the west lift return open beyond the stair cheek.
+  const west=mooreLift.face;
+  box(0x735036,(H-west)/2,7.42,-R-rear-.07,H+west,15.12,.16);
   box(0x8b704f,0,13.76,z,2*H,.14,rear+.08);
   for(const s of [-1,1]){
     for(const b of [-1,1])box(0xa9997f,s*11.85,12.18,b*4.54,2.72,.11,2.75);
@@ -352,7 +355,8 @@ function circulation(k,barrier,solid){
     box(0x805533,s*(limit+.08),6.83,z,.18,13.85,rear);
     barrier(s*limit,z,.14,rear);
     // Passage at the foot of the stair and across the landing only.
-    barrier(s*(H+8.97)/2,-R,H-8.97,.21);
+    const jamb=s<0?west:H;
+    barrier(s*(jamb+8.97)/2,-R,jamb-8.97,.21);
     barrier(s*(outer+inner)/2,-R,run,.21);
     barrier(s*(outer+8.97)/2,-R,8.97-outer,.21,0,2*interval-.3);
   }
@@ -463,8 +467,11 @@ function walls(k,barrier,walkIn,windows){
     // course back to the clear jambs so the approach remains visible.
     if(opening){
       const width=H+.2-1.2;
-      for(const hand of [-1,1])box(0x855837,hand*(1.2+width/2),7.57,z+.1,width,15.3,.17);
-      box(0x855837,0,(2.76+15.22)/2,z+.1,2.4,15.22-2.76,.17);
+      // Survey vertex 6 recedes ~.18 m behind the 5–7 chord. The
+      // lining must stay behind z=5.99 even there. Keep the inward
+      // brick courses at 5.897 and their window cut in the same frame.
+      for(const hand of [-1,1])box(0x855837,hand*(1.2+width/2),7.57,z+.032,width,15.3,.056);
+      box(0x855837,0,(2.76+15.22)/2,z+.032,2.4,15.22-2.76,.056);
     }else if(!walkIn)box(0x855837,0,7.57,z+s*(s<0?2.21:.10),2*H+.4,15.3,.17);
     box(0x805533,s*(H+.091),7.58,0,.18,15.3,2*R+.3);
     const pt=(x,y)=>[x,y,z-s*.003];
@@ -485,6 +492,11 @@ function walls(k,barrier,walkIn,windows){
         const color=bricks[abs(i*13+j*7+i*i+j*i+Math.floor(i*j*.073))%5];
         const col=tint(color,.89-.17*max(0,(y%interval)-3.66)+.07*(s+1)*.5);
         if(i>=-16&&i<=16)row(x,y,unit-.012,col,end,s<0);
+        if(walkIn&&s<0&&x< -mooreLift.face){
+          const right=x+unit-.012;
+          if(right> -mooreLift.face)row(-mooreLift.face,y,right+mooreLift.face,col,pt,false);
+          continue;
+        }
         // Recess the northern staircase passages behind the face brick.
         if(s<0&&(y<landing||walkIn&&abs(x)<1.8)){
           const u=Math.round(x/7),dx=x+unit*.5-u*7;
@@ -498,7 +510,7 @@ function walls(k,barrier,walkIn,windows){
         }else row(x,y,unit-.012,col,pt,s>0);
       }
     }
-    box(umber,0,11.79,z+s*.14,H*2,.21,.24);
+    if(!opening)box(umber,0,11.79,z+s*.14,H*2,.21,.24);
     box(umber,s*(H-.02),.144,0,.14,.288,R*2);
     // Segmental-arched double doors in the end walls.
     for(const y of [0,interval,landing]){
@@ -517,7 +529,7 @@ function walls(k,barrier,walkIn,windows){
   barrier(H-.12,0,.27,2.6);
   barrier(-H+.12,0,.27,2.6);
   if(!walkIn)barrier(0,-R+.077,2*H,.23);
-  box(0x59402f,0,15.74,0,2*H+.6,.19,2*R+.35);
+  box(0x59402f,0,15.74,walkIn?-.075:0,2*H+.6,.19,2*R+(walkIn?.2:.35));
   for(const m of [-1,0,1]){
     const x=m*7;
     for(const y of walkIn&&!m?[0,interval,landing]:[0,interval]){
@@ -655,6 +667,56 @@ export function windows(group,door){
       2.663*sin(-2*PI*u),0x877562]);
   }
   return w;
+}
+
+// Shared map convention is (west, north), kit convention (east, south).
+// Rotate the existing lift kit so its sliding leaves face the west corridor.
+// BEP_HMMB2017.pdf pp.16–19. Only the landing below the entrance is modeled.
+export function westLift(T,root,kit,barrier,base,plans){
+  const {face,z,end,levels,id}=mooreLift;
+  const origin=mining.lead+R,back=mining.lead+2*R,turn=back+mining.rear;
+  const housing=new T.Group();
+  housing.rotation.y=-PI/2;housing.position.z=origin;root.add(housing);
+  const box=(u,y,v,w,h,d,c)=>kit.box(c,-v,y,origin+u,d,h,w);
+  function wall(u,y,v,w,h,d,c){
+    box(u,y+h/2,v,w,h,d,c);
+    barrier(-v,origin+u,d,w,0,y,y+h);
+  }
+  const car=installLifts({T,root:housing,wall,box,zone:()=>{},plans,base,
+    liftBanks:[{id,name:'West elevator',xs:[-z],z:face,dir:1,levels}]});
+  car.bind((u,v)=>barrier(-v,origin+u,.12,1.56,0,0,2.56));
+  const span=H-face,x=(H+face)/2;
+  const shell=(a,b,u,v)=>wall(-(u+v)/2,-interval,(a+b)/2,v-u,3*interval+3.85,b-a,0xb48055);
+  shell(face,H,end,end+.14);
+  shell(H,H+.14,turn,end);
+  shell(face-.14,face,back,z-1.5);
+  wall(-turn+.07,-interval,x,.14,interval-.19,span,0xb48055);
+  for(const f of plans){
+    const start=f.id==='1'?turn:back,len=end-start;
+    box(-(start+end)/2,f.y-.095,x,len,.19,span,0xc9bca7);
+    for(let j=1;j<6;j++)box(-start-j*len/6,f.y+.001,x,.012,.003,span,0xa5957a);
+    if(f.id!=='2')barrier(-x,origin-(start+end)/2,span,len,0,f.y-.19,f.y);
+  }
+  box(-(end+back)/2,2*interval+3.7,x,end-back,.14,span,0xe6d9bc);
+  return {
+    tick:(x,z,y,inRoom)=>car.tick(-z,x,y,inRoom),
+    riding:(x,z)=>car.ridingFrom(-z,x),
+    surface(x,z,y){
+      const floor=car.surface(-z,x,undefined,y);
+      // No landings across the central void. The two galleries share
+      // their actual slab extents with circulation() above.
+      if(floor==null&&Number.isFinite(y)&&y>interval-.4&&z>=mining.lead&&z<=back&&
+         Math.abs(x)<=H&&(Math.abs(x)>=10.5||Math.abs(z-origin)>=side)){
+        const level=Math.min(2,Math.round(y/interval))*interval;
+        if(y>=level-.4)return level;
+      }
+      if(floor!=null)return floor;
+      if(Number.isFinite(y)&&x>=face&&x<=H&&z>=back&&z<=end)
+        return interval*Math.max(z>=turn?-1:0,Math.min(2,Math.round(y/interval)));
+    },
+    stops:()=>car.stops().map(p=>({...p,x:face,z,axis:'x'})),
+    dispose:car.dispose
+  };
 }
 
 export function plan(){

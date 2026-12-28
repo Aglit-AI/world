@@ -30,6 +30,9 @@ export function rhythm(e){
     const d=a.includes('day'),t=a.includes('twilight'),n=a.includes('night');
     if(d||n||t)return [d?100:0,t?100:42,n?100:0];
   }
+  // Fallback only for encounters lacking measured or catalogued activity.
+  if(['Mephitis mephitis','Procyon lotor','Didelphis virginiana','Urocyon cinereoargenteus'].includes(e.name))return nighttime;
+  if(e.name==='Puma concolor'||e.name==='Lynx rufus'||e.name==='Canis latrans'||e.name==='Vulpes vulpes')return [24,100,74];
   if(e.order==='Chiroptera'||e.family==='Caprimulgidae'||e.order==='Strigiformes')return nighttime;
   if(e.cl==='Aves'||e.order==='Odonata'||butterflies.has(e.family)||e.family==='Sciuridae')return daylight;
   return both;

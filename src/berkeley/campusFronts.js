@@ -1,3 +1,4 @@
+import {wheelerPair} from './wheelerSouth.js';
 import {koretDoor} from './koretDoor.js';
 import * as T from 'three';
 import {box as doorContact} from '../climb/solids.js';
@@ -10,7 +11,7 @@ import {koretApproachDetail} from './koretApproachDetail.js';
 const fronts=new Map([
   ['Moffitt Undergraduate Library',['moffitt',0,8,'#bcb8af','#827f79']],
   ['C V Starr East Asian Library',['eastAsian',0,9,'#e5dfd2','#514849']],
-  ['Doe Memorial Library',['doe',16,20,'#eadbc2','#b94f35']],
+  ['Doe Memorial Library',['doe',16,20,'#d8dbdd','#b94f35']],
   ['Wheeler Hall',['wheeler',8,9,'#dfcfb4','#ac5038']],
   ['South Hall',['south',8,12,'#a84a33','#424758']],
   ['Sproul Hall',['sproul',24,26,'#ece3d3','#868077']],
@@ -97,7 +98,7 @@ export function campusFront(b,{i,ring,sign,ground,box,tri,quad,signs,glassSheet,
   const [mx,,mz]=point(0,0,0);
   const grade=b.landing??(ground(mx,mz)+(kind==='bancroft' ? .66 : 0));
   const south=kind==='south',doe=kind==='doe',wheel=kind==='wheeler',sproul=kind==='sproul';
-  const stone=south?'#f3cf97':'#f9ecd2',shade=south?'#693e37':'#998979',glass='#263e50';
+  const stone=doe?'#e1e4e6':south?'#f3cf97':'#f9ecd2',shade=doe?'#969ca2':south?'#693e37':'#998979',glass='#263e50';
   const top=Math.min((wheel||kind==='bancroft')?b.eave:Infinity,...Array.from({length:end-start+1},(_,j)=>ring[(start+j)%ring.length][2]));
   const H=top-grade;
   const block=(d,y,w,h,color,out=.25,depth=.24,role)=>{
@@ -130,7 +131,7 @@ export function campusFront(b,{i,ring,sign,ground,box,tri,quad,signs,glassSheet,
   }
   function column(d,bottom,height,r,out){
     const p=(j,y,size)=>point(d+Math.cos(j*Math.PI/5)*size,y,out-Math.sin(j*Math.PI/5)*size);
-    for(let j=0;j<10;j++)quad(p(j,bottom,r),p(j+1,bottom,r),p(j+1,bottom+height,r*.84),p(j,bottom+height,r*.84),j%2?stone:'#e1d4be');
+    for(let j=0;j<10;j++)quad(p(j,bottom,r),p(j+1,bottom,r),p(j+1,bottom+height,r*.84),p(j,bottom+height,r*.84),j%2?stone:doe?'#ccd0d4':'#e1d4be');
     for(const [y,k] of [[bottom+.22,2.5],[bottom+height-.55,2.14],[bottom+height-.16,2.78]])
       block(d,y,k*r,.34,stone,out,k*r);
   }
@@ -182,7 +183,7 @@ export function campusFront(b,{i,ring,sign,ground,box,tri,quad,signs,glassSheet,
     // North reading room, viewed from Memorial Glade. The opening above the
     // doors is twice a normal bay and divided by two slender stone shafts.
     const bay=5*doeScale, ledge=grade+.34*H, head=grade+13.9;
-    const bronze='#465e50',copper='#568c77',marble='#efe3cc';
+    const bronze='#465e50',copper='#568c77',marble='#e0e3e5';
     // Match the live sash in doeReadingRoom when the room is absent.
     // All faces stay inside its discard volume, including the scaled jambs.
     // Single outward quads replace the old solid backing boxes.
@@ -219,15 +220,15 @@ export function campusFront(b,{i,ring,sign,ground,box,tri,quad,signs,glassSheet,
         column(d,ledge,top-ledge-1.45,.54,1.09);
         for(let k=-2;k<=2;k++){
           const angle=k*.42;
-          block(d+.51*Math.sin(angle),(ledge+head)/2,.065,head-ledge-.31,'#bfae97',1.09+.49*Math.cos(angle),.054);
+          block(d+.51*Math.sin(angle),(ledge+head)/2,.065,head-ledge-.31,'#babfc4',1.09+.49*Math.cos(angle),.054);
         }
         for(const s of [-1,1])block(d+s*.43,head+.38,.26,.46,marble,1.49,.37);
       }
-      block(pier,(ledge+head)/2,.48,head-ledge-1.35,'#b49770',.79,.22);
+      block(pier,(ledge+head)/2,.48,head-ledge-1.35,'#929b9c',.79,.22);
       for(let j=0;j<7;j++)block(pier,ledge+1.28+j*(head-ledge-2.5)/6,.31,.28,stone,.96,.18);
       column(side*bay*.22,ledge+1.08,head-ledge-1.08,.32,1.04);
       block(side*2.19,grade+(ledge-grade)*.51,.57,ledge-grade+.22,marble,.91,1.45);
-      block(side*1.64,grade+1.55,.09,2.65,'#c9a363',.82);
+      block(side*1.64,grade+1.55,.09,2.65,'#afb6bb',.82);
     }
     for(const opening of gladeBays){
       panes(-opening.x*doeScale,grade+opening.sill,opening.width*doeScale,
@@ -239,7 +240,7 @@ export function campusFront(b,{i,ring,sign,ground,box,tri,quad,signs,glassSheet,
     for(const side of [-1,1])block(side*1.265,grade+1.38,.12,2.76,bronze,.13,.16);
     block(0,grade+2.825,2.64,.12,bronze,.13,.16);
     panes(0,grade+2.92,2.44*doeScale,1.92,[-.61,0,.61],[.96],true);
-    for(const side of [-1,1])block(side*1.51,grade+2.5,.58,5,bronze,.37,.44);
+    for(const side of [-1,1])block(side*1.51,grade+2.5,.58,5,marble,.37,.44);
     block(0,ledge+.47,5.65,.74,marble,1.05,2.1);
     block(0,ledge+.93,5.81,.23,copper,1.07,2.18);
     block(0,top-1.82,bay*2.5,1.35,marble,1.05,1.7);
@@ -257,7 +258,23 @@ export function campusFront(b,{i,ring,sign,ground,box,tri,quad,signs,glassSheet,
     const entry=k===0||sproul&&Math.abs(k)===1;
     const width=bay*(south?.5:.56);
     const bottom=entry?grade-.12:Math.max(floor+.52,grade+.94);
-    if(belt-bottom>1)opening(d,bottom,width,belt-bottom-.4,wheel||south,entry);
+    if(wheel&&entry){
+      // Retain the arch and radial fanlight above the physical pair.
+      // No opaque infill or centre mullion below its spring line.
+      const spring=grade+2.76,r=1.2;
+      for(const side of [-1,1])block(side*1.29,grade+1.38,.18,2.76,stone,.15,.32);
+      const ray=(j,size)=>point(size*Math.cos(j*Math.PI/12),spring+size*Math.sin(j*Math.PI/12),.16);
+      for(let j=0;j<12;j++){
+        tri(point(0,spring,.16),ray(j,r),ray(j+1,r),glass);
+        quad(ray(j,r),ray(j+1,r),ray(j+1,r+.18),ray(j,r+.18),stone);
+        if(j&&j%2===0){
+          const p=ray(j,.22),q=ray(j,r);
+          quad([p[0]-.014,p[1],p[2]+.02],[p[0]+.014,p[1],p[2]+.02],
+               [q[0]+.014,q[1],q[2]+.02],[q[0]-.014,q[1],q[2]+.02],stone);
+        }
+      }
+      wheelerPair(b,ring,parent,contact);
+    }else if(!(south&&entry&&b.entry?.gladePair)&&belt-bottom>1)opening(d,bottom,width,belt-bottom-.4,wheel||south,entry);
     if(sproul||kind==='bancroft'){
       const h=(cornice-belt)/2;
       for(let n=0;n<2;n++)opening(d,belt+h*(n+.15),width,h*.66,false);
@@ -290,7 +307,8 @@ export function campusFront(b,{i,ring,sign,ground,box,tri,quad,signs,glassSheet,
     for(const side of [-1,1])column(side*bay*.49,grade,belt-grade,.34,1);
     block(0,belt,bay*1.48,.56,stone,.9,1.9);
   }
-  b.doors.push({x:mx,z:mz,primary:true,normal:Math.atan2(nx,nz),length:bay});
+  if(south&&b.entry?.southRoom)b.doors.push(b.entry);
+  else if(!wheel)b.doors.push({x:mx,z:mz,primary:true,normal:Math.atan2(nx,nz),length:bay});
   return true;
 }
 
@@ -348,7 +366,8 @@ export function gladeDoor(city,entry,grade,offset){
   if(entry.gladePair)return;
   const yaw=entry.normal-Math.PI,recess=.67,leafWidth=1.15;
   const portal=new T.Group();
-  portal.name=entry.id==='cal-mclaughlin-main'?'cal-mclaughlin-main/east-pair':'cal-doe-main/glade-pair';
+  const south=entry.id==='cal-south-main';
+  portal.name=south?'cal-south-main/east-pair':entry.id==='cal-mclaughlin-main'?'cal-mclaughlin-main/east-pair':'cal-doe-main/glade-pair';
   portal.rotation.y=yaw;
   portal.position.set(entry.x+recess*Math.sin(yaw),grade,entry.z+recess*Math.cos(yaw));
   city.add(portal);
@@ -378,14 +397,14 @@ export function gladeDoor(city,entry,grade,offset){
   // The moving metalwork clips only to its own sill. The shared room
   // aperture leaves materials with an existing clip boundary untouched.
   const clippingPlanes=[new T.Plane(new T.Vector3(0,1,0),-origin.y)];
-  const bronze=new T.MeshStandardMaterial({color:0x433c32,metalness:.45,roughness:.43,clippingPlanes});
+  const bronze=new T.MeshStandardMaterial({color:south?0x693524:0x433c32,metalness:south?.04:.45,roughness:.43,clippingPlanes});
   const pull=new T.MeshStandardMaterial({color:0x876039,metalness:.52,roughness:.38,clippingPlanes});
   const glass=new T.MeshStandardMaterial({color:0xabc7ce,transparent:true,opacity:.19,depthWrite:false,roughness:.18,clippingPlanes});
   const cube=new T.BoxGeometry(),contacts=[];
   // The exterior owns the landing through to the vestibule. Keep the
   // roof overhead and both returns solid around this narrow recess.
   const dz=depth/2-recess,fx=origin.x+dz*Math.sin(yaw),fz=origin.z+dz*Math.cos(yaw);
-  const stone=new T.MeshStandardMaterial({color:0xcabca6,clippingPlanes:[
+  const stone=new T.MeshStandardMaterial({color:entry.id==='cal-doe-main'?0xcdd1d4:0xcabca6,clippingPlanes:[
     new T.Plane(new T.Vector3(0,1,0),.21-origin.y)]});
   const sill=new T.Mesh(cube,stone);
   // Bridge the first 1.10 m of apron too. The shared visiting-room
@@ -401,8 +420,10 @@ export function gladeDoor(city,entry,grade,offset){
   contacts.push(floor);
   for(const side of [-1,1]){
     const s=side*(half+.15);
-    store?.add(doorContact(fx+s*Math.cos(yaw),fz-s*Math.sin(yaw),.15,depth/2,yaw,
-      origin.y-.2,origin.y+head,'smooth',{noGrip:true}));
+    const jamb=doorContact(fx+s*Math.cos(yaw),fz-s*Math.sin(yaw),.15,depth/2,yaw,
+      origin.y-.2,origin.y+head,'smooth',{noGrip:true});
+    store?.add(jamb);
+    if(south)contacts.push(jamb);
   }
   const leaves=[-1,1].map(side=>{
     const hinge=new T.Group(),pivot=side*1.16;
@@ -416,9 +437,13 @@ export function gladeDoor(city,entry,grade,offset){
       hinge.add(m);
     }
     for(const d of [.045,leafWidth-.045])bar(d,1.38,.09,2.72,.085);
-    bar(.575,.205,.97,.37,.085);
+    if(south){
+      bar(.575,.645,.97,1.25,.085);
+      bar(.575,.65,.77,.94,.11);
+    }else bar(.575,.205,.97,.37,.085);
     bar(.575,2.675,.97,.13,.085);
-    bar(.575,1.5,.97,2.22,.024,glass);
+    if(south)bar(.575,1.94,.97,1.34,.024,glass);
+    else bar(.575,1.5,.97,2.22,.024,glass);
     bar(1.025,1.16,.035,.38,.155,pull);
     const x=origin.x+pivot*Math.cos(yaw),z=origin.z-pivot*Math.sin(yaw);
     const q=doorContact(x,z,leafWidth/2,.08,yaw,origin.y,origin.y+2.74,

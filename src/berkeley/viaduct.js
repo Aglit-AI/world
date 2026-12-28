@@ -30,6 +30,8 @@ export function fitDecks(parts,ground){
     const b=node(x+dx/2,z+dz/2,layer,approach||route.length-t-l/2<.02);
     if(a===b)return;
     a.joins.push({to:b,l,w});b.joins.push({to:a,l,w});
+    // Only locally annotated overhead approaches constrain shared nodes.
+    if(s.deckFloor)for(const n of [a,b])n.deckFloor=n.base+s.deckFloor(n.x,n.z);
     links.push({a,b,s,l,approach});
     return [a,b];
   }
@@ -125,7 +127,10 @@ export function fitDecks(parts,ground){
       for(const {to,l} of n.joins){sum+=to.y/l;weight+=1/l}
       if(weight)n.smoothed=Math.max(n.base,Math.min(n.y,n.clear),.5*(n.y+sum/weight));
     }
-    for(const n of nodes)if(n.smoothed!==undefined)n.y=n.smoothed;
+    for(const n of nodes){
+      if(n.smoothed!==undefined)n.y=n.smoothed;
+      if(pass===3&&n.deckFloor!=null)n.y=Math.max(n.y,n.deckFloor);
+    }
   }
   function cross(n,other,w){
     let miter=0,scale=1;

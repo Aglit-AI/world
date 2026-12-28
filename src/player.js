@@ -1802,7 +1802,21 @@ function deckAt(x, z, y) {
   return h;
 }
 const floorOf = (x, z, y) => Math.max(heightAt(x, z), deckAt(x, z, y));
-const onDeck = (x, z, y) => P.floors.length > 0 && deckAt(x, z, y) > heightAt(x, z) + 0.02;
+// A walkable mezzanine can be the height field itself. Its open edge
+// changes the centred terrain gradient even while both feet are on it.
+const onDeck = (x, z, y) => G.sys.real?.supportedWalk?.(x,z,y) ||
+  P.floors.length > 0 && deckAt(x, z, y) > heightAt(x, z) + 0.02;
+// A wide terrain stencil can straddle two storeys at an open edge.
+// Confirm a steep reading with one-sided grades under the feet. A wall
+// on just one side is still handled by groundMove and the wall survey.
+function footingSlope(x,z) {
+  const wide = slopeAt(x,z);
+  if (!G.sys.real || wide <= C.MAX_WALK_SLOPE) return wide;
+  const h = heightAt(x,z), r = .24;
+  const dx = Math.min(Math.abs(heightAt(x+r,z)-h),Math.abs(heightAt(x-r,z)-h));
+  const dz = Math.min(Math.abs(heightAt(x,z+r)-h),Math.abs(heightAt(x,z-r)-h));
+  return Math.min(wide,Math.atan(Math.hypot(dx,dz)/r));
+}
 // A height field can include individual risers. Their apparent slope grows
 // without bound at slow speeds. Check the run under one stride as well as
 // the rise, so a continuous steep bank still needs a climb.
@@ -1930,6 +1944,13 @@ function canClimb() { return !S.exhausted && P.stamina > 0 && S.climbCdT <= 0 &&
  * enough to climb; without this look-ahead that band would fence off every cliff.
  */
 function climbableAhead(x, z, ux, uz) {
+  // A centred gradient can see a drop behind the player or on the
+  // other side of a rail. Only start terrain climbing on a real rise
+  // ahead. Authored wall grips use their own solid survey.
+  if (G.sys.real) {
+    const floor = heightAt(x,z);
+    if (heightAt(x + ux*.55, z + uz*.55) - floor < .32) return false;
+  }
   let steep = false;
   for (let d = 0; d <= 3.01; d += 0.6) {
     const sl = slopeAt(x + ux * d, z + uz * d);
@@ -2119,7 +2140,7 @@ function stepFly(dt, act) {
     p.y=0;P.fallStart=0;enterSwim(true);return;
   }
   if (ny <= floor) {
-    if (gh >= FLOAT_Y && v.y <= 0 && !act.jumpHeld && (onDeck(nx, nz, p.y) || slopeAt(nx, nz) <= C.MAX_WALK_SLOPE + STEEP_PAD)) { land(gh, 0, false); return; }
+    if (gh >= FLOAT_Y && v.y <= 0 && !act.jumpHeld && (onDeck(nx, nz, p.y) || footingSlope(nx, nz) <= C.MAX_WALK_SLOPE + STEEP_PAD)) { land(gh, 0, false); return; }
     ny = floor; if (v.y < 0) v.y = 0;                                            // skim over water and up steep ground
   }
   p.y = ny;
@@ -2148,6 +2169,7 @@ function enterSwim(splash) {
 function land(gh, speed, plunge) {
   const p = P.pos, v = P.vel, h = S.active;
   const wasGlide = S.base === 'glide';
+  S.pushT = 0;
   p.y = gh; v.y = 0;
   P.grounded = true; P.airTime = 0;
   S.sliding = false; S.slideStuckT = 0; S.jumped = false; S.fallHoldT = 0;
@@ -2205,7 +2227,7 @@ function stepGround(dt, act) {
     return;
   }
   // ground too steep to stand on: slide
-  if (S.graceT <= 0 && slopeAt(p.x, p.z) > C.MAX_WALK_SLOPE + STEEP_PAD && !onDeck(p.x, p.z, p.y)) {
+  if (S.graceT <= 0 && footingSlope(p.x, p.z) > C.MAX_WALK_SLOPE + STEEP_PAD && !onDeck(p.x, p.z, p.y)) {
     P.grounded = false; P.airTime = 0; P.fallStart = p.y;
     S.coyoteT = 0; S.jumped = false; S.sliding = true;
     setBase('air');
@@ -2243,9 +2265,11 @@ function stepGround(dt, act) {
   if (S.blocked) {
     // pushing into a climbable face grabs it after a brief moment
     const into = wishMag > 0.3 ? wishX * S.wallUX + wishZ * S.wallUZ : 0;
-    if (into > 0.45 && canClimb() && climbableAhead(p.x, p.z, S.wallUX, S.wallUZ)) {
+    const deliberate = G.sys.real ? into > .72 && wishMag >= .55 && !G.sys.real.stairFooting?.(p.x,p.z)
+      && !G.sys.real.supportedWalk?.(p.x,p.z,p.y) : into > .45;
+    if (deliberate && canClimb() && climbableAhead(p.x, p.z, S.wallUX, S.wallUZ)) {
       S.pushT += dt;
-      if (S.pushT > 0.14) {
+      if (S.pushT > (G.sys.real ? .28 : .14)) {
         resolveXZ(p.x + S.wallUX * 0.3, p.z + S.wallUZ * 0.3);
         p.x = _mv.x; p.z = _mv.z; p.y = heightAt(p.x, p.z);
         startClimb();
@@ -2357,8 +2381,11 @@ function stepAir(dt, act) {
     return;
   }
   if (ny > gh) { p.x = nx; p.y = ny; p.z = nz; S.sliding = false; S.slideStuckT = 0; return; }
+  // A blocked slide can retain a large commanded velocity even when
+  // a guard stops all displacement. Count actual progress for recovery.
+  const stuck = G.sys.real && S.sliding && Math.hypot(nx-p.x,nz-p.z,gh-p.y) < dt*.15;
   // --- touching the terrain
-  const sl = onDeck(nx, nz, p.y) ? 0 : slopeAt(nx, nz);
+  const sl = onDeck(nx, nz, p.y) ? 0 : footingSlope(nx, nz);
   if (sl <= C.MAX_WALK_SLOPE + STEEP_PAD || S.graceT > 0) { p.x = nx; p.z = nz; land(gh, -v.y, plunge); return; }
   normalAt(nx, nz, _n);
   let ux = -_n.x, uz = -_n.z;
@@ -2367,16 +2394,20 @@ function stepAir(dt, act) {
   p.x = nx; p.z = nz; p.y = gh;
   if (plunge) { S.graceT = 1.0; land(gh, -v.y, true); return; }
   const into = wishMag > 0.25 ? wishX * ux + wishZ * uz : 0;
-  if (into > 0.25 && canClimb() && climbableAhead(nx, nz, ux, uz)) { S.wallUX = ux; S.wallUZ = uz; startClimb(); return; }
+  if (into > (G.sys.real ? .68 : .25) && canClimb() && climbableAhead(nx, nz, ux, uz)) { S.wallUX = ux; S.wallUZ = uz; startClimb(); return; }
   // slide down the face: drop the velocity into the surface, add a little friction
   const vn = v.x * _n.x + v.y * _n.y + v.z * _n.z;
   if (vn < 0) { v.x -= _n.x * vn; v.y -= _n.y * vn; v.z -= _n.z * vn; }
   const f = Math.exp(-1.4 * dt);
   v.x *= f; v.y *= f; v.z *= f;
   S.sliding = true; S.coyoteT = 0;
-  if (Math.hypot(v.x, v.y, v.z) < 1.2) {
+  if (stuck || Math.hypot(v.x, v.y, v.z) < 1.2) {
     S.slideStuckT += dt;
-    if (S.slideStuckT > 0.35) { S.graceT = 1.2; land(gh, 0, false); }     // wedged in a gully: let the hero stand and walk out
+    if (S.slideStuckT > 0.35) {
+      S.graceT = 1.2;
+      if (G.sys.real) { v.x = v.z = 0; S.climbCdT = Math.max(S.climbCdT,.45); }
+      land(gh, 0, false);
+    }     // wedged in a gully: let the hero stand and walk out
   } else S.slideStuckT = 0;
 }
 
@@ -2423,7 +2454,7 @@ function stepGlide(dt, act) {
   const gh = floorOf(nx, nz, p.y);
   if (gh < -C.SWIM_DEPTH && ny <= FLOAT_Y) { p.x = nx; p.z = nz; p.y = ny; enterSwim(true); return; }
   if (ny > gh) { p.x = nx; p.y = ny; p.z = nz; return; }
-  const sl = onDeck(nx, nz, p.y) ? 0 : slopeAt(nx, nz);
+  const sl = onDeck(nx, nz, p.y) ? 0 : footingSlope(nx, nz);
   p.x = nx; p.z = nz;
   if (sl <= C.MAX_WALK_SLOPE + STEEP_PAD) { land(gh, 0, false); return; }
   p.y = gh;
@@ -2432,17 +2463,24 @@ function stepGlide(dt, act) {
   const ul = Math.hypot(ux, uz) || 1;
   ux /= ul; uz /= ul;
   const into = wishMag > 0.25 ? wishX * ux + wishZ * uz : Math.sin(P.yaw) * ux + Math.cos(P.yaw) * uz;
-  if (into > 0.25 && canClimb() && climbableAhead(nx, nz, ux, uz)) { S.wallUX = ux; S.wallUZ = uz; startClimb(); return; }
+  if (into > (G.sys.real ? .68 : .25) && canClimb() && climbableAhead(nx, nz, ux, uz)) { S.wallUX = ux; S.wallUZ = uz; startClimb(); return; }
   S.glideCdT = 0.3; S.holdLatch = true; S.sliding = true; S.jumped = false; S.coyoteT = 0;
   setBase('air');
 }
 
 function stepClimb(dt, act) {
   const p = P.pos, v = P.vel;
+  if (G.sys.real?.supportedWalk?.(p.x,p.z,p.y)) {
+    S.pushT = 0;
+    S.climbCdT = Math.max(S.climbCdT, .35);
+    S.graceT = .2;
+    land(floorOf(p.x,p.z,p.y), 0, false);
+    return;
+  }
   normalAt(p.x, p.z, _n);
   let ux = -_n.x, uz = -_n.z;
   const ul = Math.hypot(ux, uz);
-  const sl = slopeAt(p.x, p.z);
+  const sl = footingSlope(p.x, p.z);
   // the face has flattened out: stand up (not in the first moment of a climb, which starts at the gentler foot)
   if (ul < 1e-3 || (sl < C.MAX_WALK_SLOPE - 0.02 && (S.baseT > 0.9 || sl < 0.5))) {
     p.y = heightAt(p.x, p.z);
@@ -3196,6 +3234,8 @@ export function updateCamera(dt) {
   maxD = Math.min(maxD, boomClear(G.sys.world, heightAt, lx, oy, lz, bx, by, bz, maxD));
   maxD = outside(lx, lz, bx, bz, maxD);
   if (indoor) maxD = G.sys.world.cameraLimit(lx, oy, lz, bx, by, bz, maxD);
+  if (!indoor && G.sys.real?.stairFooting?.(p.x, p.z) && G.sys.real.stairCameraLimit)
+    maxD = G.sys.real.stairCameraLimit(lx, oy, lz, bx, by, bz, maxD);
   boomEase(CAM, maxD, dt);
   let cx = lx + bx * CAM.dist, cy = oy + by * CAM.dist, cz = lz + bz * CAM.dist;
   // A basement can sit below sea level. Keep the lens on the occupied floor.
@@ -3209,7 +3249,34 @@ export function updateCamera(dt) {
   const squeeze = shot || artFrame || P.ride?.car ? 0 : clamp01((1.65 - CAM.dist) / 1.05);
   cam.fov = damp(cam.fov, baseFov() + 12 * squeeze + (S.launched && !reducedLaunchMotion?.matches ? 8 * clamp01(P.vel.y / 30) : fast ? 6 : 0) - CAM.dlg * 6 + (CAM.tall > 0.01 ? 9 : 0), 5, dt);
   if (S.active) S.active.root.visible = !P.ride?.car;
-  const targetY = oy - .14 * squeeze * cp + tallView(cx, cy, cz, lx, oy, lz, dt);
+  let targetY = oy - .14 * squeeze * cp + tallView(cx, cy, cz, lx, oy, lz, dt);
+  // A collision can shorten the boom in one frame. Fit the on-foot
+  // figure from the resolved lens, without moving it through the wall.
+  if (squeeze > 0 && G.sys.real && S.active && mode === 'play' && !P.ride &&
+      !P.deck && !P.seat && !P.shape && !G.combat.inCombat && !G.boss.tall && !G.boss.active && !P.lockOn &&
+      !S.launched && !exiting && !S.tumble && !S.stunned && !S.dead && CAM.dlg < .003 &&
+      Number.isFinite(S.active.height) && S.active.height >= .5 && S.active.height <= 3 &&
+      Number.isFinite(camera.aspect) && camera.aspect > 0 && cp > .38 && (S.base === 'ground' || S.base === 'air')) {
+    const range = Math.hypot(lx - cx, lz - cz);
+    // Use projected depth and the rendered feet, including step smoothing
+    // and vertical lag while climbing stairs. Preserve steep orbits.
+    const fit = smoothstep(0, .48, squeeze) * smoothstep(.38, .72, cp);
+    const depth = ((p.x - cx) * (lx - cx) + (p.z - cz) * (lz - cz)) / Math.max(.01, range);
+    const feet = S.active.root.position.y - cy, height = S.active.height;
+    if (range > .01 && Number.isFinite(range) && depth > 0 && Number.isFinite(depth) &&
+        Number.isFinite(feet) && Number.isFinite(targetY) && Number.isFinite(cam.fov)) {
+      const top = feet + height * 1.06;
+      const head = Math.atan2(top, Math.max(.2, depth - Math.sign(top) * height * .08));
+      const foot = Math.atan2(feet, Math.max(.2, depth + Math.sign(feet) * height * .04));
+      // Match the inward snap, then let the normal FOV damping restore the
+      // view. At the widest useful angle, give headroom priority over shoes.
+      const span = Math.min(96, (head - foot) * 180 / PI + 8);
+      cam.fov = Math.max(cam.fov, lerp(baseFov(), span, fit));
+      const aim = Math.max((head + foot) / 2, head - (cam.fov / 2 - 4) * PI / 180);
+      const angle = lerp(Math.atan2(targetY - cy, range), clamp(aim, -1.3, 1.3), fit);
+      targetY = cy + range * Math.tan(angle);
+    }
+  }
   if (shot || artFrame) presentArt(shot, dt, cx, cy, cz, lx, targetY, lz);
   else writeCamera(cx, cy, cz, lx, targetY, lz);
 }

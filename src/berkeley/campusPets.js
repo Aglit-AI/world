@@ -84,12 +84,13 @@ const ease=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
 function petGeometry(kind,fur) {
   return kind === 'bird' ? wildlifeModel({kind,paint:[fur,fur,'#f8f7ed',fur,'#ebb04a','#fffdfa',null]}) : companion(kind,fur);
 }
+const campusId=name=>'campus_'+name.toLowerCase().replaceAll(' ','_');
 export function campusPetGeometry(id) {
   // Species portraits use the same builders without a named animal's coat.
   if(id==='dog')return petGeometry(id,'#bb8052');
   if(id==='cat')return petGeometry(id,'#92908b');
   if(id==='bird')return petGeometry(id,'#78869b');
-  const pet = walks.find(([name]) => 'campus_' + name.toLowerCase().replaceAll(' ','_') === id);
+  const pet = walks.find(([name]) => campusId(name) === id);
   if(!pet)return;
   const size=dogs.has(id)?dogs.get(id)[1]/38:pet[3];
   return petGeometry(pet[1],pet[2]).scale(size,size,size);
@@ -97,11 +98,11 @@ export function campusPetGeometry(id) {
 export function campusPets(city,ground){
   const pose=new T.Object3D();
   const pets=walks.map(([name,kind,fur,size,x,z,yaw,reach],i)=>{
-    const bird=kind==='bird',record=dogs.get('campus_'+name.toLowerCase());
+    const modelId=campusId(name),bird=kind==='bird',record=dogs.get(modelId);
     if(record)size=record[1]/38;
     const make=()=>petGeometry(kind,fur);
     const speciesId=bird?'bird':kind==='cat'||kind==='mustache'?'cat':'dog';
-    return {name,speciesId,speciesName:journalName(speciesId,{}),bird,size,top:kind==='chihuahua'?.67:kind==='golden'?.54:.56,x,z,yaw,dx:Math.sin(yaw),dz:Math.cos(yaw),reach,offset:i*4.71,
+    return {name,modelId,speciesId,speciesName:journalName(speciesId,{}),bird,size,top:kind==='chihuahua'?.67:kind==='golden'?.54:.56,x,z,yaw,dx:Math.sin(yaw),dz:Math.cos(yaw),reach,offset:i*4.71,
       model:batch(city,name,make,1,bird?wildlifeMotion:stride)};
   });
   return (x,z,time,home)=>{

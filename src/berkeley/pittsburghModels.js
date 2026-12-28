@@ -2669,6 +2669,495 @@ export function pittsburgh({id,x,z,work},ground,{box,quad,tri,parent},store,offs
       }
       break;
     }
+    case 'pittsburgh-leslie-victory':{
+      frame(0,0,-1.04);
+      const granite=0xb5ada4,cut=0x87817a,cap=0xc8c0b5;
+      const patina=0x504e40,edge=0x726b54,deep=0x303733;
+      slab(1.76,1.76,.17,cut);
+      block(0,.226,0,1.59,.112,1.59,granite);
+      const square=(y,w)=>[[-w,y,w],[w,y,w],[w,y,-w],[-w,y,-w]];
+      const base=square(.282,.704),top=square(2.54,.614);
+      for(let i=0;i<4;i++){
+        const j=(i+1)%4;
+        face([base[i],base[j],top[j],top[i]],granite);
+        // Shallow incised rows on the surrounding granite faces.
+        frame(0,0,-1.04+i*Math.PI/2);
+        for(let row=0;row<28;row++){
+          const y=.48+row*.063;
+          for(const s of [-1,1])block(.255*s,y,.706-(y-.282)*.03986,.36+.019*((row+i)%4),.008,.005,cut);
+        }
+      }
+      frame(0,0,-1.04);
+      block(0,2.575,0,1.31,.07,1.31,cap);
+      block(0,2.65,0,1.18,.08,1.18,granite);
+      block(0,2.725,0,.94,.07,.84,deep);
+      const o=(a,y,b,w,h,d,c,t=0,p=0)=>g.oval(a,2.76+y,b,w,h,d,c,t,p,9);
+      const line=(a,b,w,c,v=w)=>beam([a[0],a[1]+2.76,a[2]],[b[0],b[1]+2.76,b[2]],w,c,v,6);
+      // The exposed forward shoe breaks the hem on the palm side.
+      o(-.154,.073,.207,.116,.079,.209,edge);
+      o(.16,.064,.004,.104,.066,.16,patina);
+      const rings=[[.036,.394,.275,0,-.043],[.4,.349,.256,.025,-.028],[.88,.33,.263,-.048,.029],[1.21,.29,.241,.017,0],[1.44,.242,.192,.026,0],[1.87,.36,.224,0,0],[1.99,.204,.159,-.025,0]];
+      let old;
+      for(const [y,w,d,u,v] of rings){
+        const loop=Array.from({length:20},(_,i)=>{
+          const a=i*Math.PI/10+.52*y,r=i%2?.88:1;
+          return [u+w*r*Math.sin(a),2.76+y,v+d*r*Math.cos(a)];
+        });
+        if(old)for(let i=0;i<20;i++){
+          const j=(i+1)%20;
+          face([old[i],old[j],loop[j],loop[i]],i%2?patina:deep);
+        }
+        old=loop;
+      }
+      face(old,patina);
+      for(let i=0;i<5;i++){
+        line([-.33,.12+i*.158,.115],[.247,.69+i*.144,.173],.031,edge,.012);
+        line([.342,.1+i*.123,-.14],[-.222,.62+i*.139,-.194],.021,patina,.046);
+      }
+      line([.295,1.866,0],[.388,1.46,.17],.122,patina,.091);
+      line([.388,1.46,.17],[.167,1.514,.313],.089,edge,.059);
+      line([-.28,1.86,.014],[-.39,1.48,.071],.126,patina,.089);
+      line([-.39,1.48,.071],[-.443,1.442,.356],.096,edge,.056);
+      o(-.443,1.46,.361,.077,.105,.069,patina);
+      for(let i=0;i<4;i++){
+        o(-.44,1.404+i*.033,.416,.061,.018,.019,edge);
+        o(.12+i*.036,1.46,.399,.024,.061,.038,edge,.12);
+      }
+      line([-.438,1.265,.36],[-.57,2.54,.31],.017,edge,.008);
+      for(let i=0;i<16;i++)for(const s of [-1,1]){
+        const a=-.49-i*.0048,y=1.77+i*.044;
+        line([a,y,.34],[a+s*(.086-i*.004),y+.144-i*.004,.313],.014,patina,.002);
+      }
+      o(.092,1.795,.334,.369,.372,.072,edge);
+      o(.092,1.795,.356,.343,.346,.108,patina);
+      o(.092,1.795,.452,.067,.066,.032,edge);
+      o(-.026,2.01,0,.112,.164,.122,patina);
+      o(-.045,2.221,-.047,.183,.215,.169,deep);
+      o(-.057,2.18,.062,.138,.187,.143,patina,-.1,.095);
+      o(-.084,2.168,.206,.029,.062,.032,edge);
+      o(-.079,2.093,.183,.048,.012,.012,deep);
+      for(const s of [-1,1]){
+        o(-.076+.054*s,2.202,.19,.035,.014,.014,deep);
+        o(-.076+.054*s,2.229,.188,.046,.014,.019,edge,-.13*s);
+        for(let i=0;i<5;i++)o(-.05+s*(.142-i*.024),2.266+i*.032,.081,.047,.061,.068,edge,s*.3);
+      }
+      break;
+    }
+    case 'pittsburgh-herron-hill':{
+      const stone=0xb6aaa0,light=0xc8bdb0,bronze=0x464538,bright=0x716b50,dark=0x282f29;
+      const low=Math.min(0,...Array.from({length:12},(_,i)=>grade(1.64*Math.cos(i*Math.PI/6),1.64*Math.sin(i*Math.PI/6))))-.05;
+      g.disk(0,0,low,.16-low,1.64,stone,1.64,28);
+      g.disk(0,0,.16,.18,1.32,light,1.32,28);
+      g.disk(0,0,.34,.16,.91,stone,.87,24);
+      g.disk(0,0,.5,.97,.772,light,.716,24);
+      g.disk(0,0,1.47,.087,.765,dark,.765,24);
+      g.disk(0,0,1.557,.14,.735,bronze,.602,24);
+      g.disk(0,0,1.697,.088,.61,bright,.61,24);
+      g.disk(0,0,1.785,2.105,.565,bronze,.473,24);
+      for(let i=0;i<12;i++){
+        frame(0,0,i*Math.PI/6);
+        beam([0,1.78,.566],[0,3.89,.474],.015,bright,.011,5);
+        frame(0,0,(i+.5)*Math.PI/6);
+        for(let j=0;j<30;j++){
+          const y=1.9+j*.063;
+          block(0,y,.561-(y-1.785)*.0437,.174+.014*((i+j)%4),.009,.007,bright);
+        }
+      }
+      frame(0,0,-1.48);
+      g.disk(0,0,3.89,.085,.511,dark,.511,24);
+      g.disk(0,0,3.975,.068,.517,bright,.493,24);
+      g.disk(0,0,4.043,.214,.49,bronze,.387,24);
+      g.disk(0,0,4.257,.159,.387,bronze,.235,24);
+      g.disk(0,0,4.416,.037,.235,dark,.235,20);
+      for(let i=0;i<8;i++){
+        const a=i*Math.PI/4+.3927;
+        contact(.96*Math.sin(a),.96*Math.cos(a),.78,.67,.34,a);
+      }
+      contact(0,0,1.38,1.38,4.45);
+      const o=(u,y,v,w,h,d,c,t=0)=>g.oval(u,y,v,w,h,d,c,t,0,9);
+      o(0,4.787,0,.237,.351,.254,bronze);
+      o(-.027,5.067,.091,.158,.213,.156,bright,.16);
+      o(-.073,5.188,.13,.142,.116,.126,bronze);
+      o(-.14,5.208,.225,.022,.018,.019,dark);
+      beam([-.133,5.18,.173],[-.298,5.166,.211],.067,bright,.028,7);
+      beam([-.298,5.166,.211],[-.293,5.094,.208],.03,bright,.006,5);
+      for(const s of [-1,1]){
+        beam([.113*s,4.652,.026],[.15*s,4.46,.097],.067,bronze,.04,6);
+        for(let i=-1;i<=1;i++)beam([.15*s,4.472,.097],[.153*s+i*.054,4.429,.196],.022,bright,.012,5);
+        o(.319*s,4.911,-.021,.194,.421,.118,bronze,-s*.54);
+        // The outer primaries turn inward again above the head.
+        for(let j=0;j<14;j++){
+          const t=j/13,u=.238+.22*t,y=4.61+.52*t;
+          const tip=.36+.28*Math.sin(t*2.72)+.046*t;
+          const end=4.49+.97*t+.286*t*t;
+          const mid=(u+tip)/2+.105*t*t;
+          const ink=j%2?bright:bronze;
+          beam([u*s,y,-.045],[mid*s,(y+end)/2,-.106],.056,ink,.059,6);
+          beam([mid*s,(y+end)/2,-.106],[tip*s,end,-.147],.059,ink,.014,6);
+          beam([u*s,y,.026],[mid*s,(y+end)/2,-.041],.012,bright,.005,5);
+        }
+        for(let j=0;j<4;j++)beam([.067*s,4.79,-.122],[(.052+j*.052)*s,4.361,-.316],.052,bronze,.03,5);
+      }
+      break;
+    }
+    case 'pittsburgh-snowmen':{
+      // Truncate the three shells at their contact circles. Estimated
+      // diameters from CMU's full-length view, with no separate pedestal.
+      function shell(y,r,bottom,top,rows,sides,color){
+        const start=Math.asin((bottom-y)/r),end=Math.asin(Math.min(1,(top-y)/r));
+        let h=bottom;
+        const width=v=>Math.sqrt(Math.max(0,r*r-(v-y)**2));
+        for(let j=1;j<=rows;j++){
+          const next=j===rows?top:y+r*Math.sin(start+(end-start)*j/rows);
+          g.disk(0,0,h,next-h,width(h),color,width(next),sides);
+          h=next;
+        }
+      }
+      const low=Math.min(-.035,grade(.14,0),grade(-.14,0),grade(0,.14),grade(0,-.14))-.015;
+      g.disk(0,0,low,.018-low,.144,0x484443,.144,16);
+      shell(.584,.602,.004,1.152,16,28,0xffeee0);
+      shell(1.516,.414,1.152,1.901,14,24,0x172132);
+      shell(2.123,.27,1.901,2.393,12,22,0xffeee4);
+      contact(0,0,1.02,1.02,1.15);
+      break;
+    }
+    case 'pittsburgh-two-slender-lines':{
+      // Still instant. The long blade on the west turns in toward its
+      // partner. The published swept diameter is twice the long lever.
+      frame(0,0,.26);
+      const steel=0xb7bfc2,edge=0xe5e8e8,shadow=0x727d83;
+      const low=Math.min(0,grade(.14,0),grade(-.14,0),grade(0,.14),grade(0,-.14))-.042;
+      g.disk(0,0,low,.038-low,.145,shadow,.145,14);
+      g.disk(0,0,.038,.047,.095,steel,.081,12);
+      g.disk(0,0,.085,2.43,.047,steel,.036,12);
+      for(const s of [-1,1]){
+        for(const v of [-1,1])g.disk(.075*s,.075*v,.038,.014,.012,edge,.012,6);
+        beam([0,2.515,0],[.346*s,2.515,0],.034,steel,.029,8);
+        beam([.346*s,2.515,0],[.346*s,3.429,0],.029,shadow,.022,8);
+        const a=s<0?.162:0,depth=.056*s;
+        const pt=t=>[s*.346+Math.sin(a)*t,3.429+Math.cos(a)*t,depth];
+        beam([.346*s,3.429,-.088],[.346*s,3.429,.088],.047,steel,.047,10);
+        beam([.346*s,3.429,depth*1.5],[.346*s,3.429,depth*1.8],.021,shadow,.018,8);
+        beam(pt(-.9144),pt(-.813),.024,shadow,.032,8);
+        beam(pt(-.813),pt(0),.032,steel,.029,8);
+        beam(pt(0),pt(2.85),.029,edge,.017,8);
+        beam(pt(2.85),pt(3.6576),.017,steel,.008,8);
+      }
+      contact(0,0,.29,.29,2.52);
+      break;
+    }
+    case 'pittsburgh-carnegie':{
+      // Four exposed cut edges, alternately passing and stopping short
+      // of the next plate. Keep the corner passages clear at ankle height.
+      frame(0,0,.32);
+      const plates=[
+        [[-1.72,-1.66],[.84,-1.66],[-2.86,-2.68],[2.05,-2.68],0x713c2e],
+        [[1.60,-1.99],[1.60,1.04],[2.37,-3.205],[2.37,2.63],0x563127],
+        [[1.89,1.83],[-.79,1.83],[2.86,2.85],[-2.11,2.85],0x794331],
+        [[-1.67,2.07],[-1.67,-.76],[-2.47,3.205],[-2.47,-2.35],0x64382c]
+      ];
+      for(const [a,b,c,d,oxide] of plates){
+        const dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz);
+        const u=dz/length*.032,v=-dx/length*.032;
+        const low=p=>Math.min(0,grade(...p))-.07;
+        function skin(s){
+          return [a,b,d,c].map((p,i)=>[p[0]+s*u,i<2?low(p):11.836,p[1]+s*v]);
+        }
+        const front=skin(1),back=skin(-1);
+        face(front,oxide);
+        face(back.slice().reverse(),0x452820);
+        for(let i=0;i<4;i++){
+          const j=(i+1)%4;
+          face([front[i],back[i],back[j],front[j]],i===2?0xaf7454:0x91563c);
+        }
+        contact((a[0]+b[0])/2,(a[1]+b[1])/2,Math.abs(dx)+.14,Math.abs(dz)+.14,11.836);
+      }
+      break;
+    }
+    case 'pittsburgh-moore-reclining':{
+      // The cast has its own thin bronze bed above the stone pedestal.
+      frame(0,0,.32);
+      const patina=0x504b38,high=0x827452,shade=0x39392e;
+      slab(2.54,1.33,.31,0xb7aea0);
+      block(0,.326,0,2.46,.032,1.28,0x655f50);
+      block(0,.369,0,2.388,.054,1.219,shade);
+      // Continuous changing sections through the hip, waist and shoulder.
+      const rows=[
+        [-.57,.65,-.07,.095,.14],[-.44,.649,-.04,.252,.31],
+        [-.22,.703,-.05,.292,.421],[.02,.813,-.03,.185,.322],
+        [.23,.958,.013,.137,.21],[.47,1.096,.012,.194,.255],
+        [.66,1.19,-.025,.212,.325],[.80,1.224,-.045,.14,.224],
+        [.879,1.18,-.066,.035,.07]
+      ];
+      function rim([x,y,z,h,w],i){
+        const a=i*Math.PI/8;
+        return [x,y+h*Math.cos(a)+w*.24*Math.sin(a),z+w*Math.sin(a)];
+      }
+      for(let j=1;j<rows.length;j++)for(let i=0;i<16;i++){
+        const a=rows[j-1],b=rows[j];
+        face([rim(a,i),rim(b,i),rim(b,i+1),rim(a,i+1)],i<2||i>13?high:i>5&&i<11?shade:patina);
+      }
+      for(const row of [rows[0],rows[8]])face(Array.from({length:16},(_,i)=>rim(row,i)),patina);
+      // Bent legs leave a long opening over the almost level lower shin.
+      g.oval(-.532,.62,-.21,.519,.206,.245,patina,-.12,0,14);
+      g.oval(-.902,.552,-.245,.276,.151,.154,high,.1,0,12);
+      beam([-.32,.826,.175],[-.72,1.066,.179],.186,patina,.148,12);
+      g.oval(-.73,1.075,.18,.184,.162,.156,high,.23,0,12);
+      beam([-.788,1.092,.17],[-1.079,.541,.117],.12,patina,.066,10);
+      g.oval(-1.072,.475,.115,.117,.079,.099,shade);
+      // The two elbows brace unequal arches beside the rib cage.
+      beam([.752,1.273,-.217],[1.062,.883,-.278],.115,patina,.067,11);
+      beam([1.062,.883,-.278],[.938,.418,-.294],.073,high,.048,10);
+      beam([.953,.449,-.294],[.549,.439,-.23],.061,patina,.045,9);
+      beam([.586,1.207,.218],[.837,.977,.409],.097,high,.068,10);
+      beam([.837,.977,.409],[.738,.456,.436],.068,patina,.049,9);
+      beam([.733,.449,.436],[.392,.43,.369],.057,shade,.033,8);
+      beam([.666,1.313,-.019],[.731,1.523,-.061],.079,patina,.057,11);
+      g.oval(.754,1.581,-.068,.126,.158,.119,patina,-.23,0,14);
+      g.oval(.676,1.561,-.145,.067,.087,.046,high,-.22,0,10);
+      beam([.654,1.616,-.176],[.62,1.539,-.183],.023,shade,.012,7);
+      break;
+    }
+    case 'pittsburgh-millennium-panther':{
+      frame(0,0,-1.03);
+      const bronze=0x43382b,lit=0x66553c,deep=0x241e19,tip=0x9a7851;
+      // Rough stone, with a flat spine under the three planted paws.
+      const outline=[[-1.24,-.31],[-.99,-.58],[-.28,-.64],[.65,-.54],[1.12,-.4],[1.27,.11],[.97,.51],[.14,.61],[-.65,.54],[-1.19,.32]];
+      const low=Math.min(0,...outline.map(([a,b])=>grade(a,b)))-.06;
+      const ring=(s,y)=>outline.map(([a,b],i)=>[a*s,y+(y===low||y===.82?0:.062*Math.sin(i*7)),b*s]);
+      let last=ring(1,low);
+      for(const [s,y] of [[1.015,.29],[.965,.652],[.87,.82]]){
+        const next=ring(s,y);
+        for(let i=0;i<10;i++){
+          const j=(i+1)%10;
+          face([last[i],last[j],next[j],next[i]],[0x998e7f,0xa69b8b,0x877d72][i%3]);
+        }
+        last=next;
+      }
+      face(last,0xafa390);
+      contact(0,0,2.32,1.04,.83);
+      const mass=(a,y,b,w,h,d,c=bronze,t=0)=>g.oval(a,y,b,w,h,d,c,t,0,10);
+      mass(-.62,1.42,0,.49,.329,.29,bronze,.12);
+      mass(-.12,1.49,0,.608,.253,.246);
+      mass(.39,1.516,0,.5,.349,.32);
+      mass(.78,1.614,0,.4,.254,.248,bronze,.146);
+      for(const s of [-1,1]){
+        const z=.191*s,heel=s<0?-.99:-.55;
+        mass(-.64,1.345,z,.299,.361,.166,bronze,-.39);
+        beam([-.51,1.235,z],[heel,1.066,z],.15,bronze,.087,9);
+        beam([heel,1.066,z],[heel+.067,.864,z],.087,bronze,.056,9);
+        mass(.524,1.498,z,.21,.354,.166,bronze,.24);
+        const x=s<0?.61:.965,y=s<0?.88:1.068;
+        beam([.553,1.381,z],[.541,1.165,z],.137,bronze,.095,9);
+        beam([.541,1.165,z],[x,y,z],.095,bronze,.065,9);
+        for(const [u,v] of [[heel+.127,.883],[x+.063,y]]){
+          mass(u,v,z,.131,.064,.086,lit);
+          for(const k of [-1,0,1])mass(u+.081,v-.013,z+k*.042,.059,.047,.029,bronze);
+        }
+      }
+      // A long, drooping hook behind the rock.
+      const tail=[[-.89,1.524,0],[-1.18,1.37,.033],[-1.428,1.078,.073],[-1.562,.77,.103],[-1.584,.52,.147],[-1.511,.39,.183],[-1.391,.417,.216],[-1.347,.52,.219]];
+      tail.slice(1).forEach((p,i)=>{
+        const r=.084-i*.005;
+        beam(tail[i],p,r,bronze,r-.005,8);
+        g.oval(...p,r,r,r,bronze,0,0,8);
+      });
+      mass(1.09,1.674,0,.281,.236,.229);
+      mass(1.313,1.587,0,.18,.122,.162);
+      mass(1.36,1.521,0,.139,.06,.128,deep);
+      for(const s of [-1,1]){
+        mass(.986,1.85,s*.155,.092,.103,.063,bronze,-.28);
+        mass(1.034,1.875,s*.176,.05,.064,.038,deep);
+        mass(1.223,1.72,s*.178,.126,.045,.049,lit,-.14);
+        mass(1.273,1.686,s*.181,.049,.024,.02,deep);
+        mass(1.296,1.687,s*.195,.015,.014,.01,tip);
+        mass(1.391,1.592,s*.084,.109,.077,.083,lit);
+        beam([1.277,1.554,s*.141],[1.466,1.545,s*.087],.012,deep,.007,6);
+      }
+      mass(1.492,1.636,0,.055,.049,.084,deep);
+      break;
+    }
+    case 'pittsburgh-mao-yisheng':{
+      frame(0,0,1.29);
+      const coat=0x4f4036,shade=0x302a26,edge=0x806549,skin=0x73583e;
+      const limb=(p,q,r,s,c=coat)=>beam(p,q,r,c,s,8);
+      const round=(a,y,b,w,h,d,c,l=0,p=0)=>g.oval(a,y,b,w,h,d,c,l,p,8);
+      for(const s of [-1,1]){
+        const a=s<0?-.19:.15,b=s<0?.13:-.08,f=grade(a,b);
+        block(a,f+.04,b,.146,.08,.32,shade,-s*.14);
+        round(a,f+.093,b+.03,.084,.067,.174,edge,0,.14);
+        limb([a,f+.115,b-.03],[s*.14,.59,b*.8],.102,.114);
+        limb([s*.14,.59,b*.8],[s*.108,1.14,0],.114,.135);
+        limb([a,f+.16,b+.068],[s*.14,.59,b*.8+.111],.01,.006,edge);
+        contact(a,b,.19,.34,.96);
+      }
+      round(0,1.35,-.038,.255,.453,.174,coat,-.06,-.11);
+      round(.025,1.667,-.066,.334,.134,.155,coat,-.06);
+      for(const s of [-1,1]){
+        const hem=[s*.266,1.026,.11],neck=[s*.106,1.787,-.002];
+        face([hem,[s*.071,1.12,.204],[0,1.448,.174],neck,[s*.3,1.695,-.011]],coat);
+        face([hem,[s*.3,1.695,-.011],[s*.255,1.64,-.18],[s*.223,1.053,-.223]],coat);
+        face([neck,[s*.19,1.68,.108],[s*.112,1.666,.131],[0,1.441,.187]],edge);
+        limb([s*.215,1.264,.149],[s*.105,1.247,.177],.016,.014,shade);
+      }
+      face([[-.223,1.053,-.223],[.223,1.053,-.223],[.255,1.64,-.18],[-.255,1.64,-.18]],coat);
+      limb([0,1.077,-.229],[0,1.68,-.233],.007,.005,shade);
+      limb([0,1.767,.078],[0,1.46,.176],.035,.019,shade);
+      for(const y of [1.39,1.31,1.23])round(.015,y,.187,.012,.012,.01,edge);
+      limb([.025,1.72,-.07],[.025,1.926,-.06],.102,.086,skin);
+      round(.023,1.987,-.057,.133,.172,.143,skin,.065,-.17);
+      round(.023,2.067,-.092,.139,.101,.129,shade);
+      round(.016,1.91,.024,.097,.072,.077,skin);
+      for(const s of [-1,1]){
+        round(.022+s*.128,1.976,-.06,.024,.042,.026,skin);
+        round(.016+s*.052,2.017,.073,.043,.012,.015,shade,-s*.12);
+        round(.016+s*.052,1.998,.076,.024,.007,.009,shade);
+      }
+      limb([.015,2.022,.078],[.012,1.963,.12],.013,.024,edge);
+      limb([-.024,1.929,.1],[.051,1.933,.099],.006,.005,shade);
+      // Outstretched sleeve, bent back at the cuff, palm turned upward.
+      limb([-.24,1.664,-.039],[-.584,1.581,.091],.119,.093);
+      limb([-.584,1.581,.091],[-.889,1.749,.167],.099,.061);
+      limb([-.86,1.732,.16],[-.904,1.76,.172],.068,.059,edge);
+      round(-.945,1.79,.177,.078,.036,.061,skin,-.54);
+      for(let j=0;j<4;j++)limb([-.977,1.81,.134+j*.026],[-1.055+j*.007,1.888-j*.009,.123+j*.032],.013,.008,skin);
+      limb([-.922,1.79,.145],[-.944,1.867,.11],.021,.011,edge);
+      limb([.276,1.66,-.04],[.457,1.347,.058],.122,.087);
+      limb([.457,1.347,.058],[.25,1.369,.298],.092,.061);
+      round(.206,1.373,.303,.09,.043,.061,skin);
+      const paper=(t,s)=>[.272-.7*t+.082*s,1.364-.17*t-.43*t*t+.046*s,.324+.192*t-.165*s];
+      for(let i=0;i<9;i++){
+        const a=i/9,b=(i+1)/9;
+        face([paper(a,-1),paper(a,1),paper(b,1),paper(b,-1)],i%3?0x826649:0x886d50);
+        for(const s of [-1,1])limb(paper(a,s),paper(b,s),.012,.012,edge);
+      }
+      for(let i=0;i<4;i++)limb([.157+i*.027,1.386,.329],[.138+i*.027,1.335,.382],.015,.011,skin);
+      contact(0,0,.53,.36,1.8);
+      break;
+    }
+    case 'pittsburgh-kraus-campo':{
+      frame(0,0,0);
+      // OSM way 1472123634, metres east and south, closure omitted.
+      const rim=[[-5.9,5.6],[-4.7,5.5],[-2.7,5],[-0.4,4.1],[2.6,2.6],[5,1],[6.6,-0.9],
+        [6.9,-2.7],[6.3,-4.2],[5.9,-4.8],[5.4,-5.2],[4.7,-5.5],[4,-5.6],[3.3,-5.4],
+        [2.7,-5],[2.2,-4.5],[2,-3.7],[2.3,-3.7],[2.6,-3.7],[2.8,-3.5],[2.9,-3.4],
+        [3,-3.2],[3,-2.9],[3,-2.7],[2.9,-2.5],[2.7,-2.4],[2,-2],[1.2,-1.6],
+        [0.5,-1.5],[-0.2,-1.6],[-0.5,-1.9],[-0.7,-2.8],[-0.9,-3.3],[-2.4,-3.2],[-4.6,-2.8],
+        [-5.3,-2.4],[-5.7,-1.9],[-6.3,-1.3],[-6.6,-0.6],[-6.8,0.2],[-6.7,1],[-6.4,1.8],
+        [-5.9,2.2],[-5.5,2.4],[-5.1,2.4],[-4.8,2.4],[-4.5,2.2],[-4.2,2],[-4.1,1.7],
+        [-4.1,1.4],[-4.1,1.1],[-4.2,0.8],[-4.2,0.5],[-4.2,0.3],[-4,0.1],[-3.8,0.2],
+        [-3.6,0.4],[-3.4,0.8],[-3.2,1.3],[-3.2,1.9],[-3.6,2.6],[-5,3.6],[-6.2,4.1],
+        [-6.5,4.3],[-6.6,4.5],[-6.6,4.8],[-6.6,5],[-6.5,5.2],[-6.4,5.4],[-6.2,5.5]];
+      const top=.48,at=([a,b],h)=>[a,h,b];
+      const outline=rim.map(([a,b])=>new T.Vector2(a,b));
+      for(const ids of T.ShapeUtils.triangulateShape(outline,[])){
+        face(ids.reverse().map(i=>at(rim[i],top)),0xcac5b8);
+      }
+      const foot=rim.map(([a,b])=>Math.min(.19,grade(a,b)-.07));
+      for(let i=0;i<rim.length;i++){
+        const j=(i+1)%rim.length,p=rim[i],q=rim[j];
+        face([at(p,foot[i]),at(q,foot[j]),at(q,.22),at(p,.22)],0x626267);
+        for(const [lo,hi,c] of [[.22,.32,0xc3b9a7],[.32,.35,0x805344],[.35,.45,0xd7cfc1],[.45,top,0xe5dfd6]])
+          face([at(p,lo),at(q,lo),at(q,hi),at(p,hi)],c);
+      }
+      // Scan across the actual contour so the hooks remain open.
+      function spans(b){
+        const hits=[];
+        rim.forEach(([u,v],i)=>{
+          const [a,d]=rim[(i+1)%rim.length];
+          if((v>b)!==(d>b))hits.push(u+(b-v)*(a-u)/(d-v));
+        });
+        return hits.sort((a,b)=>a-b);
+      }
+      const glyph=['012345','12','01643','01623','5612','05623','056432','012','0123456','501623'];
+      function digit(a,b,n){
+        const segments=[[0,-.14],[.09,-.07],[.09,.07],[0,.14],[-.09,.07],[-.09,-.07],[0,0]];
+        for(const k of glyph[n]){
+          const [u,v]=segments[k],w=u ? .014 : .094,d=u ? .07 : .014;
+          face([[a+u-w,.487,b+v-d],[a+u-w,.487,b+v+d],[a+u+w,.487,b+v+d],[a+u+w,.487,b+v-d]],0x393638);
+        }
+      }
+      for(let row=-11;row<=11;row++){
+        const b=row*.48,hits=spans(b);
+        for(let k=0;k<hits.length;k+=2){
+          const l=hits[k],r=hits[k+1];
+          if(r-l>.1)contact((l+r)/2,b,r-l,.48,top);
+        }
+        const bands=[spans(b-.229),hits,spans(b+.229)];
+        for(let col=-14;col<=14;col++){
+          const a=col*.48;
+          if(!bands.every(line=>line.some((l,k)=>k%2===0&&a-.229>l&&a+.229<line[k+1])))continue;
+          face([[a-.229,.483,b-.229],[a-.229,.483,b+.229],[a+.229,.483,b+.229],[a+.229,.483,b-.229]],(row+col)%3?0xf3f1eb:0xebeae4);
+          digit(a,b,((row+11)*29+col+14)%10);
+        }
+      }
+      break;
+    }
+    case 'pittsburgh-our-lady-of-craig-street':{
+      frame(0,0,1.49);
+      const stone=0xb7b1a4,lip=0xd0cabc,robe=0x858174,fold=0x68675c,lit=0xa39e8b;
+      const line=(p,q,r,c,s=r)=>beam(p,q,r,c,s,6);
+      const oval=(a,y,b,w,h,d,c,l=0,t=0)=>g.oval(a,y,b,w,h,d,c,l,t,9);
+      slab(1.24,1.1,.32,stone);
+      block(0,.368,0,1.25,.096,1.11,lip);
+      block(0,.548,0,.48,.264,.46,stone);
+      block(0,.71,0,.55,.064,.52,lip);
+      block(0,.77,0,.39,.06,.38,stone);
+      block(0,.187,.554,.8,.215,.016,0x989487);
+      for(let i=0;i<6;i++)block(0,.253-i*.027,.566,i===5?.26:.66-i%3*.054,.007,.008,fold);
+      oval(0,.884,0,.181,.115,.16,robe);
+      for(const s of [-1,1])oval(s*.068,.986,.069,.059,.047,.122,lit,0,.23);
+      // Cut deep alternating flutes into the skirt, flowing into the back of the mantle.
+      const levels=[[.967,.145,.109,0],[1.05,.19,.148,.01],[1.39,.205,.148,.035],
+        [1.7,.22,.15,.012],[1.89,.186,.139,-.01],[2.086,.242,.166,-.009],
+        [2.228,.262,.139,0],[2.292,.132,.095,0]];
+      let last;
+      for(const [h,w,d,dx] of levels){
+        const row=Array.from({length:32},(_,i)=>{
+          const t=i*Math.PI/16+.085*Math.sin(5*h+i*.27),f=i%2 ? .88 : 1.04;
+          return [dx+w*f*Math.sin(t),h,d*f*Math.cos(t)];
+        });
+        if(last)for(let i=0;i<32;i++){
+          const j=(i+1)%32;
+          face([last[i],last[j],row[j],row[i]],i%2?robe:0x999381);
+        }
+        last=row;
+      }
+      for(const s of [-1,1]){
+        const shoulder=[s*.193,2.202,0],elbow=[s*.265,1.919,.048],wrist=[s*.194,1.756,.176];
+        line(shoulder,elbow,.099,robe,.083);
+        line(elbow,wrist,.095,robe,.057);
+        line(wrist,[s*.161,1.688,.201],.036,lit,.042);
+        for(let j=0;j<4;j++)line([s*(.134+.016*j),1.7,.21],[s*(.113+.02*j),1.623+.007*j,.197],.011,lit,.007);
+        line([s*.138,1.733,.19],[s*.104,1.681,.216],.016,lit,.009);
+        line([s*.28,1.96,.046],[s*.227,1.46,-.025],.083,fold,.029);
+        line([s*.269,1.91,.105],[s*.22,1.49,.036],.035,lit,.012);
+        line([s*.099,2.307,.088],[s*.251,2.083,.124],.045,lit,.029);
+        line([s*.25,2.083,.124],[s*.159,1.97,.148],.029,lit,.014);
+        line([s*.174,1.864,.098],[s*.069,1.135,.143],.022,lit,.009);
+      }
+      oval(0,2.293,0,.092,.105,.088,robe);
+      oval(0,2.457,-.046,.164,.183,.151,fold,0,.2);
+      oval(0,2.432,.057,.109,.136,.112,lit,0,.35);
+      for(const s of [-1,1]){
+        line([s*.121,2.52,.078],[s*.151,2.29,.001],.041,robe,.062);
+        line([s*.151,2.29,.001],[s*.215,2.146,-.1],.063,robe,.042);
+        line([s*.12,2.478,-.096],[s*.16,2.164,-.129],.059,robe,.074);
+        line([s*.022,2.454,.168],[s*.072,2.463,.14],.008,fold,.005);
+        line([s*.024,2.43,.164],[s*.065,2.434,.149],.005,fold,.004);
+        oval(s*.027,2.149,.168,.036,.045,.024,lit,-s*.47);
+      }
+      line([0,2.453,.16],[0,2.394,.182],.009,lit,.017);
+      line([-.026,2.37,.155],[.026,2.37,.155],.005,fold);
+      line([0,2.144,.167],[0,2.075,.17],.052,lit,.004);
+      line([0,2.18,.16],[0,2.228,.166],.007,lit);
+      line([-.021,2.211,.165],[.021,2.211,.165],.006,lit);
+      for(let i=0;i<12;i++){
+        const t=i*Math.PI/12,u=(i+1)*Math.PI/12;
+        line([.151*Math.cos(t),2.501+.119*Math.sin(t),.096],[.151*Math.cos(u),2.501+.119*Math.sin(u),.096],.019,lit);
+      }
+      break;
+    }
     default:return;
   }
   const geo=new T.BufferGeometry();

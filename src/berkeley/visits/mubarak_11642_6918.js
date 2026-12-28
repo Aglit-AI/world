@@ -1,0 +1,386 @@
+// map-ref: osm170191935-mubarak-g-f1. Jaipur, visitor layout before restoration.
+// Checked 2026-12-28. https://citypalace.org/visit announces the temporary
+// closure from 27 March 2026. This is the documented historic museum visit,
+// not a claim about current access. No connection to occupied palace rooms.
+// https://citypalace.org/pdfs/Brochure.pdf#page=2 site map: Gate 1, court, #4.
+// https://ignca.gov.in/Asi_data/84193.pdf#page=191 pp 202–3: reception
+// building, admin below, narrow side stair to textiles and Sanganer prints.
+// https://icom.museum/wp-content/uploads/2018/07/2016_CAM_Workshop_Access-in-Museums-in-South-Asia_Book.pdf
+// 2016 workshop, group 3 (court and textile gallery). Official plan is a
+// site diagram. No measured room sheets or usable Street View found.
+// Signed entrance, side ramp, separate stepped portico and cabinets:
+// https://assets.architecturaldigest.in/photos/60083060d0435267a8df8856/16%3A9/w_1280%2Cc_limit/COVER7-1366x768.jpg
+// https://www.mapsofindia.com/ci-moi-images/my-india/2015/04/ManSingh-Museum-1.jpg
+// https://static2.tripoto.com/media/filter/nl/img/1666609/TripDocument/1586069831_img_20191123_144310.jpg
+// https://www.mapsofindia.com/maps/rajasthan/images/city-palace/Royal-clothes-on-display-inside-Mubarak-Mahal.jpg
+// https://reassuring-breeze-03b7dee7bc.media.strapiapp.com/DSC_09687_ceaddb9ec0.jpg
+// OSM contributors, OpenFreeMap 20261220_080001_pt 14/11642/6918.
+// Way 170191935, court path 170189410. High confidence in cross outline
+// and public level. East side fitted to approach spur. Portal offset,
+// motion, stair pitch, exhibit positions, seat and lights are estimates.
+// Start 26.92563065,75.82380907 -> sill 26.92564592,75.82372362.
+// Climb straight, turn right at landing, gallery 26.92573256,75.82361568.
+import {handmade} from '../handmade.js'
+import {G} from '../../core.js'
+import {addBench} from '../../benches.js'
+import {LANTERN} from '../../anime/look/palette.js'
+
+const id='osm170191935-mubarak',name='Mubarak Mahal · Textile Gallery (pre-restoration)'
+const angle=Math.atan2(7.98,1.6),c=Math.cos(angle),s=Math.sin(angle)
+const signs=[-1,1],lime='#f4e4c2',sand='#dab275',red='#82372f',ochre='#bc7e48'
+const teak='#533127',brass='#dda84a',ink='#302729',indigo='#303f60'
+const axis=-7.35,sill=10.95,foot=8.6,n=30,run=.3,rise=.168,H=n*rise
+const head=foot-n*run,mid=foot-run*n/2,apron=8.65
+const source='https://ignca.gov.in/Asi_data/84193.pdf#page=191'
+export function apply(data,frame,key,i,j){
+  if(i!==11642||j!==6918)return
+  const [cx,cz]=frame.position(26.92573,75.82363)
+  const world=(x,z)=>[cx+x*c+z*s,cz+z*c-x*s]
+  const local=(x,z)=>[(x-cx)*c-(z-cz)*s,(x-cx)*s+(z-cz)*c]
+  for(const cell of data.cells.values())for(const b of cell.houses){
+    if(!b.rim?.length||b.campusArt||b.authored||b.protected||b.model||b.profile||b.part||b.lift||b.tiered||b.residence)continue
+    const rings=b.rim.map(r=>r.map(p=>local(...p))),ring=rings[0]
+    if(![[-13.38,4.26],[-3.9,-13.39],[13.86,-3.37],[3.74,13.86],[-10.46,10.74]]
+      .every(([a,d])=>ring.some(([x,z])=>Math.hypot(x-a,z-d)<.86)))continue
+    const front=ring.findIndex(([x,z],index)=>{
+      const [u,v]=ring[(index+1)%ring.length]
+      return Math.min(x,u)<axis&&Math.max(x,u)>axis&&Math.abs(z-sill)<.53&&Math.abs(v-sill)<.53
+    })
+    if(front<0)continue
+    const art=visit(world,local,front,rings)
+    if(data.mask){
+      const previous=data.mask.paving
+      data.mask.paving=(x,z)=>art.paved(x,z)||!!previous?.(x,z)
+    }
+    const fits=data.treeFits
+    if(fits)data.treeFits=(x,z,r)=>!art.paved(x,z,r)&&fits(x,z,r)
+    Object.assign(b,handmade,{name,height:10.55,levels:2,anchor:art.door,campusArt:art,
+      colour:sand,tile:lime,shape:'flat',pitched:false,unknown:false})
+    return
+  }
+}
+
+function visit(world,local,front,rings){
+  const [dx,dz]=world(axis,sill)
+  const door={x:dx,z:dz,normal:angle,length:1.96,primary:true}
+  const plans=['G','1'].map((key,i)=>({building:id,id:key,y:i*H,floorLabel:i?'1F':'G',
+    revision:1,estimated:true,partial:true,source,rooms:[],features:[],doors:[],
+    footprints:[],obstacles:[],windows:[],furniture:[],mapOrigin:'generated-collision'}))
+  const [lower,upper]=plans,parts=[],blocks=[],panes=[],lights=[],obstacles=[]
+  function room(f,key,x,z,w,d,title,kind='hall'){
+    f.rooms.push({id:key,x,z,w,d,name:title,kind})
+  }
+  room(lower,'entry',-8.65,foot,2.6,sill-foot,'Entrance')
+  room(lower,'ascending',-8.65,mid,2.6,foot-mid,'','stairs')
+  room(upper,'descending',-8.65,head,2.6,mid-head,'','stairs')
+  room(upper,'landing',-8.65,-2.6,3.05,head+2.6,'Landing')
+  room(upper,'prints',-9.5,-9.4,3.9,6.8,'Sanganer prints','room')
+  room(upper,'textiles',-5.6,-9.4,15.1,18.8,'Textile Gallery','room')
+  lower.doors.push([axis,sill,1.96,0])
+  lower.features.push({id:id+'-court',kind:'exit',name:'Visitor courtyard',x:axis,z:sill,
+    publicEntry:true,outdoors:true,to:[]})
+  upper.doors.push([-5.6,-1.5,0,1.84],[-7.35,-2.6,2.2,0])
+  const link={kind:'stairs',connectionId:id+'-side',estimated:true}
+  lower.features.push({...link,id:id+'-up',x:axis,z:foot-.42,name:'Up to textiles',to:['1'],
+    flights:[{to:'1',runs:[[axis,foot,axis,head,2.6,H,n]]}]})
+  upper.features.push({...link,id:id+'-down',x:axis,z:head+.42,name:'Down to exit',to:['G']})
+  function put(x,z,w,d,lo,hi,color,solid=false){
+    const row={x,z,w,d,lo,hi,color}
+    if(color==='glass')panes.push(row)
+    else parts.push(row)
+    if(solid)blocks.push(row)
+  }
+  // Exterior wall returns flank the recessed opening. The photographed
+  // door is timber; no plate or glass crosses the visitor threshold.
+  for(const k of signs){
+    put(axis+k*2.03,sill,2.1,.32,-.44,4.62,sand,true)
+    put(axis+k*1.16,sill+.2,.24,.31,0,3.45,lime,true)
+    for(const y of [.08,.37,2.89,3.13])put(axis+k*1.16,sill+.2,.39,.46,y,y+.14,ochre)
+    put(axis+k*1.39,sill+.31,.09,.08,.17,3.25,red)
+    put(axis+k*1.39,5.28,.18,11.36,0,H+3.75,lime,true)
+    for(let j=0;j<15;j++){
+      const z=foot-(j+.5)*run*2
+      put(axis+k*1.22,z,.078,run*2,(2*j+1)*rise+.82,(2*j+1)*rise+.92,teak,true)
+      put(axis+k*1.22,z,.066,.066,(2*j+1)*rise,(2*j+1)*rise+.83,teak,true)
+    }
+  }
+  put(axis,sill,2.02,.38,2.85,4.62,lime,true)
+  put(axis,sill,6.18,.36,4.62,10.39,sand,true)
+  put(axis,sill+.42,3.33,.94,3.43,3.61,ochre)
+  put(axis-2.05,sill+.32,1.56,.12,.69,1.6,lime,true)
+  // Tall side stair well: no intermediate plate, overhead beam or roof
+  // contact crosses its 2.36 m clear run. Top return opens to the right.
+  put(axis,-2.65,2.8,.22,0,H,lime,true)
+  put(-8.74,-1.5,.18,2.2,H,H+4.4,lime,true)
+  put(-5.6,4.5,.19,9.95,H,H+4.4,lime,true)
+  put(-5.6,-5.94,.19,6.88,H,H+4.4,lime,true)
+  put(-5.6,-1.5,.23,2.08,H+2.85,H+4.4,ochre,true)
+  put(-7.55,-2.6,3.9,.19,H+2.85,H+4.4,ochre,true)
+  for(const [x,z,w,d] of [[0,-9.4,19,.2],[-9.5,-6,.2,6.8],[9.5,0,.2,18.8],[1.95,9.4,15.1,.2]])
+    put(x,z,w,d,H,H+4.49,lime,true)
+  // Warm teak cabinets and separately glazed faces. The examples are
+  // interpretive flared garments, sashes and hand-block print studies.
+  for(const x of [-2.9,1.9,6.7]){
+    put(x,-8.42,4.69,1.61,H,H+.55,teak,true)
+    put(x,-9.19,4.69,.1,H+.55,H+3.19,teak,true)
+    put(x,-7.65,4.69,.045,H+.55,H+3.19,'glass',true)
+    put(x,-8.42,4.7,1.61,H+3.19,H+3.38,teak,true)
+    for(let k=-1;k<=1;k++)put(x+k*2.31,-7.61,.09,.12,H+.52,H+3.23,teak,true)
+    for(const k of signs){
+      const a=x+k*1.12,tint=k===1?red:indigo
+      for(let j=0;j<11;j++)put(a,-8.41,1.43-j*.088,.52,H+.73+j*.1,H+.83+j*.1,j%5?tint:brass)
+      put(a,-8.41,.56,.35,H+1.83,H+2.49,tint)
+      put(a,-8.41,1.27,.36,H+2.25,H+2.48,tint)
+      put(a,-8.19,.05,.05,H+1.81,H+2.49,brass)
+    }
+    put(x,-8.37,4.3,.31,H+3.11,H+3.17,LANTERN)
+    lights.push([x,H+2.99,-8.1])
+  }
+  for(let j=0;j<3;j++){
+    const z=-4-j*1.9
+    put(-9.21,z,.46,1.82,H+.24,H+2.93,teak,true)
+    put(-8.95,z,.07,1.61,H+.48,H+2.73,j===1?indigo:lime)
+    for(let u=-2;u<=2;u++)for(let v=0;v<6;v++)
+      put(-8.89,z+u*.29,.04,.14,H+.65+v*.34,H+.84+v*.34,(v+u)%2?red:brass)
+    put(-8.79,z,.04,1.8,H+.27,H+2.91,'glass',true)
+  }
+  put(2.7,3.9,6.48,2.38,H,H+.78,teak,true)
+  put(2.7,3.9,6.46,2.36,H+.78,H+1.53,'glass',true)
+  for(let i=0;i<7;i++)put(i*.86+.05,3.9,.75,1.86,H+.8,H+.92,[indigo,ochre,red][i%3])
+  put(2,-3,2.78,.54,H+.38,H+.52,teak,true)
+  for(const k of signs)put(2+k*1.08,-3,.12,.48,H,H+.38,brass,true)
+  for(const [x,y,z] of [[axis,4,9.68],[axis,6.6,4],[axis,9,-1.4],[axis,9,-6],[2,9.1,1],[3,9,6]]){
+    put(x,z,.42,.42,y,y+.12,LANTERN)
+    lights.push([x,y-.11,z])
+  }
+
+  // Treads are supports, not furniture. Store real elevated contact data
+  // across both levels and trace only the clipped objects for each room.
+  const steps=Array.from({length:n},(_,j)=>({z:foot-run*(j+.5),y:rise*(j+1)}))
+  for(const p of blocks){
+    const row=[p.x,p.lo,p.z,p.w,p.hi-p.lo,p.d]
+    obstacles.push(row)
+    for(const f of plans){
+      if(p.lo>=f.y+1.85||p.hi<=f.y+.13)continue
+      for(const r of f.rooms){
+        const a=Math.max(p.x-p.w/2,r.x),b=Math.min(p.x+p.w/2,r.x+r.w)
+        const u=Math.max(p.z-p.d/2,r.z),v=Math.min(p.z+p.d/2,r.z+r.d)
+        if(a>=b||u>=v)continue
+        f.footprints.push({kind:p.hi-p.lo>1.5?'partition':'furniture',points:[[a,u],[b,u],[b,v],[a,v]]})
+        f.obstacles.push([(a+b)/2,p.lo,(u+v)/2,b-a,p.hi-p.lo,v-u])
+      }
+    }
+  }
+  for(const {z} of steps){
+    const f=z>mid?lower:upper
+    f.footprints.push({kind:'step',points:[[axis-1.23,z],[axis+1.23,z],[axis+1.23,z+.035],[axis-1.23,z+.035]]})
+  }
+  // Doorway audit in the open pose, including the two parked leaves.
+  for(const k of signs){
+    const p=[axis+k*.98,0,sill-.49,.078,2.84,.98]
+    lower.obstacles.push(p);obstacles.push(p)
+  }
+  const inside=(x,z,ring)=>{
+    let hit=false
+    for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+      const [a,b]=ring[i],[u,v]=ring[j]
+      if((b>z)!==(v>z)&&x<a+(u-a)*(z-b)/(v-b))hit=!hit
+    }
+    return hit
+  }
+  const voidAt=(x,z)=>rings.slice(1).some(r=>inside(x,z,r))
+  function locate(x,z){
+    if(voidAt(x,z))return
+    const f=(z<=mid||x>=-5.6)?upper:lower
+    const room=f.rooms.find(r=>x>=r.x&&x<=r.x+r.w&&z>=r.z&&z<=r.z+r.d+.0001)
+    return room&&{f,room}
+  }
+  function deck(x,z){
+    if(x>=-5.6)return H
+    if(z>=foot)return 0
+    if(z<=head)return H
+    return rise*Math.min(n,1+Math.floor((foot-z)/run))
+  }
+  let floor,origin,terrain,open=0,last=0
+  const leaves=signs.map(k=>({k}))
+  function sync(p){
+    const a=-p.k*open*Math.PI/2
+    p.c=Math.cos(a);p.s=Math.sin(a)
+    p.x=axis+p.k*(.98-.49*p.c);p.z=sill+p.k*.49*p.s
+    if(p.group)p.group.rotation.y=a
+    if(p.hit&&origin){
+      const [x,z]=world(p.x,p.z)
+      Object.assign(p.hit,{x:x+origin.x,z:z+origin.z,c:Math.cos(angle+a),s:Math.sin(angle+a)})
+    }
+  }
+  leaves.forEach(sync)
+  function update(){
+    const p=G.player?.pos
+    if(!origin||!p)return
+    const [x,z]=local(p.x-origin.x,p.z-origin.z)
+    const now=performance.now(),dt=Math.min(.1,(now-last)/1000)
+    if(dt<.004)return
+    last=now
+    const target=Math.abs(x-axis)<2.75&&Math.abs(z-sill)<3.8&&Math.abs(p.y-origin.y-floor)<2.9?1:0
+    if(open===target)return
+    open+=Math.max(-dt*2.5,Math.min(dt*2.5,target-open))
+    leaves.forEach(sync)
+  }
+  function ramp(x,z){
+    const [u,v]=world(x,z)
+    return floor+(terrain(u,v)-floor)*Math.max(0,(z-sill-.3)/(apron-.3))
+  }
+  const art={id,door,entryId:id+'-court',approach:apron,pitch:-.09,plans,
+    wall(){},roof(){return false},splitContact:i=>i===front,
+    components:lights.map((position,i)=>({id:id+'-light-'+i,glass:false,lightSource:true,
+      light:{kind:'lamp',position,floorId:position[1]>H?'1':'G',color:'#ffdfae',control:'always',groupId:id}})),
+    paved(px,pz,r=0){
+      const [x,z]=local(px,pz)
+      if(Math.abs(x)>16+r||Math.abs(z)>21+r||voidAt(x,z))return false
+      return inside(x,z,rings[0])||(Math.abs(x-axis)<=1.42+r&&z>=sill-r&&z<=sill+apron+r)
+    },
+    blockedAt(px,pz){
+      const [x,z]=local(px,pz)
+      if(Math.abs(x)>16||Math.abs(z)>18||voidAt(x,z))return false
+      update()
+      if(leaves.some(p=>Math.abs((x-p.x)*p.c-(z-p.z)*p.s)<.49&&
+        Math.abs((x-p.x)*p.s+(z-p.z)*p.c)<.039))return true
+      if(!locate(x,z))return inside(x,z,rings[0])&&!(Math.abs(x-axis)<1&&z>=sill)
+      const h=deck(x,z)
+      return blocks.some(p=>p.lo<h+1.85&&p.hi>h+.13&&Math.abs(x-p.x)<p.w/2&&Math.abs(z-p.z)<p.d/2)
+    },
+    walkAt(px,pz){
+      if(floor==null)return
+      const [x,z]=local(px,pz)
+      if(Math.abs(x)>14||Math.abs(z)>20)return
+      update()
+      if(locate(x,z))return floor+deck(x,z)
+      if(Math.abs(x-axis)<=1.42&&z>sill&&z<=sill+apron)return ramp(x,z)
+    },
+    mapAt(px,pz,y){
+      if(floor==null)return
+      const [x,z]=local(px,pz),at=locate(x,z)
+      if(!at||z>=sill||Math.abs(y+terrain(dx,dz)-floor-deck(x,z))>1.75)return
+      return {name,plans,id:at.f.id,x,z,room:at.room.name||'Stairs',planAngle:-angle,obstacles,outline:true}
+    },
+    interior(b,{store,offset,solid,ground}){
+      terrain=ground;origin=offset;floor=ground(dx,dz)+.24
+      if(!store)return
+      function contact(x,z,w,d,lo,hi){
+        const [u,v]=world(x,z),y=offset.y+floor
+        store.add(solid(offset.x+u,offset.z+v,w/2,d/2,angle,y+lo,y+hi,'wall'))
+      }
+      for(const p of blocks)contact(p.x,p.z,p.w,p.d,p.lo,p.hi)
+      for(const {z,y} of steps)contact(axis,z,2.6,run,-.36,y)
+      for(const f of plans)for(const r of f.rooms)if(r.kind!=='stairs')
+        contact(r.x+r.w/2,r.z+r.d/2,r.w,r.d,f.y-.36,f.y)
+      for(const p of leaves){
+        const [x,z]=world(p.x,p.z),y=offset.y+floor
+        p.hit=store.add(solid(x+offset.x,z+offset.z,.49,.039,angle,y,y+2.84,'smooth',
+          {noGrip:true,sweepRadius:2.2}))
+        sync(p)
+      }
+    },
+
+    drawElevation(b,{i,box,quad,T,parent,signs:labels,base:datum,top}){
+      // Keep the mapped terrain outside the ramp and the footprint.
+      // Only the visitor stair and its lower landing need a terrain cut.
+      parent.userData.forumCut=[...world(axis,(sill+head)/2),c,s,1.3,(sill-head)/2]
+      const base=floor??datum+.24
+      const draw=(x,z,w,d,lo,hi,col)=>{
+        const [u,v]=world(x,z)
+        box(u,base+(lo+hi)/2,v,w,hi-lo,d,angle,col)
+      }
+      const r=rings[0],[a,h]=r[i],[u,v]=r[(i+1)%r.length]
+      const length=Math.hypot(u-a,v-h),turn=-Math.atan2(v-h,u-a)
+      function facade(t,depth,y,w,height,d,col){
+        const [x,z]=world(a+(u-a)*t+Math.sin(turn)*depth,h+(v-h)*t+Math.cos(turn)*depth)
+        box(x,base+y,z,w,height,d,angle+turn,col)
+      }
+      // Projecting cornices, carved borders and recessed shuttered bays.
+      if(i!==front)facade(.5,0,(top-base-.6)/2,length,.6+top-base,.26,sand)
+      for(const y of [4.73,5.03,9.7,10.02])
+        facade(.5,0,y,length+.21,.15,.94,y%1<.2?ochre:lime)
+      const count=Math.max(1,Math.round(length/2.15)),bay=length/count
+      for(let j=0;j<count;j++){
+        const t=(j+.5)/count
+        for(const y of i===front?[5.45]:[.51,5.45]){
+          facade(t,0,y+1.37,bay*.78,2.74,.4,lime)
+          facade(t,0,y+1.33,bay*.65,2.59,.45,teak)
+          for(let k=-2;k<=2;k++){
+            const q=t+k*.13/count
+            facade(q,0,y+2.59,.131*bay,.16+.16*(2-Math.abs(k)),.49,teak)
+            facade(q,0,y+.49,.041,.88,.49,ochre)
+          }
+          facade(t,0,y+.81,bay*.7,.085,.54,brass)
+          facade(t,0,y+3.13,bay*.92,.16,.93,lime)
+          for(const k of signs){
+            const q=t+k*.36/count
+            facade(q,0,y+1.43,.1,2.85,.56,lime)
+            facade(q,0,y+2.89,.23,.22,.74,ochre)
+          }
+        }
+      }
+      if(i!==front)return true
+      b.doors.push({...door,y:base})
+      for(const p of parts)draw(p.x,p.z,p.w,p.d,p.lo,p.hi,p.color)
+      for(const {z,y} of steps){
+        draw(axis,z,2.6,run,-.36,y,lime)
+        draw(axis,z+run/2-.022,2.59,.044,y-.014,y+.002,ochre)
+      }
+      for(const f of plans)for(const p of f.rooms)if(p.kind!=='stairs'){
+        draw(p.x+p.w/2,p.z+p.d/2,p.w,p.d,f.y-.36,f.y,lime)
+        for(let k=1;k<p.d;k++)draw(p.x+p.w/2,p.z+k,p.w,.013,f.y,f.y+.003,sand)
+      }
+      if(terrain){
+        function point(x,d){
+          const z=sill+d,[u,v]=world(x,z)
+          return [u,ramp(x,z)+.006,v]
+        }
+        for(let j=0;j<18;j++)for(const k of signs){
+          const x=axis+k*1.42,l=Math.min(x,axis),r=Math.max(x,axis),d=j*apron/18,e=(j+1)*apron/18
+          quad(point(l,d),point(l,e),point(r,e),point(r,d),j<7?red:'#d3b99b')
+        }
+      }
+      const [mx,mz]=world(axis-2.05,sill+.394)
+      labels.push({name:'Textile Gallery',engraved:true,theme:{tint:lime},plaque:base+1.23,
+        letterHeight:.119,projection:.02,front:{a:mx,c:mz,nx:s,nz:c,l:1.54}})
+      const [bx,bz]=world(2,-3)
+      if(origin)addBench(parent,new T.Matrix4().makeRotationY(angle).setPosition(bx,base+H,bz),origin)
+      const root=new T.Group()
+      const [cx,cz]=world(0,0)
+      root.position.set(cx,base,cz)
+      root.rotation.y=angle
+      parent.add(root)
+      const material=new T.MeshStandardMaterial({color:0xe1edef,opacity:.17,transparent:true,
+        roughness:.12,depthWrite:false})
+      const geo=new T.BoxGeometry()
+      const glass=new T.InstancedMesh(geo,material,panes.length)
+      panes.forEach((p,n)=>glass.setMatrixAt(n,new T.Matrix4().makeScale(p.w,p.hi-p.lo,p.d)
+        .setPosition(p.x,(p.hi+p.lo)/2,p.z)))
+      glass.userData.lightSource=false
+      glass.onBeforeRender=update
+      root.add(glass)
+      const wood=new T.MeshStandardMaterial({color:red}),metal=new T.MeshStandardMaterial({color:brass})
+      for(const p of leaves){
+        const group=p.group=new T.Group()
+        group.position.set(axis+p.k*.98,0,sill)
+        root.add(group)
+        for(const [x,y,w,height,d,mat] of [[.49,1.42,.98,2.84,.078,wood],
+          [.84,1.22,.054,.31,.15,metal],[.49,.22,.93,.043,.106,metal],[.49,2.57,.93,.043,.106,metal]]){
+          const mesh=new T.Mesh(geo,mat)
+          mesh.position.set(-p.k*x,y,0)
+          mesh.scale.set(w,height,d)
+          group.add(mesh)
+        }
+        sync(p)
+      }
+      for(const n of [1,4,6,8]){
+        const light=new T.PointLight(0xffdfa5,12,7,2)
+        light.position.set(...lights[n]);root.add(light)
+      }
+      glass.addEventListener('dispose',()=>{geo.dispose();material.dispose();wood.dispose();metal.dispose()})
+      return true
+    }}
+  return art
+}

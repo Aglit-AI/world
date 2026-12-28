@@ -169,6 +169,26 @@ const material=new Map(Object.entries({
 }));
 const paint=(hex,finish)=>/^#[0-9a-f]{6}$/i.test(hex)?hex.toLowerCase():material.get(finish);
 
+// Black Star Square, Accra. These Google Open Buildings detections
+// (Overture 2026-12-16) occupy open concrete on OSM pedestrian way
+// 11529315. Match the individual records, never a district-wide mask.
+// Keep the northern memorial, mapped stands and future surveys.
+const accraParadeDetections=new Set([
+  '7813c2e3-625b-44ce-bb07-9fccb2953e95',
+  '10fab68d-9032-4618-9b5e-f6d8bc965232',
+  '99290c28-aa8c-4337-ab4f-a26e2cf0e99d',
+  'cf1c1f9f-f25e-4fba-b98e-a0b8e5fcd365',
+  '41bc16d2-a4fb-4a0c-ace8-7101db51486f',
+  'eadc7bd2-96c5-4289-8045-84e933514251',
+  'cbfd590c-85cc-48fa-8b75-b18313a5fe6f',
+  '56ad760f-3204-4cee-bbb3-0270d47c62e6',
+  'b5f63b99-288d-4408-aaff-8247ba2e7c85',
+  'c5d4525c-a65a-4fd6-a98d-042639ea4dfc',
+  '11d25e71-c13e-4d38-969b-2ab645a7d2e9',
+  'b796daf6-80d7-45ae-8e7b-bec45500c098',
+  '60fdb27a-d382-4ce7-bbd5-025112ad4cf1'
+]);
+
 // ShapeUtils and streets.js close polygon rings implicitly. Capture the
 // caller's projection before the fetch so a teleport cannot move an old tile
 // into the new frame. The caller owns merging with already-mapped buildings.
@@ -181,6 +201,8 @@ export async function buildingWays(tx,tz,frame,signal){
   try{
     const batches=tileBatches(data,x0,z0,span,(layer,type,tags,paths)=>{
       if(layer!=='building'||type!==3||tags.is_underground||!tags.id||+tags.min_height>=2)return;
+      if(tx===8183&&tz===7939&&tags['@geometry_source']==='Google Open Buildings'&&
+         accraParadeDetections.has(tags.id))return;
       let owner;
       for(const ring of paths){
         if(ring.length<3||ring.length>2048){owner=null;continue}

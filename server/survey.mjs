@@ -13,18 +13,32 @@ function validate(input) {
   if (!topics.has(topic) || typeof landmark !== 'string' || landmark.length>160 ||
       typeof details !== 'string' || !details.trim() || details.length>4000 ||
       !Array.isArray(images) || images.length!==0 || !place) return;
-  const { world,lat,lon,x,z } = place;
+  const { world,lat,lon,x,y,z,body,offset,rotation,site,floor } = place;
   const coords = world==='World' ? [lat,lon] : [x,z];
   if(!coords.every(Number.isFinite))return;
-  if(world==='World' ? Math.abs(lat)>90 || Math.abs(lon)>180 :
-    !['Home','Dream Land'].includes(world) || Math.max(Math.abs(x),Math.abs(z))>1e7)return;
-  // Older anonymous World feedback contains only geographic coordinates.
-  // Lucas also needs the two horizontal axes in the active game frame.
-  if(input.lucas===true&&(!Number.isFinite(x)||!Number.isFinite(z)||Math.max(Math.abs(x),Math.abs(z))>5e7))return;
+  const space=world==='Space';
+  if(space){
+    if(!Number.isFinite(y)||Math.max(Math.abs(x),Math.abs(y),Math.abs(z))>1e25)return;
+    if(offset!==undefined&&(!Array.isArray(offset)||offset.length!==3||!offset.every(Number.isFinite)||body==null))return;
+    if(rotation!==undefined&&(!offset||!Array.isArray(rotation)||rotation.length!==4||!rotation.every(Number.isFinite)))return;
+  }else{
+    if(world==='World' ? Math.abs(lat)>90 || Math.abs(lon)>180 :
+      !['Home','Dream Land'].includes(world) || Math.max(Math.abs(x),Math.abs(z))>1e7)return;
+    // Allow old geographic-only surveys and two-axis Lucas clients.
+    if(input.lucas===true||y!==undefined){
+      if(![x,z].every(Number.isFinite)||Math.max(Math.abs(x),Math.abs(z))>5e7)return;
+      if(y!==undefined&&!Number.isFinite(y))return;
+    }
+  }
+  const frame=space?{body,offset,rotation}:{site,floor};
+  for(const field of space?[body]:[site,floor]){
+    if(field!==undefined&&field!==null&&!(typeof field==='string'&&field.length<=256)&&!Number.isFinite(field))return;
+  }
   if(needsCare(details))return;
   const description=screen(details.trim()).text;
   if(!description)return;
-  return [world,...coords,topic,screen(landmark.trim()).text || '',description];
+  return [world,...coords,topic,screen(landmark.trim()).text || '',description,
+    Number.isFinite(x)?x:null,y??null,Number.isFinite(z)?z:null,JSON.stringify(frame)];
 }
 
 export function surveys({data,origin,hosts=()=>[],accountOf=()=>null,ipOf=req=>req.socket.remoteAddress}){
@@ -47,7 +61,7 @@ export function surveys({data,origin,hosts=()=>[],accountOf=()=>null,ipOf=req=>r
       )`);
       // Keep prior reports anonymous, including older Lucas questions.
       const columns=new Set(connection.prepare('PRAGMA table_info(reports)').all().map(c=>c.name));
-      for(const [name,type] of [['lucas','INTEGER NOT NULL DEFAULT 0'],['player_id','TEXT'],['game_x','REAL'],['game_z','REAL']]){
+      for(const [name,type] of [['lucas','INTEGER NOT NULL DEFAULT 0'],['player_id','TEXT'],['game_x','REAL'],['game_z','REAL'],['game_y','REAL'],['game_frame','TEXT']]){
         if(!columns.has(name))connection.exec(`ALTER TABLE reports ADD COLUMN ${name} ${type}`);
       }
       connection.exec('CREATE INDEX IF NOT EXISTS reports_by_player ON reports(player_id) WHERE player_id IS NOT NULL; COMMIT');
@@ -103,8 +117,8 @@ export function surveys({data,origin,hosts=()=>[],accountOf=()=>null,ipOf=req=>r
       // Read the verified session only after the last await. The requester
       // cannot submit a player ID on behalf of another user.
       const player=lucas?accountOf(req)??null:null;
-      db.prepare(`INSERT INTO reports(world,lat_or_x,lon_or_z,topic,landmark,details,lucas,player_id,game_x,game_z)
-        VALUES(?,?,?,?,?,?,?,?,?,?)`).run(...row,lucas?1:0,player,lucas?input.place.x:null,lucas?input.place.z:null);
+      db.prepare(`INSERT INTO reports(world,lat_or_x,lon_or_z,topic,landmark,details,game_x,game_y,game_z,game_frame,lucas,player_id)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`).run(...row,lucas?1:0,player);
       reply(201);
     }catch{reply(503);}
     finally{active--;}

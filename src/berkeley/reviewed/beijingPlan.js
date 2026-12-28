@@ -1,1 +1,88 @@
-export default {"kind":"parts","title":"Hall of Supreme Harmony","center":[39.9158956,116.3908139],"footprint":[[-32.87,20.71],[-11.36,20.13],[0.65,19.82],[9.92,19.56],[33.92,18.93],[33.73,11.73],[33.68,9.59],[32.87,-20.7],[-0.54,-19.81],[-33.92,-18.93],[-33.09,12.15],[-33.05,13.84]],"parts":[{"b":[0.0,0.0,66.82,39.65,-0.02646],"y":[0,9.0],"m":"stone"},{"b":[0.02,0.0,61.83,34.65,-0.02392],"y":[0,21.0],"w":"firebrick"},{"b":[0.01,0.0,59.84,32.65,-0.02397],"y":[27.0,41.0],"s":"hipped","m":"roof_tiles","h":14.0,"r":"#FB994D"},{"b":[0.01,0.0,52.84,25.66,-0.02378],"y":[0,27.0]},{"b":[-0.43,-16.28,66.82,7.07,-0.02646],"y":[21.0,24.0],"s":"skillion","m":"roof_tiles","h":3.0,"r":"#FB994D","a":358.0,"p":[[26.12,-13.45],[29.53,-17.03],[32.87,-20.7],[-0.54,-19.81],[-33.92,-18.93],[-30.28,-15.6],[-26.71,-12.2]]},{"b":[0.43,16.29,66.82,7.07,-0.02653],"y":[21.0,24.0],"s":"skillion","m":"roof_tiles","h":3.0,"r":"#FB994D","a":178.0,"p":[[-26.09,13.46],[-32.87,20.71],[-11.36,20.13],[0.65,19.82],[9.92,19.56],[33.92,18.93],[26.73,12.2]]},{"b":[-29.88,0.79,39.65,7.03,1.54434],"y":[21.0,24.0],"s":"skillion","m":"roof_tiles","h":3.0,"r":"#FB994D","a":268.0,"p":[[-32.87,20.71],[-29.5,17.04],[-26.09,13.46],[-26.71,-12.2],[-30.28,-15.6],[-33.92,-18.93],[-33.09,12.15],[-33.05,13.84]]},{"b":[29.9,-0.8,39.64,7.01,1.54472],"y":[21.0,24.0],"s":"skillion","m":"roof_tiles","h":3.0,"r":"#FB994D","a":88.0,"p":[[26.73,12.2],[33.92,18.93],[33.73,11.73],[33.68,9.59],[32.87,-20.7],[29.53,-17.03],[26.12,-13.45]]},{"b":[32.45,10.69,2.52,2.15,-0.02651],"y":[0,17.0],"s":"gabled","m":"roof_tiles","h":1.0,"r":"#FB994D","w":"firebrick"},{"b":[-31.84,12.96,2.48,1.69,-0.02697],"y":[0,17.0],"s":"gabled","m":"roof_tiles","h":1.0,"r":"#FB994D","w":"firebrick"}]};
+const hall = {"kind":"parts","title":"Hall of Supreme Harmony","center":[39.9158956,116.3908139],"footprint":[[-32.87,20.71],[-11.36,20.13],[0.65,19.82],[9.92,19.56],[33.92,18.93],[33.73,11.73],[33.68,9.59],[32.87,-20.7],[-0.54,-19.81],[-33.92,-18.93],[-33.09,12.15],[-33.05,13.84]],"parts":[{"b":[0.0,0.0,66.82,39.65,-0.02646],"y":[0,9.0],"m":"stone"},{"b":[0.02,0.0,61.83,34.65,-0.02392],"y":[0,21.0],"w":"firebrick"},{"b":[0.01,0.0,59.84,32.65,-0.02397],"y":[27.0,41.0],"s":"hipped","m":"roof_tiles","h":14.0,"r":"#FB994D"},{"b":[0.01,0.0,52.84,25.66,-0.02378],"y":[0,27.0]},{"b":[-0.43,-16.28,66.82,7.07,-0.02646],"y":[21.0,24.0],"s":"skillion","m":"roof_tiles","h":3.0,"r":"#FB994D","a":358.0,"p":[[26.12,-13.45],[29.53,-17.03],[32.87,-20.7],[-0.54,-19.81],[-33.92,-18.93],[-30.28,-15.6],[-26.71,-12.2]]},{"b":[0.43,16.29,66.82,7.07,-0.02653],"y":[21.0,24.0],"s":"skillion","m":"roof_tiles","h":3.0,"r":"#FB994D","a":178.0,"p":[[-26.09,13.46],[-32.87,20.71],[-11.36,20.13],[0.65,19.82],[9.92,19.56],[33.92,18.93],[26.73,12.2]]},{"b":[-29.88,0.79,39.65,7.03,1.54434],"y":[21.0,24.0],"s":"skillion","m":"roof_tiles","h":3.0,"r":"#FB994D","a":268.0,"p":[[-32.87,20.71],[-29.5,17.04],[-26.09,13.46],[-26.71,-12.2],[-30.28,-15.6],[-33.92,-18.93],[-33.09,12.15],[-33.05,13.84]]},{"b":[29.9,-0.8,39.64,7.01,1.54472],"y":[21.0,24.0],"s":"skillion","m":"roof_tiles","h":3.0,"r":"#FB994D","a":88.0,"p":[[26.73,12.2],[33.92,18.93],[33.73,11.73],[33.68,9.59],[32.87,-20.7],[29.53,-17.03],[26.12,-13.45]]},{"b":[32.45,10.69,2.52,2.15,-0.02651],"y":[0,17.0],"s":"gabled","m":"roof_tiles","h":1.0,"r":"#FB994D","w":"firebrick"},{"b":[-31.84,12.96,2.48,1.69,-0.02697],"y":[0,17.0],"s":"gabled","m":"roof_tiles","h":1.0,"r":"#FB994D","w":"firebrick"}]};
+
+// South court, in the existing plinth frame. Keep the first stone part:
+// it sets both eave alignment and the height of the column bases.
+const [, , width, depth, angle] = hall.parts[0].b;
+const c = Math.cos(angle), s = Math.sin(angle);
+function marble(x, z, w, d, bottom, top, color, carving) {
+  hall.parts.push({ b: [x*c-z*s, x*s+z*c, w, d, angle], y: [bottom, top], w: color, carving });
+  return hall.parts[hall.parts.length-1];
+}
+
+// Taihe Dian south stair · 2026-12-28. Reviewed against the public plan
+// https://img.dpm.org.cn/static/themes/image/xf/map3.jpg and OSM 638449347
+// https://tiles.openfreemap.org/planet/20261220_080001_pt/14/13489/6207.pbf
+// https://intl.dpm.org.cn/hallsinfo/374.html (three terraces and imperial way)
+// Keep the registered axes and 59 m deck front. Riser sizes and offsets
+// are estimates. The first .13 m of stone spans the cheek, only the
+// narrow carved guard continues above it. The same slope drives contacts.
+function balustrade(x, z, run, alongZ, floor) {
+  const w = alongZ ? 1 : run, d = alongZ ? run : 1;
+  marble(x,z,w,d,floor,floor+.13,'#cfc5b2',alongZ?'return':'face');
+  marble(x,z,alongZ ? .34:w,alongZ?d:.34,floor+.13,floor+.86,'#eee6d6','span').taiheMember=true;
+  const bays = Math.max(1, Math.round((run-1)/2.4));
+  for (let i=0; i<=bays; i++) {
+    const u = (run-1)*(i/bays-.5);
+    // Small round finials are trim, contained within the rail footprint.
+    marble(x+(alongZ ? 0 : u), z+(alongZ ? u : 0), .39, .39,
+      floor+.86, floor+1.215, '#e5dcc9', 'span').taiheMember=true;
+  }
+}
+
+// Three estimated terrace setbacks. Terrace contacts and render share
+// 0/3/6/9 m datums. Each 65 mm nosing sits on its own riser core.
+// End of each 5.6 m walking run butts the next landing. No change to
+// the outdoor map, starting point, existing court paving or hall doors.
+const back = depth/2;
+const rise = .2, going = .4, steps = 15;
+for (let tier=0; tier<3; tier++) {
+  const face = 59 - going + (2-tier)*8, base = tier*3;
+  const span = width - tier*2;
+  // The deck itself forms the last riser. No coincident tread on its top.
+  const landing = face + going, floor = base + steps*rise;
+  marble(0, (landing+back)/2, span, landing-back, base, floor, '#cec6b6');
+
+  // Butt each exposed tread to the next riser, including the deck.
+  // 6.2 m between the inner edges at 7.9 and 14.1 on either side.
+  for (let i=0; i<steps; i++) {
+    const front = face + (steps-i)*going;
+    const height = base + (i+1)*rise;
+    if (i<steps-1) {
+      for (const side of [-1,1]) {
+        marble(side*11, front-going/2, 6.2, going, base, height,
+          i%2 ? '#ddd6c8' : '#e4ddcf').stair=true;
+      }
+    }
+  }
+  // A continuous imperial stone, not another visitor staircase.
+  const axial=marble(0,face+steps*going/2,5,steps*going,base,floor+.55,'#c7b79f','imperial');
+  axial.grade=a=>a*rise/going;
+  for(const sign of [-1,1]){
+    const edge=marble(sign*2.27,face+steps*going/2,.18,steps*going,base,floor+.62,'#eee6d6','span');
+    edge.grade=axial.grade;
+    edge.taiheMember=true;
+  }
+  for (const side of [-1,1]) {
+    for (const x of [7.4,14.6]) {
+      const length=steps*going, mid=face+length/2;
+      const grade=a=>rise+(floor-base-rise)*Math.max(0,Math.min(1,a/(length-going)));
+      const cheek=marble(side*x,mid,1,length,base,floor+.13,'#e8dfcf','flight');
+      cheek.grade=grade;
+      const guard=marble(side*x,mid,.34,length,base,floor+.86,'#eee6d6','span');
+      guard.grade=grade;
+      guard.taiheMember=true;
+      for(let j=0;j<=3;j++){
+        const a=.22+j*(length-.44)/3,h=base+grade(a);
+        marble(side*x,face+length-a,.39,.39,h+.74,h+1.215,'#eee6d6','span').taiheMember=true;
+      }
+    }
+    // Return the front parapet along each drop, keeping both six-metre
+    // visitor openings clear through the landings and onto the terrace.
+    const length = span/2-14.1;
+    balustrade(side*(14.1+length/2), face-.5, length, false, floor);
+    const run = face-1-back;
+    balustrade(side*(span/2-.5), back+run/2, run, true, floor);
+    balustrade(side*5.3, face-.5, 5.2, false, floor);
+  }
+}
+export default hall;

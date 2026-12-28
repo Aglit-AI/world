@@ -1,0 +1,426 @@
+// map-ref: q1419469-iziko-national-gallery
+// Iziko South African National Gallery, Cape Town. Partial ground floor, 2026-12-28.
+// https://www.iziko.org.za/wp-content/uploads/2024/05/2.1-Architectural-Specification-and-drawings-for-Iziko-SA-National-Gallery-ISANG.pdf#page=19
+// Osmond Lange B.02, March 2023 tender: 11 steps in two flights, covered
+// concrete tile entry FFL 26.680, D110, 109/108 and D113 to Gallery 1 (112),
+// timber FFL 26.830. Gallery 22.600 x 7.830 m, crown 8.600, foyer crown 6.150.
+// https://www.iziko.org.za/museums/south-african-national-gallery/
+// https://www.capetownccid.org/sites/default/files/styles/node/public/2023-07/SA%20National%20Gallery%20%282%29.jpg?itok=YSKgDgTQ
+// https://elanatsui.art/cms/2018/06/Iziko-National-Gallery-Meyina-2018-Photo-courtesy-of-Andrea-Lewis.jpg
+// CCID (July 2023 path) and Andrea Lewis 2018: white portico, fluted pair,
+// reliefs, timber doors, broad stone stair, red paving. Rotating banners omitted.
+// https://www.kensingtonplace.co.za/wp-content/uploads/2019/06/South-African-National-Gallery.jpg
+// Interior reference for finishes and bench only (room uncertain). Display
+// colours are original studies, not a reconstruction of a current hanging.
+// OpenFreeMap 20261220_080001_pt 14/9030/9835 building ring + court.
+// Portico midpoint -33.92895545,18.41714146. Approach -33.92888427,18.41704389
+// facing 131.32 degrees to D110 -33.92897959,18.41717455. Reverse 311.32.
+// Fynbos owns Numinous Beast and the lawn sculptures. Preserve their foundations.
+// Estimated flight rise, paving limits, door travel, fittings and roof profile.
+// No street panorama verified. Closed side galleries, court and offices out of scope.
+import {handmade} from '../handmade.js'
+import {G} from '../../core.js'
+import {addBench} from '../../benches.js'
+import {LANTERN} from '../../anime/look/palette.js'
+
+const id='Q1419469',name='Iziko South African National Gallery'
+const s=-.751,c=-Math.sqrt(1-s*s),angle=Math.atan2(s,c)
+const lime='#f3efe3',chalk='#fffcf1',plinth='#ab9e8e',oak='#673f2c',brass='#b48a4a'
+const iron='#363635',slate='#7c7771',signs=[-1,1],entry=4.07,inner=7.82
+const rise=.16,porch=-.15,grade=porch-11*rise
+const courtHalf=6.9,end=14,foot=5.1
+export function apply(data,frame,key,i,j){
+  if(i!==9030||j!==9835)return
+  const [cx,cz]=frame.position(-33.9293,18.4174)
+  const ox=cx-23.88,oz=cz-38.355
+  const world=(x,z)=>[ox+c*x+s*z,oz+c*z-s*x]
+  const local=(x,z)=>[c*(x-ox)-s*(z-oz),s*(x-ox)+c*(z-oz)]
+  for(const cell of data.cells.values())for(const b of cell.houses){
+    if(!b.rim?.length||Math.hypot(b.x-cx,b.z-cz)>60)continue
+    const ring=b.rim[0]
+    if(![[-28.34,-33.15],[-19.42,-43.56],[-3.07,-60.41],[42.02,-5.9],
+      [-43.7,-14.82],[2.87,26.3]].every(([u,v])=>
+      ring.some(([x,z])=>Math.hypot(x-cx-u,z-cz-v)<1.25)))continue
+    if(b.campusArt||b.authored||b.protected||b.profile||b.model||b.part||b.lift||b.tiered||b.residence)return
+    const rim=ring.map(p=>local(...p))
+    const front=rim.findIndex(([x,z],n)=>{
+      const [u,v]=rim[(n+1)%rim.length]
+      return Math.abs(z)<.55&&Math.abs(v)<.55&&Math.abs(x-u)>13&&Math.abs(x+u)<1
+    })
+    if(front<0)return
+    const art=gallery(world,local,rim,front)
+    Object.assign(b,handmade,{name,anchor:art.door,campusArt:art,height:11.4,
+      levels:1,shape:'flat',pitched:false,unknown:false,colour:lime,tile:slate})
+    const previous=data.mask?.paving
+    if(data.mask)data.mask.paving=(x,z)=>{
+      if(previous?.call(data.mask,x,z))return true
+      const [u,v]=local(x,z)
+      return art.paved(u,v)
+    }
+    return
+  }
+}
+
+function gallery(world,local,rim,front){
+  // d increases inward. z=-d throughout rendering, contacts and plan.
+  const [dx,dz]=world(0,-entry),width=.84
+  const door={x:dx,z:dz,length:2*width,normal:angle,primary:true}
+  const rooms=[],features=[],doors=[],pieces=[],blocks=[],panes=[],steps=[],lights=[],seats=[]
+  const plan={building:id,id:'G',floorLabel:'G',revision:1,y:0,estimated:true,partial:true,
+    source:'https://www.iziko.org.za/wp-content/uploads/2024/05/2.1-Architectural-Specification-and-drawings-for-Iziko-SA-National-Gallery-ISANG.pdf#page=19',
+    rooms,features,doors,footprints:[],windows:[],furniture:[]}
+  const plans=[plan]
+  function room(key,x,w,a,b,label){
+    rooms.push({id:key,name:label,x,z:-b,w,d:b-a,kind:key==='109'?'hall':'room'})
+  }
+  room('109',-3.12,6.24,entry,8.35,'Entrance foyer')
+  room('108',3.12,3.02,4.46,7.32,'Reception')
+  room('112',-11.3,22.6,8.35,16.18,'Gallery 1')
+  const locate=(x,z)=>rooms.find(r=>x>=r.x&&x<=r.x+r.w&&z>=r.z&&z<=r.z+r.d+.00001)
+  function paved(x,z){
+    return z>=0&&z<=end&&Math.abs(x)<=courtHalf||
+      z<0&&z>=-entry&&Math.abs(x)<=2.6||!!locate(x,z)
+  }
+  features.push({id:id+'-main',kind:'exit',x:0,z:-entry,name:'Company’s Garden',to:[],publicEntry:true,outdoors:true})
+  for(const d of [entry,inner])doors.push([0,-d,width*2,0])
+  function add(x,d,y,w,h,t,color,solid=false){
+    const p={x,z:-d,y,w,h,t,color}
+    if(color==='glass')panes.push(p)
+    else pieces.push(p)
+    if(solid)blocks.push(p)
+    return p
+  }
+  function wall(x,d,w,t,h,color=lime,low=0){
+    return add(x,d,low+h/2,w,h,t,color,true)
+  }
+  // B.02 shows six lower and five upper risers, separated by a landing.
+  const edges=[foot,4.8,4.5,4.2,3.9,3.6,2.5,2.2,1.9,1.6,1.3,0]
+  for(let n=0;n<11;n++){
+    const hi=edges[n],lo=edges[n+1],y=grade+(n+1)*rise
+    steps.push(add(0,-(hi+lo)/2,(grade-.3+y)/2,7.92,y-grade+.3,hi-lo,plinth))
+    add(0,-hi+.028,y+.003,7.91,.006,.054,slate)
+  }
+  for(const k of signs){
+    for(const p of steps){
+      const y=p.y+p.h/2+.32
+      wall(k*4.16,-p.z,.4,p.t,y-grade+.4,slate,grade-.4)
+      add(k*4.16,-p.z,y,.45,.07,p.t,plinth)
+    }
+    // Office windows W106 and W107 flank the recessed portico.
+    wall(k*3.32,.06,1.44,.32,9.9,lime,grade-.35)
+    wall(k*6.15,.06,1.42,.32,9.9,lime,grade-.35)
+    wall(k*4.74,.06,1.4,.32,.85-grade,plinth,grade-.35)
+    wall(k*4.74,.06,1.4,.32,4.53,lime,2.85)
+    add(k*4.74,.06,1.675,1.4,2.35,.045,'glass',true)
+    for(const u of [-.68,0,.68])add(k*4.74+u,.01,1.675,.06,2.35,.15,oak)
+    for(const y of [.51,1.9,2.84])add(k*4.74,.01,y,1.42,.065,.15,oak)
+    wall(k*2.72,2.05,.25,3.85,7.1,lime,porch)
+    wall(k*2.18,.43,.76,.76,.55,plinth,porch)
+    blocks.push({x:k*2.18,z:-.43,w:.72,t:.72,y:3.185,h:5.57})
+    wall(k*2.18,.43,.66,.66,.29,chalk,5.97)
+    for(let i=0;i<12;i++){
+      const a=i*Math.PI/6
+      add(k*2.18+.328*Math.cos(a),.43+.328*Math.sin(a),3.185,.07,5.57,.07,chalk)
+    }
+    for(const y of [.37,.49,5.86,6])add(k*2.18,.43,y,.81,.13,.81,lime)
+  }
+  add(0,1.84,porch-.24,5.2,.48,3.68,plinth)
+  for(let i=0;i<8;i++)for(let j=0;j<6;j++)
+    add((i-3.5)*.65,(j+.5)*3.68/6,porch+.006,.638,.012,.6,(i+j)%2?'#d3c9b9':'#ccc1b2')
+  wall(0,1.86,5.2,3.72,.24,lime,6.63)
+  wall(0,.05,5.2,.86,1.21,lime,6.17)
+  for(const [y,h,w] of [[7.39,.24,14.06],[7.61,.12,14.34],[7.82,.31,13.8],[8.04,.16,14.2]])
+    add(0,.02,y,w,h,.77,chalk)
+  wall(0,.07,13.72,.38,1.38,lime,8.12)
+  for(let i=-11;i<=11;i++)add(i*.55,-.38,7.14,.29,.25,.19,plinth)
+  // Two 3 m double door openings. Fixed shoulders extend through the
+  // full wall depth so closed offices cannot be entered along a return.
+  for(const d of [entry,inner]){
+    const t=d===entry?.78:1.06
+    for(const k of signs){
+      wall(k*(6.42+width)/2,d,6.42-width,t,6.15)
+      for(const f of signs)add(k*(width+.05),d+f*t/2,1.53,.105,3.06,.09,oak)
+    }
+    wall(0,d,2*width,t,3.15,lime,3)
+    add(0,d,2.99,1.68,.06,t,oak)
+  }
+  add(0,entry-.195,porch-.12,5.2,.24,.39,plinth)
+  wall(-3.25,5.89,.26,2.86,6.15)
+  wall(6.27,5.89,.26,2.86,6.15)
+  wall(0,5.87,12.6,3.68,.2,chalk,6.15)
+  wall(2.72,6.32,.61,2,1.02,oak)
+  add(2.72,6.32,1.06,.71,.09,2,plinth)
+  for(let i=0;i<17;i++)add(2.408,5.43+i*.111,.48,.025,.87,.035,'#986844')
+  // Timber floors and the doorway reveals share the ground datum.
+  for(const r of rooms){
+    const x=r.x+r.w/2,d=-r.z-r.d/2
+    add(x,d,-.14,r.w,.28,r.d,'#8e6346')
+    const n=Math.ceil(r.d/.22)
+    for(let i=0;i<n;i++)add(x,d-r.d/2+(i+.5)*r.d/n,.003,r.w,.006,r.d/n-.006,
+      ['#ad7753','#bc8961','#b7815c','#ab7856'][i%4])
+  }
+  // Close the boundary of this partial visit at the real cross-doors.
+  wall(0,16.35,22.94,.34,8.6)
+  for(const k of signs){
+    wall(k*11.47,12.265,.34,7.83,8.6)
+    wall(k*8.86,8.18,4.88,.34,8.6)
+    wall(k*3.21,8.18,6.42,.34,2.45,lime,6.15)
+    add(k*.55,16.165,1.5,1.09,3,.05,oak)
+    for(const f of signs)add(k*11.28,12.26+f*.55,1.425,.05,2.85,1.09,oak)
+    for(const d of [8.39,16.14])for(const h of [.13,4.52,5.55]){
+      const half=d<10&&h<3?1.08:0
+      add(k*(11.3+half)/2,d,h,11.3-half,.14,.09,h<1?oak:chalk)
+    }
+    // Closed framed works stand off the plaster. No invented external view.
+    for(let n=0;n<4;n++){
+      const x=k*(2.52+n*2.36),h=[1.24,1.76,1.06,1.61][n]
+      for(const f of signs){
+        const d=12.265+f*3.84
+        add(x,d,1.72,1.63,h,.09,oak)
+        add(x,d-f*.05,1.72,1.49,h-.14,.025,lime)
+        for(let j=0;j<4;j++)add(x+(j-1.5)*.33,d-f*.071,1.72,.33,h-.32,.02,
+          ['#a84431','#c7974f','#456362','#3d3646','#e2cb9a'][(n+j+(f+k+2))%5])
+        add(x+.96,d,1.31,.18,.11,.05,chalk)
+      }
+    }
+    const seat=wall(5.9*k,12.27,2.5,.57,.1,oak,.37)
+    seats.push(seat)
+    for(const t of signs)wall(5.9*k+t*.93,12.27,.12,.5,.37,iron)
+    for(const x of [2,6,10]){
+      add(x*k,12.265,6.92,.06,1.3,.06,iron)
+      add(x*k,12.265,6.27,.08,.08,6.3,iron)
+      for(const d of [9.4,15.1]){
+        add(x*k,d,6.12,.23,.26,.23,iron)
+        add(x*k,d,5.976,.2,.035,.2,LANTERN)
+        lights.push([x*k,5.85,-d])
+      }
+    }
+  }
+  // Coved section rising to the 8.6 m crown.
+  for(let i=0;i<31;i++){
+    const t=(i+.5)/31*2-1,h=5.67+2.93*Math.sqrt(1-t*t)
+    add(0,12.265+t*7.83/2,(8.79+h)/2,22.6,8.79-h,7.83/31,chalk)
+  }
+  for(const d of [1.98,5.91]){
+    add(0,d,5.48,.05,d<3?2.3:1.34,.05,iron)
+    add(0,d,4.36,.52,.22,.52,brass)
+    add(0,d,4.23,.45,.05,.45,LANTERN)
+    lights.push([0,4.12,-d])
+  }
+  const groundBlocks=blocks.filter(p=>p.y-p.h/2<1.95)
+  const obstacles=[]
+  for(const p of groundBlocks)for(const r of rooms){
+    const x0=Math.max(p.x-p.w/2,r.x),x1=Math.min(p.x+p.w/2,r.x+r.w)
+    const z0=Math.max(p.z-p.t/2,r.z),z1=Math.min(p.z+p.t/2,r.z+r.d)
+    if(x1<x0-.0001||z1<z0-.0001)continue
+    // A wall flush against the outside of a slab has only an edge in
+    // common. Ink that edge inside the plan without obstructing the room.
+    const edgeX=x1-x0<.001,edgeZ=z1-z0<.001
+    if(edgeX&&edgeZ)continue
+    const a=edgeX?Math.max(r.x,x0-.04):x0,b=edgeX?Math.min(r.x+r.w,x1+.04):x1
+    const u=edgeZ?Math.max(r.z,z0-.04):z0,v=edgeZ?Math.min(r.z+r.d,z1+.04):z1
+    const points=[[a,u],[b,u],[b,v],[a,v]]
+    plan.footprints.push({kind:p.h>2?'partition':'furniture',points})
+    if(edgeX||edgeZ)continue
+    obstacles.push([(x0+x1)/2,0,(z0+z1)/2,x1-x0,p.h,z1-z0])
+  }
+  const fixed=obstacles.length
+  const leaves=[entry,inner].flatMap(d=>signs.map(k=>({
+    d,k,pivot:k*width,x:k*width/2,z:-d,w:width,t:.08,h:3,r:0,open:0
+  })))
+  function project(){
+    obstacles.length=fixed
+    for(const p of leaves){
+      const a=Math.cos(p.r),b=Math.sin(p.r),n=p.open>0&&p.open<1?5:1
+      for(let i=0;i<n;i++){
+        const u=((i+.5)/n-.5)*width
+        obstacles.push([p.x+a*u,0,p.z-b*u,Math.abs(a)*width/n+Math.abs(b)*p.t,3,
+          Math.abs(b)*width/n+Math.abs(a)*p.t])
+      }
+    }
+  }
+  project()
+  function reviewObstacles(){
+    if(!leaves.every(l=>l.hit&&l.group))return obstacles
+    return obstacles.slice(0,fixed).concat(leaves.map(l=>[l.pivot,0,-l.d+width/2,l.t,3,width]))
+  }
+  let terrain,floor,origin,last=0
+  function update(){
+    const p=G.player?.pos
+    if(!origin||!p)return
+    const [x,z]=local(p.x-origin.x,p.z-origin.z),y=p.y-origin.y-floor
+    if(y>-.55&&y<5.85&&z<0&&paved(x,z))G.env.indoors=true
+    const now=performance.now()
+    if(now-last<5)return
+    const amount=Math.min(.09,(now-last)/1000)*3.7
+    last=now
+    let changed=false
+    for(const l of leaves){
+      const target=Math.abs(x)<2.4&&Math.abs(z+l.d)<3.25&&Math.abs(y)<2.8?1:0
+      if(target===l.open)continue
+      changed=true
+      l.open+=Math.max(-amount,Math.min(amount,target-l.open))
+      l.r=l.k*Math.PI*.5*l.open*l.open*(3-2*l.open)
+      l.x=l.pivot-l.k*width/2*Math.cos(l.r)
+      l.z=-l.d+l.k*width/2*Math.sin(l.r)
+      if(l.group)l.group.rotation.y=l.r
+      if(l.hit){
+        const [u,v]=world(l.x,l.z)
+        l.hit.x=u+origin.x
+        l.hit.z=v+origin.z
+        l.hit.c=Math.cos(angle+l.r)
+        l.hit.s=Math.sin(angle+l.r)
+      }
+    }
+    if(changed)project()
+  }
+  function contact(p,x,z){
+    const a=x-p.x,b=z-p.z,C=Math.cos(p.r||0),S=Math.sin(p.r||0)
+    return Math.abs(a*C-b*S)<p.w/2&&Math.abs(a*S+b*C)<p.t/2
+  }
+  function paving(x,z){
+    const [u,v]=world(x,z)
+    const weight=Math.min(1,(end-z)/2,(courtHalf-Math.abs(x))/1.8)
+    const ground=terrain(u,v)
+    return ground+(floor+grade-ground)*weight+.016*Math.max(0,weight)
+  }
+  function datum(ground){
+    const [u,v]=world(0,foot)
+    let y=ground(u,v)+.045-grade
+    for(const r of rooms)for(let a=0;a<=4;a++)for(let n=0;n<=3;n++)
+      y=Math.max(y,ground(...world(r.x+r.w*a/4,r.z+r.d*n/3))+.09)
+    return y
+  }
+  return {id,door,paved,entryId:id+'-main',approach:16.07,pitch:-.1,
+    wall(){},roof(){return false},splitContact:i=>i===front,
+    components:[{id:'office',glass:true,lightSource:false},...lights.map((position,i)=>({
+      id:'pendant-'+i,glass:false,lightSource:true,
+      light:{kind:'lamp',position,floorId:'G',color:'#ffe6bf',control:'always',groupId:id}}))],
+    blockedAt(px,pz){
+      const [x,z]=local(px,pz)
+      if(Math.abs(x)>40||z>15||z< -75)return false
+      update()
+      if(groundBlocks.some(p=>contact(p,x,z))||leaves.some(p=>contact(p,x,z)))return true
+      if(paved(x,z))return false
+      let inside=false
+      for(let i=0,j=rim.length-1;i<rim.length;j=i++){
+        const [a,b]=rim[i],[u,v]=rim[j]
+        if((b>z)!==(v>z)&&x<(u-a)*(z-b)/(v-b)+a)inside=!inside
+      }
+      return inside
+    },
+    walkAt(px,pz){
+      if(floor==null)return
+      const [x,z]=local(px,pz)
+      if(!paved(x,z))return
+      update()
+      if(z<=-entry)return floor
+      if(z<=0)return floor+porch
+      if(z<=foot&&Math.abs(x)<=3.96){
+        const n=edges.findIndex(edge=>edge<z)
+        return floor+grade+n*rise
+      }
+      return paving(x,z)
+    },
+    mapAt(px,pz,y){
+      if(floor==null)return
+      const [x,z]=local(px,pz),r=locate(x,z),feet=y+terrain(dx,dz)-floor
+      if(!r||z>=-entry||feet<-.55||feet>5.8)return
+      return {name,plans,id:'G',room:r.name,x,z,planAngle:-angle,obstacles,reviewObstacles,outline:true}
+    },
+    interior(b,{ground,store,offset,solid}){
+      terrain=ground
+      floor=datum(ground)
+      origin=offset
+      if(!store)return
+      for(const p of [...blocks,...steps]){
+        const [x,z]=world(p.x,p.z),y=offset.y+floor+p.y,stair=steps.includes(p)
+        store.add(solid(x+offset.x,z+offset.z,p.w/2,p.t/2,angle,y-p.h/2,y+p.h/2,
+          stair?'smooth':'wall',stair?{noGrip:true,stair:true}:null))
+      }
+      for(const l of leaves){
+        const [x,z]=world(l.x,l.z),y=offset.y+floor
+        l.hit=store.add(solid(x+offset.x,z+offset.z,width/2,l.t/2,angle+l.r,y,y+3,'smooth',
+          {sweepRadius:1.7,noGrip:true}))
+      }
+    },
+    drawElevation(b,{i,box,quad,T,parent}){
+      if(i!==front)return false
+      const base=floor??b.base-grade
+      b.doors.push({...door,y:base})
+      for(const p of pieces){
+        const [x,z]=world(p.x,p.z)
+        box(x,base+p.y,z,p.w,p.h,p.t,angle,p.color)
+      }
+      if(terrain){
+        const pt=(x,z)=>{
+          const [u,v]=world(x,z)
+          return [u,paving(x,z),v]
+        }
+        // Abut the lowest riser and both cheeks. Taper the perimeter to
+        // the actual garden path rather than adding a raised apron lip.
+        for(const [left,right,start] of [[-courtHalf,-4.36,0],[-4.36,4.36,foot],[4.36,courtHalf,0]]){
+          const nx=Math.ceil((right-left)/.8),nz=Math.ceil((end-start)/.42)
+          for(let j=0;j<nz;j++)for(let n=0;n<nx;n++){
+            const a=left+(right-left)*n/nx,u=left+(right-left)*(n+1)/nx
+            const v=start+(end-start)*j/nz,w=start+(end-start)*(j+1)/nz
+            quad(pt(a,v),pt(a,w),pt(u,w),pt(u,v),['#a96650','#ad7056','#aa6951'][(n+2*j)%3])
+          }
+        }
+      }
+      if(origin)for(const p of seats)addBench(parent,new T.Matrix4().makeRotationY(angle)
+        .setPosition(world(p.x,p.z)[0],base,world(p.x,p.z)[1]),origin)
+      const root=new T.Group()
+      const [u,v]=world(0,0)
+      root.position.set(u,base,v)
+      root.rotation.y=angle
+      parent.add(root)
+      const unit=new T.BoxGeometry(),column=new T.CylinderGeometry(.31,.35,5.57,24)
+      const paint=new T.MeshStandardMaterial({color:lime})
+      const wood=new T.MeshStandardMaterial({color:oak})
+      const inset=new T.MeshStandardMaterial({color:0x865739})
+      const metal=new T.MeshStandardMaterial({color:brass,roughness:.34,metalness:.58})
+      const glass=new T.MeshStandardMaterial({color:0x819899,transparent:true,opacity:.52,depthWrite:false})
+      for(const k of signs){
+        const shaft=new T.Mesh(column,paint)
+        shaft.position.set(k*2.18,3.185,-.43)
+        root.add(shaft)
+      }
+      for(const p of panes){
+        const pane=new T.Mesh(unit,glass)
+        pane.position.set(p.x,p.y,p.z)
+        pane.scale.set(p.w,p.h,p.t)
+        pane.userData.lightSource=false
+        root.add(pane)
+      }
+      for(const l of leaves){
+        const group=l.group=new T.Group()
+        group.position.set(l.pivot,0,-l.d)
+        group.rotation.y=l.r
+        root.add(group)
+        function panel(u,y,z,w,h,t,material){
+          const part=new T.Mesh(unit,material)
+          part.position.set(-l.k*u,y,z)
+          part.scale.set(w,h,t)
+          group.add(part)
+        }
+        panel(width/2,1.5,0,width,3,.06,wood)
+        for(const f of signs){
+          for(const h of [.48,1.5,2.52])panel(width/2,h,.035*f,.6,.75,.01,inset)
+          panel(.727,1.14,.068*f,.035,.39,.068,metal)
+        }
+      }
+      for(const i of [2,9,12,13]){
+        const light=new T.PointLight(0xffe5bf,34,10,2)
+        light.position.set(...lights[i])
+        root.add(light)
+      }
+      // Keep the leaf transform live in both directions after remount.
+      root.children[0].onBeforeRender=update
+      root.children[0].addEventListener('dispose',()=>{
+        for(const m of [unit,column,paint,wood,inset,metal,glass])m.dispose()
+      })
+      return true
+    }
+  }
+}

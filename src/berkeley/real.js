@@ -51,6 +51,7 @@ import * as T from 'three';
 import { C, G, TERRAIN, emit, on, wrapAngle, getBootSave } from '../core.js';
 import {artGuide} from './publicArt.js';
 import {interiorPilot} from './interiorPilot.js';
+import {covers,overlapsColumn} from '../climb/solids.js';
 import { createDistrict } from './district.js';
 
 const origin=new T.Vector3(30000,96,30000);
@@ -116,17 +117,39 @@ async function build(coordinates){
   // Art anchors and their parent blocks share a lifetime. Only refresh this
   // short list on a stream change, never scan the catalog in terrain probes.
   const stephens=list.find(b=>b.name==='Stephens Hall'&&b.x===22.2&&b.z===80.6);
+  const stanley=list.find(b=>b.name==='Stanley Hall'&&b.x===151.3&&b.z===-213.5);
+  const obrienLink=list.find(b=>b.name==="O'Brien Breezeway"&&b.x===-99.2&&b.z===-223.3);
+  let obrienVisit;
+  let stanleyVisit;
   let monumentGeneration=-1,monuments=[],stephensVisit,eshlemanVisit;
+  // Guest coordinate starts have no destination banner. Reuse the actual
+  // mounted viewing station, never a whole monument radius or a city match.
+  let artStation;
+  function stationAt(x,z,height){
+    const q=artStation;
+    if(!q||!q.group.parent?.visible||!q.group.visible||Math.abs(height)>2.5)return;
+    const dx=x-q.view[0],dz=z-q.view[1];
+    if(dx*dx+dz*dz<25)return q.work;
+  }
   function monumentVisits(){
     const esh=frame.home?root.userData.eshleman:null;
-    if(monumentGeneration!==roads.artGeneration||stephensVisit!==stephens?.mountedFloor||eshlemanVisit!==esh){
+    if(obrienVisit!==(frame.home?obrienLink?.mountedFloor:null)||stanleyVisit!==stanley?.mountedFloor||monumentGeneration!==roads.artGeneration||stephensVisit!==stephens?.mountedFloor||eshlemanVisit!==esh){
       stephensVisit=stephens?.mountedFloor;
       monumentGeneration=roads.artGeneration;
       const active=new Set();
+      stanleyVisit=stanley?.mountedFloor;
+      if(stanleyVisit)active.add(stanleyVisit);
+      obrienVisit=frame.home?obrienLink?.mountedFloor:null;
+      if(obrienVisit)active.add(obrienVisit);
       if(stephensVisit)active.add(stephensVisit);
       eshlemanVisit=esh;
       if(esh)active.add(esh);
-      for(const {group} of roads.artPoints()){
+      artStation=undefined;
+      for(const anchor of roads.artPoints()){
+        const {group}=anchor;
+        // Cóatl (UNAM) and Vrihat Samrat Yantra (Jantar Mantar).
+        if((anchor.id==='maguey-4143247400'||anchor.id==='deccan-102878289')&&
+           anchor.view&&anchor.work?.name)artStation=anchor;
         const visit=group.userData.monumentVisit;
         if(visit)active.add(visit);
       }
@@ -333,7 +356,7 @@ async function build(coordinates){
     const discovered=stamp(saveKey,name,subtitle,update);
     if(discovered&&!update)emit('world:discovery',{name});
     emit(update?'area:subtitle':'area:entered',{id:'real_destination',name,subtitle,first:true,cue});
-  });
+  },()=>G.player.pos.y-origin.y);
   const lanes=[];
   for(const [width,path] of paths)if(width>=2)for(const [x,z] of path){
     if(x< -490||x>330||z< -430||z>340)continue;
@@ -676,7 +699,12 @@ async function build(coordinates){
     lastSafe=null;
     const [x,z]=frame.position(lat,lon);
     const from=local(G.player.pos.x,G.player.pos.z)?toLocal():spawn;
-    if(distance([x,z],from)>=1500){
+    // Entering directly from the title, the distant adventure avatar is
+    // unrelated to the centered login view. Keep that exact projection.
+    const prepared=!frame.home&&!local(G.player.pos.x,G.player.pos.z)&&
+      Math.hypot(x-6000,z-6000)<1e-6&&
+      Math.hypot(loginView.x+.42-origin.x-x,loginView.z+.2-origin.z-z)<1e-6;
+    if(!prepared&&distance([x,z],from)>=1500){
       frame.reset();
       if(Math.hypot(...frame.position(lat,lon))>2500)frame.center(lat,lon,6000,6000);
       reset();
@@ -803,6 +831,60 @@ async function build(coordinates){
     return u>=-1.86&&u<=4.06&&v>=12.7&&v<=24.3&&
       !G.player.ride&&!G.player.deck&&!G.player.climb?.on&&!interior.inside()&&
       underground?.floor===undefined;
+  }
+  // Gardner terrace contacts live in the city grid. Collect once per
+  // boom, deduplicating slabs that span several cells. The terrain ray
+  // sees the underlying grade and can miss the raised tread caps.
+  const stairSurfaces=new Set();
+  function collectStairSurface(q){
+    if(q.kind==='smooth'&&q.noGrip&&q.hx>.4&&q.hz>.15)stairSurfaces.add(q);
+    else if(q.kind==='wall'&&q.hz>1&&q.hx<.2)stairSurfaces.add(q);
+  }
+  function stairCameraLimit(x,y,z,dx,dy,dz,dist){
+    const store=district.city.userData.climb;
+    if(!store||dist<=.32)return dist;
+    // The lower recess wall and the upper flight share their west face
+    // at u=1.14. A player .4 m away can put the normal .6 m boom through
+    // the .18 m wall. Only check a ray approaching it from the lower side.
+    const u=.96*(x-origin.x+116.6)-.28*(z-origin.z+84.6),du=.96*dx-.28*dz;
+    const side=u<1.14&&du>1e-5?(1.14-u)/du:Infinity;
+    if(dist<=.6&&side>dist+.16)return dist;
+    const half=dist*.5;
+    stairSurfaces.clear();
+    const mx=x+dx*half,mz=z+dz*half,radius=half*Math.hypot(dx,dz)+.16;
+    store.near(mx,mz,radius,collectStairSurface);
+    if(side<=dist+.16){
+      const sx=x+dx*side,sz=z+dz*side,h=y+dy*side;
+      const v=.28*(sx-origin.x+116.6)+.96*(sz-origin.z+84.6);
+      if(v>=13.2&&v<=20.6)for(const q of stairSurfaces){
+        // Check the actual height at the crossing. No imaginary barrier
+        // above the descending flight. Include the 67 mm door trim.
+        if(overlapsColumn(q,sx,sz,.075,h-.18,h+.14)){
+          dist=Math.min(dist,Math.max(.32,side-.16));
+          break;
+        }
+      }
+    }
+    if(dist<=.6)return dist;
+    // Allow for the lower near plane and the difference between the
+    // visible treads and their continuous support. Keep thin rails on
+    // the regular boom policy. Only shorten the existing camera limit.
+    let limit=dist;
+    for(const q of stairSurfaces){
+      if(q.kind==='wall')continue;
+      if(q.top<=y+Math.min(0,dy*limit)-.36||q.lo>y+Math.max(0,dy*limit)+.2)continue;
+      if(!covers(q,mx,mz,radius))continue;
+      const steps=Math.ceil((limit-.6)/.16);
+      for(let i=0;i<=steps;i++){
+        const t=Math.min(.6+i*.16,limit),h=y+dy*t;
+        if(overlapsColumn(q,x+dx*t,z+dz*t,.16,h-.36,h+.2)){
+          limit=Math.max(.6,t-.25);
+          if(limit===.6)return limit;
+          break;
+        }
+      }
+    }
+    return limit;
   }
   function activate(){
     far=TERRAIN.far;base=G.sys.world;adventureWetness=G.env.wetness;G.env.wetness=0;
@@ -1010,6 +1092,7 @@ async function build(coordinates){
     if(G.mode==='play')detail("aircraft",()=>api.aircraft.follow(x,z,G.three.camera,outer.revision));
     api.sky=sky(x,z);
     roads.traffic.paused=G.mode!=='play';
+    const feetBeforeTerrain=G.player.pos.y;
     const landStart=performance.now(),revision=outer.revision;
     outer.follow(x,z);
     // A late elevation tile can replace the 96 m placeholder in one frame.
@@ -1037,8 +1120,25 @@ async function build(coordinates){
     const roadStart=performance.now();
     // Arrival banners depend on map names, not successful 3D decoration.
     if(G.mode==='play')detail("places",()=>visits.follow(x,z,altitude>=75,
-      monument?.building==='cal-eshleman'?monument.name:interior.roomName,insideRoom,arrivalPlan));
+      monument?.building==='cal-eshleman'?monument.name:interior.roomName,insideRoom,arrivalPlan,
+      !transport.riding&&!inMonument&&stationAt(x,z,avatar.y-oldGround)));
+    const beforeBlocks=roads.generation;
+    const arrivalFeet=G.player.pos.y;
     roads.follow(x,z,outer.revision,altitude);
+    // A rebuilt street can replace its old slab after the DEM update.
+    // Retain existing foot contact only at a stationary arrival, never
+    // while stepping off a ledge, jumping, riding or already falling.
+    if(beforeBlocks!==roads.generation&&landing&&!insideRoom&&!transport.riding&&
+       !landing.mall&&!landing.art&&!landing.oceanArrival&&performance.now()<=landing.until&&
+       Math.hypot(x-landing.x,z-landing.z)<.05){
+      const p=G.player;
+      if(p.grounded&&!p.ride&&!p.deck&&!p.seat&&!p.climb?.on&&!p.moving&&
+         Math.abs(p.vel.y)<.1&&Math.abs(p.pos.y-arrivalFeet)<.01&&
+         Math.abs(feetBeforeTerrain-oldGround)<.15){
+        const y=origin.y+ground(x,z,true);
+        if(Number.isFinite(y)&&Math.abs(y-arrivalFeet)>.01)p.pos.y=p.fallStart=landing.floor=y;
+      }
+    }
     recordCost('streets',roadStart);
     detail('materials',()=>samples.follow(x,z,insideRoom||transport.riding||altitude>12||G.player.seat));
     const lifeStart=performance.now();
@@ -1066,7 +1166,7 @@ async function build(coordinates){
         animalTag.name=animal.name?.trim()||animal.speciesName||animal.contact?.k?.name||animal.taxon||
           (animal===squirrel?'Fox squirrel':animal.speciesId||'');
         animalTag.x=animal.labelX+origin.x;animalTag.y=animal.labelY+origin.y;animalTag.z=animal.labelZ+origin.z;
-        if(companion)wildlife.sighting(animalTag,false,companion.speciesId);
+        if(companion)wildlife.sighting(animalTag,false,companion);
       }
       if(insideRoom||transport.riding||G.player.seat||G.player.state!=='ground')clearPlant();
       else scanPlants();
@@ -1450,7 +1550,7 @@ async function build(coordinates){
     return outer.elevation(x,z);
   }
   const api={
-    stairFooting,
+    stairFooting,stairCameraLimit,supportedWalk:interior.supportedWalk,
     get belowCampus(){return interior.belowCampus},
     inMonument:false,
     get canRideCat(){return G.player.state==='swim'&&!lake&&(!seaRequest||!!sea)},
@@ -1502,7 +1602,10 @@ async function build(coordinates){
       eye.position.copy(G.three.camera.position).sub(origin);
       showGround(eye,true,api.altitude,x,z);
     },
-    waterTemperature,waterLabel,landElevation,marineLabel:waterTargets.label,get underwater(){return sea},oceanAt,waveAt,balance,seatLucas,visitArt,artView:aspect=>interior.artView(aspect)??art.view(aspect),loginView,hotSnapshot,bumps,get city(){return visits.cityAt(...toLocal())},get mapCity(){return visits.mapCityAt(...toLocal())},get indoorMap(){return reviewed.indoorMap?.()??interior.indoorMap??monumentMap()??roads.campusFloor?.(...toLocal(),G.player.pos.y-origin.y)},get planPosition(){return frame.home?{site:toLocal()}:null},get fieldPlace(){
+    waterTemperature,waterLabel,landElevation,marineLabel:waterTargets.label,get underwater(){return sea},oceanAt,waveAt,balance,seatLucas,visitArt,artView:aspect=>interior.artView(aspect)??art.view(aspect),loginView,hotSnapshot,bumps,get city(){return visits.cityAt(...toLocal())},get mapCity(){return visits.mapCityAt(...toLocal())},get indoorMap(){
+      return reviewed.indoorMap?.()??interior.indoorMap??monumentMap()??
+        roads.campusFloor?.(...toLocal(),G.player.pos.y-origin.y)??interior.collisionMap(underground?.corridor);
+    },get planPosition(){return frame.home?{site:toLocal()}:null},get fieldPlace(){
       const [x,z]=toLocal();
       return visits.ownerAt(x,z,interior.roomName,interior.inside(),arrivalPlan)??
         (reviewed.indoorMap?.()?.room||interior.roomName||monumentMap()?.room||visits.nearbyName(x,z));

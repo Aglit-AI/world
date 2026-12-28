@@ -1,3 +1,4 @@
+import {worldLabel} from '../submaps/circulation.js';
 import {emit} from '../core.js';
 import {reviewedPlaces,artistPlaces} from './tierZeroPlaces.js';
 import {mapNav,mapTrip,mapBrowse} from '../mapControls.js';
@@ -89,7 +90,7 @@ function gallerySearch(terms){
   return results;
 }
 
-const highlights=['UC Berkeley * Memorial Glade','Stanford · Main Quad','UCLA · Royce Hall','USC · Bovard','UC Davis · Water Tower',
+const highlights=['UC Berkeley · Memorial Glade','Stanford · Main Quad','UCLA · Royce Hall','USC · Bovard','UC Davis · Water Tower',
   'New York · Times Square','Stanford · Hoover Tower','Stanford Shopping Center · Garden Walk',...popularSights.slice(0,2).map(p=>p[2]),...officePlaces.map(p=>p[2]),
   ...popularSights.slice(2,7).map(p=>p[2]),'Tokyo','Paris','San Francisco · Golden Gate Park',
   'London','Sydney Opera House','Rio de Janeiro · Corcovado','Great Pyramid of Khufu','Statue of Liberty','Great Wall of China · Mutianyu'];
@@ -167,16 +168,17 @@ function routeWalk(areaId,name,route){
 }
 // Share the office sidewalk, bearing and pitch with the authored 1515 Third Street route.
 const office=authored.find(p=>p.title==='1515 Third Street'&&!p.artId);
-const sfStart=routeWalk('sf-mission-bay','San Francisco * OpenAI',office);
+const sfStart=routeWalk('sf-mission-bay','San Francisco · OpenAI',office);
 const valencia=walk('sf-valencia','San Francisco · Valencia Street',[37.759566,-122.421489],[37.759566,-122.421521],.03);
 const sfQuery=key=>/^(sf|san francisco)( ca| california)?( usa| united states)?$/.test(key);
-// The first walk per city owns Popular and Travel for me across all pages.
-// Keep the city independent of the landmark label and its translation.
 // The regional walk coordinates are the public views and targets from the
 // named art-index records. Keep model imports in the local street tiles.
 // Kyoto uses the reviewed west approach, 30 m west and 1.8 m south.
+// Label every Popular stop “Place · Landmark”. Deduplicate by city before
+// pagination. Travel for me draws only from this same list across all pages.
 const areaWalks=[
-  ['berkeley',{...walk('uc-berkeley','UC Berkeley * Memorial Glade',[37.873015,-122.259835],[37.872060,-122.257832],-.154386),tier:0}],
+  ['berkeley',{...walk('uc-berkeley','UC Berkeley · Memorial Glade',[37.873015,-122.259835],[37.872060,-122.257832],-.154386),tier:0}],
+  ['huzhou',routeWalk('huzhou-qiusong','Huzhou · Qiusong Hall',authored.find(p=>p.name==='Huzhou · Qiusong Hall'))],
   ['tokyo',walk('tokyo-akihabara','Tokyo · Akihabara',[35.6995855,139.7711704],[35.6998020,139.7711927],-.243179)],
   ['paris',walk('paris-louvre','Paris · Cour Napoléon',[48.8603282,2.3365128],[48.861027,2.335859],-.06559)],
   ['giza',landmarkWalk('giza','Giza · Great Pyramid','giza-khufu')],
@@ -187,7 +189,7 @@ const areaWalks=[
 
   ['stanford',walk('stanford','Stanford · Inner Quad',[37.427490,-122.170250],[37.427163,-122.170360],-.157919)],
   ['rome',walk('italia-52332687','Rome · Piazza Navona',[41.8991739,12.47303256],[41.89895619743591,12.473090397435895],-0.445)],
-  ['accra',walk('savanna-169866122','Accra · Black Star Square',[5.54631621,-0.19261194],[5.546474450000001,-0.1924081],-0.385)],
+  ['accra',walk('savanna-169866122','Accra · Black Star Square',[5.54711702,-0.19253964],[5.546474450000001,-0.1924081],-0.166)],
   ['beijing',routeWalk('beijing','Beijing · Hall of Supreme Harmony',authored.find(p=>p.name==='Beijing · Hall of Supreme Harmony'))],
   ['chicago',landmarkWalk('chicago-cloud-gate','Chicago · Millennium Park','chicago-cloud-gate')],
   ['wellington',walk('harbour-11467325410','Wellington · Botanic Garden',[-41.28186526,174.76812463],[-41.2819038,174.768122],-0.04)],
@@ -209,18 +211,14 @@ const areaWalks=[
   ['singapore',walk('straits-cenotaph','Singapore · Esplanade Park',[1.290497,103.853478],[1.29028,103.853694],-0.22)],
   ['pasadena',walk('caltech','Caltech · Beckman Mall',[34.138857,-118.125542],[34.139190,-118.125539],-.18)],
   ['chandigarh',walk('deccan-5790192353','Chandigarh · Capitol Complex',[30.75950871,76.80414741],[30.7596107,76.8040942],-0.321)],
-
-  // Secondary walks stay available outside the city rotation.
-  ['new-york',walk('ny-battery','New York · The Battery',[40.70359858,-74.01642251],[40.7035587,-74.0165296],-.152971)],
-  ['los-angeles',walk('usc','USC · Bovard Hall',[34.020747,-118.285025],[34.020895,-118.285361],-.16927)],
-  ['san-francisco',valencia],
 ];
 const cityCenters=new Map();
 for(const [city,stop] of areaWalks){
   if(stop&&!cityCenters.has(city))cityCenters.set(city,stop);
 }
 const areaCenters=[...cityCenters.values()];
-const battery=areaWalks.find(([,stop])=>stop.areaId==='ny-battery')[1];
+// Search-only alternatives never fill an unavailable Popular slot.
+const battery=walk('ny-battery','New York · The Battery',[40.70359858,-74.01642251],[40.7035587,-74.0165296],-.152971);
 function coords(x,y){
   return [Math.atan(Math.sinh(Math.PI*(1-2*y)))/rad,((x%1+1)%1)*360-180];
 }
@@ -323,7 +321,7 @@ export function savedPosition(visit){
 export function preview(body,launch){
   const frame=projection(),pos=savedPosition();
   const start=pos?frame.position(pos.lat,pos.lon):[gladeStart.x,gladeStart.z];
-  const names=pos?[]:[['UC Berkeley * Memorial Glade',...start,true]];
+  const names=pos?[]:[['UC Berkeley · Memorial Glade',...start,true]];
   if(pos)names.unshift([pos.name||t('map.last','Last visit'),...start,true]);
   return atlas(body,null,frame,start,names,null,null,{launch,pos});
 }
@@ -369,7 +367,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
       <svg class="atlas-detail" aria-hidden="true" width="100%" height="100%"></svg>
       <div class="atlas-pins"></div>
       ${mapNav()}
-      <button type="button" class="atlas-google" aria-label="${msg('map.street','Open Google Street View near map center in a new tab')}">Street View<span>${msg('map.center','Near map center')}</span></button>
+      <button type="button" class="atlas-google" aria-label="${msg('map.street','Open Google Street View in a new tab')}">Street View</button>
       ${mapTrip()}
       <div class="atlas-credit">
         <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
@@ -673,7 +671,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     if(item===station){
       selected=null;trip.hidden=true;pages.hidden=filter.hidden=true;
       popular.setAttribute('aria-pressed','false');
-      status.textContent=station.name;
+      status.textContent=worldLabel(station.name);
       [cx,cy]=project(...station.loc);zoom=18;
       list.replaceChildren(stationMap(select,local));
       list.scrollTop=0;$('.map-side').scrollTop=0;draw();return;
@@ -685,7 +683,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     if(item.mall||item.directory){
       pages.hidden=filter.hidden=true;
       popular.setAttribute('aria-pressed','false');
-      status.textContent=item.name;
+      status.textContent=worldLabel(item.name);
       list.replaceChildren(item.directory?.render?item.directory.render(local,preview?null:frame.coords(px,pz)):
         item.directory?directoryPlan(item.directory,local,input.value,preview?null:frame.coords(px,pz)):mallPlan(item.mall,local));
       list.scrollTop=0;$('.map-side').scrollTop=0;
@@ -699,7 +697,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     }
     zoom=item.fieldArea?(item.survey?zoom:areaZoom):item.dive?11:Math.max(16,zoom);
     if(status.textContent===t('map.looking','Looking up address…')||status.textContent===t('map.pinOnly','Map pin only · no verified walking entrance'))status.textContent='';
-    const label=pinLabel(item);
+    const label=worldLabel(pinLabel(item));
     travel.textContent=item.view?.gallery?t('museum.enter','Enter gallery'):item.dive?t('dive.teleport','Teleport'):t('map.travel','Travel');
     travel.hidden=!!item.pinOnly;
     trip.classList.toggle('pin-only',!!item.pinOnly);
@@ -1020,6 +1018,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
         if(item)el.onclick=()=>{if(kind!=='chosen')select(item)};
         markers.set(key,el);pins.append(el);
       }
+      label=worldLabel(label);
       if(el.title!==label){el.title=label;el.setAttribute('aria-label',label)}
       el.style.left=x+'px';el.style.top=y+'px';
       if(kind==='player')el.style.transform='translate(-50%,-50%) rotate('+(Math.PI-(camera?.yaw||0))+'rad)';

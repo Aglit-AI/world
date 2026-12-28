@@ -50,6 +50,7 @@ function installCourt(data,frame,key,cellSize,court,changed){
   courts.keys.add(court.source);
   const box={left,right,top,bottom,shape};
   const plaza={paths:[ring],surface:'paving_stones'};
+  if(court.finish)plaza.finish=court.finish;
   for(let i=Math.floor(left/cellSize);i*cellSize<right;i++)for(let j=Math.floor(top/cellSize);j*cellSize<bottom;j++){
     const x=i*cellSize,z=j*cellSize,k=key(x,z);
     if(!data.cells.has(k))data.cells.set(k,{houses:[],roads:[],rails:[],trees:[],sites:[]});
@@ -118,12 +119,14 @@ export async function placeOutdoor(data,frame,key,works,regional=false,signal,ce
     const [x,z]=frame.position(...work.center),k=key(x,z);
     const radius=work.radius||work.width/2||({wall:6,liberty:40,bean:11})[work.model];
     changed.add(k);
-    let edgeAt;
+    let edgeAt,terrace;
+    if(work.model==='bean'){
+      terrace=models.bean.outline.map(([a,b])=>[x+a,z+b]);
+      installCourt(data,frame,key,cellSize,{source:id,local:true,surfaceBuilt:true,points:terrace},changed);
+    }
     if(id==='dc-washington'&&dcEntry){
       edgeAt=dcEntry.distance;
-      const a=work.width/2,b=dcEntry.half,c=dcEntry.approach;
-      installCourt(data,frame,key,cellSize,{source:id,local:true,surfaceBuilt:true,
-        points:[[-a,-a],[-a,a],[a,a],[a,b],[c,b],[c,-b],[a,-b],[a,-a]].map(([u,v])=>[x+u,z+v])},changed);
+      installCourt(data,frame,key,cellSize,dcEntry.court(x,z),changed);
     }
     if(work.model==='liberty'){
       const {fortWall,fortDistance,fort:{yaw,entry}}=fortSite;
@@ -181,6 +184,21 @@ export async function placeOutdoor(data,frame,key,works,regional=false,signal,ce
       const [width,depth,yaw]=work.buildingFootprint,c=Math.cos(yaw),s=Math.sin(yaw);
       covers=(a,b)=>Math.abs((a-x)*c-(b-z)*s)<=width/2+.5&&
         Math.abs((a-x)*s+(b-z)*c)<=depth/2+.5;
+      if(work.stands){
+        // Mount each spectator stand in its own street cell. Use the same
+        // transforms to retire generic shells, including later tile arrivals.
+        const main=covers;
+        const stands=work.stands.map(([way,u,v,angle,width,depth,seat])=>{
+          const a=x-u*c-v*s,b=z-v*c+u*s,slot=key(a,b),yaw=Math.PI+angle+work.buildingFootprint[2];
+          const stand={way,width,depth,yaw,seat};
+          if(!data.cells.has(slot))data.cells.set(slot,{houses:[],roads:[],rails:[],trees:[],sites:[]});
+          data.cells.get(slot).sites.push({...handmade,kind:'monument',id,x:a,z:b,work,stand,draw:models[work.model]});
+          changed.add(slot);
+          const ca=Math.cos(yaw),sa=Math.sin(yaw);
+          return (px,pz)=>Math.abs((px-a)*ca-(pz-b)*sa)<=width/2&&Math.abs((px-a)*sa+(pz-b)*ca)<=depth/2;
+        });
+        covers=(a,b)=>main(a,b)||stands.some(inside=>inside(a,b));
+      }
       (data.artFootprints??=[]).push(covers);
     }
     // Keep a narrow gap for low inspection shots. Do not thin mapped
@@ -209,6 +227,9 @@ export async function placeOutdoor(data,frame,key,works,regional=false,signal,ce
       nearby(x,z,bound):data.cells;
     const treeFitsArt=([a,b,kind])=>{
       const dx=a-x,dz=b-z;
+      if(terrace&&((dx>=-23&&dx<=23&&Math.abs(dz)<33)||
+        (dx>=-18&&dx<=11&&Math.abs(dz)>=33&&Math.abs(dz)<42)||
+        (dx>=35&&dx<=45&&Math.abs(dz)<34)))return false;
       if(work.model==='wall')return wallDistance(dx,dz)>7;
       if(edgeAt?edgeAt(dx,dz)<=1:Math.max(Math.abs(dx),Math.abs(dz))<=radius+1)return false;
       if(second&&Math.max(Math.abs(a-second[0]),Math.abs(b-second[1]))<=radius+1)return false;
@@ -226,10 +247,10 @@ export async function placeOutdoor(data,frame,key,works,regional=false,signal,ce
       }
       // Ortho imagery supplies more trees at block bake time. Keep the same
       // low camera corridor for that pass, even in cells with no OSM trees.
-      if(corridor&&cellSize){
+      if((corridor||terrace)&&cellSize){
         const [i,j]=cell.split(',').map(Number);
-        if(Math.abs(x-(i+.5)*cellSize)<=bound+cellSize*.5&&
-           Math.abs(z-(j+.5)*cellSize)<=bound+cellSize*.5){
+        if(Math.abs(x-(i+.5)*cellSize)<=(terrace?46:bound)+cellSize*.5&&
+           Math.abs(z-(j+.5)*cellSize)<=(terrace?46:bound)+cellSize*.5){
           (part.artTreeChecks??=[]).push(treeFitsArt);
           changed.add(cell);
         }
@@ -241,6 +262,7 @@ export async function placeOutdoor(data,frame,key,works,regional=false,signal,ce
     }
     const site={...handmade,kind:'monument',id,x,z,work,draw:models[work.model]||draw,
       art:{...handmade,id,x,z,radius,work,second,edgeAt,view:frame.position(...work.view),square:['wall','pyramid','obelisk'].includes(work.model),wall:work.model==='wall'}};
+    if(terrace)site.ring=terrace;
     if(id==='dc-washington')site.pavilion=dcEntry;
     if(work.model==='wall'&&ridgeCells&&cellSize){
       for(const [slot,ridge] of ridgeCells(x,z,key)){
@@ -283,7 +305,7 @@ export function draw({id,x,z,work:w,pavilion},ground,{box,quad,tri,parent},store
     course(-4,0,r,r,cream);
     if(dc){
       const join=45.72-shift,mid=r+(top-r)*join/shoulder;
-      if(entry)entry.shaft(r,top,join,shoulder);
+      if(entry)entry.shaft(r,top,join,shoulder,h);
       else{
         course(0,join,r,mid,'#eee3d1');
         course(join,shoulder,mid,top,'#e6daca');
@@ -335,7 +357,23 @@ export function draw({id,x,z,work:w,pavilion},ground,{box,quad,tri,parent},store
       const n=Math.ceil((a-b)/.2),step=(hi-lo)/n;
       for(let i=0;i<n;i++){
         const width=2*(a+(b-a)*(i+.5)/n);
-        obstacle(0,0,width,width,lo+(i+1)*step,0,lo+i*step);
+        const bottom=lo+i*step,end=lo+(i+1)*step;
+        if(!dc||!entry){
+          obstacle(0,0,width,width,end,0,bottom);
+          continue;
+        }
+        // Same stepped exterior, with continuous clearances inside it.
+        function ring(from,to,radius){
+          if(to<=from)return;
+          const span=width/2-radius,center=radius+span/2;
+          for(const sign of [-1,1]){
+            obstacle(sign*center,0,span,width,to,0,from);
+            obstacle(0,sign*center,2*radius,span,to,0,from);
+          }
+        }
+        ring(bottom,Math.min(end,shoulder),1.59);
+        ring(Math.max(bottom,shoulder),Math.min(end,shoulder+2.9),3.7);
+        if(end>shoulder+2.9)obstacle(0,0,width,width,end,0,Math.max(bottom,shoulder+2.9));
       }
     }
     const start=entry?.lid??0;

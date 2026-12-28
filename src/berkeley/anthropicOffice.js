@@ -1249,6 +1249,21 @@ function thirdVolumes(data,h,wells){
     if(near.campusArt?.wall===towerWall||near.campusArt?.drawElevation&&
        typeof near.campusArt.upper==='boolean'&&Math.hypot(x-near.x,z-near.z)<40)near.anchor=anchor;
   }
+  // SHoP sheet 31 and Surfacedesign views 057/139. Join the two
+  // Pierpoint storefront pairs to the public promenade, ending at glass.
+  // Share the actual F1 edge, never the projecting upper floor.
+  const [west,east]=ground;
+  const frontage=Math.hypot(east[0]-west[0],east[1]-west[1]);
+  const tx=(east[0]-west[0])/frontage,tz=(east[1]-west[1])/frontage;
+  const along=(x,z)=>(x-west[0])*tx+(z-west[1])*tz;
+  const out=(x,z)=>(x-west[0])*tz-(z-west[1])*tx;
+  for(const part of data.cells.values())for(const site of part.sites){
+    if(site.draw!==pierpointStrip||!site.first)continue;
+    for(const strip of site.strips){
+      if(strip.branch)continue;
+      strip.apron={west,frontage,tx,tz,along,out};
+    }
+  }
   // Site geometry receives the streamed grade before wall decoration.
   const grades=new WeakMap();
   // Carry the public pavement round the north corner. The outer edge
@@ -1305,10 +1320,18 @@ function thirdVolumes(data,h,wells){
         const [px,,pz]=p(a,0,d);
         store.add(solid(offset.x+px,offset.z+pz,w/2,depth/2,yaw,base-.35,base+top,'smooth'));
       };
-      return {l,barrier};
+      return {l,barrier,p,yaw};
     }
     const lane=projection(0),south=projection(3);
-    for(const delta of [-10,11.3])lane.barrier(lane.l/2+delta,.48,7,.85,.46);
+    for(const delta of [-10,11.3]){
+      const mid=lane.l/2+delta;
+      lane.barrier(mid,.48,7,.85,.46);
+      // Cast ends in laneTrim. Leave the planted middle unseatable.
+      for(const end of [-1,1]){
+        const at=lane.p(mid+end*2.7,base-offset.y,.55);
+        pierpointSeat(kit,offset,at,lane.yaw,1.6,.45);
+      }
+    }
     const office=entryRuns('south',south.l).find(q=>q.id==='office');
     south.barrier(office.a-1.69,.093,1.18,.15,3.1);
   }});
@@ -1972,8 +1995,41 @@ function pierpointStrip({first,strips},ground,{parent}){
   const positions=[],colors=[],uv=[],indices=[];
   // Maintain the former grades, widths and bisectors. Only the surface
   // courses change. Keep one indexed mesh per loaded street cell.
-  for(const {start,end,branch,along,length} of strips){
+  for(const {start,end,branch,along,length,apron} of strips){
     const n=Math.ceil(length/1.4);
+    if(apron){
+      // Clip the southern stone edge to the ground facade. Reuse the
+      // exact strip subdivisions, including its bend mitres. No overlay
+      // on the central path, second floor in the shell or new collider.
+      const {west,tx,tz,frontage,along:station,out}=apron;
+      const edge=t=>[0,1].map(i=>start[i]+(end[i]-start[i])*t-
+        3.048*(start[i+2]+(end[i+2]-start[i+2])*t));
+      const from=station(...edge(0)),span=station(...edge(1))-from;
+      const tint=new T.Color('#c7c5bc'),rows=8;
+      let last=-1,previous=-1;
+      for(let j=0;j<=n&&span>0;j++){
+        const t=Math.max(-from/span,Math.min(j/n,(frontage-from)/span));
+        if(t<0||t>1||t===previous)continue;
+        previous=t;
+        const [ex,ez]=edge(t),a=station(ex,ez),depth=out(ex,ez);
+        if(depth<=0||depth>18){last=-1;continue}
+        const k=positions.length/3;
+        for(let r=0;r<=rows;r++){
+          const f=r/rows,x=(west[0]+tx*a)*(1-f)+ex*f,z=(west[1]+tz*a)*(1-f)+ez*f;
+          const y=ground(x,z)+.087+.012*f;
+          if(!Number.isFinite(y))break;
+          positions.push(x,y,z);
+          colors.push(tint.r,tint.g,tint.b);
+          uv.push(a/3.68,depth*f/1.84);
+        }
+        if(positions.length!==3*(k+rows+1)){last=-1;continue}
+        if(last>=0)for(let r=0;r<rows;r++){
+          const u=last+r,v=k+r;
+          indices.push(u,v,v+1,u,v+1,u+1);
+        }
+        last=k;
+      }
+    }
     const lift=branch?(branch==='east' ? .105 : .092):.099;
     const bands=branch?[[-1.15,1.15,'#c7c5bc',3.68,1.84]]:
       [[-3.048,-1.95,'#acafb3',2.88,1.95],[-1.95,-1.91,'#796b60',3.6,.64],
@@ -2011,6 +2067,16 @@ function pierpointStrip({first,strips},ground,{parent}){
   parent.add(mesh);
 }
 
+// addBench uses a 2.78 m reference length and a .52 m reference rise.
+// Face the lane so stand() steps out of the existing planter collision.
+function pierpointSeat(kit,offset,at,yaw,width,rise){
+  if(!kit.addBench||!kit.parent||!offset)return;
+  const matrix=new T.Matrix4().makeRotationY(yaw+Math.PI);
+  matrix.scale(new T.Vector3(width/2.78,rise/.52,1));
+  matrix.setPosition(...at);
+  kit.addBench(kit.parent,matrix,offset);
+}
+
 function rainGarden({x,z},ground,kit,store,offset){
   const {band,p,yaw}=surface(x,z,.99718,-.075,kit);
   const y=ground(x,z)+.08;
@@ -2030,6 +2096,7 @@ function rainGarden({x,z},ground,kit,store,offset){
   for(const s of [-1,1])band(s*1.08,y+.23,.85,.16,.36,.49,'#574339');
   for(let j=0;j<5;j++)band(0,y+.405,.61+j*.124,2.7432,.104,.114,j%2?'#a26840':'#ba8557');
   if(store){
+    pierpointSeat(kit,offset,p(0,y,.858),yaw,2.7432,.457);
     const [a,,c]=p(0,y,.16);
     store.add(solid(offset.x+a,offset.z+c,2.1,1.03,yaw,offset.y+y-.15,offset.y+y+.457,'thing'));
   }

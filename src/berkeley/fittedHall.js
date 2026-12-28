@@ -45,13 +45,25 @@ export function westCourtFace(){
 // recessed pulls. Fit that joinery to the stair pair. The slide behind
 // the outer face of the canopy is estimated, not a surveyed mechanism.
 // Keep live objects off the serializable campus door records.
-const westPairs=new WeakMap();
+const westPairs=new WeakMap(),eastByRoot=new WeakMap();
+// The existing west venue remains the only interior owner. Berkeley ODAC
+// documents a level-one automatic opener. Paired travel is an estimate.
+export function eastDepth(){return approaches[1][1]-approaches[3][1]}
+export function eastMotion(root,t,local){
+ const door=eastByRoot.get(root);
+ const pair=westPairs.get(door);
+ for(let i=0;i<2;i++){
+  const v=(i?1:-1)*(.6+1.23*t);
+  pair?.[i](.13,v);
+  local?.[i](-.13,-v);
+ }
+}
 function westPair(door,parent,store,offset){
  const yaw=door.normal-Math.PI/2,c=Math.cos(yaw),s=Math.sin(yaw);
  // drawHall stages contacts with Array.push. doorLeaf needs the solid.
  const staged=store&&{add(q){store.add(q);return q}};
  const pair=[-1,1].map(side=>{
-  const id='campus-slot-5-west/'+(side<0?'south':'north');
+  const id=door.evansEast?'campus-slot-5-east/'+(side<0?'north':'south'):'campus-slot-5-west/'+(side<0?'south':'north');
   const trim=miniature(),lites=miniature(),components=[];
   const bronze=0x302b2b;
   for(const j of [-1,1])trim.box(bronze,0,1.38,j*.542,.094,2.72,.106);
@@ -69,7 +81,7 @@ function westPair(door,parent,store,offset){
   leaf.name=id;
   leaf.rotation.y=yaw;
   const glass=sheet(lites,leaf,components);
-  glass.userData.glazing.evidence='Evans Hall west entrance, ODAC. Tint estimated.';
+  glass.userData.glazing.evidence=door.evansEast?'Evans east opener, ODAC. Leaf construction estimated.':'Evans Hall west entrance, ODAC. Tint estimated.';
   const contact=staged&&doorLeaf(staged,offset.x+door.x,offset.y+door.y,offset.z+door.z,yaw);
   return (u,v)=>{
    leaf.position.set(door.x+c*u+s*v,door.y,door.z-s*u+c*v);
@@ -149,7 +161,14 @@ export function fittedHall(b,{parent,box,store,offset,ground,compactGraphics}){
  const sill=westY-Y;
  plate(x0,x1,z0,z0+.24,-Infinity,H);
  plate(x0,x1,z1-.24,z1,-Infinity,H);
- plate(x1-.24,x1,z0,z1,-Infinity,H);
+ const east=sill+evansLevels(sill)[1],doorPlane=approaches[1][1];
+ plate(x1-.24,x1,z0,axis-1.2,-Infinity,H);
+ plate(doorPlane-.14,doorPlane,axis-3.1,axis-1.2,east,east+2.76);
+ plate(doorPlane-.14,doorPlane,axis+1.2,axis+3.1,east,east+2.76);
+ plate(x1-.24,x1,axis+1.2,z1,-Infinity,H);
+ plate(x1-.24,x1,axis-1.2,axis+1.2,-Infinity,east);
+ plate(x1-.24,x1,axis-1.2,axis+1.2,east+2.76,H);
+ plate(doorPlane-.14,doorPlane,axis-1.2,axis+1.2,east+2.76,east+3.1);
  for(const side of [-1,1]){
   const edge=axis+side*2.53,jamb=axis+side*1.2;
   plate(x0,x0+.24,side<0?z0:edge,side<0?edge:z1,-Infinity,H);
@@ -165,12 +184,14 @@ export function fittedHall(b,{parent,box,store,offset,ground,compactGraphics}){
  b.ridges=[];
  for(const [face,[u,plane,width]] of approaches.entries()){
   const [a,c]=face%2?site(plane,u):site(u,plane);
-  b.doors.push({x:a,z:c,primary:face===0,normal:angle+face*Math.PI/2,length:face===3?2.4:width,
-    // All four approaches remain on the map. Only this sill registers
-    // the shared floor plan and has a physical route through the shell.
+  b.doors.push({x:a,z:c,primary:face===3,normal:angle+face*Math.PI/2,length:face===3||face===1?2.4:width,
+    ...(face===1?{y:Y+east,evansEast:true,openShell:true,doorType:'sliding'}:{}),
     ...(face===3?{y:westY,glazedEntry:true,evansWest:true,interiorRoot:true,openShell:true,doorType:'sliding'}:{})});
-  if(face===3&&parent)westPair(b.doors.at(-1),parent,store,offset);
+  if((face===1||face===3)&&parent)westPair(b.doors.at(-1),parent,store,offset);
  }
+ const root=b.doors.at(-1);
+ eastByRoot.set(root,b.doors.at(-3));
+ eastMotion(root,0);
  const rgb=(red,green,blue)=>(Math.round(red)<<16)|(Math.round(green)<<8)|Math.round(blue);
  // One double-sided batch for both faces of each real opening. The
  // staging parent is committed only after this entire hall succeeds.
@@ -278,6 +299,8 @@ function expand(plan,coarse,pane) {
    const [v,edge,paired]=segments[j],start=lo+j*bay,u=start+.5*bay;
    let back=f===3&&Math.abs(j-4)===1?-1.39:-ins-.6;
    const westDoor=f===3&&j===4;
+   const podium=f===3&&Math.abs(j-4)>=1&&Math.abs(j-4)<=2;
+   const eastDoor=f===1&&j===Math.floor(n/2);
    const bottom=westDoor?plan.sill+3.03:base;
    const tone=mul(stone,.972+.025*random()),spread=bay*(paired?.65:.52);
    const label=['south','east','north','west'][f]+'/bay-'+(j+1);
@@ -290,8 +313,49 @@ function expand(plan,coarse,pane) {
    };
    let bottomOfWall=bottom;
    const sill=Math.max(2.6,first+opening*.7);
-   if(!westDoor){
-    fill(bottom,.09);
+   if(eastDoor){
+    const floor=plan.sill+evansLevels(plan.sill)[1];
+    fill(base,floor);
+    jambs(floor,floor+2.76,2.4);
+    bottomOfWall=floor+2.76;
+    for(const sign of [-1,1])
+     at(u+sign*1.24,floor+1.38,v,.08,2.76,.15,deep,'windowFrame');
+    at(u,floor+2.8,v,2.56,.08,.15,deep,'windowFrame');
+   }else if(!westDoor){
+    if(podium){
+     // ODAC lists west classrooms 03, 05, 07 and 09 with windows.
+     // https://odac.berkeley.edu/wayfinding/campus-buildings/evans-hall
+     // https://www.math.uh.edu/~dblecher/image/IMG_7706.jpg
+     // https://odac.berkeley.edu/sites/default/files/styles/openberkeley_widgets_spotlight_full/public/buildings-1_0/buildings-1/Evans-Building.jpg?itok=aKWZISuM
+     // https://odac.berkeley.edu/sites/default/files/styles/openberkeley_widgets_spotlight_full/public/buildings-1_0/buildings-1/Evans-Entrance-Back.jpg?itok=jeDYn8qh
+     // Inspected 2026-12-28, capture dates unknown. Narrow west slots,
+     // paired upper lights and lobby transom. Slot offsets, glass depth
+     // and clear heights estimated from the ribs, not a measured section.
+     // Replace the apron and the buried shell with one deep masonry wall.
+     // Coordinates along the face increase south. Distances normal to
+     // the face are measured from x0, not from the projecting stair sill.
+     const axis=approaches[3][0],out=a-approaches[3][1]+3.26;
+     const inner=-ins-.6,top=plan.sill+3.31;
+     const low=plan.sill+1.23,high=plan.sill+2.94;
+     const centres=(Math.abs(j-4)===1?[5.44,7.53]:[11.52,13.53])
+       .map(x=>axis+Math.sign(j-4)*x).sort((a,b)=>a-b);
+     const pier=(p,q,lo,hi)=>at((p+q)/2,(lo+hi)/2,(inner+out)/2,q-p,hi-lo,out-inner,tone,'concrete');
+     pier(start,start+bay,bottom,low);
+     pier(start,start+bay,high,top);
+     let end=start;
+     for(const [index,x] of centres.entries()){
+      const half=.48,frame=.055,clear=2*(half-frame),mid=(low+high)/2,depth=out-.24;
+      pier(end,x-half,low,high);
+      end=x+half;
+      for(const sign of [-1,1]){
+       at(x+sign*(half-frame/2),mid,depth,frame,high-low,.105,deep,'windowFrame');
+       at(x,mid+sign*(high-low-frame)/2,depth,clear,frame,.105,deep,'windowFrame');
+      }
+      glazing(label+'/ground/'+index,x,mid,depth,clear,high-low-2*frame);
+     }
+     pier(end,start+bay,low,high);
+     fill(top,.09);
+    }else fill(bottom,.09);
     jambs(.09,sill-.62,bay*.74);
     glazing(label+'/lower',u,(sill-.53)/2,v,bay*.74,sill-.71);
     bottomOfWall=sill-.62;
@@ -346,16 +410,27 @@ function expand(plan,coarse,pane) {
     }
     at(u,y-opening/2-.13,v+.23,spread+.46,.155,.52,light,'windowFrame');
     if(!coarse)at(u,y+opening/2+.105,v+.2,spread+.45,.165,.47,stone);
-    if(paired)at(u,y,v+.06,divider,opening+.19,.23,mul(stone,.88));
+    // Each half-bay office ends on the divider. Return the divider
+    // through the reveal so a diagonal view cannot bypass the partition.
+    // One sheet per light remains at v. The inner frame butts against
+    // concrete inside the opening and never spans the clear sightline.
+    if(paired)at(u,y,(back+v+.175)/2,divider,opening,v+.175-back,mul(stone,.88),'concrete');
+    for(const side of [-1,1]){
+     at(u+side*(spread-.05)/2,y,back+.04,.05,opening,.08,deep,'windowFrame');
+     for(const sign of paired?[-1,1]:[0])
+      at(u+sign*(ww+divider)/2-sign*.025,y+side*(opening-.05)/2,back+.04,
+        ww-(paired?.05:.1),.05,.08,deep,'windowFrame');
+    }
    }
-   if(westDoor)continue;
+   if(westDoor||eastDoor)continue;
    at(u,sill-.07,v+.38,bay,.33,.84,light);
    at(u,sill-.39,v+.22,bay,.28,.47,metal);
    for(const dx of [-.37,-.18,0,.18,.37])at(u+dx*bay,(sill-1)/2,v+.06,.12,sill-.12,.21,metal);
    at(u,sill-1.53,v+.06,bay*.74,.12,.22,brass);
-   at(u,(base+.09)/2,v+.26,bay*.85,.09-base,.51,mul(stone,.91));
-   at(start,(base+sill)/2,v+.17,.99,sill-base,.94,stone);
-   for(let h=Math.max(-2.8,base+.5);h<-.95;h+=1.06){
+   const skirtBase=podium?plan.sill+3.31:base;
+   at(u,(skirtBase+.09)/2,v+.26,bay*.85,.09-skirtBase,.51,mul(stone,.91));
+   at(start,(skirtBase+sill)/2,v+.17,.99,sill-skirtBase,.94,stone);
+   for(let h=Math.max(-2.8,skirtBase+.5);h<-.95;h+=1.06){
     at(u,h,v+.206,bay*.82,.94,.16,mul(stone,.745));
     at(u,h,v+.294,.032,.93,.033,shadow);
    }
@@ -374,7 +449,7 @@ function expand(plan,coarse,pane) {
 // Columns are measured bay centre, wall plane, clear span and local grade change.
 // Elevation relief in the game differs from the scan. Solve the last tread
 // against the active terrain so the stairs still meet the path after streaming.
-const approaches=[[-.14,28.72,12.4,.30],[.41,18.52,5.53,0],[-.14,-27.24,15.3,1.50],[.41,-18.79,5.53,.28]];
+const approaches=[[-.14,28.72,12.4,.30],[.41,plan.x1+plan.faces[1][1][4][0],5.53,0],[-.14,-27.24,15.3,1.50],[.41,-18.79,5.53,.28]];
 // The lower west lobby has its own threshold below the main floor. The
 // apron, concrete cheeks and stairs all reference the grade at the last step.
 function westLobby({point,grade,angle,slab,top,store,offset,signs,compact}){
@@ -413,7 +488,16 @@ function westLobby({point,grade,angle,slab,top,store,offset,signs,compact}){
  }
  for(const s of [-1,1]){
   const span=s<0?12:17,mid=s*(3+span/2);
-  block(mid,1.53,span,3.46,-2.2,3.31,concrete);
+  // The four classroom bays are built through to this apron face by
+  // expand(). Keep the original continuous outdoor contact behind glass.
+  const {bay}=evansFaces(),end=3+span;
+  for(const [l,r] of [[3,bay/2],[2.5*bay,end]])if(r>l)
+   part(s*(l+r)/2,1.53,r-l,3.46,-2.2,5.51,concrete);
+  if(store){
+   const width=Math.max(end,2.5*bay)-3;
+   const [x,z]=point(s*(3+width/2),1.53);
+   store.add(solid(offset.x+x,offset.z+z,width/2,1.73,angle,offset.y+top-2.2,offset.y+top+3.31,'wall'));
+  }
   part(mid,3.28,span,.18,3.26,.21,seam);
   part(mid,3.34,span,.31,3.44,.46,concrete);
   part(mid,3.32,span,.36,4.57,.11,cap);
@@ -456,6 +540,9 @@ export function hallApproaches(ground,group,box,quad,store,offset,signs,compact)
  const yaw=Math.atan2(R[0][1],R[0][0]),cs=Math.cos(yaw),sn=Math.sin(yaw);
  const X=(p.lon+122.257832)*87990,Z=(37.87206-p.lat)*110995;
  const routes=[];
+ const [axis,plane]=approaches[3],foot=plane-5.64;
+ const westY=ground(X+cs*foot+sn*axis,Z+cs*axis-sn*foot)+.978;
+ const eastY=westY+evansLevels(westY-(p.base-96))[1];
  group(X,Z);
  for(const [face,[u,plane,width,drop]] of approaches.entries()){
   const px=face%2?plane:u,pz=face%2?u:plane;
@@ -464,9 +551,9 @@ export function hallApproaches(ground,group,box,quad,store,offset,signs,compact)
   const point=(a,d)=>[mx+a*nz+d*nx,mz-a*nx+d*nz];
   const grade=(a,d)=>ground(...point(a,d));
   const west=face===3,front=face===0;
-  const Y=west?grade(0,5.64)+.978:p.base-96+.025;
+  const Y=west?westY:face===1?eastY:p.base-96+.025;
   const outer=Y-grade(0,4.8);
-  if(!Number.isFinite(outer)||outer<.075)continue;
+  if(!Number.isFinite(outer)||(face!==1&&outer<.075))continue;
   const split=outer>5.6,apron=west?3.6:front?4.35:split?5.2:2.95,half=width/2;
   const slab=(a,d,w,l,high,low,tone)=>{
    const [x,z]=point(a,d);
@@ -477,7 +564,7 @@ export function hallApproaches(ground,group,box,quad,store,offset,signs,compact)
   slab(0,(apron-.16)/2,width,apron+.16,Y-.09,landing,stone);
   // The mounted west lobby slab begins exactly at d=0. Keep the buried
   // overlap for support, but end the flush finish at the same seam.
-  if(west)slab(0,apron/2,width+.08,apron,Y,Y-.09,0xa86c58);
+  if(west||face===1)slab(0,apron/2,width+.08,apron,Y,Y-.09,west?0xa86c58:edge);
   else slab(0,(apron-.16)/2,width+.08,apron+.18,Y,Y-.09,edge);
   if(front){
    // Connect the flights to a continuous, heavy podium. Leave the centre

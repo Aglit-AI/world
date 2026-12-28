@@ -73,6 +73,9 @@ export function fillOutlines(tiles,ways,inside,campus){
     if(!base){
       base=new Map();
       for(const c of data.cells.values())for(const h of c.houses)if(!h.inferred)add(base,h);
+      // A visit can replace a tile building with an open span. Keep its
+      // footprint in the duplicate index for exactly the same tile lifetime.
+      for(const span of data.authoredSpans??[])add(base,span);
       tileIndexes.set(data,base);
     }
     layers.push(base);
@@ -86,7 +89,7 @@ export function fillOutlines(tiles,ways,inside,campus){
     }
     const {x,z}=source;
     if(campus(x,z,source.rim?.[0]))continue;
-    const intersects=h=>overlaps(source,h,inside);
+    const intersects=h=>h.matchesSpan?h.matchesSpan(source):overlaps(source,h,inside);
     if(visit(source,k=>layers.some(layer=>layer.get(k)?.some(intersects))))continue;
     const k=cell(x)+','+cell(z);
     if(!extra.has(k))extra.set(k,{houses:[],roads:[],rails:[],sites:[],trees:[]});

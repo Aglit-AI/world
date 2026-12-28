@@ -1,28 +1,29 @@
 import { cleanMessage } from './cleanMessage.js';
 
 export function locationForFeedback(G) {
-  const {x,z} = G.player.pos;
-  return G.sys.real?.surveyPoint?.() || {world:G.sys.homemade?.inside?'Home':'Dream Land',x:Math.round(x),z:Math.round(z)};
+  if (G.sys.space) return G.sys.space.surveyPoint();
+  const {x,y,z} = G.player.pos;
+  if (G.sys.homemade?.inside) return {world:'Home',x,y,z};
+  const point = G.sys.real?.surveyPoint?.();
+  if (!point) return {world:'Dream Land',x,y,z};
+  const site = G.sys.real.indoorMap;
+  return {...point,x,y,z,site:site?.name,floor:site?.id};
 }
 
 export function survey(host,G) {
   const place = locationForFeedback(G);
-  const real = place.world === 'World' ? place : null;
   host.innerHTML = `<form class="world-survey scroll">
     <h3>Help Lucas improve the world</h3>
-    <div class="survey-location"><b>In-game location</b><span></span></div>
     <label>What are you reporting?
       <select name="topic"><option>World inaccuracy</option><option>Bug</option><option>Performance</option><option>Suggestion</option><option>Other</option></select>
     </label>
     <label>Place or landmark (optional)<input name="landmark" maxlength="160" placeholder="Building, street or area"></label>
     <label>Details<textarea required name="details" maxlength="4000" rows="4" placeholder="What did you see? What should be different?"></textarea></label>
-    <small>World inaccuracies go into Lucas’s repair queue. We review them a place at a time. Includes the game location above. Only the game team receives your report. Leave out personal information.</small>
+    <small>World inaccuracies go into Lucas’s repair queue. We review them a place at a time. Your report includes your in-game position. Only the game team receives your report. Leave out personal information.</small>
     <div class="survey-tools survey-submit"><button class="btn gold" type="submit">Send feedback</button><span role="status"></span></div>
   </form>`;
   const form = host.querySelector('form'), fields = form.elements;
   const note = form.querySelector('[role=status]'), send = form.querySelector('[type=submit]');
-  const location = real ? 'World · '+real.lat.toFixed(6)+', '+real.lon.toFixed(6) : place.world+' · '+place.x+', '+place.z;
-  form.querySelector('.survey-location span').textContent = location;
   let busy = false;
   function lock(value) {
     busy = value;

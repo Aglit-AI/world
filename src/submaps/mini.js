@@ -15,7 +15,12 @@ const symbols={
 function compile(level){
   const base=new Path2D(),stairs=new Path2D(),doors=new Path2D(),windows=new Path2D(),items=new Path2D();
   for(const r of level.rooms){
-    base.rect(r.x,r.z,r.w,r.d);
+    if(r.visitRings){
+      for(const ring of r.visitRings){
+        ring.forEach(([x,z],i)=>i?base.lineTo(x,z):base.moveTo(x,z));
+        base.closePath();
+      }
+    }else base.rect(r.x,r.z,r.w,r.d);
     if(r.kind==='stairs')stairs.rect(r.x,r.z,r.w,r.d);
   }
   for(const [x,z,w,d] of level.doors||[]){doors.moveTo(x-w/2,z-d/2);doors.lineTo(x+w/2,z+d/2)}
@@ -123,9 +128,12 @@ export function indoorMini(ctx,size,site,yaw,player){
   const north=yaw+Math.PI,angle=north+(site.planAngle||0);
   ctx.rotate(angle);
   ctx.scale(scale*(level.frame?.xScale||1),scale);ctx.translate(-p.cx,-p.cz);
+  const {traced,underlay}=floorDetails(level);
+  if(underlay){
+    ctx.strokeStyle='#283e52';ctx.lineWidth=.52;ctx.stroke(p.base);
+  }
   ctx.fillStyle='#f6eed6';ctx.fill(p.base);
   ctx.fillStyle='#78c5b4';ctx.fill(p.stairs);
-  const {traced}=floorDetails(level);
   for(const [path,kind] of p.footprints){
     ctx.fillStyle=kind==='partition'?'#283e52':kind==='step'?'#78c5b4':'#bd9873';
     ctx.fill(path);

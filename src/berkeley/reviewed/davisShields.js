@@ -159,13 +159,14 @@ export function sculpt(plan,coarse){
   syncDoor=sync;
   leaves.forEach((door,i)=>sync(i,door.position.z));
  };
- let diffuser,pendant;
+ let diffuser,pendant,panels;
  root.userData.animateHall=(x,z,night=0)=>{
   // Estimated response to World dusk. Shared falloff across the threshold.
   const dusk=Math.min(1,Math.max(0,Number(night)||0));
   const [u,v]=local(x-root.position.x,z-root.position.z);
   const nearby=Math.min(1,Math.max(0,(40-Math.hypot(u,v-1))/16));
   if(pendant)pendant.emissiveIntensity=.32+.64*dusk;
+  if(panels)panels.emissiveIntensity=.24+.52*dusk;
   if(diffuser)diffuser.emissiveIntensity=1.25*dusk;
   spill.intensity=12*dusk*nearby;
   wash.intensity=(4+17*dusk)*nearby;
@@ -216,24 +217,26 @@ export function sculpt(plan,coarse){
   solid.push([stairMid,-rise,edge,run+.06,1+rise,.09]);
   solid.push([mid,0,edge,span,1,.09]);
  }
+ // Stop the F1 partitions and their contacts at the underside of the deck.
+ const soffitY=upper-.22;
  // Keep the dock and the stair bank closed until their routes are registered.
- wall(ivory,15,16,26,.3);
- wall(ivory,17,(bank.wall-44)/2,.3,44+bank.wall);
+ wall(ivory,15,16,26,.3,soffitY);
+ wall(ivory,17,(bank.wall-44)/2,.3,44+bank.wall,soffitY);
  // Room 193. Both wall breaks come from the first-floor sheet. Keep their
  // exact horizontal span free of collision and close the wall above.
  let jamb=2;
  for(const [x,z,w] of plans[0].doors.slice(1)){
   const end=x-w/2;
-  wall(ivory,(jamb+end)/2,z,end-jamb,.3);
-  wall(ivory,x,z,w,.3,upper-.22-2.52,2.52);
+  wall(ivory,(jamb+end)/2,z,end-jamb,.3,soffitY);
+  wall(ivory,x,z,w,.3,soffitY-2.52,2.52);
   put(metal,x,2.515,z,w,.025,.31);
   put(band,x,.008,z,w,.012,.34);
   jamb=x+w/2;
  }
- wall(ivory,(17+jamb)/2,bank.wall,17-jamb,.3);
+ wall(ivory,(17+jamb)/2,bank.wall,17-jamb,.3,soffitY);
  // Return between the lift landing and the wellness desk on sheet 1.
- wall(ivory,19.228,bank.wall+2.232,.22,4.464,upper-.22);
- wall(ivory,5.5,7,7,.3);
+ wall(ivory,19.228,bank.wall+2.232,.22,4.464,soffitY);
+ wall(ivory,5.5,7,7,.3,soffitY);
  for(const [i,[x,z,w,d]] of plans[0].furniture.entries()){
   // June 2025 UC Davis Library entry view. The welcome counter faces west.
   if(i===3){
@@ -254,10 +257,24 @@ export function sculpt(plan,coarse){
   }
   if(i>=5&&i<=8){
    solid.push([x,0,z,w,1.65,d]);
-   put(0xa8abad,x,.035,z,w,.07,d);
-   put(0xb5d3dc,x,.86,z,w-.12,1.58,.034);
-   for(const dx of [-1,1])put(0x878b8b,x+dx*(w/2-.06),.85,z,.045,1.62,.055);
-   for(const h of [.48,.9,1.62])put(0xa8abad,x,h,z,w-.09,.036,.052);
+   // June 2025 lobby views. Carry the dark runner through all four
+   // screens so the clear lanes read from the stair as well as the door.
+   if(i===5){
+    const last=first.furniture[8][1],center=(last+z)/2;
+    put(0x303e50,x,.018,center,1.46,.012,last-z+.42);
+    for(const side of [-1,1])put(0x979892,x+side*.693,.025,center,.024,.003,last-z+.42);
+   }
+   put(0xb5b7b4,x,.05,z,w,.052,d);
+   put(0xb5d3dc,x,.86,z,w-.12,1.56,.034);
+   // A central spine and blue insets mark the edge of each clear
+   // panel head-on. All trim stays inside the mapped contact.
+   put(0x959896,x,.853,z,.068,1.554,.102);
+   for(const side of [-1,1]){
+    put(0xb5b7b4,x+side*(w/2-.06),.863,z,.032,1.574,.048);
+    put(0x367abb,x,1.32,z+side*.054,.062,.29,.008);
+    put(0x669dd0,x,1.445,z+side*.023,w-.16,.045,.01);
+   }
+   for(const h of [.38,.63,.88,1.11,1.6])put(0xb5b7b4,x,h,z,w-.12,.023,.046);
    continue;
   }
   if(i!==1){wall(oak,x,z,w,d,i===2?.8:1.04);continue}
@@ -286,6 +303,24 @@ export function sculpt(plan,coarse){
  }
  put(slate,5.5,1.24,-17,1.02,.62,.14);put(metal,5.5,.93,-17,.15,.3,.18);
  put(slate,5.5,.835,-16.62,.74,.06,.24);
+ // June 2025 UC Davis entry views. Repeat the stair arch between bowls.
+ // Estimated section, springing just inside the circulation partition.
+ const halfBay=5.8,profile=new T.Shape();
+ profile.moveTo(-halfBay,soffitY);
+ profile.lineTo(-halfBay,soffitY-.78);
+ profile.quadraticCurveTo(0,soffitY+.52,halfBay,soffitY-.78);
+ profile.lineTo(halfBay,soffitY);
+ profile.closePath();
+ const beam=new T.ExtrudeGeometry(profile,{depth:.56,curveSegments:32,bevelEnabled:false});
+ const plaster=new T.MeshStandardMaterial({color:ivory,roughness:.84});
+ for(const x of [8,12]){
+  const arch=new T.Mesh(beam,plaster);
+  arch.rotation.y=Math.PI/2;
+  arch.position.set(x-.28,0,split.axis);
+  arch.userData={componentId:'entry-arch-'+x,glass:false,lightSource:false};
+  arch.receiveShadow=true;
+  root.add(arch);
+ }
  // Three suspended bowl fixtures on the entry axis below the F2 soffit.
  for(const x of [6,10,14]){
   for(const dz of [-.12,.12])put(metal,x,4.76,1+dz,.024,.84,.024);
@@ -293,7 +328,11 @@ export function sculpt(plan,coarse){
   put(0xfff1d1,x,4.32,1,1.28,.62,1.28);
   put(0x54493d,x,4.01,1,.15,.10,.15);
  }
- for(const z of [-35,-26,-10,10])for(const x of [6,14])put(0xffefbf,x,4.93,z,1.4,.24,1.4);
+ for(const z of [-35,-26,-10,10])for(const x of [6,14]){
+  // Opaque pan fixed to the slab, separate luminous face below it.
+  put(0x959896,x,soffitY-.04,z,1.44,.08,1.44);
+  put(0xffefbf,x,soffitY-.095,z,1.36,.03,1.36);
+ }
  // Seamless exposed aggregate. One tile spans 4 m in both directions.
  const paving=document.createElement('canvas');
  paving.width=paving.height=256;
@@ -346,10 +385,17 @@ export function sculpt(plan,coarse){
   const slot=column?'court-column':color===0xd8ddd5?'court-mullion':high?'west-clerestory':gate?'entry-gate':hanging?'grand-pendant':court?'court-grid-glass':lamp?'west-diffuser':casework?'west-housing':ceiling?'ceiling-panel':
    transom?'transom':pane?'west-vision':block?'lantern':color===glass?'shell':'finish-'+color.toString(16);
   mesh.userData.componentId=slot;
-  mesh.userData.glass=gate||color===glass?null:pane||block;
-  mesh.userData.lightSource=ceiling?null:(lamp||hanging);
+  mesh.userData.glass=color===glass?null:pane||block;
+  mesh.userData.lightSource=ceiling||lamp||hanging;
   mesh.userData.instanceIds=rows.map(([x,y,z],i)=>hanging&&y<5?'entry-bowl-'+x:
    slot+'-'+(lamp||casework?(z<1?'n':'s'):i));
+  if(ceiling){
+   panels=material;
+   material.emissive.setHex(color);
+   material.emissiveIntensity=.24;
+   mesh.userData.lights=rows.map(([x,y,z],i)=>({id:mesh.userData.instanceIds[i],kind:'panel',
+    position:[x,y,z],floor:'1',color:null,control:null,group:'west-ceiling'}));
+  }
   if(hanging){
    pendant=material;
    material.emissive.setHex(color);

@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {glazing} from './monumentGlazing.js';
 import {sculpture} from './artGeometry.js';
 
 // Sculptural studies in World metres. See savannaArt for artwork, artist,
@@ -13,7 +14,7 @@ const vec=p=>new T.Vector3(...p);
 
 // One indexed mesh per work. A shared local frame keeps rotated details,
 // ground contacts and the world collision shapes on the same axes.
-export function savanna({id,x,z,work},ground,{parent},store,offset){
+export function savanna({id,x,z,work,stand},ground,{parent},store,offset){
   const {base,vertices,rgb,indices,frame,grade,contact,post,shape,face,grid,block,oval,beam,disk,tube,hoop,path}=sculpture(x,z,ground,store,offset);
   const sides=[-1,1],iron='#45515a';
   const rust='#90442a',corten='#653626',lightRust='#b66135';
@@ -581,58 +582,240 @@ export function savanna({id,x,z,work},ground,{parent},store,offset){
       break;
     }
     case 'savanna-7745601775':{
-      const turn=1.759;
+      // OSM 169866126 and parts. Local +z follows the service road.
+      const turn=1.759,stone='#e7d6b8',joint='#b7a589',ink='#212427';
       frame(0,0,turn);
-      for(let k of sides)for(let [a,w] of [[10.028,4.713],[5.047,.961]]){
-        slab(a*k,0,w+.171,9.976,.237,shade);
-        block(a*k,4.322,0,w,8.257,9.736,paleStone);
-        block(a*k,8.237,0,w+.118,.19,9.847,cream);
-        contact(a*k,0,w,9.762,11.75);
-        for(let l of sides){
-          block(a*k,4.281,4.881*l,w*.853,7.896,.086,cream);
-          block(a*k,4.312,4.943*l,.034,7.851,.037,shade);
-          for(let j=0;j<14;j++)block(a*k,.52+j*.568,l*4.944,w*.972,.012,.021,shade);
+      for(const k of sides){
+        slab(k*9.5,0,6,10,12.72,stone);
+        for(const l of sides){
+          // The intermediate piers are paired, with a gap between them.
+          slab(k*4.95,l*4,.7,2,12.72,paleStone);
+          for(const u of [4.95,7.52,11.53])hoop(k*u,11.3,l*5.045,.361,.061,ink,0,0,20);
+          hoop(k*12.547,11.3,l*3.94,.361,.061,ink,0,PI/2,20);
+          for(let j=1;j<13;j++){
+            block(k*9.5,j,l*5.009,6,.019,.019,joint);
+            block(k*12.509,j,l*2.5,.019,.019,5,joint);
+            for(let m=0;m<2;m++)block(k*(7.54+m*2.3+j%2*.92),j-.5,l*5.009,.017,.98,.018,joint);
+          }
         }
       }
-      block(0,10.05,0,24.769,3.396,9.778,cream);
-      block(0,11.811,0,25.026,.211,10.066,paleStone);
-      block(0,12.008,0,24.773,.188,9.721,cream);
-      for(let k of sides){
-        frame(0,0,turn+k*PI/2+PI/2);
-        glyphs('AD 1957',0,10.865,4.911,.789,graphite);
-        glyphs('FREEDOM AND JUSTICE',0,9.501,4.912,.615,graphite);
+      // Continuous soffit, recessed coffers and stepped cornice.
+      block(0,16.36,0,25,7.28,10,stone);
+      contact(0,0,25,10,20,0,12.72);
+      for(let i=-3;i<=3;i++){
+        block(i*1.39,12.58,0,.19,.28,10,cream);
+        for(let j=-3;j<=3;j++){
+          if(i<3)block(i*1.39+.695,12.58,j*1.45,1.2,.28,.19,cream);
+          if(i<3&&j<3)block(i*1.39+.695,12.695,j*1.45+.725,.64,.05,.59,'#735440');
+        }
       }
-      block(0,12.21,0,3.317,.253,1.714,black);
-      star(0,13.879,-.331,1.963,black,.662);
+      for(const [y,w,h,d,c] of [[15.83,25.54,.34,10.54,joint],[16.11,26.17,.22,11.17,cream],[19.79,25.4,.22,10.4,paleStone]])
+        block(0,y,0,w,h,d,c);
+      for(const k of sides){
+        frame(0,0,turn+(k<0?PI:0));
+        glyphs('AD 1957',0,18.01,5.058,1.04,ink);
+        glyphs('FREEDOM AND JUSTICE',0,14.29,5.06,1.02,ink);
+        for(const l of sides){
+          block(l*5,18.1,5.08,.21,3.76,.16,cream);
+          block(0,18.1+l*1.44,5.08,9.79,.16,.16,cream);
+        }
+        // Four outward-facing stars around the light masonry core.
+        frame(0,0,turn+k*PI/2);
+        star(0,22.23,1.53,2.13,ink,.18);
+      }
+      frame(0,0,turn);
+      disk(0,0,20,1,3.11,cream,3.05,32);
+      block(0,22,0,3.06,2,3.06,cream);
+      // Corner floodlight housings. Control and output are unverified.
+      for(const a of [-11.9,11.9])for(const b of [-4.54,4.54]){
+        block(a,20.15,b,.066,.3,.074,iron);
+        block(a,20.41,b,.52,.24,.18,graphite);
+        block(a,20.41,b+Math.sign(b)*.097,.433,.162,.014,alabaster);
+      }
+      for(const k of sides){
+        frame(0,0,turn+(k<0?PI:0));
+        star(0,22.23,1.53,2.13,ink,.18);
+      }
+      frame(0,0,turn);
+      // Roundabout basins, OSM 527627551/2. Keep the axial drive clear.
+      for(const a of [-26,27]){
+        const g=grade(a,0);
+        disk(a,0,g-.29,.67,4,cream,4,32);
+        disk(a,0,g+.38,.055,3.68,'#548c95',3.68,32);
+        hoop(a,g+.46,0,3.84,.16,paleStone,PI/2,0,32);
+        disk(a,0,g+.435,.73,.47,alabaster,.26,16);
+        post(a,0,4,g+.54);
+        for(const l of sides){
+          const b=l*8.1;
+          for(let j=-4;j<=4;j++){
+            const u=a+j*1.67,h=grade(u,b);
+            block(u,h+.5,b,.27,1.15,.31,white);
+            if(j<4){
+              const end=grade(u+1.67,b);
+              bar([u,h+1.09,b],[u+1.67,end+1.09,b],.18,.35,white);
+              for(let i=1;i<5;i++)block(u+i*.334,h+.48+(end-h)*i/5,b,.113,1.09,.16,cream);
+              contact(u+.835,b,1.67,.35,Math.max(h,end)+1.18);
+            }
+          }
+        }
+      }
       break;
     }
     case 'savanna-169866122':{
-      frame(0,0,.201+PI);
-      const whitewash='#f1ecdc',umber='#897968';
-      // Three deep concrete ribs span the viewing platform on the seaward
-      // side. Their springs stay clear of the first few steps.
-      for(let j=0;j<8;j++){
-        const w=46.779-j*.546,d=22.24-j*.832;
-        block(0,.087+j*.17,0,w,.176,d,j%2?shade:paleStone);contact(0,0,w,d,(j+1)*.17);
+      const turn=.201+PI,ivory='#f5efdf',sand='#dfc695',steel='#596166',ochre='#b69967';
+      if(stand){
+        // Six raked bays per roof. The lower half-steps are the aisles.
+        const {yaw,width:w,depth:d}=stand;
+        frame(0,0,yaw);
+        const bay=(w-2)/6,front=d/2-.75;
+        for(let i=-3;i<=3;i++){
+          const u=i*bay,h=grade(u,-6);
+          bar([u,h-.25,-6],[u,9.26,-3.6],.49,.62,cream);
+          bar([u,5.25,-5.59],[u,9.29,front],.36,.46,ivory);
+          bar([u,8.57,-d/2],[u,9.31,d/2],.34,.42,sand);
+          for(let j=0;j<5;j++)contact(u,-6+.48*(j+.5),.5,1.1,h+(9.26-h)*(j+1)/5,0,j?h+(9.26-h)*j/5:-Infinity);
+        }
+        for(let j=0;j<15;j++){
+          const b=front-j*.84,h=.32+j*.36;
+          const low=j?h-.36:Math.min(-.14,grade(0,b)-.14);
+          block(0,(h+low)/2,b,w-.6,h-low,.84,j%2?'#928879':'#a1998a');
+          contact(0,b,w-.6,.84,h,0,j?h-.36:-Infinity);
+          for(let i=-3;i<3;i++){
+            const u=(i+.5)*bay;
+            block(u,h+.091,b-.197,bay-1.38,.182,.412,stand.seat);
+            const a=i*bay;
+            block(a,h+.09,b-.21,1.12,.18,.42,paleStone);
+            contact(a,b-.21,1.12,.42,h+.18,0,h);
+            contact(u,b-.197,bay-1.38,.412,h+.182,0,h);
+          }
+        }
+        for(let i=-3;i<3;i++){
+          const u=(i+.5)*bay;
+          bar([u,.02,front],[u,5.22,front-12],.39,.44,cream);
+          block(u,2.49,front-11.94,.43,5.32,.43,cream);
+          contact(u,front-11.94,.43,.43,5.15);
+        }
+        block(0,9.18,0,w,.34,d,ivory,0,0,-.046);
+        for(let j=0;j<3;j++)block(0,9.77-.22*j,d/2+.07,w,.22,.17,['#a93c33','#deb83f','#257455'][j]);
+        star(0,9.55,d/2+.155,.31,black,.045);
+        contact(0,0,w,d,9.84,0,8.58);
+        break;
       }
-      for(let z of [-7.288,0,7.288]){
-        const pt=(u,v)=>[u*2*(25.294-2.867*v)-25.294+2.867*v,.079+(29.921-2.201*v)*4*u*(1-u),z-1.254];
-        for(let i=0;i<58;i++)plate([pt(i/58,0),pt((i+1)/58,0),pt((i+1)/58,1),pt(i/58,1)],[0,0,2.508],whitewash,paleStone);
-        for(let k of sides)contact(k*23.461,z,3.678,2.511,5.267);
+      frame(0,0,turn);
+      // Paired arch webs. Sweep the four skins continuously without caps
+      // between segments. Crown channels follow the curve on both elevations.
+      const edge=(t,f)=>[(25.32-4.05*f)*t,(30-2.59*f)*(1-t*t)-.26*t*t];
+      for(const k of sides){
+        const pt=(u,f,b)=>[...edge(2*u-1,f),k*b];
+        for(const b of [5.11,7.65])grid(80,1,(u,v)=>pt(u,v,b),b>6?ivory:cream);
+        for(const f of [0,1])grid(80,1,(u,v)=>pt(u,f,5.11+2.54*v),f?shade:ivory);
+        for(const f of [.43,.72])grid(48,1,(u,v)=>pt(.186+.628*u,f+v*.026,7.675),ochre);
+        for(const l of sides)for(let j=0;j<12;j++){
+          const lo=j*1.5,hi=lo+1.5;
+          const outer=25.32*Math.sqrt((30-lo)/30.26),inner=21.27*Math.sqrt((27.41-hi)/27.67);
+          contact(l*(outer+inner)/2,k*6.38,outer-inner,2.54,hi,0,j?lo:-Infinity);
+        }
       }
-      slab(0,0,21.141,13.992,5.163,cream);
-      block(0,5.358,0,25.842,.493,16.469,whitewash);
-      block(0,6.892,.118,17.938,2.655,13.12,umber);
-      block(0,8.363,0,25.42,.368,17.161,whitewash);
-      block(0,9.029,0,25.006,1.016,16.931,cream);
-      for(let k of sides){
-        for(let j=-7;j<=7;j++)block(1.64*j,6.879,k*7.873,.162,2.546,.168,cream);
-        for(let j=0;j<11;j++)block(k*(14.179+j*.664),2.905,0,.927,3.222,13.572,whitewash);
-        contact(k*16.984,0,7.729,13.604,4.507);
+      // Open ground arcade, not a plinth. The reviewing balcony projects
+      // north of the main footprint. Its suspended shade is stayed above it.
+      for(const u of [-16.6,-10.9,-3.32,3.32,10.9,16.6])
+        for(const b of [-4.86,4.86])slab(u,b,1,1.31,5.16,sand);
+      const deck=(a,y,b,w,h,d,c)=>{
+        block(a,y+h/2,b,w,h,d,c);
+        contact(a,b,w,d,y+h,0,y);
+      };
+      deck(0,5.16,0,34.6,.82,12.76,sand);
+      deck(0,5.16,9.36,8.54,.82,5.96,sand);
+      const nose=[[-4.27,12.34],[-2.5,14.25],[0,15],[2.5,14.25],[4.27,12.34]];
+      plate(nose.map(([u,b])=>[u,5.16,b]),[0,.82,0],sand,sand);
+      contact(0,13.29,6.73,1.9,5.98,0,5.16);
+      contact(0,14.61,2.6,.74,5.98,0,5.16);
+      for(let j=0;j<4;j++){
+        deck(0,5.98,1.1-j*1.33,29,(j+1)*.42,1.33,'#69655d');
       }
-      block(0,4.476,8.53,4.526,3.962,1.091,whitewash);
-      star(0,4.633,9.124,1.342,graphite,.112);
-      contact(0,0,24.713,16.65,9.49);
+      function rail(a,b,y,w){
+        for(const dy of [.46,.98])block(a,y+dy,b,w,.054,.067,steel);
+        const n=Math.ceil(w/1.46);
+        for(let i=0;i<=n;i++)block(a+w*(i/n-.5),y+.49,b,.055,.98,.055,steel);
+        contact(a,b,w,.07,y+1,0,y);
+      }
+      for(const k of sides){
+        if(k<0)rail(0,-6.29,5.98,34);
+        rail(k*10.7,6.29,5.98,12.55);
+        rail(0,k*8.73,15.83,50.1);
+        for(const l of sides)beam([k*4.1,5.97,l>0?12:9],[k*1.2,15.21,8.76],.066,steel);
+      }
+      disk(0,10.75,10.66,.17,4.14,ivory,4.14,32);
+      disk(0,10.75,10.83,1.43,4.14,ivory,.38,32);
+      // Deep upper bridge, cantilevered eaves and the offset window bank.
+      deck(0,13.1,0,48.8,1.97,10.2,sand);
+      deck(0,15.07,0,50.7,.76,17.66,ivory);
+      deck(0,20.55,0,50.7,.72,17.66,ivory);
+      for(const k of sides){
+        block(0,21.46,k*8.68,50.5,.38,.27,sand);
+        block(0,15.04,k*8.74,50.6,.12,.21,ochre);
+        for(let i=-10;i<=10;i++)block(2.37*i,21.46,k*8.825,.061,.32,.035,ochre);
+      }
+      for(const a of [-3.55,0,3.55])beam([a,21.27,7.96],[a,25.54,7.96],.049,steel);
+      const windows=glazing(parent);
+      const panePoint=(a,h,b)=>[x+a*cos(turn)+b*sin(turn),base+h,z+b*cos(turn)-a*sin(turn)];
+      for(const [a,w,b] of [[0,7.7,4.8],[10.1,6.3,2.8]]){
+        for(const k of sides){
+          deck(a,15.83,k*b,w,2.39,.22,cream);
+          block(a,20.33,k*b,w,.44,.22,ivory);
+          for(let i=0;i<=6;i++)block(a+w*(i/6-.5),19.165,k*b,.072,1.89,.18,steel);
+          for(let i=0;i<6;i++)block(a+w*((i+.5)/6-.5),19.14,k*b,w/6-.072,.064,.18,steel);
+          const p=(dx,y)=>panePoint(a+dx*w/2,y,k*b);
+          windows.pane(p(-1,18.22),p(1,18.22),p(1,20.11),p(-1,20.11));
+          deck(a+k*(w/2-.11),15.83,0,.22,4.72,2*b-.22,cream);
+        }
+      }
+      windows.finish();
+      // Small downlight housings on the underside of the cantilever.
+      for(const u of [-19,-9,9,19]){
+        disk(u,6.88,20.39,.16,.16,steel,.16,10);
+        disk(u,6.88,20.362,.028,.12,alabaster,.12,10);
+      }
+      // White parade alignment stripe on the square, following the street
+      // grade. The public plaza itself remains with the terrain renderer.
+      grid(42,1,(u,v)=>{
+        const b=15.2+84*u,a=(v-.5)*.18;
+        // Match pavement.js regional roadLift (.082) and paint (.012).
+        return [a,grade(a,b)+.094,b];
+      },white);
+      // Open side fences and the two approaches beside the stand.
+      for(const k of sides){
+        for(let i=0;i<9;i++){
+          const a=k*(26+i*1.72),b=-7.85,u=a+k*1.72;
+          const g=grade(a,b),h=grade(u,b);
+          block(a,g+.59,b,.095,1.35,.1,steel);
+          for(const y of [.16,1.19])bar([a,g+y,b],[u,h+y,b],.06,.072,steel);
+          for(let j=1;j<7;j++){
+            const t=j/7;
+            block(a+(u-a)*t,g+(h-g)*t+.674,b,.029,1.02,.029,steel);
+          }
+          contact((a+u)/2,b,1.72,.1,Math.max(g,h)+1.22);
+          if(i===8)block(u,h+.59,b,.095,1.35,.1,steel);
+        }
+      }
+      // Edge rails flank way 1443211749, leaving its entire centreline open.
+      for(const k of sides){
+        const p=t=>[20.8+13.3*t+.92*k,-9.5-8.9*t+1.38*k];
+        for(let i=0;i<=10;i++){
+          const [a,b]=p(i/10),g=grade(a,b);
+          if(i<2&&k>0)continue;
+          if(i<10){
+            const [u,v]=p((i+1)/10);
+            bar([a,g+.044,b],[u,grade(u,v)+.044,v],.154,.19,i%2?white:graphite);
+          }
+          block(a,g+.435,b,.083,1.03,.083,steel);
+          post(a,b,.066,g+.95);
+          if(i===10)continue;
+          const [u,v]=p((i+1)/10);
+          for(const h of [.43,.91])beam([a,g+h,b],[u,grade(u,v)+h,v],.036,steel,.036,6);
+          contact((a+u)/2,(b+v)/2,1.61,.08,Math.max(g,grade(u,v))+.95,.59);
+        }
+      }
       break;
     }
     case 'savanna-316143864':{
@@ -1523,7 +1706,15 @@ export function savanna({id,x,z,work},ground,{parent},store,offset){
   const finish=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,specular:0x373937,shininess:37});
   const mesh=new T.Mesh(geometry,finish);
   geometry.addEventListener('dispose',()=>finish.dispose());
-  mesh.name=work.name;
+  mesh.name=stand?'Accra grandstand '+stand.way:work.name;
+  if(id==='savanna-169866122'&&!stand)mesh.userData.fixtures=[-19,-9,9,19].map(u=>({
+    id:'accra-gallery-'+u,kind:'downlight',control:'unknown',lightSource:null,
+    local:[-u*cos(.201)-6.88*sin(.201),20.362,u*sin(.201)-6.88*cos(.201)]
+  }));
+  if(id==='savanna-7745601775')mesh.userData.fixtures=[-1,1].flatMap(i=>[-1,1].map(j=>({
+    id:'accra-gate-flood-'+i+'-'+j,kind:'flood',control:'unknown',lightSource:null,
+    local:[i*11.9*cos(1.759)+j*4.637*sin(1.759),20.41,j*4.637*cos(1.759)-i*11.9*sin(1.759)]
+  })));
   mesh.position.set(x,base,z);
   mesh.castShadow=mesh.receiveShadow=true;
   parent.add(mesh);

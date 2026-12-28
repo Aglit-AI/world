@@ -66,6 +66,126 @@ function sumitomo47072151(){
   };
 }
 
+// Belle Salle Akihabara, OSM 47072151. Public approach only, no event access.
+// https://www.bellesalle.co.jp/wp-content/uploads/akihabara_plane_1f.pdf p1
+// https://www.kencorp.co.jp/images/office/building/159487/bldg_159487_p1.jpg
+// https://static.bizpa.net/images/d9f2af86eb279fee5ad09646cfcb34d3cb44421a8c9115eb1d2c29e7d0d6cb0a.jpg?width=700
+// Measured returns 9.52 and 7.77 m. Soffit height, finishes and joints estimated.
+function belleSalle(b,openEdges){
+  const art=b.campusArt,spans=[...art.faces.values()].filter(Boolean);
+  const [east,cut,south]=[0,1,2].map(f=>spans.find(s=>s.face===f));
+  if(!east||!cut||!south||east.c!==cut.a||cut.c!==south.a)return;
+  if([...openEdges].some(i=>!art.faces.has(i)||art.faces.get(i)?.face>2))return;
+  // West along the building, north back into the site from the virtual corner.
+  const len=([x,z],[a,c])=>Math.hypot(a-x,c-z);
+  const l=len(east.a,east.c),wx=(east.a[1]-east.c[1])/l,wz=(east.c[0]-east.a[0])/l;
+  const west=([x,z])=>(x-east.c[0])*wx+(z-east.c[1])*wz;
+  const north=([x,z])=>(z-south.a[1])*wx-(x-south.a[0])*wz;
+  const bevel=west(south.a),rise=north(east.c),end=west(south.c),head=north(east.a);
+  if(!(bevel>2&&bevel<7&&rise>1&&rise<5&&end>37&&end<49&&head>26&&head<36))return;
+  const point=(a,n)=>[east.c[0]+wx*a-wz*(n-rise),east.c[1]+wz*a+wx*(n-rise)];
+  const yaw=-Math.atan2(wz,wx),height=6.25,deep=9.52,side=7.77,stop=20.21+3.17;
+  const columns=[[4.14,4.45],[4.14,11.65]];
+  for(let j=0;j<6;j++)columns.push([10.6+j*(end-11.55)/5,.86]);
+  const inApron=(a,n)=>a>=0&&n>=0&&a<=end&&n<=stop&&
+    a/bevel+n/rise>=1&&(a<side||n<deep);
+  art.blockedAt=(x,z)=>{
+    if(Math.abs(x-east.c[0])>65||Math.abs(z-east.c[1])>65)return false;
+    const p=[x,z],a=west(p),n=north(p);
+    if(inApron(a,n))return columns.some(([u,v])=>Math.abs(a-u)<.75&&Math.abs(n-v)<.75);
+    let hit=false;
+    const ring=b.rim[0];
+    for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+      const [u,v]=ring[i],[s,t]=ring[j];
+      if((v>z)!==(t>z)&&x<u+(s-u)*(z-v)/(t-v))hit=!hit;
+    }
+    return hit;
+  };
+  art.splitContact=i=>openEdges.has(i);
+  art.interior=(house,{box,store,offset,solid})=>{
+    const base=house.base;
+    function block(a,n,y,w,d,h,c,role){
+      const [x,z]=point(a,n);
+      box(x,base+y,z,w,h,d,yaw,c,role);
+    }
+    function hit(a,n,w,d,lo,hi){
+      if(!store)return;
+      const [x,z]=point(a,n);
+      store.add(solid(x+offset.x,z+offset.z,w/2,d/2,yaw,offset.y+base+lo,offset.y+base+hi));
+    }
+    // Retain the complete upper envelope above the piloti, including split edges.
+    if(store)for(const i of openEdges){
+      const r=house.rim[0],p=r[i],q=r[(i+1)%r.length];
+      store.add(solid(offset.x+(p[0]+q[0])/2,offset.z+(p[1]+q[1])/2,len(p,q)/2,.12,
+        -Math.atan2(q[1]-p[1],q[0]-p[0]),offset.y+base+height,offset.y+house.eave));
+    }
+    const iron='#272a30',edge='#53585c';
+    // A single family of stripes wraps both street faces. Trim each strip to
+    // the bevel and use identical extents for its floor, soffit and contacts.
+    const tones=['#cecac1','#969594','#dad6ce','#6a6b70','#aeada8','#e1dfda','#85858a'];
+    function strip(start,finish,count){
+      const pitch=(finish-start)/count;
+      for(let j=0;j<count;j++){
+        const a=start+(j+.5)*pitch,n0=Math.max(0,rise*(1-a/bevel)),n1=a<side?stop:deep;
+        const mid=(n0+n1)/2,d=n1-n0;
+        block(a,mid,-.105,pitch,d,.31,tones[(j+count)%tones.length]);
+        block(a,mid,height+.12,pitch,d,.24,'#999389');
+        if(j%3===0)block(a,mid,height-.012,.038,d,.024,iron);
+        hit(a,mid,pitch,d,-.26,.05);
+        hit(a,mid,pitch,d,height,height+.24);
+      }
+    }
+    strip(0,side,22);
+    strip(side,end,Math.round((end-side)/.36));
+    for(const [a,n] of columns){
+      block(a,n,(height+.05)/2,1.5,1.5,height-.05,iron);
+      block(a,n,.15,1.52,1.52,.2,edge);
+      hit(a,n,1.5,1.5,.05,height);
+    }
+    // Locked event hall perimeter, then the north return to the entry.
+    function screen(a,n,length,across){
+      const bays=Math.round(length/1.24),step=length/bays;
+      function member(u,y,w,h,d,c,role){
+        block(a+(across?u:0),n+(across?0:u),y,across?w:d,across?d:w,h,c,role);
+      }
+      for(let j=0;j<bays;j++){
+        member((j+.5)*step,3.15,step-.075,6.2,.08,j%3?'#334347':'#3c4b50','pane');
+        member(j*step,3.15,.075,6.2,.17,edge);
+      }
+      member(length,3.15,.075,6.2,.17,edge);
+      for(const y of [.13,2.87,6.16])member(length/2,y,length,.1,.16,iron);
+      hit(a+(across?length/2:0),n+(across?0:length/2),across?length:.17,across?.17:length,-2,height);
+    }
+    screen(side,deep,end-side,true);
+    screen(side,deep,stop-deep,false);
+    screen(0,stop,side,true);
+    screen(0,stop,head-stop,false);
+  };
+  art.drawElevation=(house,kit)=>{
+    if(!openEdges.has(kit.i))return false;
+    const span=art.faces.get(kit.i);
+    if(!span)return true;
+    // Keep the original curtain wall and parapet. Clip their low backing
+    // and trim at the soffit instead of drawing across the new passages.
+    const {a,c,face}=span,L=len(a,c);
+    const {band}=surface(...a,(c[0]-a[0])/L,(c[1]-a[1])/L,kit);
+    function upper(u,y,d,w,h,t,colour){
+      const lo=Math.max(height,y-h/2),hi=y+h/2;
+      if(hi>lo)band(u,kit.base+(lo+hi)/2,d,w,hi-lo,t,colour);
+    }
+    art.site.paint({block:upper,l:L,H:kit.top-kit.base,face,door:art.site.door*L});
+    if(face===0){
+      const u=(head-stop)/2;
+      band(u,kit.base+3.36,.8,3.38,.22,1.6,'#272a30');
+      for(const sign of [-1,1]){
+        band(u+sign*1.43,kit.base+1.64,.12,.13,3.28,.2,'#687274');
+        band(u+sign*.63,kit.base+1.39,.15,1.21,2.7,.08,'#354f56');
+      }
+    }
+    return true;
+  };
+}
+
 // Shimura Musen, Sotokanda 1-12-2, OSM way 80511955.
 // http://www.shimura-musen.co.jp/ and https://akiba.or.jp/store/s023
 // Estimated upper window spacing. Preserve the shared sidewalk and inner return.
@@ -374,6 +494,7 @@ function dress(data,frame,sites){
       if(site.witness&&!near(frame.position(...site.witness)))continue;
       if(!near(rear)||!lines.every(pair=>pair.every(near)))continue;
       const faces=new Map();
+      const apronEdges=site.way===47072151?new Set():null;
       let anchor,entryEdge;
       for(const [face,[[x,z],[u,v]]] of lines.entries()){
         const length=Math.hypot(u-x,v-z),dx=(u-x)/length,dz=(v-z)/length;
@@ -404,6 +525,7 @@ function dress(data,frame,sites){
         const a=edges[0].a,c=edges.at(-1).c;
         const owner=face?edges[0]:edges.find(e=>e.end>=site.door*length);
         if(!owner)continue;
+        if(apronEdges&&face<=2)for(const e of edges)apronEdges.add(e.i);
         for(const e of edges)faces.set(e.i,e===owner?{face,a,c}:null);
         if(!face){
           const t=site.door;
@@ -420,6 +542,7 @@ function dress(data,frame,sites){
       Object.assign(b,{levels:site.levels,height:site.height,colour:site.colour,
         shape:'flat',tile:'#68666a',tiered:true,pitched:false,unknown:false,anchor,entryEdge,
         campusArt:{wall:streetWall,site,faces,streetEdges:new Set(faces.keys())}});
+      if(apronEdges)belleSalle(b,apronEdges);
     }
   }
 }

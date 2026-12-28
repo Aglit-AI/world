@@ -160,9 +160,19 @@ export function artGuide(origin,frame,roads,seals,ground){
     const X=origin.x+x,Z=origin.z+z;
     return [lens,X+u+(a-u)*k,y+v+(b-v)*k,Z+w+(c-w)*k,X+u,y+v-dip,Z+w];
   }
+  // Cloud Gate and Millennium Hall overlap in plan. Compare feet with
+  // the mounted upper surface, including its own steps and ramps. The
+  // ordinary ground sampler follows visitors down to the dining floor.
+  function belowGrainger(q){
+    if(q?.id!=='chicago-cloud-gate')return false;
+    const p=G.player.pos;
+    const deck=q.group?.userData.graingerWalk?.(p.x-origin.x,p.z-origin.z);
+    return deck!=null&&p.y-origin.y<deck-.35;
+  }
   let seen=-1,points=[],version=-1,home,last=-Infinity,selected;
   const item={kind:'artwork',prompt:'Examine',enabled:false,auto:false,radius:1,use(){
     if(!selected||(selected.group&&(!selected.group.visible||!selected.group.parent?.visible))||!item.enabled||G.mode!=='play'||G.uiHold||G.dialogue.active)return false;
+    if(belowGrainger(selected)){hide();return false}
     const {id}=selected;
     const work=selected.work||artworks[id];
     const label=localize('art',id,work,['title','name','fact']);
@@ -225,6 +235,8 @@ export function artGuide(origin,frame,roads,seals,ground){
     const p=G.player;
     if((inside&&!indoorArt&&!exhibit)||G.mode!=='play'||(!p.grounded&&!p.ride)||p.deck||p.seat||p.climb?.on||p.action){hide();return}
     const now=performance.now();
+    // Clear a previous upper selection even between proximity scans.
+    if(belowGrainger(selected))hide();
     if(now-last<150&&version===(roads.artGeneration??roads.generation)&&home===frame.home&&seen===campusRevision)return;
     last=now;refresh();
     // An exhibit belongs to the currently mounted room. Its anchor is
@@ -232,6 +244,7 @@ export function artGuide(origin,frame,roads,seals,ground){
     let best=exhibit,dist=Infinity;
     if(!exhibit)for(const q of points){
       if(indoorArt&&q.id!==indoorArt)continue;
+      if(belowGrainger(q))continue;
       if(q.id==='berkeley-monmouth'){
         // Keep the Glade map destination. Load the mural on approach,
         // but reserve Examine for visitors near its wall in Heyns.

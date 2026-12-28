@@ -1,3 +1,4 @@
+import {houseDistrict,sameHouse} from './houseDistricts.js';
 import {durantBuildings} from './durantBuildings.js';
 import {outline} from './outline.js';
 import {berkeleySignals} from './berkeleySignals.js';
@@ -230,6 +231,8 @@ export function attributes(frame,refresh){
           const k=Math.floor(a/32)+','+Math.floor(b/32);
           if(!cells.has(k))cells.set(k,[]);
           const sample={a,b,t,name,id:row.id,entry};
+          const candidate=houseDistrict(row,way);
+          if(candidate)sample.houseCandidate=candidate;
           cells.get(k).push(sample);
           if(plain(t)){
             applyFinishes(sample,t);
@@ -380,6 +383,9 @@ export function attributes(frame,refresh){
     b.pitched=b.height<16;
     b.shape=t['roof:shape']||b.shape;
     applyFinishes(b,t);
+    if(h.reviewedShell&&!fallback&&t.building==='yes'&&Object.keys(t).length===1)b.unspecifiedShell=true;
+    if(best.houseCandidate&&!fallback&&sameHouse(h,best.houseCandidate,best.id))
+      b.houseDistrict=best.houseCandidate.district;
     return suggested(b);
   }
   return {follow,match,withShops,reset,names,features,

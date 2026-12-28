@@ -1154,24 +1154,128 @@ export function carioca({id,x,z,work},ground,{parent},store,offset){
     case 'carioca-368659554':{
       const t=-2.168,c='#425b4c',d='#2a4236',l='#658976';
       frame(0,0,t);
-      const arc=(u,r,h)=>[r*sin((u-.5)*PI),h,r*cos((u-.5)*PI)-1.824];
-      grid(36,2,(u,v)=>arc(u,4.284*v,.179),grey);
-      grid(36,2,(u,v)=>arc(u,4.282,-.17+.387*v),ash);
-      tube(path(37,u=>arc(u*37/36,4.169,.239)),.129,shade,false,6,39);
-      for(let j=0;j<6;j++)contact(0,-1.528+j*.682,8.346*Math.sqrt(1-((j+.223)/6)**2),.686,.349);
-      slab(0,-1.942,8.754,1.483,.389,ash);
-      block(0,1.091,-1.94,7.965,1.477,1.134,aged);
-      block(0,1.902,-1.94,8.134,.213,1.298,shade);
-      contact(0,-1.94,8.06,1.34,1.968);
-      for(let j=-4;j<=4;j++){
-        const a=j*.748;
-        facet([a,.767,-.763],1.046,.91+.377*cos(j),.721,j%2?ash:grey);
+      // OSM 368659554, facing footway 1072002259. Estimated courses,
+      // planted mound and ironwork from frontal and return views, including
+      // https://f.i.uol.com.br/fotografia/2025/08/11/1754948472689a6378a9b83_1754948472_3x2_rt.jpg
+      // Keep mapped flights 1072074976/7 and the rear terrace outside this plinth.
+      const center=-1.824,panels=24,half=PI/(2*panels);
+      const arc=(u,r,h)=>[r*sin((u-.5)*PI),h,r*cos((u-.5)*PI)+center];
+      const toe=4.43,lip=4.298,inside=3.99,bed=.179,cap=.724;
+      const stones=['#aba298','#9d968b','#b4aa9b','#a69b8e'];
+      // One level tread around the curved basin. Bury its skirt in the
+      // sampled garden grade instead of stretching a flat disc over a slope.
+      const course=[
+        [toe,.124],[4.29,.124],[4.26,.218],[4.19,.284],[4.18,.53],
+        [4.23,.586],[lip,.608],[lip,cap],[inside,cap],[inside,bed]
+      ];
+      grid(panels,1,(u,v)=>arc(u,inside*v,bed),grey);
+      function section(i){
+        const u=i/panels,[a,,b]=arc(u,toe,0);
+        return [[a,Math.min(-.12,grade(a,b)-.11),b],...course.map(([r,h])=>arc(u,r,h))];
       }
+      // The same chords define masonry and tangent contacts. Full widths
+      // are passed to contact(). Local +X rotates towards -Z.
+      let prev=section(0);
+      face(prev,ash);
+      for(let i=0;i<panels;i++){
+        const next=section(i+1);
+        for(let j=1;j<next.length;j++){
+          const ink=j===3||j===6?slate:j===8?shade:stones[(i*3+j)%4];
+          face([prev[j-1],prev[j],next[j],next[j-1]],ink);
+        }
+        const u=(i+.5)/panels,a=(u-.5)*PI;
+        for(const [inner,outer,h] of [[lip,toe,.124],[inside,lip,cap]]){
+          const [x,,z]=arc(u,(inner+outer)*cos(half)/2,0);
+          contact(x,z,2*outer*sin(half),(outer-inner)*cos(half),h,a);
+        }
+        prev=next;
+      }
+      face(prev,ash);
+      // The dry floor ends beneath the coping. Keep its former rectangular
+      // front corners away from the grass at (+/-2,2.20).
+      for(let j=0;j<16;j++){
+        const z=(j+.5)*inside/16;
+        contact(0,center+z,2*Math.sqrt(inside*inside-z*z),inside/16,bed);
+      }
+      slab(0,-1.942,8.754,1.483,.389,ash);
+      block(0,1.091,-1.94,3.8,1.477,1.134,aged);
+      block(0,1.902,-1.94,3.84,.213,1.298,shade);
+      contact(0,-1.94,3.84,1.34,2.009);
       block(0,2.403,-1.781,1.589,1.092,1.377,ash);
       block(0,2.947,-1.781,1.858,.163,1.611,paleStone);
       profiles([[3.022,.357,.357,0,-1.78],[3.219,.254,.254,0,-1.78],[3.614,.548,.548,0,-1.78],[3.91,.379,.379,0,-1.78],[4.024,.472,.472,0,-1.78],[4.121,.471,.471,0,-1.78]],shade,14);
+      // Stone shoulders and iron panels beside the planted bank. Stop
+      // short of the public paths. These are not additional walkable stairs.
+      const iron='#404746';
+      for(const k of sides){
+        const point=(u,h,z)=>[k*(1.86+2.34*u),1.97-1.29*u+h,z];
+        const front=-1.255,back=-2.55;
+        for(const z of [front,back])
+          face([point(0,0,z),point(1,0,z),[4.2*k,.18,z],[1.86*k,.18,z]],'#c8c1b1');
+        face([point(0,0,front),point(1,0,front),point(1,0,back),point(0,0,back)],grey);
+        face([point(1,0,front),point(1,0,back),[4.2*k,.18,back],[4.2*k,.18,front]],ash);
+        for(const h of [.035,.17,.81])bar(point(0,h,front),point(1,h,front),.052,.062,iron);
+        for(let i=0;i<=12;i++){
+          const u=i/12;
+          bar(point(u,0,front),point(u,.82,front),.028,.032,iron);
+          if(i%3===0)facet(point(u,.84,front),.058,.076,.058,slate);
+        }
+        for(let i=0;i<6;i++){
+          const [x,y,z]=point((i+.5)/6,.84,front);
+          contact(x,z,.39,.1,y);
+          contact(x,(front+back)/2,.39,front-back,y-.84);
+        }
+        block(k*1.81,1.49,-1.37,.29,2.18,.38,ash);
+        block(k*1.81,2.59,-1.37,.38,.11,.44,shade);
+        for(let i=0;i<6;i++){
+          const w=1.18/6,u=(i+.5)/6,h=2.52+.35*(1-u)**3+.09*u**6;
+          block(k*(.62+1.18*u),(h+1.96)/2,-1.9,w,h-1.96,1.36,aged);
+          contact(k*(.62+1.18*u),-1.9,w,1.36,h);
+        }
+        for(const z of [-1.19,-2.61]){
+          const scroll=u=>[k*(.62+1.18*u),2.52+.35*(1-u)**3+.09*u**6,z];
+          tube(path(13,u=>scroll(u*13/12)),.066,shade,false,6,12);
+        }
+      }
+      contact(0,-1.78,1.59,1.377,3.028);
+      post(0,-1.78,.47,4.121,3.028);
+      // Raised granite edging and the overlapping fan of purple foliage.
+      // Leave the foreground silhouettes of both cast animals unobscured.
+      const bank=(u,v,h)=>{
+        const a=(u-.5)*PI;
+        return [2.78*v*sin(a),h,-1.08+3.16*v*cos(a)];
+      };
+      grid(24,1,(u,v)=>bank(u,1,bed+.55*v),ash);
+      grid(24,4,(u,v)=>bank(u,v,.729+.54*(1-v)**2),grey);
+      for(let i=0;i<10;i++){
+        const z=(i+.5)/10;
+        contact(0,-1.08+3.16*z,5.56*Math.sqrt(1-z*z),.316,.73+.54*(1-z)**2);
+      }
+      for(let i=0;i<64;i++){
+        const u=(i*.618034)%1,v=.12+.81*((i*37)%64)/64;
+        const [a,y,b]=bank(u,v,.73+.54*(1-v)**2);
+        if(b>.84||Math.abs(a)<1.64&&b>-.25)continue;
+        const h=.18+.26*(1-v);
+        for(let j=0;j<6;j++){
+          const ang=j*tau/6+i,dx=.29*cos(ang),dz=.25*sin(ang);
+          face([[a,y-.035,b],[a+dx*.55-dz*.27,y+h*.67,b+dz*.55+dx*.27],
+            [a+dx,y+h,b+dz],[a+dx*.55+dz*.27,y+h*.67,b+dz*.55-dx*.27]],
+            ['#553344','#793f55','#484632','#71374e'][(i+j)%4]);
+        }
+      }
+      // Match the castings to the raised stone bank, including the
+      // supporting pad under the projecting jaws.
+      block(0,.697,1.64,1.59,.182,.61,shade);
+      contact(0,1.64,1.59,.61,.788);
+      for(const k of sides){
+        contact(k*.35,1.75,.77,.38,1.37+.081*k,.788);
+        for(const u of [.18,.32,.46,.6,.74]){
+          const x=k*(.442+1.335*sin(u*4.571)-.188*u);
+          post(x,1.564-2.489*u,.245,1.29+.249*sin(u*3.331)+.081*k+.35*u**3,.73);
+        }
+      }
       for(let k of sides){
-        const spine=u=>[k*(.442+1.335*sin(u*4.571)-.188*u),.587+.249*sin(u*3.331)+.081*k,1.564-2.489*u];
+        const spine=u=>[k*(.442+1.335*sin(u*4.571)-.188*u),1.076+.249*sin(u*3.331)+.081*k+.35*u**3,1.564-2.489*u];
         const w=u=>u<.21?.186+.18*u:.344*Math.max(0,1.039-u)**.561;
         grid(28,10,(u,v)=>add(spine(u),[w(u)*cos(tau*v),w(u)*sin(tau*v),.327*w(u)*cos(tau*v)*k]),c);
         const a=spine(.022);

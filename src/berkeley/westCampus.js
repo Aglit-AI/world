@@ -223,7 +223,7 @@ export function westCampus(b,{i,ring,sign,ground,box,tri,quad,signs,store,offset
       const release=.24,span=toe+release,[px,,pz]=point(0,0,span/2);
       const ox=mx+offset.x,oz=mz+offset.z,top=lower+offset.y;
       store.add(solid(px+offset.x,pz+offset.z,w/2,span/2,angle,-Infinity,top,'wall',{
-        noGrip:true,
+        noGrip:true,stair:true,
         sampleTop(x,z){
           const d=(x-ox)*nx+(z-oz)*nz;
           if(d>toe){
@@ -304,7 +304,7 @@ export function westCampus(b,{i,ring,sign,ground,box,tri,quad,signs,store,offset
         if(!store)return;
         const d=(start+finish)/2,[px,,pz]=point(x,0,d),ox=px+offset.x,oz=pz+offset.z;
         store.add(solid(ox,oz,width/2,(finish-start)/2,angle,-Infinity,y+offset.y+height,'smooth',{
-          noGrip:true,sampleTop(X,Z){return offset.y+height+level(d+(X-ox)*nx+(Z-oz)*nz)}
+          noGrip:true,stair:height===0,sampleTop(X,Z){return offset.y+height+level(d+(X-ox)*nx+(Z-oz)*nz)}
         }));
       }
       support(a,3.5,0,end,0);

@@ -4,9 +4,17 @@ import {projection} from './projection.js';
 const home=projection();
 export const undergroundName=name=>/^(?:David (?:P\. )?Gardner |Gardner )?Main Stacks(?: Library)?$/i.test(name||'');
 export function campusEntry(b){
+ // entranceSteps publishes the approach before the moving pair streams.
+ if(b.name==='Wheeler Hall'&&b.entry?.id==='cal-wheeler-main')
+   return {...b.entry,id:'campus-slot-122',side:'South mezzanine · Wheeler 150',floorId:'M',length:2.4};
  if(b.entry?.id&&Number.isFinite(b.entry.normal))return b.entry;
  const d=(b.interiorDoors??b.doors)?.find(d=>d.primary&&Number.isFinite(d.normal));
  if(!d)return;
+ // Publish the south sill without serialising its moving collision objects.
+ if(b.name==='Wheeler Hall'&&d.id==='campus-slot-122'){
+   const {id,x,z,normal,approach,side,length,floorId}=d;
+   return {id,x,z,normal,approach,side,length,floorId};
+ }
  const slot=b.name==='Moffitt Undergraduate Library'?29:b.name==='Bancroft Library'?22:b.name==='C V Starr East Asian Library'?11:0;
  if(slot)return {...d,id:'campus-slot-'+slot,approach:slot===11?11:6,side:slot===29?'Free Speech Movement Café':slot===11?'East Entrance':'Entrance'};
  return d.id?d:undefined;

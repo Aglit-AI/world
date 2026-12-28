@@ -4,7 +4,7 @@
 // Evans and Cory supply floor.furniture, no site.obstacles. McLaughlin has
 // site.obstacles but no entrance tag. Soda is reviewed scenery, not a room
 // group. Use its planAngle and live surface (L3 slopes above floor.y).
-// No service desks in these excerpts. Use the shared yield-on-approach seat routine.
+// Evans reception uses a standing desk anchor. Use the shared yield-on-approach seat routine.
 export const engineeringReaders={
   // evansHall.js West lobby. Straight transfer off the oak bench toward the
   // aisle. Anchor clears its edge by 1 m. 450 is historical.
@@ -14,6 +14,35 @@ export const engineeringReaders={
      'I’m drawing a family tree for my laptop. I’ve hit a snag with Room 450.',
      'Ken Thompson debugged Unix here on a PDP-11/45. The machine room had a sunken floor. How do you draw a computer with a basement?',
      'My laptop’s family tree is turning into a floor plan.',{activity:'browse',seat:[3.29,3,-Math.PI/2,.47]}]
+  ],'6':[
+    ['Zareen','Economics · Study break',-5.54,1.45,Math.PI/2,'F','#545d82',
+     'I’m making flash cards in the Peixotto Room.',
+     'I write down a graph and leave the axes blank. If I can label both from memory, I keep the card.',
+     'My stack is getting smaller.',{activity:'browse',seat:[-5.538,3.402,Math.PI/2,.46]}]
+  ],'7':[
+    ['Pavlo','Math · Office hours',19.993,3.12,-Math.PI/2,'M','#865046',
+     'My first week here I kept missing 727.',
+     'I was counting windows from the wrong end of the hall. Now I follow the odd numbers north.',
+     'Last one in this row.',{activity:'browse',seat:[19.993,1.954,-Math.PI/2,.465]}]
+  ],'8':[
+    ['Eluned','Math · Reading group',-1.769,34.18,-Math.PI/2,'F','#207361',
+     'Could you settle a bet? Which side of the hall is 838 on?',
+     'We’re on the east windows. Go around to the south elevators and turn into the middle hallway. Look on the west side.',
+     'I drew arrows on my notes.',{activity:'browse',seat:[-1.769,35.356,-Math.PI/2,.465]}]
+  ],'9':[
+    ['Kesavan','Math · MUSA lounge',11.02,12.65,Math.PI,'M','#38668a',
+     'I’m looking for a book I borrowed from MUSA last term.',
+     'The lending shelf here in 938 got me through my first proofs class. I remember the cover better than the title.',
+     'Blue spine. Maybe green.','browse'],
+    ['Yuliana','Math · Reception',-7.30,25.50,Math.PI,'F','#82554c',
+     'Looking for a seminar? Check the last two digits.',
+     'For 959 and 961, take the east hallway. The two rooms are right next to each other, facing the windows.',
+     'The counter here is 970.','desk']
+  ],'10':[
+    ['Anselmo','Statistics · Seminar',-14,1.48,Math.PI,'M','#386356',
+     'I’m early for the seminar in the Jerzy Neyman room.',
+     'Everyone else is still next door in 1015. I wanted a minute by the window before we start.',
+     'You found 1011.','observe']
   ]},
   // coryHall.js SW1. Sketch the gold traces between benches (7.32..12.68).
   // Keep the whole east stair partition and both landing turns clear.

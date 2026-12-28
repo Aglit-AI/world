@@ -1,14 +1,13 @@
-import {emit} from './core.js';
 import {mapTrip} from './mapControls.js';
 import {floorIcons} from './submaps/icons.js';
-import {checkAccess} from './submaps/access.js';
+import {checkAccess,roomContains} from './submaps/access.js';
 
-import {floorDetails,directions,floorName,mapLabel,isGenericHall} from './submaps/circulation.js';
+import {floorDetails,directions,floorName,mapLabel,indoorTitle,isGenericHall} from './submaps/circulation.js';
 
 import {t} from './i18n.js';
 // Public plans are versioned independently of journeys. The pinned copy is
 // also the offline fallback while a server is waiting for a new version.
-export function indoorMap(body,site,yaw=0,pick,onTravel){
+export function indoorMap(body,site,yaw=0,pick,onTravel,onHeading){
  const {plans,x,z,id}=site,controller=new AbortController();
  let selected=id,picked=false,access;
  const registered=()=>access??=checkAccess(site);
@@ -90,7 +89,6 @@ export function indoorMap(body,site,yaw=0,pick,onTravel){
    svg.append(el);return el;
  };
  function render(f,target){
-  // Filter the building directory across levels without walking or moving the player.
   const actions=new Map();
   for(const [key,b]of buttons)b.setAttribute('aria-pressed',String(key===f.id));
   if(scoped)requestAnimationFrame(()=>{
@@ -103,7 +101,9 @@ export function indoorMap(body,site,yaw=0,pick,onTravel){
   const rooms=f.rooms,left=Math.min(...rooms.map(r=>r.x),...floorDetails(f).features.map(p=>p.x-1)),top=Math.min(...rooms.map(r=>r.z),...floorDetails(f).features.map(p=>p.z-1));
   const w=Math.max(...rooms.map(r=>r.x+r.w),...floorDetails(f).features.map(p=>p.x+1))-left,d=Math.max(...rooms.map(r=>r.z+r.d),...floorDetails(f).features.map(p=>p.z+1))-top;
   svg.setAttribute('viewBox',[left-3,top-3,w+6,d+6].join(' '));
-  const title=mapLabel(site.name)+' · '+level(f);
+  const heading=indoorTitle(site,f.id);
+  onHeading?.(heading);
+  const title=[heading,level(f)].filter(Boolean).join(' · ');
   svg.setAttribute('aria-label',title);
   const doe=f.building==='cal-doe-main';
   add(side,'h2',doe?(f.id==='1'?'Doe · Main Stacks A':f.id==='2'?'Doe · '+level(f):'Main Stacks · '+f.id):title);
@@ -113,7 +113,11 @@ export function indoorMap(body,site,yaw=0,pick,onTravel){
    import('./submaps/liftReview.js').then(({reviewLifts})=>{
     if(!report.isConnected)return
     const {count,issues}=reviewLifts(site)
-    issues.push(...(site.circulation?.issues||[]),...registered().issues)
+    // Only the static Dev report can use an authored approach pose.
+    // Keep registered() on live obstacles for travel and landing checks.
+    const pose=site.reviewObstacles?.()
+    const review=pose?checkAccess({...site,obstacles:pose}):registered()
+    issues.push(...(site.circulation?.issues||[]),...review.issues)
     for(const level of plans)for(const p of level.features||[]){
      if(p.kind==='stairs'&&(p.planOnly||!p.to?.length))issues.push(level.id+' · '+(p.name||p.id)+' · check stair landings')
     }
@@ -123,7 +127,7 @@ export function indoorMap(body,site,yaw=0,pick,onTravel){
    }).catch(()=>{summary.textContent='Connection review unavailable'})
   }
   const here=f.id===id&&Number.isFinite(x)&&Number.isFinite(z);
-  if(Number.isFinite(x)&&Number.isFinite(z))add(side,'p',here?t('floor.here','You are here')+' · '+site.room:t('floor.on','You are on')+' '+level(plans.find(a=>a.id===id)));
+  if(Number.isFinite(x)&&Number.isFinite(z))add(side,'p',here?t('floor.here','You are here')+' · '+mapLabel(site.room):t('floor.on','You are on')+' '+level(plans.find(a=>a.id===id)));
   function clearPick(){
    trip.hidden=true;go.onclick=null;picked=false;
    active?.setAttribute('aria-pressed','false');
@@ -147,53 +151,19 @@ export function indoorMap(body,site,yaw=0,pick,onTravel){
     else{go.hidden=true;guide.textContent=unavailable}
    }:null;
   }
-  const search=add(side,'input'),results=add(side,'div');
-  search.type='search';
-  search.setAttribute('aria-label',t('map.search','Search'));
-  find.hidden=false;
-  const showSearch=open=>{
-   search.hidden=results.hidden=!open;
-   find.setAttribute('aria-expanded',String(open));
-   if(open)search.focus();
-  };
-  showSearch(false);
-  find.onclick=()=>showSearch(search.hidden);
-  search.style.cssText='width:100%;box-sizing:border-box;font-size:16px;padding:9px;border:1px solid #bfad8b;border-radius:8px;margin-bottom:8px';
-  search.onkeydown=e=>{if(e.key!=='Escape')e.stopPropagation()};
-  search.oninput=()=>{
-   clearPick();
-   results.replaceChildren();
-   const q=search.value.trim().toLowerCase();
-   directory.hidden=!!q;
-   if(!q)return;
-   for(const plan of plans){
-    const features=floorDetails(plan).features;
-    for(const p of [...features,...plan.rooms]){
-     if(!features.includes(p)&&(!p.name||isGenericHall(p)||features.length&&(p.kind==='stairs'||p.kind==='art'||p.name==='Library Makerspace')))continue;
-     const aliases={restroom:'wc bathroom toilet washroom restroom',lift:'lift elevator',shop:'shop store',store:'shop store'};
-     const name=p.name||p.kind,desc=[name,p.kind,aliases[p.kind],t('floor.'+p.kind,p.kind)].join(' ').toLowerCase();
-     if(!q.split(/\s+/).every(word=>desc.includes(word)))continue;
-     const hit=add(results,'button',level(plan)+' · '+(plan.planOnly?name:named(plan,p,name)));hit.type='button';
-     hit.onclick=()=>{
-      if(plan.id===f.id){
-       const match=features.includes(p)?marks.find(a=>a.id===p.id&&a.x===p.x&&a.z===p.z):rooms[plan.rooms.indexOf(p)];
-       actions.get(match)?.();
-       for(const row of results.children)row.setAttribute('aria-pressed',String(row===hit));
-      }else{selected=plan.id;render(plan,p)}
-     };
-    }
-   }
-   if(!results.childElementCount)add(results,'p',t('floor.none','No matching places on these floor plans.'));
-  };
   const swatches={hall:'#fae9bc',office:'#f1e6cf',room:'#fdfbf0',stairs:'#c0ddd6',studio:'#edcfb1',art:'#eab195'};
-  const {traced}=floorDetails(f);
+  const {traced,underlay}=floorDetails(f);
   // Fill the bands in one operation to avoid antialiasing seams. Keep
   // individual hit areas for selecting a point and restoring its fill.
   if(traced){
    const d=rooms.filter(r=>r.kind==='hall').map(r=>'M'+r.x+' '+r.z+'h'+r.w+'v'+r.d+'h'+(-r.w)+'Z').join('');
-   if(d)draw('path',{d,fill:swatches.hall,'pointer-events':'none'});
+   if(d)draw('path',{d,fill:swatches.hall,'pointer-events':'none',
+    stroke:underlay?'#4a5961':'none','stroke-width':.32,'paint-order':'stroke fill'});
   }
-  const regions=rooms.map(r=>draw('rect',{x:r.x,y:r.z,width:r.w,height:r.d,
+  const regions=rooms.map(r=>r.visitRings?draw('path',{
+   d:r.visitRings.map(ring=>'M'+ring.join(' ')+'Z').join(' '),
+   'fill-rule':'evenodd',fill:swatches[r.kind]??swatches.room,stroke:'none'
+  }):draw('rect',{x:r.x,y:r.z,width:r.w,height:r.d,
    fill:traced&&r.kind==='hall'?'transparent':swatches[r.kind]??swatches.room,
    stroke:traced?'none':'#4a5961','stroke-width':.32}));
   for(const {points,kind} of f.footprints||[])
@@ -249,7 +219,7 @@ export function indoorMap(body,site,yaw=0,pick,onTravel){
   const items=[];
   for(const [j,r]of rooms.entries()){
    if(!r.name||isGenericHall(r)||marks.length&&(r.kind==='stairs'||r.kind==='art'||r.name==='Library Makerspace'))continue;
-   const n=items.length+1,px=r.x+r.w/2,pz=r.z+r.d/2;
+   const n=items.length+1,px=(r.labelAt?.[0]??r.x+r.w/2),pz=(r.labelAt?.[1]??r.z+r.d/2);
    const crowded=marks.some(p=>Math.hypot(p.x-px,p.z-pz)<size*2.16);
    const dot=draw('circle',{cx:px,cy:pz,r:size,fill:'#27465b',stroke:'#fff6dc','stroke-width':.18});
    const label=draw('text',{x:px,y:pz,'dominant-baseline':'central','text-anchor':'middle','font-size':size*1.2,'font-weight':700,fill:'white'},n);
@@ -266,7 +236,7 @@ export function indoorMap(body,site,yaw=0,pick,onTravel){
   // Place readable captions in free space around fixed anchors. Keep every
   // full name in the directory even when the diagram is too dense.
   const occupied=marks.map(p=>[p.x,p.z,size*2.3,size*2.3]);
-  for(const {r,crowded} of items)if(!crowded)occupied.push([r.x+r.w/2,r.z+r.d/2,size*2,size*2]);
+  for(const {r,crowded} of items)if(!crowded)occupied.push([(r.labelAt?.[0]??r.x+r.w/2),(r.labelAt?.[1]??r.z+r.d/2),size*2,size*2]);
   const font=size*1.05;
   function caption(text,cx,cz){
    text=mapLabel(text);
@@ -286,7 +256,7 @@ export function indoorMap(body,site,yaw=0,pick,onTravel){
   // Keep the same room anchors as the HUD. Reserve room names before
   // exhibit captions, including when an exhibit occupies the centre.
   function roomCaption(r){
-   const cx=r.x+r.w/2,cz=r.z+r.d/2;
+   const cx=(r.labelAt?.[0]??r.x+r.w/2),cz=(r.labelAt?.[1]??r.z+r.d/2);
    const name=mapLabel(r.name);
    if(!name)return true;
    const words=name.split(/\s+/);
@@ -313,7 +283,7 @@ export function indoorMap(body,site,yaw=0,pick,onTravel){
    return false;
   }
   const small=items.filter(({r})=>!roomCaption(r));
-  for(const {r} of small)caption(r.name,r.x+r.w/2,r.z+r.d/2);
+  for(const {r} of small)caption(r.name,(r.labelAt?.[0]??r.x+r.w/2),(r.labelAt?.[1]??r.z+r.d/2));
   for(const p of marks)if(['shop','store','art','specimen','entrance','exit'].includes(p.kind))caption(p.name,p.x,p.z);
   for(const marker of pins)svg.append(marker);
   const directory=add(side,'div',null,'map-directory');
@@ -357,7 +327,7 @@ export function indoorMap(body,site,yaw=0,pick,onTravel){
    if(!matrix)return;
    const point=new DOMPoint(e.clientX,e.clientY).matrixTransform(matrix.inverse());
    const px=point.x,pz=point.y;
-   const j=rooms.findLastIndex(r=>px>=r.x&&px<=r.x+r.w&&pz>=r.z&&pz<=r.z+r.d);
+   const j=rooms.findLastIndex(r=>roomContains(r,px,pz));
    if(j<0){clearPick();return}
    const r=rooms[j],item=items.find(item=>item.r===r);
    if(!onTravel&&item){item.btn.click();return}
@@ -381,15 +351,15 @@ export function indoorMap(body,site,yaw=0,pick,onTravel){
   const stack=add(nav,'button',t('floor.stack','All floors'));stack.type='button';
   buttons.set('*',stack);
   stack.onclick=()=>{
+   onHeading?.(indoorTitle(site,null));
    selected='*';trip.hidden=true;svg.onclick=null;svg.style.cursor='';side.replaceChildren();svg.replaceChildren();
    if(note)note.hidden=true;
-   find.hidden=true;
    for(const [key,b] of buttons)b.setAttribute('aria-pressed',String(key==='*'));
    const levels=plans.slice().sort((a,b)=>(b.floorOrder??b.y)-(a.floorOrder??a.y));
    const order=new Map(levels.map((f,i)=>[f.id,i]));
    const list=add(side,'div',null,'level-overview');
    list.setAttribute('role','group');
-   list.setAttribute('aria-label',site.name+' · '+stack.textContent);
+   list.setAttribute('aria-label',mapLabel(site.name)+' · '+stack.textContent);
    const part=(parent,tag,attrs)=>{
     const el=document.createElementNS(ns,tag);
     for(const [key,value] of Object.entries(attrs))el.setAttribute(key,value);
@@ -407,7 +377,7 @@ export function indoorMap(body,site,yaw=0,pick,onTravel){
      tab.focus();
     };
     const mini=part(b,'svg',{class:'floor-shape','aria-hidden':true,focusable:false});
-    const {features,traced}=floorDetails(f);
+    const {features,traced,underlay}=floorDetails(f);
     let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
     function polygon(points){
      return points.map(([x,z])=>{
@@ -418,17 +388,24 @@ export function indoorMap(body,site,yaw=0,pick,onTravel){
      }).join(' ');
     }
     const bands=[];
-    for(const {x,z,w,d,kind} of f.rooms){
+    for(const {x,z,w,d,kind,visitRings} of f.rooms){
+     if(visitRings){
+      part(mini,'path',{d:visitRings.map(ring=>'M'+polygon(ring)+'Z').join(' '),
+       'fill-rule':'evenodd',fill:f.id===id?'#f4cd81':'#fff5de',stroke:'#456066',
+       'stroke-width':1,'vector-effect':'non-scaling-stroke'});
+      continue;
+     }
      const points=polygon([[x,z],[x+w,z],[x+w,z+d],[x,z+d]]);
      if(traced&&kind==='hall'){bands.push('M'+points+'Z');continue}
      part(mini,'polygon',{points,fill:kind==='stairs'?'#60aaa0':f.id===id?'#f4cd81':'#fff5de',
       stroke:'#456066','stroke-width':1,'vector-effect':'non-scaling-stroke'});
     }
     if(bands.length){
-     const fill=part(mini,'path',{d:bands.join(''),fill:f.id===id?'#f4cd81':'#d2e5de'});
+     const fill=part(mini,'path',{d:bands.join(''),fill:f.id===id?'#f4cd81':'#d2e5de',
+      stroke:underlay?'#456066':'none','stroke-width':1,'vector-effect':'non-scaling-stroke','paint-order':'stroke fill'});
      mini.prepend(fill);
     }
-    if(traced)for(const wall of f.footprints)if(wall.kind==='partition')
+    if(traced)for(const wall of f.footprints||[])if(wall.kind==='partition')
      part(mini,'polygon',{points:polygon(wall.points),fill:'#456066',stroke:'#456066','stroke-width':.7,'vector-effect':'non-scaling-stroke'});
     if(right>left&&bottom>top){
      const pad=Math.max(right-left,bottom-top)*.035;
@@ -463,13 +440,6 @@ export function indoorMap(body,site,yaw=0,pick,onTravel){
    list.querySelector('[aria-current]')?.scrollIntoView({block:'nearest'});
   };
  }
- const find=add(nav,'button',t('map.search','Search'));
- find.type='button';
- if(onTravel){
-  const report=add(nav,'button',t('map.reportIssue','Report issue'));
-  report.type='button';
-  report.onclick=()=>emit('map:report',{name:site.name});
- }
  const first=plans.find(f=>f.id===id)
  render(first,pick&&floorDetails(first).features.find(p=>p===pick||p.id===pick.id&&p.x===pick.x&&p.z===pick.z));
  const {building,revision}=plans[0];
@@ -478,7 +448,7 @@ export function indoorMap(body,site,yaw=0,pick,onTravel){
    if(!plans.every(f=>rows.some(r=>r.building===building&&r.revision===revision&&r.id===f.id&&Array.isArray(r.rooms)&&Array.isArray(r.doors))))return;
    if(site.localizePlan)rows=rows.map(site.localizePlan);
    for(const f of rows)buttons.get(f.id).onclick=()=>{picked=false;selected=f.id;render(f)};
-   if(selected!=='*'&&!side.contains(document.activeElement)&&!side.querySelector('input:not([hidden])')&&!picked&&!side.querySelector('details[open]'))render(rows.find(r=>r.id===selected));
+   if(selected!=='*'&&!side.contains(document.activeElement)&&!picked&&!side.querySelector('details[open]'))render(rows.find(r=>r.id===selected));
  }).catch(()=>{});
  return ()=>{controller.abort();panel.remove()};
 }

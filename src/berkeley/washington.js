@@ -1,6 +1,8 @@
 // The 2019 east pavilion and the original passage form one walkable
 // entrance. NCPC 6176 (Feb 2017), pp. 19, 23. Public routes only.
 import * as T from 'three';
+import {court,grounds,plazaLift} from './washingtonGrounds.js';
+import {observation} from './washingtonLift.js';
 import {fixtures} from './washingtonLight.js';
 import {t} from '../i18n.js';
 import {box as solid} from '../climb/solids.js';
@@ -9,7 +11,7 @@ import {miniature} from './miniatures.js';
 import {sheet} from './glazing.js';
 import {credit} from './artCredits.js';
 import {rooms,slope} from './washingtonLobby.js';
-import {east,lobby,entry,partitions,counter,plinth,washingtonPlans,passages} from './washingtonPlan.js';
+import {east,lobby,entry,partitions,counter,plinth,washingtonPlans,passages,ramp,screeningFloor} from './washingtonPlan.js';
 
 const {portal,neck,north,south,half,front,edge,roof,door,leaf,lintel,approach}=east;
 const steel='#494a4c',metal='#968d82',granite='#c9b9aa',glass='#bfdae1';
@@ -41,21 +43,22 @@ function glazing(parent){
   return {kit,components,pane,finish};
 }
 function hinged(group,block,{s,width:leaf}){
+  const sill=screeningFloor(front,s*door);
   const pivot=new T.Group(),frame=miniature(),glasswork=glazing(pivot);
   const hinge=s*(door+leaf/2),centre=-s*leaf/2;
   pivot.position.set(front,0,hinge);
   group.add(pivot);
-  for(const v of [0,-s*leaf])frame.box(steel,0,lintel/2,v,.088,lintel,.074);
-  for(const y of [.082,lintel-.05])frame.box(steel,0,y,centre,.091,.116,leaf);
+  for(const v of [0,-s*leaf])frame.box(steel,0,(lintel+sill)/2,v,.088,lintel-sill,.074);
+  for(const y of [sill+.082,lintel-.05])frame.box(steel,0,y,centre,.091,.116,leaf);
   for(const side of [-1,1]){
     frame.box(metal,side*.114,1.09,-s*(leaf-.164),.038,.66,.04);
     for(const y of [.8,1.38])frame.box(metal,side*.06,y,-s*(leaf-.164),.117,.028,.028);
   }
   Object.assign(frame.mesh(pivot).userData,{id:'dc-washington/G/frame-'+s,
     lightSource:false,glass:false,estimated:true});
-  glasswork.pane('leaf-'+s,0,0,-s*.036,-s*(leaf-.036),.135,lintel-.097,'moving-leaf');
+  glasswork.pane('leaf-'+s,0,0,-s*.036,-s*(leaf-.036),sill+.135,lintel-.097,'moving-leaf');
   glasswork.finish();
-  const q=block(front,s*door,.096,leaf,-.03,lintel,'smooth',{sweepRadius:3,noGrip:true});
+  const q=block(front,s*door,.096,leaf,sill-.03,lintel,'smooth',{sweepRadius:3,noGrip:true});
   const x=q.x,z=q.z-centre;
   let travel=0;
   return (u,v,h,dt)=>{
@@ -76,7 +79,7 @@ export function pavilion({x,z,base,ground,parent,store,offset}){
   for(const u of [-7,-3,0,3,7,10,14,front,edge]){
     for(const v of [-4,0,4]){
       const g=ground(x+u,z+v);
-      if(Number.isFinite(g))datum=Math.max(datum,g-slope(u));
+      if(Number.isFinite(g))datum=Math.max(datum,g-slope(u)-screeningFloor(u,v));
     }
   }
   datum+=.055;
@@ -90,7 +93,7 @@ export function pavilion({x,z,base,ground,parent,store,offset}){
   // per mount. Furniture on the map alone does not block the route field.
   const obstacles=[];
   function block(a,b,w,d,lo,hi,kind='smooth',extra=kind==='smooth'?{noGrip:true,material:'glass'}:undefined){
-    if(!extra?.sweepRadius&&lo<1.83&&hi>.12)obstacles.push([a,lo,b,w,hi-lo,d]);
+    if(!extra?.sweepRadius&&hi>.12)obstacles.push([a,lo,b,w,hi-lo,d]);
     return store.add(solid(X+a,Z+b,w/2,d/2,0,Y+lo,Y+hi,kind,extra));
   }
   function floor(a,b,c,d,level,color){
@@ -103,7 +106,7 @@ export function pavilion({x,z,base,ground,parent,store,offset}){
     box(color,(a+b)/2,(hi+lo)/2,(c+d)/2,b-a,hi-lo,d-c);
     block((a+b)/2,(c+d)/2,b-a,d-c,lo,hi,'roof');
   }
-  rooms({kit,block,pane,floor,lamps,ceiling});
+  rooms({kit,block,pane,floor,lamps,ceiling,apron});
   // Return the two narrow strips of stone into the opening, below
   // the tapered face. No front wall or collision plane crosses it.
   for(const s of [-1,1]){
@@ -123,16 +126,17 @@ export function pavilion({x,z,base,ground,parent,store,offset}){
   }
   box(steel,neck,(roof+h)/2,(north+south)/2,.131,roof-h,south-north);
   block(neck,(north+south)/2,.131,south-north,h,roof,'wall');
-  // Paving follows the recessed doors under the projecting roof.
-  const tones=['#d3c2b1','#c6b6aa','#cebbad','#c3b4a9'];
-  for(let i=0;i<14;i++){
-    const tileEdge=j=>j<=3?portal+(neck-portal)*j/3:neck+(edge-neck)*(j-3)/11;
-    const a=tileEdge(i),b=tileEdge(i+1);
-    const left=i<3?north:-half,right=i<3?south:half;
-    const n=i<3?15:18;
-    for(let j=0;j<n;j++)floor(a,b,left+(right-left)*j/n,left+(right-left)*(j+1)/n,()=>0,tones[(i*7+j*3+(i*j)%3)%4]);
-  }
-  box(granite,(neck+edge)/2,-.41,0,edge-neck,.808,half*2);
+  // The structural slab must stay below the lowered entrance landing.
+  box(granite,(neck+edge)/2,-.41-ramp.rise/2,0,edge-neck,.808-ramp.rise,half*2);
+  // Skirts meet the unchanged frame under the screen, divider and sill.
+  const toe=(a,b,w,d)=>box(steel,a,-ramp.rise/2,b,w,ramp.rise,d);
+  toe((ramp.x+edge)/2,-half,edge-ramp.x,.126);
+  toe(ramp.x,(-half+ramp.crest)/2,.085,half+ramp.crest);
+  toe((front+edge)/2,-half+.271,edge-front,.084);
+  toe(edge,-half+.17,.24,.396);
+  toe(front,-(half+door+leaf/2)/2,.096,half-door-leaf/2);
+  toe(front,0,.19,2*(door-leaf/2));
+  for(const a of [door-leaf/2,door+leaf/2])toe(front,-a,.132,.09);
   const rows=[.117,1.257,lintel,3.76,4.927],span=(edge-neck)/5;
   for(const s of [-1,1]){
     const v=s*half;
@@ -148,24 +152,36 @@ export function pavilion({x,z,base,ground,parent,store,offset}){
     // Exposed pale metal return around the entire east face.
     box(metal,edge,roof/2,v-s*.17,.24,roof,.396);
     block(edge,v-s*.17,.24,.396,0,roof,'wall');
-    box(steel,(front+edge)/2,lintel/2,v-s*.271,edge-front,lintel,.084);
-    block((front+edge)/2,v-s*.271,edge-front,.084,0,lintel,'wall');
+    // NPS wamoentrance960.jpg. Screen returns run up to the canopy,
+    // behind the pale corner trim and outside the moving hardware.
+    const screen=v-s*.271,top=roof-.476;
+    box(steel,(front+edge)/2,top/2,screen,edge-front,top,.084);
+    block((front+edge)/2,screen,edge-front,.084,0,top,'wall');
+    for(const y of rows.slice(1,-1))
+      box('#343638',(front+edge)/2,y,screen-s*.047,edge-front,.045,.018);
+    box('#635e58',(front+edge)/2,.135,screen-s*.052,edge-front,.27,.025);
     for(const a of [door-leaf/2,door+leaf/2])box(steel,front,2.46,s*a,.132,4.92,.09);
     block(front,s*(half+door+leaf/2)/2, .096,half-door-leaf/2,0,lintel,'wall');
-    box(steel,front,lintel/2,s*(half+door+leaf/2)/2,.096,lintel,half-door-leaf/2);
+    // Close the two 47 cm voids above the fixed jamb returns. The front
+    // contact already spans this height and stops outside the leaf sweep.
+    box(steel,front,rows[4]/2,s*(half+door+leaf/2)/2,.096,rows[4],half-door-leaf/2);
     lamps.wall(kit,s);
   }
   const opening=door-leaf/2;
   for(const v of [-opening/2,0,opening/2])box(steel,front,2.465,v,.122,4.93,.066);
   for(let i=0;i<4;i++)for(let j=1;j<rows.length;j++){
-    pane('east-'+i+'-'+j,front,front,-opening+i*opening/2,-opening+(i+1)*opening/2,rows[j-1],rows[j]);
+    pane('east-'+i+'-'+j,front,front,-opening+i*opening/2,-opening+(i+1)*opening/2,j===1 ? .268 : rows[j-1],rows[j]);
   }
   for(const s of [-1,1])for(let j=3;j<rows.length;j++)
     pane('overdoor-'+s+'-'+j,front,front,s*opening,s*(door+leaf/2),rows[j-1],rows[j]);
   for(const y of rows)box(steel,front,y,0,.145,.071,y<lintel?2*opening:2*half);
-  box(steel,front,.079,0,.156,.158,2*opening);
+  // Four dressed granite sill blocks, clear of the two jambs.
+  box(steel,front,.132,0,.17,.264,2*opening);
+  for(let i=0;i<4;i++)
+    box(i%2?'#79736b':'#736f68',front,.134,(i-1.5)*opening/2,.19,.268,opening/2-.009);
   box(steel,front,5.17,0,.172,.55,2*half);
-  block(front,0,.105,2*opening,0,lintel);
+  block(front,0,.19,2*opening,0,.268,'wall');
+  block(front,0,.105,2*opening,.268,lintel);
   block(front,0,.133,2*half,lintel,roof);
   box(metal,edge,roof-.238,0,.24,.476,2*half);
   for(let i=0;i<5;i++){
@@ -204,22 +220,32 @@ export function pavilion({x,z,base,ground,parent,store,offset}){
       const width=v===p.s?inset-.096:inset;
       if(width<=.0001)continue;
       const jamb=z+v*(inset-width)/2;
-      box(steel,front,lintel/2,jamb,.114,lintel,width);
-      block(front,jamb,.114,width,0,lintel,'wall');
+      const low=screeningFloor(front,p.z);
+      box(steel,front,(lintel+low)/2,jamb,.114,lintel-low,width);
+      block(front,jamb,.114,width,low,lintel,'wall');
     }
+    // Fixed access review uses the leaf at full travel. Gameplay still
+    // uses the rotating solid installed by hinged().
+    const sill=screeningFloor(front,p.z);
+    obstacles.push([front+p.width/2,sill-.03,p.z+p.s*p.width/2,p.width,lintel-sill+.03,.096]);
     return hinged(group,block,p);
   });
   const curtain=panes.finish();
   const end=[];
   for(let j=0;j<=12;j++){
     const g=ground(x+approach,z-half+2*half*j/12);
-    end.push(Number.isFinite(g)?g-datum+.014:0);
+    end.push(Number.isFinite(g)?g-datum+plazaLift:0);
   }
   function apron(u,v){
     const k=Math.max(0,Math.min(12,(v+half)*6/half)),i=Math.min(11,Math.floor(k));
-    return (end[i]+(end[i+1]-end[i])*(k-i))*(u-edge)/(approach-edge);
+    // Match the two paving triangles split along (1,0) to (0,1).
+    // Blend the two landing vertices and two street vertices using
+    // the exact diagonal emitted by miniature.surface.
+    const t=(u-edge)/(approach-edge),farWeight=Math.max(0,t+(k-i)-1);
+    const near=j=>screeningFloor(edge,-half+j*half/6);
+    return (1-t-(k-i)+farWeight)*near(i)+(k-i-farWeight)*near(i+1)+
+      (t-farWeight)*end[i]+farWeight*end[i+1];
   }
-  for(let j=0;j<12;j++)floor(edge,approach,-half+j*half/6,-half+(j+1)*half/6,apron,tones[j%4]);
   const opaque=kit.mesh(group);
   Object.assign(opaque.userData,{id:'dc-washington/G/opaque',glass:false,lightSource:false,
     estimated:true,trainingEligible:false});
@@ -232,35 +258,46 @@ export function pavilion({x,z,base,ground,parent,store,offset}){
     features:plan.features.map((f,i)=>({...f,name:t(featuresByName[i]?'art.washington'+featuresByName[i]:'art.dc-washington-houdon.name',f.name)}))}];
   const exhibit={...handmade,group,id:'dc-washington-houdon',work:bronze,x:x+plinth[0],z,
     radius:3.36,viewBase:datum-east.drop};
-  let last=0;
+  let last=0,lift;
+  parent.addEventListener('removed',()=>lift?.dispose());
   const inside=(parts,u,v)=>parts.some(r=>u>=r.x&&u<=r.x+r.w&&v>=r.z&&v<=r.z+r.d);
+  const wind=grounds({x,z,ground,parent,store,offset});
   parent.userData.monumentVisit={
     update(a,b,y){
       const now=performance.now(),dt=Math.min(.08,(now-last)/1000);last=now;
+      wind(now);
+      lift?.tick(a-X,b-Z,y-Y);
       for(const move of doors)move(a-X,b-Z,y-Y,dt);
     },
     surface(a,b,y){
       const u=a-X,v=b-Z;
+      const deck=lift?.surface(u,v,y-Y);
+      if(deck!=null)return Y+deck;
       if(y>Y+roof-.6||y<Y-2||u< -portal||u>approach||Math.abs(v)>half)return;
       if(u>=edge)return Y+apron(u,v);
-      if(u>=neck)return Y;
+      if(u>=neck)return Y+screeningFloor(u,v);
       if(inside(lobby,u,v)||inside(entry,u,v))return Y+slope(u);
     },
     mapAt(a,b,y){
       const u=a-X,v=b-Z;
-      if(y>Y+roof-.6||y<Y-1||u< -portal||u>front||Math.abs(v)>half)return;
-      if(!inside(lobby,u,v)&&!inside(entry,u,v))return;
+      const ground=y<=Y+roof-.6&&y>=Y-1&&(inside(lobby,u,v)||inside(entry,u,v))&&
+        !(u>=portal-.08&&u<neck&&y>=Y+h-.18);
+      const here=lift?.locate(u,v,y-Y,ground);
+      if(!here)return;
       const label=t('art.washingtonEntry','Washington Monument');
-      const room=plans[0].rooms.find(r=>u>=r.x&&u<=r.x+r.w&&v>=r.z&&v<=r.z+r.d)?.name||label;
-      return {id:'G',name:label,room,plans,obstacles,planAngle:0,x:u,z:v,
+      return {...here,building:plan.building,name:label,room:here.room||label,
         estimated:true,partial:true,trainingEligible:false,
-        exhibit:u< -3.24&&Math.abs(v)<.91?exhibit:null,
-        orientation:t('art.washingtonOrientation','Estimated layout · Enter at upper right and exit at lower right. Elevator unavailable in this draft.')};
+        exhibit:here.id==='G'&&u< -3.24&&Math.abs(v)<.91?exhibit:null,
+        orientation:'Estimated layout · West elevator to observation. East return and 490 ft exhibit unavailable.'};
     }
   };
   return {datum,lid:4.87,head:east.head,jamb:east.jamb,
-    shaft:(r,top,join,shoulder)=>shaft(group,r,top,join,shoulder)};
+    shaft(r,top,join,shoulder,apex){
+      shaft(group,r,top,join,shoulder);
+      lift=observation(group,block,plans[0],obstacles,Y,shoulder,top,apex);
+    }};
 }
+pavilion.court=court;
 pavilion.distance=distance;
 pavilion.approach=approach;
 pavilion.half=half;

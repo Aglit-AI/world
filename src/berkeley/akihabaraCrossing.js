@@ -132,6 +132,6 @@ function walk({x,z,u,v,half,depth},ground,{quad,tri,box},store,offset){
     bar(a,.32,.42,.084,.84,.084,bronze,true);
     bar(a,.32,.065,.155,.10,.155,iron);
     bar(a,.32,.855,.098,.039,.098,'#70675c');
-    if(i<3)for(const h of [.31,.77])bar(a+.9,.32,h,1.8,.058,.057,bronze,true);
+    if(i<3)for(let h of [.31,.77])bar(a+.9,.32,h,1.716,.058,.057,bronze,true);
   }
 }

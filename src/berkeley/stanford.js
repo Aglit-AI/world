@@ -410,6 +410,8 @@ const portalRadius=1.82,churchRise=.30;
 // Local depth increases into the vestibule. The axis and two architectural
 // steps share a datum across the deck, door records and indoor floor map.
 const churchEntry={foot:-1.26,landing:-.84,hinge:.07,inner:2,inset:.06};
+// Outward from the facade. The sanctuary footprint uses inward depth.
+const portalStone={center:.26,depth:.58};
 const leafLength=portalRadius-churchEntry.inset-.01;
 const leafMid=churchEntry.hinge+leafLength/2;
 const pullDepth=churchEntry.hinge+leafLength-.20;
@@ -508,6 +510,11 @@ function northDoors(door,initial=0){
 }
 // Limit the crossing to the available width behind each curved return.
 // These intervals also keep the Quad's inner ring inside its outer ring.
+// ORSL ground sheet C → B, Stanford Music interior. The drawing shows
+// a bowed stair. Use five shallow straight courses on the center axis,
+// with estimated run and rise. Keep the upper floor below the apse sills.
+const chancel={toe:42.5,top:45,count:5,rise:.15,half:7.25};
+const chancelRise=chancel.count*chancel.rise;
 const churchBands=[[2,24,10.8],[24,31.6,8],[31.6,34.7,19],[34.7,41,22],
   [41,45,19],[45,51,8],[51,55,5],[55,57,3]];
 // Stanford 01-500 access guide: two risers. The count is documented.
@@ -526,11 +533,37 @@ export function churchDeck(door,base,kit){
     for(const [d,h] of [[-foot-.05,churchRise/2],[-landing-.05,churchRise]])
       band(a,base+h+.002,d,2*portalRadius-.02,.006,.052,'#8b755d');
   }
-  const deck=(near,far,w)=>slab(0,near,far,w,churchRise,'#c8b69c');
-  for(const [near,far,half] of churchBands){
-    deck(near,far,2*half);
-    for(let d=near+1.25;d<far;d+=1.5)
-      band(0,base+churchRise+.002,-d,2*half-.02,.005,.018,'#ac977f');
+  const course=(a,near,far,w,h,tint)=>{
+    slab(a,near,far,w,h,tint);
+    // The runner stops at the foot of the altar.
+    const end=Math.min(far,51);
+    if(a===0&&near>=2&&end>near)
+      band(0,base+h+.005,-(near+end)/2,1.74,.01,end-near,'#86263b');
+  };
+  const {toe,top,count,rise,half}=chancel;
+  for(const [near,far,width] of churchBands){
+    const h=churchRise+(near>=top?chancelRise:0);
+    const stop=near<toe?Math.min(far,toe):far;
+    course(0,near,stop,2*width,h,'#c8b69c');
+    for(let d=near+1.25;d<stop;d+=1.5)
+      band(0,base+h+.002,-d,2*width-.02,.005,.018,'#ac977f');
+    if(stop<far)for(const side of [-1,1])
+      slab(side*(width+half)/2,stop,far,width-half,churchRise,'#c8b69c');
+  }
+  const run=(top-toe)/count;
+  for(let j=0;j<count;j++){
+    const d=toe+j*run,h=churchRise+(j+1)*rise;
+    course(0,d,d+run,half*2,h,j%2?'#decbb1':'#e5d4bb');
+    band(0,base+h-rise/2,-d+.004,1.74,rise,.008,'#712034');
+  }
+  // Use the same furniture dimensions as the instanced render batch.
+  if(kit.store&&kit.offset){
+    const o=kit.offset;
+    for(const [,a,y,d,w,h,l] of woodwork){
+      const [u,,v]=p(a,0,-d);
+      kit.store.add(contact(o.x+u,o.z+v,w/2,l/2,yaw,
+        o.y+base+y-h/2,o.y+base+y+h/2,'smooth',{noGrip:true}));
+    }
   }
 }
 
@@ -556,14 +589,17 @@ function sanctuary(court,houses,common,door,entry){
   // One connected vestibule cut. Separate solid piers avoid self-intersecting
   // courtyard polygons where the three entrances join behind the facade.
   court.splice(edge+1,0,sill(-span),...inner.map(([a,d])=>at(a,d)),sill(span));
+  // The district also draws the post face. Recess it 2 cm behind the
+  // facade skin so the two stone surfaces never share a depth plane.
+  const front=.02-(portalStone.center+portalStone.depth/2),rear=churchEntry.inner;
   for(let i=1;i<offsets.length;i++){
     const lo=offsets[i-1]+portalRadius,hi=offsets[i]-portalRadius;
-    const [x,z]=at((lo+hi)/2,1);
-    houses.push({...common,x,z,height:walkHeight,levels:1,size:(hi-lo)*2,part:'post',
-      rim:[[at(lo,.04),at(hi,.04),at(hi,2),at(lo,2)]],
+    const [x,z]=at((lo+hi)/2,(front+rear)/2);
+    houses.push({...common,x,z,height:walkHeight,levels:1,size:(hi-lo)*(rear-front),part:'post',
+      rim:[[at(lo,front),at(hi,front),at(hi,rear),at(lo,rear)]],
       // The first pier is on the common Quad datum. Its ordinary wall
       // callback has the same collision store as the outside stairs.
-      campusArt:i===1?{fixtures:true,components:['steps','thresholds','deck','joints'].map(part=>({
+      campusArt:i===1?{fixtures:true,components:['steps','thresholds','deck','joints','chancel-steps','runner'].map(part=>({
         id:'stanford-memorial-north/f1/'+part,glass:false,lightSource:false
       })),wall(b,kit){
         if(kit.i!==0)return;
@@ -584,19 +620,12 @@ function sanctuary(court,houses,common,door,entry){
       {...bay,z:landing,d:vestibule-landing,name:names[i]+' threshold',kind:'hall'}];
   })];
   // Use the panel and pull footprints on F1 only. Keep them out of
-  // churchFloor.furniture, which also constructs physical pew solids.
+  // churchFloor.furniture, which represents the fixed seating and altar.
   const churchPlans=[{...churchFloor,rooms,furniture:[...churchFloor.furniture,...entry.footprints],
     doors:[...offsets.flatMap(q=>[[q,hinge,clearPortal,0],[q,vestibule,2*portalRadius,0]]),
       ...aisleDoors,...churchFloor.doors],
     features:offsets.map((q,i)=>({id:'quad-'+i,kind:'exit',
       name:'Main Quad '+names[i].toLowerCase()+' · 2 steps',x:q,z:hinge,to:[],outdoors:true}))}];
-  const {furniture}=churchFloor;
-  for(const [a,d,w,h] of furniture){
-    const [x,z]=at(a,d),altar=d>50;
-    const rim=[[at(a-w/2,d-h/2),at(a+w/2,d-h/2),at(a+w/2,d+h/2),at(a-w/2,d+h/2)]];
-    houses.push({...common,x,z,rim,size:w*h,height:churchRise+(altar?1.05:.82),levels:1,part:'base',
-      colour:altar?cream:'#79432d',tile:altar?cream:'#a26840',campusArt:{wall(){}}});
-  }
   return (px,pz,feet)=>{
     if(feet< -1.4||feet>4.5)return;
     const [a,d]=local([px,pz]);
@@ -612,7 +641,6 @@ const furniture=[];
 for(const side of [-1,1]){
   for(let i=0;i<11;i++)furniture.push([side*4,8+i,5.6,.45]);
   for(let i=0;i<12;i++)furniture.push([side*3.8,20+i*1.12,5,.45]);
-
 }
 // ORSL ground diagram, H (east) and J (west), 935 × 1080 px.
 // North is down. Keep the column interruptions in the outer east row.
@@ -632,16 +660,44 @@ for(const [px,top,bottom] of transeptRows){
   furniture.push([x,(low+high)/2,.4,high-low]);
 }
 furniture.push([0,53.8,4,1.3]);
-const churchFloor={building:'stanford-memorial-north',revision:10,id:'1',y:churchRise,furniture,
+// A narrow back, a seat and two supports replace each full-height
+// building proxy. Keep the footprint within the ORSL seating banks.
+const woodwork=[],fixedFootprints=[];
+for(const [i,[x,z,w,d]] of furniture.entries()){
+  if(z>50){
+    const floor=churchRise+chancelRise;
+    woodwork.push(['altar-base',x,floor+.485,z,w,.97,d,cream],
+      ['altar',x,floor+1.05,z,w+.3,.16,d+.24,cream]);
+    fixedFootprints.push([x,z,w+.3,d+.24]);
+    continue;
+  }
+  const across=w>d,sign=Math.sign(x),length=Math.max(w,d);
+  const part=(name,u,v,y,width,depth,h,tint)=>woodwork.push([name+'-'+i,
+    across?x+u:x-sign*v,churchRise+y,across?z+v:z+u,
+    across?width:depth,h,across?depth:width,tint]);
+  part('back',0,-.17,.40,length,.09,.8,'#6c3927');
+  part('rail',0,-.17,.84,length,.11,.08,'#bd894a');
+  part('seat',0,.055,.45,length,.36,.10,'#6c3927');
+  for(const side of [-1,1])
+    part(side<0?'end-a':'end-b',side*(length/2-.065),.055,.20,.13,.35,.40,'#462a23');
+  fixedFootprints.push([x,z,across?length:.46,across?.46:length]);
+}
+// The dedicated site plan and the in-world F1 map share the fitted rows.
+export const sanctuaryLayout={fixedFootprints,chancel,churchEntry,clearPortal};
+const churchFloor={building:'stanford-memorial-north',revision:11,id:'1',y:churchRise,furniture:fixedFootprints,
   rooms:[
     [-10.8,2,21.6,4,'vest','Vestibule'],[-7,6,14,18,'nave','Nave'],
     [-10.8,6,3.8,18,'aisle','Aisle'],[7,6,3.8,18,'aisle','Aisle'],
-    [-8,24,16,21,'cross','Crossing'],[-19,31.6,11,13.4,'west','West transept'],
+    [-8,24,16,chancel.toe-24,'cross','Crossing'],
+    [-chancel.half,chancel.toe,2*chancel.half,chancel.top-chancel.toe,'chancelSteps','Chancel steps'],
+    [-8,chancel.toe,8-chancel.half,2.5,'west','West transept'],
+    [chancel.half,chancel.toe,8-chancel.half,2.5,'east','East transept'],
+    [-19,31.6,11,13.4,'west','West transept'],
     [8,31.6,11,13.4,'east','East transept'],[-8,45,16,6,'chancel','Chancel'],
     [-22,34.7,3,6.3,'west','West transept'],[19,34.7,3,6.3,'east','East transept'],
     [-5,51,10,4,'altar','Altar'],[-3,55,6,2,'altar','Altar']
-  ].map(([x,z,w,d,key,label])=>({x,z,w,d,name:t('stanford.'+key,label),kind:'hall'})),
-  doors:[[0,6,3,0],[0,24,3,0],[0,45,4,0],[-8,38.3,0,13.4],[8,38.3,0,13.4],
+  ].map(([x,z,w,d,key,label])=>({x,z,w,d,name:t('stanford.'+key,label),kind:key==='chancelSteps'?'stairs':'hall'})),
+  doors:[[0,6,3,0],[0,24,3,0],[0,chancel.toe,4,0],[0,chancel.top,4,0],[-8,38.3,0,13.4],[8,38.3,0,13.4],
     [-19,37.85,0,6.3],[19,37.85,0,6.3],[0,51,10,0],[0,55,6,0]]};
 
 // Stanford Music, Memorial Church interior. Pendant placement and output
@@ -773,12 +829,7 @@ export function sanctuaryArt(floor,{band,p,yaw},quad,fixtureKit){
     receive('beam-'+z,0,7.8,z,width,.24,.19,bronze);
   }
   for(const x of [-6,-3,0,3,6])receive('rib-'+x,x,7.75,28,.14,.22,53,'#462a23');
-  for(const [index,[x,z,w,d]] of furniture.entries()){
-    if(z>50){receive('altar',x,churchRise+1.13,z,w+.3,.16,d+.24,cream);continue}
-    receive('rail-'+index,x,churchRise+.84,z,w+.04,.08,d+.04,bronze);
-    if(w>d)receive('seat-'+index,x,churchRise+.46,z+.26,w,.13,.32,walnut);
-    else receive('seat-'+index,x-Math.sign(x)*.235,churchRise+.46,z,.26,.13,d,walnut);
-  }
+  for(const row of woodwork)receive(...row);
   if(fixtureKit)naveSurfaces(fixtureKit,p,yaw,floor,surfaces);
   for(const side of [-1,1]){
     for(const z of [8,13,18,23]){
@@ -940,7 +991,7 @@ export function churchWall(b,{x,z,u,v,l,i,wall,base,box,tri,quad,fixtureKit}){
       const mid=c+offset,right=mid-portalRadius;
       const [px,,pz]=p(mid,0,-churchEntry.hinge);
       b.doors.push({x:px,z:pz,primary:offset===0,normal,length:clearPortal});
-      band((left+right)/2,floor+4.1,.26,right-left,8.7,.58,stone);
+      band((left+right)/2,floor+4.1,portalStone.center,right-left,8.7,portalStone.depth,stone);
       left=mid+portalRadius;
       const arc=(i,r,d)=>p(mid+r*Math.cos(i*Math.PI/24),spring+r*Math.sin(i*Math.PI/24),d);
       for(let i=0;i<24;i++){
@@ -1215,13 +1266,25 @@ function hooverEntry([x,z]){
     rooms:[{x:-2.83,z:hinge,w:5.66,d:4.48-hinge,name:'Vestibule',kind:'hall'}],
     doors:[[0,hinge,4,0]],features:[{id:id+'/front',kind:'exit',name:'North steps',x:0,z:hinge,to:[],outdoors:true}]}];
   let pose,last,t=0,held=false;
-  function mount(base,kit){
-    const {T,parent}=kit.fixtureKit;
-    const {store,offset}=kit,sill=base+rise;
+  // Register the walkable projection as an interior. A split facade
+  // alone still leaves the district's full-height solid under the roof.
+  function interior(b,kit){
+    const sill=b.base+rise;
     const {block}=outside(kit,[x,z],cos,sin);
     block(0,sill-.18,-2.24,5.66,.36,4.48,'#c4b599');
     for(const side of [-1,1])block(side*2.94,sill+1.95,-2.775,.22,3.9,3.41,ivory);
     block(0,sill+3.97,-2.775,5.66,.24,3.41,ivory);
+    if(kit.store&&kit.offset){
+      // Keep the closed volume above the head continuous to the roof.
+      // A short box ending at the spring line would invent a foothold.
+      const o=kit.offset,depth=(hinge+4.48)/2;
+      kit.store.add(contact(o.x+x-depth*sin,o.z+z+depth*cos,2.83,depth-hinge,-tilt,
+        o.y+sill+3.84,o.y+b.eave,'smooth',{noGrip:true}));
+    }
+  }
+  function mount(base,kit){
+    const {T,parent}=kit.fixtureKit;
+    const {store,offset}=kit,sill=base+rise;
     const parts=[[.995,1.92,0,1.99,3.84,.1,'#604439'],[1.78,1.6,-.095,.09,.72,.1,gold],
       [1.78,1.6,.095,.09,.72,.1,gold]];
     const mesh=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial({roughness:.65}),6);
@@ -1258,7 +1321,7 @@ function hooverEntry([x,z]){
     }
     parent.addEventListener('removed',detach);
   }
-  return {door,mount,fixtures:true,
+  return {door,mount,interior,fixtures:true,
     splitContact(i,wall){
       if(i!==0)return false;
       const at=a=>[x+a*cos,z+a*sin];

@@ -1,13 +1,13 @@
 // Spatially index only the active map window. A busy plaza should produce
 // one arrival, not a sequence of names as the player turns in place.
-import {mapLabel} from '../submaps/circulation.js';
+import {mapLabel,indoorTitle} from '../submaps/circulation.js';
 import { region } from '../locality.js';
-import { visit } from '../session.js';
+import { visit as recordCityVisit } from '../session.js';
 import { berkeleyMusicArea, placeSoundtrackAt } from '../musicRegions.js';
 import {undergroundName} from './campusMap.js';
 import {ridgePlace} from './mutianyuPath.js';
-import {inSurvey,surveyPlaces} from './surveyPlaces.js';
-export function arrivals(frame,roads,list,points,show){
+import {inSurvey,roomAt,surveyPlaces} from './surveyPlaces.js';
+export function arrivals(frame,roads,list,points,show,feet){
   const bins=new Map(),recent=new Map(),areas=[],lines=new Map();
   let version=-1,active,last,next=0,cooldown=0;
   const bin=(x,z)=>Math.floor(x/80)*65536+Math.floor(z/80);
@@ -296,13 +296,28 @@ export function arrivals(frame,roads,list,points,show){
   }
   const locate=surveyPlaces(list,points,roads);
   let owned=null,sampleAfter=0;
+  // Outside the fixed survey, M already resolves reviewed sites, interiors
+  // and streamed visits in priority order. Reuse only its occupied floor.
+  function visitName(x,z,plan,indoor,inside){
+    if(indoor&&(!plan?.room||plan.room===indoor))return mapLabel(indoor);
+    if(plan){
+      const room=roomAt(plan)||mapLabel(plan.room),host=mapLabel(plan.name);
+      if(room&&!/^(?:main )?(?:lobby|entrance|foyer|vestibule)$/i.test(room))return room;
+      return host||room;
+    }
+    if(!inside)return roads.thresholdAt?.(x,z,feet());
+  }
   function ownerAt(x,z,indoor,inside,readPlan){
-    if(!inSurvey(frame,x,z))return;
-    return locate(x,z,readPlan?.(),indoor,inside);
+    const plan=readPlan?.();
+    if(!inSurvey(frame,x,z))return visitName(x,z,plan,indoor,inside)||undefined;
+    return locate(x,z,plan,indoor,inside);
   }
   function nearbyName(x,z){
     if(inSurvey(frame,x,z))return owned?.name||locate(x,z);
+    const plaza=roads.plazaAt(x,z,feet());
+    if(plaza)return plaza;
     const place=current||pending;
+    if(place?.owner?.plaza)return '';
     return place&&Math.hypot(place.x-x,place.z-z)<65?place.name:'';
   }
   // Feed nearby storefronts into the game's existing area banner.
@@ -359,6 +374,8 @@ export function arrivals(frame,roads,list,points,show){
   // storey, survey boundary or trip change. A place cue never changes music.
   function placeCue(place,arrival){
     return {
+      sourceName:place.name,
+      get indoorTitle(){return place.indoorTitle},
       valid:()=>owned===place&&current===arrival,
       shown(){arrival.acknowledged=true},
       cancel(){if(current===arrival&&!arrival.acknowledged)current=null}
@@ -370,27 +387,67 @@ export function arrivals(frame,roads,list,points,show){
     if(current?.name===place.name&&(!current.owner||current.owner===place||current.acknowledged))return;
     if(!place.enclosed&&now<streetAfter&&current?.travel)return;
     const name=place.name;
-    current={name,x,z,owner:place,subtitle:subtitle(name,regionAt(x,z))};
+    current={name,x,z,owner:place,subtitle:place.station?.place||subtitle(name,regionAt(x,z))};
     last={x,z};
     show(name,current.subtitle,false,placeCue(place,current));
   }
   let roomTitle='',roomSince=0;
-  function follow(x,z,overhead=false,indoor='',inside=false,readPlan){
+  function follow(x,z,overhead=false,indoor='',inside=false,readPlan,station){
     const now=performance.now();
     const surveyed=inSurvey(frame,x,z);
-    if(surveyed&&!overhead){
+    if(!overhead&&now<sampleAfter&&owned?.inside===inside&&owned.indoor===indoor&&
+       (surveyed?!owned.visit:owned.visit))return;
+    // Outdoors, sample on the existing POI tick, not every animation frame.
+    const sample=surveyed||owned?.visit||now>=next||((inside||indoor)&&now>=sampleAfter);
+    if(!surveyed&&sample&&(inside||indoor))sampleAfter=now+120;
+    const plan=!overhead&&sample?readPlan?.():undefined;
+    const visit=sample&&!surveyed&&!overhead&&visitName(x,z,plan,indoor,inside);
+    if(!visit&&owned?.visit){
+      if(current?.owner?.visit)current=last=null;
+      owned=null;
+    }
+    // A floor, doorway or existing authored plaza still owns its label.
+    const outdoor=!visit&&!surveyed&&!overhead&&!inside&&!indoor;
+    const deck=outdoor&&roads.plazaAt(x,z,feet());
+    // Keep the station between POI ticks without polling the entire indoor map.
+    const work=outdoor&&!plan&&!deck&&(sample||owned?.station===station)&&station;
+    const plaza=deck||work?.name;
+    // A storefront below the plaza may be closer in plan than the artwork.
+    // Reuse outdoor owner dwell and cue cancellation, without an indoor map
+    // or changing the travel destination, district music or restaurant POI.
+    if(owned?.plaza&&(!plaza||((owned.station||work)&&owned.name!==plaza))){
+      if(current?.owner===owned){
+        queued?.cancel();
+        current=last=null;
+        streetAfter=cooldown=0;
+      }
+      owned=null;
+    }
+    if(plaza){
+      if(!owned?.plaza){
+        owned={name:plaza,plaza:true,station:work||null,enclosed:false,since:now};
+        active=null;
+      }
+    }else if((surveyed||visit)&&!overhead){
       // Use the same mounted plan as M, including its floor selection. Never
       // search other levels or guess a level from the HUD elevation.
-      if(now<sampleAfter&&owned?.inside===inside&&owned.indoor===indoor)return;
       sampleAfter=now+120;
-      const plan=readPlan?.(),name=locate(x,z,plan,indoor,inside);
+      const name=visit||locate(x,z,plan,indoor,inside);
       const enclosed=!!(plan||inside||indoor);
-      if(!owned||name!==owned.name||owned.floor!==plan?.id||owned.enclosed!==enclosed){
+      if(!owned||!!visit!==owned.visit||name!==owned.name||owned.floor!==plan?.id||owned.enclosed!==enclosed){
         if(queued&&current?.owner&&!current.travel)queued.cancel();
-        owned={name,floor:plan?.id,inside,indoor,enclosed,since:now};
+        owned={name,visit:!!visit,floor:plan?.id,inside,indoor,enclosed,since:visit&&active?.shop?now-500:now};
         active=null;
       }
       owned.inside=inside;owned.indoor=indoor;
+      // Leave ownership, discovery keys and delayed subtitles on their
+      // original names. Only shorten a matched indoor banner.
+      if(owned.siteName!==plan?.name||owned.siteRoom!==plan?.room){
+        owned.siteName=plan?.name;owned.siteRoom=plan?.room;
+        const heading=plan&&mapLabel(plan.name);
+        owned.indoorTitle=plan&&(name===heading||name===mapLabel(plan.room)||
+          heading.startsWith(name+' · '))?indoorTitle(plan):undefined;
+      }
       if(enclosed){
         queued?.cancel();candidate=null;
         if(waiting||pending){
@@ -417,7 +474,7 @@ export function arrivals(frame,roads,list,points,show){
     next=now+260;
     if(version!==roads.nameVersion)rebuild();
     if(waiting)return;
-    visit(regionAt(x,z),now);
+    recordCityVisit(regionAt(x,z),now);
     // Refresh as the player walks out of a locality. Update a visible
     // subtitle in place so the entrance animation and sound fire once.
     if(!request&&now>=refreshAfter&&!regionAt(x,z).length&&location.protocol!=='file:'){
@@ -454,7 +511,7 @@ export function arrivals(frame,roads,list,points,show){
       if(owned&&!destination){
         current.name=owned.name;
         current.owner=owned;
-        current.subtitle=subtitle(owned.name,regionAt(x,z));
+        current.subtitle=owned.station?.place||subtitle(owned.name,regionAt(x,z));
       }
       const cue=destination?cueFor(destination,true):owned?placeCue(owned,current):null;
       show(current.name,current.subtitle,false,cue);
@@ -470,7 +527,7 @@ export function arrivals(frame,roads,list,points,show){
     if(queued)return;
     // Within the authored survey, a cooling-down winner still owns the
     // location. Never fall through to the next-nearest streamed POI.
-    if(surveyed){
+    if(surveyed||plaza||visit){
       publishOwner(x,z,now);
       return;
     }
@@ -531,6 +588,8 @@ export function arrivals(frame,roads,list,points,show){
   // short-lived street names and storefronts. No extra geocoder request.
   function cityAt(x,z){return regionAt(x,z)[0]||''}
   function mapCityAt(x,z){
+    // The HUD shares the outdoor owner. Keep cityAt and music regional.
+    if(owned?.station)return owned.name;
     const parts=regionAt(x,z),city=parts[0]||'';
     return parts.stateCode?city+', '+parts.stateCode:city;
   }

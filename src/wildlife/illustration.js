@@ -1,14 +1,91 @@
+import {catalogForm,catalogSpec,proportions} from './catalogShapes.js';
 import {sculptNormals} from './sculptNormals.js';
 // One mesh for the selected record. Never materialize the catalogue in WebGL.
 import * as T from 'three';
 import {plantId} from '../berkeley/plantIdentity.js';
-export async function illustrate(row,signal,compact=false) {
+// Retain immutable CPU arrays only. Each viewer owns its GPU buffers,
+// material and animation uniforms, so closing one cannot break another.
+const recent=new Map(),budget=2*1024*1024;
+let used=0;
+function cached(key){
+  const data=recent.get(key);
+  if(!data)return;
+  recent.delete(key);
+  recent.set(key,data);
+  const geometry=new T.BufferGeometry();
+  for(const [name,array] of data.arrays)geometry.setAttribute(name,new T.BufferAttribute(array,3));
+  const material=data.lambert
+    ?new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+    :new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.87});
+  const obj=new T.Mesh(geometry,material);
+  obj.name=data.name;
+  obj.userData.illustrative=data.illustrative;
+  return {obj,free(){geometry.dispose();material.dispose()}};
+}
+function remember(key,obj){
+  if(recent.has(key)||obj.userData.stroke||obj.geometry.index)return;
+  const arrays=[];
+  let bytes=0;
+  for(const [name,attr] of Object.entries(obj.geometry.attributes)){
+    if(attr.itemSize!==3||attr.normalized)return;
+    arrays.push([name,attr.array]);
+    bytes+=attr.array.byteLength;
+  }
+  if(bytes>budget/2)return;
+  while(used+bytes>budget||recent.size>=12){
+    const oldest=recent.keys().next().value;
+    used-=recent.get(oldest).bytes;
+    recent.delete(oldest);
+  }
+  recent.set(key,{arrays,bytes,name:obj.name,lambert:obj.material.isMeshLambertMaterial,
+    illustrative:obj.userData.illustrative});
+  used+=bytes;
+}
+
+export async function illustrate(row,signal,compact=false){
+  if(signal.aborted)return null;
+  if(row[4]!=='animal'&&row[4]!=='bird')return build(row,signal,compact);
+  const key=JSON.stringify([compact,row[0],row[1],row[4],row[5],row[6],row[7],row[9],
+    row.life?.cl,row.life?.aphia,row.life?.shape]);
+  const hit=cached(key);
+  if(hit)return hit;
+  const figure=await build(row,signal,compact);
+  if(figure&&!signal.aborted)remember(key,figure.obj);
+  return figure;
+}
+
+async function build(row,signal,compact){
   if(row[4]==='plant'&&plantId(row[1])==='London plane'){
     const {planeFigure}=await import('../berkeley/planes.js');
     return signal.aborted?null:planeFigure(compact);
   }
-  const spec=(await import('./marineLife.js')).marineByName.get(row[1])||
+  let spec=(await import('./marineLife.js')).marineByName.get(row[1])||
     (row.life?.aphia&&(await import('./seaCatalog.js')).seaSpec(row));
+  // Keep curated figures. A distribution-only record can still have a
+  // class reconstruction, without pretending it has a measured depth.
+  if(!spec||!spec.shape||spec.shape==='range'){
+    const shape=catalogForm(row);
+    if(shape)spec=catalogSpec(row,shape);
+    else if(row[4]==='animal'||row[4]==='bird')spec=null;
+  }
+  // Some guide-only marine records have a broad placeholder even though
+  // their family has a detailed builder. Preserve curated seabird profiles.
+  if(spec?.guideOnly&&row[4]==='animal'){
+    const {shape}=spec;
+    const bird=shape==='bird'&&spec.mode!=='air';
+    const insect=shape==='insect'&&row[5]==='Hexapoda';
+    const croc=shape==='reptile'&&row[5]==='Crocodylia';
+    if(shape==='reptile'&&(row[6]==='Mosasauridae'||row[7]==='Plesiosauria')){
+      spec={...spec,shape:row[7]==='Plesiosauria'?'plesiosaur':'mosasaur',illustrative:true};
+    }else if(bird||insect||croc||shape==='mammal'||shape==='frog'||row[6]==='Iguanidae'){
+      row=row.slice();
+      if(bird){row[4]='bird';row[5]='Aves'}
+      if(insect)row[5]='Insecta';
+      if(croc){row[5]='Reptilia';row[7]='Crocodylia'}
+      if(shape==='frog'){row[5]='Amphibia';row[7]='Anura'}
+      spec=null;
+    }
+  }
   if(spec){
     if(spec.shape==='range'){
       const {marineCells}=await import('./grid.js');
@@ -19,12 +96,16 @@ export async function illustrate(row,signal,compact=false) {
       }
     }
     const {oceanPortrait}=await import('./oceanFigure.js');
-    return signal.aborted?null:oceanPortrait(T,spec);
+    if(signal.aborted)return null;
+    const figure=oceanPortrait(T,spec,compact);
+    figure.obj.name=row[1];
+    if(spec.illustrative){
+      figure.obj.userData.illustrative=true;
+    }
+    return figure;
   }
   const sculpt = row[4]==='plant'
     ? (await import('./plantSculpt.js')).plantSculpt
-    : /^(Hydrochoerus hydrochaeris|Papio anubis|Nyctereutes viverrinus|Rattus rattus|Rattus norvegicus)$/.test(row[1])
-    ? (await import('./mammalDetail.js')).mammalDetail
     : (await import('./animalSculpt.js')).animalSculpt;
   if(signal.aborted)return null;
   const coords=[],rgb=[],c=new T.Color();
@@ -47,6 +128,10 @@ export async function illustrate(row,signal,compact=false) {
   const material=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.87,flatShading:row[4]==='plant'});
   const obj=new T.Mesh(geometry,material);
   obj.name=row[1];
+  if(row.life?.cid&&!row.life.shape&&row[4]!=='plant'){
+    geometry.scale(...proportions(row[1]));
+    obj.userData.illustrative=true;
+  }
   if(wings){
     // One mesh and one uniform. Rotate each wing about its own shoulder.
     geometry.setAttribute('wing',new T.Float32BufferAttribute(wings,1));

@@ -1,3 +1,5 @@
+import {mammalBody} from './mammalBody.js';
+import {mammalDetail} from './mammalDetail.js';
 import {birdColors,wingChord} from './birdTraits.js';
 import {meadowDetail} from './meadowDetail.js';
 import {birdDetail} from './birdDetail.js';
@@ -10,6 +12,10 @@ import {marineSculpt} from './marineSculpt.js';
 import {invertebrateSculpt} from './invertebrateSculpt.js';
 export function animalSculpt(row,tri,compact=false){
  if(row?.[1]==='Danaus plexippus')return meadowDetail(row,tri,compact);
+ if(row[5]==='Mammalia'){
+   const figure=mammalDetail(row,tri,compact);
+   if(figure)return figure;
+ }
  if(row[5]==='Aves'){
    const figure=birdDetail(row,tri,compact);
    if(figure)return figure;
@@ -21,7 +27,15 @@ export function animalSculpt(row,tri,compact=false){
    return 'schooling fish';
  }
  if(name==='Chelonia mydas')return greenTurtle(tri);
- if(/^(Balaenopteridae|Eschrichtiidae|Phocidae|Phocoenidae|Otariidae|Delphinidae)$/.test(fam))return marineSculpt(row,tri);
+ if(/^(Balaenopteridae|Eschrichtiidae|Phocidae|Phocoenidae|Otariidae|Delphinidae)$/.test(fam)){
+   const figure=marineSculpt(row,tri);
+   if(figure)return figure;
+ }
+ if(cl==='Gastropoda'||cl==='Malacostraca') {
+   const shellRow=row.slice();
+   shellRow[5]=cl==='Gastropoda'?'Mollusca':'Animalia';
+   return invertebrateSculpt(shellRow,tri);
+ }
  const ray=/Myliobatiformes|Rhinopristiformes/.test(order);
  const shark=/Carcharhiniformes|Heterodontiformes|Orectolobiformes/.test(order);
  if(!ray&&!shark&&['Insecta','Arachnida','Mollusca','Animalia'].includes(cl))return invertebrateSculpt(row,tri);
@@ -115,14 +129,17 @@ export function animalSculpt(row,tri,compact=false){
  }
 
  if(kind==='bird'){
-   const flamingo=gen==='Phoenicopterus',pelican=gen==='Pelecanus',water=order==='Anseriformes'||pelican,wader=/Ardeidae|Gruidae|Ciconiidae|Threskiornithidae|Phoenicopteridae/.test(fam);
+   const flamingo=fam==='Phoenicopteridae',pelican=gen==='Pelecanus',water=order==='Anseriformes'||pelican,wader=/Ardeidae|Gruidae|Ciconiidae|Threskiornithidae|Phoenicopteridae/.test(fam);
    const shore=order==='Charadriiformes'&&fam!=='Laridae',owl=order==='Strigiformes',parrot=order==='Psittaciformes';
    const raptor=owl||parrot||/Accipitriformes|Falconiformes/.test(order),swift=/Apodidae|Hirundinidae/.test(fam);
    const finch=/Fringillidae|Passerellidae|Cardinalidae/.test(fam),hummer=fam==='Trochilidae';
    const [back,breast,head,bill]=birdColors(name,fam,order);
    const wing=wingChord(fam,order,traits);
    scale=wing*(water?1.22:swift?.74:.96);
-   const tail=(traits.tail?traits.tail*.001/scale:.54),beak=(traits.culmen?traits.culmen*.001/scale:finch?.099:.18);
+   const toucan=fam==='Ramphastidae',hornbill=fam==='Bucerotidae',spoon=gen==='Platalea';
+   const billLength=toucan?.58:hornbill?.49:pelican?.68:wader?.395:hummer?.36:shore?.261:finch?.099:.18;
+   const tail=traits.tail?traits.tail*.001/scale:(parrot?.69:swift?.34:.54)*(.85+.3*rnd());
+   const beak=traits.culmen?traits.culmen*.001/scale:billLength*(.89+.22*rnd());
    const thick=water?.345:owl?.36:.245+rnd()*.065,hip=(wader?.92:shore?.54:water?.13:.245)+thick;
    const angle=owl?1.04:water?.04:.25+rnd()*.27,neck=wader?.87:water?.39:.12;
    const hx=owl?.24:water?.56:.38+rnd()*.10,hy=hip+neck+(owl?.41:.21),hr=owl?.265+rnd()*.045:hummer?.167:.179+rnd()*.045;
@@ -136,7 +153,15 @@ export function animalSculpt(row,tri,compact=false){
    if(name==='Eolophus roseicapilla')solid(hx-hr*.36,hy+hr*.89,0,hr*.92,hr*.29,hr*.71,0xf7cfd3,-.24);
    if(/Cyanocitta|Cardinalis|Lophophanes|Upupa|Vanellus/.test(gen))tube([hx,hy+hr*.8,0],[hx-hr*.78,hy+hr*1.65,0],hr*.51,0,head);
    const tip=hx+hr*.86+beak;
-   tube([hx+hr*.72,hy,0],[tip,hy-.026,0],hummer?.016:finch||raptor?.078:water?.066:.044,water?.043:raptor?.033:0,bill,6);
+   if(toucan||hornbill){
+     const base=[hx+hr*.62,hy,0],middle=[hx+hr*.8+beak*.71,hy+.017,0];
+     const tint=toucan?amber:bill;
+     tube(base,middle,hr*.69,hr*.43,tint,8);
+     tube(middle,[tip,hy-.079,0],hr*.43,.012,toucan?black:tint,8);
+   }else{
+     tube([hx+hr*.72,hy,0],[tip,hy-.026,0],hummer?.016:finch||raptor?.078:water?.066:.044,water?.043:raptor?.033:0,bill,6);
+     if(spoon)solid(tip,hy-.026,0,.087,.014,.058,bill);
+   }
    if(gen==='Ardea'){
      solid(hx,hy+hr*.51,0,hr*.91,hr*.56,hr*.97,white);
      for(const side of sides)tube([hx+.077,hy+.071,.151*side],[hx-.331,hy+.003,.046*side],.039,0,black);
@@ -198,48 +223,54 @@ export function animalSculpt(row,tri,compact=false){
    for(const s of sides)eye(x+.013,y+.008,z+s*.021,.005);
    return 'serpentine';
  }
- const mammal=cl==='Mammalia',frog=order==='Anura',turtle=order==='Testudines',croc=order==='Crocodylia',bat=order==='Chiroptera';
- const deer=/Cervidae|Bovidae|Camelidae/.test(fam),hare=order==='Lagomorpha',rodent=order==='Rodentia',squirrel=fam==='Sciuridae';
- const long=/Mustelidae|Talpidae/.test(fam),cat=fam==='Felidae',canine=fam==='Canidae',prim=order==='Primates';
- scale=mammal?(traits.mass?Math.cbrt(traits.mass/1000)*.327:rodent?.19:bat?.094:.46):frog?.043+rnd()*.052:croc?1.43:turtle?.21+rnd()*.14:.081+rnd()*.09;
- const fox=gen==='Urocyon'||gen==='Vulpes',grizzled=gen==='Urocyon',rust=0xb95e36,newt=gen==='Taricha';
- const color=grizzled?0x766e68:fox?rust:newt?0x63432c:mammal?base:pick([0x505d32,0x818957,0x77643d,0x756c59,0x597947]);
+ if(cl==='Mammalia'){
+   if(order!=='Chiroptera')return mammalBody(row,{solid,tube,eye,rnd,pick,setScale:value=>{scale=value}});
+   scale=traits.mass?Math.cbrt(traits.mass/1000)*.327:.074+rnd()*.055;
+   solid(0,.26,0,.32,.134,.129,base);
+   solid(.273,.28,0,.141,.129,.123,base);
+   const span=1.12+rnd()*.39;
+   for(const s of sides){
+     eye(.348,.303,.096*s,.023);
+     tube([.246,.369,.063*s],[.166,.563,.134*s],.068,0,base);
+     const shoulder=[.166,.262,.077*s],wrist=[.38,.439,.598*s],tip=[.051,.362,span*s];
+     tube(shoulder,wrist,.032,.021,base);
+     tube(wrist,tip,.021,.006,base);
+     face(shoulder,wrist,tip,0x584342);
+     let prev=tip;
+     for(let j=1;j<=4;j++){
+       const q=[-.315-.116*sin(j*.75),.156+.087*(4-j),s*(span*(1-j*.25)+.065)];
+       face(wrist,prev,q,0x493e3c);
+       tube(wrist,q,.013,.004,base);
+       prev=q;
+     }
+     tube([-.159,.196,s*.071],prev,.034,.012,base);
+   }
+   return 'bat';
+ }
+ const frog=order==='Anura',turtle=order==='Testudines',croc=order==='Crocodylia',newt=gen==='Taricha';
+ scale=frog?.043+rnd()*.052:croc?1.43:turtle?.21+rnd()*.14:.081+rnd()*.09;
+ const color=newt?0x63432c:pick([0x505d32,0x818957,0x77643d,0x756c59,0x597947]);
  const toad=fam==='Bufonidae',arboreal=/Hylidae|Rhacophoridae/.test(fam);
- const h=deer?.91:frog?.242+rnd()*.061:long?.242:mammal?.39+rnd()*.114:.183;
- const r=turtle?.29:long?.14:frog?(toad?.292:arboreal?.214:.248)+rnd()*.036:mammal?.213+rnd()*.042:.132;
- const x=deer?.59:.429,y=h+(deer?.49:prim?.39:mammal?.173:.052),snout=croc?.39:frog||prim||cat?.12:mammal?.202:.21;
+ const h=frog?.242+rnd()*.061:.183;
+ const r=turtle?.29:frog?(toad?.292:arboreal?.214:.248)+rnd()*.036:.132;
+ const x=.429,y=h+.052,snout=croc?.39:frog?.12:.21;
  solid(0,h,0,frog?.359:.45,r,turtle?.32:r*.91,color,0,9,5);
  if(turtle){
    solid(-.05,h+.08,0,.45,.272,.345,0x4b4c32,0,9,5);
    for(let i=0;i<5;i++)solid(-.31+i*.132,h+.329-.75*(i*.132-.264)**2,0,.09,.035,.107,base,0,5,2);
  }
- tube([.268,h,0],[x,y,0],r*.69,mammal?.116:.08,color,7);
- solid(x,y,0,.19,frog?.16:mammal?.178:.098,frog?.242:.155,color,0,8,4);
+ tube([.268,h,0],[x,y,0],r*.69,.08,color,7);
+ solid(x,y,0,.19,frog?.16:.098,frog?.242:.155,color,0,8,4);
  solid(x+snout*.59,y-.04,0,snout*.77,.085,.117,color);
- if(fox){
-   solid(.241,h-.018,0,.265,.181,.196,white,.26);
-   solid(x+.017,y-.054,0,.167,.114,.159,white,.21);
-   for(const side of sides)solid(x-.053,y-.028,.127*side,.131,.114,.049,rust,.25);
- }
  if(newt)solid(.016,h-.063,0,.381,.08,.118,0xe48931);
- if(mammal)solid(x+snout*1.323,y-.014,0,.034,.029,.042,black);
  for(const s of sides){
    eye(x+.079,y+(frog?.126:.042),s*(frog?.174:.132),frog?.044:.027);
    if(newt)solid(x+.087,y+.021,s*.132,.037,.015,.022,0xe2b45d);
-   if(mammal){
-     const earH=hare?.31:bat?.166:deer?.125:.078+rnd()*.045;
-     if(cat||canine||bat)tube([x-.054,y+.111,s*.085],[x-.091,y+.135+earH,s*.115],.078,0,color);
-     else solid(x-.073,y+.119+earH*.48,s*.108,.059,earH*.73,.041,base,.4,6,3);
-   }
-   if(bat){
-     const tip=[-.08,h+.41,s*1.22];
-     for(let i=0;i<4;i++)face(tip,[.32-i*.205,h,s*.119],[.115-i*.205,h,s*.119],0x493e3c);
-   }
    for(const dir of [-1,1]){
-     const x0=.261*dir,z0=r*.61*s,back=dir<0,k=frog&&back?(toad?.181:.146):deer?.069:.089;
-     const joint=[x0+(back?.095:-.065),h*.46,z0*(mammal?1.12:1.94)],foot=[x0+(frog&&back?-.16:.036),.042,z0*(mammal?1.11:2.15)];
-     tube([x0,h,z0],joint,k,k*.59,fox?rust:color,6);
-     tube(joint,foot,k*.57,k*.341,fox?rust:color,5);
+     const x0=.261*dir,z0=r*.61*s,back=dir<0,k=frog&&back?(toad?.181:.146):.089;
+     const joint=[x0+(back?.095:-.065),h*.46,z0*1.94],foot=[x0+(frog&&back?-.16:.036),.042,z0*2.15];
+     tube([x0,h,z0],joint,k,k*.59,color,6);
+     tube(joint,foot,k*.57,k*.341,color,5);
      if(frog){
        for(let toe=-1;toe<=1;toe++){
          const tip=[foot[0]+.128,.019,foot[2]+toe*.065];
@@ -247,18 +278,14 @@ export function animalSculpt(row,tri,compact=false){
          if(arboreal)solid(...tip,.023,.012,.022,color,0,4,2);
        }
      }
-     solid(foot[0]+.039,.034,foot[2],deer?.054:.101,.035,k*.67,deer?slate:color,0,5,3);
+     solid(foot[0]+.039,.034,foot[2],.101,.035,k*.67,color,0,5,3);
    }
  }
- if(fox){
-   tube([-.321,h+.05,0],[-.771,h-.148,.038],.102,.14,color,8);
-   tube([-.771,h-.148,.038],[-1.074,h-.204,.094],.14,.032,grizzled?black:white,8);
-   if(grizzled)tube([-.37,h+.135,0],[-.828,h-.011,.041],.022,.048,black,5);
- }else if(!frog&&!bat){
-   const len=hare?.092:deer?.18:mammal?.39+rnd()*.41:.58+rnd()*.49;
-   const p=[-.348,h,0],q=[-.385-len*.6,squirrel?h+.268:h*.69,0];
-   tube(p,q,squirrel?.113:.082,squirrel?.143:.046,color,7);
-   tube(q,[squirrel?-.38:-.36-len,squirrel?h+.547:h*.46,.056],squirrel?.143:.046,0,color,7);
+ if(!frog){
+   const len=turtle?.112:.58+rnd()*.49;
+   const p=[-.348,h,0],q=[-.385-len*.6,h*.69,0];
+   tube(p,q,.082,.046,color,7);
+   tube(q,[-.36-len,h*.46,.056],.046,0,color,7);
  }
- return frog?'frog':turtle?'turtle':bat?'bat':croc?'crocodilian':deer?'ungulate':hare?'lagomorph':squirrel?'squirrel':mammal?'quadruped':'sprawling limbs';
+ return frog?'frog':turtle?'turtle':croc?'crocodilian':'sprawling limbs';
 }

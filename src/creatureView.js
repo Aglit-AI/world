@@ -26,7 +26,7 @@ export function creatureView(stage, entry, failure, makeFigure) {
   const measured=entry.kind==='fossil'||entry.id?.startsWith?.('catalog_')||dogs.has(entry.id)||dimensions(nativeSpecies.get(entry.id)?.taxon)||
     (entry.kind==='plant'&&['Cork Oak','Magnolia','Saucer magnolia','Manzanita','Fortnight Lily','Yellow fortnight lily'].includes(entry.id));
   function ruler(w,h){
-    if(!measured||w<120||h<100)return;
+    if(resource.obj.userData.illustrative||!measured||w<120||h<100)return;
     const pixelsPerCm=w/(camera.right-camera.left)/100;
     const cm=[200,100,50,20,10,5,2,1,.5].find(n=>n*pixelsPerCm<=Math.min(84,w*.24));
     if(!cm)return;
@@ -53,7 +53,7 @@ export function creatureView(stage, entry, failure, makeFigure) {
   // Start along the body axis so both wingtips and the beak are visible.
   const spread=entry.id==='ucmp-wallace';
   let fossilHeight=0;
-  let yaw = spread ? Math.PI*.47 : entry.kind === 'fish' || entry.kind === 'fossil' ? .12 : .62;
+  let yaw = spread ? Math.PI*.47 : entry.closeUp ? .32 : entry.kind === 'fish' || entry.kind === 'fossil' ? .12 : .62;
   function request() {
     if (!closed && resource && !frame) frame = requestAnimationFrame(draw);
   }
@@ -114,16 +114,16 @@ export function creatureView(stage, entry, failure, makeFigure) {
       const bounds = o.isInstancedMesh ? o : o.geometry;
       if (!bounds.boundingBox) bounds.computeBoundingBox();
       part.copy(bounds.boundingBox).applyMatrix4(o.matrixWorld);
-      if (part.max.y-part.min.y > (makeFigure?0:.001)) box.union(part);
+      if (part.max.y-part.min.y > (makeFigure||entry.closeUp||entry.row?0:.001)) box.union(part);
     });
     if (box.isEmpty()) return failed('Empty model');
     box.getCenter(center);
     pivot.position.copy(center).negate();
     const dimensions = box.getSize(new T.Vector3());
-    radius = Math.max(makeFigure?.00001:.02,dimensions.y*.64,Math.hypot(dimensions.x,dimensions.z)*.56);
+    radius = Math.max((makeFigure||entry.closeUp||entry.row)?.0000001:.02,dimensions.y*.64,Math.hypot(dimensions.x,dimensions.z)*.56);
     // Retain framing at every yaw and let long, low mounts use the width
     // of the page. The scale bar reads back the resulting camera width.
-    if(entry.kind==='fossil'){
+    if(entry.kind==='fossil'||entry.closeUp){
       const pitch=Math.atan((spread?2.36:1.15)/4);
       fossilHeight=.56*(dimensions.y*Math.cos(pitch)+Math.hypot(dimensions.x,dimensions.z)*Math.sin(pitch));
     }

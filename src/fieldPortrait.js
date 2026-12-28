@@ -118,7 +118,7 @@ export async function fieldFigure(entry, signal = new AbortController().signal) 
   }
   if (kind === 'plant') return (await import('./plantFigure.js')).plantFigure(entry);
   if (kind === 'art') return (await import('./artFigure.js')).artFigure(entry);
-  if (/^catalog_\d+$/.test(id)) {
+  if (!entry.makeGeometry && /^catalog_\d+$/.test(id)) {
     let row=entry.row;
     if(!row||'catalog_'+row[0]!==id||row[1]!==entry.taxon){
       const { animalRow } = await import('./wildlife/distribution.js');
@@ -128,11 +128,11 @@ export async function fieldFigure(entry, signal = new AbortController().signal) 
     if(!row&&entry.taxon&&!signal.aborted){
       const {exactSpecies}=await import('./wildlife/life.js');
       const candidate=await exactSpecies(entry.taxon,'Animalia',signal);
-      if(candidate?.life.shape&&'catalog_'+candidate[0]===id)row=candidate;
+      if(candidate&&'catalog_'+candidate[0]===id)row=candidate;
     }
     if (!row || signal.aborted) return null;
     const { illustrate } = await import('./wildlife/illustration.js');
-    return signal.aborted ? null : illustrate(row,signal);
+    return signal.aborted ? null : illustrate(row,signal,!!entry.compact);
   }
   if (/^stray_[012]$/.test(id)) {
     const { makeFigure } = await import('./strays/figure.js');
@@ -159,10 +159,9 @@ export async function fieldFigure(entry, signal = new AbortController().signal) 
     return { obj, free: () => obj.traverse(o => o.geometry?.dispose()) };
   }
   const def = nativeSpecies.get(id) || G.sys.real?.wildlife?.species(id)?.def;
-  // The close-up uses feather and wing detail from the catalogue. Keep the
-  // existing animated rigs for these individuals when the player is walking.
+  // Detailed catalogue art belongs to the guide. Examine uses the world rig.
   const taxon=id==='campus_peregrine_falcon'?'Falco peregrinus':def?.taxon;
-  if (['Danaus plexippus','Aphelocoma californica','Turdus migratorius',
+  if (!entry.closeUp && ['Danaus plexippus','Aphelocoma californica','Turdus migratorius',
        'Junco hyemalis','Corvus brachyrhynchos','Falco peregrinus'].includes(taxon)) {
     const butterfly=taxon==='Danaus plexippus';
     const {illustrate}=await import('./wildlife/illustration.js');
@@ -172,15 +171,16 @@ export async function fieldFigure(entry, signal = new AbortController().signal) 
     if(figure&&butterfly)figure.obj.rotation.x=-1.08;
     return figure;
   }
-  if (def || id.startsWith('campus_') || id === 'dog' || id === 'cat' || id === 'bird') {
+  if (entry.makeGeometry || def || id.startsWith('campus_') || id === 'dog' || id === 'cat' || id === 'bird') {
     const THREE = await import('three');
     const { wildlifeModel, peregrine } = await import('./berkeley/wildlifeModels.js');
-    const geo = def ? wildlifeModel(def) : id === 'campus_peregrine_falcon' ? peregrine() :
+    const geo = entry.makeGeometry ? entry.makeGeometry() : def ? wildlifeModel(def) : id === 'campus_peregrine_falcon' ? peregrine() :
       (await import('./berkeley/campusPets.js')).campusPetGeometry(id);
     if (!geo) return null;
-    const paint = new THREE.MeshStandardMaterial({ vertexColors:true });
+    const Material = entry.closeUp ? THREE.MeshToonMaterial : THREE.MeshStandardMaterial;
+    const paint = new Material({ vertexColors:true });
     const obj = new THREE.Mesh(geo, paint);
-    obj.scale.setScalar(def?.size??1);
+    if(!entry.makeGeometry)obj.scale.setScalar(def?.size??1);
     return { obj, free() { geo.dispose(); paint.dispose(); } };
   }
   const { KIND } = await import('./wildlife/kinds.js');

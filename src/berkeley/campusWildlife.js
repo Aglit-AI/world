@@ -284,20 +284,23 @@ function nearby(list,x,z,range,count){
   return rows.sort((a,b)=>a.distance-b.distance).slice(0,count);
 }
 
-// North campus, in the fixed Campanile frame. Only sample on placement
-// and streamed geometry changes. Keep the authored routes intact.
-export function campusRange(frame,roads,buildings,onSteps){
+// Check indoor space along the whole route in every district. The extra
+// tree, step and door checks are specific to the north campus survey.
+export function campusRange(frame,roads,buildings,onSteps,ground){
   return (q,start,end,pad=.42)=>{
     const {x,z,dx,dz}=q;
-    if(!frame.home||x< -265||x>65||z< -260||z> -60)return true;
+    const north=frame.home&&x>=-265&&x<=65&&z>=-260&&z<=-60;
     const n=Math.ceil((end-start)/.42)||1;
     for(let i=0;i<=n;i++){
       const t=start+(end-start)*i/n,u=x+dx*t,v=z+dz*t;
+      if(roads.indoorHabitat(u,v,ground(u,v),pad))return false;
+      if(!north)continue;
       if(!roads.campusTreeFits(u,v,pad)||onSteps(u,v)||
          onSteps(u+dz*pad,v-dx*pad)||onSteps(u-dz*pad,v+dx*pad)||
          roads.surface(u,v)==='hard'||roads.fishingWater(u,v,false,true)||
          !roads.clearSite(u,v,pad))return false;
     }
+    if(!north)return true;
     // Include secondary doors and the clear space in front of the sill.
     for(const b of buildings){
       if(Math.abs(x-b.x)>b.radius+10||Math.abs(z-b.z)>b.radius+10)continue;
@@ -382,9 +385,9 @@ export function campusWildlife(city,trees,paths,ground,roads){
     visible=active;
     if(!visible){land=[];pools=[];px=Infinity}
     else if((x-px)**2+(z-pz)**2>16||
-      (time>=nextCheck||time<nextCheck-1)&&revision!==roads.generation+roads.waterVersion+roads.maskVersion){
+      (time>=nextCheck||time<nextCheck-1)&&revision!==roads.habitatVersion()+roads.waterVersion+roads.maskVersion){
       nextCheck=time+1;
-      revision=roads.generation+roads.waterVersion+roads.maskVersion;
+      revision=roads.habitatVersion()+roads.waterVersion+roads.maskVersion;
       px=x;pz=z;
       land=nearby(animals,x,z,40,animals.length).filter(q=>{
         if(q.checked!==revision){

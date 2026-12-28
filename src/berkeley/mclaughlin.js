@@ -1,3 +1,4 @@
+import {buildCirculation} from '../submaps/buildCirculation.js';
 import {strips} from './glassOpenings.js';
 // McLaughlin Hall, east entrance. The transportation library is inside,
 // not a retail frontage. The portico proportions are a visual approximation.
@@ -43,26 +44,6 @@ function gladeWall(b,ring,sign,box,ground,tri,glazedBay,light){
   }
   holes.sort((a,b)=>a.lo-b.lo);
   strips(0,L,b.base,top,holes,(lo,hi,y,t)=>slab((lo+hi)/2,((y+t)/2-b.base)/H,hi-lo,(t-y)/H,stone,.055,.09));
-  // ITS confirms 412 on F4, with study tables and one-sided stacks.
-  // Inset view only. Fit to the registered POI (-96.7,-195.1). Furniture
-  // and room extents are estimated, not a surveyed plan or public route.
-  // https://its.berkeley.edu/node/4655
-  const center=(-96.7-x)*dx+(-195.1-z)*dz;
-  const at=(d,h,w,t,p,depth,c)=>slab(center+d,.805+h/H,w,t/H,c,p,depth);
-  at(0,-.084,13,.168,-4.14,8.2,'#a89980');
-  at(0,1.82,13,3.64,-8.25,.14,'#d8cdbc');
-  for(const side of [-1,1])at(side*6.47,1.82,.12,3.64,-4.14,8.2,'#e8e0cc');
-  for(let k=-2;k<=2;k++){
-    const u=k*2.25;
-    at(u,1.05,2.2,2.1,-7.65,.38,'#76543c');
-    for(let j=0;j<5;j++)for(let i=0;i<4;i++)
-      at(u+(i-1.5)*.48,.26+j*.39,.45,.31,-7.41,.14,
-        ['#4d625e','#8a5947','#827254','#464f66'][(i+j+k+4)%4]);
-  }
-  for(const d of [-4,0,4]){
-    at(d,.75,2.6,.075,-2.65,1.1,'#946a43');
-    for(const side of [-1,1])at(d+side*1.1,.36,.08,.72,-2.65,.91,steel);
-  }
   for(const end of [1.1,L-1.1]){
     for(let k=-3;k<=3;k++)slab(end+k*.15,.555,.082,.435,cap,.135,.062);
   }
@@ -214,6 +195,21 @@ export function mclaughlin(b,{ring,i,sign,ground,box,tri,signs,glazedBay,light})
   tri(pt(-1.88,crown+.1,.6),pt(1.88,crown+.1,.6),pt(0,crown+.85,.6),cream);
   tri(pt(-1.4,crown+.17,.62),pt(1.4,crown+.17,.62),pt(0,crown+.7,.62),shadow);
   const apex=ring[5][2]-.7;
+  // Back the projected cornice with the limestone attic seen in the
+  // Engineering elevation. The survey roof itself meets the outer wall.
+  slab(0,(top+apex)/2,10.35,apex-top,stone,.14,.31);
+  slab(0,apex+.12,10.55,.24,cream,.19,.43);
+  // Continuous soffit under the pitched mesh. The east opening's normal
+  // points outwards, while positive plan depth runs west into the hall.
+  // Slot 55 in model.json. In the east portal frame the south edge
+  // tapers from 6.944 to 6.797 m. Keep the soffit under the measured
+  // roof, inset from both end walls. surveyRoof owns the raised attic.
+  slab(3.32,19.47,20.16,.2,stone,-23.67,47.26);
+  if(pair){
+    // Render once with the campus, even outside the lobby preview radius.
+    publicRooms(base,pair.opening.w/2,(v,y,z,w,h,d,t)=>
+      slab(-v,base+y,w,h,t,-z,d),()=>{},light);
+  }
   for(let k=0;k<24;k++){
     const edge=(n,r,p)=>pt(r*Math.cos(n*Math.PI/12),apex-1.98+r*Math.sin(n*Math.PI/12),p);
     const a=edge(k,1,.34),b=edge(k+1,1,.34),c=edge(k+1,.82,.41),d=edge(k,.82,.41);
@@ -237,4 +233,187 @@ export function mclaughlin(b,{ring,i,sign,ground,box,tri,signs,glazedBay,light})
   if(pair){door.openShell=true;door.doorType='hinged';door.setEntranceProgress=t=>pair.move(t)}
   b.doors.push(door);
   return true;
+}
+
+// Public excerpt registered on the east portal and SW corner (47.37 m).
+// Berkeley Space Plan, revised August 1981, I 5.4–5.5, PDF pp.50–51. North is sheet right.
+// F4 pixels on 1370px sheet: east y985, west y230, south x530,
+// 412 ends at y748. Historical partitions, heights and furnishings are
+// estimates. O'Brien owns the lift. No implied through-route to that hall.
+// https://its.berkeley.edu/node/4655 (412, tables and one-sided stacks)
+const sheets='https://digicoll.lib.berkeley.edu/nanna/record/265180/files/berkeley_space_plan_v2_1.pdf?registerDownload=1&version=1&withMetadata=0&withWatermark=0';
+export function publicRooms(landing,clear,box,stop,light){
+  const rise=(15.44-landing)/2,plans=[],turns=[],seats=[];
+  const stone=0xe5ddcd,oak=0x976842,iron=0x364246;
+  function barrier(x,y,z,w,h,d,c=stone){
+    box(x,y+h/2,z,w,h,d,c);
+    stop(x,y,z,w,h,d);
+  }
+  function slab(x,y,z,w,d){
+    box(x,y-.09,z,w,.18,d,0xc4baaa);
+  }
+  for(let n=0;n<=2;n++){
+    const id=String(n+2),y=n*rise,H=n===2?3.58:rise-.18;
+    const rooms=[],doors=[],features=[],furniture=[];
+    plans.push({id,building:'campus-slot-55',floorLabel:'F'+id,revision:4,y,
+      estimated:true,excerpt:true,trainingEligible:false,source:sheets+'#page='+(n?51:50),
+      rooms,doors,features,furniture});
+    function room(key,name,l,a,r,b,kind='hall'){
+      rooms.push({id:key,name,kind,x:l,z:a,w:r-l,d:b-a});
+      if(kind==='stairs'||key==='sill')return;
+      slab((l+r)/2,y,(a+b)/2,r-l,b-a);
+      if(n===2)box((l+r)/2,y+H+.07,(a+b)/2,r-l,.14,b-a,0xf1ebdf);
+    }
+    function wall(l,a,r,b){
+      const x=(l+r)/2,z=(a+b)/2,w=r-l||.12,d=b-a||.12;
+      barrier(x,y,z,w,H,d);
+      box(x,y+.11,z,w+.028,.22,d+.028,0x635140);
+      box(x,y+1.03,z,w+.018,.065,d+.018,oak);
+    }
+    function lamp(x,z){
+      box(x,y+H-.06,z,.58,.12,1.34,iron);
+      box(x,y+H-.14,z,.49,.045,1.24,light);
+    }
+    // The permanent door pair and its sill occupy the first 1.22 m.
+    if(!n){
+      room('sill','',-clear,0,clear,1.22);
+      room('east','East lobby',-2.55,1.22,2.55,6.9);
+      features.push({id:'east-steps',name:'East steps',kind:'exit',x:0,z:0,publicEntry:true,outdoors:true});
+      doors.push([0,0,2*clear,0],[0,1.22,2*clear,0],[0,6.9,5.1,0]);
+      for(const s of [-1,1]){
+        wall(s*2.55,1.22,s*2.55,6.9);
+        wall(Math.min(s*clear,s*2.55),1.22,Math.max(s*clear,s*2.55),1.22);
+        box(s*2.18,y+.003,4.06,.08,.006,5.53,0x755c48);
+      }
+      box(0,y+H+.07,4.06,5.1,.14,5.68,stone);
+      for(let i=1;i<7;i++)box(0,y+.002,1.22+i*.81,4.3,.004,.016,0x937f6d);
+      lamp(0,3);lamp(0,5.5);
+    }
+    const end=n===2?-3.65:2.55;
+    room('landing','East landing',-13,6.9,end,9.6);
+    wall(-13,6.9,-13,9.6);
+    wall(-8.6,6.9,n?end:-2.55,6.9);
+    wall(end,6.9,end,9.6);
+    if(n!==2)wall(-13,9.6,end,9.6);
+    if(n===1)box(-.55,y+H+.07,8.25,6.2,.14,2.7,stone);
+    lamp(-10.8,8.2);lamp(-5.2,8.2);
+    if(n!==2)lamp(0,8.2);
+
+    room('well','',-13,.25,-8.6,6.9,'stairs');
+    const up=-11.9,down=-9.7,to=[],flights=[];
+    if(n)to.push(String(n+1));
+    if(n<2){
+      to.push(String(n+3));
+      flights.push({to:String(n+3),runs:[
+        [up,6.9,up,2,2.2,rise/2,17],
+        [down,2,down,6.9,2.2,rise/2,17]]});
+      slab(-10.8,y+rise/2,1.125,4.4,1.75);
+      turns.push(y+rise/2);
+      barrier(-10.8,y,4.45,.105,rise,4.9,0xb5a793);
+      for(let i=0;i<17;i++)for(const s of [-1,1]){
+        const t=(i+.5)/17,h=rise*(s<0?t:2-t)/2;
+        box(-10.8+s*.12,y+h+.91,6.9-4.9*t,.085,.085,.31,oak);
+        box(-10.8+s*.12,y+h+.45,6.9-4.9*t,.04,.9,.04,iron);
+      }
+    }else box(-10.8,y+H+.07,3.575,4.4,.14,6.65,stone);
+    for(const x of [-13,-8.6])wall(x,.25,x,6.9);
+    stop(-10.8,y,.25,4.4,H,.12);
+    if(n!==1)barrier(n?up:down,y,6.9,2.2,1.1,.1,iron);
+    // One stair across all three landings. The end guards above close
+    // the return lane on F2 and the ascending lane on F4. Keep the
+    // map openings clear of the divider and anchored to the flight runs.
+    features.push({id:'east-stair',connectionId:'campus-slot-55-east-stair',
+      kind:'stairs',name:'East stair',x:n===0?up:n===2?down:-10.8,z:7.45,to,flights});
+    if(n<2)doors.push([up,6.9,2.2,0]);
+    if(n>0)doors.push([down,6.9,2.2,0]);
+    if(n!==2)continue;
+
+    room('corridor','Fourth floor corridor',-6.6,9.6,-3.65,39.6);
+    // 2025 campus library map, Transportation Studies, B-4
+    // https://www.lib.berkeley.edu/sites/default/files/librarymap.pdf#page=2
+    // https://its.berkeley.edu/node/4655 confirms study tables and stacks
+    // along one side. Trim, shelf depths and seat layout remain estimates.
+    // Finish the slab inside the narrowest surveyed bay, rather than
+    // projecting its western end through the University Drive windows.
+    const south=6.78,first=14.8,last=46.9,mid=(first+last)/2;
+    room('412','Harmer E. Davis Transportation Library · 412',-3.65,first,south,last,'room');
+    wall(-13,9.6,-6.6,9.6);
+    // Sheet I 5.5 shows the men's room immediately north of the
+    // corridor at the stair. The F3 staff facility remains private.
+    room('wc4','Men’s restroom',-13,9.6,-6.6,16.6,'room');
+    features.push({id:'wc4-door',kind:'restroom',name:'Men’s restroom',x:-7.55,z:11.4});
+    doors.push([-6.6,11.4,0,1.6]);
+    wall(-13,9.6,-13,16.6);wall(-13,16.6,-6.6,16.6);
+    wall(-6.6,9.6,-6.6,10.6);wall(-6.6,12.2,-6.6,39.6);
+    lamp(-9.6,12.4);lamp(-9.6,15.1);
+    for(const z of [10.55,12.25,13.95,15.65]){
+      furnishing(-12.41,z,.82,.44,.58,0xf4f1e4);
+      box(-12.72,y+.63,z,.28,.48,.58,0xe8e6dc);
+      if(z<15)barrier(-11.87,y,z+.85,2.08,2,.08,0x819595);
+    }
+    furnishing(-7.12,14.84,.83,.86,2.82,0xeae8df);
+    for(const z of [14.18,15.5]){
+      box(-7.2,y+.87,z,.48,.025,.75,0xb8c8c6);
+      box(-6.86,y+1,z,.08,.28,.08,iron);
+      box(-6.68,y+1.53,z,.035,.86,.9,0x829ca4);
+    }
+    wall(-6.6,39.6,-3.65,39.6);
+    for(const z of [first,last])wall(-3.65,z,south,z);
+    wall(-3.65,39.6,-3.65,46.9);
+    // The exterior's eleven attic windows already have cut-through glass.
+    // Set the low wood lining against the glass guard, with its real
+    // projection in the obstacle list. Leave all exterior panes intact.
+    barrier(south-.15,y,mid,.30,.42,last-first,0x987e63);
+    stop(south-.03,y+.42,mid,.06,H-.42,last-first);
+    // Close the narrow taper behind the lining and below the window
+    // openings. Each course meets the same east-to-west survey line.
+    for(let i=0;i<16;i++){
+      const d=(last-first)/16,z=first+(i+.5)*d;
+      const gap=6.944-(z+d/2)*.148/47.36-south;
+      box(south+gap/2,y+.12,z,gap,.6,d,stone);
+    }
+    doors.push([-5.125,9.6,2.95,0]);
+    let from=9.6;
+    for(const z of [18.2,26.7,36.9]){
+      wall(-3.65,from,-3.65,z-1);
+      // Keep the full two metres clear between the oak returns. Seat
+      // each jamb on the wall side of the opening, including its contact.
+      doors.push([-3.65,z,0,2]);
+      barrier(-3.65,y+2.48,z,.15,H-2.48,2,stone);
+      for(const s of [-1,1])barrier(-3.65,y,z+s*1.04,.19,2.48,.08,oak);
+      from=z+1;
+    }
+    wall(-3.65,from,-3.65,39.6);
+    for(let z=12;z<40;z+=4.3)lamp(-5.1,z);
+    for(let z=16.6;z<46;z+=4.1)for(const x of [-.7,4.25])lamp(x,z);
+    function furnishing(x,z,w,h,d,c){
+      furniture.push([x,z,w,d]);
+      barrier(x,y,z,w,h,d,c);
+    }
+    for(const z of [16,21,23.5,29.8,32.3,34.5,39.5,42,44.5]){
+      // Include the projecting shelf noses in the same map and contact
+      // envelope. The bookcase body ends just behind the spines.
+      furniture.push([-3.225,z,.60,1.95]);
+      stop(-3.225,y,z,.60,2.18,1.95);
+      box(-3.335,y+1.09,z,.38,2.18,1.95,oak);
+      for(let j=0;j<5;j++){
+        box(-3.035,y+.09+j*.41,z,.22,.045,1.94,iron);
+        for(let k=0;k<6;k++)box(-3.04,y+.1125+j*.41+(.29+.02*(k%3))/2,z+(k-2.5)*.307,.205,.29+.02*(k%3),.292,
+          [0x49636b,0x875747,0xb99b63,0x435249][(j+k)%4]);
+      }
+    }
+    for(const z of [17.9,23.3,28.7,34.1,39.5,44.9]){
+      furniture.push([2.45,z,3.3,1.14]);
+      stop(2.45,y,z,3.3,.77,1.14);
+      box(2.45,y+.73,z,3.3,.08,1.14,oak);
+      for(const s of [-1,1]){
+        box(2.45+s*1.43,y+.345,z,.1,.69,.98,iron);
+        const q=z+s*1.12;
+        furnishing(2.45,q,2.64,.48,.48,0x62736a);
+        seats.push({x:-q,y,z:2.45,yaw:s>0?Math.PI/2:-Math.PI/2,width:2.64,height:.48});
+      }
+    }
+  }
+  const circulation=buildCirculation(plans,{slab,covered:(_,r)=>r.kind!=='stairs'});
+  return {plans,turns,seats,circulation,rise};
 }

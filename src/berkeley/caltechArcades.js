@@ -19,7 +19,9 @@ export function hallLanding(h,cell){
   const cx=h.anchor.x+x,inner=h.anchor.z-inset-.12,cz=inner-depth/2;
   const id='caltech-tower/1/nw-approach';
   if(cell.sites.some(site=>site.id===id))return;
-  // Use the same outdoor walking hook as Parsons, without a room map.
+  // streets.campusFloor reads study.door before calling mapAt, even
+  // for walk-only studies. Supply its grade anchor without opening a map.
+  art.door??={x:cx,z:h.anchor.z-inset};
   art.mapAt??=()=>undefined;
   cell.sites.push({kind:'monument',id,x:cx,z:cz,glass:false,lightSource:false,
     draw(site,ground,{tri},store,offset){

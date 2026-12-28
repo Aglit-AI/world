@@ -19,6 +19,65 @@ export function liberty({x,z},ground,{parent,box,quad,tri},store,offset){
     if(store)store.add(solid(offset.x+x,offset.z+z,r,d,yaw,-Infinity,offset.y+base+h,'wall',{material:'stone'}));
   };
   const ring=(a,h,b,w,r,d,c,t=yaw)=>box(...p(a,h,b,t),w,r,d,t,c);
+  // NPS Liberty Island CLI (2025), site plan p.10 and figs. 31, 33.
+  // Fit the South Lawn edge to the fort nose and flanking bastions.
+  // Keep the viewing walk outside the fence. Stop short of the postern path.
+  // Heights and bay spacing estimated from OCLP 2019 photographs.
+  const lawn=[[-28.9,69.05],[.07,80],[19.95,79.4]];
+  const width=6.1,steel='#787e7b',iron='#414744';
+  // Offset the two runs to a common miter at the change of direction.
+  const sea=lawn.map(([u,v],i)=>{
+    const [du,dv]=[[-.354,.935],[-.168,1.006],[.03,1]][i];
+    return [u+du*width,v+dv*width];
+  });
+  const onGrade=([u,v])=>{
+    const [a,,b]=p(u,0,v);
+    return [a,ground(a,b),b];
+  };
+  const mix=([a,b],[c,d],t)=>[a+(c-a)*t,b+(d-b)*t];
+  for(let side=0;side<2;side++){
+    const row=t=>[lawn,sea].map(line=>onGrade(mix(line[side],line[side+1],t)));
+    const count=Math.ceil(Math.hypot(sea[side+1][0]-sea[side][0],sea[side+1][1]-sea[side][1])/2.35);
+    let left=row(0);
+    for(let j=0;j<count;j++){
+      const right=row((j+1)/count);
+      // Follow the existing walking grade across the promenade.
+      const top=([[a,,b],[c,,d]],t)=>{
+        const u=a+(c-a)*t,v=b+(d-b)*t;
+        return [u,ground(u,v)+.035,v];
+      };
+      const seams=[0,.08,.36,.64,.92,1];
+      for(let n=1;n<seams.length;n++){
+        const lo=seams[n-1],hi=seams[n];
+        quad(top(left,lo),top(left,hi),top(right,hi),top(right,lo),
+          n===1||n===5?'#935f50':'#ac7966');
+      }
+      for(let k=0;k<2;k++){
+        const [a,h,b]=left[k],[c,r,d]=right[k],dx=c-a,dz=d-b;
+        const span=Math.hypot(dx,dz),angle=-Math.atan2(dz,dx),y=(h+r)/2;
+        const member=(rise,height,depth,color,length=span,t=.5)=>
+          box(a+dx*t,y+rise,b+dz*t,length,height,depth,angle,color);
+        const sill=k ? .17:.46,head=k?1.15:1.21,metal=k?iron:steel;
+        member(sill/2-.14,sill+.16,k ? .34:.43,k?shade:'#834d3e');
+        member(sill-.06,.12,k ? .38:.51,k?stone:cream);
+        if(!k)for(let course=1;course<4;course++)
+          member(.08*course,.012,.436,'#ae8270');
+        member(head,.052,.055,metal,span+.04);
+        member(sill+.06,.03,.032,metal);
+        if(k)member(.92,.048,.05,metal);
+        const post=t=>member((head+sill)/2,head-sill,.054,metal,.054,t);
+        post(0);
+        if(j===count-1)post(1);
+        for(let wire=1;wire<12;wire++)
+          member((head+sill)/2,.98*(head-sill),.009,metal,.009,wire/12);
+        for(let wire=1;wire<5;wire++)
+          member(sill+(head-sill)*wire/5,.009,.009,metal);
+        if(store)store.add(solid(offset.x+(a+c)/2,offset.z+(b+d)/2,span/2,
+          k ? .19:.255,angle,offset.y+y-.22,offset.y+y+head+.026,'wall'));
+      }
+      left=right;
+    }
+  }
   // Alternating salient and re-entrant angles. Give each face its own
   // masonry panels, dressed coping and continuous walking surface.
   const lobby=store&&fortWood({parent,store,offset,ground,p,tri,yaw,base});

@@ -241,7 +241,10 @@ export function installLifts({G=localGame,T,root,wall,box,zone,plaque,inset=0,br
     }
    }
    if(near&&available()){
-    if(c.riding&&c.target)hint='Lift to '+(c.b.labels?.[c.target.id]??c.target.id)
+    if(c.riding&&c.target){
+     const label=c.b.labels?.[c.target.id]??c.target.id
+     hint=c.b.rideStatus?.(c.y,c.landing,c.target,label)??('Lift to '+label)
+    }
     else if(here&&dx<1.1){
      if(c.target)hint='Lift called'
      else if(c.open<=.93)hint='Doors opening'

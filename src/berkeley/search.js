@@ -43,7 +43,8 @@ const routes=[
   ['Palace of Fine Arts · Rotunda','Palace of Fine Arts',37.80308046,-122.4471239,37.80292775,-122.44842,'san francisco marina palace of fine arts dome rotunda',-.246],
   ['Tokyo · Shibuya Crossing','Shibuya Crossing',35.65925,139.70060,35.65953,139.70050,'japan scramble intersection crosswalks 渋谷 スクランブル交差点',.30],
   ['Seoul · Geunjeongjeon','Geunjeongjeon',37.578015,126.97699,37.5785445,126.9769904,'south korea gyeongbokgung palace throne hall 근정전',-.165],
-  ['Beijing · Hall of Supreme Harmony','Hall of Supreme Harmony',39.91511,116.39093,39.9158956,116.3908139,'china forbidden city taihedian 太和殿',-.205],
+  // Taihe east stair axis in plinth metres: (11,87.7) facing (11,22).
+  ['Beijing · Hall of Supreme Harmony','Hall of Supreme Harmony',39.9151106631,116.3909698654,39.9157006539,116.3909495069,'china forbidden city taihedian 太和殿',-.205],
   ['UC Berkeley · Valley Life Sciences','Valley Life Sciences Building',37.8720855,-122.2623699,37.8717924,-122.2622575,'ucb vlsb museum biology main lobby',-.144],
   ['UC Berkeley · Wellman Hall','Wellman Hall',37.8726745,-122.262615,37.872969,-122.2627212,'ucb wellman hall',-.183],
   ['UC Berkeley · Clark Kerr','Clark Kerr Campus',37.86364563,-122.24968167,37.863666,-122.24935,'clark kerr ckc residence halls court',-.085],
@@ -65,7 +66,7 @@ const routes=[
   ['Palo Alto · Caltrain Station','Palo Alto Caltrain',37.4434522,-122.1646100,37.4434275,-122.1646347,'cal train commuter rail platform boarding transit university avenue',-.12],
   ['Mountain View · Caltrain Station','Mountain View Caltrain',37.3945000,-122.0759560,37.3944666,-122.0759771,'cal train commuter rail platform boarding transit castro street',-.12],
   ['UC Berkeley · Memorial Pool','Memorial Pool',37.8730643,-122.2601490,37.8730675,-122.2602164,'university of california berkeley reflecting pond northwest glade',.29],
-  ['UC Berkeley * Memorial Glade','Memorial Glade',37.873015,-122.259835,37.872060,-122.257832,'university of california berkeley doe library campanile'],
+  ['UC Berkeley · Memorial Glade','Memorial Glade',37.873015,-122.259835,37.872060,-122.257832,'university of california berkeley doe library campanile'],
   ['Wellesley College · Academic Quad','Galen Stone Tower',42.293187,-71.3057867,42.2929641,-71.3053004,'wellesley massachusetts green hall galen stone tower welessely',-.43],
   ['Wellesley College · Founders Hall','Founders Hall',42.2930074,-71.3056289,42.2926483,-71.3055682,'founders academic quad',-.15],
   ['Wellesley College · Pendleton Hall','Pendleton Hall',42.2935552,-71.3059445,42.2939503,-71.3057138,'pendleton east west',-.13],
@@ -83,6 +84,7 @@ const routes=[
   ['JFK · John F. Kennedy International Airport','KJFK',40.6444,-73.782,40.649,-73.771,'kjfk new york aeropuerto'],
   ['LHR · London Heathrow Airport','EGLL',51.4705,-.4543,51.477,-.458,'egll london heathrow londres aeropuerto'],
   ["Living Water · St. John’s Presbyterian Church","2727 College Avenue, Berkeley",37.861172,-122.253144,37.861086,-122.25274,"livingwater church living water fellowship st johns saint john's presbyterian church center berkeley 2727 college avenue iglesia presbiteriana san juan"],
+  ['Huzhou · Qiusong Hall','127 Jianshe Road',30.8607774,120.1031772,30.86086095,120.10326919,'wang lumo former residence wang family heritage 127 jianshe road wuxing zhejiang china 湖州 虬松堂 王履模 王履模故居 建设路',-.18],
   ...artRoutes
 ].map(([name,title,a,b,c,d,tags,pitch,artId])=>({name,title,loc:[a,b],resume:true,artId,view:artId?{pitch,art:[c,d]}:pitch==null?true:{pitch},
   yaw:Math.atan2((d-b)*Math.cos(a*Math.PI/180),a-c),key:fold(name+' '+tags+(artId?' '+t('art.'+artId+'.name',name)+' '+t('art.'+artId+'.title',title):''))}));

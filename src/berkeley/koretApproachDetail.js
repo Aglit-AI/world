@@ -93,6 +93,13 @@ export function koretApproachDetail({ring,ground,quad,contact,grade}) {
     rail.shift();
     sweep([...bend,...rail],.026);
     const base=ground(tail[0],tail[2]);
+    // Keep the returned rail and its end post solid outside the clear ramp.
+    if(contact){
+      const yaw=-Math.atan2(uz,ux);
+      const [x,,z]=bend[1];
+      contact(tail[0],tail[2],.037,.037,yaw,base,y+.024);
+      contact((tail[0]+x)/2,(tail[2]+z)/2,.052,Math.hypot(x-tail[0],z-tail[2]),yaw,y-.026,y+.026);
+    }
     solid([tail[0],tail[2]],ux,uz,(base+y)/2,.037,y-base,.037,bronze);
     solid([tail[0],tail[2]],ux,uz,base+.01,.092,.034,.092,ferrule);
     for(const [x,h,z] of [tail,rail[rail.length-1]])

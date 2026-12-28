@@ -11,7 +11,78 @@ export function seaForm(kind,id,spec,{face,oval,tube,stitch,blade}){
   const polar=(a,r,h)=>[r*cos(a),h,r*sin(a)];
   const sides=[-1,1];
   if(kind==='turtle'){greenTurtle(face);return}
-  if(kind==='particle'){
+  if(kind==='plesiosaur'||kind==='mosasaur'){
+    const longNeck=kind==='plesiosaur',skin=0x567375;
+    oval(0,0,0,.238,.082,.114,skin,n);
+    const neck=longNeck?.52:.237;
+    tube([.134,0,0],[neck,.054,0],.062,longNeck?.023:.058,skin,8);
+    oval(neck+.033,.056,0,longNeck?.052:.126,longNeck?.027:.056,longNeck?.026:.063,skin,n);
+    tube([-.132,0,0],[longNeck?-.33:-.49,-.023,0],.069,.009,skin,8);
+    if(!longNeck)face([-.39,0,0],[-.535,.087,0],[-.496,-.079,0],skin);
+    for(const s of sides){
+      dot([neck+.031,.064,s*(longNeck?.024:.061)],.009,ink);
+      for(const x of [-.136,.122]){
+        const a=[x,-.016,s*.063],b=[x-.07,-.054,s*.214];
+        tube(a,b,.041,.019,skin);
+        face(a,b,[x-.196,-.066,s*(longNeck?.312:.236)],skin);
+      }
+    }
+  }else if(kind==='limpet'){
+    oval(0,.045,0,.49,.048,.34,sea,n);
+    for(let j=0;j<30;j++){
+      const point=i=>[.49*cos(i*tau/30),.066,.35*sin(i*tau/30)];
+      const apex=[.1,.39,0];
+      face(point(j),apex,point(j+1),j%3?shell:ivory);
+      rod(apex,point(j),.009,shell);
+    }
+  }else if(kind==='annelid'||kind==='myriapod'||kind==='trilobite'){
+    const tri=kind==='trilobite',legs=kind==='myriapod',centipede=spec.row.life?.cl==='Chilopoda';
+    const count=tri?12:legs?15+id%6:26;
+    const axis=t=>[t-.5,tri?.084:.071,tri?0:.095*sin(7*t)];
+    for(let i=0;i<count;i++){
+      const t=(i+.5)/count,p=axis(t),width=tri?.28*(1-.55*(1-t)**3):legs?.065:.05;
+      const r=width*(.57+.43*sin(t*PI)**.35);
+      oval(...p,.78/count,r*(tri?.39:1),r,i%2?shell:0xaa735a,8);
+      if(tri){
+        oval(p[0],.155,0,.072,.062,r*.39,0x866c55,8);
+        if(i===count-2)for(const s of sides)dot([p[0],.172,s*.127],.026,ink);
+      }else if(legs)for(const s of sides){
+        const knee=[p[0]-.02,.047,p[2]+s*r*1.48];
+        rod(p,knee,.012,shell);
+        rod(knee,[p[0]-.056,.006,p[2]+s*r*(centipede?3.4:1.8)],.009,shell);
+        if(!i)rod(p,[p[0]-.21,.127,p[2]+s*.09],.009,ivory);
+      }
+    }
+  }else if(kind==='orthocone'){
+    tube([-.54,0,0],[.23,0,0],.008,.147,shell,12);
+    for(let j=1;j<10;j++){
+      const t=j/10,r=.011+.136*t;
+      oval(-.54+.77*t,0,0,.012,r,r,ivory,10);
+    }
+    oval(.245,0,0,.132,.12,.126,0xb56849,n);
+    for(let j=0;j<10;j++){
+      const a=j*tau/10;
+      rod([.31,.075*cos(a),.075*sin(a)],[.56,.15*cos(a),.15*sin(a)],.024,shell);
+    }
+  }else if(kind==='rotifer'||kind==='spore'||kind==='larvacean'){
+    const rot=kind==='rotifer',tail=kind==='larvacean';
+    oval(0,0,0,rot?.28:.18,.151,.132,teal,n);
+    for(const s of sides){
+      oval(.061,.03,s*.065,.081,.058,.064,ivory,n);
+      if(rot){
+        oval(.266,s*.079,0,.077,.089,.079,sea,n);
+        for(let j=0;j<14;j++){
+          const a=j*tau/14;
+          rod([.3,s*.079+.074*cos(a),.074*sin(a)],[.389,s*.079+.1*cos(a),.1*sin(a)],.007,ivory);
+        }
+        rod([-.21,0,0],[-.44,.06*s,0],.039,teal);
+      }
+    }
+    if(tail)for(let i=0;i<16;i++){
+      const p=t=>[-.11-.7*t,.103*sin(t*7),0];
+      tube(p(i/16),p((i+1)/16),.048-i*.0028,.0452-i*.0028,sea);
+    }
+  }else if(kind==='particle'){
     // Schematic only, not intended as a structural reconstruction.
     oval(0,0,0,.35,.35,.35,0x557eab,10);
     for(let j=0;j<38;j++){
@@ -108,7 +179,7 @@ export function seaForm(kind,id,spec,{face,oval,tube,stitch,blade}){
   }else if(['colony','hydroid','hypha','vascular'].includes(kind)){
     const fungus=kind==='hypha',plant=kind==='vascular',c=plant?0x608648:fungus?ivory:shell;
     for(let i=0;i<7;i++){
-      const a=i*2.4,h=.53+.36*sin(2.7*i+1),end=polar(a,.31,h);
+      const a=i*2.4,h=.53+.36*sin(2.7*i+1+(id%37)*.13),end=polar(a,.31,h);
       rod([0,0,0],end,.034,c);
       for(let j=1;j<=5;j++){
         const u=j/6,p=polar(a,u*.31,u*h),q=polar(a+(j%2?.38:-.38),u*.31+.12,u*h+.135);
@@ -117,7 +188,13 @@ export function seaForm(kind,id,spec,{face,oval,tube,stitch,blade}){
         if(kind==='colony'){
           for(let m=0;m<3;m++){
             const b=q.map((x,k)=>x+(p[k]-x)*m*.26);
-            dot(b,.026,ivory);dot([b[0],b[1]+.016,b[2]+.016],.012,0x88453a);
+            // At this scale a four-sided cup and contrasting mouth
+            // replace two overlapping spheres per zooid.
+            const [x,y,z]=b;
+            const rim=[[x+.021,y+.014,z],[x,y+.014,z+.021],[x-.021,y+.014,z],[x,y+.014,z-.021]];
+            for(let k=0;k<4;k++)face([x,y-.024,z],rim[k],rim[(k+1)%4],ivory);
+            face(rim[0],rim[1],rim[2],0x88453a);
+            face(rim[0],rim[2],rim[3],0x88453a);
           }
         }else dot(q,.023,fungus?0xe6ad6d:0xe7c898);
       }
@@ -141,14 +218,14 @@ export function seaForm(kind,id,spec,{face,oval,tube,stitch,blade}){
       }
     }
   }else if(kind==='brittle'||kind==='crinoid'){
-    const feather=kind==='crinoid';
+    const feather=kind==='crinoid',steps=fine?14:7;
     oval(0,.056,0,.112,.043,.112,shell,n);
     for(let i=0;i<(feather?10:5);i++){
       const a=i*tau/(feather?10:5);
       const point=t=>polar(a+.24*sin(t*6+i),.063+.42*t,feather?.05+.55*t*t:.04);
-      for(let j=1;j<=14;j++){
-        const t=j/14,p=point(t);
-        tube(point(t-1/14),p,.028-.021*t,.026-.021*t,j%4?shell:ivory);
+      for(let j=1;j<=steps;j++){
+        const t=j/steps,p=point(t);
+        tube(point(t-1/steps),p,.028-.021*t,.026-.021*t,j%4?shell:ivory,fine?5:4);
         if(feather)for(const s of sides)rod(p,[p[0]+s*.064*sin(a),p[1]+.051,p[2]-s*.064*cos(a)],.009,gold);
       }
     }

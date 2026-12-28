@@ -2,9 +2,9 @@ import {addLibrary} from './koshlandPlan.js';
 import {addCourtPlan} from './vlsbCourt.js';
 // Public portions of three handmade visits. The plans follow the installed
 // geometry, not the full campus buildings. All distances are game metres.
-import {mining,atrium,northLandings,towerFit,fossilStations} from './campusVisitFit.js';
+import {mooreLift,mining,atrium,northLandings,towerFit,fossilStations} from './campusVisitFit.js';
 const sources={
-  moore:'https://www.iitk.ac.in/nicee/wcee/article/1636.pdf#page=2',
+  moore:'https://bioeng.berkeley.edu/wp-content/uploads/BEP_HMMB2017.pdf',
   'wallace-atrium':'https://bds.berkeley.edu/sites/bds.berkeley.edu/files/pdf/VLSB_BEP-2019.pdf#page=32',
   'cal-sather-north':'https://visit.berkeley.edu/campus-attractions/campanile'
 };
@@ -21,21 +21,37 @@ function floor(building,id,y,rooms,doors,features,furniture=[]){
 function moore(i){
   const {h,r,lead,side,interval,pitch,rear,inner,outer,limit}=mining;
   const back=lead+2*r,rooms=[],features=[],doors=[],furniture=[];
+  const {id,face,z,end,levels}=mooreLift,level=String(i+2);
+  const source=sources.moore+'#page='+(17+i);
+  // The lower level covers the public lift landing only. Its exit through
+  // the west wing is outside this measured lobby excerpt.
+  const start=i<0?back+rear:back;
+  rooms.push(area(face,start,h-face,end-start,'hall','West lift lobby'));
+  doors.push([face,z,0,1.56]);
+  features.push({...pin(id,'lift','West elevator',face,z,null,levels.filter(k=>k!==level)),
+    liftAxis:'x',liftDir:1,shaftClear:true,source});
+  function sheet(){
+    return {...floor('moore',level,interval*i,rooms,doors,features,furniture),
+      revision:2,source,floorLabel:'Level '+level+' · '+(i<0?'West lift lobby':i?'Moore galleries':'Moore Lobby')};
+  }
+  if(i<0)return sheet();
+  doors.push([(face+h)/2,back,h-face,0]);
   if(!i){
     rooms.push(area(-1.2,0,2.4,lead),area(-h,lead,h*2,2*r,'room','Moore Lobby','museum.mooreRoom'));
     doors.push([0,0,2.4,0],[0,lead,2.4,0]);
-    features.push(exit(),pin('moore-vaults','art',4.8,lead+r-.38,'Guastavino Vaults','art.moore-vaults.name'),
+    features.push({...exit(),name:'Mining Circle · Level 2',source},pin('moore-vaults','art',4.8,lead+r-.38,'Guastavino Vaults','art.moore-vaults.name'),
       pin('moore-galleries','art',-4.8,lead+r-.18,'Moore Lobby Galleries','art.moore-galleries.name'));
   }else{
     for(const s of sides){
-      rooms.push(area(-h,s<0?lead:lead+r+side,2*h,r-side),
+      rooms.push(area(-h,s<0?lead:lead+r+side,2*h,r-side,'hall',s<0?'South gallery':'North gallery'),
         area(s<0?-h:10.5,lead+r-side,h-10.5,2*side));
     }
   }
   if(i){
     rooms.push(area(-inner,back,2*inner,rear));
     doors.push([0,back,2*inner,0]);
-    features.push({...stair('moore-down',0,back+rear/2,String(i)),connectionId:'moore'});
+    features.push({...stair('moore-down',0,back+rear/2,String(i+1)),
+      name:'Down to Level '+(i+1),source,connectionId:'moore'});
   }
   for(const s of sides){
     for(const a of [-1.5,-.5,.5,1.5])furniture.push([a*pitch,lead+r+s*side,.29,.29]);
@@ -43,9 +59,10 @@ function moore(i){
     if(i===2)continue;
     rooms.push(area(s<0?-limit:outer,back,limit-outer,rear));
     doors.push([s*(outer+8.97)/2,back,8.97-outer,0]);
-    features.push({...stair('moore-up/'+s,s*(limit+outer)/2,back+rear/2,String(i+2)),connectionId:'moore'});
+    features.push({...stair('moore-up/'+s,s*(limit+outer)/2,back+rear/2,String(i+3)),
+      name:(s<0?'East':'West')+' stair · Up to Level '+(i+3),source,connectionId:'moore'});
   }
-  return floor('moore',i+1,interval*i,rooms,doors,features,furniture);
+  return sheet();
 }
 function wallace(i){
   const {opening:o,lead,h,r,storey,lowerEnd,run,half,start,arc,breadth}=atrium;
@@ -123,4 +140,4 @@ function tower(){
   return [lobby,{...stairwell,floorLabel:'Lift landing',floorKey:'tower.landing'},
     {...terrace,floorLabel:'Observation deck',floorKey:'tower.deck'}];
 }
-export const campusGalleryPlans=[...[0,1,2].map(moore),...addLibrary([0,1,2].map(wallace)),...tower()];
+export const campusGalleryPlans=[...[0,1,2,-1].map(moore),...addLibrary([0,1,2].map(wallace)),...tower()];

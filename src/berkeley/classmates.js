@@ -198,17 +198,6 @@ export function classmates(student,circuit,routes,discCourt){
     t('cal.walk.gillian.2',"Then when I say I only ate one cookie, I’ll be telling the truth.")
   ]]);
   sproulDebate(student,routes);
-  // Rachel faces out from (-154.8,-56). Both friends stand on the east
-  // side of Doe's upper landing, 0.77 m back from the first descending step.
-  const doeGroup={place:'Doe Memorial Library · Memorial Glade',ownDialogue:true,host:true};
-  student('Tong','Berkeley student','meet',-156.08,-56.63,1.11,'#256962','short',['glasses','backpack'],[
-    t('cal.doe.tong.1','Rachel asked us to draw a map of campus from memory. Mariya, why does yours have a legend for pastries?'),
-    t('cal.doe.tong.2','I drew the Campanile first. Now I’ve run out of paper for the rest of Berkeley.')
-  ],1.4,{...doeGroup,base:'M',height:1.76,skin:'#eabb92',color:'#201f29',eye:'#503025'});
-  student('Mariya','Berkeley student','meet',-154,-57.24,-.573,'#984461','braid',['satchel'],[
-    t('cal.doe.mariya.1','Tong, the croissants are landmarks. That little one by Moffitt marks the Free Speech Movement Café.'),
-    t('cal.doe.mariya.2','Rachel wants a scale, too. How many steps do you think it is from here to the nearest muffin?')
-  ],5.35,{...doeGroup,base:'F',height:1.67,skin:'#e4ac85',color:'#57352e',eye:'#48614c'});
   // Pace the surveyed 2.1 m Hearst sidewalk below Soda's southwest
   // corner. Turn before the study group and away from the tree beds.
   const sodaWalk=sidewalk([[-95.5,-362.15],[-92,-362.75],[-88.5,-363.34],[-85,-363.93]]);

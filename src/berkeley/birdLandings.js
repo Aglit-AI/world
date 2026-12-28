@@ -137,6 +137,7 @@ export function landingPlanner(frame,roads,ground,origin,blocked){
       !terrain(roads,x,z).includes(type.bankOnly?'bank':site))return false;
     const pad=Math.max(.13,q.size.body*.41);
     if(!roof&&(blocked(x,z)||roads.fishingWater(x,z,true)||!roads.clearSite(x,z,pad)))return false;
+    if(!roof&&roads.indoorHabitat(x,z,y,pad))return false;
     const floor=roof?roofTop:ground;
     if(!(Math.abs(floor(x,z)-y)<.018))return false;
     for(const [dx,dz] of [[pad,0],[-pad,0],[0,pad],[0,-pad]]){
@@ -152,7 +153,7 @@ export function landingPlanner(frame,roads,ground,origin,blocked){
         const {x,y,z}=approach(q,bird,p,side,s,sample);
         const pad=Math.min(.48,q.size.span*.45)*ease(s*4);
         const foot=y-Math.min(.14,q.size.body*.19);
-        if(!(ground(x,z)<=foot)||!clear(x,foot,z,pad,.65))return false;
+        if(roads.indoorHabitat(x,z,foot,pad)||!(ground(x,z)<=foot)||!clear(x,foot,z,pad,.65))return false;
       }
     }
     return true;

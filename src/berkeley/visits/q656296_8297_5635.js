@@ -1,0 +1,420 @@
+// map-ref: q656296-tuileries
+// Jeu de Paume, Paris. Public excerpt, 2026-12-28. OSM way 54188994,
+// https://www.openstreetmap.org/node/6944525700 west entrance. One outer ring,
+// OpenFreeMap 20261220_080001_pt z14/8297/5635. No mapped courtyard.
+// November 2025 FALC pp14–19: security, counter, numbered galleries, café,
+// stairs, bookshop. High confidence adjacency. Diagram scaled to 81 m shell,
+// estimated partitions, stair runs, landing heights, automatic leaf motion.
+// No lift ride, basement, education space or east service stair in this excerpt.
+// West elevation, hall and displays (capture dates unknown):
+// https://parisjetaime.com/data/layout_image/30210_Jeu-de-Paume-Entr%C3%A9e--630x405--%C2%A9-Eleonora-Alzetta-Jeu-de-Paume_landscape_3-2_xl.jpg?ver=1700685299
+// https://cdn.essentiels.bnf.fr/media/images/cache/crop/rc/d24rdjNQ/uploads/media/image/20240705130437000000_krief_aujeudepaume_16.jpg
+// https://artlogic-res.cloudinary.com/w_1200%2Ch_816%2Cc_limit%2Cf_auto%2Cfl_lossy%2Cq_auto%3Abest/ws-estherschipper2/usr/images/news/main_image/items/93/93edb8ddd0934559a0b35bf0f3f8543c/tdemand-vue-du-hall-2_3..jpg
+// https://cdn.sortiraparis.com/images/1004/105387/1021470-abus-de-souffle-l-exposition-photo-humaniste-et-engagee-de-bertille-bak-se-devoile-au-jeu-de-paume-img20240212110829.jpg
+// Frames use original abstract studies, not a reconstruction of an exhibition.
+import {handmade} from '../handmade.js'
+import {G} from '../../core.js'
+import {addBench} from '../../benches.js'
+import {LANTERN} from '../../anime/look/palette.js'
+
+const source='https://jeudepaume.org/wp-content/uploads/2025/11/Livret-dacces-FALC_Web.pdf#page=18'
+const id='Q656296',name='Jeu de Paume',angle=Math.atan2(-2,-1),c=Math.cos(angle),s=Math.sin(angle)
+const stone='#d6cbb7',white='#f3f2ec',ash='#b5b3ad',metal='#40454a',wood='#b58963'
+const ink=['#22455e','#d9bc77','#a94034','#ece6d4','#30343c','#82989b']
+const signs=[-1,1]
+export function apply(data,frame,key,i,j){
+  if(i!==8297||j!==5635)return
+  const [cx,cz]=frame.position(48.8659757,2.3235883)
+  const world=(x,z)=>[cx+c*x+s*z,cz-s*x+c*z]
+  const local=(x,z)=>[c*(x-cx)-s*(z-cz),s*(x-cx)+c*(z-cz)]
+  const candidates=[]
+  for(const cell of data.cells.values())for(const b of cell.houses){
+    if(!b.rim?.length||Math.hypot(b.x-cx,b.z-cz)>75)continue
+    const rim=b.rim[0].map(p=>local(...p))
+    if(![[-6.87,-.03],[5.95,-.21],[6.13,81.13],[-6.87,80.78]].every(
+      ([a,d])=>rim.some(([x,z])=>Math.hypot(x-a,z+d)<1.5)))continue
+    if(b.protected||b.authored||b.campusArt||b.model||b.profile||b.part||b.lift||
+      b.residence||b.tiered)return
+    // Leave future courtyards intact if their bounds intersect the supported deck.
+    for(const hole of b.rim.slice(1)){
+      const h=hole.map(p=>local(...p))
+      if(!h.every(p=>p[0]<-5.85)&&!h.every(p=>p[0]>5.1)&&
+        !h.every(p=>p[1]<-75)&&!h.every(p=>p[1]>0))return
+    }
+    candidates.push({b,rim})
+  }
+  if(candidates.length!==1)return
+  const [{b,rim}]=candidates
+  if(!rim.some((p,i)=>Math.min(p[1],rim[(i+1)%rim.length][1])> -1.6))return
+  const art=museum(world,local,rim)
+  Object.assign(b,handmade,{name,anchor:art.door,campusArt:art,height:12,
+    levels:3,shape:'flat',pitched:false,unknown:false,colour:stone,tile:'#858887',fittings:[]})
+  if(data.mask){
+    const previous=data.mask.paving
+    data.mask.paving=function(x,z,...args){
+      const [u,v]=local(x,z)
+      return (Math.abs(u)<2.8&&v>=0&&v<=5)||(u>=-5.85&&u<=5.1&&v<0&&v>=-75)||
+        previous?.call(this,x,z,...args)
+    }
+  }
+}
+
+function museum(world,local,rim){
+  const track=-.34,[dx,dz]=world(0,track)
+  const door={x:dx,z:dz,length:2.16,normal:angle,primary:true}
+  const front=i=>Math.min(rim[i][1],rim[(i+1)%rim.length][1])> -1.6
+  const owner=rim.findIndex((_,i)=>front(i))
+  const corners=[-6,5.2].flatMap(x=>[world(x,0),world(x,-75)])
+  const X=corners.map(p=>p[0]),Z=corners.map(p=>p[1])
+  const floorMapBounds={minX:Math.min(...X),maxX:Math.max(...X),minZ:Math.min(...Z),maxZ:Math.max(...Z)}
+  const pieces=[],panes=[],blocks=[],slabs=[],lights=[],seats=[],obstacles=[]
+  const plans=[0,3.15,6.3].map((y,n)=>({building:id,id:String(n),y,floorLabel:'Niveau '+n,
+    revision:1,estimated:true,excerpt:true,partial:true,source,trainingEligible:false,
+    mapOrigin:'generated-collision',rooms:[],doors:[],features:[],footprints:[],furniture:[],
+    windows:[],stairs:[],lifts:[]}))
+  const [g,m,u]=plans,L=-5.85,R=5.1
+  // x across, d inward from the entrance. All contacts and M use z = -d.
+  function add(x,d,y,w,h,t,color,kind){
+    const p={x,z:-d,y,w,h,t,color,deck:kind==='deck'}
+    if(color==='glass')panes.push(p)
+    else if(color)pieces.push(p)
+    if(kind==='deck')slabs.push(p)
+    else if(kind){
+      blocks.push(p)
+      obstacles.push([x,y-h/2,-d,w,h,t])
+      if(kind==='wall')for(const f of plans){
+        if(y-h/2>=f.y+1.95||y+h/2<=f.y+.05)continue
+        for(const r of f.rooms){
+          const a=Math.max(r.x,x-w/2),b=Math.min(r.x+r.w,x+w/2)
+          const v=Math.max(r.z,-d-t/2),q=Math.min(r.z+r.d,-d+t/2)
+          if(a<b&&v<q)f.footprints.push({kind:'partition',points:[[a,v],[b,v],[b,q],[a,q]]})
+        }
+      }
+    }
+    return p
+  }
+  function room(f,a,b,start,end,title='',kind='hall'){
+    f.rooms.push({id:f.id+'-'+f.rooms.length,x:a,z:-end,w:b-a,d:end-start,name:title,kind})
+    if(f!==g&&kind!=='stairs')add((a+b)/2,(start+end)/2,f.y-.12,b-a,.24,end-start,ash,'deck')
+  }
+  const locate=(f,x,d)=>f.rooms.find(r=>x>=r.x-.0001&&x<=r.x+r.w+.0001&&d>=-r.z-r.d-.0001&&d<=-r.z+.0001)
+  const gap=(f,x,d,w,side=false)=>f.doors.push([x,-d,side?0:w,side?w:0])
+  room(g,L,-1,.34,15,'Librairie','room')
+  room(g,-1,R,.34,15,'Accueil')
+  room(g,-.4,3.95,15,17)
+  room(g,1.8,3.95,17,33)
+  room(g,1.8,R,33,43)
+  room(g,L,R,43,64.5,'Salle 1','room')
+  room(g,L,R,64.5,75,'Salle 2','room')
+  room(m,-.4,1.8,22.4,25)
+  room(m,L,-.4,20,30,'Petit Café','room')
+  room(u,L,1.8,.34,12,'Salle 7','room')
+  room(u,-2.2,1.8,12,16)
+  room(u,L,-.4,16,30.4,'Salle 6','room')
+  room(u,1.8,R,12,30.4)
+  room(u,L,R,30.4,43,'Salle 5','room')
+  room(u,L,R,43,61,'Salle 4','room')
+  room(u,L,R,61,75,'Salle 3','room')
+  gap(g,0,.34,2.16)
+  g.features.push({kind:'exit',publicEntry:true,outdoors:true,id:id+'-west',name,x:0,z:track,to:[]})
+  const flights=[{from:g,to:m,d:17},{from:m,to:u,d:25}]
+  for(const {from,to,d} of flights){
+    room(from,-.4,1.8,d,d+2.7,'','stairs')
+    room(to,-.4,1.8,d+2.7,d+5.4,'','stairs')
+    const connectionId=id+'-stair-'+from.id
+    for(const f of [from,to]){
+      const start=f===from
+      f.features.push({id:connectionId+'-'+f.id,kind:'stairs',connectionId,
+        to:[start?to.id:from.id],x:.7,z:-(start?d-.55:d+5.95),name:start?'Montée':'Descente'})
+    }
+    for(let k=0;k<18;k++){
+      const h=from.y+.175*(k+1),v=d+.3*(k+.5)
+      add(.7,v,(h+from.y)/2,2.2,h-from.y,.3,white,'deck')
+      add(.7,v-.13,h+.003,2,.006,.033,metal)
+      for(const side of signs)add(.7+side*1.06,v,h+.36,.08,1.38,.3,white,'wall')
+    }
+  }
+  function wall(a,b,v,q,y,h,color=white){
+    add((a+b)/2,(v+q)/2,y+h/2,b-a,h,q-v,color,'wall')
+  }
+  function partition(f,d,a,b,x,w,h){
+    wall(a,x-w/2,d-.09,d+.09,f.y,h)
+    wall(x+w/2,b,d-.09,d+.09,f.y,h)
+    wall(x-w/2,x+w/2,d-.09,d+.09,f.y+2.6,h-2.6)
+    gap(f,x,d,w)
+  }
+  add((L+R)/2,37.5,-.16,R-L,.32,75,ash,'deck')
+  for(let d=1;d<15;d++)add(-.375,d,.002,R-L,.004,.012,'#91928f')
+  for(let x=-5;x<6;x++)add(x,7.5,.002,.012,.004,15,'#91928f')
+  // Ground passage alongside the guarded basement stair and enclosed service core.
+  wall(L,-.4,14.86,15,0,6.06)
+  wall(-.54,-.4,15,33,0,3.15)
+  wall(-.4,1.8,22.4,33,0,2.91)
+  add(.7,29,3.03,2.2,.24,8,white,'deck')
+  wall(1.72,1.8,17,22.4,0,2.91)
+  wall(-.52,-.4,30,30.4,m.y,2.91)
+  wall(1.66,1.8,33,43,0,6.06)
+  wall(L,1.8,42.8,43,0,6.06)
+  wall(L,L+.12,.46,14.9,6.06,5.54)
+  wall(3.95,R,14.86,15,0,1.08)
+  wall(3.95,4.07,15,33,0,1.08)
+  wall(3.95,R,32.88,33,0,1.08)
+  for(const d of [43,64.5])partition(g,d,d===43?1.8:L,R,3.18,1.93,6.06)
+  wall(L,R,74.84,75,0,11.6)
+  for(const x of [L+.06,R-.06])wall(x-.06,x+.06,14.9,75,0,11.6)
+  // Café landing opens to the north. Continuous parapets guard the atrium.
+  wall(L,-.4,20,20.14,m.y,2.91)
+  wall(L,-.4,29.86,30,m.y,2.91)
+  for(const [v,q] of [[20,22.4],[25,30]])wall(-.52,-.4,v,q,m.y,2.91)
+  gap(m,-.4,23.7,2.6,true)
+  wall(1.69,1.8,22.4,25,m.y,1.05)
+  wall(1.8,R,12,12.12,u.y,1.1)
+  wall(1.8,1.91,16,30.4,u.y,1.1)
+  wall(-.4,1.8,15.88,16,u.y,1.1)
+  wall(-2.2,-2.08,12,16,u.y,1.1)
+  wall(1.68,1.8,.34,12,u.y,5.3)
+  partition(u,12,L,1.8,-1.13,1.76,5.3)
+  partition(u,16,L,-.4,-1.24,1.6,5.3)
+  wall(-.52,-.4,16,30.4,u.y,5.3)
+  wall(L,-.4,30.32,30.48,u.y,5.3)
+  for(const d of [43,61])partition(u,d,L,R,2.6,2.12,5.3)
+  add(-.375,37.5,11.7,R-L,.2,75,white,'deck')
+  // Glazed lobby returns, cast stone reveals, plinths and recessed entrance.
+  for(const x of [L+.06,R-.06]){
+    wall(x-.06,x+.06,.34,14.9,0,.54,stone)
+    wall(x-.06,x+.06,.34,14.9,5.5,6.1,stone)
+    wall(x-.04,x+.04,.34,14.9,.54,4.96,'glass')
+    for(let k=0;k<=6;k++){
+      const d=.34+k*14.56/6
+      add(x,d,3,.2,5.1,.14,metal)
+      if(k%2===0)add(x,d,3,.36,6,.42,stone,'wall')
+    }
+    add(x,7.62,3.6,.16,.08,14.56,metal)
+  }
+  for(const k of signs){
+    const a=k<0?-6.86:2.45,b=k<0?-2.45:5.96
+    wall(a,b,-.04,.46,0,11.6,stone)
+    wall(Math.min(k*1.08,k*2.45),Math.max(k*1.08,k*2.45),.18,.23,0,2.7,'glass')
+    for(const x of [1.1,2.4])add(k*x,.2,1.35,.064,2.7,.13,metal)
+    for(const x of [3.02,4.46]){
+      add(k*x,-.58,.74,1.21,1.48,1.44,stone,'wall')
+      add(k*x,-.58,1.52,1.3,.15,1.52,white)
+      add(k*x,-.55,5.25,.86,7.32,1,stone,'wall')
+      for(let j=-2;j<=2;j++)add(k*x+j*.16,-1.056,5.25,.054,7.3,.025,'#b9ac95')
+      add(k*x,-.55,8.97,1.21,.24,1.29,white)
+    }
+  }
+  wall(-2.45,2.45,.16,.25,2.7,3.36,'glass')
+  for(const y of [2.72,4.42,6])add(0,.2,y,4.9,.1,.2,metal)
+  for(const x of [-1.1,0,1.1])add(x,.2,4.38,.066,3.36,.19,metal)
+  wall(-2.45,2.45,.1,.34,6.06,5.54,stone)
+  for(let n=0;n<32;n++){
+    const t=(n+.5)/16-1,h=2.45*Math.sqrt(1-t*t)
+    add(t*2.45,.045,6.06+h/2,4.9/32,h,.07,'#607580')
+    add(t*2.45,-.025,6.06+h,4.9/32,.23,.18,white)
+    add(t*6.4,-.48,10.03+.78*(1-Math.abs(t)),.4,.23,.98,white)
+  }
+  for(const y of [9.24,9.75,11.38])add(-.4,-.49,y,12.9,.23,1.58,stone)
+  // Book spines, open display tables, reception and café furniture.
+  for(let i=0;i<5;i++){
+    const d=2.7+2.38*i
+    add(-5.15,d,1.04,.46,2.08,2.34,wood,'fixture')
+    for(let j=0;j<5;j++){
+      add(-5.07,d,.1+.4*j,.65,.064,2.32,white)
+      for(let k=0;k<14;k++)add(-4.85,d-1.04+.159*k,.27+.4*j,.22,.27+.035*((k+i)%3),.145,ink[(j+k+i)%6])
+    }
+  }
+  for(const d of [4,8,12]){
+    add(-2.72,d,.41,1.22,.82,2.35,white,'fixture')
+    for(let j=0;j<12;j++)add(-2.99+j%3*.32,d-.75+Math.floor(j/3)*.5,.88,.3,.12,.42,ink[(d+j)%6])
+  }
+  add(3.21,7,.52,1.31,1.04,5.6,white,'fixture')
+  add(3.21,7,1.07,1.42,.06,5.74,wood)
+  for(const v of [5.4,8.6])add(3.34,v,1.33,.07,.46,.7,metal)
+  add(-4.84,25,m.y+.54,1.14,1.08,5.8,wood,'fixture')
+  for(const d of [21.48,28.5]){
+    add(-2.56,d,m.y+.37,.91,.74,.91,white,'fixture')
+    for(const k of signs)add(-2.56+k*.81,d,m.y+.24,.47,.48,.47,wood,'fixture')
+  }
+  for(const f of [g,u])for(const r of f.rooms){
+    if(!r.name.startsWith('Salle'))continue
+    const d=-r.z-r.d/2,x=r.x+r.w*.45
+    if(r.w>7){
+      seats.push([x,d,f.y])
+      add(x,d,f.y+.245,2.78,.49,.66,'#344c61','fixture')
+    }
+    for(const side of signs){
+      if(side===1&&r.w<7)continue
+      const a=side<0?r.x+.18:r.x+r.w-.18
+      for(let j=0;j<Math.floor(r.d/3);j++){
+        const v=-r.z-r.d+(j+.5)*r.d/Math.floor(r.d/3)
+        add(a,v,f.y+1.61,.08,1.55,2.1,metal)
+        add(a-side*.05,v,f.y+1.61,.04,1.47,2.02,white)
+        for(let k=0;k<5;k++)add(a-side*.08,v-.68+.34*k,f.y+1.61,.023,
+          1.16-.1*((j+k)%4),.34,ink[(j+k+Math.round(d))%6])
+      }
+    }
+  }
+  for(const [f,a,b,y,x] of [[g,2,14,5.35,0],[g,16,42,2.66,2.9],[g,45,75,5.38,0],
+    [m,21,30,5.65,-2.1],[u,2,12,11,-2],[u,17,30,11,-3],[u,33,75,11,0]]){
+    add(x,(a+b)/2,y,.09,.075,b-a,metal)
+    for(let d=a+.5;d<b;d+=3){
+      add(x,d,y-.13,.21,.22,.21,metal)
+      add(x,d,y-.25,.19,.04,.19,LANTERN)
+      lights.push({position:[x,y-.29,-d],floorId:f.id})
+    }
+  }
+  const moving=signs.map(k=>{
+    const row=[k*.54,0,track,1.08,2.67,.056]
+    obstacles.push(row)
+    return {k,row}
+  })
+  const reviewObstacles=()=>obstacles.slice(0,-2).concat(moving.map(({k,row,hit,group})=>
+    hit&&group?[k*1.78,0,track,1.08,2.67,.056]:row))
+  let floor,origin,terrain,last=0,slide=0
+  function update(){
+    const p=G.player?.pos
+    if(!p||!origin)return
+    const now=performance.now()
+    if(now-last<5)return
+    const [x,z]=local(p.x-origin.x,p.z-origin.z)
+    const target=Math.abs(x)<2.7&&Math.abs(z-track)<3.3&&Math.abs(p.y-origin.y-floor)<2.7?1:0
+    const amount=Math.min(.1,(now-last)/1000)*3
+    last=now
+    if(slide===target)return
+    slide+=Math.max(-amount,Math.min(amount,target-slide))
+    for(const leaf of moving){
+      const a=leaf.row[0]=leaf.k*(.54+1.24*slide)
+      if(leaf.group)leaf.group.position.x=a
+      if(leaf.hit){
+        const [u,v]=world(a,track)
+        leaf.hit.x=u+origin.x
+        leaf.hit.z=v+origin.z
+      }
+    }
+  }
+  function surface(x,d,feet){
+    if(x>=-.4&&x<=1.8)for(const {from,to,d:start} of flights){
+      if(d>=start&&d<start+5.4){
+        const y=from.y+.175*Math.min(18,1+Math.floor((d-start)/.3))
+        if(Math.abs(feet-y)<1.6)return {y,f:d<start+2.7?from:to}
+      }
+    }
+    for(const f of plans)if(Math.abs(feet-f.y)<1.55&&locate(f,x,d))return {f,y:f.y}
+  }
+  const standing=()=>origin&&G.player?.pos?G.player.pos.y-origin.y-floor:0
+  const rise=.2
+  const art={id,door,entryId:id+'-west',approach:10,pitch:-.085,wall(){},floorMapBounds,
+    components:[{id:'west-glass',glass:true,lightSource:false},...lights.map(({position,floorId},i)=>({
+      id:'spot-'+i,glass:false,lightSource:true,
+      light:{kind:'lamp',position,floorId,color:'#fff4dc',control:'always',groupId:id}}))],
+    splitContact:front,tickEntry:update,
+    blockedAt(px,pz){
+      const [x,z]=local(px,pz)
+      if(Math.abs(x)>7||z>2||z< -76)return false
+      update()
+      const feet=standing()
+      return obstacles.some(([a,y,v,w,h,t])=>y+h>feet+.15&&y<feet+1.88&&
+        Math.abs(x-a)<w/2&&Math.abs(z-v)<t/2)
+    },
+    walkAt(px,pz){
+      if(floor==null)return
+      const [x,z]=local(px,pz)
+      if(Math.abs(x)>6||z>5||z< -75)return
+      update()
+      if(z>=track&&Math.abs(x)<2.28){
+        if(z<=0)return floor
+        return floor+(terrain(px,pz)-floor)*z/5
+      }
+      const p=surface(x,-z,standing())
+      if(p)return floor+p.y
+    },
+    mapAt(px,pz,y){
+      if(floor==null)return
+      const [x,z]=local(px,pz),feet=y+terrain(dx,dz)-floor
+      if(z>=track||feet<-.48||feet>7.78)return
+      const p=surface(x,-z,feet)
+      if(!p)return
+      const r=locate(p.f,x,-z)
+      if(!r)return
+      return {name,building:id,plans,id:p.f.id,room:r.name||name,x,z,planAngle:-angle,
+        obstacles,reviewObstacles,outline:true}
+    },
+    interior(b,{ground,store,offset,solid}){
+      terrain=ground
+      floor=ground(dx,dz)+rise
+      origin=offset
+      if(!store)return
+      for(const p of [...blocks,...slabs]){
+        const [x,z]=world(p.x,p.z),y=offset.y+floor+p.y
+        store.add(solid(x+offset.x,z+offset.z,p.w/2,p.t/2,angle,y-p.h/2,y+p.h/2,
+          p.deck?'roof':'wall',{noGrip:true}))
+      }
+      for(const leaf of moving){
+        const [x,z]=world(leaf.row[0],track),y=offset.y+floor
+        leaf.hit=store.add(solid(x+offset.x,z+offset.z,.54,.028,angle,y,y+2.67,'smooth',
+          {sweepRadius:2.4,noGrip:true}))
+      }
+    },
+    roof(b,top){return {clipped:true,height:()=>top}},
+    drawElevation(b,{i,box,quad,T,parent}){
+      const a=rim[i],v=rim[(i+1)%rim.length]
+      if(!front(i))return a[1]>=-15&&v[1]>=-15&&a[0]*v[0]>24
+      if(i!==owner)return true
+      const base=floor??b.base+rise
+      b.doors.push({...door,y:base})
+      parent.userData.forumCut=[...world(-.375,-37.5),c,s,5.475,37.5]
+      for(const p of pieces){
+        const [x,z]=world(p.x,p.z)
+        box(x,base+p.y,z,p.w,p.h,p.t,angle,p.color)
+      }
+      if(terrain){
+        const pt=(u,v)=>{
+          const [x,z]=world(u,v)
+          return [x,base+(terrain(x,z)-base)*v/5+.009,z]
+        }
+        for(let n=0;n<10;n++)for(let k=-3;k<3;k++){
+          const x=k*.76,z=n*.5
+          quad(pt(x,z),pt(x,z+.5),pt(x+.76,z+.5),pt(x+.76,z),n%2?stone:'#d0c3ae')
+        }
+      }
+      const root=new T.Group()
+      const [ox,oz]=world(0,0)
+      root.position.set(ox,base,oz)
+      root.rotation.y=angle
+      parent.add(root)
+      for(const [x,d,y] of seats){
+        const [a,z]=world(x,-d)
+        addBench(parent,new T.Matrix4().makeRotationY(angle).setPosition(a,base+y,z),origin)
+      }
+      const glass=new T.MeshStandardMaterial({color:0xb6cdd4,opacity:.24,transparent:true,
+        roughness:.16,depthWrite:false})
+      const geo=new T.BoxGeometry(),mesh=new T.InstancedMesh(geo,glass,panes.length)
+      panes.forEach((p,n)=>mesh.setMatrixAt(n,new T.Matrix4().makeScale(p.w,p.h,p.t)
+        .setPosition(p.x,p.y,p.z)))
+      mesh.userData.lightSource=false
+      mesh.onBeforeRender=update
+      root.add(mesh)
+      const rail=new T.MeshStandardMaterial({color:0x434949})
+      for(const leaf of moving){
+        const group=leaf.group=new T.Group()
+        group.position.set(leaf.row[0],0,track)
+        root.add(group)
+        for(const [x,y,w,h,mat] of [[0,1.33,1.08,2.66,glass],[-leaf.k*.51,1.33,.05,2.66,rail],
+          [0,.08,1.08,.12,rail],[0,2.61,1.08,.08,rail],[0,1.19,1.08,.042,rail]]){
+          const bar=new T.Mesh(geo,mat)
+          bar.position.set(x,y,0)
+          bar.scale.set(w,h,mat===rail?.056:.026)
+          group.add(bar)
+        }
+      }
+      for(const [x,y,z] of [[0,4.9,-7],[.7,8.9,-30]]){
+        const lamp=new T.PointLight(0xffeed9,18,10,2)
+        lamp.position.set(x,y,z)
+        root.add(lamp)
+      }
+      mesh.addEventListener('dispose',()=>{geo.dispose();glass.dispose();rail.dispose()})
+      return true
+    }}
+  return art
+}

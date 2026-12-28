@@ -1,6 +1,6 @@
 // Keep compact facts with the first sighting. Never save translated prose,
 // whole catalogue pages, photos or meshes in a journey.
-import {G} from './core.js';
+import {G,on} from './core.js';
 import {DIALOGUES,ITEMS} from './data.js';
 import {t,number} from './i18n.js';
 import {plantGuide} from './plantNotes.js';
@@ -66,5 +66,46 @@ export function examine(entry){
   const lines=[[title,[name,body].filter(Boolean).join(' — ')]];
   if(g.range)lines.push([title,g.range]);
   DIALOGUES.world_species={lines};
-  return G.sys.quests.startDialogue('world_species');
+  const opened=G.sys.quests.startDialogue('world_species');
+  if(opened&&(entry.kind==='animal'||entry.kind==='bird'||entry.kind==='fish'))closeUp(entry);
+  return opened;
 }
+
+// Keep the player's camera and position intact. A fitted model remains
+// inspectable even if a small or flying subject leaves while reading.
+function closeUp(entry){
+  const box=document.querySelector('#ui-root .L-dialogue > .dlg');
+  if(!box||!entry.id)return;
+  const stage=document.createElement('div');
+  stage.className='animal-stage examine-animal';
+  const host=box.parentElement;
+  let view,closed=false;
+  function fit(){
+    const available=box.getBoundingClientRect().top-host.getBoundingClientRect().top;
+    const height=Math.min(540,available-56,host.clientWidth*.72);
+    stage.style.height=Math.max(0,height)+'px';
+    stage.style.top=Math.max(0,(available-height-24)/2)+'px';
+  }
+  const observer=new ResizeObserver(fit);
+  const unsubscribe=on('dialogue:close',release);
+  function release(){
+    if(closed)return;
+    closed=true;
+    unsubscribe();
+    observer.disconnect();
+    view?.dispose();
+    stage.remove();
+  }
+  import('./creatureView.js').then(({creatureView})=>{
+    if(closed)return;
+    host.append(stage);
+    fit();
+    observer.observe(host);
+    observer.observe(box);
+    view=creatureView(stage,{...entry,...entry.model,taxon:entry.taxon||entry.row?.[1],closeUp:true},release);
+  }).catch(error=>{
+    release();
+    console.warn('Animal close-up unavailable',error);
+  });
+}
+

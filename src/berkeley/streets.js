@@ -1,4 +1,6 @@
+import {reviewedShells} from './houseDistricts.js';
 import {handmade,preserved} from './handmade.js';
+import {coversJacobs,jacobsClear} from './jacobsPlan.js';
 import {coversKash,clearKash,duplicateKash,addressPoint as kashPoint} from './kashPlan.js';
 import {churchSite,coversChurch,reserveChurch} from './livingWater.js';
 import {updateCapture} from './captureOptIn.js';
@@ -81,7 +83,17 @@ function parcelMatcher(parcels,courts,inside,x0,z0,span){
 }
 // Don't run an entire urban tile between two input events. Abandon
 // partially decoded streets if the player has since left this district.
-async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,caltrainTile,restorePalace){
+async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,caltrainTile,restoreOutline,bukchonTile,reviewShell){
+  // Bukchon-ro beside 사우디대사관. OpenFreeMap 20261220_080001_pt
+  // 14/13971/6343 feature 11191735432 is a service drive with layer=1.
+  // It leaves the street, doubles back and crosses no lower road.
+  // Match both ends and the bend in tile units. Keep explicit bridges.
+  function bukchonDrive(path){
+    const at=(p,x,z)=>Math.abs((p[0]-x0)*4096/span-x)<.5&&Math.abs((p[1]-z0)*4096/span-z)<.5;
+    const a=path[0],b=path[path.length-1];
+    return ((at(a,966,2961)&&at(b,1062,2952))||(at(b,966,2961)&&at(a,1062,2952)))&&
+      path.some(p=>at(p,1060,3026));
+  }
   const caltrain=caltrainTile&&!preview?{surface:[],bore:[]}:null;
   let until=performance.now()+4;
   async function giveTime(){
@@ -242,6 +254,10 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,caltr
         if(preview&&(tags.hide_3d||size<10&&height<9))continue;
         house={x,z,rim:[r],size,height,lift:Math.min(height-.1,lift),
           colour:finishes.colour||null,tile:finishes.tile||null};
+        if(reviewShell&&!preview){
+          const district=reviewShell(r,tags,x0,z0,span);
+          if(district)house.reviewedShell=district;
+        }
         if(support&&size<=16&&mapped>=2.4&&!lift)house.mappedPost=true;
         if(canopy&&lift>=2.4)house.mappedCanopy=true;
         if(!preview)Object.assign(house,{category:identity(tags),unknown,pitched:height<16,
@@ -307,7 +323,8 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,caltr
       if(preview&&(kind==='platform'||width<3&&!rail))return;
       if(!preview&&!bore)routes.push({paths,width:width+4});
       for(const path of paths){
-        const bridge=tags.brunnel==='bridge'||(!!tags.bridge&&tags.bridge!=='no')||(!rail&&+tags.layer>0);
+        const driveway=bukchonTile&&kind==='service'&&+tags.layer===1&&bukchonDrive(path);
+        const bridge=tags.brunnel==='bridge'||(!!tags.bridge&&tags.bridge!=='no')||(!rail&&+tags.layer>0&&!driveway);
         const route=!preview&&(rail||bridge)?{kind,service:tags.service,bridge,layer:Math.min(4,Math.max(1,+tags.layer||1)),path,length:0,points:[0],stops:[]}:null;
         if(rail&&route&&!route.service){
           if(!bore)tracks.push(route);
@@ -371,7 +388,7 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,caltr
   network.finish();
   indexStreetNames(cells,names);
   if(performance.now()>=until)await giveTime();
-  restorePalace?.(hidden,at);
+  restoreOutline?.(hidden,at);
   towerParts(cells,hidden,inside,at);
   for(const route of tracks)for(const station of stations){
     const {x,z,name}=station;
@@ -558,7 +575,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
   // Keep secondary outlines and procedural infill from rebuilding a
   // windowed shell over the fort or a pyramid after the tile is decorated.
   function buildingMask(){
-    const zones=frame.home?[{covers:coversChurch},{covers:coversKash}]:[];
+    const zones=frame.home?[{covers:coversChurch},{covers:coversKash},{covers:coversJacobs}]:[];
     // Retain the masks only while these nearby tiles are resident. Apply
     // them to late supplemental outlines as well as the decoded houses.
     for(const t of tiles.values())if(t.data?.artFootprints){
@@ -584,6 +601,60 @@ export function streets(scene,ground,inside,build,refresh,frame){
   const artBlocks=new Map();
   let artGeneration=0;
   const tiles=new Map(),blocks=new Map(),traffic=trains(scene,ground),autos=cars(scene,ground);
+  // Palo Alto Caltrain, 95 University Ave. The 511 station map (media/533/show)
+  // distinguishes the two rail platforms from the adjacent bus islands.
+  // Match the mapped edge to a parallel main line, never to a bus lane.
+  function fitPaloPlatforms(data,at){
+    const [px,pz]=at.position(37.4434522,-122.16461)
+    const close=(x,z)=>Math.hypot(x-px,z-pz)<320
+    const rails=[],platforms=[]
+    for(const [owner,part] of data.cells){
+      for(const r of part.rails)if(r[7]?.kind==='rail'&&!r[7].service&&close(r[0],r[1]))rails.push(r)
+      for(const p of part.sites)if(p.kind==='platform'&&p.ring&&close(p.x,p.z))platforms.push({owner,p})
+    }
+    const decks=[]
+    for(const {owner,p} of platforms){
+      const {ring}=p
+      const edges=[]
+      let frontage=0
+      for(let i=0;i<ring.length;i++){
+        const [x,z]=ring[i],[u,v]=ring[(i+1)%ring.length]
+        const len=Math.hypot(u-x,v-z)
+        if(len<.4)continue
+        const tx=(u-x)/len,tz=(v-z)/len,mx=(x+u)/2,mz=(z+v)/2
+        // Determine the inward normal independently of source winding.
+        const sign=inside(mx-tz*.18,mz+tx*.18,ring)?1:-1
+        const nx=-tz*sign,nz=tx*sign
+        if(!inside(mx+nx*.95,mz+nz*.95,ring))continue
+        const facesRail=rails.some(([a,b,dx,dz])=>{
+          const gap=(mx-a)*nx+(mz-b)*nz
+          return gap>1&&gap<3.8&&Math.abs((mx-a)*tx+(mz-b)*tz)<2.2&&
+            Math.abs(dx*tx+dz*tz)>.94*Math.hypot(dx,dz)
+        })
+        if(facesRail){edges[i]=[nx,nz];frontage+=len}
+      }
+      if(frontage<15)continue
+      p.palo={edges,lift:.31}
+      decks.push({owner,p})
+    }
+    if(!decks.length)return
+    // Suppress only redundant line representations inside these polygons.
+    for(const part of data.cells.values()){
+      part.sites=part.sites.filter(q=>q.kind!=='platform'||!q.seg||!close(q.x,q.z)||
+        !decks.some(({p})=>inside(q.x,q.z,p.ring)))
+    }
+    data.paloDecks=decks
+  }
+  function paloDeck(x,z){
+    const i=Math.floor(frame.ox+x/frame.span),j=Math.floor(frame.oz+z/frame.span)
+    if(j!==6351||(i%N+N)%N!==2632)return
+    const decks=tiles.get(tileKey(i,j))?.data?.paloDecks
+    if(decks)for(const {owner,p} of decks){
+      if(blocks.get(owner)?.sites?.includes(p)&&inside(x,z,p.ring))return p.palo
+    }
+  }
+  // The normal boarding provider can replace this local fallback.
+  traffic.platformAt??=(x,z)=>paloDeck(x,z)?{x,z,name:'Palo Alto'}:null
   function seedFor(h){
     const [lat,lon]=frame.coords(h.x,h.z);
     return buildingSeed(lat,lon);
@@ -660,7 +731,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
   }
   let extraFits=null,treeVersion=0,queries=null;
   function fits(x,z,radius,footwayRadius){
-    if(frame.home&&(reserveChurch(x,z)||clearKash(x,z)))return false;
+    if(frame.home&&(reserveChurch(x,z)||clearKash(x,z)||jacobsClear(x,z)))return false;
     if(frame.home&&api.campusTreeFits&&!api.campusTreeFits(x,z,radius))return false;
     if(extraFits&&!extraFits(x,z,radius))return false;
     for(const t of tiles.values())if(t.data&&!t.data.treeFits(x,z,radius))return false;
@@ -910,9 +981,21 @@ export function streets(scene,ground,inside,build,refresh,frame){
         try{
           if(t.controller.signal.aborted)return;
           const palace=!preview&&i===8704&&j===5972?await import('./signoriaFront.js').catch(missingScenery):null;
+          let restore=palace?.signoria;
+          // Recover the library shell before tower assembly and tree clearance.
+          // The normal visit pass still installs the interior in registry order.
+          if(!preview&&(i%N+N)%N===13464&&j===9727&&document.getElementById('dev-version')){
+            visitIndex??=import('./visitIndex.js').catch(missingScenery);
+            const file=(await visitIndex)?.visitTiles['13464,9727']?.find(f=>f==='q4719402_13464_9727.js');
+            if(file&&!t.controller.signal.aborted){
+              const library=await import(`./visits/${file}`).catch(missingScenery);
+              restore=library?.restoreLibrary;
+            }
+          }
           if(t.controller.signal.aborted)return;
           return await parse(buffer,(i-ox)*span,(j-oz)*span,span,inside,preview,t.controller.signal,buildingMask(),(i%N+N)%N===2621&&j===6333,
-            palace?(hidden,at)=>palace.signoria(hidden,at,Object.assign(projection(),{ox,oz,span})):null);
+            restore?(hidden,at)=>restore(hidden,at,Object.assign(projection(),{ox,oz,span})):null,
+            (i%N+N)%N===13971&&j===6343,reviewedShells((i%N+N)%N,j));
         }finally{release?.()}
       }
       let result;
@@ -1081,6 +1164,9 @@ export function streets(scene,ground,inside,build,refresh,frame){
         }
         if(t.controller.signal.aborted)return;
       }
+      if(tx===2632&&j===6351&&!preview&&!streetError){
+        fitPaloPlatforms(result,Object.assign(projection(),{ox,oz,span}))
+      }
       t.data=result;
       t.failed=!!streetError;
       t.problem=streetError?.message;
@@ -1125,7 +1211,9 @@ export function streets(scene,ground,inside,build,refresh,frame){
     }finally{t.busy=false}
   }
   const failedBlocks=new Map();
+  let forumOwner,syncForum;
   function disposeGroup(group){
+    if(group===forumOwner){forumOwner=undefined;syncForum?.()}
     // A broken cleanup hook must not strand the rest of a streamed tile.
     let failure;
     try{
@@ -1482,6 +1570,11 @@ export function streets(scene,ground,inside,build,refresh,frame){
     for(const [k,block] of blocks)if(!wanted.has(k))remove(k,block);
     for(const k of failedBlocks.keys())if(!wanted.has(k))failedBlocks.delete(k);
     const towers=airborne?nearRoofs(a,b,clearance-26,[...tiles.values()]):null;
+    // A mounted block masks its skyline cell even in high flight. If the
+    // DEM changed while climbing, rebuild that existing owner on the new
+    // grade before allowing the tower-only fast path. Keep the ordinary
+    // one-block budget, failure handling and frozen footprint selection.
+    if(airborne)for(const [k,block] of blocks)if(block.rev!==rev)towers.add(k);
     if(airborne&&!towers.size){
       version=rev;
       distant.plan(a,b,rev,tiles,maskVersion);
@@ -1540,8 +1633,10 @@ export function streets(scene,ground,inside,build,refresh,frame){
     }
     for(const [k,{i,j,d2}] of wanted){
       // During low flight the nearest nine blocks still carry full detail.
-      // Keep the outer ring if already built and fill it on landing.
-      if(towers?!towers.has(k):panorama&&d2>2)continue;
+      // Keep the outer ring if already built, including terrain refreshes.
+      // Do not construct new outer blocks until landing.
+      const old=blocks.get(k);
+      if(towers?!towers.has(k):panorama&&d2>2&&(!old||old.rev===rev))continue;
       const parts=[];
       for(const tile of tiles.values()){
         const part=tile.data?.cells.get(k);
@@ -1557,7 +1652,6 @@ export function streets(scene,ground,inside,build,refresh,frame){
            parts.every((p,i)=>p===failed.parts[i]&&p.deckVersion===failed.decks[i]))continue;
         failedBlocks.delete(k);
       }
-      const old=blocks.get(k);
       if(old){
         // Lock a block permanently on approach. Only refine unvisited, distant
         // buildings. Replanting and changes to terrain reuse their geometry.
@@ -1693,6 +1787,10 @@ export function streets(scene,ground,inside,build,refresh,frame){
       blocks.set(k,{floorStudy:houses.find(h=>h.campusArt?.mapAt)?.campusArt,trees,baseCandidates,candidates,sites,busPosts,furniture:details.furniture.get(k),planting:details.planting.get(k),queries:checks,treeVersion,rails,roadside:details.roadside.get(k),locked:!!previous?.locked,photo:photo.revision,
         shops:reuse&&!pending.houses?previous.shops:details.revision,detail:details.revision,scan:survey.state.revision,rev,group,houses,parts,deckVersions:parts.map(p=>p.deckVersion),flora});
       generation++;scene.add(group);
+      if(group.userData.forumCut){
+        forumOwner=group;
+        syncForum?.(group.userData.forumCut);
+      }
       frame.original?.mounted?.(group,previous?.group,houses);
       // A museum can be visible before its detailed street tile arrives.
       scene.dispatchEvent({type:'street:mounted',group});
@@ -1722,7 +1820,8 @@ export function streets(scene,ground,inside,build,refresh,frame){
         continue;
       }
       if(h.lift>2||Math.abs(x-h.x)>h.radius||Math.abs(z-h.z)>h.radius||frame.surveyCovers?.(h))continue;
-      if(inside(x,z,h.rim[0])&&!h.rim.slice(1).some(r=>inside(x,z,r)))return true;
+      if(inside(x,z,h.rim[0])&&!h.rim.slice(1).some(r=>inside(x,z,r))&&
+         !frame.reviewCourse?.(h,x,z))return true;
     }
     return false;
   }
@@ -1771,6 +1870,30 @@ export function streets(scene,ground,inside,build,refresh,frame){
   }
   function names(){
     const places=[...tiles.values()].flatMap(t=>t.data?.names||t.preview?.names||[]).concat(details.names);
+    // OSM node 11839416061 retains the previous tenant. Outside the
+    // doorway, arrivals use both tile and supplemental shop points.
+    // https://wharewakafunctions.maori.nz/whairepo-cafe/ (April 2026)
+    for(let i=0;i<places.length;i++){
+      const row=places[i];
+      // The terrace visit fixes the full tile. Preview and supplemental
+      // names can still carry the original spelling at this same POI.
+      if(row[0]==='Company’s Garden Resturant'||row[0]==="Company's Garden Resturant"){
+        const [a,b]=frame.position(-33.92673216,18.41676596);
+        if(Math.hypot(row[1]-a,row[2]-b)<2)places[i]=['Company’s Garden Restaurant',...row.slice(1)];
+        continue;
+      }
+      // Rink tenant beneath Cloud Gate. Preserve the original point and kind.
+      if(row[0]==='The Park Grill'){
+        const [a,b]=frame.position(41.882686067,-87.623600364);
+        if(Math.hypot(row[1]-a,row[2]-b)<2)places[i]=['Millennium Hall',...row.slice(1)];
+        continue;
+      }
+      if(row[0]!=='Karaka Cafe'&&row[0]!=='Karaka Café')continue;
+      const [x,z]=frame.position(-41.2891939,174.7795831);
+      if(Math.hypot(row[1]-x,row[2]-z)>1.5)continue;
+      places[i]=row.slice();
+      places[i][0]='Whairepo Café';
+    }
     return frame.home?places.filter(p=>!duplicateKash(p)):places;
   }
   // The HUD needs only the cells behind the minimap. Read a skyline
@@ -1885,32 +2008,163 @@ export function streets(scene,ground,inside,build,refresh,frame){
   }
   // Only a mounted full-detail block can offer its authored floor.
   // Cache the owner until a block is replaced or retired.
-  let studyGeneration=-1,studies=[];
+  let studyGeneration=-1,studies=[],outdoorOnly=[],thresholds=[],plazaWalk,rinkHall;
   function mountedStudies(){
     if(studyGeneration!==generation){
-      studyGeneration=generation;studies=[];
-      for(const block of blocks.values())if(block.floorStudy){
+      studyGeneration=generation;studies=[];outdoorOnly=[];thresholds=[];
+      plazaWalk=rinkHall=undefined;
+      for(const {group} of artBlocks.values()){
+        if(!group.parent)continue;
+        if(group.userData.graingerWalk&&!plazaWalk){
+          plazaWalk=group.userData.graingerWalk;
+          rinkHall=group.userData.rinkHall;
+          if(rinkHall){
+            studies.push(rinkHall);
+            const {name,door:d}=rinkHall;
+            thresholds.push({name,d,c:Math.cos(d.normal),s:Math.sin(d.normal)});
+          }
+        }
+        if(group.userData.shadowTowerFloor)studies.push(group.userData.shadowTowerFloor);
+      }
+      for(const block of blocks.values()){
+        // Open terraces can own a banner without a floor plan or a door.
+        // Cache only mounted owners and retire them with the same generation.
+        for(const h of block.houses)if(h.campusArt?.outdoorTitleAt&&!h.campusArt.mapAt)
+          outdoorOnly.push(h.campusArt);
+        if(!block.floorStudy)continue;
         for(const h of block.houses)if(h.campusArt?.mapAt)studies.push(h.campusArt);
+        // These are the final rendered apertures, including secondary exits.
+        // No generic shop pin, centroid or travel camera approach qualifies.
+        for(const h of block.group.userData.publicDoors||[])if(h.mountedFloor&&h.name){
+          for(const d of h.doors)if((d.primary||d.id)&&d.length>0&&Number.isFinite(d.y+d.normal))
+            thresholds.push({name:h.name,d,c:Math.cos(d.normal),s:Math.sin(d.normal)});
+        }
       }
     }
     return studies;
   }
+  function thresholdAt(x,z,y){
+    mountedStudies();
+    let nearest=Infinity,title;
+    for(const {name,d,c,s} of thresholds){
+      const a=x-d.x,b=z-d.z,out=a*s+b*c;
+      if(out<-.25||out>(d.thresholdDepth??2.5))continue;
+      const across=a*c-b*s;
+      // A lateral staircase can belong to the entrance without making
+      // the aperture wider, changing shop proximity or opening a floor.
+      if(Math.abs(across)>d.length/2||Math.abs(y-d.y)>.8){
+        if(out<0||!d.thresholdSteps?.some(t=>across>=t.from&&across<=t.to&&Math.abs(y-t.y)<=.45))continue;
+      }
+      const distance=a*a+b*b;
+      if(distance<nearest){nearest=distance;title=name}
+    }
+    return title;
+  }
   function campusWalk(x,z){
     const worship=worshipSpace()?.walkAt(x,z);
     if(worship!=null)return worship;
-    for(const study of mountedStudies()){
+    const active=mountedStudies();
+    // The original plaza height remains authoritative for arrivals and
+    // all upper walkers. Only probes from rink level can take the lower slab.
+    const lower=rinkHall?.lowerAt(x,z);
+    if(lower!=null)return lower;
+    const deck=plazaWalk?.(x,z);
+    if(deck!=null)return deck;
+    for(const study of active){
       const y=study.walkAt?.(x,z);
       if(y!=null)return y;
     }
+    const platformDeck=paloDeck(x,z)
+    if(platformDeck)return ground(x,z)+platformDeck.lift
   }
   function campusFloor(x,z,y){
     for(const study of mountedStudies()){
-      if(Math.abs(x-study.door.x)>80||Math.abs(z-study.door.z)>80)continue;
+      // Optional district-metre envelope of all mounted floors. Only mapAt
+      // decides indoor membership, including height and open-air exclusions.
+      const bounds=study.floorMapBounds;
+      if(bounds){
+        if(x<bounds.minX||x>bounds.maxX||z<bounds.minZ||z>bounds.maxZ)continue;
+      }else if(Math.abs(x-study.door.x)>80||Math.abs(z-study.door.z)>80)continue;
       const plan=study.mapAt(x,z,y-ground(study.door.x,study.door.z));
       if(plan)return plan;
     }
   }
-  const api={campusWalk,campusFloor,artPoints,get artGeneration(){return artGeneration},get builtThisFrame(){return builtThisFrame},mapParts,fishingWater,features,posts,busSigns:busSigns(scene,blocks,ground),clearSite,treeFits,waterWindow,get waterVersion(){return waterVersion},
+  // Use the mounted slab, treads and sloping ramps, never the POI radius
+  // or the rectangular map envelope. Feet and deck use district metres.
+  function plazaAt(x,z,feet){
+    const active=mountedStudies();
+    const deck=plazaWalk?.(x,z);
+    if(deck!=null&&feet>=deck-.35&&feet<=deck+2.4)return 'Cloud Gate · Grainger Plaza';
+    // Reuse outdoor banner ownership without creating a room or changing
+    // the names, geometry or contacts of streets on other levels.
+    for(const site of outdoorOnly){
+      const title=site.outdoorTitleAt(x,z,feet);
+      if(title)return title;
+    }
+    for(const study of active){
+      const title=study.outdoorTitleAt?.(x,z,feet);
+      if(title)return title;
+    }
+  }
+  // Read mounted sources only on demand. A footprint's centre can be
+  // across a tile boundary, so join by ring identity, never by location.
+  const traceEnabled=['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&
+    new URLSearchParams(location.search).get('wallTrace')==='1'
+  let traceAfter=0,traceEdge,traceText=''
+  function wallTrace(group,nearest,edge){
+    if(!traceEnabled||location.hash!=='#dev'||!edge)return ''
+    const now=performance.now()
+    if(now<traceAfter)return traceEdge===edge?traceText:''
+    traceAfter=now+1500
+    traceEdge=edge
+    traceText=''
+    const ring=nearest.rim.find(r=>r.includes(edge))
+    if(!ring)return ''
+    const end=ring[(ring.indexOf(edge)+1)%ring.length]
+    const mx=(edge[0]+end[0])/2,mz=(edge[1]+end[1])/2
+    function crosses(r){
+      for(let i=0,j=r.length-1;i<r.length;j=i++){
+        const [x,z]=r[j],u=r[i][0]-x,v=r[i][1]-z
+        const t=Math.max(0,Math.min(1,((mx-x)*u+(mz-z)*v)/(u*u+v*v||1)))
+        if(Math.hypot(mx-x-t*u,mz-z-t*v)<.75)return true
+      }
+      return false
+    }
+    function describe(h,k,block){
+      let source='unresolved',raw
+      for(const part of block.parts){
+        raw=part.houses?.find(q=>q===h||q.rim===h.rim||q.rim?.[0]===h.rim[0])
+        if(!raw)continue
+        if(part.sources)source=raw.direct?'direct OSM':'supplement'
+        else for(const [key,tile] of tiles){
+          if(tile.data?.cells.get(k)!==part)continue
+          const i=Math.floor(key/N)
+          source=(raw.inferred?'infill':raw.campusArt?'visit':'tile')+' '+i+','+(key-i*N)
+          break
+        }
+        break
+      }
+      const id=h.campusArt?.id??h.id??raw?.id??h.model?.id??'-'
+      return source+' cell '+k+' center '+h.x.toFixed(2)+','+h.z.toFixed(2)+
+        ' id '+id+' protected '+(raw?Number(preserved(raw)):'?')+'→'+Number(preserved(h))+' h '+(raw?.height??'?')+'→'+Number(h.height).toFixed(1)+
+        ' rings '+h.rim.map(r=>r.length).join('/')+' part '+(h.part||'-')+' kind '+(h.kind||'-')
+    }
+    let line='outside street blocks'
+    const others=[]
+    for(const [k,b] of blocks){
+      if(b.group===group)line=describe(nearest,k,b)
+      if(!b.group.visible||!b.group.parent||others.length>=3)continue
+      for(const h of b.houses){
+        if((h===nearest&&b.group===group)||!h.rim||Math.hypot(mx-h.x,mz-h.z)>(h.radius??Infinity)+1)continue
+        if(h.rim.some(crosses))others.push(describe(h,k,b))
+        if(others.length>=3)break
+      }
+    }
+    return traceText=' · wall '+line+(others.length?' · same edge '+others.join(' | '):' · no second edge')
+  }
+  const api={
+    onForumCut(fn){syncForum=fn;fn?.(forumOwner?.userData.forumCut)},
+    thresholdAt,campusWalk,campusFloor,plazaAt,artPoints,wallTrace,get artGeneration(){return artGeneration},get builtThisFrame(){return builtThisFrame},mapParts,fishingWater,features,posts,busSigns:busSigns(scene,blocks,ground),clearSite,treeFits,waterWindow,get waterVersion(){return waterVersion},
     coverage:(x,z,list,brief=false)=>coverage(x,z,blocks,details,other,inside,list,
       dirty||[...tiles.values()].some(t=>t.busy),brief),traffic,autos,facing,get ready(){return blocks.size>=4},surface,get maskVersion(){return maskVersion+(frame.reviewRevision||0)},get coverVersion(){return coverVersion+(frame.reviewRevision||0)},get nameVersion(){return coverVersion+previewVersion},get survey(){
     let tagged=0,matched=0,facades=0;

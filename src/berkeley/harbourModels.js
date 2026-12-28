@@ -540,25 +540,62 @@ export function harbour({id,x,z,work},ground,{parent},store,offset){
       break;
     }
     case 'harbour-11467325410':{
-      // Each differently dressed face stops at the arched reveal. Separate
-      // side contacts keep the central walk-through open at avatar height.
-      const radius=y=>.894+.077*sin(y*2)-.854*(1-Math.sqrt(1-Math.min(1,Math.max(0,y-1.693)/.956)**2));
-      for(const k of sides){
-        let low=-.422;
-        for(const high of [0,.411,.825,1.235,1.637,1.896,2.048,2.166,2.31,2.418,2.546,2.612,2.651,2.834,3.2,3.5]){
-          let w=low<2.65?radius(low):0,w1=high<2.65?radius(high):0;
-          const p=(x,y,z)=>[.281*sin(y*.94)*(1-x/3.095)+k*x,y,z];
-          plate([p(w,low,-.125),p(3.095,low,-.125),p(3.095,high,-.125),p(w1,high,-.125)],[0,0,.25],Math.floor((high+low)/.803)%2?'#577f9d':white,grey,'#202229');
-          for(let j=0;j<5;j++){
-            let u=.087+random()*.722,s=.007+.019*random();
-            let curve=path(6,t=>p(w+(3.095-w)*(.08+.92*t),low+(high-low)*(u+.049*sin(t*8+u*7)),-.127));
-            for(let i=0;i<5;i++)face([curve[i],curve[i+1],addY(curve[i+1],s),addY(curve[i],s)],j%2?'#a1bfd1':'#8197ab');
-          }
-          low=high;
+      // Mānuka Path, Sculpture Trail (garden brochure p.3). Natural ground
+      // continues through the work. No sill or separate indoor floor.
+      // https://wellingtongardens.nz/assets/botanic-garden-map-brochure-WEB.pdf
+      // https://www.sculpture.org.nz/thesculptureshtml/rudderstone
+      // https://commons.wikimedia.org/wiki/File:WellingtonBotGardensSculpture.JPG
+      // Trust views 1, 6, 10, 15, 16 and Commons checked 2026-12-28.
+      // Published outside dimensions. Reveal profile and joints estimated.
+      const end=6.19/2,top=3.5,depth=.25,front=-depth/2;
+      const jamb=-.88,split=jamb+.052,head=2.16;
+      const foot=Math.min(-.42,...[-end,jamb,0,.76,end].flatMap(a=>
+        [grade(a,front)-.08,grade(a,-front)-.08]));
+      // From the dark face the straight slab is on the left. The curved
+      // slab returns over the opening but never closes the slit to the sky.
+      const profile=[[foot,.76],[0,.76],[.38,.93],[.7,1],[1.04,1.01],
+        [1.27,.96],[1.48,.86],[1.65,.73],[1.79,.55],[1.92,.32],
+        [2.02,.05],[2.1,-.26],[2.14,-.55],[head,split],[2.94,split],[top,split]];
+      function course(y,h,a,b,c,d){
+        const blue=y>=.38&&y<1.27||y>=head&&y<2.94;
+        const ink=blue?'#537fa2':white;
+        const corners=[[a,y,front],[b,y,front],[d,h,front],[c,h,front]];
+        face(corners,ink);
+        face(corners.map(([u,v])=>[u,v,-front]).reverse(),'#252628');
+        // Expose only the perimeter, never doubled caps between courses.
+        for(const [i,j] of [[1,2],[3,0]]){
+          const p=corners[i],q=corners[j];
+          face([p,q,add(q,[0,0,depth]),add(p,[0,0,depth])],ink);
         }
-        contact(1.991*k,0,2.147,.251,3.5);
+        if(h===top)face([[c,h,front],[d,h,front],[d,h,-front],[c,h,-front]],grey);
+        // Keep each vein inside its tapered panel, including the crown.
+        const at=(t,r)=>[a+(c-a)*r+t*((b-a)*(1-r)+(d-c)*r),y+(h-y)*r,front-.001];
+        for(let j=0;j<(blue?6:1);j++){
+          const phase=random()*tau,u=.13+j*.14;
+          const row=t=>u+.047*sin(8*t+phase)+.019*sin(19*t+phase);
+          for(let i=0;i<5;i++){
+            const l=i/5,r=(i+1)/5;
+            face([at(l,row(l)),at(r,row(r)),at(r,row(r)+.024),at(l,row(l)+.024)],
+              blue?(j%2?'#94adbb':'#365977'):'#d6d6d1');
+          }
+        }
       }
-      contact(0,0,1.85,.251,3.5,2.48);
+      for(let i=1;i<profile.length;i++){
+        const [y,a]=profile[i-1],[h,c]=profile[i];
+        course(y,h,-end,jamb,-end,jamb);
+        course(y,h,a,end,c,end);
+      }
+      const solidSpan=(a,b,lo)=>contact((a+b)/2,0,b-a,depth,top,0,lo);
+      solidSpan(-end,jamb,-Infinity);
+      solidSpan(1.01,end,-Infinity);
+      // Vertical strips approximate the overhang without horizontal ledges.
+      // Argument six is yaw. Only argument seven sets the underside.
+      for(let i=1;i<profile.length;i++){
+        const [y,a]=profile[i-1],[h,c]=profile[i];
+        if(c<a)solidSpan(c,a,(y+h)/2);
+        // The lower return flares out only below the widest point.
+        if(c>a)contact((a+c)/2,0,c-a,depth,h,0,-Infinity);
+      }
       break;
     }
     case 'harbour-5903627930':{

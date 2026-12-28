@@ -1,4 +1,8 @@
+import {drawCentral} from './zhonghedian.js';
+import {terraceStone} from './terraceStone.js';
+import {taiheSightline,taihePaving} from './taihedian.js';
 // Reviewed regional designs. Parts store dimensions and material choices in metres.
+import {taiheBays,taiheBronzes,taiheFrieze} from '../timberHall.js';
 import {opera} from './opera.js';
 import * as T from 'three';
 const tau=2*Math.PI,PI=Math.PI;
@@ -92,6 +96,13 @@ export function sculpt(p,coarse=false,bare=false){
    for(let i=0;i<10;i++)line(sample(i*.2-1,0),sample(i*.2-.8,0),.21,ink(paint,.72));
    for(let j=0;j<k;j++)line(sample(-1,j/k),sample(-1,(j+1)/k),.22,ink(paint,1.3));
    if(!coarse)for(let i=1;i<n;i+=2)for(let j=0;j<4;j++)line(sample(i*2/n-1,j/4),sample(i*2/n-1,(j+1)/4),.068,ink(paint,1.28))
+  }
+  if(p.taihe&&!hollow){
+   for(const sign of [-1,1]){
+    const x=sign*a;
+    drum(x,0,hi-.25,hi+.7,.52,.33,'#b97528',10);
+    line(new T.Vector3(x,hi+.3,0),new T.Vector3(x+sign*.52,hi+1.27,0),.25,'#efae43');
+   }
   }
   if(!hollow)line(new T.Vector3(-a-.38,hi,0),new T.Vector3(a+.38,hi,0),.32,ink(paint,1.19));
  }
@@ -209,12 +220,18 @@ export function sculpt(p,coarse=false,bare=false){
   }else{
    for(const v of p.parts){
     if(v.s==='skillion'&&skins.length===4)continue;
+    // Each tagged assembly is drawn once in the common plinth frame.
+    if(p.taihe&&(v.carving||v.central))continue;
     const [x,z,w,d,a]=v.b,[lo,top]=v.y,h=top-lo;
     const wall=material(v.w||((temple&&v.m!=='stone')?paint:stone)),roof=v.r||(v.m==='copper'?'#549688':'#687981');
     let rh=v.h??(v.s==='mansard'?h:0);
     if(v.m==='metal'&&!v.s)rh=0;
     const e=top-rh;
     oriented(v.b);
+    if(v.taiheMember||v.seoulStone){
+     box(0,(lo+top)/2,0,w,top-lo,d,wall);
+     continue
+    }
     const lower=temple&&Math.max(w,d)<3&&top>stoneY&&lo<stoneY?stoneY:lo;
     if(Math.max(w,d)<1){drum(0,0,lo,top,w*.54,w*.50,wall,10);continue}
     if(v.p){
@@ -249,11 +266,48 @@ export function sculpt(p,coarse=false,bare=false){
      }
      oriented(v.b)
     }else if(e>lo+.015){
-     const foot=Math.min(e,Math.max(lo,lower));box(0,(foot+e)/2,0,w,e-foot,d,wall);
-     if(e-lo>.42)box(0,e-.14,0,w+.22,.21,d+.22,v.m==='stone'?cream:ink(wall,1.12));
+     const foot=Math.min(e,Math.max(lo,lower));
+     if(v.taiheStone&&v.stair){
+      // Keep the marble edge flush, including on the descent.
+      box(0,(foot+e-.065)/2,0,w,e-foot-.065,d,wall);
+      const joint=Math.round(e*5)%2 ? .38 : -.38;
+      for(const side of [-1,1]){
+       const width=w/2-side*joint-.009;
+       box(side*(w-width)/2,e-.0325,0,width,.065,d,side<0?'#ede5d3':'#e6dece')
+      }
+      box(joint,e-.0325,0,.018,.065,d,'#a59d91')
+     }else if(v.taiheStone&&w>60){
+      // Flat upper apron and the exposed front strips on lower tiers.
+      // The far edge of each strip meets the next tier eight metres back.
+      const band=e===stoneY?d:Math.min(8,d);
+      box(0,(foot+e-.012)/2,0,w,e-foot-.012,d,wall);
+      if(d>band)box(0,e-.006,-band/2,w,.012,d-band,wall);
+      taihePaving(w,band,e,{T,emit:(g,t)=>emit(g,t,0,0,(d-band)/2)})
+     }else box(0,(foot+e)/2,0,w,e-foot,d,wall);
+     // A projecting wall cornice on each stair would reach 11 cm beyond
+     // the collision face and cut into descending feet.
+     if(!v.taiheStone&&e-lo>.42)box(0,e-.14,0,w+.22,.21,d+.22,v.m==='stone'?cream:ink(wall,1.12));
      if(v.m==='stone'&&h>=2){
       for(let j=0;j<3;j++)box(0,(j+.87)*h/3,0,w+.91,.33,d+.91,cream);
-      for(const s of [-1,1])for(let j=0;j<15;j++)box(0,h*(1-j/15)*.5,s*(d*.5+.42+j*.7),w*.22+.11*j,h*(1-j/15),.77,stone)
+      // The shared terrace now continues around the north face too.
+      for(const s of (p.taihe?[]:[-1,1]))for(let j=0;j<15;j++)box(0,h*(1-j/15)*.5,s*(d*.5+.42+j*.7),w*.22+.11*j,h*(1-j/15),.77,stone)
+     }else if(p.taihe&&v===p.parts[1]){
+      taiheBays(w,d,stoneY,e,{sides,box,drum});
+      taiheSightline(p.taihe.viewing,{box,drum});
+     }else if(p.taihe&&v===p.parts[3]){
+      taiheFrieze(w,d,e,{sides,box});
+      const canvas=document.createElement('canvas');
+      canvas.width=192;canvas.height=384;
+      const ctx=canvas.getContext('2d');
+      ctx.fillStyle='#f3ce72';ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.font='bold 106px serif';
+      [...'太和殿'].forEach((glyph,i)=>ctx.fillText(glyph,96,65+126*i));
+      const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
+      const label=new T.Mesh(new T.PlaneGeometry(1.4,2.7),
+        new T.MeshStandardMaterial({map,alphaTest:.4,roughness:.77}));
+      label.position.set(0,e-1.55,d/2+1.02).applyQuaternion(frame.quaternion).add(frame.position);
+      label.quaternion.copy(frame.quaternion);
+      root.add(label);
      }else if(temple&&e>stoneY&&w>10&&h>2)hall(v.b,Math.max(lo,stoneY,e-Math.min(9,h)),e,wall,true);
     }
     if(v.s==='dome'){
@@ -302,6 +356,13 @@ export function sculpt(p,coarse=false,bare=false){
      const a=(v.a||0)*PI/180-v.b[4];
      emit(new T.BoxGeometry(w,.23,d),roof,0,(top+e)*.5,0,-Math.atan2(rh*Math.cos(a),d),0,-Math.atan2(rh*Math.sin(a),w))
     }else if(v.s==='hipped')drum(0,0,e,top,d*.62,.05,roof,4)
+   }
+   if(p.taihe){
+    frame=origin;
+    taiheBronzes(p.taihe.vessels,stoneY,{drum,box});
+    oriented(p.parts[0].b);
+    terraceStone(p,{T,emit});
+    drawCentral(p.taihe.central,{T,emit,box,drum,paving:taihePaving});
    }
    if(skins.length===4){
     const layer=skins[0],L=p.parts[0].b;

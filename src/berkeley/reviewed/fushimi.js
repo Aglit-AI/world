@@ -134,11 +134,31 @@ export function sculpt(plan,coarse){
     block(1.35,F+2.95,z,.28,.28,10.08,red);
   }
 
-  const startHall=positions.length;
+  // Gehaiden, facing Romon. Four lanterns on each long elevation and
+  // two on each return. https://fushimiinari-guide.com/gehaiden/
+  const startHall=positions.length,panes=[];
+  function lantern(x,z){
+    const y=H-1.54;
+    post(x,z,y+.29,.92,.022,ink);
+    for(const [dy,w,h] of [[.2,.52,.055],[.26,.36,.07],[.33,.18,.07],
+        [-.2,.42,.065],[-.26,.29,.06],[-.32,.09,.065]])
+      block(x,y+dy,z,w,h,w,ink);
+    if(!coarse)for(const r of [-1,1]){
+      for(const t of [-1,1])block(x+r*.17,y,z+t*.17,.04,.34,.04,ink);
+      block(x+r*.164,y,z,.028,.34,.023,ink);
+      block(x,y,z+r*.164,.023,.34,.028,ink);
+    }
+    panes.push([x,y,z]);
+  }
   const {x:X,deck:D,eave:H,crest:C}=plan.hall;
   // Five by three structural bays. Do not close the hall as a house.
   block(X,D-.77,0,10.24,1.36,14.06,stone);
-  block(X,D-.16,0,11.35,.32,14.68,wood);
+  const cap=coarse ? .0225 : 0;
+  block(X,D-.16+cap/2,0,11.35,.32+cap,14.68,wood);
+  for(const r of [-1,1]){
+    for(const z of [-5.14,-2.72,2.72,5.14])lantern(X+r*5.54,z);
+    for(const dx of [-2.98,2.98])lantern(X+dx,r*7.31);
+  }
   if(!coarse)for(let i=-22;i<=22;i++)block(X+i*.249,D,.0,.242,.045,14.65,i%2?0xa46343:0xad6941);
   for(const dx of [-4.47,-1.48,1.48,4.47]){
     for(const z of [-6.35,-3.93,-1.515,1.515,3.93,6.35]){
@@ -154,12 +174,28 @@ export function sculpt(plan,coarse){
     block(X,D+.7,s*7.08,11.5,.1,.12,red);
     for(let j=-5;j<=5;j++)block(X+j*1.08,D+.38,s*7.08,.105,.82,.105,red);
     // Three timber treads above a stone approach. The hillside hides extra courses uphill.
-    for(const [x,y,w,color] of approach(X,s,D))
-      block(x,y-.66,0,.35,1.32,w,color);
+    for(const [x,y,w,color,j] of approach(X,s,D))
+      tread(x,y,w,color,s,j);
     for(const r of [-1,1]){
       for(const h of [.31,.72])block(X+s*5.45,D+h,r*4.39,.106,.085,5.54,red);
       for(let j=0;j<7;j++)block(X+s*5.45,D+.4,r*(1.7+j*.89),.097,.85,.097,red);
     }
+  }
+  // The back of each tread abuts its taller neighbour. Emit only the
+  // exposed riser and side returns, including the timber/stone width change.
+  function tread(x,y,w,color,s,j){
+    const a=x-s*.175,b=x+s*.175,t=w/2,l=y-1.32;
+    const face=(u,h,v,k,r=-t,q=t)=>quad([u,h,r],[u,h,q],[v,k,q],[v,k,r],color);
+    face(a,y,b,y);
+    face(b,l,a,l);
+    face(b,y,b,y-(j===9?1.32:.17));
+    for(const z of [-t,t])quad([a,l,z],[a,y,z],[b,y,z],[b,l,z],color);
+    if(j===3){
+      face(a,l,a,y,-t,-1.53);
+      face(a,l,a,y,1.53,t);
+    }
+    // Lower back strip below the neighbouring tread (or the deck).
+    face(a,l,a,j===0?D-.32:l+.17,j===3?-1.53:-t,j===3?1.53:t);
   }
   roof(X,0,H,6.68,8.53,C-H);
 
@@ -202,7 +238,20 @@ export function sculpt(plan,coarse){
     }
   }
 
-  for(const [x,top] of steps(F))block(x,top-.62,0,.585,1.24,6.74,stone);
+  // Romon west flight: draw only exposed faces at the contact boundaries.
+  // https://inari.jp/en/wp-content/uploads/2016/09/sakuramon.jpg
+  const startFlight=positions.length;
+  for(const {west,east,top,bottom,frontLow,backHigh} of steps(F)){
+    const face=(x,y,u,v)=>quad([x,y,-halfFlight],[x,y,halfFlight],
+      [u,v,halfFlight],[u,v,-halfFlight],stone);
+    face(west,top,east,top);
+    face(east,bottom,west,bottom);
+    face(west,frontLow,west,top);
+    face(east,backHigh,east,bottom);
+    // The inner cheek face closes the lower eleven returns.
+    if(east>bank.east)for(const z of [-halfFlight,halfFlight])
+      quad([west,bottom,z],[east,bottom,z],[east,top,z],[west,top,z],stone);
+  }
   const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
   function batch(name,positions,colors){
     const g=new T.BufferGeometry();
@@ -210,47 +259,232 @@ export function sculpt(plan,coarse){
     g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
     g.computeVertexNormals();g.computeBoundingSphere();
     const mesh=new T.Mesh(g,mat);
-    mesh.castShadow=!coarse;mesh.receiveShadow=true;mesh.name=name;root.add(mesh);
+    mesh.castShadow=!coarse;mesh.receiveShadow=true;mesh.name=name;root.add(mesh);return mesh;
   }
-  batch('outer-hall',hallPoints,hallColors);
+  const hall=batch('outer-hall',hallPoints,hallColors);
+  const paper=new T.MeshLambertMaterial({color:0xe4caaa,emissive:0xffb452});
+  const lights=new T.InstancedMesh(new T.BoxGeometry(.32,.34,.32),paper,panes.length);
+  const matrix=new T.Matrix4();
+  panes.forEach(([x,y,z],i)=>lights.setMatrixAt(i,matrix.makeTranslation(x,y,z)));
+  lights.name='gehaiden-lanterns';
+  hall.add(lights);
+  root.userData.animateHall=(_x,_z,night)=>{
+    paper.emissiveIntensity=.04+.78*(typeof night==='number'?night:night?.value??0);
+  };
+  root.userData.animateHall(0,0,0);
+  // West stair approach, reviewed 2026-12-28. Shrinking the flight or
+  // adding a centre handrail would conflict with the open route in both views.
+  // https://inari.jp/en/map/ (Romon before Gehaiden)
+  // https://inari.jp/en/wp-content/uploads/2016/09/sakuramon.jpg
+  // https://souda-kyoto.jp/blog/00514.html (2021-11-10, oblique and fox)
+  // https://souda-kyoto.jp/blog/ea410e000000c9rx-img/1.jpg
+  // Existing gate axes, flanking stone margins, bronze-coloured upswept
+  // roofs and clipped planting. Widths, planting species, lamp heights and
+  // optical response are estimates. No survey of buried foundations.
+  const flight=batch('romon-west-flight',positions.splice(startFlight),colors.splice(startFlight));
+  root.userData.fitFlight=rise=>{
+    // Scale around the fixed top edge. Every return and contact scales too.
+    flight.scale.y=rise/treadRise;
+    flight.position.y=F*(1-flight.scale.y);
+  };
+  // Carry the upper tread to the posts, then through the clear opening.
+  // One contiguous top, with no transverse faces inside the joins.
+  for(const [west,east,w] of landing){
+    quad([west,F,-w],[west,F,w],[east,F,w],[east,F,-w],stone);
+    for(const z of [-w,w])
+      quad([west,F,z],[east,F,z],[east,F-seat,z],[west,F-seat,z],stone);
+  }
+  const end=(x,a,b)=>quad([x,F,a],[x,F,b],[x,F-seat,b],[x,F-seat,a],stone);
+  for(const side of [-1,1])end(-jamb,side*clear,side*halfFlight);
+  end(jamb,-clear,clear);
+  const startLamp=positions.length;
+  const ash=0xbebcb4,copper=0x426661;
+  // Lantern footing from -.39 to +.15, cap to +.38. Post to +1.83;
+  // brackets to +2.204, paper to +2.844 and roof lip at +2.927.
+  // A separate template at the local stone footing, cloned across the walk.
+  // The square post and bracket courses meet at their bearing faces.
+  block(0,-.12,0,.72,.54,.72,0x82817c);
+  block(0,.265,0,.55,.23,.55,ash);
+  block(0,1.105,0,.225,1.45,.225,red);
+  block(0,1.875,0,.32,.09,.32,vermilion);
+  block(0,1.99,0,.44,.14,.44,red);
+  for(const side of [-1,1]){
+    block(0,1.982,side*.272,.16,.11,.104,brass);
+    block(side*.272,1.982,0,.104,.11,.16,brass);
+  }
+  block(0,2.105,0,.77,.09,.77,dark);
+  block(0,2.177,0,.67,.054,.67,brass);
+  const low=2.204,high=2.844;
+  // Four framed light openings surround a single luminous core.
+  for(const side of [-1,1]){
+    for(const k of [-1,1])block(k*.292,(low+high)/2,side*.292,.056,high-low,.056,red);
+    for(const y of [2.33,2.71]){
+      block(side*.266,y,0,.024,.02,.528,ink);
+      block(0,y,side*.266,.528,.02,.024,ink);
+    }
+    block(side*.266,2.52,0,.024,.36,.021,ink);
+    block(0,2.52,side*.266,.021,.36,.024,ink);
+  }
+  block(0,2.884,0,.78,.08,.78,red);
+  block(0,2.959,0,.92,.07,.92,wood);
+  // Short east-west ridge. The corner tips rise above the dark fascia.
+  for(const side of [-1,1]){
+    const eave=(u,t)=>[u*(.77-.54*t),2.994+.42*t*t+.105*u**4*(1-t),side*.77*(1-t)];
+    for(let j=0;j<8;j++){
+      const a=j/4-1,b=a+.25;
+      const fascia=(u)=>{const p=eave(u,0);p[1]-=.067;return p};
+      quad(fascia(a),fascia(b),eave(b,0),eave(a,0),ink);
+      const soffit=u=>[.46*u,2.924,side*.46];
+      quad(soffit(a),soffit(b),fascia(b),fascia(a),wood);
+      for(let i=0;i<4;i++){
+        const t=i/4,v=t+.25;
+        quad(eave(a,t),eave(b,t),eave(b,v),eave(a,v),i===0?0x537972:copper);
+      }
+    }
+    for(const end of [-1,1]){
+      const centre=t=>[end*(.77-.54*t),2.994+.42*t*t,0];
+      for(let i=0;i<4;i++){
+        const t=i/4,v=t+.25;
+        if(i===3)tri(centre(t),eave(end,t),centre(v),copper);
+        else quad(centre(t),eave(end,t),eave(end,v),centre(v),copper);
+      }
+      quad([end*.46,2.924,0],[end*.46,2.924,side*.46],
+        [end*.77,3.032,side*.77],[end*.77,2.927,0],wood);
+      quad([end*.77,2.927,0],centre(0),eave(end,0),[end*.77,3.032,side*.77],ink);
+    }
+  }
+  block(0,3.454,0,.59,.08,.1,ink);
+  oval(0,3.569,0,.072,.075,.072,brass);
+  const lamp=batch('romon-stone-lantern-north',positions.splice(startLamp),colors.splice(startLamp));
+  const core=new T.Mesh(new T.BoxGeometry(.508,high-low,.508),paper);
+  core.position.y=(low+high)/2;
+  core.userData={glass:false,lightSource:true,estimated:true};
+  lamp.add(core);
+  const south=lamp.clone();
+  south.name='romon-stone-lantern-south';
+  root.add(south);
+
+  // Small clipped mounds immediately outside the stone edge, not a hedge
+  // across the forecourt. Use local grade for both sides of the flight.
+  const startBed=positions.length;
+  block(0,-.08,0,1.84,.4,.84,0x686862);
+  for(const [u,v,h,tint] of [[-.54,.03,.32,0x35533b],[.05,-.06,.38,0x426039],[.57,.04,.29,0x324a36]])
+    oval(u,.13,v,.41,h,.34,tint);
+  const bed=batch('romon-clipped-north',positions.splice(startBed),colors.splice(startBed));
+  const other=bed.clone();
+  other.name='romon-clipped-south';
+  root.add(other);
+  const border=new T.MeshLambertMaterial({color:ash});
+  const margins=[-1,1].map(side=>{
+    const geo=new T.BoxGeometry(bank.east-bank.west,1,bank.width);
+    const mesh=new T.Mesh(geo,border);
+    mesh.position.set((bank.west+bank.east)/2,0,side*(halfFlight+bank.width/2));
+    mesh.receiveShadow=true;
+    mesh.name='romon-granite-margin';
+    root.add(mesh);
+    return {mesh,initial:geo.attributes.position.array.slice()};
+  });
+  root.userData.fitWest=(side,foot,garden,west,east)=>{
+    (side<0?lamp:south).position.set(lampX,foot,side*lampZ);
+    (side<0?bed:other).position.set(bedX,garden,side*bedZ);
+    const {mesh,initial}=margins[side<0?0:1],geo=mesh.geometry,p=geo.attributes.position;
+    for(let i=0;i<p.count;i++){
+      const top=initial[3*i]>0?east:west;
+      p.setY(i,initial[3*i+1]>0?top:Math.min(west,east,F-2.1)-1.5);
+    }
+    p.needsUpdate=true;
+    geo.computeVertexNormals();
+    geo.computeBoundingBox();
+    geo.computeBoundingSphere();
+  };
+  for(const side of [-1,1])root.userData.fitWest(side,F-2.52,F-2.16,F-2.1,F-.12);
   batch('romon',positions,colors);
   root.rotation.y=plan.yaw;
   return root;
 }
 
 function* approach(X,r,D){
-  for(let j=0;j<10;j++)yield [X+r*(5.85+.35*j),D-.13-.17*j,j<3?3.06:3.32,j<3?0xa86439:0xaba399];
+  for(let j=0;j<10;j++)yield [X+r*(5.85+.35*j),D-.13-.17*j,j<3?3.06:3.32,j<3?0xa86439:0xaba399,j];
 }
 
-function* steps(floor){
-  for(let i=0;i<14;i++)yield [-5.96-.58*i,floor-.18*i];
-}
-
-export function contacts(plan,solids,origin,cx,cz,floor,delta=0){
-  const c=Math.cos(plan.yaw),s=Math.sin(plan.yaw),base=origin.y+floor;
-  function add(x,z,w,d,lo,top,more){
-    const y=x>10?base+delta:base;
-    solids.add(box(origin.x+cx+x*c+z*s,origin.z+cz+z*c-x*s,w/2,d/2,plan.yaw,
-      y+lo,y+top,more?'roof':'wall',more));
+const halfFlight=3.37;
+const lampX=-13.42,lampZ=4.34,bedX=-11.99,bedZ=5.06;
+const flightEnd=-5.67,treadRun=.58,treadCount=14,treadRise=.18;
+const bank={west:flightEnd-treadRun*treadCount,east:flightEnd-treadRun*3,width:.37};
+const jamb=2.25+.47,clear=1.93-.47,seat=1.45;
+const landing=[[flightEnd,-jamb,halfFlight],[-jamb,jamb,clear]];
+function* steps(floor,rise=treadRise){
+  const count=treadCount,run=treadRun;
+  for(let i=0;i<count;i++){
+    const east=flightEnd-run*i,west=flightEnd-run*(i+1);
+    const top=floor-rise*i,bottom=top-1.24*(rise/treadRise);
+    yield {west,east,top,bottom,frontLow:i===count-1?bottom:top-rise,
+      backHigh:i===0?top:bottom+rise};
   }
+}
+
+export function contacts(plan,solids,origin,cx,cz,floor,delta=0,node,ground){
+  const c=Math.cos(plan.yaw),s=Math.sin(plan.yaw),base=origin.y+floor;
+  function add(x,z,w,d,lo,top,more,y=base){
+    solids.add(box(origin.x+cx+x*c+z*s,origin.z+cz+z*c-x*s,w/2,d/2,plan.yaw,
+      y+lo,y+top,more?.noGrip?'smooth':more?'roof':'wall',more));
+  }
+  const hall=(x,z,w,d,lo,top,more)=>add(x,z,w,d,lo,top,more,base+delta);
   const {floor:F,deck:B,eave:E,crest:R}=plan.gate;
   const {x:X,deck:D,eave:H,crest:C}=plan.hall;
-  for(const [x,y] of steps(F))add(x,0,.58,6.74,y-1.24,y);
+  // Re-sample on the same terrain revision as the rest of the shrine.
+  // Gate-local elevations, including the side returns, are relative to floor.
+  const grade=(x,z,fallback)=>ground?ground(cx+x*c+z*s,cz+z*c-x*s)-floor:fallback;
+  // Fit the inherited fourteen treads to the actual lower apron each time
+  // terrain streams. The GSI section rises 36.59 to 39.82 m in 30 m,
+  // including the paved approach. The stairs span only its final steep part.
+  const apron=Math.max(...[-halfFlight,0,halfFlight].map(z=>grade(bank.west,z,F-2.52)));
+  const rise=Math.max(.005,(F-apron)/treadCount);
+  node?.userData.fitFlight?.(rise);
+  for(const {west,east,top,bottom} of steps(F,rise))
+    add((west+east)/2,0,east-west,2*halfFlight,bottom,top,{stair:true,noGrip:true});
+  for(const [west,east,w] of landing)
+    add((west+east)/2,0,east-west,2*w,F-seat,F,{noGrip:true,stair:true});
+  for(const side of [-1,1]){
+    const foot=grade(lampX,side*lampZ,F-2.52);
+    const garden=grade(bedX,side*bedZ,F-2.16);
+    const z=side*(halfFlight+bank.width/2),run=bank.east-bank.west;
+    const west=Math.max(F-rise*treadCount+.31,grade(bank.west,z,F-2.52)+.28);
+    const east=Math.max(F-rise*3+.31,grade(bank.east,z,F-.54)+.28);
+    node?.userData.fitWest?.(side,foot,garden,west,east);
+    add(lampX,side*lampZ,.72,.72,foot-.39,foot+.15,{noGrip:true});
+    add(lampX,side*lampZ,.55,.55,foot+.15,foot+.38,{noGrip:true});
+    add(lampX,side*lampZ,.225,.225,foot+.38,foot+1.83,{noGrip:true});
+    add(lampX,side*lampZ,.77,.77,foot+1.83,foot+2.927,{noGrip:true});
+    add(lampX,side*lampZ,1.54,1.54,foot+2.927,foot+3.494,{noGrip:true});
+    add(bedX,side*bedZ,1.84,.84,garden-.28,garden+.12,{noGrip:true});
+    add((bank.west+bank.east)/2,z,run,bank.width,Math.min(west,east,F-2.1)-1.5,
+      Math.max(west,east),{noGrip:true,sampleTop(px,pz){
+        const x=(px-origin.x-cx)*c-(pz-origin.z-cz)*s;
+        return base+west+(east-west)*Math.max(0,Math.min(1,(x-bank.west)/run));
+      }});
+  }
   for(const r of [-1,1]){
+    for(const x of [-2.25,2.25])
+      add(x,r*1.93,.94,.94,F-.895,F+.155,{noGrip:true});
     add(0,r*3.18,5,3.21,-1,B);
     add(-1.35,r*9.36,.27,9.83,-1,F+3.28);
     for(let j=0;j<=5;j++)add(1.35,r*(4.49+1.93*j),.23,.23,-1,F+3.28);
     add(0,r*9.36,5.3,10.28,F+2.83,F+3.28,{ridge:'z',rise:1.65});
     add(-6.46,r*4.16,1.81,1.66,-1.5,F+1.57);
-    for(const [x,y,w] of approach(X,r,D))add(x,0,.35,w,y-1.32,y);
+    for(const [x,y,w] of approach(X,r,D))hall(x,0,.35,w,y-1.32,y);
   }
   add(0,0,7.95,12.65,B-.33,B+.15);
   add(0,0,4.8,9.1,B,E);
   add(0,0,11.6,15.7,E-.45,E,{ridge:'z',rise:R-E});
-  add(X,0,11.35,14.68,D-1.45,D+.02);
+  hall(X,0,11.35,14.68,D-1.45,D+.0225);
+  for(const r of [-1,1]){
+    hall(X,r*7.08,11.5,.12,D,D+.79);
+    for(const t of [-1,1])hall(X+r*5.45,t*4.39,.106,5.54,D,D+.825);
+  }
   for(const dx of [-4.47,-1.48,1.48,4.47])for(const z of [-6.35,-3.93,-1.515,1.515,3.93,6.35])
-    if(Math.abs(z)>6||Math.abs(dx)>4)add(X+dx,z,.26,.26,D,H);
-  add(X,0,13.36,17.06,H-.45,H,{ridge:'z',rise:C-H});
+    if(Math.abs(z)>6||Math.abs(dx)>4)hall(X+dx,z,.26,.26,D,H);
+  hall(X,0,13.36,17.06,H-.45,H,{ridge:'z',rise:C-H});
 }
 
 export default {yaw:.071,gate:{floor:.08,deck:5.2,eave:8.7,crest:12.6},

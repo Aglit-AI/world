@@ -330,19 +330,21 @@ export function perth({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
     contact(0,0,14.34,15.72,.13);
     course(.13,1.125,14.31,11.36,grey);
     contact(0,0,14.31,11.36,1.255);
-    function pickets(a,b,u,v,y,h,n){
+    function pickets(a,b,u,v,y,h,n,sharedStart=false){
       const p=(t,k)=>[a+(u-a)*t,y+(h-y)*t+k,b+(v-b)*t];
       for(const k of [.11,.82])beam(p(0,k),p(1,k),.026,rail,.026,6);
-      for(let j=0;j<=n;j++){
+      for(let j=sharedStart?1:0;j<=n;j++){
         const t=j/n,w=j===0||j===n?.045:.014;
         beam(p(t,.035),p(t,.93),w,rail,w,5);
       }
     }
+    // Seven discrete runs. Keep the existing upper landing and apron.
+    const toe=7.84,landing=5.68,run=(toe-landing)/7,rise=1.125/7;
     for(const s of sides){
       for(let j=0;j<7;j++){
-        const rise=(j+1)*1.125/7,d=2.16-j*.308;
-        block(s*3.92,.13+rise/2,5.68+d/2,3.28,rise,d,j%2?grey:0xbab5a9);
-        contact(s*3.92,5.68+d/2,3.28,d,.13+rise);
+        const top=.13+(j+1)*rise,z=toe-(j+.5)*run;
+        block(s*3.92,(top+.13)/2,z,3.28,top-.13,run,j%2?grey:0xbab5a9);
+        contact(s*3.92,z,3.28,run,top);
       }
       block(s*6.36,1.12,3.71,1.58,2,7.88,masonry);
       block(s*6.36,2.169,3.71,1.61,.101,7.93,grey);
@@ -357,20 +359,54 @@ export function perth({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
       pickets(u,7.84,u,5.68,.13,1.255,14);
       pickets(u,5.68,u,3.14,1.255,1.255,15);
       contact(u,4.41,.1,2.54,2.185);
-      for(let j=0;j<7;j++)contact(u,7.686-.308*j,.1,.308,1.06+(j+.5)*1.125/7);
+      for(let j=0;j<7;j++)contact(u,toe-(j+.5)*run,.1,run,1.06+(j+.5)*rise);
       disk(s*6.26,4.46,2.218,10.34,.057,rail,.035,8);
       pebble(s*6.26,12.568,4.46,.077,.046,.077,wear);
       post(s*6.26,4.46,.065,12.56,2.2);
     }
-    // The central section curves outward between the two straight flights.
-    for(let j=-2;j<=2;j++){
-      const x=.91*j,z=7.49-.12*j*j;
-      block(x,.6925,z-.93,.918,1.125,1.86,grey);
-      contact(x,z-.93,.918,1.86,1.255);
-      pickets(x-.455,z-.12+x*.132,x+.455,z-.12-x*.132,1.255,1.255,6);
-      contact(x,z-.12,.93,.113,2.153);
+    // BGPA Dave Blumer axial view and VWMA 483768 / DSCF1891 detail.
+    // Three bowed treads below a darker inscription course. Curvature
+    // and going estimated from the frontal view, in the existing footprint.
+    const half=2.28,segments=16,dx=2*half/segments;
+    const edge=(x,j)=>toe-.104*x*x-.245*j;
+    const level=j=>j===4?1.255:.13+j*rise;
+    for(let i=0;i<segments;i++){
+      const a=(i-segments/2)*dx,b=a+dx;
+      for(let j=0;j<4;j++){
+        const h=level(j),top=level(j+1),l=edge(a,j),r=edge(b,j);
+        const p=j===3?landing:edge(a,j+1),q=j===3?landing:edge(b,j+1);
+        const tone=j===3?0x807e72:(i+j)%2?0xbab5a9:0xb6afa1;
+        face([[a,h,l],[b,h,r],[b,top,r],[a,top,l]],tone);
+        face([[a,top,l],[b,top,r],[b,top,q],[a,top,p]],tone);
+        if(!i)face([[a,h,l],[a,top,l],[a,top,p],[a,h,p]],tone);
+        if(i===segments-1)face([[b,h,r],[b,h,q],[b,top,q],[b,top,r]],tone);
+        // Keep support continuous to the landing, without crossing its edge.
+        const outer=(l+r)/2,inner=(p+q)/2;
+        contact((a+b)/2,(outer+inner)/2,dx,outer-inner,top);
+      }
     }
-    for(let j=0;j<12;j++)block((j-5.5)*.118,.688,7.507-.12*(j<2||j>9?1:0),.078,.19,.035,wear);
+    // Rail chords share endpoints. Rotate each contact along its chord.
+    for(let i=0;i<8;i++){
+      const a=(i-4)*2*dx,b=a+2*dx,l=edge(a,3)-.11,r=edge(b,3)-.11;
+      pickets(a,l,b,r,1.255,1.255,5,i>0);
+      contact((a+b)/2,(l+r)/2,Math.hypot(b-a,l-r),.09,2.185,Math.atan2(l-r,b-a),1.255);
+    }
+    // Fixed memorial lettering on the curved granite, in the same mesh.
+    const letters={
+      L:['060020'],E:['26060020','0313'],S:['260603232000'],
+      T:['0626','1610'],W:['0600132026'],F:['260600','0323'],
+      O:['0020260600'],R:['0006262303','0320'],G:['260600202313']
+    };
+    const inscription='LEST WE FORGET';
+    for(let i=0;i<inscription.length;i++){
+      for(const stroke of letters[inscription[i]]||[]){
+        const point=k=>{
+          const x=(i-(inscription.length-1)/2)*.187+(Number(stroke[k])-1)*.059;
+          return [x,.833+Number(stroke[k+1])*.035,edge(x,3)+.009];
+        };
+        for(let k=2;k<stroke.length;k+=2)beam(point(k-2),point(k),.009,0xd5ac61,.009,5);
+      }
+    }
     // Alternating granite courses and a projecting badge above the tablets.
     course(1.255,.32,5.37,5.37,grey);
     course(1.575,.383,4.88,4.88,grey,4.174);

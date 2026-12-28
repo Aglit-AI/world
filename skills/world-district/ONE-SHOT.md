@@ -1,41 +1,48 @@
 # One-shot World route prompts
 
-Copy the brief plus **one** role. Fill every bracket before dispatch. Keep the same site, route, dependencies and camera poses for later independent review. Assign separate receipt paths. No pilot result is implied.
-See the [active full district template](ONE-SHOT-PILOTS.md#full-district-template). The historical pilot prompts are archived evidence and must never be dispatched.
+## Site ownership and dispatch
+
+Before each dispatch, check the canonical site, aliases and active assignments. Record the artist, original chat ID and file ownership in the private site receipt. Never duplicate an active assignment. For follow-ups, always resume the original artist chat with only the changed requirement, receipt path and Dev build. Keep the existing claim, evidence and edits. If the chat cannot be located, record the gap and hold dispatch.
+
+Only for an unassigned site, the coordinator fills two fields in the block below. Include the exact property and address, existing owner, independent reviewer, one integrator, registered root, writable files, neighboring owners, dependencies, private receipt paths, evidence, baseline Dev build and start/look coordinates in that record. Missing evidence belongs in the record as a gap.
+
+```text
+Complete one World building | [canonical ID] | [claim and evidence path]
+
+Do NOT message the coordinator, send progress, or ask for review on completion. Finish independently and leave evidence only in the assigned private receipt, or the task's own result when read-only. Record blockers there. Never dispatch downstream.
+
+Own this whole property from the street through every supported public floor and back. Reuse the existing assignment and prior work. Read the registered World AGENTS.md, CONTRACT.md and skills/world-district/{SKILL.md,ONE-SHOT.md}, including the artist checklist. Confirm the identity against the address, rendered module and map. Respect sync holds, adjacent owners and assigned files. Use only the live registered project. Preserve concurrent work and save complete files atomically.
+
+Capture the baseline approach. Check the exact footprint, parts, entrances, terrain and open building fields against dated plans, photos, accessibility guides and actual Street View poses. Inventory every floor, public room and connector before drawing. Record sources, scale anchors, estimates and gaps separately. Respect private boundaries. Never invent access.
+
+Build one continuous site. Join the street, accessible approach, grade, stairs and landscaping to the exterior and every public entrance. Match shape, roof, finishes, columns and bays. Cut each opening once through the wall and collision. Use the real door mechanism, moving contacts, sill and clear width. Keep glass transparent where supported, with proper framing, depth and reflections. Keep rooms visible through glazing and skylights without crossing a trigger. Preserve terrain, ordinary camera culling and floor support.
+
+Connect every supported public level, including basements, mezzanines and public parking. Build landings, stair runs, rails, staffed counters, rooms, public facilities, furniture, usable seats, artwork, signs and actual lit fixtures. Align collision, accessible routes, working lifts, minimap and expanded floor maps to the same geometry. Keep the player supported during streaming. No scene swaps or automatic relocation.
+
+### Local outfits belong in the lore pass
+Design wearable outfits for characters alongside the local stories. Check dated photos from multiple angles and sources for clothing suited to the place, season, activity and period. Build reusable garment pieces, textures, colors and accessories with the existing avatar wardrobe and equip them on appropriate characters. Include player-wearable variants where supported. Preserve individual variation and never assign clothing by inferred ethnicity or make ceremonial dress a regional default. Record sources, outfit IDs, wearers and uncertainty in the private receipt. Inspect fit and clipping while walking, sitting, working and dancing in daylight and after dark. Check that the garments stay visible on approach and work with existing equipment.
+
+In one isolated Chrome tab open http://localhost:8801/src/guestQA.html?start=LAT,LON&look=TARGET_LAT,TARGET_LON&fps=24&audio=0&meter=1#dev using the claim coordinates. Check the build and credentialless guest frame. Use only the assigned QA slot. Press Play. For the unchanged World guest prompt covered by standing approval and confirmed eligibility, accept the standard Terms, acknowledge Privacy, leave optional analytics off, press Continue and verify Solo. Never sign in, change the player's session or accept another agreement. If blocked, record the exact step and build. Do not bypass isolation or launch duplicate tabs.
+
+Walk in from both sides of the street. Cross every public entrance both ways without a prompt. Check leaf travel, obstruction, reversal and closure. Strafe beside glass before entry, inside looking out and after exit by day and night. Walk every supported floor and stair both ways. Call each public lift, board, ride to every served stop, exit onto supported floors and ride back. Check the moving car, doors, collision, headroom, map level and return route. Verify seating, facilities and adjoining paths. Compare the rotating minimap and expanded map to each actual doorway, staircase and lift landing. Repeat after streaming out and back. Compare cold and warm arrivals and record stalls separately from missing geometry.
+
+Fix failures at their source, verify the served module and caller, then repeat the failed walk and neighboring controls. Continue through the full building. A plan, research, artwork, one repaired feature, a stationary gap in place of a working door, missing floors, unproven lift travel or an untested route leaves the task incomplete. When blocked, save progress, continue independent work and give the precise remaining dependency and next action. Do not open duplicate jobs.
+
+Leave one summary under 900 characters in the assigned private receipt, or the task result for read-only work. Include ID, owner, paths, saved and served SHA-256, Dev revision and pose, visual difference, floor-by-floor walk results and first remaining defect. If an adjacent owner controls a missing connection, name that owner and shared boundary. Keep full evidence in the existing private record. Separate research, implementation, delivery, walk and independent review. Close only your own temporary tab when finished. Never certify your own work, publish or release.
+```
 
 ## Required brief for either role
 
-```text
-Site [district, name, canonical ID, model slot, floor map ID]
-Deliverable [one continuous world, exterior owner, physical openings, shared coordinates and uninterrupted return path]
-People [one artist] / [different shared reviewer] / [adjacent file owners]
-Moving views [repeated jambs, helper and owner, inner reveals, hinge and floor clearances, both directions]
-Staffing [documented counters, staff, purposeful routines, seated study, unique IDs, pose and player seating checks]
-Lights and activity [fixture inventory, registered emission, illumination budget, matched day/night poses, grounded people and activities]
-Authored location [site ID, map placement, arrival pose, doorway, floor, departure and neighboring controls]
-Optional soundtrack [authorized music owner, existing track ID or none, actual entry gate and request evidence]
-Popular [all actively worked-on visitable area epicenters including work in progress, expected IDs, actual arrivals, no visible tier or draft indicators]
-Artwork registry [zone and floor inventory, installation IDs, credit() and rights, anchors, M after mounting, search and inspection evidence or UNKNOWN]
-Artist minimap gate [3D envelope, rotating outdoor outline and courtyards, yellow access markers, expanded map, every floor, labels, entry, exit and reload evidence or UNKNOWN]
-Map [reviewed geometry and level, arrival ID and pose, competing POI, approach, boundary, exit and outside control]
-Context [neighboring footprint IDs, below-grade connections, paths, access, planting, registered grade sections and actual LiDAR coverage]
-Every building [ID, researcher name defaulting to artist, sources and gaps, grounded fictional guide, dialogue key, actual line, anchor and in-world delivery evidence]
-Failure [observed symptom, exact floor and local coordinates, direction] vs [expected behavior]
-Walk-in QA [automatic both ways, no Enter or draft UI, continuous pose and visibility, explicit map actions only, confidence and sources retained privately]
-Entrances [assigned IDs or facade and floor bounds to inventory, exterior owner, permanent opening, live contacts and motion hooks]
-Route [street → landmark/sign → sill → rooms and connected floors → exit → reverse]
-Protect [neighboring route, thresholds, structures above/below and known clearances]
-Evidence [prior ownership/audit and receipts, dated plans/pages, access guide, exact photo sources]
-Poses [two Street View links with headings] [matching Dev guest start/look links, camera heights and pitch]
-Build [synced World root, live Dev URL, baseline revision and frames or known gaps, target revision or current Dev]
-Scope [named site files available to artist] [read-only dependencies, live import path and load trigger]
-Review access [reserved device/tab or unavailable] [artist receipt path] [reviewer receipt path] under tools/_local/workspace/reviews/
+Use the assignment above and the applicable role checklist below. These are acceptance checks within the same claim. Use the existing private record for evidence and corrections. The independent reviewer repeats the route on the delivered revision with game files read-only, then returns failures to the same owner.
 
+```text
 Mandatory deliverable for every site and every role. Deliver one continuous world in one connected coordinate space. Build and repair the single registered site in place. The street, grounds, shell, public interiors, stairs, lifts and exits must physically join at their measured positions. Separate exterior and interior files or groups only for organization. Attach the interior directly to the exterior’s persistent openings and floor datums. Loading a room must never change the exterior, transfer the player, switch scenes or change the travel path. No alternate models, placeholders, duplicate buildings, distance versions, replacement geometry or hidden jumps. If a connection cannot be built, retain the verified site and report the exact gap. Never simulate completion.
 
 The exterior owns permanent cuts through the shell and collision, and the one live door assembly and its contacts. Keep object, material and contact identity across all views and loads. Only the authored moving transforms change. Near and far are camera checks on that same world. Prove continuity with the exterior owner, anchor coordinates, opening IDs, connected floor elevations, live object and contact evidence and an uninterrupted round trip in both directions. Verify a pause and reversal during slow loading. Fail a discontinuity and mark missing evidence UNKNOWN. This requirement takes precedence over all examples, nested templates and earlier guidance.
 
-Read skills/world-district/SKILL.md acceptance checks. Work through delivery in one turn without follow-up or DMs. Use only synced World. Preserve others’ edits. No test runners, commits, releases, restarts, automation, user sessions, sign-in or agreements. Close only your own temporary tab.
+Before modeling any site, every artist must inspect the official site and approach maps and open the actual current public floor plans for each building and level. Follow “Demonstrate floor-plan alignment for every public interior” in skills/world-district/SKILL.md. Link each floor to the publisher, direct URL, page, revision year and basis, entrance and two fixed anchors in the existing receipt. Separate mapped facts from estimates and unknowns. Record unavailable sheets and the dated evidence used for inferences. A directory, pin or game map alone cannot justify a room or route.
+
+Apply the Building verification gate and Required acceptance checks in skills/world-district/SKILL.md. Work through verification within the existing assignment. Follow Share lightweight Dev reviews for guest consent. Use only synced World. Preserve others’ edits. No test runners, commits, releases, restarts, automation, user sessions or sign-in. Close only your own temporary tab.
 
 Discover people independently for each site. Start with the place, its former names and activities, even if the prompt names people. Search across eras in archives, faculty histories, alumni interviews, oral histories, staff records, creator credits, local arts coverage and community accounts. Seek former students and staff, faculty, creators, local artists and community voices beyond the supplied names. For each candidate record the original source URLs, dates, specific place connection, evidence and confidence. Distinguish a documented event in this room or building from a general affiliation. If no connection is supported, record the search gap without forcing a name. Weave corroborated public facts into a fictional guide’s concise text where relevant. Never quote, impersonate or animate the real person.
 
@@ -56,6 +63,8 @@ In play, observe a complete activity cycle, approach each counter, use seating a
 Every building, regardless of size, fame or name, requires an assigned lore researcher and a grounded fictional guide who actually delivers building-specific dialogue in the served world. Record a named owner per canonical building ID. The route artist is the default researcher and integrates the dialogue even when a separate researcher is named. Reuse a nearby guide where appropriate, with a distinct, reachable conversation for each site. Ground the person on a stable walkable public surface, outside when access is restricted. Keep the route clear. Never imply a personal connection or visit without evidence.
 
 For every building, record the research owner, sources, confidence, guide ID, world or indoor floor anchor, dialogue key, actual localized line, trigger, served revision and independent interaction evidence. Verify that a player hears or reads that building’s line on foot and while mounted, including after re-entry. A research packet, unused string, generic district greeting or guide spawn alone cannot pass. If lore is scarce, use a verified site-specific observation and keep the research gap explicit. If no safe placement or supported line is available, record the missing evidence and owner, mark delivery incomplete and never invent a story. Report buildings with verified dialogue against the entire building inventory.
+
+Follow SKILL.md’s local outfit rule during lore research, wardrobe creation and movement checks.
 
 Apply SKILL.md’s area lore and fictional guide rules to every area. Read original campus or local news, archives and relevant Reddit threads for traditions, unusual student memories and documented creator or public figure connections. Record exact URLs, dates, confidence, corroboration and gaps. Separate anecdotes from facts. Never copy posts, invent quotes, visits or endorsements. Use only original fictional guides. Real public figures and creators are factual text mentions only. Never animate public figures or recognizable copyrighted characters.
 
@@ -111,7 +120,7 @@ Mandatory in-game minimap gate for every artist and every assigned site. Inspect
 
 On foot outside, compare the registered 3D envelope at grade to the rotating outdoor minimap and expanded map (M). Match at least two corners and an entrance at multiple headings and distances. Trace wings, detached parts, courtyard holes, recesses, passable paths and neighboring boundaries. Confirm each yellow access marker stays attached to the actual usable doorway and approach while moving and rotating. Verify correct building labels, orientation and readable player position. Fail missing outlines, filled courtyards, displaced or duplicated markers and stale or detached entrances.
 
-Enter and exit through each public doorway in both directions. On every public floor compare the actual walkable rooms, walls, voids, doors, stairs, lifts, labels and player position on both the rotating minimap and expanded floor map. Check the physical floor change, then leave and confirm the outdoor outline, markers and labels return without stale indoor content. Recheck after streaming away and returning. Never move the player to inspect a map.
+Trace the actual main and window-side rooms from the sheets. Match each clear bay to the right room, cut the wall through and verify the view both ways without opaque backing or duplicate glass. Preserve documented privacy treatments. Walk every public doorway in both directions on a connected route. Compare walls, voids, stairs, lifts and player position on the rotating minimap and expanded floor map. Verify room labels inside the corresponding boundaries and door labels at the actual openings on the right floor. Check physical floor changes, outdoor map restoration on exit and a return after streaming. Never move the player to inspect a map.
 
 In the private receipt record artist, site and opening IDs, served build and map revision, coordinates, headings, floor IDs, paired 3D and map frames, expected versus observed alignment and a result per stage. Record FAIL for an observed mismatch. If access is unavailable or a view is missing, record UNKNOWN (unverified), the blocker and exact route for a repeat. Respect tab reservations and access restrictions. Never open an extra tab or infer a pass. The artist owns this gate and the independent reviewer repeats it before clearance.
 
@@ -131,6 +140,8 @@ Save your private receipt even if blocked. Record role, owner, site, sources act
 ARTIST | Deliver one continuous world through exit and return. Attach the interior in place to the exterior-owned permanent openings, doors and contacts. Preserve that same site throughout the walk. Check existing claims, previous fixes and live source before editing. In one temporary reference tab inspect the photos and both actual Street View angles before drawing. Verify snapped positions, headings and imagery dates. Close it after use. No extra game tab. Reuse matched baseline frames and hand off both poses to the reviewer.
 
 Staff every documented reception and circulation desk and service counter at its actual location. Show seated study in libraries and varied purposeful activity. Check furniture contact, unique NPC IDs and usable player seats after re-entry. No generic idle crowd.
+
+Follow SKILL.md’s local outfit rule during lore research, wardrobe creation and movement checks.
 
 Deliver a working conversation for every building. Own the research unless a named lore researcher supplies the private packet. Verify proposed lines against that packet. Keep dialogue short, original, localized and tied to the landmark. Bind stable guide IDs to safe walkable positions, inside to a floor and room. Keep bodies, patrols and prompts clear of all routes and door sweeps. Support conversation while mounted, cooldowns and clean unload. Use local activation without world scans. Hand off exact anchors, evidence gaps and performance measurements.
 
@@ -160,7 +171,7 @@ Repeat the diagonal and grazing walk along the jambs from both ends during door 
 
 Independently reconcile every zone and floor against the registry. Repeat M after mounting each work, title, artist and tag search, floor filtering and inspection on foot and while riding. Reject duplicate IDs, missing credits for known artists and broken aliases. Keep unsupported items UNKNOWN.
 
-Independently repeat the artist minimap gate. Compare the registered 3D envelope, rotating outdoor outline, courtyard holes and yellow access markers with the expanded map in play. Check every floor on both maps, labels, entry, exit and reload. Save paired evidence or mark UNKNOWN.
+Independently reopen the cited sheets and repeat the artist minimap gate. Trace the entrance to each main and window-side public room and back. Reject blocked glass, disconnected doors and labels across walls or floors. Compare the registered 3D envelope, rotating outdoor outline, courtyard holes and yellow access markers with the expanded map in play. Check every floor on both maps, labels, entry, exit and reload. Save paired evidence or mark UNKNOWN.
 
 Reconcile every active visitable area epicenter with Popular, including work in progress. Reject visible Tier 0 badges or draft UI. Compare the live authored override to the physical approach, door, floor, departure and neighboring labels. Check zero premature building requests and the correct music owner across entry and exit. Keep listening and source evidence separate.
 
@@ -176,3 +187,26 @@ For each door ID, independently verify permanent shell geometry and identity of 
 
 If visual access fails, inspect dimensions and loading conditions in served source and record the precise limit. Invalidate stale results after dependency changes. Write only your reviewer receipt. Route failed checks to the same artist through that receipt with exact reproduction steps. Keep unknowns open for review. Never promote without current independent proof.
 ```
+
+### Check adjacent levels in one continuous scene
+
+Before declaring a site ready, keep the entire building and neighboring interiors present. In a common coordinate frame compare every buried wall, ceiling, fixture and collision surface against the lowest outdoor walking surface above it. Sample terrain triangle corners, stair toes, changes of slope, side returns and terrace edges. Record worst penetration, minimum indoor clearance and coordinates before and after. Respect mapped extents. Flag any inferred dimensional change. A hidden basement can mask an intersection like the Gardner ceiling crossing Doe’s steps.
+
+Give each visible floor one finished surface. Recess hidden wall caps and remove overlapping ceilings rather than stacking material planes. Check Moffitt-style fine black seams from oblique angles while moving, inside and outside. Verify both walking directions and adjacent floors after all interiors load. Revisit after leaving. Never change the scene by distance to pass review.
+
+Report the served revision and precise start/look coordinates. Check the actual Popular spawn as well as the edited parcel. Mark unavailable shots and walks unknown. A saved patch, a named landmark, or a single working doorway cannot certify a neighborhood.
+
+### Interior maps belong to the building
+
+Every building assignment includes a map for each floor, including entrances, basements, parking, mezzanines and usable roof levels. Research and cite each plan by URL, publisher, year or unknown, date accessed, confidence and reason. Mark surveyed, mapped, photo-inferred and unresolved boundaries separately in the source. An inferred current-room outline preserves navigation while the place is in progress. It does not count as a complete floor plan. Never convert a monument or inaccessible void into a fictional visitor space.
+
+Construct each floor, its opening dimensions, reachability, movement surfaces and map from the same local frame. Check the minimap on entry and each change of level. Open M on each floor. Match the player, exits, stairs, lifts, accessible paths, restrooms, rooms, tenants and art with what is present. Walk in and back from each public doorway. Record evidence, failed paths and inaccessible floors. Avoid invented signs.
+
+Use the actual Popular arrival after all streamed layers settle. Compare a screenshot with the exact-site references. Check for blank landmarks, shader errors, generic buildings inside stairs and courts, railings cut by slabs and unregistered seats or paths. A nearby edit cannot pass the arrival check. Keep reference, rendered screenshot, route and Dev build together.
+
+### Continuous routes and streaming
+
+- Check both faces of each passage, including inner courtyard walls. Keep the surveyed rings and cut both openings. Walk past the inner arch and back without climbing the door. Keep M on the same building through enclosed open-air courts. In rain, verify dry covered interiors and precipitation under open sky.
+- Pair every interior interval on faceted floor scans and preserve voids. Draw continuous floor fills with real wall and partition outlines. Keep picking strips out of room labels. Show seats as furniture at their actual scale without a second oversized marker per seat.
+- Transform mounted contacts into plan coordinates, including furniture and doors in their open pose. Give each stair a shared connection ID and reciprocal destinations at the actual landings. Check counter access, thresholds and return routes against the walk. Resolve access warnings at their source.
+- During disposal, release owned resources without changing the child list being traversed. After streaming the block out and back in, recheck the building, doors, indoor map and console.

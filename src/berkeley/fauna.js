@@ -33,7 +33,7 @@ export function fauna(roads,ground,origin,blocked,root){
   function clear(x,z){
     const surface=roads.surface(x,z);
     return surface!=='water'&&surface!=='hard'&&surface!=='snow'&&surface!=='court'&&
-      !blocked(x,z)&&roads.clearSite(x,z,.51);
+      !blocked(x,z)&&roads.clearSite(x,z,.51)&&!roads.indoorHabitat(x,z,ground(x,z),.51);
   }
   function safe(q,kind){
     return roads.campusRange(q,-q.reach,q.reach,kind==='butterfly'?.85:.42);
@@ -67,7 +67,7 @@ export function fauna(roads,ground,origin,blocked,root){
   }
   function update(x,z,animals,campus,home,c){
     if(!root)return;
-    const revision=roads.generation+(home&&campus ? roads.waterVersion+roads.maskVersion : 0);
+    const revision=roads.habitatVersion()+(home&&campus ? roads.waterVersion+roads.maskVersion : 0);
     // Authored residents supplement both survey and live observation pools.
     for(const {id,name,routes} of campusResidents){
       let p=pools.get(id);

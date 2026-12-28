@@ -578,9 +578,47 @@ export function straits({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       break;
     }
     case 'straits-cenotaph':{
-      repeat(5,i=>B(0,.18+i*.35,0,11-i*.83,.36,7.9-i*.84,stone));
-      K(0,0,10.6,7.6,1.71);
-      B(0,2.24,0,7.1,1.11,4.24,ivory);
+      // Padang elevation: two flights split each of the five dated risers.
+      // Widths estimated from the NHB front view within the existing 11 m span.
+      const inner=1.42,outer=3.2;
+      repeat(5,i=>{
+        const half=(11-i*.83)/2,front=(7.9-i*.84)/2,nose=front-.21;
+        const low=i ? .36+(i-1)*.35 : 0,top=.36+i*.35,mid=(low+top)/2;
+        // Keep the central and end blocks full height. Each horizontal face
+        // owns its support, with no full-height slab beneath the stair cuts.
+        function tread(left,right,back,edge,y){
+          F([[left,y,edge],[right,y,edge],[right,y,back],[left,y,back]],stone);
+          K((left+right)/2,(back+edge)/2,right-left,edge-back,y,0,low);
+        }
+        function riser(left,right,z,bottom,y){
+          F([[left,bottom,z],[right,bottom,z],[right,y,z],[left,y,z]],stone);
+        }
+        function cheek(x,back,edge,bottom,y,normal){
+          const face=[[x,bottom,edge],[x,bottom,back],[x,y,back],[x,y,edge]];
+          F(normal>0?face:face.reverse(),stone);
+        }
+        if(!i)F([[-half,0,-front],[half,0,-front],[half,0,front],[-half,0,front]],stone);
+        tread(-half,half,-front,nose,top);
+        riser(half,-half,-front,low,top);
+        tread(-inner,inner,nose,front,top);
+        riser(-inner,inner,front,low,top);
+        for(const s of S){
+          const a=s*inner,b=s*outer,c=s*half;
+          const left=Math.min(a,b),right=Math.max(a,b);
+          tread(left,right,nose,front,mid);
+          riser(left,right,front,low,mid);
+          riser(left,right,nose,mid,top);
+          cheek(a,nose,front,mid,top,s);
+          cheek(b,nose,front,mid,top,-s);
+          tread(Math.min(b,c),Math.max(b,c),nose,front,top);
+          riser(Math.min(b,c),Math.max(b,c),front,low,top);
+          cheek(c,-front,front,low,top,s);
+        }
+      });
+      // Seat the plinth on the last course, retaining the original upper datum.
+      const seat=1.76,cap=2.795;
+      B(0,(seat+cap)/2,0,7.1,cap-seat,4.24,ivory);
+      K(0,0,7.1,4.24,cap,0,seat);
       repeat(13,i=>B(0,3.17+i*.88,0,6.37-i*.15,.873,3.96-i*.093,ivory));
       B(0,14.58,0,5.61,.63,3.56,stone);B(0,15.94,0,4.31,2.24,2.9,ivory);
       B(0,17.25,0,4.97,.41,3.31,stone);B(0,17.69,0,4.37,.51,2.92,ivory);

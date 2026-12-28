@@ -95,6 +95,29 @@ export async function browseArt(offset,size,signal){
 // Do not queue subsequent records until the previous area has been installed.
 export async function* localArtBatches(i,j,signal){
   i=((i%N)+N)%N;
+  // Stream the arrival group on its own tile first. A failed local import
+  // falls through to the ordinary directory, including these same IDs.
+  let priority;
+  if((i===11642&&j===6918)||(i===3678&&j===7295)){
+    signal?.throwIfAborted();
+    const jaipur=i===11642;
+    const local=await (jaipur?import('./deccanArt.js'):import('./magueyArt.js')).catch(()=>null);
+    signal?.throwIfAborted();
+    const works=jaipur?local?.deccanArt:local?.magueyArt;
+    const keys=jaipur?[102878289,10891527698,10891551241,1172205346,705888124]:
+      [4143247400,4143247395,4143247396,4143247397,4143247399,4478203257];
+    const first=[];
+    for(const key of keys){
+      const id=(jaipur?'deccan-':'maguey-')+key,work=works?.[id];
+      if(work&&(jaipur||work.model==='maguey'))first.push([id,work]);
+    }
+    if(first.length){
+      const nearby=await translatedRows(first,signal).catch(()=>first);
+      signal?.throwIfAborted();
+      priority=new Set(nearby.map(([id])=>id));
+      yield nearby;
+    }
+  }
   // The Panhandle has an authored landscape attached to the installation.
   // Let this one near tile draw it directly from its source even when
   // directory pages are unavailable. Keep the atlas and journal ID intact.
@@ -123,7 +146,7 @@ export async function* localArtBatches(i,j,signal){
     for(let n=0;n<ids.length;n+=count){
       signal?.throwIfAborted();
       const rows=await records(d,ids.slice(n,n+count),signal);
-      const pending=resident?rows.filter(([id])=>id!==resident):rows;
+      const pending=priority?rows.filter(([id])=>!priority.has(id)):resident?rows.filter(([id])=>id!==resident):rows;
       if(pending.length)yield pending;
     }
     if(ids.length<1024)return;

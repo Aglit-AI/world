@@ -257,6 +257,13 @@ export function roadSurface(T,city,ground,lighting,frameInfo,streetIndex){
     for(const w of widths)if(w>=7&&w<=12)stroke(w,w+3.9,slabs?'#d3cfc5':'#c9bdab',true);
     for(const w of widths)stroke(w,w+.5,w>=5?'#97999e':'#aaa69c');
     for(const w of widths)stroke(w,w);
+    // Site-specific inlay belongs to the road surface. Keep streamed
+    // ownership clipped to the same cells as the underlying plaza.
+    for(const [plaza,areas] of plazas)if(plaza.finish){
+      ctx.save();ctx.beginPath();
+      for(const p of areas)ctx.rect(p.x0,p.z0,p.x1-p.x0,p.z1-p.z0);
+      ctx.clip();plaza.finish(ctx);ctx.restore();
+    }
 
     const map=new T.CanvasTexture(canvas);
     map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;

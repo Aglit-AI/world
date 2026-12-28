@@ -3,7 +3,8 @@
 // onto the upper (Soda Hall) side of this sloping block.
 import * as T from 'three';
 import {box as solid,round,doorLeaf} from '../climb/solids.js';
-import {registerCampusArt} from './publicArt.js';
+import {artworks,registerCampusArt} from './publicArt.js';
+import {facultyGlade,facultyGladeWorks} from './facultyGlade.js';
 import {miniature} from './miniatures.js';
 import {shopSigns} from './signs.js';
 import {waterDetail} from './waterDetail.js';
@@ -18,6 +19,8 @@ export function addNorthside({city,ground,offset,store,points,trees,survey}){
   else mark('Rondo II',rondoX,rondoZ);
   trees=trees.filter(([x,z])=>Math.hypot(x-poolX,z-poolZ)>coping);
   gladeMedallions(city,ground);
+  Object.assign(artworks,facultyGladeWorks);
+  facultyGlade(city,ground,offset,store,registerCampusArt);
   mark('Hearst Mining Circle',poolX,poolZ+coping+1.95);
   const outline=survey.buildings.find(p=>p[2]==='Etcheverry Hall')?.[7];
   if(!outline)return trees;

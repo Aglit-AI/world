@@ -156,8 +156,14 @@ export function neighborhood(frame,roads,ground,origin,blocked,preview=false,bui
     const sky=conditions(G.sys.real,G.time.hours);
     let supplement;
     if(!preview&&!live&&globalThis.DecompressionStream&&!navigator.connection?.saveData){
-      if(residents.birdsOnly&&sky.night>.5)supplement='Insecta';
+      // Keep one supplementary request. Rotate an underserved group only
+      // when the lookup cell changes, so the request cache stays effective.
+      const mammals=residents.needsMammals;
+      const alternate=(Math.round(lat*100)+Math.round(lon*100))%2===0;
+      if(mammals&&alternate)supplement='Mammalia';
+      else if(residents.birdsOnly&&sky.night>.5)supplement='Insecta';
       else if(residents.needsBirds&&sky.day>.05)supplement='Aves';
+      else if(mammals)supplement='Mammalia';
     }
     // Wait for the area result before starting a live lookup. Otherwise
     // the survey request and its fallback start two sets of lookups.

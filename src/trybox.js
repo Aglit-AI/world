@@ -1,7 +1,7 @@
 // Quick quest travel. Rebuild only on open, from current objective progress.
 import { G, emit, on, questState, questStep, objectiveMarker, objectiveTarget } from './core.js';
 import { QUEST_ORDER, QUESTS, NPCS, SHARDS, CHESTS, CAMPS } from './data.js';
-import { account } from './account.js';
+import { account, dreamSelected } from './account.js';
 import { t } from './i18n.js';
 import { locationKey } from './berkeley/atlas.js';
 import { HUNT_SLATE } from './huntdata.js';
@@ -96,34 +96,12 @@ export function buildQuestList(host, resume, questDetail, rounds) {
     return group;
   }
   function travelButton(name, point, id) {
-    const go = node('button', G.sys.real ? t('questList.dream', 'To Dream Land') : t('questList.teleport', 'Teleport'));
+    const go = node('button', t('questList.teleport', 'Teleport'));
     go.setAttribute('aria-label', t('questList.destination', '{action} · {name}', { action: go.textContent, name }));
-    go.onclick = async () => {
-      if (!G.sys.travel && !G.sys.real) return emit('toast', { text: t('questList.travelLoading', 'Travel is still loading.'), kind: 'info' });
+    go.onclick = () => {
+      if (!dreamSelected || G.sys.real) return;
+      if (!G.sys.travel) return emit('toast', { text: t('questList.travelLoading', 'Travel is still loading.'), kind: 'info' });
       if (G.sys.net?.inHouse()) return emit('toast', { text: t('questList.return', 'Return to the island first.'), kind: 'warn' });
-      // Quest coordinates belong to Dream Land. Leave the geographic frame first.
-      if (G.sys.real) {
-        const origin = G.sys.real;
-        go.disabled = true;
-        go.textContent = t('questList.loading', 'Loading Dream Land…');
-        const ready = await G.sys.prepareDream();
-        // Closing or reopening the list cancels travel during the download.
-        if (!go.isConnected || G.sys.real !== origin) return;
-        go.disabled = false;
-        go.textContent = t('questList.dream', 'To Dream Land');
-        if (!ready) return emit('toast', { text: t('questList.retry', 'Could not load Dream Land. Try again.'), kind: 'warn' });
-        if (G.sys.net?.inHouse()) return;
-        resume();
-        emit('ui:world');
-        // Give the room welcome a chance to restore its spawn before
-        // selecting the quest destination, as with travel from the map.
-        const until = performance.now() + 2500;
-        do {
-          await new Promise(requestAnimationFrame);
-          if (G.sys.real || G.mode !== 'play') return;
-        } while ((G.sys.net?.status === 'connecting' || !G.sys.travel) && performance.now() < until);
-        if (!G.sys.travel) return;
-      }
       if (G.sys.travel.pick('at:' + point.x + ',' + point.z) !== 'go') return;
       if (id) G.sys.quests.trackQuest(id);
       if (box.isConnected) resume();
@@ -167,13 +145,15 @@ export function buildQuestList(host, resume, questDetail, rounds) {
   goal(t('questList.party', 'Form a party'),t('questList.partyHint', 'Invite another player or accept their invitation.'),done&1,t('questList.players', 'Players'),party);
   goal(t('questList.discover', 'Find a new place together'),t('questList.discoverHint', 'Add a new place to your World passport while in a party.'),done&2,partySize>=2?t('menu.map', 'Map'):t('questList.players', 'Players'),partySize>=2?()=>emit('menu:open',{menu:'map'}):party);
 
+  // Story quests, rounds and field trips use Dwamptopia coordinates.
+  if (!dreamSelected || G.sys.real) return;
   for (const state of ['active', 'available', 'done']) {
     const list = QUEST_ORDER.filter(id => QUESTS[id] && questState(id) === state);
     if (!list.length) continue;
     const parent = state === 'done' ? fold(box, t('questList.completed', 'Completed · {count}', { count: list.length })) : box;
     if (state !== 'done') {
       const title = state === 'active' ? t('questList.active', 'In progress') : t('questList.available', 'New quests');
-      box.append(node('h4', G.sys.real ? t('questList.dreamGroup', 'Dream Land · {title}', { title }) : title));
+      box.append(node('h4', title));
     }
     for (const id of list) {
       const q = QUESTS[id], giver = NPCS[q.giver], step = questStep(id), progress = G.quests.active[id]?.prog;
