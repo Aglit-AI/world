@@ -82,14 +82,19 @@ export function abilities(id,species){
   return {
     swim:isPremium(id)||dive||!!species?.swims||id==='cat_horse'||id==='winged_buffalo',
     dive,
-    fly:isPremium(id)||id===spacePet||id==='rocket'||id==='winged_buffalo'||id==='pet_slime'||species?.gait==='flit'||species?.flee?.style==='fly',
+    fly:isPremium(id)||id===spacePet||id==='rocket'||id==='winged_buffalo'||species?.gait==='flit'||species?.flee?.style==='fly',
     space:id===spacePet||id==='rocket'
   };
 }
 export function travelLabel(id,species){
+  // Terrain support and flight prerequisites are not additional actions.
+  if(id==='pet_slime')return t('pets.uplift','Uplift');
+  if(id==='cat_horse')return t('pets.sprint','Sprint');
   const a=abilities(id,species);
-  return [a.swim&&t('pets.swim','Swim'),a.dive&&t('pets.dive','Dive'),a.fly&&t('pets.fly','Fly'),
-    a.space&&t('pets.space','Space travel')].filter(Boolean).join(' · ');
+  if(a.space)return t('pets.space','Space Travel');
+  if(a.fly)return t('pets.fly','Fly');
+  if(a.dive)return t('pets.dive','Dive');
+  return a.swim?t('pets.swim','Swim'):'';
 }
 
 // The slime and sea pets share a ballistic hop and a brief landing beat.

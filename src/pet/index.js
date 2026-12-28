@@ -110,9 +110,9 @@ function ready(){
     p.grounded && !p.ride && !p.deck && !p.seat && !p.action && !p.climb?.on &&
     !(p.carryMul && p.carryMul!==1) && !inWater(G);
 }
-export function canFly(){return !cannon.busy() && ready()}
-export function fly(){
-  if(!canFly())return false;
+export function canUplift(){return !cannon.busy() && ready()}
+export function uplift(){
+  if(!canUplift())return false;
   cannon.summon(scene,pet);
   return true;
 }
