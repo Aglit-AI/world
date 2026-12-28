@@ -1,6 +1,6 @@
 import {koretShell,koretContact} from './koretDoor.js';
 import {coryWest} from './coryWest.js';
-import {moffittShell,moffittContact} from './moffittDoors.js';
+import {moffittShell,moffittContact,moffittGrade} from './moffittDoors.js';
 import {wallWithGlass} from './glassOpenings.js';
 import {creekHost,creekEdge} from './creeksideEast.js';
 import {preserved} from './handmade.js';
@@ -16,6 +16,7 @@ import {anthonyStyle,anthonyArt} from './anthonyArt.js';
 import {havilandStyle,havilandArt} from './havilandArt.js';
 import {minorStyle,minorPilot} from './minorPilot.js';
 import {northGateHall,northStyle} from './northGateHall.js';
+import {valleyDoors} from './vlsbDoors.js';
 import {westCampus,westStyle} from './westCampus.js';
 import {townsendFront,townsendWall} from './townsend.js';
 import {residences,dormWall} from './foothill.js';
@@ -77,6 +78,7 @@ import {busyFrames,compactGraphics} from '../quality/index.js';
 import * as T from 'three';
 import {registerPanes,openPanes} from './legacyPanes.js';
 import {addBench} from '../benches.js';
+import {kashCafe} from './kashCafe.js';
 import { VILLAGE, PAPER, LANTERN } from '../anime/look/palette.js';
 import {bindings,captureDraws,affected,swapped} from './previewParts.js';
 const originalDraws={
@@ -141,7 +143,7 @@ for(let j=0;j<=320;j++)for(let i=0;i<=340;i++){
     const coarse=ends+surveyed(a+10,b)*Math.min(u,1-v)+surveyed(a,b+10)*Math.min(v,1-u);
     y=T.MathUtils.lerp(coarse,y,T.MathUtils.smoothstep(edge,18,36));
   }
-  corners[j*341+i]=starrGrade(x,z,y);
+  corners[j*341+i]=starrGrade(x,z,moffittGrade(x,z,y));
 }
 function corner(x,z){
   return x< -510||x>340||z< -445||z>355?surveyed(x,z):corners[((z+445)*341+x+510)/2.5];
@@ -246,6 +248,9 @@ residences(list,survey,ground,footprint,defaults,styles);
 const terracePress=list.find(b=>b.name==='Press Coffee'&&b.x===-227&&b.z===-79.7);
 const surfaceHalls=terracePress?list.filter(b=>b!==terracePress):list;
 const court=euclidCourt(list,ground);
+// Map the opening under the Euclid bridge at walking height. Leave the
+// roof rings and the host used by the bridge and its shops untouched.
+const mapHalls=court?surfaceHalls.map(h=>h===court.building?{rim:court.walk}:h):surfaceHalls;
 const records=new Map(survey.buildings.map(row=>[row[0]+','+row[1],row]));
 // Older surveyed footprints have a separate point layer without POI tags.
 // Index the path samples once. A small shop only needs the points within
@@ -573,6 +578,8 @@ for(const original of source){
   }
   const cory=original.name==='Cory Hall'&&original.x===22.7&&original.z===-331.6&&offset&&!visualOnly
     ?coryWest(b,parent,ground,offset,parent.userData.climb??=createStore()):null;
+  const valleyEntry=academic?.west==='valley'&&valleyDoors(b,ground,parent,offset,
+    offset&&!visualOnly&&(parent.userData.climb??=createStore()));
   const glade=original.entry?.gladePair;
   if(offset&&!visualOnly){
     const store=parent.userData.climb??=createStore();
@@ -599,6 +606,7 @@ for(const original of source){
          koretContact(n,x,z,u,v,ring,ground,wall,store,offset,climbBox,top))continue;
       if(ring===rim[0]&&academic?.spec?.[0]==='moffitt'&&
          moffittContact(n,x,z,u,v,ground,wall,store,offset,climbBox,top))continue;
+      if(valleyEntry&&valleyEntry.split(ring[n],u,v,wall,top))continue;
       if(cory&&ring===rim[0]&&cory.split(n,x,z,u,v,wall))continue;
       if(glade&&ring===rim[0]&&glade.split(x,z,u,v,wall))continue;
       if(ring===rim[0]&&b.campusArt?.splitContact?.(n,wall))continue;
@@ -658,7 +666,7 @@ for(const original of source){
           inside(x-offset.x,z-offset.z,rim[0])
       }));
     }
-    store.add(climbBox(offset.x+x0+w/2,offset.z+z0+d/2,w/2,d/2,0,(b.campusArt?.interior||academic?.spec?.[0]==='moffitt'||academic?.spec?.[0]==='bancroft')?top-.22:b.lift?offset.y+base:-Infinity,top,'roof',{...sample,footprint,boundary}));
+    store.add(climbBox(offset.x+x0+w/2,offset.z+z0+d/2,w/2,d/2,0,(valleyEntry||b.campusArt?.interior||academic?.spec?.[0]==='moffitt'||academic?.spec?.[0]==='bancroft')?top-.22:b.lift?offset.y+base:-Infinity,top,'roof',{...sample,footprint,boundary}));
   }
   if(gallery||reviewed){
     // Reviewed shells retain the survey collision ring. Use the studied
@@ -677,6 +685,7 @@ for(const original of source){
   if(automaticDesign&&!visualOnly&&measured&&b.name==='Physics North & Physics South'&&
      drawHall(physicsPair,b,parent,signs))continue;
   const openings=[],walls=[];
+  if(valleyEntry)openings.push(...valleyEntry.holes);
   if(glade)openings.push(glade.opening);
   function glazedBay(x,y,z,nx,nz,w,h,front){
     if(!(w>0&&h>0))return;
@@ -879,7 +888,7 @@ for(const original of source){
         if(academic.haviland&&havilandArt(b,{i,ring,sign,ground,box,tri,quad,signs,store:offset&&!visualOnly&&(parent.userData.climb??=createStore()),offset,parent,registerCampusArt}))return;
         if(academic.minor&&minorPilot(b,{i,ring,sign,ground,box,tri,quad,signs,store:offset&&!visualOnly&&(parent.userData.climb??=createStore()),offset,parent,registerCampusArt}))return;
         if(academic.north&&northGateHall(b,{i,ring,sign,ground,box,tri,quad,signs,store:offset&&!visualOnly&&(parent.userData.climb??=createStore()),offset}))return;
-        if(academic.west&&westCampus(b,{i,ring,sign,ground,box,tri,quad,signs,store:offset&&!visualOnly&&(parent.userData.climb??=createStore()),offset}))return;
+        if(academic.west&&westCampus(b,{valleyEntry,i,ring,sign,ground,box,tri,quad,signs,store:offset&&!visualOnly&&(parent.userData.climb??=createStore()),offset}))return;
         if(academic.spec&&campusFront(b,{i,ring,sign,ground,box,tri,quad,signs,glassSheet:glass,parent,lightWindows,
           contact:offset&&!visualOnly&&(academic.spec[0]==='eastAsian'||academic.spec[0]==='moffitt'||academic.spec[0]==='bancroft')?
             (x,z,w,d,yaw,lo,hi,sweepRadius)=>parent.userData.climb.add(climbBox(offset.x+x,offset.z+z,w/2,d/2,yaw,
@@ -1201,12 +1210,19 @@ const onSteps=(x,z)=>eastAsianSurface(x,z,entranceGround(x,z,-1000,false))>-999;
 const beforeEdgeSeed=seed;
 buildings(edgeShells,city);
 seed=beforeEdgeSeed;
-const edgeEntries=[];
+// Map records share the rendered rings and registered approach. Keep the
+// shells out of the indexed survey and never register a second collider.
+const edgeEntries=[],edgeOutlines=[];
+// The café uses the same footprint and north door on both maps.
+if(offset)city.userData.kashCafe=kashCafe(city,offset,city.userData.climb??=createStore(),edgeEntries,edgeOutlines,points);
 for(const h of edgeShells){
+  const outline={name:h.name,x:h.x,z:h.z,rim:h.rim};
+  edgeOutlines.push(outline);
   const d=h.doors.find(p=>p.primary);
   if(!d)continue;
-  edgeEntries.push([h.name,d.x,d.z,{...d,id:'campus-edge-'+h.campusArt.id,
-    approach:10,pitch:-.16,evidence:'modeled facade'}]);
+  outline.entry={...d,id:'campus-edge-'+h.campusArt.id,
+    approach:10,pitch:-.16,evidence:'modeled facade'};
+  edgeEntries.push([h.name,d.x,d.z,outline.entry]);
   // The door itself is on the wall. Find clear ground outside the sill
   // for map arrivals, including recesses next to another building.
   for(const dist of [3,2,1.2,4.5]){
@@ -1473,6 +1489,10 @@ function rebuild(){
   live?.reset();live=null;field=null;
   resumeBuildings=null;
   for(const mesh of [...architecture.children]){
+    if(mesh.userData.vlsbLeaf)mesh.traverse(part=>{
+      part.material.dispose();
+      if(part!==mesh)part.geometry.dispose();
+    });
     if(mesh.userData.reviewed){retire(mesh);continue}
     if(mesh.isInstancedMesh)mesh.dispose();
     else mesh.geometry.dispose();
@@ -1595,6 +1615,10 @@ function drawBlock(parent,houses,segments,trees,sites,rails,key,cell){
    if(site.kind==='monument'){
      if(site.draw){
        if(site.type==='bench'&&overlapsEastSeat(site.x,site.z,1.84))continue;
+       // These mapped seats are mounted on the elevated Doe walk. Avoid
+       // a second seat and interaction at the bare DEM under each one.
+       if(frame.home&&site.type==='bench'&&city.userData.doeWalkSeats?.some(([x,z])=>
+         (x-site.x)**2+(z-site.z)**2<.35**2))continue;
        const store=offset?(parent.userData.climb??=createStore()):null;
        site.draw(site,ground,{box,quad,tri,parent,put:roofs.put,addBench},store,offset);
        continue;
@@ -1761,5 +1785,5 @@ const climb={near(x,z,r,visit){
   architecture.userData.climb?.near(x,z,r,visit);
   roads.near(x,z,r,visit);
 }};
-return {lighting,climb,frame,roadHeight:drawStreets.roadHeight,ground:walkingGround,blocked,slacklines,wildlife,lucas:garden.lucas,city,outer,roads,showGround,list,surfaceHalls,points,styles,defaults,history,rebuild,lightWindows,paths:data.paths};
+return {lighting,climb,frame,roadHeight:drawStreets.roadHeight,ground:walkingGround,blocked,slacklines,wildlife,lucas:garden.lucas,city,outer,roads,showGround,list,surfaceHalls,mapHalls,edgeOutlines,points,styles,defaults,history,rebuild,lightWindows,paths:data.paths};
 }

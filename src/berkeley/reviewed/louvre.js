@@ -1,6 +1,6 @@
 // Cour Napoléon, local east and south axes rotated to the palace.
 // Dimensions and glazing: https://www.louvre.fr/decouvrir/le-palais/une-pyramide-pour-symbole
-// Basin layout and alignment estimated from overhead geometry. Exterior only.
+// Basin layout and alignment estimated from overhead geometry. West threshold and upper landing only.
 import * as T from 'three';
 import {box} from '../../climb/solids.js';
 
@@ -37,6 +37,11 @@ function rim(basin){
   return (inset,h)=>basin.map(([u,v])=>[u+(x-u)*inset/r,h,v+(z-v)*inset/r]);
 }
 const plan={yaw:-.361,pyramids,pools};
+// The reviewed footprint uses district axes, not the rotated courtyard grid.
+plan.footprint=[[-1,-1],[-1,1],[1,1],[1,-1]].map(([u,v])=>{
+  const c=Math.cos(plan.yaw),s=Math.sin(plan.yaw),w=pyramids[0][2];
+  return [w*(u*c+v*s),w*(v*c-u*s)];
+});
 export default plan;
 
 export function covers(b,x,z){
@@ -52,6 +57,99 @@ export function covers(b,x,z){
     return Math.max(Math.abs((l+r)/2-a),Math.abs((t+d)/2-h))<tol&&
       Math.max(Math.abs((r-l)/2-w),Math.abs((d-t)/2-w))<tol;
   });
+}
+
+// Cour Napoléon west entrance. Two rows of the actual diamond grid
+// determine the rake and head. Level landing only, no below-grade link.
+// https://www.louvre.fr/decouvrir/le-palais/une-pyramide-pour-symbole
+// October 2025 photographs and fit assumptions in reviews/louvre-pyramid.md.
+const bay=17.6/18,gate=-16*bay,half=4*bay,side=6*bay,deck=.16,stop=-6;
+const jamb=1.02,head=2.34,travel=1.055;
+const entrances=new WeakMap();
+function entrance(root,p,bar,quad,tri,frame,glass){
+  const dark=0x394147,trim=0x879197,clear=0xb4d3d8;
+  const front=gate-.12;
+  // The inclined edges return to the recessed glazed screen.
+  for(const s of [-1,1]){
+    const a=[-17.6,.22,s*side],b=[gate,2.62,s*half],c=[gate,deck,s*half];
+    tri(glass,a,b,c,clear);
+    tri(glass,a,c,[-17.6,deck,s*side],clear);
+    bar(a,b,.132,dark);
+    bar(c,b,.09,dark);
+    const wing=(z,y)=>[gate,y,s*z];
+    for(const [l,r] of [[jamb,2.04],[2.04,3.06],[3.06,half]]){
+      quad(glass,wing(l,deck),wing(l,head),wing(r,head),wing(r,deck),clear);
+      bar(wing(l,deck),wing(l,head),.058,dark);
+    }
+    bar(wing(jamb,deck+.06),wing(half,deck+.06),.09,trim);
+    // Return the glass balustrade around the supported top landing.
+    const u=gate+.1,v=s*side;
+    quad(glass,[u,deck,v],[stop,deck,v],[stop,1.23,v],[u,1.23,v],clear);
+    bar([u,1.23,v],[stop,1.23,v],.064,trim);
+    quad(glass,[gate,deck,s*half],[u,deck,v],[u,1.23,v],[gate,1.23,s*half],clear);
+    bar([gate,1.23,s*half],[u,1.23,v],.064,trim);
+    for(let i=0;i<=6;i++){
+      const x=u+(stop-u)*i/6;
+      bar([x,deck,v],[x,1.23,v],.035,trim);
+    }
+  }
+  quad(glass,[stop,deck,-side],[stop,deck,side],[stop,1.23,side],[stop,1.23,-side],clear);
+  bar([stop,1.23,-side],[stop,1.23,side],.066,trim);
+  for(let i=-3;i<=3;i++)bar([stop,deck,i*side/4],[stop,1.23,i*side/4],.035,trim);
+
+  // The fascia itself carries the photographed museum lettering.
+  const canvas=document.createElement('canvas');
+  canvas.width=1536;canvas.height=64;
+  const ctx=canvas.getContext('2d');
+  ctx.fillStyle='#303540';ctx.fillRect(0,0,1536,64);
+  ctx.fillStyle='#ece6d9';ctx.font='bold 48px sans-serif';ctx.textAlign='center';
+  Array.from('MUSÉE DU LOUVRE').forEach((ch,i)=>ctx.fillText(ch,768+(i-7)*74,51));
+  const map=new T.CanvasTexture(canvas);
+  map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+  const lintel=new T.Mesh(new T.BoxGeometry(.2,.28,half*2),new T.MeshLambertMaterial({map}));
+  lintel.position.set(gate-.05,2.48,0);
+  root.add(lintel);
+
+  // The paired door motion is a fit. One transform drives the glazing,
+  // metalwork and registered swept contacts, including after a rebase.
+  const state={shift:0,contacts:[]};
+  entrances.set(p,state);
+  const metal=new T.MeshStandardMaterial({color:0x666d70,metalness:.43,roughness:.35});
+  const pane=new T.MeshPhongMaterial({color:0xbad5db,transparent:true,opacity:.27,
+    side:T.DoubleSide,depthWrite:false,forceSinglePass:true});
+  const leaves=[-1,1].map(s=>{
+    const leaf=new T.Group();
+    leaf.name='Louvre · Pyramide · '+(s<0?'nord':'sud');
+    const panel=new T.Mesh(new T.PlaneGeometry(jamb-.084,head-deck-.15),pane);
+    panel.rotation.y=-Math.PI/2;panel.position.y=(head+deck)/2;
+    panel.userData.glass=true;leaf.add(panel);
+    function rail(y,z,w,h,d){
+      const part=new T.Mesh(new T.BoxGeometry(w,h,d),metal);
+      part.position.set(0,y,z);leaf.add(part);
+    }
+    for(const sign of [-1,1]){
+      rail((head+deck)/2,sign*(jamb/2-.022),.065,head-deck,.042);
+      rail(sign>0?head-.038:deck+.038,0,.064,.076,jamb-.086);
+    }
+    root.add(leaf);
+    leaf.position.set(front,0,s*jamb/2);
+    return leaf;
+  });
+  let phase=0,last=0,held=false;
+  root.userData.animateHall=(x,z)=>{
+    const dx=x-root.position.x,dz=z-root.position.z;
+    const c=Math.cos(p.yaw),s=Math.sin(p.yaw);
+    const normal=Math.abs(dx*c-dz*s-front),lateral=Math.abs(dx*s+dz*c);
+    held=normal<(held?3.6:3.1)&&lateral<(held?2.56:1.65);
+    const now=performance.now(),dt=Math.min(.075,(now-last)*.001);last=now;
+    const next=Math.max(0,Math.min(1,phase+dt*(held?2.05:-1.42)));
+    if(next===phase)return;
+    phase=next;state.shift=travel*phase*phase*(3-2*phase);
+    leaves.forEach((leaf,i)=>{
+      leaf.position.z=(i?1:-1)*(jamb/2+state.shift);
+      state.contacts[i]?.(leaf.position.z);
+    });
+  };
 }
 
 export function sculpt(p,coarse){
@@ -82,43 +180,40 @@ export function sculpt(p,coarse){
       // Diamond centres alternate by half a pane. The visible lattice is a
       // set of continuous diagonals, independent of pixel resolution.
       for(let i=-n+1;i<n;i+=2){
-        if(door&&Math.abs(i)===1)continue;
+        if(door&&Math.abs(i)<6)continue;
         tri(glass,at(i-1,0),at(i+1,0),at(i,1),0x9bc4ca);
       }
       for(let j=1;j<n;j++)for(let u=-n+j+1;u<n-j;u+=2){
-        const recess=door&&((j===1&&Math.abs(u)<=2)||(j===2&&Math.abs(u)<=1)||
-          (j===3&&Math.abs(u)<=2)||(j===4&&Math.abs(u)<=1));
-        const k=recess?0x2a434e:[0xa4c8ce,0xadced1,0x99bcc8,0xabc6d3][(f*3+j*5+u*3)&3];
+        const k=[0xa4c8ce,0xadced1,0x99bcc8,0xabc6d3][(f*3+j*5+u*3)&3];
+        if(door&&j===1&&Math.abs(u)<=4)continue;
+        if(door&&j===2&&Math.abs(u)<=3){
+          tri(glass,at(u-1,j),at(u+1,j),at(u,j+1),k);
+          continue;
+        }
         quad(glass,at(u,j-1),at(u+1,j),at(u,j+1),at(u-1,j),k);
       }
       for(let i=0;i<n;i++)for(const sign of [-1,1]){
         const u=sign*(-n+2*i),end=n-i;
-        const begin=door&&i>=6&&i<=10?[0,2,3,2,0][i-6]:0;
+        const begin=door&&i>=7&&i<=11?(i===11?1:2):0;
         const point=(j,t)=>at(u+sign*j+t,j,.026);
         const a=i===0?.094:.043;
         quad(frame,point(begin,-a),point(begin,a),point(end,a),point(end,-a),i%3?edge:silver);
-        if(!coarse&&n===18&&i%3===0)
+        if(n===18&&i%3===0)
           bar(at(u+sign*begin,begin,-.24),at(u+sign*end,end,-.24),.082,edge);
       }
       bar(at(-n,0),at(0,n),.14,silver);
       const foot=(j,h)=>{const a=at(j,0);a[1]=h;return a};
-      quad(frame,foot(-n,-1.8),foot(n,-1.8),at(n,0),at(-n,0),edge);
-      bar(at(-n,0),at(n,0),.17,silver);
-      if(door){
-        // Recessed vestibule with a thin metal canopy.
-        const a=-w-.6,b=-w+3.8,h=3.35,r=3.1;
-        quad(frame,[a,h,-r],[a,h,r],[b,h,r],[b,h,-r],silver);
-        quad(frame,[b,0,-r],[b,0,r],[b,h,r],[b,h,-r],0x304658);
-        for(let i=-3;i<=3;i++)bar([a,base,i],[a,h,i],.09,silver);
-        for(const k of [-r,r]){
-          bar([a,.06,k],[a,h,k],.18,edge);
-          quad(glass,[a,base,k],[b,base,k],[b,h,k],[a,h,k],0x86b2bb);
-        }
-        bar([a,h,-r],[a,h,r],.17,edge);
-        bar([a,2.57,-r],[a,2.57,r],.11,edge);
+      for(const [l,r] of door?[[-n,-6],[6,n]]:[[-n,n]]){
+        quad(frame,foot(l,-1.8),foot(r,-1.8),at(r,0),at(l,0),edge);
+        bar(at(l,0),at(r,0),.17,silver);
       }
+      if(door)entrance(root,p,bar,quad,tri,frame,glass);
     }
-    quad(frame,[x-w,.16,z-w],[x-w,.16,z+w],[x+w,.16,z+w],[x+w,.16,z-w],0x485564);
+    const floor=(l,r,t,b)=>quad(frame,[l,deck,t],[l,deck,b],[r,deck,b],[r,deck,t],0x485564);
+    if(n===18){
+      floor(stop,w,-w,w);
+      floor(-w,stop,-w,-side);floor(-w,stop,side,w);
+    }else floor(x-w,x+w,z-w,z+w);
   }
   // One opaque batch for the stone. UVs use metres so the paving rhythm
   // carries through the midpoint of a walk and the ends meet on a mitre.
@@ -129,6 +224,15 @@ export function sculpt(p,coarse){
       vertices.push(...v);colors.push(col.r,col.g,col.b);
       uv.push(...project(v));
     }
+  }
+  stoneFace([-19,deck,-side],[-19,deck,side],[stop,deck,side],[stop,deck,-side],
+    0xc3bcb1,([u,,v])=>[u,v]);
+  // Feather the existing 16 cm plinth into the approach over two metres.
+  stoneFace([-21,0,-side],[-21,0,side],[-19,deck,side],[-19,deck,-side],
+    0xc3bcb1,([u,,v])=>[u,v]);
+  for(const k of [-side,side]){
+    tri(frame,[-21,0,k],[-19,deck,k],[-19,0,k],stone);
+    quad(frame,[-19,0,k],[-19,deck,k],[-p.pyramids[0][2],deck,k],[-p.pyramids[0][2],0,k],stone);
   }
   for(const walk of walks){
     const sign=Math.sign(walk[1][0]*walk[0][1]),scale=Math.SQRT1_2;
@@ -203,10 +307,43 @@ export function contacts(p,solids,o,cx,cz,y){
   const c=Math.cos(p.yaw),s=Math.sin(p.yaw);
   for(const [u,v,w,h] of p.pyramids){
     const x=o.x+cx+u*c+v*s,z=o.z+cz+v*c-u*s,base=o.y+y+.22;
-    solids.add(box(x,z,w,w,p.yaw,base-2,base+h,'wall',{sampleTop:(a,b)=>{
+    const topAt=(a,b)=>{
       const X=(a-x)*c-(b-z)*s,Z=(a-x)*s+(b-z)*c;
       return base+h*Math.max(0,1-Math.max(Math.abs(X),Math.abs(Z))/w);
-    }}));
+    };
+    if(w!==17.6){
+      solids.add(box(x,z,w,w,p.yaw,base-2,base+h,'wall',{sampleTop:topAt}));
+      continue;
+    }
+    const add=(u,v,hx,hz,lo,hi,more)=>solids.add(box(x+u*c+v*s,z-u*s+v*c,
+      hx,hz,p.yaw,o.y+y+lo,o.y+y+hi,'smooth',{noGrip:true,...more}));
+    // Split the original volume at the landing. Only the inclined roof
+    // remains above the walk, so its top cannot lift someone underneath.
+    const volume=(l,r,t,b)=>add((l+r)/2,(t+b)/2,(r-l)/2,(b-t)/2,-1.78,h+.22,{sampleTop:topAt});
+    volume(stop,w,-w,w);
+    for(const k of [-1,1]){
+      volume(-w,stop,k<0?-w:side,k<0?-side:w);
+      add(gate,k*(half+jamb)/2,.05,(half-jamb)/2,deck,2.62);
+      add(gate+.05,k*(side+half)/2,.055,(side-half)/2,deck,1.23);
+      // Glass return in plan, from the foot of the rake to the jamb.
+      const a=(gate-w)/2,b=k*(side+half)/2;
+      solids.add(box(x+a*c+b*s,z-a*s+b*c,Math.SQRT2*bay,.05,
+        p.yaw+k*Math.PI/4,o.y+y+deck,o.y+y+2.62,'smooth',{noGrip:true}));
+    }
+    solids.add(box(x+(gate+stop)*c/2,z-(gate+stop)*s/2,(stop-gate)/2,side,
+      p.yaw,o.y+y+2.4,base+h,'roof',{sampleTop:topAt,noGrip:true}));
+    add((stop-19)/2,0,(stop+19)/2,side,-.42,deck);
+    solids.add(box(x-20*c,z+20*s,side,1,p.yaw+Math.PI/2,o.y+y-.42,o.y+y,
+      'smooth',{tilt:deck,thick:.42,noGrip:true}));
+    add(gate-.05,0,.1,half,head,2.62);
+    const state=entrances.get(p);
+    if(state)state.contacts=[-1,1].map(k=>{
+      const u=gate-.12;
+      const q=add(u,0,.034,jamb/2,deck,head,{sweepRadius:2.25});
+      const place=v=>{q.x=x+u*c+v*s;q.z=z-u*s+v*c};
+      place(k*(jamb/2+state.shift));
+      return place;
+    });
   }
   // These low contacts end at the visible edges. A rectangular collider
   // over the whole basin would also cover the neighbouring crossing.

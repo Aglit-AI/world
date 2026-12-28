@@ -89,7 +89,7 @@ function gallerySearch(terms){
   return results;
 }
 
-const highlights=['UC Berkeley · Memorial Glade','Stanford · Main Quad','UCLA · Royce Hall','USC · Bovard','UC Davis · Water Tower',
+const highlights=['UC Berkeley * Memorial Glade','Stanford · Main Quad','UCLA · Royce Hall','USC · Bovard','UC Davis · Water Tower',
   'New York · Times Square','Stanford · Hoover Tower','Stanford Shopping Center · Garden Walk',...popularSights.slice(0,2).map(p=>p[2]),...officePlaces.map(p=>p[2]),
   ...popularSights.slice(2,7).map(p=>p[2]),'Tokyo','Paris','San Francisco · Golden Gate Park',
   'London','Sydney Opera House','Rio de Janeiro · Corcovado','Great Pyramid of Khufu','Statue of Liberty','Great Wall of China · Mutianyu'];
@@ -152,27 +152,75 @@ function walk(areaId,name,loc,look,pitch){
   return {areaId,name,loc,yaw:Math.atan2(tx-x,tz-z),view:{pitch},resume:true,outdoor:true,placeFirst:true};
 }
 function landmarkWalk(areaId,name,id){
-  const {view,center,approachFocus,pitch}=outdoorArt[id];
-  return walk(areaId,name,view,approachFocus||center,pitch);
+  const {view,center,approachFocus,pitch}=outdoorArt[id]??{};
+  const target=approachFocus??center;
+  if(!validPoint(view)||!validPoint(target))return null;
+  return walk(areaId,name,view,target,pitch);
 }
-// Inclusion is independent of building review status.
-const areaCenters=[
-  {...walk('uc-berkeley','UC Berkeley',[37.873015,-122.259835],[37.872060,-122.257832],-.154386),tier:0},
-  walk('stanford','Stanford · Inner Quad',[37.427490,-122.170250],[37.427163,-122.170360],-.157919),
-  walk('sf-valencia','San Francisco · Valencia Street',[37.759566,-122.421489],[37.759566,-122.421521],.03),
-  walk('sf-mission-bay','San Francisco · Mission Bay',[37.769031916,-122.389101241],[37.7697043,-122.3892052],-.079401),
-  walk('ny-battery','New York · The Battery',[40.70359858,-74.01642251],[40.7035587,-74.0165296],-.152971),
-  walk('paris-louvre','Paris · Cour Napoléon',[48.8603282,2.3365128],[48.861027,2.335859],-.06559),
-  walk('tokyo-akihabara','Tokyo · Akihabara',[35.6995855,139.7711704],[35.6998020,139.7711927],-.243179),
-  walk('ucla','UCLA · Royce Hall',[34.072100,-118.442182],[34.072483,-118.442182],-.13981),
-  walk('usc','USC · Bovard Hall',[34.020747,-118.285025],[34.020895,-118.285361],-.16927),
-  walk('wellesley','Wellesley · Wang Campus Center',[42.2941078,-71.3088709],[42.2942824,-71.3088233],-.13),
-  landmarkWalk('giza','Giza · Great Pyramid','giza-khufu'),
-  walk('caltech','Caltech · Beckman Mall',[34.138857,-118.125542],[34.139190,-118.125539],-.18),
-  walk('uc-davis','UC Davis · Water Tower',[38.534844,-121.751103],[38.5350885,-121.750919],-.18),
-  landmarkWalk('ny-liberty','New York · Liberty Island','ny-liberty'),
-  landmarkWalk('dc-mall','Washington, DC · National Mall','dc-washington')
+function validPoint(p){
+  return Array.isArray(p)&&Number.isFinite(p[0])&&Number.isFinite(p[1]);
+}
+function routeWalk(areaId,name,route){
+  if(!validPoint(route?.loc)||!Number.isFinite(route.yaw))return null;
+  const {loc,yaw,view}=route;
+  return {areaId,name,loc,yaw,view,resume:true,outdoor:true,placeFirst:true};
+}
+// Share the office sidewalk, bearing and pitch with the authored 1515 Third Street route.
+const office=authored.find(p=>p.title==='1515 Third Street'&&!p.artId);
+const sfStart=routeWalk('sf-mission-bay','San Francisco * OpenAI',office);
+const valencia=walk('sf-valencia','San Francisco · Valencia Street',[37.759566,-122.421489],[37.759566,-122.421521],.03);
+const sfQuery=key=>/^(sf|san francisco)( ca| california)?( usa| united states)?$/.test(key);
+// The first walk per city owns Popular and Travel for me across all pages.
+// Keep the city independent of the landmark label and its translation.
+// The regional walk coordinates are the public views and targets from the
+// named art-index records. Keep model imports in the local street tiles.
+// Kyoto uses the reviewed west approach, 30 m west and 1.8 m south.
+const areaWalks=[
+  ['berkeley',{...walk('uc-berkeley','UC Berkeley * Memorial Glade',[37.873015,-122.259835],[37.872060,-122.257832],-.154386),tier:0}],
+  ['tokyo',walk('tokyo-akihabara','Tokyo · Akihabara',[35.6995855,139.7711704],[35.6998020,139.7711927],-.243179)],
+  ['paris',walk('paris-louvre','Paris · Cour Napoléon',[48.8603282,2.3365128],[48.861027,2.335859],-.06559)],
+  ['giza',landmarkWalk('giza','Giza · Great Pyramid','giza-khufu')],
+  ['san-francisco',sfStart],
+  ['rio',walk('carioca-368659554','Rio de Janeiro · Passeio Público',[-22.91375569,-43.17605595],[-22.91379088,-43.17596614],-0.029)],
+  ['seoul',routeWalk('seoul','Seoul · Geunjeongjeon',authored.find(p=>p.name==='Seoul · Geunjeongjeon'))],
+  ['perth',walk('perth-cenotaph','Perth · Kings Park',[-31.9608004,115.8445099],[-31.9608419,115.8446559],-0.158)],
+
+  ['stanford',walk('stanford','Stanford · Inner Quad',[37.427490,-122.170250],[37.427163,-122.170360],-.157919)],
+  ['rome',walk('italia-52332687','Rome · Piazza Navona',[41.8991739,12.47303256],[41.89895619743591,12.473090397435895],-0.445)],
+  ['accra',walk('savanna-169866122','Accra · Black Star Square',[5.54631621,-0.19261194],[5.546474450000001,-0.1924081],-0.385)],
+  ['beijing',routeWalk('beijing','Beijing · Hall of Supreme Harmony',authored.find(p=>p.name==='Beijing · Hall of Supreme Harmony'))],
+  ['chicago',landmarkWalk('chicago-cloud-gate','Chicago · Millennium Park','chicago-cloud-gate')],
+  ['wellington',walk('harbour-11467325410','Wellington · Botanic Garden',[-41.28186526,174.76812463],[-41.2819038,174.768122],-0.04)],
+  ['los-angeles',walk('ucla','UCLA · Royce Hall',[34.072100,-118.442182],[34.072483,-118.442182],-.13981)],
+  ['jaipur',walk('deccan-102878289','Jaipur · Jantar Mantar',[26.92429924,75.82512767],[26.9244807,75.82489335],-0.297)],
+
+  ['washington-dc',landmarkWalk('dc-mall','Washington, DC · National Mall','dc-washington')],
+  ['kyoto',walk('kyoto-fushimi','Kyoto · Fushimi Inari Taisha',[34.96711483,135.77232414],[34.967131,135.772653],-.19)],
+  ['cape-town',walk('fynbos-ct4','Cape Town · Company’s Garden',[-33.92643862,18.41720643],[-33.92645108066385,18.417246581421765],-0.086)],
+  ['palo-alto',routeWalk('palo-alto','Palo Alto · Caltrain Station',authored.find(p=>p.name==='Palo Alto · Caltrain Station'))],
+  ['istanbul',walk('istanbul-109874498','Istanbul · Sultanahmet Square',[41.00716952,28.97663014],[41.0071133,28.976675677777777],-0.47)],
+  ['davis',walk('uc-davis','UC Davis · Water Tower',[38.534844,-121.751103],[38.5350885,-121.750919],-.18)],
+  ['mexico-city',walk('maguey-4143247400','Mexico City · UNAM sculpture walk',[19.31544947,-99.18330863],[19.3155314,-99.1833338],-0.13)],
+  ['new-york',landmarkWalk('ny-liberty','New York · Liberty Island','ny-liberty')],
+
+  ['wellesley',walk('wellesley','Wellesley · Wang Campus Center',[42.2941078,-71.3088709],[42.2942824,-71.3088233],-.13)],
+  ['florence',walk('italia-1280727034','Florence · Piazza della Signoria',[43.76930502,11.25582291],[43.7692849,11.2559034],-0.249)],
+  ['mountain-view',routeWalk('mountain-view','Mountain View · Gradient Canopy',authored.find(p=>p.name==='Googleplex · Gradient Canopy'))],
+  ['singapore',walk('straits-cenotaph','Singapore · Esplanade Park',[1.290497,103.853478],[1.29028,103.853694],-0.22)],
+  ['pasadena',walk('caltech','Caltech · Beckman Mall',[34.138857,-118.125542],[34.139190,-118.125539],-.18)],
+  ['chandigarh',walk('deccan-5790192353','Chandigarh · Capitol Complex',[30.75950871,76.80414741],[30.7596107,76.8040942],-0.321)],
+
+  // Secondary walks stay available outside the city rotation.
+  ['new-york',walk('ny-battery','New York · The Battery',[40.70359858,-74.01642251],[40.7035587,-74.0165296],-.152971)],
+  ['los-angeles',walk('usc','USC · Bovard Hall',[34.020747,-118.285025],[34.020895,-118.285361],-.16927)],
+  ['san-francisco',valencia],
 ];
+const cityCenters=new Map();
+for(const [city,stop] of areaWalks){
+  if(stop&&!cityCenters.has(city))cityCenters.set(city,stop);
+}
+const areaCenters=[...cityCenters.values()];
+const battery=areaWalks.find(([,stop])=>stop.areaId==='ny-battery')[1];
 function coords(x,y){
   return [Math.atan(Math.sinh(Math.PI*(1-2*y)))/rad,((x%1+1)%1)*360-180];
 }
@@ -275,7 +323,7 @@ export function savedPosition(visit){
 export function preview(body,launch){
   const frame=projection(),pos=savedPosition();
   const start=pos?frame.position(pos.lat,pos.lon):[gladeStart.x,gladeStart.z];
-  const names=pos?[]:[[t('map.start','Starting point'),...start,true]];
+  const names=pos?[]:[['UC Berkeley * Memorial Glade',...start,true]];
   if(pos)names.unshift([pos.name||t('map.last','Last visit'),...start,true]);
   return atlas(body,null,frame,start,names,null,null,{launch,pos});
 }
@@ -1180,12 +1228,20 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     // Keep authored entrances and exact matches before the general suggestions.
     const indoor=[...gallerySearch(terms),...campuses.concat(malls).filter(p=>terms.every(t=>p.key.includes(t)))];
     const listed=searchPlaces.filter(p=>p.buildingId&&words.every(w=>p.key.includes(w)));
-    const candidates=[...listed,...indoor,...featured,...matches.filter(i=>i.entry||i.key===key),...suggestions,
+    // USC already has an authored Bovard route. These two walks have no
+    // separate search route, so retain them even outside the Popular list.
+    const cityStart=sfQuery(key)?sfStart:
+      key.includes('valencia')&&terms.every(t=>fold(valencia.name).includes(t))?valencia:
+      key.includes('battery')&&terms.every(t=>fold(battery.name).includes(t))?battery:null;
+    const starts=cityStart?[{...cityStart,key}]:[];
+    const candidates=[...starts,...listed,...indoor,...featured,...matches.filter(i=>i.entry||i.key===key),...suggestions,
       ...matches.filter(i=>!i.entry&&i.key!==key),...songMatches(key)];
     // A campus tower is both a named building and an artwork. Keep the
     // authored approach, including its camera, when both name the same site.
     const art=candidates.filter(p=>p.artId),seenArt=new Set();
     return candidates.filter(p=>{
+      if(starts.includes(p))return true;
+      if(sfStart&&cityStart===sfStart&&(p===office||p.name===office.name))return false;
       if(!listed.includes(p)&&p.loc&&listed.some(q=>sameArrival(p,q)))return false;
       if(!p.artId&&art.includes(pyramidMatch(p)))return false;
       if(p.artId){
@@ -1262,7 +1318,9 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
       const [{hits:rows,area}]=await Promise.all([worldwide(q,current.signal),extras]);
       if(request!==current||current.signal.aborted||!view.isConnected)return;
       nearby=mergeArt(nearbyMatches(q),regional);
-      const hits=rows.map(f=>{
+      // The city result already leads local search. Keep explicit POIs and other cities.
+      const hits=rows.filter(({properties:p})=>!(sfStart&&sfQuery(fold(q))&&p.name==='San Francisco'&&
+        p.state==='California'&&p.osm_value==='city')).map(f=>{
         const p=f.properties,[lon,lat]=f.geometry.coordinates;
         const name=[...new Set([p.name,[p.housenumber,p.street].filter(Boolean).join(' '),p.city,p.state,p.country].filter(Boolean))].join(', ');
         const region=localityRegion(p);

@@ -114,7 +114,7 @@ async function dressFolk(sk) {
   // ---- bodice
   const openW = F.front === 'open' ? (y) => 0.034 + 0.05 * smooth(L.chest, L.top, y) : null, vee = (x, y, z) => (z > 0 ? L.top - 0.008 - Math.max(0, 0.055 - Math.abs(x)) * (F.collar ? 0.4 : 1.1) - y : L.top + 0.002 - y);
   const rJ = tl.region(700, 330, (p) => {
-    p.grad([[0, light(TOP, 0.14)], [0.6, TOP], [1, shade(TOP, 0.12)]]); for (const s of [-1, 1]) { p.folds(4, D, { seed: 4 + s, from: s < 0 ? 0.08 : 0.62, to: s < 0 ? 0.38 : 0.92, top: 0.45, len: 0.5, wid: 0.018, slant: -s * 0.2, lip: Lt }); p.line([[s * 1.5, Yb(0.05)], [s * 1.55, Yb(1)]], shade(TOP, 0.5), 3); }
+    p.grad(F.fabric??[[0, light(TOP, 0.14)], [0.6, TOP], [1, shade(TOP, 0.12)]]); for (const s of [-1, 1]) { p.folds(4, D, { seed: 4 + s, from: s < 0 ? 0.08 : 0.62, to: s < 0 ? 0.38 : 0.92, top: 0.45, len: 0.5, wid: 0.018, slant: -s * 0.2, lip: Lt }); p.line([[s * 1.5, Yb(0.05)], [s * 1.55, Yb(1)]], shade(TOP, 0.5), 3); }
     if (F.front === 'sash') { p.poly([[-0.34, Yb(0)], [0.34, Yb(0)], [0.2, Yb(1)], [-0.2, Yb(1)]], TRIM); for (const s of [-1, 1]) p.line([[s * 0.34, Yb(0)], [s * 0.2, Yb(1)]], INK, 3, false); for (let i = 0; i < 3; i++) motif(p, F.motif, 0, Yb(0.3 + i * 0.24), 15, TOP, ACC); }
     if (F.front === 'buttons') { p.line([[0, Yb(0)], [0, Yb(1)]], shade(TOP, 0.5), 3, false); for (const s of [-1, 1]) p.line([[s * 0.24, Yb(0)], [s * 0.2, Yb(1)]], TRIM, 9, false); }
     if (F.front === 'officer') { p.poly([[-0.62, Yb(0)], [0.62, Yb(0)], [0.36, Yb(1)], [-0.36, Yb(1)]], ACC); for (const s of [-1, 1]) p.line([[s * 0.62, Yb(0)], [s * 0.36, Yb(1)]], INK, 13, false), p.line([[s * 0.62, Yb(0)], [s * 0.36, Yb(1)]], TRIM, 8, false); }
@@ -127,7 +127,7 @@ async function dressFolk(sk) {
 
   // ---- sleeves
   const sc = F.front === 'open' ? SHIRT : TOP, SD = shade(sc, 0.36);
-  const rS = tl.region(340, 300, (p) => { p.grad([[0, light(sc, 0.1)], [0.8, sc], [1, shade(sc, 0.1)]]); p.folds(6, SD, { seed: 9, top: 0.36, len: 0.22, wid: 0.07, slant: 0.9, lip: light(sc, 0.2) }); p.folds(5, SD, { seed: 21, top: 0.68, len: 0.22, wid: 0.07, slant: -0.8 }); if (F.sleeve !== 'rolled') { p.rect(0, 0.9, 1, 1.1, TRIM); p.line([[0, 0.895], [1, 0.895]], INK, 4, false); if (F.motif) for (let i = 0; i < 5; i++) motif(p, F.motif, (i + 0.5) / 5, 0.95, 9, TOP, ACC); } });
+  const rS = tl.region(340, 300, (p) => { p.grad(F.fabric??[[0, light(sc, 0.1)], [0.8, sc], [1, shade(sc, 0.1)]]); p.folds(6, SD, { seed: 9, top: 0.36, len: 0.22, wid: 0.07, slant: 0.9, lip: light(sc, 0.2) }); p.folds(5, SD, { seed: 21, top: 0.68, len: 0.22, wid: 0.07, slant: -0.8 }); if (F.sleeve !== 'rolled') { p.rect(0, 0.9, 1, 1.1, TRIM); p.line([[0, 0.895], [1, 0.895]], INK, 4, false); if (F.motif) for (let i = 0; i < 5; i++) motif(p, F.motif, (i + 0.5) / 5, 0.95, 9, TOP, ACC); } });
   const end = { wide: L.wx - 0.03 * k, cuffed: L.wx - 0.035 * k, puff: lerp(L.ax, L.ex, 0.62), rolled: L.ex + 0.03 * k }[F.sleeve];
   const slack = { wide: (v) => 0.012 + 0.046 * smooth(0.25, 1, v), cuffed: (v) => 0.012 + 0.01 * v, puff: (v) => 0.006 + 0.032 * Math.pow(Math.sin(clamp(v, 0, 1) * PI * 0.92 + 0.14), 0.8), rolled: (v) => 0.012 + 0.014 * smooth(0.3, 1, v) }[F.sleeve];
   for (const s of [1, -1]) {
@@ -142,7 +142,7 @@ async function dressFolk(sk) {
   const eW = e0 + (F.round ? 0.02 : 0.002);
   if (F.lower !== 'none') {
     const main = F.lower === 'skirt' && o.skirt && F.apron ? TOP : F.lower === 'robe' || F.lower === 'coat' ? TOP : LOW, SM = shade(main, 0.38), a0 = F.lower === 'coat' ? 0.3 : 0, closed = !a0, y1 = lerp(L.ankle * 0.4, L.waist, F.len), fl = { robe: 0.15, skirt: 0.17, coat: 0.11 }[F.lower] * k;
-    const rK = tl.region(900, 300, (p) => { p.grad([[0, main], [0.7, main], [1, shade(main, 0.12)]]); p.folds(18, SM, { seed: 31, top: 0, len: 0.8, wid: 0.012, lip: light(main, 0.2) }); p.band(0.9, 1.02, TRIM, INK, 4); p.line([[0, 0.865], [1, 0.865]], ACC, 4, false); if (F.motif) for (let i = 0; i < 14; i++) motif(p, F.motif, (i + 0.5) / 14, 0.77, i % 2 ? 13 : 19, i % 2 ? ACC : TRIM, main); if (a0) for (const x of [0.01, 0.99]) p.line([[x, 0], [x, 1]], TRIM, 20, false); if (F.front === 'sash' && !a0) for (const x of [0, 1]) p.rect(x - 0.05, 0, x + 0.05, 1, TRIM); });
+    const rK = tl.region(900, 300, (p) => { p.grad(F.fabric??[[0, main], [0.7, main], [1, shade(main, 0.12)]]); p.folds(18, SM, { seed: 31, top: 0, len: 0.8, wid: 0.012, lip: light(main, 0.2) }); p.band(0.9, 1.02, TRIM, INK, 4); p.line([[0, 0.865], [1, 0.865]], ACC, 4, false); if (F.motif) for (let i = 0; i < 14; i++) motif(p, F.motif, (i + 0.5) / 14, 0.77, i % 2 ? 13 : 19, i % 2 ? ACC : TRIM, main); if (a0) for (const x of [0.01, 0.99]) p.line([[x, 0], [x, 1]], TRIM, 20, false); if (F.front === 'sash' && !a0) for (const x of [0, 1]) p.rect(x - 0.05, 0, x + 0.05, 1, TRIM); });
     const n = closed ? 10 : 8;
     hang(tl, 'hips', (u, v) => { const a = lerp(a0, TAU - a0, u), y = lerp(L.waist - 0.006, y1, v), b = fT.p(Math.max(y, L.waist - 0.03), a, eW), w = 1 + 0.08 * Math.sin(u * TAU * 8) * smooth(0.25, 1, v); b.y = y; return b.add(V(Math.sin(a) * 0.85, 0, Math.cos(a)).multiplyScalar((0.04 * k * smooth(0, 0.22, v) + fl * v) * w)); }, { across: n, seg: 3, closed, nu: 48, nv: 11, region: rK, lining: shade(main, 0.35), stiff: 1.6, stiffEnd: 0.8, gravity: 0.28, drag: 0.5, hit: 0.03, blend: 0.12 }); await tl.rest();
   }

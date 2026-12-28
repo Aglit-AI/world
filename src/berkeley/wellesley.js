@@ -1,5 +1,7 @@
 import {t} from '../i18n.js';
 import {handmade} from './handmade.js';
+import {addBench} from '../benches.js';
+import {G} from '../core.js';
 // Wellesley College, outdoor study. OpenFreeMap z14, © OpenStreetMap
 // contributors (ODbL). Never replace a footprint or infer an open entrance.
 // Reference: wellesley.edu/campus-map, June 2026 accessibility guide.
@@ -251,7 +253,9 @@ function apron(tri,point,columns,start,end,tones){
    }
  }
 }
-const wangRevision='wang-terrace-v15';
+const wangRevision='wang-terrace-v16';
+const stoolHeight=.635,stoolWidth=.46;
+let seatCylinder;
 import {davisHandoff,davisFrames,davisBays,davisSide,bridgeEntry,southLights,southDepth,bridgeBays,bridgeWindows,davisEntry,davisHalf,davisFlight,davisPlans,plans as wangSource,wangId,sill,entryX,halfDoor,wangSeats,wangFurniture,wangObstacles} from './wellesleyPlans.js';
 // The shared M and mini renderers place frontage windows at z=-1.
 // Translate every view-space anchor, leaving the saved floor and world
@@ -513,11 +517,30 @@ function registerWang(h,art){
    (c<-.42||Math.abs(a-entryX)<halfDoor-.12)&&
    !wangFurniture.some(([px,pz,w,d])=>Math.abs(a-px)<w/2+.12&&Math.abs(c-pz)<d/2+.12);
  const cols=[-7.3,-6.3,entryX-halfDoor,entryX,entryX+halfDoor,0,1.575,3.15,4.725,6.3,7.3];
+ // Only the physical block receives an offset. The visual-only renderer
+ // uses a separate building object and must never register a second seat.
+ const seating=new WeakMap();
  let floor,terrain,grades;
  Object.assign(art,{door,entryId:wangId+'-terrace',approach:12,pitch:-.1,
    drawElevation(b,ctx){
      if(bridge&&ctx.i===bridge.edge)return bridge.draw(ctx);
-     return ctx.i===edge&&wangLawn(b,ctx);
+     if(ctx.i!==edge)return false;
+     wangLawn(b,ctx);
+     const offset=seating.get(b);
+     if(offset){
+       seating.delete(b);
+       const {T,parent}=ctx;
+       const room={get inside(){
+         const p=G.player.pos;
+         return Math.abs(p.y-offset.y-floor)<1.05&&within(p.x-offset.x-cx,p.z-offset.z-cz);
+       }};
+       // The streamed block owns the prompts and retires them on removal.
+       // Face the bar. The room seat path restores the player's clear approach.
+       const pose=new T.Matrix4().makeRotationY(Math.PI)
+         .scale(new T.Vector3(stoolWidth/2.78,stoolHeight/.52,1));
+       for(const [a,c] of wangSeats)addBench(parent,pose.setPosition(cx+a,floor,cz+c),offset,room);
+     }
+     return true;
    },
    splitContact(i,wall){
      if(bridge&&i===bridge.edge){bridge.split(wall);return true}
@@ -552,6 +575,7 @@ function registerWang(h,art){
        orientation:t('wang.orientation','South terrace at bottom · Terrace Lawn to the west')};
    },
    interior(b,{store,solid,offset,ground,tri}){
+     if(store&&offset)seating.set(b,offset);
      floor=b.base+sill;terrain=ground;door.y=floor;b.doors.push({...door});
      bridge?.build(b,{ground,store,solid,offset,tri});
      // The terrace and north bridge have separate exterior approaches.
@@ -566,7 +590,7 @@ function registerWang(h,art){
      add(0,-southDepth-.1,12.6,.2,-.4,3.1);
      add(0,-2.7,12.6,5.4,3.09,3.57,'roof');
      add(entryX,-.23,halfDoor*2,.22,2.49,3.09,'roof');
-     wangFurniture.forEach(([a,c,w,d],i)=>add(a,c,w,d,0,i===1||i===2?3.1:i===0?.82:i===6?.76:.63));
+     wangFurniture.forEach(([a,c,w,d],i)=>add(a,c,w,d,0,i===1||i===2?3.1:i===0?.82:i===6?.76:stoolHeight));
    }
  });
 }
@@ -777,11 +801,30 @@ function wangLawn(b,{x,z,u,v,l,base,top,parent,T,night}){
  const [counterX,counterZ,counterW,counterD]=wangFurniture[0];
  part(l/2+counterX,1.18,-counterZ,counterW,.11,counterD,wood,'counter','wood');
  part(l/2+counterX,.77,-counterZ,counterW-.3,.76,counterD-.27,'#693932','counter');
- for(const [a,c] of wangSeats){
-   part(l/2+a,.73,-c,.085,.62,.085,frame,'stool');
-   part(l/2+a,1.01,-c,.46,.09,.46,'#bc4930','stool');
-   part(l/2+a,.45,-c,.36,.06,.36,frame,'stool');
+ // Architectural Record, July 2006 p.117. Retain the three existing
+ // stations and aisle. The slender legs and footrest fit inside each stop.
+ seatCylinder??=new T.CylinderGeometry(.5,.5,1,24);
+ const cushions=new T.InstancedMesh(seatCylinder,wangSolid??=new T.MeshLambertMaterial(),wangSeats.length);
+ const pose=new T.Object3D(),ids=[];
+ for(const [i,[a,c]] of wangSeats.entries()){
+   const s=l/2+a,d=-c,key='stool-'+(i+1);
+   pose.position.set(...at(s,sill+stoolHeight-.043,d));
+   pose.scale.set(stoolWidth,.086,stoolWidth);pose.updateMatrix();
+   cushions.setMatrixAt(i,pose.matrix);cushions.setColorAt(i,new T.Color('#bc4930'));
+   ids.push(prefix+key+'/seat');
+   for(const side of [-1,1]){
+     for(const end of [-1,1]){
+       // Splay outwards toward the floor. Local depth runs toward -Z.
+       parts.push({s:s+side*.135,y:sill+.276,d:d+end*.135,w:.024,h:.556,t:.024,
+         c:frame,key:key+'/leg/'+side+'/'+end,roll:side*.083,pitch:end*.083});
+     }
+     part(s,sill+.19,d+side*.142,.288,.021,.021,frame,key+'/footrest/'+side);
+     part(s+side*.142,sill+.19,d,.021,.021,.288,frame,key+'/brace/'+side);
+   }
  }
+ cushions.name=prefix+'stool-seats';cushions.castShadow=cushions.receiveShadow=true;
+ Object.assign(cushions.userData,{componentIds:ids,sourceRevision:wangRevision,glass:false,lightSource:false});
+ parent.add(cushions);
  part(l/2+4.5,1.14,1.45,1.25,.08,.72,wood,'table','wood');
  part(l/2+4.5,.77,1.45,.12,.7,.12,frame,'table');
  part(l/2+4.5,.45,1.45,.55,.05,.5,frame,'table');

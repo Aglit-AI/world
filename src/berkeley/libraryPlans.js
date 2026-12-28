@@ -9,7 +9,7 @@ import {defaultLiftBanks} from '../submaps/liftReview.js';
 // Host door yaw sets world rotation. Car geometry and travel are estimates.
 const doe='https://www.lib.berkeley.edu/sites/default/files/doe-floorplan-allfloors.pdf';
 const stacks='https://www.lib.berkeley.edu/sites/default/files/stacks-allfloors.pdf';
-export const building='cal-doe-main', revision=15, rise=5.2, shaft=[58.68550845,-14.36794008];
+export const building='cal-doe-main', revision=16, rise=5.2, shaft=[58.68550845,-14.36794008];
 // Inverse Doe transform of the surveyed circular light at (-107.21,-80.62).
 const [sx,sz]=shaft,landingZ=sz+6;
 const room=(name,x,z,w,d,kind='room')=>({name,x,z,w,d,kind});
@@ -26,7 +26,7 @@ export const copies=[['desk-print','printer',44.8],['desk-scan','scanner',48.55]
 // 1: Doe F1 (July/Aug 2026), Brown Gallery and 190. A shares the datum,
 // Stacks page 1 (undated), Circulation and elevators. Fit via 190 and spiral.
 const lobby=plan('1',0,doe+'#page=1',[
-  room('Morrison Library',-30,-1,26,21),room('Doe Memorial Library',-4,-1,8,21,'hall'),
+  room('Morrison Library',-30,-1,26,21),room('Doe Memorial Library',-4,-1.22,8,21.22,'hall'),
   room('Room 190',4,-1,26,21),room('Library Makerspace',15,10,15,10,'studio'),
   room('Bernice Layne Brown Gallery',-29,20,58,4,'hall'),
   ...[-29,15].map(x=>room('',x,24,14,2.5,'hall')),
@@ -34,7 +34,7 @@ const lobby=plan('1',0,doe+'#page=1',[
   room('Circulation',30,5.7,21,6,'hall'),room('Main Stacks · A',51,0,20,13),
   room('Stair approach',sx-2,landingZ,4,-landingZ,'hall'),
   room('B ↓',sx-6,sz-6,12,12,'stairs')
-],[[0,-1,2.4,0],innerDoor,...studyDoors,[0,20,8,0],[0,24,3.4,0],[30,8.5,0,3],[51,8.7,0,6],[sx,0,4,0],[sx,landingZ,4,0]],['2','B']);
+],[[0,-1.22,2.5,0],innerDoor,...studyDoors,[0,20,8,0],[0,24,3.4,0],[30,8.5,0,3],[51,8.7,0,6],[sx,0,4,0],[sx,landingZ,4,0]],['2','B']);
 lobby.windows=gladeBays;
 lobby.sources=[doe,stacks];
 lobby.floorLabel='F1 · Doe / Level A';
@@ -164,13 +164,13 @@ export function physicalLiftBanks(authored=liftBanks.filter(b=>b.xs.length>1)){
 function amenity(f,id,kind,name,x,z,opts={}){
  f.features.push({...feature(id,kind,name,x,z,[],true),source:f.source,...opts});
 }
-amenity(lobby,'glade-door','exit','Memorial Glade',0,-1,{planOnly:false,outdoors:true,entryId:building});
+amenity(lobby,'glade-door','exit','Memorial Glade',0,-1.22,{planOnly:false,outdoors:true,entryId:building});
 amenity(lobby,'welcome','service','Welcome',1.4,11);
 amenity(lobby,'west-wc','restroom','Morrison · west',-27,32);
 amenity(lobby,'desk-pc','computer','Circulation',58,11,{source:stacks});
 for(const [id,kind,x] of copies)
  amenity(lobby,id,kind,'Level A · Copy',x,7.64,{source:stacks,planOnly:false});
-amenity(lobby,'stacks-entry','entrance','Main Stacks · Level A via Room 190',30,8.5,{planOnly:false,outdoors:false,source:stacks});
+amenity(lobby,'stacks-entry','passage','Main Stacks · Level A via Room 190',30,8.5,{planOnly:false,outdoors:false,source:stacks});
 amenity(lobby,'stacks-return','passage','Room 190 · Return to Doe',52.55,8.7,{planOnly:false,outdoors:false,source:stacks});
 for(const [id,kind,x] of referenceBanks)
  amenity(upper,id,kind,'Reference Hall',x,23.72,{planOnly:false,source:doe+'#page=2'});

@@ -65,7 +65,7 @@ const routes=[
   ['Palo Alto · Caltrain Station','Palo Alto Caltrain',37.4434522,-122.1646100,37.4434275,-122.1646347,'cal train commuter rail platform boarding transit university avenue',-.12],
   ['Mountain View · Caltrain Station','Mountain View Caltrain',37.3945000,-122.0759560,37.3944666,-122.0759771,'cal train commuter rail platform boarding transit castro street',-.12],
   ['UC Berkeley · Memorial Pool','Memorial Pool',37.8730643,-122.2601490,37.8730675,-122.2602164,'university of california berkeley reflecting pond northwest glade',.29],
-  ['UC Berkeley · Memorial Glade','Memorial Glade',37.873015,-122.259835,37.872060,-122.257832,'university of california berkeley doe library campanile'],
+  ['UC Berkeley * Memorial Glade','Memorial Glade',37.873015,-122.259835,37.872060,-122.257832,'university of california berkeley doe library campanile'],
   ['Wellesley College · Academic Quad','Galen Stone Tower',42.293187,-71.3057867,42.2929641,-71.3053004,'wellesley massachusetts green hall galen stone tower welessely',-.43],
   ['Wellesley College · Founders Hall','Founders Hall',42.2930074,-71.3056289,42.2926483,-71.3055682,'founders academic quad',-.15],
   ['Wellesley College · Pendleton Hall','Pendleton Hall',42.2935552,-71.3059445,42.2939503,-71.3057138,'pendleton east west',-.13],

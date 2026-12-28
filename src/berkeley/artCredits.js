@@ -1,6 +1,9 @@
 // Stable contributor IDs span works and cities. A name in the label may
 // also be a patron, a donor, or the subject. Never infer authorship from text.
 const contributors={
+  'gutzon-borglum':{name:'Gutzon Borglum',aliases:['Gutzon de la Mothe Borglum']},
+  'tom-hardy':{name:'Tom Hardy'},
+  'noelle-nunez':{name:'Noelle Nunez',aliases:['Noelle Nuñez']},
   'jean-antoine-houdon':{name:'Jean-Antoine Houdon',aliases:['Jean Antoine Houdon','Houdon']},
   'clinton-day':{name:'Clinton Day'},
   'john-galen-howard':{name:'John Galen Howard'},
@@ -41,6 +44,7 @@ const contributors={
   'tiffany':{name:'Tiffany & Co.',aliases:['Tiffany and Company']},
   'war-classes':{name:'Berkeley War Classes'},
   'dick-ohanlon':{name:'Dick O’Hanlon',aliases:['Richard O’Hanlon','Dick Ohanlon','Richard Ohanlon']},
+  'richard-hunt':{name:'Richard Hunt'},
   'ellah-hays':{name:'Ellah Hays'}
 };
 
@@ -49,15 +53,18 @@ const contributors={
 const creativeRoles=new Set(['sculptor','engineer','architect','completion architect',
   'pedestal architect','designer','studio','mosaic workshop','mosaicist','seal designer','builders','fountainhead sculptor','painter']);
 
+function list(value){return Array.isArray(value)?value:[]}
+
 export function credit(id,role,source){
-  const {name,aliases=[]}=contributors[id];
-  return {id,name,aliases,role,creator:creativeRoles.has(role),source};
+  const {name,aliases}=contributors[id]??{};
+  return {id,name,aliases:list(aliases),role,creator:creativeRoles.has(role),source};
 }
 
 // Use the same folded search terms for remote travel and mounted objects.
 // Locations and alternate spellings are never prepended to the label.
 export function artTerms(work){
-  const people=work.credits.flatMap(c=>[c.name,...c.aliases,c.role]);
+  if(!work)return '';
+  const people=list(work.credits).flatMap(c=>[c?.name,...list(c?.aliases),c?.role]);
   return [work.name,work.title,work.place,work.type,work.year,work.material,
-    ...people,...work.tags,...(work.mapAliases||[]),'art','artwork'].filter(Boolean).join(' ');
+    ...people,...list(work.tags),...list(work.mapAliases),'art','artwork'].filter(Boolean).join(' ');
 }

@@ -91,7 +91,7 @@
       "status": "unknown",
       "sourceIds": [],
       "matchedViews": [],
-      "notes": "Evidence pending. Record covered shape, authored feature and floor IDs, selected and resolved arrival pose, competing POI, actual pin, authored override, approach, boundary, doorway, floor, exit, neighbors, retained source records and ordinary behavior outside. Record optional approved track or none, music owner and evidence of entry-only fetching and departure.",
+      "notes": "Evidence pending. Survey approaches, landscaping and every interior floor. Deduplicate and register sourced artwork in the live art registry with rights, metadata, tags, canonical credit(id,role,source) and world and floor anchors. Open M after each work mounts. Verify floor-aware maps, search and inspection on foot and while mounted. Record evidence or UNKNOWN. Every artist must complete the in-game minimap gate. Compare the registered 3D envelope, rotating outdoor outline, courtyard holes and yellow access markers with the expanded map in play. Check every floor on both maps, labels, entry, exit and reload. Save paired evidence or mark UNKNOWN. Record covered shape, authored feature and floor IDs, selected and resolved arrival pose, competing POI, actual pin, authored override, approach, boundary, doorway, floor, exit, neighbors, retained source records and ordinary behavior outside. Record optional approved track or none, music owner and evidence of entry-only fetching and departure.",
       "mapRevision": null,
       "retrievedRevision": null
     },

@@ -49,7 +49,7 @@ export function floorCutout(localXZ){
     // outer edges meet the survey. Retain the ground beyond those edges.
     if(mp.x>=45.2 && mp.x<53.2 && mp.y>-43. && mp.y<-13.) discard;
     if(mp.x>=53.2 && mp.x<56.7 && abs(mp.y+15.3)<1.5) discard;
-    if(mp.y>=0. && mp.y<2.6 && abs(mp.x-24.3)<3.75) discard;
+    if(mp.y>=0. && mp.y<2.6 && abs(mp.x-9.32)<3.75) discard;
     vec2 deltaFloor=(${localXZ})-vec2(${sillX},${sillZ});
     float northFloor=dot(deltaFloor,vec2(-${s},-${c}));
     float eastFloor=dot(deltaFloor,vec2(${c},-${s}));

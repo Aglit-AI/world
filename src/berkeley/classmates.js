@@ -1,3 +1,4 @@
+import {sproulDebate} from './sproulDebate.js';
 import {t} from '../i18n.js';
 // Local students join the same pedestrian and dialogue systems as the
 // clubs. The two Alexes have different IDs and answer to the same name.
@@ -31,22 +32,38 @@ export function classmates(student,circuit,routes,discCourt){
     [389.5,1190.7],[390.8,1207],[392.6,1211],[398,1212],[405,1212],[412,1212],
     [415.07,1220.6],[418.03,1225.01],[422.4,1225.98],[429.43,1225.25],[440.1,1222.57],[446.89,1220.87],[449.44,1218.69],[448.94,1216.7]
   ]);
+  // Two clear patches of the upper Glade, between the factory, the
+  // surveyed tree rows and the disc court. One angle per group keeps the
+  // same shoulder spacing through the entire turn, including the seam.
+  function lawnWalk(x,z){
+    const walkClock=routes.walkClock?.();
+    return offset=>{
+      const route=(out,distance)=>{
+        const angle=distance/5.5,r=5.5+offset;
+        out.x=x+r*Math.sin(angle);
+        out.z=z+r*Math.cos(angle);
+        out.yaw=angle+Math.PI/2;
+      };
+      return {route,walkClock,ownDialogue:true,place:'Memorial Glade, UC Berkeley'};
+    };
+  }
+  const adoption=lawnWalk(-156,-129),baking=lawnWalk(-129,-128);
   const roster=[
     ['Andrea',creek,36,'F',1.7,'#da9468','#462534','#623427','#406b97','ponytail','satchel',[
-      t('cal.walk.andrea.1',"At Dragon Boat practice, Jeremy yelled “one more ten!”"),
+      t('cal.walk.andrea.1',"At Cal Dragon Boat practice, Jeremy yelled “one more ten!”"),
       t('cal.walk.andrea.2',"That was three tens ago.")
     ]],
     ['Jeremy',north,52,'M',1.76,'#ebad79','#251d29','#634122','#91513b','spiky','backpack',[
-      t('cal.walk.jeremy.1',"Andrea says I can’t count to ten in a dragon boat."),
+      t('cal.walk.jeremy.1',"Andrea says I can’t count to ten at Cal Dragon Boat practice."),
       t('cal.walk.jeremy.2',"I can. I just keep seeing boats we could pass.")
     ]],
     ['Justin',green,79,'M',1.8,'#dfa170','#2c2130','#543532','#3a6c62','short','satchel',[
       t('cal.walk.justin.1',"Kathy’s still mad I ate part of our organic chemistry model."),
       t('cal.walk.justin.2',"It was a six-carbon ring. I made it a four-carbon ring.")
     ]],
-    ['Kathy',glade,207,'G',1.64,'#f6cba2','#28263a','#653c28','#a3455c','long','backpack',[
-      t('cal.walk.kathy.1',"Organic chemistry study group is at the Glade today. Bring your model kit."),
-      t('cal.walk.kathy.2',"Justin ate two of the carbons last time we used grapes.")
+    ['Kathy',adoption(0),0,'G',1.64,'#f6cba2','#28263a','#653c28','#a3455c','long','backpack',[
+      t('cal.walk.kathy.1',"Kim, Anushee and I went to the shelter to ask about adopting a guinea pig."),
+      t('cal.walk.kathy.2',"We met a little guy called Pickles. He squeaked when I said my name!")
     ]],
     ['Serena',livingWater,0,'F',1.69,'#efc09e','#211e32','#774439','#547eac','long','satchel',[
       t('cal.walk.serena.1',"Olivia and I walk to Living Water together. We leave twenty minutes early."),
@@ -81,23 +98,26 @@ export function classmates(student,circuit,routes,discCourt){
     ['Alex',sproul,130,'M',1.77,'#bd784f','#39232a','#61362a','#953f43','curly','satchel','I’m the Alex with the sketchbook. The other Alex takes photos.','sketchbook'],
     ['Alex',south,68,'M',1.72,'#e9ad82','#1c1b2b','#5a382a','#2d638b','short','backpack','I’m trying to get a photo of the band as it turns the corner.','photography']
   ];
-  for(const [name,route,delay,base,height,skin,color,eye,top,style,extra,line,key,bike] of roster){
+  function addClassmate([name,route,delay,base,height,skin,color,eye,top,style,extra,line,key,bike]){
+    const walk=route?.route?route:{route};
     if(route===discCourt){
       student(name,'Ultimate Frisbee · Memorial Glade','disc',...discCourt[delay],0,top,style,[],[line],delay,
         {base,height,skin,color,eye,search:name+' · Ultimate Frisbee',place:'Memorial Glade, UC Berkeley'});
-      continue;
+      return;
     }
     if(bike){
       student(name,'Glade cycling club','cycle',0,0,0,top,style,[extra],[line],delay,
         {route,base,height,skin,color,eye,bike,search:name+' · Cycling at Memorial Glade',place:'Memorial Glade, UC Berkeley'});
-      continue;
+      return;
     }
     const church=route===livingWater;
     student(name,church?'Living Water':'Berkeley student','walk',0,0,0,top,style,[extra],
       Array.isArray(line)?line:[line],delay,
-      {route,base,height,skin,color,eye,key,search:key?name+' · '+key:name,
+      {base,height,skin,color,eye,key,search:key?name+' · '+key:name,
+        ownDialogue:name==='Andrea'||name==='Jeremy',...walk,
         ...(church?{walkClock:routes.churchClock,place:'Living Water · College Ave'}:{})});
   }
+  roster.forEach(addClassmate);
   // Bagel Street Cafe (OSM node 10969667019), east side of Telegraph.
   // From Durant toward Channing the road runs (16.02,99.46). The painted
   // walk spans 5.25–6.95 m from its centerline. Approach from the north.
@@ -129,7 +149,7 @@ export function classmates(student,circuit,routes,discCourt){
       {base:'M',skin,color:'#281f30',eye:'#653722',search:name+' · Soda Hall'});
   const walks=[
     [grove,'Robin','Sasha','Ian'],[creek,'Cam','Malik','Elise'],[east,'Ana','Jamie','Priya'],
-    [north,'Chris','Leah','Sam'],[sproul,'Jordan','Maya'],[gate,'Nell','Owen']
+    [north,null,'Leah','Sam'],[sproul,'Jordan','Maya'],[gate,'Nell','Owen']
   ];
   // Original campus banter. Student lore and walking jokes from r/berkeley
   // threads 1kvyffv, 1ldczkt, ml4uis, w8xe2b, 1jc8yvx and 1gydigd.
@@ -154,9 +174,48 @@ export function classmates(student,circuit,routes,discCourt){
   ];
   let i=0;
   for(const [route,...names] of walks)names.forEach((name,j)=>{
+    // Keep the vacated dance student's line, outfit and timing slot reserved.
+    if(!name){i++;return}
     student(name,'Berkeley student','walk',0,0,0,['#8b5344','#264578','#396657','#855395','#c27033'][i%5],
       ['short','long','spiky','ponytail'][i%4],[i%2?'satchel':'backpack'],[lines[i]],15+j*38+i%7,
       {route,base:['M','F','M','G','S'][i%5]});
     i++;
   });
+  addClassmate(['Kim',adoption(-1.12),0,'F',1.69,'#e9af81','#261e2a','#593425','#296e68','bun','satchel',[
+    t('cal.walk.kim.1',"Kathy thinks Pickles recognized her name. Anushee, tell her what was in my bag."),
+    t('cal.walk.kim.2',"One cucumber. I think we just got adopted by a guinea pig.")
+  ]]);
+  addClassmate(['Anushee',adoption(1.12),0,'G',1.66,'#ac6845','#201928','#522b25','#644e93','ponytail','backpack',[
+    t('cal.walk.anushee.1',"Kim, you rustled that bag every time Kathy said her name!"),
+    t('cal.walk.anushee.2',"The shelter form asks who’ll look after Pickles. Can I put all three of us and list the cucumber as a reference?")
+  ]]);
+  addClassmate(['Linh',baking(-.6),0,'F',1.63,'#f1bd95','#251c29','#573a25','#b65338','ponytail','satchel',[
+    t('cal.walk.linh.1',"Gillian, how far apart should we put the chocolate chip cookies?"),
+    t('cal.walk.linh.2',"Last time we baked twelve and took one out of the oven.")
+  ]]);
+  addClassmate(['Gillian',baking(.6),0,'G',1.72,'#e5a779','#72392c','#445947','#346599','curly','backpack',[
+    t('cal.walk.gillian.1',"Two inches, Linh. But what if we let them all bake together again?"),
+    t('cal.walk.gillian.2',"Then when I say I only ate one cookie, I’ll be telling the truth.")
+  ]]);
+  sproulDebate(student,routes);
+  // Rachel faces out from (-154.8,-56). Both friends stand on the east
+  // side of Doe's upper landing, 0.77 m back from the first descending step.
+  const doeGroup={place:'Doe Memorial Library · Memorial Glade',ownDialogue:true,host:true};
+  student('Tong','Berkeley student','meet',-156.08,-56.63,1.11,'#256962','short',['glasses','backpack'],[
+    t('cal.doe.tong.1','Rachel asked us to draw a map of campus from memory. Mariya, why does yours have a legend for pastries?'),
+    t('cal.doe.tong.2','I drew the Campanile first. Now I’ve run out of paper for the rest of Berkeley.')
+  ],1.4,{...doeGroup,base:'M',height:1.76,skin:'#eabb92',color:'#201f29',eye:'#503025'});
+  student('Mariya','Berkeley student','meet',-154,-57.24,-.573,'#984461','braid',['satchel'],[
+    t('cal.doe.mariya.1','Tong, the croissants are landmarks. That little one by Moffitt marks the Free Speech Movement Café.'),
+    t('cal.doe.mariya.2','Rachel wants a scale, too. How many steps do you think it is from here to the nearest muffin?')
+  ],5.35,{...doeGroup,base:'F',height:1.67,skin:'#e4ac85',color:'#57352e',eye:'#48614c'});
+  // Pace the surveyed 2.1 m Hearst sidewalk below Soda's southwest
+  // corner. Turn before the study group and away from the tree beds.
+  const sodaWalk=sidewalk([[-95.5,-362.15],[-92,-362.75],[-88.5,-363.34],[-85,-363.93]]);
+  student('Angie','EECS doctoral student','walk',-95.5,-362.15,1.74,'#4b548d','bun',['glasses','backpack'],[
+    t('cal.soda.angie.1',"When am I going to finish my EECS PhD?"),
+    t('cal.soda.angie.2',"I promised myself one lap around Soda for every paragraph I finish."),
+    t('cal.soda.angie.3',"Today I’ve walked six laps and written one really good footnote.")
+  ],0,{route:sodaWalk,base:'F',height:1.68,skin:'#d29570',color:'#372438',eye:'#5c392a',
+    search:'Angie · Soda Hall',place:'Soda Hall, UC Berkeley',ownDialogue:true});
 }

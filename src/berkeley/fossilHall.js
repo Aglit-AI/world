@@ -1,3 +1,4 @@
+import {mallBays,mallLining} from './nmnhSouth.js';
 import {collectSpecimen,deepTimeSpecimens} from './specimens.js';
 import {eastGallery} from './rotunda.js';
 import {galleryFit,hall} from './galleryPlans.js';
@@ -22,20 +23,23 @@ export function windows(group,entry,front){
     }`,new Vector4(front,first,pitch,0));
   w.limit([-10,.88,8.5],[10,8.45,front+.52]);
   w.limit([15,.88,8.5],[34.1,8.45,front+.52]);
-  const deep=front+.49-8.64,mid=8.64+deep/2;
+  const deep=front-.45-8.64,mid=8.64+deep/2;
   const {box}=w.frame;
-  for(const i of [-2,-1,1,2,4,5,6,7,8,9])for(const y of [2.16,7.14]){
-    const x=Math.sign(i)*Number((first+(Math.abs(i)-1)*pitch).toFixed(2));
-    w.pane("portico/"+x+"/"+y,x,y-1.22,y+1.22,front+.21,1.59);
+  for(const x of mallBays)for(const y of [2.16,7.14]){
     for(const side of [-1,1]){
       box(0xd5c7ac,x+.79*side,y,mid,.11,2.52,deep);
       box(0xd5c7ac,x,y+side*1.22,mid,1.62,.11,deep);
       box(0xf1e3c7,x+.79*side,y,8.64,.117,2.55,.13);
       box(0xf1e3c7,x,y+side*1.22,8.64,1.71,.092,.16);
     }
-    box(0x525a55,x,y,8.67,.056,2.4,.078);
-    for(const v of [-.56,.45])box(0x525a55,x,y+v,8.67,1.56,.047,.067);
   }
+  // The exterior already carries the glass. Keep the district aperture
+  // hook for surrounding streamed tile meshes only. Our lining is cut.
+  w.install=()=>{
+    const trim=w.frame.mesh(group);
+    trim.name='deep-time/south/reveals';
+    trim.userData.glass=false;
+  };
   return w;
 }
 
@@ -62,7 +66,7 @@ export function plan(){
       const opening=walkIn&&s===1;
       if(opening){
         for(const a of [-1,1]){
-          box(0xddd4bf,a*6.7,5,9.1,11,10,.2);
+          mallLining(box,a<0?-12.2:1.2,a<0?-1.2:12.2,9.1,0xddd4bf);
           box(0x595549,a*6.6,.22,8.88,10.8,.44,.25);
           barrier(a*6.6,8.89,10.8,.57);
         }
@@ -73,15 +77,13 @@ export function plan(){
         barrier(0,8.89*s,24,.57);
       }
       if(s<0)box(0x696250,s*11.89,.22,0,.24,.44,18);
-      box(0x918a78,0,5.99,8.81*s,24,.17,.4);
-      box(0xfff4dd,0,6.15,8.78*s,24,.15,.5);
-      for(let x=-10;x<=10;x+=4){
-        // Keep the upper glazing, shortening the two low panels to the jambs.
-        const cut=opening&&Math.abs(x)===2 ? 1.13 : 0;
-        const mid=x+Math.sign(x)*cut/2;
-        box(0x4d6468,mid,3.07,8.86*s,3.86-cut,5.25,.23);
-        box(0x283f43,mid,1.18,8.71*s,3.86-cut,1.47,.08);
-        if(cut)box(0x4d6468,x-Math.sign(x)*(3.86-cut)/2,(2.76+5.695)/2,8.86,cut,5.695-2.76,.23);
+      box(0x918a78,0,opening?5.57:5.99,8.81*s,24,.17,.4);
+      box(0xfff4dd,0,opening?5.76:6.15,8.78*s,24,.15,.5);
+      // Leave the Mall-side entrance surround in stone. Glazing and
+      // reveals are aligned to the exterior bays, not the rear grid.
+      if(!opening)for(let x=-10;x<=10;x+=4){
+        box(0x4d6468,x,3.07,8.86*s,3.86,5.25,.23);
+        box(0x283f43,x,1.18,8.71*s,3.86,1.47,.08);
         box(0xc7dedb,x,7.91,8.91*s,3.25,2.94,.08);
         for(let n=-2;n<=2;n++)box(0xf7eedb,x+n*.79,7.9,8.79*s,.062,3,.15);
         for(const y of [6.5,7.4,8.39,9.37])box(0xfcf3de,x,y,8.79*s,3.24,.066,.15);
@@ -104,7 +106,7 @@ export function plan(){
         }
       }
     }
-    eastGallery(group,kit,barrier);
+    eastGallery(group,kit,barrier,walkIn);
 
     // NMNH Deep Time, tour scene 15, left face (reviewed 2026, capture undated).
     // https://naturalhistory2.si.edu/vt3/NMNH/DT/panos/15/l/l1/02/l1_l_02_02.jpg

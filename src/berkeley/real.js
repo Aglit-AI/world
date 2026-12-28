@@ -1,3 +1,4 @@
+import {akihabaraLabel,drawAkihabara} from './akihabaraMap.js';
 import {entryMark} from '../submaps/entryMark.js';
 import {shopDoorOffset} from './shops.js';
 import '../wardrobe/guide.js';
@@ -27,6 +28,7 @@ import {landforms} from './landforms.js';
 import {arrivals} from './arrivals.js';
 import {neighborhood} from './neighborhood.js';
 import {campusAnchor,campusEntry,undergroundName} from './campusMap.js';
+import {eshlemanDoors} from './eshleman.js';
 import {unionSite,unionRim,eshlemanRim} from './sproulFootprints.js';
 import {churchFootprint} from './livingWater.js';
 // Handmade replacements outside the survey are masked from street tiles.
@@ -77,7 +79,10 @@ async function build(coordinates){
   const district=await createDistrict(root,G.three.renderer,asset,()=>{},origin);
   const districtReady=performance.now();
   const etcheverry=district.city.userData.etcheverryOutline;
-  const localOutlines=etcheverry?baseOutlines.concat(etcheverry):baseOutlines;
+  // The fixed campus canvas cuts through some Bancroft facades. Draw these
+  // whole rings with the moving street cache and the same atlas overlay.
+  const {edgeOutlines=[],mapHalls=district.surfaceHalls??district.list}=district;
+  const localOutlines=baseOutlines.concat(etcheverry||[],edgeOutlines);
   const {frame,roads,outer,blocked,surfaceHalls:list=district.list,points,paths,showGround}=district;
   const reviewed=reviewedSites(G,root,origin,district);
   frame.reviewedSolids=reviewed.solids;
@@ -111,13 +116,16 @@ async function build(coordinates){
   // Art anchors and their parent blocks share a lifetime. Only refresh this
   // short list on a stream change, never scan the catalog in terrain probes.
   const stephens=list.find(b=>b.name==='Stephens Hall'&&b.x===22.2&&b.z===80.6);
-  let monumentGeneration=-1,monuments=[],stephensVisit;
+  let monumentGeneration=-1,monuments=[],stephensVisit,eshlemanVisit;
   function monumentVisits(){
-    if(monumentGeneration!==roads.artGeneration||stephensVisit!==stephens?.mountedFloor){
+    const esh=frame.home?root.userData.eshleman:null;
+    if(monumentGeneration!==roads.artGeneration||stephensVisit!==stephens?.mountedFloor||eshlemanVisit!==esh){
       stephensVisit=stephens?.mountedFloor;
       monumentGeneration=roads.artGeneration;
       const active=new Set();
       if(stephensVisit)active.add(stephensVisit);
+      eshlemanVisit=esh;
+      if(esh)active.add(esh);
       for(const {group} of roads.artPoints()){
         const visit=group.userData.monumentVisit;
         if(visit)active.add(visit);
@@ -317,8 +325,9 @@ async function build(coordinates){
   points.push(['The Big C · Charter Hill',hill.x,hill.z],['Eucalyptus Grove',-547,68],['Memorial Glade',-148,-110]);
   // Keep surveyed object centers for construction and arrival labels.
   // Map search uses each artwork's separate, walkable visitor station.
-  const mapped=list.filter(b=>b.name&&!undergroundName(b.name)).map(b=>[b.name,...campusAnchor(b),b])
-    .concat(points.filter(([name])=>name!=='Mitchell Monument'&&name!=='Class of 1877 sundial'&&name!=='Washington Rallying the Troops at Monmouth'));
+  const edgeNames=new Set(edgeOutlines.map(b=>b.name));
+  const mapped=list.concat(edgeOutlines).filter(b=>b.name&&!undergroundName(b.name)).map(b=>[b.name,...campusAnchor(b),b])
+    .concat(points.filter(([name])=>!edgeNames.has(name)&&name!=='Mitchell Monument'&&name!=='Class of 1877 sundial'&&name!=='Washington Rallying the Troops at Monmouth'));
   const toLocal=()=>[G.player.pos.x-origin.x,G.player.pos.z-origin.z];
   const visits=arrivals(frame,roads,list,points,(name,subtitle,update,cue)=>{
     const discovered=stamp(saveKey,name,subtitle,update);
@@ -798,6 +807,7 @@ async function build(coordinates){
   function activate(){
     far=TERRAIN.far;base=G.sys.world;adventureWetness=G.env.wetness;G.env.wetness=0;
     G.sys.real=api;
+    root.userData.eshlemanNight=district.lighting.night;
     campusCast.activate();
     offSeal=on('player:teleport',()=>{clearFlock();waterTargets.clear();leaveSea();waterUntil=0;resetSeal()});
     G.sys.climb.addSource(district.climb);
@@ -1026,7 +1036,8 @@ async function build(coordinates){
     recordCost('terrain',landStart);
     const roadStart=performance.now();
     // Arrival banners depend on map names, not successful 3D decoration.
-    if(G.mode==='play')detail("places",()=>visits.follow(x,z,altitude>=75,interior.roomName,insideRoom,arrivalPlan));
+    if(G.mode==='play')detail("places",()=>visits.follow(x,z,altitude>=75,
+      monument?.building==='cal-eshleman'?monument.name:interior.roomName,insideRoom,arrivalPlan));
     roads.follow(x,z,outer.revision,altitude);
     recordCost('streets',roadStart);
     detail('materials',()=>samples.follow(x,z,insideRoom||transport.riding||altitude>12||G.player.seat));
@@ -1184,7 +1195,7 @@ async function build(coordinates){
       c.strokeStyle=ctx.strokeStyle;c.fillStyle=ctx.fillStyle;
       for(const [width,path] of paths)if(width)line(path,width,c);
       c.lineWidth=1.25;c.strokeStyle='#563f49';
-      for(const b of list)footprint(c,b);
+      for(const b of mapHalls)footprint(c,b);
     }
     if(onCampus)ctx.drawImage(campus,-510,-445,850,800);
     const half=Math.ceil(radius)+72,side=2*half;
@@ -1243,13 +1254,23 @@ async function build(coordinates){
           }
         }
         interior.miniEntries(add);
+        if(frame.home)for(const d of eshlemanDoors)add(d.x,d.z,d.normal);
+        if(frame.home)for(const {entry} of edgeOutlines){
+          if(entry)add(entry.x,entry.z,entry.normal);
+        }
         if(frame.home)for(const b of list){
           if(undergroundName(b.name))continue;
           if(b.entry)add(b.entry.x,b.entry.z,b.entry.normal);
           collect(b);
         }
-        for(const p of parts)for(const b of p.houses)collect(b);
-        streetMap={layer,x,z,parts,reviewedOutlines,home:frame.home,doors};
+        let akihabara;
+        for(const p of parts)for(const b of p.houses){
+          collect(b);
+          if(!b.campusArt?.site?.way)continue;
+          const label=akihabaraLabel(b);
+          if(label)(akihabara??=[]).push(label);
+        }
+        streetMap={layer,x,z,parts,reviewedOutlines,home:frame.home,doors,akihabara};
       }
       streetMap.generation=roads.generation;streetMap.mask=roads.maskVersion;
     }
@@ -1297,6 +1318,7 @@ async function build(coordinates){
       ctx.fill('evenodd');ctx.stroke();
       ctx.restore();
     }
+    if(streetMap.akihabara)drawAkihabara(ctx,streetMap.akihabara,x,z,yaw,ppm,Math.min(w,h));
     for(const d of streetMap.doors){
       if((d.x-x)**2+(d.z-z)**2<(w/2/ppm)**2)entryMark(ctx,d.x,d.z,-d.normal,ppm);
     }
@@ -1324,11 +1346,12 @@ async function build(coordinates){
       if(b.publicEntrances)for(const d of b.publicEntrances)door(b.name,d);
       else if(!undergroundName(b.name))door(b.name,campusEntry(b));
     }
+    if(frame.home)for(const d of eshlemanDoors)door('Eshleman Hall',d);
     if(frame.home&&cafe)door(cafe.name,{...interior.entrance(cafe.name),id:'etch-va-cafe',side:'Etcheverry Plaza'});
     for(const [name,,,d] of roads.entrances())door(name,d);
     names.unshift(...art.names());
     return atlas(body,close,frame,toLocal(),names,mapTravel,developerMap?readCoverage:null,null,previous,G.cam,
-      locationKey()===saveKey?snapshots:[],range,underwater,list.concat(localOutlines));
+      locationKey()===saveKey?snapshots:[],range,underwater,mapHalls.concat(localOutlines));
   }
   // Only on explicit @Lucas requests. Reuse the streamed map without
   // sharing other players, a search history or precise coordinates with AI.

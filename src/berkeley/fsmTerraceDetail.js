@@ -1,7 +1,9 @@
 // FSM terrace, revision 1. Edge 2, metres east and outward from the cafe
 // study threshold. Furniture only. No door, roof, light or route changes.
 export function fsmTerraceDetail({a,c,u,v,nx,nz,yaw,ground,box,tri,quad}){
-  const origin=(-266.68-a)*u+(-29.69-c)*v;
+  // Keep the case and bollards beside the FSM approach, clear of
+  // the main bank on the same survey segment.
+  const origin=(-274.15-a)*u+(-27.4-c)*v;
   const X=(x,z)=>a+u*(origin+x)+nx*z;
   const Z=(x,z)=>c+v*(origin+x)+nz*z;
   const grade=(x,z)=>ground(X(x,z),Z(x,z));

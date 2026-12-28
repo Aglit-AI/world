@@ -254,6 +254,9 @@ function solo() {
 let lostT = 0;
 /** Let link.js keep the seat and retry, but immediately release remote simulation. */
 function state(status) {
+  // welcome() immediately follows 'on' and refreshes with the new seat.
+  // Rendering an intermediate disconnected panel also resets party UI.
+  if (status === 'on') return;
   if (status === 'connecting') traveledWhileJoining = false;
   if (status === 'lost' && (joined || returning)) {
     recovering = true;
@@ -357,7 +360,7 @@ function welcome(m) {
     panel.connectionNotice('private');
     if (!world && (!again || said)) panel.line('You are in room ' + m.room + '.');
   }
-  panel.refresh();
+  // Both connection notices already refresh the panel.
 }
 function snapshot(s) {
   if (!joined || !!s.globe !== !!G.sys.real) return;

@@ -1,3 +1,5 @@
+import {t as studentText} from '../i18n.js';
+import {kashGuide} from './kashGuide.js';
 import * as T from 'three';
 const smallTalk=[
   "That squirrel knows my lunch schedule.",
@@ -55,6 +57,7 @@ import {C,G} from '../core.js';
 import {campusRoster,studentId,DISC_COURT,DISC_PASS,COURTS} from './campusRoster.js';
 import {gladeGame} from './gladeGames.js';
 import {sproulFair} from './sproulFair.js';
+import {installSproulSigns} from './sproulSigns.js';
 import {NPCS,DIALOGUES} from '../data.js';
 import {dressStudent} from './studentLooks.js';
 import {prepareActivity} from './studentMotion.js';
@@ -179,11 +182,13 @@ export function students(ground,origin,slacklines,root,tower,autos){
     G.sys.player.teleport(origin.x+x,origin.z+z,Math.atan2(dx-x,dz-z));
     return true;
   }
+  const poppyStop=studentText('cal.poppy.visit','Doughnut fishing · Poppy at Ludwig’s Fountain');
+  searchable.push([poppyStop,-141.2,279.5,false]);
   const stops=[
     ['Campanile steps',-32,9.8,0,0],
     ['Memorial Glade',-146,-94,-146,-112],['Flying disc · Memorial Glade',-146,-94,-146,-112],
     ['CS study group · Jules and Rumi at Soda Hall',-75,-362,-75,-366],
-    ['Doughnut fishing · Poppy at Sather Gate',-145,194,-141,189],
+    [poppyStop,-140.5,274,-141.2,279.5],
     ['Lucas · Campanile wall',-4.16,12.53,-5.13,14.36],
     ['Fox squirrels · Campanile lawn',14.2,19,11,14],
     ['Rachel · Doe Memorial Library',-156,-60,-154.8,-56],
@@ -353,7 +358,9 @@ export function students(ground,origin,slacklines,root,tower,autos){
     cast.push({id,name,title,model,x:x+origin.x,z:z+origin.z,yaw,services:[],routine,
       talk:[{when:null,dialogue:id}],barks:look.course||look.ownDialogue?[line[0]]:[line[0],...smallTalk],line});
   }
-  campusRoster(student,circuit,{south,west,glade,green,doeWalk,churchClock:clock()});
+  campusRoster(student,circuit,{south,west,glade,green,doeWalk,churchClock:clock(),walkClock:clock});
+  kashGuide(student);
+  installSproulSigns();
   const fair=sproulFair(root,ground,origin,student,stops,searchable);
   return {
     follow,arrive,

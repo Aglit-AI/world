@@ -22,17 +22,17 @@ export function stacksTerrace({box,quad:plainFace,ground,city,store,offset,brass
     // The well is wider below the glazing. Do not run fill down through
     // the outer arc of the flight or through its Level A approach.
     const bottom=a>=1.7&&b<=14.1&&c>=0&&d<=21?y-.25:-7;
-    block((a+b)/2,(c+d)/2,(y+bottom-.15)/2,b-a,y-bottom-.15,d-c,shadow);
+    block((a+b)/2,(c+d)/2,(y+bottom-.142)/2,b-a,y-bottom-.142,d-c,shadow);
     block((a+b)/2,(c+d)/2,y-.067,b-a,.15,d-c,'#cfc6b7');
     if(store)store.add(obstacle(offset.x+X((a+b)/2,(c+d)/2),offset.z+Z((a+b)/2,(c+d)/2),
-      (b-a)/2,(d-c)/2,angle,offset.y-7,offset.y+y+.008,'smooth',{noGrip:true}));
+      (b-a)/2,(d-c)/2,angle,offset.y+bottom,offset.y+y+.008,'smooth',{noGrip:true}));
   }
   // Open switchback well in the west edge. No horizontal roof across the flights.
   // Recess the circular light well. Paving stops at its stone collar.
   slab(0,1.8,0,13.2);slab(1.8,3.9,0,13.2);
   slab(11.9,14,0,13.2);slab(14,31.98,0,13.2);
   slab(3.9,11.9,0,2.45);slab(3.9,11.9,10.45,13.2);
-  mountGardnerStair(city,X(7.9,6.45),Z(7.9,6.45),ground(-157.6,-52.2)+.98,offset);
+  mountGardnerStair(city,X(7.9,6.45),Z(7.9,6.45),ground(-157.6,-52.2)+.98,offset,deck);
   slab(24.53,29.3,-2.3,0);slab(29.3,31.98,-.34,0);
   slab(3.56,14,13.2,21);slab(14,31.98,13.2,21);slab(3.56,31.98,21,23.8);slab(-11.8,31.98,23.8,26.5);
   slab(-13.94,-1.14,26.5,37.26);slab(-1.14,1.2,26.5,34.12);slab(1.2,31.98,26.5,37.26);
@@ -160,8 +160,6 @@ export function stacksTerrace({box,quad:plainFace,ground,city,store,offset,brass
     const p=(k,r,y)=>point(7.9+r*Math.cos(k*Math.PI/16),6.45+r*Math.sin(k*Math.PI/16),deck+y);
     const outer=k=>p(k,4/Math.max(Math.abs(Math.cos(k*Math.PI/16)),Math.abs(Math.sin(k*Math.PI/16))),.008);
     quad(p(i,4,.008),p(i+1,4,.008),outer(i+1),outer(i),'#cfc6b7');
-    quad(p(i,4,.35),p(i+1,4,.35),p(i+1,4,-.25),p(i,4,-.25),stone);
-    if(i%2===0)quad(p(i,.05,.965),p(i+.09,.05,.965),p(i+.09,4,.37),p(i,4,.37),'#445153');
     const a=(i+.5)*Math.PI/16;
     block(7.9+4*Math.cos(a),6.45+4*Math.sin(a),deck+.36,.18,.15,.8,cap,true,angle-a);
   }
@@ -169,18 +167,13 @@ export function stacksTerrace({box,quad:plainFace,ground,city,store,offset,brass
   // in its own vertical band, never a column down through the stair.
   if(store){
     const x=offset.x+X(7.9,6.45),z=offset.z+Z(7.9,6.45);
-    store.add(obstacle(x,z,4,4,angle,offset.y+deck-.22,offset.y+deck+.965,'smooth',{
+    store.add(obstacle(x,z,4,4,angle,offset.y+deck-.22,offset.y+deck+.94,'smooth',{
       noGrip:true,sampleTop:(a,b)=>{
         const r=Math.hypot(a-x,b-z);
-        return offset.y+deck+(r>4?.008:.965-r*.59/4);
+        return offset.y+deck+(r>4?.008:.94-r*.59/4);
       }
     }));
   }
-  const glass=new T.Mesh(new T.ConeGeometry(4,.59,32,1,true),new T.MeshPhongMaterial({color:0x9dc5d0,transparent:true,opacity:.19,depthWrite:false,side:T.DoubleSide,forceSinglePass:true}));
-  glass.name='Gardner · skylight';
-  glass.userData.glass=true;
-  glass.position.set(X(7.9,6.45),deck+.645,Z(7.9,6.45));
-  glass.rotation.y=angle;city.add(glass);
   terracePlanting({block,ground,X,Z,deck,brass,city,angle,store,offset});
   bake();
   return (x,z,treads)=>{

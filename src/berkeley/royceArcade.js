@@ -4,10 +4,9 @@
 // https://img.apmcdn.org/794685ab6e61f45985decba0d8aa63cbf53c3bb3/square/dfc25f-2023-06-ucla-1400.jpg
 import {surface} from './campusMasonry.js';
 import {miniature} from './miniatures.js';
-import {sheet} from './glazing.js';
 
 const depth=4.2,stone='#ebcca1',edge='#c49669',walnut='#66402d',brick='#af614c',dark='#432d2a';
-const revision='royce-portico-1';
+const revision='royce-portico-2';
 
 // From Powell, the full name is carved over the middle arch. The shorter
 // name is on a pale course beside the east tower's paired openings.
@@ -50,7 +49,7 @@ export function arcade(h,at,piece){
 // intrados and two spandrel faces leave empty space under the arch.
 export function royceFront(b,kit){
   const {x,z,u,v,l,i,base,fixtureKit,quad,signs}=kit;
-  const {p,band,arch}=surface(x,z,(u-x)/l,(v-z)/l,kit);
+  const {p,band,arch,glazedArch}=surface(x,z,(u-x)/l,(v-z)/l,kit);
   const delta=i-b.campusArt.edge;
   if(Math.abs(delta)===1)return;
   if(Math.abs(delta)===2){
@@ -70,7 +69,7 @@ export function royceFront(b,kit){
   }
   const c=l/2,bay=l/3,r=bay/2-.575;
   const floor=base+1.22;
-  const panes=miniature(),parts=[],lamps=miniature(),emitters=[];
+  const lamps=miniature(),emitters=[];
   for(const j of [-1,0,1]){
     const a=c+j*bay;
     const [dx,,dz]=p(a,floor,.18);
@@ -128,14 +127,32 @@ export function royceFront(b,kit){
       for(let n=0;n<3;n++)band(k,floor+.5+n*.91,.3,.78,.71,.07,dark);
       band(a+side*.13,floor+1.15,.38,.055,.43,.09,'#d5ad64');
     }
-    for(const n of [-1,0,1])arch(a+n*.83,base+6.1,base+7.52,.34,.085,.13,dark);
-    // The upper windows sit behind the gallery, never across the arcade.
-    const bottom=base+10.2;
-    arch(a,bottom,base+13.16,1.23,.12,.11,'#413c39');
-    panes.surface(12,1,(q,h)=>[...p(a-1.23*Math.cos(q*Math.PI),h?base+13.16+1.23*Math.sin(q*Math.PI):bottom,.19),'#99bccd'],false);
-    parts.push({id:'ucla-royce-south/upper/'+j,revision,first:parts.length*72,count:72,glass:true,lightSource:false,estimated:true});
-    for(const n of [-1,0,1])band(a+n*.6,base+12.13,.24,.062,3.85,.08,'#917859');
-    for(const y of [11.44,12.98])band(a,base+y,.24,2.45,.06,.08,stone);
+    // Stone hoods above the three timber entrances, measured by proportion
+    // from Royce_Hall_straight.JPG. Follow the outer archivolt to its apex.
+    for(const side of [-1,1]){
+      const roof=(t,d,h=0)=>p(a+side*1.42*t,base+5.94-.57*t+h,d);
+      const curve=n=>p(a+side*1.42*Math.sin(n*Math.PI/18),base+4.11+1.42*Math.cos(n*Math.PI/18),.26);
+      for(let n=0;n<9;n++){
+        const top=i=>roof(Math.sin(i*Math.PI/18),.26);
+        quad(curve(n),curve(n+1),top(n+1),top(n),stone);
+      }
+      quad(roof(0,.26),roof(1,.26),roof(1,.26,.095),roof(0,.26,.095),edge);
+      quad(roof(0,.26,.095),roof(1,.26,.095),roof(1,0,.095),roof(0,0,.095),stone);
+      quad(curve(9),roof(1,.26,.095),roof(1,0,.095),p(a+side*1.42,base+4.11,0),edge);
+    }
+    // One recessed sheet per window. The wall cut and curved reveal belong
+    // to the same arch, including the higher middle light of each triplet.
+    const bronze='#54463c';
+    for(const n of [-1,0,1])
+      glazedArch(a+n*.83,base+6.1,base+(n?7.46:7.64),.34,.085,.13,dark,false,brick);
+    const bottom=base+10.2,spring=base+(j?13.16:13.78),radius=1.23;
+    glazedArch(a,bottom,spring,radius,.12,.11,'#413c39',true,brick);
+    for(const n of [-1,0,1]){
+      const offset=n*.6,top=spring+Math.sqrt(radius*radius-offset*offset);
+      band(a+offset,(top+bottom)/2,.006,.062,top-bottom,.10,bronze,'windowFrame');
+    }
+    for(const y of [bottom+1.45,spring-.15])
+      band(a,y,.024,2*radius,.064,.116,bronze,'windowFrame');
     const lamp=p(a,base+5.94,depth/2);
     band(a,base+7.6,depth/2,.05,2.96,.05,dark);
     lamps.box('#ffebbf',...lamp,.43,.62,.43);
@@ -146,9 +163,8 @@ export function royceFront(b,kit){
   }
   if(fixtureKit){
     const {parent,night}=fixtureKit;
-    const pane=sheet(panes,parent,parts);
-    Object.assign(pane.userData.glazing,{revision,evidence:'Royce Hall south elevation',lightSource:false});
     const mesh=lamps.mesh(parent);mesh.userData.components=emitters;
+    mesh.userData.lightSource=true;
     mesh.material.customProgramCacheKey=()=>revision;
     mesh.material.onBeforeCompile=shader=>{
       shader.uniforms.royceNight=night;

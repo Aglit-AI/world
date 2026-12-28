@@ -2,6 +2,7 @@ import * as T from 'three';
 import {miniature} from './miniatures.js';
 import {addBench} from '../benches.js';
 import {box,round} from '../climb/solids.js';
+import {credit} from './artCredits.js';
 import {artworks,registerCampusArt} from './publicArt.js';
 
 // March 2025 Street View HPehjr8keVvvgOxfbzTBwg and 1IV0nmcsxRDpLU8AdD68qg.
@@ -78,7 +79,7 @@ function pyramid(city,ground,origin,lighting){
   }
   artworks[id]??={
     name:work.name,artist:'Richard Hunt',year:1973,material:'Steel',type:'sculpture',place:'North Gate, UC Berkeley',
-    credits:[{id:'richard-hunt',name:'Richard Hunt',creator:true,role:'sculptor',source:'https://www.richardhuntsculptor.org/public-commissions'}],
+    credits:[credit('richard-hunt','sculptor','https://www.richardhuntsculptor.org/public-commissions')],
     fact:'Richard Hunt gave this pyramid a second outline. Walk around the projecting steel edge and watch a curved shoot appear above the notch.',
     source:'https://publicartarchive.org/art/Outgrown-Pyramid-Number-1/6d35fd45',
     center:[37.8743073,-122.2602172],view:[37.8743273,-122.2601763],pitch:-.18,

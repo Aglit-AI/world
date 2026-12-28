@@ -21,7 +21,7 @@ export function westStyle(b,style){
   return style;
 }
 
-export function westCampus(b,{i,ring,sign,ground,box,tri,quad,signs,store,offset}){
+export function westCampus(b,{i,ring,sign,ground,box,tri,quad,signs,store,offset,valleyEntry}){
   const valley=b.styleInfo.west==='valley';
   if(ring!==b.rim[0])return valley&&valleyCourt(b,{ring,i,ground,box,quad,store,offset});
   // A survey split is not a new elevation. Bridge collinear edges so the
@@ -52,7 +52,7 @@ export function westCampus(b,{i,ring,sign,ground,box,tri,quad,signs,store,offset
   function entry(length,primary,side,approach){
     const door={x:mx,z:mz,normal:angle,length,primary,glazedEntry:!valley};
     if(valley)door.y=lower;
-    if(valley&&primary)Object.assign(door,{id:'cal-vlsb-north',gallery:'wallace-atrium',doorType:'unknown'});
+    if(valley&&primary)Object.assign(door,{id:'cal-vlsb-north',gallery:'wallace-atrium',doorType:'sliding',valleyEntry});
     b.doors.push(door);
     if(primary)b.entry={...door,side,approach,id:valley?'cal-vlsb-north':'cal-wellman-north',evidence:'modeled facade'};
   }
@@ -152,7 +152,11 @@ export function westCampus(b,{i,ring,sign,ground,box,tri,quad,signs,store,offset
     const halfBay=bayWidth/2;
     for(const s of [-1,1]){
       const end=pitch+halfBay;
-      block(s*(length/2+end)/2,bottom-.24,.15,length/2-end,.24,.49,ivory);
+      const sideBay=i===1?northeast.x:40.83;
+      if(s<0){
+        for(const [l,r] of [[end,sideBay-1.25],[sideBay+1.25,length/2]])
+          block(-(l+r)/2,bottom-.24,.15,r-l,.24,.49,ivory);
+      }else block((length/2+end)/2,bottom-.24,.15,length/2-end,.24,.49,ivory);
       block(s*pitch/2,bottom-.24,.15,pitch-2*halfBay,.24,.49,ivory);
     }
   }else if(east){
@@ -305,9 +309,6 @@ export function westCampus(b,{i,ring,sign,ground,box,tri,quad,signs,store,offset
       }
       support(a,3.5,0,end,0);
       for(const side of [-1,1]){
-        // Closed street proxy lies within the moving room aperture.
-        block(a+side*.6,y+1.37,1.34,1.18,2.72,.06,bronze);
-        for(const h of [.64,1.98])block(a+side*.6,y+h,1.38,1.04,1.06,.035,glass);
         block(a+side*1.31,y+1.38,1.26,.20,2.76,.34,iron);
         contact(a+side*1.31,1.26,.20,.34,y,y+2.76);
         const x=a+side*1.58;
@@ -348,15 +349,9 @@ export function westCampus(b,{i,ring,sign,ground,box,tri,quad,signs,store,offset
       if(i===1){
         // Three north pairs, at -pitch, 0 and +pitch. Leave the full
         // 2.4 x 2.76 m clear for the gallery. Only the jambs are solid.
-        // Keep closed distance proxies off the clipping planes even
-        // after the campus mesh has been rounded to float positions.
         const jamb=(w-2.4)/2;
         for(const side of [-1,1]){
-          const x=a+side*.6,post=a+side*(1.2+jamb/2);
-          block(x,lower+1.38,.57,1.18,2.72,.10,bronze);
-          for(const [y,h] of [[.72,1.04],[1.98,1.19]])
-            block(x,lower+y,.64,1.02,h,.035,glass);
-          block(a+side*.14,lower+1.1,.72,.054,.65,.075,0xbf9965);
+          const post=a+side*(1.2+jamb/2);
           block(post,lower+1.38,.38,jamb,2.76,.68,bronze);
           contact(post,.38,jamb,.68,lower,lower+2.76);
         }
@@ -387,8 +382,11 @@ export function westCampus(b,{i,ring,sign,ground,box,tri,quad,signs,store,offset
         }
       }
     }else{
-      panes(a,Math.max(bottom,grade(a)+.84),head-.25,w,3,hall?9:5);
-      if(hall){
+      // Both secondary entrances occupy what was a complete window bay.
+      const sideDoor=hall&&Math.abs(a+(i===1?northeast.x:40.83))<pitch/2;
+      const sill=sideDoor?b.entry.y+atrium.storey-atrium.drop+3.24:bottom;
+      panes(a,Math.max(sill,grade(a)+.84),head-.25,w,3,hall?9:5);
+      if(hall&&!sideDoor){
         block(a,bottom-.97,.31,.97,.96,.21,shadow);
         block(a,bottom-.97,.47,.74,.74,.18,limestone);
       }
@@ -398,7 +396,10 @@ export function westCampus(b,{i,ring,sign,ground,box,tri,quad,signs,store,offset
   if(gate){
     for(let k=0;k<=(east?1:n);k++){
       const a=east?(k-.5)*4.76:(k-n*.5)*pitch;
-      const base=lower+(Math.abs(a)<8?.04:1),rise=head-base;
+      // The southeast survey vertex falls off the regular bay grid.
+      // Terminate the adjacent projecting pier above the ramp opening.
+      const overRamp=i===20&&Math.abs(a+40.83)<2;
+      const base=overRamp?b.entry.y+atrium.storey-atrium.drop+3.12:lower+(Math.abs(a)<8?.04:1),rise=head-base;
       if(east){
         for(let j=0;j<18;j++){
           const angle=j*Math.PI/9,next=angle+Math.PI/9;
@@ -553,11 +554,7 @@ function southLanding(entry,ground,box,quad,store,offset){
   const d=z+2.45,half=.8,start=d+half,end=78.82,foot=grade(x,end)+.018;
   block(x,y-.63,(start+z)/2,3.4,1.26,start-z+.04,limestone);
   deck(x,(start+z)/2,3.4,start-z+.04,()=>y);
-  // Distant facade leaves sit wholly inside the live glazing cut.
-  // The mounted room replaces them with the two moving components.
   for(const side of [-1,1]){
-    block(x+side*.6,y+1.37,z+1.34,1.18,2.72,.06,bronze);
-    for(const h of [.64,1.98])block(x+side*.6,y+h,z+1.38,1.04,1.06,.035,glass);
     block(x+side*1.31,y+1.38,z+1.26,.20,2.76,.34,iron);
     if(store){
       const [u,,v]=point(x+side*1.31,0,z+1.26);

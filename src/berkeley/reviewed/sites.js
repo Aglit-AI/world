@@ -51,6 +51,7 @@ function inside(x,z,ring){
 }
 export function reviewedSites(G,root,origin,district){
   const {frame}=district,solids=createStore();
+  const kash=()=>frame.home?district.city.userData.kashCafe:null;
   const sodaHost=district.list.find(b=>b.name==='Soda Hall');
   const soda=()=>frame.home?sodaRooms.get(sodaHost):null;
   let site,node,plan,renderer,epoch=0,rev=-1,cx,cz,dx,dz,basis,next=0;
@@ -181,6 +182,7 @@ export function reviewedSites(G,root,origin,district){
   }
   function follow(x,z,immediate=false){
     const now=performance.now();
+    kash()?.tick(x,z,G.player.pos.y-origin.y,now);
     soda()?.tick(x,z,origin,now,G.player.pos.y-origin.y);
     node?.userData.animateHall?.(x,z,G.env?.night);
     if(!immediate&&now<next)return;
@@ -207,7 +209,7 @@ export function reviewedSites(G,root,origin,district){
     if(node&&rev!==district.outer.revision)place();
   }
   function surface(x,z){
-    const entry=soda()?.surface(x,z);
+    const entry=kash()?.surface(x,z)??soda()?.surface(x,z);
     if(entry!=null)return entry;
     if(node&&site[0]==='davisShields')return renderer.surface(x-cx,z-cz,node.position.y);
     if(!node||site[0]!=='bridge')return;
@@ -228,7 +230,7 @@ export function reviewedSites(G,root,origin,district){
   }
   function indoorMap(){
     const player=G.player.pos;
-    const landing=soda()?.mapAt(player.x-origin.x,player.z-origin.z,player.y-origin.y);
+    const landing=kash()?.mapAt(player.x-origin.x,player.z-origin.z,player.y-origin.y)??soda()?.mapAt(player.x-origin.x,player.z-origin.z,player.y-origin.y);
     if(landing)return landing;
     if(!node||site[0]!=='davisShields')return;
     const p=G.player.pos;

@@ -4,15 +4,39 @@ export function surface(x,z,dx,dz,{box,quad,tri}){
   const p=(a,y,d)=>[x+dx*a+dz*d,y,z+dz*a-dx*d];
   const yaw=-Math.atan2(dz,dx);
   const band=(a,y,d,w,h,depth,t,role)=>box(...p(a,y,d),w,h,depth,yaw,t,role);
+  // Opt in only for a window on a deferred district wall. openPanes
+  // resolves one rectangle against that wall. Fill its upper corners
+  // back to the exact same arc as the stone trim. No extra glass mesh.
+  function glazedArch(a,foot,spring,r,w,d,paint,detail=false,wallTint=stone){
+    drawArch(a,foot,spring,r,w,d,paint,detail,false,wallTint);
+  }
   function arch(a,foot,spring,r,w,d,paint,detail=false,open=false){
+    drawArch(a,foot,spring,r,w,d,paint,detail,open,null);
+  }
+  function drawArch(a,foot,spring,r,w,d,paint,detail,open,wallTint){
     const n=detail?18:9;
     const at=(i,radius,offset)=>p(a+radius*Math.cos(i*Math.PI/n),spring+radius*Math.sin(i*Math.PI/n),offset);
-    if(!open)band(a,(foot+spring)/2,d,2*r,spring-foot,.048,paint,'pane');
+    const glazed=wallTint!=null;
+    const crown=spring+r,back=-.05;
+    if(glazed){
+      // legacyPanes places the sheet on the far side of its .048 m box.
+      band(a,(foot+crown)/2,back+.024,2*r,crown-foot,.048,paint,'pane');
+      const left=a-r,right=a+r;
+      quad(p(left,foot,back),p(right,foot,back),p(right,foot,d),p(left,foot,d),shade);
+      for(const edge of [left,right])
+        quad(p(edge,foot,back),p(edge,foot,d),p(edge,spring,d),p(edge,spring,back),shade);
+    }else if(!open)band(a,(foot+spring)/2,d,2*r,spring-foot,.048,paint,'pane');
     for(let i=0;i<n;i++){
-      tri(p(a,spring,d),at(i+1,r,d),at(i,r,d),paint);
+      if(glazed){
+        const left=at(i+1,r,0),right=at(i,r,0);
+        const topLeft=[left[0],crown,left[2]],topRight=[right[0],crown,right[2]];
+        if(left[1]<crown)tri(left,topLeft,topRight,wallTint);
+        if(right[1]<crown)tri(left,topRight,right,wallTint);
+      }else tri(p(a,spring,d),at(i+1,r,d),at(i,r,d),paint);
       const face=i===Math.floor(n/2)?cream:i%3?stone:'#c99a69';
       quad(at(i,r,d+.09),at(i+1,r,d+.09),at(i+1,r+w,d+.09),at(i,r+w,d+.09),face);
-      quad(at(i,r,d),at(i,r,d+.09),at(i+1,r,d+.09),at(i+1,r,d),shade);
+      const inner=glazed?back:d;
+      quad(at(i,r,inner),at(i,r,d+.09),at(i+1,r,d+.09),at(i+1,r,inner),shade);
       if(detail)quad(at(i,r+w,d+.12),at(i+1,r+w,d+.12),
         at(i+1,r+w+.12,d+.12),at(i,r+w+.12,d+.12),cream);
     }
@@ -27,5 +51,5 @@ export function surface(x,z,dx,dz,{box,quad,tri}){
       }
     }
   }
-  return {p,band,arch,yaw};
+  return {p,band,arch,glazedArch,yaw};
 }

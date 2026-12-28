@@ -28,8 +28,12 @@ export function campusRoster(student,circuit,routes){
     add(name,'Running club','run',-144,-92,0,['#387590','#da7836','#6c5090'][count%3],delay%2?'ponytail':'short',[],['See you at the next turn!'],delay);
   ['Joss','Dara','Cleo'].forEach((name,i)=>add(name,'Flying disc club','disc',...DISC_COURT[i],0,
     ['#148e74','#ed7546','#4a56ae'][i],['bun','short','ponytail'][i],[],['Go long!'],i));
-  add('Poppy','Strawberry Creek angler','fishing',-141.8,191.5,Math.PI,'#a53e60','braid',['satchel'],
-    ['I got a bite! Wait. That was me.','Glazed in the morning, sprinkles by noon. The really big ones lurk under Sather Gate.']);
+  // SE of Ludwig's Fountain (-145.5,276.7), 5.13 m from the centre.
+  // The pole reaches over the coping without occupying the south plaque.
+  add('Poppy',t('cal.poppy.title','Doughnut angler'),'fishing',-141.2,279.5,Math.atan2(-4.3,-2.8),
+    '#8c38c1','spiky',[],[t('cal.poppy.bite','I almost caught one'),
+      t('cal.poppy.glaze','Tommy says there are no fish in this fountain. Then who ate the sprinkles?')],0,
+    {base:'M',height:1.81,color:'#252043',ownDialogue:true,place:'Ludwig’s Fountain, Sproul Plaza, UC Berkeley'});
   add('Jules','CS study group','study',-74,-366,-.36,'#355296','messy',['glasses','backpack'],
     ['I’m so screwed for Gitlet.','I merged two branches and got a file that’s half my code, half a cry for help.','Talia said she’d bring coffee from Moffitt. That was two merges ago.'],0,{course:true,place:'Soda Hall, UC Berkeley'});
   add('Rumi','CS study group','study',-76,-365.7,.52,'#4b8874','bun',['glasses'],
@@ -128,4 +132,21 @@ export function campusRoster(student,circuit,routes){
     [t('cal.club.leona.1','Lucy Ward Stebbins helped found the Women’s Faculty Club in 1919.'),
      t('cal.club.leona.2','It took four years to get here. The club moved into this house by Strawberry Creek in October 1923.')],0,
     {base:'F',ownDialogue:true,place:'Women’s Faculty Club, UC Berkeley'});
+  // On the level grass between the two surveyed paths east of Koret.
+  // Leave room for each dancer's ±.46 m step and the full stair approach.
+  const trio=[
+    ['Chris',-59.25,-35.95,.92,'#c27033','long',[],1.76,'S',
+      [t('cal.bancroft.chris.1','Five, six, seven… Tommy, you’re early.'),
+       t('cal.bancroft.chris.2','We practice outside Bancroft so the only thing anyone hears inside is a page turning.')]],
+    ['Tommy',-60.85,-33.8,1.17,'#216c72','spiky',[],1.71,'M',
+      [t('cal.bancroft.tommy.1','I swear Chris skipped a count.'),
+       t('cal.bancroft.tommy.2','Try the side step with us. We turn when Robert nods.')]],
+    ['Robert',-57.95,-38.15,.68,'#3d4c95','short',['glasses'],1.83,'M',
+      [t('cal.bancroft.robert.1','I was just fixing my glasses. Now everybody’s spinning.'),
+       t('cal.bancroft.robert.2','Let’s take that last eight again.')]]
+  ];
+  for(const [name,x,z,yaw,top,style,extras,height,base,lines] of trio)
+    add(name,'Bancroft dance practice','dance',x,z,yaw,top,style,extras,lines,0,
+      {base,height,ownDialogue:true,place:'Bancroft Library, UC Berkeley',
+       search:name+' · Bancroft dance practice',approach:[-53.4,-31.5]});
 }

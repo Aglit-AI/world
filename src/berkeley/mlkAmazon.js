@@ -2,7 +2,6 @@ import * as T from 'three';
 import {LANTERN} from '../anime/look/palette.js';
 import {box,createSolids,createStore} from '../climb/solids.js';
 import {miniature} from './miniatures.js';
-import {glazing} from './glazing.js';
 import {floorBatch} from './floorFinish.js';
 import {t} from '../i18n.js';
 
@@ -37,19 +36,9 @@ export function pickupRoom(origin,floor,site,yaw,name){
   block(pale,depth/2,top+.08,center,depth,.16,width);
   block(oak,depth+.09,top/2,center,.18,top,width);
   for(const v of [left-.09,right+.09])block(pale,depth/2,top/2,v,depth,top,.18);
-  // Clip only the panes of the two north bays. The shared threshold
-  // handles the moving entrance and collision across the clear sill.
-  const windows=glazing(group,`
-    if(p.x>-.38 && p.x<.52 && p.y>.25 && p.y<3.48 && p.z> -3.36 && p.z<10.86 &&
-       (abs(p.z)>1.30 || p.y>2.94)) discard;`);
-  windows.limit([-.38,.25,-3.36],[.52,3.48,10.86]);
-  for(const [a,b] of [[left,-1.2],[1.2,right]])block(steel,.07,top/2,(a+b)/2,.14,top,b-a);
-  block(steel,.07,(top+2.76)/2,0,.14,top-2.76,2.4);
-  for(const [a,b,h,n] of [[-3.36,-1.3,.25,1],[-1.3,1.3,2.94,1],[1.3,10.86,.25,5]]){
-    windows.pane('front-'+a,0,h,3.48,(a+b)/2,b-a,true);
-    for(let i=0;i<=n;i++)windows.frame.box(steel,0,(h+3.48)/2,a+(b-a)*i/n,.16,3.48-h,.075);
-    windows.frame.box(steel,0,2.94,(a+b)/2,.16,.08,b-a);
-  }
+  // Exterior owns fixed panes. Only their contact enters the room index.
+  for(const [a,b] of [[left,-1.2],[1.2,right]])solid(.07,top/2,(a+b)/2,.14,top,b-a);
+  solid(.07,(top+2.76)/2,0,.14,top-2.76,2.4);
   // Recessed fronts, individual compartment seams and a scanner panel.
   // Single collider per bank. Leave the approach on the door axis clear.
   for(const d of [3.05,6.66]){
@@ -93,7 +82,6 @@ export function pickupRoom(origin,floor,site,yaw,name){
   Object.assign(lamps.userData,{lightSource:true,control:'room'});
   lamps.material.emissive.setHex(0xffeacc);lamps.material.emissiveIntensity=.65;
   const mesh=kit.mesh(group);mesh.material.emissive.setHex(0x25221c);
-  windows.install(mesh);
   const plans=[{building:'mlk-amazon',revision:1,estimated:true,source:'https://studentunion.berkeley.edu/retail/',
     id:'2',y:0,rooms:[{id:'pickup',name,kind:'shop',x:left,z:0,w:width,d:depth}],
     doors:[[0,0,2.4,0]],furniture,features:[
@@ -101,7 +89,7 @@ export function pickupRoom(origin,floor,site,yaw,name){
       {id:'counter',kind:'service',x:4.35,z:7.3,estimated:true,to:[]}
     ]}];
   const contains=(u,v)=>u<=0&&u>=-depth&&v>=left&&v<=right;
-  return {group,store,windows,solids:createSolids([store]),sweepEntry:true,floor,floorAt:()=>floor,contains,
+  return {group,store,solids:createSolids([store]),sweepEntry:true,floor,floorAt:()=>floor,contains,
     mapAt(u,v){
       if(contains(u,v))return {plans,id:'2',name,room:name,x:v,z:-u,outline:true,
         orientation:t('art.planEstimate','Estimated layout · Entrance at top')};

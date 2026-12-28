@@ -185,7 +185,9 @@ function angler(h){
     const y=.86+1.08*Math.cos(angle)-2.86*Math.sin(angle);
     const z=1.08*Math.sin(angle)+2.86*Math.cos(angle);
     thread.position.set(-.18,y,z);
-    const length=thread.scale.y=y-.08-1.58*lift;
+    // Ludwig's pool sits .252 m above the plaza. Keep the pink icing
+    // afloat at rest and preserve the original peak when the line lifts.
+    const length=thread.scale.y=y-.39-1.27*lift;
     snack.position.set(-.18,y-length,z);
     snack.rotation.set(.8-lift,.58*Math.sin(t*1.9),t*.8);
   };

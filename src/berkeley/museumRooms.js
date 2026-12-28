@@ -12,9 +12,8 @@ import {G} from '../core.js';
 import {t} from '../i18n.js';
 import {DIALOGUES} from '../data.js';
 import {collectArt} from '../artCollection.js';
-import {inOpenCourt,courtRoom,courtContains,courtHeight,drawCourt,southeast,northeast,movingEntries,vestibuleDepth} from './vlsbCourt.js';
-import {sheet} from './glazing.js';
-import {box,createStore,createSolids,doorLeaf} from '../climb/solids.js';
+import {inOpenCourt,courtRoom,courtContains,courtHeight,drawCourt,southeast,northeast,vestibuleDepth} from './vlsbCourt.js';
+import {box,createStore,createSolids} from '../climb/solids.js';
 import {photographArt} from './artThumbnail.js';
 import {miniature} from './miniatures.js';
 
@@ -187,6 +186,8 @@ export async function walkGallery(site,origin,threshold,door,yaw,signal,entry,as
       }
     }
   }
+  // The indoor solver queries this store alone at the Mall sill.
+  if(nmnh&&entry?.mallContacts)for(const contact of entry.mallContacts)store.add(contact);
   const seats=[];
   let windows;
   function* buildGallery(){
@@ -247,10 +248,11 @@ export async function walkGallery(site,origin,threshold,door,yaw,signal,entry,as
     return (z< -1.28&&Math.abs(x)<6.2)||(z>southeast.z+1.28&&Math.abs(x-southeast.x)<1.25)||
       (z< -1.28&&Math.abs(x-northeast.x)<1.25);
   }
-  const sliders=berkeley?movingEntries.map(entry=>sideLeaves(group,store,X,Y,Z,normal,entry)):null;
+  // The active room replaces district queries at the sill. Keep the very
+  // same exterior contacts in both spatial indices, also across parking.
+  if(berkeley&&entry?.valleyEntry)for(const q of entry.valleyEntry.contacts)store.add(q);
   let openAir=false;
   function update(within){
-    if(sliders)for(const slide of sliders)slide(G.player.pos);
     const p=G.player.pos,x=localX(p.x,p.z),z=localZ(p.x,p.z);
     let next,range=Infinity;
     if(berkeley)openAir=within&&inOpenCourt(opening-x,lead+r-z);
@@ -332,45 +334,4 @@ export async function walkGallery(site,origin,threshold,door,yaw,signal,entry,as
     },
     floorAt:(u,v,y)=>threshold-drop+(bio?.contains(v,-u)?bio.surface(v,-u,y-Y):berkeley&&courtContains(v,-u)?courtHeight(v,-u):mallRoute?.surface(v,-u,y-Y)??level(lead+u)),
     dispose(){release();dispose()}};
-}
-
-// ODAC identifies the southeast automatic entrance. Sliding panels are an
-// estimated mechanism. The public route has no change of scene or floor.
-function sideLeaves(group,store,X,Y,Z,normal,entry){
-  const x=atrium.opening-entry.x,z=atrium.lead+atrium.r-entry.z+(entry.north?.19:0);
-  const s=Math.sin(normal),c=Math.cos(normal),y=entry.north?atrium.drop:atrium.storey;
-  const a=X+x*c+z*s,b=Z+z*c-x*s;
-  const leaves=[-1,1].map(sign=>{
-    const wood=miniature(),glass=miniature(),id='cal-vlsb-'+entry.id+'/'+sign;
-    for(const u of [-.565,.565])wood.box(0x413931,u,1.37,0,.07,2.74,.086);
-    for(const h of [.07,1.26,2.67])wood.box(0x413931,0,h,0,1.06,.14,.086);
-    for(const [lo,hi] of [[.14,1.19],[1.33,2.6]])
-      glass.surface(1,1,(u,v)=>[(u-.5)*1.06,lo+(hi-lo)*v,0,0xb5d9dd],false);
-    const part=wood.mesh(group);
-    Object.assign(part.userData,{glass:false,lightSource:false,id});
-    const pane=sheet(glass,part,[0,1].map(i=>({id:id+'/'+i,first:6*i,count:6,glass:true,lightSource:false,collision:'moving-leaf'})));
-    Object.assign(pane.userData,{glass:true,lightSource:false});
-    // At the court the clear head sits below the transom. Rotate the
-    // panel and its collider together so both retract along the lobby.
-    if(entry.court){
-      part.rotation.y=-Math.PI/2;
-      part.scale.y=2.50/2.74;
-    }
-    const move=doorLeaf(store,a,Y+y,b,entry.court?normal:normal+Math.PI/2);
-    return t=>{
-      const v=sign*(.6+1.25*t);
-      if(entry.court)part.position.set(x,y,z+v);
-      else part.position.set(x+v,y,z);
-      move(0,v);
-    };
-  });
-  let travel=0;
-  for(const place of leaves)place(0);
-  return p=>{
-    const near=Math.abs(p.y-Y-y)<2.6&&(p.x-a)**2+(p.z-b)**2<3.7**2;
-    const next=Math.min(1,Math.max(0,travel+(near?1:-1)*Math.min(.08,G.time.dt)*3.4));
-    if(travel===next)return;
-    travel=next;
-    for(const place of leaves)place(next*next*(3-2*next));
-  };
 }

@@ -1,3 +1,4 @@
+import {mallLining} from './nmnhSouth.js';
 import * as T from 'three';
 import {iceAge} from './iceAgeMastodon.js';
 import {deepTime} from './deepTime.js';
@@ -115,7 +116,7 @@ function routePanel(group,id,label,x,y,z,yaw,width){
   group.add(panel);
 }
 
-export function eastGallery(group,kit,barrier){
+export function eastGallery(group,kit,barrier,walkIn=false){
   const {box,rod}=kit;
   elephant(kit);
   const {h:gate,r}=galleryFit['deep-time'];
@@ -159,18 +160,19 @@ export function eastGallery(group,kit,barrier){
       }
       iceAge(group,barrier,x,mid,ice);
     }else{
-      box(0xe2dcca,x,5,r*side,w,10,.2);
+      if(walkIn&&side>0)mallLining(box,gate,hall.end,r,0xe2dcca);
+      else box(0xe2dcca,x,5,r*side,w,10,.2);
       barrier(x,r*side,w,.2);
     }
     for(let j=-3;j<=3;j++){
-      if(ice&&j===0)continue;
+      if(walkIn&&side>0||ice&&j===0)continue;
       const u=x+3.5*j;
       box(0x475456,u,3,8.8*side,3.24,5.49,.19);
       box(0x363739,u,1,8.64*side,3.12,1.43,.09);
       box(0xc9d6d3,u,7.79,8.82*side,3.08,2.46,.17);
       for(let k=-1;k<=1;k++)box(0xeedfc1,u+k*.75,7.79,8.71*side,.055,2.5,.1);
     }
-    box(0xa2957e,x,6,8.78*side,w,.26,.43);
+    box(0xa2957e,x,walkIn&&side>0?5.68:6,8.78*side,w,.26,.43);
     box(0xf4f0de,x,9.8,3.3*side,w-.55,.16,4.3);
     for(const u of [x-8,x+8]){
       rod(0xc7bba4,[u,0,side*6.76],[u,9,side*6.76],.415);

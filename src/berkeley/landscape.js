@@ -346,6 +346,13 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream,lighti
       if(!surface[k]&&lanes[k]>=0)surface[k]=gladeWalk;
     }
   }
+  // Survey walks 172 and 730–733 meet the Main Stacks switchback.
+  // Continue the same paved surface around the corner to the lamp and
+  // lower rail. Preserve the grass notch and every non-path sample.
+  for(let z=-67.5;z<=-58;z+=.5)for(let x=-126.5;x<=-106;x+=.5){
+    const k=(z+445)*2*W+(x+510)*2;
+    if(!surface[k]&&lanes[k]>=0)surface[k]=gladeWalk;
+  }
   // Continue the same bare-path treatment to the north entrance of Doe.
   for(let z=-67.5;z<=-48;z+=.5)for(let x=-181;x<=-127;x+=.5){
     const k=(z+445)*2*W+(x+510)*2;

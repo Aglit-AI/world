@@ -1,4 +1,5 @@
 import {handmade,preserved} from './handmade.js';
+import {coversKash,clearKash,duplicateKash,addressPoint as kashPoint} from './kashPlan.js';
 import {churchSite,coversChurch,reserveChurch} from './livingWater.js';
 import {updateCapture} from './captureOptIn.js';
 import {wallDistance} from './mutianyuPath.js';
@@ -557,7 +558,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
   // Keep secondary outlines and procedural infill from rebuilding a
   // windowed shell over the fort or a pyramid after the tile is decorated.
   function buildingMask(){
-    const zones=frame.home?[{covers:coversChurch}]:[];
+    const zones=frame.home?[{covers:coversChurch},{covers:coversKash}]:[];
     // Retain the masks only while these nearby tiles are resident. Apply
     // them to late supplemental outlines as well as the decoded houses.
     for(const t of tiles.values())if(t.data?.artFootprints){
@@ -659,7 +660,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
   }
   let extraFits=null,treeVersion=0,queries=null;
   function fits(x,z,radius,footwayRadius){
-    if(frame.home&&reserveChurch(x,z))return false;
+    if(frame.home&&(reserveChurch(x,z)||clearKash(x,z)))return false;
     if(frame.home&&api.campusTreeFits&&!api.campusTreeFits(x,z,radius))return false;
     if(extraFits&&!extraFits(x,z,radius))return false;
     for(const t of tiles.values())if(t.data&&!t.data.treeFits(x,z,radius))return false;
@@ -1758,13 +1759,20 @@ export function streets(scene,ground,inside,build,refresh,frame){
     }
     return true;
   }
-  function venues(){return [...blocks.values()].flatMap(b=>b.group.userData.venues||[])}
+  function venues(){
+    const entries=[...blocks.values()].flatMap(b=>b.group.userData.venues||[]);
+    if(!frame.home)return entries;
+    return entries.filter(p=>!duplicateKash(p)).concat([kashPoint]);
+  }
   function entrances(){
     const entries=[...blocks.values()].flatMap(b=>b.group.userData.entrances||[]);
     if(frame.home&&api.campusEntries)entries.push(...api.campusEntries);
     return entries;
   }
-  function names(){return [...tiles.values()].flatMap(t=>t.data?.names||t.preview?.names||[]).concat(details.names)}
+  function names(){
+    const places=[...tiles.values()].flatMap(t=>t.data?.names||t.preview?.names||[]).concat(details.names);
+    return frame.home?places.filter(p=>!duplicateKash(p)):places;
+  }
   // The HUD needs only the cells behind the minimap. Read a skyline
   // cell until its full street arrives. Distant block updates don't
   // invalidate these parts and visibility changes never affect physics.
