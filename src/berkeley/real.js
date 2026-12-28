@@ -6,6 +6,7 @@ import {outdoorArt} from './outdoorArt.js';
 const mapPyramids=Object.values(outdoorArt).filter(a=>a.model==='pyramid'&&a.center&&a.width);
 import {faceLink} from '../worldLinks.js';
 import {t} from '../i18n.js';
+import {cityStats} from '../session.js';
 import {traveled,travelWait} from '../move/cooldown.js';
 import {waterContacts} from './dives/contacts.js';
 import {swell} from './dives/swell.js';
@@ -682,8 +683,12 @@ async function build(coordinates){
   function requestTrip(...args){
     const text=travelWait();
     if(text)return emit('toast',{text,kind:'warn'});
-    if(G.sys.net?.live)return G.sys.net.requestTravel(args[0],args[1],()=>mapTravel(...args));
-    mapTravel(...args);
+    const arrive=()=>{
+      mapTravel(...args);
+      cityStats.teleported?.();
+    };
+    if(G.sys.net?.live)return G.sys.net.requestTravel(args[0],args[1],arrive);
+    arrive();
     traveled();
   }
   function mapTravel(...args){
