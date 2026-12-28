@@ -1,7 +1,7 @@
 import {premium,isPremium} from '../pet/catalog.js';
 import {ownsPet,refreshPets} from '../pet/shop.js';
 import {outfit} from '../pet/outfits.js';
-import {inWater,canSummon,enginePower} from '../pet/travel.js';
+import {abilities,inWater,canSummon,enginePower} from '../pet/travel.js';
 // =============================================================================
 import {t as translate} from '../i18n.js';
 // World: mount/index.js — everybody's own Duck Horse (MOUNT.md).
@@ -280,7 +280,7 @@ function mount() {
   if (!ship && m.look.form === bike && !canCycle()) { s.coming = false; return; }
   if(!ship)m.rider?.(p.hum);
   s.riding = true; s.coming = false;
-  p.ride = { h: m.seatY, flight: m.look.form === buffalo || m.look.form === bear, gallop: !m.look.form }; p.rideMul = RIDE_MUL; p.rideJump = RIDE_JUMP;
+  p.ride = { h: m.seatY, flight: abilities(m.look.form).fly, gallop: !m.look.form }; p.rideMul = RIDE_MUL; p.rideJump = RIDE_JUMP;
   if(ship?.userData.car){p.ride={h:0,car:true};p.rideMul=2.8;p.rideJump=1;}
   else if(ship||m.look.form===bear){
     p.ride={h:ship?14:m.seatY,flight:true,space:true,rocket:!!ship,descending:false};

@@ -165,7 +165,7 @@ function showOffer(id,trigger){
   const cancel=el('button',t('pets.discard','Cancel'));
   cancel.dataset.cancel='';
   cancel.onclick=()=>{clearInterval(purchaseTimer);panel.remove();grid.scrollLeft=returnLeft;trigger.focus({preventScroll:true});layout()};
-  fields.append(el('h3',name),el('p',t('pets.support','Enjoy the game and want more developed? Help us out by purchasing a premium pet')),
+  fields.append(el('h3',name),el('small',travelLabel(id)),el('p',t('pets.support','Enjoy the game and want more developed? Help us out by purchasing a premium pet')),
     el('strong',t('pets.once','$5 USD · One-time purchase')),status,actions);
   scene.append(portrait({id,kind:'pet'}));
   actions.append(cancel);
@@ -210,7 +210,7 @@ function offer(id){
   buy.onclick=()=>showOffer(id,buy);
   const actions=el('div','','wl-actions');
   actions.append(buy);
-  tile.append(scene,el('h3',name),el('small',t('pets.rideable','Rideable · Customizable')),actions);
+  tile.append(scene,el('h3',name),el('small',travelLabel(id)),actions);
   return tile;
 }
 function iconButton(label, icon, action) {

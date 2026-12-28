@@ -1,3 +1,4 @@
+import {isPremium} from './catalog.js';
 import {t} from '../i18n.js';
 
 // A swimmer can jump briefly without making the ocean a valid land spawn.
@@ -61,9 +62,9 @@ export function enginePower(acceleration){
 export function abilities(id,species){
   const dive=id==='dolphin_cat'||id==='turtle'||id==='dolphin'||species?.flee?.style==='dive';
   return {
-    swim:dive||!!species?.swims||id==='cat_horse'||id==='winged_buffalo',
+    swim:isPremium(id)||dive||!!species?.swims||id==='cat_horse'||id==='winged_buffalo',
     dive,
-    fly:id===spacePet||id==='rocket'||id==='winged_buffalo'||id==='pet_slime'||species?.gait==='flit'||species?.flee?.style==='fly',
+    fly:isPremium(id)||id===spacePet||id==='rocket'||id==='winged_buffalo'||id==='pet_slime'||species?.gait==='flit'||species?.flee?.style==='fly',
     space:id===spacePet||id==='rocket'
   };
 }
