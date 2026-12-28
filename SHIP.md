@@ -116,7 +116,7 @@ bash tools/ship/ship.sh status             # what Production is serving
 
 ## Optional error reports
 
-Settings offers separate switches for error reports and city counts. Both start off. Reports are limited to the public game origin. In the World GA4 property, use an Exploration with Event name and Event count. For breakdowns, register these event-scoped custom dimensions before collecting reports.
+Settings offers separate switches for error reports and city counts. Both start off. Reports are limited to the public game origin. In the World (Physical) GA4 property, use an Exploration with Event name and Event count. For breakdowns, register these event-scoped custom dimensions before collecting reports.
 
 | Event parameter | Meaning |
 | --- | --- |
