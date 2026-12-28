@@ -1,3 +1,4 @@
+import {koretRamp} from './koretApproachDetail.js';
 import {stacksTerrace} from './stacksTerrace.js';
 import {doeNorth} from './doeNorth.js';
 import {corySteps,onCorySteps} from './corySteps.js';
@@ -103,6 +104,8 @@ export function entranceSteps(list,ground,city,offset,group,box,quad,brass,signs
     if(kind==='bancroft'){
       for(let j=0;j<count;j++){
         const v=apron+j*depth,h=landing+.95-j*rise;
+        if(store)store.add(obstacle(offset.x+X(0,v+depth/2),offset.z+Z(0,v+depth/2),
+          .047,depth/2,angle,offset.y+h-rise-1.1,offset.y+h,'smooth',{noGrip:true}));
         quad([X(-.047,v),h,Z(-.047,v)],[X(.047,v),h,Z(.047,v)],
           [X(.047,v+depth),h-rise,Z(.047,v+depth)],[X(-.047,v+depth),h-rise,Z(-.047,v+depth)],metal);
       }
@@ -115,12 +118,15 @@ export function entranceSteps(list,ground,city,offset,group,box,quad,brass,signs
       routes.push({mx,mz,nx,nz,half,apron,run,depth,landing,rise,split,wing});
       continue;
     }else for(const side of [-1,1]){
+      // The rising east ramp meets the apron flush from the south.
+      if(kind==='bancroft'&&side===-1)continue;
       const u=side*(half+.23);
       slab(u,apron/2,landing-1,.58,2.5,apron,stone,true);
       slab(u,apron/2,landing+.32,.7,.15,apron,pale);
       if(kind==='bancroft')lantern(u,apron-.45,landing+.4);
     }
-    routes.push({mx,mz,nx,nz,half,apron,run,depth,landing,rise,split});
+    const ramp=kind==='bancroft'?koretRamp(length,landing,grade):null;
+    routes.push({mx,mz,nx,nz,half,apron,run,depth,landing,rise,split,ramp});
   }
   const cory=list.some(b=>b.name==='Cory Hall')?corySteps(ground,group,box,quad):null;
   const hall=list.some(b=>b.name==='Evans Hall')?hallApproaches(ground,group,box,quad,store,offset,signs,compact):null;
@@ -133,9 +139,11 @@ export function entranceSteps(list,ground,city,offset,group,box,quad,brass,signs
     if(hall)y=hall(x,z,y,treads);
     for(const s of routes){
       const dx=x-s.mx,dz=z-s.mz;
-      const extent=s.wing?33:22;
+      const extent=s.wing||s.ramp?33:22;
       if(Math.abs(dx)>extent||Math.abs(dz)>extent)continue;
       const across=dx*s.nz-dz*s.nx,u=Math.abs(across),v=dx*s.nx+dz*s.nz;
+      const ramp=s.ramp?.surface(across,v);
+      if(ramp!=null)return ramp;
       if(s.wing&&(u>s.half||v>s.apron+s.run))return s.wing(across,v,y);
       if(v<0||u>s.half+(s.split?s.run:0)||v>s.apron+(s.split?0:s.run))continue;
       const k=Math.max(0,(s.split?u-s.half:v-s.apron)/s.depth);

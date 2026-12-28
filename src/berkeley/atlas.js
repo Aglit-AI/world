@@ -144,6 +144,35 @@ function project(lat,lon){
   const a=Math.max(-85,Math.min(85,lat));
   return [(lon+180)/360,(1-Math.asinh(Math.tan(a*rad))/Math.PI)/2];
 }
+// Popular and Travel for me use one public starting point per area.
+// Match ?start=&look= in the projected street frame. Pitches are in radians
+// from those walks, including Wang's authored camera and the Campanile height.
+function walk(areaId,name,loc,look,pitch){
+  const [x,z]=project(...loc),[tx,tz]=project(...look);
+  return {areaId,name,loc,yaw:Math.atan2(tx-x,tz-z),view:{pitch},resume:true,outdoor:true,placeFirst:true};
+}
+function landmarkWalk(areaId,name,id){
+  const {view,center,approachFocus,pitch}=outdoorArt[id];
+  return walk(areaId,name,view,approachFocus||center,pitch);
+}
+// Inclusion is independent of building review status.
+const areaCenters=[
+  {...walk('uc-berkeley','UC Berkeley',[37.873015,-122.259835],[37.872060,-122.257832],-.154386),tier:0},
+  walk('stanford','Stanford · Inner Quad',[37.427490,-122.170250],[37.427163,-122.170360],-.157919),
+  walk('sf-valencia','San Francisco · Valencia Street',[37.759566,-122.421489],[37.759566,-122.421521],.03),
+  walk('sf-mission-bay','San Francisco · Mission Bay',[37.769031916,-122.389101241],[37.7697043,-122.3892052],-.079401),
+  walk('ny-battery','New York · The Battery',[40.70359858,-74.01642251],[40.7035587,-74.0165296],-.152971),
+  walk('paris-louvre','Paris · Cour Napoléon',[48.8603282,2.3365128],[48.861027,2.335859],-.06559),
+  walk('tokyo-akihabara','Tokyo · Akihabara',[35.6995855,139.7711704],[35.6998020,139.7711927],-.243179),
+  walk('ucla','UCLA · Royce Hall',[34.072100,-118.442182],[34.072483,-118.442182],-.13981),
+  walk('usc','USC · Bovard Hall',[34.020747,-118.285025],[34.020895,-118.285361],-.16927),
+  walk('wellesley','Wellesley · Wang Campus Center',[42.2941078,-71.3088709],[42.2942824,-71.3088233],-.13),
+  landmarkWalk('giza','Giza · Great Pyramid','giza-khufu'),
+  walk('caltech','Caltech · Beckman Mall',[34.138857,-118.125542],[34.139190,-118.125539],-.18),
+  walk('uc-davis','UC Davis · Water Tower',[38.534844,-121.751103],[38.5350885,-121.750919],-.18),
+  landmarkWalk('ny-liberty','New York · Liberty Island','ny-liberty'),
+  landmarkWalk('dc-mall','Washington, DC · National Mall','dc-washington')
+];
 function coords(x,y){
   return [Math.atan(Math.sinh(Math.PI*(1-2*y)))/rad,((x%1+1)%1)*360-180];
 }
@@ -572,11 +601,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     button.className='atlas-option';
     if(item.draftFloor||item===station){
       const badge=document.createElement('small');
-      badge.textContent=item.outdoor?(item.view?.art?t('floor.art','Art'):t('floor.outdoors','Outdoors'))+' · '+t('map.tierDraft','Tier 0 · Draft'):t('map.tierDraft','Tier 0 · Draft');
-      button.append(badge);
-    }else if(item.tier===0&&(item.areaId||item.status==='pass')){
-      const badge=document.createElement('small');
-      badge.textContent='Tier 0';
+      badge.textContent=item.outdoor?(item.view?.art?t('floor.art','Art'):t('floor.outdoors','Outdoors'))+' · '+t('map.draft','Draft'):t('map.draft','Draft');
       button.append(badge);
     }else if(Number.isFinite(item.d)){
       const label=document.createElement('small');
@@ -767,12 +792,6 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
 
   }
   favorites.onclick=showViews;
-  // Popular and random travel share this short, manually admitted list.
-  // Reuse outdoor starts. An area designation never certifies its buildings.
-  const areaCenters=[
-    {areaId:'uc-berkeley',name:'UC Berkeley',tier:0,outdoor:true,resume:true,
-      loc:campusFrame.coords(gladeStart.x,gladeStart.z),yaw:gladeStart.yaw}
-  ].slice(0,10);
   // Individual approaches stay searchable, including provisional floor maps.
   const searchPlaces=reviewedPlaces.map(p=>({...p,key:fold(p.name)}));
   // Public entrances only. An attempted interior is visitable before review,

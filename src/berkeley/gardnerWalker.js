@@ -1,27 +1,25 @@
 // One reader travels between the A and B landings. Keep the route attached to
-// the mounted Doe frame, including its non-uniform plan fit and sill offset.
+// the permanent stair so the student can be seen before the Doe visit loads.
 import {G,C} from '../core.js';
 import {NPCS,DIALOGUES} from '../data.js';
 import {t} from '../i18n.js';
 import {dressStudent} from './studentLooks.js';
-import {shaft,rise,plans} from './libraryPlans.js';
+import {shaft,rise} from './libraryPlans.js';
+import {stairPad as pad,stairCount,turn as tau} from './gardnerStair.js';
 
-const id='cal_reader_inez',tau=2*Math.PI,radius=3.52,pad=.53;
-const run=tau-2*pad,step=run/36,turn=1.2,ramp=.48;
+const id='cal_reader_inez',radius=3.52;
+const run=tau-2*pad,step=run/stairCount,turn=1.2,ramp=.48;
 const omega=.96/radius,walk=tau/omega+ramp,leg=walk+turn;
 const smooth=x=>x*x*(3-2*x);
 export function gardnerWalker(retire){
- let host,def,model,indoors=false,clock=leg*.32;
+ let host,def,model,floor,indoors=false,clock=leg*.32;
  function reset(){
   if(def)retire(id,def);
-  def=host=null;
+  def=host=floor=null;
  }
  function mount(root){
-  const floor=root.readerFloor;
   const [cx,cz]=shaft,spot=root.position.clone();
-  const inset=floor.stairInset??plans[0].frame.zInset;
   const scale=root.scale.x,yaw=root.rotation.y;
-  const c=Math.cos(yaw),s=Math.sin(yaw);
   let heading,pace,phase;
   function locate(){
    // A full lap ends on the same XZ but one level down. Brake on the
@@ -30,11 +28,10 @@ export function gardnerWalker(retire){
    const angle=left<=0?tau:time<ramp?omega*time*time/(2*ramp):
     left<ramp?tau-omega*left*left/(2*ramp):omega*(time-ramp/2);
    const a=down?angle:tau-angle,sin=Math.sin(a),cos=Math.cos(a);
-   const x=cx+radius*sin,z=cz+radius*cos;
+   const x=radius*sin,z=radius*cos;
    const y=-rise*Math.max(0,Math.min(1,(a-pad)/run));
-   const height=floor.stairElevation?.(x,z,y)??y;
-   spot.set(root.position.x+c*x*scale+s*(z+inset),root.position.y+height,
-    root.position.z-s*x*scale+c*(z+inset));
+   const height=floor?.stairElevation?.(cx+x,cz+z,y)??y;
+   root.localToWorld(spot.set(x,height,z));
    heading=yaw+Math.atan2(scale*cos,-sin)+(down?0:Math.PI)+Math.PI*smooth(Math.max(0,-left/turn));
    // Lock the stride to the tread pitch in either direction. Half strides
    // straddle the risers, including after a pause or a culled pose.
@@ -86,20 +83,25 @@ export function gardnerWalker(retire){
   const pos=G.sys.real?.planPosition?.site;
   if(!pos||Math.hypot(pos[0]+107.21,pos[1]+80.62)>60){if(host)reset();return}
   const scene=G.three.scene;
-  const matches=o=>o.visible&&o.userData?.entrance==='cal-doe-main'&&o.readerFloor&&
-   (o.readerFloor.stairVisible??(site?.obstacles===o.readerFloor.obstacles&&
-     o.readerFloor.supports(shaft[0],-rise,shaft[1]+radius)));
-  if(host?.parent===scene&&matches(host)){
-   indoors=site?.obstacles===host.readerFloor.obstacles;
-   return;
-  }
+  indoors=site?.plans?.[0]?.building==='cal-doe-main';
+  if(!indoors)floor=null;
+  else if(floor?.obstacles!==site.obstacles)
+   floor=scene.children.find(o=>o.readerFloor?.obstacles===site.obstacles)?.readerFloor;
+  if(host?.parent)return;
   if(host)reset();
   if(NPCS[id])return;
-  host=scene.children.find(matches);
-  if(host){
-   indoors=site?.obstacles===host.readerFloor.obstacles;
-   mount(host);
+  // Only look up the permanent object on arrival. Restrict the lookup to
+  // the campus and its city group, never traverse the rendered scene.
+  const named=o=>o.name==='Gardner · A–D spiral';
+  host=scene.children.find(named);
+  if(!host){
+   const p=G.player.pos;
+   const world=scene.children.find(o=>Math.abs(o.position.x-p.x+pos[0])<.01&&
+    Math.abs(o.position.z-p.z+pos[1])<.01&&o.children.some(c=>c.userData.creek));
+   const city=world?.children.find(o=>o.userData.creek);
+   host=city?.children.find(named);
   }
+  if(host)mount(host);
  }
  return {follow,reset};
 }
