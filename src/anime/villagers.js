@@ -40,6 +40,12 @@ const FOLK = {
 };
 /** More townsfolk from other files (folk/looks.js). Extra fields: hair 'own' (the base's hair goes, more() makes it), shape (reshape in vrmhero.js), more(kit): pieces of their own. */
 export function registerFolk(id, entry) { FOLK[id] = entry; }
+// Reuse a costume and face seed, never the actor or its interaction ID.
+export function aliasFolk(id, source) {
+  if (!FOLK[source]) return false;
+  FOLK[id] = {...FOLK[source], appearanceKey: source};
+  return true;
+}
 const idOf = (sk) => (sk.id.startsWith('npc:') ? sk.id.slice(4) : null);
 
 // =============================================================================
@@ -478,7 +484,7 @@ export function figure(id, model, B, { must = false, builder = build } = {}) {
     // Stable at either distance. Keep named characters' colours, props and
     // job uniforms while varying the cut, jaw, brows and fringe together.
     let variant=0;
-    for(const ch of id)variant=(variant*31+ch.charCodeAt(0))>>>0;
+    for(const ch of (spec.appearanceKey ?? id))variant=(variant*31+ch.charCodeAt(0))>>>0;
     const female=spec.base==='F'||spec.base==='G';
     const cuts=female?['bob','low','lob','braid','tail','twins','long','fringe','hime','pony','tails']:['sweep','curls','knot','bob','part','bramble','spikes','swept','wispy'];
     if(!pattern.cut && ['base','short',undefined].includes(spec.hair)){
