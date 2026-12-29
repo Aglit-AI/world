@@ -56,8 +56,12 @@ export function apply(data,frame,key,i,j){
  if(cells)Object.assign(cells,finish,{campusArt:cellBlock(local)})
  // Terrain-following court. The central notch leaves the return apron
  // as the only walking surface at the transition back into the arch.
- const gravel=[[-3.7,-7.45],[7,-7.45],[7,rear],[clear,rear],[clear,-5.65],
-   [-clear,-5.65],[-clear,rear],[-3.7,rear]].map(p=>world(...p))
+ // Use the mapped bends of the two opposing frontage runs. Keep the
+ // gate ramp notch in the inner edge, so the apron has only one finish.
+ const edge=courtEdges.filter(([x])=>x>=-15&&x<=7)
+ const gravel=[...edge.map(([x,z])=>[x,z]),[7,-3.1],[3,rear],
+   [clear,rear],[clear,-5.65],[-clear,-5.65],[-clear,rear],
+   [-3,rear],[-15,-3.35]].map(p=>world(...p))
  const plaza={paths:[gravel],surface:'gravel'}
  const xs=gravel.map(p=>p[0]),zs=gravel.map(p=>p[1])
  const l=Math.min(...xs),r=Math.max(...xs),t=Math.min(...zs),end=Math.max(...zs)
@@ -69,7 +73,7 @@ export function apply(data,frame,key,i,j){
  }
  const hard=(x,z)=>{
   const [u,v]=local(x,z)
-  return Math.abs(u)<2.95&&v>rear&&v<5.2||u> -3.7&&u<7&&v<=rear&&v> -7.5
+  return Math.abs(u)<2.95&&v>rear&&v<5.38||u>=-15&&u<=7&&inCourt(u,v)
  }
  const prior=data.mask.paving
  data.mask.paving=(x,z)=>prior?.(x,z)||hard(x,z)
@@ -139,14 +143,19 @@ function cellBlock(local){
   }
  }
  art.splitContact=i=>i===face
- const draw=art.drawElevation
- art.drawElevation=(b,ctx)=>{
+ // Both normal wall and detailed elevation paths need the same plaque.
+ // Rendering can precede contact registration and reverse the ring order.
+ const draw=art.drawElevation,owners=new WeakSet()
+ art.wall=art.drawElevation=(b,ctx)=>{
   const result=draw(b,ctx)
-  if(ctx.i!==face)return result
+  const {x,z,u,v,parent}=ctx,T=ctx.T??ctx.fixtureKit?.T
+  if(!T||!parent||owners.has(parent))return result
+  const [a,h]=local(x,z),[d,k]=local(u,v)
+  if(a*d>=0||Math.abs(d-a)<25||Math.max(Math.abs(h+7.5),Math.abs(k+7.5))>1.5)return result
+  owners.add(parent)
   // Interpretive notice for this reconstruction, not a surveyed original.
   // Aim at the gate axis, below the grilles, within the wall contact.
-  const {x,z,u,v,T,parent}=ctx
-  const a=local(x,z)[0],d=local(u,v)[0],f=-a/(d-a)
+  const f=-a/(d-a)
   const angle=Math.atan2(z-v,u-x)+(d<a?Math.PI:0)
   const cv=document.createElement('canvas')
   cv.width=1024;cv.height=320
@@ -163,7 +172,7 @@ function cellBlock(local){
   const plaque=new T.Mesh(new T.PlaneGeometry(2.24,.70),new T.MeshStandardMaterial({map}))
   plaque.rotation.y=angle
   plaque.position.set(x+(u-x)*f+.13*Math.sin(angle),b.base+1.46,z+(v-z)*f+.13*Math.cos(angle))
-  plaque.geometry.addEventListener('dispose',()=>{map.dispose();plaque.material.dispose()})
+  plaque.geometry.addEventListener('dispose',()=>{owners.delete(parent);map.dispose();plaque.material.dispose()})
   parent.add(plaque)
   return result
  }
@@ -189,8 +198,8 @@ function inCourt(x,z){
 function passage(world,local){
  const [ox,oz]=world(0,0),[dx,dz]=world(0,track)
  const door={x:dx,z:dz,length:2*clear,primary:true,normal:yaw}
- const room={id:'gate',name:'Gate passage',kind:'hall',x:-1.68,z:rear,w:3.36,d:track-rear,labelAt:[0,-.55]}
- const plan={id:'G',building:id,floorLabel:'G',revision:2,y:0,partial:true,estimated:true,
+ const room={id:'gate',name:'Gate passage',kind:'hall',x:-1.68,z:rear,w:3.36,d:front-rear,labelAt:[0,-.55]}
+ const plan={id:'G',building:id,floorLabel:'G',revision:3,y:0,partial:true,estimated:true,
   source:'https://www.openstreetmap.org/way/776059829',rooms:[room],mapOrigin:'generated-collision',
   links:[],doors:[],windows:[],footprints:[],features:[],furniture:[]}
  for(const [z,key,title] of [[track,'street','High Street'],[rear,'court','Ussher Fort · Courtyard']]){
@@ -205,14 +214,26 @@ function passage(world,local){
   hits.push(p)
   if(y-h/2>=1.85||y+h/2<=.13)return
   const l=Math.max(x-w/2,-1.68),r=Math.min(x+w/2,1.68)
-  const a=Math.max(z-d/2,rear),b=Math.min(z+d/2,track)
+  const a=Math.max(z-d/2,rear),b=Math.min(z+d/2,front)
   if(r<=l||b<=a)return
   plan.footprints.push({kind:'partition',points:rect(l,r,a,b)})
   fixed.push([(l+r)/2,y-h/2,(a+b)/2,r-l,h,b-a])
  }
  piece(0,0,-.16,3.36,front-rear,.32,slate,true)
  piece(0,0,3.48,3.36,front-rear,.3,lime,true)
- for(let j=-5;j<=5;j++)piece(0,.52*j,.002,3.36,.015,.004,'#605d52')
+ // Return the stone joints through the two narrow reveals. Use the same
+ // jamb positions as the fixed contacts instead of painting through them.
+ for(let j=-5;j<=5;j++){
+  const w=Math.abs(j)===5?2*clear:3.36
+  piece(0,.52*j,.002,w,.015,.004,'#605d52')
+  if(j<5)for(const k of signs)piece(k*.56,.52*j+.26,.002,.012,.505,.004,'#70695e')
+ }
+ // The upper passage spans the two load-bearing cheeks. Recess the soffit
+ // between the terminal beams and return their bearing at each jamb.
+ for(const k of signs){
+  piece(k*1.635,0,3.215,.09,5.2,.23,weather,true)
+  piece(k*1.58,0,3.295,.02,5.2,.07,chalk)
+ }
  for(const k of signs){
   piece(k*2.31,0,2.805,1.26,5.88,8.61,lime,true)
   piece(k*1.658,0,.23,.05,5.88,.46,iron)
@@ -312,8 +333,10 @@ function passage(world,local){
    const [x,z]=local(px,pz),h=y+ground(dx,dz)-floor
    // Include the timber threshold itself. The outward return apron is
    // uncovered. Reject the solid side cheeks at both ends of the plan.
-   if(z>track+1e-6||z<=rear||h<-.43||h>3.2)return
-   if(Math.abs(x)>(z<rear+.34||z>=track-1e-6?clear:1.68))return
+   // The lintel shelters another 340 mm in front of the pivot line.
+   // Keep the leaf and its live swept contacts at track, not at the drip edge.
+   if(z>front||z<=rear||h<-.43||h>3.2)return
+   if(Math.abs(x)>(z<=rear+.34||z>=track-1e-6?clear:1.68))return
    return {name,room:room.name,x,z,id:'G',plans,outline:true,planAngle:-yaw,
     obstacles:snapshot(t),reviewObstacles:()=>snapshot(leaves.every(l=>l.mesh&&l.hit)?1:t)}
   },
@@ -374,7 +397,18 @@ function passage(world,local){
     root.add(g);g.position.set(l.k*clear,0,track);g.rotation.y=pose(l.k,t).a
     const x=-l.k*clear/2
     beam(g,x,0,head/2,clear,.072,head,dark)
-    for(const k of signs)for(let n=0;n<4;n++)beam(g,x,k*.043,.34+n*.65,1.02,.014,.46,raised)
+    // Recessed panel fields, rails and stiles stay on the moving leaf.
+    // All relief is inside the same 100 mm contact at every swing angle.
+    for(const k of signs){
+     for(let n=0;n<4;n++){
+      const y=.34+n*.65
+      beam(g,x,k*.041,y,.94,.010,.39,raised)
+      for(const a of signs){
+       beam(g,x+a*.494,k*.043,y,.048,.014,.47,raised)
+       beam(g,x,k*.043,y+a*.215,.94,.014,.04,raised)
+      }
+     }
+    }
    }
    const moulding=new T.MeshStandardMaterial({color:0xf4efd9})
    const arch=(a,b,rise=.1)=>{

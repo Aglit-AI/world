@@ -14,7 +14,7 @@
 // Estimate 9.2 of 85 tile units from NW corner for Wacker threshold.
 // Diagram-scaled public subset, widened passage, squared gallery limits.
 // Fixtures, planting, seating, elevation rhythm and grades estimated.
-// Store, Pedway, garage, toilets, offices, lifts, stair and upper gallery
+// Pedway, garage, toilets, offices, lifts, stair and upper gallery
 // outside visit. Existing tower perimeter and height retained.
 import {handmade,preserved} from '../handmade.js'
 import {G} from '../../core.js'
@@ -56,7 +56,7 @@ export function apply(data,frame,key,i,j){
 function concourse(world,local,rings,edge){
   const [dx,dz]=world(0,0),door={x:dx,z:dz,length:2.4,normal:angle,primary:true}
   const rim=rings[0],east=Math.min(...rim.map(p=>p[0])),west=Math.max(...rim.map(p=>p[0]))
-  const plan={building:id,id:'1',floorLabel:'Concourse',y:0,revision:1,estimated:true,
+  const plan={building:id,id:'1',floorLabel:'Concourse',y:0,revision:2,estimated:true,
     partial:true,mapOrigin:'generated-collision',source:'https://www.architecture.org/visit-the-center',
     rooms:[],features:[{id:id+'-main',kind:'exit',name:'East Wacker Drive',x:0,z:0,
       publicEntry:true,outdoors:true,to:[]}],doors:[[0,0,2.4,0]],windows:[],footprints:[],furniture:[]}
@@ -66,13 +66,22 @@ function concourse(world,local,rings,edge){
   }
   room('welcome',-22.7,3.8,0,9.2,'Box Office & Orientation')
   room('passage',-16.2,-14,9.2,22,'')
+  // CAC24 concourse. Extend the pedestrian spine into the retail floor.
+  // Retain the two clear mouths in both directions, without exit pins.
+  const front=11.1,rear=20.1,storeWall=-4
+  room('store',-14,storeWall,9.2,22,'CAC Design Store')
+  plan.doors.push([-15.1,-9.2,2.02,0],[-15.1,-22,2.02,0],
+    [-14,-(front+rear)/2,0,rear-front])
   room('gallery',-32.9,-13.4,22,31.5,'Chicago Gallery')
   room('model',-32.9,-18.7,17.4,22,'')
   room('alcove',-22,-13.4,31.5,34.2,'')
   const locate=(f,x,z)=>f.rooms.find(r=>x>=r.x-1e-6&&x<=r.x+r.w+1e-6&&z>=r.z-1e-6&&z<=r.z+r.d+1e-6)
   let floor,terrain,origin,last=0,open=0
   const approach=(x,z)=>Math.abs(x)<=3.5&&z>=0&&z<=8
-  const paved=(a,b)=>approach(...local(a,b))
+  const paved=(a,b)=>{
+    const [x,z]=local(a,b)
+    return approach(x,z)||!!locate(plan,x,z)
+  }
   function at(x,z){
     if(rings.slice(1).some(r=>inside(r,x,z)))return
     if(locate(plan,x,z))return 0
@@ -92,14 +101,69 @@ function concourse(world,local,rings,edge){
   const side=(x,a,b,color)=>wall(x,(a+b)/2,.18,b-a,color)
   for(const r of plan.rooms){
     const x=r.x+r.w/2,d=-r.z-r.d/2
-    add(x,d,-.21,r.w,.42,r.d,d>16?'#676667':'#c9bdac')
+    add(x,d,-.21,r.w,.42,r.d,r.id==='store'?'#37373b':d>16?'#676667':'#c9bdac')
     add(x,d,4.56,r.w,.22,r.d,d>16?iron:'#b7ada2',true)
     for(let u=1;u<r.w;u+=1.5)add(r.x+u,d,.003,.012,.006,r.d,slate)
     for(let v=1;v<r.d;v+=1.5)add(x,-r.z-v,.004,r.w,.008,.012,slate)
   }
   side(3.8,0,9.2,slate);side(-22.7,0,9.2)
   span(-14,3.8,9.2,red);span(-22.7,-16.2,9.2)
-  side(-14,9.2,22,red);side(-16.2,9.2,22)
+  side(-14,9.29,front,red);side(-14,rear,21.91,red)
+  side(-16.2,9.2,22)
+  side(storeWall,9.29,21.91,red)
+  span(-13.4,storeWall,22,iron)
+  // Shop & Support. A continuous open front, with no new tower exit.
+  // White shelf banks and wood service counter, dark carpet and track
+  // heads after the CAC visitor photos and ARCHITECT's 2018 shop view.
+  const white='#ecebe4',ink='#172639',palette=[red,ink,cream,'#d8a336','#608b88']
+  add(-14,(front+rear)/2,3.95,.18,1,rear-front,red)
+  for(const sideD of [9.52,21.68]){
+    wall(-9,sideD,7,.44,white,2.25)
+    const dir=sideD<15?1:-1
+    for(let j=0;j<4;j++){
+      const h=.35+j*.47
+      add(-9,sideD+dir*.31,h,7,.052,.18,white)
+      for(let i=0;i<10;i++){
+        const a=-11.97+i*.66,y=.21+.055*((j+i)%4)
+        add(a,sideD+dir*.305,h+.026+y/2,.47,y,.16,palette[(i+3*j)%5])
+        add(a,sideD+dir*.39,h+.093,.29,.024,.009,j%2?ink:white)
+      }
+    }
+    // Shelf projections end flush with the face used by the walker.
+    contacts.push({x:-9,z:-(sideD+dir*.31),y:1.125,w:7,h:2.25,t:.18})
+  }
+  wall(-5.99,15.6,.92,4.1,oak,1.02)
+  add(-5.99,15.6,1.06,.92,.08,4.1,white)
+  for(const d of [14.6,16.6]){
+    add(-5.9,d,1.19,.14,.18,.32,iron)
+    add(-5.9,d,1.39,.075,.29,.51,ink)
+    add(-5.943,d,1.39,.01,.23,.46,'#6397a3')
+  }
+  // Display tables opposite the till. Keep the glass contact exactly on
+  // the transparent front, clear of the through aisle.
+  for(const d of [12.9,18.3]){
+    wall(-10.34,d,2.18,1.22,white,.83)
+    add(-10.34,d,.855,2.18,.05,1.22,ink)
+    for(let i=-2;i<=2;i++){
+      const x=-10.34+i*.38
+      if(d<15){
+        for(let j=0;j<3;j++)add(x,d,.908+j*.056,.32,.056,.51,palette[(i+j+2)%5])
+      }else{
+        const h=[.26,.39,.56,.31,.19][i+2]
+        add(x,d,.88+h/2,.24,h,.24,white)
+        add(x,d,.88+h+.034,.15,.068,.16,white)
+      }
+    }
+    if(d>15){
+      for(const k of sides){
+        add(-10.34,d+k*.595,1.25,2.18,.74,.03,'glass',true)
+        add(-10.34+k*1.075,d,1.25,.03,.74,1.16,'glass',true)
+      }
+      add(-10.34,d,1.635,2.18,.03,1.22,'glass',true)
+    }
+  }
+  for(let i=0;i<5;i++)add(-13+i*2,15.6,4.24,.11,.42,12.6,slate)
+  for(let i=0;i<6;i++)add(-9,10.4+i*2.08,4.18,9.8,.22,.1,slate)
   span(-14,-13.4,22);span(-18.7,-16.2,22)
   side(-13.4,22,34.2,slate);span(-22,-13.4,34.2,slate)
   side(-22,31.5,34.2,slate);span(-32.9,-22,31.5,iron)
@@ -131,7 +195,7 @@ function concourse(world,local,rings,edge){
     add(-25,d,1.07,.66,.075,.48,'#397391')
   }
   for(const [x,d] of [[0,3],[-6,4],[-13,4],[-19,4],[-15.1,12],[-15.1,18],
-    [-17,25],[-22,25],[-29,21],[-29,26],[0,-1.2]]){
+    [-17,25],[-22,25],[-29,21],[-29,26],[0,-1.2],[-10.34,12.9],[-6,15.6],[-10.34,18.3]]){
     const y=d<0?3.12:3.91
     lights.push({position:[x,y,-d],floorId:'1'})
     add(x,d,y+.08,1.07,.14,.32,iron)
@@ -301,7 +365,12 @@ function concourse(world,local,rings,edge){
       for(let n=0;n<16;n++)hit({x:0,z:(n+.5)/2,y:grades[n]-.12,w:7,h:.24,t:.5},{stair:true})
       const upper=Math.max(.1,b.base+b.height-floor-4.45)
       hit({x:(east+west)/2,z:0,y:4.45+upper/2,w:west-east,h:upper,t:.22},{noGrip:true})
-      // Reuse the current pose even if the old block streamed out mid-swing.
+      // Do not remount a closed pair around someone crossing the sill.
+      const player=G.player?.pos
+      if(player&&Math.abs(player.y-offset.y-floor)<2.4){
+        const [x,z]=local(player.x-offset.x,player.z-offset.z)
+        if(Math.abs(x)<1.6&&Math.abs(z)<1.65)open=1
+      }
       obstacles.length=fixed
       for(const p of leaves){
         Object.assign(p,pose(p,open))
@@ -335,7 +404,19 @@ function concourse(world,local,rings,edge){
       cityModel(T,root)
       if(origin)for(const [x,d] of benches){
         const [u,v]=world(x,-d)
-        addBench(parent,new T.Matrix4().makeRotationY(angle).setPosition(u,base,v),origin)
+        // Reach from the open north side only. The gallery seat faces
+        // across the alcove seam, so permit the contiguous gallery too.
+        const anchor=origin
+        const access={get inside(){
+          const player=G.player,p=player?.pos
+          if(!p||Math.abs(p.y-anchor.y-base)>.18)return false
+          const [a,z]=local(p.x-anchor.x,p.z-anchor.z)
+          const ahead=z+d,r=locate(plan,a,z)
+          if(!r||Math.abs(a-x)>1.16||ahead>1.55||ahead<-.01)return false
+          if(d<9?r.id!=='welcome':r.id!=='alcove'&&r.id!=='gallery')return false
+          return !!player.seat?.bench||ahead>=.32+(player.shape?.r??.4)-.015
+        }}
+        addBench(parent,new T.Matrix4().makeRotationY(angle).setPosition(u,base,v),anchor,access)
       }
       const cube=new T.BoxGeometry()
       const glass=new T.MeshPhongMaterial({color:0x92b7ba,shininess:85,transparent:true,opacity:.32,depthWrite:false})
@@ -356,9 +437,9 @@ function concourse(world,local,rings,edge){
         for(const y of [.045,2.715])part(.6,y,1.08,.09,brass)
         part(.6,1.07,1.08,.06,brass)
       }
-      for(const n of [1,5,7,9]){
+      for(const n of [1,5,7,9,11,13]){
         const light=new T.PointLight(n===9?0xc6e9ff:0xffe1b3,43,10,2)
-        light.position.set(...lights[n].position);light.position.y-=.18;root.add(light)
+        light.position.set(...lights[n].position);light.position.y-=.055;root.add(light)
       }
       glazing.addEventListener('dispose',()=>{glass.dispose();brass.dispose();cube.dispose()})
       return true

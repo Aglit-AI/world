@@ -1,7 +1,7 @@
 // Infer a small frontage only where a cluster of business points has no
 // mapped buildings. Keep the real point inside its inferred footprint.
 const shops=new Set(['cafe','restaurant','market','hotel','bank','clinic']);
-export function infill({cells,places,names,at,owns,campus,x0,z0,span,clearings,routes,vegetation}){
+export async function infill({cells,places,names,at,owns,campus,x0,z0,side,pixels:mask,areaMask}){
   const dots=places.filter(p=>shops.has(p.kind)&&owns(p.x,p.z)&&!campus(p.x,p.z))
     .sort((a,b)=>a.x-b.x||a.z-b.z);
   const lanes=names.filter(([name])=>/胡同|古街|hutong/i.test(name));
@@ -38,28 +38,7 @@ export function infill({cells,places,names,at,owns,campus,x0,z0,span,clearings,r
 
   // A single occupancy snapshot covers tile buffers, holes and irregular
   // lots, including mapped buildings whose centres fall on the next tile.
-  const canvas=document.createElement('canvas'),side=Math.ceil(span/2);
-  canvas.width=canvas.height=side;
-  const ctx=canvas.getContext('2d',{willReadFrequently:true});
-  if(!ctx){canvas.width=canvas.height=0;return}
-  ctx.scale(.5,.5);ctx.translate(-x0,-z0);ctx.lineJoin=ctx.lineCap='round';
-  function reserve({paths,shade,width}){
-    ctx.beginPath();
-    for(const path of paths){
-      ctx.moveTo(...path[0]);
-      for(let k=1;k<path.length;k++)ctx.lineTo(...path[k]);
-      if(shade)ctx.closePath();
-    }
-    if(shade)ctx.fill('evenodd');
-    if(width){ctx.lineWidth=width;ctx.stroke()}
-  }
-  // This occupancy copy outlives the canvas. Free its backing before the
-  // same tile allocates another full-size mask for vegetation.
-  let occupied;
-  try{
-    clearings.forEach(reserve);vegetation.forEach(reserve);routes.forEach(reserve);
-    occupied=ctx.getImageData(0,0,side,side).data;
-  }finally{canvas.width=canvas.height=0}
+  const occupied=mask??await areaMask();
   let count=0;
   for(const {p,i,j,fixed} of candidates.concat(housing)){
     if(count>=(fixed?640:128)){if(fixed)break;continue}
@@ -99,7 +78,6 @@ export function infill({cells,places,names,at,owns,campus,x0,z0,span,clearings,r
       for(const k of pixels)occupied[k]=255;
       const height=fixed?4.2:kind==='hotel'?14:large?10.6:kind==='cafe'?4.4:7.6;
       at(u,v).houses.push({x:u,z:v,kind:fixed?null:kind,style,name,listing:p.listing,rim:[ring],size:w*d,height,pitched:height<10,inferred:true});
-      clearings.push({paths:[ring],shade:'#000',width:2});
       count++;break;
     }
   }

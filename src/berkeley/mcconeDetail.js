@@ -67,6 +67,16 @@ export function mcconeDetail({plan,box,seat,stop}) {
       part(podium,1.19,depth-1.12,.42,.25,.055,0x222329);
       block(podium,depth-1.04,.9,.62,1.32);
     }
+    if(room.id==='575'){
+      // Suspended projector visible in the 2019 seminar photograph.
+      // Stay below the ceiling finish and above both walking aisles.
+      const v=depth*.57;
+      part(mid,3.04,v,.27,.05,.22,steel);
+      part(mid,2.925,v,.054,.22,.054,charcoal);
+      part(mid,2.77,v,.43,.12,.32,enamel);
+      part(mid,2.77,v+.17,.4,.082,.025,charcoal);
+      part(mid+.12,2.77,v+.19,.066,.066,.026,0x82939a);
+    }
     const aisle=1.05;
     const run=banks.reduce((sum,n)=>sum+n*pitch,0)+aisle*(banks.length-1);
     for(let row=0;row<rows;row++) {
@@ -86,10 +96,13 @@ export function mcconeDetail({plan,box,seat,stop}) {
 
   function meeting(room) {
     const {chair,table,span,depth}=frame(room);
-    const count=Math.floor((span-2.6)/.84);
-    table(span/2,depth/2,count*.84,1.18);
+    // Fit a smaller meeting configuration than the posted event limit.
+    // Leave both ends clear of the north end of the 183 doorway.
+    const pitch=room.id==='183'?.72:.84;
+    const count=room.id==='183'?5:Math.floor((span-2.6)/pitch);
+    table(span/2,depth/2,count*pitch,1.18);
     for(let i=0;i<count;i++) for(const dir of [-1,1])
-      chair(span/2+(i-(count-1)/2)*.84,depth/2-dir*.89,dir);
+      chair(span/2+(i-(count-1)/2)*pitch,depth/2-dir*.89,dir);
   }
 
   // Wet wall opposite the entrance. Leave the front aisle continuous and
@@ -143,11 +156,11 @@ export function mcconeDetail({plan,box,seat,stop}) {
       case '165': classroom(room,[3,4],4,.69); break;
       case '241': classroom(room,[4],4,.77); break;
       case '265': case '325': classroom(room,[5,5],4,.71); break;
-      case '575': classroom(room,[4],6,.76); break;
-      case '220': case '369': meeting(room); break;
-      case '196': case '290': case '390': case '490': case '592':
+      case '575': classroom(room,[6],6,.74); break;
+      case '183': case '220': case '369': meeting(room); break;
+      case '196': case '290': case '390': case '490': case '592': case 'Women':
         restroom(room,false); break;
-      case '146': case '258': case '366': case 'Women': case '464': case '560':
+      case '146': case '258': case '366': case '464': case '560':
         restroom(room,true); break;
     }
   }

@@ -17,6 +17,8 @@
 // front sales area only. Door axis, swing, head heights, fittings, seats,
 // aisle lengths and weathering estimated. No rear, cafe, stairs, lift,
 // restroom, children's department or upstairs event route asserted.
+import {G} from '../../core.js'
+import {bindVisitSlab} from '../terrain.js'
 import {handmade} from '../handmade.js'
 import {addBench} from '../../benches.js'
 
@@ -77,7 +79,7 @@ function bookshop(world,local,ox,oz,unit,front,rim){
   const entryId=id+'-colorado'
   const room={id:'books',name:'Books & gifts',kind:'room',x:L,z:0,w:W,d:D}
   const footprints=[],obstacles=[],pieces=[],contacts=[]
-  const plan={building:id,id:'1',floorLabel:'First floor',revision:1,y:0,partial:true,estimated:true,
+  const plan={building:id,id:'1',floorLabel:'First floor',revision:2,y:0,partial:true,estimated:true,
     source:'https://www.visitpasadena.com/blog/pasadenas-best-bookstores-and-comic-book-shops/',
     rooms:[room],footprints,windows:[],furniture:[],doors:[[0,0,2*half,0]],links:[],
     features:[{id:entryId,x:0,z:0,name:'Colorado Boulevard',kind:'exit',to:[],publicEntry:true,outdoors:true},
@@ -96,7 +98,7 @@ function bookshop(world,local,ox,oz,unit,front,rim){
   const wall=(x,z,w,d,h=H,color=white)=>add(x,h/2,z,w,h,d,color,true)
   // The visible limit of this visit is a run of bookcases. No fictitious
   // connecting doorway or map boundary through another department.
-  wall(L+.09,D/2,.18,D);wall(R-.09,D/2,.18,D);wall(0,D-.09,W,.18)
+  wall(L+.09,D/2,.18,D);wall(R-.09,D/2,.18,D);wall(0,D-.09,W-.36,.18)
   const jacket=['#f8e9b6','#275863','#c57146','#694056','#ded3ad','#bd473c','#607a66','#2f3746']
   function rack(x,z,w,rows,dir,news=false){
     const h=rows*.32+.14
@@ -116,25 +118,43 @@ function bookshop(world,local,ox,oz,unit,front,rim){
     const width=R-half
     const mid=k*(R+half)/2
     // Actual clear panes above the magazine stands and beside the leaves.
-    plan.windows.push({x:mid,z:0,width})
+    plan.windows.push([mid,0,width,0])
     wall(mid,0,width,.18,.79)
     add(mid,1.68,0,width,1.78,.034,glass,true)
-    add(mid,2.94,0,width,.78,.18,white,true)
+    add(mid,2.925,0,width,.71,.18,white,true)
     for(let i=0;i<=5;i++)wall(k*(half+.055+i*(width-.11)/5),0,.11,.16,2.6,ink)
     for(const y of [.79,2.54])add(mid,y,0,width,.096,.15,ink)
     add(k*1.54,1.49,-porch+.43,.62,3.66,.86,white,true)
     add(k*1.54,.41,-porch+.43,.64,1.42,.88,'#c7b09a')
     add(k*(R-.16),1.49,-porch/2,.32,3.66,porch,white,true)
     rack(k*5.4,-.65,5.85,5,-1,true)
+    // Card bays flanking the front sales floor. Keep the glazing clear.
+    const side=R-.18
+    wall(k*(side-.18),2.87,.36,3.34,2.18,ink)
+    for(let row=0;row<5;row++){
+      const y=.36+row*.34
+      add(k*(side-.395),y,2.87,.07,.04,3.34,wood)
+      for(let j=0;j<10;j++){
+        const z=1.41+j*.325
+        add(k*(side-.38),y+.154,z,.04,.268,.274,jacket[(j*3+row*5+8+k)%8])
+        if((j+row)%3===0)add(k*(side-.405),y+.19,z,.01,.07,.17,'#f6edcf')
+      }
+    }
     for(const x of [2.6,6.65])rack(k*x,D-.47,3.35,6,-1)
     for(const z of [5.6,8.25]){
       rack(k*3.25,z,2.82,2,-1)
       add(k*3.25,.8,z,2.87,.06,.67,wood)
-      for(let n=0;n<6;n++)add(k*3.25-.98+n*.39,.88,z,.31,.105,.37,jacket[n])
+      for(let n=0;n<6;n++){
+        const x=k*3.25-.98+n*.39,h=.06+.026*((n+3*k+6)%4)
+        add(x,.83+h/2,z,.31,h,.37,'#f5e7ce')
+        add(x,.84+h,z,.32,.02,.38,jacket[n])
+      }
     }
     for(const z of [4.25,9.4])wall(k*5.54,z,.19,.19,H,'#904736')
   }
-  add(0,2.96,0,half*2,.83,.16,white,true)
+  add(0,2.94,0,half*2,.68,.16,white,true)
+  // Arcade transom lower rails at the face, above the sloping walk.
+  contacts.push({x:0,y:2.96,z:-porch,w:W,h:.638,d:.12})
   add(0,2.57,0,half*2,.06,.21,ink,true)
   // Register on viewer's right looking back out to Colorado.
   wall(4.12,1.98,4.35,.83,1.0,wood)
@@ -145,15 +165,23 @@ function bookshop(world,local,ox,oz,unit,front,rim){
     add(x,1.4,2.018,.45,.25,.012,'#779295')
   }
   add(4.12,2.58,1.98,1.64,.41,.09,'#922e39')
+  for(const x of [3.47,4.77])add(x,3.0325,1.98,.026,.495,.026,metal)
+  // Small goods on the front of the register, below the projecting top.
+  for(let row=0;row<2;row++){
+    const y=.19+row*.36
+    add(4.12,y,2.42,3.98,.045,.05,ink)
+    for(let j=0;j<15;j++)add(2.31+j*.257,y+.153,2.415,.218,.26,.04,jacket[(j+3*row)%8])
+  }
   // Aisle furniture and two usable reading seats. Exact positions inferred.
   const benches=[[-6.86,7.35],[6.86,7.35]]
   for(const [x,z] of benches){
     wall(x,z,2.16,.58,.42,wood)
     add(x,.47,z,2.16,.10,.59,'#466053')
+    contacts.push({x,y:.47,z,w:2.16,h:.10,d:.59})
     add(x,.73,z+.26,2.16,.56,.09,'#466053',true)
   }
   for(const z of [1.68,4.86,8.04,11.22]){
-    add(0,3.14,z,W,.2,.18,metal)
+    add(0,3.16,z,W-.36,.24,.18,metal)
     for(const x of [-5.8,0,5.8])add(x,2.99,z,3.73,.1,.17,'#e0dbcf')
   }
   const lamps=[[-1.54,3.1,-porch-.72],[1.54,3.1,-porch-.72],[0,3.12,-1.56],[0,2.92,4.86],[4.12,2.93,1.68],[-5.8,2.92,8.04]]
@@ -229,12 +257,16 @@ function bookshop(world,local,ox,oz,unit,front,rim){
     b.doors.push({...door,y:floor,thresholdDepth:run})
     const root=new T.Group()
     root.position.set(ox,floor,oz);root.rotation.y=a;parent.add(root)
-    const cube=new T.BoxGeometry(),tube=new T.CylinderGeometry(.5,.5,1,20)
+    const covers=G.sys.rainCovers??=new Map()
+    covers.set(root,[{x:0,z:(D-porch)/2,w:W,t:D+porch,bottom:-1,top:H+.18}])
+    // Plan +z points north. Terrain shader uses the negated local depth.
+    const release=bindVisitSlab(ground,parent,[ox,oz,-1,0],[[L,R,-D,landing]])
+    const cube=new T.BoxGeometry()
     const pane=new T.MeshStandardMaterial({color:0xb5d2d4,roughness:.15,opacity:.23,transparent:true,depthWrite:false})
     const frame=new T.MeshLambertMaterial({color:ink}),post=new T.MeshLambertMaterial({color:white})
     const bulb=new T.MeshLambertMaterial({color:0xfff4de,emissive:0xffe9c2})
     function part(group,x,y,z,w,h,d,mat){
-      const mesh=new T.Mesh(mat===post?tube:cube,mat)
+      const mesh=new T.Mesh(cube,mat)
       mesh.position.set(x,y,z);mesh.scale.set(w,h,d)
       mesh.userData.glass=mat===pane;mesh.userData.lightSource=mat===bulb
       group.add(mesh)
@@ -260,7 +292,8 @@ function bookshop(world,local,ox,oz,unit,front,rim){
     // the unoccupied upper shell. Leave the space behind the glass clear.
     const height=top-floor,face=-porch
     block(0,height-.062,face+.25,W,.124,.51,'#928982')
-    block(0,4.17,face,W,1.78,.19,'#e4c09d')
+    block(0,4.26,face,W,1.60,.19,'#e4c09d')
+    block(0,H+.09,face-.0475,W,.18,.095,'#e4c09d')
     block(0,(height+7.57)/2,face,W,height-7.57,.19,'#ecd1ad')
     block(0,6.315,face,5,2.51,.19,'#e1bd99')
     for(const k of [-1,1]){
@@ -305,9 +338,15 @@ function bookshop(world,local,ox,oz,unit,front,rim){
       part(g,0,1.27,0,half-.14,2.36,.026,pane)
       part(g,-l.k*.42,1.1,0,.044,.42,.16,frame)
     }
+    for(const z of [1.68,4.86,8.04,11.22])for(const x of [-5.8,0,5.8])
+      part(root,x,2.92,z,3.62,.04,.135,bulb)
     for(const [x,y,z] of lamps){
-      part(root,x,y,z,z< -porch?.19:1.48,.095,.22,bulb)
+      if(z<0){
+        if(z> -porch)part(root,x,3.22375,z,.1,.1125,.12,frame)
+        part(root,x,y,z,z< -porch?.19:1.48,.095,.22,bulb)
+      }
       const light=new T.PointLight(0xfff1d9,z< -porch?4:z<0?9:16,z<0?5:7,2)
+      light.userData.lightSource=true;light.userData.glass=false
       light.position.set(x,y-.14,z);root.add(light)
     }
     const pt=(x,z)=>{const [u,v]=world(x,z);return [u,ramp(x,z),v]}
@@ -323,6 +362,8 @@ function bookshop(world,local,ox,oz,unit,front,rim){
     }
     cube.addEventListener('dispose',function dispose(){
       cube.removeEventListener('dispose',dispose)
+      covers.delete(root);release?.()
+      for(const l of leaves)if(l.mesh?.parent===root)l.mesh=null
       for(const m of [pane,post,frame,bulb])m.dispose()
     })
     return true

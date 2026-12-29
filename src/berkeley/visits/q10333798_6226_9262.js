@@ -65,10 +65,10 @@ function pilotis(world,local,yaw,holes){
   const edge=-15,west=-34,depth=3.1,mid=-depth/2,half=.735,H=3.35
   const [dx,dz]=world(edge,mid),[ox,oz]=world(0,0)
   const door={x:dx,z:dz,length:2*half,normal:yaw+pi/2,primary:true}
-  const plan={building:id,id:'T',floorLabel:'T',revision:3,estimated:true,partial:true,y:0,source,
+  const plan={building:id,id:'T',floorLabel:'T',revision:4,estimated:true,partial:true,y:0,source,
     rooms:[{id:'loja',name:shop,kind:'room',x:west,z:-depth,w:edge-west,d:depth}],
     features:[{id:id+'-saida',name:'Pilotis',kind:'exit',x:edge-.65,z:mid,to:[],outdoors:true,publicEntry:true},
-      {id:id+'-balcao',name:'Balcão',kind:'service',x:-30,z:mid,to:[]}],
+      {id:id+'-balcao',name:'Balcão',kind:'service',x:-29.65,z:mid,to:[]}],
     doors:[[edge,mid,0,2*half]],links:[],footprints:[],furniture:[],mapOrigin:'generated-collision'}
   const blocks=[],parts=[],seats=[],lights=[],glass=[]
   const put=(x,z,y,w,d,h,col)=>parts.push({x,z,y,w,d,h,col})
@@ -136,16 +136,56 @@ function pilotis(world,local,yaw,holes){
     put(edge,mid+k*(depth/2-.04),1.25,.09,.07,2.5,steel)
   }
   fix(edge,mid,.14,depth,H-2.5,white,2.5)
-  for(const [x,w] of [[-31,4],[-25,4],[-19,4]]){
-    const counter=x===-31,h=counter?1:1.9,d=counter ? .72 : .42,z=-depth+.12+d/2
-    fix(x,z,w,d,h,wood)
+  // Ground-floor concession 9881/2024, Praça Mauá 5. One public room.
+  // https://oei.int/pt/escritorios/brasil/contratacoes/concorrencia-no-9881-2024/
+  // Retail joinery is interpretive. Give each bay one finished envelope
+  // shared by the plan and solids, including the worktop and shelf fronts.
+  const back=-depth+.12
+  function casework(x,w,d,h){
+    const z=back+d/2
+    fix(x,z,w,d,h,null)
     plan.furniture.push([x,z,w,d])
-    if(counter)put(x,z,h,w+.04,d+.06,.06,white)
-    else for(let t=0;t<4;t++){
-      put(x,z+.04,.15+t*.44,w,.43,.046,white)
-      for(let j=0;j<12;j++)put(x-1.72+.31*j,z+.19,.32+t*.44,.26,.14,.29,
-        [ink,'#ae533b','#e3c78c','#277f80'][(t+j)%4])
+    return z
+  }
+  // Two counter heights, with the low end facing arriving visitors.
+  for(const [x,w,h] of [[-31.65,2.7,1.03],[-29.65,1.3,.78]]){
+    const z=casework(x,w,.78,h)
+    put(x,z,h-.03,w,.78,.06,white)
+    put(x,z,.06,w-.12,.58,.12,ink)
+    put(x,z,(h+.06)/2,w-.04,.65,h-.18,wood)
+    for(let j=0;j<Math.floor(w/.1);j++)
+      put(x-w/2+.06+j*.1,z+.335,(h+.06)/2,.035,.02,h-.18,'#885839')
+  }
+  const inks=[ink,'#ae533b','#dabc85','#277f80','#c08663']
+  for(const x of [-25,-19]){
+    const z=casework(x,4,.5,1.9)
+    put(x,back+.024,.95,4,.048,1.9,wood)
+    for(const off of [-1.975,0,1.975])put(x+off,z,.95,.05,.5,1.9,wood)
+    for(let j=0;j<5;j++){
+      const y=.12+j*.44
+      put(x,z,y,3.95,.5,.045,white)
+      if(j===4)break
+      for(const k of signs)for(let n=0;n<5;n++){
+        const a=x+k*(.235+n*.376),col=inks[(n+j+(k+1))%5]
+        if((n+j)%3===0){
+          for(let i=0;i<3;i++){
+            put(a,z+.045,y+.049+i*.053,.3,.26,.052,i===1?white:col)
+          }
+        }else{
+          const h=.235+.034*((n+j)%4)
+          put(a,z+.072,y+.023+h/2,.259,.082,h,col)
+          put(a,z+.115,y+h*.74,.18,.004,.023,white)
+          put(a,z+.115,y+h*.58,.12,.004,.009,white)
+        }
+      }
     }
+  }
+  // Continue the soffit lighting down to the display faces. Keep the
+  // opposite side open along the entire aisle, including the turning end.
+  for(const x of [-25,-19]){
+    put(x,-2.48,2.64,3.86,.15,.09,steel)
+    put(x,-2.48,2.588,3.79,.107,.014,LANTERN)
+    lights.push([x,2.56,-2.48])
   }
   for(const x of [-32,-28,-24,-20,-16,-11,-6,-2])lights.push([x,H-.08,mid])
   for(const x of [-41,-33,-25,-17,-9,-2])for(const z of [6.2,12.5])lights.push([x,5.16,z])
@@ -159,7 +199,7 @@ function pilotis(world,local,yaw,holes){
       if(Number.isFinite(y))high=Math.max(high,y)
     }
     // Clear the same opening as the shop lintel even under the fixture.
-    canopy.y=Math.max(H,high-base+paver+headroom+drop+fixture/2)
+    canopy.y=Math.max(H,high-base+headroom+drop+fixture/2)
     fascia.h=canopy.y-fascia.y
     for(const pos of outside)pos[1]=canopy.y-drop
     canopyRow[1]=canopy.y
@@ -219,16 +259,38 @@ function pilotis(world,local,yaw,holes){
   const rear=x=>x<west?0:x<edge?-depth:-4.4
   const paved=(x,z,r=0)=>!gap(x,z)&&x>=-49-r&&x<=8+r&&
     z>=rear(x+r)-r&&z<=(x< -r?15:21)+r
+  // Same vertex datum for the rendered tiles and walking triangles.
+  // Keep the rear transition outside the full width of the first bay.
+  const apron=edge+1
+  const vertices=new Map()
+  function finish(x,z){
+    const key=x*1000+Math.round(z*10)
+    if(vertices.has(key))return vertices.get(key)
+    const soil=ground(...world(x,z))
+    let y
+    if(x>=west&&x<=apron&&z>=-depth&&z<=0)y=base+paver
+    else{
+      const run=Math.max(0,x-apron,west-x,z)
+      const fade=Math.min(1,run/(-apron))
+      const rearFit=x>=edge?Math.max(0,Math.min(1,(z+4.4)/(4.4-depth))):1
+      const margin=Math.max(0,Math.min(1,(8-x)/2,(21-z)/3,(x+49)/2,
+        rearFit,x<west?Math.max(1-(west-x)/2,z/3):1))
+      y=soil+margin*(paver+Math.max(.085,(base-soil)*(1-fade)))
+    }
+    vertices.set(key,y)
+    return y
+  }
   function grade(x,z){
     if(base==null)return ground(...world(x,z))
-    const soil=ground(...world(x,z))
-    // Only the room needs a horizontal floor. From threshold to gate allow
-    // the full approach length for the transition, not just the last 6 m.
-    const run=Math.max(0,x-edge,west-x,z)
-    const fade=Math.min(1,run/15)
-    const margin=Math.max(0,Math.min(1,(8-x)/2,(21-z)/3,(x+49)/2,
-      x>edge?Math.max(1-(x-edge)/2,(z+4.4)/2.4):1,x<west?Math.max(1-(west-x)/2,z/3):1))
-    return soil+margin*Math.max(.085,(base-soil)*(1-fade))
+    // Non-unit back rows are [-4.4,-depth] and [-depth,-2].
+    // district.quad(a,b,c,d) uses diagonal a-c. Both halves agree at u=v.
+    const i=Math.min(7,Math.floor(x)),u=x-i
+    const j=z< -depth?-4.4:z< -2?-depth:Math.min(20,Math.floor(z))
+    const end=j===-4.4?-depth:j===-depth?-2:j+1
+    const v=(z-j)/(end-j)
+    const a=finish(i,j),c=finish(i+1,end)
+    return v>=u?(1-v)*a+(v-u)*finish(i,end)+u*c:
+      (1-u)*a+(u-v)*finish(i+1,j)+v*c
   }
   // Rigid casework, seats and kiosks move with their footing. Stretch the
   // posts down to the court while leaving the ceiling in its own datum.
@@ -292,11 +354,14 @@ function pilotis(world,local,yaw,holes){
     interior(b,ctx){
       ground=ctx.ground;offset=ctx.offset
       let high=ground(dx,dz)
-      for(let x=west;x<=edge;x++)for(const z of [-depth,-2,-1,0]){
+      // Include the entire first paving bay outside the glass, both
+      // jambs and the sliding track in the high-water sample.
+      for(let x=west;x<=apron;x+=.5)for(const z of [-depth,-2.5,-2,mid,-1,-.5,0]){
         if(!paved(x,z))continue
         const y=ground(...world(x,z))
         if(Number.isFinite(y))high=Math.max(high,y)
       }
+      vertices.clear()
       base=high+.085
       fitCanopy()
       if(!ctx.store)return
@@ -323,7 +388,7 @@ function pilotis(world,local,yaw,holes){
       for(const p of [canopy,fascia]){
         emit(p.x,p.z,p.y+p.h/2,p.w,p.d,p.h,white)
       }
-      for(const [x,y,z] of lights)if(!gap(x,z))emit(x,z,y,1.5,.21,fixture,LANTERN)
+      for(const [x,y,z] of lights)if(z!==-2.48&&!gap(x,z))emit(x,z,y,1.5,.21,fixture,LANTERN)
       for(const p of parts){
         const [delta,h]=support(p.x,p.z,p.y-p.h/2,p.h)
         emit(p.x,p.z,p.y+delta+(h-p.h)/2,p.w,p.d,h,p.col)
@@ -332,7 +397,7 @@ function pilotis(world,local,yaw,holes){
         const [u,v]=world(x,z)
         return [u,y,v]
       }
-      const tile=(x,z)=>vertex(x,z,(ground?grade(x,z):y0)+paver)
+      const tile=(x,z)=>vertex(x,z,ground?finish(x,z):y0+paver)
       for(let x=-49;x<8;x++){
         const rows=x<west?[0]:x<edge?[-depth,-2,-1,0]:[-4.4,-depth,-2,-1,0]
         for(let j=1;j<=(x<0?15:21);j++)rows.push(j)
@@ -386,7 +451,7 @@ function pilotis(world,local,yaw,holes){
         const [u,v]=world(x,z)
         addBench(parent,new T.Matrix4().makeRotationY(yaw).setPosition(u,ground?grade(x,z):y0,v),offset)
       }
-      for(const [x,y,z] of [[-28,3.12,mid],[-20,3.12,mid],[-17,5,6.2],[-2,5,12.5]]){
+      for(const [x,y,z] of [[-28,3.12,mid],[-25,2.56,-2.48],[-19,2.56,-2.48],[-17,5,6.2],[-2,5,12.5]]){
         const lamp=new T.PointLight(0xfff0d6,y>4?28:14,y>4?10:7,2)
         lamp.position.set(x,y,z);root.add(lamp)
       }

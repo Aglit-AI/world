@@ -43,7 +43,7 @@ function tune() {
 
   // Keep the interface at native resolution. Let the 3D scene shed pixels on
   // sustained slow frames instead of forcing the same canvas at the last two steps.
-  stage.tune(compactGraphics ? { ...s, ratio: Math.min(handheld ? 1.85 : 1.5, s.ratio), msaa: 0 } : s);
+  stage.tune(compactGraphics ? { ...s, ratio: Math.min(1.5, s.ratio), msaa: 0 } : s);
   renderer.shadowMap.autoUpdate = s.shadow === 1; renderer.shadowMap.needsUpdate = true;
 }
 function apply(step, why) {
@@ -71,6 +71,48 @@ export function recordCost(section, started) {
 }
 export function busyFrames() { return now() < pressureUntil; }
 
+// Local capability hints only. Missing or rounded browser values never
+// imply a fast GPU. Use actual foreground play to correct the starting rate.
+const device=globalThis.navigator;
+const modest=handheld || (device?.hardwareConcurrency || Infinity)<=4 ||
+  (device?.deviceMemory || Infinity)<=4;
+const defaultAutoRate=modest?30:60;
+let autoRate=defaultAutoRate, slowWindows=0, stableFrom=0, retryAt=0, retryDelay=30000;
+let requestedCap=60;
+// Preview active gameplay without inheriting a manual cap or menu pacing.
+export function autoFpsTarget() {
+  const rate = G.settings.fps === 'auto' ? autoRate : defaultAutoRate;
+  return Math.min(rate, 60 / STEPS[Q.step].skip);
+}
+function rateLimit(){
+  if(G.settings.fps==='auto')return autoRate;
+  return G.settings.fps==='max'?Infinity:Number(G.settings.fps)||60;
+}
+function adaptRate(mid,p95,at,gpu){
+  if(G.settings.fps!=='auto'||modest||requestedCap<60||currentStep().skip>1||
+     globalThis.worldPreview?.economyQA){
+    slowWindows=stableFrom=0;
+    return false;
+  }
+  if(autoRate===60){
+    // One district load, shader compile or GC spike cannot trigger this.
+    slowWindows=mid>22 ? slowWindows+1 : 0;
+    if(slowWindows<3)return false;
+    autoRate=30;
+    retryAt=at+retryDelay;
+    retryDelay=Math.min(300000,retryDelay*2);
+  }else{
+    if(mid>35 || p95>42 || (gpu!=null && gpu>12)){stableFrom=0;return false;}
+    if(!stableFrom)stableFrom=at;
+    if(at<retryAt || at-stableFrom<15000)return false;
+    autoRate=60;
+  }
+  slowWindows=stableFrom=Q.good=Q.late=0;
+  Q.was.length=0;
+  Q.quietTo=at+SETTLE;
+  return true;
+}
+
 /** The middle frame time of the last window against what the screen and the player's limit allow. */
 function judge() {
   const sorted = gaps.slice().sort((a, b) => a - b), mid = sorted[sorted.length >> 1]; Q.fps = Math.round(1000 / mid);
@@ -89,7 +131,9 @@ function judge() {
   if (globalThis.worldPreview?.economyQA && mid <= 1000/6+18 && (stage.gpuMs()??0)<15) return;
   if (mid > 39 || p95 > 55 || stalls >= 2) pressureUntil = at + 3500;
   if (Q.held || at < Q.quietTo) return;
-  const skip = STEPS[Q.step].skip, cap = G.settings.fps === '30' ? 30 : 60 / skip, want = 1000 / cap, gpu = stage.gpuMs();
+  const gpu=stage.gpuMs();
+  if(adaptRate(mid,p95,at,gpu))return;
+  const skip = STEPS[Q.step].skip, cap = Math.min(rateLimit(),requestedCap,60 / skip), want = 1000 / cap;
   const late = mid > want * 1.28 || (gpu != null && gpu > 15 * skip), easy = mid < want * 1.1 && (gpu == null || gpu < 7);
   if (late) {
     Q.good = 0; if (++Q.late < 2 && !(G.sys.real && mid > want*1.8)) return;
@@ -123,9 +167,35 @@ function pace(t) {
   return [0, 0];
 }
 /** Frames a second the game loop should aim for (main.js), at most `cap`. */
-export function frames(cap, t = now()) { if (document.hasFocus()) awayAt = t; const n = pace(t)[0]; return n ? Math.min(cap, n) : G.mode === 'play' && currentStep().skip > 1 ? Math.min(cap, 30) : cap; }
+export function frames(cap, t = now()) {
+  if (document.hasFocus()) awayAt = t;
+  const n = pace(t)[0];
+  requestedCap=cap;
+  const ceiling = Math.min(cap, rateLimit());
+  if (n) return Math.min(ceiling, n);
+  return G.mode === 'play' && currentStep().skip > 1 ? Math.min(ceiling, 30) : ceiling;
+}
 /** The canvas was just emptied (a new size) or the scene changed: draw the very next frame. */
 export function redraw() { lastDraw = -1e9; }
+
+// A stationary device still receives every simulation and network tick.
+// Only space out GPU submissions. Moving the camera wakes the same frame.
+let stillSince=0, resting=false;
+const view={};
+function wakeView(){ stillSince=0; }
+function stationary(t){
+  if(!G.sys.real || G.mode!=='play' || G.settings.fps!=='auto' || Q.held){
+    wakeView();
+    return false;
+  }
+  const {x,y,z,yaw,pitch,dist}=G.cam;
+  if(!stillSince || Math.abs(x-view.x)+Math.abs(y-view.y)+Math.abs(z-view.z)>.025 ||
+     Math.abs(yaw-view.yaw)+Math.abs(pitch-view.pitch)>.002 || Math.abs(dist-view.dist)>.02){
+    Object.assign(view,{x,y,z,yaw,pitch,dist});
+    stillSince=t;
+  }
+  return t-stillSince>12000;
+}
 
 /** Before a picture. Returns the seconds to draw for, or -1 to leave the last picture standing this time. */
 export function before(dt) {
@@ -133,12 +203,14 @@ export function before(dt) {
   const t = now(), gap = t - lastAt; lastAt = t; owed += dt;
   if (document.hasFocus()) awayAt = t;
   const away = t - awayAt > AWAY_MS, s = currentStep();
+  const idle = stationary(t);
+  if(idle!==resting){ resting=idle; slowWindows=stableFrom=0; clearWindow(); redraw(); }
   if (dt > 0 && gap > 4) {                                    // tests that step the game by hand draw every frame
-    const wait = pace(t)[1]; if (wait && t - lastDraw < wait - 4) return -1;
+    const wait = Math.max(pace(t)[1], idle ? 2000/autoRate : 0); if (wait && t - lastDraw < wait - 4) return -1;
   }
   const shown = lastDraw < 0 ? 0 : t - lastDraw; lastDraw = t; drawnN++;
   if (s.shadow > 1 && drawnN % s.shadow === 0) renderer.shadowMap.needsUpdate = true;
-  if (G.mode === 'play' && !away && shown > 4 && document.hasFocus()) {
+  if (G.mode === 'play' && !away && !idle && shown > 4 && document.hasFocus()) {
     if (shown >= 80) pressureUntil = t + 3500;
     gaps.push(shown); span += shown; if (gaps.length >= WINDOW || (gaps.length >= 8 && span > 2500)) judge();      // the slowest computers must not wait longest
   }
@@ -156,17 +228,29 @@ export function attach(s) {
   release.init({ renderer, scene, onSweep: started => recordCost('cleanup', started), small: compactGraphics || G.settings.quality === 'low', freeTargets: s.freeTargets, buildTargets: s.buildTargets });
   if (from) apply(from, 'last time');
   on('mode:changed', ({mode, prev}) => { if (mode === 'title' || prev === 'title') tune(); redraw(); Q.quietTo = Math.max(Q.quietTo, now() + SETTLE); clearWindow(); });
-  const resetSample = () => { clearWindow(); lastWindow = null; redraw(); };
+  for(const name of ['pointerdown','pointermove','keydown','wheel'])
+    window.addEventListener(name,wakeView,{passive:true,capture:true});
+  const resetSample = () => { wakeView(); clearWindow(); lastWindow = null; redraw(); };
   window.addEventListener('hashchange', () => {
     developerMap = location.hash === '#dev';
     resetSample();
   });
   on('player:teleport', resetSample);
-  on('settings:changed', e => { if (e?.key === 'rainEffects') resetSample(); });
+  on('settings:changed', e => {
+    if (e?.key === 'fps') {
+      autoRate=defaultAutoRate;
+      slowWindows=stableFrom=retryAt=Q.good=Q.late=0;
+      retryDelay=30000;
+      Q.was.length=0;
+      resetSample();
+    }
+    if (e?.key === 'rainEffects') resetSample();
+  });
   document.addEventListener('visibilitychange', resetSample);
   window.addEventListener('focus', resetSample);
   on('settings:changed', (e) => { if (e && e.key === 'quality') { Q.ceiling = compactGraphics ? 2 : 0; Q.upWait = 20000; Q.was = []; if (!Q.held) apply(Q.ceiling, 'setting'); release.small(compactGraphics || e.value === 'low'); } });
   G.sys.quality = {
+    get resting() { return resting && autoRate===30 && !!stillSince && G.mode === 'play'; },
     get pace() { return pace(now()); }, frames,
     get rainBudget() {
       const ceiling = compactGraphics ? .72 : 1;
@@ -177,7 +261,7 @@ export function attach(s) {
       const {at,real,...sample} = lastWindow;
       return sample;
     },
-    get info() { return { step: Q.step, of: LAST, why: Q.why, fps: Q.fps, gpuMs: stage.gpuMs(), handheld, compactGraphics, ...release.stats }; },
+    get info() { return { step: Q.step, of: LAST, why: Q.why, fps: Q.fps, targetFps: Math.min(rateLimit(),requestedCap,currentStep().skip>1?30:Infinity), gpuMs: stage.gpuMs(), handheld, compactGraphics, ...release.stats }; },
     /** Hold one step (0 = full picture), or let it choose again with hold(). */
     hold(n) { Q.held = n != null; Q.was = []; if (Q.held) apply(n, 'held'); },
     small: (v) => release.small(v), releaseHidden: () => release.sweep(true), releaseAll: release.asleep, wake: release.awake,

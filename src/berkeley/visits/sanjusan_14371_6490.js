@@ -17,6 +17,7 @@
 // Public-hours open portals as photographed. No access to the inner altar,
 // offices, group facilities, gardens beyond this path or special-event doors.
 // Figures are original schematic gilded forms, not individual survey records.
+import {G} from '../../core.js'
 import {handmade} from '../handmade.js'
 import {addBench} from '../../benches.js'
 
@@ -79,10 +80,15 @@ function build(world,local,gate){
     {id:'ramp',name:'渡り廊下',kind:'passage',x:-2.2,z:-33,w:4.4,d:12},
     {id:'hall',name:'本堂',kind:'hall',x:-10,z:-21,w:22,d:120}
   ]
-  const plan={building:id,id:'1',floorLabel:'1F',revision:1,y:0,partial:true,estimated:true,trainingEligible:false,mapOrigin:'generated-collision',
-    source:'https://www.sanjusangendo.jp/precincts/',rooms,
-    doors:[[2.6,-36,0,3],[0,-33,4.4,0],[0,-21,4.4,0]],
-    features:[{id:id+'-court',name:'玄関',kind:'exit',x:2.6,z:-36,outdoors:true,publicEntry:true,to:[]}],
+  // As on the temple precinct sheet, north is left and east is up.
+  // Rotate all floor data together. The survey, streaming bounds and
+  // collision remain in their original axes. Keep the marker in a lane.
+  const sheetRooms=rooms.map(r=>({...r,x:r.z,z:-r.x-r.w,w:r.d,d:r.w,
+    labelAt:r.id==='hall'?[39,-9.65]:[r.z+r.d/2,-r.x-r.w/2]}))
+  const plan={building:id,id:'1',floorLabel:'1F',revision:2,y:0,partial:true,estimated:true,trainingEligible:false,mapOrigin:'generated-collision',
+    source:'https://www.sanjusangendo.jp/precincts/',rooms:sheetRooms,
+    doors:[[-36,-2.6,3,0],[-33,0,0,4.06],[-21,0,0,4.06]],
+    features:[{id:id+'-court',name:'玄関',kind:'exit',x:-36,z:-2.6,outdoors:true,publicEntry:true,to:[]}],
     furniture:[],footprints:[],windows:[]}
   const plans=[plan],obstacles=[]
   const roomAt=(x,z,p=0)=>rooms.find(r=>x>=r.x-p&&x<=r.x+r.w+p&&z>=r.z-p&&z<=r.z+r.d+p)
@@ -99,7 +105,7 @@ function build(world,local,gate){
   function bench(x,z){
     seats.push([x,z])
     box(x,.43,z,2.4,.09,.47,oak,true)
-    for(const k of sides)box(x+k*.85,.193,z,.13,.386,.4,timber)
+    for(const k of sides)box(x+k*.85,.1925,z,.13,.385,.4,timber)
   }
   function lamp(x,y,z){
     lights.push([x,y,z])
@@ -120,9 +126,19 @@ function build(world,local,gate){
       wall(x,-59.94,.29,.51,3.8,timber)
       for(let i=0;i<3;i++)box(x,3.31+i*.18,-60-i*.14,.46+i*.31,.15,.48,red)
     }
-    box(11,1.74,-59.83,4.5,1.21,.09,iron)
+    // Fumonkaku, north frontage. https://tour-kyoto.seesaa.net/article/459363263.html
+    // Three lacquered ticket bays sit back from the two passage jambs.
+    box(11,1.74,-59.86,4.5,1.21,.09,iron)
+    for(const x of [8.78,10.26,11.74,13.22])box(x,1.77,-59.99,.09,1.24,.18,red)
+    for(const y of [1.19,2.35])box(11,y,-60.01,4.56,.09,.18,red)
+    hits.push([11,.575,-60.04,4.8,1.15,.64])
     box(11,1.1,-60.04,4.8,.1,.64,oak)
-    for(const x of [9.55,11,12.45])box(x,1.58,-59.9,.37,.36,.07,'#907553')
+    for(const x of [9.55,11,12.45]){
+      for(let n=0;n<20;n++){
+        const a=n*Math.PI/10
+        box(x+.289*Math.cos(a),1.77+.289*Math.sin(a),-59.96,.049,.096,.07,oak,false,0,a)
+      }
+    }
     box(11,3.21,-60.18,2.7,.64,.16,timber)
     box(15,3.86,-52.8,59,.31,17.6,timber)
     for(const k of sides)box(15,5.08,-52.8+k*4.5,59,.23,9.36,tile,k*.24)
@@ -153,10 +169,16 @@ function build(world,local,gate){
     // Straight accessible run. Render and support use the same two endpoints.
     const pitch=-Math.atan(.96/12)
     box(0,.48-.08*Math.cos(pitch),-27-.08*Math.sin(pitch),4.4,.16,Math.hypot(12,.96),oak,false,pitch)
-    for(let n=0;n<48;n++)slabs.push([0,-33+(n+.5)*.25,4.4,.25,deck(-33+(n+.5)*.25)])
+    // Walking support is continuous from z=-33 to -21, like the oak top.
     for(const k of sides){
       wall(k*2.2,-27,.15,12,4.4,timber)
       box(k*2.08,1.37,-27,.1,.09,12.04,oak,false,pitch)
+      // The rail projects past the wall. Its base follows the slope.
+      for(let j=0;j<6;j++){
+        const z=-32+j*2
+        box(k*2.08,deck(z)+.4225,z,.08,.845,.08,timber)
+      }
+      hits.push([k*2.08,.95,-27,.1,1.9,12])
     }
     box(0,4.48,-27,5,.16,12,tile)
     lamp(0,4.2,-26)
@@ -206,6 +228,24 @@ function build(world,local,gate){
       box(1,11.3,39+k*52.9,8.5,1.35,.21,paper)
       for(let j=0;j<11;j++)box(1,12.07+j*.33,39+k*52.9,6.93-j*.625,.335,.23,timber)
     }
+    // Central bay, east-facing. Lighting designer's May 2020 view:
+    // https://www2.lighting-daiko.co.jp/tact/report/no26.html
+    // Pair of offering boxes, slatted mouths, hanging red and gold lengths.
+    // Keep a full turning strip along both sides of the pair.
+    for(const k of sides){
+      const z=39+k*.79
+      box(6.55,1.43,z,1.08,.94,1.54,'#4b251e')
+      hits.push([6.55,1.466,z,1.12,1.012,1.58])
+      for(const y of [1.06,1.81])box(6.55,y,z,1.12,.065,1.58,iron)
+      for(let j=0;j<10;j++)box(6.1+.1*j,1.936,z,.045,.072,1.48,oak)
+      for(const end of sides)box(6.55,1.936,z+end*.745,1.08,.072,.05,gold)
+      box(6.55,4.91,39+k*2.44,.05,2.58,.49,red)
+      for(const h of [3.72,4.03,5.85,6.12])box(6.58,h,39+k*2.44,.022,.065,.49,gold)
+      box(6.55,6.175,39+k*2.44,.18,.09,.63,iron)
+      lamp(6.96,5.91,39+k*1.09)
+    }
+    wall(5.23,39,.91,1.36,.5,'#63412d',2.08)
+    box(5.23,2.63,39,1.06,.1,1.54,iron)
     // Central east canopy is exterior only; no passage through the altar.
     box(14.7,6.13,39,6,.39,30,tile)
     for(const z of [25,32,46,53])wall(16.4,z,.41,.41,6,timber)
@@ -215,8 +255,9 @@ function build(world,local,gate){
     const l=Math.max(x-w/2,r.x),a=Math.max(z-d/2,r.z)
     const u=Math.min(x+w/2,r.x+r.w),b=Math.min(z+d/2,r.z+r.d)
     if(u<=l||b<=a||y-h/2>deck(z)+1.9)continue
-    plan.furniture.push([(l+u)/2,(a+b)/2,u-l,b-a])
-    obstacles.push([(l+u)/2,0,(a+b)/2,u-l,h,b-a])
+    plan.footprints.push({kind:h>2?'partition':'furniture',
+      points:[[a,-u],[b,-u],[b,-l],[a,-l]]})
+    obstacles.push([(a+b)/2,0,-(l+u)/2,b-a,h,u-l])
   }
   let origin,ground,base
   const covered=(x,z,p=0)=>gate?
@@ -249,7 +290,7 @@ function build(world,local,gate){
       if(!room)return
       const feet=y+ground(dx,dz)-base-deck(z)
       if(feet<-.54||feet>2.95)return
-      return {name,plans,id:'1',room:room.name,x,z,planAngle:-angle,obstacles,outline:true}
+      return {name,plans,id:'1',room:room.name,x:z,z:-x,planAngle:Math.PI/2-angle,obstacles,outline:true}
     },
     walkAt(u,v){
       if(base==null)return
@@ -292,6 +333,14 @@ function build(world,local,gate){
       }
       for(const [x,y,z,w,h,d] of hits)contact(x,z,w,d,y-h/2,y+h/2,false)
       for(const [x,z,w,d,y] of slabs)contact(x,z,w,d,y-.64,y,true)
+      if(!gate){
+        const [u,v]=world(0,-27),{x:ox,y:oy,z:oz}=origin,y=oy+base
+        ctx.store.add(ctx.solid(ox+u,oz+v,2.2,6,angle,y-.16,y+.96,'smooth',{
+          stair:true,noGrip:true,sampleTop(a,b){
+            return y+deck(local(a-ox,b-oz)[1])
+          }
+        }))
+      }
     },
     drawElevation(b,{i,T,parent,quad}){
       if(i!==0)return true
@@ -319,7 +368,7 @@ function build(world,local,gate){
       batch(lights.map(([x,y,z])=>[x,y,z,.38,.044,.36,'#ffe1a4']),
         new T.BoxGeometry(),new T.MeshBasicMaterial())
       for(const [n,[x,y,z]] of lights.entries()){
-        if(!gate&&n>1&&n%6!==0)continue
+        if(!gate&&n>1&&n%6!==0&&n!==lights.length-1)continue
         const light=new T.PointLight(0xffd394,gate?6:13,gate?6:11,2)
         light.position.set(x,y-.1,z)
         root.add(light)
@@ -336,14 +385,52 @@ function build(world,local,gate){
         }
         for(const k of sides)for(let i=0;i<50;i++)for(let j=0;j<10;j++)
           figure(4.95-j*.88,2.2+j*.31,39+k*(4+i*.97),1)
-        figure(1,2.1,39,2.85)
+        // Seated central Kannon, separate from the standing banks.
+        // https://www.sanjusangendo.jp/precincts/mainhall/
+        // Stylised lotus, folded robes, raised palms, crown and radial fan.
+        const bronze='#695035',amber='#c99640'
+        const form=(x,y,z,w,h,d,tint=gold,tilt=0)=>forms.push([x,y,39+z,w,h,d,tint,tilt])
+        form(5.23,2.77,0,.65,.18,.65,bronze)
+        form(5.23,2.98,0,.83,.38,.83,bronze)
+        form(5.23,3.12,0,.86,.09,.86,iron)
+        form(1,2.37,0,2.34,.58,3.17,amber)
+        for(let j=0;j<22;j++){
+          const a=j*Math.PI/11
+          form(1+Math.cos(a),2.58,1.37*Math.sin(a),.52,.57,.46)
+        }
+        form(1.16,2.95,0,1.89,.78,2.92)
+        form(1,3.77,0,1.18,1.88,1.66,amber)
+        form(1,4.6,0,.54,.53,.58)
+        form(1.06,5.04,0,.85,1.08,.9,'#ecc16a')
+        form(.98,5.38,0,.93,.58,.99,bronze)
+        form(1,5.8,0,.62,.61,.6)
+        form(1.49,5,0,.12,.2,.11)
+        for(const k of sides){
+          form(1.453,5.06,k*.173,.049,.038,.16,bronze)
+          form(1.08,4.96,k*.435,.17,.4,.15)
+          form(1.55,3.62,k*.45,.33,1.14,.29,gold,k*.81)
+          form(1.69,4.12,k*.09,.18,.55,.15)
+          for(let j=0;j<18;j++){
+            const a=.35+j*.103,r=1.75+.14*(j%3)
+            form(.65,4.03+.67*Math.cos(a),k*.98*Math.sin(a),.17,1.36,.14,amber,k*a)
+            form(.74,4.03+(r-.24)*Math.cos(a),k*(r+.06)*Math.sin(a),.14,.81,.12,gold,k*a)
+            form(.77,4.03+(r+.14)*Math.cos(a),k*(r+.44)*Math.sin(a),.16,.23,.17,gold,k*a)
+          }
+        }
         batch(forms,new T.SphereGeometry(.5,7,5),
           new T.MeshStandardMaterial({metalness:.33,roughness:.58,emissive:0x392006}))
       }
       if(origin)for(const [a,b] of seats){
         const [u,v]=world(a,b)
         addBench(parent,new T.Matrix4().makeRotationY(angle)
-          .scale(new T.Vector3(2.4/2.78,.475/.52,1)).setPosition(u,floor,v),origin)
+          .scale(new T.Vector3(2.4/2.78,.475/.52,1)).setPosition(u,floor,v),origin,{
+            get inside(){
+              const p=G.player?.pos
+              if(!p||!origin||Math.abs(p.y-origin.y-floor)>.85)return false
+              const [px,pz]=local(p.x-origin.x,p.z-origin.z)
+              return roomAt(px,pz)?.id==='shoes'&&pz> -40.86&&Math.abs(px-a)<2.1&&Math.abs(pz-b)<1.6
+            }
+          })
       }
       if(!ground)return true
       function pave(l,r,a,b,n,m){

@@ -1,9 +1,9 @@
 import {buildCirculation} from '../submaps/buildCirculation.js';
 import {installLifts} from './libraryLifts.js';
-import {starrPerimeter,reveals,wc,groupEntry,westStudy,depth,north,south,heights,roof,liftFace,liftZ,bankEast,bankWest,eastWell,westWell,x0,x1,mid} from './starrPlan.js';
+import {starrPerimeter,reveals,wc,groupEntry,depth,north,south,heights,roof,liftFace,liftZ,bankEast,bankWest,eastWell,westWell,x0,x1,mid} from './starrPlan.js';
 
 const stone=0xcac4b6,walnut=0x69432e,cherry=0xac7147,metal=0x554d44,cream=0xefe8d6;
-export function starrFloors(T,group,plans,parts,w,solid,gate,base){
+export function starrFloors(T,group,plans,parts,w,solid,gate,base,seats=[]){
  function box(x,y,z,a,b,c,color,kind='trim',id='finish'){
   if(Math.min(a,b,c)>.001)parts.push(['levels/'+id+'/'+parts.length,x,y,z,a,b,c,color,kind]);
  }
@@ -128,48 +128,50 @@ export function starrFloors(T,group,plans,parts,w,solid,gate,base){
   // Underside of the narrower study floors; preserve the entire open spine.
   for(const r of f.rooms)if(r.kind!=='stairs')
    box(r.x+r.w/2,y+h-.214,r.z+r.d/2,r.w,.06,r.d,cream);
-  if(i===0){
-   table(.75,y,-24,5.2);
-   continue;
+  // One source for the public plan, installed furniture and seat prompts.
+  for(const [x,z,,len] of f.studyTables)table(x,y,z,len);
+  for(const [x,z,width,len] of f.carrels){
+   wall(x,y+.69,z,width,.08,len,cherry);
+   for(const side of [-1,1])box(x,y+.345,z+side*(len/2-.06),width,.69,.065,walnut);
   }
+  for(const chair of f.studySeats)studyChair(chair,y);
+  if(i===0)continue;
   for(const z of [-41,-47,-53]){
    suspend(3,z,2,0);
    box(3,y+3.28,z,5,.065,.38,0xffefd2,'emitter','linear');
    box(3,y+3.36,z,5.08,.1,.44,metal);
-   if(i!==1)table(3,y,z,3.1);
   }
   for(const s of i===2?[-1]:[-1,1]){
    const x=s<0?-4.8:13.5;
    for(let n=0;n<8;n++)stack(x,y,-40.2-n*2.31,5.55);
   }
   if(i===1){
-   for(const [x,z,len] of westStudy)table(x,y,z,len);
    for(let n=0;n<9;n++)for(const x of [-4.8,13.4])stack(x,y,-8.6-2.4*n,5.36);
-   for(const z of [-12,-19,-26]){
-    wall(17.6,y,z,.76,.77,2.24,cherry);
-    wall(16.86,y,z+.48,.47,.44,.51,walnut);
-   }
-   wall(11,y,-34.55,.14,h,7.6);
+   wall(11,y,(bankEast+bankWest)/2,.14,h,bankEast-bankWest-.15);
    const [cx,,span]=groupEntry;
    for(const [a,b] of [[11,cx-span/2],[cx+span/2,north]])wall((a+b)/2,y,bankEast,b-a,h,.15);
-   wall(14.6,y,bankWest,7.2,h,.15);
+   wall((11+north)/2,y,bankWest,north-11,h,.15);
    wall(cx,y+2.56,bankEast,span,h-2.56,.15);
-   table(15.26,y,-34.5,3.3);
   }
   if(i===2)for(const z of [-22.2,-24.3,-26.4,-28.5])stack(13.5,y,z,5.6);
   if(i===3){
    for(const z of [-10,-12,-14,-16,-18,-20,-22])stack(13.15,y,z,5.84);
-   for(const z of [-9.8,-15.1,-20.4,-25.7])table(-5.22,y,z,3.45);
   }
+ }
+ function studyChair({x,z,side},y){
+  // +Z is forward for addBench. Each side faces the shared work surface.
+  const height=.44;
+  seats.push({x,y,z,yaw:-side*Math.PI/2,width:.48,height});
+  solid(x,y,z,.47,height,.48);
+  box(x,y+.406,z,.47,.068,.48,cherry);
+  box(x+side*.209,y+.68,z,.052,.48,.46,walnut);
+  for(const dx of [-.187,.187])for(const dz of [-.19,.19])
+   box(x+dx,y+.186,z+dz,.04,.372,.04,walnut);
  }
  function table(x,y,z,len){
   wall(x,y+.69,z,1.16,.095,len,cherry);
   for(const s of [-1,1]){
-   box(x,y+.35,z+s*(len/2-.23),.92,.7,.09,walnut);
-   for(const a of [-1,1]){
-    wall(x+s*.91,y,z+a*.75,.47,.44,.48,cherry);
-    box(x+s*1.12,y+.655,z+a*.75,.06,.53,.48,walnut);
-   }
+   box(x,y+.345,z+s*(len/2-.23),.92,.69,.09,walnut);
   }
   for(const a of [-1,1])box(x,y+.988,z+a*(len/2-.23),.035,.42,.035,metal);
   box(x,y+1.21,z,.13,.07,len-.32,metal);
@@ -208,6 +210,13 @@ export function starrFloors(T,group,plans,parts,w,solid,gate,base){
  cars.rotation.y=-Math.PI/2;group.add(cars);
  const liftBanks=liftZ.map((z,j)=>({id:'starr-lift-'+j,name:'Starr '+(j+1),dir:1,
   levels:plans.map(f=>f.id),xs:[z],z:-liftFace,labels:{1:'Level 1',2:'Level 2',3:'Level 3',4:'Level 4'}}));
+ // Register existing task diffusers without adding per-chair point lights.
+ const lamps=parts.filter(row=>row[0].startsWith('levels/desk/')&&row[8]==='emitter');
+ group.userData.lights=[...(group.userData.lights||[]),...lamps.map(([id,x,y,z])=>({
+  id:'campus-slot-11/'+id,kind:'panel',position:[x,y,z],x,y,z,
+  floorId:plans.find(f=>Math.abs(f.y+1.165-y)<.01)?.id,
+  lightSource:true,color:0xffebbf,control:'room',groupId:'starr'
+ }))];
  const lifts=installLifts({T,root:cars,base,plans,liftBanks,zone:()=>{},
   wall:(x,y,z,a,b,c,color)=>wall(-z,y,x,c,b,a,color),
   box:(x,y,z,a,b,c,color)=>box(-z,y,x,c,b,a,color)});

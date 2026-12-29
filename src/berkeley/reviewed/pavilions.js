@@ -293,7 +293,7 @@ export function sculpt(p,coarse=false,bare=false){
       for(const s of (p.taihe?[]:[-1,1]))for(let j=0;j<15;j++)box(0,h*(1-j/15)*.5,s*(d*.5+.42+j*.7),w*.22+.11*j,h*(1-j/15),.77,stone)
      }else if(p.taihe&&v===p.parts[1]){
       taiheBays(w,d,stoneY,e,{sides,box,drum});
-      taiheSightline(p.taihe.viewing,{box,drum});
+      taiheSightline(p.taihe.viewing,{box,drum,T,emit});
      }else if(p.taihe&&v===p.parts[3]){
       taiheFrieze(w,d,e,{sides,box});
       const canvas=document.createElement('canvas');

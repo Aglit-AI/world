@@ -13,6 +13,7 @@
 // Estimated wall stations, finish, door motion, path bends and furniture.
 // Original abstract displays, no assertion of a current exhibition.
 // Staff, restrooms, auditorium, studios and classrooms outside this excerpt.
+import {G} from '../../core.js'
 import {handmade} from '../handmade.js'
 import {addBench} from '../../benches.js'
 import {pave} from '../pavement.js'
@@ -56,12 +57,36 @@ function center(ox,oz,pins,ring){
     {n:15,x:left,z:-10,west:true,normal:-Math.PI/2,depth:6,primary:false,title:'Newell Road'}
   ]
   const half=1.14
-  const plan={building:id,id:'G',floorLabel:'G',revision:1,y:0,partial:true,estimated:true,
+  const plan={building:id,id:'G',floorLabel:'G',revision:2,y:0,partial:true,estimated:true,
     source:'https://www.cityofpaloalto.org/files/assets/public/v/1/community-services/art-center/facility-rentals/art-center-map.pdf',
     rooms:[],doors:[],features:[],windows:[],furniture:[],footprints:[]}
   const plans=[plan],blocks=[],pieces=[],seats=[],leaves=[],obstacles=[],lights=[]
   let floor,ground,offset,last=0,occupied=false
-  const roomState={get inside(){return occupied}}
+  // Restrict each prompt to an approach on its own floor and in its
+  // own room. Check the segment against furniture and live leaf bounds.
+  function seatState(x,z){
+    const room=locate(x,z)
+    return {get inside(){
+      const pos=G.player?.pos
+      if(!occupied||!offset||!pos||Math.abs(pos.y-offset.y-floor)>.85)return false
+      const u=pos.x-offset.x-ox,v=pos.z-offset.z-oz
+      if(locate(u,v)!==room||Math.hypot(u-x,v-z)>1.85)return false
+      for(const [cx,,cz,w,,d] of obstacles){
+        if(Math.abs(x-cx)<=w/2&&Math.abs(z-cz)<=d/2)continue
+        let lo=0,hi=1
+        for(const [start,delta,center,r] of [[u,x-u,cx,w/2],[v,z-v,cz,d/2]]){
+          if(Math.abs(delta)<1e-6){
+            if(Math.abs(start-center)>r){lo=2;break}
+          }else{
+            const t=(center-start)/delta,h=r/Math.abs(delta)
+            lo=Math.max(lo,t-h);hi=Math.min(hi,t+h)
+          }
+        }
+        if(lo<=hi)return false
+      }
+      return true
+    }}
+  }
   function room(label,x,z,u,v,color){
     plan.rooms.push({name:label,x,z,w:u-x,d:v-z,kind:'room',color})
   }
@@ -78,15 +103,27 @@ function center(ox,oz,pins,ring){
     if(furniture)plan.furniture.push([x,z,w,d])
     else plan.footprints.push({kind:'partition',points:[[x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]]})
   }
-  // All three interior passages stay open. No lift or public floor change.
+  // City visitor narrative pp11–12. The existing west opening leads
+  // into the Glass Gallery. Use the same hinged pair and swept contacts
+  // as the Newell doors without advertising a third exterior entrance.
+  const gallery={west:true,at:(u,v)=>[a-v,-10+u],uv:(x,z)=>[z+10,a-x]}
+  for(const side of sides){
+    const row=[0,0,0,0,2.54,0]
+    obstacles.push(row)
+    leaves.push({e:gallery,side,row,progress:0})
+  }
+  const headers=[]
   for(const x of [-21,a,b]){
     const center=x===b?-11.8:-10
-    const width=x===-21?3.6:4.2
+    const width=x===a?2*half:x===-21?3.6:4.2
     plan.doors.push([x,center,0,width])
     for(const [lo,hi] of [[top,center-width/2],[center+width/2,bottom]]){
       block(x,(lo+hi)/2,.18,hi-lo,4.65,x===b?white:brick)
     }
-    put(x,3.925,center,.18,1.45,width,white)
+    const clear=x===a?2.54:3.2
+    headers.push([x,center,width,clear])
+    put(x,(4.65+clear)/2,center,.18,4.65-clear,width,white)
+    if(x===a)for(const s of sides)put(x,1.27,center+s*(half+.04),.2,2.54,.08,ink)
   }
   block(end,(top+bottom)/2,.2,bottom-top,4.65,white)
   block((b+end)/2,top,end-b,.18,4.65,white)
@@ -133,6 +170,56 @@ function center(ox,oz,pins,ring){
       seats.push([u,z])
     })
   }
+  // Information nook and Creative Space are activity areas in the
+  // lobby, not walled rooms. Positions and finishes are estimates.
+  const ash='#ba8757',paper='#fdf7e4'
+  function worktop(x,z,w){
+    block(x,z,w,1,.75,null,true)
+    put(x,.71,z,w,.08,1,ash)
+    for(const s of sides)for(const t of sides)
+      put(x+s*(w/2-.11),.335,z+t*.39,.08,.67,.08,ink)
+  }
+  function chair(x,z,color){
+    block(x,z,.62,.62,.83,null,true)
+    for(const s of sides)for(const t of sides)put(x+s*.244,.2,z+t*.239,.055,.4,.055,ink)
+    put(x,.44,z,.62,.08,.62,color)
+    for(const s of sides)put(x+s*.244,.56,z-.27,.048,.16,.05,ink)
+    put(x,.735,z-.27,.62,.19,.08,color)
+    seats.push([x,z,.62])
+  }
+  worktop(-4,-19.25,2.1)
+  chair(-4,-20.65,'#729245')
+  put(-4,.98,-18.84,2.04,.46,.055,ivory)
+  for(let i=0;i<10;i++)put(-4.8+.17*i,.88+.17*(i%2),-18.872,.139,.14,.01,
+    ['#dca448','#b1cc81','#ef9281'][i%3])
+  put(-4,.765,-19.4,.54,.03,.34,paper)
+  worktop(.5,-22.7,2.6)
+  for(const s of sides){
+    const x=.5+s*.68
+    chair(x,-24.1,s<0?rust:'#64913a')
+    put(x,.757,-22.86,.53,.014,.36,paper)
+    for(let i=0;i<4;i++)put(x-.16+i*.105,.77,-22.86,.067,.012,.11+.046*i,
+      [rust,ash,'#198692',ink][i])
+  }
+  // Two-tray Art Cart beside the worktable.
+  block(-2,-22.7,.83,.56,1.04,null,true)
+  for(const s of sides)for(const t of sides){
+    put(-2+s*.35,.06,-22.7+t*.22,.08,.12,.1,ink)
+    put(-2+s*.35,.445,-22.7+t*.22,.036,.65,.036,ivory)
+  }
+  for(const y of [.155,.77]){
+    put(-2,y,-22.7,.83,.046,.56,rust)
+    for(const s of sides)put(-2,y+.062,-22.7+s*.263,.83,.078,.034,rust)
+  }
+  for(let i=0;i<4;i++){
+    const x=-2.27+.18*i
+    put(x,.86,-22.7,.13,.134,.14,ivory)
+    for(let j=0;j<3;j++)put(x-.04+.04*j,.968,-22.7,.022,.082+.03*j,.022,[rust,ink,ash][j])
+  }
+  // Suspended timber ceiling rails and a dedicated task light.
+  for(let i=0;i<6;i++)put(-5.8+3.15*i,4.49,-21.75,.18,.22,9.8,ash)
+  put(.5,4.315,-22.7,2.9,.13,.18,ink)
+  put(.5,4.15,-22.7,.16,.2,.16,ink)
   // Original abstract panel series, independent of rotating exhibits.
   for(const x of [-32,-26,-17,-12,17,21,25,29,33,37]){
     put(x,1.85,top+.14,2.25,2.06,.08,ink)
@@ -150,7 +237,8 @@ function center(ox,oz,pins,ring){
       lights.push([x+s,4.05,-11])
     }
   }
-  lights.push([6.56,4,-21])
+  put(6.56,4.3125,-21,.18,.575,.18,ink)
+  lights.push([6.56,4,-21],[.5,4.025,-22.7])
 
   // Path from the auditorium lot around its southeast corner to both
   // studio doors. One non-overlapping strip, with open planting outside.
@@ -245,12 +333,7 @@ function center(ox,oz,pins,ring){
     components:[{id:'main-glass',glass:true,lightSource:false},...lights.map((position,i)=>({
       id:'track-'+i,lightSource:true,glass:false,light:{kind:'lamp',position,floorId:'G',
         color:'#ffebcd',control:'always',groupId:id}}))],
-    splitContact(index,wall){
-      const e=entries.find(e=>e.index===index)
-      if(!e)return false
-      for(const side of sides)wall(...pt(...e.at(side*half,0)),...pt(...e.at(e.limits[side<0?0:1],0)))
-      return true
-    },
+    splitContact(index){return entries.some(e=>e.index===index)},
     blockedAt(px,pz){
       const x=px-ox,z=pz-oz
       if(x< -42||x>69||z< -30||z>32)return false
@@ -336,11 +419,22 @@ function center(ox,oz,pins,ring){
         solid(x,z,r.w,r.d,-.22,0,'roof')
         solid(x,z,r.w,r.d,4.6,4.78,'roof')
       }
-      for(const p of blocks)solid(p.x,p.z,p.w,p.d,0,p.h)
-      for(const e of entries)solid(e.x,e.z,e.west?.2:half*2,e.west?half*2:.2,2.54,4.6)
+      for(const p of blocks)solid(p.x,p.z,p.w,p.d,0,p.h,'smooth',0,{noGrip:true})
+      for(const [x,z,w,h] of headers)solid(x,z,.18,w,h,4.65,'smooth',0,{noGrip:true})
+      // The portal owns fixed panes through eave, operator header and
+      // swept doors. No second climbable district contact at the hinges.
+      const head=Math.max(4.65,shell.eave-floor)
+      for(const e of entries){
+        solid(e.x,e.z,e.west?.2:half*2,e.west?half*2:.2,2.54,head,'smooth',0,{noGrip:true})
+        for(const side of sides){
+          const far=e.limits[side<0?0:1],span=Math.abs(far)-half
+          const [x,z]=e.at((far+side*half)/2,0)
+          solid(x,z,e.west?.2:span,e.west?span:.2,-Infinity,head,'smooth',0,{noGrip:true})
+        }
+      }
       for(const e of entries){
         const [x,z]=e.at(e.west?1.48:-1.48,.18)
-        solid(x,z,.16,.16,0,1.7)
+        solid(x,z,.16,.16,0,1.7,'smooth',0,{noGrip:true})
       }
       for(const side of sides){
         const [x,z]=entries[1].at(side*3.18,4.7),dy=ground(...pt(x,z))-floor
@@ -449,12 +543,24 @@ function center(ox,oz,pins,ring){
       for(let n=0;n<14;n++)frame(0,3.45+(13-n)*.095,8.9,.22,.31,ivory,.15+n*.3)
       frame(0,3.43,8.94,.31,.16,'#80543c',4.2)
       const rail=new T.MeshStandardMaterial({color:e.west?rust:ink})
-      for(const leaf of leaves.filter(q=>q.e===e)){
-        const carrier=new T.Group()
-        carrier.position.set(ox,y,oz);parent.add(carrier)
+      const carrier=new T.Group()
+      carrier.position.set(ox,y,oz);parent.add(carrier)
+      if(e.primary){
+        // The same local rectangles own floor, ceiling and indoor shelter.
+        // Keep the sculpture garden, historic court and aprons outside.
+        const covers=G.sys.rainCovers??=new Map()
+        covers.set(carrier,plan.rooms.map(r=>({
+          x:r.x+r.w/2,z:r.z+r.d/2,w:r.w,t:r.d,bottom:-.22,top:4.78
+        })))
+        parent.addEventListener('removed',function release(){
+          parent.removeEventListener('removed',release)
+          covers.delete(carrier)
+        })
+      }
+      for(const leaf of leaves.filter(q=>q.e===e||e.primary&&q.e===gallery)){
         const group=leaf.group=new T.Group()
         carrier.add(group)
-        const sill=e.west?.8:.18
+        const sill=leaf.e===gallery?.1:e.west?.8:.18
         for(const [X,Y,w,h] of [[0,sill/2,half,sill],[0,2.47,half,.14],
           ...sides.map(s=>[s*(half-.09)/2,(2.4+sill)/2,.09,2.4-sill])]){
           const bar=new T.Mesh(new T.BoxGeometry(w,h,.07),rail)
@@ -485,9 +591,9 @@ function center(ox,oz,pins,ring){
         box(X,y+4.69,Z,r.w,.18,r.d,0,white)
       }
       for(const p of pieces)box(ox+p.x,y+p.y,oz+p.z,p.w,p.h,p.d,0,p.color)
-      for(const [X,Z] of seats){
-        const m=new T.Matrix4().makeScale(2.6/2.78,.48/.52,1).setPosition(ox+X,y,oz+Z)
-        addBench(parent,m,offset,roomState)
+      for(const [X,Z,width=2.6] of seats)if(offset){
+        const m=new T.Matrix4().makeScale(width/2.78,.48/.52,1).setPosition(ox+X,y,oz+Z)
+        addBench(parent,m,offset,seatState(X,Z))
       }
       const canvas=document.createElement('canvas')
       canvas.width=256;canvas.height=384
@@ -511,7 +617,7 @@ function center(ox,oz,pins,ring){
       const bulbs=new T.InstancedMesh(new T.BoxGeometry(.15,.05,.15),lightMaterial,lights.length)
       lights.forEach(([X,Y,Z],n)=>bulbs.setMatrixAt(n,new T.Matrix4().makeTranslation(ox+X,y+Y,oz+Z)))
       bulbs.userData.lightSource=true;parent.add(bulbs)
-      for(const idx of [4,10,15]){
+      for(const idx of [4,10,15,16]){
         const [X,Y,Z]=lights[idx],light=new T.PointLight(0xffe6c2,22,13,2)
         light.position.set(ox+X,y+Y-.12,oz+Z);parent.add(light)
       }

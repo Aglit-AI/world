@@ -8,9 +8,12 @@
 // OpenFreeMap 20261220 14/14371/6490. Way 379631490 ends at the porch.
 // Estimated heights, glass track and leaf type, furnishings, gallery fit,
 // terrain and plan registration. No panorama or measured door schedule.
-// Scope: front entry through 1F-1 circulation. West entrance, other rooms,
-// upper and lower floors and vertical circulation remain outside this pass.
-// Empty display bases are not an inventory of objects on exhibition.
+// Official guide p3: open south side of 1F-1, central throat to 1F-2,
+// four south openings and three short cross walls. Preserve the established
+// hall registration. Gallery fit and changing displays are interpretive.
+// https://www.kyohaku.go.jp/eng/exhibitions/feature/b/2026_tea/
+// https://www.smartmagazine.jp/kansai/article/sight/71/ (Sculpture)
+// West entrance, vertical links and other levels remain outside this study.
 import {handmade} from '../handmade.js'
 import {G} from '../../core.js'
 import {addBench} from '../../benches.js'
@@ -66,7 +69,7 @@ function museum(world,local,rim){
   const [dx,dz]=world(0,0)
   const door={x:dx,z:dz,length:2.16,normal:angle,primary:true}
   const pieces=[],blocks=[],panes=[],seats=[],rooms=[],lights=[],doors=[]
-  const plan={building:id,id:'1',floorLabel:'1F',revision:1,y:0,estimated:true,partial:true,
+  const plan={building:id,id:'1',floorLabel:'1F',revision:2,y:0,estimated:true,partial:true,
     source:'https://www.kyohaku.go.jp/jp/assets/about/facilities/floorguide_en.pdf#page=3',
     rooms,doors,footprints:[],furniture:[],windows:[],
     features:[{id:id+'-front',kind:'exit',name:'Front Entrance',x:0,z:0,to:[],publicEntry:true,outdoors:true}]}
@@ -78,10 +81,22 @@ function museum(world,local,rim){
   room('entry','Front Entrance',-2.6,2.6,0,4.2)
   room('lobby','Lobby',-76.1,5.9,4.2,12.2)
   room('info','Information',-5,5.9,12.2,27.5)
-  room('spine','Gallery Passage',-11,-5,24,27.5,'passage')
-  room('sculpture','1F-1 Sculpture',-50,-11,24,45.5,'room')
-  doors.push([0,0,2.16,0],[0,-4.2,4.9,0],[0,-12.2,8,0],
-    [-5,-25.75,0,3.5],[-11,-25.75,0,3.5])
+  room('spine','Gallery Passage',-63,-5,24,27.5,'passage')
+  room('sculpture','1F-1 Sculpture',-50,-11,27.5,45.5,'room')
+  room('feature','1F-2 Feature Exhibitions',-63,-50,27.5,45.5,'room')
+  const south=[
+    ['script','1F-3 Calligraphy',-63,-47,-51.6],
+    ['cloth','1F-4 Textiles and Costumes',-47,-34,-38.6],
+    ['metal','1F-5 Metalwork',-34,-24.4,-28.8],
+    ['lacquer','1F-6 Lacquerware',-24.4,-11,-19]
+  ]
+  doors.push([0,0,2.16,0],[0,-4.2,4.9,0],[-.5,-12.2,9,0],
+    [-5,-25.75,0,3.5],[-30.5,-27.5,38.82,0],[-56.5,-27.5,3.6,0])
+  for(const [key,label,l,r,entry] of south){
+    room(key,label,l,r,12.2,24,'room')
+    doors.push([entry,-24,1.6,0])
+    if(l!==-63)doors.push([l,-22.75,0,2.32])
+  }
   const locate=(x,d)=>rooms.find(r=>x>=r.x&&x<=r.x+r.w&&-d>=r.z&&-d<=r.z+r.d+.0001)
   function add(x,d,y,w,h,t,color,solid=false,yaw=0){
     const row={x,z:-d,y,w,h,t,color,yaw}
@@ -128,7 +143,7 @@ function museum(world,local,rim){
     const [a,b]=rim[i],[x,z]=rim[i+1]
     wall((a+x)/2,-(b+z)/2,Math.abs(x-a)+.16,Math.abs(z-b)+.16,16)
   }
-  wall(5.9,15,.18,5.6,16)
+  wall(5.9,14.86,.18,5.32,16)
   add(-35.1,12.23,12.5,82,7,.28,stone)
   add(-35.1,12.23,7.5,82,3,.28,stone,true)
   add(5.9,8.2,12.5,.17,7,8,stone)
@@ -137,13 +152,74 @@ function museum(world,local,rim){
   wall(-40.05,12.2,72.1,.23,6)
   wall(4.95,12.2,1.9,.23,6)
   wall(-5,18.1,.18,11.8)
-  wall(5.9,19.85,.18,15.3)
+  wall(5.9,22.59,.18,9.82)
   wall(-2.55,27.5,16.9,.18)
-  wall(-8,24,6,.18)
-  wall(-11,36.5,.18,18,6,plaster)
-  wall(-50,34.75,.18,21.5,6,plaster)
-  wall(-30.5,45.5,39,.18,6,plaster)
-  wall(-30.5,24,39,.18,6,plaster)
+  // Bound the gallery suite once. All openings run down to the slab.
+  const across=(l,r,d)=>wall((l+r)/2,d,r-l,.18,6,plaster)
+  const along=(x,a,b)=>wall(x,(a+b)/2,.18,b-a,6,plaster)
+  along(-63,12.315,45.41)
+  along(-11,12.315,23.91)
+  along(-11,27.5,45.41)
+  along(-50,27.41,45.41)
+  across(-63.09,-10.91,45.5)
+  across(-62.91,-58.3,27.5)
+  across(-54.7,-50.09,27.5)
+  let start=-62.91
+  for(const [key,label,l,r,entry] of south){
+    across(start,entry-.8,24)
+    start=entry+.8
+    if(l!==-63)along(l,12.315,21.59)
+  }
+  across(start,-5,24)
+  // Recessed vitrine. Opaque backing, transparent front and sides,
+  // a single solid envelope for the visitor limit and both maps.
+  function vitrine(x,d,w,h,front){
+    const t=1.1
+    blocks.push({x,z:-d,w,t,h,y:h/2,yaw:0})
+    add(x,d,.32,w,.64,t,dark)
+    add(x,d,.67,w,.06,t,stone)
+    add(x,d,h-.07,w,.14,t,metal)
+    const span=h-.84,y=.7+span/2
+    add(x,d-front*.52,y,w,span,.06,'#52493f')
+    add(x,d+front*.535,y,w,span,.03,glass)
+    for(const k of signs){
+      add(x+k*(w/2-.02),d,y,.04,span,.98,glass)
+      add(x+k*(w/2-.034),d+front*.50,y,.068,span,.04,metal)
+    }
+    lights.push([x,h-.1,d+front*.32])
+  }
+  // Calligraphy and textiles use tall hanging mounts, objects low cases.
+  for(const [key,label,l,r] of south){
+    const x=(l+r)/2,w=r-l-2
+    const tall=key==='script'||key==='cloth'
+    vitrine(x,13,w,tall?3.65:1.92,1)
+    for(let j=-1;j<=1;j++){
+      const u=x+j*w*.29
+      if(tall){
+        add(u,12.84,2.06,1.65,2.42,.06,key==='script'?'#b29b71':'#884836')
+        add(u,12.88,2.06,1.29,1.86,.02,key==='script'?'#eadfbc':'#cca45d')
+        if(key==='cloth')for(const k of signs)
+          add(u+k*1.08,12.84,2.65,.51,.96,.06,'#884836')
+      }else{
+        add(u,13,.79,1.34,.18,.72,'#b8ab94')
+        if(key==='lacquer'){
+          add(u,13,1.05,.81,.34,.52,'#60291f')
+          add(u,13,1.245,.84,.05,.55,'#c09249')
+          add(u,13,1.32,.84,.1,.55,'#382623')
+        }else{
+          for(const k of signs)add(u+k*.26,13,1.01,.07,.26,.23,dark)
+          add(u,13,1.17,1.01,.06,.14,'#baa878')
+        }
+      }
+    }
+    vitrine(x,17.8,w*.52,1.37,-1)
+  }
+  vitrine(-56.5,44.6,10,2.55,-1)
+  for(const x of [-60,-53])vitrine(x,36.4,3.05,1.52,-1)
+  // Viewing seat clear of the centre aisle, facing the passage.
+  seats.push([-60,32])
+  add(-60,32,.437,2.78,.1,.57,oak,true)
+  for(const k of signs)add(-60+k,32,.194,.12,.388,.51,dark)
   // Pale oak desk below the glazed bridge; circulation stays east of it.
   wall(-3.29,17.6,2.96,.83,1.02,oak)
   add(-3.29,17.6,1.055,3.08,.07,.95,plaster)
@@ -160,12 +236,17 @@ function museum(world,local,rim){
     for(const k of signs)add(x+k,10.8,.194,.12,.388,.51,dark)
   }
   for(const x of [-41,-31,-21]){
-    wall(x,36,3.6,2.4,.47,'#504941')
+    add(x,36,.235,3.6,.47,2.4,'#504941')
     add(x,36,.49,3.7,.04,2.5,stone)
+    blocks.push({x,z:-36,w:3.7,t:2.5,h:.51,y:.255,yaw:0})
+    add(x,36,1.16,2.36,1.3,1.8,'#79614b')
+    add(x,36,1.87,2.5,.12,1.94,stone)
+    blocks.push({x,z:-36,w:2.5,t:1.94,h:4.7,y:2.86,yaw:0})
     add(x,44.9,2.75,7,5.48,.55,'#504941',true)
   }
   for(const [a,b,d,h] of [[-72,5,6.7,8.92],[-72,5,11.1,8.92],[-3,4,16,5.92],
-    [-4,4,23,5.92],[-48,-6,26,5.92],[-48,-12,33,5.92],[-48,-12,41,5.92]]){
+    [-4,4,23,5.92],[-60,-6,26,5.92],[-60,-52,33,5.92],[-60,-52,41,5.92],
+    [-61,-13,16,5.92],[-61,-13,21,5.92],[-48,-12,33,5.92],[-48,-12,41,5.92]]){
     for(let x=a;x<=b;x+=4){
       lights.push([x,h,d])
       add(x,d,h,.34,.12,.34,dark)
@@ -324,6 +405,50 @@ function museum(world,local,rim){
       lightsMesh.userData.lightSource=false
       lightsMesh.onBeforeRender=update
       root.add(lightsMesh)
+      // Stylised seated forms, modelled from the historical installation
+      // silhouette. One instance batch across all three display islands.
+      const forms=[]
+      for(const x of [-41,-31,-21]){
+        const k=x===-31?1:.81,bronze=x===-41?0x846544:x===-31?0xba8c43:0x694c38
+        const part=(u,y,z,w,h,d,tint=bronze,rz=0)=>{
+          const matrix=new T.Matrix4().makeRotationZ(rz)
+          matrix.scale(new T.Vector3(w*k,h*k,d*k))
+          matrix.setPosition(x+u*k,1.93+y*k,-36+z*k)
+          forms.push([matrix,tint])
+        }
+        part(0,.18,0,1.12,.18,.79,0x513c2c)
+        for(let j=0;j<16;j++){
+          const a=j*Math.PI/8
+          part(.92*Math.cos(a),.29,.64*Math.sin(a),.2,.23,.18,0x94713c)
+        }
+        part(0,.56,.05,1.04,.35,.68)
+        part(0,1.14,-.04,.65,.85,.47)
+        part(0,1.88,0,.25,.33,.25)
+        part(0,2.22,.05,.39,.47,.38)
+        part(0,2.51,.01,.4,.26,.39,0x332e29)
+        part(0,2.77,.01,.18,.14,.18,0x332e29)
+        part(0,2.17,.42,.055,.1,.055)
+        for(const side of signs){
+          part(side*.38,2.13,.04,.066,.19,.08)
+          part(side*.15,2.25,.405,.081,.014,.016,0x422f22,-side*.08)
+          part(side*.61,1.32,0,.205,.52,.24,bronze,side*.22)
+          part(side*.45,.98,.33,.4,.15,.19,bronze,side*.27)
+          part(side*.15,.93,.5,.21,.09,.13)
+        }
+        if(x===-31)for(let j=0;j<42;j++){
+          const a=j*Math.PI/21
+          part(Math.cos(a),2.03+Math.sin(a),-.52,.22,.035,.04,0xc6994d,a)
+        }
+      }
+      const carving=new T.SphereGeometry(1,14,10)
+      const patina=new T.MeshStandardMaterial({roughness:.58,metalness:.22})
+      const works=new T.InstancedMesh(carving,patina,forms.length)
+      forms.forEach(([matrix,tint],i)=>{
+        works.setMatrixAt(i,matrix)
+        works.setColorAt(i,new T.Color(tint))
+      })
+      works.addEventListener('dispose',()=>{carving.dispose();patina.dispose()})
+      root.add(works)
       const rail=new T.MeshStandardMaterial({color:0x503f35})
       for(const leaf of moving){
         const group=leaf.group=new T.Group()
@@ -343,7 +468,7 @@ function museum(world,local,rim){
         lamps.setMatrixAt(n,new T.Matrix4().makeScale(.28,.04,.28).setPosition(x,y-.08,-d))
       })
       root.add(lamps)
-      for(const [x,y,d] of [[0,4.2,9.8],[-2,5.7,17],[-13,5.7,26],[-31,5.7,36]]){
+      for(const [x,y,d] of [[0,4.2,9.8],[-2,5.7,17],[-13,5.7,26],[-31,4.8,33],[-56,4,37],[-38,4,18]]){
         const light=new T.PointLight(0xffe2b9,18,10,2)
         light.position.set(x,y,-d)
         root.add(light)

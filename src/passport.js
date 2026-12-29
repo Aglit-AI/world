@@ -2,6 +2,7 @@
 // scoped to this browser and account. No coordinates or map search history.
 import {t,htmlText,locale} from './i18n.js';
 import {locationKey} from './berkeley/atlas.js';
+import {visitLabel} from './submaps/circulation.js';
 
 const limit=500;
 let owner, memory, temporary=false;
@@ -63,8 +64,8 @@ export function passport(host){
       <circle cx="32" cy="32" r="25"/><path d="M32 11l4 16 16 5-16 5-4 16-4-16-16-5 16-5Z"/>
       <path d="M32 11v21l-4-5Zm0 42V32l4 5ZM12 32h20l-4 5Zm40 0H32l4-5Z" fill="currentColor"/>
     </svg><div><h4></h4><p></p><small></small></div>`;
-    card.querySelector('h4').textContent=s.name;
-    card.querySelector('p').textContent=s.region||'World';
+    card.querySelector('h4').textContent=visitLabel(s.name);
+    card.querySelector('p').textContent=visitLabel(s.region,true)||'World';
     const first=date.format(s.first),last=date.format(s.last);
     card.querySelector('small').textContent=first===last?first:t('passport.dates','First {first} · Last {last}',{first,last});
     return {card,search:fold(s.name+' '+s.region)};

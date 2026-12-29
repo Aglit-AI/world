@@ -11,7 +11,11 @@ import {handmade,preserved} from '../handmade.js';
 const name='St. Albertus Magnus',id='Q2316919',source='https://kgparis.eu/gemeindepraesentation/';
 const yaw=Math.atan2(6.01,2.26),c=Math.cos(yaw),s=Math.sin(yaw);
 const entrance=3.12,passage=-2.65,half=1.2,front=0,back=-9.9;
-const lamps=[[3,3.14,-4],[-3.2,3.14,-6],[-3.2,3.14,-14.8]];
+// Parish foyer-leer1klein and foyer-leer2, counter along the chapel
+// partition, tile through the street room and parquet behind the opening.
+const seam=-5.9,left=1.18,right=5.18,centre=(left+right)/2;
+const counter=[.47,-7.62,.73,2.8];
+const lamps=[[3,3.14,-3.65],[3.18,3.14,-7.9],[-3.2,3.14,-6],[-3.2,3.14,-14.8]];
 const seats=[];
 for(let i=0;i<8;i++)for(const x of [-5.36,-4.59,-1.84,-1.07])seats.push([x,-5.3-i*1.11,Math.PI]);
 for(let i=0;i<6;i++)seats.push([1.4+i*.72,-9.18,0]);
@@ -23,10 +27,12 @@ for(let i=0;i<3;i++)seats.push([5.62,-3.45-i*.76,-Math.PI/2]);
 // Metres from shared street corner, +X NNE along frontage, +Z outward toward street.
 const plans=[{building:id,id:'0',y:0,floorLabel:'RDC',source,estimated:true,trainingEligible:false,
   rooms:[{name:'Chapelle',kind:'room',x:-6.4,z:-19.3,w:6.4,d:19.3},
-    {name:'Foyer',kind:'hall',x:0,z:back,w:6.25,d:-back}],
-  doors:[[entrance,front,2*half,0],[0,passage,0,2*half]],links:[],
-  features:[{id:'spontini-exit',kind:'exit',name:'Rue Spontini',x:entrance,z:0,to:[],estimated:true}],
-  furniture:[...seats.map(([x,z])=>[x,z,.6,.55]),[-3.2,-16.55,2.45,.85],[-5.5,-1,1.35,1.1],[.42,-5.45,.65,2.2]]}];
+    {name:'Foyer',kind:'hall',x:0,z:seam,w:6.25,d:-seam},
+    {name:'Foyer · côté cour',kind:'room',x:0,z:back,w:6.25,d:seam-back}],
+  doors:[[entrance,front,2*half,0],[0,passage,0,2*half],[centre,seam,right-left,0]],links:[],
+  features:[{id:'spontini-exit',kind:'exit',name:'Rue Spontini',entryId:'spontini-38',outdoors:true,planOnly:false,x:entrance,z:0,to:[],estimated:true}],
+  furniture:[...seats.map(([x,z])=>[x,z,.6,.55]),[-3.2,-16.55,2.45,.85],[-5.5,-1,1.35,1.1],[.42,-4.92,.65,1.56],counter,
+    [left/2,seam,left,.21],[(right+6.25)/2,seam,6.25-right,.21],[5.84,-7.57,.43,2.12]]}];
 
 export function apply(data,frame,key,i,j){
   if(i!==8295||j!==5635)return;
@@ -55,9 +61,9 @@ export function apply(data,frame,key,i,j){
     mapAt(x,z,y){
       const [u,v]=local(x,z);
       if(y<-.6||y>3.6||!inside(u,v))return;
-      return {id:'0',plans,planAngle:-yaw,outline:true,x:u,z:v,name,room:u<0?'Chapelle':'Foyer'};
+      return {id:'0',plans,planAngle:-yaw,outline:true,x:u,z:v,name,room:u<0?'Chapelle':v<seam?'Foyer · côté cour':'Foyer'};
     },
-    interior(b,kit){b.spontini=kit;b.doors.push({...door,normal:yaw,primary:true,length:2*half,estimated:true})},
+    interior(b,kit){b.spontini=kit;b.doors.push({...door,normal:yaw,y:kit.ground(door.x,door.z)+.055,primary:true,length:2*half,estimated:true})},
     drawElevation(b,{i,parent}){
       if(i===0&&b.spontini)draw(art,world,local,parent,b.spontini);
       return true;
@@ -113,7 +119,12 @@ function draw(art,world,local,parent,{ground,offset,store,box}){
     const t=finish(wood);t.repeat.set(w/1.8,d/1.8);
     const m=mesh(root,x,-.08,z,w,d,.16,'#ffffff',1,t);m.rotation.x=-Math.PI/2;
   }
-  floor(-3.21,-9.66,6.42,19.32);floor(3.125,-2.95,6.25,5.9);floor(3.125,-7.9,6.25,4,true);
+  floor(-3.21,-9.66,6.42,19.32);floor(3.125,seam/2,6.25,-seam);floor(3.125,(back+seam)/2,6.25,seam-back,true);
+  // Continuous finished datum. Keep foot support separate from the high roof.
+  for(const [x,z,w,d] of [[-3.21,-9.52,6.42,19.04],[3.125,back/2,6.25,-back]]){
+    const [u,v]=world(x,z);
+    store?.add(solid(ox+u,oz+v,w/2,d/2,yaw,oy-.16,oy,'smooth',{noGrip:true}));
+  }
   for(const [x,z,w,d] of [[-3.21,-9.52,6.42,19.04],[3.125,-4.95,6.25,9.9]]){
     piece(x,3.62,z,w,.23,d,cream);
     const [u,v]=world(x,z);
@@ -151,7 +162,7 @@ function draw(art,world,local,parent,{ground,offset,store,box}){
       mesh(hinge,-sign*1.04,1.15,0,.05,.37,.24,gold);
       const follow=store&&doorLeaf(store,u+ox,oy,v+oz,yaw+a+Math.PI/2,-sign*.6);
       leaves.push({x:u+ox,z:v+oz,set(t){
-        const angle=-sign*t*Math.PI/2;
+        const angle=-sign*(t*t*(3-2*t))*Math.PI/2;
         hinge.rotation.y=a+angle;follow?.(0,sign*half,angle);
       }});
       leaves.at(-1).set(0);
@@ -166,7 +177,8 @@ function draw(art,world,local,parent,{ground,offset,store,box}){
     if(!p||now-last<12)return;
     const step=Math.min(.45,(now-last)/290);last=now;
     for(const l of leaves){
-      const near=Math.hypot(p.x-l.x,p.z-l.z)<3.05&&Math.abs(p.y-oy)<3;
+      const distance=Math.hypot(p.x-l.x,p.z-l.z);
+      const near=l.held=distance<(l.held?3.42:3.05)&&Math.abs(p.y-oy)<3;
       const t=T.MathUtils.clamp((l.t||0)+(near?step:-step),0,1);
       if(t!==l.t)l.set(l.t=t);
     }
@@ -246,18 +258,72 @@ function draw(art,world,local,parent,{ground,offset,store,box}){
   for(let k=0;k<10;k++)piece(4.98+k*.127,.56,.72,.29,1.1+.1*Math.sin(k),.54,k%2?'#486544':'#335638');
   barrier(5.55,.72,1.35,.53,1.2);
 
+  // Indoor chairs use the saved approach on stand. Do not offer a chair
+  // across the street glass, the courtyard panes or the chapel partition.
+  function seatRoom(chapel){
+    return {get inside(){
+      const p=G.player?.pos;
+      if(!p||Math.abs(p.y-oy)>1.05)return false;
+      const [u,v]=local(p.x-ox,p.z-oz);
+      return inside(u,v)&&(u<0)===chapel;
+    }};
+  }
+  const nave=seatRoom(true),foyerSeats=seatRoom(false);
   for(const [x,z,a] of seats){
     const tint=x<0?wine:blue;
     piece(x,.45,z,.62,.13,.54,tint,a,true);
     piece(x-.23*Math.sin(a),.76,z-.23*Math.cos(a),.61,.54,.09,tint,a);
     for(const d of [-.25,.25])piece(x+d*Math.cos(a),.2,z-d*Math.sin(a),.06,.4,.46,oak,a);
     const [u,v]=world(x,z);
-    addBench(parent,new T.Matrix4().makeRotationY(yaw+a).scale(new T.Vector3(.62/2.78,1,1)).setPosition(u,base,v),offset);
+    addBench(parent,new T.Matrix4().makeRotationY(yaw+a).scale(new T.Vector3(.62/2.78,1,1)).setPosition(u,base,v),offset,x<0?nave:foyerSeats);
   }
-  piece(.42,.54,-5.45,.65,1.08,2.2,oak,0,true);
-  for(let i=0;i<3;i++)piece(.76,.23+.34*i,-5.45,.08,.22,2,'#583923');
-  piece(.15,1.84,-5.45,.09,1.22,2.22,'#a87552');
-  for(let i=0;i<6;i++)piece(.21,1.86+.12*Math.sin(i),-6.31+.34*i,.03,.48,.28,i%2?ivory:'#c1ced1');
+  // Existing rear foyer opening. Keep the full cross aisle and the
+  // timber chapel leaves clear of the literature rack.
+  for(const [x,w] of [[left/2,left],[(right+6.25)/2,6.25-right]])
+    piece(x,1.75,seam,w,3.5,.21,ivory,0,true);
+  piece(centre,3.12,seam,right-left,.76,.21,ivory);
+  for(const x of [left,right])piece(x,1.37,seam,.055,2.74,.235,cream);
+  piece(.42,.54,-4.92,.65,1.08,1.56,oak,0,true);
+  for(let i=0;i<3;i++)piece(.76,.23+.34*i,-4.92,.08,.22,1.48,'#583923');
+  piece(.15,1.84,-4.92,.09,1.22,1.56,'#a87552');
+  for(let i=0;i<5;i++)piece(.21,1.86+.12*Math.sin(i),-5.51+.29*i,.03,.48,.25,i%2?ivory:'#c1ced1');
+
+  // Foyer service recess, distinct from the private upstairs kitchen.
+  const enamel='#ecebe3',steel='#999f9e',work='#696963';
+  const [cx,cz,cw,cd]=counter;
+  barrier(cx,cz,cw,cd,.94);
+  piece(.39,.06,cz,.55,.12,cd,work);
+  piece(.40,.5,cz,.60,.76,cd,enamel);
+  piece(.12,1.28,cz,.04,.68,cd,'#d4d0bc');
+  piece(.33,2.37,cz,.45,1.5,cd,enamel);
+  for(let j=0;j<4;j++){
+    const z=cz+(j-1.5)*.7;
+    piece(.715,.5,z,.03,.746,.689,enamel);
+    piece(.57,2.37,z,.03,1.48,.689,cream);
+    piece(.75,.78,z,.048,.027,.23,steel);
+  }
+  // Split counter leaves a bowl recess. One face per slab.
+  piece(.47,.91,cz-.5,.73,.06,1.8,work);
+  piece(.47,.91,cz+1.2,.73,.06,.4,work);
+  for(const x of [.19,.75])piece(x,.91,cz+.7,.17,.06,.6,work);
+  piece(.47,.886,cz+.7,.39,.012,.6,steel);
+  piece(.205,1.09,cz+.7,.038,.30,.038,steel);
+  piece(.32,1.24,cz+.7,.26,.035,.038,steel);
+  piece(.45,1.20,cz+.7,.036,.08,.038,steel);
+  piece(.49,1.11,cz-.83,.43,.34,.53,enamel);
+  piece(.71,1.11,cz-.86,.014,.25,.38,iron);
+  // Opposite bookcase in the parish's view toward the courtyard.
+  barrier(5.84,-7.57,.43,2.12,2.46);
+  piece(6.03,1.23,-7.57,.05,2.46,2.12,cream);
+  for(const z of [-8.61,-6.53])piece(5.84,1.23,z,.43,2.46,.04,cream);
+  for(let j=0;j<=6;j++){
+    piece(5.84,.04+.4*j,-7.57,.43,.04,2.04,cream);
+    if(j===6)break;
+    for(let k=0;k<16;k++){
+      const h=.25+.026*((j+3*k)%5);
+      piece(5.82,.06+j*.4+h/2,-8.51+k*.125,.32,h,.115,[blue,wine,oak,ivory][(k+j)%4]);
+    }
+  }
   // Golden organ case and three banks of pipes.
   piece(-5.5,1.51,-1,1.35,3.02,1.1,oak,0,true);
   for(let i=-9;i<=9;i++){
@@ -282,7 +348,7 @@ function draw(art,world,local,parent,{ground,offset,store,box}){
   }
   for(const [x,y,z] of lamps){
     const light=new T.PointLight(0xffe4bd,24,8,2);light.position.set(x,y,z);root.add(light);
-    for(const dx of [-1.5,0,1.5])for(const dz of [-1.5,1.5]){
+    for(const dx of (x>0?[-.35,.35]:[-1.5,0,1.5]))for(const dz of (x>0?[-.26,.26]:[-1.5,1.5])){
       const m=mesh(root,x+dx,3.48,z+dz,.21,.05,.21,'#fff9ed');m.material.emissive.setHex(0xffebbc);
     }
   }

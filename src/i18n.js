@@ -5,25 +5,31 @@ function preferences() {
   if (typeof document === 'undefined') return [];
   const languages = [...(navigator.languages || []), navigator.language];
   // Reproducible local QA without changing a player's browser preferences.
-  if (['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) {
+  const guestPreview = location.origin === 'https://world.dev.aglit.ai' &&
+    window !== window.top && window.name === 'world-guest-qa' && window.credentialless === true;
+  if (guestPreview || ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) {
     languages.unshift(new URLSearchParams(location.search).get('lang'));
   }
   return languages;
 }
 
-function select(tags) {
+function select(tags, available=catalogs) {
   for (const tag of tags) {
     if (!tag) continue;
     try {
       const locale = new Intl.Locale(tag);
       for (const key of [locale.baseName, locale.language]) {
-        if (key === 'en' || Object.hasOwn(catalogs, key)) return [key, locale.toString()];
+        if (key === 'en' || Object.hasOwn(available, key)) return [key, locale.toString()];
       }
     } catch { /* Ignore malformed host WebView language tags. */ }
   }
   return ['en', 'en'];
 }
-const [language, requested] = select(preferences());
+const tags=preferences();
+const [language, requested] = select(tags);
+// Local names may have native spellings before a full UI catalog exists.
+// Respect the first supported display preference, including explicit English.
+export const placeLanguage=select(tags,{...catalogs,ja:true,zh:true})[0];
 let messages;
 if (language !== 'en') {
   try { messages = (await catalogs[language]()).default; }

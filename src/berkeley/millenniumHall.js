@@ -15,13 +15,13 @@ import * as T from 'three';
 import {G} from '../core.js';
 import {box as solid} from '../climb/solids.js';
 
-export function millenniumHall(x,z,base,grade,{parent,box,addBench},store,offset){
+export function millenniumHall(x,z,base,grade,{parent,box,addBench},store,offset,bay=7.8){
   // Local x south, local z west. Depth is positive east into the building.
   const id='millennium-hall-rink',name='Millennium Hall',yaw=-Math.PI/2;
-  const half=3.55,depth=8.45,leaf=1.2,floor=grade+.07,head=base-1.65-floor;
+  const half=1.5*bay-.35,depth=8.45,leaf=1.2,floor=grade+.07,head=base-1.65-floor;
   const door={x,z,y:floor,normal:yaw,length:2*leaf,primary:true};
   const plan={building:id,id:'1',floorLabel:'Rink level',y:0,estimated:true,partial:true,
-    source:'https://www.millenniumhallchicago.com/',revision:1,mapOrigin:'generated-collision',
+    source:'https://www.millenniumhallchicago.com/',revision:2,mapOrigin:'generated-collision',
     rooms:[{id:'front',kind:'hall',x:-half,z:-depth,w:2*half,d:depth,name}],
     features:[{id:id+'-rink',kind:'exit',name:'McCormick Tribune Plaza',publicEntry:true,
       outdoors:true,x:0,z:0,to:[]}],doors:[[0,0,leaf*2,0]],windows:[],footprints:[],furniture:[]};
@@ -41,6 +41,10 @@ export function millenniumHall(x,z,base,grade,{parent,box,addBench},store,offset
     block(a,d,h/2,w,t,h,c);
     contact(a,d,0,w,t,h);
   }
+  // SCALA+MANA, Millennium Hall. One open dining floor beneath the
+  // existing roof, wood entry soffit and glazed rink frontage.
+  // https://scalamana.com/millennium-hall
+  // https://www.millenniumhallevents.com/millennium-hall-restaurant
   // Ground remains level below the first 8.45 m of the plaza. The roof
   // is the existing paving. Its underside stays above the door transom.
   block(0,depth/2,-.11,2*half,depth,.22,0x948779);
@@ -48,40 +52,78 @@ export function millenniumHall(x,z,base,grade,{parent,box,addBench},store,offset
   block(0,depth/2,head+.1,2*half,depth,.2,steel);
   contact(0,depth/2,head,2*half,depth,base-floor-head,'roof');
   for(let j=1;j<8;j++){
-    block(0,j,.002,7.08,.014,.004,0x75685e);
-    block(0,j,head-.07,7.08,.11,.14,steel);
-    block(j*.9-3.6,depth/2,.003,.013,depth,.006,0x75685e);
+    block(0,j,.002,2*half-.16,.014,.004,0x75685e);
+    block(0,j,head-.07,2*half-.16,.11,.14,steel);
+  }
+  for(let j=-12;j<=12;j++){
+    block(j*.9,depth/2,.003,.013,depth,.006,0x75685e);
+    block(j*.18,1.08,head-.18,.116,1.94,.08,oak);
   }
   fixture(0,depth,2*half,.16,head,green);
   for(const k of sides){
     fixture(k*half,depth/2,.15,depth,head,0x9c6549);
-    for(let j=0;j<18;j++)block(k*3.46,.38+j*.45,1.12,.05,.05,2.24,oak);
-    // Original side panes remain in their frames. Include the two new
-    // sidelights and jambs in the same continuous collision span.
-    contact(k*(half+leaf)/2,0,0,half-leaf,.18,head);
+    for(let j=0;j<18;j++)block(k*(half-.095),.38+j*.45,1.12,.04,.05,2.24,oak);
+    // Same fixed lights as the plaza mesh. Piers are wider and deeper
+    // than the mullions. The only moving opening remains in the centre.
+    const inner=bay/2-.35;
+    contact(k*(inner+leaf)/2,0,0,inner-leaf,.19,head);
+    contact(k*bay,0,0,bay-.7,.17,head);
+    contact(k*bay/2,-.11,0,.7,.63,head);
     block(k*1.25,0,head/2,.1,.19,head,steel);
     block(k*1.7,0,.11,.8,.14,.22,green);
-    const a=k*2.36;
-    fixture(a,4.12,1.44,.78,.77,green);
-    block(a,4.12,.8,1.55,.85,.06,oak);
-    for(const d of [3.17,5.07]){
-      fixture(a,d,1.78,.54,.52,oak);
-      if(offset)addBench(parent,new T.Matrix4().makeRotationY(yaw).scale(
-        new T.Vector3(1.78/2.78,1,1)).setPosition(x+d,floor,z+a),offset);
+    for(const a of [k*2.36,k*bay]){
+      const centre=4.12;
+      fixture(a,centre,1.44,.78,.77,green);
+      block(a,centre,.8,1.55,.85,.06,oak);
+      for(const end of sides){
+        const d=centre+end*1.87;
+        // Both seats face the table. Aisles enter each place setting
+        // from either short end, without crossing the tabletop.
+        contact(a,d,0,1.78,.54,.52);
+        for(const j of sides)block(a+j*.68,d,.207,.115,.41,.414,steel);
+        block(a,d,.444,1.78,.52,.06,oak);
+        block(a,d,.497,1.78,.54,.046,0x804632);
+        if(offset){
+          const access={get inside(){
+            const player=G.player,p=player?.pos;
+            if(!p||Math.abs(p.y-offset.y-floor)>.19)return false;
+            const across=p.z-offset.z-z,deep=p.x-offset.x-x;
+            const ahead=(d-deep)*end;
+            if(Math.abs(across-a)>.82||deep<=0||deep>=depth||Math.abs(across)>=half)return false;
+            if(player.seat?.bench&&Math.abs(ahead)<.28)return true;
+            const r=player.shape?.r??.4;
+            return ahead>=.27+r-.01&&ahead<=1.87-.425-r+.01;
+          }};
+          addBench(parent,new T.Matrix4().makeRotationY(yaw+(end<0?Math.PI:0)).scale(
+            new T.Vector3(1.78/2.78,1,1)).setPosition(x+d,floor,z+a),offset,access);
+        }
+      }
+      for(const u of [-.37,.37]){
+        block(a+u,centre,.845,.28,.28,.03,cream);
+        block(a+u,centre,.9,.09,.09,.08,steel);
+      }
+      for(const d of [1.52,centre,6.64]){
+        block(a,d,head-.375,.03,.03,.75,steel);
+        block(a,d,head-.82,.46,.46,.14,steel);
+      }
     }
-    for(const u of [-.37,.37]){
-      block(a+u,4.12,.845,.28,.28,.03,cream);
-      block(a+u,4.12,.9,.09,.09,.08,steel);
+    // Rear service wall and brushed metal reveals, clear of the
+    // continuous cross aisle behind the outer tables.
+    for(let j=0;j<7;j++){
+      const a=k*(3.52+j*1.16);
+      block(a,depth-.104,1.58,1.146,.048,3.16,j%2?green:0x245853);
+      block(a,depth-.145,1.58,.031,.034,3.16,0xabb3ae);
     }
-    for(const d of [1.52,4.12,6.64]){
-      block(a,d,head-.4,.03,.03,.8,steel);
-      block(a,d,head-.82,.46,.46,.14,steel);
-    }
+    contact(k*7.01,depth-.121,0,8.12,.082,3.16);
+    fixture(k*2.1,8.15,1.52,.44,1.04,oak);
   }
   fixture(0,6.97,2.68,.76,1.04,green);
   block(0,6.97,1.08,2.77,.84,.08,oak);
   for(let j=-8;j<=8;j++)block(j*.15,6.57,.52,.055,.045,.98,oak);
+  // Close the former sub-diameter slot below the bottle shelving.
+  fixture(0,7.86,2.68,1.02,1.04,green);
   for(const y of [1.41,1.98,2.55]){
+    contact(0,8.18,y-.034,5.68,.34,.068);
     block(0,8.18,y,5.68,.34,.068,oak);
     for(let j=-12;j<=12;j++){
       const h=.22+.045*((j+12)%4);
@@ -93,6 +135,21 @@ export function millenniumHall(x,z,base,grade,{parent,box,addBench},store,offset
   contact(0,0,2.76,2.4,.17,head-2.76);
   const root=new T.Group();
   root.name=name;root.position.set(x,floor,z);root.rotation.y=yaw;parent.add(root);
+  // One local volume on the rink-level root. The roof walk and
+  // exterior threshold remain outside the dining room's cover.
+  let covers;
+  function releaseRain(){
+    parent.removeEventListener('removed',releaseRain);
+    root.removeEventListener('removed',releaseRain);
+    covers?.delete(root);
+    covers=undefined;
+  }
+  if(store&&offset){
+    covers=G.sys.rainCovers??=new Map();
+    covers.set(root,[{x:0,z:-depth/2,w:2*half,t:depth,bottom:-.2,top:head+.2}]);
+    parent.addEventListener('removed',releaseRain);
+    root.addEventListener('removed',releaseRain);
+  }
   // Interpretive fascia in the original name band, above the
   // canopy. Local +Z is outward, so the lettering reads from the rink.
   const lettering=document.createElement('canvas');
@@ -118,6 +175,31 @@ export function millenniumHall(x,z,base,grade,{parent,box,addBench},store,offset
     mesh.userData.glass=mat===glass;mesh.userData.lightSource=mat===glow;
     owner.add(mesh);return mesh;
   }
+  // A static original night city motif for the documented video wall.
+  // Keep the display behind the clear dining aisle and away from the door.
+  const panel=document.createElement('canvas');
+  panel.width=768;panel.height=128;
+  const ctx=panel.getContext('2d');
+  const dusk=ctx.createLinearGradient(0,0,0,128);
+  dusk.addColorStop(0,'#143352');dusk.addColorStop(.72,'#d87b56');dusk.addColorStop(1,'#345873');
+  ctx.fillStyle=dusk;ctx.fillRect(0,0,768,128);
+  for(let n=0;n<48;n++){
+    const x=n*16,h=17+Math.floor(42*Math.sin(n*3.82)**2)+(n===13||n===37?38:0);
+    ctx.fillStyle='#132938';ctx.fillRect(x,106-h,15,h);
+    if(n===13||n===37)for(const i of [3,11])ctx.fillRect(x+i,90-h,1,16);
+    ctx.fillStyle='#ffdb9e';
+    for(let j=5;j<h;j+=6)for(let u=2;u<14;u+=4)if((n+j+u)%5<2)ctx.fillRect(x+u,106-j,2,2);
+    ctx.fillStyle='#f9c57a';ctx.fillRect(x,110+n%7,6,1);
+  }
+  const videoMap=new T.CanvasTexture(panel);
+  videoMap.colorSpace=T.SRGBColorSpace;
+  const video=new T.MeshBasicMaterial({map:videoMap});
+  const display=new T.Mesh(new T.PlaneGeometry(6.9,1.15),video);
+  display.position.set(7.01,2.13,-(depth-.21));
+  display.userData.lightSource=true;root.add(display);
+  display.geometry.addEventListener('dispose',()=>{video.dispose();videoMap.dispose()});
+  block(7.01,depth-.185,2.13,7,.046,1.25,steel);
+  contact(7.01,depth-.185,1.505,7,.046,1.25);
   const fixed=obstacles.length,leaves=[];
   const transom=part(root,0,0,(head+2.87)/2,2.4,.035,head-2.87,glass);
   for(const k of sides){
@@ -127,9 +209,12 @@ export function millenniumHall(x,z,base,grade,{parent,box,addBench},store,offset
     part(group,-k*.6,0,1.38,1.08,.03,2.58,glass);
     for(const a of [.03,1.17])part(group,-k*a,0,1.38,.06,.075,2.76,frame);
     for(const y of [.045,1.03,2.715])part(group,-k*.6,0,y,1.08,.075,.09,frame);
-    for(const d of [1.52,4.12,6.64])part(root,k*2.36,d,head-.92,.37,.37,.07,glow);
-    const light=new T.PointLight(0xffda99,29,8,2);
-    light.position.set(k*1.72,head-1.05,-4.12);root.add(light);
+    for(const a of [k*2.36,k*bay]){
+      for(const d of [1.52,4.12,6.64])part(root,a,d,head-.925,.37,.37,.07,glow);
+      const pool=new T.PointLight(0xffda99,25,8,2);
+      pool.position.set(a,head-1.01,-4.12);root.add(pool);
+    }
+
     const hit=store?.add(solid(offset.x+x,offset.z+z+k*leaf,.6,.038,yaw,
       offset.y+floor,offset.y+floor+2.76,'wall',{noGrip:true,sweepRadius:2.6}));
     leaves.push({k,group,hit});
@@ -161,6 +246,7 @@ export function millenniumHall(x,z,base,grade,{parent,box,addBench},store,offset
   pose();transom.onBeforeRender=update;
   function release(){
     cube.removeEventListener('dispose',release);
+    releaseRain();
     glass.dispose();frame.dispose();glow.dispose();
   }
   cube.addEventListener('dispose',release);

@@ -1,3 +1,4 @@
+import {placeParts,shortPlace} from '../locality.js';
 import {locale,t} from '../i18n.js';
 import {musicCities} from '../musicCities.js';
 import {fold,worldwide} from './search.js';
@@ -6,7 +7,6 @@ import index from './atlasNames.js';
 const key=s=>fold(s||'');
 const matches=(names,name)=>names.some(n=>key(n)===key(name));
 const language=new Intl.Locale(locale).language;
-const countries=new Intl.DisplayNames([locale],{type:'region'});
 const districtType=/^(quarter|suburb|district|neighbou?rhood|borough|city_district)$/;
 const cityType=/^(city|town|village|municipality)$/;
 function guarded(entry,[lat,lon]){
@@ -83,10 +83,9 @@ export function parseRows(data,city,lang){
 export function geography(p,title=''){
   const city=p.city||p.town||p.village||(cityType.test(p.osm_value)?p.name:'');
   const district=cityType.test(p.osm_value)?'':(districtType.test(p.osm_value)&&p.name)||p.neighbourhood||p.locality||p.district;
-  const country=/^[A-Z]{2}$/.test(p.countrycode)?countries.of(p.countrycode):p.country;
-  const parts=[district,city,p.state||p.province||p.county,country].filter(Boolean);
-  const unique=parts.filter((v,i)=>parts.findIndex(n=>key(n)===key(v))===i);
-  const names=unique.filter(n=>key(n)!==key(title)&&n.length<=60).slice(0,2);
+  const display=placeParts(p);
+  const parts=[district,display.city,p.state||p.province?display.state:p.county,display.country];
+  const names=shortPlace(parts,title).filter(n=>n.length<=60).slice(0,2);
   const place=names.join(', ').length<=65?names.join(', '):names[0];
   return {city,district,summary:place?t('map.location','Located in {place}.',{place}):''};
 }

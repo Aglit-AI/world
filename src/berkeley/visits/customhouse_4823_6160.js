@@ -104,7 +104,7 @@ function visit(world,local,outline,front,cuts){
   const [dx,dz]=world(0,-entry)
   const door={x:dx,z:dz,normal:angle,width:2*leafW,length:2*leafW,primary:true}
   const pieces=[],blocks=[],steps=[],obstacles=[],seats=[],fixtures=[],rooms=[],features=[]
-  const plan={building:id,id:'2',floorLabel:'2',y:0,revision:1,estimated:true,partial:true,
+  const plan={building:id,id:'2',floorLabel:'2',y:0,revision:2,estimated:true,partial:true,
     source:'https://americanindian.si.edu/sites/1/files/pdf/visit/NMAI-NY-floorplan.pdf',
     rooms,features,doors:[[0,-entry,2*leafW,0],[0,-15,4.8,0],[0,-22,4.8,0],[0,-31,4.8,0]],
     windows:[],footprints:[],links:[],furniture:[]}
@@ -117,6 +117,15 @@ function visit(world,local,outline,front,cuts){
   room('hall','Great Hall',24,15,22)
   room('passage','Rotunda passage',4.8,22,31)
   room('oval','Rotunda',2*A,D-B,D+B)
+  // Smithsonian L2: east is left when entering from Bowling Green.
+  // Two breaks in the hall wall, with no swing arcs on the visitor plan.
+  const shop={id:'store',name:'Museum Store',kind:'room',x:-27.4,z:-15,w:23.12,d:14.72}
+  rooms.push(shop)
+  rooms[1].x=-20
+  rooms[1].w=32
+  const bays=[-15.5,-7.6]
+  for(const x of bays)plan.doors.push([x,-15,1.8,0])
+  const panes=[]
   const locate=(x,d)=>rooms.find(r=>x>=r.x&&x<=r.x+r.w&&-d>=r.z&&-d<=r.z+r.d+.00001&&
     (r.id!=='oval'||oval(x,d)))
   const paved=(x,z)=>!!locate(x,-z)||z>=-entry&&z<=10.7&&Math.abs(x)<=(z>4.97?5.1:4)
@@ -150,7 +159,24 @@ function visit(world,local,outline,front,cuts){
   }
   // Recessed stone arch with a clear upper landing.
   for(const k of signs){
-    wall(k*16.5,0,25,34,.56,stone,-lift-.3)
+    if(k>0)wall(k*16.5,0,25,34,.56,stone,-lift-.3)
+    else{
+      // Cut the four existing front window bays at their original sills.
+      wall(-16.5,0,25,1.46+lift+.3,.56,stone,-lift-.3)
+      wall(-16.5,0,25,34-lift-.3-3.94,.56,stone,3.94)
+      let a=4
+      for(const x of [7.8,12.9,18,23.1]){
+        wall(-(a+x-.96)/2,0,x-.96-a,2.48,.56,stone,1.46)
+        wall(-x,0,.08,2.48,.56,bronze,1.46)
+        for(const side of signs){
+          const pane={x:-x+side*.5,z:.21,y:2.7,w:.92,h:2.48,t:.04,r:0}
+          blocks.push(pane);panes.push(pane)
+        }
+        for(const y of [1.46,2.98,3.94])add(-x,0,y,1.92,.065,.5,bronze)
+        a=x+.96
+      }
+      wall(-(a+29)/2,0,29-a,2.48,.56,stone,1.46)
+    }
     wall(k*4.14,3.4,.28,12,6.8,stone,-lift)
     for(let j=0;j<8;j++)add(k*16.5,-.31,j*.55-lift+.28,25,.47,.14,ivory)
     for(const x of [5.25,10.35,15.45,20.55,25.65]){
@@ -159,15 +185,17 @@ function visit(world,local,outline,front,cuts){
       for(const y of [1.56,12.5,13.75])add(k*x,-.71,y,1.94,.24,1.8,stone)
     }
     for(const x of [7.8,12.9,18,23.1])for(const y of [2.7,7.5,11.1,16,20,24]){
+      if(k<0&&y===2.7){add(-x,-.4,1.27,2.48,.19,.35,ivory);continue}
       add(k*x,-.304,y,2.25,2.77,.09,bronze)
       for(const f of signs)add(k*x+.53*f,-.36,y,.96,2.48,.036,'#75817e')
       add(k*x,-.4,y-1.43,2.48,.19,.35,ivory)
     }
-    wall(k*(4+leafW)/2,entry,4-leafW,6.6,.34)
-    wall(k*4.13,10.9,.26,6.6,8.2)
-    for(const d of [15,22])wall(k*7.2,d,9.6,6.6,.24)
-    wall(k*12.12,18.5,.24,6.6,7)
-    wall(k*2.52,26.5,.24,6.6,9)
+    wall(k*(4+leafW)/2,entry,4-leafW,6.6,.34).jamb=true
+    wall(k*4.14,10.9,.28,6.6,8.2)
+    if(k>0)wall(7.2,15,9.6,6.6,.24)
+    wall(k>0?7.2:-11.2,22,k>0?9.6:17.6,6.6,.24)
+    wall(k>0?12.12:-20.12,18.5,.24,6.6,7)
+    wall(k*2.52,26.5,.24,6.6,9).passageSide=true
     for(const d of [9.1,13.3])wall(k*3.15,d,.57,6,.57,stone)
     wall(k*2.83,11.35,.78,.96,2.2,oak)
     add(k*2.83,11.35,1,.9,.086,2.25,bronze)
@@ -181,14 +209,24 @@ function visit(world,local,outline,front,cuts){
   for(const y of [14.1,15,26.5,28.5])add(0,-.4,y,58,.46,1.15,ivory)
   wall(0,entry,leafW*2,3.6,.34,bronze,3)
   for(const d of [15,22])wall(0,d,4.8,2.7,.24,ivory,3.9)
-  for(const r of rooms.slice(0,3)){
+  for(const r of [...rooms.slice(0,3),shop]){
     const x=r.x+r.w/2,d=-r.z-r.d/2
     add(x,d,-.12,r.w,.24,r.d,tile)
     add(x,d,6.71,r.w,.22,r.d,ivory)
-    for(const k of signs)add(k*(r.w/2-.32),d,.006,.14,.012,r.d,vein)
+    for(const k of signs)add(x+k*(r.w/2-.32),d,.006,.14,.012,r.d,vein)
+  }
+  // Keep the shop floor continuous through both brass-lined portals.
+  wall(-27.52,7.64,.24,6.6,14.72)
+  for(const [a,b] of [[-27.4,-16.4],[-14.6,-8.5],[-6.7,-2.4]])
+    wall((a+b)/2,15,b-a,6.6,.24)
+  for(const x of bays){
+    wall(x,15,1.8,3.4,.24,ivory,3.2)
+    for(const k of signs)wall(x+k*.935,15,.07,3.2,.39,bronze)
+    add(x,15,3.21,2,.14,.4,gold)
+    add(x,15,3.38,2.22,.14,.48,stone)
   }
   wall(-6.7,21,5.7,1.07,.82,oak)
-  add(-6.7,21,1.1,5.95,.07,.98,stone)
+  wall(-6.7,21,5.95,.07,.98,stone,1.07)
   for(const d of [8.4,13,18.5,25.5,29])fixtures.push([0,4.4,-d])
   // Stone perimeter segments share endpoints with the oval floor and roof.
   // The north gap fits the 4.8 m passage. The inner marble rail has
@@ -196,7 +234,8 @@ function visit(world,local,outline,front,cuts){
   const N=64,pt=(j,a=A,b=B)=>[a*Math.sin(j*tau/N),D-b*Math.cos(j*tau/N)]
   for(let j=0;j<N;j++){
     const a=pt(j),b=pt(j+1)
-    if(j>=2&&j<N-2)span(a,b,4.2,8.4,.28,ivory,true)
+    // Only the two short interior returns and pilasters at the passage mouth.
+    if(j>=2&&j<N-2)span(a,b,4.2,8.4,.28,ivory,true).jamb=(j===2||j===N-3)
     else span(a,b,7.5,1.8,.28,ivory)
     if(j>=2&&j<N-2){
       span(a,b,-lift/2,lift,.28,stone)
@@ -206,7 +245,7 @@ function visit(world,local,outline,front,cuts){
     span(pt(j,A-.14,B-.14),pt(j+1,A-.14,B-.14),7.92,.32,.52,gold)
     if(j%4===2){
       const [x,d]=pt(j,A-.35,B-.35)
-      wall(x,d,.46,7.8,.46,stone)
+      wall(x,d,.46,7.8,.46,stone).jamb=(j===2||j===N-2)
       add(x,d,7.44,.74,.37,.74,ivory)
     }
     if(j>=14&&j<18)continue
@@ -228,6 +267,70 @@ function visit(world,local,outline,front,cuts){
     }
     for(const d of [16.4,20.45])wall(k*10.86,d,.66,6.6,.66,stone)
   }
+  // 2018 Smithsonian shop renovation. Case placement is illustrative.
+  // https://www.si.edu/newsdesk/releases/national-museum-american-indian-new-york-triples-size-museum-store-and-retail-offerings
+  // Rimmed shallow cases with real glass panels enclosing stepped trays.
+  for(const x of [-22.5,-11.55])for(const d of [5.2,10.4]){
+    wall(x,d,3.36,.16,1.34,bronze)
+    wall(x,d,3.22,.61,1.24,oak,.16)
+    wall(x,d,3.42,.07,1.4,ivory,.77)
+    function pane(u,v,w,h,t,y){
+      const p={x:u,z:-v,w,h,t,y,r:0}
+      panes.push(p);blocks.push(p)
+    }
+    for(const k of signs){
+      pane(x+k*1.66,d,.025,.52,1.32,1.1)
+      pane(x,d+k*.65,3.3,.52,.025,1.1)
+      for(const f of signs)add(x+k*1.66,d+f*.65,1.1,.04,.52,.04,gold)
+    }
+    pane(x,d,3.36,.025,1.34,1.3725)
+    for(let j=-2;j<=2;j++){
+      const u=x+j*.59
+      add(u,d,.88,.49,.08,.76,dark)
+      for(let n=0;n<3;n++)add(u,d,.96+n*.08,.21+n*.064,.08,.2+n*.055,
+        [oak,gold,'#92542f'][(n+j+3)%3])
+    }
+  }
+  // Book bays, metal cashier screen and a closed vault face.
+  for(const d of [2.3,5,7.7,10.4,13.1]){
+    wall(-27.23,d,.34,2.38,2.55,oak)
+    for(let j=0;j<5;j++){
+      wall(-26.89,d,.34,.055,2.54,bronze,.1325+j*.45)
+      for(let n=0;n<16;n++){
+        const h=.23+((n+j)%5)*.034
+        add(-26.89,d+(n-7.5)*.145,.1875+j*.45+h/2,.29,h,.128,
+          [stone,'#674737','#893d29','#386561',ivory][(j+n)%5])
+      }
+    }
+  }
+  wall(-20.9,14.57,3.12,3.22,.62,bronze)
+  add(-20.9,14.215,1.56,2.6,2.92,.09,dark)
+  for(const k of signs)add(-20.9+k*.87,14.125,1.56,.085,2.7,.09,gold)
+  wall(-11.45,13.95,4.05,1.04,.82,oak)
+  wall(-11.45,13.95,4.18,.08,.94,stone,1.04)
+  for(const k of signs){
+    wall(-11.45+k*1.97,13.95,.07,1.26,.8,bronze,1.12)
+    for(let j=0;j<6;j++)add(-11.45+k*1.97,13.64+j*.12,1.75,.09,1.23,.025,gold)
+  }
+  for(const y of [5.78,6.06,6.35]){
+    for(const d of [.42,14.74])add(-15.84,d,y,23.12,.15,.26,ivory)
+    for(const x of [-27.27,-4.41])add(x,7.57,y,.26,.15,14.02,ivory)
+  }
+  features.push({id:id+'-cashier',kind:'service',name:'Museum Store counter',
+    x:-11.45,z:-12.5,to:[]})
+  const shopLights=fixtures.length
+  for(const x of [-22.5,-15.5,-8.4])for(const d of [4.6,10.4]){
+    add(x,d,5.42,.075,2.36,.075,bronze)
+    for(const k of signs){
+      add(x,d,4.28,k<0?1.45:.07,.06,k<0?.07:1.45,gold)
+      for(const a of signs){
+        const u=x+(a<0?k*.68:0),v=d+(a>0?k*.68:0)
+        add(u,v,4.39,.23,.18,.23,LANTERN)
+        add(u,v,4.29,.27,.05,.27,bronze)
+      }
+    }
+    fixtures.push([x,4.21,-d])
+  }
   const lamps=fixtures.map(([x,y,z],i)=>{
     if(i<5)add(x,-z,(6.6+y)/2,.04,6.6-y,.04,gold)
     add(x,-z,y,.39,.16,.39,LANTERN)
@@ -247,7 +350,10 @@ function visit(world,local,outline,front,cuts){
     }
   }
   const contacts=blocks.filter(p=>p.y-p.h/2<1.88&&p.y+p.h/2>.1)
-  for(const p of contacts)if(-p.z>=entry-.01)project(p)
+  for(const p of contacts){
+    if(-p.z>=entry-.01||p.x< -4.28&&-p.z>=.28)project(p)
+  }
+  for(const x of [-7.8,-12.9,-18,-23.1])plan.windows.push([x,-.28,1.92,0])
   const fixed=obstacles.length
   const leaves=signs.map(k=>({k,pivot:k*leafW,x:k*leafW/2,z:-entry,y:1.5,
     w:leafW,h:3,t:.085,r:0}))
@@ -260,7 +366,7 @@ function visit(world,local,outline,front,cuts){
     if(!leaves.every(p=>p.hit&&p.group))return obstacles
     return obstacles.slice(0,fixed).concat(leaves.map(p=>[p.pivot,0,-entry-leafW/2,p.t,3,p.w]))
   }
-  let ground,origin,floor,last=0,open=0
+  let ground,origin,floor,mount,last=0,open=0
   function tick(){
     if(!origin||!G.player?.pos)return
     const p=G.player.pos,[x,z]=local(p.x-origin.x,p.z-origin.z)
@@ -296,6 +402,17 @@ function visit(world,local,outline,front,cuts){
   return {id,door,paved,entryId:id+'-main',pitch:-.19,approach:17.5,wall(){},roof(){return false},
     splitContact:i=>cuts.has(i),tickEntry:tick,
     components:[{id:'oculus',glass:true,lightSource:false},...lamps],
+    // The shared courthouse POI does not describe the museum stair.
+    // Claim only its actual runs and the paved toe at the walking height.
+    outdoorTitleAt(px,pz,feet){
+      if(floor==null||!ground)return
+      const [x,z]=local(px,pz)
+      if(z< -entry||z>10.7||!paved(x,z))return
+      const tread=steps.find(q=>-z>=q.a-.00001&&-z<=q.b+.00001)
+      if(!tread&&z<8.15)return
+      const y=tread?floor+tread.top:apron(x,z)
+      if(Math.abs(feet-y)<=.62)return name
+    },
     blockedAt(px,pz){
       const [x,z]=local(px,pz)
       if(Math.abs(x)>49||z>11||z< -94)return false
@@ -315,16 +432,18 @@ function visit(world,local,outline,front,cuts){
       if(!paved(x,z))return
       tick()
       if(z>=8.15)return apron(x,z)
+      if(locate(x,-z)===shop)return floor
       const step=steps.find(p=>-z>=p.a-.00001&&-z<=p.b+.00001)
       return floor+(step?.top??0)
     },
     mapAt(px,pz,y){
       if(floor==null)return
       const [x,z]=local(px,pz),r=locate(x,-z),h=y+ground(dx,dz)-floor
-      if(!r||z>=-entry-.04||h<-.5||h>4)return
+      if(!r||(r.id!=='store'&&z>=-entry-.04)||h<-.5||h>4)return
       return {name,id:'2',plans,room:r.name,x,z,planAngle:-angle,obstacles,reviewObstacles,outline:true}
     },
-    interior(b,{ground:sample,store,offset,solid}){
+    interior(b,{ground:sample,store,offset,solid,parent}){
+      mount=parent
       ground=sample
       origin=offset
       floor=ground(...world(0,8.15))+lift+.045
@@ -333,17 +452,26 @@ function visit(world,local,outline,front,cuts){
         if(locate(x,-z))floor=Math.max(floor,ground(...world(x,z))+.08)
       }
       if(!store)return
-      for(const p of [...blocks,...steps,...leaves]){
+      // Split only physics at the near edge of the oval. Keep each drawn
+      // passage side and its plan polygon whole, with no change in extent.
+      const fixedBodies=blocks.flatMap(p=>{
+        if(!p.passageSide)return [p]
+        const end=-p.z+p.t/2,tip=end-(D-B)
+        return [{...p,z:p.z+tip/2,t:p.t-tip},
+          {...p,z:-end+tip/2,t:tip,jamb:true}]
+      })
+      for(const p of [...fixedBodies,...steps,...leaves]){
         const [x,z]=world(p.x,p.z),y=offset.y+floor+p.y
         const moving=leaves.includes(p),step=steps.includes(p)
         const body=store.add(solid(x+offset.x,z+offset.z,p.w/2,p.t/2,angle+p.r,y-p.h/2,y+p.h/2,
-          moving||step?'smooth':'wall',moving?{noGrip:true,sweepRadius:2.36}:step?{noGrip:true,stair:true}:null))
+          moving||step||p.jamb?'smooth':'wall',moving?{noGrip:true,sweepRadius:2.36}:step?{noGrip:true,stair:true}:p.jamb?{noGrip:true}:null))
         if(moving)p.hit=body
       }
     },
-    drawElevation(b,{i,box,quad,tri,T,parent}){
+    drawElevation(b,{i,box,quad,tri,T,parent,base:groundBase}){
       if(!cuts.has(i))return false
-      const base=floor??b.base+lift
+      const mounted=parent===mount&&floor!=null
+      const base=mounted?floor:groundBase+lift
       const xyz=(x,d,y)=>[world(x,-d)[0],base+y,world(x,-d)[1]]
       if(i!==front){
         for(const k of signs)box(...xyz(k*6.55,28.9,12),8.3,34,.27,angle,stone)
@@ -355,7 +483,7 @@ function visit(world,local,outline,front,cuts){
         const [x,z]=world(p.x,p.z)
         box(x,base+p.y,z,p.w,p.h,p.t,angle+p.r,p.color)
       }
-      if(ground)for(let m=-6;m<6;m++)for(let n=0;n<5;n++){
+      if(mounted)for(let m=-6;m<6;m++)for(let n=0;n<5;n++){
         const point=(x,z)=>xyz(x,-z,apron(x,z)-base)
         const x=m*.85,z=8.15+n*.51
         quad(point(x,z),point(x,z+.51),point(x+.85,z+.51),point(x+.85,z),stone)
@@ -365,24 +493,26 @@ function visit(world,local,outline,front,cuts){
       root.rotation.y=angle
       parent.add(root)
       const covers=G.sys.rainCovers??=new Map()
-      const boxes=rooms.slice(0,3).map(r=>({x:0,z:r.z+r.d/2,w:r.w,t:r.d,bottom:-.2,top:6.7}))
+      const boxes=[...rooms.slice(0,3),shop].map(r=>({x:r.x+r.w/2,z:r.z+r.d/2,w:r.w,t:r.d,bottom:-.2,top:6.7}))
       boxes.push({x:0,z:-entry/2,w:8,t:entry,bottom:-3.25,top:7.1})
-      // Nested spans reach into the 28 cm stone wall at the four
-      // extrema. Wider coverage first for equal-distance ties. The whole crown is glazed, including its centre.
-      for(const j of [5,8,2,9,1,4,6,3,7]){
-        const t=j*Math.PI/20
-        const w=Math.min(A,A*Math.cos(t)+.13)
-        const depth=Math.min(B,B*Math.sin(t)+.13)
-        boxes.push({x:0,z:-D,w:2*w,t:2*depth,bottom:-.2,top:14.6})
-      }
-      boxes.push({x:0,z:-D,w:2.3,t:2*B,bottom:-.2,top:14.6})
-      covers.set(root,boxes)
+      // Match the same oval as the 64-sided wall. The glazed crown
+      // shelters the centre too. Keep the exterior corners exposed.
+      boxes.push({x:0,z:-D,w:2*A,t:2*B,bottom:-.2,top:14.6,oval:true})
+      if(mounted)covers.set(root,boxes)
       const owned=[]
       const own=o=>{owned.push(o);return o}
       const unit=own(new T.BoxGeometry())
       const metal=own(new T.MeshStandardMaterial({color:bronze,metalness:.41,roughness:.44}))
       const brass=own(new T.MeshStandardMaterial({color:gold,metalness:.45,roughness:.36}))
       const glass=own(new T.MeshStandardMaterial({color:0xa9c2ca,transparent:true,opacity:.36,depthWrite:false,side:T.DoubleSide}))
+      const displayGlass=own(new T.MeshStandardMaterial({color:0xb6d6dd,transparent:true,
+        opacity:.2,depthWrite:false,roughness:.16,side:T.DoubleSide}))
+      for(const p of panes){
+        const m=new T.Mesh(unit,displayGlass)
+        m.position.set(p.x,p.y,p.z)
+        m.scale.set(p.w,p.h,p.t)
+        root.add(m)
+      }
       const marble=own(new T.MeshStandardMaterial({color:stone}))
       const shaft=own(new T.CylinderGeometry(.6,.72,11.16,24))
       for(const k of signs)for(const x of [5.25,10.35,15.45,20.55,25.65]){
@@ -391,7 +521,8 @@ function visit(world,local,outline,front,cuts){
         root.add(column)
       }
       for(const l of leaves){
-        const group=l.group=new T.Group()
+        const group=new T.Group()
+        if(mounted)l.group=group
         group.position.set(l.pivot,0,-entry)
         group.rotation.y=l.r
         root.add(group)
@@ -399,7 +530,7 @@ function visit(world,local,outline,front,cuts){
           const p=new T.Mesh(unit,m)
           p.position.set(-l.k*u,y,0)
           p.scale.set(w,h,m===glass?.032:.085)
-          p.onBeforeRender=tick
+          if(mounted)p.onBeforeRender=tick
           group.add(p)
         }
         panel(leafW/2,1.5,leafW,3,glass)
@@ -439,13 +570,21 @@ function visit(world,local,outline,front,cuts){
         geo.computeVertexNormals()
         root.add(new T.Mesh(geo,material))
       }
-      if(origin)for(const seat of seats){
-        const [x,z]=world(seat.x,seat.z)
-        addBench(parent,new T.Matrix4().makeRotationY(angle+(seat.z< -D?0:Math.PI))
-          .scale(new T.Vector3(2.55/2.78,.465/.52,1))
-          .setPosition(x,base,z),origin)
+      if(mounted&&origin)for(const seat of seats){
+        const [x,z]=world(seat.x,seat.z),side=seat.z< -D?1:-1
+        const matrix=new T.Matrix4().makeRotationY(angle+(side>0?0:Math.PI))
+          .scale(new T.Vector3(seat.w/2.78,(seat.y+seat.h/2)/.52,1))
+          .setPosition(x,base,z)
+        addBench(parent,matrix,origin,{get inside(){
+          const p=G.player?.pos
+          if(!p||Math.abs(p.y-origin.y-base)>.14)return false
+          const [a,b]=local(p.x-origin.x,p.z-origin.z)
+          if(Math.abs(a-seat.x)>seat.w/2-.29+.001||!oval(a,-b))return false
+          const reach=side*(b-seat.z)
+          return (G.player.seat?.bench&&Math.abs(reach)<.2)||reach>=.58&&reach<=1.3
+        }})
       }
-      for(const n of [1,2,4,5,8,10]){
+      for(const n of [1,2,4,5,8,10,shopLights,shopLights+3,shopLights+5]){
         const lamp=new T.PointLight(0xffe7c2,35,11,2)
         lamp.position.set(...fixtures[n])
         root.add(lamp)
@@ -453,6 +592,7 @@ function visit(world,local,outline,front,cuts){
       parent.addEventListener('removed',function release(){
         parent.removeEventListener('removed',release)
         covers.delete(root)
+        for(const child of root.children)if(child.isLight)child.dispose?.()
         for(const resource of owned)resource.dispose()
       })
       return true

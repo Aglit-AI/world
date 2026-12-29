@@ -75,7 +75,7 @@ function storefront(world,local,yaw,edge,rim){
   }
   const door=entry(0),boxes=[],panes=[],blocks=[],leaves=[],seats=[],books=[],lights=[]
   const source='https://maps.stanford.edu/ada/pdf/ADAMAP02-010.pdf'
-  const plans=[0,H].map((y,i)=>({building:id,id:String(i+1),floorLabel:'F'+(i+1),y,revision:1,
+  const plans=[0,H].map((y,i)=>({building:id,id:String(i+1),floorLabel:'F'+(i+1),y,revision:2,
     estimated:true,partial:true,source,rooms:[],features:[{id:bank,connectionId:bank,kind:'lift',name:'Elevator',
       x:X,z:Z,to:[i?'1':'2']}],windows:[],footprints:[],furniture:[],doors:[]}))
   function room(i,title,ring){
@@ -193,15 +193,33 @@ function storefront(world,local,yaw,edge,rim){
   add(-19,-23,H+1.055,6.1,1,.07,cream)
   plans[1].furniture.push([-19,-23,6,1])
   for(const x of [-21,-20.3,-19.6])add(x,-23,H+1.38,.51,.6,.58,iron,false)
+  // Seat front faces local -z. Preserve the side aisle to the counter.
   for(const z of [-9,-13,-17]){
-    seats.push([-20,z])
-    add(-20,z,H+.22,2.4,.56,.44,red)
-    add(-20,z+.24,H+.65,2.4,.1,.62,oak)
-    add(-20,z-1.03,H+.36,.3,.3,.72,iron)
-    add(-20,z-1.03,H+.75,1.56,.69,.06,oak)
-    plans[1].furniture.push([-20,z,2.4,.56],[-20,z-1.03,1.56,.69])
+    const seat={x:-20,z,y:plans[1].y,w:2.4,t:.56,h:.44,angle:Math.PI}
+    const {x,y,w,t,h}=seat,table=z-1.68
+    seats.push(seat)
+    add(x,z,y+h/2,w,t,h,red)
+    add(x,z+t/2-.05,y+h+.31,w,.1,.62,oak)
+    add(x,table,y+.36,.3,.3,.72,iron)
+    add(x,table,y+.75,1.56,.69,.06,oak)
+    plans[1].furniture.push([x,z,w,t],[x,table,1.56,.69])
+  }
+  // Stanford Access Guide describes overhead wayfinding to the right.
+  // Faces read from the plaza, sales aisle, car and café respectively.
+  const boards=[
+    [0,-4.3,3.88,0,'Elevator  ↑    Café  F2'],
+    [0,-21.3,H-.26,0,'Elevator  →'],
+    [X,-18.9,8.06,Math.PI,'Café  →'],
+    [-14,-20.5,8.06,-Math.PI/2,'Elevator  ↑']
+  ]
+  for(const [x,z,top,a] of boards){
+    const h=top-.64
+    if(a===-Math.PI/2)add(x,z,h,.08,2.32,.46,red)
+    else add(x,z,h,2.32,.08,.46,red)
+    for(const k of [-.91,.91])add(x+k*Math.cos(a),z-k*Math.sin(a),top-.205,.025,.025,.41,iron,false)
   }
   for(const x of [-18,0,13])for(const z of [-10,-20])lights.push([x,7.77,z])
+  lights.push([-19,7.77,-22],[X,7.77,-20],[X,3.65,-20])
   lights.push([10,3.65,-19],[-9,3.65,-12],[0,3.63,-1.2])
   let floor,terrain,o,car,base
   const portal=(x,z)=>Math.abs(x)<=15&&z>=-5&&z<=0
@@ -209,12 +227,12 @@ function storefront(world,local,yaw,edge,rim){
   const voidAt=(x,z)=>Math.abs(x)<7&&z> -18
   const shaft=(x,z)=>Math.abs(x-X)<1.5&&z<Z
   const approach=(x,z)=>Math.abs(x)<=15&&z>=0&&z<=8.5
-  function grade(x,z){
+  function grade(x,z,central=Math.abs(x)<=8){
     const f=floor??0
     if(z<=0||!terrain)return f
-    if(Math.abs(x)<=8&&z<2)return f-.13*Math.floor(z/.4)
-    const t=Math.abs(x)<=8?(z-2)/6.5:z/8.5
-    return f+(1-t)*(Math.abs(x)<=8?-.65:0)+t*(terrain(...world(x,z))+.025-f)
+    if(central&&z<2)return f-.13*Math.floor(z/.4)
+    const t=central?(z-2)/6.5:z/8.5
+    return f+(1-t)*(central?-.65:0)+t*(terrain(...world(x,z))+.025-f)
   }
   const higher=()=>G.player?.pos?.y>base+H/2
   // Match the registered contacts, including the lift surround. Moving
@@ -306,7 +324,7 @@ function storefront(world,local,yaw,edge,rim){
       for(const p of leaves)p.hit=hit(p.x,-lip,1.2,.07,0,2.75,{sweepRadius:2})
       for(let i=0;i<5;i++)hit(0,.2+i*.4,16,.4,-1.15,-i*.13)
       for(const [a,b,start] of [[-15,-8,0],[-8,8,2],[8,15,0]]){
-        hit((a+b)/2,(start+8.5)/2,b-a,8.5-start,-2,.3,{sampleTop:(x,z)=>o.y+grade(...local(x-o.x,z-o.z))})
+        hit((a+b)/2,(start+8.5)/2,b-a,8.5-start,-2,.3,{sampleTop:(x,z)=>o.y+grade(...local(x-o.x,z-o.z),start===2)})
       }
       art.hit=hit
     },
@@ -325,7 +343,7 @@ function storefront(world,local,yaw,edge,rim){
       for(let j=0;j<5;j++)put(0,-.13*j-.5,.2+j*.4,16,1,.4,j%2?'#b8a994':'#c5b7a1')
       const at=(x,z,side=false)=>{
         const [a,b]=world(x,z)
-        return [a,floor==null?y-.65:grade(side&&Math.abs(x)===8?x*1.000001:x,z),b]
+        return [a,floor==null?y-.65:grade(x,z,!side),b]
       }
       for(const [a,b,start] of [[-15,-8,0],[-8,8,2],[8,15,0]]){
         for(let j=0;j<10;j++){
@@ -349,6 +367,30 @@ function storefront(world,local,yaw,edge,rim){
         m.scale.set(w,t,d);m.position.set(x,h,z)
         m.userData.glass=material===glass;m.userData.lightSource=material===lit
         group.add(m);return m
+      }
+      const lettering=[],face=new T.PlaneGeometry(2.3,.44)
+      for(const [x,z,top,a,label] of boards){
+        const canvas=document.createElement('canvas')
+        canvas.width=920
+        canvas.height=176
+        const ctx=canvas.getContext('2d')
+        ctx.fillStyle=red
+        ctx.fillRect(0,0,920,176)
+        ctx.font='bold 78px sans-serif'
+        ctx.textAlign='center'
+        ctx.textBaseline='middle'
+        ctx.fillStyle=cream
+        ctx.fillText(label,460,88,866)
+        const map=new T.CanvasTexture(canvas)
+        map.colorSpace=T.SRGBColorSpace
+        const ink=new T.MeshStandardMaterial({map,roughness:.78})
+        const sign=new T.Mesh(face,ink)
+        sign.rotation.y=a
+        sign.position.set(x+.043*Math.sin(a),top-.64,z+.043*Math.cos(a))
+        sign.userData.glass=false
+        sign.userData.lightSource=false
+        root.add(sign)
+        lettering.push(ink)
       }
       for(const p of panes)mesh(root,p.x,p.y,p.z,p.w,p.h,p.t,glass)
       const pitch=Math.atan2(5.45,4.8),length=Math.hypot(5.45,4.8)
@@ -394,10 +436,10 @@ function storefront(world,local,yaw,edge,rim){
             labels:{1:'F1 · Sales floor',2:'F2 · Café'}}]})
         car.bind((x,z)=>art.hit(x,z,1.56,.1,-.2,H+3.5))
         hardware=root.getObjectByName('Public elevators')
-        for(const [x,z] of seats){
-          const [a,b]=world(x,z)
-          addBench(parent,new T.Matrix4().makeRotationY(yaw+Math.PI).scale(new T.Vector3(2.4/2.78,.44/.52,1))
-            .setPosition(a,y+H,b),o)
+        for(const seat of seats){
+          const [a,b]=world(seat.x,seat.z)
+          addBench(parent,new T.Matrix4().makeRotationY(yaw+seat.angle).scale(new T.Vector3(seat.w/2.78,seat.h/.52,1))
+            .setPosition(a,y+seat.y,b),o)
         }
       }
       const covers=G.sys.rainCovers??=new Map()
@@ -408,6 +450,8 @@ function storefront(world,local,yaw,edge,rim){
         parent.removeEventListener('removed',release)
         covers.delete(root);unbind?.();mounted?.dispose()
         if(hardware){hardware.dispose();hardware.geometry.dispose();hardware.material.dispose()}
+        face.dispose()
+        for(const ink of lettering){ink.map.dispose();ink.dispose()}
         batch.dispose();tiles.dispose()
         for(const item of [geo,stock,metal,glass,lit])item.dispose()
       })

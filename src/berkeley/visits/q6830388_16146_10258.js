@@ -62,7 +62,7 @@ function visitor(world,local){
   })
   const door=doors[1]
   const plans=[0,H].map((y,i)=>({building:id,id:i?'1':'G',floorLabel:i?'1':'G',y,
-    revision:1,partial:true,estimated:true,trainingEligible:false,mapOrigin:'generated-collision',
+    revision:2,partial:true,estimated:true,trainingEligible:false,mapOrigin:'generated-collision',
     rooms:[],features:[],doors:[],footprints:[],furniture:[]}))
   const [g,u]=plans
   const pieces=[],panes=[],blocks=[],decks=[],seats=[],lights=[],leaves=[],obstacles=[]
@@ -132,11 +132,38 @@ function visitor(world,local){
   function glazing(x,d,w,h,t,y){
     box(x,d,y,w,h,t,'glass',true)
   }
+  // Orchestra Wellington describes pre-concert talks here. Use the open
+  // first-floor plan, not an additional room or another entrance.
+  // https://orchestrawellington.co.nz/what-to-expect/ (checked 2026-12-28)
+  // The portable lectern and three movable seating rows are an inferred
+  // event layout. Row pitch 2.1 m leaves 1.52 m clear between seat edges.
+  function bench(f,x,d,talk=false){
+    const width=2.78,depth=.58,h=.51
+    seats.push({x,d,f,width,depth,h})
+    box(x,d,f.y+h/2,width,h,depth,null,true)
+    for(let j=-2;j<=2;j++)box(x,d+j*.114,f.y+h-.05,width,.1,.106,oak)
+    for(const sign of sides)box(x+sign,d,f.y+.205,.13,.41,.5,bronze)
+    if(talk){
+      box(x,d+.245,f.y+.72,width,.42,.08,'#75342f',true)
+      box(x,d+.245,f.y+.955,width,.05,.08,oak)
+    }
+    f.furniture.push([x,-d,width,depth])
+  }
+  for(const d of [13,15.1,17.2])bench(u,-14,d,true)
+  box(-14,10.2,H+.035,.8,.07,.6,bronze)
+  box(-14,10.2,H+.56,.61,.98,.43,oak)
+  box(-14,10.2,H+1.09,.8,.08,.6,bronze)
+  box(-14,10.2,H+.565,.8,1.13,.6,null,true)
+  box(-14,10.2,H+1.14,.42,.02,.3,ash)
+  box(-14.31,10.2,H+1.27,.024,.28,.024,bronze)
+  box(-14.31,10.2,H+1.41,.055,.055,.14,bronze)
+  u.furniture.push([-14,-10.2,.8,.6])
+  u.features.push({kind:'activity',id:'talk',name:'Pre-concert talk',x:-14,z:-11.5,to:[]})
   for(const k of sides){
     const a=k*4.6,key='flight-'+(k<0?'west':'east')
     g.features.push({kind:'exit',publicEntry:true,outdoors:true,id:key+'-door',
-      name:'Wakefield Street',x:a,z:0,to:[]})
-    g.doors.push([a,0,span,0])
+      name:'Wakefield Street',x:a,z:track,to:[]})
+    g.doors.push([a,track,span,0])
     room(g,key,'',a-width/2,front,width,mid,'stairs')
     for(const f of plans)f.features.push({kind:'stairs',id:key,connectionId:id+'-'+key,
       name:k<0?'West stairs':'East stairs',to:[f===g?'1':'G'],x:a,z:f===g?-front:-end})
@@ -171,13 +198,9 @@ function visitor(world,local){
       box(a,d-run/2+.022,y+.002,width,.004,.044,brass)
     }
     deck(a,landing,resume,width,H/2,oak)
-    for(const [f,x,d] of [[g,k*8.32,7.46],[u,k*15,25.4],[u,k*16,15.1]]){
-      seats.push([x,f.y,d])
-      box(x,d,f.y+.25,2.78,.5,.58,null,true)
-      for(let j=-2;j<=2;j++)box(x,d+j*.114,f.y+.46,2.78,.1,.106,oak)
-      for(const sign of sides)box(x+sign,d,f.y+.21,.13,.42,.5,bronze)
-      f.furniture.push([x,-d,2.78,.58])
-    }
+    bench(g,k*8.32,7.46)
+    bench(u,k*15,25.4)
+    if(k>0)bench(u,16,15.1)
     for(const x of [9,19]){
       box(k*x,18.9,(H+top)/2,.85,top-H,.85,stone,true)
       for(const d of [11.3,22]){
@@ -228,11 +251,14 @@ function visitor(world,local){
     }
   }
   const slider=(leaf,v=leaf.open)=>leaf.a+leaf.k*(span/4+v*span/2)
-  for(const l of leaves)obstacles.push([slider(l,1),0,track,span/2,2.88,.085])
+  const opened=obstacles.concat(leaves.map(l=>[slider(l,1),0,track,span/2,2.88,.086]))
+  for(const l of leaves)obstacles.push(l.bounds=[slider(l),0,track,span/2,2.88,.086])
+  const reviewObstacles=()=>leaves.every(l=>l.hit&&l.mesh?.parent)?opened:obstacles
   let floor,terrain,origin,last=0
   function sync(){
     for(const leaf of leaves){
       const x=slider(leaf)
+      leaf.bounds[0]=x
       if(leaf.mesh)leaf.mesh.position.x=x
       if(leaf.hit){
         const [a,b]=world(x,track)
@@ -253,8 +279,14 @@ function visitor(world,local){
     }
     sync()
   }
-  function grade(x,z){
-    return floor+(terrain(...world(x,z))+.017-floor)*Math.max(0,(z-.2)/1.8)
+  const sill=ground=>Math.max(...axes.map(a=>ground(...world(a,0))))+.055
+  function grade(x,z,ground=terrain,base=floor){
+    const a=x<0?-4.6:4.6
+    const blend=Math.max(0,Math.min(1,(x-a)/span+.5))
+    const l=ground(...world(a-span/2,2)),r=ground(...world(a+span/2,2))
+    const t=Math.max(0,Math.min(4,2*z)),j=Math.min(3,Math.floor(t))
+    // Same diagonal as the quad from near left to far right.
+    return base+(l+.017-base)*t/4+(r-l)*(j*blend+Math.min(blend,t-j))/4
   }
   return {id,door,entryId:id+'-main',edgeHall:true,approach:4,pitch:-.06,
     wall(){},roof(){return null},splitContact:()=>true,tickEntry:update,
@@ -280,14 +312,22 @@ function visitor(world,local){
       const [x,z]=local(px,pz),h=level(x,-z)
       if(h==null||z>=track||Math.abs(y+terrain(door.x,door.z)-floor-h)>1.65)return
       const on=stair(x,-z),f=(on?-z<mid:h===0)?g:u
-      return {name,building:id,plans,obstacles,outline:true,id:f.id,x,z,planAngle:-angle,
+      return {name,building:id,plans,obstacles,reviewObstacles,outline:true,id:f.id,x,z,planAngle:-angle,
         room:on?(x<0?'West stairs':'East stairs'):f.rooms[0].name}
     },
     interior(b,{ground,store,offset,solid}){
       terrain=ground;origin=offset
-      floor=Math.max(...axes.map(a=>ground(...world(a,0))))+.055
+      floor=sill(ground)
       for(const d of doors)b.doors.push({...d,y:floor})
       if(!store)return
+      const base=floor
+      for(const a of axes){
+        const [x,z]=world(a,1)
+        const edges=[base,...sides.map(k=>grade(a+k*span/2,2,ground,base))]
+        store.add(solid(offset.x+x,offset.z+z,span/2,1,angle,offset.y+Math.min(...edges)-.18,
+          offset.y+Math.max(...edges),'floor',{noGrip:true,
+          sampleTop(px,pz){return offset.y+grade(...local(px-offset.x,pz-offset.z),ground,base)}}))
+      }
       for(const p of [...blocks,...decks]){
         const [x,z]=world(p.x,p.z),y=offset.y+floor+p.y
         store.add(solid(offset.x+x,offset.z+z,p.w/2,p.t/2,angle,y-p.h/2,y+p.h/2,
@@ -301,17 +341,17 @@ function visitor(world,local){
       update(true)
       sync()
     },
-    drawElevation(b,{i,box,quad,T,parent,signs}){
+    drawElevation(b,{i,box,quad,T,parent,signs,ground=terrain}){
       if(i!==0)return true
-      const base=floor??b.base
+      const base=ground?sill(ground):b.base
       for(const p of pieces){
         const [x,z]=world(p.x,p.z)
         box(x,base+p.y,z,p.w,p.h,p.t,angle,p.color)
       }
-      if(terrain){
+      if(ground){
         function pt(x,t){
           const [a,b]=world(x,t)
-          return [a,grade(x,t),b]
+          return [a,grade(x,t,ground,base),b]
         }
         for(const a of axes)for(let j=0;j<4;j++){
           const l=a-span/2,r=a+span/2,t=j*.5
@@ -352,22 +392,33 @@ function visitor(world,local){
         part(0,1.06,span/2,.055,.048,steel)
       }
       sync()
-      for(const [x,y,d] of seats){
+      for(const {x,d,f,h,width,depth} of seats){
         const [a,c]=world(x,-d)
-        addBench(parent,new T.Matrix4().makeRotationY(angle).setPosition(a,base+y,c),origin)
+        const chair=new T.Matrix4().makeRotationY(angle)
+        chair.scale(new T.Vector3(1,h/.52,1))
+        chair.setPosition(a,base+f.y,c)
+        addBench(parent,chair,origin,{get inside(){
+          const p=G.player?.pos
+          if(!origin||!p||Math.abs(p.y-origin.y-base-f.y)>.55)return false
+          const [u,v]=local(p.x-origin.x,p.z-origin.z)
+          // Keep the occupied centreline eligible when this bench streams back in.
+          return level(u,-v)===f.y&&!stair(u,-v)&&Math.abs(u-x)<=width/2+.12&&
+            (Math.abs(d+v)<=.01||(d+v>=depth/2&&d+v<1.48))
+        }})
       }
-      for(const [x,y,z] of [[0,4.35,-4.5],[-6,9,-17],[6,9,-17]]){
+      for(const [x,y,z] of [lights[2],lights[11],lights[23],lights[28],lights[37]]){
         const lamp=new T.PointLight(0xffe2bc,32,12,2)
-        lamp.position.set(x,y,z)
+        lamp.position.set(x,y-.16,z)
         lamp.userData.lightSource=true
         root.add(lamp)
       }
-      const release=bindVisitSlab(terrain,parent,[X,Z,c,s],[[-10.66,10.66,0,front],[-22.8,22.8,front,26.3]])
+      const release=bindVisitSlab(ground,parent,[X,Z,c,s],[[-10.66,10.66,0,front],[-22.8,22.8,front,26.3]])
       const covers=G.sys.rainCovers??=new Map()
       covers.set(root,[{x:0,z:-front/2,w:21.32,t:front,bottom:-.24,top:H+.24},
         {x:0,z:-17.275,w:45.6,t:18.05,bottom:-.24,top:15}])
       parent.addEventListener('removed',function dispose(){
         parent.removeEventListener('removed',dispose)
+        for(const l of leaves)if(l.mesh?.parent===root)l.mesh=null
         release?.()
         covers.delete(root)
         fixed.dispose();unit.dispose();glass.dispose();steel.dispose()

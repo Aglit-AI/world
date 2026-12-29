@@ -24,10 +24,10 @@ export function evansFaces(){
 // podium, independent of the terrain datum used by the streamed district.
 export function evansLevels(sill){
  const pitch=plan.floorSpacing;
- const first=Math.max(3.55,Math.min(4.35,plan.first-1.65-sill));
- const target=plan.first-1.65-sill;
- const second=target+Math.round((first+pitch-target)/pitch)*pitch;
- const podium=Math.max(first+3.55,Math.min(first+5.45,second));
+ // Anchor the entry deck to the surveyed podium, independently of the
+ // low west stair. The second level uses the first tower window band.
+ const first=Math.max(3.55,.12-sill);
+ const podium=Math.max(first+3.55,plan.first+pitch-1.65-sill);
  return [0,first,...Array.from({length:9},(_,i)=>podium+i*pitch)];
 }
 function fittedCourt(){
@@ -45,17 +45,22 @@ export function westCourtFace(){
 // recessed pulls. Fit that joinery to the stair pair. The slide behind
 // the outer face of the canopy is estimated, not a surveyed mechanism.
 // Keep live objects off the serializable campus door records.
-const westPairs=new WeakMap(),eastByRoot=new WeakMap();
-// The existing west venue remains the only interior owner. Berkeley ODAC
-// documents a level-one automatic opener. Paired travel is an estimate.
-export function eastDepth(){return approaches[1][1]-approaches[3][1]}
-export function eastMotion(root,t,local){
- const door=eastByRoot.get(root);
- const pair=westPairs.get(door);
+const westPairs=new WeakMap(),upperPairs=new WeakMap();
+// F1 in the west frame. x north, z east. ODAC confirms the north and
+// east entries. South follows the game marker. Leaf travel estimated.
+export function upperEntries(){
+ const [axis,west]=approaches[3];
+ return approaches.slice(0,3).map(([u,plane],face)=>({
+  face,x:face===1?0:axis-plane,z:(face===1?plane:u)-west,
+  turn:(face-3)*Math.PI/2
+ }));
+}
+export function upperMotion(root,face,t,local){
+ const pair=westPairs.get(upperPairs.get(root)?.[face]);
  for(let i=0;i<2;i++){
   const v=(i?1:-1)*(.6+1.23*t);
   pair?.[i](.13,v);
-  local?.[i](-.13,-v);
+  local?.[i](.13,v);
  }
 }
 function westPair(door,parent,store,offset){
@@ -63,7 +68,7 @@ function westPair(door,parent,store,offset){
  // drawHall stages contacts with Array.push. doorLeaf needs the solid.
  const staged=store&&{add(q){store.add(q);return q}};
  const pair=[-1,1].map(side=>{
-  const id=door.evansEast?'campus-slot-5-east/'+(side<0?'north':'south'):'campus-slot-5-west/'+(side<0?'south':'north');
+  const id=door.evansWest?'campus-slot-5-west/'+(side<0?'south':'north'):'campus-slot-5-'+door.evansSide+'/'+side;
   const trim=miniature(),lites=miniature(),components=[];
   const bronze=0x302b2b;
   for(const j of [-1,1])trim.box(bronze,0,1.38,j*.542,.094,2.72,.106);
@@ -81,7 +86,7 @@ function westPair(door,parent,store,offset){
   leaf.name=id;
   leaf.rotation.y=yaw;
   const glass=sheet(lites,leaf,components);
-  glass.userData.glazing.evidence=door.evansEast?'Evans east opener, ODAC. Leaf construction estimated.':'Evans Hall west entrance, ODAC. Tint estimated.';
+  glass.userData.glazing.evidence=!door.evansWest?'Evans level one, leaf construction estimated.':'Evans Hall west entrance, ODAC. Tint estimated.';
   const contact=staged&&doorLeaf(staged,offset.x+door.x,offset.y+door.y,offset.z+door.z,yaw);
   return (u,v)=>{
    leaf.position.set(door.x+c*u+s*v,door.y,door.z-s*u+c*v);
@@ -159,9 +164,15 @@ export function fittedHall(b,{parent,box,store,offset,ground,compactGraphics}){
  const westAngle=angle+3*Math.PI/2;
  const westY=ground(wx+5.64*Math.sin(westAngle),wz+5.64*Math.cos(westAngle))+.978;
  const sill=westY-Y;
- plate(x0,x1,z0,z0+.24,-Infinity,H);
- plate(x0,x1,z1-.24,z1,-Infinity,H);
  const east=sill+evansLevels(sill)[1],doorPlane=approaches[1][1];
+ for(const face of [0,2]){
+  const [mid,edge]=approaches[face];
+  const a=face===0?z1-.24:edge,b=face===0?edge:z0+.24;
+  plate(x0,mid-1.2,a,b,-Infinity,H);
+  plate(mid+1.2,x1,a,b,-Infinity,H);
+  plate(mid-1.2,mid+1.2,a,b,-Infinity,east);
+  plate(mid-1.2,mid+1.2,a,b,east+2.76,H);
+ }
  plate(x1-.24,x1,z0,axis-1.2,-Infinity,H);
  plate(doorPlane-.14,doorPlane,axis-3.1,axis-1.2,east,east+2.76);
  plate(doorPlane-.14,doorPlane,axis+1.2,axis+3.1,east,east+2.76);
@@ -184,14 +195,16 @@ export function fittedHall(b,{parent,box,store,offset,ground,compactGraphics}){
  b.ridges=[];
  for(const [face,[u,plane,width]] of approaches.entries()){
   const [a,c]=face%2?site(plane,u):site(u,plane);
-  b.doors.push({x:a,z:c,primary:face===3,normal:angle+face*Math.PI/2,length:face===3||face===1?2.4:width,
-    ...(face===1?{y:Y+east,evansEast:true,openShell:true,doorType:'sliding'}:{}),
+  b.doors.push({x:a,z:c,primary:face===3,normal:angle+face*Math.PI/2,length:2.4,
+    ...(face!==3?{y:Y+east,evansSide:['south','east','north'][face],evansEast:face===1,openShell:true,doorType:'sliding'}:{}),
     ...(face===3?{y:westY,glazedEntry:true,evansWest:true,interiorRoot:true,openShell:true,doorType:'sliding'}:{})});
-  if((face===1||face===3)&&parent)westPair(b.doors.at(-1),parent,store,offset);
+  if(parent)westPair(b.doors.at(-1),parent,store,offset);
  }
  const root=b.doors.at(-1);
- eastByRoot.set(root,b.doors.at(-3));
- eastMotion(root,0);
+ const upper=b.doors.slice(-4,-1);
+ upperPairs.set(root,upper);
+ Object.defineProperty(root,'evansLandings',{value:upper});
+ for(let face=0;face<3;face++)upperMotion(root,face,0);
  const rgb=(red,green,blue)=>(Math.round(red)<<16)|(Math.round(green)<<8)|Math.round(blue);
  // One double-sided batch for both faces of each real opening. The
  // staging parent is committed only after this entire hall succeeds.
@@ -200,7 +213,7 @@ export function fittedHall(b,{parent,box,store,offset,ground,compactGraphics}){
   components.push({id:'campus-slot-5/'+id,first:components.length*6,count:6,collision:'solid'});
   panes.surface(1,1,(u,v)=>{
    const [a,b]=site(x+(2*u-1)*dx,z+(2*u-1)*dz);
-   return [a,Y+y+(v-.5)*h,b,0x86a6b4];
+   return [a,Y+y+(v-.5)*h,b,0x657379];
   },false);
  }
  for(const side of [-1,1]){
@@ -218,6 +231,9 @@ export function fittedHall(b,{parent,box,store,offset,ground,compactGraphics}){
  if(parent){
   if(panels.length)castPanels(parent,panels,X,Y,Z,angle);
   const glass=sheet(panes,parent,components);
+  // Mild neutral absorption. Bright blinds and deep reveals vary by bay.
+  glass.material.opacity=.18;
+  glass.userData.glazing.visibility=.82;
   glass.name='Evans Hall · exterior glass';
   glass.userData.glazing.evidence='Evans Hall fitted survey and west entrance reference, glazing tint estimated';
  }
@@ -300,7 +316,7 @@ function expand(plan,coarse,pane) {
    let back=f===3&&Math.abs(j-4)===1?-1.39:-ins-.6;
    const westDoor=f===3&&j===4;
    const podium=f===3&&Math.abs(j-4)>=1&&Math.abs(j-4)<=2;
-   const eastDoor=f===1&&j===Math.floor(n/2);
+   const upperDoor=f!==3&&j===Math.floor(n/2);
    const bottom=westDoor?plan.sill+3.03:base;
    const tone=mul(stone,.972+.025*random()),spread=bay*(paired?.65:.52);
    const label=['south','east','north','west'][f]+'/bay-'+(j+1);
@@ -313,10 +329,13 @@ function expand(plan,coarse,pane) {
    };
    let bottomOfWall=bottom;
    const sill=Math.max(2.6,first+opening*.7);
-   if(eastDoor){
+   if(upperDoor){
     const floor=plan.sill+evansLevels(plan.sill)[1];
-    fill(base,floor);
-    jambs(floor,floor+2.76,2.4);
+    // The lobby tile owns the finish. Keep solid backing under the
+    // doorway even while the interior loads, clear of the tile surface.
+    const backing=floor-.04;
+    fill(base,backing);
+    jambs(backing,floor+2.76,2.4);
     bottomOfWall=floor+2.76;
     for(const sign of [-1,1])
      at(u+sign*1.24,floor+1.38,v,.08,2.76,.15,deep,'windowFrame');
@@ -422,7 +441,7 @@ function expand(plan,coarse,pane) {
         ww-(paired?.05:.1),.05,.08,deep,'windowFrame');
     }
    }
-   if(westDoor||eastDoor)continue;
+   if(westDoor||upperDoor)continue;
    at(u,sill-.07,v+.38,bay,.33,.84,light);
    at(u,sill-.39,v+.22,bay,.28,.47,metal);
    for(const dx of [-.37,-.18,0,.18,.37])at(u+dx*bay,(sill-1)/2,v+.06,.12,sill-.12,.21,metal);
@@ -449,7 +468,7 @@ function expand(plan,coarse,pane) {
 // Columns are measured bay centre, wall plane, clear span and local grade change.
 // Elevation relief in the game differs from the scan. Solve the last tread
 // against the active terrain so the stairs still meet the path after streaming.
-const approaches=[[-.14,28.72,12.4,.30],[.41,plan.x1+plan.faces[1][1][4][0],5.53,0],[-.14,-27.24,15.3,1.50],[.41,-18.79,5.53,.28]];
+const approaches=[[-.135,plan.z1+plan.faces[0][1][3][0],12.4,.30],[.41,plan.x1+plan.faces[1][1][4][0],5.53,0],[-.135,plan.z0-plan.faces[2][1][3][0],15.3,1.50],[.41,-18.79,5.53,.28]];
 // The lower west lobby has its own threshold below the main floor. The
 // apron, concrete cheeks and stairs all reference the grade at the last step.
 function westLobby({point,grade,angle,slab,top,store,offset,signs,compact}){
@@ -551,9 +570,9 @@ export function hallApproaches(ground,group,box,quad,store,offset,signs,compact)
   const point=(a,d)=>[mx+a*nz+d*nx,mz-a*nx+d*nz];
   const grade=(a,d)=>ground(...point(a,d));
   const west=face===3,front=face===0;
-  const Y=west?westY:face===1?eastY:p.base-96+.025;
+  const Y=west?westY:eastY;
   const outer=Y-grade(0,4.8);
-  if(!Number.isFinite(outer)||(face!==1&&outer<.075))continue;
+  if(!Number.isFinite(outer))continue;
   const split=outer>5.6,apron=west?3.6:front?4.35:split?5.2:2.95,half=width/2;
   const slab=(a,d,w,l,high,low,tone)=>{
    const [x,z]=point(a,d);
@@ -564,8 +583,7 @@ export function hallApproaches(ground,group,box,quad,store,offset,signs,compact)
   slab(0,(apron-.16)/2,width,apron+.16,Y-.09,landing,stone);
   // The mounted west lobby slab begins exactly at d=0. Keep the buried
   // overlap for support, but end the flush finish at the same seam.
-  if(west||face===1)slab(0,apron/2,width+.08,apron,Y,Y-.09,west?0xa86c58:edge);
-  else slab(0,(apron-.16)/2,width+.08,apron+.18,Y,Y-.09,edge);
+  slab(0,apron/2,width+.08,apron,Y,Y-.09,west?0xa86c58:edge);
   if(front){
    // Connect the flights to a continuous, heavy podium. Leave the centre
    // clear from the southern walk all the way to the upper landing.
@@ -691,4 +709,10 @@ export function hallApproaches(ground,group,box,quad,store,offset,signs,compact)
   }
   return y;
  }
+}
+
+// Keep existing visitor modules compatible during a rolling Dev reload.
+export function eastDepth(){return upperEntries()[1].z}
+export function eastMotion(root,t,local){
+  upperMotion(root,1,t,local?.map(move=>(u,v)=>move(-u,-v)));
 }

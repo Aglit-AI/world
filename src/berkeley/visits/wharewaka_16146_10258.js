@@ -13,6 +13,8 @@
 // https://images.myguide-cdn.com/wellington/companies/karaka-cafe/large/karaka-cafe-389748.jpg
 // https://www.bestrestaurants.nz/media/ngcmrxui/karaka-cafe.webp
 // Public lagoon entrance, glass, terrace, timber screens and pendants supported.
+// Operator Christmas notice checked 2026-12-28: reopens 6 Jan 2027.
+// This depicts regular service. Movable seating spacing is inferred.
 // Facet choice, swing, finish, counter, bay depths and grade are estimates.
 // The upper function rooms, internal stairs and harbourside doors are outside
 // this single-level visit. Retain Kupe Group (harbour-2623038796) separately.
@@ -74,7 +76,7 @@ function cafe({L,R,E,angle,world,local,folded,rim}){
   const holes=rim.slice(1)
   const within=(x,z)=>x>=L&&x<=R&&z<=0&&z>=-depth&&!holes.some(h=>contains(h,...world(x,z)))
   const pieces=[],glass=[],blocks=[],seats=[],lamps=[],obstacles=[]
-  const plan={id:'LG',floorLabel:'LG',building:id,revision:1,y:0,estimated:true,partial:true,
+  const plan={id:'LG',floorLabel:'LG',building:id,revision:2,y:0,estimated:true,partial:true,
     mapOrigin:'generated-collision',rooms:[{id:'dining',name:'Whairepo Café',kind:'hall',
       x:L,z:-depth,w:R-L,d:depth,estimated:true}],doors:[[0,0,width,0]],footprints:[],furniture:[],
     features:[{kind:'exit',id:'lagoon',name:'Lagoon terrace',x:0,z:0,outdoors:true,publicEntry:true,to:[]},
@@ -121,26 +123,30 @@ function cafe({L,R,E,angle,world,local,folded,rim}){
     const x=R-.48
     add(x,.25,z,.69,.5,2.78,iron)
     add(x+.28,.84,z,.14,.77,2.78,iron)
-    item(x,z,.69,2.78,.51)
-    seats.push([x,z,-1,2.78])
+    item(x,z,.69,2.78,.50)
+    add(x+.28,.8625,z,.14,.725,2.78,null,true)
+    seats.push({x,z,sign:-1,w:2.78,h:.5,booth:true})
   }
   function table(x,z,outdoor=false,booth=false){
-    const d=booth?1.86:1.08
+    const d=booth?1.58:1.08
     add(x,.76,z,.94,.08,d,outdoor?wood:ivory)
     add(x,.36,z,.12,.72,.12,iron)
     add(x,.045,z,.59,.09,.59,iron)
     item(x,z,.94,d,.8)
     for(const sign of booth?[-1]:signs){
-      const u=x+sign*.82
+      const u=x+sign*1.04
       add(u,.47,z,.5,.1,.57,oak)
       add(u+sign*.22,.72,z,.065,.55,.56,wood)
       for(const q of signs)add(u,.21,z+q*.22,.36,.42,.045,iron)
       item(u,z,.5,.57,.52)
-      seats.push([u,z,-sign,.62])
+      add(u+sign*.22,.7575,z,.065,.475,.56,null,true)
+      seats.push({x:u,z,sign:-sign,w:.57,h:.52,outdoor})
     }
   }
   for(const x of [-4,4.2,8.65])for(const z of [-2.65,-5.95])table(x,z)
-  for(const z of [-2.7,-5.65,-8.6])table(R-1.36,z,false,true)
+  // End access between tabletops 2.95 - 1.58 = 1.37. Leave
+  // 2.37 - .47 - .48 - .345 = 1.075 m along the banquette.
+  for(const z of [-2.7,-5.65,-8.6])table(R-2.37,z,false,true)
   for(const x of [4.15,9.05,13.15])table(x,2.78,true)
   // Counter, oak backdrop and dark shelving from the current operator's photo.
   item(.35,-10.38,9.4,2.44,1.18)
@@ -153,8 +159,23 @@ function cafe({L,R,E,angle,world,local,folded,rim}){
   }
   for(const y of [1.32,1.92,2.55])add(.3,y,-11.19,8.96,.08,.46,iron)
   for(let i=0;i<23;i++)add(-3.7+i*.34,2.08,-11.2,.17,.24,.17,i%3?ivory:stone)
+  // Café service display, inside the counter envelope. Small servings sit
+  // on the tray, with the timber shelves visible through the glazing.
+  add(2.72,1.225,-9.74,2.92,.09,.96,oak)
+  add(2.72,1.62,-9.29,2.92,.70,.03,'glass',true)
+  for(const sign of signs){
+    add(2.72+sign*1.445,1.62,-9.7625,.03,.70,.915,'glass',true)
+    add(2.72+sign*1.42,1.62,-9.335,.05,.70,.05,iron)
+  }
+  add(2.72,1.995,-9.74,2.92,.05,.96,iron,true)
+  add(2.72,1.635,-9.75,2.88,.03,.82,'glass')
+  for(const y of [1.27,1.65])for(let j=0;j<6;j++){
+    const x=1.57+j*.46
+    add(x,y+.018,-9.64,.38,.036,.36,ivory)
+    for(let k=0;k<=j%3;k++)add(x,y+.061+k*.05,-9.64,.18,.05,.18,oak)
+  }
   for(const x of [-2.7,.3,3.3]){
-    add(x,3.92,-9.4,.03,1.3,.03,iron)
+    add(x,3.915,-9.4,.03,1.37,.03,iron)
     add(x,3.1,-9.4,.31,.26,.31,LANTERN)
     lamps.push([x,3.1,-9.4])
   }
@@ -192,10 +213,18 @@ function cafe({L,R,E,angle,world,local,folded,rim}){
     return {yaw,x:sign*leafWidth*(1-.5*Math.cos(yaw)),z:sign*leafWidth*.5*Math.sin(yaw)}
   }
   let floor,origin,terrain,open=0,last=0
-  function grade(x,z){
+  function datum(ground){
+    let y=ground(dx,dz)
+    for(let i=0;i<=12;i++)for(let j=0;j<=7;j++){
+      const x=L+(R-L)*i/12,z=-depth*j/7
+      if(within(x,z))y=Math.max(y,ground(...world(x,z)))
+    }
+    return y+.065
+  }
+  function grade(x,z,ground=terrain,base=floor){
     const u=Math.max(0,Math.min(1,Math.max((x-E)/4,(z-4.4)/2.6,(L+2-x)/2,-z/2)))
     const [a,b]=world(x,z)
-    return floor+(terrain(a,b)+.016-floor)*u
+    return base+(ground(a,b)+.016-base)*u
   }
   function sync(){
     if(projected!==open){
@@ -224,6 +253,7 @@ function cafe({L,R,E,angle,world,local,folded,rim}){
     last=now
     const [x,z]=local(p.x-origin.x,p.z-origin.z)
     const target=Math.abs(x)<2.45&&z>-3.7&&z<4.8&&Math.abs(p.y-floor-origin.y)<2.8?1:0
+    if(open===target)return
     open+=Math.max(-dt*2.8,Math.min(dt*2.8,target-open))
     sync()
   }
@@ -283,17 +313,12 @@ function cafe({L,R,E,angle,world,local,folded,rim}){
     },
     interior(host,{ground,store,solid,offset}){
       terrain=ground;origin=offset
-      floor=ground(dx,dz)
-      for(let i=0;i<=12;i++)for(let j=0;j<=7;j++){
-        const x=L+(R-L)*i/12,z=-depth*j/7
-        if(within(x,z))floor=Math.max(floor,ground(...world(x,z)))
-      }
-      floor+=.065
+      floor=datum(ground)
       host.doors.push({...door,y:floor})
       if(!store)return
       for(const p of blocks){
         const [x,z]=world(p.x,p.z),y=origin.y+floor+p.y
-        store.add(solid(origin.x+x,origin.z+z,p.w/2,p.d/2,angle,y-p.h/2,y+p.h/2,'wall'))
+        store.add(solid(origin.x+x,origin.z+z,p.w/2,p.d/2,angle,y-p.h/2,y+p.h/2,p.y+p.h/2<=0?'floor':'smooth',{noGrip:true}))
       }
       for(const leaf of leaves){
         const p=hinge(leaf.sign,open),[x,z]=world(p.x,p.z)
@@ -302,16 +327,16 @@ function cafe({L,R,E,angle,world,local,folded,rim}){
       }
       sync()
     },
-    drawElevation(host,{i,T,parent,box,quad,base,signs:labels}){
+    drawElevation(host,{i,T,parent,box,quad,base,ground=terrain,signs:labels}){
       if(!folded.has(i))return false
       if(i!==folded.values().next().value)return true
-      const level=floor??base
+      const level=ground?datum(ground):base
       for(const p of pieces){
         const [x,z]=world(p.x,p.z)
         box(x,level+p.y,z,p.w,p.h,p.d,angle,p.tint)
       }
-      if(terrain){
-        const pt=(x,z)=>{const [u,v]=world(x,z);return [u,grade(x,z),v]}
+      if(ground){
+        const pt=(x,z)=>{const [u,v]=world(x,z);return [u,grade(x,z,ground,level),v]}
         function pave(a,b,lo,hi){
           const n=Math.ceil(b-a)
           for(let j=0;j<n;j++)for(let k=lo;k<hi;k++){
@@ -369,17 +394,36 @@ function cafe({L,R,E,angle,world,local,folded,rim}){
         const m=new T.Mesh(shade,cane)
         m.scale.y=1.48;m.position.set(x,y,z);root.add(m)
       }
-      for(const i of [1,5]){
+      for(const i of [1,3,5,8,10]){
         const [x,y,z]=lamps[i],light=new T.PointLight(0xffe5bd,14,7,2)
         light.position.set(x,y-.17,z);light.userData.lightSource=true;root.add(light)
       }
-      if(origin)for(const [x,z,sign,w] of seats){
+      if(origin)for(const {x,z,sign,w,h,booth,outdoor} of seats){
         const [a,c]=world(x,z)
-        addBench(parent,new T.Matrix4().makeRotationY(angle+sign*Math.PI/2)
-          .scale(new T.Vector3(w/2.78,1,1)).setPosition(a,level,c),origin)
+        const chair=new T.Matrix4().makeRotationY(angle+sign*Math.PI/2)
+          .scale(new T.Vector3(w/2.78,h/.52,1)).setPosition(a,level,c)
+        addBench(parent,chair,origin,{get inside(){
+          const p=G.player?.pos
+          if(!p||!origin||Math.abs(p.y-origin.y-level)>.56)return false
+          const [u,v]=local(p.x-origin.x,p.z-origin.z)
+          if(outdoor?!(v>0&&apron(u,v)):!within(u,v))return false
+          const forward=sign*(u-x),side=Math.abs(v-z)
+          // Include the cushion centreline for seated stream reattachment.
+          if(Math.abs(forward)<.025&&side<=w/2)return true
+          // Approach long seats along the front aisle, individual chairs
+          // from either side without crossing their backs or tabletops.
+          return booth?forward>=.345&&forward<=1.37&&side<=w/2:
+            side>=.285&&side<=1.19&&forward>=-.27&&forward<=.30
+        }})
       }
-      fixed.addEventListener('dispose',()=>{
-        fixed.geometry.dispose();pane.dispose();steel.dispose();foil.dispose();cladding.dispose()
+      const covers=G.sys.rainCovers??=new Map()
+      covers.set(root,[{x:centre,z:-depth/2,w:R-L,t:depth,bottom:-.2,top:4.84}])
+      parent.addEventListener('removed',function dispose(){
+        parent.removeEventListener('removed',dispose)
+        covers.delete(root)
+        for(const l of leaves)if(l.mesh?.parent===root)l.mesh=null
+        fixed.dispose()
+        unit.dispose();pane.dispose();steel.dispose();foil.dispose();cladding.dispose()
         shade.dispose();cane.dispose()
       })
       return true

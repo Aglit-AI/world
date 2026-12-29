@@ -183,7 +183,9 @@ function makeWater() {
 let wildContacts = [];
 const WILD = { tree: [['tree_round_a', 0.96], ['tree_round_c', 1.0]], blossom: [['tree_round_a', 0.76, { alt: true }]], bush: [['bush', 0.8]], flowerbush: [['bush_flowers', 0.78, { accent: 1 }]], rock: [['rock_a', 0.42], ['rock_c', 0.36]], flowers: [['flower_a_group', 0.4, { accent: 0 }], ['flower_b_group', 0.33, { accent: 2 }]], fern: [['fern', 0.58]] };
 const KIND = { tree: 'tree', blossom: 'tree', bush: 'bush', flowerbush: 'bush', rock: 'rock', flowers: 'flower', fern: 'plant' };
+let wildReady = false;
 function makeWild() {
+  wildReady = true;
   for (const kind in WILD) WILD[kind].forEach(([key, scale, o], n) => { if (!kitHas(key)) return; const big = KIND[kind] === 'tree', small = kind === 'flowers' || kind === 'fern'; wildSets.push({ kind, n, of: WILD[kind].length, scale, set: new KitSet(group, key, { kind: KIND[kind], cap: 40, ground, near: big ? 24 : small ? 16 : 20, far: big ? 420 : small ? 85 : 170, shadow: !small, ink: kind === 'rock', ...o }) }); });
   if (kitHas('rock_b')) rocks = new KitSet(group, 'rock_b', { kind: 'rock', cap: 160, ground, near: 30, far: 130, ink: false });
 }
@@ -217,17 +219,20 @@ export const gateSolids = (add) => { add.circle(POST.x, POST.z, 0.4); for (const
 export function init(ctx, thePlot, natural) {
   plot = thePlot; renderer = ctx.renderer; stage = ctx.stage; main = stage.ground; if (!main) throw new Error('the island has no painted ground');
   around = new Float32Array(TN * TN); for (let j = 0; j < TN; j++) for (let i = 0; i < TN; i++) around[j * TN + i] = natural(X0 + i, Z0 + j);
-  makeGround(); makeMesh(); makeWater(); makeWild(); makePost(); const u = ground.uniforms; for (const k of ['GL', 'GS', 'GN', 'TL', 'TS', 'HT', 'GR', 'HG']) LAWN_HOME['h' + k].value = u['u' + k].value;     // the island's lawn reads the lot's ground inside the box
-  onRestored(renderer, repaint); group.visible = false; ctx.scene.add(group); writeLand(); bake();                  // compiles the bake now, while the game is loading
+  makeGround(); makeMesh(); makeWater(); if (!G.sys.real) makeWild(); makePost(); const u = ground.uniforms; for (const k of ['GL', 'GS', 'GN', 'TL', 'TS', 'HT', 'GR', 'HG']) LAWN_HOME['h' + k].value = u['u' + k].value;     // the island's lawn reads the lot's ground inside the box
+  onRestored(renderer, repaint); group.visible = false; ctx.scene.add(group); writeLand(); if (G.sys.real) repaint(); else bake();
 }
 /** Show the homestead or give the lot back to the plain island. */
 export function setLive(v) { live = v; group.visible = v; if (v) LAWN_HOME.uBox.value.set(HOME_LOT.x0, HOME_LOT.z0, HOME_LOT.x1, HOME_LOT.z1); else LAWN_HOME.uBox.value.set(0, 0, 0, 0); if (!v) G.env.falls = 0; }
 /** Bring the picture up to date with the plot. change: as returned by plot.apply, or { all: true }. */
 export function rebuild(change) {
-  const t = performance.now(), land = change.all || change.land || change.houses.length; if (land) { writeLand(); writeWater(); writeFalls(); } if (land || change.wild) writeWild(); sortT = 0; repaint(); if (change.all) { bake(); } stats.updateMs = performance.now() - t;
+  const t = performance.now(), land = change.all || change.land || change.houses.length; if (land) { writeLand(); writeWater(); writeFalls(); } if (wildReady && (land || change.wild)) writeWild(); sortT = 0; repaint(); if (change.all && !G.sys.real) { bake(); } stats.updateMs = performance.now() - t;
 }
 export function update(dt, tending) {
-  if (!live) return; clock.value = (clock.value + dt) % 3600; bakeWait -= dt; if (bakeDue && bakeWait <= 0) bake();
+  // Keep plot changes live on Earth. Only the island uses these GPU resources.
+  if (!live || G.sys.real) return;
+  if (!wildReady) { makeWild(); writeWild(); repaint(); }
+  clock.value = (clock.value + dt) % 3600; bakeWait -= dt; if (bakeDue && bakeWait <= 0) bake();
   const c = G.three.camera.position, dx = Math.max(HOME_LOT.x0 - c.x, 0, c.x - HOME_LOT.x1), dz = Math.max(HOME_LOT.z0 - c.z, 0, c.z - HOME_LOT.z1), d = Math.hypot(dx, dz);
   sortT -= dt; if (sortT <= 0) { sortT = tending ? 0.12 : 0.25; const far = d > 260, clear = tending ? 4 : 0; for (const s of wildSets) { s.set.group.visible = !far; if (!far) s.set.sort(c.x, c.y, c.z, KIND[s.kind] === 'tree' ? clear : 0); } if (rocks) { rocks.group.visible = !far; if (!far) rocks.sort(c.x, c.y, c.z); } waterGroup.visible = d < 260; }
   const look = stage.getLook(), w = look.time ? look.time.window : 0, u = lampMat.userData.look.u.uEmis.value, l = P.lin('#ffdc94'); u.set(l[0], l[1], l[2]).multiplyScalar(0.12 + 1.35 * w);

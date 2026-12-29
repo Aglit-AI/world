@@ -97,10 +97,12 @@ export function dressStudent(id,name,role,m,index,look){
     Object.assign(m.outfit,{trim:'#ffd84c',accent:'#42e6c5',bottom:'#4439ad',boots:'#e54160'});
     Object.assign(m.pattern,{face:'rounds',coat:'blazer',cut:'spikes',jaw:'angular',fringe:'side'});
   }
+  // Venue jackets use woven contrast bands in the existing garment atlas.
+  if(look.trim)Object.assign(m.outfit,{trim:look.trim,accent:look.trim,boots:'#f6f1df'});
   const jacket=role==='study'||role==='dance'||role==='walk'||role==='meet';
   const spec={
     base,head:base==='M'?1.06:1.08,hair,
-    fabric:poppy?spectrum:undefined,
+    fabric:poppy?spectrum:look.trim?[[0,top],[.72,top],[.73,look.trim],[.78,look.trim],[.79,top],[1,top]]:undefined,
     lower:skirt?'skirt':poppy||performance||role==='dance'?'coat':'none',
     len:poppy?.77:skirt ? .49 : .61,sleeve:poppy?'cuffed':active||role==='fishing'?'rolled':'cuffed',
     shirt:performance?top:'#fcf2db',front:performance?'officer':jacket||role==='balance'?'open':'buttons',
@@ -127,6 +129,12 @@ export function dressStudent(id,name,role,m,index,look){
       }
     }
   };
+  if(id==='thrive_nico'||id==='thrive_jo'){
+    Object.assign(m.pattern,{coat:'varsity',boot:'laced',lower:'tapered'});
+    Object.assign(spec,{front:'buttons',shirt:top,collar:true,lower:'none',sleeve:'cuffed'});
+    spec.fabric=[[0,top],[.1,top],[.11,look.trim],[.15,look.trim],[.16,top],
+      [.72,top],[.73,'#fffdf2'],[.75,'#fffdf2'],[.76,look.trim],[.81,look.trim],[.82,top],[1,top]];
+  }
   if(pickup)breakSide(m,spec);
   registerFolk(id,spec);
 }

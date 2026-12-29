@@ -95,7 +95,7 @@ function visit(rim,yard,world,local){
   }
   for(let i=0;i<yard.length;i++)if(garden(i))yard[i][0]=yard[(i+1)%yard.length][0]=-25
   const rooms=[],features=[],doors=[],obstacles=[],pieces=[],blocks=[],slabs=[],panes=[],seats=[],lights=[]
-  const plan={id:'1',building:id,floorLabel:'Niveau 1',y:0,source,revision:2,
+  const plan={id:'1',building:id,floorLabel:'Niveau 1',y:0,source,revision:3,
     estimated:true,partial:true,excerpt:true,trainingEligible:false,mapOrigin:'generated-collision',
     rooms,features,doors,footprints:[],furniture:[],windows:[],stairs:[],lifts:[]}
   const plans=[plan]
@@ -158,7 +158,7 @@ function visit(rim,yard,world,local){
       wall(x,x+.15,d,d+r.d)
     }
     for(const x of [r.x+.45,r.x+r.w-.45])add(x,d+r.d/2,.004,.13,.008,r.d,rose)
-    for(let j=1;j<r.d;j++)add(r.x+r.w/2,d+j,.003,r.w,.006,.016,'#b7a886')
+    if(r.name!=='Galerie Nord')for(let j=1;j<r.d;j++)add(r.x+r.w/2,d+j,.003,r.w,.006,.016,'#b7a886')
   }
   for(const [a,b,d] of [[-6.6,-2,6],[5,9.3,6],[-6.6,9.3,21],[-34,-6.6,7.88],[-34,-29.8,19.8],[-27.4,-6.6,19.8],
     [-30.7,-25,30.3],[-26.5,-25,28.1],
@@ -191,9 +191,46 @@ function visit(rim,yard,world,local){
     add(x,8.16,2,2.34,2.64,.08,'#82969a')
     for(let j=0;j<6;j++)add(x-1+j*.4,8.23,1.4,.4,1.16+.7*Math.sin(x+j),.06,j%2?rose:'#635943')
     add(x,18.8,4,.65,8,.65,stone,'wall')
-    add(x,12,6.7,.62,.25,.62,LANTERN)
+    add(x,12,7.45,.034,1.1,.034,gold)
+    add(x,12,6.77,.62,.26,.62,LANTERN)
     lights.push([x,6.52,-12])
   }
+  // Galerie Nord, upper floor. Musée des Beaux-Arts de la Ville de Paris.
+  // https://www.petitpalais.paris.fr/explorer/le-petit-palais/lhistoire-du-petit-palais
+  // https://www.cestee.com/images/35/83/163583-2560.jpeg
+  // https://www.parismusees.paris.fr/sites/default/files/styles/visuel_principal_mobile/public/2019-01/galerie_sculptures.jpg?h=edbd182b&itok=m7bPAXDv
+  // Mosaic running bands, coffer ribs and the mint-and-ebony base of
+  // the Barrias group. Interpretive scale within the existing bay.
+  const gx=-20.4,gd=13.8
+  for(const k of signs){
+    for(const [off,width,col] of [[2.14,.065,iron],[2.39,.38,rose],[2.65,.085,iron],
+      [4.35,.08,iron],[4.59,.36,stone],[4.83,.055,rose]])
+      add(gx,gd+k*off,.006,26.72,.012,width,col)
+    for(let i=0;i<37;i++)add(gx+(i-18)*.72,gd+k*2.39,.014,.085,.004,.36,ivory)
+    for(const [y,h,t,col] of [[.22,.44,.22,'#473d38'],[5.61,.22,.36,stone],
+      [5.79,.14,.48,ivory],[5.91,.1,.53,gold]])
+      add(gx,gd+k*5.66,y,26.72,h,t,col)
+  }
+  for(const x of [-32.6,-26.5,-20.4,-14.3,-8.2]){
+    for(const k of signs){
+      add(x,gd+k*5.43,2.73,.42,5.46,.34,ivory,'wall')
+      for(const [y,w] of [[.3,.57],[5.17,.62],[5.39,.76]])
+        add(x,gd+k*5.43,y,w,.18,.48,stone)
+    }
+    for(const d of [10.34,17.26]){
+      add(x,d,.006,.34,.012,1.58,rose)
+      for(const k of signs)add(x+k*.24,d,.006,.06,.012,1.58,iron)
+    }
+  }
+  // A single central island. Both lanes and the bend at -28.6 stay open.
+  for(const [bottom,h,w,t,col] of [[0,.14,2.42,2.08,'#29282b'],[.14,.11,2.36,2.02,iron],
+    [.25,.37,2.26,1.92,'#acc5b6'],[.62,.09,2.02,1.72,'#534a3f']])
+    add(gx,gd,bottom+h/2,w,h,t,col)
+  add(gx,gd,.355,2.42,.71,2.08,null,'fixture')
+  add(gx,gd,2.035,1.96,2.65,1.66,null,'fixture')
+  plan.footprints.push({kind:'partition',points:ring([[gx-1.21,gd-1.04],[gx+1.21,gd-1.04],
+    [gx+1.21,gd+1.04],[gx-1.21,gd+1.04]])})
+  for(const k of signs)add(gx+k*1.137,gd,.45,.014,.14,.42,ivory)
   add(1.4,55.85,-.19,3,.28,.5,null,'deck')
   // West landing and two flights, with the intermediate landing kept level.
   const rise=3.52,steps=[]
@@ -416,13 +453,16 @@ function visit(rim,yard,world,local){
     xs.sort((a,b)=>a-b)
     for(let n=1;n<xs.length;n+=2)add((xs[n]+xs[n-1])/2,d,-.13,xs[n]-xs[n-1],.26,.32,null,'deck')
   }
+  // Park the right leaf short of the exit jamb at 2.20. Allow for the
+  // half-width of the fixed frame. The entrance stays over 2 m clear.
+  const travel=1.07,openCenter=.54+travel
   const moving=signs.map(k=>{
     const row=[k*.54,0,track,1.08,2.67,.056]
     obstacles.push(row)
     return {k,row}
   })
   const reviewObstacles=()=>obstacles.slice(0,-2).concat(moving.map(({k,row,hit,group})=>
-    hit&&group?[k*1.78,0,track,1.08,2.67,.056]:row))
+    hit&&group?[k*openCenter,0,track,1.08,2.67,.056]:row))
   let floor,origin,terrain,last=0,slide=0
   function update(){
     const p=G.player?.pos
@@ -436,7 +476,7 @@ function visit(rim,yard,world,local){
     if(slide===target)return
     slide+=Math.max(-amount,Math.min(amount,target-slide))
     for(const leaf of moving){
-      const a=leaf.row[0]=leaf.k*(.54+1.24*slide)
+      const a=leaf.row[0]=leaf.k*(.54+travel*slide)
       if(leaf.group)leaf.group.position.x=a
       if(leaf.hit){
         const [u,v]=world(a,track)
@@ -459,7 +499,7 @@ function visit(rim,yard,world,local){
       light:{kind:'lamp',position,floorId:'1',color:'#ffe6bb',control:'always',groupId:id}}))],
     paved(px,pz){
       const [x,z]=local(px,pz)
-      return (z>=track&&z<=10.21&&x>=-3.7&&x<=6.7)||!!locate(x,z)
+      return (z>=track&&z<=10.21&&x>=-3.7&&x<=6.7)||inside(yard,x,z)||!!locate(x,z)
     },
     blockedAt(px,pz){
       const [x,z]=local(px,pz)
@@ -514,7 +554,7 @@ function visit(rim,yard,world,local){
       for(const p of [...blocks,...slabs]){
         const [x,z]=world(p.x,p.z),y=offset.y+floor+p.y
         store.add(solid(x+offset.x,z+offset.z,p.w/2,p.t/2,angle,y-p.h/2,y+p.h/2,
-          p.deck?'roof':'wall',{noGrip:true}))
+          p.deck?'roof':p.z<=-19.6&&p.z>=-58?'smooth':'wall',{noGrip:true}))
       }
       for(const leaf of moving){
         const [x,z]=world(leaf.row[0],track),y=offset.y+floor
@@ -547,6 +587,66 @@ function visit(rim,yard,world,local){
       const release=terrain&&bindVisitSlab(terrain,parent,[ox,oz,c,s],
         [[-6.6,9.3,6,21],[-8.9,10.95,62,75]])
       const mats=[]
+      // Arch profiles run transversely, under the existing roof. One
+      // shared indexed mesh for all five mouldings.
+      const arch=[]
+      for(let j=0;j<=32;j++){
+        const a=j*Math.PI/32
+        arch.push(new T.Vector3(0,5.91+1.86*Math.sin(a),5.53*Math.cos(a)))
+      }
+      const rib=new T.TubeGeometry(new T.CatmullRomCurve3(arch),32,.14,8,false)
+      const plaster=new T.MeshStandardMaterial({color:ivory})
+      mats.push(rib,plaster)
+      for(const x of [-32.6,-26.5,-20.4,-14.3,-8.2]){
+        const vault=new T.Mesh(rib,plaster)
+        vault.position.set(x,0,-gd)
+        root.add(vault)
+      }
+      // Small-scale study of the standing, crowned figure and reclining
+      // defender. Front faces the vestibule (+x). Sculpted folds and limbs
+      // are aligned between endpoints in metres above the plinth.
+      const clay=new T.SphereGeometry(1,14,10)
+      const patina=new T.MeshStandardMaterial({color:'#776454',roughness:.67,metalness:.22})
+      const group=new T.InstancedMesh(clay,patina,64)
+      group.position.set(gx,.71,-gd)
+      const axis=new T.Vector3(0,1,0),fit=new T.Object3D()
+      let num=0
+      function mass(a,b,w,t=w){
+        const v=new T.Vector3(...b).sub(new T.Vector3(...a))
+        fit.position.set(...a).addScaledVector(v,.5)
+        fit.scale.set(w,v.length()/2,t)
+        fit.quaternion.setFromUnitVectors(axis,v.normalize())
+        fit.updateMatrix()
+        group.setMatrixAt(num++,fit.matrix)
+      }
+      mass([0,-.02,0],[0,.19,0],.98,.81)
+      mass([-.29,.02,0],[-.11,1.52,0],.39,.51)
+      for(let j=0;j<14;j++){
+        const a=j*Math.PI/7,u=Math.cos(a),v=Math.sin(a)
+        mass([-.28+.49*u,.08,.62*v],[-.08+.17*u,1.42,.24*v],.094,.106)
+      }
+      mass([-.12,1.07,0],[-.19,1.94,.03],.26,.37)
+      mass([-.18,1.75,0],[-.12,2.03,0],.098)
+      mass([-.15,1.89,0],[-.1,2.26,0],.156,.138)
+      mass([-.15,2.12,0],[-.15,2.32,0],.178,.17)
+      for(let i=0;i<8;i++){
+        const a=i*Math.PI/4,x=-.15+.13*Math.cos(a),z=.13*Math.sin(a)
+        mass([x,2.19,z],[x,2.37,z],.04)
+      }
+      mass([-.18,1.82,.26],[-.04,2.13,.44],.107)
+      mass([-.04,2.06,.44],[.05,2.5,.46],.082)
+      mass([.05,2.39,.46],[.05,2.56,.46],.073)
+      mass([-.17,1.8,-.24],[-.15,1.4,-.46],.102)
+      mass([-.16,1.48,-.46],[.08,1.19,-.48],.082)
+      mass([.31,.17,.23],[.4,.82,-.31],.227)
+      mass([.4,.68,-.28],[.5,.99,-.34],.138)
+      mass([.36,.7,-.32],[.59,.11,-.52],.097)
+      mass([.31,.3,.1],[.54,.48,.47],.145)
+      mass([.51,.48,.44],[.78,.11,.54],.103)
+      mass([.24,.18,.18],[.23,.14,.73],.115)
+      group.count=num
+      root.add(group)
+      mats.push(clay,patina,group)
       function paving(r,y,color){
         const points=r.map(([x,z])=>new T.Vector2(x,-z))
         const geometry=new T.ShapeGeometry(new T.Shape(points))

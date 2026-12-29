@@ -7,7 +7,14 @@
 // https://chandigarhtourism.gov.in/museums/chandigarh_architecture_museum
 // https://chandigarhtourism.gov.in/uploads/cam.jpg (undated frontage)
 // Basement first, then Le Corbusier's team and designs. No public route
-// claimed to L3, L4 or external ramp. Not the Government Museum next door.
+// claimed on the external ramp. Upper fit from the four-level directory:
+// https://culture.gov.in/files/inline-documents/Directory_of_Indian_Museums_080620231.pdf#page=730
+// https://shop.museumsofindia.org/sites/default/files/2018-12/DSC_0013.JPG
+// https://shop.museumsofindia.org/sites/default/files/2018-12/DSC_0073.JPG
+// https://shop.museumsofindia.org/sites/default/files/2018-12/DSC_0107.JPG
+// December 2018 uploads. Gallery furnishings, chart and terrace use documented.
+// Repeated stair geometry and higher canopy clearance inferred. Snack service
+// and a separate exterior route not verified. No additional public door.
 // https://shop.museumsofindia.org/node/533 (reception and early planning)
 // https://worldarchitecture.org/architecture-news/epgpe/housed-in-le-corbusiers-pavilion-chandigarh-architecture-museum-celebra
 // 24 Dec 2018, Bahga photos dsc_9811b, archmuseum20b, dsc_9798b,
@@ -49,7 +56,7 @@ export function apply(data,frame,key,i,j){
     // over a future survey's inner court.
     if(b.rim.slice(1).some(r=>r.some(p=>indoor(...local(...p)))))continue
     const art=gallery(world,local,angle,c,s)
-    Object.assign(b,handmade,{name,anchor:art.door,campusArt:art,levels:4,height:11.6,
+    Object.assign(b,handmade,{name,anchor:art.door,campusArt:art,levels:4,height:12.1,
       shape:'flat',pitched:false,unknown:false,colour:concrete,tile:lime})
     if(data.mask){
       const prior=data.mask.paving
@@ -65,26 +72,40 @@ export function apply(data,frame,key,i,j){
 function gallery(world,local,angle,c,s){
   // Approx approach 30.74832213,76.78674124 to sill 30.74822719,76.78682035.
   const [dx,dz]=world(axis,0)
-  const door={x:dx,z:dz,normal:angle,length:2.2,primary:true}
+  const door={x:dx,z:dz,normal:angle,length:2.2,primary:true,thresholdDepth:2}
   const rows=[],panes=[],blocks=[],decks=[],seats=[],lights=[]
-  const plans=['1','2'].map((level,i)=>({building:id,id:level,floorLabel:'L'+level,
-    revision:1,source,partial:true,estimated:true,y:i*rise,rooms:[],doors:[],features:[],
+  const plans=['1','2','3','4'].map((level,i)=>({building:id,id:level,floorLabel:'L'+level,
+    revision:2,source,partial:true,estimated:true,y:i*rise,rooms:[],doors:[],features:[],
     furniture:[],windows:[],footprints:[]}))
-  const [lower,upper]=plans
+  const [lower,,,terrace]=plans
   const room=(p,x,z,w,d,title,kind='room')=>p.rooms.push({x,z,w,d,name:title,kind})
   for(const p of plans){
-    room(p,2,-13.5,12,13.5,p===lower?'Reception':'Architects and plans')
-    room(p,-14,-13.5,12,13.5,p===lower?'Partition and early planning':'Building models')
+    if(p===terrace){
+      room(p,-14,-13.5,28,13.5,'Sculpture terrace','hall')
+      p.rooms[0].visitRings=[[[-14,0],[14,0],[14,-13.5],[-14,-13.5]],
+        [[-2,-4],[2,-4],[2,-10],[-2,-10]]]
+      room(p,-2,-10,4,6,'Return stair','stairs')
+      p.doors.push([-1,-4,1.8,0])
+      continue
+    }
+    const third=p.id==='3'
+    room(p,2,-13.5,12,13.5,p===lower?'Reception':third?'Chandigarh Today and Tomorrow':'Architects and plans')
+    room(p,-14,-13.5,12,13.5,p===lower?'Partition and early planning':third?'Architecture and furniture':'Building models')
     room(p,-2,-4,4,4,'','hall')
     room(p,-2,-13.5,4,3.5,'','hall')
     room(p,-2,-10,4,6,'Return stair','stairs')
     for(const x of [-2,2])p.doors.push([x,-2,0,3.7],[x,-11.75,0,3.2])
-    p.doors.push([p===lower?1:-1,-4,1.8,0])
+    if(p!==lower)p.doors.push([-1,-4,1.8,0])
+    p.doors.push([1,-4,1.8,0])
   }
-  const link={id:'central-stair',connectionId:id+'-central',kind:'stairs',name:'Return stair'}
-  lower.features.push({id:id+'-entry',kind:'exit',publicEntry:true,outdoors:true,to:[],name,x:axis,z:0},
-    {...link,x:1,z:-3.6,to:['2'],flights:[{to:'2',runs:[[1,-4,1,-8,2,1.8,12],[-1,-8,-1,-4,2,1.8,12]]}]})
-  upper.features.push({...link,x:-1,z:-3.6,to:['1']})
+  lower.features.push({id:id+'-entry',kind:'exit',publicEntry:true,outdoors:true,to:[],name,x:axis,z:0})
+  for(let i=0;i<3;i++){
+    const from=plans[i],to=plans[i+1]
+    const link={id:'central-'+i,connectionId:id+'-central-'+i,kind:'stairs',name:'Return stair'}
+    from.features.push({...link,x:1,z:-3.6,to:[to.id],flights:[{to:to.id,
+      runs:[[1,-4,1,-8,2,1.8,12],[-1,-8,-1,-4,2,1.8,12]]}]})
+    to.features.push({...link,x:-1,z:-3.6,to:[from.id]})
+  }
   lower.doors.push([axis,0,2.2,0])
   function box(x,y,z,w,h,d,t,solid=false){
     const p={x,y,z,w,h,d,t}
@@ -102,29 +123,29 @@ function gallery(world,local,angle,c,s){
   // Deck edges never pass across the stairwell. No stair has an upper slab
   // below 3.42 m of headroom. The turn is a single full-width landing.
   slab(0,-6.75,28,13.5,0,'#747777')
-  for(const k of sides)slab(8*k,-6.75,12,13.5,rise,'#777a79')
-  slab(0,-2,4,4,rise,'#777a79')
-  slab(0,-11.75,4,3.5,rise,'#777a79')
-  for(const h of [7.2,10.8])slab(0,-6.75,28,13.5,h,concrete)
+  for(const k of sides)wall(k*14,-6.75,.28,13.7,0,terrace.y)
+  wall(0,-13.5,28,.24,0,terrace.y)
+  wall(-1,-4,2,.12,0,rise-.18)
+  wall(1,-4,2,.12,terrace.y,1.04,metal)
+  wall(0,-6,.1,4,0,terrace.y+1.04,metal)
+  wall(0,-10,4,.14,0,terrace.y+1.04)
   for(const k of sides){
-    wall(k*14,-6.75,.28,13.7,0,10.8)
-    wall(k*2,-7,.13,6,0,3.6,concrete)
-    wall(k*2,-7,.13,6,rise,1.03,metal)
-    box(k*2,rise+1.06,-7,.17,.08,6,oak)
+    wall(k*2,-7,.13,6,0,terrace.y+1.04,concrete)
+    box(k*2,terrace.y+1.07,-7,.17,.06,6,oak)
   }
-  wall(0,-13.5,28,.24,0,10.8)
-  wall(0,-10,4,.14,0,4.65)
-  wall(-1,-4,2,.12,0,3.42)
-  wall(1,-4,2,.12,rise,1.04,metal)
-  wall(0,-6,.1,4,0,4.65,metal)
-  slab(0,-9,4,2,1.8,'#928779',true)
-  for(let i=0;i<12;i++){
-    const z=-4-(i+.5)/3
-    for(const k of sides){
-      const y=k===1?(i+1)*.15:rise-i*.15
-      slab(k,z,2,1/3,y,'#928779',true)
-      wall(k*2,z,.13,1/3,y-.17,1.18,metal)
-      box(k*2,y+1.02,z,.17,.065,.34,oak)
+  for(const level of plans.slice(1)){
+    const y=level.y,t=level===terrace?concrete:'#777a79'
+    for(const k of sides)slab(8*k,-6.75,12,13.5,y,t)
+    slab(0,-2,4,4,y,t)
+    slab(0,-11.75,4,3.5,y,t)
+    slab(0,-9,4,2,y-rise/2,'#928779',true)
+    for(let i=0;i<12;i++){
+      const z=-4-(i+.5)/3
+      for(const k of sides){
+        const top=k===1?y-rise+(i+1)*.15:y-i*.15
+        slab(k,z,2,1/3,top,'#928779',true)
+        box(k*1.91,top+1.02,z,.06,.065,1/3,oak)
+      }
     }
   }
   // The descent is open to the weather. Keep a level apron inside each
@@ -160,11 +181,19 @@ function gallery(world,local,angle,c,s){
   for(let i=0;i<12;i++)box(-5.5,3.9+i*.56,.16,17,.02,.03,dark)
   // The roof columns land outside the clear stair and door widths.
   for(const x of [-13.5,-4,4,13.5])for(const z of [-.34,-13.15])
-    wall(x,z,.56,.63,0,13.1,concrete)
-  for(const z of [-.28,-13.2])for(const h of [11.12,11.76])
-    box(0,h,z,27,.055,.06,metal)
-  for(let x=-13;x<=13;x+=2)for(const z of [-.28,-13.2])
-    box(x,11.3,z,.06,1,.06,metal)
+    wall(x,z,.56,.63,0,14.46,concrete)
+  // Open guard geometry with a single continuous anti-climb contact per edge.
+  for(const k of sides){
+    const z=-6.75+k*6.46
+    blocks.push({x:0,z,y:terrace.y+.55,w:27.1,h:1.1,d:.09},
+      {x:k*13.5,z:-6.75,y:terrace.y+.55,w:.09,h:1.1,d:12.92})
+    for(const h of [.29,.66,1.07]){
+      box(0,terrace.y+h,z,27.1,.06,.09,metal)
+      box(k*13.5,terrace.y+h,-6.75,.09,.06,12.92,metal)
+    }
+    for(let i=-6;i<=6;i++)box(i*2,terrace.y+.55,z,.06,1.1,.06,metal)
+    for(let i=-3;i<=3;i++)box(k*13.5,terrace.y+.55,-6.75+i*1.8,.06,1.1,.06,metal)
+  }
   // Textured slate joints and alternating gallery panels. Schematic
   // diagrams use original shapes, not reproductions of collection objects.
   for(const y of [0,rise]){
@@ -204,6 +233,73 @@ function gallery(world,local,angle,c,s){
     for(const a of [-1,1])box(-8+a,y+.2,-4,.16,.4,.48,oak)
     box(-8,y+.72,-4.27,2.78,.4,.06,cane)
     seats.push([-8,y,-4])
+  }
+  // L3. Long colour-keyed growth chart and display vitrines. Schematic
+  // studies, not copies of the historic documents or collection furniture.
+  const third=plans[2].y
+  wall(7.9,-13.23,10.5,.16,third+.69,2.06,oak)
+  for(let i=0;i<15;i++)for(let j=0;j<5;j++){
+    const x=3.06+i*.69,y=third+1+j*.36
+    box(x,y,-13.13,.635,.315,.04,i?paper:[metal,gold,teal,oak,'#af4636'][j])
+    if(i)box(x,y,-13.103,.16+.07*((i+j)%6),.04+.03*((i*3+j)%6),.018,j%2?teal:cane)
+  }
+  for(const k of sides){
+    const x=k*8
+    for(const z of [-3,-9]){
+      lights.push([x,third+2.94,z])
+      box(x,third+3.29,z,2.28,.13,.29,metal)
+      box(x,third+3.19,z,2.12,.07,.23,LANTERN)
+    }
+    const z=-8.1
+    blocks.push({x,z,y:third+.39,w:3.54,h:.78,d:1.82})
+    for(const a of sides)for(const b of sides){
+      box(x+a*1.62,third+.37,z+b*.78,.085,.74,.085,metal)
+      box(x+a*1.745,third+1.42,z+b*.885,.035,1.2,.035,silver)
+    }
+    box(x,third+.78,z,3.54,.08,1.82,metal)
+    for(const a of sides){
+      wall(x+a*1.76,z,.02,1.8,third+.82,1.2,'glass')
+      wall(x,z+a*.9,3.5,.02,third+.82,1.2,'glass')
+    }
+    box(x,third+2.03,z,3.54,.02,1.82,'glass')
+    if(k===1){
+      // Secretariat: repeating recessed bays behind the sun screen.
+      box(x,third+1.17,z,2.97,.7,.54,dark)
+      for(let i=0;i<17;i++)box(x-1.44+i*.18,third+1.17,z+.31,.035,.7,.1,lime)
+      for(let i=0;i<6;i++)box(x,third+.84+i*.137,z,3.08,.025,.76,concrete)
+    }else{
+      box(x,third+.94,z,2.81,.24,1.23,lime)
+      // Stacked sections of the Assembly tower, with an offset neck.
+      for(let j=0;j<16;j++){
+        const t=(j+.5)/16,w=.51+.92*(t-.6)**2
+        box(x+.17*t,third+1.06+.049*(j+.5),z,w,.049,w,concrete)
+      }
+      for(let j=0;j<8;j++)box(x-.99,third+1.28,z-.49+j*.14,.08,.44,.045,oak)
+    }
+  }
+  // Furniture exhibit on a raised plinth. Visitor seats are separate.
+  wall(-8,-12,5.1,1.46,third,.26,concrete)
+  for(const x of [-9.4,-8,-6.6]){
+    box(x,third+.72,-12,.58,.07,.59,oak)
+    box(x,third+.98,-12.26,.55,.46,.06,cane)
+    for(const a of sides)for(const b of sides)
+      box(x+a*.235,third+.475,-12+b*.21,.055,.43,.055,oak)
+  }
+  blocks.push({x:-8,z:-12,y:third+.74,w:4,h:.96,d:.65})
+  // The directory identifies sculpture on the terrace. Abstract studies
+  // stand clear of the stair and the public lookout along the parapet.
+  for(const k of sides){
+    const x=9*k,z=-8.7
+    wall(x,z,1.75,1.75,terrace.y,.55,concrete)
+    for(const a of sides)wall(x+a*.51,z,.3,.47,terrace.y+.55,1.37+a*k*.25,teal)
+    box(x,terrace.y+1.55,z,1.4,.22,.48,teal)
+    for(const y of [third,terrace.y]){
+      const sx=x*.8,sz=-3.8
+      wall(sx,sz,2.78,.59,y+.39,.13,oak)
+      for(const a of sides)wall(sx+a,sz,.16,.48,y,.39,oak)
+      wall(sx,sz-.27,2.78,.06,y+.52,.4,cane)
+      seats.push([sx,y,sz])
+    }
   }
   // Plaza bench rests on the flat central band of the approach.
   wall(12,10.5,2.78,.54,drop+.39,.13,metal)
@@ -252,11 +348,13 @@ function gallery(world,local,angle,c,s){
       }
     }
   }
-  const landing=(x,z)=>{
+  const landing=(x,z,y)=>{
     if(Math.abs(x)>2||z> -4||z< -10)return
-    if(z<=-8)return 1.8
     const n=Math.min(11,Math.floor((-z-4)*3))
-    return x>0 ? .15*(n+1) : rise-.15*n
+    const localY=z<=-8?rise/2:x>0 ? .15*(n+1):rise-.15*n
+    // Pick the copy of this tread nearest the feet. In particular the
+    // shared half-landing must not wrap to the flight on another storey.
+    return localY+rise*Math.max(0,Math.min(2,Math.round((y-localY)/rise)))
   }
   function plazaY(x,z){
     const blend=Math.min(1,(15-z)/3,(x-3)/3,(15-x)/1.5,Math.max(z-9,Math.min(x-6,12-x)))
@@ -265,11 +363,11 @@ function gallery(world,local,angle,c,s){
   const roofY=(x,z)=>{
     const k=x<0?-1:1
     const t=Math.max(Math.abs(x-k*7)/7,Math.abs(z+6.75)/6.75)
-    return 13.2+k*1.28*(1-Math.min(1,t))
+    return 14.46+k*1.28*(1-Math.min(1,t))
   }
   return {id,door,entryId:id+'-entry',approach:13,wall(){},splitContact:()=>true,tickEntry,
     components:lights.map((position,n)=>({id:'strip-'+n,lightSource:true,glass:false,
-      light:{kind:'lamp',position,floorId:position[1]<rise?'1':'2',color:'#fff2d3',control:'always',groupId:id}})),
+      light:{kind:'lamp',position,floorId:plans[Math.floor(position[1]/rise)].id,color:'#fff2d3',control:'always',groupId:id}})),
     blockedAt(X,Z){
       const [x,z]=local(X,Z)
       if(Math.abs(x)>16||Math.abs(z)>16)return false
@@ -283,18 +381,19 @@ function gallery(world,local,angle,c,s){
       const [x,z]=local(X,Z)
       if(plaza(x,z))return plazaY(x,z)
       if(stairway(x,z))return floor+.15*Math.max(0,Math.min(16,Math.ceil((z-2)/.375)))
-      if(!indoor(x,z)||feet()>rise+2.6)return
-      return floor+(landing(x,z)??(feet()>rise/2?rise:0))
+      const y=feet()
+      if(!indoor(x,z)||y>terrace.y+1.8||y< -1)return
+      return floor+(landing(x,z,y)??rise*Math.max(0,Math.min(3,Math.round(y/rise))))
     },
     mapAt(X,Z,Y){
       if(floor==null)return
       const [x,z]=local(X,Z)
       if(!indoor(x,z)||z>=-.24)return
-      const y=Y+ground(dx,dz)-floor,h=landing(x,z)
-      const f=(h??y)>=rise/2?upper:lower
+      const y=Y+ground(dx,dz)-floor,h=landing(x,z,y)
+      const f=plans[Math.max(0,Math.min(3,Math.round((h??y)/rise)))]
       if(Math.abs(y-(h??f.y))>1.72)return
       const room=f.rooms.find(r=>x>=r.x&&x<=r.x+r.w&&z>=r.z&&z<=r.z+r.d)
-      return {name,id:f.id,plans,room:room?.name||name,x,z,planAngle:-angle,outline:true,obstacles:access,reviewObstacles}
+      return {name,id:f.id,plans,room:h!=null?'Return stair':room?.name||'Gallery landing',x,z,planAngle:-angle,outline:true,obstacles:access,reviewObstacles}
     },
     interior(b,k){
       origin=k.offset
@@ -353,7 +452,7 @@ function gallery(world,local,angle,c,s){
       root.rotation.y=angle
       parent.add(root)
       const rain=G.sys.rainCovers??=new Map()
-      rain.set(root,[{x:0,z:-6.75,w:28,t:13.5,bottom:-.18,top:10.8}])
+      rain.set(root,[{x:0,z:-6.75,w:28,t:13.5,bottom:-.18,top:14.24}])
       const glass=new T.MeshStandardMaterial({color:0x9fb6bd,transparent:true,opacity:.28,depthWrite:false,roughness:.22})
       const trim=new T.MeshStandardMaterial({color:0xbfc1bf})
       const geo=new T.BoxGeometry()
@@ -378,7 +477,7 @@ function gallery(world,local,angle,c,s){
         const [a,d]=world(x,z)
         addBench(parent,new T.Matrix4().makeRotationY(angle).setPosition(a,base+y,d),origin)
       }
-      for(const n of [0,2,5,7]){
+      for(const n of [0,2,5,7,8,10]){
         const lamp=new T.PointLight(0xfff2d3,21,10,2)
         lamp.position.set(...lights[n])
         root.add(lamp)

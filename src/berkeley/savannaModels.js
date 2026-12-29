@@ -1,4 +1,6 @@
 import * as T from 'three';
+import {box as solid} from '../climb/solids.js';
+import {addBench} from '../benches.js';
 import {glazing} from './monumentGlazing.js';
 import {sculpture} from './artGeometry.js';
 
@@ -663,6 +665,113 @@ export function savanna({id,x,z,work,stand},ground,{parent},store,offset){
     }
     case 'savanna-169866122':{
       const turn=.201+PI,ivory='#f5efdf',sand='#dfc695',steel='#596166',ochre='#b69967';
+      if(stand?.way===169866129){
+        // West of the Arch. OSM 169866129, within pedestrian way 11529315.
+        // HACSA Independence Square, stands and canopy. Retain the prior
+        // six bays and fifteen tiers as estimates. No enclosed rooms.
+        const {yaw,width:w,depth:d}=stand,c=cos(yaw),s=sin(yaw);
+        frame(0,0,yaw);
+        const bay=(w-2)/6,end=3*bay,lip=d/2-.54,back=lip-12.6;
+        const datum=grade(0,lip),rise=.174,top=datum+31*rise;
+        const roof=datum+9.18,frames=[];
+        function support(a,b,width,depth,lo,hi,stair=false){
+          if(store)store.add(solid(x+offset.x+a*c+b*s,z+offset.z+b*c-a*s,
+            width/2,depth/2,yaw,base+offset.y+lo,base+offset.y+hi,
+            'smooth',{fixed:true,noGrip:true,stair}));
+        }
+        // Land on the terrain at the central aisle. Where the apron drops
+        // away, split the first rise into short additional concrete steps.
+        for(let n=-18;n<18;n++){
+          const width=bay/6,u=(n+.5)*width,y=datum+rise;
+          const count=Math.min(5,Math.max(1,Math.ceil((y-grade(u,lip))/.20)));
+          const floor=grade(u,lip+(count-1)*.42);
+          for(let j=1;j<count;j++){
+            const b=lip+(count-j-.5)*.42,h=floor+(y-floor)*j/count;
+            const low=Math.min(h-.22,grade(u,b)-.24);
+            block(u,(h+low)/2,b,width,h-low,.42,paleStone);
+            support(u,b,width,.42,-Infinity,h,true);
+          }
+        }
+        // A stepped soffit under the open rake. Each concrete slab owns
+        // precisely one footprint. The outer 0.72 m is the half aisle.
+        const slabAt=(l,r,b,y,ink,aisle)=>{
+          const u=(l+r)/2,width=r-l,lo=b>lip-1.3?
+            Math.min(y-.56,grade(u,b)-.24):y-.56;
+          block(u,(lo+y)/2,b,width,y-lo,.42,ink);
+          support(u,b,width,.42,lo,y,aisle);
+        };
+        for(let j=0;j<15;j++){
+          const b=lip-.84*j-.21,h=datum+(2*j+1)*rise;
+          slabAt(-end,end,b,h,j%2?'#a8a091':'#aba496',true);
+          for(let i=-3;i<=3;i++){
+            const u=i*bay,l=Math.max(-end,u-.72),r=Math.min(end,u+.72);
+            slabAt(l,r,b-.42,h+rise,paleStone,true);
+            if(i===3)continue;
+            const a=u+bay/2,len=bay-1.44;
+            slabAt(r,u+bay-.72,b-.42,h+2*rise,j%3?stand.seat:'#596c59',false);
+            // Narrow painted return on the vertical face of each bench.
+            face([[r,h+.28,b-.209],[u+bay-.72,h+.28,b-.209],
+              [u+bay-.72,h+.312,b-.209],[r,h+.312,b-.209]],'#87937e');
+            if(store&&offset)frames.push(new T.Matrix4().makeRotationY(yaw)
+              .scale(new T.Vector3(len/2.78,2*rise/.52,1))
+              .setPosition(x+a*c+(b-.42)*s,base+h,z+(b-.42)*c-a*s));
+          }
+        }
+        if(frames.length){
+          let mounted=false;
+          function attach(){
+            if(mounted)return;
+            mounted=true;
+            for(const m of frames)addBench(parent,m,offset);
+          }
+          parent.addEventListener('added',attach);
+          parent.addEventListener('removed',()=>{mounted=false});
+          attach();
+        }
+        // The original columns pierced the upper treads. Keep the whole
+        // shaft behind the rake and carry the cantilever above head level.
+        for(let i=-3;i<=3;i++){
+          const u=i*bay,b=back-.91,h=grade(u,b)-.26;
+          block(u,(roof-.37+h)/2,b,.48,roof-.37-h,.54,cream);
+          support(u,b,.48,.54,-Infinity,roof-.37);
+          bar([u,roof-1.12,b],[u,roof-.08,lip],.34,.36,ivory);
+          for(let j=0;j<5;j++){
+            const len=(lip-b)/5,y=roof-1.12+j*1.04/5;
+            support(u,b+(j+.5)*len,.34,len,y-.19,y+.40);
+          }
+          if(i===3)continue;
+          const a=u+bay/2;
+          for(const v of [back+.21,back+5.25]){
+            const foot=grade(a,v)-.28,head=datum+(lip-v+.21)*rise/.42-.56;
+            if(head<=foot)continue;
+            block(a,(head+foot)/2,v,.43,head-foot,.4,cream);
+            support(a,v,.43,.4,-Infinity,head);
+          }
+          const beamY=j=>datum-.49+(top-.37-datum)*j/15;
+          const beamZ=j=>lip-.42-j*(12.6-.63)/15;
+          bar([a,beamY(0),beamZ(0)],[a,beamY(15),beamZ(15)],.34,.4,sand);
+          for(let j=0;j<15;j++)support(a,(beamZ(j)+beamZ(j+1))/2,.34,.798,beamY(j)-.2,beamY(j+1)+.2);
+        }
+        // Continuous rails along both returns and across the rear edge.
+        for(const k of sides){
+          const u=k*(end+.045);
+          for(let j=0;j<=15;j++){
+            const b=lip-.84*j,y=datum+(1+2*j)*rise;
+            block(u,y+.44,b,.08,1.22,.08,steel);
+            if(j===15)continue;
+            for(const t of [.53,1.04])beam([u,y+t,b],[u,y+t+2*rise,b-.84],.037,steel);
+            support(u,b-.42,.09,.84,y-.22,y+1.42);
+          }
+        }
+        for(const t of [.53,1.04])block(0,top+t,back-.045,2*end,.07,.07,steel);
+        for(let n=-15;n<=15;n++)block(n*end/16,top+.43,back-.045,.065,1.22,.065,steel);
+        support(0,back-.045,2*end,.08,top-.22,top+1.08);
+        block(0,roof,0,w,.34,d,ivory,0,0,-.046);
+        for(let j=0;j<3;j++)block(0,roof+.59-.22*j,d/2+.07,w,.22,.17,['#a93c33','#deb83f','#257455'][j]);
+        star(0,roof+.37,d/2+.155,.31,black,.045);
+        support(0,0,w,d,roof-.54,roof+.7);
+        break;
+      }
       if(stand){
         // Six raked bays per roof. The lower half-steps are the aisles.
         const {yaw,width:w,depth:d}=stand;

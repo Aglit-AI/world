@@ -202,12 +202,38 @@ function mount({h,r,edge,a,b},fromRight,museum,rear){
     for(const y of [4.66,7.3,10.05])part(0,y,.15,16,.08,.12,ink)
     for(const x of [-3.65,3.9]){
       for(const z of [-4.3,-9.1,-13.3]){
-        block(x,z,2.46,1.6,0,.85,oak,'wall',true)
-        part(x,.88,z,2.46,.07,1.6,ash)
-        for(let n=-3;n<=3;n++)for(const k of signs)
-          part(x+n*.31,1.04,z+k*.34,.27,.25,.44,[red,paper,ink,gold][(n+3+(k+1))%4])
-        for(const k of signs)part(x+1.12*k,1.72,z,.088,1.7,.088,ash)
-        for(let i=-6;i<=6;i++)part(x+i*.21,2.91-Math.abs(i)*.08,z,.214,.11,1.86,ash)
+        // IKIIKI. Face-framed counters and staggered boxed stock.
+        // https://jp-culture.or.jp/wp-content/uploads/2024/01/2024_01_usage_guide.pdf#page=7
+        const w=2.46,d=1.6,cap=.915
+        contacts.push([x,z,w,d,0,cap,'wall',true])
+        mark(x,z,w,d,0,cap)
+        part(x,.05,z,w-.16,.10,d-.16,ink)
+        part(x,.4725,z,w,.745,d-.036,oak)
+        part(x,cap-.035,z,w,.07,d,ash)
+        for(const k of signs){
+          for(let j=-2;j<=2;j++){
+            part(x+j*.472,.47,z+k*.788,.45,.53,.012,ash)
+            part(x+j*.472,.47,z+k*.797,.395,.46,.006,oak)
+          }
+          for(let n=-3;n<=3;n++){
+            const i=(n+3+(k+1))%4,h=[.16,.23,.19,.21][i]
+            const u=x+n*.303,v=z+k*.36
+            part(u,cap+h/2,v,.272,h,.46,[red,paper,ink,gold][i])
+            part(u,cap+h+.005,v,.276,.01,.464,i===1?ash:paper)
+            part(u,cap+h+.013,v,.065,.006,.464,i===2?gold:red)
+          }
+        }
+        for(const k of signs)part(x+1.12*k,1.645,z,.088,1.46,.088,ash)
+        part(x,2.425,z,2.52,.10,.11,ash)
+        for(const k of signs){
+          part(x+1.19*k,2.515,z,.14,.08,1.86,oak)
+          part(x,2.515,z+k*.86,2.24,.08,.08,ash)
+        }
+        for(let i=-6;i<=6;i++){
+          const y=2.97-Math.abs(i)*.06
+          part(x+i*.21,y,z,.21,.11,1.86,ash)
+          for(const k of signs)part(x+i*.21,y,z+k*.94,.21,.11,.02,oak)
+        }
       }
     }
     for(let k=-8;k<=8;k++)part(k*.7,head-.085,-8,.065,.12,15.8,ash)
@@ -249,6 +275,9 @@ function mount({h,r,edge,a,b},fromRight,museum,rear){
     Math.abs(a-x)<w/2&&Math.abs(b-z)<d/2)||leaves.some(l=>Math.abs(x-l.x)<.55&&Math.abs(z+.11)<.03)
   // Both footprints share the same line. Preserve the flanking panels
   // and upper storeys on both shells, cut only the public retail width.
+  // One datum for the shared upper panel, the retail slab and its contact.
+  const shopDatum=ground=>ground(dx,dz)+.09
+  let panelSill
   function seam(ring,index,owner){
     const p=ring[index],q=ring[(index+1)%ring.length]
     const [a]=local(...p),[b]=local(...q)
@@ -265,7 +294,10 @@ function mount({h,r,edge,a,b},fromRight,museum,rear){
         const pt=([x,z],y)=>[x,y,z]
         const panel=(m,n,lo)=>quad(pt(m,top),pt(n,top),pt(n,lo),pt(m,lo),paper)
         if(owner){panel(p,l,base-6);panel(u,q,base-6)}
-        if(owner)panel(l,u,base+head+.09)
+        if(owner){
+          const sill=panelSill??((floor??base)+head+.18)
+          if(top>sill)panel(l,u,sill)
+        }
         return true
       }
     }
@@ -284,11 +316,13 @@ function mount({h,r,edge,a,b},fromRight,museum,rear){
         // district.js extends the entire rear roof down through the aisle.
         // Keep the solid upper seam panel and the two flanking contacts.
         // The main module supplies the continuous floor, ceiling and back wall.
-        interior(host,{store,solid,offset}){
+        interior(host,{ground,store,solid,offset}){
+          // district.js supplies ground only here, before drawElevation.
+          panelSill=shopDatum(ground)+head+.18
           if(!store)return
           const [a]=local(...p),[b]=local(...q)
           const mid=p.map((v,j)=>v-(q[j]-v)*a/(b-a))
-          const lo=offset.y+host.base+head+.09,hi=offset.y+host.eave
+          const lo=offset.y+panelSill,hi=offset.y+host.eave
           if(hi>lo)store.add(solid(offset.x+mid[0],offset.z+mid[1],
             half*Math.hypot(q[0]-p[0],q[1]-p[1])/Math.abs(b-a),.08,
             Math.atan2(p[1]-q[1],q[0]-p[0]),lo,hi,'wall',{noGrip:true}))
@@ -342,7 +376,7 @@ function mount({h,r,edge,a,b},fromRight,museum,rear){
     },
     interior(host,{ground,store,offset,solid}){
       terrain=ground
-      floor=ground(dx,dz)+.09+(museum?.64:0)
+      floor=shopDatum(ground)+(museum?.64:0)
       origin=offset
       host.doors.push({...door,y:floor})
       if(!store)return

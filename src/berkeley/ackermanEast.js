@@ -13,7 +13,10 @@
 import {G} from '../core.js'
 import {handmade} from './handmade.js'
 import {addBench} from '../benches.js'
-import {bindReadingSlab} from './terrain.js'
+// ASUCLA A-1 p7, dining tables south of the east concourse.
+// https://dailybruin.com/2011/11/18/asucla_considering_interior_redesign_for_ackerman
+// https://alumni.ucla.edu/campus-eats
+import {bindReadingSlab,bindVisitSlab} from './terrain.js'
 
 const id='Q105725129',name='Ackerman Union',source='https://static1.squarespace.com/static/61b244bd3419a10c6b5ea8d7/t/68363bace04c2d4a52b06e3c/1748384690395/Ackerman%2BUnion%2BMexican%2BQSR%2BRFP.pdf#page=7'
 const stone='#d1bda0',oak='#985c36',steel='#54565b',blue='#224d79',cream='#efe6d3'
@@ -59,13 +62,16 @@ export function attachUnion(data,cx,cz,bridge,deck){
   // district.js consumes one segment for both splitContact and drawElevation.
   // Preserve any inner rings and the surveyed 25.9 m envelope: the raw
   // part is 5 m before enrichment, which protected visits bypass.
+  // Only extend into the verified convex east block. Other host variants
+  // retain the prior two-level visit, including any interior rings.
+  const dining=h.rim.length===1&&h.rim[0].length===4
   if(h.rim[0].length===4){
     const [outer,...holes]=h.rim,ring=outer.slice()
     ring.splice(edge+1,0,[X,bridge[3][1]])
     h.rim=[ring,...holes]
     h.height=25.9
   }
-  const art=union(X,Z,h.rim,edge,deck)
+  const art=union(X,Z,h.rim,edge,deck,dining)
   Object.assign(h,handmade,{name,campusArt:art,anchor:art.door,shape:'flat',pitched:false,unknown:false,colour:stone})
   // parks.flowerSite rechecks existing patches through roads.surface.
   // Use the same two slab bands as the local terrain cut and chain the
@@ -89,13 +95,15 @@ export function attachUnion(data,cx,cz,bridge,deck){
   return true
 }
 
-function union(X,Z,rings,edge,deck){
+function union(X,Z,rings,edge,deck,dining){
   // Terrarium 14/2801/6541: about 126 m at the east sill, 127.4 m
   // under mid-span, 130.6 m at Kerckhoff Patio. Evaluate the mounted
   // triangle mesh at runtime; never use the street as the bridge datum.
   const door={x:X-.26,z:Z,length:2.4,normal:Math.PI/2,primary:true}
   const plans=[],parts=[],lights=[],seats=[],leaves=[]
   const south=rings[0][(edge+1)%rings[0].length][1]-Z,north=rings[0][edge][1]-Z
+  const far=south+14,roomBand=[-28,-12,-far,-south]
+  const inDining=(x,z)=>dining&&x>=-28&&x<=-12&&z>south&&z<=far
   const lift=-16,front=-4,back=-7
   const bank='ackerman-east-lift',track=front-.15
   const bands=[[-28,0,-south,-front],[lift-1.6,lift+1.6,-front,-back]]
@@ -109,7 +117,7 @@ function union(X,Z,rings,edge,deck){
   }
   for(const i of [0,1]){
     const west=i?-19:-28,len=-west
-    const p={building:id,id:String(i+1),floorLabel:String(i+1),revision:2,estimated:true,partial:true,source,y:0,
+    const p={building:id,id:String(i+1),floorLabel:String(i+1),revision:dining?3:2,estimated:true,partial:true,source,y:0,
       rooms:[{id:'east',name:i?'Bridge lobby':'Food court concourse',kind:'hall',x:west,z:front,w:len,d:south-front},
         {id:'cab',name:'Public lift',kind:'lift',x:lift-1.6,z:back,w:3.2,d:3}],
       doors:[[-.26,0,0,2.4],[lift,front,1.9,0]],features:[
@@ -120,7 +128,24 @@ function union(X,Z,rings,edge,deck){
     const wall=(x,z,w,d,c=cream)=>part(i,x,z,w,d,0,3,c,'partition')
     part(i,west/2,(front+south)/2,len,south-front,-.22,.22,i?oak:stone,'slab')
     wall(west+.1,(front+south)/2,.2,south-front)
-    wall(west/2,south-.1,len,.2)
+    if(i||!dining)wall(west/2,south-.1,len,.2)
+    else{
+      // Leave a clear throat directly opposite the public lift, between
+      // the existing southern bench backs and the east return.
+      for(const [a,b] of [[west,-19.8],[-12.2,0]]){
+        wall((a+b)/2,south-.1,b-a,.2)
+        part(i,(a+b)/2,south-.22,b-a,.09,1.2,.16,blue)
+        part(i,(a+b)/2,south-.22,b-a,.09,1.39,.045,'#e7b748')
+        part(i,(a+b)/2,south-.215,b-a,.038,.02,.105,steel)
+      }
+      p.rooms.push({id:'dining',name:'Food court seating',kind:'room',x:-28,z:south,w:16,d:14,estimated:true})
+      p.doors.push([-16,south,7.6,0])
+      const center=south+7
+      part(0,-20,center,16,14,-.22,.22,stone,'slab')
+      part(0,-20,center,16,14,3,.2,cream,'slab')
+      for(const k of signs)wall(-20+7.9*k,center,.2,14)
+      wall(-20,far-.1,15.6,.2)
+    }
     for(const [a,b] of [[west,lift-.95],[lift+.95,0]])wall((a+b)/2,front+.09,b-a,.18)
     for(const k of signs){
       wall(lift+k*1.51,-5.5,.18,3,steel)
@@ -140,8 +165,10 @@ function union(X,Z,rings,edge,deck){
       part(i,x,1.12,2,.66,0,.45,oak,'furniture')
       part(i,x,1.41,2,.1,.45,.46,blue,'furniture')
     }
-    part(i,west/2,south-.22,len,.09,1.2,.16,blue)
-    part(i,west/2,south-.22,len,.09,1.39,.045,'#e7b748')
+    if(i||!dining){
+      part(i,west/2,south-.22,len,.09,1.2,.16,blue)
+      part(i,west/2,south-.22,len,.09,1.39,.045,'#e7b748')
+    }
   }
   // Preserve the six existing sitting positions and their full footprints.
   // The cushion tops coincide with the registered .52 m seat height.
@@ -189,9 +216,42 @@ function union(X,Z,rings,edge,deck){
     detail((a+b)/2,-3.73,b-a,.06,1.15,.045,espresso)
     for(let x=a+.15;x<b;x+=.65)detail(x,-3.735,.028,.03,.08,1.07,espresso)
   }
-  detail(-14,south-.215,27.6,.038,.02,.105,steel)
+  if(!dining)detail(-14,south-.215,27.6,.038,.02,.105,steel)
   detail(-27.76,-1,.09,5.5,.1,2.7,oak)
   for(let j=0;j<15;j++)detail(-27.69,-3.48+j*.35,.06,.08,.1,2.7,'#c9925e')
+  if(dining){
+    // Shared local centres for collision, map, seat registration and lights.
+    // Two aisles around paired dining groups and a full-width cross aisle.
+    for(const x of [-24,-16])for(const z of [south+4,south+10]){
+      part(0,x,z,1.8,1.06,0,.77,null,'furniture')
+      detail(x,z,1.8,1.06,.705,.065,linen)
+      detail(x,z,1.73,1,.65,.055,espresso)
+      for(const k of signs){
+        detail(x+k*.64,z,.12,.59,.04,.61,steel)
+        detail(x+k*.64,z,.46,.84,0,.04,steel)
+        const a=x+k*2.46
+        seats.push([0,a,z,-k*Math.PI/2,1.56])
+        part(0,a,z,.62,1.56,0,.52,null,'furniture')
+        part(0,a+k*.275,z,.07,1.56,.52,.42,blue,'furniture')
+        for(const j of signs){
+          detail(a,z+j*.58,.49,.065,0,.38,steel)
+          detail(a,z+j*.386,.6,.758,.45,.07,'#384451')
+        }
+        detail(a,z,.62,1.56,.38,.07,oak)
+        detail(a+k*.22,z,.04,1.52,.55,.34,'#384451')
+      }
+      lights.push([0,x,z])
+      detail(x,z,1.78,.56,2.905,.095,steel)
+    }
+    for(const k of signs){
+      const x=-20+k*7.75
+      detail(x,south+7,.1,13.6,0,.11,steel)
+      for(let j=0;j<17;j++)detail(x,south+.4+.8*j,.075,.78,.11,1.03,'#ad7951')
+      detail(x,south+7,.12,13.6,1.14,.06,espresso)
+    }
+    for(let j=0;j<8;j++)detail(-27+2*j,south+7,.065,13.6,2.95,.05,linen)
+    for(let j=0;j<7;j++)detail(-20,south+1+2*j,15.6,.065,2.9,.05,linen)
+  }
   plans[0].features.push({id:'counter',name:'Food counter',kind:'service',x:-24,z:-1.6,to:[]})
   // Lower concourse ceiling ends at the shaft face. The second level
   // is supported by its own slab above this service space.
@@ -199,7 +259,7 @@ function union(X,Z,rings,edge,deck){
   let origin,ground,low,rise,car=0,target=0,open=1,last=0,armed=true,wait=0,cabin,platform
   const height=i=>low+i*rise
   const shaft=(x,z)=>Math.abs(x-lift)<=1.6&&z>=back&&z<front
-  const inHall=(x,z,i)=>x>=(i?-19:-28)&&x<=0&&z>=front&&z<=south
+  const inHall=(x,z,i)=>(!i&&inDining(x,z))||x>=(i?-19:-28)&&x<=0&&z>=front&&z<=south
   const atFloor=y=>y>low+rise/2?1:0
   const step=(a,b,d)=>a+Math.sign(b-a)*Math.min(d,Math.abs(b-a))
   const live=[],reviewed=[]
@@ -269,12 +329,12 @@ function union(X,Z,rings,edge,deck){
   }
   const level=()=>atFloor((G.player?.pos.y??0)-origin.y)
   return {id,entryId:id+'-east',door,plans,approach:5,pitch:-.06,
-    paved:(x,z)=>bands.some(([a,b,c,d])=>x>=a&&x<=b&&-z>=c&&-z<=d),
+    paved:(x,z)=>inDining(x,z)||bands.some(([a,b,c,d])=>x>=a&&x<=b&&-z>=c&&-z<=d),
     wall(){},roof(){return null},splitContact:j=>j===edge,
     walkAt(u,v){
       if(!origin)return
       const x=u-X,z=v-Z
-      if(x>0||x< -28||z<back||z>south)return
+      if(x>0||x< -28||z<back||(z>south&&!inDining(x,z)))return
       move()
       if(shaft(x,z))return height(car)
       const i=level()
@@ -293,7 +353,7 @@ function union(X,Z,rings,edge,deck){
       if(!origin)return
       const x=u-X,z=v-Z,y=h+ground(door.x,Z),i=atFloor(y),p=plans[i],cab=shaft(x,z)
       if(!(cab||inHall(x,z,i))||x>=-.26||Math.abs(y-height(cab?car:i))>1.7)return
-      return {name,plans,id:p.id,room:p.rooms[cab?1:0].name,x,z,planAngle:0,obstacles:live,liftStops,
+      return {name,plans,id:p.id,room:p.rooms[cab?1:(!i&&inDining(x,z)?2:0)].name,x,z,planAngle:0,obstacles:live,liftStops,
         reviewObstacles:()=>leaves.every(l=>l.hit&&l.mesh)?reviewed:live,outline:true}
     },
     interior(b,kit){
@@ -305,6 +365,8 @@ function union(X,Z,rings,edge,deck){
       if(!origin||!kit.store)return
       const a=X+origin.x,bz=Z+origin.z,y=low+origin.y
       const hit=(x,z,w,d,l,t,r=0)=>kit.store.add(kit.solid(a+x,bz+z,w/2,d/2,0,y+l,y+t,'smooth',{noGrip:true,sweepRadius:r||undefined}))
+      // Sneeze guards sit behind the counter edge, directly on its top.
+      for(const x of [-26,-24,-22])hit(x,-2.58,1.7,.022,1.12,1.55)
       for(const p of parts)if(p.kind){
         const h=p.i*rise+p.y
         hit(p.x,p.z,p.w,p.d,h,h+p.h)
@@ -329,7 +391,7 @@ function union(X,Z,rings,edge,deck){
       if(i!==edge)return false
       if(!ground)return false
       const block=(x,z,w,d,y,h,c)=>box(X+x,low+y+h/2,Z+z,w,h,d,0,c)
-      for(const p of parts)block(p.x,p.z,p.w,p.d,p.i*rise+p.y,p.h,p.color)
+      for(const p of parts)if(p.color)block(p.x,p.z,p.w,p.d,p.i*rise+p.y,p.h,p.color)
       block(-9.5,(front+south)/2,19,south-front,rise+3,.2,cream)
       for(const k of signs)block(lift+k*1.51,-5.5,.18,3,3,rise-3,steel)
       block(lift,back+.09,3.2,.18,3,rise-3,steel)
@@ -347,12 +409,35 @@ function union(X,Z,rings,edge,deck){
         for(const k of signs)block(.19,z+k*.415,.04,.76,y+.1,1.44,'#70838a')
       }
       bindReadingSlab(ground,parent,[X,Z,1,0],bands)
+      const releaseDining=dining?bindVisitSlab(ground,parent,[X,Z,1,0],[roomBand]):null
       const root=new T.Group()
       root.position.set(X,low,Z);parent.add(root)
+      // Root-local volumes, one full-height shaft between the two halls.
+      // Stop exactly at the exterior face, never shelter the open span.
+      const covers=G.sys.rainCovers??=new Map()
+      const bounds=[{x:lift,z:(back+front)/2,w:3.2,t:front-back,bottom:-.22,top:rise+3}]
+      for(const plan of plans)for(const room of plan.rooms)if(room.id!=='cab'){
+        bounds.push({x:room.x+room.w/2,z:room.z+room.d/2,w:room.w,t:room.d,
+          bottom:plan.y-.22,top:plan.y+3.2})
+      }
+      const retire=()=>covers.delete(root)
+      const mount=()=>{if(root.parent===parent)covers.set(root,bounds)}
+      mount()
+      parent.addEventListener('added',mount)
+      parent.addEventListener('removed',retire)
+      root.addEventListener('removed',retire)
       const cube=new T.BoxGeometry(),metal=new T.MeshStandardMaterial({color:steel}),
         pane=new T.MeshStandardMaterial({color:0x93bdce,transparent:true,opacity:.3,depthWrite:false})
       cube.addEventListener('dispose',function release(){
         cube.removeEventListener('dispose',release)
+        retire()
+        parent.removeEventListener('added',mount)
+        parent.removeEventListener('removed',retire)
+        root.removeEventListener('removed',retire)
+        releaseDining?.()
+        for(const leaf of leaves)if(leaf.mesh?.parent===root)leaf.mesh=null
+        if(cabin?.parent===root)cabin=null
+        for(const child of root.children)if(child.isLight)child.dispose?.()
         metal.dispose();pane.dispose()
       })
       function mesh(group,x,y,z,w,h,d,m=metal){
@@ -388,13 +473,23 @@ function union(X,Z,rings,edge,deck){
       const floor=new T.Mesh(new T.PlaneGeometry(28,south-front),limestone)
       floor.rotation.x=-Math.PI/2;floor.position.set(-14,.003,(front+south)/2)
       root.add(floor)
+      if(dining){
+        // Match the original half-metre pitch and continue the grout phase.
+        const ext=new T.PlaneGeometry(16,14)
+        const uv=ext.attributes.uv
+        for(let n=0;n<uv.count;n++)uv.setXY(n,uv.getX(n)*16/28,1+(uv.getY(n)-1)*14/(south-front))
+        tile.wrapT=T.RepeatWrapping
+        const inset=new T.Mesh(ext,limestone)
+        inset.rotation.x=-Math.PI/2;inset.position.set(-20,.003,south+7)
+        root.add(inset)
+      }
       floor.geometry.addEventListener('dispose',()=>{tile.dispose();limestone.dispose();diffuser.dispose()})
       for(const [i,x,z] of lights){
         mesh(root,x,i*rise+2.894,z,1.55,.022,.43,diffuser)
       }
       for(const x of [-26,-24,-22]){
         mesh(root,x,2.47,-2.83,1.68,.036,.14,diffuser)
-        mesh(root,x,1.365,-2.58,1.7,.4,.022,pane)
+        mesh(root,x,1.335,-2.58,1.7,.43,.022,pane)
       }
       cabin=new T.Group();root.add(cabin);cabin.position.y=car*rise
       mesh(cabin,lift,-.09,-5.5,3.2,.18,3)
@@ -410,9 +505,27 @@ function union(X,Z,rings,edge,deck){
           for(const h of [-1.23,-.23,1.23])mesh(g,0,h,0,.09,.1,1.08)
         }
       }
-      for(const [i,x,z] of seats)addBench(parent,new T.Matrix4().makeRotationY(Math.PI)
-        .scale(new T.Vector3(2/2.78,1,1)).setPosition(X+x,height(i),Z+z),origin)
-      for(const [i,x,z] of lights)if(x===-6||x===-14||x===-22){
+      for(const [i,x,z,yaw=Math.PI,w=2] of seats){
+        const area={get inside(){
+          const pos=G.player?.pos
+          if(!pos||!origin||Math.abs(pos.y-origin.y-height(i))>.24)return false
+          const a=pos.x-origin.x-X,b=pos.z-origin.z-Z
+          if(!inHall(a,b,i)||inDining(a,b)!==(z>south))return false
+          const dx=a-x,dz=b-z
+          const across=dx*Math.cos(yaw)-dz*Math.sin(yaw)
+          const forward=dx*Math.sin(yaw)+dz*Math.cos(yaw)
+          if(Math.abs(across)>w/2)return false
+          if(G.player?.seat?.bench&&Math.abs(forward)<.28)return true
+          const radius=G.player?.shape?.r??.4
+          // Only the free strip in front, never through a table or back.
+          const table=z>south
+          return forward>=(table ? .31:.33)+radius-.01&&
+            forward<=(table?2.46-.9-radius+.01:1.2)
+        }}
+        addBench(parent,new T.Matrix4().makeRotationY(yaw)
+          .scale(new T.Vector3(w/2.78,1,1)).setPosition(X+x,height(i),Z+z),origin,area)
+      }
+      for(const [i,x,z] of lights)if(x===-6||x===-14||x===-22||z>south){
         const lamp=new T.PointLight(0xffe8bf,19,7,2)
         lamp.position.set(x,i*rise+2.8,z);lamp.userData.lightSource=true;root.add(lamp)
       }

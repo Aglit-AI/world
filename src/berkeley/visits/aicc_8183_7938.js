@@ -2,9 +2,13 @@
 // https://mfa.gov.gh/wp-content/uploads/2021/02/The-Ghanaian-Envoy-Newsletter-2019.pdf#page=46
 // https://gpagh.org/wp-content/uploads/2024/11/21st-GIBF-Catalogue-2024.pdf#page=15
 // Organizer's 2024 plan p13. Use central entrance and transverse foyer,
-// not temporary stands or inferred access to halls, stairs or upper wings.
+// and the ground-floor west exhibition run, without entering the auditorium,
+// toilets, press centre or upper levels. The short modular stands depict
+// part of the 2024 setup. Their contents and fittings are interpretive.
 // https://www.isd.gov.gh/president-mahama-cuts-sod-for-new-accra-international-convention-centre-to-boost-conference-tourism/
-// Closed for renovation March 2026. No claim of current admission.
+// ISD reported renovation closure in March 2026 and a congress in October.
+// https://www.isd.gov.gh/president-mahama-urges-agwf-delegates-to-translate-congress-resolutions-into-lasting-community-impact/
+// Neither establishes unrestricted admission or a new as-built floor plan.
 // https://www.openstreetmap.org/way/25414035 © OpenStreetMap contributors
 // OpenFreeMap 20261220_080001_pt z14/8183/7938. Service loop 25414059.
 // https://enb.iisd.org/sites/default/files/2022-11/AICC%20-%20GEO%20Week%202022%20-%201Nov2022%20-%20Photo.jpg
@@ -29,8 +33,13 @@ const stairs=11,rise=.18,run=.39,landing=12,toe=landing+stairs*run,apron=22
 const half=13.55,wide=23,back=-19,turn=-7
 // The shared visit shader takes depth = -Z. Clip only beneath occupied
 // slabs. Exterior terrain, roads, stair toe and planting remain unmodified.
-const bands=[[-half,half,0,-turn],[-wide,wide,-turn,-back]]
-const outline=[[-half,0],[half,0],[half,turn],[wide,turn],[wide,back],[-wide,back],[-wide,turn],[-half,turn]]
+// GIBF 2024 printed p13. The 27 m surveyed entry spans ~214 image
+// units, the west row ~72. Depth follows the 2 m stall pitch separately.
+// End at the north return beyond 59/60. Opening into foyer is not a door.
+const west=-27,inner=-18,end=-46
+const bands=[[-half,half,0,-turn],[west,wide,-turn,-back]]
+const exhibition=[[west,inner,-back,-end]]
+const outline=[[-half,0],[half,0],[half,turn],[wide,turn],[wide,back],[inner,back],[inner,end],[west,end],[west,turn],[-half,turn]]
 function inside(r,x,z){
  let test=false
  for(let i=0,j=r.length-1;i<r.length;j=i++){
@@ -85,11 +94,12 @@ export function apply(data,frame,key,i,j){
 }
 function foyer(world,local,rings,front){
  const [ox,oz]=world(0,0),door={x:ox,z:oz,length:3,primary:true,normal:angle}
- const room={id:'foyer',name:'Foyer',kind:'hall',x:-wide,z:back,w:2*wide,d:-back,visitRings:[outline],labelAt:[0,-10]}
- const plan={building:id,id:'G',floorLabel:'G',revision:1,estimated:true,partial:true,y:0,rooms:[room],
+ const room={id:'foyer',name:'Foyer',kind:'hall',x:west,z:end,w:wide-west,d:-end,visitRings:[outline],labelAt:[0,-10]}
+ const plan={building:id,id:'G',floorLabel:'G',revision:2,estimated:true,partial:true,y:0,rooms:[room],
   source:'https://gpagh.org/wp-content/uploads/2024/11/21st-GIBF-Catalogue-2024.pdf#page=15',
   mapOrigin:'generated-collision',footprints:[],furniture:[],doors:[[0,-.34,3,0]],windows:[],links:[],
   features:[{id:id+'-exit',name:'Entrance plaza',x:0,z:-.34,kind:'exit',publicEntry:true,outdoors:true,to:[]}]}
+ const stands=[]
  const plans=[plan],parts=[],hits=[],glass=[],obstacles=[],lights=[],seats=[]
  const voidAt=(x,z)=>rings.some((r,i)=>i>0&&inside(r,x,z))
  const foyerAt=(x,z)=>inside(outline,x,z)&&!voidAt(x,z)
@@ -104,24 +114,43 @@ function foyer(world,local,rings,front){
   plan.footprints.push({kind:h>2?'partition':'furniture',points:[
    [x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]]})
  }
- // Two butt-jointed portions of a single T-shaped public floor.
- for(const [left,right,near,far] of bands){
-  const z=-(near+far)/2,w=right-left,d=far-near
-  box(0,z,-.14,w,d,.28,'#ddd2be',true)
-  box(0,z,10.85,w,d,.3,plaster,true)
-  for(let i=0;i<d;i++)box(0,z-d/2+i+.5,.002,w,.012,.004,'#ae9f88')
-  for(let i=-Math.floor(w/2);i<=Math.floor(w/2);i++)box(i,z,.003,.012,d,.006,'#ae9f88')
+ // Butt joints at the two changes of span. The west opening is clear
+ // under the gallery. No second floor decal, threshold step or terrain gap.
+ for(const [left,right,near,far] of [...bands,...exhibition]){
+  const x=(left+right)/2,z=-(near+far)/2,w=right-left,d=far-near
+  box(x,z,-.14,w,d,.28,'#ddd2be',true)
+  if(near!==-back)box(x,z,10.85,w,d,.3,plaster,true)
+  for(let i=0;i<d;i++)box(x,z-d/2+i+.5,.002,w,.012,.004,'#ae9f88')
+  for(let i=Math.floor(left)+1;i<right;i++)box(i,z,.003,.012,d,.006,'#ae9f88')
  }
- box(0,back+.15,5.35,46,.3,10.7,plaster,true)
+ box((wide+inner)/2,back+.15,5.35,wide-inner,.3,10.7,plaster,true)
+ // Beam over the clear run and continuous underside of the upper wing.
+ const mid=(west+inner)/2,depth=back-end
+ box(mid,back+.15,7.5075,inner-west,.3,6.385,plaster,true)
+ box(mid,(back+end)/2,4.54,inner-west,depth,.45,plaster,true)
+ box(mid,end+.15,2.1575,inner-west,.3,4.315,plaster,true)
+ for(const x of [west+.15,inner-.15]){
+  box(x,(end+.3+back)/2,2.1575,.3,depth-.3,4.315,plaster,true)
+  box(x===west+.15?west+.32:inner-.32,(end+.3+back)/2,.085,.04,depth-.3,.17,bronze,true)
+ }
+ for(let j=0;j<6;j++){
+  const z=back-(j+.5)*depth/6
+  box(mid,z,4.26,4.08,3.98,.11,'#d7ccba')
+  for(const x of [mid-1.34,mid+1.34]){
+   box(x,z,4.18,.48,.48,.05,LANTERN)
+   lights.push([x,4.12,z])
+  }
+ }
  for(const k of sides){
   box(k*(half-.11),turn/2,5.35,.22,-turn,10.7,plaster,true)
-  box(k*(wide-.15),-13,5.35,.3,11.4,10.7,plaster,true)
-  box(k*(half+wide)/2,turn-.15,5.35,wide-half,.3,10.7,plaster,true)
+  const extent=k<0?-west:wide
+  box(k*(extent-.15),k<0?-13.15:-13,5.35,.3,k<0?11.7:11.4,10.7,plaster,true)
+  box(k*(half+extent)/2,turn-.15,5.35,extent-half,.3,10.7,plaster,true)
   // Side gallery fronts and timber trim. No unverified circulation beyond.
-  box(k*20.9,-12.98,4.54,4.2,11.4,.45,plaster,true)
+  box(k*(18.8+extent-.3)/2,-13,4.54,extent-19.1,11.4,.45,plaster,true)
   for(let j=0;j<26;j++)box(k*18.88,-18.45+j*.43,5.29,.12,.071,1.06,bronze)
   box(k*18.88,-13,5.86,.21,11.33,.1,wood)
-  for(const z of [-8.3,-17.6])box(k*19.2,z,2.15,.59,.59,4.3,plaster,true)
+  for(const z of [-8.3,-17.6])box(k*19.2,z,2.1575,.59,.59,4.315,plaster,true)
   for(const x of [5,15]){
    box(k*x,-18.63,1.55,3.9,.14,3.1,bronze,true)
    for(const l of sides){
@@ -129,11 +158,7 @@ function foyer(world,local,rings,front){
     box(k*x+l*.13,-18.46,1.25,.04,.1,.64,stone)
    }
   }
-  const x=k*10
-  seats.push([x,-5.9])
-  box(x,-5.9,.46,2.78,.58,.12,wood)
-  for(const l of sides)box(x+l*1.06,-5.9,.2,.13,.48,.4,bronze)
-  box(x,-5.9,.26,2.78,.58,.52,null,true)
+  bench(k*10,-5.9,0)
   // Fixed sidelights in their own track behind the automatic pair.
   const w=(half-1.5)/5
   for(let j=0;j<5;j++){
@@ -144,6 +169,54 @@ function foyer(world,local,rings,front){
   box(k*(half+1.5)/2,-.14,2.98,half-1.5,.16,.12,frameInk)
   box(k*13.59,-.14,2.75,.24,.3,5.5,rose,true)
  }
+ // The same seat line drives the surface, legs, outline, prompt and contact.
+ function bench(x,z,yaw){
+  const cross=yaw!==0
+  seats.push({x,z,yaw})
+  const part=(a,y,w,d,h,col,hit=false)=>box(x+(cross?0:a),z-(cross?a:0),y,
+    cross?d:w,cross?w:d,h,col,hit)
+  part(0,.46,2.78,.58,.12,wood)
+  for(const l of sides)part(l*1.06,.2,.13,.48,.4,bronze)
+  part(0,.26,2.78,.58,.52,null,true)
+ }
+ bench(west+.84,-12.9,Math.PI/2)
+ // Open shell stands on the two sides of the west run. Coordinates
+ // from the organiser plan. Leave the breaks and central aisle empty.
+ // Numbers follow the fair key rather than naming permanent tenants.
+ function row(k,first,z,count){
+  const edge=k<0?west+.43:inner-.43
+  const x=edge-k,face=edge-2*k
+  for(let j=0;j<=count;j++){
+   const b=z+j*2*k
+   box(x,b,1.14,2,.044,2.28,'#ece9dc',true)
+   box(face,b,1.26,.065,.07,2.52,frameInk,true)
+   if(j===count)break
+   const v=b+k
+   box(edge,v,1.14,.045,1.956,2.28,plaster,true)
+   box(face,v,2.4,.065,1.93,.24,blue,true)
+   stands.push({number:first+j,x:face-k*.038,z:v,k})
+   // Shallow display table and unlettered book stacks. No borrowed covers.
+   const tx=edge-k*.58
+   box(tx,v,.77,.72,1.66,.07,wood)
+   for(const a of sides)for(const b of sides)
+    box(tx+a*.28,v+b*.72,.3675,.055,.055,.735,frameInk)
+   box(tx,v,.4025,.72,1.66,.805,null,true)
+   box(tx,v,.869,.33,1.43,.128,null,'outside')
+   for(let n=0;n<5;n++){
+    const height=.044+.026*((n+first+j)%4)
+    const color=[bronze,blue,'#aa6e45','#47635b'][(n+j)%4]
+    box(tx,v+(n-2)*.3,.805+height/2,.32,.216,height,'#eee0c6')
+    // Reserve the row of books as one contact below.
+    box(tx,v+(n-2)*.3,.808+height,.33,.23,.006,color)
+   }
+  }
+ }
+ row(-1,52,-22.5,3)
+ row(-1,55,-32.4,4)
+ row(-1,59,-42.55,1)
+ row(1,60,-44.55,3)
+ row(1,63,-37.25,3)
+ row(1,66,-27,2)
  box(0,-.14,4.25,3,.045,2.5,'glass',true)
  box(0,-.14,3.06,3,.16,.12,frameInk)
  box(0,-.14,5.54,27.36,.24,.14,frameInk)
@@ -229,7 +302,7 @@ function foyer(world,local,rings,front){
   walkAt(px,pz){
    if(floor==null)return
    const [x,z]=local(px,pz)
-   if(Math.abs(x)>wide||z<back||z>apron)return
+   if(x<west||x>wide||z<end||z>apron)return
    tickEntry()
    if(z>=0&&Math.abs(x)<10.46)return pathY(x,z)
    if(foyerAt(x,z))return floor
@@ -359,17 +432,72 @@ function foyer(world,local,rings,front){
     draw(x,-18.48,3.55+h+(6.58-h)/2+.04,.473,.14,6.58-h,palette[(2+Math.floor(j/7))%6])
     draw(x,-18.45,3.55+h+.02,.47,.22,.04,'#dbac5d')
    }
+   // bindVisitSlab accepts two rectangles per registration.
    const releaseSlab=ground&&bindVisitSlab(ground,parent,[ox,oz,c,s],bands)
+   const releaseWest=ground&&bindVisitSlab(ground,parent,[ox,oz,c,s],exhibition)
    geo.addEventListener('dispose',()=>{
-    releaseSlab?.()
+    releaseWest?.();releaseSlab?.()
     clear.dispose()
     trim.dispose()
    })
-   for(const [x,y,z] of lights)if(x===0||z===7){
-    const lamp=new T.PointLight(0xffedd3,y>8?62:23,y>8?16:9,2)
-    lamp.position.set(x,y-.14,z);root.add(lamp)
+   // One atlas for the temporary fascia numbers. Both lines face the aisle.
+   const cv=document.createElement('canvas')
+   cv.width=1024;cv.height=512
+   const pen=cv.getContext('2d')
+   pen.fillStyle=blue;pen.fillRect(0,0,1024,512)
+   pen.font='bold 92px sans-serif';pen.fillStyle=plaster
+   pen.textAlign='center';pen.textBaseline='middle'
+   const texture=new T.CanvasTexture(cv)
+   texture.colorSpace=T.SRGBColorSpace
+   const ink=new T.MeshStandardMaterial({map:texture,roughness:.82})
+   for(const {number,x,z,k} of stands){
+    const n=number-52,col=n%4,row=Math.floor(n/4)
+    pen.fillText(String(number),col*256+128,row*128+64)
+    const face=new T.PlaneGeometry(.42,.21),uv=face.attributes.uv
+    for(let i=0;i<uv.count;i++)uv.setXY(i,(col+uv.getX(i))/4,(3-row+uv.getY(i))/4)
+    const tag=new T.Mesh(face,ink)
+    tag.rotation.y=-k*Math.PI/2;tag.position.set(x,2.4,z);root.add(tag)
    }
-   if(offset)for(const [x,z] of seats)addBench(parent,new T.Matrix4().makeRotationY(angle).setPosition(...at(x,z,0)),offset)
+   geo.addEventListener('dispose',()=>{ink.dispose();texture.dispose()})
+   // Retain two local light pools along the west run. The remaining
+   // fittings share the emissive ceiling finish and the fixture registry.
+   for(const [x,y,z] of lights)if(x===0||z===7||
+     (x===mid-1.34&&z===back-1.5*depth/6)||(x===mid+1.34&&z===back-4.5*depth/6)){
+    const lamp=new T.PointLight(0xffedd3,y>8?62:z<back?29:23,y>8?16:9,2)
+    lamp.position.set(x,y,z);root.add(lamp)
+   }
+   if(offset){
+    const origin=offset
+    // Each clear approach is a rectangle on the open (+Z) side of its
+    // seat, rotated with the cushion. None intersects a post or partition.
+    // Recheck on use as benchPrompt has a longer fallback range than
+    // nearbyBench. A seated player can reattach on the same seat line.
+    const frames=seats.map(({x,z,yaw})=>{
+     const matrix=new T.Matrix4().makeRotationY(angle+yaw).setPosition(...at(x,z,0))
+     const C=Math.cos(yaw),S=Math.sin(yaw)
+     const access={get inside(){
+      const player=G.player,p=player?.pos
+      if(!p)return false
+      const [u,v]=local(p.x-origin.x,p.z-origin.z)
+      const dx=u-x,dz=v-z,along=dx*C-dz*S,ahead=dx*S+dz*C
+      if(Math.abs(along)>1.1||ahead>1.55||ahead<-.01)return false
+      if(!foyerAt(u,v))return false
+      const height=p.y-origin.y-y0
+      if(player.seat?.bench)return Math.abs(height)<=.16
+      return Math.abs(height)<=.16&&ahead>=.29+(player.shape?.r??.4)-.01
+     }}
+     return {matrix,access}
+    })
+    let mounted=false
+    function attach(){
+     if(mounted)return
+     mounted=true
+     for(const {matrix,access} of frames)addBench(parent,matrix,origin,access)
+    }
+    parent.addEventListener('removed',()=>{mounted=false})
+    parent.addEventListener('added',attach)
+    attach()
+   }
    return true
   }}
 }

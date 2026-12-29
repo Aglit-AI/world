@@ -11,7 +11,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { revisionCache } from './revision-cache.mjs';
 import path from 'node:path';
-import { gzipSync } from 'node:zlib';
+import { gzip, gzipSync } from 'node:zlib';
 import { route } from '../../server/static.mjs';
 import { checkFiles, includeVendorModules } from './modules.mjs';
 
@@ -117,6 +117,27 @@ export function createVersions({ root, quietMs = 3000, keep = 80, inUseMs = 6 * 
     res.writeHead(code, { 'Content-Type': type, 'Content-Length': body.length, 'Cache-Control': cache, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin' });
     res.end(req.method === 'HEAD' ? undefined : body);
   };
+  // A content-addressed module is shared by every revision that uses it.
+  // Compress once off the event loop, coalesce concurrent requests, and
+  // let the compressed body expire with the underlying source buffer.
+  const compressed = new WeakMap();
+  function sendModule(req, res, buf) {
+    const cache = 'public, max-age=86400, immutable';
+    res.setHeader('Vary', 'Accept-Encoding');
+    const accepts = (req.headers['accept-encoding'] || '').split(',').some(s => s.trim().toLowerCase() === 'gzip');
+    if (!accepts || buf.length < 1024) return send(req,res,200,TYPES['.js'],buf,cache);
+    let job = compressed.get(buf);
+    if (!job) {
+      job = new Promise(resolve => gzip(buf, {level: 3}, (err, body) =>
+        resolve(err || body.length >= buf.length ? null : body)));
+      compressed.set(buf, job);
+    }
+    job.then(body => {
+      if (res.destroyed || res.writableEnded) return;
+      if (body) res.setHeader('Content-Encoding','gzip');
+      send(req,res,200,TYPES['.js'],body || buf,cache);
+    });
+  }
   /** Answers '/', '/index.html', '/src/...' and '/v/<id>/...'; returns false for anything else (assets, the game server). */
   function handle(req, res, live) {
     if (req.method !== 'GET' && req.method !== 'HEAD') return false;
@@ -149,7 +170,7 @@ export function createVersions({ root, quietMs = 3000, keep = 80, inUseMs = 6 * 
           file = prior ? prior.files.get(name) : archive?.readDigest(name, digest);
         }
         if (file) {
-          send(req, res, 200, TYPES['.js'], file.buf, 'public, max-age=86400, immutable');
+          sendModule(req, res, file.buf);
           return true;
         }
       }

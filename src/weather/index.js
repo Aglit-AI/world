@@ -63,8 +63,9 @@ const puddleFragment = () => /* glsl */`
     // overlaps at a doorway. Do not reject a whole cached street cell.
     for (int i = 0; i < ${rainCoverLimit}; ++i) {
       if (i >= uCoverCount) break;
-      vec3 q = abs((uRainBox[i] * vec4(vCoverPos, 1.0)).xyz);
-      if (max(q.x, max(q.y, q.z)) <= 1.0) discard;
+      vec4 q = uRainBox[i] * vec4(vCoverPos, 1.0);
+      float edge = q.w < 0.0 ? dot(q.xz, q.xz) : max(abs(q.x), abs(q.z));
+      if (max(edge, abs(q.y)) <= 1.0) discard;
     }
     vec3 col = mix(uDeep, uSky, 0.45 + 0.35 * vUv.y) * uLight;
     col += vec3(0.22) * smoothstep(0.72, 0.92, r) * uLight;               // the lighter rim where the water is shallow

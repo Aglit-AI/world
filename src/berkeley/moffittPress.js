@@ -2,7 +2,7 @@
 // Library owns the F4 deck, map registration and rotation of this assembly.
 export function buildMoffittPress({T,group,parts,seats},{x=-6,y=4.04,z=3.8,floorId='4'}={}){
  const chalk=0xf4f2e9,steel=0x90989a,ink=0x202329,black=0x10151c;
- const revision='press-terrace-1', start=parts.length;
+ const revision='press-terrace-4', start=parts.length;
  function part(id,u,h,v,w,b,d,c=chalk,kind='trim',glass=false,shape){
   parts.push(['press/'+id+'/'+(parts.length-start),x+u,y+h,z+v,w,b,d,c,kind,glass,0,0,shape]);
  }
@@ -79,6 +79,37 @@ export function buildMoffittPress({T,group,parts,seats},{x=-6,y=4.04,z=3.8,floor
  for(const h of [.09,2.22])part('frame',3.53,h,-.7,.12,.12,.91,ink);
  part('handle',3.45,1,-.7,.05,.045,.64,steel);
  part('fascia',0,2.77,-.18,6.84,.54,.36,chalk);
+ // Jami Smith's opening-day view. The raised perforated shade bears
+ // on the two end brackets. Keep the service aperture open to the deck.
+ for(const side of [-1,1]){
+  for(const h of [1.94,2.12])part('pivot/plate',side*3.386,h,-.06,.066,.14,.44,ink);
+  part('pivot/link',side*3.365,2.417,.116,.072,.77,.078,black);
+  part('pivot/arm',side*3.365,2.797,.313,.072,.078,.47,black);
+  part('pivot/pin',side*3.365,2.075,.116,.124,.082,.075,steel);
+  part('shade/rib',side*1.8,2.955,1,.038,.048,1.96,steel);
+ }
+ // Finish the recessed service bay around the tiled splashback.
+ part('rear/soffit',-.765,2.79,-3.012,5.33,.49,.86,chalk);
+ part('rear/shadow',-.765,2.535,-3.012,5.33,.02,.86,ink);
+ part('rear/return',1.84,1.76,-3.012,.116,1.56,.86,chalk);
+ part('rear/cabinet',2.68,2.36,-3.012,1.54,.38,.86,chalk);
+ for(let i=0;i<5;i++){
+  const a=-2.91+i*1.055;
+  part('drawer',a,.705,-2.599,1.037,.305,.02,steel);
+  part('door',a,.327,-2.599,1.037,.42,.02,steel);
+  part('drawer/grip',a,.784,-2.557,.42,.027,.066,ink);
+ }
+ // The Library documents soft serve. Twin hopper configuration inferred.
+ part('freezer/body',.991,1.562,-3.052,.79,1.162,.712,steel);
+ part('freezer/control',.991,1.818,-2.686,.72,.378,.035,black);
+ part('freezer/display',.991,1.916,-2.665,.27,.083,.012,0xa8d8cc,'emitter');
+ part('freezer/drip',.991,1.059,-2.57,.73,.054,.252,ink);
+ for(const u of [.8,.991,1.182]){
+  drum('freezer/head',u,1.592,-2.621,.103,.136,ink);
+  drum('freezer/nozzle',u,1.493,-2.621,.061,.065,steel);
+  drum('freezer/lever',u,1.69,-2.533,.037,.227,steel);
+  drum('freezer/grip',u,1.844,-2.533,.067,.119,ink);
+ }
  const tile=texture(1536,640,p=>{
   p.fillStyle='#929498';p.fillRect(0,0,1536,640);
   for(let i=0;i<1536;i+=64)for(let j=0;j<640;j+=18){
@@ -104,62 +135,133 @@ export function buildMoffittPress({T,group,parts,seats},{x=-6,y=4.04,z=3.8,floor
   drum('cup',u,1.07,-2.7,.115,.16,chalk);
   drum('stack',u,1.73,-2.95,.12,.24,chalk);
  }
- for(let j=0;j<4;j++){
-  const a=-2.7+j*1.77;
-  drum('spot',a,2.67,.048,.16,.2,chalk);
-  drum('lens',a,2.562,.048,.125,.02,0xffedca,'emitter');
+ // One local station per quarter of the worktop. Fixtures and baked
+ // pools share the same centres, including the return next to the case.
+ const ledgeX=-.56,ledgeW=5.84,spots=4;
+ const station=j=>ledgeX+ledgeW*((j+.5)/spots-.5);
+ for(let j=0;j<spots;j++){
+  const a=station(j);
+  part('spot/bracket',a,2.727,.056,.069,.08,.125,ink);
+  drum('spot',a,2.653,.142,.16,.162,chalk);
+  drum('lens',a,2.562,.142,.125,.02,0xffedca,'emitter');
  }
  // One shared service light for the four adjacent downlights.
  const light=new T.PointLight(0xffe4bd,5.4,4.5,2);
- light.position.set(x-.045,y+2.55,z+.05);
+ light.position.set(x+ledgeX,y+2.55,z+.142);
  light.userData={id:'press/task',revision,floorId,glass:false,lightSource:true};
  group.add(light);
+ // Low-cost spill for the four lenses on the public side and the
+ // work surface. Stay inside the counter edge. No additional point lights.
+ const pool=texture(1024,128,p=>{
+  p.fillStyle='#151515';p.fillRect(0,0,1024,128);
+  for(let j=0;j<spots;j++){
+   const a=p.canvas.width*((station(j)-ledgeX)/ledgeW+.5);
+   const g=p.createRadialGradient(a,122,0,a,122,p.canvas.width/(2*spots));
+   g.addColorStop(0,'#faf2df');g.addColorStop(1,'rgba(230,211,182,0)');
+   p.fillStyle=g;p.fillRect(0,0,1024,128);
+  }
+ });
+ const work=new T.MeshStandardMaterial({color:chalk,roughness:.46,
+  emissive:0xffdeb0,emissiveMap:pool,emissiveIntensity:.34});
+ releaseMask(work,pool);
+ const ledge=new T.Mesh(new T.BoxGeometry(ledgeW,.06,.89),work);
+ ledge.position.set(x+ledgeX,y+1.017,z-.4);
+ ledge.userData={id:'press/ledge',revision,floorId,glass:false,bakedLighting:true};
+ ledge.receiveShadow=true;group.add(ledge);
  part('counter',-.56,.5,-.4,5.78,1,.8,chalk,'solid');
- part('ledge',-.56,1.015,-.4,5.84,.055,.89,chalk);
+ // Recessed plinth and payment ledge return. The adjacent route stays
+ // clear between this edge and the east guard. No public staff entrance.
+ part('ledge/contact',ledgeX,1.0235,-.4,ledgeW,.047,.89,chalk,'limit');
+ part('riser/contact',.67,1.151,-.38,1.04,.208,.84,chalk,'limit');
+ part('plinth',-.56,.038,.013,5.73,.076,.026,steel);
  part('riser',.67,1.145,-.38,1.04,.22,.84,0xb4cfcb);
  for(let i=0;i<3;i++){
   const a=-1.78+i*.315;
   drum('base',a,1.139,-.27,.26,.19,steel);
-  drum('juice',a,1.395,-.27,.233,.32,[0x8b442f,0xe1c662,0x723727][i]);
+  const fill=[.25,.29,.265][i];
+  part('urn/glass',a,1.391,-.27,.249,.314,.249,0xc3d6da,'trim',true,'cylinder');
+  drum('juice',a,1.234+fill/2,-.27,.237,fill,[0x672d1a,0xe1c662,0x57251e][i]);
+  drum('urn/rim',a,1.247,-.27,.255,.026,steel);
+  drum('urn/knob',a,1.609,-.27,.072,.033,ink);
+  drum('tap/spout',a,1.184,-.078,.034,.044,steel);
+  part('tap/grate',a,1.061,-.073,.168,.028,.133,steel);
+  for(let j=-2;j<=2;j++)part('tap/slot',a+.029*j,1.076,-.073,.014,.002,.096,ink);
   drum('lid',a,1.57,-.27,.27,.045,steel);
   part('tap',a,1.24,-.11,.045,.068,.11,black);
  }
  for(let i=0;i<5;i++)drum('cups',-2.94+i*.17,1.16,-.25,.113,.235,steel);
+ for(const u of [-2.94,-2.77,-2.6,-2.43,-2.26]){
+  drum('shaker/rim',u,1.282,-.25,.12,.017,chalk);
+  drum('shaker/lid',u,1.298,-.25,.095,.015,steel);
+ }
+ part('napkin/base',-3.21,1.126,-.225,.248,.158,.224,ink);
+ for(let i=0;i<4;i++)
+  part('napkin/fold',-3.21,1.21+i*.012,-.225,.204,.012,.182,chalk);
+ part('organizer',-.772,1.124,-.295,.275,.154,.201,ink);
+ for(let i=0;i<8;i++){
+  const h=.086+.018*(i%3);
+  drum('stirrer',-.88+.031*i,1.201+h/2,-.27,.014,h,0xd5b584);
+ }
  part('terminal',1.65,1.205,-.62,.075,.32,.07,ink);
  part('tablet',1.65,1.37,-.61,.39,.265,.05,black);
  part('tray',1.76,1.067,-.18,.73,.045,.37,ink);
  for(let i=0;i<5;i++)for(let j=0;j<2;j++)
   drum('muffin',1.5+i*.128,1.15,-.26+j*.16,.11,.12,[0xb57738,0x754531,0xdba650][(i+j)%3]);
- part('cover',1.76,1.23,-.18,.73,.012,.37,0xd0e5e8,'trim',true);
- part('cover',1.76,1.16,.005,.73,.14,.01,0xd0e5e8,'trim',true);
+ for(const side of [-1,1])
+  part('cover/end',1.76+side*.36,1.157,-.1825,.01,.134,.355,0xd0e5e8,'solid',true);
+ part('cover',1.76,1.23,-.18,.73,.012,.37,0xd0e5e8,'solid',true);
+ part('cover',1.76,1.157,0,.73,.134,.01,0xd0e5e8,'solid',true);
  part('case/base',2.89,.136,-.42,1.12,.272,.84,steel,'solid');
- part('case/lid',2.89,1.11,-.42,1.12,.06,.84,chalk);
- part('case/pane',2.89,.674,-.01,1.1,.815,.025,0xb7d3de,'solid',true);
- for(const a of [2.36,3.42])part('case/frame',a,.676,-.42,.05,.82,.84,steel);
+ const caseBottom=.272,caseTop=1.08,caseH=caseTop-caseBottom;
+ part('case/lid',2.89,caseTop+.03,-.42,1.12,.06,.84,chalk,'solid');
+ part('case/pane',2.89,caseBottom+caseH/2,-.0125,1.01,caseH,.025,0xb7d3de,'solid',true);
+ for(const a of [2.36,3.42])
+  part('case/frame',a,caseBottom+caseH/2,-.42,.05,caseH,.84,steel,'solid');
  for(let i=0;i<2;i++){
-  const h=.3+i*.39;
-  part('case/shelf',2.89,h,-.42,1.04,.03,.73,chalk);
+  const h=caseBottom+.015+i*.39;
+  part('case/shelf',2.89,h,-.42,1.01,.03,.73,chalk);
   for(let j=0;j<7;j++){
    const a=2.48+j*.135;
-   drum('bottle',a,h+.14,-.22,.11,.24,[0xd88537,0x749267,0xeed475][(i+j)%3]);
-   drum('cap',a,h+.27,-.22,.084,.028,chalk);
+   drum('bottle',a,h+.135,-.22,.11,.24,[0xd88537,0x749267,0xeed475][(i+j)%3]);
+   drum('label',a,h+.132,-.22,.112,.081,chalk);
+   drum('cap',a,h+.269,-.22,.084,.028,chalk);
   }
  }
- for(let j=0;j<3;j++)part('rack',2.78,1.16+j*.19,-.38-j*.08,.55,.038,.31,ink);
+ for(let j=0;j<3;j++)part('rack',2.78,1.159+j*.19,-.38-j*.08,.55,.038,.31,ink);
  for(const a of [2.54,3.02])part('rack',a,1.35,-.48,.024,.41,.025,ink);
- for(let j=0;j<4;j++)drum('fruit',2.59+j*.12,1.607,-.54,.112,.105,j%2?0xbb482e:0xd8b950);
+ for(let j=0;j<4;j++)drum('fruit',2.59+j*.12,1.6105,-.54,.112,.105,j%2?0xbb482e:0xd8b950);
  // The queue runs uninterrupted between the tables and the outer rail.
+ const seatTop=.46,seatW=.48,pad=.06,leg=seatTop-pad;
+ const line=-1.8;
+ function chairPiece(id,u,h,v,w,b,d,tint){
+  part('chair/'+id,u,h,v,w,b,d,tint);
+  part('chair/'+id+'/contact',u,h,v,w,b,d,tint,'limit');
+ }
+ // Approximate the round edges with inscribed rectangles. A single square
+ // would leave ~19 cm of invisible tabletop at the corners.
+ function disk(id,u,h,diameter,b,tint){
+  drum(id,u,h,line,diameter,b,tint);
+  for(let j=1;j<=5;j++){
+   const angle=j*Math.PI/12;
+   part(id+'/contact',u,h,line,diameter*Math.cos(angle),b,diameter*Math.sin(angle),tint,'limit');
+  }
+ }
  for(const a of [6,9.6]){
-  drum('table',a,.752,-1.8,.9,.055,steel,'solid');
-  drum('stand',a,.365,-1.8,.092,.73,ink);
-  drum('foot',a,.03,-1.8,.49,.06,ink);
+  disk('table',a,.752,.9,.055,steel);
+  disk('foot',a,.03,.49,.06,ink);
+  drum('stand',a,.39225,line,.092,.6645,ink,'solid');
+  drum('collar',a,.702,line,.22,.045,steel);
   for(const side of [-1,1]){
    const u=a+side*.86;
-   part('stool/pad',u,.43,-1.8,.48,.06,.48,steel,'solid');
-   part('chair/back',u+side*.22,.66,-1.8,.04,.46,.48,steel);
-   for(const du of [-.18,.18])for(const v of [-2,-1.6])
-    part('chair/leg',u+du,.2,v,.03,.4,.03,ink);
-   seats.push({x:x+u,y,z:z-1.8,width:.48,height:.46,yaw:-side*Math.PI/2});
+   part('stool/pad',u,seatTop-pad/2,line,seatW,pad,seatW,steel,'solid');
+   const back=u+side*(seatW/2-.02);
+   for(const v of [line-.2,line+.2]){
+    for(const du of [-.18,.18])
+     chairPiece('leg',u+du,leg/2,v,.03,leg,.03,ink);
+    chairPiece('upright',back,seatTop+.113,v,.04,.226,.035,ink);
+   }
+   chairPiece('back',back,seatTop+.328,line,.04,.204,seatW,steel);
+   seats.push({x:x+u,y,z:z+line,width:seatW,height:seatTop,yaw:-side*Math.PI/2});
   }
  }
 }

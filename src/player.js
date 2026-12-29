@@ -504,7 +504,8 @@ export function buildHumanoid(model, opts) {
   if (style === 'tunic' || style === 'coat') sph(hips, accent, 0, hipW * 0.36, waistW * flat * 1.1, 0.03 * k, 0.03 * k, 0.018 * k, 8);
   const legCol = skirted ? skin : bottom;
   const bootTop = skirted ? 0.18 : 0.5;         // where the boot starts, as a fraction of the shin (tall boots under skirts)
-  for (let s = 0; s < 2; s++) {
+  // The two sides have identical bone-local vertices and colours.
+  for (let s = 0; s < (npc ? 1 : 2); s++) {
     const leg = s ? legR : legL, sh = s ? shinR : shinL;
     cyl(leg, legCol, 0, -thigh * 0.5, 0, limb * 1.02, thigh, 1.32, undefined, seg);
     sph(leg, legCol, 0, -thigh, 0, limb * 1.04, limb * 1.04, limb * 1.04, 8);
@@ -574,7 +575,8 @@ export function buildHumanoid(model, opts) {
   const upCol = style === 'vest' ? accent : style === 'armor' ? bottom : top;
   const foreCol = longSleeve ? top : style === 'armor' ? gloves : skin;
   const puff = style === 'dress' || style === 'tunic' || style === 'apron';
-  for (let s = 0; s < 2; s++) {
+  const pairedArms = npc && !has('pauldron');
+  for (let s = 0; s < (pairedArms ? 1 : 2); s++) {
     const arm = s ? armR : armL, fa = s ? foreR : foreL;
     sph(arm, upCol, 0, 0, 0, limb * (puff ? 1.55 : 1.32), limb * (puff ? 1.4 : 1.32), limb * (puff ? 1.5 : 1.32), 8);
     cyl(arm, upCol, 0, -upper * 0.5, 0, limb * 0.9, upper, 1.18, undefined, 8);
@@ -890,6 +892,22 @@ export function buildHumanoid(model, opts) {
   // ---- merge bones into meshes
   for (let i = 0; i < bones.length; i++) finishBone(bones[i]);
 
+  if (npc) {
+    // Separate transforms, shared immutable geometry. The left mesh owns
+    // disposal and outlineGeometry can reuse its smoothed normals.
+    const pair = (left, right) => {
+      right.mesh = left.mesh.clone(false);
+      right.mesh.userData.sharedGeometry = true;
+      right.g.add(right.mesh);
+    };
+    pair(legL, legR);
+    pair(shinL, shinR);
+    if (pairedArms) {
+      pair(armL, armR);
+      pair(foreL, foreR);
+    }
+  }
+
   // ---- weapon, mounts, Windkite
   const wspec = !npc && m.weapon ? m.weapon : null;
   const wtype = wspec ? wspec.type : null;
@@ -923,7 +941,8 @@ export function buildHumanoid(model, opts) {
   });
   for (let i = 0; i < inkList.length; i += 2) {
     const ob = inkList[i];
-    addOutline(ob, Math.round((inkList[i + 1] / (ob.scale.x || 1)) * 2000) / 2000);
+    const outline = addOutline(ob, Math.round((inkList[i + 1] / (ob.scale.x || 1)) * 2000) / 2000);
+    if (npc && ob.userData.sharedGeometry) outline.userData.sharedGeometry = true;
   }
   const skullInk = new THREE.Mesh(outlineGeometry(skullTrue), outlineMat(Math.round(ink * 0.72 * 2000) / 2000, INK));
   skullInk.userData.isOutline = true; skullInk.matrixAutoUpdate = false; skullInk.raycast = () => {};
@@ -2290,7 +2309,18 @@ function stepDash(dt, act) {
   const k = S.dashT > 0.08 ? 1 : lerp(0.55, 1, Math.max(0, S.dashT) / 0.08);
   v.x = S.dashX * C.DASH_SPEED * k; v.z = S.dashZ * C.DASH_SPEED * k; v.y = 0;
   P.sprinting = false;
-  const gh = groundMove(dt, v.x, v.z);
+  // The west switchback limits each support query to a single .23 m rise.
+  // Keep the existing wall sweep and re-evaluate the deck along long dashes.
+  const distance = C.DASH_SPEED * k * dt;
+  const slices = distance > .32 && P.grounded && !P.shape && !P.seat &&
+    (G.sys.real?.stairFooting?.(p.x, p.z) || G.sys.real?.stairFooting?.(p.x + v.x * dt, p.z + v.z * dt))
+    ? Math.min(6, Math.ceil(distance / .18)) : 1;
+  let gh;
+  for (let i = 0; i < slices; i++) {
+    gh = groundMove(dt / slices, v.x, v.z);
+    if (i + 1 === slices || gh < -C.SWIM_DEPTH || p.y - gh > S.movedD * 1.6 + 0.04) break;
+    p.y = gh;
+  }
   if (gh < -C.SWIM_DEPTH) { p.y = Math.min(p.y, FLOAT_Y + 0.3); enterSwim(true); return; }
   if (p.y - gh > S.movedD * 1.6 + 0.04) {
     const sp = Math.hypot(v.x, v.z), cap = C.SPRINT_SPEED * 1.15;
@@ -3236,11 +3266,35 @@ export function updateCamera(dt) {
   if (indoor) maxD = G.sys.world.cameraLimit(lx, oy, lz, bx, by, bz, maxD);
   if (!indoor && G.sys.real?.stairFooting?.(p.x, p.z) && G.sys.real.stairCameraLimit)
     maxD = G.sys.real.stairCameraLimit(lx, oy, lz, bx, by, bz, maxD);
+  // Probe a short way ahead while moving past a wall. Ease towards an
+  // impending hit before the hard safety limit has to pull the lens in.
+  // Never delay the actual collision response or move the player.
+  if (G.sys.real && !indoor && !P.ride && mode === 'play' &&
+      (P.grounded || P.state === 'climb') && CAM.dist > 1.1 && dt > 0) {
+    const dx = clamp(P.vel.x * .14, -.85, .85), dz = clamp(P.vel.z * .14, -.85, .85);
+    const dy = clamp(P.vel.y * .14, -.5, .5);
+    if (dx*dx + dy*dy + dz*dz > .01) {
+      const reach = Math.min(maxD, CAM.dist);
+      const ahead = boomClear(G.sys.world, heightAt, lx+dx, oy+dy, lz+dz, bx, by, bz, reach);
+      if (ahead < reach) maxD = Math.min(maxD, damp(CAM.dist, ahead, 14, dt));
+    }
+  }
   boomEase(CAM, maxD, dt);
   let cx = lx + bx * CAM.dist, cy = oy + by * CAM.dist, cz = lz + bz * CAM.dist;
   // A basement can sit below sea level. Keep the lens on the occupied floor.
   const floor = (indoor ? Math.min(p.y, heightAt(cx, cz)) : Math.max(heightAt(cx, cz), C.SEA_LEVEL)) + 0.4;
-  if (cy < floor) cy = floor;
+  // A high terrain sample at the tip (a ledge beside the path) must
+  // shorten the arm, not send the camera vertically onto the roof.
+  if (G.sys.real && !indoor && !P.ride && (P.grounded || P.state === 'climb') &&
+      floor > cy + .35 && CAM.dist > .65) {
+    let d = CAM.dist;
+    do {
+      d = Math.max(.6, d - .2);
+      cx = lx + bx*d; cz = lz + bz*d; cy = oy + by*d;
+    } while (d > .6 && cy < Math.max(heightAt(cx,cz), C.SEA_LEVEL) + .4);
+    boomEase(CAM, d, 0);
+    cy = Math.max(cy, Math.max(heightAt(cx,cz), C.SEA_LEVEL) + .4);
+  } else if (cy < floor) cy = floor;
 
   // --- field of view: a little wider when moving fast, a little tighter in conversation
   const fast = (P.sprinting && P.moving) || S.base === 'glide' || S.base === 'dash';

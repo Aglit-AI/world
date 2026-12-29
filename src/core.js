@@ -659,7 +659,7 @@ export function clearIntentEdges(i) {
 
 function defaultSettings() {
   return { master: 0.8, music: 0.6, sfx: 0.85, sens: 1.0, invertY: false, quality: 'high', rainEffects: 'auto', shake: 1.0,
-           friendlyFire: true, dmgNumbers: true, touch: 'auto', autoTarget: true, showFps: false, fps: '60' };
+           friendlyFire: true, dmgNumbers: true, touch: 'auto', autoTarget: true, showFps: false, fps: 'auto' };
 }
 function freshHero(id) {
   return { id, unlocked: false, level: 1, xp: 0, hp: 1, energy: 0, weapon: null, relics: { charm: null, sigil: null },

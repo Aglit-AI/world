@@ -7,6 +7,7 @@
 // Call createLook BEFORE anything renders: it patches three's shader chunks (hooks.js) and those are read at first compile.
 // =============================================================================
 import * as THREE from 'three';
+import { streamLighting } from './streamLighting.js';
 import { AIR, HERO, POST, QUALITY, REGIONS, REGION_IDS, SHADOW, WEATHER_LOOK, GRASS, GLSL, PACK, lin, luma, mix3, timeAt, writePack, writeView } from './palette.js';
 import { installLook } from './hooks.js';
 import { onRestored } from '../../daylight/restored.js';
@@ -70,7 +71,7 @@ const FRAG = {
 };
 
 /** See ART.md section 9. Extra options: adaptive (true) lets the quality steps run; wind {x, z}. */
-export function createLook(renderer, scene, camera, { quality = 'auto', hour = 12, region = 'meadow', weather = 'clear', azOffset = 0, adaptive = true, wind = { x: 0.8, z: 0.6, k: 1 } } = {}) {
+export function createLook(renderer, scene, camera, { streamed = false, quality = 'auto', hour = 12, region = 'meadow', weather = 'clear', azOffset = 0, adaptive = true, wind = { x: 0.8, z: 0.6, k: 1 } } = {}) {
   const gl = renderer.getContext();
   const autoTier = () => { const x = gl.getExtension('WEBGL_debug_renderer_info'), n = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); return LOW_GPU.test(n.replace(/\((TM|R|C)\)/gi, '').replace(/\s+/g, ' ')) ? 'low' : 'high'; };
   let tier = QUALITY[quality] ? quality : autoTier(), Q = QUALITY[tier];
@@ -105,7 +106,36 @@ export function createLook(renderer, scene, camera, { quality = 'auto', hour = 1
    *  1. Hides every light that is not ours (userData.keepLight opts out).
    *  2. Makes one-sided casters write their lit faces to the shadow map. three's default (back faces) leaks a bright sliver under every beam and eave of the kit. A material that sets shadowSide itself is left alone. */
   const front = (m) => { if (m.shadowSide === null && m.side === THREE.FrontSide) m.shadowSide = THREE.FrontSide; };
+  const lamps = streamed ? streamLighting(scene, () => sceneRT) : null;
+  // Queue links together before the first synchronous uniform lookup. On a
+  // parallel driver compile() submits work without waiting for completion.
+  // Only the first view of each mode, using the actual HDR target and lights.
+  // Do not poll room materials after they can be unloaded.
+  let warmed = 0, pending = null, deadline = 0;
+  const clip = new THREE.Frustum(), projection = new THREE.Matrix4();
+  const batch = new THREE.Group();
+  function warmView(bit) {
+    if (!lamps || (warmed & bit)) return;
+    warmed |= bit;
+    if (!renderer.extensions.has('KHR_parallel_shader_compile')) return;
+    clip.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    batch.traverse = visit => scene.traverseVisible(o => {
+      if (!o.isMesh || !o.layers.test(camera.layers) || o.material.visible === false) return;
+      if (!o.frustumCulled || clip.intersectsObject(o)) visit(o);
+    });
+    const submitted = renderer.compile(batch, camera, scene);
+    // The first title frame is still behind the boot card. Poll the driver
+    // on subsequent paints, leaving buttons and asset streaming responsive.
+    // A disposed program is no longer part of the pending view.
+    pending = new Set();
+    for (const material of submitted) {
+      const program = renderer.properties.get(material).currentProgram;
+      if (program?.isReady) pending.add(program);
+    }
+    deadline = performance.now() + 2500;
+  }
   const adopt = () => scene.traverse((o) => {
+    if (lamps && o.isPointLight && !o.castShadow) return;
     if (o.isLight) { if (o !== sun && o !== ambient && o.visible && !o.userData.keepLight) { old.lights.add(o); o.visible = false; } }
     else if (o.isMesh && o.castShadow && o.material) { sort(o); Array.isArray(o.material) ? o.material.forEach(front) : front(o.material); }
   });
@@ -218,7 +248,8 @@ export function createLook(renderer, scene, camera, { quality = 'auto', hour = 1
     /** Debug view: 'final' | 'nograde' | 'nobloom' | 'plain' (neither) | 'bloom' (the bloom buffer alone). */
     set stage(v) { view = v; },
     adaptive, flash: 0, maxRatio: 3,
-    render(dt = 1 / 60, updateScene = null, output = null) {
+    get preparing() { return !!pending; },
+    render(dt = 1 / 60, updateScene = null, output = null, opening = false) {
       adaptive = look.adaptive; poll(); adapt(dt); const d = Math.min(Math.max(dt, 0), .1); seconds += d;
       for (let i = 0; i < R.length; i++) wNow[i] = ease(wNow[i], wTo[i], 2.3, d);               // 99% there after 2 s
       for (const k in skyNow) skyNow[k] = ease(skyNow[k], skyTo[k], .77, d);                      // 99% after 6 s
@@ -263,8 +294,23 @@ export function createLook(renderer, scene, camera, { quality = 'auto', hour = 1
       if (manual) { updateScene(scene); scene.matrixWorldAutoUpdate = false; }
       begin('scene');
       if (world) map.render = drawWorldShadows;
-      try { renderer.render(scene, camera); }
-      finally { if (world) map.render = cachedShadow; if (manual) scene.matrixWorldAutoUpdate = true; end(); }
+      try {
+        lamps?.select(camera);
+        warmView(world ? 2 : 1);
+        if (pending && opening && performance.now() < deadline) {
+          for (const program of pending) {
+            if (!program.program || program.isReady()) pending.delete(program);
+          }
+          if (pending.size) {
+            renderer.setRenderTarget(exp);
+            renderer.autoClear = clear;
+            return false;
+          }
+        }
+        pending = null;
+        renderer.render(scene, camera);
+      }
+      finally { lamps?.restore(); if (world) map.render = cachedShadow; if (manual) scene.matrixWorldAutoUpdate = true; end(); }
       stats.calls = renderer.info.render.calls; stats.triangles = renderer.info.render.triangles;
       begin('post'); post(output); end();
       renderer.setRenderTarget(exp); renderer.autoClear = clear;
@@ -301,14 +347,14 @@ export function createLook(renderer, scene, camera, { quality = 'auto', hour = 1
     },
     dispose() {
       free(); for (const k in M) M[k].dispose(); quad.geometry.dispose(); [...pool, ...waiting.map((q) => q[1])].forEach((q) => gl.deleteQuery(q)); waiting.length = pool.length = 0;
-      kept.dispose(); scene.remove(sun, sun.target, ambient); sun.shadow.dispose(); sun.dispose(); ambient.dispose(); old.lights.forEach((o) => { o.visible = true; }); old.lights.clear();
+      lamps?.dispose(); kept.dispose(); scene.remove(sun, sun.target, ambient); sun.shadow.dispose(); sun.dispose(); ambient.dispose(); old.lights.forEach((o) => { o.visible = true; }); old.lights.clear();
       scene.fog = old.fog; renderer.toneMapping = old.tone; renderer.shadowMap.enabled = old.shadowOn; renderer.shadowMap.type = old.shadowType; renderer.info.autoReset = old.autoReset;
       renderer.setPixelRatio(old.ratio); renderer.setSize(css.x, css.y); if (window.__t === hook) delete window.__t;
     },
   };
   const hook = (h, r, w) => look.snap(h, r, w);
   
-  onRestored(renderer, () => { TQ = gl.getExtension('EXT_disjoint_timer_query_webgl2'); waiting.length = pool.length = 0; open = false; nativeShadow = renderer.shadowMap.render; worldPass = false; kept.restored(); build(); });
+  onRestored(renderer, () => { warmed = 0; pending = null; TQ = gl.getExtension('EXT_disjoint_timer_query_webgl2'); waiting.length = pool.length = 0; open = false; nativeShadow = renderer.shadowMap.render; worldPass = false; kept.restored(); build(); });
   setRegion(region, true); setWeather(weather, true); refreshTime(); look.quality(tier);
   writePack(time, { ...REGIONS.meadow, haze: lin(REGIONS.meadow.haze) }, skyNow); light();        // PACK is valid before the first compile
   return look;

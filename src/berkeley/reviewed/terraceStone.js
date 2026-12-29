@@ -25,18 +25,20 @@ export function terraceStone(plan,{T,emit}){
     const floor=p.y[0],u=x*c+z*s,v=z*c-x*s
     const imperial=p.carving==='imperial'
     const stairs=p.carving==='flight',front=p.carving==='face'
-    const length=front?w:d
+    const length=front||p.carving==='landing'?w:d
+    const landing=length-(p.sidePitch||.4),half=stairs?w/2:.5
     // Local a runs along a rail, b points across it. Start on the first
     // cheek and meet the next landing at the outermost tread edge.
-    const at=stairs||imperial?(a,y,b)=>[u+b,floor+y,v+d/2-a]:
-      front?(a,y,b)=>[u+a-w/2,floor+y,v+b]:
+    const at=p.turn?(a,y,b)=>[u+d/2-a,floor+y,v-b]:
+      stairs||imperial?(a,y,b)=>[u+b,floor+y,v+d/2-a]:
+      front||p.carving==='landing'?(a,y,b)=>[u+a-w/2,floor+y,v+b]:
       (a,y,b)=>[u+Math.sign(u)*b,floor+y,v+a-d/2]
     const grade=p.grade||(()=>0)
     function block(a,b,l,h,n,f,t,sloped=false){
       // End the incline at the top riser, then continue level to the rail.
-      if(stairs&&sloped&&a<length-.4&&b>length-.4){
-        block(a,length-.4,l,h,n,f,t,true)
-        block(length-.4,b,l,h,n,f,t,true)
+      if(stairs&&sloped&&a<landing&&b>landing){
+        block(a,landing,l,h,n,f,t,true)
+        block(landing,b,l,h,n,f,t,true)
         return
       }
       const A=sloped?grade(a):0,B=sloped?grade(b):0
@@ -125,19 +127,19 @@ export function terraceStone(plan,{T,emit}){
       continue
     }
     if(stairs){
-      // Stone beneath the inclined open balustrade. Keep the coping
-      // within the existing one-metre support on both sides.
-      for(let i=0;i<6;i++){
-        const a=i,b=Math.min(length-.4,i+1)
-        for(const k of [-.5,.5])quad(stone[(i+1)%5],at(a,0,k),at(b,0,k),
+      // Keep each cheek flush with its landing and its adjacent tread.
+      const cuts=Math.ceil(landing)
+      for(let i=0;i<cuts+(p.sidePitch?1:0);i++){
+        const a=Math.min(i,landing),b=i===cuts?length:Math.min(landing,i+1)
+        for(const k of [-half,half])quad(stone[(i+1)%5],at(a,0,k),at(b,0,k),
           at(b,grade(b),k),at(a,grade(a),k))
       }
-      quad(grey,at(0,0,-.5),at(0,0,.5),at(0,grade(0),.5),at(0,grade(0),-.5))
+      quad(grey,at(0,0,-half),at(0,0,half),at(0,grade(0),half),at(0,grade(0),-half))
     }
-    const count=stairs?3:Math.max(1,Math.round((length-1)/2.4))
+    const count=stairs?(p.posts||3):Math.max(1,Math.round((length-1)/2.4))
     const margin=stairs ? .22 : .5
     const spacing=(length-2*margin)/count
-    block(0,length,0,.13,-.5,.5,stone[1],true)
+    block(0,length,0,.13,-half,half,stone[1],true)
     block(0,length,.13,.42,-.13,.13,stone[0],true)
     block(0,length,.42,.485,-.17,.17,cream,true)
     block(0,length,.745,.86,-.145,.145,cap,true)

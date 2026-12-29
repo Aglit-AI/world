@@ -1,7 +1,7 @@
 // Home survey metres, same frame and clipping limits as streets.js.
 // Only a mounted floor owns a room. Outdoor points never imply a floor.
 import {undergroundName} from './campusMap.js';
-import {isGenericHall,mapLabel} from '../submaps/circulation.js';
+import {isGenericHall,placeLabel} from '../submaps/circulation.js';
 
 export function inSurvey(frame,x,z){
   return frame.home&&x>=-495&&x<=335&&z>=-435&&z<=345;
@@ -36,17 +36,22 @@ const bent='The Bent of The Tau Beta Pi Association - CA Alpha Chapter';
 export function roomAt(plan){
   const floor=plan.plans?.find(f=>f.id===plan.id);
   if(!floor)return '';
-  const {x,z}=plan;
+  const {x,z}=plan,reported=placeLabel(plan.room,plan);
   // A floor title, stair run or lift departure floor is not a room.
   for(const r of floor.rooms||[]){
     if(r.planOnly||!r.name||r.kind==='stairs'||r.kind==='lift'||isGenericHall(r))continue;
-    if(plan.room&&plan.room!==r.name)continue;
-    if(x>=r.x&&z>=r.z&&x<r.x+r.w&&z<r.z+r.d)return mapLabel(r.name);
+    const label=placeLabel(r.name,plan);
+    if(!label||(reported&&reported!==label))continue;
+    if(x>=r.x&&z>=r.z&&x<r.x+r.w&&z<r.z+r.d)return label;
   }
   return '';
 }
 
-export function surveyPlaces(list,points,roads){
+export function surveyGround(x,z){
+  return contains(glade,x,z)?'Memorial Glade':'UC Berkeley';
+}
+
+export function surveyPlaces(list,points){
   const bins=new Map(),cell=v=>Math.floor(v/40),key=(i,j)=>i*1024+j;
   function index(item,l,t,r,b){
     for(let i=cell(l);i<=cell(r);i++)for(let j=cell(t);j<=cell(b);j++){
@@ -72,7 +77,6 @@ export function surveyPlaces(list,points,roads){
     if(buildings.has(name)||libraryHosts.has(name))continue;
     index({name,x,z},x-4,z-4,x+4,z+4);
   }
-  let generation=-1,works=[];
   return function locate(x,z,plan,indoor,inside){
     const local=bins.get(key(cell(x),cell(z)));
     let host;
@@ -83,8 +87,8 @@ export function surveyPlaces(list,points,roads){
       const room=plan&&roomAt(plan);
       // Preserve explicit, floor-aware room callbacks (e.g. Doe's annex).
       // A callback disagreeing with the live map cannot override that floor.
-      const explicit=indoor&&(!plan||plan.room===indoor)&&mapLabel(indoor);
-      const building=host?.host.name,heading=mapLabel(plan?.name);
+      const explicit=indoor&&(!plan||plan.room===indoor)&&placeLabel(indoor,plan);
+      const building=host?.host.name,heading=placeLabel(plan?.name,plan);
       const label=room||explicit;
       const parent=libraryHosts.get(label);
       if(parent){
@@ -99,23 +103,14 @@ export function surveyPlaces(list,points,roads){
       return building||'UC Berkeley';
     }
     if(host)return host.host.name;
-    if(generation!==roads.artGeneration){
-      generation=roads.artGeneration;
-      works=roads.artPoints().filter(q=>q.edgeAt&&q.work);
-    }
-    for(const q of works){
-      if(q.group.visible&&q.group.parent?.visible&&q.edgeAt(x-q.x,z-q.z)<=0){
-        const title=q.work.title||q.work.name;
-        if(title)return title;
-      }
-    }
-    if(contains(glade,x,z))return 'Memorial Glade';
+    const ground=surveyGround(x,z);
+    if(ground==='Memorial Glade')return ground;
     let best,d2=16;
     if(local)for(const p of local){
       if(p.host)continue;
       const d=(p.x-x)**2+(p.z-z)**2;
       if(d<d2){best=p;d2=d}
     }
-    return best?.name||'UC Berkeley';
+    return best?.name||ground;
   };
 }

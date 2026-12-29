@@ -149,6 +149,12 @@ async function build(entry, kit) {
       block(0,.07,.16,.43,.14,.36,0x573327);
       return pelican(block,0,0);
     }
+    case 'kyoto-romon-foxes': {
+      const {gateFoxes}=await import('./berkeley/reviewed/fushimi.js');
+      parent.rotation.y=Math.PI/2;
+      gateFoxes(kit);
+      return;
+    }
     case 'sf-pierpoint-orbital':
       return (await import('./berkeley/anthropicOffice.js')).orbital({...site,ring:[]},ground,kit);
     case 'sf-pierpoint-ichiren':

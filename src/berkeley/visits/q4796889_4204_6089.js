@@ -29,6 +29,14 @@ const marble='#e7dcc6',stone='#cbbb9f',cream='#fff3d9',bronze='#374340',oak='#66
 const sides=[-1,1],lions=[[-18.58,7.93],[18.33,7.62]]
 const entry=9.1,foot=11,mid=17.8,cross=21.2,upper=25.28,end=30.8
 const rise=.16,run=.34,H=42*rise
+// Allerton Lobby, Barozzi Veiga 2025, Simone Marcolin views 0234,
+// 0253 and 0256. Only the bays flanking the first run. No new exterior
+// door or passage to the library or Fullerton Hall.
+const aisleInner=3.4,aisleOuter=10.04,aisleSpan=aisleOuter-aisleInner
+const axisBay=(aisleInner+aisleOuter)/2,aisleBack=mid-.08
+const bayClear=3.48
+const baySeat=9.42,bayDepth=14.24
+const inBay=(a,d)=>d>=foot&&d<aisleBack&&a>=aisleInner&&a<=aisleOuter
 export function apply(data,frame,key,i,j){
   if(i!==4204||j!==6089)return
   const [dx,dz]=frame.position(41.879560778625,-87.624053657055)
@@ -119,7 +127,7 @@ export function apply(data,frame,key,i,j){
 function visit(world,local,rings,edge){
   const [dx,dz]=world(0,0),door={x:dx,z:dz,length:2.4,normal:angle,primary:true}
   const plans=[0,H].map((y,i)=>({building:id,id:String(i+1),floorLabel:String(i+1),y,
-    revision:1,estimated:true,partial:true,mapOrigin:'generated-collision',source:source+'#page='+(i+3),
+    revision:2,estimated:true,partial:true,mapOrigin:'generated-collision',source:source+'#page='+(i+3),
     rooms:[],doors:[],features:[],windows:[],footprints:[],furniture:[]}))
   const [first,second]=plans
   const pieces=[],contacts=[],panes=[],lights=[],leaves=[],obstacles=[]
@@ -132,6 +140,7 @@ function visit(world,local,rings,edge){
   room(second,'gallery200',0,upper,20.4,end,'Gallery 200')
   for(const k of sides){
     const key=k<0?'north':'south'
+    room(first,key+'-bay',k*axisBay,foot,aisleSpan,aisleBack,'')
     room(first,key,k*5.1,mid,3.4,cross,'','stairs')
     room(second,key,k*8.5,mid,3.4,upper,'','stairs')
     const link={id:id+'-'+key,connectionId:id+'-'+key,kind:'stairs',name:(k<0?'North':'South')+' flight'}
@@ -145,6 +154,7 @@ function visit(world,local,rings,edge){
     const d=-z,a=Math.abs(x)
     if(z>=0&&z<=entry&&a<=16)return 0
     if(d<0||d>end)return
+    if(inBay(a,d))return 0
     if(d>=upper&&a<=10.2)return H
     if(d>=mid&&d<upper&&a>=6.8&&a<=10.2)return (30+Math.max(0,Math.ceil((d-cross)/run)))*rise
     if(d>=mid&&d<=cross&&a<6.8)return (20+Math.max(0,Math.ceil((a-3.4)/run)))*rise
@@ -181,7 +191,51 @@ function visit(world,local,rings,edge){
   for(const x of [-7.5,-1.5,1.5,7.5])for(const d of [2.5,8.5])lamp(x,d,5.94,first)
   for(const k of sides){
     barrier(k*13,5.5,0,.3,6.3,11)
-    barrier(k*8.2,foot,0,9.6,6.2,.36)
+    // Replace the solid cross-wall with a framed opening. A pair of
+    // sidelights leaves a straight 3.48 m path between the existing piers.
+    slab(k*axisBay,foot,aisleBack,aisleSpan,0)
+    barrier(k*11.52,foot,0,2.96,6.2,.36)
+    barrier(k*10.18,(foot+mid)/2,0,.28,6.27,mid-foot)
+    barrier(k*axisBay,foot,4.38,aisleSpan,1.82,.36,marble)
+    for(const [l,r] of [[aisleInner,axisBay-bayClear/2],[axisBay+bayClear/2,aisleOuter]]){
+      const m=k*(l+r)/2,w=r-l
+      for(const u of [l+.035,r-.035])barrier(k*u,foot,0,.07,4.38,.13,gold)
+      for(const h of [.06,4.32])barrier(m,foot,h-.06,w-.14,.12,.13,bronze)
+      barrier(m,foot,.12,w-.14,4.14,.046,'glass')
+      for(const y of [1.07,1.13,3.55])add(m,foot-.029,y,w-.14,.016,.01,gold)
+    }
+    add(k*axisBay,foot-.206,4.46,aisleSpan,.16,.052,gold)
+    // First half of the transverse flight had no front at ground level.
+    // Stop the floor at that face. The outside half already has a wall.
+    barrier(k*5.1,mid-.04,0,3.4,20*rise-.2,.08,stone)
+    for(let j=0;j<10;j++){
+      const h=(j+1)*rise
+      add(k*(3.4+(j+.5)*run),mid-.04,3+h/2,run,h,.08,stone)
+    }
+    // Continue the lobby paving and ceiling rhythm around the first run.
+    for(const d of [11.4,13.36,15.32,17.28]){
+      add(k*axisBay,d,.004,aisleSpan,.008,.028,stone)
+      add(k*axisBay,d,6.12,aisleSpan,.3,.23,marble)
+    }
+    for(const a of [4.44,8.96]){
+      add(k*a,(foot+aisleBack)/2,.005,.035,.01,aisleBack-foot,bronze)
+      add(k*a,14.35,6.11,.21,.32,6.32,marble)
+    }
+    for(let i=0;i<4;i++){
+      const d=11.95+i*1.56
+      add(k*9.996,d,3.15,.088,5.62,1.53,marble)
+      add(k*9.94,d,3.23,.024,4.2,1.22,cream)
+    }
+    // Centred seat, collision, map and prompt use the same transform.
+    // Leave the two original benches in the front room.
+    const seatX=k*baySeat
+    contacts.push({x:seatX,z:-bayDepth,y:.26,w:.62,h:.52,t:2.78})
+    for(const j of [-1,1]){
+      add(seatX,bayDepth+j*1.06,.21,.47,.42,.13,bronze)
+      add(seatX,bayDepth+j*1.06,.038,.55,.076,.19,gold)
+    }
+    for(let i=-2;i<=2;i++)add(seatX+k*i*.125,bayDepth,.47,.12,.1,2.78,oak)
+    barrier(seatX+k*.275,bayDepth,.52,.07,.4,2.78,oak)
     for(const x of [3.96,9.24]){
       barrier(k*x,9.8,0,1.08,5.9,1.15,stone)
       add(k*x,9.8,5.6,1.37,.32,1.43,cream)
@@ -196,7 +250,7 @@ function visit(world,local,rings,edge){
     // the only contact above each tread.
     for(let n=0;n<20;n++){
       const h=(n+1)*rise
-      add(k*3.3,foot+(n+.5)*run,h/2-.1,.18,h,run,stone)
+      barrier(k*3.3,foot+(n+.5)*run,0,.18,Math.max(.01,h-.2),run,stone)
     }
     barrier(k*8.5,mid,0,3.4,30*rise,.16,stone)
     barrier(k*10.18,24.3,0,.28,14.3,13)
@@ -241,11 +295,11 @@ function visit(world,local,rings,edge){
     }
     add(k*8.5,19.55,2.24,3.39,4.48,3.29,stone)
     // End the upper side walls at the architrave above the lobby.
-    add(k*10.18,14.35,7.15,.28,14.3,6.9,marble)
-    add(k*6.7,14.41,6.48,6.64,.42,6.77,stone)
+    add(k*10.18,14.4,10.285,.28,8.03,6.8,marble)
+    add(k*axisBay,14.4,6.48,aisleSpan,.42,6.8,stone)
     add(k*6.7,17.74,6.81,6.65,.24,.21,cream)
     for(const x of [4,9.25]){
-      add(k*x,16.97,3.12,.92,6.24,.92,stone)
+      barrier(k*x,16.97,0,.92,6.24,.92,stone)
       add(k*x,16.97,6,1.2,.42,1.2,cream)
     }
   }
@@ -339,6 +393,17 @@ function visit(world,local,rings,edge){
     add(x,27,12.75,.06,2.66,.06,bronze)
     lamp(x,27,11.36,second)
   }
+  // Keep original fixture indices stable for the Grand Stair.
+  const bayLights=lights.length
+  for(const k of sides){
+    const a=k*axisBay
+    add(a,bayDepth,5.73,.052,1.08,.052,gold)
+    lamp(a,bayDepth,5,first)
+    for(const j of sides){
+      add(a+j*.28,bayDepth,5,.034,.26,.55,gold)
+      add(a,bayDepth+j*.28,5,.53,.26,.034,gold)
+    }
+  }
   // West elevation, three recessed arches and separate hinged pairs.
   const bays=[-5.6,0,5.6]
   for(const x of bays){
@@ -367,6 +432,8 @@ function visit(world,local,rings,edge){
     barrier(k*11.65,5.45,0,.62,.52,2.7,oak)
     add(k*11.94,5.45,.79,.08,.54,2.7,oak,true)
   }
+  // Open interior passages. Keep exterior indices and exit features intact.
+  for(const k of sides)first.doors.push([k*axisBay,-foot,bayClear,0])
   // The crossing from the lobby into the grand stair remains open.
   // Two broad stair runs separated by a landing. Resolve the actual street
   // height at build time; no terrain cut across the gardens or courtyard.
@@ -481,7 +548,7 @@ function visit(world,local,rings,edge){
       const f=(-z>=upper||(-z>=mid&&Math.abs(x)>=6.8))?second:first
       const room=locate(f,x,z)
       if(!room)return
-      return {name,plans,id:f.id,room:room.name||'Woman’s Board Grand Staircase',x,z,
+      return {name,plans,id:f.id,room:room.name||(room.id.endsWith('-bay')?'Michigan Avenue Lobby':'Woman’s Board Grand Staircase'),x,z,
         planAngle:-angle,obstacles,reviewObstacles,outline:true}
     },
     interior(b,{ground,store,offset,solid}){
@@ -490,7 +557,7 @@ function visit(world,local,rings,edge){
       floor=street+2.1
       // Only compensate for a local high spot within the supported
       // lobby. Never take a roof return as the threshold datum.
-      for(let x=-13;x<=13;x+=2)for(let z=-11;z<=0;z++)
+      for(let x=-13;x<=13;x+=2)for(let z=-17;z<=0;z++)if(z>=-11||inBay(Math.abs(x),-z))
         floor=Math.max(floor,Math.min(street+2.45,ground(...world(x,z))+.16))
       riser=(floor-street)/14
       if(!store)return
@@ -568,6 +635,8 @@ function visit(world,local,rings,edge){
       root.position.set(dx,base,dz);root.rotation.y=angle
       parent.add(root)
       if(origin)for(const k of sides){
+        const [u,v]=world(k*baySeat,-bayDepth)
+        addBench(parent,new T.Matrix4().makeRotationY(angle-k*Math.PI/2).setPosition(u,base,v),origin)
         const [a,b]=world(k*11.65,-5.45)
         addBench(parent,new T.Matrix4().makeRotationY(angle-k*Math.PI/2).setPosition(a,base,b),origin)
       }
@@ -591,8 +660,8 @@ function visit(world,local,rings,edge){
         part(.6,1.07,1.08,.06,brass)
       }
       finishCourt(T,root,beams,glazing)
-      for(const n of [3,9]){
-        const light=new T.PointLight(0xffe1b3,n===3?65:112,16,2)
+      for(const n of [3,9,bayLights,bayLights+1]){
+        const light=new T.PointLight(0xffe1b3,n>=bayLights?43:n===3?65:112,n>=bayLights?8:16,2)
         light.position.set(...lights[n].position);light.position.y-=.18;root.add(light)
       }
       // Original simplified patinated studies of the two Kemeys lions.

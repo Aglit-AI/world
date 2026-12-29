@@ -17,13 +17,21 @@
 // covered passage at grade. Width, soffit, patio limits, finish, seat and
 // lamp positions estimated. No dock extension, indoor access or new stairs.
 // OpenFreeMap 20261220 14/2635/6352: water begins west of the fitted patio.
+// 238. Operator's retail notice confirms temporary waterfront seating,
+// not an open Bistro or the exact shop sill. Keep both wings intact.
+// https://www.shorelinelake.com/retail.html (checked 2026-12-28)
+// Table spacing and handrail details are estimates within the existing deck.
+import {G} from '../../core.js'
+import {bindVisitSlab} from '../terrain.js'
 import {handmade} from '../handmade.js'
 import {addBench} from '../../benches.js'
 import {LANTERN} from '../../anime/look/palette.js'
 
 const wood='#a4704e',cream='#e8e0c8',metal='#344d50',gold='#f4b833'
 const id='shoreline-lake-promenade',width=1.16,deckEdge=-13.5,west=-19
-const seats=[-4,-8].flatMap(z=>[z-1,z+1])
+const diningX=(west+deckEdge)/2,tables=[-2.35,-7.03],seatOffset=1.62
+const seats=tables.flatMap(t=>[-1,1].map(side=>({z:t+side*seatOffset,side})))
+const lamps=[-1.45,1.45]
 export function apply(data,frame,key,i,j){
   if(i!==2635||j!==6352)return
   const [a,b]=frame.position(37.432640,-122.088156)
@@ -51,6 +59,13 @@ export function apply(data,frame,key,i,j){
     const [p,q]=[...cuts.values()].sort((p,q)=>p.x-q.x)
     if(p.x> -1.5||q.x<1.5)continue
     const art=promenade(world,local,angle,cuts,p,q,h.rim)
+    if(data.mask){
+      const previous=data.mask.paving
+      data.mask.paving=(X,Z)=>{
+        const [x,z]=local(X,Z)
+        return x>=west&&x<=16.3&&z<=width&&z>=(x<=deckEdge?-10:-width)||!!previous?.(X,Z)
+      }
+    }
     Object.assign(h,handmade,{name:'Shoreline Lake Boathouse',campusArt:art,
       anchor:art.door,levels:1,height:5.2,shape:'flat',pitched:false,unknown:false,
       colour:'#b69b7c',tile:'#526a61'})
@@ -63,10 +78,21 @@ function promenade(world,local,angle,cuts,p,q,rings){
   const renderEdge=cuts.keys().next().value
   let deck,origin,profile
   const fixtures=[]
+  // Share the last graded panel with the walking and solid queries.
+  // Its outer edge meets the current terrain at all seven sample points.
+  let landing
+  function arrival(x,z,row=landing,h=profile[profile.length-2][1]){
+    const t=Math.min(6,Math.max(0,(z+width)*3/width))
+    const i=Math.min(5,Math.floor(t)),b=t-i
+    const a=Math.min(1,Math.max(0,(x-14.5)/1.8))
+    // Diagonal runs from (14.5,z0) to (16.3,z1).
+    return h*(1-a)+row[i]*Math.max(0,a-b)+row[i+1]*Math.min(a,b)
+  }
   function surface(x,z){
     if(!profile)return
     if(x>=west&&x<=deckEdge&&z>=-10&&z<=width)return deck
     if(Math.abs(z)>width||x<west||x>16.3)return
+    if(x>=14.5)return arrival(x,z)
     for(let i=1;i<profile.length;i++){
       const [u,b]=profile[i]
       if(x>u)continue
@@ -86,6 +112,11 @@ function promenade(world,local,angle,cuts,p,q,rings){
     // The mounted study supplies walking heights only. The open-air
     // crossing has neither indoor thresholds nor a room plan.
     mapAt(){return undefined},
+    outdoorTitleAt(X,Z,feet){
+      const [x,z]=local(X,Z),y=surface(x,z)
+      if(y==null||feet<y-.35||feet>y+1.8)return
+      return x<=deckEdge?'Shoreline Lake · Waterfront patio':'Shoreline Lake Boathouse'
+    },
     walkAt(X,Z){return surface(...local(X,Z))},
     blockedAt(X,Z){
       const [x,z]=local(X,Z)
@@ -113,7 +144,7 @@ function promenade(world,local,angle,cuts,p,q,rings){
         put(...world(x,z),...cut.at(Math.sign(z)*width))
       return true
     },
-    interior(b,{ground,store,offset,solid,box,tri}){
+    interior(b,{ground,store,offset,solid,box,tri,parent}){
       origin=offset
       fixtures.length=0
       const sample=(x,z)=>ground(...world(x,z))
@@ -132,7 +163,11 @@ function promenade(world,local,angle,cuts,p,q,rings){
       profile=xs.map((x,i)=>[x,i?Math.max(levels[i-1],levels[i]??-Infinity):deck])
       const crown=Math.max(profile[3][1],profile[4][1])
       profile[3][1]=profile[4][1]=crown
-      profile[profile.length-1][1]=sample(16.3,0)+.025
+      landing=Array.from({length:7},(_,j)=>sample(16.3,width*(j/3-1))+.025)
+      profile[profile.length-1][1]=landing[3]
+      // Terrain depth is -local Z. Only the two supported surfaces own cuts.
+      bindVisitSlab(ground,parent,[ox,oz,Math.cos(angle),Math.sin(angle)],
+        [[west,deckEdge,-width,10],[deckEdge,16.3,-width,width]])
       const pt=(x,y,z)=>{const [X,Z]=world(x,z);return [X,y,Z]}
       function hit(x,z,w,d,y,h,kind,extra={},yaw=angle){
         if(!store||!offset)return
@@ -147,9 +182,18 @@ function promenade(world,local,angle,cuts,p,q,rings){
       }
       for(let i=1;i<profile.length;i++){
         const [a,y]=profile[i-1],[u,h]=profile[i]
-        const A=pt(a,y,-width),B=pt(a,y,width),C=pt(u,h,width),D=pt(u,h,-width)
-        tri(A,B,C,'#c8bba4');tri(A,C,D,'#c8bba4')
-        hit((a+u)/2,0,2*width,u-a,y-.16,.16,'smooth',
+        const end=i===profile.length-1,n=end?6:1
+        for(let j=0;j<n;j++){
+          const v=width*(2*j/n-1),w=width*(2*(j+1)/n-1)
+          const A=pt(a,y,v),B=pt(a,y,w),C=pt(u,end?landing[j+1]:h,w),D=pt(u,end?landing[j]:h,v)
+          tri(A,B,C,'#c8bba4');tri(A,C,D,'#c8bba4')
+        }
+        if(end){
+          const row=landing,lo=Math.min(y,...row),hi=Math.max(y,...row)
+          hit((a+u)/2,0,u-a,2*width,lo-.22,hi-lo+.22,'roof',{
+            sampleTop:(X,Z)=>offset.y+arrival(...local(X-offset.x,Z-offset.z),row,y)
+          })
+        }else hit((a+u)/2,0,2*width,u-a,y-.16,.16,'smooth',
           {tilt:h-y,thick:.16},angle+Math.PI/2)
       }
       // Two continuous returns enclose the wings. The crosswalk stays open
@@ -162,7 +206,7 @@ function promenade(world,local,angle,cuts,p,q,rings){
         for(let n=0;n<12;n++)piece(l+(n+.5)*(r-l)/12,z,.035,.055,crown,gap,cream)
       }
       piece(0,0,4.58,2*width,crown+gap,.17,metal,'roof')
-      for(const x of [-1.45,1.45])piece(x,0,.26,1.22,crown+gap-.04,.04,LANTERN)
+      for(const x of lamps)piece(x,0,.26,1.22,crown+gap-.04,.04,LANTERN)
       for(const cut of cuts.values()){
         const {x,z,u,v}=cut
         const a=angle-Math.atan2(v-z,u-x)
@@ -175,31 +219,46 @@ function promenade(world,local,angle,cuts,p,q,rings){
         if(b.eave>crown+gap)span(-width,width,crown+gap,b.eave-crown-gap,cream)
       }
       const middle=(west+deckEdge)/2,length=deckEdge-west
-      piece(middle,(width-10)/2,length,10+width,deck-.25,.25,wood,'smooth')
-      for(let i=0;i<45;i++)piece(middle,-10+(i+.5)*(10+width)/45,
-        length,(10+width)/45-.012,deck,.007,i%3?'#bd936b':'#c69d75')
-      // Low rails at the lake edge only. The east arrival and the north
-      // aisle beside both tables are free of posts and umbrella shafts.
-      for(const z of [-9.92,-7.2,-4.5,-1.8,1.06])
-        piece(west+.06,z,.12,.12,deck,1.05,metal,'thing')
-      for(const h of [.44,.98])
-        piece(west+.06,-4.43,.12,11.1,deck+h,.07,h>.8?wood:metal,'thing')
-      for(const x of [-18.9,-16.25,-13.6])
-        piece(x,-9.92,.12,.12,deck,1.05,metal,'thing')
-      piece(middle,-9.92,length,.12,deck+.98,.07,wood,'thing')
-      hit(west+.06,-4.43,.12,11.1,deck,1.05,'smooth')
-      hit(middle,-9.92,length,.12,deck,1.05,'smooth')
-      for(const z of seats){
-        piece(-15.55,z,2.78,.44,deck,.52,wood,'thing')
-        for(const k of [-1,0,1])
-          piece(-15.55,z+k*.15,2.78,.135,deck+.001+.52,.009,cream)
+      // Flush plank finish on a common 250 mm deck. The joints have
+      // their own strips, not a second exposed face on top of a slab.
+      piece(middle,(width-10)/2,length,10+width,deck-.25,.23,wood)
+      hit(middle,(width-10)/2,length,10+width,deck-.25,.25,'smooth')
+      const pitch=(10+width)/45
+      for(let i=0;i<45;i++){
+        const z=-10+i*pitch
+        piece(middle,z+(pitch-.012)/2,length,pitch-.012,deck-.02,.02,i%3?'#bd936b':'#c69d75')
+        piece(middle,z+pitch-.006,length,.012,deck-.02,.02,wood)
       }
-      for(const z of [-4,-8]){
-        const x=-15.55
-        piece(x,z,2.56,.9,deck+.73,.09,cream,'thing')
-        hit(x,z,2.56,.9,deck,.82,'smooth')
-        for(const k of [-1,1])piece(x+k*.95,z,.12,.68,deck,.73,metal,'thing')
-        piece(x,z,.075,.075,deck+.82,2.08,metal,'thing')
+      // One shared corner post. Rail runs stop against the adjacent posts.
+      function fence(points){
+        for(let i=1;i<points.length;i++){
+          const [a,b]=points[i-1],[x,z]=points[i]
+          for(const h of [.44,.98])
+            piece((x+a)/2,(z+b)/2,x===a ? .12 : x-a-.12,z===b ? .12 : z-b-.12,deck+h,.07,h>.8?wood:metal)
+        }
+      }
+      const side=[-9.92,-7.2,-4.5,-1.8,1.06].map(z=>[west+.06,z])
+      const end=[west+.06,middle,deckEdge-.06].map(x=>[x,-9.92])
+      for(const [x,z] of [...side,...end.slice(1)])piece(x,z,.12,.12,deck,1.05,metal)
+      fence(side);fence(end)
+      for(const [x,z,w,d] of [[west+.06,-4.43,.12,11.1],[middle,-9.92,length,.12]]){
+        hit(x,z,w,d,deck,1.05,'smooth')
+        fixtures.push([x,z,w,d])
+      }
+      for(const {z} of seats){
+        for(const k of [-1,1])piece(diningX+k*1.08,z,.11,.38,deck,.43,metal)
+        piece(diningX,z,2.78,.42,deck+.43,.06,wood)
+        for(const k of [-1,0,1])piece(diningX,z+k*.14,2.78,.14,deck+.49,.03,cream)
+        hit(diningX,z,2.78,.42,deck,.52,'thing')
+        fixtures.push([diningX,z,2.78,.42])
+      }
+      for(const z of tables){
+        const x=diningX
+        piece(x,z,2.56,.72,deck+.73,.09,cream)
+        hit(x,z,2.56,.72,deck,.82,'smooth')
+        fixtures.push([x,z,2.56,.72])
+        for(const k of [-1,1])piece(x+k*.95,z,.12,.65,deck,.73,metal)
+        piece(x,z,.075,.075,deck+.82,2.09,metal,'thing')
         const point=n=>pt(x+1.59*Math.cos(n*Math.PI/4),deck+2.38,z+1.59*Math.sin(n*Math.PI/4))
         for(let n=0;n<8;n++){
           const A=point(n),B=point(n+1),C=pt(x,deck+2.91,z)
@@ -212,13 +271,26 @@ function promenade(world,local,angle,cuts,p,q,rings){
     drawElevation(b,{i,T,parent}){
       if(!cuts.has(i))return false
       if(i===renderEdge&&origin&&profile){
-        for(const z of seats){
-          const [x,v]=world(-15.55,z)
-          addBench(parent,new T.Matrix4().makeRotationY(angle).setPosition(x,deck,v),origin)
+        // Each clear strip extends from the inner edge of its bench to
+        // the table. Exclude the far side, adjacent tables and the water.
+        const mountedDeck=deck,offset=origin
+        for(const {z,side} of seats){
+          const [x,v]=world(diningX,z)
+          const area={get inside(){
+            const pos=G.player?.pos
+            if(!pos||Math.abs(pos.y-offset.y-mountedDeck)>.2)return false
+            const [u,d]=local(pos.x-offset.x,pos.z-offset.z)
+            const reach=side*(z-d)
+            return Math.abs(u-diningX)<=1.39&&reach>=.609&&reach<=.86
+          }}
+          addBench(parent,new T.Matrix4().makeRotationY(angle+(side>0?Math.PI:0))
+            .setPosition(x,mountedDeck,v),offset,area)
         }
-        const lamp=new T.PointLight(0xffe1b1,10,6,2)
-        lamp.position.set(ox,profile[3][1]+2.94,oz)
-        parent.add(lamp)
+        for(const x of lamps){
+          const lamp=new T.PointLight(0xffe1b1,6,5,2),[X,Z]=world(x,0)
+          lamp.position.set(X,profile[3][1]+2.98,Z)
+          parent.add(lamp)
+        }
       }
       return true
     }

@@ -24,6 +24,18 @@ export function registerCampusArt(group,id,points){
   });
 }
 export const artworks={
+  // JR Central documents the two objects as seen facing the gate.
+  // https://souda-kyoto.jp/blog/00514.html
+  'kyoto-romon-foxes':{
+    name:'Foxes of the Rōmon Gate',place:'Fushimi Inari Taisha, Kyoto',type:'sculpture',
+    secondCenter:[34.96708961,135.77258560],
+    tags:['kitsune','foxes','Romon','Fushimi Inari','Kyoto','key','jewel','楼門','狐'],
+    mapAliases:['Foxes of the Romon Gate','伏見稲荷大社 楼門の狐'],
+    hint:'Look up from the steps on the west side of the Rōmon Gate.',
+    fact:'Look at what the two foxes carry in their mouths. Facing the gate, you’ll see a key on the left and a jewel on the right. At Fushimi Inari, the foxes represent the unseen messengers of Inari Ōkami.',
+    source:'https://inari.jp/en/faq/',
+    pose:[[-9.68,.58,4.86],[.295,1.35,4.15],57]
+  },
   'berkeley-lower-sproul-bear':{
     name:'Golden Bear',place:'Lower Sproul Plaza, UC Berkeley',type:'sculpture',
     material:'Gilded bronze',year:1980,unplaced:true,mapAliases:[],
@@ -169,7 +181,7 @@ export function artGuide(origin,frame,roads,seals,ground){
     const deck=q.group?.userData.graingerWalk?.(p.x-origin.x,p.z-origin.z);
     return deck!=null&&p.y-origin.y<deck-.35;
   }
-  let seen=-1,points=[],version=-1,home,last=-Infinity,selected;
+  let foxStation,seen=-1,points=[],version=-1,home,last=-Infinity,selected;
   const item={kind:'artwork',prompt:'Examine',enabled:false,auto:false,radius:1,use(){
     if(!selected||(selected.group&&(!selected.group.visible||!selected.group.parent?.visible))||!item.enabled||G.mode!=='play'||G.uiHold||G.dialogue.active)return false;
     if(belowGrainger(selected)){hide();return false}
@@ -199,7 +211,7 @@ export function artGuide(origin,frame,roads,seals,ground){
     return true;
   }};
   function refresh(){
-    if(version===(roads.artGeneration??roads.generation)&&home===frame.home&&seen===campusRevision)return;
+    if(version===(roads.artGeneration??roads.generation)&&home===frame.home&&seen===campusRevision&&foxStation===frame.romonFoxes)return;
     seen=campusRevision;
     version=roads.artGeneration??roads.generation;home=frame.home;
     // A long wall may occupy several streamed cells. The journal,
@@ -212,6 +224,8 @@ export function artGuide(origin,frame,roads,seals,ground){
       }
       return q.work||artworks[q.id];
     });
+    foxStation=frame.romonFoxes;
+    if(foxStation&&artworks[foxStation.id])points.push({...foxStation,...handmade});
     if(home)for(const group of campusArt.values())for(const point of group){
       const work=artworks[point.id];
       // Offer the same action at the pedestrian overlook as at the base.
@@ -237,7 +251,7 @@ export function artGuide(origin,frame,roads,seals,ground){
     const now=performance.now();
     // Clear a previous upper selection even between proximity scans.
     if(belowGrainger(selected))hide();
-    if(now-last<150&&version===(roads.artGeneration??roads.generation)&&home===frame.home&&seen===campusRevision)return;
+    if(now-last<150&&version===(roads.artGeneration??roads.generation)&&home===frame.home&&seen===campusRevision&&foxStation===frame.romonFoxes)return;
     last=now;refresh();
     // An exhibit belongs to the currently mounted room. Its anchor is
     // for inspection and the Journal, never a second outdoor arrival.

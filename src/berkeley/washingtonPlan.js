@@ -11,7 +11,7 @@ const room=(x,z,end,far)=>({x,z,w:end-x,d:far-z,kind:'hall'});
 export const lobby=[
   room(-7.8,-.93,-3.73,.93),room(-3.73,-1.47,-1.59,1.65),
   room(-3.73,1.65,passage,3.72),room(1.59,-2.4,passage,1.65),
-  room(passage,-jamb,portal,jamb)
+  room(passage,-jamb,portal,jamb),room(.96,-.695,1.59,.695)
 ];
 export const entry=[
   room(portal,east.north,neck,east.south),room(neck,-half,front,half)
@@ -58,10 +58,10 @@ export const liftFaces=[
 const neckOpening=(a,b)=>[neck,(a+b)/2,0,b-a];
 const northStop=partitions[0],southStop=partitions[2];
 export const washingtonPlans=[{
-  building:'dc-washington',revision:5,id:'G',floorLabel:'Ground level',y:-east.drop,
+  building:'dc-washington',revision:6,id:'G',floorLabel:'Ground level',y:-east.drop,
   rooms:[...lobby,...entry].map((r,i)=>({...r,name:['West chamber','West elevator lobby',
-    'South corridor','East elevator lobby','East portal','Passage','Glass pavilion'][i]})),links:[],frame:{origin:'Washington Monument',unit:'m'},
-  doors:[[liftFaces[0].x,0,0,liftFaces[0].width],[portal,0,0,2*jamb],[passage,0,0,2*jamb],[-3.73,0,0,1.86],
+    'South corridor','East elevator lobby','East portal','Passage','East lift threshold','Glass pavilion'][i]})),links:[],frame:{origin:'Washington Monument',unit:'m'},
+  doors:[[liftFaces[1].x,0,0,liftFaces[1].width],[liftFaces[0].x,0,0,liftFaces[0].width],[portal,0,0,2*jamb],[passage,0,0,2*jamb],[-3.73,0,0,1.86],
     [2.71,1.65,2.21,0],[-2.66,1.65,2.1,0],
     neckOpening(east.north+.056,northStop[1]-northStop[3]/2),
     neckOpening(southStop[1]+southStop[3]/2,east.south-.056),
@@ -70,9 +70,9 @@ export const washingtonPlans=[{
     ...passages.map(({s,z})=>({kind:s<0?'entrance':'exit',id:s<0?'dc-north-door':'dc-south-door',
       name:s<0?'Pavilion entrance':'Pavilion exit',x:front,z,publicEntry:s<0,outdoors:true,to:[]})),
     {kind:'art',id:'dc-washington-houdon',name:'George Washington',x:plinth[0],z:0,to:[]},
-    // One car. Keep the unbuilt east return visible for review.
-    ...liftFaces.map(({s,x,name})=>({kind:'lift',id:s<0?'dc-west-lift':'dc-east-lift',
-      name,x,z:0,to:s<0?['500']:[],planOnly:s>0}))
+    // One boarding marker, with an exit on the reverse side of this car.
+    {kind:'lift',id:'dc-west-lift',name:liftFaces[0].name,x:liftFaces[0].x,z:0,to:['500']},
+    {kind:'exit',id:'dc-east-return',name:liftFaces[1].name,x:liftFaces[1].x,z:0,to:[]}
   ],
   footprints:incline,
   furniture:[plinth,...posts,seat,...partitions,counter],

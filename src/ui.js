@@ -1,5 +1,5 @@
 import {entryMark} from './submaps/entryMark.js';
-import {worldLabel,indoorTitle} from './submaps/circulation.js';
+import {worldLabel,indoorTitle,visitLabel} from './submaps/circulation.js';
 import {indoorMap} from './indoorMap.js';
 import {indoorMini,miniDestination} from './submaps/mini.js';
 import {distanceKm,shortDistance} from './distance.js';
@@ -15,7 +15,7 @@ import { fieldEntries } from './fieldJournal.js';
 import { artworks } from './berkeley/publicArt.js';
 import { artCollection, artMapButton } from './artCollection.js';
 import { passport } from './passport.js';
-import { compactGraphics } from './quality/index.js';
+import { autoFpsTarget, compactGraphics } from './quality/index.js';
 import { survey } from './survey.js';
 import { loadoutLock } from './loadout.js';
 import { openFittingRoom } from './wardrobe/fittingRoom.js';
@@ -449,14 +449,27 @@ function showArea(name, subtitle, cue) {
     return;
   }
   if(G.sys.real&&!G.sys.space){
-    name=cue?.indoorTitle||worldLabel(name);
-    subtitle=worldLabel(subtitle);
+    name=visitLabel(cue?.indoorTitle||name);
+    subtitle=visitLabel(subtitle,true);
     if(!name)return;
   }
   areaCue = cue;
   areaNext = null;
   areaBox.innerHTML = '<svg class="area-line" viewBox="0 0 240 14" aria-hidden="true"><path d="M2 7h78l8-5 8 10 8-10 8 10 8-5h118"/><circle cx="2" cy="7" r="2"/><circle cx="120" cy="7" r="3"/><circle cx="238" cy="7" r="2"/></svg>' +
     '<div class="area-name">' + esc(name) + '</div>' + (subtitle ? '<div class="area-sub">' + esc(subtitle) + '</div>' : '');
+  if(cue?.displayPlace){
+    // A late language record may only repaint its own nodes. Never
+    // replay a discovery cue, an animation or a music transition.
+    const heading=areaBox.querySelector('.area-name'),city=areaBox.querySelector('.area-sub');
+    if(city)city.dataset.siteCity='';
+    const paint=row=>{
+      if(!heading?.isConnected||!city?.isConnected)return;
+      heading.textContent=row.building;
+      city.textContent=row.city;
+    };
+    const row=cue.displayPlace(paint);
+    if(row)paint(row);
+  }
   retrigger(areaBox, 'on');
   areaT = 4.2;
 }
@@ -2051,7 +2064,7 @@ const settingsRows = () => [
   ['sens', 'Look sensitivity', 'range', 0.3, 2.5], ['invertY', 'Invert vertical look', 'bool'],
   ['distanceUnits', 'Distance', 'choice', ['auto', 'miles', 'kilometers']],
   ['quality', 'Graphics quality', 'choice', ['low', 'medium', 'high']],
-  ['rainEffects', 'Rain effects', 'choice', ['auto', 'full', 'off']], ['fps', 'Frame rate limit', 'choice', ['30', '60', 'max']], ['shake', 'Camera shake', 'range', 0, 1.5],
+  ['rainEffects', 'Rain effects', 'choice', ['auto', 'full', 'off']], ['fps', 'Frame rate limit', 'choice', ['auto', '30', '60', 'max']], ['shake', 'Camera shake', 'range', 0, 1.5],
   ['dmgNumbers', 'Damage numbers', 'bool'], ['touch', 'Touch controls', 'choice', ['auto', 'on', 'off']],
   ['touchSize', 'Touch button size', 'choice', ['small', 'medium', 'large']], ['touchSide', 'Action buttons on', 'choice', ['right', 'left']],
   ['autoTarget', 'Auto-target the nearest foe', 'bool'], ['showFps', 'Show FPS', 'bool'],
@@ -2125,7 +2138,8 @@ function settingRows() {
     h += '<div class="set-row"><label>' + msg('settings.' + key, s[1]) + '</label><div class="set-ctl">';
     if (s[2] === 'range') h += '<input type="range" data-set="' + key + '" min="' + s[3] + '" max="' + s[4] + '" step="0.05" value="' + v + '"><span class="set-val">' + number(v,{style:'percent'}) + '</span>';
     else if (s[2] === 'bool') h += '<button class="seg' + (v ? ' on' : '') + '" data-act="set" data-arg="' + key + '=1">' + msg('option.on','On') + '</button><button class="seg' + (v ? '' : ' on') + '" data-act="set" data-arg="' + key + '=0">' + msg('option.off','Off') + '</button>';
-    else for (const o of s[3]) h += '<button class="seg' + (v === o ? ' on' : '') + '" data-act="set" data-arg="' + key + '=' + o + '">' + msg('option.' + key + '.' + o, t('option.' + o, cap(o))) + '</button>';
+    else for (const o of s[3]) h += '<button class="seg' + (v === o ? ' on' : '') + '" data-act="set" data-arg="' + key + '=' + o + '">' + msg('option.' + key + '.' + o, t('option.' + o, cap(o))) +
+      (key === 'fps' && o === 'auto' ? ' (' + number(autoFpsTarget()) + ')' : '') + '</button>';
     h += '</div></div>';
     if (key === 'shareErrors') h += '<div class="fine" role="status" id="reporting-status">' + cityStats.reportingStatus() + '</div>';
   }
@@ -2733,6 +2747,7 @@ export async function recoverWorld(commit) {
 async function fullWorld(button, start, destination, recover = false, link = null) {
   if (!button || button.disabled) return;
   const label = button.textContent, fromTitle = G.mode === 'title';
+  let fade;
   button.disabled = true; button.textContent = 'Loading…';
   try {
     if (fromTitle && login.dreamSelected) {
@@ -2756,9 +2771,8 @@ async function fullWorld(button, start, destination, recover = false, link = nul
       if (G.sys.loginView === real.loginView && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
         const layer = ui.L.title;
         layer.inert = true;
-        try {
-          await layer.animate([{opacity:1},{opacity:0}], {duration:225,easing:'ease-out'}).finished.catch(()=>{});
-        } finally { layer.inert = false; }
+        fade = layer.animate([{opacity:1},{opacity:0}], {duration:225,easing:'ease-out',fill:'forwards'});
+        await fade.finished.catch(()=>{});
       }
     }
     if (!fromTitle) [real] = await Promise.all([prepareDistrict(start), G.sys.playReady]);
@@ -2786,7 +2800,10 @@ async function fullWorld(button, start, destination, recover = false, link = nul
     console.error('[Full World]', err);
     if (fromTitle) ui.L.title.querySelector('.tp-msg').textContent = 'The World could not load. Please try again.';
     else toast('Full World could not load. Please try again.', 'warn');
-  } finally { if (fromTitle) G.sys.enteringWorld = false; button.disabled = false; button.textContent = label; }
+  } finally {
+    if (fromTitle) { fade?.cancel(); ui.L.title.inert = false; G.sys.enteringWorld = false; }
+    button.disabled = false; button.textContent = label;
+  }
 }
 SCREENS.map = {
   custom: true,
@@ -3184,7 +3201,7 @@ function bootRefs() {
   if (subtitle) subtitle.textContent = t('title.subtitle', GAME.subtitle);
 }
 export function hideBoot() {
-  if (G.mode === 'title' && document.body.classList.contains('preparing-world')) return;
+  if (document.body.classList.contains('preparing-world')) return;
   bootRefs();
   if (boot.gone || !boot.el) { boot.gone = true; return; }
   boot.gone = true;
@@ -3460,12 +3477,13 @@ function bindEvents() {
   on('commission:claimed', () => { menu.dirty = true; toast('Rounds pay collected.', 'reward', 'board'); });
   on('area:subtitle', ({ name, subtitle }) => {
     if (!G.sys.real || !areaBox || !subtitle) return;
-    if (areaNext?.name === name) areaNext.subtitle = subtitle;
+    if (areaNext?.name === name && !areaNext.cue?.displayPlace) areaNext.subtitle = subtitle;
     if(!G.sys.space){
-      name=(areaCue?.sourceName===name&&areaCue?.valid()&&areaCue.indoorTitle)||worldLabel(name);
-      subtitle=worldLabel(subtitle);
+      name=visitLabel((areaCue?.sourceName===name&&areaCue?.valid()&&areaCue.indoorTitle)||name);
+      subtitle=visitLabel(subtitle,true);
     }
-    if (areaT <= 0 || areaBox.querySelector('.area-name')?.textContent !== name) return;
+    if (areaT <= 0 || areaBox.querySelector('.area-sub[data-site-city]') || areaBox.querySelector('.area-name')?.textContent !== name) return;
+    if (!subtitle) { areaBox.querySelector('.area-sub')?.remove(); return; }
     const line = areaBox.querySelector('.area-sub') || document.createElement('div');
     line.className = 'area-sub'; line.textContent = subtitle;
     if (!line.parentNode) areaBox.append(line);

@@ -1,3 +1,4 @@
+import {trafficRegion} from './trafficRegions.js';
 import {streetTags,regionalStreet} from './streetRegions.js';
 import {nameSignalPosts} from './streetNames.js';
 
@@ -19,7 +20,7 @@ export function roadPoint(t,x,z){
   if(t.highway==='street_lamp')return {type:'lamp',x,z,...streetTags(t)};
   if(t.highway==='stop'){
     const d=t.direction||t['traffic_sign:direction'];
-    return {type:'stop',x,z,all:t.stop==='all',both:d==='both',dir:d==='forward'?1:d==='backward'?-1:0};
+    return {type:'stop',x,z,...streetTags(t),all:t.stop==='all',both:d==='both',dir:d==='forward'?1:d==='backward'?-1:0};
   }
   const crossing=t.crossing!=='no'&&(t.highway==='crossing'||t.highway==='traffic_signals'&&(!!t.crossing||t['crossing:signals']==='yes'));
   if(t.highway==='crossing'&&!crossing)return {type:'walk',x,z,noCrossing:true,...streetTags(t)};
@@ -238,10 +239,11 @@ export function furnish(paths,sites,parts,mapped,houses,inside,clear,frame){
       for(const extra of [0,1.2,2.4]){
         const a=x-uz*offset-ux*(back+extra),b=z+ux*offset-uz*(back+extra);
         if(posts.some(q=>(a-q.x)**2+(b-q.z)**2<1.35**2)||blocked(a,b)||(clear&&!clear(a,b,.29)))continue;
-        const post={kind:'monument',type:'stop',x:a,z:b,ux,uz,draw:drawPost,junctionX:jx,junctionZ:jz};
-        posts.push(post);sites.push(post);
+        const word=p.country?trafficRegion(...frame.coords(x,z),p.country).stop:lane.region?.stop||'STOP';
         const original=paths[i],d=lane.oneway?0:hand*w*.25;
-        const stop={x:x-uz*d-ux*back,z:z+ux*d-uz*back,ux,uz,width:(lane.oneway?w:w*.5)-.8};
+        const stop={x:x-uz*d-ux*back,z:z+ux*d-uz*back,ux,uz,word,width:(lane.oneway?w:w*.5)-.8};
+        const post={kind:'monument',type:'stop',x:a,z:b,ux,uz,draw:drawPost,junctionX:jx,junctionZ:jz,line:stop};
+        posts.push(post);sites.push(post);
         paths[i]=Object.assign(original.slice(),original,{stops:[...original.stops||[],stop]});
         break;
       }
@@ -261,29 +263,42 @@ export function furnish(paths,sites,parts,mapped,houses,inside,clear,frame){
   nameSignalPosts(posts,paths,streets,parts);
 }
 
-// The same stroke alphabet serves roadside octagons and asphalt paint.
-const words=[
-  [[.82,1],[.1,1],[.1,.52],[.82,.52],[.82,0],[.1,0]],
-  [[.08,1],[.9,1]],[[.49,1],[.49,0]],
-  [[.14,0],[.14,1],[.86,1],[.86,0],[.14,0]],
-  [[.13,0],[.13,1],[.84,1],[.84,.51],[.13,.51]]
-];
-function letters(stroke){
-  for(let i=0;i<words.length;i++){
-    const dx=[-2,-1,-1,0,1][i];
-    const path=words[i];
-    for(let j=1;j<path.length;j++)stroke(dx+path[j-1][0],path[j-1][1],dx+path[j][0],path[j][1]);
+// Stroke paths on an 8 by 8 grid, top left origin. Keep these in the
+// street mesh so the sign and its road lettering need no separate textures.
+const glyphs={
+  S:'80100103147485877808',T:'0080 4048',O:'107081877818070110',P:'080070817404',
+  A:'084088 2464',L:'000888',R:'080070817404 4488',E:'80000888 0474',
+  Ê:'80000888 0474',止:'0888 2328 4048 4383',ま:'1282 1474 50572817163778',
+  れ:'033207 2028 07244362737888'
+};
+function letters(word,stroke){
+  for(let i=0;i<word.length;i++){
+    const x=i-word.length*.5+.13;
+    for(const path of glyphs[word[i]].split(' '))for(let j=2;j<path.length;j+=2){
+      stroke(x+path[j-2]*.0925,1-path[j-1]/8,x+path[j]*.0925,1-path[j+1]/8);
+    }
+    if(word[i]==='Ê'){
+      stroke(x,1.16,x+.37,1.38);stroke(x+.37,1.38,x+.74,1.16);
+    }
   }
 }
-export function stopPaint({x,z,ux,uz,width},band){
+export function stopPaint({x,z,ux,uz,width,word='STOP'},band){
   function paint(a,b,c,d,size){
     const u=x-uz*a+ux*b,v=z+ux*a+uz*b,r=x-uz*c+ux*d,t=z+ux*c+uz*d;
     const len=Math.hypot(r-u,t-v),dx=(r-u)/len,dz=(t-v)/len;
     band(u-dx*.045,v-dz*.045,r+dx*.045,t+dz*.045,dz*size,-dx*size,dz*size,-dx*size,1);
   }
   paint(-width*.5,0,width*.5,0,.36);
-  const scale=Math.min(.67,width*.21);
-  letters((a,b,c,d)=>paint(a*scale,b*1.66-2.95,c*scale,d*1.66-2.95,.135));
+  if(word==='止まれ'){
+    // Japanese approach lettering reads along the lane from the driver.
+    for(let i=0;i<3;i++)letters(word[i],(a,b,c,d)=>{
+      const start=-2.94+i*.88;
+      paint(a*1.22,start+b*.72,c*1.22,start+d*.72,.066);
+    });
+    return;
+  }
+  const scale=Math.min(.67,width*.84/word.length);
+  letters(word,(a,b,c,d)=>paint(a*scale,b*1.66-2.95,c*scale,d*1.66-2.95,.115));
 }
 
 function drawBay({ring},ground,{quad}){
@@ -297,7 +312,7 @@ function drawBay({ring},ground,{quad}){
     for(let j=0;j<count;j++)quad(at(j/count,-.05),at(j/count,.05),at((j+1)/count,.05),at((j+1)/count,-.05),'#f4edd5');
   }
 }
-function drawPost({x,z,ux,uz,type,crossing,streetStyle},ground,{box,tri,quad}){
+function drawPost({x,z,ux,uz,type,crossing,streetStyle,line},ground,{box,tri,quad}){
   const y=ground(x,z);
   if(!Number.isFinite(y))return;
   const paper='#fcf6e3',metal=streetStyle?.pole||'#566775',ink='#203548',blue='#2358a3';
@@ -324,17 +339,28 @@ function drawPost({x,z,ux,uz,type,crossing,streetStyle},ground,{box,tri,quad}){
   }else if(type==='stop'){
     // The shared material is double-sided. Close the plate with a
     // separate galvanized rear face and edge, ahead of the mounting pole.
-    const rim=(i,v)=>at(.48*Math.cos((i+.5)*Math.PI/4),top+.48*Math.sin((i+.5)*Math.PI/4),v);
-    for(let i=0;i<8;i++){
+    const word=line?.word||'STOP',jp=word==='止まれ';
+    const n=jp?3:8,r=jp?.61:.48;
+    const rim=(i,v)=>at(r*Math.cos((i+.5)*2*Math.PI/n),top+r*Math.sin((i+.5)*2*Math.PI/n),v);
+    for(let i=0;i<n;i++){
       tri(at(0,top,.046),rim(i+1,.046),rim(i,.046),'#919da1');
       quad(rim(i,.046),rim(i+1,.046),rim(i+1,.059),rim(i,.059),'#bac3c4');
     }
-    disc(top,.059,.48,'#a6342c',8);disc(top,.068,.461,paper,8);disc(top,.079,.424,'#c83d33',8);
-    const p=(u,h)=>at(.17*u,top+.185*(h-.5),.09);
-    letters((a,b,c,d)=>{
-      const du=b===d?0:.091,dv=a===c?0:.091;
-      quad(p(a-du,b-dv),p(a+du,b+dv),p(c+du,d+dv),p(c-du,d-dv),paper);
-    });
+    disc(top,.059,r,'#a6342c',n);disc(top,.068,r-.02,paper,n);disc(top,.079,r-(jp?.085:.056),'#c83d33',n);
+    function label(text,width,height,center,weight){
+      const scale=width/text.length;
+      letters(text,(a,b,c,d)=>{
+        const x=a*scale,y=top+center+(b-.5)*height;
+        const u=c*scale,v=top+center+(d-.5)*height;
+        const k=weight/(Math.hypot(u-x,v-y)||1),dx=(u-x)*k,dy=(v-y)*k;
+        quad(at(x-dx+dy,y-dy-dx,.09),at(u+dx+dy,v+dy-dx,.09),
+          at(u+dx-dy,v+dy+dx,.09),at(x-dx-dy,y-dy+dx,.09),paper);
+      });
+    }
+    if(jp){
+      label(word,.55,.133,.116,.009);
+      label('STOP',.364,.09,-.049,.008);
+    }else label(word,.68,word==='ARRÊT'?.148:.185,0,.015);
   }else{
     bar(0,top,0,.68,.86,.14,blue);
     if(type==='parking'){

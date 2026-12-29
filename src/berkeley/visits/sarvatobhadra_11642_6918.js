@@ -19,6 +19,7 @@
 // South court is the modeled approach from the Mubarak side. High confidence
 // in footprint and central axes. Estimate case compass side, corner depth,
 // six risers, lighting, pier grid and court finish. No unverified gate cut.
+import {G} from '../../core.js'
 import {handmade} from '../handmade.js'
 import {LANTERN} from '../../anime/look/palette.js'
 
@@ -52,7 +53,7 @@ export function apply(data,frame,key,i,j){
 
 function pavilion(world,local){
   const parts=[],hits=[],decks=[],lights=[],entries=[],obstacles=[]
-  const plan={building:id,id:'G',floorLabel:'G',y:0,estimated:true,partial:true,revision:1,source,
+  const plan={building:id,id:'G',floorLabel:'G',y:0,estimated:true,partial:true,revision:2,source,
     rooms:[{id:'hall',name:'Sarvato Bhadra',kind:'hall',x:-hall,z:-hall,w:2*hall,d:2*hall}],
     features:[],footprints:[],doors:[],windows:[],furniture:[],obstacles,mapOrigin:'generated-collision'}
   // The corners are closed rooms, not parts of the public hall.
@@ -87,13 +88,15 @@ function pavilion(world,local){
     add(x,z,.68,.68,.46,3.17,'#e9d5b7')
     // Base bounds also protect clearance at the first step onto marble.
     add(x,z,.96,.96,.225,.24,lime)
-    add(x,z,.96,.96,0,3.34,null,'solid')
+    add(x,z,.96,.96,0,.24,null,'solid')
+    add(x,z,.8,.8,.24,.46,null,'solid')
+    add(x,z,.68,.68,.46,3.16,null,'solid')
     for(const [y,w,t] of [[.5,.75,.12],[2.85,.76,.08],[3,.88,.16],[3.16,1.08,.18]])
-      add(x,z,w,w,y,y+t,stone)
+      add(x,z,w,w,y,y+t,stone,y<3.16?'solid':undefined)
     // The camera probes above the no-grip shaft also meet the actual
     // projecting stone capital and the masonry above it.
     add(x,z,1.08,1.08,3.16,3.34,null,'solid')
-    add(x,z,.72,.72,3.34,6.36,rose,'solid')
+    add(x,z,.72,.72,3.34,6.35,rose,'solid')
     add(x,z,.76,.76,3.4,3.49,lime)
   }
   for(const x of grid)for(const z of grid)if(Math.abs(x)<6||Math.abs(z)<6)pier(x,z)
@@ -119,7 +122,7 @@ function pavilion(world,local){
       for(let j=0;j<23;j++){
         const a=(j-11)/11.5
         const h=3.25+1.97*Math.sqrt(1-a*a)-.135*Math.abs(Math.sin(a*Math.PI*5))
-        put(u+a*1.85,r,width,.58,h,6.38,rose)
+        put(u+a*1.85,r,width,.58,h,6.35,rose)
         put(u+a*1.85,r,width,.62,h-.055,h+.055,lime)
       }
     }
@@ -131,8 +134,8 @@ function pavilion(world,local){
       for(const y of [.14,2.7,5.99])put(u,13.53,6.65,.06,y,y+.055,lime)
       put(u,13.6,1.92,.12,2.62,2.77,lime)
       put(side*3.22,15.18,1.16,1.16,0,.87,'#aa7960','solid')
-      put(side*3.22,15.18,1.3,1.3,.78,.91,stone)
-      put(side*3.22,15.18,1.16,1.16,.91,1.84,'#586b3a')
+      put(side*3.22,15.18,1.3,1.3,.78,.91,stone,'solid')
+      put(side*3.22,15.18,1.16,1.16,.91,1.84,'#586b3a','solid')
       put(side*3.22,15.18,.87,.87,1.84,2.06,'#788348')
     }
     for(let j=-13;j<=13;j++)put(j,13.83,.18,.86,5.99,6.35,red)
@@ -140,7 +143,7 @@ function pavilion(world,local){
     put(0,12.97,26.3,.034,.008,.016,'#976849')
   }
   for(const a of sides)for(const b of sides){
-    add(10.05*a,10.05*b,6.9,6.9,0,6.4,rose,'solid')
+    add(10.05*a,10.05*b,6.9,6.9,0,6.35,rose,'solid')
     const x=15.48*a,z=15.48*b
     add(x,z,.71,.71,0,.45,red,'solid')
     add(x,z,.26,.26,.45,3.26,wood,'solid')
@@ -150,7 +153,7 @@ function pavilion(world,local){
     add(x,z,.34,.34,4.09,4.39,red)
   }
   for(const swap of [false,true])for(const k of [1,-1])face(swap,k)
-  add(0,0,28.9,28.9,6.35,6.58,lime)
+  add(0,0,28.9,28.9,6.35,6.58,lime,'solid')
   add(0,0,28.25,28.25,6.58,6.8,red)
   add(0,0,27.6,27.6,6.8,7.28,rose)
   add(0,0,4.9,4.9,7.28,8.03,red)
@@ -158,15 +161,37 @@ function pavilion(world,local){
   // Keep each case midway between pier rows. Previously the 0.39 m
   // side gaps and the 0.77 m corner gap trapped the camera at the
   // south jambs. Leave 1.405 m to either row after the 0.48 m bases.
-  const vessels=[-4.4,4.4],caseZ=(6.6+13.03)/2
+  // Keep the display in the same side bay but clear the view past
+  // the inner shaft from the crossing. Seat the plinth against the
+  // corner return (6.60 - 1.33) so no narrow blind slot remains.
+  // https://commons.wikimedia.org/wiki/File:City_Palace_Jaipur_2022_July_--_silver_urn_of_Ganga_Jal.jpg
+  const vessels=[-5.27,5.27],caseZ=(6.6+13.03)/2
   for(const x of vessels){
-    add(x,caseZ,2.66,2.66,0,.16,'#842d34')
-    add(x,caseZ,2.66,2.66,2.38,2.46,ink)
-    for(const a of sides)for(const b of sides)add(x+a*1.3,caseZ+b*1.3,.04,.04,.16,2.38,ink)
-    add(x,caseZ,2.66,2.66,0,2.46,null,'solid')
+    add(x,caseZ,2.66,2.66,0,.16,'#842d34','solid')
+    add(x,caseZ,2.66,2.66,2.38,2.46,ink,'solid')
+    for(const a of sides)for(const b of sides)add(x+a*1.3,caseZ+b*1.3,.04,.04,.16,2.38,ink,'solid')
+    // Four transparent faces between the rails. Match their outer
+    // edges to the shell and keep the raised glass off the floor.
+    for(const k of sides){
+      add(x+k*1.295,caseZ,.02,2.61,.16,2.38,null,'solid')
+      add(x,caseZ+k*1.295,2.57,.02,.16,2.38,null,'solid')
+      add(x,caseZ+k*1.312,2.6,.016,.16,.21,wood)
+      add(x+k*1.312,caseZ,.016,2.6,.16,.21,wood)
+    }
+    // Low wooden carriage, four supports, crimson cloth and
+    // a brass information plate on the court side.
+    for(const k of sides)for(const j of sides){
+      add(x+k*.46,caseZ+j*.39,.12,.13,.16,.24,wood)
+      add(x+k*.46,caseZ+j*.39,.17,.16,.24,.29,gold)
+    }
+    add(x,caseZ,1.23,1.12,.29,.35,wood)
+    add(x,caseZ,1.26,1.15,.35,.37,'#ae3034')
+    add(x,caseZ+1.02,.58,.31,.16,.22,wood)
+    add(x,caseZ+1.02,.54,.27,.22,.228,gold)
+    add(x,caseZ+1.02,.49,.22,.228,.231,ink)
     plan.features.push({id:id+'-urn-'+x,
-      // Public viewing position, 0.94 m off the glass on the centre aisle.
-      x:Math.sign(x)*2.13,z:caseZ,kind:'exhibit',name:'Silver Gangajali',to:[]})
+      // Public viewing position, 0.94 m off the plinth on the centre aisle.
+      x:x-Math.sign(x)*2.27,z:caseZ,kind:'exhibit',name:'Silver Gangajali',to:[]})
   }
   for(const z of [-9,0,9]){
     lights.push([0,4.43,z])
@@ -177,18 +202,20 @@ function pavilion(world,local){
       add(.49*Math.cos(t),z+.49*Math.sin(t),.095,.095,4.48,4.87,LANTERN)
     }
     add(0,z,.31,.31,4.22,4.87,LANTERN)
+    add(0,z,1.1,1.1,4.22,5,null,'solid')
   }
+  const snapshots=new WeakMap()
   let floor,terrain
   const door=entries[0]
   const inside=(x,z)=>Math.max(Math.abs(x),Math.abs(z))<hall&&Math.min(Math.abs(x),Math.abs(z))<a
-  function approach(x,z){
+  function approach(x,z,sample=terrain,base=floor){
     const r=Math.max(Math.abs(x),Math.abs(z))
-    return floor-H+(terrain(...world(x,z))-floor+H)*Math.max(0,Math.min(1,(r-foot)/(end-foot)))
+    return base-H+(sample(...world(x,z))+.012-base+H)*Math.max(0,Math.min(1,(r-foot)/(end-foot)))
   }
   return {id,door,plans,entryId:door.id,approach:9.5,pitch:-.06,
     wall(){},roof(){return true},splitContact:()=>true,
-    components:lights.map((position,i)=>({id:id+'-pendant-'+i,lightSource:true,glass:false,
-      light:{kind:'lamp',position,floorId:'G',color:'#ffe1b5',control:'always',groupId:id}})),
+    components:[{id:id+'-cases',glass:true,lightSource:false},...lights.map((position,i)=>({id:id+'-pendant-'+i,lightSource:true,glass:false,
+      light:{kind:'lamp',position,floorId:'G',color:'#ffe1b5',control:'always',groupId:id}}))],
     paved(px,pz,r=0){
       const [x,z]=local(px,pz)
       // The mesh ends in the open court, before the palace walls. Carry
@@ -222,6 +249,7 @@ function pavilion(world,local){
       floor=ground(door.x,door.z)+H+.035
       for(const k of sides)for(const p of [[0,k*foot],[k*foot,0]])
         floor=Math.max(floor,ground(...world(...p))+H+.025)
+      snapshots.set(b,{base:floor,ground})
       if(!store)return
       function mount(p,deck){
         const [x,z]=world(p.x,p.z),y=offset.y+floor
@@ -233,20 +261,22 @@ function pavilion(world,local){
     },
     drawElevation(b,{i,box,quad,parent,T}){
       if(i)return true
-      const base=floor??b.base+H
+      const bake=snapshots.get(b),base=bake?.base??b.base+H
       for(const entry of entries)b.doors.push({...entry,y:base})
       for(const p of parts){
         const [x,z]=world(p.x,p.z)
         box(x,base+(p.lo+p.hi)/2,z,p.w,p.hi-p.lo,p.d,angle,p.color)
       }
-      if(terrain){
+      if(bake){
         function point(x,z){
           const [u,v]=world(x,z)
-          return [u,approach(x,z)+.012,v]
+          return [u,approach(x,z,bake.ground,base),v]
         }
         // Four mitred runs around the plinth, no cap over the stair treads.
         for(let k=0;k<4;k++)for(let j=0;j<8;j++){
-          const r=edge+(end-edge)*j/8,t=r+(end-edge)/8
+          // Split the paving exactly at the bottom riser.
+          const r=j<3?edge+j*run*2:foot+(end-foot)*(j-3)/5
+          const t=j<3?r+run*2:foot+(end-foot)*(j-2)/5
           const pt=(u,d)=>k===0?point(u,d):k===1?point(-d,u):k===2?point(-u,-d):point(d,-u)
           for(let m=-14;m<14;m++){
             const a=m/14,b=(m+1)/14
@@ -259,27 +289,57 @@ function pavilion(world,local){
       root.position.set(x,base,z)
       root.rotation.y=angle
       parent.add(root)
+      const rain=G.sys.rainCovers??=new Map()
+      // Public cross alone. Leave the exposed marble skirt and court wet.
+      const volumes=[{x:0,z:0,w:2*a,t:2*h,bottom:-.2,top:6.58},
+        ...sides.map(k=>({x:k*(h+a)/2,z:0,w:h-a,t:2*a,bottom:-.2,top:6.58}))]
+      const retire=()=>rain.delete(root)
+      const mount=()=>{if(root.parent===parent&&parent.parent)rain.set(root,volumes)}
+      parent.addEventListener('added',mount)
+      parent.addEventListener('removed',retire)
+      root.addEventListener('removed',retire)
+      mount()
       const profile=[[0,0],[.46,0],[.49,.04],[.48,.09],[.62,.21],[.73,.5],
         [.77,.82],[.75,1.04],[.66,1.19],[.42,1.29],[.32,1.32],[.32,1.42],
         [.39,1.44],[.39,1.49],[.22,1.53],[.055,1.54],[.055,1.575],[0,1.575]]
       const urn=new T.LatheGeometry(profile.map(([u,v])=>new T.Vector2(u,v)),48)
       const silver=new T.MeshStandardMaterial({color:0xdedbce,metalness:.46,roughness:.23})
-      const shell=new T.BoxGeometry(2.61,2.22,2.61)
+      const shell=new T.PlaneGeometry(2.61,2.22)
+      const collar=new T.TorusGeometry(.335,.016,8,48)
+      const baseRing=new T.TorusGeometry(.483,.014,8,48)
       const glass=new T.MeshStandardMaterial({color:0xb3cfce,transparent:true,opacity:.13,
         roughness:.12,depthWrite:false,side:T.DoubleSide})
       const loop=new T.TorusGeometry(.14,.023,8,20)
       for(const u of vessels){
-        const pot=new T.Mesh(urn,silver),cover=new T.Mesh(shell,glass)
-        pot.position.set(u,.16,caseZ)
-        cover.position.set(u,1.27,caseZ)
-        cover.userData.lightSource=false
-        root.add(pot,cover)
+        const pot=new T.Mesh(urn,silver)
+        pot.position.set(u,.37,caseZ)
+        root.add(pot)
+        for(const [ring,y] of [[collar,1.39],[baseRing,.065]]){
+          const band=new T.Mesh(ring,silver)
+          band.rotation.x=Math.PI/2
+          band.position.set(u,.37+y,caseZ)
+          root.add(band)
+        }
+        for(const k of sides)for(const across of [false,true]){
+          const cover=new T.Mesh(shell,glass)
+          cover.rotation.y=across?Math.PI/2:0
+          cover.position.set(u+(across?k*1.305:0),1.27,caseZ+(across?0:k*1.305))
+          cover.userData.lightSource=false
+          root.add(cover)
+        }
         for(const side of sides){
           const handle=new T.Mesh(loop,silver)
-          handle.position.set(u+side*.73,1.19,caseZ)
+          handle.position.set(u+side*.73,1.40,caseZ)
           root.add(handle)
         }
       }
+      root.children[0].addEventListener('dispose',()=>{
+        retire()
+        parent.removeEventListener('added',mount)
+        parent.removeEventListener('removed',retire)
+        root.removeEventListener('removed',retire)
+        for(const item of [urn,loop,shell,collar,baseRing,silver,glass])item.dispose()
+      })
       for(const pos of lights){
         const lamp=new T.PointLight(0xffdfb4,19,9,2)
         lamp.position.set(...pos)

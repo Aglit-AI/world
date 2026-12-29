@@ -8,7 +8,8 @@ import {box,round,createStore} from '../../climb/solids.js';
 import {compactGraphics as coarse} from '../../quality/index.js';
 import {retire} from './campus.js';
 const sites=[
- ['qiusong',30.86086095,120.10326919,390,-8.8,9.3,.18,'Qiusong Hall · 虬松堂'],
+ ['marALago',26.67705,-80.036929,430,37,9,.12,'Mar-a-Lago'],
+ ['qiusong',30.86086095,120.10326919,1180,-8.8,9.3,.18,'Qiusong Hall · 虬松堂'],
  ['davisShields',38.5396151,-121.7497878,440,-22,5,.15,'Peter J. Shields Library'],
  ['newman',37.8655614,-122.2537695,310,0,0,0,'Newman Hall – Holy Spirit Parish'],
  ['coit',37.802377,-122.405841,370,-8.7,-38,.23,'Coit Tower'],
@@ -27,6 +28,7 @@ const sites=[
  ['shop',37.8723029,-122.268629,277,-11,24,.07,'McDonald’s']
 ];
 const load={
+  marALago:()=>import('./marALago.js').then(m=>[m,m]),
   qiusong:()=>import('./qiusong.js').then(m=>[m,m]),
   davisShields:()=>import('./davisShields.js').then(m=>[m,m]),
   newman:()=>import('../newmanHall.js').then(m=>[m,m]),
@@ -64,10 +66,17 @@ export function reviewedSites(G,root,origin,district){
   // Only trace explicit building polygons, never collision bounds or
   // landmark catchment radii. Reproject once when the local frame moves.
   let mapFootprints=[];
+  const mapObservers=new Set();
+  function watchFootprints(fn){
+    mapObservers.add(fn);
+    return ()=>mapObservers.delete(fn);
+  }
   function clear(){
     mapFootprints=[];
+    for(const fn of mapObservers)fn();
     epoch++;
-    if(node){retire(node);frame.reviewRevision=(frame.reviewRevision||0)+1}
+    if(node){node.userData.party?.dispose();retire(node);frame.reviewRevision=(frame.reviewRevision||0)+1}
+    if(frame.romonFoxes?.group===node)frame.romonFoxes=null;
     site=node=plan=renderer=null;
     rev=-1;solids.clear();frame.surveyCovers=null;frame.reviewPaving=null;frame.reviewCourse=null;
   }
@@ -75,10 +84,16 @@ export function reviewedSites(G,root,origin,district){
     [cx,cz]=frame.position(site[1],site[2]);
     if(plan){
       const newman=site[0]==='newman';
-      const rings=newman?[plan.ring]:plan.models?.map(m=>m.poly)??(plan.footprint?[plan.footprint]:[]);
-      if(plan.taihe?.central)rings.push(plan.taihe.central.ring);
+      const rings=newman?[plan.ring]:plan.rings??plan.models?.map(m=>m.poly)??(plan.footprint?[plan.footprint]:[]);
+      if(plan.taihe?.central)rings.push(plan.taihe.central.ring,plan.taihe.central.baoRing);
       const x=cx-(newman?356.99:0),z=cz-(newman?723.39:0);
       mapFootprints=rings.map(r=>({rim:[r.map(([u,v])=>[x+u,z+v])]}));
+      for(const fn of mapObservers)fn();
+      const draw=plan.walkMap,central=plan.taihe?.central.walkMap;
+      if(draw||central)mapFootprints.walkMap=ctx=>{
+        draw?.(ctx,x,z);
+        central?.(ctx,x,z);
+      };
     }
     if(site[0]==='bridge'){
       const [u,v]=frame.position(37.825498105,-122.4792127566);
@@ -112,7 +127,7 @@ export function reviewedSites(G,root,origin,district){
     }else if(site[0]==='rotunda'){
       node.position.set(cx-plan.c[0],floor+.135-plan.floor,cz-plan.c[1]);
       renderer.contacts(plan,solids,origin,cx,cz,floor+.135);
-    }else if(site[0]==='coit'){
+    }else if(site[0]==='coit'||site[0]==='marALago'){
       renderer.contacts(plan,solids,origin,cx,cz,floor,node,district);
     }else if(site[0]==='louvre'){
       renderer.contacts(plan,solids,origin,cx,cz,floor);
@@ -121,6 +136,7 @@ export function reviewedSites(G,root,origin,district){
       const delta=district.ground(cx+x*Math.cos(plan.yaw),cz-x*Math.sin(plan.yaw))-floor;
       node.getObjectByName('outer-hall').position.y=delta;
       renderer.contacts(plan,solids,origin,cx,cz,floor,delta,node,district.ground);
+      frame.romonFoxes=renderer.foxStation?.(node,cx,cz,floor,plan.yaw);
     }else if(plan.parts){
       for(const part of plan.parts){
         const [x,z,w,d,theta]=part.b,[bottom,top]=part.y;
@@ -164,8 +180,8 @@ export function reviewedSites(G,root,origin,district){
   function covers(b){
     if(!node||preserved(b)||b.campusArt||b.authored||b.draw||b.steps||b.colonnade||b.entryId||b.profile)return false;
     const x=b.x-cx,z=b.z-cz;
-    if(site[0]==='qiusong')return renderer.covers(b,cx,cz);
-    if(site[0]==='beijing')return taiheDuplicate(b,cx,cz);
+    if(site[0]==='qiusong'||site[0]==='marALago')return renderer.covers(b,cx,cz);
+    if(site[0]==='beijing')return taiheDuplicate(b,cx,cz)||plan.taihe.central.eastFlight(b,cx,cz)||plan.taihe.central.baoShell(b,cx,cz);
     if(site[0]==='newman')return renderer.matchesNewman(b,inside,cx-356.99,cz-723.39);
     if(site[0]==='coit'||site[0]==='davisShields')return renderer.covers(b,cx,cz);
     if(site[0]==='louvre')return Math.abs(x)<58&&Math.abs(z)<58&&renderer.covers(b,cx,cz);
@@ -201,18 +217,19 @@ export function reviewedSites(G,root,origin,district){
     p.seoul?.inscriptions(T,node);
     node.name=site[7];locate();place();root.add(node);
     // Limit automatic wildflowers and grass to the edges of hard plazas.
-    if(key==='qiusong'){
+    if(key==='qiusong'||key==='marALago'){
       frame.reviewPaving=(x,z)=>art.paved(x-cx,z-cz);
     }else if(key==='beijing'){
       const {c,s,central}=p.taihe;
       // A positive 2D building test on the marble below the feet must
       // not send the arrival to a road outside the east balustrade.
-      frame.reviewCourse=(h,x,z)=>central.terrace(x-cx,z-cz)!=null&&central.course(h,cx,cz);
+      frame.reviewCourse=(h,x,z)=>(central.terrace(x-cx,z-cz)!=null||
+        p.eastWalk(x-cx,z-cz)!=null)&&central.course(h,cx,cz);
       frame.reviewPaving=(x,z)=>{
         const u=(x-cx)*c+(z-cz)*s,v=(z-cz)*c-(x-cx)*s;
         return Math.abs(u)<66&&v>20&&v<120 ||
           Math.abs(u)<53&&v>=-32&&v<=20 ||
-          Math.abs(u+1.25)<21.75&&v>=-83&&v< -32;
+          Math.abs(u+1.25)<21.75&&v>=-83&&v< -32 || central.eastPaving(u,v) || central.baoPaved(u,v);
       };
     }else if(key==='seoul'){
       frame.reviewPaving=(x,z)=>p.seoul.paved(x-cx,z-cz);
@@ -265,7 +282,7 @@ export function reviewedSites(G,root,origin,district){
     // Teleport asks for height before the climb store resolves feet.
     // Follow the mounted plinth datum through streaming and rebases.
     if(node&&site[0]==='beijing'){
-      const height=plan.taihe.central.terrace(x-cx,z-cz);
+      const height=plan.eastWalk(x-cx,z-cz)??plan.taihe.central.terrace(x-cx,z-cz);
       if(height!=null)return node.position.y+height;
     }
     if(node&&plan.seoul){
@@ -281,7 +298,7 @@ export function reviewedSites(G,root,origin,district){
   }
   function arrive(x,z){
     follow(x,z,true);
-    if(!site||site[0]==='newman'||Math.hypot(x-cx,z-cz)>(site[0]==='rotunda'?34:14))return false;
+    if(!site||site[0]==='newman'||Math.hypot(x-cx,z-cz)>(site[0]==='rotunda'?34:site[0]==='qiusong'?9:14))return false;
     const bridge=site[0]==='bridge';
     const u=cx+(bridge?dx*422-dz*8:site[4]),v=cz+(bridge?dz*422+dx*8:site[5]);
     // Match the authored approach even when Maps selects the hall centre.
@@ -298,5 +315,5 @@ export function reviewedSites(G,root,origin,district){
     // Each mounted landmark checks its own floor and door boundaries.
     return node?.userData.mapAt?.(player.x-origin.x-cx,player.z-origin.z-cz,player.y-origin.y-node.position.y);
   }
-  return {surface,follow,arrive,clear,solids,indoorMap,get mapFootprints(){return mapFootprints}};
+  return {surface,follow,arrive,clear,solids,indoorMap,watchFootprints,get mapFootprints(){return mapFootprints}};
 }

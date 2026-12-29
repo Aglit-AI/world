@@ -124,15 +124,6 @@ async function build(coordinates){
   let obrienVisit;
   let stanleyVisit;
   let monumentGeneration=-1,monuments=[],stephensVisit,eshlemanVisit;
-  // Guest coordinate starts have no destination banner. Reuse the actual
-  // mounted viewing station, never a whole monument radius or a city match.
-  let artStation;
-  function stationAt(x,z,height){
-    const q=artStation;
-    if(!q||!q.group.parent?.visible||!q.group.visible||Math.abs(height)>2.5)return;
-    const dx=x-q.view[0],dz=z-q.view[1];
-    if(dx*dx+dz*dz<25)return q.work;
-  }
   function monumentVisits(){
     const esh=frame.home?root.userData.eshleman:null;
     if(obrienVisit!==(frame.home?obrienLink?.mountedFloor:null)||stanleyVisit!==stanley?.mountedFloor||monumentGeneration!==roads.artGeneration||stephensVisit!==stephens?.mountedFloor||eshlemanVisit!==esh){
@@ -146,12 +137,8 @@ async function build(coordinates){
       if(stephensVisit)active.add(stephensVisit);
       eshlemanVisit=esh;
       if(esh)active.add(esh);
-      artStation=undefined;
       for(const anchor of roads.artPoints()){
         const {group}=anchor;
-        // Cóatl (UNAM) and Vrihat Samrat Yantra (Jantar Mantar).
-        if((anchor.id==='maguey-4143247400'||anchor.id==='deccan-102878289')&&
-           anchor.view&&anchor.work?.name)artStation=anchor;
         const visit=group.userData.monumentVisit;
         if(visit)active.add(visit);
       }
@@ -1003,7 +990,9 @@ async function build(coordinates){
       frame.reset();reset();
     }
   }
+  let entryFrame;
   function enter(destination,checkpoint,returnSky,link){
+    entryFrame=G.time.frame;
     visits.beginMusic();
     previewStart=!!destination?.hot;previewFlight=null;
     api.returnSky=returnSky;
@@ -1132,13 +1121,25 @@ async function build(coordinates){
     }
     recordCost('terrain',landStart);
     const roadStart=performance.now();
+    const meter=G.sys.guestFrameCosts?.timingArrivals?G.sys.guestFrameCosts:null;
+    const priorIndex=meter?.indexMs;
     // Arrival banners depend on map names, not successful 3D decoration.
     if(G.mode==='play')detail("places",()=>visits.follow(x,z,altitude>=75,
-      monument?.building==='cal-eshleman'?monument.name:interior.roomName,insideRoom,arrivalPlan,
-      !transport.riding&&!inMonument&&stationAt(x,z,avatar.y-oldGround)));
+      monument?.building==='cal-eshleman'?monument.name:interior.roomName,insideRoom,arrivalPlan));
+    if(meter&&G.mode==='play'){
+      meter.visitMs+=performance.now()-roadStart;
+      meter.visitIndexMs+=meter.indexMs-priorIndex;
+    }
     const beforeBlocks=roads.generation;
     const arrivalFeet=G.player.pos.y;
-    roads.follow(x,z,outer.revision,altitude);
+    const followStart=meter?performance.now():0;
+    meter?.beginRoad?.(followStart);
+    roads.follow(x,z,outer.revision,altitude,meter?.endRoad);
+    if(meter){
+      const end=performance.now();
+      meter.endRoad?.(18,end);
+      meter.roadMs+=end-followStart;
+    }
     // A rebuilt street can replace its old slab after the DEM update.
     // Retain existing foot contact only at a stationary arrival, never
     // while stepping off a ledge, jumping, riding or already falling.
@@ -1319,7 +1320,7 @@ async function build(coordinates){
     if(move||outlinesChanged||streetMap.generation!==roads.generation||streetMap.mask!==roads.maskVersion){
       let parts=roads.mapParts(move?x:streetMap.x,move?z:streetMap.z,half+32);
       if(move||outlinesChanged||parts.length!==streetMap.parts.length||parts.some((p,i)=>p!==streetMap.parts[i])){
-        if(!move)parts=roads.mapParts(x,z,half+32);
+        if(!move&&(x!==streetMap.x||z!==streetMap.z))parts=roads.mapParts(x,z,half+32);
         const layer=streetMap?.layer||document.createElement('canvas');
         if(layer.width!==side||layer.height!==side)layer.width=layer.height=side;
         const c=layer.getContext('2d');
@@ -1347,6 +1348,7 @@ async function build(coordinates){
         // beyond the fixed campus canvas, including both sides of Bancroft.
         if(frame.home)for(const b of localOutlines)footprint(c,b);
         for(const b of reviewedOutlines)footprint(c,b);
+        reviewedOutlines.walkMap?.(c);
         // Rebuild with the local street cache, never scan the world per frame.
         const doors=[],seenDoors=new Set();
         function add(u,v,normal){
@@ -1465,7 +1467,7 @@ async function build(coordinates){
     for(const [name,,,d] of roads.entrances())door(name,d);
     names.unshift(...art.names());
     return atlas(body,close,frame,toLocal(),names,requestTrip,developerMap?readCoverage:null,null,previous,G.cam,
-      locationKey()===saveKey?snapshots:[],range,underwater,mapHalls.concat(localOutlines));
+      locationKey()===saveKey?snapshots:[],range,underwater,mapHalls.concat(localOutlines),reviewed);
   }
   // Only on explicit @Lucas requests. Reuse the streamed map without
   // sharing other players, a search history or precise coordinates with AI.
@@ -1494,7 +1496,9 @@ async function build(coordinates){
   // Frame centres differ after travel. Convert the in-game position to the
   // shared globe and send altitude relative to each client's terrain.
   function arriveTogether(slot){
-    if(previewStart||!slot||!frame.home||G.player.speed>.1)return;
+    // A welcome arriving after the first frame must not snap the camera
+    // and replay the spawn effect underneath the title pullback.
+    if(G.time.frame!==entryFrame||previewStart||!slot||!frame.home||G.player.speed>.1)return;
     const [x,z]=toLocal();
     if(Math.hypot(x-spawn[0],z-spawn[1])>.1)return;
     const side=(slot%2?1:-1)*Math.ceil(slot/2)*1.35;

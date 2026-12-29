@@ -69,6 +69,13 @@ export function apply(data,frame,key,i,j){
           z1:Math.min(iz*128+128,Math.max(...zs))})
         if(part.trees?.length)part.trees=part.trees.filter(([x,z,kind])=>kind==='mapped'||!inside(path,x,z))
       }
+    if(data.mask){
+      const previous=data.mask.paving
+      data.mask.paving=(px,pz)=>{
+        const x=(px-X)*c-(pz-Z)*s,d=-(px-X)*s-(pz-Z)*c
+        return (Math.abs(x)<=10&&d>=-reach&&d<=0)||previous?.(px,pz)||false
+      }
+    }
     Object.assign(b,handmade,{name,kind:'theatre',anchor:art.door,campusArt:art,height:6.55,
       levels:1,shape:'flat',pitched:false,unknown:false,colour:stone,tile:'#b8b2a4'})
     return
@@ -89,11 +96,22 @@ function hall(building,edge,X,Z,angle,c,s){
     const xs=r.map(p=>p[0]),ds=r.map(p=>p[1]),x=Math.min(...xs),z=-Math.max(...ds)
     return {name:title,kind,x,z,w:Math.max(...xs)-x,d:-Math.min(...ds)-z,visitRings:[r.map(([x,d])=>[x,-d])]}
   }
-  const aisle=[[-10.8,16.7],[6,16.7],[6,20],[-10.8,20]]
-  const rooms=[room('West lobby',polygon,'hall'),room('Concert hall entrance',throat,'hall'),room('Auditorium · rear seating',aisle,'hall')]
-  const locate=(x,d)=>inside(polygon,x,d)?rooms[0]:inside(throat,x,d)?rooms[1]:inside(aisle,x,d)?rooms[2]:null
+  // Nagata p1 rear bank and intervening cross aisle, all on L.
+  const mid=-2.55,half=.62,left=mid-half,right=mid+half
+  const tread=.8,drop=.16,count=6,end=20+tread*count,far=26.24,level=-count*drop
+  const aisle=[[-10.8,16.7],[6,16.7],[6,end],[right,end],[right,20],[left,20],[left,end],[-10.8,end]]
+  const bank=(x,d)=>x>=-10.8&&x<=6&&d>=20&&d<end&&(x<left||x>right)
+  const rowBase=row=>-2*(row+1)*drop
+  const rowAt=d=>Math.min(2,Math.floor((d-20)/(2*tread)))
+  const flight=[[left,20],[right,20],[right,end],[left,end]]
+  const landing=[[-10.8,end],[6,end],[6,far],[-10.8,far]]
+  const inRun=(x,d)=>x>=left&&x<=right&&d>=20&&d<end
+  const across=(x,d)=>x>=-10.8&&x<=6&&d>=end&&d<=far
+  const rooms=[room('West lobby',polygon,'hall'),room('Concert hall entrance',throat,'hall'),room('Auditorium · rear seating',aisle,'hall'),
+    room('Rear steps',flight,'stairs'),room('Cross aisle',landing,'hall')]
+  const locate=(x,d)=>inside(polygon,x,d)?rooms[0]:inside(throat,x,d)?rooms[1]:inRun(x,d)?rooms[3]:across(x,d)?rooms[4]:(bank(x,d)||inside(aisle,x,d))?rooms[2]:null
   const features=[],doors=[],furniture=[],obstacles=[],pieces=[],panes=[],blocks=[],leaves=[]
-  const plan={id:'L',floorLabel:'L',building:id,y:0,revision:2,estimated:true,partial:true,source,
+  const plan={id:'L',floorLabel:'L',building:id,y:0,revision:4,estimated:true,partial:true,source,
     rooms,doors,features,furniture,windows:[],footprints:[]}
   const plans=[plan]
   function add(x,d,y,w,h,t,color,solid=false,yaw=0){
@@ -128,14 +146,20 @@ function hall(building,edge,X,Z,angle,c,s){
       add(center+side*1.14,-.15,H/2,.08,H,.14,dark,true)
       const p={center,side,d,t:0}
       leaves.push(p)
-      obstacles.push([slide(p,1),0,-d,1.1,2.78,.07])
+      obstacles.push(p.rect=[slide(p,0),0,-d,1.1,2.78,.07])
     }
   }
-  for(const [a,b] of [[-7,-5.6],[-3.4,-1.1],[1.1,3.4],[5.6,7]])glazing([a,-.15],[b,-.15])
+  for(const [a,b] of [[-7,-5.6],[-3.4,-1.1],[1.1,3.4],[5.6,7]]){
+    glazing([a,-.15],[b,-.15])
+    obstacles.push([(a+b)/2,0,.15,b-a,H,.14])
+  }
   // Portico and lobby deck. Planting courts stay outside the central path.
   add(1,8.2,-.42,42,.84,23.6,stone,true)
   add(1,6.55,H+.14,42,.28,20.3,bone,true)
-  for(let j=-19;j<22;j++)add(j,8.2,.002,.012,.004,23.6,'#b4a894')
+  for(let j=-19;j<22;j++){
+    const x=Math.abs(j)===1?j*1.1:j
+    add(x,8.2,.002,.012,.004,23.6,'#b4a894')
+  }
   for(let j=-3;j<20;j++)add(1,j,.002,42,.004,.014,'#b4a894')
   const a=rim[0][edge][0],b=rim[0][(edge+1)%rim[0].length][0]
   for(const [x,stop] of [[-20,b],[22,a]]){
@@ -192,23 +216,76 @@ function hall(building,edge,X,Z,angle,c,s){
   // Nagata p1, longitudinal section and 80 ft bar. Approx. 14 m
   // stage to cloud centre. The rear cross aisle stays at lobby datum.
   const chairs=[],rearSeats=[]
-  for(let i=-10;i<=10;i++){
-    if(Math.abs(i)===7||Math.abs(i)===8)continue
-    const x=-1+i*.62,d=18.84
-    rearSeats.push([x,d])
-    chairs.push([x,0,d])
-    blocks.push({x,d,y:.5,w:.56,t:.56,h:1,yaw:0})
+  function chair(x,d,h){
+    rearSeats.push([x,d,h])
+    chairs.push([x,h,d])
+    blocks.push({x,d,y:h+.5,w:.56,t:.56,h:1,yaw:0})
     furniture.push([x,-d,.56,.56])
-    obstacles.push([x,0,-d,.56,1,.56])
+    obstacles.push([x,h,-d,.56,1,.56])
   }
-  // Low beech front, with full height fall protection at the drop.
-  add(-2.4,19.93,.34,16.8,.68,.12,oak,true)
-  add(-2.4,19.93,.87,16.8,.38,.04,'glass',true)
-  add(-2.4,19.93,1.08,16.8,.05,.13,bronze)
-  obstacles.push([-2.4,0,-19.93,16.8,1.105,.13])
+  for(let i=-10;i<=10;i++){
+    if(i===-3||i===-2)continue
+    const x=-1+i*.62,d=18.84
+    chair(x,d,0)
+  }
+  // Keep the edge protection on both sides of the stair cut.
+  for(const [a,b] of [[-10.8,left],[right,6]]){
+    const x=(a+b)/2,w=b-a
+    add(x,19.93,.34,w,.68,.12,oak,true)
+    add(x,19.93,.87,w,.38,.04,'glass',true)
+    add(x,19.93,1.08,w,.05,.13,bronze)
+    obstacles.push([x,0,-19.93,w,1.105,.13])
+    add(x,end+.05,level+.39,w,.78,.1,oak,true)
+    obstacles.push([x,level,-end-.05,w,.78,.1])
+  }
+  for(let row=0;row<3;row++)for(const x of [left,right]){
+    const start=20+2*row*tread
+    doors.push([x,-start-1.2,0,.8])
+  }
+  doors.push([mid,-20,2*half,0],[mid,-end,2*half,0])
+  for(let n=0;n<count;n++){
+    const d=20+(n+.5)*tread,h=-(n+1)*drop
+    add(mid,d,h-.18,2*half,.36,tread,stone,true)
+    add(mid,d+tread/2-.035,h+.002,1.21,.004,.036,bronze)
+    // Only the chair end has a cheek. The second tread meets the row
+    // deck flush, with a full-width gap to walk out on either side.
+    if(n%2===0)for(const x of [left-.04,right+.04]){
+      const center=d-.07
+      add(x,center,h+.20,.08,.72,.66,oak,true)
+      add(x,center,h+.57,.075,.02,.66,bronze)
+      obstacles.push([x,h-.16,-center,.08,.74,.66])
+    }
+  }
+  const span=far-end,axis=(end+far)/2
+  add(-2.4,axis,level-.18,16.8,.36,span,oak,true)
+  for(let j=1;j<13;j++)add(-2.4,end+span*j/13,level+.002,16.6,.004,.01,'#805734')
+  for(const x of [-10.74,5.94]){
+    add(x,axis,level+.54,.12,1.08,span,oak,true)
+    obstacles.push([x,level,-axis,.12,1.08,span])
+  }
+  add(-2.4,far-.06,level+.54,16.56,1.08,.12,oak,true)
+  add(-2.4,far-.06,level+1.1,16.56,.04,.12,bronze)
+  obstacles.push([-2.4,level,.06-far,16.56,1.12,.12])
   add(-1,39,-5.16,34,.32,38,'#69442f')
   // Vineyard blocks with fanned rows and staggered transverse partitions.
   for(let row=0;row<14;row++){
+    if(row>=3&&row<6)continue
+    if(row<3){
+      const h=rowBase(row),start=20+2*row*tread
+      for(const [a,b] of [[-10.8,left],[right,6]]){
+        add((a+b)/2,start+tread,h-.18,b-a,.36,2*tread,oak,true)
+      }
+      for(const x of [-10.74,5.94]){
+        add(x,start+tread,h+.54,.12,1.08,2*tread,oak,true)
+        obstacles.push([x,h,-start-tread,.12,1.08,2*tread])
+      }
+      for(let k=-15;k<=10;k++){
+        if(k===-3||k===-2)continue
+        const x=-1+k*.62+(k<=-4?-.06:.06)
+        chair(x,start+.34,h)
+      }
+      continue
+    }
     const y=-.34-.31*row,d=20.55+1.04*row
     for(let k=-16;k<=16;k++){
       const x=-1+k*.62,z=d+.003*k*k
@@ -255,6 +332,9 @@ function hall(building,edge,X,Z,angle,c,s){
   const path=(x,d)=>Math.abs(x)<=10&&d>=-reach&&d< -apron
   let floor,terrain,offset
   function height(x,d){
+    if(bank(x,d)&&d>20)return floor+rowBase(rowAt(d))
+    if(across(x,d))return floor+level
+    if(inRun(x,d)&&d>20)return floor-drop*Math.min(count,Math.ceil((d-20)/tread))
     if(slab(x,d))return floor
     if(path(x,d)){
       const t=Math.max(0,(-d-10)/(reach-10))
@@ -266,7 +346,7 @@ function hall(building,edge,X,Z,angle,c,s){
     return Math.abs(a*cs+b*sn)<p.w/2&&Math.abs(b*cs-a*sn)<p.t/2
   }
   function sync(p){
-    p.x=slide(p,p.t)
+    p.rect[0]=p.x=slide(p,p.t)
     if(p.group)p.group.position.x=p.x
     if(p.hit){
       const [x,z]=world(p.x,p.d)
@@ -274,9 +354,12 @@ function hall(building,edge,X,Z,angle,c,s){
       p.hit.z=z+offset.z
     }
   }
+  const reviewObstacles=()=>leaves.every(p=>p.group&&p.hit)
+    ?obstacles.slice(leaves.length).concat(leaves.map(p=>[slide(p,1),0,-p.d,1.1,2.78,.07]))
+    :obstacles
   // Two clear directions on the same level, no camera or room gate.
   // 2.2 m main pair, 2.8 m acoustic opening, 3.05 m clear at lintel.
-  // Rail stops access to the drop. No lift or step-free seat claim.
+  // Rear stair ends at the cross aisle. No lift or step-free seat claim.
   const art={id,door,
     roofOpening:opening.map(p=>world(...p)),
     innerRingArt:rim.length===1?{splitContact:()=>true,drawElevation:()=>true}:undefined,
@@ -302,6 +385,12 @@ function hall(building,edge,X,Z,angle,c,s){
     blockedAt(px,pz){
       const [x,d]=local(px,pz)
       if(x< -33||x>38||d< -reach||d>100)return false
+      if(bank(x,d)&&d>20){
+        const h=rowBase(rowAt(d))
+        return blocks.some(p=>p.y+p.h/2>h+.1&&p.y-p.h/2<h+2&&occupied(p,x,d))
+      }
+      if(inRun(x,d))return false
+      if(across(x,d))return x<=-10.68||x>=5.88||d>=far-.12||((x<left||x>right)&&d<=end+.1)
       if(slab(x,d)||path(x,d)){
         if(leaves.some(p=>Math.abs(p.x-x)<.55&&Math.abs(d-p.d)<.035))return true
         return blocks.some(p=>p.y+p.h/2>.1&&p.y-p.h/2<2&&occupied(p,x,d))
@@ -312,7 +401,7 @@ function hall(building,edge,X,Z,angle,c,s){
       if(floor==null)return
       const [x,d]=local(px,pz),room=locate(x,d)
       if(!room||!valid(x,d)||Math.abs(y+terrain(X,Z)-floor)>2.4)return
-      return {id:'L',name,x,z:-d,room:room.name,plans,obstacles,outline:true,planAngle:-angle}
+      return {id:'L',name,x,z:-d,room:room.name,plans,obstacles,reviewObstacles,outline:true,planAngle:-angle}
     },
     interior(b,kit){
       terrain=kit.ground
@@ -381,7 +470,17 @@ function hall(building,edge,X,Z,angle,c,s){
         }
         for(let j=0;j<16;j++)for(let n=-5;n<5;n++){
           const a=-reach+j*(reach-apron)/16,b=-reach+(j+1)*(reach-apron)/16,x=n*2
-          quad(point(x,a),point(x+2,a),point(x+2,b),point(x,b),(j+n)%3?'#d9cfc1':'#d5cabc')
+          // Centre the stone course on the main sliding pair. Split the
+          // actual paving faces at the clear edges without an overlay.
+          const cut=n===-1?-1.1:n===0?1.1:null
+          const panel=(l,r,col)=>quad(point(l,a),point(r,a),point(r,b),point(l,b),col)
+          const field=(j+n)%3?'#d9cfc1':'#d5cabc'
+          if(cut===null)panel(x,x+2,field)
+          else{
+            const center=j%2?'#c6b8a6':'#cbbdac'
+            panel(x,cut,n===0?center:field)
+            panel(cut,x+2,n===0?field:center)
+          }
         }
       }
       const root=new T.Group()
@@ -503,10 +602,10 @@ function hall(building,edge,X,Z,angle,c,s){
         lamp.position.set(x,h+.1,-d);lamp.scale.set(.36,.09,.36);lamp.userData.lightSource=true
         light.position.set(x,h,-d);root.add(lamp,light)
       })
-      if(offset)for(const [x,d] of rearSeats){
+      if(offset)for(const [x,d,h] of rearSeats){
         const [a,b]=world(x,d)
         addBench(parent,new T.Matrix4().makeRotationY(angle+Math.PI).scale(new T.Vector3(.56/2.78,.505/.52,1))
-          .setPosition(a,y,b),offset)
+          .setPosition(a,y+h,b),offset)
       }
       if(offset)for(const [x,d] of seats){
         const [a,b]=world(x,d)

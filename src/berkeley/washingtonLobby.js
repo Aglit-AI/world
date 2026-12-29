@@ -218,10 +218,14 @@ export function rooms({kit,block,pane,floor,lamps,ceiling,apron}){
   const side=1.5*liftFaces[0].width/1.56;
   wall(-1.59,1.59,-2.4,-side);
   wall(-1.59,1.59,side,1.65);
-  wall(.96,1.59,-side,side);
+  const clear=liftFaces[1].width/2
+  wall(.96,1.59,-side,-clear)
+  wall(.96,1.59,clear,side)
+  ceiling(.96,1.59,-clear,clear,low+2.4,stone,cap-.01)
   wall(passage,portal,-2.4,-jamb,stone);
   wall(passage,portal,jamb,3.72,stone);
   for(const {x,z,w,d} of lobby){
+    if(x===.96)continue
     const passageway=x===passage,top=passageway?3.16:z===1.65?soffit:cap;
     ceiling(x,x+w,z,z+d,top,chalk,cap+.15);
   }
@@ -262,13 +266,10 @@ export function rooms({kit,block,pane,floor,lamps,ceiling,apron}){
     box(gold,passage+.68,1,z-s*.05,.024,.4,.025);
     for(let i=0;i<6;i++)box('#aca59c',6.093,.38+i*.49,s*(jamb-.004),4.51,.013,.008);
     for(let j=1;j<5;j++)box('#aca59c',passage+j*.91,1.51,s*(jamb-.005),.012,3.14,.008);
-    // Both elevator faces terminate the walk. No elevator destination.
+    // The lift batch owns both moving doors. Keep only the fixed surrounds here.
     const {x:a,width}=liftFaces.find(face=>face.s===s);
     for(const side of [-1,1]){
       box(stone,a,2.055,side*(width/2+.089),.16,4.35,.177);
-      if(s<0)continue;
-      box(bronze,a+s*.023,1.04,side*width/4,.053,2.4,width/2-.009);
-      for(let j=0;j<4;j++)box(gold,a+s*.055,1.04,side*(j+.5)*width/8,.011,2.26,.016);
     }
     // The west waiting side has the smaller, plain surround. The
     // bronze relief and winged disk belong only to the east return.

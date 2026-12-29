@@ -10,6 +10,15 @@ import {doeScale} from './doePlan.js';
 // and the permanent visible stair use this same angular and vertical datum.
 export const stairPad=.53,stairCount=36,turn=2*Math.PI;
 export const stairMouth=shaft[1]+6;
+// Estimated metal screens only on the two sides with no adjoining flight.
+ // The A screen ends below the skylight. D stops below C's landing.
+export const stairEnds=[
+  {a:-stairPad,y:0,h:3.6},
+  {a:stairPad,y:-3*rise,h:rise-.32}
+].map(({a,y,h})=>({a,y,h,posts:Array.from({length:21},(_,i)=>{
+  const r=2.38+i*.156;
+  return [r*Math.sin(a),r*Math.cos(a)];
+})}));
 export function mountGardnerStair(city,x,z,y,offset,deck){
   const vertices=[],colors=[],tint=new T.Color();
   const stone=0xc8bfae,edge=0xeee8d8,lining=0xd6ccbb,metal=0x71553b;
@@ -90,6 +99,11 @@ export function mountGardnerStair(city,x,z,y,offset,deck){
         beam(p(a,r,high),p(b,r,high-rise/stairCount),.084,.085,metal);
       }
     }
+  }
+  for(const {a,y,h,posts} of stairEnds){
+    for(const [x,z] of posts)beam([x,y,z],[x,y+h,z],.038,.038,metal);
+    for(const dy of [.09,1.02,h-.04])
+      beam(p(a,2.38,y+dy),p(a,5.5,y+dy),.072,.072,metal);
   }
   const root=new T.Group();
   root.name='Gardner · A–D spiral';

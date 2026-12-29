@@ -207,7 +207,8 @@ function render(back,player){
     text(12,18,'N ↑','start');
     if(balcony){
       draw('circle',{cx:160,cy:139,r:129,fill:'#e8deca',stroke:'#ab9474'});
-      draw('path',{d:'M94 42 L226 42 L212 75 Q160 91 108 75 Z',fill:'#c7ac83'});
+      const scale=6;
+      draw('polygon',{points:stage.outline.map(([x,z])=>[160+x*scale,84+(z-stage.lip)*scale]).join(' '),fill:'#c7ac83'});
       text(160,64,t('caltech.stage','Stage'));
       const pt=(angle,r)=>[160+r*Math.sin(angle),56+r*Math.cos(angle)];
       const arc=(a,b,r)=>Array.from({length:13},(_,i)=>pt(a+(b-a)*i/12,r));
@@ -224,7 +225,8 @@ function render(back,player){
     const rect=(x,z,w,d,fill)=>draw('rect',{x:160+(x-w/2)*k,y:108+z*k,width:w*k,height:d*k,fill});
     draw('circle',{cx:160,cy:108,r:radius*k,fill:'#e8deca',stroke:'#ab9474'});
     draw('circle',{cx:160,cy:108,r:houseRadius*k,fill:'#fff8e8',stroke:'#ab9474'});
-    rect(0,stage.lip-stage.depth,stage.width,stage.depth,'#c7ac83');
+    draw('polygon',{points:stage.outline.map(([x,z])=>at(x,z)).join(' '),fill:'#c7ac83'});
+    for(const {points} of stage.treads)draw('polygon',{points:points.map(([x,z])=>at(x,z)).join(' '),fill:'#78c5b4',stroke:'#436958','stroke-width':.45});
     text(160,53,t('caltech.stage','Stage'));
     for(const {x,z,w,a} of rows){
       const u=w*Math.cos(a)/2,v=w*Math.sin(a)/2;
@@ -246,22 +248,24 @@ function render(back,player){
       line([at(u-du,portalZ+dv),at(u+du,portalZ-dv)],'#22635b',4);
     }
     text(160,198,t('caltech.lobby','Lobby'));
-    rect(0,entrance.z,entrance.stairWidth,entrance.landing,'#d9cbb5');
+    rect(0,entrance.z,entrance.neck,entrance.flare-entrance.z,'#d9cbb5');
+    rect(0,entrance.flare,entrance.stairWidth,entrance.head-entrance.flare,'#d9cbb5');
     rect(0,entrance.head,entrance.stairWidth,entrance.run,'#c5ae8d');
     const half=entrance.stairWidth/2;
-    for(let j=0;j<=6;j++){
-      const z=entrance.head+entrance.run*j/6;
+    for(let j=0;j<entrance.minRises;j++){
+      const z=entrance.head+entrance.run*j/(entrance.minRises-1);
       line([at(-half,z),at(half,z)],'#7e6548',1);
     }
+    for(const x of entrance.rails)line([at(x,entrance.head),at(x,entrance.toe)],'#514e47',1);
     const [ax,ay]=at(...frame.position(...approachLoc));
     draw('rect',{x:ax-3.5,y:ay-3.5,width:7,height:7,fill:'#14705e',stroke:'white'});
     line([at(-entrance.width/2,entrance.z),at(entrance.width/2,entrance.z)],'#22635b',3);
     const [,sy]=at(0,entrance.z);
     line([[170,sy],[213,sy]],'#22635b',1);
     text(216,sy+4,t('caltech.southEntry','South entrance'),'start');
-    text(144,229,t('caltech.southWalk','South walk'),'end');
-    text(177,257,t('caltech.stairs','Stairs'),'start');
-    text(144,ay+4,'Beckman Mall','end');
+    text(131,229,t('caltech.southWalk','South walk'),'end');
+    text(189,257,t('caltech.stairs','Stairs'),'start');
+    text(131,ay+4,'Beckman Mall','end');
     if(player){
       const [cx,cy]=at(...frame.position(...player));
       if(cx>4&&cx<316&&cy>4&&cy<276)draw('circle',{cx,cy,r:4,fill:'#1747bb',stroke:'white'});

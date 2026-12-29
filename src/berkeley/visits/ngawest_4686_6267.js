@@ -16,7 +16,9 @@
 // https://magazine.columbia.edu/sites/default/files/styles/wysiwyg_full_width_image/public/2022-02/2022_Buildings_National-Gallery.jpg?itok=I435d9KA
 // Estimated from ratios, not survey: stair count, all levels, door travel,
 // furnishings and truncated room boundaries. Only the Mall visitor route.
-// Sculpture halls, north hall, stairs/lifts to Ground, other entrances and
+// West Sculpture Hall first bay only. Retain the mapped central footprint.
+// https://www.nga.gov/sites/default/files/2025-06/mellonbrochure.pdf#page=4
+// East hall, west continuation, north hall, stairs/lifts to Ground, other entrances and
 // galleries beyond this plan remain unconnected. No new lift destinations.
 import {G} from '../../core.js'
 import {handmade} from '../handmade.js'
@@ -77,7 +79,7 @@ export function apply(data,frame,key,i,j){
   const holes=[...core.rim.slice(1),...porch.rim.slice(1)].map(r=>r.map(p=>local(...p)))
   const voidAt=(x,z)=>holes.some(r=>inside(r,x,z))
   const door={x:dx,z:dz,primary:true,glazedEntry:true,length:2*doorHalf,width:2*doorHalf,normal:angle}
-  const plan={building:id,id:'M',floorLabel:'Main Floor',revision:1,y:0,partial:true,estimated:true,
+  const plan={building:id,id:'M',floorLabel:'Main Floor',revision:2,y:0,partial:true,estimated:true,
     source:'https://www.nga.gov/sites/default/files/2025-03/nga-map-english.pdf#page=5',
     rooms:[],features:[],doors:[[0,-1,2*doorHalf,0],[0,joint,neck*2,0]],
     windows:[],furniture:[],footprints:[]}
@@ -103,6 +105,23 @@ export function apply(data,frame,key,i,j){
     const t=arc+(2*Math.PI-2*arc)*n/48
     round.push([radius*Math.sin(t),cz+radius*Math.cos(t)])
   }
+  // The west arc meets a straight marble threshold. Clip the fan to
+  // this chord only where the entire bay lies inside the same owner.
+  const throat=-11.34,westEnd=-20.3,halfBay=3.88,span=throat-westEnd
+  const mid=(westEnd+throat)/2
+  const westBounds=rect(westEnd-.24,throat,cz-halfBay-.24,cz+halfBay+.24)
+  const outer=ring.map(p=>local(...p))
+  const westOpen=westBounds.every(p=>inside(outer,...p))&&
+    ![outer,...holes].some(poly=>poly.some(([x,z],n)=>{
+      const [u,v]=poly[(n+1)%poly.length]
+      return Math.max(x,u)>=westEnd-.24&&Math.min(x,u)<=throat&&
+        Math.max(z,v)>=cz-halfBay-.24&&Math.min(z,v)<=cz+halfBay+.24
+    }))&&!voidAt(mid,cz)
+  if(westOpen){
+    for(let i=35;i<=41;i++)round[i]=[throat,cz+halfBay*(i-38)/3]
+    room('west-sculpture','West Sculpture Hall',rect(westEnd,throat,cz-halfBay,cz+halfBay))
+    plan.doors.push([throat,cz,0,halfBay*2])
+  }
   room('rotunda','Rotunda',round)
   const locate=(x,z)=>z< -1&&!voidAt(x,z)&&plan.rooms.find(r=>inside(r.visitRings[0],x,z))
   function add(x,z,y,w,h,d,color,solid=false,yaw=0,{noGrip=false}={}){
@@ -117,7 +136,26 @@ export function apply(data,frame,key,i,j){
     obstacles.push([x,y-h/2,z,Math.abs(w*u)+Math.abs(d*v),h,Math.abs(w*v)+Math.abs(d*u)])
   }
   const wall=(x,z,w,d)=>add(x,z,3.85,w,7.7,d,marble,true)
+  const urnX=westEnd+2.2
+  if(westOpen){
+    // Only the first bay. Do not cut the adjoining wing or claim its exits.
+    for(const k of sides){
+      add(mid,cz+k*(halfBay+.1),5.42,span,10.84,.2,marble,true)
+      for(const h of [.24,7.86,8.14])add(mid,cz+k*(halfBay-.055),h,span,.16,.12,stone)
+    }
+    add(westEnd-.1,cz,5.42,.2,10.84,halfBay*2+.4,marble,true)
+    add(throat,cz,11.97,.28,2.26,halfBay*2,marble,true)
+    add(mid,cz,10.96,span,.24,halfBay*2,marble,true)
+    add(mid,cz,-.16,span,.32,halfBay*2,null,true)
+    // Stepped marble pedestal. The bowl stays inside its footprint.
+    for(const [y,w,h,col] of [[.09,1.88,.18,stone],[.27,1.62,.18,marble],
+      [.86,1.34,1,rose],[1.44,1.56,.16,marble]])add(urnX,cz,y,w,h,w,col)
+    add(urnX,cz,1.49,1.88,2.98,1.88,null,true,0,{noGrip:true})
+    plan.furniture.push([urnX,cz,1.88,1.88])
+    for(const k of sides)lamps.push([mid,8.12,cz+k*2.24])
+  }
   for(let n=0;n<48;n++){
+    if(westOpen&&n>=35&&n<41)continue
     const [x,z]=round[n],[a,b]=round[n+1],turn=Math.atan2(z-b,a-x)
     add((x+a)/2,(z+b)/2,6.55,Math.hypot(a-x,b-z)+.014,13.1,.28,marble,true,turn)
   }
@@ -152,7 +190,8 @@ export function apply(data,frame,key,i,j){
   // Keep column footings outside the centreline and the entire stair run.
   for(let n=0;n<8;n++){
     const x=(n-3.5)*4.25
-    add(x,15.15,7.2,2.12,14.4,2.12,null,true)
+    add(x,15.15,7.39,2.12,14.02,2.12,null,true,0,{noGrip:true})
+    add(x,15.15,.19,2.32,.38,2.32,null,true,0,{noGrip:true})
     add(x,15.15,.19,2.32,.38,2.32,marble)
     add(x,15.15,14.06,2.46,.68,2.46,marble)
   }
@@ -251,7 +290,7 @@ export function apply(data,frame,key,i,j){
       ground=k.ground;origin=k.offset
       const base=ground(...world(0,foot))
       floor=base+5.85
-      for(let z=-34;z<=lip;z+=2)for(let x=-16;x<=16;x+=2)
+      for(let z=-34;z<=lip;z+=2)for(let x=westOpen?-20:-16;x<=16;x+=2)
         if(locate(x,z)||outside(x,z))floor=Math.max(floor,ground(...world(x,z))+.12)
       rise=(floor-base-.06)/steps
       if(!k.store)return
@@ -273,7 +312,9 @@ export function apply(data,frame,key,i,j){
         const z=cz-radius+(n+.5)*.5
         if(z>=joint)break
         const d=Math.min(.5,joint-z+.25)
-        solid(0,z-.25+d/2,2*Math.sqrt(radius**2-(z-cz)**2),d,-.32,0,'roof')
+        const right=Math.sqrt(radius**2-(z-cz)**2)
+        const left=westOpen&&Math.abs(z-cz)<halfBay?throat:-right
+        solid((right+left)/2,z-.25+d/2,right-left,d,-.32,0,'roof')
       }
       for(let n=0;n<16;n++){
         const t=n*Math.PI/8
@@ -343,6 +384,7 @@ export function apply(data,frame,key,i,j){
       cover(24,joint,-1,8.02)
       cover(2*radius,cz-radius,joint,Math.min(wallTop,22.12))
       cover(L,-1,lip,15.04)
+      if(westOpen)covers.push({x:mid,z:cz+1,w:span,t:halfBay*2,bottom:-.22,top:11.08})
       rain.set(root,covers)
       // A streamed batch can dispose its geometry while the group is
       // still attached to a detached parent.
@@ -403,6 +445,36 @@ export function apply(data,frame,key,i,j){
       }
       const glow=finish(0xffefd3,{emissive:0xffe7bc,emissiveIntensity:1.1})
       drum(0,cz,21.8,2.5,2.5,.14,glow,48)
+      if(westOpen){
+        // Dark paving with paired light borders, segmented barrel vault,
+        // recessed luminous panels and a turned stone vessel.
+        for(let i=0;i<8;i++)for(let j=0;j<8;j++){
+          const trim=j===0||j===7
+          slab(westEnd+(i+.5)*span/8,cz+(j-3.5)*halfBay/4,-.05,
+            span/8,.1,halfBay/4,trim?marble:(i+j)%2?dark:'#323d39')
+        }
+        const vault=(x,t)=>pt(x,cz+halfBay*Math.sin(t),8.18+2.54*Math.cos(t))
+        for(let i=0;i<16;i++){
+          const a=(i-8)*Math.PI/16,b=a+Math.PI/16
+          const p=vault(westEnd,a),q=vault(westEnd,b),r=vault(throat,b),s=vault(throat,a)
+          if(i<6||i>=10)quad(p,s,r,q,marble)
+          else{
+            const z=cz+halfBay*(Math.sin(a)+Math.sin(b))/2
+            const panel=mesh(cube,glow,mid,8.18+1.27*(Math.cos(a)+Math.cos(b)),z,span,.042,
+              Math.hypot(q[1]-p[1],q[2]-p[2]))
+            panel.rotation.x=Math.atan2(p[1]-q[1],q[2]-p[2])
+          }
+          const aTop=pt(throat,cz+halfBay*Math.sin(a),10.84)
+          const bTop=pt(throat,cz+halfBay*Math.sin(b),10.84)
+          quad(s,r,bTop,aTop,stone)
+        }
+        for(const [h,a,b,d] of [[1.6,.48,.56,.16],[1.84,.29,.4,.32],[2.07,.45,.29,.14],
+          [2.39,.81,.45,.5],[2.72,.83,.81,.16],[2.84,.77,.83,.08],[2.93,.87,.77,.1]])
+          drum(urnX,cz,h,a,b,d,pale)
+        drum(urnX,cz,2.984,.69,.69,.008,green)
+        const wash=new T.PointLight(0xfff0d7,76,14,2)
+        wash.position.set(mid,7.92,cz+1);root.add(wash)
+      }
       for(const [h,r,d,m] of [[.1,3.4,.2,pale],[.29,3,.18,pale],[.54,2.66,.33,gold],
         [.72,2.48,.05,finish(0x72989b)],[1.1,.69,.77,gold],[1.85,.35,.7,gold]])
         drum(0,cz,h,r,r,d,m,48)

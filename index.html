@@ -97,6 +97,10 @@
 <!-- Dev serves individual modules. Fetch the pinned World graph while main loads.
      The normal Play path still owns scene creation, recovery and error handling. -->
 <script type="module">
+// Load the shared character data alongside the entry graph. Resolve through
+// the same pinned import map as human.js so this is one request per build.
+const entry = document.getElementById('world-entry').src;
+import(new URL('./anime/mazatModels.js', entry).href).catch(()=>{});
 if (document.getElementById('dev-version') && !new URLSearchParams(location.search).getAll('world').includes('dwamptopia')) {
   const base=new URL('./berkeley/',document.getElementById('world-entry').src);
   import(new URL('real.js',base).href).catch(()=>{});

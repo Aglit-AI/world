@@ -51,12 +51,16 @@ export function mountSurfaces(b,{T,parent,night},slots){
     else indices.push(i-n,i,k,k,k-n,i-n);
   }
   record('orchestra/floor',0);
-  for(const {id,x,y,z,w,h,d,paint,type} of data.boxes){
+  for(const {id,x,y,z,w,h,d,paint,type,crossfall} of data.boxes){
     const start=indices.length,offset=flux.length;
-    const shape=new T.BoxGeometry(w,h,d,Math.ceil(w/.55),Math.ceil(h/.55),Math.ceil(d/.55));
+    const shape=new T.BoxGeometry(w,h,d,crossfall?crossfall.length-1:Math.ceil(w/.55),Math.ceil(h/.55),Math.ceil(d/.55));
     const {position:p,normal:q}=shape.attributes,color=new T.Color(paint);
-    for(let i=0;i<p.count;i++)
-      vertex(x+p.getX(i),y+p.getY(i),z+p.getZ(i),q.getX(i),q.getY(i),q.getZ(i),color,type);
+    for(let i=0;i<p.count;i++){
+      // Tread mesh, walking query and post bases share the same toe samples.
+      const j=crossfall?Math.round((p.getX(i)/w+.5)*(crossfall.length-1)):0;
+      const dy=crossfall?crossfall[j]:0;
+      vertex(x+p.getX(i),y+p.getY(i)+dy,z+p.getZ(i),q.getX(i),q.getY(i),q.getZ(i),color,type);
+    }
     for(const index of shape.index.array)indices.push(index+offset);
     shape.dispose();record(id,start);
   }

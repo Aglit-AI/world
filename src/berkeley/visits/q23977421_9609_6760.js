@@ -25,7 +25,8 @@
 // Terrarium 14/9609/6760, rows 242–248: ~18–21 m east to west. Grid,
 // not a sill survey. Estimated ramp, courses, lintels, column axes and
 // sockets. No claim of current gate schedules, south public admission,
-// storage access, artificial lighting or seats. Route ends at causeway.
+// storage access, artificial lighting or seats. The connecting terrace stays outdoors.
+import {bindVisitSlab} from '../terrain.js'
 import {handmade} from '../handmade.js'
 
 const id='Q23977421',name='Valley Temple of Khafre'
@@ -62,7 +63,7 @@ export function apply(data,frame,key,i,j){
   const door={x:X,z:Z,normal:Math.PI/2,primary:true,length:6*m}
   const local=(u,v)=>[(u-609)*m,(v-3904)*m]
   const rooms=[],features=[],doors=[],footprints=[],obstacles=[],stones=[]
-  const plans=[{id:'G',building:id,revision:1,floorLabel:'G',y:0,estimated:true,
+  const plans=[{id:'G',building:id,revision:4,floorLabel:'G',y:0,estimated:true,
     partial:true,trainingEligible:false,mapOrigin:'generated-collision',source,
     rooms,doors,features,footprints,furniture:[],windows:[]}]
   function room(a,b,c,d,label){
@@ -96,16 +97,22 @@ export function apply(data,frame,key,i,j){
     }
     return inside
   }
+  const wallHalf=.18
   for(const points of polygons){
     footprints.push({kind:'partition',points})
     // Access review accepts axis-aligned boxes. Follow the actual wall
     // segments in short runs, not the bounding box of a concave mass.
     for(let n=0;n<points.length;n++){
       const [x,z]=points[n],[u,v]=points[(n+1)%points.length]
-      const count=Math.ceil(Math.hypot(u-x,v-z)/.85)
+      const dx=Math.abs(u-x),dz=Math.abs(v-z),length=Math.hypot(dx,dz)
+      if(length<=.01)continue
+      // Project the same 36 cm thick wall onto each obstacle axis.
+      // A straight jamb does not extend past either end into the door.
+      const count=Math.ceil(length/(dx&&dz ? .30 : .85))
+      const w=dx/count+2*wallHalf*dz/length,d=dz/count+2*wallHalf*dx/length
       for(let a=0;a<count;a++){
         const t=(a+.5)/count
-        obstacles.push([x+t*(u-x),0,z+t*(v-z),Math.abs(u-x)/count+.12,5,Math.abs(v-z)/count+.12])
+        obstacles.push([x+t*(u-x),0,z+t*(v-z),w,5.91,d])
       }
     }
   }
@@ -129,14 +136,137 @@ export function apply(data,frame,key,i,j){
   row(577,3911,0,8,6)
   for(const v of [3927,3935]){
     row(544,v,6.6,0,5)
-    stone(573.7,v,4.48,6.6*m,.79,1.02,granite[1])
+    // Butt the branch into the long architrave at its west face.
+    const end=577-.515/m
+    stone((570.4+end)/2,v,4.48,(end-570.4)*m,.79,1.02,granite[1])
   }
-  // Lintels bear on the masonry to either side. No moving leaves.
-  stone(605,3904,3.52,2.3,1.18,7.6*m,granite[0])
-  stone(604,3963.5,3.52,2.3,1.18,8.6*m,granite[2])
-  stone(587.5,3933.5,3.4,9*m,1.38,8.7*m,granite[1])
+  // Exact spans from the two slanting east returns and the straight
+  // hall throat. Only expose the two ends, soffit and crown. The jambs
+  // supply the other two faces. Bearings are inside the masonry.
+  const headers=[
+    [603,607,u=>3900+(u-593)/16,()=>3907,3.52,1.18,0],
+    [602,606,()=>3960,u=>3966+(u-591)/16,3.52,1.18,2],
+    [583,592,()=>3930,()=>3937,3.4,1.38,1]
+  ]
+  function headerFaces(quad){
+    for(const [a,b,n,s,y,h,k] of headers){
+      const point=(u,v,t)=>[X+(u-609)*m,floor+t,Z+(v-3904)*m]
+      const [A,B,C,D]=[point(a,n(a),y),point(a,s(a),y),point(b,s(b),y),point(b,n(b),y)]
+      const [E,F,G,H]=[point(a,n(a),y+h),point(a,s(a),y+h),point(b,s(b),y+h),point(b,n(b),y+h)]
+      quad(A,D,C,B,'#92644d')
+      quad(E,F,G,H,granite[k])
+      quad(A,B,F,E,granite[k])
+      quad(D,H,G,C,granite[k])
+    }
+  }
+  // Restrict grip suppression to the paired returns under each header.
+  // At the open west exit only the thickness of the end stone is guarded.
+  // Never select a facade by proximity to a corner.
+  const returns=[...headers,[526,528,()=>3901,()=>3906]]
+  function portalContacts(ring){
+    const jambs=new Map()
+    ring.forEach(([x,z],i)=>{
+      const [u,v]=ring[(i+1)%ring.length],dx=u-x,dz=v-z
+      if(Math.abs(dx)<.01||Math.abs(dz)>.15*Math.abs(dx))return
+      const [start,y]=grid(x,z),[end]=grid(u,v)
+      for(const [a,b,north,south] of returns){
+        const left=Math.max(a,Math.min(start,end)),right=Math.min(b,Math.max(start,end))
+        if((right-left)*m<=.01)continue
+        const depth=t=>y+(t-start)*dz/dx
+        if(![north,south].some(edge=>Math.abs(depth(left)-edge(left))<.32&&
+           Math.abs(depth(right)-edge(right))<.32))continue
+        const along=t=>[x+(t-start)*m,z+(t-start)*m*dz/dx]
+        const first=along(dx>0?left:right),last=along(dx>0?right:left)
+        jambs.set(i,{first,last})
+        break
+      }
+    })
+    return {
+      splitContact(i,wall){
+        const cut=jambs.get(i)
+        if(!cut)return false
+        // The district builder retains its ordinary climb profile and cap
+        // on both remainders, even when the mapped edge runs backwards.
+        wall(...ring[i],...cut.first)
+        wall(...cut.last,...ring[(i+1)%ring.length])
+        return true
+      },
+      interior(b,{store,offset,solid}){
+        if(!store)return
+        for(const {first:[x,z],last:[u,v]} of jambs.values()){
+          store.add(solid(offset.x+(u+x)/2,offset.z+(v+z)/2,
+            Math.hypot(u-x,v-z)/2,wallHalf,-Math.atan2(v-z,u-x),-Infinity,
+            offset.y+b.eave,'wall',{noGrip:true,material:'stone'}))
+        }
+      }
+    }
+  }
+  // Flentye, Old Kingdom, New Perspectives, pp.88–90 figs 8,11.
+  // https://gizamedia.rc.fas.harvard.edu/documents/flentye_old_kingdom.pdf#page=19
+  // 3/7/3/7/3 empty beds. The run lengths and average 1.10 by .60 m
+  // bases are documented. Centres and 45 mm wear depth are estimates.
+  // Keep the central east-west crossing and the NW ramp clear.
+  const beds=[],drop=.045
+  function bed(u,v,across=false){
+    const [x,z]=local(u,v),a=across ? .55 : .30,b=across ? .30 : .55
+    beds.push([x-a,x+a,z-b,z+b])
+  }
+  for(let j=0;j<7;j++){
+    const u=540.8+4.56*j
+    bed(u,3920+(u-538)/32+(.55+.16)/m)
+    bed(u,3942-(.55+.16)/m)
+  }
+  for(let j=0;j<3;j++){
+    bed(538+(.55+.16)/m,3925+6*j,true)
+    bed(573+4*j,3902+(.55+.16)/m)
+    bed(573+4*j,3956-(.55+.16)/m)
+  }
+  // Worn shoulders, not raised plaques. Run the foot surface down
+  // the same four planar bevels as the pale stone at the lip.
+  const bevel=.065
+  function relief(x,z){
+    if(x< -71*m||x> -26*m)return 0
+    for(const [a,b,c,d] of beds)if(x>a&&x<b&&z>c&&z<d)
+      return -drop*Math.min(1,(x-a)/bevel,(b-x)/bevel,(z-c)/bevel,(d-z)/bevel)
+    return 0
+  }
+  // A thin top course is actually cut around each socket. The backing
+  // carries the full floor and the narrow joints, never a second face at y=0.
+  function alabaster(box,quad,cx,cz){
+    box(cx,floor-.20,cz,83*m,.24,83*m,0,'#927957')
+    const cuts=[...beds,[-83*m,-38*m,-2*m,2*m]]
+    function panel(a,b,c,d,tint,n=0){
+      if(b-a<.001||d-c<.001)return
+      for(let i=n;i<cuts.length;i++){
+        const [l,r,p,q]=cuts[i]
+        if(a>=r||b<=l||c>=q||d<=p)continue
+        panel(a,l,c,d,tint,i+1)
+        panel(r,b,c,d,tint,i+1)
+        panel(Math.max(a,l),Math.min(b,r),c,p,tint,i+1)
+        panel(Math.max(a,l),Math.min(b,r),q,d,tint,i+1)
+        return
+      }
+      box(X+(a+b)/2,floor-.04,Z+(c+d)/2,b-a,.08,d-c,0,tint)
+    }
+    const dx=83*m/22,dz=83*m/24
+    for(let i=0;i<22;i++)for(let j=0;j<24;j++){
+      const x=(i-22)*dx,z=j*dz-14*m
+      // The sloping timber owns its four-board strip right up to the sill.
+      panel(x+.005,x+dx-.005,z+.005,z+dz-.005,paving[(3*i+2*j+i*j)%5])
+    }
+    for(const [a,b,c,d] of beds){
+      const ring=(t,y)=>[[X+a+t,y,Z+c+t],[X+a+t,y,Z+d-t],
+        [X+b-t,y,Z+d-t],[X+b-t,y,Z+c+t]]
+      const lip=ring(0,floor),bottom=ring(bevel,floor-drop)
+      quad(...bottom,'#ad9574')
+      for(let i=0;i<4;i++){
+        const j=(i+1)%4
+        quad(lip[i],lip[j],bottom[j],bottom[i],['#b39a78','#c6ab85','#ceb894','#c3a77d'][i])
+      }
+    }
+  }
   let floor,ground,rise
-  const ramp=(u,v)=>u<571&&v>=3901&&v<=3907?rise*Math.min(1,(571-u)/45):0
+  const ramp=(u,v)=>u<571&&v>=3902&&v<=3906?rise*Math.min(1,(571-u)/45):0
   // Outdoor continuation, 2026-12-28. Same owner and sill as the temple.
   // Ministry overview and sign photographed 2024-10-09, exit toward causeway:
   // https://egymonuments.gov.eg/monuments/the-great-sphinx/
@@ -267,26 +397,81 @@ export function apply(data,frame,key,i,j){
     const [x,z]=local(u,v)
     return rooms.find(r=>x>=r.x&&x<=r.x+r.w&&z>=r.z&&z<=r.z+r.d)
   }
+  // Surface review, relative to ground(X,Z)+.09: walk 0, finish underside
+  // -.08, slab underside -.32, beds -.045. No overhead slab, glass or leaf.
+  // Wall courses terminate at their own +5.91 cap. Hall beam soffits +4.48
+  // on +4.48 piers, crown +5.27. External headers +3.52..4.70,
+  // central +3.40..4.78. No sill across an opening. Timber from 0 to
+  // west terrain +.04 absolute, same datum as first terrace. Four existing
+  // .145 rises, +.58 total. Western branch and its rails are unchanged.
+  // Both east openings land on the same backing. The south face is
+  // two grid units recessed, so its first two units are still on stone.
+  const approaches=[{mid:3904,end:627},{mid:3963,end:625}]
   function apron(u,v){
-    if(u>=609&&u<=627&&Math.abs(v-3904)<=3)return (u-609)/18
-    if(u>=607&&u<=625&&Math.abs(v-3963)<=3)return (u-607)/18
+    return approaches.find(p=>u>=609&&u<=p.end&&Math.abs(v-p.mid)<=3)
+  }
+  function gradeApproaches(){
+    for(const p of approaches){
+      p.rows=[]
+      for(let u=609;u<=p.end;u++){
+        const t=(u-609)/(p.end-609)
+        p.rows.push([-3,3].map(side=>{
+          const [x,z]=world(u,p.mid+side)
+          return [x,floor+(ground(x,z)+.012-floor)*t,z]
+        }))
+      }
+    }
+  }
+  // Same NW-SE diagonal as district.quad. Interpolate the triangles,
+  // including the crossfall at the terrain end, in either direction.
+  function level(p,u,v){
+    const n=Math.min(p.rows.length-2,Math.max(0,Math.floor(u-609)))
+    const [a,b]=p.rows[n],[d,c]=p.rows[n+1]
+    const t=Math.max(0,Math.min(1,u-609-n)),s=Math.max(0,Math.min(1,(v-p.mid+3)/6))
+    return s>=t?a[1]*(1-s)+b[1]*(s-t)+c[1]*t:a[1]*(1-t)+c[1]*s+d[1]*(t-s)
+  }
+  function apronContacts(store,offset,solid){
+    for(const p of approaches){
+      const [x,z]=world((609+p.end)/2,p.mid)
+      const heights=p.rows.flat().map(q=>q[1])
+      store.add(solid(offset.x+x,offset.z+z,(p.end-609)*m/2,3*m,0,
+        offset.y+Math.min(...heights)-.3,offset.y+Math.max(...heights),'wall',
+        {noGrip:true,material:'stone',sampleTop:(a,b)=>
+          offset.y+level(p,...grid(a-offset.x,b-offset.z))}))
+    }
+  }
+  function apronFaces(parent,quad){
+    bindVisitSlab(ground,parent,[X,Z,1,0],approaches.map(({mid,end})=>
+      [0,(end-609)*m,(3904-mid-3)*m,(3904-mid+3)*m]))
+    for(const {rows} of approaches)for(let i=1;i<rows.length;i++){
+      const [a,b]=rows[i-1],[d,c]=rows[i]
+      quad(a,b,c,d,paving[(i-1)%5])
+      for(const [p,q] of [[a,d],[c,b]]){
+        const foot=([x,y,z])=>[x,Math.min(y-.3,ground(x,z)-.08),z]
+        quad(q,foot(q),foot(p),p,'#af9571')
+      }
+    }
   }
   // The existing rings stop on either side of each portal. Let district
   // cap and collide only those wall masses. No whole-court roof or wall.
-  const masonry={wall(){},roof(){return null},splitContact(){return false},
+  const masonry={wall(){},roof(){return null},
     drawElevation(b,{x,z,u,v,l,quad,base,top,i}){
       if(!l)return false
       const at=(q,y)=>[x+(u-x)*q,y,z+(v-z)*q]
-      quad(at(0,base-10),at(0,top),at(1,top),at(1,base-10),'#86614e')
-      const nx=(v-z)*.014/l,nz=(x-u)*.014/l
-      const p=(q,h)=>[x+(u-x)*q+nx,base+h,z+(v-z)*q+nz]
+      // Continuous, mutually exclusive joint and granite strips.
+      const joint='#86614e'
+      const face=(a,b,lo,hi,color)=>quad(at(a,lo),at(a,hi),at(b,hi),at(b,lo),color)
+      face(0,1,base-10,base-.7,joint)
       for(let j=0;j<4;j++){
         const n=Math.ceil(l/(2.2+(j%2)*.65)),gap=Math.min(.015/l,.1/n)
-        const lo=j?j*1.5+.014:-.7,hi=(j+1)*1.5-.01
+        const lo=j?base+j*1.5:base-.7,hi=j===3?top:base+(j+1)*1.5-.024
         for(let k=0;k<n;k++){
-          const a=k/n+gap,b=(k+1)/n-gap
-          quad(p(a,lo),p(a,hi),p(b,hi),p(b,lo),granite[(i+j*3+k)%5])
+          const a=k/n,b=(k+1)/n
+          face(a,a+gap,lo,hi,joint)
+          face(a+gap,b-gap,lo,hi,granite[(i+j*3+k)%5])
+          face(b-gap,b,lo,hi,joint)
         }
+        if(j!==3)face(0,1,hi,base+(j+1)*1.5,joint)
       }
       return true
     }}
@@ -307,15 +492,16 @@ export function apply(data,frame,key,i,j){
       const out=outside(u,v)
       if(out)return out.height(u)
       if(u<526||u>627||v<3900||v>3967)return
-      if(location(u,v))return floor+ramp(u,v)
-      const f=apron(u,v)
-      if(f!=null)return floor+f*(ground(x,z)-floor)
+      if(location(u,v))return floor+ramp(u,v)+relief(x-X,z-Z)
+      if(u>=607&&u<609&&Math.abs(v-3963)<=3)return floor
+      const p=apron(u,v)
+      if(p)return level(p,u,v)
     },
     mapAt(px,pz,y){
       if(floor==null)return
       const [u,v]=grid(px,pz),r=location(u,v)
       if(!r||u>=609||u<=526||u>=607&&v>=3960)return
-      const feet=y+ground(X,Z)-floor-ramp(u,v)
+      const feet=y+ground(X,Z)-floor-ramp(u,v)-relief(px-X,pz-Z)
       const x=px-X,z=pz-Z
       if(feet<-.5||feet>2.15||polygons.some(q=>within(x,z,q)))return
       return {name,id:'G',plans,room:r.name||(u<583?'Pillared Hall':'Vestibule'),
@@ -326,8 +512,10 @@ export function apply(data,frame,key,i,j){
       floor=b.base+.09
       rise=ground(...world(526,3904))+.04-floor
       buildLookout()
+      gradeApproaches()
       if(!store)return
       contactLookout(store,offset,solid)
+      apronContacts(store,offset,solid)
       function hit(x,z,y,w,h,d){
         store.add(solid(offset.x+X+x,offset.z+Z+z,w/2,d/2,0,
           offset.y+floor+y,offset.y+floor+y+h,'wall',{noGrip:true,material:'stone'}))
@@ -336,9 +524,24 @@ export function apply(data,frame,key,i,j){
       // Slab support only. The timber incline uses the same continuous
       // height in walkAt and sampleTop, even on a streamed return.
       const [cx,cz]=local(567.5,3931.5)
-      hit(cx,cz,-.32,83*m,.32,83*m)
+      for(const [a,b,n,s,y,h] of headers){
+        const [x,z]=world((a+b)/2,(n(a)+s(b))/2)
+        store.add(solid(offset.x+x,offset.z+z,(b-a)*m/2,(s(b)-n(a))*m/2,0,
+          offset.y+floor+y,offset.y+floor+y+h,'wall',{noGrip:true,material:'stone',
+            footprint:(px,pz)=>{
+              const [u,v]=grid(px-offset.x,pz-offset.z)
+              return v>=n(u)&&v<=s(u)
+            }}))
+      }
+      store.add(solid(offset.x+X+cx,offset.z+Z+cz,41.5*m,41.5*m,0,
+        offset.y+floor-.32,offset.y+floor,'wall',{noGrip:true,material:'stone',
+          footprint:(px,pz)=>{
+            const [u,v]=grid(px-offset.x,pz-offset.z)
+            return u>=571||v<3902||v>3906
+          },
+          sampleTop:(px,pz)=>offset.y+floor+relief(px-offset.x-X,pz-offset.z-Z)}))
       const [a,bz]=world(548.5,3904)
-      store.add(solid(a+offset.x,bz+offset.z,22.5*m,3*m,0,offset.y+floor-.32,
+      store.add(solid(a+offset.x,bz+offset.z,22.5*m,2*m,0,offset.y+floor+Math.min(0,rise)-.32,
         offset.y+floor+Math.max(0,rise),'wall',{noGrip:true,
           sampleTop:x=>offset.y+floor+ramp(609+(x-offset.x-X)/m,3904)}))
     },
@@ -350,19 +553,10 @@ export function apply(data,frame,key,i,j){
       b.doors.push({...door,y:floor})
       const [cx,cz]=world(567.5,3931.5)
       parent.userData.forumCut=[cx,cz,1,0,41.5*m,41.5*m]
-      box(cx,floor-.17,cz,83*m,.30,83*m,0,'#927957')
-      for(let i=0;i<22;i++)for(let j=0;j<24;j++){
-        const [x,z]=world(526+(i+.5)*83/22,3890+(j+.5)*83/24)
-        box(x,floor-.018,z,83*m/22-.016,.036,83*m/24-.016,0,paving[(3*i+2*j+i*j)%5])
-      }
+      alabaster(box,quad,cx,cz)
+      headerFaces(quad)
       for(const p of stones){
         box(X+p.x,floor+p.y+p.h/2,Z+p.z,p.w,p.h,p.d,0,p.color)
-      }
-      // Empty statue beds along the aisle, shallow worn insets only.
-      for(const v of [3922.6,3940.5])for(let j=0;j<5;j++){
-        const [x,z]=world(543+6.6*j,v)
-        box(x,floor+.004,z,1.18,.008,1.47,0,'#907250')
-        box(x,floor+.009,z,1.04,.003,1.32,0,'#baa17c')
       }
       const point=(u,v,h)=>{
         const [x,z]=world(u,v)
@@ -370,29 +564,43 @@ export function apply(data,frame,key,i,j){
       }
       for(let j=0;j<4;j++){
         const v=3902+j
-        const p=(u,z)=>point(u,z,ramp(u,z)+.018)
-        quad(p(526,v),p(526,v+.99),p(571,v+.99),p(571,v),j%2?'#b28a5a':'#be9969')
+        const p=(u,z)=>point(u,z,ramp(u,z))
+        quad(p(526,v),p(526,v+1),p(571,v+1),p(571,v),j%2?'#b28a5a':'#be9969')
+      }
+      // Close both exposed cheeks down to the lower course. Cut the
+      // transverse timber grips on the slope instead of sinking their
+      // uphill corners through it. Keep the original clear centre strip.
+      for(const [a,b,v] of [[526,571,3902],[571,526,3906]]){
+        quad(point(a,v,ramp(a,v)),point(b,v,ramp(b,v)),
+          point(b,v,-.08),point(a,v,-.08),'#846343')
       }
       for(let n=0;n<40;n++){
         const u=526.5+n*1.1
         for(const v of [3902.7,3905.3]){
-          const [x,z]=world(u,v)
-          box(x,floor+ramp(u,v)+.035,z,.065,.035,.67,0,'#8b6842')
+          const corners=[[-1,-1],[-1,1],[1,1],[1,-1]].map(([i,j])=>{
+            const x=u+i*.0325/m,z=v+j*.335/m
+            return point(x,z,ramp(x,z))
+          })
+          const tops=corners.map(([x,y,z])=>[x,y+.035,z])
+          quad(...tops,'#8b6842')
+          for(let i=0;i<4;i++){
+            const j=(i+1)%4
+            quad(corners[i],corners[j],tops[j],tops[i],'#765437')
+          }
         }
       }
-      for(const [start,mid] of [[609,3904],[607,3963]]){
-        function edge(n,v){
-          const [x,z]=world(start+n,v)
-          return [x,floor+(ground(x,z)-floor)*n/18+.006,z]
-        }
-        for(let n=0;n<18;n++)quad(edge(n,mid-3),edge(n,mid+3),
-          edge(n+1,mid+3),edge(n+1,mid-3),paving[n%5])
-      }
+      apronFaces(parent,quad)
       return true
     }}
-  masses.forEach((b,n)=>Object.assign(b,handmade,{name:n?undefined:name,anchor:door,
-    campusArt:n?{...masonry,id:id+'-mass-'+n}:art,height:6,levels:1,
-    tile:'#c6a27c',colour:granite[n],shape:'flat',unknown:false,pitched:false}))
+  masses.forEach((b,n)=>{
+    const portal=portalContacts(b.rim[0])
+    const campusArt=n?{...masonry,...portal,id:id+'-mass-'+n}:{
+      ...art,splitContact:portal.splitContact,
+      interior(host,ctx){portal.interior(host,ctx);art.interior(host,ctx)}
+    }
+    Object.assign(b,handmade,{name:n?undefined:name,anchor:door,campusArt,height:6,levels:1,
+      tile:'#c6a27c',colour:granite[n],shape:'flat',unknown:false,pitched:false})
+  })
   // Replace only the coincident pedestrian paving on this exact temple.
   // Leave the exterior network, causeway and adjacent sanctuaries intact.
   const supported=(u,v)=>u>=526&&u<=609&&v>=3890&&v<=3973

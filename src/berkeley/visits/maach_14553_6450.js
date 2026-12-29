@@ -10,7 +10,7 @@
 // https://svcstrg.cld.navitime.jp/travelguide/p13090005/p13090005_01.jpg
 // https://cdn.4travel.jp/img/thumbnails/imk/travelogue_pict/31/63/56/650x_31635632.jpg?updated_at=1386508632
 // Arch, corridor and deck views. Opening positions within bays, portal widths,
-// open leaf poses, vault, bench, grade, rail clearances and materials estimated.
+// hinge travel, vault, bench, grade, rail clearances and materials estimated.
 // No tenant fitouts, western continuation, 1912/1935 stairs or upper access.
 // Street View and current opening state unverified. OSM contributors via
 // OpenFreeMap 20261220_080001_pt 14/14553/6450. Rail 287281100 and yard
@@ -44,11 +44,13 @@ export function apply(data,frame,key,i,j){
     const [nx,nz]=local(...r[n]),[wx,wz]=local(...r[w]),[ex,ez]=local(...r[e])
     const end=14,back=nz+(wz-nz)*(end-nx)/(wx-nx),line=-25
     if(back> -33||back< -36||ez<line||nx<20)return
-    const cut=[at(end,back),at(end,line),at(nx+(ex-nx)*(line-nz)/(ez-nz),line)]
+    // Rectify only the two north bays to the deck joint. Keep the western
+    // river edge and both corners of the porch cut in either winding.
+    const cut=[at(-4.4,back),at(end,back),at(end,line),at(nx+(ex-nx)*(line-nz)/(ez-nz),line)]
     if(next(n)===w)cut.reverse()
     const ring=[...r.slice(0,n),...cut,...r.slice(n+1)]
-    const south=ring.indexOf(next(a)===b?r[a]:r[b]),east=n+(next(n)===w?1:0)
-    const art=arcade(at,local,yaw,ring,south,east,back,end)
+    const south=ring.indexOf(next(a)===b?r[a]:r[b]),east=n+1,river=n+(next(n)===w?2:0)
+    const art=arcade(at,local,yaw,ring,south,east,back,end,river)
     Object.assign(h,handmade,{name,anchor:art.door,campusArt:art,rim:[ring],shape:'flat',
       height:5,unknown:false,pitched:false,colour:brick,tile:iron})
     const covers=(x,z)=>{
@@ -76,15 +78,16 @@ export function apply(data,frame,key,i,j){
   }
 }
 
-function arcade(at,local,yaw,ring,south,east,back,end){
+function arcade(at,local,yaw,ring,south,east,back,end,river){
+  const span=1.26,thickness=.08,clear=2*span-thickness
   const [dx,dz]=at(0,0),entryId=id+'-south',exitId=id+'-porch'
-  const door={id:entryId,x:dx,z:dz,normal:yaw,length:2.6,primary:true}
+  const door={id:entryId,x:dx,z:dz,normal:yaw,length:clear,primary:true,doorType:'hinged',glazedEntry:true}
   const [px,pz]=at(end,-30)
-  const porch={id:exitId,x:px,z:pz,normal:yaw+Math.PI/2,length:2.6}
+  const porch={id:exitId,x:px,z:pz,normal:yaw+Math.PI/2,length:clear,doorType:'hinged',glazedEntry:true}
   const rooms=[],features=[],footprints=[],obstacles=[],pieces=[],hits=[],panes=[],lights=[]
-  const plan={building:id,id:'1',floorLabel:'1F',revision:1,y:0,partial:true,estimated:true,
+  const plan={building:id,id:'1',floorLabel:'1F',revision:2,y:0,partial:true,estimated:true,
     source:'https://www.ecute.jp/maach/shop/floormap',trainingEligible:false,mapOrigin:'generated-collision',
-    rooms,features,footprints,doors:[[0,0,2.6,0],[0,-25,4.8,0],[4.4,-30,0,3],[end,-30,0,2.6]],
+    rooms,features,footprints,doors:[[0,0,clear,0],[0,-25,4.8,0],[4.4,-30,0,3],[end,-30,0,clear]],
     windows:[],stairs:[],lifts:[],screens:[],cuts:[],furniture:[]}
   const plans=[plan]
   function room(key,name,x,z,w,d){
@@ -106,7 +109,7 @@ function arcade(at,local,yaw,ring,south,east,back,end){
       const m=Math.max(z-d/2,r.z),n=Math.min(z+d/2,r.z+r.d)
       if(b-a<.001||n-m<.001)continue
       obstacles.push([(a+b)/2,lo,(m+n)/2,b-a,hi-lo,n-m])
-      footprints.push({kind:'partition',points:[[a,m],[b,m],[b,n],[a,n]]})
+      footprints.push({kind:hi<1?'furniture':'partition',points:[[a,m],[b,m],[b,n],[a,n]]})
     }
   }
   const wall=(x,z,w,d,h,color,lo=0)=>add(x,z,w,d,lo,h,color,'wall')
@@ -130,16 +133,10 @@ function arcade(at,local,yaw,ring,south,east,back,end){
       add(k*(2.73+.4*(j%2)),.215,.014,.034,j*.2,j*.2+.19,stone)
     }
     wall(k*1.85,0,1.1,.05,2.7,'glass')
-    wall(k*1.34,.65,.06,1.3,2.65,'glass')
-    wall(end,-30+k*1.34,1.3,.06,2.65,'glass')
-    for(const t of [.04,1.27]){
-      add(k*1.34,t,.09,.065,0,2.65,iron)
-      add(end-.65+t,-30+k*1.34,.065,.09,0,2.65,iron)
-    }
-    for(const y of [.04,2.6]){
-      add(k*1.34,.65,.09,1.3,y,y+.05,iron)
-      add(end,-30+k*1.34,1.3,.09,y,y+.05,iron)
-    }
+    // Fixed jambs. The four glazed panels have their own moving contacts.
+    wall(k*1.28,0,.04,.08,2.65,iron)
+    wall(end,-30+k*1.28,.08,.04,2.65,iron)
+    plan.windows.push([k*1.85,0,1.1,0])
   }
   for(const x of [4.4,end]){
       const d=x===end?1.3:1.5
@@ -164,6 +161,41 @@ function arcade(at,local,yaw,ring,south,east,back,end){
     add(end+.135,z,.04,1.42,y,y+.18,n%3?brick:'#a45a44')
     add(end+.16,-30+k*(1.74+.58*(n%2)),.02,.016,y,y+.18,stone)
   }
+  // JR East Design, p014. Window walls under the rail deck, not exits.
+  // https://www.jred.co.jp/projects/p014_en.html
+  // https://thegate12.com/tw/article/218
+  for(const [west,limit] of [[-4.4,4.4],[4.4,end]]){
+    const x=(west+limit)/2,width=limit-west,r=3.36
+    for(const k of signs){
+      const w=width/2-r,u=x+k*(r+w/2)
+      wall(u,back,w,.36,5,brick)
+      for(let i=1;i<25;i++)add(u,back-.187,w,.014,i*.2,i*.2+.012,stone)
+    }
+    wall(x,back,2*r,.24,.22,iron)
+    plan.windows.push([x,back,2*r,0])
+    for(let j=0;j<16;j++){
+      const pitch=2*r/16,t=x-r+(j+.5)*pitch
+      const top=2.16+1.96*Math.sqrt(1-((t-x)/r)**2)
+      wall(t,back,pitch,.32,5,brick,top+.18)
+      add(t,back,pitch,.37,top,top+.18,j%2?brick:'#ae6044')
+      wall(t,back,pitch,.04,top,'glass',.22)
+      if(j%2===0)add(t-pitch/2+.026,back,.052,.095,.22,top,iron)
+    }
+    for(const h of [1.03,2.08])add(x,back,2*r,.09,h,h+.065,iron)
+    // Shallow displays on the river side leave the transverse aisle clear.
+    // https://www.enjoytokyo.jp/article/111015/
+    const v=back+1.04
+    wall(x,v,2.28,.78,.87,null)
+    add(x,v,2.28,.78,.79,.87,wood)
+    for(const k of signs){
+      add(x+k*.97,v,.085,.69,0,.79,iron)
+      for(let j=-2;j<=2;j++){
+        const u=x+j*.40,z=v+k*.18,h=.1+.045*((j+3+k)%3)
+        add(u,z,.32,.28,.87,.87+h,j%2?stone:tile)
+        add(u,z,.33,.29,.87+h,.89+h,k<0?wood:iron)
+      }
+    }
+  }
   wall(-4.4,(back-25)/2,.2,-25-back,4.8,stone)
   wall(9.2,-25,9.6,.22,4.8,brick)
   add(4.8,(back-25)/2,18.4,-25-back,4.5,4.75,stone,'roof')
@@ -177,16 +209,78 @@ function arcade(at,local,yaw,ring,south,east,back,end){
   for(const z of [-2,-7,-12,-17,-22])lights.push([0,3.5,z])
   for(const x of [0,9])lights.push([x,3.5,-30])
   for(const [x,y,z] of lights){
-    add(x,z,.83,.22,y,y+.1,LANTERN)
-    add(x,z,.04,.04,y+.1,4.5,iron)
+    add(x,z,.83,.22,y-.05,y+.05,LANTERN)
+    add(x,z,.04,.04,y+.05,z===-30?4.5:4.32,iron)
   }
-  let ground,floor,origin
+  let ground,floor,origin,last,toe
+  const landing=1.35,run=3
+  const approachY=z=>floor+(toe-floor)*Math.max(0,(z-landing)/(run-landing))
+  // Approach independently at each existing portal. X runs along the sill,
+  // Z points outside. The porch normal is 90 degrees from the street normal.
+  const pairs=[{x:0,z:0,angle:0},{x:end,z:-30,angle:Math.PI/2}]
+  // The map stores floor-local centre, bottom and full axis-aligned sizes.
+  // Keep each registered row live even while a map is already open.
+  function bounds(p,l,t,row){
+    const a=l.k*t*Math.PI/2,theta=p.angle+a
+    const c=Math.cos(theta),s=Math.sin(theta)
+    row[0]=p.x+l.k*span*(Math.cos(p.angle)-c/2)
+    row[2]=p.z+l.k*span*(s/2-Math.sin(p.angle))
+    row[3]=span*Math.abs(c)+thickness*Math.abs(s)
+    row[5]=span*Math.abs(s)+thickness*Math.abs(c)
+    return a
+  }
+  const opened=obstacles.slice()
+  for(const p of pairs){
+    p.open=0
+    p.leaves=signs.map(k=>{
+      const l={k,bounds:[0,.02,0,0,2.63,0]}
+      const folded=l.bounds.slice()
+      bounds(p,l,1,folded)
+      opened.push(folded)
+      obstacles.push(l.bounds)
+      return l
+    })
+  }
+  // Diagnostics may check full passage only for installed moving pairs.
+  // Live map and collision never substitute the review position.
+  const reviewObstacles=()=>pairs.every(p=>p.leaves.every(l=>l.hit&&l.group?.parent))
+    ?opened:obstacles
+  function pose(p,l){
+    const a=bounds(p,l,p.open,l.bounds),theta=p.angle+a
+    l.c=Math.cos(theta);l.s=Math.sin(theta)
+    l.x=l.bounds[0];l.z=l.bounds[2]
+    if(l.group)l.group.rotation.y=a
+    if(l.hit){
+      const [u,v]=at(l.x,l.z)
+      Object.assign(l.hit,{x:u+origin.x,z:v+origin.z,c:Math.cos(yaw+theta),s:Math.sin(yaw+theta)})
+    }
+  }
+  for(const p of pairs)for(const l of p.leaves)pose(p,l)
+  function tickEntry(u,v){
+    const [x,z]=local(u,v),now=performance.now(),step=Math.min(.16,(now-(last??now))*.002)
+    last=now
+    for(const p of pairs){
+      const across=p.angle?z-p.z:x,depth=p.angle?x-p.x:z
+      const open=Math.abs(across)<2.75&&Math.abs(depth)<(p.open?4.4:3.9)
+      const next=Math.max(0,Math.min(1,p.open+(open?step:-step)))
+      if(next===p.open)continue
+      p.open=next
+      for(const l of p.leaves)pose(p,l)
+    }
+  }
+  function leafAt(x,z){
+    for(const p of pairs)for(const l of p.leaves){
+      const a=x-l.x,b=z-l.z
+      if(Math.abs(a*l.c-b*l.s)<span/2&&Math.abs(a*l.s+b*l.c)<thickness/2)return true
+    }
+    return false
+  }
   const locate=(x,z)=>rooms.find(r=>x>=r.x&&x<=r.x+r.w&&z>=r.z&&z<=r.z+r.d)
   const outside=(x,z)=>x>=end&&x<=22&&z>=back&&z<=-25||x>=-4.5&&x<=22&&z>=back-2.4&&z<=back
-  const blocked=(x,z)=>hits.some(([u,v,w,d,lo,hi,kind])=>kind==='wall'&&lo<1.9&&hi>.1&&
+  const blocked=(x,z)=>leafAt(x,z)||hits.some(([u,v,w,d,lo,hi,kind])=>kind==='wall'&&lo<1.9&&hi>.1&&
     Math.abs(x-u)<w/2&&Math.abs(z-v)<d/2)
   function flanks(i,draw){
-    if(i!==south&&i!==east)return false
+    if(i!==south&&i!==east&&i!==river)return false
     const [a,b]=local(...ring[i]),[u,v]=local(...ring[(i+1)%ring.length])
     if(i===south){
       draw(a,b,Math.sign(a)*3.5,0)
@@ -194,7 +288,7 @@ function arcade(at,local,yaw,ring,south,east,back,end){
     }
     return true
   }
-  return {id,door,entryId,plans,approach:4,wall(){},roof(){return false},
+  return {id,door,entryId,plans,tickEntry,approach:4,wall(){},roof(){return false},
     components:[{id:id+'-glass',glass:true,lightSource:false},...lights.map((position,i)=>({
       id:id+'-lamp-'+i,lightSource:true,glass:false,light:{position,floorId:'1',kind:'lamp',
         groupId:id,control:'always',color:'#ffe2b6'}}))],
@@ -218,20 +312,29 @@ function arcade(at,local,yaw,ring,south,east,back,end){
       if(floor==null)return
       const [x,z]=local(u,v)
       if(locate(x,z)||outside(x,z))return floor
-      if(z>=0&&z<=3&&Math.abs(x)<=2.5)return floor+(ground(u,v)-floor)*z/3
+      if(z>=0&&z<=run&&Math.abs(x)<=2.4)return approachY(z)
     },
     mapAt(u,v,y){
       if(floor==null||!Number.isFinite(y))return
       const [x,z]=local(u,v),room=locate(x,z)
       if(!room||z>=0||x>=end||blocked(x,z)||Math.abs(y+ground(dx,dz)-floor)>1.15)return
-      return {name,building:id,plans,id:'1',room:room.name,x,z,planAngle:-yaw,obstacles,
+      return {name,building:id,plans,id:'1',room:room.name,x,z,planAngle:-yaw,obstacles,reviewObstacles,
         partial:true,estimated:true,outline:true,trainingEligible:false}
     },
     interior(h,ctx){
       ground=ctx.ground
       floor=ground(dx,dz)+.1
+      toe=ground(...at(0,run))+.012
       const {store,offset,solid}=ctx
       origin=offset
+      for(const p of pairs)for(const l of p.leaves){
+        l.hit=null
+        if(!store)continue
+        const [x,z]=at(l.x,l.z)
+        l.hit=store.add(solid(offset.x+x,offset.z+z,span/2,thickness/2,yaw+p.angle,
+          offset.y+floor+.02,offset.y+floor+2.65,'smooth',{noGrip:true,sweepRadius:2.7}))
+        pose(p,l)
+      }
       if(!store)return
       for(const [x,z,w,d,lo,hi,kind] of hits){
         const [a,b]=at(x,z),y=offset.y+floor
@@ -248,6 +351,15 @@ function arcade(at,local,yaw,ring,south,east,back,end){
       if(!flanks(i,panel))return false
       if(i!==south)return true
       h.doors.push({...door,y},{...porch,y})
+      if(floor!=null){
+        const point=(x,z)=>{const [a,b]=at(x,z);return [a,approachY(z),b]}
+        for(const [a,b] of [[0,landing],[landing,run]]){
+          for(let k=-3;k<3;k++){
+            const l=k*.8,r=(k+1)*.8
+            quad(point(l,a),point(l,b),point(r,b),point(r,a),k%2?stone:'#ada699')
+          }
+        }
+      }
       if(ground)bindVisitSlab(ground,parent,[dx,dz,Math.cos(yaw),Math.sin(yaw)],
         [[-2.46,2.46,.005,25],[-4.45,21.98,25,-back+2.38]])
       for(const [x,z,w,d,lo,hi,color] of pieces){
@@ -256,6 +368,26 @@ function arcade(at,local,yaw,ring,south,east,back,end){
       }
       const geo=new T.BoxGeometry(),glass=new T.MeshStandardMaterial({
         color:0xb8d0d3,transparent:true,opacity:.27,roughness:.16,depthWrite:false})
+      const steel=new T.MeshStandardMaterial({color:iron,roughness:.4,metalness:.35})
+      for(const p of pairs){
+        const [u,v]=at(p.x,p.z),root=new T.Group()
+        root.position.set(u,y,v);root.rotation.y=yaw+p.angle
+        parent.add(root)
+        for(const l of p.leaves){
+          const leaf=l.group=new T.Group(),mid=-l.k*span/2
+          leaf.position.x=l.k*span;root.add(leaf)
+          function strip(x,h,w,t,d,material){
+            const m=new T.Mesh(geo,material)
+            m.scale.set(w,t,d);m.position.set(x,h,0);leaf.add(m)
+          }
+          strip(mid,1.335,span-.12,2.49,.028,glass)
+          for(const k of signs){
+            strip(mid+k*(span-.06)/2,1.335,.06,2.63,thickness,steel)
+            strip(mid,1.335+k*1.28,span-.12,.07,thickness,steel)
+          }
+          pose(p,l)
+        }
+      }
       for(const [x,z,w,d,lo,hi] of panes){
         const [u,v]=at(x,z),m=new T.Mesh(geo,glass)
         m.position.set(u,y+(lo+hi)/2,v);m.scale.set(w,hi-lo,d);m.rotation.y=yaw
@@ -263,7 +395,7 @@ function arcade(at,local,yaw,ring,south,east,back,end){
       }
       for(const [x,h,z] of lights){
         const [u,v]=at(x,z),lamp=new T.PointLight(0xffe2b6,17,8,2)
-        lamp.position.set(u,y+h-.09,v);parent.add(lamp)
+        lamp.position.set(u,y+h,v);parent.add(lamp)
       }
       const [u,v]=at(18,-25.58)
       if(origin)addBench(parent,new T.Matrix4().makeRotationY(yaw+Math.PI).setPosition(u,y,v),origin)

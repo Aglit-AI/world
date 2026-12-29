@@ -59,9 +59,13 @@ function concourse(world,local,rings,edge){
   const start=19.4,run=.34,turn=start+14*run,resume=turn+1.6,end=resume+14*run
   const source='https://www.harristheaterchicago.org/sites/default/files/downloads/CMS%20Leaping%20Leopold%20Welcome%20Guide.pdf'
   function level(id,y){
-    return {building:'harris-theater-chicago',id,floorLabel:'Level '+id,y,revision:1,estimated:true,partial:true,
+    return {building:'harris-theater-chicago',id,floorLabel:'Level '+id,y,revision:2,estimated:true,partial:true,
       mapOrigin:'generated-collision',source:source+'#page=5',rooms:[],doors:[],features:[],windows:[],footprints:[],furniture:[]}
   }
+  // Our Space | Lobby Level 3, and Welcome Guide pp 4–6.
+  // Retain a continuous concourse from the stair toes into the waiting
+  // area. Keep the rear wall inside the existing terrain support skirt.
+  const rear=36.7,mid=(start+rear)/2,seatDepth=rear-1.04
   const five=level(entry,0),three=level(down,bottom),plans=[five,three]
   const pieces=[],contacts=[],panes=[],lights=[],leaves=[],obstacles=[],benches=[]
   function room(f,key,x,w,a,b,name='',kind='hall'){
@@ -69,7 +73,7 @@ function concourse(world,local,rings,edge){
   }
   room(five,'lobby',0,30,0,start,'Upper Randolph Lobby')
   room(five,'landing',0,6,start,25.6)
-  room(three,'lower',0,10,end,36,'Level 3 Lobby')
+  room(three,'lower',0,10,end,rear,'Level 3 Lobby')
   room(three,'landing',0,6,21.6,end)
   five.doors.push([0,0,2.4,0])
   five.features.push({id:id+'-main',kind:'exit',name:'Upper Randolph Street',x:0,z:0,publicEntry:true,outdoors:true,to:[]},
@@ -101,7 +105,7 @@ function concourse(world,local,rings,edge){
     if(rings.slice(1).some(r=>inside(r,x,z)))return
     if(z>0&&z<=8&&a<=3.5)return grades[Math.min(15,Math.floor(z*2))]??0
     if(a<=15&&d>=0&&d<=start)return 0
-    if(a>5||d<start||d>36)return
+    if(a>5||d<start||d>rear)return
     if(d>=end)return bottom
     if(a>=3){
       const n=d<turn?Math.floor((d-start)/run)+1:d<resume?14:15+Math.floor((d-resume)/run)
@@ -132,21 +136,44 @@ function concourse(world,local,rings,edge){
   slab(0,start,25.6,6,0,slate)
   slab(0,21.6,25.6,6,bottom,slate)
   slab(0,28.15,end,6,bottom,slate)
-  slab(0,end,36,10,bottom,slate)
+  slab(0,end,rear,10,bottom,slate)
   const yellow='#ffbb38'
   add(0,9.7,4.75,30,.3,start,cream,true)
-  add(0,27.7,4.75,10,.3,16.6,cream,true)
-  add(0,33.26,-.22,10,.26,36-end,yellow,true)
-  wall(0,36,10,.2,bottom,9.08,cream)
+  add(0,mid,4.75,10,.3,rear-start,cream,true)
+  add(0,(end+rear)/2,-.22,10,.26,rear-end,yellow,true)
+  add(0,rear,bottom+4.54,9.8,9.08,.2,cream)
+  contacts.push({x:0,z:-(rear-.05),y:bottom+4.54,w:9.8,h:9.08,t:.30})
   wall(0,end,10,.14,-.1,4.7,cream)
+  // Recessed warm liner behind clear protective panels. The back wall
+  // is the limit of this visit. No fictitious auditorium openings.
+  const bronze='#a76627',silver='#b5bac0',charcoal='#27292c'
+  const pitch=9.8/12
+  for(let n=0;n<12;n++){
+    const x=(n-5.5)*pitch
+    add(x,rear-.13,bottom+2.08,pitch-.012,3.78,.06,n%2?'#ffbb27':'#ffaf1f')
+    add(x,rear-.18,bottom+2.08,pitch-.028,3.78,.032,'glass')
+    if(n)add(x-pitch/2,rear-.177,bottom+2.08,.026,3.78,.034,bronze)
+  }
+  add(0,rear-.15,bottom+.095,9.8,.19,.10,charcoal)
+  add(0,rear-.15,bottom+4.035,9.8,.13,.10,LANTERN)
+  // Level number over the open centre between seat groups.
+  for(const h of [1.37,2.02,2.67])add(0,rear-.215,bottom+h,.84,.107,.03,charcoal)
+  for(const h of [1.695,2.345])add(.367,rear-.215,bottom+h,.106,.543,.03,charcoal)
   for(const k of sides){
-    for(let j=0;j<5;j++)add(k*4.877,31.12+j*.98,-2.4,.036,3.71,.11,yellow)
+    const span=rear-.21-end
+    for(let j=0;j<7;j++){
+      const d=end+span*(j+.5)/7
+      add(k*4.877,d,bottom+2.065,.046,3.89,span/7-.008,j%2?'#ffbd30':'#ffc540')
+      if(j%2===1)add(k*4.84,d,bottom+2.065,.028,3.84,.067,LANTERN)
+    }
+    // Inlaid floor bands, flush with the circulation path.
+    for(let j=1;j<6;j++)add(k*2.43,end+j,bottom+.002,4.86,.004,.014,'#737779')
   }
   wall(0,21.6,6,.16,bottom,4.2,yellow)
   for(const k of sides){
     wall(k*15,9.7,.22,start,0,4.6)
     wall(k*10,start,10,.22,0,4.6)
-    wall(k*5,27.7,.2,16.6,bottom,9.08)
+    wall(k*5,mid,.2,rear-start,bottom,9.08)
     slab(k*2.25,25.6,28.15,1.5,bottom,slate)
     // The landing at 5 projects over the approach to the same car on 3.
     wall(k*2.25,25.6,1.5,.12,0,1.12,'glass')
@@ -170,8 +197,28 @@ function concourse(world,local,rings,edge){
       if(h>1.1)add(k*2.98,resume+(n+.5)*run,bottom+(1.1+h)/2,.12,h-1.1,run,cream)
     }
     add(k*2.98,(21.6+resume)/2,bottom+1.54,.12,.88,resume-21.6,cream)
-    for(const [x,d,y] of [[k*10,13,0],[k*2.9,34.9,bottom]]){
-      wall(x,d,2.78,.62,y,.52,'#899399')
+    // Keep the through path out of the box-office queue. Each short
+    // belt and its feet share one no-grip envelope on the plan and in play.
+    const lane=k*3.48
+    for(const d of [5.18,7.82]){
+      add(lane,d,.026,.32,.052,.32,charcoal)
+      add(lane,d,.486,.055,.868,.055,iron)
+      add(lane,d,.965,.104,.09,.104,charcoal)
+    }
+    add(lane,6.5,.957,.028,.074,2.536,charcoal)
+    contacts.push({x:lane,z:-6.5,y:.505,w:.32,h:1.01,t:2.96})
+    for(const [x,d,y] of [[k*10,13,0],[k*2.9,seatDepth,bottom]]){
+      const low=y<0
+      contacts.push({x,z:-d,y:y+.26,w:2.78,h:.52,t:.62})
+      for(const a of [-1.04,1.04]){
+        add(x+a,d,y+.04,.28,.08,.46,iron)
+        add(x+a,d,y+.205,.12,.25,.31,silver)
+      }
+      add(x,d,y+.37,2.72,.08,.56,iron)
+      for(let j=-1;j<=1;j++){
+        const u=x+j*2.78/3
+        add(u,d,y+.465,2.78/3-.012,.11,.62,low?'#666c72':'#899399')
+      }
       benches.push([x,d,y])
     }
     leaves.push({k,hinge:k*1.2,x:k*.6,z:0,a:0,w:1.2,t:.07})
@@ -206,6 +253,11 @@ function concourse(world,local,rings,edge){
     if(low)add(0,d,y+.09,len,.09,.7,yellow)
     lights.push({floorId:low?down:entry,position:[0,y-.15,-d]})
   }
+  // Light the back of the waiting area without another point light.
+  // Return slot along the leading edge of the lower ceiling.
+  for(let j=0;j<3;j++)add(0,end+.26+.065*j,-.358,9.58,.016,.036,iron)
+  add(0,rear-.48,-.395,9.48,.09,.18,LANTERN)
+  lights.push({floorId:down,position:[0,-.58,-(rear-.48)]})
   // Fixed shaft walls serve both levels, the gate changes with the car.
   for(const k of sides){
     obstacles.push([k*1.44,bottom,-26.875,.12,8.13,2.55],[k*1.11,bottom,-25.545,.66,8.13,.03])
@@ -422,7 +474,7 @@ function concourse(world,local,rings,edge){
         for(const y of [.045,2.715])part(.6,y,1.08,.09,brass)
         part(.6,1.07,1.08,.06,brass)
       }
-      for(const n of [0,1,3,4,5]){
+      for(const n of [0,1,3,4,6]){
         const light=new T.PointLight(n>=4?0xffb221:0xfff6ea,66,12,2)
         light.position.set(...lights[n].position);light.position.y-=.18;root.add(light)
       }

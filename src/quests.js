@@ -1,3 +1,4 @@
+import { distantWalkers } from './anime/distantWalkers.js';
 import { buildHumanoid } from './player.js';
 import { loadoutLock } from './loadout.js';
 import { nearbyBench, benchPrompt } from './benches.js';
@@ -565,6 +566,7 @@ function comment(npc) {
   return comments(npc);
 }
 let lateCd = 1;
+let walkers=null;
 const studentView=new THREE.Frustum(),studentProjection=new THREE.Matrix4();
 const studentBounds=new THREE.Sphere(new THREE.Vector3(),3.5);
 function updateNpcs(dt) {
@@ -578,6 +580,7 @@ function updateNpcs(dt) {
   if (globalBarkCd > 0) globalBarkCd -= dt;
   const talking = dlg.active ? dlg.npc : null;
   const belowCampus = G.sys.real?.belowCampus;
+  walkers?.begin();
   for (let i = 0; i < list.length; i++) {
     const npc = list[i];
     if (npc.bark) { npc.bark.t -= dt; if (npc.bark.t <= 0) npc.bark = null; }
@@ -597,6 +600,27 @@ function updateNpcs(dt) {
     const d2 = distSq2(p.x, p.z, npc.x, npc.z) + dy * dy;
     const campus=!!(G.sys.real && routine && npc!==talking);
     let h = npc.humanoid;
+    // Local guest trial. Build the current 105 m neighbourhood before
+    // view culling. Keep the normal animation and visibility rules.
+    if(!h&&camera&&d2<=105*105&&G.sys.guestFrameCosts?.loadArea){
+      const sample=G.sys.guestFrameCosts,start=performance.now();
+      buildHumanoidFor(npc);
+      sample.npc+=performance.now()-start;sample.builds++;
+      h=npc.humanoid;
+    }
+    // The route above is authoritative even while the detailed rig is
+    // outside the view. Never substitute a standing pose for a seated actor.
+    if (campus && routine.pedestrian && routine.distantStanding !== false &&
+        !npc.down && npc !== bumped && d2 < 112*112 &&
+        (d2 > (h?.root.visible ? 56*56 : 49*49) || (!h && npcBuildCd > 0 && d2 > 25*25))) {
+      if (h) h.root.visible=false;
+      studentBounds.center.set(npc.x,npc.y+1,npc.z);
+      if (studentView.intersectsSphere(studentBounds)) {
+        walkers ??= distantWalkers(root);
+        walkers.add(npc);
+      }
+      continue;
+    }
     // Routes and interaction points are current. Reject distant actors before
     // frustum work or spending the shared build slot on an invisible figure.
     if (campus && d2 >= (h && !h.root.visible ? 58*58 : 65*65)) {
@@ -613,7 +637,9 @@ function updateNpcs(dt) {
     }
     if (!h) {
       npcBuildCd = 0.05;                    // at most one humanoid build every few frames
+      const meter=G.sys.guestFrameCosts,start=meter?performance.now():0;
       buildHumanoidFor(npc);
+      if(meter){meter.builds++;meter.npc+=performance.now()-start}
       h = npc.humanoid;
     }
     const shown = h.root.visible, show = campus || d2 < (shown ? 100*100 : 90*90);
@@ -624,8 +650,10 @@ function updateNpcs(dt) {
     if (d2 > 75 * 75 && !routine) continue;
     // turn toward the hero when close, back to the post otherwise
     const nearHero = d2 < 49 || npc === talking;
-    const want = nearHero ? yawTo(npc.x, npc.z, p.x, p.z) : (npc.def.yaw || 0);
-    if (!routine) turnNpc(npc, want, nearHero, dt);
+    if (!routine) {
+      const want = nearHero ? yawTo(npc.x, npc.z, p.x, p.z) : (npc.def.yaw || 0);
+      turnNpc(npc, want, nearHero, dt);
+    }
     // a wave for the hero when this NPC has business with them
     if (npc._waveT > 0) { npc._waveT -= dt; if (npc._waveT <= 0 && npc !== talking) npcAnim(npc, 'idle'); }
     if (nearHero && !npc._greeted && npc !== talking && (npc.marker === 'quest' || npc.marker === 'turnin')) {
@@ -650,7 +678,9 @@ function updateNpcs(dt) {
     if(campus && !routine.rally && d2>20*20 && !npc.down){
       npc.poseTime=(npc.poseTime??0)+dt;
       npc.poseDue=(npc.poseDue??(i%7)*.009)-dt;
-      const period=d2>36*36?1/12:1/24;
+      // A stationary handheld draws at 15 Hz. Only pace distant poses.
+      // Walking, contacts and dialogue already ran at simulation rate.
+      const period=d2>36*36 ? 1/12 : G.sys.quality?.resting ? 1/15 : 1/24;
       if(npc.poseDue>0)continue;
       poseDt=Math.min(.1,npc.poseTime);
       npc.poseTime=0;
@@ -661,6 +691,7 @@ function updateNpcs(dt) {
       if(campus && (npc===bumped||d2<36) && bumps?.animate(npc,h,dt))continue;
       if (routine && !npc.down) routine.animate(h, poseDt); else if (typeof h.update === 'function') h.update(dt, 0); } catch (err) { logErr('humanoid.update', err); }
   }
+  walkers?.finish();
 }
 
 // -----------------------------------------------------------------------------
@@ -737,7 +768,7 @@ function showLine(i) {
   if (i === def.lines.length - 1 && def.choices && def.choices.length) {
     const open = [];
     for (const c of def.choices) if (checkCond(c.when)) open.push(c);
-    if (open.length) { dlg.choiceDefs = open; choices = open.map((c) => ({ text: c.text })); }
+    if (open.length) { dlg.choiceDefs = open; choices = open.map((c) => ({ text: c.text, endsTalk: !c.goto && !c.actions?.length && !c.reportPlace })); }
   }
   const sp = speakerInfo(line[0]);
   const d = G.dialogue;
@@ -2195,6 +2226,7 @@ export function upgradeSkill(heroId, which) {
 // Lifecycle
 // -----------------------------------------------------------------------------
 function teardown() {
+  walkers?.dispose(); walkers=null;
   paused = null;
   for (const m of marks) if (m.obstacle) removeObstacle(m.obstacle);
   for (const h of gateObstacles) removeObstacle(h);

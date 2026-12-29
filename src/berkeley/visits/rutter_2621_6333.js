@@ -26,10 +26,11 @@
 // Four wells, bridge, balcony returns and lounge grid interpreted from
 // opposing views. Panel grain, module sizes, side tables and lamp stations
 // are estimates. Upper galleries, stairs and patio remain non-visitable.
-// Owens on axis 37.768029629,-122.393501329 (4.5 m under the overhang)
+// Owens plaza 37.768023939,-122.393586254 (12 m, walk bb8337c104)
 // looking at 37.768033042,-122.393450375 then 37.768036076,-122.393405082.
 // Route metres (x,depth): (0,-9) (0,0) (0,29) (-16,29) (-16,37)
 // (-24,37) (-24,52.1) (-24,66). Reverse via same two public thresholds.
+import {bindVisitSlab} from '../terrain.js'
 import {handmade} from '../handmade.js'
 import {G} from '../../core.js'
 import {addBench,benchPrompt} from '../../benches.js'
@@ -53,7 +54,7 @@ export function apply(data,frame,key,i,j){
   }
   if(matches.length!==1)return
   const {b,r,idx}=matches[0]
-  if(b.protected||b.authored||b.campusArt||b.profile||b.model||b.part||b.tiered)return
+  if(b.detailTier===1||b.protected||b.authored||b.campusArt||b.profile||b.model||b.part||b.tiered)return
   const [u,v]=r[idx(1)],[a,d]=r[idx(2)],l=Math.hypot(a-u,d-v)
   const c=(a-u)/l,s=(v-d)/l,angle=Math.atan2(s,c)
   const ox=r[idx(3)][0]-33*c-5.25*s,oz=r[idx(3)][1]+33*s-5.25*c
@@ -85,11 +86,13 @@ export function apply(data,frame,key,i,j){
   }
   const prior=data.mask.paving
   data.mask.paving=(x,z)=>!!inRoom(...local(x,z))||!!apron(...local(x,z))||!!prior?.(x,z)
-  const plan={building:id,id:'F1',floorLabel:'F1',revision:1,y:0,partial:true,estimated:true,
+  const plan={building:id,id:'F1',floorLabel:'F1',revision:2,y:0,partial:true,estimated:true,
     source:'https://fcm.ucsf.edu/sites/g/files/tkssra17611/files/wysiwyg/Rodnick%20Colloquium%20Site%20Maps.pdf#page=1',rooms,
     doors:gates.map(g=>[g.x,g.z,2.2,0]),windows:[],footprints:[],furniture:[],
     features:[...gates.map(g=>({id:g.door.id,name:g.label,x:g.x,z:g.z,kind:'exit',
       outdoors:true,publicEntry:true,to:[]})),
+      // Rodnick p1. Mark clear standing space, not a new enclosed room.
+      {id:'atrium-lounge',name:'Atrium Lounge',x:-10.9,z:-45.9,kind:'activity',to:[]},
       {id:'bakar',name:'Bakar member desk',x:-16,z:-37,kind:'service',to:[]}]}
   const plans=[plan],pieces=[],panes=[],blocks=[],lights=[],obstacles=[],seats=[]
   const box=(x,y,z,w,h,t,color,yaw=0)=>pieces.push({x,y,z,w,h,t,color,yaw})
@@ -143,11 +146,13 @@ export function apply(data,frame,key,i,j){
       const depth=Math.abs(line(X)-z)
       box(X,H/2,(line(X)+z)/2,.22,H,depth,ochre)
       blocks.push({x:X,z:(line(X)+z)/2,w:.22,t:depth,h:H})
-      const m=x+sign*1.95
-      contact(m,z-k*.055,1.7,.11,H,'partition')
-      plan.windows.push([m,z,1.7,0])
-      for(const j of [-1,1])panes.push([m+j*.425,1.29,z,.8,2.5,0])
-      for(const j of [-1,0,1])box(m+j*.85,1.27,z,.055,2.54,.115,ink)
+      // Keep the full 2.2 m opening and move the fixed sidelight stop
+      // outside the 32 mm corner swept by the leaf about its pivot.
+      const m=x+sign*1.97
+      contact(m,z,1.66,.115,H,'partition')
+      for(const j of [-1,1])panes.push([m+j*.40125,1.29,z,.7475,2.5,0])
+      for(const j of [-1,0,1])box(m+j*.8025,1.27,z,.055,2.54,.115,ink)
+      span(x+sign*1.12,z-k*.065,.04,.04,2.54,ink)
       for(const y of [H+2,36*.3048+2,50*.3048+2]){
         const n=Math.floor(length/4.6)
         for(let j=0;j<n;j++){
@@ -162,7 +167,7 @@ export function apply(data,frame,key,i,j){
     covers.push({x,z:(back+z)/2,w:5.6,t:Math.abs(back-z),bottom:-.2,top:H})
     for(let j=-2;j<=2;j++)panes.push([x+j*1.1,3.42,z,1.05,1.68,0])
     for(let j=-2.5;j<=2.5;j++)box(x+j*1.1,3.42,z,.05,1.76,.1,ink)
-    box(x,2.55,z,5.6,.08,.15,ink)
+    box(x,2.57,z,5.6,.04,.15,ink)
     box(x,(H+4.26)/2,z,5.6,H-4.26,.22,blue)
     box(x,5.04,z+k*.14,5.5,.065,.36,ochre)
     for(const j of [-1,1])lights.push([x+j*1.2,H-.385,(back+z)/2])
@@ -188,7 +193,7 @@ export function apply(data,frame,key,i,j){
   }
   box(-9.2,3.35,-49.1,11.6,.11,.21,'#273c5c')
   panel(-9.2,.61,-48.94,11.6,.08,.27)
-  plan.windows.push([-9.2,-49,11.6,0])
+  // indoorMap's fixed z=-1 window strip matches none of these elevations.
 
   // Paired reveals and a continuous shadow gap on the Owens passage.
   // Project no farther into the passage than the 120 mm base trim.
@@ -292,7 +297,8 @@ export function apply(data,frame,key,i,j){
     box(x,top-.37,z,1.34,.12,.32,ink)
     lights.push([x,top-.44,z])
   }
-  for(const [x,z,w,t] of [[0,-13.25,5.8,26.5],[-9.2,-45,11.6,8],[-24,-46.55,6,11.1],[7.25,-35.8,8.7,5.6]])
+  const ceilings=[[0,-13.25,5.8,26.5],[-9.2,-45,11.6,8],[-24,-46.55,6,11.1],[7.25,-35.8,8.7,5.6]]
+  for(const [x,z,w,t] of ceilings)
     box(x,H-.12,z,w,.24,t,paper)
   let seed=3003
   const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
@@ -305,10 +311,37 @@ export function apply(data,frame,key,i,j){
   }
   const leaves=gates.flatMap(gate=>[-1,1].map(k=>pose({k,gate},0)))
   const opened=leaves.map(({k,gate})=>pose({k,gate},Math.PI/2))
-  let floor,ground,origin,last=0
-  function landing(g,x,z){
-    const mix=Math.max(0,Math.min(1,((z-g.z)*g.k-1.2)/(g.run-1.2)))
-    return floor+(ground(...world(x,z))-floor)*mix
+  let floor,ground,origin,mountParent,last=0
+  function landing(g,x,z,grid=g.grid){
+    // Interpolate the exact a-c triangles emitted by district.quad.
+    if(!grid)return floor
+    const u=Math.min(4,Math.max(0,(x-g.x+2.8)/1.4)),i=Math.min(3,Math.floor(u))
+    const v=Math.min(grid.n,Math.max(0,(z-grid.z)/grid.step)),j=Math.min(grid.n-1,Math.floor(v))
+    const a=grid.rows[j][i],b=grid.rows[j+1][i],c=grid.rows[j+1][i+1],d=grid.rows[j][i+1]
+    const U=u-i,V=v-j
+    return U<V?a+(b-a)*V+(c-b)*U:a+(d-a)*U+(c-d)*V
+  }
+  function paving(g,datum,sample){
+    const n=Math.ceil(g.run/.5),step=g.run/n,z=g.z+(g.k<0?-g.run:0)
+    const rows=Array.from({length:n+1},(_,j)=>Array.from({length:5},(_,i)=>{
+      const Z=z+j*step,dist=(Z-g.z)*g.k
+      if(dist<=1.2||!sample)return datum
+      const h=sample(...world(g.x-2.8+i*1.4,Z))
+      return Number.isFinite(h)?datum+(h+.018-datum)*(dist-1.2)/(g.run-1.2):datum
+    }))
+    return {n,step,z,rows}
+  }
+  function clearSwing(g,x,z,next){
+    const dx=1.1-Math.abs(x-g.x),out=(z-g.z)*g.k
+    if(out<-.51||out>1.65||dx<-.52)return true
+    const count=Math.ceil(Math.abs(next-g.swing)*120)
+    for(let i=1;i<=count;i++){
+      const t=g.swing+(next-g.swing)*i/count,C=Math.cos(t),S=Math.sin(t)
+      const u=dx*C+out*S,v=Math.abs(out*C-dx*S)
+      if(Math.hypot(Math.max(0,-u,u-1.1),Math.max(0,v-.032))<.415||
+         Math.hypot(Math.max(0,Math.abs(u-.95)-.0175),Math.max(0,v-.0765))<.415)return false
+    }
+    return true
   }
   function update(){
     const p=G.player?.pos
@@ -319,7 +352,8 @@ export function apply(data,frame,key,i,j){
     const [x,z]=local(p.x-origin.x,p.z-origin.z)
     for(const g of gates){
       const open=Math.abs(x-g.x)<2.45&&Math.abs(z-g.z)<3.6&&Math.abs(p.y-origin.y-floor)<2
-      g.swing=Math.min(Math.PI/2,Math.max(0,g.swing+(open?1:-1)*dt*3.8))
+      const next=Math.min(Math.PI/2,Math.max(0,g.swing+(open?1:-1)*dt*3.8))
+      if(next!==g.swing&&(Math.abs(p.y-origin.y-floor)>=2||clearSwing(g,x,z,next)))g.swing=next
     }
     for(const leaf of leaves){
       const {group,hit}=pose(leaf,leaf.gate.swing)
@@ -328,16 +362,28 @@ export function apply(data,frame,key,i,j){
         const [px,pz]=world(leaf.x,leaf.z)
         hit.x=origin.x+px;hit.z=origin.z+pz
         hit.c=Math.cos(angle+leaf.turn);hit.s=Math.sin(angle+leaf.turn)
+        syncPulls(leaf)
       }
     }
   }
 
+  function syncPulls(q){
+    const {hit,k}=q
+    for(const [side,h] of q.pulls){
+      h.c=hit.c;h.s=hit.s
+      h.x=hit.x-k*.4*h.c+side*.05425*h.s
+      h.z=hit.z+k*.4*h.s+side*.05425*h.c
+    }
+  }
   function clearance(pair){
     // Access raster accepts only axial boxes. Trace each leaf in short
     // slices instead of filling the entire swept quadrant.
     const moving=[]
     for(const q of pair){
       const C=Math.cos(q.turn),S=Math.sin(q.turn)
+      for(const side of [-1,1])moving.push([
+        q.x-q.k*.4*C+side*.05425*S,.875,q.z+q.k*.4*S+side*.05425*C,
+        .035*C+.0445*Math.abs(S),.65,.035*Math.abs(S)+.0445*C])
       for(let j=0;j<10;j++){
         const a=(j-4.5)*.11
         moving.push([q.x+a*C,0,q.z-a*S,.11*C+.064*Math.abs(S),2.54,.11*Math.abs(S)+.064*C])
@@ -346,7 +392,7 @@ export function apply(data,frame,key,i,j){
     return obstacles.concat(moving)
   }
 
-  const art={id,entryId:id+'-entry',door,approach:4.5,streetEdges,pitch:-.1,
+  const art={id,entryId:id+'-entry',door,approach:12,streetEdges,pitch:-.1,
     components:[{id:id+'-glass',glass:true,lightSource:false},
       ...fills.map(([x,y,z],n)=>({id:id+'-soffit-'+n,glass:false,lightSource:true,
         light:{kind:'lamp',position:[x,y,z],floorId:'F1',color:'#ffe6c2',control:'always',groupId:id}})),
@@ -367,7 +413,8 @@ export function apply(data,frame,key,i,j){
       if(blocks.some(q=>Math.abs(x-q.x)<q.w/2&&Math.abs(z-q.z)<q.t/2))return true
       for(const q of leaves){
         const X=x-q.x,Z=z-q.z,C=Math.cos(q.turn),S=Math.sin(q.turn)
-        if(Math.abs(X*C-Z*S)<.55&&Math.abs(X*S+Z*C)<.035)return true
+        const along=X*C-Z*S,across=Math.abs(X*S+Z*C)
+        if(Math.abs(along)<.55&&across<.032||Math.abs(along+q.k*.4)<.0175&&across<.0765)return true
       }
       if(apron(x,z)||gates.some(g=>Math.abs(x-g.x)<1.06&&Math.abs(z-g.z)<.02))return false
       return !inRoom(x,z)&&inShell(px,pz)
@@ -389,7 +436,7 @@ export function apply(data,frame,key,i,j){
         obstacles:clearance(leaves),reviewObstacles:()=>clearance(opened)}
     },
     interior(host,kit){
-      ground=kit.ground;origin=kit.offset;floor=host.base+.085
+      mountParent=kit.parent;ground=kit.ground;origin=kit.offset;floor=host.base+.085
       // R+C reports a flat grade. Restrict the correction to the overlap
       // of plausible elevations at both sills, never to a roof return.
       const limit=Math.max(floor,Math.min(host.base+.24,ground(...world(-24,-52.1))+.24))
@@ -399,29 +446,37 @@ export function apply(data,frame,key,i,j){
         const y=ground(...world(X,Z))
         if(Number.isFinite(y))floor=Math.min(limit,Math.max(floor,y+.045))
       }
+      for(const g of gates)g.grid=paving(g,floor,ground)
       const {store,solid}=kit
       if(!store||!origin)return
-      const y=origin.y+floor
+      const offset=origin
+      const y=offset.y+floor
       function add(x,z,w,t,lo,hi,kind,more){
         const [X,Z]=world(x,z)
         return store.add(solid(origin.x+X,origin.z+Z,w/2,t/2,angle,y+lo,y+hi,kind,more))
       }
       store.add(solid(ox+origin.x,oz+origin.z,62,62,0,y-.305,y,'floor',{
-        noGrip:true,footprint:(px,pz)=>!!inRoom(...local(px-origin.x,pz-origin.z))
+        noGrip:true,footprint:(px,pz)=>!!inRoom(...local(px-offset.x,pz-offset.z))
       }))
       for(const g of gates){
-        add(g.x,g.z+.6*g.k,5.6,1.2,-.21,0,'floor',{noGrip:true})
-        add(g.x,g.z,2.2,.12,2.54,H,'smooth',{noGrip:true})
+        const grid=g.grid,heights=grid.rows.flat()
+        add(g.x,g.z+g.run*g.k/2,5.6,g.run,Math.min(...heights)-floor-.21,Math.max(...heights)-floor,'floor',{
+          noGrip:true,sampleTop:(X,Z)=>offset.y+landing(g,...local(X-offset.x,Z-offset.z),grid)
+        })
+        add(g.x,g.z,2.2,.15,2.55,H,'smooth',{noGrip:true})
       }
       for(const g of gates){
         const depth=g.depth
         add(g.x,g.z+g.k*depth/2,5.7,depth,H-.36,H,'smooth',{noGrip:true})
       }
+      for(const [x,z,w,t] of ceilings)add(x,z,w,t,H-.24,H,'smooth',{noGrip:true})
       add(-8.8,-28.3,23.4,3.5,H-.36,H,'smooth',{noGrip:true})
       for(const q of blocks)add(q.x,q.z,q.w,q.t,0,q.h,'smooth',{noGrip:true})
       for(const q of leaves){
         q.hit=add(q.x,q.z,1.1,.064,0,2.54,'smooth',{noGrip:true,sweepRadius:2.4})
         q.hit.c=Math.cos(angle+q.turn);q.hit.s=Math.sin(angle+q.turn)
+        q.pulls=[-1,1].map(side=>[side,add(q.x,q.z,.035,.0445,.875,1.525,'smooth',{noGrip:true,sweepRadius:2.4})])
+        syncPulls(q)
       }
     },
     roof(){return false}, // district fits and collides the original full ring
@@ -432,19 +487,21 @@ export function apply(data,frame,key,i,j){
       const {i,T,parent,signs,quad}=kit
       if(!streetEdges.has(i))return false
       if(i!==edge)return true
-      const base=floor??host.base+.085
+      const mounted=mountParent===parent&&floor!=null
+      const base=mounted?floor:host.base+.085
       for(const g of gates){
         host.doors.push({...g.door,y:base})
         const {x,z,k}=g
         signs.push({name,theme:{tint:blue},plate:true,eave:base+4.98,
           front:{nx:s*k,nz:c*k,a:g.door.x+.18*s*k,c:g.door.z+.18*c*k,l:5.38}})
-        const corner=(X,Z)=>[world(X,Z)[0],landing(g,X,Z),world(X,Z)[1]]
-        const n=Math.ceil(g.run/.5),step=g.run/n
-        for(let i=-2;i<2;i++)for(let j=0;j<n;j++){
-          const X=x+i*1.4,Z=z+k*j*step-(k<0?step:0)
-          quad(corner(X,Z),corner(X,Z+step),corner(X+1.4,Z+step),corner(X+1.4,Z),
-            (i+j)%2?'#afaca2':'#b7b5ad')
+        const grid=mounted?g.grid:paving(g,base,null)
+        const corner=(i,j)=>{
+          const [X,Z]=world(x-2.8+i*1.4,grid.z+j*grid.step)
+          return [X,grid.rows[j][i],Z]
         }
+        for(let i=0;i<4;i++)for(let j=0;j<grid.n;j++)
+          quad(corner(i,j),corner(i,j+1),corner(i+1,j+1),corner(i+1,j),
+            (i+j)%2?'#afaca2':'#b7b5ad')
       }
       for(const p of pieces){
         const [x,z]=world(p.x,p.z)
@@ -454,6 +511,16 @@ export function apply(data,frame,key,i,j){
       const root=new T.Group()
       root.position.set(ox,base,oz);root.rotation.y=angle
       parent.add(root)
+      // Mask only supported rectangles, in shader coordinates (x,-z).
+      // A future courtyard needs its own split before any terrain cut.
+      const retire=[]
+      if(mounted&&shell.length===1){
+        const bind=(a,b)=>retire.push(bindVisitSlab(ground,parent,[ox,oz,c,s],[a,b]))
+        bind([-2.8,2.8,-9,0],[-26.8,-21.2,52.1,66])
+        bind([-2.9,2.9,0,26.5],[-20.5,2.9,26.5,33])
+        bind([-20.5,1,33,41],[-15,-3.4,41,49])
+        bind([-27,-20.5,33.5,41],[-27,-21,41,52.1])
+      }
       const cube=new T.BoxGeometry()
       const glass=new T.MeshStandardMaterial({color:0xb3d6e9,roughness:.14,transparent:true,opacity:.22,depthWrite:false})
       const metal=new T.MeshStandardMaterial({color:0x465264,metalness:.42})
@@ -528,7 +595,7 @@ export function apply(data,frame,key,i,j){
         const scale=y>H?(host.eave-base-H)/(host.height-H):1
         mesh(root,glass,x,H+(y-H)*scale,z,w,h*scale,.023).rotation.y=yaw
       }
-      if(origin){
+      if(mounted&&origin){
         // Indoor seating uses the native short reach and return-to-approach
         // behavior. The shared prompt has no per-chair label parameter.
         const chairRoom={get inside(){
@@ -542,7 +609,11 @@ export function apply(data,frame,key,i,j){
           const m=new T.Matrix4().makeRotationY(angle+yaw)
           m.scale(new T.Vector3(.51/2.78,.46/.52,1))
           m.setPosition(X,base,Z)
-          addBench(parent,m,origin,chairRoom)
+          addBench(parent,m,origin,{get inside(){
+            if(!chairRoom.inside)return false
+            const p=G.player.pos,[X,Z]=local(p.x-origin.x,p.z-origin.z)
+            return Z>=z-.02&&Math.abs(X-x)<.78
+          }})
           chairs.push([X+origin.x,Z+origin.z])
         }
         // Delegate only this batch's nearest chair to the native sit action.
@@ -572,10 +643,10 @@ export function apply(data,frame,key,i,j){
       for(const q of leaves){
         const g=q.group=new T.Group(),k=q.k
         g.position.set(q.gate.x+k*1.1,0,q.gate.z);g.rotation.y=q.turn;root.add(g)
-        mesh(g,glass,-k*.55,1.27,0,1.04,2.42,.025).onBeforeRender=update
+        mesh(g,glass,-k*.55,1.27,0,1.032,2.4,.025).onBeforeRender=update
         for(const x of [.017,1.083])mesh(g,metal,-k*x,1.27,0,.034,2.54,.064)
-        for(const y of [.035,2.505])mesh(g,metal,-k*.55,y,0,1.06,.07,.064)
-        for(const side of [-1,1])mesh(g,metal,-k*.95,1.2,side*.044,.035,.65,.065)
+        for(const y of [.035,2.505])mesh(g,metal,-k*.55,y,0,1.032,.07,.064)
+        for(const side of [-1,1])mesh(g,metal,-k*.95,1.2,side*.0445,.035,.65,.064)
       }
       const coverMap=G.sys.rainCovers??=new Map()
       coverMap.set(root,covers)
@@ -616,6 +687,7 @@ export function apply(data,frame,key,i,j){
       })
       parent.addEventListener('removed',function release(){
         parent.removeEventListener('removed',release)
+        for(const releaseMask of retire)releaseMask?.()
         coverMap.delete(root)
         const resources=new Set([tile,oakMap,cube,metal,glass,lamp])
         root.traverse(obj=>{

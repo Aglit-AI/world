@@ -42,7 +42,7 @@ export function apply(data,frame,key,i,j){
 function museum(world,local,front,rim){
   const [dx,dz]=world(13,-12)
   const door={x:dx,z:dz,normal:angle,length:2.6,primary:true}
-  const plans=['G','1'].map((level,i)=>({building:id,id:level,floorLabel:level,revision:2,
+  const plans=['G','1'].map((level,i)=>({building:id,id:level,floorLabel:level,revision:3,
     source:source+'#page='+(160+i),partial:true,estimated:true,y:i*rise,
     rooms:[],features:[],doors:[],furniture:[],footprints:[],windows:[]}))
   const [g,u]=plans,rows=[],solids=[],glass=[],seats=[],lights=[]
@@ -78,6 +78,8 @@ function museum(world,local,front,rim){
   }
   const wall=(x,d,w,t,y=0,h=3.68,color=stone)=>add(x,d,y+h/2,w,h,t,color,true)
   const decks=[],overhangs=[]
+  // Height above the walking datum of the red Great Hall ceiling.
+  const hallCap=11.54
   function slab(x,d,w,t,y,color){
     add(x,d,y-.11,w,.22,t,color)
     decks.push(rows.at(-1))
@@ -96,10 +98,7 @@ function museum(world,local,front,rim){
   for(let x=2;x<60;x+=8){
     for(const d of [1,8])wall(x,d,d===8?.68:.52,d===8?2:.52)
     if(x===10||x===18)continue
-    seats.push([x,4,0])
-    wall(x,4,2.78,.52,.4,.12,green)
-    add(x,4.24,.74,2.78,.4,.08,green)
-    for(const t of [-1,1])add(x+t,4,.2,.09,.4,.44,iron)
+    bench(x,4,0,true)
   }
   // Recessed reception and interior double opening. Leaves pass behind
   // sidelights in separate tracks. No exterior panel spans the portico.
@@ -120,7 +119,9 @@ function museum(world,local,front,rim){
   wall(18,16.75,.24,1.5)
   wall(18,28.75,.24,16.5)
   wall(18,19,.24,3,2.95,.73)
-  wall(9.5,19,4.4,1,0,1.05,wood)
+  add(9.5,19,.525,4.4,1.05,1,wood)
+  solids.push({x:9.5,z:-19,y:.56,w:4.6,h:1.12,t:1.12})
+  for(let j=-7;j<=7;j++)add(9.5+j*.275,18.487,.55,.026,.9,.026,bronze)
   add(9.5,19,1.08,4.6,.08,1.12,iron)
   add(10,19,1.38,.78,.53,.09,iron)
   wall(29,16,22,.04,0,3.68,'glass')
@@ -136,7 +137,7 @@ function museum(world,local,front,rim){
     // Leave the ramp mouth clear of the paired structural blades.
     wall(x===34?33.3:x,d,.64,2.35,0,11.55)
   }
-  add(26,23,11.45,16,.18,14,red,true)
+  add(26,23,hallCap-.09,16,.18,14,red,true)
   wall(18,23,.24,14,rise,7.6)
   wall(18,33.5,.24,7,rise,7.6)
   wall(38.5,37,41,.3,rise,7.6)
@@ -165,7 +166,8 @@ function museum(world,local,front,rim){
   const ramp=(x,d)=>{
     if(x<34||x>40||d<16||d>32)return
     if(d<18)return x<36?0:2.6
-    if(d>30)return x<38?1.3:rise
+    // Keep the final threshold at exactly the deck datum on both sides.
+    if(d>=30)return x<38?1.3:rise
     return height(x,d)
   }
   slab(36,31,4,2,1.3,stone)
@@ -176,29 +178,48 @@ function museum(world,local,front,rim){
   wall(38,31,.14,2,1.3,3.7)
   wall(36,17,.14,2,0,3.7)
   wall(35,16.15,2,.14,0,1)
+  // Mark each change of slope on the flat side of the joint.
+  for(const [x,d,y] of [[35,17.93,0],[35,30.07,1.3],[37,30.07,1.3],
+    [37,17.93,2.6],[39,17.93,2.6],[39,30.07,rise]])
+    add(x,d,y+.003,1.78,.006,.09,bronze)
   for(const x of [36,38])wall(x,24,.13,12,0,x===36?3.76:5,stone)
   for(let n=0;n<24;n++){
     const d=18.25+n*.5
     wall(34,d,.12,.5,height(35,d)-.15,1.22,stone)
-    add(34,d,height(35,d)+1.08,.15,.52*.1,.52,wood)
+    add(34,d,height(35,d)+1.092,.15,.052,.5,wood)
   }
+  // Cap the two central dividers. Stop at the returns, with no bar
+  // across the flat landing or the upper gallery threshold.
+  for(const [x,y] of [[36,3.76],[38,5]])wall(x,24,.16,12,y,.05,wood)
   // Display groups follow A.3. Stylised study forms, no object attribution.
   for(const [x,d,h] of [[26,24,1.5],[23,34,1.1],[30,34,1.4],[46,34,1.2],
     [55,34,1.4],[46,24,1.4],[55,24,1.75],[46,16,1.3],[55,16,1.2],[55,7,1.5]]){
     const y=d===24&&x===26?0:rise,tint=d>30?bronze:'#625e56'
-    wall(x,d,1.34,1.2,y,.78,cream)
+    add(x,d,y+.39,1.34,.78,1.2,cream)
+    solids.push({x,z:-d,y:y+.4225,w:1.4,h:.845,t:1.26})
+    solids.push({x,z:-d,y:y+.85+h*.49,w:.65,h:h*.98,t:.32})
     add(x,d,y+.81,1.4,.07,1.26,wood)
     for(const [a,b,w] of [[0,.18,.65],[.04,.42,.44],[0,.61,.59],[-.04,.84,.31]])
       add(x+a,d,y+.85+h*b,w,h*.28,.32,tint)
     add(x,d-.61,y+.63,.51,.18,.025,iron)
   }
-  for(const d of [6,14,22]){
-    wall(50,d,2.78,.6,rise+.38,.14,wood)
-    for(const t of [-1,1])add(50+t,d,rise+.19,.15,.38,.48,iron)
-    seats.push([50,d,rise])
+  function bench(x,d,y,back){
+    const w=2.78,t=back ? .52 : .6
+    seats.push({x,d,y,t})
+    // Same seat line and .52 top as benches.js. Keep legs within the pan.
+    add(x,d,y+.395,w,.07,t,iron)
+    for(let j=-2;j<=2;j++)add(x,d+j*t/5,y+.475,w,.09,t/5-.009,back?green:wood)
+    for(const side of [-1,1]){
+      add(x+side,d,y+.18,.15,.36,t-.08,iron)
+      add(x+side,d,y+.035,.23,.07,t-.02,iron)
+    }
+    solids.push({x,z:-d,y:y+.26,w,h:.52,t})
+    if(back)wall(x,d+.24,w,.08,y+.52,.42,green)
   }
-  for(const [x,d,y] of [[13,16,3.5],[23,19,7.8],[33,24,7.8],[39,33,8],[50,32,8],[50,22,8],[50,12,8],[50,5,8]]){
-    add(x,d,(y+11.6)/2,.04,11.6-y,.04,iron)
+  for(const d of [6,14,22])bench(50,d,rise,false)
+  for(const [x,d,y] of [[13,15.7,3.5],[23,19,7.8],[33,24,7.8],[39,33,8],[50,32,8],[50,22,8],[50,12,8],[50,5,8]]){
+    const ceiling=x===13?rise-.22:x<34?hallCap-.18:11.6
+    add(x,d,(y+ceiling)/2,.04,ceiling-y,.04,iron)
     add(x,d,y,2.2,.12,.21,iron)
     add(x,d,y-.08,2,.05,.15,LANTERN)
     lights.push([x,y-.19,-d])
@@ -206,7 +227,7 @@ function museum(world,local,front,rim){
   u.windows.push([45.5,-.15,7,0])
   g.windows.push([29,-16,22,0],[10.35,-12,2.7,0],[16.15,-12,3.7,0])
   const slideTravel=1.39
-  const leaves=[-1,1].map(k=>({k,x:13+k*.65,z:-12.16,w:1.3,t:.055,h:2.85,y:1.425}))
+  const leaves=[-1,1].map(k=>({k,x:13+k*.65,z:-12.24,w:1.3,t:.055,h:2.85,y:1.425}))
   const contact=p=>[p.x,p.y-p.h/2,p.z,p.w,p.h,p.t]
   const intersects=(p,y)=>p.y+p.h/2>y+.24&&p.y-p.h/2<y+1.95
   // Clip ink per occupied rectangle, including notches at both turns.
@@ -281,7 +302,7 @@ function museum(world,local,front,rim){
       const [x,z]=local(X,Z),y=Y+terrain(dx,dz)-floor
       const h=ramp(x,-z),i=(h??y)>=rise/2?1:0
       const r=find(plans[i],x,z)
-      if(!r||(!i&&z>=-12.2)||Math.abs(y-(h??plans[i].y))>1.8)return
+      if(!r||(!i&&z>=-12.27)||Math.abs(y-(h??plans[i].y))>1.8)return
       return {name,id:plans[i].id,plans,x,z,room:r.name||(i?'Metal Sculptures Gallery':'Reception'),planAngle:-angle,outline:true,
         obstacles:access,reviewObstacles}
     },
@@ -343,14 +364,24 @@ function museum(world,local,front,rim){
       // east edge x=59.12 at d=37). Only the two projecting first-floor
       // slabs extend shelter beyond this core. The approach z>0 stays wet.
       const rainCovers=G.sys.rainCovers??=new Map()
-      rainCovers.set(root,[
-        {x:(2.2+59)/2,z:-18.5,w:59-2.2,t:37,bottom:-.22,top:b.eave-base},
+      // Match the actual local soffit even during an incomplete eave fit.
+      // Register once per mounted block, including reuse after removal.
+      const roofTop=Math.max(hallCap,Number.isFinite(b.eave)?b.eave-base:hallCap)
+      const shelter=[
+        {x:30.6,z:-18.5,w:56.8,t:37,bottom:-.22,top:roofTop},
         ...overhangs
-      ])
+      ]
+      const mount=()=>rainCovers.set(root,shelter)
+      const retire=()=>rainCovers.delete(root)
+      parent.addEventListener('added',mount)
+      parent.addEventListener('removed',retire)
+      mount()
       const geo=new T.BoxGeometry()
       geo.addEventListener('dispose',function cleanup(){
         geo.removeEventListener('dispose',cleanup)
-        rainCovers.delete(root)
+        parent.removeEventListener('added',mount)
+        parent.removeEventListener('removed',retire)
+        retire()
         pane.dispose()
         frame.dispose()
         for(const leaf of leaves)if(leaf.group?.parent===root)leaf.group=null
@@ -372,9 +403,36 @@ function museum(world,local,front,rim){
         for(const y of [.07,2.78])mesh(group,0,y,0,1.3,.14,.055,frame)
         mesh(group,-leaf.k*.49,1.24,0,.04,.61,.18,frame)
       }
-      if(origin)for(const [x,d,y] of seats){
-        const [a,b]=world(x,-d)
-        addBench(parent,new T.Matrix4().makeRotationY(angle).setPosition(a,base+y,b),origin)
+      if(origin){
+        const offset=origin
+        const entries=seats.map(({x,d,y,t})=>{
+          const [a,b]=world(x,-d)
+          const matrix=new T.Matrix4().makeRotationY(angle).setPosition(a,base+y,b)
+          const room={get inside(){
+            const player=G.player,p=player?.pos
+            if(!p||Math.abs(p.y-offset.y-base-y)>.16)return false
+            const [u,z]=local(p.x-offset.x,p.z-offset.z),ahead=z+d
+            if(Math.abs(u-x)>1.101||ahead>1.55)return false
+            if(y&&find(plans[1],u,z)?.name!=='Gandhara Gallery')return false
+            return player.seat?.bench?Math.abs(ahead)<.02:ahead>=t/2+(player.shape?.r??.4)-.005
+          }}
+          return {matrix,room}
+        })
+        let attached=false
+        function attach(){
+          if(attached)return
+          attached=true
+          for(const e of entries)addBench(parent,e.matrix,offset,e.room)
+        }
+        const detach=()=>{attached=false}
+        parent.addEventListener('removed',detach)
+        parent.addEventListener('added',attach)
+        if(parent.parent)attach()
+        geo.addEventListener('dispose',function release(){
+          geo.removeEventListener('dispose',release)
+          parent.removeEventListener('removed',detach)
+          parent.removeEventListener('added',attach)
+        })
       }
       for(const n of [0,2,5]){
         const lamp=new T.PointLight(0xffe1bd,24,12,2)

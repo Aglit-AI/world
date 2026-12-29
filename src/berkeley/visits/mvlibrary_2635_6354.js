@@ -20,6 +20,13 @@
 // grade and fittings inferred. No Street View or as-built survey. Partial level
 // only: no access inferred to shop, stacks beyond the entry, stairs or upstairs.
 // Preserve park art and the separate MVCPA owner in this tile.
+// 232 · https://library.mountainview.gov/visit/childrens-services
+// https://s3-media0.fl.yelpcdn.com/bphoto/kCMf63oNzQOwFgMSy8UOqQ/l.jpg
+// https://s8.localdatacdn.com/ca/mountain-view/8741299/original/U7diw9U2kY.jpg
+// Undated photo descriptions support a round wooden puzzle table and green
+// chairs. Fitted positions, colours and dimensions, not an as-built survey.
+import {G} from '../../core.js'
+import {bindVisitSlab} from '../terrain.js'
 import {handmade} from '../handmade.js'
 import {roomContains} from '../../submaps/access.js'
 import {addBench} from '../../benches.js'
@@ -60,6 +67,16 @@ export function apply(data,frame,key,i,j){
     const street=entrance('franklin',[-1.73,-41.08],[-16.43,-6.91],37.3904084,-122.0836026,10)
     if(!park||!street||park.lo> -4||park.hi<east)continue
     const art=library(park,street)
+    if(data.mask){
+      const prev=data.mask.paving
+      data.mask.paving=(x,z)=>{
+        for(const e of [park,street]){
+          const [u,v]=e.local(x,z)
+          if(Math.abs(u)<=1.8&&v>=0&&v<=e.run)return true
+        }
+        return !!prev?.(x,z)
+      }
+    }
     Object.assign(b,handmade,{name,anchor:art.door,campusArt:art,levels:2,height:10.4,
       shape:'flat',unknown:false,pitched:false,colour:stone,tile:'#526958'})
     return
@@ -67,8 +84,13 @@ export function apply(data,frame,key,i,j){
 }
 
 function library(P,F){
-  const entries=[P,F],obstacles=[],glass=[],seats=[[-11,-9.55],[-17,-9.55],[9,-1.32]]
-  const lamps=[[-22,-6],[-13,-6],[-4,-6],[1,-4],[8,-5]]
+  const entries=[P,F],obstacles=[],glass=[],seats=[
+    {x:-11,z:-9.55,a:0},{x:-17,z:-9.55,a:0},{x:9,z:-1.32,a:Math.PI}
+  ]
+  const table={x:8.15,z:-4.7,r:.68,h:.69}
+  for(const sign of [-1,1])seats.push({x:table.x+sign*2.15,z:table.z,
+    a:-sign*Math.PI/2,w:.54,h:.43,sign})
+  const lamps=[[-22,-6],[-13,-6],[-4,-6],[1,-4],[table.x,table.z]]
   const relative=(e,u,v)=>P.local(...e.at(u,v))
   const [fx,fz]=relative(F,0,0)
   const [du,dv]=relative(F,1,0)
@@ -85,7 +107,7 @@ function library(P,F){
     return {id:id+'-'+e.tag,kind:'exit',name:e===P?'Pioneer Park':'Franklin Street',
       x,z,publicEntry:true,outdoors:true,to:[]}
   })
-  const plan={id:'1',building:id,revision:1,floorLabel:'1',y:0,rooms,features,links:[],
+  const plan={id:'1',building:id,revision:2,floorLabel:'1',y:0,rooms,features,links:[],
     partial:true,estimated:true,trainingEligible:false,
     source:'https://www.omvna.org/wordpress/wp-content/uploads/OMVNA-November-2017.pdf#page=5',
     furniture:[],footprints:[],doors:[[0,0,2*half,0],[fx,fz,0,2*half],[split,-5.5,0,3.4]]}
@@ -138,7 +160,7 @@ function library(P,F){
       if(!r||z>=0||F.local(X,Z)[1]>=0)return
       return {name,id:'1',room:r.name,plans,x,z,planAngle:-P.a,obstacles,outline:true}
     },
-    interior(b,{box,tri,ground,offset,store,solid}){
+    interior(b,{box,tri,ground,offset,store,solid,parent}){
       origin=offset;terrain=ground
       obstacles.length=glass.length=plan.furniture.length=plan.footprints.length=0
       floor=b.base+.09
@@ -146,6 +168,11 @@ function library(P,F){
         if(locate(x,z))floor=Math.max(floor,ground(...P.at(x,z))+.09)
       for(const e of entries)for(let i=-3;i<=3;i++)
         floor=Math.max(floor,ground(...e.at(i*.6,0))+.09)
+      // Keep the plane of each mask in its own frontage frame. Cover only
+      // the supported interior rectangles, leaving the oblique return alone.
+      const axes=e=>[e.x,e.z,Math.cos(e.a),Math.sin(e.a)]
+      bindVisitSlab(ground,parent,axes(P),[[elbow,east,0,-back],
+        [Math.max(west(back),west(front)),elbow,-front,-back]])
       function point(A,x,z,h){
         const [X,Z]=A.at(x,z)
         return [X,h,Z]
@@ -258,6 +285,14 @@ function library(P,F){
         const vertex=(i,j)=>point(e,(i-3)*.6,j*e.run/n,e.rows[j][i])
         for(let j=0;j<n;j++)for(let i=0;i<6;i++)
           quad(vertex(i,j),vertex(i,j+1),vertex(i+1,j+1),vertex(i+1,j),(i+j)%2?'#c9b89e':'#cebea7')
+        // Solid queries share the two triangles per cell used by walkAt.
+        bindVisitSlab(ground,parent,axes(e),[[-1.8,1.8,-e.run,0]])
+        if(store&&offset){
+          const [X,Z]=e.at(0,e.run/2),ys=e.rows.flat()
+          store.add(solid(offset.x+X,offset.z+Z,1.8,e.run/2,e.a,
+            offset.y+Math.min(...ys)-.22,offset.y+Math.max(...ys),'roof',{
+              noGrip:true,sampleTop:(x,z)=>apron(e,...e.local(x-offset.x,z-offset.z))+offset.y}))
+        }
         if(e===F){
           for(const s of [-1,1]){
             const [u,v]=relative(e,2.22*s,2.7)
@@ -275,21 +310,64 @@ function library(P,F){
         }
       }
       // Fitted service desk, low shelving and perimeter reading benches.
-      for(const x of [-21,-14,-7,.4]){
-        furniture(x,-2.76,3.6,.75,1.27,oak)
-        for(let j=0;j<22;j++)for(const y of [.14,.7])
-          put(x-1.68+j*.16,-3.165,.135,.06,y,.32+.04*(j%4),[teal,fern,'#dc7546','#d3ab50'][j%4])
+      // Keep the central Pioneer sightline open to the glazed partition.
+      // The short shelf stays on the elbow side of both swinging leaves.
+      for(const [x,z,n] of [[-21,-2.76,22],[-14,-2.76,22],[-7,-2.76,22],[-2.88,-1.04,10]]){
+        const w=n*.16+.08
+        put(x,z,w,.75,0,1.27,oak)
+        for(let j=0;j<n;j++)for(const y of [.14,.7])
+          put(x+(j-(n-1)/2)*.16,z-.405,.135,.06,y,.32+.04*(j%4),[teal,fern,'#dc7546','#d3ab50'][j%4])
+        hit(x,z-.03,w,.81,0,1.27)
+        obstacles.push([x,0,z-.03,w,1.27,.81])
+        plan.furniture.push([x,z-.03,w,.81])
       }
-      furniture(7.45,-8.3,3.7,1.12,.96,oak)
+      put(7.45,-8.3,3.7,1.12,0,.96,oak)
       put(7.45,-8.3,3.78,1.19,.96,.065,teal)
+      hit(7.45,-8.3,3.78,1.19,0,1.025)
+      obstacles.push([7.45,0,-8.3,3.78,1.025,1.19])
+      plan.furniture.push([7.45,-8.3,3.78,1.19])
       put(8.25,-8.3,.09,.12,1.025,.24,teal)
       put(8.25,-8.3,.61,.08,1.265,.37,teal)
-      furniture(12.25,-6,.76,6,1.46,oak)
+      put(12.25,-6,.76,6,0,1.46,oak)
+      hit(12.215,-6,.83,6,0,1.46)
+      obstacles.push([12.215,0,-6,.83,1.46,6])
+      plan.furniture.push([12.215,-6,.83,6])
       for(let i=0;i<34;i++)for(const y of [.12,.57,1.02])
         put(11.835,-8.8+i*.17,.07,.14,y,.34,[fern,'#d7ac48','#5381a3','#be6146'][i%4])
-      for(const [x,z] of seats){
-        furniture(x,z,2.78,.71,.52,oak,.06)
-        put(x,z,2.76,.72,.46,.06,z===-1.32?fern:teal)
+      // Radial table contact and a plan outline sampled on the same rim.
+      const {x:tx,z:tz,r,h:top}=table
+      hit(tx,tz,2*r,2*r,0,top,0,{r})
+      const ring=[]
+      for(let i=0;i<32;i++){
+        const a=i*Math.PI/16
+        ring.push([tx+r*Math.cos(a),tz+r*Math.sin(a)])
+      }
+      plan.footprints.push({kind:'furniture',points:ring})
+      for(let i=-8;i<8;i++){
+        const z=(i+.5)*r/8
+        obstacles.push([tx,0,tz+z,2*Math.sqrt(r*r-z*z),top,r/8])
+      }
+      // Low puzzle tray and coloured wooden pieces, clear of the rim.
+      put(tx,tz,.66,.46,top,.018,cream)
+      for(let i=0;i<6;i++)
+        put(tx+(i%3-1)*.2,tz+(i<3?-.1:.1),.17,.16,top+.018,.024,[fern,teal,'#df8b41'][i%3])
+      for(const {x,z,sign,w=2.78,h=.52} of seats){
+        if(!sign){
+          furniture(x,z,w,.72,h,oak,.06)
+          put(x,z,w,.72,h-.06,.06,z===-1.32?fern:teal)
+          continue
+        }
+        for(const i of [-1,1])for(const j of [-1,1])
+          put(x+i*.19,z+j*.2,.055,.055,0,h-.075,oak)
+        put(x,z,.52,w,h-.075,.075,fern)
+        hit(x,z,.52,w,0,h)
+        obstacles.push([x,0,z,.52,h,w])
+        // Extend rear stretcher from pan to backrest, outside the sit point.
+        put(x+sign*.37,z,.22,.46,h-.075,.075,fern)
+        put(x+sign*.45,z,.06,.46,h,.39,fern)
+        hit(x+sign*.37,z,.22,.46,h-.075,.465)
+        obstacles.push([x+sign*.37,h-.075,z,.22,.465,.46])
+        plan.furniture.push([x+sign*.11,z,.74,w])
       }
       for(const [x,z] of lamps){
         put(x,z,2,.54,H-.15,.15,teal)
@@ -336,13 +414,36 @@ function library(P,F){
         const light=new T.PointLight(0xffe5be,14,8,2)
         light.position.set(x,H-.21,z);root.add(light)
       }
-      for(const [x,z] of seats){
-        const [u,v]=P.at(x,z)
-        addBench(parent,new T.Matrix4().makeRotationY(P.a+(z===-1.32?Math.PI:0)).setPosition(u,y,v),origin)
+      const round=new T.CylinderGeometry(1,1,1,32)
+      const timber=new T.MeshStandardMaterial({color:oak,roughness:.55})
+      function drum(radius,lo,hi){
+        const m=new T.Mesh(round,timber)
+        m.position.set(table.x,(lo+hi)/2,table.z)
+        m.scale.set(radius,hi-lo,radius)
+        root.add(m)
+      }
+      drum(.38,0,.055)
+      drum(.12,.055,table.h-.07)
+      drum(table.r,table.h-.07,table.h)
+      for(const {x,z,a,sign,w=2.78,h=.52} of seats){
+        const [u,v]=P.at(x,z),room=locate(x,z)
+        // Only the clear strip in front of this seat can interact. The
+        // table pedestal and the glass partition are beyond these strips.
+        const gate={get inside(){
+          const p=G.player?.pos
+          if(!p||!room||Math.abs(p.y-origin.y-y)>.2)return false
+          const [X,Z]=P.local(p.x-origin.x,p.z-origin.z)
+          if(locate(X,Z)!==room)return false
+          const dx=X-x,dz=Z-z,along=dx*Math.cos(a)-dz*Math.sin(a)
+          const forward=dx*Math.sin(a)+dz*Math.cos(a)
+          return Math.abs(along)<=w/2&&forward>=(sign ? .659 : .759)&&forward<=(sign ? .99 : 1.22)
+        }}
+        addBench(parent,new T.Matrix4().makeRotationY(P.a+a)
+          .scale(new T.Vector3(w/2.78,h/.52,1)).setPosition(u,y,v),origin,gate)
       }
       cube.addEventListener('dispose',function release(){
         cube.removeEventListener('dispose',release)
-        pane.dispose();frame.dispose()
+        round.dispose();timber.dispose();pane.dispose();frame.dispose()
         for(const e of entries)for(const leaf of e.leaves)
           if(leaf.g?.parent?.parent===root)leaf.g=null
       })

@@ -200,43 +200,7 @@ export function sculpt(plan,coarse){
   roof(X,0,H,6.68,8.53,C-H);
 
   const hallPoints=positions.splice(startHall),hallColors=colors.splice(startHall);
-  // Paired stone guardians. The key is on the left when approaching from the west.
-  // https://souda-kyoto.jp/blog/00514.html
-  function oval(x,y,z,a,b,c,color,tilt=0){
-    const n=coarse?6:10,m=coarse?4:6,ct=Math.cos(tilt),st=Math.sin(tilt);
-    function pt(i,j){
-      const angle=i*Math.PI*2/n,t=j*Math.PI/m-Math.PI/2;
-      const xx=a*Math.cos(t)*Math.sin(angle),yy=b*Math.sin(t);
-      return [x+ct*xx-st*yy,y+st*xx+ct*yy,z+c*Math.cos(t)*Math.cos(angle)];
-    }
-    for(let i=0;i<n;i++)for(let j=0;j<m;j++)quad(pt(i,j),pt(i+1,j),pt(i+1,j+1),pt(i,j+1),color);
-  }
-  for(const side of [-1,1]){
-    const x=-6.46,z=side*4.16,y=F+1.57,gray=0x868784;
-    block(x,y-1.63,z,1.55,2.94,1.42,0x747575);
-    block(x,y-.15,z,1.92,.3,1.79,stone);
-    block(x,y-.45,z,1.7,.15,1.54,0xb6b3a7);
-    oval(x+.13,y+.61,z,.4,.79,.31,gray,.25);
-    oval(x+.33,y+.34,z,.43,.39,.42,gray);
-    oval(x+.66,y+.61,z,.19,.62,.16,gray,-.38);
-    oval(x-.14,y+1.15,z,.34,.26,.36,red);
-    oval(x-.27,y+1.48,z,.4,.37,.34,gray);
-    oval(x-.59,y+1.39,z,.31,.15,.18,stone);
-    oval(x-.85,y+1.4,z,.07,.055,.08,ink);
-    for(const sign of [-1,1]){
-      block(x-.24,y+.46,z+sign*.16,.14,.92,.13,gray);
-      const a=[x-.53,y+1.64,z+sign*.14],b=[x-.19,y+1.63,z+sign*.34],
-        c=[x-.11,y+2.08,z+sign*.29],d=[x-.02,y+1.66,z+sign*.08];
-      tri(a,b,c,gray);tri(a,c,d,stone);tri(d,c,b,gray);
-      oval(x-.535,y+1.52,z+sign*.21,.058,.038,.051,ink);
-    }
-    if(side===1)oval(x-.77,y+1.24,z,.14,.14,.14,brass);
-    else{
-      block(x-.76,y+1.27,z,.055,.062,.64,brass);
-      block(x-.76,y+1.18,z-.26,.06,.2,.085,brass);
-      oval(x-.76,y+1.26,z+.31,.065,.11,.11,brass);
-    }
-  }
+  const oval=gateFoxes({tri,quad,block},F,coarse,foxX);
 
   // Romon west flight: draw only exposed faces at the contact boundaries.
   // https://inari.jp/en/wp-content/uploads/2016/09/sakuramon.jpg
@@ -471,7 +435,7 @@ export function contacts(plan,solids,origin,cx,cz,floor,delta=0,node,ground){
     add(-1.35,r*9.36,.27,9.83,-1,F+3.28);
     for(let j=0;j<=5;j++)add(1.35,r*(4.49+1.93*j),.23,.23,-1,F+3.28);
     add(0,r*9.36,5.3,10.28,F+2.83,F+3.28,{ridge:'z',rise:1.65});
-    add(-6.46,r*4.16,1.81,1.66,-1.5,F+1.57);
+    add(foxX,r*foxZ,1.81,1.66,-1.5,F+1.57);
     for(const [x,y,w] of approach(X,r,D))hall(x,0,.35,w,y-1.32,y);
   }
   add(0,0,7.95,12.65,B-.33,B+.15);
@@ -487,5 +451,66 @@ export function contacts(plan,solids,origin,cx,cz,floor,delta=0,node,ground){
   hall(X,0,13.36,17.06,H-.45,H,{ridge:'z',rise:C-H});
 }
 
-export default {yaw:.071,gate:{floor:.08,deck:5.2,eave:8.7,crest:12.6},
+export default {yaw:.071,
+  // Two disconnected cap outlines, projected into the reviewed site frame.
+  get rings(){
+    const c=Math.cos(this.yaw),s=Math.sin(this.yaw);
+    return [-1,1].map(side=>[[-.96,-.895],[.96,-.895],[.96,.895],[-.96,.895]].map(([u,v])=>{
+      const x=foxX+u,z=side*foxZ+v;
+      return [c*x+s*z,c*z-s*x];
+    }));
+  },gate:{floor:.08,deck:5.2,eave:8.7,crest:12.6},
   hall:{x:19.12,deck:.63,eave:5.56,crest:9.67}};
+
+const foxX=-6.46,foxZ=4.16;
+export function foxStation(node,cx,cz,floor,yaw){
+  const c=Math.cos(yaw),s=Math.sin(yaw);
+  const at=(x,z)=>[cx+c*x+s*z,cz+c*z-s*x];
+  const [x,z]=at(foxX,-foxZ);
+  return {id:'kyoto-romon-foxes',group:node,x,z,second:at(foxX,foxZ),
+    radius:1.05,viewBase:floor,view:at(-9.73,0)};
+}
+// Reuse the existing pair on its original pillars. Return the oval helper
+// for the lantern finial and vegetation in the full scene.
+export function gateFoxes({tri,quad,block},F=0,coarse=false,baseX=0){
+  const red=0xd13d20,brass=0xe9ae4d,ink=0x30292f,stone=0xaba399;
+  // Paired stone guardians. The key is on the left when approaching from the west.
+  // https://souda-kyoto.jp/blog/00514.html
+  function oval(x,y,z,a,b,c,color,tilt=0){
+    const n=coarse?6:10,m=coarse?4:6,ct=Math.cos(tilt),st=Math.sin(tilt);
+    function pt(i,j){
+      const angle=i*Math.PI*2/n,t=j*Math.PI/m-Math.PI/2;
+      const xx=a*Math.cos(t)*Math.sin(angle),yy=b*Math.sin(t);
+      return [x+ct*xx-st*yy,y+st*xx+ct*yy,z+c*Math.cos(t)*Math.cos(angle)];
+    }
+    for(let i=0;i<n;i++)for(let j=0;j<m;j++)quad(pt(i,j),pt(i+1,j),pt(i+1,j+1),pt(i,j+1),color);
+  }
+  for(const side of [-1,1]){
+    const x=baseX,z=side*foxZ,y=F+1.57,gray=0x868784;
+    block(x,y-1.63,z,1.55,2.94,1.42,0x747575);
+    block(x,y-.15,z,1.92,.3,1.79,stone);
+    block(x,y-.45,z,1.7,.15,1.54,0xb6b3a7);
+    oval(x+.13,y+.61,z,.4,.79,.31,gray,.25);
+    oval(x+.33,y+.34,z,.43,.39,.42,gray);
+    oval(x+.66,y+.61,z,.19,.62,.16,gray,-.38);
+    oval(x-.14,y+1.15,z,.34,.26,.36,red);
+    oval(x-.27,y+1.48,z,.4,.37,.34,gray);
+    oval(x-.59,y+1.39,z,.31,.15,.18,stone);
+    oval(x-.85,y+1.4,z,.07,.055,.08,ink);
+    for(const sign of [-1,1]){
+      block(x-.24,y+.46,z+sign*.16,.14,.92,.13,gray);
+      const a=[x-.53,y+1.64,z+sign*.14],b=[x-.19,y+1.63,z+sign*.34],
+        c=[x-.11,y+2.08,z+sign*.29],d=[x-.02,y+1.66,z+sign*.08];
+      tri(a,b,c,gray);tri(a,c,d,stone);tri(d,c,b,gray);
+      oval(x-.535,y+1.52,z+sign*.21,.058,.038,.051,ink);
+    }
+    if(side===1)oval(x-.77,y+1.24,z,.14,.14,.14,brass);
+    else{
+      block(x-.76,y+1.27,z,.055,.062,.64,brass);
+      block(x-.76,y+1.18,z-.26,.06,.2,.085,brass);
+      oval(x-.76,y+1.26,z+.31,.065,.11,.11,brass);
+    }
+  }
+
+  return oval;
+}

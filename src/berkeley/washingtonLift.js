@@ -12,6 +12,17 @@ import {liftFaces} from './washingtonPlan.js';
 // https://www.nps.gov/wamo/planyourvisit/images/NAMA_WAMO_Stairs_20231011_KGraczyk_27.jpg
 // 500 ft only. No inferred access to the 490 ft exhibit or staff rooms.
 const west=liftFaces[0],face=-west.x,k=west.width/1.56,R=3.7;
+// The east lobby has a deeper reveal. Both leaves follow one car and
+// stay closed at the observation level. Travel and mechanism estimated.
+const rearGround={z:-liftFaces[1].x,
+  leaf(parts,car,f,s){
+    const {x,width}=liftFaces[1],travel=width/(2*k)+.02
+    const trim=(centre,z,w,l,color)=>parts.push({car,f,s,x:0,y:f.y+1.20,z:-x-z,
+      centre:centre/k,travel,w:w/k,h:2.4,l,color})
+    trim(width/4,.023,width/2-.009,.053,0x88623d)
+    for(let j=0;j<4;j++)trim((j+.5)*width/8,.055,.016,.011,0xc49c63)
+  }
+}
 const bank='dc-west-lift',stop='500';
 const turnRect=([x,z,w,d])=>[z,-x,d,w];
 
@@ -39,7 +50,7 @@ export function observation(group,block,ground,obstacles,base,y,top,apex){
     block(-v,k*u,d,k*w,h,h+t);
   }
   const car=installLifts({T,root:housing,base,box:part,wall,zone:()=>{},
-    plans:[ground,{id:stop,y}],liftBanks:[{id:bank,name:'Washington Monument',
+    plans:[ground,{id:stop,y}],liftBanks:[{id:bank,rearGround,name:'Washington Monument',
       // Report actual cab displacement on the monument's posted scale.
       // The weather HUD reports terrain. M retains the last served floor.
       rideStatus(height,from,to,label){

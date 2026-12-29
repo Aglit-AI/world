@@ -59,26 +59,52 @@ export function apply(data,frame,key,i,j){
       if(![[-3.32,-.13],[14.16,.02],[-10.42,8.04],[13.83,7.91],[33.24,16.03],[-12.37,69.42],[14.15,68.82]].every(
         ([a,d])=>ring.some(([x,z])=>Math.hypot(x-a,z+d)<1.15)))continue
       if(b.authored||b.protected||b.model||b.part||b.lift||b.campusArt||b.profile||b.tiered||b.residence)return
-      if(holes.some(r=>r.some(([x,z])=>Math.abs(x)<9&&z>-20&&z<0)))return
+      if(holes.some(r=>r.some(([x,z])=>x>-9&&x<24&&z>-20&&z<0)))return
       const face=ring.findIndex(([x,z],n)=>{
         const [u,v]=ring[(n+1)%ring.length]
         return Math.min(x,u)<-3&&Math.max(x,u)>13&&Math.max(Math.abs(z),Math.abs(v))<.7
       })
-      if(face>=0)candidates.push({b,face})
+      if(face>=0)candidates.push({b,face,ring})
     }
   }
   if(candidates.length!==1)return
-  const [{b,face}]=candidates,art=foyer(world,local,face)
+  const [{b,face,ring}]=candidates,art=foyer(world,local,face,ring)
   Object.assign(b,handmade,{campusArt:art,name,anchor:art.door,height:16,shape:'flat',
     pitched:false,unknown:false,colour:concrete,tile:'#746e69',fittings:[]})
 }
 
-function foyer(world,local,face){
+// South exhibition landing, same level as the main entrance. UNAM 2018
+// Villanueva Molina, p73, planta primer nivel, rooms 17 and 19:
+// https://tesiunamdocumentos.dgb.unam.mx/ptd2018/febrero/0770768/0770768.pdf#page=74
+// Pendant cluster, ribbed piers, freestanding display and dark floor:
+// https://www.minube.com.mx/rincon/sala-nezahualcoyotl--a3618013
+// Retain the existing floor ID. Limit this excerpt to the first glazed bay.
+// Use the actual 3678 ring, including a possible intermediate mullion node.
+function southBay(ring){
+  const near=(x,d)=>ring.findIndex(([u,z])=>Math.hypot(x-u,d+z)<1.15)
+  const start=near(13.83,7.91),end=near(23.4,16.3)
+  if(start<0||end<0)return
+  for(const dir of signs){
+    let i=start
+    const edges=new Set(),path=[[ring[i][0],-ring[i][1]]]
+    for(let j=0;j<5;j++){
+      const n=(i+dir+ring.length)%ring.length,[x,z]=ring[n]
+      const [a,b]=path[path.length-1]
+      if(x<=a||-z<=b||x>24.6||-z>17.5)break
+      edges.add(dir===1?i:n)
+      path.push([x,-z])
+      if(n===end)return {edges,path}
+      i=n
+    }
+  }
+}
+function foyer(world,local,face,ring){
+  const bay=southBay(ring)
   const [ox,oz]=world(0,0),[dx,dz]=world(2.45,-7.55)
   const door={x:dx,z:dz,normal:angle-Math.PI/4,length:2.2,width:2.2,primary:true,thresholdDepth:1.75}
   const pieces=[],panes=[],blocks=[],slabs=[],obstacles=[],leaves=[],seats=[],lights=[]
   const rooms=[],features=[],doors=[],footprints=[]
-  const plan={id:'PB',building:id,y:0,floorLabel:'Planta baja',revision:1,
+  const plan={id:'PB',building:id,y:0,floorLabel:'Planta baja',revision:2,
     partial:true,excerpt:true,estimated:true,source,trainingEligible:false,mapOrigin:'generated-collision',
     rooms,features,doors,footprints,stairs:[],lifts:[],windows:[],furniture:[]}
   const plans=[plan]
@@ -88,6 +114,23 @@ function foyer(world,local,face){
   rooms.push({id:'vest',name:'Vestíbulo',kind:'hall',x:-8.5,z:-19,w:17,d:13.5,
     visitRings:[outline],labelAt:[0,-14.8]})
   const inside=(x,d)=>d<=19&&d>=10-Math.abs(x)&&Math.abs(x)<=(d<12?4.5:8.5)
+  const wing=[]
+  if(bay){
+    const [a,b]=bay.path[0],[u,v]=bay.path[bay.path.length-1]
+    wing.push([8.5,12],[11.6,12],[11.6,b],...bay.path,[u-(19-v)*(v-b)/(u-a),19],[8.5,19])
+    rooms.push({id:'expo',name:'Exposición',kind:'hall',x:8.5,z:-19,w:u-8.5,d:19-b,
+      visitRings:[wing.map(([x,d])=>[x,-d])],labelAt:[14,-15.5]})
+    doors.push([8.5,-15.5,0,6.56])
+  }
+  function inWing(x,d){
+    if(!bay||x<8.5||x>24.6||d>19||d<6.7)return false
+    let ok=false
+    for(let i=0,j=wing.length-1;i<wing.length;j=i++){
+      const [a,b]=wing[i],[u,v]=wing[j]
+      if((b>d)!==(v>d)&&x<a+(u-a)*(d-b)/(v-b))ok=!ok
+    }
+    return ok
+  }
   const turn=(x,d,r,u,v)=>[x+u*Math.cos(r)-v*Math.sin(r),d+u*Math.sin(r)+v*Math.cos(r)]
   function evidence(p){
     const {x,d,y,w,h,t,r}=p,count=r?Math.ceil(w/.22):1,rows=[]
@@ -107,7 +150,7 @@ function foyer(world,local,face){
       blocks.push(p)
       if(kind!=='outside'&&y-h/2<2){
         obstacles.push(...evidence(p))
-        if(kind==='wall')footprints.push({kind:'partition',points:[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>{
+        if(kind==='wall'||kind==='seat'||kind==='display')footprints.push({kind:kind==='wall'?'partition':'furniture',points:[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>{
           const [u,v]=turn(x,d,r,a*w/2,b*t/2)
           return [u,-v]
         })})
@@ -141,13 +184,19 @@ function foyer(world,local,face){
     add(k*3.87,4.36,4.12,1.34,8.76,.2,concrete,'outside')
     add(k*4.39,8.75,2.65,.22,5.3,6.5,concrete,'wall')
     add(k*6.5,12.11,2.65,4,.22+5.08,.22,concrete,'wall')
-    add(k*8.39,15.5,2.65,.22,5.3,7,concrete,'wall')
+    if(!bay||k<0)add(k*8.39,15.5,2.65,.22,5.3,7,concrete,'wall')
     for(let j=0;j<16;j++)add(k*3.138,.2+j*.255,3.2,.036,10,.052,seam)
     for(let j=0;j<4;j++)add(k*3.13,2.13,j*2.1,.045,.026,4.22,seam)
     for(const d of [1.32,3.47])add(k*1.68,d,8.45,.21,.06,.21,LANTERN)
     
-    add(k*6.9,15.63,.26,.68,.52,2.78,walnut,'seat')
-    seats.push([k*6.9,15.63,k])
+    const x=k>0&&bay?6.82:k*6.9,d=k>0&&bay?12.99:15.63
+    const across=k>0&&!!bay
+    const w=across?2.78:.68,t=across ? .68:2.78
+    add(x,d,.26,w,.52,t,null,'seat')
+    add(x,d,.477,w,.086,t,walnut)
+    for(const side of signs)add(x+(across?1:0)*side,d+(across?0:1)*side,.217,
+      across ? .12:.56,.434,across ? .56:.12,black)
+    seats.push([x,d,across?Math.PI:-k*Math.PI/2])
   }
   add(0,18.89,2.65,17,5.3,.22,concrete,'wall')
   for(let i=-18;i<=18;i++)add(i*.38,18.74,2.62,.28,5.16,.085,walnut)
@@ -156,6 +205,77 @@ function foyer(world,local,face){
     for(const k of signs){
       add(x+k*.59,18.55,1.37,1.14,2.69,.09,walnut)
       add(x+k*.12,18.48,1.2,.05,.54,.09,bronze)
+    }
+  }
+  const lamps=[]
+  if(bay){
+    // One room polygon drives the paving, map and floor contacts.
+    // Its outer faces end on real wall vertices. No second exterior gate.
+    for(let j=0;j<wing.length-1;j++){
+      const [a,b]=wing[j],[u,v]=wing[j+1]
+      const len=Math.hypot(u-a,v-b),r=Math.atan2(v-b,u-a)
+      const pane=j>=3&&j<bay.path.length+2
+      const strip=(at,y,w,h,t,col,kind,off=0)=>{
+        const [x,d]=turn(a,b,r,at,off)
+        add(x,d,y,w,h,t,col,kind,r)
+      }
+      if(!pane){
+        strip(len/2,2.62,len,5.24,.18,j===wing.length-2?walnut:concrete,'wall')
+        if(j===wing.length-2)for(let p=.17;p<len;p+=.22)
+          strip(p,2.61,.085,5.2,.08,black,null,.116)
+        continue
+      }
+      strip(len/2,.14,len,.28,.28,stone,'wall')
+      strip(len/2,2.66,len,4.76,.072,'glass','wall')
+      strip(len/2,5.14,len,.20,.23,concrete,'wall')
+      strip(len/2,9.61,len,8.74,.32,concrete,'wall')
+      strip(len/2,-3.1,len,6.2,.26,concrete,'outside')
+      const n=Math.max(1,Math.round(len/1.58))
+      for(let q=0;q<n;q++)strip(q*len/n,2.66,.085,4.76,.18,black,'wall')
+      for(const y of [1.36,3.88])strip(len/2,y,len,.065,.13,black)
+      strip(.15,2.62,.3,5.24,.46,concrete,'wall')
+      for(let k=0;k<4;k++)strip(.039+.073*k,2.62,.032,5.22,.04,seam,null,.24)
+    }
+    const start=wing[2][1],n=Math.ceil((19-start)/.16),step=(19-start)/n
+    for(let j=0;j<n;j++){
+      const d=start+(j+.5)*step
+      let hi=0
+      for(let k=3;k<wing.length-2;k++){
+        const [x,z]=wing[k],[u,v]=wing[k+1]
+        if(d>=z&&d<=v)hi=x+(u-x)*(d-z)/(v-z)
+      }
+      const lo=d<12?11.6:8.5
+      if(hi<=lo)continue
+      add((lo+hi)/2,d,-.13,hi-lo,.26,step,null,'floor')
+      add((lo+hi)/2,d,5.365,hi-lo,.25,step,null,'floor')
+    }
+    // The slim weighted base and glazed display share the same line.
+    for(const [x,d,r] of [[12.74,12.98,-.27],[17.96,17.94,.13]]){
+      const part=(u,y,w,h,t,col,off=0)=>{
+        const [a,b]=turn(x,d,r,u,off)
+        add(a,b,y,w,h,t,col,null,r)
+      }
+      add(x,d,.065,1.62,.13,.54,null,'display',r)
+      add(x,d,1.19,1.552,2.12,.125,null,'display',r)
+      part(0,.065,1.62,.13,.54,stone)
+      for(const k of signs)part(k*.744,1.19,.064,2.12,.11,bronze)
+      for(const y of [.38,2.22])part(0,y,1.43,.066,.11,bronze)
+      part(0,1.3,1.42,1.78,.058,'#1b374b')
+      for(const k of signs){
+        part(0,1.3,1.42,1.78,.015,'glass',k*.055)
+        for(let i=0;i<17;i++)
+          part((i-8)*.072,1.32,.037,.28+.78*Math.pow(Math.sin(i*.48),2),.014,
+            i%3?bronze:pale,k*.039)
+      }
+    }
+    for(const [x,d] of [[11,15.5],[15,14.25],[18.6,15.65]]){
+      lights.push([x,3.37,-d])
+      for(let j=0;j<7;j++){
+        const r=j===0?0:.52,t=j*Math.PI/3
+        const a=x+r*Math.cos(t),b=d+r*Math.sin(t),y=3.62+.28*(j%3)
+        add(a,b,(5.24+y+.15)/2,.021,5.24-y-.15,.021,black)
+        lamps.push([a,y,-b])
+      }
     }
   }
   // Central pier and mirrored bronze/glass banks. The leaf opens into
@@ -191,12 +311,21 @@ function foyer(world,local,face){
     const [x,d]=turn(l.hx,l.hd,r,-l.side*.55,0)
     return {x,d,r,w:l.w,t:l.t,h:l.h,y:l.y}
   }
+  function handle(l,p){
+    const [x,d]=turn(p.x,p.d,p.r,-l.side*.43,0)
+    return {x,d,r:p.r,w:.055,h:.56,t:.16,y:1.15}
+  }
   const live=obstacles.slice()
   function refresh(){
     live.length=obstacles.length
     for(const l of leaves){
       const p=l.pose=pose(l,phase)
-      live.push(...evidence(p))
+      const pull=handle(l,p)
+      live.push(...evidence(p),...evidence(pull))
+      if(l.pull){
+        const [x,z]=world(pull.x,-pull.d)
+        Object.assign(l.pull,{x:x+origin.x,z:z+origin.z,c:Math.cos(angle+p.r),s:Math.sin(angle+p.r)})
+      }
       if(l.group){
         l.group.position.set(p.x,0,-p.d)
         l.group.rotation.y=p.r
@@ -209,8 +338,11 @@ function foyer(world,local,face){
   }
   refresh()
   function reviewObstacles(){
-    if(!leaves.every(l=>l.group&&l.hit))return live
-    return obstacles.concat(leaves.flatMap(l=>evidence(pose(l,1))))
+    if(!leaves.every(l=>l.group&&l.hit&&l.pull))return live
+    return obstacles.concat(leaves.flatMap(l=>{
+      const p=pose(l,1)
+      return evidence(p).concat(evidence(handle(l,p)))
+    }))
   }
   function update(){
     const p=G.player?.pos
@@ -234,29 +366,30 @@ function foyer(world,local,face){
     components:[{id:'entrance',glass:true,lightSource:false},...lights.map((position,i)=>({
       id:'recess-'+i,glass:false,lightSource:true,
       light:{kind:'lamp',position,floorId:'PB',color:'#ffefd6',control:'always',groupId:id}}))],
-    splitContact:front,tickEntry:update,
+    splitContact:i=>front(i)||!!bay?.edges.has(i),tickEntry:update,
     paved(px,pz){
       const [x,z]=local(px,pz)
-      return onSlab(x,-z)
+      return onSlab(x,-z)||inWing(x,-z)
     },
     blockedAt(px,pz){
       const [x,z]=local(px,pz)
-      if(z>.3||z< -20||Math.abs(x)>15)return false
+      if(z>.3||z< -20||Math.abs(x)>25)return false
       update()
-      return blocks.some(p=>p.y-p.h/2<1.96&&contains(p,x,-z))||leaves.some(l=>contains(l.pose,x,-z))
+      return blocks.some(p=>p.y-p.h/2<1.96&&contains(p,x,-z))||leaves.some(l=>contains(l.pose,x,-z)||contains(handle(l,l.pose),x,-z))
     },
     walkAt(px,pz){
       if(floor==null)return
       const [x,z]=local(px,pz),d=-z
-      if(!onSlab(x,d))return
+      if(!onSlab(x,d)&&!inWing(x,d))return
       update()
       return d<4.25?floor-rise+.155*(1+Math.floor(d/run)):floor
     },
     mapAt(px,pz,y){
       if(floor==null)return
       const [x,z]=local(px,pz),feet=y+terrain(dx,dz)-floor
-      if(feet<-.5||feet>3.4||!inside(x,-z))return
-      return {name,building:id,plans,id:'PB',room:'Vestíbulo',x,z,planAngle:-angle,
+      const expo=inWing(x,-z)
+      if(feet<-.5||feet>3.4||(!expo&&!inside(x,-z)))return
+      return {name,building:id,plans,id:'PB',room:expo?'Exposición':'Vestíbulo',x,z,planAngle:-angle,
         obstacles:live,reviewObstacles,outline:true}
     },
     interior(b,{ground,offset,store,solid}){
@@ -276,11 +409,14 @@ function foyer(world,local,face){
         const p=l.pose,[x,z]=world(p.x,-p.d),y=offset.y+floor
         l.hit=store.add(solid(x+offset.x,z+offset.z,p.w/2,p.t/2,angle+p.r,
           y,y+p.h,'smooth',{sweepRadius:2.3,noGrip:true}))
+        const h=handle(l,p),[a,bz]=world(h.x,-h.d)
+        l.pull=store.add(solid(a+offset.x,bz+offset.z,h.w/2,h.t/2,angle+p.r,
+          y+h.y-h.h/2,y+h.y+h.h/2,'smooth',{sweepRadius:2.3,noGrip:true}))
       }
     },
     roof(b,top){return {clipped:true,height:()=>top}},
     drawElevation(b,{i,box,parent,T}){
-      if(!front(i))return false
+      if(!front(i))return !!bay?.edges.has(i)
       const base=floor??b.base+rise+.082
       b.doors.push({...door,y:base})
       for(const p of pieces){
@@ -293,6 +429,31 @@ function foyer(world,local,face){
       parent.add(root)
       const release=terrain&&bindVisitSlab(terrain,parent,[ox,oz,c,s],
         [[-4.5,4.5,4.25,12],[-8.5,8.5,12,19]])
+      const assets=[]
+      const wingRelease=bay&&terrain&&bindVisitSlab(terrain,parent,[ox,oz,c,s],
+        [[8.5,17,12,19],[17,20,15,19]])
+      if(bay){
+        const shape=new T.Shape(wing.map(([x,d])=>new T.Vector2(x,d)))
+        const deck=new T.ShapeGeometry(shape)
+        for(const y of [0,5.24]){
+          const mat=new T.MeshStandardMaterial({color:y?walnut:'#74635d',roughness:y ? .78:.34,side:T.DoubleSide})
+          const plane=new T.Mesh(deck,mat)
+          plane.rotation.x=-Math.PI/2
+          plane.position.y=y
+          root.add(plane)
+          assets.push(mat)
+        }
+        assets.push(deck)
+        for(const lit of [false,true]){
+          const geo=new T.CylinderGeometry(lit ? .147:.166,lit ? .147:.166,lit ? .024:.30,20)
+          const material=lit?new T.MeshBasicMaterial({color:0xffedc8}):
+            new T.MeshStandardMaterial({color:bronze,metalness:.58,roughness:.32})
+          const cluster=new T.InstancedMesh(geo,material,lamps.length)
+          lamps.forEach(([x,y,z],i)=>cluster.setMatrixAt(i,new T.Matrix4().makeTranslation(x,y-(lit ? .162:0),z)))
+          root.add(cluster)
+          assets.push(cluster,geo,material)
+        }
+      }
       const plaque=document.createElement('canvas')
       plaque.width=1024
       plaque.height=128
@@ -309,12 +470,39 @@ function foyer(world,local,face){
       label.position.set(2.34,3.63,-7.44)
       root.add(label)
       const covers=G.sys.rainCovers??=new Map()
-      covers.set(root,[{x:0,z:-2.75,w:6.32,t:5.5,bottom:-2.23,top:8.7},
-        {x:0,z:-8.75,w:9,t:6.5,bottom:-.22,top:5.51},
-        {x:0,z:-15.5,w:17,t:7,bottom:-.22,top:5.51}])
-      for(const [x,d,k] of seats){
+      // Four rain volumes at most. Keep the fine collision slices out of
+      // the weather selector. Overlap the portico and hall at both seams.
+      const east=bay?bay.path[0][0]:0
+      const near=bay?east:4.5,far=bay?east:8.5
+      covers.set(root,[{x:0,z:-2.8,w:6.32,t:5.6,bottom:-2.23,top:8.7},
+        {x:(near-4.5)/2,z:-8.75,w:near+4.5,t:6.8,bottom:-.26,top:5.51},
+        {x:(far-8.5)/2,z:-15.425,w:far+8.5,t:7.15,bottom:-.26,top:5.51}])
+      if(bay){
+        // Orient the last volume along the glazing. Project the actual
+        // intermediate pier too, so a slight kink cannot leave a wet strip.
+        const [a,b]=bay.path[0],[u,v]=bay.path[bay.path.length-1]
+        const r=Math.atan2(v-b,u-a),length=Math.hypot(u-a,v-b)
+        const edge=Math.min(...bay.path.map(([x,d])=>turn(0,0,-r,x-a,d-b)[1]))
+        const depth=(19-b)*Math.cos(r)+.12
+        const canopy=new T.Group()
+        canopy.position.set(a,0,-b)
+        canopy.rotation.y=r
+        root.add(canopy)
+        covers.set(canopy,[{x:(length-.15)/2,z:-(depth+edge)/2,
+          w:length+.15,t:depth-edge,bottom:-.26,top:5.49}])
+        assets.push({dispose(){covers.delete(canopy)}})
+      }
+      for(const [x,d,yaw] of seats){
+        const room={get inside(){
+          const p=G.player?.pos
+          if(!p||!origin||Math.abs(p.y-origin.y-floor)>.76)return false
+          const [u,z]=local(p.x-origin.x,p.z-origin.z)
+          if(!inside(u,-z))return false
+          const [along,back]=turn(0,0,-yaw,u-x,-z-d)
+          return Math.abs(along)<1.52&&back<=.04&&back>=-1.5
+        }}
         const [a,z]=world(x,-d)
-        addBench(parent,new T.Matrix4().makeRotationY(angle-k*Math.PI/2).setPosition(a,base,z),origin)
+        addBench(parent,new T.Matrix4().makeRotationY(angle+yaw).setPosition(a,base,z),origin,room)
       }
       const glass=new T.MeshStandardMaterial({color:0x809a9b,opacity:.32,transparent:true,
         roughness:.2,depthWrite:false})
@@ -339,6 +527,11 @@ function foyer(world,local,face){
         }
       }
       refresh()
+      if(bay)for(const x of [11,18.6]){
+        const lamp=new T.PointLight(0xffe2c2,12,7,2)
+        lamp.position.set(x,3.37,x===11?-15.5:-15.65)
+        root.add(lamp)
+      }
       for(const d of [11,17]){
         const lamp=new T.PointLight(0xffe2c2,18,9,2)
         lamp.position.set(0,4.96,-d)
@@ -347,6 +540,8 @@ function foyer(world,local,face){
       mesh.addEventListener('dispose',()=>{
         covers.delete(root)
         release?.()
+        if(wingRelease)wingRelease()
+        for(const asset of assets)asset.dispose()
         label.geometry.dispose()
         label.material.dispose()
         texture.dispose()

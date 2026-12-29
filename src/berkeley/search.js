@@ -7,8 +7,8 @@ import {regionAt} from '../musicRegions.js';
 // These are pedestrian viewpoints. Keep the actual coordinates out of labels.
 const routes=[
   ['Googleplex · Gradient Canopy','Google Visitor Experience',37.421690,-122.081055,37.4217445,-122.0807166,'google mountain view charleston east googleplex visitor experience'],
-  ['Anthropic · San Francisco','500 Howard Street',37.78857,-122.39625,37.78849,-122.39674,'anthropic claude foundry square iv soma san francisco'],
-  ['OpenAI · San Francisco','1515 Third Street',37.7697988,-122.3889828,37.7697055,-122.3889184,'openai open ai mission bay san francisco 1515 third 3rd street pierpoint lane',-.33],
+  ['Anthropic · San Francisco','500 Howard Street',37.788327914,-122.396444754,37.78840763,-122.3965062,'anthropic claude foundry square iv soma san francisco',-.18],
+  ['OpenAI · San Francisco','1515 Third Street',37.769031916,-122.389101241,37.76903406,-122.38906443,'openai open ai mission bay san francisco 1515 third 3rd street pierpoint lane',-.14],
   ['Newman Hall – Holy Spirit Parish','2700 Dwight Way',37.865654,-122.253390,37.865509,-122.253377,'newman hall holy spirit parish 2700 dwight way college avenue berkeley chapel'],
   ['Thrive City · Gatehouse','Misalignment Museum',37.767939,-122.389227,37.7679237,-122.3889185,'gatehouse misalignment museum chase center thrive city third 3rd street san francisco mission bay west plaza',-.16],
   ['Orbital · FUTUREFORMS','Pierpoint Lane · Mission Bay',37.7698751,-122.3880225,37.7698200,-122.3878670,'orbital sculpture futureforms openai pierpoint lane bridgeview way san francisco mission bay',-.22],
@@ -36,7 +36,7 @@ const routes=[
   ['USC · Doheny Memorial Library','Doheny Memorial Library',34.020351,-118.284139,34.020277,-118.283969,'university of southern california dml edward l doheny junior memorial library alumni park university park campus los angeles',-.16],
   ...davisRoutes,
   ['UC Davis · Water Tower','UC Davis Water Tower',38.534844,-121.751103,38.5350885,-121.750919,'university of california davis arboretum'],
-  ['Tibo · Mission Bay','Plaza guide · Pierpoint Lane',37.7698412,-122.3879796,37.7698412,-122.3879528,'tibo guide openai orbital plaza pierpoint san francisco',.03],
+  ['Tibo · Mission Bay','Third Street guide · 1515 Third',37.769031916,-122.389101241,37.7690493,-122.3890825,'tibo guide openai third street mission bay san francisco',.03],
   // OSM sidewalks 1213426360 and 1170889183 facing DataSF parcels 3788013 and 3775102.
   ['a16z · San Francisco','180 Townsend Street',37.77912035,-122.39227093,37.77936919,-122.39260615,'andreessen horowitz a16z sf soma san francisco 180 townsend street venture capital vc office',-.18],
   ['Accel · San Francisco','35 South Park Street',37.78170053,-122.39348250,37.78156306,-122.39331619,'accel partners sf soma san francisco 35 south park street venture capital vc office',-.24],
@@ -84,9 +84,10 @@ const routes=[
   ['JFK · John F. Kennedy International Airport','KJFK',40.6444,-73.782,40.649,-73.771,'kjfk new york aeropuerto'],
   ['LHR · London Heathrow Airport','EGLL',51.4705,-.4543,51.477,-.458,'egll london heathrow londres aeropuerto'],
   ["Living Water · St. John’s Presbyterian Church","2727 College Avenue, Berkeley",37.861172,-122.253144,37.861086,-122.25274,"livingwater church living water fellowship st johns saint john's presbyterian church center berkeley 2727 college avenue iglesia presbiteriana san juan"],
-  ['Huzhou · Wang Family Residence (Qiusong Hall)','127 Jianshe Road',30.8607774,120.1031772,30.86086095,120.10326919,'wang lumo former residence wang family heritage house home qiu song tang wanglumo 127 jianshe road wuxing zhejiang china 湖州 虬松堂 王履模 王履模故居 建设路',-.18],
+  ['Huzhou · Qiusong Hall','127 Jianshe Road',30.8607774,120.1031772,30.86086095,120.10326919,'wang lumo former residence wang family heritage house home qiu song tang wanglumo 127 jianshe road wuxing zhejiang china 湖州 虬松堂 王履模 王履模故居 建设路',-.18,undefined,'huzhou-qiusong'],
+  ['Palm Beach · Mar-a-Lago','Mar-a-Lago',26.676969,-80.036557,26.67705,-80.036929,'mar a lago maralago maro lago florida donald trump golf putting green',-.055],
   ...artRoutes
-].map(([name,title,a,b,c,d,tags,pitch,artId])=>({name,title,loc:[a,b],resume:true,artId,view:artId?{pitch,art:[c,d]}:pitch==null?true:{pitch},
+].map(([name,title,a,b,c,d,tags,pitch,artId,siteId])=>({name,title,siteId,loc:[a,b],resume:true,artId,view:artId?{pitch,art:[c,d]}:pitch==null?true:{pitch},
   yaw:Math.atan2((d-b)*Math.cos(a*Math.PI/180),a-c),key:fold(name+' '+tags+(artId?' '+t('art.'+artId+'.name',name)+' '+t('art.'+artId+'.title',title):''))}));
 export {routes as authored};
 export const officePlaces=routes.slice(0,3).map(({loc,name})=>[...loc,name,'Offices']);
@@ -145,7 +146,9 @@ function parts(text){
 const cache=new Map();
 let last=0;
 async function photon(q,signal,city){
-  let url='https://photon.komoot.io/api/?limit=12&q='+encodeURIComponent(q);
+  // Public Photon rejects lang=es. Use its English names (local fallback)
+  // consistently with reverse lookup, then localize presentation in locality.js.
+  let url='https://photon.komoot.io/api/?lang=en&limit=12&q='+encodeURIComponent(q);
   if(city){
     const {lat,lon}=city;
     url+='&lat='+lat+'&lon='+lon+'&bbox='+[lon-.1,lat-.07,lon+.1,lat+.07].map(v=>v.toFixed(3)).join(',');

@@ -73,12 +73,14 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
   const x=Math.min(...r.map(p=>p[0])),z=Math.min(...r.map(p=>p[1]))
   const room={name:label,id:id+key,kind:'hall',x,z,w:Math.max(...r.map(p=>p[0]))-x,
    d:Math.max(...r.map(p=>p[1]))-z,visitRings:[r]}
-  const f={id:key,floorLabel:key,y,building:id,estimated:true,partial:true,revision:2,
+  const f={id:key,floorLabel:key,y,building:id,estimated:true,partial:true,revision:3,
    source:'https://web-assets.sso.org.sg/documents/SSO-Open-House-Event-Guide.pdf#page=5',
    rooms:[room],doors:[],features:[],windows:[],footprints:[],furniture:[]}
   plans.push(f)
   return f
  }
+ // Keep the street opening, map exit and contact registration on one ID.
+ door.id=id+'-lawn'
  const atrium=level('1',0,'Atrium',[[-half,back],[half,back],[half,-7.5],[8,-7.5],[8,0],[-half,0]])
  const foyer=level('2',H,'Concert Hall Main Foyer',[[half,-15],[23,-15],[23,-2],[8,-2],[8,-7.5],[half,-7.5]])
  for(const f of plans)f.features.push({id:id+'-stair-'+f.id,connectionId:id+'-stair',
@@ -94,6 +96,10 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
    // A wall can rise through both storeys without adjoining both rooms.
    // Trim only the plan footprint, never the physical wall or obstacle.
    if(f===foyer){
+    if(hi<=H+1.4&&lo>=H&&x-w/2>=8){
+     f.furniture.push([x,z,w,t])
+     continue
+    }
     if(x+w/2<half-.01||z-t/2> -2||z+t/2< -15)continue
     const a=Math.max(-15.2,z-t/2),b=Math.min(-1.8,z+t/2)
     if(b<=a)continue
@@ -110,14 +116,25 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
  const pane=(x,z,w,lo,hi)=>{panes.push({x,z,w,lo,hi});wall(x,z,w,.045,lo,hi,null)}
  const ends=[{z:0,k:1,title:'Empress Lawn',reach:4},{z:back,k:-1,title:'Drop-off',reach:3}]
  for(const {z,k,title} of ends){
-  atrium.features.push({id:id+'-exit-'+k,kind:'exit',name:title,x:0,z,to:[],publicEntry:true,outdoors:true})
+  atrium.features.push({id:k>0?door.id:id+'-dropoff',kind:'exit',name:title,x:0,z,to:[],publicEntry:true,outdoors:true})
   atrium.doors.push([0,z,2.4,0])
   const span=k>0?Math.abs(rim[front][0]-rim[(front+1)%rim.length][0])/2:4.55
   for(const side of sides){
-   wall(side*(span+2.7)/2,z,span-2.7,.42,-2,18.6,stone)
+   if(side>0&&k>0){
+    // Two existing Empress Lawn axes line up with the upper foyer.
+    // Open the shell only above the stone sill. Avoid a second pane
+    // in the inner wall. Recess depths and glazing are estimates.
+    const width=span-2.7,mid=(span+2.7)/2
+    wall(mid,z,width,.42,-2,6,stone)
+    wall(mid,z,width,.42,11.4,18.6,stone)
+    for(const [a,b] of [[2.7,8.42],[9.78,11.42],[12.78,span]])
+     wall((a+b)/2,z,b-a,.42,6,11.4,stone)
+   }else wall(side*(span+2.7)/2,z,span-2.7,.42,-2,18.6,stone)
    pane(side*1.95,z-.12*k,1.5,0,2.85)
    for(const j of [1.23,2.66])wall(side*j,z-.12*k,.075,.09,0,2.85,iron)
-   leaves.push({k,side,z,x:side*.6,slide:0})
+   const outline={kind:'partition',points:[]}
+   atrium.footprints.push(outline)
+   leaves.push({k,side,z,x:side*.6,slide:0,outline})
    for(let i=0;i<12;i++)put(side*(span+2.7)/2,z+.23*k,span-2.7,.07,i*.46,i*.46+.4,ash)
   }
   wall(0,z,5.4,.42,4.4,18.6,stone)
@@ -130,7 +147,7 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
  slab(0,back/2,9.6,-back,0,'#655d55')
  slab(6.4,-1.5,3.2,3,0,stone)
  slab(6.4,-13.5,3.2,3,H,stone)
- slab(15.5,-8.5,15,13,H,'#ccc8be')
+ slab(15.5,-8.5,15,13,H,null)
  for(let i=0;i<30;i++){
   const z=-3-(i+.5)*.3,y=(i+1)*.16
   put(6.4,z,3.2,.3,-.15,y,i%2?stone:'#d4cbbc','thing')
@@ -141,9 +158,37 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
  }
  wall(4.89,(back-3)/2,.18,-back-3,0,12,stone)
  wall(-4.89,back/2,.18,-back,0,12,stone)
- wall(8.09,-6,.18,12,0,H,stone)
+ // Stop the stair cheek at the underside of the foyer slab. Split off
+ // the short section ahead of it so its top still meets the guard.
+ wall(8.09,-7,.18,10,0,H-.18,stone)
+ wall(8.09,-1.105,.18,1.79,0,H,stone)
  wall(7.98,-7,.12,10,H,H+1.05,stone)
- wall(15.5,-1.9,15,.2,H,11,stone)
+ // https://www.venuexplorer.com.sg/uploads/VX_VictoriaConcertHall5.jpg
+ // Marble foyer, side daylight, counter and moulded ceiling beside stalls.
+ // https://www.dbz.de/imgs/102508729_cec91dda5a.jpg
+ // Retain the spiral and both stalls approaches. No public exit here.
+ wall(15.5,-1.9,15,.2,H,6,stone)
+ wall(15.5,-1.9,15,.2,10.8,11,stone)
+ for(const [a,b] of [[8,8.42],[9.78,11.42],[12.78,23]])
+  wall((a+b)/2,-1.9,b-a,.2,6,10.8,stone)
+ for(const x of [9.1,12.1]){
+  for(const k of sides)put(x+k*.73,-1.005,.1,1.59,6,10.8,ivory)
+  put(x,-1.005,1.36,1.59,5.86,6,stone)
+  put(x,-1.005,1.36,1.59,10.8,11.4,ivory)
+  pane(x,.08,1.36,6,11.4)
+  for(const k of sides)put(x+k*.645,.155,.07,.12,6,11.4,brass)
+  put(x,.155,.055,.12,6,11.4,iron)
+  for(let n=1;n<8;n++)put(x,.15,1.22,.08,6+n*.675-.02,6+n*.675+.02,ivory)
+ }
+ // Counter footprint includes the overhang. Leave a clear visitor aisle
+ // between its face and the circular guard. No implied service interaction.
+ const counter={x:20.9,z:-6.8,w:1.08,d:4.1}
+ wall(counter.x,counter.z,counter.w,counter.d,H,H+1.06,null)
+ put(counter.x,counter.z,.87,3.89,H,H+.10,brass)
+ put(counter.x,counter.z,.96,3.98,H+.10,H+.98,ivory)
+ for(const k of sides)put(counter.x+k*.49,counter.z,.02,3.98,H+.18,H+.21,brass)
+ for(const z of [-12.9,-3.6])put(15.5,z,15,.18,10.69,11,ivory)
+ for(const x of [10.4,14,18,21.6])put(x,-8.25,.16,9.12,10.76,11,stone)
  wall(23.1,-8.5,.2,13,H,11,stone)
  wall(13.9,-15.1,18.2,.2,H,11,stone)
  slab(13.9,-7.5,18.2,15,11.18,ivory)
@@ -180,6 +225,10 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
   put(k*3.5,z,.58,2.78,.29,.32,brass)
   for(let n=-1;n<=1;n++)put(k*3.5,z+n*.926,.58,.917,.32,.52,iron)
   for(const x of [5.25,9.1,12.1]){
+   if(k>0&&x>8){
+    put(x,.32,1.77,.26,11.4,11.68,ivory)
+    continue
+   }
    put(k*x,.31,1.36,.23,6,11.4,iron)
    for(let m=-1;m<=1;m++)put(k*x+.58*m,.45,.065,.1,6,11.4,ivory)
    for(let m=0;m<8;m++)put(k*x,.45,1.34,.1,6+m*.75,6.06+m*.75,ivory)
@@ -220,7 +269,7 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
  for(const h of [9.95,10.15,10.55])put(13.99,-14.91,18.02,.2,h,h+.12,ivory)
  // Guard around the sculptural spiral. No fictitious third-floor stop.
  wall(16,-8,4.5,4.5,H,H+.9,null)
- for(const [x,z,h] of [[0,-4,5],[0,-15,7],[0,-26,7],[0,-39,5],[6.4,-10,8],[12,-11,9],[19,-6,9]]){
+ for(const [x,z,h] of [[0,-4,5],[0,-15,7],[0,-26,7],[0,-39,5],[6.4,-10,8],[12,-11,9],[20.9,-6.8,8.55]]){
   lamps.push([x,h,z])
   const ceil=x?11:12
   put(x,z,.048,.048,h,ceil,brass)
@@ -229,12 +278,21 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
  let floor,origin,terrain,last=0
  function sync(l){
   l.x=l.side*(.6+1.36*l.slide)
+  l.outline.points=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>
+   [l.x+.6*u,l.z+.045*l.k+.035*v])
   l.group?.position.set(l.x,0,l.z+.045*l.k)
   if(l.hit){
    const [x,z]=world(l.x,l.z+.045*l.k)
    l.hit.x=origin.x+x;l.hit.z=origin.z+z
   }
  }
+ for(const leaf of leaves)sync(leaf)
+ let live
+ function refresh(){
+  live=obstacles.concat(leaves.map(l=>[l.x,0,l.z+.045*l.k,1.2,2.8,.07]))
+  plans[0]={...atrium}
+ }
+ refresh()
  function tick(init=false){
   const p=G.player?.pos
   if(!origin||!p)return
@@ -242,11 +300,16 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
   if(init!==true&&dt<.004)return
   last=now
   const [x,z]=local(p.x-origin.x,p.z-origin.z)
+  let changed=false
   for(const l of leaves){
    const open=Math.abs(p.y-origin.y-floor)<2.7&&Math.hypot(x,z-l.z)<3.8
-   l.slide=init===true?Number(open):Math.max(0,Math.min(1,l.slide+(open?1:-1)*dt*4))
+   const next=init===true?Number(open):Math.max(0,Math.min(1,l.slide+(open?1:-1)*dt*4))
+   if(next===l.slide)continue
+   l.slide=next
    sync(l)
+   changed=true
   }
+  if(changed)refresh()
  }
  function route(x,z){
   if(z<back||z>0)return
@@ -287,7 +350,7 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
    tick()
    const h=route(x,z)
    if(h==null&&!apron(x,z)&&inside(x,z))return true
-   if(leaves.some(l=>Math.abs(x-l.x)<.6&&Math.abs(z-l.z-.045*l.k)<.04))return true
+   if(leaves.some(l=>Math.abs(x-l.x)<.6&&Math.abs(z-l.z-.045*l.k)<.035))return true
    return contacts.some(p=>p.type==='wall'&&p.lo<(h??0)+1.8&&p.hi>(h??0)+.13&&
     Math.abs(x-p.x)<p.w/2&&Math.abs(z-p.z)<p.t/2)
   },
@@ -300,9 +363,9 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
   mapAt(a,d,y){
    if(floor==null)return
    const [x,z]=local(a,d),h=route(x,z),feet=y+terrain(X,Z)-floor
-   if(h==null||z>-.16||z<back+.16||feet<h-.65||feet>h+2.3)return
-   const f=h>H/2?foyer:atrium
-   return {name,plans,id:f.id,room:f.rooms[0].name,x,z,planAngle:-angle,obstacles,outline:true}
+   if(h==null||z>=0||z<=back||feet<h-.65||feet>h+2.3)return
+   const f=(x>8||(x>half&&z<=-7.5))?foyer:atrium
+   return {name,plans,id:f.id,room:f.rooms[0].name,x,z,planAngle:-angle,obstacles:live,outline:true}
   },
   interior(b,{ground,offset,store,solid,tri}){
    terrain=ground;origin=offset
@@ -326,13 +389,23 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
    }
    b.doors.push({...door,y:floor})
    const [a,d]=world(0,back)
-   b.doors.push({x:a,z:d,length:2.4,normal:angle+Math.PI,y:floor})
+   b.doors.push({id:id+'-dropoff',x:a,z:d,length:2.4,normal:angle+Math.PI,y:floor})
    if(!store||!offset)return
    const hit=(x,z,w,t,lo,hi,type,extra={})=>{
     const [p,q]=world(x,z),y=offset.y+floor
     return store.add(solid(p+offset.x,q+offset.z,w/2,t/2,angle,y+lo,y+hi,type,{noGrip:true,...extra}))
    }
-   for(const p of contacts)hit(p.x,p.z,p.w,p.t,p.lo,p.hi,p.type==='wall'?'smooth':p.type)
+   for(const p of contacts)hit(p.x,p.z,p.w,p.t,p.lo,p.hi,p.type==='wall'?'smooth':p.type,
+    p.type==='thing'?{stair:true}:{})
+   for(const e of ends){
+    const heights=e.grid.flat()
+    hit(0,e.z+e.k*e.reach/2,3.3,e.reach,Math.min(...heights)-.18,Math.max(...heights),'smooth',{
+     sampleTop(a,d){
+      const [x,z]=local(a-offset.x,d-offset.z)
+      return offset.y+grade(Math.max(-1.65,Math.min(1.65,x)),e.z+e.k*Math.max(0,Math.min(e.reach,e.k*(z-e.z))))
+     }
+    })
+   }
    for(const r of holes)r.forEach((pt,n)=>{
     const [x,z]=pt,[u,v]=r[(n+1)%r.length]
     store.add(solid(offset.x+(x+u)/2,offset.z+(z+v)/2,Math.hypot(x-u,z-v)/2,.08,
@@ -366,7 +439,13 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
     {x:15.5,z:-8.5,w:15,t:13,bottom:H-.18,top:11.18}])
    for(const [x,z,r] of benches){
     const [p,q]=world(x,z)
-    addBench(parent,new T.Matrix4().makeRotationY(angle+r).setPosition(p,y,q),origin)
+    const seating={get inside(){
+     const pos=G.player?.pos
+     if(!pos||!origin||Math.abs(pos.y-origin.y-y)>.65)return false
+     const [a,b]=local(pos.x-origin.x,pos.z-origin.z)
+     return route(a,b)===0&&Math.abs(b-z)<2.4&&Math.abs(a)<=Math.abs(x)+.06
+    }}
+    addBench(parent,new T.Matrix4().makeRotationY(angle+r).setPosition(p,y,q),origin,seating)
    }
    const plane=new T.PlaneGeometry(),cube=new T.BoxGeometry(),dial=new T.CircleGeometry(1,48)
    const glass=new T.MeshStandardMaterial({color:0xb2d8e4,transparent:true,opacity:.23,
@@ -432,7 +511,8 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
    marble.generateMipmaps=true;marble.minFilter=T.LinearMipmapLinearFilter
    marble.magFilter=T.LinearFilter;marble.needsUpdate=true
    const polish=new T.MeshStandardMaterial({map:marble,roughness:.34})
-   mesh(root,plane,polish,15.5,H+.004,-8.5,15,13,1).rotation.x=-Math.PI/2
+   mesh(root,cube,polish,15.5,H-.09,-8.5,15,.18,13)
+   mesh(root,cube,polish,counter.x,H+1.02,counter.z,counter.w,.08,counter.d)
    const halo=new T.RingGeometry(2.11,2.24,80)
    mesh(root,halo,glow,16,H+.011,-8,1,1,1).rotation.x=-Math.PI/2
    // Bronze perforated spiral around the well, beneath the foyer ceiling.

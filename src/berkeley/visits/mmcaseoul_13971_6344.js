@@ -12,7 +12,12 @@
 // https://architecture-tour.com/image/world-korea-national-museum-of-modern-and-contemporary-art-seoul_image57.jpg
 // https://mir-s3-cdn-cf.behance.net/project_modules/fs/9aee2545782251.583d21417492d.png
 // High confidence in footprint and relationships. Height, door mechanism,
-// bench spacing, desk profile and paving estimated. Cafe approach only.
+// bench spacing, desk profile and paving estimated. 1F Terarosa.
+// https://www.mmca.go.kr/seoul/facilityInfo/terarosa.do
+// https://www.terarosa.com/store/detail/?id=8
+// https://kr.trip.com/moments/detail/seoul-234-13403623/
+// https://note.com/gyozainu/n/n546a909795e5
+// https://seoulcultureclub.com/en/place/terarosa-mmca-seoul
 // No WC interior, west link, Seoul Box, escalator or gallery access here.
 import {handmade} from '../handmade.js'
 import {addBench} from '../../benches.js'
@@ -47,7 +52,7 @@ function museum(world,local,ring){
   const [dx,dz]=world(0,0)
   const door={x:dx,z:dz,length:2.16,normal:angle,primary:true}
   const seats=[],pieces=[],blocks=[],panes=[],doors=[],rooms=[],features=[],lights=[]
-  const plan={building:id,id:'G',floorLabel:'1F',revision:2,y:0,estimated:true,partial:true,
+  const plan={building:id,id:'G',floorLabel:'1F',revision:3,y:0,estimated:true,partial:true,
     source:'https://www.mmca.go.kr/assetGwanEng/images/contents/seoul/1f_img_pc.png',
     rooms,features,doors,footprints:[],furniture:[],windows:[]}
   const plans=[plan]
@@ -56,6 +61,7 @@ function museum(world,local,ring){
     rooms.push({id:key,x:x-w/2,z:-b,w,d:b-a,kind,name:label})
   }
   room('lobby',-8.6,0,41.6,13.2,'Exhibition lobby')
+  room('terarosa',-42.9,0,27,13.2,'Terarosa Coffee')
   const locate=(x,d)=>rooms.find(r=>x>=r.x&&x<=r.x+r.w&&-d>=r.z&&-d<=r.z+r.d+.0001)
   function add(x,d,y,w,h,t,color,solid=false,yaw=0){
     const row={x,z:-d,y,w,h,t,color,yaw}
@@ -75,52 +81,140 @@ function museum(world,local,ring){
     const [x,z]=rim[i],[u,v]=rim[(i+1)%rim.length]
     return Math.abs(z)<.65&&Math.abs(v)<.65&&Math.min(x,u)>-30.5&&Math.max(x,u)<13.4
   }
-  add(-8.6,6.6,-.7,41.6,1.4,13.2,'#55575a')
+  add(-8.6,6.6,-2,41.6,4,13.2,'#55575a')
   for(let x=-29;x<12;x++)add(x,6.6,.003,.012,.006,13.2,trim)
   for(let d=1;d<13;d++)add(-8.6,d,.003,41.6,.006,.012,trim)
   add(-8.6,6.6,9.26,41.6,.24,13.2,plaster)
-  wall(-8.6,13.2,41.8,.23,9.3)
-  for(const x of [-29.4,12.2])wall(x,6.6,.21,13.2,9.3)
+  wall(-8.55,13.085,41.5,.23,9.14)
+  wall(12.095,6.565,.21,12.81,9.14)
+  add(-29.245,6.565,6.43,.31,5.42,12.81,plaster,true)
+  add(-29.195,6.565,3.6,.21,.24,12.81,plaster,true)
   // The garden side drops to a lower soffit over the row of benches.
   add(-8.51,0,6.63,42.44,6.74,.32,plaster,true)
-  add(-8.6,1.33,3.4,41.6,.28,2.7,plaster,true)
-  add(-8.6,2.65,6.25,41.6,5.86,.15,plaster,true)
+  add(-8.55,1.3675,3.4,41.08,.28,2.415,plaster,true)
+  add(-8.55,2.65,6.2,41.08,5.88,.15,plaster,true)
   for(const [a,b,n] of [[-29.4,-1.08,14],[1.08,12.2,6]]){
     const w=(b-a)/n
     for(let k=0;k<n;k++){
       const x=a+(k+.5)*w
-      add(x,0,1.64,w,3.28,.05,glass,true)
+      add(x,0,1.63,w,3.26,.05,glass,true)
       add(x,0,1.14,w,.027,.063,'#d9e0dd')
-      add(x-w/2,0,1.64,.058,3.28,.1,trim)
+      add(x-w/2,0,1.63,.058,3.26,.1,trim)
       plan.windows.push([x,0,w,0])
     }
-    add(b,0,1.64,.06,3.28,.1,trim)
+    add(b,0,1.63,.06,3.26,.1,trim)
     add((a+b)/2,0,.066,b-a,.13,.11,trim)
   }
-  for(const [x,w] of [[-29.56,.32],[12.45,.5]])wall(x,0,w,.25,3.3)
+  for(const [x,w] of [[-29.75,.3],[12.45,.5]])wall(x,0,w,.25,3.3)
   add(0,.34,2.96,4.8,.6,.21,trim,true)
   add(0,-1,3.26,5.1,.16,2.42,'#717578',true)
   for(const k of signs){
     add(k*2.45,-1,1.6,.07,3.2,2.1,glass,true)
     add(k*2.45,-2,1.6,.09,3.2,.09,trim)
   }
+  function bench(x,d,y=0,reverse=false){
+    seats.push({x,d,y,reverse})
+    add(x,d,y+.4075,1.96,.105,.58,oak)
+    for(const k of signs)add(x+.88*k,d,y+.1775,.13,.355,.56,oak)
+    blocks.push({x,z:-d,y:y+.23,w:1.96,h:.46,t:.58,yaw:0})
+  }
+  // The lobby end screen is open at the aisle. Two framed lights beside
+  // it look through to the display, with a continuous sill below each.
+  const graphite='#323236',metal='#66605b',linen='#e0cfac'
+  const end=-56.4,join=-29.4,mid=(end+join)/2,span=join-end
+  const ceiling=3.48,aisle=5.7,clear=2.6
+  const left=aisle-clear/2,right=aisle+clear/2
+  gap(join,aisle,clear,true)
+  marker('order',-35,8.55,'service','Order')
+  add(mid,6.6,-2,span,4,13.2,'#78746f')
+  add(mid+.05,6.6,ceiling+.12,span+.1,.24,13.2,graphite)
+  wall(end+.1,6.6,.2,13.2,ceiling,graphite)
+  for(const d of [.1,13.1])wall(mid,d,span-.4,.2,ceiling,graphite)
+  for(const d of [.1,13.1])wall(join-.15,d,.1,.2,ceiling,graphite)
+  const screen=(a,b,lo,hi,color=graphite)=>add(join,(a+b)/2,(lo+hi)/2,.2,hi-lo,b-a,color,true)
+  screen(0,.72,0,ceiling)
+  screen(2.68,3.24,0,ceiling)
+  screen(3.91,left,0,ceiling)
+  screen(left,right,2.94,ceiling)
+  screen(right,13.2,0,ceiling)
+  for(const [a,b] of [[.72,2.68],[3.24,3.91]]){
+    screen(a,b,0,1.05)
+    screen(a,b,2.08,ceiling)
+    add(join,(a+b)/2,1.565,.036,1.03,b-a,glass,true)
+    plan.windows.push([join,-(a+b)/2,0,b-a])
+  }
+  // Threshold flush with the hall. Slatted ceiling, recessed spots.
+  for(let i=0;i<66;i++)add(end+.4+i*.4,6.6,ceiling-.08,.14,.16,12.8,linen)
+  const cafeLights=[]
+  for(const x of [-32.2,-38.2,-44.2,-50.2,-54.2])for(const d of [2.6,6,10.7]){
+    add(x,d,3.38,.14,.2,.17,trim)
+    add(x,d,3.26,.12,.04,.15,LANTERN)
+    if(d===6)cafeLights.push(lights.length)
+    lights.push([x,3.24,-d])
+  }
+  // Espresso bar. Keep the glazed case in its own section, alongside
+  // the pickup top. The aisle remains open all the way to the book wall.
+  add(-35,9.6,.46,8,.92,1.34,'#365451',true)
+  add(-35,9.6,.96,8.08,.08,1.46,metal,true)
+  for(const x of [-37.8,-36.6]){
+    add(x,9.7,1.23,.94,.46,.54,trim,true)
+    add(x,9.39,1.35,.86,.11,.08,metal)
+    for(const k of signs)add(x+.21*k,9.38,1.22,.055,.15,.055,trim)
+  }
+  for(const d of [9,10.2])add(-33.3,d,1.31,3.42,.62,.024,glass,true)
+  for(const x of [-35,-31.6])add(x,9.6,1.31,.02,.62,1.176,glass,true)
+  add(-33.3,9.6,1.635,3.42,.03,1.224,glass,true)
+  for(const y of [1,1.31]){
+    add(-33.3,9.6,y+.015,3.36,.03,1.15,oak)
+    for(let j=0;j<8;j++)add(-34.7+j*.4,9.55,y+.09,.29,.12,.39,j%2?'#b5723f':'#d6a166')
+  }
+  // Shared reading island and wall stacks. Different spine heights and
+  // alternating bays painted into the existing static batch.
+  const bindings=['#805049','#4e8582','#c6ac76','#a5afbc','#735465','#dad4bd']
+  function books(x,d,y,n){
+    for(let j=0;j<n;j++){
+      const h=.25+.022*((j*7+n)%5)
+      add(x+.143*(j-(n-1)/2),d,y+h/2,.132,h,.24,bindings[(j*5+n)%6])
+    }
+  }
+  add(-47,9.65,.41,9,.82,.42,graphite,true)
+  for(const y of [0,.41]){
+    add(-47,9.12,y+.02,9,.04,.64,metal,true)
+    for(let j=0;j<6;j++)books(-50.75+j*1.5,9.05,y+.04,9)
+  }
+  add(-47,9.35,.86,9.12,.08,1.28,oak,true)
+  add(-47,12.72,1.29,12,2.58,.56,graphite,true)
+  for(let j=0;j<5;j++){
+    const y=.43+j*.44
+    add(-47,12.30,y-.025,12,.05,.28,metal,true)
+    for(let k=0;k<8;k++)books(-52.25+k*1.5,12.30,y,8)
+  }
+  // Short raised reading deck with one exposed 13 cm rise. Long return
+  // around the outer end of the island, without a step in the order route.
+  const deck={x:-47,d:11.15,w:12,t:2.58,h:.13}
+  add(deck.x,deck.d,deck.h/2,deck.w,deck.h,deck.t,oak)
+  const onDeck=(x,d)=>Math.abs(x-deck.x)<=deck.w/2&&Math.abs(d-deck.d)<=deck.t/2
+  for(const x of [-51,-48.4,-45.8,-43.2])bench(x,11.65,deck.h,true)
+  for(const x of [-51,-47,-43,-36,-32]){
+    bench(x,1.08,0)
+    add(x,2.3,.355,.21,.71,.21,metal,true)
+    add(x,2.3,.75,1.84,.08,.78,oak,true)
+  }
+
   // Open lobby, walnut slab seats and recessed black ticket desk.
   for(const x of [-26,-22.4,-18.8,-15.2,-11.6,-8,-4.4,4.4,8,10.8]){
-    seats.push(x)
-    add(x,1.09,.407,1.96,.105,.58,oak)
-    for(const k of signs)add(x+.88*k,1.09,.18,.13,.36,.56,oak)
-    blocks.push({x,z:-1.09,y:.23,w:1.96,h:.46,t:.58,yaw:0})
+    bench(x,1.09)
   }
   add(-16.75,10.22,.53,7.2,1.06,1.45,trim,true)
   add(-16.75,10.22,1.09,7.33,.07,1.53,'#66676a')
-  add(-16.75,13,1.83,8.1,3.66,.2,'#404145')
+  add(-16.75,12.87,1.83,8.1,3.66,.2,'#404145')
   for(let k=-1;k<=1;k++){
     const x=-16.75+k*2.45
     add(x,10.45,1.26,.07,.28,.09,trim)
     add(x,10.45,1.49,.57,.33,.065,'#191d20')
-    add(x,12.84,2.77,2.37,1.07,.15,trim)
-    add(x,12.75,2.77,2.28,.98,.046,LANTERN)
-    for(let j=0;j<4;j++)add(x-.19,12.71,2.97-j*.14,1.45-j*.15,.045,.028,trim)
+    add(x,12.695,2.77,2.37,1.07,.15,trim)
+    add(x,12.597,2.77,2.28,.98,.046,LANTERN)
+    for(let j=0;j<4;j++)add(x-.19,12.56,2.97-j*.14,1.45-j*.15,.045,.028,trim)
   }
   for(const x of [-26,-20,-14,-8,-2,4,10])for(const d of [3.8,11.6]){
     lights.push([x,9.04,-d])
@@ -179,7 +273,7 @@ function museum(world,local,ring){
     tickEntry:update,
     paved(px,pz,r=0){
       const [x,z]=local(px,pz)
-      return x>=-29.4-r&&x<=12.2+r&&z>=-13.2-r&&z<=r||
+      return x>=end-r&&x<=12.2+r&&z>=-13.2-r&&z<=r||
         Math.abs(x)<4.5+r&&z>=0&&z<16+r||
         x>=-29-r&&x<=0&&z>=5-r&&z<=9+r
     },
@@ -199,9 +293,9 @@ function museum(world,local,ring){
     walkAt(px,pz){
       if(floor==null)return
       const [x,z]=local(px,pz)
-      if(Math.abs(x)>31||z>7||z< -37)return
+      if(x<end||x>31||z>7||z< -37)return
       update()
-      if(locate(x,-z))return floor
+      if(locate(x,-z))return floor+(onDeck(x,-z)?deck.h:0)
       if(z>=0&&z<7&&Math.abs(x)<4.5)return floor+(terrain(px,pz)-floor)*z/7
     },
     mapAt(px,pz,y){
@@ -214,13 +308,15 @@ function museum(world,local,ring){
     interior(b,{ground,store,offset,solid}){
       terrain=ground
       floor=ground(dx,dz)+.07
-      for(const x of [-29,-20,-10,0,12])for(const z of [0,-7,-13])
+      for(const x of [end,-50,-44,-38,-32,-29,-20,-10,0,12])for(const z of [0,-4,-7,-10,-13])
         floor=Math.max(floor,ground(...world(x,z))+.045)
       origin=offset
       if(!store)return
+      const [a,bz]=world(deck.x,-deck.d),level=offset.y+floor
+      store.add(solid(a+offset.x,bz+offset.z,deck.w/2,deck.t/2,angle,level,level+deck.h,'wall',{noGrip:true,stair:true}))
       for(const p of blocks){
         const [x,z]=world(p.x,p.z),y=offset.y+floor+p.y
-        store.add(solid(x+offset.x,z+offset.z,p.w/2,p.t/2,angle+p.yaw,y-p.h/2,y+p.h/2,'wall'))
+        store.add(solid(x+offset.x,z+offset.z,p.w/2,p.t/2,angle+p.yaw,y-p.h/2,y+p.h/2,'wall',{noGrip:true}))
       }
       for(const leaf of moving){
         const [x,z]=world(leaf.x,leaf.z),y=offset.y+floor
@@ -255,15 +351,18 @@ function museum(world,local,ring){
         band(-4.5,0,9,16,8,32)
         band(-29,5,24.5,4,22,8)
       }
-      if(origin)for(const x of seats){
-        const [a,b]=world(x,-1.09)
-        addBench(parent,new T.Matrix4().makeRotationY(angle+Math.PI).scale(new T.Vector3(1,.885,1)).setPosition(a,base,b),origin)
+      if(origin)for(const {x,d,y,reverse} of seats){
+        const [a,b]=world(x,-d)
+        addBench(parent,new T.Matrix4().makeRotationY(reverse?angle:angle+Math.PI).scale(new T.Vector3(1,.885,1)).setPosition(a,base+y,b),origin)
       }
       for(const [title,u,z,h,w] of [['MMCA SEOUL',0,.18,4.36,5.8],['Tickets',-16.75,-9.47,.72,3]]){
         const [a,b]=world(u,z)
         labels.push({name:title,engraved:true,theme:{tint:z>0?trim:plaster},plaque:base+h,
           letterHeight:.24,projection:.02,front:{a,c:b,nx:s,nz:c,l:w}})
       }
+      const [tx,tz]=world(join+.11,-3.54)
+      labels.push({name:'TERAROSA COFFEE',engraved:true,theme:{tint:plaster},plaque:base+.86,
+        letterHeight:.105,projection:.012,front:{a:tx,c:tz,nx:c,nz:-s,l:1.54}})
       const root=new T.Group()
       root.position.set(dx,base,dz)
       root.rotation.y=angle
@@ -290,9 +389,9 @@ function museum(world,local,ring){
           group.add(mesh)
         }
       }
-      for(const n of [3,10]){
+      for(const n of [3,10,cafeLights[1],cafeLights[3]]){
         const [x,y,z]=lights[n]
-        const light=new T.PointLight(0xffe2b9,34,13,2)
+        const light=new T.PointLight(0xffe2b9,n<14?34:14,n<14?13:8,2)
         light.position.set(x,y-.16,z)
         root.add(light)
       }

@@ -14,14 +14,17 @@ const gold='#d5a14e',blue='#28364d',wood='#543327',bronze='#425958'
 const sides=[-1,1]
 // Rue de Châteaudun, IMG_0692. Street datum is one stair flight below
 // the portico. Keep the existing clear span between the two iron screens.
-const tubs=sides.flatMap(k=>[5,10].map(x=>[k*x,4.45,1.28,1.28,.98]))
-const screens=sides.map(k=>[k*10.24,3.68,6.54,.07,1.6])
+// Paris.fr, Sept 2025: four tree boxes outside the fence line.
+// The two fixed wings stop short of the street-side centre gate.
+const tubs=sides.flatMap(k=>[4.85,10.3].map(x=>[k*x,5.15,1.44,1.44,1.04]))
+const screens=sides.map(k=>[k*7.8,3.91,11.4,.12,1.93])
+const pulpitZ=-32.76 // between the fifth and sixth column axes
 const forecourt=[...tubs,...screens]
 const portals=[[-9.6,2.15,3.7],[0,3.45,6.5],[9.6,2.15,3.7]]
 // Art, Culture et Foi Paris, Notre-Dame-de-Lorette, chapels and glazing.
 // The sacristy is the only pictorial window. Keep public panes translucent.
 // map-ref: q1710369-paris-f1
-const lamps=sides.flatMap(side=>[44,49].map(d=>[side*4.25,3.5,-d]))
+const lamps=[...sides.flatMap(side=>[44,49].map(d=>[side*4.25,3.5,-d])),[0,4.15,-11.45]]
 const votives=[[-14.63,1.14,-46.6],[14.63,1.14,-46.6],[13.82,1.09,-13.57]]
 const saints=[['Sainte Geneviève','Saint Philibert','Saint Étienne'],
   ['Saint Hippolyte','Saint Hyacinthe','Sainte Thérèse d’Avila']]
@@ -58,6 +61,7 @@ function lorette(world,local){
   function room(key,x,front,w,d,label,kind='hall'){
     rooms.push({id:key,x:x-w/2,z:-front-d,w,d,name:label,kind})
   }
+  room('apron',0,-6,27,2.4,name)
   room('steps',0,-3.6,27,3.2,name,'stairs')
   room('porch',0,-.4,24.8,5.9,name)
   room('vest',0,5.5,24.8,2.9,t('stanford.vest','Vestibule'))
@@ -65,7 +69,7 @@ function lorette(world,local){
   room('bapteme',13.9,8.4,4.5,6.6,'Chapelle du Baptême')
   room('nave',0,15,12,29,t('stanford.nave','Nave'))
   room('cross',0,44,22,8,name)
-  room('choir',0,52,10,12,t('stanford.chancel','Chancel'))
+  room('choir',0,52,10,6,t('stanford.chancel','Chancel'))
   for(const k of sides){
     room('aisle'+k,k*8.875,15,5.75,29,t('stanford.aisle','Aisle'))
     for(const [i,d] of [15,25.5,34.5].entries()){
@@ -75,7 +79,11 @@ function lorette(world,local){
     for(let n=0;n<8;n++)for(const x of [6,11.75])posts.push([k*x,-18-n*3.28,1,1])
     for(const x of [5.45,10.55])for(const z of [-44,-51.8])posts.push([k*x,z,1.85,1.85])
     for(const x of [2.05,6.12])posts.push([k*x,0,1.36,1.36])
-    for(let n=0;n<20;n++)if(n!==10)seats.push([k*3.12,-17.8-n*1.22,3.9,.49])
+    for(let n=0;n<20;n++)if(n!==10){
+      const z=-17.8-n*1.22,short=k>0&&Math.abs(z-pulpitZ)<1.18
+      const w=short?2.925:3.9
+      seats.push([k*(1.17+w/2),z,w,.49])
+    }
     for(const z of altars)blocks.push([k*15.36,z,1.2,2.5,1])
     blocks.push([k*10.7,-52.2,11.1,.6,10],[k*5.2,-58,.55,12,12],
       [k*13.9,-14.9,4.5,.44,10],[k*5.95,-11.65,.52,6.5,9],
@@ -84,7 +92,13 @@ function lorette(world,local){
       for(const z of [-9.45,-13.85])blocks.push([11.65,z,.42,2.2,9.8])
     }else blocks.push([-11.65,-11.65,.42,6.5,9.8])
   }
-  blocks.push(font,...votives.map(([x,y,z])=>[x,z,.52,.52,y-.16]),[0,-55.8,4,1.55,1.1],[0,-63.5,10,.5,10])
+  // Public nave below the organ loft. The paired supports are on
+  // either side of the centre route, never in front of the portal.
+  for(const k of sides)posts.push([k*1.88,-14.35,.93,.93])
+  const joinery=[[5.95,pulpitZ,.6,2.17,5.9],[6.97,pulpitZ,1.44,5.76,2.95],
+    [5.18,pulpitZ,.99,1.57,3.65]]
+  const fixtures=lamps.slice(0,4).map(([x,,z])=>[x,z,.58,.58,3.5])
+  blocks.push(font,...votives.map(([x,y,z])=>[x,z,.52,.52,y-.16]),[0,-55.8,4,1.55,1.1],[0,-58.12,10,.12,15.1])
   const front=[]
   let end=-12.4
   for(const [a,w] of portals){
@@ -97,13 +111,13 @@ function lorette(world,local){
   const perimeter=sides.flatMap(k=>[[k*16.2,-31.2,.5,45.6,10],
     [k*14.6,-53,3.6,2,10],[k*13.4,-58.6,.5,10.8,10],[k*6.85,-64,13.7,.5,10]])
   const leaves=portals.flatMap(([x,w])=>sides.map(k=>[x+k*(w/2-.08),-5.15,.12,w*.5]))
-  const walls=[...front,...blocks,...posts,...seats,...leaves,...perimeter,...forecourt]
-  const plan={building:id,id:'1',revision:3,y:rise,rooms,furniture:walls.map(a=>a.slice(0,4)),
+  const walls=[...front,...blocks,...posts,...seats,...leaves,...perimeter,...forecourt,...joinery,...fixtures]
+  const plan={building:id,id:'1',revision:4,y:rise,rooms,furniture:walls.map(a=>a.slice(0,4)),
     doors:[...portals.map(([x,w])=>[x,-5.5,w-.28,0]),[11.65,-11.65,0,2.2],
       ...sides.map(k=>[k*11.48,-48,0,5.8])],
     features:portals.map(([x])=>({id:'exit'+x,kind:'exit',name,x,z:-5.5,outdoors:true,to:[]}))}
   const locate=(x,z)=>rooms.find(r=>x>=r.x&&x<=r.x+r.w&&z>=r.z&&z<=r.z+r.d+.0001)
-  let datum,origin
+  let datum,origin,apron
   return {id,door,entryId:id,approach:13,pitch:-.16,wall(){},
     components:[{id:'windows',glass:true,lightSource:false},{id:'masonry',glass:false,lightSource:false},
       ...[...lamps,...votives].map((position,n)=>({id:'lamp'+n,glass:false,lightSource:true,
@@ -115,11 +129,13 @@ function lorette(world,local){
     walkAt(px,pz){
       if(datum==null)return
       const [x,z]=local(px,pz),r=locate(x,z)
-      if(r)return datum+(r.kind==='stairs'?rise*Math.min(8,Math.ceil((3.6-z)/.4))/8:rise)
+      if(!r)return
+      if(r.id==='apron')return datum+(apron??0)*(z-3.6)/2.4
+      return datum+(r.kind==='stairs'?rise*Math.min(8,Math.ceil((3.6-z)/.4))/8:rise)
     },
     blockedAt(px,pz){
       const [x,z]=local(px,pz)
-      if(Math.abs(x)>17||z>5.1||z< -70)return false
+      if(Math.abs(x)>17||z>6||z< -70)return false
       if(z< -52&&Math.abs(x)>5.2&&Math.abs(x)<13.4&&z> -64)return true
       return walls.some(([a,b,w,d])=>Math.abs(x-a)<w/2&&Math.abs(z-b)<d/2)
     },
@@ -128,16 +144,22 @@ function lorette(world,local){
       // and three clear spans in the shared collision list instead.
       return true
     },
-    interior(b,{store,offset,solid}){
+    interior(b,{store,offset,solid,ground}){
       datum=b.base
       origin=offset
+    apron=ground(...world(0,6))-datum
       if(!store)return
       function contact(x,z,w,d,h=9,lo=0){
         const [u,v]=world(x,z),y=offset.y+datum+rise
         store.add(solid(offset.x+u,offset.z+v,w/2,d/2,angle,y+lo,y+h,'wall'))
       }
-      for(const a of [...front,...blocks,...posts,...perimeter])contact(...a)
-      for(const [x,z,w,d,h] of forecourt)contact(x,z,w,d,h-rise,-rise)
+      for(const a of [...front,...blocks,...posts,...perimeter,...joinery,...fixtures])contact(...a)
+      contact(0,-10,12,9,9,8.4)
+      contact(0,-11.45,1.35,1.35,8.4,3.83)
+      for(const [x,z,w,d,h] of forecourt){
+        const base=apron*(z-3.6)/2.4-rise
+        contact(x,z,w,d,h+base,base-.23)
+      }
       for(const a of seats)contact(...a,.88)
       for(const [x,w,h] of portals)contact(x,-5.5,w,.56,10,h)
       for(const a of leaves)contact(...a,Math.abs(a[0])<3?6.5:3.7)
@@ -155,14 +177,14 @@ function lorette(world,local){
     drawElevation(b,kit){
       if(kit.i===0){
         b.doors.push(...entries)
-        draw(kit,world,b.base+rise,origin,{front,blocks,posts,seats})
+        draw(kit,world,b.base+rise,origin,{front,blocks,posts,seats,apron:apron??0})
       }
       return true
     }
   }
 }
 
-function draw({T,parent,night,signs},world,floor,origin,{front,blocks,posts,seats}){
+function draw({T,parent,night,signs},world,floor,origin,{front,blocks,posts,seats,apron}){
   const batches=new Map()
   function put(kind,x,y,z,w,h,d,color,roll=0,yaw=0){
     if(!batches.has(kind))batches.set(kind,[])
@@ -187,22 +209,35 @@ function draw({T,parent,night,signs},world,floor,origin,{front,blocks,posts,seat
   for(const k of sides){
     for(const x of [5.55,11.55])box(k*x,.012,-30,.17,.022,43,blue)
   }
-  for(const [x,z,w,d,h] of tubs){
-    box(x,h/2-rise,z,w,h,d,shadow)
+  // The same toe, grade and tread widths feed walkAt and the fixed contacts.
+  for(let j=0;j<24;j++){
+    const z=3.65+j*.1
+    box(0,apron*(z-3.6)/2.4-rise-.091,z,27,.18,.101,'#aa9f90')
+  }
+  for(const [x,station,w,d,h] of tubs){
+    const z=station,lift=apron*(z-3.6)/2.4
+    const depth=rise-lift
+    box(x,h/2-depth,z,w,h,d,shadow)
     for(const k of sides){
-      box(x+k*(w/2-.045),h/2-rise,z,.09,h+.04,d+.04,slate)
-      box(x,h/2-rise,z+k*(d/2-.045),w-.18,h+.02,.09,slate)
-      box(x,h/2-rise,z+k*(d/2+.01),w-.18,h-.18,.025,wood)
+      box(x+k*(w/2-.045),h/2-depth,z,.09,h+.04,d+.04,slate)
+      box(x,h/2-depth,z+k*(d/2-.045),w-.18,h+.02,.09,slate)
+      box(x,h/2-depth,z+k*(d/2+.01),w-.18,h-.18,.025,wood)
     }
-    round(x,1.38-rise,z,.14,1.2,.14,wood)
-    bead(x,2.03-rise,z,1.43,1.57,1.43,'#486443')
+    round(x,1.38-depth,z,.14,1.2,.14,wood)
+    bead(x,2.03-depth,z,1.43,1.57,1.43,'#486443')
   }
   for(const [x,z,w,d,h] of screens){
-    for(let n=-12;n<=12;n++)box(x+n*(w-.06)/24,h/2-rise,z,.042,h,.042,slate)
-    for(const y of [.22,1.3])box(x,y-rise,z,w,d,d,slate)
+    const foot=apron*(z-3.6)/2.4-rise
+    for(let n=0;n<=56;n++){
+      const a=x+(w-.1)*(n/56-.5)
+      const thick=n%14===0
+      box(a,foot+.88,z,thick ? .083:.032,1.76,thick ? .09:.032,blue)
+      put('robe',a,foot+1.84,z,.087,.18,.087,blue)
+    }
+    for(const y of [.19,1.39,1.66])box(x,y+foot,z,w,.052,d,blue)
   }
   for(const piece of [...front,...blocks]){
-    if(piece===font)continue
+    if(piece===font||piece[1]===-58.12)continue
     const [x,z,w,d,h]=piece
     box(x,h/2,z,w,h,d,h<2?ivory:stone)
     if(h<2)box(x,h,z,w+.12,.13,d+.12,gold)
@@ -221,7 +256,7 @@ function draw({T,parent,night,signs},world,floor,origin,{front,blocks,posts,seat
     }
   }
   for(const [x,z,w] of posts){
-    const high=z===0?13:9.1
+    const high=z===0?13:z===-14.35?8.41:9.1
     if(w>1.5){box(x,high/2,z,w,high,w,stone);cornice(x,high,z,w,w);continue}
     round(x,high/2,z,w*.82,high,w*.82,ivory)
     for(const y of [.22,high-.94,high-.24])round(x,y,z,w,.22,w,stone)
@@ -446,6 +481,63 @@ function draw({T,parent,night,signs},world,floor,origin,{front,blocks,posts,seat
   cornice(0,6.85,-57.3,4.95,1.1)
   box(0,4,-57.1,.14,3.4,.14,gold)
   box(0,4.62,-57.1,1.85,.14,.14,gold)
+  // Entrance gallery seen on the return to the street. The instrument is
+  // visible above the vestibule, not a second public floor.
+  box(0,8.7,-10,12,.6,9,wood)
+  box(0,9.31,-14.45,12,.7,.23,wood)
+  for(const y of [8.42,8.97,9.64])box(0,y,-14.61,12,.074,.13,gold)
+  for(const x of [-4.2,-1.4,1.4,4.2]){
+    box(x,9.29,-14.58,2.55,.48,.052,shadow)
+    box(x,9.29,-14.62,2.42,.38,.045,wood)
+    bead(x,9.29,-14.66,.47,.26,.08,gold)
+  }
+  box(0,12.12,-13.48,7.68,5.04,1.95,wood)
+  for(const x of [-3.75,-1.25,1.25,3.75]){
+    box(x,12.07,-14.64,.42,4.76,.39,wood)
+    for(const k of sides)box(x+k*.18,12.07,-14.85,.025,4.68,.055,gold)
+    for(const y of [9.77,14.38])box(x,y,-14.64,.58,.14,.54,gold)
+  }
+  // Three pipe fields. Feet taper to the windchest beneath the mouths.
+  for(const bank of [-1,0,1])for(let i=-4;i<=4;i++){
+    const x=bank*2.5+i*.222
+    const foot=10.36+.035*(bank?4+i*bank:Math.abs(i))
+    round(x,(14.28+foot)/2,-14.63,.205,14.28-foot,.205,'#a9abb0')
+    put('robe',x,(foot+9.75)/2,-14.63,.205,foot-9.75,.205,'#aaa8a1',Math.PI)
+    box(x,foot+.05,-14.73,.131,.034,.015,blue)
+  }
+  for(const y of [14.5,14.73])box(0,y,-14.59,8.05,.13,.57,shadow)
+  for(const k of sides)box(k*1.57,15.03,-14.67,3.34,.16,.28,gold,-k*.24)
+  for(const [z,w,tint] of [[-14.7,1.24,gold],[-14.82,1.04,ivory]])bead(0,15.37,z,w,w,.22,tint)
+  for(let i=0;i<12;i++){
+    const a=i*Math.PI/6
+    box(.437*Math.sin(a),15.37+.437*Math.cos(a),-14.94,.03,.085,.025,blue,-a)
+  }
+  round(0,6.5,-11.45,.039,3.85,.039,bronze)
+  for(let i=0;i<8;i++){
+    const a=i*Math.PI/4,x=Math.cos(a),z=Math.sin(a)
+    box(x*.315,4.05,-11.45+z*.315,.655,.045,.055,gold,0,-a)
+    round(x*.6,4.14,-11.45+z*.6,.092,.19,.092,gold)
+    put('lamp',x*.6,4.32,-11.45+z*.6,.144,.258,.144,'#ffdf9d')
+  }
+  round(0,4.31,-11.45,.26,.89,.26,gold)
+
+  // Chaire between nave columns. The paired runs are part of the
+  // restricted pulpit furniture. No route onto the speaking platform.
+  const p=pulpitZ
+  box(5.95,2.94,p,.6,5.88,2.17,wood)
+  for(const [y,w,h] of [[1.04,.35,.38],[1.61,.84,.84],[2.14,1.6,.28],
+    [2.86,1.54,1.22],[3.51,1.69,.12],[5.84,2,.33],[6.08,2.14,.13]])
+    round(5.32,y,p,w,h,w,wood)
+  for(const y of [2.23,2.34,3.42,5.99])round(5.32,y,p,y>5?2.04:1.69,.05,y>5?2.04:1.69,gold)
+  for(const k of sides){
+    round(5.56,4.6,p+k*.79,.21,2.17,.21,bronze)
+    for(let j=0;j<11;j++){
+      const z=p+k*(2.75-j*.209),h=(j+1)*.205
+      box(6.97,h/2,z,1.43,h,.211,wood)
+      box(7.62,h+.44,z,.048,.88,.054,bronze)
+      box(7.62,h+.9,z,.307,.09,.078,wood,.775,k*Math.PI/2)
+    }
+  }
   // Narrow paired inlaid runners follow the clear central route. The
   // transverse strip aligns with the break in the seat banks.
   for(const k of sides){
@@ -453,9 +545,18 @@ function draw({T,parent,night,signs},world,floor,origin,{front,blocks,posts,seat
     box(k*3.31,.012,-30,.085,.021,4.48,shadow,0,Math.PI/2)
   }
   for(const [x,z,w,d] of seats){
-    box(x,.465,z,w,.11,d,wood)
-    box(x,.72,z+.21,w,.43,.085,wood)
-    for(const k of sides)box(x+k*(w/2-.14),.23,z,.13,.46,d,wood)
+    // Rush seats and narrow open backs share a single sit span per row.
+    const count=Math.round(w/.4875)
+    for(let i=0;i<count;i++){
+      const a=x-w/2+(i+.5)*w/count
+      box(a,.454,z,.45,.073,d-.06,'#cba979')
+      box(a,.834,z+.207,.46,.096,.042,wood)
+      box(a,.685,z+.207,.445,.046,.042,wood)
+      for(const k of sides){
+        box(a+k*.201,.443,z+.207,.041,.886,.043,wood)
+        box(a+k*.201,.211,z-.184,.04,.422,.04,wood)
+      }
+    }
     if(origin){
       const [u,v]=world(x,z)
       const m=new T.Matrix4().makeRotationY(angle+Math.PI)
@@ -463,7 +564,7 @@ function draw({T,parent,night,signs},world,floor,origin,{front,blocks,posts,seat
       addBench(parent,m,origin)
     }
   }
-  for(const [x,y,z] of lamps){
+  for(const [x,y,z] of lamps.slice(0,4)){
     round(x,y/2,z,.09,y,.09,bronze)
     round(x,.1,z,.58,.2,.58,bronze)
     for(const k of [-1,0,1]){
@@ -488,24 +589,24 @@ function draw({T,parent,night,signs},world,floor,origin,{front,blocks,posts,seat
       lit?new T.MeshBasicMaterial():new T.MeshLambertMaterial()
     if(lit)mat.onBeforeRender=()=>mat.color.setScalar(.87+(night?.value??0)*1.8)
     if(!lit&&!glass){
-      mat.customProgramCacheKey=()=> 'lorette-v1'
+      mat.customProgramCacheKey=()=> 'lorette-v2'
       mat.onBeforeCompile=shader=>{
         shader.uniforms.dusk=night
         shader.uniforms.candles={value:[...lamps,...votives].map(p=>new T.Vector3(...p))}
         shader.vertexShader='varying vec3 sitePos;\n'+shader.vertexShader.replace('#include <begin_vertex>',
           '#include <begin_vertex>\nsitePos=(instanceMatrix*vec4(position,1.)).xyz;')
-        shader.fragmentShader='varying vec3 sitePos; uniform vec3 candles[7]; uniform float dusk;\n'+shader.fragmentShader
+        shader.fragmentShader='varying vec3 sitePos; uniform vec3 candles[8]; uniform float dusk;\n'+shader.fragmentShader
           .replace('#include <color_fragment>',`#include <color_fragment>
             float vein=sitePos.x+sitePos.z*.49+sin(sitePos.y*7.)*.11;
             diffuseColor.rgb*=1.+.035*sin(vein*27.)+.018*cos(vein*51.);
             float joint=abs(fract(sitePos.y*2.1)-.5);
             diffuseColor.rgb*=.91+.09*smoothstep(0.,.025+fwidth(joint),joint);`)
           .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
-            for(int i=0;i<7;i++){
+            for(int i=0;i<8;i++){
               vec3 delta=sitePos-candles[i];
               float r=dot(delta,delta);
               reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,.64,.28)
-                *(i<4?mix(.65,11.,dusk):mix(.24,1.42,dusk))*max(0.,1.-r/(i<4?135.:10.))/(1.+r);
+                *(i<5?mix(.65,11.,dusk):mix(.24,1.42,dusk))*max(0.,1.-r/(i<5?135.:10.))/(1.+r);
             }`)
       }
     }

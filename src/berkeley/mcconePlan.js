@@ -15,7 +15,7 @@ export const ids=['G','1','2','3','4','5'],rise=3.32;
 export function mcconePlans(){
  return ids.map((id,n)=>{
   const rooms=[],features=[],doors=[],furniture=[],stairs=[],lifts=[];
-  const plan={id,building:'campus-slot-56-south',revision:2,floorLabel:n?'F'+n:'G',
+  const plan={id,building:'campus-slot-56-south',revision:4,floorLabel:n?'F'+n:'G',
    y:n*rise,source:source+'#page='+(18+n*2),estimated:true,excerpt:true,trainingEligible:false,
    rooms,features,doors,furniture,stairs,lifts};
   function rect(a,b,c,d,name='',key='',kind='hall'){
@@ -27,13 +27,14 @@ export function mcconePlans(){
    const [x,z]=point(px,py);
    doors.push([x,z,along?width:0,along?0:width]);
   }
-  function publicRoom(k,a,b,c,d,opening,type='Classroom',flip=false,side=false){
+  function publicRoom(k,a,b,c,d,opening,type='Classroom',flip=false,side=false,width=1.4){
    const r=rect(a,b,c,d,type+' '+k,k,type.includes('restroom')?'restroom':'room');
    r.enclosed=true;
    const px=side?b:opening,py=side?opening:flip?d:c;
-   portal(px,py,side);
+   const gap=portal(px,py,side,width);
    if(r.kind==='restroom')features.push({id:'wc-'+k,name:type,kind:'restroom',
     x:r.x+r.w/2,z:r.z+r.d/2,estimated:true});
+   return gap;
   }
   // Both stair flights and the returning half landing use the open well.
   // An ID shared by adjacent floors lets the map follow the same stairs.
@@ -85,9 +86,12 @@ export function mcconePlans(){
   }else{
    // Two long galleries and their full cross passages. Split the eastern
    // gallery around the south stair and northern stair/elevator junction.
-   rect(171,827,484,510);
-   rect(171,827,580,603);
-   rect(171,194,510,580);
+   // BEP p28. Register the seminar jambs on the ends of both
+   // galleries. The central wall return is simplified to the jamb line.
+   const southEnd=n===5?188:171;
+   rect(southEnd,827,484,510);
+   rect(southEnd,827,580,603);
+   rect(southEnd,194,510,580);
    rect(194,231,510,540);
    rect(194,245,540,580);
    rect(597,629,440,484);
@@ -103,6 +107,9 @@ export function mcconePlans(){
       features.push({id:'evac-'+name,x,z,face,kind:'exit',name:name+' exit',
         emergencyOnly:true,outdoors:true,estimated:true});
     }
+    // BEP p20. Geography's bookable room opens into the west gallery.
+    // https://geography.berkeley.edu/resources/reserve-rooms
+    publicRoom('183',212,273,429,484,259.5,'Meeting room',true);
     publicRoom('165',188,272,603,694,220);
     publicRoom('145',364,502,603,694,385);
     publicRoom('141',502,645,603,694,533);
@@ -118,16 +125,28 @@ export function mcconePlans(){
     rect(186,202,603,694);
     publicRoom('369',117,186,630,694,650,'Conference',false,true);
    }
-   if(n===5)publicRoom('575',117,171,492,614,558,'Seminar',false,true);
+   if(n===5){
+    // Two side openings, never through the centre of the presentation room.
+    publicRoom('575',117,southEnd,492,614,500,'Seminar',false,true);
+    portal(southEnd,592,true);
+   }
    const [m,a,b,end,gate,w,c,d,top,door]=[
     ['196',357,505,544,440,'146',357,505,544,375],
     ['290',341,377,544,348,'258',341,395,544,361],
     ['390',342,418,544,367,'366',342,418,544,355],
-    ['490',344,389,545,356,'Women',315,344,510,332],
+    ['490',344,389,545,353,'Women',315,344,510,324],
     ['592',340,397,545,356,'560',340,397,545,354]
    ][n-1];
    publicRoom(m,a,b,510,end,gate,"Men’s restroom");
-   publicRoom(w,c,d,top,580,door,"Women’s restroom",true);
+   publicRoom(w,c,d,top,580,door,"Women’s restroom",n!==4);
+   if(n===4){
+    // BEP p26. The unnumbered bank opens west. The separate single
+    // faces the recessed east passage. Do not infer access to 462.
+    // https://facilities.berkeley.edu/home/inclusive-restrooms
+    rect(344,389,571.5,580);
+    plan.singleDoor=publicRoom('464',344,368.5,545,571.5,352.75,
+      'Single-user restroom',true,false,1.04);
+   }
   }
   return plan;
  });

@@ -20,7 +20,7 @@ export function doeReadingRoom(...args){
  do{part=steps.next()}while(!part.done)
  return part.value
 }
-function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStore,createSolids}){
+function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStore,createSolids,prepareWindows}){
  const root=new T.Group(),rev='doe-north-dev-27',blocks=[],batches=new Map()
  const [X,Z]=site(0),base=origin.y+floor, inset=1.22, width=doeScale
  root.position.set(origin.x+X,base,origin.z+Z)
@@ -148,8 +148,11 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
    e[13]=(bottom+top)*.5
    for(const i of [1,5,9])e[i]*=scale
   }
-  const key=(below()?'below/':'')+g.uuid+':'+(strip?'stack-strip':readingLamp?'reading-lamp':pane?'glass':glow?'lit':kind||'solid')
-  if(!batches.has(key))batches.set(key,{g,mat:material(kind,pane,glow),items:[],books:[],buriedBatch:below(),strip,readingLamp,glow,pane})
+  // Separate the buried collection floors from the circulation wing.
+  // The stair, light well, lift doors and landing remain in view.
+  const stacks=section.startsWith('Main Stacks ')
+  const key=(stacks?'stacks/':below()?'below/':'')+g.uuid+':'+(strip?'stack-strip':readingLamp?'reading-lamp':pane?'glass':glow?'lit':kind||'solid')
+  if(!batches.has(key))batches.set(key,{g,mat:material(kind,pane,glow),items:[],books:[],stacks,buriedBatch:below(),strip,readingLamp,glow,pane})
   const b=batches.get(key)
   // Keep shelf solids in the base draw. Individual bindings occupy a
   // suffix of the same instance buffer, with their picking IDs alongside.
@@ -238,6 +241,7 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
    }
  `,dims)
  windows.limit([-39,-17,-31],[79,18,66])
+ prepareWindows?.(windows)
  const [,innerZ,span]=innerDoor
  windows.pane('vestibule',0,2.92,4.36,innerZ+inset,span)
  windows.pane('glade-center',0,9,13.9,sash,8.55)
@@ -983,10 +987,15 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
  yield;
  const annex=gardner({box,wall,slab,shelf,seat,plaque,zone,blocks,round,cube,ball,bindings,light,oak,cream,iron,stone,brass,dark,windows,inset})
  const lifts=installLifts({G,plans,liftBanks:physicalLiftBanks(),T,root,wall,box,zone,plaque,inset,brass,iron,oak,stone,base})
- for(const {g,mat,items,books,buriedBatch,strip,readingLamp,glow,pane} of batches.values()){
+ const stackMeshes=[]
+ function showStacks(visible){
+  for(const mesh of stackMeshes)mesh.visible=visible
+ }
+ for(const {g,mat,items,books,stacks,buriedBatch,strip,readingLamp,glow,pane} of batches.values()){
   yield;
   const baseCount=items.length,total=baseCount+books.length
   const mesh=new T.InstancedMesh(g,mat,total)
+  if(stacks){stackMeshes.push(mesh);mesh.visible=false}
   // Spread first-render instance bounds and color uploads across the same work slices.
   const tint=new T.Color(),sphere=new T.Sphere(),ids=[]
   if(!g.boundingSphere)g.computeBoundingSphere()
@@ -1064,6 +1073,7 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
   pair?.move(t)
  }
  function park(){
+  showStacks(false)
   nearDoor=false;localTravel=0
   setEntranceProgress(0)
  }
@@ -1089,6 +1099,9 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
   if(pair&&this.open)approach(u,v,y,inside,this.travel)
   const x=v/width,z=-u-inset
   inStacks=inside&&(annex.level>0||x>26&&y<base+5&&(inStacks||z>0&&z<14))
+  // Reveal well before reaching circulation or descending by lift.
+  // Never gate the floor surfaces, contacts or route selection.
+  showStacks(inStacks||y<base-1||x>18&&z<22)
   if(inStacks)annex.tick(x,z,y-base)
   lifts.tick(x,z,y-base,inside,inStacks,annex)
  }

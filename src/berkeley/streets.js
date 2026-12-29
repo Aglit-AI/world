@@ -38,6 +38,7 @@ import {characterize} from './architecture.js';
 import {infill} from './infill.js';
 import * as T from 'three';
 import {identity} from './details.js';
+import {mapName} from '../locality.js';
 import {tileBatches} from './vector.js';
 import {busyFrames,compactGraphics} from '../quality/index.js';
 
@@ -83,7 +84,7 @@ function parcelMatcher(parcels,courts,inside,x0,z0,span){
 }
 // Don't run an entire urban tile between two input events. Abandon
 // partially decoded streets if the player has since left this district.
-async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,caltrainTile,restoreOutline,bukchonTile,reviewShell){
+async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,caltrainTile,restoreOutline,bukchonTile,reviewShell,roadFrame){
   // Bukchon-ro beside 사우디대사관. OpenFreeMap 20261220_080001_pt
   // 14/13971/6343 feature 11191735432 is a service drive with layer=1.
   // It leaves the street, doubles back and crosses no lower road.
@@ -102,7 +103,7 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,caltr
     if(signal.aborted)throw signal.reason;
     until=performance.now()+4;
   }
-  const cover=coverBuilder(x0,z0,span),network=streetNetwork();
+  const cover=coverBuilder(x0,z0,span),network=streetNetwork(roadFrame);
   const cells=new Map(),hidden=[],names=[],features=[],landmarks=[],stations=[],tracks=[];
   // Rasterize the area once. Roads, water, sports fields and homes always
   // take priority over a park boundary, regardless of layer order.
@@ -116,14 +117,17 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,caltr
   function owns(x,z){return x>=x0&&z>=z0&&x<x0+span&&z<z0+span}
   const batches=tileBatches(buf,x0,z0,span,(layer,type,tags,paths)=>{
     if(!paths[0]?.length)return;
+    // Preserve art POIs for M, including when the subtype is more precise.
+    const poiKind=layer==='poi'&&/^(artwork|sculpture|statue|bust|memorial)$/i.test(tags.subclass)
+      ?tags.subclass:tags.class;
     // A horizon tile needs the land mask, silhouettes and ribbons only.
     // Keep its original bytes so arrival never requires another download.
     if(preview&&layer!=='building'&&!(layer==='transportation'&&type===2)){
       if(type===3)cover.add(layer,tags,paths);
-      const title=tags.name||tags['name:en']||tags.name_int||tags.brand;
+      const title=mapName(tags);
       if(title&&(layer==='poi'||layer==='place'||layer==='park'||layer==='mountain_peak')){
         const [x,z]=paths[0][0];
-        if(owns(x,z))names.push([title,x,z,layer!=='poi',layer,undefined,undefined,tags.class]);
+        if(owns(x,z))names.push([title,x,z,layer!=='poi',layer,undefined,undefined,poiKind]);
       }
       return;
     }
@@ -132,7 +136,8 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,caltr
       const kind=mappedTreeKind(tags);
       for(const [[x,z]] of paths)if(owns(x,z)&&!campus(x,z))at(x,z).trees.push([x,z,'mapped',kind]);
     }
-    if(!tags.name)tags.name=tags['name:en']||tags['name:fr']||tags.name_int||tags.brand;
+    if(!tags.name)tags.name=mapName(tags)||tags['name:fr'];
+    const displayName=tags.name&&mapName(tags);
     if(layer==='mountain_peak'&&tags.class==='volcano'){
       const [x,z]=paths[0][0];
       if(owns(x,z))features.push({kind:'volcano',x,z,name:tags.name});
@@ -143,7 +148,7 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,caltr
       // assigned to the whole area, rather than an arbitrary perimeter vertex.
       const [x,z]=ring[Math.floor(ring.length/2)];
       const kind=layer==='mountain_peak'?tags.class:layer;
-      if(type===3||owns(x,z))names.push([tags.name,x,z,layer!=='building'&&layer!=='landuse',kind,undefined,type>=2?paths:null]);
+      if(type===3||owns(x,z))names.push([displayName,x,z,layer!=='building'&&layer!=='landuse',kind,undefined,type>=2?paths:null]);
     }
     // Unnamed street nodes still matter when a survey is unavailable or
     // the player is inside the home campus's bundled-data window.
@@ -173,14 +178,14 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,caltr
        !['service','track','rail','path'].includes(tags.class)){
       for(const path of paths)if(path.length>1){
         const [a,b]=path[Math.floor(path.length/2)];
-        names.push([tags.name,a,b,false,'street',undefined,[path]]);
+        names.push([displayName,a,b,false,'street',undefined,[path]]);
       }
       return;
     }
     if(tags.name&&['poi','place','transportation_name'].includes(layer)){
       const [x,z]=paths[0][Math.floor(paths[0].length/2)];
       const skip=layer==='transportation_name'||['bus','entrance','information','parking','bicycle_rental','toilets','bench','waste_basket'].includes(tags.class);
-      if(owns(x,z))names.push([tags.name,x,z,layer==='place'||/^(station|railway|hospital|university|college|airport|museum|park|stadium|library|town_hall|attraction|castle|school)$/.test(tags.class)||/^(station|hospital|university|museum|park|stadium|library|town_hall|attraction|castle)$/.test(tags.subclass),skip?'skip':layer==='poi'&&(/(_store|_shop)$/.test(tags.class)||/^(shop|bakery|restaurant|cafe|fast_food|bar|pub|supermarket|pharmacy|clothing|hairdresser|convenience|hotel|bank|ice_cream|dentist|books|florist|grocery|laundry|bicycle|optician|beauty)$/.test(tags.class)||['market','restaurant','cafe','clinic','bank','hotel'].includes(identity(tags)?.kind))?'shop':layer,undefined,undefined,tags.class]);
+      if(owns(x,z))names.push([displayName,x,z,layer==='place'||/^(station|railway|hospital|university|college|airport|museum|park|stadium|library|town_hall|attraction|castle|school)$/.test(tags.class)||/^(station|hospital|university|museum|park|stadium|library|town_hall|attraction|castle)$/.test(tags.subclass),skip?'skip':layer==='poi'&&(/(_store|_shop)$/.test(tags.class)||/^(shop|bakery|restaurant|cafe|fast_food|bar|pub|supermarket|pharmacy|clothing|hairdresser|convenience|hotel|bank|ice_cream|dentist|books|florist|grocery|laundry|bicycle|optician|beauty)$/.test(tags.class)||['market','restaurant','cafe','clinic','bank','hotel'].includes(identity(tags)?.kind))?'shop':layer,undefined,undefined,poiKind]);
     }
     if(type===3&&!preview){
       cover.add(layer,tags,paths);
@@ -451,7 +456,38 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,caltr
   if(performance.now()>=until)await giveTime();
   structuralParts(cells,inside);
   if(performance.now()>=until)await giveTime();
-  infill({cells,places,names,at,owns,campus:surveyedBuilding,x0,z0,span,clearings,routes,vegetation});
+  // RGB stores vegetation. Alpha marks occupied lots regardless of paint order.
+  // Inferred houses reserve transparent pixels in this same tile snapshot.
+  const side=Math.ceil(span/2);
+  async function areaMask(){
+    const mask=document.createElement('canvas');
+    mask.width=mask.height=side;
+    const ctx=mask.getContext('2d',{willReadFrequently:true});
+    ctx.scale(.5,.5);ctx.translate(-x0,-z0);ctx.lineCap=ctx.lineJoin='round';
+    function shape({paths,shade,width}){
+      ctx.beginPath();
+      for(const path of paths){
+        ctx.moveTo(...path[0]);
+        for(let n=1;n<path.length;n++)ctx.lineTo(...path[n]);
+        if(shade)ctx.closePath();
+      }
+      if(shade){ctx.fillStyle=shade;ctx.fill('evenodd')}
+      if(width){ctx.strokeStyle='#000';ctx.lineWidth=width;ctx.stroke()}
+    }
+    vegetation.sort((a,b)=>a.shade.localeCompare(b.shade));
+    try{
+      for(const group of [vegetation,clearings,routes]){
+        for(let k=0;k<group.length;k++){
+          shape(group[k]);
+          if((k&63)===63&&performance.now()>=until)await giveTime();
+        }
+      }
+      return ctx.getImageData(0,0,side,side).data;
+    }finally{mask.width=mask.height=0}
+  }
+  const pixels=vegetation.length||routes.length?await areaMask():null;
+  if(performance.now()>=until)await giveTime();
+  await infill({cells,places,names,at,owns,campus:surveyedBuilding,x0,z0,side,pixels,areaMask});
   // Use the distribution of heights around each courtyard, so new high
   // wings do not inherit the treatment of an older low-rise cloister.
   for(const data of cells.values())for(const h of data.houses){
@@ -497,28 +533,7 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,caltr
     }
   }
   if(performance.now()>=until)await giveTime();
-  if(vegetation.length||routes.length){
-    const mask=document.createElement('canvas'),side=Math.ceil(span/2);
-    mask.width=mask.height=side;
-    const ctx=mask.getContext('2d',{willReadFrequently:true});
-    ctx.scale(.5,.5);ctx.translate(-x0,-z0);ctx.lineCap=ctx.lineJoin='round';
-    function shape({paths,shade,width}){
-      ctx.beginPath();
-      for(const path of paths){
-        ctx.moveTo(...path[0]);
-        for(let n=1;n<path.length;n++)ctx.lineTo(...path[n]);
-        if(shade)ctx.closePath();
-      }
-      if(shade){ctx.fillStyle=shade;ctx.fill('evenodd')}
-      if(width){ctx.strokeStyle='#000';ctx.lineWidth=width;ctx.stroke()}
-    }
-    vegetation.sort((a,b)=>a.shade.localeCompare(b.shade)).forEach(shape);
-    clearings.forEach(shape);routes.forEach(shape);
-    // getImageData owns its pixels. Free the equally large Safari canvas
-    // before building vegetation and the separate five-metre cover mask.
-    let pixels;
-    try{pixels=ctx.getImageData(0,0,side,side).data}
-    finally{mask.width=mask.height=0}
+  if(pixels){
     for(const paths of cemeteries)cemeteryPlots(paths,x0,z0,span,cell,pixels,side,at);
     // Sample verges outside the street mask, never across a junction,
     // footprint, water boundary or mapped grove. Stagger both sides.
@@ -702,6 +717,17 @@ export function streets(scene,ground,inside,build,refresh,frame){
     const u=Math.floor(frame.ox+x/frame.span),v=Math.floor(frame.oz+z/frame.span);
     const tile=tiles.get(tileKey(u,v));
     const mask=tile?.data?.mask||(preview&&tile?.preview?.mask);
+    // Cast targets only. Piazza Navona's art can load after the water mask.
+    // Use the three basins in italiaArt / italiaModels, including their rims.
+    if(mask&&!habitat&&!details&&u===8759&&v===6088){
+      const basin=(lat,lon,r)=>{
+        const [a,b]=frame.position(lat,lon);
+        return (x-a)**2+(z-b)**2<=r*r;
+      };
+      if(basin(41.89895619743591,12.473090397435895,10.91)|| // Four Rivers, to chain
+         basin(41.8997965,12.4730217,8.81)|| // Neptune
+         basin(41.89810732166667,12.473148591666666,8.79))return null; // Moor
+    }
     if(mask)for(const w of mask.water){
       if(x>=w.left&&x<=w.right&&z>=w.top&&z<=w.bottom&&probe.isPointInPath(w.path,x,z,'evenodd'))return details?w:habitat?w.habitat||null:'lake';
     }
@@ -995,7 +1021,8 @@ export function streets(scene,ground,inside,build,refresh,frame){
           if(t.controller.signal.aborted)return;
           return await parse(buffer,(i-ox)*span,(j-oz)*span,span,inside,preview,t.controller.signal,buildingMask(),(i%N+N)%N===2621&&j===6333,
             restore?(hidden,at)=>restore(hidden,at,Object.assign(projection(),{ox,oz,span})):null,
-            (i%N+N)%N===13971&&j===6343,reviewedShells((i%N+N)%N,j));
+            (i%N+N)%N===13971&&j===6343,reviewedShells((i%N+N)%N,j),
+            Object.assign(projection(),{ox,oz,span,country:frame.country}));
         }finally{release?.()}
       }
       let result;
@@ -1409,7 +1436,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
   }
   const churchCell=key(churchSite.x,churchSite.z);
   const worshipSpace=()=>frame.home?blocks.get(churchCell)?.group.userData.livingWater:null;
-  function follow(x,z,rev,altitude=0){
+  function follow(x,z,rev,altitude=0,roadEnd){
     worshipSpace()?.tick(x,z);
     for(const study of mountedStudies())study.tickEntry?.(x,z);
     updateCapture(frame,x,z);
@@ -1459,11 +1486,13 @@ export function streets(scene,ground,inside,build,refresh,frame){
     if(high!==airborne){
       airborne=high;dirty=true;nextBlock=nextTraffic=0;
     }
+    roadEnd?.(0);
     if(!airborne||now>=nextTraffic){
       traffic.update(x,z,blocks);
       autos.update(x,z,blocks,generation,traffic.paused,frame.home&&campus(x,z));
       nextTraffic=now+80;
     }
+    roadEnd?.(1);
     const {span,ox,oz}=frame;
     const a=Math.floor(x/cell),b=Math.floor(z/cell);
     // Retain imagery and surveys for local descents. On longer flights
@@ -1479,6 +1508,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
       other.reset();photo.reset();survey.reset();
       extra.clear();extraFits=null;outlinesVersion=-1;treeVersion++;
     }
+    roadEnd?.(2);
     const force=retry&&now>=retry;
     if(last===key(x,z)&&version===rev&&!force&&(!dirty||yieldBlock||panorama&&now<nextBlock)){
       if(panorama)distant.update(generation);
@@ -1586,6 +1616,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
     // Nearby geometry stays locked on approach.
     // Include a halo around the visible cells so an approach isn't pinned
     // to the ground when a map cell beyond it hasn't been built yet.
+    roadEnd?.(3);
     const profile=last+','+rev+','+maskVersion;
     if(deckKey!==profile){
       const nearby=[];
@@ -1598,6 +1629,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
       fitDecks(nearby,ground);
       deckKey=profile;
     }
+    roadEnd?.(4);
     const sourceKey=last+','+coverVersion+','+other.revision;
     if(!airborne&&outlinesVersion!==sourceKey){
       const nearby=other.around((a+.5)*cell,(b+.5)*cell,cell*2.5);
@@ -1623,6 +1655,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
       }
       extra=fresh;outlinesVersion=sourceKey;
     }
+    roadEnd?.(5);
     version=rev;
     let pending=null,more=false;
     // Strict comparison keeps the original scan order for equal distances.
@@ -1663,7 +1696,9 @@ export function streets(scene,ground,inside,build,refresh,frame){
         // A shop response can arrive after approach has frozen the geometry.
         // Allow a single sign pass per revision, keeping the existing block queue.
         if(same&&!refine&&!airborne&&old.shops!==details.revision){
+          roadEnd?.(6);
           const houses=details.withShops(old.houses,inside);
+          roadEnd?.(20);
           // Preserve the locked footprints while allowing late street details.
           if(houses!==old.houses||old.roadside!==details.roadside.get(k)||
              old.furniture!==details.furniture.get(k)||old.planting!==details.planting.get(k)){
@@ -1677,6 +1712,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
         if(same&&!refine&&old.treeVersion!==treeVersion&&!old.replant){
           old.treeVersion=treeVersion;
           let next;
+          roadEnd?.(6);
           try{next=accepted(old.candidates,old.sites,k,old.parts)}
           catch(error){
             // A hot radius can also run during a placement check, before
@@ -1687,16 +1723,23 @@ export function streets(scene,ground,inside,build,refresh,frame){
             console.warn('[preview] Keeping previous trees',error);
             next=old.trees;
           }
+          roadEnd?.(21);
           old.replant=old.trees.length!==next.length||next.some((row,i)=>row!==old.trees[i])||
             old.queries.some(([x,z,r,ok])=>fits(x,z,r)!==ok);
+          roadEnd?.(22);
         }
         if(same&&!refine&&!old.replant&&!old.facadesDirty&&!old.artDirty&&old.rev===rev&&(!old.trees.length||old.flora===flora)&&
            parts.every((p,i)=>p.deckVersion===old.deckVersions[i]))continue;
         if(same&&!refine){queue(k,d2,parts,true);continue}
       }
-      if(old&&!parts.length)remove(k,old);
+      if(old&&!parts.length){
+        roadEnd?.(6);
+        remove(k,old);
+        roadEnd?.(23);
+      }
       if(parts.length)queue(k,d2,parts);
     }
+    roadEnd?.(6);
     // Build at most one block per frame, starting at the player's feet.
     if(pending){
       const {k,parts,reuse}=pending,previous=blocks.get(k);
@@ -1737,6 +1780,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
           if(preserved(h))return {...h,seed};
           return tradition({...h,seed},details.names,courtFrame);
         }).flatMap(h=>preserved(h)||h.part||h.tiered||h.campusArt||h.authored||h.east?.imperial?[h]:photo.split(h)).map(h=>preserved(h)||h.part||h.campusArt?h:photo.roof(h.stepped?h:other.enrich(h))),inside);
+        roadEnd?.(7);
         sites=parts.flatMap(p=>p.sites);
         if(frame.home&&k===churchCell)sites.push(churchSite);
         queries=checks;
@@ -1749,10 +1793,13 @@ export function streets(scene,ground,inside,build,refresh,frame){
           baseCandidates=reuse?previous.baseCandidates:photo.plant(k,cell,parts.flatMap(p=>p.trees),houses,rails.length?paths.concat(rails):paths,plantable);
           candidates=mergePlanting(baseCandidates,details.planting.get(k));
           trees=accepted(candidates,sites,k,parts);
-          build(group,houses,paths,trees,sites,rails,k,cell);
+          roadEnd?.(8);
+          build(group,houses,paths,trees,sites,rails,k,cell,roadEnd);
         });
         if(previous?.artDirty&&previous.group.children.length)validateDraw(group);
+        roadEnd?.(16);
       }catch(error){
+        roadEnd?.(19);
         // Late enrichment and site renderers run after tile decoding. If one
         // fails, use the original outlines and roads, without another fetch.
         disposeGroup(group);
@@ -1774,6 +1821,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
             return {x,z,rim,size,height,lift,levels,colour,tile,name,shape,anchor,seed:buildingSeed(lat,lon)};
           });
           group.userData.draws=captureDraws(preview,false,()=>build(group,houses,paths,trees,sites,rails,k,cell));
+          roadEnd?.(19);
         }catch(baseError){
           // Leave the last working block mounted. A bad base map must not
           // monopolize the queue. New data or re-entry permits another try.
@@ -1801,6 +1849,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
       }
       if(anchors){artBlocks.set(k,{group,anchors});artGeneration++}
       if(previous?.artDirty)swapped(preview,'street',k,previous.group.uuid,group.uuid,previous.artDirty);
+      roadEnd?.(17);
       builtThisFrame=true;
       if(panorama)nextBlock=performance.now()+(airborne?72:42);
       dirty=more;
@@ -2094,7 +2143,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
   function plazaAt(x,z,feet){
     const active=mountedStudies();
     const deck=plazaWalk?.(x,z);
-    if(deck!=null&&feet>=deck-.35&&feet<=deck+2.4)return 'Cloud Gate · Grainger Plaza';
+    if(deck!=null&&feet>=deck-.35&&feet<=deck+2.4)return 'Grainger Plaza';
     // Reuse outdoor banner ownership without creating a room or changing
     // the names, geometry or contacts of streets on other levels.
     for(const site of outdoorOnly){
@@ -2104,6 +2153,15 @@ export function streets(scene,ground,inside,build,refresh,frame){
     for(const study of active){
       const title=study.outdoorTitleAt?.(x,z,feet);
       if(title)return title;
+    }
+    // A walled outdoor property can span several cells without owning
+    // a building floor. Query only the occupied mounted cell, after decks.
+    const parts=blocks.get(key(x,z))?.parts;
+    if(parts)for(const part of parts)if(part.outdoorAreas){
+      for(const area of part.outdoorAreas){
+        const title=area(x,z,feet,ground);
+        if(title)return title;
+      }
     }
   }
   // Read mounted sources only on demand. A footprint's centre can be

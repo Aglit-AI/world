@@ -16,9 +16,9 @@ function marble(x, z, w, d, bottom, top, color, carving) {
 // Keep the registered axes and 59 m deck front. Riser sizes and offsets
 // are estimates. The first .13 m of stone spans the cheek, only the
 // narrow carved guard continues above it. The same slope drives contacts.
-function balustrade(x, z, run, alongZ, floor) {
+function balustrade(x, z, run, alongZ, floor, landing=false) {
   const w = alongZ ? 1 : run, d = alongZ ? run : 1;
-  marble(x,z,w,d,floor,floor+.13,'#cfc5b2',alongZ?'return':'face');
+  marble(x,z,w,d,floor,floor+.13,'#cfc5b2',alongZ?'return':landing?'landing':'face');
   marble(x,z,alongZ ? .34:w,alongZ?d:.34,floor+.13,floor+.86,'#eee6d6','span').taiheMember=true;
   const bays = Math.max(1, Math.round((run-1)/2.4));
   for (let i=0; i<=bays; i++) {
@@ -35,6 +35,107 @@ function balustrade(x, z, run, alongZ, floor) {
 // the outdoor map, starting point, existing court paving or hall doors.
 const back = depth/2;
 const rise = .2, going = .4, steps = 15;
+// Taihedian southeast traverse, checked 2026-12-28. OFM 20261220
+// z14/13489/6207, steps 414390160 and footway 427405600. Three
+// pedestrian polygons 6384493862/4202/4302. Local +z points south.
+// The upper tread meets the existing apron, 1.6 m inside the map rim.
+// Widths, riser count, coping and relief scaled to the existing tiers.
+const east=[
+  {toe:53.75,head:43.7,axis:41.65,clear:3.34,base:0,west:true},
+  {toe:38.6,head:34,axis:41.5,clear:2.5,base:3,west:false},
+  {toe:37.1,head:width/2-2,axis:32.4,clear:2.46,base:6,west:true}
+]
+const curb=.44,n=15
+for(const f of east){
+  const {toe,head,axis,clear,base,west}=f
+  const run=toe-head,pitch=run/n
+  function part(a,b,shift,w,lo,hi,t,kind){
+    const u=west?toe-a:axis+shift,v=west?axis-shift:toe-a
+    const piece=marble(u,v,w,b,lo,hi,t,kind)
+    if(west)piece.b[4]-=Math.PI/2
+    piece.taiheStone=true
+    return piece
+  }
+  for(let i=0;i<n;i++){
+    const tread=part((i+.5)*pitch,pitch,0,clear,base,base+rise*(i+1),
+      i%2?'#d7cfc1':'#e2dbcf')
+    tread.stair=true
+  }
+  const grade=a=>rise+Math.min(run-pitch,Math.max(0,a))*rise/pitch
+  const count=Math.round(run/2)
+  for(const k of [-1,1]){
+    const offset=k*(clear+curb)/2
+    const foot=part(run/2,run,offset,curb,base,base+3.13,'#d9d2c3','flight')
+    Object.assign(foot,{grade,taiheMember:true,turn:west,sidePitch:pitch,posts:count})
+    const rail=part(run/2,run,offset,.34,base,base+3.86,'#ddd5c5','span')
+    Object.assign(rail,{grade,taiheMember:true})
+    for(let i=0;i<=count;i++){
+      const a=.22+(run-.44)*i/count,y=base+grade(a)
+      part(a,.39,offset,.39,y+.74,y+1.215,'#e8dfcf','span').taiheMember=true
+    }
+  }
+}
+// The bottom flight turns north on a projecting landing. The second
+// turn uses the existing middle deck. No extra surface over that deck.
+const turnWest=39.55,turnSouth=43.8,edge=39.4
+const pad=marble((turnWest+east[0].head)/2,(edge+turnSouth)/2,
+  east[0].head-turnWest,turnSouth-edge,0,3,'#cec6b6')
+pad.taiheStone=true
+// Stop the landing rail before the first sloping post. The low cheek
+// runs flush with its return at the western edge.
+balustrade(turnWest+.5,(edge+turnSouth-1)/2,turnSouth-edge-1,true,3)
+balustrade((turnWest+east[0].head)/2,turnSouth-.5,east[0].head-turnWest,false,3,true)
+
+// Between the two upper flights, return the rail along the exposed
+// south edge of the middle landing, not through either clear opening.
+const middleEnd=east[1].axis-east[1].clear/2-curb
+balustrade((east[2].toe+middleEnd)/2,east[1].head-.5,middleEnd-east[2].toe,false,6,true)
+
+// Use the walkable strip only, never the inclined guards. Share the
+// elevation query with both the teleport and ordinary terrain sampler.
+hall.eastWalk=(u,v)=>{
+  const x=u*c+v*s,z=v*c-u*s
+  if(x<26||x>54||z<29||z>44)return
+  for(const f of east){
+    const along=f.west?x:z,across=f.west?z:x
+    if(Math.abs(across-f.axis)>f.clear/2||along>f.toe||along<f.head)continue
+    return f.base+rise*Math.min(n,1+Math.floor(n*(f.toe-along)/(f.toe-f.head)))
+  }
+  if(x>=40.55&&x<=east[0].head&&z>=east[1].toe&&z<=turnSouth-1)return 3
+  if(x>=east[2].toe&&x<=42.75&&z>=31.1&&z<=(x<middleEnd?33:east[1].head))return 6
+  if(x<=east[2].head&&z>=32.1&&z<=33.45)return 9
+}
+// Street-layer callback, rebuilt on frame change. Tread ticks only
+// inside the three flights, never across either horizontal landing.
+hall.walkMap=(ctx,x,z)=>{
+  ctx.save()
+  ctx.translate(x,z)
+  ctx.rotate(angle)
+  ctx.lineJoin='round'
+  const [a,b,d]=east
+  ctx.beginPath()
+  ctx.moveTo(a.toe,a.axis)
+  ctx.lineTo(b.axis,a.axis)
+  ctx.lineTo(b.axis,d.axis)
+  ctx.lineTo(d.head-1,d.axis)
+  ctx.strokeStyle='#eee5d0'
+  ctx.lineWidth=2.4
+  ctx.stroke()
+  ctx.strokeStyle='#736457'
+  ctx.lineWidth=.68
+  ctx.beginPath()
+  for(const f of east){
+    const count=Math.max(3,Math.round((f.toe-f.head)/1.55))
+    for(let i=0;i<=count;i++){
+      const p=f.head+i*(f.toe-f.head)/count,h=f.clear/2
+      if(f.west){ctx.moveTo(p,f.axis-h);ctx.lineTo(p,f.axis+h)}
+      else{ctx.moveTo(f.axis-h,p);ctx.lineTo(f.axis+h,p)}
+    }
+  }
+  ctx.stroke()
+  ctx.restore()
+}
+
 for (let tier=0; tier<3; tier++) {
   const face = 59 - going + (2-tier)*8, base = tier*3;
   const span = width - tier*2;
@@ -81,7 +182,13 @@ for (let tier=0; tier<3; tier++) {
     const length = span/2-14.1;
     balustrade(side*(14.1+length/2), face-.5, length, false, floor);
     const run = face-1-back;
-    balustrade(side*(span/2-.5), back+run/2, run, true, floor);
+    const x=side*(span/2-.5)
+    if(side>0&&tier===2){
+      // Precisely interrupt the upper east return at the new stair mouth.
+      const {axis,clear}=east[2],half=clear/2+curb
+      for(const [a,b] of [[back,axis-half],[axis+half,face-1]])
+        balustrade(x,(a+b)/2,b-a,true,floor)
+    }else balustrade(x,back+run/2,run,true,floor)
     balustrade(side*5.3, face-.5, 5.2, false, floor);
   }
 }

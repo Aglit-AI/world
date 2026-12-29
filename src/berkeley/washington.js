@@ -288,7 +288,7 @@ export function pavilion({x,z,base,ground,parent,store,offset}){
       return {...here,building:plan.building,name:label,room:here.room||label,
         estimated:true,partial:true,trainingEligible:false,
         exhibit:here.id==='G'&&u< -3.24&&Math.abs(v)<.91?exhibit:null,
-        orientation:'Estimated layout · West elevator to observation. East return and 490 ft exhibit unavailable.'};
+        orientation:'West boarding · East return · 500 ft observation level'};
     }
   };
   return {datum,lid:4.87,head:east.head,jamb:east.jamb,

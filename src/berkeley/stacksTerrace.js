@@ -82,6 +82,14 @@ export function stacksTerrace({box,quad:plainFace,ground,city,store,offset,brass
       const rail=(k,o,l)=>axis?point(f+o,k,l):point(k,f+o,l);
       for(const height of [.53,.93]){
         const p=(o,l)=>rail(a,o,y+height+l),q=(o,l)=>rail(b,o,h+height+l);
+        // West switchback only. Match the open bars between posts, leaving
+        // the return and space beneath clear. Tilt runs from low v to high v.
+        if(store&&(upperWest||(axis===1&&a===21&&b===16.95))){
+          const start=a<b?y:h,finish=a<b?h:y;
+          store.add(obstacle(offset.x+X(f,center),offset.z+Z(f,center),.03,run/2,angle,
+            offset.y+Math.min(y,h)+height,offset.y+start+height+.055,'smooth',
+            {crossbar:true,noGrip:true,tilt:finish-start,thick:.055}));
+        }
         for(const s of [-.03,.03]){
           quad(p(s,0),q(s,0),q(s,.055),p(s,.055),silver);
           quad(p(-.03,s+.027),p(.03,s+.027),q(.03,s+.027),q(-.03,s+.027),silver);
