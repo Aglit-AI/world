@@ -254,7 +254,10 @@ export function roadSurface(T,city,ground,lighting,frameInfo,streetIndex){
     }
     // Ground-conforming slabs, broad enough to walk beside traffic.
     // Paint the border into the same patch so no overlapping planes flicker.
-    for(const w of widths)if(w>=7&&w<=12)stroke(w,w+3.9,slabs?'#d3cfc5':'#c9bdab',true);
+    // A warm perimeter course follows the whole sidewalk, including
+    // bends. Fill all centres last so no border crosses another walk.
+    for(const w of widths)if(w>=7&&w<=12)stroke(w,w+3.9,slabs?'#bdaea0':'#b19279',true);
+    for(const w of widths)if(w>=7&&w<=12)stroke(w,w+3.05,slabs?'#d3cfc5':'#d5c6af',true);
     for(const w of widths)stroke(w,w+.5,w>=5?'#97999e':'#aaa69c');
     for(const w of widths)stroke(w,w);
     // Site-specific inlay belongs to the road surface. Keep streamed
@@ -292,6 +295,10 @@ export function roadSurface(T,city,ground,lighting,frameInfo,streetIndex){
         float wear=texture2D(roadGrain,roadUV.yx*.375).a;
         // Shift weathered asphalt toward blue slate before painting lane markings.
         diffuseColor.rgb*=mix(vec3(.89,.98,1.14),vec3(1.04,1.,.97),slab)+(wear-.502)*vec3(1.2,.1,-1.05);
+        // Broken shadow along the road side of the lip. Use the same
+        // weathering field across tiles and keep paint above the wear.
+        float gutter=edge*(1.-curb)*smoothstep(.135,.19,red);
+        diffuseColor.rgb*=1.-gutter*clamp(.29+3.*(wear-.502),.12,.46);
         if(paintBand.y>.5){
           // Filter at pixel scale, then let the unmarked asphalt take
           // over before a subpixel line can shimmer at grazing angles.

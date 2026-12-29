@@ -12,6 +12,47 @@ const names={PH:'Powell–Hyde Cable Car',PM:'Powell–Mason Cable Car',CA:'Cali
   F:'F Market & Wharves',CT:'Caltrain'};
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 
+// Surveyed double track south of 22nd Street. West rail southbound,
+// east rail northbound. OpenFreeMap / © OpenStreetMap contributors.
+// Blend into the passenger shape over 70 m at both ends of the survey.
+const sfRails=[
+  [37.75608, -122.3924118, -122.3923664],
+  [37.75584, -122.3924185, -122.3923772],
+  [37.75568, -122.3924275, -122.3923848],
+  [37.75552, -122.3924365, -122.3923967],
+  [37.75472, -122.3925014, -122.3924579],
+  [37.74968, -122.3931972, -122.3931497],
+  [37.74872, -122.3933282, -122.3932846],
+  [37.74728, -122.3935334, -122.3934846],
+  [37.74584, -122.3937298, -122.3936834],
+  [37.74176, -122.3943012, -122.3942471],
+  [37.73632, -122.3950494, -122.3950008],
+  [37.73528, -122.3951939, -122.3951464],
+  [37.73024, -122.3958929, -122.3958494],
+  [37.72584, -122.3965016, -122.3964527],
+  [37.72504, -122.396644, -122.3965994],
+  [37.7248, -122.3966976, -122.396649],
+  [37.72432, -122.3968072, -122.3967621],
+  [37.72376, -122.396966, -122.3969163],
+  [37.7236, -122.3970171, -122.3969687],
+  [37.72336, -122.3970954, -122.3970483],
+  [37.72272, -122.3973191, -122.3972766],
+  [37.72112, -122.3978937, -122.3978477],
+  [37.71648, -122.3995798, -122.3995283]
+];
+function runningLon(lat,lon,direction){
+  if(lat>sfRails[0][0]||lat<sfRails.at(-1)[0]||lon< -122.41||lon> -122.38)return lon;
+  const col=direction===1?1:2;
+  for(let i=1;i<sfRails.length;i++){
+    const a=sfRails[i-1],b=sfRails[i];
+    if(lat<b[0])continue;
+    const target=T.MathUtils.lerp(a[col],b[col],(a[0]-lat)/(a[0]-b[0]));
+    const edge=Math.min(sfRails[0][0]-lat,lat-sfRails.at(-1)[0]);
+    return T.MathUtils.lerp(lon,target,T.MathUtils.smoothstep(edge,0,.00063));
+  }
+  return lon;
+}
+
 // Keep distance in the feed's fixed metric frame so a map rebase never
 // changes the next station. Project into the live frame only when drawing.
 function timetable({path,stops,trips,direction,kind}){
@@ -29,7 +70,8 @@ function timetable({path,stops,trips,direction,kind}){
     }
     const f=(s-metres[lo])/(metres[hi]-metres[lo]||1);
     const a=path[lo],b=path[hi];
-    const [x,z]=frame.position(a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f);
+    const lat=a[0]+(b[0]-a[0])*f,lon=a[1]+(b[1]-a[1])*f;
+    const [x,z]=frame.position(lat,trips?runningLon(lat,lon,direction):lon);
     return out.set(x,0,z);
   }
   // The SF and Gilroy stop coordinates are at the end of the track.
@@ -38,7 +80,24 @@ function timetable({path,stops,trips,direction,kind}){
     if(p.name==='San Francisco')p.s+=p===stations[0]?90:-90;
     if(p.name==='Gilroy')p.s+=p===stations[0]?85:-85;
   }
-  return {stations,sample,trips,direction,kind};
+  // North and south extents of the four SF bores, from OpenFreeMap
+  // rail tunnels (© OpenStreetMap contributors), including portal margins.
+  const bores=[];
+  if(trips){
+    function atLatitude(lat){
+      for(let i=1;i<path.length;i++){
+        const [a,u]=path[i-1],[b,v]=path[i];
+        if(a===b||u< -122.42||u> -122.38||(a-lat)*(b-lat)>0)continue;
+        return metres[i-1]+(metres[i]-metres[i-1])*(lat-a)/(b-a);
+      }
+    }
+    for(const [north,south] of [[37.763511,37.75836],[37.754846,37.751689],
+      [37.736793,37.730152],[37.721256,37.711706]]){
+      const a=atLatitude(north),b=atLatitude(south);
+      if(a!=null&&b!=null)bores.push([Math.min(a,b),Math.max(a,b)]);
+    }
+  }
+  return {stations,sample,trips,direction,kind,bores};
 }
 
 export function lineService(scene,ground,frame,local){
@@ -46,7 +105,7 @@ export function lineService(scene,ground,frame,local){
   let last=0,scan=0,clock=0,rebasing=false;
   const bodies=[],front=new T.Vector3(),back=new T.Vector3(),centre=new T.Vector3();
   const routes=Object.fromEntries(Object.entries(lines).map(([k,v])=>[k,v.map(timetable)]));
-  let journey,board,leg,waiting,holdUntil=0;
+  let journey,board,leg,waiting,riderCar=0,holdUntil=0;
   const heavy=()=>id==='CT';
   let metro,track,stopBoards,retiring,vacated,crossings;
   function fadeOut(delay=0){
@@ -59,6 +118,9 @@ export function lineService(scene,ground,frame,local){
   const next=()=>current().stations[index+1];
   function clear(){
     crossings?.dispose();crossings=null;
+    if(lining){
+      lining.removeFromParent();lining.geometry.dispose();lining.material.dispose();lining=null;
+    }
     stopBoards?.dispose();stopBoards=null;
     track?.dispose();track=metro=null;
     journey=board=leg=waiting=null;holdUntil=0;
@@ -68,16 +130,17 @@ export function lineService(scene,ground,frame,local){
   // A GTFS centreline can diverge from the vector tile's drawn rail.
   const corridor=new Map();
   let gridX,gridZ,gridScale,lastService;
-  function clearTrack(x,z,radius){
+  function clearTrack(x,z,radius,caltrainOnly=false){
     if(gridX!==frame.ox||gridZ!==frame.oz||gridScale!==frame.span){
       gridX=frame.ox;gridZ=frame.oz;gridScale=frame.span;corridor.clear();
       const [lat,lon]=frame.coords(0,0);
       if(lat>36.85&&lat<38.2&&lon> -122.8&&lon< -121.4){
         const seen=new Set();
-        for(const runs of Object.values(lines))for(const {path,shape} of runs){
+        for(const runs of Object.values(lines))for(const {path,shape,direction} of runs){
           let [a,b]=frame.position(...path[0]);
           for(let i=1;i<path.length;i++){
-            const [u,v]=frame.position(...path[i]),dx=u-a,dz=v-b;
+            const [lat,lon]=path[i];
+            const [u,v]=frame.position(lat,shape?runningLon(lat,lon,direction):lon),dx=u-a,dz=v-b;
             if(shape){
               const key=[a,b,u,v].map(Math.round).join(',');
               if(seen.has(key)){a=u;b=v;continue}
@@ -101,7 +164,8 @@ export function lineService(scene,ground,frame,local){
     for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++){
       const spans=corridor.get(a*2048+b);
       if(!spans)continue;
-      for(const [u,v,dx,dz] of spans){
+      for(const [u,v,dx,dz,ct] of spans){
+        if(caltrainOnly&&!ct)continue;
         const t=T.MathUtils.clamp(((x-u)*dx+(z-v)*dz)/(dx*dx+dz*dz||1),0,1);
         if((x-u-t*dx)**2+(z-v-t*dz)**2<clearance**2)return false;
       }
@@ -200,7 +264,14 @@ export function lineService(scene,ground,frame,local){
         route.sample(s-1,frame,a);route.sample(s+1,frame,b);
         const yaw=Math.atan2(a.z-b.z,b.x-a.x);
         for(const side of [-1,1]){
-          const x=(a.x+b.x)*.5+side*4.76*Math.sin(yaw),z=(a.z+b.z)*.5+side*4.76*Math.cos(yaw);
+          // A neighbouring platform track can occupy the default post location.
+          let x,z,free=false;
+          for(let offset=4.76;offset<=9.8;offset+=.5){
+            x=(a.x+b.x)*.5+side*offset*Math.sin(yaw);
+            z=(a.z+b.z)*.5+side*offset*Math.cos(yaw);
+            if(clearTrack(x,z,.65)){free=true;break}
+          }
+          if(!free)continue;
           const y=ground(x,z);
           pose.rotation.set(0,yaw+(side>0?Math.PI:0),0);
           pose.position.set(x,y+1.38,z);pose.updateMatrix();posts.setMatrixAt(n,pose.matrix);
@@ -311,15 +382,65 @@ export function lineService(scene,ground,frame,local){
   // A single grade profile shared by every bogie. Sample fixed distances,
   // not the changing terrain triangles directly under individual cars.
   const railHeights=new Map(),gradePoint=new T.Vector3();
-  let gradeTrain,gradeX,gradeZ;
+  let gradeTrain,gradeX,gradeZ,lining,liningAt,liningTrain,liningX,liningZ;
+  const portal=new T.Vector3(),section=new T.Object3D(),tint=new T.Color();
+  function railLevel(s){
+    const route=current();
+    route.sample(s,frame,gradePoint);
+    for(const [a,b] of route.bores){
+      if(s<a||s>b)continue;
+      // Use the grade at each mouth, never the hilltop above the train.
+      route.sample(a,frame,portal);
+      const low=ground(portal.x,portal.z);
+      route.sample(b,frame,portal);
+      return T.MathUtils.lerp(low,ground(portal.x,portal.z),(s-a)/(b-a))+.32;
+    }
+    return ground(gradePoint.x,gradePoint.z)+.32;
+  }
+  function lineBores(){
+    const route=current(),at=Math.floor(position/32)*32;
+    if(!route.bores.some(([a,b])=>a<at+224&&b>at-224)){
+      if(lining)lining.visible=false;
+      return;
+    }
+    if(lining?.visible&&liningAt===at&&liningTrain===train&&liningX===frame.ox&&liningZ===frame.oz)return;
+    if(!lining){
+      lining=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial(),560);
+      lining.frustumCulled=false;scene.add(lining);
+    }
+    liningAt=at;liningTrain=train;liningX=frame.ox;liningZ=frame.oz;
+    let n=0;
+    for(const [a,b] of route.bores){
+      for(let k=Math.max(0,Math.floor((at-224-a)/8));a+8*k<Math.min(b,at+224);k++){
+        const s=a+k*8,t=Math.min(s+8,b);
+        route.sample(s,frame,front);route.sample(t,frame,back);
+        front.y=railHeight(s);back.y=railHeight(t);
+        const dx=back.x-front.x,dz=back.z-front.z,d=Math.hypot(dx,dz)||1;
+        section.rotation.set(0,Math.atan2(-dz,dx),Math.atan2(back.y-front.y,d),'YXZ');
+        function part(y,z,h,w,color,len=front.distanceTo(back)+.15){
+          section.position.set((front.x+back.x)/2-dz*z/d,(front.y+back.y)/2+y,(front.z+back.z)/2+dx*z/d);
+          section.scale.set(len,h,w);section.updateMatrix();
+          lining.setMatrixAt(n,section.matrix);lining.setColorAt(n++,tint.set(color));
+        }
+        part(-.24,0,.35,6.8,0x393738);part(6.45,0,.4,6.8,0x292934);
+        for(const sign of [-1,1]){
+          part(-.02,sign*.72,.14,.085,0x949596);
+          part(3.1,sign*3.25,6.4,.3,0x444249);
+          part(1.4,sign*3.05,.11,.12,0x242530);
+          if(k%2===0)part(4.1,sign*3,.13,.22,0xffe6b9,2);
+        }
+      }
+    }
+    lining.visible=n>0;lining.count=n;lining.instanceMatrix.needsUpdate=true;
+    if(lining.instanceColor)lining.instanceColor.needsUpdate=true;
+  }
   function railHeight(s){
     if(gradeTrain!==train||gradeX!==frame.ox||gradeZ!==frame.oz){
       railHeights.clear();gradeTrain=train;gradeX=frame.ox;gradeZ=frame.oz;
     }
     function level(i){
       if(!railHeights.has(i)){
-        current().sample(i*8,frame,gradePoint);
-        const y=ground(gradePoint.x,gradePoint.z)+.32;
+        const y=railLevel(i*8);
         if(railHeights.size>96)railHeights.delete(railHeights.keys().next().value);
         railHeights.set(i,y);
       }
@@ -335,6 +456,7 @@ export function lineService(scene,ground,frame,local){
     const reverse=heavy()?current().direction===1:run===1&&id==='CA',sign=reverse?-1:1;
     const {sample}=current();
     track?.update(position);stopBoards?.update();
+    if(heavy())lineBores();
     crossings?.update(position,count*pitch/2+(journey?.kind===4?21:0),speed);
     if(turn)turn.time+=dt;
     const short=heavy()&&current().stations[index].name==='College Park';
@@ -351,6 +473,7 @@ export function lineService(scene,ground,frame,local){
       if(heavy())centre.lerpVectors(front,back,.5);
       const body=bodies[i]??={bounds:[half,w],fade:1};
       const ux=dx/len,uz=dz/len;
+      body.inBore=heavy()&&current().bores.some(([a,b])=>s>=a&&s<=b);
       body.prevX=body.x??centre.x;body.prevZ=body.z??centre.z;
       const flip=body.ux*ux+body.uz*uz<0?-1:1;
       body.prevUX=(body.ux??ux)*flip;body.prevUZ=(body.uz??uz)*flip;
@@ -422,6 +545,8 @@ export function lineService(scene,ground,frame,local){
   return {update,roof,clearTrack,onTrack,get crossings(){return crossings?.active},
     get waiting(){return train?null:waiting},
     get tunnel(){
+      if(!train)return local.tunnel;
+      if(aboard&&heavy())return !!bodies[riderCar]?.inBore;
       if(!metro||!aboard)return false;
       const p=train.children[Math.floor(train.userData.count/2)].position;
       return p.y<ground(p.x,p.z)-11;
@@ -484,7 +609,9 @@ export function lineService(scene,ground,frame,local){
       return title()+' → '+this.destination+(stop&&stop!==this.destination?' · '+stop:'');
     },
     hold(){if(journey)holdUntil=Date.now()+350;else if(train)remaining=Math.max(remaining,1.5);else local.hold()},
+    riderAt(i){riderCar=i;if(!train)local.riderAt(i)},
     setRider(on,i){
+      riderCar=i??0;
       aboard=on;
       if(metro&&!on){
         vacated=current().stations[index].loc;
@@ -499,68 +626,68 @@ export function lineService(scene,ground,frame,local){
 
 // Road intersections derived from OpenFreeMap © OpenStreetMap contributors
 // (ODbL). One pair of approach masts per selected surface crossing.
-// [latitude, longitude, road bearing in the map plane, verge offset, street]
-const gradeCrossings=[[37.76954,-122.398471,2.3383,11.3,"Mission Bay Drive"],
-[37.766594,-122.394357,3.0527,12.8,"16th Street"],
-[37.642251,-122.413133,0.4257,5.3,"South Linden Avenue"],
-[37.637196,-122.4131,3.1321,5.3,"Scott Street"],
-[37.587851,-122.363244,2.2143,10.3,"Broadway"],
-[37.582601,-122.350669,2.4235,5.3,"Oak Grove Avenue"],
-[37.580363,-122.345393,2.264,8.3,"North Lane"],
-[37.579293,-122.342784,2.4345,9.3,"Howard Avenue"],
-[37.578434,-122.340755,2.3907,8.8,"Bayswater Avenue"],
-[37.577549,-122.338697,2.4217,8.8,"Peninsula Avenue"],
-[37.57584,-122.334657,2.3377,7.8,"Villa Terrace"],
-[37.574809,-122.332292,2.4121,7.8,"East Bellevue Avenue"],
-[37.567648,-122.32324,2.4211,5.3,"1st Avenue"],
-[37.566886,-122.32239,-0.681,5.3,"2nd Avenue"],
-[37.566101,-122.321551,2.4213,5.3,"East 3rd Avenue"],
-[37.565344,-122.32074,1.8721,7.8,"East 4th Avenue"],
-[37.564715,-122.320059,-0.7306,5.3,"East 5th Avenue"],
-[37.562235,-122.317364,-0.6874,5.3,"9th Avenue"],
-[37.490842,-122.239392,2.1892,12.3,"Whipple Avenue"],
-[37.488016,-122.234923,2.3984,5.3,"Brewster Avenue"],
-[37.486511,-122.232567,2.4485,5.3,"Broadway"],
-[37.482581,-122.226292,-1.3813,5.3,"Maple Street"],
-[37.481953,-122.225273,1.1494,5.3,"Main Street"],
-[37.480447,-122.222888,2.0785,9.3,"Chestnut Street"],
-[37.464881,-122.198196,2.1844,5.3,"Fair Oaks Lane"],
-[37.462135,-122.193893,-1.0484,5.3,"Watkins Avenue"],
-[37.459243,-122.189358,-1.0172,5.3,"Encinal Avenue"],
-[37.457341,-122.186333,-0.9995,5.3,"Glenwood Avenue"],
-[37.45552,-122.183439,-1.026,5.3,"Oak Grove Avenue"],
-[37.453736,-122.180607,2.3551,10.8,"Ravenswood Avenue"],
-[37.446685,-122.169439,3.0466,8.8,"Palo Alto Avenue"],
-[37.435515,-122.151701,-0.9,5.3,"Churchill Avenue"],
-[37.41759,-122.12333,2.2143,5.3,"West Meadow Drive"],
-[37.414604,-122.118658,2.297,5.3,"West Charleston Road"],
-[37.402988,-122.097517,2.0244,11.3,"South Rengstorff Avenue"],
-[37.383235,-122.044628,1.8268,14.3,"North Mary Avenue"],
-[37.377845,-122.028422,2.0006,9.8,"North Sunnyvale Avenue"],
-[37.322018,-121.901492,2.5099,5.3,"Auzerais Avenue"],
-[37.32025,-121.899558,-3.0918,5.3,"West Virginia Street"],
-[37.218083,-121.742383,2.491,5.3,"Blanchard Road"],
-[37.18379,-121.706013,-0.6907,5.3,"Palm Avenue"],
-[37.167273,-121.689112,2.4663,5.3,"Live Oak Avenue"],
-[37.154977,-121.676501,2.3421,5.3,"Tilton Avenue"],
-[37.131776,-121.652705,-0.7697,5.3,"East Main Avenue"],
-[37.126374,-121.64721,2.699,12.3,"East Dunne Avenue"],
-[37.122772,-121.643486,-0.4464,5.3,"San Pedro Avenue"],
-[37.115591,-121.636103,1.9993,12.8,"Tennant Avenue"],
-[37.100948,-121.621115,-0.4166,5.3,"East Middle Avenue"],
-[37.085093,-121.609938,2.7062,12.8,"East San Martin Avenue"],
-[37.067851,-121.599872,-0.4173,5.3,"Church Avenue"],
-[37.056263,-121.593463,2.7011,5.3,"Masten Avenue"],
-[37.050427,-121.590437,-0.4372,5.3,"Rucker Avenue"],
-[37.041539,-121.585859,-0.3305,5.3,"Buena Vista Avenue"],
-[37.034702,-121.582332,-0.386,5.3,"Cohansey Avenue"],
-[37.029668,-121.57974,2.7654,9.3,"Las Animas Avenue"],
-[37.019452,-121.574529,2.7351,13.8,"Leavesley Road"],
-[37.013,-121.57045,-0.5159,5.3,"IOOF Avenue"],
-[37.009862,-121.569062,-0.3517,5.3,"Lewis Street"],
-[37.008348,-121.568349,-0.3446,5.3,"Martin Street"],
-[37.007078,-121.567752,-0.3527,5.3,"East 6th Street"],
-[37.005557,-121.567067,2.4133,5.3,"East 7th Street"]];
+// [latitude, longitude, road bearing in the map plane, verge offset, street, approach setback]
+const gradeCrossings=[[37.76954,-122.398471,2.3383,11.3,"Mission Bay Drive",11],
+[37.766594,-122.394357,3.0527,12.8,"16th Street",11],
+[37.642251,-122.413133,0.4257,5.3,"South Linden Avenue",11],
+[37.637196,-122.4131,3.1321,5.3,"Scott Street",11],
+[37.587851,-122.363244,2.2143,10.3,"Broadway",11],
+[37.582601,-122.350669,2.4235,5.3,"Oak Grove Avenue",11],
+[37.580363,-122.345393,2.264,8.3,"North Lane",14],
+[37.579293,-122.342784,2.4345,9.3,"Howard Avenue",15],
+[37.578434,-122.340755,2.3907,8.8,"Bayswater Avenue",14],
+[37.577549,-122.338697,2.4217,8.8,"Peninsula Avenue",11],
+[37.57584,-122.334657,2.3377,7.8,"Villa Terrace",12],
+[37.574809,-122.332292,2.4121,7.8,"East Bellevue Avenue",12],
+[37.567648,-122.32324,2.4211,5.3,"1st Avenue",13],
+[37.566886,-122.32239,-0.681,5.3,"2nd Avenue",15],
+[37.566101,-122.321551,2.4213,5.3,"East 3rd Avenue",15],
+[37.565344,-122.32074,1.8721,7.8,"East 4th Avenue",23],
+[37.564715,-122.320059,-0.7306,5.3,"East 5th Avenue",16],
+[37.562235,-122.317364,-0.6874,5.3,"9th Avenue",11],
+[37.490842,-122.239392,2.1892,12.3,"Whipple Avenue",11],
+[37.488016,-122.234923,2.3984,5.3,"Brewster Avenue",11],
+[37.486511,-122.232567,2.4485,5.3,"Broadway",11],
+[37.482581,-122.226292,-1.3813,5.3,"Maple Street",11],
+[37.481953,-122.225273,1.1494,5.3,"Main Street",22],
+[37.480447,-122.222888,2.0785,9.3,"Chestnut Street",11],
+[37.464881,-122.198196,2.1844,5.3,"Fair Oaks Lane",11],
+[37.462135,-122.193893,-1.0484,5.3,"Watkins Avenue",11],
+[37.459243,-122.189358,-1.0172,5.3,"Encinal Avenue",11],
+[37.457341,-122.186333,-0.9995,5.3,"Glenwood Avenue",11],
+[37.45552,-122.183439,-1.026,5.3,"Oak Grove Avenue",11],
+[37.453736,-122.180607,2.3551,10.8,"Ravenswood Avenue",11],
+[37.446685,-122.169439,3.0466,8.8,"Palo Alto Avenue",14],
+[37.435515,-122.151701,-0.9,5.3,"Churchill Avenue",11],
+[37.41759,-122.12333,2.2143,5.3,"West Meadow Drive",11],
+[37.414604,-122.118658,2.297,5.3,"West Charleston Road",11],
+[37.402988,-122.097517,2.0244,11.3,"South Rengstorff Avenue",11],
+[37.383235,-122.044628,1.8268,14.3,"North Mary Avenue",11],
+[37.377845,-122.028422,2.0006,9.8,"North Sunnyvale Avenue",11],
+[37.322018,-121.901492,2.5099,5.3,"Auzerais Avenue",11],
+[37.32025,-121.899558,-3.0918,5.3,"West Virginia Street",11],
+[37.218083,-121.742383,2.491,5.3,"Blanchard Road",11],
+[37.18379,-121.706013,-0.6907,5.3,"Palm Avenue",11],
+[37.167273,-121.689112,2.4663,5.3,"Live Oak Avenue",11],
+[37.154977,-121.676501,2.3421,5.3,"Tilton Avenue",11],
+[37.131776,-121.652705,-0.7697,5.3,"East Main Avenue",11],
+[37.126374,-121.64721,2.699,12.3,"East Dunne Avenue",11],
+[37.122772,-121.643486,-0.4464,5.3,"San Pedro Avenue",11],
+[37.115591,-121.636103,1.9993,12.8,"Tennant Avenue",11],
+[37.100948,-121.621115,-0.4166,5.3,"East Middle Avenue",11],
+[37.085093,-121.609938,2.7062,12.8,"East San Martin Avenue",11],
+[37.067851,-121.599872,-0.4173,5.3,"Church Avenue",11],
+[37.056263,-121.593463,2.7011,5.3,"Masten Avenue",11],
+[37.050427,-121.590437,-0.4372,5.3,"Rucker Avenue",11],
+[37.041539,-121.585859,-0.3305,5.3,"Buena Vista Avenue",11],
+[37.034702,-121.582332,-0.386,5.3,"Cohansey Avenue",11],
+[37.029668,-121.57974,2.7654,9.3,"Las Animas Avenue",11],
+[37.019452,-121.574529,2.7351,13.8,"Leavesley Road",11],
+[37.013,-121.57045,-0.5159,5.3,"IOOF Avenue",11],
+[37.009862,-121.569062,-0.3517,5.3,"Lewis Street",11],
+[37.008348,-121.568349,-0.3446,5.3,"Martin Street",11],
+[37.007078,-121.567752,-0.3527,5.3,"East 6th Street",11],
+[37.005557,-121.567067,2.4133,5.3,"East 7th Street",11]];
 function crossingSignals(scene,frame,ground,route){
   const active=[],near=[],a=new T.Vector3(),b=new T.Vector3(),pose=new T.Object3D();
   const canvas=document.createElement('canvas');canvas.width=512;canvas.height=128;
@@ -581,7 +708,7 @@ function crossingSignals(scene,frame,ground,route){
     if(ox!==frame.ox||oz!==frame.oz||Math.abs(last-s)>35){
       ox=frame.ox;oz=frame.oz;last=s;near.length=0;
       route.sample(s,frame,a);
-      for(const [lat,lon,angle,width] of gradeCrossings){
+      for(const [lat,lon,angle,width,,setback] of gradeCrossings){
         const [x,z]=frame.position(lat,lon);
         if(Math.hypot(x-a.x,z-a.z)>520)continue;
         let gap=Infinity,at;
@@ -590,7 +717,7 @@ function crossingSignals(scene,frame,ground,route){
           const d=Math.hypot(x-b.x,z-b.z);
           if(d<gap){at=i;gap=d}
         }
-        if(gap<26)near.push({x,z,at,width,u:Math.cos(angle),v:Math.sin(angle)});
+        if(gap<26)near.push({x,z,at,width,setback,u:Math.cos(angle),v:Math.sin(angle)});
       }
       phase=null;
     }
@@ -599,14 +726,14 @@ function crossingSignals(scene,frame,ground,route){
     phase=tick;active.length=0;
     for(const m of meshes)m.count=0;
     for(const p of near){
-      const {x,z,u,v,width}=p,dist=p.at-s;
+      const {x,z,u,v,width,setback}=p,dist=p.at-s;
       if(Math.abs(dist)>335)continue;
       const lead=half+Math.max(100,speed*12);
       const closed=dist<lead&&dist> -half-12;
       if(closed)active.push(p);
       const down=T.MathUtils.smoothstep(lead-dist,0,55)*T.MathUtils.smoothstep(dist+half+28,0,28);
       for(const k of [-1,1]){
-        const X=x-k*(u*11+v*width),Z=z-k*(v*11-u*width),Y=ground(X,Z);
+        const X=x-k*(u*setback+v*width),Z=z-k*(v*setback-u*width),Y=ground(X,Z);
         const yaw=Math.atan2(-k*u,-k*v);
         function put(m,i,h,d,w,l,t,c,r=0){
           if(m.count>=m.instanceMatrix.count)return;

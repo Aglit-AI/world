@@ -101,7 +101,36 @@ export function transit(frame,roads,origin,ground,blocked){
     say('Riding on the roof · Jump to hop off');
     return true;
   }
+  // Trace each body in the inspection camera, even under an opaque road deck.
+  let outline;
+  function traceCars(train){
+    if(!outline){
+      const geometry=new T.BufferGeometry();
+      geometry.setAttribute('position',new T.BufferAttribute(new Float32Array(rail.bodies.length*24),3));
+      outline=new T.LineSegments(geometry,new T.LineBasicMaterial({
+        color:0x71efff,transparent:true,opacity:.85,depthTest:false,depthWrite:false,fog:false
+      }));
+      outline.frustumCulled=false;outline.renderOrder=999;
+      train.parent.add(outline);
+    }
+    const attr=outline.geometry.attributes.position;
+    let i=0;
+    for(const {x,y,z,ux,uz,bounds:[half,width]} of rail.bodies){
+      function corner(a,b){
+        attr.setXYZ(i++,x+a*half*ux-b*width*uz,y+4.6,z+a*half*uz+b*width*ux);
+      }
+      for(const k of [-1,1]){
+        corner(k,k);corner(-k,k);corner(-k,k);corner(-k,-k);
+      }
+    }
+    attr.needsUpdate=true;
+  }
+  function untrace(){
+    if(!outline)return;
+    outline.removeFromParent();outline.geometry.dispose();outline.material.dispose();outline=null;
+  }
   function release(){
+    untrace();
     clearDriver();nextGreeting=0;previous=false;nextBump=0;
     dismount();
     if(seat&&p.deck===seat)p.deck=null;
@@ -702,6 +731,7 @@ export function transit(frame,roads,origin,ground,blocked){
     if(now<audit.at)return;
     audit.at=now+95;audit.count++;
     for(const body of rail.bodies){
+      if(body.inBore)continue;
       const car=autos.railOverlap(body);
       function note(kind,x,z){
         const [lat,lon]=frame.coords(x,z);
@@ -716,6 +746,7 @@ export function transit(frame,roads,origin,ground,blocked){
         if(blocked(x,z))note('obstacles',x,z);
       }
     }
+    meter.fleetAt=now;
     meter.fleet='Caltrain · '+audit.count+' samples · '+audit.cars+' road overlaps · '+audit.obstacles+' blocked points · '+audit.last.join(' / ');
   }
   function follow(x,z){
@@ -737,12 +768,15 @@ export function transit(frame,roads,origin,ground,blocked){
     const train=rail.train;
     if(seat&&(p.deck!==seat||p.state==='dead'||
       (seat.bus?seat.bus.gone:train?.children[seat.index]!==seat.carriage)))release();
+    if(seat?.caltrain&&seat.view===4&&train?.parent)traceCars(train);
+    else untrace();
     post.enabled=false;offer=null;
     if(G.mode!=='play')return;
     if(seat){
       if(transition){stepAcross();return}
       if(seat.caltrain&&G.sys.guestFrameCosts?.timingArrivals)inspectRail(G.sys.guestFrameCosts);
-      seat.inTunnel=!seat.bus&&rail.tunnel;
+      if(!seat.bus)rail.riderAt(seat.index);
+      seat.inTunnel=seat.bus?seat.bus.inBore:rail.tunnel;
       pin(seat.hop||seat.transfer?0:G.time.dt);
       if(seat.transfer){
         const m=seat.transfer,b=seat.bus;
@@ -755,11 +789,12 @@ export function transit(frame,roads,origin,ground,blocked){
         if(f===1){delete seat.transfer;delete seat.boarding;b.doorsOpen=false}
         G.sys.player.cabinView();return;
       }
-      if(seat.hop){
+      if(seat.hop&&seat.inTunnel)seat.hop.at=performance.now();
+      if(seat.hop&&!seat.inTunnel){
         const now=performance.now(),dt=Math.min(.3,(now-seat.hop.at)/1000);
         seat.hop.at=now;hop(dt);if(!seat)return;
       }
-      if(seat.bus?.alighting){alight(G.time.dt);if(!seat)return}
+      if(seat.bus?.alighting&&!seat.inTunnel){alight(G.time.dt);if(!seat)return}
       if(seat.cabin||seat.bus||seat.localRail){
         // Vehicle transforms are evaluated after the normal camera pass.
         // Track this frame's aisle even at low frame rates.
@@ -786,9 +821,10 @@ export function transit(frame,roads,origin,ground,blocked){
         }
         const place=seat.place;
         post.label=(place?place+' · ':'')+rail.next;
-        post.prompt=es?'Bajar en marcha':'Hop off';
+        post.prompt=seat.inTunnel?(es?'Bajar al salir del túnel':'Hop off after tunnel'):(es?'Bajar en marcha':'Hop off');
       }
       seat.action=nearbyAction(x,z);
+      if(seat.bus&&seat.inTunnel&&!seat.bus.alighting)post.prompt=es?'Bajar al salir del túnel':'Get off after tunnel';
       if(seat.hop)post.prompt=t('transit.stay','Stay aboard');
       if(seat.action==='schedule')post.prompt=es?'Horario de Caltrain':'Caltrain timetable';
       else if(seat.action)post.prompt=es?'Sentarse y ver':t('transit.sitView','Sit and view');
@@ -800,7 +836,7 @@ export function transit(frame,roads,origin,ground,blocked){
     if(p.deck||p.seat||p.climb?.on||performance.now()<quiet)return;
     if(flyingPet()){
       for(const bus of autos.service.fleet){
-        if(!bus.passenger)continue;
+        if(!bus.passenger||bus.inBore)continue;
         const near=flyingDoor(bus);
         if(!near)continue;
         offer=near;
@@ -817,7 +853,7 @@ export function transit(frame,roads,origin,ground,blocked){
     let best=5.7;
     post.radius=2.8;
     for(const bus of autos.service.fleet){
-      if(!bus.passenger||bus.hit||bus.rider||bus.fade<.65||Math.abs(p.pos.y-origin.y-bus.y)>1.2||!autos.stopped(bus))continue;
+      if(!bus.passenger||bus.inBore||bus.hit||bus.rider||bus.fade<.65||Math.abs(p.pos.y-origin.y-bus.y)>1.2||!autos.stopped(bus))continue;
       const dx=x-bus.x,dz=z-bus.z,along=dx*bus.ux+dz*bus.uz;
       const across=dx*bus.uz-dz*bus.ux,s=across<0?-1:1;
       const limit=bus.type==='minibus'?2:4,row=T.MathUtils.clamp(Math.round(along),-limit,limit);

@@ -8,6 +8,7 @@ import { nativeSpecies } from './wildlife/nativeSpecies.js';
 import { locale, t } from './i18n.js';
 import { fishDetails, plantLabel } from './fieldLabels.js';
 import { animalFlag, companionNames, journalId, journalName } from './animalIdentity.js';
+import { food } from './foodRegistry.js';
 import { recordedArt } from './artCollection.js';
 import { artworks } from './berkeley/publicArt.js';
 
@@ -15,7 +16,9 @@ export { animalFlag };
 export const fieldPlace = () => G.sys.real ? text(G.sys.real.fieldPlace) : BIOMES[G.env.biome]?.name || '';
 const text = v => typeof v === 'string' ? v.trim().slice(0,120) : '';
 const plants = () => Array.isArray(G.world?.recordedPlants) ? G.world.recordedPlants : [];
-const plantKey = name => name==='Magnolia'?'Saucer magnolia':name;
+// Unify inventory, local and scientific names without rewriting saved rows.
+const plantKey = name => name==='Magnolia'?'Saucer magnolia':
+  name==='Ginkgo biloba'||name==='은행나무'?'Ginkgo':name;
 export const plantRecorded = name => plants().some(row => plantKey(row?.name) === plantKey(name));
 
 export function recordPlant(name,form,catalog,place,row,depth) {
@@ -37,11 +40,37 @@ export function offerPlant(it) {
   it.use=()=>it.enabled && G.mode==='play' && !G.uiHold && recordPlant(it.label);
 }
 
+// Store the model key, never a menu index or translated label as identity.
+const foods=()=>Array.isArray(G.world?.recordedFoods)?G.world.recordedFoods:[];
+export const foodRecorded=id=>foods().some(row=>row?.id===id);
+
+export function recordFood([name,id,country],visit){
+  if(!G.world||!food(id)||!name||foodRecorded(id))return;
+  const rows=foods();
+  const place=[visit.name,G.sys.real?.city,country||G.sys.real?.arrivalCountry].filter(Boolean).join(' · ');
+  const saved={id,name:text(name),place:text(place),example:visit.examples};
+  rows.push(saved);
+  G.world.recordedFoods=rows;
+  emit('journal:recorded',{tab:'foods',name,record:{id,name,kind:'food'}});
+  emit('save:request',{});
+}
+
 export function fieldEntries(tab) {
   if (tab === 'materials') return sampleEntries().sort((a,b)=>a.name.localeCompare(b.name,locale));
   if (tab === 'art') return recordedArt(artworks);
   const entries = [];
-  if (tab === 'plants') {
+  if (tab === 'foods') {
+    const seen=new Set();
+    for(const row of foods()){
+      const item=food(row?.id);
+      if(!item||seen.has(item.id))continue;
+      seen.add(item.id);
+      const source=row.example?t('journal.exampleFood','Illustrative dish. The restaurant’s menu is unconfirmed.'):
+        t('journal.menuFood','From the restaurant’s menu highlights.');
+      entries.push({id:item.id,name:text(row.name)||item.name,kind:'food',place:text(row.place),
+        note:[item.note,source].filter(Boolean).join(' '),closeUp:true});
+    }
+  } else if (tab === 'plants') {
     const seen = new Set();
     for (const row of plants()) {
       if (typeof row?.name !== 'string' || !row.name || seen.has(plantKey(row.name))) continue;

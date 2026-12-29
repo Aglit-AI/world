@@ -1,15 +1,20 @@
 import * as T from 'three';
+import {baseFoods} from './foodCatalog.js';
 // All dishes use the same tabletop scale and camera. No textures or network requests.
 export function makeDish(kind,entry,plateRecipe) {
-  if(!entry&&!['latte','lemon','egg','oats','pizza','pepperoni','veggie','wings'].includes(kind))
+  if(!entry&&!baseFoods.includes(kind))
     throw new RangeError('Unknown food asset: '+kind);
   const root=new T.Group();
   root.name=kind;
   const cream=0xffefce, teal=0x227879, gold=0xe6a33a;
   const materials=new Map();
   function add(geometry,color,x,y,z){
-    if(!materials.has(color))materials.set(color,new T.MeshLambertMaterial({color}));
-    const m=new T.Mesh(geometry,materials.get(color));
+    const vertexColors=!!geometry.attributes.color;
+    const key=vertexColors?'tinted'+color:color;
+    if(!materials.has(key))materials.set(key,new T.MeshPhongMaterial({
+      color,vertexColors,specular:0x25201c,shininess:26
+    }));
+    const m=new T.Mesh(geometry,materials.get(key));
     m.position.set(x,y,z);
     m.castShadow=m.receiveShadow=true;
     root.add(m);
@@ -29,12 +34,42 @@ export function makeDish(kind,entry,plateRecipe) {
     return m;
   };
   function loaf(color,x,y,z,w,h,d){
-    const m=add(new T.BoxGeometry(w,h,d),color,x,y,z);
-    return m;
+    // Keep thin grill marks flat. Round cut edges on cubes, toast and fries.
+    const edge=Math.min(w,h,d);
+    if(edge<.045)return add(new T.BoxGeometry(w,h,d),color,x,y,z);
+    const geo=new T.BoxGeometry(w,h,d,3,3,3);
+    const {position,normal}=geo.attributes;
+    const radius=Math.min(.065,edge*.23);
+    const half=new T.Vector3(w,h,d).multiplyScalar(.5);
+    const inner=half.clone().addScalar(-radius),p=new T.Vector3(),n=new T.Vector3();
+    for(let i=0;i<position.count;i++){
+      p.fromBufferAttribute(position,i);
+      for(const axis of ['x','y','z']){
+        const s=Math.sign(p[axis]);
+        const outer=Math.abs(p[axis])>half[axis]*.8;
+        n[axis]=outer?s:0;
+        p[axis]=inner[axis]*s;
+      }
+      n.normalize();
+      p.addScaledVector(n,radius);
+      position.setXYZ(i,p.x,p.y,p.z);
+      normal.setXYZ(i,n.x,n.y,n.z);
+    }
+    return add(geo,color,x,y,z);
   }
   // Turned porcelain with a painted rim and raised foot.
   disk(0xb99a72,0,.025,0,1.16,.05);
   const surface=add(new T.LatheGeometry([[0,.05],[1.1,.05],[1.42,.17],[1.43,.21],[1.39,.23],[1.08,.12],[0,.12]].map(([x,y])=>new T.Vector2(x,y)),48),cream,0,0,0);
+  // Soft contact tone in the well, even in the Journal's shadowless viewer.
+  const plate=surface.geometry,points=plate.attributes.position,tones=[];
+  for(let i=0;i<points.count;i++){
+    const r=Math.hypot(points.getX(i),points.getZ(i));
+    const light=r<.1?.54:r<1.2?.84:1;
+    tones.push(light,light,light);
+  }
+  plate.setAttribute('color',new T.Float32BufferAttribute(tones,3));
+  surface.material=surface.material.clone();
+  surface.material.vertexColors=true;
   surface.material.side=T.DoubleSide;
   hoop(teal,0,.227,0,1.399,.018);
   hoop(gold,0,.203,0,1.427,.009);
@@ -131,6 +166,39 @@ export function makeDish(kind,entry,plateRecipe) {
   return root;
 }
 
+// Batch repeated toppings once when selected. Rotation only moves the parent.
+export function batchToppings(group){
+  const batches=new Map();
+  for(const part of group.children){
+    if(part.geometry?.type!=='SphereGeometry')continue;
+    if(!batches.has(part.geometry))batches.set(part.geometry,[]);
+    batches.get(part.geometry).push(part);
+  }
+  for(const [geometry,parts] of batches){
+    if(parts.length<8)continue;
+    const batch=new T.InstancedMesh(geometry,new T.MeshPhongMaterial({specular:0x25201c,shininess:26}),parts.length);
+    batch.castShadow=batch.receiveShadow=true;
+    parts.forEach((part,i)=>{
+      part.updateMatrix();
+      batch.setMatrixAt(i,part.matrix);
+      batch.setColorAt(i,part.material.color);
+      group.remove(part);
+    });
+    group.add(batch);
+  }
+}
+
+export function disposeDish(model){
+  const resources=new Set();
+  model.traverse(m=>{
+    if(!m.isMesh)return;
+    if(m.isInstancedMesh)m.dispose();
+    resources.add(m.geometry);
+    resources.add(m.material);
+  });
+  resources.forEach(resource=>resource.dispose());
+}
+
 // Keep one small GPU surface across visits. Only draw on resize, selection or rotation.
 let renderer;
 export function foodViewer(host,items,label,build=makeDish){
@@ -146,7 +214,7 @@ export function foodViewer(host,items,label,build=makeDish){
   host.append(canvas);
   const sun=new T.DirectionalLight(0xffebcf,2.5);
   sun.position.set(3,6,4);sun.castShadow=true;
-  sun.shadow.mapSize.set(256,256);
+  sun.shadow.mapSize.set(512,512);
   Object.assign(sun.shadow.camera,{left:-2,right:2,top:2,bottom:-2,near:.1,far:14});
   sun.shadow.normalBias=.015;
   scene.add(sun,new T.HemisphereLight(0xfff8ec,0xc5aba6,1.9));
@@ -163,7 +231,8 @@ export function foodViewer(host,items,label,build=makeDish){
     const ratio=Math.min(devicePixelRatio,1.5,768/Math.max(w,h));
     if(canvas.width!==Math.floor(w*ratio)||canvas.height!==Math.floor(h*ratio))
       renderer.setSize(Math.floor(w*ratio),Math.floor(h*ratio),false);
-    const r=Math.max(1.22,1.59*h/w,1.52*Math.sin(pitch));
+    // Account for the plate's low front edge relative to a tall dish.
+    const r=Math.max(1.22,1.59*h/w,1.49*Math.sin(pitch)+Math.max(0,model.userData.center-.17)*Math.cos(pitch));
     camera.top=r;camera.bottom=-r;camera.right=r*w/h;camera.left=-camera.right;
     camera.updateProjectionMatrix();
     const y=model.userData.center;
@@ -171,33 +240,10 @@ export function foodViewer(host,items,label,build=makeDish){
     camera.lookAt(0,y,0);model.rotation.y=yaw;
     renderer.render(scene,camera);
   }
-  // Batch repeated toppings once when selected. Rotation only moves the parent.
-  function batchToppings(group){
-    const batches=new Map();
-    for(const part of group.children){
-      if(part.geometry?.type!=='SphereGeometry')continue;
-      if(!batches.has(part.geometry))batches.set(part.geometry,[]);
-      batches.get(part.geometry).push(part);
-    }
-    for(const [geometry,parts] of batches){
-      if(parts.length<8)continue;
-      const batch=new T.InstancedMesh(geometry,new T.MeshLambertMaterial(),parts.length);
-      batch.castShadow=batch.receiveShadow=true;
-      parts.forEach((part,i)=>{
-        part.updateMatrix();
-        batch.setMatrixAt(i,part.matrix);
-        batch.setColorAt(i,part.material.color);
-        group.remove(part);
-      });
-      group.add(batch);
-    }
-  }
   function clear(){
     if(!model)return;
     scene.remove(model);
-    const materials=new Set();
-    model.traverse(m=>{if(m.isMesh){if(m.isInstancedMesh)m.dispose();m.geometry.dispose();materials.add(m.material)}});
-    materials.forEach(m=>m.dispose());
+    disposeDish(model);
     model=null;
   }
   function select(index){

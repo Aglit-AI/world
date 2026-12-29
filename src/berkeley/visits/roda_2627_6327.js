@@ -85,7 +85,7 @@ export function apply(data,frame,key,i,j){
 function theatre(world,local,angle,front,side,courtEdge,rings){
   const [dx,dz]=world(0,0),door={id:id+'-main',primary:true,normal:angle,x:dx,z:dz,length:1.8}
   const rooms=[],features=[],doors=[],windows=[],footprints=[],fixed=[]
-  const plan={building:id,id:'1',floorLabel:'1',y:0,estimated:true,partial:true,revision:7,
+  const plan={building:id,id:'1',floorLabel:'1',y:0,estimated:true,partial:true,revision:8,
     source,rooms,features,doors,glazingLines:windows,footprints,obstacles:fixed,furniture:[]}
   const plans=[plan],pieces=[],panes=[],blocks=[],leaves=[],lights=[],seats=[]
   const room=(key,title,a,b,u,v)=>rooms.push({id:key,name:title,x:a,z:-v,w:b-a,d:v-u,kind:'hall'})
@@ -102,7 +102,7 @@ function theatre(world,local,angle,front,side,courtEdge,rings){
   const houseMid=(osher+houseEnd)/2,houseW=houseEnd-osher
   const houseName='Peet’s Theatre',chairs=[]
   room('wrap','Osher Lobby · Door One',osher,houseEnd,5.1,turn)
-  room('audience','Row A · 14–21',osher,houseEnd,turn,houseFront)
+  room('audience','Peet’s · A–K',osher,houseEnd,turn,houseFront)
   // Roda only. ELS Berkeley-Rep-Site-Plan-2x3, BRT 26/27 chart p2,
   // venue guide pp4–7. North stage, east entry, level cross aisle.
   // Section pitches and registration to the existing gallery are fitted.
@@ -415,21 +415,68 @@ function theatre(world,local,angle,front,side,courtEdge,rings){
     add(houseEnd-.098,d,lift+.3,.036,.19,.19,iron)
     add(houseEnd-.12,d,lift+.27,.018,.067,.14,LANTERN)
   }
-  // A dark closed rake beyond the single usable front row. Other rows
-  // are visual context only. No stair or upper-house access on this plan.
-  const rakeEnd=15.87,rakeStart=8.48
-  blocks.push({x:(osher+38.83)/2,z:-(rakeStart+rakeEnd)/2,y:lift+1.8,
-    w:38.83-osher,h:3.6,t:rakeEnd-rakeStart})
-  for(let n=0;n<9;n++){
-    const pitch=(rakeEnd-rakeStart)/9,d=rakeEnd-(n+.5)*pitch,h=.2+n*.254
-    add((osher+38.83)/2,d,lift+h/2,38.83-osher,h,pitch,deckGrey)
-    for(let j=0;j<11;j++){
-      const x=32.23+j*.592
-      add(x,d-.139,lift+h+.56,.508,.76,.122,cloth)
-      add(x,d+.088,lift+h+.41,.51,.114,.377,cloth)
-      add(x+.276,d,lift+h+.61,.05,.055,.45,oak)
+  // Peet's only. BRT 2026–27 p1, facility guide p8. The numbered
+  // aisle seats beside Door One face the thrust. Section fitted within
+  // the established A bank. The flat entry continues outside this stair.
+  const aisleStart=38.25,aisleEnd=39.66,rakeEnd=15.87,rakeStart=8.87
+  const rankPitch=(rakeEnd-rakeStart)/9,rankSeats=[],treads=[]
+  const sideSteps=(x,d)=>x>=osher&&x<=aisleEnd&&d<=rakeEnd&&d>=rakeStart
+  const sideY=d=>treads.find(t=>d>=t.a-1e-6&&d<=t.b+1e-6)?.y??lift
+  const stairCenter=(aisleStart+aisleEnd)/2
+  // B/C one and two steps, D/E share the third, then half ranks F–J.
+  // K uses the full last pitch as a landing against the rear stop.
+  // Continue the solid plinth to the aisle edge. Keep non-aisle chairs
+  // out of the interaction list until there is physical walking clearance.
+  const section=[1,2,3,3,5,7,9,11,12]
+  const bankWidth=aisleStart-osher
+  blocks.push({x:osher+bankWidth/2,z:-(rakeStart+rakeEnd)/2,y:lift+1.6,
+    w:bankWidth,h:3.2,t:rakeEnd-rakeStart})
+  for(const [n,total] of section.entries()){
+    const near=rakeEnd-n*rankPitch,far=rakeEnd-(n+1)*rankPitch
+    const prev=section[n-1]||0,count=Math.max(1,total-prev)
+    const height=total*.17,y=lift+height,d=far+(n===section.length-1?.425:count>1?.235:.35)
+    add(osher+bankWidth/2,(near+far)/2,lift+height/2,bankWidth,height,rankPitch,deckGrey)
+    for(let i=0;i<count;i++){
+      const b=near-i*rankPitch/count,a=i===count-1?far:near-(i+1)*rankPitch/count
+      const top=lift+.17*Math.min(total,prev+i+1)
+      treads.push({a,b,y:top})
+      surface(aisleStart,aisleEnd,a,b,top,deckGrey,top-lift)
+      if(total!==prev){
+        add(stairCenter,b-.028,top+.004,1.32,.008,.056,'#bcad95')
+        add(aisleEnd-.14,b-.029,top+.011,.18,.007,.042,LANTERN)
+      }
+    }
+    // The return keeps the raised run separate from the level yellow
+    // approach. The rail ends before the front cross aisle.
+    add(aisleEnd,(near+far)/2,lift+(height+1)/2,.11,height+1,rankPitch,'#a66442')
+    add(aisleEnd,(near+far)/2,y+1.02,.14,.04,rankPitch,oak)
+    add(aisleEnd-.065,(near+far)/2,y+.18,.024,.09,.18,LANTERN)
+    for(let j=0;j<(n===0?10:11);j++){
+      const x=37.925-j*.565
+      add(x,d,y+.214,.13,.428,.21,iron)
+      add(x,d+.04,y+.41,.495,.12,.418,cloth)
+      add(x,d-.181,y+.61,.501,.71,.108,cloth)
+      add(x,d-.182,y+.972,.42,.032,.102,'#514d50')
+      for(const k of signs){
+        add(x+k*.255,d,y+.31,.032,.62,.055,iron)
+        add(x+k*.255,d,y+.635,.047,.048,.42,oak)
+      }
+      if(!j)rankSeats.push([x,d,y,far,far+rankPitch/count])
     }
   }
+  // One continuous collision for the outside return and a stop behind K.
+  blocks.push({x:aisleEnd,z:-(rakeStart+rakeEnd)/2,w:.11,t:rakeEnd-rakeStart,y:lift+1.63,h:3.26})
+  add(stairCenter,rakeStart,lift+1.63,1.41,3.26,.12,'#a66442',true)
+  add(stairCenter,rakeStart,lift+3.29,1.47,.06,.14,oak)
+  // Rear acoustic panels and the reflected pool above the upper bank.
+  for(let i=0;i<5;i++){
+    const x=32.34+i*1.26
+    add(x,turn+.115,lift+3.32,1.21,1.34,.046,'#472f31')
+    add(x,turn+.163,lift+4.09,1.21,.11,.136,iron)
+    add(x,turn+.184,lift+4.02,.58,.033,.085,LANTERN)
+    for(let j=0;j<6;j++)add(x-.5+j*.2,turn+.148,lift+3.32,.036,1.34,.02,'#694333')
+  }
+  houseLights.push([37.7,lift+4,-9.62])
   // Center spacing from the numbered row. Keep two adjacent open pads
   // with no interaction collider or furniture across their entrance.
   for(const [num,x] of [[21,32.73],[20,33.32],[19,33.91],[18,34.5],[17,35.09],[14,37.64]]){
@@ -751,7 +798,7 @@ function theatre(world,local,angle,front,side,courtEdge,rings){
   const highY=(x,z)=>stairs(x,z)?riseAt(x):boxY(-z)
   const high=()=>origin&&G.player?.pos&&G.player.pos.y-origin.y-floor>up*.5
   const voidAt=(x,z)=>rings.some((path,i)=>i&&inside(x,z,path))
-  const deck=(x,z)=>x>=west&&x<=east&&-z>=6.2?rakeY(-z):x<stage?0:-z>=divide?lift*Math.min(1,(x-stage)/run):
+  const deck=(x,z)=>sideSteps(x,-z)?sideY(-z):x>=west&&x<=east&&-z>=6.2?rakeY(-z):x<stage?0:-z>=divide?lift*Math.min(1,(x-stage)/run):
     .12*Math.min(4,1+Math.floor((x-stage)/.32))
   function apron(x,z){
     const [u,v]=world(x,z)
@@ -871,6 +918,34 @@ function theatre(world,local,angle,front,side,courtEdge,rings){
       // Alternating parquet blocks and a separate brick-bordered court
       // repeat at metre scale. Keep the ramp and stair faces independent.
       const finishes=[]
+      // One woven runner texture across the stair, with breaks at
+      // brass nosings. Local depth keeps weave density across half steps.
+      const weave=document.createElement('canvas')
+      weave.width=128
+      weave.height=64
+      const brush=weave.getContext('2d')
+      for(let j=0;j<64;j++)for(let i=0;i<128;i++){
+        const l=26+((i*13+j*7+i*j)%7)+((i+j)%2)*4
+        brush.fillStyle='rgb('+(l+8)+','+(l+6)+','+(l+10)+')'
+        brush.fillRect(i,j,1,1)
+      }
+      const runner=new T.CanvasTexture(weave)
+      runner.colorSpace=T.SRGBColorSpace
+      runner.wrapS=runner.wrapT=T.RepeatWrapping
+      const carpet=new T.MeshStandardMaterial({map:runner,roughness:.94})
+      const stairMat=new T.BufferGeometry(),vertices=[],uvs=[]
+      for(const {a,b,y} of treads){
+        for(const [u,v] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]){
+          const d=a+.01+v*(b-a-.075)
+          vertices.push(stairCenter+(u-.5)*1.24,y+.003,-d)
+          uvs.push(u*2,d*3.2)
+        }
+      }
+      stairMat.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+      stairMat.setAttribute('uv',new T.Float32BufferAttribute(uvs,2))
+      stairMat.computeVertexNormals()
+      root.add(new T.Mesh(stairMat,carpet))
+      finishes.push(runner,carpet,stairMat)
       function paving(x,y,z,w,d,wood){
         const canvas=document.createElement('canvas')
         canvas.width=canvas.height=512
@@ -1007,6 +1082,24 @@ function theatre(world,local,angle,front,side,courtEdge,rings){
           const [u,v]=local(p.x-origin.x,p.z-origin.z)
           return locate(u,v)?.id==='osher'&&Math.abs(u-x)<=1.35&&
             -v>=tableD+.41&&-v<=benchD+.09
+        }})
+      }
+      // The side approach must be beside this specific chair on its
+      // tread. Stand restores that point. Allow remount at seat center.
+      if(origin)for(const [x,d,y,lo,hi] of rankSeats){
+        const [u,v]=world(x,-d)
+        const m=new T.Matrix4().makeRotationY(angle+Math.PI)
+        m.scale(new T.Vector3(.565/2.78,.47/.52,1)).setPosition(u,base+y,v)
+        addBench(parent,m,origin,{get inside(){
+          const p=G.player?.pos
+          if(!p||Math.abs(p.y-origin.y-base-y)>.63)return false
+          const [a,b]=local(p.x-origin.x,p.z-origin.z)
+          if(G.player?.seat?.bench&&Math.hypot(a-x,b+d)<.15)return true
+          // Save only a clear stand position on this exact tread.
+          const margin=Math.max(.4,G.player?.shape?.r||0)+.025
+          return a>=aisleStart+margin&&a<=aisleEnd-.077-margin&&
+            -b>=Math.max(rakeStart+.07+margin,lo+.04)&&-b<=hi-.04&&
+            Math.abs(b+d)<.29&&Math.abs(sideY(-b)-y)<.01
         }})
       }
       // A chair owns just its center. Keep the old approach so Stand

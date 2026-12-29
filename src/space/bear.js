@@ -44,6 +44,9 @@ function galacticBear(style){
       oval(suit,s*.63,-.037,0,.086,.17,.164),
       ring(gold,s*.699,-.037,0,.092,.014,s*Math.PI/2),
       oval(cream,s*.715,-.037,0,.017,.058,.058));
+    // Headset enamel, inner ear curl and a star-shaped tuning dial.
+    face.push(star(navy,0,0,0,.043).rotateY(s*Math.PI/2).translate(s*.734,-.037,0),
+      sweep([[s*.373,.359,.157,.014],[s*.427,.396,.166,.023],[s*.484,.361,.159,.003]],cream));
     uniform.push(oval(navy,s*.152,-.406,.064,.117,.107,.147),
       oval(suit,.268*s,-.16,.04,.103,.185,.117,.54*s),
       oval(cream,.314*s,-.225,.075,.103,.059,.116,.54*s),
@@ -60,6 +63,10 @@ function galacticBear(style){
         k=>k>.8?cream:[navy,suit,'#ffad46','#eb6549'][i],{steps:32,sides:18,squash:.59}));
     }
     batch(wing,feathers,.005);
+  }
+  if(style.hat==='none'){
+    for(const s of sides)face.push(sweep([[s*.19,.34,.129,.062],[s*.123,.459,.191,.076],
+      [s*.045,.423,.278,.052],[-s*.027,.34,.371,.002]],fur));
   }
   batch(bear,uniform,.005);batch(head,face,.01);
   const eyes=expression(head,'galactic_bear',style);
@@ -84,6 +91,7 @@ function galacticBear(style){
     oval('#fffefa',-.183,.534,.433,.028)],0);
   bear.userData.animate=time=>{
     wings.forEach((w,i)=>w.rotation.y=sides[i]*(.34+Math.sin(time*6)*.46));
+    head.rotation.x=.053*Math.sin(time*2.1-.7);
     head.rotation.z=.09*Math.sin(time*1.5);head.rotation.y=.18*Math.sin(time*.9);
     eyes.scale.y=Math.min(1,.08+Math.abs(time%4-3.85)*12);
     eyes.position.z=.024*(1-eyes.scale.y);
@@ -123,7 +131,15 @@ export function bearRocket(raw){
         oval('#33638c',s*x,.56,z,.019,r,r),
         oval('#b4fcff',s*(x+.018),.58,z+.021,.006,.014,.023,0,0,.66));
     }
-    pieces.push(star(gold,0,0,0,.109).rotateY(s*Math.PI/2).translate(s*.385,.551,.511));
+    // Enamel comet trails wrap along the hull below the portholes.
+    for(const [h,color] of [[.438,bands],[.395,gold]]){
+      pieces.push(sweep([[s*.289,h-.035,-.718,.002],[s*.358,h,-.395,.016],
+        [s*.373,h,.075,.02],[s*.373,h+.024,.31,.015],[s*.357,.544,.548,.002]],
+        color,{steps:36,sides:8}));
+    }
+    for(const [x,y,z,r] of [[.385,.551,.511,.109],[.356,.682,.383,.04],[.36,.477,.625,.031]]){
+      pieces.push(star(gold,0,0,0,r).rotateY(s*Math.PI/2).translate(s*x,y,z));
+    }
   }
   pieces.push(ring(gold,0,.55,-1.204,.172,.009),
     oval('#59e4ff',0,.55,-1.193,.115,.115,.028));

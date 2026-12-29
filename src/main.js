@@ -709,7 +709,11 @@ async function boot(hot) {
     // for the player, handlers and collision system, even on a very fast click.
     // Compact devices wait for playReady inside prepareOpeningWorld.
     openingReady = ui.prepareOpeningWorld().then(real => {
-      G.sys.loginCampus = real.loginView;
+      // Keep the picker, consent, Play and the real prepared destination.
+      // Explicit local guest QA alone uses titlecast's existing overlook.
+      const minimal=guestQA&&location.origin==='http://localhost:8801'&&location.hash==='#dev'&&
+        sessionQuery.getAll('qaTitle').length===1&&sessionQuery.get('qaTitle')==='minimal';
+      if(!minimal)G.sys.loginCampus = real.loginView;
     }).catch(err => console.warn('[title] Campus preview unavailable', err));
   }
   await progress('Shaping the hills…', 0.08);

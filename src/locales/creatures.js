@@ -55,6 +55,8 @@ export default {
   "guide.Oryctolagus cuniculus.description": "Los grupos excavan redes de túneles llamadas conejeras. Las numerosas entradas les permiten refugiarse bajo tierra en un instante.",
   "guide.Falco peregrinus.habitat": "Acantilados y edificios altos",
   "guide.Falco peregrinus.description": "Se eleva sobre un ave, pliega las alas y se lanza en picado. La cornisa de una torre puede servirle de acantilado para anidar.",
+  "guide.Pica serica.habitat": "Campos abiertos, pueblos y zonas verdes urbanas de Asia oriental",
+  "guide.Pica serica.description": "En Corea se llama kkachi (까치). Fíjate en los hombros blancos sobre las alas de reflejos azul verdoso. El babero negro contrasta con el vientre blanco. Las plumas centrales de la cola sobresalen mucho más que las laterales.",
   "guide.Corvus brachyrhynchos.habitat": "Bosques abiertos, campos y ciudades",
   "guide.Corvus brachyrhynchos.description": "Se reconoce por su graznido ronco. Los miembros de la familia suelen permanecer juntos y ayudar a criar a la siguiente nidada.",
   "guide.Spinus psaltria.habitat": "Matorrales y bosques abiertos",

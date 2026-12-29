@@ -1392,6 +1392,15 @@ async function build(coordinates){
     else showGround(eye,true,altitude,x,z);
     recordCost('campus',groundStart);
   }
+  // Both maps can show a loaded tile before its 3D block is mounted.
+  // Never register preview entrances or cover a corrected street block.
+  function pendingPlans(parts){
+    const plans=[];
+    for(const p of parts)if(!p.mounted)for(const b of p.houses||[]){
+      if(b.rim?.[0]?.length&&!b.hidden&&!b.planOnly&&!b.inferred&&!frame.surveyCovers?.(b))plans.push(b);
+    }
+    return plans;
+  }
   let campus,streetMap;
   // Import only on first HUD draw, sharing the atlas's nearby contour cache.
   let drawArtwork,loadingArtwork=false;
@@ -1432,8 +1441,7 @@ async function build(coordinates){
       const c=campus.getContext('2d');c.scale(2,2);c.translate(510,445);
       c.strokeStyle=ctx.strokeStyle;c.fillStyle=ctx.fillStyle;
       for(const [width,path] of paths)if(width)line(path,width,c);
-      c.lineWidth=1.25;c.strokeStyle='#563f49';
-      for(const b of mapHalls)footprint(c,b);
+
     }
     if(onCampus)ctx.drawImage(campus,-510,-445,850,800);
     const half=Math.ceil(radius)+72,side=2*half;
@@ -1471,7 +1479,13 @@ async function build(coordinates){
         c.fillStyle='#c5b69d';
         for(const p of parts)for(const site of p.sites)if(site.ring)line(site.ring,0,c);
         c.fillStyle='#916467';c.strokeStyle='#563f49';c.lineWidth=1.25;
+        // A tile may have roads several frames before its 3D block mounts.
+        // Use its mapped rings only until the corrected block takes over.
+        for(const b of pendingPlans(parts))footprint(c,b);
         for(const p of outlines)for(const b of p.houses)footprint(c,b);
+        // Survey buildings go above streamed roads and plaza fills too.
+        if(frame.home&&x+half>=-510&&x-half<=340&&z+half>=-445&&z-half<=355)
+          for(const b of mapHalls)footprint(c,b);
         // Draw last, above paved sites. The street cache follows the player
         // beyond the fixed campus canvas, including both sides of Bancroft.
         if(frame.home)for(const b of localOutlines)footprint(c,b);
@@ -1551,12 +1565,8 @@ async function build(coordinates){
       const [u,v]=frame.position(...work.center),r=work.width/2;
       const dx=u-x,dz=v-z,dist=Math.hypot(dx,dz);
       if(dist>r*1.415+radius)continue;
-      ctx.save();ctx.translate(u,v);ctx.strokeStyle='#795232';ctx.lineWidth=1/ppm;
-      for(const shade of ['#ffdf99','#d2a064','#b98047','#f1be77']){
-        ctx.fillStyle=shade;ctx.beginPath();ctx.moveTo(0,0);
-        ctx.lineTo(-r,-r);ctx.lineTo(r,-r);ctx.closePath();ctx.fill();ctx.stroke();
-        ctx.rotate(Math.PI/2);
-      }
+      ctx.save();ctx.fillStyle='#916467';ctx.strokeStyle='#563f49';ctx.lineWidth=1.25;
+      ctx.fillRect(u-r,v-r,2*r,2*r);ctx.strokeRect(u-r,v-r,2*r,2*r);
       ctx.restore();
     }
     // Sather's 10 m shaft can be smaller than the player cursor. Keep its
@@ -1604,8 +1614,13 @@ async function build(coordinates){
     names.unshift(...art.names());
     return atlas(body,close,frame,toLocal(),names,requestTrip,developerMap?readCoverage:null,null,previous,G.cam,
       locationKey()===saveKey?snapshots:[],range,underwater,mapHalls.concat(localOutlines),reviewed,{
-        mountedOutlines:roads.mountedOutlines,
-        get generation(){return roads.generation+':'+(frame.reviewRevision||0)}
+        mountedOutlines(){
+          const [x,z]=toLocal(),layers=roads.mountedOutlines();
+          const houses=pendingPlans(roads.mapParts(x,z,384));
+          if(houses.length)layers.push({houses});
+          return layers;
+        },
+        get generation(){return roads.generation+':'+roads.maskVersion}
       });
   }
   // Only on explicit @Lucas requests. Reuse the streamed map without

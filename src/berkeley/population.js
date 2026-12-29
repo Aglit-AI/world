@@ -24,6 +24,15 @@ const towerBirds=new Set(['Corvus brachyrhynchos','Falco peregrinus']);
 const smooth=k=>T.MathUtils.smoothstep(k,0,1);
 const spanish=locale.startsWith('es');
 const angle=2*Math.PI;
+// Survey-backed dry margins missed by a single jittered sample. Only
+// refine the same vacant cell, with the original draw and occupancy cap.
+// kanmachi.com/yorimichi2023/photogenic.html and MOE Kokyo 01_jan.
+const nijubashiBank={city:45319,num:72504,name:'Anas zonorhyncha',
+  lat:35.67959303,lon:139.755425,dx:-6,dz:0,yaw:-.406};
+// Royal Parks, /visit/parks/st-jamess-park/wildlife. Resident mallard.
+// North shore opposite West Island. The lake is south of this grass strip.
+const stJamesBank={city:50939,num:6930,name:'Anas platyrhynchos',
+  lat:51.50199174,lon:-.13757599,dx:0,dz:6,yaw:2.018};
 export function population(frame,roads,ground,origin,blocked,root){
   const ranges=distribution(),active=new Set(),limit=compactGraphics?2:4;
   const flights=localFlights(frame,roads,ground,origin,blocked,root);
@@ -65,12 +74,12 @@ export function population(frame,roads,ground,origin,blocked,root){
     }
     return options;
   }
-  function choose(u,v,sites,seed,c,resident=false){
+  function choose(u,v,sites,seed,c,resident=false,only=null){
     const [lat,lon]=frame.coords(u,v);
     let winner,best=Infinity,total=0,peak=0;
     for(const site of sites){
       for(const e of table.get(site)||[]){
-        if(!e.awake)continue;
+        if(!e.awake||only&&e!==only)continue;
         if(resident&&e.name!=='Mephitis mephitis'&&e.name!=='Procyon lotor')continue;
         // Nearby surveys can overlap. Only use evidence covering this cell.
         let support=0;
@@ -264,7 +273,25 @@ export function population(frame,roads,ground,origin,blocked,root){
       if(!resident)attempts++;
       const shift=resident?0:hash2(a,b,519),slot=Math.floor(c.window+shift);
       const seed=Math.floor(hash2(a,b,slot)*0x100000000);
-      const e=choose(u,v,sites,seed,c,resident);
+      let e=choose(u,v,sites,seed,c,resident);
+      const bank=a===899024&&b===283703&&Math.round(lat)===36?nijubashiBank:
+        a===-674&&b===409514&&Math.round(lat)===52?stJamesBank:null;
+      if(bank&&!e&&!resident&&!sites.includes('bank')){
+        const duck=table.get('bank')?.find(r=>r.num===bank.num&&r.name===bank.name&&r.cl==='Aves'&&
+          r.awake&&r.places.some(p=>p.city===bank.city));
+        if(duck){
+          const [bx,bz]=frame.position(bank.lat,bank.lon);
+          const range=(x-bx)**2+(z-bz)**2;
+          if(range>=36&&range<=1024&&!blocked(bx,bz)&&roads.surface(bx,bz)==='grass'&&
+             roads.fishingWater(bx+bank.dx,bz+bank.dz,true)==='lake'&&terrain(roads,bx,bz).includes('bank')&&
+             ![...active].some(q=>(q.x-bx)**2+(q.z-bz)**2<64)){
+            // Same window, draw and slot. Preserve all local seasonal weights,
+            // duplicate checks and the ordinary model's full movement checks.
+            e=choose(bx,bz,['bank'],seed,c,false,duck);
+            if(e){u=bx;v=bz;yaw=bank.yaw}
+          }
+        }
+      }
       if(!e)continue;
       const q={e,resident,until:slot+1-shift,x:u,z:v,yaw,dx:Math.sin(yaw),dz:Math.cos(yaw),taxon:e.name,phase:angle*hash2(a,b,337),
         motion:e.motion,reach:e.motion==='swim'?1.6:e.motion==='flutter'||e.motion==='bat'?.7:.28,

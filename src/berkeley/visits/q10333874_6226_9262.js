@@ -105,11 +105,45 @@ function visit(rim,world,local,yaw,rear){
   const pieces=[],blocks=[],panes=[],seats=[],lamps=[],rails=[]
   const put=(x,z,y,w,d,h,col,a=0)=>pieces.push({x,z,y,w,d,h,col,a})
   function sheet(code,y){
-    return {building:id,id:code,floorLabel:code==='0'?'Térreo':'Patamar',revision:6,estimated:true,partial:true,y,
+    return {building:id,id:code,floorLabel:code==='0'?'Térreo':'Patamar',revision:7,estimated:true,partial:true,y,
       source,rooms:[],features:[],doors:[],links:[],footprints:[],furniture:[],mapOrigin:'generated-collision'}
   }
   const g=sheet('0',0),f=sheet('1',rise),plans=[g,f]
-  const hall=6.2
+  // https://museudoamanha.org.br/visite/livraria-e-cafe
+  // Janela, April 2026. Adapt the existing cafe bay. Fit-out estimated.
+  const hall=6.2,janela='Janela · Livraria e Café',windows=[]
+  const readingX=9.1,readingZ=-13.95,tableZ=readingZ-2.15
+  function readingBay(mid){
+    // Open centre span. Fixed transparent sidelights share the contact line.
+    for(const j of signs){
+      const z=mid+j*3.7
+      windows.push(z)
+      wall(hall,z,.10,3.6,3.1,null)
+      g.glazingLines.push([hall,z-1.8,hall,z+1.8])
+      for(const t of signs)put(hall,z+t*1.77,1.55,.1,.06,3.1,metal)
+      for(const h of [.05,1.12,3.05])put(hall,z,h,.1,3.48,.06,wood)
+    }
+    fixed(hall,mid,3.8,.18,11,1.4,white)
+    put(hall-.105,mid,3.18,.03,10.94,.1,'#efbd53')
+    seats.push([readingX,readingZ,Math.PI])
+    g.features.push({id:id+'-leitura',name:'Leitura',kind:'service',x:readingX,z:readingZ-.95,to:[]})
+    g.furniture.push([readingX,readingZ,2.78,.64],[readingX,tableZ,1.94,.84])
+    fixed(readingX,readingZ,.26,2.78,.64,.52,null)
+    for(const j of signs){
+      put(readingX+j*1.04,readingZ,.22,.12,.55,.44,wood)
+      put(readingX+j*.78,tableZ,.36,.09,.74,.72,wood)
+    }
+    put(readingX,readingZ,.48,2.78,.64,.08,wood)
+    put(readingX,tableZ,.75,1.94,.84,.06,wood)
+    fixed(readingX,tableZ,.44,1.94,.84,.88,null)
+    const covers=['#127876','#cf6249','#e8b748','#305168']
+    for(let i=0;i<5;i++)for(const j of signs){
+      const u=readingX+(i-2)*.355,v=tableZ+j*.185
+      put(u,v,.827,.232,.313,.094,white)
+      put(u,v,.877,.24,.32,.006,covers[(i+j+5)%4])
+      put(u,v+.075,.881,.16,.026,.002,white)
+    }
+  }
   // At grade the full landing underside is open from the centre aisle.
   // Stop the side returns at the last riser and the inside face of the
   // rear wall. The expanded bounding box is not a room membership test.
@@ -170,7 +204,7 @@ function visit(rim,world,local,yaw,rear){
     // Radial mullions converge above the glass, see drawElevation.
     wall(k*side,back/2,.24,-back,14)
     // Two open service bays per side, full-width openings facing the atrium.
-    for(const [z0,z1,label] of [[-12,0,k<0?'Loja':'Guarda-volumes'],[foot,-12,k<0?'Bilheteria':'Café']]){
+    for(const [z0,z1,label] of [[-12,0,k<0?'Loja':'Guarda-volumes'],[foot,-12,k<0?'Bilheteria':janela]]){
       const mid=(z0+z1)/2,w=side-hall
       g.rooms.push({x:k<0?-side:hall,z:z0,w,d:z1-z0,kind:'room',name:label})
       // p.119: paired public flights behind the ground service areas.
@@ -182,7 +216,8 @@ function visit(rim,world,local,yaw,rear){
         g.doors.push([k*axis,foot,sw-.25,0])
         f.doors.push([k*axis,top,sw-.25,0])
       }else wall(k*(hall+w/2),z0,w,.22,4.5)
-      for(const j of signs)wall(k*hall,mid+j*((z1-z0)/4+.95),.18,(z1-z0)/2-1.9,4.5)
+      if(label===janela)readingBay(mid)
+      else for(const j of signs)wall(k*hall,mid+j*((z1-z0)/4+.95),.18,(z1-z0)/2-1.9,4.5)
       g.doors.push([k*hall,mid,0,3.8])
       desk(k*11.7,mid,1.25,5,1.03)
       // Service joinery and floor contact share the same finished depth.
@@ -204,6 +239,13 @@ function visit(rim,world,local,yaw,rear){
               put(bank-k*.08,z+.29*q,y+.23,.19,.235,.36,
                 [metal,'#af5f42','#668781'][(j+q+4)%3])
               put(bank-k*.18,z+.29*q,y+.31,.012,.17,.03,white)
+            }
+          }else if(label===janela){
+            for(let b=0;b<7;b++){
+              const v=z+(b-3)*.13,h=.29+((b+t+j+2)%4)*.044
+              put(bank-.12,v,y+.05+h/2,.34,.118,h,
+                ['#167378','#e6b854','#9c503e',stone][(b+t+j+2)%4])
+              put(bank-.294,v,y+.12,.008,.088,.021,white)
             }
           }else put(bank,z,y+.285,.56,.935,.47,j%2?wood:stone)
         }
@@ -320,7 +362,7 @@ function visit(rim,world,local,yaw,rear){
     const model={height:1.69,skin:'#bd7955',hair:{style:'bun',color:'#352a2f'},
       extras:[],outfit:{style:'jacket',top:'#305372'}}
     dressStudent(hostId,'Lia','meet',model,1,{base:'F',color:'#352a2f',eye:'#42352b'})
-    const line=['Para ver a Esfera de cima, suba por qualquer uma das escadas e olhe para a entrada no centro do patamar. A loja fica à esquerda de quem entra pela praça, e o café fica à direita.']
+    const line=['Para ver a Esfera de cima, suba por qualquer uma das escadas e olhe para a entrada no centro do patamar. A loja fica à esquerda de quem entra pela praça, e a Janela fica à direita. A livraria nasceu no Jardim Botânico. Aqui você pode ler junto ao café.']
     const guide={id:hostId,name:'Lia',title:'Informações',x:gx+offset.x,z:gz+offset.z,
       yaw,model,floorBuilding:id,floorId:'0',floorY:base,services:[],line,
       talk:[{when:null,dialogue:hostId}],guideVisible:()=>state.installed&&Math.abs(G.player.pos.y-y)<1.35,
@@ -554,6 +596,28 @@ function visit(rim,world,local,yaw,rear){
         group.add(mesh)
       }
       for(const p of panes)panel(root,p.x,p.y,p.z,p.w,p.h)
+      for(const z of windows){
+        const pane=new T.Mesh(plane,glass)
+        pane.rotation.y=-Math.PI/2
+        pane.position.set(hall,1.55,z)
+        pane.scale.set(3.48,2.94,1)
+        root.add(pane)
+      }
+      // Original lettering on the solid fascia, facing the central aisle.
+      const sign=document.createElement('canvas')
+      sign.width=1024;sign.height=128
+      const ink=sign.getContext('2d')
+      ink.fillStyle='#f3c451';ink.fillRect(0,0,1024,128)
+      ink.fillStyle='#174747';ink.font='bold 68px sans-serif'
+      ink.textAlign='center';ink.textBaseline='middle'
+      ink.fillText(janela,512,64,970)
+      const lettering=new T.CanvasTexture(sign)
+      lettering.colorSpace=T.SRGBColorSpace
+      const fascia=new T.Mesh(plane,new T.MeshStandardMaterial({map:lettering}))
+      fascia.rotation.y=-Math.PI/2
+      fascia.position.set(hall-.095,3.76,-17.5)
+      fascia.scale.set(5.6,.7,1)
+      root.add(fascia)
       for(const l of leaves){
         const group=l.group=new T.Group()
         group.position.set(l.x,0,track);root.add(group)

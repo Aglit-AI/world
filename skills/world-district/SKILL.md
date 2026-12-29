@@ -25,6 +25,12 @@ Do NOT message the coordinator, send progress, or ask for review on completion. 
 
 ## Artist checkpoints
 
+### Check every site on each pass
+
+- Compare dated site photos with local tree inventories and animal records. Check habitat and season. Leave uncertain species unidentified. Register supported trees and other plants in the Journal’s plant collector and verify Record at the actual specimen.
+- Match UV-mapped or procedural material textures to the reference on floors, facades, roofs, detailed props and natural surfaces. Replace flat generic paint where the material has visible grain or relief. Check scale and seams from the approach and up close on foot.
+- After building approval, use World’s native wildlife animations for supported encounters. Give each character a local role, a sourced story and a safe route using World’s character system. Walk the route past doors, traffic and seats. Report omissions and evidence gaps in the site receipt.
+
 ### Verify incorporation before completion
 
 Before making another variant, reconcile every undelivered change for this site against the existing receipt and live files. Keep the same owner. For each file, registration and asset record the implementation status and separate SHA-256 values for the original, delivered candidate, canonical readback and served response on one named build. Mark missing values unknown and record any merge or supersession explicitly. Pending integration is incomplete.

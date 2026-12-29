@@ -1,3 +1,4 @@
+import { styles, worldStyle } from './worldStyle.js';
 import {htmlText as msg} from './i18n.js';
 
 // Dialogue and storefront replies use one button, including its keyboard hint.
@@ -36,6 +37,7 @@ Friends:'<circle cx="32" cy="17" r="8" fill="#e9b35b"/><path d="M29 38v-9q14-5 1
 Chat:'<path d="M31 28H13q2 10 19 9l9 6-1-9q10-8-1-17Z" fill="#e7b052"/><path d="M3 19C3 1 38 1 38 19q0 15-21 14L7 39l2-10q-6-3-6-10Z" fill="#376579"/><path d="M13 20h16" stroke="#fff3d4" stroke-width="4" stroke-dasharray=".1 7"/>',
 Emoji:'<circle cx="23" cy="25" r="18" fill="#ffd071"/><path d="M15 21v3m12-2 5-1m-16 9q7 7 14-1" stroke-width="3"/><path d="m39 2 2 6 6 2-6 2-2 6-2-6-6-2 6-2Z" fill="#fff9dd" stroke-width="1.5"/>',
 Point:'<path fill="#397680" d="M7 27h6L23 16q6-1 4 5l-2 3h16q7 0 4 6l-13 1q2 3-1 5 0 4-3 5l-2 2H14l-4-3H5Z"/><path d="M17 10c0-11-16-11-16 0q0 5 8 13 8-8 8-13Z" fill="#edac4c"/><circle cx="9" cy="10" r="3" fill="#fff4dc" stroke="none"/><path d="M11 28v11" stroke="#f5c35b"/>',
+Style:'<path fill="currentColor" d="M24 4C12 4 3 13 3 24s9 20 20 20c7 0 10-4 7-9-2-4 0-6 4-6h4c12 0 7-25-14-25Z"/><g fill="#fff6de"><circle cx="12" cy="25" r="3.5"/><circle cx="17" cy="15" r="3.5"/><circle cx="28" cy="13" r="3.5"/><circle cx="36" cy="20" r="3.5"/></g>',
 Settings:'<path d="m20 3-1 5-5 2-5-2-4 7 4 4v7l-5 4 5 8 6-2 4 3 1 6h8l1-6 5-3 5 2 5-8-5-4v-7l4-4-4-7-5 2-5-2-1-5Z" fill="currentColor"/><circle cx="24" cy="24" r="8" fill="#fff6de"/>',
 Next:'<path stroke-width="4" d="m18 10 14 14-14 14"/>',
 Pad:'<path d="M13 10h22q6 0 8 11l2 13c0 9-9 6-15-2H18C10 42 2 41 3 34l2-13q2-11 8-11Z"/><path d="M10 22h10m-5-5v10M31 24h.5m5-5h.5" stroke-width="4"/>'
@@ -107,7 +109,7 @@ export function hudActions() {
 }
 
 export function mainMenu(showNPCs = false) {
-  const entries = showNPCs ? [...keys, ['My NPCs', 'npcs']] : keys;
+  const entries = showNPCs ? [...keys, ['My NPCs', 'npcs']] : [...keys, ['Style', 'style']];
   const tiles = entries.map(([label, action, key]) =>
     '<button type="button" class="world-tile" data-act="launch" data-arg="' + action + '"' +
     (key ? ' aria-keyshortcuts="' + key + '"' : '') + '>' + menuIcon(action === 'npcs' ? 'Character' : label) + msg('menu.' + action, label) +
@@ -130,4 +132,24 @@ export function controlsGuide() {
   const rows = list => list.map(([key, label]) => '<div><dt>' + label + '</dt><dd>' + key + '</dd></div>').join('');
   return '<div class="scroll world-guide"><dl class="guide-keys">' + rows(keyboard) +
     '</dl><dl class="guide-touch">' + rows(touch) + '</dl></div>';
+}
+
+export function stylePicker() {
+  return Object.entries(styles).map(([id,[label,sky,hills,wall,roof]]) =>
+    `<button type="button" data-act="chooseStyle" data-arg="${id}" aria-pressed="${id===worldStyle}">
+      <svg viewBox="0 0 108 46" preserveAspectRatio="none" aria-hidden="true">
+        <path fill="${sky}" d="M0 0h108v46H0z"/>
+        <circle cx="24" cy="16" r="9" fill="#fff9dc"/>
+        <path fill="${hills}" d="M0 26Q19 13 54 31Q90 10 108 20V46H0Z"/>
+        <path fill="${wall}" d="M43 40V23L60 9L77 23V40Z"/>
+        <path fill="${roof}" d="M36 25L60 5L84 25H76L60 12L44 25ZM56 40V28H64V40Z"/>
+        <path fill="${hills}" d="M0 43Q40 34 108 40V46H0Z"/>
+      </svg>${msg('style.'+id,label)}</button>`
+  ).join('');
+}
+
+export function styleButton() {
+  return '<button type="button" class="world-guide-link style-link" data-act="goto" data-arg="style">' +
+    menuIcon('Style') + msg('menu.style','Style') +
+    '<span>' + msg('style.' + worldStyle, styles[worldStyle][0]) + '</span>' + menuIcon('Next') + '</button>';
 }

@@ -55,6 +55,10 @@ export async function illustrate(row,signal,compact=false){
 }
 
 async function build(row,signal,compact){
+  if(row[4]==='plant'&&plantId(row[1])==='Ginkgo'){
+    const {ginkgoFigure}=await import('../berkeley/ginkgo.js');
+    return signal.aborted?null:ginkgoFigure(T,compact);
+  }
   if(row[4]==='plant'&&plantId(row[1])==='London plane'){
     const {planeFigure}=await import('../berkeley/planes.js');
     return signal.aborted?null:planeFigure(compact);

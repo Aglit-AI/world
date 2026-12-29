@@ -224,11 +224,26 @@ export async function placeOutdoor(data,frame,key,works,regional=false,signal,ce
           data.cells.get(slot).sites.push({...handmade,kind:'monument',id,x:a,z:b,work,stand,draw:models[work.model]});
           changed.add(slot);
           const ca=Math.cos(yaw),sa=Math.sin(yaw);
-          if(id==='savanna-169866122'&&(way===169866129||way===169866130)&&cellSize){
+          const westPair=way===169866124||way===169866121;
+          if(id==='savanna-169866122'&&(way===169866129||way===169866130||westPair)&&cellSize){
             // One outdoor property through the rake, not a floor over the court.
             const world=(u,v)=>[a+u*ca+v*sa,b+v*ca-u*sa];
             const points=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>world(i*width/2,j*depth/2));
             installCourt(data,frame,key,cellSize,{source:id+'-'+way,local:true,surfaceBuilt:true,points},changed);
+            // Join the two central aisles across the existing concrete.
+            // Only a paving mask. Keep the open gap out of the roof
+            // contacts, discovery and title. No extra surface rendered.
+            if(way===169866121){
+              const south=work.stands.find(row=>row[0]===169866124);
+              if(south){
+                const [,su,sv,sa0,,sd]=south;
+                const theta=Math.PI+sa0+work.buildingFootprint[2];
+                const apron=dist=>[x-su*c-sv*s+(sd/2+dist)*Math.sin(theta),
+                  z-sv*c+su*s+(sd/2+dist)*Math.cos(theta)];
+                const path=[apron(0),world(0,depth/2),world(0,depth/2+4),apron(4)];
+                installCourt(data,frame,key,cellSize,{source:id+'-west-walk',local:true,surfaceBuilt:true,points:path},changed);
+              }
+            }
             const title=(px,pz,feet,ground)=>{
               const u=(px-a)*ca-(pz-b)*sa,v=(px-a)*sa+(pz-b)*ca;
               if(Math.abs(u)>width/2||Math.abs(v)>depth/2)return;

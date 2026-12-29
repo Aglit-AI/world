@@ -213,7 +213,7 @@ export function mclaughlin(b,{ring,i,sign,ground,box,tri,signs,glazedBay,light})
         // exterior pane() helper whose holes belong to the east skin.
         const [px,py,pz]=pt(-v,base+y,-z);
         glazedBay?.(px,py,pz,across?nx:-nz,across?nz:nx,w,h,0);
-      });
+      },meetingFinish((v,y,z)=>pt(-v,base+y,-z),tri));
   }
   for(let k=0;k<24;k++){
     const edge=(n,r,p)=>pt(r*Math.cos(n*Math.PI/12),apex-1.98+r*Math.sin(n*Math.PI/12),p);
@@ -263,8 +263,79 @@ export function mclaughlin(b,{ring,i,sign,ground,box,tri,signs,glazedBay,light})
 // estimates. O'Brien owns the lift. No implied through-route to that hall.
 // https://its.berkeley.edu/node/4655 (412, tables and one-sided stacks)
 const sheets='https://digicoll.lib.berkeley.edu/nanna/record/265180/files/berkeley_space_plan_v2_1.pdf?registerDownload=1&version=1&withMetadata=0&withWatermark=0';
+export const seminar210=Object.freeze({x:-1.6,z:32.05,width:1.16,head:2.36});
+export const meeting217=Object.freeze({x:-3.54,z:6.9,width:1.52,head:2.36});
 export const reception320=Object.freeze({x:-1.97,z:6.9,width:1.6,head:2.36});
-export function publicRooms(landing,clear,box,stop,light,glass=()=>{}){
+// Room 217. The campus box shader only grains tall verticals. Build
+// the actual finish faces in the existing coloured triangle batch.
+// Palette, tile module and timber figure are interpretations.
+function meetingFinish(point,tri){
+  const panel=(a,b,c,d,t)=>{
+    tri(a,b,c,t);tri(a,c,d,t);
+  };
+  // This order faces up in the plan's east-portal frame.
+  const ring=(l,a,r,b,h)=>[point(l,h,a),point(l,h,b),point(r,h,b),point(r,h,a)];
+  function join(outer,inner,t){
+    for(let i=0;i<4;i++){
+      const j=(i+1)%4;
+      panel(outer[i],outer[j],inner[j],inner[i],t);
+    }
+  }
+  function floor(l,a,r,b,h){
+    const under=ring(l,a,r,b,h-.18);
+    panel(under[3],under[2],under[1],under[0],0x9d9181);
+    join(under,ring(l,a,r,b,h),0xa89985);
+    const stones=[0xc6b9a6,0xc2b5a3,0xcbbdab,0xc5baa9,0xc7bba8];
+    const width=(r-l)/8,depth=(b-a)/12;
+    // One narrow contrasting joint and a tapered mineral inclusion
+    // per tile. Both are cut into the top, with no underlying top quad.
+    for(let j=0;j<12;j++)for(let i=0;i<8;i++){
+      const x=l+width*i,z=a+depth*j,u=l+width*(i+1),v=a+depth*(j+1);
+      const inner=ring(x+.004,z+.004,u-.004,v-.004,h);
+      join(ring(x,z,u,v,h),inner,0x928878);
+      const k=(i*47+j*83+13*i*j)%101;
+      const px=x+width*(.21+.57*(k%11)/10);
+      const pz=z+depth*(.24+.5*(k%17)/16);
+      const m=.012+(k%7)*.003;
+      const chip=[point(px-m,h,pz-m*.38),point(px-m*.94,h,pz+m*.38),
+        point(px+m,h,pz+m*.38),point(px+m*.89,h,pz-m*.38)];
+      join(inner,chip,stones[k%stones.length]);
+      panel(...chip,k%3?0xd8cdbb:0xa69a88);
+    }
+  }
+  function table(x,h,z){
+    const base=ring(x-1.11,z-.53,x+1.11,z+.53,h-.09);
+    panel(base[3],base[2],base[1],base[0],0x745039);
+    const edge=ring(x-1.11,z-.53,x+1.11,z+.53,h-.02);
+    const top=ring(x-1.1,z-.52,x+1.1,z+.52,h);
+    join(base,edge,0x976842);
+    join(edge,top,0xb5895e);
+    const oak=[0x926039,0x9f7049,0xa6774c,0x986642,0xa06d45,0x8a5937];
+    // Four boards with fibres deflected around a knot. Adjacent strips
+    // use identical boundary points. The outside edges stay straight.
+    for(let board=0;board<4;board++){
+      const start=z-.52+board*.26;
+      function sample(i,j){
+        const t=j===0?0:.014+.986*(j-1)/11,u=i/12;
+        const drift=Math.sin(Math.PI*t)*(.008*Math.sin(9*u+board*2+t)
+          +.021*Math.exp(-80*(u-.21-.16*board)**2)*Math.tanh((t-.52)*6));
+        return point(x-1.1+2.2*u,h,start+.26*t+drift);
+      }
+      let prev=Array.from({length:13},(_,j)=>sample(0,j));
+      for(let i=1;i<=12;i++){
+        const next=Array.from({length:13},(_,j)=>sample(i,j));
+        for(let j=0;j<12;j++){
+          const k=(j*7+board*11+Math.floor(j*j*.35))%oak.length;
+          panel(prev[j],prev[j+1],next[j+1],next[j],j===0?0x815233:oak[k]);
+        }
+        prev=next;
+      }
+    }
+  }
+  return {floor,table};
+}
+
+export function publicRooms(landing,clear,box,stop,light,glass=()=>{},finish){
   const rise=(15.44-landing)/2,plans=[],turns=[],seats=[];
   const stone=0xe5ddcd,oak=0x976842,iron=0x364246;
   function barrier(x,y,z,w,h,d,c=stone){
@@ -281,13 +352,14 @@ export function publicRooms(landing,clear,box,stop,light,glass=()=>{}){
   for(let n=0;n<=2;n++){
     const id=String(n+2),y=n*rise,H=n===2?3.58:rise-.18;
     const rooms=[],doors=[],features=[],furniture=[];
-    plans.push({id,building:'campus-slot-55',floorLabel:'F'+id,revision:8,y,
+    plans.push({id,building:'campus-slot-55',floorLabel:'F'+id,revision:10,y,
       estimated:true,excerpt:true,trainingEligible:false,source:sheets+'#page='+(n?51:50),
       rooms,doors,features,furniture});
     function room(key,name,l,a,r,b,kind='hall'){
       rooms.push({id:key,name,kind,x:l,z:a,w:r-l,d:b-a});
       if(kind==='stairs'||key==='sill')return;
-      slab((l+r)/2,y,(a+b)/2,r-l,b-a);
+      if(key==='217'||key==='210')finish?.floor(l,a,r,b,y);
+      else slab((l+r)/2,y,(a+b)/2,r-l,b-a);
       if(n===2)box((l+r)/2,y+H+.07,(a+b)/2,r-l,.14,b-a,0xf1ebdf);
     }
     function wall(l,a,r,b){
@@ -295,6 +367,30 @@ export function publicRooms(landing,clear,box,stop,light,glass=()=>{}){
       barrier(x,y,z,w,H,d);
       box(x,y+.11,z,w+.028,.22,d+.028,0x635140);
       box(x,y+1.03,z,w+.018,.065,d+.018,oak);
+    }
+    function meetingSet(tx,tz){
+      furniture.push([tx,tz,2.22,1.06]);
+      stop(tx,y,tz,2.22,.76,1.06);
+      finish?.table(tx,y+.76,tz);
+      for(const k of [-1,1]){
+        box(tx+k*.956,y+.335,tz,.088,.67,.81,iron);
+        box(tx+k*.956,y+.026,tz,.15,.052,.93,iron);
+        box(tx+k*.956,y+.641,tz,.14,.058,.93,iron);
+      }
+      for(const side of [-1,1])for(const dx of [-.57,.57]){
+        const px=tx+dx,pz=tz+side*1.105,back=pz+side*.239;
+        furniture.push([px,pz,.55,.55]);
+        stop(px,y,pz,.55,.47,.55);
+        stop(px,y+.47,back,.55,.42,.072);
+        seats.push({x:-pz,y,z:px,yaw:side*Math.PI/2,width:.55,height:.47});
+        box(px,y+.425,pz,.55,.09,.55,0x304762);
+        box(px,y+.732,back,.52,.316,.064,0x304762);
+        for(const k of [-1,1]){
+          box(px+k*.23,y+.44,back,.038,.88,.04,iron);
+          box(px+k*.23,y+.19,pz-side*.215,.038,.38,.04,iron);
+          box(px+k*.23,y+.35,pz,.04,.05,.46,iron);
+        }
+      }
     }
     function lamp(x,z){
       box(x,y+H-.06,z,.58,.12,1.34,iron);
@@ -382,7 +478,46 @@ export function publicRooms(landing,clear,box,stop,light,glass=()=>{}){
           box(px+dx,y+.34,pz,.04,.046,.47,iron);
         }
       }
-    }else wall(-8.6,6.9,n?end:-2.55,6.9);
+    }else if(!n){
+      // Space Plan I 5.4, 217 on the north side of the east vestibule.
+      // CEE's 2016 and 2017 graduate visit agendas place meetings here.
+      // Keep the office-side connection closed. Furniture is estimated.
+      const {x,z,width,head}=meeting217,l=-7.26,r=-2.55;
+      const left=x-width/2,right=x+width/2;
+      room('217','Meeting room · 217',l,0,r,z,'room');
+      doors.push([x,z,width,0]);
+      wall(l,0,l,z);
+      wall(r,0,r,1.22); // existing lobby partition continues to the landing
+      wall(-8.6,z,left-.09,z);wall(right+.09,z,r,z);
+      for(const px of [left-.045,right+.045])barrier(px,y,z,.09,H,.2,oak);
+      const cap=Math.min(H-.1,head+.7);
+      barrier(x,y+head,z,width,.09,.21,oak);
+      barrier(x,y+cap,z,width,H-cap,.15,stone);
+      const gh=cap-head-.09;
+      if(gh>.02){
+        glass(x,y+head+.09+gh/2,z,width,gh,true);
+        stop(x,y+head+.09,z,width,gh,.035);
+        box(x,y+head+.09+gh/2,z,.038,gh,.055,iron);
+      }
+      box(x-width/2-.025,y+head-.025,z-.175,width*2+.16,.05,.105,iron);
+      box(x,y+.003,z,width,.006,.26,0x997450);
+      // The district facade owns the east casement at d=4.55.
+      // Leave it transparent and guard it on the interior contact layer.
+      stop((l+r)/2,y,0,r-l,H,.085);
+      box(-4.55,y+1.01,.105,2.24,.08,.21,0xc6b99e);
+      // Meet the underside of 320's existing slab without overlapping it.
+      box((l-5.42)/2,y+H+.07,z/2,-5.42-l,.14,z,stone);
+      box((-5.42+r)/2,y+H+.07,1.495,r+5.42,.14,2.99,stone);
+      for(const p of [1.42,3.4,5.5])lamp(-5.22,p);
+      const tx=-5.45,tz=3.34;
+      meetingSet(tx,tz);
+      // A shallow writing board keeps the side aisle clear.
+      barrier(l+.085,y+.99,tz,.054,1.27,2.88,iron);
+      box(l+.119,y+1.625,tz,.014,1.18,2.78,0xe9ede6);
+      barrier(l+.133,y+.955,tz,.15,.035,2.85,oak);
+      for(let k=0;k<3;k++)box(l+.156,y+1.004,tz-.5+k*.18,.025,.028,.145,
+        [0x314969,0x913b32,iron][k]);
+    }else wall(-8.6,6.9,end,6.9);
     wall(end,6.9,end,9.6);
     if(n===1)box(-.55,y+H+.07,8.25,6.2,.14,2.7,stone);
     lamp(-10.8,8.2);lamp(-5.2,8.2);
@@ -419,7 +554,40 @@ export function publicRooms(landing,clear,box,stop,light,glass=()=>{}){
     if(n<2){
       room('central','Central corridor',-4.15,9.6,-1.6,38.1);
       wall(-13,9.6,-4.15,9.6);wall(-1.6,9.6,end,9.6);
-      for(const x of [-4.15,-1.6])wall(x,9.6,x,38.1);
+      wall(-4.15,9.6,-4.15,38.1);
+      if(n===1)wall(-1.6,9.6,-1.6,38.1);
+      else{
+        // I 5.4 p50, south side of the F2 passage. Workshop breakout
+        // in 2019 and BIDMaP seminar on May 4, 2023. Keep the existing
+        // south glass. The two partitions meet intervening piers.
+        const {x,z,width,head}=seminar210;
+        const first=25.08,last=33.58,south=6.78,mid=(first+last)/2;
+        const near=z-width/2,far=z+width/2;
+        room('210','Seminar room · 210',x,first,south,last,'room');
+        doors.push([x,z,0,width]);
+        wall(x,9.6,x,near-.09);wall(x,far+.09,x,38.1);
+        for(const end of [first,last])wall(x,end,south,end);
+        for(const jamb of [near-.045,far+.045])barrier(x,y,jamb,.18,H,.09,oak);
+        const cap=Math.min(head+.68,H-.1),pane=cap-head-.09;
+        barrier(x,y+head,z,.2,.09,width,oak);
+        barrier(x,y+cap,z,.15,H-cap,width,stone);
+        if(pane>.02){
+          glass(x,y+head+.09+pane/2,z,width,pane);
+          stop(x,y+head+.09,z,.035,pane,width);
+          box(x,y+head+.09+pane/2,z,.06,pane,.042,iron);
+        }
+        box(x,y+.003,z,.23,.006,width,oak);
+        // F3 has no slab here. Back the ceiling and the small taper
+        // between the portal-aligned floor edge and the survey skin.
+        box((x+south)/2,y+H+.075,mid,south-x,.15,last-first,stone);
+        const gap=6.944-last*.148/47.36-south;
+        box(south+gap/2,y+.12,mid,gap,.6,last-first,stone);
+        stop(south-.03,y,mid,.06,H,last-first);
+        for(const px of [.72,4.37]){
+          meetingSet(px,28.92);
+          for(const pz of [26.8,29.35,31.92])lamp(px,pz);
+        }
+      }
       doors.push([-2.875,9.6,2.55,0],[-2.875,38.1,2.55,0]);
       wall(-6.6,38.1,-4.15,38.1);
       for(let z=11.2;z<38;z+=4.05){

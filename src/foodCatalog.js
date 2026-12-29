@@ -2,6 +2,7 @@
 // stable across releases and only assign items a restaurant actually offers.
 // Each row is a family, a list of forms, mains, and finishes. Flavour and
 // garnish indices also select pieces in foodRecipes.js, so keep their order.
+export const baseFoods=Object.freeze(['latte','lemon','egg','oats','pizza','pepperoni','veggie','wings']);
 const savoury='tomato mushroom chicken tofu avocado salmon beef shrimp aubergine squash';
 const herbs='basil scallions sesame radish chilli onion olives sweetcorn feta peppers';
 const berries='strawberry blueberry mango peach cherry raspberry banana kiwi pineapple blackberry';
@@ -21,7 +22,7 @@ const sets=[
     'lime orange lemon mint basil cucumber ginger rosemary lychee boba'],
   ['Café','latte cappuccino flat-white macchiato cold-brew frappe milkshake iced-latte steamer milk-tea',cafe,
     'cream cacao-nibs marshmallow almonds biscuit pearls white-chocolate nutmeg caramel-drizzle wafer'],
-  ['Classics','hamburger cheeseburger double-cheeseburger plain-fries plain-naan croissant espresso orange-juice chai lasagna cheese-sticks shrimp-tempura potato-croquette dosa dal burrito birria breakfast-burrito ham-croissant lanzhou-beef spicy-noodles bone-noodles xiaolongbao folded-wrap meatball-sub chicken-katsu','plain','none']
+  ['Classics','hamburger cheeseburger double-cheeseburger plain-fries plain-naan croissant espresso orange-juice chai lasagna cheese-sticks shrimp-tempura potato-croquette dosa dal burrito birria breakfast-burrito ham-croissant lanzhou-beef spicy-noodles bone-noodles xiaolongbao folded-wrap meatball-sub chicken-katsu pyongyang-raengmyon pyongyang-onban','plain','none']
 ];
 
 export const families=sets.map(([name,forms,mains,finishes])=>({

@@ -23,7 +23,21 @@ export const KINDS = [
     voice: { kind: 'whistle', f: 430, len: 0.6, vol: 0.4 }, food: ['glowcap', 'fen_lotus', 'antler_leaf'],
     line: 'Pulls its head in when embarrassed, which is often. Lets off a little steam once it feels safe again.',
     headAt: [0, 0.36, 0.33], legsAt: [[0.17, 0.2, 0.19], [-0.17, 0.2, 0.19], [0.17, 0.2, -0.19], [-0.17, 0.2, -0.19]], tailAt: [0, 0.34, -0.38],
-    shadow: 0.45,
+    shadow: 0.45, ink: 0.008,
+    move(a, f, dt, speed, t) {
+      if (!f.pot) return;
+      // The ceramic rim trails the roll of the belly. Keep the pivot at the
+      // lip, so the bottom stays seated even when the knob rattles.
+      const step = a.swim ? 0 : a.mv * (1 - a.sl);
+      const nervous = Math.min(1, a.fl || 0);
+      const roll = -0.045 * Math.sin(a.stride + 0.7) * step
+        + 0.024 * Math.sin(t * 34) * nervous;
+      f.pot.rotation.z = roll;
+      f.pot.position.x = 0.38 * Math.sin(roll);
+      f.pot.position.y = 0.012 * step * Math.sin(a.stride - 0.4) ** 2
+        + 0.018 * nervous * Math.abs(Math.sin(t * 17)) + 0.22 * Math.max(0, a.sq || 0);
+      if (f.head) f.head.rotation.z -= 0.06 * Math.sin(a.stride - 0.35) * step;
+    },
   },
   // ---------------------------------------------------------------- meadow: buffalo front, hen back. Struts and head-bobs, bellows then clucks.
   {

@@ -49,6 +49,11 @@ function species(taxon, places, habitat, description) {
   add(taxon, current, habitat, description, places);
 }
 
+// Regional bird pages supply the encounter areas. The 48 cm adult study
+// follows John & Jemi Holmes, https://avifauna.hkbws.org.hk/species/0260/033600
+species('Pica serica', [], 'Open farmland, villages and urban green spaces in East Asia',
+  'In Korea this bird is called kkachi (까치). Look for the white shoulders above blue-green wings. The black bib ends at a white belly. The central tail feathers extend well beyond the outer pairs.');
+
 // Flight cues for offshore encounters. The marine catalogue owns the range.
 species('Diomedea exulans', [], 'Southern Ocean',
   'Watch how far this bird travels between wingbeats. It gains speed by crossing layers of air moving at different speeds above the waves.');

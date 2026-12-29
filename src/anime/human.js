@@ -1,12 +1,13 @@
 // Imported from complete Mazat Sculpt VRMs. Each frame keeps its own mesh,
 // rest pose, face and skinning. The only unit conversion is uniform.
 import * as T from 'three';
-import { LOOK } from './look/hooks.js';
+import { LOOK, styleLight } from './look/hooks.js';
 import { lucasInk } from './lucasInk.js';
 import { GLSL } from './look/palette.js';
 import { rigs, blocks, channels, sheet } from './mazatModels.js';
 import { gunzipSync } from './mazatInflate.js';
 import { FACES, SKIN, coloursOf, wearsSkirt } from '../wardrobe/look.js';
+
 
 export const BONES = ['hips','spine','chest','upperChest','neck','head','leftShoulder','leftUpperArm','leftLowerArm','leftHand',
   'rightShoulder','rightUpperArm','rightLowerArm','rightHand','leftUpperLeg','leftLowerLeg','leftFoot','leftToes',
@@ -117,7 +118,7 @@ function material(lucas){
     coverage.value=m.alphaToCoverage=!!renderer.getRenderTarget()?.samples;
   };
   m.onBeforeCompile=s=>{
-    s.uniforms.facing=facing;s.uniforms.palm=palm;s.uniforms.piping=piping;s.uniforms.uLK=LOOK;s.uniforms.hairAA=coverage;s.uniforms.portraitLight=portrait;s.uniforms.particleTime=clock;
+    s.uniforms.uWorldLight=styleLight;s.uniforms.facing=facing;s.uniforms.palm=palm;s.uniforms.piping=piping;s.uniforms.uLK=LOOK;s.uniforms.hairAA=coverage;s.uniforms.portraitLight=portrait;s.uniforms.particleTime=clock;
     s.vertexShader='uniform float particleTime; attribute float fabric; varying float kind; varying vec3 restP; varying vec3 inkN;\n'+s.vertexShader
       .replace('#include <begin_vertex>',`#include <begin_vertex>
         if(fabric==2. && particleTime>0. && position.y<1.55){
@@ -130,7 +131,7 @@ function material(lucas){
           transformed+=vec3(.039*sin(phase),.067*cos(phase),.054*sin(phase*.57));
         }`)
       .replace('#include <defaultnormal_vertex>','#include <defaultnormal_vertex>\n kind=fabric;restP=position;inkN=transformedNormal;');
-    s.fragmentShader=GLSL.common+'uniform vec3 facing; uniform vec4 piping,palm; uniform bool hairAA,portraitLight; varying float kind; varying vec3 restP; varying vec3 inkN;\n'+s.fragmentShader
+    s.fragmentShader=GLSL.common+'uniform float uWorldLight[1]; uniform vec3 facing; uniform vec4 piping,palm; uniform bool hairAA,portraitLight; varying float kind; varying vec3 restP; varying vec3 inkN;\n'+s.fragmentShader
       .replace('#include <shadowmap_pars_fragment>', '#include <shadowmap_pars_fragment>\n#include <shadowmask_pars_fragment>')
       .replace('#include <map_fragment>', `if((kind< -2.5 && kind> -5.5) || (kind>=0. && kind<4.5)||kind>5.5){
         #include <map_fragment>
@@ -248,6 +249,24 @@ function material(lucas){
         if(portraitLight){
           float fill=skin?.28:kind>2.5?.29:.12;
           result=mix(result,albedo*vec3(1.,.96,.95),fill);
+        }
+        if(uWorldLight[0]==5.){
+          vec3 cel = mix(shade,albedo,smoothstep(.41,.56,band));
+          result = mix(result,cel,skin ? .85 : .72);
+          float line = 1.-smoothstep(.035,.16,abs(n.z));
+          if(kind<2.5) result=mix(result,min(result,vec3(.043,.025,.068)),line*(skin?.35:.72));
+        }else if(uWorldLight[0]==1.){
+        float wrap = smoothstep(-.65,.95,nl);
+        result = mix(result,albedo*(.54+.46*wrap),kind>2.5?.15:.52);
+        }else if(uWorldLight[0]==2.||uWorldLight[0]==3.){
+        // Keep the painted features legible without a dark silhouette.
+        result = mix(result, albedo, skin ? .54 : .32);
+        }else if(uWorldLight[0]==4.){
+        // Gentle reflected light retains the costume dye under tree canopies.
+        vec3 fillColor = albedo * vec3(1.,.965,.955);
+        result = mix(result, max(result,fillColor), skin ? .61 : locks ? .38 : .42);
+        float contour = 1.-smoothstep(.055,.235,abs(n.z));
+        if(kind<2.5) result=mix(result, min(result,vec3(.041,.022,.059)),contour*(skin?.17:.52));
         }
         outgoingLight=max(result,vec3(0.));
         // The two iris islands share a half-tile layout in both frame atlases.

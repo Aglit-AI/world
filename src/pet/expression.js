@@ -41,8 +41,9 @@ function stroke(color,points,lift=.012){
 export function expression(head,id,style){
   const duck=id==='cat_horse',cat=id==='dolphin_cat',hare=id==='moon_hare';
   const eyes=[],marks=[];
-  const iris=cat?'#137b9c':duck?'#865134':hare?'#664685':'#964033';
-  const light=cat?'#71f2ee':duck?'#ffc759':hare?'#b79dff':'#ff9754';
+  const bear=id==='galactic_bear',buffalo=id==='winged_buffalo';
+  const iris=bear?'#484d9b':cat?'#137b9c':duck?'#865134':hare?'#664685':'#964033';
+  const light=bear?'#78e6fb':cat?'#71f2ee':duck?'#ffc759':hare?'#b79dff':'#ff9754';
   for(const s of [-1,1]){
     const x=s*(cat?.225:.216),y=cat?.003:.018;
     const eye=(color,dx,dy,w,h,z)=>spot(color,x+dx,y+dy,w,h,z,-s*.08);
@@ -59,6 +60,16 @@ export function expression(head,id,style){
     for(let j=-1;j<=1;j++){
       const a=s*.345+j*.032;
       marks.push(stroke('#ffd0a6',[[a-.008,-.114,.005],[a+.008,-.093,.004]]));
+    }
+    // Follow the cheek curve with paint so the markings never float in profile.
+    if(cat){
+      for(const [u,v,r] of [[.365,.12,.026],[.409,.077,.016],[.361,.056,.011]])
+        marks.push(spot(cream,s*u,v,r,r*.91));
+      for(const j of [0,1])marks.push(spot(style.trim,s*(.441-j*.03),.168+j*.068,.058,.017,.007,s*.64));
+    }else if(duck||buffalo||bear){
+      const shade=duck?'#fff4ce':bear?'#ffcd89':'#ffc287';
+      for(const [u,v,r] of [[.34,-.034,.015],[.393,-.059,.012],[.38,-.012,.009]])
+        marks.push(spot(shade,s*u,v,r,r));
     }
     if(cat||isPremium(id)){
       if(cat)for(const k of [-1,1])marks.push(sweep([[s*.322,-.158,.389,.006],[s*.465,-.152+k*.034,.346,.009],[s*.643,-.14+k*.087,.307,.001]],ink,{steps:22,sides:8}));

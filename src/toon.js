@@ -7,6 +7,7 @@
 // =============================================================================
 import * as THREE from 'three';
 import { GLSL } from './anime/look/palette.js';
+import { worldStyle, onWorldStyle } from './worldStyle.js';
 
 /** Ink colour for outlines: a deep indigo, never pure black. */
 export const INK = '#241f3d';
@@ -143,6 +144,8 @@ export function glowMat(color = '#ffffff', opts = {}) {
 // Ink outlines (inverted hull)
 // -----------------------------------------------------------------------------
 const _outlineMats = new Map();
+const showLines=id=>!['storybook','clay','pastel','watercolor','diorama'].includes(id);
+onWorldStyle(id=>{for(const mat of _outlineMats.values())mat.visible=showLines(id);});
 const SOFT_INK = '#3b3158';   // what the default ink is drawn as: a violet line, not black
 /**
  * Back-face material that pushes vertices out along their normals by `thickness` (object-space metres, so it
@@ -163,6 +166,7 @@ export function outlineMat(thickness = 0.03, color = INK) {
   const key = thickness + '|' + color;
   if (_outlineMats.has(key)) return _outlineMats.get(key);
   const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(color === INK ? SOFT_INK : color), side: THREE.BackSide });
+  mat.visible = showLines(worldStyle);
   mat.userData.outline = { value: thickness };
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uOutline = mat.userData.outline;

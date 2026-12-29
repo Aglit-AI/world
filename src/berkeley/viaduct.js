@@ -10,7 +10,52 @@ function add(map,id,value){
   map.get(id).push(value);
 }
 
-export function fitDecks(parts,ground){
+// Independently simplified tile buffers can intersect their common edge
+// at slightly different points. Weld only reciprocal, aligned continuations.
+// Both the lane graph and the rendered surface consume these same segments.
+function joinClips(parts){
+  const bins=new Map(),tips=[];
+  function tip(s,p,k){
+    const l=Math.hypot(s[2],s[3]);
+    if(l<.01)return;
+    const x=s[0]+k*s[2]/2,z=s[1]+k*s[3]/2;
+    const a={x,z,s,p,k,l,u:k*s[2]/l,v:k*s[3]/l,d:Infinity};
+    tips.push(a);
+    for(let i=Math.floor(x)-1;i<=Math.floor(x)+1;i++)
+    for(let j=Math.floor(z)-1;j<=Math.floor(z)+1;j++){
+      const row=bins.get(i+','+j);
+      if(!row)continue;
+      for(const b of row){
+        const r=b.s,d=Math.hypot(x-b.x,z-b.z);
+        if(s===r||d>.95||a.u*b.u+a.v*b.v>-.94||
+          s[7]?.layer!==r[7]?.layer||s.road.kind!==r.road.kind||
+          !!s.road.ramp!==!!r.road.ramp||Math.abs(s[4]-r[4])>1.5||
+          (s.road.oneway&&r.road.oneway&&
+            (k===b.k)===(!!s.road.reverse===!!r.road.reverse)))continue;
+        if(d<a.d){a.d=d;a.other=b}
+        if(d<b.d){b.d=d;b.other=a}
+      }
+    }
+    add(bins,Math.floor(x)+','+Math.floor(z),a);
+  }
+  for(const p of parts)for(const s of p.tunnelRoads?p.roads.concat(p.tunnelRoads):p.roads){
+    if(s.clipStart)tip(s,p,-1);
+    if(s.clipEnd)tip(s,p,1);
+  }
+  for(const a of tips){
+    const b=a.other;
+    if(!b||b.other!==a||a.d<1e-6)continue;
+    const {p,s,k}=a,dx=(b.x-a.x)/2,dz=(b.z-a.z)/2;
+    // Don't invert a short sliver at a grazing intersection.
+    if(Math.min(a.l,b.l)<=a.d*.6)continue;
+    s[0]+=dx/2;s[1]+=dz/2;s[2]+=k*dx;s[3]+=k*dz;
+    p.deckVersion=(p.deckVersion||0)+1;
+  }
+}
+
+export function fitDecks(parts,ground,clearTrack){
+  joinClips(parts);
+  fitStructures(parts,ground);
   const nodes=[],groups=new Map(),ends=new Map(),track=new Map(),links=[];
   function node(x,z,layer,tip){
     const id=key(x,z),list=groups.get(id);
@@ -96,6 +141,12 @@ export function fitDecks(parts,ground){
         n.clear=Math.max(n.clear,ground(x,z)+rail+6.46);
       }
     }
+    // GTFS running lines may be offset from the tiled rail, or absent
+    // entirely on tunnel tiles. Keep the slab and piers clear of both.
+    if(clearTrack&&!n.taedong&&!n.okryu&&!clearTrack(n.x,n.z,4.5,true)){
+      n.noPier=true;
+      n.clear=Math.max(n.clear,n.base+7.4);
+    }
     n.dist=n.joins.length===1?0:Infinity;
     if(n.joins.length>2)n.merge=0;
   }
@@ -117,7 +168,10 @@ export function fitDecks(parts,ground){
   spread('dist',1,160);spread('merge',1,12);
   for(const n of nodes)n.y=n.base+6.6*n.layer*ease(n.dist/(53*Math.sqrt(n.layer)));
   spread('y',.145,Infinity);
-  spread('clear',.15,Infinity,-1);
+  // Carry high terrain and rail clearance through the adjoining spans.
+  // A downhill grade limit alone still permits a sudden dip at a hill cut.
+  for(const n of nodes)n.clear=Math.max(n.clear,n.base);
+  spread('clear',.11,Infinity,-1);
   for(const n of nodes){
     // A short bridge with no mapped continuation still has to start flush.
     n.y=Math.max(n.base,n.y,Math.min(n.clear,n.base+n.dist*.32));
@@ -147,18 +201,21 @@ export function fitDecks(parts,ground){
   // A partially streamed span must keep its full height at a cell seam.
   for(const n of nodes)if(n.taedong)n.y=17.8-96;
   function cross(n,other,w){
-    let miter=0,scale=1;
+    let miter=0,scale=1,outer=0;
     if(n.joins.length===2){
       const next=n.joins.find(j=>j.to!==other);
       if(next){
         const ax=other.x-n.x,az=other.z-n.z,bx=next.to.x-n.x,bz=next.to.z-n.z;
         const denom=Math.hypot(ax,az)*next.l-ax*bx-az*bz;
         const cap=Math.min(.65,.88*Math.min(Math.hypot(ax,az),next.l)/(w+2.5));
-        miter=Math.max(-cap,Math.min(cap,(az*bx-ax*bz)/Math.max(.001,denom)));
+        // Only the inside of a bend can fold over a short segment.
+        // The outside edges have to reach their shared intersection.
+        outer=Math.max(-1.25,Math.min(1.25,(az*bx-ax*bz)/Math.max(.001,denom)));
+        miter=Math.max(-cap,Math.min(cap,outer));
         scale=(w+next.w)/(2*w);
       }
     }
-    return [n.y,miter,scale,n.taedong?0:1-ease((n.y-n.base)/1.1)];
+    return [n.y,miter,scale,n.taedong?0:1-ease((n.y-n.base)/1.1),outer];
   }
   const fitted=new Map();
   for(const {a,b,s,approach} of links){
@@ -223,7 +280,8 @@ export function renderDeck(s,ground,quad,box,solid){
   const l=Math.hypot(dx,dz),ux=dx/l,uz=dz/l,h=w/2,side=taedong?6.03:h+(w>=7?1.22:.26)+4.33*spread;
   const grade=.082;
   function point(t,d){
-    const scale=a[2]+t*(b[2]-a[2]),miter=a[1]+t*(b[1]-a[1]);
+    const scale=a[2]+t*(b[2]-a[2]);
+    const start=d*a[1]<0?(a[4]??a[1]):a[1],end=d*b[1]>0?(b[4]??b[1]):b[1];
     // Sample the taper at shared section boundaries, including at
     // the abutments. A midpoint width leaves gaps between railing runs.
     if(okryu&&endDistance<32){
@@ -234,7 +292,7 @@ export function renderDeck(s,ground,quad,box,solid){
       d=Math.sign(d)*(magnitude<=h?magnitude*half/h:
         half+(magnitude-h)*(1.22+4.33*fraction)/(side-h));
     }
-    const v=d*scale,u=(t-.5)*l+miter*v;
+    const v=d*scale,u=(t-.5)*l+d*((1-t)*start*a[2]+t*end*b[2]);
     const px=x+ux*u+uz*v,pz=z+uz*u-ux*v;
     const bank=a[3]+t*(b[3]-a[3]);
     const y=a[0]+t*(b[0]-a[0]);
@@ -387,4 +445,97 @@ export function renderDeck(s,ground,quad,box,solid){
     const yaw=Math.atan2(dx,dz)+(b[0]<a[0]?Math.PI:0);
     solid(x,z,side*(a[2]+b[2])/2,l*.505,yaw,low-.56,low,tilt);
   }
+}
+
+// Fit missing height data from mapped portals, connected levels and terrain.
+// Keep the graph local. Unloaded neighbours aren't tunnel entrances.
+export function fitStructures(parts,ground){
+  const nodes=new Map(),edges=[],ends=new Map();
+  function vertex(x,z,r,rail,tip){
+    const prefix=rail?'r':'d',at=prefix+key(x,z);
+    const id=at+':'+(r.tunnel?'t':'b')+r.layer;
+    let n=nodes.get(id);
+    if(!n){
+      n={x,z,at,base:ground(x,z),level:Math.abs(r.layer),down:r.tunnel,links:[],dist:Infinity};
+      nodes.set(id,n);
+      add(ends,at,n);
+    }
+    n.tip||=tip;
+    return n;
+  }
+  function edge(seg,p,rail){
+    const [x,z,dx,dz,,,,r,t]=seg,l=Math.hypot(dx,dz);
+    const a=vertex(x-dx/2,z-dz/2,r,rail,t-l/2<.02&&!seg.clipStart);
+    const b=vertex(x+dx/2,z+dz/2,r,rail,r.length-t-l/2<.02&&!seg.clipEnd);
+    a.links.push([b,l]);b.links.push([a,l]);
+    edges.push({a,b,p,seg,rail,l});
+  }
+  for(const p of parts){
+    if(p.tunnelRoads)for(const s of p.tunnelRoads)edge(s,p,false);
+    if(p.tunnelRails)for(const s of p.tunnelRails)edge(s,p,true);
+    for(const s of p.rails)if(s[7]?.bridge)edge(s,p,true);
+  }
+  if(!edges.length)return;
+  function surface(s,prefix){
+    const [x,z,dx,dz]=s;
+    for(const sign of [-1,1]){
+      const list=ends.get(prefix+key(x+sign*dx/2,z+sign*dz/2));
+      if(list)for(const n of list)if(n.tip)n.portal=true;
+    }
+  }
+  for(const p of parts){
+    for(const s of p.roads)if(!s[7])surface(s,'d');
+    for(const s of p.rails)if(!s[7]?.bridge)surface(s,'r');
+  }
+  const queue=[];
+  for(const n of nodes.values()){
+    if(n.tip&&n.links.length===1){
+      const continuation=ends.get(n.at).find(m=>m!==n&&m.tip&&m.down===n.down&&m.links.length===1);
+      if(continuation&&!n.portal&&!continuation.portal){
+        n.links.push([continuation,0]);continuation.links.push([n,0]);
+      }
+      else n.portal=true;
+    }
+    if(n.portal){n.dist=0;queue.push(n)}
+  }
+  for(let i=0;i<queue.length;i++){
+    const n=queue[i];
+    for(const [m,l] of n.links){
+      const d=n.dist+l;
+      if(d<180&&d<m.dist-.001){m.dist=d;queue.push(m)}
+    }
+  }
+  // Respect relative layer ordering, slope into each mouth, then fair
+  // the grade across short terrain bumps. Never move a surface endpoint.
+  for(const n of nodes.values()){
+    const rise=Math.min(7.2*n.level,n.dist*.105);
+    n.y=n.base+(n.down?-rise:rise);
+  }
+  for(let pass=0;pass<12;pass++){
+    for(const n of nodes.values()){
+      if(n.portal)continue;
+      let sum=0,w=0;
+      for(const [m,l] of n.links){
+        const k=1/Math.max(.25,l);
+        sum+=k*m.y;w+=k;
+      }
+      n.next=(n.y+sum/w)/2;
+    }
+    for(const n of nodes.values())if(!n.portal)n.y=n.next;
+  }
+  const profiles=new Map();
+  for(const {seg,p,a,b,rail,l} of edges){
+    const r=seg[7],old=seg.profile;
+    if(!old||Math.abs(old[0]-a.y)>.001||Math.abs(old[1]-b.y)>.001)
+      p.deckVersion=(p.deckVersion||0)+1;
+    seg.profile=[a.y,b.y];
+    seg.mouth=(a.portal?1:0)|(b.portal?2:0);
+    if(rail){
+      if(!profiles.has(r))profiles.set(r,[]);
+      profiles.get(r).push([seg[8]-l/2,seg[8]+l/2,a.y,b.y]);
+    }else{
+      seg.deck={start:[a.y,0,1,a.portal?1:0],end:[b.y,0,1,b.portal?1:0]};
+    }
+  }
+  for(const [r,spans] of profiles)r.profile=spans.sort((a,b)=>a[0]-b[0]);
 }

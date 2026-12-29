@@ -210,6 +210,20 @@ export const visitorGroups=[
       'Welcome to Chase Center! Steph Curry hit his four-thousandth regular-season three here against Sacramento.',
       'I promised to practice one shot for every three he makes. I should have started earlier.'),trim:'#fed048'}
   ]},
+  // https://bienvenue.chateauversailles.fr/fr/chateau/a-voir · Vestibule de Marbre
+  // Fictional sketcher. Local (+2.85, -2.72) between the first two rows,
+  // clear of both entry and side aisle centre. Only with the mounted RDC.
+  {place:'Vestibule de Marbre, Versailles',lat:48.804727716,lon:2.120546401,
+    building:'versailles-marbre',localOnly:true,people:[
+      {...guide('versailles_solene','Solène','Architecture student',-1.410,-3.679,'F',1.67,
+        '#ad7453','bun','#332229','#275451',['satchel'],
+        'I counted thirty-two columns in my sketch. Then I tried to walk behind one.',
+        'Sixteen are round. The other sixteen are pilasters against the walls. Both are Rance marble.',
+        'The king’s bedroom is right over our heads. In 1679 they made this passage from the Marble Court to the gardens.'),
+        trim:'#d2b283',floorBuilding:'versailles-marbre',floorId:'RDC',facing:-.39608,
+        replies:[{key:'count',text:'What did you find?',answer:1},
+          {key:'above',text:'What’s upstairs?',answer:2},{text:'Enjoy your sketch!'}]}
+  ]},
   // https://presse.louvre.fr/jr-au-louvrenbspamp-le-secret-de-la-grandenbsppyramide/?lang=fr
   {place:'Cour Napoléon, Louvre',lat:48.8603282,lon:2.3365128,localOnly:true,people:[
     {...guide('cour_alix','Alix','Collage student',-10,-10,'F',1.64,'#c98765','ponytail','#533c36','#efe3c6',['satchel'],

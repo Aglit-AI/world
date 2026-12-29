@@ -30,8 +30,9 @@ export function arrivals(frame,roads,list,points,show,feet){
   function add(name,x,z,r,shop=false){
     if(!name||!Number.isFinite(x+z)||frame.home&&undergroundName(name))return;
     const key=bin(x,z);
-    if(!bins.has(key))bins.set(key,[]);
-    bins.get(key).push({name,x,z,r,shop,id:name.toLowerCase().trim()});
+    let bucket=bins.get(key);
+    if(!bucket)bins.set(key,bucket=[]);
+    bucket.push({name,x,z,r,shop,id:name.toLowerCase().trim()});
   }
   function outline(name,paths,type){
     const open=type==='street'||type==='waterway'||type==='water_name'||type==='cliff';
@@ -42,16 +43,26 @@ export function arrivals(frame,roads,list,points,show,feet){
       return;
     }
     // Retain segments, not just the middle vertex of a long street or river.
+    // Neighbouring segments often share a bin. Reuse its list only
+    // within this outline. Deduplication still starts over per segment.
+    let id,lastKey,bucket;
     for(const path of paths)for(let k=1;k<path.length;k++){
       const [a,b]=path[k-1],[c,d]=path[k],dx=c-a,dz=d-b;
-      const line={name,id:name.toLowerCase().trim(),a,b,dx,dz,type};
-      const steps=Math.ceil(Math.hypot(dx,dz)/55)||1;
+      id??=name.toLowerCase().trim();
+      const line={name,id,a,b,dx,dz,type};
+      // Below 54 m the original 55 m sampler always takes one step.
+      // Keep its exact arithmetic near the boundary and for long lines.
+      const steps=dx*dx+dz*dz<54*54?1:Math.ceil(Math.hypot(dx,dz)/55)||1;
       let prev;
       for(let i=0;i<=steps;i++){
         const key=bin(a+dx*i/steps,b+dz*i/steps);
         if(key===prev)continue;
-        if(!lines.has(key))lines.set(key,[]);
-        lines.get(key).push(line);prev=key;
+        if(key!==lastKey){
+          bucket=lines.get(key);
+          if(!bucket)lines.set(key,bucket=[]);
+          lastKey=key;
+        }
+        bucket.push(line);prev=key;
       }
     }
   }

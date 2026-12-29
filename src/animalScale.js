@@ -7,6 +7,7 @@ export const dogs = new Map([
   ['campus_george',['bulldog',37]],
 ]);
 const birds = new Map([
+  ['Pica serica',48],
   ['Corvus brachyrhynchos',47],['Corvus corone',49],['Corvus macrorhynchos',55],
   ['Corvus caurinus',44],['Corvus orru',50],['Spinus psaltria',11],
   ['Turdus migratorius',25],['Turdus merula',25],['Erithacus rubecula',14],

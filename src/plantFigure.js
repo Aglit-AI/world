@@ -24,6 +24,7 @@ export async function plantFigure({id,form}) {
   id=plantId(id);
   const inventory=inventoryTrees.get(id);
   if(inventory?.[0]==='fanPalm')id='Fan palm';
+  if(id==='Ginkgo')return (await import('./berkeley/ginkgo.js')).ginkgoFigure(T);
   if(id==='London plane')return (await import('./berkeley/planes.js')).planeFigure();
   if(form==='marine'){
     const {marineByName}=await import('./wildlife/marineLife.js');

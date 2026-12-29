@@ -194,14 +194,19 @@ export function apply(data,frame,key,i,j){
     }
   }
 
-  // Same a-c diagonal as district.quad. Interpolate the sampled grade
+  // Plaza footway crosses at local z ~4.1 (OFM 20261227, 2621/6333).
+  // Limit the finish to our own facade. Leave the arena seat banks alone.
+  const left=-5,right=3,rows=11,dx=1.2,dz=.5
+  // Same a-c diagonal as the paving mesh. Interpolate the sampled grade
   // rather than following unsampled terrain inside a paved triangle.
   function grade(x,z,base){
     const [u,v]=world(x,z)
-    return base+(ground(u,v)-base)*z/4
+    const surface=ground(u,v)
+    const rise=.074*Math.min(1,(rows*dz-z)/1.0,(x-left*dx)/dx,(right*dx-x)/dx)
+    return base+(surface+Math.max(0,rise)-base)*Math.min(1,z/4)
   }
   function apron(x,z){
-    const i=Math.min(1,Math.max(-2,Math.floor(x/1.2))),j=Math.min(7,Math.floor(z*2))
+    const i=Math.min(right-1,Math.max(left,Math.floor(x/dx))),j=Math.min(rows-1,Math.floor(z/dz))
     const a=i*1.2,b=j*.5,f=x/1.2-i,g=2*z-j
     return grade(a,b,floor)*(1-Math.max(f,g))+grade(a+1.2,b+.5,floor)*Math.min(f,g)+
       (f>g?grade(a+1.2,b,floor):grade(a,b+.5,floor))*Math.abs(f-g)
@@ -229,7 +234,7 @@ export function apply(data,frame,key,i,j){
       if(Math.abs(x)>6||Math.abs(z)>9)return
       update()
       if(inRoom(x,z))return floor
-      if(z>0&&z<=4&&Math.abs(x)<=2.4)return apron(x,z)
+      if(z>0&&z<=rows*dz&&x>=left*dx&&x<=right*dx)return apron(x,z)
     },
     mapAt(px,pz,y){
       if(floor==null)return
@@ -286,19 +291,54 @@ export function apply(data,frame,key,i,j){
         const [x,z]=world(p.x,p.z)
         kit.box(x,base+p.y,z,p.w,p.h,p.t,angle+p.yaw,p.color)
       }
-      if(ground){
-        const corner=(x,z)=>{
-          const [u,v]=world(x,z)
-          return [u,grade(x,z,base),v]
-        }
-        for(let i=-2;i<2;i++)for(let j=0;j<8;j++){
-          const x=i*1.2,z=j*.5
-          quad(corner(x,z),corner(x,z+.5),corner(x+1.2,z+.5),corner(x+1.2,z),(i+j)%2?'#bdbcb6':'#c8c7c1')
-        }
-      }
       const root=new T.Group()
       root.position.set(ox,base,oz);root.rotation.y=angle
       parent.add(root)
+      // Shaw & Sons, chasecenter project. Estimated joint spacing,
+      // pale concrete with granite and occasional amber aggregate.
+      let paving
+      if(ground){
+        const positions=[],uvs=[],indices=[],stride=right-left+1
+        for(let j=0;j<=rows;j++)for(let i=left;i<=right;i++){
+          const x=i*dx,z=j*dz
+          positions.push(x,grade(x,z,base)-base,z)
+          uvs.push(x/2.4,z/2)
+          if(i===right||j===rows)continue
+          const a=j*stride+i-left,b=a+stride
+          indices.push(a,b,b+1,a,b+1,a+1)
+        }
+        const geo=new T.BufferGeometry()
+        geo.setIndex(indices)
+        geo.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+        geo.setAttribute('uv',new T.Float32BufferAttribute(uvs,2))
+        geo.computeVertexNormals()
+        const data=new Uint8Array(256*256*4)
+        let seed=26216333
+        for(let v=0;v<256;v++)for(let u=0;u<256;u++){
+          seed=(Math.imul(seed,1664525)+1013904223)>>>0
+          const i=(v*256+u)*4,chip=seed>>>24
+          const joint=u%128===0||v%128===0
+          const value=joint?145:chip<9?230:195+((seed>>>16)&15)
+          const amber=!joint&&chip===255
+          data[i]=amber?172:value
+          data[i+1]=amber?119:value-3
+          data[i+2]=amber?65:value-10
+          data[i+3]=255
+        }
+        paving=new T.DataTexture(data,256,256)
+        paving.colorSpace=T.SRGBColorSpace
+        paving.wrapS=paving.wrapT=T.RepeatWrapping
+        paving.magFilter=T.LinearFilter;paving.minFilter=T.LinearMipmapLinearFilter
+        paving.generateMipmaps=true;paving.needsUpdate=true
+        const finish=new T.MeshStandardMaterial({map:paving,roughness:.84})
+        const path=new T.Mesh(geo,finish)
+        path.receiveShadow=true
+        root.add(path)
+        geo.addEventListener('dispose',function cleanPath(){
+          geo.removeEventListener('dispose',cleanPath)
+          finish.dispose();paving.dispose()
+        })
+      }
       // Real-world UV pitch for the two adjoining court sections. Offset
       // the back run by its actual origin so the boards meet at the seam.
       const bytes=new Uint8Array(256*128*4)

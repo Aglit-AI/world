@@ -2,6 +2,8 @@ import { t, htmlText as msg, locale, number } from './i18n.js';
 import { nearestBusiness } from './businessMatch.js';
 import { dialogueChoice } from './worldMenu.js';
 
+import { foodRecorded, recordFood } from './fieldJournal.js';
+import { G } from './core.js';
 import { branches } from './businessCatalog.js';
 
 const symbols={
@@ -70,7 +72,8 @@ function isFoodVenue(info){
 export function storefront(name,enter,inferred,info={},coords) {
   const record=findBranch(name,info,coords);
   const examples=!record?.loadItems&&isFoodVenue(info);
-  const loadItems=record?.loadItems||(examples?()=>loadExamples().then(m=>m.examples(name,info)):null);
+  const country=examples?G.sys.real?.arrivalCountry:null;
+  const loadItems=record?.loadItems||(examples?()=>loadExamples().then(m=>m.examples(name,info,country,coords)):null);
   const hours=record?.schedule?week(record):null;
   const pages=[];
   let summary=t('biz.welcome','Welcome to {name}.',{name});
@@ -182,8 +185,23 @@ async function loadMenu(stage,host,visit){
   if(!stage.isConnected)return;
   list.replaceChildren();
   const label=host.querySelector('.dish-name');
+  const record=document.createElement('button');
+  record.className='btn gold';
+  host.querySelector('.biz-foot span').replaceWith(record);
+  function refresh(){
+    const [name,id]=items[visit.selected];
+    record.disabled=foodRecorded(id);
+    record.textContent=record.disabled?t('journal.foodSaved','Recorded'):t('journal.recordFood','Record');
+    record.setAttribute('aria-label',record.textContent+' · '+name);
+  }
+  record.onclick=()=>{
+    if(!stage.isConnected)return;
+    recordFood(items[visit.selected],visit);
+    refresh();
+  };
   function choose(index){
     visit.selected=index;
+    refresh();
     label.textContent=items[index][0];
     Array.from(list.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));
     if(visible)show(index);

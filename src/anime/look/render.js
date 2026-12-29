@@ -9,11 +9,149 @@
 import * as THREE from 'three';
 import { streamLighting } from './streamLighting.js';
 import { AIR, HERO, POST, QUALITY, REGIONS, REGION_IDS, SHADOW, WEATHER_LOOK, GRASS, GLSL, PACK, lin, luma, mix3, timeAt, writePack, writeView } from './palette.js';
-import { installLook } from './hooks.js';
+import { installLook, worldStyle } from './hooks.js';
 import { onRestored } from '../../daylight/restored.js';
 import { compactGraphics } from '../../quality/index.js';
 import { keepShadows, sort } from '../../daylight/shadows.js';   // still scenery and moving figures in one shadow map
 
+// Compiled into the existing composite pass. Only the chosen finish runs.
+const finishes = {
+  anime: `
+      // Keep the sky continuous and draw fine aubergine lines outside silhouettes.
+      vec3 paint = mix(vec3(y),color,1.12);
+      paint = paint * vec3(1.035,1.025,1.01) + vec3(.027,.025,.055)*(1.-y);
+      vec3 line = vec3(.095,.070,.17) + .09*paint;
+      return mix(paint,min(paint,line),max(.84*edge,.25*seam));`,
+  diorama: `
+      // A tilted focus band keeps the player and the central street sharp.
+      float tilt = abs(v.y-.46+.075*(v.x-.5));
+      float defocus = smoothstep(.14,.54,tilt);
+      vec3 toy = mix(vec3(y),color,1.20);
+      vec3 soft = center * 2.;
+      if(defocus>.01){
+        vec2 axis = vec2(1.,0.);
+        for(int i=0;i<12;i++){
+          float radius = sqrt((float(i)+.5)/12.);
+          soft += textureLod(t, v+px*axis*radius*defocus*9.,0.).rgb;
+          axis = mat2(-.73737,.67549,-.67549,-.73737)*axis;
+        }
+        vec3 lens = lkToSRGB(lkTone(max(soft*uG.x/14.,0.)));
+        toy = mix(toy,lens,.93*smoothstep(0.,.52,defocus));
+      }
+      return toy * vec3(1.04,1.015,.975) + vec3(.014,.012,.018) - .038*edge;`,
+  clay: `
+      // Matte pigment and an occlusion crease where forms touch.
+      float toothMark = tooth(gl_FragCoord.xy)-.5;
+      vec3 earth = mix(vec3(y),color,.84);
+      earth = pow(max(earth,0.),vec3(.9))*vec3(.99,.874,.78)+vec3(.054,.048,.047);
+      return earth*(1.-.17*edge-.085*seam)+.032*toothMark;`,
+  watercolor: `
+      vec2 p = gl_FragCoord.xy;
+      float pool = pulp(p*.028)+.42*pulp(p*.092);
+      vec2 bleed = vec2(pool,pulp(p*.045+29.))*px*5.;
+      vec3 wet = lkToSRGB(lkTone(max(textureLod(t,v+bleed,0.).rgb*uG.x,0.)));
+      vec3 wash = mix(color,wet,.36);
+      vec3 stock = vec3(1.,.982,.932);
+      float density = .74+.15*pool+.16*seam+.20*edge;
+      return stock-(1.-wash)*density + .047*(tooth(p)-.5);`,
+  retro3d: `
+      // Reduced colour depth, ordered dithering and a short fog horizon.
+      vec2 cell = mod(floor(sampleUV*grid),4.);
+      float d = mod(2.*cell.x+3.*cell.y,4.)*.25-.375;
+      vec3 fog = vec3(.56,.585,.715);
+      vec3 rgb = mix(color*vec3(1.07,1.01,1.1),fog,.85*smoothstep(12.,72.,z));
+      return floor(rgb*22.+.5+d)/22.;`,
+  ukiyoe: `
+      // Vegetable greens, indigo water, vermilion and unprinted paper.
+      vec3 paper = vec3(.981,.898,.707), blue = vec3(.114,.286,.396);
+      float value = (floor(y*5.)+smoothstep(.41,.59,fract(y*5.)))/5.;
+      vec3 dye = mix(blue,paper,value);
+      float red = smoothstep(.06,.39,color.r-max(color.g,color.b));
+      float green = smoothstep(.01,.25,color.g-max(color.r,color.b));
+      float cool = smoothstep(.03,.31,color.b-color.r);
+      dye = mix(dye,vec3(.63,.122,.066)+value*vec3(.34,.32,.16),red);
+      dye = mix(dye,vec3(.12,.234,.22)+value*vec3(.46,.43,.17),green);
+      dye = mix(dye,vec3(.045,.15,.283)+value*vec3(.49,.66,.59),cool);
+      float wood = pulp(vec2(gl_FragCoord.x*.009,gl_FragCoord.y*.42));
+      return mix(dye,vec3(.086,.105,.15),max(.92*edge,.58*seam))+.044*wood;`,
+  ukiyoecolor: `
+      // Print value and grain without mapping the hue to a limited palette.
+      float wood = pulp(vec2(gl_FragCoord.x*.009,gl_FragCoord.y*.42));
+      float levels = y*6.;
+      float value = (floor(levels)+smoothstep(.39,.61,fract(levels)))/6.;
+      vec3 pigment = color * ((value+.12)/(y+.12));
+      return mix(pigment,vec3(.085,.071,.114),max(.90*edge,.49*seam))+.034*wood;`,
+  pixelart: `
+      // Quantize the palette on the same grid as the silhouettes.
+      vec3 rgb = mix(vec3(y),color,1.35);
+      rgb = mix(rgb,vec3(.244,.175,.40),.38*(1.-smoothstep(.08,.54,y)));
+      rgb = mix(rgb,vec3(.115,.082,.205),max(edge*.85,seam*.35));
+      return floor(rgb*10.+.5)/10.;`,
+  noir: `
+      float silver = smoothstep(.16,.88,y);
+      vec3 film = mix(vec3(.035,.043,.068),vec3(.975,.963,.916),silver);
+      float scarlet = smoothstep(.095,.32,color.r-max(color.g,color.b))*smoothstep(.10,.31,color.r);
+      film = mix(film,vec3(.42+.59*silver,.044+.11*silver,.073+.09*silver),scarlet);
+      return film*(1.-.48*edge-.18*seam)+.043*(tooth(gl_FragCoord.xy)-.5);`,
+  pastel: `
+      vec3 candy = mix(vec3(y),color,1.05);
+      vec3 lavender = vec3(.24,.196,.34);
+      vec3 lit = mix(lavender,vec3(1.,.964,.924),sqrt(clamp(candy,0.,1.)));
+      return lit+vec3(.035,.012,.024)*smoothstep(.28,.8,y);`,
+
+  ink: `
+      // Cool shadow ink picks up a little of the neighbouring dye.
+      vec3 paint = mix(vec3(y),color,1.10) + .45*(band-y);
+      paint += vec3(.039,.031,.053)*(1.-y);
+      vec3 line = vec3(.11,.075,.16)+.21*paint;
+      float quiet = 1.-.38*smoothstep(7.,45.,z);
+      return mix(paint,min(paint,line),max(.87*edge,.29*seam*quiet));`,
+  paper: `
+      vec2 p = gl_FragCoord.xy;
+      float grain = tooth(p)-.5;
+      float fibre = pulp(vec2(p.x+.32*p.y,p.y-.17*p.x)*vec2(.12,.62));
+      float wash = pulp(p*.039);
+      // Cream highlights and cool shadow pigment. Preserve saturated dyes.
+      vec3 stock = vec3(1.,.971,.901);
+      vec3 pigment = mix(vec3(y),color,1.04)+.43*(band-y);
+      vec3 paint = mix(vec3(.105,.092,.128),stock,clamp(pigment,0.,1.));
+      float stroke = max(.79*edge,.31*seam)*(.95+.19*fibre+.10*grain);
+      vec3 line = vec3(.185,.129,.167)+.17*paint;
+      paint = mix(paint,min(line,paint),stroke);
+      return paint + (.064*grain+.055*fibre+.044*wash)*(.74+.26*y);`,
+  gouache: `
+      // Broad, broken strokes, lighter mint shadows and opaque peach lights.
+      vec2 p = gl_FragCoord.xy;
+      vec2 axis = mat2(.87,.5,-.5,.87)*p;
+      float brush = pulp(axis*vec2(.046,.30)) + .55*pulp(axis.yx*vec2(.033,.20));
+      float value = y+.046*brush;
+      float stepY = (floor(value*6.)+smoothstep(.34,.66,fract(value*6.)))/6.;
+      vec3 paint = mix(vec3(y),color,1.17)+.68*(stepY-y);
+      paint = .86*paint + mix(vec3(.075,.115,.165),vec3(.19,.13,.075),smoothstep(.22,.83,y));
+      return mix(paint,paint*vec3(.61,.58,.70),max(.67*edge,.24*seam));`,
+  comicbook: `
+      // A rotated dot screen with a smooth fringe keeps the dots legible.
+      vec2 screen = mat2(.866,.5,-.5,.866)*gl_FragCoord.xy/5.5;
+      float radius = .43*(1.-smoothstep(.14,.88,y));
+      float dotInk = (1.-smoothstep(radius-.092,radius+.092,length(fract(screen)-.5)))*smoothstep(.0,.1,radius);
+      vec3 printColor = mix(vec3(y),color,1.28) + .65*(band-y)+vec3(.07,.042,.022);
+      return mix(printColor,vec3(.113,.073,.182),max(.36*dotInk,max(.94*edge,.54*seam)));`,
+};
+const usesDepth = style => Object.hasOwn(finishes,style) && !['pastel','diorama'].includes(style);
+const storybook = `
+  vec3 storybookColor(vec3 rgb) {
+    vec3 c = clamp(rgb,0.,1.);
+    float y = dot(c,vec3(.2126,.7152,.0722));
+    // Group neighbouring values while retaining an antialiased transition.
+    float tone = 7.*y;
+    float grouped = (floor(tone)+smoothstep(.31,.69,fract(tone)))/7.;
+    vec3 dye = mix(vec3(y),c,.90) + .65*(grouped-y);
+    float leaf = smoothstep(.015,.24,c.g-max(c.r,c.b));
+    float blue = smoothstep(.04,.36,c.b-c.r)*smoothstep(.40,.8,y);
+    dye += vec3(.025,.008,.083)*leaf;
+    dye = mix(dye,vec3(.60,.813,.84)+.52*(y-.76),blue*.56);
+    return mix(vec3(.095,.109,.137),vec3(1.,.971,.889),clamp(dye,0.,1.));
+  }`;
 const ease = (from, to, rate, dt) => to + (from - to) * Math.exp(-rate * dt);
 const LOW_GPU = /Intel|UHD|Iris|Radeon Graphics|Mali|Adreno|SwiftShader/i;
 /** Any colour the lab is likely to pass -> linear [r,g,b]. Arrays are taken as already linear. */
@@ -41,12 +179,71 @@ const FRAG = {
     void main(){ vec3 c = ( s( vec2( -1., 0. ) ) + s( vec2( 1., 0. ) ) + s( vec2( 0., -1. ) ) + s( vec2( 0., 1. ) )
         + 2. * ( s( vec2( -.5, -.5 ) ) + s( vec2( .5, -.5 ) ) + s( vec2( -.5, .5 ) ) + s( vec2( .5, .5 ) ) ) ) / 12.;
       gl_FragColor = vec4( textureLod( t, v, 0. ).rgb * w.x + c * w.y, 1. ); }`,
-  composite: `${GLSL.post}
+  get composite(){
+    const styledWorld = Object.hasOwn(finishes,worldStyle);
+    const needsDepth = usesDepth(worldStyle);
+    const pixelRows = worldStyle === 'pixelart' ? 216 : worldStyle === 'retro3d' ? 384 : 0;
+    const sampleGrid = pixelRows ? `
+        vec2 size = vec2(textureSize(t,0));
+        vec2 grid = floor(size / max(1.,floor(size.y / ${pixelRows}. + .5)));
+        vec2 sampleUV = (floor(v*grid)+.5)/grid;` : 'vec2 sampleUV = v;';
+    return `${GLSL.post}
+    ${worldStyle === 'storybook' ? storybook : ''}
     uniform sampler2D t, tBloom; uniform vec4 uG; uniform vec3 uB; varying vec2 v;      // uG exposure, sat, vignette, grade on | uB bloom, scene, luma in alpha (for FXAA)
-    void main(){ vec3 c = ( textureLod( t, v, 0. ).rgb * uB.y + textureLod( tBloom, v, 0. ).rgb * uB.x ) * uG.x;
+    ${styledWorld ? `
+    // Resolve ink before FXAA. Only the far side of an edge gets the
+    // stroke, keeping small foreground details like faces unobstructed.
+    uniform sampler2D inkDepth;
+    uniform vec2 inkClip;
+    float distanceAt(vec2 uv) {
+      float d = textureLod(inkDepth, uv, 0.).x;
+      return inkClip.x / max(1. - d * inkClip.y, 1e-7);
+    }
+     ${['paper','gouache','watercolor','ukiyoe','ukiyoecolor','clay','noir'].includes(worldStyle) ? `
+    // Stationary grain and longer fibres in the plane of the sheet.
+    float tooth(vec2 p) {
+      vec3 h = fract(p.xyx * vec3(.1031,.1030,.0973));
+      h += dot(h,h.yzx + 33.33);
+      return fract((h.x+h.y)*h.z);
+    }
+    float pulp(vec2 p) {
+      vec2 cell = floor(p), f = fract(p);
+      f = f*f*(3.-2.*f);
+      return mix(mix(tooth(cell),tooth(cell+vec2(1.,0.)),f.x),
+                 mix(tooth(cell+vec2(0.,1.)),tooth(cell+vec2(1.)),f.x),f.y)-.5;
+    }` : ''}
+    vec3 paintWorld(vec3 color) {
+      ${sampleGrid}
+      vec2 px = 1. / vec2(textureSize(t, 0));
+      ${pixelRows ? 'px = 1./grid;' : ''}
+      float edge = 0., seam = 0.;
+      vec3 center = textureLod(t, sampleUV, 0.).rgb;
+      ${needsDepth ? `
+      float z = distanceAt(sampleUV);
+
+      for(int i = 0; i < 4; ++i) {
+        vec2 offset = i == 0 ? vec2(1.,0.) : i == 1 ? vec2(-1.,0.) :
+                      i == 2 ? vec2(0.,1.) : vec2(0.,-1.);
+        vec2 uv = sampleUV + px * offset;
+        float other = distanceAt(uv);
+        float fade = 1. - .78 * smoothstep(12., 105., min(other, z));
+        edge = max(edge, fade * smoothstep(.014, .065, (z-other)/z));
+        vec3 adjacent = textureLod(t, uv, 0.).rgb;
+        float contrast = length(center-adjacent) / (.48 + length(center+adjacent));
+        seam = max(seam, fade * smoothstep(.19, .55, contrast));
+      }
+      ` : ''}
+      float y = dot(color, vec3(.2126,.7152,.0722));
+      float steps = 8. * y;
+      float band = (floor(steps) + smoothstep(.32,.68,fract(steps))) / 8.;
+      ${finishes[worldStyle]}
+    }` : ''}
+    void main(){ ${sampleGrid}
+      vec3 c = ( textureLod( t, sampleUV, 0. ).rgb * uB.y + textureLod( tBloom, sampleUV, 0. ).rgb * uB.x ) * uG.x;
       c = lkToSRGB( lkTone( max( c, 0. ) ) ); if ( uG.w > .5 ) c = lkGrade( c, v, uG.y, uG.z );
+      ${worldStyle === 'storybook' ? 'c = storybookColor(c);' : styledWorld ? 'c = paintWorld(c);' : ''}
       c += ( fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) ) ) - .5 ) * ${f1(POST.dither)};
-      gl_FragColor = vec4( c, mix( 1., dot( c, vec3( .299, .587, .114 ) ), uB.z ) ); }`,
+      gl_FragColor = vec4( c, mix( 1., dot( c, vec3( .299, .587, .114 ) ), uB.z ) ); }`; },
   // edge-walking FXAA on the finished sRGB image; luma arrives in alpha. Flat pixels leave after five taps
   fxaa: `uniform sampler2D t; uniform vec2 px; varying vec2 v;
     float L( vec2 p ){ return textureLod( t, p, 0. ).a; }
@@ -193,6 +390,8 @@ export function createLook(renderer, scene, camera, { streamed = false, quality 
   const T = () => ({ value: null }), V2 = () => ({ value: new THREE.Vector2() });
   const M = { bright: pass(FRAG.bright, { t: T(), px: V2() }), down: pass(FRAG.down, { t: T(), px: V2() }), up: pass(FRAG.up, { t: T(), tLow: T(), px: V2(), w: V2() }),
     composite: pass(FRAG.composite, { t: T(), tBloom: T(), uG: { value: new THREE.Vector4() }, uB: { value: new THREE.Vector3() } }), fxaa: pass(FRAG.fxaa, { t: T(), px: V2() }) };
+  let activeStyle = worldStyle, needsDepth = usesDepth(worldStyle);
+  Object.assign(M.composite.uniforms, { inkDepth: T(), inkClip: V2() });
   let sceneRT = null, ldrRT = null, downs = [], ups = [], css = renderer.getSize(new THREE.Vector2()), scale = 1, msaa = 0, fxaa = false, canvasW = 1, canvasH = 1;
   // WebGL 2 does not guarantee renderable floating-point attachments.
   // Fall back to ordinary RGBA targets instead of rendering a black scene.
@@ -205,7 +404,10 @@ export function createLook(renderer, scene, camera, { streamed = false, quality 
     free();
     const w = Math.max(2, Math.round(canvasW * scale)), h = Math.max(2, Math.round(canvasH * scale));
     sceneRT = target(w, h, { depthBuffer: true, samples: msaa }); sceneRT.texture.name = 'look.scene';
-    if (msaa) renderer.properties.get(sceneRT).__ignoreDepthValues = true;           // nobody reads depth: skip its resolve
+    if (needsDepth) {
+      sceneRT.depthTexture = new THREE.DepthTexture(w,h,THREE.UnsignedIntType);
+      M.composite.uniforms.inkDepth.value = sceneRT.depthTexture;
+    } else if (msaa) renderer.properties.get(sceneRT).__ignoreDepthValues = true;
     if (fxaa) ldrRT = target(canvasW, canvasH, { type: THREE.UnsignedByteType });
     for (let i = 0, a = w, b = h; i < Q.bloomLevels; i++) { a = Math.max(1, a >> 1); b = Math.max(1, b >> 1); downs.push(small(a, b)); if (i < Q.bloomLevels - 1) ups.push(small(a, b)); }
     stats.scale = scale; stats.msaa = msaa; stats.pixels = w * h;
@@ -281,6 +483,7 @@ export function createLook(renderer, scene, camera, { streamed = false, quality 
     for (let i = n - 2; i >= 0; i--) { const last = i === n - 2, low = last ? downs[n - 1] : ups[i + 1], u = M.up.uniforms; u.t.value = downs[i].texture; u.tLow.value = low.texture; u.px.value.set(wide / low.width, wide / low.height); u.w.value.set(W[i] / sum, last ? W[n - 1] / sum : 1); draw(M.up, ups[i]); }
     const c = M.composite.uniforms, graded = view !== 'nograde' && view !== 'plain' && view !== 'bloom'; c.t.value = sceneRT.texture; c.tBloom.value = n ? (ups[0] || downs[0]).texture : sceneRT.texture;
     c.uG.value.set(time.exposure, time.sat, time.vig, graded ? 1 : 0); c.uB.value.set(view === 'bloom' ? 1 : strength, view === 'bloom' ? 0 : 1, fxaa ? 1 : 0);
+    if (needsDepth) c.inkClip.value.set(camera.near, 1-camera.near/camera.far);
     draw(M.composite, fxaa ? ldrRT : output);
     if (fxaa) { M.fxaa.uniforms.t.value = ldrRT.texture; M.fxaa.uniforms.px.value.set(1 / canvasW, 1 / canvasH); draw(M.fxaa, output); }
   }
@@ -309,6 +512,16 @@ export function createLook(renderer, scene, camera, { streamed = false, quality 
     adaptive, flash: 0, maxRatio: 3,
     get preparing() { return !!pending; },
     render(dt = 1 / 60, updateScene = null, output = null, opening = false) {
+      if(activeStyle!==worldStyle){
+        activeStyle=worldStyle;
+        M.composite.fragmentShader=FRAG.composite;
+        M.composite.needsUpdate=true;
+        if(needsDepth!==usesDepth(worldStyle)){
+          needsDepth=usesDepth(worldStyle);
+          M.composite.uniforms.inkDepth.value=null;
+          build();
+        }
+      }
       adaptive = look.adaptive; poll(); adapt(dt); const d = Math.min(Math.max(dt, 0), .1); seconds += d;
       for (let i = 0; i < R.length; i++) wNow[i] = ease(wNow[i], wTo[i], 2.3, d);               // 99% there after 2 s
       for (const k in skyNow) skyNow[k] = ease(skyNow[k], skyTo[k], .77, d);                      // 99% after 6 s

@@ -594,6 +594,17 @@ export function terrain(world,survey,invalidate,frame,lighting){
     if((tile||localGrade!==undefined)&&(i===13915||i===13916)&&(j===6259||j===6260)){
       const e=(u-13915.156024889)*1900.023,n=(v-6259.738752705)*1900.023;
       const apron=(d,h,r)=>{if(d<r)y=T.MathUtils.lerp(h-96,y,T.MathUtils.smoothstep(d,0,r));};
+      // Eastern residential wings share the central frontage datum.
+      if(i===13916&&e>2120&&e<2300&&n>340&&n<700){
+        const X=.97437*(e-2035.8)+.22495*(n-481.4),Z=.97437*(n-481.4)-.22495*(e-2035.8);
+        apron(Math.max(169-X,X-199,-129-Z,Z-136),19,23);
+      }
+      // Party Foundation Monument, 14/13916/6259–6260. DEM includes
+      // the stone towers. Keep the public court continuous at the seam.
+      if(i===13916&&e>1850&&e<2190&&n>320&&n<635){
+        const X=.97437*(e-2035.8)+.22495*(n-481.4),Z=.97437*(n-481.4)-.22495*(e-2035.8);
+        apron(Math.min(Math.hypot(X,Z)-104,Math.max(-137-X,X,Math.abs(Z)-26)),16,29);
+      }
       // Rungra roller park. Carry the rink and adjoining rental building
       // across the tile seam, blending to the ice rink apron at the south.
       if(i===13915&&e>1130&&e<1340&&n>307&&n<584){
@@ -936,13 +947,32 @@ export function terrain(world,survey,invalidate,frame,lighting){
         pad(Math.max(-12-x,x-36,-24-z,z-23),18.5,17);
       }
     }
+    // Moranbong station forecourt, across the road from the Mansu steps.
+    if((tile||localGrade!==undefined)&&i===13915&&j===6259&&a>68&&a<91&&b>177&&b<203){
+      const e=(a-39.44237)*7.42196-298,n=(b-188.62069)*7.42196-18;
+      const x=.48481*e+.87462*n,z=-.87462*e+.48481*n;
+      const d=Math.hypot(Math.max(0,Math.abs(x-1)-30),Math.max(0,-29-z,z-13));
+      if(d<25)y=T.MathUtils.lerp(24-96,y,T.MathUtils.smoothstep(d,10,25));
+    }
     // Mansu Hill. Keep the granite terrace on one DEM datum and blend
     // back into the hill beyond the museum and the lower approach.
-    if((tile||localGrade!==undefined)&&i===13915&&j===6259&&a<65&&b>155&&b<225){
+    if((tile||localGrade!==undefined)&&i===13915&&j===6259&&a<83&&b>155&&b<225){
       const e=(a-39.44237)*7.42196,s=(b-188.62069)*7.42196;
       const x=.222*e-.975*s,z=.975*e+.222*s;
-      const d=Math.hypot(Math.max(0,Math.abs(x)-57),Math.max(0,-44-z,z-76));
-      if(d<40)y=T.MathUtils.lerp(tile?surfaceValue(tile,189*256+40):58-96,y,T.MathUtils.smoothstep(d,13,40));
+      // Keep the substrate below both flights, including mesh triangles
+      // crossing a nosing. The lower square ends at the next mapped stair.
+      const court=Math.hypot(Math.max(0,Math.abs(x+(z>60?2:0))-(z>86?55:58)),Math.max(0,-44-z,z-138));
+      const stairs=Math.hypot(Math.max(0,Math.abs(x+3.5)-23),Math.max(0,138-z,z-263));
+      const garden=Math.hypot(Math.max(0,Math.abs(x+3.5)-38),Math.max(0,140-z,z-179));
+      const d=Math.min(court,stairs,garden);
+      if(d<40){
+        const top=tile?surfaceValue(tile,189*256+40):58-96;
+        // Keep interpolated ground below the three further runs. At
+        // the foot allow the grade to return to the Sungri Street walk.
+        const cut=3.84*clamp((z-67)/13,0,1)+6.72*clamp((z-131)/20,0,1)
+          +19.2*clamp((z-173)/74,0,1)+3.52*clamp((z-247)/12,0,1);
+        y=T.MathUtils.lerp(top-cut,y,T.MathUtils.smoothstep(d,13,40));
+      }
     }
     // Seoul, Geunjeongjeon. Terrarium 14/13970/6344, 2026-12-28:
     // column 220 reads 43.7 m on the hall (row 12), 40.1 by the steps

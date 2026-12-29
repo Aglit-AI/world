@@ -16,10 +16,13 @@ export function apply(data,frame,key,i,j){
   const ring=[[66,-62.3],[66,-76.8],[83.4,-77.3],[83.4,-65.2],[85.4,-65.2],
     [85.4,-69.6],[115.9,-68.6],[115.4,-61.3],[85.4,-62.3],[85.4,-63.7],
     [83.9,-63.7],[83.9,-62.3],[80,-62.3],[80,-61.3],[71.3,-61.3],[70.8,-61.8]]
-  const hosts=[],routes=new Set()
+  const hosts=[],routes=new Set(),gates=[]
+  const west=[[219.7,24.5],[246.4,35.2],[241.1,47.3],[214.4,36.7]]
   for(const cell of data.cells.values()){
     for(const h of cell.houses)if(h.rim?.length===1&&h.rim[0].length===ring.length&&
       ring.every(([u,v])=>h.rim[0].some(p=>matches(p,u,v))))hosts.push(h)
+    for(const g of cell.houses)if(g.rim?.length===1&&g.rim[0].length===4&&
+      west.every(([u,v])=>g.rim[0].some(p=>matches(p,u,v))))gates.push(g)
     for(const seg of cell.roads){
       const r=seg[7]
       if(r?.bridge&&r.path?.length===2&&matches(r.path[0],234.8,24.5)&&matches(r.path[1],252.7,-18.6))routes.add(r)
@@ -53,6 +56,28 @@ export function apply(data,frame,key,i,j){
   const [cx,cz]=at(243.75,2.95)
   const cell=data.cells.get(Math.floor(cx/128)+','+Math.floor(cz/128))
   if(!cell||cell.houses.some(b=>Math.hypot(b.x-cx,b.z-cz)<2))return
+  // The plaster and tile silhouette at the left of the public view.
+  // Replace only the exact unsurveyed four-corner fallback. Keep its rim.
+  const g=gates[0]
+  if(gates.length===1&&!preserved(g)&&!g.edited&&!g.model&&!g.campusArt&&!g.profile&&!g.inferred&&
+     !g.lift&&g.unknown&&!g.levels&&!g.part&&!g.roofHeight&&!g.measured&&
+     (g.height===5||Number.isInteger(g.estimate)&&g.height===3.2*g.estimate+.85)){
+    const yaw=-Math.atan2(10.7,26.7),co=Math.cos(yaw),si=Math.sin(yaw)
+    const local=(u,v)=>at(230.4+u*co+v*si,35.925-u*si+v*co)
+    const [ox,oz]=local(0,0)
+    Object.assign(g,handmade,{shape:'flat',pitched:false,unknown:false,height:8,
+      estimate:null,fittings:null,east:null,colour:lime,tile:slate,publicEntrances:[],
+      campusArt:{id:'seimon-plaza-exterior',wall(){},drawElevation(){return true},
+        roof(b,cap,kit){
+          turret(local,k,cap-8,kit,yaw)
+          return {clipped:true,contactBounds:{underside:cap-.2,top:cap+4.3},height(X,Z){
+            const u=Math.abs((X-ox)*co-(Z-oz)*si)/k,v=Math.abs((X-ox)*si+(Z-oz)*co)/k
+            const f=Math.max(0,Math.min(1,(15.6-u)/7.6,1-v/7.6))
+            return cap+3.4*(.55*f+.45*f*f)
+          }}
+        }}})
+  }
+  gaienTrees(data,at)
   // Use the stone pier as the mount, so the bridge can stream separately
   // from the turret. Preserve both mapped decks and the native moat mask.
   const angle=Math.atan2(43.1,17.9),c=Math.cos(angle),s=Math.sin(angle)
@@ -64,10 +89,10 @@ export function apply(data,frame,key,i,j){
       roof(b,cap){return {clipped:true,height:()=>cap}},interior(b,kit){span(plan,angle,k,kit)}}})
 }
 
-function turret(at,k,y,{box,quad}){
+function turret(at,k,y,{box,quad},yaw=0){
   function block(u,v,w,d,lo,hi,t){
     const [x,z]=at(u,v)
-    box(x,y+(lo+hi)/2,z,w*k,hi-lo,d*k,0,t)
+    box(x,y+(lo+hi)/2,z,w*k,hi-lo,d*k,yaw,t)
   }
   // Slightly battered, alternating courses visible below the white plaster.
   function rampart(u,v,w,d,top){
@@ -80,8 +105,6 @@ function turret(at,k,y,{box,quad}){
       for(let i=0;i<7;i++)block(u+w/2+lip,v+(d+2*lip)*(i-3)/7,.19,(d+2*lip)/7-.04,a+.02,a+.72,granite[(3*i+j)%5])
     }
   }
-  rampart(74.9,-69.1,18.7,16.5,2.45)
-  rampart(99.9,-65.2,31.6,8.5,2.1)
   // Sweep each roof from the bellcast eave to a short raised ridge.
   function roof(u,v,w,d,base,rise){
     const ridge=Math.max(w-d,1.5)
@@ -107,6 +130,19 @@ function turret(at,k,y,{box,quad}){
     for(const side of sides)for(let i=0;i<3;i++)
       block(u+side*(ridge+i*.18),v,.42,.54,base+rise+.12+i*.17,base+rise+.48+i*.17,shadow)
   }
+  if(yaw){
+    block(0,0,28.8,13.2,-1,4.7,'#534c43')
+    block(0,0,28.8,13.2,4.7,8.08,lime)
+    for(const h of [4.68,7.73])block(0,0,29.3,13.7,h-.2,h+.15,shadow)
+    for(const side of sides){
+      for(let i=-4;i<=4;i++)block(i*3,side*6.61,.52,.12,5.6,6.81,shadow)
+      for(let i=-1;i<=1;i++)block(side*14.41,i*3,.12,.52,5.6,6.81,shadow)
+    }
+    roof(0,0,15.6,7.6,8,3.4)
+    return
+  }
+  rampart(74.9,-69.1,18.7,16.5,2.45)
+  rampart(99.9,-65.2,31.6,8.5,2.1)
   block(99.9,-65.25,31.5,7.5,2.06,5.86,lime)
   for(let i=0;i<9;i++)block(86.7+i*3.23,-61.46,.41,.12,3.27,4.28,shadow)
   roof(99.9,-65.25,16.72,4.57,5.8,1.92)
@@ -122,7 +158,7 @@ function turret(at,k,y,{box,quad}){
   }
 }
 
-function span(plan,angle,k,{ground,box,tri,T,parent}){
+function span(plan,angle,k,{ground,box,tri}){
   const water=ground(...plan(0,11))
   const deck=water+5.45
   const P=(a,y,d)=>{const [x,z]=plan(a,d);return [x,water+y,z]}
@@ -172,57 +208,99 @@ function span(plan,angle,k,{ground,box,tri,T,parent}){
     for(const f of sides)for(let j=0;j<9;j++)
       stone(f*(20.71-.07*j),d,6.42,.69,1.49,.04+j*.70,granite[(j+1)%5])
   }
-  reflection(plan,ground,water,T,parent)
+  // Battered granite along the mapped left bank and its square return.
+  // Leave all water shading to the moving native surface.
+  // Replace each rectangular facing block with one open-backed stone.
+  // Cut shoulders catch light, with wet lower courses and dry grey crowns.
+  const grey=['#696761','#75736b','#827f72','#696a63','#5d605d']
+  const wet=['#464e49','#525752','#606259','#4c514a','#434a43']
+  for(let j=0;j<12;j++){
+    const y=-.37+j*.71,inset=1.68*(1-(1-j/12)**2)
+    const a=-21.9-inset,d=39.15-inset
+    stone(a-1.32,(d+6)/2,2.59,.72,d-6,y,'#494942')
+    stone(a-13,d-1.34,26,.72,2.61,y,'#494942')
+    for(const flank of [0,1]){
+      const n=12+(j+flank)%3,len=flank?26:d-6
+      const cut=i=>len*i/n+(i===0||i===n?0:.24*Math.sin(43*i+11*j))
+      for(let i=0;i<n;i++){
+        const l=cut(i)+.02,r=cut(i+1)-.02,m=(i*7+j*13+flank)%5
+        const point=(u,v,w)=>flank?P(a-l-(r-l)*u,y+v,d+w):P(a+w,y+v,6+l+(r-l)*u)
+        const corner=[[0,-1],[0,1],[1,1],[1,-1]]
+        const edge=corner.map(([u,v])=>point(u,.341*v,-.046))
+        const cap=corner.map(([u,v])=>point(.05+.9*u,.27*v,.083+.014*m))
+        for(let f=0;f<4;f++){
+          const q=(f+1)%4
+          face(edge[f],edge[q],cap[q],cap[f],f===1&&j>1?'#9a9988':wet[(m+f)%5])
+        }
+        face(...cap,(j<2?wet:grey)[m])
+      }
+    }
+  }
 }
 
-// Reproject the visible stone face off the water from the live camera.
-// This local tint samples the native grade and leaves the moat mask intact.
-function reflection(plan,ground,water,T,parent){
-  const pos=[],uv=[],idx=[]
-  for(let j=0;j<=18;j++)for(let i=0;i<=20;i++){
-    const a=i*2-20,d=7+j*2.5,[x,z]=plan(a,d)
-    pos.push(x,ground(x,z)+.055,z);uv.push(a,d)
-    const n=j*21+i
-    if(i&&j)idx.push(n-22,n-1,n,n-22,n,n-21)
+// Environment Ministry garden/content/900457599.jpg and 900457598.jpg.
+// Estimated positions inside OFM lawn islands and the left wooded return,
+// never on the gravel plaza. Existing mapped or named specimens take priority.
+function gaienTrees(data,at){
+  for(const [u,v,h] of [
+    [371,62,7.3],[383,54,6.5],[393,66,8.2],[364,79,6.1],[353,94,7.6],
+    [330,-68,6.7],[318,-78,7.8],[303,-75,6.9],
+    [251,39,0],[261,42,0],[252,53,0]
+  ]){
+    const [x,z]=at(u,v),key=Math.floor(x/128)+','+Math.floor(z/128)
+    const cell=data.cells.get(key)
+    if(!cell)continue
+    const near=[]
+    for(let i=Math.floor((x-6)/128);i<=Math.floor((x+6)/128);i++)
+      for(let j=Math.floor((z-6)/128);j<=Math.floor((z+6)/128);j++)
+        for(const row of data.cells.get(i+','+j)?.trees||[])
+          if((x-row[0])**2+(z-row[1])**2<36)near.push(row)
+    if(near.length>1||near.some(([, ,kind,item])=>item||kind!==(h?'park':'wood')))continue
+    const row=near[0]||[x,z,h?'park':'wood']
+    if(Math.hypot(x-row[0],z-row[1])>3)continue
+    // The left bank is mixed woodland. Give it no species-level label.
+    row[3]=h?{kind:'pine_b',label:'Pinus thunbergii',height:h,spread:1,angle:u*2.39,drawPine:gaienPine}:
+      {kind:'tree_round_b',height:8.5,spread:.85,rise:.93,tint:'#365637'}
+    if(!near.length)cell.trees.push(row)
   }
-  const geo=new T.BufferGeometry()
-  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
-  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-  geo.setIndex(idx)
-  const [x,z]=plan(0,0),[u,v]=plan(1,0)
-  const material=new T.ShaderMaterial({
-    transparent:true,depthWrite:false,
-    uniforms:{origin:{value:new T.Vector3(x,water,z)},axis:{value:new T.Vector2(u-x,v-z).normalize()}},
-    vertexShader:`
-      uniform vec3 origin;
-      uniform vec2 axis;
-      varying vec2 pointXZ;
-      varying vec3 eye;
-      void main(){
-        vec3 r=(viewMatrix*modelMatrix*vec4(origin,1.)).xyz;
-        vec3 e=-r*mat3(modelViewMatrix);
-        eye=vec3(dot(e.xz,axis),e.y,dot(e.xz,vec2(-axis.y,axis.x)));
-        pointXZ=uv;
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-      }`,
-    fragmentShader:`
-      varying vec2 pointXZ;
-      varying vec3 eye;
-      void main(){
-        if(eye.z<=pointXZ.y||eye.y<=0.)discard;
-        float t=(pointXZ.y-6.4)/(eye.z-pointXZ.y);
-        float y=eye.y*t;
-        float a=abs(pointXZ.x+t*(pointXZ.x-eye.x)+.22*sin(pointXZ.y*5.+pointXZ.x));
-        float q=(a-8.28)/7.26;
-        float arch=.48+3.63*sqrt(max(0.,1.-q*q));
-        if(a>17.65||y>6.5||(abs(q)<1.&&y<arch))discard;
-        float ripple=.65+.21*sin(18.*pointXZ.y+sin(pointXZ.x*1.2));
-        gl_FragColor=vec4(.084,.092,.076,ripple*.66);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }`
-  })
-  const mesh=new T.Mesh(geo,material)
-  parent.add(mesh)
-  geo.addEventListener('dispose',()=>material.dispose())
+}
+
+function gaienPine(x,y,z,tri,trunk,spec){
+  const h=spec.height,a=spec.angle
+  const bark=['#433a33','#554336','#332e2c','#615045','#483e39','#373331']
+  const leaf=['#344b32','#455932','#536539','#344d3b','#53623a','#465d39']
+  const pt=(r,t,v)=>[x+r*Math.cos(t),y+v*h,z+r*Math.sin(t)]
+  function limb(p,q,r,s,stem=false){
+    const dx=q[0]-p[0],dz=q[2]-p[2],dy=q[1]-p[1],l=Math.hypot(dx,dy,dz)
+    const t=Math.atan2(dz,dx),c=Math.cos(t),d=Math.sin(t)
+    function vertex(b,w,i){
+      const u=w*Math.cos(i*Math.PI/3),v=w*Math.sin(i*Math.PI/3)
+      if(stem)return [b[0]+v,b[1],b[2]+u]
+      return [b[0]-d*u+c*v*dy/l,b[1]-v*Math.hypot(dx,dz)/l,b[2]+c*u+d*v*dy/l]
+    }
+    for(let i=0;i<6;i++){
+      const A=vertex(p,r,i),B=vertex(q,s,i),C=vertex(q,s,i+1),D=vertex(p,r,i+1)
+      tri(A,C,B,bark[i]);tri(A,D,C,bark[(i+1)%6])
+    }
+  }
+  const foot=[x,y,z],elbow=pt(.11,a,.4),neck=pt(.53,a,.7),tip=pt(.23,a,.925)
+  limb(foot,elbow,.29,.19,true);limb(elbow,neck,.19,.14,true);limb(neck,tip,.14,.065,true)
+  trunk(x,y,z,.29,h*.4,spec.label,'pine')
+  // Pruned, staggered pads with a dark underside and broken sunlit edge.
+  for(let i=0;i<7;i++){
+    const t=a+i*2.4,v=.46+i*.078,w=i===6?1.05:1.14-i*.059
+    const origin=i<3?elbow:neck
+    const center=i===6?tip:pt(1.72-i*.12,t,v)
+    if(i!==6)limb(origin,center,.106,.042)
+    const top=[center[0],center[1]+.5,center[2]],low=[center[0],center[1]-.22,center[2]]
+    const rim=[]
+    for(let m=0;m<10;m++){
+      const f=t+m*Math.PI/5,r=w*(m%2?.84:1.1)
+      rim.push([center[0]+r*Math.cos(f),center[1]+.086*Math.sin(m*3+i),center[2]+r*Math.sin(f)])
+    }
+    for(let m=0;m<10;m++){
+      const p=rim[m],q=rim[(m+1)%10]
+      tri(p,top,q,leaf[(m+3*i)%6]);tri(p,q,low,m%2?'#24392e':'#2e422b')
+    }
+  }
 }

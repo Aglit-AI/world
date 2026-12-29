@@ -380,6 +380,7 @@ function buildingTenArcade(data,main,houses,common,door){
   if(edge>=0){
     const A=ring[edge],B=ring[(edge+1)%ring.length];
     const face=depth(cut(A,B,77.63));
+    courtLanding170(data,main,A,B,cut(A,B,77.63));
     const id='stanford-01-170/court';
     const strips=court170.strips;
     for(const [j,[a,t,b,h]] of strips.entries())
@@ -427,6 +428,210 @@ function buildingTenArcade(data,main,houses,common,door){
   }
 }
 
+// Stanford 01-170 south threshold. ADAMAP01-170 p1 and the Campus
+// Access Guide establish a powered door at F1. Only its immediate
+// landing is represented. No inference of offices or the connector to 160.
+function courtLanding170(data,main,A,B,[x,z]){
+  // Two coincident perimeter walls. Require both exact endpoints and
+  // untouched stock geometry. Never change an authored second owner.
+  const outer=main.rim[0],front=outer.indexOf(A),matches=[];
+  if(front<0||outer[front+1]!==B)return;
+  const same=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1])<.025;
+  for(const cell of data.cells.values())for(const h of cell.houses){
+    if(h===main||!h.rim?.length)continue;
+    const r=h.rim[0];
+    for(let k=0;k<r.length;k++)
+      if(same(r[k],A)&&same(r[(k+1)%r.length],B))matches.push({cell,h,r,k});
+  }
+  if(matches.length!==1)return;
+  const [{cell,h,r,k}]=matches;
+  if(h.protected||h.authored||h.campusArt||h.model||h.edited||h.lift||h.part||
+     h.entryId||h.mappedEntry||h.profile||h.reviewedShell||h.tiered||h.residence||
+     h.rim.length!==1||r.length!==14)return;
+  const length=Math.hypot(A[0]-B[0],A[1]-B[1]);
+  if(length<22||length>24)return;
+  const c=(A[0]-B[0])/length,s=(A[1]-B[1])/length,yaw=-Math.atan2(s,c);
+  const world=(a,d)=>[x+c*a-s*d,z+s*a+c*d];
+  const local=(u,v)=>[(u-x)*c+(v-z)*s,(v-z)*c-(u-x)*s];
+  const notch=(w,d)=>[world(w,0),world(w,-d),world(-w,-d),world(-w,0)];
+  // Keep the two returns apart and retain both roof boundaries. The
+  // small entry volume occupies only the cut and owns its wall contacts.
+  outer.splice(front+1,0,...notch(2.2,2.55));
+  main.campusArt.courtRange[1]+=4;
+  r.splice(k+1,0,...notch(2.23,2.58));
+  const id='stanford-01-170-south',name='Building 170';
+  const [mx,mz]=world(0,-.19);
+  const door={x:mx,z:mz,normal:yaw,length:1.8,primary:true,id};
+  const center=world(0,-1.275);
+  const fixed=[[-1.45,0,-.19,1.1,3.18,.24],[1.45,0,-.19,1.1,3.18,.24],
+    [-2.1,0,-1.275,.2,3.18,2.55],[2.1,0,-1.275,.2,3.18,2.55],
+    [0,0,-2.45,4,3.18,.2]];
+  const moving=[-1,1].map(side=>[side*.45,0,-.19,.90,2.32,.07]);
+  const obstacles=fixed.slice();
+  const plans=[{building:id,id:'1',floorLabel:'1',revision:1,y:0,
+    rooms:[{name:'Entrance',kind:'hall',x:-2,z:-2.35,w:4,d:2.16},
+           {name:'Threshold',kind:'hall',x:-.90,z:-.19,w:1.8,d:.19}],
+    doors:[[0,-.19,1.8,0]],furniture:[],
+    features:[{id:id+'-out',name:'Courtyard',kind:'exit',x:0,z:-.19,outdoors:true,to:[]}]}];
+  let live,progress=0,stamp,held=false;
+  const track=(side,t)=>side*(.45+t*.99);
+  function place(t){
+    progress=t;
+    for(let j=0;j<2;j++){
+      const a=track(2*j-1,t),q=live.hits[j],[u,v]=world(a,-.19);
+      moving[j][0]=a;live.leaves[j].position.x=a;
+      q.x=live.offset.x+u;q.z=live.offset.z+v;
+    }
+  }
+  // Test a stationary pose on mount, the entire swept interval on motion.
+  function safe(a,d,t,from=progress){
+    const radius=(G.player?.shape?.r??.4)+.012;
+    return moving.every((_,j)=>{
+      const u=track(2*j-1,from),v=track(2*j-1,t);
+      const gap=Math.max(0,Math.abs(d+.19)-.035);
+      const swept=Math.hypot(Math.max(0,Math.min(u,v)-.45-a,a-Math.max(u,v)-.45),gap);
+      if(swept>=radius)return true;
+      // A walker already touching the closed door may occupy the safety
+      // margin. Only allow opening if no point of the sweep comes closer.
+      const old=Math.hypot(Math.max(0,Math.abs(a-u)-.45),gap);
+      return t>from&&old>=radius-.012&&swept+1e-9>=old;
+    });
+  }
+  function fit(a,d){
+    if(live.hits.length)return true;
+    // Never register even a transient closed contact across the player.
+    // The fully open panels park inside their respective jamb envelopes.
+    const near=Math.abs(a)<2.9&&d>=-2.8&&d<4.3;
+    const t=near||!safe(a,d,0,0)?1:0;
+    if(!safe(a,d,t,t))return false;
+    for(let j=0;j<2;j++){
+      moving[j][0]=track(2*j-1,t);
+      live.leaves[j].position.x=moving[j][0];
+      live.hits.push(live.hit(moving[j],{sweepRadius:1.6}));
+      live.root.add(live.leaves[j]);
+    }
+    obstacles.push(...moving);
+    progress=t;held=near;
+    return true;
+  }
+  const art={door,entryId:id,approach:6,wall(){},splitContact:()=>true,
+    tickEntry(u,v){
+      if(!live)return;
+      const [a,d]=local(u,v),now=performance.now();
+      if(!fit(a,d))return;
+      const dt=Math.min(.08,(now-(stamp??now))/1000);stamp=now;
+      held=Math.abs(a)<(held?2.9:2.35)&&d>=-2.8&&d<(held?5.1:4.3);
+      const t=Math.min(1,Math.max(0,progress+(held?dt/.55:-dt/.9)));
+      if(t!==progress&&safe(a,d,t))place(t);
+    },
+    blockedAt(u,v){
+      const [a,d]=local(u,v);
+      return Math.abs(a)<2.21&&d<0&&d> -2.56&&obstacles.some(([x,,z,w,,l])=>
+        Math.abs(a-x)<=w/2&&Math.abs(d-z)<=l/2);
+    },
+    walkAt(u,v){
+      if(!live)return;
+      const [a,d]=local(u,v);
+      if(Math.abs(a)<=2&&d>=-2.35&&d<=0)return live.floor;
+      if(Math.abs(a)<=1.08&&d>0&&d<=.8)return live.ramp(a,d);
+    },
+    mapAt(u,v,h){
+      if(!live||Math.abs(h-live.rise)>1.2)return;
+      const [a,d]=local(u,v);
+      if(d>=0||d< -2.35||Math.abs(a)>(d>-.19 ? .9:2))return;
+      return {name,room:d>-.19 ? 'Threshold':'Entrance',id:'1',plans,x:a,z:d,
+        planAngle:-yaw,outline:true,obstacles,reviewObstacles:()=>live?
+          fixed.concat(moving.map((row,j)=>[track(2*j-1,1),...row.slice(1)])):obstacles};
+    },
+    interior(b,{T,parent,store,offset,ground,solid,box,tri}){
+      if(!store||!offset)return;
+      const grade=ground(mx,mz),floor=Math.max(...[-1,0,1].flatMap(a=>
+        [0,-1,-2].map(d=>ground(...world(a,d)))))+.028;
+      const root=new T.Group(),leaves=[],hits=[];
+      root.position.set(x,floor,z);root.rotation.y=yaw;parent.add(root);
+      const geometry=new T.BoxGeometry();
+      const glass=new T.MeshStandardMaterial({color:0x96b0b9,transparent:true,
+        opacity:.38,roughness:.23,depthWrite:false});
+      const metal=new T.MeshStandardMaterial({color:0x45382f,roughness:.5});
+      function part(group,a,y,d,w,h,l,mat){
+        const mesh=new T.Mesh(geometry,mat);
+        mesh.scale.set(w,h,l);mesh.position.set(a,y,d);
+        mesh.userData.glass=mat===glass;mesh.userData.lightSource=false;
+        group.add(mesh);
+      }
+      function hit([a,y,d,w,h,l],extra={}){
+        const [u,v]=world(a,d),lo=offset.y+floor+y;
+        return store.add(solid(offset.x+u,offset.z+v,w/2,l/2,yaw,lo,lo+h,'smooth',{noGrip:true,...extra}));
+      }
+      for(const row of fixed)hit(row);
+      hit([0,-.18,-1.275,4.4,.18,2.55]);
+      hit([0,2.32,-.19,1.8,.86,.10],{crossbar:true});
+      hit([0,3.18,-1.275,4.4,.18,2.55],{crossbar:true});
+      const slab=(a,y,d,w,h,l,tint)=>{
+        const [u,v]=world(a,d);box(u,floor+y,v,w,h,l,yaw,tint);
+      };
+      slab(0,-.09,-1.275,4.4,.18,2.55,'#c4b49b');
+      slab(0,3.27,-1.275,4.4,.18,2.55,'#e3d7bf');
+      // Solid pocket envelopes. The two skins leave a 120 mm track
+      // for 70 mm panels. No backing spans the central clear width.
+      for(const [a,y,d,w,h,l] of fixed){
+        if(Math.abs(a)===1.45){
+          slab(a,y+h/2,-.10,w,h,.06,stone);
+          slab(a,y+h/2,-.28,w,h,.06,'#dcc4a1');
+          slab(a,2.75,d,w,.86,.12,stone);
+        }else slab(a,y+h/2,d,w,h,l,'#dcc4a1');
+      }
+      for(const side of [-1,1]){
+        for(let j=1;j<11;j++)slab(side*1.45,j*.287,-.064,1.09,.015,.014,'#ae845f');
+      }
+      for(const y of [2.36,3.14])slab(0,y,-.19,1.8,.08,.10,'#57432e');
+      part(root,0,2.75,-.19,1.8,.70,.025,glass);
+      for(let j=0;j<2;j++){
+        const leaf=new T.Group();leaves.push(leaf);
+        leaf.position.z=-.19;
+        part(leaf,0,1.20,0,.81,2.10,.018,glass);
+        for(const side of [-1,1])part(leaf,side*.4275,1.16,0,.045,2.32,.07,metal);
+        part(leaf,0,.075,0,.81,.15,.07,metal);
+        part(leaf,0,2.285,0,.81,.07,.07,metal);
+      }
+      const left=ground(...world(-1.08,.8))+.006,right=ground(...world(1.08,.8))+.006;
+      const pt=(a,d,y)=>{const [u,v]=world(a,d);return [u,y,v]};
+      const L=pt(-1.08,0,floor),R=pt(1.08,0,floor),U=pt(-1.08,.8,left),V=pt(1.08,.8,right);
+      tri(L,U,R,'#b6a58d');tri(U,V,R,'#b6a58d');
+      const ramp=(a,d)=>floor+(left-floor)*d/.8+(right-left)*Math.max(0,(a+1.08)/2.16+d/.8-1);
+      const [u,v]=world(0,.4);
+      store.add(solid(offset.x+u,offset.z+v,1.08,.4,yaw,
+        offset.y+Math.min(left,right,floor)-.15,offset.y+Math.max(left,right,floor),'smooth',
+        {noGrip:true,sampleTop:(u,v)=>offset.y+ramp(...local(u-offset.x,v-offset.z))}));
+      const covers=G.sys.rainCovers??=new Map();
+      covers.set(root,[{x:0,z:-1.275,w:4.4,t:2.55,bottom:-.18,top:3.36}]);
+      obstacles.length=fixed.length;
+      live={root,hits,hit,offset,leaves,floor,rise:floor-grade,ramp};stamp=undefined;
+      const pos=G.player?.pos;
+      if(pos)fit(...local(pos.x-offset.x,pos.z-offset.z));
+      parent.addEventListener('removed',function release(){
+        parent.removeEventListener('removed',release);
+        if(live?.root===root){live=null;obstacles.length=fixed.length}
+        covers.delete(root);geometry.dispose();glass.dispose();metal.dispose();
+      });
+    },
+    drawElevation(b,{i,box,base,top}){
+      if(i!==2)return true;
+      if(live)b.doors.push({...door,y:live.floor});
+      const low=(live?.floor??base)+3.36;
+      if(top>low){
+        const [u,v]=world(0,-.14);
+        box(u,(low+top)/2,v,4.4,top-low,.28,yaw,stone);
+      }
+      return true;
+    }
+  };
+  const [u,v]=center;
+  cell.houses.push({...handmade,x:u,z:v,size:11.22,anchor:{x,z},name,levels:1,
+    rim:[[world(-2.2,-2.55),world(2.2,-2.55),world(2.2,0),world(-2.2,0)]],
+    campusArt:art,height:walkHeight,shape:'flat',pitched:false,unknown:false,colour:stone,tile:clay});
+}
+
 // Local survey coordinates in metres. OSM 1537948106, 689423955,
 // 1537948107 and 1537948100. End on the court side of the shared wall.
 export const court170={
@@ -441,8 +646,7 @@ export const court170={
 
 // https://campus-map.stanford.edu/images_repo/bldg/01-170/01-170-1.jpg
 // Open timber shade at the entry. No rain slab across the slats.
-// The two courtyard walls coincide here. Keep their contacts and stop
-// outside the powered door until an interior plan resolves both shells.
+// A guarded common threshold serves only the immediate F1 landing.
 function drawCourt170({at,face,dx,dz},ground,{box},store,o){
   const yaw=-Math.atan2(dz,dx),mid=77.63;
   function solid(a,t,low,high,w,d,tint,rail=false){

@@ -183,6 +183,8 @@ export function khufuPassage({x,z,base,r,H,width,panel,box,parent,store,offset,s
     return true;
   }
   const roofStart=Z+recess,plans=coveredKhufuPlans(recess);
+  // Mark the north passage where the covered plan begins, in district coordinates.
+  (parent.userData.miniDoorways??=[]).push({x:x+east,z:z+front+recess,normal:Math.PI,width:2*half});
   parent.userData.monumentVisit={resolveWalk,raisedDeck:true,
     surface(x,z,y){
       if(onDeck(x,z,y))return Y;
