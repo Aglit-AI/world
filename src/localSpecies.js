@@ -4,6 +4,7 @@ import {readPage} from './speciesReader.js';
 import {cellAt,areaDirectory,cellRows,surveyRows} from './wildlife/grid.js';
 import {regionalBirds} from './wildlife/birdRanges.js';
 import {inArea} from './wildlife/distribution.js';
+import {amazonSurvey} from './wildlife/amazonSurvey.js';
 import {guideLabel} from './fieldLabels.js';
 
 // Load names only alongside an actual survey or mapped cell. A missing name
@@ -21,9 +22,11 @@ function reader(signal){
     const [rows,names]=await Promise.all([
       area.key?surveyRows(area.key,signal):cellRows(code,signal,area.directory),pending.get(bucket)
     ]);
-    return rows.map(([num,name,cl,family,order,habitat,active,,,,,form])=>{
+    return rows.map(([num,name,cl,family,order,habitat,active,,,,,form,label,spanish,inat,gbif])=>{
       const [en,es]=names[num]||[];
-      return {num,name,cl,family,order,habitat,active,form,en,es,key:area.key};
+      const entry={num,name,cl,family,order,habitat,active,form,en,es,key:area.key};
+      if(amazonSurvey(area.key))Object.assign(entry,{en:label||en,es:spanish||es,inat,gbif});
+      return entry;
     });
   };
 }

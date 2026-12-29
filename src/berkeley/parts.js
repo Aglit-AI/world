@@ -4,6 +4,100 @@ import {stacksSurface} from './stacksSurface.js';
 // structure. Never force a city's style onto unrelated nearby buildings.
 export const minFootprint=1;
 
+// A multi-level town centre may use the bottom parking level as level 0.
+// The DEM and the pedestrian polygons describe the *top* of that slab.
+// Infer a shared offset only from multiple unsupported solid buildings
+// beside plazas with deep, mapped transport below. No global lift cutoff.
+export function pedestrianDeck(inside){
+  const plazas=[],tunnels=[],surface=[],candidates=[],supports=[];
+  function transport(type,tags,paths){
+    const kind=tags.subclass||tags.class;
+    if(tags.brunnel==='tunnel'||tags.tunnel==='yes'||tags.location==='underground'){
+      if(type===2&&Number(tags.layer)<=-2&&tags.class!=='path')tunnels.push(...paths);
+    }else if(type===3&&kind==='pedestrian'&&!tags.brunnel&&!(tags.layer>0)){
+      plazas.push(...paths);
+    }else if(type===2&&!tags.brunnel&&!(tags.layer>0)&&!(tags.level>0)){
+      surface.push(...paths);
+    }
+  }
+  function building(h,tags){
+    if(h.lift<.1||tags.hide_3d){supports.push(h);return}
+    if(h.lift<3||h.height-h.lift<3||h.size<36||h.mappedCanopy||h.mappedPost||
+      tags['building:part']||tags.min_height!=null||tags['building:min_height']!=null||
+      tags.bridge||tags.building==='bridge'||tags.building==='roof')return;
+    candidates.push(h);
+  }
+  function closeTo(paths,x,z,r){
+    for(const path of paths)for(let i=1;i<path.length;i++){
+      const [a,b]=path[i-1],[u,v]=path[i];
+      if(x<Math.min(a,u)-r||x>Math.max(a,u)+r||z<Math.min(b,v)-r||z>Math.max(b,v)+r)continue;
+      const dx=u-a,dz=v-b,t=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1)));
+      if((a+t*dx-x)**2+(b+t*dz-z)**2<=r*r)return true;
+    }
+    return false;
+  }
+  function covers(h,x,z){
+    return inside(x,z,h.rim[0])&&!h.rim.slice(1).some(r=>inside(x,z,r));
+  }
+  // A street or path going through an elevated footprint can be a real
+  // underpass. Keep even a long crossing with no vertex inside the ring.
+  function crossing(h){
+    const r=h.rim[0];
+    let l=Infinity,t=Infinity,u=-Infinity,v=-Infinity;
+    for(const [x,z] of r){l=Math.min(x,l);u=Math.max(x,u);t=Math.min(t,z);v=Math.max(v,z)}
+    for(const path of surface)for(let i=1;i<path.length;i++){
+      const [x,z]=path[i-1],[a,b]=path[i];
+      if(Math.max(x,a)<=l||Math.min(x,a)>=u||Math.max(z,b)<=t||Math.min(z,b)>=v)continue;
+      const n=Math.ceil(Math.hypot(a-x,b-z)/2);
+      for(let j=0;j<n;j++){
+        const f=(j+.5)/n;
+        if(covers(h,x+(a-x)*f,z+(b-z)*f))return true;
+      }
+    }
+    return false;
+  }
+  function resolve(){
+    if(!plazas.length||!tunnels.length||candidates.length<5)return;
+    const groups=new Map();
+    for(const h of candidates){
+      if(h.authored||h.protected||h.campusArt||h.model||h.reviewedShell||h.tiered||h.part)continue;
+      if(!groups.has(h.lift))groups.set(h.lift,[]);
+      groups.get(h.lift).push(h);
+    }
+    for(const [lift,group] of groups){
+      if(group.length<5)continue;
+      const eligible=group.filter(h=>{
+        if(!closeTo(tunnels,h.x,h.z,95))return false;
+        if(!h.rim[0].some(([x,z])=>closeTo(plazas,x,z,1.5)))return false;
+        if(supports.some(b=>Math.abs(b.height-lift)<.5&&
+          (covers(b,h.x,h.z)||covers(h,b.x,b.z))))return false;
+        return !crossing(h);
+      });
+      const grounded=[];
+      for(const h of eligible){
+        let count=0,deep=0;
+        for(const b of eligible){
+          if(b.size<120||b.height-lift<6||Math.hypot(h.x-b.x,h.z-b.z)>155)continue;
+          count++;
+          if(closeTo(tunnels,b.x,b.z,25))deep++;
+          if(count>=4&&deep>=2)break;
+        }
+        if(count>=4&&deep>=2)grounded.push(h);
+      }
+      // Keep the neighbour census independent of vector feature order.
+      for(const h of grounded){
+        // Both heights are relative to the lower reference. Preserve the
+        // storeys above the deck and let normal ground contacts take over.
+        h.deckOffset=lift;
+        h.height-=lift;
+        h.lift=0;
+      }
+    }
+  }
+  return {building,transport,resolve};
+}
+
+
 // Some building relations hide their entire footprint to avoid drawing a
 // duplicate extrusion. Keep the outline as a candidate when a tower starts
 // at its exact mapped roofline and the map omits the lower building part.

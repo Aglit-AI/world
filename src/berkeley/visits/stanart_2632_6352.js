@@ -2,7 +2,7 @@
 // Stanford ADAMAP03-001.pdf (2015-10-19 p1) west door, south ramp.
 // https://maps.stanford.edu/ada/building-ada.cfm?FACIL_ID=03-001
 // https://art.stanford.edu/exhibitions/exhibition-spaces/stanford-art-gallery
-// Exhibition configuration. No specific show, basement or staff access.
+import {installLifts} from '../libraryLifts.js'
 import {handmade} from '../handmade.js'
 import {bindVisitSlab} from '../terrain.js'
 import {G} from '../../core.js'
@@ -37,7 +37,7 @@ export function apply(data,frame,key,i,j){
     data.mask.paving=(x,z)=>art.paved(...local(x,z))||!!prior?.(x,z)
   }
   Object.assign(b,handmade,{name,anchor:art.door,campusArt:art,kind:'museum',height:7.6,
-    colour:stone,tile:'#a9563f',levels:1,shape:'flat',pitched:false,unknown:false})
+    colour:stone,tile:'#a9563f',levels:2,shape:'flat',pitched:false,unknown:false})
 }
 function gallery(world,local,yaw,edge,half){
   const sill=-1.8,split=-6.4,end=-21.1,H=6.4,rise=.6
@@ -59,15 +59,188 @@ function gallery(world,local,yaw,edge,half){
       if(y-h/2<2&&y+h/2>.05&&z<=sill)obstacles.push([x,y-h/2,z,w,h,t])
     }
   }
-  add(0,-2.2,-.16,5,8.4,.32,stone,true)
-  add(0,(end+split)/2,-.16,12,split-end,.32,'#73675d',true)
-  add(0,(end+split)/2,H+.1,12,split-end,.2,ivory,true)
-  add(0,-3.2,H+.1,5,6.4,.2,ivory,true)
-  add(0,end,H/2,12,.16,H,ivory,true)
+  // Stanford Campus Access Guide 03-001 and 19 Oct 2015 ADA sheet p.1.
+  // 2026-12-29, west entrance centre and chamfer register this frame.
+  // The 1900 sq ft gallery stays 12 x 14.7 m. The west lobby has restrooms
+  // on the left and a lift on the right. B has photo labs and SubGallery.
+  // Room boundaries, service uses and level heights are inferred.
+  // https://art.stanford.edu/events/bracket-exhibition-2011-senior-art-show
+  const B=-3.84,far=-60.7,north=-11.4,south=7.25
+  const liftX=4.82,gate=-4.55,carZ=gate+1.275,bankId=id+'-lift'
+  const stairX=-8.55,stairStart=-10,stairEnd=-17.2,run=stairStart-stairEnd
+  const inLift=(a,b)=>Math.abs(a-liftX)<1.43&&b>gate&&b<gate+2.53
+  const inStair=(a,b)=>Math.abs(a-stairX)<=1.14&&b>=stairEnd&&b<=stairStart
+  const stairLevel=b=>B*(stairStart-b)/run
+  // 03-001 access guide, exterior basement ramp between the gallery
+  // and Traitel. Fit to the 2015 imperfect-path strip and OpenFreeMap
+  // Dec 27 2026 pedestrian area 6963125952. Run, grade and leaf inferred.
+  const exitZ=-35.95,landing=exitZ+1.55,stop=exitZ-1.55,mouth=-.8,outer=10.2
+  const sideId=id+'-south-B',leafX=south+.16
+  const onRamp=(a,b)=>a>=south&&a<=outer&&b>=stop&&b<=mouth
+  const along=b=>Math.min(1,Math.max(0,(b-landing)/(mouth-landing)))
+  const rampY=(b,top)=>B+along(b)*(top-B)
+  let sideTime=0,sideNode,sideHit,topY
+  const [main]=plans
+  main.revision=2
+  const basement={building:id,id:'B',floorLabel:'B',y:B,revision:2,estimated:true,source:main.source,
+    rooms:[room('Lift lobby',-2.5,split,5,sill-split),room('SubGallery',-6,end,12,split-end)],
+    features:[],doors:[[0,split,3,0]],windows:[],footprints:[],furniture:[]}
+  plans.push(basement)
+  basement.revision=3
+  basement.features.push({id:sideId,name:'South ramp',kind:'exit',x:south,z:exitZ,publicEntry:true,outdoors:true,to:[]})
+  const bank={id:bankId,name:'Stanford Art Gallery',levels:['1','B'],xs:[liftX],z:gate,dir:-1,
+    labels:{1:'L · Gallery',B:'B · SubGallery'}}
+  let lift
+  const lowerObstacles=[]
+  const partition=(plan,a,b,w,t)=>{
+    plan.footprints.push({kind:'partition',points:[[a-w/2,b-t/2],[a+w/2,b-t/2],[a+w/2,b+t/2],[a-w/2,b+t/2]]})
+  }
+  function slab(x0,x1,z0,z1,y,color){
+    if(x1>x0&&z1>z0)add((x0+x1)/2,(z0+z1)/2,y-.16,x1-x0,z1-z0,.32,color,true)
+  }
+  // Both discontinuities are real slab openings. A single stair has
+  // horizontal treads and one smooth sloping contact over its full run.
+  for(const plan of plans){
+    const y=plan.y,low=plan===basement,head=low?3.52:H
+    const tint=low?'#85817a':'#73675d'
+    const other=low?'1':'B'
+    const at=(a,d,h,w,t,l,color,solid=false)=>add(a,d,y+h,w,t,l,color,solid)
+    function wall(x,z,w,t,color=ivory){
+      at(x,z,head/2,w,t,head,color,true)
+      partition(plan,x,z,w,t)
+    }
+    function gap(a,b,w,side=false){
+      plan.doors.push([a,b,side?0:w,side?w:0])
+      at(a,b,(head+2.48)/2,side?.14:w,side?w:.14,head-2.48,ivory,true)
+      for(const sign of sides)at(a+(side?0:sign*w/2),b+(side?sign*w/2:0),1.24,
+        side?.2:.055,side?.055:.2,2.48,wood)
+    }
+    function furnishing(a,b,w,t,h,color){
+      at(a,b,h/2,w,t,h,color,true)
+      plan.furniture.push([a,b,w,t])
+    }
+    if(low){
+      slab(-7.25,south,split,sill,B,tint)
+      slab(north,south,far,split,B,tint)
+      wall(0,sill,14.5,.14)
+      for(const sign of sides)wall(sign*3.75,split,4.5,.16)
+      at(0,split,(head+2.65)/2,3,.16,head-2.65,ivory,true)
+      furnishing(2.9,-11,2.8,1,.56,'#e7e1d4')
+      furnishing(-2.8,-16.3,2.7,1.3,.62,'#ddd6c8')
+    }else{
+      slab(-2.5,2.5,sill,2,0,stone)
+      slab(-7.25,liftX-1.38,split,sill,0,tint)
+      slab(liftX+1.38,south,split,sill,0,tint)
+      slab(liftX-1.38,liftX+1.38,split,gate,0,tint)
+      slab(liftX-1.38,liftX+1.38,gate+2.43,sill,0,tint)
+      slab(north,south,far,stairEnd,0,tint)
+      slab(north,south,stairStart,split,0,tint)
+      slab(north,stairX-1.14,stairEnd,stairStart,0,tint)
+      slab(stairX+1.14,south,stairEnd,stairStart,0,tint)
+      slab(north,south,far,split,H+.32,ivory)
+      slab(-7.25,south,split,sill,H+.32,ivory)
+      for(const sign of sides)wall(sign*4.875,sill,4.75,.14,stone)
+      for(const sign of sides)at(sign*2.58,sill/2,H/2,.16,-sill,H,stone,true)
+      at(0,sill/2,H+.16,5,-sill,.32,stone,true)
+    }
+    wall(-7.25,(sill+split)/2,.16,sill-split)
+    if(low){
+      wall(south,(far+exitZ-1)/2,.16,exitZ-1-far)
+      wall(south,(sill+exitZ+1)/2,.16,sill-exitZ-1)
+      at(south+.15,-1.3,head/2,.32,1,head,stone,true)
+      gap(south,exitZ,2,true)
+    }else wall(south,(far+sill)/2,.16,sill-far)
+    wall(north,(far+split)/2,.16,split-far)
+    wall((north+south)/2,far,south-north,.16)
+    wall((north-6)/2,split,-6-north,.16)
+    wall((south+6)/2,split,south-6,.16)
+    for(const k of [-1,1]){
+      const z=-4.1+k*1.15
+      plan.rooms.push(room(k<0?'Women’s restroom':'Men’s restroom',-7.25,z-1.15,4.75,2.3))
+      for(const side of sides)wall(-2.5,z+side*.885,.16,.53)
+      gap(-2.5,z,1.24,true)
+      furnishing(-6.62,z,.72,.52,.46,'#e7eee9')
+      at(-6.99,z,.69,.24,.57,.76,'#e7eee9')
+      furnishing(-4.52,z+.89,1.16,.45,.86,'#dce1d9')
+      at(-4.52,z+.89,.88,.61,.33,.05,'#9bb3b1')
+      at(-4.52,z+.99,1.43,.92,.06,.87,'#afc8cc')
+      plan.features.push({id:id+'-'+plan.id+'-wc-'+k,name:k<0?'Women’s restroom':'Men’s restroom',
+        kind:'restroom',x:-4.5,z,to:[]})
+    }
+    wall(-4.875,-4.1,4.75,.14)
+    plan.rooms.push(room('Elevator lobby',2.5,split,4.75,gate-split),room('Elevator',liftX-1.38,gate,2.76,2.43))
+    plan.features.push({id:bankId,name:'Elevator',kind:'lift',x:liftX,z:gate,liftDir:-1,to:[other]})
+    for(const sign of sides)partition(plan,liftX+sign*1.44,carZ,.12,2.55)
+    partition(plan,liftX,gate+2.49,2.8,.12)
+    plan.doors.push([liftX,gate,1.56,0])
+    plan.rooms.push({...room('Stairs',stairX-1.14,stairEnd,2.28,run),kind:'stairs'},
+      room('Stair hall',north,end,-6-north,split-end))
+    plan.features.push({id:id+'-stairs',name:'Stairs',kind:'stairs',x:stairX,z:low?stairEnd:stairStart,to:[other]})
+    // Two gallery cross-passages to the same stair. Keep both landings
+    // clear of the exhibition bench and mobile plinth.
+    wall(-6.08,-7.05,.16,1.3)
+    gap(-6.08,-8.6,1.8,true)
+    wall(-6.08,-13.85,.16,8.7)
+    gap(-6.08,-19.1,1.8,true)
+    wall(-6.08,-20.55,.16,1.1)
+    wall(6.08,(split+end)/2,.16,split-end)
+    wall((north-1.5)/2,end,-1.5-north,.16)
+    wall((south+1.5)/2,end,south-1.5,.16)
+    gap(0,end,3)
+    // Service corridor and studio suites, estimated from the shell.
+    plan.rooms.push(room('East corridor',-1.5,far,3,end-far))
+    const uses=low?[['Photography lab','Print lab','Darkroom','Equipment storage'],
+                    ['Photography lab','Washroom','Print storage','Mechanical room']]:
+                   [['Teaching studio','Studio','Preparation room','Collection storage'],
+                    ['Gallery office','Workroom','Exhibition storage','Receiving']]
+    for(const sign of sides){
+      const l=sign<0?north:1.5,r=sign<0?-1.5:south,m=(l+r)/2
+      const depth=(end-far)/4
+      for(let i=0;i<4;i++){
+        const z=end-depth*(i+.5),use=uses[sign<0?0:1][i]
+        plan.rooms.push(room(use,l,z-depth/2,r-l,depth))
+        if(i)wall(m,z+depth/2,r-l,.14)
+        for(const side of sides)wall(1.5*sign,z+side*(depth+1.8)/4,.16,(depth-1.8)/2)
+        gap(1.5*sign,z,1.8,true)
+        const shelves=i===3||use.includes('storage')
+        for(const side of sides){
+          const station=z+side*2.87
+          furnishing(m,station,r-l-2.4,.95,.89,shelves?wood:'#b5afa3')
+          at(m,station,.92,r-l-2.35,1,.07,shelves?'#94684c':'#d2d1ca')
+          if(shelves){
+            for(const edge of sides)at(m+edge*((r-l)/2-1.27),station,1.39,.09,.95,2.72,dark)
+            for(let j=0;j<3;j++)at(m,station,1.45+j*.53,r-l-2.4,.95,.06,wood)
+          }else if(low){
+            at(m,station,1,.9,.68,.1,'#36424c')
+            at(m-.31,station,1.64,.062,.07,1.26,dark)
+            at(m,station,2.12,.71,.45,.28,'#495460')
+            at(m+.17,station,1.9,.21,.23,.18,'#2c3034')
+          }else{
+            at(m,station,1.05,.82,.56,.14,'#dfd6c6')
+            at(m+.1,station,1.16,.75,.51,.07,'#f1ece4')
+          }
+        }
+        at(m,z,head-.13,2.7,.34,.08,'#fff1cf')
+      }
+    }
+    for(let j=0;j<8;j++)at(0,end-2.47-j*4.95,head-.1,1.44,.32,.08,'#fff0cd')
+    for(const i of [-8,-13,-18])at(stairX,i,head-.1,1.44,.32,.08,'#ffe8bb')
+    if(low)for(const i of [-4,-9,-14,-19])at(0,i,head-.15,2.4,.3,.075,'#fff0cd')
+  }
+  for(let i=0;i<24;i++){
+    const h=B*(i+.5)/24
+    add(stairX,stairStart-(i+.5)*run/24,h-.105,2.28,run/24,.21,i%2?'#a39889':'#b6ab99')
+  }
+  for(const sign of sides){
+    const a=stairX+sign*1.14
+    add(a,(stairStart+stairEnd)/2,1.1,.1,run,2.2,dark,true)
+    add(a,(stairStart+stairEnd)/2,B/2,.14,run,-B,stone,true)
+    for(const plan of plans)partition(plan,a,(stairStart+stairEnd)/2,.14,run)
+  }
+  add(stairX,stairEnd,.52,2.28,.1,1.04,wood,true)
+  partition(main,stairX,stairEnd,2.28,.1)
   for(const k of sides){
     add(k*(half+2.5)/2,0,3.5,half-2.5,.24,8.2,stone,true)
-    add(k*2.58,split/2,H/2,.16,-split,H,stone,true)
-    add(k*6.08,(end+split)/2,H/2,.16,split-end,H,ivory,true)
     add(k*3.75,split,H/2,4.5,.18,H,ivory,true)
     add(k*1.9,sill-.20,H/2,1.2,.18,H,wood,true)
     add(k*1.25,sill-.20,1.5,.1,.2,3,dark,true)
@@ -116,8 +289,16 @@ function gallery(world,local,yaw,edge,half){
   let floor,offset,ground,time=0
   const apron=(a,b)=>Math.abs(a)<=2&&b>=3.6&&b<=12
   const ramp=(a,b)=>a>=2.5&&a<=12&&b>=0&&b<=2
-  const inside=(a,b)=>b>=end&&b<=2&&Math.abs(a)<=(b<=split?6:2.5)
-  const paved=(a,b)=>inside(a,b)||apron(a,b)||ramp(a,b)||(Math.abs(a)<=2&&b>=2&&b<=3.6)
+  const inside=(a,b)=>b>=far&&b<=2&&a>=(b<=split?north:b<=sill?-7.25:-2.5)&&a<=(b<=sill?south:2.5)
+  const feet=()=>offset&&G.player?.pos?G.player.pos.y-offset.y-floor:0
+  const level=(a,b,y)=>{
+    if(inStair(a,b))return stairLevel(b)
+    if(inLift(a,b))return lift?.unit.surface(a,b,null,y)??(y<B/2?B:0)
+    return b<=sill&&y<B/2?B:0
+  }
+  for(const p of solids)if(p.y-p.h/2<B+2&&p.y+p.h/2>B+.05&&p.z<=sill)
+    lowerObstacles.push([p.x,p.y-p.h/2,p.z,p.w,p.h,p.t])
+  const paved=(a,b)=>onRamp(a,b)||inside(a,b)||apron(a,b)||ramp(a,b)||(Math.abs(a)<=2&&b>=2&&b<=3.6)
   const strips=[[2.5,12,0,2,10,2],[ -2,2,3.6,12,4,9]]
   // Piecewise planar approach. Re-sample the entire width on each bake.
   function apronGrid([x0,x1,z0,z1,n,m],datum,terrain){
@@ -137,7 +318,8 @@ function gallery(world,local,yaw,edge,half){
   }
   let grids
   function grade(a,b){
-    if(inside(a,b))return floor
+    if(onRamp(a,b))return floor+rampY(b,topY)
+    if(inside(a,b))return floor+level(a,b,feet())
     if(ramp(a,b))return grids[0].at(a,b)
     if(apron(a,b))return grids[1].at(a,b)
     if(Math.abs(a)<=2&&b>2&&b<3.6)return floor-.15*Math.floor((b-2)/.4)
@@ -189,9 +371,17 @@ function gallery(world,local,yaw,edge,half){
     return p?.hit&&p.node?[slide(p,1),...r.slice(1)]:r
   })
   return {id,door,entryId:door.id,paved,approach:13.8,pitch:-.06,
-    components:[...leaves.map(p=>({id:id+'/light-panel/'+p.k,glass:true,lightSource:false})),
+    components:[{id:sideId+'/glass',glass:true,lightSource:false},{id:sideId+'/frame',glass:false,lightSource:false},
+      ...leaves.map(p=>({id:id+'/light-panel/'+p.k,glass:true,lightSource:false})),
       ...lights.map((_,i)=>({id:id+'/lamp/'+i,glass:false,lightSource:true}))],
-    fixtures:true,streetEdges:new Set([edge]),splitContact:i=>i===edge,
+    fixtures:true,streetEdges:new Set([edge,(edge+4)%5]),
+    splitContact(i,wall){
+      if(i===edge)return true
+      if(i!==(edge+4)%5)return false
+      // Above-grade masonry has its own uninterrupted contact, the two
+      // basement segments stop at the jambs. Never cut into the upper hall.
+      return true
+    },
     // Preserve the chamfer. Overture 2026-12-16 height 12.9 m
     // (USGS lidar source), estimated eave and clay ridge positions.
     roof(b,cap,{tri}){
@@ -238,10 +428,32 @@ function gallery(world,local,yaw,edge,half){
       }
       return {clipped:true,height:(x,z)=>surface(x,z)??cap}
     },
-    wall(b,k){if(k.i===edge&&k.fixtureKit)b.campusArt.drawElevation(b,{...k,...k.fixtureKit})},
+    wall(b,k){if((k.i===edge||k.i===(edge+4)%5)&&k.fixtureKit)b.campusArt.drawElevation(b,{...k,...k.fixtureKit})},
     tickEntry(px,pz){
       const [a,b]=local(px,pz)
-      const goal=Math.abs(a)<2.35&&Math.abs(b-sill)<3.8?1:0
+      const y=feet()
+      if(lift){
+        lift.unit.tick(a,b,y,inside(a,b))
+        const carY=lift.unit.surface(liftX,carZ)
+        lift.floor.top=lift.base+carY
+        lift.floor.lo=lift.floor.top-.17
+      }
+      if(sideNode&&sideHit){
+        const active=Math.abs(y-B)<1.45&&Math.abs(a-leafX)<2.6&&Math.abs(b-exitZ)<2.1
+        const dt=Math.min(.08,Math.max(0,G.time.dt||0))
+        const next=Math.min(1,Math.max(0,sideTime+(active?2.3:-1.9)*dt))
+        const r=(G.player?.shape?.r??.4)+.04
+        const lo=exitZ+Math.min(sideTime,next)*2.1-1
+        const hi=exitZ+Math.max(sideTime,next)*2.1+1
+        if(Math.abs(y-B)>2.5||Math.abs(a-leafX)>r||b<lo-r||b>hi+r){
+          sideTime=next
+          sideNode.position.z=exitZ+2.1*next
+          const [u,v]=world(leafX,sideNode.position.z)
+          sideHit.x=u+offset.x
+          sideHit.z=v+offset.z
+        }
+      }
+      const goal=Math.abs(y)<2&&Math.abs(a)<2.35&&Math.abs(b-sill)<3.8?1:0
       if(goal===time)return
       const body=occupant()
       if(!clear(body,time,goal))return
@@ -254,19 +466,27 @@ function gallery(world,local,yaw,edge,half){
     blockedAt(px,pz){
       const [a,b]=local(px,pz)
       if(!paved(a,b))return b<=0&&b>=-58&&Math.abs(a)<7.5
-      return leaves.some(p=>Math.abs(p.rect[0]-a)<.6&&Math.abs(b-sill)<.07)||
-        solids.some(p=>p.y+p.h/2>.08&&p.y-p.h/2<2&&Math.abs(a-p.x)<p.w/2&&Math.abs(b-p.z)<p.t/2)
+      if(onRamp(a,b))return Math.abs(a-leafX)<.04&&Math.abs(b-exitZ-sideTime*2.1)<1
+      const y=level(a,b,feet())
+      return y>-.1&&leaves.some(p=>Math.abs(p.rect[0]-a)<.6&&Math.abs(b-sill)<.07)||
+        solids.some(p=>p.y+p.h/2>y+.08&&p.y-p.h/2<y+1.85&&Math.abs(a-p.x)<p.w/2&&Math.abs(b-p.z)<p.t/2)
     },
     mapAt(px,pz,y){
       if(!ground)return
       const [a,b]=local(px,pz)
-      if(!inside(a,b)||b>sill||Math.abs(y+ground(x,z)-floor)>2)return
-      return {name,id:'1',x:a,z:b,plans,room:rooms[b<=split?1:0].name,obstacles,reviewObstacles,planAngle:-yaw,outline:true}
+      const h=y+ground(x,z)-floor
+      if(!inside(a,b)||b>sill||h>2||h<B-1.5)return
+      const plan=lift?.unit.ridingFrom(a,b)??(h<B/2?basement:main)
+      const room=plan.rooms.find(r=>a>=r.x&&a<=r.x+r.w&&b>=r.z&&b<=r.z+r.d)
+      return {name,id:plan.id,x:a,z:b,plans,room:room?.name??name,
+        obstacles:plan===main?obstacles:lowerObstacles,reviewObstacles:plan===main?reviewObstacles:undefined,
+        liftStops:lift?.unit.stops,planAngle:-yaw,outline:true}
     },
     interior(b,k){
       ground=k.ground
       floor=b.base+rise
       grids=strips.map(r=>apronGrid(r,floor,ground))
+      topY=ground(...world((south+outer)/2,mouth))+.025-floor
       offset=k.offset
       if(!k.store||!offset)return
       roofKits.set(b,{store:k.store,solid:k.solid,offset})
@@ -276,6 +496,45 @@ function gallery(world,local,yaw,edge,half){
         return k.store.add(k.solid(u+offset.x,v+offset.z,w/2,t/2,yaw,
           floor+offset.y+lo,floor+offset.y+hi,'smooth',opts))
       }
+      sideHit=hit(leafX,exitZ+sideTime*2.1,.08,2,B,B+2.48,{noGrip:true,sweepRadius:3.3})
+      // Preserve the above-ground envelope over the lower-level opening.
+      hit(south+.2,(far+sill)/2,.18,sill-far,-.32,7,{noGrip:true})
+      hit(south+.24,sill/2,.23,-sill,-8,7,{noGrip:true})
+      hit(south+.2,far-.22,.2,.45,-8,7,{noGrip:true})
+      const mid=(outer+south)/2,len=mouth-stop
+      hit(mid,(mouth+stop)/2,outer-south,len,B-.22,topY,{
+        sampleTop:(u,v)=>floor+offset.y+rampY(local(u-offset.x,v-offset.z)[1],topY),thick:.22})
+      hit(outer,(mouth+stop)/2,.14,len,B-.1,.4,{noGrip:true})
+      hit(mid,stop,outer-south,.14,B-.1,.4,{noGrip:true})
+      hit(stairX,(stairStart+stairEnd)/2,2.28,run,B-.25,0,{
+        sampleTop:(u,v)=>floor+offset.y+stairLevel(Math.max(stairEnd,Math.min(stairStart,local(u-offset.x,v-offset.z)[1]))),
+        thick:.24,noGrip:true})
+      const datum=offset.y+floor
+      if(!lift||lift.base!==datum){
+        lift?.unit.dispose()
+        const root=new k.T.Group(),fixed=[]
+        const [u,v]=world(0,0)
+        root.position.set(u,floor,v)
+        root.rotation.y=yaw
+        const remember=solid=>(...args)=>fixed.push([solid,args])
+        const unit=installLifts({G,T:k.T,root,base:datum,plans,liftBanks:[bank],fittedJambs:true,
+          wall:remember(true),box:remember(false),zone(){}})
+        lift={unit,root,fixed,base:datum}
+      }
+      const live=lift
+      for(const [solid,[a,y,d,w,h,t,color]] of live.fixed){
+        const [u,v]=world(a,d)
+        k.box(u,floor+y+(solid?h/2:0),v,w,h,t,yaw,color)
+        if(solid)hit(a,d,w,t,y,y+h,{noGrip:true})
+      }
+      live.unit.bind((a,d,t)=>hit(a,d,1.57,t,B,3.65,{noGrip:true}))
+      const carY=live.unit.surface(liftX,carZ)
+      live.floor=hit(liftX,carZ,2.76,2.43,carY-.17,carY)
+      k.parent.add(live.root)
+      k.parent.addEventListener('removed',function releaseLift(){
+        k.parent.removeEventListener('removed',releaseLift)
+        if(live.root.parent===k.parent)live.unit.dispose()
+      })
       for(const p of solids)hit(p.x,p.z,p.w,p.t,p.y-p.h/2,p.y+p.h/2,
         Math.abs(p.z-sill)<.21?{noGrip:true}:{})
       for(const [a,b,f,g] of strips)hit((a+b)/2,(f+g)/2,b-a,g-f,-3,1,{
@@ -295,6 +554,15 @@ function gallery(world,local,yaw,edge,half){
       for(const p of leaves)p.hit=hit(p.rect[0],sill,1.2,.14,0,2.9,{noGrip:true,sweepRadius:2.6})
     },
     drawElevation(b,{i,T,parent,box,tri,base}){
+      if(i===(edge+4)%5){
+        // This facade normally extends nine metres below grade. Close it
+        // only down to the ground slab. The walls below are owned by B.
+        const r=b.rim[0],a=r[i],d=r[(i+1)%5]
+        const at=([u,v],h)=>[u,base+h,v]
+        tri(at(a,7.6),at(d,7.6),at(d,rise-.32),stone)
+        tri(at(a,7.6),at(d,rise-.32),at(a,rise-.32),stone)
+        return true
+      }
       if(i!==edge)return false
       const y=base+rise
       b.doors.push({...door,y})
@@ -339,6 +607,27 @@ function gallery(world,local,yaw,edge,half){
           m.rotation.z=theta
         }
       }
+      const rampTop=ground?ground(...world((south+outer)/2,mouth))+.025-y:-rise
+      const mid=(south+outer)/2,len=mouth-stop
+      const gradePiece=(z0,z1)=>{
+        const h0=rampY(z0,rampTop),h1=rampY(z1,rampTop)
+        piece(root,mid,(h0+h1)/2-.11,(z0+z1)/2,outer-south,.22,Math.hypot(z1-z0,h1-h0),stoneMat)
+          .rotation.x=-Math.atan2(h1-h0,z1-z0)
+      }
+      gradePiece(stop,landing)
+      gradePiece(landing,mouth)
+      piece(root,outer,(B+.3)/2,(mouth+stop)/2,.14,.5-B,len,stoneMat)
+      piece(root,mid,(B+.3)/2,stop,outer-south,.5-B,.14,stoneMat)
+      const lowerDoor=new T.Group()
+      lowerDoor.name=sideId
+      lowerDoor.position.set(leafX,B,exitZ+sideTime*2.1)
+      root.add(lowerDoor)
+      if(offset)sideNode=lowerDoor
+      piece(lowerDoor,0,1.24,0,.032,2.48,2,pane)
+      for(const sign of sides){
+        piece(lowerDoor,0,1.24,sign*.95,.08,2.48,.1,timber)
+        piece(lowerDoor,0,1.24+sign*1.17,0,.08,.14,2,timber)
+      }
       const route=apronGrid(strips[0],y,ground)
       for(let i=0;i<9;i++){
         const a=2.6+i*1.15,h=route.at(a,1.93)-y
@@ -370,11 +659,14 @@ function gallery(world,local,yaw,edge,half){
         root.add(l)
       }
       const unbind=ground&&bindVisitSlab(ground,parent,[u,v,Math.cos(yaw),Math.sin(yaw)],
-        [[-6,6,-split,-end],[-2.5,2.5,-2,-split]])
+        [[north,south,-split,-far],[-7.25,south,-sill,-split]])
+      const unbindRamp=ground&&bindVisitSlab(ground,parent,[u,v,Math.cos(yaw),Math.sin(yaw)],
+        [[south,outer,-mouth,-stop]])
       const covers=G.sys.rainCovers??=new Map()
       if(offset){
-        covers.set(root,[{x:0,z:split/2,w:5,t:-split,bottom:-.32,top:H+.2},
-          {x:0,z:(end+split)/2,w:12,t:split-end,bottom:-.32,top:H+.2}])
+        covers.set(root,[{x:0,z:sill/2,w:5,t:-sill,bottom:-.32,top:H+.32},
+          {x:0,z:(sill+split)/2,w:14.5,t:sill-split,bottom:B-.32,top:H+.32},
+          {x:(north+south)/2,z:(far+split)/2,w:south-north,t:split-far,bottom:B-.32,top:H+.32}])
         const [bx,bz]=world(bench.x,bench.z),o=offset
         addBench(parent,new T.Matrix4().makeRotationY(yaw)
           .scale(new T.Vector3(bench.w/2.78,bench.h/.52,1)).setPosition(bx,y,bz),o,
@@ -391,6 +683,8 @@ function gallery(world,local,yaw,edge,half){
         parent.removeEventListener('removed',release)
         covers.delete(root)
         unbind?.()
+        unbindRamp?.()
+        if(sideNode===lowerDoor){sideNode=null;sideHit=null}
         for(const [p,g,hit] of bound)if(p.node===g){
           p.node=null
           if(p.hit===hit)p.hit=null

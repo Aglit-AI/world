@@ -48,8 +48,12 @@ export function anthonyArt(b,{i,ring,sign,ground,box,quad,signs,parent,registerC
   bar(0,eave+.021,.33,L+.08,.09,.78,ink);
   bar(0,eave+.09,.64,L+.04,.09,.2,0xb8643e);
   const bays=door?3:Math.max(1,Math.round(L/2.55)),span=L/bays;
+  // Keep the south cedar posts outside the bronze jambs (mountArrival).
+  const south=i===2&&b.arrivalDoor;
+  const post=south?south.cut.w/2+.11+.19/2:0;
+  const axis=j=>south&&(j===1||j===2)?(j===1?-post:post):-L/2+j*span;
   for(let j=0;j<=bays;j++){
-    const a=-L/2+j*span,lo=base(a,.14)-.15,hi=eave-.27;
+    const a=axis(j),lo=base(a,.14)-.15,hi=eave-.27;
     bar(a,(lo+hi)/2,.1,.19,hi-lo,.23,cedar);
     bar(a,eave-.12,.47,.18,.22,.65,cedar);
     bar(a,eave-.12,.803,.18,.2,.025,blue);
@@ -58,21 +62,25 @@ export function anthonyArt(b,{i,ring,sign,ground,box,quad,signs,parent,registerC
       pelican(bar,a,hi);
     }
     if(j===bays)continue;
-    const c=a+span/2,g=base(c,.14),w=span-.36;
+    const width=south?axis(j+1)-a:span;
+    const c=a+width/2,g=base(c,.14),w=width-.36;
     if(door&&j===1){
       const W=Math.min(1.82,w),h=Math.min(2.42,eave-g-.5);
-      bar(c,g+h/2,.09,W+.2,h+.18,.22,ink);
-      for(const side of [-1,1]){
-        bar(c+side*W*.255,g+h/2,.23,W*.47,h,.12,cedar);
-        bar(c+side*W*.255,g+h*.64,.305,W*.36,h*.46,.05,0x425961,false,'pane');
-        bar(c+side*.107,g+.98,.36,.048,.34,.06,0xd4ae63);
+      const [X,,Z]=pt(c,0,0);
+      if(i!==2||!b.arrivalDoor){
+        bar(c,g+h/2,.09,W+.2,h+.18,.22,ink);
+        for(const side of [-1,1]){
+          bar(c+side*W*.255,g+h/2,.23,W*.47,h,.12,cedar);
+          bar(c+side*W*.255,g+h*.64,.305,W*.36,h*.46,.05,0x425961,false,'pane');
+          bar(c+side*.107,g+.98,.36,.048,.34,.06,0xd4ae63);
+        }
+        const entry={x:X,z:Z,length:W,primary:i===2,normal:yaw};
+        b.doors.push(entry);
+        if(entry.primary)b.entry={...entry,side:'south',id:'cal-pelican-south',approach:4,evidence:'estimated accessible entrance'};
       }
-      const [X,,Z]=pt(c,0,0),entry={x:X,z:Z,length:W,primary:i===2,normal:yaw};
-      b.doors.push(entry);
-      if(entry.primary)b.entry={...entry,side:'south',id:'cal-pelican-south',approach:4,evidence:'estimated accessible entrance'};
-      bar(c,g+h+.25,.18,W+.3,.28,.12,0x415e71);
-      if(i===2)signs.push({name:'Graduate Assembly',engraved:true,theme:{tint:'#cdd9dc'},front:{a:X,c:Z,nx,nz,l:W+.25},plaque:g+h+.25,letterHeight:.19,projection:.26});
-    }else if(w>1&&![1,3,7,9].includes(i)){
+      bar(c,g+(i===2&&b.arrivalDoor?3.02:h+.25),.18,W+.3,.28,.12,0x415e71);
+      if(i===2)signs.push({name:'Graduate Assembly',engraved:true,theme:{tint:'#cdd9dc'},front:{a:X,c:Z,nx,nz,l:W+.25},plaque:g+(b.arrivalDoor?3.02:h+.25),letterHeight:.19,projection:.26});
+    }else if(w>(south ? .9 : 1)&&![1,3,7,9].includes(i)){
       const lo=g+.85,hi=eave-.47,h=hi-lo;
       if(h<.9)continue;
       bar(c,(lo+hi)/2,.082,w,h,.13,ink);

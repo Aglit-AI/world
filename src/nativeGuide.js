@@ -54,6 +54,8 @@ function credits(date){
     ['Imani et al. (2026) · eBird · Cornell Lab of Ornithology · GBIF','https://doi.org/10.15468/aomfnb'],
     ['eBird · CC BY 4.0 + GBIF · CC0',new URL('../assets/species/bird-credits.json',import.meta.url)],
     ['GeoNames · CC BY 4.0','https://www.geonames.org/'],
+    ['Tiputini · Yasuní · iNaturalist','https://www.inaturalist.org/observations?lat=-0.625&lng=-76.161&radius=40&quality_grade=research'],
+    ['Tiputini · Yasuní · GBIF · CC0 · 1990–2026','https://www.gbif.org/occurrence/search?country=EC&license=CC0_1_0'],
     ['GBIF · CC0 · 2016–2025','https://www.gbif.org/occurrence/search'],
     ['OBIS (2026) · IOC of UNESCO','https://obis.org/'],
     [t('guide.obis','OBIS · UNESCO · Dataset credits'),new URL('../assets/species/obis-credits.json',import.meta.url)],
@@ -88,6 +90,12 @@ function describe(page,row,data,area,chooseCity,signal) {
     }
   }
   if(data.nearby?.regional)page.append(element('p','nature-count',t('nature.regionalBird','Reported in the surrounding 1.4° area. The reports do not establish an exact location or native range.')));
+  if(data.nearby?.inat||data.nearby?.gbif){
+    const [name,,,radius]=data.cities[area];
+    page.append(element('p','nature-count',t('nature.amazonReports',
+      'Reports within {radius} km of {name} · iNaturalist {inat} · GBIF {gbif}. The sources can overlap.',
+      {radius,name,inat:number(data.nearby.inat),gbif:number(data.nearby.gbif)})));
+  }
   const local=sites.find(s=>s[0]===area);
   const facts=element('dl');
   function fact(key,val){if(val)facts.append(element('dt','',key),element('dd','',val))}
@@ -291,7 +299,9 @@ export function nativeGuide(host,state,point,openRegion) {
       page.textContent=t('nature.loading','Loading species…');
       try{
         let {row,notes}=await detail(item,language,signal);
-        if(item.life?.local&&!item.life.aphia){
+        // Amazon survey pages include both label languages, appearance,
+        // source counts and identity. Older rows can omit those fields.
+        if(item.life?.local&&!item.life.aphia&&!item.nearby?.inat&&!item.nearby?.gbif){
           const {animalRow}=await import('./wildlife/distribution.js');
           const known=await animalRow('catalog_'+item.life.local,signal).catch(()=>null);
           if(known){
@@ -369,14 +379,14 @@ export function nativeGuide(host,state,point,openRegion) {
       const {species}=await nearbySpecies(data,point,signal);
       signal.throwIfAborted();
       const sort=new Intl.Collator(locale,{sensitivity:'base'});
-      hereRows=species.map(({num,name,cl,family,order,form,habitat,active,en,es,places,key})=>{
+      hereRows=species.map(({num,name,cl,family,order,form,habitat,active,en,es,places,key,inat,gbif})=>{
         const kind=cl==='Plantae'?'plant':cl==='Aves'?'bird':'animal';
         const row=[num,name,en||'',es||'',kind,cl,family,order,[],{form,habitat,activity:active}];
         row.life={local:num,shape:cl};
         if(num>=colStart)row.life.cid=(num-colStart).toString(36).toUpperCase();
         // Source context is separate from the selected species' complete
         // record. A remote survey must not supply a local seasonal peak.
-        row.nearby={key,regional:places?.[0]?.city?.birdCell!=null};
+        row.nearby={key,inat,gbif,regional:places?.[0]?.city?.birdCell!=null};
         return row;
       });
       return hereRows.sort((a,b)=>sort.compare(display(a),display(b))||a[1].localeCompare(b[1]));

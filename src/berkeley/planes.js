@@ -36,7 +36,8 @@ function paint(month,flush){
   ctx.putImageData(bark,0,0);
   if(flush){
     // A dark interior under sprays of palmately lobed leaves.
-    const colors=month>=9?['#803421','#bf4421','#e36926','#f5a532','#ffdb61']:
+    const colors=month===12||month<=2?['#783e28','#a7542c','#c47a36','#df9e43','#f4c562']:
+      month>=9?['#803421','#bf4421','#e36926','#f5a532','#ffdb61']:
       month<=5?['#55803e','#78a943','#94c74b','#b4db6a','#def19a']:
       ['#34623f','#477944','#6e9f4d','#9ebb54','#c1d971'];
     ctx.translate(128,384);ctx.fillStyle=colors[0];
@@ -54,7 +55,7 @@ function paint(month,flush){
       ctx.closePath();ctx.fill();ctx.restore();
     }
   }else{
-    // Keep the winter knuckles open to the sky. Three young London plane
+    // At bud break, three young London plane
     // leaves share one stem at (128,491) on the unused half of the bark map.
     ctx.lineCap='round';ctx.lineJoin='round';
     for(const [x,y,turn,size,dark,bright] of [
@@ -152,8 +153,7 @@ function plane(seed,flush,distant=false,esplanade=false){
       [at(length*.91,h*.61,lean*.75),.142,1.09],[at(length*.99,h-.18,lean),r*.83,.85,.1],
       [head,r,.75,.13],[head.clone().add(v(0,r*.54,0)),r*.94,.76,.13],
       [head.clone().add(v(0,r*.93,0)),r*.61,.72,.13],[head.clone().add(v(0,r*1.1,0)),0,.62]],12);
-    // Rounded pruning scars and thin, divided new growth. In winter only
-    // the last few untrimmed tips break the knuckle silhouette.
+    // Retain a smaller spray at each winter tip above the pruning scars.
     for(let j=0;j<4;j++){
       const dir=a+j*2.4,up=v(Math.cos(dir),j===3?2.3:.83,Math.sin(dir)).normalize();
       const point=d=>head.clone().addScaledVector(up,d);
@@ -166,7 +166,7 @@ function plane(seed,flush,distant=false,esplanade=false){
       const extra=tip.clone().add(v(.25*Math.sin(dir),-.07,.25*Math.cos(dir)));
       tube([[elbow,.016,.42],[extra,.002,.51]],3);
       if(flush)leaves(tip,dir,.37+flush*.62,j===3?1.1:rng.range(-.7,.6));
-      else if(seasonMonth===3)leaves(tip,dir-Math.PI*.5+.28*Math.sin(a+j),.239+.036*Math.cos(a*3+j),.62+.35*Math.cos(dir));
+      else leaves(tip,dir-Math.PI*.5+.28*Math.sin(a+j),.239+.036*Math.cos(a*3+j),.62+.35*Math.cos(dir));
     }
   }
   const geo=new T.BufferGeometry();
@@ -186,7 +186,7 @@ function plane(seed,flush,distant=false,esplanade=false){
 
 function season(){
   const month=seasonMonth;
-  const flush=[0,0,0,0,.62,.86,1,1,1,.9,.76,.46,0][month];
+  const flush=[0,.42,.38,0,.62,.86,1,1,1,.9,.76,.61,.51][month];
   return {month,flush};
 }
 

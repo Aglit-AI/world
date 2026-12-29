@@ -212,6 +212,10 @@ export function attributes(frame,refresh){
                   street:t['addr:street'],number:t['addr:housenumber'],city:t['addr:city'],
                   region:t['addr:state'],postcode:t['addr:postcode'],country:t['addr:country']
                 }});
+            }else if(t.tourism==='information'&&t.information==='board'&&t.board_type==='notice'&&
+                     t.highway!=='elevator'&&t.amenity!=='elevator'&&t.indoor!=='elevator'){
+              // Keep the sign searchable without announcing its subject as a destination.
+              names.push([name,a,b,false,'skip']);
             }else names.push([name,a,b,!!(t.historic||t.tourism||t.leisure==='park'),'poi']);
           }
           if(!t.building||t.indoor||row.type!=='way')continue;

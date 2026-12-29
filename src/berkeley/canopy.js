@@ -5,16 +5,35 @@ import {horizon} from './skyline.js';
 // One opaque, unshadowed draw per grove beyond the textured leaf cards.
 // Keep each tree's original transform and measure its own species' crown.
 // Per-instance colours stay stable across streaming and every detail level.
-// null means bare wood. Keep the bark mesh and all trunk contacts in place.
+const winter=()=>seasonMonth===12||seasonMonth<=2;
+// Stable across camera distances. Keep the outer sprays over the branch tips.
+function leafSeed(row){
+  const p=row[0].elements;
+  return Math.abs(Math.sin(p[12]*3.7+p[14]*1.91)*517)%1;
+}
+function winterScale(row){
+  if(row[3]||!winter())return 1;
+  return (row[4]?.96:.90)+leafSeed(row)*.04;
+}
 function crown(row,name) {
-  const [matrix,tint,,persistent]=row;
+  const [,tint,,persistent,unknown,species]=row;
   if(persistent)return tint;
-  if(seasonMonth===12||seasonMonth<=2)return null;
-  const p=matrix.elements;
-  const seed=Math.abs(Math.sin(p[12]*3.7+p[14]*1.91)*517)%1;
-  if(name==='Ginkgo'&&seasonMonth>=9)return '#ffcb25';
+  const seed=leafSeed(row);
+  if(winter()||seasonMonth>=9){
+    const cold=winter();
+    if(name==='Ginkgo'||species==='Ginkgo')return cold?(seed<.5?'#ebb642':'#d99b32'):'#ffcb25';
+    if(name==='London plane'||species==='London plane')return cold?'#c8853c':'#ed922e';
+    // Preserve much of the green in mixed, unsurveyed campus stands.
+    if(cold&&unknown&&seed<.58)return tint;
+    const tone=unknown&&cold?(seed-.58)/.42:seed;
+    if(cold&&species==='Acer rubrum')return seed<.5?'#ba4131':'#a43430';
+    if(cold&&species==='Liquidambar styraciflua')return seed<.35?'#dda431':seed<.67?'#be532c':'#962f3b';
+    if(cold)return tone<.32?'#dca638':tone<.61?'#c77734':tone<.82?'#b74932':'#a43430';
+    if(species==='Acer rubrum')return seed<.5?'#d13c29':'#ae2b29';
+    if(species==='Liquidambar styraciflua')return seed<.35?'#f3ac26':seed<.67?'#db5127':'#9a2837';
+    return seed<.33?'#ffbd16':seed<.68?'#fe6318':'#e72b17';
+  }
   if(seasonMonth<=5)return seasonMonth===3&&seed<.24?'#ffbace':seed<.55?'#b9ea55':'#84d954';
-  if(seasonMonth>=9)return seed<.33?'#ffbd16':seed<.68?'#fe6318':'#e72b17';
   return tint;
 }
 const distantPaint=new T.MeshLambertMaterial({vertexColors:true,flatShading:true});
@@ -49,13 +68,18 @@ function buildGrove(grove){
       const r=palm?.29:Math.min(.63,rx*.19);
       vertex(r,0,0,.67,wood);vertex(-r*.5,0,.87*r,.7,wood);vertex(-r*.5,0,-.87*r,.76,wood);
       index.push(foot,foot+2,foot+1,foot,foot+3,foot+2,foot,foot+1,foot+3);
-      if(tint===null)continue;
-      const tip=vertex(cx,max.y,cz,1.08),bottom=vertex(cx,base,cz,.44);
+      // Scale only the crown around its centre, keeping the trunk attached.
+      const scale=palm||set.name==='London plane'?1:winterScale(set.rows[i]);
+      const middle=base+h*.5;
+      function foliageVertex(x,y,z,k){
+        return vertex(cx+(x-cx)*scale,middle+(y-middle)*scale,cz+(z-cz)*scale,k);
+      }
+      const tip=foliageVertex(cx,max.y,cz,1.08),bottom=foliageVertex(cx,base,cz,.44);
       for(let j=0;j<6;j++){
         const a=j*Math.PI/3,u=rx*Math.cos(a),v=rz*Math.sin(a);
-        vertex(cx+u,base+h*(palm?.26:pine?.16:.39),cz+v,.63+.036*(j%3));
+        foliageVertex(cx+u,base+h*(palm?.26:pine?.16:.39),cz+v,.63+.036*(j%3));
         const width=pine?.44:palm?.52:.74;
-        vertex(cx+u*width,base+h*(palm?.85:.76),cz+v*width,.93);
+        foliageVertex(cx+u*width,base+h*(palm?.85:.76),cz+v*width,.93);
         const a0=bottom+1+j*2,a1=bottom+1+((j+1)%6)*2;
         index.push(bottom,a0,a1,a0,a0+1,a1+1,a0,a1+1,a1,tip,a1+1,a0+1);
       }
@@ -119,15 +143,13 @@ export function canopy(){
       const [matrix,tint,bloom]=rows[i];
       const foliage=crown(rows[i],set.name);
       for(const {mesh,base,leaves,flowers} of groups[levels[i]]){
-        // London planes combine wood and leaves in one seasonal mesh.
-        if(leaves&&foliage===null&&set.name!=='London plane')continue;
         if(flowers&&(seasonMonth<3||seasonMonth>5))continue;
-        // Small flushes open around the branch tips before summer.
-        if(leaves&&!base&&!rows[i][3]&&(seasonMonth===3||seasonMonth===4)){
+        // London planes have a single painted wood and leaf mesh.
+        if(leaves&&!base&&!rows[i][3]&&(winter()||seasonMonth===3||seasonMonth===4)){
           const geo=mesh.geometry;
           if(!geo.boundingBox)geo.computeBoundingBox();
           geo.boundingBox.getCenter(centre);
-          const size=seasonMonth===3?.55:.8;
+          const size=winter()?winterScale(rows[i]):seasonMonth===3?.91:.96;
           growth.makeScale(size,size,size).setPosition(centre.multiplyScalar(1-size));
           mesh.setMatrixAt(mesh.count,growth.premultiply(matrix));
         }else mesh.setMatrixAt(mesh.count,matrix);

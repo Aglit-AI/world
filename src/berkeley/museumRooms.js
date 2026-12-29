@@ -273,7 +273,11 @@ export async function walkGallery(site,origin,threshold,door,yaw,signal,entry,as
     bio?.lifts.tick(opening-x,lead+r-z,height,within);
     west?.tick(-x,lead+r-z,height,within);
     const balcony=inMoore&&(Math.abs(height-mining.interval)<1.25||Math.abs(height-2*mining.interval)<1.25);
-    if(within&&(balcony||Math.abs(height)<1.25))for(const work of works){
+    if(within)for(const work of works){
+      if(work.floorId){
+        if(Math.abs(height-work.floorY)>.45||!bio?.contains(opening-x,lead+r-z)||
+          bio.floor(height,opening-x,lead+r-z)?.id!==work.floorId)continue;
+      }else if(!balcony&&Math.abs(height)>=1.25)continue;
       const [a,b,radius]=work.station;
       // Upper Moore viewers stand at the rail, not in the open well.
       const d=(a-x)**2+((balcony?(mining.r+mining.side)/2:b)-z)**2;

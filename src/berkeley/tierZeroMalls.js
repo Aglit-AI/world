@@ -48,11 +48,14 @@ function valleyPlaces(site){
   return rows;
 }
 
+import {spectrum} from './visits/q6074378_2833_6564.js';
+
 export const places=[
-  approach(walk,-3.050622,'stanford-shopping'),
-  approach(appleDirectory,-1.532027),
+  {...approach(spectrum,spectrum.yaw),searchTerms:spectrum.aliases.join(' ')},
+  {...approach(walk,-3.050622,'stanford-shopping'),searchTerms:"Brad Howe Qualia Semillas"},
+  {...approach(appleDirectory,-1.532027),searchTerms:"Bohlin Cywinski Jackson roof techo vidrio"},
   ...(valley?valleyPlaces(valley):[]),
-  basement(mallTokyo),
-  basement(mallTaipei),
-  basement(mallSeoul)
+  {...basement(mallTokyo),searchTerms:"Yaechika 1965 八重洲地下街"},
+  {...basement(mallTaipei),searchTerms:"Zhonghua Market 中華商場 2000"},
+  {...basement(mallSeoul),searchTerms:"Express Bus Terminal 2012 고투몰"}
 ];

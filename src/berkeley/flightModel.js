@@ -29,6 +29,9 @@ const special={
 // Use individual adult plumages in dimorphic species. These records do not
 // prescribe a range or override the survey's activity and habitat fields.
 const studies={
+  // https://animaldiversity.org/accounts/Ara_macao/
+  'Ara macao':{length:.84,span:1.04,longTail:true,shoulder:0xf4b81d,
+    ring:0xfaf0da,paint:[0xce2824,0xe43524,0xdd3122,0x195ea6,0xe6cfaa,0xfaf0da]},
   // https://www.allaboutbirds.org/guide/common_raven/id
   'Corvus corax':{length:.63,maxCount:2,paint:[ink,0x232733,0x20232e,0x171b26,0x171820],
     longTail:true,slender:true},

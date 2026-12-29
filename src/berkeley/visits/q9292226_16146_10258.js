@@ -13,11 +13,9 @@
 // https://s3-media0.fl.yelpcdn.com/bphoto/mXA5JEZSxHDnBszUtiCyLQ/o.jpg
 // https://wellingtonnz.bynder.com/transform/459aa75b-6f5b-4a62-87cc-482c2ae443f6/Wellington-Museum-22
 // https://saltertonartsreview.com/wp-content/uploads/2025/12/IMG-20241220-WA0288-1024x768.jpg
-// 2026-12-28 recheck: https://www.museumswellington.org.nz/accessibility-wellington-museum/
-// confirms four floors but linked diagram still unavailable. Do not infer
-// lift, toilet or stair positions. Retain earlier photo interpretation.
-// Timber, lanterns, blue round display and vitrines observed. Interpretive
-// objects. No assumed doors to shop, WC, ramps, lift or upper galleries.
+// 2026-12-29 museum guide and visitor story. Upper bay positions inferred.
+import {installLifts,liftMounts} from '../libraryLifts.js'
+import {buildCirculation} from '../../submaps/buildCirculation.js'
 import {handmade} from '../handmade.js'
 import {G} from '../../core.js'
 import {addBench} from '../../benches.js'
@@ -35,6 +33,7 @@ function inside(r,x,z){
   return hit
 }
 
+const mounts=liftMounts()
 export function apply(data,frame,key,i,j){
   if(i!==16146||j!==10258)return
   const ref=(a,b)=>frame.position(Math.atan(Math.sinh(Math.PI*(1-2*(j+(1884+b)/4096)/16384)))*180/Math.PI,
@@ -55,9 +54,47 @@ export function apply(data,frame,key,i,j){
     const X=a-right*c,Z=d+right*sn
     const world=(x,z)=>[X+x*c+z*sn,Z-x*sn+z*c]
     const local=(x,z)=>[(x-X)*c-(z-Z)*sn,(x-X)*sn+(z-Z)*c]
-    const art=visit(data,b.rim,edge,world,local,angle,left,right)
-    Object.assign(b,handmade,{name,anchor:art.door,campusArt:art,shape:'flat',height:13.4,
-      pitched:false,levels:3,unknown:false,colour:slate,tile:'#374658'})
+    // District may reuse this same descriptor to stage another block.
+    // Keep the old study callable until the candidate's actual added event.
+    const create=mask=>visit(mask,b.rim,edge,world,local,angle,left,right)
+    let initial=create(data)
+    const staged=new WeakMap()
+    let live,first=initial
+    const art={...initial,
+      interior(host,ctx){
+        const study=first||create(null)
+        first=null
+        staged.set(ctx.parent,study)
+        study.interior(host,ctx)
+      },
+      drawElevation(host,ctx){
+        const study=staged.get(ctx.parent)
+        if(!study)return false
+        const drawn=study.drawElevation(host,ctx)
+        if(drawn&&ctx.parent.userData.climb){
+          const parent=ctx.parent
+          const attach=()=>{
+            if(parent.parent&&mounts.current?.parent===parent)live=study
+          }
+          parent.addEventListener('added',attach)
+          parent.addEventListener('removed',function drop(){
+            if(live===study)live=null
+            parent.removeEventListener('added',attach)
+            parent.removeEventListener('removed',drop)
+            staged.delete(parent)
+          })
+          attach()
+        }
+        return drawn
+      },
+      tickEntry(...args){live?.tickEntry(...args)},
+      walkAt(...args){return live?.walkAt(...args)},
+      mapAt(...args){return live?.mapAt(...args)},
+      blockedAt(...args){return live?.blockedAt(...args)??false}
+    }
+    initial=null
+    Object.assign(b,handmade,{name,anchor:art.door,campusArt:art,shape:'flat',height:17.3,
+      pitched:false,levels:4,unknown:false,colour:slate,tile:'#374658'})
     return
   }
 }
@@ -66,7 +103,7 @@ function visit(data,rings,edge,world,local,angle,left,right){
   const [X,Z]=world(0,0),[sx,sz]=world(0,-.125)
   const door={id:id+'-wharf',x:sx,z:sz,length:clear-.08,width:clear-.08,normal:angle,primary:true,thresholdDepth:apron}
   const rooms=[],glazingLines=[],doors=[],features=[],footprints=[],furniture=[],obstacles=[]
-  const plans=[{building:id,id:'G',floorLabel:'G',revision:4,y:0,trainingEligible:false,glazingLines,partial:true,estimated:true,
+  const plans=[{building:id,id:'G',floorLabel:'G',revision:5,y:0,trainingEligible:false,glazingLines,estimated:true,
     mapOrigin:'generated-collision',rooms,doors,features,footprints,furniture}]
   // +x toward the north end, +z out to the wharf. All contacts and
   // markers share the same signed plan coordinates as the room boxes.
@@ -79,7 +116,7 @@ function visit(data,rings,edge,world,local,angle,left,right){
   const locate=(x,z)=>rooms.find(r=>x>=r.x&&x<=r.x+r.w+.0001&&z>=r.z&&z<=r.z+r.d+.0001)
   const voidAt=(x,z)=>rings.slice(1).some(r=>inside(r,x,z))
   const paving=(x,z)=>Math.abs(x)<=2.7&&z>=0&&z<=apron
-  if(data.mask){
+  if(data?.mask){
     const prior=data.mask.paving
     data.mask.paving=(x,z)=>paving(...local(x,z))||prior?.(x,z)
   }
@@ -143,10 +180,10 @@ function visit(data,rings,edge,world,local,angle,left,right){
     partition(k*2.7,-1.9,.16,3.8,trim)
     partition(k*4.35,-3.8,3.3,.16,trim)
   }
-  partition(6,-8.6,.18,9.6,trim)
+
   partition(-8.5,-13.4,29,.18,dark)
   partition(-23,-7.85,.18,11.1,dark)
-  partition(-14.5,-2.3,17,.18,oak)
+
   // Both documented passages are doorless. The return bypasses the blue
   // display, with no barrier or one-way trigger at the desk.
   for(const [a,b] of [[2.3,4.25],[6.95,10.05],[12.75,13.4]])partition(-6,-(a+b)/2,.2,b-a,dark)
@@ -155,11 +192,6 @@ function visit(data,rings,edge,world,local,angle,left,right){
     add(-6,z,3.6,.3,2.7,1.2,oak)
     contact(-6,z,.3,2.7,3,H)
     if(z===-11.4)add(-5.832,z,3.49,.036,1.48,.44,iron)
-  }
-  for(const r of rooms){
-    const x=r.x+r.w/2,z=r.z+r.d/2
-    add(x,z,-.11,r.w,r.d,.22,r.id==='bond'?dark:'#635d58')
-    add(x,z,H+.1,r.w,r.d,.2,r.id==='bond'?dark:trim)
   }
   for(let i=0;i<66;i++)add(-14.5,-13.4+(i+.5)*11.1/66,.004,16.97,11.1/66-.007,.008,
     ['#75492f','#805537','#87583d','#71442d'][i%4])
@@ -281,17 +313,215 @@ function visit(data,rings,edge,world,local,angle,left,right){
   item(dialX,dialZ,1.78,1.78,2.28)
   contact(dialX,dialZ,.36,.36,2.24,3.05)
   contact(dialX,dialZ,2.94,2.94,3.02,3.23)
+  // The museum access guide identifies the floors and facilities, the
+  // visitor story distinguishes the central stair from the Attic stair.
+  // Fit the bays to the wharf axes. Internal dimensions are inferred.
+  const decks=[],upperSeats=[],runs=[],lx=10.8,lz=-10.55
+  const carCut=[lx-1.5,lz-2.55,3,2.55]
+  const g=plans[0]
+  room('water','Te Whanganui-a-Tara',-16,-2.3,10,2.3)
+  room('show','Te Wheke',-23,-2.3,7,2.3)
+  partition(-23,-1.15,.18,2.3,dark)
+  partition(-6,-1.15,.18,2.3,dark)
+  for(const [a,b] of [[-23,-17.48],[-15.48,-11.3],[-9.7,-6]])partition((a+b)/2,-2.3,b-a,.15,oak)
+  doors.push([-16.48,-2.3,2,0],[-10.5,-2.3,1.6,0])
+  for(const x of [-22,-20,-18.45,-14.45,-12.2,-8.5])add(x,-2.18,1.7,1.05,.05,1.6,x%2?blue:brass)
+  for(const x of [-20,-13])light(x,-1.1,3.89,1.5,.28)
+  room('north','Museum Shop',6,-9.5,8,5.7)
+  room('services','Lift lobby',6,-13.4,8,3.9)
+  room('staff','Staff office',6,-3.8,4,3.8)
+  room('wc','Accessible bathroom',10,-3.8,4,3.8)
+  const bay=(key,name,x,z,w,d)=>({id:key,name,x,z,w,d,kind:'hall',estimated:true})
+  const levels=[
+    [4.4,'Maritime History','The Wahine Disaster','Von Kohorn Room','WH&ESA Room','Captain’s Cabin'],
+    [8.8,'Ngā Heke','A Millennium Ago','Object gallery','Collection store','Exhibition workshop'],
+    [12.8,'The Attic','The Capital Room','Ngā Hau','Frederick Jersey de Clere Room','Accessible bathroom']
+  ]
+  for(const [i,[y,title,a,b,c,d]] of levels.entries()){
+    const key=String(i+1)
+    plans.push({building:id,id:key,floorLabel:key,revision:5,y,estimated:true,trainingEligible:false,
+      mapOrigin:'generated-collision',rooms:[
+        bay(key+'a',a,-23,-13.4,9,6.7),bay(key+'b',b,-23,-6.7,9,6.7),
+        bay(key+'main',title,-14,-13.4,20,13.4),bay(key+'east','Lift lobby',6,-13.4,8,11.3),
+        bay(key+'c',c,6,-2.1,4,2.1),bay(key+'d',d,10,-2.1,4,2.1)],
+      doors:[],features:[],footprints:[],glazingLines:[],furniture:[]})
+  }
+  const cuts=new Map()
+  function barrier(f,x,z,w,d,h,tint,base=0){
+    add(x,z,f.y+base+h/2,w,d,h,tint)
+    contact(x,z,w,d,f.y+base,f.y+base+h)
+    const a=x-w/2,b=x+w/2,u=z-d/2,v=z+d/2
+    f.footprints.push({kind:'partition',points:[[a,u],[b,u],[b,v],[a,v]]})
+  }
+  function fit(f,x,z,w,d,h,tint){
+    add(x,z,f.y+h/2,w,d,h,tint)
+    contact(x,z,w,d,f.y,f.y+h)
+    f.furniture.push([x,z,w,d])
+  }
+  function bench(f,x,z){
+    for(let j=-2;j<=2;j++)add(x,z+j*.11,f.y+.47,2.78,.102,.1,oak)
+    for(const k of sides)add(x+k,z,f.y+.21,.14,.42,.5,iron)
+    contact(x,z,2.78,.55,f.y,f.y+.52)
+    f.furniture.push([x,z,2.78,.55])
+    upperSeats.push([x,z,f])
+  }
+  function cabinet(f,x,z,tone){
+    fit(f,x,z,2.6,.72,.55,dark)
+    add(x,z,f.y+1.27,2.54,.68,1.44,'glass')
+    contact(x,z,2.6,.72,f.y+.55,f.y+2.06)
+    for(const k of sides)add(x+k*1.27,z,f.y+1.27,.054,.72,1.44,brass)
+    add(x,z,f.y+2.025,2.6,.72,.07,oak)
+    for(let n=-2;n<=2;n++){
+      const h=.32+Math.abs(n)*.21
+      add(x+n*.45,z,f.y+.55+h/2,.29,.36,h,n%2?tone:brass)
+      add(x+n*.45,z,f.y+.57+h,.19,.27,.04,iron)
+    }
+    light(x,z,f.y+1.83,2.31,.25)
+  }
+  function subtract(list,[x,z,w,d]){
+    return list.flatMap(([a,b,u,v])=>{
+      const l=Math.max(a,x),r=Math.min(a+u,x+w),p=Math.max(b,z),q=Math.min(b+v,z+d)
+      if(r<=l||q<=p)return [[a,b,u,v]]
+      return [[a,b,l-a,v],[r,b,a+u-r,v],[l,b,r-l,p-b],[l,q,r-l,b+v-q]].filter(t=>t[2]>.001&&t[3]>.001)
+    })
+  }
+  function plate(x,y,z,w,d,h,color){
+    add(x,z,y-h/2,w,d,h,color)
+    decks.push([x,z,w,d,y-h,y])
+  }
+  for(const [i,f] of plans.entries()){
+    const next=plans[i+1],ceiling=(next?.y??16.75)-f.y-.2
+    cuts.set(f,[carCut])
+    f.features.push({id:'bond-lift',kind:'lift',name:'Lift',x:lx,z:lz,liftDir:1,shaftClear:true,
+      to:plans.filter(p=>p!==f).map(p=>p.id)})
+    f.doors.push([lx,lz,1.56,0])
+    if(i){
+      const from=plans[i-1],x=i===3?3:0,z=i===3?-4.3:i===2?-6.6:-8.9,h=f.y-from.y
+      const run=[x,z,x+7.6,z,2,h,Math.ceil(h/.17)]
+      runs.push({x,z,from,f,h})
+      cuts.get(f).push([x,z-1,7.6,2])
+      from.features.push({kind:'stairs',id:'steps'+i,name:'Stairs',x,z,to:[f.id],flights:[{to:f.id,runs:[run]}]})
+      f.features.push({kind:'stairs',id:'steps'+i,name:'Stairs',x:x+7.6,z,to:[from.id]})
+      for(const k of sides){
+        const a=z+k*1.055
+        barrier(f,x+3.8,a,7.6,.11,1.05,oak)
+      }
+      barrier(f,x-.055,z,.11,2.2,1.05,oak)
+    }
+    const front=i?-2.1:-3.8
+    if(i)barrier(f,6,-1.05,.14,2.1,ceiling,trim)
+    barrier(f,14,-6.7,.16,13.4,ceiling,slate)
+    barrier(f,10,-13.4,8,.16,ceiling,slate)
+    barrier(f,10,front/2,.13,-front,ceiling,trim)
+    for(const [a,b] of [[6,7.15],[8.85,11.15],[12.85,14]])barrier(f,(a+b)/2,front,b-a,.13,ceiling,oak)
+    for(const x of [8,12])f.doors.push([x,front,1.7,0])
+    if(!i||i===3){
+      fit(f,13.3,-.82,.67,.85,.47,trim)
+      contact(13.3,-.5,.68,.27,f.y+.47,f.y+1.04)
+      add(13.3,-.5,f.y+.75,.68,.27,.57,trim)
+      fit(f,10.55,-.65,.78,.66,.85,trim)
+      add(10.55,-.65,f.y+.89,.62,.52,.08,iron)
+      f.features.push({id:'wc'+i,kind:'restroom',name:'Accessible bathroom',x:12,z:-1.32,to:[]})
+    }else cabinet(f,12,-.61,i===1?blue:oak)
+    contact(8,-.63,2.95,.75,f.y+.84,f.y+1.16)
+    fit(f,8,-.63,2.95,.75,.84,oak)
+    for(let j=0;j<5;j++)add(7+j*.5,-.62,f.y+1,.38,.5,.32,j%2?dark:slate)
+    if(!i){
+      barrier(f,6,-1.9,.15,3.8,ceiling,trim)
+      cabinet(f,12.92,-6.2,red)
+      light(11,-8,3.79,1.6,.4)
+    }else{
+      barrier(f,-8.5,-13.4,29,.16,ceiling,slate)
+      barrier(f,-23,-6.7,.16,13.4,ceiling,slate)
+      barrier(f,-18.5,-6.7,9,.15,ceiling,oak)
+      for(const [a,b] of [[-13.4,-11],[-9,-4.8],[-2.8,0]])barrier(f,-14,(a+b)/2,.15,b-a,ceiling,dark)
+      for(const m of [-10,-3.8])f.doors.push([-14,m,0,2])
+      bench(f,-18.5,-12.8)
+      bench(f,-7,-12.8)
+      cabinet(f,-10,-1,blue)
+      cabinet(f,-3,-1,i===2?red:oak)
+      cabinet(f,-21,-7.35,slate)
+      if(i===1){
+        fit(f,-18.7,-3.6,4.2,1.25,.84,dark)
+        for(const k of sides)for(let n=-1;n<=1;n++){
+          fit(f,-18.7+n*1.5,-3.6+k*1.18,.58,.6,.49,oak)
+          add(-18.7+n*1.5,-3.6+k*1.43,f.y+.74,.58,.09,.56,oak)
+        }
+        // Timber model vessel and two spars beneath the maritime beams.
+        fit(f,-10.9625,-7.4,2.425,1.02,.84,dark)
+        contact(-11,-7.4,2.35,1.02,f.y+.84,f.y+2.33)
+        for(let j=-5;j<=5;j++){
+          const h=.23+.1*(j/5)**2
+          add(-11+j*.2,-7.4,f.y+.84+h/2,.195,.72-.018*j*j,h,oak)
+        }
+        for(const k of sides){
+          add(-11+k*.4,-7.4,f.y+1.68,.055,.055,1.26,brass)
+          add(-11+k*.4,-7.4,f.y+1.75,.62,.05,.68,trim)
+        }
+        for(const x of [-12,-8,-4])add(x,-6.7,f.y+3.98,.18,13.18,.32,oak)
+        fit(f,-8,-7.5,3.5,1.15,.92,oak)
+        contact(-8,-7.5,1,.4,f.y+.92,f.y+2)
+        add(-8,-7.5,f.y+1.3,.21,.2,.76,brass)
+        f.features.push({id:'helm',kind:'activity',name:'Ship’s wheel',x:-8,z:-6.1,to:[]})
+      }else if(i===2){
+        for(let j=0;j<13;j++)for(let k=0;k<7;k++)
+          add(-8+j*.3,-13.25,f.y+.7+k*.3,.29,.08,.29,(j+k)%4<2?red:trim)
+        cabinet(f,-7,-7.5,blue)
+      }else{
+        for(const k of sides)for(let j=0;j<7;j++)
+          add(-4.5,-6.7+k*(6.5-j*.26),f.y+2.87+j*.12,36.7,.27,.15,dark)
+        for(const x of [-11,-5,1,5])add(x,-6.7,f.y+3.51,.25,13.18,.3,oak)
+        for(const x of [-10,-4,2])cabinet(f,x,-8,brass)
+        fit(f,-19,-3.4,2.8,1.7,.56,iron)
+        contact(-19,-3.4,2.8,1.7,f.y+.56,f.y+1.74)
+        for(let j=-2;j<=2;j++)add(-19+j*.48,-3.4,f.y+1.15,.34,1.2,1.18,brass)
+      }
+      add(-22.82,-10,f.y+1.7,.12,4.9,2.28,iron)
+      add(-22.74,-10,f.y+1.7,.04,4.6,2,i===1?blue:i===2?dark:oak)
+      for(const x of [-18,-6,12.9])for(const z of [-10,-5.9])light(x,z,f.y+ceiling-.22,1.52,.28)
+    }
+    for(const [x,z,w,d] of cuts.get(f).reduce(subtract,f.rooms.map(r=>[r.x,r.z,r.w,r.d])))
+      plate(x+w/2,f.y,z+d/2,w,d,i?.2:.22,i===3?dark:i===2?'#776450':i?oak:x===-23?dark:'#635d58')
+  }
+  const circulation=buildCirculation(plans,{covered:(_,r)=>r.kind==='hall',wall:()=>{},
+    slab:(x,y,z,w,d)=>plate(x,y,z,w-.005,d,y>8.8001?4/24:4.4/26,oak)})
+  for(const {x,z,from,h} of runs)for(const k of sides){
+    for(let j=0;j<38;j++){
+      const u=(j+.5)/38,y=from.y+h*u
+      const limit=from.y+h-.2
+      const top=Math.min(y+1.045,limit),body=Math.min(y,limit)
+      if(top>body+.15){
+        add(x+7.6*u,z+k*1.055,top-.075,.2,.11,.15,brass)
+        if(j%3===0)add(x+7.6*u,z+k*1.055,(body+top-.15)/2,.075,.085,top-body-.15,iron)
+      }
+      contact(x+7.6*u,z+k*1.055,.2,.11,from.y,top)
+      add(x+7.6*u,z+k*1.055,(from.y+body)/2,.2,.11,body-from.y,oak)
+    }
+  }
   // Keep the original surveyed perimeter except this exact wharf face.
   // Rebuild all of it around the red bay so no shell remains across either track.
   for(const [a,b] of [[left,-2.7],[2.7,right]]){
     const x=(a+b)/2,w=b-a
     add(x,0,1.27,w,.31,5.86,slate)
+    let bays=[[a,H,w,17.3-H]]
     contact(x,0,w,.31,-1.66,H)
     const count=Math.max(1,Math.round(w/5.4))
     for(let j=0;j<count;j++){
       const u=a+(j+.5)*w/count
-      for(const y of [2.04,6.55,10.8])for(const k of sides){
+      for(const y of [2.04,6.55,10.8,14.75])for(const k of sides){
         const v=u+k*.62
+        if(y>H&&v> -22.3&&v<13.3){
+          bays=subtract(bays,[v-.44,y-1.04,.88,2.08])
+          const f=plans[y<8?1:y<12?2:3]
+          f.glazingLines.push([v-.44,0,v+.44,0])
+          for(const sign of sides){
+            add(v+sign*.48,.12,y,.08,.2,2.24,trim)
+            add(v,.12,y+sign*1.08,.88,.2,.08,trim)
+          }
+          add(v,0,y,.88,.05,2.08,'glass')
+          add(v,0,y+.36,.88,.12,.075,iron)
+          continue
+        }
         add(v,.175,y,1.04,.12,2.32,trim)
         add(v,.25,y,.82,.055,2.08,iron)
         add(v,.291,y,.77,.025,1.99,'glass')
@@ -299,8 +529,9 @@ function visit(data,rings,edge,world,local,angle,left,right){
       }
       add(a+j*w/count,.21,6.6,.22,.2,13.2,trim)
     }
+    for(const [u,v,l,h] of bays)add(u+l/2,0,v+h/2,l,.31,h,slate)
   }
-  add((right+left)/2,0,8.8,right-left,.31,9.2,slate)
+  add(0,0,10.75,5.4,.31,13.1,slate)
   add(0,.2,6.58,5.4,.14,4.44,red)
   for(const k of sides){
     add(k*2.68,.25,4.36,.28,.27,8.72,trim)
@@ -328,8 +559,9 @@ function visit(data,rings,edge,world,local,angle,left,right){
   for(const x of [-5.54,-3.54])add(x,-8.56,3.62,.033,.033,1.16,brass)
   // Preserve live leaf bounds for both tracks. Only route review may
   // consider the fully open positions, after all four leaves mount.
+  let active=false,lift,gateHit,host,owner
   const opened=obstacles.concat(leaves.map(l=>[slide(l.k,1),...l.rect.slice(1)]))
-  for(const l of leaves)obstacles.push(l.rect)
+
   const reviewObstacles=()=>leaves.every(l=>!l.held&&l.group?.parent&&l.hit)?opened:obstacles
   let origin,floor,ground,last=0,grid
   function sync(l){
@@ -354,7 +586,7 @@ function visit(data,rings,edge,world,local,angle,left,right){
       const low=x*l.k-reach-clear/2,high=x*l.k+reach
       if(at<=low)next=Math.min(next,low)
       else if(at>=high)next=Math.max(next,high)
-      else if(mount)next=high<=stroke?stroke:low>=0?0:at
+      else if(mount){if(high>stroke&&low<0)return false;next=high<=stroke?stroke:0}
       else next=x*l.k>at+clear/4?Math.min(next,at):Math.max(next,at)
       l.held=next<high&&next>low||next<=low&&low<stroke
     }
@@ -362,15 +594,48 @@ function visit(data,rings,edge,world,local,angle,left,right){
     l.t=next/stroke
     sync(l)
   }
+  function mountDoors(x,z,y){
+    for(const depth of [0,-3.8]){
+      const pair=leaves.filter(l=>l.z===depth-.125)
+      if(pair[0].hit)continue
+      if(pair.some(l=>advance(l,x,z,y,0,true)===false))continue
+      for(const l of pair){
+        sync(l)
+        l.hit=gateHit(l.x,l.z,clear/2,.074,0,2.67,'smooth',{noGrip:true,sweepRadius:3})
+        obstacles.push(l.rect)
+        if(l.group)l.group.visible=true
+      }
+      if(!depth){
+        const d={...door,y:floor}
+        host.doors.push(d)
+        if(active)(owner.userData.miniDoorways??=[]).push(d)
+      }
+    }
+  }
   function update(){
     const p=G.player?.pos
-    if(!p||!origin)return
+    if(!active||!p||!origin||!owner?.parent)return
     const now=performance.now(),dt=Math.min(.1,(now-last)/1000)
     if(dt<.004)return
     last=now
-    const [x,z]=local(p.x-origin.x,p.z-origin.z)
-    for(const l of leaves)advance(l,x,z,p.y-origin.y-floor,dt,false)
+    const [x,z]=local(p.x-origin.x,p.z-origin.z),feet=p.y-origin.y-floor
+    if(leaves.some(l=>!l.hit))mountDoors(x,z,feet)
+    for(const l of leaves)if(l.hit)advance(l,x,z,feet,dt,false)
+    lift.tick(x,z,feet,x>=-23&&x<=14&&z<0&&z>=-13.4)
   }
+  function atRoom(f,x,z){
+    return f.rooms.find(r=>x>=r.x&&x<=r.x+r.w&&z>=r.z&&z<=r.z+r.d)
+  }
+  function level(x,z,y){
+    const riding=lift?.ridingFrom(x,z)
+    if(riding)return riding
+    for(const r of runs){
+      const t=(x-r.x)/7.6
+      if(t>=0&&t<=1&&Math.abs(z-r.z)<=1&&Math.abs(y-r.from.y-r.h*t)<1.5)return t<.5?r.from:r.f
+    }
+    return plans.find(f=>y>=f.y-.85&&y<f.y+3&&atRoom(f,x,z))
+  }
+  const feet=()=>G.player.pos.y-origin.y-floor
   // Same triangle diagonal and heights as the threshold paving below.
   function apronHeight(x,z){
     const u=(x+2.7)/.45,v=z/.45,i=Math.min(11,Math.floor(u)),j=Math.min(7,Math.floor(v))
@@ -380,7 +645,7 @@ function visit(data,rings,edge,world,local,angle,left,right){
   return {id,door,entryId:id+'-wharf',edgeHall:true,approach:apron,pitch:-.08,tickEntry:update,
     components:[{id:id+'/blue-canopy',glass:false,lightSource:true,light:{kind:'lamp',position:[dialX,2.64,dialZ],floorId:'G',color:'#429aff',control:'always',groupId:id}},{id:id+'/glass',glass:true,lightSource:false},...lights.map((position,i)=>({
       id:id+'/lamp/'+i,glass:false,lightSource:true,light:{kind:'panel',position,
-        floorId:'G',color:position[1]===2.957?'#ff7643':'#ffe3ba',control:'always',groupId:id}}))],
+        floorId:plans.slice().reverse().find(f=>f.y<=position[1]).id,color:position[1]===2.957?'#ff7643':'#ffe3ba',control:'always',groupId:id}}))],
     splitContact:i=>i===edge,
     wall(b,{x,z,u,v,l,wall,box}){
       if(l>.4)box((x+u)/2,wall-.15,(z+v)/2,l,.22,.34,-Math.atan2(v-z,u-x),trim)
@@ -393,21 +658,36 @@ function visit(data,rings,edge,world,local,angle,left,right){
       const [x,z]=local(px,pz)
       if(voidAt(px,pz))return false
       update()
+      if(!active)return false
+      const y=feet()
+      if(y>=2.7)return false
       if(blocks.some(p=>p.lo<1.85&&p.hi>.13&&Math.abs(x-p.x)<p.w/2&&Math.abs(z-p.z)<p.d/2)||
-        leaves.some(l=>Math.abs(x-l.x)<clear/4&&Math.abs(z-l.z)<.037))return true
+        leaves.some(l=>l.hit&&Math.abs(x-l.x)<clear/4&&Math.abs(z-l.z)<.037))return true
       return !locate(x,z)&&!paving(x,z)&&inside(rings[0],px,pz)
     },
     walkAt(px,pz){
-      if(!grid||voidAt(px,pz))return
+      if(!active||!owner?.parent||voidAt(px,pz))return
       const [x,z]=local(px,pz)
-      if(paving(x,z)){update();return apronHeight(x,z)}
-      if(locate(x,z)){update();return floor}
+      if(paving(x,z))return apronHeight(x,z)
+      if(x< -23||x>14||z< -13.4||z>0)return
+      const y=feet(),car=lift.surface(x,z,null,y)
+      if(car!=null)return floor+car
+      const step=circulation.surface(x,z,y)
+      if(step!=null)return floor+step
+      const f=level(x,z,y)
+      if(f&&atRoom(f,x,z)&&!cuts.get(f).some(([a,b,w,d])=>x>a&&x<a+w&&z>b&&z<b+d))return floor+f.y
     },
     mapAt(px,pz,y){
-      if(floor==null||voidAt(px,pz))return
-      const [x,z]=local(px,pz),r=locate(x,z),feet=y+ground(sx,sz)-floor
-      if(!r||z>=-.125||feet<-.7||feet>2.95)return
-      return {name,building:id,plans,obstacles,reviewObstacles,id:'G',room:r.name,x,z,planAngle:-angle,outline:true}
+      if(!active||voidAt(px,pz))return
+      const [x,z]=local(px,pz),f=level(x,z,y+ground(sx,sz)-floor)
+      if(!f||z>=-.125)return
+      const r=atRoom(f,x,z)
+      if(!r)return
+      const view=leaves.every(l=>l.hit)?plans:[{...g,
+        doors:doors.filter(([a,b])=>!leaves.some(l=>!l.hit&&a===0&&b===l.z)),
+        features:features.filter(p=>!p.publicEntry||leaves[0].hit)},...plans.slice(1)]
+      return {name,building:id,plans:view,obstacles,reviewObstacles,id:f.id,room:r.name,x,z,planAngle:-angle,
+        circulation,liftStops:lift.stops,outline:true}
     },
     interior(b,ctx){
       const {store,offset,solid,tri}=ctx
@@ -431,7 +711,7 @@ function visit(data,rings,edge,world,local,angle,left,right){
         const color=i>=3&&i<9?(j%2?'#56575a':'#606265'):(i+j)%2?'#a86b52':'#bb785a'
         tri(a,d,c,color);tri(a,c,b,color)
       }
-      b.doors.push({...door,y:floor})
+      host=b
       if(!store||!offset)return
       function hit(x,z,w,d,lo,hi,type='smooth',extra={noGrip:true}){
         const [a,c]=world(x,z)
@@ -439,23 +719,11 @@ function visit(data,rings,edge,world,local,angle,left,right){
           offset.y+floor+lo,offset.y+floor+hi,type,extra))
       }
       for(const p of blocks)hit(p.x,p.z,p.w,p.d,p.lo,p.hi)
-      for(const r of rooms){
-        hit(r.x+r.w/2,r.z+r.d/2,r.w,r.d,-.22,0,'roof')
-        hit(r.x+r.w/2,r.z+r.d/2,r.w,r.d,H,H+.2,'roof')
-      }
+      for(const deck of decks)hit(...deck,'roof')
       hit((left+right)/2,0,right-left,.31,H,Math.max(H+.1,b.base+b.height-floor),'wall')
-      const pos=G.player?.pos
-      for(const l of leaves){
-        l.hit=null
-        if(pos){
-          const [x,z]=local(pos.x-origin.x,pos.z-origin.z)
-          advance(l,x,z,pos.y-origin.y-floor,0,true)
-        }
-        sync(l)
-        l.hit=hit(l.x,l.z,clear/2,.074,0,2.67,'smooth',{noGrip:true,sweepRadius:3})
-        sync(l)
-      }
-
+      gateHit=hit
+      const p=G.player?.pos
+      mountDoors(...local(p?.x-origin.x,p?.z-origin.z),p?.y-origin.y-floor)
     },
     drawElevation(b,{i,box,T,parent,base,signs}){
       if(i!==edge)return false
@@ -477,7 +745,48 @@ function visit(data,rings,edge,world,local,angle,left,right){
       const root=new T.Group()
       root.position.set(X,y,Z);root.rotation.y=angle;parent.add(root)
       const covers=G.sys.rainCovers??=new Map()
-      covers.set(root,rooms.map(r=>({x:r.x+r.w/2,z:r.z+r.d/2,w:r.w,t:r.d,bottom:-.22,top:H+.2})))
+      if(!gateHit||!origin)return true
+      owner=parent
+      const datum=origin.y+y,prev=mounts.current
+      const rig=new T.Group(),carUnit={rig,datum,stops:plans.map(f=>f.y)}
+      root.add(rig)
+      const who=G.player?.pos
+      const [px,pz]=local(who?.x-origin.x,who?.z-origin.z)
+      const py=who?.y-datum
+      const trip=prev?.unit.lift.singleTrip()
+      const landing=plans.find(f=>py>=f.y-1.65&&py<f.y+2.56)
+      // Only a cold mount may infer a landing. An empty car can still
+      // be travelling to a call while a visitor waits by another gate.
+      if(prev&&!trip)throw new Error("Missing Bond Store lift state")
+      let transfer=trip
+      if(trip?.riding){
+        const shift=prev.unit.datum-datum
+        const from=plans.find(f=>f.id===trip.from),to=plans.find(f=>f.id===trip.to)
+        if(!from||!to||prev.unit.stops.some((h,i)=>h!==plans[i]?.y)||Math.abs(shift)>.12)throw new Error('Bond Store lift datum changed during ride')
+        if(trip.y===from.y&&Math.abs(shift)>.001)throw new Error("Bond Store departure changed datum")
+        if(trip.y!==from.y){
+          const height=trip.y+shift
+          if((height-from.y)*(height-to.y)>0)throw new Error('Bond Store ride outside replacement stops')
+          transfer={...trip,y:height}
+        }
+      }else if(!prev&&landing&&Math.abs(px-lx)<1.38&&pz<lz+.50&&pz>lz-2.5){
+        transfer={from:landing.id,y:landing.y,riding:false,open:1,protectClosing:true}
+      }
+      const levels=plans.map(f=>f.id)
+      const liftBox=(x,h,z,w,t,d,c)=>{
+        const [u,v]=world(x,z)
+        box(u,y+h,v,w,t,d,angle,c)
+      }
+      lift=carUnit.lift=installLifts({T,root:rig,base:datum,plans,fittedJambs:true,
+        liftBanks:[{id:'bond-lift',xs:[lx],dir:1,z:lz,levels,singleTrip:transfer,
+          labels:{G:'Ground',1:'1 Maritime History',2:'2 Ngā Heke',3:'3 The Attic'}}],
+        zone:()=>{},box:liftBox,wall(x,h,z,w,t,d,c){
+          liftBox(x,h+t/2,z,w,t,d,c)
+          gateHit(x,z,w,d,h,h+t)
+          obstacles.push([x,h,z,w,t,d]);opened.push([x,h,z,w,t,d])
+        }})
+      lift.bind((x,z,d)=>gateHit(x,z,1.56,d,-.2,16.3))
+
       const resources=new Set()
       function keep(o){resources.add(o);return o}
       const unit=keep(new T.BoxGeometry())
@@ -497,7 +806,7 @@ function visit(data,rings,edge,world,local,angle,left,right){
       for(const p of panes)part(root,p.x,p.y,p.z,p.w,p.h,p.d,pane)
       for(const l of leaves){
         const g=l.group=new T.Group()
-        root.add(g);sync(l)
+        g.visible=!!l.hit;root.add(g);sync(l)
         part(g,0,1.34,0,clear/2-.065,2.56,.034,pane)
         for(const k of sides){
           part(g,k*(clear/4-.025),1.34,0,.05,2.67,.074,frame)
@@ -573,18 +882,32 @@ function visit(data,rings,edge,world,local,angle,left,right){
       }
       const halo=new T.PointLight(0x429aff,9,5,2)
       halo.userData.lightSource=true;halo.position.set(dialX,2.64,dialZ);root.add(halo)
-      if(origin)for(const [x,z] of seats){
+      const wheel=keep(new T.TorusGeometry(.39,.037,8,36))
+      mesh(root,wheel,timber,-8,5.88,-7.31)
+      for(let k=0;k<4;k++)mesh(root,unit,metal,-8,5.88,-7.31).rotateZ(k*Math.PI/4).scale.set(.96,.032,.042)
+      for(const f of plans.slice(1)){
+        const lamp=new T.PointLight(0xffddac,19,10,2)
+        lamp.position.set(-6,(plans[plans.indexOf(f)+1]?.y??16.75)-.54,-5.9);lamp.userData.lightSource=true;root.add(lamp)
+      }
+      function mountSeats(){
+      for(const [x,z,f=g] of [...seats,...upperSeats]){
         const [a,c]=world(x,z)
-        const room=locate(x,z)
-        addBench(parent,new T.Matrix4().makeRotationY(angle).setPosition(a,y,c),origin,{get inside(){
+        const room=atRoom(f,x,z)
+        addBench(parent,new T.Matrix4().makeRotationY(angle).setPosition(a,y+f.y,c),origin,{get inside(){
           const p=G.player?.pos
-          if(!p||!origin||Math.abs(p.y-origin.y-y)>.57)return false
+          if(!active||!owner?.parent||!p||!origin||Math.abs(p.y-origin.y-y-f.y)>.57)return false
           const [u,v]=local(p.x-origin.x,p.z-origin.z)
-          if(locate(u,v)!==room||Math.abs(u-x)>1.39)return false
+          if(atRoom(f,u,v)!==room||Math.abs(u-x)>1.39)return false
           // Front approach and the seated centreline on a streamed return.
           return Math.abs(v-z)<.02||(v-z>=.275&&v-z<=1.5)
         }})
       }
+      }
+      mounts.stage({parent,store:parent.userData.climb,root,unit:carUnit},()=>{
+        active=true
+        covers.set(root,[{x:-4.5,z:-6.7,w:37,t:13.4,bottom:-.22,top:16.85}])
+        mountSeats()
+      },()=>{active=false;covers.delete(root)})
       parent.addEventListener('removed',function release(){
         parent.removeEventListener('removed',release)
         for(const l of leaves)if(l.group?.parent===root)l.group=null

@@ -1,6 +1,6 @@
 import {buildCirculation} from '../submaps/buildCirculation.js';
 import {installLifts} from './libraryLifts.js';
-import {starrPerimeter,reveals,wc,groupEntry,depth,north,south,heights,roof,liftFace,liftZ,bankEast,bankWest,eastWell,westWell,x0,x1,mid} from './starrPlan.js';
+import {starrDeck,starrPerimeter,reveals,wc,groupEntry,depth,north,south,heights,roof,liftFace,liftZ,bankEast,bankWest,eastWell,westWell,x0,x1,mid} from './starrPlan.js';
 
 const stone=0xcac4b6,walnut=0x69432e,cherry=0xac7147,metal=0x554d44,cream=0xefe8d6;
 export function starrFloors(T,group,plans,parts,w,solid,gate,base,seats=[]){
@@ -43,15 +43,7 @@ export function starrFloors(T,group,plans,parts,w,solid,gate,base,seats=[]){
  }
  const circulation=buildCirculation(plans,{
   slab(x,y,z,a,c){
-   const step=c<.6;
-   // buildCirculation pads Z runs by 5 mm. Butt these full-depth
-   // stair blocks to the landing instead of drawing coplanar tops.
-   if(step)c-=.005;
-   // The entry tile joints in starrLevel span the south return too.
-   // Use one continuous deck finish up to the information desk aisle.
-   const foyer=y===heights[2]&&z-c/2>=-18&&x-a/2>=-4&&x+a/2<=x1;
-   const wash=x<wc.front&&z>wc.z-4&&z<wc.z+4;
-   box(x,y-.092,z,a,.184,c,step?0xb5b1aa:wash?0xb6ada1:foyer?0xd7cfbc:(x>6||x< -1.5)?0xb68a60:0xd7cfbc,'walk','deck');
+   starrDeck(box,x,y,z,a,c);
   },wall
  });
  // Face-fixed glass, metal cap and separate wooden rail (TWBTA I-42, I-NL-451.049).

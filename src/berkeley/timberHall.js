@@ -56,7 +56,94 @@ function palaceFit(h,{a,b}){
   return true;
 }
 
+// OFM 20261220 z14 13489/6207, Hongyi and Tiren pavilions.
+// Each pavilion is one 0–11 m body (6382187860), a skirt of four roof
+// faces (6385902220), an inset drum (6385902260) and a 19–27 m hip
+// (6385902240). Match every corner in tile units before consuming a set.
+// The same features also contain unrelated rings elsewhere in the palace.
+export function taiheWings(cells,x0,z0,span){
+  const unit=span/4096;
+  function key(ring){return ring.map(([x,z])=>x+','+z).sort().join(';')}
+  const records=new Map();
+  for(const {houses} of cells.values())for(const h of houses){
+    if((Math.abs((h.z-z0)/unit-2790)>120&&Math.abs((h.z-z0)/unit-2625)>8)||h.rim.length!==1||h.rim[0].length!==4||h.authored||h.campusArt||
+       h.edited||h.model||h.part||h.inferred||h.profile||h.levels||h.shape||h.unknown)continue;
+    const ring=h.rim[0].map(([x,z])=>[Math.round((x-x0)/unit),Math.round((z-z0)/unit)]);
+    const k=key(ring);
+    records.set(k,records.has(k)?null:{h,houses});
+  }
+  // OFM 20261227 14/13489/6207. Paired solid fire walls step down
+  // from the Supreme Harmony terrace to the side gates. The slab at
+  // +9 m otherwise meets a generated upper window at ankle height.
+  // Keep all contacts, the inset hall returns and the two gates intact.
+  function screen(top,rim){
+    const h=records.get(key(rim))?.h;
+    if(h&&h.height===top&&h.lift===0)h.taiheScreen=top;
+  }
+  // 6381570050, 404785200 and 6382187860, outer portions only.
+  screen(17,[[382,2625],[382,2620],[426,2619],[426,2624]]);
+  screen(14,[[437,2623],[426,2624],[426,2619],[437,2619]]);
+  screen(11,[[437,2623],[437,2619],[448,2618],[448,2623]]);
+  screen(11,[[451,2618],[452,2623],[448,2623],[448,2618]]);
+  screen(17,[[193,2630],[193,2627],[236,2626],[236,2629]]);
+  screen(14,[[180,2631],[180,2627],[193,2627],[193,2630]]);
+  screen(11,[[180,2631],[164,2631],[164,2627],[180,2627]]);
+  screen(11,[[160,2631],[160,2628],[164,2627],[164,2631]]);
+  function fit(body,skirt,drum,hip){
+    const lookup=(rim,lo,hi)=>{
+      const rec=records.get(key(rim));
+      return rec?.h.height===hi&&rec.h.lift===lo?rec:null;
+    };
+    const annex=!hip;
+    const lower=lookup(body,0,annex?8:11);
+    if(!lower)return;
+    const rest=annex?[lookup(drum,11,14)]:[lookup(drum,0,19),lookup(hip,19,27)];
+    for(let i=0;i<4;i++){
+      const j=(i+1)%4;
+      rest.push(lookup([skirt[i],skirt[j],drum[j],drum[i]],annex?8:11,annex?11:14));
+    }
+    if(!rest.every(Boolean))return;
+    // One datum and one footprint in preview, full detail and collisions.
+    // The retained shell reaches the full ridge even without an art mount.
+    if(annex)Object.assign(lower.h,{taiheAnnex:true,tiered:true,height:14,roofHeight:6,
+      pitched:false,tile:'#d48741'});
+    else Object.assign(lower.h,{taiheWing:body[0][0]<100?'west':'east',tiered:true,height:27.8,roofHeight:16.8,
+      pitched:false,tile:'#dc963a'});
+    for(const {h,houses} of rest)houses.splice(houses.indexOf(h),1);
+  }
+  // Each short hall north of the two pavilions has a single roof,
+  // not a glazed storey on top of another. OFM 20261227: body 406058550,
+  // four skirt faces 6385901790, cap 6385901850. Leave connecting galleries.
+  fit([[59,2696],[81,2696],[82,2750],[60,2751]],
+      [[56,2693],[85,2692],[86,2754],[57,2754]],
+      [[62,2699],[78,2699],[79,2747],[64,2747]]);
+  fit([[540,2680],[562,2679],[563,2734],[541,2735]],
+      [[536,2677],[565,2676],[566,2737],[537,2738]],
+      [[543,2683],[558,2683],[559,2731],[544,2731]]);
+  fit([[57,2803],[98,2801],[101,2900],[60,2901]],
+      [[54,2801],[100,2799],[104,2902],[58,2904]],
+      [[62,2808],[93,2807],[96,2895],[65,2896]],
+      [[59,2805],[96,2804],[99,2898],[62,2899]]);
+  fit([[533,2783],[574,2782],[578,2881],[537,2882]],
+      [[531,2781],[576,2780],[580,2883],[535,2884]],
+      [[539,2789],[569,2788],[572,2875],[542,2876]],
+      [[535,2785],[572,2784],[575,2878],[539,2880]]);
+}
+
 export function tradition(h,nearby,court){
+  if((h.taiheWing||h.taiheAnnex)&&!h.campusArt&&!h.authored&&!h.model&&!h.edited){
+    h.design='hall';
+    h.east={hall:true,imperial:true,flat:false,wall:'#a5392c',roof:'#dc963a'};
+    h.roofHeight=h.taiheAnnex?6:16.8;
+    return h;
+  }
+  if(court&&h.taiheScreen&&h.height===h.taiheScreen&&!h.lift&&!h.part&&!h.profile&&
+     !h.campusArt&&!h.authored&&!h.model&&!h.edited&&!h.outlets?.length&&!h.tenants?.length){
+    // trim suppresses hallWall's invented pane cuts. The normal
+    // mapped perimeter still emits the solid firebrick finish.
+    h.east={hall:false,imperial:true,flat:true,trim:true,wall:'#a5392c',roof:'#dc963a'};
+    return h;
+  }
   if(court&&palaceFit(h,court))return h;
   if(h.tiered||h.authored||h.campusArt||h.profile||h.surveyHeight||h.detailTier===1)return h;
   if(h.part||h.lift||h.model||h.stepped||h.size<28||h.size>6500)return h;
@@ -107,43 +194,88 @@ export function hallRoof(b,y,rise,tint,{tri,quad,box}){
   if(w<d){[w,d]=[d,w];[dx,dz]=[-dz,dx]}
   const {hall,pavilion,japanese,imperial}=b.east,lip=Math.min(d*.31,imperial?(hall?1.12:.48):hall?1.65:.68);
   const yaw=-Math.atan2(dz,dx),brass=hall?'#f2c06a':'#9e9ea3',frame=japanese?'#503730':hall?'#8d3031':'#554341';
-  const tiers=hall&&rise>4.8?pavilion&&rise>7?3:2:1;
+  // A single inferred hip spans each 8–14 m crown. No intermediate gallery.
+  const tiers=b.taiheAnnex?1:hall&&rise>4.8?pavilion&&rise>7?3:2:1;
   const point=(u,h,v)=>[x+dx*u-dz*v,h,z+dz*u+dx*v];
   const face=(a,b,c,d)=>{tri(a,b,c,tint,true);tri(c,d,a,tint,true)};
   const sections=[];
   for(let j=0;j<tiers;j++){
-    const k=1-j*.18,W=w*k+lip,D=d*k+lip;
-    const bottom=y+j*rise/tiers,H=rise/tiers;
+    // Palace Museum 236453 / 236491. 23.8 m above the mapped 4 m base.
+    // The two side pavilions carry a second storey, not a hovering
+    // building. The measured upper hip is approximately 43 × 17 m.
+    const wing=b.taiheWing,drumW=w-2.65,drumD=d-2.4;
+    const k=1-j*.18,W=wing&&j?drumW+1.45:w*k+lip,D=wing&&j?drumD+1.45:d*k+lip;
+    const bottom=y+(wing?j*8:j*rise/tiers),H=wing?(j?rise-8:3):rise/tiers;
     const ridge=b.shape==='gabled'&&imperial?W*.98:pavilion&&W/D<1.45?0:Math.max(0,W-D*(hall?.82:.32));
     const kick=Math.min(H*.31,hall?.96:.28);
     function sample(u,v){
-      const s=Math.max(0,Math.min(1,(W-Math.abs(u))/(W-ridge),(D-Math.abs(v))/D));
+      const s=Math.max(0,Math.min(1,(W-Math.abs(u))/(wing&&!j?W-drumW:W-ridge),
+        (D-Math.abs(v))/(wing&&!j?D-drumD:D)));
       const tip=Math.max(0,Math.min(1,(Math.abs(u)/W+Math.abs(v)/D-1.42)/.58));
       return bottom+H*(s*.45+s*s*.55)+kick*tip*tip;
     }
     sections.push({W,D,sample});
-    if(j)box(x,bottom-H*.27,z,(W-lip)*1.94,H*.57,(D-lip)*1.94,yaw,frame);
+    if(wing&&j){
+      // 24 square posts carry the upper eave from the gallery. Seven
+      // front bays, each subdivided into four leaves. The back is boarded.
+      const u=drumW-.95,v=drumD-1.14;
+      const side=(b.taiheWing==='west'?-1:1)*Math.sign(dz);
+      box(x,bottom-2.56,z,2*u,5.10,2*v,yaw,frame);
+      box(x,bottom-5.14,z,2*drumW+.48,.32,2*drumD+.48,yaw,'#64322a');
+      for(const sign of [-1,1]){
+        for(let i=0;i<10;i++){
+          const a=(i/4.5-1)*drumW;
+          box(...point(a,bottom-2.53,sign*drumD),.25,5.06,.25,yaw,frame);
+          box(...point(a,bottom-.45,sign*drumD),.63,.48,.64,yaw,'#246566');
+        }
+        for(const f of [-1/3,1/3])
+          box(...point(sign*drumW,bottom-2.53,f*drumD),.25,5.06,.25,yaw,frame);
+        for(const h of [-.29,-4,-4.7]){
+          box(...point(0,bottom+h,sign*drumD),2*drumW+.19,.15,.14,yaw,frame);
+          box(...point(sign*drumW,bottom+h,0),.14,.15,2*drumD-.18,yaw,frame);
+        }
+      }
+      const bay=2*u/7;
+      for(let i=-3;i<=3;i++){
+        const a=i*bay;
+        box(...point(a,bottom-2.49,side*(v+.04)),bay-.33,3.5,.11,yaw,'#332b26');
+        for(let k=-1;k<=1;k++)
+          box(...point(a+k*(bay-.33)/4,bottom-2.49,side*(v+.13)),.094,3.57,.1,yaw,frame);
+        box(...point(a,bottom-1.71,side*(v+.19)),bay-.29,.09,.085,yaw,brass);
+      }
+    }else if(j)box(x,bottom-H*.27,z,(W-lip)*1.94,H*.57,(D-lip)*1.94,yaw,frame);
+    if(wing||b.taiheAnnex)box(x,bottom-.16,z,2*W-.24,.19,2*D-.24,yaw,frame);
     const edge=(side,t,s)=>{
-      const u=W+(ridge-W)*s,v=D*(1-s);
-      const [p,q]=[[t*u,-v],[u,t*v],[-t*u,v],[-u,-t*v]][side];
+      const u=W+((wing&&!j?drumW:ridge)-W)*s,v=D+((wing&&!j?drumD:0)-D)*s;
+      const p=side===0?t*u:side===1?u:side===2?-t*u:-u;
+      const q=side===0?-v:side===1?t*v:side===2?v:-t*v;
       return point(p,sample(p,q),q);
     };
     for(let side=0;side<4;side++){
       // Ordinary wings share the silhouette, with fewer subdivisions.
-      const count=imperial?(hall?4:2):hall?10:6;
-      for(let i=0;i<count;i++){
-        const p=2*i/count-1,q=2*(i+1)/count-1;
-        const left=edge(side,p,0),right=edge(side,q,0);
-        const down=([a,h,b],v)=>[a,h-v,b];
-        quad(left,right,down(right,.12),down(left,.12),brass);
-        quad(down(left,.12),down(right,.12),down(right,.31),down(left,.31),frame);
-        const inner=edge(side,q,.28),innerL=edge(side,p,.28);
-        quad(down(left,.31),down(right,.31),down(inner,.35),down(innerL,.35),frame);
-        const steps=imperial?2:4;
-        for(let r=0;r<steps;r++)face(edge(side,p,r/steps),edge(side,q,r/steps),edge(side,q,(r+1)/steps),edge(side,p,(r+1)/steps));
+      const count=imperial?(hall?4:2):hall?10:6,steps=imperial?2:4;
+      // Emit the same faces in order. Keep the last section for the next
+      // bay rather than evaluating the same height at each shared corner.
+      function section(t){
+        const row=[];
+        for(let r=0;r<=steps;r++)row.push(edge(side,t,r/steps));
+        const [a,h,b]=row[0],[i,y,j]=edge(side,t,.28);
+        row.push([a,h-.12,b],[a,h-.31,b],[i,y-.35,j]);
+        return row;
       }
-      if(hall)box(...edge(side,1,0),.22,.44,.22,yaw,brass);
+      let left=section(-1);
+      const k=steps+1;
+      for(let i=0;i<count;i++){
+        const right=section(2*(i+1)/count-1);
+        quad(left[0],right[0],right[k],left[k],brass);
+        quad(left[k],right[k],right[k+1],left[k+1],frame);
+        quad(left[k+1],right[k+1],right[k+2],left[k+2],frame);
+        for(let r=0;r<steps;r++)face(left[r],right[r],right[r+1],left[r+1]);
+        left=right;
+      }
+      if(hall)box(...left[0],.22,.44,.22,yaw,brass);
     }
+    if(wing&&!j)continue;
     if(ridge>.15)box(x,bottom+H,z,2*ridge+.48,.27,.34,yaw,brass);
     else if(j===tiers-1)box(x,bottom+H+.29,z,.29,.82,.29,yaw,brass);
   }
@@ -164,7 +296,7 @@ export function hallWall(b,{x,z,u,v,l,sign,wall,base,box,ground,light,entry}){
   if(b.east.plinth||b.east.trim)return;
   const imperial=b.east.imperial;
   const pitch=imperial?(b.east.gallery?3.25:4.6):hall?3.75:3;
-  const bays=Math.max(1,Math.min(13,2*Math.floor(l/(2*pitch))+1)),step=l/bays;
+  const bays=b.taiheWing?(l>30?9:3):Math.max(1,Math.min(13,2*Math.floor(l/(2*pitch))+1)),step=l/bays;
   at(l/2,wall-.28,l+.28,.54,.54,.18,beam);
   at(l/2,wall-.59,l+.2,.09,.58,.18,brass);
   at(l/2,base+.19,l+.42,.52,.57,.15,'#b8ab9f');
@@ -178,8 +310,10 @@ export function hallWall(b,{x,z,u,v,l,sign,wall,base,box,ground,light,entry}){
       at(t,base+.36,.5,.54,.5,.24,'#cfbda7');
     }
     if(i===bays)break;
+    if(b.taiheWing&&!entry&&(bays===3||i===0||i===8||
+       (b.taiheWing==='west'?nx<0:nx>0)))continue;
     const mid=t+step/2,door=entry&&i===Math.floor(bays/2);
-    const grade=ground(x+dx*mid,z+dz*mid),low=door?grade:base+.87,high=wall-.83;
+    const low=door?ground(x+dx*mid,z+dz*mid):base+.87,high=wall-.83;
     if(high-low<.7)continue;
     const width=step*(imperial?.67:.74);
     if(imperial&&!door){
@@ -247,17 +381,21 @@ export function taihePlan(source) {
     source.walkMap?.(ctx,x,z);
     viewing.walkMap(ctx,x,z);
   }
-  return {...source,parts,walkMap,taihe:{c,s,vessels,viewing,central:central(parts)}};
+  const eastWalk=(u,v)=>viewing.surface?.(u,v)??source.eastWalk(u,v);
+  return {...source,parts,walkMap,eastWalk,taihe:{c,s,vessels,viewing,central:central(parts)}};
 }
 
 // Use the pavilion's own batched material and side frames. The painted
-// lattice is opaque wood. The public route ends at the viewing apron.
-export function taiheBays(w,d,base,top,{sides,box,drum}){
+// lattice is opaque wood. Only the active centre bay has a flush crossing.
+export function taiheBays(w,d,base,top,{sides,box,drum,pass}){
   const red='#ac3324',blue='#163b58',jade='#26685e',gold='#dfac50';
   sides(w,d,(length,side)=>{
     const count=side%2?5:11, bay=length/count;
     const head=top-2.36, sill=base+.42;
-    box(0,base+.16,0,length,.32,.64,'#bda788');
+    if(!side&&pass){
+      const width=(length-pass)/2;
+      for(const k of [-1,1])box(k*(width+pass)/2,base+.16,0,width,.32,.64,'#bda788');
+    }else box(0,base+.16,0,length,.32,.64,'#bda788');
     box(0,head+.49,.31,length,.98,.86,blue);
     box(0,top-.52,.46,length,1.04,1.25,jade);
     for(const y of [head+.08,head+.88,top-.15])

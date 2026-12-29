@@ -1,4 +1,5 @@
 // Public, coarse area records only. City IDs are release-local, numeric taxon IDs persist.
+import {amazonSites,amazonRow,amazonSurvey} from './amazonSurvey.js';
 import {regionalBirdCell,regionalBirdAreas} from './birdRanges.js';
 import {readPage} from '../speciesReader.js';
 import {cellAt,cellRows,rangeCells,marineCells,areaDirectory,surveyRows,taxonName,cubeCells} from './grid.js';
@@ -61,7 +62,7 @@ export async function journalRange({scientific,group,local,surveyId,sites,kingdo
   const compressed=!!globalThis.DecompressionStream;
   if(!local&&catalogId>=colStart&&compressed){
     const record=await fieldReference(catalogId,signal).catch(()=>{signal.throwIfAborted();return null});
-    if(record?.[0][1]===scientific)local=catalogId;
+    if(record?.[0][1]===scientific||(await amazonSites(catalogId,signal)).length)local=catalogId;
   }
   if(!local&&plant&&scientific&&compressed){
     try{
@@ -119,6 +120,10 @@ export async function possibleAreas(id,scientific,signal){
     if(!cities.some(c=>inArea(c,37.8721,-122.259)))cities.unshift(['UC Berkeley',37.8721,-122.259,.62]);
   }
   const num=row?.[0]||Number(id.slice(8));
+  for(const [key] of await amazonSites(num,signal)){
+    const i=index.keys.indexOf(key);
+    if(i>=0&&!cities.some(city=>city[6]===key))cities.push([...index.cities[i],undefined,key]);
+  }
   const [cells,regional]=await Promise.all([
     Number.isSafeInteger(num)&&num>0?rangeCells(num,signal).catch(()=>[]):[],
     row?.[5]==='Aves'?regionalBirdAreas(row[0],signal).catch(()=>[]):[]
@@ -208,11 +213,21 @@ export function distribution(){
         if(!rows){grid=null;refreshAt=now+30000;return}
         const broad=j===sites.length;
         if(broad&&rows.some(r=>r[2]!=='Plantae'&&(r[10]&9)))hasLand=true;
-        for(const [num,name,cl,family,order,habitat,active,reports,curve,months,,form] of rows){
+        const areaKey=broad?null:book.keys[sites[j]];
+        const amazon=amazonSurvey(areaKey);
+        for(const record of rows){
+          const [num,name,cl,family,order,habitat,active,reports,curve,months,,form]=record;
           if(!byId.has(num))byId.set(num,{num,name,cl,family,order,habitat,active,curve,form,places:[]});
           const species=byId.get(num);
           // Broader evidence gets a smaller prior. Never add counts across sources.
-          const weight=reports===null?1:Math.log2(2+reports)*(broad?.55:1);
+          // Retain the finer survey and cap the influence of the wider
+          // circle. A shared species still occupies one candidate slot.
+          if(amazon&&!species.localRow){
+            species.localRow=amazonRow(record,areaKey);
+            species.amazon=true;
+          }
+          const confidence=areaKey==='yasuni' ? .32 : broad ? .55 : 1;
+          const weight=reports===null?1:Math.log2(2+reports)*confidence;
           species.places.push({city:broad?code:book.cities[sites[j]],weight,months});
         }
       });

@@ -7,7 +7,7 @@
 import * as T from 'three';
 import {finishes,canopy} from './qiusongFabric.js';
 import {trees} from './qiusongLots.js';
-import {neighborhood,outlines,insideLot,pathAt,intersects,houseGates,westGate,brushGate,brushApron} from './qiusongQuarter.js';
+import {neighborhood,outlines,insideLot,pathAt,intersects,houseGates,longGates,courtGates,courtSlope,returnCourt,returnPaving,westGate,brushGate,brushApron} from './qiusongQuarter.js';
 import {addBench} from '../../benches.js';
 import {entryMark} from '../../submaps/entryMark.js';
 import {box,round} from '../../climb/solids.js';
@@ -53,10 +53,12 @@ const sillZ=10.12,halfGate=.96;
 function walkMap(ctx,cx,cz){
  const [x,z]=world(0,sillZ);
  entryMark(ctx,cx+x,cz+z,-yaw);
- for(const at of houseGates){
+ for(const at of [...houseGates,...longGates,...courtGates]){
   const [hx,hz]=world(...at);
   entryMark(ctx,cx+hx,cz+hz,-yaw);
  }
+ const [rx,rz]=world(...returnCourt.gate);
+ entryMark(ctx,cx+rx,cz+rz,-yaw-returnCourt.angle);
  const [wx,wz]=world(...westGate);
  entryMark(ctx,cx+wx,cz+wz,-yaw);
  const [u,v]=world(...brushGate.at);
@@ -94,13 +96,14 @@ export function covers(h,cx,cz){
 export function paved(a,b){
  const [x,z]=local(a,b);
  const u=(x+258)*.70385-(z-675)*.71035,v=(x+258)*.71035+(z-675)*.70385;
- return Math.hypot(Math.max(0,Math.abs(u)-37),v)<42||onWalk(x,z)||crossing(x,z)||pathAt(x,z)||Math.abs(x)<43&&((z>=-21&&z<14)||(z>27&&z<49));
+ return Math.hypot(Math.max(0,Math.abs(u)-37),v)<42||onWalk(x,z)||crossing(x,z)||returnPaving(x,z)||pathAt(x,z)||Math.abs(x)<43&&((z>=-21&&z<14)||(z>27&&z<49));
 }
 export function surface(a,b,y){
  const [x,z]=local(a,b);
  if(crossing(x,z))return y+5.185;
- const porch=brushApron(x,z);
+ const porch=courtSlope(x,z)??brushApron(x,z);
  if(porch!==undefined)return y+porch;
+ if(returnPaving(x,z))return y;
  const lot=insideLot(x,z);
  if(lot)return y+lot.y;
  if(Math.abs(x)<43&&z>=-21&&z<14)return y;
@@ -113,11 +116,15 @@ export function contacts(node,store,origin,cx,cz,floor){
   store.add(box(X+u,Z+v,w/2,d/2,yaw+turn,Y+lo,Y+hi,kind==='tread'?'thing':kind,
     kind==='tread'?{stair:true,noGrip:true}:hi<6.8?{noGrip:true}:null));
  }
- const avenue=node.userData.westTree;
- if(avenue){
+ for(const avenue of [node.userData.westTree,...(node.userData.longTrees||[])])if(avenue){
   const [u,v]=world(avenue.x,avenue.z);
   store.add(round(X+u,Z+v,.17,Y+avenue.lo,Y+avenue.top,'wall',
     {base:Y,tree:'Broadleaf tree',form:'tree'}));
+ }
+ for(const tree of node.userData.returnTrees||[]){
+  const [u,v]=world(tree.x,tree.z),base=Y+tree.g;
+  store.add(round(X+u,Z+v,.122,base-.18,base+tree.h,'wall',
+    {base,tree:'Broadleaf tree',form:'tree'}));
  }
  // A terrain regrade replaces the contacts. Retire just this hall's old seats.
  node.userData.seatBatch?.removeFromParent();
@@ -279,7 +286,7 @@ function sash(x,y,z,w,h,theta,screen=false){
 }
 b(0,-.51,-3.5,86,1,35,0x817a6f);
 for(let i=-43;i<43;i++)for(let j=9;j<14;j++){
- if(i>=-12&&i<12||i>=-26&&i<-12&&j<12)continue;
+ if(i>=-12&&i<12||i>=-42&&i<-12&&j<12)continue;
  b(i+.5,-.05,j+.5,.993,.1,.992,0xb6b0a3);
 }
 for(let i=-43;i<43;i++)b(i+.5,-.07,13.92,.991,.16,.16,0x8d887e);
@@ -308,6 +315,19 @@ for(let j=0;j<6;j++){
 for(let j=0;j<8;j++)b(-25.5+j,-.047,8.87,.991,.094,.254,0x888175);
 for(let j=0;j<5;j++)for(let k=0;k<6;k++)
  b(-24.5+k,-.05,-1.61-j*.5,.99,.1,.492,(j+k)%2?0x938d83:0xa29a90);
+// Continue the 625 paving courses, leaving the tree and curb strip intact.
+for(let j=0;j<6;j++){
+ const shift=.5*(j%2);
+ for(let k=0;k<16+(j%2);k++){
+  const l=Math.max(0,k-shift),r=Math.min(16,k+1-shift);
+  b(-42+(l+r)/2,-.05,9.25+j*.5,r-l-.007,.1,.494,
+    [0xb4afa6,0xaaa59c,0xbdb7ac][(k+2*j)%3]);
+ }
+}
+for(let j=0;j<3;j++)for(let k=0;k<14;k++)
+ b(-41.5+k,-.05,7.54+(j+.5)*1.46/3,.993,.1,1.46/3-.007,j===1?0xb5aea2:0xa59e94);
+for(let j=0;j<5;j++)for(let k=0;k<8;k++)
+ b(-38.5+k,-.05,-3.71-j*.5,.991,.1,.493,(j+k)%2?0x948e83:0xa79e94);
 function roof(x,y,z,w,d,side=false){
  for(let k of [-1,1]){let a=.39*k,l=d*.54
  function part(u,v,h,W,H,D,c,g){b(x+(side?v:u),y+h,z+(side?-u:v),W,H,D,c,a,0,0,g);if(side){let m=groups[(g||cube).id].m.at(-1);m.premultiply(new T.Matrix4().makeRotationY(Math.PI/2));m.setPosition(x+v,y+h,z-u)}}
@@ -690,6 +710,8 @@ function camphor(x,z,form=0){
  if(x===-19&&z===12.97){
   // The existing avenue trunk ends .04 above y+h. No species inventory.
   S.userData.westTree={x,z,lo:y-.21,top:y+h+.04};
+ }else if((x===-29||x===-39)&&z===12.97){
+  (S.userData.longTrees??=[]).push({x,z,lo:y-.26,top:y+h+.04});
  }else solid(x,z,.34,.34,y-.21,y+h,'plant');
  for(let i=0;i<7;i++){
   const a=2.4*i+x,u=Math.cos(a),v=Math.sin(a),d=i?1.57*r:.15;
@@ -726,7 +748,7 @@ for(const k of [-1,1])for(const u of [9,19,29,39]){
  if(u%20===9){
   const poleX=k*u+1.48;
   b(poleX,2.23,13,.095,4.5,.095,0x36403a,0,0,0,tube);
-  if(u===9)solid(poleX,13,.095,.095,-.02,4.48,'smooth');
+  if(u===9||u===29&&k===-1)solid(poleX,13,.095,.095,-.02,4.48,'smooth');
   b(k*u+1.48,4.52,13.51,.12,.11,1.16,0x36403a);
   b(k*u+1.48,4.44,14,.41,.14,.69,0xffe7ba,0,0,0,glow);
  }
@@ -830,6 +852,61 @@ S.userData.mapAt=(a,b,y)=>{
   return {name,plans,id:upstairs?'2':id,room:upstairs?gallery:room.name,x,z,planAngle:-yaw,obstacles:[]};
  }
 };
+// Beyond the end of lot 2's flags (z -5.96), keeping the random
+// sequence for existing trees and furniture unchanged.
+for(let j=0;j<5;j++)for(let k=0;k<20;k++){
+ const pitch=2.38/5;
+ b(-38.5+k,-.05,-5.96-(j+.5)*pitch,.991,.1,pitch-.008,
+   (j+2*k)%4===0?0xada492:0x999489);
+}
+for(let j=0;j<5;j++)for(let k=0;k<3;k++)
+ b(-30.25+j*.625,-.05,-19.6-.52*k,.617,.1,.512,k===2?0x827c74:0xab9e8b);
+// Low planted troughs against the court wall, outside both return paths.
+for(const x of [-37.54,-20.46]){
+ b(x,.171,-7.62,1.85,.342,.68,0x70695b);
+ b(x,.358,-7.62,1.91,.046,.74,0xa09a87);
+ b(x,.384,-7.62,1.79,.014,.59,0x504436);
+ solid(x,-7.62,1.91,.74,0,.391,'smooth');
+ for(let j=-2;j<=2;j++)bamboo(x+j*.33,-7.62,1.16+.19*((j+3)%3),.39,true);
+}
+// Stitch the diagonal threshold to the court's west return. Keep each
+// course clipped against the shared z seam so no steps or overlapping caps.
+for(let j=0;j<5;j++)for(let k=0;k<9;k++)
+ b(-46.65+k*.9,-.05,-5.96-(j+.5)*.476,.893,.1,.469,(k+j)%3?0xaaa394:0x918c80);
+{
+ const vertices=[];
+ const xyz=(x,z)=>{const [X,Z]=returnCourt.at(x,z);return [X,0,Z]};
+ for(let i=0;i<8;i++){
+  const l=-3+i*.75+.004,r=l+.742;
+  const start=returnCourt.face,el=returnCourt.end(l),er=returnCourt.end(r);
+  const n=Math.ceil(((el+er)*.5-start)/.59);
+  for(let j=0;j<n;j++){
+   const point=(u,end,t,g)=>xyz(u,start+(end-start)*t/n+g);
+   const a=point(l,el,j,.004),b=point(r,er,j,.004);
+   const c=point(l,el,j+1,-.004),d=point(r,er,j+1,-.004);
+   vertices.push(...a,...c,...b,...b,...c,...d);
+  }
+ }
+ const paving=new T.BufferGeometry();
+ paving.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+ paving.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(vertices.length/3*2),2));
+ paving.computeVertexNormals();
+ materials.set(paving,materials.get(cube));
+ b(0,0,0,1,1,1,0xb6afa2,0,0,0,paving);
+}
+// Two inferred small broadleaf crowns, clear of the older eaves and route.
+for(const [x,z,g,h] of [[-41.22,-11.37,0,2.83],[-47.73,-6.92,0,2.6]]){
+ b(x,g-.115,z,.71,.23,.71,0x60533f);
+ solid(x,z,.71,.71,g-.23,g,'thing');
+ b(x,g+h/2-.09,z,.244,h+.18,.244,0x624936,0,0,0,tube);
+ (S.userData.returnTrees??=[]).push({x,z,g,h});
+ for(let i=0;i<8;i++){
+  const a=i*2.4,dx=.66*Math.cos(a),dz=.66*Math.sin(a),rise=.69+.1*(i%4);
+  b(x+dx/2,g+h-.67+rise/2,z+dz/2,.082,Math.hypot(.66,rise),.082,0x70513c,0,-a,-Math.atan2(.66,rise),tube);
+  for(let k=0;k<3;k++)b(x+dx,g+h-.67+rise,z+dz,1.56,1.25,1,
+   [0x476634,0x5d7b41,0x73924b][k],.22+k*.59,a+.55*k,.13*i,spray);
+ }
+}
 for(const {g,m,c:colors} of Object.values(groups)){
  const batch=new T.InstancedMesh(g,materials.get(g)??new T.MeshStandardMaterial(),m.length);
  m.forEach((matrix,i)=>{batch.setMatrixAt(i,matrix);batch.setColorAt(i,colors[i])});

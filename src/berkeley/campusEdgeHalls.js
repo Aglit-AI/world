@@ -3,6 +3,7 @@
 // UC Berkeley ODAC entrance guides, Cal Performances venue plans, Grimes
 // construction updates, NPS 83001172 p2 and Bancroft Way historic survey.
 // Keep the survey order here, including the short party-wall segments.
+import {campusArrival} from './foyerVenues.js';
 import {surface} from './campusMasonry.js';
 
 const grimes=[[-64.8,-249.1],[-54.6,-213.3],[-36.3,-218.5],[-38.9,-227.7],[-33.8,-229.1],[-23.2,-232.1],[-22.1,-228.3],[-1.1,-234.2],[1.4,-234.9],[1.8,-235],[-2.5,-250.3],[-4.6,-257.8],[-2.4,-258.4],[-4.6,-266.1]];
@@ -33,6 +34,7 @@ export function edgeHalls(survey,list,ground,footprint){
   const shell=footprint({name,x,z,anchor,rim:[r],height,levels,kind:'school',shape:'flat',lift:0,
    seed:id,colour,tile,size:Math.abs(area),tiered:true,outlets:[],campusArt:{edgeHall:true,id,entry,rise,
    sign:Math.sign(area),wall:(h,k)=>elevation(h,k,ground),roof:rise?hip:id===60||id===30?penthouse:undefined}},ground);
+  if(id===30||id===44)shell.arrivalDoor=campusArrival(shell,null,ground);
   out.push(shell);
  }
  return out;
@@ -195,7 +197,7 @@ function elevation(b,k,ground){
  }
  if(front){
   const width=Math.min(3,l*.65);
-  door(width,2.78,modern?steel:lodge?wood:bronze);
+  if(!b.arrivalDoor)door(width,2.78,modern?steel:lodge?wood:bronze);
   band(mid,floor+3.12,.55,Math.min(l,width+1.4),.21,1.25,id===99?0x434e41:modern?steel:pale);
  }
 }
@@ -287,21 +289,21 @@ function weillNorth(b,k,ground){
  for(const s of [-1,1])pane(mid+s*2.83,base-.06,.94,3.58,.12,0x252e32);
  for(const side of [-1,1]){
   const center=mid+side*1.18;
-  for(const leaf of [-1,1]){
+  if(!b.arrivalDoor)for(const leaf of [-1,1]){
    const s=center+leaf*.56;
    band(s,base+1.335,.17,1.045,2.47,.008,0x485e67,'pane');
    band(s-leaf*.39,base+1.13,.24,.045,.62,.088,0xe3ded0);
    band(s,base+.24,.2,1.06,.21,.06,steel);
   }
-  for(const j of [-1,0,1])band(center+j*1.12,base+1.29,.185,.075,2.62,.095,bronze);
-  band(center,base+2.64,.18,2.32,.12,.14,steel);
-  band(center,base+2.995,.17,2.22,.55,.008,0x567078,'pane');
+  if(!b.arrivalDoor)for(const j of [-1,0,1])band(center+j*1.12,base+1.29,.185,.075,2.62,.095,bronze);
+  if(!b.arrivalDoor)band(center,.18,2.32,.12,.14,steel);
+  if(!b.arrivalDoor)band(center,.17,2.22,.55,.008,0x567078,'pane');
   band(mid+side*3.2,base+1.78,.33,.56,3.56,.79,stone);
  }
  band(mid-2.66,base+1.08,.22,.2,.27,.09,0x315575);
  band(mid-2.66,base+1.08,.275,.105,.12,.03,pale);
  band(mid,base+3.48,.57,7.05,.24,1.28,stone);
- b.doors.push({x:a,z:c,normal:Math.atan2(dz,-dx),length:4.6,primary:true,glazedEntry:true});
+ if(!b.arrivalDoor)b.doors.push({x:a,z:c,normal:Math.atan2(dz,-dx),length:4.6,primary:true,glazedEntry:true});
  const n=5,w=l/n;
  for(let j=0;j<n;j++){
   const s=(j+.5)*w,depth=j%2?.28:.57;

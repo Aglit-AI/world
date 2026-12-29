@@ -14,8 +14,8 @@ const renderers=new Map([
   ['src/berkeley/plants.js','berkeley/plants.js'],
   ['src/berkeley/crown.js','berkeley/plants.js']
 ]);
-async function changes(from,to){
-  const response=await fetch('/dev/log',{cache:'no-store',signal:AbortSignal.timeout(5000)});
+async function changes(from,to,readOnly=false){
+  const response=await fetch('/dev/log',{cache:'no-store',...(readOnly?{credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'}:{}),signal:AbortSignal.timeout(5000)});
   if(!response.ok)throw Error('No revision history');
   const lines=(await response.text()).split('\n'),files=new Set();
   // tools/check/versions.mjs lists up to eight paths per publication.
@@ -28,7 +28,7 @@ async function changes(from,to){
       names=names.replace(/ and \d+ more$/,'');
     }
     for(const name of names.split(', '))files.add(name);
-    if(row[2]===from)return files;
+    if(from===null||row[2]===from)return files;
     to=row[2];
   }
   // A gap still allows known edits from the tail of the chain to apply.
@@ -37,14 +37,16 @@ async function changes(from,to){
   return files;
 }
 
-async function style(file,url){
+async function style(file,url,bounded=false){
   const link=[...document.querySelectorAll('link[rel=stylesheet]')].find(l=>new URL(l.href).pathname.endsWith('/'+file));
   if(!link)return false;
   const next=link.cloneNode();
   next.href=url;
   await new Promise((ok,fail)=>{
-    next.onload=()=>{link.remove();ok()};
-    next.onerror=()=>{next.remove();fail(Error(file))};
+    const stop=()=>{next.onload=next.onerror=null;next.remove();fail(Error(file))};
+    const timer=bounded?setTimeout(stop,8000):undefined;
+    next.onload=()=>{clearTimeout(timer);link.remove();ok()};
+    next.onerror=()=>{clearTimeout(timer);stop()};
     link.after(next);
   });
   return true;
@@ -157,10 +159,87 @@ async function swap(files,id,state){
   return {pending,changed};
 }
 
+// The revision of the entry module is immutable. The local watcher can
+// replace individual renderers, but its inspection cursor is not that revision.
+function buildBadge(initial){
+  const out=document.createElement('div');
+  out.style.cssText='position:fixed;top:env(safe-area-inset-top,0px);left:50%;transform:translateX(-50%);z-index:2147482999;max-width:96vw;width:max-content;background:#10232ee6;color:white;font:11px/1.45 system-ui;padding:2px 6px;border-radius:0 0 5px 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none';
+  out.setAttribute('role','status');
+  document.body.append(out);
+  let detail='',lastId;
+  return (id,state,files)=>{
+    if(id&&id!==lastId){lastId=id;detail=''}
+    if(files!==undefined){
+      const set=[...(files||[])],names=set.filter(p=>/^src\/(?:[\w-]+\/)*[\w.-]+\.(?:js|css)$/.test(p))
+        .map(p=>p.split('/').pop()).filter(n=>n.length<=80);
+      detail=names.length?' · '+names.slice(0,2).join(', ')+(names.length>2?' +'+(names.length-2):''):'';
+      if(!files||set.some(p=>p.startsWith('(')))detail+=' · partial history';
+      else if(!names.length)detail=' · no listed JS/CSS';
+    }
+    const label='Page '+initial+' · '+(id?'Dev '+id:'Dev ?')+' · '+state+(id?detail:'');
+    if(out.textContent!==label)out.textContent=label;
+  };
+}
+
+export function observeBuild(){
+  const initial=new URL(import.meta.url).pathname.split('/')[2];
+  if(!/^[a-f0-9]{10}$/.test(initial))return;
+  const show=buildBadge(initial);
+  const fixedReview=()=>{
+    const query=new URLSearchParams(location.search);
+    return query.has('qaVersion')||query.get('qaFixed')==='1';
+  };
+  const pinned=fixedReview();
+  const sheets=new Map(['src/ui.css','src/entry.css','src/huntui.css'].map(file=>[file,initial]));
+  let scanned,timer,busy=false,nextAt=0,styles=initial,result='';
+  const schedule=()=>{timer=setTimeout(check,Math.max(0,nextAt-performance.now()))};
+  async function check(){
+    if(document.hidden||busy)return;
+    busy=true;nextAt=performance.now()+30000;
+    try{
+      const r=await fetch('/health',{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(5000)});
+      if(!r.ok)throw Error();
+      const {version:v}=await r.json();
+      if(typeof v?.id!=='string'||!/^[a-f0-9]{10}$/.test(v.id))throw Error();
+      if(document.hidden)return;
+      const ready=v.newest?.state==='served';
+      if(scanned!==v.id){
+        show(v.id,'checking changes');
+        const files=await changes(v.id===styles?null:styles,v.id,true).catch(()=>null);
+        if(document.hidden)return;
+        result=v.id===styles?(styles===initial?'same build':'styles current'):'reload needed';
+        // A complete, single-sheet delta only. Keep the previous link on
+        // error. Never mix new styles with a changed JS dependency graph.
+        const sheet=files?.size===1?[...files][0]:null;
+        if(!pinned&&ready&&styles!==v.id&&sheets.has(sheet)&&!fixedReview()){
+          const before=location.origin+'/v/'+sheets.get(sheet)+'/'+sheet;
+          const links=[...document.querySelectorAll('link[rel=stylesheet]')].filter(l=>new URL(l.href).pathname.endsWith('/'+sheet));
+          if(links.length===1&&links[0].href===before&&!links[0].disabled){
+            if(await style(sheet,'/v/'+v.id+'/'+sheet,true).catch(()=>false)){
+              sheets.set(sheet,v.id);styles=v.id;
+              result='styles applied';
+            }
+          }
+        }
+        show(v.id,result,files);
+        scanned=v.id;
+      }
+      const current=styles===initial?'':'CSS '+styles+' · ';
+      show(v.id,current+(pinned?'pinned · ':'')+(pinned&&result==='reload needed'?'new session needed':result)+(ready?'':' · build held'));
+    }catch{show(null,'unavailable')}
+    finally{busy=false;if(!document.hidden)schedule()}
+  }
+  document.addEventListener('visibilitychange',()=>{clearTimeout(timer);if(!document.hidden&&!busy)schedule()});
+  show(null,'checking');
+  nextAt=performance.now()+1500;schedule();
+}
+
 export function watch(state,G){
   const initial=new URL(import.meta.url).pathname.split('/')[2];
   if(!/^[a-f0-9]{10}$/.test(initial))return;
   state.initial=initial;
+  const info=new URLSearchParams(location.search).get('dev')==='1'?buildBadge(initial):null;
+  info?.(null,'checking');
   // The initial request and every update use the exact published snapshot.
   // A late initial response must never overwrite a newer version.
   readModelVersion(initial).then(version=>{state.fieldModel??=version})
@@ -207,6 +286,7 @@ export function watch(state,G){
   toggle.onclick=()=>{
     paused=!paused;
     display(paused?'Preview paused':status);
+    info?.(null,paused?'paused':'checking');
   };
   display();
 
@@ -252,6 +332,8 @@ export function watch(state,G){
         state.facadeFailed=false;
         queueUpdate('Façade change failed');
       }
+      info?.(v.id,v.newest?.state!=='served'?'build held':pending?'reload needed':
+        last!==v.id?'checking':last===initial?'same build':'preview checked');
       if(v.newest?.state!=='served'){
         if(controls())display((v.newest?.state==='held back'?'Preview held':'Waiting for build')+(pending?' · update pending':''));
         return;
@@ -269,8 +351,9 @@ export function watch(state,G){
       // Track the last inspected revision separately from the sticky manual
       // update. Later compatible changes still target their own snapshot.
       last=v.id;
-      if(!files){queueUpdate('Revision history unavailable');return}
+      if(!files){info?.(last,'reload needed',null);queueUpdate('Revision history unavailable');return}
       const result=await swap(files,v.id,state);
+      if(!paused)info?.(last,result.pending||pending?'reload needed':'preview checked',files);
       const label=result.changed.length?'Preview · '+result.changed.join(', ')+' · '+last:'Build '+last;
       if(result.pending||pending)queueUpdate(label);
       else{
@@ -278,6 +361,7 @@ export function watch(state,G){
         if(!paused&&!applying)display(status,!!result.changed.length);
       }
     }catch{
+      if(!paused)info?.(null,'unavailable');
       if(controls()&&!paused)display('Preview unavailable'+(pending?' · update pending':''));
     }finally{setTimeout(poll,document.hidden?10000:5000)}
   }

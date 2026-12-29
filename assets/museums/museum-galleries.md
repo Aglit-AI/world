@@ -73,12 +73,29 @@ The closed door centres, working hinges and passage ends use the same threshold 
 
 ## Musée du Louvre · Salle des États
 
-The [Louvre room guide](https://www.louvre.fr/en/explore/the-palace/from-the-mona-lisa-to-the-wedding-feast-at-cana) identifies Room 711, Denon wing, level 1. The portrait in its protective case faces Veronese’s banquet. The game uses a roughly 20 × 25 m room with dark walls, parquet, a gridded ceiling light, gilded frames and a curved visitor rail. The room proportions, hanging heights, rail positions and mouldings are estimates. The model simplifies the freestanding display into an end bay with a transparent cover. It omits other paintings and visitor queues.
+The [Louvre room guide](https://www.louvre.fr/en/explore/the-palace/from-the-mona-lisa-to-the-wedding-feast-at-cana) identifies Room 711, Denon wing, level 1. The portrait in its protective case faces Veronese’s banquet. The game uses a roughly 20 × 25 m room with dark walls, parquet, a gridded ceiling light, gilded frames and a curved visitor rail. The room proportions, hanging heights, rail positions and mouldings are estimates. The model simplifies the freestanding display into an end bay with a transparent cover. It omits many other paintings and visitor queues.
 
 | Installation ID | Catalogue and material | Width × height in metres | Local viewing point (X, Z) |
 | --- | --- | --- | --- |
 | `inv779` | [INV 779 · Mona Lisa / La Joconde](https://collections.louvre.fr/en/ark:/53355/cl010062370), Leonardo da Vinci, 1503–1519, oil on poplar | 0.534 × 0.794 panel, 0.77 × 1.01 with frame | (1.52, −7.8) |
 | `inv142` | [INV 142 · The Wedding Feast at Cana / Les Noces de Cana](https://collections.louvre.fr/en/ark:/53355/cl010064382), Paolo Caliari, known as Veronese, 1562–1563, oil on canvas | 9.94 × 6.77 canvas | (−1.2, 4.3) |
+| `inv147` | [INV 147 · Jupiter Hurling Thunderbolts at the Vices](https://collections.louvre.fr/ark:/53355/cl010064379), Paolo Veronese, 1553–1556, oil on canvas | 3.30 × 5.60 canvas, 4.055 × 6.37 framed | (−5.6, 0) |
+| `inv570` | [INV 570 · Paradise](https://collections.louvre.fr/ark:/53355/cl010064392), Jacopo Tintoretto, 1575–1600, oil on canvas | 3.62 × 1.43 canvas, 3.89 × 1.69 framed | (−6.2, −6.9) |
+| `inv138` | [INV 138 · Esther and Ahasuerus](https://collections.louvre.fr/ark:/53355/cl010061270), Paolo Veronese, 16th century, oil on canvas | 3.34 × 2.06 canvas, 3.535 × 2.255 framed (width estimated from vertical margins because the catalogue repeats the canvas width) | (6.1, 7.65) |
+| `inv137` | [INV 137 · Susanna and the Elders](https://collections.louvre.fr/ark:/53355/cl010061271), Paolo Veronese, possibly with Benedetto Caliari, 1500–1600, oil on canvas | 2.03 × 2 painted, 2.32 × 2.29 framed | (-7.18, 8.43) |
+| `inv402` | [INV 402 · The Adoration of the Shepherds with a Donor](https://collections.louvre.fr/ark:/53355/cl010061939), Palma Vecchio, 1520–1525, oil on canvas | 2.1 × 1.4 painted, 2.35 × 1.66 framed | (-6.14, 10.41) |
+| `inv818` | [INV 818 · The Adoration of the Christ Child with Three Angels](https://collections.louvre.fr/ark:/53355/cl010062367), Lorenzo Lotto, 1525–1550, oil on canvas | 2.37 × 1.5 painted, 2.61 × 1.77 framed | (7.1, -8.82) |
+| `inv139` | [INV 139 · Madonna and Child with Saint George, Saint Justina and a Benedictine Monk](https://collections.louvre.fr/ark:/53355/cl010066781), Paolo Veronese, c. 1554, oil on canvas | 0.99 × 1 painted, 1.272 × 1.27 framed | (8.05, 9.46) |
+| `rf2110` | [RF 2110 · Portrait of Vincenzo Cappello](https://collections.louvre.fr/ark:/53355/cl010059464), Palma Giovane, 1575–1600, oil on canvas | 0.91 × 1.17 painted, 1.315 × 1.565 framed | (7.99, 7.65) |
+| `inv125` | [INV 125 · A Mythological Couple](https://collections.louvre.fr/ark:/53355/cl010062331), Paris Bordon, 1550–1575, oil on canvas | 1.23 × 1.31 painted, 1.59 × 1.68 framed | (7.08, -1.51) |
+| `inv752` | [INV 752 · Jupiter and Antiope, known as the Pardo Venus](https://collections.louvre.fr/ark:/53355/cl010062278), Titian, 1525–1550, oil on canvas | 3.85 × 1.96 painted, 4.26 × 2.31 framed | (-5.28, 5.03) |
+| `inv750` | [INV 750 · Saint Jerome in Penitence](https://collections.louvre.fr/ark:/53355/cl010062277), Titian, 1500–1600, oil on canvas | 1.02 × 0.8 painted, 1.34 × 1.165 framed | (-8.03, 6.18) |
+| `inv742` | [INV 742 · Madonna and Child with Saints Stephen, Jerome and Maurice](https://collections.louvre.fr/ark:/53355/cl010066783), Titian, 1500–1525, oil on canvas | 1.39 × 1.125 painted, 1.71 × 1.432 framed | (-7.95, 3.94) |
+| `inv148` | [INV 148 · Saint Mark Crowning the Theological Virtues](https://collections.louvre.fr/ark:/53355/cl010064381), Paolo Veronese, 1553–1556, oil on canvas | 3.17 × 3.3 painted, 3.6 × 3.74 framed | (5.24, -3.64) |
+| `inv748` | [INV 748 · The Crowning with Thorns](https://collections.louvre.fr/ark:/53355/cl010064395), Titian, 1540–1543, oil on poplar | 1.8 × 3.03 painted, 2.14 × 3.39 framed | (7.78, -3.64) |
+| `inv146` | [INV 146 · The Pilgrims at Emmaus](https://collections.louvre.fr/ark:/53355/cl010067589), Paolo Veronese, 16th century, oil on canvas | 4.16 × 2.42 canvas, 4.5 × 2.76 framed | (5.7, 1.79) |
+
+The paintings on the left when facing the Mona Lisa face +X. Esther, the pilgrims, Saint Mark and The Crowning with Thorns face −X across the gallery. Their sequence follows [the gallery views](https://www.kunstbeziehung.de/work.php?wCode=6490c81cea058). On the [Wedding Feast](https://www.louvre.fr/decouvrir/le-palais/de-la-joconde-aux-noces-de-cana) side of the room, RF 2110 and INV 139 occupy the centre and right positions below Esther, following the gallery photographs. RF 2110 follows the Louvre dating. INV 139 uses the approximate commission date in its collection history. INV 125 retains its gilt oval surround between the Crowning and the pilgrims. The upper works INV 125, INV 148, INV 402 and INV 752 have distinct viewing points farther from the wall. The frame sizes for INV 137, INV 748 and INV 752 are estimates. INV 818 faces +Z to the right of the portrait. Its texture excludes the photographed frame. INV 402 follows the Louvre dating of about 1520–1525. For INV 748 the date range follows the Louvre’s account of the commission. The model estimates the offsets, mounting heights and moulding profiles.
 
 These dimensions follow the collection records. The portrait faces +Z and the banquet faces −Z. The framing camera allows a close reading of the portrait without moving the visitor inside the rail. Turning around reveals the scale difference between the paintings. The images fit the painted surfaces. No painted edge shadow is added to either reproduction. The reduced reproductions and game lighting limit fine detail and colour accuracy.
 
@@ -87,7 +104,27 @@ These dimensions follow the collection records. The portrait faces +Z and the ba
 * [inv779.jpg](inv779.jpg) uses the 500 × 745 px version of [Leonardo da Vinci, Mona Lisa, C2RMF retouched, Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Mona_Lisa,_by_Leonardo_da_Vinci,_from_C2RMF_retouched.jpg). Source image by the Centre de recherche et de restauration des musées de France (C2RMF). Dcoetzee cropped and adjusted levels and released the retouching into the public domain.
 * [inv142.jpg](inv142.jpg) uses the 960 × 646 px version of [Paolo Veronese, The Marriage at Cana (1563), Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Veronese,_The_Marriage_at_Cana_%281563%29.jpg). The file record credits the Musée du Louvre website as the source.
 
-Both Commons records identify the paintings as public domain and classify their faithful reproductions as PD-Art. See [Wikimedia Commons guidance on local differences in reuse rights](https://commons.wikimedia.org/wiki/Commons:Reuse_of_PD-Art_photographs). These credits apply to the two specified files. The museum guides and collection pages provide research references only.
+* [inv147.jpg](inv147.jpg) uses the public domain reproduction on [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Veronese_-_Jupiter_foudroyant_les_Vices%2C_INV_147.jpg).
+* [inv570.jpg](inv570.jpg) uses the public domain reproduction on [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Tintoretto_-_Le_Couronnement_de_la_Vierge%2C_dit_Le_Paradis%2C_INV_570_%3B_MR_501.jpg).
+
+* [inv138.jpg](inv138.jpg) uses the public domain reproduction on [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Veronese_-_Esther_et_Assu%C3%A9rus%2C_INV_138_%3B_MR_387.jpg).
+* [inv146.jpg](inv146.jpg) uses the public domain reproduction on [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Veronese_-_Les_P%C3%A8lerins_d%27Emma%C3%BCs%2C_INV_146_%3B_MR_385.jpg).
+
+* [inv752.jpg](inv752.jpg) uses the public domain reproduction on [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Jupiter_et_Antiope%2C_dit_aussi_La_V%C3%A9nus_du_Pardo_-_Titien_-_Mus%C3%A9e_du_Louvre_Sculptures_INV_752_%3B_MR_521.jpg).
+* [inv750.jpg](inv750.jpg) uses the public domain reproduction on [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Tiziano%2C_san_girolamo_penitente.jpg).
+* [inv742.jpg](inv742.jpg) uses the public domain reproduction on [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:La_Vierge_%C3%A0_l%27Enfant_avec_saint_%C3%89tienne%2C_saint_J%C3%A9r%C3%B4me_et_saint_Maurice_-_Titien_-_Mus%C3%A9e_du_Louvre_Peintures_INV_742.jpg).
+* [inv148.jpg](inv148.jpg) uses the public domain reproduction on [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Veronese_-_Saint_Marc_couronnant_les_Vertus_th%C3%A9ologales%2C_INV_148.jpg).
+* [inv748.jpg](inv748.jpg) uses the public domain reproduction on [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Titian_-_Christ_crowned_with_Thorns_-_Louvre.jpg).
+
+* [inv137.jpg](inv137.jpg) uses the public domain reproduction on [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Suzanne_et_les_Vieillards_-_Paolo_Caliari%2C_dit_Veronese_-_Mus%C3%A9e_du_Louvre_Peintures_INV_137_%3B_MR_388.jpg).
+* [inv402.jpg](inv402.jpg) uses the public domain reproduction on [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Palma_Vecchio_-_L%27Adoration_des_bergers_avec_une_donatrice%2C_1584%2C_INV_402.jpg).
+* [inv818.jpg](inv818.jpg) uses the public domain reproduction on [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Lotto%2C_sacra_famiglia.jpg).
+
+* [inv139.jpg](inv139.jpg) uses the public domain reproduction on [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Veronese_-_Vierge_%C3%A0_l%27Enfant_avec_saint_Georges_et_sainte_Justine_pr%C3%A9sentant_un_b%C3%A9n%C3%A9dictin_agenouill%C3%A9%2C_INV_139_%3B_MR_392.jpg).
+* [rf2110.jpg](rf2110.jpg) uses the public domain reproduction on [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Palma_il_Giovane_-_Portrait_of_Vincenzo_Cappello_-_WGA16925.jpg).
+* [inv125.jpg](inv125.jpg) uses the public domain reproduction on [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Un_couple_mythologique_-_Paris_Bordon_-_Mus%C3%A9e_du_Louvre_Peintures_INV_125_%3B_MR_76.jpg).
+
+All seventeen Commons records identify the paintings as public domain and classify their faithful reproductions as PD-Art. See [Wikimedia Commons guidance on local differences in reuse rights](https://commons.wikimedia.org/wiki/Commons:Reuse_of_PD-Art_photographs). These credits apply to the seventeen specified files. The museum guides and collection pages provide research references only.
 
 ## Smithsonian National Museum of Natural History · Deep Time
 

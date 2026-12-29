@@ -67,7 +67,15 @@ function typingInField() {
   return tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable === true;
 }
 function press(name) { pressed[name] = true; }
+// A tap still dodges immediately. A second press during that dodge
+// commits to a sprint without needing to hold the button down.
+let sprintLatched = false, lastSprintTap = -Infinity;
+function resetSprint() {
+  sprintLatched = false;
+  lastSprintTap = -Infinity;
+}
 function releaseAll() {
+  resetSprint();
   for (const k in keys) delete keys[k];
   for (const b of BUTTONS) { kbm[b] = false; }
   dragButtons = 0; edgeLook = cursorX = cursorY = 0;
@@ -355,7 +363,7 @@ export function init(ctx) {
   document.addEventListener('pointerlockchange', onLockChange, passive);
   document.addEventListener('pointerlockerror', onLockError, passive);
   // Leaving play (menu, dialogue, death, title) must never leave a button stuck down.
-  on('mode:changed', () => { kbm.attack = false; G.intent.attackHeldT = 0; dragButtons = 0; edgeLook = cursorX = cursorY = 0; });
+  on('mode:changed', () => { resetSprint(); kbm.attack = false; G.intent.attackHeldT = 0; dragButtons = 0; edgeLook = cursorX = cursorY = 0; });
 }
 
 /** Fill G.intent from every device. Called first thing each frame in every mode. */
@@ -366,6 +374,7 @@ export function update(dt) {
   // --- movement: keyboard + touch stick + left stick, clamped to the unit circle
   let mx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
   let mz = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
+  const keyboardMove = mx !== 0 || mz !== 0;
   mx += stickX + padState.lx;
   mz += stickY - padState.ly;
   const len = Math.hypot(mx, mz);
@@ -403,7 +412,30 @@ export function update(dt) {
   if(it.boost&&!navigating&&len<=.05&&!virt.jump&&!pad.jump)it.moveZ=1;
   if(navigating&&keyBoost&&keys.KeyW&&!mx&&mz>0)it.moveZ=0;
   it.jumpHeld=!!(virt.jump||pad.jump||kbm.jump&&!powered);
-  it.sprint=held('sprint')||it.boost;
+  const onFoot = G.mode === 'play' && !G.uiHold && !ride && !powered &&
+    !G.player.shape && G.player.grounded && !G.sys.real?.ski?.riding && !typingInField();
+  let consumeDash = false;
+  if (!onFoot || len <= 0.2 || G.player.stamina <= 0) {
+    resetSprint();
+  } else if (pressed.sprint) {
+    const now = nowMs();
+    if (sprintLatched || now - lastSprintTap <= 330) {
+      sprintLatched = !sprintLatched;
+      lastSprintTap = -Infinity;
+      consumeDash = true;
+    } else lastSprintTap = now;
+  }
+  it.sprint = it.boost || sprintLatched || (held('sprint') && !consumeDash);
+  if (onFoot && !it.sprint && len > 0) {
+    // Plain WASD and arrows walk. Hold comma to jog. Keep the inner
+    // half of each analog stick for walking, including diagonals.
+    const walk = 1.2 / C.WALK_SPEED;
+    const amount = Math.min(1, len);
+    const pace = keyboardMove && !keys.Comma ? walk * amount : amount <= 0.5
+      ? 2 * amount * walk : walk + (2 * amount - 1) * (1 - walk);
+    it.moveX *= pace / amount;
+    it.moveZ *= pace / amount;
+  }
   const atk = held('attack');
   it.attackReleased = it.attackHeld && !atk;
   it.attackHeld = atk;
@@ -411,7 +443,7 @@ export function update(dt) {
 
   // --- edges (true for this one frame)
   it.jump = pressed.jump && !(powered && !virt.jump && !pad.jump);
-  it.dash = pressed.sprint;
+  it.dash = pressed.sprint && !consumeDash;
   it.attack = pressed.attack;
   if (pressed.attack && !atk) it.attackReleased = true;   // tap shorter than a frame
   it.skill = pressed.skill;

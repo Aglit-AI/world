@@ -9,7 +9,7 @@ import {defaultLiftBanks} from '../submaps/liftReview.js';
 // Host door yaw sets world rotation. Car geometry and travel are estimates.
 const doe='https://www.lib.berkeley.edu/sites/default/files/doe-floorplan-allfloors.pdf';
 const stacks='https://www.lib.berkeley.edu/sites/default/files/stacks-allfloors.pdf';
-export const building='cal-doe-main', revision=19, rise=5.2, shaft=[58.68550845,-14.36794008];
+export const building='cal-doe-main', revision=20, rise=5.2, shaft=[58.68550845,-14.36794008];
 // Inverse Doe transform of the surveyed circular light at (-107.21,-80.62).
 const [sx,sz]=shaft,landingZ=sz+6;
 const room=(name,x,z,w,d,kind='room')=>({name,x,z,w,d,kind});
@@ -225,12 +225,20 @@ for(const f of plans.slice(2)){
  amenity(f,'study-egress','emergency','Study rooms',51,0,{emergencyOnly:true});
  if(f.id==='C')amenity(f,'study-print','printer','East',44,-16);
  if(f.id==='C'){
-  // Moffitt's current playable excerpt stops at the café. Preserve the
-  // visitor-map connection without routing into Gardner's west wall.
+  // The two library sheets agree on C ↔ F3. Registration, turn and
+  // gradient fit the built game endpoints, not a measured tunnel.
   const moffitt='https://www.lib.berkeley.edu/sites/default/files/moff-allfloors.pdf#page=2';
   f.sources=[stacks,moffitt];
-  amenity(f,'moffitt-link','passage','Moffitt · Floor 3 (map only)',-36,-16,
-    {outdoors:false,planOnly:true,source:moffitt});
+  const link={estimated:true,confidence:.32,source:stacks+'#page=3',sources:[stacks+'#page=3',moffitt],
+    reason:'Connection documented on both sheets. Bend and grade inferred from mounted thresholds.'};
+  // One passage from the C opening to the F3 reveal. Trace the actual
+  // chamfer and keep the two changes of direction free of door stripes.
+  const outline=[[-75.36637,-26.68],[-40.5,-26.68],[-40.5,-17.4],[-36,-17.4],
+   [-36,-14.6],[-43.5,-14.6],[-43.5,-21.4],[-46,-23.88],[-75.36637,-23.88]];
+  f.rooms.push({...room('',-75.36637,-26.68,39.36637,12.08,'hall'),...link,visitRings:[outline]});
+  f.doors.push([-36,-16,0,2.8],[-75.36637,-25.28,0,2.8]);
+  amenity(f,'moffitt-link','passage','Moffitt · Floor 3',-36,-16,
+    {...link,outdoors:false,planOnly:false,source:moffitt});
  }
 }
 for(const f of plans)for(const p of f.features){

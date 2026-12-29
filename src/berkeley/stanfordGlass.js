@@ -11,13 +11,13 @@ const jewels=['#497999','#e6b564','#863b33','#517f79','#815173','#dfbd83'];
 // Synchronous, fixed-size geometry batches. A freshly streamed block is
 // renderable immediately, including a capture taken in the same JS turn.
 const batches=new WeakMap();
-function batch(T,parent,stained){
+function batch(T,parent,stained,vertices){
   let groups=batches.get(parent);
   if(!groups)batches.set(parent,groups=new Map());
   const live=groups.get(stained);
   // Leave enough room for a whole lancet in each buffer.
   const capacity=6144;
-  if(live&&live.count()+252<=capacity)return live;
+  if(live&&live.count()+vertices<=capacity)return live;
   const geo=new T.BufferGeometry();
   const mat=new T.MeshStandardMaterial({vertexColors:true,transparent:true,
     opacity:stained?.76:.29,roughness:stained?.35:.19,depthWrite:false,
@@ -59,6 +59,35 @@ function batch(T,parent,stained){
   return out;
 }
 
+// Three apse lights, as viewed from the crossing (Ron Henggeler, 2024).
+// https://www.ronhenggeler.com/Newsletters/2024/2.6/2.6.2024/7.jpg
+// Original small panes form the red/amber border, sky, cross and rays.
+// The story panels are interpretations, not measured cartoons.
+function lancetTone(scene,j,k){
+  const x=k-6,h=j-1,d=Math.abs(x),u=(j*3+k*7)%5;
+  if(!j||j===20||!k||k===12)return ['#e6b458','#9b283a','#3079ae','#de733c','#faf2ca'][u];
+  if(j===1)return '#fff1cb';
+  const ivory='#fff4d9',amber='#e8ac47',blue='#315996';
+  if(scene==='cross'){
+    if(h===15&&d<5||x===0&&h>4)return '#653a23';
+    if(h===13&&d<2)return amber;
+    if(h===14&&d<5||d===1&&h<13&&h>=7)return ivory;
+  }else if(scene==='star'){
+    if(h===15&&d<4||x===0&&h>11||d===1&&Math.abs(h-15)===1)return ivory;
+    if(h>=6&&h<=8&&d<4)return h===8?ivory:amber;
+  }else if(scene==='rays'){
+    if(h===14&&d<=4||h>9&&h<17&&d<2)return ivory;
+    if(h>8&&(d+h)%4===0)return amber;
+  }else if(h>6&&d+Math.abs(h-12)===4)return amber;
+  if(h<7||h<10&&d>2){
+    if(h===6&&d===3||h===9&&d===4)return '#ffd792';
+    if(h<4)return ['#387471','#829663','#c48647','#467069','#805238'][u];
+    return x>0?['#8e243c','#b54637','#f5c375'][u%3]:[blue,'#578dc0','#e7eff3'][u%3];
+  }
+  if(h>15||h===8)return [ivory,'#a4cae2','#e5d2bc','#92bed3','#e8c575'][u];
+  return [blue,'#3b79ad','#43689b','#5397a4','#6589b9'][u];
+}
+
 function elevation(kit,lights,stained,upper=false){
   if(!lights.length)return false;
   const {T,parent,base,top,x,z,u,v,l,quad,i}=kit;
@@ -71,7 +100,8 @@ function elevation(kit,lights,stained,upper=false){
   const foot=upper?base:base-9;
   let cursor=0;
   for(const [index,light] of lights.entries()){
-    const panes=batch(T,parent,stained);
+    const picture=stained&&!upper;
+    const panes=batch(T,parent,stained,picture?36+13*21*6:252);
     const {a,r,low,high,timber}=light,start=panes.count();
     const left=a-r,right=a+r;
     stone(cursor,left,foot,top);
@@ -108,7 +138,7 @@ function elevation(kit,lights,stained,upper=false){
         panes.triangle(p(a,spring,plane),arc(j,plane),arc(j+1,plane),jewels[(j+index)%6]);
       }
     }
-    const rows=light.ten?(timber?1:2):stained?6:timber?1:3,cols=light.ten?1:stained?3:2;
+    const rows=light.ten?(timber?1:2):picture?21:stained?6:timber?1:3,cols=light.ten?1:picture?13:stained?3:2;
     for(let j=0;j<rows;j++){
       const split=light.ten&&!timber;
       const y=split?(j?base+2.80:low):low+(spring-low)*j/rows;
@@ -116,7 +146,10 @@ function elevation(kit,lights,stained,upper=false){
       for(let k=0;k<cols;k++){
         const a0=left+2*r*k/cols,a1=left+2*r*(k+1)/cols;
         const A=p(a0,y,plane),B=p(a1,y,plane),C=p(a1,h,plane),D=p(a0,h,plane);
-        if(stained){
+        if(picture){
+          const tone=lancetTone(light.scene,j,k);
+          panes.triangle(A,B,C,tone);panes.triangle(A,C,D,tone);
+        }else if(stained){
           const O=p((a0+a1)/2,(y+h)/2,plane);
           const tone=(j+k+index)%6;
           panes.triangle(A,B,O,jewels[tone]);panes.triangle(B,C,O,jewels[(tone+1)%6]);
@@ -125,9 +158,10 @@ function elevation(kit,lights,stained,upper=false){
           panes.triangle(A,B,C,'#88aabd');panes.triangle(A,C,D,'#88aabd');
         }
       }
-      frame(a,h,2*r,stained?.037:.075);
+      if(!picture||j%5===0)frame(a,h,2*r,stained?.037:.075);
     }
     for(let k=0;k<=cols;k++){
+      if(picture&&k!==0&&k!==cols)continue;
       const stile=left+2*r*k/cols;
       if(light.ten&&!timber){
         frame(stile,(low+base+2.58)/2,.081,base+2.58-low);
@@ -188,11 +222,22 @@ export function quadElevation(b,kit){
         a:Math.abs(d-a),r:1.28,low:base+1.79,high:base+6.45
       })).sort((p,q)=>p.a-q.a),true);
     }
+    // Windows above the gallery seats. Glaze the same wall opening
+    // rather than crossing the balcony floor with a tall pane.
+    if(near(Math.abs(offset(x,z)),22)&&near(l,6.3)&&near(Math.min(a,end),34.7)){
+      return elevation(kit,[1.15,3.15,5.15].map(t=>({
+        a:t,r:.69,low:base+4.93,high:base+7.28
+      })),true);
+    }
     // The faceted apse is built from steps in the surveyed floor plan.
     // Register each light on its wall instead of floating in front of it.
     if(near(a,end)&&((near(a,57)&&near(l,6))||(near(a,55)&&near(l,2)))){
       const windows=near(l,6)?[1,3,5]:[1];
-      return elevation(kit,windows.map(a=>({a,r:.76,low:base+1.3,high:base+6.75})),true);
+      return elevation(kit,windows.map(t=>{
+        const east=offset(x,z)+(offset(u,v)-offset(x,z))*t/l;
+        return {a:t,r:.76,low:base+3.19,high:base+6.75,
+          scene:l<3?'border':east>1?'rays':east< -1?'star':'cross'};
+      }),true);
     }
   }
   if(l<12||inner&&l<52)return false;

@@ -252,15 +252,82 @@ function actionData(heroId, anim, type) {
 }
 const _t2 = makePose(), _t3 = makePose();
 
+// One side of a stride, sampled from contact through push-off and recovery.
+// Angles in degrees in the hip, knee and ankle frames. Both sides trace the
+// same arc, half a stride apart, even when the source clip favours one leg.
+const sprintArms = new Float32Array(18);
+const jogThigh = [-43, -34, -11, 14, 25, 15, -9, -36, -58, -66, -62, -51];
+const jogKnee  = [ 23,  34,  27, 12, 23, 54, 81,  91,  81,  61,  40,  26];
+const jogAnkle = [  8, -10, -19, -8,  7, 12,  7,   1,  -7,  -5,   5,  12];
+function strideAngle(keys, phase) {
+  const n = keys.length, u = (phase - Math.floor(phase)) * n;
+  const i = Math.floor(u), t = u - i;
+  const a = keys[(i+n-1)%n], b = keys[i], c = keys[(i+1)%n], d = keys[(i+2)%n];
+  return (b + 0.5*t*((c-a) + t*((2*a-5*b+4*c-d) + t*(3*(b-c)+d-a)))) * Math.PI / 180;
+}
+// Keep touchdown aligned with the jog. At speed the heel folds under
+// the hip earlier, leaving time for a high knee and a downward strike.
+const dashThigh = [-43, -34, -11, 14, 27, 12, -22, -61, -83, -86, -72, -54];
+const dashKnee  = [ 23,  34,  27, 12, 27, 69, 107, 117, 101,  75,  43,  25];
+const dashAnkle = [  8, -10, -19, -8, 10, 21,  15,   6,  -2,  -7,   0,   9];
+function sprintLeg(p, j, phase, side, sprint) {
+  const thigh = lerp(0.84 * strideAngle(jogThigh, phase), strideAngle(dashThigh, phase), sprint);
+  const knee = lerp(0.86 * strideAngle(jogKnee, phase), strideAngle(dashKnee, phase), sprint);
+  euler(p.q[j], thigh, 0, side * 0.035);
+  p.q[j+1].setFromAxisAngle(X, knee);
+  p.q[j+2].setFromAxisAngle(X, lerp(strideAngle(jogAnkle, phase), strideAngle(dashAnkle, phase), sprint));
+}
 /** Walk / jog / sprint mix at `cyc` strides (0 = left heel strike), into T. */
 function sampleGait(sk, cyc, run, sprint, T) {
   const m = sk.moves, W = sk.set.walk;
   if (run < 0.999) sample(m, W, (cyc + 0.03) * m.clips[W].dur, T);
-  if (run > 0.001) { sample(m, 'jog', (cyc + 0.035) * m.clips.jog.dur, _t2); if (run < 0.999) mixPose(T, _t2, run); else copyPose(T, _t2); }
-  // Retain a little of the jog's relaxed reach even at top speed. The stride
-  // calibration below samples this same mix to keep foot travel in sync.
-  sprint *= 0.88;
-  if (sprint > 0.001) { sample(m, 'sprint', (cyc + 0.055) * m.clips.sprint.dur, _t2); mixPose(T, _t2, sprint); }
+  if (run > 0.001) {
+    runningPose(sk, cyc, sprint);
+    balanceStride(_t2, cyc, sprint);
+    if (run < 0.999) mixPose(T, _t2, run);
+    else copyPose(T, _t2);
+  }
+
+}
+// One continuous gait from jog through sprint. Keep both feet on the same
+// contact clock instead of blending clips with different footfall timings.
+function runningPose(sk, cyc, sprint) {
+  const m = sk.moves;
+  // Move through stance more quickly than recovery. The sole then travels
+  // farther per cycle without speeding up the swing of the arms and legs.
+  const step = cyc + (0.039 + 0.005 * sprint) * Math.sin(2 * TAU * (cyc - 0.09));
+  sample(m, 'sprint', (cyc + 0.055) * m.clips.sprint.dur, _t2);
+  // The opposite hand drives forward as each thigh rises. Keep the
+  // elbow close to the ribs and open it slightly behind the body.
+  const drive = (0.68 + 0.62 * sprint) * Math.cos(TAU * (cyc - 0.33 + 0.035 * sprint));
+  sprintArms[ALX] = 0.03 + 0.08 * sprint + 0.69 * drive;
+  sprintArms[ARX] = 0.03 + 0.08 * sprint - 0.69 * drive;
+  sprintArms[ALZ] = sprintArms[ARZ] = 0.16;
+  sprintArms[EL] = 1.36 + 0.23 * drive;
+  sprintArms[ER] = 1.36 - 0.23 * drive;
+  carryArm(sprintArms, true, _t2);
+  carryArm(sprintArms, false, _t2);
+  sprintLeg(_t2, LUL, step, 1, sprint);
+  sprintLeg(_t2, RUL, step + 0.5, -1, sprint);
+  // One compression per footfall. Terrain contact is solved after blending.
+  _t2.hy = 0.968 - (0.026 + 0.01 * sprint) * Math.cos(2 * TAU * (cyc - 0.075));
+}
+// Center the weight over the supporting foot, keeping the gaze level.
+// Drive the trunk from one periodic curve. The old sprint clip twists the
+// two chest bones in the same direction and tilts both shoulders with them.
+function balanceStride(p, cyc, sprint) {
+  const angle = TAU * cyc, weight = Math.sin(angle + 0.37);
+  const swing = Math.cos(angle + 0.56);
+  const pitch = 0.09 + 0.095 * sprint;
+  const twist = swing * (0.19 + 0.065 * sprint);
+  const roll = weight * 0.036;
+  p.hx = weight * 0.011;
+  euler(p.q[HIPS], pitch, -0.042 * swing, -roll, 'YXZ');
+  euler(p.q[SPINE], 0.025, twist * 0.24, roll * 0.65);
+  euler(p.q[CHEST], 0.077, twist * 0.45, roll * 0.35);
+  euler(p.q[UCHEST], 0.025, twist * 0.31, roll * 0.35);
+  euler(p.q[NECK], -pitch * 0.38, -twist * 0.38, -roll * 0.16);
+  euler(p.q[HEAD], -pitch * 0.62 - 0.085, -twist * 0.46, -roll * 0.19);
 }
 /** Metres this body really covers per stride for a gait mix: the median backward speed of whichever sole is on the ground. */
 function strideLength(sk, run, sprint) {
@@ -297,7 +364,7 @@ function evaluate(sk, dt, move01) {
     // one stride clock (h.phase) drives all three gaits, so they blend without the feet crossing
     const speed = move01 * C.SPRINT_SPEED || (a === 'walk' ? 1.4 : a === 'sprint' ? C.SPRINT_SPEED : C.WALK_SPEED);
     const fresh = sk.gaitAge > 0.1, k = fresh ? 1 : 1 - Math.exp(-9 * dt);
-    sk.gRun = lerp(sk.gRun, smooth(1.7, 3.6, speed), k);
+    sk.gRun = lerp(sk.gRun, smooth(1.85, 3.6, speed), k);
     const drive = a === 'sprint' ? smooth(C.WALK_SPEED, C.SPRINT_SPEED, speed) : 0;
     sk.gSprint = fresh ? drive : damp(sk.gSprint, drive, 18, dt);
     sk.gaitAge = 0;
@@ -344,6 +411,14 @@ function evaluate(sk, dt, move01) {
     T.hy += (C.SWIM_DEPTH - 0.2) / (sk.hipH * sk.scale * (sk.stature || 1)) + 0.03; air = true;   // the clips have the water line at the root, the controller at chest height
   } else {                                                                     // glide, climb, dash, plunge, wave, anything new
     proc = true; carryPose(h, ch, T);
+    if (a === 'ride') {
+      // Clear the rounded flank by turning the knees outward. Keep the
+      // thigh axes fixed so both knees stay planted against the saddle.
+      T.q[LUL].multiply(_q1.setFromAxisAngle(Y, -0.32));
+      T.q[RUL].multiply(_q1.setFromAxisAngle(Y, 0.32));
+      T.q[LLL].setFromAxisAngle(X, ch[KL] * 0.88);
+      T.q[RLL].setFromAxisAngle(X, ch[KR] * 0.88);
+    }
     air = a === 'launch' || a === 'glide' || a === 'climb' || a === 'plunge' || a === 'dash' || a === 'sit' || a === 'rest' || a === 'ride' || a === 'hang' || a === 'vault' || a === 'pull'; T.stick = air ? 0 : 1;
     if (a === 'ride' || a === 'sit') T.hy *= h.hipY / (sk.hipH * sk.scale * (sk.stature || 1));     // the seat is a height in metres: longer legs must not lift the hips off it
     hold = armed ? 1 : 0;

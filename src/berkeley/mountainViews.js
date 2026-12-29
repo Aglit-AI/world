@@ -1,5 +1,6 @@
 // Approximate snowy-season limits in metres. Keep these local to each
 // massif. Lava is illustrative scenery, independent of eruption reports.
+import {iranRelief} from './iranRelief.js';
 const peaks=[
   ['Mont Blanc',45.8326,6.8652,3100,7000,'alps chamonix france italy monte bianco'],
   ['Matterhorn',45.9763,7.6586,3050,5200,'alps zermatt switzerland cervino'],
@@ -24,6 +25,7 @@ export const mountainViews=[
 
 // Surface sampling runs per vertex. Project only once per map recenter.
 export function mountainCover(frame,ground){
+  const iran=iranRelief(frame);
   let ox,oz,span,near;
   return (x,z,y,slope)=>{
     if(ox!==frame.ox||oz!==frame.oz||span!==frame.span){
@@ -35,6 +37,8 @@ export function mountainCover(frame,ground){
         return {a,b,line,r};
       }).filter(p=>Math.abs(p.a)<50000&&Math.abs(p.b)<50000);
     }
+    const cover=iran.cover(x,z,y,slope,ground);
+    if(cover)return cover;
     for(const {a,b,line,r} of near){
       const d2=((x-a)**2+(z-b)**2)/(r*r);
       if(d2>=1)continue;

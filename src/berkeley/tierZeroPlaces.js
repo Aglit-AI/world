@@ -17,8 +17,10 @@ export const reviewedPlaces=published.filter(p=>{
 let pending;
 export function artistPlaces(){
   return pending??=Promise.allSettled([
+    import('./tierZeroMcMaster.js'),
     import('./tierZeroTaiwan.js'),
     import('./tierZeroAmazon.js'),
+    import('./tierZeroIran.js'),
     import('./tierZeroMonuments.js'),
     import('./tierZeroStanford.js'),
     import('./tierZeroCaltech.js'),
@@ -28,6 +30,7 @@ export function artistPlaces(){
     import('./tierZeroDavis.js'),
     import('./tierZeroUsc.js'),
     import('./tierZeroOffices.js'),
+    import('./rubyHill.js'),
   ]).then(results=>{
     const rows=new Map();
     for(const result of results){

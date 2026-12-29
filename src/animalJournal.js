@@ -140,6 +140,10 @@ export function fieldGuide(host, tab, entries, selection, openRegion, visitArt) 
       const {foodFigure}=await import('./foodModels.js');
       return stage.isConnected ? foodFigure(entry.id,true) : undefined;
     } : fossils ? async () => {
+      if(entry.id==='bio-skull'){
+        const {skullPair}=await import('./berkeley/koshlandSkulls.js');
+        return stage.isConnected ? skullPair() : undefined;
+      }
       const { specimenFigure } = entry.id.startsWith('ucmp-')
         ? await import('./berkeley/wallaceAtrium.js') : await import('./berkeley/deepTime.js');
       return stage.isConnected ? specimenFigure(entry.id) : undefined;

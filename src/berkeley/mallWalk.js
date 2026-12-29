@@ -132,7 +132,8 @@ function aisleTiles(mesh,mall,axis){
 
 function build(mall,frame,origin,ground){
   const {level,ox,oz,project,paths,spawn}=mallCorridor(mall,frame);
-  const floor=ground(ox,oz)-5,group=new T.Group(),store=createStore();
+  const access=mall.access,roof=access?9:6;
+  const floor=ground(ox,oz)-(access?.rise??5),group=new T.Group(),store=createStore();
   group.position.set(origin.x+ox,origin.y+floor,origin.z+oz);
   group.name=mall.name;
   // Square overlap is useful at turns, but would carry the floor two
@@ -147,24 +148,53 @@ function build(mall,frame,origin,ground){
     q.rz=Math.abs(q.s)*q.h+Math.abs(q.c)*q.r;
     for(const dir of [-1,1]){
       if(!(dir<0?q.start:q.end))continue;
-      limits.push({x:q.x+dir*q.h*q.c,z:q.z+dir*q.h*q.s,name:'Draft ends here',limit:true});
+      limits.push({x:q.x+dir*q.h*q.c,z:q.z+dir*q.h*q.s,name:mall.storefront?mall.name:'Draft ends here',limit:true});
     }
   }
   const walls=perimeter(paths),kit=miniature(),slab=kit.box;
   const bounds=new T.Box2();
+  const stair=access&&paths.find(q=>q.start&&Math.hypot(q.x-q.c*q.h,q.z-q.s*q.h)<.05);
+  const along=(x,z)=>x*stair.c+z*stair.s;
+  const across=(x,z)=>z*stair.c-x*stair.s;
+  if(access){
+    access.build({kit,c:stair.c,s:stair.s});
+    limits.splice(0,limits.length,...limits.filter(p=>Math.hypot(p.x,p.z)>1));
+  }
   for(const {x,z,c,s,h,r,rx,rz} of paths){
     bounds.expandByPoint(new T.Vector2(x-rx,z-rz));
     bounds.expandByPoint(new T.Vector2(x+rx,z+rz));
     const yaw=Math.atan2(-s,c);
     for(let i=r-h+1;i<h-r;i+=5){
-      slab('#fff9d9',x+c*i,5.94,z+s*i,.45,.1,Math.min(3,r),0,yaw);
-      slab('#aa8560',x+c*i,.004,z+s*i,.07,.008,.75,0,yaw);
+      const station=access&&Math.abs(across(x+c*i,z+s*i))<2&&along(x+c*i,z+s*i)<17;
+      slab('#fff9d9',x+c*i,station?8.94:5.94,z+s*i,.45,.1,Math.min(3,r),0,yaw);
+      if(!station)slab('#aa8560',x+c*i,.004,z+s*i,.07,.008,.75,0,yaw);
     }
   }
+  if(mall.storefront)bounds.expandByScalar(4);
   const size=bounds.getSize(new T.Vector2()),mid=bounds.getCenter(new T.Vector2());
   slab('#d7cec1',mid.x,-.1,mid.y,size.x+2,.2,size.y+2);
-  slab('#e3dad0',mid.x,6.1,mid.y,size.x+2,.2,size.y+2);
-  for(const {x,z,c,s,len} of walls){
+  if(!access)slab('#e3dad0',mid.x,roof+.1,mid.y,size.x+2,.2,size.y+2);
+  else{
+    // Cut a single shaft out of the B1 ceiling in stair coordinates.
+    const {c,s,r}=stair,yaw=Math.atan2(-s,c),extent=size.length()+10;
+    const panel=(left,right,near,far,y)=>{
+      const t=(left+right)/2,v=(near+far)/2;
+      slab('#e3dad0',t*c-v*s,y+.1,t*s+v*c,right-left,.2,far-near,0,yaw);
+    };
+    panel(-extent,extent,-extent,-r,6);
+    panel(-extent,extent,r,extent,6);
+    panel(-extent,0,-r,r,6);
+    panel(17,extent,-r,r,6);
+    panel(0,17,-r,r,roof);
+    slab('#e8e1d5',17*c,7.5,17*s,.15,3,r*2,0,yaw);
+  }
+  const solid=(x,z,w,d,yaw)=>store.add(box(group.position.x+x,group.position.z+z,w/2,d/2,yaw,-Infinity,Infinity,'smooth'));
+  for(const wall of walls){
+    const {x,z,c,s,len}=wall;
+    const approach=access&&along(x,z)<18&&along(x,z)>-1&&Math.abs(across(x,z))<2.1;
+    if(approach&&Math.hypot(x,z)<.2)continue;
+    if(approach)slab('#e8e1d5',x+.12*s,7.5,z-.12*c,len,3,.24,0,Math.atan2(-s,c));
+    if(!approach&&mall.storefront?.({wall,slab,solid,paths}))continue;
     const yaw=Math.atan2(-s,c),cx=x+.12*s,cz=z-.12*c;
     store.add(box(group.position.x+cx,group.position.z+cz,len/2+.02,.12,yaw,-Infinity,Infinity,'smooth'));
     slab('#305665',cx,3,cz,len+.02,6,.24,0,yaw);
@@ -182,28 +212,44 @@ function build(mall,frame,origin,ground){
     }
   }
   // Limit jumps without inserting a city-sized ceiling into every grid cell.
-  const ceiling=box(group.position.x+mid.x,group.position.z+mid.y,size.x/2+1,size.y/2+1,0,group.position.y+5.9,Infinity,'smooth');
+  const ceiling=box(group.position.x+mid.x,group.position.z+mid.y,size.x/2+1,size.y/2+1,0,group.position.y+roof-.1,Infinity,'smooth');
   const near=store.near;
-  store.near=(x,z,r,visit)=>{near(x,z,r,visit);visit(ceiling)};
+  const low=access?{...ceiling,lo:group.position.y+5.9}:ceiling;
+  store.near=(x,z,r,visit)=>{
+    near(x,z,r,visit);
+    visit(access&&contains(stair,x-group.position.x,z-group.position.z)?ceiling:low);
+  };
   const mesh=kit.mesh(group);
   // Indoor colour stays readable at night without lights or shadow passes.
   mesh.material.dispose();mesh.material=new T.MeshBasicMaterial({vertexColors:true});
   Object.assign(mesh.userData,{componentId:mall.id+'/b1-corridor',glass:false,
-    lightSource:null,sourceRevision:'b1-extent-1'});
+    lightSource:null,sourceRevision:access?'gate-8-1-v1':mall.storefront?'b1-shop-blocks-1':'b1-extent-1'});
   if(mall.tiledAisle)aisleTiles(mesh,mall,spawn.segment);
-  const labels=[...limits,{...spawn,name:mall.name}];
+  const labels=[...limits,access?{x:stair.c*16,z:stair.s*16,name:access.name}:{...spawn,name:mall.name}];
   // A surface marker can be directly above a solid B1 wall. Only
   // display it in the directory until its vertical connection is mapped.
   for(const item of mall.shops||[]){
     if(labels.length>=MAX_LABELS)break;
     // Directory pins alone do not establish a current storefront.
-    if(!item.guideNumber||item.approachOnly||item.level!==level||!item.name)continue;
+    if((!item.guideNumber&&!item.block)||item.approachOnly||item.level!==level||!item.name)continue;
     labels.push({...project(item.lat,item.lon),name:item.name});
   }
   const signs=signage(group,walls,labels,mall.id)||[];
-  const directory=signs.filter(({label})=>!label.limit&&label.name!==mall.name)
-    .map(({x,z,label})=>({x,z,name:label.name,kind:'shop',to:[],planOnly:true}));
-  return {group,store,paths,spawn,segment:spawn.segment,floor,ox,oz,mapLevel:level,directory};
+  const directory=signs.filter(({label})=>!label.limit&&label.name!==mall.name&&label.name!==access?.name)
+    .map(({x,z,label})=>({x,z,name:label.name,kind:'shop',to:[],planOnly:!mall.storefront}));
+  const result={group,store,paths,spawn,segment:spawn.segment,floor,ox,oz,mapLevel:level,directory};
+  if(access){
+    Object.defineProperty(result,'top',{get(){
+      const p=G.player.pos;
+      return contains(stair,p.x-group.position.x,p.z-group.position.z)?roof-.45:5.55;
+    }});
+    result.heightAt=(x,z)=>floor+(contains(stair,x,z)?access.height(along(x,z)):0);
+    result.floorAt=(u,v)=>result.heightAt(v,-u);
+    result.mapLevel='B1';
+    result.stair=stair;
+    result.directory.unshift({id:access.id+'-stairs',x:stair.c*14.2,z:stair.s*14.2,name:'',kind:'stairs',to:['F1']});
+  }
+  return result;
 }
 
 export function mallWalk(root,origin,district,ground,remember,arriveOutside){
@@ -242,7 +288,65 @@ export function mallWalk(root,origin,district,ground,remember,arriveOutside){
       remember();
       return true;
     }};
-  function leave(){
+  // Mount the street hood once for this map visit. Crossing its landing
+  // changes the active collision set, never the player's world position.
+  let portal=null;
+  function streetEntrance(mall){
+    const {frame}=district,access=mall.access;
+    const [a,b]=access.route(frame);
+    const [x,z]=frame.position(...a),[u,v]=frame.position(...b);
+    const yaw=Math.atan2(z-v,u-x),c=Math.cos(yaw),s=-Math.sin(yaw);
+    const kit=miniature(),store=createStore();
+    access.hood(kit);
+    const hood=kit.mesh(root);
+    hood.position.set(x,ground(x,z),z);
+    hood.rotation.y=yaw;
+    Object.assign(hood.userData,{componentId:access.id,glass:false,lightSource:null});
+    // In hood space the street lies on the negative X side.
+    signage(hood,[{x:-.1,z:0,c:0,s:1,len:3.7}],
+      [{x:0,z:0,name:mall.name+' · '+access.name}],access.id);
+    for(const side of [-1,1]){
+      store.add(box(origin.x+x+2*c-side*s*1.86,origin.z+z+2*s+side*c*1.86,2,.06,yaw));
+    }
+    store.add(box(origin.x+x+4*c,origin.z+z+4*s,.08,1.86,yaw));
+    const sources=G.sys.climb.solids.sources;
+    sources.push(store);
+    const landing=access.landingPlan(),streetPlans=[landing,access.lowerPlan()];
+    const deck=store.add(box(origin.x+x+1.1*c,origin.z+z+1.1*s,1.9,access.width/2,yaw,
+      origin.y+hood.position.y-.1,origin.y+hood.position.y,'floor',{fixedDeck:true,noGrip:true}));
+    // Keep the street marker present before and after the collision handoff.
+    // The upper half of the stair belongs to F1, the lower half to B1.
+    function entryMap(p){
+      const dx=p.x-origin.x-x,dz=p.z-origin.z-z;
+      const lateral=dz*c-dx*s,along=dx*c+dz*s;
+      const upper=along>=-.8&&along<=(room?8.6:3)&&Math.abs(lateral)<=access.width/2;
+      const y=upper?origin.y+hood.position.y:room?.group.position.y;
+      if(!room&&(!upper||Math.abs(p.y-y)>2.3))return;
+      const plans=room?(room.maps??=[landing,access.lowerPlan(room,c,s)]):streetPlans;
+      return {id:upper?'F1':'B1',name:mall.name,outline:true,room:mall.name,plans,
+        planAngle:Math.atan2(c,-s),x:lateral,z:-along,y};
+    }
+    portal={mall,hood,deck,entryMap,x,z,c,s,store,sources,off:on('player:teleport',leave)};
+    G.player.yaw=G.cam.yaw=Math.atan2(c,s);
+    emit('toast',{text:mall.note,kind:'info'});
+    return true;
+  }
+  function removeEntrance(){
+    if(!portal)return;
+    const {hood,sources,store,off}=portal;
+    off();
+    const i=sources.indexOf(store);
+    if(i>=0)sources.splice(i,1);
+    hood.removeFromParent();
+    for(const sign of hood.children){
+      sign.material.map?.dispose();sign.material.dispose();sign.geometry.dispose();
+    }
+    hood.geometry.dispose();hood.material.dispose();
+    portal=null;
+  }
+
+  function leave(){closeRoom();removeEntrance()}
+  function closeRoom(){
     if(!room)return;
     room.unsubscribe?.();
     room.release?.();
@@ -268,12 +372,17 @@ export function mallWalk(root,origin,district,ground,remember,arriveOutside){
   function enter(mall,create=build){
     if(!active)return false;
     leave();
+    if(mall.access)return streetEntrance(mall);
+    return openRoom(mall,create);
+  }
+  function openRoom(mall,create){
     const {pos,yaw}=G.player;
     const outside={x:pos.x,z:pos.z,yaw,pitch:G.cam.pitch,dist:G.cam.dist,indoors:G.env.indoors};
     const sources=G.sys.climb.solids.sources;
     remember();
     room=create(mall,district.frame,origin,ground);
     room.outside=outside;
+    if(portal)room.entryMap=portal.entryMap;
     room.slime=G.sys.pet?.companion();
     room.slimeVisible=room.slime?.fig.root.visible;
     G.env.indoors=true;
@@ -285,6 +394,10 @@ export function mallWalk(root,origin,district,ground,remember,arriveOutside){
     const {group,spawn}=room;
     G.three.scene.add(group);
     G.cam.pitch=room.pitch??.23;G.cam.dist=room.dist??3.6;
+    if(portal){
+      room.segment=room.paths.find(q=>contains(q,pos.x-group.position.x,pos.z-group.position.z))||spawn.segment;
+      return true;
+    }
     G.sys.player.teleport(group.position.x+spawn.x,group.position.z+spawn.z,spawn.yaw);
     room.unsubscribe=on('player:teleport',leave);
     exit.label=mall.gallery?mall.name:exit.prompt;
@@ -312,6 +425,22 @@ export function mallWalk(root,origin,district,ground,remember,arriveOutside){
     p.x=room.group.position.x+safeX;p.z=room.group.position.z+safeZ;
   }
   function update(x,z){
+    if(portal){
+      const {hood,x:a,z:b,c,s,mall}=portal;
+      const t=(x-a)*c+(z-b)*s,v=(z-b)*c-(x-a)*s;
+      if(!room){
+        if(Math.abs(t)>80||Math.abs(v)>80)return false;
+        hood.position.y=ground(a,b);
+        portal.deck.top=origin.y+hood.position.y;
+        portal.deck.lo=portal.deck.top-.1;
+        if(t<1.6||t>3.8||Math.abs(v)>1.76||
+           Math.abs(G.player.pos.y-origin.y-hood.position.y)>.6)return false;
+        openRoom(mall,build);
+      }else if(t<1&&t>-.6&&Math.abs(v)<1.86){
+        closeRoom();
+        return false;
+      }
+    }
     if(!room)return false;
     root.visible=false;
     G.env.indoors=true;
@@ -343,5 +472,9 @@ export function mallWalk(root,origin,district,ground,remember,arriveOutside){
     room.interact?.(x,z,exit);
     return true;
   }
-  return {streetPoint,activate(){active=true},deactivate(){leave();active=false},leave,enter,update,artView:aspect=>room?.artView?.(aspect),get corridor(){return room?.directory?room:undefined},get floor(){return room?.floor}};
+  return {streetPoint,activate(){active=true},deactivate(){leave();active=false},leave,enter,update,artView:aspect=>room?.artView?.(aspect),get corridor(){return room?.directory?room:portal??undefined},get floor(){
+    if(!room?.heightAt)return room?.floor;
+    const p=G.player.pos;
+    return room.heightAt(p.x-room.group.position.x,p.z-room.group.position.z);
+  }};
 }

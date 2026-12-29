@@ -811,6 +811,9 @@ export const bostonArt={
   'boston-charles-eliot':{
     model:"boston",
     name:"Charles Eliot Memorial",
+    year:1939,
+    yearEvent:"installation",
+    reference:"https://www.mass.gov/doc/charles-river-esplanade-new-basin-complex-rmp/download#page=46",
     artist:"Arthur Shurcliff",
     material:"granite",
     type:"sculpture",
@@ -830,9 +833,9 @@ export const bostonArt={
     radius:1.38,
     clearance:0,
     pose:[[1.95,1.7,5.86],[0,1.36529,0],43],
-    survey:"Esplanade cultural landscape report, figure 6.13 and inventory. Plans dated 1938 conflict with OSM 1931. OSM square is the shaft, mapped height 2.5 m, bench estimated 1.94 m wide. No building tag. Corner photo shows continuous seat, inscription photo confirms Blue Hills on south side. Side lists abbreviated. Station on south walk. Verify tree canopy and paving grade.",
+    survey:"Esplanade cultural landscape report, figure 6.13 and inventory. 1938 plans. Massachusetts DCR identifies installation in 1939, superseding OSM 1931. OSM square is the shaft, mapped height 2.5 m, bench estimated 1.94 m wide. No building tag. Corner photo shows continuous seat, inscription photo confirms Blue Hills on south side. Side lists abbreviated. Station on south walk. Verify tree canopy and paving grade.",
     hint:"Look for the Blue Hills on the side facing south.",
-    fact:"Arthur Shurcliff turned a granite seat into a guide to the parks Charles Eliot helped protect. Each face lists parks in the direction it faces, so a walk around the bench becomes a tour of the region.",
+    fact:"Find the Blue Hills on the south face of the granite seat. Turn the corner and the names change with your compass bearing. Arthur Shurcliff designed this guide to the region’s parks in memory of Charles Eliot, the landscape architect who helped link them into a system.",
     imageSource:"https://commons.wikimedia.org/wiki/File:Charles_Eliot_Memorial_-_Charles_River_Esplanade_-_Boston,_MA_-_DSC02543.JPG"
   },
   'boston-embrace':{

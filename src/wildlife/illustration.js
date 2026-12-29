@@ -74,6 +74,9 @@ async function build(row,signal,compact){
   }
   // Some guide-only marine records have a broad placeholder even though
   // their family has a detailed builder. Preserve curated seabird profiles.
+  // The two surveyed river dolphins have species-specific freshwater
+  // profiles in marineSculpt. Skip the generic offshore cetacean rig.
+  if(row[1]==='Inia geoffrensis'||row[1]==='Sotalia fluviatilis')spec=null;
   if(spec?.guideOnly&&row[4]==='animal'){
     const {shape}=spec;
     const bird=shape==='bird'&&spec.mode!=='air';

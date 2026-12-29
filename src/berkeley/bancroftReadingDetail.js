@@ -1,7 +1,31 @@
 // HR1 • slot 22. Metres from east sill, +X toward annex north, -Z inward.
 // Estimated level 3 datum. Install only with corresponding shell and ceiling.
 export function bancroftReadingDetail(parts) {
+  // https://guides.lib.berkeley.edu/subject-guide/163-Finding-Historical-Primary-Sources
+  // One level up from the east entrance. Rise and stair alignment estimated.
   const floor = 5.4;
+  const put=(id,x,y,z,w,h,d,color,kind='solid')=>
+    parts.push(['heller/'+id,x,y,z,w,h,d,color,kind,false]);
+  const plaster=0xeee5d7,wood=0x845634;
+  // Treads, landing and floor are built from the same coordinates in wingPlans.
+  put('ceiling',19.2,10.08,-15.25,12.4,.16,17.5,plaster);
+  put('stair-ceiling',18.3,10.08,-5.35,14.2,.16,2.3,plaster);
+  put('west',19.2,7.7,-24.08,12.72,4.6,.16,plaster);
+  put('south',12.92,7.7,-15.25,.16,4.6,17.5,plaster);
+  put('north',25.48,7.7,-14.1,.16,4.6,19.8,plaster);
+  put('stair-east',18.3,5,-4.12,14.2,10,.16,plaster);
+  put('stair-west',16.15,5,-6.58,9.9,10,.16,plaster);
+  put('stair-head',11.28,7.05,-5.35,.16,5.9,2.3,plaster);
+  for(let i=0;i<33;i++){
+    const x=11.2+(i+.5)*.3,y=(i+1)*floor/33;
+    put('riser/'+i,x-.14,y-.09,-5.35,.02,.18,2.3,wood,'trim');
+    for(const s of [-1,1])put('rail/'+s+'/'+i,x,y+.93,-5.35+s*1.08,.31,.18,.075,wood,'trim');
+  }
+  for(const z of [-10,-15,-20]){
+    put('lamp/'+z,16.5,9.94,z,3,.09,.36,0xffefd1,'emitter');
+    put('shelf/'+z,13.35,6.55,z,.54,2.3,4.4,wood);
+    for(let n=0;n<6;n++)put('trim/'+z+'/'+n,13.64,5.6+.39*n,z,.12,.045,4.4,0xc49458,'trim');
+  }
   const oak = 0x966039, edge = 0x764328, ink = 0x24262a, bronze = 0x61442a;
   for (const [bay, z] of [['east', -11], ['west', -19]]) {
     // Relative heights always refer to the finished reading floor.

@@ -85,6 +85,10 @@ export function physicsSouth(b,{box,quad,tri,ground,signs,compactGraphics,wall,g
     for(const a of [0,l]){
       const [px,,pz]=at(a,0,0),foot=ground(px,pz)-.06;
       const head=foot+4.05;
+      if(a===0&&b.physicsDoors){
+        block(a,foot+3.44,.23,3.44,1.22,.58,shadow);
+        for(const side of [-1,1])block(a+side*1.5,foot+1.42,.32,.56,2.84,.93,light);
+      }else{
       b.doors.push({x:px,z:pz,normal:Math.atan2(nx,nz),primary:a===0,interiorWing:a===0?'south':null,shellGlass:true,length:2.72});
       block(a,foot+2,.23,3.44,4.22,.58,shadow);
       for(const side of [-1,1]){
@@ -98,6 +102,7 @@ export function physicsSouth(b,{box,quad,tri,ground,signs,compactGraphics,wall,g
         block(a+side*.14,foot+1.24,.67,.06,.57,.1,gold);
         block(a+side*1.72,foot+2,.32,.56,4.24,.93,light);
         block(a+side*1.72,head-.18,.69,.69,.46,.75,ash);
+      }
       }
       block(a,head+.39,.49,4.28,.84,1.08,stone);
       block(a,head+.87,.61,4.62,.16,1.38,shadow);

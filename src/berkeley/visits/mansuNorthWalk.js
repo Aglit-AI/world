@@ -14,7 +14,11 @@ const crossPath=[[-.13,-250.37],[-8.51,-270.76],[-10.48,-272.4],[15.74,-283.86]]
 // Sungri crossing and its offset companion. East and west footways
 // follow OFM 540395240. The lower turn is obscured by tree cover.
 const connector=[[-20,-607],[-2,-607],[1,-605],[2,-598],[49.95,-598],[83.9,-601]];
-const routes=[connector,fork,loop,spur,crossPath,westWalk,eastWalk];
+// 540395240 turns along the nursery perimeter above An Sang-Thaek
+// Street. The crossing is visible at the small triangular splitter.
+const lowerBend=[[-19.13, -625.0], [-22.3, -545.95], [-23.69, -537.13], [-30.19, -520.43], [-47.82, -488.89], [-63.12, -471.26], [-76.58, -458.27], [-103.94, -444.82], [-123.43, -438.33], [-147.55, -435.08], [-268.0, -444.78]];
+const lowerCross=[[-120,-454],[-114.6,-441.3],[-109.9,-426.4]];
+const routes=[lowerBend,lowerCross,connector,fork,loop,spur,crossPath,westWalk,eastWalk];
 export function northWalkMap(ctx,x,z){
   ctx.save();ctx.translate(x,z);ctx.strokeStyle='#cec5b0';ctx.lineWidth=4.5;
   for(const path of routes){
@@ -25,7 +29,7 @@ export function northWalkMap(ctx,x,z){
   ctx.restore();
 }
 export function onNorthWalk(e,n){
-  if(e< -30||e>90||n< -673||n> -144)return false;
+  if(e< -271||e>90||n< -673||n> -144)return false;
   for(const path of routes)for(let i=1;i<path.length;i++){
     const [x,z]=path[i-1],[u,v]=path[i],a=u-x,b=v-z;
     const t=Math.min(1,Math.max(0,((e-x)*a+(n-z)*b)/(a*a+b*b)));
@@ -138,6 +142,51 @@ export function northWalk(T,ground,coarse){
       panel(x,z,x+.986,z,.12,.15,0x918c80);
     }
   }
+  // Join the two lower curbs to the path. Stagger the seams at the
+  // turn so the drop from the hillside never cuts across a long face.
+  for(let j=0;j<13;j++){
+    const z=-609.25+j;
+    panel(-.28,z,-.28,z+.991,2.28,.095,0xbeb7a9);
+    if(j<8)panel(2,z,2,z+.991,.1,.128,0x948f80);
+  }
+  for(const x of [-20,-19,-18,-17,-16,-15,-4.56,-3.56]){
+    panel(x,-607,x+.996,-607,2.24,.09,0xbeb7a9);
+  }
+  // A continuous stone border, cut back at driveways and the
+  // connecting walk. Use averaged normals to join panels at bends.
+  for(let j=1;j<lowerBend.length;j++){
+    const [x,z]=lowerBend[j-1],[u,v]=lowerBend[j];
+    const normal=i=>{
+      const [a,b]=lowerBend[Math.max(0,i-1)],[p,q]=lowerBend[Math.min(i+1,lowerBend.length-1)];
+      const d=Math.hypot(p-a,q-b);
+      return [(b-q)/d,(p-a)/d];
+    };
+    const [nx,nz]=normal(j-1),[ex,ez]=normal(j);
+    const n=Math.ceil(Math.hypot(u-x,v-z)/1.05);
+    for(let i=0;i<n;i++){
+      const e=x+(u-x)*(i+.5)/n,t=z+(v-z)*(i+.5)/n;
+      if(t< -570&&[615,607,582].some(y=>Math.abs(t+y)<6.1)||
+          Math.abs(e+114.6)<2.4||Math.abs(e+89)<3.6||Math.abs(e+255)<6.1)continue;
+      for(const side of [-1,1]){
+        for(const [l,r,h,color] of [[1.06,2.08,.062,[0xbeb6a4,0xc6bfaf,0xc2baaa][i%3]],[2.08,2.24,.105,0x989387]]){
+          const k=rock.length/3;
+          for(const [f,d] of [[i,l],[i,r],[i+.99,r],[i+.99,l]]){
+            const a=f/n,p=x+(u-x)*a+side*d*((1-a)*nx+a*ex),q=z+(v-z)*a+side*d*((1-a)*nz+a*ez);
+            rock.push(p,ground(p,q)+h,q);tint.setHex(color);
+            colors.push(tint.r,tint.g,tint.b);
+          }
+          indices.push(k,k+1,k+2,k,k+2,k+3);
+        }
+      }
+    }
+  }
+  // Leave the raised curbs unpainted. Tie the northern verge back to
+  // the bend with flush stone so no grass strip divides the crossing.
+  panel(-114.12,-439.34,-113.29,-435.72,1.98,.093,0xbeb6a4);
+  for(let j=-3;j<=3;j++){
+    const x=-111.75+j*.3,z=-430.85+j*.91;
+    panel(x-1.84,z+.61,x+1.84,z-.61,.211,.121,0xe2dfd2);
+  }
   const g=new T.BufferGeometry();
   g.setAttribute('position',new T.Float32BufferAttribute(rock,3));
   g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
@@ -173,6 +222,110 @@ export function northWalk(T,ground,coarse){
       }
     }
     crown(x,y+h*.95,z,h*.062,h*.099,h*.06,0,0x426343);
+  }
+  // Western Kumnung entrance. OFM 49338452 / 7181789882 define the
+  // road centres. eHistory PG-1990-0965-001 (16 Oct 1990) shows the
+  // shared pale fascia and splayed feet. End unidentified in archive.
+  // Keep the existing road renderer responsible for the two bores.
+  {
+    const gate=new T.Group(),slabs=[],angle=Math.atan2(2.78,14.38);
+    gate.rotation.y=-angle;
+    const datum=ground(-47.35,-392.17);
+    gate.position.set(-47.35,datum,-392.17);root.add(gate);
+    function stone(x,y,z,l,h,w,col){
+      slabs.push([x,y,z,l,h,w,col]);
+    }
+    // Independent granite courses. Keep the drive-through envelope
+    // free below the standard 5.6 m roof at each lane's own grade.
+    const lane=[ground(-45.96,-399.36)-datum,ground(-48.74,-384.98)-datum];
+    const lintel=Math.max(...lane)+5.6;
+    const base=Math.min(...lane)-1.25;
+    stone(3.3,lintel+1.29,0,10.5,1.47,30.7,0xcac2b2);
+    stone(3.28,lintel+2.08,0,10.64,.19,30.95,0x968374);
+    stone(-1.96,lintel+1.23,0,.24,1.44,30.87,0xe2dcd1);
+    stone(-1.96,lintel+.42,0,.37,.22,30.94,0x746f68);
+    stone(-1.95,lintel+.24,0,.39,.16,30.92,0xd0c9ba);
+    stone(-1.93,lintel+2,0,.35,.14,31,0xeee7d9);
+    for(let k=-8;k<=8;k++){
+      if(Math.abs(k)>2)stone(-2.085,lintel+1.22,k*1.72,.018,1.37,.024,0xb2aba0);
+    }
+    for(const side of [-1,1]){
+      const y=lane[side===1?1:0],c=side*7.322;
+      // Recessed head and soffit ribs follow each bore independently.
+      stone(-1.11,(lintel+y+5.44)/2,c,1.58,lintel-y-5.03,12.68,0x938e84);
+      stone(-1.17,y+5.47,c,1.44,.21,11.52,0x575651);
+      for(let k=-5;k<=5;k++)stone(-1.26,y+5.39,c+k*1.02,1.12,.11,.14,0x87857e);
+      for(const edge of [-1,1]){
+        // Stepped haunches stay outside the travelled lanes.
+        for(let k=0;k<6;k++){
+          stone(-1.05,y+5.28-k*.155,c+edge*(5.09+k*.135),1.36,.17,1.51-.25*k,0x706d69);
+        }
+      }
+      for(let k=0;k<10;k++){
+        const h=(lintel+.32-base)/10;
+        stone(2.8,base+(k+.5)*h,side*14.06,8.86,h-.009,1.68,
+          [0xbfb9ac,0xc9c3b6,0xc5bfb2][k%3]);
+      }
+      for(let k=0;k<15;k++){
+        const f=k/15,depth=.12+1.85*(1-f)**3;
+        stone(-1.57-depth/2,y+.15+(k+.5)*.305,side*14.06,depth+.21,.317,1.53,0xd0cabc);
+      }
+      stone(-2.24,y-.15,side*14.06,2.96,.97,1.84,0x716e69);
+      // Splayed ends of the retaining wall, stepped back into the bank.
+      for(let j=0;j<7;j++){
+        const n=8-j;
+        for(let k=0;k<n;k++){
+          stone(4.3+j*.6,base+.35+k*.7,side*(15.5+j*1.14),1.64,.67,1.13,
+            [0x87867b,0xa29e91,0x999688][(k*5+j)%3]);
+        }
+        stone(4.25+j*.6,base+n*.7,side*(15.5+j*1.14),1.81,.16,1.15,0xb7b0a0);
+      }
+    }
+    stone(2.85,(lintel+.28+base)/2,0,9.18,lintel+.28-base,2.84,0xbdb8ac);
+    stone(-1.82,(lintel+.26+base)/2,0,.28,lintel+.26-base,1.46,0xded8ca);
+    stone(-1.86,base+.85,0,.44,1.7,1.74,0x817c73);
+    // Turf above the cut-and-cover section. Taper into the restored
+    // hillside. The inner walls and carriageway are still street meshes.
+    for(let j=0;j<16;j++){
+      const y=lintel+2.09+j*.103;
+      stone(7.9+j,y,0,1.06,.49,30.2+j*.18,[0x576740,0x586a40,0x53663b][j%3]);
+    }
+    // A low broken hedge behind the headwall, with a few taller bushes.
+    for(let j=0;j<19;j++){
+      const t=-14+j*1.54,d=10.3+Math.sin(j*2.69)*.82;
+      const e=-47.35+d*Math.cos(angle)-t*Math.sin(angle);
+      const n=-392.17+t*Math.cos(angle)+d*Math.sin(angle);
+      crown(e,datum+lintel+2.47,n,1.13,.64+.24*Math.sin(j),1.2,angle,[0x465d39,0x526b41,0x394e32][j%3]);
+    }
+    // Successive layers of shade down the recess. Surface scenery is
+    // culled by surfaceView on entering either of the drivable tubes.
+    const shadow=new T.MeshBasicMaterial({color:0x11141a,transparent:true,opacity:.42,depthWrite:false});
+    const veils=new T.InstancedMesh(new T.PlaneGeometry(10.96,5.61),shadow,8);
+    for(let j=0;j<4;j++)for(const side of [-1,1]){
+      const m=new T.Matrix4().makeRotationY(-Math.PI/2);
+      m.setPosition(11-j*2.45,lane[side===1?1:0]+2.79,side*7.322);
+      veils.setMatrixAt(j*2+(side===1?1:0),m);
+    }
+    gate.add(veils);
+    const stonework=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial(),slabs.length);
+    const mat=new T.Matrix4();
+    slabs.forEach(([x,y,z,l,h,w,col],i)=>{
+      stonework.setMatrixAt(i,mat.makeScale(l,h,w).setPosition(x,y,z));
+      stonework.setColorAt(i,tint.setHex(col));
+    });
+    stonework.castShadow=!coarse;stonework.receiveShadow=true;gate.add(stonework);
+    const canvas=document.createElement('canvas');
+    canvas.width=1024;canvas.height=160;
+    const ink=canvas.getContext('2d');
+    ink.textAlign='center';ink.textBaseline='middle';
+    ink.font='bold 132px "Nanum Myeongjo","AppleMyungjo","Batang",serif';
+    ink.fillStyle='#69342c';
+    Array.from('금릉동굴').forEach((glyph,i)=>ink.fillText(glyph,155+i*238,85));
+    const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
+    const lettering=new T.MeshBasicMaterial({map,transparent:true,depthWrite:false});
+    lettering.addEventListener('dispose',()=>map.dispose());
+    const sign=new T.Mesh(new T.PlaneGeometry(8.68,1.34),lettering);
+    sign.rotation.y=-Math.PI/2;sign.position.set(-2.106,lintel+1.2,0);gate.add(sign);
   }
   // Two offset poles share a low mounting brace, each with a curved
   // elbow and slim oval luminaire over the street.
@@ -228,6 +381,24 @@ export function northWalk(T,ground,coarse){
       const offset=r*(pine?.24:.62);
       crown(x+Math.cos(a)*offset,y+h*(pine?.39+.55*f:.55+.31*f),z+Math.sin(a)*offset,
         r,h*(pine?.155:.207),.92*r,a,pine?[0x27463a,0x365542,0x3f6249][j%3]:[0x476338,0x61783c,0x557642][j%3]);
+    }
+  }
+  // Two planting patterns visible from above. A narrow arc of taller
+  // trees and a rectangular grove (3700095142) with a dark southern row.
+  // Crown sizes, evergreen mix and fine branching are inferred.
+  const lowerTrees=[[-26.8,-560.3,0],[-27.1,-553.3,0],[-27.3,-546.8,0],[-28.4,-539.9,0],[-30.2,-534.4,0],[-32.8,-527.8,0],[-35.1,-522.0,0],[-38.6,-515.9,0],[-42.0,-509.8,0],[-45.4,-503.7,0],[-48.8,-497.6,0],[-51.7,-492.2,0],[-56.2,-487.0,0],[-60.8,-481.7,0],[-65.4,-476.4,0],[-69.9,-471.8,0],[-75.0,-466.9,0],[-85.0,-459.8,0],[-91.3,-456.7,0],[-97.5,-453.6,0],[-116.3,-446.1,0],[-123.0,-443.9,0],[-128.9,-442.7,0],[-135.8,-441.8,0],[-142.8,-440.9,0],[-148.6,-440.3,0],[-155.6,-440.8,0],[-162.6,-441.4,0],[-169.6,-442.0,0],[-176.5,-442.5,0],[-183.5,-443.1,0],[-190.5,-443.7,0],[-197.5,-444.2,0],[-204.4,-444.8,0],[-211.4,-445.3,0],[-218.4,-445.9,0],[-225.4,-446.5,0],[-232.4,-447.0,0],[-239.3,-447.6,0],[-246.3,-448.1,0],[-144,-378,2],[-129,-383,1],[-19,-492,1],[-93,-606,2],[-128,-597,2],[-162,-599,2],[-79,-604,2],[-188,-396,2],[-109,-608,2],[-167,-605,2],[-136,-610,2],[-109,-593,1],[-144,-604,1],[-199,-597,2],[-123,-609,2],[-112,-384,2],[-32,-370,1],[-78,-590,2],[-190,-403,2],[-80,-372,2],[-129,-374,2],[-121,-595,2],[-86,-602,2],[-55,-590,2],[-58,-608,2],[-182,-607,2],[-67,-427,2],[-189,-609,2],[-144,-592,2],[-74,-379,2],[-164,-389,2],[-73,-368,2],[-51,-424,2],[-72,-594,1],[-194,-603,2],[-89,-368,2],[-49,-372,1],[-88,-383,2],[-156,-605,2],[-49,-435,2],[-56,-369,2],[-178,-599,1],[-167,-380,2],[-56,-434,1],[-172,-386,2],[-101,-609,2],[-119,-602,2],[-114,-368,2],[-61,-375,2],[-65,-596,1],[-188,-596,2],[-33,-477,2],[-43,-468,2],[-121,-371,1],[-72,-606,2],[-118,-389,2],[-138,-386,2],[-120,-379,2],[-201,-607,2],[-101,-383,2],[-107,-600,2],[-102,-595,1],[-135,-603,2],[-92,-598,2],[-67,-381,1],[-153,-596,2],[-177,-396,2],[-41,-372,2],[-62,-421,2],[-66,-369,1],[-165,-396,2],[-41,-364,2],[-96,-373,1],[-18,-469,2],[-160,-611,2],[-19,-476,2],[-20,-440,2],[-19,-505,2],[-132,-391,2],[-94,-591,2],[-30,-447,2],[-137,-379,1],[-106,-375,2],[-18,-418,2],[-50,-364,2],[-171,-598,2],[-128,-604,2],[-31,-421,2],[-65,-608,2],[-84,-609,2],[-140,-372,2],[-19,-485,1],[-66,-434,2],[-85,-592,1],[-183,-401,2],[-151,-610,2]];
+  for(const [x,z,kind] of lowerTrees){
+    const y=ground(x,z)-.29,h=kind===0?10+rand()*4.2:6.6+rand()*5.9;
+    const a=rand()*6.28,wide=kind===0?.196:.243;
+    rod([x,y,z],[x,y+h*.79,z],h*.018,0x514137);
+    for(let j=0;j<(coarse?3:5);j++){
+      const f=j/(coarse?2:4),theta=a+2.4*j;
+      const r=h*wide*(kind===1?1-.68*f:1-.19*f);
+      const d=kind===1?r*.14:r*(.76-.45*f);
+      const p=x+d*Math.cos(theta),q=z+d*Math.sin(theta),b=y+h*(.52+.36*f);
+      if(!coarse&&kind!==1)rod([x,y+h*(.27+.28*f),z],[p,b,q],h*.008,0x665044);
+      crown(p,b,q,r,h*(kind===1?.18:.208),.82*r,theta,
+        (kind===1?[0x2c4c3a,0x3c5944,0x49694e]:[0x52683e,0x596c36,0x647e45])[j%3]);
     }
   }
   for(const [geo,rows] of [[new T.CylinderGeometry(.72,1,1,6),rods],[new T.IcosahedronGeometry(1,coarse?0:1),masses]]){

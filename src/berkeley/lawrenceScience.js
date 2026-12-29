@@ -15,6 +15,60 @@ import {box,createStore,createSolids} from '../climb/solids.js';
 // Rise, flight lengths, partitions, fixtures, seating count, finishes and
 // luminaires inferred. No surveyed world pose. Bind only to a verified sill.
 const building='lawrence-hall-of-science',rise=4.2;
+// OSM way 24026035 includes the roof plaza. Its north entrance node
+// 9441799446 and indoor corridor 1029045304 anchor the 64 m axis.
+// https://odac.berkeley.edu/wayfinding/campus-buildings/lawrence-hall-science
+// The stepped exposed envelope follows the estimated A-level floor plates.
+import {mountArrival} from './foyerVenues.js';
+import {bindVisitSlab} from './terrain.js';
+
+export function installLawrence(data,frame){
+  const [x,z]=frame.position(37.8792374,-122.2466872);
+  const hosts=[];
+  for(const cell of data.cells.values())for(const b of cell.houses){
+    const r=b.rim?.[0];
+    if(!r||r.length<30||b.part||b.lift||b.model||b.campusArt||b.authored||b.protected||b.profile)continue;
+    if([[0,-61.6],[-40.4,-18.2],[39.7,-19.2],[0,64.3]].every(([u,v])=>
+       r.some(([a,c])=>Math.hypot(a-x-u,c-z-v)<1.8)))hosts.push(b);
+  }
+  if(hosts.length!==1)return;
+  const host=hosts[0],name='Lawrence Hall of Science';
+  const ring=[[-7,0],[7,0],[12.4,3],[12.4,19],[10.3,19],[10.3,24],
+    [28.2,24],[28.2,64.2],[-28.2,64.2],[-28.2,24],[-10.3,24],[-10.3,19],
+    [-12.4,19],[-12.4,3]].map(([a,c])=>[x+a,z+c]);
+  const entryId=building+'-north';
+  const art={id:building,entryId,approach:8,
+    interior(h,{parent,store,offset,ground}){
+      if(!store)return;
+      const door={id:entryId,x,z,y:h.base,normal:Math.PI,length:2.4,primary:true,
+        doorType:'hinged',glazedEntry:true,arrivalContacts:[],cut:{nx:0,nz:-1},
+        campusRoom:{name,permanentArrival:true,half:28,depth:64,ceiling:4,create:lawrenceScience}};
+      h.doors.push(door);
+      mountArrival(door,parent,offset,store);
+      bindVisitSlab(ground,parent,[x,z,1,0],[[-12,12,-24,-.05],[-28,28,-64,-24]]);
+      store.add(box(offset.x+x,offset.z+z,1.2,.18,0,offset.y+h.base+2.76,offset.y+h.eave,'wall'));
+    },
+    splitContact(i,wall){
+      if(i!==0)return false;
+      wall(x-7,z,x-1.2,z);wall(x+1.2,z,x+7,z);return true;
+    },
+    wall(h,{i,openings,box,signs,x:a,z:c,u,v,l,wall:top}){
+      const y=h.base,angle=-Math.atan2(v-c,u-a);
+      box((a+u)/2,top-.2,(c+v)/2,l+.12,.41,.49,angle,0xb4aaa0);
+      if(i!==0)return;
+      openings.push({x,z,nx:0,nz:-1,w:2.4,lo:y,hi:y+2.76});
+      box(x,y+3.43,z-.46,13.9,.94,1.12,0,0x827c74);
+      for(const s of [-1,1]){
+        box(x+6.68*s,y+1.48,z-.37,.57,2.96,.92,0xb8aea1);
+        for(let k=0;k<4;k++)box(x+s*(2+k*1.22),y+1.47,z-.08,1.12,2.7,.08,0x435b61);
+      }
+      signs.push({name,engraved:true,theme:{tint:'#faf4de'},plaque:y+3.42,projection:1.05,
+        letterHeight:.27,front:{a:x,c:z,nx:0,nz:-1,l:12}});
+    }};
+  Object.assign(host,{name,rim:[ring],height:4.44,levels:1,unknown:false,shape:'flat',pitched:false,
+    anchor:{x,z},tiered:true,protected:true,authored:true,colour:'#aaa196',tile:'#b8afa1',campusArt:art});
+}
+
 export function lawrenceScience(origin,floor,site,yaw){
   const group=new T.Group(),kit=miniature(),store=createStore(),seats=[];
   const [x,z]=site(0,0),base=origin.y+floor;
@@ -99,7 +153,7 @@ export function lawrenceScience(origin,floor,site,yaw){
       kit.box(oak,-t,1.04,19*s,3.7,.08,3.1);
       for(let i=-2;i<=2;i++)kit.rod(trim,[-t+i*.5,1.08,19*s],[-t+i*.5,2.2+i*.22,19*s],.07);
     }
-    // Fixed sidelights end at the clear opening. Moving leaves belong to the pilot.
+    // The permanent exterior owns the moving leaves.
     const pane=new T.Mesh(new T.BoxGeometry(.05,2.8,1.4),
       new T.MeshStandardMaterial({color:0x92b9c7,transparent:true,opacity:.32,depthWrite:false}));
     pane.position.set(-.24,1.4,2.1*s);
@@ -204,9 +258,10 @@ export function lawrenceScience(origin,floor,site,yaw){
     return feet < -half?floor-rise:floor;
   }
   function contains(u,v){
+    // The C-level corridor extends underneath the recessed A-level bays.
     return u<=0&&u>=-64&&Math.abs(v)<=(u<=-14?28:12.3);
   }
-  return {group,store,seats,floor,contains,floorAt,solids:createSolids([store]),
+  return {group,store,seats,floor,contains,floorAt,drop:rise,sweepEntry:true,solids:createSolids([store]),
     track(u,v,y,inside){lift.tick(u,v,y-base,inside)},
     liftStops:()=>lift.stops(),
     mapAt(u,v,y){

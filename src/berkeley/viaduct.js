@@ -200,6 +200,34 @@ export function fitDecks(parts,ground,clearTrack){
   // Both Taedong abutments are levelled to the same 17.8 m datum.
   // A partially streamed span must keep its full height at a cell seam.
   for(const n of nodes)if(n.taedong)n.y=17.8-96;
+  // Rungra's deck remains continuous when just part of the bridge
+  // is streamed. Use the measured path distance, never the riverbed.
+  for(const {a,b,s,l} of links){
+    const route=s[7];
+    if(route?.teaGarden){
+      // Refit the deck, not the lower path. Tie both ends to the
+      // rendered ground and retain clearance over the sunken crossing.
+      const start=ground(...route.path[0]),end=ground(...route.path.at(-1));
+      const crown=Math.max(start,end)+.55;
+      const level=t=>t<route.length/2?start+(crown-start)*ease(t/7):
+        end+(crown-end)*ease((route.length-t)/7);
+      a.y=level(s[8]-l/2);b.y=level(s[8]+l/2);
+      continue;
+    }
+    if(!route?.rungra&&!route?.rungraLink)continue;
+    // Signed overlap extends to the far edge of the ramp at the
+    // sidewalk. Start the descent only once the whole ramp clears it.
+    const [first,last,overlap=0]=route.rungraLink||[];
+    const start=Math.max(0,overlap),run=route.length-Math.abs(overlap);
+    const path=route.path;
+    const begin=first==null?ground(...path[0]):first-96;
+    const end=last==null?ground(...path[path.length-1]):last-96;
+    const level=t=>route.rungra?
+      20-96+ease(t/110)-4*ease(Math.max(0,t-route.length+155)/155):
+      begin+(end-begin)*ease(Math.max(0,t-start)/run);
+    a.y=level(s[8]-l/2);b.y=level(s[8]+l/2);
+    if(route.rungra)a.rungra=b.rungra=true;
+  }
   function cross(n,other,w){
     let miter=0,scale=1,outer=0;
     if(n.joins.length===2){
@@ -215,7 +243,7 @@ export function fitDecks(parts,ground,clearTrack){
         scale=(w+next.w)/(2*w);
       }
     }
-    return [n.y,miter,scale,n.taedong?0:1-ease((n.y-n.base)/1.1),outer];
+    return [n.y,miter,scale,n.taedong||n.rungra?0:1-ease((n.y-n.base)/1.1),outer];
   }
   const fitted=new Map();
   for(const {a,b,s,approach} of links){
@@ -272,12 +300,16 @@ function deckFloor(faces,solid){
 export function renderDeck(s,ground,quad,box,solid){
   const [x,z,dx,dz,width]=s;
   const {start:a,end:b,barrier,piers}=s.deck;
+  const rungra=s[7]?.rungra;
   const okryu=s[7]?.okryu;
-  const endDistance=okryu?Math.min(s[8],s[7].length-s[8]):0;
+  const endDistance=okryu||rungra?Math.min(s[8],s[7].length-s[8]):0;
   const spread=okryu?ease(endDistance/30):0;
   const taedong=s[7]?.taedong;
-  const w=taedong?7.2:width+spread*(17.4-width);
-  const l=Math.hypot(dx,dz),ux=dx/l,uz=dz/l,h=w/2,side=taedong?6.03:h+(w>=7?1.22:.26)+4.33*spread;
+  const w=rungra?22:taedong?7.2:width+spread*(17.4-width);
+  const l=Math.hypot(dx,dz),ux=dx/l,uz=dz/l,h=w/2,side=rungra?15.65:taedong?6.03:h+(w>=7?1.22:.26)+4.33*spread;
+  const overlap=s[7]?.rungraLink?.[2];
+  // Recess the overlapping pavement slightly so the main road paint
+  // remains continuous. Leave the shared lower junction flush.
   const grade=.082;
   function point(t,d){
     const scale=a[2]+t*(b[2]-a[2]);
@@ -295,17 +327,20 @@ export function renderDeck(s,ground,quad,box,solid){
     const v=d*scale,u=(t-.5)*l+d*((1-t)*start*a[2]+t*end*b[2]);
     const px=x+ux*u+uz*v,pz=z+uz*u-ux*v;
     const bank=a[3]+t*(b[3]-a[3]);
-    const y=a[0]+t*(b[0]-a[0]);
+    const station=overlap?s[8]+(t-.5)*l:0;
+    const recess=overlap ? .024*ease(Math.max(0,overlap>0?s[7].length-station:station)/18) : 0;
+    const y=a[0]+t*(b[0]-a[0])-recess;
     return [px,y+grade+(bank?bank*(ground(px,pz)-ground(x+ux*u,z+uz*u)):0),pz];
   }
-  const faces=solid&&((okryu&&endDistance<32)||a[1]||b[1]||a[2]!==b[2]||a[3]||b[3])?[]:null;
+  const faces=solid&&(overlap||(okryu&&endDistance<32)||a[1]||b[1]||a[2]!==b[2]||a[3]||b[3])?[]:null;
   function band(left,right,color,from=0,to=1){
     const p=point(from,left),q=point(from,right),r=point(to,right),s=point(to,left);
     quad(p,q,r,s,color);
     if(faces)faces.push(p,q,r,p,r,s);
   }
-  const meta=s.road||{},road=w>=9?'#555b68':w>=5?'#676d77':'#bdbcb7';
-  const division=taedong?'yellow':okryu?'double':barrier&&!meta.ramp?meta.division:'none';
+  const garden=s[7]?.teaGarden;
+  const meta=s.road||{},road=garden?'#9b7654':w>=9?'#555b68':w>=5?'#676d77':'#bdbcb7';
+  const division=taedong?'yellow':okryu||rungra?'double':barrier&&!meta.ramp?meta.division:'none';
   const motorway=meta.kind==='motorway'||meta.kind==='trunk'||meta.ramp;
   const yellow='#ffc53d',white='#f1f1e6';
   // Paint into the deck rather than layering a second face over it. A sample is
@@ -320,8 +355,11 @@ export function renderDeck(s,ground,quad,box,solid){
     if(b<1)band(d-.075,d+.075,road,b,1);
   }
   const marked=barrier&&w>=7,edge=h-(marked?.27:0);
-  const lanes=okryu?4:Math.min(Math.floor(w/2.65),Math.max(2,Math.round(meta.lanes||2)));
-  if(division==='white'){
+  const lanes=okryu||rungra?4:Math.min(Math.floor(w/2.65),Math.max(2,Math.round(meta.lanes||2)));
+  if(garden){
+    const planks=Math.ceil(l/.18);
+    for(let j=0;j<planks;j++)band(-h,h,j%2?road:'#a87f59',j/planks,(j+1)/planks);
+  }else if(division==='white'){
     let left=-edge;
     for(let i=1;i<lanes;i++){
       const d=w*(i/lanes-.5);
@@ -344,6 +382,18 @@ export function renderDeck(s,ground,quad,box,solid){
     }
   }
   const shift=(p,d)=>[p[0],p[1]+d,p[2]];
+  // Clip both the rail and the collision box to the same pair of
+  // points. Rounding an opening to a whole segment leaves a fall gap.
+  function parapet(lo,hi,k){
+    const p=point((lo-from)/l,k),q=point((hi-from)/l,k);
+    const dx=q[0]-p[0],dz=q[2]-p[2],len=Math.hypot(dx,dz);
+    const yaw=-Math.atan2(dz,dx);
+    const u=(p[0]+q[0])/2,y=(p[1]+q[1])/2,v=(p[2]+q[2])/2;
+    for(const [base,top,color] of [[.02,.18,'#bbb6a7'],[.43,.50,'#858b86'],[.92,1.04,'#dbd9c7']])
+      quad(shift(p,base),shift(q,base),shift(q,top),shift(p,top),color);
+    if(len>.14)box(u,y+.53,v,.135,1.06,.15,yaw,'#b2b5af');
+    if(solid)solid(u,v,len*.5+.04,.085,yaw,y-.08,y+1.04,0);
+  }
   for(const sign of [-1,1]){
     const k=side*sign;
     if(w>=7){
@@ -355,8 +405,23 @@ export function renderDeck(s,ground,quad,box,solid){
       const guide=!taedong&&!motorway&&barrier;
       if(guide)band(sign*(h+.22),sign*(h+.49),'#e2af46');
       band(sign*(h+(guide?.49:.22)),k,motorway?'#97999e':'#bdbcb7');
-    }else band(sign*h,k,'#97999e');
+    }else band(sign*h,k,garden?'#76533a':'#97999e');
     const start=point(0,k),end=point(1,k);
+    if(garden){
+      const yaw=-Math.atan2(dz,dx);
+      for(const [lo,hi] of [[-.56,0],[.12,.2],[.53,.6],[.94,1.04]]){
+        quad(shift(start,lo),shift(end,lo),shift(end,hi),shift(start,hi),'#5b3c29');
+      }
+      for(const t of [0,.5]){
+        const [px,y,pz]=point(t,k);
+        box(px,y+.5,pz,.13,1.08,.13,yaw,'#69482f');
+      }
+      const [px,y,pz]=point(.5,k);
+      if(solid)solid(px,pz,l/2+.015,.067,yaw,y-.13,y+1.06,0);
+      const depth=y-ground(px,pz);
+      if(depth>.7)box(px,y-depth*.5-.2,pz,.18,depth+.35,.18,yaw,'#513928');
+      continue;
+    }
     if(taedong){
       const yaw=-Math.atan2(dz,dx);
       const strip=(lo,hi,col)=>quad(shift(start,lo),shift(end,lo),shift(end,hi),shift(start,hi),col);
@@ -372,6 +437,36 @@ export function renderDeck(s,ground,quad,box,solid){
         solid(u,v,l*.507,.07,yaw,y-.06,y+1.01,0);
         const [ix,,iz]=point(.5,sign*3.97);
         solid(ix,iz,l*.507,.18,yaw,y-.06,y+.48,0);
+      }
+      continue;
+    }
+    if(rungra){
+      // Stations at the intersections of the rendered 31.3 m deck
+      // sides and the four mitered ramp edges in tile 13915/6259.
+      const gaps=sign>0?[[265.898,278.631],[383.777,394.869]]:
+        [[168.480,181.042],[255.292,265.483]];
+      const yaw=-Math.atan2(dz,dx);
+      const strip=(lo,hi,paint)=>quad(shift(start,lo),shift(end,lo),shift(end,hi),shift(start,hi),paint);
+      strip(-1.55,-.44,'#898b86');strip(-.44,-.16,'#b9b6a9');strip(-.16,0,'#d1ccc1');
+      if(endDistance>2){
+        let lo=from,hi=from+l;
+        for(const [begin,end] of gaps){
+          if(lo<end&&hi>begin){
+            if(lo<begin)hi=begin;
+            else lo=end;
+          }
+        }
+        if(hi-lo<.001)continue;
+        parapet(lo,hi,k);
+        if((from+32)%32<l){
+          const [px,py,pz]=point(.5,k-sign*.32);
+          box(px,py+3.95,pz,.136,7.9,.136,yaw,'#919893');
+          box(px,py+.46,pz,.28,.92,.28,yaw,'#bcbcb4');
+          const [ex,,ez]=point(.5,k-sign*1.48);
+          box(ex,py+7.88,ez,.1,.11,2.43,yaw,'#a7a7a2');
+          const [fx,,fz]=point(.5,k-sign*2.64);
+          box(fx,py+7.77,fz,.47,.17,.96,yaw,'#f0ead7');
+        }
       }
       continue;
     }
@@ -407,7 +502,16 @@ export function renderDeck(s,ground,quad,box,solid){
       continue;
     }
     quad(start,end,shift(end,-.56),shift(start,-.56),'#756f74');
-    if(barrier){
+    if(overlap){
+      // Carry the parapet round each curve, stopping at the through
+      // sidewalk. The lower island road crosses beneath the span.
+      const edge=s[7].rungraLink[sign<0?3:4];
+      if(edge!==undefined){
+        const lo=Math.max(from,overlap>0?edge:5);
+        const hi=Math.min(from+l,overlap>0?s[7].length-5:edge);
+        if(hi-lo>.001)parapet(lo,hi,k);
+      }
+    }else if(barrier){
       quad(shift(start,.84),shift(end,.84),shift(end,.94),shift(start,.94),'#e0d3b0');
       const [u,y,v]=point(.5,k);
       box(u,y+.43,v,.09,.91,.09,0,'#5f6070');
@@ -420,10 +524,10 @@ export function renderDeck(s,ground,quad,box,solid){
     quad(shift(left,-.56),shift(right,-.56),shift(right,-1.64),shift(left,-1.64),'#998f7d');
   }
   if(taedong)taedongFrame(s[7],from,l,quad,box);
-  const lower=(t,d)=>shift(point(t,d),taedong?-1.44:okryu?-1.64:-.56);
+  const lower=(t,d)=>shift(point(t,d),taedong?-1.44:rungra?-1.55:okryu?-1.64:-.56);
   quad(lower(0,-side),lower(1,-side),lower(1,side),lower(0,side),'#706777');
-  if(okryu&&piers&&endDistance>38){
-    const spacing=s[7].length/12;
+  if((okryu||rungra)&&piers&&endDistance>38){
+    const spacing=s[7].length/(rungra?21:12);
     if((from+spacing)%spacing<l){
       const bottom=ground(x,z)-1,top=(a[0]+b[0])/2-1.54;
       const yaw=-Math.atan2(dz,dx),depth=top-bottom;
@@ -433,7 +537,7 @@ export function renderDeck(s,ground,quad,box,solid){
         box(x,bottom+.84,z,5.4,1.68,23.5,yaw,'#79736a');
       }
     }
-  }else if(!taedong&&!okryu&&w>=7&&piers&&s[8]%42<l){
+  }else if(!taedong&&!okryu&&!rungra&&w>=7&&piers&&s[8]%42<l){
     const bottom=ground(x,z)-1,depth=(a[0]+b[0])/2-bottom-.51;
     if(depth>0)box(x,bottom+depth*.5,z,1.7,depth,2,-Math.atan2(dz,dx),'#ad9f92');
   }
@@ -560,6 +664,25 @@ export function fitStructures(parts,ground){
   for(const n of nodes.values())if(n.transfer){
     const pair=n.links.find(([,l])=>l===0)?.[0];
     if(pair)pair.y=n.y=(n.y+pair.y)/2;
+  }
+  // Do not fit an incomplete Kumnung bore to the street on top of
+  // the hill. Use the original lengths and the two mapped lip heights.
+  // The shallow interior sag is estimated. Both endpoints stay fixed.
+  const kumnung=new Map();
+  for(const {seg,a,b,l} of edges){
+    const route=seg[7];
+    if(!route.kumnung)continue;
+    if(!kumnung.has(route)){
+      const path=route.path;
+      kumnung.set(route,[ground(...path[0]),ground(...path[path.length-1])]);
+    }
+    const [first,last]=kumnung.get(route);
+    const y=d=>{
+      const f=Math.max(0,Math.min(1,d/route.length));
+      return first+(last-first)*f-3.4*Math.sin(Math.PI*f);
+    };
+    a.y=y(seg[8]-l/2);
+    b.y=y(seg[8]+l/2);
   }
   const profiles=new Map();
   for(const {seg,p,a,b,rail,l} of edges){

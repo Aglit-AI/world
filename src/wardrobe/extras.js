@@ -4,6 +4,7 @@
 // built from simple toon-shaded parts and hung on the body's attach points in metres (+Z front, +Y up, +X its left).
 // Where they sit is measured on the body itself, hair and outfit included, so nothing sinks in on any hero.
 // =============================================================================
+import { fittedHats, headwear } from './headwear.js';
 import * as THREE from 'three';
 import { toonMat, glowMat, addOutline } from '../toon.js';
 import { PALETTE } from '../creator/objects.js';
@@ -119,7 +120,12 @@ const HIP = {
   bell(m, p, c) { const g = m.group(p); m.add(new THREE.LatheGeometry([[0, 0], [0.012, -0.001], [0.021, -0.011], [0.024, -0.03], [0.034, -0.044], [0, -0.044]].reverse().map(([x, y]) => new THREE.Vector2(x, y)), 22), c, V(0, -0.02, 0), null, 1, { on: g }); m.add(new THREE.SphereGeometry(0.008, 10, 8), shade(c, 0.4), V(0, -0.067, 0), null, 1, { on: g }); m.add(new THREE.TorusGeometry(0.009, 0.0025, 8, 16), GOLD, V(0, -0.012, 0), null, 1, { on: g }); m.add(tubeOf([V(0, 0.02, -0.006), V(0, -0.004, 0)], 0.0025, 6), DARK, null, null, null, { on: g }); },
   book(m, p, c) { const g = m.group(p, [0, 1.15, 0.08]); m.add(new THREE.BoxGeometry(0.062, 0.084, 0.024), c, V(0, -0.03, 0), null, 1, { on: g }); m.add(new THREE.BoxGeometry(0.058, 0.076, 0.018), CREAM, V(0.004, -0.03, 0), null, 1, { on: g, ink: false }); m.add(slab(star(0.012), 0.002, 0.0008), GOLD, V(0, -0.026, 0.0135), null, 1, { on: g, ink: false }); m.add(new THREE.BoxGeometry(0.01, 0.088, 0.028), shade(c, 0.45), V(-0.02, -0.03, 0), null, 1, { on: g }); },
 };
-const DEFAULT = { beret: '#d9603f', ribbon: '#e8432e', leaves: '#5fc86a', stars: '#ffc83a', feelers: '#ffe9a8', lampcap: '#2a3f7a', rounds: '#6a3030', halfmoon: '#ffc83a', petal: '#ff8fb0', wings: '#ffe9a8', sash: '#e8432e', scrolls: '#8a5a3c', pouch: '#8a5a3c', bell: '#ffc83a', book: '#2f6f9a' };
+for (const id of fittedHats) HAT[id]=(m,h,c)=>{
+  const seat=h.mid.clone();
+  seat.y+=.029*h.k;
+  headwear(id,false,(geometry,band)=>m.add(geometry,band?GOLD:c,seat,null,h.k));
+};
+const DEFAULT = { bearskin:'#141427', beret: '#d9603f', ribbon: '#e8432e', leaves: '#5fc86a', stars: '#ffc83a', feelers: '#ffe9a8', lampcap: '#2a3f7a', rounds: '#6a3030', halfmoon: '#ffc83a', petal: '#ff8fb0', wings: '#ffe9a8', sash: '#e8432e', scrolls: '#8a5a3c', pouch: '#8a5a3c', bell: '#ffc83a', book: '#2f6f9a' };
 
 /** Hang the look's extras on this body. Returns { dispose }. A part that cannot be built is left out, the rest stays. */
 export function buildExtras(sk, look) {

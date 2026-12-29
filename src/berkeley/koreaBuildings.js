@@ -44,10 +44,16 @@ export async function koreaBuildings(i,j,x0,z0,span){
     if(!explicit&&unscaled&&given==null){
       if(height>=3&&height<=850&&!(height===5&&levels>1)){
         house.height=height;
-        if(!preview){house.measured=true;house.unknown=false}
+        house.measured=true;house.unknown=false
       }else if(levels)house.height=levels*3.25+(roof>=0&&roof<=100?roof:1);
     }
-    if(preview)return;
+    if(preview){
+      if(levels&&given==null)house.levels=levels;
+      if(roof>=0&&roof<=100)house.roofHeight??=roof;
+      house.shape||=record['roof:shape'];
+      house.pitched=house.shape?house.shape!=='flat':house.height<16;
+      return;
+    }
     if(levels&&given==null)house.levels=levels;
     if(roof>=0&&roof<=100)house.roofHeight??=roof;
     house.shape||=record['roof:shape'];

@@ -1,22 +1,25 @@
-import {machuPicchu} from './machuPicchu.js';
+import {andersonWorks,andersonApproach,andersonFocus} from './andersonWorks.js';
+import {washingtonApproach,washingtonArt} from './washingtonArt.js';
+import {machuPicchu,machuPicchuWalks} from './machuPicchu.js';
 import {neighbors as monumentNeighbors,monumentPlan} from './monumentPlans.js';
 import {worldLabel} from '../submaps/circulation.js';
 import {emit} from '../core.js';
 import {places as taiwanPlaces} from './tierZeroTaiwan.js';
 import {places as amazonPlaces} from './tierZeroAmazon.js';
 import {reviewedPlaces,artistPlaces} from './tierZeroPlaces.js';
-import {mapNav,mapTrip,mapBrowse} from '../mapControls.js';
+import {mapNav,mapTrip,mapBrowse,addViewShare} from '../mapControls.js';
 import {diveSites,divePin} from './dives/sites.js';
 import {localCapture,watchCapture} from './captureOptIn.js';
 import { observationLayer } from '../sightingMap.js';
 import {distanceKm,shortDistance} from '../distance.js';
 import {t, htmlText as msg, number as formatNumber} from '../i18n.js';
 import {artDirectory,browseArt,searchArt,asDestination,localArtBatches} from './artLibrary.js';
-import {fold,landmarks,worldwide,authored,songMatches,shibuya} from './search.js';
+import {fold,landmarks,worldwide,authored,songMatches,shibuya,bund} from './search.js';
 import {coveragePanel} from './coverage.js';
 import {siteLabel,siteBanner,region as localityRegion,placeParts,shortPlace} from '../locality.js';
 import {detailedAreas} from './detailedAreas.js';
-import {popularAreas,officePlaces,popularSights} from './popularAreas.js';
+import {monumentCities} from './popularMonuments.js';
+import {popularAreas,officePlaces,popularSights,uclouvain,mcmaster} from './popularAreas.js';
 import {projection,gladeStart,N} from './projection.js';
 import {outdoorArt} from './outdoorArt.js';
 import {account} from '../account.js';
@@ -33,6 +36,21 @@ export const galleries=[
     name:t('museum.denon','Louvre · Salle des États · Room 711'),
     works:[
       ['inv779',t('art.inv779.name','Mona Lisa'),'Lisa Gherardini Leonardo da Vinci La Joconde La Gioconda INV 779'],
+      ['inv137',t('art.inv137.name',"Susanna and the Elders"),"Paolo Veronese, possibly with Benedetto Caliari Paolo Caliari Véronèse Suzanne et les vieillards Susana y los viejos INV 137"],
+      ['inv402',t('art.inv402.name',"The Adoration of the Shepherds with a Donor"),"Palma Vecchio Jacopo Nigreti Negretti L'Adoration des bergers avec une donatrice La adoración de los pastores con una donante INV 402"],
+      ['inv818',t('art.inv818.name',"The Adoration of the Christ Child with Three Angels"),"Lorenzo Lotto L'Adoration de l'Enfant Jésus avec la Vierge, saint Joseph, le petit saint Jean Baptiste, sainte Élisabeth, saint Zacharie et trois anges ou La Reconnaissance de la nature divine du Christ La adoración del Niño Jesús con tres ángeles INV 818"],
+      ['inv139',t('art.inv139.name',"Madonna and Child with Saint George, Saint Justina and a Benedictine Monk"),"Paolo Veronese Vierge à l'Enfant avec saint Georges et sainte Justine présentant un bénédictin agenouillé La Virgen y el Niño con san Jorge, santa Justina y un monje benedictino INV 139"],
+      ['rf2110',t('art.rf2110.name',"Portrait of Vincenzo Cappello"),"Palma Giovane Vincenzo Cappello (1469-1541), amiral, diplomate et procurateur vénitien, dit à tort Portrait de Nicolo Cappello (1547-1613), petit-fils du précédent et gouverneur de galère en 1576 Retrato de Vincenzo Cappello RF 2110"],
+      ['inv125',t('art.inv125.name',"A Mythological Couple"),"Paris Bordon Un couple mythologique (Vénus et Anchise?) Una pareja mitológica INV 125"],
+      ['inv752',t('art.inv752.name',"Jupiter and Antiope, known as the Pardo Venus"),"Titian Tiziano Vecellio Titien Jupiter et Antiope, dit aussi La Vénus du Pardo Júpiter y Antíope, conocida como la Venus del Pardo INV 752"],
+      ['inv750',t('art.inv750.name',"Saint Jerome in Penitence"),"Titian Tiziano Vecellio Titien Saint Jérôme pénitent San Jerónimo penitente INV 750"],
+      ['inv742',t('art.inv742.name',"Madonna and Child with Saints Stephen, Jerome and Maurice"),"Titian Tiziano Vecellio Titien La Vierge à l' Enfant avec saint Étienne, saint Jérôme et saint Maurice La Virgen y el Niño con san Esteban, san Jerónimo y san Mauricio INV 742"],
+      ['inv148',t('art.inv148.name',"Saint Mark Crowning the Theological Virtues"),"Paolo Veronese Paolo Caliari Véronèse Saint Marc couronnant les Vertus théologales San Marcos corona a las virtudes teologales INV 148"],
+      ['inv748',t('art.inv748.name',"The Crowning with Thorns"),"Titian Tiziano Vecellio Titien Le Couronnement d'épines La coronación de espinas INV 748"],
+      ['inv138',t('art.inv138.name','Esther and Ahasuerus'),'Paolo Veronese Paolo Caliari Benedetto Caliari Esther et Assuérus Ester y Asuero INV 138'],
+      ['inv146',t('art.inv146.name','The Pilgrims at Emmaus'),'Paolo Veronese Paolo Caliari Les Pèlerins d’Emmaüs Supper at Emmaus Los peregrinos de Emaús INV 146'],
+      ['inv147',t('art.inv147.name','Jupiter Hurling Thunderbolts at the Vices'),'Paolo Veronese Paolo Caliari Jupiter foudroyant les Vices Júpiter fulmina a los Vicios INV 147'],
+      ['inv570',t('art.inv570.name','The Coronation of the Virgin, known as Paradise'),'Jacopo Robusti Tintoretto Tintoret Le Couronnement de la Vierge Le Paradis El Paraíso Paradise INV 570'],
       ['inv142',t('art.inv142.name','The Wedding Feast at Cana'),'Paolo Veronese Paolo Caliari Les Noces de Cana Las bodas de Caná INV 142']
     ],tags:'Musée du Louvre Denon Paris France Francia paintings pintura French'},
   {gallery:'deep-time',loc:[38.890653,-77.025957],yaw:-3.1339,
@@ -43,11 +61,16 @@ export const galleries=[
     name:t('museum.deep','Smithsonian · Deep Time · Hall of Fossils'),
     works:[
       ['usnm555000',t('museum.rex','The Nation’s T. rex'),'Tyrannosaurus rex Wankel T rex trex USNM PAL 555000'],
-      ['usnm500000','Hatcher','Triceratops horridus USNM PAL 500000']
+      ['usnm500000','Hatcher','Triceratops horridus USNM PAL 500000'],
+      ['nmnh-mastodon',t('museum.mastodon','American mastodon'),'Mammut americanum Ice Age mastodonte americano Pleistocene'],
+      ['nmnh-waterhole',t('art.nmnh-waterhole.name','Waterhole diorama'),'Henry elephants African savanna miniature diorama abrevadero elefantes'],
+      ['nmnh-henry',t('art.henry','Henry · African bush elephant'),'African bush elephant Henry rotunda elefante africano'],
+      ['nmnh-biodiversity',t('art.nmnhBiodiversity','Ocean biodiversity'),'Sant Ocean Hall Japanese spider crab sailfish pez vela cangrejo gigante japonés biodiversidad marina']
     ],tags:'National Museum of Natural History NMNH Washington DC USA fossils fósiles historia natural dinosaurs dinosaurios David H Koch Cretaceous Cretácico'},
   {gallery:'wallace-atrium',campus:true,approach:11.3,loc:[37.87189030,-122.26230110],yaw:.298,
     name:t('museum.atrium','VLSB · Wallace Atrium'),
     works:[
+      ['bio-skull',t('museum.koshlandSkulls','Triceratops · Adult and baby'),'Koshland Bioscience Library VLSB skull cast fossil calf biblioteca cráneo fósil cría'],
       ['ucmp-osborn',t('museum.osborn','Osborn · T. rex'),'Tyrannosaurus rex Wankel T rex trex MOR 555 Osborne'],
       ['ucmp-wallace',t('museum.wallace','Wallace · Pteranodon'),'Pterosaur Pterosaurio flying reptile']
     ],tags:'UC Berkeley California Valley Life Sciences Building Wallace Atrium UCMP University of California Museum of Paleontology fossils fósiles dinosaurs dinosaurios Cretaceous Cretácico'},
@@ -66,10 +89,21 @@ export const galleries=[
 // and discovery. The lift uses its live threshold in the campus frame.
 const campusFrame=projection();
 const campusWalks=[
-  {name:t('tower.stairs','Campanile · Observation stairs'),loc:[37.872144,-122.257855],
+  ...Object.values(andersonWorks).map(work=>({
+    exhibitId:work.id,name:work.title+' · '+work.place,loc:work.view,subjectFirst:true,resume:true,
+    yaw:Math.atan2((work.center[1]-work.view[1])*Math.cos(work.view[0]*Math.PI/180),work.view[0]-work.center[0]),
+    view:{pitch:work.pitch},
+    key:fold([work.title,work.artist,work.type,work.place,...work.tags,work.accession].join(' '))
+  })),
+  ...[...washingtonArt,{id:'dc-washington-houdon',name:'George Washington',terms:'Jean Antoine Houdon west chamber bronze statue'}].map(({id,name,terms})=>{
+    const title=t('art.'+id+'.name',name);
+    return {exhibitId:id,name:title+' · '+t('art.washingtonEntry','Washington Monument'),loc:washingtonApproach,
+      yaw:-1.859584,resume:true,subjectFirst:true,key:fold(title+' '+name+' '+terms+' Washington Monument DC')};
+  }),
+  {areaId:'cal-sather-north',name:t('tower.stairs','Campanile · Observation stairs'),loc:[37.872144,-122.257855],
     key:'campanile sather tower uc berkeley climb observation deck bells stairs elevator mirador escaleras ascensor campanas',
     resume:true,view:{tower:true,pitch:-.045}},
-  {name:t('mining.pool','Hearst Mining Circle · Rondo II'),placeFirst:true,loc:[37.8735795,-122.2569697],
+  {areaId:'berkeley-rondo-ii',name:t('mining.pool','Hearst Mining Circle · Rondo II'),placeFirst:true,loc:[37.8735795,-122.2569697],
     key:'hearst mining circle pool reflecting pond circulo de minas estanque uc berkeley',
     resume:true,view:{art:[37.8736791,-122.2569697],pitch:-.12}},
   ...[
@@ -125,7 +159,7 @@ function arrivalBanner(item){
 }
 // Optional heading and tilt use the same degrees as shared World links.
 const destinations=popularAreas.map(([lat,lon,name,category,id,heading,tilt])=>{
-  const entrance=id==='pyongyang-mansudae'?mansudaeWalk:
+  const entrance=id===mcmaster.areaId?mcmaster:id===uclouvain.areaId?uclouvain:id==='pyongyang-mansudae'?mansudaeWalk:
     Number.isFinite(heading)&&Number.isFinite(tilt)?{outdoor:true,resume:true,yaw:(180-heading)*Math.PI/180,
       view:{pitch:(90-tilt)*Math.PI/180,streetView:true}}:id==='louvre-court'?{buildingId:id,outdoor:true,resume:true,yaw:Math.atan2(60,19),view:{pitch:-.145}}:
     category==='Art'?artById.get(id):authored.find(p=>!p.artId&&Math.abs(p.loc[0]-lat)+Math.abs(p.loc[1]-lon)<.0001);
@@ -168,9 +202,12 @@ function project(lat,lon){
 // Popular and Travel for me use one public starting point per area.
 // Match ?start=&look= in the projected street frame. Pitches are in radians
 // from those walks, including Wang's authored camera and the Campanile height.
-function walk(areaId,name,loc,look,pitch){
+function bearing(loc,look){
   const [x,z]=project(...loc),[tx,tz]=project(...look);
-  return {areaId,name,loc,yaw:Math.atan2(tx-x,tz-z),view:{pitch},resume:true,outdoor:true,placeFirst:true};
+  return Math.atan2(tx-x,tz-z);
+}
+function walk(areaId,name,loc,look,pitch){
+  return {areaId,name,loc,look,yaw:bearing(loc,look),view:{pitch},resume:true,outdoor:true,placeFirst:true};
 }
 function landmarkWalk(areaId,name,id){
   const {view,center,approachFocus,pitch}=outdoorArt[id]??{};
@@ -184,12 +221,12 @@ function validPoint(p){
 function routeWalk(areaId,name,route){
   if(!validPoint(route?.loc)||!Number.isFinite(route.yaw))return null;
   const {loc,yaw,view}=route;
-  return {areaId,name,loc,yaw,view,resume:true,outdoor:true,placeFirst:true};
+  return {areaId,name,loc,look:route.look,yaw,view,resume:true,outdoor:true,placeFirst:true};
 }
-// Share the office sidewalk, bearing and pitch with the authored 1515 Third Street route.
-const office=authored.find(p=>p.title==='1515 Third Street'&&!p.artId);
+// Share the office sidewalk, bearing and pitch with the authored 1455 Third Street route.
+const office=authored.find(p=>p.title==='1455 Third Street'&&!p.artId);
 const sfStart=routeWalk('sf-mission-bay','San Francisco · OpenAI',office);
-const valencia=walk('sf-valencia','San Francisco · Valencia Street',[37.759566,-122.421489],[37.759566,-122.421521],.03);
+const valencia=walk('sf-valencia','San Francisco · Valencia Street',[37.759566,-122.421469],[37.759566,-122.421521],.03);
 const sfQuery=key=>/^(sf|san francisco)( ca| california)?( usa| united states)?$/.test(key);
 // The regional walk coordinates are the public views and targets from the
 // named art-index records. Keep model imports in the local street tiles.
@@ -203,7 +240,8 @@ const wangResidence=authored.find(p=>p.siteId==='huzhou-qiusong');
 const pyongyangQuery=key=>/^(north korea|dprk|pyongyang( north korea)?|north korea pyongyang|mansudae( grand monument)?|평양|만수대|조선민주주의인민공화국)$/.test(key);
 // Match the Dev-only visit loader in streets.js. Each camera is outdoors.
 // Use the same stop for Popular, Travel for me and landmark searches.
-const monumentWalks=typeof document!=='undefined'&&document.getElementById('dev-version')?[
+const devAtlas=typeof document!=='undefined'?!!document.getElementById('dev-version'):import.meta.url.endsWith('?epicenters');
+const monumentWalks=devAtlas?[
   ['athens',walk('athens-hephaisteion','Athens · Temple of Hephaestus',[37.97557275,23.7216223],[37.975604,23.7214117],-.138),'hephaisteion theseion agora athens greece ναός ηφαίστου αθήνα'],
   ['chichen-itza',walk('chichen-itza-castillo','Chichén Itzá · El Castillo',[20.68368,-88.56886],[20.6829916,-88.5686418],-.155),'kukulcan kukulkan temple of kukulcan yucatan pyramid mexico'],
   ['delhi',walk('delhi-qutb-minar','Delhi · Qutb Minar',[28.5238056,77.1850791],[28.52441673,77.1854509],-.362),'qutub minar qutab new delhi india क़ुतुब मीनार'],
@@ -217,6 +255,82 @@ for(const [,stop] of monumentWalks){
 // Independently selectable stops beyond the city anchor. Keep each published
 // route ID stable when the list is shuffled or a neighboring site is added.
 const districtStops=monumentWalks.length?[
+  ["visit-viejo5c41","Chichén Viejo · Casa del Fogón · 5C41",[20.67078041,-88.57175457],[20.67072412,-88.57177385],0.04,[["Casa del Fogón",[[-7.8,-3.38,5.45,6.76,"Aposento oriental"],[-2.35,-3.38,10.15,6.76,"Galería del fogón"]]]],"visit-viejo5c42"],
+  ["visit-viejo5c42","Chichén Viejo · Casa de los Nichos · 5C42",[20.67078577,-88.57168306],[20.67084206,-88.57166379],0.04,[["Casa de los Nichos",[[1.75,-3,7.45,6,"Galería de la banqueta"],[-1.9,-3,3.65,6,"Cuarto de preparación"],[-5.51,-3,3.61,6,"Cuarto de los cántaros"],[-9.2,-3,3.69,6,"Aposento poniente"]]]],"visit-viejoborde"],
+  ["visit-viejoborde","Chichén Viejo · Galería de la Muralla Sur",[20.67073877,-88.57256493],[20.67067638,-88.57257998],0.04,[["Galería de la Muralla Sur",[[7.25,-2.13,4.35,4.26,"Paso de la muralla"],[4.23,-2.13,3.02,4.26,"Cuarto de servicio"],[-8.19,-2.13,12.42,4.26,"Galería de columnas"],[-11.6,-2.13,3.41,4.26,"Aposento oriental"]]]],"visit-viejo5c8"],
+  ["visit-viejoacceso6", "Chichén Viejo · Acceso 6", [20.67101977, -88.57276973], [20.67093956, -88.5727806], 0.02, [["Acceso 6", [[0.55, -4.32, 2.36, 3, "Bajada al patio"], [-4.7, -1.32, 9.4, 2.64, "Descanso"], [-2.36, 1.32, 1.26, 2.02, "Escalinata oriente"], [1.02, 1.32, 1.42, 2.27, "Escalinata poniente"]]]], "visit-viejo5c8"],
+  ["visit-viejo5c8","Chichén Viejo · Casa del Pórtico · 5C8",[20.67079666,-88.57279745],[20.67078036,-88.57274263],0.04,[["Casa del Pórtico",[[-5.35,-3.55,17.35,2.53,"Reserva de vasijas"],[5.39,-1.02,6.61,4.57,"Cocina"],[-12,-0.02,6.65,3.57,"Sala de la banqueta"],[-12,-3.55,6.65,3.53,"Aposento norte"],[-5.35,-1.02,10.74,4.57,"Sala del pórtico"]]]],"visit-viejo5c25"],
+  ["visit-viejo5c25","Chichén Viejo · Casa de la Terraza · 5C25",[20.67083323,-88.57281233],[20.67084594,-88.57285506],0.04,[["Casa de la Terraza",[[1.62,-1.95,3.02,3.9,"Despensa"],[-4.64,-1.95,3.02,3.9,"Aposento sur"],[-1.62,-1.95,3.24,3.9,"Sala de tejidos"]]]],"visit-viejoaltar"],
+  ["visit-viejoaltar","Chichén Viejo · Altar de la Plaza Sur · 5C13",[20.67107121,-88.57240569],[20.6710168,-88.572424],0.04,[["Altar de la Plaza Sur",[[1,-0.8,2.16,1.6,"Escalinata este"],[-3.16,-0.8,2.16,1.6,"Escalinata oeste"],[-0.8,1,1.6,2.16,"Escalinata sur"],[-0.8,-3.16,1.6,2.16,"Escalinata norte"],[-1,-1,2,2,"Plataforma central"]]]],"visit-viejocabezas"],
+  ["visit-viejocabezas","Chichén Viejo · Templo de las Cabecitas · 5C3",[20.67121215,-88.57241016],[20.6713109,-88.572374],0.04,[["Casa de las Cabecitas",[[1.27,-3.32,2.05,2.85,"Aposento oriental"],[-1.27,-3.32,2.54,2.85,"Altar de la lluvia"],[-3.32,-3.32,2.05,2.85,"Rincón de preparación"],[-3.32,-0.47,6.64,3.23,"Sala de las cabezas"],[-3.32,2.76,6.64,1.54,"Umbral de los atlantes"]]]],"visit-viejotumba"],
+  ["visit-viejotumba","Chichén Viejo · Santuario de la Tumba · 5C12",[20.67151652,-88.57260102],[20.67152352,-88.57268904],0.04,[["Santuario funerario",[[-3,1.5,6,0.6,"Atrio oriental"],[-3,-1.5,1.5,3,"Preparación de ofrendas"],[1.5,-1.5,1.5,3,"Aposento norte"],[-1.5,-1.5,3,3,"Adoratorio"]]]],"visit-viejogranarco"],
+  ["visit-viejogranarco","Chichén Viejo · El Arco · 5C35",[20.67190672,-88.57264654],[20.671802,-88.572637],0.04,[["El Arco",[[2.15,-2.65,4.1,5.3,"Taller de estuco"],[-6.25,-2.65,4.1,5.3,"Aposento oriental"],[-2.15,-4.85,4.3,9.7,"Paso abovedado"]]]],"visit-viejo5c32"],
+  ["visit-viejo5c32","Chichén Viejo · Casa del Chultún · 5C32",[20.67190589,-88.572444],[20.6719654,-88.57243314],0.04,[["Casa del Chultún",[[-2.18,1.04,7.68,1.96,"Estancia de entrada"],[-2.18,-3,7.68,4.04,"Sala de columnas"],[-5.5,-3,3.32,6,"Aposento poniente"]]]],"visit-viejotambor"],
+  ["visit-viejo5c33","Chichén Viejo · Casa de las Banquetas · 5C33",[20.67188887,-88.57246639],[20.67189572,-88.57250926],0.04,[["Casa de las Banquetas",[[-5,1.17,10,0.83,"Pasillo de servicio"],[-1.19,-2,6.19,3.17,"Sala de reunión"],[-5,-2,3.81,3.17,"Cuarto sur"]]]],"visit-viejo5c32"],
+  ["visit-viejo5c34","Chichén Viejo · Casa del Vestíbulo · 5C34",[20.67186323,-88.57245529],[20.67185629,-88.57241184],0.04,[["Casa del Vestíbulo",[[-1,0.02,4,2.48,"Cuarto sur"],[-3,-2.5,3,2.52,"Cámara oriental"],[-3,0.02,2,2.48,"Vestíbulo"]]]],"visit-viejo5c32"],
+  ["visit-viejo5c36","Chichén Viejo · Casa de las Seis Columnas · 5C36",[20.67181449,-88.57220712],[20.67193581,-88.57218499],0.04,[["Casa de las Seis Columnas",[[-5.2,2.5,10.4,5.5,"Pórtico de seis columnas"],[5.2,-2.5,5.3,5,"Almacén oriental"],[-5.2,-2.5,10.4,5,"Sala central"],[-10.5,-2.5,5.3,5,"Aposento oeste"]]]],"visit-viejo5c32"],
+  ["visit-viejotambor","Chichén Viejo · Templo del Tambor",[20.67171656,-88.57234245],[20.67168825,-88.57222303],0.03,[["Templo del Tambor",[[-6,-4.75,12,9.5,"Basamento"],[2.21,-3.82,3.02,3.87,"Cuarto de preparación"],[-5.23,-3.82,3.02,3.87,"Aposento norte"],[-2.21,-3.82,4.42,3.87,"Cámara de fondo"],[-5.23,0.05,10.46,3.77,"Sala del tambor"]]]],"visit-viejoyugo"],
+  ["visit-viejoeste", "Chichén Viejo · Casa del Engobe", [20.67140124, -88.57148223], [20.67149007, -88.57146226], 0.03, [["Casa del Engobe", [[-7.4, -2, 14.8, 4, "Terraza"], [4.55, -1.6, 2.45, 3.2, "Almacén de arcilla"], [-2.12, -1.6, 6.67, 3.2, "Taller de cerámica"], [-7, -1.6, 4.88, 3.2, "Aposento oeste"]]]], "visit-viejopuerta"],
+  ["visit-viejoala", "Chichén Viejo · Casa del Telar Oriental", [20.67139929, -88.5715513], [20.6713608, -88.5714482], 0.03, [["Casa del Telar Oriental", [[-7, -2.6, 14, 5.2, "Zaguán"], [4.11, 2.6, 2.42, 3.28, "Banco del patio"], [2.56, -2.22, 4.06, 4.44, "Depósito de fibras"], [-2.55, -2.22, 5.11, 4.44, "Sala del telar"], [-6.62, -2.22, 4.07, 4.44, "Aposento norte"]]]], "visit-viejoeste"],
+  ["visit-viejopuerta","Chichén Viejo · Puerta 2 del Sacbé 26",[20.67147973,-88.57183374],[20.67157073,-88.57180911],0.03,[["Puerta del Sacbé 26",[[1.73,-2.25,2.14,4.5,"Depósito oriental"],[-3.87,-2.25,2.14,4.5,"Refugio poniente"],[-1.73,-2.25,3.46,4.5,"Paso abovedado"]]]],"visit-viejoyugo"],
+  ["visit-viejoyugo","Chichén Viejo · Columnata del Yugo",[20.67145022,-88.57203854],[20.67160671,-88.57199618],0.04,[["Columnata del Yugo",[[-16.65,-5.4,33.3,10.8,"Basamento"],[9.75,-5.4,6.9,10.8,"Terraza este"],[-16.65,-5.4,6.9,10.8,"Terraza oeste"],[-7.13,-3.24,14.26,5.3,"Sala de las trece columnas"],[7.13,-3.24,2.62,5.3,"Preparación"],[-9.75,-3.24,2.62,5.3,"Aposento poniente"]]]],"visit-w1535023473"],
+  ["visit-viejotortuga","Chichén Viejo · Plataforma de la Tortuga",[20.6714438,-88.57220419],[20.67148263,-88.57235061],0.04,[["Altar de la Tortuga",[[-7.22,-7.22,14.44,14.44,"Caparazón"]]]],"visit-viejoyugo"],
+  ["visit-viejopatio","Chichén Viejo · Patio Sur de los Caracoles",[20.6706881,-88.57243974],[20.67064453,-88.57229384],0.04,[["Patio Sur de los Caracoles",[[-2.58,-4.7,5.1,10.82,"Patio abierto"],[-2.58,-8.45,5.1,3.75,"Galería oriental"],[2.52,-8.45,2.98,14.57,"Galería sur"],[-5.5,-9.5,2.92,15.62,"Galería norte"],[-1.66,6.12,3.32,3.38,"Zaguán poniente"],[1.66,6.12,3.84,3.38,"Taller de cerámica"],[-5.5,6.12,3.84,3.38,"Aposento del patio"]]]],"visit-viejocaracoles"],
+  ["visit-viejocaracoles","Chichén Viejo · Casa de los Caracoles",[20.67081668,-88.57238085],[20.67077854,-88.57225316],0.045,[["Casa de los Caracoles",[[2.6,-8.77,7.16,7.62,"Aposento sureste"],[-9.76,-8.77,7.16,7.62,"Almacén"],[2.6,1.15,7.16,7.62,"Tejeduría"],[-9.76,1.15,7.16,7.62,"Cámara noroeste"],[-10,-1.15,20,2.3,"Corredor transversal"],[-2.6,-9,5.2,18,"Paso abovedado"]]]],"visit-w1535023475"],
+  ["visit-viejoatlantes","Chichén Viejo · Portal de las Columnas Atlantes",[20.67049621,-88.57198664],[20.67052762,-88.57209183],0.045,[["Portal de las Columnas Atlantes",[[-18.5,-9.5,3.5,6,"Cámara privada"],[-18.5,-15.5,3.5,6,"Cuarto de los vasos"],[-15,-9.5,3.85,6,"Sala de ofrendas"],[-15,-15.5,3.85,6,"Sala de los escudos"],[-11.15,-15.5,2.95,12,"Pórtico del patio"],[13,-3.5,5.5,7,"Almacén de maíz"],[8.7,-3.5,4.3,7,"Aposento norte"],[2.8,-3.5,5.9,7,"Sala oriental"],[-1.8,-3.5,4.6,7,"Cuarto de servicio"],[-5.9,-3.5,4.1,7,"Cámara de pigmentos"],[-10.2,-3.5,4.3,7,"Vestidor"],[-18.5,-3.5,8.3,7,"Pórtico de los atlantes"]]]],"visit-w1535023475"],
+  ["visit-w1535023475","Chichén Viejo · Palacio de los Falos",[20.67078596,-88.57215487],[20.67092203,-88.57210844],0.05,[["Palacio de los Falos",[[-18.5,3.1,13.6,6.5,"Patio sur"],[-4.9,3.1,23.4,4.3,"Galería de los guerreros"],[-11.34,3.4,2.28,6.2,"Escalinata"],[-18.5,-9.7,13.6,6.3,"Patio de columnas"],[-3.8,-7.5,7.6,4.4,"Vestíbulo norte"],[11.5,0,6.7,3.1,"Depósito"],[3.8,0,7.7,3.1,"Sala del consejo"],[-3.8,0,7.6,3.1,"Recepción"],[-10.5,0,6.7,3.1,"Cuarto de servicio"],[-18.2,0,7.7,3.1,"Cocina"],[11.5,-3.1,6.7,3.1,"Despensa"],[3.8,-3.1,7.7,3.1,"Cámara familiar"],[-3.8,-3.1,7.6,3.1,"Sala de la estera"],[-10.5,-3.1,6.7,3.1,"Cámara de textiles"],[-18.2,-3.1,7.7,3.1,"Aposento poniente"]]],["Templo de los Jaguares Danzantes",[[-12,3,3.6,0.4,"Descanso"],[-14.6,-3,8.6,6,"Sala de los jaguares"],[-18.1,-3,3.5,6,"Cámara occidental"]]]],"visit-w1535023478"],
+  ["visit-w1535023477","Chichén Viejo · Casa de los Monos",[20.67099063,-88.57246081],[20.67102302,-88.5725697],0.04,[["Galería de los Monos",[[-18.65,-3.37,37.3,6.74,"Zócalo"],[-16.25,4.4,3.9,3.9,"Chultún"],[-8.4,-2.72,26.4,2.77,"Galería interior"],[-8.4,0.05,26.4,2.68,"Galería anterior"],[-11.6,-2.72,3.2,5.44,"Cuarto 3 · Fogón"],[-14.6,-2.72,3,5.44,"Cuarto 2 · Aposento"],[-18,-2.72,3.4,5.44,"Cuarto 1 · Vestíbulo sur"]]],["Cubierta",[[-18,-2.73,36,5.46,"Azotea"],[4.7,-5.14,2,2.45,"Descanso"]]]],"visit-w1535023478"],
+  ["visit-w1535023478","Chichén Viejo · Casa de los Búhos",[20.67096299,-88.57243806],[20.670838,-88.57248508],0.04,[["Templo de los Búhos",[[-7.2,-5.35,14.4,10.7,"Basamento"],[-7.08,-3,1.72,7.86,"Escalera lateral"],[-4.83,0.42,9.66,2.54,"Antesala"],[1.62,-2.96,3.21,3.38,"Preparación"],[-4.83,-2.96,3.21,3.38,"Aposento oriental"],[-1.62,-2.96,3.24,3.38,"Santuario"]]],["Terraza superior",[[-5.1,-3.27,10.2,6.54,"Terraza"],[-7.08,-4.8,2.65,1.8,"Descanso"]]]],"visit-w1535023477"],
+  ["visit-w1535023473","Chichén Viejo · Templo de la Serie Inicial",[20.67132106,-88.57196938],[20.67126665,-88.57180662],-0.18,[["Subestructura de los Estucos",[[-2.8,2,5.6,2.7,"Depósito"],[3,-2.8,6,2.4,"Pasaje sur"],[-3,-4,6,6,"Sala de los estucos"]]],["Templo superior",[[-8.85,-8.86,17.7,14.1,"Terraza"],[-6.4,-6.6,9.6,2.1,"Escalera posterior"],[2.4,-2.2,2.6,4.8,"Cuarto de servicio"],[-5,-2.2,2.6,4.8,"Aposento norte"],[-2.4,-2.2,4.8,4.8,"Cámara del dintel"],[-5,2.6,10,2.6,"Pórtico"]]],["Cubierta",[[-5,-2.2,10,4.8,"Plataforma de los atlantes"],[1.6,-6.6,2.3,4.4,"Descanso"]]]],"visit-w1535023474"],
+  ["visit-w1535023474","Chichén Viejo · Casa de la Luna",[20.67109269,-88.57197388],[20.67102165,-88.57176139],0.07,[["Casa de la Luna",[[-10.1,-4.15,20.2,20.1,"Banqueta"],[-9.2,-3.32,18.4,14,"Patio de columnas"],[-1,2.68,2,2,"Caja de fuego"],[-10.1,10.68,20.2,5.27,"Galería frontal"],[2.6,-7.25,1.75,3.62,"Cámara privada"],[-4.35,-7.25,1.75,3.62,"Preparación"],[-2.6,-7.25,5.2,3.62,"Altar de la Luna"]]]],"visit-w1535023473"],
+  ["visit-w1043279336","Hacienda Chichén · Alberca de la Hacienda",[20.67670809,-88.56945924],[20.6768537,-88.56942962],0.15,[["Alberca",[[-7.5,-13.27,15,2.75,"Andador norte"],[4.64,-10.52,2.86,21.04,"Andador de las palmas"],[-7.5,-10.52,2.86,21.04,"Solárium"],[-7.5,10.52,15,2.75,"Andador sur"],[-1.72,10.52,3.44,2.75,"Escalinata"],[-4.64,-10.52,9.28,21.04,"Alberca"]]]],"visit-w1043279341"],
+  ["visit-w219879696","Hacienda Chichén · Casa del Coral",[20.67641966,-88.56961493],[20.67629374,-88.56963245],0.025,[["Casa del Coral",[[-6.57,2.665,13.14,2.07,"Terraza"],[0,-2.205,6.57,4.87,"Dormitorio 2"],[3.6135,-4.735,2.9565,2.53,"Ropería 2"],[0,-4.735,3.6135,2.53,"Baño 2"],[-6.57,-2.205,6.57,4.87,"Dormitorio 1"],[-2.9565,-4.735,2.9565,2.53,"Ropería 1"],[-6.57,-4.735,3.6135,2.53,"Baño 1"]]]],"visit-w1043279341"],
+  ["visit-w1043279339", "Chichén Itzá · Casa del Sendero", [20.67567988, -88.57013223], [20.67567698, -88.57002665], 0.035, [["Casa del Sendero", [[-6.63, 1.304, 13.26, 1.082, "Pórtico"], [4.53, -2.386, 2.1, 3.69, "Aseo"], [2.28, -2.386, 2.25, 3.69, "Taller de campo"], [-6.63, -2.386, 4.35, 3.69, "Cuarto del cuidador"], [-2.28, -2.386, 4.56, 3.69, "Sala de semillas"]]]], "visit-w1043279337"],
+  ["visit-w1043279340","Hacienda Chichén · Casa de los Tintes",[20.6755474,-88.56821859],[20.67535875,-88.56821859],0.05,[["Planta baja",[[-14.1,7.4,18.95,1.9,"Portal"],[-14.1,0,18.95,7.4,"Vestíbulo"],[-23.25,-2.4,46.5,2.4,"Galería"],[-12.48,4.3,6.76,2.04,"Escalera 1"],[19.375,-11.79,3.875,3.39,"Cuarto técnico"],[15.5,-11.79,3.875,3.39,"Almacén"],[15.5,-8.4,7.75,6,"Oficina"],[11.625,-11.79,3.875,3.39,"Depósito"],[7.75,-11.79,3.875,3.39,"Fondo de libros"],[7.75,-8.4,7.75,6,"Sala de lectura"],[3.875,-11.79,3.875,3.39,"Materiales"],[0,-11.79,3.875,3.39,"Archivo"],[0,-8.4,7.75,6,"Estudio de dibujo"],[-3.875,-11.79,3.875,3.39,"Armario de pigmentos"],[-7.75,-11.79,3.875,3.39,"Preparación"],[-7.75,-8.4,7.75,6,"Sala de tintes"],[-11.625,-11.79,3.875,3.39,"Secadero"],[-15.5,-11.79,3.875,3.39,"Lavadero"],[-15.5,-8.4,7.75,6,"Taller de fibras"],[-19.375,-11.79,3.875,3.39,"Vestuario"],[-23.25,-11.79,3.875,3.39,"Aseo"],[-23.25,-8.4,7.75,6,"Cuarto del personal"]]],["Primer piso",[[-14.1,7.4,18.95,1.9,"Portal"],[-14.1,0,18.95,7.4,"Mirador"],[-23.25,-2.4,46.5,2.4,"Galería"],[-3.53,4.3,6.76,2.04,"Escalera 2"],[-12.48,4.3,6.76,2.04,"Escalera 1"],[19.375,-11.79,3.875,3.39,"Vestidor 106"],[15.5,-11.79,3.875,3.39,"Baño 106"],[15.5,-8.4,7.75,6,"Habitación 106"],[11.625,-11.79,3.875,3.39,"Vestidor 105"],[7.75,-11.79,3.875,3.39,"Baño 105"],[7.75,-8.4,7.75,6,"Habitación 105"],[3.875,-11.79,3.875,3.39,"Vestidor 104"],[0,-11.79,3.875,3.39,"Baño 104"],[0,-8.4,7.75,6,"Habitación 104"],[-3.875,-11.79,3.875,3.39,"Vestidor 103"],[-7.75,-11.79,3.875,3.39,"Baño 103"],[-7.75,-8.4,7.75,6,"Habitación 103"],[-11.625,-11.79,3.875,3.39,"Vestidor 102"],[-15.5,-11.79,3.875,3.39,"Baño 102"],[-15.5,-8.4,7.75,6,"Habitación 102"],[-19.375,-11.79,3.875,3.39,"Vestidor 101"],[-23.25,-11.79,3.875,3.39,"Baño 101"],[-23.25,-8.4,7.75,6,"Habitación 101"]]],["Segundo piso",[[-14.1,7.4,18.95,1.9,"Portal"],[-14.1,0,18.95,7.4,"Mirador"],[-23.25,-2.4,46.5,2.4,"Galería"],[-3.53,4.3,6.76,2.04,"Escalera 2"],[19.375,-11.79,3.875,3.39,"Vestidor 206"],[15.5,-11.79,3.875,3.39,"Baño 206"],[15.5,-8.4,7.75,6,"Habitación 206"],[11.625,-11.79,3.875,3.39,"Vestidor 205"],[7.75,-11.79,3.875,3.39,"Baño 205"],[7.75,-8.4,7.75,6,"Habitación 205"],[3.875,-11.79,3.875,3.39,"Vestidor 204"],[0,-11.79,3.875,3.39,"Baño 204"],[0,-8.4,7.75,6,"Habitación 204"],[-3.875,-11.79,3.875,3.39,"Vestidor 203"],[-7.75,-11.79,3.875,3.39,"Baño 203"],[-7.75,-8.4,7.75,6,"Habitación 203"],[-11.625,-11.79,3.875,3.39,"Vestidor 202"],[-15.5,-11.79,3.875,3.39,"Baño 202"],[-15.5,-8.4,7.75,6,"Habitación 202"],[-19.375,-11.79,3.875,3.39,"Vestidor 201"],[-23.25,-11.79,3.875,3.39,"Baño 201"],[-23.25,-8.4,7.75,6,"Habitación 201"]]]],"visit-w1043279337"],
+  ["visit-w1043279337","Hacienda Chichén · Casa de la Lima",[20.67565902,-88.56923149],[20.67553588,-88.56928245],0.025,[["Casa de la Lima",[[-6.585,2.82,13.17,2.48,"Terraza"],[-6.585,-2.52,13.17,5.34,"Dormitorio"],[0.6585,-5.3,5.9265,2.78,"Ropería"],[-6.585,-5.3,7.2435,2.78,"Baño"]]]],"visit-w1043279341"],
+  ["visit-w1043279338","Hacienda Chichén · Casa del Copal",[20.67564858,-88.5693969],[20.67551273,-88.5694485],0.025,[["Casa del Copal",[[-5.406,4.02,10.812,2.63,"Terraza"],[-5.406,-3.76,10.812,4.53,"Dormitorio"],[-5.406,0.77,10.812,3.25,"Sala"],[0.5406,-6.65,4.8654,2.89,"Vestidor"],[-5.406,-6.65,5.9466,2.89,"Baño"]]]],"visit-w1043279341"],
+  ["visit-w219879704","Hacienda Chichén · Casa de la Ceiba",[20.67700501,-88.56935431],[20.67715568,-88.56931728],0.025,[["Casa de la Ceiba",[[-6.78,4.81,13.56,3,"Terraza"],[0,-4.5,6.78,6.06,"Dormitorio 2"],[0,1.56,6.78,3.25,"Sala 2"],[3.729,-7.81,3.051,3.31,"Vestidor 2"],[0,-7.81,3.729,3.31,"Baño 2"],[-6.78,-4.5,6.78,6.06,"Dormitorio 1"],[-6.78,1.56,6.78,3.25,"Sala 1"],[-3.051,-7.81,3.051,3.31,"Vestidor 1"],[-6.78,-7.81,3.729,3.31,"Baño 1"]]]],"visit-w1043279341"],
+  ["visit-w474664897","Mayaland · Ala Sur",[20.67887096,-88.56817485],[20.678873475,-88.56804045],0.04,[["Planta baja",[[-0.9,-3.21,1.8,5.99,"Vestíbulo"],[-4.2,2.78,8.4,2.41,"Mirador"],[-36.16,-5.19,72.32,1.98,"Galería del jardín"],[0.9,-3.21,2.04,5.99,"Almacén"],[-2.94,-3.21,2.04,5.99,"Escalera norte"],[2.94,-3.21,1.26,5.99,"Cuarto de limpieza"],[-4.2,-3.21,1.26,5.99,"Ropería"],[31.5943,3.9,4.5657,1.29,"Balcón 114"],[31.5943,-1.17,4.5657,5.07,"Habitación 114"],[34.1971,-3.21,1.9629,2.04,"Entrada 114"],[31.5943,-3.21,2.6029,2.04,"Baño 114"],[27.0286,3.9,4.5657,1.29,"Balcón 113"],[27.0286,-1.17,4.5657,5.07,"Habitación 113"],[29.6314,-3.21,1.9629,2.04,"Entrada 113"],[27.0286,-3.21,2.6029,2.04,"Baño 113"],[22.4629,3.9,4.5657,1.29,"Balcón 112"],[22.4629,-1.17,4.5657,5.07,"Habitación 112"],[25.0657,-3.21,1.9629,2.04,"Entrada 112"],[22.4629,-3.21,2.6029,2.04,"Baño 112"],[17.8971,3.9,4.5657,1.29,"Balcón 111"],[17.8971,-1.17,4.5657,5.07,"Habitación 111"],[20.5,-3.21,1.9629,2.04,"Entrada 111"],[17.8971,-3.21,2.6029,2.04,"Baño 111"],[13.3314,3.9,4.5657,1.29,"Balcón 110"],[13.3314,-1.17,4.5657,5.07,"Habitación 110"],[15.9343,-3.21,1.9629,2.04,"Entrada 110"],[13.3314,-3.21,2.6029,2.04,"Baño 110"],[8.7657,3.9,4.5657,1.29,"Balcón 109"],[8.7657,-1.17,4.5657,5.07,"Habitación 109"],[11.3686,-3.21,1.9629,2.04,"Entrada 109"],[8.7657,-3.21,2.6029,2.04,"Baño 109"],[4.2,3.9,4.5657,1.29,"Balcón 108"],[4.2,-1.17,4.5657,5.07,"Habitación 108"],[6.8029,-3.21,1.9629,2.04,"Entrada 108"],[4.2,-3.21,2.6029,2.04,"Baño 108"],[-8.7657,3.9,4.5657,1.29,"Balcón 107"],[-8.7657,-1.17,4.5657,5.07,"Habitación 107"],[-6.1629,-3.21,1.9629,2.04,"Entrada 107"],[-8.7657,-3.21,2.6029,2.04,"Baño 107"],[-13.3314,3.9,4.5657,1.29,"Balcón 106"],[-13.3314,-1.17,4.5657,5.07,"Habitación 106"],[-10.7286,-3.21,1.9629,2.04,"Entrada 106"],[-13.3314,-3.21,2.6029,2.04,"Baño 106"],[-17.8971,3.9,4.5657,1.29,"Balcón 105"],[-17.8971,-1.17,4.5657,5.07,"Habitación 105"],[-15.2943,-3.21,1.9629,2.04,"Entrada 105"],[-17.8971,-3.21,2.6029,2.04,"Baño 105"],[-22.4629,3.9,4.5657,1.29,"Balcón 104"],[-22.4629,-1.17,4.5657,5.07,"Habitación 104"],[-19.86,-3.21,1.9629,2.04,"Entrada 104"],[-22.4629,-3.21,2.6029,2.04,"Baño 104"],[-27.0286,3.9,4.5657,1.29,"Balcón 103"],[-27.0286,-1.17,4.5657,5.07,"Habitación 103"],[-24.4257,-3.21,1.9629,2.04,"Entrada 103"],[-27.0286,-3.21,2.6029,2.04,"Baño 103"],[-31.5943,3.9,4.5657,1.29,"Balcón 102"],[-31.5943,-1.17,4.5657,5.07,"Habitación 102"],[-28.9914,-3.21,1.9629,2.04,"Entrada 102"],[-31.5943,-3.21,2.6029,2.04,"Baño 102"],[-36.16,3.9,4.5657,1.29,"Balcón 101"],[-36.16,-1.17,4.5657,5.07,"Habitación 101"],[-33.5571,-3.21,1.9629,2.04,"Entrada 101"],[-36.16,-3.21,2.6029,2.04,"Baño 101"]]],["Primer piso",[[-0.9,-3.21,1.8,5.99,"Vestíbulo"],[-4.2,2.78,8.4,2.41,"Mirador"],[-36.16,-5.19,72.32,1.98,"Galería del jardín"],[0.9,-3.21,2.04,5.99,"Escalera sur"],[-2.94,-3.21,2.04,5.99,"Escalera norte"],[2.94,-3.21,1.26,5.99,"Cuarto de limpieza"],[-4.2,-3.21,1.26,5.99,"Ropería"],[31.5943,3.9,4.5657,1.29,"Balcón 214"],[31.5943,-1.17,4.5657,5.07,"Habitación 214"],[34.1971,-3.21,1.9629,2.04,"Entrada 214"],[31.5943,-3.21,2.6029,2.04,"Baño 214"],[27.0286,3.9,4.5657,1.29,"Balcón 213"],[27.0286,-1.17,4.5657,5.07,"Habitación 213"],[29.6314,-3.21,1.9629,2.04,"Entrada 213"],[27.0286,-3.21,2.6029,2.04,"Baño 213"],[22.4629,3.9,4.5657,1.29,"Balcón 212"],[22.4629,-1.17,4.5657,5.07,"Habitación 212"],[25.0657,-3.21,1.9629,2.04,"Entrada 212"],[22.4629,-3.21,2.6029,2.04,"Baño 212"],[17.8971,3.9,4.5657,1.29,"Balcón 211"],[17.8971,-1.17,4.5657,5.07,"Habitación 211"],[20.5,-3.21,1.9629,2.04,"Entrada 211"],[17.8971,-3.21,2.6029,2.04,"Baño 211"],[13.3314,3.9,4.5657,1.29,"Balcón 210"],[13.3314,-1.17,4.5657,5.07,"Habitación 210"],[15.9343,-3.21,1.9629,2.04,"Entrada 210"],[13.3314,-3.21,2.6029,2.04,"Baño 210"],[8.7657,3.9,4.5657,1.29,"Balcón 209"],[8.7657,-1.17,4.5657,5.07,"Habitación 209"],[11.3686,-3.21,1.9629,2.04,"Entrada 209"],[8.7657,-3.21,2.6029,2.04,"Baño 209"],[4.2,3.9,4.5657,1.29,"Balcón 208"],[4.2,-1.17,4.5657,5.07,"Habitación 208"],[6.8029,-3.21,1.9629,2.04,"Entrada 208"],[4.2,-3.21,2.6029,2.04,"Baño 208"],[-8.7657,3.9,4.5657,1.29,"Balcón 207"],[-8.7657,-1.17,4.5657,5.07,"Habitación 207"],[-6.1629,-3.21,1.9629,2.04,"Entrada 207"],[-8.7657,-3.21,2.6029,2.04,"Baño 207"],[-13.3314,3.9,4.5657,1.29,"Balcón 206"],[-13.3314,-1.17,4.5657,5.07,"Habitación 206"],[-10.7286,-3.21,1.9629,2.04,"Entrada 206"],[-13.3314,-3.21,2.6029,2.04,"Baño 206"],[-17.8971,3.9,4.5657,1.29,"Balcón 205"],[-17.8971,-1.17,4.5657,5.07,"Habitación 205"],[-15.2943,-3.21,1.9629,2.04,"Entrada 205"],[-17.8971,-3.21,2.6029,2.04,"Baño 205"],[-22.4629,3.9,4.5657,1.29,"Balcón 204"],[-22.4629,-1.17,4.5657,5.07,"Habitación 204"],[-19.86,-3.21,1.9629,2.04,"Entrada 204"],[-22.4629,-3.21,2.6029,2.04,"Baño 204"],[-27.0286,3.9,4.5657,1.29,"Balcón 203"],[-27.0286,-1.17,4.5657,5.07,"Habitación 203"],[-24.4257,-3.21,1.9629,2.04,"Entrada 203"],[-27.0286,-3.21,2.6029,2.04,"Baño 203"],[-31.5943,3.9,4.5657,1.29,"Balcón 202"],[-31.5943,-1.17,4.5657,5.07,"Habitación 202"],[-28.9914,-3.21,1.9629,2.04,"Entrada 202"],[-31.5943,-3.21,2.6029,2.04,"Baño 202"],[-36.16,3.9,4.5657,1.29,"Balcón 201"],[-36.16,-1.17,4.5657,5.07,"Habitación 201"],[-33.5571,-3.21,1.9629,2.04,"Entrada 201"],[-36.16,-3.21,2.6029,2.04,"Baño 201"]]],["Segundo piso",[[-0.9,-3.21,1.8,5.99,"Vestíbulo"],[-4.2,2.78,8.4,2.41,"Mirador"],[-36.16,-5.19,72.32,1.98,"Galería del jardín"],[0.9,-3.21,2.04,5.99,"Escalera sur"],[-2.94,-3.21,2.04,5.99,"Almacén"],[2.94,-3.21,1.26,5.99,"Cuarto de limpieza"],[-4.2,-3.21,1.26,5.99,"Ropería"],[31.5943,3.9,4.5657,1.29,"Balcón 314"],[31.5943,-1.17,4.5657,5.07,"Habitación 314"],[34.1971,-3.21,1.9629,2.04,"Entrada 314"],[31.5943,-3.21,2.6029,2.04,"Baño 314"],[27.0286,3.9,4.5657,1.29,"Balcón 313"],[27.0286,-1.17,4.5657,5.07,"Habitación 313"],[29.6314,-3.21,1.9629,2.04,"Entrada 313"],[27.0286,-3.21,2.6029,2.04,"Baño 313"],[22.4629,3.9,4.5657,1.29,"Balcón 312"],[22.4629,-1.17,4.5657,5.07,"Habitación 312"],[25.0657,-3.21,1.9629,2.04,"Entrada 312"],[22.4629,-3.21,2.6029,2.04,"Baño 312"],[17.8971,3.9,4.5657,1.29,"Balcón 311"],[17.8971,-1.17,4.5657,5.07,"Habitación 311"],[20.5,-3.21,1.9629,2.04,"Entrada 311"],[17.8971,-3.21,2.6029,2.04,"Baño 311"],[13.3314,3.9,4.5657,1.29,"Balcón 310"],[13.3314,-1.17,4.5657,5.07,"Habitación 310"],[15.9343,-3.21,1.9629,2.04,"Entrada 310"],[13.3314,-3.21,2.6029,2.04,"Baño 310"],[8.7657,3.9,4.5657,1.29,"Balcón 309"],[8.7657,-1.17,4.5657,5.07,"Habitación 309"],[11.3686,-3.21,1.9629,2.04,"Entrada 309"],[8.7657,-3.21,2.6029,2.04,"Baño 309"],[4.2,3.9,4.5657,1.29,"Balcón 308"],[4.2,-1.17,4.5657,5.07,"Habitación 308"],[6.8029,-3.21,1.9629,2.04,"Entrada 308"],[4.2,-3.21,2.6029,2.04,"Baño 308"],[-8.7657,3.9,4.5657,1.29,"Balcón 307"],[-8.7657,-1.17,4.5657,5.07,"Habitación 307"],[-6.1629,-3.21,1.9629,2.04,"Entrada 307"],[-8.7657,-3.21,2.6029,2.04,"Baño 307"],[-13.3314,3.9,4.5657,1.29,"Balcón 306"],[-13.3314,-1.17,4.5657,5.07,"Habitación 306"],[-10.7286,-3.21,1.9629,2.04,"Entrada 306"],[-13.3314,-3.21,2.6029,2.04,"Baño 306"],[-17.8971,3.9,4.5657,1.29,"Balcón 305"],[-17.8971,-1.17,4.5657,5.07,"Habitación 305"],[-15.2943,-3.21,1.9629,2.04,"Entrada 305"],[-17.8971,-3.21,2.6029,2.04,"Baño 305"],[-22.4629,3.9,4.5657,1.29,"Balcón 304"],[-22.4629,-1.17,4.5657,5.07,"Habitación 304"],[-19.86,-3.21,1.9629,2.04,"Entrada 304"],[-22.4629,-3.21,2.6029,2.04,"Baño 304"],[-27.0286,3.9,4.5657,1.29,"Balcón 303"],[-27.0286,-1.17,4.5657,5.07,"Habitación 303"],[-24.4257,-3.21,1.9629,2.04,"Entrada 303"],[-27.0286,-3.21,2.6029,2.04,"Baño 303"],[-31.5943,3.9,4.5657,1.29,"Balcón 302"],[-31.5943,-1.17,4.5657,5.07,"Habitación 302"],[-28.9914,-3.21,1.9629,2.04,"Entrada 302"],[-31.5943,-3.21,2.6029,2.04,"Baño 302"],[-36.16,3.9,4.5657,1.29,"Balcón 301"],[-36.16,-1.17,4.5657,5.07,"Habitación 301"],[-33.5571,-3.21,1.9629,2.04,"Entrada 301"],[-36.16,-3.21,2.6029,2.04,"Baño 301"]]]],"visit-w219879606"],
+  ["visit-w161293694","Mayaland · Casa Principal",[20.67929912,-88.56822152],[20.67930125,-88.5680973],0.04,[["Planta baja",[[41.9,-22.75,5.81,8.77,"Comedor del personal"],[35.92,-22.75,5.98,8.77,"Despensa"],[9.11,-16.24,26.81,2.26,"Galería"],[-3.77,-21.62,12.88,7.64,"Descanso"],[-1.32,-19.27,6.52,2.05,"Escalera interior"],[-1.32,-17.02,6.52,2.05,"Escalera oeste"],[-3.77,-13.98,51.48,4.3,"Pasillo central"],[35.92,-9.68,11.79,4.94,"Cocina"],[10.4,-9.68,25.52,4.94,"Comedor"],[5.2,-4.54,5.2,4.54,"Oficina"],[-3.77,-4.54,8.97,4.54,"Salón"],[-3.77,-9.68,14.17,5.14,"Recepción"]]],["Primer piso",[[41.9,-22.75,5.81,8.77,"Cuarto de servicio"],[35.92,-22.75,5.98,8.77,"Ropería"],[9.11,-16.24,26.81,2.26,"Galería"],[-3.77,-21.62,12.88,7.64,"Descanso"],[-1.32,-19.27,6.52,2.05,"Escalera interior"],[-1.32,-17.02,6.52,2.05,"Escalera oeste"],[-3.77,-13.98,51.48,2.98,"Pasillo central"],[42.38,-9,5.33,4.26,"Habitación 223"],[45.395,-11,2.315,2,"Entrada 223"],[42.38,-11,3.015,2,"Baño 223"],[37.05,-9,5.33,4.26,"Habitación 222"],[40.065,-11,2.315,2,"Entrada 222"],[37.05,-11,3.015,2,"Baño 222"],[31.72,-9,5.33,4.26,"Habitación 221"],[34.735,-11,2.315,2,"Entrada 221"],[31.72,-11,3.015,2,"Baño 221"],[26.39,-9,5.33,4.26,"Habitación 220"],[29.405,-11,2.315,2,"Entrada 220"],[26.39,-11,3.015,2,"Baño 220"],[21.06,-9,5.33,4.26,"Habitación 219"],[24.075,-11,2.315,2,"Entrada 219"],[21.06,-11,3.015,2,"Baño 219"],[15.73,-9,5.33,4.26,"Habitación 218"],[18.745,-11,2.315,2,"Entrada 218"],[15.73,-11,3.015,2,"Baño 218"],[10.4,-9,5.33,4.26,"Habitación 217"],[13.415,-11,2.315,2,"Entrada 217"],[10.4,-11,3.015,2,"Baño 217"],[3.315,-4.51,7.085,4.51,"Sala 216"],[3.315,-9,7.085,4.49,"Suite 216"],[7.2075,-11,3.1925,2,"Entrada 216"],[3.315,-11,3.8925,2,"Baño 216"],[-3.77,-4.51,7.085,4.51,"Sala 215"],[-3.77,-9,7.085,4.49,"Suite 215"],[0.1225,-11,3.1925,2,"Entrada 215"],[-3.77,-11,3.8925,2,"Baño 215"]]],["Segundo piso",[[41.9,-22.75,5.81,8.77,"Cuarto de servicio"],[35.92,-22.75,5.98,8.77,"Ropería"],[9.11,-16.24,26.81,2.26,"Galería"],[-3.77,-21.62,12.88,7.64,"Descanso"],[-1.32,-19.27,6.52,2.05,"Escalera interior"],[-1.32,-17.02,6.52,2.05,"Escalera oeste"],[-3.77,-13.98,51.48,2.98,"Pasillo central"],[42.38,-9,5.33,4.26,"Suite 323"],[45.395,-11,2.315,2,"Entrada 323"],[42.38,-11,3.015,2,"Baño 323"],[37.05,-9,5.33,4.26,"Habitación 322"],[40.065,-11,2.315,2,"Entrada 322"],[37.05,-11,3.015,2,"Baño 322"],[31.72,-9,5.33,4.26,"Habitación 321"],[34.735,-11,2.315,2,"Entrada 321"],[31.72,-11,3.015,2,"Baño 321"],[26.39,-9,5.33,4.26,"Habitación 320"],[29.405,-11,2.315,2,"Entrada 320"],[26.39,-11,3.015,2,"Baño 320"],[21.06,-9,5.33,4.26,"Habitación 319"],[24.075,-11,2.315,2,"Entrada 319"],[21.06,-11,3.015,2,"Baño 319"],[15.73,-9,5.33,4.26,"Habitación 318"],[18.745,-11,2.315,2,"Entrada 318"],[15.73,-11,3.015,2,"Baño 318"],[10.4,-9,5.33,4.26,"Habitación 317"],[13.415,-11,2.315,2,"Entrada 317"],[10.4,-11,3.015,2,"Baño 317"],[3.315,-4.51,7.085,4.51,"Sala 316"],[3.315,-9,7.085,4.49,"Suite 316"],[7.2075,-11,3.1925,2,"Entrada 316"],[3.315,-11,3.8925,2,"Baño 316"],[-3.77,-4.51,7.085,4.51,"Sala 315"],[-3.77,-9,7.085,4.49,"Suite 315"],[0.1225,-11,3.1925,2,"Entrada 315"],[-3.77,-11,3.8925,2,"Baño 315"]]]],"visit-w219879606"],
+  ["visit-w1043281262","El Gran Maya · Salón del Jardín",[20.67896067,-88.56753274],[20.67893858,-88.56736152],0.05,[["Planta baja",[[-20.42,5.4,40.84,4.279999999999999,"Corredor"],[-13.399999999999999,7.64,6.4,2.04,"Escalera 1"],[16.336,-9.68,4.084,5.13,"Oficina"],[12.251999999999999,-9.68,4.084,5.13,"Vestuario"],[12.251999999999999,-4.55,8.168,9.95,"Comedor del patio"],[8.168,-9.68,4.084,5.13,"Ropería"],[4.084,-9.68,4.084,5.13,"Barra"],[4.084,-4.55,8.168,9.95,"Café"],[0,-9.68,4.084,5.13,"Cámara fría"],[-4.084,-9.68,4.084,5.13,"Cocina"],[-4.084,-4.55,8.168,9.95,"Salón del Jardín"],[-8.168,-9.68,4.084,5.13,"Lavado"],[-12.251999999999999,-9.68,4.084,5.13,"Despensa"],[-12.251999999999999,-4.55,8.168,9.95,"Sala de desayunos"],[-16.336,-9.68,4.084,5.13,"Guardarropa"],[-20.419999999999998,-9.68,4.084,5.13,"Baños"],[-20.419999999999998,-4.55,8.168,9.95,"Comedor privado"]]],["Primer piso",[[-20.42,5.4,40.84,4.279999999999999,"Corredor"],[6.999999999999999,7.64,6.4,2.04,"Escalera 2"],[-13.399999999999999,7.64,6.4,2.04,"Escalera 1"],[16.336,-9.68,4.084,5.13,"Vestidor 105"],[12.251999999999999,-9.68,4.084,5.13,"Baño 105"],[12.251999999999999,-4.55,8.168,9.95,"Suite 105"],[8.168,-9.68,4.084,5.13,"Vestidor 104"],[4.084,-9.68,4.084,5.13,"Baño 104"],[4.084,-4.55,8.168,9.95,"Suite 104"],[0,-9.68,4.084,5.13,"Vestidor 103"],[-4.084,-9.68,4.084,5.13,"Baño 103"],[-4.084,-4.55,8.168,9.95,"Suite 103"],[-8.168,-9.68,4.084,5.13,"Vestidor 102"],[-12.251999999999999,-9.68,4.084,5.13,"Baño 102"],[-12.251999999999999,-4.55,8.168,9.95,"Suite 102"],[-16.336,-9.68,4.084,5.13,"Vestidor 101"],[-20.419999999999998,-9.68,4.084,5.13,"Baño 101"],[-20.419999999999998,-4.55,8.168,9.95,"Suite 101"]]],["Segundo piso",[[-20.42,5.4,40.84,4.279999999999999,"Corredor"],[6.999999999999999,7.64,6.4,2.04,"Escalera 2"],[16.336,-9.68,4.084,5.13,"Vestidor 205"],[12.251999999999999,-9.68,4.084,5.13,"Baño 205"],[12.251999999999999,-4.55,8.168,9.95,"Suite 205"],[8.168,-9.68,4.084,5.13,"Vestidor 204"],[4.084,-9.68,4.084,5.13,"Baño 204"],[4.084,-4.55,8.168,9.95,"Suite 204"],[0,-9.68,4.084,5.13,"Vestidor 203"],[-4.084,-9.68,4.084,5.13,"Baño 203"],[-4.084,-4.55,8.168,9.95,"Suite 203"],[-8.168,-9.68,4.084,5.13,"Vestidor 202"],[-12.251999999999999,-9.68,4.084,5.13,"Baño 202"],[-12.251999999999999,-4.55,8.168,9.95,"Suite 202"],[-16.336,-9.68,4.084,5.13,"Vestidor 201"],[-20.419999999999998,-9.68,4.084,5.13,"Baño 201"],[-20.419999999999998,-4.55,8.168,9.95,"Suite 201"]]]],"visit-w474664892"],
+  ["visit-w474664892","Mayaland · Casa de las Palmas",[20.67904758,-88.56759009],[20.67917783,-88.56759009],0.04,[["Planta baja",[[3.31,-7.1,4.11,3.56,"Cuarto del personal"],[3.31,-3.54,4.11,3.98,"Lavandería"],[-10.73,2.56,14.04,4.09,"Terraza"],[-6.23,4.56,6.46,2.05,"Escalera"],[-3.71,0.69,7.02,1.87,"Sala 12"],[-3.71,-4.39,7.02,5.08,"Dormitorio 12"],[0.03,-7.1,3.28,2.71,"Vestidor 12"],[-3.71,-7.1,3.74,2.71,"Baño 12"],[-10.73,0.69,7.02,1.87,"Sala 11"],[-10.73,-4.39,7.02,5.08,"Dormitorio 11"],[-6.989999999999999,-7.1,3.28,2.71,"Vestidor 11"],[-10.73,-7.1,3.74,2.71,"Baño 11"]]],["Planta alta",[[3.31,-7.1,4.11,3.56,"Cuarto del personal"],[3.31,-3.54,4.11,3.98,"Ropería"],[-10.73,2.56,14.04,4.09,"Terraza"],[-6.23,4.56,6.46,2.05,"Escalera"],[-3.71,0.69,7.02,1.87,"Sala 22"],[-3.71,-4.39,7.02,5.08,"Dormitorio 22"],[0.03,-7.1,3.28,2.71,"Vestidor 22"],[-3.71,-7.1,3.74,2.71,"Baño 22"],[-10.73,0.69,7.02,1.87,"Sala 21"],[-10.73,-4.39,7.02,5.08,"Dormitorio 21"],[-6.989999999999999,-7.1,3.28,2.71,"Vestidor 21"],[-10.73,-7.1,3.74,2.71,"Baño 21"]]]],"visit-w219879606"],
+  ["visit-w474664898","Choco-Story",[20.68014949,-88.56815867],[20.68019944,-88.56810479],0.04,[["Tienda",[[-5.72,-1.12,11.42,4.88,"Chocolatería"],[5.7,-1.78,2.75,3.76,"Vasijas de cacao"],[-8.46,-1.65,2.74,3.55,"Empaque"],[2.25,-3.74,3.45,2.62,"Cuarto del personal"],[-2.28,-3.74,4.53,2.62,"Preparación"],[-5.72,-3.74,3.44,2.62,"Almacén"]]]],"visit-w219879606"],
+  ["visit-w551666388","Taller de relieves de Xtoloc",[20.68040167,-88.56835862],[20.6805094,-88.56836282],0.04,[["Taller",[[-5.455,2.7249999999999996,10.91,1.0500000000000003,"Portal"],[-5.455,-1.2,10.91,3.925,"Galería de relieves"],[1.75,-3.775,3.705,2.575,"Cuarto del personal"],[-1.75,-3.775,3.5,2.575,"Mesa de trabajo"],[-5.455,-3.775,3.705,2.575,"Archivo"]]]],"visit-w219879606"],
+  ["visit-w219879679","Mayaland · Casa del Estanque",[20.67949767,-88.56768472],[20.67959817,-88.56764306],0.04,[["Mayaland · Casa del Estanque",[[-6.43,2.8400000000000003,12.86,1.52,"Terraza"],[0,-2.2300000000000004,6.43,5.07,"Dormitorio 2"],[3.425,-4.36,3.005,2.13,"Ropería 2"],[0,-4.36,3.425,2.13,"Baño 2"],[-6.43,-2.2300000000000004,6.43,5.07,"Dormitorio 1"],[-3.005,-4.36,3.005,2.13,"Ropería 1"],[-6.43,-4.36,3.425,2.13,"Baño 1"]]]],"visit-w219879606"],
+  ["visit-w219879648","Mayaland · Casa del Cedro",[20.67985248,-88.56759461],[20.67995537,-88.56756023],0.04,[["Mayaland · Casa del Cedro",[[-7.775,2.16,15.55,1.52,"Terraza"],[0,-1.5500000000000003,7.775,3.7100000000000004,"Dormitorio 2"],[4.0975,-3.68,3.6775,2.13,"Ropería 2"],[0,-3.68,4.0975,2.13,"Baño 2"],[-7.775,-1.5500000000000003,7.775,3.7100000000000004,"Dormitorio 1"],[-3.6775,-3.68,3.6775,2.13,"Ropería 1"],[-7.775,-3.68,4.0975,2.13,"Baño 1"]]]],"visit-w219879606"],
+  ["visit-w219879653","Café y Artesanías",[20.68007344,-88.56797398],[20.679976725,-88.5680249],0.04,[["Café",[[-7.82,2.45,4.72,3.15,"Mostrador de tejidos"],[-3.1,0.94,6.2,4.66,"Café"],[3.1,-2.25,4.72,7.85,"Artesanías"],[-3.1,-2.25,6.2,3.19,"Barra"],[-7.82,-2.25,4.72,4.7,"Taller de tejido"],[3.1,-5.6,4.72,3.35,"Cuarto del personal"],[-3.1,-5.6,6.2,3.35,"Cocina"],[-7.82,-5.6,4.72,3.35,"Almacén"]]]],"visit-w219879606"],
+  ["visit-w161293680","Pavarotti",[20.67958006,-88.56670017],[20.6797863,-88.56671275],0.04,[["Pavarotti",[[-13.19,10.9,26.38,3.04,"Terraza"],[-13.19,-1.97,26.38,12.87,"Comedor"],[-9.02,-6.88,18.04,4.91,"Barra de servicio"],[9.02,-6.88,4.17,4.91,"Baño este"],[-13.19,-6.88,4.17,4.91,"Baño oeste"],[-13.19,-9.24,26.38,2.36,"Pasillo de servicio"],[6.15,-13.94,7.04,4.7,"Vestuario"],[0.44,-13.94,5.71,4.7,"Lavado"],[-7.89,-13.94,8.33,4.7,"Cocina"],[-13.19,-13.94,5.3,4.7,"Despensa"]]]],"visit-w219879606"],
+  ["visit-w219879689","El Gran Maya · Casa del Telar",[20.6799342,-88.56717684],[20.67993755,-88.56705927],0.04,[["Planta baja",[[-7.35,2.51,14.7,3.7800000000000002,"Terraza"],[-3.1,4.25,6.2,2.04,"Escalera"],[0,-2.1,7.35,4.609999999999999,"Dormitorio 12"],[3.885,-4.25,3.465,2.15,"Ropería 12"],[0,-4.25,3.885,2.15,"Baño 12"],[-7.35,-2.1,7.35,4.609999999999999,"Dormitorio 11"],[-3.465,-4.25,3.465,2.15,"Ropería 11"],[-7.35,-4.25,3.885,2.15,"Baño 11"]]],["Planta alta",[[-7.35,2.51,14.7,3.7800000000000002,"Terraza"],[-3.1,4.25,6.2,2.04,"Escalera"],[0,-2.1,7.35,4.609999999999999,"Dormitorio 22"],[3.885,-4.25,3.465,2.15,"Ropería 22"],[0,-4.25,3.885,2.15,"Baño 22"],[-7.35,-2.1,7.35,4.609999999999999,"Dormitorio 21"],[-3.465,-4.25,3.465,2.15,"Ropería 21"],[-7.35,-4.25,3.885,2.15,"Baño 21"]]]],"visit-w161293694"],
+  ["visit-w219879670","El Gran Maya · Casa de la Higuera",[20.6801163,-88.56755836],[20.68023,-88.56756951],0.04,[["Planta baja",[[-7.38,2.9699999999999998,14.76,3.7800000000000002,"Terraza"],[-3.1,4.71,6.2,2.04,"Escalera"],[0,-2.56,7.38,5.529999999999999,"Dormitorio 12"],[3.9,-4.71,3.48,2.15,"Ropería 12"],[0,-4.71,3.9,2.15,"Baño 12"],[-7.38,-2.56,7.38,5.529999999999999,"Dormitorio 11"],[-3.48,-4.71,3.48,2.15,"Ropería 11"],[-7.38,-4.71,3.9,2.15,"Baño 11"]]],["Planta alta",[[-7.38,2.9699999999999998,14.76,3.7800000000000002,"Terraza"],[-3.1,4.71,6.2,2.04,"Escalera"],[0,-2.56,7.38,5.529999999999999,"Dormitorio 22"],[3.9,-4.71,3.48,2.15,"Ropería 22"],[0,-4.71,3.9,2.15,"Baño 22"],[-7.38,-2.56,7.38,5.529999999999999,"Dormitorio 21"],[-3.48,-4.71,3.48,2.15,"Ropería 21"],[-7.38,-4.71,3.9,2.15,"Baño 21"]]]],"visit-w161293694"],
+  ["visit-w219879677","El Gran Maya · Casa del Cenzontle",[20.68010689,-88.56723818],[20.68018767,-88.56716138],0.04,[["Planta baja",[[-8.12,2.295,16.24,3.7800000000000002,"Terraza"],[-3.1,4.035,6.2,2.04,"Escalera"],[0,-1.8850000000000002,8.12,4.18,"Dormitorio 12"],[4.27,-4.035,3.8499999999999996,2.15,"Ropería 12"],[0,-4.035,4.27,2.15,"Baño 12"],[-8.12,-1.8850000000000002,8.12,4.18,"Dormitorio 11"],[-3.8499999999999996,-4.035,3.8499999999999996,2.15,"Ropería 11"],[-8.12,-4.035,4.27,2.15,"Baño 11"]]],["Planta alta",[[-8.12,2.295,16.24,3.7800000000000002,"Terraza"],[-3.1,4.035,6.2,2.04,"Escalera"],[0,-1.8850000000000002,8.12,4.18,"Dormitorio 22"],[4.27,-4.035,3.8499999999999996,2.15,"Ropería 22"],[0,-4.035,4.27,2.15,"Baño 22"],[-8.12,-1.8850000000000002,8.12,4.18,"Dormitorio 21"],[-3.8499999999999996,-4.035,3.8499999999999996,2.15,"Ropería 21"],[-8.12,-4.035,4.27,2.15,"Baño 21"]]]],"visit-w161293694"],
+  ["visit-w219879672","El Gran Maya · Casa del Oriente",[20.68004505,-88.5663729],[20.68015749,-88.56635908],0.04,[["Planta baja",[[-9.63,2.8599999999999994,19.26,3.7800000000000002,"Terraza"],[-3.1,4.6,6.2,2.04,"Escalera"],[0,-2.4499999999999997,9.63,5.309999999999999,"Dormitorio 12"],[5.025,-4.6,4.605,2.15,"Ropería 12"],[0,-4.6,5.025,2.15,"Baño 12"],[-9.63,-2.4499999999999997,9.63,5.309999999999999,"Dormitorio 11"],[-4.605,-4.6,4.605,2.15,"Ropería 11"],[-9.63,-4.6,5.025,2.15,"Baño 11"]]],["Planta alta",[[-9.63,2.8599999999999994,19.26,3.7800000000000002,"Terraza"],[-3.1,4.6,6.2,2.04,"Escalera"],[0,-2.4499999999999997,9.63,5.309999999999999,"Dormitorio 22"],[5.025,-4.6,4.605,2.15,"Ropería 22"],[0,-4.6,5.025,2.15,"Baño 22"],[-9.63,-2.4499999999999997,9.63,5.309999999999999,"Dormitorio 21"],[-4.605,-4.6,4.605,2.15,"Ropería 21"],[-9.63,-4.6,5.025,2.15,"Baño 21"]]]],"visit-w161293694"],
+  ["visit-w219879656","El Gran Maya · Casa de los Manteles",[20.68002961,-88.56689864],[20.68003415,-88.56678457],0.04,[["Ropería",[[-7.055,2.6,14.11,1.29,"Portal"],[2.205,-0.49,4.85,3.09,"Costura"],[-7.055,-0.49,4.85,3.09,"Mantelería"],[-2.205,-0.49,4.41,3.09,"Mostrador"],[2.205,-3.89,4.85,3.4,"Cuarto del personal"],[-2.205,-3.89,4.41,3.4,"Planchado"],[-7.055,-3.89,4.85,3.4,"Lavado"]]]],"visit-w219879606"],
+  ["visit-w161293681","El Gran Maya · Casa del Agua",[20.6797001,-88.56599765],[20.67964051,-88.56610266],0.04,[["Planta baja",[[-9.065,3.05,18.13,3.7800000000000002,"Terraza"],[-3.1,4.79,6.2,2.04,"Escalera"],[0,-2.64,9.065,5.6899999999999995,"Vestuario 12"],[4.7425,-4.79,4.3225,2.15,"Ropería 12"],[0,-4.79,4.7425,2.15,"Baño 12"],[-9.065,-2.64,9.065,5.6899999999999995,"Vestuario 11"],[-4.3225,-4.79,4.3225,2.15,"Ropería 11"],[-9.065,-4.79,4.7425,2.15,"Baño 11"]]],["Planta alta",[[-9.065,3.05,18.13,3.7800000000000002,"Terraza"],[-3.1,4.79,6.2,2.04,"Escalera"],[0,-2.64,9.065,5.6899999999999995,"Sala de masaje 22"],[4.7425,-4.79,4.3225,2.15,"Ropería 22"],[0,-4.79,4.7425,2.15,"Baño 22"],[-9.065,-2.64,9.065,5.6899999999999995,"Sala de masaje 21"],[-4.3225,-4.79,4.3225,2.15,"Ropería 21"],[-9.065,-4.79,4.7425,2.15,"Baño 21"]]]],"visit-w161293694"],
+  ["visit-w219879701","El Gran Maya · Sala de la Selva",[20.67995644,-88.56590075],[20.68006841,-88.56595298],0.04,[["Planta baja",[[-11.155,3.8599999999999994,22.31,3.7800000000000002,"Terraza"],[-3.1,5.6,6.2,2.04,"Escalera"],[0,-3.4499999999999997,11.155,7.309999999999999,"Galería de materiales 12"],[5.7875,-5.6,5.3675,2.15,"Ropería 12"],[0,-5.6,5.7875,2.15,"Baño 12"],[-11.155,-3.4499999999999997,11.155,7.309999999999999,"Galería de materiales 11"],[-5.3675,-5.6,5.3675,2.15,"Ropería 11"],[-11.155,-5.6,5.7875,2.15,"Baño 11"]]],["Planta alta",[[-11.155,3.8599999999999994,22.31,3.7800000000000002,"Terraza"],[-3.1,5.6,6.2,2.04,"Escalera"],[0,-3.4499999999999997,11.155,7.309999999999999,"Sala de práctica 22"],[5.7875,-5.6,5.3675,2.15,"Ropería 22"],[0,-5.6,5.7875,2.15,"Baño 22"],[-11.155,-3.4499999999999997,11.155,7.309999999999999,"Sala de práctica 21"],[-5.3675,-5.6,5.3675,2.15,"Ropería 21"],[-11.155,-5.6,5.7875,2.15,"Baño 21"]]]],"visit-w161293694"],
+  ["visit-w219879699","El Gran Maya · Casa de las Garzas",[20.67916168,-88.56613517],[20.67924151,-88.56604073],0.04,[["Planta baja",[[-10.535,3.5149999999999997,21.07,3.7800000000000002,"Terraza"],[-3.1,5.255,6.2,2.04,"Escalera"],[0,-3.105,10.535,6.619999999999999,"Dormitorio 12"],[5.4775,-5.255,5.0575,2.15,"Ropería 12"],[0,-5.255,5.4775,2.15,"Baño 12"],[-10.535,-3.105,10.535,6.619999999999999,"Dormitorio 11"],[-5.0575,-5.255,5.0575,2.15,"Ropería 11"],[-10.535,-5.255,5.4775,2.15,"Baño 11"]]],["Planta alta",[[-10.535,3.5149999999999997,21.07,3.7800000000000002,"Terraza"],[-3.1,5.255,6.2,2.04,"Escalera"],[0,-3.105,10.535,6.619999999999999,"Dormitorio 22"],[5.4775,-5.255,5.0575,2.15,"Ropería 22"],[0,-5.255,5.4775,2.15,"Baño 22"],[-10.535,-3.105,10.535,6.619999999999999,"Dormitorio 21"],[-5.0575,-5.255,5.0575,2.15,"Ropería 21"],[-10.535,-5.255,5.4775,2.15,"Baño 21"]]]],"visit-w161293694"],
+  ["visit-w219879660","El Gran Maya · Casa del Junco",[20.67907104,-88.56630852],[20.67913929,-88.56641294],0.04,[["Planta baja",[[-9.17,3.5249999999999995,18.34,3.7800000000000002,"Terraza"],[-3.1,5.265,6.2,2.04,"Escalera"],[0,-3.1149999999999998,9.17,6.639999999999999,"Dormitorio 12"],[4.795,-5.265,4.375,2.15,"Ropería 12"],[0,-5.265,4.795,2.15,"Baño 12"],[-9.17,-3.1149999999999998,9.17,6.639999999999999,"Dormitorio 11"],[-4.375,-5.265,4.375,2.15,"Ropería 11"],[-9.17,-5.265,4.795,2.15,"Baño 11"]]],["Planta alta",[[-9.17,3.5249999999999995,18.34,3.7800000000000002,"Terraza"],[-3.1,5.265,6.2,2.04,"Escalera"],[0,-3.1149999999999998,9.17,6.639999999999999,"Dormitorio 22"],[4.795,-5.265,4.375,2.15,"Ropería 22"],[0,-5.265,4.795,2.15,"Baño 22"],[-9.17,-3.1149999999999998,9.17,6.639999999999999,"Dormitorio 21"],[-4.375,-5.265,4.375,2.15,"Ropería 21"],[-9.17,-5.265,4.795,2.15,"Baño 21"]]]],"visit-w161293694"],
+  ["visit-w161293683","El Gran Maya · Casa de la Lagunita",[20.67889445,-88.56615731],[20.67894352,-88.56604319],0.04,[["Planta baja",[[-8.14,3.34,16.28,3.7800000000000002,"Terraza"],[-3.1,5.08,6.2,2.04,"Escalera"],[0,-2.93,8.14,6.27,"Dormitorio 12"],[4.28,-5.08,3.8600000000000003,2.15,"Ropería 12"],[0,-5.08,4.28,2.15,"Baño 12"],[-8.14,-2.93,8.14,6.27,"Dormitorio 11"],[-3.8600000000000003,-5.08,3.8600000000000003,2.15,"Ropería 11"],[-8.14,-5.08,4.28,2.15,"Baño 11"]]],["Planta alta",[[-8.14,3.34,16.28,3.7800000000000002,"Terraza"],[-3.1,5.08,6.2,2.04,"Escalera"],[0,-2.93,8.14,6.27,"Dormitorio 22"],[4.28,-5.08,3.8600000000000003,2.15,"Ropería 22"],[0,-5.08,4.28,2.15,"Baño 22"],[-8.14,-2.93,8.14,6.27,"Dormitorio 21"],[-3.8600000000000003,-5.08,3.8600000000000003,2.15,"Ropería 21"],[-8.14,-5.08,4.28,2.15,"Baño 21"]]]],"visit-w161293694"],
+  ["visit-w219879606","Hotel Villas Arqueológicas",[20.67656917,-88.567174],[20.67655113,-88.56700997],0.04,[["Planta baja",[[-36.45,9.76,32.77,26.08,"Jardín central"],[-12.36,21.18,4.02,5.82,"Alberca"],[-18.53,27,10.19,6.98,"Alberca"],[-55.75,14.81,9.95,11.79,"Patio de servicio"],[-60.49,26.6,4.74,7.83,"Almacén"],[-60.49,14.81,4.74,11.79,"Lavandería"],[-55.75,26.6,17.14,10.5,"Bar del jardín"],[-45.8,16,9.35,10.6,"Sala de billar"],[-45.8,7.4,9.35,8.6,"Biblioteca"],[-57.35,-29.7,9.35,4.7,"Comedor del personal"],[-57.35,-34.5,9.35,4.8,"Despensa"],[-48,-34.5,10,9.5,"Cocina"],[-48,-25,10,17,"Restaurante"],[-48,-8,10,2,"Baño familiar"],[-48,-6,10,6,"Suite familiar"],[-48,0,13,7.4,"Recepción"],[-33.6,9.76,9.6,1.9,"Escalera del patio"],[-34.1,35.84,32.78,2.36,"Corredor sur"],[-3.68,9.76,2.36,26.08,"Corredor este"],[-38,7.4,36.68,2.36,"Corredor norte"],[-34.1,45.06,4.8714,2.04,"Baño 121"],[-34.1,38.2,4.8714,6.86,"Habitación 121"],[-29.2286,45.06,4.8714,2.04,"Baño 120"],[-29.2286,38.2,4.8714,6.86,"Habitación 120"],[-24.3571,45.06,4.8714,2.04,"Baño 119"],[-24.3571,38.2,4.8714,6.86,"Habitación 119"],[-19.4857,45.06,4.8714,2.04,"Baño 118"],[-19.4857,38.2,4.8714,6.86,"Habitación 118"],[-14.6143,45.06,4.8714,2.04,"Baño 117"],[-14.6143,38.2,4.8714,6.86,"Habitación 117"],[-9.7429,45.06,4.8714,2.04,"Baño 116"],[-9.7429,38.2,4.8714,6.86,"Habitación 116"],[-4.8714,45.06,4.8714,2.04,"Baño 115"],[-4.8714,38.2,4.8714,6.86,"Habitación 115"],[5.68,33.8,2.04,4.4,"Baño 114"],[-1.32,33.8,7,4.4,"Habitación 114"],[5.68,29.4,2.04,4.4,"Baño 113"],[-1.32,29.4,7,4.4,"Habitación 113"],[5.68,25,2.04,4.4,"Baño 112"],[-1.32,25,7,4.4,"Habitación 112"],[5.68,20.6,2.04,4.4,"Baño 111"],[-1.32,20.6,7,4.4,"Habitación 111"],[5.68,16.2,2.04,4.4,"Baño 110"],[-1.32,16.2,7,4.4,"Habitación 110"],[5.68,11.8,2.04,4.4,"Baño 109"],[-1.32,11.8,7,4.4,"Habitación 109"],[5.68,7.4,2.04,4.4,"Baño 108"],[-1.32,7.4,7,4.4,"Habitación 108"],[-5,0,5,2.04,"Baño 107"],[-5,2.04,5,5.36,"Habitación 107"],[-10,0,5,2.04,"Baño 106"],[-10,2.04,5,5.36,"Habitación 106"],[-15,0,5,2.04,"Baño 105"],[-15,2.04,5,5.36,"Habitación 105"],[-20,0,5,2.04,"Baño 104"],[-20,2.04,5,5.36,"Habitación 104"],[-25,0,5,2.04,"Baño 103"],[-25,2.04,5,5.36,"Habitación 103"],[-30,0,5,2.04,"Baño 102"],[-30,2.04,5,5.36,"Habitación 102"],[-35,0,5,2.04,"Baño 101"],[-35,2.04,5,5.36,"Habitación 101"]]],["Planta alta",[[-40,0,5,7.4,"Ropería"],[-33.6,9.76,9.6,1.9,"Escalera del patio"],[-34.1,35.84,32.78,2.36,"Corredor sur"],[-3.68,9.76,2.36,26.08,"Corredor este"],[-38,7.4,36.68,2.36,"Corredor norte"],[-34.1,45.06,4.8714,2.04,"Baño 221"],[-34.1,38.2,4.8714,6.86,"Habitación 221"],[-29.2286,45.06,4.8714,2.04,"Baño 220"],[-29.2286,38.2,4.8714,6.86,"Habitación 220"],[-24.3571,45.06,4.8714,2.04,"Baño 219"],[-24.3571,38.2,4.8714,6.86,"Habitación 219"],[-19.4857,45.06,4.8714,2.04,"Baño 218"],[-19.4857,38.2,4.8714,6.86,"Habitación 218"],[-14.6143,45.06,4.8714,2.04,"Baño 217"],[-14.6143,38.2,4.8714,6.86,"Habitación 217"],[-9.7429,45.06,4.8714,2.04,"Baño 216"],[-9.7429,38.2,4.8714,6.86,"Habitación 216"],[-4.8714,45.06,4.8714,2.04,"Baño 215"],[-4.8714,38.2,4.8714,6.86,"Habitación 215"],[5.68,33.8,2.04,4.4,"Baño 214"],[-1.32,33.8,7,4.4,"Habitación 214"],[5.68,29.4,2.04,4.4,"Baño 213"],[-1.32,29.4,7,4.4,"Habitación 213"],[5.68,25,2.04,4.4,"Baño 212"],[-1.32,25,7,4.4,"Habitación 212"],[5.68,20.6,2.04,4.4,"Baño 211"],[-1.32,20.6,7,4.4,"Habitación 211"],[5.68,16.2,2.04,4.4,"Baño 210"],[-1.32,16.2,7,4.4,"Habitación 210"],[5.68,11.8,2.04,4.4,"Baño 209"],[-1.32,11.8,7,4.4,"Habitación 209"],[5.68,7.4,2.04,4.4,"Baño 208"],[-1.32,7.4,7,4.4,"Habitación 208"],[-5,0,5,2.04,"Baño 207"],[-5,2.04,5,5.36,"Habitación 207"],[-10,0,5,2.04,"Baño 206"],[-10,2.04,5,5.36,"Habitación 206"],[-15,0,5,2.04,"Baño 205"],[-15,2.04,5,5.36,"Habitación 205"],[-20,0,5,2.04,"Baño 204"],[-20,2.04,5,5.36,"Habitación 204"],[-25,0,5,2.04,"Baño 203"],[-25,2.04,5,5.36,"Habitación 203"],[-30,0,5,2.04,"Baño 202"],[-30,2.04,5,5.36,"Habitación 202"],[-35,0,5,2.04,"Baño 201"],[-35,2.04,5,5.36,"Habitación 201"]]]],"visit-w219879674"],
+  ["visit-w219879674","Hacienda Chichén · Portal de las Palmas",[20.67716392,-88.56910343],[20.6771478,-88.5689643],0.025,[["Portal de las Palmas",[[-8.59,3.1,17.18,2.1,"Terraza"],[2.8633,-2.72,5.7267,5.82,"Dormitorio 3"],[6.013,-5.2,2.577,2.48,"Ropería 3"],[2.8633,-5.2,3.1497,2.48,"Baño 3"],[-2.8633,-2.72,5.7267,5.82,"Dormitorio 2"],[0.2863,-5.2,2.577,2.48,"Ropería 2"],[-2.8633,-5.2,3.1497,2.48,"Baño 2"],[-8.59,-2.72,5.7267,5.82,"Dormitorio 1"],[-5.4403,-5.2,2.577,2.48,"Ropería 1"],[-8.59,-5.2,3.1497,2.48,"Baño 1"]]]],"visit-w1043279341"],
+  ["visit-w219879684","Hacienda Chichén · Casa del Naranjo",[20.67661768,-88.56835218],[20.67660773,-88.56823586],0.025,[["Casa del Naranjo",[[-6.96,2.25,13.92,1.915,"Terraza"],[0.0,-1.92,6.96,4.17,"Dormitorio 2"],[3.828,-4.165,3.132,2.245,"Ropería 2"],[0.0,-4.165,3.828,2.245,"Baño 2"],[-6.96,-1.92,6.96,4.17,"Dormitorio 1"],[-3.132,-4.165,3.132,2.245,"Ropería 1"],[-6.96,-4.165,3.828,2.245,"Baño 1"]]]],"visit-w1043279341"],
+  ["visit-w219879658","Hacienda Chichén · Casa de la Pitahaya",[20.6768025,-88.56828337],[20.6767044,-88.5683134],0.025,[["Casa de la Pitahaya",[[-5.45,1.83,10.9,1.53,"Terraza"],[-5.45,-1.26,10.9,3.09,"Dormitorio"],[0.545,-3.36,4.905,2.1,"Ropería"],[-5.45,-3.36,5.995,2.1,"Baño"]]]],"visit-w1043279341"],
+  ["visit-w219879694","Hacienda Chichén · Casa del Hibisco",[20.67688551,-88.56904641],[20.6768841,-88.5689117],0.025,[["Casa del Hibisco",[[-4.53,2.27,9.06,2.36,"Terraza"],[-4.53,-2.18,9.06,4.45,"Dormitorio"],[0.453,-4.63,4.077,2.45,"Ropería"],[-4.53,-4.63,4.983,2.45,"Baño"]]]],"visit-w1043279341"],
+  ["visit-w219879667","Hacienda Chichén · Casa del Jardín",[20.67659151,-88.56941422],[20.6766183,-88.5695633],0.025,[["Casa del Jardín",[[-4.685,3.71,9.37,2.7,"Terraza"],[-4.685,-3.15,9.37,3.61,"Dormitorio"],[-4.685,0.46,9.37,3.25,"Sala"],[0.4685,-6.41,4.2165,3.26,"Vestidor"],[-4.685,-6.41,5.1535,3.26,"Baño"]]]],"visit-w1043279341"],
+  ["visit-w1043279341","Chichén Itzá · Hacienda Chichén",[20.67631451,-88.56934804],[20.6763,-88.569147],0.04,[["Casa principal",[[-11.7,2.1,23.72,3.4,"Portal"],[-20.3,-5.4,3.6,5.4,"Despensa"],[-16.7,-5.4,5,5.4,"Cocina"],[-11.7,-5.4,7.8,7.5,"Bar"],[3.9,-5.4,8.12,7.5,"Comedor"],[-3.9,-5.4,7.8,4.2,"Salón privado"],[-3.9,-1.2,7.8,3.3,"Recepción"]]]],"visit-w1458862276"],
+  ["visit-w1458862276","Chichén Itzá · Casa D de las Monjas",[20.67813679,-88.5708595],[20.67801888,-88.57088288],0.02,[["Casa D",[[-9.9,-6.65,19.8,13.3,"Explanada"],[-7.7,-3.94,10.1,2.4,"Escalera posterior"],[-8.8,-1.85,5.2,4.2,"Área de servicio"],[5.25,-1.4,4.42,3.98,"Aposento privado"],[8,-1.41,1.6,1.5,"Alacena"],[0.25,-1.4,5,3.98,"Cámara oriental"]]],["Cubierta",[[0.06,-1.4,9.8,4.16,"Azotea"],[0.4,-3.94,2,2.54,"Descanso"]]]],"visit-r19965398"],
+  ["visit-w49475776","Chichén Itzá · El Mercado",[20.6813005,-88.56699318],[20.681018,-88.56705],0.1,[["El Mercado",[[-35.4,7.7,75.8,13.95,"Pórtico"],[21,7.7,14,3.8,"Cámara 4"],[21,11.5,14,4,"Antesala 4"],[4,7.7,14,3.8,"Cámara 3"],[4,11.5,14,4,"Antesala 3"],[-18,7.7,14,3.8,"Cámara 2"],[-18,11.5,14,4,"Antesala 2"],[-33,7.7,14,3.8,"Cámara 1"],[-33,11.5,14,4,"Antesala 1"],[-61.3,21.65,12,11.35,"Escalinata oriental"],[-67,-16.8,31.6,38.45,"Patio oriental"],[-66,-5,8,11,"Almacén"],[-66,-15,8,10,"Cámara privada"],[-16,-25,33.45,32.7,"Galería del patio"],[-3,7.7,6,8,"Paso central"],[-7.8,-17.1,17,17,"Patio hundido"]]]],"visit-w161293691"],
+  ["visit-w161293691","Chichén Itzá · Grupo de las Mil Columnas",[20.68246782,-88.56673733],[20.68266945,-88.56665574],0.1,[["Mil Columnas",[[-36.5,26,15.6,125.6,"Columnata oeste"],[-60,139,26,12.6,"Ala occidental"],[129.5,65,18.5,38,"Patio de servicio"],[129.5,45,25.5,20,"Sala de pilares"],[107.4,41,22.1,40,"Galería oriental"],[39.22,25.7,68.18,19.4,"Galería norte"],[138,81,9,10,"Depósito"],[130,81,8,10,"Cámara privada"]]]],"visit-w49475776"],
+  ["visit-r19965398","Chichén Itzá · Las Monjas",[20.67849776,-88.57136371],[20.67815329,-88.57143201],-0.12,[["Anexo oriental",[[-45.55,2,5.15,9.2,"Vestíbulo de las máscaras"],[-40.4,4,11.8,5.2,"Cámara axial"],[-40.4,9.2,11.8,5.43,"Antesala norte"],[-28.6,9.2,6.8,5.43,"Aposento norte"],[-28.6,4,6.8,5.2,"Estancia interior"],[-40.4,-0.6,11.8,4.6,"Sala del patio"],[-28.6,-0.6,6.8,4.6,"Cuarto de servicio"],[-42,-11.8,13.4,11.2,"Patio de columnas"],[-28.6,-11.8,6.8,11.2,"Galería sur"],[-0.5,4,13.8,2.65,"Pasaje de cantera"]]],["Terraza",[[-17.8,-4.5,3.45,9.3,"Sala del extremo oriental"],[-14.35,-4.5,5.85,4.6,"Aposento sureste"],[-8.5,-4.5,10.5,4.6,"Sala de los tres vanos"],[2,-4.5,5.85,4.6,"Aposento suroeste"],[7.85,-4.5,3.45,9.3,"Sala del extremo occidental"],[-14.35,0.1,5.85,4.7,"Aposento noreste"],[2,0.1,5.85,4.7,"Aposento noroeste"],[-8.5,0.1,10.5,4.7,"Cámara de apoyo"],[-21.5,4.8,34.8,13.2,"Terraza norte"],[-21.5,-12.5,41.5,8,"Terraza sur"],[-21.5,-4.5,3.7,9.3,"Paso oriental"],[11.3,-4.5,2,9.3,"Paso occidental"]]],["Coronamiento",[[-7.6,-0.2,8.7,4.1,"Cámara superior"],[-17.8,-4.5,29.1,9.3,"Azotea"]]]],"visit-w49475781"],
+  ["visit-w49475781","Chichén Itzá · Patio oriental de las Monjas",[20.67832549,-88.57071533],[20.67818417,-88.57074335],-0.12,[["Patio oriental",[[-11.9,3.8,11.9,5.5,"Pórtico de acceso"],[0,3.8,6.6,5.5,"Sala norte"],[6.6,3.8,6.5,5.5,"Aposento"],[-11.9,-9.75,5.2,13.55,"Galería oriental"],[-6.7,-9.75,6.7,13.55,"Patio"]]]],"visit-w1458862275"],
+  ["visit-w1458862275","Chichén Itzá · La Iglesia",[20.67826779,-88.57108921],[20.67825555,-88.5709844],-0.1,[["Iglesia",[[-3.05,-1.69,6.1,3.38,"Cámara abovedada"]]]],"visit-w551666389"],
+  ["visit-w551666389","Chichén Itzá · Templo Xtoloc",[20.6808382,-88.56889754],[20.68080185,-88.56876885],-0.1,[["Templo",[[-10.95,-0.46,21.9,4.95,"Pórtico de columnas"],[-4.6,-2.46,9.2,2,"Vestíbulo"],[-4.6,-4.58,9.2,2.12,"Santuario"]]]],"visit-w103150085"],
+  ["visit-w103150085","Chichén Itzá · Akab Dzib",[20.67831755,-88.56982375],[20.678255,-88.569654],-0.1,[["Aposentos",[[-6.7,3.48,5.25,3.62,"Sala central norte"],[-1.45,3.48,8.15,3.62,"Sala central sur"],[-17.55,3.52,7.95,3.58,"Sala occidental norte"],[-25.5,3.52,7.95,3.58,"Aposento occidental norte"],[-17.55,-7.1,7.95,3.58,"Sala oriental norte"],[-25.5,-7.1,7.95,3.58,"Aposento oriental norte"],[-17.98,0,8.38,3.52,"Cámara interior oeste norte"],[-17.98,-3.52,8.38,3.52,"Cámara interior este norte"],[-25.5,-3.52,3.76,7.04,"Vestíbulo norte"],[-21.740000000000002,-3.52,3.76,7.04,"Cámara interior norte"],[9.6,3.52,7.95,3.58,"Sala occidental sur"],[17.55,3.52,7.95,3.58,"Aposento occidental sur"],[9.6,-7.1,7.95,3.58,"Sala oriental sur"],[17.55,-7.1,7.95,3.58,"Aposento oriental sur"],[9.6,0,8.38,3.52,"Cámara interior oeste sur"],[9.6,-3.52,8.38,3.52,"Cámara interior este sur"],[21.74,-3.52,3.76,7.04,"Vestíbulo sur"],[17.98,-3.52,3.76,7.04,"Cámara del dintel sur"]]],["Azotea",[[-25.5,-7.1,15.9,14.2,"Ala norte"],[-9.6,-7.1,19.2,14.2,"Terraza central"],[9.6,-7.1,15.9,14.2,"Ala sur"]]]],"visit-w1458862275"],
+  ["visit-w1350090538","Chichén Itzá · Juego de Pelota de la Casa Colorada",[20.6799509,-88.5712943],[20.6801,-88.571259],0.09,[["Cancha",[[-3.945,-9.28,7.89,18.56,"Calle de juego"],[-4,9.28,8,3.07,"Acceso sur"]]],["Banquetas",[[-8.155,-9.28,4.21,18.56,"Banqueta de poniente"],[3.945,-9.28,4.21,18.56,"Banqueta de oriente"],[-14,-11.65,33,2.35,"Cabezal norte"],[-3.2,-14.2,6.4,2.55,"Basamento"]]]],"visit-w49475785"],
+  ["visit-w49475785","Chichén Itzá · Altar Central",[20.68016152,-88.57218252],[20.68012305,-88.57201465],0.09,[["Plataforma",[[-6.8,-9.9,13.6,19.8,"Explanada"],[-2.45,-2.1,4.9,4.2,"Altar"]]]],"visit-w1535023469"],
+  ["visit-w1535023469","Chichén Itzá · Templo No. 6 de Maudslay",[20.67985109,-88.57126812],[20.6798003,-88.5711244],0.09,[["Terraza",[[-5.9,1.5,11.8,3.4,"Terraza"]]],["Templo",[[-4.35,-0.9,8.7,2.4,"Pórtico"],[-4.35,-4.26,8.7,3.36,"Cámara"]]]],"visit-w1350090538"],
+  ["visit-w413209132","Chichén Itzá · Plataforma de las Tumbas",[20.68112415,-88.57033313],[20.6812061,-88.5702938],0.1,[["Cámara",[[-0.92,-2.48,1.84,3.42,"Cámara funeraria"],[-0.92,0.94,1.84,2.38,"Acceso entre columnas"]]],["Plataforma",[[-3.35,-3.25,2.43,6.5,"Galería occidental"],[0.92,-3.25,2.43,6.5,"Galería oriental"],[-0.92,-3.25,1.84,2.32,"Losa de cierre"]]]],"visit-w413209129"],
+  ["visit-w413209129","Chichén Itzá · Casa de los Metates y Casa de las Mestizas",[20.68082689,-88.57122547],[20.6809843,-88.57115492],0.09,[["Casas",[[1.54,10,14.56,6,"Pórtico sur"],[1.54,4.5,7.26,5.5,"Sala de molienda"],[8.8,4.5,7.3,5.5,"Cocina"],[8.8,-1,7.3,5.5,"Despensa"],[1.54,-1,7.26,5.5,"Patio de servicio"],[-0.46,-1,2,2.35,"Paso"],[-15.5,-5.5,15.04,6.85,"Pórtico norte"],[-15.5,-10.6,15.04,5.1,"Estancia"],[-15.5,-16.15,7.5,5.55,"Aposento oeste"],[-8,-16.15,7.54,5.55,"Aposento este"]]]],"visit-w413209132"],
+  ["visit-w49475784","Chichén Itzá · Cenote Xtoloc",[20.679995,-88.56908],[20.68034,-88.56908],.18,[["Ribera",[[-3,26.5,6,5.5,"Mirador del agua"],[-1.7,32,3.4,7,"Sendero de raíces"]]]],"visit-w413209131"],
   ["visit-q2094507","Athens · Monument of the Eponymous Heroes",[37.97494283,23.72245671],[37.97507462,23.72239153],0.16,[["G",[[-2.22,-11.34,4.44,11.34,"North precinct"],[-2.22,0,4.44,11.34,"South precinct"]]]],"visit-q2405583"],
   ["visit-q2405583","Athens · Temple of Ares",[37.97534852,23.72290401],[37.9755307,23.72274879],0.15,[["G",[[-18.07,-8.295,36.14,16.59,"Peristyle"],[-8.15,-3.77,13.73,7.54,"Cella"],[5.58,-3.77,6.22,7.54,"East porch"],[-12.47,-3.77,4.32,7.54,"West porch"]]]],"visit-q2872376"],
   ["visit-q2872376","Athens · Altar of the Twelve Gods",[37.975687,23.722833],[37.9758,23.7228],0.21,[["G",[[-3,-2.1,7,3.3,"Enclosure sill"],[-0.6,1.45,1.2,0.58,"Inscribed base"]]]],"visit-q2094507"],
@@ -234,6 +348,15 @@ const districtStops=monumentWalks.length?[
   ["visit-q65065419","Delhi · Tomb of Imam Zamin",[28.524073,77.185892],[28.5242006,77.1858815],-0.3,[["G",[[-3.8,-3.8,7.6,7.6,"Tomb chamber"]]]],"visit-n11773168183"],
   ["visit-w1267633671","Delhi · Smith’s Folly",[28.523992,77.186467],[28.5239795,77.1865605],-0.25,[["G",[[-3.2,-3.2,6.4,6.4,"Cupola","round"]]]],"visit-n11773168183"],
   ["visit-n11773168183","Delhi · Sanderson’s Sundial",[28.524186,77.186356],[28.5242267,77.1863566],0.03,[["G",[[-2,-2,4,4,"Sundial garden"]]]],"visit-w1267633671"],
+  ["visit-n1038393170", "Delhi · Jamali Kamali Tomb", [28.5197627, 77.1871547], [28.5198643, 77.1871761], -0.09, [["Mausoleum", [[-4.37, -4.37, 8.74, 8.74, "Threshold"], [-3.65, -3.65, 7.3, 7.3, "Tomb chamber"]]]], "visit-w601731295"],
+  ["visit-w632857882", "Delhi · Azim Khan’s Tomb", [28.5219748, 77.1905288], [28.5217775, 77.1905415], -0.03, [["Tomb", [[-1.16, -7, 2.32, 2.5, "South threshold"], [-1.16, 4.5, 2.32, 2.5, "North threshold"], [-7.24, -6.47, 5.54, 5.3, "South stair"], [-7.24, 1.17, 5.54, 5.3, "North stair"], [-7.7, -1.17, 3.18, 2.34, "East passage"], [4.52, -0.85, 1.17, 1.7, "West niche"], [-4.52, -4.5, 9.04, 9, "Tomb chamber"]]], ["Roof", [[-7.66, -6.94, 15.32, 13.88, "Parapet walk"], [-1.7, -6.52, 3.4, 1.7, "South landing"], [-1.7, 4.82, 3.4, 1.7, "North landing"]]]], "visit-w89583599"],
+  ["visit-w89583599", "Delhi · Tomb of Balban", [28.5194774, 77.18875], [28.519675, 77.18875552], -0.07, [["Ruins", [[-8, -8, 16, 16, "Threshold"], [6.9, -4, 7.1, 8, "East chamber"], [-14, -4, 7.1, 8, "West chamber"], [-6.9, -6.9, 13.8, 13.8, "Central chamber"]]]], "visit-w89583596"],
+  ["visit-w89583596", "Delhi · Jamali Kamali Mosque", [28.51945469, 77.18729085], [28.5194572, 77.187025], -0.12, [["Prayer hall", [[-19.54, -4, 2.14, 9.6, "South stair"], [10.8, -5.6, 6.6, 2.98, "Prayer mat store"], [-17.4, -5.6, 6.6, 2.98, "Caretaker’s room"], [10.8, -2.62, 6.6, 8.22, "North end bay"], [-17.4, -2.62, 6.6, 8.22, "South end bay"], [4.2, -5.6, 6.6, 11.2, "North arcade"], [-10.8, -5.6, 6.6, 11.2, "South arcade"], [-4.2, -5.6, 8.4, 11.2, "Central bay"]]], ["Roof terrace", [[-17.4, -5.6, 34.8, 11.2, "Terrace"], [-19.54, -5.6, 2.14, 2.8, "South landing"]]]], "visit-n1038393170"],
+  ["visit-n1038392833", "Delhi · Mehrauli Garden Tombs", [28.52069, 77.183317], [28.5210119, 77.1832837], -0.16, [["Enclosure", [[-15, 25, 30, 7, "Forecourt"], [-15, -8, 30, 17, "North court"], [-19, -7, 4, 37, "West passage"], [15, -7, 4, 37, "East passage"], [-1.65, 25, 3.3, 6, "South stair"], [-13, 3, 2, 6, "West stair"], [11, 3, 2, 6, "East stair"], [-3, 19, 6, 6, "Vaulted chamber"], [-5.49, -5.49, 10.98, 10.98, "Domed tomb"]]], ["Memorial garden", [[-3.3, 9, 6.6, 16, "Terrace"], [-15, 9, 11.7, 16, "West graves"], [3.3, 9, 11.7, 16, "East graves"], [-3.3, 13.7, 6.6, 6.6, "Chhatri"]]]], "visit-q7286369"],
+  ["visit-q7286369", "Delhi · Rajon ki Baoli", [28.520496, 77.183385], [28.5203195, 77.183436], -0.28, [["Garden court", [[27, -6, 1.6, 13, "Roof stair"], [11, -6, 11, 18, "Mosque courtyard"], [22, -4.85, 4.85, 15.7, "Prayer hall"], [13, 3, 6.4, 6.4, "Tomb pavilion"], [-11, -20, 22, 7, "Well head"], [-11, -13, 4.4, 27, "East terrace"], [6.6, -13, 4.4, 27, "West terrace"], [-11, 14, 22, 2.8, "North entrance"]]], ["Mosque roof", [[26.85, 4.55, 1.75, 2.45, "Stair landing"], [22, -4.85, 4.85, 15.7, "Mosque roof"]]], ["Arcade", [[6.6, -17.6, 4, 30, "West cloister"], [-10.6, -17.6, 4, 30, "East cloister"], [5.6, -11.6, 1, 19.8, "West ledge 1"], [-6.6, -11.6, 1, 19.8, "East ledge 1"], [-6.6, -13, 13.2, 1.4, "Crossing 1"], [-6.6, -17.6, 13.2, 4.6, "Arcade"], [-6.6, 8.2, 13.2, 5.8, "Stair 1"]]], ["South gallery", [[4.6, -11.6, 1, 14.0, "West ledge 2"], [-5.6, -11.6, 1, 14.0, "East ledge 2"], [-5.6, -13, 11.2, 1.4, "Crossing 2"], [-5.6, -17.6, 11.2, 4.6, "South gallery"], [-5.6, 2.3999999999999995, 11.2, 5.8, "Stair 2"]]], ["Well passage", [[3.5999999999999996, -11.6, 1, 8.2, "West ledge 3"], [-4.6, -11.6, 1, 8.2, "East ledge 3"], [-4.6, -13, 9.2, 1.4, "Crossing 3"], [-4.6, -17.6, 9.2, 4.6, "Well passage"], [-4.6, -3.3999999999999995, 9.2, 5.8, "Stair 3"]]], ["Reservoir", [[-3.5999999999999996, -13, 7.199999999999999, 4.6, "Pool"], [-3.5999999999999996, -17.6, 7.199999999999999, 4.6, "Reservoir"], [-3.5999999999999996, -9.2, 7.199999999999999, 5.8, "Stair 4"]]]], "visit-n6835463097"],
+  ["visit-n6835463097", "Delhi · Mehrauli Terminal", [28.521479, 77.182879], [28.5215556, 77.18290545], -0.11, [["Mehrauli Terminal", [[9, 30, 4, 3.2, "Kiosk"], [-5.2, -25, 3.4, 6, "East washroom"], [-8.6, -25, 3.4, 6, "West washroom"], [-7.5, -35, 4.6, 4, "Accessible washroom"], [-0.1, -50, 7.6, 3, "Pass office"], [-0.1, -47, 7.6, 3.6, "Pass counter"], [30.3, -21, 3.2, 27, "East platform"], [5, -35, 3.2, 28, "West platform"], [-2.7, -6.3, 2.4, 2, "Drinking water"], [0, -3, 3.6, 2.4, "Dispatch"], [-3.6, -3, 3.6, 2.4, "Staff office"], [-3.6, -0.6, 7.2, 3.6, "Information hall"]]]], "visit-w351407387"],
+  ["visit-w351407387", "Delhi · Mehrauli Post Office", [28.5209988, 77.182245], [28.52084945, 77.1821746], -0.12, [["Post office", [[2.9, -4, 2.1, 3.1, "Service passage"], [5, 6, 3.9, 3.7, "Landing"], [-8.9, -0.9, 13.9, 10.6, "Postal hall"], [5, -4, 3.9, 10, "Stair hall"], [2.9, -9.7, 6, 5.7, "Dispatch"], [-2.9, -9.7, 5.8, 8.8, "Sorting room"], [-8.9, -9.7, 6, 8.8, "Parcel room"]]], ["Postal administration", [[2.9, -4, 2.1, 3.1, "Service passage"], [5, 6, 3.9, 3.7, "Landing"], [-8.9, -0.9, 13.9, 10.6, "Accounts"], [5, -4, 3.9, 10, "Stair hall"], [2.9, -9.7, 6, 5.7, "Postmaster’s office"], [-2.9, -9.7, 5.8, 8.8, "Records"], [-8.9, -9.7, 6, 8.8, "Staff kitchen"]]], ["Roof terrace", [[-8.9, -9.7, 17.8, 19.4, "Roof walk"], [-8, -8, 4.5, 4.5, "Tank platform"], [5, -4, 3.9, 10, "Stair head"]]]], "visit-w1327864113"],
+  ["visit-w1327864113", "Delhi · Gandhak Ki Baoli", [28.520675, 77.181674], [28.5208506, 77.1816515], -0.26, [["Dargha Road", [[-5.5, -19.4, 11, 4.4, "Gallery terrace"], [-5.5, 18, 11, 2, "Entry court"]]], ["Pillared gallery", [[4.55, -15, 0.95, 27.2, "East ledge 1"], [-5.5, -15, 0.95, 27.2, "West ledge 1"], [-5.5, -15, 11.0, 1.2, "Crosswalk 1"], [-5.5, -19.4, 11.0, 4.4, "Pillared gallery"], [-5.5, 12.2, 11.0, 5.8, "Flight 1"]]], ["Upper passage", [[3.5999999999999996, -15, 0.95, 21.4, "East ledge 2"], [-4.55, -15, 0.95, 21.4, "West ledge 2"], [-4.55, -15, 9.1, 1.2, "Crosswalk 2"], [-4.55, -19.4, 9.1, 4.4, "Upper passage"], [-4.55, 6.3999999999999995, 9.1, 5.8, "Flight 2"]]], ["Middle passage", [[2.6500000000000004, -15, 0.95, 15.6, "East ledge 3"], [-3.6, -15, 0.95, 15.6, "West ledge 3"], [-3.6, -15, 7.2, 1.2, "Crosswalk 3"], [-3.6, -19.4, 7.2, 4.4, "Middle passage"], [-3.6, 0.6000000000000005, 7.2, 5.8, "Flight 3"]]], ["Lower passage", [[1.7, -15, 0.95, 9.799999999999999, "East ledge 4"], [-2.65, -15, 0.95, 9.799999999999999, "West ledge 4"], [-2.65, -15, 5.3, 1.2, "Crosswalk 4"], [-2.65, -19.4, 5.3, 4.4, "Lower passage"], [-2.65, -5.2, 5.3, 5.8, "Flight 4"]]], ["Well chamber", [[-1.7, -15, 3.4, 4, "Basin"], [-1.7, -19.4, 3.4, 4.4, "Well chamber"], [-1.7, -11.0, 3.4, 5.8, "Flight 5"]]]], "visit-w601731295"],
   ["visit-w601731295","Delhi · Tomb of Mohammad Quli Khan",[28.522508,77.187299],[28.5224743,77.1869714],-0.15,[["G",[[-15.4,-15.4,30.8,30.8,"Garden terrace","octagon"],[-3.15,-3.15,6.3,6.3,"Tomb chamber"]]],["B1",[[-3.15,-3.15,6.3,6.3,"Burial chamber"],[-1.21,-15.24,2.42,12.1,"North passage"]]],["T",[[-7,-7,14,14,"Upper terrace","octagon"]]]],"visit-w1267633671"],
   ["visit-q9087412","Athens · Tholos",[37.9748722,23.7222043],[37.9748722,23.7219393],0.09,[["G",[[-9.3,-9.3,18.6,18.6,"Dining hall","round"]]]],"visit-q751024"],
   ["visit-q751024","Athens · New Bouleuterion",[37.975012,23.721996],[37.9751399,23.7218226],0.09,[["G",[[-8.48,-13.67,14.1,27.34,"Council chamber"],[5.62,-13.67,2.87,27.34,"Porch"]]]],"visit-q739798"],
@@ -259,14 +382,24 @@ const districtStops=monumentWalks.length?[
 for(const stop of districtStops)companionWalks.set(stop.areaId,districtStops.find(other=>other.areaId===stop.next));
 // Keep Akihabara as the Tokyo city start. Search already has the crossing.
 const crossing=routeWalk(shibuya.siteId,shibuya.name,shibuya);
+// The YC campus streams with the Dev visit tile. Face the 560 entrance from 20th Street.
+const ycOffice={...walk('yc104','San Francisco · Y Combinator',
+  [37.760694,-122.38605],[37.760739,-122.386054],-.14),
+  buildingId:'yc104',category:'Offices',aliases:'yc ycombinator pier 70 dogpatch 560 20th street sf'};
 const extraVisits=monumentWalks.length?[
+  ycOffice,
+  walk('jpl186','JPL · Jet Propulsion Laboratory',[34.19894511,-118.17534506],[34.19894511,-118.17526191],-.09),
+  {...walk('ny-ground-zero',t('atlas.groundZero','New York · Ground Zero · 9/11 Memorial'),
+    [40.711879,-74.013383],[40.712145,-74.013185],.18),
+    aliases:'ground zero 9/11 911 september 11 national memorial world trade center wtc reflecting absence lower manhattan zona cero 11-s'},
   ...districtStops,
   ...monumentWalks.map(([,stop])=>{
     const site=companionWalks.get(stop.areaId);
     return {...site,name:stop.name.split(' · ')[0]+' · '+site.name};
   }),
   walk('delhi-iltutmish','Delhi · Tomb of Iltutmish',[28.525202,77.184790],[28.5251747,77.1845557],-.18),
-  walk('itza-court','Chichén Itzá · Great Ball Court',[20.6840687495,-88.5701866966],[20.685062486,-88.569884942],-.055),
+  // West limestone apron, looking between the serpent hoop and the north sanctuary.
+  walk('itza-court','Chichén Itzá · Great Ball Court',[20.68427889,-88.57023948],[20.68452386,-88.57015980],-.092),
   walk('delhi-quwwat','Delhi · Quwwat-ul-Islam',[28.524771,77.185205],[28.524741,77.184876],-.16),
   walk('itza-tables','Chichén Itzá · Temple of the Great Tables',[20.683643,-88.56751],[20.683559,-88.567142],-.135),
   walk('monteriggioni-assunta','Monteriggioni · Santa Maria Assunta',[43.389923,11.223438],[43.39005765,11.2235983],-.19),
@@ -279,7 +412,30 @@ for(const [id,other] of [['delhi-iltutmish','delhi-quwwat'],['itza-court','itza-
 }
 // Follow the pedestrian plaza southeast to the historic portal, clear of the vehicle gap.
 const jaffaGate=walk('jerusalem-jaffa-gate','Jerusalem · Jaffa Gate',[31.776718,35.227433],[31.7766282,35.2275435],-.14);
+import {redwoodSquare} from './search.js';
+// Oak Grove Drive sidewalk, looking back at the east relief panels.
+const lchs=monumentWalks.length?walk('visit-q16893814','La Cañada Flintridge · La Cañada High School',
+  [34.19300395,-118.17840278],[34.19307494,-118.17859590],-.19):null;
+// Lucky can depart before the artwork detail page loads.
+const monumentPitch={
+  'donau-107803504':-.425,'bohemia-kafka':-.31,'iberia-maman':-.1215062,
+  'lusitania-pessoa':.174522,'maple-trois-disques':-.52,'deccan-614681966':-.775,'siam-muang':-.476001
+};
+const artWalks=monumentCities.map(([city,aliases,id,name,loc,,art])=>[
+  city,routeWalk(id,name,{loc,look:art,yaw:bearing(loc,art),view:{art,pitch:monumentPitch[id]}}),aliases
+]);
+artWalks.push(['buenos-aires',routeWalk('buenos-aires-obelisco','Buenos Aires · Obelisco',
+  authored.find(p=>p.artId==='buenos-aires-obelisco')),'Obelisco de Buenos Aires']);
+artWalks.push([mcmaster.city,mcmaster,'McMaster|McMaster University Hamilton|Hamilton Ontario|McMaster University Canada']);
 const areaWalks=[
+  ['louvain-la-neuve',{...uclouvain,yaw:bearing(uclouvain.loc,uclouvain.look)}],
+  ...artWalks,
+  ['la-canada-flintridge',lchs],
+  ['meyrin',walk('cern-globe',t('atlas.cernGlobe','CERN · Globe of Science and Innovation'),[46.2336541,6.0552853],[46.2339824,6.0557302],-.19)],
+  ['holmdel',walk('holmdel-horn',t('atlas.holmdelHorn','Holmdel · Horn Antenna'),[40.3909383,-74.1846496],[40.3907217,-74.1848427],-.09)],
+  ['jodrell-bank',walk('jodrell-lovell',t('atlas.lovellTelescope','Jodrell Bank · Lovell Telescope'),[53.236121,-2.3067963],[53.2365,-2.308],-.28)],
+  [redwoodSquare.id,{...walk(redwoodSquare.id,redwoodSquare.name,redwoodSquare.loc,
+    redwoodSquare.look,redwoodSquare.pitch),tier:0}],
   ['jerusalem',jaffaGate],
   ...taiwanPlaces.map(stop=>[stop.city,stop]),
   ['machu-picchu',routeWalk(machuPicchu.siteId,machuPicchu.name,machuPicchu)],
@@ -289,7 +445,9 @@ const areaWalks=[
   // two foreground domes. Keep the independent street-address search.
   ['seattle',walk('amazon-spheres',t('map.amazonCampus','Seattle · Amazon Campus'),[47.616129592,-122.339507996],[47.615717266,-122.339364073],-.36)],
   ['berkeley',{...walk('uc-berkeley','UC Berkeley · Memorial Glade',[37.873015,-122.259835],[37.872060,-122.257832],-.154386),tier:0}],
+  ['fuzhou',landmarkWalk('fuzhou-wuyi',t('atlas.fuzhouWuyi','Fuzhou · Wuyi Square'),'fuzhou-wuyi'),'fuzhou fujian china wuyi square 福州 福建 五一广场 三山一水'],
   ['huzhou',routeWalk('huzhou-qiusong',wangResidence?.name,wangResidence)],
+  ['shanghai',routeWalk(bund.siteId,bund.name,bund)],
   ['tokyo',walk('tokyo-akihabara','Tokyo · Akihabara',[35.6995855,139.7711704],[35.6998020,139.7711927],-.243179)],
   ['paris',walk('paris-louvre','Paris · Cour Napoléon',[48.8603282,2.3365128],[48.861027,2.335859],-.06559)],
   ['giza',landmarkWalk('giza','Giza · Great Pyramid','giza-khufu')],
@@ -311,7 +469,8 @@ const areaWalks=[
   ['kyoto',walk('kyoto-fushimi','Kyoto · Fushimi Inari Taisha',[34.96711483,135.77232414],[34.967131,135.772653],-.19)],
   ['cape-town',walk('fynbos-ct4','Cape Town · Company’s Garden',[-33.92643862,18.41720643],[-33.92645108066385,18.417246581421765],-0.086)],
   ['palo-alto',routeWalk('palo-alto','Palo Alto · Caltrain Station',authored.find(p=>p.name==='Palo Alto · Caltrain Station'))],
-  ['istanbul',walk('istanbul-109874498','Istanbul · Sultanahmet Square',[41.00716952,28.97663014],[41.0071133,28.976675677777777],-0.47)],
+  // Keep the dome in frame and the front basins beside the character.
+  ['istanbul',walk('istanbul-109874498','Istanbul · Sultanahmet Square',[41.00724300,28.97657060],[41.00712480,28.97670030],-.145)],
   ['davis',walk('uc-davis','UC Davis · Water Tower',[38.534844,-121.751103],[38.5350885,-121.750919],-.18)],
   ['mexico-city',walk('maguey-4143247400','Mexico City · UNAM sculpture walk',[19.31544947,-99.18330863],[19.3155314,-99.1833338],-0.13)],
   ['new-york',landmarkWalk('ny-liberty','New York · Liberty Island','ny-liberty')],
@@ -375,7 +534,7 @@ for(const [city,id,name,loc,look,pitch] of [
   ["rome","recent-q1192577","Sant’Agnese in Agone",[41.898792,12.472862],[41.898785,12.472754],-0.08],
   ["chicago","recent-exelonnw","Northwest Exelon Pavilion",[41.88419769,-87.62238986],[41.88416179,-87.62238801],-0.08],
   ["stanford","recent-building-10","Building 10 · Covered Passage",[37.42759703,-122.16948157],[37.4277675,-122.1694175],-0.08],
-  ["kyoto","recent-q510674","JR Inari Station",[34.9670771,135.7709107],[34.9670771,135.77089371],-0.08],
+  ["kyoto","recent-q510674","JR Inari Station",[34.9670771,135.7709507],[34.9670771,135.77089371],-0.08],
   ["beijing","recent-zhongyoumen","Central Right Gate · 中右门",[39.91604148,116.38987372],[39.91576312,116.38988436],-0.08],
   ["berkeley","recent-roda","Roda Theatre",[37.871043203,-122.269586406],[37.87112295,-122.269603253],-0.08],
   ["beijing","recent-zhongzuomen","Central Left Gate · 中左门",[39.91553001,116.39172966],[39.91580837,116.39171902],-0.08],
@@ -419,15 +578,15 @@ for(const [city,id,name,loc,look,pitch] of [
   ["ube","recent-tokiwamuseum","Tokiwa Museum",[33.94860784,131.28205732],[33.94854146,131.28193496],-0.08],
   ["perth","recent-aspects","Aspects of Kings Park",[-31.9602633,115.8433541],[-31.9602582,115.8432696],-0.08],
   ["wellington","recent-begonia","Begonia House · Picnic Café",[-41.28092603,174.7695067],[-41.28097311,174.76948321],-0.08],
-  ["tokyo","recent-akizuki","秋月電子通商 · Akizuki Denshi",[35.69939178,139.76982799],[35.69936983,139.76982606],-0.08],
+  ["tokyo","recent-akizuki","秋月電子通商 · Akizuki Denshi",[35.69941020,139.76982961],[35.69936983,139.76982606],-0.08],
   ["los-angeles","recent-kerckhoff","Kerckhoff Hall",[34.07048941,-118.44330719],[34.07048941,-118.44348013],-0.08],
   ["tokyo","recent-q5363328","Radio Kaikan",[35.69813877,139.77195226],[35.69810277,139.77195135],-0.08],
   ["seattle","recent-q21015906","Day 1",[47.61580048,-122.33990385],[47.615836,-122.33996398],-0.08],
   ["berkeley","recent-bplcentral","Berkeley Public Library · Central Library",[37.868259487,-122.26880101],[37.868135282,-122.268776013],-0.08],
   ["seattle","recent-w36869314","Westlake Center",[47.6114912,-122.3374378],[47.6116859,-122.3371971],-0.08],
-  ["stanford","recent-anderson","Anderson Collection at Stanford University",[37.43364665,-122.17042526],[37.43367725,-122.17053871],-0.08],
+  ["stanford","recent-anderson","Anderson Collection at Stanford University",andersonApproach,andersonFocus,-0.08],
   ["stanford","recent-cantor","Cantor Arts Center",[37.432935,-122.17034808],[37.43298937,-122.1706072],-0.08],
-  ["berkeley","recent-starr","C. V. Starr East Asian Library",[37.87357388,-122.25998007],[37.87356734,-122.26000847],-0.08],
+  ["berkeley","recent-starr","C. V. Starr East Asian Library",[37.87339669,-122.25990884],[37.87344910,-122.25991424],-0.08],
   ["berkeley","recent-mclaughlin","McLaughlin Hall",[37.873885,-122.258668],[37.87386,-122.258782],-0.08],
   ["seattle","recent-space-needle","Space Needle",[47.62031315,-122.34931333],[47.62037109,-122.34931333],0],
   ["seattle","recent-w360389738","SIFF Cinema Downtown",[47.61370356,-122.34135747],[47.61407242,-122.34124482],-0.08],
@@ -435,7 +594,7 @@ for(const [city,id,name,loc,look,pitch] of [
   ["seattle","recent-q1384356","Museum of Pop Culture",[47.62168503,-122.34886778],[47.62167799,-122.34872155],-0.08],
   ["seattle","recent-westinsea","Westin Seattle",[47.6132061,-122.33814162],[47.61356112,-122.3381872],-0.08],
   ["seattle","recent-w37056442","Seattle Central Library",[47.60650235,-122.33318129],[47.6065307,-122.3331133],-0.08],
-  ["seattle","recent-q3363536","Paramount Theatre",[47.61356021,-122.33175337],[47.61353785,-122.33173227],-0.08],
+  ["seattle","recent-q3363536","Paramount Theatre",[47.61357819,-122.33177034],[47.61353785,-122.33173227],-0.08],
   ["beijing","recent-kunninggong","Palace of Earthly Tranquility · 坤宁宫",[39.919217704,116.390647119],[39.919313015,116.39070291],-0.08],
   ["beijing","recent-jiaotaidian","Hall of Union · 交泰殿",[39.91895366,116.39052089],[39.91908237,116.39064611],-0.08],
   ["mountain-view","recent-q964035","Computer History Museum",[37.4146355,-122.0774777],[37.4145538,-122.0774308],-0.08],
@@ -528,34 +687,71 @@ for(const [city,id,name,loc,look,pitch] of [
   ["","recent-wharewaka","Te Wharewaka o Pōneke · Whairepo Café",[-41.2891324,174.77948876],[-41.2891863,174.77958441],-0.08],
   ["","recent-w258589302","Treehouse Visitor Centre",[-41.2822752,174.7662389],[-41.2822245,174.766257],-0.08]
 ]){
-  const same=p=>p.areaId===id||metres(p.loc,loc)<.5;
+  const same=p=>p.areaId===id;
   if(recentWalks.some(same))continue;
   const stop={...walk(id,name,loc,look,pitch),recentArea:true};
   recentWalks.push(stop);
   if(city&&recentDeck.length<100)recentDeck.push(stop);
 }
+// Optional nearby walks on a selected card. Keep both decks, landmark
+// indexing and the shuffle untouched. A public approach is not a floor pass.
+const nearbyCards=new Map(),exactWalks=new Map();
+const davisWestWalk=walk('cal-davis-west','Davis Hall',[37.87441175,-122.25869574],[37.87440007,-122.25860698],0);
+for(const [city,stop,aliases] of artWalks){
+  if(!stop)continue;
+  for(const term of [city.replaceAll('-',' '),stop.name,...stop.name.split(' · '),...aliases.split('|')]){
+    if(term)exactWalks.set(fold(term),stop);
+  }
+}
+const recentRoute=id=>recentWalks.find(p=>p.areaId===id);
+for(const [city,children] of [
+  ['berkeley',[
+    [davisWestWalk,'UC Berkeley Davis Hall','Davis Hall Berkeley','Davis Hall UC Berkeley'],
+    [authored.find(p=>p.name==='Newman Hall – Holy Spirit Parish'&&!p.artId),
+      'Newman','Newman Hall','Newman Hall Berkeley','Holy Spirit Parish Berkeley']
+  ]],
+  ['ube',[[recentRoute('recent-tokiwamuseum'),'Ube Tokiwa Museum','Tokiwa Museum Ube']]],
+  ['wellington',[[recentRoute('recent-q9292226'),'Bond Store','Wellington Bond Store','Wellington Museum Bond Store']]],
+  ['new-york',[[recentRoute('recent-libertyinfo'),'Liberty Island Information Center','Liberty Island Visitor Center']]],
+  ['seattle',[[recentRoute('recent-w584763257'),'The Summit Seattle','Seattle The Summit','Seattle Summit','Summit Seattle','Summit SEA47','SEA47']]]
+]){
+  const parent=cityCenters.get(city);
+  if(!parent||companionWalks.has(parent.areaId))continue;
+  const group=[parent];
+  for(const [route,...aliases] of children){
+    if(!route||!validPoint(route.loc)||!validPoint(route.look)||!Number.isFinite(route.yaw)||
+       route.pinOnly||metres(parent.loc,route.loc)>1100)continue;
+    // Separate presentation identity. The original Recent option, map dot
+    // and artist search metadata stay untouched. Preserve the view reference.
+    const stop={...route};
+    group.push(stop);
+    for(const name of [stop.name,...aliases])exactWalks.set(fold(name),stop);
+  }
+  if(group.length>1)for(const item of group)nearbyCards.set(item,group);
+}
 // Reuse the precise public viewpoints for coordinate links. Don't draw
 // from the shuffled collection or affect the current Lucky deck.
-export function popularViewAt(loc){
-  if(metres(crossing.loc,loc)<.2)return crossing;
-  for(const stop of cityCenters.values())if(metres(stop.loc,loc)<.2)return stop;
-  for(const stop of extraVisits)if(metres(stop.loc,loc)<.2)return stop;
-  if(metres(howard.loc,loc)<.2)return howard;
-  for(const stop of recentWalks)if(metres(stop.loc,loc)<.2)return stop;
+// A map selection identifies its exact view even when two stops share a sidewalk.
+const machuViews=monumentWalks.length?machuPicchuWalks.map(([id,name,loc,look,pitch,aliases])=>({
+  ...walk('visit-'+id,machuPicchu.name+' · '+name,loc,look,pitch),aliases:fold(name+' '+aliases)
+})):[];
+const viewpoints=[...machuViews,crossing,...cityCenters.values(),...extraVisits,...amazonPlaces,howard,...recentWalks,davisWestWalk];
+export function popularViewAt(loc,view){
+  for(const stop of viewpoints)if((!view||stop.view===view)&&metres(stop.loc,loc)<.2)return stop;
   return destinations.find(p=>p.view?.streetView&&metres(p.loc,loc)<.2)??null;
 }
 // Allen owns the first two positions. Artists add routes in areaWalks,
 // never reorder these pins or promote their own stops into the showcase.
 const popularPinsByCity=['berkeley','huzhou'];
 const showcaseCities=['kyoto','cape-town','istanbul','chicago','wellington','giza'];
-function popularOrder(){
+function popularOrder(shuffle=true){
   const take=keys=>keys.map(key=>cityCenters.get(key)).filter(Boolean);
   const pinned=take(popularPinsByCity),featured=take(showcaseCities);
   const reserved=new Set([...pinned,...featured]);
   const others=[...cityCenters.values(),crossing,...extraVisits,...amazonPlaces].filter(stop=>!reserved.has(stop));
   if(howard&&![...cityCenters.values()].some(p=>p.areaId===howard.areaId))others.push(howard);
   // Shuffle each pool once. Page turns reuse the same routes and cameras.
-  for(const pool of [featured,others]){
+  if(shuffle)for(const pool of [featured,others]){
     for(let i=pool.length-1;i>0;i--){
       const j=Math.floor(Math.random()*(i+1));
       [pool[i],pool[j]]=[pool[j],pool[i]];
@@ -563,7 +759,50 @@ function popularOrder(){
   }
   return [...pinned,...featured,...others];
 }
-// Search-only alternatives never fill an unavailable Popular slot.
+// Load the full catalog only when a Dev map opens. The inventory command
+// calls this same function with stable ordering and no player state.
+let catalog;
+export function popularEpicenters(){
+  return catalog??=buildEpicenters().catch(error=>{catalog=null;throw error});
+}
+async function buildEpicenters(){
+  const [{registry},artists,{mallDestinations},{campus,beckmanDraft},{downtownBerkeley}]=await Promise.all([
+    import('./popularRegistry.js'),artistPlaces(),import('./mallAtlas.js'),import('./caltechMap.js'),import('./downtownBerkeley.js')
+  ]);
+  const original=popularOrder(false);
+  const nodes=downtownBerkeley.nodes;
+  const bart=walk(downtownBerkeley.id,downtownBerkeley.name,nodes.B1.slice(0,2),nodes.bend.slice(0,2),.04);
+  const result=registry(original,{
+    walks:[...areaWalks.map(row=>row[1]),...machuViews,...recentWalks,battery,davisWestWalk,valencia,lchs],
+    // Public street approaches from the corresponding visit walkthroughs.
+    entrances:[
+      walk('visit-nijubashi','Tokyo · Nijūbashi and Seimon Stone Bridge',[35.680082,139.755178],[35.6799735,139.754696],-.04),
+      walk('visit-teslapagemill','Palo Alto · Tesla Engineering Headquarters',[37.4112992,-122.1465594],[37.4116784,-122.1468973],-.08),
+      walk('visit-w279685572','Jerusalem · David Street',[31.7767104,35.2286669],[31.7767124,35.2287617],.01),
+      walk('visit-q1177765','Jerusalem · Tower of David',[31.776657,35.2275798],[31.776405,35.227802],-.17),
+      walk('visit-hassanii','Hassan II Mosque',[33.6073645,-7.6323032],[33.608001,-7.632792],-.23),
+      walk('visit-q106852577','御嶽神社',[35.6598659,139.7038954],[35.6599192,139.7038678],-.12),
+      walk('visit-q11550135','出石永楽館',[35.46210638,134.87156135],[35.462059,134.87156737],-.1),
+      walk('visit-q14684115','Humboldt Bank Building',[37.78596947,-122.40538149],[37.78593377,-122.40533828],-.16),
+      walk('visit-q2711343','Théâtre du Vieux-Colombier',[48.85181219,2.33024062],[48.85178271,2.33021817],-.1),
+      walk('visit-q28453454','Madison Avenue Presbyterian Church',[40.772619,-73.964806],[40.772569,-73.96469],-.16),
+      walk('visit-q7381107','Russ Building',[37.79142831,-122.40254924],[37.79141766,-122.40263515],-.24),
+      walk('visit-q35525','White House · Lafayette Park view',[38.898911,-77.036552],[38.8977,-77.03654],-.04),
+      walk('cal-greek-theatre','UC Berkeley · Hearst Greek Theatre',[37.8744,-122.2549],[37.87435,-122.2542],-.05)
+    ],
+    artists:[...reviewedPlaces,...artists],
+    exhibits:galleries.flatMap(site=>site.objects.map(work=>({...site,exhibitId:work.id,
+      name:work.title+' · '+site.name,view:{gallery:site.gallery,exhibit:work.id}}))),
+    campuses:[...galleries,...campusWalks,beckmanDraft,beckmanDraft?null:campus],
+    underground:[bart,...await mallDestinations()],
+    authored,streets:destinations.filter(p=>p.resume&&Number.isFinite(p.yaw))
+  });
+  for(const stop of result.stops){
+    if(!stop.mall&&!stop.view?.art&&!stop.view?.tower&&!stop.view?.gallery&&!viewpoints.includes(stop))
+      viewpoints.push(stop);
+  }
+  return {...result,before:original.length};
+}
 const battery=walk('ny-battery','New York · The Battery',[40.70359858,-74.01642251],[40.7035587,-74.0165296],-.152971);
 function coords(x,y){
   return [Math.atan(Math.sinh(Math.PI*(1-2*y)))/rad,((x%1+1)%1)*360-180];
@@ -583,7 +822,9 @@ function detailLayer(svg,includeArt,buildings,frame,reviewed,streets,devMap){
       group.style.display='';
       if(streetGeneration!==streets.generation){
         group.replaceChildren();
-        const houses=streets.mountedOutlines().flatMap(layer=>layer.houses);
+        const outlines=streets.mountedOutlines();
+        const houses=outlines.flatMap(layer=>layer.houses);
+        if(outlines.crossings)Object.assign(houses,outlines.crossings);
         drawMounted=campusLayer(group,houses,project,frame);
         streetGeneration=streets.generation;
       }
@@ -739,7 +980,7 @@ function areaDestination(area,group){
 }
 
 import {campusLayer} from './campusMap.js';
-export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,previous,camera,snapshots=[],range,underwater=false,buildings,reviewed,streets){
+export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,previous,camera,snapshots=[],range,underwater=false,buildings,reviewed,streets,readView){
   // A Journal pin opens the normal map with a pending trip. Keep its
   // detail layer and controls separate from the wildlife range overlay.
   const artPreview=range?.artPreview;
@@ -752,7 +993,9 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
       <svg class="atlas-detail" aria-hidden="true" width="100%" height="100%"></svg>
       <div class="atlas-pins"></div>
       ${mapNav()}
-      <button type="button" class="atlas-google" aria-label="${msg('map.street','Open Google Street View in a new tab')}">Street View</button>
+      <div class="atlas-view-actions">
+        <button type="button" class="atlas-google" aria-label="${msg('map.street','Open Google Street View in a new tab')}">Street View</button>
+      </div>
       ${mapTrip()}
       <div class="atlas-credit">
         <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
@@ -762,13 +1005,13 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
             ${preview ? msg('map.credit','Address search by Photon') : `
             <p><b>${msg('map.sources','Map data')}</b>
               <a href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noopener">© Overture Maps Foundation</a> (<a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a>) ·
-              <a href="https://www.mlit.go.jp/plateau/" target="_blank" rel="noopener">MLIT PLATEAU</a> (modified) · Photon ·
+              <a href="https://doi.org/10.2905/85005901-3A49-48DD-9D19-6261354F56FE" target="_blank" rel="noopener">© European Commission JRC · Pesaresi &amp; Politis · GHS-BUILT-H R2023A (2018 → 400 m)</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>) · <a href="https://www.mlit.go.jp/plateau/" target="_blank" rel="noopener">MLIT PLATEAU</a> (modified) · Photon ·
               <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>) ·
               <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> · <a href="https://openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a></p>
             <p><b>${msg('map.terrain','Terrain and imagery')}</b>
               <a href="https://www.gebco.net/data-products/undersea-feature-names" target="_blank" rel="noopener">IHO-IOC GEBCO Gazetteer of Undersea Feature Names</a> · GEBCO 2020 · Mapzen Terrarium · <a href="https://www.gmrt.org/" target="_blank" rel="noopener">GMRT Synthesis</a> (CC BY 4.0) ·
-              USGS 3DEP / The National Map · © IGN France <a href="https://www.data.gouv.fr/datasets/bd-ortho-r" target="_blank" rel="noopener">BD ORTHO</a> / <a href="https://www.data.gouv.fr/datasets/rge-alti-r" target="_blank" rel="noopener">RGE ALTI</a> (modified) ·
-              <a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">GSI Japan seamless aerial imagery</a> (modified) · <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Mapzen</a></p>
+              Roof colours adapted from <a href="https://www.pdok.nl/-/luchtfoto-2025-nu-beschikbaar-bij-pdok" target="_blank" rel="noopener">Beeldmateriaal Nederland · Het Waterschapshuis / PDOK</a> and <a href="https://pnoa.ign.es/pnoa-imagen/ortofotos-pnoa-maxima-actualidad" target="_blank" rel="noopener">Ortofoto PNOA Máxima Actualidad © Sistema Cartográfico Nacional · IGN España / scne.es</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>) · <a href="https://www.swisstopo.admin.ch/en/orthoimage-swissimage-10" target="_blank" rel="noopener">© swisstopo · SWISSIMAGE</a> · USGS 3DEP / The National Map · © IGN France <a href="https://www.data.gouv.fr/datasets/bd-ortho-r" target="_blank" rel="noopener">BD ORTHO</a> / <a href="https://www.data.gouv.fr/datasets/rge-alti-r" target="_blank" rel="noopener">RGE ALTI</a> (modified) ·
+              <a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">地理院タイル · GSI Japan seamless aerial imagery</a> (modified) · <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Mapzen</a></p>
             <p><b>${msg('map.conditions','Weather and transport')}</b>
               Weather adapted from <a href="https://api.met.no/" target="_blank" rel="noopener">MET Norway</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>) · NWS · GTFS via MobilityData ·
               <a href="https://mvgo.org/developers/" target="_blank" rel="noopener">MVgo</a> (<a href="https://opendatacommons.org/licenses/by/1-0/" target="_blank" rel="noopener">ODC-BY</a>) ·
@@ -881,7 +1124,35 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
   report.type='button';report.className='atlas-report';
   report.textContent=t('map.reportIssue','Report issue');
   report.onclick=()=>emit('map:report',{name:title.textContent});
+  const actions=document.createElement('div'),walkPicker=document.createElement('select');
+  actions.style.cssText='display:flex;align-items:center;gap:6px;min-width:0';
+  walkPicker.style.cssText='flex:1 1 0;width:0;min-width:0;max-width:10em;height:36px;padding:0 2px;font-size:16px;color:var(--ink);background-color:var(--paper);border:0;cursor:pointer;text-overflow:ellipsis';
+  walkPicker.onkeydown=e=>{if(e.key!=='Escape')e.stopPropagation()};
   trip.querySelector('.atlas-place').append(report);
+  let currentWalks;
+  function showWalks(item){
+    item=item.nearbyRoute||item;
+    const group=range?null:nearbyCards.get(item);
+    if(group&&!currentWalks){
+      report.replaceWith(actions);
+      actions.append(report,walkPicker);
+    }else if(!group&&currentWalks)actions.replaceWith(report);
+    if(group&&group!==currentWalks){
+      const label=t('map.nearbyWalks','Nearby');
+      walkPicker.setAttribute('aria-label',label+' · '+pinLabel(group[0]));
+      const hint=new Option(label,'');
+      hint.disabled=true;
+      walkPicker.replaceChildren(hint,...group.map((stop,i)=>new Option(pinLabel(stop),String(i))));
+    }
+    currentWalks=group;
+    if(group)walkPicker.selectedIndex=item===group[0]?0:group.indexOf(item)+1;
+  }
+  walkPicker.onchange=()=>{
+    if(trip.hidden||!walkPicker.isConnected||!currentWalks?.includes(selected?.nearbyRoute||selected)||walkPicker.value==='')return;
+    const next=currentWalks[Number(walkPicker.value)];
+    if(next&&next!==selected)select(next);
+    else if(next)showWalks(next);
+  };
   const picture=$('.atlas-preview'),caption=$('.atlas-context');
   let tilePreview,guideRequest,guide;
   const summary=$('.atlas-guide');
@@ -1103,7 +1374,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     trip.classList.toggle('pin-only',!!item.pinOnly);
     title.textContent=label;title.title=label;report.hidden=!label;
     travel.setAttribute('aria-label',t('map.to','Travel to {name}',{name:label}));
-    trip.hidden=false;draw();showArea(item);
+    showWalks(item);trip.hidden=false;draw();showArea(item);
     const neighbor=companionWalks.get(item.areaId);
     if(neighbor){
       pages.hidden=true;
@@ -1339,6 +1610,19 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
       else if(searchPlaces[at].status!=='pass')searchPlaces[at]={...searchPlaces[at],...item};
     }
   });
+  if(devAtlas&&!range)popularEpicenters().then(({stops})=>{
+    if(!view.isConnected)return;
+    // Keep already visible cards in place while the remaining pages load.
+    const active=new Set(areaCenters.map(p=>p.areaId));
+    for(const stop of stops)if(!active.has(stop.areaId))areaCenters.push(stop);
+    if(collection!==areaCenters||!deckOpen||input.value.trim())return;
+    lastPage=Math.max(0,Math.ceil(areaCenters.length/pageSize)-1);
+    if(selected)return;
+    pages.hidden=lastPage===0;
+    next.disabled=page===lastPage;
+    number.textContent=formatNumber(page+1)+' / '+formatNumber(lastPage+1);
+    if((page+1)*pageSize>active.size)local();
+  }).catch(error=>console.warn('[atlas] additional arrivals unavailable',error));
   const randomTravel=$('.atlas-random');
   randomTravel.hidden=!!range;
   randomTravel.disabled=!areaCenters.length;
@@ -1567,6 +1851,10 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
   }
   // Resolve the visible center only on activation. Google chooses the
   // nearest available panorama, which may be offset from the map pin.
+  if(!range)addViewShare($('.atlas-view-actions'),readView??(()=>{
+    const [lat,lon]=coords(cx,cy);
+    return {go:'earth',lat,lon};
+  }));
   $('.atlas-google').onclick=()=>{
     const [lat,lon]=coords(cx,cy);
     if(!Number.isFinite(lat)||!Number.isFinite(lon))return;
@@ -1596,7 +1884,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     return {x:(x+u)/2,y:(y+v)/2,d:Math.max(1,Math.hypot(u-x,v-y))};
   }
   view.onpointerdown=e=>{
-    if(e.target.closest('.atlas-nav,.atlas-google,.atlas-trip,.atlas-credit,a'))return;
+    if(e.target.closest('.atlas-nav,.atlas-view-actions,.atlas-trip,.atlas-credit,a'))return;
     view.setPointerCapture(e.pointerId);pointers.set(e.pointerId,relative(e));
     if(pointers.size===2){pinch=pair();drag=null;return}
     drag={x:e.clientX,y:e.clientY,cx,cy,pin:e.target.closest('button.atlas-pin')};
@@ -1656,7 +1944,8 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     const listed=searchPlaces.filter(p=>p.buildingId&&words.every(w=>p.key.includes(w)));
     // USC already has an authored Bovard route. These two walks have no
     // separate search route, so retain them even outside the Popular list.
-    const cityStart=['jerusalem','jaffa gate','jerusalem jaffa gate','jaffa gate jerusalem','שער יפו','ירושלים','باب الخليل','القدس'].includes(key)?jaffaGate:
+    const cityStart=lchs&&['la canada','la canada flintridge','la canada high','la canada high school','lchs','4463 oak grove drive',fold(lchs.name)].includes(key)?lchs:
+      ['jerusalem','jaffa gate','jerusalem jaffa gate','jaffa gate jerusalem','שער יפו','ירושלים','باب الخليل','القدس'].includes(key)?jaffaGate:
       pyongyangQuery(key)?mansudaeWalk:sfQuery(key)?sfStart:
       key.includes('valencia')&&terms.every(t=>fold(valencia.name).includes(t))?valencia:
       key.includes('battery')&&terms.every(t=>fold(battery.name).includes(t))?battery:null;
@@ -1671,15 +1960,36 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
          words.every(w=>index.includes(w))&&!['mexico','india','temple','new'].includes(key))
         starts.push({...stop,key});
     }
-    if(key.length>=3)for(const other of extraVisits){
-      if(words.every(w=>fold(other.name).includes(w)))starts.push({...other,key});
+    if(key.length>=3&&machuViews.length){
+      const parts=words.filter(w=>!['machu','picchu','pichu','machupicchu','peru','cusco'].includes(w));
+      if(parts.some(w=>w.length>=4)&&(words.length>1||
+         ['inti','sacris','ornamen','sacerdote'].some(prefix=>key.startsWith(prefix))))
+        for(const other of machuViews)if(parts.every(w=>other.aliases.split(' ').some(a=>a.startsWith(w))))
+          starts.push({...other,key});
     }
+    if(key==='yc'&&extraVisits.includes(ycOffice))starts.push({...ycOffice,key});
+    if(key.length>=3)for(const other of extraVisits){
+      if(words.every(w=>fold(other.name+' '+(other.aliases||'')).includes(w)))starts.push({...other,key});
+    }
+    const exactWalk=!range&&exactWalks.get(key);
     const candidates=[...starts,...listed,...indoor,...featured,...matches.filter(i=>i.entry||i.key===key),...suggestions,
       ...matches.filter(i=>!i.entry&&i.key!==key),...songMatches(key)];
     // A campus tower is both a named building and an artwork. Keep the
     // authored approach, including its camera, when both name the same site.
     const art=candidates.filter(p=>p.artId),seenArt=new Set();
-    return candidates.filter(p=>{
+    // A Shibuya query can return the same outdoor camera twice. Keep
+    // only its first appearance, preserving distinct shop and art targets.
+    let crossingShown=false;
+    const otherMatches=candidates.filter(p=>{
+      if(exactWalk&&!p.directory&&!p.mall&&!p.artId&&p.loc&&
+         (metres(p.loc,exactWalk.loc)<.5||fold(p.name||'')===fold(exactWalk.name)&&metres(p.loc,exactWalk.loc)<100))return false;
+      if(!p.artId&&!p.directory&&!p.mall&&p.loc&&
+        (p.siteId===shibuya.siteId||p.areaId===shibuya.siteId||
+          p.name===shibuya.name&&metres(p.loc,shibuya.loc)<.2)){
+        if(crossingShown)return false;
+        crossingShown=true;
+        return true;
+      }
       if(starts.includes(p))return true;
       if(approach&&(p===approach||p.key===key&&p.loc&&
         Math.hypot(p.loc[0]-approach.loc[0],p.loc[1]-approach.loc[1])<.006))return false;
@@ -1698,6 +2008,8 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
         (Math.hypot(q.loc[0]-p.loc[0],q.loc[1]-p.loc[1])<.0007||
           q.view?.art&&metres(q.view.art,p.loc)<=2));
     });
+    if(!exactWalk)return otherMatches;
+    return [{...exactWalk,key,nearbyRoute:exactWalk},...otherMatches];
   }
   function nearDirectories(){
     return campuses.concat(malls).filter(p=>p.directory&&metres(p.loc,frame.coords(px,pz))<125);
@@ -1799,6 +2111,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     // exhibit coordinates belong to the continuous walk inside.
     const site=work.gallery&&galleries.find(p=>p.gallery===work.gallery);
     const item=work.gallery?site&&{...site,name:work.name+' · '+site.name,view:true}:
+      Object.hasOwn(andersonWorks,id)?campusWalks.find(p=>p.exhibitId===id):
       artById.get(id)||asDestination([id,work]);
     if(item){
       results([item],'');

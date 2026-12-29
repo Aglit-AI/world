@@ -113,9 +113,9 @@ function registeredEntry(b,door){
       exit:'South entrance',create:door.clinic.create};
   }
   if(door.officeLobby&&Number.isFinite(door.y)&&door.createLobby){
-    return {name:b.name,site,yaw:normal-Math.PI/2,outward:normal,floor:door.y,
+    return {name:door.shopName??b.name,site,yaw:normal-Math.PI/2,outward:normal,floor:door.y,
       depth:8,half:4,ceiling:3.75,offset:.8,radius:1,inferred:true,
-      exit:door.id==='sf-third-1515'?'Third Street':'Foundry Square',
+      exit:door.shopName?'Third Street':door.id==='sf-third-1455'?'Pierpoint Lane':door.id==='sf-third-1515'?'Third Street':'Foundry Square',
       doorType:'hinged',glazedEntry:true,create:door.createLobby};
   }
   if(b.name==='South Hall'&&door.id==='cal-south-main'&&door.southRoom&&Number.isFinite(door.y)){
@@ -536,6 +536,14 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
           const d=(landing.x-a)**2+(landing.z-b)**2;
           if(d<144)hits.push({host,door,landing,d});
         }
+        // Alternate approaches use the same registered owner and floor stack.
+        if(door.id==='cal-davis-west'&&host.name==='Davis Hall'&&door.campusRoom?.create){
+          const landing=door.davisEast;
+          if(landing&&landing.id==='cal-davis-east'&&host.doors?.includes(landing)){
+            const d=(landing.x-a)**2+(landing.z-b)**2;
+            if(d<144)hits.push({host,door,landing,d});
+          }
+        }
         if(door.officeTwin){
           const q=door.officeTwin,d=(q.x-a)**2+(q.z-b)**2;
           if(d<225)hits.push({host,door,twin:q,d});
@@ -550,7 +558,10 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
         if(d<225)hits.push({host,door:shop,shop,d});
       }
     }
-    if(district.frame.home)for(const host of district.list)consider(host);
+    if(district.frame.home){
+      for(const host of district.list)consider(host);
+      for(const host of district.edgeShells||[])if(host.arrivalDoor)consider(host);
+    }
     for(const block of district.city.children){
       const buildings=block.userData.publicDoors;
       if(buildings)for(const host of buildings)consider(host);
@@ -561,6 +572,7 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
       if(!plan)continue;
       if(landing){
         const angle=landing.normal;
+        if(landing===door.davisEast)plan={...plan,portico:true};
         plan={...plan,evansLanding:landing,entryYaw:angle-Math.PI/2,outward:angle,
           approachPoint:[landing.x+plan.offset*Math.sin(angle),landing.z+plan.offset*Math.cos(angle)]};
       }
@@ -827,7 +839,10 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
         },block);
       }
     }
-    if(district.frame.home)for(const host of district.list)hostRooms(host);
+    if(district.frame.home){
+      for(const host of district.list)hostRooms(host);
+      for(const host of district.edgeShells||[])if(host.arrivalDoor)hostRooms(host);
+    }
     for(const block of district.city.children)
       for(const host of block.userData.publicDoors||[])hostRooms(host,block);
     for(const entry of residents.values())if(entry.epoch!==epoch)retire(entry);
@@ -1002,12 +1017,120 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
     old.request.abort();
     if(old.place)release(old.place);
   }
+  // Gardner C and Moffitt 3 have separate coordinate frames, maps,
+  // seats and lift controllers. Stage only the other existing visit.
+  let libraryPair=null;
+  function endLibraryPair(){
+    const pair=libraryPair;
+    if(!pair)return;
+    libraryPair=null;
+    pair.request.abort();
+    if(!pair.peer)return;
+    pair.doe.stacksLink(false);
+    pair.moff.stacksLink(false);
+    if(street?.place===pair.peer)clearStreet();
+    else release(pair.peer);
+  }
+  async function pairLibrary(home,other,pair){
+    const {signal}=pair.request,threshold=other.threshold,floor=floorAt(other);
+    let next,peer;
+    try{
+      next=await buildVisit(other,floor,signal);
+      if(!signal.aborted&&!next.resident)await warmRoom(next,signal);
+      if(signal.aborted||home!==room||next.resident?.request.signal.aborted||
+         threshold!==other.threshold||floor!==floorAt(other)||!next.stacksLink||
+         !active||!district.frame.home||!G.sys.climb.solids.sources.includes(district.climb))return;
+      const ready=next;next=null; // install owns disposal even on error
+      peer=install(ready,other,floor);
+      const doe=home.venue.wing===29?peer:home,moff=doe===peer?home:peer;
+      const end=moff.stacksEnd;
+      if(!end||![end.x,end.y,end.z,end.nx,end.nz,moff.floor].every(Number.isFinite)||
+         Math.abs(end.y-moff.y)>.04||Math.abs(Math.hypot(end.nx,end.nz)-1)>.001)return;
+      if(doe.stacksLink(true,false,moff.floor,end)===false||
+         moff.stacksLink(true,false)===false)return;
+      // The underground shader must be live before looking into the
+      // adjoining corridor from F3. Doe controls its own exterior leaves.
+      if(peer===doe)peer.connect();
+      Object.assign(pair,{peer,doe,moff,end});
+      if(peer.resident)visitLights(peer.resident,false);
+      if(home.resident)visitLights(home.resident,true);
+    }catch(e){
+      if(!signal.aborted)console.warn('[World] Library passage unavailable',e);
+    }finally{
+      next?.releaseShaders?.();
+      next?.dispose();
+      if(peer&&!pair.peer){
+        peer.stacksLink(false);
+        home.stacksLink(false);
+        release(peer);
+      }
+      // A cancelled resident or changing threshold leaves no peer. Never
+      // strand the player behind the safety leaf for the rest of the visit.
+      if(!pair.peer&&pair===libraryPair&&!signal.aborted){
+        pair.retryAfter=pair.retry?Infinity:performance.now()+2500;
+      }
+    }
+  }
+  function followLibrary(){
+    const p=G.player.pos;
+    if(!room.stacksLink||!room.inside||!district.frame.home||G.mode!=='play')return;
+    const pair=libraryPair;
+    if(!pair||pair.retryAfter!==undefined){
+      const dx=p.x-room.x,dz=p.z-room.z,u=dx*room.c-dz*room.s,v=dx*room.s+dz*room.c;
+      const fromMoff=room.venue.wing===29;
+      if(fromMoff?Math.abs(p.y-room.y)>1.5||-v<29||Math.abs(u+16)>9:
+          room.venue.id!=='cal-doe-main'||!room.stacksNear?.(u,v)){
+        if(pair)endLibraryPair();
+        return;
+      }
+      // At most one retry per approach. Never overlap a live build.
+      if(pair&&performance.now()<pair.retryAfter)return;
+      const other=venues.find(v=>fromMoff?v.id==='cal-doe-main':v.wing===29);
+      if(!other?.bind?.()||!other.create)return;
+      if(pair)endLibraryPair();
+      libraryPair={request:new AbortController(),retry:!!pair};
+      void pairLibrary(room,other,libraryPair);
+      return;
+    }
+    if(!pair.peer||G.player.seat||G.player.ride||G.player.climb?.on)return;
+    const {end,peer,moff}=pair,dx=p.x-end.x,dz=p.z-end.z;
+    const along=dx*end.nx+dz*end.nz,across=dz*end.nx-dx*end.nz;
+    // resolveWalk substeps the whole frame before the ownership check.
+    // Doe allows .62*.96 m plus seam skew and up to .04 m alignment
+    // tolerance. Account for every legal stop, including a fast last step.
+    // The receiving floor, contact and headroom checks still decide entry.
+    if(Math.abs(p.y-end.y)>1.45||Math.abs(across)>1.4||
+       Math.abs(along)>.67||(room===moff?along:-along)<.12)return;
+    if(peer.stacksLink(true,true,moff.floor,end)===false)return;
+    const x=p.x-peer.x,z=p.z-peer.z,u=x*peer.c-z*peer.s,v=x*peer.s+z*peer.c;
+    const support=peer.floorAt(u,v,p.y);
+    if(!(peer.extendsRoom?.(u,v,p.y)||u<=0&&peer.contains?.(u,v))||
+       !Number.isFinite(support)||Math.abs(support-moff.floor)>.08)return;
+    const out={};
+    peer.solids.resolve(p.x,p.z,G.player.shape?.r??C.HERO_RADIUS,end.y+.1,out);
+    if(out.hit&&Math.hypot(out.x-p.x,out.z-p.z)>1e-7||peer.solids.ceiling(p.x,p.z,end.y+.08)<end.y+1.9)return;
+    peer.connect();
+    const old=room;
+    old.inside=false;
+    old.update?.(false);
+    if(old.resident)visitLights(old.resident,false);
+    if(peer.resident)visitLights(peer.resident,true);
+    peer.shelter=old.shelter;
+    peer.inside=peer.open=true;
+    // Already indoors. Do not drive an exterior leaf from the buried crossing.
+    peer.travel=peer.sharedEntrance?0:1;
+    peer.tick=performance.now();
+    room=peer;
+    pair.peer=old;
+    G.three.renderer.shadowMap.needsUpdate=true;
+  }
   function leave(park=false){
     ticket++;pending=false;loading?.abort();loading=null;releaseCafe();
     offTravel?.();offTravel=null;
     dynamic.available=dynamic.enabled=false;searchAt=0;
     clearService();
     if(!room){clearStreet();return}
+    endLibraryPair();
     const old=room;room=null;
     if(old.physics.localSource===localSource)old.physics.localSource=null;
     if(old.inside)G.env.indoors=old.shelter;
@@ -1079,6 +1202,18 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
     if(room.exitLanding?.(from.x,from.z,x,z))return false;
     const dx=x-from.x,dz=z-from.z,n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.09));
     let a=from.x,b=from.z,hit=false;
+    // The two linings have slightly different yaw. Sweep both sides
+    // through the shared reveal so a player hugging either wall slides
+    // onto the next face instead of stepping beyond its tangent.
+    const pair=libraryPair, end=pair?.end;
+    const seam=end&&Math.abs(from.y-end.y)<1.45&&Math.hypot(from.x-end.x,from.z-end.z)<2.5+Math.hypot(dx,dz);
+    function sweep(px,pz,start){
+      room.solids.resolve(px,pz,r,feet,out,start,true);
+      if(!seam||Math.abs((out.x-end.x)*end.nx+(out.z-end.z)*end.nz)>1.1)return;
+      const first=out.hit;
+      pair.peer.solids.resolve(out.x,out.z,r,feet,out,start,true);
+      out.hit=out.hit||first;
+    }
     const allowed=(px,pz)=>{
       const u=(px-room.x)*room.c-(pz-room.z)*room.s;
       if(room.extendsRoom?.(u,(px-room.x)*room.s+(pz-room.z)*room.c))return true;
@@ -1094,7 +1229,7 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
         // The room mask can narrow abruptly beside a lobby. Clip against
         // the mounted walls first, then keep only an in-room result.
         const start={x:a,z:b};
-        room.solids.resolve(u,v,r,feet,out,start,true);
+        sweep(u,v,start);
         if(!allowed(out.x,out.z)){
           hit=true;
           // Try the requested components in the room's rotated frame.
@@ -1103,7 +1238,7 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
           let best=0,bx=a,bz=b;
           for(const [tx,tz] of [[along*room.c,-along*room.s],[across*room.s,across*room.c]]){
             if(!allowed(a+tx,b+tz))continue;
-            room.solids.resolve(a+tx,b+tz,r,feet,out,start,true);
+            sweep(a+tx,b+tz,start);
             const progress=(out.x-a)*dx+(out.z-b)*dz;
             if(progress>best&&allowed(out.x,out.z)){best=progress;bx=out.x;bz=out.z}
           }
@@ -1118,7 +1253,8 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
       a=out.x;b=out.z;hit=hit||out.hit;
       if((a-room.x)*room.c-(b-room.z)*room.s>0&&from.y>=room.y-.5){
         const lateral=(a-room.x)*room.s+(b-room.z)*room.c;
-        if((room.sillDistance?.(lateral)??Math.abs(lateral))<1.2)break;
+        if((room.sillDistance?.(lateral)??Math.abs(lateral))<1.2&&
+           !(room.venue.id==='cal-doe-main'&&room.extendsRoom?.((a-room.x)*room.c-(b-room.z)*room.s,lateral)))break;
       }
     }
     out.x=a;out.z=b;out.hit=hit;out.tree=null;
@@ -1175,6 +1311,7 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
       !p.deck&&!p.seat&&!p.climb?.on&&Math.abs(p.pos.y-door.y)<=3.6&&
       Math.hypot(p.pos.x-door.x,p.pos.z-door.z)<=C.INTERACT_RANGE+door.radius;
   }
+  const indexedArrivals=new WeakSet();
   function install(next,venue,floor){
     const started=performance.now();
     if(next.resident){
@@ -1191,7 +1328,12 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
         w/2,d/2,venue.yaw,y+lo,y+top,'smooth',{noGrip:true}));
       // localSource substitutes this index at the sill. Index Starr's
       // existing exterior solids by identity, including both moving leaves.
-      if(venue.wing===11){
+      if(venue.permanentArrival){
+        if(!indexedArrivals.has(place.store)){
+          for(const q of venue.source.arrivalContacts)place.store.add(q);
+          indexedArrivals.add(place.store);
+        }
+      }else if(venue.wing===11){
         for(const q of venue.threshold.starrContacts)place.store.add(q);
       }else if(venue.wing===122&&venue.threshold.wheelerContacts){
         // Identical moving objects in both stores, including reverse travel.
@@ -1214,7 +1356,7 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
         place.glazedEntryId?{...venue,id:place.glazedEntryId,authored:true}:venue;
       // Submit the fitted clipping and glazing variants on approach, with
       // no live cuts or collision changes until the actual entrance opens.
-      if(!place.releaseShaders&&!place.bindShopDoor&&!place.havilandWest&&venue.wing!==29&&
+      if(!venue.permanentArrival&&!place.releaseShaders&&!place.bindShopDoor&&!place.havilandWest&&venue.wing!==29&&
           G.three.renderer.extensions.has('KHR_parallel_shader_compile')){
         try{place.releaseShaders=openThreshold(root,origin,aperture,floor,place.windows,null,true)}
         catch(error){console.warn('[World] Door shader preview skipped',error)}
@@ -1227,7 +1369,7 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
         if(venue.wing===29)return;
         // Haviland has a permanent opening and independently hinged leaves.
         // Keep the original frame and glazing intact through both crossings.
-        if(place.havilandWest){
+        if(place.havilandWest||venue.permanentArrival){
           const owner=venue.source;
           place.restore=()=>owner.setEntranceProgress(0);
           place.entranceNear=true;
@@ -1249,7 +1391,7 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
         venue.threshold?.setEntranceProgress?venue.threshold:
         venue.source?.setEntranceProgress?venue.source:null;
       // These rooms already drive the return approach in track().
-      const localMotion=venue.id==='cal-doe-main'||place.glazedEntryId==='campus-slot-5-west'||
+      const localMotion=place.davisPortals===true||venue.id==='cal-doe-main'||place.glazedEntryId==='campus-slot-5-west'||
         place.glazedEntryId==='campus-slot-56-south';
       place.sharedEntrance=!localMotion&&!!(entrance||place.bindShopDoor);
       place.moveDoor=t=>{
@@ -1408,7 +1550,13 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
     if(venue&&!street&&active&&G.mode==='play'&&!(performance.now()<venue.retryAt)&&
        G.sys.climb.solids.sources.includes(district.climb))void prepareStreet(venue,replacing);
   }
+  // scan() reuses the inferred venue and clears its fields on every
+  // rebind. Own failures at the physical threshold, not on that wrapper.
+  // One retry per approach. No timer, detached rebuild or contact bypass.
+  const failedEntries=new Map();
+  const entryKey=v=>v.evansLanding??v.alternateSill??v.threshold??v.source??v;
   async function enter(venue,id){
+    const key=entryKey(venue);
     try{
       if(street?.venue!==venue)clearStreet();
       let place=street?.place;
@@ -1433,7 +1581,6 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
       try{place.connect()}finally{recordCost('door connection',start)}
       remember();
       room.open=true;
-      if(venue.atTrack)venue.retriedTrack=false;
       room.travel=0;
       room.physics.localSource=localSource;
       // Doe parks its own pair hidden. Restore the closed pose in the same
@@ -1447,11 +1594,13 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
       readyAt=room.tick+400;
       if(G.player.ride)G.sys.mount.dismount();
       offTravel=on('player:teleport',leave);
+      failedEntries.delete(key);
     }catch(error){
       if(ticket!==id)return;
       if(error.name==='AbortError'){leave();return}
-      venue.failedSource=venue.source??venue;
-      if(venue.atTrack)venue.trackRetry=performance.now()+5000;
+      const {x,z,radius}=venue.door;
+      failedEntries.set(key,{x,z,r:Math.max(4,C.INTERACT_RANGE+(radius??1)+1),
+        after:failedEntries.has(key)?Infinity:performance.now()+5000});
       leave();
       console.warn('[World] Could not open interior',error);
       emit('toast',{text:'Interior unavailable. Please try again.',kind:'warn'});
@@ -1516,13 +1665,11 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
   function approach(venue){
     if(venue.portico&&!onLanding(venue,true))return;
     if(venue.canEnter&&!venue.canEnter())return;
-    if(venue.failedSource){
-      if(venue.failedSource===(venue.portal?venue:venue.source??venue)&&reachable(venue)){
-        if(!venue.trackRetry||performance.now()<venue.trackRetry||venue.retriedTrack)return;
-        venue.retriedTrack=true;
-      }else venue.retriedTrack=false;
+    if(venue.portal&&venue.failedSource){
+      if(venue.failedSource===venue&&reachable(venue))return;
       venue.failedSource=null;
     }
+    if(failedEntries.size&&performance.now()<failedEntries.get(entryKey(venue))?.after)return;
     if((street?.venue===venue&&!street.place)||(venue.remote&&!venue.front))return;
     if(pending||room||walk||!venue.door.available||!G.player.grounded||
        venue.infoOnly||performance.now()<readyAt||!reachable(venue))return;
@@ -1553,7 +1700,7 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
     }
   }
   function deactivate(){
-    active=false;leave();resetResidents();campusLighting(false);
+    active=false;leave();failedEntries.clear();resetResidents();campusLighting(false);
     for(const venue of venues)if(venue.remote)releaseFront(venue);
     const index=G.interactables.indexOf(service);
     if(index>=0)G.interactables.splice(index,1);
@@ -1567,9 +1714,16 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
     }
   }
   function update(a,b){
+    if(failedEntries.size){
+      const p=G.player.pos;
+      for(const [key,f] of failedEntries){
+        if((p.x-f.x)**2+(p.z-f.z)**2>f.r*f.r)failedEntries.delete(key);
+      }
+    }
     campusLighting(reserveLights&&active&&district.frame.home);
     followCafe(a,b);
     if(room){
+      if(room.stacksLink)followLibrary();
       const within=inside();
       if(room.track){
         const p=G.player.pos,dx=p.x-room.x,dz=p.z-room.z;
@@ -1703,6 +1857,12 @@ export function interiorPilot(root,origin,district,ground,remember,galleries=[])
   // never a plan for routing, a street preview or an unbuilt floor.
   const sketches=new WeakMap();
   function collisionMap(corridor){
+    // A mapped street threshold can be active before its basement is mounted.
+    if(corridor?.entryMap){
+      const landing=corridor.entryMap(G.player.pos);
+      if(landing)return landing;
+      if(!corridor.group)corridor=null;
+    }
     const p=G.player.pos,shop=!corridor&&!room&&insideCafe();
     const place=corridor??(shop?walk:room);
     if(!place||(!corridor&&!shop&&!inside()))return;

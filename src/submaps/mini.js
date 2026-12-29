@@ -21,7 +21,7 @@ export function exteriorThresholds(level){
   const entries=[];
   if(level.planOnly)return entries;
   const doors=level.doors||[],ids=level.doorIds||[];
-  const usable=o=>o&&!o.planOnly&&!o.hidden&&!o.disabled&&!o.blocked&&!o.private&&
+  const usable=o=>o&&!o.planOnly&&!o.hidden&&!o.disabled&&!o.blocked&&
     !o.decorative&&!o.sealed&&o.outdoors!==false;
   const seen=new Set();
   function add(i,f){

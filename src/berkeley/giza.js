@@ -333,7 +333,7 @@ export function giza({id,x,z,work:w},ground,{parent,quad,box},store,offset){
     northeastPaving(x,z,base,r,panel,store,offset);
     northFoot(x,z,base,r,panel,store,offset);
     northCourt(x,z,base,r,panel,store,offset);
-    khufuPassage({x,z,base,r,H,width,panel,box,parent,store,offset,sampleTop});
+    khufuPassage({x,z,ground,base,r,H,width,panel,box,parent,store,offset,sampleTop});
   }
   const geo=new T.BufferGeometry();
   geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));

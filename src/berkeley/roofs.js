@@ -65,7 +65,7 @@ const evergreenSpecies=new Set(['Coast live oak','Southern live oak','Cork Oak',
   'Toyon','California coffeeberry','Coyote brush','Blueblossom','Coast redwood','Eucalyptus','Evergreen']);
 const barkRadius={tree_round_a:.41,tree_round_b:.41,tree_round_c:.38,
   tree_twisted_a:1.04,tree_twisted_b:.91,pine_a:.21,pine_b:.33,pine_c:.31};
-export async function roofBuilder(fetchAsset,inside,offset){
+export async function roofBuilder(fetchAsset,inside,offset,frame){
   const [index,bin]=KITDATA.ready?[null,null]:await Promise.all(['world.json','world.bin'].map(f=>scenerySource(f)));
   const parts=new Map(),maps=new Map(),loader=new T.TextureLoader();
   const foliage=canopy();
@@ -118,7 +118,7 @@ export async function roofBuilder(fetchAsset,inside,offset){
       for(const mesh of (levels?.at(-1)||model(name,99).children)){
         const slot=mesh.material.name,leaves=slot.startsWith('Leaves');
         const opts={side:T.DoubleSide,alphaTest:mesh.material.alphaTest,map:mesh.material.map};
-        const material=leaves?foliageMat({...opts,detail:0,tip:'foliageTip'}):new T.MeshToonMaterial(opts);
+        const material=leaves?foliageMat({...opts,canopyTint:name.startsWith('tree_'),detail:0,tip:'foliageTip'}):new T.MeshToonMaterial(opts);
         pieces.push({geo:mesh.geometry,material,slot,leaves,lods:levels?.map(row=>row.find(m=>m.material.name===slot).geometry)});
       }
     }else for(const p of index.models[name].lods.at(-1)){
@@ -134,7 +134,7 @@ export async function roofBuilder(fetchAsset,inside,offset){
         opts.map=map;
       }
       const leaves=p.m.startsWith('Leaves');
-      const material=leaves?foliageMat({...opts,detail:0,tip:'foliageTip'}):new T.MeshToonMaterial(opts);
+      const material=leaves?foliageMat({...opts,canopyTint:name.startsWith('tree_'),detail:0,tip:'foliageTip'}):new T.MeshToonMaterial(opts);
       pieces.push({geo,material,slot:p.m,leaves,lods});
     }
     if(offset&&barkRadius[name]){
@@ -169,7 +169,7 @@ export async function roofBuilder(fetchAsset,inside,offset){
     trunks.push(round(offset.x+x,offset.z+z,Math.max(.2,radius),
       -Infinity,offset.y+y+height,'wall',{tree,form,base:y+offset.y}));
   }
-  function put(name,x,y,z,yaw,w,h,d,tint,species,override=false,evergreen=false){
+  function put(name,x,y,z,yaw,w,h,d,tint,species,override=false,evergreen){
     if(name==='Ginkgo'&&!parts.has(name))parts.set(name,ginkgoParts(T));
     if(name==='coffeeCounter'&&!parts.has(name))parts.set(name,[coffeePart()]);
     const pieces=parts.get(name);
@@ -201,8 +201,11 @@ export async function roofBuilder(fetchAsset,inside,offset){
     obj.position.set(x,y,z);obj.rotation.y=yaw;obj.scale.set(w,h,d);obj.updateMatrix();
     if(!batches.has(name))batches.set(name,[]);
     const id=plantId(species);
-    const persistent=evergreen||evergreenSpecies.has(id)||name.startsWith('pine_')||name.endsWith('Palm');
-    batches.get(name).push([obj.matrix.clone(),tint,gardenShrubs.get(id)?.[3],persistent]);
+    const persistent=evergreen??(evergreenSpecies.has(id)||name.startsWith('pine_')||name.endsWith('Palm'));
+    // An unlabeled Berkeley canopy sample has no surveyed leaf cycle.
+    // Capture the destination now, before another visit recenters the frame.
+    const localUnknown=frame.home&&evergreen==null&&!id&&name.startsWith('tree_');
+    batches.get(name).push([obj.matrix.clone(),tint,gardenShrubs.get(id)?.[3],persistent,localUnknown,id]);
   }
   function coversHome(b){
     // Small leftovers are discarded by wings(). A surviving central strip

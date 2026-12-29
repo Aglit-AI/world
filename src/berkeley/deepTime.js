@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {t} from '../i18n.js';
 import {carvedStone,reliefFinish} from './carvedStone.js';
+import {mastodonFigure} from './iceAgeMastodon.js';
 import {feedingRim} from './galleryPlans.js';
 
 // David H. Koch Hall of Fossils, Smithsonian NMNH. Original interpretation
@@ -464,6 +465,7 @@ export function deepTime(parent){
 // Build only the selected skeleton. The other specimen, steelwork, deck and
 // labels stay in the hall. The Journal owns this mesh until selection changes.
 export function specimenFigure(id){
+  if(id==='nmnh-mastodon')return mastodonFigure();
   const g=carvedStone(0,0,()=>0,null,null);
   if(id==='usnm555000')predator(g);
   else if(id==='usnm500000')hatcher(g);

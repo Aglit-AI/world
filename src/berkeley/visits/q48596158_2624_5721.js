@@ -43,7 +43,7 @@ export function apply(data,frame,key,i,j){
     c.houses=c.houses.filter(h=>h!==north&&h!==south)
   const id='amazon-spheres'
   const outline=ring.map(([u,v])=>[(u-x)/scale,(v-z)/scale])
-  const visit=conservatory(x,z,scale,outline,id)
+  const visit=conservatory(x,z,scale,outline,id,value=>{grade=value})
   // Emit one garden per draw copy at the first eligible edge. A subdivided
   // first edge is not guaranteed an elevation callback.
   const rendered=new WeakSet()
@@ -58,7 +58,7 @@ export function apply(data,frame,key,i,j){
         if(gap>=-.7&&gap<4.8&&Math.abs(feet-grade(u,v))<1.6)return 'Amazon Spheres'
       },
       ...visit.api,
-      interior(b,kit){grade=kit.ground;visit.build(b,kit)},
+      interior(b,kit){visit.build(b,kit)},
       components:['glass','steel','plants','nest'].map(k=>({id:id+'-'+k,glass:k==='glass',lightSource:false})),
       roof(b){
         // The curved skin replaces the triangulated flat cap. Sample the
@@ -70,7 +70,7 @@ export function apply(data,frame,key,i,j){
       drawElevation(b,kit){
         if(!rendered.has(kit.parent)){
           rendered.add(kit.parent)
-          garden(kit.T,kit.parent,x,b.base,z,scale,outline,grade)
+          garden(kit.T,kit.parent,x,b.base,z,scale,outline,visit.sample(kit.parent))
           visit.render(b,kit)
         }
         return true
@@ -447,7 +447,7 @@ function garden(T,parent,x,y,z,scale,outline,grade){
 // https://www.seattle.gov/dpd/AppDocs/GroupMeetings/DRProposal3015022AgendaID4369.pdf#page=14
 // https://www.seattlespheres.com/visit-spheres
 // Public garden only. Fitted circulation and heights, separate from Understory.
-function conservatory(cx,cz,k,outline,id){
+function conservatory(cx,cz,k,outline,id,publishGrade){
   const edge=outline.findIndex(([x,z],i)=>{
     const [a,b]=outline[(i+1)%outline.length]
     return x< -20&&a< -20&&Math.abs((z+b)/2-5.9)<.6
@@ -462,7 +462,7 @@ function conservatory(cx,cz,k,outline,id){
   const pieces=[],obstacles=[],flights=[-10,-7,-4]
   const plans=levels.map((y,i)=>({building:id,id:'F'+(i+1),floorLabel:'F'+(i+1),stopName:names[i],y:y-1.1,
     rooms:[],footprints:[],doors:i?[]:[[-20.8,5.9,0,3.3]],estimated:true,partial:true,trainingEligible:false,
-    revision:4,mapOrigin:'generated-collision',links:[],windows:[],furniture:[],
+    revision:5,mapOrigin:'generated-collision',links:[],windows:[],furniture:[],
     source:'https://www.seattle.gov/dpd/AppDocs/GroupMeetings/DRProposal3015022AgendaID4369.pdf#page=15',
     features:i?[]:[{id:door.id,kind:'exit',name:'Amazon Spheres',x:-20.8,z:5.9,outdoors:true,publicEntry:true,to:[]}]}))
   function piece(x,z,w,d,y,h,color,hit='wall'){
@@ -479,7 +479,11 @@ function conservatory(cx,cz,k,outline,id){
     guards.push([i,x,z,w,d])
     obstacles.push([x,plans[i].y,z,w,1.09,d])
   }
-  deck(0,-3,4,27,20)
+  // Keep the garden plate and all three upper landings out of the well.
+  deck(0,-3,5.35,27,17.3)
+  deck(0,-13,-4.65,7,2.7)
+  deck(0,2,-4.65,17,2.7)
+  deck(0,-8,-5.925,3,.15)
   deck(0,-18.65,5.9,4.3,4.5)
   deck(0,12,-4.5,3,15)
   deck(0,-6,20,8,12)
@@ -521,7 +525,7 @@ function conservatory(cx,cz,k,outline,id){
   for(const [x,z] of [[-1,11],[3.6,3],[-5,-2]])piece(x,z,.21,.21,1.1,14.66,metal)
   // Public circulation in the concrete core. Stop positions, restroom
   // fit and furniture are a partial game layout, not surveyed dimensions.
-  let car,privacy,detailTick
+  let car
   // Tenji: rounded triangular freestanding display beside a long planted
   // display. The positions within this fitted atrium are estimated.
   const basin=[-2.96,3.5],wallTank=[-.22,-.695]
@@ -655,35 +659,121 @@ function conservatory(cx,cz,k,outline,id){
   for(const x of [6.45,7.65])chair(2,x,8.18,-1,.84)
   chair(0,-14.3,10.5,-1,2.1)
   chair(3,4.8,-2.5,1,1.4)
-  let base,ground,origin,open=0,last=0
-  const leaves=[{sign:-1},{sign:1}]
-  const inside=(x,z)=>domes.some(([u,v,r])=>Math.hypot(x-u,z-v)<r)
-  const ramp=(x,z)=>1.1+(ground(...world(-26,z))-base+.07-1.1)*Math.max(0,Math.min(1,(-20.8-x)/5.2))
-  function update(){
-    const p=G.player?.pos
-    if(!p||!origin)return
-    const [x,z]=local(p.x-origin.x,p.z-origin.z),now=performance.now()
-    const near=Math.abs(x+20.8)<4&&Math.abs(z-5.9)<2.8&&Math.abs(p.y-origin.y-base-1.1)<3.6
-    open=Math.max(0,Math.min(1,open+Math.min(100,now-last)*(near ? .004 : -.002)))
-    last=now
-    for(const l of leaves){
-      const z=5.9+l.sign*(.825+1.7*open)
-      if(l.mesh)l.mesh.position.set(-20.8,1.1,z)
-      if(l.hit)l.hit.z=origin.z+cz+z*k
+  // The owner and layout are fixed for this visit. Only the accepted
+  // block supplies the world datum, contacts, player frame and grade.
+  // Estimated staff fit on the existing F1 deck, not a survey.
+  const service=[
+    {id:'horticulture',name:t('spheres.work','Plant care'),z:17.35},
+    {id:'service',name:t('spheres.store','Supplies'),z:21.35}
+  ]
+  for(const z of [16,20,24])piece(-4.15,z,3.86,.12,1.1,3.07,stone)
+  piece(-2.16,20,.12,8.12,1.1,3.07,stone)
+  piece(-4.12,20,4,8.12,4.17,.15,wood)
+  for(const [i,s] of service.entries()){
+    const z=s.z,y=1.1
+    plans[0].rooms.push({id:s.id,kind:'room',name:s.name,x:-5.99,z:z-1.35,w:3.77,d:4,estimated:true})
+    plans[0].doors.push([-5.99,z,0,1.42])
+    // The pocket is inside the existing wall thickness. Two cheeks
+    // protect the blade for its complete stroke on both room faces.
+    piece(-5.99,z-.985,.12,.55,y,3.07,metal)
+    for(const side of [-1,1])
+      piece(-5.99+side*.048,z+1.65,.024,1.88,y,2.35,metal)
+    piece(-5.99,z+2.39,.072,.4,y,2.35,metal)
+    piece(-5.99,z+1.65,.12,1.88,y+2.35,.72,metal)
+    piece(-5.99,z,.12,1.42,y+2.35,.72,metal)
+    piece(-4.13,z+.6,2.5,.045,y+2.99,.04,ivory,false)
+    // Continuous counter in the work bay, open shelves in the store.
+    const h=i?1.92:.89
+    plans[0].furniture.push([-2.65,z+.56,.76,2.85])
+    piece(-2.65,z+.56,.76,2.85,y,.87,wood)
+    for(let j=0;j<(i?4:1);j++)
+      piece(-2.65,z+.56,.8,2.9,y+.87+j*.35,.04,ivory,false)
+    for(const v of [-.86,1.98])piece(-2.65,z+v,.76,.065,y,h,metal)
+    for(let j=0;j<5;j++){
+      piece(-2.69,z-.47+.51*j,.4,.33,y+.91,.22,i?stone:'#995d3d',false)
+      if(!i)piece(-2.69,z-.47+.51*j,.22,.22,y+1.13,.18,leaf,false)
     }
+  }
+  let base,ground,origin,live,rig
+  const staged=new WeakMap()
+  const sample=parent=>staged.get(parent)?.sample??ground
+  const inside=(x,z)=>domes.some(([u,v,r])=>Math.hypot(x-u,z-v)<r)
+  const well=(x,z)=>Math.abs(x+8)<1.5&&z<landing&&z>landing-2.55
+  const ramp=(x,z,g=ground,h=base)=>1.1+((g?.(...world(-26,z))??h)-h+.07-1.1)*Math.max(0,Math.min(1,(-20.8-x)/5.2))
+  function place(m){
+    const r=m.r
+    for(const [i,s] of service.entries()){
+      const v=s.z+1.46*r.panels[i].travel
+      r.panels[i].mesh.position.z=v
+      m.pockets[i].z=m.offset.z+cz+v*k
+    }
+    r.panel.position.x=-4-1.44*r.slide
+    m.wc.x=m.offset.x+cx+r.panel.position.x*k
+    for(const l of r.leaves){
+      const z=5.9+l.sign*(.825+1.7*r.open)
+      l.mesh.position.set(-20.8,0,z)
+      m.outer[l.index].z=m.offset.z+cz+z*k
+    }
+  }
+  function update(initial=false){
+    if(!live)return
+    const m=live,r=m.r,p=G.player?.pos
+    if(!p)return
+    const [x,z]=local(p.x-origin.x,p.z-origin.z),h=p.y-r.datum.y
+    const radius=Math.max(.4,G.player.shape?.r||0)/k+.02
+    const head=h+Math.max(1.65,G.player.shape?.h||0)
+    const dt=initial?0:Math.min(.06,G.time.dt||0)
+    const gap=Math.abs(z-5.9),dx=Math.abs(x+20.8)
+    const sweep=head>-.15&&h<3.25&&dx<radius+.055
+    const near=head>-.15&&h<3.25&&dx<4&&gap<2.8
+    const next=Math.max(0,Math.min(1,r.open+(near?4:-2)*dt))
+    if(sweep&&gap<1.65+radius)r.open=Math.max(next,Math.min(1,(gap+radius)/1.7))
+    else if(!sweep||gap>3.35+radius||gap-radius>=1.65+1.7*Math.max(next,r.open))r.open=next
+    const wc=head>0&&h<2.3
+    const active=wc&&Math.abs(x+4)<1.24&&Math.abs(z-landing)<1.42
+    const slide=Math.max(0,Math.min(1,r.slide+(active?3:-3)*dt))
+    if(wc&&Math.abs(z-landing)<radius+.04){
+      if(x>=-4.7-radius&&x<=-3.3+radius)r.slide=Math.max(slide,Math.min(1,(-3.3+radius-x)/1.44))
+      else if(x< -4.7-radius)r.slide=Math.min(slide,(-4.7-radius-x)/1.44)
+      else r.slide=slide
+    }else r.slide=slide
+    for(const [i,s] of service.entries()){
+      const d=z-s.z,l=r.panels[i]
+      const active=head>0&&h<2.34&&Math.abs(x+5.99)<1.65&&Math.abs(d)<1.15
+      let travel=Math.max(0,Math.min(1,l.travel+(active?3:-3)*dt))
+      // Closest distance to the actual scaled rectangle. A valid
+      // pocket-side body never needs to dodge the fully recessed leaf.
+      const across=Math.max(0,Math.abs(x+5.99)-.028)
+      if(head>0&&h<2.34&&across<radius){
+        const span=.71+Math.sqrt(radius*radius-across*across)
+        const shutClear=Math.abs(d)>=span,parkClear=Math.abs(d-1.46)>=span
+        if(!shutClear&&!parkClear){
+          // A spawn inside fixed structure cannot be cleared by either
+          // endpoint. Park entirely behind the immovable jamb, never push.
+          travel=1
+        }else if(!shutClear){
+          travel=Math.max(travel,(d+span)/1.46)
+        }else if(d>0&&(!parkClear||d-1.46*l.travel>=span)){
+          travel=Math.min(travel,(d-span)/1.46)
+        }else if(d>0){
+          travel=Math.max(travel,(d+span)/1.46)
+        }
+      }
+      l.travel=Math.min(1,Math.max(0,travel))
+    }
+    place(m)
   }
   const api={door,entryId:door.id,plans,splitContact:n=>n===edge,tickEntry(u,v){
       update()
       if(!car||!origin)return
       const [x,z]=local(u,v)
-      privacy?.(x,z,G.player.pos.y-origin.y-base)
       car.tick(x,z,G.player.pos.y-origin.y-base-1.1,Math.abs(x+8)<3&&Math.abs(z-landing)<4)
-      detailTick?.(x,z)
+      live.r.interior.tick(x,z)
     },
     blockedAt(u,v){
       const [x,z]=local(u,v)
       if(Math.abs(x+20.8)<.25&&Math.abs(z-5.9)<2.25){
-        update();return Math.abs(z-5.9)>=1.7*open
+        return !!live&&Math.abs(z-5.9)>=1.7*live.r.open
       }
       return false
     },
@@ -693,6 +783,7 @@ function conservatory(cx,cz,k,outline,id){
       if(x>=-26&&x<=-20.8&&Math.abs(z-5.9)<2)return base+ramp(x,z)
       const cabin=car?.surface(x,z,undefined,G.player.pos.y-origin.y-base-1.1)
       if(cabin!=null)return base+1.1+cabin
+      if(well(x,z))return
       if(inside(x,z))return base+1.1
     },
     mapAt(u,v,y){
@@ -700,25 +791,134 @@ function conservatory(cx,cz,k,outline,id){
       const [x,z]=local(u,v),feet=y+ground(dx,dz)-base
       if(!inside(x,z)||feet<.6||feet>19||x< -20.8)return
       const ride=car?.ridingFrom(x,z)
+      const inCar=well(x,z)
+      if(inCar&&!ride&&car?.surface(x,z,undefined,feet-1.1)==null)return
       const i=ride?Number(ride.id.slice(1))-1:levels.findLastIndex(h=>feet>=h-.5)
       if(i<0)return
       const inWC=i===0&&x> -6.5&&x< -3.1&&z> -6&&z<landing
       let space=names[i]
+      if(i===0&&x> -5.99&&x< -2.22&&z>16&&z<24)space=service[z<20?0:1].name
       if(i===2&&z>=2&&z<4&&x>=-2&&x<=6)space=plans[2].rooms[4].name
       if(i===2&&z>=6.7&&z<=8.4&&x>=0&&x<5)space=plans[2].rooms[2].name
-      return {building:id,name:'Amazon Spheres',id:plans[i].id,room:inWC?wc:space,liftStops:stops,x,z,plans,planAngle:0,
+      return {building:id,name:'Amazon Spheres',id:plans[i].id,room:inCar?bank.labels[plans[i].id]:inWC?wc:space,liftStops:stops,x,z,plans,planAngle:0,
         obstacles,outline:true,partial:true,estimated:true,trainingEligible:false}
     }}
+  function makeRig(T,Y,offset){
+    // Cold entry only. If the player is already in a doorway or car,
+    // park at that stop before mounting. Never synthesize an arrival on a
+    // retained controller. No game time, menu or player changes here.
+    const pos=G.player?.pos
+    const [u,v]=pos?local(pos.x-offset.x,pos.z-offset.z):[Infinity,Infinity]
+    const feet=pos?pos.y-Y:Infinity
+    const pad=Math.max(.4,G.player?.shape?.r||0)/k+.02
+    const head=feet+Math.max(1.65,G.player?.shape?.h||0)
+    const entry=Math.abs(u+8)<.78+pad&&v<landing+pad+.06&&v>landing-2.53?
+      plans.find(f=>feet<f.y+2.56&&head>f.y-.2):null
+    const first=entry?{...bank,levels:[entry.id,...bank.levels.filter(id=>id!==entry.id)]}:bank
+    const context=Object.create(G)
+    if(entry)Object.defineProperties(context,{
+      time:{value:{dt:.06},configurable:true},mode:{value:'loading',configurable:true}
+    })
+    const liftRoot=new T.Group(),boxes=[],hits=[],gates=[]
+    const datum={y:Y,valueOf(){return this.y}}
+    const lift=installLifts({T,root:liftRoot,stone:0xbeb8ad,oak:0xab7957,iron:0x303d3e,brass:0xa5a69a,
+      G:context,base:datum,plans,liftBanks:[first],zone(){},box(...args){boxes.push(args)},
+      wall(x,y,z,w,h,d,color){
+        boxes.push([x,y+h/2,z,w,h,d,color])
+        hits.push([x,y,z,w,h,d])
+      }})
+    // Capture contact coordinates once on a detached controller. Subsequent
+    // preparations never bind over the current, potentially occupied gates.
+    lift.bind((x,z,depth=.12)=>{gates.push([x,0,z,1.56,2.56,depth]);return {}})
+    if(entry){
+      // Complete only the opening stroke on the unmounted, stationary
+      // stop. libraryLifts clamps 60 ms per step at 1.95 strokes/s.
+      for(let i=0;i<9;i++)lift.tick(-8,landing,entry.y,true)
+      delete context.time;delete context.mode
+    }
+    const leaves=[{sign:-1,index:0},{sign:1,index:1}]
+    const geo=new T.BoxGeometry(),frame=new T.MeshStandardMaterial({color:0x405256})
+    const glass=new T.MeshStandardMaterial({color:0x91c6bd,transparent:true,opacity:.25,depthWrite:false})
+    function put(g,m,y,z,h,d){
+      const mesh=new T.Mesh(geo,m)
+      mesh.position.set(0,y,z);mesh.scale.set(.08,h,d);g.add(mesh)
+      return mesh
+    }
+    for(const l of leaves){
+      const leaf=l.mesh=new T.Group()
+      liftRoot.add(leaf)
+      const pane=put(leaf,glass,1.625,0,3.15,1.55)
+      pane.userData.glazing={kind:'clear',collision:'moving',transmission:.75}
+      for(const side of [-1,1]){
+        put(leaf,frame,1.625,side*.8,3.25,.05)
+        put(leaf,frame,1.625+side*1.6,0,.05,1.65)
+      }
+    }
+    const panel=new T.Mesh(new T.BoxGeometry(1.4,2.3,.055),new T.MeshStandardMaterial({color:0xa8794e}))
+    liftRoot.add(panel);panel.position.set(-4,1.15,landing)
+    const panels=service.map(s=>{
+      const mesh=new T.Mesh(new T.BoxGeometry(.056,2.34,1.42),panel.material)
+      mesh.position.set(-5.99,1.17,s.z)
+      liftRoot.add(mesh)
+      return {mesh,travel:0}
+    })
+    const wcLight=new T.PointLight(0xfff4dc,13,4.3,1.7)
+    wcLight.position.set(-4.8,2.76,-4.6)
+    liftRoot.add(wcLight)
+    const interior=details(T,liftRoot,lift,plans,island,long,basin,wallTank,(...a)=>hits.push(a),flights,guards)
+    return {panels,liftRoot,boxes,hits,gates,datum,lift,panel,leaves,interior,open:0,slide:0,pending:0}
+  }
+  function release(m){
+    const r=m.r
+    if(live===m){
+      r.liftRoot.removeFromParent()
+      r.lift.bind(()=>({}))
+      live=car=base=ground=origin=null
+      publishGrade(null)
+    }
+    // A successful replacement follows removal synchronously. A failed
+    // candidate must never hide a live menu or dispose the survivor's GPU data.
+    queueMicrotask(()=>{
+      if(live||rig!==r||r.pending)return
+      rig=null
+      r.lift.dispose()
+      r.interior.dispose()
+      const owned=new Set()
+      r.liftRoot.traverse(m=>{
+        if(m.isInstancedMesh)m.dispose()
+        if(m.geometry)owned.add(m.geometry)
+        if(m.material)owned.add(m.material)
+      })
+      for(const item of owned)item.dispose()
+    })
+  }
   function build(b,{ground:sample,offset,store,solid,parent,T,box}){
-    base=b.base;ground=sample
+    const base=b.base
     if(!b.doors.some(d=>d.id===door.id))b.doors.push({...door,y:base+1.1})
-    if(!store)return
-    origin=offset
+    if(!store||!offset||staged.has(parent))return
     const Y=offset.y+base
-    const liftRoot=new T.Group()
-    liftRoot.position.set(cx,base+1.1,cz)
-    liftRoot.scale.set(k,1,k)
-    parent.add(liftRoot)
+    const r=rig??=makeRig(T,Y+1.1,offset)
+    const m={r,offset,sample,store,parent,outer:[],ready:false,pending:true}
+    staged.set(parent,m)
+    r.pending++
+    function settle(){
+      if(m.pending){m.pending=false;r.pending--}
+    }
+    function removed(){
+      parent.removeEventListener('removed',removed)
+      parent.removeEventListener('added',attach)
+      staged.delete(parent)
+      settle()
+      release(m)
+    }
+    function attach(){
+      if(!m.ready||!m.pending||!parent.parent||parent.userData.climb!==store||rig!==r)return
+      parent.removeEventListener('added',attach)
+      settle()
+      commit(m,Y+1.1,base)
+    }
+    parent.addEventListener('removed',removed)
+    parent.addEventListener('added',attach)
     const block=(x,y,z,w,h,d,color)=>{
       const [a,c]=world(x,z)
       box(a,base+1.1+y,c,w*k,h,d*k,0,color)
@@ -727,47 +927,15 @@ function conservatory(cx,cz,k,outline,id){
       const [a,c]=world(x,z)
       return store.add(solid(offset.x+a,offset.z+c,w*k/2,d*k/2,0,Y+1.1+y,Y+1.1+y+h,'smooth',{noGrip:true,sweepRadius}))
     }
-    const lift=installLifts({T,root:liftRoot,stone:0xbeb8ad,oak:0xab7957,iron:0x303d3e,brass:0xa5a69a,base:Y+1.1,plans,liftBanks:[bank],zone:()=>{},box:block,
-      wall(x,y,z,w,h,d,color){
-        block(x,y+h/2,z,w,h,d,color)
-        contact(x,y,z,w,h,d)
-      }})
-    lift.bind((x,z)=>contact(x,0,z,1.56,2.56,.12))
-    // One contact travels with the restroom pocket panel, in local metres.
-    const panel=new T.Mesh(new T.BoxGeometry(1.4,2.3,.055),new T.MeshStandardMaterial({color:0xa8794e}))
-    liftRoot.add(panel)
-    const gate=contact(-4,0,landing,1.4,2.3,.055,2.2)
-    let slide=0
-    panel.position.set(-4,1.15,landing)
-    privacy=(x,z,h)=>{
-      const near=h>.3&&h<3.55&&Math.abs(x+4)<1.24&&Math.abs(z-landing)<1.42
-      const next=Math.max(0,Math.min(1,slide+(near?1:-1)*Math.min(.06,G.time.dt||0)*3))
-      if(next===slide)return
-      const u=-4-1.44*next
-      if(h>.3&&h<3.55&&Math.abs(z-landing)<.47&&Math.abs(x-u)<1.13)return
-      slide=next
-      panel.position.x=u
-      gate.x=offset.x+cx+u*k
-    }
-    // The displays share the mounted lift frame.
-    const interior=details(T,liftRoot,lift,plans,island,long,basin,wallTank,contact,flights,guards)
-    detailTick=interior.tick
-    car=lift
-    parent.addEventListener('removed',function clearLift(){
-      parent.removeEventListener('removed',clearLift)
-      interior.dispose()
-      if(detailTick===interior.tick)detailTick=null
-      lift.dispose()
-      if(car===lift){car=null;privacy=null}
-      for(const m of liftRoot.children){m.dispose?.();m.geometry?.dispose();m.material?.dispose()}
-    })
-    const wcLight=new T.PointLight(0xfff4dc,13,4.3,1.7)
-    wcLight.position.set(-4.8,2.76,-4.6)
-    liftRoot.add(wcLight)
+    for(const args of r.boxes)block(...args)
+    for(const args of r.hits)contact(...args)
+    m.gates=r.gates.map(args=>contact(...args))
+    m.pockets=service.map(s=>contact(-5.99,0,s.z,.056,2.34,1.42,2.4))
+    m.wc=contact(-4,0,landing,1.4,2.3,.055,2.2)
     const seatRoom={get inside(){
       const p=G.player.pos
       return Math.abs(p.x-offset.x-cx)<22*k&&Math.abs(p.z-offset.z-cz)<30*k&&
-        p.y>=Y+.6&&p.y<Y+19&&car===lift
+        p.y>=Y+.6&&p.y<Y+19&&live===m
     }}
     for(const {x,y,z,w,dir,across} of chairs){
       const [a,c]=world(x,z)
@@ -779,41 +947,43 @@ function conservatory(cx,cz,k,outline,id){
       const [a,b]=world(p.x,p.z)
       store.add(solid(a+offset.x,b+offset.z,p.w*k/2,p.d*k/2,0,Y+p.y,Y+p.y+p.h,p.hit,{noGrip:true}))
     }
-    for(const l of leaves)l.hit=store.add(solid(dx+offset.x,dz+offset.z,.05,.825*k,0,Y+1.1,Y+4.35,'smooth',{noGrip:true,sweepRadius:4}))
-    update()
+    for(const l of r.leaves)m.outer.push(store.add(solid(dx+offset.x,dz+offset.z,.05,.825*k,0,Y+1.1,Y+4.35,'smooth',{noGrip:true,sweepRadius:4})))
+    m.ready=true
+    attach()
+  }
+  function commit(m,Y,floor){
+    const r=m.r,p=G.player?.pos
+    const old=r.datum.y
+    if(r.previous&&p&&old!==Y){
+      const [x,z]=local(p.x-r.previous.x,p.z-r.previous.z)
+      const h=p.y-old,support=r.lift.surface(x,z,undefined,h)
+      if(support!=null&&Math.abs(support-h)<=.08)p.y+=Y-old
+    }
+    if(live)release(live)
+    r.previous={x:m.offset.x,z:m.offset.z}
+    r.datum.y=Y
+    let j=0
+    r.lift.bind(()=>m.gates[j++])
+    base=floor;origin=m.offset;ground=m.sample;publishGrade(ground)
+    r.liftRoot.position.set(cx,base+1.1,cz)
+    r.liftRoot.scale.set(k,1,k)
+    car=r.lift;live=m
+    place(m);update(true)
+    m.parent.add(r.liftRoot)
   }
   function render(b,{box,tri,T,parent}){
     for(const p of pieces){
       const [x,z]=world(p.x,p.z)
       box(x,b.base+p.y+p.h/2,z,p.w*k,p.h,p.d*k,0,p.color)
     }
-    const vertex=(x,z)=>[cx+x*k,b.base+ramp(x,z),cz+z*k]
+    const vertex=(x,z)=>[cx+x*k,b.base+ramp(x,z,sample(parent),b.base),cz+z*k]
     for(let j=0;j<13;j++){
       const x=-26+j*.4,a=vertex(x,3.9),c=vertex(x,7.9),d=vertex(x+.4,3.9),e=vertex(x+.4,7.9)
       tri(a,c,d,stone);tri(d,c,e,stone)
     }
     const group=new T.Group()
     group.position.set(cx,b.base,cz);group.scale.set(k,1,k);parent.add(group)
-    const release=ground&&bindVisitSlab(ground,parent,[cx,cz,1,0],[[-20.8*k,10*k,-10*k,0],[-12*k,10*k,-14*k,6*k]])
-    const geo=new T.BoxGeometry(),frame=new T.MeshStandardMaterial({color:0x405256})
-    const glass=new T.MeshStandardMaterial({color:0x91c6bd,transparent:true,opacity:.25,depthWrite:false})
-    function put(g,m,y,z,h,d){
-      const mesh=new T.Mesh(geo,m)
-      mesh.position.set(0,y,z);mesh.scale.set(.08,h,d);g.add(mesh)
-      return mesh
-    }
-    for(const l of leaves){
-      const leaf=l.mesh=new T.Group()
-      group.add(leaf)
-      const pane=put(leaf,glass,1.625,0,3.15,1.55)
-      pane.userData.glazing={kind:'clear',collision:'moving',transmission:.75}
-      pane.onBeforeRender=update
-      for(const side of [-1,1]){
-        put(leaf,frame,1.625,side*.8,3.25,.05)
-        put(leaf,frame,1.625+side*1.6,0,.05,1.65)
-      }
-    }
-    update()
+    const g=sample(parent),release=g&&bindVisitSlab(g,parent,[cx,cz,1,0],[[-20.8*k,10*k,-10*k,0],[-12*k,10*k,-14*k,6*k]])
     for(const [x,y,z] of [[-13,5,6],[2,10,1],[-3,18,6]]){
       const lamp=new T.PointLight(0xffebca,70,21,1.7)
       lamp.position.set(x,y,z);group.add(lamp)
@@ -822,10 +992,10 @@ function conservatory(cx,cz,k,outline,id){
     rain.set(group,domes.flatMap(([x,z,r,h])=>[-.6,0,.6].map(q=>({x,z:z+r*q,w:r*(q?1.2:1.81),t:.64*r,bottom:0,top:h*.77}))))
     parent.addEventListener('removed',function remove(){
       parent.removeEventListener('removed',remove)
-      rain.delete(group);release?.();geo.dispose();frame.dispose();glass.dispose()
+      rain.delete(group);release?.()
     })
   }
-  return {api,build,render}
+  return {api,build,render,sample}
 }
 
 

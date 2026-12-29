@@ -33,6 +33,12 @@ export async function readPage(path,signal){
   return page;
 }
 export async function listPage(area,page,lang,signal){
+  if(area==='tiputini'||area==='yasuni'){
+    const [{surveyRows},{amazonRow}]=await Promise.all([
+      import('./wildlife/grid.js'),import('./wildlife/amazonSurvey.js')
+    ]);
+    return (await surveyRows(area,signal)).map(r=>amazonRow(r,area));
+  }
   if(area==='fin')return readPage('fin-'+page+'.json',signal);
   if(area.startsWith('flora-')){
     const rows=await readPage(area+'-'+page+'.json',signal);

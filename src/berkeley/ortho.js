@@ -1,5 +1,8 @@
+import {savedPaint} from './roofArchive.js';
+import {roofService,roofRequest,paintOnly} from './roofServices.js';
 import {visitEvidence} from './attributes.js';
 import {preserved} from './handmade.js';
+import {roofColours} from './roofPatch.js';
 import {tiers} from './laser.js';
 
 // Get a small georeferenced patch for the current view. Image providers
@@ -7,6 +10,8 @@ import {tiers} from './laser.js';
 function provider(lat,lon){
   if(lat>24&&lat<50&&lon> -125&&lon< -66||lat>51&&lat<72&&lon< -129||
      lat>18&&lat<23&&lon> -161&&lon< -154||lat>17&&lat<19&&lon> -68&&lon< -64)return 'usgs';
+  const service=roofService(lat,lon);
+  if(service)return service;
   if(lat>41&&lat<51.2&&lon> -5.2&&lon<9.7)return 'ign';
   if(lat>24&&lat<46&&lon>123&&lon<146)return 'gsi';
 }
@@ -22,6 +27,7 @@ async function composite(source,lat,lon,signal,canvas){
   const scale=Math.cos(lat*rad),d=520/scale,w=1024;
   const bbox=[a-d,b-d,a+d,b+d].map(v=>v.toFixed(2)).join(',');
   let ctx;
+  const sources=[];
   async function draw(url,x=0,y=0,n=w){
     const tile=url.match(/\/(16|17)\/(\d+)\/(\d+)(?:\.jpg)?$/);
     const key='ortho/'+source+'/'+(tile?tile[0]:bbox);
@@ -39,6 +45,7 @@ async function composite(source,lat,lon,signal,canvas){
         if(!ctx)throw Error('Image canvas unavailable');
       }
       ctx.drawImage(bmp,x,y,n,n);
+      sources.push(url);
       // Archive the original encoded image, never the blended canvas.
       // Respect freshness and keep a georeferenced pointer for other imagery.
       if(res)store?.then(m=>{
@@ -70,7 +77,7 @@ async function composite(source,lat,lon,signal,canvas){
         (v+y)+'/'+(u+x),x*512,y*512,512));
     const results=await Promise.allSettled(requests);
     if(results[Math.floor(i-u)+2*Math.floor(j-v)].status!=='fulfilled')throw Error('No coverage');
-    return {geo:[(i-u)/2,(j-v)/2,1/(2*span),1/(2*span)],data:ctx.getImageData(0,0,w,w).data,w};
+    return {sources,geo:[(i-u)/2,(j-v)/2,1/(2*span),1/(2*span)],data:ctx.getImageData(0,0,w,w).data,w};
   }
   if(source==='gsi'){
     // Take four tiles per side at z17, aligned to their own Mercator grid.
@@ -81,11 +88,12 @@ async function composite(source,lat,lon,signal,canvas){
       (u+k%4)+'/'+(v+(k>>2))+'.jpg',k%4*256,(k>>2)*256,256));
     const results=await Promise.allSettled(tiles);
     if(!results.some(r=>r.status==='fulfilled'))throw Error('No coverage');
-    return {geo:[(i-u)/4,(j-v)/4,1/(span*4),1/(span*4)],data:ctx.getImageData(0,0,w,w).data,w};
+    return {sources,geo:[(i-u)/4,(j-v)/4,1/(span*4),1/(span*4)],data:ctx.getImageData(0,0,w,w).data,w};
   }
-  if(source==='ign')await draw('https://data.geopf.fr/wms-r/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=ORTHOIMAGERY.ORTHOPHOTOS&STYLES=&CRS=EPSG:3857&BBOX='+bbox+'&WIDTH=1024&HEIGHT=1024&FORMAT=image/jpeg');
+  if(paintOnly(source))await draw(roofRequest(source,bbox,w));
+  else if(source==='ign')await draw('https://data.geopf.fr/wms-r/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=ORTHOIMAGERY.ORTHOPHOTOS&STYLES=&CRS=EPSG:3857&BBOX='+bbox+'&WIDTH=1024&HEIGHT=1024&FORMAT=image/jpeg');
   else await draw('https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/export?bbox='+bbox+'&bboxSR=3857&imageSR=3857&size=1024,1024&format=jpg&f=image');
-  return {geo:[.5,.5,1/1040,1/1040],data:ctx.getImageData(0,0,w,w).data,w};
+  return {sources,geo:[.5,.5,1/1040,1/1040],data:ctx.getImageData(0,0,w,w).data,w};
 }
 export function ortho(frame,inside,changed){
   let image,job,loading,checked,retry=0,revision=0,nextExport=0;
@@ -104,6 +112,8 @@ export function ortho(frame,inside,changed){
     return imagery('usgs-tiles',lat,lon,signal);
   }
   const scans=[];
+  const paintCache=roofColours(frame,inside);
+  const {sample,colour,evidence}=paintCache;
   async function survey(x,z){
     if(loading||location.hostname!=='localhost')return;
     const from={x,z,after:performance.now()+9000};
@@ -149,38 +159,35 @@ export function ortho(frame,inside,changed){
     const [lat,lon]=frame.coords(x,z),source=provider(lat,lon);
     if(!source){retry=performance.now()+20000;return}
     if(source==='usgs')survey(x,z);
-    if(image&&Math.hypot(image.x-x,image.z-z)<(source==='gsi'?95:165))return;
+    if(image&&image.source===source&&Math.hypot(image.x-x,image.z-z)<(source==='gsi'?95:165))return;
     const request=job=new AbortController(),signal=request.signal;
-    const timer=setTimeout(()=>request.abort(),3400);
+    const timer=setTimeout(()=>request.abort(),paintOnly(source)?6500:3400);
     try{
       const patch=await patchAt(source,lat,lon,signal);
       if(job!==request||signal.aborted)return;
-      image={x,z,source,...patch};
+      if(paintOnly(source))retry=performance.now()+5000;
+      image={x,z,source,...patch};paintCache.update(image);
       revision++;changed();
     }catch{if(job===request)retry=performance.now()+20000}
     finally{clearTimeout(timer);if(job===request)job=null}
   }
-  function sample(x,z){
-    const {geo:[u,v,s,t],data,w}=image;
-    const i=Math.round((u+(x-image.x)*s)*w),j=Math.round((v+(z-image.z)*t)*w);
-    if(i<3||i>=w-3||j<3||j>=w-3)return;
-    let r=0,g=0,b=0;
-    for(let a=-1;a<=1;a++)for(let d=-1;d<=1;d++){
-      const k=((j+a)*w+i+d)*4;
-      if(data[k+3]<255)return;
-      r+=data[k];g+=data[k+1];b+=data[k+2];
-    }
-    return {r,g,b,l:(r+2*g+b)/36};
-  }
   // A green lawn is ground cover. Require stronger local contrast or
   // canopy shade before growing a tree, especially on athletic fields.
   function greenery(x,z){
-    if(!image)return false;
+    if(!image||paintOnly(image.source))return false;
     const p=sample(x,z);
     return p&&p.l>28&&p.l<192&&p.g>p.r*1.045&&p.g>p.b*1.105;
   }
   function roof(h){
-    if(!image||preserved(h)||h.authored||h.campusArt||h.styleInfo?.spec||h.model||h.lift&&!h.stepped||!sample(h.x,h.z))return h;
+    if(preserved(h)||h.authored||h.campusArt||h.styleInfo?.spec||h.model||h.lift&&!h.stepped||
+       h.edited||h.profile||h.east||h.heritage||h.reviewedShell||h.roofEvidence)return h;
+    const paint=colour(h)||savedPaint(h);
+    // Do not put paint in h.tile. That field also protects mapped roof
+    // forms and would suppress a fitted pitch or a regional wall finish.
+    const painted=paint?{...h,roofPhoto:paint}:h;
+    // Keep any fitted hardware. Only run the denser equipment pass
+    // where a panel or vent could actually be installed.
+    if(!image||paintOnly(image.source)||h.size<=180||h.fittings?.length||h.stepped&&!h.lift||!sample(h.x,h.z))return painted;
     const ring=h.rim[0],within=(x,z)=>inside(x,z,ring)&&!h.rim.slice(1).some(r=>inside(x,z,r));
     let yaw=0,longest=0,radius=0;
     for(let i=0;i<ring.length;i++){
@@ -188,21 +195,17 @@ export function ortho(frame,inside,changed){
       if(len>longest){longest=len;yaw=Math.atan2(z-b,a-x)}
       radius=Math.max(radius,Math.hypot(x-h.x,z-h.z));
     }
-    if(radius>145||ring.length>240)return h;
+    if(radius>145||ring.length>240)return painted;
     const c=Math.cos(yaw),s=Math.sin(yaw),grid=[],step=Math.max(2,radius/34);
     for(let a=-radius;a<radius;a+=step)for(let d=-radius;d<radius;d+=step){
       const x=h.x+c*a+s*d,z=h.z-s*a+c*d,p=sample(x,z);
       if(p&&p.l>22&&p.l<247&&!(p.g>p.r*1.12&&p.g>p.b*1.14)&&within(x,z))grid.push({x,z,...p});
     }
-    if(grid.length<5)return h;
+    if(grid.length<5)return painted;
     grid.sort((a,b)=>a.l-b.l);
-    // Ignore shadow, skylight and glare tails. Keep a continuous sRGB colour.
-    const middle=grid.slice(Math.floor(grid.length*.35),Math.ceil(grid.length*.8));
-    const tone=k=>Math.round(middle.reduce((sum,p)=>sum+p[k],0)/(9*middle.length));
-    const rgb=['r','g','b'].map(tone),l=grid[Math.floor(grid.length*.8)].l;
-    const tile=h.tile||'#'+rgb.map(n=>n.toString(16).padStart(2,'0')).join('');
+    const l=grid[Math.floor(grid.length*.8)].l;
     const fittings=[];
-    if((!h.stepped||h.lift)&&h.size>180&&l>100)for(const p of grid){
+    if(l>100)for(const p of grid){
       if(p.l>l*.74||fittings.length>=Math.min(48,h.size/45))break;
       const {x,z}=p;
       if(!within(x+1,z)||!within(x-1,z)||!within(x,z+1)||!within(x,z-1))continue;
@@ -211,12 +214,12 @@ export function ortho(frame,inside,changed){
     }
 
     // Only report photographic coverage for a contribution actually used.
-    const roofEvidence=!h.tile||fittings.length?{coverageTier:2,provider:image.source,
-      samples:grid.length,scope:'roof',trainingEligible:false}:undefined;
-    return {...h,tile,fittings,roofEvidence,coverageTier:roofEvidence?.coverageTier??h.coverageTier,roofWarm:rgb[0]>rgb[2]*1.25&&rgb[0]>rgb[1]*1.12};
+    if(!fittings.length)return painted;
+    const fittingSource=evidence(h,grid.length,'roof fittings');
+    return {...painted,fittings,roofEvidence:fittingSource};
   }
   function plant(k,cell,trees,houses,roads,open){
-    if(!image)return trees;
+    if(!image||paintOnly(image.source))return trees;
     const [a,b]=k.split(',').map(n=>Number(n)*cell),out=trees.slice();
     for(let x=a+4;x<a+cell;x+=8)for(let z=b+4;z<b+cell;z+=8){
       const p=sample(x,z);
@@ -245,10 +248,11 @@ export function ortho(frame,inside,changed){
     }
     return out;
   }
-  return {follow,roof,plant,split,greenery,get revision(){return revision},
+  return {follow,roof,plant,split,greenery,paintCache,get revision(){return revision},
     get busy(){return !!(job||loading)},
     reset(){
       loading?.abort();job?.abort();
+      paintCache.update(null);
       scans.length=0;checked=loading=job=image=null;retry=0;revision++;
     }};
 }

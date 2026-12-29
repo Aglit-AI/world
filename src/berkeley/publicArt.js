@@ -24,7 +24,9 @@ export function registerCampusArt(group,id,points,owner=null){
   });
 }
 import {summitWorks} from './summitSites.js';
+import {andersonWorks} from './andersonWorks.js';
 export const artworks={
+  ...andersonWorks,
   ...summitWorks,
   'everest-ochre':{
     name:'Above the Clouds',place:'Mount Everest',type:'sculpture',credits:[],
@@ -92,6 +94,73 @@ export const artworks={
     fact:'Look beneath the tilted disc. The lines continue on its underside. Between the autumn and spring equinoxes, sunlight falls on that lower face. The pin points along Earth’s axis, so the same instrument tells time through both halves of the year.',
     source:'https://www.dpm.org.cn/gears/talk/206593.html',
     pose:[[-2.45,2.24,3.75],[0,1.74,0],51],status:'draft',trainingEligible:false
+  },
+  'shibuya-hachiko':{
+    name:'Hachikō Memorial Statue',place:'Hachikō Square, Shibuya, Tokyo',type:'sculpture',
+    material:'Bronze and granite',year:1948,height:2.356,
+    tags:['Akita','Shibuya Station','Hachi','忠犬ハチ公像','渋谷駅','安藤士'],
+    mapAliases:['Hachiko','Estatua de Hachikō','忠犬ハチ公'],
+    credits:[credit('takeshi-ando','sculptor','https://www.lib.city.shibuya.tokyo.jp/shibuya/about-shibuya/hachiko/')],
+    hint:'From the scramble crossing, walk south into the plaza. Look for the bronze dog facing the station.',
+    fact:'Look at the ears. One stands upright and the other folds forward. Takeshi Andō made this bronze in 1948, replacing the statue his father Teru had made while Hachikō was still alive.',
+    source:'https://www.lib.city.shibuya.tokyo.jp/shibuya/about-shibuya/hachiko/',
+    pose:[[3.12,1.56,.52],[0,1.08,0],59],status:'draft',trainingEligible:false
+  },
+  'miyamasu-kobayashi':{
+    name:'Kobayashi portrait relief',place:'Miyamasu Mitake Shrine, Shibuya, Tokyo',type:'monument',
+    material:'Stone and relief panel',tags:['Miyamasuzaka','Shibuya','Tokyo','小林總一郎の碑','宮益町'],
+    credits:[credit('miyamasu-kobayashi-subject','subject','https://note.com/shibuyasampo/n/n6c94d74afdf8')],
+    hint:'Take the narrow path to the left of the worship hall and look for the portrait.',
+    fact:'The rims of his glasses stand out against the pale relief. The inscription below honors 小林總一郎, who led the neighborhood association and helped rebuild this shrine after the war.',
+    source:'https://note.com/shibuyasampo/n/n6c94d74afdf8',
+    pose:[[1.346,1.496,-.374],[0,1.293,0],71],status:'draft',trainingEligible:false
+  },
+  'miyamasu-1906':{
+    name:'Miyamasu war memorial',place:'Miyamasu Mitake Shrine, Shibuya, Tokyo',type:'monument',
+    material:'Granite and stone',credits:[],tags:['Russo-Japanese War','Shibuya','1906','明治三十七八年','戰役紀念','戦役記念','日露戦争'],
+    mapAliases:['戦役記念','明治三十七八年戰役紀念','Miyamasu memorial stones'],
+    hint:'Follow the pebble strip beside the worship hall to the pointed granite stone.',
+    fact:'The shell carved from granite stands 81 centimeters tall. The short post to its left dates the memorial to September 1906. The three panels on the right name the fallen, other participants in the Russo-Japanese War and donors.',
+    source:'https://tokyowanyosai.com/sub/ibutu/sekihi/kinen-166.html',
+    pose:[[1.355,1.355,-.578],[-.063,1.255,-.255],80],status:'draft',trainingEligible:false
+  },
+  'miyamasu-udagawa':{
+    name:'Udagawa’s moon verse stone',place:'Miyamasu Mitake Shrine, Shibuya, Tokyo',type:'monument',
+    material:'Carved stone',tags:['Miyamasuzaka','moon','haiku','Shibuya','宇田川麗哉句碑','名月','御嶽能苑'],
+    credits:[credit('miyamasu-udagawa-poet','poet','https://note.com/shibuyasampo/n/n6c94d74afdf8')],
+    hint:'Look for a broad, rough stone just before the picket gate at the end of the west path.',
+    fact:'Follow the vertical lines down the uneven face of the rock. The poem opens with 名月, the harvest moon. The poet 宇田川麗哉 signed it low on the left.',
+    source:'https://note.com/shibuyasampo/n/n6c94d74afdf8',
+    pose:[[1.362,1.313,-.308],[0,1.154,0],65],status:'draft',trainingEligible:false
+  },
+  'miyamasu-basho-stone':{
+    name:'Bashō’s Fuji verse stone',place:'Miyamasu Mitake Shrine, Shibuya, Tokyo',type:'monument',
+    material:'Stone',tags:['haiku','Miyamasuzaka','Mount Fuji','1811','富士墳','宮益御嶽神社','芭蕉句碑'],
+    mapAliases:['宮益御嶽神社 芭蕉句碑','芭蕉の句碑','Matsuo Basho haiku stone','Fuji haiku'],
+    credits:[credit('matsuo-basho','poet','https://www.city.shibuya.tokyo.jp/bunka/bunkazai/bunkazai/bunkajin.html')],
+    hint:'Look behind the low shrubs between the Fudō hall and the shrine counter.',
+    fact:'Look for 不二 near the foot of the left column. Bashō uses those characters to write Fuji in a verse about seeing the mountain in the fifth month. The date on the back places the stone in 1811.',
+    source:'https://geo.d51498.com/urawa0328/tokyo/mitake.html',
+    pose:[[1.33,1.297,-.135],[0,1.096,0],58],status:'draft',trainingEligible:false
+  },
+  'miyamasu-meiji-marker':{
+    name:'Emperor Meiji’s rest stop at Mitake Shrine',place:'Shibuya, Tokyo',type:'monument',
+    material:'Stone',credits:[],tags:['Miyamasuzaka','Tokyo','Shibuya','Komaba','1870','宮益御嶽神社','明治天皇'],
+    mapAliases:['明治天皇御嶽神社御小休所阯','明治天皇 御嶽神社御小休所阯','Meiji rest stop','宮益御嶽神社の石碑'],
+    hint:'At the top of the shrine steps, look past the purification basin toward the tree with a wooden prop.',
+    fact:'Read the inscription from the top down. The three characters 御小休 mark a short rest. In 1870 Emperor Meiji stopped at this shrine on his way from the palace to a military review at Komaba.',
+    source:'https://jinjamemo.com/archives/miyamasumitakejinja.html',
+    pose:[[1.91,1.52,-.94],[0,1.51,0],67],status:'draft',trainingEligible:false
+  },
+  'miyamasu-mitake-wolves':{
+    name:'Wolf guardians of Miyamasu Mitake Shrine',place:'Shibuya, Tokyo',type:'sculpture',material:'Bronze',
+    tags:['Japanese wolves','Shibuya','Miyamasuzaka','Tokyo','Ookami','宮益御嶽神社','日本狼','狛犬'],
+    mapAliases:['Mitake Shrine wolves','Lobos de Shibuya','渋谷 宮益御嶽神社 狛狼'],
+    credits:[credit('miyamasu-tada','sculptor','https://shibuyamiyamasu.jp/?page_id=396')],
+    hint:'Climb the steps from Miyamasuzaka and follow the paving past the purification basin.',
+    fact:'Face the offering box and look at the wolves’ mouths. The one on the right bares its teeth, while the one on the left keeps its jaws closed. 多田端穂 modeled these bronzes on the shrine’s older stone wolves, now kept in the shrine office.',
+    source:'https://shibuyamiyamasu.jp/?page_id=396',
+    pose:[[1.24,1.57,5.21],[0,.93,0],64],status:'draft',trainingEligible:false
   },
   'kyoto-romon-foxes':{
     name:'Foxes of the Rōmon Gate',place:'Fushimi Inari Taisha, Kyoto',type:'sculpture',
@@ -269,6 +338,8 @@ export function artGuide(origin,frame,roads,seals,ground){
     DIALOGUES.world_artwork={lines:[[label.title||label.name,label.fact]],indoorView};
     if(!G.sys.quests.startDialogue('world_artwork'))return false;
     inspection=selected.anchor||selected;
+    if(id==='siam-muang'&&inspection.group?.userData.muangDeck)
+      inspection={...inspection,viewBase:inspection.group.userData.muangDeck.base};
     if(inspection.wall){
       // Never fly the camera to an unloaded section hundreds of metres
       // away. Frame the closest structure, or the current rampart.
@@ -284,6 +355,8 @@ export function artGuide(origin,frame,roads,seals,ground){
       }
       inspection={...inspection,x:inspection.x+a,z:inspection.z+b};
     }
+    // Local furnishings share the inspection camera, never a collection ID.
+    if(inspection.detailOnly)return true;
     collectArt(id, work, ready => photographArt(G.sys.real, view, G.three.camera, ready));
     return true;
   }};
@@ -347,11 +420,15 @@ export function artGuide(origin,frame,roads,seals,ground){
     // for inspection and the Journal, never a second outdoor arrival.
     let best=exhibit,dist=Infinity;
     if(!exhibit)for(const q of points){
+      if(q.courtRadius&&(Math.abs(p.pos.y-origin.y-q.viewBase)>.45||
+         Math.hypot(x-q.x,z-q.z)>q.courtRadius))continue;
       if(q.terraceDial&&(Math.abs(p.pos.y-origin.y-q.viewBase)>.65||Math.hypot(x-q.x,z-q.z)>4))continue;
       if(indoorArt&&q.id!==indoorArt)continue;
       if(belowGrainger(q))continue;
       if(q.id==='seoul-geunjeongjeon-dapdo'&&
          (Math.abs(p.pos.y-origin.y-q.viewBase)>.32||Math.hypot(x-q.x,z-q.z)>3.35))continue;
+      if(q.id==='berkeley-doe-athena'&&(Math.abs(p.pos.y-origin.y-q.viewBase)>1.55||
+         (x-q.x)*-.28045+(z-q.z)*-.95987<0))continue;
       if(q.id==='berkeley-monmouth'){
         // Keep the Glade map destination. Load the mural on approach,
         // but reserve Examine for visitors near its wall in Heyns.
@@ -360,6 +437,21 @@ export function artGuide(origin,frame,roads,seals,ground){
         if(indoorArt!==q.id||distance>7||p.pos.y<origin.y+q.viewBase-6.2)continue;
       }
       if(q.group&&(!q.group.parent?.visible||!q.group.visible))continue;
+      // Inspection points live on the same full-detail block as their
+      // model. They disappear with it and do not create extra map pins.
+      const stops=q.group?.userData.inspectionStops?.[q.id];
+      let detail;
+      if(stops)for(const stop of stops){
+        if(Math.abs(p.pos.y-origin.y-stop.viewBase)>.72)continue;
+        const d=Math.hypot(x-stop.x,z-stop.z);
+        if(d>=stop.reach||d>=dist)continue;
+        detail=stop;
+        dist=d;
+      }
+      if(detail){
+        best={...detail,group:q.group,detailOnly:true,radius:.28};
+        continue;
+      }
       // A large work can be inspected along its perimeter or from its
       // map overlook. Sample ground at the visitor, not under the monument.
       if(q.view){
@@ -389,7 +481,7 @@ export function artGuide(origin,frame,roads,seals,ground){
       if(seat&&Math.hypot(p.pos.x-seat.x,p.pos.z-seat.z)<1.65&&
          Math.hypot(x-best.view[0],z-best.view[1])>1){hide();return}
     }
-    const surface=origin.y+(best.terraceDial?best.viewBase:ground(best.x,best.z));
+    const surface=origin.y+(best.detailOnly||best.terraceDial||best.courtRadius?best.viewBase:ground(best.x,best.z));
     const y=exhibit||best.id==='berkeley-monmouth'?p.pos.y:best.wall&&p.pos.y>=surface-1&&p.pos.y<surface+20?p.pos.y:surface;
     if(!Number.isFinite(y)){hide();return}
     selected=best;
@@ -448,7 +540,7 @@ export function artGuide(origin,frame,roads,seals,ground){
           if(typeof a?.name!=='string'||!a.name.trim()||!Number.isFinite(x)||!Number.isFinite(z))
             throw Error('Missing artwork name or local map position');
           const title=typeof a.title==='string'&&a.title||a.name;
-          let work=q.work;
+          let work=q.courtRadius?a:q.work;
           if(work){
             for(const pos of [work.view,work.center]){
               if(!Array.isArray(pos)||!Number.isFinite(pos[0])||!Number.isFinite(pos[1]))

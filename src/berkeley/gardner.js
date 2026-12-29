@@ -3,7 +3,7 @@ import {strips} from './stacksLighting.js';
 import {liftBanks,plans,shaft,rise,copies,levelAComputers,stairRecess} from './libraryPlans.js';
 // Public routes based on the Library's floor plans. The stair radius,
 // shelf runs and room fittings are inferred. All floors use Doe's datum.
-export function gardner({box,wall,slab,shelf,seat,plaque,zone,blocks,round,cube,ball,bindings,light,oak,cream,iron,stone,brass,dark,windows,inset}){
+export function gardner({westLink,box,wall,slab,shelf,seat,plaque,zone,blocks,round,cube,ball,bindings,light,oak,cream,iron,stone,brass,dark,windows,inset}){
  const [cx,cz]=shaft,teal=0x346365,steel=0x666f74,white=0xeee8cf,red=0xb34732;
  zone('Doe 190 workshop');
  plaque('LIBRARY MAKERSPACE',22.5,3.58,19.3,Math.PI,6.6);
@@ -231,7 +231,12 @@ export function gardner({box,wall,slab,shelf,seat,plaque,zone,blocks,round,cube,
   wall(78,y,-9,.24,top,42);
   wall(34,y,4,.24,top,16);
   wall(34,y,(-30+back)/2,.24,top,30+back);
-  if(!isB)wall(-36,y,(back-4)/2,.24,rise,-4-back);
+  if(f.id==='C'&&westLink){
+   // The mounted west passage owns the infill only on this level.
+   for(const [l,r] of [[back,-17.4],[-14.6,-4]])wall(-36,y,(l+r)/2,.24,rise,r-l);
+   wall(-36,y+2.85,-16,.24,rise-2.85,2.8);
+   westLink(y);
+  }else if(!isB)wall(-36,y,(back-4)/2,.24,rise,-4-back);
   if(!isB)for(const z of [back,-4])wall(-1,y,z,70,rise,.22);
   for(const [j,[x,z,w,d]]of f.shelves.entries()){
    const low=isB&&x< -26;

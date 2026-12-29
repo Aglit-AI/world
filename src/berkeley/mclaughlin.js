@@ -55,8 +55,11 @@ function gladeWall(b,ring,sign,box,ground,tri,glazedBay,light){
   for(let j=0;j<6;j++){
     const d=.65+j*1.26,edge=bed(d,2.12),plant=bed(d,1.42);
     edge(.17,1.27,.69,.28,'#877e70');
-    plant(.69,.13,1,.13,'#645242');
     const h=1.17+[0,.12,.04,.24,.43,.31][j];
+    // Each stem has its own bed sample. Sink 14 cm, then carry it
+    // 27 cm past the low point of this particular crown.
+    const root=-.14,fork=h-.38;
+    plant((root+fork)/2,.13,fork-root,.13,'#645242');
     // Keep the crown within the bed. Follow the grade independently
     // at each trunk instead of stretching a single hedge across the slope.
     const cx=x+d*dx-1.42*dz,cz=z+d*dz+1.42*dx,cy=ground(cx,cz);
@@ -333,7 +336,24 @@ function meetingFinish(point,tri){
       }
     }
   }
-  return {floor,table};
+  // 412 dark study surfaces. Replace the two stacked boxes with
+  // one rolled rim and a single face of subtly mottled laminate.
+  function study(x,h,z){
+    const lower=ring(x-1.65,z-.57,x+1.65,z+.57,h-.08);
+    const rim=ring(x-1.65,z-.57,x+1.65,z+.57,h-.018);
+    const inset=ring(x-1.64,z-.56,x+1.64,z+.56,h);
+    panel(lower[3],lower[2],lower[1],lower[0],0x262d31);
+    join(lower,rim,0x262d31);
+    join(rim,inset,0x404647);
+    function sample(i,j){
+      const t=j===0||j===12?j:j+.16*Math.sin(i*1.4+j*2+z);
+      return point(x-1.64+3.28*i/10,h,z-.56+1.12*t/12);
+    }
+    for(let i=0;i<10;i++)for(let j=0;j<12;j++)
+      panel(sample(i,j),sample(i,j+1),sample(i+1,j+1),sample(i+1,j),
+        [0x565954,0x585b56,0x555853,0x565954,0x545752][(i*7+j*3+i*j)%5]);
+  }
+  return {floor,table,study};
 }
 
 export function publicRooms(landing,clear,box,stop,light,glass=()=>{},finish){
@@ -924,8 +944,7 @@ export function publicRooms(landing,clear,box,stop,light,glass=()=>{},finish){
     for(const z of rows){
       furniture.push([tableX,z,3.3,1.14]);
       stop(tableX,y,z,3.3,.77,1.14);
-      box(tableX,y+.72,z,3.3,.06,1.14,edge);
-      box(tableX,y+.76,z,3.28,.02,1.12,0x565954);
+      finish?.study(tableX,y+.77,z);
       for(const side of [-1,1]){
         box(tableX,y+.642,z+side*.46,3.04,.096,.045,iron);
         for(const dx of [-1.5,1.5])

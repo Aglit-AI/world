@@ -1,6 +1,7 @@
 // Washington Monument, entrance level only. Metres east (+x) and south
 // (+z) of the shaft axis. Estimated from the published A-1 drawing and
 // the approved pavilion plan. The canopy projects past the door line.
+import {washingtonArt} from './washingtonArt.js';
 export const east={
   portal:8.401,passage:3.829,jamb:.8636,head:2.4384,drop:.16,
   neck:10.8,north:-3.4,south:4.04,half:4.54,front:17.56,edge:19.29,roof:5.4356,
@@ -58,7 +59,7 @@ export const liftFaces=[
 const neckOpening=(a,b)=>[neck,(a+b)/2,0,b-a];
 const northStop=partitions[0],southStop=partitions[2];
 export const washingtonPlans=[{
-  building:'dc-washington',revision:6,id:'G',floorLabel:'Ground level',y:-east.drop,
+  building:'dc-washington',revision:7,id:'G',floorLabel:'Ground level',y:-east.drop,
   rooms:[...lobby,...entry].map((r,i)=>({...r,name:['West chamber','West elevator lobby',
     'South corridor','East elevator lobby','East portal','Passage','East lift threshold','Glass pavilion'][i]})),links:[],frame:{origin:'Washington Monument',unit:'m'},
   doors:[[liftFaces[1].x,0,0,liftFaces[1].width],[liftFaces[0].x,0,0,liftFaces[0].width],[portal,0,0,2*jamb],[passage,0,0,2*jamb],[-3.73,0,0,1.86],
@@ -72,7 +73,8 @@ export const washingtonPlans=[{
     {kind:'art',id:'dc-washington-houdon',name:'George Washington',x:plinth[0],z:0,to:[]},
     // One boarding marker, with an exit on the reverse side of this car.
     {kind:'lift',id:'dc-west-lift',name:liftFaces[0].name,x:liftFaces[0].x,z:0,to:['500']},
-    {kind:'exit',id:'dc-east-return',name:liftFaces[1].name,x:liftFaces[1].x,z:0,to:[]}
+    {kind:'exit',id:'dc-east-return',name:liftFaces[1].name,x:liftFaces[1].x,z:0,to:[]},
+    ...washingtonArt.map(({id,name,x,z})=>({kind:'art',id,name,x,z,to:[]}))
   ],
   footprints:incline,
   furniture:[plinth,...posts,seat,...partitions,counter],

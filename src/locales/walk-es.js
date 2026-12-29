@@ -1,4 +1,12 @@
 export default {
+  'rally.cal.map':'Sol · Historias de Oski en Memorial Glade',
+  'rally.role':'Equipo de animación',
+  'rally.cal.mascotIdentity':'¿Quién lleva el traje de Oski? En Cal, ese secreto nunca se cuenta.',
+  'rally.cal.head':'¡Cuando Oski debutó en 1941, un estudiante modeló la cabeza del oso en arcilla!',
+  'rally.tree.suit':'¡No hay dos Árboles iguales! Cada estudiante que hace de Árbol en Stanford crea su propio traje.',
+  'rally.tree.band':'El Árbol es la mascota oficial de la banda. Para la universidad, es una mascota extraoficial.',
+  'rally.ucla.pair':'En UCLA animamos dos veces. ¡Una por Joe Bruin y otra por Josie!',
+  'rally.ucla.vote':'Los estudiantes de Berkeley votaron a favor de ceder el nombre Bruin a UCLA.',
   'cal.poppy.title':'Pescador de donas',
   'cal.poppy.visit':'Pesca con donas · Poppy en la fuente de Ludwig',
   'cal.poppy.bite':'Casi pesco uno',

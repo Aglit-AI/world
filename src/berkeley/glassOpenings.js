@@ -85,7 +85,10 @@ export function glazedBlocks(site,box,quad,glassSheet){
       face(false,l,a,b,false);face(false,r,a,b,true);
     }
   }
-  return {pane,finish,mass:(...args)=>walls.push(args),frame:(...args)=>frames.push(args)};
+  function opening(l,r,lo,hi,plane){
+    panes.push({alongX:true,l,r,lo,hi,plane});
+  }
+  return {opening,pane,finish,mass:(...args)=>walls.push(args),frame:(...args)=>frames.push(args)};
 }
 
 export function wallWithGlass(a,b,bottom,openings,draw){

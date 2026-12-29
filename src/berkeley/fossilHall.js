@@ -1,4 +1,5 @@
 import {mallBays,mallLining} from './nmnhSouth.js';
+import {collectArt} from '../artCollection.js';
 import {collectSpecimen,deepTimeSpecimens} from './specimens.js';
 import {eastGallery} from './rotunda.js';
 import * as T from 'three';
@@ -49,12 +50,31 @@ export function plan(){
   const shift=([x,...rest])=>[x+hall.center,...rest];
   const works=deepTimeSpecimens().map(w=>({...w,station:shift(w.station),arrival:shift(w.arrival),
     shot:{...w.shot,eye:shift(w.shot.eye),target:shift(w.shot.target)}}));
+  // The hall has one walk-around case. The crab and sailfish are models,
+  // so they share a reading and never generate fossil or wildlife entries.
+  // https://naturalhistory.si.edu/visit/accessibility/audio-and-visual-description/sant-ocean-hall-visual-description-highlights-tour
+  const oceanZ=-galleryFit['deep-time'].r-hall.ocean.cases[1][1];
+  works.push({id:'nmnh-biodiversity',name:t('art.nmnhBiodiversity','Ocean biodiversity'),viewOnly:true,
+    fact:t('art.nmnhBiodiversity.story','How much room does a crab need? Even with its legs folded, the Japanese spider crab model spans about 1.2 metres. Across the case, the sailfish measures 1.5 metres from bill to tail. Both models are life-size.'),
+    station:[0,oceanZ,3.21],arrival:[-1.82,oceanZ,Math.PI/2],
+    shot:{eye:[-4.52,2.41,oceanZ],target:[0,1.95,oceanZ],width:4.34,height:3.34}});
+  // The artwork is mounted on the same pedestal but has its own ID.
+  // A close visitor on the east aisle gets this prompt instead of Henry’s.
+  works.push({id:'nmnh-waterhole',name:t('art.nmnh-waterhole.name','Waterhole diorama'),
+    source:'https://naturalhistory.si.edu/exhibits/african-bush-elephant',
+    type:'diorama',year:2015,yearEvent:'installation',
+    fact:t('art.nmnh-waterhole.fact','Drop your gaze from Henry’s tusks to the tiny pool. These savanna elephants have gathered for a drink. The miniature scene belongs to the platform the museum installed in 2015, more than half a century after Henry first stood in the Rotunda.'),
+    station:[3.66,0,1.59],arrival:[3.66,0,-Math.PI/2],
+    shot:{eye:[3.67,1.28,0],target:[2.16,1.15,0],width:2.03,height:.94}});
   // The same exhibit ID appears beside the desk on the first-floor map.
   // https://naturalhistory.si.edu/exhibits/african-bush-elephant
   works.push({id:'nmnh-henry',name:t('art.henry','Henry · African bush elephant'),viewOnly:true,
-    fact:t('art.henry.story','Imagine telling a friend to meet you at the information desk when you could just say “under the elephant.” Henry stands thirteen feet tall. Circle the platform and watch how far those tusks reach past the tip of his trunk.'),
-    station:[0,0,5.58],shot:{eye:[3.56,2.42,7.21],target:[0,2.13,.36],width:5.42,height:4.62}});
-  return {...galleryFit['deep-time'],works,collect:collectSpecimen,pitch:.045,dist:3.25,draw({kit,group,barrier,seats=[],walkIn=false}){
+    fact:t('art.henry.story','Imagine telling a friend to meet you at the information desk when you could just say “under the elephant.” Henry stands thirteen feet tall. When conservators repaired his hide in 2015, they tinted beeswax by hand to match his skin.'),
+    station:[0,0,5.58],arrival:[0,4.72,Math.PI],shot:{eye:[3.56,2.42,7.21],target:[0,2.13,.36],width:5.42,height:4.62}});
+  return {...galleryFit['deep-time'],works,
+    collect(id,work,photo){
+      return (id==='nmnh-waterhole'?collectArt:collectSpecimen)(id,work,photo);
+    },pitch:.045,dist:3.25,draw({kit,group,barrier,seats=[],walkIn=false}){
     const {box,rod}=kit;
     const trim=walkIn ? .25 : 0;
     // Use the original footprint until the F1 plan exports the new bay.

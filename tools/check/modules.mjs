@@ -103,14 +103,17 @@ export function checkFiles(files, { scope = (f) => f.startsWith('src/') && !f.st
 }
 
 /** Every file `starts` load, following relative imports (src/ ones too): Map of file -> text, or undefined when it is missing. */
-export function closure(root, starts) {
+export function closure(root, starts, { snapshot, followDynamic } = {}) {
   const seen = new Map(), todo = [...starts];
   while (todo.length) {
     const f = todo.pop(); if (seen.has(f)) continue;
-    let t; try { t = readFileSync(path.join(root, ...f.split('/')), 'utf8'); } catch { seen.set(f, undefined); continue; }
-    seen.set(f, t); if (!/\.m?js$/.test(f)) continue;
+    let t;
+    if (snapshot) t = snapshot.get(f);
+    else try { t = readFileSync(path.join(root, ...f.split('/')), 'utf8'); } catch { /* missing */ }
+    seen.set(f, t); if (t === undefined || !/\.m?js$/.test(f)) continue;
     const info = study(f, t);
-    for (const im of [...info.imports, ...info.stars, ...info.dynamic]) if (im.spec.startsWith('./') || im.spec.startsWith('../')) todo.push(path.posix.normalize(path.posix.join(path.posix.dirname(f), im.spec)));
+    const dynamic = followDynamic ? info.dynamic.filter(im => followDynamic(f, im.spec)) : info.dynamic;
+    for (const im of [...info.imports, ...info.stars, ...dynamic]) if (im.spec.startsWith('./') || im.spec.startsWith('../')) todo.push(path.posix.normalize(path.posix.join(path.posix.dirname(f), im.spec)));
   }
   return seen;
 }

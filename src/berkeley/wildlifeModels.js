@@ -166,18 +166,30 @@ function songbird({paint:[head,back,breast,wing,beak,cheek,bar],taxon}){
   const pigeon=/^(Columba |Zenaida )/.test(taxon);
   const ring=taxon==='Zosterops japonicus';
   const streaming=taxon==='Zenaida macroura';
-  const billBase=seed?.031:pigeon?.017:.021;
+  const house=taxon==='Passer domesticus',tree=taxon==='Passer montanus';
+  const robin=taxon==='Turdus migratorius',blackbird=taxon==='Turdus merula';
+  const wood=taxon==='Columba palumbus',starling=taxon==='Sturnus vulgaris';
+  const billBase=tree?.022:house?.026:seed?.031:pigeon?.017:starling?.014:.021;
+  const billTip=tree?.149:house?.155:starling?.188:blackbird?.181:.17;
+  const tail=starling?.175:tree?.201:house?.215:blackbird?.253:wood?.249:.23;
   const {tube,oval,finish}=sculpt();
-  oval(0,(_,y)=>y<.23?breast:back,0,.126,0,pigeon?.084:.071,pigeon?.089:.079,pigeon?.138:.112,10);
-  oval(1,head,0,.205,.063,.059,.059,.064,10);
-  tube(1,beak,[[0,.202,.11,billBase,billBase*.84],[0,.201,.145,billBase*.55,billBase*.46],[0,.196,.17,0]],8);
+  oval(0,(_,y,i)=>robin&&i<2&&y<0?light:y<.23?breast:back,
+    0,.126,0,wood?.092:pigeon?.084:tree?.064:.071,pigeon?.089:robin?.087:.079,pigeon?.138:starling?.103:.112,10);
+  oval(1,(_,y,i)=>house&&y>.55?'#96928a':(house||tree)&&y<-.4&&i>=3?ink:head,
+    0,.205,.063,wood?.052:.059,starling?.051:.059,.064,10);
+  tube(1,beak,[[0,.202,.11,billBase,billBase*.84],[0,.201,.145,billBase*.55,billBase*.46],[0,.196,billTip,0]],8);
   if(pigeon)oval(1,'#e3d6c5',0,.216,.126,.014,.009,.017);
   for(const k of [-1,1]){
-    if(cheek)oval(1,cheek,.047*k,.198,.073,.016,.025,.036);
+    if(wood)oval(1,light,.046*k,.181,.046,.009,.014,.028);
+    else if(robin)oval(1,light,.046*k,.234,.087,.009,.004,.019);
+    else if(cheek&&!starling)oval(1,cheek,.047*k,.198,.073,.016,.025,.036);
+    if(tree)oval(1,ink,.062*k,.196,.066,.005,.011,.012,5);
+    if(blackbird)oval(1,beak,.048*k,.22,.092,.014,.016,.015,6);
     if(ring)oval(1,light,.049*k,.22,.092,.017,.018,.017,11);
     oval(1,ink,(ring?.056:.048)*k,.22,.092,.013,.013,.012);
     oval(1,light,.054*k,.225,.098,.005);
-    oval(0,back,k*(pigeon?.068:.057),.142,-.018,.024,.049,.088);
+    oval(0,starling?(_,y,i,j)=>i>0&&i<5&&(j+2*i)%5===0?bar:back:back,
+      k*(wood?.077:pigeon?.068:.057),.142,-.018,.024,.049,.088);
     if(taxon==='Columba livia')for(const z of [-.058,-.084])
       tube(0,wing,[[k*.076,.172,z+.02,.008],[k*.09,.143,z,.009],[k*.076,.117,z-.011,0]],6);
     if(streaming)for(let i=0;i<3;i++)oval(0,ink,.088*k,.138+i*.009,-.019-i*.02,.006);
@@ -186,9 +198,9 @@ function songbird({paint:[head,back,breast,wing,beak,cheek,bar],taxon}){
       tube(0,i%2?wing:back,[[.073*k,h,.004,.007,.012],[.081*k,h-.004,-.052,.007,.011],
         [.048*k,h-.031,-.15+i*.007,0]],5);
     }
-    if(bar)tube(0,bar,[[k*.078,.176,-.018,.006],[k*.084,.113,-.048,.004]],5);
+    if(bar&&!starling)tube(0,bar,[[k*.078,.176,-.018,.006],[k*.084,.113,-.048,.004]],5);
     for(let i=0;i<3;i++){
-      const x=k*(.007+i*.012),end=-.23+i*(streaming?.024:.006);
+      const x=k*(.007+i*.012),end=-tail+i*(streaming?.024:.006);
       tube(2,i===2&&streaming?light:wing,[[x,.132,-.07,.014,.012],[x,.146,-.137,.013,.009],
         [x,.153,end+.008,.009,.004],[x,.154,end,0]],6);
     }
@@ -223,20 +235,34 @@ function rabbit({paint:[fur,buff],taxon}){
   return finish();
 }
 
-function butterfly([base,border,pattern]){
+function butterfly([base,border,pattern],taxon){
+  const brimstone=taxon==='Gonepteryx rhamni',large=taxon==='Pieris brassicae';
+  const sulphur=taxon==='Colias eurytheme',monarch=pattern==='veins';
   const {tube,oval,finish}=sculpt();
   oval(0,ink,0,0,0,.006,.005,.034);
   for(const k of [-1,1]){
     tube(0,ink,[[.002*k,0,.024,.0015],[.009*k,.007,.042,.001],[.019*k,.01,.051,0]],4);
     for(const d of [-1,1]){
-      const r=d>0?.079:.058,z=d>0?.032:-.025;
-      tube(8,(_,h,i)=>i>=3||Math.abs(h)>.97?border:i===2&&pattern==='red'?'#ed5638':base,
-        [[k*.003,0,0,.002,.012],[k*r*.24,0,z*.54,.003,.025],[k*r*.63,0,z*.74,.003,.031],
-          [k*r*.87,0,z,.002,.024],[k*r,0,z*1.45,0]],12,true);
+      const fore=d>0,r=fore?.079:brimstone?.067:monarch?.055:.058,z=fore?.032:-.025;
+      // The same five rings form pointed leaf tips, rounded sulphur
+      // wings or elongated monarch forewings. No extra wing meshes.
+      const tip=brimstone?1.92:monarch&&fore?1.78:pattern==='red'&&fore?1.58:sulphur?1.04:large?1.5:pattern==='spots'?1.32:1.38;
+      tube(8,(_,h,i)=>{
+        if(brimstone)return '#e4eb65';
+        if(pattern==='white')return fore&&(i>=4||large&&i===3||i===3&&h*k>.4)?border:base;
+        if(pattern==='red'&&(fore?i===2:i>=3))return '#ed5638';
+        if(i>=3||Math.abs(h)>.97)return border;
+        return sulphur?'#ffa833':base;
+      },[[k*.003,0,0,.002,.012],[k*r*.24,0,z*.54,.003,.025],[k*r*.63,0,z*.74,.003,large?.034:.031],
+          [k*r*.87,0,z,.002,brimstone?.018:sulphur?.028:.024],[k*r,0,z*tip,0]],12,true);
       if(pattern==='veins')for(let j=-1;j<=1;j++)tube(8,ink,
         [[.006*k,.003,0,.001],[r*.78*k,.003,z+j*.018,.0014]],4);
-      if(pattern==='white'||pattern==='yellow')oval(8,border,k*r*.6,.003,z*.7,.005,.0018,.005);
-      else for(const j of [-1,0,1])oval(8,light,k*r*.85,.002,z+j*.012,.003,.0018,.003,5);
+      if(pattern==='white'||pattern==='yellow'){
+        if(fore||pattern==='yellow')oval(8,brimstone?'#dc892b':sulphur&&!fore?light:border,k*r*.6,.003,z*.7,.005,.0018,.005);
+      }
+      else if(pattern==='spots'&&!fore){
+        for(const j of [-1,0,1])oval(8,ink,k*r*.72,.003,z+j*.011,.004,.0018,.004,5);
+      }else for(const j of [-1,0,1])oval(8,light,k*r*.85,.002,z+j*.012,.003,.0018,.003,5);
     }
   }
   return finish();
@@ -249,7 +275,7 @@ export function wildlifeModel(def){
   if(def.kind==='bird'&&typeof def.taxon==='string'&&def.taxon.startsWith('Corvus '))return crow(def.paint);
   if(def.kind==='bird')return songbird(def);
   if(def.kind==='rabbit')return rabbit(def);
-  return butterfly(def.paint);
+  return butterfly(def.paint,def.taxon);
 }
 
 export function wildlifeMotion(shader){

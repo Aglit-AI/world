@@ -84,6 +84,17 @@ export function apply(data,frame,key,i,j){
     return (round?hypot(x,z)<4.66:abs(x)<W+.24&&abs(z)<D+.24)||abs(x-axis)<entry*.54&&z>0&&z<toe+1.6
   }
   ;(data.artFootprints??=[]).push(clear)
+  // Include the masonry flight in the surface sampler for late canopy placement.
+  if(data.mask){
+    const prior=data.mask.paving
+    data.mask.paving=(a,b,...args)=>{
+      if(abs(a-X)<23*k&&abs(b-Z)<23*k){
+        const [x,z]=local(a,b)
+        if(abs(x)<3.9&&z>6.9&&z<toe)return true
+      }
+      return prior?.(a,b,...args)
+    }
+  }
   function keep([a,b,type,meta]){
     if(type==='mapped'||meta?.name||meta?.id)return true
     const [x,z]=local(a,b)

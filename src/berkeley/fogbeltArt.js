@@ -288,7 +288,7 @@ export const fogbeltArt={
     tags:["SF","San Francisco","California","Buddha","Budha","Buddhist","Amazarasti-no Hotoke","Japanese Tea Garden"],
     credits:[{"id":"richard-gump","name":"Richard Gump","aliases":["Gump’s"],"creator":false,"role":"donor","source":"https://gggp.org/japanese-tea-garden/"}],
     hint:"Inside the Japanese Tea Garden, find a seated figure with one palm raised.",
-    fact:"One palm faces out and the other rests open in the lap. Cast in Japan in 1790, the Buddha’s name refers to sitting outdoors through rain and sunshine. Richard Gump gave the bronze to the garden, where the weather still works on its surface.",
+    fact:"One palm opens toward the garden. The other faces the sky from the Buddha’s lap. The name evokes a figure out in the rain. An unidentified Japanese sculptor made this bronze, cast in 1790. It moved to the garden in 1949, more than a century and a half later.",
     source:"https://gggp.org/japanese-tea-garden/",
     reference:"https://www.si.edu/object/buddha-japanese-tea-garden-sculpture%3Asiris_ari_341754",
     mapPoint:"https://www.openstreetmap.org/node/4110675636",

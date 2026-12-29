@@ -1,9 +1,27 @@
 // Fictional visitors near public approaches. Offsets are metres east/south
 // from each anchor, checked against the same OpenFreeMap tiles as the game.
 // The conversation service imports this plain data without loading Three.
-import {t} from '../i18n.js';
+import {t,locale} from '../i18n.js';
+const campusHosts={
+  quad_luz:['farmWalk','Guía de bienvenida','¿Primera vez en Stanford? Con una vuelta te lo enseño.'],
+  quad_otto:['farmWalk','Dibujante','Otra vez me he quedado sin lápiz dorado.'],
+  quad_imani:['farmWalk','Cronista de la promoción','¿Qué guardarías en una cápsula del tiempo?'],
+  quad_tao:['farmWalk','Club de escultura','¡No te muevas! Estoy practicando las manos.'],
+  green_nela:['farmWalk','Coleccionista de mapas','Perdí el marcapáginas en un atlas. He acotado la búsqueda a dos continentes.'],
+  royce_anouk:['royceWalk','Estudiante de arquitectura','¿Ves la diferencia entre las torres?'],
+  royce_basil:['royceWalk','Organizador de grupos de estudio','Mi grupo se ha dividido en dos otra vez.'],
+  powell_ivo:['royceWalk','Grabador','¿Tengo tinta en la nariz? Es del búho.']
+};
 function guide(id,name,title,east,south,base,height,skin,style,color,top,extras,...line){
-  return {id,name,title,east,south,base,height,skin,style,color,top,extras,line};
+  const person={id,name,title,east,south,base,height,skin,style,color,top,extras,line};
+  const host=campusHosts[id];
+  if(host){
+    person.circle=host[0];
+    person.reference=host[0]==='farmWalk'?'https://www.stanford.edu/life/visit':'https://www.library.ucla.edu/visit/locations/powell-library/';
+    person.sketch=id==='quad_otto'||id==='royce_anouk';
+    if(locale.startsWith('es')){person.title=host[1];line[0]=host[2];}
+  }
+  return person;
 }
 // Fictional hosts use local coordinates relative to the street doors.
 function neighbor(id,name,x,z,floorId,base,height,skin,style,color,top,extra,trim,title,hello,ask,answer){
@@ -109,6 +127,448 @@ function townsendArrival(people){
   return regulars.concat(townsendTeam[0],townsendTeam[first],townsendTeam[first+1]);
 }
 export const visitorGroups=[
+  {place:'Delhi · Rajon ki Baoli',lat:28.52037538,lon:77.18326120,people:[
+    {...guide('rajonMira_guide','Mira',t('rajonMira.role',"Architecture student"),0,0,'F',1.61,'#975738','ponytail','#33241a','#8e4030',[]),
+      facing:-2.73,trim:'#e7a952',line:[t('rajonMira.line',"Count the posts under that little dome. Twelve of them carry the canopy, but the drum above has sixteen sides."),t('rajonMira.detail',"The grave has no inscription. A stone on the south side dates the pavilion to 1506, but it doesn’t give us the person’s name.")],
+      replies:[{key:'more',text:t('rajonMira.ask',"Who is buried here?"),answer:1},{text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Delhi · Mehrauli Terminal',lat:28.52151863,lon:77.18287124,people:[
+    {...guide('mehraBus_guide','Nitin',t('mehraBus.role',"Bus conductor"),0,0,'M',1.73,'#975738','short','#33241a','#8e4030',[]),
+      facing:-0.13,trim:'#e7a952',line:[t('mehraBus.line',"I used to wait under those metal roofs before my first shift. On a hot day, a few steps in the shade make all the difference."),t('mehraBus.detail',"Some passengers travel over fifteen kilometres to get here each day. Past this brick office you’ll find drinking water and the two long rows of shelters.")],
+      replies:[{key:'more',text:t('mehraBus.ask',"How far do people travel?"),answer:1},{text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Delhi · Mehrauli Post Office',lat:28.52094611,lon:77.18224052,people:[
+    {...guide('mehraPost_guide','Tara',t('mehraPost.role',"Postal clerk"),0,0,'F',1.61,'#975738','ponytail','#33241a','#8e4030',[]),
+      facing:-3.37,trim:'#e7a952',line:[t('mehraPost.line',"See the little red box beside me? I used to stand here on tiptoe to post letters to my aunt."),t('mehraPost.detail',"She put 110030 under my address. That’s Mehrauli’s postal code. Look past the counters and you’ll see the little compartments we use to sort the letters.")],
+      replies:[{key:'more',text:t('mehraPost.ask',"How did she write back?"),answer:1},{text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Delhi · Gandhak Ki Baoli',lat:28.52068073,lon:77.18168860,people:[
+    {...guide('baolirenu_guide','Renu',t('baolirenu.role',"Water historian"),0,0,'F',1.61,'#975738','ponytail','#33241a','#8e4030',[]),
+      facing:0.14,trim:'#e7a952',line:[t('baolirenu.line',"Watch the side walls as you go down. Each flight leaves a narrow shelf of stone behind."),t('baolirenu.detail',"The builders stepped the walls inward with depth. Those ledges let people follow the water down through five levels. Look across the top gallery and count the five openings between the pillars.")],
+      replies:[{key:'more',text:t('baolirenu.ask',"Why does it narrow?"),answer:1},{text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Delhi · Azim Khan’s Tomb',lat:28.52190538,lon:77.19051300,people:[
+    {...guide('azimlime_guide','Leela',t('azimlime.role',"Conservation student"),0,0,'F',1.61,'#975738','ponytail','#33241a','#8e4030',[]),
+      facing:-2.92,trim:'#e7a952',line:[t('azimlime.line',"The sign calls this Azim Khan’s tomb. The headstone is missing, so even the archaeological inventory leaves the identity open."),t('azimlime.detail',"Follow the little crown shapes along the roof. Those are kanguras. Look higher and you can see the finial rising above the dome.")],
+      replies:[{key:'more',text:t('azimlime.ask',"What should I look for?"),answer:1},{text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Delhi · Tomb of Balban',lat:28.51957366,lon:77.18873387,people:[
+    {...guide('balbanarch_guide','Noor',t('balbanarch.role',"History teacher"),0,0,'F',1.61,'#975738','ponytail','#33241a','#8e4030',[]),
+      facing:0.15,trim:'#e7a952',line:[t('balbanarch.line',"People know this as the tomb of Ghiyas ud din Balban, the Delhi sultan who died in 1287. No grave survives in the central chamber to confirm the attribution."),t('balbanarch.detail',"It collapsed. Look at the pointed arch that still stands. Each wedge pushes against its neighbors and carries the weight down into the walls.")],
+      replies:[{key:'more',text:t('balbanarch.ask',"What happened to the dome?"),answer:1},{text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Delhi · Jamali Kamali Mosque',lat:28.51943911,lon:77.18712345,people:[
+    {...guide('fivebays_guide','Aamir',t('fivebays.role',"Architecture student"),0,0,'M',1.73,'#975738','short','#33241a','#8e4030',[]),
+      facing:1.73,trim:'#e7a952',line:[t('fivebays.line',"Count the openings from this side of the courtyard. The tall central arch frames a smaller one, so I counted six on my first visit."),t('fivebays.detail',"Step inside and turn to either side. The smaller arches line up across the five bays. Then look up to see how the square central bay carries a round dome.")],
+      replies:[{key:'more',text:t('fivebays.ask',"Where should I look next?"),answer:1},{text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Delhi · Jamali Kamali Tomb',lat:28.51980378,lon:77.18718197,people:[
+    {...guide('jamaliverse_guide','Ira',t('jamaliverse.role',"Heritage guide"),0,0,'F',1.61,'#975738','ponytail','#33241a','#8e4030',[]),
+      facing:-0.01,trim:'#e7a952',line:[t('jamaliverse.line',"Look up at the painted ceiling over the two stone memorials. Jamali was a Sufi poet who lived through the change from Lodi to Mughal rule."),t('jamaliverse.detail',"The second grave bears that name in local tradition. Far less is known about Kamali than about Jamali, whose verses survive.")],
+      replies:[{key:'more',text:t('jamaliverse.ask',"Who was Kamali?"),answer:1},{text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Chichén Viejo · Acceso 6',lat:20.67098092,lon:-88.57279196,people:[
+    {...guide('accesopar_guide','Joel',t('accesopar.role',"Site guide"),0,0,'M',1.73,'#975738','short','#33241a','#8e4030',[]),
+      facing:-3.10,trim:'#e7a952',line:[t('accesopar.line',"Stand between the stairs. The two flights look alike until you compare the width of the stones."),t('accesopar.detail',"The west stair, on your right as you face the terrace. Both flights appear in the plan of the courtyard beside the House of the Monkeys.")],
+      replies:[{key:'more',text:t('accesopar.ask',"Which side is wider?"),answer:1},{text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Hacienda Chichén · Casa de los Tintes',lat:20.67537815,lon:-88.56823784,people:[
+    {...guide('tintesazul_guide','Leonor',t('tintesazul.role',"Textile dyer"),0,0,'F',1.61,'#975738','ponytail','#33241a','#8e4030',[]),
+      facing:-2.97,trim:'#e7a952',line:[t('tintesazul.line',"Look at the blue stitches in the framed sample. The first time I lifted indigo cloth out of a vat, I thought I had picked the wrong color."),t('tintesazul.detail',"When air reaches the wet cloth. Oxygen changes the dye back into its blue form. I spread the folds so the air reaches both sides.")],
+      replies:[{key:'more',text:t('tintesazul.ask',"When does the blue appear?"),answer:1},{text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Chichén Itzá · Casa del Sendero',lat:20.67569040,lon:-88.57001816,people:[
+    {...guide('senderoseed_guide','Mateo',t('senderoseed.role',"Trail keeper"),0,0,'M',1.73,'#975738','short','#33241a','#8e4030',[]),
+      facing:-1.43,trim:'#e7a952',line:[t('senderoseed.line',"Look at the trays under the leaves. I sort the fallen seeds by shape before taking them back to the trail."),t('senderoseed.detail',"Lift a dry leaf and touch the soil below. The leaves shade it and slow the loss of water on hot afternoons.")],
+      replies:[{key:'more',text:t('senderoseed.ask',"Why leave the leaf litter?"),answer:1},{text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'El Gran Maya · Salón del Jardín',lat:20.67892389,lon:-88.56737561,people:[
+    {...guide('jardinlinen_guide','Rosa',t('jardinlinen.role',"Banquet host"),0,0,'F',1.61,'#975738','ponytail','#33241a','#8e4030',[]),
+      facing:-1.54,trim:'#e7a952',line:[t('jardinlinen.line',"See how the cloth falls over the corner of the table? We tuck the ends in before the guests sit down."),t('jardinlinen.detail',"A loose corner catches on a chair. Fold the tip underneath and you can pull the chair out without moving a plate.")],
+      replies:[{key:'more',text:t('jardinlinen.ask',"Why the folded corners?"),answer:1},{text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Chichén Viejo · Casa del Telar Oriental',lat:20.67134358,lon:-88.57144847,people:[
+    {...guide('telarhilo_guide','Lucía',t('telarhilo.role',"Weaver"),0,0,'F',1.61,'#975738','ponytail','#33241a','#8e4030',[]),
+      facing:-1.82,trim:'#e7a952',line:[t('telarhilo.line',"Look just above the blue steps. Those long, pale threads are the warp."),t('telarhilo.detail',"I turn the colored thread back one warp thread earlier each time. Count the little steps from the center to the edge.")],
+      replies:[{key:'more',text:t('telarhilo.ask',"How do you make the steps?"),answer:1},{text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Chichén Viejo · Casa del Engobe',lat:20.67148084,lon:-88.57143221,people:[
+    {...guide('engobewash_guide','Inés',t('engobewash.role',"Potter"),0,0,'F',1.61,'#975738','ponytail','#33241a','#8e4030',[]),
+      facing:-0.20,trim:'#e7a952',line:[t('engobewash.line',"See the red band under the pale rim? I brush on a layer of liquid clay before firing."),t('engobewash.detail',"It changes the surface color. I leave a narrow strip bare so you can compare it with the clay underneath.")],
+      replies:[{key:'more',text:t('engobewash.ask',"What does slip do?"),answer:1},{text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'El Gran Maya · Casa de los Manteles',lat:20.68005018,lon:-88.56678857,people:[
+    {...guide('mantelwork_guide','Alma',t('mantelwork.role',"Seamstress"),0,0,'F',1.61,'#975738','ponytail','#33241a','#8e4030',[]),
+      facing:-1.36,trim:'#e7a952',line:[t('mantelwork.line',"Pick a spool. I use the red one to mend our dining linens."),t('mantelwork.detail',"Follow a thread along the cloth. Weave across the gap, over one thread and under the next. On the way back, reverse the pattern.")],
+      replies:[{key:'more',text:t('mantelwork.ask',"How do you hide a mend?"),answer:1},{text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'El Gran Maya · Casa del Agua',lat:20.67966681,lon:-88.56602414,people:[
+    {...guide('aguahost_guide','Diego',t('aguahost.role',"Pool attendant"),0,0,'M',1.73,'#975738','short','#33241a','#296859',['glasses']),
+      facing:2.29,trim:'#e7a952',line:[t('aguahost.line',"Follow the blue tiles through the changing room. My daughter calls that pattern a wave."),t('aguahost.detail',"At the highest tile. From there each square drops a step until the next wave starts.")],
+      replies:[{key:'more',text:t('aguahost.ask',"Where does the wave turn?"),answer:1},{text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'El Gran Maya · Sala de la Selva',lat:20.67998687,lon:-88.56593257,people:[
+    {...guide('selva_art_guide','Mara',t('selva_art.role',"Garden guide"),0,0,'F',1.61,'#975738','ponytail','#33241a','#845027',[]),
+      facing:0.58,trim:'#e7a952',line:[t('selva_art.line',"Stand under the veranda and look up at the dark beams. Then step back into the sun."),t('selva_art.detail',"It shades the white walls and gives us a dry place to watch rain run off the thatch.")],
+      replies:[{key:'more',text:t('selva_art.ask',"Why such a deep veranda?"),answer:1},{text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'El Gran Maya · Casa del Telar',lat:20.67995181,lon:-88.56713774,people:[
+    {...guide('egm_tel_guide','Lucía',t('egm_tel.role',"Textile worker"),0,0,'F',1.61,'#975738','ponytail','#33241a','#296859',['glasses']),
+      facing:-1.37,trim:'#e7a952',line:[t('egm_tel.line',"Look past the foot of the bed. Two pale cords hold the folded mosquito net above it."),t('egm_tel.detail',"They gather the fabric by day. At night you release the ties and tuck the edges of the net under the mattress.")],
+      replies:[{key:'more',text:t('egm_tel.ask',"What do the colored ties do?"),answer:1},{text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'El Gran Maya · Casa del Oriente',lat:20.68008505,lon:-88.56638504,people:[
+    {...guide('egm_oriente_guide','Bruno',t('egm_oriente.role',"Tile setter"),0,0,'M',1.73,'#975738','short','#33241a','#8c3342',[]),
+      facing:0.06,trim:'#e7a952',line:[t('egm_oriente.line',"Follow the steps into the room. Look for a band of small green and red tiles above the washbasin."),t('egm_oriente.detail',"I moved each green square one row up or down. The red tiles mark where the line turns.")],
+      replies:[{key:'more',text:t('egm_oriente.ask',"How did you make the wave?"),answer:1},{text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Pavarotti',lat:20.67982128,lon:-88.56674008,people:[
+    {...guide('egm_buffet_guide','Mateo',t('egm_buffet.role',"Breakfast cook"),0,0,'M',1.73,'#975738','short','#33241a','#8e4030',[]),
+      facing:0.23,trim:'#e7a952',line:[t('egm_buffet.line',"Turn toward the painted sunrise and look up at the dark beams. Under this high roof even a quiet breakfast sounds like a concert."),t('egm_buffet.detail',"The hotel remembers the tenor Luciano Pavarotti’s visit in 1997. He stayed in a villa here on the grounds.")],
+      replies:[{key:'more',text:t('egm_buffet.ask',"Why the name Pavarotti?"),answer:1},{text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Café y Artesanías',lat:20.67996859,lon:-88.56802116,people:[
+    {...guide('mayacafe_guide','Inés del Río',t('mayacafe.role',"Barista"),0,0,'F',1.61,'#975738','ponytail','#33241a','#8c3342',[]),
+      facing:-3.43,trim:'#e7a952',line:[t('mayacafe.line',"Look at the woven panels beside the entrance. Follow one turquoise thread across the front and you’ll see the pattern repeat."),t('mayacafe.detail',"Go around the left end of the counter to the weaving room. The upright threads on the loom are called the warp.")],
+      replies:[{key:'more',text:t('mayacafe.ask',"Where can I see the threads?"),answer:1},{text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Taller de relieves de Xtoloc',lat:20.68051028,lon:-88.56833442,people:[
+    {...guide('xtbird_guide','Lidia',t('xtbird.role',"Carver"),0,0,'F',1.61,'#975738','ponytail','#33241a','#296859',['glasses']),
+      facing:0.21,trim:'#e7a952',line:[t('xtbird.line',"Look at the bird on the wall. I left the wing higher than the background so that the feathers catch the light."),t('xtbird.detail',"The altar in the third chamber of the nearby Xtoloc temple once had carvings of birds and plants. This is my own design.")],
+      replies:[{key:'more',text:t('xtbird.ask',"What inspired the bird?"),answer:1},{text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Mayaland · Casa del Estanque',lat:20.67955553,lon:-88.56768035,people:[
+    {...guide('pondpath_guide','Adrián',t('pondpath.role',"Garden host"),0,0,'M',1.73,'#975738','short','#33241a','#845027',[]),
+      facing:-0.20,trim:'#e7a952',line:[t('pondpath.line',"Look out from the terrace. The footpath curves past the end of the pool below the palms."),t('pondpath.detail',"Follow the steps down to the path and turn toward the garden lamps. They mark the east bank.")],
+      replies:[{key:'more',text:t('pondpath.ask',"How do I get there?"),answer:1},{text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Mayaland · Casa del Cedro',lat:20.67991617,lon:-88.56759065,people:[
+    {...guide('cedrohost_guide','Elena',t('cedrohost.role',"Housekeeper"),0,0,'F',1.61,'#975738','ponytail','#33241a','#315277',['glasses']),
+      facing:-0.13,trim:'#e7a952',line:[t('cedrohost.line',"Look through the shutters. The room has two beds, each with a blue runner across the foot."),t('cedrohost.detail',"Try the right door behind the beds. The folded linens are on the back shelves.")],
+      replies:[{key:'more',text:t('cedrohost.ask',"Where are the linens?"),answer:1},{text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Choco-Story',lat:20.68016540,lon:-88.56806225,people:[
+    {...guide('cacaocup_guide','Itzel',t('cacaocup.role',"Chocolate maker"),0,0,'F',1.65,'#905233','ponytail','#33251f','#176954',['glasses']),
+      facing:-2.15,trim:'#ffac4f',line:[t('cacaocup.hello',"Look at the two cups. I put the smaller one up high. How would you make foam without a whisk?"),t('cacaocup.detail',"Exactly! Maya artists showed people pouring a cacao drink from a small vessel into a larger one on the ground. The falling stream made the chocolate froth.")],
+      replies:[{key:'more',text:t('cacaocup.ask',"Would you pour from above?"),answer:1},{text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Mayaland · Casa de las Palmas',lat:20.67911136,lon:-88.56760488,people:[
+    {...guide('palmstay_guide','Nicolás',t('palmstay.role',"Groundskeeper"),0,0,'M',1.74,'#955939','short','#311f18','#87432b',[]),
+      facing:1.21,trim:'#efcd71',line:[t('palmstay.hello',"See how the palm thatch overlaps? From the upper terrace you can pick out the individual layers along the eaves."),t('palmstay.detail',"Step onto the porch and turn right. At the top you can compare the two thatched roofs.")],
+      replies:[{key:'more',text:t('palmstay.ask',"Where are the stairs?"),answer:1},{text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Mayaland · Casa Principal',lat:20.67928676,lon:-88.56810399,people:[
+    {...guide('maya_arch_guide','Marisol',t('maya_arch.role',"Hotel guide"),0,0,'F',1.62,'#975738','ponytail','#32241b','#345379',['glasses']),
+      facing:-1.66,trim:'#eda145',line:[t('maya_arch.hello',"Use the checkerboard floor to get your bearings. Face the leafy arch and you’re looking west, toward El Caracol."),t('maya_arch.detail',"Caracol means snail. The staircase curls up inside the round tower like a shell. Compare it with our straight stairs when you visit the observatory.")],
+      replies:[{key:'more',text:t('maya_arch.ask',"Why is it called El Caracol?"),answer:1},{text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Casa del Naranjo',lat:20.67659776,lon:-88.56829661,people:[
+    {...guide('naranjo_guide','Tomás',t('naranjo.role',"Gardener"),0,0,'M',1.71,'#995537','short','#281911','#477258',[]),
+      facing:-1.66,trim:'#f0aa51',line:[t('naranjo.hello',"See those two doors opening onto one terrace? There’s another cottage near the pool where two rooms share a terrace like this."),t('naranjo.reply',"Karl Ruppert lived there while surveying Chichén Itzá for the Carnegie Institution. That terrace overlooks the fountain garden.")],
+      replies:[{key:'more',text:t('naranjo.ask',"Who lived near the pool?"),answer:1},{text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Hotel Villas Arqueológicas',lat:20.67657375,lon:-88.56704290,people:[
+    {...guide('villas_chichen_guide','Beatriz',t('villas_chichen.role',"Host"),0,0,'F',1.64,'#95533c','ponytail','#2b1a16','#27645d',['glasses']),
+      facing:0.18,trim:'#f3ad59',line:[t('villas_chichen.hello',"Look through the arches. At noon, when the courtyard fills with sunlight, you can still walk in the shade of the gallery."),t('villas_chichen.detail',"Go through the library and the billiards room. Step out into the garden and look for the L-shaped pool.")],
+      replies:[{key:'more',text:t('villas_chichen.question',"How do I get to the pool?"),answer:1},{text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Casa del Fogón · 5C41',lat:20.67077321,lon:-88.5717894,people:[
+    {...guide('viejo5c41_guide','Celia',t('viejo5c41.role',"Field archaeologist"),0,0,'F',1.65,'#995537','ponytail','#2d1b17','#285c6c',['glasses']),
+      facing:1.64,trim:'#eab272',line:[t('viejo5c41.hello',"The four stones beneath that table are pieces of columns. Was this a table or did people sit on the stones? Both ideas fit the finds."),t('viejo5c41.detail',"Rain ran through a channel beneath the paving. We could trace it for eight metres before it disappeared under the next house.")],
+      replies:[{key:'more',text:t('viejo5c41.question',"What lies beneath this path?"),answer:1},{text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Casa de los Nichos · 5C42',lat:20.67079305,lon:-88.57165415,people:[
+    {...guide('viejo5c42_guide','Emilio',t('viejo5c42.role',"Stoneworker"),0,0,'M',1.7,'#995537','short','#2d1b17','#8c5431',[]),
+      facing:-1.4,trim:'#eab272',line:[t('viejo5c42.hello',"Look under the benches in the three little rooms. Leave a gap between two supports and you have a place for a jar."),t('viejo5c42.detail',"Some carved stones were used again in this house. Follow the curved ends of the long bench and look for the scrolls.")],
+      replies:[{key:'more',text:t('viejo5c42.question',"Where are the older stones?"),answer:1},{text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Galería de la Muralla Sur',lat:20.6707151,lon:-88.57260981,people:[
+    {...guide('viejoborde_guide','Julián',t('viejoborde.role',"Carpenter"),0,0,'M',1.71,'#895439','short','#332619','#355c63',[]),
+      facing:-1.4,trim:'#c79c59',line:[t('viejoborde.hello',"Follow the beam above the columns. Five supports stand in the long room. The last two mark the passage through the wall."),t('viejoborde.detail',"The beam takes the weight of those short crosspieces. With the posts carrying the roof, we can leave the front open to the breeze.")],
+      replies:[{key:'more',text:t('viejoborde.question',"Why leave that side open?"),answer:1},{text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Casa del Pórtico · 5C8',lat:20.67076981,lon:-88.57279528,people:[
+    {...guide('viejo5c8_guide','Clara',t('viejo5c8.role',"Ceramics researcher"),0,0,'F',1.68,'#985437','ponytail','#2d1b17','#9e4334',['glasses']),
+      facing:-1.27,trim:'#eab272',line:[t('viejo5c8.hello',"Can you see the broken pots on the bench? Excavators sorted 3,767 fragments from this building."),t('viejo5c8.detail',"Most belong to the same ceramic tradition, but 210 came from a later one. They suggest people came back to live here.")],
+      replies:[{key:'more',text:t('viejo5c8.question',"What did the fragments tell you?"),answer:1},{text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Casa de la Terraza · 5C25',lat:20.67081635,lon:-88.57283257,people:[
+    {...guide('viejo5c25_guide','Ana',t('viejo5c25.role',"Weaver"),0,0,'F',1.6,'#985437','ponytail','#2d1b17','#226961',[]),
+      facing:1.68,trim:'#eab272',line:[t('viejo5c25.hello',"Look at the threads above the diamonds. Those are the warp. I pass the coloured threads over and under them."),t('viejo5c25.detail',"Each row shifts by one thread. I count out to the widest part, then count back in.")],
+      replies:[{key:'more',text:t('viejo5c25.question',"How do you make the diamonds?"),answer:1},{text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Altar de la Plaza Sur · 5C13',lat:20.67104861,lon:-88.57244088,people:[
+    {...guide('viejoaltar_guide','Rosa',t('viejoaltar.role',"Potter"),0,0,'F',1.64,'#975339','ponytail','#342120','#456d67',['glasses']),
+      facing:2.4,trim:'#d6a868',line:[t('viejoaltar.hello',"Turn a potsherd on its edge. You can see the grains in the clay beneath the smooth slip. Even a broken piece tells you how the potter worked."),t('viejoaltar.detail',"Look across the north steps at the flared bowls. Archaeologists found a fragment of an incense burner here. The wide lip leaves room for the smoke to rise.")],
+      replies:[{key:'more',text:t('viejoaltar.question',"What did they find at this altar?"),answer:1},{text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Templo de las Cabecitas · 5C3',lat:20.67124566,lon:-88.57236865,people:[
+    {...guide('viejocabezas_guide','Tomás',t('viejocabezas.role',"Stone carver"),0,0,'M',1.69,'#9d5d38','short','#291c13','#8d4731',[]),
+      facing:-1.2,trim:'#d9c492',line:[t('viejocabezas.hello',"See the figures holding up the doorway? Beyond them, look for a face with spirals in its eyes. Even now there are traces of red in the grooves."),t('viejocabezas.detail',"The limestone head found here is barely 35 centimetres tall. The big carving behind it shows how a chisel could turn stone into beads, teeth and curls.")],
+      replies:[{key:'more',text:t('viejocabezas.question',"Which one did they find?"),answer:1},{text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Santuario de la Tumba · 5C12',lat:20.67149782,lon:-88.5726402,people:[
+    {...guide('viejotumba_guide','Inés',t('viejotumba.role',"Museum educator"),0,0,'F',1.61,'#93573b','ponytail','#31221a','#2a776e',['glasses']),
+      facing:2.18,trim:'#c4dcd1',line:[t('viejotumba.hello',"Under six slabs, excavators counted 7,506 beads. Look at their blue finish. Someone made paste look like turquoise."),t('viejotumba.detail',"Some archaeologists think Ten Deer rested here. His portrait survives in the Gallery of the Monkeys, but nothing here names the people buried together.")],
+      replies:[{key:'more',text:t('viejotumba.question',"Do we know whose tomb it was?"),answer:1},{text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'El Arco · 5C35',lat:20.67186836,lon:-88.57267648,people:[
+    {...guide('viejogranarco_guide','Marisol',t('viejogranarco.role',"Archaeologist"),0,0,'F',1.67,'#905137','ponytail','#2b1d16','#836135',['glasses']),
+      facing:1.32,trim:'#efc785',line:[t('viejogranarco.hello',"See those teeth overhead? The stones fell long ago. When we put them together, the entire doorway becomes a mouth."),t('viejogranarco.detail',"Look beside the passage for a looping game board. Someone scratched it into smooth plaster before this arch covered the older buildings.")],
+      replies:[{key:'more',text:t('viejogranarco.question',"What was here first?"),answer:1},{text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Casa del Chultún · 5C32',lat:20.67192837,lon:-88.57246834,people:[
+    {...guide('viejo5c32_guide','Elena',t('viejo5c32.role',"Conservator"),0,0,'F',1.65,'#965434','ponytail','#2b1d16','#3c6369',['glasses']),
+      facing:1.21,trim:'#e9c48d',line:[t('viejo5c32.hello',"The two handles give it away. That tiny jar by the doorway held a jade ear ornament and a pendant made of shell."),t('viejo5c32.detail',"Follow the row of three columns. Pieces of mortar and stucco suggest a flat roof here.")],
+      replies:[{key:'more',text:t('viejo5c32.question',"What held up the roof?"),answer:1},{text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Casa de las Banquetas · 5C33',lat:20.67183409,lon:-88.57248514,people:[
+    {...guide('viejo5c33_guide','Mateo',t('viejo5c33.role',"Mason"),0,0,'M',1.71,'#805037','short','#2b1d16','#8b442e',['glasses']),
+      facing:1.91,trim:'#e9c48d',line:[t('viejo5c33.hello',"See the carved blocks among the rough stones? People here built new walls with pieces of older buildings."),t('viejo5c33.detail',"In the main room people could sit facing each other. Next door a single bench wraps around three walls.")],
+      replies:[{key:'more',text:t('viejo5c33.question',"Why are the benches different?"),answer:1},{text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Casa del Vestíbulo · 5C34',lat:20.67183212,lon:-88.57246193,people:[
+    {...guide('viejo5c34_guide','Luz',t('viejo5c34.role',"Field illustrator"),0,0,'F',1.59,'#a86643','ponytail','#2b1d16','#8d4160',['backpack']),
+      facing:2.61,trim:'#e9c48d',line:[t('viejo5c34.hello',"That short wall changes the view. From the courtyard you can hardly tell how far the southern room extends."),t('viejo5c34.detail',"Three successive stucco floors in one room. A floor can tell you how many times a space changed.")],
+      replies:[{key:'more',text:t('viejo5c34.question',"What did you draw inside?"),answer:1},{text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Casa de las Seis Columnas · 5C36',lat:20.67184073,lon:-88.57217506,people:[
+    {...guide('viejo5c36_guide','Iván',t('viejo5c36.role',"Local guide"),0,0,'M',1.76,'#915639','short','#2b1d16','#367450',['backpack']),
+      facing:-1.61,trim:'#e9c48d',line:[t('viejo5c36.hello',"Walk between the six columns and turn around. The space in front of the rooms is almost as deep as the rooms themselves."),t('viejo5c36.detail',"Look west for the little courtyard. Channels in the rock guided rainwater into a cistern called a chultún.")],
+      replies:[{key:'more',text:t('viejo5c36.question',"Where did they get water?"),answer:1},{text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Templo del Tambor',lat:20.67168675,lon:-88.57230971,people:[
+    {...guide('viejo_tambor_ana','Ana',t('viejo_tambor.role',"Ceramicist"),0,0,'F',1.64,'#9d5a44','ponytail','#251b1b','#307477',['backpack']),
+      facing:-1.83,trim:'#efc782',line:[
+        t('viejo_tambor.hello',"I make clay instruments. The one that gave this building its name would fit in your hands. Look down by the back wall."),
+        t('viejo_tambor.detail',"Two little chambers joined together. Archaeologists found the drum right on the floor. Imagine finding something that fragile still in place.")],
+      replies:[{key:'more',text:t('viejo_tambor.question',"What was unusual about it?"),answer:1},{text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Puerta 2 del Sacbé 26',lat:20.67152547,lon:-88.57184414,people:[
+    {...guide('viejo_puerta_dario','Darío',t('viejo_puerta.role',"Walking guide"),0,0,'M',1.72,'#85502f','short','#201715','#89442b',['glasses']),
+      facing:1.32,trim:'#ddcb88',line:[
+        t('viejo_puerta.hello',"My favorite view is from under the vault. Follow the pale paving with your eyes and you can see where the road turns."),
+        t('viejo_puerta.detail',"This is where Sacbé 26 met the enclosure. The bigger arch across the plaza served a different road.")],
+      replies:[{key:'more',text:t('viejo_puerta.question',"Why two gates?"),answer:1},{text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Columnata del Yugo',lat:20.67151316,lon:-88.57205894,people:[
+    {...guide('viejo_yugo_celia','Celia',t('viejo_yugo.role',"Museum educator"),0,0,'F',1.59,'#a46745','ponytail','#332424','#913e24',['glasses']),
+      facing:1.15,trim:'#f2d697',line:[
+        t('viejo_yugo.hello',"People ask me which column gave the hall its name. It was a piece of carved limestone buried in the fill."),
+        t('viejo_yugo.detail',"It was part of a U-shaped stone yoke. You see them in ballgame art. Whether anyone actually played wearing one is a harder question.")],
+      replies:[{key:'more',text:t('viejo_yugo.question',"What was the carving?"),answer:1},{text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Plataforma de la Tortuga',lat:20.6714871,lon:-88.57223119,people:[
+    {...guide('viejo_tortuga_tomas','Tomás',t('viejo_tortuga.role',"Nature guide"),0,0,'M',1.69,'#925539','short','#291a13','#326758',['backpack']),
+      facing:2.27,trim:'#e4c572',line:[
+        t('viejo_tortuga.hello',"I walked straight past the turtle the first time. Try looking at the steps from the side. See the neck rising up?"),
+        t('viejo_tortuga.detail',"With the four flippers and the round platform, you can see the whole animal. In Maya creation stories a turtle shell can stand for the earth.")],
+      replies:[{key:'more',text:t('viejo_tortuga.question',"What does the shell mean?"),answer:1},{text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Patio Sur de los Caracoles',lat:20.67065715,lon:-88.57242954,people:[
+    {...guide('viejo_patio_mara','Mara',t('viejo_patio.role',"Potter"),0,0,'F',1.64,'#965836','ponytail','#31211c','#93412c',['glasses']),
+      facing:-1.82,trim:'#f4c995',line:[
+        t('viejo_patio.hello',"My first bowls always leaned to one side. My aunt told me to watch the rim against a straight beam. Try it in the gallery."),
+        t('viejo_patio.detail',"Go through the middle, then turn left between the columns. The passage takes you straight into the House of the Snails.")],
+      replies:[{key:'more',text:t('viejo_patio.question',"Where does the passage lead?"),answer:1},{text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Casa de los Caracoles',lat:20.67084,lon:-88.57235918,people:[
+    {...guide('viejo_caracoles_ines','Inés',t('viejo_caracoles.role',"Illustrator"),0,0,'F',1.61,'#9a6545','ponytail','#211a18','#83558b',['backpack']),
+      facing:1.94,trim:'#f4da96',line:[
+        t('viejo_caracoles.hello',"I drew all the shells facing the same way. Then I looked again. The little creatures above the vine are going the other way!"),
+        t('viejo_caracoles.detail',"Follow the vine from the middle figure to the two on the sides. Some archaeologists think it tells the story of a family.")],
+      replies:[{key:'more',text:t('viejo_caracoles.question',"Who is in the vine?"),answer:1},{text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Portal de las Columnas Atlantes',lat:20.67054268,lon:-88.57201815,people:[
+    {...guide('viejo_atlantes_raul','Raúl',t('viejo_atlantes.role',"Local guide"),0,0,'M',1.71,'#905438','short','#231a16','#236567',['glasses']),
+      facing:2.56,trim:'#f2ca88',line:[
+        t('viejo_atlantes.hello',"Start at their feet. See how the joints between the drums become part of the costume? Now look at the weight above their heads."),
+        t('viejo_atlantes.detail',"Go around to the south wall. The crossed shafts behind the shield run across several stones.")],
+      replies:[{key:'more',text:t('viejo_atlantes.question',"What else should I see?"),answer:1},{text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Palacio de los Falos',lat:20.67082618,lon:-88.57217743,people:[
+    {...guide('viejo_palacio_noemi','Noemí',t('viejo_palacio.role',"Stone carver"),
+      0,0,'F',1.63,'#995e43','ponytail','#241917','#0c706c',['backpack']),
+      facing:1.72,trim:'#f1c271',line:[
+        t('viejo_palacio.hello',"My grandfather made me sketch the gaps between the figures first. From here you can see the pairs on the frieze above the stairs."),
+        t('viejo_palacio.detail',"Look for the woven stone pattern on the north porch. A woven mat was a sign of authority. Imagine carving each crossing by hand.")],
+      replies:[{key:'more',text:t('viejo_palacio.question',"What is on the other side?"),answer:1},
+        {text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Casa de los Monos',lat:20.67098531,lon:-88.57251582,people:[
+    {...guide('viejo_monos_lia','Lía',t('viejo_monos.role',"Archaeology student"),
+      0,0,'F',1.67,'#a36742','ponytail','#2e1b18','#a3435a',['backpack']),
+      facing:2.37,trim:'#ecd28c',line:[
+        t('viejo_monos.hello',"Count the columns from here and you get nine. Step inside and count the second row. I missed one the first time."),
+        t('viejo_monos.detail',"Wooden beams under two vaults. When the beams burned and fell, they left dark marks on the stucco floor.")],
+      replies:[{key:'more',text:t('viejo_monos.question',"What did the second row hold?"),answer:1},
+        {text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Casa de los Búhos',lat:20.67092477,lon:-88.57248165,people:[
+    {...guide('viejo_buhos_irene','Irene',t('viejo_buhos.role',"Ceramic artist"),
+      0,0,'F',1.59,'#a25e42','ponytail','#2e1b18','#257365',['glasses']),
+      facing:2.12,trim:'#ecd28c',line:[
+        t('viejo_buhos.hello',"When I sketch this temple I start with two circles for the eyes. Then the wings take up the rest of the page."),
+        t('viejo_buhos.detail',"Follow the little turtles just below the owls. Now look at the row above them. Which way are they going?")],
+      replies:[{key:'more',text:t('viejo_buhos.question',"Are there other animals?"),answer:1},
+        {text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Templo de la Serie Inicial',lat:20.67133074,lon:-88.57191644,people:[
+    {...guide('viejo_inicial_elisa','Elisa',t('viejo_inicial.role',"Calendar researcher"),
+      0,0,'F',1.56,'#a56142','ponytail','#34201b','#ab422a',['glasses'],
+      t('viejo_inicial.hello',"The date on a stone lintel gave this whole group of buildings its name. Can you count the marks above the doorway?"),
+      t('viejo_inicial.detail',"A dot counts as one and a bar counts as five. Look for two bars together. That part of the Long Count reads ten.")),
+      facing:-0.74,trim:'#ecd28c',replies:[
+        {key:'more',text:t('viejo_inicial.question',"How do I read them?"),answer:1},
+        {text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Casa de la Luna',lat:20.67105169,lon:-88.57194712,people:[
+    {...guide('viejo_luna_dalia','Dalia',t('viejo_luna.role',"Illustrator"),
+      0,0,'F',1.63,'#975737','ponytail','#34201b','#6564a0',['backpack'],
+      t('viejo_luna.hello',"My little brother saw a rabbit in the moon before I did. Now I look for its ears first."),
+      t('viejo_luna.detail',"Walk between the four broad columns in the middle. The little sanctuary beyond them has a carving inspired by the rabbit found here.")),
+      facing:-2.96,trim:'#ecd28c',replies:[
+        {key:'more',text:t('viejo_luna.question',"Where can I see it?"),answer:1},
+        {text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Alberca de la Hacienda',lat:20.67671252,lon:-88.56943273,people:[
+    {...guide('yuc_alberca_julia','Julia',t('yuc_alberca.role',"Garden guide"),
+      0,0,'F',1.58,'#9c5837','ponytail','#2a1916','#315d85',['glasses'],
+      t('yuc_alberca.hello',"Stand by the steps and look at the palms twice. Once above the water, once in the pool."),
+      t('yuc_alberca.detail',"A single ripple breaks a whole tree into pieces. I try to sketch those shapes before the water settles.")),
+      facing:-1.288,trim:'#f4c583',replies:[
+        {key:'more',text:t('yuc_alberca.question',"What do you look for?"),answer:1},
+        {text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Casa del Coral',lat:20.67638170,lon:-88.56960007,people:[
+    {...guide('yuc_coral_eva','Eva',t('yuc_coral.role',"Carpenter"),
+      0,0,'F',1.67,'#b0674a','ponytail','#2a1916','#b24e39',[],
+      t('yuc_coral.hello',"I listen to a rocking chair before I sit in it. If it knocks, one runner needs a little more sanding."),
+      t('yuc_coral.detail',"On the veranda beside each door. Look down at the two runners under the seat.")),
+      facing:-2.131,trim:'#f4c583',replies:[
+        {key:'more',text:t('yuc_coral.question',"Which chair?"),answer:1},
+        {text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Casa de la Lima',lat:20.67560821,lon:-88.56923110,people:[
+    {...guide('yuc_lima_ada','Ada',t('yuc_lima.role',"Stone mason"),
+      0,0,'F',1.62,'#ad6447','ponytail','#2a1916','#397653',[],
+      t('yuc_lima.hello',"No two stones on this wall are quite the same color. I lay the blocks out in the grass before I start."),
+      t('yuc_lima.detail',"Inside on the left, behind the bed. Follow the rows to the little arched niche.")),
+      facing:-2.371,trim:'#f4c583',replies:[
+        {key:'more',text:t('yuc_lima.question',"Where can I see the stone?"),answer:1},
+        {text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Casa del Copal',lat:20.67560009,lon:-88.56939412,people:[
+    {...guide('yuc_copal_solana','Solana',t('yuc_copal.role',"Seamstress"),
+      0,0,'F',1.7,'#814b32','ponytail','#2a1916','#993776',[],
+      t('yuc_copal.hello',"My first job was hemming a curtain for a four-poster bed. I still fold the corners the way my aunt showed me."),
+      t('yuc_copal.detail',"Go through the sitting room. Look for the short folds between the wooden posts.")),
+      facing:-2.343,trim:'#f4c583',replies:[
+        {key:'more',text:t('yuc_copal.question',"Is there one here?"),answer:1},
+        {text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Casa de la Ceiba',lat:20.67704856,lon:-88.56936410,people:[
+    {...guide('garden_ceiba_nora','Nora',t('garden_ceiba.role',"Textile maker"),
+      0,0,'F',1.58,'#ad6042','ponytail','#2a1916','#376569',[],
+      t('garden_ceiba.hello',"I start with a single color in the middle. Every time I change the thread the diamond grows another ring."),
+      t('garden_ceiba.detail',"Look between the two doors at the back of the bedroom. Then look at the foot of the bed. Can you spot the same colors?")),
+      facing:0.914,trim:'#f4c583',replies:[
+        {key:'more',text:t('garden_ceiba.question',"Where can I see one?"),answer:1},
+        {text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Portal de las Palmas',lat:20.67717783,lon:-88.56906097,people:[
+    {...guide('garden_palmas_pilar','Pilar',t('garden_palmas.role',"Garden historian"),
+      0,0,'F',1.66,'#9d654a','ponytail','#2a1916','#a35633',['glasses','backpack'],
+      t('garden_palmas.hello',"Before they welcomed travelers, some cottages here were home to archaeologists working at Chichén Itzá."),
+      t('garden_palmas.detail',"Harry Pollock was one of them. I like to imagine him brushing the dust off his shoes at the end of the day.")),
+      facing:-0.554,trim:'#f4c583',replies:[
+        {key:'more',text:t('garden_palmas.question',"Who stayed here?"),answer:1},
+        {text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Casa del Hibisco',lat:20.67690367,lon:-88.56899442,people:[
+    {...guide('garden_hibisco_clara','Clara',t('garden_hibisco.role',"Hammock weaver"),
+      0,0,'F',1.62,'#b27052','ponytail','#2a1916','#733259',[],
+      t('garden_hibisco.hello',"You can see through a hammock when it hangs empty. Stretch it wide and you can see how the threads share the weight."),
+      t('garden_hibisco.detail',"Take the steps and turn right on the porch. I chose a stripe for every color of thread left in my basket.")),
+      facing:-0.442,trim:'#f4c583',replies:[
+        {key:'more',text:t('garden_hibisco.question',"Can I see the weave?"),answer:1},
+        {text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Casa del Jardín',lat:20.67658153,lon:-88.56946473,people:[
+    {...guide('garden_jardin_rosa','Rosa',t('garden_jardin.role',"Innkeeper"),
+      0,0,'F',1.69,'#8a5037','ponytail','#2a1916','#426636',[],
+      t('garden_jardin.hello',"I keep this seat by the garden for early mornings. The birds always get here before I do."),
+      t('garden_jardin.detail',"Look for the arches of the main house. The dining room is to your right as you climb the steps.")),
+      facing:2.521,trim:'#f4c583',replies:[
+        {key:'more',text:t('garden_jardin.question',"Which way to breakfast?"),answer:1},
+        {text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Casa D de las Monjas',lat:20.67809771,lon:-88.57083697,people:[
+    {...guide('casad_alma','Alma',t('casad.role',"Photography student"),
+      0,0,'F',1.61,'#ae6c45','ponytail','#291b21','#507293',['backpack'],
+      t('casad.hello',"I brought an old photograph to find where the camera stood. I had to look up!"),
+      t('casad.first',"Maudslay photographed the east wing of Las Monjas from this roof. Look for the doorway above the great terrace."),
+      t('casad.second',"Go around the back. Follow the steps and turn onto the roof at the landing.")),
+      facing:2.83,trim:'#f9bd6c',replies:[
+        {key:'story',text:t('casad.q1',"Where was it taken?"),answer:1},
+        {key:'more',text:t('casad.q2',"How do I get up?"),answer:2},
+        {text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Hacienda Chichén',lat:20.676274,lon:-88.569261,people:[
+    {...guide('hchichen_elena','Elena',t('hchichen.role',"Garden cook"),
+      0,0,'F',1.61,'#ae6c45','ponytail','#291b21','#3c8867',[],
+      t('hchichen.hello',"Smell my hands. I spent the morning picking mint for the lime drinks."),
+      t('hchichen.first',"Up the steps under the arches. Turn left at the portal for the bar, or right for a table by the windows."),
+      t('hchichen.second',"My grandmother used to toast squash seeds on the comal. When the first one pops I still hear her calling me to come stir.")),
+      facing:-1.32,trim:'#f9bd6c',replies:[
+        {key:'story',text:t('hchichen.q1',"Where do you serve them?"),answer:1},
+        {key:'more',text:t('hchichen.q2',"What are you making later?"),answer:2},
+        {text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'El Mercado',lat:20.68127134,lon:-88.5670352,people:[
+    {...guide('mercado_marisol','Marisol',t('mercado.role',"Architecture student"),
+      0,0,'F',1.59,'#ae7456','ponytail','#241922','#a74428',['backpack'],
+      t('mercado.hello',"I came to draw a market. I ended up drawing shadows. Watch how the columns frame that square of light."),
+      t('mercado.first',"The name suggests it, but nobody knows for sure. I leave the stalls out of my sketches."),
+      t('mercado.second',"Go straight through the portico. Compare a corner column with its neighbor. See how much thicker it is?")),
+      facing:2.65,trim:'#e8bb63',replies:[
+        {key:'story',text:t('mercado.q1',"Did people trade here?"),answer:1},
+        {key:'walk',text:t('mercado.q2',"What should I look for?"),answer:2},
+        {text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Grupo de las Mil Columnas',lat:20.68192084,lon:-88.56793202,people:[
+    {...guide('columnas_luz','Luz',t('columnas.role',"Local guide"),
+      0,0,'F',1.67,'#a76042','ponytail','#241922','#1c7375',['glasses'],
+      t('columnas.hello',"My nephew and I counted the columns in this wing. He turned the corner and kept counting. I stopped too soon!"),
+      t('columnas.first',"In the western colonnade, four rows of forty-eight run north. Another thirty-two turn west. That makes 224 in the L."),
+      t('columnas.second',"Follow the long aisle toward the temple. Look for the place where the round shafts give way to square piers.")),
+      facing:0.53,trim:'#e8bb63',replies:[
+        {key:'story',text:t('columnas.q1',"How many did you get?"),answer:1},
+        {key:'walk',text:t('columnas.q2',"Where do I go next?"),answer:2},
+        {text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Akab Dzib',lat:20.67831755,lon:-88.56982375,people:[
+    {...guide('akab_ines','Inés',t('akab.role','History student'),
+      1.92,-.94,'F',1.62,'#ad7051','ponytail','#291c24','#73374f',['backpack','glasses'],
+      t('akab.hello','I counted seven doors on this side and guessed seven rooms. Then I saw the plan. Eighteen!'),
+      t('akab.lintel','Akab Dzib means “dark writing.” Walk around to your right and enter at the south end. Look for carvings above the second doorway.'),
+      t('akab.home','Some scholars link this house to Yahawal Cho’ K’ak’, a high-ranking Maya official. I wonder who slept in the smaller rooms.')),
+      facing:-1.13,trim:'#e6b451',replies:[
+        {key:'name',text:t('akab.name','Where does the name come from?'),answer:1},
+        {key:'who',text:t('akab.who','Who lived here?'),answer:2},
+        {text:t('soma.bye','Thanks!')}]}
+  ]},
+  // Iris is the fictional Asian robotics guide at the west approach.
+  {place:'JPL · Jet Propulsion Laboratory',lat:34.19894511,lon:-118.17534506,people:[
+    {...guide('jpl_iris','Iris',t('jpl_iris.role','Robotics guide'),
+      3.8,-1.25,'F',1.61,'#e6b28e','curly','#231b24','#354480',['satchel'],
+      t('jpl_iris.hello','Welcome to JPL! I’m Iris. Want to try driving a rover on Mars?'),
+      t('jpl_iris.delay','I wish! A signal takes minutes to get there. Pick a path between the rocks first. Then send the commands and let the rover steer around obstacles.')),
+      trim:'#ffba63',facing:-1.25,replies:[
+        {key:'drive',text:t('jpl_iris.drive','Yes! Where’s the steering wheel?'),answer:1},
+        {text:t('jpl_iris.visit','I’ll explore first. Thanks, Iris!')}
+      ]},
+  ]},
   {place:'Tomb of Iltutmish',lat:28.5251747,lon:77.1845557,people:[
     {...guide('delhi_meera','Meera',t('delhi_meera.role','Architectural sketcher'),
       20.9,-1.65,'F',1.65,'#ae704b','ponytail','#231d26','#146678',['backpack','glasses'],
@@ -309,6 +769,12 @@ export const visitorGroups=[
       'Hold that pose! I’m practicing hands.',
       'The Rodin figures in Memorial Court have these wonderfully expressive hands. I tried copying one in clay. My roommate uses it to hold bananas.')
   ]},
+  {place:'Bing Wing at Green Library, Stanford',lat:37.4268182,lon:-122.16714,people:[
+    {...guide('green_nela','Nela','Map collector',-72.44,-19.43,'F',1.62,'#ad7654','bun','#31212f','#226b68',['satchel'],
+      'I lost my bookmark in an atlas. I’ve narrowed it down to two continents.',
+      'The map wallpaper is my favorite part of the way up to the Rumsey Map Center.'),
+      floorBuilding:'q4405931',floorId:'1',facing:-1.86,quiet:true,trim:'#bf7647'}
+  ]},
   // Stanford Shopping Center, on the west paving laid out in stanfordGarden.
   // Each lap starts on the west side at the north bend. [straight length,
   // turning radius, walking speed, initial distance] in metres and seconds.
@@ -339,10 +805,34 @@ export const visitorGroups=[
       'I start with the crossing stripes. The signs can wait.'),sketch:true}
   ]},
   // Tibo belongs to the OpenAI office approach on Third Street.
-  {place:'1515 Third Street, Mission Bay',lat:37.769031916,lon:-122.389101241,localOnly:true,people:[
-    guide('plaza_tibo','Tibo','Third Street guide',1.65,-1.93,'M',1.74,'#ffe5d4','messy','#3c3142','#18746f',['satchel'],
-      'Should I reset quota today?',
-      'I was going to flip a coin, but I’ve hit my daily limit.')
+  {place:'1455 Third Street by Ichiren-Bozu',lat:37.769812,lon:-122.389185,localOnly:true,people:[
+    guide('plaza_tibo','Tibo',t('third.guide','Third Street guide'),3.85,-2.62,'M',1.74,'#ffe5d4','messy','#3c3142','#18746f',['satchel'],
+      t('third.t0','Should I reset quota today? I was going to flip a coin, but I’ve hit my daily limit.'),
+      t('third.t1','When I think about leadership, I think of three things OpenAI looks for in its people. Share a mission, aim high, and stay humble enough to change your mind.'),
+      t('third.t2','Their mission is for artificial general intelligence to benefit all of humanity. For me, that starts with asking who we’ve left out.'),
+      t('third.t3','I’d show my first try to the person who needs it most. If they tell me it doesn’t help, I want to hear why and try again.')),
+  // Fictional perspectives on https://openai.com/index/our-principles/
+  // and https://openai.com/careers/ . Neither guide represents the company.
+    guide('pierpoint_june','June',t('third.tutor','Neighborhood tutor'),-1.28,-3.42,'F',1.67,'#ad704e','ponytail','#462d26','#d89b35',['backpack'],
+      t('third.j0','See the two bridges? Across the lane at 1515, the pizza oven is on the second floor.'),
+      t('third.j1','OpenAI published five principles. The first two are about giving everyone a say in how AI is shaped and helping people reach goals they choose for themselves.'),
+      t('third.j2','The third is sharing prosperity. In my classroom, that means every student gets to use the tools and share in what we make.'),
+      t('third.j3','The last two are resilience and adaptability. I make a plan for what could go wrong, then change it when I learn a better way.'),
+      t('third.j4','My rule is simple. If we’re making something for the class, the whole class gets to help decide what’s worth making.')),
+    ...[
+      guide('pierpoint_noor','Noor',t('third.host','Lobby host'),-2.18,5.98,'F',1.7,'#bb7f5b','bun','#342535','#30625f',['glasses'],
+        t('third.noor','Welcome! I like to walk people to their first meeting. A familiar face means more to me than a perfect map.')),
+      guide('pierpoint_elio','Elio',t('third.host','Lobby host'),-7.45,5.98,'M',1.82,'#804b35','short','#28242c','#30415b',[],
+        t('third.elio','The two lifts are behind us. I take the stairs when I can. A few quiet minutes help me think.')),
+      guide('pierpoint_rin','Rin',t('third.host','Lobby host'),2.65,5.98,'F',1.61,'#f3c6a3','short','#372736','#705078',['glasses'],
+        t('third.rin','I ask people how to say their name before I print a badge. I want to get it right when I welcome them back.')),
+      guide('pierpoint_ada','Ada',t('third.guest','Visitor'),-7.48,3.84,'F',1.75,'#d49570','long','#783f31','#b85c37',['satchel'],
+        t('third.ada','I always pick the seats by the glass upstairs. I love seeing the whole lobby from my breakfast table.')),
+      guide('pierpoint_sol','Sol',t('third.guest','Visitor'),2.51,3.72,'M',1.76,'#c78c61','messy','#322b38','#4776a0',['backpack'],
+        t('third.sol','I came for the workshop. I learn best when I can take something apart and put it back together.')),
+      guide('pierpoint_kit','Kit',t('third.guest','Visitor'),-2.34,2.75,'S',1.64,'#eed0b7','spiky','#5a4144','#8d4635',['backpack'],
+        t('third.kit','I’m saving a seat for my teammate. We do our best thinking over a slice of pizza.'))
+    ].map(p=>({...p,officePost:true,floorBuilding:'sf-third-1455',floorId:'G'}))
   ]},
   // https://alc.ucla.edu/undergraduate/contract-courses/attachment/royce-hall-vertical/
   // https://www.asucla.ucla.edu/ucla/ucla-map
@@ -352,7 +842,11 @@ export const visitorGroups=[
       'Count the openings up high on Royce Hall. Three on the west tower, two on the east. My first drawing had six.'),
     guide('royce_basil','Basil','Study group organizer',-4,17,'M',1.79,'#875540','curly','#252135','#d99d25',['backpack'],
       'My study group split in half again.',
-      'Powell Library and Royce Hall face each other. If you text “meet by the arches,” prepare for a lot of waving across the court.')
+      'Powell Library and Royce Hall face each other. If you text “meet by the arches,” prepare for a lot of waving across the court.'),
+    {...guide('powell_ivo','Ivo','Printmaker',2.2,34.85,'M',1.78,'#c6906c','curly','#7e3f30','#792c53',['backpack'],
+      'Is there ink on my nose? Blame the owl.',
+      'Look above Powell’s door for my model. I finally got both eyes on the same line.'),
+      floorBuilding:'ucla-powell',floorId:'1',facing:-2.6,trim:'#e6b74c'}
   ]},
   // https://usc.edu/tommy-cam/
   // https://customsitesmedia.usc.edu/wp-content/uploads/sites/71/2012/04/17051950/USC_ArtArchitecture.pdf#page=6

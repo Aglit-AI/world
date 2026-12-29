@@ -28,7 +28,7 @@ function decimal(value) {
   return Number(value);
 }
 const between = (x, a, b) => Number.isFinite(x) && x >= a && x <= b;
-const queryKeys = ['go','lat','lon','lng','depth','x','y','z','ly','unit','heading','tilt','start','look','room','with','time'];
+const queryKeys = ['go','lat','lon','lng','depth','x','y','z','ly','unit','heading','tilt','distance','feet','altitude','roll','zoom','start','look','room','with','time'];
 const inviteKeys = ['party','secret','channel'];
 
 // Also used for warm launches and text pasted into Join Party. Rebuild the
@@ -88,6 +88,20 @@ export function worldLink(value, origin = location.origin) {
       : [number('lat'), number(q.has('lon') ? 'lon' : 'lng')];
     if (loc.length !== 2 || !between(loc[0],-85,85) || !between(loc[1],-180,180)) return null;
     link.loc = loc;
+    if (q.has('distance')) {
+      link.distance = number('distance');
+      if (!between(link.distance,1,20)) return null;
+    }
+    if (kind === 'earth' && (q.has('feet') || q.has('altitude'))) {
+      if (q.has('feet') && q.has('altitude')) return null;
+      if (q.has('feet')) {
+        link.feet = number('feet');
+        if (!between(link.feet,-155,11903)) return null;
+      } else {
+        link.altitude = number('altitude');
+        if (!between(link.altitude,0,20000)) return null;
+      }
+    }
     if (kind === 'ocean' && (q.has('depth') || q.has('z'))) {
       link.depth = q.has('depth') ? number('depth') : Math.abs(number('z'));
       if (!between(link.depth,0,11000)) return null;
@@ -99,6 +113,14 @@ export function worldLink(value, origin = location.origin) {
     if ((q.has('unit') && q.get('unit') !== 'ly') || !(scale > 0) ||
         !between(Math.hypot(...xyz),0,1e11)) return null;
     link.xyz = xyz;
+    if (q.has('roll')) {
+      link.roll = number('roll');
+      if (!between(link.roll,-180,180)) return null;
+    }
+    if (q.has('zoom')) {
+      link.zoom = number('zoom');
+      if (!between(link.zoom,.04,3)) return null;
+    }
   } else if (kind !== 'party' || (!url.hash && !q.get('room'))) return null;
   return link;
 }
@@ -115,23 +137,27 @@ export function partyLink(invite, view, origin = location.origin) {
   return worldLink(url.href,origin)?.url.href ?? null;
 }
 
-export function sharedView(G) {
+export function sharedView(G, point = G.sys.real?.surveyPoint?.()) {
   if (G.sys.space) return G.sys.space.linkView();
   const {real} = G.sys, {cam} = G;
-  const point = real?.surveyPoint?.();
   if (!point) return null;
   const {lat,lon} = point, depth = real.underwater?.depth;
   return {
     go:depth > 0 ? 'ocean' : 'earth', lat, lon,
-    ...(depth > 0 ? {depth:+depth.toFixed(2)} : {}),
-    heading:+(((180 - cam.yaw / rad) % 360 + 360) % 360).toFixed(2),
-    tilt:+(90 - cam.pitch / rad).toFixed(2)
+    ...(depth > 0 ? {depth} : {}),
+    heading:((180 - cam.yaw / rad) % 360 + 360) % 360,
+    tilt:Math.max(0,Math.min(180,90 - cam.pitch / rad)),
+    distance:cam.dist
   };
 }
 
 export function faceLink(link, G, C) {
   // World +Z is south and +X is east. Leave omitted angles to the landmark.
   if (link.heading !== undefined) G.cam.yaw = G.player.yaw = (180 - link.heading) * rad;
-  if (link.tilt !== undefined)
-    G.cam.pitch = Math.max(C.CAM_PITCH_MIN, Math.min(C.CAM_PITCH_MAX, (90 - link.tilt) * rad));
+  if (link.distance !== undefined)
+    G.cam.dist = Math.max(C.CAM_DIST_MIN, Math.min(C.CAM_DIST_MAX, link.distance));
+  if (link.tilt !== undefined) {
+    const pitch = (90 - link.tilt) * rad;
+    G.cam.pitch = link.kind === 'ocean' ? pitch : Math.max(C.CAM_PITCH_MIN, Math.min(C.CAM_PITCH_MAX, pitch));
+  }
 }

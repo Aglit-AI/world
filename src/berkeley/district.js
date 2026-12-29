@@ -6,6 +6,7 @@ import {koretShell,koretContact} from './koretDoor.js';
 import {obrienSite,obrienEntry} from './obrienHall.js';
 import {coryWest} from './coryWest.js';
 import {moffittShell,moffittContact,moffittGrade} from './moffittDoors.js';
+import {campusArrival,mountArrival,scienceDoor} from './foyerVenues.js';
 import {wallWithGlass} from './glassOpenings.js';
 import {creekHost,creekEdge} from './creeksideEast.js';
 import {preserved} from './handmade.js';
@@ -17,6 +18,7 @@ import {berkeleyStyle,berkeleyWall} from './berkeleyTen.js';
 import {durantStyle,durantHall} from './durantArt.js';
 import {philosophyStyle,philosophyArt} from './philosophyArt.js';
 import {registerCampusArt} from './publicArt.js';
+import {doeAthena} from './doeAthena.js';
 import {gianniniStyle,gianniniArt} from './gianniniArt.js';
 import {anthonyStyle,anthonyArt} from './anthonyArt.js';
 import {havilandStyle,havilandArt} from './havilandArt.js';
@@ -70,11 +72,11 @@ import {surveyRoof} from './surveyRoof.js';
 import {recipe,tenant,fitShops,shopDoorOffset,winding} from './shops.js';
 import {shopSigns} from './signs.js';
 import {plant} from './plants.js';
-import {forestFloor} from './tiputini.js';
+import {forestFloor,pumaMarkers} from './tiputini.js';
 import {palmBuilder} from './palms.js';
 import {eucalyptusGrove} from './eucalyptus.js';
 import {cemeteryMarkers,cemeteryAt} from './cemetery.js';
-import {palette,roofPlant,towerPaint,officePattern,officeDecks,officeMaterial} from './architecture.js';
+import {palette,roofPlant,fittedTile,towerPaint,officePattern,officeDecks,officeMaterial} from './architecture.js';
 import {decorate} from './details.js';
 import {pave,pavementMaterial,roadSurface} from './pavement.js';
 import {recreation,frontage,storefront,sharedWalls} from './amenities.js';
@@ -83,7 +85,7 @@ import {projection,gladeStart,N as tilesAcross} from './projection.js';
 import { streets, footprint } from './streets.js';
 import {esplanade} from './esplanade.js';
 import { landscape } from './landscape.js';
-import { terrain } from './terrain.js';
+import { terrain,bindVisitSlab } from './terrain.js';
 import { roofBuilder } from './roofs.js';
 import {busyFrames,compactGraphics} from '../quality/index.js';
 import * as T from 'three';
@@ -204,13 +206,29 @@ let g=group(0,0);
 function glassSheet(a,b,h){
   (g.clearGlass??=[]).push(...a,...b,b[0],b[1]+h,b[2],...a,b[0],b[1]+h,b[2],a[0],a[1]+h,a[2]);
 }
+// Stream plain XYZ triples straight into the bin. Retain iterable
+// input for authored faces that supply vectors instead of arrays.
+function faceXYZ(a,b,c){
+  if(a.length===3&&b.length===3&&c.length===3)
+    g.v.push(a[0],a[1],a[2],b[0],b[1],b[2],c[0],c[1],c[2]);
+  else g.v.push(...a,...b,...c);
+}
+function faceRGB({r,g:y,b:z}){
+  g.c.push(r,y,z,r,y,z,r,y,z);
+}
 function tri(a,b,c,t,isRoof=false){
   if(isRoof)g.roof.push(g.v.length/3);
-  g.v.push(...a,...b,...c);const {r,g:y,b:z}=color(t);
-  for(let i=0;i<3;i++)g.c.push(r,y,z);
+  faceXYZ(a,b,c);
+  faceRGB(color(t));
 }
 function rockFace(a,b,c,t){g.rocks.push(g.v.length/3);tri(a,b,c,t)}
-function quad(a,b,c,d,t){tri(a,b,c,t);tri(a,c,d,t)}
+function quad(a,b,c,d,t){
+  faceXYZ(a,b,c);
+  const tint=color(t);
+  faceRGB(tint);
+  faceXYZ(a,c,d);
+  faceRGB(tint);
+}
 function boulder(parent,x,z,y,red,seed){
   const store=offset&&(parent.userData.climb??=createStore());
   outcrop(x,z,y,red,seed,rockFace,store,offset,ground);
@@ -246,7 +264,7 @@ function box(x,y,z,w,h,d,yaw,t,role){
     role==='windowFrame'?g.windowFrames:Math.min(w,h,d)<.2?g.trim:g.boxes;
   rows.push([x,y,z,w,h,d,yaw,t]);
 }
-const roofs=await roofBuilder(fetchAsset,inside,offset);
+const roofs=await roofBuilder(fetchAsset,inside,offset,frame);
 const architecture=new T.Group();city.add(architecture);
 const defaults={design:'auto',tiles:'',pitch:100};
 let styles=data.buildings.map(()=>defaults);
@@ -365,12 +383,22 @@ for(const h of list){
     h.protected=true;
   }
   if(obrienSite(h)){h.detailTier=1;h.protected=true}
+  if(h.name==='Physics North & Physics South'&&h.rim[0].length===20)h.protected=true;
   if(h.name==='Cory Hall'&&h.x===22.7&&h.z===-331.6){h.detailTier=1;h.protected=true}
   if(h.name==='Stephens Hall'&&h.x===22.2&&h.z===80.6){h.detailTier=1;h.protected=true}
   if(creekHost(h)){h.detailTier=1;h.protected=true}
   if(scenicHost(h)){h.detailTier=1;h.protected=true}
   h.front=frontage(h,close);
   h.styleInfo=styleOf(h);
+  if(offset&&!hasPlan(h)&&!h.protected&&!h.authored){
+    const arrival=campusArrival(h,h.styleInfo,ground);
+    if(arrival){
+      h.arrivalDoor=arrival;
+      h.protected=true;
+      h.entry={id:arrival.id,x:arrival.x,z:arrival.z,normal:arrival.normal,
+        approach:h.styleInfo.giannini?11.8:4,evidence:'modeled facade'};
+    }
+  }
   if(h.styleInfo?.spec?.[0]==='wheeler')h.front=wheelerFront(h.rim[0]);
   if(h.styleInfo?.durant){h.detailTier=1;h.protected=true}
   if(offset&&h.styleInfo?.berkeley?.slot===24&&!h.campusArt&&!h.model&&!h.authored&&!h.protected&&!h.outlets?.length){
@@ -410,7 +438,7 @@ function physicsPair(b,ctx){
   for(let i=0;i<count;i++)points[3*i+1]=roof.point(i)[1];
   // Both wings have panes straddling survey vertices. Collect the entire
   // elevation before cutting either side of a seam, including the plinth.
-  const walls=[],openings=[];
+  const walls=[],openings=b.physicsDoors?.map(d=>d.cut)||[];
   const kit={...ctx,wall:(...args)=>walls.push(args),glaze(at,s,y,w,h,out){
     const [x,,z]=at(s,y,0),[u,,v]=at(s,y,1);
     openings.push({x,z,nx:u-x,nz:v-z,w,lo:y,hi:y+h});
@@ -771,7 +799,7 @@ for(const original of source){
   const home=index<0&&!b.lift&&!b.kind&&(!b.design||b.design==='compact')&&b.height<=13&&b.size<450&&!b.outlets?.length;
   const automatic=index<0?(home?'simple':b.height>17||b.size>650?'flat':'guild'):b.profile?'guild':'scan';
   const academic=pref.design==='auto'&&!b.profile?b.styleInfo:null;
-  const look=academic||palette(b,b.seed===undefined?Math.floor(Math.abs(Math.sin(b.x*1.3+b.z))*4):b.seed%4,b.seed,geoCoords);
+  const look=academic&&!academic.stockAcademic?academic:palette(b,b.seed===undefined?Math.floor(Math.abs(Math.sin(b.x*1.3+b.z))*4):b.seed%4,b.seed,geoCoords);
   const shrine=b.kind==='place_of_worship';
   const temple=shrine&&['buddhist','shinto','taoist'].includes(b.style);
   const civic=['library','museum','school'].includes(b.kind);
@@ -814,7 +842,7 @@ for(const original of source){
   const flank=index<0&&!simplePart&&!gallery&&!reviewed&&!academic&&!preserved(b)&&
     (!generated||generated.estimated)&&pref.design==='auto'&&!pref.tiles&&pref.pitch===100&&inariHome(b);
   let form=index<0&&!simplePart&&!gallery&&!reviewed&&!generated&&!academic&&!preserved(b)&&
-    !hasPlan(b)&&streetRoof(b,mode);
+    !hasPlan(b)&&streetRoof(b,mode,flank?undefined:look.roofHint);
   // Keep local roof votes and every successful fit. For a generic flat
   // cap only, try the existing rectangle and clearance checks. Never
   // write the estimate back as a shape or feed it into neighbour votes.
@@ -849,16 +877,16 @@ for(const original of source){
     !preserved(b)&&!hasPlan(b)&&officePattern(b);
   const rise=eave-base, tall=rise>30, levels=windowRows(rise,
     form?.kind==='setback'?(b.levels||b.estimate||Math.round(b.height/3.45))-1:
-    b.levels||(!b.tagged&&b.estimate)||rise/(office?office.pitch:home||b.residential?3.15:3.55));
+    b.levels||(!b.tagged&&b.estimate)||(form?.mid?b.height:rise)/(office?office.pitch:home||b.residential?3.15:3.55));
   b.drawnLevels=levels;
   // Share admission across generated frontages. Never claim a surveyed
   // entrance, authored host, tenant, special structure or existing floor.
   b.inferEntry=index<0&&!visualOnly&&!b.lift&&!b.part&&!b.authored&&!preserved(b)&&
     !hasPlan(b)&&!b.model&&!b.tiered&&!b.profile&&!b.edited&&!b.heritage&&!b.stepped&&
     !b.campusArt&&!b.east&&!b.entry&&!b.entryId&&!b.draw&&!b.hidden&&!b.reviewedShell&&
-    !b.residence&&!b.enclave&&!b.rh&&!b.steps&&!b.colonnade&&!b.measured&&!b.private&&
+    !b.residence&&!b.enclave&&!b.rh&&!b.steps&&!b.colonnade&&!b.measured&&
     !b.interiorDoors&&!b.tenants?.length&&!b.listing&&!b.booked&&!b.mountedFloor&&
-    !b.mappedEntry&&!b.doorType&&b.front?.nearPath&&b.front.entrance==null&&
+    !b.mappedEntry&&(!b.doorType||/^(private|service|staff)$/i.test(b.doorType))&&b.front?.nearPath&&b.front.entrance==null&&
     !b.shared?.has(b.front.i)&&!b.outlets?.length&&(!b.styleInfo||b.styleInfo.type==='apartments'&&!b.styleInfo.spec)&&
     (b.detailTier==null||b.detailTier===4)&&b.size>=46&&rise>=3.1&&
     !/^(shed|roof|garage|garages|parking|carport|construction|ruins|greenhouse|warehouse|industrial)$/.test(b.metadata?.use);
@@ -882,7 +910,7 @@ for(const original of source){
     index<0&&!simplePart&&pref.design==='auto'&&!hasPlan(b)&&look.districtStyle;
   const localPaint=regional?.shellOnly?undefined:regional||stockStyle||undefined;
   const coat=surveyed?surveyed.wall:b.colour||b.east?.wall||regional?.wall||look.coat||(home?['#e6ddc9','#c6d3cf','#dad3c7','#ebd4b7'][style]:temple?'#f3d195':civic?'#d7c9ae':shrine?'#f8e9cf':b.profile?PAPER:tall?'#b5c4d5':guild?'#ffdfa5':[VILLAGE.plaster[0],'#ffd1a4','#f3e5cf','#eaa881'][style]);
-  const tile=surveyed?surveyed.roof:pref.tiles||b.tile||(b.part?coat:null)||b.heritage?.tile||b.east?.roof||houseRoof||regional?.tile||look.tile||(home?['#58616b','#785c54','#6a6762','#a75a43'][style]:temple?'#326569':shrine?'#535577':pref.tiles||(b.profile?'#337b96':tall?'#515785':frames[style])),trim=PAPER;
+  const tile=surveyed?surveyed.roof:pref.tiles||b.tile||b.roofPhoto?.tile||(b.part?coat:null)||b.heritage?.tile||b.east?.roof||houseRoof||regional?.tile||fittedTile(look,b.seed,mode==='flat'||form?.kind==='setback')||(home?['#58616b','#785c54','#6a6762','#a75a43'][style]:temple?'#326569':shrine?'#535577':pref.tiles||(b.profile?'#337b96':tall?'#515785':frames[style])),trim=PAPER;
   const frame=regional?.frame||look.frame||(tall?'#494569':guild?wood:'#795369');
   const cap=b.profile?Math.max(b.profile[3]+3,Math.min(...q.filter((_,i)=>i%3===1))):eave;
   const finish=surveyed?.finish??localPaint?.finish??wallFinish(b,academic,index>=0&&survey.attributes?.[b.name]),startShell=g.v.length/3;
@@ -937,7 +965,17 @@ for(const original of source){
   }
   if(automaticDesign&&mode==='scan'&&academic&&!generated)campusCopper(b,measured,quad,box);
   const stairs=b.steps&&staircase(b,{box,coat,ground});
-  if(!gallery&&!reviewed&&!b.model&&!stairs){
+  // A fitted roof can open a stairwell through the same deck used by physics.
+  const opening=fitted?.deckOpening;
+  if(opening){
+    const vector=([x,z])=>new T.Vector2(x,z);
+    const contour=b.rim[0].map(vector),holes=[...b.rim.slice(1),opening].map(r=>r.map(vector));
+    const faces=T.ShapeUtils.triangulateShape(contour,holes);
+    const deck=[...contour,...holes.flat()].map(p=>[p.x,cap,p.y]);
+    for(const [a,d,e] of faces)tri(deck[a],deck[e],deck[d],tile,true);
+  // A complete fitted deck owns its holes. A second stock cap would
+  // seal the openings and fight the hand-built surface at equal depth.
+  }else if(!fitted?.ownsDeck&&!gallery&&!reviewed&&!b.model&&!stairs){
     const link=mode==='scan'&&b.name==='Bancroft Library';
     for(let i=0;i<f.length;i+=3){
       const a=point(f[i]),d=point(f[i+1]),e=point(f[i+2]);
@@ -970,6 +1008,23 @@ for(const original of source){
   const cal=original.californiaVisitor&&academic?.berkeley?.slot===24?
     (california??=californiaHall(original,city,offset,city.userData.climb??=createStore(),ground)):null;
   if(cal)b.doors.push(...cal.doors);
+  if(automaticDesign&&!visualOnly&&measured&&!reviewed&&!gallery&&
+     b.name==='Physics North & Physics South'&&b.rim[0].length===20){
+    b.physicsDoors=[3,13].map(i=>{
+      const [x,z]=b.rim[0][i],[u,v]=b.rim[0][i+1];
+      return scienceDoor(b.name,'campus-slot-16-'+(i===3?'north':'south'),
+        x,z,Math.atan2(z-v,u-x),i===3?b.base:ground(x,z));
+    });
+    for(const d of b.physicsDoors){
+      b.doors.push(d);
+      mountArrival(d,parent,offset,offset&&(parent.userData.climb??=createStore()));
+    }
+  }
+  const arrival=reviewed?.arrivalDoor||((automaticDesign||b.campusArt?.edgeHall)&&b.arrivalDoor);
+  if(arrival){
+    b.doors.push(arrival);
+    if(!visualOnly)mountArrival(arrival,parent,offset,offset&&(parent.userData.climb??=createStore()));
+  }
   if(offset&&!visualOnly){
     const store=parent.userData.climb??=createStore();
     // Only the ground-floor footprint opens into the court. Keep the scanned roof.
@@ -1011,6 +1066,23 @@ for(const original of source){
     }else for(const ring of rim)for(let n=0;n<ring.length;n++){
       const [x,z]=ring[n],[u,v]=ring[(n+1)%ring.length];
       if(shell?.returns.has(n))continue;
+      const portal=arrival||(n===2||n===3?b.physicsDoors?.[0]:n===12||n===13?b.physicsDoors?.[1]:null);
+      if(portal&&ring===rim[0]){
+        const {x:a,z:c,nx,nz,w,lo,hi}=portal.cut;
+        const dx=u-x,dz=v-z,len=Math.hypot(dx,dz);
+        const along=((a-x)*dx+(c-z)*dz)/len;
+        if(Math.abs((a-x)*dz-(c-z)*dx)<len*.15&&Math.abs(nx*dx+nz*dz)<len*.025&&
+            along+w/2>0&&along-w/2<len){
+          const l=Math.max(0,along-w/2)/len,r=Math.min(len,along+w/2)/len;
+          wall(x,z,x+l*dx,z+l*dz);
+          wall(x+r*dx,z+r*dz,u,v);
+          const mid=(l+r)/2;
+          for(const [bottom,head] of [[-Infinity,offset.y+lo],[offset.y+hi,top]])
+            store.add(climbBox(offset.x+x+mid*dx,offset.z+z+mid*dz,len*(r-l)/2,.18,
+              -Math.atan2(dz,dx),bottom,head,'wall'));
+          continue;
+        }
+      }
       if(ob&&ring===rim[0]&&ob.owns(n))continue;
       if(ring===rim[0]&&academic?.spec?.[0]==='wheeler'&&
          wheelerContact(n,ring,b.landing,wall,store,offset,climbBox,top))continue;
@@ -1047,6 +1119,7 @@ for(const original of source){
       x-=offset.x;z-=offset.z;
       if(cory&&cory.throat(x,z))return false;
       if(glade&&glade.passage(x,z))return false;
+      if(opening&&inside(x,z,opening))return false;
       if(measured?.footprint)return measured.footprint(x,z);
       if(!inside(x,z,rim[0]))return false;
       for(let i=1;i<rim.length;i++)if(inside(x,z,rim[i]))return false;
@@ -1093,12 +1166,13 @@ for(const original of source){
     const roofBounds=fitted?.clipped&&fitted.contactBounds;
     const hasRoofBounds=roofBounds&&Number.isFinite(roofBounds.underside)&&
       Number.isFinite(roofBounds.top)&&roofBounds.underside<roofBounds.top;
-    const defaultLow=(ob||cal||valleyEntry||clinic||original.entry?.southRoom||b.campusArt?.interior||academic?.spec?.[0]==='moffitt'||academic?.spec?.[0]==='bancroft'||academic?.spec?.[0]==='wheeler')?top-.22:b.lift?offset.y+base:-Infinity;
+    const defaultLow=(arrival||b.physicsDoors||ob||cal||valleyEntry||clinic||original.entry?.southRoom||b.campusArt?.interior||academic?.spec?.[0]==='moffitt'||academic?.spec?.[0]==='bancroft'||academic?.spec?.[0]==='wheeler')?top-.22:b.lift?offset.y+base:-Infinity;
     store.add(climbBox(offset.x+x0+w/2,offset.z+z0+d/2,w/2,d/2,0,
       hasRoofBounds?offset.y+roofBounds.underside:defaultLow,hasRoofBounds?offset.y+roofBounds.top:top,
       'roof',{...sample,footprint,boundary}));
   }
   if(gallery||reviewed){
+    if(reviewed?.arrivalDoor)continue;
     // Reviewed shells retain the survey collision ring. Use the studied
     // north and west approaches instead of an arbitrary nearest road.
     const edge=reviewed&&b.name==='Latimer Hall'?6:reviewed&&b.name==='Pimentel Hall'?0:-1;
@@ -1118,6 +1192,7 @@ for(const original of source){
   // Slot 14 spans two non-collinear faces, each tessellated again by the roof.
   // Project each aperture onto each actual segment, not its nearest midpoint.
   const southCuts=academic?.berkeley?.kind==='mining'?[]:null;
+  if(arrival)openings.push(arrival.cut);
   if(valleyEntry)openings.push(...valleyEntry.holes);
   if(glade)openings.push(glade.opening);
   if(cal)openings.push(...cal.holes);
@@ -1143,9 +1218,9 @@ for(const original of source){
     storefront(outlet,{ground,box,glassSheet:glass,doorType:b.doorType,put:visualOnly?()=>{}:roofs.put,quad});
     // Mirror storefront's height gate and exclude display panels. Keep only
     // the fitted threshold, never a shop listing or its search position.
-    if(!visualOnly&&index<0&&!b.hidden&&!b.planOnly&&!b.private&&!b.lift&&!b.part&&
-       !outlet.front.displayOnly&&!outlet.planOnly&&!outlet.private&&
-       !/^(garage|overhead|loading|service|emergency|exit|private)$/i.test(
+    if(!visualOnly&&index<0&&!b.hidden&&!b.planOnly&&!b.lift&&!b.part&&
+       !outlet.front.displayOnly&&!outlet.planOnly&&
+       !/^(garage|overhead|loading)$/i.test(
          outlet.doorType??outlet.listing?.door??b.doorType??'')){
       const {a,c,nx,nz,yaw}=outlet.front;
       if(outlet.eave-ground(a,c)-.56>=2.45){
@@ -1216,7 +1291,7 @@ for(const original of source){
       // emit the usual continuous wall or a second set of window decals.
       const elevationArt=ring===rim[0]?b.campusArt:b.campusArt?.innerRingArt;
       if(elevationArt?.drawElevation&&!portal&&!spans?.length&&count[i]===1&&
-         elevationArt.drawElevation(b,{i,box,tri,quad,signs,x,z,u,v,l,base,top:point(vertexIndex)[1],parent,T,night:lighting.night})){
+         elevationArt.drawElevation(b,{i,box,tri,quad,signs,x,z,u,v,l,base,top:point(vertexIndex)[1],parent,T,night:lighting.night,offset,store:offset&&!visualOnly?parent.userData.climb:null})){
         vertexIndex++;
         return;
       }
@@ -1498,7 +1573,8 @@ for(const original of source){
         const pt=(t,y)=>[x+(u-x)*t+nx*.11,y,z+(v-z)*t+nz*.11];
         const bottom=base+3.95,top=wall-.82;
         const a=pt(.01,bottom),b0=pt(.99,bottom),c=pt(.99,top),d=pt(.01,top);
-        const w=cols/8,h=Math.max(1,levels-1)/8;
+        const towerSkin=stockStyle&&look.towerSkin;
+        const w=(towerSkin?Math.max(1,Math.round(l/1.75)):cols)/8,h=Math.max(1,levels-1)/8;
         // One cut for the full bank of windows. The frame texture masks
         // only the mullions and spandrels, regardless of storey count.
         if(top>bottom){
@@ -1706,7 +1782,15 @@ if(clinicHost){
   clinicFront(city,clinicHost,ground,offset,gladeDoor);
 }
 const doeHost=list.find(b=>b.entry?.id==='cal-doe-main');
-if(doeHost)gladeDoor(city,doeHost.entry,doeHost.landing,offset);
+if(doeHost){
+  const {entry,landing}=doeHost;
+  gladeDoor(city,entry,landing,offset);
+  const nx=Math.sin(entry.normal),nz=Math.cos(entry.normal);
+  const panel=doeAthena(city);
+  panel.rotation.y=entry.normal;
+  panel.position.set(entry.x+.22*nx,landing+3.43,entry.z+.22*nz);
+  registerCampusArt(panel,panel.name,[[entry.x+.32*nx,entry.z+.32*nz,1.18,landing]]);
+}
 const southHost=list.find(b=>b.name==='South Hall'&&b.entry?.id==='cal-south-main'&&
   b.rim.length===1&&b.rim[0].length===12&&b.x===-61.6&&b.z===79.8);
 if(southHost){
@@ -2220,7 +2304,7 @@ function drawBlock(parent,houses,segments,trees,sites,rails,key,cell,roadEnd){
        if(frame.home&&site.type==='bench'&&city.userData.doeWalkSeats?.some(([x,z])=>
          (x-site.x)**2+(z-site.z)**2<.35**2))continue;
        const store=offset?(parent.userData.climb??=createStore()):null;
-       site.draw(site,ground,{box,quad,tri,parent,put:roofs.put,addBench,lighting},store,offset);
+       site.draw(site,ground,{box,quad,tri,parent,put:roofs.put,addBench,lighting,bindVisitSlab},store,offset);
        continue;
      }
      const surfaces=monument(site.type,site.x,site.z,ground,{box,quad,tri,parent});
@@ -2264,6 +2348,7 @@ function drawBlock(parent,houses,segments,trees,sites,rails,key,cell,roadEnd){
    if(!b.lift&&!b.model&&!['court','hall','timber'].includes(b.design)&&
       (b.residential||['school','museum','library','station'].includes(b.kind)||b.kind==='bank'&&b.size>300)){
      b.styleInfo=buildingStyle(b,null,b.metadata);
+     if(b.kind==='school'||b.kind==='library')b.styleInfo.stockAcademic=true;
    }
    identifyLafayette(b,frame);
    if(!b.tenants?.length&&b.kind&&recipe(b.kind,b.style,b.name)){
@@ -2320,6 +2405,14 @@ function drawBlock(parent,houses,segments,trees,sites,rails,key,cell,roadEnd){
  if(cemetery)cemeteryMarkers(sites,grove?.shade||trees,shells,roads,inside,ground,(x,y,z,...rest)=>{
    g=group(x,z);box(x,y,z,...rest);
  });
+ pumaMarkers(frame,key,cell,roads,(x,z)=>{
+   g=group(x,z);
+   const y=ground(x,z);
+   if(!Number.isFinite(y)||y<=-96)return;
+   // One 1.5 m PVC marker and a small tag beside the survey line.
+   box(x,y+.72,z,.047,1.56,.047,0,'#dbdbcc');
+   box(x,y+1.36,z,.15,.081,.055,0,'#d6a44a');
+ });
  const drawPlant=globalThis.worldPreview?.plants?.plant||plant;
  for(const [x,z,habitat,mapped] of grove?.other||trees){
    g=group(x,z);
@@ -2340,10 +2433,11 @@ function drawBlock(parent,houses,segments,trees,sites,rails,key,cell,roadEnd){
  lighting.block(parent,shells,grove?.shade||trees,segments,sites,roads);
  roadEnd?.(15);
  parent.userData.posts=frontagePosts(shells);
- // Map only emitted thresholds. Use the rendered door, never the
+ // A staff or private label does not hide an opening. Map only
+ // emitted thresholds. Use the rendered door, never the
  // approach anchor, tower center or an unmounted facade descriptor.
  const miniDoor=d=>{
-   if(!d||d.planOnly||d.hidden||d.private||d.disabled||d.blocked||d.decorative||
+   if(!d||d.planOnly||d.hidden||d.disabled||d.blocked||d.decorative||
       d.infoOnly||d.displayOnly||d.sealed||d.fake||!Number.isFinite(d.x)||
       !Number.isFinite(d.z)||!Number.isFinite(d.normal))return;
    const width=d.length??d.width;
@@ -2352,8 +2446,8 @@ function drawBlock(parent,houses,segments,trees,sites,rails,key,cell,roadEnd){
  };
  for(const b of shells){
    const art=b.campusArt;
-   if(b.hidden||b.planOnly||art?.planOnly||b.private||art?.private||
-      /^(garage|overhead|loading|service|emergency|exit|private)$/i.test(b.doorType||''))continue;
+   if(b.hidden||b.planOnly||art?.planOnly||
+      /^(garage|overhead|loading)$/i.test(b.doorType||''))continue;
    for(const d of b.doors||[]){
      if(!d)continue;
      const visit=typeof art?.mapAt==='function'&&(art.entryId||art.tickEntry||d.id||d.primary);
@@ -2383,8 +2477,9 @@ function drawBlock(parent,houses,segments,trees,sites,rails,key,cell,roadEnd){
         !b.interiorDoors&&!b.tenants?.length&&!b.listing&&!b.booked&&!b.mountedFloor&&
         !d.id&&!d.entranceId&&!d.officeLobby&&!d.booked&&!d.listing&&!d.setEntranceProgress&&
         (b.detailTier==null||b.detailTier===4)&&
-        !/^(garage|overhead|loading|service|emergency|exit|private)$/i.test(b.doorType||''))
-       d.stock={levels:b.drawnLevels,eave:b.eave,seed:b.seed,roofSource:b.roofEvidence,
+        !/^(garage|overhead|loading|emergency|exit)$/i.test(b.doorType||''))
+       d.stock={levels:b.drawnLevels,eave:b.eave,seed:b.seed,roofSource:b.roofPhoto?.roofEvidence??b.roofEvidence,
+         fittingSource:b.roofPhoto?b.roofEvidence:undefined,
          use:b.metadata?.use||b.kind||(b.residential?'residential':'office')};
      return {
      mountedFloor:!!campusArt?.mapAt,x,z,radius,doors,rim,name,height,
@@ -2456,9 +2551,9 @@ const climb={near(x,z,r,visit){
 roads.habitatVersion=()=>hallRevision+roads.generation+roads.artGeneration+(frame.reviewRevision||0);
 const roofCells=new Map();
 let roofRevision;
-roads.indoorHabitat=(x,z,y,pad=0)=>{
+roads.indoorHabitat=(x,z,y,pad=0,vegetation=false)=>{
   const plan=roads.campusFloor(x,z,y);
-  if(plan)return !plan.outdoors;
+  if(plan&&(!vegetation||!plan.outdoors))return !plan.outdoors;
   if(!offset)return false;
   const revision=roads.habitatVersion();
   if(revision!==roofRevision||roofCells.size>512){
@@ -2473,9 +2568,13 @@ roads.indoorHabitat=(x,z,y,pad=0)=>{
     roofCells.set(key,roofs);
   }
   for(const q of roofs){
-    if(covers(q,X,Z,pad)&&surfaceOf(q,X,Z)>offset.y+y+1.5)return true;
+    if(!covers(q,X,Z,pad))continue;
+    // Low treads displace plants even though they are outdoor walkable surfaces.
+    const rise=surfaceOf(q,X,Z)-offset.y-y;
+    if(vegetation&&q.stair&&rise>=-.15)return true;
+    if(!plan&&rise>1.5)return true;
   }
   return false;
 };
-return {lighting,climb,frame,roadHeight:drawStreets.roadHeight,ground:walkingGround,blocked,slacklines,wildlife,lucas:garden.lucas,city,outer,roads,showGround,list,surfaceHalls,mapHalls,edgeOutlines,points,styles,defaults,history,rebuild,lightWindows,paths:data.paths};
+return {lighting,climb,frame,roadHeight:drawStreets.roadHeight,ground:walkingGround,blocked,slacklines,wildlife,lucas:garden.lucas,city,outer,roads,showGround,list,surfaceHalls,mapHalls,edgeShells,edgeOutlines,points,styles,defaults,history,rebuild,lightWindows,paths:data.paths};
 }

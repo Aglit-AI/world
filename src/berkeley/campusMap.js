@@ -43,7 +43,8 @@ export function campusAnchor(b){
  return anchor;
 }
 export function campusLayer(svg,buildings,project,frame=home){
- if(!buildings?.length)return ()=>{};
+ const bounds=frame!==home&&buildings?.walkMap&&buildings.walkBounds;
+ if(!buildings?.length&&!bounds)return ()=>{};
  // Remote streets typically start at (6000,6000), outside the campus
  // clip. Rebase the path and its bounds on the actual mounted plans.
  let x0=0,z0=0,rx=900,rz=900;
@@ -52,7 +53,11 @@ export function campusLayer(svg,buildings,project,frame=home){
   for(const building of buildings)for(const ring of building.rim)for(const [x,z] of ring){
    l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,z);b=Math.max(b,z);
   }
-  if(!Number.isFinite(l+r+t+b))return ()=>{};
+  // Street paint can stream before the first neighboring building.
+  if(!Number.isFinite(l+r+t+b)){
+   if(!bounds)return ()=>{};
+   l=bounds[0];t=bounds[1];r=l+bounds[2];b=t+bounds[3];
+  }
   x0=(l+r)/2;z0=(t+b)/2;rx=(r-l)/2;rz=(b-t)/2;
  }
  const origin=project(...frame.coords(x0,z0)),unit=1/(N*frame.span);
@@ -60,9 +65,8 @@ export function campusLayer(svg,buildings,project,frame=home){
  path.style.cssText='fill:#916467;fill-opacity:.72;stroke:#563f49;stroke-width:1.25;stroke-opacity:.85;fill-rule:evenodd;vector-effect:non-scaling-stroke;pointer-events:none';
  path.setAttribute('d',buildings.filter(b=>!undergroundName(b.name)).flatMap(b=>b.rim.map(r=>'M'+r.map(([x,z])=>(x-x0)+','+(z-z0)).join(' ')+'Z')).join(''));
  svg.append(path);
- // Only an explicitly bounded reviewed site supplies a walk overlay.
+ // Only an explicitly bounded site or mounted crossing supplies a walk overlay.
  // Reuse the compact painter in its own metre frame, once per mount.
- const bounds=frame!==home&&buildings.walkMap&&buildings.walkBounds;
  let walk;
  if(bounds){
   const [left,top,width,height]=bounds;

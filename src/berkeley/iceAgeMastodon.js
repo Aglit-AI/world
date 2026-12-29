@@ -1,6 +1,7 @@
 // Smithsonian Deep Time scenes 19 and 22, American mastodon composite.
 // Original study after the side and end views. No panorama pixels used.
 // Local X runs from pelvis to tusk tips. The deck top is the bone datum.
+import {t} from '../i18n.js';
 import * as T from 'three';
 import {miniature} from './miniatures.js';
 
@@ -65,7 +66,13 @@ function skeleton(group){
   bead(ridge,1.38,2.18,0,.32,.22,.31);
   bead(dark,1.58,2.3,0,.087,.14,.17);
   for(const x of [-1.79,.46,1.19])rod(iron,[x,0,0],[x,2.21,0],.024);
-  tag(bones.mesh(group),'skeleton');
+  return tag(bones.mesh(group),'skeleton');
+}
+
+export function mastodonFigure(){
+  const obj=skeleton(new T.Group());
+  obj.removeFromParent();
+  return {obj,free(){obj.geometry.dispose();obj.material.dispose()}};
 }
 
 export function iceAge(group,barrier,x,z,ice){
@@ -99,9 +106,9 @@ export function iceAge(group,barrier,x,z,ice){
     const ctx=c.getContext('2d');
     ctx.fillStyle='#17353a';ctx.fillRect(0,0,1024,224);
     ctx.fillStyle='#f8e9ca';ctx.font='bold 74px sans-serif';
-    ctx.fillText(ice.label,42,93,936);
+    ctx.fillText(t('museum.mastodon',ice.label),42,93,936);
     ctx.fillStyle='#e7b975';ctx.font='italic 44px serif';
-    ctx.fillText('Mammut americanum   ·   Composite',46,170,930);
+    ctx.fillText('Mammut americanum   ·   '+t('museum.mastodon.mount','Composite skeleton'),46,170,930);
     const map=new T.CanvasTexture(c);
     map.colorSpace=T.SRGBColorSpace;
     const sign=panel(face+'-label',0xffffff,.44,1.92,.42,.015,{map},side*(d/2-.008));

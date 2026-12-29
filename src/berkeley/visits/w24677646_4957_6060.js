@@ -2,7 +2,8 @@
 // Footprint and level entrance © OpenStreetMap contributors, https://www.openstreetmap.org/copyright
 // Boston Common Visitor Information Center, 139 Tremont St
 // OSM way 24677646, level 0 entrance 7965344691. BCMP p.115 existing view,
-// Meet Boston VIC_1 and Kyle Klein KKP_4697. Public information floor only.
+// Meet Boston VIC_1 and Kyle Klein KKP_4697. Existing pavilion footprint.
+import {bindVisitSlab} from '../terrain.js'
 import {G} from '../../core.js'
 import {addBench} from '../../benches.js'
 import {handmade} from '../handmade.js'
@@ -42,13 +43,15 @@ export function apply(data,frame,key,i,j){
   const outline=[[-4.21,-21.47],[4.21,-21.47],[4.21,-13.12],[porch,-13.12],[porch,back],
     ...front.slice(1),[-porch,back],[-porch,-13.12],[-4.21,-13.12]]
   const ring=outline.map(p=>world(...p))
-  const inside=(x,z)=>z>=back&&z<0&&Math.abs(x)<=(z<=-1.74?half:porch)
   const apron=(x,z)=>Math.abs(x)<=porch&&z>=0&&z<=end
   const door={id:id+'-parkman',x:ox,z:oz,normal:yaw,length:2*clear,width:2*clear,primary:true,glazedEntry:true}
   // Stand in front of the lowest ledge, clear of brochure pockets. The
   // return target stays on the actual hinge line, never on the apron.
   const counterZ=-7.18,pocketZ=counterZ+.53,standZ=pocketZ+.81
-  const plan={building:id,id:'G',floorLabel:'Ground floor',revision:4,estimated:true,partial:true,y:0,
+  // Static parcel data is shared. Each block build owns its own controller,
+  // collision and map rows, terrain sampler, seating and geometry handles.
+  function createSession(){
+  const plan={building:id,id:'G',floorLabel:'Ground floor',revision:6,y:0,
     source:'https://www.meetboston.com/plan/visitor-center/',
     rooms:[{id:'information',name:'Visitor information',kind:'hall',x:-half,z:back,w:2*half,d:-back,visitRings:[front]}],
     features:[{id:door.id,name:'Parkman Plaza',kind:'exit',publicEntry:true,outdoors:true,x:0,z:0,to:[]},
@@ -92,7 +95,7 @@ export function apply(data,frame,key,i,j){
     {id:id+'-water',kind:'water',name:'Bubbler and bottle refill',x:-9.75,z:-4.95,to:[]},
     {id:id+'-sculpture-view',kind:'art',name:'Parkman sculpture viewpoint',x:14.74,z:16.03,to:[]},
     {id:id+'-seat',kind:'service',name:'Granite seating',x:4.02,z:22.3,to:[]})
-  // Public water nodes, separate from the unlocated indoor toilets.
+  // Exterior drinking water nodes, independent of the indoor washrooms.
   const water=[[42.3553786,-71.0639111],[42.3553765,-71.0638922]].map(p=>local(...frame.position(...p)))
   const curb=[[5.8,19.1],[5.5,20],[5.3,20.9],[5.3,23.7],[5.4,24.7],[5.8,25.6]]
   for(const [x,z] of water)plan.furniture.push([x,z,.56,.48])
@@ -130,8 +133,98 @@ export function apply(data,frame,key,i,j){
   for(let n=-5;n<=5;n++)box(n,-6.11,.002,.012,.004,8.62,stone)
   for(let n=2;n<=10;n++)box(0,-n,.002,11.85,.004,.012,stone)
   for(let n=0;n<31;n++)box(0,-.1-n*.2,.005,.22,.009,.193,n%3?'#a05641':'#994c39')
-  // Separate public counter hall from the untraced staff and service areas.
-  box(0,back,1.56,12.04,4.44,.19,plaster,true)
+  // BCMP 115–117 establishes public facilities and ranger use, not their
+  // exact fit. Inferred single level bounded by OSM link and rear pavilion.
+  const rearRooms=[]
+  function room(key,name,x,z,w,d,kind='room'){
+    const r={id:key,name,x,z,w,d,kind,confidence:'inferred'}
+    rearRooms.push(r);plan.rooms.push(r)
+  }
+  room('link','Passage',-porch,-13.12,2*porch,2.64,'hall')
+  room('hall','Restroom hall',-1.16,-17.5,2.32,4.38,'hall')
+  room('west','Restroom 1',-4.21,-17.5,3.05,4.38,'restroom')
+  room('east','Restroom 2',1.16,-17.5,3.05,4.38,'restroom')
+  room('rangers','Ranger Station',-4.21,-21.47,5.94,3.97)
+  room('supply','Supplies',1.73,-21.47,2.48,3.97)
+  const rearAt=(x,z)=>rearRooms.find(r=>x>=r.x-1e-6&&x<=r.x+r.w+1e-6&&z>=r.z-1e-6&&z<=r.z+r.d+1e-6)
+  const inside=(x,z)=>!!rearAt(x,z)||z>=back&&z<0&&Math.abs(x)<=(z<=-1.74?half:porch)
+  function opening(key,x,z,w,d){
+    plan.doors.push([x,z,w,d]);plan.doorIds.push(id+'-'+key)
+  }
+  opening('link',0,back,1.52,0)
+  opening('passage',0,-13.12,2.32,0)
+  const slides=[]
+  function slider(key,x,z,side=false){
+    const w=1.12
+    opening(key,x,z,side?0:w,side?w:0)
+    const row=[x,0,z,side?.072:w,2.29,side?w:.072]
+    slides.push({row,x,z,side,hit:null,mesh:null})
+  }
+  // Pocket strips are split into two skins along travel. The opaque
+  // privacy leaf moves between them and never sweeps a user's approach.
+  function partition(key,x,z,side,L,R){
+    const at=t=>side?[x,z+t]:[x+t,z]
+    function piece(a,b,h,d,y,v=0){
+      const [u,t]=at((a+b)/2)
+      box(u+(side?v:0),t+(side?0:v),y,side?d:b-a,h,side?b-a:d,cream,true)
+    }
+    piece(L,-1.72,3.68,.18,1.84)
+    for(const a of sides)piece(-1.72,-.56,2.3,.04,1.15,.07*a)
+    piece(.56,R,3.68,.18,1.84)
+    piece(-1.72,.56,1.38,.18,2.99)
+    slider(key,x,z,side)
+  }
+  for(const k of sides){
+    box(k*3.39,back,1.86,5.26,3.72,.19,plaster,true)
+    box(k*1.62,-13.12,1.84,.92,3.68,.18,cream,true)
+    partition(k<0?'west':'east',k*1.16,-14.69,true,-2.81,1.48)
+  }
+  box(0,back,3.04,1.52,1.36,.19,plaster,true)
+  partition('rangers',0,-17.5,false,-4.03,4.03)
+  partition('supply',1.73,-19.03,true,-2.26,1.44)
+  box(0,-11.8,-.11,4.18,.22,2.64,'#b6ad9d',true)
+  box(0,-17.295,-.11,8.42,.22,8.35,'#c9c6bd',true)
+  box(0,-19.44,.003,3.22,.006,2.74,'#566b67')
+  for(const k of sides){
+    const label=k<0?'Restroom 1':'Restroom 2'
+    plan.features.push({id:id+(k<0?'-wc1':'-wc2'),kind:'restroom',name:label,x:k*2.43,z:-14.73,to:[]})
+    // Vanity, backsplash, mirror, drying station and wall-mounted pan.
+    box(k*3.73,-14.47,.81,.57,.18,1.35,stone,true)
+    box(k*3.93,-14.47,.39,.16,.78,1.21,framePaint)
+    box(k*3.72,-14.47,.904,.32,.008,.57,'#76898c')
+    box(k*3.9,-14.47,1,.044,.2,.044,metal)
+    box(k*3.82,-14.47,1.09,.18,.035,.04,metal)
+    box(k*3.99,-14.47,1.62,.035,.91,1.14,'#9fb9bc')
+    box(k*3.95,-15.66,1.08,.16,.48,.37,metal,true)
+    box(k*2,-16.99,.52,.58,1.04,.29,cream,true)
+    box(k*2,-16.52,.29,.47,.36,.65,'#faf7ee',true)
+    box(k*2,-16.49,.477,.29,.014,.4,'#747a76')
+    box(k*2,-17.29,.86,1.26,.045,.05,metal,true)
+    box(k*1.36,-16.72,.86,.05,.045,1.04,metal,true)
+    for(let n=0;n<6;n++)box(k*2.64,-13.56-n*.66,.0015,2.74,.003,.012,'#857f74')
+    for(let n=0;n<4;n++)box(k*(1.53+n*.68),-15.32,.001,.012,.002,4.12,'#857f74')
+    box(k*1.056,-13.72,1.6,.025,.27,.28,framePaint)
+  }
+  box(-2.87,-20.22,.37,2.1,.74,.76,null,true)
+  box(-2.87,-20.22,.71,2.1,.06,.76,oak)
+  for(const k of sides)box(-2.87+k*.92,-20.22,.34,.10,.68,.68,framePaint)
+  box(-2.74,-20.31,.91,.055,.34,.07,metal)
+  box(-2.74,-20.31,1.16,.58,.35,.065,ink)
+  box(-3.53,-20.1,.765,.38,.05,.27,cream)
+  box(-2.82,-19.29,.23,.62,.46,.56,null,true)
+  box(-2.82,-19.29,.41,.62,.1,.56,framePaint)
+  for(const k of sides)box(-2.82+k*.245,-19.29,.18,.05,.36,.49,oak)
+  for(const x of [2.82]){
+    box(x,-18.005,1,1.49,2,.54,null,true)
+    for(const k of sides)box(x+k*.72,-18.005,1,.05,2,.54,oak)
+    for(let j=0;j<5;j++){
+      box(x,-18.005,.09+j*.45,1.39,.05,.54,oak)
+      for(let n=0;n<3;n++)box(x-.45+n*.45,-18.005,.26+j*.45,.39,.29,.46,
+        [cream,framePaint,stone][(j+n)%3])
+    }
+  }
+  for(const [x,z] of [[-3.115,-21.38],[3.115,-21.38]])plan.glazingLines.push([x-.535,z,x+.535,z])
+
   for(const k of sides){
     box(k*5.93,-6.11,1.56,.18,4.44,8.74,plaster,true)
     box(k*2,-.87,1.56,.18,4.44,1.74,plaster,true)
@@ -147,7 +240,7 @@ export function apply(data,frame,key,i,j){
     }
     plan.glazingLines.push([k*porch,-1.74,k*4.94,-1.74])
     for(const x of [2.09,3.04,3.99,4.94,5.96])box(k*x,-1.7,1.86,.095,3.72,.31,framePaint)
-    // Non-public rear volume. No inferred interior doors.
+    // Original rear pavilion and the connecting walls.
     for(const [x,z,w,d] of [[2,-11.8,.18,2.64],[4.12,-17.295,.18,8.35],[3.15,-13.12,2.12,.18]])
       box(k*x,z,1.39,w,4.78,d,plaster,true,false)
     box(k*4.02,-13.03,1.84,.12,3.68,.15,framePaint)
@@ -190,7 +283,7 @@ export function apply(data,frame,key,i,j){
     if(!k)continue
     box(k*1.26,-7.32,1.28,.1,.38,.12,metal)
     box(k*1.26,-7.32,1.47,.51,.33,.062,ink)
-    for(let j=0;j<17;j++)box(k*3.29,-10.35,.11+j*.206,5.22,.201,.072,j%3?oak:'#976445')
+    for(let j=0;j<17;j++)box(k*3.34,-10.35,.11+j*.206,5.04,.201,.072,j%3?oak:'#976445')
     box(k*2.39,-10.26,2,2.08,1.2,.08,ink)
     for(let n=0;n<5;n++)box(k*2.39,-10.21,1.54+n*.23,1.96,.23,.02,
       ['#455866','#667d89','#e2af83','#d2b495','#748f9d'][n])
@@ -218,32 +311,75 @@ export function apply(data,frame,key,i,j){
     }
   }
   plan.furniture.push([0,counterZ+.0775,5.12,1.115])
-  box(0,-10.32,1.25,1.34,2.5,.105,framePaint)
-  box(0,-10.24,1.35,.86,1.45,.07,ink)
+  for(const k of sides)box(k*.794,-10.36,1.18,.068,2.36,.08,framePaint)
   // Swing the glazed pair outwards. Each short contact follows the same
   // pivot as its pane. Fully open before reaching either swept sector.
   const leaves=sides.map(k=>({k,rows:[],hits:[],group:null}))
   const opened=obstacles.slice()
+  let attachSlide,attachPair,paired=false
   for(const leaf of leaves)for(let n=0;n<10;n++){
     // The pair of pulls projects beyond the stile at the ninth sample.
     const size=n===8?.216:.108
     const row=[0,0,0,size,2.39,size]
-    obstacles.push(row);leaf.rows.push(row)
-    opened.push([leaf.k*clear,0,(n+.5)*clear/10,size,2.39,size])
+    leaf.rows.push(row)
   }
-  const reviewObstacles=()=>leaves.every(p=>p.hits.length===10&&p.hits.every(Boolean)&&p.group?.parent)?opened:obstacles
+  // A sill is still a real opening when a moving part is deferred.
+  // Only mounted hardware participates in live and review obstacle lists.
+  const reviewObstacles=()=>opened
   const solid=blocks.filter(p=>p.y+p.h/2>0&&p.y-p.h/2<2)
-  const lights=[[-2,-4],[2,-4],[-2,-8],[2,-8],[0,-.81]]
+  const lights=[[-2,-4],[2,-4],[-2,-8],[2,-8],[0,-.81],[0,-11.8],[0,-15.4],[-2.68,-15.21],[2.68,-15.21],[-1.35,-19.61],[2.85,-19.39]]
   const edges=new Set(ring.map((_,i)=>i))
   let floor,ground,angle=0,origin
+  let updated=0
   function tickEntry(px,pz){
-    // Ignore pedestrians passing behind the solid side returns. The
-    // entire swing plus a standing visitor lies in the full-open zone.
-    const [u,v]=local(px,pz)
+    if(!origin||!G.player?.pos||!attachSlide||!attachPair)return
+    const now=performance.now(),dt=Math.min(.09,Math.max(0,(now-updated)/1000))
+    updated=now
+    const pos=G.player?.pos
+    const [u,v]=local(pos.x-origin.x,pos.z-origin.z)
+    const h=pos.y-origin.y-floor
+    if(!Number.isFinite(u+v+h))return
+    const active=h<2.39&&h+1.85>0,r=(G.player?.shape?.r??.4)+.012
+    for(const p of slides){
+      const across=p.side?v-p.z:u-p.x,depth=Math.abs(p.side?u-p.x:v-p.z)
+      const axis=p.side?2:0,center=p.side?p.z:p.x,from=p.row[axis]-center
+      const goal=active&&Math.abs(across)<1.08&&depth<1.62?-1.13:0
+      const safe=(a,b)=>!active||Math.hypot(Math.max(0,Math.min(a,b)-.56-across,across-Math.max(a,b)-.56),
+        Math.max(0,depth-.036))>r
+      let next=from
+      if(!p.mesh){
+        next=[goal,from,-1.13,0].find(q=>safe(q,q))
+        if(next===undefined)continue
+      }
+      else{
+        const q=from+Math.sign(goal-from)*Math.min(Math.abs(goal-from),dt*2.64)
+        if(safe(from,q))next=q
+      }
+      p.row[axis]=center+next
+      const [x,,z]=p.row
+      if(!p.mesh)attachSlide(p)
+      p.mesh.position.set(x,0,z)
+      if(p.hit){
+        const [a,b]=world(x,z)
+        p.hit.x=origin.x+a;p.hit.z=origin.z+b
+      }
+    }
     const across=Math.max(0,Math.min(1,(2.06-Math.abs(u))/.58))
-    const t=Number.isFinite(v)?across*Math.max(0,Math.min(1,(3.8-Math.abs(v))/1.9)):0
-    const a=t*t*(3-2*t)*Math.PI/2
-    if(a===angle&&leaves[0].rows[0][0])return
+    const t=active?across*Math.max(0,Math.min(1,(3.8-Math.abs(v))/1.9)):0
+    const want=t*t*(3-2*t)*Math.PI/2
+    // Test the complete sector including the projecting paired pulls.
+    const safe=(a,b)=>!active||leaves.every(({k})=>{
+      const x=clear-k*u,lo=Math.min(a,b),hi=Math.max(a,b),theta=Math.atan2(v,x)
+      if(theta>=lo&&theta<=hi&&Math.hypot(x,v)<clear+r+.154)return false
+      for(const f of [lo,hi]){
+        const c=Math.cos(f),s=Math.sin(f),l=Math.max(0,Math.min(clear,x*c+v*s))
+        if(Math.hypot(x-l*c,v-l*s)<r+.154)return false
+      }
+      return true
+    })
+    const a=paired?(safe(angle,want)?want:angle):
+      [want,angle,Math.PI/2,0].find(q=>safe(q,q))
+    if(a===undefined||paired&&a===angle)return
     angle=a
     for(const leaf of leaves){
       if(leaf.group)leaf.group.rotation.y=leaf.k*a
@@ -257,8 +393,8 @@ export function apply(data,frame,key,i,j){
         }
       })
     }
+    if(!paired){attachPair();paired=true}
   }
-  tickEntry(...world(0,10))
   const grid=[],xs=[-porch,-1,-.11,.11,1,porch]
   function outY(x,z){
     const i=Math.max(0,Math.min(4,xs.findLastIndex(v=>v<=x)))
@@ -273,13 +409,14 @@ export function apply(data,frame,key,i,j){
       light:{kind:'lamp',position:[x,n===4?2.87:3.16,z],floorId:'G',color:'#ffe9c4',control:'always',groupId:id}}))],
     blockedAt(px,pz){
       const [x,z]=local(px,pz)
-      if(x>=-9&&x<=6.3&&z>=-6.3&&z<=26)for(const q of siteContacts){
+      if(x>=-13.5&&x<=6.3&&z>=-7&&z<=26)for(const q of siteContacts){
         const a=x-q.x,b=z-q.z
         if(Math.abs(q.C*a-q.S*b)<q.w/2&&Math.abs(q.S*a+q.C*b)<q.d/2)return true
       }
       if(Math.abs(x)>6.25||z< -21.65||z>.99)return false
+      if(slides.some(({row:r,mesh})=>mesh&&Math.abs(x-r[0])<r[3]/2&&Math.abs(z-r[2])<r[5]/2))return true
       if(solid.some(p=>Math.abs(x-p.x)<p.w/2&&Math.abs(z-p.z)<p.d/2)||
-        leaves.some(p=>p.rows.some(r=>Math.abs(x-r[0])<r[3]/2&&Math.abs(z-r[2])<r[5]/2)))return true
+        paired&&leaves.some(p=>p.rows.some(r=>Math.abs(x-r[0])<r[3]/2&&Math.abs(z-r[2])<r[5]/2)))return true
       return !inside(x,z)&&!apron(x,z)&&within(ring,px,pz)
     },
     walkAt(px,pz){
@@ -293,11 +430,12 @@ export function apply(data,frame,key,i,j){
       const [x,z]=local(px,pz)
       if(floor==null||!inside(x,z))return
       const h=y+ground(ox,oz)-floor
-      if(h>=-.45&&h<H)return {name,plans,id:'G',room:'Visitor information',x,z,planAngle:-yaw,obstacles,reviewObstacles,outline:true}
+      if(h>=-.45&&h<H)return {name,plans,id:'G',room:rearAt(x,z)?.name??'Visitor information',x,z,planAngle:-yaw,obstacles,reviewObstacles,outline:true}
     },
     interior(host,k){
       const {parent,T,offset,store,box:put,tri}=k
-      origin=offset;ground=k.ground
+      origin=store?offset:null;ground=k.ground
+      bindVisitSlab(ground,parent,[ox,oz,c,s],[[-porch,porch,-back,13.12],[-4.21,4.21,13.12,21.47]])
       let high=ground(ox,oz)
       for(let z=back;z<0;z+=.5)for(let x=-6;x<=6;x+=.5)
         if(inside(x,z))high=Math.max(high,ground(...world(x,z)))
@@ -312,22 +450,47 @@ export function apply(data,frame,key,i,j){
       }
       function contact(a,c,w,d,turn,lo,hi,kind='smooth',opts={}){
         if(!store||!offset)return
-        return store.add(k.solid(offset.x+a,offset.z+c,w/2,d/2,turn,
-          offset.y+y+lo,offset.y+y+hi,kind,opts))
+        const shape=k.solid(offset.x+a,offset.z+c,w/2,d/2,turn,
+          offset.y+y+lo,offset.y+y+hi,kind,opts)
+        const added=store.add(shape)
+        return added&&Number.isFinite(added.x)?added:shape
       }
       for(const p of blocks)contact(...world(p.x,p.z),p.w,p.d,yaw,p.y-p.h/2,p.y+p.h/2,
-        p.y<=0||p.y>H?'roof':'smooth',Math.abs(p.z)<.2?{noGrip:true}:{})
+        p.y+p.h/2<=0||p.y>H?'roof':'smooth',{noGrip:true})
       host.doors.push({...door,y,thresholdDepth:end})
       const root=new T.Group()
       root.position.set(ox,y,oz);root.rotation.y=yaw;parent.add(root)
       const weather=G.sys.rainCovers??=new Map()
-      weather.set(root,[{x:0,z:-6.11,w:12.04,t:8.74,bottom:-.24,top:cap},
-        {x:0,z:-.87,w:4.18,t:1.74,bottom:-.25,top:cap}])
+      const covers=[{x:0,z:-6.11,w:12.04,t:8.74,bottom:-.24,top:cap},
+        {x:0,z:-.87,w:4.18,t:1.74,bottom:-.25,top:cap},
+        {x:0,z:-11.8,w:4.18,t:2.64,bottom:-.24,top:cap},
+        {x:0,z:-17.295,w:8.42,t:8.35,bottom:-.24,top:cap}]
+      const signage=[]
+      const benches=[]
+      function queueBench(...args){benches.push(args)}
+      function registerCover(){
+        parent.removeEventListener('added',registerCover)
+        weather.set(root,covers)
+        for(const args of benches)addBench(...args)
+        benches.length=0
+      }
+      parent.addEventListener('added',registerCover)
       const pane=new T.PlaneGeometry(),bar=new T.BoxGeometry()
       const glass=new T.MeshStandardMaterial({color:0x789695,transparent:true,opacity:.34,roughness:.14,depthWrite:false,side:T.DoubleSide})
       glass.forceSinglePass=true
       const trim=new T.MeshStandardMaterial({color:0x333838})
       const glow=new T.MeshStandardMaterial({color:0xffedd3,emissive:0xffe0a5,emissiveIntensity:1.25})
+      parent.addEventListener('removed',function retire(){
+        parent.removeEventListener('added',registerCover)
+        parent.removeEventListener('removed',retire)
+        weather.delete(root)
+        for(const p of slides){p.mesh=null;p.hit=null}
+        for(const leaf of leaves){leaf.group=null;leaf.hits=[]}
+        paired=false;attachSlide=attachPair=origin=null
+        for(const p of root.children)if(p.isLight)p.dispose?.()
+        // disposeGroup retires mesh geometries after parent removal.
+        for(const item of [glass,trim,glow,...signage])item.dispose()
+      })
       function mesh(host,geo,mat,x,h,z,w,r,d=1){
         const m=new T.Mesh(geo,mat)
         m.position.set(x,h,z);m.scale.set(w,r,d);host.add(m)
@@ -370,25 +533,59 @@ export function apply(data,frame,key,i,j){
         }
         slab(x,z,h-.011,.022,.022,.18,oak)
       }
-      const pos=G.player?.pos
-      if(pos&&offset)tickEntry(pos.x-offset.x,pos.z-offset.z)
-      for(const leaf of leaves){
-        const g=leaf.group=new T.Group(),x=-leaf.k*clear/2
-        g.position.set(leaf.k*clear,0,0);g.rotation.y=leaf.k*angle;root.add(g)
-        mesh(g,pane,glass,x,1.2,0,clear-.1,2.26)
+      attachSlide=p=>{
+        const [x,,z,w,h,d]=p.row
+        const g=p.mesh=new T.Group()
+        g.position.set(x,0,z);root.add(g)
+        mesh(g,bar,trim,0,h/2,0,w,h,d)
         for(const k of sides){
-          mesh(g,bar,trim,x+k*(clear/2-.025),1.2,0,.05,2.26,.052)
-          mesh(g,bar,trim,x,1.2+k*1.16,0,clear,.06,.052)
+          mesh(g,bar,glow,p.side?k*.037:0,1.58,p.side?0:k*.037,p.side?.002:.23,.044,p.side?.23:.002)
+          mesh(g,bar,trim,p.side?k*.038:.44,1.06,p.side?.44:k*.038,p.side?.004:.038,.29,p.side?.038:.004)
         }
-        mesh(g,bar,trim,x,1,0,clear,.054,.075)
-        mesh(g,bar,trim,x,1.68,0,clear,.054,.075)
-        mesh(g,bar,trim,x,1.2,0,.043,2.27,.066)
-        for(const side of sides){
-          const pull=-leaf.k*(clear-.13)
-          mesh(g,bar,trim,pull,1.08,side*.089,.035,.34,.034)
-          for(const h of [.925,1.235])mesh(g,bar,trim,pull,h,side*.06,.035,.035,.062)
+        p.hit=contact(...world(x,z),w,d,yaw,0,h,'smooth',{noGrip:true,sweepRadius:1.86})
+        const q=p.row.slice()
+        q[p.side?2:0]=(p.side?p.z:p.x)-1.13
+        obstacles.push(p.row);opened.push(q)
+        plans[0]={...plan}
+      }
+      if(offset){
+        const [a,b]=world(-2.82,-19.29)
+        queueBench(parent,new T.Matrix4().makeRotationY(yaw+Math.PI)
+          .scale(new T.Vector3(.62/2.78,.46/.52,1)).setPosition(a,y,b),offset,{get inside(){
+            const pos=G.player?.pos
+            if(!pos)return false
+            const [x,z]=local(pos.x-offset.x,pos.z-offset.z)
+            if(rearAt(x,z)?.id!=='rangers')return false
+            const h=pos.y-offset.y-y
+            if(G.player.seat?.bench)return Math.abs(h)<.8&&Math.abs(x+2.82)<.32&&Math.abs(z+19.29)<.30
+            return Math.abs(h)<.17&&Math.abs(x+2.82)<.96&&z> -19.18&&z< -18.05
+          }})
+      }
+
+      attachPair=()=>{
+        for(const leaf of leaves){
+          const g=leaf.group=new T.Group(),x=-leaf.k*clear/2
+          g.position.set(leaf.k*clear,0,0);g.rotation.y=leaf.k*angle;root.add(g)
+          mesh(g,pane,glass,x,1.2,0,clear-.1,2.26)
+          for(const k of sides){
+            mesh(g,bar,trim,x+k*(clear/2-.025),1.2,0,.05,2.26,.052)
+            mesh(g,bar,trim,x,1.2+k*1.16,0,clear,.06,.052)
+          }
+          mesh(g,bar,trim,x,1,0,clear,.054,.075)
+          mesh(g,bar,trim,x,1.68,0,clear,.054,.075)
+          mesh(g,bar,trim,x,1.2,0,.043,2.27,.066)
+          for(const side of sides){
+            const pull=-leaf.k*(clear-.13)
+            mesh(g,bar,trim,pull,1.08,side*.089,.035,.34,.034)
+            for(const h of [.925,1.235])mesh(g,bar,trim,pull,h,side*.06,.035,.035,.062)
+          }
+          leaf.hits=leaf.rows.map(r=>contact(...world(r[0],r[2]),r[3],r[5],yaw,0,r[4],'smooth',{noGrip:true,sweepRadius:2.4}))
         }
-        leaf.hits=leaf.rows.map(r=>contact(...world(r[0],r[2]),r[3],r[5],yaw,0,r[4],'smooth',{noGrip:true,sweepRadius:2.4}))
+        for(const leaf of leaves)leaf.rows.forEach((row,n)=>{
+          obstacles.push(row)
+          opened.push([leaf.k*clear,0,(n+.5)*clear/10,row[3],2.39,row[5]])
+        })
+        plans[0]={...plan}
       }
       const vertex=(i,j)=>{
         const [a,c]=world(xs[i],end*j/16)
@@ -397,7 +594,14 @@ export function apply(data,frame,key,i,j){
       for(let n=0;n<5;n++)for(let j=0;j<16;j++){
         const a=vertex(n,j),b=vertex(n,j+1),c=vertex(n+1,j+1),d=vertex(n+1,j)
         const tile=n===2?(j%2?'#9f5040':'#a95a42'):(j+n)%2?'#c4beb2':'#c9c3bb'
-        tri(a,b,c,tile);tri(a,c,d,tile)
+        if(n!==2){tri(a,b,c,tile);tri(a,c,d,tile)}
+        else{
+          // Cut brick and mortar out of the same two triangular planes.
+          const mix=(p,q,t)=>p.map((x,i)=>x+(q[i]-x)*t)
+          const l=mix(a,b,.047),r=mix(d,c,.047),m=mix(a,c,.047)
+          tri(a,l,m,stone);tri(a,m,r,stone);tri(a,r,d,stone)
+          tri(l,b,c,tile);tri(l,c,m,tile);tri(m,c,r,tile)
+        }
       }
       contact(...world(0,end/2),2*porch,end,yaw,Math.min(...grid.flat())-y-.2,
         Math.max(...grid.flat())-y,'roof',{sampleTop:(a,c)=>offset.y+outY(...local(a-offset.x,c-offset.z))})
@@ -458,10 +662,16 @@ export function apply(data,frame,key,i,j){
         if(j===3&&offset){
           const matrix=new T.Matrix4().makeRotationY(turn)
             .scale(new T.Vector3((w-.01)/2.78,.434/.52,1)).setPosition(a,base,b)
-          addBench(parent,matrix,offset)
+          queueBench(parent,matrix,offset,{get inside(){
+            const pos=G.player?.pos
+            if(!pos)return false
+            const [u,v]=local(pos.x-offset.x,pos.z-offset.z),h=pos.y-offset.y-base
+            if(Math.abs(v-Z)>1.22)return false
+            if(G.player.seat?.bench)return Math.abs(u-X)<.27&&Math.abs(h)<.83
+            return X-u>.26+(G.player.shape?.r??.4)&&X-u<1.52&&Math.abs(h)<.23
+          }})
         }
       }
-      const signage=[]
       // VIC_1 shows the display on this wall. The on-screen diagram is
       // an in-game guide derived from this visit, not archival imagery.
       {
@@ -476,7 +686,7 @@ export function apply(data,frame,key,i,j){
           ctx.closePath();ctx.fillStyle=color;ctx.fill()
         }
         for(const r of rings)region(r,'#e9dcc1')
-        region(front,'#89cabb')
+        region(outline,'#89cabb')
         ctx.strokeStyle='#b64c31';ctx.lineWidth=4;ctx.lineJoin='round'
         ctx.beginPath();ctx.moveTo(X(0),Z(-4));ctx.lineTo(X(0),Z(9.23))
         for(const r of paths[2].rows)ctx.lineTo(X((r[1][0]+r[2][0])/2),Z((r[1][1]+r[2][1])/2))
@@ -588,12 +798,36 @@ export function apply(data,frame,key,i,j){
         const light=new T.PointLight(0xffe9c4,n===4?6:10,5,2)
         light.position.set(x,h-.11,z);root.add(light)
       })
-      pane.addEventListener('dispose',()=>weather.delete(root))
-      root.addEventListener('removed',()=>{
-        weather.delete(root)
-        for(const p of leaves)if(p.group?.parent===root){p.group=null;p.hits=[]}
-        for(const item of [glass,pane,trim,bar,glow,...signage])item.dispose()
+      if(parent.parent)registerCover()
+    }}
+  return {art,rings,water}
+  }
+
+  // streets builds the replacement off-scene. Failed candidates receive
+  // 'removed' without 'added'. Never expose their heights, rows or meshes.
+  const template=createSession()
+  const {rings,water}=template
+  let live=null
+  const art={...template.art,
+    tickEntry(x,z){live?.tickEntry(x,z)},
+    blockedAt(x,z){return live?.blockedAt(x,z)??false},
+    walkAt(x,z){return live?.walkAt(x,z)},
+    mapAt(x,z,y){return live?.mapAt(x,z,y)},
+    interior(host,k){
+      const next=createSession().art,parent=k.parent
+      function accept(){
+        parent.removeEventListener('added',accept)
+        live=next
+        next.tickEntry(ox,oz)
+      }
+      parent.addEventListener('removed',function release(){
+        parent.removeEventListener('added',accept)
+        parent.removeEventListener('removed',release)
+        if(live===next)live=null
       })
+      next.interior(host,k)
+      if(parent.parent)accept()
+      else parent.addEventListener('added',accept)
     }}
   // Limit the late-outline mask to this mounted, matched four-part parcel.
   ;(data.artFootprints??=[]).push((x,z)=>Math.abs(x-ox)<24&&Math.abs(z-oz)<24&&within(ring,x,z))
@@ -602,7 +836,12 @@ export function apply(data,frame,key,i,j){
     if(old?.(x,z))return true
     if(Math.abs(x-ox)>33||Math.abs(z-oz)>33)return false
     const [a,b]=local(x,z)
-    return within(outline,a,b)||rings.some(r=>within(r,a,b))
+    if(within(outline,a,b)||rings.some(r=>within(r,a,b)))return true
+    // Keep the small trunk radius off the entrance and seat edge even
+    // when the candidate center lies just beyond the paving triangle.
+    if(Math.abs(a)<=porch+.13&&b>=-.16&&b<=end+.13)return true
+    if(Math.abs(a-5.3)<.38&&b>=20.77&&b<=23.83)return true
+    return water.some(([u,v])=>Math.abs(a-u)<.4&&Math.abs(b-v)<.36)
   }
   const consumed=new Set(partsAt.slice(1))
   for(const cell of cells)if(cell.houses.some(h=>consumed.has(h)))cell.houses=cell.houses.filter(h=>!consumed.has(h))

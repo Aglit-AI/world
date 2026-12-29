@@ -6,7 +6,7 @@ import {entryInside} from './entryFit.js';
 
 // A fitted bay, never a claim about the actual internal plan.
 export function stockEntry(host,door,coords,ground){
-  const {x,z,normal,stockSill:floor,stock:{levels,eave,use,seed,roofSource}}=door;
+  const {x,z,normal,stockSill:floor,stock:{levels,eave,use,seed,roofSource,fittingSource}}=door;
   if(!Number.isInteger(levels)||levels<1||levels>200||!Number.isFinite(eave+floor+normal)||
      !host.rim?.length||host.rim.reduce((n,r)=>n+r.length,0)>512)return;
   const pitch=Math.min(6,(eave-floor-.12)/levels);
@@ -26,7 +26,7 @@ export function stockEntry(host,door,coords,ground){
   const {depth,half}=layout;
   const id='stock-'+coords.map(v=>v.toFixed(6)).join(',');
   const name=host.name||'Interior';
-  const inference={buildingId:id,revision:2,coverageTier:roofSource?.coverageTier??3,layoutTier:3,layout,roofSource,
+  const inference={buildingId:id,revision:2,coverageTier:3,scope:'interior',layoutTier:3,layout,roofSource,fittingSource,
     basis:'footprint and fitted entrance',trainingEligible:false};
   return {stock:true,inference,ordinaryShell:true,inferred:true,site,name,floor,depth,half,
     yaw:normal-Math.PI/2,outward:normal,offset:.8,radius:1,ceiling:pitch,
@@ -42,7 +42,7 @@ function assemble({origin,floor,site,yaw,id,name,depth,half,pitch,levels,install
   const [a,b]=site(0),base=origin.y+floor,angle=yaw-Math.PI/2;
   group.position.set(origin.x+a,base,origin.z+b);
   group.rotation.y=angle;
-  group.name='Estimated interior';
+  group.name='Interior';
   const flags={estimated:true,detailTier:4,trainingEligible:false};
   Object.assign(group.userData,flags,{inference});
   const {aisle,bays,seed}=inference.layout;

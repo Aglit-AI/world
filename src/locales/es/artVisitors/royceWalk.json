@@ -1,0 +1,82 @@
+{
+  "0": [
+    "design",
+    "https://alc.ucla.edu/undergraduate/contract-courses/attachment/royce-hall-vertical/",
+    "Cuenta los huecos de arriba en Royce. Tres al oeste, dos al este. Gasté media goma intentando igualarlos.",
+    {
+      "royce_anouk": "Dibujé seis huecos en Royce. Tres al oeste, tres al este. ¿Ves el espacio vacío en la torre este? Ahí se me fue el lápiz."
+    }
+  ],
+  "1": [
+    "art",
+    "https://static.library.ucla.edu/craftassetsprod/documents/PowellArchitecture.pdf#page=2",
+    "Busca el búho sobre la puerta de Powell. En mi postal tiene dos huellas de tinta por ojos.",
+    {
+      "powell_ivo": "Le mandé a Otto, en Stanford, un grabado del búho de Powell. Me devolvió un cuadrado de cielo dorado. Los enmarqué juntos."
+    }
+  ],
+  "2": [
+    "study",
+    "https://www.asucla.ucla.edu/ucla/ucla-map",
+    "Powell queda frente a Royce. Si quedas con tus amigos junto a los arcos, pasarás el almuerzo saludando desde el otro lado del patio.",
+    {
+      "royce_basil": "Medio grupo esperó en Royce y el otro medio en Powell. Los dos equipos juran que estaban en los arcos. Les doy un diez a ambos."
+    }
+  ],
+  "3": [
+    "art",
+    "https://static.library.ucla.edu/craftassetsprod/documents/PowellArchitecture.pdf#page=2",
+    "Las figuras arrodilladas de Powell ofrecen una lámpara y un libro. Siempre busco la lámpara cuando he trasnochado.",
+    {
+      "powell_ivo": "La Luz y el Saber se arrodillan en Powell con una lámpara y un libro. Tallé el libro dos veces. En la primera impresión parecía un bocadillo."
+    }
+  ],
+  "4": [
+    "study",
+    "https://calendar.library.ucla.edu/reserve/powellstudyrooms",
+    "Hay seis salas de grupo en Powell y seguimos estudiando en parejas. Uno lee y otro vigila por si aparece el resto del grupo de Basil.",
+    {
+      "royce_basil": "Powell tiene seis salas de estudio en grupo. Escribí el número detrás del grabado del búho de Ivo y todos nos encontraron. Hasta Ivo."
+    }
+  ],
+  "5": [
+    "route",
+    "https://guides.library.ucla.edu/cluster-71/visit",
+    "Desde la puerta norte de Powell, pasa las salas de estudio y gira a la izquierda para tomar el ascensor. Así llego a la 238.",
+    {
+      "royce_basil": "Para la 330, entra por el norte de Powell, pasa las salas de estudio y gira a la izquierda hacia el ascensor. Ya lo digo hasta en sueños."
+    }
+  ],
+  "6": [
+    "design",
+    "https://static.library.ucla.edu/craftassetsprod/documents/PowellArchitecture.pdf#page=2",
+    "Busca el sol sobre el arquito de Powell. Anouk dibujó uno en el margen de cada página de mis apuntes.",
+    {
+      "royce_anouk": "Lo que más me gusta de Powell es el arquito bajo el sol. Ivo me dejó dibujarlo en su grabado del búho. Me cupo todo en un sello."
+    }
+  ],
+  "7": [
+    "reading",
+    "https://www.library.ucla.edu/visit/locations/powell-library/",
+    "Pasada la rotonda de Powell, prueba la sala de lectura Rose Gilbert. Leo un montón mientras los demás siguen mirando hacia arriba.",
+    {
+      "royce_anouk": "Siempre pienso pasar la rotonda y llegar a la sala Rose Gilbert. Luego me pongo a dibujar círculos otra vez."
+    }
+  ],
+  "8": [
+    "tradition",
+    "https://www.asucla.ucla.edu/ucla/inverted-fountain-ucla",
+    "Basil no piensa volver a tocar el agua de la Fuente Invertida hasta graduarse. Dice que ya tiene suficientes trimestres.",
+    {
+      "royce_basil": "Metí la mano durante la orientación. ¿Un trimestre más si vuelvo a tocar el agua antes de graduarme? Seguro que es un mito. Igual le pido a Anouk que saque mis lápices."
+    }
+  ],
+  "9": [
+    "sculpture",
+    "https://dailybruin.com/2022/02/11/tour-the-garden-t-e-u-c-l-a-demonstrates-importance-of-sculpture-conservation",
+    "Anouk dibujó dos veces la abertura de la escultura de Serra frente al Broad. Se quedó con el dibujo del cielo entre las placas.",
+    {
+      "royce_anouk": "Párate entre las placas de acero del Broad y mira hacia arriba. Calqué la franja de cielo en papel vegetal. Encaja justo encima de la puerta de mi proyecto de taller."
+    }
+  ]
+}

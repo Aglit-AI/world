@@ -1,13 +1,14 @@
 import {moffittCafe,moffittLight,moffittSpill,moffittSign} from './moffitt.js';
 import {bookSpines} from './bookSpines.js';
 import {bindKoretDoor} from './koretDoor.js';
-import {starrPlans} from './starrPlan.js';
+import {starrPlans,starrEntryFit} from './starrPlan.js';
 import {starrFloors} from './starrFloors.js';
 import {moffittLevels} from './moffittLevels.js';
 import {glazing} from './glazing.js';
 import {wingPlans} from './wingPlans.js';
 import {wings} from './libraryWingData.js';
 import {bancroftGalleryShell,galleryLights,inGallery} from './bancroftGalleryShell.js';
+import {bancroftReadingDetail} from './bancroftReadingDetail.js';
 import {bancroftGalleryCases} from './bancroftGalleryCases.js';
 import {buildCirculation} from '../submaps/buildCirculation.js';
 // The existing entrance owns the sill, moving door and external approach.
@@ -58,11 +59,12 @@ function* buildWing(slot,origin,floor,site,yaw,{T,box,createStore,createSolids,m
  const {parts,w:windows}=starr?starrLevel(group):cafe?moffittCafe(wings[29]):koretLevel(group);
  let koret;
  if(slot===22){
-  group.userData.revision='koret-gallery-f2-4';
+  group.userData.revision='koret-gallery-heller-5';
   yield;
   bancroftGalleryShell(parts);
   yield;
   bancroftGalleryCases(parts);
+  bancroftReadingDetail(parts);
   galleryLights(group,T);
   // The existing hall tile spans both the roundel and the desk recess.
   koret=buildCirculation(plans,{
@@ -170,6 +172,7 @@ function* buildWing(slot,origin,floor,site,yaw,{T,box,createStore,createSolids,m
  }
  if(!starr)librarySigns(group,T,slot);
  function label(u,v,y){
+  if(koret&&-v>=11.2)return y-datum>=5.3?'Heller Reading Room':'Stairs';
   if(koret&&inGallery(-v,u))return 'Bancroft Gallery';
   if(!starr)return cafe?(u< -3.2?'Café seating':'Passage'):(-v< -1.95?'Koret desk':'Koret Lobby');
   const f=stack.level(-v,u,y-datum);
@@ -180,10 +183,12 @@ function* buildWing(slot,origin,floor,site,yaw,{T,box,createStore,createSolids,m
   ...(starr?{dimensions:stack.dimensions,drop:stack.drop,track:stack.track,contains:stack.contains}:cafe?{
    dimensions:{depth:10,half:8.855,opening:6.355,ceiling:3.5},
    contains:(u,v)=>u>=-10.1&&-v<=(u< -3.2?-4.4:2.6)&&-v>=(u< -3.2?-15.31:-9.6)
-  }:{dimensions:{depth:20.4,half:8.95,opening:-2.95,ceiling:4.45},
-   contains:(u,v)=>(u>=-9.2&&-v>=-3.55&&-v<=4.1)||inGallery(-v,u)}),
+  }:{dimensions:{depth:24,half:14.5,opening:-10.9,ceiling:10},totalHeight:10,
+   contains:(u,v)=>(u>=-9.2&&-v>=-3.55&&-v<=4.1)||inGallery(-v,u)||
+     (-v>=11.2&&-v<=25.4&&u>=-6.5&&u<=-4.2)||
+     (-v>=13&&-v<=25.4&&u>=-24&&u<=-6.5)}),
   mapAt(u,v,y){
-   const sheet=stack?stack.level(-v,u,y-datum):plans[0];
+   const sheet=stack?stack.level(-v,u,y-datum):plans[koret&&y-datum>=5.3?1:0];
    return {id:sheet.id,plans,obstacles,name,x:-v,z:u,planAngle:-angle,
     ...(koret?{footY:y-datum,circulation:koret}:{}),
     ...(stack?{footY:y-datum,circulation:stack.circulation,liftStops:stack.liftStops}:{}),
@@ -299,7 +304,7 @@ function libraryPools(mat,type,slot){
 // south of the door and the reading area along the north wall. Metric fit only.
 // Positive local X points toward the north end of the surveyed east elevation.
 function starrLevel(group){
- const parts=[],wood=0x946239,stone=0xc5bcb0,steel=0x372f29;
+ const parts=[],wood=0x946239,stone=0xc5bcb0;
  const put=(id,x,y,z,w,h,d,c,kind='solid')=>parts.push([id,x,y,z,w,h,d,c,kind,false]);
  // The exterior retains the whole entry. Only interior guard glass lives here.
  const w=glazing(group,'');
@@ -311,8 +316,11 @@ function starrLevel(group){
  put('aisle/north',8.7,2.7,-6.05,.18,5.4,3.9,wood);
  put('reading/return',13.45,2.7,-8,9.5,5.4,.18,wood);
  put('lobby/reveal',1,5.29,-.1,10,.22,.2,stone);
- put('lobby/front-south',-3.79,2.1,-.1,.42,4.2,.2,stone);
- put('lobby/front-north',4.79,2.1,-.1,2.42,4.2,.2,stone);
+ // The exterior owns these surfaces continuously. Register only the
+ // matching room obstacles, including the countertop and monitors.
+ starrEntryFit((id,x,y,z,w,h,d,color,kind='solid')=>{
+  if(kind==='solid'&&Math.max(w,h,d)>.25)put(id,x,y,z,w,h,d,color,'limit');
+ });
  for(let i=1;i<18;i++)put('lobby/joint/'+i,i<7?1:-.42,.002,-i,i<7?9.8:6.94,.003,.012,0x938c80,'trim');
  for(let i=-3;i<6;i++)put('lobby/seam/'+i,i,.003,-3.4,.011,.003,6.7,0x938c80,'trim');
  // Both north bands share the sill, reveals and collision in starrFloors.
@@ -329,13 +337,6 @@ function starrLevel(group){
   parts.push(b);
  }
  for(let i=0;i<17;i++)put('reading/board/'+i,12.1,.001,-17.8+i*.6,12.18,.002,.012,0x815e42,'trim');
- put('info/desk',-1.54,.49,-8.55,1.12,.98,6.7,wood);
- put('info/cap',-1.54,1,-8.55,1.26,.08,6.82,0x593523);
- for(let i=0;i<33;i++)put('info/batten/'+i,-.967,.482,-11.76+i*.2,.034,.896,.046,0x764626,'trim');
- for(const z of [-10.25,-6.85]){
-  put('info/stem/'+z,-1.45,1.21,z,.09,.35,.08,steel);
-  put('info/display/'+z,-1.45,1.46,z,.09,.42,.64,0x26363e);
- }
  for(const x of [-1.5,2])for(const z of [-2,-6,-10,-14]){
   put('lobby/downlight/'+x+'/'+z,x,4.14,z,.32,.08,.32,0xffedce,'emitter');
  }

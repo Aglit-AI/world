@@ -143,6 +143,27 @@ function visit([X,Z],[U,V],edge,W){
       room(p,label,a,b,l,r)
       if(n===9||n===8&&a===-11)continue
       const x=(a+b)/2,z=(l+r)/2,w=Math.min(4.5,(b-a)*.56)
+      if(n===0&&label==='The AkiBa'){
+        // Stepped souvenir island, open above. Keep both end aisles.
+        // Fitted to the prior shelf width, package placement inferred.
+        const colors=['#ffda49','#fff2d8','#b03235','#48322e','#502e64']
+        block(p,x,y,z,w,.54,.96,null)
+        add(x,.24,z,w-.14,.48,.84,'#963738')
+        add(x,.51,z,w,.06,.96,'#f6cf9b')
+        for(let i=0;i<12;i++)for(const side of [-1,1]){
+          const u=x+(i-5.5)*.37,v=z+side*.232
+          const count=3+(i*3+(side===1?1:0))%5
+          const color=colors[(i+(side===1?2:0))%5]
+          block(null,u,.54,v,.355,count*.11+.003,.445,null)
+          for(let j=0;j<count;j++){
+            const h=.593+j*.11
+            add(u,h,v,.355,.106,.445,color)
+            add(u,h+.023,v+side*.224,.352,.014,.005,'#f9df9d')
+          }
+          add(u,.54+count*.11,v,.078,.006,.443,snow)
+        }
+        continue
+      }
       block(p,x,y,z,w,1.52,.74,ink)
       for(let j=0;j<4;j++){
         add(x,y+.23+j*.395,z,w+.04,.04,.85,snow)
@@ -541,8 +562,11 @@ function visit([X,Z],[U,V],edge,W){
   // https://akihabara-radiokaikan.co.jp/floor-guide/?f=1 (north down)
   // https://signalrosso.com/akiba-giftshop-entry 2018: open red portal,
   // central endcap and stacked confectionery. Fitted, not a measured fit-out.
-  lo.revision=2
+  lo.revision=3
   const gift=lo.rooms.find(r=>r.name==='The AkiBa')
+  // 1F directory and Signal Rosso R0195018-1. The geometric
+  // room centre is the display itself. Navigate to its customer face.
+  gift.labelAt=[-4.5,-6.24]
   const x0=gift.x,x1=gift.x+gift.w-.19,front=gift.z
   const mid=(x0+x1)/2,opening=5.96,stand=2.04
   const coral='#cf3544',pink='#ff8997',cream='#ffefcd',plum='#742b49'
@@ -576,6 +600,19 @@ function visit([X,Z],[U,V],edge,W){
     }
   }
   add(mid,1.615,rackZ,stand,.11,1,plum)
+  // Hall photograph R0197245-2. Suspended shirts face the hall on
+  // the street end of the endcap. No graphics copied from merchandise.
+  const railX=mid+.68,railZ=rackZ-.615
+  block(lo,railX,0,railZ,.65,1.67,.23,null)
+  add(railX,1.61,railZ,.63,.038,.23,steel)
+  for(const k of [-1,0,1]){
+    const z=railZ-.063*k,color=k===1?ink:k===0?snow:'#893637'
+    add(railX,1.52,z,.024,.17,.024,steel)
+    add(railX,1.405,z,.52,.026,.025,steel)
+    add(railX,1.04,z,.414,.71,.038,color)
+    for(const side of [-1,1])add(railX+side*.262,1.294,z,.11,.202,.038,color)
+    add(railX,1.36,z-.022,.114,.046,.01,'#b79a66')
+  }
   // Two staggered box displays at the window. Keep the previous central
   // shelf and allow a circuit from either end of the open counter.
   for(const [x,z,count] of [[-2.25,-2.22,4],[-6.55,-2.22,5]]){
@@ -589,6 +626,8 @@ function visit([X,Z],[U,V],edge,W){
   }
   lo.features.push({id:id+'-gift',kind:'service',name:'箱菓子 · Boxed sweets',
     x:-4.4,z:-2.22,to:[],estimated:true})
+  lo.features.push({id:id+'-souvenir',kind:'service',name:'Tシャツ · T-shirts',
+    x:railX,z:-10.89,to:[],estimated:true})
   // Warm ceiling inset and track lights above the two customer aisles.
   add(mid,3.235,-4.95,8.68,.1,9.31,coral)
   add(mid,3.16,-4.95,7.83,.05,8.53,cream)

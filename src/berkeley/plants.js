@@ -59,7 +59,8 @@ export function plant(x,z,n,size,habitat,flora,{ground,box,tri,put,trunk,lowPlan
   const y=ground(x,z)-.085;
   if(y<=-96)return;
   const kind=plantKind(x,z,n,habitat,flora,mapped,burialGround);
-  const evergreen=mapped?.evergreen||mapped?.leaf_cycle==='evergreen'||mapped?.type==='evergreen';
+  const evergreen=mapped?.leaf_cycle==='deciduous'?false:mapped?.leaf_cycle==='evergreen'?true:
+    typeof mapped?.evergreen==='boolean'?mapped.evergreen:mapped?.type==='evergreen'?true:mapped?.type==='deciduous'?false:undefined;
   size=horizontal(size,kind,mapped);
   const vertical=mapped?.height&&top[kind]?(mapped.height+.085)/top[kind]:0;
   if(mapped?.label==='Ginkgo'&&mapped.spread&&mapped.rise){
@@ -107,7 +108,7 @@ export function plant(x,z,n,size,habitat,flora,{ground,box,tri,put,trunk,lowPlan
   if(kind==='fanPalm'||kind==='featherPalm')return addPalm(kind);
   if(kind==='redwood'){
     // Reuse the conifer LODs with a taller profile and the same crown clearance.
-    put('pine_c',x,y,z,yaw,size,vertical||size*(1.48+.24*accent),size,accent<.5?'#356b55':'#40785c','Coast redwood');
+    put('pine_c',x,y,z,yaw,size,vertical||size*(1.48+.24*accent),size,accent<.5?'#356b55':'#40785c','Coast redwood',false,evergreen);
     return;
   }
   if(kind==='coastOak'){
@@ -115,7 +116,7 @@ export function plant(x,z,n,size,habitat,flora,{ground,box,tri,put,trunk,lowPlan
     // Keep the largest axis identical to the footprint clearance calculation.
     const w=size*(.77+.18*n),h=vertical||size*(.45+.2*accent);
     put('tree_twisted_b',x,y,z,yaw,w,h,w*(.8+.19*accent),
-      accent<.33?'#4b8952':accent<.67?'#739347':'#548b5e','Coast live oak');
+      accent<.33?'#4b8952':accent<.67?'#739347':'#548b5e','Coast live oak',false,evergreen);
     return;
   }
   if(kind==='desert'){
@@ -167,7 +168,7 @@ export function plant(x,z,n,size,habitat,flora,{ground,box,tri,put,trunk,lowPlan
     // ground sample, collector and per-block disposal as inventory trees.
     if(typeof mapped?.drawPine==='function')return mapped.drawPine(x,y,z,tri,trunk,mapped)
     const width=size*(.78+.3*n);
-    put(kind,x,y,z,yaw,width,vertical||size*(1+.26*accent),width,accent<.5?'#43846c':'#6eaa74',mapped?.label||((mapped?.kind??mapped)==='needleleaf'?'Conifer':'Pine'));
+    put(kind,x,y,z,yaw,width,vertical||size*(1+.26*accent),width,accent<.5?'#43846c':'#6eaa74',mapped?.label||((mapped?.kind??mapped)==='needleleaf'?'Conifer':'Pine'),false,evergreen);
     return;
   }
   // Inventory silhouettes use fixed proportions independent of the

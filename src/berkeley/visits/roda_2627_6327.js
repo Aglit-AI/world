@@ -1014,6 +1014,7 @@ function theatre(world,local,angle,front,side,courtEdge,rings){
       return {name:r.id==='audience'||peetRooms.includes(r)?houseName:r.id==='wrap'||r.id==='osher'?peets:name,building:id,plans,id:'1',room:r.name,x,z,planAngle:-angle,outline:true,obstacles,reviewObstacles}
     },
     interior(b,{ground,store,offset,solid,parent}){
+      const previous=peetMount?.parent,scene=previous?.parent,prior=floor,datum=origin
       origin=offset
       terrain=ground
       floor=ground(dx,dz)+.46
@@ -1046,6 +1047,25 @@ function theatre(world,local,angle,front,side,courtEdge,rings){
         contact({x:axis,z:-(u+v)/2,y:rakeY((u+v)/2)-.14,w:span,t:v-u,h:.28})
       }
       peetMount={parent,contact}
+      // The cold survey can leave a walker at replacement roof height.
+      // Carry only this same mounted audience slab through a downward regrade.
+      if(scene&&datum===offset&&floor<prior-.15&&G.mode==='play'){
+        const p=G.player,owner=peetMount,next=floor
+        const supported=()=>p&&p===G.player&&p.grounded&&p.state==='ground'&&
+          !p.ride&&!p.deck&&!p.seat&&!p.climb?.on&&Math.abs(p.vel.y)<.1&&
+          Math.abs(p.pos.y-offset.y-prior-lift)<.03
+        if(supported()){
+          const {x,y,z}=p.pos,[u,v]=local(x-offset.x,z-offset.z)
+          if(locate(u,v)?.id==='audience'&&!voidAt(u,v)&&!above(u,v)&&deck(u,v)===lift){
+            parent.addEventListener('added',function carry(){
+              parent.removeEventListener('added',carry)
+              if(parent.parent===scene&&!previous.parent&&peetMount===owner&&floor===next&&
+                 supported()&&p.pos.x===x&&p.pos.y===y&&p.pos.z===z)
+                p.pos.y=p.fallStart=offset.y+next+lift
+            })
+          }
+        }
+      }
       for(const q of leaves)if(!isPeet(q))q.hit=contact(q,{sweepRadius:2.24})
     },
     drawElevation(b,{i,box,quad,parent,T}){

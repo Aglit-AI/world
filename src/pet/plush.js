@@ -364,6 +364,9 @@ export function plush(id,look){
   }
   tick(0,{speed:0});
   return {root,look,seatY:1.5*size*torso.scale.y,headY:2.08*size*torso.scale.y,tick,
+    get saddleLift(){
+      return size*(torso.position.y + 1.5*torso.scale.y*(Math.cos(torso.rotation.x)-1));
+    },
     setDetail(level){detail(root,level)},
     dispose(){root.removeFromParent();disposeTree(root)}};
 }

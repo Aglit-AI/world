@@ -104,9 +104,11 @@ export function belowFloor(x,z){
     if(d>=0&&d<=clinic.depth&&Math.abs(a*clinic.nz-b*clinic.nx)<=clinic.half)return true;
   }
   if(belowDurant(x,z))return true;
-  if(Math.abs(x+68.1)<31&&Math.abs(z+260.5)<22){
+  if(Math.abs(x+68.1)<65&&Math.abs(z+260.5)<37){
     const u=x+68.1,v=z+260.5;
     const n=(-5.3*u-18.4*v)/davisLength,d=(18.4*u-5.3*v)/davisLength;
+    if(davisEast.value>0&&n>=6.356&&n<=8.796&&d>=60&&d<=62.52)return true;
+    if(davisSouth.value>0&&n>=-11&&n<=18&&d>=2&&d<=60)return true;
     if(davisBands.some(([l,r,a,b])=>n>=l&&n<=r&&d>=a&&d<=b))return true;
   }
   if(Math.abs(x-mlkX)<60&&Math.abs(z-mlkZ)<60){
@@ -191,10 +193,12 @@ export function floorCutout(localXZ,shader){
 // lower laboratory deck seen through its glazing. Keep the path outside.
 const davisLength=Math.hypot(18.4,5.3),davisSlabs={value:0}
 const davisBands=[[-1.65,1.65,0,2],[-1.65,10.6,2,4.5],[-10,10.6,4.5,26.4]]
-export function trackDavisSlab(frame){
+// Keep the old west-only cut until the expanded south wing is mounted.
+const davisSouth={value:0},davisEast={value:0}
+export function trackDavisSlab(frame,south=false,east=false){
   let active=false
-  function attach(){if(!active){active=true;davisSlabs.value++}}
-  function detach(){if(active){active=false;davisSlabs.value--}}
+  function attach(){if(!active){active=true;davisSlabs.value++;if(south)davisSouth.value++;if(east)davisEast.value++}}
+  function detach(){if(active){active=false;davisSlabs.value--;if(south)davisSouth.value--;if(east)davisEast.value--}}
   frame.addEventListener('added',attach)
   frame.addEventListener('removed',detach)
   if(frame.parent)attach()
@@ -202,7 +206,9 @@ export function trackDavisSlab(frame){
 function davisCut(localXZ,shader){
   if(!shader)return ''
   shader.uniforms.uDavisSlabs=davisSlabs
-  shader.fragmentShader='uniform float uDavisSlabs;\n'+shader.fragmentShader
+  shader.uniforms.uDavisSouth=davisSouth
+  shader.uniforms.uDavisEast=davisEast
+  shader.fragmentShader='uniform float uDavisSlabs,uDavisSouth,uDavisEast;\n'+shader.fragmentShader
   const spans=davisBands.map(([l,r,a,b])=>
     `(nDavis>=${l.toFixed(3)} && nDavis<=${r.toFixed(3)} && dDavis>=${a.toFixed(3)} && dDavis<=${b.toFixed(3)})`)
   return `if(uDavisSlabs>0.5){
@@ -210,6 +216,8 @@ function davisCut(localXZ,shader){
     vec2 axisDavis=normalize(vec2(18.4,-5.3));
     float nDavis=dot(deltaDavis,vec2(axisDavis.y,-axisDavis.x));
     float dDavis=dot(deltaDavis,axisDavis);
+    if(uDavisEast>0.5 && nDavis>=6.356 && nDavis<=8.796 && dDavis>=60. && dDavis<=62.52) discard;
+    if(uDavisSouth>0.5 && nDavis>=-11. && nDavis<=18. && dDavis>=2. && dDavis<=60.) discard;
     if(${spans.join(' || ')}) discard;
   }`
 }

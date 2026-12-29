@@ -58,6 +58,12 @@ function elevation(b,{box,quad,ground,compactGraphics,wall,glaze},i,bays,left=0,
     if(j && !compactGraphics)panel(s-pitch/2,(top+grade)/2,.012,.027,top-grade-.55,ash);
   }
   for(const y of [b.base+.48,b.base+5.66,b.base+11.08]){
+    if((i===2||i===3)&&y===b.base+.48&&b.physicsDoors){
+      const center=i===2?mid-.63:mid+.63;
+      panel(center,y,.018,length-1.26,.054,ash);
+      piece(center,y-.22,.02,length-1.26,.36,.24,ash);
+      continue;
+    }
     panel(mid,y,.018,length,.054,ash);
     if(y===b.base+.48)piece(mid,y-.22,.02,length,.36,.24,ash);
   }
@@ -87,6 +93,12 @@ export function physicsNorth(b,ctx){
   piece(0,head,.27,11.65,.38,.72,ash);
   piece(0,cap,.23,12,.32,.72,pale);
   for(const s of [-3.6,0,3.6]){
+    if(s===0&&b.physicsDoors){
+      ctx.glaze(at,0,floor+2.76,2.4,1.12,.385);
+      piece(0,floor+3.94,.28,3.28,.12,.22,dark);
+      for(const dir of [-1,1])piece(dir*1.5,floor+1.94,.28,.28,3.88,.22,dark);
+      continue;
+    }
     ctx.glaze(at,s,floor+.1,2.72,3.78,.385);
     piece(s,floor+3.94,.28,3.28,.12,.22,dark);
     piece(s,floor+1.52,.41,.075,2.84,.1,bronze);

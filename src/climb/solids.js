@@ -14,6 +14,30 @@
 const CS = 8, KEY = (i, j) => (i + 4096) * 8192 + (j + 4096), clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 export function box(x, z, hx, hz, yaw = 0, lo = -Infinity, top = Infinity, kind = 'wall', more = null) { return { x, z, hx, hz, c: Math.cos(yaw), s: Math.sin(yaw), lo, top, kind, ...more }; }
+// Index one contact per rectangular paving patch, using the same vertex
+// buffer and diagonal as the renderer. No scene traversal or per-step mesh
+// queries. Grid rows run along the local negative Z axis.
+export function supportGrid(store,offset,p,cols,rows){
+  if(!store||!offset||!cols||!rows)return;
+  const stride=(cols+1)*3,end=rows*stride+cols*3;
+  const dx=p[cols*3]-p[0],dz=p[cols*3+2]-p[2],w=Math.hypot(dx,dz);
+  const depth=Math.hypot(p[rows*stride]-p[0],p[rows*stride+2]-p[2]);
+  if(!(w>.01&&depth>.01))return;
+  const x=offset.x+p[0],z=offset.z+p[2],c=dx/w,s=dz/w;
+  let lo=Infinity,hi=-Infinity;
+  for(let k=1;k<p.length;k+=3){lo=Math.min(lo,p[k]);hi=Math.max(hi,p[k])}
+  const sampleTop=(a,b)=>{
+    const u=clamp(((a-x)*c+(b-z)*s)*cols/w,0,cols);
+    const v=clamp(((a-x)*s-(b-z)*c)*rows/depth,0,rows);
+    const i=Math.min(cols-1,Math.floor(u)),j=Math.min(rows-1,Math.floor(v));
+    const k=i*3+j*stride+1,t=u-i,r=v-j;
+    return offset.y+p[k]*(1-Math.max(t,r))+p[k+stride+3]*Math.min(t,r)+
+      (t>r?p[k+3]*(t-r):p[k+stride]*(r-t));
+  };
+  store.add(box(offset.x+(p[0]+p[end])/2,offset.z+(p[2]+p[end+2])/2,
+    w/2,depth/2,-Math.atan2(dz,dx),offset.y+lo-.04,offset.y+hi,'floor',{sampleTop,noGrip:true,fixedDeck:true}));
+}
+
 export function round(x, z, r, lo = -Infinity, top = Infinity, kind = 'wall', more = null) { return { x, z, r, lo, top, kind, ...more }; }
 
 // Register once over the swept opening. Narrow phase follows the centre
@@ -72,10 +96,24 @@ export function createStore(cell = CS) {
     // Small compound objects keep the usual lifetime and inventory, but
     // approaching a single tube need not visit the whole assembly.
     addDetail(q) { all.push(q); return (detail ??= createStore(.75)).add(q); },
-    add(q) { all.push(q); const R = q.sweepRadius ?? (q.r !== undefined ? q.r : Math.hypot(q.hx, q.hz));
-      left=Math.min(left,q.x-R);right=Math.max(right,q.x+R);
-      top=Math.min(top,q.z-R);bottom=Math.max(bottom,q.z+R);
-      for (let j = Math.floor((q.z - R) / cell); j <= Math.floor((q.z + R) / cell); j++) for (let i = Math.floor((q.x - R) / cell); i <= Math.floor((q.x + R) / cell); i++) { const k = KEY(i, j), l = grid.get(k); if (l) l.push(q); else grid.set(k, [q]); } return q; },
+    add(q) {
+      all.push(q);
+      // Long, fixed floor panels only need the cells touched by their
+      // projected bounds. Moving doors still reserve their entire sweep.
+      let rx,rz;
+      if(q.fixedDeck&&q.sweepRadius==null&&q.r===undefined){
+        rx=Math.abs(q.c)*q.hx+Math.abs(q.s)*q.hz;
+        rz=Math.abs(q.s)*q.hx+Math.abs(q.c)*q.hz;
+      }else rx=rz=q.sweepRadius??(q.r!==undefined?q.r:Math.hypot(q.hx,q.hz));
+      left=Math.min(left,q.x-rx);right=Math.max(right,q.x+rx);
+      top=Math.min(top,q.z-rz);bottom=Math.max(bottom,q.z+rz);
+      for(let j=Math.floor((q.z-rz)/cell);j<=Math.floor((q.z+rz)/cell);j++)
+        for(let i=Math.floor((q.x-rx)/cell);i<=Math.floor((q.x+rx)/cell);i++){
+          const k=KEY(i,j),l=grid.get(k);
+          if(l)l.push(q);else grid.set(k,[q]);
+        }
+      return q;
+    },
     clear() { detail = null; grid = new Map(); all = []; left=top=Infinity; right=bottom=-Infinity; },
     /** visit(q) for all that may touch the circle; some more than once. */
     near(x, z, r, visit) {

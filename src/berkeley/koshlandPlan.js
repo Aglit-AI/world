@@ -18,10 +18,10 @@ export const name='Marian Koshland Bioscience Library';
 export function addLibrary(decks){
  const entry=decks.find(p=>p.id==='2');
  entry.sources=[entry.source,librarySource];
- entry.revision=16;
+ entry.revision=17;
  entry.floorLabel='F2 · Atrium, courtyard & Koshland Library';
  const plans=[entry,...ids.slice(1).map((id,i)=>({
-  id,building:entry.building,revision:16,y:entry.y+(i+1)*rise,estimated:true,excerpt:true,
+  id,building:entry.building,revision:17,y:entry.y+(i+1)*rise,estimated:true,excerpt:true,
   trainingEligible:false,floorLabel:(i?'Upper':'Lower')+' mezzanine · Koshland',
   source:librarySource,rooms:[],features:[],doors:[],furniture:[],frame:entry.frame
  }))];
@@ -42,7 +42,7 @@ export function addLibrary(decks){
    hall(-53,46.1,3,1.8);
    door(mouth,axis,0,clear);
    for(const side of [-1,1])door(-22,axis+side*1.46,0,1.24);
-   f.furniture.push([-19,axis,1.18,1.2],[-22,axis,.15,1.68],
+   f.furniture.push([-19,axis,1.66,2.3],[-22,axis,.15,1.68],
     [-26.6,axis,1.7,4.69],[-26.6,40.6,1.7,2.72],[-31.7,50.55,1.28,4.44],
     [-27.8,50.55,1.28,4.44],[-25.5,24.5,1.28,4.44],[-59,axis,1.28,4.44],[-55.95,axis,1.28,4.44]);
    for(const side of [-1,1])for(let n=0;n<5;n++){
@@ -55,7 +55,7 @@ export function addLibrary(decks){
    }
    mark('bio-entry','passage','2101 · '+name,mouth,axis);
    mark('bio-return','passage','Return to Wallace Atrium',-17.15,axis);
-   mark('bio-skull','art','Triceratops display',-20.2,35.6);
+   mark('bio-skull','specimen','Triceratops · Adult and baby',-19,axis,[],{key:'museum.koshlandSkulls'});
    mark('bio-desk','service','Circulation & reserves',-24.4,axis);
    mark('bio-reference','service','Reference desk',-24.8,40);
    mark('bio-computers','computer','Research computers',-30,49);

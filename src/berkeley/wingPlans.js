@@ -33,7 +33,13 @@ export const wingPlans={
   [door,[-1.95,-5.05,0,2.98]],[mark('east','exit','East entrance',0,0),mark('koret','service','Koret desk',-2.77,-5.05)],
   [[-1.52,-2.16,.94,.95],[-1.52,-7.94,.94,.95],[-3.95,-5.05,.92,1.72],
    [6.65,-12.1,1.04,2.38],[9.9,-11.6,.92,2.12]]),
-  revision:2,excerpt:true,floorLabel:'F2 · Koret and Bancroft Gallery',source:'https://www.lib.berkeley.edu/sites/default/files/doe_2.pdf#page=1'})],
+  revision:2,excerpt:true,floorLabel:'F2 · Koret and Bancroft Gallery',source:'https://www.lib.berkeley.edu/sites/default/files/doe_2.pdf#page=1'}),
+  {...floor(22,'3',5.4,[room('Heller Reading Room',13,-24,12.4,17.5,'hall'),
+    room('Landing',21.1,-6.5,4.3,2.3,'hall')],[[23.25,-6.5,4.3,0]],
+    [mark('heller-down','stairs','Stairs',21.1,-5.35,['2'])],
+    [[22,-11,1.44,5.6],[22,-19,1.44,5.6]]),
+   floorLabel:'F3 · Heller Reading Room',excerpt:true,coverageTier:3,
+   source:'https://www.lib.berkeley.edu/sites/default/files/doe_3.pdf#page=1'}],
  11:starrPlans
 };
 
@@ -42,5 +48,8 @@ function koretGallery(base){
  // Report the clear span between the two 80 mm liners on the map.
  const opening=plan.doors.at(-1);
  plan.doors[plan.doors.length-1]=[...opening.slice(0,3),2.64];
+ plan.doors.push([11.2,-5.35,0,2.3]);
+ plan.features.push({...mark('heller-up','stairs','Stairs',11.2,-5.35,['3']),
+   building:plan.building,floor:'2',flights:[{to:'3',runs:[[11.2,-5.35,21.1,-5.35,2.3,5.4,33]]}]});
  return plan;
 }

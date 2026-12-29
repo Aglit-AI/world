@@ -16,6 +16,7 @@
 // Hidden 3255530 contour, 222890 parts, paved apron 1259881462.
 // Inferred PT proportions, steps, entry motion, seating, lights, ornament and heights.
 // Central daytime threshold only. No access claim for crypt, side portals or chancel.
+import {bindVisitSlab} from '../terrain.js'
 import {G} from '../../core.js'
 import {addBench} from '../../benches.js'
 import {handmade} from '../handmade.js'
@@ -46,7 +47,47 @@ export function apply(data,frame,key,i,j){
   const C=Math.cos(angle),S=Math.sin(angle),ox=(a+u)/2,oz=(b+v)/2
   const world=(x,z)=>[ox+C*x+S*z,oz-S*x+C*z]
   const local=(x,z)=>[C*(x-ox)-S*(z-oz),S*(x-ox)+C*(z-oz)]
-  const art=church(world,local,angle,rim.map(p=>local(...p)))
+  // Construct a fresh closure per candidate block. An unmounted
+  // replacement must never change the live transforms or door objects.
+  const make=()=>church(world,local,angle,rim.map(p=>local(...p)))
+  const initial=make(),builds=new WeakMap()
+  let live=null,building,unused=initial
+  const art={...initial,
+    get plans(){return (live??initial).plans},
+    mapAt(...args){return live?.mapAt(...args)},
+    walkAt(...args){return live?.walkAt(...args)},
+    blockedAt(...args){return live?.blockedAt(...args)??false},
+    tickEntry(){live?.tickEntry()},
+    interior(host,args){
+      const group=args.parent
+      const next=unused??make()
+      unused=null
+      building=next
+      builds.set(group,next)
+      next.interior(host,args)
+      function accept(){
+        if(!group.parent||!args.store||!args.offset)return
+        next.prepare()
+        live=next
+      }
+      group.addEventListener('added',accept)
+      group.addEventListener('removed',function retire(){
+        group.removeEventListener('removed',retire)
+        group.removeEventListener('added',accept)
+        builds.delete(group)
+        if(live===next)live=null
+        if(building===next)building=null
+      })
+      if(group.parent)accept()
+    },
+    roof(...args){return (building??live??initial).roof(...args)},
+    drawElevation(host,args){
+      const owner=builds.get(args.parent)
+      if(owner)return owner.drawElevation(host,args)
+      // Geometry-only preview, isolated from the mounted doorway.
+      return make().drawElevation(host,args)
+    }
+  }
   const host=found.get(0).h
   for(const [n,{h,cell}] of found)if(n)cell.houses.splice(cell.houses.indexOf(h),1)
   Object.assign(host,handmade,{rim:[rim],name,anchor:art.door,campusArt:art,height:17,
@@ -75,10 +116,15 @@ function church(world,local,angle,rim){
   Object.assign(rooms[rooms.length-1],{
     estimated:true,confidence:'low',source:'https://www.churches-of-rome.info/CoR_Info/SAA-109/SAiA109.pdf#page=9'
   })
+  // SAiA109 p 10 distinguishes the working sacristy beside chapel 15.
+  // Fit its inferred PT bay behind the vestibule return, not in the nave.
+  room('sacristy','Sagrestia',-9.4,-6.6,5.04,4.1)
+  Object.assign(rooms[rooms.length-1],{estimated:true,confidence:'low',
+    source:'https://www.churches-of-rome.info/CoR_Info/SAA-109/SAiA109.pdf#page=10'})
   const at=(x,z)=>rooms.find(r=>x>=r.x&&x<=r.x+r.w&&z>=r.z&&z<=r.z+r.d)
-  const plan={building:id,id:'PT',floorLabel:'PT',revision:7,estimated:true,partial:true,trainingEligible:false,y:0,
+  const plan={building:id,id:'PT',floorLabel:'PT',revision:10,estimated:true,partial:true,trainingEligible:false,y:0,
     source:'https://www.churches-of-rome.info/CoR_Info/SAA-109/SAiA109.pdf#page=4',
-    rooms,doorIds:[door.id],glazingLines:[],doors:[[0,0,2.9,0],[0,-7,8,0],[-9,-16,0,8],[9,-16,0,8],[-13.3,-20,2.9,0],[-9.4,-28.2,0,2.6],[-11.35,-12,2,0]],windows:[],footprints:[],furniture:[],
+    rooms,doorIds:[door.id],glazingLines:[],doors:[[0,0,2.9,0],[0,-7,8,0],[-9,-16,0,8],[9,-16,0,8],[-13.3,-20,2.9,0],[-9.4,-28.2,0,2.6],[-11.35,-12,2,0],[-9.4,-5.62,0,1.56]],windows:[],footprints:[],furniture:[],
     features:[{id:id+'-exit',name:'Piazza Navona',kind:'exit',outdoors:true,publicEntry:true,x:0,z:0,to:[]},
       {id:id+'-altar',kind:'art',name:'Altare maggiore · Sacra Famiglia, Domenico Guidi',x:0,z:-23.7,to:[]}]}
   const plans=[plan]
@@ -164,7 +210,122 @@ function church(world,local,angle,rim){
     }
     for(let j=0;j<9;j++)carve((j-4)*.26,6.42+.23*Math.cos(j*1.5),.586,.67,.43,j*.27,stone)
   }
-  for(const r of rooms)box(r.x+r.w/2,-1.5,r.z+r.d/2,r.w,3,r.d,r.id==='cross'?'#ffffff':stone,false,0,r.id==='cross'?'pavement':r.id==='francesca'?'inlay':'box')
+  // Sacellum Infimum. Parish history, Omnia Italian guide pp 10–13.
+  // Right of Agnes. One unstacked cut beside, never below, the PT slab.
+  const low=-3.4,run=5.7,count=20,pitch=run/count
+  const flight={id:'scala',kind:'stairs',name:'Scala della cripta',x:9.6,z:-12,w:2.4,d:6.1}
+  const lower=[
+    {id:'aula',name:'Aula delle tre arcate',x:12,z:-11.6,w:7.8,d:5.7},
+    {id:'piede',name:'Pianerottolo',x:9.6,z:-5.9,w:4.4,d:2.6},
+    {id:'mosaici',name:'Sala dei mosaici',x:14,z:-5.9,w:5,d:2.6},
+    {id:'sacello',name:'Sacello del martirio',x:19,z:-5.9,w:5,d:2.6}
+  ].map(r=>({...r,kind:'hall'}))
+  const within=(r,x,z)=>x>=r.x-1e-7&&x<=r.x+r.w+1e-7&&z>=r.z-1e-7&&z<=r.z+r.d+1e-7
+  const below=(x,z)=>within(flight,x,z)?flight:lower.find(r=>within(r,x,z))
+  const depth=z=>low*Math.min(count,Math.max(0,Math.floor((z+11.6)/pitch+1e-7)+1))/count
+  const stairMark=(z,to)=>({kind:'stairs',name:'Scala della cripta',id:id+'-scala-'+to,x:10.8,z,to:[to]})
+  // Keep separate from PT's slab generator and terrain averaging.
+  plan.rooms=[...rooms,{...flight}]
+  plan.doors.push([10.8,-12,2.4,0])
+  plan.features.push(stairMark(-11.72,'S1'))
+  const crypt={building:id,id:'S1',floorLabel:'Cripta',revision:9,y:low,
+    estimated:true,confidence:'low',trainingEligible:false,
+    source:'https://www.santagneseinagone.org/la-storia-della-cripta/',
+    rooms:[flight,...lower],windows:[],footprints:[],furniture:[],
+    doors:[[10.8,-5.9,2.4,0],[13.12,-5.9,1.76,0],[14,-4.6,0,1.8],[19,-4.6,0,1.8]],
+    features:[stairMark(-5.66,'PT'),
+      {id:id+'-fiore',name:'Pannelli cosmateschi',kind:'art',x:16.5,z:-4.6,to:[]},
+      {id:id+'-croce',name:'Croce gloriosa',kind:'art',x:22,z:-4.6,to:[]}]}
+  plans.push(crypt)
+  const sub=[],lowerObs=[],profiles=[]
+  function mass(x,y,z,w,h,d,col,type='box'){
+    box(x,y,z,w,h,d,col,false,0,type)
+    sub.push({x,y,z,w,h,d,yaw:0})
+  }
+  const ochre='#b47744',blue='#405877',brick='#96483a'
+  // Each tread has a drawn underside and a finite roof contact.
+  for(let i=0;i<count;i++){
+    const z=-11.6+(i+.5)*pitch,y=low*(i+1)/count
+    profiles.push([10.8,z,2.4,pitch,y])
+  }
+  profiles.push([10.8,-11.8,2.4,.4,0])
+  for(const r of lower)profiles.push([r.x+r.w/2,r.z+r.d/2,r.w,r.d,low,r.id])
+  for(const [x,z,w,d,y,key] of profiles)
+    box(x,y-.14,z,w,.28,d,key?'#ffffff':stone,false,0,key==='mosaici'?'flowers':key?'inlay':'box')
+  // Enclose the flight on both sides and close the adjacent vaults.
+  mass(9.5,.55,-7.65,.2,7.9,8.7,stone)
+  mass(12.12,.55,-8.75,.24,7.9,5.7,stone)
+  mass(15.9,-1.7,-11.76,7.8,3.4,.32,stone)
+  mass(19.94,-1.5,-8.75,.28,3.8,5.7,stone)
+  mass(16.8,-1.5,-3.17,14.4,3.8,.26,stone)
+  mass(24.12,-1.5,-4.6,.24,3.8,2.6,stone)
+  mass(21.9,-1.5,-6.03,4.2,3.8,.26,stone)
+  mass(16.9,-1.5,-5.99,5.8,3.8,.18,stone)
+  for(const x of [14,19])for(const k of sides)
+    mass(x,-1.5,-4.6+k*1.1,.28,3.8,.4,stone)
+  box(10.8,4.62,-8.95,2.4,.24,6.1,pale)
+  box(10.8,2.45,-5.8,2.4,4.1,.2,pale)
+  for(const r of lower)box(r.x+r.w/2,.54,r.z+r.d/2,r.w,.28,r.d,blue)
+  for(const k of sides)for(let j=0;j<count;j++){
+    const [x,z,,,y]=profiles[j]
+    const u=x+k*1.06
+    box(u,y+.89,z,.092,.18,pitch,iron)
+    if(j%3===0)box(u,y+.43,z,.07,.86,.07,iron)
+  }
+  // Continuous side guards. Full depth to prevent lateral entry.
+  for(const k of sides)mass(10.8+k*1.15,.52,-8.95,.10,7.84,6.1,stone)
+  // Buratti panel and west altar. Original relief study, not a scan.
+  crypt.features.push({id:id+'-buratti',kind:'art',name:'Sant’Agnese al martirio · Buratti',x:16.02,z:-9.85,to:[]})
+  mass(16.02,-2.95,-11.19,2.7,.9,.82,stone)
+  box(16.02,-2.435,-11.19,2.76,.13,.86,pale)
+  box(16.02,-1.18,-11.48,2.7,2.26,.24,ochre)
+  box(16.02,-1.18,-11.32,2.49,2.04,.1,stone)
+  for(const k of [-1,0,1]){
+    const u=16.02+k*.77
+    box(u,-1.37,-11.23,.51,1.16,.25,k?pale:ivory,false,0,'orb').roll=k*.12
+    box(u-k*.06,-.70,-11.19,.26,.33,.24,pale,false,0,'orb')
+    if(k){
+      box(u-k*.28,-1.16,-11.10,.16,.66,.16,pale,false,0,'orb').roll=-k*.87
+      box(u,-.56,-11.2,.36,.21,.26,stone,false,0,'orb')
+    }else for(let i=-2;i<=2;i++)
+      box(u+i*.087,-1.49,-11.11,.092,1.21,.1,pale,false,0,'orb').roll=i*.06
+  }
+  // Marbled masonry piers, three arches with alternating painted bands.
+  for(const x of [14.76,17.28]){
+    mass(x,low+1.19,-8.65,.57,2.38,.68,pale)
+    for(let j=1;j<=7;j++)box(x,low+j*.31,-8.65,.582,.023,.69,brick)
+    box(x,-1.02,-8.65,.78,.16,.82,ochre)
+  }
+  for(const x of [13.5,16.02,18.54])for(let j=0;j<18;j++){
+    const a=(j+.5)*pi/18
+    box(x+1.26*Math.cos(a),-.97+1.23*Math.sin(a),-8.65,.232,.23,.71,
+      j%2?ochre:pale).roll=a-pi/2
+  }
+  // Narrow plaster vault ribs above the through route.
+  for(const x of [15.1,17.8,20.1,22.3])for(let j=0;j<16;j++){
+    const a=(j+.5)*pi/16
+    box(x,-.93+1.24*Math.sin(a),-4.6+1.24*Math.cos(a),.26,.17,.22,
+      j%2?gold:ivory,false,pi/2).roll=-a
+  }
+  for(const k of sides){
+    const z=-4.6+.99*k
+    mass(21.24,-2.02,z,.34,2.76,.34,pale,'round')
+    for(const y of [-3.29,-.72])box(21.24,y,z,.51,.22,.49,ivory)
+    for(const q of sides)box(21.24,-.78,z+q*.16,.52,.2,.2,stone,false,0,'orb')
+  }
+  mass(23.43,-2.87,-4.6,.98,1.06,1.86,pale)
+  box(22.92,-2.86,-4.6,.05,.68,1.51,ochre)
+  box(22.88,-2.86,-4.6,.048,.57,.1,blue)
+  box(22.88,-2.79,-4.6,.048,.09,.48,blue)
+  box(23.9,-1.35,-4.6,.17,1.32,1.32,gold,false,0,'orb')
+  box(23.76,-1.36,-4.6,.13,1.17,.11,ivory)
+  box(23.76,-1.19,-4.6,.13,.11,.84,ivory)
+  for(const [x,z] of [[11.4,-8],[16,-10],[16,-4.6],[22.7,-4.6]]){
+    const y=x<12?1.35:-.31
+    drum(x,(y+(x<12?4.5:.4))/2,z,.04,(x<12?4.5:.4)-y,iron)
+    lamp(x,y,z)
+  }
+  for(const r of rooms)box(r.x+r.w/2,-1.5,r.z+r.d/2,r.w,3,r.d,r.id==='cross'?'#ffffff':stone,false,0,r.id==='cross'?'pavement':(r.id==='francesca'||r.id==='sacristy')?'inlay':'box')
   // Support behind the existing chancel rail. No added walk destination.
   box(0,-1.5,-26.84,8,3,3.68,stone)
   for(const k of sides){
@@ -183,6 +344,10 @@ function church(world,local,angle,rim){
         wall(-14.175,-11.8,3.65,.4,8)
         wall(-9.875,-11.8,.95,.4,8)
         box(-11.35,6,-11.8,2,4,.4,stone,true)
+      }else if(sign>0){
+        wall(9.5,-11.8,.2,.4,14)
+        wall(14,-11.8,4,.4,14)
+        box(10.8,9.25,-11.8,2.4,9.5,.4,stone,true)
       }else wall(k*12.5,-16+sign*4.2,7,.4)
       // Paired marble shafts at the four arms
       for(const [x,z] of [[k*4.48,-16+sign*8.32],[k*8.32,-16+sign*4.48]]){
@@ -243,7 +408,41 @@ function church(world,local,angle,rim){
   {
     const cx=-12.65,porphyry='#783d54',marble='#f6eee1',shadowStone='#b9a99d'
     wall(-16.07,-7.9,.34,7.4,8)
-    wall(-9.2,-5.6,.4,2.8,8)
+    // Clear opening z -6.40 to -4.84. Jamb faces stay outside it.
+    wall(-9.2,-6.70,.4,.60,8)
+    wall(-9.2,-4.52,.4,.64,8)
+    box(-9.2,5.53,-5.62,.4,4.94,1.56,stone,true)
+    wall(-9.2,-3.15,.4,1.3,8)
+    wall(-9.03,-4,.06,.4,8)
+    wall(-6.88,-2.34,5.04,.32,8)
+    box(-6.88,8.14,-4.55,5.04,.28,4.1,ivory)
+    for(const q of sides){
+      box(-9.2,1.53,-5.62+q*.85,.56,3.06,.14,porphyry)
+      if(q>0)box(-9.2,3.13,-5.62,.59,.14,1.85,stone)
+    }
+    // Vestment press, inset drawers and working surface.
+    box(-4.79,.49,-4.94,.86,.98,2.92,wood)
+    box(-4.79,1.02,-4.94,.86,.08,2.92,pale)
+    blocks.push({x:-4.84,z:-4.94,w:.96,d:2.92,y:.53,h:1.06,yaw:0})
+    for(const h of [.22,.51,.8])for(const z of [-5.89,-4.94,-3.99]){
+      box(-5.245,h,z,.045,.245,.89,ebony)
+      box(-5.29,h,z,.053,.041,.18,gold)
+    }
+    for(const z of [-5.98,-3.9]){
+      box(-4.53,1.98,z,.34,1.84,.69,wood)
+      box(-4.72,1.98,z,.045,1.68,.59,ebony)
+      box(-4.76,1.94,z,.04,.17,.045,gold)
+    }
+    for(const y of [1.38,1.98,2.58])box(-4.55,y,-4.94,.38,.08,1.39,wood)
+    for(let j=0;j<5;j++)box(-4.56,1.62,-5.39+j*.17,.29,.4,.14,j%2?green:porphyry)
+    const bx=-7.42,bz=-2.96
+    seats.push([bx,bz,'service'])
+    box(bx,.47,bz,2.78,.1,.54,wood)
+    box(bx,.75,bz+.22,2.78,.46,.1,wood)
+    for(const q of sides)box(bx+q*1.08,.21,bz,.12,.42,.41,wood)
+    blocks.push({x:bx,z:bz,w:2.78,d:.54,y:.49,h:.98,yaw:0})
+    drum(-6.88,6.03,-4.55,.04,3.94,iron)
+    lamp(-6.88,3.86,-4.55)
     wall(cx,-4,7.18,.4,8)
     box(cx,8.15,-8.1,6.5,.3,7.8,ivory)
     // Box volumes describe the full altar and cabinet for contacts,
@@ -437,6 +636,62 @@ function church(world,local,angle,rim){
     }
     for(const y of [12.5,13.72,22.99])box(9*x,y,-16+9*z,3.6,.16,1.28,ivory,false,a)
     box(9.2*x,23.3,-16+9.2*z,3.68,.64,.95,gold,false,a)
+  }
+  // Return sightline over the central leaves. SAiA109 p 10, item 2.
+  // https://www.santagneseinagone.org/en/the-historic-organs/
+  // Study of the monument and two pipe fields. The balcony is relief,
+  // not a platform. Keep the 3 m transom and the whole moving leaf clear.
+  {
+    plan.features.push({id:id+'-innocenzo',kind:'art',name:'Monumento a Innocenzo X',
+      x:0,z:-5.86,to:[]})
+    const wine='#642e39',tin='#cbc6b7'
+    const form=(x,y,z,w,h,d,c,roll=0)=>box(x,y,z,w,h,d,c,false,0,'orb').roll=roll
+    // Raised base and dark marble sarcophagus, inset inscription field.
+    box(0,5.22,-.49,6.24,.22,.58,stone)
+    box(0,5.40,-.54,5.89,.14,.68,ivory)
+    box(0,5.77,-.54,3.66,.6,.68,wine)
+    box(0,5.77,-.9,2.72,.49,.05,gold)
+    box(0,5.77,-.94,2.60,.395,.04,ebony)
+    box(0,6.13,-.58,3.93,.12,.76,pale)
+    box(0,6.23,-.58,3.68,.08,.69,gold)
+    box(0,6.99,-.37,2.24,1.44,.32,wine)
+    // Robed figure above the chest, blessing hand, two seated virtues.
+    form(0,6.76,-.69,.88,1.02,.42,ivory)
+    form(0,7.34,-.72,.36,.42,.32,pale)
+    form(0,7.51,-.71,.39,.17,.34,ivory)
+    for(const k of sides){
+      form(.39*k,6.86,-.76,.26,.64,.24,stone,.41*k)
+      form(.51*k,k>0?7.13:6.62,-.86,.14,.25,.15,pale,-.22*k)
+      for(let j=0;j<3;j++)form(k*(.09+.09*j),6.65,-.88,.105,.65,.13,pale,k*.11*j)
+      form(k*1.41,6.63,-.78,.58,.88,.39,ivory,k*.26)
+      form(k*1.31,7.11,-.8,.32,.39,.29,pale,k*.17)
+      form(k*1.68,6.30,-1,.88,.34,.36,stone,k*.18)
+      for(let j=0;j<3;j++)form(k*(1.81+.105*j),5.98,-1.04,.16,.86,.21,pale,k*.35)
+      for(const u of [2.39,2.91]){
+        form(k*u,6.36,-.51,.39,1.72,.39,ivory,k*.07)
+        form(k*u,7.34,-.51,.31,.37,.32,pale)
+        box(k*u,7.61,-.52,.48,.17,.53,gold)
+      }
+      // The pipe mouths face back into the nave, away from the glazing.
+      const c=k*2.71
+      box(c,9.91,-.32,1.87,4.17,.24,wood)
+      for(const q of sides){
+        box(c+q*.94,9.91,-.54,.12,4.32,.58,gold)
+        box(c,9.91+q*2.1,-.54,1.78,.10,.58,pale)
+      }
+      for(let j=-5;j<=5;j++){
+        const x=c+j*.154,h=3.81-Math.abs(j)*.26
+        drum(x,8+h/2,-.58,.135,h,tin)
+        drum(x,8.42,-.58,.144,.04,gold)
+        box(x,8.54,-.65,.091,.09,.018,ebony)
+      }
+      box(c,7.78,-.74,2.13,.16,1.08,stone)
+      box(c,8.39,-1.19,2.12,.09,.16,gold)
+      for(let j=-5;j<=5;j++)drum(c+j*.19,8.10,-1.19,.084,.48,pale)
+    }
+    box(0,7.77,-.64,3.29,.14,.76,stone)
+    arch(0,9.87,-1.37,3.87,.22,gold)
+    for(const k of sides)box(k*3.87,7.49,-1.37,.24,4.76,.22,gold)
   }
   // Baratta stoups. Estimated position along the narthex returns.
   for(const k of sides){
@@ -756,6 +1011,10 @@ function church(world,local,angle,rim){
     return [[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>
       [p.x+(a*p.w*c+b*p.d*s)/2,p.z+(b*p.d*c-a*p.w*s)/2])
   }
+  for(const p of sub){
+    lowerObs.push([p.x,p.y-p.h/2,p.z,p.w,p.h,p.d])
+    crypt.footprints.push({points:polygon(p),kind:p.h>1.5?'partition':'furniture'})
+  }
   for(const p of solids){
     const points=polygon(p)
     if(points.some(([x,z])=>at(x,z)))plan.footprints.push({kind:p.h>1?'partition':'furniture',points})
@@ -781,17 +1040,53 @@ function church(world,local,angle,rim){
   }
   function bake(){
     steps.length=0
-    const foot=Array.from({length:bands+1},(_,i)=>terrain(...world(across(i),tip))+.012)
-    floor=Math.max(...foot)+1.65
-    for(const r of rooms)for(let x=r.x;x<=r.x+r.w;x++)for(let z=r.z;z<=r.z+r.d;z++)
-      floor=Math.max(floor,terrain(...world(x,z))+.1)
-    const n=Math.max(10,Math.ceil((floor-Math.min(...foot))/.18)),d=(tip-1.5)/n
+    // Measure this mount, including fractional room edges. Both the
+    // landing and the two short returns must stay above their substrate.
+    const grade=(x,z)=>terrain(...world(x,z))
+    const foot=Array.from({length:bands+1},(_,i)=>grade(across(i),tip))
+    floor=Math.max(...foot)+1.662
+    for(const r of rooms){
+      const nx=Math.ceil(r.w),nz=Math.ceil(r.d)
+      for(let i=0;i<=nx;i++)for(let j=0;j<=nz;j++)
+        floor=Math.max(floor,grade(r.x+r.w*i/nx,r.z+r.d*j/nz)+.1)
+    }
+    for(let i=0;i<=bands;i++){
+      const x=across(i)
+      for(let z=Math.abs(x)>=6.07?-1.5:0;z<=1.5;z+=.75)
+        floor=Math.max(floor,grade(x,z)+.06)
+    }
+    // Count the rise off the paving. Previously the whole final tread
+    // sat just 12 mm above the plaza sample at its OUTER edge.
+    const rise=.18,n=Math.max(11,Math.ceil((floor-Math.min(...foot))/rise))-1
+    const d=(tip-1.5)/n
     steps.push({z:.75,d:1.5,heights:foot.map(()=>0)})
-    for(let j=0;j<n;j++)steps.push({z:1.5+(j+.5)*d,d,heights:foot.map(y=>(y-floor)*(j+1)/n)})
+    for(let j=0;j<n;j++)
+      steps.push({z:1.5+(j+.5)*d,d,heights:foot.map(y=>(y-floor)*(j+1)/(n+1))})
+    // Propagate any high sample toward the landing, then back out to
+    // the toe. Never introduce a reverse step or a rise above 18 cm.
+    for(let i=0;i<=bands;i++){
+      const x=across(i)
+      let below=foot[i]-floor
+      for(let j=n;j>0;j--){
+        const row=steps[j],inner=row.z-d/2
+        const need=Math.max(grade(x,inner),grade(x,row.z))-floor+.035
+        below=row.heights[i]=Math.min(0,Math.max(row.heights[i],need,below))
+      }
+      below=foot[i]-floor
+      for(let j=n;j>0;j--){
+        const row=steps[j]
+        below=row.heights[i]=Math.min(row.heights[i],below+rise)
+      }
+    }
   }
   function drawTreads(T,root,release){
-    const vertices=[]
-    function face(a,b,c,d){vertices.push(...a,...b,...c,...a,...c,...d)}
+    const vertices=[],uv=[]
+    function face(a,b,c,d){
+      vertices.push(...a,...b,...c,...a,...c,...d)
+      const end=a[0]===c[0],riser=a[2]===c[2]
+      for(const [x,y,z] of [a,b,c,a,c,d])
+        uv.push(((end?z:x)+halfSpan)/2.95,(riser||end?y:z)/1.18)
+    }
     for(const [i,r] of steps.entries()){
       const a=r.z-r.d/2,b=a+r.d,next=steps[i+1]
       for(let j=0;j<bands;j++){
@@ -805,7 +1100,25 @@ function church(world,local,angle,rim){
       }
     }
     const g=new T.BufferGeometry(),m=new T.MeshLambertMaterial({color:stone,side:T.DoubleSide})
+    // Pitted pale stone with fine butt joints. One UV sheet on the
+    // actual tread and riser triangles, no decal or extra walk plane.
+    const tile=document.createElement('canvas')
+    tile.width=500;tile.height=200
+    const pen=tile.getContext('2d')
+    pen.fillStyle='#fffdfa';pen.fillRect(0,0,500,200)
+    let seed=1192577
+    const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
+    for(let j=0;j<1400;j++){
+      pen.fillStyle=j%7?'rgba(100,75,55,.13)':'rgba(129,101,68,.06)'
+      pen.fillRect(rand()*500,rand()*200,(j%7?4:34)*rand()+1,rand()*1.6+.4)
+    }
+    pen.fillStyle='rgba(75,54,35,.39)'
+    for(let x=0;x<500;x+=250)pen.fillRect(x,0,1.6,200)
+    const map=new T.CanvasTexture(tile)
+    map.wrapS=map.wrapT=T.RepeatWrapping;map.colorSpace=T.SRGBColorSpace
+    m.map=map;release.push(map)
     g.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+    g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
     g.computeVertexNormals()
     root.add(new T.Mesh(g,m));release.push(g,m)
   }
@@ -845,15 +1158,16 @@ function church(world,local,angle,rim){
       }
     }
   }
-  const art={id,door,entryId:id+'-exit',approach:9,plans,wall(){},tickEntry:()=>update(),
+  const art={id,door,entryId:id+'-exit',approach:9,plans,wall(){},prepare:()=>update(true),tickEntry:()=>update(),
     components:[{id:'drum',glass:true,lightSource:false},...lamps.map((position,i)=>({id:'light'+i,
-      glass:false,lightSource:true,light:{position,control:'always',groupId:id,floorId:'PT',color:'#ffde9e',kind:'lamp'}}))],
+      glass:false,lightSource:true,light:{position,control:'always',groupId:id,floorId:i<4?'S1':'PT',color:'#ffde9e',kind:'lamp'}}))],
     splitContact:()=>true,streetEdges:new Set([6]),
-    paved(p,q){const [x,z]=local(p,q);return stair(x,z)||!!at(x,z)},
+    paved(p,q){const [x,z]=local(p,q);return stair(x,z)||!!at(x,z)||!!below(x,z)},
     blockedAt(p,q){
       const [x,z]=local(p,q)
       if(z>7||z< -36||Math.abs(x)>36)return false
       update()
+      if(below(x,z)&&!at(x,z))return sub.some(r=>touch(r,x,z))
       if(stair(x,z)&&railAt(x,z))return true
       if(solids.some(r=>touch(r,x,z))||leaves.some(r=>touch(r,x,z)))return true
       if(stair(x,z)||at(x,z))return false
@@ -868,16 +1182,27 @@ function church(world,local,angle,rim){
       if(floor==null)return
       const [x,z]=local(p,q)
       if(at(x,z))return floor
+      const down=below(x,z)
+      if(down)return floor+(down===flight?depth(z):low)
       if(stair(x,z))return floor+tread(steps.find(r=>z<=r.z+r.d/2+1e-6)??steps[steps.length-1],x)
     },
     mapAt(p,q,y){
       if(floor==null)return
       const [x,z]=local(p,q),r=at(x,z),feet=y+terrain(ox,oz)-floor
-      if(!r||z>-.22||feet<-.55||feet>3.4)return
+      const down=!r&&below(x,z)
+      if(down){
+        const h=down===flight?depth(z):low
+        if(!Number.isFinite(feet)||feet<h-.62||feet>h+2.55)return
+        const level=down===flight&&h>low/2?'PT':'S1'
+        return {building:id,id:level,name,room:down.name,plans,x,z,
+          obstacles:level==='PT'?obstacles:lowerObs,outline:true,
+          estimated:true,trainingEligible:false,planAngle:-angle}
+      }
+      if(!Number.isFinite(feet)||!r||z>-.22||feet<-.55||feet>3.4)return
       return {building:id,id:'PT',name,room:r.name,plans,x,z,obstacles,outline:true,
         partial:true,estimated:true,trainingEligible:false,planAngle:-angle}
     },
-    interior(host,{ground,offset,store,solid}){
+    interior(host,{ground,offset,store,solid,parent}){
       terrain=ground;origin=offset;bake();fence()
       host.doors.push({...door,y:floor})
       if(!store||!offset)return
@@ -886,6 +1211,14 @@ function church(world,local,angle,rim){
         const contact=solid(offset.x+u,offset.z+v,w/2,d/2,angle+a,offset.y+floor+l,offset.y+floor+h,type,extra)
         return store.add(contact)??contact
       }
+      // Terrain shader's second axis is -local z. Two tight slots
+      // avoid cutting the outside paving beyond the east return.
+      const axes=[ox,oz,Math.cos(angle),Math.sin(angle)]
+      bindVisitSlab(ground,parent,axes,[[9.54,19.87,3.24,11.67],[19.79,24.06,3.24,5.98]])
+      bindVisitSlab(ground,parent,axes,[[9.58,12.02,11.59,12.01]])
+      for(const [x,z,w,d,y,key] of profiles)
+        hit(x,z,w,d,y-.28,y,0,'roof',{noGrip:true,stair:!key})
+      for(const p of sub)hit(p.x,p.z,p.w,p.d,p.y-p.h/2,p.y+p.h/2)
       for(const p of blocks)hit(p.x,p.z,p.w,p.d,p.y-p.h/2,p.y+p.h/2,p.yaw,
         p.h>9&&p.z< -5?'wall':'smooth',p.h>9&&p.z< -5?{}:{noGrip:true})
       for(const r of rooms)hit(r.x+r.w/2,r.z+r.d/2,r.w,r.d,-3,0,0,'roof')
@@ -934,15 +1267,15 @@ function church(world,local,angle,rim){
       const base=floor??host.base+1.65,root=new T.Group(),release=[]
       root.position.set(ox,base,oz);root.rotation.y=angle;parent.add(root)
       const covers=G.sys.rainCovers??=new Map()
-      covers.set(root,rooms.map(r=>({x:r.x+r.w/2,z:r.z+r.d/2,w:r.w,t:r.d,bottom:-.26,top:r.id==='cross'?33:16})))
+      const cover=[...rooms,flight,...lower].map(r=>({x:r.x+r.w/2,z:r.z+r.d/2,w:r.w,t:r.d,bottom:rooms.includes(r)?-.26:low-.26,top:r.id==='cross'?33:16}))
       const all=rows.concat(rails)
       if(steps.length)drawTreads(T,root,release)
-      for(const type of ['box','glass','orb','round','lamp','pavement','inlay']){
+      for(const type of ['box','glass','orb','round','lamp','pavement','inlay','flowers']){
         const batch=all.filter(p=>p.type===type)
         const geo=type==='orb'?new T.SphereGeometry(.5,16,12):type==='round'?new T.CylinderGeometry(.5,.5,1,24):new T.BoxGeometry()
         const mat=type==='lamp'?new T.MeshBasicMaterial():type==='glass'?
           new T.MeshPhongMaterial({transparent:true,opacity:.32,depthWrite:false,side:T.DoubleSide,forceSinglePass:true}):new T.MeshLambertMaterial()
-        if(type==='inlay'){
+        if(type==='inlay'||type==='flowers'){
           // 10 × 12 fields in 6.5 × 7.8 m. Keep the finish on the
           // existing floor UVs, with no raised or coincident floor skins.
           const tile=document.createElement('canvas')
@@ -955,6 +1288,21 @@ function church(world,local,angle,rim){
             g.fillStyle='#58746b'
             g.save();g.translate(50*i,50*j);g.rotate(Math.PI/4)
             g.fillRect(-6,-6,12,12);g.restore()
+          }
+          if(type==='flowers'){
+            tile.width=1000;tile.height=520
+            g.fillStyle=ivory;g.fillRect(0,0,1000,520)
+            for(const cx of [250,750]){
+              for(const [w,col] of [[432,green],[405,pale],[380,brick],[350,stone]]){
+                g.fillStyle=col;g.fillRect(cx-w/2,260-w/2,w,w)
+              }
+              for(let i=0;i<8;i++){
+                g.save();g.translate(cx,260);g.rotate(i*pi/4)
+                g.fillStyle=i%2?green:brick;g.beginPath()
+                g.ellipse(0,87,30,78,0,0,2*pi);g.fill();g.restore()
+              }
+              g.fillStyle=ivory;g.beginPath();g.arc(cx,260,34,0,2*pi);g.fill()
+            }
           }
           mat.map=new T.CanvasTexture(tile);mat.map.colorSpace=T.SRGBColorSpace
           release.push(mat.map)
@@ -1049,7 +1397,7 @@ function church(world,local,angle,rim){
       const eye=addDome(sky,glow,32.89);eye.rotation.x=pi/2;eye.userData.glass=true
       release.push(sky,glow)
       for(const pos of lamps){
-        const light=new T.PointLight(0xffde9e,48,14,2)
+        const light=new T.PointLight(0xffde9e,lamps.indexOf(pos)<4?13:48,lamps.indexOf(pos)<4?6:14,2)
         light.position.set(...pos);root.add(light)
       }
       const slab=new T.BoxGeometry(),oak=new T.MeshStandardMaterial({color:ebony}),ridge=new T.MeshStandardMaterial({color:'#413d3b'})
@@ -1075,15 +1423,18 @@ function church(world,local,angle,rim){
       }
       let registered=false
       function attach(){
-        if(!origin||registered)return
+        if(!origin||registered||!parent.parent)return
+        covers.set(root,cover)
         registered=true
         for(const [x,z,waiting] of seats){
           const [u,v]=world(x,z)
-          addBench(parent,new T.Matrix4().makeRotationY(waiting?angle:angle+pi).setPosition(u,base,v),origin,{
+          addBench(parent,new T.Matrix4().makeRotationY(waiting&&waiting!=='service'?angle:angle+pi).setPosition(u,base,v),origin,{
             get inside(){
               const p=G.player?.pos
               if(!p||Math.abs(p.y-origin.y-base)>.64)return false
               const [a,b]=local(p.x-origin.x,p.z-origin.z)
+              if(waiting==='service')return at(a,b)?.id==='sacristy'&&Math.abs(a-x)<=1.05&&
+                ((G.player.seat?.bench&&Math.abs(z-b)<.11)||(z-b>.73&&z-b<1.18))
               if(waiting)return at(a,b)?.id===(waiting===true?'passage':waiting)&&
                 Math.abs(a-x)<=(waiting===true?1.39:.76)&&
                 ((G.player.seat?.bench&&Math.abs(b-z)<.11)||(b-z>.72&&b-z<1.23))

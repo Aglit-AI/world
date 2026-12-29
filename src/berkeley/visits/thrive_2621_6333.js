@@ -292,6 +292,18 @@ export function apply(data,frame,key,i,j){
   for(const y of [0,up])for(const center of [-4.6,-7.4,-10.2]){
     pairs.push({y,center,t:0,parts:[-1,1].map(k=>({k}))})
   }
+  // Test both radial segments and the arc between them, in either direction.
+  function gateBusy(body,start,end){
+    if(body.y>=2.54||body.y+body.height<=0)return false
+    const r=body.r+.078,low=Math.min(start,end),high=Math.max(start,end)
+    for(const k of [-1,1]){
+      const u=1.1-k*body.x,v=body.z
+      const a=Math.max(low,Math.min(high,Math.atan2(v,u)))
+      const c=Math.cos(a),s=Math.sin(a),d=Math.max(0,Math.min(1.1,u*c+v*s))
+      if(Math.hypot(u-c*d,v-s*d)<=r)return true
+    }
+    return false
+  }
   let mount
   const panelZ=(pair,k,t)=>pair.center+k*(.35+.7*t)
   function occupied(pair,body,from,to){
@@ -308,6 +320,10 @@ export function apply(data,frame,key,i,j){
   function clearSliders(owner){
     if(!owner||owner!==mount)return
     mount=null
+    for(const q of leaves){
+      q.group?.removeFromParent()
+      q.group=q.hit=null
+    }
     for(const pair of pairs){
       pair.live=false
       for(const q of pair.parts){
@@ -365,16 +381,31 @@ export function apply(data,frame,key,i,j){
     last=now
     const [x,z]=local(p.x-origin.x,p.z-origin.z)
     const shape=G.player?.shape
-    slide({x,z,y:p.y-origin.y-floor,r:Math.max(.4,shape?.r||0)+.01,
-      height:Math.max(1.85,shape?.h||0,shape?.height||0)},dt)
-    const open=Math.abs(x)<2.35&&Math.abs(z)<3.5&&Math.abs(p.y-origin.y-floor)<2
-    swing=Math.min(Math.PI/2,Math.max(0,swing+(open?1:-1)*dt*3.8))
+    const body={x,z,y:p.y-origin.y-floor,r:Math.max(.4,shape?.r||0)+.01,
+      height:Math.max(1.85,shape?.h||0,shape?.height||0)}
+    if(!mount?.makeGate||![x,z,body.y].every(Number.isFinite))return
+    slide(body,dt)
+    const open=Math.abs(x)<2.35&&Math.abs(z)<3.5&&Math.abs(body.y)<2
+    const target=open?Math.PI/2:0
+    if(!leaves[0].hit){
+      if(gateBusy(body,0,Math.PI/2))return
+      swing=target
+    }else{
+      const next=Math.min(Math.PI/2,Math.max(0,swing+(open?1:-1)*dt*3.8))
+      if(next===swing||gateBusy(body,swing,next))return
+      swing=next
+    }
     for(const leaf of leaves){
-      const {k,group,hit}=leaf
+      const {k}=leaf
       leaf.turn=k*swing
       leaf.x=k*(1.1-.55*Math.cos(swing))
       leaf.z=.55*Math.sin(swing)
-      if(group)group.rotation.y=leaf.turn
+      if(!leaf.hit){
+        leaf.hit=mount.add(leaf.x,leaf.z,1.1,.064,0,2.54,'smooth',{noGrip:true,sweepRadius:2.4})
+        mount.makeGate(leaf)
+      }
+      const {group,hit}=leaf
+      group.rotation.y=leaf.turn
       if(hit){
         const [px,pz]=world(leaf.x,leaf.z)
         hit.x=origin.x+px;hit.z=origin.z+pz
@@ -384,11 +415,30 @@ export function apply(data,frame,key,i,j){
   }
 
   // Plaza footway crosses at local z ~4.1 (OFM 20261227, 2621/6333).
-  // Limit the finish to our own facade. Leave the arena seat banks alone.
-  const left=-5,right=3,rows=11,dx=1.2,dz=.5
+  // Continue to the recessed glass, within this tenant frontage.
+  // Keep the established path near z=4 clear of the movable seat bank.
+  const left=-5,right=10,rows=11,dx=1.2,dz=.5
   // Same a-c diagonal as the paving mesh. Interpolate the sampled grade
   // rather than following unsampled terrain inside a paved triangle.
+  // Landscape Forms / SWA planter bench. The placement is inferred.
+  const bx=7.2,bz=2.14
+  let pad=null
+  function courtPad(){
+    const [X,Z]=world(bx,1.78)
+    for(const cell of data.cells.values()){
+      if(cell.trees?.some(([x,z])=>Math.hypot(x-X,z-Z)<3.6)||
+         cell.sites?.some(q=>q.kind!=='plaza'&&Math.hypot(q.x-X,q.z-Z)<2.6))return null
+    }
+    let level=floor
+    for(const x of [6,7.2,8.4])for(const z of [1,1.5,2,2.5]){
+      const h=ground(...world(x,z))
+      if(!Number.isFinite(h)||Math.abs(h-floor)>.16)return null
+      level=Math.max(level,h+.018)
+    }
+    return level
+  }
   function grade(x,z,base){
+    if(pad!=null&&Math.abs(x-bx)<1.21&&z>=1&&z<=2.5)return pad
     const [u,v]=world(x,z)
     const surface=ground(u,v)
     const rise=.074*Math.min(1,(rows*dz-z)/1.0,(x-left*dx)/dx,(right*dx-x)/dx)
@@ -405,7 +455,14 @@ export function apply(data,frame,key,i,j){
       id:id+'-pendant-'+n,glass:false,lightSource:true,
       light:{kind:'lamp',position,floorId:position[1]>up?'U':'P',color:'#fff1da',control:'always',groupId:id}}))],
     tickEntry:update,
-    splitContact(n){return n===edge},
+    splitContact(n,wall){
+      if(n===(edge+4)%5){
+        // The return folds to the glazed jamb, not the old oblique chord.
+        wall(...ring[n],...world(13,0))
+        return true
+      }
+      return n===edge
+    },
     blockedAt(px,pz){
       const [x,z]=local(px,pz)
       if(Math.abs(x)>28||Math.abs(z)>28)return false
@@ -414,12 +471,14 @@ export function apply(data,frame,key,i,j){
       if(Math.abs(x-9.39)<.033&&pairs.some(pair=>pair.live&&h<pair.y+2.36&&h+1.85>pair.y&&
           pair.parts.some(q=>Math.abs(z-q.z)<.35)))return true
       if(blocks.some(q=>h<(q.y||0)+q.h-.075&&h+1.76>(q.y||0)&&Math.abs(x-q.x)<q.w/2&&Math.abs(z-q.z)<q.t/2))return true
-      for(const q of leaves){
+      for(const q of leaves)if(q.hit){
         const X=x-q.x,Z=z-q.z,C=Math.cos(q.turn),S=Math.sin(q.turn)
         if(Math.abs(X*C-Z*S)<.55&&Math.abs(X*S+Z*C)<.035)return true
       }
       if(flight(x,z))return Math.abs(h-stepY(z))>.74
       if(wing(x,z))return false
+      if(pad!=null&&Math.abs(x-bx)<1.14&&z>1.08&&z<2.42&&h<(pad-floor)+(z<1.86?.78:.48)-.06)return true
+      if(z>0&&x>=3.8&&x<=13)return false
       return (h>up-.75||!inRoom(x,z))&&inShell(px,pz)
     },
     walkAt(px,pz){
@@ -444,7 +503,7 @@ export function apply(data,frame,key,i,j){
       // Access raster accepts only axial boxes. Trace each leaf in short
       // slices instead of filling the entire swept quadrant.
       const moving=[]
-      for(const q of leaves){
+      for(const q of leaves)if(q.hit){
         const C=Math.cos(q.turn),S=Math.sin(q.turn)
         for(let j=0;j<10;j++){
           const a=(j-4.5)*.11
@@ -456,6 +515,7 @@ export function apply(data,frame,key,i,j){
     interior(host,kit){
       clearSliders(mount)
       ground=kit.ground;origin=kit.offset;floor=host.base+.085
+      pad=courtPad()
       const {store,solid}=kit
       if(!store||!origin)return
       const y=origin.y+floor
@@ -475,11 +535,14 @@ export function apply(data,frame,key,i,j){
         add(9.5,-4.6-2.8*j,.1,1.4,h+2.38,h+(h?3.37:3.59),'smooth',{noGrip:true,crossbar:true})
       add(0,0,2.2,.12,2.54,3.91,'smooth',{noGrip:true})
       for(const q of blocks)add(q.x,q.z,q.w,q.t,q.y||0,(q.y||0)+q.h,'smooth',{noGrip:true,crossbar:true})
-      mount={parent:kit.parent,add}
-      for(const q of leaves){
-        q.hit=add(q.x,q.z,1.1,.064,0,2.54,'smooth',{noGrip:true,sweepRadius:2.4})
-        if(q.hit){q.hit.c=Math.cos(angle+q.turn);q.hit.s=Math.sin(angle+q.turn)}
+      if(pad!=null){
+        // add() offsets both limits from the shop floor, not the apron.
+        const rise=pad-floor
+        add(bx,1.47,2.28,.78,rise,rise+.78,'thing',{noGrip:true})
+        add(bx,bz,2.28,.56,rise,rise+.48,'thing',{noGrip:true})
       }
+      mount={parent:kit.parent,add}
+
     },
     wall(host,{x,z,u,v,base,wall,quad}){
       quad([x,base-.45,z],[x,wall,z],[u,wall,v],[u,base-.45,v],black)
@@ -589,8 +652,48 @@ export function apply(data,frame,key,i,j){
           const p=G.player?.pos
           if(!p||Math.abs(feet()-h)>.6)return false
           const [a,d]=local(p.x-origin.x,p.z-origin.z)
-          return a>9.58&&a<13&&d>=z-.3&&d<z+1.75
+          if(G.player.seat&&Math.abs(a-x)<.58&&Math.abs(d-z)<.12)return true
+          return Math.abs(a-x)<.79&&d-z>.30+Math.max(.4,G.player.shape?.r||0)&&d-z<1.48
         }})
+      }
+      if(pad!=null){
+        const piece=(x,y,z,w,h,d,color,turn=0)=>{
+          const [X,Z]=world(x,z)
+          kit.box(X,pad+y,Z,w,h,d,angle+turn,color)
+        }
+        // Inset stainless sides around soil, with a slatted ipe seat.
+        const steel='#9da6a7'
+        piece(bx,.34,1.47,2.22,.68,.72,'#55524a')
+        for(const sign of [-1,1]){
+          piece(bx,.39,1.47+sign*.375,2.28,.78,.03,steel)
+          piece(bx+sign*1.125,.39,1.47,.03,.78,.72,steel)
+          piece(bx+sign*.84,.21,bz,.08,.42,.49,steel)
+        }
+        for(let i=0;i<6;i++)piece(bx,.45,1.91+i*.092,2.28,.06,.084,
+          ['#9e6141','#915539','#b5754c'][i%3])
+        for(let j=0;j<13;j++){
+          const x=bx+(j%7-3)*.294+(j>6?.14:0),z=j<7?1.32:1.62
+          for(let k=0;k<3;k++){
+            const h=.27+.09*Math.sin(j*1.3+k)+k*.034
+            piece(x,.68+h/2,z,.28,h,.052,['#506642','#718650','#8a9958'][k],j+k*1.04)
+          }
+        }
+        if(mount?.parent===parent){
+          const bankOwner=mount,bankOrigin=origin,bankBase=pad
+          const [X,Z]=world(bx,bz),m=new T.Matrix4().makeRotationY(angle)
+          m.scale(new T.Vector3(2.28/2.78,.48/.52,1)).setPosition(X,bankBase,Z)
+          addBench(parent,m,bankOrigin,{get inside(){
+            const p=G.player?.pos
+            if(!p||bankOwner!==mount)return false
+            const [a,d]=local(p.x-bankOrigin.x,p.z-bankOrigin.z)
+            const dy=Math.abs(p.y-bankOrigin.y-bankBase)
+            // Let nearbyBench reattach along the full seating line using
+            // its native 1.05 m vertical and 20 cm horizontal bounds.
+            if(G.player.seat?.bench)return dy<=1.05&&Math.abs(a-bx)<1.05&&Math.abs(d-bz)<.2
+            if(dy>.62)return false
+            return Math.abs(a-bx)<1.03&&d-bz>.31+Math.max(.4,G.player.shape?.r||0)&&d-bz<1.44
+          }})
+        }
       }
       const cube=new T.BoxGeometry()
       const glass=new T.MeshStandardMaterial({color:0xb3d6e9,roughness:.14,transparent:true,opacity:.22,depthWrite:false})
@@ -608,7 +711,7 @@ export function apply(data,frame,key,i,j){
         return m
       }
       for(const [x,y,z,w,h] of panes)mesh(root,glass,x,y,z,w,h,.023)
-      for(const q of leaves){
+      function makeGate(q){
         const g=q.group=new T.Group(),k=q.k
         g.position.x=k*1.1;g.rotation.y=q.turn;root.add(g)
         mesh(g,glass,-k*.55,1.27,0,1.04,2.42,.025).onBeforeRender=update
@@ -618,6 +721,7 @@ export function apply(data,frame,key,i,j){
       }
       const owner=mount?.parent===parent?mount:null
       if(owner){
+        owner.makeGate=makeGate
         owner.make=(pair,q)=>{
           const panel=new T.Group()
           panel.position.set(9.39,pair.y,q.z)

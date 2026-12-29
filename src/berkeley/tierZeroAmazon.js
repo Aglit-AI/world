@@ -1,9 +1,9 @@
 import {t} from '../i18n.js';
-import {puma} from './tiputini.js';
+import {pumaArrival} from './tiputini.js';
 
 export const places=[{
-  buildingId:'tiputini-puma',areaId:'tiputini-puma',
+  buildingId:'tiputini-puma',searchTerms:"Puma plot transects transectos parcela Puma PVC",areaId:'tiputini-puma',
   name:t('atlas.tiputini','Amazon Rainforest · Tiputini, Yasuní, Ecuador'),
-  loc:puma,yaw:Math.PI,view:{pitch:-.08},resume:true,outdoor:true,
+  loc:pumaArrival,yaw:Math.PI,view:{pitch:-.08},resume:true,outdoor:true,
   tier:0,status:'draft',subjectFirst:true,category:'Trails'
 }];

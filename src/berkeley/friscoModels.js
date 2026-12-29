@@ -945,7 +945,79 @@ export function frisco({id,x,z,work,art},ground,{parent},store,offset){
     function strip(r,t,y,h,a,b,c,n=36){
       grid(n,1,(u,v)=>radial(r+(t-r)*v,a+(b-a)*u,y+(h-y)*v),c);
     }
-    for(const r of [2.59,8.75,9.29])strip(r,r+.034,.004,.004,0,tau,0x938d83,64);
+    // Jacques Overhoff's archive, Sundial Plaza, PA_3_498 and PA_3_496.
+    // https://www.jacquesoverhoff.com/sundial
+    // Original line studies suggest the etched bands. No transcriptions.
+    // All inlays share the slab draw and have no separate collision.
+    const ink=0x353434,etch=0x746858;
+    for(const r of [2.59,4.18,5.14,7.23,9.29])strip(r,r+.027,.004,.004,0,tau,0x938d83,80);
+    for(const [r,t,c] of [[.001,.21,0xa68952],[.33,.69,ink],[.83,.855,ink]])
+      strip(r,t,.008,.008,0,tau,c,48);
+    for(let j=0;j<8;j++){
+      const a=j*PI/4;
+      face([radial(.86,a-.16,.009),radial(2.46,a,.009),radial(.86,a+.16,.009)],ink);
+    }
+    // The top of each drawing faces inward when read from the rim.
+    function pen(r,a,w,color){
+      const xy=(u,v)=>radial(r-v,a-u/r,.012);
+      return points=>{
+        for(let i=1;i<points.length;i++){
+          const [x,y]=points[i-1],[b,d]=points[i];
+          const k=.5*w/Math.max(.0001,Math.hypot(b-x,d-y)),s=(y-d)*k,t=(b-x)*k;
+          face([xy(x+s,y+t),xy(b+s,d+t),xy(b-s,d-t),xy(x-s,y-t)],color);
+        }
+      };
+    }
+    pen(1.95,PI+.127,.038,ink)([[-.11,-.14],[-.11,.14],[.11,-.14],[.11,.14]]);
+    // Project hour lines onto the horizontal paving at the park latitude.
+    // The two sides of each marker differ by an hour for daylight time.
+    const digits=['abcdef','bc','abdeg','abcdg','bcfg','acdfg','acdefg','abc','abcdefg','abcdfg'];
+    const lines=[[-1,2,1,2],[1,2,1,0],[1,0,1,-2],[-1,-2,1,-2],[-1,0,-1,-2],[-1,2,-1,0],[-1,0,1,0]];
+    function numeral(value,a){
+      const draw=pen(7.65,a,.045,ink),label=String(value);
+      for(let i=0;i<label.length;i++)for(const ch of digits[+label[i]]){
+        const [x,y,b,d]=lines[ch.charCodeAt(0)-97],u=(i-(label.length-1)/2)*.245;
+        draw([[u+x*.083,y*.096],[u+b*.083,d*.096]]);
+      }
+    }
+    for(let i=-30;i<=36;i++){
+      const h=i*PI/72,a=PI+Math.atan2(.612*sin(h),cos(h));
+      if(a<PI-.417)continue; // clear of the raised seating
+      face([radial(9.26,a-.008,.008),radial(i%3?8.77:8.49,a,.008),radial(9.26,a+.008,.008)],ink);
+      if(i%6)continue;
+      face([radial(7.4,a-.013,.009),radial(8.42,a,.009),radial(7.4,a+.013,.009)],ink);
+      numeral((i/6+11)%12+1,a+.036);
+      numeral((i/6+12)%12+1,a-.036);
+    }
+    for(let i=0;i<24;i++){
+      const a=(i+.5)*PI/12;
+      if(a<PI-.39&&a>.39)continue;
+      const line=pen(6.16,a,.023,etch);
+      const circle=(x,y,r)=>line(Array.from({length:17},(_,j)=>
+        [x+r*cos(j*PI/8),y+r*sin(j*PI/8)]));
+      // Sun, a bird, a hill, a star and a sail on the bay.
+      circle(-.39,.54,.14);
+      for(let j=0;j<8;j++){
+        const t=j*PI/4;
+        line([[-.39+.19*cos(t),.54+.19*sin(t)],[-.39+.287*cos(t),.54+.287*sin(t)]]);
+      }
+      line([[.12,.55],[.21,.59],[.32,.52],[.43,.63],[.56,.61]]);
+      if(i%2){
+        line([[-.48,-.12],[.5,-.12],[.29,-.39],[-.26,-.39],[-.48,-.12]]);
+        line([[0,-.11],[0,.41],[.35,-.02],[.01,-.02]]);
+        line([[-.06,.31],[-.35,-.02],[-.06,-.02]]);
+      }else{
+        line([[-.59,-.38],[-.29,.07],[.06,-.28],[.34,.23],[.62,-.4]]);
+        line([[-.09,-.12],[.07,.24],[.18,.02]]);
+      }
+      for(let j=0;j<2;j++)
+        line(Array.from({length:14},(_,m)=>[(m-6.5)*.092,-.57-j*.16+.048*sin(1.35*m+i)]));
+      const star=pen(3.4,a,.021,etch);
+      star(Array.from({length:11},(_,m)=>{
+        const t=m*PI/5+.12*i,r=m%2?.174:.34;
+        return [r*sin(t),r*cos(t)];
+      }));
+    }
     for(let j=0;j<24;j++){
       const a=j*PI/12;
       face([radial(2.61,a,.003),radial(9.37,a,.003),radial(9.37,a+.0019,.003),radial(2.61,a+.006,.003)],0x9c998d);

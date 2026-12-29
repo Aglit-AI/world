@@ -61,7 +61,12 @@ void wingBend( inout vec3 p, inout vec3 n ) {
   vec3 q = vec3( x * cf + p.z * sf, p.y, p.z * cf - x * sf ); vec3 m = vec3( n.x * side * cf + n.z * sf, n.y, n.z * cf - n.x * side * sf );
   q.y += q.z * ( aPose.w + ( aPose.z - aPose.y ) * 0.3 ) - ( 1.0 - open ) * 0.18 * s;
   float mid = mix( aPose.y, aPose.z, s * 0.5 ), end = mix( aPose.y, aPose.z, s ), cm = cos( mid ), sm = sin( mid ), ce = cos( end ), se = sin( end );
-  p = vec3( ( q.x * cm - q.y * sm ) * k * side, ( q.x * sm + q.y * cm ) * k, q.z * k ) + vec3( side * mix( 0.14, 0.28, open ), 0.4, -0.12 );
+  p = vec3( ( q.x * cm - q.y * sm ) * k * side, ( q.x * sm + q.y * cm ) * k, q.z * k ) ;
+  #ifdef HUMAN_WINGS
+    p.x += side * 0.036;
+  #else
+    p += vec3( side * mix( 0.14, 0.28, open ), 0.4, -0.12 );
+  #endif
   n = normalize( vec3( ( m.x * ce - m.y * se ) * side, m.x * se + m.y * ce, m.z ) );
 }
 `;
@@ -105,6 +110,42 @@ function crowd(geo, mat, data) {
   for (const [k, a] of Object.entries(data)) geo.setAttribute(k, a); return m;
 }
 const numbers = () => { const a = (n) => new THREE.InstancedBufferAttribute(new Float32Array(CAP * n), n).setUsage(THREE.DynamicDrawUsage); return { aPose: a(4), aDeep: a(3), aBody: a(3), aTip: a(3) }; };
+// The same feather layers and bend shader as a flying companion. Attach a
+// single local pair to the skeleton so it inherits banking and body scale.
+let backSkin, backInk, backShape, backLine;
+export function backWings(h) {
+  if (!backShape) {
+    backShape = shape(true);
+    backLine = outlineGeometry(backShape).clone();
+    backLine.setAttribute('aTone', backShape.attributes.aTone);
+    backSkin = skinMat(); backInk = inkMat();
+    for (const mat of [backSkin, backInk]) mat.defines = {...mat.defines, HUMAN_WINGS:1};
+  }
+  const pair = new THREE.Group(), pose = { m:new THREE.Matrix4(), tint:tints({body:'#91c9fa'}) };
+  pair.name = 'Flight feathers';
+  const skin = crowd(backShape.clone(), backSkin, numbers());
+  const line = crowd(backLine.clone(), backInk, numbers());
+  line.userData.isOutline = true;
+  pair.add(skin, line);
+  let open = 0;
+  return (dt, state, motion) => {
+    pair.visible = state === 'glide';
+    if (!pair.visible) { open = 0; return; }
+    const chest = h.skin?.attach.chest || h.torso;
+    if (pair.parent !== chest) chest.add(pair);
+    const { phase, amplitude, beat, cruise } = motion;
+    open = Math.min(1, open + dt / 0.38);
+    pose.open = open;
+    pose.a0 = 0.22 + 0.5 * beat + (1 - open) * 0.48;
+    pose.a1 = 0.38 + amplitude * 0.76 * Math.sin(phase - 0.84);
+    pose.twist = 0.09 + amplitude * (0.24 * Math.cos(phase - 0.25) + 0.055 * Math.sin(phase * 2));
+    pair.position.set(0, chest === h.torso ? h.armL.position.y - 0.07*h.k : 0.025*h.k, -0.105*h.k);
+    pair.rotation.x = -1.07 - 0.13 * cruise;
+    pair.scale.setScalar(h.k * 1.68);
+    fill(skin, 0, pose, false); fill(line, 0, pose, true);
+    done(skin, 1); done(line, 1);
+  };
+}
 export function init(scene) {
   if (near) return; const skin = skinMat(), g = shape(true), line = outlineGeometry(g).clone(), inkNumbers = numbers(); line.setAttribute('aTone', g.attributes.aTone);
   near = crowd(g, skin, numbers()); ink = crowd(line, inkMat(), inkNumbers); far = crowd(shape(false), skin, numbers()); ink.userData.isOutline = true;

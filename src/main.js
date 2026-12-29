@@ -46,7 +46,14 @@ if(guestQA){
 if(guestQA)globalThis.worldPreview={revision:0,guestQA:true,economyQA};
 if(['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&document.getElementById('dev-version')){
   if(!guestQA)globalThis.worldPreview={revision:0};
-  import('./worldPreview.js').then(m=>m.watch(globalThis.worldPreview,core.G)).catch(console.warn);
+  if(!sessionQuery.has('qaVersion'))
+    import('./worldPreview.js').then(m=>m.watch(globalThis.worldPreview,core.G)).catch(console.warn);
+  else if(sessionQuery.get('dev')==='1')
+    import('./worldPreview.js').then(m=>m.observeBuild()).catch(console.warn);
+}else if(location.origin==='https://world.dev.aglit.ai'&&document.getElementById('dev-version')&&
+  sessionQuery.get('dev')==='1'){
+  // Only opt-in Dev styles. No scene swaps or navigation.
+  import('./worldPreview.js').then(m=>m.observeBuild()).catch(console.warn);
 }
 import * as core from './core.js';
 import { t as translate } from './i18n.js';
@@ -319,7 +326,11 @@ const draw = dt => {
   const subject = G.mode === 'title' ? G.sys.titlepick?.portraitGroup?.() : null;
   if (G.sys.real?.underwater && (G.mode === 'play' || G.mode === 'menu' || (G.mode === 'dialogue' && G.dialogue.id === 'world_species')))
     return G.sys.real.underwater.draw(renderer,G.mode==='play'?dt:0,stage.render);
-  if (stage.render(dt, G.sys.real?.capturePreview, subject, G.mode === 'title' && !started)) openingPainted = true;
+  if (stage.render(dt, G.sys.real?.capturePreview, subject, G.mode === 'title' && !started)) {
+    openingPainted = true;
+    // stage.render returns true only after a normal draw, never on a skipped frame.
+    ui.releaseArrivalChart?.();
+  }
 };
 /** The tending view of the homestead. True when it placed the camera this frame. */
 function homeCamera(dt) { let ok = false; guard('home camera', (d) => { ok = G.sys.home.camera(d); }, dt); return ok; }
@@ -506,6 +517,7 @@ function loop(t) {
     measuring.visitMs=measuring.roadMs=measuring.indexMs=measuring.visitIndexMs=measuring.indexRuns=0;
     measuring.contactMs=0;
     measuring.titlePrep=measuring.titleFacades=measuring.titleGround=0;
+    measuring.castAnimation=measuring.castCamera=measuring.castPicker=measuring.castPet=0;
     measuring.roadSlices.fill(0);
     measuring.worldParts.clear();
     measuring.timingArrivals=true;
@@ -568,6 +580,12 @@ const reviewMeter=guestQA&&sessionQuery.get('meter')==='1'?(()=>{
         +' · all index '+sample.indexMs.toFixed(1)+' ('+sample.indexRuns+' builds)';
       if(sample.titlePrep+sample.titleFacades+sample.titleGround>0){
         detail+='\nLogin ms · prep '+Math.round(sample.titlePrep)+' · facades '+Math.round(sample.titleFacades)+' · ground '+Math.round(sample.titleGround);
+      }
+      if(sample.step==='title cast'&&sample.castAnimation+sample.castCamera+sample.castPicker>0){
+        const other=Math.max(0,sample.slowest-sample.castAnimation-sample.castCamera-sample.castPicker);
+        detail+='\nTitle ms · anim '+Math.round(sample.castAnimation)+' · camera '+Math.round(sample.castCamera)
+          +' · picker '+Math.round(Math.max(0,sample.castPicker-sample.castPet))+' · pet '+Math.round(sample.castPet)
+          +' · rest '+Math.round(other);
       }
       if(worldParts.size){
         const ranked=[...worldParts].sort((a,b)=>b[1]-a[1]);
@@ -732,8 +750,8 @@ async function boot(hot) {
     // Compact devices wait for playReady inside prepareOpeningWorld.
     openingReady = ui.prepareOpeningWorld().then(real => {
       // Keep the picker, consent, Play and the real prepared destination.
-      // Explicit local guest QA alone uses titlecast's existing overlook.
-      const minimal=guestQA&&location.origin==='http://localhost:8801'&&location.hash==='#dev'&&
+      // Only the verified guest can opt into titlecast's existing overlook.
+      const minimal=guestQA&&(location.origin==='http://localhost:8801'?location.hash==='#dev':economyQA)&&
         sessionQuery.getAll('qaTitle').length===1&&sessionQuery.get('qaTitle')==='minimal';
       if(!minimal)G.sys.loginCampus = real.loginView;
     }).catch(err => console.warn('[title] Campus preview unavailable', err));

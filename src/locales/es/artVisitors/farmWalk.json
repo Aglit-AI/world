@@ -1,0 +1,82 @@
+{
+  "0": [
+    "art",
+    "https://orsl.stanford.edu/memorial-church-history",
+    "El mosaico de la iglesia empezó como una acuarela. Otto intenta hacer el camino inverso con un pincel mojado.",
+    {
+      "quad_otto": "Le mandé a Ivo en UCLA un cuadrado de cielo dorado. El mosaico de la iglesia empezó como una acuarela. Intento volver a pintarla."
+    }
+  ],
+  "1": [
+    "art",
+    "https://quake06.stanford.edu/4-repair-monuments",
+    "Tras el terremoto, los artistas venecianos volvieron en 1914. Imagínate regresar a un muro que ya habías terminado.",
+    {
+      "quad_imani": "En el álbum de la promoción puse dos fechas bajo el mosaico. Los mismos artistas volvieron de Venecia en 1914 para rehacerlo."
+    }
+  ],
+  "2": [
+    "tradition",
+    "https://news.stanford.edu/stories/2016/06/stanford-class-2016-box",
+    "La promoción de 2016 guardó unas zapatillas en su cápsula del tiempo. Me pregunto con qué volvió a casa su dueño.",
+    {
+      "quad_luz": "Antes acababa mis visitas corriendo hasta la puerta oeste. Luego supe que la promoción de 2016 enterró unas zapatillas allí. Capté la indirecta."
+    }
+  ],
+  "3": [
+    "sculpture",
+    "https://www.stanford.edu/life/visit",
+    "Tao dibujó solo las manos de Los burgueses de Calais de Rodin en Memorial Court. Aun así reconocí cada figura.",
+    {
+      "quad_tao": "Le pedí a Luz que imitara una pose de Los burgueses de Calais de Rodin. Las manos, perfectas. La mochila no paraba de resbalarse."
+    }
+  ],
+  "4": [
+    "sound",
+    "https://facts.stanford.edu/about",
+    "Hay 48 campanas en la Torre Hoover. ¿Un lápiz por cada tono de bronce? Voy a esconder mi estuche.",
+    {
+      "quad_tao": "Hice una campana de barro por cada una de la Torre Hoover. Cuarenta y ocho. En casa ya abren el armario con mucho cuidado."
+    }
+  ],
+  "5": [
+    "reading",
+    "https://library.stanford.edu/visiting-david-rumsey-map-center",
+    "La señal favorita de Nela camino al Centro de Mapas Rumsey es el papel pintado con mapas. Un mapa para llegar a más mapas.",
+    {
+      "green_nela": "Le digo a la gente que busque el papel pintado con mapas camino al cuarto piso. Otto me pidió un mapa del papel."
+    }
+  ],
+  "6": [
+    "reading",
+    "https://maps.stanford.edu/ada/building-ada.cfm?FACIL_ID=03-200",
+    "El ala Bing y Green East se conectan en tres plantas. Encontré tres rutas para llegar al mismo libro.",
+    {
+      "green_nela": "Luz y yo echamos carreras entre las alas de la biblioteca. Ella va por el primer piso y yo por el segundo. El sótano queda para el desempate."
+    }
+  ],
+  "7": [
+    "tradition",
+    "https://news.stanford.edu/stories/2016/06/stanford-class-2016-box",
+    "Las placas de las promociones se remontan a 1892. Busca la fecha más antigua bajo tus pies antes de que te distraiga el mosaico.",
+    {
+      "quad_imani": "Sigo las placas de las promociones hasta 1892. Yo guardaría el último trocito de lápiz dorado de Otto en nuestra caja. Dice que aún le queda un atardecer entero."
+    }
+  ],
+  "8": [
+    "art",
+    "https://www.albersfoundation.org/art/highlights/stanford-wall",
+    "Otto intentó dibujar las líneas de Stanford Wall. A mitad del muro se le acabó la hoja y le pegó un horario de autobús.",
+    {
+      "quad_otto": "Junto al Óvalo me puse a contar las líneas de acero en la cara de ladrillo de Stanford Wall. Perdí la cuenta cuando una ardilla cruzó el muro por arriba. Ahora sale en el dibujo."
+    }
+  ],
+  "9": [
+    "history",
+    "https://quake06.stanford.edu/1-opportunity-and-rebirth",
+    "Nela trazó Stone River en un mapa. Tiene tantas curvas que tuvo que explicar por qué se había desgastado el papel.",
+    {
+      "green_nela": "Al dibujar Stone River en el mapa usé tinta azul por costumbre. Ahora me preguntan adónde se fue el agua. Es arenisca de edificios dañados por terremotos."
+    }
+  ]
+}

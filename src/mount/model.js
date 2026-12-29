@@ -114,6 +114,7 @@ export function buildCatHorse(lookIn) {
   }
   return {
     root, look, tick, setDetail,
+    get saddleLift() { return (body.position.y - BODY_P[1] + 0.42 * (body.scale.y - 1)) * look.size; },
     seatY: 1.47 * look.size,              // top of the saddle, where the rider sits
     headY: 2.0 * look.size,
     dispose() { if (root.parent) root.parent.remove(root); disposeTree(root); },

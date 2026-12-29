@@ -207,7 +207,8 @@ export function indoorMap(body,site,yaw=0,pick,onTravel,onHeading){
   }
   const regions=rooms.map(r=>r.visitRings?draw('path',{
    d:r.visitRings.map(ring=>'M'+ring.join(' ')+'Z').join(' '),
-   'fill-rule':'evenodd',fill:swatches[r.kind]??swatches.room,stroke:'none'
+   'fill-rule':'evenodd',fill:swatches[r.kind]??swatches.room,
+   stroke:doe&&!traced&&r.kind==='hall'?'#4a5961':'none','stroke-width':.32
   }):draw('rect',{x:r.x,y:r.z,width:r.w,height:r.d,
    fill:traced&&r.kind==='hall'?'transparent':swatches[r.kind]??swatches.room,
    stroke:traced?'none':'#4a5961','stroke-width':.32}));
@@ -417,9 +418,14 @@ export function indoorMap(body,site,yaw=0,pick,onTravel,onHeading){
   if(here){
    const angle=-(yaw+Math.PI+(site.planAngle||0));
    const turn=Math.atan2(Math.sin(angle)/(f.frame?.xScale||1),Math.cos(angle))*180/Math.PI;
-   draw('circle',{cx:x,cy:z,r:size*1.35,fill:'#176bd9',opacity:.2,'pointer-events':'none'});
-   draw('path',{d:'M0 -1.32 L.9 .96 L0 .58 L-.9 .96 Z',transform:'translate('+x+' '+z+') rotate('+turn+') scale('+size+')',
-    fill:'#145ccc',stroke:'#fff','stroke-width':.2,'stroke-linejoin':'round','pointer-events':'none'});
+   // The position and the gaze have separate footprints, like the HUD.
+   const transform='translate('+x+' '+z+') rotate('+turn+') scale('+size+')';
+   for(const [stroke,width] of [['white',3.5],['#145ccc',1.9]])
+    draw('path',{d:'M-.66 -.56 L0 -1.25 L.66 -.56',transform,fill:'none',stroke,
+     'stroke-width':width,'vector-effect':'non-scaling-stroke','stroke-linejoin':'round',
+     'stroke-linecap':'round','pointer-events':'none'});
+   draw('circle',{cx:x,cy:z,r:size*.24,fill:'#145ccc',stroke:'white',
+    'stroke-width':2.3,'paint-order':'stroke fill','vector-effect':'non-scaling-stroke','pointer-events':'none'});
   }
  }
  for(const f of plans){

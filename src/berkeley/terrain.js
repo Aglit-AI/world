@@ -1,6 +1,8 @@
+import {machuPicchu,overlookGround,mountainGround} from './machuPicchu.js';
 import {floorCutout} from './campusFloorMask.js';
 import {outdoorArt} from './outdoorArt.js';
 import {shibuyaGround} from './shibuyaGround.js';
+import {iranRelief} from './iranRelief.js';
 import {tones} from './cover.js';
 import {waterLife} from './waterLife.js';
 import {groundChunks} from './groundChunks.js';
@@ -243,8 +245,9 @@ const visitLimit=16;
 function visitSlots(){
   const mounted=new Set();
   const count={value:0},data={value:new Float32Array(12*visitLimit)};
-  let warned=false;
+  let warned=false,revision=0;
   function pack(){
+    revision++;
     let n=0,overflow=false;
     // Replacement blocks can overlap their predecessors for one mount.
     // Keep both owners in mounted, but upload identical cuts just once.
@@ -262,7 +265,45 @@ function visitSlots(){
     if(overflow&&!warned)console.warn('Visit slab capacity reached',visitLimit);
     warned=overflow;
   }
-  return {count,data,mounted,pack};
+  // The survey turf sits above the streamed underlay. Both must open
+  // exactly the same active floor bands, including recessed side wings.
+  function cutout(point,shader){
+    shader.uniforms.visitCount=count;
+    shader.uniforms.visitData=data;
+    shader.fragmentShader='uniform int visitCount; uniform vec4 visitData['+(3*visitLimit)+']; '+shader.fragmentShader;
+    return `
+      for(int slot=0;slot<visitCount;slot++){
+        vec4 basis=visitData[3*slot];
+        vec4 a=visitData[3*slot+1], b=visitData[3*slot+2];
+        vec2 delta=(${point})-basis.xy;
+        vec2 p=vec2(dot(delta,vec2(basis.z,-basis.w)),-dot(delta,basis.wz));
+        if((p.x>=a.x && p.x<=a.y && p.y>=a.z && p.y<=a.w) ||
+           (p.x>=b.x && p.x<=b.y && p.y>=b.z && p.y<=b.w)) discard;
+      }`;
+  }
+  // Project only those bands onto the rolling blade mask. An open
+  // court between wings remains empty here, just as in the shader.
+  function paint(ctx){
+    const v=data.value;
+
+    for(let k=0;k<count.value*12;k+=12){
+      ctx.save();
+      ctx.transform(v[k+2],-v[k+3],-v[k+3],-v[k+2],v[k],v[k+1]);
+      for(let j=k+4;j<k+12;j+=4){
+        const x=v[j],y=v[j+2],w=v[j+1]-x,h=v[j+3]-y;
+        if(w<=0||h<=0)continue;
+        ctx.fillRect(x,y,w,h);
+        ctx.strokeRect(x,y,w,h);
+      }
+      ctx.restore();
+    }
+
+  }
+  return {mounted,pack,cutout,paint,get revision(){return revision}};
+}
+
+export function surveySlabs(survey){
+  return visitSurfaces.get(survey);
 }
 
 // axes = [surveyX,surveyZ,cos(yaw),sin(yaw)] in the ground sampler frame.
@@ -328,8 +369,7 @@ function surfaceMaterial(lighting,origin,forumFrame,forumSize,forumWing,reading,
   const mat=new T.MeshToonMaterial({vertexColors:true});
   mat.onBeforeCompile=shader=>{
     lighting?.attach(shader);
-    shader.uniforms.visitCount=visits.count;
-    shader.uniforms.visitData=visits.data;
+    const slabCut=visits.cutout('detailUV*8.-surveyOrigin.xz',shader);
     shader.uniforms.readingFrame={value:reading.frame};
     shader.uniforms.readingMain={value:reading.main};
     shader.uniforms.readingNorth={value:reading.north};
@@ -348,17 +388,10 @@ function surfaceMaterial(lighting,origin,forumFrame,forumSize,forumWing,reading,
       transformed.y-=.18*smoothstep(-10.,0.,rim)+3.*smoothstep(10.,30.,rim);
     `);
     const campusCut=floorCutout('detailUV*8.-surveyOrigin.xz',shader);
-    shader.fragmentShader='uniform int visitCount; uniform vec4 visitData['+(3*visitLimit)+']; uniform vec4 readingFrame,readingMain,readingNorth; uniform vec4 forumFrame; uniform vec2 forumSize; uniform vec4 forumWing; uniform vec3 surveyOrigin; uniform sampler2D detailMap; varying vec2 detailUV; varying vec3 groundMix;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+    shader.fragmentShader='uniform vec4 readingFrame,readingMain,readingNorth; uniform vec4 forumFrame; uniform vec2 forumSize; uniform vec4 forumWing; uniform vec3 surveyOrigin; uniform sampler2D detailMap; varying vec2 detailUV; varying vec3 groundMix;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       ${campusCut}
-      for(int slot=0;slot<visitCount;slot++){
-        vec4 basis=visitData[3*slot];
-        vec4 a=visitData[3*slot+1], b=visitData[3*slot+2];
-        vec2 delta=detailUV*8.-surveyOrigin.xz-basis.xy;
-        vec2 p=vec2(dot(delta,vec2(basis.z,-basis.w)),-dot(delta,basis.wz));
-        if((p.x>=a.x && p.x<=a.y && p.y>=a.z && p.y<=a.w) ||
-           (p.x>=b.x && p.x<=b.y && p.y>=b.z && p.y<=b.w)) discard;
-      }
+      ${slabCut}
       if(readingMain.y>readingMain.x){
         vec2 rel=detailUV*8.-surveyOrigin.xz-readingFrame.xy;
         vec2 room=vec2(dot(rel,vec2(readingFrame.z,-readingFrame.w)),
@@ -486,6 +519,7 @@ export function terrain(world,survey,invalidate,frame,lighting){
   readingSurfaces.set(height,reading);
   const visits=visitSlots();
   visitSurfaces.set(height,visits);
+  if(survey)visitSurfaces.set(survey,visits);
   const surface=surfaceMaterial(lighting,world.position,forumFrame,forumSize,forumWing,reading,visits);
   // The vertex shader lowers the underlay by up to 3.18 m at the survey.
   const land=groundChunks(geo,surface,-2,3.2);
@@ -501,6 +535,7 @@ export function terrain(world,survey,invalidate,frame,lighting){
   let plateau=[],gridX,gridZ,gridSpan;
   // Keep the signed DEM for the map. Only the walkable mesh stops at sea level.
   const surfaceValue=(data,index)=>Math.max(-96,data[index]);
+  const iran=iranRelief(frame);
   function sample(x,z){
     const edge=Math.max(-510-x,x-340,-445-z,z-355);
     if(edge<=0)return survey(x,z);
@@ -517,6 +552,18 @@ export function terrain(world,survey,invalidate,frame,lighting){
       return -96+relief*Math.min(1,(packEnd-v)*span/35);
     }
     const tile=j>=0&&j<N&&tiles.get(tileKey(i,j))?.data;
+    // Qianqinggong. Keep the bare arrival mesh on the open court datum
+    // under both side lanes and the raised walk, even with a neighbour tile.
+    let innerCourt=Infinity;
+    if(i===13489&&j===6207){
+      const e=(u-13489.075263715557)*1876.039027+12.7;
+      const n=(v-6207.634535002883)*1876.039027+317.42;
+      const c=Math.cos(.021),s=Math.sin(.021),x=e*c-n*s,z=n*c+e*s;
+      innerCourt=Math.min(
+        Math.hypot(Math.max(0,Math.abs(x)-36),Math.max(0,-24-z,z-55)),
+        Math.hypot(Math.max(0,Math.abs(x)-29),Math.max(0,34-z,z-131)));
+      if(!tile&&innerCourt===0)return 53.70703125-96;
+    }
     // Before any contour is available, local Y=0 means 96 m above sea
     // level. The Palace Museum's open court is only 53.707 m (Terrarium
     // 14/13489/6207 pixel 20,174). Keep the first bare mesh and its props
@@ -528,6 +575,7 @@ export function terrain(world,survey,invalidate,frame,lighting){
       const south=(v-6207.681110939753)*1876.060528;
       const margin=Math.hypot(Math.max(0,Math.abs(east-65)-175),Math.max(0,Math.abs(south-30)-170));
       palaceY=(53.70703125-96)*(1-T.MathUtils.smoothstep(margin,0,330));
+      if(innerCourt<64)palaceY=T.MathUtils.lerp(53.70703125-96,palaceY,T.MathUtils.smoothstep(innerCourt,0,64));
     }
     // Match the loaded Jianshe Road elevation (~1 m above sea level)
     // during cold arrival. The stock 96 m fallback otherwise leaves the
@@ -585,8 +633,73 @@ export function terrain(world,survey,invalidate,frame,lighting){
         y=weight?T.MathUtils.lerp(sum/weight,localGrade,reach):localGrade;
       }else if(!weight)return frame.home?survey(x,z):palaceY||-95*approach;
       else y=T.MathUtils.lerp(sum/weight,-95,approach);
+      if(innerCourt<64)y=T.MathUtils.lerp(53.70703125-96,y,T.MathUtils.smoothstep(innerCourt,0,64));
+    }
+    // Remove only returns above the court under the authored plinths
+    // and approaches. Retain lower plaza samples and blend at the margin.
+    if(tile&&innerCourt<18){
+      const court=surfaceValue(tile,174*256+20);
+      y=T.MathUtils.lerp(Math.min(y,court),y,T.MathUtils.smoothstep(innerCourt,0,18));
     }
     // Apply at mesh corners so roads, feet and the rendered triangles agree.
+    // Japanese Tea Garden. USGS CA_SanFrancisco_1_B23 upper path and
+    // pagoda court, with the lower crossing below the long wooden span.
+    if(tile&&i===2618&&j===6333&&a>54&&a<71&&b>-.5&&b<14){
+      const e=(a-64.257)*7.553,n=(b-5.47434)*7.553;
+      const plaza=Math.max(Math.abs(e+31)-11,Math.abs(n-23)-11);
+      const gate=Math.hypot(e+24.1,n-38.15)-4;
+      const seat=Math.hypot(e,n)-4;
+      // Keep the counter, terrace paths and entrance thresholds at
+      // the sampled courtyard level. Fade before the north tile edge.
+      const cafe=Math.max(Math.abs(e-18)-16,Math.abs(n+13)-17);
+      const d=Math.min(plaza,gate,seat,cafe);
+      if(d<7)y=T.MathUtils.lerp(78.38-96,y,T.MathUtils.smoothstep(d,0,7));
+      const cut=Math.hypot(e+11.3,n-6.4);
+      if(cut<8)y=T.MathUtils.lerp(76.06-96,y,T.MathUtils.smoothstep(cut,3.6,8));
+    }
+    // Wihan Kaeo. Both museum entrances and the lower naga landing
+    // share one grade. Fade into the existing paths beyond the court.
+    if(tile&&i===12760&&j===7520&&a>95&&a<105&&b>135&&b<143){
+      const e=(a-77.4354112)*9.246-206.88,n=(b-139.46176)*9.246+5.1;
+      const u=-.140735*e-.990047*n,v=.990047*e-.140735*n;
+      const d=Math.max(Math.abs(u)-9,-v-16,v-24);
+      if(d<11)y=T.MathUtils.lerp(surfaceValue(tile,139*256+100),y,T.MathUtils.smoothstep(d,0,11));
+    }
+    // Lotus Ubosot. Keep both portals level with the circular walk.
+    if(tile&&i===12760&&j===7520&&a>101&&a<114&&b>128&&b<141){
+      const d=Math.hypot((a-77.4354112)*9.246-279.75,(b-139.46176)*9.246+49.9);
+      if(d<49)y=T.MathUtils.lerp(surfaceValue(tile,134*256+108),y,T.MathUtils.smoothstep(d,34,49));
+    }
+    // Wat Muang. Fit the four lower landings and podium to one
+    // local DEM datum. Fade before the surrounding fields.
+    if(tile&&i===12760&&j===7520&&a>69&&a<89&&b>129&&b<149){
+      const e=(a-77.4354112)*9.246-2.375,n=(b-139.46176)*9.246-4.4;
+      const u=Math.abs(.475*e+.88*n),v=.88*e-.475*n;
+      const d=Math.max(u-46,-v-34,v-74);
+      if(d<14)y=T.MathUtils.lerp(surfaceValue(tile,139*256+77),y,T.MathUtils.smoothstep(d,0,14));
+    }
+    // Wat Burapha Phiram. Estimate a common grade for the shrine, hall
+    // and shared courtyard, blending back into the surrounding lanes.
+    if(tile&&i===12909&&j===7451){
+      const east=(a-156.487)*9.181,south=(b-56.962)*9.181;
+      const d=Math.max(Math.abs(east+5)-28,Math.abs(south-16)-42);
+      if(d<16)y=T.MathUtils.lerp(surfaceValue(tile,57*256+156),y,T.MathUtils.smoothstep(d,0,16));
+    }
+    // Phutthamonthon. Keep the east landing, drum and red court on
+    // one grade. Blend out across the lawn before the outer footway.
+    if(tile&&i===12757&&j===7558){
+      const d=Math.hypot(a-182.38488,b-222.1586)*(2375.615/256);
+      if(d<62)y=T.MathUtils.lerp(surfaceValue(tile,222*256+182),y,T.MathUtils.smoothstep(d,49,62));
+    }
+    // Sala Keoku. The DEM rises across the circular footway (OSM 231386281).
+    // Estimate the court on its central sample and taper before pond 287011288.
+    if(tile&&i===12869&&j===7364){
+      const d=Math.hypot(a-202.7111,b-95.10454)*(2327.752/256);
+      if(d<33){
+        const level=surfaceValue(tile,95*256+203);
+        y=T.MathUtils.lerp(level,y,T.MathUtils.smoothstep(d,17,33));
+      }
+    }
     // Okryugwan. Restore the west pavement (16.6 m) and hall (15 m)
     // from the pre-channel DEM. Keep the riverward cut below the hall.
     if((tile||localGrade!==undefined)&&i===13915&&j===6259&&a>85&&a<114&&b>212){
@@ -597,6 +710,13 @@ export function terrain(world,survey,invalidate,frame,lighting){
         const level=16.6-1.6*T.MathUtils.smoothstep(across,-25,-9);
         y=T.MathUtils.lerp(level-96,y,T.MathUtils.smoothstep(d,1,23));
       }
+    }
+    // Rungna second amusement court spans the 6258 / 6259 seam.
+    if((tile||localGrade!==undefined)&&i===13915&&(j===6258||j===6259)){
+      const e=(u-13915.156024889)*1900.023,n=(v-6259.738752705)*1900.023;
+      const x=.8*(e-1119)+.6*(n+881),z=.8*(n+881)-.6*(e-1119);
+      const edge=Math.min(Math.max(-86-x,x-85,-698-z,z+551),Math.max(-83-x,x+47,-555-z,z+536));
+      if(edge<19)y=T.MathUtils.lerp(15-96,y,T.MathUtils.smoothstep(edge,0,19));
     }
     // East bank of the Taedong. Remove the tower and auditorium roof
     // returns in the DEM, preserving river and side street grades.
@@ -613,6 +733,52 @@ export function terrain(world,survey,invalidate,frame,lighting){
       if(i===13916&&e>1850&&e<2190&&n>320&&n<635){
         const X=.97437*(e-2035.8)+.22495*(n-481.4),Z=.97437*(n-481.4)-.22495*(e-2035.8);
         apron(Math.min(Math.hypot(X,Z)-104,Math.max(-137-X,X,Math.abs(Z)-26)),16,29);
+      }
+      // Upper recreation court. Carry the gate elevation around the
+      // six-arm ride to the arcade, the cinema and the western pavilion.
+      if(i===13915&&j===6259&&e>958&&e<1320&&n> -1165&&n< -863){
+        const x=.8*(e-1119)+.6*(n+881),z=.8*(n+881)-.6*(e-1119);
+        apron(Math.min(Math.max(-78-x,x-65,-176-z,z+82),Math.max(-145-x,x+16,-112-z,z+29),Math.max(-124-x,x+14,-159-z,z+86),Math.max(-24-x,x-54,-82-z,z+52)),15,17);
+      }
+      // Rungna outdoor maze. Only the circular paths and seating
+      // share the upper plaza grade. Approach walks follow the DEM.
+      if(i===13915&&j===6259&&e>1180&&e<1280&&n> -1250&&n< -1145){
+        apron(Math.hypot(e-1232.04,n+1197.22)-25,15,20);
+      }
+      // Rungna, between the maze and second amusement section.
+      if(i===13915&&j===6259&&e>1170&&e<1460&&n> -1460&&n< -1150){
+        const x=.8*(e-1119)+.6*(n+881),z=.8*(n+881)-.6*(e-1119);
+        apron(Math.min(Math.max(-164-x,x+61,-459-z,z+369),Math.max(-139-x,x+47,-539-z,z+441)),15,20);
+      }
+      // Rungra lower amusement plaza. Join the restaurant on the
+      // west and taper back down to the riverside road on the east.
+      if(i===13915&&j===6259&&e>977&&e<1274&&n> -1024&&n< -733){
+        const x=.8*(e-1119)+.6*(n+881),z=.8*(n+881)-.6*(e-1119);
+        apron(Math.min(Math.max(-36-x,x-73,-68-z,z-70),Math.max(-52-x,x+10,35-z,z-53)),15,16);
+      }
+      // Rungra restaurant court. Tie the approach to the existing
+      // dolphinarium drive while leaving the river embankment intact.
+      if(i===13915&&j===6259&&e>910&&e<1135&&n> -974&&n< -738){
+        const x=.8381*(e-1007)+.5455*(n+843),z=.8381*(n+843)-.5455*(e-1007);
+        apron(Math.min(Math.max(-33-x,x-54,-77-z,z-15),Math.max(-24-x,x-33,10-z,z-40)),15,15);
+      }
+      // Rungra Dolphinarium terrace and lower viewing gallery.
+      if(i===13915&&j===6259&&e>850&&e<1120&&n> -885&&n< -600){
+        const x=.8086*(e-990)+.58834*(n+745.5),z=.8086*(n+745.5)-.58834*(e-990);
+        apron(Math.max(Math.abs(x)-47,-56-z,z-60),15,22);
+        apron(Math.max(Math.abs(x)-24, -29-z,z-31),10,6);
+      }
+      // Rungra miniature golf. Carry the pool terrace datum to the
+      // west clubhouse, then return to the natural wooded rise.
+      if(i===13915&&j===6259&&e>760&&e<925&&n> -554&&n< -410){
+        const x=.985244*(e-853)+.17115*(n+484),z=.985244*(n+484)-.17115*(e-853);
+        apron(Math.max(Math.abs(x+9)-48,-31-z,z-33),10,19);
+      }
+      // Rungna Alpa Mare spans several mixed bank/roof DEM pixels.
+      // Continuous terrace, easing out to the path and parking apron.
+      if(i===13915&&j===6259&&e>725&&e<966&&n> -516&&n< -260){
+        const x=.985244*(e-844)+.17115*(n+342),z=.985244*(n+342)-.17115*(e-844);
+        apron(Math.max(Math.abs(x+3)-74,-116-z,z-36),10,24);
       }
       // Rungra roller park. Carry the rink and adjoining rental building
       // across the tile seam, blending to the ice rink apron at the south.
@@ -996,6 +1162,44 @@ export function terrain(world,survey,invalidate,frame,lighting){
         y=T.MathUtils.lerp(y,grade,mix);
       }
     }
+    // Rungra Bridge starts between the paired Kumnung portals. DEM
+    // pixels at this joint combine the river and the steep park slope.
+    if((tile||localGrade!==undefined)&&i===13915&&j===6259&&a>111&&a<251&&b>141&&b<183){
+      const x=(a-39.44237)*7.42196-598.36,z=(b-188.62069)*7.42196+275.04;
+      const t=x*.9833+z*.182,d=Math.abs(z*.9833-x*.182);
+      if(d<39&&t> -32&&t<29){
+        const mix=T.MathUtils.smoothstep(t,-32,-17)*(1-T.MathUtils.smoothstep(t,9,29))*
+          (1-T.MathUtils.smoothstep(d,17,39));
+        y=T.MathUtils.lerp(y,20-96,mix);
+      }
+      if(d<39&&t>855&&t<963){
+        const mix=T.MathUtils.smoothstep(t,855,887)*(1-T.MathUtils.smoothstep(t,917,963))*
+          (1-T.MathUtils.smoothstep(d,16,39));
+        y=T.MathUtils.lerp(y,17-96,mix);
+      }
+    }
+    // Kumnung west cut. Keep both mouth nodes at the road datum so
+    // tunnelMove can enter. Rebuild cover on the ten-metre mesh behind
+    // the canopy, carrying the local street across the two bores.
+    if(tile&&i===13915&&j===6259&&a>28&&a<44&&b>128&&b<144){
+      const e=(a-39.44237)*7.42196+47.35,n=(b-188.62069)*7.42196+392.17;
+      const along=.9835*e+.181*n,cross=.9835*n-.181*e;
+      // Match the lip across both lanes. Feet must meet the exact
+      // centreline elevation within the entry tolerance on both sides.
+      if(along> -29&&along<14&&Math.abs(cross)<29){
+        const mix=T.MathUtils.smoothstep(along,-29,-10)*(1-T.MathUtils.smoothstep(along,10,14))*
+          (1-T.MathUtils.smoothstep(Math.abs(cross),17,29));
+        y=T.MathUtils.lerp(y,surfaceValue(tile,136*256+33),mix);
+      }
+      if(along>10&&along<68&&Math.abs(cross)<48){
+        const seat=surfaceValue(tile,136*256+33);
+        const bank=seat+9.55+.046*(along-20);
+        const cover=T.MathUtils.smoothstep(along,10,21)*
+          (1-T.MathUtils.smoothstep(along,46,68))*
+          (1-T.MathUtils.smoothstep(Math.abs(cross),16,46));
+        y=T.MathUtils.lerp(y,Math.max(y,bank),cover);
+      }
+    }
     // Mansu Hill. Keep the granite terrace on one DEM datum and blend
     // back into the hill beyond the museum and the lower approach.
     if((tile||localGrade!==undefined)&&i===13915&&j===6259&&a<83&&b>155&&b<225){
@@ -1080,6 +1284,60 @@ export function terrain(world,survey,invalidate,frame,lighting){
     }
     if(i===14371&&j===6491&&tile)y=inariGround(a,b,y);
     if(i===14549&&j===6452&&tile)y=shibuyaGround(a,b,y);
+    // Gran Caverna. Level the supported earthen platform under the
+    // overhang. OSM node 3675805305 gives 2266 m at the entrance.
+    if(tile&&i===4890&&j===8795&&a>81&&a<93&&b>215&&b<227){
+      const x=(a-101.350954)*9.303491+136.57,z=(b-390.357649)*9.303491+1577.96;
+      const radius=Math.hypot(x,z);
+      if(radius<36)y=T.MathUtils.lerp(2266-96,y,T.MathUtils.smoothstep(radius,21,36));
+    }
+    if(tile&&i===4890&&j===8796&&a>58&&a<116&&b>5&&b<85)y=mountainGround(a,b,y);
+    // Roca Sagrada. Share a level earthen court across the two open
+    // wayranas. Include the diagonal of the mesh, then feather to the ridge.
+    if(tile&&i===4890&&j===8796&&a>86&&a<97&&b>82&&b<93){
+      const x=(a-91.685765)*9.303491,z=(b-87.678398)*9.303491;
+      const east=.73445*x+.67866*z,south=.73445*z-.67866*x;
+      const d=Math.hypot(Math.max(0,Math.abs(east+.54)-10),Math.max(0,Math.abs(south)-6.3));
+      if(d<30)y=T.MathUtils.lerp(surfaceValue(tile,88*256+92),y,T.MathUtils.smoothstep(d,14.2,30));
+    }
+    // Sala de los Morteros. Include the grid corners below all three
+    // west thresholds before feathering back onto the eastern slope.
+    if(tile&&i===4890&&j===8796&&a>102&&a<111&&b>101&&b<111){
+      const d=Math.hypot(a-106.12987,b-105.932642)*9.303491;
+      if(d<34)y=T.MathUtils.lerp(surfaceValue(tile,106*256+106),y,T.MathUtils.smoothstep(d,22.4,34));
+    }
+    // Condor court. The cave is on the lower datum, with the
+    // stone platform and carved stair built above this mesh.
+    if(tile&&i===4890&&j===8796&&a>102&&a<111&&b>106&&b<114){
+      const x=(a-106.307158)*9.303491,z=(b-109.588452)*9.303491;
+      const d=Math.max(Math.abs(x)-16,z-18,4*(-z-15),0);
+      if(d<16)y=T.MathUtils.lerp(surfaceValue(tile,110*256+106),y,T.MathUtils.smoothstep(d,0,16));
+    }
+    // Sacred Plaza. Grade the three sides of the court and the rear chamber
+    // to one sample, allowing for the diagonal of a terrain mesh cell.
+    if(tile&&i===4890&&j===8796&&a>92&&a<103&&b>105&&b<117){
+      const dx=(a-98.02747)*9.303491,dz=(b-110.01195)*9.303491;
+      const t=T.MathUtils.clamp((-13.58*dx-2.12*dz)/(13.58**2+2.12**2),0,1);
+      const u=T.MathUtils.clamp((1.84*dx+15.82*dz)/(1.84**2+15.82**2),0,1);
+      const d=Math.min(Math.hypot(dx+13.58*t,dz+2.12*t),Math.hypot(dx-1.84*u,dz-15.82*u));
+      if(d<36)y=T.MathUtils.lerp(surfaceValue(tile,110*256+98),y,T.MathUtils.smoothstep(d,20.5,36));
+    }
+    // Casa del Inka. Grade the two courtyards and the stone floors
+    // in a common frame. Fade toward the staircase above the Torreón.
+    if(tile&&i===4890&&j===8796&&a>97&&a<108&&b>108&&b<118){
+      const dx=(a-101.350954)*9.303491-10.53,dz=(b-134.357649)*9.303491+199.08;
+      const east=.864822*dx-.502078*dz,south=.502078*dx+.864822*dz;
+      const r=Math.max(0,-east-19,east-13,-south-20,2*(south-18));
+      if(r<10)y=T.MathUtils.lerp(surfaceValue(tile,113*256+102),y,T.MathUtils.smoothstep(r,0,10));
+    }
+    if(tile&&i===4890&&j===8796&&a>97&&a<106&&b>131&&b<138){
+      // The approach and its walking triangles share the same DEM sample.
+      const k=134*256+101;
+      const datum=T.MathUtils.lerp(
+        T.MathUtils.lerp(surfaceValue(tile,k),surfaceValue(tile,k+1),.350954),
+        T.MathUtils.lerp(surfaceValue(tile,k+256),surfaceValue(tile,k+257),.350954),.357649);
+      y=overlookGround(a,b,y,datum);
+    }
     // Jaipur, Sarvato Bhadra. OSM 455721904. The 5d157ebefb south
     // approach rose like a wall: Terrarium 14/11642/6918 column 211
     // reads 437.0 m at court row 201 and 441.7 m at row 196. The
@@ -1252,7 +1510,10 @@ export function terrain(world,survey,invalidate,frame,lighting){
         // Baohedian apron and porch share this substrate and 10 m cell margin.
         3*Math.hypot(Math.max(0,Math.abs(across+1.5)-63.5),Math.max(0,-130-along,along+73)),
         3*Math.hypot(Math.max(0,Math.abs(across+.55)-36),Math.max(0,-147.2-along,along+99.8)),
-        // Include one complete terrain cell beyond the east toe only.
+        // Court datum under Zhonghedian's mapped western stair, including
+        // the terrain interpolation cells beyond its first riser.
+        4*Math.hypot(Math.max(0,Math.abs(across+38)-24),Math.max(0,Math.abs(along+58.45)-14)),
+        // Existing eastern approach.
         4*Math.hypot(Math.max(0,Math.abs(across-40)-15),Math.max(0,Math.abs(along+58.45)-14))
       );
       if(distance<48){
@@ -1275,6 +1536,19 @@ export function terrain(world,survey,invalidate,frame,lighting){
         const grade=T.MathUtils.lerp(datum,z<0?north:south,T.MathUtils.smoothstep(Math.abs(z),41,78));
         y=T.MathUtils.lerp(grade,y,T.MathUtils.smoothstep(edge,0,37));
       }
+    }
+    // Place de l’Université and Rue des Wallons share the top of the slab.
+    // SPW LiDAR 2021–22 MNT/MNS, 50 cm, https://geoportail.wallonie.be/lidar
+    // Open paving (east,south in m) -38,-5 117.40; -14,17 117.39;
+    // -2,24 117.40; 19,41 117.36; 28,49 117.39. Ignore rooftop returns.
+    // Blend into the shared mesh once the DEM or a neighbour supplies relief.
+    if(j===5508&&(i===8401||i===8402)){
+      const east=(u-8402.054371556)*1550.2,south=(v-5508.788870991)*1550.2;
+      const along=.765*east+.644*south,across=.765*south-.644*east;
+      const plaza=Math.hypot(Math.max(0,-42-east,east-10),Math.max(0,-12-south,south-21));
+      const lane=Math.hypot(Math.max(0,-7-along,along-62),Math.max(0,-6-across,across-32));
+      const margin=Math.min(plaza,lane);
+      if(margin<44)y=T.MathUtils.lerp(117.39-96,y,T.MathUtils.smoothstep(margin,0,44));
     }
     // Huzhou. Terrarium 14/13657–8/6714 includes buildings. Approximate
     // the low street (1 m) rising to the outer blocks (~6 m) on both sides
@@ -1305,6 +1579,7 @@ export function terrain(world,survey,invalidate,frame,lighting){
       const level=709-96-shoulder*(1.31+.88*T.MathUtils.smoothstep(-across,5,34));
       y=T.MathUtils.lerp(Math.max(y,level),y,T.MathUtils.smoothstep(run,86,212));
     }
+    if(tile)y=iran.grade(x,z,y);
     if(gridX!==ox||gridZ!==oz||gridSpan!==span){
       gridX=ox;gridZ=oz;gridSpan=span;
       plateau=pyramids.map(w=>({w,at:frame.position(...w.center)}))
@@ -1317,7 +1592,16 @@ export function terrain(world,survey,invalidate,frame,lighting){
     return edge>=75?y:T.MathUtils.lerp(survey(x,z),y,T.MathUtils.smoothstep(edge,5,75));
   }
   // Drape streamed streets and feet over the same triangle as the terrain.
+  let fields;
   function height(x,z){
+    const y=gridHeight(x,z);
+    return fields?fields.height(x,z,y):y;
+  }
+  // Pavement uses the ten-metre grid. Sampling individual stair noses
+  // at those corners would extend them across the adjacent paths.
+  height.pavingBase=gridHeight;
+  height.cutPaths=(...args)=>fields?.cutPath?.(...args);
+  function gridHeight(x,z){
     if(x>=-510&&x<=340&&z>=-445&&z<=355)return survey(x,z);
     const a=Math.floor(x/10)*10,b=Math.floor(z/10)*10,u=(x-a)/10,v=(z-b)/10;
     // Every nearby street, rooftop and tree shares these same corners.
@@ -1399,6 +1683,21 @@ export function terrain(world,survey,invalidate,frame,lighting){
     }
     return raw;
   }
+  // Only a stationary Atlas arrival nominates a tile. Never infer it
+  // from the rounded grid centre, which can fall in a neighbouring tile.
+  let arrivalTile;
+  function mergeGrades(){
+    let visible=false;
+    for(const t of tiles.values())if(t.pending){
+      t.data=t.pending;t.pending=null;
+      if(intersects(t.i,t.j,reach))visible=true;
+    }
+    if(visible){
+      const focus=tiles.get(arrivalTile);
+      update={row:0,first:focus?.data&&!focus.published?focus:null};
+      invalidate();
+    }
+  }
   async function load(i,j,key){
     const t={abort:new AbortController(),i,j};tiles.set(key,t);
     try{
@@ -1409,6 +1708,11 @@ export function terrain(world,survey,invalidate,frame,lighting){
       // Perth's coarse DEM includes CBD roofs. Apply ground data once per
       // local tile. Keep the ordinary DEM if the local survey is unavailable.
       const column=(i%N+N)%N;
+      if(column===4890&&j===8796){
+        const site=await import('./machuPicchuTerraces.js').catch(()=>null);
+        if(t.abort.signal.aborted)return;
+        t.terraces=site?.terraces;
+      }
       if((column===14553&&(j===6450||j===6451))||(column===14371&&j===6490))surveyJapan(raw,column,j);
       // Kokyo Gaien plaza and Nijubashi moat. Adapted GSI Japan DEM5A,
       // https://cyberjapandata.gsi.go.jp/xyz/dem5a/15/29104/12903.txt
@@ -1489,6 +1793,17 @@ export function terrain(world,survey,invalidate,frame,lighting){
       t.failed=true;retry=performance.now()+30000;
     }
     if(t.abort.signal.aborted||t.failed)return;
+    // Keep the sampled set immutable for this first destination pass.
+    // This also fences the off-grid interpolation path below.
+    if(update?.first){
+      update.again=true;
+      return;
+    }
+    if(key===arrivalTile){
+      clearTimeout(settle);
+      mergeGrades();
+      return;
+    }
     // Prefetched tiles can wait for the next grid movement. They shouldn't
     // restart the debounce or rebuild the streets underneath the player.
     if(!intersects(i,j,reach)){
@@ -1498,14 +1813,7 @@ export function terrain(world,survey,invalidate,frame,lighting){
     }
     // Coalesce neighbouring tile completions before regrading every street.
     clearTimeout(settle);
-    settle=setTimeout(()=>{
-      let visible=false;
-      for(const t of tiles.values())if(t.pending){
-        t.data=t.pending;t.pending=null;
-        if(intersects(t.i,t.j,reach))visible=true;
-      }
-      if(visible){update={row:0};invalidate()}
-    },180);
+    settle=setTimeout(mergeGrades,180);
   }
   let streets,maskVersion=-1,recolorAt=0;
   function material(x,z,slope,y){
@@ -1610,9 +1918,48 @@ export function terrain(world,survey,invalidate,frame,lighting){
   function publish(){
     pos.needsUpdate=normal.needsUpdate=rgb.needsUpdate=mix.needsUpdate=true;
     land.updateBounds();
-    if(update){update=null;revision++;invalidate()}
+    // Keep one set of treads on the same published grid as the paths.
+    // Neighbour refreshes and grid slides leave the site's tile intact.
+    const ridge=tiles.get(tileKey(4890,8796));
+    // The Gran Caverna paths cross the north seam. Bind their geometry
+    // only when both DEMs are ready and rebuild when either tile changes.
+    const cavern=ridge?.terraces?tiles.get(tileKey(4890,8795))?.data:undefined;
+    if(fields&&(!ridge||fields.cavern!==cavern||ridge.data!==fields.tile||fields.ox!==frame.ox||
+      fields.oz!==frame.oz||fields.span!==frame.span)){
+      fields.dispose();fields=null;
+    }
+    if(!fields&&ridge?.data&&ridge.terraces){
+      const [x,z]=frame.position(...machuPicchu.loc);
+      if(Math.abs(x-cx)<reach+200&&Math.abs(z-cz)<reach+200){
+        fields=ridge.terraces(T,world,x,z,gridHeight,!!cavern);
+        Object.assign(fields,{cavern,tile:ridge.data,ox:frame.ox,oz:frame.oz,span:frame.span});
+      }
+    }
+    // The position, normal and material buffers now describe the same
+    // source set. A later batch gets a separate pass on the next follow.
+    for(const t of tiles.values())if(t.data&&intersects(t.i,t.j,reach))t.published=true;
+    if(update){
+      const again=update.again;
+      update=null;revision++;invalidate();
+      if(again)mergeGrades();
+    }
   }
-  function follow(x,z){
+  // Surface terrain otherwise cuts straight through the western
+  // approach. Only the active road layer may hide the hillside. Keep
+  // height queries, streaming, and walking over the tunnel unchanged.
+  let belowKumnung=false;
+  function follow(x,z,mapArrival=false){
+    arrivalTile=mapArrival?tileKey(Math.floor(frame.ox+x/frame.span),Math.floor(frame.oz+z/frame.span)):undefined;
+    let inside=false;
+    if(streets?.belowSurface){
+      const e=(frame.ox+x/frame.span-13915)*256*7.42196-(39.44237+.5)*7.42196;
+      const n=(frame.oz+z/frame.span-6259)*256*7.42196-(188.62069+.5)*7.42196;
+      inside=e> -55&&e<600&&Math.abs(n+392.17-.18*(e+47.35))<19;
+    }
+    if(inside!==belowKumnung){
+      belowKumnung=inside;
+      land.root.visible=!inside;
+    }
     const a=Math.round(x/step)*step,b=Math.round(z/step)*step;
     water.follow(x,z,a,b,streets);
     const now=performance.now();
@@ -1690,10 +2037,12 @@ export function terrain(world,survey,invalidate,frame,lighting){
     publish();
   }
   function reset(){
+    if(belowKumnung){land.root.visible=true;belowKumnung=false}
+    fields?.dispose();fields=null;
     water.reset();
     clearTimeout(settle);
     for(const t of tiles.values())t.abort.abort();
-    tiles.clear();changed=true;revision++;retry=0;row=0;update=null;
+    arrivalTile=undefined;tiles.clear();changed=true;revision++;retry=0;row=0;update=null;
   }
   // A missing DEM tile uses a temporary flat mesh. Don't report its height.
   function elevation(x,z){
@@ -1702,7 +2051,7 @@ export function terrain(world,survey,invalidate,frame,lighting){
     const u=ox+x/span,v=oz+z/span,i=Math.floor(u),j=Math.floor(v);
     if(j<packEnd)return height(x,z)+96;
     const tile=tiles.get(tileKey(i,j));
-    if(!tile?.data)return;
+    if(!tile?.data||((tileKey(i,j)===arrivalTile||update?.first===tile)&&!tile.published))return;
     const k=Math.floor((v-j)*256)*256+Math.floor((u-i)*256);
     // The collision mesh flattens water. Keep signed land elevations for
     // low-lying basins without changing movement or loading another tile.
@@ -1713,7 +2062,7 @@ export function terrain(world,survey,invalidate,frame,lighting){
   function landingReady(x,z){
     return !changed&&!update&&Math.abs(x-cx)<reach&&Math.abs(z-cz)<reach&&Number.isFinite(elevation(x,z));
   }
-  return {landingReady,elevation,fish:water.subjects,connect(source){
+  return {get belowKumnung(){return belowKumnung},landingReady,elevation,fish:water.subjects,connect(source){
     streets?.onForumCut?.(null);
     streets=source;
     forumSize.set(0,0);

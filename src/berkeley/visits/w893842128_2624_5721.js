@@ -304,10 +304,10 @@ export function apply(data,frame,key,i,j){
         bank?.lift.dispose()
         const liftRoot=new T.Group(),fixed=[],gates=[]
         const capture=contact=>(...args)=>fixed.push({contact,args})
-        const lift=installLifts({G,T,root:liftRoot,base,plans,wall:capture(true),box:capture(false),zone(){},
+        const lift=installLifts({fittedJambs:true,G,T,root:liftRoot,base,plans,wall:capture(true),box:capture(false),zone(){},
           liftBanks:[{id:shaft,name,levels:stops,xs:[LX],z:LZ,dir:1}]})
-        lift.bind((x,z)=>{
-          const [a,v]=world(x,z),q=solid(a+org.x,v+org.z,.78,.06,yaw,base,base+2.56,'smooth',{noGrip:true})
+        lift.bind((x,z,depth=.12)=>{
+          const [a,v]=world(x,z),q=solid(a+org.x,v+org.z,.78,depth/2,yaw,base,base+2.56,'smooth',{noGrip:true})
           gates.push(q);return q
         })
         bank={base,lift,root:liftRoot,fixed,gates}

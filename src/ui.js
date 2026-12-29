@@ -900,7 +900,8 @@ function refreshSlow(heroId) {
     if (hud.skyIc.getAttribute('aria-label') !== condition) hud.skyIc.setAttribute('aria-label',condition);
     const label = G.sys.real ? worldLabel(G.sys.real.mapCity) :
       t('weather.day','Day {day} · {weather}',{day:G.time.day,weather:condition});
-    showLocality(hud.skyWx,label);
+    const country = G.sys.real?.arrivalCountry;
+    showLocality(hud.skyWx, label && /^[A-Z]{2}$/.test(country) ? label + ', ' + country : label);
   }
   if (!G.sys.real && !hud.mapReady) ensureMiniMap();
   refreshBuffs(heroId);
@@ -1114,8 +1115,16 @@ function updateMinimap() {
   if(G.sys.real&&!G.sys.space&&!G.sys.real.underwater&&indoorMini(ctx,S,G.sys.real.indoorMap,yaw,(x,y,north)=>{
     setTx(hud.miniN,'rotate('+north+'rad)');
     setTx(hud.miniN.firstElementChild,'rotate('+(-north)+'rad)');
-    ctx.save();ctx.translate(x-half,y-half);
-    miniPlayer(ctx,half,north-Math.PI);
+    // A tiny footpoint stays on the route. The open chevron shows
+    // facing without painting over the wall the player needs to clear.
+    ctx.save();ctx.translate(x,y);ctx.rotate(north-Math.PI-G.player.yaw);
+    ctx.lineCap=ctx.lineJoin='round';
+    ctx.beginPath();ctx.moveTo(-3.65,-3.1);ctx.lineTo(0,-6.9);ctx.lineTo(3.65,-3.1);
+    ctx.lineWidth=3.35;ctx.strokeStyle='#fff';ctx.stroke();
+    ctx.lineWidth=1.75;ctx.strokeStyle='#145ccc';ctx.stroke();
+    ctx.beginPath();ctx.arc(0,0,1.48,0,Math.PI*2);
+    ctx.lineWidth=1.5;ctx.strokeStyle='#fff';ctx.stroke();
+    ctx.fillStyle='#145ccc';ctx.fill();
     ctx.restore();
   })){
     return;
@@ -2846,6 +2855,12 @@ async function fullWorld(button, start, destination, recover = false, link = nul
   } finally {
     if (fromTitle) { fade?.cancel(); ui.L.title.inert = false; G.sys.enteringWorld = false; }
     button.disabled = false; button.textContent = label;
+    // Coordinate links have no area:departed event. Attach in the same turn
+    // as successful Play, after the title transition and its guard are over.
+    if (fromTitle && G.mode === 'play' && !G.sys.space && G.sys.real?.arrivalFromTitle) {
+      try { beginPendingChart(G.sys.real); }
+      catch (err) { endArrival(); console.warn('[arrival] Chart unavailable', err); }
+    }
   }
 }
 SCREENS.map = {
@@ -3516,6 +3531,7 @@ function bindEvents() {
   on('item:used', () => { hud.dirty = true; menu.dirty = true; hud.buffSig = '\u0000'; });
   on('commission:done', () => { menu.dirty = true; });
   on('commission:claimed', () => { menu.dirty = true; toast('Rounds pay collected.', 'reward', 'board'); });
+  on('map:preparing', prepareMapTravel);
   on('area:departed', beginArrival);
   on('travel:arrived', () => {
     if (!G.sys.real && !G.sys.space && G.sys.earth) beginArrival({dream:true});
@@ -3614,6 +3630,15 @@ export function update(dt) {
 // Match preparing-world without re-entering title mode. Above projected
 // labels, below the existing area banner, HUD and menus. Physics owns readiness.
 let arrival = null;
+// A dismissed chart never reclaims the screen, including on a look-only
+// gesture which leaves stationary landing correction active.
+const usedCharts = new WeakSet();
+export let releaseArrivalChart = null;
+function beginPendingChart(real) {
+  const chart = real.arrivalChart;
+  if (chart && real.arrivalPending && !usedCharts.has(chart))
+    beginArrival({id:'Earth', name:real.arrivalName, coldChart:real.arrivalFromTitle});
+}
 let sphereModule;
 function loadSphere() {
   return sphereModule ??= import('./space/planetMap.js').catch(() => { sphereModule = null; });
@@ -3648,22 +3673,59 @@ function arrivalCloud(side) {
 function endArrival() {
   if (!arrival) return;
   if (arrival.flight && G.sys.travelCamera === arrival.flight) delete G.sys.travelCamera;
+  releaseArrivalChart = null;
+  if (arrival.chart) clearTimeout(arrival.watchdog);
   arrival.abort.abort();
   arrival.cover.remove();
   arrival = null;
 }
+// Show the lightweight chart before local scenery setup or server admission.
+// The ordinary departure event replaces it with the destination's own chart.
+function prepareMapTravel(request) {
+  if (!ui.L.world || G.mode !== 'play' || G.sys.enteringWorld) return;
+  endArrival();
+  const cover = document.createElement('div');
+  cover.className = 'arrival-chart arrival-earth arrival-surface';
+  cover.setAttribute('role', 'status');
+  const label = document.createElement('strong');
+  label.textContent = request.name || t('world.loadingScenery', 'Loading scenery…');
+  cover.append(document.createElement('b'), label);
+  ui.L.world.after(cover);
+  const state = arrival = {cover, preparing:true, real:G.sys.real, abort:new AbortController()};
+  request.finish = () => { if (arrival === state) endArrival(); };
+}
 function beginArrival(trip) {
   endArrival();
-  clearAreaBanner();
+  if (!trip?.coldChart) clearAreaBanner();
   if (!trip || !ui.L.world || G.mode === 'title' || G.sys.enteringWorld) return;
   const {space,dream,id,lat=0,lon=0} = trip;
   const real = !space && !dream ? G.sys.real : null;
   if (!space && !dream && !real) return;
+  const chart = id === 'Earth' && real?.arrivalChart;
+  if (chart && (usedCharts.has(chart) || performance.now() >= chart.deadline)) return;
   const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const cover = document.createElement('div');
   cover.className = 'arrival-chart';
   cover.setAttribute('role','status');
   cover.setAttribute('aria-label',t('world.loadingScenery', 'Loading scenery…'));
+  // Only real departures carry coordinates. Title, restore and reduced
+  // motion retain the passive chart. Both paths share the landing deadline.
+  function watchLanding(state) {
+    usedCharts.add(chart);
+    state.chart = chart;
+    state.watchdog = setTimeout(() => {
+      if (arrival === state) endArrival();
+    }, Math.max(0,chart.deadline-performance.now()));
+  }
+  if (chart && (reduced || trip.coldChart || real.arrivalFromTitle ||
+      !Number.isFinite(trip.lat) || !Number.isFinite(trip.lon))) {
+    const label = document.createElement('strong');
+    label.textContent = cover.getAttribute('aria-label');
+    cover.append(document.createElement('b'),label);
+    watchLanding(arrival = {cover,real,trip,abort:new AbortController()});
+    ui.L.world.after(cover);
+    return;
+  }
   const map = document.createElement('canvas');
   if (!real) map.width = map.height = 640;
   map.setAttribute('aria-hidden','true');
@@ -3685,6 +3747,17 @@ function beginArrival(trip) {
   cover.append(document.createElement('b'),label);
   const abort = new AbortController();
   const state = arrival = {cover,abort,trip,real,map,label,reduced,next:0,start:performance.now()};
+  if (chart) {
+    watchLanding(state);
+    // main.js calls this only after a normal scene draw. Retire the gate,
+    // keeping the same globe and clouds for the existing flight below.
+    state.afterDraw = () => {
+      if (arrival !== state) return;
+      releaseArrivalChart = null;
+      clearTimeout(state.watchdog);
+      state.chart = null;
+    };
+  }
   ui.L.world.after(cover);
   if (!id || reduced) return;
   cover.classList.add('await-orbit');
@@ -3703,15 +3776,52 @@ function beginArrival(trip) {
 }
 function showArrivalScenery() {
   const real = !G.sys.space && G.sys.real;
-  if (!arrival && real?.arrivalPending && !real.arrivalFromTitle) beginArrival({id:'Earth',...real.surveyPoint(),name:real.arrivalName});
+  if (!arrival && real && G.mode === 'play') beginPendingChart(real);
   const a = arrival;
   if (!a || a.fading) return;
+  if (a.preparing) {
+    if (real !== a.real || G.mode !== 'play') endArrival();
+    return;
+  }
+  // A map pinch or drag can leave a final delta on the departure frame.
+  // Discard only that camera sample. Movement and new gestures still skip.
+  const cameraInput = a.sawFrame && (G.intent.lookX || G.intent.lookY || G.intent.zoom);
+  a.sawFrame = true;
+  if (a.chart) {
+    const it = G.intent, p = G.player;
+    if (G.mode !== 'play' || real !== a.real ||
+        performance.now() >= a.chart.deadline || real.underwater || G.sys.world?.indoorCamera ||
+        p.moving || p.ride || p.deck || p.seat || p.climb?.on || !p.grounded ||
+        it.moveX || it.moveZ || it.jump || it.attack || it.dash || cameraInput || it.interact)
+      return endArrival();
+    // A stationary map trip can lose its physics wait on a tiny correction.
+    // Only retain the existing cover while that local grid is unpublished.
+    if (!real.arrivalPending && a.chart.mapGradePending) {
+      if (!a.gradeUntil) {
+        const now = performance.now();
+        a.gradeUntil = Math.min(a.chart.deadline,now+1200);
+        clearTimeout(a.watchdog);
+        a.watchdog = setTimeout(() => {
+          if (arrival === a) endArrival();
+        },a.gradeUntil-now);
+      }
+      if (performance.now() >= a.gradeUntil) return endArrival();
+      releaseArrivalChart = null;
+      return;
+    }
+    if (real.arrivalChart !== a.chart &&
+        (real.arrivalChart || (!a.gradeUntil && !(a.afterDraw && a.chart.mapSettledHere)))) return endArrival();
+    releaseArrivalChart = real.arrivalPending ? null : (a.afterDraw || endArrival);
+    return;
+  }
   const {trip,cover,map,label,reduced} = a;
   const {space,dream,name} = trip;
   if ((space && space !== G.sys.space) || (a.real && real !== a.real) || G.mode === 'title') return endArrival();
   const now = performance.now();
-  if (now-a.start > 1200) cover.classList.remove('await-orbit');
   const pending = a.real ? real.arrivalPending : trip.pending?.();
+  // Keep accepting a late globe while the terrain is still loading.
+  // Once the destination is ready, never wait on the globe alone past 1.2s.
+  if ((!a.real || !pending) && now-a.start > 1200) cover.classList.remove('await-orbit');
   const code = a.real?.arrivalCountry;
   const flag = /^[A-Z]{2}$/.test(code) ?
     String.fromCodePoint(...Array.from(code,c => c.charCodeAt(0) + 127397)) + ' ' : '';
@@ -3720,17 +3830,20 @@ function showArrivalScenery() {
   if (a.real) {
     if (G.mode !== 'play' || G.sys.space) return endArrival();
     if (a.flight) {
-      if (a.flight.done || now-a.flight.start > 3100 || reduced) endArrival();
+      if (a.flight.done || now-a.flight.start > 8000 || reduced) endArrival();
       return;
     }
     if (pending) return;
-    if (reduced || G.player.moving || G.intent.lookX || G.intent.lookY || G.intent.zoom ||
+    if (reduced || G.player.moving || cameraInput ||
         real.underwater || G.sys.world?.indoorCamera || G.player.ride || G.player.deck) return endArrival();
-    if (cover.classList.contains('await-orbit') ||
+    // Even a cached destination needs a painted loading cue. The first
+    // update can occur in the same long task as the destination change.
+    a.firstFrame ??= now;
+    if (now-a.firstFrame < 450 || cover.classList.contains('await-orbit') ||
         (cover.classList.contains('from-orbit') && now-a.start < 450)) return;
     // The next normal camera update frames the actual streamed buildings.
     // Clouds screen the change of lens, then reveal the live render.
-    a.flight = G.sys.travelCamera = {world:real,start:now};
+    a.flight = G.sys.travelCamera = {world:real,start:now,elapsed:0};
     cover.classList.add('arrival-ready');
     return;
   }

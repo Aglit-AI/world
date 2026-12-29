@@ -1,7 +1,7 @@
 // map-ref: osm170191935-mubarak-g-f1. Jaipur, visitor layout before restoration.
 // Checked 2026-12-28. https://citypalace.org/visit announces the temporary
 // closure from 27 March 2026. This is the documented historic museum visit,
-// not a claim about current access. No connection to occupied palace rooms.
+// not a claim about current access. Historic ground-floor work spaces inferred.
 // https://citypalace.org/pdfs/Brochure.pdf#page=2 site map: Gate 1, court, #4.
 // https://ignca.gov.in/Asi_data/84193.pdf#page=191 pp 202–3: reception
 // building, admin below, narrow side stair to textiles and Sanganer prints.
@@ -47,7 +47,36 @@ export function apply(data,frame,key,i,j){
       return Math.min(x,u)<axis&&Math.max(x,u)>axis&&Math.abs(z-sill)<.53&&Math.abs(v-sill)<.53
     })
     if(front<0)continue
-    const art=visit(world,local,front,rings)
+    // Keep each staged build isolated until the district adopts its parent.
+    const planting=[[-11,17.9],[8.4,18.1]].filter(p=>{
+      const [x,z]=world(...p)
+      for(const part of data.cells.values())if(part.trees?.some(([u,v])=>Math.hypot(x-u,z-v)<4.4))return false
+      return true
+    })
+    const make=()=>visit(world,local,front,rings,planting)
+    const initial=make(),pending=new WeakMap()
+    let active=null
+    const art={...initial,
+      get plans(){return (active||initial).plans},
+      tickEntry(){active?.tickEntry()},
+      blockedAt(x,z){return active?.blockedAt(x,z)??false},
+      walkAt(x,z){return active?.walkAt(x,z)},
+      mapAt(x,z,y){return active?.mapAt(x,z,y)},
+      interior(host,ctx){
+        const owner=ctx.parent,next=make()
+        pending.set(owner,next)
+        next.interior(host,ctx)
+        const attach=()=>{if(owner.parent&&pending.get(owner)===next){active=next;next.activate()}}
+        const retire=()=>{if(active===next)active=null;next.deactivate()}
+        owner.addEventListener('added',attach)
+        owner.addEventListener('removed',retire)
+      },
+      drawElevation(host,ctx){
+        let view=pending.get(ctx.parent)
+        if(!view){view=make();pending.set(ctx.parent,view)}
+        return view.drawElevation(host,ctx)
+      }
+    }
     if(data.mask){
       const previous=data.mask.paving
       data.mask.paving=(x,z)=>art.paved(x,z)||!!previous?.(x,z)
@@ -60,15 +89,16 @@ export function apply(data,frame,key,i,j){
   }
 }
 
-function visit(world,local,front,rings){
+function visit(world,local,front,rings,planting){
   const [dx,dz]=world(axis,sill)
   const door={id:id+'-court',x:dx,z:dz,normal:angle,length:1.96,primary:true}
   const plans=['G','1'].map((key,i)=>({building:id,id:key,y:i*H,floorLabel:i?'1F':'G',
-    revision:4,estimated:true,partial:true,source,rooms:[],features:[],doors:[],
+    revision:6,estimated:true,partial:true,source,rooms:[],features:[],doors:[],
     footprints:[],obstacles:[],windows:[],furniture:[],mapOrigin:'generated-collision'}))
   const [lower,upper]=plans,parts=[],blocks=[],panes=[],lights=[],obstacles=[]
   function room(f,key,x,z,w,d,title,kind='hall'){
-    f.rooms.push({id:key,x,z,w,d,name:title,kind})
+    f.rooms.push({id:key,x,z,w,d,name:title,kind,source,estimated:true,
+      confidence:'low',trainingEligible:false})
   }
   room(lower,'entry',-8.65,foot,2.6,sill-foot,'Entrance')
   room(lower,'ascending',-8.65,mid,2.6,foot-mid,'','stairs')
@@ -76,10 +106,27 @@ function visit(world,local,front,rings){
   room(upper,'landing',-8.65,-2.6,3.05,head+2.6,'Landing')
   room(upper,'prints',-9.5,-9.4,3.9,6.8,'Sanganer prints','room')
   room(upper,'textiles',-5.6,-9.4,15.1,18.8,'Textile Gallery','room')
+  // IGNCA pp 202–203 for the historic order. Individual divisions are
+  // inferred inside the measured arms, not a restoration-period survey.
+  room(lower,'office',-6.05,-2.6,15.55,4.6,'Museum office · कार्यालय','room')
+  room(lower,'reception',-6.05,2,8.75,8.45,'Reception · स्वागत')
+  room(lower,'library',2.7,2,6.8,8.45,'Library · पुस्तकालय','room')
+  room(lower,'records',-8.65,-9.4,10.55,6.8,'Records · अभिलेख','room')
+  room(lower,'workroom',1.9,-9.4,7.6,6.8,'Workroom · कार्यकक्ष','room')
+  room(lower,'store',-3,-12.7,4.5,3.3,'Store · भंडार','room')
+  room(upper,'veranda',-3.75,9.4,6.9,4.1,'Veranda · बरामदा')
+  lower.doors.push([-6.05,9.62,0,1.68],[-1,2,2,0],[2.7,5.6,0,1.8],
+    [-2,-2.6,1.8,0],[5.4,-2.6,1.8,0],[-.75,-9.4,1.6,0])
+  upper.doors.push([-.3,9.4,2.2,0])
   lower.doorIds=[door.id]
-  lower.doors.push([axis,sill,1.96,0])
+  // Match doorIds[0] to the court, not the first interior return.
+  lower.doors.unshift([axis,sill,1.96,0])
   lower.features.push({id:door.id,kind:'exit',name:'Visitor courtyard · प्रांगण',x:axis,z:sill,
     publicEntry:true,outdoors:true,to:[]})
+  for(const [key,x,z,label] of [['desk',-1.6,5.45,'Reception · स्वागत'],
+    ['books',4.86,4.68,'Reading table · अध्ययन मेज़'],['files',-3.25,-5.77,'Records · अभिलेख']])
+    lower.features.push({id:id+'-'+key,x,z,kind:'counter',name:label,to:[],estimated:true})
+  upper.features.push({id:id+'-court-view',x:-.3,z:11.9,kind:'exhibit',name:'Courtyard view · प्रांगण',to:[],estimated:true})
   // Keep the two open returns. Register only the clear parts between
   // finished reveals. Do not imply a second public exterior entrance.
   const gateX=-5.6,gateZ=-1.5,passage=1.84,printSpan=2.2
@@ -107,7 +154,13 @@ function visit(world,local,front,rings){
     put(axis+k*1.18,sill+.2,.24,.31,0,3.45,lime,true)
     for(const y of [.08,.37,2.89,3.13])put(axis+k*1.18,sill+.2,.30,.46,y,y+.14,ochre)
     put(axis+k*1.39,sill+.31,.09,.08,.17,3.25,red)
-    put(axis+k*1.39,5.28,.18,11.36,0,H+3.75,lime,true)
+    if(k<0)put(axis-1.39,5.28,.18,11.36,0,H+3.75,lime,true)
+    else{
+      put(-5.96,4.19,.18,9.18,0,H+3.75,lime,true)
+      put(-5.96,10.71,.18,.50,0,H+3.75,lime,true)
+      put(-5.96,9.62,.18,1.68,2.86,H+3.75,ochre,true)
+      put(-5.96,-1.5,.18,2.2,0,H-.36,lime,true)
+    }
     for(let j=0;j<15;j++){
       const z=foot-(j+.5)*run*2
       put(axis+k*1.22,z,.078,run*2,(2*j+1)*rise+.82,(2*j+1)*rise+.92,teak,true)
@@ -131,7 +184,7 @@ function visit(world,local,front,rings){
   put(axis-2.05,sill+.32,1.56,.12,.69,1.6,lime,true)
   // Tall side stair well: no intermediate plate, overhead beam or roof
   // contact crosses its 2.36 m clear run. Top return opens to the right.
-  put(axis,-2.65,2.8,.22,0,H,lime,true)
+  put(axis,-2.65,2.8,.22,0,H-.36,lime,true)
   put(-8.74,-1.5,.18,2.2,H,H+4.4,lime,true)
   put(-5.6,4.5,.19,9.95,H,H+4.4,lime,true)
   put(-5.6,-5.94,.19,6.88,H,H+4.4,lime,true)
@@ -152,7 +205,7 @@ function visit(world,local,front,rings){
     put((a+b)/2,-2.6,b-a,.22,H+.11,H+.21,ochre)
   }
   put(-7.55,-2.6,3.9,.19,H+2.85,H+4.4,ochre,true)
-  for(const [x,z,w,d] of [[0,-9.4,19,.2],[-9.5,-6,.2,6.8],[9.5,0,.2,18.8],[1.95,9.4,15.1,.2]])
+  for(const [x,z,w,d] of [[0,-9.4,19,.2],[-9.5,-6,.2,6.8],[9.5,0,.2,18.8],[-3.5,9.4,4.2,.2],[5.15,9.4,8.7,.2]])
     put(x,z,w,d,H,H+4.49,lime,true)
   // Six cabinet lights with a dark timber frame, folded textiles on
   // the lower shelf and hanging brocade behind the skirt silhouettes.
@@ -217,6 +270,131 @@ function visit(world,local,front,rings){
     lights.push([x,y-.11,z])
   }
 
+  // Plaster partitions with open, timber-lined portals. Short returns are
+  // real jambs, not doors painted onto continuous collision.
+  const ceiling=H-.36
+  function range(vertical,fixed,left,right,holes){
+    const strip=(a,b,lo,hi,color,depth=.16,hit=true)=>{
+      if(b<=a)return
+      const t=(a+b)/2
+      put(vertical?fixed:t,vertical?t:fixed,vertical?depth:b-a,vertical?b-a:depth,lo,hi,color,hit)
+    }
+    let cursor=left
+    for(const [x,w] of holes){
+      const a=x-w/2,b=x+w/2
+      strip(cursor,a,0,ceiling,lime)
+      strip(a,b,2.8,ceiling,lime)
+      strip(a,b,2.8,2.97,teak,.25,false)
+      for(const k of signs){
+        const t=x+k*(w/2+.05)
+        strip(t-.05,t+.05,0,2.97,teak,.24,false)
+        strip(t-.08,t+.08,2.97,3.1,ochre,.29,false)
+      }
+      cursor=b
+    }
+    strip(cursor,right,0,ceiling,lime)
+  }
+  range(false,2,-5.87,9.5,[[-1,2]])
+  range(true,2.7,2.08,10.45,[[5.6,1.8]])
+  range(false,-2.6,-5.95,9.5,[[-2,1.8],[5.4,1.8]])
+  range(true,1.9,-9.32,-2.68,[])
+  range(false,-9.4,-8.65,9.5,[[-.75,1.6]])
+  range(true,9.5,-9.32,10.45,[])
+  range(true,-8.65,-9.32,-2.76,[])
+  range(false,10.45,-5.87,9.42,[])
+  for(const x of [-3,1.5])range(true,x,-12.7,-9.48,[])
+  range(false,-12.7,-2.92,1.42,[])
+  // Lime-washed ceilings close the two areas outside the upper plates.
+  put(-.75,-11.05,4.5,3.3,ceiling,H,lime,true)
+  put(-5.735,4.5,.27,9.8,ceiling,H,lime,true)
+  put(-4.81,9.925,2.12,1.05,ceiling,H,lime,true)
+  put(6.325,9.925,6.35,1.05,ceiling,H,lime,true)
+  for(const x of [-3.75,3.15])put(x,11.55,.16,3.9,H,H+4.48,lime,true)
+  put(-.3,9.4,2.2,.2,H+3.02,H+4.49,sand,true)
+  // Deep cusped colonnade and an openwork stone balustrade.
+  for(let i=0;i<4;i++){
+    const x=-3.6+i*2.2
+    put(x,13.33,.23,.28,H,H+3.75,lime,true)
+    for(const [v,w,h] of [[0,.37,.24],[.24,.31,.15],[3,.34,.17],[3.17,.45,.14]])
+      put(x,13.33,w,.36,H+v,H+v+h,ochre)
+    if(i===3)continue
+    put(x+1.1,13.33,1.97,.16,H,H+.18,sand)
+    put(x+1.1,13.33,1.97,.21,H+.94,H+1.07,lime)
+    blocks.push({x:x+1.1,z:13.33,w:1.97,d:.18,lo:H,hi:H+1.07})
+    for(let j=0;j<17;j++){
+      const u=(j+.5)/17,t=x+.115+1.97*u
+      const y=3.05+.87*Math.sqrt(1-(2*u-1)**2)-.045*(j%2)
+      put(t,13.33,1.97/17,.24,H+y,H+4.52,lime)
+      put(t,13.33,.046,.10,H+.18,H+.94,sand)
+      put(t,13.33,.104,.13,H+.44+(j%2)*.14,H+.57+(j%2)*.14,ochre)
+    }
+  }
+  upper.windows.push([-.3,13.33,6.6,0])
+  const shelves=[[-6.4,-8.88],[6.85,-8.88],[6.5,9.88],[6.5,2.54],[-.75,-12.21]]
+  for(const [x,z] of shelves){
+    const side=z===2.54?-1:1
+    put(x,z,3,.57,0,2.28,teak,true)
+    for(let j=0;j<5;j++){
+      const y=.12+j*.425
+      put(x,z+side*.34,3.04,.20,y,y+.055,ochre)
+      for(let i=0;i<15;i++)
+        put(x-1.33+i*.19,z+side*.335,.165,.096,y+.055,y+.31+.027*(i%3),
+          [indigo,sand,red,teak][(i+j)%4])
+    }
+  }
+  // MCD_01183, Cornell Beyond the Taj. Library use only. The reading
+  // bench and cloth sample book are an interpretation, not an accession.
+  const reading={x:6.35,z:4.68,w:1.78,d:.46,h:.52}
+  const tableZ=6.35
+  for(const [x,z] of [[-3.55,5.45],[2.2,-.28],[reading.x,tableZ],[6.5,-5.98],[-5.4,-5.77]]){
+    put(x,z,2.46,1.04,.73,.82,teak,true)
+    for(const k of signs)put(x+k, z,.16,.92,0,.73,teak,true)
+    if(x===reading.x&&z===tableZ){
+      // Indigo binding, stacked page edges, facing printed swatches
+      // and a brass clasp. Keep the open gutter visible from the bench.
+      put(x,z,1.12,.76,.82,.846,indigo)
+      for(const side of signs){
+        const u=x+side*.27
+        put(u,z,.51,.7,.846,.898,'#d7bc90')
+        put(u,z,.51,.7,.898,.904,'#fff0cd')
+        put(u,z,.427,.58,.904,.912,side<0?red:indigo)
+        for(let j=0;j<4;j++)for(let i=0;i<3;i++){
+          const a=u+(i-1)*.125,b=z+(j-1.5)*.133
+          put(a,b,.026,.094,.912,.916,side<0?lime:brass)
+          put(a,b,.076,.033,.916,.919,side<0?lime:brass)
+          put(a,b,.022,.023,.919,.921,teak)
+        }
+        put(x+side*.55,z,.058,.108,.846,.859,brass)
+      }
+      put(x,z,.029,.71,.846,.893,teak)
+      blocks.push({x,z,w:1.12,d:.76,lo:.82,hi:.921})
+      continue
+    }
+    for(let j=0;j<4;j++)put(x-.8+j*.47,z,.42,.66,.82,.86+j*.024,[indigo,lime,ochre,red][j])
+  }
+  for(const [x,z] of [[-3.3,3],[1.53,7.7],[7.85,.04]]){
+    put(x,z,.34,.34,0,ceiling,sand,true)
+    for(const y of [0,.27,3.79,4.07])put(x,z,.52,.52,y,y+.22,lime)
+    put(x,z,.78,.78,4.42,ceiling,ochre)
+  }
+  for(const [x,z] of [[-2,6],[.2,-.4],[-4,-6],[5,-6],[6,5],[-.75,-11]]){
+    put(x,z,.45,.45,4.28,4.39,LANTERN)
+    lights.push([x,4.18,z])
+  }
+  {
+    const {x,z,w,d,h}=reading
+    put(x,z,w,d,h-.14,h,teak,true)
+    put(x,z,1.53,.11,.15,.22,teak,true)
+    for(const side of signs){
+      const a=x+side*.72
+      put(a,z,.12,.4,0,.38,teak,true)
+      put(a,z,.14,.42,.055,.091,brass)
+      put(x,z+side*.205,w,.052,h-.025,h+.002,ochre)
+    }
+    for(let j=0;j<9;j++)put(x+(j-4)*.19,z,.012,d-.106,h-.014,h+.002,brass)
+  }
+  put(-3.55,7.35,2.78,.54,.38,.52,teak,true)
+  for(const k of signs)put(-3.55+k*1.08,7.35,.12,.48,0,.38,brass,true)
   // Treads are supports, not furniture. Store real elevated contact data
   // across both levels and trace only the clipped objects for each room.
   const steps=Array.from({length:n},(_,j)=>({z:foot-run*(j+.5),y:rise*(j+1)}))
@@ -250,14 +428,21 @@ function visit(world,local,front,rings){
     return hit
   }
   const voidAt=(x,z)=>rings.slice(1).some(r=>inside(x,z,r))
-  function locate(x,z){
+  function levelAt(x,z,h){
+    if(x<=-6.05&&x>=-8.65&&z>=head&&z<=sill)return z<=mid?upper:lower
+    return h>H/2?upper:lower
+  }
+  function feet(){
+    return origin&&G.player?.pos?G.player.pos.y-origin.y-floor:0
+  }
+  function locate(x,z,h=feet()){
     if(voidAt(x,z))return
-    const f=(z<=mid||x>=-5.6)?upper:lower
+    const f=levelAt(x,z,h)
     const room=f.rooms.find(r=>x>=r.x&&x<=r.x+r.w&&z>=r.z&&z<=r.z+r.d+.0001)
     return room&&{f,room}
   }
-  function deck(x,z){
-    if(x>=-5.6)return H
+  function deck(x,z,h=feet()){
+    if(x> -6.05||x< -8.65||z<head||z>sill)return h>H/2?H:0
     if(z>=foot)return 0
     if(z<=head)return H
     return rise*Math.min(n,1+Math.floor((foot-z)/run))
@@ -265,8 +450,7 @@ function visit(world,local,front,rings){
   let floor,origin,terrain,open=0,last=0
   const leaves=signs.map(k=>{
     const row=[axis,0,sill,.98,2.84,.078]
-    lower.obstacles.push(row)
-    obstacles.push(row)
+    // Defer both until safe.
     return {k,row}
   })
   function sync(p){
@@ -289,14 +473,49 @@ function visit(world,local,front,rings){
     const [x,z]=local(p.x-origin.x,p.z-origin.z)
     return Math.abs(x-axis)<2.75&&z>sill-3.8&&z<sill+4.78&&Math.abs(p.y-origin.y-floor)<2.9
   }
+  let committed=false,bound=false,bind,seat,drawLeaves
+  function clearSweep(from,to){
+    const pos=G.player?.pos
+    if(!pos||!origin)return false
+    const h=pos.y-origin.y-floor
+    if(h>2.94||h< -2.2)return true
+    const [x,z]=local(pos.x-origin.x,pos.z-origin.z)
+    const pad=Math.max(.4,G.player?.shape?.r||0)+.02
+    if(Math.hypot(x-axis,z-sill)>2.1+pad)return true
+    // Bound tip travel between samples. Include projecting hardware.
+    const n=Math.max(1,Math.ceil(Math.abs(to-from)*64))
+    for(let i=0;i<=n;i++)for(const k of signs){
+      const a=(from+(to-from)*i/n)*Math.PI/2
+      const u=.98-k*(x-axis),v=z-sill
+      const t=u*Math.cos(a)+v*Math.sin(a),d=v*Math.cos(a)-u*Math.sin(a)
+      if(Math.hypot(Math.max(0,-t,t-.98),Math.max(0,Math.abs(d)-.075))<pad+.8*Math.abs(to-from)/n)return false
+    }
+    return true
+  }
   function update(){
+    if(!committed||!bind||!drawLeaves)return
     const p=G.player?.pos
     if(!origin||!p)return
     const now=performance.now(),dt=Math.min(.1,(now-last)/1000)
     if(dt<.004)return
     last=now
     const target=nearEntry(p)?1:0
-    if(open===target)return
+    if(!bound){
+      const safe=[target,1-target].find(t=>clearSweep(t,t))
+      if(safe==null)return
+      open=safe
+      for(const leaf of leaves){
+        sync(leaf)
+        leaf.hit=bind(leaf)
+        lower.obstacles.push(leaf.row)
+        obstacles.push(leaf.row)
+      }
+      bound=true
+      drawLeaves()
+      leaves.forEach(sync)
+      return
+    }
+    if(open===target||!clearSweep(open,target))return
     open+=Math.max(-dt*2.5,Math.min(dt*2.5,target-open))
     leaves.forEach(sync)
   }
@@ -315,19 +534,21 @@ function visit(world,local,front,rings){
     return floor+(terrain(u,v)+.012-floor)*Math.max(0,(z-sill-1.02)/(apron-1.02))
   }
   const art={id,door,entryId:door.id,approach:apron,pitch:-.09,plans,
-    tickEntry:update,wall(){},roof(){return false},splitContact:i=>i===front,
+    activate(){committed=true;last=-Infinity;seat?.();update()},
+    deactivate(){committed=false},tickEntry:update,wall(){},roof(b,cap){return {clipped:true,height:()=>cap,contactBounds:{underside:cap-.22,top:cap}}},splitContact:i=>i===front,
     components:lights.map((position,i)=>({id:id+'-light-'+i,glass:false,lightSource:true,
       light:{kind:'lamp',position,floorId:position[1]>H?'1':'G',color:'#ffdfae',control:'always',groupId:id}})),
     paved(px,pz,r=0){
       const [x,z]=local(px,pz)
       if(Math.abs(x)>16+r||Math.abs(z)>21+r||voidAt(x,z))return false
-      return inside(x,z,rings[0])||(Math.abs(x-axis)<=1.42+r&&z>=sill-r&&z<=sill+apron+r)
+      return planting.some(([u,v])=>Math.hypot(x-u,z-v)<2.75+r)||inside(x,z,rings[0])||(Math.abs(x-axis)<=1.42+r&&z>=sill-r&&z<=sill+apron+r)
     },
     blockedAt(px,pz){
       const [x,z]=local(px,pz)
+      if(planting.some(([a,b])=>Math.hypot(a-x,b-z)<.23))return true
       if(Math.abs(x)>16||Math.abs(z)>18||voidAt(x,z))return false
       update()
-      if(leaves.some(p=>Math.abs((x-p.x)*p.c-(z-p.z)*p.s)<.49&&
+      if(bound&&leaves.some(p=>Math.abs((x-p.x)*p.c-(z-p.z)*p.s)<.49&&
         Math.abs((x-p.x)*p.s+(z-p.z)*p.c)<.039))return true
       if(!locate(x,z))return inside(x,z,rings[0])&&!(Math.abs(x-axis)<1&&z>=sill)
       const h=deck(x,z)
@@ -338,13 +559,14 @@ function visit(world,local,front,rings){
       const [x,z]=local(px,pz)
       if(Math.abs(x)>14||Math.abs(z)>20)return
       update()
+      if(Math.abs(x-axis)<=1.42&&z>=sill&&z<=sill+apron&&feet()<H/2)return ramp(x,z)
       if(locate(x,z))return floor+deck(x,z)
-      if(Math.abs(x-axis)<=1.42&&z>sill&&z<=sill+apron)return ramp(x,z)
+
     },
     mapAt(px,pz,y){
       if(floor==null)return
-      const [x,z]=local(px,pz),at=locate(x,z)
-      if(!at||z>=sill||Math.abs(y+terrain(dx,dz)-floor-deck(x,z))>1.75)return
+      const [x,z]=local(px,pz),h=y+terrain(dx,dz)-floor,at=locate(x,z,h)
+      if(!at||(at.f===lower&&z>=sill)||Math.abs(h-deck(x,z,h))>1.75)return
       return {name,plans,id:at.f.id,x,z,room:at.room.name||'Stairs',planAngle:-angle,obstacles,reviewObstacles,outline:true}
     },
     interior(b,{store,offset,solid,ground}){
@@ -361,21 +583,20 @@ function visit(world,local,front,rings){
       for(const {z,y} of steps)contact(axis,z,2.6,run,-.36,y)
       for(const f of plans)for(const r of f.rooms)if(r.kind!=='stairs')
         contact(r.x+r.w/2,r.z+r.d/2,r.w,r.d,f.y-.36,f.y)
-      open=nearEntry(G.player?.pos)?1:0
-      for(const p of leaves){
-        p.hit=null
-        sync(p)
+      for(const [x,z] of planting){
+        const y=ground(...world(x,z))-floor
+        contact(x,z,.42,.42,y-.16,y+3.32,true)
+      }
+      bind=p=>{
         const [x,z]=world(p.x,p.z),y=offset.y+floor
-        p.hit=store.add(solid(x+offset.x,z+offset.z,.49,.039,angle,y,y+2.84,'smooth',
+        return store.add(solid(x+offset.x,z+offset.z,.49,.039,angle+p.k*open*Math.PI/2,y,y+2.84,'smooth',
           {noGrip:true,sweepRadius:2.2}))
-        sync(p)
       }
     },
 
     drawElevation(b,{i,box,quad,T,parent,signs:labels,base:datum,top}){
       // Keep the mapped terrain outside the ramp and the footprint.
-      // Only the visitor stair and its lower landing need a terrain cut.
-      parent.userData.forumCut=[...world(axis,(sill+head)/2),c,s,1.3,(sill-head)/2]
+      parent.userData.forumCut=[...world(.425,.525),c,s,9.075,9.925]
       const base=floor??datum+.24
       const draw=(x,z,w,d,lo,hi,col)=>{
         const [u,v]=world(x,z)
@@ -388,13 +609,15 @@ function visit(world,local,front,rings){
         box(x,base+y,z,w,height,d,angle+turn,col)
       }
       // Projecting cornices, carved borders and recessed shuttered bays.
-      if(i!==front)facade(.5,0,(top-base-.6)/2,length,.6+top-base,.26,sand)
+      const loggia=h>13&&v>13&&Math.abs(u-a)>7
+      if(loggia)facade(.5,0,2.01,length,5.22,.26,sand)
+      else if(i!==front)facade(.5,0,(top-base-.6)/2,length,.6+top-base,.26,sand)
       for(const y of [4.73,5.03,9.7,10.02])
         facade(.5,0,y,length+.21,.15,.94,y%1<.2?ochre:lime)
       const count=Math.max(1,Math.round(length/2.15)),bay=length/count
       for(let j=0;j<count;j++){
         const t=(j+.5)/count
-        for(const y of i===front?[5.45]:[.51,5.45]){
+        for(const y of i===front?[5.45]:loggia?[.51]:[.51,5.45]){
           facade(t,0,y+1.37,bay*.78,2.74,.4,lime)
           facade(t,0,y+1.33,bay*.65,2.59,.45,teak)
           for(let k=-2;k<=2;k++){
@@ -419,8 +642,18 @@ function visit(world,local,front,rings){
         draw(axis,z+run/2-.022,2.59,.044,y-.014,y+.002,ochre)
       }
       for(const f of plans)for(const p of f.rooms)if(p.kind!=='stairs'){
-        draw(p.x+p.w/2,p.z+p.d/2,p.w,p.d,f.y-.36,f.y,lime)
-        for(let k=1;k<p.d;k++)draw(p.x+p.w/2,p.z+k,p.w,.013,f.y,f.y+.003,sand)
+        if(f===lower&&p.id!=='entry'){
+          const count=Math.ceil(p.d/.82),d=p.d/count
+          for(let k=0;k<count;k++){
+            const z=p.z+d*(k+.5)
+            draw(p.x+p.w/2,z,p.w,d-.012,-.36,0,k%3?'#debf94':'#e6cda7')
+            draw(p.x+p.w/2,z+d/2-.003,p.w,.006,-.36,0,ochre)
+            draw(p.x+p.w/2,z-d/2+.003,p.w,.006,-.36,0,ochre)
+          }
+        }else{
+          draw(p.x+p.w/2,p.z+p.d/2,p.w,p.d,f.y-.36,f.y,lime)
+          for(let k=1;k<p.d;k++)draw(p.x+p.w/2,p.z+k,p.w,.013,f.y,f.y+.003,sand)
+        }
       }
       if(terrain){
         function point(x,d){
@@ -436,12 +669,45 @@ function visit(world,local,front,rings){
       labels.push({name:'Textile Gallery',engraved:true,theme:{tint:lime},plaque:base+1.23,
         letterHeight:.119,projection:.02,front:{a:mx,c:mz,nx:s,nz:c,l:1.54}})
       const [bx,bz]=world(2,-3)
-      if(origin){
+      let registered=false
+      parent.addEventListener('removed',()=>{registered=false})
+      seat=()=>{
+        if(registered||!origin||!parent.parent||!committed)return
+        registered=true
+        // The bench faces local +z. Approach from either end or from
+        // the aisle behind it, never across the table. Stand uses q.back.
+        const [rx,rz]=world(reading.x,reading.z)
+        const matrix=new T.Matrix4().makeRotationY(angle)
+        matrix.scale(new T.Vector3(reading.w/2.78,reading.h/.52,1))
+        matrix.setPosition(rx,base,rz)
+        addBench(parent,matrix,origin,{
+          get inside(){
+            const user=G.player,p=user?.pos
+            if(!committed||!parent.parent||!p||Math.abs(p.y-origin.y-base)>.25)return false
+            const [x,z]=local(p.x-origin.x,p.z-origin.z)
+            if(locate(x,z,0)?.room.id!=='library')return false
+            const a=Math.abs(x-reading.x),b=z-reading.z
+            if(user.seat?.bench&&a<=reading.w/2-.28&&Math.abs(b)<.12)return true
+            const pad=Math.max(.4,user.shape?.r||0)+.035
+            if(a>1.76||b>.36||z<2.98+pad||z>5.83-pad)return false
+            if(x<2.78+pad||x>9.42-pad)return false
+            return Math.hypot(Math.max(0,a-reading.w/2),Math.max(0,Math.abs(b)-reading.d/2))>=pad
+          }
+        })
         const offset=origin
+        const [sx,sz]=world(-3.55,7.35)
+        addBench(parent,new T.Matrix4().makeRotationY(angle).setPosition(sx,base,sz),offset,{
+          get inside(){
+            const p=G.player?.pos
+            if(!committed||!p||Math.abs(p.y-offset.y-base)>.72)return false
+            const [x,z]=local(p.x-offset.x,p.z-offset.z)
+            return locate(x,z,0)?.room.id==='reception'&&Math.abs(x+3.55)<1.65&&Math.abs(z-7.35)<1.5
+          }
+        })
         addBench(parent,new T.Matrix4().makeRotationY(angle).setPosition(bx,base+H,bz),offset,{
           get inside(){
             const p=G.player?.pos
-            if(!p||Math.abs(p.y-offset.y-base-H)>1.05)return false
+            if(!committed||!p||Math.abs(p.y-offset.y-base-H)>1.05)return false
             const [x,z]=local(p.x-offset.x,p.z-offset.z)
             return locate(x,z)?.room.id==='textiles'
           }
@@ -452,12 +718,33 @@ function visit(world,local,front,rings){
       root.position.set(cx,base,cz)
       root.rotation.y=angle
       parent.add(root)
+      // Existing mapped and generated trees win. Individual ground samples
+      // seat the two broad, trimmed crowns flanking the paved court.
+      if(terrain&&planting.length){
+        const rows=[]
+        for(const [x,z] of planting){
+          const y=terrain(...world(x,z))-base
+          rows.push([x,y+1.62,z,.22,2.05,.22,0x674635])
+          for(let j=0;j<9;j++){
+            const a=j*2.4,d=j ? .95 : 0
+            rows.push([x+d*Math.sin(a),y+4.15+.34*Math.cos(2*a),z+d*Math.cos(a),
+              1.46,1.58,1.45,[0x426332,0x355628,0x54713a][j%3]])
+          }
+        }
+        const grove=new T.InstancedMesh(new T.IcosahedronGeometry(1,1),
+          new T.MeshStandardMaterial({roughness:.94,flatShading:true}),rows.length)
+        rows.forEach(([x,y,z,w,h,d,col],i)=>{
+          grove.setMatrixAt(i,new T.Matrix4().makeScale(w,h,d).setPosition(x,y,z))
+          grove.setColorAt(i,new T.Color(col))
+        })
+        root.add(grove)
+      }
       const rain=G.sys.rainCovers??=new Map()
       const volumes=plans.flatMap(f=>f.rooms.map(r=>({
         x:r.x+r.w/2,z:r.z+r.d/2,w:r.w,t:r.d,
-        bottom:r.kind==='stairs'?-.36:f.y-.36,top:H+4.4
+        bottom:r.kind==='stairs'?-.36:f.y-.36,top:r.kind==='stairs'?H+4.4:f.y+4.4
       })))
-      const mount=()=>{if(parent.parent&&root.parent===parent)rain.set(root,volumes)}
+      const mount=()=>{if(committed&&parent.parent&&root.parent===parent)rain.set(root,volumes)}
       const retire=()=>rain.delete(root)
       parent.addEventListener('added',mount)
       parent.addEventListener('removed',retire)
@@ -523,7 +810,7 @@ function visit(world,local,front,rings){
       // Dark inset panels and brass pulls. The infill is opaque as
       // the photographs do not establish transparency on these doors.
       const inset=new T.MeshStandardMaterial({color:0x373337,roughness:.76})
-      for(const p of leaves){
+      drawLeaves=()=>{for(const p of leaves){
         const group=p.group=new T.Group()
         group.position.set(axis+p.k*.98,0,sill)
         root.add(group)
@@ -536,8 +823,8 @@ function visit(world,local,front,rings){
           group.add(mesh)
         }
         sync(p)
-      }
-      for(const n of [1,4,6,8]){
+      }}
+      for(const n of [1,4,6,8,9,10,11,12,13,14]){
         const light=new T.PointLight(0xffdfa5,12,7,2)
         light.position.set(...lights[n]);root.add(light)
       }

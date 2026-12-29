@@ -1,3 +1,5 @@
+import {stanfordOval} from './stanfordOval.js';
+import {bindVisitSlab} from './terrain.js';
 import {addBench} from '../benches.js';
 import {quadElevation,sideClerestory} from './stanfordGlass.js';
 import {cantor} from './cantorLobby.js';
@@ -6,7 +8,7 @@ import {box as contact,round as circleContact} from '../climb/solids.js';
 import {t} from '../i18n.js';
 import {surface} from './campusMasonry.js';
 import {G} from '../core.js';
-import {installLifts} from './libraryLifts.js';
+import {installLifts,liftMounts} from './libraryLifts.js';
 import {handmade} from './handmade.js';
 // Stanford Main Quad, matched against the streamed building outlines.
 // Facade proportions and materials from Stanford's architectural history:
@@ -75,6 +77,7 @@ function approachPaving(data,point,outline,id){
 }
 
 export function stanford(data,frame){
+  stanfordOval(data,frame,approachPaving);
   cantor(data,frame,approachPaving);
   const [cx,cz]=frame.position(37.426918,-122.170506);
   const [fx,fz]=frame.position(37.427163,-122.170360);
@@ -118,13 +121,15 @@ export function stanford(data,frame){
     const court=main.rim.find(courtyard);
     gallery(to,court,common,door);
     entry=northDoors(door);
+    entry.east=eastDoors(door,entry);
     mapAt=sanctuary(court,to,common,door,entry);
     if(mapAt){
+      classWalk(data,door);
       northPassage(data,main,court,to,common,door);
       buildingTenArcade(data,main,to,common,door);
-      // 01-500 sheet (2007) + ORSL ground diagram. Short branches
-      // from OSM 31705924 and 696250799. Both end at the exterior.
-      // No step-free grade, working automatic door or indoor link inferred.
+      if(cutEast(main,to,door,common))entry.connectEast();
+      // OSM 31705924 and 696250799. Only the eastern branch connects
+      // through the wall. The approach profile follows local terrain.
       const local=(a,d)=>[door.x+a*door.dx-d*door.dz,door.z+a*door.dz+d*door.dx];
       approachPaving(data,local,[
         [25.724,49.839],[25.476,51.561],[13.877,49.867],[13.754,48.131]
@@ -136,7 +141,93 @@ export function stanford(data,frame){
     gardens(data,qx,qz);
   }
   Object.assign(church,common,{name:'Memorial Church',height:16.6,lift:main?walkHeight:0,
-    levels:2,campusArt:{door,edge,mapAt,tickEntry:mapAt?entry.tickEntry:null,fixtures:true,drawElevation:churchElevation,art:{id:'stanford-memorial-mosaic',x:door.x+door.dz*6,z:door.z-door.dx*6,radius:2.4},entryId:"stanford-memorial-north",approach:36,pitch:-.23,roof:nave,skyline:naveSky,wall:churchWall}});
+    levels:2,campusArt:{door,edge,mapAt,tickEntry:mapAt?(u,v)=>{entry.tickEntry(u,v);entry.east.tick(u,v)}:null,fixtures:true,drawElevation:churchElevation,art:{id:'stanford-memorial-mosaic',x:door.x+door.dz*6,z:door.z-door.dx*6,radius:2.4},entryId:"stanford-memorial-north",approach:36,pitch:-.23,roof:nave,skyline:naveSky,wall:churchWall}});
+}
+
+// First stretch of the class walk outside Memorial Church.
+// https://view.publitas.com/stanford-undergrad/approaching-stanford-student-handbook-2026/page/14
+// https://orsl.stanford.edu/sites/g/files/sbiybj15891/files/media/file/memchuself-guidedtourfy23.docx.pdf#page=1
+// Later plate used for the border motif only. Pitch and lettering estimated.
+// https://www.wisdomportal.com/Numbers-96/Number96-Preface.html
+function classWalk({cells},door){
+  const {dx,dz}=door;
+  for(let year=1892;year<=1900;year++){
+    const u=(1896-year)*.89;
+    const x=door.x+u*dx+2.46*dz,z=door.z+u*dz-2.46*dx;
+    const sites=cells.get(Math.floor(x/128)+','+Math.floor(z/128))?.sites;
+    const id='stanford-main-quad/class-'+year;
+    if(!sites||sites.some(s=>s.id===id))continue;
+    sites.push({id,x,z,dx,dz,year,kind:'monument',type:'classPlate',draw:classPlate,
+      components:[{id,glass:false,lightSource:false}]});
+  }
+}
+
+// Follow the paved walk underfoot. Read left to right facing the church.
+// Cast edging and numerals share the paving contact, with no new step.
+function classPlate({x,z,dx,dz,year},ground,{quad}){
+  // pavement.js raises the remote path 82 mm above its terrain datum.
+  const paving=ground.pavingBase??ground;
+  const point=(a,b,h)=>{
+    const u=x-a*dx-b*dz,v=z-a*dz+b*dx;
+    return [u,paving(u,v)+.082+(h-.038)+.007,v];
+  };
+  const brass='#e3bc79',patina=['#795536','#785335','#695039'][year%3];
+  function diamond(r,h){
+    return [[0,r],[-r,0],[0,-r],[r,0]].map(([a,b])=>point(a,b,h));
+  }
+  const bottom=diamond(.437,-.015),edge=diamond(.437,.038),lip=diamond(.425,.041);
+  const rim=diamond(.405,.041),field=diamond(.395,.038);
+  const square=[[-1,1],[-1,-1],[1,-1],[1,1]].map(([a,b])=>point(a*.1975,b*.1975,.038));
+  const centre=[[-1,1],[-1,-1],[1,-1],[1,1]].map(([a,b])=>point(a*.18,b*.18,.038));
+  for(let i=0;i<4;i++){
+    const j=(i+1)%4;
+    for(const [outer,inner,color] of [[bottom,edge,'#483623'],[edge,lip,'#916039'],
+      [lip,rim,brass],[rim,field,'#9b7047'],[square,centre,brass]]){
+      quad(outer[i],outer[j],inner[j],inner[i],color);
+    }
+  }
+  // Join the points of the diamond to the inscribed square.
+  for(let i=0;i<4;i++){
+    const j=(i+3)%4;
+    const mid=point(([0,-1,0,1])[i]*.1975,([1,0,-1,0])[i]*.1975,.038);
+    quad(field[i],square[i],mid,square[j],patina);
+  }
+  quad(...centre,patina);
+  // Paired strokes in local letter space. Round bowls narrow at the crown.
+  function numeral(n,offset){
+    const sign=n===9?-1:1;
+    const at=(u,v)=>point(offset+sign*u*.061,sign*v*.061,.043);
+    function bowl(y,ry){
+      const arc=(i,inset)=>{
+        const t=i*Math.PI/9;
+        return at(Math.cos(t)*(1-inset*.52),y+Math.sin(t)*(ry-inset*.26));
+      };
+      for(let i=0;i<18;i++)quad(arc(i,0),arc(i+1,0),arc(i+1,1),arc(i,1),brass);
+    }
+    function stroke(...path){
+      for(let i=1;i<path.length;i++){
+        const [a,b]=path[i-1],[c,d]=path[i],k=.19/Math.hypot(c-a,d-b);
+        const u=(b-d)*k,v=(c-a)*k;
+        quad(at(a-u,b-v),at(c-u,d-v),at(c+u,d+v),at(a+u,b+v),brass);
+      }
+    }
+    if(n===0)bowl(0,2.14);
+    if(n===2)stroke([-.83,1.18],[-.69,1.72],[0,1.98],[.68,1.74],[.8,1.05],[.58,.38],[-.83,-1.87],[.84,-1.87],[.84,-1.38]);
+    if(n===3)stroke([-.85,1.52],[-.37,1.94],[.38,1.88],[.8,1.36],[.62,.56],[-.28,.09],[.61,-.32],[.84,-1.01],[.47,-1.77],[-.25,-1.99],[-.88,-1.53]);
+    if(n===4){
+      stroke([.42,-2],[.42,2],[-.89,-.68],[1,-.68]);
+      stroke([-.13,-1.98],[.98,-1.98]);
+    }
+    if(n===5)stroke([.86,1.88],[-.65,1.88],[-.8,.17],[.07,.47],[.74,.06],[.82,-1.05],[.43,-1.74],[-.28,-1.96],[-.84,-1.53]);
+    if(n===6||n===9){
+      bowl(-.94,1.21);
+      stroke([-.8,-.85],[-.76,.4],[-.54,1.29],[.04,1.92],[.6,1.88],[.8,1.58]);
+    }
+    if(n===7)stroke([-.86,1.37],[-.86,1.9],[.9,1.9],[-.35,-1.96]);
+    if(n===8){bowl(1,.99);bowl(-1,1.1)}
+  }
+  numeral(Math.floor(year/10)%10,-.084);
+  numeral(year%10,.084);
 }
 
 // OpenFreeMap z14/2631/6352 island centres. Campus-relative planting
@@ -454,18 +545,18 @@ function courtLanding170(data,main,A,B,[x,z]){
   const c=(A[0]-B[0])/length,s=(A[1]-B[1])/length,yaw=-Math.atan2(s,c);
   const world=(a,d)=>[x+c*a-s*d,z+s*a+c*d];
   const local=(u,v)=>[(u-x)*c+(v-z)*s,(v-z)*c-(u-x)*s];
-  const notch=(w,d)=>[world(w,0),world(w,-d),world(-w,-d),world(-w,0)];
+  const notch=(w,d)=>[world(12+w,0),world(12+w,-d),world(-8-w,-d),world(-8-w,0)];
   // Keep the two returns apart and retain both roof boundaries. The
   // small entry volume occupies only the cut and owns its wall contacts.
-  outer.splice(front+1,0,...notch(2.2,8.35));
+  outer.splice(front+1,0,...notch(0,8.35));
   main.campusArt.courtRange[1]+=4;
-  r.splice(k+1,0,...notch(2.23,8.38));
+  r.splice(k+1,0,...notch(.03,8.38));
   const id='stanford-01-170-south',name='Building 170';
   const [mx,mz]=world(0,-.19);
   const door={x:mx,z:mz,normal:yaw,length:1.8,primary:true,id};
-  const center=world(0,-4.175);
+  const center=world(2,-4.175);
   const fixed=[[-1.45,0,-.19,1.1,3.18,.24],[1.45,0,-.19,1.1,3.18,.24],
-    [-2.1,0,-4.175,.2,3.18,8.35],[2.1,0,-4.175,.2,3.18,8.35],
+    ...[-2.1,2.1].flatMap(x=>[[x,0,-.35,.2,3.18,.7],[x,0,-5.225,.2,3.18,6.25]]),
     [0,0,-8.25,4,3.18,.2]];
   const passages=[[-2.45,1.6],[-6.05,1.4]];
   for(const [d,w] of passages)for(const sign of [-1,1])
@@ -478,14 +569,118 @@ function courtLanding170(data,main,A,B,[x,z]){
   const blocks=fixed.concat(fittings);
   const moving=[-1,1].map(side=>[side*.45,0,-.19,.90,2.32,.07]);
   const obstacles=blocks.slice();
-  const plans=[{building:id,id:'1',floorLabel:'1',revision:2,y:0,
+  const plans=[{building:id,id:'1',floorLabel:'1',revision:5,y:0,
     rooms:[{name:'Staff workroom',kind:'room',x:-2,z:-8.15,w:4,d:2.10},
            {name:'Conference room',kind:'room',x:-2,z:-6.05,w:4,d:3.60},
-           {name:'Entrance',kind:'hall',x:-2,z:-2.35,w:4,d:2.26},
+           {name:'Entrance',kind:'hall',x:-2,z:-2.45,w:4,d:2.26},
            {name:'Threshold',kind:'hall',x:-.90,z:-.19,w:1.8,d:.19}],
     doors:[[0,-.19,1.8,0],...passages.map(([d,w])=>[0,d,w,0])],
     furniture:fittings.map(([x,,z,w,,d])=>[x,z,w,d]),
     features:[{id:id+'-out',name:'Courtyard',kind:'exit',x:0,z:-.19,outdoors:true,to:[]}]}];
+  // First western window bay, clear of both intersecting door axes.
+  // The wood seat, map and collision use the same local metres.
+  const waiting=[-6.40,0,-.56,1.66,.46,.46];
+  const bankId=id+'-lift',cx=10.30,gate=-5.60,cz=gate-1.275;
+  const ids=['1','B','2','3'],runs=new Map();
+  const room=(name,x,z,w,d,kind='room')=>({name,x,z,w,d,kind});
+  const deck=(feet)=>plans.find(f=>Math.abs(feet-f.y)<1.45);
+  const inCar=(a,d)=>Math.abs(a-cx)<1.38&&d<gate&&d>=gate-2.43;
+  for(const [index,names] of [
+    ['1',['Student services','Women','Men']],
+    ['B',['Storage','Copy room','Seminar room','Women','Men']],
+    ['2',['Faculty affairs','Staff office','Women','Men']],
+    ['3',['Administration','Project office','Women','Men']]
+  ]){
+    const first=index==='1';
+    const f=first?plans[0]:{building:id,id:index,floorLabel:index,revision:index==='B'?4:3,
+      y:index==='B'?-3.36:index==='2'?3.36:6.72,rooms:[],doors:[],features:[],furniture:[]};
+    if(!first)plans.push(f);
+    const rows=[],walls=[],desks=[],cabinets=[],wash=[];
+    rows.push([8.86,0,cz,.12,3.18,2.55],[11.74,0,cz,.12,3.18,2.55],[cx,0,gate-2.49,2.8,3.18,.12]);
+    runs.set(f,{rows,walls,desks,cabinets,wash});
+    const wall=(x,z,w,d)=>{const row=[x,0,z,w,3.18,d];walls.push(row);rows.push(row)};
+    f.doors.push([cx,gate,1.56,0],[cx,-3,3,0]);
+    f.features.push({id:bankId,kind:'lift',name:'Elevator',x:cx,z:gate,liftDir:1,to:ids.filter(i=>i!==index)});
+    f.rooms.push(room('Elevator',8.8,-8.15,3,2.55,'lift'));
+    if(first){
+      rows.push(waiting);
+      f.furniture.push([waiting[0],waiting[2],waiting[3],waiting[5]]);
+      for(const sign of [-1,1])f.doors.push([sign*2.1,-1.4,0,1.4]);
+      f.rooms.push(room('West hall',-7.8,-3,5.8,2.8,'hall'),room('160 / 170 connector',2,-3,9.8,2.8,'hall'));
+    }else{
+      f.rooms.push(room('Hall',-7.8,-3,9.9,2.8,'hall'),room('160 / 170 connector',2.1,-3,9.7,2.8,'hall'));
+      f.doors.push([2.1,-1.4,0,1.4]);
+      wall(2.1,-.45,.16,.5);wall(2.1,-2.51,.16,.82);
+    }
+    f.rooms.push(room('Elevator lobby',8.8,-5.6,3,2.6,'hall'));
+    const spans=index==='B'?[[-7.8,-5.45],[-5.45,-3.1],[-3.1,2.2],[2.2,5.5],[5.5,8.8]]:first?[[-7.8,-2.2],[2.2,5.5],[5.5,8.8]]:[[-7.8,-2.8],[-2.8,2.2],[2.2,5.5],[5.5,8.8]];
+    for(const [k,[l,r]] of spans.entries()){
+      const mid=(l+r)/2,right=r===8.8?r-.08:first&&r===-2.2?r:r-.08;
+      const left=l===-7.8||first&&l===2.2?l:l+.08;
+      const wc=l>=2.2;
+      if(first&&k===0){
+        // One reception entrance from the hall and a second frame into the office.
+        f.rooms.push(room(names[k],l,-5.26,r-l,2.26),
+          room('Advising office',l,-8.15,r-l,2.89));
+        f.doors.push([mid,-5.26,1.50,0]);
+        for(const side of [-1,1])wall(mid+side*1.775,-5.26,2.05,.16);
+      }else f.rooms.push(room(names[k],l,-8.15,r-l,5.15,wc?'restroom':'room'));
+      f.doors.push([mid,-3,1.4,0]);
+      wall((left+mid-.7)/2,-3,mid-.7-left,.16);
+      wall((right+mid+.7)/2,-3,right-mid-.7,.16);
+      if(r===8.8)wall(r-.08,-4.3,.16,2.6);
+      else if(!(first&&r===-2.2))wall(r,-5.575,.16,5.15);
+      if(wc){
+        f.features.push({kind:'restroom',id:id+'-'+index+'-'+names[k],name:names[k],x:mid,z:-4.16,to:[]});
+        const fixtures=[[mid+.34,0,-7.04,.07,1.96,2.22],[mid-1.3,0,-4.22,.46,.86,1.32],
+          [mid-.86,0,-7.69,.48,.44,.74],[mid+.96,0,-7.69,.48,.44,.74]];
+        for(const row of fixtures){
+          rows.push(row);
+          f.furniture.push([row[0],row[2],row[3],row[5]]);
+        }
+        wash.push({mid,fixtures});
+        continue;
+      }
+      if(index==='B'){
+        const fixtures=[];
+        const add=(kind,x,z,w,h,d)=>{
+          const row=[x,0,z,w,h,d];
+          fixtures.push({kind,row});rows.push(row);f.furniture.push([x,z,w,d]);
+        };
+        if(k<2){
+          // Keep the opening and turning apron clear in both service rooms.
+          add('shelves',mid,-7.84,1.96,1.91,.48);
+          add(k?'copier':'shelves',left+.30,-5.48,.54,k?1.04:1.8,1.38);
+        }else{
+          add('board',mid,-8.07,3.64,2.27,.12);
+          for(const side of [-1,1])for(const depth of [-4.43,-6.05]){
+            const a=mid+side*1.11;
+            add('chair',a,depth,.62,.46,.44);
+            add('writing',a,depth-.66,.92,.74,.42);
+          }
+        }
+        runs.get(f).basement??=[];
+        runs.get(f).basement.push({mid,fixtures});
+        continue;
+      }
+      const desk=[mid,0,-7.44,2.2,.77,.85],seat=[mid,0,-5.14,1.4,.46,.48];
+      if(first&&k===0){
+        // Leave the centre line clear all the way to the rear wall.
+        desk.splice(0,6,-6.47,0,-7.65,1.90,.76,.74);
+        seat.splice(0,6,-6.47,0,-6.56,.76,.46,.46);
+        const counter=[-3.43,0,-4.85,1.70,.81,.55];
+        const stool=[-3.43,0,-4.10,.88,.46,.44];
+        rows.push(counter,stool);desks.push([counter,stool]);
+        for(const [x,,z,w,,d] of [counter,stool])f.furniture.push([x,z,w,d]);
+        const cabinet=[left+.23,0,-4.12,.38,k===0?1.84:.94,1.34];
+        rows.push(cabinet);cabinets.push(cabinet);
+        f.furniture.push([cabinet[0],cabinet[2],cabinet[3],cabinet[5]]);
+      }
+      rows.push(desk,seat);desks.push([desk,seat]);
+      for(const [x,,z,w,,d] of [desk,seat])f.furniture.push([x,z,w,d]);
+    }
+  }
+  const mounts=liftMounts(),stagedFloors=new WeakMap();
   let live,progress=0,stamp,held=false;
   const track=(side,t)=>side*(.45+t*.99);
   function place(t){
@@ -510,57 +705,87 @@ function courtLanding170(data,main,A,B,[x,z]){
       return t>from&&old>=radius-.012&&swept+1e-9>=old;
     });
   }
-  function fit(a,d){
-    if(live.hits.length)return true;
-    // Never register even a transient closed contact across the player.
-    // The fully open panels park inside their respective jamb envelopes.
-    const near=Math.abs(a)<2.9&&d>=-2.8&&d<4.3;
-    const t=near||!safe(a,d,0,0)?1:0;
-    if(!safe(a,d,t,t))return false;
-    for(let j=0;j<2;j++){
-      moving[j][0]=track(2*j-1,t);
-      live.leaves[j].position.x=moving[j][0];
-      live.hits.push(live.hit(moving[j],{sweepRadius:1.6}));
-      live.root.add(live.leaves[j]);
-    }
-    obstacles.push(...moving);
-    progress=t;held=near;
-    return true;
+  // Same F1 band as deck(). A jump can still overlap the panels
+  // above that band, so check the swept volume separately from sensing.
+  function entryFeet(){return G.player?.pos?.y-live.base}
+  function entryPose(a,d,feet){
+    const near=Math.abs(feet)<1.45&&Math.abs(a)<2.9&&d>=-2.8&&d<4.3;
+    const occupied=feet> -Math.max(2.25,G.player?.shape?.h||0)&&feet<2.32;
+    const t=near||occupied&&!safe(a,d,0,0)?1:0;
+    if(occupied&&!safe(a,d,t,t))throw new Error('170 entrance pocket occupied');
+    return {t,near};
   }
-  const art={door,entryId:id,approach:6,wall(){},splitContact:()=>true,
+  const art={door,entryId:id,approach:6,
+    roof(b,cap){
+      if(b.faces)b.faces.length=0;
+      // Freeze this mount's district datum. district adds offset.y once.
+      // The visible plates below the shaft cap keep their own contacts.
+      const floor=stagedFloors.get(b)??(Number.isFinite(live?.floor)?live.floor:
+        Number.isFinite(b.base)?b.base:Number.isFinite(cap)?cap-10.4:null);
+      if(floor===null)return null;
+      const top=floor+10.4;
+      return {clipped:true,height:()=>top,contactBounds:{underside:floor+10.37,top}};
+    },wall(){},splitContact:()=>true,
     tickEntry(u,v){
       if(!live)return;
       const [a,d]=local(u,v),now=performance.now();
-      if(!fit(a,d))return;
+      if(G.player?.pos){
+        const {lift,base,car}=live;
+        lift.tick(a,d,G.player.pos.y-base,true);
+        car.top=base+lift.surface(cx,cz);car.lo=car.top-.17;
+      }
+      const feet=entryFeet();
+      if(!Number.isFinite(feet))return;
       const dt=Math.min(.08,(now-(stamp??now))/1000);stamp=now;
-      held=Math.abs(a)<(held?2.9:2.35)&&d>=-2.8&&d<(held?5.1:4.3);
+      held=Math.abs(feet)<1.45&&Math.abs(a)<(held?2.9:2.35)&&d>=-2.8&&d<(held?5.1:4.3);
       const t=Math.min(1,Math.max(0,progress+(held?dt/.55:-dt/.9)));
-      if(t!==progress&&safe(a,d,t))place(t);
+      if(t!==progress&&(feet<=-Math.max(2.25,G.player?.shape?.h||0)||feet>=2.32||safe(a,d,t)))place(t);
     },
     blockedAt(u,v){
       const [a,d]=local(u,v);
-      return Math.abs(a)<2.21&&d<0&&d> -8.36&&obstacles.some(([x,,z,w,,l])=>
+      const f=live&&deck((G.player?.pos?.y??live.base)-live.base);
+      if(!f||d>=0||d< -8.35||a< -8||a>12)return false;
+      return (f===plans[0]?obstacles:runs.get(f).rows).some(([x,,z,w,,l])=>
         Math.abs(a-x)<=w/2&&Math.abs(d-z)<=l/2);
     },
     walkAt(u,v){
       if(!live)return;
       const [a,d]=local(u,v);
-      if(Math.abs(a)<=2&&d>=-8.15&&d<=0)return live.floor;
+      const feet=(G.player?.pos?.y??live.base)-live.base;
+      if(a>=-7.8&&a<=11.8&&d>=-8.15&&d<=0){
+        if(a>=8.8&&d<gate){
+          const car=live.lift.surface(a,d,undefined,feet);
+          return car==null?undefined:live.floor+car;
+        }
+        const level=deck(feet);
+        if(level)return live.floor+level.y;
+      }
       if(Math.abs(a)<=1.08&&d>0&&d<=.8)return live.ramp(a,d);
     },
     mapAt(u,v,h){
-      if(!live||Math.abs(h-live.rise)>1.2)return;
-      const [a,d]=local(u,v);
-      if(d>=0||d< -8.15||Math.abs(a)>(d>-.19 ? .9:2))return;
-      const room=plans[0].rooms.find(r=>d<=r.z+r.d+1e-6);
-      return {name,room:room?.name??'Entrance',id:'1',plans,x:a,z:d,
-        planAngle:-yaw,outline:true,obstacles,reviewObstacles:()=>live?
-          blocks.concat(moving.map((row,j)=>[track(2*j-1,1),...row.slice(1)])):obstacles};
+      if(!live)return;
+      const [a,d]=local(u,v),f=live.lift.ridingFrom(a,d)||deck(h-live.rise);
+      if(!f||a< -7.8||a>11.8||d< -8.15||d>=0)return;
+      const at=f.rooms.find(r=>a>=r.x&&a<=r.x+r.w&&d>=r.z&&d<=r.z+r.d);
+      const first=f===plans[0],rows=runs.get(f).rows;
+      return {name,room:inCar(a,d)?'Elevator':at?.name??'Hall',id:f.id,plans,x:a,z:d,
+        planAngle:-yaw,outline:true,liftStops:live.lift.stops,obstacles:first?obstacles:rows,
+        reviewObstacles:()=>first?blocks.concat(rows,moving.map((row,j)=>[track(2*j-1,1),...row.slice(1)])):rows};
     },
     interior(b,{T,parent,store,offset,ground,solid,box,tri}){
       if(!store||!offset)return;
-      const grade=ground(mx,mz),floor=Math.max(...[-1.94,-1,0,1,1.94].flatMap(a=>
+      // Keep the shaft datum through a local terrain refinement while
+      // boarding or riding. Never replace a moving car with a parked one.
+      const bank=mounts.current,seats=[];
+      const queueSeat=(...args)=>seats.push(args);
+      const rider=G.player?.pos;
+      const [rx,rz]=rider?local(rider.x-offset.x,rider.z-offset.z):[Infinity,Infinity];
+      const keepBank=bank&&Math.abs(rx-cx)<1.95&&rz>=gate-2.95&&rz<=gate+.95;
+      const grade=ground(mx,mz),floor=keepBank?bank.base-offset.y:Math.max(...[-1.94,-1,0,1,1.94].flatMap(a=>
         [0,-1,-2,-3,-4,-5,-6,-7,-8].map(d=>ground(...world(a,d)))))+.028;
+      stagedFloors.set(b,floor);
+      const base=keepBank?bank.base:offset.y+floor;
+      const initial=entryPose(rx,rz,rider?rider.y-base:Infinity);
       const root=new T.Group(),leaves=[],hits=[];
       root.position.set(x,floor,z);root.rotation.y=yaw;parent.add(root);
       const geometry=new T.BoxGeometry();
@@ -578,14 +803,14 @@ function courtLanding170(data,main,A,B,[x,z]){
         return store.add(solid(offset.x+u,offset.z+v,w/2,l/2,yaw,lo,lo+h,'smooth',{noGrip:true,...extra}));
       }
       for(const row of blocks)hit(row);
-      hit([0,-.18,-4.175,4.4,.18,8.35]);
+
       hit([0,2.32,-.19,1.8,.86,.10],{crossbar:true});
-      hit([0,3.18,-4.175,4.4,.18,8.35],{crossbar:true});
+
       const slab=(a,y,d,w,h,l,tint)=>{
         const [u,v]=world(a,d);box(u,floor+y,v,w,h,l,yaw,tint);
       };
-      slab(0,-.09,-4.175,4.4,.18,8.35,'#c4b49b');
-      slab(0,3.27,-4.175,4.4,.18,8.35,'#e3d7bf');
+
+
       // The two open frames connect the same uninterrupted floor.
       for(const [d,w] of passages){
         hit([0,2.30,d,w,.88,.20],{crossbar:true});
@@ -613,7 +838,7 @@ function courtLanding170(data,main,A,B,[x,z]){
       slab(1.942,1.59,-4.25,.012,1.06,2.04,'#e9e8dd');
       slab(1.916,1.02,-4.25,.064,.03,2.10,baseMetal);
       const [sx,sz]=world(bench[0],bench[2]);
-      addBench(parent,new T.Matrix4().makeRotationY(yaw+Math.PI/2)
+      queueSeat(parent,new T.Matrix4().makeRotationY(yaw+Math.PI/2)
         .scale(new T.Vector3(bench[5]/2.78,bench[4]/.52,1)).setPosition(sx,floor,sz),
         offset,{get inside(){
           const p=G.player?.pos;
@@ -621,6 +846,39 @@ function courtLanding170(data,main,A,B,[x,z]){
           const [a,d]=local(p.x-offset.x,p.z-offset.z);
           return a>=-1.85&&a<=-.05&&Math.abs(d-bench[2])<=.87;
         }});
+      // Freestanding slatted bench under the .96 m sill. Keep the
+      // glass and the space in front of the student services door clear.
+      {
+        const [a,,d,w,h,l]=waiting;
+        const [u,v]=world(a,d);
+        hit(waiting);
+        const gap=.007,strip=(l-gap*3)/4;
+        for(let k=0;k<4;k++)
+          slab(a,h-.031,d-l/2+strip/2+k*(strip+gap),w,.062,strip,
+            ['#855635','#a27047','#98633a','#905b38'][k]);
+        for(const side of [-1,1]){
+          const end=a+side*(w/2-.19);
+          slab(end,.20,d,.075,.045,l-.185,baseMetal);
+          slab(end,.374,d,.075,.048,l-.028,baseMetal);
+          for(const e of [-1,1]){
+            const leg=d+e*(l/2-.065);
+            slab(end,.19,leg,.055,.32,.055,baseMetal);
+            slab(end,.015,leg,.084,.03,.084,'#292524');
+          }
+        }
+        slab(a,.20,d,w-.38-.075,.045,.048,baseMetal);
+        const pose=new T.Matrix4().makeRotationY(yaw+Math.PI)
+          .scale(new T.Vector3(w/2.78,h/.52,1)).setPosition(u,floor,v);
+        queueSeat(parent,pose,offset,{get inside(){
+          const p=G.player?.pos;
+          if(!p||Math.abs(p.y-base)>.57)return false;
+          const [m,n]=local(p.x-offset.x,p.z-offset.z);
+          if(Math.abs(m-a)>w/2-.28)return false;
+          if(G.player.seat?.bench&&Math.abs(n-d)<.10)return true;
+          const reach=d-n;
+          return reach>=l/2+Math.max(.4,G.player.shape?.r??.4)+.025&&reach<=1.30;
+        }});
+      }
       const diffuser=new T.MeshBasicMaterial({color:0xffefd6});
       for(const z of [-4.25,-7.15]){
         const lens=new T.Mesh(geometry,diffuser);
@@ -660,33 +918,238 @@ function courtLanding170(data,main,A,B,[x,z]){
       store.add(solid(offset.x+u,offset.z+v,1.08,.4,yaw,
         offset.y+Math.min(left,right,floor)-.15,offset.y+Math.max(left,right,floor),'smooth',
         {noGrip:true,sampleTop:(u,v)=>offset.y+ramp(...local(u-offset.x,v-offset.z))}));
-      const covers=G.sys.rainCovers??=new Map();
-      covers.set(root,[{x:0,z:-4.175,w:4.4,t:8.35,bottom:-.18,top:3.36}]);
-      obstacles.length=blocks.length;
-      live={root,hits,hit,offset,leaves,floor,rise:floor-grade,ramp};stamp=undefined;
-      const pos=G.player?.pos;
-      if(pos)fit(...local(pos.x-offset.x,pos.z-offset.z));
-      parent.addEventListener('removed',function release(){
-        parent.removeEventListener('removed',release);
-        if(live?.root===root){live=null;obstacles.length=blocks.length}
-        covers.delete(root);geometry.dispose();diffuser.dispose();glass.dispose();metal.dispose();
+      const unbind=bindVisitSlab(ground,parent,[x,z,c,-s],[[-7.95,11.95,.04,8.3]]);
+      const solidBox=(a,y,d,w,h,l,color,extra)=>{
+        slab(a,y+h/2,d,w,h,l,color);return hit([a,y,d,w,h,l],extra);
+      };
+      const plaster='#e2d8c5';
+      for(const f of plans){
+        const {walls,rows,desks,cabinets,wash}=runs.get(f),Y=f.y,first=f===plans[0];
+        if(first){
+          // Shielded ceiling light over the approach, below the slab.
+          const [a]=waiting,d=-1.43;
+          slab(a,3.145,d,1.10,.07,.32,baseMetal);
+          const lens=new T.Mesh(geometry,diffuser);
+          lens.position.set(a,3.097,d);lens.scale.set(1.02,.026,.245);
+          lens.userData.lightSource=true;lens.userData.glass=false;root.add(lens);
+          const light=new T.PointLight(0xffefd9,11,3.45,2);
+          light.position.set(a,2.99,d);light.userData.lightSource=true;root.add(light);
+        }
+        const lamp=new T.PointLight(0xffeed5,23,6.8,2);
+        lamp.position.set(7,Y+2.98,-1.52);lamp.userData.lightSource=true;root.add(lamp);
+        const globe=new T.Mesh(geometry,diffuser);
+        globe.scale.set(.88,.06,.26);globe.position.set(7,Y+3.14,-1.52);
+        globe.userData.lightSource=true;root.add(globe);
+        const tile=f.id==='B'?'#b4afa2':'#c6ad8e';
+        for(const [a,d,w,l] of [[2,-2.8,20,5.6],[.4,-6.975,16.8,2.75],[11.9,-6.975,.2,2.75],[10.3,-8.25,3,.2]])
+          solidBox(a,Y-.18,d,w,.18,l,tile,{crossbar:true});
+        for(const a of [-7.9,11.9])solidBox(a,Y,-4.175,.2,3.18,8.35,stone);
+        const bands=first?[[-7.8,-2.2],[2.2,11.8]]:[[-7.8,11.8]];
+        for(const [l,r] of bands)solidBox((l+r)/2,Y,-8.25,r-l,3.18,.2,plaster);
+        if(first)for(const a of [-2.1,2.1])
+          solidBox(a,2.30,-1.4,.2,.88,1.4,plaster,{crossbar:true});
+        for(const [a,,d,w,h,l] of walls)solidBox(a,Y,d,w,h,l,plaster);
+        for(const [a,d,w] of f.doors)if(d===-3||d===-5.26)
+          solidBox(a,Y+2.32,d,w,.86,.16,oak,{crossbar:true});
+        // Continuous courtyard wall with framed clear lights above a stone sill.
+        for(const [l,r] of bands){
+          if(f.id==='B'){solidBox((l+r)/2,Y,-.10,r-l,3.18,.20,stone);continue}
+          const count=Math.round((r-l)/3.1),pitch=(r-l)/count;
+          for(let k=0;k<count;k++){
+            const a=l+(k+.5)*pitch;
+            hit([a,Y,-.1,pitch,3.18,.2]);
+            for(const e of [-1,1])slab(a+e*(pitch/2-.18),Y+1.59,-.10,.36,3.18,.20,stone);
+            slab(a,Y+.48,-.10,pitch-.72,.96,.20,stone);
+            slab(a,Y+2.94,-.10,pitch-.72,.48,.20,stone);
+            for(const h of [1.36,2.26])part(root,a,Y+h,-.10,pitch-.72,h===1.36?.8:.88,.025,glass);
+            slab(a,Y+1.79,-.10,pitch-.72,.06,.09,baseMetal);
+            slab(a,Y+1.83,-.13,.05,1.74,.05,baseMetal);
+          }
+        }
+        if(!first)solidBox(2.1,Y+2.3,-1.4,.16,.88,1.4,oak,{crossbar:true});
+        for(const {mid,fixtures} of wash){
+          const china='#f0f2eb',steel='#748185';
+          for(const row of fixtures)hit([row[0],Y,...row.slice(2)]);
+          slab(mid+.34,Y+.98,-7.04,.07,1.96,2.22,'#728781');
+          slab(mid-1.30,Y+.80,-4.22,.46,.12,1.32,china);
+          for(const z of [-4.55,-3.89]){
+            slab(mid-1.27,Y+.862,z,.29,.004,.41,'#a6c0c4');
+            slab(mid-1.46,Y+.95,z,.045,.18,.05,steel);
+            slab(mid-1.39,Y+1.03,z,.1,.04,.05,steel);
+          }
+          for(const x of [mid-.86,mid+.96]){
+            slab(x,Y+.18,-7.68,.32,.36,.52,china);
+            slab(x,Y+.4,-7.69,.48,.08,.74,china);
+            slab(x,Y+.441,-7.60,.32,.002,.38,'#9eb4b2');
+            slab(x,Y+.64,-7.98,.44,.40,.16,china);
+          }
+          slab(mid-1.495,Y+.84,-7.22,.05,.05,1.28,steel);
+          slab(mid-.73,Y+.87,-8.09,1.16,.05,.05,steel);
+          const lens=new T.Mesh(geometry,diffuser);
+          lens.scale.set(.96,.04,.29);lens.position.set(mid,Y+3.15,-5.7);lens.userData.lightSource=true;root.add(lens);
+          const task=new T.PointLight(0xfff4df,12,4,2);
+          task.position.set(mid,Y+3,-5.7);task.userData.lightSource=true;root.add(task);
+        }
+        for(const {mid,fixtures} of runs.get(f).basement??[]){
+          for(const {kind,row} of fixtures){
+            const [a,,d,w,h,l]=row;
+            if(kind==='board'){
+              hit([a,Y+.91,d,w,h-.91,l]);
+              slab(a,Y+1.59,d,w,h-.91,.09,baseMetal);
+              slab(a,Y+1.59,d+.052,w-.075,h-.99,.014,'#e2e9dd');
+              slab(a,Y+.94,d+.085,w-.08,.04,.05,oak);
+              continue;
+            }
+            hit([a,Y,d,w,h,l]);
+            if(kind==='shelves'){
+              const end=w>l;
+              for(const sign of [-1,1])
+                slab(a+(end?sign*(w-.06)/2:0),Y+h/2,d+(end?0:sign*(l-.06)/2),
+                  end?.06:w,h,end?l:.06,baseMetal);
+              for(let n=0;n<5;n++)
+                slab(a,Y+.025+(h-.05)*n/4,d,end?w-.12:w,.05,end?l:l-.12,oak);
+            }else if(kind==='copier'){
+              slab(a,Y+.44,d,w,.88,l,'#b6b8b1');
+              slab(a,Y+.92,d,w-.05,.08,l-.14,baseMetal);
+              slab(a,Y+1,d,w-.05,.08,l-.16,'#e2e2d9');
+              for(const y of [.25,.51,.77])slab(a+w/2,Y+y,d,.025,.03,.54,baseMetal);
+            }else{
+              slab(a,Y+h-.035,d,w,.07,l,kind==='chair'?'#803c35':oak);
+              for(const e of [-1,1])
+                slab(a+e*(w/2-.065),Y+(h-.07)/2,d,.055,h-.07,l-.035,baseMetal);
+              if(kind!=='chair')continue;
+              const [u,v]=world(a,d);
+              const pose=new T.Matrix4().makeRotationY(yaw+Math.PI)
+                .scale(new T.Vector3(w/2.78,h/.52,1)).setPosition(u,floor+Y,v);
+              queueSeat(parent,pose,offset,{get inside(){
+                const p=G.player?.pos;
+                if(!p||Math.abs(p.y-offset.y-floor-Y)>.57)return false;
+                const [m,n]=local(p.x-offset.x,p.z-offset.z);
+                // Enter and stand in the centre aisle on this side of the desk.
+                return Math.abs(n-d)<.30&&
+                  (Math.abs(m-mid)<.34||!!G.player.seat&&Math.abs(m-a)<.15);
+              }});
+            }
+          }
+          const lens=new T.Mesh(geometry,diffuser);
+          lens.scale.set(1.24,.05,.40);lens.position.set(mid,Y+3.15,-5.54);
+          lens.userData.lightSource=true;lens.userData.glass=false;root.add(lens);
+          const task=new T.PointLight(0xfff3de,16,4.9,2);
+          task.position.set(mid,Y+3.01,-5.54);task.userData.lightSource=true;root.add(task);
+        }
+        for(const [a,,d,w,h,l] of cabinets){
+          hit([a,Y,d,w,h,l]);
+          slab(a-w/2+.025,Y+h/2,d,.05,h,l,baseMetal);
+          for(const e of [-1,1])slab(a+.025,Y+h/2,d+e*(l/2-.025),w-.05,h,.05,oak);
+          for(let k=0;k<=Math.round(h/.46);k++)
+            slab(a+.025,Y+.025+(h-.05)*k/Math.round(h/.46),d,w-.05,.05,l-.1,oak);
+        }
+        if(first){
+          // Head, stop and open reveal. No glass or collision in the passage.
+          for(const e of [-1,1]){
+            slab(-5+e*.79,1.16,-5.26,.08,2.32,.19,oak);
+            slab(-5,2.36,-5.26+e*.09,1.66,.08,.02,oak);
+          }
+          const task=new T.PointLight(0xffeed5,14,4.3,2);
+          task.position.set(-6.47,3.03,-6.56);task.userData.lightSource=true;root.add(task);
+        }
+        for(const [desk,seat] of desks){
+          for(const [a,,d,w,h,l] of [desk,seat]){
+            hit([a,Y,d,w,h,l]);
+            slab(a,Y+h-.04,d,w,.08,l,oak);
+            for(const e of [-1,1])slab(a+e*(w/2-.12),Y+(h-.08)/2,d,.09,h-.08,l-.08,baseMetal);
+          }
+          const [a,,d,w,h]=seat,[u,v]=world(a,d);
+          queueSeat(parent,new T.Matrix4().makeRotationY(yaw+Math.PI)
+            .scale(new T.Vector3(w/2.78,h/.52,1)).setPosition(u,floor+Y,v),offset,{get inside(){
+              const p=G.player?.pos;if(!p||Math.abs(p.y-base-Y)>.62)return false;
+              const [m,n]=local(p.x-offset.x,p.z-offset.z);
+              if(first){
+                // Approach from the aisle at the side of each chair. Restore
+                // the same aisle position on stand and keep the seat on reload.
+                const side=(m-a)*(a< -5?1:-1);
+                return Math.abs(n-d)<.26&&((side>.89&&side<1.37)||
+                  (!!G.player.seat&&Math.abs(side)<.20));
+              }
+              return Math.abs(m-a)<.68&&n>d-.2&&n<d+1.42;
+            }});
+          const lens=new T.Mesh(geometry,diffuser);
+          lens.scale.set(.94,.05,.28);lens.position.set(a,Y+3.15,d);lens.userData.lightSource=true;root.add(lens);
+        }
+      }
+      // Keep the top of the shaft clear of the 3.65 m lift surround.
+      for(const [a,d,w,l] of [[2,-2.8,20,5.6],[.4,-6.975,16.8,2.75],[11.9,-6.975,.2,2.75],[10.3,-8.25,3,.2]])
+        solidBox(a,9.90,d,w,.50,l,clay,{crossbar:true});
+      solidBox(cx,10.37,cz,3,.03,2.55,clay,{crossbar:true});
+      // Stage a private replacement. Neither the active rig nor its gates,
+      // seats, cover, moving rows or controls belong to the candidate.
+      let trip=bank?.lift.singleTrip();
+      if(bank){
+        if(!trip||!Number.isFinite(trip.y)||bank.plans.length!==plans.length||
+          plans.some(f=>!bank.plans.some(p=>p.id===f.id&&p.y===f.y)))
+          throw new Error('170 incompatible lift stops');
+        if(trip.riding&&base!==bank.base)throw new Error('170 occupied datum change');
+      }
+      const radius=Math.max(.4,G.player?.shape?.r||0)+.018;
+      const atGate=Math.abs(rx-cx)<1.37+radius&&Math.abs(rz-gate)<radius+.19;
+      const atStop=rider&&plans.find(f=>{
+        const y=rider.y-base-f.y;
+        return y>=-.2&&y<2.56;
+      });
+      if(!trip&&atStop&&inCar(rx,rz))
+        trip={from:atStop.id,y:atStop.y,open:1,riding:false,protectClosing:true};
+      if(atGate&&atStop){
+        // Never open onto an empty shaft. A rider already in motion
+        // retains the closed car. A parked gate starts clear at first bind.
+        if(!trip||trip.y===atStop.y&&trip.from===atStop.id){
+          trip={from:atStop.id,y:atStop.y,open:1,riding:false,protectClosing:true};
+        }
+      }
+      const rig=new T.Group(),faces=[];
+      const record=wall=>(...args)=>faces.push({wall,args});
+      const lift=installLifts({fittedJambs:true,G,T,root:rig,base,plans,zone(){},
+        wall:record(true),box:record(false),liftBanks:[{id:bankId,name,xs:[cx],z:gate,dir:1,
+          levels:ids,singleTrip:trip,labels:{B:'Basement',1:'Courtyard',2:'Offices',3:'Administration'}}]});
+      for(const {wall,args} of faces)(wall?solidBox:slab)(...args);
+      const activate=lift.prepareBind((a,d,depth=.12)=>{
+        const [u,v]=world(a,d);
+        return store.add(solid(offset.x+u,offset.z+v,.785,depth/2,yaw,base,base+2.56,'smooth',{noGrip:true}));
+      },base);
+      const car=hit([cx,lift.surface(cx,cz)-.17,cz,2.78,.17,2.55]);
+      for(let j=0;j<2;j++){
+        const a=track(2*j-1,initial.t);
+        leaves[j].position.x=a;root.add(leaves[j]);
+        hits.push(hit([a,...moving[j].slice(1)],{sweepRadius:1.6}));
+      }
+      const next={parent,root,store,unit:{rig,lift},plans,lift,car,base,hits,hit,offset,leaves,floor,rise:floor-grade,ramp};
+      mounts.stage(next,()=>{
+        activate();
+        live=next;stamp=undefined;held=initial.near;
+        obstacles.length=blocks.length;
+        obstacles.push(...runs.get(plans[0]).rows,...moving);
+        place(initial.t);
+        for(const args of seats)addBench(...args);
+        (G.sys.rainCovers??=new Map()).set(root,[{x:2,z:-4.175,w:20,t:8.35,bottom:-3.54,top:10.4}]);
+      },owned=>{
+        if(owned&&live===next){live=null;obstacles.length=blocks.length}
+        if(!owned&&!rig.parent)rig.traverse(m=>{
+          if(m.isInstancedMesh){m.geometry.dispose();m.material.dispose();m.dispose?.()}
+        });
+        unbind?.();G.sys.rainCovers?.delete(root);
+        geometry.dispose();diffuser.dispose();glass.dispose();metal.dispose();
       });
     },
     drawElevation(b,{i,box,base,top}){
       if(i!==2)return true;
-      if(live)b.doors.push({...door,y:live.floor});
-      const low=(live?.floor??base)+3.36;
-      if(top>low){
-        const [u,v]=world(0,-.14);
-        box(u,(low+top)/2,v,4.4,top-low,.28,yaw,stone);
-      }
+      const sill=stagedFloors.get(b)??live?.floor;
+      if(Number.isFinite(sill))b.doors.push({...door,y:sill});
       return true;
     }
   };
   const [u,v]=center;
-  cell.houses.push({...handmade,x:u,z:v,size:36.74,anchor:{x,z},name,levels:1,
-    rim:[[world(-2.2,-8.35),world(2.2,-8.35),world(2.2,0),world(-2.2,0)]],
-    campusArt:art,height:walkHeight,shape:'flat',pitched:false,unknown:false,colour:stone,tile:clay});
+  cell.houses.push({...handmade,x:u,z:v,size:167,anchor:{x,z},name,levels:3,
+    rim:[[world(-8,-8.35),world(12,-8.35),world(12,0),world(-8,0)]],
+    campusArt:art,height:10.4,shape:'flat',pitched:false,unknown:false,colour:stone,tile:clay});
 }
 
 // Local survey coordinates in metres. OSM 1537948106, 689423955,
@@ -773,6 +1236,76 @@ function gateFinish(b,kit){
 // Preserve the side arcades. Standard building parts for the
 // shafts and canopy keep the sheltered path open and the roof landable.
 // https://community.stanford.edu/ and https://debate.groups.stanford.edu/
+// Inner Quad, Stanford CS147 ConverStation (2019), slide 5, looking
+// along the arcade. Round shafts, scrolls, rust border and diagonal field.
+// https://hci.stanford.edu/courses/cs147/2019/au/projects/EducationalTechnology/ConverStation/needfinding.pdf#page=5
+// Photo estimates. One shaft per existing plinth, including the corners.
+// The square foot remains the post's contact and the roof keeps its datum.
+function arcadeColumn(b,kit){
+  if(kit.i)return true;
+  const {x,z,u,v,l,base,quad,tri}=kit;
+  const {p,band}=surface(b.x,b.z,(u-x)/l,(v-z)/l,kit);
+  const section=(r,h,k)=>p(r*Math.cos(k*Math.PI/6),base+h,r*Math.sin(k*Math.PI/6));
+  const rings=[[.39,.21],[.39,.27],[.345,.32],[.36,.36],[.33,.405],
+    [.319,2.43],[.36,2.47],[.36,2.52],[.325,2.55],[.49,2.96]];
+  band(0,base-.42,0,.78,1.27,.78,'#b38456');
+  for(let j=1;j<rings.length;j++){
+    const a=rings[j-1],c=rings[j];
+    for(let k=0;k<12;k++){
+      const color=j===5?(k%3===1?'#dcae77':stone):j===9?'#bd8954':j%2?cream:'#c29362';
+      quad(section(...a,k),section(...a,k+1),section(...c,k+1),section(...c,k),color);
+    }
+  }
+  band(0,base+3.005,0,1.04,.11,1.04,'#cb975f');
+  band(0,base+3.115,0,1.13,.13,1.13,cream);
+  // Paired volutes on four faces. Turn the relief with the column.
+  for(let face=0;face<4;face++){
+    const c=Math.cos(face*Math.PI/2),s=Math.sin(face*Math.PI/2);
+    const at=(a,y,d)=>p(a*c-d*s,base+y,d*c+a*s);
+    for(const sign of [-1,1]){
+      const center=at(sign*.338,2.83,.514);
+      const rim=k=>at(sign*(.338+.122*Math.cos(k*Math.PI/5)),2.83+.122*Math.sin(k*Math.PI/5),.49);
+      for(let k=0;k<10;k++){
+        const a=rim(k),d=rim(k+1);
+        tri(center,a,d,k<5?cream:'#cc995d');
+        tri(at(sign*.15,2.58,.31),d,a,stone);
+      }
+    }
+    tri(at(-.105,2.95,.48),at(0,2.62,.4),at(.105,2.95,.48),cream);
+  }
+  return true;
+}
+
+// Sample the same terrain as the class plates. Each row shares its diamond
+// tips with the next, including the two half tiles against the edging.
+function arcadePaving(p,ground,quad,tri,length){
+  const grade=ground.pavingBase??ground;
+  const count=Math.max(1,Math.round(length/.88)),step=length/count;
+  const row=a=>[.05,.22,.66,1.10,1.54,1.98,2.42,2.62,2.82,3.2].map(d=>{
+    const [x,,z]=p(a,0,-d);
+    return [x,grade(x,z)+.091,z];
+  });
+  let left=row(0);
+  for(let i=0;i<count;i++){
+    const mid=row((i+.5)*step),right=row((i+1)*step);
+    for(const j of [0,6,7,8])
+      quad(left[j],left[j+1],right[j+1],right[j],j===7?'#eadaba':j===8?'#bca78d':'#ae6651');
+    for(let j=1;j<6;j++){
+      const rose=(j+i)%3?'#c68c77':'#ba826e',sand='#dfc49c';
+      if(j%2){
+        tri(left[j],left[j+1],mid[j+1],rose);
+        tri(left[j],mid[j+1],right[j],sand);
+        tri(right[j],mid[j+1],right[j+1],rose);
+      }else{
+        tri(left[j],left[j+1],mid[j],rose);
+        tri(left[j+1],right[j+1],mid[j],sand);
+        tri(mid[j],right[j+1],right[j],rose);
+      }
+    }
+    left=right;
+  }
+}
+
 function gallery(houses,court,common,door){
   const run=2.78;
   for(let i=0;i<4;i++){
@@ -794,12 +1327,19 @@ function gallery(houses,court,common,door){
       for(let j=0;j<=n;j++){
         if(j===n&&end===l-run)continue;
         const m=start+j*step;
-        piece(m-.39,m+.39,run-.39,run+.39,3.18,{part:'post',campusArt:{wall(){}}});
+        piece(m-.39,m+.39,run-.39,run+.39,3.18,{part:'post',campusArt:{
+          wall(){},drawElevation:arcadeColumn,
+          components:[{id:'stanford-main-quad/arcade/'+i+'/'+start+'/'+j+'/stone',glass:false,lightSource:false}]
+        }});
       }
-      // Same inner edge as northPassage. No fixtures on the church runs.
+      // Preserve the original north pendant IDs across the other runs.
       const north=Math.abs(Math.abs(dist)-73.7)<2&&a>start&&a<end;
       piece(start,end,0,run+.42,6.39,{part:'band',lift:5.93,
-        campusArt:{wall:archway,roof:tileWalk,n,fixtures:north}});
+        campusArt:{wall:archway,roof:tileWalk,n,fixtures:true,
+          arcadeId:north?'north':'side-'+i+'-'+(start===run?'first':'second'),
+          components:['paving','voussoirs','timber'].map(part=>({
+            id:'stanford-main-quad/arcade/'+i+'/'+start+'/'+part,glass:false,lightSource:false
+          }))}});
     }
   }
 }
@@ -836,15 +1376,15 @@ function tileWalk(b,top,kit){
   }};
 }
 
-const archCurve=Array.from({length:8},(_,i)=>{
-  const angle=(i+1)*Math.PI/8;
+const archCurve=Array.from({length:16},(_,i)=>{
+  const angle=(i+1)*Math.PI/16;
   return [Math.cos(angle),.8*Math.sin(angle)];
 });
 
 // Stanford Inner Quad covered walk. ICO stanford-arches_0_0 and
 // Stanford Impact arches symmetry show pointed opal pendants hung from
 // timber beams. Alternate-beam spacing, drop and night output estimated.
-function northArcadeLights({T,parent,night},p,base,n,step){
+function arcadeLights({T,parent,night},p,base,n,step,side){
   // One lathed profile from the tip to the ceiling rose. Duplicate the
   // neck ring so the dark metal never inherits the glass emission.
   const profile=[
@@ -867,12 +1407,14 @@ function northArcadeLights({T,parent,night},p,base,n,step){
       '#include <emissivemap_fragment>\n totalEmissiveRadiance += step(.5,vColor.r)*arcadeNight*vec3(1.24,.94,.56);');
   };
   const lamps=new T.InstancedMesh(geometry,material,Math.ceil(n/2)),matrix=new T.Matrix4();
-  lamps.name='Stanford · north arcade pendants';
+  lamps.name='Stanford · '+side+' arcade pendants';
   const components=lamps.userData.components=[];
   for(let j=0;j<n;j+=2){
-    const xyz=p((j+.5)*step,base,-1.81),id='stanford-main-quad/north/pendant-'+j;
+    const xyz=p((j+.5)*step,base,-1.81),id='stanford-main-quad/'+side+'/pendant-'+j;
     lamps.setMatrixAt(j/2,matrix.makeTranslation(...xyz));
-    components.push({id:id+'/opal',glass:true,lightSource:true,instance:j/2},
+    components.push({id:id+'/opal',glass:true,lightSource:true,instance:j/2,
+      light:{kind:'pendant',position:[xyz[0],base-1.27,xyz[2]],outdoor:true,
+        color:'#f4ebd7',control:'dusk',groupId:'stanford-main-quad/'+side}},
       {id:id+'/suspension',glass:false,lightSource:false,instance:j/2});
   }
   lamps.addEventListener('dispose',()=>{geometry.dispose();material.dispose()});
@@ -884,7 +1426,14 @@ function archway(b,kit){
   const {x,z,u,v,l,base,quad}=kit;
   const {p,band}=surface(x,z,(u-x)/l,(v-z)/l,kit);
   const n=b.campusArt.n,step=l/n,spring=base-2.82,r=step/2-.4;
-  if(kit.fixtureKit)northArcadeLights(kit.fixtureKit,p,base,n,step);
+  arcadePaving(p,kit.ground,quad,kit.tri,l);
+  if(kit.fixtureKit)arcadeLights(kit.fixtureKit,p,base,n,step,b.campusArt.arcadeId);
+  // Close the underside between the rear arch and the Quad wall. Cross
+  // beams carry the roses at bay centres and the two intermediate rafters.
+  for(let j=0;j<6;j++){
+    const a=-.81-j*.395,d=a-.395;
+    quad(p(0,base,a),p(l,base,a),p(l,base,d),p(0,base,d),j%2?'#674531':'#704b34');
+  }
   for(let i=0;i<n;i++){
     const mid=(i+.5)*step;
     // A real opening. The intrados joins the shaded rear arch to the
@@ -894,7 +1443,7 @@ function archway(b,kit){
       const [cos,sin]=archCurve[j-1];
       const c=p(mid+r*cos,spring+r*sin,0),e=p(mid+(r+.4)*cos,spring+(r+.4)*sin,0);
       const h=p(mid+r*cos,spring+r*sin,-.81);
-      quad(a,c,e,f,j===4||j===5?cream:j%3?stone:'#cc9565');
+      quad(a,c,e,f,j===8||j===9?cream:j%3?stone:'#cc9565');
       quad(a,c,h,g,shade);
       quad(f,e,[e[0],base,e[2]],[f[0],base,f[2]],'#dca974');
       quad(g,h,[h[0],base,h[2]],[g[0],base,g[2]],'#b28057');
@@ -902,12 +1451,12 @@ function archway(b,kit){
     }
     band(mid,base+.11,.06,.52,.34,.19,cream);
     band(mid,base-.16,-1.88,.21,.31,2.96,'#775033');
+    for(const side of [-1,1])band(mid+side*step/3,base-.095,-2,.135,.19,2.4,'#593822');
   }
   for(let j=0;j<=n;j++){
     const a=j*step;
-    band(a,spring-.02,-.42,1.17,.24,1.16,cream);
-    band(a,spring-.26,-.42,.98,.24,.98,'#b67c4e');
-    band(a,spring-2.94,-.42,.97,.58,.97,'#ab7853');
+    // The post owns the capital. Only the stone springer sits above it.
+    band(a,spring+.045,-.42,.86,.09,.84,'#c08a5c');
   }
   band(l/2,base+.29,.06,l,.11,.18,shade);
   band(l/2,base+.43,.12,l,.18,.28,clay);
@@ -1014,7 +1563,7 @@ function northDoors(door,initial=0){
     bays.forEach(pose);
     parent.add(mesh);
     draw=pose;
-    mounted=contacts.filter(Boolean).length===live.length;
+    mounted=contacts.filter(Boolean).length===opened.length;
     function detach(){
       parent.removeEventListener('removed',detach);
       if(draw===pose){draw=null;last=undefined;mounted=false}
@@ -1044,7 +1593,402 @@ function northDoors(door,initial=0){
 // with estimated run and rise. Keep the upper floor below the apse sills.
 const chancel={toe:42.5,top:45,count:5,rise:.15,half:7.25};
 const chancelRise=chancel.count*chancel.rise;
-const churchBands=[[2,24,10.8],[24,31.6,8],[31.6,34.7,19],[34.7,41,22],
+// ORSL self-guided tour FY23 p.2 (north down), and the H/J galleries
+// https://orsl.stanford.edu/memorial-church-layout
+// https://orsl.stanford.edu/sites/g/files/sbiybj15891/files/media/file/memchuself-guidedtourfy23.docx.pdf#page=2
+// Stanford University, Robert Huw Morgan (2016), rear gallery organs.
+// https://www.youtube.com/watch?v=6G2BajLHqoA
+// The registered shell fixes the axes. Flight runs, F2 datum, organ cases
+// and gallery seating are inferred. No corridor bridging the open crossing.
+const loftY=4.20;
+const balconies=[
+  [-8.4,2,16.8,5.8,'Organ gallery'],
+  ...[-1,1].flatMap(s=>{
+    const name=(s<0?'West':'East')+' transept gallery';
+    const bay=(l,r,z,end,title=name)=>[s<0?-r:l,z,r-l,end-z,title];
+    return [bay(8.4,10.8,2,4.4,'Organ gallery'),bay(9.3,13.35,30.6,31.6),
+      bay(9.3,19,31.6,45),bay(19,22,34.7,41)];
+  })
+];
+const galleryRoutes=[-1,1].flatMap(s=>{
+  const side=s<0?'West':'East';
+  return [
+    {id:'loft-'+side,name:side+' organ stairs',x:s*9.3,z:11.12,end:4.4,
+      rect:[s<0?-10.2:8.4,4.4,1.8,6.72]},
+    {id:'wing-'+side,name:side+' transept stairs',x:s*8.1,z:25.85,end:30.6,
+      rect:[s<0?-13.35:8.1,25,5.25,5.6],turn:true}
+  ];
+});
+const loftCases=[[-5.91,3.04,3.3,1.66],[0,3.04,5.96,1.66],[5.91,3.04,3.3,1.66]];
+const loftPews=[[-4.55,5.8,5.9,.46],[4.55,5.8,5.9,.46],...[-1,1].flatMap(s=>[12.5,13.65,14.8,15.95,17.1].flatMap(a=>
+  [34.68,41.3].map(z=>[s*a,z,.47,4.12])))];
+// Stanford 01-500, rear stairs beside the chancel and east entrance.
+// https://orsl.stanford.edu/memorial-church-layout
+// https://maps.stanford.edu/ada/building-ada.cfm?FACIL_ID=01-500
+// https://www.ronhenggeler.com/Newsletters/2024/2.6/2.6.2024/26.jpg
+// Both stair cores fit the OSM shoulders. Returns, riser dimensions,
+// door motion and restroom fittings are inferred from the available space.
+const rearRoutes=[-1,1].map(side=>({
+  side,id:side<0?'west-rear':'east-rear',
+  name:(side<0?'West':'East')+' chancel stairs',
+  bottom:side*8.96,top:side*10.13
+}));
+function rearFlights(base,{block,band}){
+  for(const {side,bottom,top} of rearRoutes){
+    const oak='#6e4230',rise=(loftY-churchRise)/24;
+    const plate=(x,y,d,w,l)=>block(x,base+y-.08,-d,w,.16,l,oak);
+    // Keep the south landing clear of the door to the restroom.
+    for(let i=0;i<12;i++){
+      const d=45+(i+.5)*.29;
+      for(const [x,j] of [[bottom,i+1],[top,24-i]]){
+        const y=churchRise+rise*j;
+        plate(x,y,d,1.17,.29);
+        band(x,base+y+.004,-d,1.13,.008,.033,gold);
+        const edge=x+(x===top?side:-side)*.555;
+        block(edge,base+y+.46,-d,.06,.92,.29,oak);
+        band(edge,base+y+.94,-d,.087,.05,.29,cream);
+      }
+      block(side*9.545,base+(loftY+churchRise)/2,-d,.072,loftY-churchRise+1.84,.29,stone);
+    }
+    plate(side*9.545,churchRise+rise*12,49.12,2.34,1.28);
+    block(side*9.545,base+churchRise+12*rise+.48,-49.73,2.34,.96,.06,oak);
+    // Enclose both levels against the service passage. Upper landing
+    // opens onto the existing inner aisle, clear of the last pew.
+    block(side*10.79,base+3.89,-47.39,.15,7.83,4.78,stone);
+    block(side*8.23,base+3.89,-47.39,.22,7.83,4.78,stone);
+    band(side*9.56,base+7.86,-47.4,2.81,.22,4.8,'#71493a');
+    block(side*8.82,base+loftY+.49,-45,1.04,.98,.1,cream);
+  }
+}
+
+// The south doorway must cut both the inner and outer edge of the same
+// Quad ring. Keep the two resulting walls as connected wings at their
+// original coordinates, with a single structural lintel over the sill.
+function cutEast(main,houses,door,common){
+  const {x,z,dx,dz}=door,ring=main.rim[0],art=main.campusArt;
+  if(!art.courtRange)return false;
+  const along=([u,v])=>(u-x)*dx+(v-z)*dz;
+  const depth=([u,v])=>(v-z)*dx-(u-x)*dz;
+  const next=i=>(i+1)%ring.length;
+  const opening=(i,d)=>{
+    const p=ring[i],q=ring[next(i)],t=(d-depth(p))/(depth(q)-depth(p));
+    return [p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t];
+  };
+  const inner=ring.findIndex((p,i)=>Math.abs(along(p)-13.2)<.02&&
+    Math.abs(along(ring[next(i)])-13.2)<.02&&depth(p)>50&&depth(ring[next(i)])<46);
+  const outer=ring.findIndex((p,i)=>depth(p)<47.8&&depth(ring[next(i)])>50&&
+    along(p)>13.3&&along(p)<14.8&&along(ring[next(i)])>13.3&&along(ring[next(i)])<14.8);
+  if(inner<0||outer<0)return false;
+  const inside=([u,v],loop)=>{
+    let yes=false;
+    for(let i=0,j=loop.length-1;i<loop.length;j=i++){
+      const [a,b]=loop[i],[c,d]=loop[j];
+      if((b>v)!==(d>v)&&u<a+(c-a)*(v-b)/(d-b))yes=!yes;
+    }
+    return yes;
+  };
+  function wing(i,j,d){
+    const side=[opening(i,d)],indices=[i];
+    for(let k=next(i);;k=next(k)){
+      side.push(ring[k]);indices.push(k);
+      if(k===j)break;
+    }
+    side.push(opening(j,d));
+    const holes=main.rim.slice(1).filter(r=>inside(r[0],side));
+    // Preserve edge-based glass IDs and the Building 10 passage index.
+    const drawElevation=(b,kit)=>kit.i<indices.length&&
+      quadElevation({campusArt:art},{...kit,i:indices[kit.i]});
+    return {rim:[side,...holes],campusArt:{...art,drawElevation}};
+  }
+  const north=wing(inner,outer,48),south=wing(outer,inner,49.8);
+  if(north.rim.length+south.rim.length!==main.rim.length+1)return false;
+  const bridge=[opening(outer,48),opening(outer,49.8),opening(inner,49.8),opening(inner,48)];
+  const center=loop=>loop.reduce(([u,v],[a,b])=>[u+a/loop.length,v+b/loop.length],[0,0]);
+  const [u,v]=center(south.rim[0]),[a,b]=center(bridge);
+  Object.assign(main,north);
+  houses.push({...common,...south,x:u,z:v,size:Math.abs(south.rim[0].reduce((sum,[x,z],i,r)=>{
+    const [u,v]=r[(i+1)%r.length];return sum+x*v-z*u;
+  },0))/2,height:walkHeight,levels:1});
+  houses.push({...common,x:a,z:b,size:1.4,height:walkHeight,lift:2.83,levels:1,
+    part:'band',rim:[bridge],campusArt:{wall(){}}});
+  return true;
+}
+// One live pair at the exterior and one panel per internal opening.
+// Their plan rectangles and contacts follow the same transforms.
+function eastDoors(door,entry){
+  const portals=[
+    {name:'East entrance',x:13.57,d:48.9,width:1.8,side:true},
+    {name:'Sanctuary',x:12,d:45,width:1.44},
+    {name:'Restroom',x:12,d:49.82,width:1.44}
+  ];
+  const frames=portals.map(portal=>({...portal,t:0,held:false,parts:[-1,1].map(k=>{
+    const row=[0,0,0,0],solid=[0,churchRise,0,0,2.35,0];
+    entry.footprints.push(row);entry.live.push(solid);
+    return {k,row,solid};
+  })}));
+  // Avoid interpreting the additional contacts as north-portal leaves.
+  let pose,last;
+  function mount(base,{fixtureKit,offset,store}){
+    if(!fixtureKit||!offset||!store)return;
+    const {T,parent}=fixtureKit,root=new T.Group();
+    root.position.set(door.x,base+churchRise,door.z);
+    root.rotation.y=-Math.atan2(door.dz,door.dx);
+    const unit=new T.BoxGeometry(),oak=new T.MeshLambertMaterial({color:'#754830'}),
+      inset=new T.MeshLambertMaterial({color:'#543225'}),handle=new T.MeshLambertMaterial({color:gold});
+    const part=(leaf,mat,u,y,w,h,d)=>{
+      const panel=new T.Mesh(unit,mat);
+      panel.position.set(u,y,0);panel.scale.set(w,h,d);leaf.add(panel);
+    };
+    for(const f of frames)for(const leaf of f.parts){
+      const group=leaf.group=new T.Group(),w=f.width/2;
+      group.name='stanford-memorial-north/east/'+f.name+'/'+leaf.k;
+      group.userData.glass=false;group.userData.lightSource=false;
+      group.rotation.y=f.side?-Math.PI/2:0;
+      part(group,oak,0,1.175,w,2.35,.08);
+      for(const y of [.6,1.735])part(group,inset,0,y,w-.16,.92,.095);
+      part(group,handle,-leaf.k*(w/2-.105),1.12,.038,.38,.154);
+      root.add(group);
+      const x=offset.x+door.x+door.dx*f.x-door.dz*f.d;
+      const z=offset.z+door.z+door.dz*f.x+door.dx*f.d;
+      leaf.hit=store.add(contact(x,z,w/2,.077,root.rotation.y+group.rotation.y,
+        offset.y+base+churchRise,offset.y+base+churchRise+2.35,'smooth',{sweepRadius:2,noGrip:true}));
+    }
+    const update=f=>{
+      for(const {k,row,solid,hit,group} of f.parts){
+        const span=k*f.width*(.25+.5*f.t);
+        const a=f.x+(f.side?0:span),d=f.d+(f.side?span:0);
+        group.position.set(a,0,d);
+        hit.x=offset.x+door.x+door.dx*a-door.dz*d;
+        hit.z=offset.z+door.z+door.dz*a+door.dx*d;
+        row[0]=solid[0]=a;row[1]=solid[2]=d;
+        row[2]=solid[3]=f.side?.154:f.width/2;
+        row[3]=solid[5]=f.side?f.width/2:.154;
+      }
+    };
+    pose=update;frames.forEach(update);parent.add(root);
+    parent.addEventListener('removed',function detach(){
+      parent.removeEventListener('removed',detach);
+      unit.dispose();oak.dispose();inset.dispose();handle.dispose();
+      if(pose===update){pose=null;last=undefined}
+    });
+  }
+  function tick(px,pz){
+    if(!pose)return;
+    const a=(px-door.x)*door.dx+(pz-door.z)*door.dz;
+    const d=(pz-door.z)*door.dx-(px-door.x)*door.dz;
+    const now=performance.now(),dt=Math.min(.08,(now-(last??now))/1000);
+    last=now;
+    for(const f of frames){
+      const across=Math.abs(f.side?d-f.d:a-f.x),away=Math.abs(f.side?a-f.x:d-f.d);
+      f.held=across<f.width/2+.7&&away<(f.held?2.45:1.92);
+      const next=Math.max(0,Math.min(1,f.t+dt*(f.held?2:-1.32)));
+      if(next===f.t)continue;
+      const radius=(G.player?.shape?.r??.4)+.012;
+      const gap=t=>Math.hypot(Math.max(0,away-.077),Math.max(0,t*f.width/2-across,across-(t+1)*f.width/2));
+      if(gap(next)<radius&&(next<f.t||gap(next)<gap(f.t)))continue;
+      f.t=next;pose(f);
+    }
+  }
+  return {mount,tick,portals};
+}
+function eastLobby(base,kit,{p,block,band,yaw}){
+  const floor=base+churchRise;
+  block(10.66,floor-.11,-48.25,5.08,.22,6.5,'#c8b69c');
+  band(11.99,base+7.88,-48.25,2.44,.22,6.5,'#77432b');
+  // Inside the east entrance, right turns into the transept, left to WC.
+  for(const d of [45,49.82]){
+    for(const [a,w] of [[11.04,.48],[12.96,.48]])
+      block(a,floor+1.19,-d,w,2.38,.18,stone);
+    block(12,floor+4.92,-d,2.4,5.08,.18,stone);
+    band(12,floor+2.41,-d,1.67,.13,.24,cream);
+  }
+  block(9.46,floor+3.64,-49.84,2.68,7.28,.14,stone);
+  // Compact wall basin, back cistern, seat and grab bars.
+  for(const [a,d,w,l,h,color] of eastFixtures)block(a,floor+h/2,-d,w,h,l,color);
+  band(10.19,floor+.61,-51.31,.48,.65,.2,'#ece0c9');
+  band(10.19,floor+.46,-50.98,.45,.04,.51,'#fdf6ed');
+  band(8.54,floor+.86,-50.91,.54,.11,.82,cream);
+  band(8.54,floor+.895,-50.91,.34,.056,.56,'#96a7a0');
+  band(9.75,floor+.88,-51.36,1.64,.055,.068,'#89877a');
+  band(9.09,floor+.88,-50.9,.058,.055,.92,'#89877a');
+  block(13.73,floor-.11,-48.9,1.06,.22,1.8,'#c3ad8b');
+  block(13.53,floor+2.45,-48.9,.68,.19,1.8,cream);
+  // Join the existing paved path. Each short slab follows sampled grade.
+  for(let i=0;i<24;i++){
+    const t=(i+.5)/24,a=14.26+t*6,d=48.9+t*.94;
+    const [u,,v]=p(a,0,-d),y=floor+(kit.ground(u,v)+.086-floor)*t;
+    block(a,y-.09,-d,.25,.18,1.75,'#c9bca6');
+  }
+}
+const eastFixtures=[[10.19,51,.49,.74,.44,'#f8f3da'],[8.51,50.91,.49,.72,.82,'#dbd6c4']];
+// Stanford Music venue photo and Ron Henggeler's February 2024 study,
+// photos 7 (apse), 25 (font), 26 (gallery), 28 (mosaic and clerestory).
+// Original relief and mosaic abstractions, fitted below the new sills.
+function apseDetail(base,{p,band},kit){
+  const y=base+churchRise+chancelRise;
+  const brass='#c78b39',umber='#75452a',teal='#365960';
+  band(0,y+1.03,-56.89,5.92,1.99,.14,'#bb925b');
+  for(const a of [-2.86,-1.65,1.65,2.86]){
+    band(a,y+.82,-56.73,.145,1.64,.23,cream);
+    band(a,y+1.56,-56.73,.29,.22,.29,stone);
+  }
+  // Supper-table frieze above the altar, with warm enamel borders.
+  band(0,y+1.23,-56.75,3.13,1.36,.15,umber);
+  band(0,y+1.23,-56.66,2.96,1.21,.05,brass);
+  band(0,y+1.19,-56.62,2.82,1.06,.04,'#763e30');
+  for(let i=-6;i<=6;i++){
+    const a=i*.205,h=i===0?1.49:1.36+.035*Math.sin(i*2);
+    band(a,y+h-.21,-56.58,.18,.39,.046,[teal,stone,'#8e4133'][Math.abs(i)%3]);
+    band(a,y+h,-56.56,.114,.125,.038,'#ebbb7e');
+  }
+  band(0,y+1.02,-56.52,2.64,.18,.064,cream);
+  band(0,y+1.51,-53.81,.063,.78,.065,brass);
+  band(0,y+1.69,-53.81,.47,.066,.065,brass);
+  // A radiating timber canopy below the solid roof. Each strip ends
+  // above the head of its window rather than covering the stained glass.
+  const hub=p(0,base+7.61,-49);
+  const rim=t=>p(5.1*Math.sin(t),base+7.11,-49-6.7*Math.cos(t));
+  for(let j=-9;j<9;j++){
+    const a=j*Math.PI/18,b=(j+1)*Math.PI/18;
+    kit.tri(hub,rim(a),rim(b),j%2?'#8a4d2c':'#6e3924');
+    kit.tri(p(0,base+7.54,-49),rim(a),rim(a+.035),'#3b241b');
+  }
+  // Original baptismal font near the west entry. Keep the organ stair
+  // turn and the pew bank free on either side.
+  const ring=(j,r,h)=>p(-7.54+r*Math.cos(j*Math.PI/10),base+churchRise+h,-13.28+r*Math.sin(j*Math.PI/10));
+  const profile=[[.41,0],[.41,.12],[.25,.16],[.22,.74],[.42,.82],[.46,.98],[.36,.98],[.30,.86]];
+  for(let j=0;j<20;j++){
+    for(let k=1;k<profile.length;k++){
+      const a=profile[k-1],b=profile[k];
+      kit.quad(ring(j,...a),ring(j+1,...a),ring(j+1,...b),ring(j,...b),k===5?cream:k===2?brass:stone);
+    }
+    kit.tri(ring(j,.3,.86),ring(j+1,.3,.86),ring(0,0,.86),'#92775f');
+  }
+  if(kit.offset&&kit.store){
+    const o=kit.offset,[x,y,z]=ring(0,0,0);
+    kit.store.add(circleContact(o.x+x,o.z+z,.46,o.y+y,o.y+y+.98,'smooth',{noGrip:true}));
+  }
+}
+
+function galleryPlan(ground){
+  const upper={building:ground.building,id:'2',revision:13,floorLabel:'2 · Galleries',y:loftY,
+    rooms:balconies.map(([x,z,w,d,name])=>({x,z,w,d,name,kind:'hall'})),
+    furniture:[...loftCases,...loftPews],features:[],doors:[]};
+  for(const {id,name,x,z,end,rect,turn} of galleryRoutes){
+    const side=Math.sign(x),topX=turn?side*12.5:x;
+    const stairs={id,connectionId:id,kind:'stairs',name};
+    for(const f of [ground,upper]){
+      f.rooms.push({x:rect[0],z:rect[1],w:rect[2],d:rect[3],kind:'stairs',name});
+      const up=f===ground;
+      f.features.push({...stairs,x:up?x:topX,z:up?z:end,to:[up?'2':'1']});
+    }
+    ground.doors.push(turn?[x,z,0,1.7]:[x,z,1.8,0]);
+    upper.doors.push([topX,end,1.7,0]);
+    if(turn)upper.doors.push([side*11.325,31.6,4.05,0],[side*19,37.85,0,6.3]);
+    else upper.doors.push([side*8.4,3.2,0,2.4]);
+  }
+  for(const {side,id,name,bottom,top} of rearRoutes){
+    for(const floor of [ground,upper]){
+      const up=floor===ground,axis=up?bottom:top;
+      floor.rooms.push({x:side<0?-10.715:8.375,z:45,w:2.34,d:4.76,kind:'stairs',name});
+      floor.features.push({id,connectionId:id,name,kind:'stairs',x:axis,z:45,to:[up?'2':'1']});
+      floor.doors.push([axis,45,1.12,0]);
+    }
+  }
+  return upper;
+}
+
+function galleryDeck(base,{block,band}){
+  const oak='#76432d',gold='#bb8a4d',dark='#492b23';
+  const rise=(loftY-churchRise)/24;
+  const slab=(x,z,w,d,h,t=.17)=>block(x,base+h-t/2,-z,w,t,d,oak);
+  for(const [x,z,w,d] of balconies)slab(x+w/2,z+d/2,w,d,loftY);
+  function rail(x,z,w,d,y=loftY){
+    block(x,base+y+.51,-z,w,1.02,d,cream);
+    band(x,base+y+.985,-z,w+.045,.085,d+.045,gold);
+    const n=Math.ceil(Math.max(w,d)/.52);
+    for(let j=0;j<n;j++){
+      const t=(j+.5)/n-.5;
+      band(x+(w>d?w*t:0),base+y+.47,-z-(w>d?0:d*t),w>d?.074:w+.04,.88,w>d?d+.04:.074,stone);
+    }
+  }
+  rail(0,7.74,16.8,.12);
+  for(const {x,z,turn} of galleryRoutes){
+    const s=Math.sign(x);
+    if(!turn){
+      for(let j=0;j<24;j++){
+        const d=z-(j+.5)*.28,h=churchRise+(j+1)*rise;
+        slab(x,d,1.8,.28,h);
+        band(x,base+h+.004,-d-.116,1.78,.009,.045,gold);
+        for(const a of [8.44,10.16])block(s*a,base+h+.454,-d,.08,.91,.28,oak);
+      }
+      continue;
+    }
+    for(let j=0;j<12;j++){
+      const a=s*(8.1+(j+.5)*.30),d=27+(j+.5)*.30;
+      const h=churchRise+(j+1)*rise;
+      slab(a,z,.30,1.7,h);
+      slab(s*12.5,d,1.7,.30,h+12*rise);
+      for(const edge of [25.04,26.66])block(a,base+h+.45,-edge,.30,.9,.08,oak);
+      for(const u of [11.69,13.31])block(s*u,base+h+12*rise+.45,-d,.08,.9,.30,oak);
+    }
+    slab(s*12.525,26,1.65,2,churchRise+12*rise);
+    rail(s*10.46,30.66,2.32,.12);
+    rail(s*9.36,37.8,.12,14.4);
+    rail(s*11.68,31.54,1.48,.12);
+  }
+  for(const [x,z,w,d] of loftPews){
+    block(x,base+loftY+.23,-z,w,.46,d,oak);
+    if(w>d)block(x,base+loftY+.65,-z+.18,w,.42,.09,dark);
+    else block(x+Math.sign(x)*.19,base+loftY+.65,-z,.09,.42,d,dark);
+  }
+  for(const [x,z,w,d] of loftCases){
+    block(x,base+loftY+1.42,-z,w,2.84,d,dark);
+    const n=x===0?35:19;
+    for(let j=0;j<n;j++){
+      const a=x+((j+.5)/n-.5)*(w-.18),h=1.24+.89*Math.abs(Math.cos(j*3*Math.PI/(n-1)));
+      band(a,base+loftY+.76+h/2,-z-d/2-.055,.127,h,.15,j%4?'#c8b89a':'#b6a784');
+      band(a,base+loftY+.89,-z-d/2-.139,.10,.052,.018,dark);
+    }
+    for(const y of [.69,2.94])band(x,base+loftY+y,-z,w+.11,.145,d+.32,gold);
+  }
+}
+// SW only. The Round Room connects behind the side chapel. Fit the
+// neck to the narrowest portion of the existing OSM rear projection.
+const roundArc=Array.from({length:21},(_,i)=>{
+  const t=-Math.PI/2-i*Math.PI/12;
+  return [-21.8+4.05*Math.cos(t),53.5+4.05*Math.sin(t)];
+});
+const roundEast=roundArc[20][0],roundTop=roundArc[20][1];
+const chapelLink=[[-13.6,45],[-13.6,46],[-20.9,46],[-20.9,49.45],
+  ...roundArc,[roundEast,48.35],[-10.86,48.35],[-10.86,49.9],[-8.12,49.9],[-8.12,45]];
+function roundRoom(base,{p,block,band,yaw},kit){
+  const y=base+churchRise;
+  for(const [a,b,c,d] of [[-13.6,-10.86,45,46],[-20.9,-10.86,46,48.35],
+      [-20.9,roundEast,48.35,49.45]]){
+    block((a+b)/2,y-.11,-(c+d)/2,b-a,.22,d-c,'#c8b69c');
+    band((a+b)/2,base+7.98,-(c+d)/2,b-a,.2,d-c,'#72412b');
+  }
+  const rim=[...roundArc,[roundEast,49.45]];
+  for(let i=0;i<rim.length;i++){
+    const a=rim[i],b=rim[(i+1)%rim.length];
+    for(const h of [y,base+7.88])
+      kit.tri(p(-21.8,h,-53.5),p(a[0],h,-a[1]),p(b[0],h,-b[1]),h===y?'#c8b69c':'#72412b');
+    if(i<20){
+      const v=p(a[0],base+6.75,-a[1]),u=p(b[0],base+6.75,-b[1]);
+      kit.quad(v,u,p(b[0],base+7.89,-b[1]),p(a[0],base+7.89,-a[1]),i%2?cream:stone);
+    }
+  }
+  if(kit.store&&kit.offset){
+    const o=kit.offset,[x,,z]=p(-21.8,y,-53.5);
+    kit.store.add(circleContact(o.x+x,o.z+z,4.05,o.y+y-.22,o.y+y,'smooth'));
+    const [u,,v]=p((-20.9+roundEast)/2,y,-(49.45+roundTop)/2);
+    kit.store.add(contact(o.x+u,o.z+v,(roundEast+20.9)/2,(roundTop-49.45)/2,
+      yaw,o.y+y-.22,o.y+y,'smooth'));
+  }
+}
+
+const churchBands=[[2,24,10.8],[24,24.91,8],[24.91,31.6,13.4],[31.6,34.7,19],[34.7,41,22],
   [41,45,19],[45,51,8],[51,55,5],[55,57,3]];
 // Stanford 01-500 access guide: two risers. The count is documented.
 // Rise, tread depth, slab thickness and surface courses are approximations.
@@ -1055,6 +1999,11 @@ export function churchDeck(door,base,kit){
   const slab=(a,near,far,width,h,tint)=>{
     block(a,base+(h-.18)/2,-(near+far)/2,width,h+.18,far-near,tint);
   };
+  galleryDeck(base,{block,band});
+  rearFlights(base,{block,band});
+  eastLobby(base,kit,{p,block,band,yaw});
+  apseDetail(base,{p,band},kit);
+  roundRoom(base,{p,block,band,yaw},kit);
   const {foot,landing,inner}=churchEntry;
   for(const a of portalOffsets(length)){
     slab(a,foot,landing,2*portalRadius,churchRise/2,'#bca588');
@@ -1100,7 +2049,7 @@ export const portalOffsets=length=>[-.286*length,0,.286*length];
 // Continuous north portals. Cut the *courtyard hole*, so the same ring
 // drives roof triangulation, wall solids, terrain queries and the approach.
 // Registration from OpenFreeMap 14/2631/6352 with the ORSL plan rotated
-// north-up. The gallery stairs and east facilities remain plan-only.
+// north-up. Each gallery connects to F1 through its own physical stairs.
 function sanctuary(court,houses,common,door,entry){
   const {x,z,dx,dz}=door;
   const at=(a,d)=>[x+a*dx-d*dz,z+a*dz+d*dx];
@@ -1115,6 +2064,10 @@ function sanctuary(court,houses,common,door,entry){
   const offsets=portalOffsets(door.length),span=offsets[2]+portalRadius;
   const half=[[span,2],...churchBands.flatMap(([lo,hi,w])=>[[w,lo],[w,hi]]),[0,57]];
   const inner=[...half.slice(0,-1).map(([a,d])=>[-a,d]),...half.slice(0,-1).reverse()];
+  const neck=inner.findIndex(([a,d])=>a===-19&&d===45);
+  inner.splice(neck+1,0,...chapelLink);
+  const east=inner.findIndex(([a,d])=>a===8&&d===45);
+  inner.splice(east+1,0,[8.12,45],[8.12,51.5],[13.2,51.5],[13.2,45]);
   // One connected vestibule cut. Separate solid piers avoid self-intersecting
   // courtyard polygons where the three entrances join behind the facade.
   court.splice(edge+1,0,sill(-span),...inner.map(([a,d])=>at(a,d)),sill(span));
@@ -1132,12 +2085,13 @@ function sanctuary(court,houses,common,door,entry){
       rim:[[at(lo,front),at(hi,front),at(hi,rear),at(lo,rear)]],
       // The first pier is on the common Quad datum. Its ordinary wall
       // callback has the same collision store as the outside stairs.
-      campusArt:i===1?{fixtures:true,components:['steps','thresholds','deck','joints','chancel-steps','runner'].map(part=>({
+      campusArt:i===1?{fixtures:true,components:['steps','thresholds','deck','joints','chancel-steps','runner','gallery-stairs','gallery-decks','organ-cases','gallery-pews','round-room','font','apse-frieze','east-lobby','east-doors','rear-stairs'].map(part=>({
         id:'stanford-memorial-north/f1/'+part,glass:false,lightSource:false
       })),wall(b,kit){
         if(kit.i!==0)return;
         churchDeck(door,kit.base,kit);
         entry.mount(kit.base,kit);
+        entry.east.mount(kit.base,kit);
       }}:{wall(){}}});
   }
   const obstacles=fixed.concat(entry.live),openRoute=fixed.concat(entry.opened);
@@ -1149,22 +2103,50 @@ function sanctuary(court,houses,common,door,entry){
   const names=['West','Center','East'];
   // Follow the first tread from the Quad. The exit pin and the modeled
   // door are on the hinge line. Keep the risers outside the level landing.
-  const rooms=[...churchFloor.rooms,...offsets.flatMap((q,i)=>{
+  const rooms=[
+    {x:-22,z:34.7,w:6,d:6.3,name:'Side Chapel',kind:'hall'},
+    {x:10.86,z:45,w:2.34,d:4.82,name:'East vestibule',kind:'hall'},
+    {x:8.12,z:49.82,w:5.08,d:1.68,name:'All-gender restroom',kind:'restroom'},
+    {x:-13.6,z:45,w:2.74,d:1,name:'Chapel passage',kind:'hall'},
+    {x:-20.9,z:46,w:10.04,d:2.35,name:'Chapel passage',kind:'hall'},
+    {x:-20.9,z:48.35,w:roundEast+20.9,d:roundTop-48.35,name:'Round Room entrance',kind:'hall'},
+    {x:-25.85,z:49.45,w:8.1,d:8.1,name:'Round Room',kind:'hall',visitRings:[roundArc]},
+    ...[-1,1].map(s=>({x:s<0?-13.4:8,z:24.91,w:5.4,d:6.69,name:(s<0?'West':'East')+' stair hall',kind:'hall'})),
+    ...churchFloor.rooms,...offsets.flatMap((q,i)=>{
     const bay={x:q-portalRadius,w:2*portalRadius};
     return [{...bay,z:foot,d:landing-foot,name:names[i]+' · 2 steps',kind:'stairs'},
       {...bay,z:landing,d:vestibule-landing,name:names[i]+' threshold',kind:'hall'}];
   })];
   // Use the panel and pull footprints on F1 only. Keep them out of
   // churchFloor.furniture, which represents the fixed seating and altar.
-  const churchPlans=[{...churchFloor,rooms,furniture:[...churchFloor.furniture,...entry.footprints],
+  const churchPlans=[{...churchFloor,rooms,furniture:[...churchFloor.furniture,...entry.footprints,[-7.54,13.28,.92,.92],
+      ...eastFixtures.map(([a,d,w,t])=>[a,d,w,t])],
     doors:[...offsets.flatMap(q=>[[q,hinge,clearPortal,0],[q,vestibule,2*portalRadius,0]]),
-      ...aisleDoors,...churchFloor.doors],
+      ...aisleDoors,...churchFloor.doors,[-12.1,45,3,0],[-12.1,46,3,0],
+      [-19.6,48.35,2.5,0],[-19.6,49.45,2.5,0]],
     features:offsets.map((q,i)=>({id:'quad-'+i,kind:'exit',
       name:'Main Quad '+names[i].toLowerCase()+' · 2 steps',x:q,z:hinge,to:[],outdoors:true}))}];
+  const ground=churchPlans[0];
+  ground.doors.push([12,45,1.44,0],[12,49.82,1.44,0]);
+  ground.features.push({id:'east-wc',kind:'restroom',name:'All-gender restroom',x:11.38,z:50.62,to:[]});
+  entry.connectEast=()=>{
+    rooms.push({x:13.2,z:48,w:1.06,d:1.8,kind:'hall',name:'East entrance'});
+    ground.features.push({id:'stanford-memorial-east',kind:'exit',name:'East entrance',
+      x:13.57,z:48.9,to:[],outdoors:true,publicEntry:true});
+    ground.doors.push([13.57,48.9,0,1.8]);
+  };
+  const upper=galleryPlan(ground);
+  churchPlans.push(upper);
   return (px,pz,feet)=>{
-    if(feet< -1.4||feet>4.5)return;
+    if(feet< -1.4||feet>7.8)return;
     const [a,d]=local([px,pz]);
-    if(d<foot||d>57||Math.abs(a)>22)return;
+    if(d<foot||d>57.6||a< -25.9||a>22)return;
+    if(feet>=(loftY+churchRise)/2){
+      const room=upper.rooms.find(r=>a>=r.x&&a<=r.x+r.w&&d>=r.z&&d<=r.z+r.d+1e-6);
+      if(!room)return;
+      return {name:'Memorial Church',plans:churchPlans,id:'2',room:room.name,x:a,z:d,
+        planAngle:Math.atan2(dz,dx),outline:true};
+    }
     const room=rooms.find(r=>a>=r.x&&a<=r.x+r.w&&d>=r.z&&d<=r.z+r.d+1e-6);
     if(!room||d<vestibule&&!offsets.some(q=>Math.abs(a-q)<=portalRadius))return;
     return {name:'Memorial Church',plans:churchPlans,id:'1',room:room.name,x:a,z:d,
@@ -1220,7 +2202,7 @@ for(const [i,[x,z,w,d]] of furniture.entries()){
 }
 // The dedicated site plan and the in-world F1 map share the fitted rows.
 export const sanctuaryLayout={fixedFootprints,chancel,churchEntry,clearPortal};
-const churchFloor={building:'stanford-memorial-north',revision:11,id:'1',y:churchRise,furniture:fixedFootprints,
+const churchFloor={building:'stanford-memorial-north',revision:13,id:'1',y:churchRise,furniture:fixedFootprints,
   rooms:[
     [-10.8,2,21.6,4,'vest','Vestibule'],[-7,6,14,18,'nave','Nave'],
     [-10.8,6,3.8,18,'aisle','Aisle'],[7,6,3.8,18,'aisle','Aisle'],
@@ -1239,7 +2221,7 @@ const churchFloor={building:'stanford-memorial-north',revision:11,id:'1',y:churc
 // Stanford Music, Memorial Church interior. Pendant placement and output
 // are estimates. The fixture and its receivers share the district night mix.
 // https://music.stanford.edu/venues-facilities/venues/memorial-church
-const pendantDepths=[5,12,19,26,37,47];
+const pendantDepths=[9,14,19,26,37,47];
 // Keep the light in nave coordinates and on the receiving surfaces only.
 // A single instanced batch responds to the six fixtures. No scene-wide
 // point lights, cast shadows, transparent decals or additional frame work.
@@ -1359,6 +2341,7 @@ export function sanctuaryArt(floor,{band,p,yaw},quad,fixtureKit){
   const surfaces=[];
   const receive=(id,...args)=>fixtureKit?surfaces.push([id,...args]):block(...args);
   receive('ceiling',0,7.99,27.7,21.6,.18,55.4,walnut);
+  for(const side of [-1,1])receive('stair-ceiling-'+side,side*12.1,7.99,26.955,2.6,.18,4.09,walnut);
   for(const side of [-1,1])receive('wing-'+side,side*16.4,7.99,37,11.2,.18,16,walnut);
   for(let z=3;z<=53;z+=2.5){
     const width=z>29&&z<45?43:z<24?21:16;
@@ -1873,7 +2856,7 @@ function hooverEntry([x,z],west){
     const a=(i+.5)*Math.PI/4,r=7.28/Math.cos(Math.PI/8);
     return [cx+r*Math.cos(a),cz+r*Math.sin(a)];
   });
-  const upper={building:id,id:'14',revision:2,floorLabel:'14 · Observation deck',y:deck,estimated:true,
+  const upper={building:id,id:'14',revision:3,floorLabel:'14 · Observation deck',y:deck,estimated:true,
     rooms:[{...room('Lou Henry Hoover Observation Deck',cx-7.28,cz-7.28,14.56,14.56),
       visitRings:[ring],labelAt:[cx,cz+4.6]}],
     doors:[[cx,gate,1.56,0]],features:[stop('1')],furniture:[],footprints:[]};
@@ -1889,6 +2872,135 @@ function hooverEntry([x,z],west){
     lower.doors.push([side*5,10,0,2.8]);
     for(const d of [6.8,13.2])partition(lower,side*5,d,.18,3.6);
     for(const d of [7.7,12.3])lower.furniture.push([side*9.5,d,4.5,.86]);
+  }
+  // Hoover Institution, The history of the Hoover Carillon (2002)
+  // https://www.hoover.org/events/history-hoover-carillon
+  // https://facts.stanford.edu/about
+  // https://stanfordmag.org/contents/what-you-don-t-know-about-the-carillonneur
+  // September 2022 view through the deck enclosure. Count documented,
+  // rack spacing, orientation behind the lift, slide and dimensions inferred.
+  const cabin=cz+4.94,back=cz+1.34,desk=back+.82;
+  const booth=room('Carillon',cx-2.24,back,4.48,cabin-back);
+  booth.labelAt=[cx,cabin-1.12];
+  upper.rooms[0].labelAt=[cx-4.5,cz];
+  upper.rooms.push(booth);
+  upper.doors.push([cx,cabin,1.42,0]);
+  upper.furniture.push([cx,desk,1.96,.82]);
+  const screens=[];
+  for(const side of [-1,1]){
+    screens.push([cx+side*2.24,(back+cabin)/2,.1,cabin-back]);
+    screens.push([cx+side*1.475,cabin,1.53,.1]);
+    screens.push([cx+side*1.89,back,.70,.1]);
+  }
+  for(const panel of screens)partition(upper,...panel);
+  let slide=0,slidePose,slideTime;
+  function carillon(kit,draw,hit){
+    const {T,parent,store}=kit,steel='#37414a',wood='#a36d40';
+    const key=id+'/14/carillon/';
+    // The top of the case and the closed bottom of each rack are
+    // overhead contacts. Leave the elevator shaft and deck loop clear.
+    const block=(a,y,d,w,h,t,color)=>draw(cx+a,deck+y,cz+d,w,h,t,color);
+    const xyz=(u,h,v)=>{
+      const [a,d]=world(cx+u,cz+v);
+      return [a,datum+deck+h,d];
+    };
+    const pieces=[];
+    for(const side of [-1,1]){
+      const center=side*3.12;
+      hit(cx+center,cz,2.72,5.5,deck+3.04,deck+9.67);
+      for(const a of [-1.33,1.33])for(const d of [-2.68,2.68])
+        block(center+a,6.36,d,.105,6.66,.105,steel);
+      for(let j=0;j<4;j++){
+        const y=3.12+j*2.12;
+        for(const a of [-1.33,1.33])block(center+a,y,0,.11,.16,5.5,steel);
+        for(const d of [-2.68,2.68])block(center,y,d,2.72,.16,.12,steel);
+        if(!j)continue;
+        for(const u of [-.655,.655]){
+          block(center+u,y,0,.12,.17,5.4,steel);
+          for(let k=0;k<4;k++){
+            const a=center+u,d=(k-1.5)*1.32,r=.594-.0087*pieces.length;
+            const lid=y-.22,lip=lid-1.57*r;
+            block(a,y-.15,d,.22,.21,.22,'#594a3a');
+            block(a,(lid+lip)/2,d,.038,lid-lip,.038,steel);
+            block(a,lip+.035,d,.14,.15,.14,'#423532');
+            const point=(s,h,i)=>xyz(a+r*s*Math.cos(i*Math.PI/6),lip+r*h,d+r*s*Math.sin(i*Math.PI/6));
+            // Flared mouth, recessed underside, waist and crown.
+            const profile=[[.08,1.23],[.57,1.07],[.83,.03],[1,0],[.96,.12],
+              [.83,.22],[.64,.71],[.59,1.24],[.48,1.44],[.08,1.57]];
+            for(let m=1;m<profile.length;m++){
+              const q=profile[m-1],b=profile[m];
+              const tint=m<3?'#43362d':m===3||m===5||m===8?'#b08d57':j===1?'#796342':'#6e6650';
+              for(let i=0;i<12;i++){
+                const lo=point(...q,i),hi=point(...b,i+1);
+                kit.tri(lo,point(...b,i),hi,tint);
+                kit.tri(lo,hi,point(...q,i+1),tint);
+              }
+            }
+            pieces.push({id:key+'bell-'+(pieces.length+1),glass:false,lightSource:false});
+          }
+        }
+      }
+    }
+    const group=new T.Group();
+    group.position.set(x,datum+deck,z);group.rotation.y=-tilt;
+    group.name=key+'enclosure';
+    group.userData.components=pieces;
+    parent.add(group);
+    const unit=new T.BoxGeometry();
+    const glass=new T.MeshStandardMaterial({color:'#a8c4ce',transparent:true,opacity:.22,roughness:.18,depthWrite:false});
+    const frame=new T.MeshLambertMaterial({color:steel});
+    const panel=(owner,name,a,h,d,w,r,t,material)=>{
+      const mesh=new T.Mesh(unit,material);
+      mesh.position.set(a,h,d);mesh.scale.set(w,r,t);
+      mesh.name=key+name;
+      mesh.userData.components=[{id:mesh.name,glass:material===glass,lightSource:false}];
+      owner.add(mesh);
+    };
+    for(const [i,[a,d,w,t]] of screens.entries()){
+      hit(a,d,w,t,deck,deck+2.83);
+      draw(a,deck+.43,d,w,.86,t,ivory);
+      panel(group,'glass-'+i,a,1.79,d,w>.1?w:.035,1.86,t>.1?t:.035,glass);
+      for(const side of [-1,1])
+        draw(a+side*(w-.1)/2,deck+1.8,d+side*(t-.1)/2,.09,1.96,.09,steel);
+    }
+    const mid=(cabin+back)/2;
+    draw(cx,deck+2.83,mid,4.62,.2,cabin-back+.2,steel);
+    hit(cx,mid,4.62,cabin-back+.2,deck+2.73,deck+2.93);
+    draw(cx,deck+2.54,cabin,1.44,.38,.1,steel);
+    hit(cx,cabin,1.44,.1,deck+2.35,deck+2.73);
+    // Console, music rest, batons and pedalboard. No playback.
+    hit(cx,desk,1.96,.82,deck,deck+1.36);
+    for(const side of [-1,1])draw(cx+side*.92,deck+.63,desk,.12,1.26,.82,wood);
+    draw(cx,deck+1.02,desk-.32,1.87,.65,.12,wood);
+    draw(cx,deck+1.37,desk-.21,1.22,.38,.055,'#815332');
+    for(let j=0;j<48;j++){
+      const high=[1,3,6,8,10].includes(j%12);
+      draw(cx+(j-23.5)*.035,deck+(high?1.12:.97),desk+.04,.024,.042,high?.43:.69,high?'#5e3925':'#dbad74');
+      if(j%2===0)draw(cx+(j-23)*.033,deck+.13,desk,.047,.065,.74,wood);
+    }
+    const leaf=new T.Group();
+    group.add(leaf);
+    panel(leaf,'sliding-pane',0,1.17,0,1.42,2.34,.035,glass);
+    for(const side of [-1,1]){
+      panel(leaf,'stile'+side,side*.694,1.17,0,.055,2.34,.07,frame);
+      panel(leaf,'rail'+side,0,1.17+side*1.135,0,1.42,.07,.07,frame);
+    }
+    const [u,v]=world(cx,cabin-.11);
+    const moving=store.add(contact(offset.x+u,offset.z+v,.722,.035,-tilt,
+      offset.y+datum+deck,offset.y+datum+deck+2.34,'smooth',{noGrip:true,sweepRadius:2.4}));
+    const update=()=>{
+      const shift=1.48*slide;
+      leaf.position.set(cx+shift,0,cabin-.11);
+      moving.x=offset.x+u+shift*cos;
+      moving.z=offset.z+v+shift*sin;
+    };
+    update();
+    slidePose=update;
+    parent.addEventListener('removed',function detach(){
+      parent.removeEventListener('removed',detach);
+      if(slidePose===update)slidePose=null;
+      unit.dispose();glass.dispose();frame.dispose();
+    });
   }
   const inside=(a,d)=>lower.rooms.find(q=>a>=q.x&&a<=q.x+q.w&&d>=q.z&&d<=q.z+q.d);
   const onDeck=(a,d)=>{
@@ -1954,6 +3066,7 @@ function hooverEntry([x,z],west){
       const a=i*Math.PI/12;
       for(const r of [3.3,4.14])draw(r*Math.sin(a),rise+H-.14,10-r*Math.cos(a),r*.264,.23,.17,r>4?edge:stoneLight,a);
     }
+    carillon(kit,draw,hit);
     // Deck screens are visually open between the steel bars. A continuous
     // octagon inside their inner faces keeps a walking circle off the ledge.
     for(let i=0;i<8;i++){
@@ -1979,12 +3092,12 @@ function hooverEntry([x,z],west){
       const root=new T.Group(),fixed=[],gates=[];
       root.position.set(x,datum,z);root.rotation.y=-tilt;
       const record=solid=>(...args)=>fixed.push([solid,args]);
-      const lift=installLifts({G,T,root,base,plans,wall:record(true),box:record(false),zone(){},
+      const lift=installLifts({fittedJambs:true,G,T,root,base,plans,wall:record(true),box:record(false),zone(){},
         liftBanks:[{id:'hoover-visitor',name:'Hoover Tower',levels:['1','14'],xs:[cx],z:gate,dir:-1,
           labels:{1:'1 · Lobby',14:'14 · Observation deck'}}]});
-      lift.bind((a,d)=>{
+      lift.bind((a,d,depth=.12)=>{
         const [u,v]=world(a,d);
-        const q=contact(offset.x+u,offset.z+v,.785,.06,-tilt,base,base+2.56,'smooth',{noGrip:true});
+        const q=contact(offset.x+u,offset.z+v,.785,depth/2,-tilt,base,base+2.56,'smooth',{noGrip:true});
         gates.push(q);return q;
       });
       bank={lift,base,root,fixed,gates};
@@ -2097,6 +3210,20 @@ function hooverEntry([x,z],west){
     tickEntry(px,pz){
       if(bank&&G.player?.pos){
         const [a,d]=local(px,pz),y=G.player.pos.y-bank.base;
+        if(slidePose){
+          const time=performance.now(),delta=Math.min(.075,(time-(slideTime??time))/1000);
+          slideTime=time;
+          const onFloor=Math.abs(y-deck)<1.65;
+          const next=Math.max(0,Math.min(1,slide+(onFloor&&Math.abs(a-cx)<1.6&&
+            Math.abs(d-cabin)<1.86?1:-1)*delta/.72));
+          const left=cx+1.48*Math.min(slide,next)-.722,right=cx+1.48*Math.max(slide,next)+.722;
+          // Sliding parallel to the pane cannot reduce clearance for someone
+          // resting against its face. Keep the leading stile sweep guarded.
+          const pastEdge=next>slide?a<=cx+1.48*slide+.722:a>=cx+1.48*slide-.722;
+          if(next!==slide&&(!onFloor||pastEdge||Math.abs(d-cabin+.11)>.46||a<left-.43||a>right+.43)){
+            slide=next;slidePose();
+          }
+        }
         bank.lift.tick(a,d,y,true);
         bank.car.top=bank.base+bank.lift.surface(cx,cz);
         bank.car.lo=bank.car.top-.17;
@@ -2117,7 +3244,8 @@ function hooverEntry([x,z],west){
       const floor=riding||(Math.abs(feet-rise)<1.5&&room?lower:
         Math.abs(feet-deck)<1.5&&onDeck(a,d)?upper:null);
       if(!floor)return;
-      return {name:'Hoover Tower',room:car?'Visitor elevator':floor===upper?upper.rooms[0].name:room?.name,
+      return {name:'Hoover Tower',room:car?'Visitor elevator':floor===upper?
+        (Math.abs(a-cx)<2.24&&d>back&&d<cabin?booth.name:upper.rooms[0].name):room?.name,
         id:floor.id,x:a,z:d,plans,planAngle:tilt,outline:true,liftStops:bank.lift.stops};
     }};
   return {portal,plinth};

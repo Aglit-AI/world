@@ -1,3 +1,4 @@
+import {skullPair} from './koshlandSkulls.js';
 import {bookSpines} from './bookSpines.js';
 // https://libapps.s3.amazonaws.com/accounts/20577/images/biosplan.png (2018, high confidence:
 // entry, two mezzanines, paired stairs, lift and group rooms). Restrooms outside via VLSB stairs.
@@ -203,26 +204,16 @@ export function installKoshland(group,plans,barrier,Y,seats){
    if(i<2)plaque(i?'STAIRS   •   UPPER MEZZANINE':'STAIRS   •   LOWER MEZZANINE',-51.5,y+2.84,a,Math.sign(a-b)>0?0:Math.PI,2.2);
   }
  }
- // Central display on the lobby carpet. Hand-shaped, stylized specimens.
- wall(-19,base,axis,1.14,.89,1.16,oak);
- for(const s of [-1,1])glass(-19,base+.89,axis+s*.6,1.2,.71,.017);
- function skull(x,y,z,k){
-  const bone=0xa48d6c;
-  const shape=(kind,a,b,c,w,h,d,tilt=0,color=bone)=>{
-   box(x+k*a,y+k*b,z+k*c,w*k,h*k,d*k,color,kind);
-   batches.get(kind).at(-1)[0].compose(pose.position,new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),tilt),pose.scale);
-  };
-  shape('bone',0,0,0,.85,.53,.55,-.25);
-  shape('bone',-.27,.17,0,.2,.78,1.03,.5);
-  shape('bone',.38,-.144,0,.45,.25,.34,-.4);
-  for(const side of [-1,1]){
-   shape('bone',.08,.05,side*.246,.12,.107,.09,0,0x40382d);
-   shape('horn',.32,.32,side*.18,.14,.67,.14,-.92);
-  }
-  shape('horn',.43,.045,0,.11,.23,.12,-.42);
- }
- skull(-19.16,base+1.25,axis,.95);skull(-18.65,base+1.04,axis,.4);
- plaque('TRICERATOPS',-18.41,base+.71,axis,Math.PI/2,1.01);
+ // Face the approaching reader with both skulls seen in profile.
+ const pair=skullPair().obj;
+ pair.rotation.y=Math.PI/2;pair.position.set(-19,base,axis);root.add(pair);
+ wall(-19.12,base,axis,.68,1.08,.84,oak);
+ box(-18.47,base+.46,axis-.51,.045,.92,.045,steel);
+ box(-18.47,base+.93,axis-.51,.25,.037,.37,bronze);
+ stop(-19,base,axis,1.66,2.42,2.3);
+ for(const s of [-1,1])box(-18.21,base+.44,axis+s*1.12,.047,.88,.047,steel);
+ box(-18.21,base+.86,axis,.036,.05,2.24,rail);
+ plaque('TRICERATOPS',-18.77,base+.72,axis,Math.PI/2,.78);
  // Marble counter with a curved copper fascia and two service stations.
  function desk(x,z,r,title){
   stop(x+.4,base,z,1.7,1.08,r*1.93);
@@ -440,8 +431,7 @@ function finish(root,batches){
    };
   }
   if(kind==='books')bookSpines(mat);
-  const geometry=kind==='bone'?new T.SphereGeometry(.5,12,9):
-   kind==='horn'?new T.ConeGeometry(.5,1,10):new T.BoxGeometry();
+  const geometry=new T.BoxGeometry();
   const mesh=new T.InstancedMesh(geometry,mat,items.length);
   items.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,new T.Color(color))});
   mesh.name='Koshland · '+kind;

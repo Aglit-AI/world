@@ -92,6 +92,8 @@ species('Sterna paradisaea', [], 'Open ocean',
 
 species("Chelonia mydas", [], "Tropical and subtropical seas, especially seagrass beds",
   "Look for a smooth oval shell and long front flippers. Adult green turtles often graze on seagrass and algae.");
+species("Stenella attenuata", [], "Tropical and subtropical seas worldwide",
+  "The long beak has a white tip. Calves are born unspotted. As they mature, pale spots appear on the dark back and dark spots on the lighter belly.");
 species("Tursiops truncatus", [], "Warm and temperate coastal and offshore waters",
   "A short beak and curved dorsal fin distinguish this dolphin. It uses clicks to locate prey.");
 species("Sciurus niger", [regions.chicago, regions.missouri], "Oak groves and open woodland",

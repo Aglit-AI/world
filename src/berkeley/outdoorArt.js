@@ -3,6 +3,32 @@ import {N} from './projection.js';
 // Geographic center and pedestrian viewing position are deliberately distinct.
 // Only the mounted mesh supplies the interaction. Routes work before tile load.
 export const outdoorArt={
+  // OSM node 12499406888. The arrival is on the footway north of the work.
+  'mcmaster-iron-ring':{
+    name:'The Iron Ring',place:'McMaster University · Hamilton, Ontario',type:'sculpture',
+    model:'ironRing',credits:[],tags:['McMaster Engineering','John Hodgins Engineering Building','JHE','Canada'],
+    hint:'Look across the plaza outside the John Hodgins Engineering Building.',
+    fact:'The plaque reads “Class of 2001”. Look through the ring and compare the round opening with the flat faces along its outer edge.',
+    source:'https://www.eng.mcmaster.ca/future-students/future-undergraduate-students/connect-with-us/mcmaster-engineering-diy-tour/',
+    reference:'https://commons.wikimedia.org/wiki/File:Iron_Ring_sculpture_at_McMaster_University.jpg',
+    center:[43.2608741,-79.9198669],view:[43.260956,-79.919835],pitch:-.08,
+    // Aim beside the plinth so the third-person avatar leaves the ring visible.
+    approachFocus:[43.2608741,-79.919835],
+    height:2.12,radius:.69,inspectionFootprint:[.98,.98,0],clearance:0,status:'draft',trainingEligible:false
+  },
+  'fuzhou-wuyi':{
+    name:'Three Mountains and One River',place:'Wuyi Square, Fuzhou, Fujian, China',
+    model:'fuzhou',year:1994,height:23.8,type:'sculpture',material:'Stainless steel',
+    artist:'Cheng Junhua and Zhang Wenxia',
+    credits:[{id:'cheng-junhua',name:'Cheng Junhua',aliases:['程俊华'],creator:true,role:'sculptor'},
+      {id:'zhang-wenxia',name:'Zhang Wenxia',aliases:['张文霞'],creator:true,role:'sculptor'}],
+    tags:['福州','福建','五一广场','三山一水','May First Square','Min River','Wuyi Guangchang',"December 1994 三山一水 diciembre"],
+    hint:'Stand on the north side of the railing and look south toward the theatre.',
+    fact:'The three peaks stand for Yushan, Wushan and Pingshan. Follow the steel ribbon around them to trace the Min River. Fuzhou’s steel mountains went up in Wuyi Square in December 1994.',
+    source:"https://www.fuzhou.gov.cn/zgfzzt/zjrc/mdfc/shsssb/202509/t20250925_5083056.htm",reference:'https://zh.wikipedia.org/wiki/三山一水',
+    center:[26.078120,119.303370],view:[26.078383,119.303370],pitch:-.30,
+    radius:19.7,clearance:0,status:'draft',trainingEligible:false
+  },
   'caltech-fleming-cannon':{
     name:'Fleming Cannon',place:'Caltech · Olive Walk',type:'historic landmark',
     material:'Painted carriage and metal',credits:[],
@@ -16,20 +42,20 @@ export const outdoorArt={
   'berkeley-campanile':{
     name:'The Campanile (Sather Tower)',year:1915,yearEvent:'completion',artist:'John Galen Howard',
     material:'Granite, steel and white marble',type:'bell tower',place:'UC Berkeley',height:93.5736,
-    tags:['campenile','campanille','clock tower','carillon','bells','fossils','architecture'],
+    tags:['campenile','campanille','clock tower','carillon','bells','fossils','La Brea','campanas','architecture'],
     credits:[credit('john-galen-howard','architect'),credit('jane-sather','donor','https://www.berkeley.edu/map/campanile-sather-tower/')],
     hint:'Find the clock above the steps east of the library.',
-    fact:'John Galen Howard capped the granite tower with a spire of white marble. Below the 61 bells, the cool lower floors hold a very different collection, including fossils from the La Brea Tar Pits.',
+    fact:'Look up at the white marble tip of John Galen Howard’s tower. Its first twelve bells were ready in England in 1915, but the threat of submarines delayed their voyage. They reached Berkeley in 1917. Today 61 bells hang above a collection of La Brea fossils.',
     source:'https://visit.berkeley.edu/campus-attractions/campanile-sather-tower/history-campanile/about',
     center:[37.87206,-122.257832],view:[37.871991,-122.258128],pitch:-.31
   },
   'berkeley-1877-sundial':{
     name:'Class of 1877 Sundial',artist:'Clinton Day',year:1915,yearEvent:'installation',
     material:'Stone and patinated metal',type:'sundial',place:'Campanile Esplanade, UC Berkeley',
-    tags:['south of Sather Tower','solar time','clock','Roman numerals','1877','class gift','sun dial','gnomon'],
+    tags:['south of Sather Tower','solar time','clock','Roman numerals','1877','class gift','sun dial','gnomon','reloj de sol','hora solar'],
     credits:[credit('clinton-day','architect')],
     hint:'Walk south from the Campanile to the low stone pedestal beside the lawn.',
-    fact:'Clinton Day gave Berkeley a second way to tell time just below the Campanile clock. Look inside the ring of Roman numerals. The tiny calendar tells you how many minutes to add to the shadow’s reading to get standard time.',
+    fact:'Find 1877 below the Roman numerals. That’s the class year. Clinton Day’s sundial arrived here in 1915. To compare its shadow with the Campanile clock, find today’s date on the little calendar and add the indicated minutes for standard time. In summer, remember the extra hour for daylight saving.',
     center:[37.871808,-122.2577354],view:[37.87178871,-122.25769885],pitch:.16,
     estimatedHeight:1.48,
     source:'https://files.ceqanet.lci.ca.gov/261038-3/attachment/N3H3DL1FiyRAmB542CPgC0b8GcEYPIU6T04UHpapSLfRB-aLriFTSBXwqzHd32LBYgfbDpXFXPrsvbxu0#page=23',
@@ -38,13 +64,24 @@ export const outdoorArt={
     surveySource:'https://commons.wikimedia.org/wiki/File:Sather_Tower_sundial.JPG',
     survey:'Survey center cross-checked against campus coordinates. Pedestal height, width and orientation estimated from photographs. Dial marks use local latitude. Calendar values are approximate.',
   },
+  'berkeley-doe-athena':{
+    name:'Athena at Doe Library',place:'Doe Memorial Library, UC Berkeley',type:'architectural relief',
+    tags:['Atenea','Athens of the West','Memorial Glade','wisdom','north entrance','sabiduría'],credits:[],
+    hint:'Look above the north doors of Doe Library, facing Memorial Glade.',
+    fact:'Look for a helmet among the leaves. Berkeley wanted to be the Athens of the West, so the goddess of wisdom watches over the library. Campus legend says Athena gives you wisdom as you walk in. Leave by the same door and she takes it back.',
+    source:'https://inspire.berkeley.edu/o/may-all-who-enter-gain-wisdom/',
+    reference:'https://odac.berkeley.edu/wayfinding/campus-buildings/doe-memorial-library',
+    survey:'Estimated transom dimensions and finish from the north entrance photograph. Original procedural study.',
+    center:[37.87253168,-122.25962650],view:[37.87257203,-122.25964144],pitch:-.34,
+    pose:[[-.89,3.04,-3.05],[0,3.43,0],42],status:'draft',trainingEligible:false
+  },
   'berkeley-monmouth':{
     name:'Washington Rallying the Troops at Monmouth',year:1854,artist:'Emanuel Leutze',
     material:'Oil on canvas',type:'painting',place:'Heyns Reading Room, Doe Memorial Library, UC Berkeley',
     tags:['Washington troops','washingon toops','Washington toops','Washington rallying','George Washington','Monmouth','Roger W. Heyns','East Reading Room','Doe Library'],
     credits:[credit('emanuel-leutze','painter','https://npg.si.edu/object/npg_CA470066')],
     hint:'Visit the north steps of Doe Library to look inside the Heyns Reading Room.',
-    fact:'Follow the curve of Washington’s saber down to the taut reins of his horse. Emanuel Leutze painted the general trying to turn a retreat around. In the Heyns Reading Room, the whole charge hangs above readers sitting perfectly still.',
+    fact:'Follow the sweep of Washington’s saber across the south wall. This 24-foot canvas by Emanuel Leutze spent much of its time at Berkeley in storage. In 1993 the library found a home for the noise and smoke of the Battle of Monmouth in the quiet of the Heyns Reading Room.',
     source:'https://digicoll.lib.berkeley.edu/record/243487/files/bene70.pdf#page=12',
     reference:'https://commons.wikimedia.org/wiki/File:Washington_Rallying_the_Troops_at_Monmouth_1854_Emanuel_Leutze.jpg',
     dimensionsSource:'https://npg.si.edu/object/npg_CA470066',height:3.962,width:6.629,
@@ -57,7 +94,7 @@ export const outdoorArt={
     tags:['Mitchell Monument','Mitchel monument','Mitchel fountain','John Mitchell memorial','armorer','University Cadets','drinking fountain','sea creature'],
     credits:[credit('john-galen-howard','architect'),credit('tom-shray','fountainhead sculptor'),credit('john-mitchell','subject')],
     hint:'Look between the four wooden benches north of the Campanile.',
-    fact:'Look into the little bronze mouth above the scalloped bowl. Berkeley’s cadets paid for John Galen Howard’s fountain in memory of their armorer, John Mitchell. When the creature vanished, Tom Shray used old photographs to bring it back in 2014.',
+    fact:'Look for a bronze mouth above the scalloped bowl. The cadets who paid for John Galen Howard’s drinking fountain honored John Mitchell, the armorer who cared for their practice weapons and locker rooms. The sea creature went missing for decades. In 2014 Tom Shray sculpted its replacement from archive photos.',
     source:'https://news.berkeley.edu/2014/09/02/a-splendid-esplanade-major-overhaul-beneath-campanile/',
     survey:'Campus point in the Campanile survey frame. The 1.70 m height retains the previous model envelope. Proportions estimated from UC Berkeley restoration photographs.',
     surveySource:'https://www.openstreetmap.org/node/260556516',
@@ -67,9 +104,10 @@ export const outdoorArt={
     name:'Rondo II',year:2013,artist:'Bruce Beasley',material:'Stainless steel',type:'sculpture',
     place:'Hearst Mining Circle, UC Berkeley',tags:['silver','loops','rings','pool','fountain','circles'],
     yearEvent:'campus installation',
-    credits:[credit('bruce-beasley','sculptor')],
+    credits:[credit('bruce-beasley','sculptor'),credit('frances-hellman','donor'),
+      credit('warren-breslau','donor'),credit('donald-glaser','dedicatee')],
     hint:'Walk to the pool in Hearst Mining Circle.',
-    fact:'Bruce Beasley hid the supports for his six steel rings below the water. On a still day, it’s hard to tell where the sculpture ends and its reflection begins.',
+    fact:'Watch where the six rings touch the pool. Bruce Beasley hid the supports underwater. This was one of five sculptures he brought to campus for a show. A gift from Frances Hellman and Warren Breslau kept it here, dedicated to physicist Donald Glaser.',
     source:'https://news.berkeley.edu/2013/12/10/mining-circle-sculpture-finds-a-permanent-home-on-campus/',
     center:[37.8736791,-122.2569697],view:[37.8735795,-122.2569697],pitch:-.05
   },
@@ -106,11 +144,11 @@ export const outdoorArt={
   },
   'ny-liberty':{
     name:'Statue of Liberty',artist:'Frédéric Auguste Bartholdi',year:1886,material:'Copper',type:'statue',
-    place:'Liberty Island, New York',tags:['green','torch','crown','lady liberty','USA'],
+    place:'Liberty Island, New York',tags:['green','torch','crown','lady liberty','USA',"abolition broken shackles esclavitud grilletes"],
     yearEvent:'dedication',
     credits:[credit('frederic-bartholdi','sculptor'),credit('gustave-eiffel','engineer','https://www.nps.gov/stli/learn/historyculture/alexandre-gustave-eiffel.htm'),credit('richard-morris-hunt','pedestal architect')],
     hint:'Take in the harbor from Liberty Island.',
-    fact:'Frédéric Auguste Bartholdi gave Liberty a copper skin about as thick as two pennies stacked together. Harbor air turned it green. The flame still catches the sun in gold leaf.',
+    fact:'Frédéric Auguste Bartholdi gave Liberty a copper skin about as thick as two pennies stacked together. Harbor air turned it green. The flame still catches the sun in gold leaf. The broken shackles at Liberty’s feet symbolize the abolition of slavery.',
     source:'https://www.nps.gov/stli/learn/statue-of-liberty-facts.htm',
     // USGS_Lidar_Point_Cloud_NJ_SdL5_2014_LAS_2015. Fit the square
     // pedestal at 26, 40 and 46 m elevation, below the asymmetric figure.
@@ -119,11 +157,11 @@ export const outdoorArt={
     center:[40.68924551,-74.04454372],view:[40.68864909,-74.04392105],pitch:-.51,model:'liberty',clearance:45
   },
   'beijing-mutianyu-14':{
-    name:'Great Wall of China · Mutianyu',title:'The Great Wall at Mutianyu · Towers 12–18',type:'fortification',place:'Huairou, Beijing',tags:['watchtower','Ming','长城','wall','tower 14','towers 12–18','慕田峪','cable car'],
+    name:'Great Wall of China · Mutianyu',title:'The Great Wall at Mutianyu · Towers 12–18',type:'fortification',place:'Huairou, Beijing',tags:['watchtower','Ming','长城','wall','tower 14','towers 12–18','慕田峪','cable car',"Hero Stone Tablet héroe torre 14"],
     period:'Ming dynasty',material:'Brick and stone',
     credits:[credit('ming-builders','builders'),credit('xu-da','commander')],
     hint:'Climb the steps beside the upper cable-car station. Turn left for the pavilion and Tower 18, or right for Towers 14 to 12.',
-    fact:'Try finding a side of this wall that feels like the back. Ming builders gave the guards arrow slits overlooking both slopes, then tucked a drain along the inner edge. Rainwater still had to get off the mountain.',
+    fact:'Try finding a side of this wall that feels like the back. Ming builders gave the guards arrow slits overlooking both slopes, then tucked a drain along the inner edge. Rainwater still had to get off the mountain. The Hero Stone Tablet stands by the viewing platform at Tower 14.',storySource:"https://en.mutianyugreatwall.com/article/4Oc61zteATF",
     source:'https://www.mutianyugreatwall.com/cndetailcon1106',
     reference:'https://www.mutianyugreatwall.com/cndetailcon1654',
     // Keep Tower 14 as the world datum. Sight along the public approach
@@ -133,11 +171,11 @@ export const outdoorArt={
   },
   'giza-khufu':{
     mapAliases:["The Great Pyramids","The Great Pyramid of Giza","Great Pyramids of Giza","Giza Plateau","Giza Necropolis","Pyramids of Egypt","Pyramids of Giza","Great Pyramid","Pyramid of Cheops","Pyramid of Khufu"],
-    name:'Great Pyramid of Khufu',type:'pyramid',place:'Giza, Egypt',tags:['Cairo','Cheops','pyramids of giza','seven wonders'],
+    name:'Great Pyramid of Khufu',type:'pyramid',place:'Giza, Egypt',tags:['Cairo','Cheops','pyramids of giza','seven wonders',"Khufu bedrock chambers roca cámaras"],
     period:'Fourth Dynasty',material:'Limestone',
     credits:[credit('khufu','tomb owner'),credit('merer','transport overseer','https://www.smithsonianmag.com/history/ancient-egypt-shipping-mining-farming-economy-pyramids-180956619/')],
     hint:'Start at the northern end of the Giza plateau.',
-    fact:'One of Khufu’s builders left a diary. In it, an official named Merer recorded his crew’s boat trips to bring fine limestone from Tura for the pyramid’s smooth outer face.',
+    fact:'One of Khufu’s builders left a diary. In it, an official named Merer recorded his crew’s boat trips to bring fine limestone from Tura for the pyramid’s smooth outer face. One of Khufu’s three chambers was cut into the bedrock beneath the pyramid.',
     source:'https://egymonuments.gov.eg/en/monuments/the-great-pyramid',
     gradeSource:'https://arxiv.org/pdf/1302.5622#page=37',
     center:[29.979235,31.134203],view:[29.98061,31.13557],pitch:-.32,grade:59,model:'pyramid',width:230.4,height:138.5
@@ -205,6 +243,13 @@ export const outdoorArt={
 // Attachments are drawn by their existing campus, plaza, or street owners.
 // Anchor points come from the actual facade edges and path geometry.
 export const attachedStops={
+  'shibuya-hachiko':['Hachikō Memorial Statue',[35.6590597,139.7006279],[35.65906136394288, 139.70066245415495],-.09,'Shibuya Tokyo Station Hachi Hachiko Akita loyal dog Takeshi Ando 安藤士 忠犬ハチ公像 渋谷駅 ハチ公前広場 Estatua perro fiel Japón',{searchOnly:true}],
+  'miyamasu-kobayashi':['Kobayashi portrait relief',[35.6603887,139.7035162],[35.6598659,139.7038954],.055,'Miyamasu Mitake Shrine Shibuya Tokyo 宮益御嶽神社 小林總一郎 小林総一郎 retrato relieve Kobayashi',{searchOnly:true}],
+  'miyamasu-1906':['Miyamasu war memorial',[35.6604162,139.7035072],[35.6598659,139.7038954],.055,'Miyamasu Mitake Shrine Shibuya Tokyo Russo-Japanese War 1906 宮益御嶽神社 戰役紀念 日露戦争 戦役記念 monumento guerra ruso japonesa',{searchOnly:true}],
+  'miyamasu-udagawa':['Udagawa’s moon verse stone',[35.6604463,139.703499],[35.6598659,139.7038954],.055,'Miyamasu Mitake Shrine Shibuya Tokyo Udagawa haiku moon 宮益御嶽神社 宇田川麗哉 句碑 名月 luna poema piedra',{searchOnly:true}],
+  'miyamasu-basho-stone':['Bashō’s Fuji verse stone',[35.660291598,139.703577465],[35.6598659,139.7038954],.055,'Miyamasuzaka Miyamasu Mitake Shrine Shibuya Tokyo Matsuo Basho haiku Fuji monument poet 松尾芭蕉 芭蕉句碑 富士墳 渋谷 宮益御嶽神社 piedra poema poeta Japón',{searchOnly:true}],
+  'miyamasu-meiji-marker':['Emperor Meiji’s rest stop at Mitake Shrine',[35.6602459,139.7036026],[35.6598659,139.7038954],.055,'Miyamasuzaka Shibuya Tokyo Emperor Meiji monument stele rest stop 宮益御嶽神社 明治天皇御嶽神社御小休所阯 渋谷 parada emperador Meiji santuario Mitake',{searchOnly:true}],
+  'miyamasu-mitake-wolves':['Wolf guardians of Miyamasu Mitake Shrine',[35.660360889,139.703591561],[35.6598659,139.7038954],.055,'Shibuya Tokyo Miyamasuzaka bronze wolf pair wolves Tada 多田端穂 多田瑞穂 渋谷 宮益御嶽神社 狛犬 日本狼 lobos bronce',{searchOnly:true}],
   'seoul-geunjeongjeon-dapdo':['Phoenix Relief at Geunjeongjeon',[37.57838931,126.97698254],[37.57836812,126.97698147],.36,'Seoul Gyeongbokgung Geunjeongjeon dapdo bonghwang phoenix relief 근정전 답도 봉황 경복궁'],
   'taihedian-sundial':['Equatorial sundial at the Hall of Supreme Harmony',[39.915420166,116.391032413],[39.915398138,116.391009740],-.14,'Beijing Palace Museum Forbidden City Taihedian 太和殿 日晷 赤道式日晷 sundial gnomon marble'],
   'kyoto-romon-foxes':["Foxes of the Rōmon Gate",[34.96716416,135.77257913],[34.96712480,135.77254661],-.38,"Kyoto Fushimi Inari Taisha kitsune fox pair Romon 楼門 伏見稲荷大社 狐 key jewel"],
@@ -222,8 +267,10 @@ export const attachedStops={
 export const artRoutes=Object.entries(outdoorArt).map(([id,w])=>[
   w.name,w.title||w.name,...w.view,...(w.approachFocus||w.center),artTerms(w)+' monument',w.pitch,id
 ]);
-for(const [id,[name,center,view,pitch,terms]] of Object.entries(attachedStops)){
-  artRoutes.push([name,name,...view,...center,terms+' art artwork',pitch,id]);
+// Attached works inside existing destinations need no extra Popular row.
+export const unlistedArtRoutes=[];
+for(const [id,[name,center,view,pitch,terms,options]] of Object.entries(attachedStops)){
+  (options?.searchOnly?unlistedArtRoutes:artRoutes).push([name,name,...view,...center,terms+' art artwork',pitch,id]);
 }
 
 // Index once at street zoom. Keep the work's own mesh off the startup path.

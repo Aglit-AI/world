@@ -19,16 +19,23 @@ for(const [lat,lon,name,kind] of popularAreas)
  if(kind==='Campuses'||/university|college|· MIT$|Stanford · Main Quad|UC Berkeley · Memorial Glade|USC · Bovard|UC Davis · Water Tower/i.test(name))
    places.push([lat,lon,name,'campus']);
 places.push([34.1377,-118.1253,'Caltech','campus'],[37.7897,-122.3969,'Salesforce Tower vicinity','district'],[37.5125,127.1026,'Lotte World Tower vicinity','district']);
+// GeoNames cities15000, one large populated place per represented code.
+// Keep this independent of the photo/artist sample list. Both reuse exact tiles.
+const settlements=process.argv.includes('--settlements');
+const academic=process.argv.includes('--academic');
+const anchors=academic?JSON.parse(readFileSync(new URL('../campus-references-v1.json',root)))
+  .map(([lat,lon,name])=>[lat,lon,name,'campus']):
+  settlements?JSON.parse(readFileSync(new URL('../settlements-v1.json',root))):places;
 const template=(await (await fetch('https://tiles.openfreemap.org/planet',{signal:AbortSignal.timeout(10000)})).json()).tiles[0];
 if(!template.startsWith('https://tiles.openfreemap.org/planet/'))throw Error('Unexpected tile host');
 const tiles=new Map();
-for(const [lat,lon,name,type] of places){
+for(const [lat,lon,name,type,country,geoname] of anchors){
   const frame=projection();frame.center(lat,lon);
   const x=Math.floor(frame.ox),y=Math.floor(frame.oz),key=x+'-'+y;
   if(!tiles.has(key))tiles.set(key,{x,y,key,places:[]});
-  tiles.get(key).places.push({lat,lon,name,type});
+  tiles.get(key).places.push({lat,lon,name,type,country,geoname});
 }
-save('areas.json',[...tiles.values()]);
+save(academic?'academic.json':settlements?'settlements.json':'areas.json',[...tiles.values()]);
 // Some tile features repeat a footprint. Retain the alternatives privately
 // without counting a second building or claiming either height as measured.
 function unique(data){
@@ -84,6 +91,7 @@ function make(buf,area){
 for(const a of tiles.values()){
  const file=a.key+'.json';
  if(existsSync(new URL(file,root))){
+   if(academic)continue;
    const data=JSON.parse(readFileSync(new URL(file,root)));
    const n=data.buildings.length;
    unique(data);
@@ -93,11 +101,11 @@ for(const a of tiles.values()){
  const url=template.replace('{z}',14).replace('{x}',a.x).replace('{y}',a.y);
  try{
   const res=await fetch(url,{signal:AbortSignal.timeout(12000)});
-  if(res.status===429)break;
+  if(res.status===429){console.warn('Rate limited',a.key);break}
   if(!res.ok)throw Error('HTTP '+res.status);
   const output=make(await res.arrayBuffer(),a);
   save(file,{url,attribution:'OpenFreeMap / OpenMapTiles / © OpenStreetMap contributors, ODbL',revision:2,trainingEligible:false,...output});
   console.log(a.key,a.places[0].name,output.buildings.length);
  }catch(e){console.warn(a.key,e.message)}
- await wait(220);
+ await wait(settlements?550:220);
 }

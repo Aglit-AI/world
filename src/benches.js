@@ -35,8 +35,9 @@ export function nearbyBench() {
   if (!seat && !canSit(player)) return;
   let best = 2.1 ** 2;
   for (const batch of seats.values()) for (const b of batch) {
-    if (b.room && !b.room.inside) continue;
     if (Math.abs(p.x - b.x) > 4 || Math.abs(p.z - b.z) > 4 || Math.abs(p.y - b.y) > 1.05) continue;
+    // Room access is a predicate. Check it only for nearby seat candidates.
+    if (b.room && !b.room.inside) continue;
     const t = along(b, p), x = b.x + b.c * t, z = b.z - b.s * t;
     const d = (p.x - x) ** 2 + (p.z - z) ** 2;
     if (d >= best || (b.room && d > 1.55 ** 2)) continue;
