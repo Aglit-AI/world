@@ -2541,7 +2541,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
           if(rinkHall){
             studies.push(rinkHall);
             const {name,door:d}=rinkHall;
-            thresholds.push({name,d,c:Math.cos(d.normal),s:Math.sin(d.normal)});
+            if(d&&Number.isFinite(d.normal))thresholds.push({name,d,c:Math.cos(d.normal),s:Math.sin(d.normal)});
           }
         }
         if(group.userData.shadowTowerFloor)studies.push(group.userData.shadowTowerFloor);
@@ -2597,16 +2597,28 @@ export function streets(scene,ground,inside,build,refresh,frame){
     const platformDeck=paloDeck(x,z)
     if(platformDeck)return ground(x,z)+platformDeck.lift
   }
+  // Exterior studies also register mapAt to participate in walk sampling.
+  // A missing grade anchor must not take down entry, vegetation or the HUD.
+  const failedFloorMaps=new WeakSet();
   function campusFloor(x,z,y){
     for(const study of mountedStudies()){
       // Optional district-metre envelope of all mounted floors. Only mapAt
       // decides indoor membership, including height and open-air exclusions.
-      const bounds=study.floorMapBounds;
+      const {door,floorMapBounds:bounds}=study;
+      if(!Number.isFinite(door?.x)||!Number.isFinite(door?.z))continue;
       if(bounds){
         if(x<bounds.minX||x>bounds.maxX||z<bounds.minZ||z>bounds.maxZ)continue;
-      }else if(Math.abs(x-study.door.x)>80||Math.abs(z-study.door.z)>80)continue;
-      const plan=study.mapAt(x,z,y-ground(study.door.x,study.door.z));
-      if(plan)return plan;
+      }else if(Math.abs(x-door.x)>80||Math.abs(z-door.z)>80)continue;
+      if(failedFloorMaps.has(study))continue;
+      const height=y-ground(door.x,door.z);
+      try{
+        const plan=study.mapAt(x,z,height);
+        if(plan)return plan;
+      }catch(error){
+        // Quarantine only this mounted instance. A replacement gets a fresh try.
+        failedFloorMaps.add(study);
+        console.warn('[world] Floor map unavailable',study.id||study.name,error);
+      }
     }
   }
   // Use the mounted slab, treads and sloping ramps, never the POI radius
