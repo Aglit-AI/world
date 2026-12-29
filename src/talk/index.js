@@ -6,7 +6,7 @@ import { CAST_FOLK } from '../folk/cast.js';
 import { cleanMessage } from '../cleanMessage.js';
 import { needsCare } from './care.js';
 import * as careview from './careview.js';
-import { available, check, generate, prepareChat, suspend } from './device.js';
+import { available, check, generate, prepareChat, suspend, modelStatus, enable, downloadModel } from './device.js';
 import * as wish from './wish.js';
 export { available };
 export { roster } from './roster.js';
@@ -242,7 +242,79 @@ async function refresh() {
   emit('talk:availability', ok);
 }
 
+let downloading = false, percent = null, failed = false, settingsRevision = 0;
+
+export async function settings() {
+  const host = document.querySelector('[data-smart-convo]');
+  if (!host) return;
+  const revision = ++settingsRevision;
+  const state = downloading ? 'downloading' : await modelStatus();
+  if (!host.isConnected || revision !== settingsRevision) return;
+  host.replaceChildren();
+  if (!['available', 'downloadable', 'downloading'].includes(state)) return;
+  const row = element('div', 'set-row');
+  const controls = element('div', 'set-ctl');
+  const label = t('talk.smart', 'Smart Convo');
+  controls.setAttribute('role', 'group');
+  controls.setAttribute('aria-label', label);
+  row.append(element('label', '', label), controls);
+  const note = element('p', 'fine', t('talk.hint', 'Chat with NPCs using a model on this device. Messages stay on this device.'));
+  note.setAttribute('role', 'status');
+  host.append(row, note);
+  if (state === 'downloading') {
+    const status = element('span', '', t('talk.downloading', 'Downloading…'));
+    status.dataset.modelProgress = '';
+    if (percent !== null) status.textContent = percent + '%';
+    controls.append(status);
+    if (!downloading) setTimeout(() => {
+      if (host.isConnected && revision === settingsRevision) { refresh(); settings(); }
+    }, 5000);
+  } else if (state === 'downloadable') {
+    const button = element('button', 'seg', t('talk.download', 'Download Smart Convo'));
+    button.type = 'button';
+    controls.append(button);
+    note.textContent = t('talk.downloadHint', 'Download a local model to chat with NPCs. This may use several GB of data and storage.');
+    button.onclick = async () => {
+      if (downloading) return;
+      downloading = true;
+      failed = false;
+      percent = null;
+      settings();
+      try {
+        await downloadModel(value => {
+          percent = value;
+          const status = document.querySelector('[data-model-progress]');
+          if (status) status.textContent = value + '%';
+        });
+        enable(true);
+      } catch { failed = true; }
+      finally {
+        downloading = false;
+        percent = null;
+        await refresh();
+        settings();
+      }
+    };
+  } else {
+    for (const value of [true, false]) {
+      const selected = available() === value;
+      const button = element('button', selected ? 'seg on' : 'seg', value ? t('option.on', 'On') : t('option.off', 'Off'));
+      button.type = 'button';
+      button.setAttribute('aria-pressed', String(selected));
+      button.onclick = async () => {
+        failed = false;
+        enable(value);
+        await refresh();
+        settings();
+      };
+      controls.append(button);
+    }
+  }
+  if (failed) note.textContent = t('talk.downloadFailed', 'Download failed. Check your connection and storage, then try again.');
+}
+
 export function init() {
+  settings();
   window.addEventListener('keydown', e => {
     if (e.key !== 'Escape' || e.isComposing || e.defaultPrevented || G.mode !== 'dialogue' ||
         careview.isOpen() || !(guest || G.dialogue.npcId)) return;

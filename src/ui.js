@@ -2204,7 +2204,10 @@ SCREENS.settings = {
     const controls = settingsLink('Pad', msg('menu.controls','Controls'), 'controls');
     const account = el('button', 'world-guide-link', menuIcon('Character') + msg('menu.journey','Account') + menuIcon('Next'));
     account.dataset.act = 'journey';
-    list.prepend(account, controls);
+    const smart = el('div', '');
+    smart.dataset.smartConvo = '';
+    list.prepend(account, controls, smart);
+    G.sys.talk?.settings();
     if (document.documentElement.dataset.offlineReady)
       list.append(el('p','fine',msg('settings.offline','Ready for offline play on this browser. New areas and multiplayer need a connection.')));
   },

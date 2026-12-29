@@ -24,6 +24,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
+import com.google.mlkit.genai.common.DownloadCallback;
 import com.google.mlkit.genai.common.FeatureStatus;
 import com.google.mlkit.genai.prompt.Generation;
 import com.google.mlkit.genai.prompt.java.GenerativeModelFutures;
@@ -157,7 +158,24 @@ public final class MainActivity extends Activity {
                 java.util.concurrent.Executor ui = this::runOnUiThread;
                 status.addListener(() -> {
                     try {
-                        if (status.get() != FeatureStatus.AVAILABLE || view != web) {
+                        if (view != web) return;
+                        int state = status.get();
+                        if (prompt.isEmpty() && state == FeatureStatus.DOWNLOADABLE) {
+                            if (!request.optBoolean("download", false)) {
+                                reply.postMessage(id + ":downloadable");
+                                return;
+                            }
+                            var download = model.download(new DownloadCallback() {});
+                            download.addListener(() -> {
+                                if (view != web) return;
+                                try {
+                                    download.get();
+                                    reply.postMessage(id + ":ready");
+                                } catch (Exception e) { reply.postMessage(id + ":failed"); }
+                            }, ui);
+                        } else if (prompt.isEmpty() && state == FeatureStatus.DOWNLOADING) {
+                            reply.postMessage(id + ":downloading");
+                        } else if (state != FeatureStatus.AVAILABLE) {
                             reply.postMessage(id + ":");
                         } else if (prompt.isEmpty()) {
                             reply.postMessage(id + ":ready");
