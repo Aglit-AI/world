@@ -10,7 +10,32 @@ function relative(record,date){
   const v=RotateVector(Rotation_EQD_EQJ(time),new Vector(c*p.x-s*p.y,s*p.x+c*p.y,p.z,time));
   return new T.Vector3(v.x,v.z,-v.y);
 }
+// Horizons geometric ICRF km and km/s at five-minute UTC intervals.
+// Interpolate both position and velocity so the path follows orbital curvature.
+async function orbiter(code,id,parent,width){
+  const r=await fetch(new URL('assets/space/'+code+'.bin',document.baseURI));
+  if(!r.ok)return;
+  const buf=await r.arrayBuffer(),epoch=new DataView(buf).getFloat64(0,true);
+  const data=new Float32Array(buf,8),count=data.length/6;
+  const until=epoch+(count-1)*300000;
+  if(!Number.isInteger(count)||Date.now()<epoch||Date.now()+3600000>until)return;
+  function relative(date){
+    const q=T.MathUtils.clamp((+date-epoch)/300000,0,count-1);
+    const i=Math.min(count-2,Math.floor(q)),u=q-i,v=1-u;
+    const axis=j=>{
+      const k=6*i+j;
+      return v*v*((1+2*u)*data[k]+300*u*data[k+3])+
+        u*u*((1+2*v)*data[k+6]-300*v*data[k+9]);
+    };
+    return new T.Vector3(axis(0),axis(2),-axis(1));
+  }
+  return {id,alias:code,craft:true,orbiter:code,parent,epoch,until,radius:width/2000,relative};
+}
 export async function fleet(){
+  const missions=Promise.all([
+    orbiter('LRO','Lunar Reconnaissance Orbiter','Moon',5.2).catch(()=>null),
+    orbiter('MRO','Mars Reconnaissance Orbiter','Mars',13.6).catch(()=>null)
+  ]);
   // An incomplete refresh should never erase a different, usable orbit.
   const fallback=fetch(new URL('assets/space/spacecraft.json',document.baseURI))
     .then(r=>r.ok?r.json():null).catch(()=>null);
@@ -35,7 +60,7 @@ export async function fleet(){
     }
     if(newest)result.push(newest);
   }
-  return result;
+  return result.concat((await missions).filter(Boolean));
 }
 
 // Construct in metres. Longitudinal docking axis is Z, arrays span X.
@@ -58,7 +83,44 @@ export function station(body){
     for(let i=0;i<2;i++)for(let j=0;j<8;j++)
       box(x+(i-.5)*w/2,0,z+(j-3.5)*d/8,w/2-.09,.26,d/8-.08,(i+j)%3?0x26376e:0x44579b);
   }
-  if(body.id==='ISS'){
+  if(body.orbiter){
+    const mars=body.orbiter==='MRO',s=mars?1:.53;
+    box(0,0,0,2*s,1.96*s,2.55*s,gold);
+    box(0,0,0,2.06*s,1.79*s,2.42*s,silver);
+    for(const side of [-1,1]){
+      if(!mars&&side<0)continue;
+      const length=mars?5.35:3.9;
+      box(side*(s+length/2),0,0,length,.055,2.2*s,ink);
+      for(let i=0;i<12;i++)for(let j=-1;j<=1;j++)
+        box(side*(s+length*(i+.5)/12),0,j*.7*s,length/12-.024,.07,.67*s,
+          (i+j)%3?0x182953:0x203664);
+      for(let j=-3;j<=3;j++)box(side*(s+length/2),.037,j*.35*s,length,.008,.013*s,j%3?0x78849a:gold);
+      for(let j=0;j<=4;j++)box(side*(s+length*j/4),0,0,.038,.084,2.2*s,silver);
+    }
+    const dish=part(new T.SphereGeometry(1,36,10,0,2*Math.PI,0,1.36),silver,0,1.65*s,0);
+    dish.scale.set(1.55*s,.45*s,1.55*s);dish.rotation.x=Math.PI;
+    dish.material=dish.material.clone();dish.material.side=T.DoubleSide;
+    part(new T.TorusGeometry(1.515*s,.027*s,8,64),ink,0,1.556*s,0).rotation.x=Math.PI/2;
+    for(let i=0;i<4;i++){
+      const a=i*Math.PI/2+.45;
+      const brace=box(.68*s*Math.cos(a),2*s,.68*s*Math.sin(a),.032*s,1.67*s,.032*s,ink);
+      brace.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),new T.Vector3(-1.36*Math.cos(a),1,-1.36*Math.sin(a)).normalize());
+    }
+    for(const side of [-1,1]){
+      for(let i=-2;i<=2;i++){
+        box(i*.39*s,0,side*1.28*s,.36*s,1.68*s,.054*s,i%2?0xb17c39:0xd39b47);
+        box(i*.39*s,.69*s,side*1.32*s,.29*s,.14*s,.05*s,ink);
+      }
+      box(side*.66*s,-.34*s,1.38*s,.56*s,.81*s,.29*s,silver);
+      for(let i=0;i<6;i++)box(side*.66*s,(-.62+i*.11)*s,1.54*s,.44*s,.052*s,.05*s,ink);
+    }
+    box(0,1.72*s,0,.09*s,1.58*s,.09*s,ink);
+    box(0,2.5*s,0,.29*s,.25*s,.29*s,gold);
+    for(const x of [-.55,.55]){
+      part(new T.CylinderGeometry(.33*s,.33*s,1.2*s,24),ink,x*s,-1.3*s,.33*s);
+      part(new T.CylinderGeometry(.26*s,.26*s,.05*s,24),0x68889a,x*s,-1.92*s,.33*s);
+    }
+  }else if(body.id==='ISS'){
     box(0,0,0,108,2.3,2.5,ink);
     for(let i=-26;i<=26;i++){
       box(i*2,0,0,.24,2.6,3,silver);

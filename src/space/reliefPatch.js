@@ -1,3 +1,5 @@
+import {finishSurface,rockGeometry} from './regolith.js';
+import {missionSites,distanceToSite,placeHardware} from './missionHardware.js';
 import {localGrids,loadSite,inSite,siteHeight} from './siteRelief.js';
 import {sample,elevationSources} from './elevationGrid.js';
 import {lunarColor} from './planet.js';
@@ -12,7 +14,10 @@ const wrap=(x,n)=>x-n*Math.floor(x/n);
 export function reliefPatch(body,signal){
   const R=body.radius,moon=body.id==='Moon',mars=body.id==='Mars';
   const source=elevationSources[body.id];
-  const sites=localGrids(body);
+  const sites=localGrids(body),hardware=missionSites(body);
+  function obstacle(y,x){
+    return hardware.find(p=>distanceToSite(p,y,x,radius)<p.clearance);
+  }
   let local,requested;
   function requestSite(y,x,now){
     const g=sites.find(g=>inSite(g,y,x));
@@ -67,6 +72,7 @@ export function reliefPatch(body,signal){
     s.vertexShader='uniform float reach;varying float ring;\n'+s.vertexShader.replace('groundPoint=position;','groundPoint=position;ring=length(position.xz)/reach;');
     s.fragmentShader='varying float ring;\n'+s.fragmentShader;
   };
+  const finish=source&&finishSurface(scene,mat,sun,moon);
   mat.forceSinglePass=true;
   const land=new T.Mesh(geo,mat);land.frustumCulled=false;land.renderOrder=-2;scene.add(land);
   const tiles=new Map(),retry=new Map();
@@ -75,7 +81,13 @@ export function reliefPatch(body,signal){
   const tint=new T.Color(mars?0xd68254:body.tint|| (body.id==='Venus'?0xffbe6f:0xaba8b1));
   let seed=348577;
   const rand=()=>((seed=Math.imul(1664525,seed)+1013904223)>>>0)/4294967296;
-  const stones=new T.InstancedMesh(new T.DodecahedronGeometry(1),new T.MeshLambertMaterial({flatShading:true}),540);
+  const stones=new T.InstancedMesh(source?rockGeometry():new T.DodecahedronGeometry(1),
+    new T.MeshLambertMaterial({flatShading:true}),source?1950:540);
+  const shadows=new T.InstancedMesh(new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),
+    new T.ShaderMaterial({transparent:true,depthWrite:false,
+      vertexShader:'varying vec2 q;void main(){q=2.*uv-1.;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}',
+      fragmentShader:'varying vec2 q;void main(){gl_FragColor=vec4(.045,.027,.037,.82*(1.-smoothstep(.07,1.,dot(q,q))));}'}),stones.count);
+  shadows.renderOrder=-1;shadows.frustumCulled=false;scene.add(shadows);
   const pebble=new T.Object3D();
   stones.frustumCulled=false;scene.add(stones);
   function load(key,now){
@@ -225,10 +237,50 @@ export function reliefPatch(body,signal){
       }
     }
     normals.needsUpdate=true;
+    for(const p of hardware){
+      if(distanceToSite(p,y,x,radius)>1200){
+        if(p.mesh){dispose(p.mesh);dispose(p.shadow);p.mesh=p.shadow=null;}
+        continue;
+      }
+      const t=p.lat*rad,u=p.lon*rad;
+      v.set(Math.cos(t)*Math.cos(u),Math.sin(t),-Math.cos(t)*Math.sin(u));
+      placeHardware(land,p,radius*v.dot(a),radius*v.dot(c));
+    }
   }
   function rebuildStones(){
     seed=348577;
-    for(let i=0;i<stones.count;i++){
+    if(source){
+      // Seed by geographic cells rather than the camera. A mesh rebase
+      // must not reshuffle the surrounding rocks under a walking player.
+      const north=-lat*rad*radius;
+      const normal=new T.Vector3(),up=new T.Vector3(0,1,0);
+      let n=0;
+      for(let j=-5;j<=5;j++)for(let i=-5;i<=5;i++){
+        const row=Math.floor(north/12)+j;
+        const circumference=2*Math.PI*radius*Math.cos((row+.5)*12/radius);
+        const count=Math.max(1,Math.round(circumference/12));
+        const col=Math.floor(lon*count/360)+i;
+        seed=Math.imul(row,73856093)^Math.imul(wrap(col,count),19349663);
+        const cluster=rand(),density=4+Math.floor(cluster*12);
+        for(let k=0;k<density;k++){
+          const x=((col+rand())/count-lon/360)*circumference,z=(row+rand())*12-north;
+          const size=.027+rand()**5*(.24+.46*cluster),aspect=.5+rand()*.85;
+          const yaw=rand()*6.28,tilt=(rand()-.5)*.47,value=.24+rand()*.68;
+          if(Math.hypot(x,z)>64||hardware.some(p=>p.mesh&&Math.hypot(p.mesh.position.x-x,p.mesh.position.z-z)<p.clearance))continue;
+          const y=heightAt(x,z);
+          normal.set(heightAt(x-.5,z)-heightAt(x+.5,z),1,heightAt(x,z-.5)-heightAt(x,z+.5)).normalize();
+          pebble.position.set(x,y+.012,z);
+          pebble.scale.set(3.3*size,1,2.75*size*aspect);
+          pebble.quaternion.setFromUnitVectors(up,normal);pebble.rotateY(yaw);
+          pebble.updateMatrix();shadows.setMatrixAt(n,pebble.matrix);
+          pebble.scale.set(size*1.32,size*(.36+aspect*.45),size*aspect);
+          pebble.rotateZ(tilt);pebble.updateMatrix();stones.setMatrixAt(n,pebble.matrix);
+          stones.setColorAt(n++,ink.set(moon?0xa29e9c:0x99583d).multiplyScalar(value));
+        }
+      }
+      shadows.count=stones.count=n;
+      shadows.instanceMatrix.needsUpdate=true;
+    }else for(let i=0;i<stones.count;i++){
       const t=rand()*6.283,r=3.8+rand()**1.6*180,px=r*Math.sin(t),pz=r*Math.cos(t);
       const size=.045+rand()**6*(.24+r*.016);
       pebble.position.set(px,heightAt(px,pz),pz);
@@ -260,17 +312,19 @@ export function reliefPatch(body,signal){
   let stoneRevision=-1;
   function update(y,x,h){
     const travel=Math.hypot(y-lat,(wrap(x-lon+180,360)-180)*Math.cos(y*rad))*rad*radius;
-    if(stamp!==revision||travel>clamp(h*95,60,Math.min(12000,radius*.012))){
+    if(stamp!==revision||travel>clamp(h*95,source?24:60,Math.min(12000,radius*.012))){
       rebuild(y,x);stoneRevision=-1;
     }
     const u=x*rad,t=y*rad;
     eastSouth.set(Math.cos(t)*Math.cos(u),Math.sin(t),-Math.cos(t)*Math.sin(u));
     const dx=radius*eastSouth.dot(a),dz=radius*eastSouth.dot(c);
     land.position.set(-dx,-heightAt(dx,dz),-dz);
+    finish?.update(h);
     stones.visible=h<1.4;
+    shadows.visible=!!source&&stones.visible;
     if(stones.visible&&stoneRevision!==stamp){rebuildStones();stoneRevision=stamp;}
-    stones.position.copy(land.position);
+    stones.position.copy(land.position);shadows.position.copy(land.position);
     mat.opacity=1-smooth(h,36,reach);
   }
-  return {locate,elevation,update,land,scene,sun,fill,reach,dispose(){closed=true;dispose(scene);}};
+  return {locate,elevation,obstacle,update,land,scene,sun,fill,reach,dispose(){closed=true;finish?.dispose();dispose(scene);}};
 }

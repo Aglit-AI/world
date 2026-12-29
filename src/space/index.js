@@ -104,6 +104,7 @@ function controls() {
 }
 
 function detail(b){
+  if(b.orbiter)return 'JPL Horizons · '+b.alias;
   if(b.craft)return 'SGP4 · '+new Date(b.epoch).toISOString().slice(0,16).replace('T',' ')+' UTC';
   return starDetail(b)+(b.type==='hole'&&b.mass?' · ≈'+number(b.mass)+' M☉':'');
 }
@@ -840,10 +841,13 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
             const radial=current.relative(date);
             const earth=model.userData.earth;
             earth.visible=true;earth.position.copy(radial).setLength(-450);
-            earth.scale.setScalar(450*6371/radial.length());orient(earth,'Earth',date);
+            earth.scale.setScalar(450*solar[current.parent]/radial.length());orient(earth,current.parent,date);
             view.copy(radial).normalize();
             const across=new T.Vector3(0,1,0).cross(view).normalize();
-            view.applyAxisAngle(across,-pitch-.84).applyAxisAngle(new T.Vector3(0,1,0),yaw+.35);
+            if(current.orbiter){
+              view.set(.27,.47,.84).normalize().applyAxisAngle(new T.Vector3(1,0,0),-pitch)
+                .applyAxisAngle(new T.Vector3(0,1,0),yaw).applyQuaternion(model.children[0].quaternion);
+            }else view.applyAxisAngle(across,-pitch-.84).applyAxisAngle(new T.Vector3(0,1,0),yaw+.35);
           }
           const range=Math.max(current.id==='Saturn'?2.5:1.08,(current.id==='Saturn'?6:current.type==='hole'?10:3.32)*zoom*fit);
           camera.position.copy(view).multiplyScalar(range);

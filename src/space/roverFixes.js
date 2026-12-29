@@ -1,11 +1,11 @@
 // NASA MMGIS published drive endpoints. Retain the last confirmed sol if
 // the public feed is unavailable. Never extrapolate between reports.
 const missions=[
-  ['M20','Perseverance',2072,18.43556365,77.23274418],
-  ['MSL','Curiosity',5109,-4.82914945,137.3896942]
+  ['M20','Perseverance',2072,18.43556365,77.23274418,-10.5892],
+  ['MSL','Curiosity',5109,-4.82914945,137.3896942,138.99]
 ];
 export function roverPins(){
-  return missions.map(([id,name,sol,lat,lon])=>({id,name:name+' · Sol '+sol,sol,lat,lon}));
+  return missions.map(([id,name,sol,lat,lon,yaw])=>({id,name:name+' · Sol '+sol,sol,lat,lon,yaw,...reports.get(id)}));
 }
 const reports=new Map();
 export function updateRovers(sites,signal,invalidate){
@@ -29,7 +29,7 @@ export function updateRovers(sites,signal,invalidate){
         }
         if(!best||signal.aborted)return;
         const {lat,lon,sol}=best;
-        const report={lat,lon,sol,name:name+' · Sol '+sol,checked:Date.now()};
+        const report={lat,lon,sol,yaw:Number.isFinite(best.yaw)?best.yaw:0,name:name+' · Sol '+sol,checked:Date.now()};
         reports.set(id,report);
         Object.assign(site,report);invalidate();
       }).catch(e=>{if(!signal.aborted)console.warn('[space] rover waypoint',id,e);});
