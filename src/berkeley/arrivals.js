@@ -472,8 +472,15 @@ export function arrivals(frame,roads,list,points,show,feet){
     announceWalk(name,placeCue(place,current));
   }
   let roomTitle='',roomSince=0;
+  let nextCitySample=0;
   function follow(x,z,overhead=false,indoor='',inside=false,readPlan){
     const now=performance.now();
+    // Indoor banners can own every frame. Sample the known locality
+    // independently without triggering another reverse lookup.
+    if(!waiting&&now>=nextCitySample){
+      nextCitySample=now+260;
+      recordCityVisit(regionAt(x,z),now);
+    }
     const surveyed=inSurvey(frame,x,z);
     if(!overhead&&now<sampleAfter&&owned?.inside===inside&&owned.indoor===indoor&&
        (surveyed?!owned.visit:owned.visit))return;
@@ -558,7 +565,6 @@ export function arrivals(frame,roads,list,points,show,feet){
     next=now+260;
     if(version!==roads.nameVersion)rebuild();
     if(waiting)return;
-    recordCityVisit(regionAt(x,z),now);
     // Refresh as the player walks out of a locality. Update a visible
     // subtitle in place so the entrance animation and sound fire once.
     if(!request&&now>=refreshAfter&&!regionAt(x,z).length&&location.protocol!=='file:'){
@@ -673,7 +679,7 @@ export function arrivals(frame,roads,list,points,show,feet){
     sampleUntil=0;
     pending=current=active=last=cached=ridgeActive=owned=null;
     roomTitle='';roomSince=sampleAfter=0;
-    cooldown=streetAfter=next=refreshAfter=0;recent.clear();
+    cooldown=streetAfter=next=nextCitySample=refreshAfter=0;recent.clear();
     bins.clear();lines.clear();areas.length=0;districts.length=0;version=frontVersion=-1;fronts=[];doors=[];
   }
   // Read the same locality used by the arrival banner, independent of
