@@ -141,6 +141,7 @@ export function region(p){
   const place=p.osm_key==='place'&&['city','town','village'].includes(p.osm_value)?p.name:undefined;
   const city=p.city||p.town||p.village||place;
   const parts=[city||p.county,p.state||p.province,p.country].filter(Boolean);
+  parts.countryCode=codeOf(p);
   // Preserve the actual settlement separately from county/state display fallbacks.
   const settlement = p.osm_key === 'place' && /^(city|town|village)$/.test(p.osm_value);
   const name = settlement ? p.name : p.city || p.town || p.village;

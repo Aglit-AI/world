@@ -65,10 +65,14 @@ function church(world,local,angle,rim){
   room('cross','Crociera',-9,-25,18,18)
   room('agnes','Cappella di Sant’Agnese',9,-20,7,8)
   room('sebastian','Cappella di San Sebastiano',-16,-20,7,8)
+  // SAiA109 pp 3,8 (5 → 12). Right of Sebastian, then right again.
+  // Same PT. Fit to the recovered shell, dimensions and swing inferred.
+  room('passage','Anticamera',-17.4,-31,8,11)
+  room('neri','Cappella di San Filippo Neri',-9.4,-31,4.8,5.6)
   const at=(x,z)=>rooms.find(r=>x>=r.x&&x<=r.x+r.w&&z>=r.z&&z<=r.z+r.d)
-  const plan={building:id,id:'PT',floorLabel:'PT',revision:5,estimated:true,partial:true,trainingEligible:false,y:0,
+  const plan={building:id,id:'PT',floorLabel:'PT',revision:6,estimated:true,partial:true,trainingEligible:false,y:0,
     source:'https://www.churches-of-rome.info/CoR_Info/SAA-109/SAiA109.pdf#page=4',
-    rooms,doorIds:[door.id],glazingLines:[],doors:[[0,0,2.9,0],[0,-7,8,0],[-9,-16,0,8],[9,-16,0,8]],windows:[],footprints:[],furniture:[],
+    rooms,doorIds:[door.id],glazingLines:[],doors:[[0,0,2.9,0],[0,-7,8,0],[-9,-16,0,8],[9,-16,0,8],[-13.3,-20,2.9,0],[-9.4,-28.2,0,2.6]],windows:[],footprints:[],furniture:[],
     features:[{id:id+'-exit',name:'Piazza Navona',kind:'exit',outdoors:true,publicEntry:true,x:0,z:0,to:[]},
       {id:id+'-altar',kind:'art',name:'Altare maggiore · Sacra Famiglia, Domenico Guidi',x:0,z:-23.7,to:[]}]}
   const plans=[plan]
@@ -164,7 +168,11 @@ function church(world,local,angle,rim){
     wall(k*6.5,-25.2,5,.4)
     for(const sign of sides){
       wall(k*9.2,-16+sign*6.5,.4,5)
-      wall(k*12.5,-16+sign*4.2,7,.4)
+      if(k<0&&sign<0){
+        wall(-16.1,-20.2,2.6,.4,8)
+        wall(-10.6,-20.2,2.4,.4,8)
+        box(-13.3,6.5,-20.2,3,3,.4,stone,true)
+      }else wall(k*12.5,-16+sign*4.2,7,.4)
       // Paired marble shafts at the four arms
       for(const [x,z] of [[k*4.48,-16+sign*8.32],[k*8.32,-16+sign*4.48]]){
         wall(x,z,1.14,1.14,.75,stone)
@@ -218,6 +226,72 @@ function church(world,local,angle,rim){
     box(k*4.48,4.3,-23.96,.075,.08,.66,gold)
     lamp(k*4.48,4.3,-23.66)
   }
+  // Keep the corridor and prayer chapel continuous. The memorial
+  // stair is outside this walk. No floor or portal to the tombs.
+  wall(-17.6,-25.5,.4,11,8)
+  wall(-11,-31.2,13.6,.4,8)
+  wall(-9.6,-25.95,.4,1.9,8)
+  wall(-9.6,-30.25,.4,1.5,8)
+  box(-9.6,6.1,-28.2,.4,3.8,2.6,stone,true)
+  wall(-4.4,-27.0375,.4,3.275,8)
+  wall(-4.4,-30.1625,.4,1.675,8)
+  wall(-4.55,-29,.1,.65,8)
+  wall(-9.2,-25.2,.4,.4,8)
+  // Shared ceiling underside 8 m. Return along the old transept wall.
+  box(-13.4,8.16,-25.5,8,.32,11,ivory)
+  box(-7,8.16,-28.2,4.8,.32,5.6,ivory)
+  for(const q of sides){
+    box(-13.3+q*1.61,2.55,-19.92,.22,5.1,.16,stone)
+    box(-9.6,2.1,-28.2+q*1.41,.78,4.2,.22,stone)
+    for(const y of [.24,4.06])box(-9.6,y,-28.2+q*1.45,.94,.22,.3,gold)
+    box(-13.4+q*3.83,7.48,-25.7,.26,.34,10.6,stone)
+    box(-7,7.6,-28.2+q*2.62,4.8,.34,.36,gold)
+  }
+  for(let j=0;j<12;j++){
+    const t=pi*(j+.5)/12
+    box(-9.6,4.22+1.41*Math.sin(t),-28.2+1.41*Math.cos(t),.4,.21,.4,gold,false,pi/2).roll=pi/2-t
+  }
+  // Chapel photo (2017 upload) and 2012 reliquary detail.
+  // https://www.santagneseinagone.org/cappella-di-san-filippo-neri/
+  // https://commons.wikimedia.org/wiki/File:Skull_Saint_Agnes.JPG
+  const silver='#c8c7bb',mid=-28.2
+  plan.features.push({kind:'art',id:id+'-teca',name:'Reliquiario di Sant’Agnese',x:-6.76,z:mid,to:[]})
+  box(-5.15,.52,mid,1.1,1.04,3.18,red,true)
+  box(-5.17,1.115,mid,1.14,.15,3.3,pale)
+  box(-5.71,.53,mid,.04,.79,2.82,green)
+  box(-5.74,.53,mid,.034,.57,1.52,stone)
+  box(-4.7,2.37,mid,.16,2.36,2.26,red)
+  box(-5.42,2.37,mid,.026,2.36,2.18,'#c3dfeb',false,0,'glass')
+  for(const q of sides){
+    box(-5.1,2.37,mid+q*1.17,.78,2.36,.16,gold)
+    box(-5,3.16,mid+q*1.55,.56,4,.46,stone)
+    for(const y of [1.31,5.1])box(-5,y,mid+q*1.55,.82,.21,.64,gold)
+    drum(-5.08,2.21,mid+q*.72,.13,1.57,silver)
+    box(-5.07,2.37+q*1.18,mid,.74,.12,2.35,gold)
+    for(let j=0;j<8;j++)box(-5.51,1.42+j*.27,mid+q*1.17,.1,.12,.12,pale,false,0,'orb')
+  }
+  for(const h of [1.35,1.53,3.04])box(-5.06,h,mid,.54,.14,1.77,silver)
+  box(-5.08,2.2,mid,.37,.68,.57,pale,false,0,'orb')
+  for(let j=0;j<24;j++){
+    const t=j*pi/12
+    box(-5.26,2.2+.54*Math.sin(t),mid+.48*Math.cos(t),.12,.18,.14,green,false,pi/2,'orb').roll=-t
+  }
+  for(let j=0;j<17;j++){
+    const t=(j+.5)*pi/17
+    box(-5,5.22+1.55*Math.sin(t),mid+1.55*Math.cos(t),.66,.28,.29,gold,false,pi/2).roll=pi/2-t
+    box(-5.34,5.22+1.55*Math.sin(t),mid+1.55*Math.cos(t),.08,.15,.15,ivory,false,0,'orb')
+  }
+  for(const [x,z] of [[-13.2,-25.5],[-7,-28.2]]){
+    drum(x,6.42,z,.04,3.16,iron)
+    lamp(x,4.65,z)
+  }
+  // Inferred waiting bench against the blind return. Same seat kit,
+  // opposite facing to the nave. No seat in the turn or door arcs.
+  seats.push([-13.2,-30.5,true])
+  box(-13.2,.47,-30.5,2.78,.1,.54,wood)
+  box(-13.2,.75,-30.72,2.78,.46,.1,wood)
+  for(const k of sides)box(-13.2+k*1.08,.21,-30.5,.12,.42,.41,wood)
+  blocks.push({x:-13.2,z:-30.5,w:2.78,d:.54,y:.49,h:.98,yaw:0})
   wall(0,-25.1,8,.2,.93,iron)
   wall(0,-27,5,2,1.32,ivory)
   wall(0,-29,9,.65,15,stone)
@@ -507,12 +581,12 @@ function church(world,local,angle,rim){
   box(0,36.99,-16,3.29,2.5,3.29,slate,false,0,'orb')
   drum(0,38.72,-16,.17,1.8,gold)
   box(0,39.1,-16,1.05,.13,.13,gold)
-  const leaves=sides.map(k=>({k,t:0,park:0,w:W,d:.10,y:H/2,h:H}))
+  const leaves=[[0,-.31],[-13.3,-20.51]].flatMap(([px,pz])=>sides.map(k=>({k,px,pz,t:0,park:0,w:W,d:.10,y:H/2,h:H})))
   let floor,origin,terrain,obstacles,last=0
   function pose(l){
     l.yaw=-l.k*l.t*pi/2
     const c=Math.cos(l.yaw),s=Math.sin(l.yaw)
-    l.x=l.k*(W+l.park-W*.5*c);l.z=-.31+l.k*.5*W*s
+    l.x=l.px+l.k*(W+l.park-W*.5*c);l.z=l.pz+l.k*.5*W*s
     if(l.mesh){l.mesh.position.set(l.x,0,l.z);l.mesh.rotation.y=l.yaw}
     if(l.hit){
       const [a,b]=world(l.x,l.z)
@@ -556,9 +630,9 @@ function church(world,local,angle,rim){
     const [x,z]=local(p.x-origin.x,p.z-origin.z)
     const feet=p.y-origin.y-floor,r=Math.max(.4,G.player?.shape?.r??.4)
     const occupied=feet<H&&feet+1.9>0
-    const target=occupied&&Math.abs(x)<3.25&&z<4&&z> -5?1:0
     for(const l of leaves){
-      const u=W-l.k*x,v=-.31-z
+      const u=W-l.k*(x-l.px),v=l.pz-z
+      const target=occupied&&Math.abs(x-l.px)<3.25&&v> -4.31&&v<4.69?1:0
       if(init===true){
         if(occupied&&!clearPose(l,u,v,r,l.t,l.park)){
           // Mount only. If both normal stops intersect the avatar, fold
@@ -896,13 +970,15 @@ function church(world,local,angle,rim){
       function attach(){
         if(!origin||registered)return
         registered=true
-        for(const [x,z] of seats){
+        for(const [x,z,waiting] of seats){
           const [u,v]=world(x,z)
-          addBench(parent,new T.Matrix4().makeRotationY(angle+pi).setPosition(u,base,v),origin,{
+          addBench(parent,new T.Matrix4().makeRotationY(waiting?angle:angle+pi).setPosition(u,base,v),origin,{
             get inside(){
               const p=G.player?.pos
               if(!p||Math.abs(p.y-origin.y-base)>.64)return false
               const [a,b]=local(p.x-origin.x,p.z-origin.z)
+              if(waiting)return at(a,b)?.id==='passage'&&Math.abs(a-x)<=1.39&&
+                ((G.player.seat?.bench&&Math.abs(b-z)<.11)||(b-z>.72&&b-z<1.23))
               if(at(a,b)?.id!=='cross')return false
               const out=Math.sign(x)*(a-x),front=z-b
               if(Math.abs(out)<=1.39)

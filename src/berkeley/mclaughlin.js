@@ -208,11 +208,11 @@ export function mclaughlin(b,{ring,i,sign,ground,box,tri,signs,glazedBay,light})
   if(pair){
     // Render once with the campus, even outside the lobby preview radius.
     publicRooms(base,pair.opening.w/2,(v,y,z,w,h,d,t)=>
-      slab(-v,base+y,w,h,t,-z,d),()=>{},light,(v,y,z,w,h)=>{
+      slab(-v,base+y,w,h,t,-z,d),()=>{},light,(v,y,z,w,h,across=false)=>{
         // Interior glazing uses the district glass batch, never the
         // exterior pane() helper whose holes belong to the east skin.
         const [px,py,pz]=pt(-v,base+y,-z);
-        glazedBay?.(px,py,pz,-nz,nx,w,h,0);
+        glazedBay?.(px,py,pz,across?nx:-nz,across?nz:nx,w,h,0);
       });
   }
   for(let k=0;k<24;k++){
@@ -263,6 +263,7 @@ export function mclaughlin(b,{ring,i,sign,ground,box,tri,signs,glazedBay,light})
 // estimates. O'Brien owns the lift. No implied through-route to that hall.
 // https://its.berkeley.edu/node/4655 (412, tables and one-sided stacks)
 const sheets='https://digicoll.lib.berkeley.edu/nanna/record/265180/files/berkeley_space_plan_v2_1.pdf?registerDownload=1&version=1&withMetadata=0&withWatermark=0';
+export const reception320=Object.freeze({x:-1.97,z:6.9,width:1.6,head:2.36});
 export function publicRooms(landing,clear,box,stop,light,glass=()=>{}){
   const rise=(15.44-landing)/2,plans=[],turns=[],seats=[];
   const stone=0xe5ddcd,oak=0x976842,iron=0x364246;
@@ -280,7 +281,7 @@ export function publicRooms(landing,clear,box,stop,light,glass=()=>{}){
   for(let n=0;n<=2;n++){
     const id=String(n+2),y=n*rise,H=n===2?3.58:rise-.18;
     const rooms=[],doors=[],features=[],furniture=[];
-    plans.push({id,building:'campus-slot-55',floorLabel:'F'+id,revision:7,y,
+    plans.push({id,building:'campus-slot-55',floorLabel:'F'+id,revision:8,y,
       estimated:true,excerpt:true,trainingEligible:false,source:sheets+'#page='+(n?51:50),
       rooms,doors,features,furniture});
     function room(key,name,l,a,r,b,kind='hall'){
@@ -317,7 +318,71 @@ export function publicRooms(landing,clear,box,stop,light,glass=()=>{}){
     const end=n===2?-3.65:2.55;
     room('landing','East landing',-13,6.9,end,9.6);
     wall(-13,6.9,-13,9.6);
-    wall(-8.6,6.9,n?end:-2.55,6.9);
+    // Space Plan I 5.5, third floor. Only the visitor side of 320.
+    // https://engineering.berkeley.edu/contact/
+    // Fit-out and sliding hardware estimated. Shared by both consumers.
+    if(n===1){
+      const {x,z,width:w,head}=reception320;
+      const l=-5.42,r=1.68,a=2.99,b=z;
+      const left=x-w/2,right=x+w/2;
+      room('320','Dean’s Office · 320 reception',l,a,r,b,'room');
+      doors.push([x,z,w,0]);
+      features.push({id:'320-counter',kind:'service',name:'Reception counter',
+        x,z:4.52,estimated:true});
+      wall(l,a,r,a);wall(l,a,l,b);wall(r,a,r,b);
+      wall(-8.6,b,left-.1,b);wall(right+.1,b,end,b);
+      box((l+r)/2,y+H+.064,(a+b)/2,r-l,.128,b-a,stone);
+      for(const px of [left-.05,right+.05])
+        barrier(px,y,z,.1,H,.2,oak);
+      // Borrowed light over the opening, aligned with the landing.
+      const cap=Math.min(H-.12,head+.66),paneH=cap-head-.16;
+      barrier(x,y+head,z,w,.08,.21,oak);
+      barrier(x,y+cap-.08,z,w,H-cap+.08,.17,stone);
+      if(paneH>0){
+        glass(x,y+(head+cap)/2,z,w,paneH,true);
+        stop(x,y+head+.08,z,w,paneH,.04);
+        box(x,y+(head+cap)/2,z,.045,paneH,.065,iron);
+      }
+      box(x,y+.004,z,w,.008,.27,0x9d896d);
+      box(x-w/2-.025,y+head-.028,z-.165,w*2+.22,.056,.12,iron);
+      for(const px of [-4,-1.85,.4])lamp(px,4.86);
+      // End the usable footprint at the counter. No route to staff space.
+      const mid=(l+r)/2,span=r-l-.12;
+      furniture.push([mid,3.41,span,.72]);
+      stop(mid,y,3.41,span,1.01,.72);
+      box(mid,y+.46,3.37,span,.57,.92,oak);
+      box(mid,y+.15,3.665,span,.07,.2,iron);
+      for(let i=1;i<9;i++)box(l+.06+span*i/9,y+.53,3.66,.014,.71,.016,0x624832);
+      box(mid,y+.965,3.41,span,.09,.72,0x536064);
+      box(mid,y+.927,3.769,span,.028,.018,0xb5955c);
+      for(const px of [-4.62,.88]){
+        box(px,y+1.033,3.43,.46,.046,.28,iron);
+        for(let k=0;k<3;k++)
+          box(px+.008*k,y+1.063+.015*k,3.44,.36,.014,.21,k===1?0x284568:0xe7dfca);
+      }
+      for(const px of [-4.53,.79]){
+        box(px,y+1.82,3.078,1.08,1.12,.05,oak);
+        box(px,y+1.82,3.11,.96,1,.021,0xebe3d1);
+        for(let k=0;k<4;k++)
+          box(px,y+1.58+k*.16,3.128,.71,.065,.015,k===3?0xc08e39:0x345675);
+      }
+      // Seats face the counter. Contact and seat origins use the
+      // pilot's (-z,x) frame and the same rise as the stair landing.
+      for(const px of [-4.84,-4.02,.34,1.16]){
+        const pz=6.155;
+        furniture.push([px,pz,.56,.57]);
+        stop(px,y,pz,.56,.47,.57);
+        stop(px,y+.47,pz+.245,.56,.43,.08);
+        seats.push({x:-pz,y,z:px,yaw:Math.PI/2,width:.56,height:.47});
+        box(px,y+.422,pz,.56,.096,.56,0x294965);
+        box(px,y+.726,pz+.245,.54,.33,.075,0x294965);
+        for(const dx of [-.237,.237]){
+          box(px+dx,y+.45,pz+.243,.038,.9,.046,iron);
+          box(px+dx,y+.187,pz-.213,.038,.374,.046,iron);
+          box(px+dx,y+.34,pz,.04,.046,.47,iron);
+        }
+      }
+    }else wall(-8.6,6.9,n?end:-2.55,6.9);
     wall(end,6.9,end,9.6);
     if(n===1)box(-.55,y+H+.07,8.25,6.2,.14,2.7,stone);
     lamp(-10.8,8.2);lamp(-5.2,8.2);

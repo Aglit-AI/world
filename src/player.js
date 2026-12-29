@@ -2806,7 +2806,7 @@ export function update(dt) {
   }
   // --- physics
   if(P.deck?.windowSeat&&(P.deck.cabin||P.deck.bus||P.deck.localRail)&&act.jump&&G.mode==='play'){
-    P.deck.view=((P.deck.view||0)+1)%4;
+    P.deck.view=((P.deck.view||0)+1)%(P.deck.caltrain?5:4);
     S.jumpBufT=0;
   }
   if (P.deck?.car && act.jump) {
@@ -3215,6 +3215,15 @@ export function cabinView(){
     if(q?.windowSeat&&q.view&&!q.inTunnel){
       const p=P.pos,angle=q.bearing??cam.yaw;
       const u=Math.sin(angle),v=Math.cos(angle);
+      if(q.caltrain&&q.view===4){
+        // North-up inspection view. A slight tilt keeps the camera up
+        // vector well defined, independent of which way the car faces.
+        if(S.active)S.active.root.visible=true;
+        cam.fov=baseFov()+6;
+        writeCamera(p.x,eye+53,p.z+3,p.x,eye,p.z);
+        CAM.tx=p.x;CAM.ty=eye;CAM.tz=p.z;CAM.dist=.56;
+        return;
+      }
       const side=q.view===2,high=q.view===3;
       const back=high?(q.bus?15:19):side?-4:q.bus?12:22;
       const offset=high?(q.bus?-4:-7):side?13:4;

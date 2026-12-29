@@ -48,7 +48,7 @@ export function lineService(scene,ground,frame,local){
   const routes=Object.fromEntries(Object.entries(lines).map(([k,v])=>[k,v.map(timetable)]));
   let journey,board,leg,waiting,holdUntil=0;
   const heavy=()=>id==='CT';
-  let metro,track,stopBoards,retiring,vacated;
+  let metro,track,stopBoards,retiring,vacated,crossings;
   function fadeOut(delay=0){
     if(retiring)retiring.train.userData.dispose();
     retiring={train,start:clock+delay};
@@ -58,6 +58,7 @@ export function lineService(scene,ground,frame,local){
   const title=()=>metro?metro.model.name:names[id];
   const next=()=>current().stations[index+1];
   function clear(){
+    crossings?.dispose();crossings=null;
     stopBoards?.dispose();stopBoards=null;
     track?.dispose();track=metro=null;
     journey=board=leg=waiting=null;holdUntil=0;
@@ -164,6 +165,7 @@ export function lineService(scene,ground,frame,local){
     train=saloon('CT','Caltrain '+item.number,item.kind===4,null,item.number+'  '+item.route.stations.at(-1).name);
     scene.add(train);
     stopBoards??=stationBoards();
+    crossings??=crossingSignals(scene,frame,ground,current());
   }
   // Keep signs fixed to the stop while the cars move beneath them. These
   // mark a boarding zone without inferring a station footprint or building.
@@ -333,6 +335,7 @@ export function lineService(scene,ground,frame,local){
     const reverse=heavy()?current().direction===1:run===1&&id==='CA',sign=reverse?-1:1;
     const {sample}=current();
     track?.update(position);stopBoards?.update();
+    crossings?.update(position,count*pitch/2+(journey?.kind===4?21:0),speed);
     if(turn)turn.time+=dt;
     const short=heavy()&&current().stations[index].name==='College Park';
     train.userData.open(remaining>0&&!turn,short?3:count);
@@ -416,7 +419,7 @@ export function lineService(scene,ground,frame,local){
       if(from>=y-.15&&to<=y){aboard=true;return {car,local}}
     }
   }
-  return {update,roof,clearTrack,onTrack,
+  return {update,roof,clearTrack,onTrack,get crossings(){return crossings?.active},
     get waiting(){return train?null:waiting},
     get tunnel(){
       if(!metro||!aboard)return false;
@@ -492,4 +495,144 @@ export function lineService(scene,ground,frame,local){
       else if(on)remaining=Math.min(remaining,3);
     }
   };
+}
+
+// Road intersections derived from OpenFreeMap © OpenStreetMap contributors
+// (ODbL). One pair of approach masts per selected surface crossing.
+// [latitude, longitude, road bearing in the map plane, verge offset, street]
+const gradeCrossings=[[37.76954,-122.398471,2.3383,11.3,"Mission Bay Drive"],
+[37.766594,-122.394357,3.0527,12.8,"16th Street"],
+[37.642251,-122.413133,0.4257,5.3,"South Linden Avenue"],
+[37.637196,-122.4131,3.1321,5.3,"Scott Street"],
+[37.587851,-122.363244,2.2143,10.3,"Broadway"],
+[37.582601,-122.350669,2.4235,5.3,"Oak Grove Avenue"],
+[37.580363,-122.345393,2.264,8.3,"North Lane"],
+[37.579293,-122.342784,2.4345,9.3,"Howard Avenue"],
+[37.578434,-122.340755,2.3907,8.8,"Bayswater Avenue"],
+[37.577549,-122.338697,2.4217,8.8,"Peninsula Avenue"],
+[37.57584,-122.334657,2.3377,7.8,"Villa Terrace"],
+[37.574809,-122.332292,2.4121,7.8,"East Bellevue Avenue"],
+[37.567648,-122.32324,2.4211,5.3,"1st Avenue"],
+[37.566886,-122.32239,-0.681,5.3,"2nd Avenue"],
+[37.566101,-122.321551,2.4213,5.3,"East 3rd Avenue"],
+[37.565344,-122.32074,1.8721,7.8,"East 4th Avenue"],
+[37.564715,-122.320059,-0.7306,5.3,"East 5th Avenue"],
+[37.562235,-122.317364,-0.6874,5.3,"9th Avenue"],
+[37.490842,-122.239392,2.1892,12.3,"Whipple Avenue"],
+[37.488016,-122.234923,2.3984,5.3,"Brewster Avenue"],
+[37.486511,-122.232567,2.4485,5.3,"Broadway"],
+[37.482581,-122.226292,-1.3813,5.3,"Maple Street"],
+[37.481953,-122.225273,1.1494,5.3,"Main Street"],
+[37.480447,-122.222888,2.0785,9.3,"Chestnut Street"],
+[37.464881,-122.198196,2.1844,5.3,"Fair Oaks Lane"],
+[37.462135,-122.193893,-1.0484,5.3,"Watkins Avenue"],
+[37.459243,-122.189358,-1.0172,5.3,"Encinal Avenue"],
+[37.457341,-122.186333,-0.9995,5.3,"Glenwood Avenue"],
+[37.45552,-122.183439,-1.026,5.3,"Oak Grove Avenue"],
+[37.453736,-122.180607,2.3551,10.8,"Ravenswood Avenue"],
+[37.446685,-122.169439,3.0466,8.8,"Palo Alto Avenue"],
+[37.435515,-122.151701,-0.9,5.3,"Churchill Avenue"],
+[37.41759,-122.12333,2.2143,5.3,"West Meadow Drive"],
+[37.414604,-122.118658,2.297,5.3,"West Charleston Road"],
+[37.402988,-122.097517,2.0244,11.3,"South Rengstorff Avenue"],
+[37.383235,-122.044628,1.8268,14.3,"North Mary Avenue"],
+[37.377845,-122.028422,2.0006,9.8,"North Sunnyvale Avenue"],
+[37.322018,-121.901492,2.5099,5.3,"Auzerais Avenue"],
+[37.32025,-121.899558,-3.0918,5.3,"West Virginia Street"],
+[37.218083,-121.742383,2.491,5.3,"Blanchard Road"],
+[37.18379,-121.706013,-0.6907,5.3,"Palm Avenue"],
+[37.167273,-121.689112,2.4663,5.3,"Live Oak Avenue"],
+[37.154977,-121.676501,2.3421,5.3,"Tilton Avenue"],
+[37.131776,-121.652705,-0.7697,5.3,"East Main Avenue"],
+[37.126374,-121.64721,2.699,12.3,"East Dunne Avenue"],
+[37.122772,-121.643486,-0.4464,5.3,"San Pedro Avenue"],
+[37.115591,-121.636103,1.9993,12.8,"Tennant Avenue"],
+[37.100948,-121.621115,-0.4166,5.3,"East Middle Avenue"],
+[37.085093,-121.609938,2.7062,12.8,"East San Martin Avenue"],
+[37.067851,-121.599872,-0.4173,5.3,"Church Avenue"],
+[37.056263,-121.593463,2.7011,5.3,"Masten Avenue"],
+[37.050427,-121.590437,-0.4372,5.3,"Rucker Avenue"],
+[37.041539,-121.585859,-0.3305,5.3,"Buena Vista Avenue"],
+[37.034702,-121.582332,-0.386,5.3,"Cohansey Avenue"],
+[37.029668,-121.57974,2.7654,9.3,"Las Animas Avenue"],
+[37.019452,-121.574529,2.7351,13.8,"Leavesley Road"],
+[37.013,-121.57045,-0.5159,5.3,"IOOF Avenue"],
+[37.009862,-121.569062,-0.3517,5.3,"Lewis Street"],
+[37.008348,-121.568349,-0.3446,5.3,"Martin Street"],
+[37.007078,-121.567752,-0.3527,5.3,"East 6th Street"],
+[37.005557,-121.567067,2.4133,5.3,"East 7th Street"]];
+function crossingSignals(scene,frame,ground,route){
+  const active=[],near=[],a=new T.Vector3(),b=new T.Vector3(),pose=new T.Object3D();
+  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=128;
+  const ctx=canvas.getContext('2d');
+  ctx.fillStyle='#faf9ee';ctx.fillRect(0,0,512,128);ctx.fillStyle='#17202c';
+  ctx.font='bold 49px sans-serif';ctx.textAlign='center';ctx.fillText('RAIL     ROAD',256,51);ctx.fillText('CROSSING',256,114);
+  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
+  const mast=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial(),256);
+  const lamps=new T.InstancedMesh(new T.CircleGeometry(.154,12),new T.MeshBasicMaterial(),40);
+  const blades=new T.InstancedMesh(new T.PlaneGeometry(2,.25),new T.MeshBasicMaterial({map,side:T.DoubleSide}),40);
+  map.repeat.y=.5;map.offset.y=.5;
+  const other=map.clone();other.offset.y=0;other.needsUpdate=true;
+  const lower=new T.InstancedMesh(new T.PlaneGeometry(2,.25),new T.MeshBasicMaterial({map:other,side:T.DoubleSide}),40);
+  const meshes=[mast,lamps,blades,lower],color=new T.Color();
+  for(const m of meshes){m.frustumCulled=false;m.count=0;scene.add(m)}
+  let ox,oz,last=-Infinity,phase;
+  function update(s,half,speed){
+    if(ox!==frame.ox||oz!==frame.oz||Math.abs(last-s)>35){
+      ox=frame.ox;oz=frame.oz;last=s;near.length=0;
+      route.sample(s,frame,a);
+      for(const [lat,lon,angle,width] of gradeCrossings){
+        const [x,z]=frame.position(lat,lon);
+        if(Math.hypot(x-a.x,z-a.z)>520)continue;
+        let gap=Infinity,at;
+        for(let i=s-520;i<s+520;i+=5){
+          route.sample(i,frame,b);
+          const d=Math.hypot(x-b.x,z-b.z);
+          if(d<gap){at=i;gap=d}
+        }
+        if(gap<26)near.push({x,z,at,width,u:Math.cos(angle),v:Math.sin(angle)});
+      }
+      phase=null;
+    }
+    const tick=Math.floor(performance.now()/180);
+    if(phase===tick)return;
+    phase=tick;active.length=0;
+    for(const m of meshes)m.count=0;
+    for(const p of near){
+      const {x,z,u,v,width}=p,dist=p.at-s;
+      if(Math.abs(dist)>335)continue;
+      const lead=half+Math.max(100,speed*12);
+      const closed=dist<lead&&dist> -half-12;
+      if(closed)active.push(p);
+      const down=T.MathUtils.smoothstep(lead-dist,0,55)*T.MathUtils.smoothstep(dist+half+28,0,28);
+      for(const k of [-1,1]){
+        const X=x-k*(u*11+v*width),Z=z-k*(v*11-u*width),Y=ground(X,Z);
+        const yaw=Math.atan2(-k*u,-k*v);
+        function put(m,i,h,d,w,l,t,c,r=0){
+          if(m.count>=m.instanceMatrix.count)return;
+          pose.position.set(X-k*(v*i+u*d),Y+h,Z+k*(u*i-v*d));
+          pose.rotation.set(0,yaw,r,'YXZ');pose.scale.set(w,l,t);pose.updateMatrix();
+          if(c)m.setColorAt(m.count,color.set(c));
+          m.setMatrixAt(m.count++,pose.matrix);
+        }
+        put(mast,0,1.94,0,.14,3.88,.14,'#b2bbc1');
+        put(mast,0,1,0,.5,.65,.42,'#555d64');
+        for(const side of [-1,1]){
+          put(side>0?blades:lower,0,3.38,.14+side*.015,1,1,1,null,side*.53);
+          put(mast,side*.34,2.43,.12,.51,.49,.26,'#191f25');
+          put(lamps,side*.34,2.43,.26,1,1,1,closed&&((tick>>1)&1)===(side>0?1:0)?'#ff2713':'#5b1519');
+        }
+        const angle=(1-down)*1.48,step=Math.min(6,width)/8;
+        for(let j=0;j<8;j++){
+          const r=(j+.5)*step;
+          put(mast,-r*Math.cos(angle),1.04+r*Math.sin(angle),.36,step,.15,.09,j%2?'#fffcea':'#d32a24',-angle);
+        }
+      }
+    }
+    for(const m of meshes){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true}
+  }
+  return {active,update,dispose(){
+    for(const m of meshes){m.removeFromParent();m.dispose();m.geometry.dispose();m.material.dispose()}
+    map.dispose();other.dispose();
+  }};
 }

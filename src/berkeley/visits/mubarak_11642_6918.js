@@ -64,7 +64,7 @@ function visit(world,local,front,rings){
   const [dx,dz]=world(axis,sill)
   const door={id:id+'-court',x:dx,z:dz,normal:angle,length:1.96,primary:true}
   const plans=['G','1'].map((key,i)=>({building:id,id:key,y:i*H,floorLabel:i?'1F':'G',
-    revision:2,estimated:true,partial:true,source,rooms:[],features:[],doors:[],
+    revision:3,estimated:true,partial:true,source,rooms:[],features:[],doors:[],
     footprints:[],obstacles:[],windows:[],furniture:[],mapOrigin:'generated-collision'}))
   const [lower,upper]=plans,parts=[],blocks=[],panes=[],lights=[],obstacles=[]
   function room(f,key,x,z,w,d,title,kind='hall'){
@@ -80,7 +80,15 @@ function visit(world,local,front,rings){
   lower.doors.push([axis,sill,1.96,0])
   lower.features.push({id:door.id,kind:'exit',name:'Visitor courtyard · प्रांगण',x:axis,z:sill,
     publicEntry:true,outdoors:true,to:[]})
-  upper.doors.push([-5.6,-1.5,0,1.84],[-7.35,-2.6,2.2,0])
+  // Keep the two open returns. Register only the clear parts between
+  // finished reveals. Do not imply a second public exterior entrance.
+  const gateX=-5.6,gateZ=-1.5,passage=1.84,printSpan=2.2
+  upper.doors.push([gateX,gateZ,0,passage],[axis,-2.6,printSpan,0])
+  for(const [key,x,z,title] of [
+    ['dress',1.9,-6.28,'Court dress · शाही पोशाक'],
+    ['print',axis,-5.9,'Sanganer prints · सांगानेरी छपाई']
+  ])upper.features.push({id:id+'-'+key,x,z,kind:'exhibit',name:title,to:[],
+    publicEntry:false,outdoors:false,estimated:true})
   const link={kind:'stairs',connectionId:id+'-side',estimated:true}
   lower.features.push({...link,id:id+'-up',x:axis,z:foot-.42,name:'Textile Gallery · वस्त्र दीर्घा ↑',to:['1'],
     flights:[{to:'1',runs:[[axis,foot,axis,head,2.6,H,n]]}]})
@@ -95,8 +103,8 @@ function visit(world,local,front,rings){
   // door is timber; no plate or glass crosses the visitor threshold.
   for(const k of signs){
     put(axis+k*2.03,sill,2.1,.32,-.44,4.62,sand,true)
-    put(axis+k*1.16,sill+.2,.24,.31,0,3.45,lime,true)
-    for(const y of [.08,.37,2.89,3.13])put(axis+k*1.16,sill+.2,.39,.46,y,y+.14,ochre)
+    put(axis+k*1.18,sill+.2,.24,.31,0,3.45,lime,true)
+    for(const y of [.08,.37,2.89,3.13])put(axis+k*1.18,sill+.2,.30,.46,y,y+.14,ochre)
     put(axis+k*1.39,sill+.31,.09,.08,.17,3.25,red)
     put(axis+k*1.39,5.28,.18,11.36,0,H+3.75,lime,true)
     for(let j=0;j<15;j++){
@@ -107,7 +115,18 @@ function visit(world,local,front,rings){
   }
   put(axis,sill,2.02,.38,2.85,4.62,lime,true)
   put(axis,sill,6.18,.36,4.62,10.39,sand,true)
+  // Maps of India and Architectural Digest show a bracketed canopy
+  // and a carved fan above the signed side opening. Profile estimated.
   put(axis,sill+.42,3.33,.94,3.43,3.61,ochre)
+  for(let i=-10;i<=10;i++)
+    put(axis+i*.155,sill+.845,.085,.11,3.34,3.435,lime)
+  for(const k of signs)for(let i=0;i<4;i++)
+    put(axis+k*1.18,sill+.375+i*.033,.26+i*.046,.19+i*.067,3.03+i*.10,3.13+i*.10,sand)
+  for(let i=-8;i<=8;i++){
+    const h=Math.sqrt(1-(i/8.5)**2)*.68
+    put(axis+i*.081,sill+.26,.081,.16,3.61,3.69+h,lime)
+    if(Math.abs(i)<7)put(axis+i*.081,sill+.345,.046,.022,3.65,3.62+h,teak)
+  }
   put(axis-2.05,sill+.32,1.56,.12,.69,1.6,lime,true)
   // Tall side stair well: no intermediate plate, overhead beam or roof
   // contact crosses its 2.36 m clear run. Top return opens to the right.
@@ -115,38 +134,68 @@ function visit(world,local,front,rings){
   put(-8.74,-1.5,.18,2.2,H,H+4.4,lime,true)
   put(-5.6,4.5,.19,9.95,H,H+4.4,lime,true)
   put(-5.6,-5.94,.19,6.88,H,H+4.4,lime,true)
-  put(-5.6,-1.5,.23,2.08,H+2.85,H+4.4,ochre,true)
+  // The built opening extended 105 mm past each indicated jamb.
+  // Finish the opening without a raised sill or leaf across the stair.
+  for(const k of signs){
+    const z=gateZ+k*(passage/2+.0525)
+    put(gateX,z,.235,.105,H,H+2.85,sand,true)
+    for(const h of [.04,.26,2.5,2.7])
+      put(gateX,z,.28,.105,H+h,H+h+.065,ochre)
+  }
+  put(gateX,gateZ,.235,2.08,H+2.85,H+4.4,ochre,true)
+  put(gateX,gateZ,.31,2.08,H+2.86,H+2.96,lime)
+  // Close the unsupported 85 cm lip where the wider print room ended
+  // over empty space to the left of the landing.
+  for(const [a,b] of [[-9.5,axis-printSpan/2],[axis+printSpan/2,-5.6]]){
+    put((a+b)/2,-2.6,b-a,.19,H,H+2.85,sand,true)
+    put((a+b)/2,-2.6,b-a,.22,H+.11,H+.21,ochre)
+  }
   put(-7.55,-2.6,3.9,.19,H+2.85,H+4.4,ochre,true)
   for(const [x,z,w,d] of [[0,-9.4,19,.2],[-9.5,-6,.2,6.8],[9.5,0,.2,18.8],[1.95,9.4,15.1,.2]])
     put(x,z,w,d,H,H+4.49,lime,true)
+  // Six cabinet lights with a dark timber frame, folded textiles on
+  // the lower shelf and hanging brocade behind the skirt silhouettes.
+  // https://reassuring-breeze-03b7dee7bc.media.strapiapp.com/DSC_09687_ceaddb9ec0.jpg
+  // https://www.mapsofindia.com/maps/rajasthan/images/city-palace/Royal-clothes-on-display-inside-Mubarak-Mahal.jpg
+  // Historic display composition, interpreted within the existing case run.
   // Warm teak cabinets and separately glazed faces. The examples are
   // interpretive flared garments, sashes and hand-block print studies.
   for(const x of [-2.9,1.9,6.7]){
     put(x,-8.42,4.69,1.61,H,H+.55,teak,true)
     put(x,-9.19,4.69,.1,H+.55,H+3.19,teak,true)
-    put(x,-7.65,4.69,.045,H+.55,H+3.19,'glass',true)
-    put(x,-8.42,4.7,1.61,H+3.19,H+3.38,teak,true)
+    put(x,-8.42,4.69,1.61,H+3.19,H+3.38,teak,true)
     for(let k=-1;k<=1;k++)put(x+k*2.31,-7.61,.09,.12,H+.52,H+3.23,teak,true)
     for(const k of signs){
-      const a=x+k*1.12,tint=k===1?red:indigo
-      for(let j=0;j<11;j++)put(a,-8.41,1.43-j*.088,.52,H+.73+j*.1,H+.83+j*.1,j%5?tint:brass)
-      put(a,-8.41,.56,.35,H+1.83,H+2.49,tint)
-      put(a,-8.41,1.27,.36,H+2.25,H+2.48,tint)
-      put(a,-8.19,.05,.05,H+1.81,H+2.49,brass)
+      const a=x+k*1.155
+      put(a,-7.65,2.22,.03,H+.55,H+3.19,'glass',true)
+      for(let i=0;i<3;i++){
+        const z=-7.98-i*.012
+        put(a-.59,z,.78-i*.05,.41,H+.55+i*.065,H+.615+i*.065,[indigo,ochre,red][i])
+        put(a-.59,z+.207,.73-i*.05,.008,H+.57+i*.065,H+.59+i*.065,brass)
+      }
+      put(a+.41,-8.42,.92,.74,H+.55,H+.71,sand)
     }
     put(x,-8.37,4.3,.31,H+3.11,H+3.17,LANTERN)
     lights.push([x,H+2.99,-8.1])
   }
   for(let j=0;j<3;j++){
     const z=-4-j*1.9
-    put(-9.21,z,.46,1.82,H+.24,H+2.93,teak,true)
+    put(-9.21,z,.46,1.82,H,H+2.93,teak,true)
     put(-8.95,z,.07,1.61,H+.48,H+2.73,j===1?indigo:lime)
     // Printed swatches are drawn separately, behind the protective pane.
     put(-8.79,z,.04,1.8,H+.27,H+2.91,'glass',true)
   }
   put(2.7,3.9,6.48,2.38,H,H+.78,teak,true)
-  put(2.7,3.9,6.46,2.36,H+.78,H+1.53,'glass',true)
-  for(let i=0;i<7;i++)put(i*.86+.05,3.9,.75,1.86,H+.8,H+.92,[indigo,ochre,red][i%3])
+  // Separate thin panes so the folded textiles are not buried in a
+  // transparent block. A closed volume keeps the existing guard and map.
+  blocks.push({x:2.7,z:3.9,w:6.46,d:2.36,lo:H+.78,hi:H+1.53})
+  put(2.7,3.9,6.46,2.36,H+1.504,H+1.53,'glass')
+  for(const k of signs){
+    put(2.7,3.9+k*1.167,6.46,.026,H+.78,H+1.504,'glass')
+    put(2.7+k*3.217,3.9,.026,2.308,H+.78,H+1.504,'glass')
+    for(const j of signs)put(2.7+k*3.2,3.9+j*1.15,.064,.064,H+.78,H+1.53,teak)
+  }
+  for(let i=0;i<7;i++)put(i*.86+.05,3.9,.75,1.86,H+.78,H+.92,[indigo,ochre,red][i%3])
   put(2,-3,2.78,.54,H+.38,H+.52,teak,true)
   for(const k of signs)put(2+k*1.08,-3,.12,.48,H,H+.38,brass,true)
   for(const [x,y,z] of [[axis,4,9.68],[axis,6.6,4],[axis,9,-1.4],[axis,9,-6],[2,9.1,1],[3,9,6]]){
@@ -176,7 +225,7 @@ function visit(world,local,front,rings){
     f.footprints.push({kind:'step',points:[[axis-1.23,z],[axis+1.23,z],[axis+1.23,z+.035],[axis-1.23,z+.035]]})
   }
   // Doorway audit in the open pose, including the two parked leaves.
-  const openPath=obstacles.concat(signs.map(k=>[axis+k*.98,0,sill-.49,.078,2.84,.98]))
+  const openPath=obstacles.concat(signs.map(k=>[axis+k*.98,0,sill+.49,.078,2.84,.98]))
   const reviewObstacles=()=>leaves.every(p=>p.group?.parent&&p.hit)?openPath:obstacles
   const inside=(x,z,ring)=>{
     let hit=false
@@ -207,7 +256,7 @@ function visit(world,local,front,rings){
     return {k,row}
   })
   function sync(p){
-    const a=-p.k*open*Math.PI/2
+    const a=p.k*open*Math.PI/2
     p.c=Math.cos(a);p.s=Math.sin(a)
     p.x=axis+p.k*(.98-.49*p.c);p.z=sill+p.k*.49*p.s
     // Map rows are local AABBs. Physical contacts retain the exact turn.
@@ -224,7 +273,7 @@ function visit(world,local,front,rings){
   function nearEntry(p){
     if(!p||!origin||floor==null)return false
     const [x,z]=local(p.x-origin.x,p.z-origin.z)
-    return Math.abs(x-axis)<2.75&&Math.abs(z-sill)<3.8&&Math.abs(p.y-origin.y-floor)<2.9
+    return Math.abs(x-axis)<2.75&&z>sill-3.8&&z<sill+4.78&&Math.abs(p.y-origin.y-floor)<2.9
   }
   function update(){
     const p=G.player?.pos
@@ -249,7 +298,7 @@ function visit(world,local,front,rings){
   }
   function vertex(x,z){
     const [u,v]=world(x,z)
-    return floor+(terrain(u,v)+.012-floor)*Math.max(0,(z-sill-.3)/(apron-.3))
+    return floor+(terrain(u,v)+.012-floor)*Math.max(0,(z-sill-1.02)/(apron-1.02))
   }
   const art={id,door,entryId:door.id,approach:apron,pitch:-.09,plans,
     tickEntry:update,wall(){},roof(){return false},splitContact:i=>i===front,
@@ -455,12 +504,17 @@ function visit(world,local,front,rings){
         swatch.position.set(-8.908,H+1.605,-4-j*1.9)
         root.add(swatch)
       }
+      const clearDress=mountDress585(T,root,H)
       const wood=new T.MeshStandardMaterial({color:red}),metal=new T.MeshStandardMaterial({color:brass})
+      // Dark inset panels and brass pulls. The infill is opaque as
+      // the photographs do not establish transparency on these doors.
+      const inset=new T.MeshStandardMaterial({color:0x373337,roughness:.76})
       for(const p of leaves){
         const group=p.group=new T.Group()
         group.position.set(axis+p.k*.98,0,sill)
         root.add(group)
         for(const [x,y,w,height,d,mat] of [[.49,1.42,.98,2.84,.078,wood],
+          [.49,.68,.71,.83,.083,inset],[.49,1.95,.71,1.33,.083,inset],
           [.84,1.22,.054,.31,.15,metal],[.49,.22,.93,.043,.106,metal],[.49,2.57,.93,.043,.106,metal]]){
           const mesh=new T.Mesh(geo,mat)
           mesh.position.set(-p.k*x,y,0)
@@ -479,10 +533,76 @@ function visit(world,local,front,rings){
         parent.removeEventListener('removed',retire)
         root.removeEventListener('removed',retire)
         for(const panel of sheets)panel.dispose()
+        clearDress()
         print.dispose();cloth.dispose()
         for(const p of leaves)if(p.group?.parent===root)p.group=null
-        geo.dispose();material.dispose();wood.dispose();metal.dispose()})
+        geo.dispose();material.dispose();wood.dispose();metal.dispose();inset.dispose()})
       return true
     }}
   return art
+}
+
+// Original woven pattern studies in one atlas, hung behind six glazed lights.
+// No collection image is loaded. UVs follow the folds around the waist.
+function mountDress585(T,root,H){
+  const sheet=document.createElement('canvas')
+  sheet.width=1536;sheet.height=512
+  const ctx=sheet.getContext('2d')
+  const dyes=['#dec392','#764828','#a06b35','#252843','#923e28','#ceb68e']
+  for(let i=0;i<6;i++){
+    ctx.save()
+    ctx.translate(i*256,0)
+    ctx.fillStyle=dyes[i];ctx.fillRect(0,0,256,512)
+    ctx.strokeStyle='#edc47b'
+    for(const n of [4,9,16,21])ctx.strokeRect(n,n,256-2*n,512-2*n)
+    for(let y=35;y<490;y+=26)for(let x=32;x<228;x+=24){
+      ctx.save();ctx.translate(x+(y%4===1?8:0),y)
+      ctx.beginPath()
+      if(i===3||i===1){
+        ctx.moveTo(0,-13);ctx.lineTo(0,13)
+        ctx.moveTo(-7,-7);ctx.lineTo(0,1);ctx.lineTo(7,-7)
+      }else for(let j=0;j<6;j++){
+        ctx.rotate(Math.PI/3);ctx.moveTo(0,0);ctx.quadraticCurveTo(5,-9,0,-9);ctx.lineTo(0,0)
+      }
+      ctx.stroke();ctx.restore()
+    }
+    ctx.fillStyle='#dba453';ctx.fillRect(0,451,256,6);ctx.fillRect(0,464,256,3)
+    ctx.restore()
+  }
+  const texture=new T.CanvasTexture(sheet)
+  texture.colorSpace=T.SRGBColorSpace
+  texture.anisotropy=4
+  const textile=new T.MeshStandardMaterial({map:texture,roughness:.83,side:T.DoubleSide})
+  const pos=[],uv=[],index=[]
+  function vertex(i,x,y,z,u,v){
+    pos.push(x,H+y,z)
+    uv.push((i+.008+.984*u)/6,.008+.984*v)
+  }
+  function strip(base,j){
+    const n=base+2*j
+    index.push(n,n+2,n+1,n+1,n+2,n+3)
+  }
+  for(let i=0;i<6;i++){
+    const x=[-2.9,1.9,6.7][i>>1]+(i%2?1:-1)*1.155
+    const first=pos.length/3
+    for(let j=0;j<=36;j++){
+      const u=j/36,z=-8.998+.024*Math.cos(j*Math.PI*.5)
+      vertex(i,x+2.12*(u-.5),1.06+.14*(i%3),z,u,0)
+      vertex(i,x+2.12*(u-.5),3.087,z,u,1)
+      if(j<36)strip(first,j)
+    }
+    const base=pos.length/3
+    for(let j=0;j<=72;j++){
+      const u=j/72,a=2*Math.PI*u,r=.58+.036*Math.cos(18*a)
+      vertex(i,x+.41+r*Math.sin(a),.72,-8.42+.81*r*Math.cos(a),u,0)
+      vertex(i,x+.41+.214*Math.sin(a),1.66+.19*(i%3),-8.42+.17*Math.cos(a),u,1)
+      if(j<72)strip(base,j)
+    }
+  }
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  geo.setIndex(index);geo.computeVertexNormals()
+  root.add(new T.Mesh(geo,textile))
+  return ()=>{geo.dispose();textile.dispose();texture.dispose()}
 }

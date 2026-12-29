@@ -36,7 +36,7 @@ import {churchFootprint} from './livingWater.js';
 // Keep their map-only geometry separate from building IDs and collisions.
 const baseOutlines=[unionRim,eshlemanRim].map(r=>({rim:[r.map(([u,v])=>unionSite(u,v))]}));
 baseOutlines.push(churchFootprint);
-import {atlas,locationKey,savedPosition,galleries,popularViewAt} from './atlas.js';
+import {atlas,arrivalTiles,locationKey,savedPosition,galleries,popularViewAt} from './atlas.js';
 import {authored} from './search.js';
 import {sampleSites} from './samples.js';
 import {gladeStart} from './projection.js';
@@ -813,6 +813,8 @@ async function build(coordinates){
     api.musicTravel++;
     api.musicDestination=region?.musicDistrict
       ? {kind:'district',name:region.musicDistrict,city:region[0],lat,lon} : null;
+    // Retire the previous HUD title before the new locality resolves.
+    if(!view?.resume)emit('area:departed',{id:'Earth',lat,lon,name});
     visits.announce(landmark||name,a,b,region,true,landmark?undefined:banner);
     // Only explicit map travel changes position. Museum results are
     // pedestrian approaches. The physical door owns the rest of the visit.
@@ -1707,6 +1709,8 @@ async function build(coordinates){
   const api={
     rainRoofs:{near:district.climb.near,revision:roads.habitatVersion},
     stairFooting,stairCameraLimit,supportedWalk:interior.supportedWalk,
+    arrivalTiles,
+    get arrivalCountry(){return visits.countryAt(...toLocal())},
     get arrivalName(){return landing?.name},
     get arrivalPending(){return !!landing?.waitUntil&&atLanding()},
     get belowCampus(){return interior.belowCampus},

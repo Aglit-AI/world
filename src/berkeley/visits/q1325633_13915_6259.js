@@ -28,6 +28,12 @@ export function covers(b,u,v,node){
   if(terrace(e,n,true)||node.userData.district.covers(e,n))return true;
   return x<85&&x>-132&&z<-41&&z>-157&&(x>=-95||z<-65)&&(x<-56||z>-136)&&(x<74||z>-105);
 }
+export function walkMap(ctx,x,z){
+  ctx.save();ctx.translate(x+1340.5,z+723);ctx.rotate(.221);
+  ctx.fillStyle='#654c2c';ctx.fillRect(-34.2,4.75,2.55,3.3);
+  ctx.fillStyle='#ffda4a';ctx.fillRect(-33.92,5.03,2,2.74);
+  ctx.restore();
+}
 export function paved(e,n,node){return terrace(e,n)||node.userData.district.paved(e,n)||Math.abs(e*c-n*s)<56&&e*s+n*c>-42&&e*s+n*c<76}
 export function contacts(plan,solids,origin,u,v,floor,node,district){
   const hill=node.userData.north;
@@ -62,6 +68,8 @@ export function sculpt(plan,coarse){
   // with the rest of the site, sampling the actual hillside under each bed.
   const root=new T.Group();root.rotation.y=-yaw;group.add(root);
   group.userData.district=buildDistrict(root,coarse);
+  group.userData.mapAt=(e,n,h)=>group.userData.district.mapAt?.(e,n,h);
+  group.userData.animateHall=(x,z)=>group.userData.district.follow?.(x-group.position.x,z-group.position.z);
   group.userData.surveyRings=plan.rings.concat(group.userData.district.rings);
   const hill=court(chollimaBronze(T,coarse));
   root.add(hill.root);

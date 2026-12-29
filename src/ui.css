@@ -1836,29 +1836,68 @@ dialog.angler button:last-child {background:transparent;color:#254254}
     linear-gradient(90deg,#dfedff12 1px,transparent 1px) center / 8vmin 8vmin,
     radial-gradient(ellipse at center,#305867,#14243e 75%);
 }
-.arrival-chart canvas {
-  position:absolute;width:144vmax;height:144vmax;opacity:.48;
-  mix-blend-mode:luminosity;mask-image:radial-gradient(circle,#000 10%,transparent 52%);
+.arrival-orb {
+  position:absolute;width:78vmin;height:78vmin;z-index:-2;
+  border-radius:50%;box-shadow:0 0 5vmin #71caf977;
+}
+.arrival-chart strong:empty {display:none}
+.await-orbit .arrival-globe {visibility:hidden}
+.arrival-chart.from-orbit {background:radial-gradient(ellipse at center,#244464,#081528 76%)}
+.arrival-chart.from-orbit .arrival-cloud {width:46%}
+#ui-root:has(.arrival-chart) .hud-prompt {visibility:hidden}
+.arrival-globe {
+  position:absolute;width:max(92vmin,68vmax);aspect-ratio:1;z-index:-2;
+  mask-image:radial-gradient(circle,#000 35%,transparent 70%);
+}
+.arrival-globe canvas,.arrival-tiles {position:absolute;inset:0;width:100%;height:100%;overflow:hidden}
+.arrival-tiles img {position:absolute;width:calc(50% + 1px);height:calc(50% + 1px);max-width:none}
+.arrival-cloud {
+  position:absolute;left:-4%;top:-12%;width:56%;height:124%;z-index:-1;
+  transform-origin:left center;opacity:.93;
+}
+.arrival-cloud.east {left:auto;right:-4%;scale:-1 1;transform-origin:center}
+.arrival-chart a {
+  position:absolute;bottom:max(8px,env(safe-area-inset-bottom));right:12px;
+  color:white;background:#10263ad9;font:500 12px/1.6 var(--f-body);padding:1px 6px;border-radius:4px;
 }
 .arrival-chart::before,.arrival-chart::after {
   content:"";position:absolute;width:40vmin;aspect-ratio:1;border-radius:50%;
-  border:1px solid #ffedb58c;
+  border:2px solid #fff2bc;box-shadow:0 0 0 1px #17395277;
 }
 .arrival-chart::before {width:24vmin;border-style:dashed;opacity:.56}
 .arrival-chart b {
-  width:16px;height:16px;transform:rotate(45deg);background:#fff3c3;
+  position:relative;width:20px;height:20px;transform:rotate(45deg);background:#ffba47;
   border:3px solid #264556;box-shadow:0 0 0 1px #ffe6a6,0 0 24px #ffdc85;
 }
 .arrival-chart strong {
   position:absolute;top:calc(50% + 22vmin);max-width:76%;text-align:center;text-wrap:balance;overflow-wrap:anywhere;
   font:600 clamp(18px,4vmin,34px)/1.2 Sora,var(--f-body);
-  color:#fff8ea;text-shadow:0 2px 8px #09172b;
+  color:#fff8ea;background:#112b42eb;border:1px solid #efd89a;border-radius:1em;padding:.42em .88em;box-shadow:0 4px 24px #1235;
 }
 @media (prefers-reduced-motion:no-preference) {
-  .arrival-chart canvas {animation:arrival-zoom 8s ease-out both}
+  .arrival-globe {animation:arrival-zoom 3s ease-out both}
+  .from-orbit .arrival-globe {animation:arrival-detail 3s ease-out both}
+  .arrival-orb {animation:arrival-descent 2.35s both}
+  .from-orbit .arrival-cloud {animation-delay:.6s}
+  .arrival-cloud {animation:arrival-drift 6s cubic-bezier(.2,.7,.25,1) both}
+  .arrival-cloud.east {animation-duration:7s}
   .arrival-chart::after {animation:arrival-wave 2.4s ease-out infinite}
 }
-@keyframes arrival-zoom {from {transform:scale(.8)}}
+@keyframes arrival-zoom {from {transform:scale(.68)} to {transform:scale(1.24)}}
+@keyframes arrival-descent {
+  0% {transform:scale(.86);animation-timing-function:cubic-bezier(.48,.04,.85,.54)}
+  58% {transform:scale(1.8);opacity:1}
+  92%,100% {transform:scale(5);opacity:0}
+}
+@keyframes arrival-detail {
+  0%,44% {transform:scale(.28);opacity:0}
+  69% {opacity:1}
+  100% {transform:scale(1.26);opacity:1}
+}
+@keyframes arrival-drift {
+  from {transform:translate(6%,3%)}
+  to {transform:translate(-32%,-7%)}
+}
 @keyframes arrival-wave {
   from {transform:scale(.12);opacity:0}
   20% {opacity:1}

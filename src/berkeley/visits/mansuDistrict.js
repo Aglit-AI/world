@@ -61,6 +61,8 @@ import * as taedongSail from './taedongSail.js';
 import * as youthOpenAir from './youthOpenAir.js';
 import * as paekHall from './paekHall.js';
 import * as samjiyonTheatre from './samjiyonTheatre.js';
+import * as goldLane from './osm12788417562_13915_6260.js';
+import * as rungraRollerPark from './rungraRollerPark.js';
 import * as tongamGate from './tongamGate.js';
 import * as gate from './chilsongGate.js';
 import * as theatre from './moranbongTheatre.js';
@@ -110,10 +112,12 @@ export function buildDistrict(root,coarse){
   const westSites=[ryugyongHotel,hwanggumbolMetro,pothongStore,pothongStadium,changgwangHotel,changgwangHealth];
   const southSites=[haebangsanHotel,taedonggangHotel,pyongyangShop,taedongWestBank];
   const eastBank=[jucheSouthBank,andaeriQuay,taedongDiplomaticClub,jucheApartments,taedongSail];
-  const innerSites=[youthOpenAir,paekHall,samjiyonTheatre,tongamGate];
+  const innerSites=[goldLane,rungraRollerPark,youthOpenAir,paekHall,samjiyonTheatre,tongamGate];
   const modules=[...innerSites,...eastBank,...southSites,...westSites,warMuseum,puebloQuay,culturePalace,ryugyongArena,konsolMetro,pothongIce,friendshipTower,kaesonPark,kaesonMetro,moranStadium,pubyokPavilion,hyonmuGate,juchePark,ryugyongHealth,jucheTower,okryuBank,flowerExhibition,eastPyongyangTheatre,squareTribune,historyMuseum,koreanArtMuseum,squareSouth,squareNorth,kaesonArch,taedongmunPark,pothongGate,studyHouse,ryongwangWalk,taedongGate,ulmilPavilion,mansudaeArtTheatre,mansudaeFountains,pond,west,lookout,lotus,sunginHalls,{...sinwonPark,probes:[[-742,-64],[-715,-52],[-697,-24],[-721,40]]},taedongCinema,aeryonPavilion,gate,theatre,people,store,liberation,riverside,pavilion,fountains];
   const active=new Map(),rings=[],bounds=[];
   return {rings,
+    follow(e,n){active.get(goldLane)?.follow(e,n)},
+    mapAt(e,n,h){return active.get(goldLane)?.mapAt?.(e,n,h)},
     // Retain an extra band behind the walker. A stop at the load edge
     // must not repeatedly discard and rebuild the street and map.
     select(e,n,retire){
@@ -271,6 +275,7 @@ export function buildDistrict(root,coarse){
         for(const [x,z,w,d,angle,lo,hi] of part.blocks){
           solids.add(box(origin.x+u+x,origin.z+v+z,w*.5,d*.5,angle,base+lo,base+hi,'wall',{noGrip:true}));
         }
+        part.connect?.(solids,origin.x+u,origin.z+v,base);
         if(!module.garden)continue;
         const stamp=module.probes.map(p=>ground(...p)).join('/');
         if(part.revision===stamp)continue;

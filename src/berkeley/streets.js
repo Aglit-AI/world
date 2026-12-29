@@ -15,6 +15,7 @@ import {cemeteryAt,cemeteryPlots} from './cemetery.js';
 import {treeClearance} from './treeSpace.js';
 import {inventoryTrees} from './plantIdentity.js';
 import {plantRadius} from './plants.js';
+import {woodlandBlock} from './visits/pyongyangWoods.js';
 import {hillPlanting} from './visits/moranWoodland.js';
 import {mappedTreeKind,mergePlanting} from './planting.js';
 import {placeRoadSigns} from './roadSigns.js';
@@ -662,6 +663,11 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,caltr
     if(kind!=='stone'&&kind!=='rust'&&!(surface.red&&['scrub','sand',''].includes(kind)))continue;
     const x=x0+u*span,z=z0+v*span,data=at(x,z);
     if(campus(x,z)||data.houses.some(h=>inside(x,z,h.rim[0]))||data.rails.some(([a,b])=>Math.hypot(x-a,z-b)<5)||data.roads.some(([a,b,,,w])=>Math.hypot(x-a,z-b)<w*.5+3))continue;
+    if(column===13915&&row===6259){
+      // Mapped stone here is the paved plaza, not loose outcrops.
+      const a=(u-.156024889)*1900.023-1191.7,b=(v-.738752705)*1900.023-281.3;
+      if(Math.abs(.95552*b-.29492*a)<59&&Math.abs(.95552*a+.29492*b-27.5)<87)continue;
+    }
     data.sites.push({kind:'outcrop',x,z,red:surface.red,slopeOnly:kind!=='stone'&&kind!=='rust',seed});
   }
   return {cells,names,features,mask:surface,applyParcels,treeFits:treeClearance(footprints(cells),inside)};
@@ -743,6 +749,14 @@ export function streets(scene,ground,inside,build,refresh,frame){
           if(Math.abs(.392*(a-637.79)-.92*(b+768.14))<5.5&&
              Math.abs(.92*(a-637.79)+.392*(b+768.14))<3.8)return true;
         }
+        // Gold Lane, OSM 12788417562 and 30967120 frontage.
+        if(a>1270&&a<1390&&b>668&&b<809){
+          const x=.97568*(a-1340.5)+.21921*(b-723),z=.97568*(b-723)-.21921*(a-1340.5);
+          if(x>=-33.7&&x<33.5&&z> -34&&z<54.6||x>=-40&&x< -5.3&&z>=47&&z<73.5)return true;
+        }
+        // Rental building on the west side of the outdoor roller park.
+        if(Math.abs(.97457*(a-1183)+.22408*(b-498))<7&&
+           Math.abs(.97457*(b-498)-.22408*(a-1183))<23)return true;
         // Ulmil: the second building source includes the entire open
         // stone terrace and stair as a windowed two-storey house.
         const dx=a-572.85,dz=b+1033.48;
@@ -1049,11 +1063,14 @@ export function streets(scene,ground,inside,build,refresh,frame){
         hillRows=hillPlanting(frame,(x,z)=>Math.floor(x/cell)+','+Math.floor(z/cell));
         hillX=frame.ox;hillZ=frame.oz;hillSpan=frame.span;
       }
-      const additions=hillRows.get(blockKey);
-      if(additions){
+      const [east,south]=frame.position(39.032178,125.75294);
+      const additions=hillRows.get(blockKey)||[];
+      const nearby=Math.abs(east)<14000&&Math.abs(south)<14000
+        ?woodlandBlock(east,south,blockKey,cell):[];
+      if(additions.length||nearby.length){
         // Preserve existing trees. Apply all ordinary street and building
         // checks below, even inside a mapped woodland.
-        candidates=candidates.concat(additions.filter(([x,z,habitat])=>
+        candidates=candidates.concat(additions.concat(nearby).filter(([x,z,habitat])=>
           !candidates.some(([a,b])=>(a-x)**2+(b-z)**2<(habitat==='wood'?25:1.5))));
       }
     }
@@ -1769,6 +1786,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
     roadEnd?.(0);
     if(!airborne||now>=nextTraffic){
       traffic.update(x,z,blocks);
+      autos.service.crossings=traffic.crossings;
       autos.update(x,z,blocks,generation,traffic.paused,frame.home&&campus(x,z));
       nextTraffic=now+80;
     }
@@ -2101,6 +2119,16 @@ export function streets(scene,ground,inside,build,refresh,frame){
         if(frame.home&&k===churchCell)sites.push(churchSite);
         queries=checks;
         placePosts(paths,sites,parts,details.roadside.get(k),houses,inside,treeFits,frame);
+        // Rungra has purpose-built multi-head standards at the track.
+        // Preserve street lamps outside the fence and all other furniture.
+        if(!frame.home&&sites.some(site=>site.kind==='lamp')){
+          const [mx,mz]=frame.position(39.032178,125.75294);
+          sites=sites.filter(site=>{
+            if(site.kind!=='lamp')return true;
+            const e=site.x-mx-1233,n=site.z-mz-446;
+            return Math.abs(.97457*e+.22408*n)>32.5||Math.abs(.97457*n-.22408*e)>83;
+          });
+        }
         mappedWalks(paths,frame,k,cell,details.roadside);
         group.userData.draws=captureDraws(preview,true,()=>{
           art.placeRoadSigns(frame,k,key,sites,mapParts,houses,inside);
@@ -2108,6 +2136,11 @@ export function streets(scene,ground,inside,build,refresh,frame){
           if(furniture)art.placeFurniture(paths,sites,furniture,houses,inside,treeFits,surface);
           baseCandidates=reuse?previous.baseCandidates:photo.plant(k,cell,parts.flatMap(p=>p.trees),houses,rails.length?paths.concat(rails):paths,plantable);
           candidates=mergePlanting(baseCandidates,details.planting.get(k));
+          // Road furniture is placed after house clearance. Keep its
+          // anchors outside the same passenger corridor as the planting.
+          if(traffic.caltrain)sites=sites.filter(p=>!Number.isFinite(p.x+p.z)||
+            !/lamp|sign|pole|light|bench|tree|hydrant/i.test((p.kind||'')+' '+(p.type||''))||
+            traffic.clearTrack(p.x,p.z,.85));
           trees=accepted(candidates,sites,k,parts);
           roadEnd?.(8);
           if(passing){

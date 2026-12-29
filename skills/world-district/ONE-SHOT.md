@@ -58,7 +58,7 @@ In one isolated Chrome tab open http://localhost:8801/src/guestQA.html?start=LAT
 
 Walk in from both sides of the street. Cross every public entrance both ways without a prompt. Check leaf travel, obstruction, reversal and closure. Strafe beside glass before entry, inside looking out and after exit by day and night. Walk every supported floor and stair both ways. Call each public lift, board, ride to every served stop, exit onto supported floors and ride back. Check the moving car, doors, collision, headroom, map level and return route. Verify seating, facilities and adjoining paths. Compare the rotating minimap and expanded map to each actual doorway, staircase and lift landing. Repeat after streaming out and back. Compare cold and warm arrivals and record stalls separately from missing geometry.
 
-Cold-load served ordinary and entry walls and interiors. Verify initialization, drawing helpers and pin types. Reopen adjacent plan. Prove each building and floor, lift button bounds and documented exhibits including aquariums.
+Follow [Check the served scene before handoff](SKILL.md#check-the-served-scene-before-handoff) in a real guest session. Check the console and distinctive geometry at the same cold and settled pose before giving credit. Record blocked checks separately. Cold-load served ordinary and entry walls and interiors. Verify initialization, drawing helpers and pin types. Reopen adjacent plan. Prove each building and floor, lift button bounds and documented exhibits including aquariums.
 
 Measure cold approach, crossing and return. Log peak frame, NPC creation, UI, draw, fetch, compile and unresolved times separately. Track elapsed minutes, first-pass defects, rework and verified playable buildings per hour.
 

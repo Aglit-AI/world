@@ -481,6 +481,7 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
   }
   function close(){
     if(signal.aborted) return;
+    emit('area:departed');
     abort.abort();manual.reset(); G.sys.space=null;
     G.focus=null;
     if(worldLabels) worldLabels.style.visibility=previousVisibility;
@@ -511,6 +512,10 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
     if(spawn&&body.id==='Earth'&&G.sys.real)return returnToWorld();
     nav.cancel();
     busy=true; refresh();
+    if(spawn||(!model&&link?.spawn&&!restored)){
+      emit('area:departed',{space:G.sys.space,id:body.id,name:site?.name||label(body),
+        lat:site?.lat,lon:site?.lon,pending:()=>busy});
+    }else if(model)emit('area:departed');
     try {
       const next=await globe(body,signal);
       if(signal.aborted) return dispose(next);
@@ -980,6 +985,7 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
   if(departing){
     model=departureModel.mesh;
   }
+  if(current.pin&&!link?.resume)emit('area:departed',{space:G.sys.space,name:t('space.map','Star map')});
   const initial=departing||current.pin?Promise.resolve(refresh()):travel(current,false,link?.place);
   function localCatalog(){
     if(localCatalog.ready===quarter()||Date.now()<localCatalog.retry)return;
