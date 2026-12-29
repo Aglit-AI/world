@@ -983,6 +983,19 @@ export function terrain(world,survey,invalidate,frame,lighting){
         y=T.MathUtils.lerp(y,level,blend);
       }
     }
+    // Ease the wooded footpath between the two striped crossings.
+    // The raw DEM puts most of its rise in the final eleven metres.
+    if(tile&&i===13915&&j===6259&&a>37&&a<47&&b>104&&b<111){
+      const e=(a-39.44237)*7.42196,d=(188.62069-b)*7.42196;
+      const dz=Math.abs(d-598);
+      if(e> -12&&e<52&&dz<19){
+        const bottom=surfaceValue(tile,108*256+38);
+        const upper=surfaceValue(tile,189*256+40)-21.97;
+        const grade=T.MathUtils.lerp(bottom,upper,T.MathUtils.clamp((e+2)/47,0,1));
+        const mix=(1-T.MathUtils.smoothstep(dz,6,19))*T.MathUtils.smoothstep(e,-12,-4)*(1-T.MathUtils.smoothstep(e,45,52));
+        y=T.MathUtils.lerp(y,grade,mix);
+      }
+    }
     // Mansu Hill. Keep the granite terrace on one DEM datum and blend
     // back into the hill beyond the museum and the lower approach.
     if((tile||localGrade!==undefined)&&i===13915&&j===6259&&a<83&&b>155&&b<225){

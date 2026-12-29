@@ -123,6 +123,7 @@ export function dressStudent(id,name,role,m,index,look){
       if(poppy)poppyFrames(K);
       else if(role==='fishing'||name==='Nia')K.flower(K.D(1.22,.79,.02),.022*K.E,'#fff5df');
       if(style==='curly')K.curls({n:38,size:.023,off:.018,keep:(a,t)=>t<.67||Math.cos(a)<-.25});
+      if(id==='jpl_iris')K.flower(K.D(1.22,.79,.02),.023*K.E,'#efac57');
       if(role==='dance'||style==='messy'||style==='spiky'){
         K.pair(.35,.46,.98,1.14,.027,{add:true,lift:.019,tip:.029});
         K.strand(-.52,.37,.32,.91,.038,{add:true,lift:.028,tip:.032});

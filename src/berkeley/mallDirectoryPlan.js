@@ -25,7 +25,7 @@ export function directoryPlan(site,back,query,player){
   // removing words that identify the shopping center.
   const key=fold(query),siteWords=new Set(fold([site.name,site.city,...site.aliases].join(' ')).split(' '));
   const terms=key.split(' ').filter(w=>w&&!siteWords.has(w));
-  const match=key&&(site.shops.find(s=>fold(s[1])===key)||
+  const match=site.selectedShop||key&&(site.shops.find(s=>fold(s[1])===key)||
     site.shops.find(s=>key.endsWith(' '+fold(s[1])))||
     (terms.length&&site.shops.find(s=>terms.every(w=>fold(s[1]).includes(w)))));
   const listings=site.listings||[];

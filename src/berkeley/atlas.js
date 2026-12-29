@@ -277,7 +277,10 @@ for(const [id,other] of [['delhi-iltutmish','delhi-quwwat'],['itza-court','itza-
   const stop=extraVisits.find(p=>p.areaId===other);
   if(stop)companionWalks.set(id,stop);
 }
+// Follow the pedestrian plaza southeast to the historic portal, clear of the vehicle gap.
+const jaffaGate=walk('jerusalem-jaffa-gate','Jerusalem · Jaffa Gate',[31.776718,35.227433],[31.7766282,35.2275435],-.14);
 const areaWalks=[
+  ['jerusalem',jaffaGate],
   ...taiwanPlaces.map(stop=>[stop.city,stop]),
   ['machu-picchu',routeWalk(machuPicchu.siteId,machuPicchu.name,machuPicchu)],
   ...monumentWalks,
@@ -1653,7 +1656,8 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     const listed=searchPlaces.filter(p=>p.buildingId&&words.every(w=>p.key.includes(w)));
     // USC already has an authored Bovard route. These two walks have no
     // separate search route, so retain them even outside the Popular list.
-    const cityStart=pyongyangQuery(key)?mansudaeWalk:sfQuery(key)?sfStart:
+    const cityStart=['jerusalem','jaffa gate','jerusalem jaffa gate','jaffa gate jerusalem','שער יפו','ירושלים','باب الخليل','القدس'].includes(key)?jaffaGate:
+      pyongyangQuery(key)?mansudaeWalk:sfQuery(key)?sfStart:
       key.includes('valencia')&&terms.every(t=>fold(valencia.name).includes(t))?valencia:
       key.includes('battery')&&terms.every(t=>fold(battery.name).includes(t))?battery:null;
     // A nearby building centroid can be behind the facade. Prefer the
@@ -1679,6 +1683,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
       if(starts.includes(p))return true;
       if(approach&&(p===approach||p.key===key&&p.loc&&
         Math.hypot(p.loc[0]-approach.loc[0],p.loc[1]-approach.loc[1])<.006))return false;
+      if(cityStart===jaffaGate&&p.name==='Jerusalem')return false;
       if(cityStart===mansudaeWalk&&p.name?.startsWith('Mansudae Grand Monument Approach'))return false;
       if(sfStart&&cityStart===sfStart&&(p===office||p.name===office.name))return false;
       if(!listed.includes(p)&&p.loc&&listed.some(q=>sameArrival(p,q)))return false;
