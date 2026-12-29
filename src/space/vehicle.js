@@ -229,12 +229,12 @@ export function flightMotion(updateWake){
   return pose;
 }
 
-export function chaseView(ship){
+export function chaseView(){
   const stage=new T.Scene(),eye=new T.PerspectiveCamera(45,1,.1,1000);
   const sun=new T.DirectionalLight(0xfff4d8,2.25);sun.position.set(-5,8,4);
   const rim=new T.DirectionalLight(0x70caff,1.5);rim.position.set(5,1,-6);
   const fill=new T.HemisphereLight(0xe3f1ff,0x5d83aa,1.05),tint=new T.Color();
-  stage.add(sun,rim,fill,ship);
+  stage.add(sun,rim,fill);
   // Share the highlight between the painted hull and the fur without
   // another mesh or render pass. Ink outlines keep their original colour.
   const towards={value:new T.Vector3()},shine={value:new T.Color()};
@@ -271,8 +271,6 @@ export function chaseView(ship){
     if(toStar&&glow>0)towards.value.lerp(toStar,T.MathUtils.smoothstep(glow,0,.36)).normalize();
     rim.position.copy(towards.value);
     eye.aspect=aspect;eye.updateProjectionMatrix();
-    ship.position.copy(pose.position);ship.quaternion.copy(pose.rotation);
-    ship.userData.burn(pose.power,pose.time);
     if(bear){
       bear.position.copy(pose.saddle);
       bear.quaternion.copy(pose.animal);

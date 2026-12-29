@@ -22,7 +22,7 @@ import {giants,fillDestinations} from './destinations.js';
 import * as T from 'three';
 import {t,number} from '../i18n.js';
 import {distanceKm,compactKm} from '../distance.js';
-import {rocket,chaseView,advance,flightMotion} from './vehicle.js';
+import {chaseView,advance,flightMotion} from './vehicle.js';
 import {flightRider} from './walk.js';
 import {flightWake} from './wake.js';
 import {bearRocket} from './bear.js';
@@ -278,27 +278,24 @@ export async function departureModel(){
 export function launch(G,finish,direct=false,link=null,departureModel=null) {
   const ui=controls(), abort=new AbortController(), signal=abort.signal;
   const {scene,camera,pose,skyDome,light,ambient,lights}=departureModel?.flight||flightScene();
-  let ship,chase,bear,rider;
+  let chase,bear,rider;
   // Ascents keep the existing World mount. Build the distant chase rig
   // only if the rider actually needs it for another body or a route.
   function prepareChase(){
-    ship=rocket();chase=chaseView(ship);bear=bearRocket(G.world.outfits?.galactic_bear);
-    // World-style stepped light and dark ink silhouettes on the two foreground figures.
+    chase=chaseView();bear=bearRocket(G.world.outfits?.galactic_bear);
     const ink=new T.MeshBasicMaterial({color:INK,side:T.BackSide});
-    for(const figure of [ship,bear]){
-      const parts=[];
-      figure.traverse(m=>{if(m.isMesh&&m.material.isMeshStandardMaterial&&!m.material.transparent)parts.push(m);});
-      for(const m of parts){
-        const original=m.material;
-        // The game's global toon shader expects the main scene lighting rig.
-        // Keep secondary passes independent and preserve the painted ink edges.
-        m.material=new T.MeshLambertMaterial({color:original.color,
-          emissive:original.emissive.clone().add(original.color.clone().multiplyScalar(.105))});
-        original.dispose();
-        const edge=new T.Mesh(m.geometry,ink);
-        edge.scale.setScalar(figure===bear?1.032:1.018);
-        m.add(edge);
-      }
+    const parts=[];
+    bear.traverse(m=>{if(m.isMesh&&m.material.isMeshStandardMaterial&&!m.material.transparent)parts.push(m);});
+    for(const m of parts){
+      const original=m.material;
+      // The game's global toon shader expects the main scene lighting rig.
+      // Keep secondary passes independent and preserve the painted ink edges.
+      m.material=new T.MeshLambertMaterial({color:original.color,
+        emissive:original.emissive.clone().add(original.color.clone().multiplyScalar(.105))});
+      original.dispose();
+      const edge=new T.Mesh(m.geometry,ink);
+      edge.scale.setScalar(1.032);
+      m.add(edge);
     }
     chase.stage.add(bear);
   }
@@ -345,6 +342,18 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
   const air=atmosphere(G,bodies[0],observer,manual,departureModel?.layers);
   const showBearings=bearings(G,observer,label,signal);
   const study=observations(G,terrain,signal);
+  // Space handles input outside the normal ground interaction loop.
+  let lookedAfterLanding=false;
+  const board={kind:'spaceRide',prompt:'Ride',enabled:false,label:'',use(){
+    if(!board.enabled||G.focus!==board||!terrain.walking||G.uiHold||G.mode!=='play')return false;
+    return G.sys.mount.manage(spacePet,'ride');
+  }};
+  G.interactables.push(board);
+  signal.addEventListener('abort',()=>{
+    if(G.focus===board)G.focus=null;
+    const i=G.interactables.indexOf(board);
+    if(i>=0)G.interactables.splice(i,1);
+  },{once:true});
   const nav=navigation(G,observer,terrain,signal,label,body=>{
     // The camera is already at the rendered viewpoint, including after
     // inspecting a body from Maps. Continue from it without a relocation.
@@ -418,7 +427,6 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
     piloting=true;
     attitude.setFromQuaternion(camera.quaternion,'YXZ');
     yaw=attitude.y;pitch=attitude.x;roll=attitude.z;
-    if(terrain.walking&&G.player.ride?.rocket)G.sys.mount?.dismount();
   }
   if(current.pin&&restored){restoreView(restored);restored=null;}
   function linkView(){
@@ -494,7 +502,7 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
     lastClock=performance.now()+4000;
   }
   function ensureRide(){
-    if(!G.player.ride?.space)G.sys.mount?.rideVehicle(rocket,'rocket');
+    if(!G.player.ride?.space)G.sys.mount?.manage(spacePet,'ride');
     if(G.player.ride?.space)G.player.ride.takingOff=false;
   }
   async function travel(body,spawn=false,site=null) {
@@ -586,6 +594,8 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
   }
   function input(dt){
     const it=G.intent;
+    if(terrain.walking&&it.lookY)lookedAfterLanding=true;
+    if(it.interact&&G.focus===board){board.use();return;}
     if(study.input(it))return;
     nav.input(it);
     motion.boost=it.boost;
@@ -790,7 +800,11 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
           attitude.setFromQuaternion(camera.quaternion,'YXZ');yaw=attitude.y;pitch=attitude.x;roll=attitude.z;
           if(terrain.walking&&!wasWalking)milestone=terrain.body.id==='Moon'?'moonwalker':terrain.body.id==='Mars'?'martian':null;
         }
-        if(terrain.walking&&!wasWalking&&G.player.ride?.rocket)G.sys.mount.dismount();
+        if(terrain.walking&&!wasWalking){
+          lookedAfterLanding=false;
+          G.sys.mount?.dismount();
+          if(!summoned())G.sys.mount?.manage(spacePet,'summon');
+        }
         wasWalking=terrain.walking;
         if(before!==motion.near)refresh();
         if(G.sys.real&&!air.active&&motion.near?.id==='Earth'&&
@@ -859,6 +873,15 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
       terrain.walking||((focus===subject||!focus&&terrain.body===subject)&&
         observer.distanceTo(position(subject,date))<(subject.type==='hole'?25:7)*subject.radius));
     nav.offer(!model||busy||flight||feature||inspect?null:piloting?focus:current,date);
+    // Look down to inspect the ground. At normal walking pitch offer the bear.
+    if(G.focus===board)G.focus=null;
+    board.enabled=terrain.walking&&!G.player.ride?.space&&!!G.sys.mount&&!busy&&!flight&&
+      !nav.target&&!G.uiHold&&G.mode==='play'&&
+      (!lookedAfterLanding||normal.set(0,0,-1).applyQuaternion(camera.quaternion).dot(terrain.up)>-.55);
+    if(board.enabled){
+      board.label=G.world.stable?.names?.[spacePet]||t('pets.bear','Galactic Bear');
+      G.focus=board;
+    }
     study.offer(camera,model&&(piloting||inspect)&&!busy&&!flight&&!nav.target,inspect?subject:null,factor);
     if(air.active){
       if(air.render(renderer,world,eye,scene,camera,dt,date,bodies[1],pose,direct,current===bodies[0]?model:manual.meshes.get(bodies[0])))return;
@@ -866,7 +889,6 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
     if(!chase)prepareChase();
     bear.visible=!!summoned();
     const riding=bear.visible&&G.player.ride?.space&&!G.player.ride.rocket;
-    ship.visible=!riding;
 
     if(bear.visible&&!riding){
       bear.position.copy(pose.companion);
@@ -874,9 +896,9 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
       bear.userData.animate(pose.time,pose.power);
     }
     if(riding)rider??=flightRider(bear);
-    // Keep the feature alive during an inspection. The ship, navigation
+    // Keep the feature alive during an inspection. Navigation
     // and physics remain paused with every other Examine dialogue.
-    if(terrain.draw(renderer,camera,solarDt,ship,bear,riding,chase,rider,pose))return;
+    if(terrain.draw(renderer,camera,solarDt,bear,riding,chase,rider,pose))return;
     // A luminous disc fills more of the hull's sky throughout approach.
     const glow=photosphere(terrain.body)?Math.pow(terrain.body.radius/
       (terrain.body.radius+Math.max(0,terrain.height)),2):0;
@@ -903,10 +925,6 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
     get navigating(){return !!nav.target||nav.holding;},
     get canDescend(){return canDescend();},
     get earthMap(){return earthMap;},
-    rideRocket(){
-      G.sys.mount?.rideVehicle(rocket,'rocket');
-      if(terrain.walking&&G.player.ride?.rocket)G.player.ride.takingOff=true;
-    },
     get elevation(){return air.active?air.elevation:undefined;},
 
     get airborne(){return !terrain.walking;},

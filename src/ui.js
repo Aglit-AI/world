@@ -2323,9 +2323,7 @@ function equipmentButtons() {
   const sub = G.sys.real ? '<button class="bag-bike" data-act="submarine">' +
     '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#346e78" d="M2 20l10 5v5L2 36zM19 20V9h10v5h-5v6z"/><rect x="8" y="17" width="38" height="21" rx="11" fill="#f6bd48" stroke="#294855" stroke-width="2"/><circle cx="33" cy="27" r="7" fill="#31687c"/><circle cx="18" cy="27" r="3" fill="#31687c"/></svg>' +
     msg('dive.sub','Submarine') + '<span>' + (G.sys.real.underwater ? (G.sys.real.underwater.sub ? msg('dive.swim','Swim') : msg('dive.drive','Drive')) : msg('dive.sites','Dive sites')) + '</span></button>' : '';
-  const rocket = wet&&!G.sys.space?'':'<button class="bag-bike" data-act="rocket"><svg viewBox="0 0 48 48" aria-hidden="true"><g transform="rotate(38 24 24)"><path fill="#e68343" d="M17 23L7 37l12-3 5 12 5-12 12 3-10-14z"/><path fill="#fff6df" stroke="#294855" stroke-width="2" d="M24 2Q10 14 18 34h12Q38 14 24 2Z"/><circle cx="24" cy="19" r="5" fill="#357491"/></g></svg>' +
-    msg('space.ship','Rocket ship') + '<span>' + (G.sys.space && G.player.ride?.rocket ? msg('space.exit','Return to World') : G.player.ride?.rocket ? msg('bag.dismount','Dismount') : msg('bag.ride','Ride')) + '</span></button>';
-  return ride+rocket+sub+car;
+  return ride+sub+car;
 }
 export function petEquipment(close) {
   const bar=el('div','pet-equipment',equipmentButtons());
@@ -2396,37 +2394,21 @@ function leaveEquipment(close){
   if(typeof close==='function')close();
   else resumeGame();
 }
-async function useVehicle(id,origin,close){
-  if(!origin||origin.disabled||!G.sys.mount)return;
-  if(G.sys.space){
-    if(id==='rocket'){
-      const space=G.sys.space;
-      leaveEquipment(close);
-      if(!G.player.ride?.rocket)space.rideRocket();
-      else space.returnToWorld();
-    }
-    return;
-  }
-  if(G.player.ride?.[id]){leaveEquipment(close);G.sys.mount.dismount();return;}
+ACT.car=async (_,origin,close)=>{
+  if(!origin||origin.disabled||!G.sys.mount||G.sys.space)return;
+  if(G.player.ride?.car){leaveEquipment(close);G.sys.mount.dismount();return;}
   if(inWater(G))return;
   origin.disabled=true;
   try{
-    const car=id==='car'?(await import('./berkeley/cars.js')).playerCar:null;
-    const ship=car?null:await (await import('./space/vehicle.js')).readyRocket(G.three);
-    try{
-      if(!origin.isConnected||G.sys.space||inWater(G))return;
-      leaveEquipment(close);
-      G.sys.mount.rideVehicle(car||(()=>ship),id);
-    }finally{
-      if(ship&&!ship.parent)ship.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});
-    }
+    const {playerCar}=await import('./berkeley/cars.js');
+    if(!origin.isConnected||G.sys.space||inWater(G))return;
+    leaveEquipment(close);
+    G.sys.mount.rideVehicle(playerCar,'car');
   }catch(error){
     console.warn('[vehicle]',error);
     toast(t('space.failed','Download failed. Please try again.'),'info');
   }finally{origin.disabled=false;}
-}
-ACT.rocket=(_,button,close)=>useVehicle('rocket',button,close);
-ACT.car=(_,button,close)=>useVehicle('car',button,close);
+};
 ACT.submarine = (_,button,close) => {
   const sea=G.sys.real?.underwater;
   if(!sea){
