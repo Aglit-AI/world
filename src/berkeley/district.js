@@ -1,5 +1,6 @@
 import {fallbackRoof} from './houseDistricts.js';
 import {wheelerShell,wheelerContact} from './wheelerSouth.js';
+import {clinicFront} from './minorClinic.js';
 import {southHall} from './southHall.js';
 import {koretShell,koretContact} from './koretDoor.js';
 import {obrienSite,obrienEntry} from './obrienHall.js';
@@ -442,6 +443,43 @@ function drawHall(art,b,parent,signs){
   return true;
 }
 let california;
+// Low-rise fallback near Jianshe Road. Leave mapped colours, reviewed
+// sites, edited buildings and selected roof forms alone.
+function huzhouFinish(b,style){
+ if(frame.home||b.height>24||b.authored||b.edited||b.profile||b.part||b.lift||
+    b.name||b.heritage||b.east||b.protected||b.model||b.colour||b.tile||b.metadata?.roofMaterial||
+    b.styleInfo?.mode||b.campusArt||b.measured||b.houseDistrict||b.reviewedShell)return;
+ const [lat,lon]=frame.coords(b.x,b.z);
+ if(Math.abs(lat-30.860861)>.012||Math.abs(lon-120.103269)>.014)return;
+ const u=(lon-120.103269)*95557,v=(30.860861-lat)*111319;
+ if(Math.hypot((.726*u+.687*v)/1240,(.726*v-.687*u)/680)>1)return;
+ return {wall:['#ede7dc','#e1d9c9','#e4e2db','#d7d0c2'][style],
+         tile:['#494e50','#515350','#42494d','#64625e'][style],frame:'#543c2d'};
+}
+// Tier 4 only. Approximate Inari Shindo / back approach west of the shrine.
+// Street references https://inari.jp/trip/map02/ and https://nezameya.com/
+// No shop identity or per-parcel finish inferred. Reuse the existing seed.
+const inariTones=[
+  {wall:'#e5dfd1',tile:'#484b4d',frame:'#473329'},
+  {wall:'#d6c8b4',tile:'#575a5c',frame:'#50372a'},
+  {wall:'#efe9dd',tile:'#43464a',frame:'#3c302b'},
+  {wall:'#c8bbaa',tile:'#555452',frame:'#4b3930'}
+];
+function inariFinish(b){
+ if(frame.home||!b.front?.nearPath||!b.streetscape||b.name||b.kind||b.height>11||b.height<3||
+    b.size<30||b.size>300||b.rim.length!==1||b.design&&!['compact','urban','rowhouse'].includes(b.design)||
+    b.metadata||b.tagged||b.colour||b.tile||b.glass||b.shape||b.roofHeight||b.roofWarm||
+    b.nearCoat||b.nearTile||b.streetscape.nearbyHandmade||b.streetscape.brick||
+    b.styleInfo||b.authored||b.protected||b.detailTier<4||b.edited||b.profile||b.heritage||
+    b.east||b.campusArt||b.model||b.part||b.lift||b.tiered||b.stepped||b.measured||
+    b.surveyHeight||b.houseDistrict||b.reviewedShell||b.draw||b.entryId||b.residence||b.mappedEntry||
+    b.tenants?.length||b.outlets?.length||b.doorType||b.front?.entrance!=null)return;
+ const [lat,lon]=frame.coords(b.x,b.z);
+ if(!(lon>=135.76965&&lon<=135.7722&&
+      Math.abs(lat-34.96860+(lon-135.76965)*.30)<=.00047))return;
+ if(hasPlan(b))return;
+ return inariTones[(b.seed>>>7)&3];
+}
 function buildings(source=list,parent=architecture){
 const signs=[],batches=new Map();
 let i=0;
@@ -546,9 +584,12 @@ for(const original of source){
   const houseRoof=(b.houseDistrict||b.reviewedShell)&&home&&!surveyed&&!gallery&&!reviewed&&!academic&&
     !preserved(b)&&!hasPlan(b)&&(mode==='simple'||!b.houseDistrict&&b.reviewedShell&&mode==='flat'||mode==='street'&&
       ['hip','gable','pyramid'].includes(form?.kind))&&fallbackRoof(b,look.tile);
-  const coat=surveyed?surveyed.wall:b.colour||b.east?.wall||look.coat||(home?['#e6ddc9','#c6d3cf','#dad3c7','#ebd4b7'][style]:temple?'#f3d195':civic?'#d7c9ae':shrine?'#f8e9cf':b.profile?PAPER:tall?'#b5c4d5':guild?'#ffdfa5':[VILLAGE.plaster[0],'#ffd1a4','#f3e5cf','#eaa881'][style]);
-  const tile=surveyed?surveyed.roof:pref.tiles||b.tile||(b.part?coat:null)||b.heritage?.tile||b.east?.roof||houseRoof||look.tile||(home?['#58616b','#785c54','#6a6762','#a75a43'][style]:temple?'#326569':shrine?'#535577':pref.tiles||(b.profile?'#337b96':tall?'#515785':frames[style])),trim=PAPER;
-  const frame=look.frame||(tall?'#494569':guild?wood:'#795369');
+  const inari=index<0&&!gallery&&!reviewed&&!academic&&!simplePart&&!surveyed&&
+    pref.design==='auto'&&!pref.tiles&&pref.pitch===100&&inariFinish(b);
+  const hz=inari||!surveyed&&!reviewed&&!academic&&!gallery&&!temple&&!shrine&&!civic&&huzhouFinish(b,style);
+  const coat=surveyed?surveyed.wall:b.colour||b.east?.wall||hz?.wall||look.coat||(home?['#e6ddc9','#c6d3cf','#dad3c7','#ebd4b7'][style]:temple?'#f3d195':civic?'#d7c9ae':shrine?'#f8e9cf':b.profile?PAPER:tall?'#b5c4d5':guild?'#ffdfa5':[VILLAGE.plaster[0],'#ffd1a4','#f3e5cf','#eaa881'][style]);
+  const tile=surveyed?surveyed.roof:pref.tiles||b.tile||(b.part?coat:null)||b.heritage?.tile||b.east?.roof||houseRoof||hz?.tile||look.tile||(home?['#58616b','#785c54','#6a6762','#a75a43'][style]:temple?'#326569':shrine?'#535577':pref.tiles||(b.profile?'#337b96':tall?'#515785':frames[style])),trim=PAPER;
+  const frame=hz?.frame||look.frame||(tall?'#494569':guild?wood:'#795369');
   const cap=b.profile?Math.max(b.profile[3]+3,Math.min(...q.filter((_,i)=>i%3===1))):eave;
   const finish=surveyed?.finish??wallFinish(b,academic,index>=0&&survey.attributes?.[b.name]),startShell=g.v.length/3;
   const drawSurface=b.model?.originalShape&&b.model.triangles.length>=9*128?
@@ -611,6 +652,8 @@ for(const original of source){
   const ob=obSite&&obrienEntry(b,obSite,parent,offset,parent.userData.climb??=createStore(),ground,box);
   if(ob?.free)obrienWalk=ob.free;
   const glade=original.entry?.gladePair;
+  const clinic=original.entry?.clinic;
+  if(clinic)b.doors.push(original.entry);
   const havilandWest=academic?.haviland==='haviland'&&b.name==='Haviland Hall'&&
     b.x===-286&&b.z===-185.9&&b.rim[0].length===8&&!!offset;
   // City-owned like Jacobs. Rebuild only the shell contacts, keeping the
@@ -734,7 +777,15 @@ for(const original of source){
           inside(x-offset.x,z-offset.z,rim[0])
       }));
     }
-    store.add(climbBox(offset.x+x0+w/2,offset.z+z0+d/2,w/2,d/2,0,(ob||cal||valleyEntry||original.entry?.southRoom||b.campusArt?.interior||academic?.spec?.[0]==='moffitt'||academic?.spec?.[0]==='bancroft'||academic?.spec?.[0]==='wheeler')?top-.22:b.lift?offset.y+base:-Infinity,top,'roof',{...sample,footprint,boundary}));
+    // Clipped roofs may supply the enclosed interval in district metres.
+    // Keep sampleTop for the actual slope and apply the scene offset once.
+    const roofBounds=fitted?.clipped&&fitted.contactBounds;
+    const hasRoofBounds=roofBounds&&Number.isFinite(roofBounds.underside)&&
+      Number.isFinite(roofBounds.top)&&roofBounds.underside<roofBounds.top;
+    const defaultLow=(ob||cal||valleyEntry||clinic||original.entry?.southRoom||b.campusArt?.interior||academic?.spec?.[0]==='moffitt'||academic?.spec?.[0]==='bancroft'||academic?.spec?.[0]==='wheeler')?top-.22:b.lift?offset.y+base:-Infinity;
+    store.add(climbBox(offset.x+x0+w/2,offset.z+z0+d/2,w/2,d/2,0,
+      hasRoofBounds?offset.y+roofBounds.underside:defaultLow,hasRoofBounds?offset.y+roofBounds.top:top,
+      'roof',{...sample,footprint,boundary}));
   }
   if(gallery||reviewed){
     // Reviewed shells retain the survey collision ring. Use the studied
@@ -766,6 +817,7 @@ for(const original of source){
     const point=s=>[x+nx*front+nz*s*w/2,lo,z+nz*front-nx*s*w/2];
     glassSheet(point(-1),point(1),h);
   }
+  if(clinic)clinic.glaze(glazedBay);
   function glass(a,b,h,front){
     const dx=b[0]-a[0],dz=b[2]-a[2],w=Math.hypot(dx,dz);
     if(w<.01)return;
@@ -905,6 +957,7 @@ for(const original of source){
         townsendWall(b,{wall:Math.min(eave,wall),ground,box,quad,tri,light:LANTERN});
         return;
       }
+      if(clinic&&ring===rim[0]&&(i===4||i===5))return;
       if(automaticDesign&&b.name==='McLaughlin Hall'&&
          mclaughlin(b,{ring,i,sign,ground,box,tri,signs,glazedBay,light:LANTERN}))return;
       const height=Math.min(eave,wall)-base;
@@ -965,7 +1018,7 @@ for(const original of source){
          heritageWall(b,{x,z,u,v,l,sign,wall,base,levels,box,quad,tri,entry:i===b.entryEdge&&b.front?.entrance!=null,courtyard:ring!==rim[0],coat}))return;
       if(index<0&&(!b.lift||b.stepped)&&height<=32&&(!academic||academic.type==='apartments')&&
          !temple&&!shrine&&!civic&&!['court','hall','timber','limestone'].includes(b.design)&&!outlets.some(o=>o.front.i===i)&&
-         streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,glazedBay,glassSheet,returnPane:pane,light:LANTERN,sheet:g.frontage,coat,signs})){
+         streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,glazedBay,glassSheet,returnPane:pane,light:LANTERN,sheet:g.frontage,coat,signs,localFrame:inari?.frame})){
         return;
       }
       if(academic){
@@ -1290,6 +1343,11 @@ function approachBox(x,y,z,w,h,d,yaw,t,role){
   box(x,y,z,w,h,d,yaw,t,role);
 }
 const entranceGround=entranceSteps(list,ground,city,offset,(x,z)=>{g=group(x,z)},approachBox,quad,LANTERN,entranceSigns,compactGraphics);
+const clinicHost=offset&&list.find(b=>b.name==='Minor Hall Addition'&&b.x===237.8&&b.z===70.8);
+if(clinicHost){
+  city.userData.climb??=createStore();
+  clinicFront(city,clinicHost,ground,offset,gladeDoor);
+}
 const doeHost=list.find(b=>b.entry?.id==='cal-doe-main');
 if(doeHost)gladeDoor(city,doeHost.entry,doeHost.landing,offset);
 const southHost=list.find(b=>b.name==='South Hall'&&b.entry?.id==='cal-south-main'&&
@@ -1398,6 +1456,7 @@ const towerGround=campanileSteps(city,ground,offset,garden,m);
 const gladeSill=doeHost?.entry.gladePair;
 const walkingGround=(x,z,treads=false)=>california?.walk(x,z)??campusGrade(x,z,treads);
 const campusGrade=(x,z,treads)=>gladeSill&&gladeSill.passage(x,z)?doeHost.landing:
+  clinicHost?.entry?.gladePair?.passage(x,z)?clinicHost.landing:
   southHost?.entry.gladePair?.passage(x,z)?southHost.landing:
   engineeringHost?.entry.gladePair?.passage(x,z)?engineeringHost.landing:
   eastAsianSurface(x,z,roads?.campusWalk?.(x,z)??entranceGround(x,z,towerGround(x,z,treads),treads),treads);
@@ -1576,7 +1635,9 @@ for(const batch of bins.values()){
     mesh.name=rows===batch.boxes?'Facade structure':rows===batch.trim?'Facade trim':'Windows';
     let index=0;
     function write([x,y,z,w,h,d,r,c]){
-      dummy.position.set(x,y,z);dummy.rotation.y=r;dummy.scale.set(w,h,d);dummy.updateMatrix();
+      dummy.position.set(x,y,z);
+      if(dummy.rotation.y!==r)dummy.rotation.y=r;
+      dummy.scale.set(w,h,d);dummy.updateMatrix();
       mesh.setMatrixAt(index,dummy.matrix);
       if(material===paint)mesh.setColorAt(index,color(c));
       index++;
@@ -1632,8 +1693,8 @@ if(offset){
   // Only advance on an active campus view. A hidden district has no
   // outstanding timer to cancel on teleport or entry into Dream Land.
   let sortedX=Infinity,sortedZ=Infinity,gap=0;
-  function batch(){
-    const reach=compactGraphics?360+Math.max(0,viewHeight)*2:Infinity;
+  function batch(all=false){
+    const reach=!all&&compactGraphics?360+Math.max(0,viewHeight)*2:Infinity;
     // Distance can shrink by at most camera travel since the last scan.
     if(gap>reach+Math.hypot(viewX-sortedX,viewZ-sortedZ))return;
     let nearest=0,best=Infinity;
@@ -1671,7 +1732,10 @@ if(offset){
     if(!pending.length)resumeBuildings=null;
     return true;
   }
-  if(pending.length){resumeBuildings=batch;batch()}
+  if(location.origin==='http://localhost:8801'&&window.name==='world-guest-qa'&&window!==window.top&&
+     new URLSearchParams(location.search).get('loadArea')==='1'){
+    while(pending.length)batch(true);
+  }else if(pending.length){resumeBuildings=batch;batch()}
 }else rebuild();
 function platform({ring,seg,palo,stationPlatform},terrain){
   const ground=stationPlatform?stationPlatform.surface(terrain):terrain;
@@ -1734,15 +1798,15 @@ function frontagePosts(buildings){
   for(const post of posts)post.count=posts.length;
   return posts;
 }
-function block(parent,houses,segments,trees,sites,rails,key,cell){
+function block(parent,houses,segments,trees,sites,rails,key,cell,roadEnd){
  try{
-   drawBlock(parent,houses,segments,trees,sites,rails,key,cell);
+   drawBlock(parent,houses,segments,trees,sites,rails,key,cell,roadEnd);
  }finally{
    // A throw before bake/flush must not leak anything into the next block.
    bins.clear();g=null;roofs.discard();palms.discard();
  }
 }
-function drawBlock(parent,houses,segments,trees,sites,rails,key,cell){
+function drawBlock(parent,houses,segments,trees,sites,rails,key,cell,roadEnd){
 
  let cemetery=false;
  for(const site of sites){
@@ -1780,6 +1844,7 @@ function drawBlock(parent,houses,segments,trees,sites,rails,key,cell){
      }
    }else recreation(site,{box,quad,tri,put:roofs.put,ground,inside});
  }
+ roadEnd?.(9);
  const shells=universityPark(houses.filter(h=>!frame.surveyCovers?.(h)),frame,inside)
    .map(h=>footprint(universitySetback(h,frame,ground),ground));
  sharedWalls(shells);
@@ -1827,6 +1892,7 @@ function drawBlock(parent,houses,segments,trees,sites,rails,key,cell){
    }
  }
  forecourts(shells.filter(b=>b.styleInfo&&b.front&&!b.outlets.length).map(b=>b.front),shells,segments,roads.treeFits);
+ roadEnd?.(10);
  drawStreets(parent,segments,sites);
  streams(parent,sites,ground);
  const support=offset?(x,z,hx,hz,yaw,lo,top,tilt,height)=>{
@@ -1858,6 +1924,7 @@ function drawBlock(parent,houses,segments,trees,sites,rails,key,cell){
      return lat>37.2&&lat<38.2&&lon>-122.71&&lon< -121.8})()),
    burialGround:cemetery?(x,z)=>cemeteryAt(sites,inside,x,z):null};
  for(const r of rails){g=group(r[0],r[1]);track(r,kit)}
+ roadEnd?.(11);
  const grove=frame.home&&eucalyptusGrove(parent,key,cell,trees,shells,segments,sites,kit,roads,inside);
  if(cemetery)cemeteryMarkers(sites,grove?.shade||trees,shells,roads,inside,ground,(x,y,z,...rest)=>{
    g=group(x,z);box(x,y,z,...rest);
@@ -1870,11 +1937,16 @@ function drawBlock(parent,houses,segments,trees,sites,rails,key,cell){
  }
  palms.flush(parent);
  parent.userData.venues=shells.flatMap(b=>b.outlets.filter(o=>o.name).map(o=>[o.name,o.front.a,o.front.c,false,'shop']));
- buildings(shells,parent);bake(parent);
+ roadEnd?.(12);
+ buildings(shells,parent);
+ roadEnd?.(13);
+ bake(parent);
+ roadEnd?.(14);
 
  // Reuse the block-owned source array, not the heavyweight baked copies.
  field?.mounted(parent,houses,false);
  lighting.block(parent,shells,grove?.shade||trees,segments,sites,roads);
+ roadEnd?.(15);
  parent.userData.posts=frontagePosts(shells);
  // Retain only doorway data and the existing footprint for each mounted
  // block. Omit decorative upper parts, generic frontage pins and roof data.

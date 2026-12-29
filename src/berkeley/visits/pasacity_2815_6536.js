@@ -16,6 +16,7 @@
 import {handmade} from '../handmade.js'
 import {G} from '../../core.js'
 import {round} from '../../climb/solids.js'
+import {bindVisitSlab} from '../terrain.js'
 import {addBench} from '../../benches.js'
 
 const id='pasadena-city-hall',name='Pasadena City Hall'
@@ -44,8 +45,12 @@ export function apply(data,frame,key,i,j){
   if(!west||!east)return
   const W=U(551),A=U(606),B=U(681+63/123),E=U(689+72/148)
   const bays=[-4.42,0,4.42],radius=3.32,small=1.54,edge=6.32
+  // First floor, sheet 8: two pairs of freestanding piers under the tower.
+  // Preserve both portal widths. Return blocks stop short of the side aisles.
+  const wide=7.75,westHeight=7.4,from=W+3.4,to=A-5.35
+  const pierX=[.31,.51].map(t=>W+t*(A-W)),pierZ=radius+1
   const rooms=[
-    {id:'west',x:W,z:-radius,w:A-W,d:2*radius,name:'Grand concourse',kind:'hall'},
+    {id:'west',x:W,z:-wide,w:A-W,d:2*wide,name:'Grand concourse',kind:'hall'},
     {id:'garden',x:A,z:-10,w:B-A,d:20,name:'Fountain courtyard',kind:'room'},
     {id:'east',x:B,z:-edge,w:E-B,d:2*edge,name:'East arcade',kind:'hall'}]
   const doors=[[W,0,0,2*radius],[A,0,0,2*radius]]
@@ -53,7 +58,7 @@ export function apply(data,frame,key,i,j){
   const features=[{id:id+'-west',kind:'exit',x:W,z:0,name:'Garfield Avenue',publicEntry:true,outdoors:true,to:[]},
     {id:id+'-east',kind:'exit',x:E,z:-4.42,name:'East steps',publicEntry:true,outdoors:true,to:[]}]
   const footprints=[],obstacles=[]
-  const plans=[{building:id,id:'1',floorLabel:'First floor',partial:true,estimated:true,y:0,revision:1,
+  const plans=[{building:id,id:'1',floorLabel:'First floor',partial:true,estimated:true,y:0,revision:2,
     source:'https://ww2.cityofpasadena.net/2005%20agendas/Nov_14_05/7A1%20ATTACHMENT%20A%20PART%202.pdf#page=16',
     rooms,doors,features,footprints,windows:[],furniture:[],links:[]}]
   const items=[],seats=[]
@@ -63,10 +68,15 @@ export function apply(data,frame,key,i,j){
     footprints.push({kind,points:[[x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]]})
   }
   for(const k of signs){
+    const mid=k*(wide+radius)/2
+    item((W+from)/2,mid,from-W,wide-radius,westHeight,stone)
+    item((to+A)/2,mid,A-to,wide-radius,westHeight,stone)
+    item((from+to)/2,k*(wide-.1),to-from,.2,westHeight,stone)
+    for(const x of pierX)item(x,k*pierZ,1.88,2,westHeight,stone)
     item((B+E)/2,k*2.21,E-B,4.42-2*small,4.3,stone)
     item((B+E)/2,k*6.14,E-B,.36,4.3,stone)
     for(const x of [-10.8,11.5]){
-      item(x,k*8.7,2.52,.66,.52,shade,'furniture')
+      item(x,k*8.7,2.58,.72,.55,shade,'furniture')
       seats.push([x,k*8.7,k])
     }
   }
@@ -83,7 +93,8 @@ export function apply(data,frame,key,i,j){
     {dir:1,x:E,n:12,pitch:.37,half:6.84,landing:1.65,z:-4.42}]
   for(const p of paths)p.run=p.landing+(p.n-1)*p.pitch
   const onStair=(p,x,z)=>Math.abs(z)<=p.half&&(x-p.x)*p.dir>=0&&(x-p.x)*p.dir<=p.run
-  const roomAt=(x,z)=>rooms.find(r=>x>=r.x&&x<=r.x+r.w&&z>=r.z&&z<=r.z+r.d)
+  const inStone=(x,z)=>x<A&&items.some(q=>q.x<A&&Math.abs(x-q.x)<q.w/2&&Math.abs(z-q.z)<q.d/2)
+  const roomAt=(x,z)=>inStone(x,z)?undefined:rooms.find(r=>x>=r.x&&x<=r.x+r.w&&z>=r.z&&z<=r.z+r.d)
   function stair(p,x){
     const t=Math.max(0,(x-p.x)*p.dir-p.landing)
     return p.y-Math.min(p.n-1,Math.ceil(t/p.pitch))*p.rise
@@ -96,7 +107,7 @@ export function apply(data,frame,key,i,j){
   function attach(h,index){
     const p=paths[index],isEast=!!index,dir=p.dir
     const start=isEast?B:W,end=isEast?E:A,r=isEast?small:radius
-    const spring=isEast?2.55:7.4,arches=isEast?bays:[0]
+    const spring=isEast?2.55:westHeight,arches=isEast?bays:[0]
     const openings=isEast?Array.from({length:13},(_,i)=>(i-6)*4.42):arches
     const ring=h.rim[0],cuts=new Map()
     for(let n=0;n<ring.length;n++){
@@ -112,6 +123,7 @@ export function apply(data,frame,key,i,j){
     if(outer==null)return
     const door={x:ox+p.x,z:oz+p.z,normal:dir*Math.PI/2,length:2*r,primary:true}
     const lamps=isEast?bays.map(z=>[(B+E)/2,3.15,z]):[W+5,W+13.6,A-5].map(x=>[x,6.45,0])
+    if(!isEast)for(const k of signs)lamps.push([(pierX[0]+pierX[1])/2,4.85,k*5.95])
     function spans(cut,solid,opening){
       let last=cut.lo
       for(const z of openings){
@@ -159,7 +171,11 @@ export function apply(data,frame,key,i,j){
           store.add(round(ox+x+offset.x,oz+z+offset.z,.62,offset.y+base-.1,offset.y+base+1.67,'wall',{noGrip:true}))
         }
         store.add(round(ox+offset.x,oz+offset.z,1.14,offset.y+p.y,offset.y+p.y+5.85,'wall',{noGrip:true}))
-        for(const k of signs)put((W+A)/2,k*(radius+.1),A-W,.2,-2.4,spring)
+        for(const k of signs){
+          const z=k*(wide+radius)/2
+          slab((from+to)/2,z,to-from,wide-radius)
+          put((from+to)/2,z,to-from,wide-radius,spring,spring+.22)
+        }
         for(const [x,,z,w,height,d] of obstacles)if(Math.abs(z)<3.6&&Math.abs(x)<.1)put(x,z,w,d,0,height)
       }
       for(const q of items)if((q.x>=B)===isEast)put(q.x,q.z,q.w,q.d,0,q.h)
@@ -195,7 +211,15 @@ export function apply(data,frame,key,i,j){
       const root=new T.Group()
       root.position.set(ox,Y,oz);parent.add(root)
       const covers=G.sys.rainCovers??=new Map()
-      covers.set(root,[{x:(start+end)/2,z:0,w:end-start,t:2*(isEast?edge:r),bottom:-.22,top:top-Y}])
+      const depth=isEast?edge:r
+      const volumes=[{x:(start+end)/2,z:0,w:end-start,t:2*depth,bottom:-2.4,top:top-Y}]
+      const bands=[[start,end,-depth,depth]]
+      if(!isEast){
+        bands.push([from,to,-wide,wide])
+        volumes.push({x:(from+to)/2,z:0,w:to-from,t:2*wide,bottom:-2.4,top:spring+.22})
+      }
+      covers.set(root,volumes)
+      const release=bindVisitSlab(ground,parent,[ox,oz,1,0],bands)
       const materials=new Map(),geometries=new Map()
       function mesh(key,create,color,x,y,z,w,height,d,light=false,glass=false){
         if(!geometries.has(key))geometries.set(key,create())
@@ -209,7 +233,7 @@ export function apply(data,frame,key,i,j){
       const drum=(x,y,z,w,h,color,t=1)=>mesh('drum'+t,()=>new T.CylinderGeometry(.5*t,.5,1,32),color,x,y,z,w,h,w)
       const block=(x,y,z,w,h,d,color)=>box(ox+x,Y+y,oz+z,w,h,d,0,color)
       function floor(x,z,w,d,n,m,colors){
-        block(x,-1.02,z,w,1.96,d,shade)
+        block(x,-1.22,z,w,2.36,d,shade)
         for(let a=0;a<n;a++)for(let j=0;j<m;j++)
           block(x+w*((a+.5)/n-.5),-.02,z+d*((j+.5)/m-.5),w/n-.008,.04,d/m-.008,colors[(a+3*j+a*j)%colors.length])
       }
@@ -225,7 +249,10 @@ export function apply(data,frame,key,i,j){
           rail.rotation.z=-dir*Math.atan2(p.rise,p.pitch)
         }
       }
-      for(const q of items)if((q.x>=B)===isEast)block(q.x,q.h/2,q.z,q.w,q.h,q.d,q.color)
+      for(const q of items)if((q.x>=B)===isEast){
+        if(q.x>A&&q.x<B)block(q.x,.215,q.z,2.52,.43,.66,q.color)
+        else block(q.x,q.h/2,q.z,q.w,q.h,q.d,q.color)
+      }
       // Barrel soffits and recessed coffer panels. Local +Z is south.
       for(const z of openings){
         for(let j=0;j<24;j++){
@@ -253,8 +280,14 @@ export function apply(data,frame,key,i,j){
       }
       if(!isEast){
         for(const k of signs){
-          block((W+A)/2,spring/2,k*(radius+.1),A-W,spring,.2,stone)
-          for(const y of [.35,6.9,7.25])block((W+A)/2,y,k*radius,A-W,.18,.23,trim)
+          const side=k*(wide+radius)/2,middle=(from+to)/2
+          floor(middle,side,to-from,wide-radius,23,7,[tile,'#b37051','#a86446','#ba7955'])
+          block(middle,spring+.11,side,to-from,.22,wide-radius,stone)
+          for(const y of [.35,6.9,7.25]){
+            block(middle,y,k*(wide-.2),to-from,.18,.14,trim)
+            for(const x of pierX)block(x,y,k*pierZ,2.02,.18,2.12,trim)
+            for(const [l,h] of [[W,from],[to,A]])block((l+h)/2,y,k*radius,h-l,.18,.23,trim)
+          }
           for(const z of [4.24,5.88]){
             drum(W-.62,5.37,k*z,1.24,10.74,stone,.93)
             for(let n=0;n<18;n++)drum(W-.62,.82+n*.54,k*z,1.28,.08,trim)
@@ -285,7 +318,7 @@ export function apply(data,frame,key,i,j){
         ring(35.32,1.6,2,stone,.58);ring(37.51,.66,2.39,bronze,.18)
         floor((A+B)/2,0,B-A,20,24,14,['#d8bf95','#dfc79e','#d6bd94','#dcc69e'])
         for(const [x,z,k] of seats){
-          const matrix=new T.Matrix4().makeScale(2.52/2.78,1,1)
+          const matrix=new T.Matrix4().makeScale(2.58/2.78,.55/.52,1)
           if(k>0)matrix.premultiply(new T.Matrix4().makeRotationY(Math.PI))
           addBench(parent,matrix.setPosition(x+ox,Y,z+oz),origin)
           block(x,.49,z,2.58,.12,.72,trim)
@@ -557,18 +590,19 @@ export function apply(data,frame,key,i,j){
         })
       }
       for(const [x,y,z] of lamps){
-        const stem=spring+r-y
+        const stem=spring+(!isEast&&z!==0?0:r)-y
         drum(x,y+stem/2,z,.049,stem,bronze)
         for(const h of [-.38,.38])drum(x,y+h,z,.61,.13,bronze)
         mesh('glass',()=>new T.CylinderGeometry(.245,.245,.68,8),'#f3d69e',x,y,z,1,1,1,false,true)
         mesh('bulb',()=>new T.SphereGeometry(.14,12,8),'#fff0c2',x,y,z,1,1,1,true)
         const light=new T.PointLight(0xffdea3,isEast?15:55,isEast?6:12,2)
+        light.userData.lightSource=true;light.userData.glass=false
         light.position.set(x,y-.46,z);root.add(light)
       }
       const sentinel=geometries.get('bar')
       sentinel.addEventListener('dispose',function dispose(){
         sentinel.removeEventListener('dispose',dispose)
-        covers.delete(root)
+        covers.delete(root);release?.()
         for(const g of geometries.values())if(g!==sentinel)g.dispose()
         for(const m of materials.values())m.dispose()
       })
@@ -594,6 +628,7 @@ export function apply(data,frame,key,i,j){
         if(!isEast&&Math.hypot(Math.abs(x)-urnX,Math.abs(z)-urnZ)<.94)return true
         if(onStair(p,x,z))return (x-p.x)*dir>p.landing&&
           (isEast?Math.abs(z)<.38:Math.abs(Math.abs(z)-3.09)<.38)
+        if(inStone(x,z))return true
         if(roomAt(x,z)){
           if(Math.hypot(x,z)<basin+.32)return true
           return items.some(q=>Math.abs(x-q.x)<q.w/2+.32&&Math.abs(z-q.z)<q.d/2+.32)

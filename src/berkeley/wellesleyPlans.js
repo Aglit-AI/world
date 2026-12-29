@@ -20,15 +20,18 @@ export const wangFurniture=[counter,[-4.2,-3.8,.36,.42],[4.2,-3.8,.36,.42],
 export const wangObstacles=wangFurniture.map(([x,z,w,d])=>[x,0,z,w,1.1,d]);
 // The Aug 2026 access map places Terrace Lawn west of the building.
 // The bistro exit opens onto the terrace on the south elevation.
-export const plans=[{building:mapId,revision:6,partial:true,estimated:true,id:'1',y:0,
- floorLabel:'Terrace Level',furniture:wangFurniture,
+// Sheet 04, movable seating at the glazed edge. Keep the bar aisle
+// and the 3.15 m public opening clear. Chair positions estimated.
+export const windowChairs=[[3.45,-1.45,.48,.48],[5.55,-1.45,.48,.48]];
+export const plans=[{building:mapId,revision:7,partial:true,estimated:true,id:'1',y:0,
+ floorLabel:'Terrace Level',furniture:[...wangFurniture,...windowChairs],
  windows:southLights.map(([a,b])=>({x:(a+b)/2,z:0,width:b-a})),
  rooms:[{x:-6.3,z:-southDepth,w:12.6,d:southDepth,name:'Punch’s Alley',kind:'room'}],
  doors:[[entryX,0,halfDoor*2,0]],
  features:[
   {kind:'exit',name:'South terrace',publicEntry:true,x:entryX,z:0,outdoors:true,to:[]},
   {kind:'service',name:'Bistro counter',x:1.08,z:counter[1]+counter[3]/2+.65,to:[]},
-  {kind:'service',name:'Window table',x:3.26,z:-1.42,to:[]}
+  {kind:'service',name:'Window table',x:3.45,z:-2.48,to:[]}
  ]}];
 
 // North door on the second level has its own map frame. Do not imply a
@@ -50,12 +53,20 @@ export const bridgeWindows=[-1,1].flatMap(side=>bridgeBays.map(([lo,hi])=>
  ({x:side*(lo+hi)/2,z:0,width:hi-lo})));
 const foyer={x:-bridgeEntry.half,z:-bridgeEntry.depth,w:2*bridgeEntry.half,d:bridgeEntry.depth,name:'Bridge entry',kind:'hall'};
 const hall={x:foyer.x,z:-13,w:3.8,d:13-bridgeEntry.depth,name:'College Road passage',kind:'hall'};
-const forum={x:hall.x,z:-21,w:9.5,d:8,name:'Lobby / Forum',kind:'room'};
+// College Road sheet 11 has a second seating cluster on the west side.
+// Extend the occupied floor within the shell, retaining the east aisle.
+// No opening to Meeting Room 10 or the stairs is established here.
+const forum={x:hall.x,z:-21,w:11.3,d:8,name:'Lobby / Forum',kind:'room'};
 const benches=[[3.4,-14.15,2.3,.72],[3.4,-19.75,2.3,.72]];
-const table=[3.4,-17.5,1.8,.82],column=[1.1,-14.1,.38,.38];
-export const northLayout={foyer,hall,forum,benches,table,column};
-plans.push({building:'wellesley-wang-north-bridge',revision:5,id:'2',y:0,partial:true,estimated:true,
- floorLabel:'College Road Level',furniture:[...benches,table,column],windows:bridgeWindows,
+// College Road Level, key 11. Each facing sofa has its own low table.
+// Fitted spacing keeps a transverse aisle and the west chair approach.
+const sofaTables=benches.map(([a],i)=>[a,i?-18.1:-16.42,1.8,.54]);
+const column=[1.1,-14.1,.38,.38];
+const lounge=[[6.57,-15.12,.86,.84],[6.57,-19.02,.86,.84]];
+const lowTable=[6.57,-17.07,.86,.66];
+export const northLayout={foyer,hall,forum,benches,sofaTables,table:sofaTables[0],column,lounge,lowTable};
+plans.push({building:'wellesley-wang-north-bridge',revision:7,id:'2',y:0,partial:true,estimated:true,
+ floorLabel:'College Road Level',furniture:[...benches,...sofaTables,column,...lounge,lowTable],windows:bridgeWindows,
  rooms:[foyer,hall,forum],
  doors:[[0,0,2*bridgeEntry.gap,0],[hall.x+hall.w/2,foyer.z,hall.w,0],[hall.x+hall.w/2,hall.z,hall.w,0]],
  features:[{kind:'exit',name:'North bridge',publicEntry:true,x:0,z:0,outdoors:true,to:[]},

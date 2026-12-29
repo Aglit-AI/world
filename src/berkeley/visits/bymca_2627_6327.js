@@ -24,16 +24,16 @@ import {G} from '../../core.js'
 import {addBench} from '../../benches.js'
 import {LANTERN} from '../../anime/look/palette.js'
 
-// Walk 37.869186737,-122.269833369 to 37.869272013,-122.269849647.
-// Right of center handrail by .79 m. Return on the same clear line.
+// Walk 37.869186442,-122.269835846 to 37.869271718,-122.269852121.
+// Original walk .79 m right of center. Aim .57 m right for jamb clearance.
 // Near curb paving +.082 m. Floor +.56 m above local threshold DEM.
-// 4 x .12 m estimated over .32 m treads. Door sill 37.869238977,-122.269852432.
+// Four equal rises to the baked footway over .32 m treads. Door sill 37.869238977,-122.269852432.
 const id='bymca',name='Downtown Berkeley YMCA',source='https://www.ymcaeastbay.org/health-and-fitness/berkeley-ymca'
 const ref=[[-43.67,-14.06],[-5.49,-19.24],[-5.96,-21.6],[22.8,-26.32],[29.87,16.58],[-38.96,26.95]]
 const ivory='#f4e5c9',sand='#d9c5a3',brick='#914f42',iron='#343e42',oak='#98643e'
 const sea='#166783',blue='#22506a',clay='#a2513a',glass='glass'
 const recess=2.5,landing=2.58,run=.32,end=landing+4*run,span=2.23,half=1.14
-const wide=5.8,deep=8.1,signs=[-1,1]
+const clearWidth=2*half-.06,wide=5.8,deep=8.1,signs=[-1,1]
 function inside(x,z,ring){
   let yes=false
   for(let i=0,j=ring.length-1;i<ring.length;j=i++){
@@ -83,19 +83,23 @@ export function apply(data,frame,key,i,j){
 }
 
 function lobby(world,local,angle,front,rings,left,right,nw){
-  const [dx,dz]=world(0,0),door={x:dx,z:dz,length:2*half,normal:angle,primary:true,id:id+'-allston'}
+  const [dx,dz]=world(0,0),door={x:dx,z:dz,length:clearWidth,normal:angle,primary:true,id:id+'-allston'}
   const fixed=[],footprints=[],windows=[],pieces=[],blocks=[],panes=[],lights=[],seats=[]
-  const plan={id:'1',floorLabel:'1',building:id,estimated:true,partial:true,source,y:0,revision:1,
+  // Keep the physical portal centred. The marker and check-in approach
+  // share a clear line past the central rail and through the east jamb.
+  const lane=half/2
+  const plan={id:'1',floorLabel:'1',building:id,estimated:true,partial:true,source,y:0,revision:2,
     rooms:[{id:'reception',kind:'hall',name:'Member Services Lobby',x:-wide,z:-deep,w:wide*2,d:deep}],
-    features:[{id:door.id,name:'Allston Way',kind:'exit',x:0,z:0,to:[],publicEntry:true,outdoors:true},
-      {id:'checkin',name:'Front desk',kind:'service',x:0,z:-4.85,to:[]}],
-    doors:[[0,0,2*half,0]],footprints,windows,furniture:[],obstacles:fixed}
+    features:[{id:door.id,name:'Allston Way',kind:'exit',x:lane,z:0,to:[],publicEntry:true,outdoors:true},
+      {id:'checkin',name:'Front desk',kind:'service',x:lane,z:-4.85,to:[]}],
+    doors:[[0,0,clearWidth,0]],footprints,windows,furniture:[],obstacles:fixed}
   const plans=[plan]
   function add(x,z,y,w,h,t,color,hit=false){
     const p={x,z,y,w,h,t,color}
     if(color===glass)panes.push(p)
     else pieces.push(p)
     if(hit)blocks.push(p)
+    return p
   }
   const wall=(x,z,w,d,h,color)=>add(x,z,h/2,w,h,d,color,true)
   // Terrarium 14/2627/6327, WGS84 absolute ~53.4 m at the threshold.
@@ -109,8 +113,7 @@ function lobby(world,local,angle,front,rings,left,right,nw){
     wall(k*wide,-deep/2,.22,deep,3.9,ivory)
     add(k*(span+wide)/2,0,1.95,wide-span,3.9,.22,ivory,true)
     wall(k*(span+half)/2,0,span-half,.055,2.56,glass)
-    windows.push([k*(span+half)/2,0,span-half,0])
-    add(k*half,0,1.3,.06,2.6,.12,iron)
+    add(k*half,0,1.3,.06,2.6,.12,iron,true)
     wall(k*span,recess/2,.22,recess,5.1,sand)
     add(k*span,recess/2,6.5,.23,3.5,recess,ivory)
     add(k*2.88,recess,1.3,.68,.66,.82,sand,true)
@@ -149,7 +152,7 @@ function lobby(world,local,angle,front,rings,left,right,nw){
   }
   add(0,-1.34,.009,3.08,.018,2.12,blue)
   for(const x of [-3,0,3])for(const z of [-2.2,-5.5]){
-    add(x,z,3.75,1.09,.11,.51,iron)
+    add(x,z,3.76,1.09,.12,.51,iron)
     add(x,z,3.68,.96,.06,.39,LANTERN)
     lights.push([x,3.61,z])
   }
@@ -162,20 +165,37 @@ function lobby(world,local,angle,front,rings,left,right,nw){
   add(0,1.27,6.25,.73,.16,.3,LANTERN)
   lights.push([0,6.05,1.27])
   // Tread surfaces are supplied by walkAt. Thin rail contacts are smooth.
-  const tread=.12
+  let tread=.12
+  const steps=[],posts=[],rails=[]
   add(0,landing/2,-.52,span*2,1.04,landing,clay)
   for(let n=0;n<4;n++){
-    const z=landing+(n+.5)*run,y=-n*tread
-    add(0,z,(y-1)/2,span*2,1+y,run,clay)
-    add(0,z+run/2-.022,y-.004,span*2,.012,.04,'#d48b61')
+    const z=landing+(n+.5)*run
+    steps.push([add(0,z,-.5,span*2,1,run,clay),
+      add(0,z+run/2-.022,-.004,span*2,.012,.04,'#d48b61')])
   }
   for(const x of [-2.02,0,2.02]){
-    for(let n=0;n<=4;n++){
-      const z=landing+n*run,y=-n*tread
-      add(x,z,y+.47,.071,.94,.072,iron,true)
-
+    for(let n=0;n<=4;n++)posts.push([n,add(x,landing+n*run,.47,.071,.94,.072,iron,true)])
+    const rail={x,z:landing+2*run,y:.2,w:.071,h:1.58,t:4*run+.07}
+    blocks.push(rail)
+    rails.push(rail)
+  }
+  function fitFlight(ground,sill){
+    // Preserve the raised lobby and sample both lines at the bottom riser
+    // with this mount's ground. The road atlas owns the footway beyond it.
+    const toe=(ground(...world(-lane,end))+ground(...world(lane,end)))/2+.082
+    const rise=sill-toe
+    tread=Number.isFinite(rise)&&rise>0&&rise<1?rise/4:.12
+    steps.forEach(([body,nose],n)=>{
+      const y=-n*tread
+      body.y=(y-1)/2
+      body.h=1+y
+      nose.y=y-.004
+    })
+    for(const [n,post] of posts)post.y=.47-n*tread
+    for(const rail of rails){
+      rail.y=.47-2*tread
+      rail.h=1.02+4*tread
     }
-    blocks.push({x,z:landing+2*run,y:.16,w:.068,h:1.58,t:4*run})
   }
   const stop=(k,f)=>k*(half/2+1.19*f)
   const leaves=signs.map(k=>({k,x:stop(k,0),z:-.16,w:half,t:.061,h:2.55,y:1.275}))
@@ -249,6 +269,7 @@ function lobby(world,local,angle,front,rings,left,right,nw){
       terrain=ground
       origin=offset
       floor=ground(dx,dz)+.56
+      fitFlight(ground,floor)
       if(!store)return
       function contact(p,extra){
         const [x,z]=world(p.x,p.z),y=offset.y+floor+p.y
@@ -356,6 +377,8 @@ function lobby(world,local,angle,front,rings,left,right,nw){
       root.position.set(dx,base,dz)
       root.rotation.y=angle
       parent.add(root)
+      const covers=G.sys.rainCovers??=new Map()
+      covers.set(root,[{x:0,z:-deep/2,w:2*wide,t:deep,bottom:-.28,top:4.08}])
       const geo=new T.BoxGeometry()
       const clear=new T.MeshStandardMaterial({color:0xc2d7d4,transparent:true,opacity:.21,depthWrite:false,roughness:.18})
       const trim=new T.MeshStandardMaterial({color:0x374249})
@@ -368,8 +391,8 @@ function lobby(world,local,angle,front,rings,left,right,nw){
         const node=q.node=new T.Group()
         node.position.set(q.x,0,q.z)
         root.add(node)
-        for(const [x,y,w,h,mat] of [[0,1.275,q.w,q.h,clear],[-q.k*.54,1.275,.056,2.6,trim],
-          [q.k*.54,1.275,.056,2.6,trim],[0,.097,q.w,.194,trim],[0,2.49,q.w,.12,trim],[0,1.06,q.w,.067,trim]]){
+        for(const [x,y,w,h,mat] of [[0,1.275,q.w,q.h,clear],[-q.k*.54,1.275,.056,q.h,trim],
+          [q.k*.54,1.275,.056,q.h,trim],[0,.097,q.w,.194,trim],[0,2.49,q.w,.12,trim],[0,1.06,q.w,.067,trim]]){
           const part=new T.Mesh(geo,mat)
           part.position.set(x,y,0)
           part.scale.set(w,h,mat===trim?q.t:.025)
@@ -416,7 +439,7 @@ function lobby(world,local,angle,front,rings,left,right,nw){
       letter('Y  M  C  A',7.77,2.751,4.95,.85,ivory,'#815a39')
       letter('2001   ALLSTON   WAY',2.7,.129,3.8,.25,iron,ivory)
       letter('MEMBER SERVICES',2.47,-deep+.3,4.1,.59,blue,ivory)
-      for(const [x,y,z] of [[0,3.49,-4.6],[0,5.88,1.3]]){
+      for(const [x,y,z] of [lights[3],lights[6]]){
         const light=new T.PointLight(0xffe4bf,17,9,2)
         light.position.set(x,y,z)
         root.add(light)
@@ -425,9 +448,16 @@ function lobby(world,local,angle,front,rings,left,right,nw){
         const [u,v]=world(x,z)
         const m=new T.Matrix4().makeRotationY(yaw)
         m.scale(new T.Vector3(2.4/2.78,.48/.52,1)).setPosition(u,base,v)
-        addBench(parent,m,origin)
+        addBench(parent,m,origin,{get inside(){
+          const pos=G.player?.pos
+          if(!pos||Math.abs(pos.y-origin.y-base)>.85)return false
+          const [a,b]=local(pos.x-origin.x,pos.z-origin.z)
+          const inFront=(x-a)*Math.sign(x)
+          return room(a,b)&&!voidAt(a,b)&&inFront>=0&&inFront<1.8&&Math.abs(b-z)<1.22
+        }})
       }
       mesh.addEventListener('dispose',()=>{
+        covers.delete(root)
         geo.dispose()
         fan.geometry.dispose()
         trim.dispose()

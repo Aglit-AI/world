@@ -1,4 +1,13 @@
 export default {
+  'city.JP.Kyoto':'Kioto','city.JP.Tokyo':'Tokio','city.GB.London':'Londres',
+  'city.US.New York':'Nueva York','city.US.New York City':'Nueva York','city.US.Los Angeles':'Los Ángeles',
+  'city.FR.Paris':'París','city.DE.Berlin':'Berlín','city.DE.Munich':'Múnich',
+  'city.IT.Rome':'Roma','city.IT.Florence':'Florencia','city.IT.Venice':'Venecia',
+  'city.IT.Milan':'Milán','city.AT.Vienna':'Viena','city.CZ.Prague':'Praga',
+  'city.KR.Seoul':'Seúl','city.CN.Beijing':'Pekín','city.CN.Shanghai':'Shanghái',
+  'city.MX.Mexico City':'Ciudad de México','city.BR.São Paulo':'São Paulo',
+  'city.BR.Rio de Janeiro':'Río de Janeiro','city.EG.Cairo':'El Cairo',
+  'city.NL.Amsterdam':'Ámsterdam','city.PL.Warsaw':'Varsovia','city.GR.Athens':'Atenas',
   "mall.seoulRoute":"La salida 8-1 está a unos 137 m del centro comercial. No se ha trazado la conexión. El pasillo norte y su anchura de 4 m son aproximados.",
   "mall.approach":"Acceso desde la estación",
   "mall.stationKey":"Norte arriba · El punto morado indica la salida de la estación · El azul muestra el pasillo aproximado",

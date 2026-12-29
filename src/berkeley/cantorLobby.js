@@ -1,4 +1,5 @@
 import {G} from '../core.js';
+import {addBench} from '../benches.js';
 import {installLifts} from './libraryLifts.js';
 import {t} from '../i18n.js';
 import {box as contact} from '../climb/solids.js';
@@ -62,9 +63,17 @@ const neck=2.05,crossStart=14.6,crossEnd=18.8,hallEnd=23.1;
 // envelope beyond the elevator. North is negative local x. Keep
 // the inner courtyard and exterior wall outside this cut on both floors.
 const northEdge=-5.45,southEdge=9.85,galleryEnd=35.2;
-// Gallery 211, opening x=276..311 on the 2024 F2 crop (765,525).
-// The opening is slightly north of the lobby axis.
-const galleryDoor=(290-(276+311)/2)*.056,halfDoor=(311-276)*.056/2;
+// 2024 directory p1, 3100 px wide, F2 crop (1220,1240).
+// 211 clear 495..552 centred between 463 and 584. Register against
+// the lift lobby, not the axis of the exterior stair. Retain clear span.
+const galleryDoor=0,halfDoor=.98;
+// 210 side opening y245..290 between y213 and y325. The December
+// 2026 visitor map also shows 210 opening opposite the lift, not to 211.
+const sideDoor=hallEnd-(267.5-213)*(hallEnd-crossEnd)/112;
+const sideHalf=.86;
+const upperLights=[[5.8,21],[0,24.8],[5.6,29.8]];
+// Movable furnishing, estimated. No current exhibition is asserted.
+const seat211={x:5.6,z:30.6,w:2.24,d:.62,h:.46};
 const partition=2.05,opening=[27,32.5];
 const galleryDepth=galleryEnd-hallEnd;
 const hallRooms=[
@@ -104,21 +113,33 @@ const stairRooms=flights.map(({side})=>({
   x:side<0?-stairs.outer:stairs.meet,z:stairs.turn,w:stairs.outer-stairs.meet,
   d:crossStart-stairs.turn,name:(side<0?'North':'South')+' turn',kind:'stairs'
 }));
-const balconyPlan={building:cantorID,revision:10,id:'2',floorLabel:'F2',y:1.55+upperRise,
+const balconyPlan={building:cantorID,revision:11,id:'2',floorLabel:'F2',y:1.55+upperRise,
   rooms:[
     {x:-stairs.meet,z:11.31,w:stairs.meet*2,d:crossStart-11.31,name:'Upper landing',kind:'hall'},
     ...stairRooms,
     {x:-lobbyHalf,z:crossStart,w:lobbyHalf*2,d:crossEnd-crossStart,name:'Geballe Family Balcony · 208',kind:'hall'},
     {x:-neck,z:crossEnd,w:neck*2,d:hallEnd-crossEnd,name:'Elevator landing',kind:'hall'},
+    {x:neck,z:crossEnd,w:southEdge-neck,d:hallEnd-crossEnd,name:'Lynn Krywicki Gibbons Gallery · 210',kind:'room'},
     {x:northEdge,z:hallEnd,w:southEdge-northEdge,d:galleryDepth,name:'Ruth Levison Halperin Gallery · 211',kind:'room'}
   ],
-  doors:[[galleryDoor,hallEnd,2*halfDoor,0],[0,crossStart,2*stairs.meet,0],[0,crossEnd,2*neck,0],
+  doors:[[neck,sideDoor,0,2*sideHalf],[galleryDoor,hallEnd,2*halfDoor,0],[0,crossStart,2*stairs.meet,0],[0,crossEnd,2*neck,0],
     ...flights.map(({side})=>[stairs.meet*side,(stairs.turn+crossStart)/2,0,crossStart-stairs.turn])],
-  furniture:[],
+  furniture:[[seat211.x,seat211.z,seat211.w,seat211.d]],
   features:[elevatorPin(2),
     ...flights.map(({side})=>({id:stairID(side),connectionId:stairID(side),kind:'stairs',name:(side<0?'North':'South')+' stairs',
       x:side*stairs.meet,z:(stairs.turn+crossStart)/2,to:['1']}))]
 };
+const returns210=[
+  [(neck+southEdge)/2,crossEnd+.08,southEdge-neck,.16],
+  ...[[crossEnd+.16,sideDoor-sideHalf],[sideDoor+sideHalf,hallEnd-.09]].map(
+    ([a,b])=>[neck,(a+b)/2,.18,b-a])
+];
+const upperOnly=[
+  ...returns210,
+  ...[[northEdge,galleryDoor-halfDoor],[galleryDoor+halfDoor,southEdge]].map(
+    ([a,b])=>[(a+b)/2,hallEnd,b-a,.18])
+].map(([x,z,w,d])=>[x,balconyPlan.y,z,w,3.1,d]);
+upperOnly.push([seat211.x,balconyPlan.y,seat211.z,seat211.w,seat211.h,seat211.d]);
 const obstacles=lobbyPlan.furniture.map(([x,z,w,d])=>[x,1.55,z,w,1.1,d]);
 for(const x of [-5.78,5.78])for(const z of [2.15,9.86])obstacles.push([x,1.55,z,.64,4.3,.64]);
 for(const {x,side,w} of flights){
@@ -157,6 +178,8 @@ export function lobbyStudy(pt,dx,dz){
     const lower=!up&&inFlight&&d>=stairs.start&&d<=stairs.turn;
     if(!room&&!lower)return;
     if(up&&Math.abs(d-hallEnd)<.09&&Math.abs(a-galleryDoor)>halfDoor)return;
+    if(up&&Math.abs(a-neck)<.09&&d>=crossEnd&&d<hallEnd&&Math.abs(d-sideDoor)>sideHalf)return;
+    if(up&&d>=crossEnd&&d<crossEnd+.16&&a>neck)return;
     if(!up&&Math.abs(a-partition)<.09&&d>=hallEnd&&(d<opening[0]||d>opening[1]))return;
     // Limit the upper map to the landing and the two stair wells.
     if(up&&d<crossStart&&lateral>stairs.outer)return;
@@ -177,7 +200,7 @@ export function lobbyNotch(pt){
     at(-neck,liftDoor.z-1.75),at(-neck-2.8,liftDoor.z-1.75),
     at(-neck-2.8,liftDoor.z+1.75),at(-neck,liftDoor.z+1.75),
     at(-neck,hallEnd),at(northEdge,hallEnd),at(northEdge,galleryEnd),
-    at(southEdge,galleryEnd),at(southEdge,hallEnd),at(neck,hallEnd),at(neck,crossEnd),at(lobbyHalf,crossEnd),
+    at(southEdge,galleryEnd),at(southEdge,crossEnd),at(lobbyHalf,crossEnd),
     at(lobbyHalf,lobbyStart),at(portalHalf,lobbyStart),at(portalHalf,0),at(9,0),pt(9,0)];
 }
 function cantorLobby(kit,s,y,top,linked){
@@ -284,6 +307,35 @@ function cantorLobby(kit,s,y,top,linked){
       trim(end-side*.1,3.37,z,.14,.18,r.d,marble);
     }
   }
+  // Keep the unmodeled F1 service volume sealed. Carry the 210 deck
+  // on it and stop the walls at the ceiling underside, clear of 211.
+  slab(neck,southEdge,crossEnd,hallEnd,-.48,deck,cream);
+  slab(neck,southEdge,crossEnd,hallEnd,h-.42,h,cream);
+  const high210=h-.42-deck;
+  for(const [x,z,w,d] of returns210){
+    slab(x-w/2,x+w/2,z-d/2,z+d/2,deck,h-.42,cream);
+  }
+  slab(neck-.09,neck+.09,sideDoor-sideHalf,sideDoor+sideHalf,deck+3.1,h-.42,cream);
+  for(const k of [-1,1])
+    trim(neck,deck+1.55,sideDoor+k*(sideHalf+.04),.22,3.1,.08,edge);
+  trim(neck,deck+3.14,sideDoor,.22,.08,sideHalf*2+.16,edge);
+  trim(southEdge-.04,deck+high210/2,sideDoor,.08,high210,hallEnd-crossEnd-.4,cream);
+  for(let i=1;i<8;i++)trim(neck+i*(southEdge-neck)/8,deck+.003,liftDoor.z,.013,.008,hallEnd-crossEnd-.54,edge);
+  for(const [a,d] of upperLights){
+    trim(a,deck+(3.48+high210)/2,d,.04,high210-3.48,.04,rail);
+    trim(a,deck+3.45,d,1.12,.06,.15,rail);
+    trim(a,deck+3.40,d,.98,.04,.12,'#ffeed0');
+  }
+  // Match the stone joints to the two opening axes. Keep the lift
+  // threshold and door pocket clear, including on a return to the car.
+  for(const k of [-1,1]){
+    trim(0,deck+.002,liftDoor.z+k*.78,2*neck-.32,.004,.022,edge);
+    trim(k*halfDoor,deck+.002,(hallEnd+liftDoor.z+.8)/2,.022,.004,hallEnd-liftDoor.z-.8,edge);
+  }
+  const seat=seat211;
+  for(const k of [-1,1])solid(seat.x+k*.84,deck+.18,seat.z,.1,.36,.5,rail);
+  solid(seat.x,deck+seat.h-.05,seat.z,seat.w,.1,seat.d,'#af7950');
+  for(let k=-2;k<=2;k++)trim(seat.x,deck+seat.h+.001,seat.z+.11*k,seat.w-.02,.002,.008,rail);
   // The upper doorway is narrower than the lower gallery entrance.
   // Use closed slabs for the floor and ceiling and leave the jamb gap
   // empty through the full depth. No transfer to an unbuilt rear room.
@@ -421,7 +473,7 @@ function cantorLobby(kit,s,y,top,linked){
     const pane=new T.Mesh(geo,mat);
     pane.name='Cantor · Main Lobby 111 · skylight';
     pane.userData.components=[{id:cantorID+'/111/skylight',glass:true,lightSource:false}];
-    geo.addEventListener('dispose',()=>mat.dispose());
+    // The Cantor fixture group owns this geometry and material together.
     parent.add(pane);
   }
 }
@@ -659,7 +711,7 @@ function entryStudy(pt,dx,dz,hasGarden,rim,rear,southCut){
       [a,lo.y,door.z,door.half,2.76,.08]);
   }
   const sheets=plans.map(bankPlan);
-  const lowerContacts=bankContacts(contacts),upperContacts=bankContacts(obstacles);
+  const lowerContacts=bankContacts(contacts),upperContacts=bankContacts([...obstacles,...upperOnly]);
   let bank;
   const liftStops=()=>bank?.car.stops()??[];
   const origin=pt(0,-lip);
@@ -714,7 +766,33 @@ function entryStudy(pt,dx,dz,hasGarden,rim,rear,southCut){
         }
       };
       pose();
-      if(store)door.pose=pose;
+      if(store){
+        door.pose=pose;
+        parent.addEventListener('removed',function unbindDoor(){
+          parent.removeEventListener('removed',unbindDoor);
+          // An older frame can retire after the replacement is already active.
+          if(door.pose===pose)delete door.pose;
+        });
+      }
+    }
+    for(const [a,d] of upperLights){
+      const [x,z]=pt(a,-lip-d);
+      const lamp=new T.PointLight(0xfff0d8,38,9,2);
+      lamp.position.set(x,y+upperRise+3.31,z);
+      lamp.name=cantorID+'/upper/'+a;
+      lamp.userData.lightSource=true;
+      parent.add(lamp);
+    }
+    if(store&&offset){
+      const seat=seat211,[x,z]=pt(seat.x,-lip-seat.z);
+      const matrix=new T.Matrix4().makeRotationY(-Math.atan2(dz,dx)+Math.PI)
+        .scale(new T.Vector3(seat.w/2.78,seat.h/.52,1)).setPosition(x,y+upperRise,z);
+      addBench(parent,matrix,offset,{get inside(){
+        const p=G.player?.pos;
+        if(!p||Math.abs(p.y-offset.y-y-upperRise)>.60)return false;
+        const [a,d]=local(p.x-offset.x,p.z-offset.z);
+        return Math.abs(a-seat.x)<seat.w/2&&d>=seat.z-1.45&&d<=seat.z+.1;
+      }});
     }
     if(hasGarden)for(const a of linkLights){
       const [x,z]=pt(a,-lip-38.75);
@@ -930,7 +1008,8 @@ export function cantor(data,frame,approachPaving){
           ring.indexOf(notch.find(([a,b])=>close([a,b],pt(northEdge,-lip-galleryEnd)))),j+notch.length),
         streetEdges:edges,edge:i+2,
         entryId:'stanford-cantor-arts-center',approach:22,pitch:-.18,
-        components:[{id:cantorID+'/111/lamp',lightSource:true,glass:false},
+        components:[...upperLights.map(([a])=>({id:cantorID+'/upper/'+a,glass:false,lightSource:true})),
+          {id:cantorID+'/111/lamp',lightSource:true,glass:false},
           ...(j>=0?[...linkLights.map(a=>({id:cantorID+'/134/track/'+a,glass:false,lightSource:true})),
             {id:cantorID+'/south/doors',glass:true,lightSource:false},
             {id:cantorID+'/south/lamp',lightSource:true,glass:false}]:[]),
@@ -940,6 +1019,87 @@ export function cantor(data,frame,approachPaving){
     return;
   }
 }
+// Local x runs south along the facade, local +z west into the galleries.
+// The key is a child of this mount only, never a district-wide weather flag.
+function cantorRain(T,owner,origin,dx,dz,y,top,linked){
+  const frame=new T.Group();
+  frame.name=cantorID+'/indoor-rain';
+  frame.position.set(origin[0],y,origin[1]);
+  frame.rotation.y=-Math.atan2(dz,dx);
+  owner.add(frame);
+  const bands=[];
+  function cover(a,b,u,v,height=top-y){
+    bands.push({x:(a+b)/2,z:(u+v)/2,w:b-a,t:v-u,bottom:-.48,top:height});
+  }
+  cover(-9,9,-lip,0);
+  cover(-portalHalf,portalHalf,0,lobbyStart);
+  cover(-lobbyHalf,lobbyHalf,lobbyStart,crossEnd);
+  cover(-neck,southEdge,crossEnd,hallEnd);
+  cover(-neck-2.55,-neck,liftDoor.z-1.5,liftDoor.z+1.5,upperRise+3.87);
+  cover(northEdge,southEdge,hallEnd,galleryEnd);
+  if(linked){
+    cover(-mouth,mouth,galleryEnd,nearCourt,3.65);
+    cover(-mouth,westB,nearCourt,farWall,3.65);
+    cover(westA,westB,35.1,nearCourt,3.65);
+    cover(returnX,south,toe,shoulder,5.1);
+    // Midpoint strips follow the two sloping returns of 132. Worst
+    // edge error 5.25 / 80 m stays inside the .14 m solid wall.
+    const depth=(35.1-shoulder)/40;
+    for(let i=0;i<40;i++){
+      const z=shoulder+depth*i;
+      const left=returnX+(38.9-returnX)*(i+.5)/40;
+      const right=44.35-.8*Math.max(0,z+depth/2-31.2)/(35.1-31.2);
+      cover(left,right,z,z+depth,5);
+    }
+  }
+  const covers=G.sys.rainCovers??=new Map();
+  covers.set(frame,bands);
+  owner.addEventListener('removed',function retireWeather(){
+    owner.removeEventListener('removed',retireWeather);
+    covers.delete(frame);
+  });
+}
+
+function buildCantorFixtures(b,kit,s,y,wall,dx,dz){
+  const components=[];
+  const draw=k=>{
+    b.campusArt.mount(k,y);
+    cantorLobby({...k,components},s,y,wall,b.campusArt.linked);
+    b.campusArt.lobbyComponents=components;
+  };
+  if(!kit.fixtureKit)return draw(kit);
+  const {T,parent}=kit.fixtureKit,owner=new T.Group();
+  owner.name=cantorID+'/fixtures';
+  // Identity group keeps existing tile-space poses and seat transforms.
+  // Removing it also detaches the bank UI, seat and per-door callbacks.
+  const retire=()=>owner.removeFromParent();
+  function release(){
+    owner.removeEventListener('removed',release);
+    parent.removeEventListener('removed',retire);
+    const geometries=new Set(),materials=new Set();
+    owner.traverse(node=>{
+      if(node.geometry)geometries.add(node.geometry);
+      if(node.material)for(const m of [].concat(node.material))materials.add(m);
+      if(node.isInstancedMesh||node.isLight)node.dispose?.();
+    });
+    for(const geo of geometries)geo.dispose();
+    for(const mat of materials)mat.dispose();
+  }
+  parent.add(owner);
+  parent.addEventListener('removed',retire);
+  owner.addEventListener('removed',release);
+  try{
+    draw({...kit,fixtureKit:{...kit.fixtureKit,parent:owner}});
+    if(kit.store&&kit.offset){
+      const [x,,z]=s.p(0,y,-lip);
+      cantorRain(T,owner,[x,z],dx,dz,y,wall,b.campusArt.linked);
+    }
+  }catch(error){
+    retire();
+    throw error;
+  }
+}
+
 export function cantorFront(b,kit){
   const {i,x,z,u,v,l,base,wall}=kit;
   if(kit.courtyard||i!==b.campusArt.edge)return;
@@ -976,10 +1136,7 @@ export function cantorFront(b,kit){
   block(0,y+3.18,-lip-mainTrack,3,.84,.11,'#604e3b');
   band(-5.34,y+4.02,-5.4,.32,.19,.3,'#fff1d3');
   band(-5.57,y+4.08,-5.4,.44,.08,.12,'#745839');
-  b.campusArt.mount(kit,y);
-  const components=[];
-  cantorLobby({...kit,components},s,y,wall,b.campusArt.linked);
-  b.campusArt.lobbyComponents=components;
+  buildCantorFixtures(b,kit,s,y,wall,dx,dz);
   const [mx,,mz]=s.p(0,y,-lip-mainTrack);
   b.doors.push({x:mx,z:mz,y,primary:true,normal:Math.atan2(dz,-dx),length:portalHalf*2});
   if(b.campusArt.components.some(c=>c.id===cantorID+'/south/doors')){

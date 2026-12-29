@@ -70,6 +70,15 @@ export function apply(data,frame,key,i,j){
     if(portal){
       h.anchor={x:entry.x,z:entry.z};
       Object.assign(art,{edge:entry.i,entryId:'sf-mission-bay-west',approach:17,pitch:-.18});
+      // West Plaza, conservative inner apron estimated from the mapped
+      // entrance and the two seat banks in addPlaza. Stay east of the
+      // Gatehouse and leave the shops and interior to their own floor plans.
+      art.outdoorTitleAt=(x,z,feet)=>{
+        const dx=x-wx,dz=z-wz
+        if(!Number.isFinite(art.sill)||Math.abs(feet-art.sill)>1.5)return
+        if(dx< -23||dx>-.45||Math.abs(dz)>15||dx*.952+dz*.305>-.35)return
+        return 'Thrive City · West Plaza'
+      }
       // Only the tile containing the mapped entrance owns the street furniture.
       if(i===2621)addPlaza(data,key,wx,wz);
     }
@@ -85,6 +94,7 @@ function arenaWall(b,kit){
   if(courtyard||l<.08)return;
   const {x,z,u,v,dx,dz,p}=side(b,kit);
   const {cx,cz,wx,wz,edge,portal}=b.campusArt;
+  if(portal&&i===edge)b.campusArt.sill=base;
   const X=(x+u)/2-cx,Z=(z+v)/2-cz;
   if(Math.hypot(X,Z)<48&&l>65)return; // clipped interior chord
   const H=wall-base,westFace=X< -46&&Math.abs(Z+7)<33;

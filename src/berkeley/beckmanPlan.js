@@ -9,12 +9,53 @@ export const origin=[34.139190,-118.125539],radius=23,house=120*.3048/2;
 // junction at 34.1388578,-118.1255415. Axis snapped to the modeled bay.
 const sill=radius*Math.cos(Math.PI/32),head=32.23,toe=36.30;
 export const entrance={z:sill,width:2*radius*Math.sin(Math.PI/32)-.4,
-  head,toe,landing:head-sill,run:toe-head,stairWidth:4.28};
+  head,toe,landing:head-sill,run:toe-head,neck:4.28,flare:26.4,stairWidth:10.6,
+  rails:[-5.16,-1.80,1.80,5.16],minRises:5};
 export const approachLoc=[34.138857,-118.125542];
 export const approachYaw=Math.atan2((origin[1]-approachLoc[1])*Math.cos(origin[0]*Math.PI/180),approachLoc[0]-origin[0]);
-export const stage={width:43*.3048,opening:17*.3048,rise:16*.0254,depth:24*.3048,lip:-10.2};
-export const datum={building:'caltech-drum',revision:7,estimated:true,trainingEligible:false,
-  frame:{origin,axes:'east,south',unit:'m'},sources:[plot,chart,specs]};
+// Stage & Seating dimensions govern. The undimensioned apron return
+// (about 10 ft) and arc radii are fitted to the venue's stage diagram.
+// The 16 ft 6 in and 11 ft lines are measured from downstage centre.
+const ft=.3048;
+export const stage={width:43*ft,opening:17*ft,rise:16*.0254,depth:24*ft,sideDepth:8*ft,lip:-10.2};
+const halfStage=stage.width/2,segments=48,retreat=10*ft;
+const sag=(x,rise)=>{
+  const r=(halfStage*halfStage+rise*rise)/(2*rise);
+  return r-Math.sqrt(Math.max(0,r*r-x*x));
+};
+const front=[],back=[];
+for(let i=0;i<=segments;i++){
+  const x=stage.width*(i/segments-.5);
+  front.push([x,stage.lip-sag(x,retreat)]);
+  back.push([x,stage.lip-stage.depth+sag(x,stage.depth-stage.sideDepth-retreat)]);
+}
+const midLine=stage.lip-16.5*ft,mainLine=stage.lip-11*ft;
+const sideStart=segments-6,tread=.43;
+const stepEdges=[front.slice(0,7),front.slice(sideStart)];
+const treads=stepEdges.flatMap(edge=>[0,1].map(j=>{
+  const a=edge.map(([x,z])=>[x,z+j*tread]),b=edge.map(([x,z])=>[x,z+(j+1)*tread]);
+  return {a,b,points:a.concat(b.slice().reverse()),height:stage.rise*(2-j)/3};
+}));
+Object.assign(stage,{front,back,mainLine,midLine,treads,outline:front.concat(back.slice().reverse())});
+// Interpolate the very same facets used for rendering (including the
+// exact lip centre and both endpoints). Height is relative to orchestra.
+export function stageHeight(x,z){
+  if(Math.abs(x)>halfStage||z>stage.lip||z<stage.lip-stage.depth)return 0;
+  const i=Math.min(segments-1,Math.max(0,Math.floor((x/stage.width+.5)*segments)));
+  const t=(x-front[i][0])/(front[i+1][0]-front[i][0]);
+  const rear=back[i][1]+t*(back[i+1][1]-back[i][1]);
+  if(z<rear)return 0;
+  const d=z-(front[i][1]+t*(front[i+1][1]-front[i][1]));
+  if(d<=0)return stage.rise;
+  if(Math.abs(x)<front[sideStart][0])return 0;
+  return d<=tread?stage.rise*2/3:d<=2*tread?stage.rise/3:0;
+}
+// Live room ownership includes both stairs. Directory paints the
+// actual deck separately from the contrasting step polygons.
+const edge=[...treads[1].b,...front.slice(segments-sideStart,sideStart+1),...treads[3].b];
+const rig='https://auditoriums.caltech.edu/beckman-auditorium/beckman-projection-rigging';
+export const datum={building:'caltech-drum',revision:9,estimated:true,trainingEligible:false,
+  frame:{origin,axes:'east,south',unit:'m'},sources:[plot,chart,specs,rig]};
 const room=(name,x,z,w,d,kind='room')=>({name,x,z,w,d,kind});
 // Printed chart is south-up. Facing north toward the stage, the odd
 // numbers and west wheelchair platform are on the player's left.
@@ -38,8 +79,16 @@ for(let k=0;k<letters.length;k++){
 export const beckmanPlans=[
   {...datum,id:'1',floorLabel:'Orchestra',y:0,source:plot,links:[],
     rooms:[room('South steps',-entrance.stairWidth/2,entrance.head,entrance.stairWidth,entrance.run,'stairs'),
-      room('South walk',-entrance.stairWidth/2,entrance.z,entrance.stairWidth,entrance.landing,'hall'),room('Lobby',-9,portalZ,18,entrance.z-portalZ,'hall'),
-      room('Orchestra',-16,-10.2,32,portalZ+10.2),room('Stage',-stage.width/2,stage.lip-stage.depth,stage.width,stage.depth,'studio')],
+      {...room('South walk',-entrance.stairWidth/2,sill,entrance.stairWidth,entrance.landing,'hall'),
+        visitRings:[[[-entrance.neck/2,sill],[entrance.neck/2,sill],
+          [entrance.neck/2,entrance.flare],[entrance.stairWidth/2,entrance.flare],
+          [entrance.stairWidth/2,head],[-entrance.stairWidth/2,head],
+          [-entrance.stairWidth/2,entrance.flare],[-entrance.neck/2,entrance.flare]]]} ,room('Lobby',-9,portalZ,18,entrance.z-portalZ,'hall'),
+      {...room('Orchestra',-16,front[0][1],32,portalZ-front[0][1]),visitRings:[
+        [[-16,-11.12],[-6.7,-11.12],...edge,[6.7,-11.12],[16,-11.12],[16,portalZ],[-16,portalZ]]
+      ],labelAt:[0,3]},
+      {...room('Stage',-halfStage,stage.lip-stage.depth,stage.width,stage.depth,'studio'),
+        visitRings:[edge.concat(back.slice().reverse())],labelAt:[0,stage.lip-stage.depth*.46]}],
     doors:[[0,entrance.z,entrance.width,0],[-portalX,portalZ,portalWidth,0],[portalX,portalZ,portalWidth,0]],
     furniture:rows.map(r=>[r.x,r.z,r.w,.62]),
     features:[{id:'beckman-mall-steps',kind:'stairs',name:'Beckman Mall steps',x:0,z:(head+toe)/2,to:[],estimated:true,planOnly:true},

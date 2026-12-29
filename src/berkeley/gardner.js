@@ -1,4 +1,4 @@
-import {stairPad as pad,turn as tau,stairMouth as mouth} from './gardnerStair.js';
+import {stairEnds,stairPad as pad,turn as tau,stairMouth as mouth} from './gardnerStair.js';
 import {strips} from './stacksLighting.js';
 import {liftBanks,plans,shaft,rise,copies,stairRecess} from './libraryPlans.js';
 // Public routes based on the Library's floor plans. The stair radius,
@@ -139,6 +139,10 @@ export function gardner({box,wall,slab,shelf,seat,plaque,zone,blocks,round,cube,
  // The terrace owns the visible flight and rails even before a visit.
  // Keep the same annular walk, open core and four landings in room physics.
  const end=-rise*3;
+ // Local room contacts only. Keep all four south mouths and both
+ // directions on B and C open. Each post follows the stretched plan.
+ for(const {y,h,posts} of stairEnds)for(const [x,z] of posts)
+  blocks.push([cx+x,y,cz+z,.072,h,.072]);
  for(const t of [-1,1]){
   wall(cx+6*t,end,cz,.22,4-end,12);
   wall(cx+4*t,end,mouth,4,4-end,.19);
@@ -229,18 +233,32 @@ export function gardner({box,wall,slab,shelf,seat,plaque,zone,blocks,round,cube,
   }
  }
  // Only a lift or stair can change the active level. A climb onto a shelf cannot.
- let level=0;
+ let level=0,landingProbe=null;
  const inWell=(x,z)=>Math.abs(x-cx)<6&&Math.abs(z-cz)<6;
  function elevation(x,z,dy){
   if(!inWell(x,z))return -level*rise;
   let angle=Math.atan2(x-cx,z-cz);
   if(angle<0)angle+=tau;
-  const fraction=Math.min(1,Math.max(0,(angle-pad)/(tau-2*pad)));
+  // Four flat landings, but only three flights. Choose a real flight
+  // before adding its progress. Clipping the sum invents a half-turn
+  // at A or D followed by a discontinuity halfway around the well.
+  if(angle<=pad+1e-9||angle>=tau-pad-1e-9)
+   return -rise*Math.max(0,Math.min(3,Math.round(-dy/rise)));
+  const fraction=(angle-pad)/(tau-2*pad);
   const turn=Math.round(-dy/rise-fraction);
-  return -rise*Math.max(0,Math.min(3,turn+fraction));
+  // Slope and normal probes can reach through a closed screen from
+  // the occupied landing. Extend only that side for local samples.
+  if(landingProbe&&((turn<0&&landingProbe.level===0)||(turn>2&&landingProbe.level===3))&&
+     Math.hypot(x-landingProbe.x,z-landingProbe.z)<=1.6)return -rise*landingProbe.level;
+  return -rise*(Math.max(0,Math.min(2,turn))+fraction);
  }
  function tick(x,z,dy){
-  if(inWell(x,z))level=Math.round(-elevation(x,z,dy)/rise);
+  landingProbe=null;
+  if(inWell(x,z)){
+   level=Math.round(-elevation(x,z,dy)/rise);
+   if((level===0||level===3)&&Math.abs(Math.atan2(x-cx,z-cz))<=pad)
+    landingProbe={x,z,level};
+  }
  }
  function extendsRoom(x,z){
   if(inWell(x,z)||Math.abs(x-cx)<=2.15&&z>=mouth&&z<=0)return true;
@@ -249,5 +267,5 @@ export function gardner({box,wall,slab,shelf,seat,plaque,zone,blocks,round,cube,
   }
   return (x>=29.9&&x<=51.1&&z>=5.7&&z<=11.7)||(x>=51&&x<=71&&z>=0&&z<=13&&(x>=rx||z>=rz));
  }
- return {arrive(id,bank){if(!bank.stacks)return;level=id==="1"?0:plans.findIndex(p=>p.id===id)-1},tick,elevation,extendsRoom,get level(){return level}};
+ return {arrive(id,bank){if(!bank.stacks)return;landingProbe=null;level=id==="1"?0:plans.findIndex(p=>p.id===id)-1},tick,elevation,extendsRoom,get level(){return level}};
 }

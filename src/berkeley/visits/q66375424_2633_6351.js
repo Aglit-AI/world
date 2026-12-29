@@ -68,7 +68,7 @@ function library(ox,oz,pins,rings){
   })
   const [south,north]=entries,L=north.a,R=north.b
   if(entries.some(e=>e.index<0||Math.min(e.x-e.a,e.b-e.x)<1.86))return
-  const plan={building:id,id:'G',floorLabel:'G',revision:1,y:0,partial:true,estimated:true,
+  const plan={building:id,id:'G',floorLabel:'G',revision:2,y:0,partial:true,estimated:true,
     source:'https://g4arch.net/portfolio/rinconada-library/',
     rooms:[],doors:[],features:[],windows:[],furniture:[],footprints:[]}
   const plans=[plan],pieces=[],obstacles=[],leaves=[],seats=[],lights=[],fixed=[]
@@ -96,20 +96,21 @@ function library(ox,oz,pins,rings){
   const run=(x,a,b)=>block(x,(a+b)/2,.16,b-a,H,cream)
   const end=(a,b,z)=>block((a+b)/2,z,b-a,.16,H,cream)
   run(R,north.z,south.z)
-  run(L,north.z,-111)
-  run(L,-106,south.z)
+  const reveals=new Set([run(L,north.z,-111),run(L,-106,south.z)])
   end(south.b,R,south.z)
   run(-23,-115,-102)
   end(-23,L,-115)
-  end(-23,-15,-102)
-  end(-10,L,-102)
+  reveals.add(end(-23,-15,-102))
+  reveals.add(end(-10,L,-102))
   run(-19,-102,-89)
   end(-19,L,-89)
   plan.doors.push([L,-108.5,0,5],[-12.5,-102,5,0])
   put(L,3.86,-108.5,.24,1.38,5,wood)
   put(-12.5,3.86,-102,5,1.38,.24,wood)
   for(const x of [-15.08,-9.92])put(x,1.585,-102,.16,3.17,.22,wood)
-  const groveJambs=new Set()
+  // District splitContact skips both recessed portal edges. The fixed
+  // glazing, moving leaves and header own the entire section.
+  const jambs=new Set()
   const doors=entries.map((e,i)=>{
     const key=id+(i?'-north':'-grove')
     plan.features.push({id:key,name:e.title,kind:'exit',publicEntry:true,outdoors:true,x:e.x,z:e.z,to:[]})
@@ -117,7 +118,7 @@ function library(ox,oz,pins,rings){
     for(const s of [-1,1]){
       const edge=s<0?e.a:e.b,start=e.x+s*half,w=Math.abs(edge-start),x=(start+edge)/2
       const fixedRow=block(x,e.z,w,.12,2.6)
-      if(e===south)groveJambs.add(fixedRow)
+      jambs.add(fixedRow)
       fixed.push([x,1.3,e.z,w,2.6])
       plan.windows.push({x,z:e.z,width:w})
       for(const a of [edge-s*.03,start+s*.03])put(a,1.3,e.z,.06,2.6,.12,iron)
@@ -132,13 +133,20 @@ function library(ox,oz,pins,rings){
   })
   // Low shelving keeps the long children's sight line open.
   for(const [x,z,h] of [[-19,-113,1.81],[-13,-113,1.81],[-17,-97,1.1],[-13,-91,1.1]]){
-    block(x,z,3.2,.62,h,wood,true)
-    for(let j=0;j<Math.floor(h/.35);j++){
-      const y=.12+j*.35
-      put(x,y,z,3.23,.05,.68,cream)
+    // Twin outward-facing rows with a clear gap below each shelf.
+    // The former solid carcass enclosed the books and most of each shelf.
+    block(x,z,3.2,.68,h,null,true)
+    put(x,.035,z,3.2,.07,.62,iron)
+    for(const s of [-1,1])put(x+s*1.57,h/2,z,.06,h,.68,wood)
+    put(x,h-.022,z,3.08,.044,.68,wood)
+    const count=h>1.5?5:3,pitch=(h-.114)/count
+    for(let j=0;j<count;j++){
+      const y=.07+j*pitch
+      put(x,y+.017,z,3.08,.034,.68,cream)
       for(let i=0;i<22;i++){
-        const b=.19+.025*((i*7+j)%5)
-        put(x-1.46+.139*i,y+.025+b/2,z,.126,b,.64,[terra,iron,'#be9842','#568887',cream][(i+3*j)%5])
+        const b=.178+.021*((i*7+j)%5)
+        put(x-1.46+.139*i,y+.034+b/2,z,.126,b,.61,
+          [terra,iron,'#be9842','#568887',cream][(i+3*j)%5])
       }
     }
   }
@@ -147,13 +155,52 @@ function library(ox,oz,pins,rings){
     put(x,.68,z,2.6,.08,1.2,'#d5aa72')
     for(const u of [-1,1])put(x+u,.32,z,.12,.64,1,iron)
   }
+  function bench(x,z,w,tint){
+    seats.push([x,z,w])
+    block(x,z,w,.64,.85,null,true)
+    for(const side of [-1,1])put(x+side*(w/2-.12),.16,z,.085,.32,.53,iron)
+    put(x,.35,z,w,.06,.6,wood)
+    put(x,.42,z+.04,w,.08,.56,tint)
+    put(x,.615,z-.28,w,.47,.08,wood)
+    put(x,.684,z-.223,w-.08,.24,.034,tint)
+  }
   for(const [x,z] of [[-19,-109.5],[-16,-95.5],[-1.7,-98],[-1.7,-112]]){
-    seats.push([x,z])
-    block(x,z,2.25,.64,.85,null,true)
+    // The bench prompt is only an interaction. Give each existing
+    // contact a visible seat at its actual sit height and a rear backrest.
+    bench(x,z,2.25,x>-3?wood:x===-16?'#58837c':'#8d6c54')
     if(x>-3){
       block(x,z-.83,2.3,.73,.62,terra,true)
       for(let j=-3;j<=3;j++)put(x+j*.29,.8,z-.83,.25,.45-.05*Math.abs(j),.46,'#54724b')
     }
+  }
+  // 2019 City ADA inventory p30 (2021 packet, PDF p42) lists toys,
+  // play area and computers in this branch's children's collection.
+  // Estimated furniture stations. Preserve the full five-metre passage
+  // to the atrium and an unobstructed return along x=-12.5.
+  const pc=-9.25,desk=-93
+  block(pc,desk,2.3,1,.72,null,true)
+  put(pc,.68,desk,2.3,.08,1,'#d5aa72')
+  for(const s of [-1,1])put(pc+s*.97,.32,desk,.09,.64,.89,wood)
+  bench(pc,desk-1.16,.64,'#36837c')
+  // Face the chair. One casing, a screen recessed inside its trim, and
+  // an anchored foot. No suggestion of an interactive public terminal.
+  put(pc,.735,desk+.16,.4,.03,.24,iron)
+  put(pc,.83,desk+.16,.06,.16,.06,iron)
+  put(pc,1.125,desk+.16,.71,.43,.055,iron)
+  put(pc,1.125,desk+.13,.65,.37,.005,'#8ab9c2')
+  for(let i=0;i<4;i++)put(pc-.22+.14*i,1.135,desk+.125,.106,.15,.005,
+    [terra,cream,'#37746d','#d8b652'][i])
+  put(pc,.736,desk-.23,.49,.032,.17,iron)
+  for(let i=0;i<3;i++)put(pc,.755,desk-.28+i*.05,.43,.006,.024,cream)
+  put(pc+.39,.74,desk-.22,.072,.04,.11,iron)
+  // Tabletop construction toys and an open picture book sit on the
+  // existing low table. No extra floor patch or collision under the toys.
+  for(const [i,h] of [1,3,2,1].entries())for(let j=0;j<h;j++)
+    put(-16.93+i*.135,.78+j*.12,-93.9,.12,.12,.12,[terra,'#488e8d','#daa139'][(i+j)%3])
+  put(-15.49,.732,-94.16,.62,.024,.37,'#366783')
+  for(const s of [-1,1]){
+    put(-15.49+s*.15,.748,-94.16,.29,.008,.35,cream)
+    put(-15.49+s*.15,.754,-94.16,.185,.004,.19,s<0?terra:'#518b77')
   }
   for(const r of plan.rooms){
     const x=r.x+r.w/2,z=r.z+r.d/2
@@ -282,16 +329,7 @@ function library(ox,oz,pins,rings){
       return !!(locate(x-ox,z-oz)||landing(x-ox,z-oz)||(gardenClear&&plaza(x-ox,z-oz)))
     },
     wall(){},roof(){return false},
-    splitContact(index,wall){
-      const e=entries.find(p=>p.index===index)
-      if(!e)return false
-      // The two fixed panes below already close these runs. Emitting
-      // district walls here adds a second, climbable face over each pane.
-      if(e===south)return true
-      wall(ox+e.a,oz+e.z,ox+e.x-half,oz+e.z)
-      wall(ox+e.x+half,oz+e.z,ox+e.b,oz+e.z)
-      return true
-    },
+    splitContact(index){return entries.some(e=>e.index===index)},
     blockedAt(px,pz){
       const x=px-ox,z=pz-oz
       if(gardenClear&&fixtureAt(x,z))return true
@@ -341,16 +379,18 @@ function library(ox,oz,pins,rings){
           if(l){
             l.hit=solid(x,z,w,d,y,y+h,'smooth',{noGrip:true,sweepRadius:1.6})
             move(l)
-          }else if(groveJambs.has(row)){
+          }else if(jambs.has(row)){
             // Same lateral limits as the visible frames and map. Carry the
             // barrier below grade and meet the continuous header at 2.60 m.
             solid(x,z,w,d,-Infinity,y+h,'smooth',{noGrip:true})
+          }else if(reveals.has(row)){
+            solid(x,z,w,d,y,y+h,'smooth',{noGrip:true})
           }else solid(x,z,w,d,y,y+h)
         }
         solid(L,-108.5,.24,5,3.17,H)
         solid(-12.5,-102,5,.24,3.17,H)
         for(const e of entries){
-          const top=e===south?Math.max(H,b.eave-floor):H
+          const top=Math.max(H,b.eave-floor)
           solid((e.a+e.b)/2,e.z,e.b-e.a,.2,2.6,top)
         }
       }
@@ -358,9 +398,9 @@ function library(ox,oz,pins,rings){
         const x=ox+e.x,z=oz+e.z,u=half+.12,v=z+e.depth*e.sign
         // Door-width strip only. Rejoin the mapped walkway at its paving
         // height, leaving the grove and the Art Center's north apron intact.
-        const lift=e===south ? .082 : .055
+        const lift=.082 // pavement.js, both mapped walkways
         e.grid=Array.from({length:e.depth*2+1},(_,j)=>[-u,u].map(dx=>{
-          const f=j/(e.depth*2),h=ground(x+dx,z+j*.5*e.sign)+lift+(e===south&&f<1 ? .012 : 0)
+          const f=j/(e.depth*2),h=ground(x+dx,z+j*.5*e.sign)+lift+(f<1 ? .012 : 0)
           return Math.max(h,floor*(1-f)+f*(ground(x+dx,v)+lift))
         }))
         e.grid[0].fill(floor)
@@ -419,7 +459,7 @@ function library(ox,oz,pins,rings){
       })
       const outdoor=gardenClear?garden(T,parent,root,y,glow,frame):[]
       const room={get inside(){return occupied}}
-      if(offset)for(const [a,c] of seats)addBench(parent,new T.Matrix4().makeScale(2.25/2.78,.46/.52,1)
+      if(offset)for(const [a,c,w] of seats)addBench(parent,new T.Matrix4().makeScale(w/2.78,.46/.52,1)
         .setPosition(ox+a,y,oz+c),offset,room)
       parent.addEventListener('removed',function release(){
         parent.removeEventListener('removed',release)

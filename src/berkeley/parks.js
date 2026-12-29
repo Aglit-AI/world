@@ -60,6 +60,7 @@ export function parks(root,frame,roads,ground,origin,blocked){
     }
     const y=ground(x,z);
     return y+origin.y>0&&roads.clearSite(x,z,r)&&!blocked(x,z)&&
+      !roads.indoorHabitat(x,z,y,r)&&
       !G.sys.climb.solids.resolve(x+origin.x,z+origin.z,r,y+origin.y+.25,scratch).hit;
   }
   function remove(map,q){
@@ -82,18 +83,16 @@ export function parks(root,frame,roads,ground,origin,blocked){
     G.interactables.push(q.it);
   }
   const soil=plantingMasks.get(roads.campusTreeFits);
-  function flowerSite(x,z,existing=false){
+  function flowerSite(x,z){
     if(frame.home&&x>-480&&x<320&&z>-420&&z<340){
       if(!soil?.(x,z,.9))return false;
-      // Survey paths do not change when a distant block streams in.
-      if(existing)return !blocked(x,z)&&roads.surface(x,z)!=='water';
     }else if(!grass.has(roads.surface(x,z)))return false;
     return clear(x,z,.7);
   }
   function populate(x,z){
     const map=patches,stride=13,reach=33,cap=compactGraphics?9:17;
     for(const q of map.values()){
-      if(Math.hypot(x-q.x,z-q.z)>reach+12||!flowerSite(q.x,q.z,true))remove(map,q);
+      if(Math.hypot(x-q.x,z-q.z)>reach+12||!flowerSite(q.x,q.z))remove(map,q);
       else {q.y=ground(q.x,q.z);if(q.it)q.it.y=q.y+origin.y}
     }
     if(map.size>=cap)return;
@@ -120,8 +119,10 @@ export function parks(root,frame,roads,ground,origin,blocked){
       pulse=now+.85;
       const c=conditions(G.sys.real,G.time.hours);
       beeFlight=c.day*(1-c.rain)**2;
-      if(version!==roads.generation||cover!==roads.coverVersion||(x-lastX)**2+(z-lastZ)**2>36){
-        version=roads.generation;cover=roads.coverVersion;lastX=x;lastZ=z;
+      // A walkable interior can replace street collision after flowers sprout.
+      const habitat=roads.habitatVersion();
+      if(version!==habitat||cover!==roads.coverVersion||(x-lastX)**2+(z-lastZ)**2>36){
+        version=habitat;cover=roads.coverVersion;lastX=x;lastZ=z;
         populate(x,z);
       }
     }

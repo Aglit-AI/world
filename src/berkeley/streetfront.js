@@ -17,7 +17,7 @@ const shade=(hex,n)=>'#'+scratch.copy(tone(hex)).multiplyScalar(n).getHexString(
 const mix=(a,b,t)=>'#'+scratch.copy(tone(a)).lerp(tone(b),t).getHexString();
 // Material hints never override explicit OSM colours. All dimensions
 // are metres, including the threshold, head height and sill on a sloped street.
-export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,glazedBay,glassSheet,returnPane,light,coat,sheet,signs}){
+export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,glazedBay,glassSheet,returnPane,light,coat,sheet,signs,localFrame}){
   const dx=(u-x)/l,dz=(v-z)/l,nx=sign*dz,nz=-sign*dx;
   const height=wall-base;
   if(l<1.45||height<2.4)return false;
@@ -124,13 +124,15 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,gl
     (raw==='glass'||/^(glass|glazed|sliding)$/i.test(b.doorType||'')||
       lobby&&!cottage&&!warehouse&&(modern||multi||b.kind==='office'||b.kind==='retail'));
   let panes,streetDoor;
-  const cladding=brick||terraceRow?12:timber?13:panel?14:stucco?15:14;
+  // A district estimate can tint existing joinery and render. Keep the
+  // exact original glazing, holes, trim dimensions and door registration.
+  const cladding=localFrame?15:brick||terraceRow?12:timber?13:panel?14:stucco?15:14;
   const trim=terraceSash?['#f5efdd','#e3decf','#d7d3c6','#f2e7ce'][(seed>>>8)&3]:
     plasterFront?'#f0e9db':brick||stucco||classical?paper:slate;
-  const accent=timber||compact?'#594334':lobby?mix(slate,surface,.17):slate;
+  const accent=localFrame?localFrame:timber||compact?'#594334':lobby?mix(slate,surface,.17):slate;
   const belt=classical||walkup||period&&attached;
   const sillTone=classical?mix(surface,'#fff6df',.48):trim;
-  const sashTrim=terraceSash||plasterFront?trim:courtyard||panel?slate:!modern&&!warehouse&&(brick||timber||stucco||year>0&&year<1945)?mix(trim,'#fff9e8',.55):trim;
+  const sashTrim=localFrame?localFrame:terraceSash||plasterFront?trim:courtyard||panel?slate:!modern&&!warehouse&&(brick||timber||stucco||year>0&&year<1945)?mix(trim,'#fff9e8',.55):trim;
   const span=brick?2.04:3.45;
   const paneFamily=modern||warehouse?0:period||terraceRow||brick||terraceSash?3:screen?0:panel||cottage?2:1;
   const tallPane=terraceRow||courtyard&&multi||terraceSash||plasterFront||shadeFront;

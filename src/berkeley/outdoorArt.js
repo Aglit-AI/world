@@ -205,6 +205,7 @@ export const outdoorArt={
 // Attachments are drawn by their existing campus, plaza, or street owners.
 // Anchor points come from the actual facade edges and path geometry.
 export const attachedStops={
+  'kyoto-romon-foxes':["Foxes of the Rōmon Gate",[34.96716416,135.77257913],[34.96712480,135.77254661],-.38,"Kyoto Fushimi Inari Taisha kitsune fox pair Romon 楼門 伏見稲荷大社 狐 key jewel"],
   'berkeley-durant-lions':["Durant Hall guardian lions",[37.87114659,-122.260047],[37.87112081,-122.26003846],.03,"Durant Hall Old Art Gallery Albert Bender stone lions Berkeley"],
   'berkeley-sather-reliefs':["Sather Gate reliefs",[37.87025618,-122.25943202],[37.87022627,-122.25942519],-.18,"Melvin Earl Cummings Berkeley Sproul marble carving"],
   'berkeley-ludwig':["Ludwig's Fountain",[37.86957436,-122.25948778],[37.86951669,-122.25947777],.14,"Lawrence Halprin fountain dog Sproul Berkeley"],

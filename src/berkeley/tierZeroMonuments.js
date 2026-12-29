@@ -218,6 +218,8 @@ const outside=[
 ];
 
 export const places=[
+  {buildingId:'palm-beach-mar-a-lago',name:'Palm Beach · Mar-a-Lago',loc:[26.676969,-80.036557],
+    yaw:-1.81,resume:true,view:{pitch:-.055},outdoor:true,status:'draft',tier:0},
   // Use the campus building key for shared entrances. The room plan
   // keeps its museum ID, so both owners resolve to a single Popular row.
   ...interiors.map(([floorMapId,name,loc,yaw])=>({

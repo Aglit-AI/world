@@ -1,9 +1,10 @@
+import {addBench} from '../benches.js';
 import {box as solid,round,covers} from '../climb/solids.js';
-import {beckmanPlans,entrance,portalAngle,portalHead,portalWidth,portalX,portalZ,stage,rows,house,radius} from './beckmanPlan.js';
+import {beckmanPlans,entrance,portalAngle,portalHead,portalWidth,portalX,portalZ,stage,stageHeight,rows,house,radius} from './beckmanPlan.js';
 import {t} from '../i18n.js';
 const pi=Math.PI,cream='#f0e6d0',gold='#bc944d',walnut='#643c2b',wine='#81293f',floor='#aa7958';
 const step=pi/16,doorZ=entrance.z;
-const onStage=(x,z)=>Math.abs(x)<=stage.width/2&&z<=stage.lip&&z>=stage.lip-stage.depth;
+const onStage=(x,z)=>stageHeight(x,z)>0;
 export function beckman(h,x,z){
   // Lift the solid drum off the ground. Build the lower wall and the
   // entry gap from the same segments used by the player's collisions.
@@ -33,7 +34,7 @@ export function beckman(h,x,z){
         lobby?t('caltech.lobby','Lobby'):t('caltech.main','Main floor')};
   };
 }
-function build(b,{box,tri,ground,offset,store}){
+function build(b,{box,tri,ground,offset,store,parent,T}){
   const art=b.campusArt,[cx,cz]=art.center,datum=b.base-b.lift;
   let y=datum+.62;
   for(let i=0;i<16;i++)for(const r of [0,11,22.9]){
@@ -101,47 +102,52 @@ function build(b,{box,tri,ground,offset,store}){
   }
   if(store)store.add(round(offset.x+cx,offset.z+cz,radius,offset.y+y-.22,offset.y+y,'smooth'));
   // One shared run from the mall, with actual local grade at the outer end.
-  const {run,stairWidth,head,landing}=entrance;
-  // Fit the lowest toe across the whole stair. A center-only measurement
-  // left a larger first step on the low side of the cross slope.
-  const toe=cz+entrance.toe;
-  const west=ground(cx-stairWidth/2,toe),middle=ground(cx,toe),east=ground(cx+stairWidth/2,toe);
-  const edge=Math.min(west,middle,east);
-  const rise=y-edge;
-  const n=Math.max(3,Math.ceil(Math.abs(rise)/.15));
-  const treadHeight=j=>-rise*j/n;
-  // Concrete apron from the stair head to the south sill. No claimed
-  // ramp or invented side connection to the wheelchair platform.
-  // Flush stone sill spans the sliding track at z + .24. Keep a single
-  // level solid from the lobby chord through both finishes to the stair.
-  const sill=.48;
-  block(0,-.675,doorZ+sill/2,stairWidth,1.35,sill,0,'#b49d76',null,
-    {id:'south/sill',type:1});
-  block(0,-.675,doorZ+(landing+sill)/2,stairWidth,1.35,landing-sill,0,'#d6cbb6',null,
-    {id:'south/walk',type:1});
-  // Both ground queries and the player's solid follow the same grade.
-  // Do not let a radius query hit the next vertical riser before its tread.
+  // South elevation, Beckman Mall. Flare beyond the two tangent piers.
+  // Width inferred from the doorway ratio in Caltech's frontal photo.
+  const {run,stairWidth,head,neck,flare}=entrance,half=stairWidth/2;
+  const cuts=20;
+  const grade=Array.from({length:cuts+1},(_,i)=>
+    ground(cx+stairWidth*(i/cuts-.5),cz+entrance.toe));
+  const edge=Math.min(...grade),rise=y-edge;
+  const n=Math.max(entrance.minRises,Math.ceil(Math.max(...grade.map(g=>Math.abs(g-y)))/.15));
+  function toeAt(x){
+    const u=Math.max(0,Math.min(cuts,(x/stairWidth+.5)*cuts));
+    const i=Math.min(cuts-1,Math.floor(u));
+    return grade[i]+(grade[i+1]-grade[i])*(u-i);
+  }
+  const treadHeight=(x,j)=>(toeAt(x)-y)*j/n;
   function southHeight(x,z){
-    const dt=Math.min(1,Math.abs(x)*2/stairWidth);
-    const low=middle+((x<0?west:east)-middle)*dt;
-    return y+(low-y)*Math.max(0,Math.min(1,(z-head)/run));
+    if(z<head)return y;
+    if(z>=entrance.toe)return toeAt(x);
+    return y+treadHeight(x,Math.min(n-1,1+Math.floor((z-head)*(n-1)/run)));
   }
-  if(store)store.add(solid(offset.x+cx,offset.z+cz+(doorZ+entrance.toe)/2,
-    stairWidth/2,(entrance.toe-doorZ)/2,0,offset.y+Math.min(y,edge)-1.35,
-    offset.y+Math.max(y,west,middle,east),'smooth',{
-      sampleTop:(u,v)=>offset.y+southHeight(u-offset.x-cx,v-offset.z-cz)
-    }));
-  art.approachProfile={run,landing,width:stairWidth,rise,steps:n,headroom:b.lift-art.level};
-  for(let j=0;j<n-1;j++){
-    const h=treadHeight(j+1);
-    block(0,h-.675,head+(j+.5)*run/(n-1),stairWidth,1.35,run/(n-1),0,'#cbbba6',null,{id:'south/tread/'+j,type:1});
+  const sill=.48;
+  block(0,-.675,doorZ+sill/2,neck,1.35,sill,0,'#b49d76',null,
+    {id:'south/sill',type:1});
+  block(0,-.675,(doorZ+sill+flare)/2,neck,1.35,flare-doorZ-sill,0,'#d6cbb6',null,
+    {id:'south/walk',type:1});
+  block(0,-.675,(flare+head)/2,stairWidth,1.35,head-flare,0,'#dacfb9',null,
+    {id:'south/terrace',type:1});
+  if(store){
+    const X=offset.x+cx,Z=offset.z+cz;
+    store.add(solid(X,Z+(doorZ+flare)/2,neck/2,(flare-doorZ)/2,0,
+      offset.y+y-1.35,offset.y+y,'smooth'));
+    store.add(solid(X,Z+(flare+entrance.toe)/2,half,(entrance.toe-flare)/2,0,
+      offset.y+Math.min(y,edge)-1.35,offset.y+Math.max(y,...grade),'smooth',{
+        stair:true,sampleTop:(u,v)=>offset.y+southHeight(u-X,v-Z)
+      }));
   }
-  // Paired handrails in Caltech's oblique south entrance photograph.
-  // Heights, profile and post spacing are estimated. Keep the sill clear.
+  art.approachProfile={run,landing:entrance.landing,width:stairWidth,rise,steps:n,headroom:b.lift-art.level};
+  for(let j=1;j<n;j++){
+    const crossfall=grade.map(g=>(g-y)*j/n);
+    block(0,-.675,head+(j-.5)*run/(n-1),stairWidth,1.35,run/(n-1),0,
+      j%2?'#cbbba6':'#cfc0ad',null,{id:'south/tread/'+(j-1),type:1,crossfall});
+  }
+  // Two inner divisions visible from the mall at events and after dusk.
   const railHeight=.91,railHalf=.036,steel='#6c6962';
-  for(const side of [-1,1]){
-    const x=side*2.04;
-    const at=(t,dx,dy)=>[cx+x+dx,y+railHeight-rise*t+dy,cz+head+run*t];
+  for(const x of entrance.rails){
+    const drop=y-toeAt(x);
+    const at=(t,dx,dy)=>[cx+x+dx,y+railHeight-drop*t+dy,cz+head+run*t];
     const section=[[-1,-1],[1,-1],[1,1],[-1,1]];
     for(let k=0;k<4;k++){
       const [u,v]=section[k],[r,s]=section[(k+1)%4];
@@ -149,22 +155,68 @@ function build(b,{box,tri,ground,offset,store}){
       const c=at(1,r*railHalf,s*railHalf),d=at(1,u*railHalf,v*railHalf);
       tri(a,b,c,steel);tri(a,c,d,steel);
     }
-    for(let k=0;k<=4;k++){
-      const stock=.052,along=stock/2+(run-stock)*k/4,t=along/run,h=treadHeight(Math.min(n,1+Math.floor(t*(n-1))));
-      const height=railHeight-rise*t-h;
+    for(const end of [0,1]){
+      const cap=section.map(([u,v])=>at(end,u*railHalf,v*railHalf));
+      if(!end)cap.reverse();
+      tri(cap[0],cap[1],cap[2],steel);tri(cap[0],cap[2],cap[3],steel);
+    }
+    for(let k=0;k<Math.min(4,n-1);k++){
+      const stock=.052,along=(.5+Math.round(k*(n-2)/3))*run/(n-1),t=along/run;
+      const h=southHeight(x,head+along)-y-.012;
+      const height=railHeight-drop*t-h;
       block(x,h+height/2,head+along,stock,height,stock,0,steel);
     }
     const z=head+run/2;
     barriers.push(solid(x,z,railHalf,run/2));
     if(store)store.add(solid(offset.x+cx+x,offset.z+cz+z,railHalf,run/2,0,
       offset.y+Math.min(y,edge)-.16,offset.y+y+railHeight+railHalf,'wall',
-      {tilt:-rise,thick:railHeight+.2,noGrip:true}));
+      {tilt:-drop,thick:railHeight+.2,noGrip:true}));
+  }
+  // Turf shoulders, stopping inside the mapped side paths. The two
+  // end rows meet grade. Both triangles are sampled on their own plane.
+  const extent=9.7,cols=8,dr=extent-half,grid=[];
+  const bankEnd=x=>entrance.toe-.53*(Math.abs(x)-half);
+  const insideBank=(x,z)=>Math.abs(x)>=half&&Math.abs(x)<=extent&&z>=flare&&z<=bankEnd(x);
+  for(const side of [-1,1]){
+    const rows=16;
+    const points=Array.from({length:cols+1},(_,i)=>{
+      const u=i/cols,x=side*(half+dr*u),end=bankEnd(x);
+      return Array.from({length:rows+1},(_,j)=>{
+        const v=j/rows,z=flare+v*(end-flare),g=ground(cx+x,cz+z);
+        const top=y+(toeAt(side*half)-y)*Math.max(0,(z-head)/(end-head));
+        const blend=(1-u*u)*Math.min(1,v*6,(1-v)*9);
+        return [cx+x,g+Math.max(0,top-g)*blend+.018*Math.min(1,cols-i,j,rows-j),cz+z];
+      });
+    });
+    grid.push(points);
+    for(let i=0;i<cols;i++)for(let j=0;j<rows;j++){
+      const a=points[i][j],b=points[i+1][j],c=points[i+1][j+1],d=points[i][j+1];
+      const turf=['#829344','#869849','#819143','#88974b'][(i*11+j*7+i*j)%4];
+      if(side>0){tri(a,d,c,turf);tri(a,c,b,turf)}
+      else{tri(a,c,d,turf);tri(a,b,c,turf)}
+    }
+    if(store){
+      const X=cx+offset.x,Z=cz+offset.z;
+      store.add(solid(X+side*(half+extent)/2,Z+(flare+entrance.toe)/2,
+        dr/2,(entrance.toe-flare)/2,0,offset.y+Math.min(y,edge)-3,offset.y+y+2,'smooth',{
+          footprint:(a,b)=>insideBank(a-X,b-Z),
+          sampleTop:(a,b)=>offset.y+bankHeight(a-X,b-Z)
+        }));
+    }
+  }
+  function bankHeight(x,z){
+    const points=grid[x<0?0:1],rows=points[0].length-1;
+    const u=(Math.abs(x)-half)*cols/dr,i=Math.max(0,Math.min(cols-1,Math.floor(u))),t=u-i;
+    const j=Math.max(0,Math.min(rows-1,Math.floor((z-flare)*rows/(bankEnd(x)-flare))));
+    const a=points[i][j],b=points[i+1][j],c=points[i+1][j+1],d=points[i][j+1];
+    const dz=cz+z-a[2]-t*(c[2]-a[2]);
+    return a[1]+t*(c[1]-a[1])+dz*(dz>0?(d[1]-a[1])/(d[2]-a[2]):(c[1]-b[1])/(c[2]-b[2]));
   }
   // Two bollards flank the steps in the daytime and dusk gallery.
   // Place each base on its own terrain sample, outside both handrails.
   art.pathPosts=[-1,1].map(side=>{
     const x=side*(stairWidth/2+.43),z=entrance.toe-.88;
-    const foot=ground(cx+x,cz+z);
+    const foot=bankHeight(x,z);
     const postRadius=.13;
     if(store)store.add(round(offset.x+cx+x,offset.z+cz+z,postRadius,offset.y+foot-.14,offset.y+foot+1.28,'thing'));
     barriers.push(round(x,z,postRadius));
@@ -223,15 +275,101 @@ function build(b,{box,tri,ground,offset,store}){
     block(side*17,8,-4.4,.42,4.8,17.2,0,cream,null,{id:'upper/plaster/'+wallSide,type:2});
     block(side*12,3,-11.3,10.6,6,.36,0,walnut,'wall');
   }
-  block(0,stage.rise/2,stage.lip-stage.depth/2,stage.width,stage.rise,stage.depth,0,'#2d2730','smooth');
-  block(0,3.75,stage.lip-stage.depth,stage.width,7.5,.24,0,'#291d26','wall');
-  for(let i=0;i<36;i++){
-    const x=(i-17.5)*stage.width/36;
-    block(x,stage.rise+stage.opening/2,stage.lip-4.9,stage.width/36+.02,stage.opening,.25,0,i%2?wine:'#66213a');
+  {
+    // Curved front, concentric-looking but shallower upstage return.
+    // The existing orchestra floor owns the underside. Only the reveal
+    // above the adjoining tread is exposed on each descending edge.
+    const {front,back,rise,opening,mainLine,midLine}=stage,halfStage=stage.width/2;
+    const point=([x,z],h)=>[cx+x,y+h,cz+z];
+    function face(a,b,c,d,color){
+      tri(a,b,c,color);tri(a,c,d,color);
+    }
+    function topStrip(a,b,h,color){
+      for(let i=0;i<a.length-1;i++)
+        face(point(a[i],h),point(b[i],h),point(b[i+1],h),point(a[i+1],h),color);
+    }
+    function skirt(a,b,lo,hi,color){
+      face(point(a,lo),point(b,lo),point(b,hi),point(a,hi),color);
+    }
+    topStrip(back,front,rise,'#272629');
+    for(let i=0;i<front.length-1;i++){
+      const a=front[i],b=front[i+1],u=back[i],v=back[i+1];
+      const lo=stageHeight((a[0]+b[0])/2,(a[1]+b[1])/2+.001);
+      skirt(a,b,lo,rise-.022,'#493834');
+      skirt(a,b,rise-.022,rise,'#171719');
+      // Black upstage traveler, backed by the rear contact line.
+      skirt(u,v,rise,rise+opening,i%2?'#221f26':'#1b191f');
+      skirt(u,v,rise+opening,7.5,'#342c31');
+      const dx=v[0]-u[0],dz=v[1]-u[1],len=Math.hypot(dx,dz);
+      const x=(u[0]+v[0])/2+.06*dz/len,z=(u[1]+v[1])/2-.06*dx/len,yaw=-Math.atan2(dz,dx);
+      trace(x,z,len,.12,yaw,'partition');
+      barriers.push(solid(x,z,len/2,.06,yaw));
+      if(store)store.add(solid(offset.x+cx+x,offset.z+cz+z,len/2,.06,yaw,
+        offset.y+y,offset.y+y+7.5,'smooth',{noGrip:true}));
+    }
+    for(const {a,b,height,points} of stage.treads){
+      topStrip(a,b,height,'#383538');
+      for(let i=0;i<b.length-1;i++)skirt(b[i],b[i+1],Math.max(0,height-rise/3),height,'#65544a');
+      skirt(a[0],b[0],0,height,'#443831');
+      skirt(b[b.length-1],a[a.length-1],0,height,'#443831');
+      footprints.push({kind:'step',points});
+    }
+    // One irregular footprint per height, independent of avatar position.
+    // Reject the former rectangular corners on both sides of the apron.
+    if(store){
+      const X=offset.x+cx,Z=offset.z+cz,Y=offset.y+y;
+      for(const h of [rise,rise*2/3,rise/3]){
+        store.add(solid(X,Z+stage.lip-stage.depth/2,halfStage,stage.depth/2,0,Y,Y+h,'smooth',{
+          noGrip:true,stair:h<rise,footprint:(x,z)=>stageHeight(x-X,z-Z)===h
+        }));
+      }
+    }
+    // Gold main parked at the jambs. The separate red mid traveler
+    // is parted in this rehearsal configuration, not a wall at the lip.
+    const head=rise+opening;
+    block(0,head+.42,mainLine,stage.width+.8,.84,.38,0,gold);
+    for(const side of [-1,1]){
+      const x=side*(halfStage+.2),rear=back[0][1];
+      const k=side<0?0:front.length-1;
+      if(side<0)skirt(back[k],front[k],0,rise,'#312a29');
+      else skirt(front[k],back[k],0,rise,'#312a29');
+      // Join the existing wing at its back face, leaving both stair mouths open.
+      const cheek=6.7-halfStage;
+      for(const [a,b] of [[rear,mainLine-.19],[mainLine+.19,-11.48]])
+        block(side*(halfStage+cheek/2),3.75,(a+b)/2,cheek,7.5,b-a,0,walnut,'wall');
+      block(x,head/2,mainLine,.4,head,.38,0,'#88642e','wall');
+      block(x+side*.225,head/2,mainLine,.05,head,.38,0,cream);
+      for(let j=0;j<6;j++){
+        const d=.14+.04*Math.cos(j*2.3);
+        block(side*(6.7+.02+j*.04),head/2,mainLine+.19+d/2,
+          .04,head,d,0,j%2?'#ae813a':'#d0a453');
+      }
+      const w=halfStage-15*.3048;
+      for(let j=0;j<20;j++){
+        const d=.12+.055*Math.sin(j*1.88);
+        block(side*(halfStage-(j+.5)*w/20),rise+opening/2,midLine,w/20,opening,d,0,
+          [wine,'#681b2a','#912839','#571526'][j%4]);
+      }
+      const center=side*(halfStage-w/2);
+      trace(center,midLine,w,.18,0,'partition');
+      barriers.push(solid(center,midLine,w/2,.09,0));
+      if(store)store.add(solid(offset.x+cx+center,offset.z+cz+midLine,w/2,.09,0,
+        offset.y+y,offset.y+y+head,'smooth',{noGrip:true}));
+    }
   }
-  block(0,stage.opening+stage.rise+.42,stage.lip,stage.width+.8,.84,.65,0,gold);
-  for(const side of [-1,1])block(side*(stage.width/2+.2),2.9,stage.lip,.4,5.8,.65,0,gold,'wall');
-  for(const {x,z,w,a,seats} of rows){
+  // Register the exact centers on the shared seat slab. Use the indoor
+  // return path so standing never sends the player through a seat back.
+  const orchestra={inside:true},chair=store&&new T.Matrix4();
+  // Fictional rehearsal guests. Reserve only inner chairs in the
+  // mounted fan, never aisle seats or wheelchair positions. The renderer,
+  // player prompts and visitors use the exact same chair transform.
+  const guests=new Map([
+    ['orchestra-F-2:3','beckman_dev'],['orchestra-F-2:5','beckman_jo'],
+    ['orchestra-L-1:5','beckman_ren'],['orchestra-S-3:6','beckman_ivy']
+  ]);
+  const audience={};
+  for(const {id,x,z,w,a,seats} of rows){
+    if(chair)chair.makeRotationY(a+pi).scale(new T.Vector3(.51/2.78,1,1));
     trace(x,z,w,.62,a,'seat');
     block(x,.43,z,w,.18,.62,a,'#b57855','thing');
     block(x+.27*Math.sin(a),.69,z+.27*Math.cos(a),w,.84,.14,a,wine);
@@ -240,6 +378,10 @@ function build(b,{box,tri,ground,offset,store}){
     back(0,.354,1.086,w,.045,'#c89b68');
     for(let j=0;j<seats;j++){
       const d=w*((j+.5)/seats-.5);
+      const guest=guests.get(id+':'+j);
+      const sx=cx+x+d*Math.cos(a),sz=cz+z-d*Math.sin(a);
+      if(guest)audience[guest]={x:sx,z:sz,yaw:a+pi,height:.52};
+      else if(chair)addBench(parent,chair.setPosition(sx,y,sz),offset,orchestra);
       back(d,.35,.79,w/seats-.055,.53,j%2?'#ae5551':'#a14a49');
     }
     for(let j=0;j<=seats;j++){
@@ -247,15 +389,11 @@ function build(b,{box,tri,ground,offset,store}){
       block(x+d*Math.cos(a),.43,z-d*Math.sin(a),.07,.73,.48,a,walnut);
     }
   }
-  for(const j of [-1,1]){
-    const x=j*(stage.width/2+.2);
-    for(const delta of [-.23,.23])block(x+delta,2.9,stage.lip+.35,.055,5.8,.07,0,cream);
-  }
   // Local display adapter. Do not mutate the shared directory records
   // or expose unconnected levels, platforms or outdoor stairs as stops.
   const main=beckmanPlans.find(f=>f.id==='1');
   art.housePlans=[{...main,rooms:main.rooms.filter(r=>r.z<doorZ),
-    footprints,furniture:[],features:[],doorIds:['beckman-south-sill',null,null]}];
+    footprints,audience,furniture:[],features:[],doorIds:['beckman-south-sill',null,null]}];
 
   // Gallery view from the orchestra: continuous pale curved fascia,
   // inset dark underside and top rail. Estimated profile within the
@@ -291,9 +429,10 @@ function build(b,{box,tri,ground,offset,store}){
   };
   art.walkAt=(u,v)=>{
     const x=u-cx,z=v-cz;
-    if(Math.abs(x)<stairWidth/2&&z>=doorZ&&z<entrance.toe){
+    if(Math.abs(x)<=(z<flare?neck/2:half)&&z>=doorZ&&z<entrance.toe){
       return southHeight(x,z);
     }
-    if(Math.hypot(x,z)<radius)return y+(onStage(x,z)?stage.rise:0);
+    if(insideBank(x,z))return bankHeight(x,z);
+    if(Math.hypot(x,z)<radius)return y+stageHeight(x,z);
   };
 }

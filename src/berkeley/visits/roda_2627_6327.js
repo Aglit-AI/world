@@ -85,7 +85,7 @@ export function apply(data,frame,key,i,j){
 function theatre(world,local,angle,front,side,courtEdge,rings){
   const [dx,dz]=world(0,0),door={id:id+'-main',primary:true,normal:angle,x:dx,z:dz,length:1.8}
   const rooms=[],features=[],doors=[],windows=[],footprints=[],fixed=[]
-  const plan={building:id,id:'1',floorLabel:'1',y:0,estimated:true,partial:true,revision:2,
+  const plan={building:id,id:'1',floorLabel:'1',y:0,estimated:true,partial:true,revision:3,
     source,rooms,features,doors,windows,footprints,obstacles:fixed,furniture:[]}
   const plans=[plan],pieces=[],panes=[],blocks=[],leaves=[],lights=[],seats=[]
   const room=(key,title,a,b,u,v)=>rooms.push({id:key,name:title,x:a,z:-v,w:b-a,d:v-u,kind:'hall'})
@@ -130,7 +130,9 @@ function theatre(world,local,angle,front,side,courtEdge,rings){
   }
   fronts.forEach((x,i)=>{
     pair(x,0,false,i%2?.28:.17)
-    exit(x===0?door.id:'front'+i,x,'Addison Street')
+    // One destination marker for the bank. All five modeled openings
+    // retain separate door lines, physical leaves and outdoor anchors.
+    if(x===0)exit(door.id,x,'Addison Street')
     for(const k of signs){
       wall(x+k*1.15,0,.5,.22,3.6,brick)
       add(x+k*.93,0,1.37,.055,2.74,.26,iron)
@@ -210,19 +212,25 @@ function theatre(world,local,angle,front,side,courtEdge,rings){
     add(31.33,d,lift+2.19,.035,1.48,1.19,cream)
     for(let k=0;k<7;k++)add(31.3,d-.48+k*.16,lift+2.15,.04,.5+.42*Math.cos(d+k),.138,k%2?berry:teal)
   }
+  // Keep the built-in backs against the wall and leave a continuous
+  // approach in front of the seats, including behind both café tables.
+  const benchD=14.08,tableD=benchD-.345-1.21-.41
   for(const x of [26.3,29.2]){
-    add(x,14.58,lift+.69,2.72,1.19,.18,oak,true)
-    add(x,14.46,lift+.9,2.66,.6,.085,berry)
-    add(x,12.94,lift+.36,.11,.72,.11,iron)
-    add(x,12.94,lift+.035,.49,.07,.49,iron)
-    add(x,12.94,lift+.744,.89,.062,.82,white,true)
+    add(x,14.56,lift+.64,2.72,1.28,.28,oak,true)
+    add(x,14.38,lift+.9,2.66,.6,.085,berry,true)
+    add(x,tableD,lift+.36,.11,.72,.11,iron)
+    add(x,tableD,lift+.035,.49,.07,.49,iron)
+    add(x,tableD,lift+.744,.89,.062,.82,white,true)
   }
+  const osherPools=[]
   for(const d of [6.36,10,13.46]){
-    add(mid,d,ceiling-.09,width,.17,.13,iron)
+    add(mid,d,ceiling-.09,width,.18,.13,iron)
     for(const x of [26.3,29.4]){
       add(x,d,ceiling-.27,.16,.22,.16,iron)
       add(x,d,ceiling-.4,.18,.045,.19,LANTERN)
-      lights.push([x,ceiling-.45,-d])
+      const emitter=[x,ceiling-.45,-d]
+      lights.push(emitter)
+      if(x===26.3&&d===6.36||x===29.4&&d===13.46)osherPools.push(emitter)
     }
   }
   wall(stage,2.55,.17,5.1,2.2,iron)
@@ -238,9 +246,11 @@ function theatre(world,local,angle,front,side,courtEdge,rings){
     add(x,5,1.31,.065,.38,.06,iron)
     add(x,5,1.51,.58,.38,.11,iron)
   }
-  for(const [x,d,y,yaw] of [[3.86,5.55,0,0],[13.02,14.08,0,0],[20.5,5.86,lift,Math.PI],[26.3,14.08,lift,0],[29.2,14.08,lift,0]]){
-    add(x,d,y+.23,2.68,.46,.68,oak,true)
+  for(const [x,d,y,yaw] of [[3.86,5.55,0,0],[13.02,14.08,0,0],[20.5,5.86,lift,Math.PI],[26.3,benchD,lift,0],[29.2,benchD,lift,0]]){
+    const builtIn=x>end
+    add(x,d,y+.23,2.68,.46,.68,oak,!builtIn)
     add(x,d,y+.46,2.7,.055,.69,'#ca9657')
+    if(builtIn)blocks.push({x,z:-d,y:y+.245,w:2.7,h:.49,t:.69})
     for(let k=-5;k<=5;k++)add(x+k*.237,d,y+.49,.027,.012,.63,iron)
     seats.push([x,d,y,yaw])
   }
@@ -482,7 +492,7 @@ function theatre(world,local,angle,front,side,courtEdge,rings){
       sign('CONCESSIONS',-1.42,2.65,-6.038,4.9,.58,purple)
       sign('PEET’S THEATRE',end-.092,4.97,-bay,5.24,.77,iron).rotation.y=-Math.PI/2
       sign('OSHER LOBBY',27.51,2.69,-5.212,3.64,.58,berry).rotation.y=Math.PI
-      for(const [x,y,z] of [[27.74,3.69,-8],[28,3.69,-12.6],[-1,3.48,-4],[8,3.68,-9],[13,4,-5]]){
+      for(const [x,y,z] of [...osherPools,[-1,3.48,-4],[8,3.68,-9],[13,4,-5]]){
         const light=new T.PointLight(0xffdfa9,18,9,2)
         light.position.set(x,y,z)
         root.add(light)
@@ -495,7 +505,14 @@ function theatre(world,local,angle,front,side,courtEdge,rings){
         const [a,v]=world(x,-d)
         const m=new T.Matrix4().makeRotationY(angle+yaw)
         m.scale(new T.Vector3(.96,.49/.52,1)).setPosition(a,base+y,v)
-        addBench(parent,m,origin)
+        if(x<=end)addBench(parent,m,origin)
+        else addBench(parent,m,origin,{get inside(){
+          const p=G.player?.pos
+          if(!p||Math.abs(p.y-origin.y-base-y)>.85)return false
+          const [u,v]=local(p.x-origin.x,p.z-origin.z)
+          return locate(u,v)?.id==='osher'&&Math.abs(u-x)<=1.35&&
+            -v>=tableD+.41&&-v<=benchD+.34
+        }})
       }
       const releaseSlab=terrain&&bindVisitSlab(terrain,parent,[dx,dz,Math.cos(angle),Math.sin(angle)],bands)
       const releaseOsher=terrain&&bindVisitSlab(terrain,parent,[dx,dz,Math.cos(angle),Math.sin(angle)],[[end,osher,5.1,back]])

@@ -30,6 +30,8 @@ export const wc={front:-1.5,turn:-3.15,back:-6.92,z:(bankEast+bankWest)/2,span:2
 const levels=['1','2','3','4'];
 function sheet(id,i){
  const rooms=[],doors=[],features=[],furniture=[];
+ // Berkeley EAL public guide pp.1–2. Retain the registered desk positions.
+ const studyTables=[],carrels=[],studySeats=[];
  const add=(a,b,c,d,name='',kind='hall')=>rooms.push({x:a,z:c,w:b-a,d:d-c,kind,name});
  const mark=(key,kind,name,x,z,to=[],extra={})=>features.push({
   id:key,building:'campus-slot-11',floor:id,kind,name,x,z,to,estimated:true,...extra});
@@ -71,7 +73,7 @@ function sheet(id,i){
   // open collection north of the study aisle, east of the staff core.
   add(liftFace,north,bankEast,end);
   door(liftFace,-20,0,2.6);
-  furniture.push([.75,-24,1.16,5.2]);
+  studyTables.push([.75,-24,1.16,5.2]);
  }
  if(i>0){
   add(i===2?-4:south,-1.5,bankEast,i===2?-18:-4.1,i===2?'Ready reference':i===1?'DS – PL':'Study area');
@@ -85,13 +87,13 @@ function sheet(id,i){
   add(south,i===2?7.85:north,-depth,bankWest,i===1?'HN – PL · West':i===3?'West stacks':'A – D');
   door(3.18,bankWest,9.35,0);
   if(i===1){
-   for(const [x,z,len] of westStudy)furniture.push([x,z,1.16,len]);
+   for(const [x,z,len] of westStudy)studyTables.push([x,z,1.16,len]);
    const [[x,a],[,b]]=westStudy;
    mark('starr-west-study','service','West study area',x,(a+b)/2);
-  }else for(const z of [-41,-47,-53])furniture.push([3,z,1.16,3.1]);
+  }else for(const z of [-41,-47,-53])studyTables.push([3,z,1.16,3.1]);
   for(const s of i===2?[-1]:[-1,1])for(let k=0;k<8;k++)furniture.push([s<0?-4.8:13.5,-40.2-k*2.31,5.55,.54]);
   if(i===3){
-   for(const z of [-9.8,-15.1,-20.4,-25.7])furniture.push([-5.22,z,1.16,3.45]);
+   for(const z of [-9.8,-15.1,-20.4,-25.7])studyTables.push([-5.22,z,1.16,3.45]);
    for(const z of [-10,-12,-14,-16,-18,-20,-22])furniture.push([13.15,z,5.84,.55]);
   }
   if(i===2){
@@ -100,7 +102,9 @@ function sheet(id,i){
   }
   if(i===1){
    for(let k=0;k<9;k++)for(const x of [-4.8,13.4])furniture.push([x,-8.6-2.4*k,5.36,.54]);
-   furniture.push([15.26,-34.5,1.16,3.3]);
+   studyTables.push([15.26,-34.5,1.16,3.3]);
+   // North carrels previously existed only as collision boxes.
+   for(const z of [-12,-19,-26])carrels.push([17.6,z,.76,2.24]);
    mark('starr-study','service','Study area',16.9,-13.4);
    add(11,north,bankWest,bankEast,'Group study room');
    door(...groupEntry);
@@ -138,7 +142,13 @@ function sheet(id,i){
    door(mid,b,x1-x0,0);
   }
  }
- return {id,building:'campus-slot-11',revision:9,y:heights[i],floorLabel:'Level '+id,
+ // Keep the L3 reading-room set and information counter separate.
+ furniture.push(...studyTables,...carrels);
+ for(const [x,z] of studyTables)for(const side of [-1,1])for(const offset of [-.75,.75])
+  studySeats.push({x:x+.91*side,z:z+offset,side});
+ for(const [x,z] of carrels)studySeats.push({x:x-.74,z:z+.48,side:-1});
+ for(const chair of studySeats)furniture.push([chair.x,chair.z,.47,.48]);
+ return {id,building:'campus-slot-11',revision:10,studyTables,studySeats,carrels,y:heights[i],floorLabel:'Level '+id,
   rooms,doors,features,furniture,estimated:true,excerpt:true,trainingEligible:false,
   source:guide+'#page='+(i<2?1:2),frame:{unit:'m',origin:'public threshold',xScale:1},
   links:levels.filter(k=>k!==id)};

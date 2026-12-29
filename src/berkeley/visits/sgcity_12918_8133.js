@@ -19,7 +19,7 @@
 // https://images.divisare.com/images/f_auto%2Cq_auto%2Cw_auto/v1468575953/vmrwgey7qbwo77uqxcaf/studio-milou-architecture-national-gallery.jpg
 // Stair alignments and the turn are plan-based. Runs, drops, landings,
 // surface grades, lights and desk sizes are estimates. No escalator ride,
-// lift, auditorium, calm room or Supreme Court Wing connection modelled.
+// lift, auditorium or Supreme Court Wing connection modelled.
 import {handmade} from '../handmade.js'
 import {addBench} from '../../benches.js'
 import {G} from '../../core.js'
@@ -77,7 +77,7 @@ export function apply(data,frame,key,i,j){
 
 function gallery(entries,yaw,world,local,rim){
   const rooms=[],doors=[],features=[],parts=[],blocks=[],leaves=[],lights=[],benches=[],covers=[]
-  const plan={building:id,id:'1',floorLabel:'1',revision:2,estimated:true,partial:true,y:0,
+  const plan={building:id,id:'1',floorLabel:'1',revision:3,estimated:true,partial:true,y:0,
     source:'https://www.nationalgallery.sg/content/dam/visit/guides/accessibility/access-advisories/National-Gallery-Singapore-Access%20Guide-Oct-2026.pdf#page=16',
     rooms,doors,features,footprints:[],furniture:[],windows:[]}
   // Work in the registered street frame. The stair wells continue the two
@@ -112,6 +112,19 @@ function gallery(entries,yaw,world,local,rim){
   room(lower,'spine','The Spine Hall',west,near,2*half,start-near)
   room(lower,'turn','Padang Atrium',west,far,2*half,near-far)
   lower.features.push({id:'sgcity-b1-info',kind:'service',name:'Visitor Services',x:half-3,z:near+9,to:[]})
+  // B1 plan p14, City Hall side beside the Concourse Gallery. Bay, depth
+  // and furniture offsets are estimates within the registered Spine frame.
+  // https://www.nationalgallery.sg/content/dam/visit/guides/accessibility/Social-Story-The-Calm-Room-Nov2026.pdf pp4–11
+  // https://www.nationalgallery.sg/content/dam/visit/guides/accessibility/Calm%20Room%20Social%20Story-Web.pdf p6 (sliding pair)
+  let basement=-7
+  const calmZ=start-40,span=3.5,depth=8.6,vest=2.6
+  const calm={angle:yaw+turn,delta:basement,at:(a,b)=>[west+b,calmZ-a],
+    inv:(x,z)=>[calmZ-z,x-west]}
+  room(lower,'calm-entry','Anteroom',west-vest,calmZ-span,vest,2*span)
+  room(lower,'calm','Calm Room',west-depth,calmZ-span,depth-vest,2*span)
+  lower.doors.push([west,calmZ,0,2.4],[west-vest,calmZ,0,2.2])
+  const quietSeats=[]
+  for(const k of signs)leaves.push({e:calm,a:0,k,open:0})
   const flights=entries.map(e=>{
     const main=e===coleman,H=main?half:padang.half
     const at=(x,d)=>e.at(x,-e.depth-d)
@@ -124,7 +137,7 @@ function gallery(entries,yaw,world,local,rim){
     }
     return {e,H,at,main,steps:[]}
   })
-  let basement=-7,plans,obstacles
+  let plans,obstacles
   const pointIn=(x,z,l,r,a,b)=>x>=l&&x<=r&&z>=a&&z<=b
   function route(x,z){
     for(const {e,H,steps} of flights){
@@ -133,6 +146,8 @@ function gallery(entries,yaw,world,local,rim){
       const step=steps.find(t=>d<t.end)
       return {h:step?.h??basement,level:d<8?'1':'B1',title:e.title+' Stairs'}
     }
+    if(pointIn(x,z,west-depth,west,calmZ-span,calmZ+span))
+      return {h:basement,level:'B1',title:x<west-vest?'Calm Room':'Anteroom'}
     if(pointIn(x,z,west,half,far,start))
       return {h:basement,level:'B1',title:z<near?'Padang Atrium':'The Spine Hall'}
   }
@@ -191,7 +206,55 @@ function gallery(entries,yaw,world,local,rim){
     block(0,mid,basement-.18,2*half,.36,length,'#af7950',true)
     block(0,mid,ceil+.15,2*half,.3,length,ivory,true)
     block(half+.14,mid,basement+2.55,.28,5.1,length,ivory,true)
-    block(west-.14,(near+start)/2,basement+2.55,.28,5.1,start-near,ivory,true)
+    calm.delta=basement
+    quietSeats.length=0
+    const sideWall=(a,b)=>block(west-.14,(a+b)/2,basement+2.55,.28,5.1,b-a,ivory,true)
+    sideWall(near,calmZ-1.2)
+    sideWall(calmZ+1.2,start)
+    // Use the existing cap to x=-10 and butt the remaining roof to it.
+    const extra=depth+half-10
+    block(-10-extra/2,calmZ,ceil+.15,extra,.3,2*span,stone,true)
+    const fit=(u,d,h,w,len,thick,col,hit=false)=>block(...calm.at(u,-d),basement+h,w,len,thick,col,hit,calm.angle)
+    fit(0,vest/2,-.18,2*span,.36,vest,oak,true)
+    fit(0,(vest+depth)/2,-.18,2*span,.36,depth-vest,'#595653',true)
+    fit(0,depth+.11,2.55,2*span,5.1,.22,dark,true)
+    fit(0,.14,3.9,2.4,2.4,.28,oak,true)
+    fit(0,-.035,3.09,3.16,.64,.07,oak)
+    for(const k of signs){
+      fit(k*(span+.11),(depth+.28)/2,2.55,.22,5.1,depth-.28,ivory,true)
+      fit(k*1.27,-.035,1.385,.14,2.77,.07,oak,true)
+      // The glass retracts behind the jamb, clear of the stationary wall.
+      fit(k*2.3,vest,2.55,2.4,5.1,.1,'#ae802d',true)
+      for(let j=0;j<12;j++){
+        fit(k*(1.2+j*.2),vest-.07,2.55,.075,5.1,.06,'#d4a945')
+        fit(k*(span-.065),2.9+j*.48,2.55,.13,5.1,.23,'#47454a')
+      }
+    }
+    fit(0,vest,4.02,2.2,2.16,.1,dark,true)
+    for(let j=-16;j<=16;j++)fit(j*.205,depth-.065,2.55,.105,5.1,.13,'#47454a')
+    // Open shoe cubbies across from the upholstered waiting seat.
+    for(let j=0;j<4;j++)fit(3.19,1.42,.04+j*.31,.54,.08,1.88,oak,true)
+    for(let j=0;j<5;j++)fit(3.19,.5+j*.46,.505,.54,.85,.04,oak,true)
+    const seat=(a,d,w,h,col)=>{
+      fit(a,d,h/2,.72,h,w,col,true)
+      quietSeats.push([...calm.at(a,-d),w,h,a>0?yaw:yaw+Math.PI])
+    }
+    seat(-2.93,1.46,1.68,.46,'#46464c')
+    for(const d of [3.96,5.64,7.32])seat(-2.48,d,.92,.45,'#477c9d')
+    // Fan-backed upholstered shells, open toward the centre aisle.
+    for(const [d,h] of [[4.28,.42],[6.96,.53]]){
+      seat(2.16,d,1.24,h,'#d8c9aa')
+      for(let j=-5;j<=5;j++){
+        const t=j*Math.PI/11
+        const [x,z]=calm.at(2.16+.86*Math.cos(t),-d-.86*Math.sin(t))
+        block(x,z,basement+1.01,.252,2.02,.12,'#e2d5bc',yaw+t,true)
+      }
+      for(const k of signs)fit(1.94,d+k*.71,.35,.55,.7,.18,'#cbbc9f',true)
+    }
+    for(const d of [1.46,4.3,7.06]){
+      fit(0,d,5.035,.68,.13,.68,'#fff1c9')
+      hallLights.push([west-d,ceil-.27,calmZ])
+    }
     block(0,far-.14,basement+2.55,2*half,5.1,.28,stone,true)
     for(let x=-6;x<=6;x+=.5)block(x,mid,basement+.002,.012,.004,length,oak)
     for(let j=0;j<10;j++){
@@ -215,9 +278,9 @@ function gallery(entries,yaw,world,local,rim){
     block((half+10)/2,pz,ceil+.15,10-half,.3,near-far,stone,true)
     lower.footprints=linkBlocks.filter(p=>p.y+p.h/2>basement+.14&&p.y-p.h/2<basement+1.8&&!p.tread)
       .map(p=>{
-        const side=Math.abs(Math.sin(p.angle-yaw))>.5
-        const u=(side?p.t:p.w)/2,v=(side?p.w:p.t)/2
-        return {kind:p.h>2?'partition':'furniture',points:[[p.x-u,p.z-v],[p.x+u,p.z-v],[p.x+u,p.z+v],[p.x-u,p.z+v]]}
+        const c=Math.cos(p.angle-yaw),s=Math.sin(p.angle-yaw)
+        return {kind:p.h>2?'partition':'furniture',points:[[-1,-1],[1,-1],[1,1],[-1,1]]
+          .map(([a,b])=>[p.x+(a*p.w*c+b*p.t*s)/2,p.z+(b*p.t*c-a*p.w*s)/2])}
       })
     plans=[landscape(lower),landscape(plan)]
     obstacles=[...blocks,...linkBlocks].filter(p=>!p.tread&&p.y+p.h/2>(p.e?.delta??basement)+.12)
@@ -350,10 +413,11 @@ function gallery(entries,yaw,world,local,rim){
   const floorMapBounds={minX:Math.min(...bounds.map(p=>p[0])),maxX:Math.max(...bounds.map(p=>p[0])),
     minZ:Math.min(...bounds.map(p=>p[1])),maxZ:Math.max(...bounds.map(p=>p[1]))}
   function pose(l){
-    const angle=l.e.angle+l.k*l.open*turn
+    const slide=l.e===calm
+    const angle=l.e.angle+(slide?0:l.k*l.open*turn)
     l.angle=angle
     l.w=1.2;l.t=.074
-    const [x,z]=l.e.at(l.a+l.k*(1.2-.6*Math.cos(l.open*turn)),.6*Math.sin(l.open*turn))
+    const [x,z]=slide?calm.at(l.k*(.6+1.22*l.open),.16):l.e.at(l.a+l.k*(1.2-.6*Math.cos(l.open*turn)),.6*Math.sin(l.open*turn))
     l.x=x;l.z=z
     if(l.group){
       l.group.position.set(x,l.e.delta,z)
@@ -399,7 +463,7 @@ function gallery(entries,yaw,world,local,rim){
       const [x,z]=local(px,pz)
       if(x< -40||x>35||z>7||z< -133)return false
       update()
-      if(route(x,z))return linkBlocks.some(p=>!p.tread&&p.y+p.h/2>basement+.12&&p.y-p.h/2<basement+1.9&&contains(p,x,z))
+      if(route(x,z))return leaves.some(l=>l.e===calm&&contains(l,x,z))||linkBlocks.some(p=>!p.tread&&p.y+p.h/2>basement+.12&&p.y-p.h/2<basement+1.9&&contains(p,x,z))
       if(solids.some(p=>contains(p,x,z))||leaves.some(p=>contains(p,x,z)))return true
       for(const e of entries){
         const [u,v]=e.inv(x,z)
@@ -416,7 +480,7 @@ function gallery(entries,yaw,world,local,rim){
     walkAt(px,pz){
       if(floor==null)return
       const pt=local(px,pz),link=route(...pt)
-      if(link)return floor+link.h
+      if(link){update();return floor+link.h}
       for(const e of entries){
         const [x,z]=e.inv(...pt)
         if(Math.abs(x)>e.half||z< -e.depth||z>e.outer)continue
@@ -555,6 +619,10 @@ function gallery(entries,yaw,world,local,rim){
           box(x,level+p.y,z,p.w,p.h,p.t,p.angle,p.color)
         }
       }
+      const [mx,mz]=world(...calm.at(0,.07))
+      streetSigns.push({name:'CALM ROOM',engraved:true,projection:.012,
+        letterHeight:.23,plaque:level+basement+3.09,theme:{tint:'#64442e'},
+        front:{a:mx,c:mz,nx:Math.sin(calm.angle),nz:Math.cos(calm.angle),l:2.7}})
       const groups=[]
       for(const l of leaves){
         const g=l.group=new T.Group()
@@ -567,6 +635,11 @@ function gallery(entries,yaw,world,local,rim){
           const part=new T.Mesh(cube,metal)
           part.scale.set(w,h,t);part.position.set(x,y,0);g.add(part)
         }
+      }
+      if(origin)for(const [x,z,w,h,angle] of quietSeats){
+        const [u,v]=world(x,z)
+        addBench(parent,new T.Matrix4().makeRotationY(angle).scale(new T.Vector3(w/2.78,h/.52,1))
+          .setPosition(u,level+basement,v),origin)
       }
       if(origin)for(const [x,z,entry] of benches){
         const [u,v]=world(x,z)

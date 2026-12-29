@@ -11,6 +11,7 @@ import {recessWalks,coveredWalk,hallLanding} from './caltechArcades.js';
 import {hall9,hallFrame} from './caltechHallPlan.js';
 import {mountLights} from './beckmanLights.js';
 import {beckman} from './beckmanInterior.js';
+import {entrance as south,radius as drumRadius} from './beckmanPlan.js';
 import {surface} from './campusMasonry.js';
 
 const walnutDoor='#4d3235',ivory='#f5ecd8',stone='#d5be99',bronze='#786047',shadow='#34404b';
@@ -24,6 +25,32 @@ export const caltechSites=[
   ['Dabney Hall',34.137327,-118.125328,901,11,2,'dabney'],
   ['Caltech Hall',34.136874,-118.126080,772,4.88,1,'tower']
 ];
+
+// Tile treeClearance retains the pre-decoration rings. Keep its other
+// exclusions, then account for the replacement drum and the south slabs.
+// This is a placement mask, independent of door, player and camera state.
+function reserveBeckman(data,art,x,z){
+  const R=drumRadius,apothem=south.z,step=Math.PI/16;
+  const previous=data.mask.paving,fits=data.treeFits;
+  const half=south.stairWidth/2,neck=(south.neck??south.stairWidth)/2;
+  const flare=south.flare??south.head;
+  function occupied(u,v,pad=0){
+    const a=u-x,b=v-z;
+    if(Math.abs(a)>R+pad||b< -R-pad||b>south.toe+pad)return false;
+    if(b>=apothem-pad&&Math.abs(a)<=(b<flare-pad?neck:half)+pad)return true;
+    // Only the narrow band around the 32 sides needs a face projection.
+    const rr=a*a+b*b;
+    if(rr>(R+pad)*(R+pad))return false;
+    if(rr<=(apothem+pad)*(apothem+pad))return true;
+    const t=Math.round(Math.atan2(a,b)/step)*step;
+    return a*Math.sin(t)+b*Math.cos(t)<=apothem+pad;
+  }
+  data.mask.paving=(u,v)=>occupied(u,v)||previous?.(u,v);
+  data.treeFits=(u,v,r=0)=>!occupied(u,v,r)&&fits(u,v,r);
+  // Do not sample sill terrain or construct a plan for outdoor habitat
+  // queries. mapAt retains the exact chord, opening and height checks.
+  art.floorMapBounds={minX:x-R,maxX:x+R,minZ:z-R,maxZ:z+R};
+}
 
 export function caltech(data,frame){
   const houses=Array.from(data.cells.values()).flatMap(cell=>cell.houses);
@@ -48,6 +75,7 @@ export function caltech(data,frame){
     if(style==='dabney')dabneyGarden(h,data);
     if(drum){
       beckman(h,x,z);
+      reserveBeckman(data,h.campusArt,x,z);
       Object.assign(h.campusArt,{fixtures:true,drawElevation:southElevation});
     }
     if(tower){

@@ -74,7 +74,7 @@ function artWalk(post,origin,ground){
   };
 }
 
-function retireVisitor(id,def){
+export function retireVisitor(id,def){
   if(NPCS[id]===def)delete NPCS[id];
   delete DIALOGUES[id];
   const i=G.npcs.findIndex(n=>n.def===def);
@@ -209,12 +209,13 @@ export function residents(frame,roads,ground,origin,blocked,locals){
     if(!visitors?.length)return;
     for(let i=0;i<visitors.length;i++){
       const group=visitors[(seed+i)%visitors.length];
+      if(group.localOnly)continue;
       const [cx,cz]=frame.position(group.lat,group.lon);
       if(Math.hypot(site.u-cx,site.v-cz)<400)continue;
       for(let n=0;n<group.people.length;n++){
         const index=(seed+n)%group.people.length;
         const person=group.people[index];
-        if(!NPCS[person.id]&&!G.npcs.some(q=>q.id===person.id))return {person,index};
+        if(!person.floorBuilding&&!NPCS[person.id]&&!G.npcs.some(q=>q.id===person.id))return {person,index};
       }
     }
   }
@@ -395,7 +396,7 @@ function walkLap(id,x,z,lane,origin,ground,clear,roads){
       n._it.x=n.x=origin.x+a;
       n._it.z=n.z=origin.z+b;
       const dx=G.player.pos.x-n.x,dz=G.player.pos.z-n.z;
-      if(dx*dx+dz*dz>76*76&&!paused)return;
+      if(dx*dx+dz*dz>115*115&&!paused)return;
       n._it.y=n.y=origin.y+ground(a,b)+.133;
       const face=paused?Math.atan2(dx,dz):angle+(direction<0?Math.PI:0);
       const turn=face-n.yaw;
@@ -444,7 +445,27 @@ function campusHosts(frame,roads,ground,origin,blocked,scratch){
         !G.sys.climb.solids.resolve(origin.x+a,origin.z+b,.48,origin.y+h+.25,scratch).hit;
     };
     const laneX=cx+east,laneZ=cz+south;
-    if(p.walk){
+    // A hosted indoor post requires its actual mounted plan and support.
+    // Never move an usher onto the street while waiting for the interior.
+    let indoorY,chair;
+    if(p.floorBuilding){
+      const h=roads.campusWalk(laneX,laneZ);
+      if(!Number.isFinite(h))return;
+      const plan=roads.campusFloor(laneX,laneZ,h);
+      const floor=plan?.plans.find(f=>f.id===plan.id&&f.building===p.floorBuilding);
+      if(!floor)return;
+      if(p.audience){
+        // Only the mounted room can assign a seated post. Never fall
+        // back to standing in a bank of seats or beside the building.
+        chair=floor.audience?.[id];
+        if(!chair)return;
+        x=chair.x;z=chair.z;indoorY=roads.campusWalk(x,z);
+        if(!Number.isFinite(indoorY)||Math.abs(indoorY-h)>.01)return;
+      }else{
+        if(G.sys.climb.solids.resolve(origin.x+laneX,origin.z+laneZ,.48,origin.y+h+.12,scratch).hit)return;
+        x=laneX;z=laneZ;indoorY=h;
+      }
+    }else if(p.walk){
       const start=lapPoint({},laneX,laneZ,p.walk,p.walk[3]);
       if(!clear(start.x,start.z))return;
       x=start.x;z=start.z;
@@ -455,54 +476,68 @@ function campusHosts(frame,roads,ground,origin,blocked,scratch){
     }
     if(x===undefined)return;
     const model={height,skin,hair:{style,color},extras,outfit:{style:'jacket',top}};
-    dressStudent(id,name,p.walk?'walk':'meet',model,index,{base,color});
-    const yaw=Math.atan2(cx-x,cz-z);
+    dressStudent(id,name,p.walk?'walk':'meet',model,index,{base,color,trim:p.trim});
+    const yaw=chair?.yaw??p.facing??Math.atan2(cx-x,cz-z);
     let waveUntil=0,near=false;
     const routine=p.walk?walkLap(id,laneX,laneZ,p.walk,origin,ground,clear,roads):{
       pedestrian:true,
+      distantStanding:!chair && indoorY==null,
       move(n){
         if(n.down)return;
         const dx=G.player.pos.x-n.x,dz=G.player.pos.z-n.z,d2=dx*dx+dz*dz;
-        if(d2>70*70)return;
-        n._it.y=n.y=origin.y+ground(x,z);
+        if(d2>(this.distantStanding?115*115:70*70))return;
+        n._it.y=n.y=origin.y+(indoorY??ground(x,z));
         if(!n.humanoid)return;
         if(!near&&d2<49){near=true;waveUntil=G.time.playSec+1.35}
         if(d2>144)near=false;
-        const turn=(near?Math.atan2(dx,dz):yaw)-n.yaw;
+        const turn=(near&&!chair?Math.atan2(dx,dz):yaw)-n.yaw;
         n.yaw+=Math.atan2(Math.sin(turn),Math.cos(turn))*Math.min(1,G.time.dt*8);
         n.humanoid.root.position.y=n.y;
         n.humanoid.root.rotation.y=n.yaw;
       },
       animate(h,dt){
         const talking=G.dialogue.active&&G.dialogue.npcId===id;
-        const pose=talking?'talk':G.time.playSec<waveUntil?'wave':'idle';
+        if(chair)h.seatH=chair.height/h.root.scale.y;
+        const pose=chair?'sit':talking?'talk':G.time.playSec<waveUntil?'wave':'idle';
         if(h.anim!==pose)h.setAnim(pose);
         h.update(dt,0);
       }
     };
-    const def={id,name,title,x:origin.x+x,z:origin.z+z,yaw,model,routine,services:[],
+    const def={id,name,title,floorBuilding:p.floorBuilding,floorY:indoorY,x:origin.x+x,z:origin.z+z,yaw,model,routine,services:[],
       talk:[{when:null,dialogue:id}],barks:[line[0]],line};
     NPCS[id]=def;
     DIALOGUES[id]={lines:line.map(text=>[id,text])};
     cast.set(id,def);
   }
   function follow(groups,x,z,capacity){
-    if(school){
-      const [cx,cz]=frame.position(school.lat,school.lon);
-      if(Math.hypot(cx-x,cz-z)>195)reset();
-      else if(cast.size===school.people.length)return;
-    }
     if(!roads.ready)return;
+    // A walk from Third Street to Thrive City crosses the two hosts' radii.
+    // Prefer the closer venue with a small margin to avoid swapping at a seam.
+    let winner=null,best=Infinity;
     for(const group of groups){
       const [cx,cz]=frame.position(group.lat,group.lon);
-      if(Math.hypot(cx-x,cz-z)>128)continue;
+      const distance=Math.hypot(cx-x,cz-z);
+      if(distance>(group===school?195:128))continue;
+      const score=distance-(group===school?12:0);
+      if(score>=best)continue;
       if(group.entrance&&!roads.entrances().some(row=>row[3]?.id===group.entrance))continue;
-      school=group;
-      group.people.forEach((p,i)=>{
-        if(!p.walk||cast.size<capacity)add(p,i,cx,cz);
-      });
-      break;
+      winner=group;best=score;
     }
+    if(winner!==school)reset();
+    if(!winner)return;
+    for(const [id,def] of cast){
+      if(!def.floorBuilding)continue;
+      const a=def.x-origin.x,b=def.z-origin.z,h=roads.campusWalk(a,b);
+      if(Number.isFinite(h)&&Math.abs(h-def.floorY)<.01&&
+        roads.campusFloor(a,b,h)?.plans.some(f=>f.building===def.floorBuilding))continue;
+      retireVisitor(id,def);cast.delete(id);
+    }
+    if(cast.size===winner.people.length)return;
+    school=winner;
+    const [cx,cz]=frame.position(school.lat,school.lon);
+    school.people.forEach((p,i)=>{
+      if((!school.localOnly&&!p.walk)||cast.size<capacity)add(p,i,cx,cz);
+    });
   }
   return {follow,reset,get count(){return cast.size}};
 }

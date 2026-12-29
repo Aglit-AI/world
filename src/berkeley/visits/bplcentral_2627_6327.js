@@ -207,7 +207,7 @@ function library(world,local,angle,edge,rings){
   const cut=[[left,right,0,rear],[left,corner,north,0]]
   for(const [a,b,u,v] of cut){
     add((a+b)/2,(u+v)/2,-.11,b-a,.22,v-u,'#c6bba6')
-    add((a+b)/2,(u+v)/2,3.8,b-a,.27,v-u,cream)
+    add((a+b)/2,(u+v)/2,3.8,b-a,.30,v-u,cream)
   }
   for(let k=0;k<17;k++)add(left+(.5+k)*1.11,3.65,.004,1.104,.008,rear-north,'#d7be96')
   for(const x of [-33,-31,-29])add(x,4.7,.009,.67,.016,18,x===-31?'#8a8f79':'#c8b66c')
@@ -240,6 +240,7 @@ function library(world,local,angle,edge,rings){
     windows.push([(start+4.7)/2,-d,4.7-start,0])
     add(0,d,2.71,9.4,.22,.45,pewter,true)
     add(0,d,3.22,9.4,.8,.07,glass)
+    add(0,d,3.635,9.4,.03,.15,pewter)
     for(let k=-3;k<=3;k++)add(k*1.55,d,3.24,.07,.88,.15,pewter)
   }
   for(const [a,b] of [[-23.7,-18.3],[-15.5,corner]]){
@@ -529,6 +530,14 @@ function library(world,local,angle,edge,rings){
       root.position.set(dx,base,dz)
       root.rotation.y=angle
       parent.add(root)
+      // Same local rectangles as the two ceiling slabs. The canopy stops
+      // at its front edge, leaving the rest of Kittredge open to weather.
+      const covers=G.sys.rainCovers??=new Map()
+      const shelter=cut.map(([a,b,u,v])=>({
+        x:(a+b)/2,z:-(u+v)/2,w:b-a,t:v-u,bottom:-.22,top:3.95
+      }))
+      shelter.push({x:0,z:1.51,w:9.42,t:3.3,bottom:-.22,top:4.87})
+      covers.set(root,shelter)
       const releaseCasework=casework(T,root,faces,pendants)
       const geo=new T.BoxGeometry()
       const clear=new T.MeshStandardMaterial({color:0xc2d7d4,transparent:true,opacity:.21,depthWrite:false,roughness:.18})
@@ -565,19 +574,28 @@ function library(world,local,angle,edge,rings){
       const sign=new T.Mesh(new T.PlaneGeometry(9.35,.9),new T.MeshBasicMaterial({map:texture}))
       sign.position.set(0,4.15,.267)
       root.add(sign)
-      for(const [x,d] of [[0,2.2],[-14,7.2],[-30,5.8],[-46,6.6]]){
+      // One pool per zone at the actual diffuser, including the lower
+      // bronze pendant above the Reading Room table.
+      for(const [x,h,z] of lights){
+        if(!(x===0&&z===-2.2)&&!(z===-6&&[-16,-25.9,-46.4].includes(x)))continue
         const bulb=new T.PointLight(0xffe6bd,17,9,2)
-        bulb.position.set(x,2.92,-d)
+        bulb.position.set(x,h,z)
         root.add(bulb)
       }
       if(origin)for(const [x,d,k] of seats){
         const [a,v]=world(x,-d)
         const m=new T.Matrix4().makeRotationY(angle+(k>0?0:Math.PI))
         m.scale(new T.Vector3(.65/2.78,.46/.52,1)).setPosition(a,base,v)
-        addBench(parent,m,origin)
+        const room=locate(x,-d)
+        addBench(parent,m,origin,{get inside(){
+          const pos=G.player?.pos
+          return !!room&&!!pos&&Math.abs(pos.y-origin.y-base)<1.3&&
+            locate(...local(pos.x-origin.x,pos.z-origin.z))===room
+        }})
       }
       if(terrain)bindReadingSlab(terrain,parent,[dx,dz,Math.cos(angle),Math.sin(angle)],cut)
       mesh.addEventListener('dispose',()=>{
+        covers.delete(root)
         releaseCasework()
         geo.dispose()
         clear.dispose()

@@ -5,6 +5,8 @@
 // https://www.adamson-associates.com/project/google-gradient-canopy/
 // Original interpretation of the silver solar scales, timber and glazing.
 // Bay spacing, roof curvature and heights are artistic estimates.
+import {G,C} from '../core.js';
+import {bindVisitSlab} from './terrain.js';
 import {t} from '../i18n.js';
 import {addBench} from '../benches.js';
 import {LANTERN} from '../anime/look/palette.js';
@@ -53,7 +55,7 @@ export function googleOffice(data,frame,key,owner){
   data.cells.get(k).houses.push({x,z,rim:[ring],size,height:9.6,levels:3,lift:0,
     name:'Google Gradient Canopy',colour:'#41647a',tile:ink,shape:'flat',
     tiered:true,unknown:false,pitched:false,anchor:{x:ax,z:az},
-    campusArt:{wall,roof,drawElevation,...storePlan(ax,az,dx,dz),
+    campusArt:{wall,roof,drawElevation,...storePlan(ax,az,dx,dz,ring),
       splitContact(i,add){
         if(i!==2)return false;
         add(wx,wz,...at(-half));
@@ -98,7 +100,11 @@ const fixtures=Array.from({length:12},(_,i)=>[
 // for internal links to Cafe, Huddle or office circulation.
 const lounges=[[-5,-4,2.78,.84],[5,-4,2.78,.84]];
 const lamps=[[-4,-6],[4,-6]],ceiling=4.6,track=-.24;
-function storePlan(ax,az,dx,dz){
+// West landing. OSM 1228987812 reaches 6943795162 from the junction
+// with concrete path 1265262351. Stop short of the drop-off 741753436.
+// https://visit.withgoogle.com/guide/map/ and BIG 2023 frontage views.
+// Paver spacing, soffit detail and the apron extents are estimates.
+function storePlan(ax,az,dx,dz,ring){
   const id='1',name='Google Gradient Canopy',room='Google Store';
   const angle=Math.atan2(-dz,-dx);
   const world=(x,z)=>[ax-dx*x+dz*z,az-dz*x-dx*z];
@@ -107,29 +113,99 @@ function storePlan(ax,az,dx,dz){
   // recessed sliding leaves. Keep their live contacts in the access graph.
   const exit={id:'google-gradient-west',kind:'exit',name:t('floor.exit','Exit'),x:0,z:track,
     publicEntry:true,outdoors:true,to:[]};
-  const plans=[{building:exit.id,id,floorLabel:room,revision:3,y:finish,partial:true,
+  const plans=[{building:exit.id,id,floorLabel:room,revision:4,y:finish,partial:true,
     estimated:true,trainingEligible:false,source:'https://aidlindarlingdesign.com/projects/google-ce/',
     rooms:[{id:'store',name:room,kind:'room',x:-span,z:-reach,w:2*span,d:reach+track}],
     furniture:[...fixtures,...lounges],doors:[[exit.x,exit.z,2*half,0]],features:[exit],links:[]}];
   const obstacles=[];
-  const leaves=[-1,1].map(s=>({s,x:s*half/2,rect:[s*half/2,finish,track,half,clear-finish,.08]}));
+  const leaves=[-1,1].map(s=>({s,x:s*half/2,rect:[s*half/2,finish,track,half,clear-finish,.10]}));
   let floor,origin,open=0,last=performance.now();
   function inside(x,z){return Math.abs(x)<span&&z<0&&z>-reach}
-  return {door:{x:ax,z:az},
+  const outline=ring.map(([u,v])=>local(u,v));
+  function host(x,z){
+    let hit=false;
+    for(let i=0,j=outline.length-1;i<outline.length;j=i++){
+      const [u,v]=outline[i],[a,b]=outline[j];
+      if((v>z)!==(b>z)&&x<u+(a-u)*(z-v)/(b-v))hit=!hit;
+    }
+    return hit;
+  }
+  let paving;
+  const width=5.4,depth=6,cols=12,rows=8;
+  function landing({ground,parent,tri}){
+    bindVisitSlab(ground,parent,[ax,az,-dx,dz],[[-span,span,0,reach],[-width,width,-depth,0]]);
+    const grid=Array.from({length:rows+1},(_,j)=>Array.from({length:cols+1},(_,i)=>{
+      const x=width*(2*i/cols-1),z=depth*j/rows,[u,v]=world(x,z);
+      const y=ground(u,v)+.045;
+      return [u,j===0?floor:Math.max(y,floor+(y-floor)*Math.min(1,j/4)),v];
+    }));
+    for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
+      const a=grid[j][i],b=grid[j+1][i],c=grid[j+1][i+1],d=grid[j][i+1];
+      const color=i===1||i===10?'#a9aaa5':['#d7d3c8','#d3cfc6','#dbd7ce'][(i*7+j*5)%3];
+      tri(a,b,c,color);tri(a,c,d,color);
+    }
+    return (x,z)=>{
+      const a=(x/width+1)*cols/2,b=z/depth*rows;
+      const i=Math.min(cols-1,Math.floor(a)),j=Math.min(rows-1,Math.floor(b));
+      const u=a-i,v=b-j,r=grid[j],q=grid[j+1];
+      return (1-Math.max(u,v))*r[i][1]+Math.min(u,v)*q[i+1][1]+
+        (u>v?(u-v)*r[i+1][1]:(v-u)*q[i][1]);
+    };
+  }
+  function move(next){
+    open=next;
+    for(const leaf of leaves){
+      leaf.rect[0]=leaf.x=leaf.s*(half/2+open*(half+.1));
+      const [u,v]=world(leaf.x,track);
+      leaf.hit.x=origin.x+u;
+      leaf.hit.z=origin.z+v;
+      if(leaf.group)leaf.group.position.x=leaf.x;
+    }
+  }
+  function swept(x,z,next){
+    const r=G.player?.shape?.r||C.HERO_RADIUS;
+    return leaves.some(leaf=>{
+      const end=leaf.s*(half/2+next*(half+.1));
+      return Math.hypot(Math.max(0,Math.min(end,leaf.x)-half/2-x,x-Math.max(end,leaf.x)-half/2),
+        Math.max(0,Math.abs(z-track)-.05))<r+.002;
+    });
+  }
+  return {id:'google-gradient-west',plans,door:{x:ax,z:az},
+    blockedAt(X,Z){
+      const [x,z]=local(X,Z);
+      if(Math.abs(Math.abs(x)-postSpan)<=postWidth/2&&Math.abs(z-postDepth)<=postWidth/2)return true;
+      if(Math.abs(z)<=.18&&Math.abs(x)>=half&&Math.abs(x)<21.9)return true;
+      if(Math.abs(x)<half&&z>=0&&z<.18)return false;
+      if(!inside(x,z))return host(x,z);
+      return floor==null||obstacles.some(([u,,v,w,,d])=>Math.abs(x-u)<=w/2&&Math.abs(z-v)<=d/2);
+    },
     walkAt(X,Z){
-      if(inside(...local(X,Z)))return floor;
+      const [x,z]=local(X,Z);
+      if(paving&&z>=0&&z<=depth&&Math.abs(x)<=width)return paving(x,z);
+      if(inside(x,z))return floor;
     },
     fitStore(b,kit){
       floor=b.base+finish;
       origin=kit.offset;
+      paving=landing(kit);
       obstacles.length=0;
       salesBay(b,ax,az,dx,dz,kit,obstacles);
       for(const leaf of leaves){
         const [x,z]=world(leaf.x,track);
-        leaf.hit=kit.store.add(kit.solid(x+origin.x,z+origin.z,half/2,.04,-angle,
+        leaf.hit=kit.store.add(kit.solid(x+origin.x,z+origin.z,half/2,.05,-angle,
           origin.y+floor,origin.y+b.base+clear,'smooth',{sweepRadius:3.8,noGrip:true}));
         obstacles.push(leaf.rect);
       }
+      const restore=()=>{
+        const p=G.player?.pos;
+        if(!p)return;
+        const [x,z]=local(p.x-origin.x,p.z-origin.z);
+        if(Math.abs(x)<=half+.1-(G.player.shape?.r||C.HERO_RADIUS)&&Math.abs(z-track)<.55)move(1);
+      };
+      restore();
+      kit.parent.addEventListener('added',restore);
+      kit.store.add(kit.solid(origin.x+ax+dz*.98,origin.z+az-dx*.98,6.5,1.4,-angle,
+        origin.y+b.base+3.88,origin.y+b.base+4.12,'roof'));
     },
     tickEntry(X,Z){
       if(!origin)return;
@@ -137,20 +213,22 @@ function storePlan(ax,az,dx,dz){
       last=now;
       const target=Math.abs(x)<3.95&&Math.abs(z-track)<4.5?1:0;
       if(open===target)return;
-      open+=Math.sign(target-open)*Math.min(dt*3.6,Math.abs(target-open));
-      for(const leaf of leaves){
-        leaf.rect[0]=leaf.x=leaf.s*(half/2+open*(half+.1));
-        const [u,v]=world(leaf.x,track);
-        leaf.hit.x=origin.x+u;
-        leaf.hit.z=origin.z+v;
-        if(leaf.group)leaf.group.position.x=leaf.x;
-      }
+      const next=open+Math.sign(target-open)*Math.min(dt*3.6,Math.abs(target-open));
+      if(!swept(x,z,next))move(next);
     },
     furnish({T,parent,base},glass){
       const root=new T.Group();
       root.position.set(ax,base+finish,az);
       root.rotation.y=-angle;
       parent.add(root);
+      const covers=G.sys.rainCovers??=new Map();
+      const mount=()=>{if(parent.parent&&root.parent===parent)covers.set(root,[
+        {x:0,z:-reach/2,w:2*span,t:reach,bottom:-.24,top:ceiling},
+        {x:0,z:1.19,w:13,t:2.38,bottom:-.35,top:3.8}])};
+      const retire=()=>covers.delete(root);
+      parent.addEventListener('added',mount);
+      parent.addEventListener('removed',retire);
+      root.addEventListener('removed',retire);mount();
       const frame=new T.MeshStandardMaterial({color:ink,metalness:.5,roughness:.4});
       const cube=new T.BoxGeometry(),h=clear-finish;
       cube.addEventListener('dispose',function cleanup(){
@@ -173,7 +251,7 @@ function storePlan(ax,az,dx,dz){
           part(s*(half/2-.0225),h/2,.045,h,.08);
           part(0,h/2+s*(h/2-.03),half-.09,.06,.08);
         }
-        part(-leaf.s*(half/2-.16),1.1,.038,.52,.14);
+        part(-leaf.s*(half/2-.16),1.1,.038,.52,.10);
       }
       for(const [x,z] of lamps){
         const light=new T.PointLight(0xffe2bc,16,8,2);
@@ -182,7 +260,15 @@ function storePlan(ax,az,dx,dz){
       }
       if(origin)for(const [x,z] of lounges){
         const [u,v]=world(x,z);
-        addBench(parent,new T.Matrix4().makeRotationY(-angle).setPosition(u,floor,v),origin);
+        addBench(parent,new T.Matrix4().makeRotationY(-angle).setPosition(u,floor,v),origin,{
+          get inside(){
+            const p=G.player?.pos;
+            if(!p||Math.abs(p.y-origin.y-floor)>.25)return false;
+            const [a,b]=local(p.x-origin.x,p.z-origin.z);
+            return inside(a,b)&&Math.abs(a-x)<1.39&&
+              (b-z>.83&&b-z<1.34||G.player.seat?.bench&&Math.abs(b-z)<.12);
+          }
+        });
       }
     },
     mapAt(X,Z,Y){
@@ -305,7 +391,7 @@ function drawElevation(b,kit){
   const {x:ax,z:az}=b.anchor;
   const c=(ax-x)*dx+(az-z)*dz,head=base+clear;
   wall(b,{...kit,wall:top});
-  b.doors.push({x:ax,z:az,normal:Math.atan2(dz,-dx),length:2*half,primary:true});
+  b.doors.push({x:ax,z:az,normal:Math.atan2(dz,-dx),length:2*half,y:base+finish,thresholdDepth:2.38,primary:true});
   // A single two-sided glass mesh. The moving pair rides inside the fixed jambs.
   const vertices=[];
   function pane(a,d,lo,hi){
@@ -342,6 +428,11 @@ function drawElevation(b,kit){
   band(c,head+.08,track,4*half+.2,.16,.16,ink);
   band(c,head+.1,.12,2*half,.2,.32,ink);
   band(c,base+4,.98,13,.24,2.8,wood);
+  // Open soffit ribs and two inset luminous strips under the west shelter.
+  for(let j=-18;j<=18;j++){
+    const light=Math.abs(j)===9;
+    band(c+j*.30,base+3.832,1.22,light ? .09:.055,.096,2.14,light?LANTERN:'#ad764c');
+  }
   band(c,base+4.2,2.32,13,.32,.22,silver);
   for(const s of [-1,1]){
     band(c+s*postSpan,base+postHeight/2,postDepth,postWidth,postHeight,postWidth,ink);

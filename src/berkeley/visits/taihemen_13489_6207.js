@@ -13,13 +13,64 @@
 // pier spacing, leaf motion and finishes estimated. No glass or emitters
 // inferred from daylight. No access to upper structure or ceremonial panel.
 import {handmade} from '../handmade.js'
-import {G} from '../../core.js'
+import {C,G} from '../../core.js'
 
 const id='taihemen',name='Gate of Supreme Harmony · 太和门'
 const angle=Math.atan2(1.8,56.4),c=Math.cos(angle),s=Math.sin(angle)
 const stone='#d1c3ab',red='#a33727',wood='#78281e',blue='#193b57',gold='#daab58'
 const level=3.6,steps=20,sides=[-1,1],lanes=[-7.4,7.4]
 const half=10.25,deck=14.84,run=11.32,opening=4.4
+// Door study, Taihemen. Red boards, bronze bosses and painted beams.
+// https://img.redocn.com/sheying/20150518/taihemenzhuqidamen_4350192.jpg
+// https://img.redocn.com/sheying/20150518/taihemenzhuqidamenmending_4350190.jpg
+// https://m.bjnews.com.cn/detail/166841308614901.html
+// Hinge on the north arris. A narrow meeting gap clears both leading
+// corners throughout the swing, including the first few degrees.
+const roofTop=15,soffit=roofTop-level-.22
+const blade=opening/2-.016,depth=.22,leafHeight=5.52,sill=.02
+function transform(lane,side,turn){
+  const a=-side*turn,co=Math.cos(a),si=Math.sin(a)
+  return {a,co,si,x:lane+side*(opening/2-blade/2*co)+depth/2*si,
+    z:side*blade/2*si+depth/2*(co-1)}
+}
+
+// One shared geometry for the four leaves. Faces meet at the board
+// joints. The straps and stud crowns stay within the moving contact.
+function gateLeaf(T){
+  const positions=[],colors=[]
+  function append(g,t,x,y,z){
+    const c=new T.Color(t),p=g.attributes.position
+    for(let i=0;i<(g.index?.count??p.count);i++){
+      const j=g.index?g.index.getX(i):i
+      positions.push(x+p.getX(j),y+p.getY(j),z+p.getZ(j))
+      colors.push(c.r,c.g,c.b)
+    }
+  }
+  const board=new T.BoxGeometry(blade/9,leafHeight,.112)
+  const strap=new T.BoxGeometry(blade,.145,.04)
+  const boss=new T.SphereGeometry(.068,10,5,0,Math.PI*2,0,Math.PI/2)
+  boss.rotateX(Math.PI/2)
+  const collar=new T.CylinderGeometry(.078,.086,.012,12)
+  collar.rotateX(Math.PI/2)
+  // South is +Z. Wood occupies [-.07,.042], north rails [-.11,-.07].
+  boss.scale(1,1,.056/.068)
+  for(let i=-4;i<=4;i++){
+    const x=i*blade/9
+    append(board,i%2?'#a32b20':'#aa3123',x,0,-.014)
+    for(let j=-4;j<=4;j++){
+      append(collar,'#714020',x,j*.595,.048)
+      append(boss,'#d5a044',x,j*.595,.054)
+    }
+  }
+  for(const y of [-2.38,-1.19,0,1.19,2.38])append(strap,wood,0,y,-.09)
+  for(const g of [board,strap,boss,collar])g.dispose()
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  geo.computeVertexNormals()
+  return geo
+}
+
 const common={...handmade,unknown:false,shape:'flat',pitched:false}
 const plain={wall(){},roof(){return null},blockedAt(){return false}}
 
@@ -50,7 +101,7 @@ export function apply(data,frame,key,i,j){
   // elevated roof skins and the flanking gates retain their own owners.
   Object.assign(podium,common,{height:level,colour:stone,tile:stone,
     campusArt:{...plain,splitContact(){return true}}})
-  Object.assign(gate,common,{name,height:15,lift:level,anchor:art.door,
+  Object.assign(gate,common,{name,height:roofTop,lift:level,anchor:art.door,
     campusArt:art,colour:red,tile:'#554131'})
   for(const {h,x,sign} of flights){
     const width=x?3.35:6.25
@@ -93,7 +144,7 @@ function passage(world,local){
   const door={x:dx,z:dz,normal:angle,length:opening,primary:true}
   const features=[],doors=[],footprints=[],obstacles=[],pieces=[],blocks=[]
   const room={id:'gate',name:'Covered gate passage',kind:'hall',x:-24,z:-half,w:48,d:2*half}
-  const plans=[{building:id,id:'G',floorLabel:'G',revision:1,y:level,partial:true,estimated:true,
+  const plans=[{building:id,id:'G',floorLabel:'G',revision:2,y:level,partial:true,estimated:true,
     source:'https://img.dpm.org.cn/static/themes/image/xf/map3.jpg',
     rooms:[room],features,doors,footprints,windows:[],furniture:[]}]
   function add(x,z,w,d,lo,hi,color,hit=false){
@@ -118,14 +169,19 @@ function passage(world,local){
     for(const side of sides)for(const u of [3.4,10.3,15.2,19.65,23.52]){
       const x=u*side
       add(x,z,.86,.86,0,.48,stone,true)
-      add(x,z,.62,.62,.48,8.9,red,true)
-      for(let n=0;n<3;n++)add(x,z,1.02+n*.56,.94+n*.39,8.6+n*.46,9+n*.46,n===1?blue:'#25665b')
-      add(x,z+sign*.93,.48,.12,9.5,9.8,gold)
+      add(x,z,.62,.62,.48,8.6,red,true)
+      for(let n=0;n<3;n++){
+        const lo=8.6+n*.45
+        add(x,z,1.02+n*.56,.94+n*.39,lo,n===2?9.94:lo+.45,n===1?blue:'#25665b')
+      }
+      add(x,z+sign*.92,.48,.12,9.5,9.8,gold)
     }
-    add(0,z,48.1,1.08,9.94,11.38,blue,true)
-    for(const y of [10.02,11.13])add(0,z+sign*.58,48,.1,y,y+.12,gold)
-    for(let k=-4;k<=4;k++)add(k*5.27,z+sign*.58,3.9,.14,10.36,10.95,'#297067')
-    add(sign*23.74,0,.5,18.64,0,11.36,red,true)
+    add(0,z,48.1,1.08,9.94,soffit,blue,true)
+    for(const y of [10.02,11.02])add(0,z+sign*.59,48,.1,y,y+.12,gold)
+    for(let k=-4;k<=4;k++)add(k*5.27,z+sign*.61,3.9,.14,10.36,10.95,'#297067')
+    // Keep the end return clear of the corner column shoes.
+    add(sign*23.74,0,.5,17.78,0,soffit,red,true)
+    for(const end of sides)add(sign*23.74,end*9.105,.5,.43,0,8.6,red,true)
     // Match the side stairs at both edges. Keep the imperial panel off
     // the visitor path, with a rail across its upper landing.
     for(const [a,b] of [[-28,-9.2],[-5.6,5.6],[9.2,28]]){
@@ -145,46 +201,85 @@ function passage(world,local){
   // The centre is screened. Only the two measured side passages open.
   for(const [a,b] of [[-23.49,-9.6],[-5.2,5.2],[9.6,23.49]]){
     add((a+b)/2,0,b-a,.56,0,10.92,wood,true)
-    for(let x=a+.45;x<b;x+=.92)for(const side of sides)
-      add(x,side*.32,.09,.09,.16,6.5,red)
+    for(let x=a+.45;x<b-.045;x+=.92)for(const side of sides)
+      add(x,side*.325,.09,.09,.16,6.5,red)
   }
   for(const x of lanes){
     doors.push([x,0,opening,0])
-    add(x,0,opening,.56,5.6,10.92,red,true)
-    add(x,0,opening+.64,.82,5.6,5.86,gold)
+    add(x,0,opening,.56,5.6,5.86,gold,true)
+    add(x,0,opening,.56,5.86,10.92,red,true)
+    // Bracketed lintel on each face of the same opening.
+    for(const sign of sides){
+      add(x,sign*.35,opening,.14,5.86,6.62,blue)
+      add(x,sign*.45,opening-.38,.06,6,6.48,'#257467')
+      for(const side of sides){
+        add(x+side*(opening/2-.15),sign*.36,.3,.16,5.61,5.86,gold)
+        add(x+side*1.68,sign*.50,.18,.04,6.06,6.42,gold)
+      }
+      for(let k=-3;k<=3;k++)add(x+k*.38,sign*.50,.19,.04,6.18,6.30,gold)
+    }
   }
-  for(let k=-5;k<=5;k++)add(0,k*1.72,47,.28,10.94,11.35,'#5b3226')
+  // The registered roof is +11.40 above this floor. The underside
+  // of each painted beam stays above the screen heads at +10.92.
+  for(let k=-5;k<=5;k++){
+    const z=k*1.72
+    add(0,z,46.98,.28,10.92,soffit,blue)
+    for(const sign of sides)add(0,z+sign*.155,46.98,.03,10.98,11.04,gold)
+    if(k)for(const x of lanes){
+      add(x,z,opening,.22,10.87,10.92,'#296c5e')
+      for(const side of sides)add(x+side*1.55,z,.44,.19,10.84,10.87,gold)
+    }
+  }
 
   let floor,origin,last=0
   const leaves=lanes.flatMap(lane=>sides.map(side=>{
-    const polygon={kind:'partition',points:[]},hit=[0,0,0,0,5.52,0]
-    obstacles.push(hit)
+    const polygon={kind:'partition',points:[]}
+    // Connection analysis uses the clear aperture at full travel. Live
+    // footprints and contacts use the current rotation, including stops.
+    const open=transform(lane,side,Math.PI/2)
+    obstacles.push([open.x,sill,open.z,depth,leafHeight,blade])
     footprints.push(polygon)
-    return {lane,side,polygon,hit,turn:0}
+    return {lane,side,polygon,turn:0}
   }))
   function pose(p){
-    const a=-p.side*p.turn,co=Math.cos(a),si=Math.sin(a)
-    const h=opening/4,x=p.lane+p.side*(2*h-h*co),z=p.side*h*si
+    const {a,co,si,x,z}=transform(p.lane,p.side,p.turn),h=blade/2,r=depth/2
     p.x=x;p.z=z;p.co=co;p.si=si
     const [u,v]=world(x,z)
     if(p.mesh){
-      p.mesh.position.set(u,floor+2.78,v)
+      p.mesh.position.set(u,floor+sill+leafHeight/2,v)
       p.mesh.rotation.y=angle+a
     }
     if(p.solid){
       p.solid.x=origin.x+u;p.solid.z=origin.z+v
       p.solid.c=Math.cos(angle+a);p.solid.s=Math.sin(angle+a)
     }
-    p.polygon.points=[[-h,-.09],[h,-.09],[h,.09],[-h,.09]].map(([i,j])=>
+    p.polygon.points=[[-h,-r],[h,-r],[h,r],[-h,r]].map(([i,j])=>
       [x+i*co+j*si,z+j*co-i*si])
-    // Static connection diagnostics use the same hinge at its full
-    // quarter turn. The polygon, mesh and physical solid stay live.
-    p.hit[0]=p.lane+p.side*2*h;p.hit[2]=-h
-    p.hit[3]=.18;p.hit[5]=2*h
+  }
+  function gap(q,x,z){
+    const u=Math.abs((x-q.x)*q.co-(z-q.z)*q.si)-blade/2
+    const v=Math.abs((z-q.z)*q.co+(x-q.x)*q.si)-depth/2
+    return Math.hypot(Math.max(0,u),Math.max(0,v))
+  }
+  // Bound each leading-corner sweep to 1 cm. Stop a leaf independently
+  // before contact, allowing a visitor already beside it to move away.
+  function advance(p,target,x,z,r){
+    const n=Math.ceil(Math.abs(target-p.turn)*Math.hypot(blade,depth)/.01)
+    if(!n)return
+    const from=p.turn
+    let before=gap(p,x,z)
+    for(let j=1;j<=n;j++){
+      const turn=from+(target-from)*j/n
+      const next=gap(transform(p.lane,p.side,turn),x,z)
+      if(next<r+.01&&next<before)break
+      p.turn=turn
+      before=next
+    }
+    if(p.turn!==from)pose(p)
   }
   function update(){
     const player=G.player?.pos
-    if(!origin||!player)return
+    if(!origin||!player||floor==null)return
     const now=performance.now()
     if(now-last<4)return
     const [x,z]=local(player.x-origin.x,player.z-origin.z)
@@ -193,13 +288,12 @@ function passage(world,local){
     for(const p of leaves){
       const near=Math.abs(x-p.lane)<3.9&&Math.abs(z)<6.8&&Math.abs(player.y-origin.y-floor)<3.2
       const next=near?Math.min(Math.PI/2,p.turn+step):Math.max(0,p.turn-step)
-      if(next!==p.turn){p.turn=next;pose(p)}
+      if(next!==p.turn)advance(p,next,x,z,G.player.shape?.r??C.HERO_RADIUS)
     }
   }
   function blocked(x,z){
     return blocks.some(p=>p.lo<1.95&&Math.abs(x-p.x)<p.w/2&&Math.abs(z-p.z)<p.d/2)||
-      leaves.some(p=>Math.abs((x-p.x)*p.co-(z-p.z)*p.si)<opening/4&&
-        Math.abs((z-p.z)*p.co+(x-p.x)*p.si)<.09)
+      leaves.some(p=>gap(p,x,z)===0)
   }
   for(const p of leaves)pose(p)
   const corners=sides.flatMap(a=>sides.map(b=>world(a*28.3,b*(deck+run))))
@@ -240,13 +334,29 @@ function passage(world,local){
       for(const p of leaves){
         pose(p)
         const [x,z]=world(p.x,p.z)
-        p.solid=store.add(solid(offset.x+x,offset.z+z,opening/4,.09,angle-p.side*p.turn,
-          offset.y+floor+.02,offset.y+floor+5.54,'smooth',{noGrip:true,sweepRadius:4.6}))
+        p.solid=store.add(solid(offset.x+x,offset.z+z,blade/2,depth/2,angle-p.side*p.turn,
+          offset.y+floor+sill,offset.y+floor+sill+leafHeight,'smooth',{noGrip:true,sweepRadius:4.6}))
         pose(p)
       }
     },
-    drawElevation(b,{i,box,T,parent}){
+    drawElevation(b,{i,box,quad,T,parent}){
       if(i!==0)return true
+      // Downward-facing fields between beams, never a second top face.
+      // The roof triangles and the 22 cm roof contact belong to district.
+      const underside=(x,z)=>{
+        const [u,v]=world(x,z)
+        return [u,b.base+soffit,v]
+      }
+      const edges=[-9.21,...Array.from({length:11},(_,j)=>(j-5)*1.72),9.21]
+      for(let j=0;j<edges.length-1;j++){
+        const n=edges[j]+(j ? .14 : 0),f=edges[j+1]-(j===11?0:.14)
+        const columns=[-23.49,-19.65,-15.2,-10.3,-3.4,3.4,10.3,15.2,19.65,23.49]
+        for(let k=0;k<columns.length-1;k++){
+          const l=columns[k],r=columns[k+1]
+          quad(underside(l,n),underside(r,n),underside(r,f),underside(l,f),
+            (j+k)%2?'#653729':'#6c392d')
+        }
+      }
       for(const p of pieces){
         const [x,z]=world(p.x,p.z)
         box(x,b.base+(p.lo+p.hi)/2,z,p.w,p.hi-p.lo,p.d,angle,p.color)
@@ -256,8 +366,8 @@ function passage(world,local){
         b.doors.push({x:a,z:t,length:opening,normal:side>0?angle:angle+Math.PI,
           y:b.base,primary:x>0&&side>0})
       }
-      const geo=new T.BoxGeometry(opening/2,5.52,.18)
-      const paint=new T.MeshStandardMaterial({color:wood,roughness:.7})
+      const geo=gateLeaf(T)
+      const paint=new T.MeshStandardMaterial({vertexColors:true,roughness:.65})
       for(const p of leaves){
         p.mesh=new T.Mesh(geo,paint)
         p.mesh.onBeforeRender=update

@@ -13,7 +13,10 @@
 // no parts, one hole, ML 8.70 m not surveyed. Preserve both rings.
 // No dimensioned floor sheet found. Estimated stair registration, rises,
 // widths, alcove, colours, furniture, lights, grades and roof height.
-// Stop outside Bowes. Opposite stair, lift, studios, B and 3 not routed.
+// Bowes F2, landing to desk and oculus seating only. Other stair, lift,
+// studios, stacks, B and 3 excluded. Door mechanism and fit-out estimated.
+// https://news.stanford.edu/stories/2016/06/stroll-bowes-art-architecture-library
+// https://library.stanford.edu/libraries/bowes-art-architecture-library
 import {handmade} from '../handmade.js'
 import {bindVisitSlab} from '../terrain.js'
 import {addBench} from '../../benches.js'
@@ -39,6 +42,7 @@ export function apply(data,frame,key,i,j){
     if(!has(r,49.2,56.6)||!has(r,8.4,78.2)||!has(h,18.5,36.8)||!has(h,29.6,41.7))continue
     const east=(k+2)%r.length,west=(k+12)%r.length
     if(r.length!==14||!has([r[west]],5.2,53.1))continue
+    if(!has(h,21.68,32.03)||!has(h,26.27,30.82))continue
     const art=court(world,local,yaw,r,h,east,west)
     Object.assign(b,handmade,{name,kind:'university',campusArt:art,anchor:art.door,
       height:15.4,levels:3,shape:'flat',pitched:false,unknown:false,colour:gold,tile:'#948778'})
@@ -71,7 +75,13 @@ function court(world,local,yaw,r,h,east,west){
     const d=foot-z
     return .16*(d<4.8?1+Math.floor(d/.3):d<6.4?16:Math.min(32,17+Math.floor((d-6.4)/.3)))
   }
-  function level(x,z){
+  // Follow the surveyed north glazing, keeping the slab hole untouched.
+  const north=h.reduce((a,b)=>b[1]<a[1]?b:a)
+  const corner=h.find(([x,z])=>Math.hypot(x-21.68,z-32.03)<1.1)
+  const library=[[L,27],[north[0],27],north,corner,[L,31.8]]
+  const onTwo=()=>offset&&G.player?.pos?.y>floor+offset.y+H/2
+  function level(x,z,upperFloor=onTwo()){
+    if(upperFloor&&inside(x,z,library))return H
     if(stair(x,z))return step(z)
     if(landing(x,z))return H
     if(z>=42&&z<=49&&x>=-4.5&&x<=53)return 0
@@ -88,11 +98,14 @@ function court(world,local,yaw,r,h,east,west){
   const flight=room('West stair',[[A,top],[B,top],[B,foot],[A,foot]],'stairs')
   const source='https://maps.stanford.edu/ada/pdf/ADAMAP07-090.pdf'
   const plans=[hall,upper].map((ring,i)=>({
-    id:String(i+1),floorLabel:'F'+(i+1),building:id,y:i*H,revision:1,estimated:true,partial:true,source,
+    id:String(i+1),floorLabel:'F'+(i+1),building:id,y:i*H,revision:2,estimated:true,partial:true,source,
     rooms:[room(i?'Bowes Library approach':'Courtyard',ring),flight],
     doors:[[12.6,i?top:foot,B-A,0]],features:[{kind:'stairs',id:id+'-west',connectionId:id+'-west',
       name:'West stair',x:12.6,z:i?top:foot,to:[i?'1':'2']}],windows:[],furniture:[],footprints:[]
   }))
+  plans[1].rooms.push(room('Bowes Art & Architecture Library',library))
+  plans[1].doors.push([L,29.4,0,2.2])
+  plans[1].features.push({kind:'service',name:'Circulation and reference',x:19.6,z:28.8,to:[]})
   const exits=[]
   for(const i of [east,west]){
     const a=r[i],b=r[(i+1)%r.length],point=z=>[edge(i,z),z]
@@ -160,14 +173,48 @@ function court(world,local,yaw,r,h,east,west){
   add(14.15,27,H+1.55,6.3,.16,3.1,steel)
   add(15.75,31.8,H+.54,3.1,.06,1.08,'glass')
   add(15.75,31.8,H+1.1,3.1,.1,.06,steel)
-  // Closed library doors at side of landing. No fabricated through link.
-  add(L,29.4,H+1.55,.06,4.8,3.1,'glass')
-  for(const z of [27,28.3,29.4,30.5,31.8])add(L,z,H+1.55,.13,.07,3.1,steel)
-  for(const z of [29.25,29.55])add(L-.11,z,H+1.05,.06,.04,.58,steel,false)
-  add(L,29.4,H+2.61,.21,2.3,.26,steel)
-  add(19,29,H-.11,3.4,4,.22,tile,false)
-  add(19,28,H+.75,2.5,.8,.1,oak,false)
-  for(const x of [18,20])add(x,28,H+.35,.09,.7,.7,steel,false)
+  const leaves=[],track=L+.15
+  const slide=(sign,t)=>29.4+sign*(.55+1.15*t)
+  for(const sign of [-1,1]){
+    add(L,29.4+sign*1.75,H+1.55,.05,1.3,3.1,'glass')
+    add(L,29.4+sign*1.14,H+1.55,.12,.08,3.1,steel)
+    const z=slide(sign,0)
+    leaves.push({sign,z,rect:[track,H,z,.07,2.46,1.1]})
+  }
+  add(L,29.4,H+2.54,.2,2.2,.16,steel)
+  add(L,29.4,H+2.86,.05,2.2,.48,'glass')
+  add(L,29.4,H+3.65,.14,4.8,1.1,white)
+  // North side of the court. Existing floor and glazed oculus edge
+  // supply floor contact and the southeast wall, including the return.
+  for(const i of [0,1,3])line(library[i],library[i+1],H+2.1,4.2,.12,i===3?'glass':oak)
+  const fittings=[]
+  for(const sign of [-1,1]){
+    fittings.push([L,H,29.4+sign*1.75,.05,3.1,1.3])
+    fittings.push([L,H,29.4+sign*1.14,.12,3.1,.08])
+  }
+  function fit(x,z,y,w,t,height,color){
+    add(x,z,H+y,w,t,height,color)
+    fittings.push([x,H+y-height/2,z,w,height,t])
+  }
+  fit(19.65,27.72,.46,2.64,.8,.92,oak)
+  fit(19.65,27.72,.96,2.76,.9,.08,white)
+  plans[1].furniture.push([19.65,27.72,2.76,.9])
+  add(19.2,27.7,H+1.1,.07,.08,.2,steel,false)
+  add(19.2,27.7,H+1.36,.56,.06,.34,steel,false)
+  for(let i=0;i<4;i++)add(20.24,27.74,H+1.03+i*.06,.42,.32,.06,i%2?gold:steel,false)
+  const lounge=[]
+  for(const [x,w,color] of [[22.45,1.62,'#367e81'],[24.96,1.62,'#45638b']]){
+    const z=27.66,t=.78,y=.46
+    lounge.push({x,z,w,t,y})
+    fit(x,z,.16,w-.16,t-.12,.32,steel)
+    fit(x,z,.39,w,t,.14,color)
+    fit(x,z-.32,.68,w,.14,.44,color)
+    plans[1].furniture.push([x,z,w,t])
+  }
+  fit(23.7,27.72,.24,.14,.14,.48,steel)
+  fit(23.7,27.72,.51,.58,.58,.06,oak)
+  plans[1].furniture.push([23.7,27.72,.58,.58])
+  lamps.push([19.8,29.3],[24,29.4])
   add(14.15,29.4,H+3.25,6.3,4.8,.3,white)
   // The original roof hole remains open. Build the glazed library edges
   // above court instead of running full-height walls down through the path.
@@ -183,6 +230,20 @@ function court(world,local,yaw,r,h,east,west){
   }
   let floor,terrain,offset
   const obstacles=benches.map(([x,z])=>[x,0,z,2.6,.454,.68])
+  obstacles.push(...fittings,...leaves.map(p=>p.rect))
+  const reviewObstacles=()=>leaves.every(p=>p.node&&p.hit)
+    ?obstacles.slice(0,-2).concat(leaves.map(p=>[track,H,slide(p.sign,1),.07,2.46,1.1]))
+    :obstacles
+  let travel=0
+  function sync(p){
+    p.rect[2]=p.z=slide(p.sign,travel)
+    if(p.node)p.node.position.z=p.z
+    if(p.hit){
+      const [x,z]=world(track,p.z)
+      p.hit.x=x+offset.x
+      p.hit.z=z+offset.z
+    }
+  }
   const stairSlot=(x,z)=>x>=A&&x<=B&&z>=27&&z<=foot||x>B&&x<=L&&z>=27&&z<=31.8
   function inside(x,z,ring){
     let yes=false
@@ -200,8 +261,15 @@ function court(world,local,yaw,r,h,east,west){
     innerRingArt:{splitContact:()=>true,drawElevation:()=>true},
     splitContact:i=>i===east||i===west,
     components:[...windows.map((_,i)=>({id:'glass-'+i,glass:true,lightSource:false})),
+      ...leaves.map(p=>({id:'bowes-'+p.sign,glass:true,lightSource:false})),
       ...lamps.map(([x,z],i)=>({id:'light-'+i,glass:false,lightSource:true,
-        light:{kind:'lamp',position:[x,i===2?H+2.9:4.5,z],floorId:i===2?'2':'1',control:'always',groupId:id}}))],
+        light:{kind:'lamp',position:[x,i>2?H+3.98:i===2?H+2.9:4.5,z],floorId:i>=2?'2':'1',control:'always',groupId:id}}))],
+    tickEntry(px,pz){
+      const [x,z]=local(px,pz)
+      const open=onTwo()&&Math.abs(x-track)<3.1&&Math.abs(z-29.4)<2.35
+      travel=Math.min(1,Math.max(0,travel+Math.min(.08,G.time.dt||0)*(open?3:-1.7)))
+      for(const p of leaves)sync(p)
+    },
     walkAt(px,pz){
       if(floor==null)return
       const [x,z]=local(px,pz),y=level(x,z)
@@ -212,14 +280,15 @@ function court(world,local,yaw,r,h,east,west){
       if(x< -5||x>54||z<0||z>80)return false
       const y=level(x,z)
       if(y==null)return inside(x,z,r)
+      if(y===H&&Math.abs(x-track)<.035&&leaves.some(p=>Math.abs(p.z-z)<.55))return true
       return blocks.some(p=>p.y+p.height/2>y+.08&&p.y-p.height/2<y+1.95&&contains(p,x,z))
     },
     mapAt(px,pz,y){
       if(floor==null)return
-      const [x,z]=local(px,pz),v=level(x,z)
+      const [x,z]=local(px,pz),v=level(x,z,y+terrain(door.x,door.z)-floor>H/2)
       if(v==null||!inside(x,z,r)||Math.abs(y+terrain(door.x,door.z)-floor-v)>2)return
       const plan=plans[v>H/2?1:0]
-      return {id:plan.id,name,x,z,room:plan.rooms[stair(x,z)?1:0].name,plans,obstacles,outline:true,planAngle:-yaw}
+      return {id:plan.id,name,x,z,room:plan.rooms[stair(x,z)?1:v===H&&inside(x,z,library)?2:0].name,plans,obstacles,reviewObstacles,outline:true,planAngle:-yaw}
     },
     interior(b,kit){
       terrain=kit.ground;floor=b.base+.1;offset=kit.offset
@@ -228,6 +297,11 @@ function court(world,local,yaw,r,h,east,west){
         const [x,z]=world(p.x,p.z),y=floor+p.y+offset.y
         kit.store.add(kit.solid(x+offset.x,z+offset.z,p.w/2,p.t/2,yaw+p.spin,
           y-p.height/2,y+p.height/2,'smooth',{noGrip:true}))
+      }
+      for(const p of leaves){
+        const [x,z]=world(track,p.z)
+        p.hit=kit.store.add(kit.solid(x+offset.x,z+offset.z,.035,.55,yaw,
+          floor+offset.y+H,floor+offset.y+H+2.46,'smooth',{noGrip:true,sweepRadius:2}))
       }
       for(const [a,b] of ramps){
         const [x,z]=world((a+b)/2,45.5)
@@ -244,10 +318,11 @@ function court(world,local,yaw,r,h,east,west){
     drawElevation(b,{i,T,parent,box,tri,quad}){
       if(i===west)return true
       if(i!==east)return false
-      const base=floor??b.base+.1
+      const base=b.base+.1
       const point=(x,z)=>{
         const [u,v]=world(x,z)
-        return [u,paving(x,z)??base,v]
+        const t=Math.max(0,(3-x)/7.5,(x-49)/4)
+        return [u,terrain?base+t*(terrain(u,v)+.025-base):base,v]
       }
       for(const [a,b] of ramps)for(let j=0;j<8;j++)for(let k=42;k<49;k++){
         const x=a+(b-a)*j/8,u=a+(b-a)*(j+1)/8
@@ -268,6 +343,14 @@ function court(world,local,yaw,r,h,east,west){
           tri(pts[2],pts[1],pts[0],y===H?tile:oak)
         }
       }
+      const lid=library.map(([x,z])=>{
+        const [a,b]=world(x,z)
+        return [a,base+H+4.2,b]
+      })
+      for(const [a,b,c] of T.ShapeUtils.triangulateShape(vec(library),[])){
+        tri(lid[a],lid[b],lid[c],white)
+        tri(lid[c],lid[b],lid[a],white)
+      }
       const root=new T.Group(),[x,z]=world(0,0)
       root.position.set(x,base,z);root.rotation.y=yaw;parent.add(root)
       const geo=new T.BoxGeometry(),glass=new T.MeshPhongMaterial({color:0xb7d4df,transparent:true,opacity:.28,depthWrite:false}),
@@ -278,8 +361,25 @@ function court(world,local,yaw,r,h,east,west){
         m.userData.glass=mat===glass;m.userData.lightSource=mat===glow;root.add(m)
       }
       for(const p of windows)mesh(p.x,p.y,p.z,p.w,p.t,p.height,glass,p.spin)
+      const metal=new T.MeshStandardMaterial({color:steel})
+      for(const p of leaves){
+        const g=p.node=new T.Group()
+        root.add(g)
+        g.position.set(track,H,p.z)
+        for(const [y,z,w,t,h,mat] of [[1.23,0,.025,1.02,2.3,glass],
+          [.04,0,.07,1.1,.08,metal],[2.42,0,.07,1.1,.08,metal],
+          [1.23,-.53,.07,.04,2.3,metal],[1.23,.53,.07,.04,2.3,metal],
+          [1.06,0,.04,1.02,.045,metal]]){
+          const part=new T.Mesh(geo,mat)
+          part.position.set(0,y,z)
+          part.scale.set(w,h,t)
+          part.userData.glass=mat===glass
+          part.userData.lightSource=false
+          g.add(part)
+        }
+      }
       lamps.forEach(([x,z],j)=>{
-        const y=j===2?H+2.9:4.5
+        const y=j>2?H+3.98:j===2?H+2.9:4.5
         mesh(x,y+.1,z,1,.18,.08,glow)
         const light=new T.PointLight(0xffedc9,52,12,2)
         light.position.set(x,y,z);root.add(light)
@@ -288,13 +388,25 @@ function court(world,local,yaw,r,h,east,west){
         const [a,b]=world(x,z)
         addBench(parent,new T.Matrix4().makeRotationY(yaw+Math.PI).scale(new T.Vector3(2.6/2.78,.454/.52,1)).setPosition(a,base,b),offset)
       }
+      if(offset)for(const seat of lounge){
+        const [a,b]=world(seat.x,seat.z)
+        addBench(parent,new T.Matrix4().makeRotationY(yaw)
+          .scale(new T.Vector3(seat.w/2.78,seat.y/.52,1)).setPosition(a,base+H,b),offset,
+          {get inside(){
+            const p=G.player?.pos
+            if(!p||Math.abs(p.y-offset.y-base-H)>.6)return false
+            const [x,z]=local(p.x-offset.x,p.z-offset.z)
+            return inside(x,z,library)&&Math.abs(x-seat.x)<seat.w/2&&z>=seat.z-.1&&z<seat.z+1.5
+          }})
+      }
       const covers=G.sys.rainCovers??=new Map()
       covers.set(root,[{x:12.5,z:40,w:10,t:26,bottom:0,top:15.3},{x:35,z:40,w:10,t:26,bottom:0,top:15.3},
-        {x:24,z:29,w:13,t:3,bottom:0,top:15.3},{x:24,z:50,w:13,t:5,bottom:0,top:15.3}])
+        {x:24,z:29,w:13,t:3,bottom:0,top:15.3},
+        {x:19.45,z:29.4,w:4.3,t:4.8,bottom:0,top:H+4.2},{x:24,z:50,w:13,t:5,bottom:0,top:15.3}])
       const unbind=bindVisitSlab(terrain,parent,[x,z,Math.cos(yaw),Math.sin(yaw)],[[7,40,-53,-27],[-4.5,53,-49,-42]])
       parent.addEventListener('removed',function release(){
         parent.removeEventListener('removed',release);covers.delete(root);unbind?.()
-        geo.dispose();glass.dispose();glow.dispose()
+        geo.dispose();glass.dispose();glow.dispose();metal.dispose()
       })
       return true
     }}

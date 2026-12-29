@@ -25,7 +25,15 @@ function paint() {
   for (let n = 0; n < 4; n++) {
     const nx = 6, ny = 11, P = []; for (let j = -1; j <= ny; j++) for (let i = -1; i <= nx; i++) { const x = (i + 0.5 + (r() - 0.5) * 0.7) / nx, y = (j + 0.5 + (r() - 0.5) * 0.7) / ny; P.push({ x, y, c: PICTURE[n](Math.min(1, Math.max(0, x)), Math.min(1, Math.max(0, y)), r()), k: 0.86 + r() * 0.2 }); }
     for (let y = 0; y < H; y++) for (let x = 0; x < CELL; x++) {
-      const u = x / CELL, v = y / H; let a = 9, b = 9, p = null; for (const q of P) { const e = Math.hypot(u - q.x, (v - q.y) * 1.6); if (e < a) { b = a; a = e; p = q; } else if (e < b) b = e; }
+      // Compare squared distances. Only the closest two seeds need actual
+      // distances for the lead width, preserving the same drawing and grain.
+      const u = x / CELL, v = y / H;
+      let a = Infinity, b = Infinity, p = null;
+      for (const q of P) {
+        const dx = u - q.x, dy = (v - q.y) * 1.6, e = dx*dx + dy*dy;
+        if (e < a) { b = a; a = e; p = q; } else if (e < b) b = e;
+      }
+      a = Math.sqrt(a); b = Math.sqrt(b);
       const edge = Math.abs(u - 0.5) > 0.472 || v < 0.016; put(n * CELL + x, y, b - a < 0.017 || edge ? LEAD : p.c, b - a < 0.017 || edge ? 1 : p.k * (0.92 + 0.12 * Math.sin(x * 0.21 + y * 0.13 + p.x * 40)));
     }
   }

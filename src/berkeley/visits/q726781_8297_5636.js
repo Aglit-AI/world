@@ -43,7 +43,7 @@ function museum(world,local,rim){
   const track=-.34,[dx,dz]=world(0,track)
   const door={x:dx,z:dz,length:2.16,normal:angle,primary:true}
   const pieces=[],panes=[],blocks=[],rooms=[],features=[],doors=[],lights=[],seats=[],paint=[]
-  const plan={building:id,id:'G',floorLabel:'RDC',revision:1,y:0,estimated:true,excerpt:true,
+  const plan={building:id,id:'G',floorLabel:'RDC',revision:2,y:0,estimated:true,excerpt:true,
     source:'https://www.musee-orangerie.fr/sites/default/files/2024-05/Plan_Guide_Orangerie_FR_EN_Mai_2024_3.pdf#page=2',
     trainingEligible:false,mapOrigin:'generated-collision',rooms,doors,features,
     footprints:[],furniture:[],windows:[],stairs:[],lifts:[]}
@@ -58,7 +58,19 @@ function museum(world,local,rim){
   function fill(x,a,w,b,title=''){
     rooms.push({id:'rdc-'+rooms.length,x:x-w/2,z:-b,w,d:b-a,kind:'hall',name:title})
   }
-  const locate=(x,d)=>rooms.find(r=>x>=r.x&&x<=r.x+r.w&&d>=-r.z-r.d-.0001&&d<=-r.z+.0001)
+  function locate(x,d){
+    return rooms.find(r=>{
+      if(x<r.x||x>r.x+r.w||d< -r.z-r.d-.0001||d> -r.z+.0001)return false
+      if(!r.visitRings)return true
+      const loop=r.visitRings[0]
+      let inside=false
+      for(let i=0,j=loop.length-1;i<loop.length;j=i++){
+        const [a,b]=loop[i],[u,v]=loop[j]
+        if((b> -d)!==(v> -d)&&x<a+(u-a)*(-d-b)/(v-b))inside=!inside
+      }
+      return inside
+    })
+  }
   function add(x,d,y,w,h,t,color,solid=false,yaw=0){
     const p={x,z:-d,y,w,h,t,color,yaw}
     if(color===glass)panes.push(p)
@@ -80,7 +92,7 @@ function museum(world,local,rim){
   for(const k of signs){
     const end=k<0?7.16:7.77
     add(k*(end+2)/2,0,5.4,end-2,10.8,.45,stone,true)
-    add(k*1.54,0,1.4,.92,2.8,.09,glass,true)
+    add(k*1.54,.142,2.685,.92,.03,.085,iron)
     add(k*1.99,0,2.48,.12,4.96,.2,iron,true)
     for(const x of [2.86,4.23]){
       add(k*x,-.73,.49,1.08,.98,1.44,stone,true)
@@ -90,10 +102,35 @@ function museum(world,local,rim){
     }
     add(k*4.25,14,1.78,3.45,3.56,18,white,true)
     add(k*3.95,4.38,.49,3.44,.98,1.04,'#989892',true)
-    add(k*3.95,4.38,1.02,3.55,.08,1.15,iron)
+    add(k*3.95,4.38,1.02,3.55,.08,1.15,iron,true)
+    // Gallery reception. October 2025 refurbishment views and earlier lobby:
+    // https://www.musee-orangerie.fr/en/articles/work-progress-musee-de-lorangerie-until-october-2025-museum-open-288037
+    // https://locations.filmfrance.net/fr/location/musee-de-lorangerie-hall-daccueil
+    // Satin counter, recessed kick, monitor plinths and panel seams.
+    add(k*3.95,3.849,.075,3.39,.15,.022,'#454548')
+    for(const q of [-1.08,0,1.08]){
+      const x=k*3.95+q
+      add(x,3.844,.563,1.061,.81,.03,'#808384')
+    }
+    for(const q of [-.86,.86]){
+      const x=k*3.95+q
+      add(x,4.31,1.077,.34,.034,.22,iron)
+      add(x,4.31,1.186,.061,.19,.06,iron)
+      add(x,4.31,1.38,.47,.285,.044,'#373c40')
+      add(x,4.335,1.38,.433,.246,.009,'#586b72')
+    }
+    for(let j=0;j<9;j++)add(k*2.518,5.12+j*2.19,1.78,.014,3.52,.023,'#c5c2ba')
+    add(k*2.505,14,1.76,.025,3.52,17.91,glass,true)
+    add(k*2.46,14,3.49,.12,.09,17.92,LANTERN)
+    lights.push([k*2.4,3.43,-14])
+    add(k*4.25,14,3.62,3.46,.12,18,white)
+    // Close the reveal from masonry and sidelight to the real leaf track.
+    add(k*2.045,.187,1.335,.09,2.67,.074,iron,true)
+    add(k*1.54,.142,1.335,.92,2.67,.04,glass,true)
+    for(const x of [1.1,1.98])add(k*x,.142,1.335,.04,2.67,.096,iron,true)
     // Guard the limits of the bridge above the two unmodelled flights.
     add(k*1.78,39.5,.59,.13,1.18,11,glass,true)
-    add(k*1.78,39.5,1.21,.15,.07,11,iron)
+    add(k*1.78,39.5,1.21,.15,.07,11,iron,true)
     add(k*4.34,34,.55,5.1,1.1,.15,glass,true)
     add(k*4.34,45,3,5.1,6,.2,white,true)
     add(k*6.86,17,1,.14,2,34,glass,true)
@@ -124,7 +161,7 @@ function museum(world,local,rim){
     lights.push([0,5.7,-d])
   }
   // Vestibule with paired openings on the east side.
-  fill(0,47,9.6,53,'Vestibule')
+  fill(0,47,9.6,53,'Petite rotonde')
   for(const k of signs){
     segment([k*1.7,47],[k*4.8,47])
     segment([k*4.8,47],[k*4.8,53])
@@ -141,17 +178,35 @@ function museum(world,local,rim){
       segment([k*outer,wideA],[k*outer,wideB])
       const x=k*(outer+inner)/2
       fill(x,wideA,outer-inner,wideB)
-      gap(x,(start+end)/2,outer-inner)
+      const throat=(start+end)/2,span=outer-inner
+      gap(x,throat,span)
+      // The arched reveals keep the original width through shoulder level.
+      // https://www.spectacles-selection.com/archives/expositions/fiche_expo_D/decor-impressionniste-V/decor-impressionniste-P.html
+      for(const edge of [inner,outer])add(k*edge,throat,1.36,.18,2.72,.26,stone)
+      for(let j=0;j<24;j++){
+        const q=(j+.5)/12-1,h=2.72+span*.5*Math.sqrt(1-q*q)
+        add(x+span*q/2,throat,(h+4.24)/2,span/24,4.24-h,.24,white,true)
+        add(x+span*q/2,throat,h-.035,span/24,.07,.275,stone)
+      }
+      for(const edge of [inner,outer]){
+        const sign=edge===inner?1:-1
+        add(k*(edge+sign*.09),throat,1.36,.035,2.72,.24,stone,true)
+      }
+      add(x,throat,3.708,.20,.04,.22,LANTERN)
+      lights.push([x,3.66,-throat])
       add(x,(wideA+wideB)/2,4.36,outer-inner,.24,wideB-wideA,white)
     }
   }
   gap(0,47,3.4)
   for(const [n,d] of centres.entries()){
-    // Overlapping centre bands give a single traced fill on both maps.
-    for(let i=0;i<32;i++){
-      const half=rd*(i+1)/32,w=2*rx*Math.sqrt(1-((i+.5)/32)**2)
-      fill(0,d-half,w,d+half,i===0?'Les Nymphéas · '+(n+1):'')
-    }
+    // One traced ring and one label per oval. The passage rectangles
+    // overlap the exact wall chord up to its outside jamb.
+    const ring=Array.from({length:64},(_,i)=>{
+      const [x,v]=at(d,i)
+      return [x,-v]
+    })
+    rooms.push({id:'monet-'+n,name:'Les Nymphéas · '+(n+1),kind:'hall',
+      x:-rx,z:-d-rd,w:2*rx,d:2*rd,visitRings:[ring],labelAt:[0,-d-5.6]})
     for(let i=0;i<64;i++){
       const j=Math.min(i,63-i)
       if((j>=4&&j<8)||(!n&&j>=24&&j<28))continue
@@ -159,13 +214,24 @@ function museum(world,local,rim){
       segment(a,b,5.52,.17)
       if(j!==0&&j!==31)paint.push({n,i,a,b})
     }
+    // Open-centre upholstered island with continuous rounded returns.
+    // https://cdn.mediatheque.epmoo.fr/link/3c9igq/jlm1bx8lt6j4334.jpg
     for(const k of signs){
       const x=k*.46
-      add(x,d,.46,.72,.12,7.8,'#9c9995')
+      for(const q of [-2.31,-.77,.77,2.31]){
+        add(x,d+q,.46,.72,.12,1.533,'#aaa7a1')
+        add(x,d+q,.385,.6,.03,1.54,iron)
+      }
+      for(let j=0;j<=6;j++)for(const side of signs)
+        add(x+side*.25,d+(j-3)*.994,.185,.037,.37,.037,iron)
       seats.push([x,d,k])
-      for(const q of [-3.6,-1.2,1.2,3.6])add(x,d+q,.2,.08,.4,.11,iron)
+      for(const side of signs)add(side*.21,d+k*3.56,.2,.042,.4,.042,iron)
     }
-    blocks.push({x:0,z:-d,y:.26,w:1.64,t:7.8,h:.52,yaw:0})
+    blocks.push({x:0,z:-d,y:.26,w:1.64,t:6.16,h:.52,yaw:0})
+    for(const k of signs)for(let j=0;j<5;j++){
+      const w=1.64*Math.sqrt(1-((j+.5)/5)**2)
+      blocks.push({x:0,z:-d+k*(3.08+.164*(j+.5)),y:.26,w,t:.164,h:.52,yaw:0})
+    }
     lights.push([0,5.18,-d])
   }
   let floor,terrain,origin,slide=0,last=0
@@ -241,7 +307,7 @@ function museum(world,local,rim){
     components:[{id:'entry-glass',glass:true,lightSource:false},...lights.map((position,i)=>({
       id:'diffuser-'+i,glass:false,lightSource:true,
       light:{kind:'lamp',position,floorId:'G',color:'#fff4dc',control:'always',groupId:id}}))],
-    splitContact:front,
+    splitContact:front,tickEntry:update,
     blockedAt(px,pz){
       const [x,z]=local(px,pz)
       if(Math.abs(x)>8||z>2||z< -102)return false
@@ -275,7 +341,7 @@ function museum(world,local,rim){
       if(!store)return
       for(const p of blocks){
         const [x,z]=world(p.x,p.z),y=offset.y+floor+p.y
-        store.add(solid(x+offset.x,z+offset.z,p.w/2,p.t/2,angle+p.yaw,y-p.h/2,y+p.h/2,'wall'))
+        store.add(solid(x+offset.x,z+offset.z,p.w/2,p.t/2,angle+p.yaw,y-p.h/2,y+p.h/2,'smooth',{noGrip:true}))
       }
       for(const p of pieces)if(p.y<0&&p.h===.24){
         const [x,z]=world(p.x,p.z),y=offset.y+floor
@@ -295,8 +361,8 @@ function museum(world,local,rim){
     drawElevation(b,{i,box,quad,T,parent}){
       if(!front(i)&&!south(i))return false
       if(i!==owner)return true
-      b.doors.push({...door,y:floor??b.base+rise})
-      const base=floor??b.base+rise
+      b.doors.push({...door,y:b.base+rise})
+      const base=b.base+rise
       for(const p of pieces){
         if(p.roll!=null)continue
         const [x,z]=world(p.x,p.z)
@@ -320,11 +386,24 @@ function museum(world,local,rim){
       root.position.set(cx0,base,cz0)
       root.rotation.y=angle
       parent.add(root)
+      const covers=G.sys.rainCovers??=new Map()
+      covers.set(root,[
+        {x:0,z:-17.1,w:13.8,t:34.2,bottom:-.24,top:10.8},
+        {x:0,z:-40.5,w:3.55,t:13.4,bottom:-.24,top:10.8},
+        {x:0,z:-73,w:13.8,t:52.4,bottom:-.24,top:10.8}
+      ])
       for(const [x,d,k] of seats){
+        const room={get inside(){
+          const p=G.player?.pos
+          if(!origin||!p||Math.abs(p.y-origin.y-floor)>.72)return false
+          const [u,v]=local(p.x-origin.x,p.z-origin.z)
+          const outward=(u-x)*k
+          return (outward>=.32||p.seat?.bench?.room===room)&&outward<1.52&&Math.abs(v+d)<3.46
+        }}
         const [a,b]=world(x,-d)
         const matrix=new T.Matrix4().makeRotationY(angle+k*Math.PI/2)
-        matrix.scale(new T.Vector3(7.8/2.78,1,1)).setPosition(a,base,b)
-        addBench(parent,matrix,origin)
+        matrix.scale(new T.Vector3(6.16/2.78,1,1)).setPosition(a,base,b)
+        addBench(parent,matrix,origin,room)
       }
       finish(T,root,paint,pieces,centres)
       const material=new T.MeshStandardMaterial({color:0xaac5ca,opacity:.28,transparent:true,
@@ -352,7 +431,7 @@ function museum(world,local,rim){
       const light=new T.PointLight(0xffe2b9,15,10,2)
       light.position.set(0,5.45,-6)
       root.add(light)
-      lightsMesh.addEventListener('dispose',()=>{geo.dispose();material.dispose();rail.dispose()})
+      lightsMesh.addEventListener('dispose',()=>{covers.delete(root);geo.dispose();material.dispose();rail.dispose()})
       return true
     }}
   return art
@@ -407,9 +486,30 @@ function finish(T,root,paint,pieces,centres){
   const panels=new T.Mesh(geo,mat)
   panels.name='Les Nymphéas · Claude Monet · études'
   root.add(panels)
+  const curve=new T.Shape()
+  curve.absarc(0,0,.82,0,Math.PI,false)
+  curve.lineTo(-.10,0)
+  curve.absarc(0,0,.10,Math.PI,0,true)
+  curve.closePath()
+  const endCap=new T.ExtrudeGeometry(curve,{depth:.12,bevelEnabled:false,curveSegments:20})
+  const upholstery=new T.MeshStandardMaterial({color:'#aaa7a1',roughness:.89})
   const ceiling=new T.CircleGeometry(1,64)
+  const cove=new T.RingGeometry(.79,1,64)
+  const plaster=new T.MeshStandardMaterial({color:'#f2eee6',side:T.DoubleSide})
   const linen=new T.MeshBasicMaterial({color:0xfffbf1,side:T.DoubleSide})
   for(const d of centres){
+    for(const k of signs){
+      const pad=new T.Mesh(endCap,upholstery)
+      pad.rotation.x=-Math.PI/2
+      pad.rotation.z=k<0?Math.PI:0
+      pad.position.set(0,.4,-d-k*3.08)
+      root.add(pad)
+    }
+    const rim=new T.Mesh(cove,plaster)
+    rim.rotation.x=-Math.PI/2
+    rim.scale.set(6.25,10.3,1)
+    rim.position.set(0,5.43,-d)
+    root.add(rim)
     const mesh=new T.Mesh(ceiling,linen)
     mesh.rotation.x=-Math.PI/2
     mesh.scale.set(6.25,10.3,1)
@@ -419,6 +519,22 @@ function finish(T,root,paint,pieces,centres){
     light.position.set(0,5.24,-d)
     root.add(light)
   }
+  // Fixed arched museum identification without a dated exhibition banner.
+  const sign=document.createElement('canvas')
+  sign.width=1024;sign.height=192
+  const pen=sign.getContext('2d')
+  pen.fillStyle='#40392f'
+  pen.textAlign='center'
+  pen.font='bold 75px serif'
+  pen.fillText('MUSÉE DE',512,74)
+  pen.fillText('L’ORANGERIE',512,167)
+  const letters=new T.CanvasTexture(sign)
+  letters.colorSpace=T.SRGBColorSpace
+  const board=new T.PlaneGeometry(3.68,.69)
+  const type=new T.MeshBasicMaterial({map:letters,transparent:true,alphaTest:.4})
+  const title=new T.Mesh(board,type)
+  title.position.set(0,5.94,.245)
+  root.add(title)
   const blocks=pieces.filter(p=>p.roll!=null)
   const stoneGeo=new T.BoxGeometry(),finish=new T.MeshLambertMaterial({color:0xeee1c7})
   const arch=new T.InstancedMesh(stoneGeo,finish,blocks.length)
@@ -429,6 +545,7 @@ function finish(T,root,paint,pieces,centres){
   root.add(arch)
   arch.addEventListener('dispose',()=>{
     geo.dispose();tex.dispose();mat.dispose();ceiling.dispose();linen.dispose()
-    stoneGeo.dispose();finish.dispose()
+    letters.dispose();board.dispose();type.dispose()
+    stoneGeo.dispose();finish.dispose();endCap.dispose();upholstery.dispose();cove.dispose();plaster.dispose()
   })
 }

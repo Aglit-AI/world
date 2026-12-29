@@ -98,7 +98,7 @@ function visit(world,local,rings,front){
   const [door]=ports,dx=door.x,dz=door.z
   const pieces=[],blocks=[],slabs=[],steps=[],panes=[],lights=[],seats=[],obstacles=[]
   function level(key,y,label){
-    return {id:key,building:id,floorLabel:key,y,revision:1,estimated:true,partial:true,
+    return {id:key,building:id,floorLabel:key,y,revision:2,estimated:true,partial:true,
       source:'https://upload.wikimedia.org/wikipedia/commons/b/b2/NPS_statue-of-liberty-ellis-island-floor-map.jpg',
       rooms:[{id:key+'-hall',kind:'hall',x:-half,z:-depth,w:2*half,d:depth,name:label}],
       features:[],doors:[],footprints:[],windows:[],links:[],furniture:[]}
@@ -111,7 +111,7 @@ function visit(world,local,rings,front){
   }
   const connectionId=id+'-inspection'
   for(const f of plans)f.features.push({id:connectionId+'-'+f.id,connectionId,kind:'stairs',
-    name:'Inspection stair',x:18.3,z:f===lo?-10.9:-11.38,to:[f===lo?'2':'1']})
+    name:'Inspection stair',x:f===lo?18.3:22.18,z:-10.9,to:[f===lo?'2':'1']})
   function add(x,d,y,w,h,t,color,solid=false){
     const p={x,z:-d,y,w,h,t,color}
     if(color==='glass')panes.push(p)
@@ -124,10 +124,11 @@ function visit(world,local,rings,front){
     slabs.push(add((a+b)/2,(u+v)/2,y-.16,b-a,.32,v-u,color))
   }
   floorRect(-half,half,0,depth,0,'#c3b8a4')
-  // Exact L-shaped stair cut. The upper landing bridges only the first
-  // four low treads. The slab underside is 5.62 m above the lower floor.
+  // The two long runs meet the same transverse line. Leave a full
+  // slab at the head so the turn into the hall is entirely on level tile.
+  const lip=11.4,back=16.52,going=(back-lip)/16
   for(const [a,b,u,v] of [[-half,17,0,depth],[23.48,half,0,depth],
-    [17,23.48,19.12,depth],[17,19.6,0,12.68],[19.6,23.48,0,10.08]])
+    [17,23.48,19.12,depth],[17,23.48,0,lip]])
     floorRect(a,b,u,v,H,'#a56448')
   // Vertical stanchions and horizontal rails use one continuous contact.
   function rail(x,d,y,w,t){
@@ -154,10 +155,9 @@ function visit(world,local,rings,front){
   function edge(x,d,y,w,t){
     blocks.push({x,z:-d,y:y+.52,w,h:1.04,t})
   }
-  for(const x of [17.05,19.55])run(x,11.4,0,0,5.12,16)
+  for(const x of [17.05,19.55])run(x,lip,0,0,back-lip,16)
   for(const d of [16.57,19.07])run(19.6,d,16*rise,1.28,0,4)
-  for(const x of [20.93,23.43])run(x,16.52,20*rise,0,-3.84,12)
-  for(const d of [10.13,12.63])run(20.88,d,32*rise,-1.28,0,4)
+  for(const x of [20.93,23.43])run(x,back,20*rise,0,lip-back,16)
   function tread(x,d,w,t,n){
     const y=n*rise
     steps.push(add(x,d,y-.1,w,.2,t,dark))
@@ -166,8 +166,8 @@ function visit(world,local,rings,front){
   // Walk inward, right across the rear of the opening, back toward
   // the windows, then left into the Great Hall. No rail across a turn.
   for(let i=0;i<16;i++){
-    const d=11.4+(i+.5)*.32,y=tread(18.3,d,2.6,.32,i+1)
-    for(const x of [17.05,19.55])edge(x,d,y,.07,.32)
+    const d=lip+(i+.5)*going,y=tread(18.3,d,2.6,going,i+1)
+    for(const x of [17.05,19.55])edge(x,d,y,.07,going)
   }
   tread(18.3,17.82,2.6,2.6,16)
   for(let i=0;i<4;i++){
@@ -175,33 +175,26 @@ function visit(world,local,rings,front){
     for(const d of [16.57,19.07])edge(x,d,y,.32,.07)
   }
   tread(22.18,17.82,2.6,2.6,20)
-  for(let i=0;i<12;i++){
-    const d=16.52-(i+.5)*.32,y=tread(22.18,d,2.6,.32,i+21)
-    for(const x of [20.93,23.43])edge(x,d,y,.07,.32)
-  }
-  tread(22.18,11.38,2.6,2.6,32)
-  for(let i=0;i<4;i++){
-    const x=20.88-(i+.5)*.32,y=tread(x,11.38,.32,2.6,33+i)
-    for(const d of [10.13,12.63])edge(x,d,y,.32,.07)
+  for(let i=0;i<16;i++){
+    const d=back-(i+.5)*going,y=tread(22.18,d,2.6,going,i+21)
+    for(const x of [20.93,23.43])edge(x,d,y,.07,going)
   }
   for(const [x,y] of [[18.3,16*rise],[22.18,20*rise]]){
     rail(x,19.07,y,2.6,.07)
     rail(x<20?17.05:23.43,17.82,y,.07,2.6)
   }
-  rail(23.43,11.38,32*rise,.07,2.6)
-  rail(22.18,10.13,32*rise,2.6,.07)
-  // Close the undercroft, leave the entry unobstructed.
-  wall(21.54,10.08,0,3.88,4.85,.18,cream)
-  wall(23.48,14.6,0,.14,3.12,9.04,cream)
+  // The front closure stops at the slab soffit and the side closure
+  // starts behind it. Never fill the first 2.60 m flight.
+  wall(21.54,lip-.09,0,3.88,H-.32,.18,cream)
+  wall(23.48,15.26,0,.14,3.12,7.72,cream)
   wall(20.24,19.12,0,6.48,2.4,.14,cream)
   wall(17,15.26,0,.1,1.32,7.62,cream)
-  wall(19.6,13.25,0,.1,1.75,6.34,cream)
-  // Upper rim, excluding the 2.60 m exit on the left.
-  rail(16.96,15.9,H,.08,6.44)
+  wall(19.6,13.96,0,.1,1.75,5.12,cream)
+  // Guard all four sides except the final tread at x=20.88..23.48.
+  rail(16.96,15.26,H,.08,7.72)
   rail(20.24,19.16,H,6.56,.08)
-  rail(23.52,14.6,H,.08,9.04)
-  rail(21.54,10.04,H,3.88,.08)
-  rail(18.3,12.64,H,2.6,.08)
+  rail(23.52,15.26,H,.08,7.72)
+  rail(18.94,lip-.04,H,3.88,.08)
   // The façade spans the single recessed exterior edge. The surveyed
   // wing returns and original roof continue to belong to the district.
   // Great Hall end walls. Cut a semicircle out of each high wall and
@@ -402,9 +395,11 @@ function visit(world,local,rings,front){
   // Upper gallery benches, glazed tile piers, balcony and barrel vault.
   for(const k of signs){
     for(const x of [-24,-12,0,12,24]){
-      const d=15.24+k*6.3
+      // Keep the east bench clear of the stair turn and its approach.
+      const d=x===24&&k<0?6.7:15.24+k*6.3
       const seat=wall(x,d,H+.37,4.23,.12,.58,oak)
-      seats.push(seat)
+      seats.push({seat,front:k})
+      blocks.push({x,z:seat.z-.26*k,y:seat.y+.3,w:4.21,h:.58,t:.07})
       for(const a of [-1.72,0,1.72])wall(x+a,d,H,.095,.37,.51,iron)
       for(let i=0;i<4;i++)add(x,d+.26*k,H+.57+i*.12,4.21,.084,.07,oak)
       for(const a of signs)add(x+a*1.96,d+.26*k,H+.7,.07,.58,.07,iron)
@@ -495,7 +490,7 @@ function visit(world,local,rings,front){
     }
   }
   // Support the centre turn without blocking either 2.6 m flight.
-  wall(20.24,14.6,0,1.1,2.56,3.66,cream)
+  wall(20.24,13.96,0,1.1,2.56,5.12,cream)
   // Each level gets a single named hall. Stair footprints describe the
   // two parts of the same run. Include every rise in continuous support.
   function trace(f,kind,a,b,u,v){
@@ -570,9 +565,7 @@ function visit(world,local,rings,front){
   }
   function deck(x,z,y){
     // A person crossing the upper lip must not fall onto the low run.
-    if(x>=17&&x<23.48&&z<=-10.08&&z>=-19.12){
-      if(y>H-.38&&x<19.6&&z>=-12.68)return H
-      if(y<1&&x>=19.6&&z> -10.18)return 0
+    if(x>=17&&x<23.48&&z< -lip&&z>=-19.12){
       const p=steps.find(t=>Math.abs(t.x-x)<t.w/2+.00001&&Math.abs(t.z-z)<t.t/2+.00001)
       if(p)return p.y+.1
     }
@@ -653,10 +646,23 @@ function visit(world,local,rings,front){
         for(let i=-6;i<6;i++)for(let n=0;n<21;n++)
           quad(point(i,n),point(i,n+1),point(i+1,n+1),point(i+1,n),(i+n)%2?stone:'#bdb19d')
       }
-      if(origin)for(const p of seats){
-        const [x,z]=world(p.x,p.z)
-        addBench(parent,new T.Matrix4().makeRotationY(angle+(p.z< -15?0:Math.PI))
-          .setPosition(x,base+H,z),origin)
+      if(origin)for(const {seat:p,front} of seats){
+        const [x,z]=world(p.x,p.z),level=base+H
+        const matrix=new T.Matrix4().makeRotationY(angle+(front>0?0:Math.PI))
+          .scale(new T.Vector3(p.w/2.78,(p.y+p.h/2-H)/.52,1))
+          .setPosition(x,level,z)
+        // The front strip is clear along every row. Limit the approach
+        // to the same span used by the kit's inset seating line.
+        addBench(parent,matrix,origin,{get inside(){
+          const player=G.player,pos=player?.pos
+          if(!pos||Math.abs(pos.y-origin.y-level)>.14)return false
+          const [u,v]=local(pos.x-origin.x,pos.z-origin.z)
+          if(Math.abs(u-p.x)>p.w/2-.29+.001||!hall(u,v))return false
+          const reach=(v-p.z)*front
+          // Allow a seated player to reattach to this line on remount.
+          if(player.seat?.bench&&Math.abs(reach)<.2)return true
+          return reach>=p.t/2+.30&&reach<=1.25
+        }})
       }
       const root=new T.Group()
       const [u,v]=world(0,0)

@@ -13,8 +13,9 @@
 // Align west wing and forecourt with the aerial and path 578935302. Approx
 // .052 m per plan pixel. No surveyed sill, track, grade, door node or panorama.
 // Sliding entrance, opening into anteroom, roof section, paths, placements
-// and heights estimated. Lobby scope ends before cases, WCs and staff space.
+// and heights estimated. Public galleries only beyond buffer. No storage access.
 // Interpretive panels are original diagrams, not a copy of the temple film.
+import {bindVisitSlab} from '../terrain.js'
 import {handmade} from '../handmade.js'
 import {addBench} from '../../benches.js'
 import {G} from '../../core.js'
@@ -60,12 +61,14 @@ function museum(world,local){
   const pieces=[],panes=[],contacts=[],seats=[],lamps=[],obstacles=[]
   const rooms=[
     {id:'lobby',name:'エントランスホール',kind:'hall',x:-12.4,z:-5.7,w:17.8,d:5.7},
-    {id:'buffer',name:'前室',kind:'room',x:-10.3,z:-11.7,w:4.1,d:6}
+    {id:'buffer',name:'前室',kind:'room',x:-10.3,z:-11.7,w:4.1,d:6},
+    {id:'special',name:'特別展示室',kind:'room',x:-6.2,z:-18.3,w:4.8,d:12.6},
+    {id:'paintings',name:'国宝障壁画展示室',kind:'room',x:-1.4,z:-18.3,w:19.4,d:12.6}
   ]
-  const plan={building:id,id:'1',floorLabel:'1F',revision:1,y:0,estimated:true,partial:true,
+  const plan={building:id,id:'1',floorLabel:'1F',revision:2,y:0,estimated:true,partial:true,
     trainingEligible:false,mapOrigin:'generated-collision',
     source:'https://chisan.or.jp/worship/artifact/facility/',rooms,
-    doors:[[0,0,2*bay,0],[-7.55,-5.7,1.7,0]],
+    doors:[[0,0,2*bay,0],[-7.55,-5.7,1.7,0],[-6.2,-8.9,0,1.9],[-1.4,-15.4,0,1.8]],
     features:[{id:id+'-west',kind:'exit',name,x:0,z:0,publicEntry:true,outdoors:true,to:[]}],
     footprints:[],furniture:[],windows:[]}
   const plans=[plan]
@@ -99,7 +102,62 @@ function museum(world,local){
   wall(6.65,-2.55,2.34,6.18,wood)
   for(const [l,r] of [[-12.4,-8.4],[-6.7,5.4]])wall((l+r)/2,-5.7,r-l,.16,ivory)
   part(-7.55,3.14,-5.7,1.7,.96,.16,metal,true)
-  wall(-6.2,-8.7,.16,6,dark)
+  // June 2023 operator sheet: successive gaps at columns 100 and
+  // 195 are staggered. The rear alcove marked 再現展示 is a display.
+  const divider=(x,a,b)=>wall(x,(a+b)/2,.16,b-a,dark)
+  for(const [x,a,b] of [[-6.2,-9.85,-7.95],[-1.4,-16.3,-14.5]]){
+    divider(x,-18.175,a)
+    divider(x,b,-5.78)
+    part(x,3.06,(a+b)/2,.16,1.12,b-a,dark,true)
+    for(const z of [a-.04,b+.04])part(x,1.25,z,.21,2.5,.08,metal,true)
+  }
+  // Dark shell and continuous glazed exhibition runs. Service space
+  // behind the north wall of the anteroom has no public connection.
+  const cases=[]
+  function cabinet(x,z,w,d,side,theme){
+    const front=side===0
+    const span=front?w:d
+    const px=x+(front?0:side*(w/2-.02)),pz=z+(front?d/2-.02:0)
+    part(x,.19,z,w,.38,d,metal,true)
+    part(x,3.3,z,w,.64,d,dark,true)
+    part(px,1.68,pz,front?w:.04,2.6,front ? .04:d,'glass',true)
+    for(const k of sides){
+      part(x+(front?k*(w/2-.04):0),1.68,z+(front?0:k*(d/2-.04)),
+        front ? .08:w-.08,2.6,front?d-.08:.08,metal,true)
+    }
+    const depth=front?d:w
+    const point=t=>[px-side*t,pz-(front?t:0)]
+    const [bx,bz]=point(depth-.08)
+    part(bx,1.68,bz,front?w-.16:.08,2.6,front?.08:d-.16,dark,true)
+    const [ax,az]=point(Math.min(.52,depth-.14))
+    cases.push([ax,az,span-.26,side*Math.PI/2,theme])
+    const [lx,lz]=point(.23)
+    for(let i=0,n=Math.ceil(span/2.2);i<n;i++){
+      const u=((i+.5)/n-.5)*span
+      lamps.push([lx+(front?u:0),2.96,lz+(front?0:u)])
+    }
+    for(let i=1,n=Math.ceil(span/2.5);i<n;i++){
+      const u=(i/n-.5)*span
+      part(px+(front?u:0),1.68,pz+(front?0:u),.044,2.6,.044,metal)
+    }
+  }
+  cabinet(-5.64,-14.04,.92,6.4,1,0)
+  cabinet(-1.96,-10.04,.92,7.5,-1,0)
+  cabinet(5.5,-15.6,7,5,0,1)
+  cabinet(12.94,-17.61,7.5,1.04,0,2)
+  cabinet(17.25,-11.68,1.04,10.36,-1,3)
+  cabinet(-.72,-9.81,1.05,7.26,1,2)
+  for(const [x,z] of [[-3.8,-9],[-3.8,-15.4],[1,-11],[5.5,-10],[11,-10],[14,-14]]){
+    part(x,H-.07,z,.28,.14,.28,metal)
+    lamps.push([x,H-.16,z])
+  }
+  for(const x of [4,7.2,12.5]){
+    seats.push([x,-9.56])
+    part(x,.225,-9.56,1.96,.45,.51,metal)
+    part(x,.4825,-9.56,2.12,.065,.59,'#302e32')
+    contacts.push([x,.2575,-9.56,2.12,.515,.59])
+  }
+  for(let i=1;i<40;i++)part(-1.4+i*.48,.001,-12,.006,.002,12.3,'#73472e')
   part(-8.25,3.96,-8.7,4.1,.32,6,metal)
   wall(-8.25,-11.7,4.1,.17,dark)
   wall(-8.25,-11.04,1.83,.82,metal,1)
@@ -125,7 +183,8 @@ function museum(world,local){
   }
   for(const x of [-10.6,-7.67,-4.74]){
     seats.push([x,-.96])
-    wall(x,-.96,2.12,.59,'#303136',.46)
+    part(x,.2225,-.96,2.12,.445,.59,'#303136')
+    contacts.push([x,.2575,-.96,2.18,.515,.62])
     part(x,.48,-.96,2.18,.07,.62,'#373941')
   }
   // Side guidance screen, display panels and the short return wall.
@@ -134,7 +193,7 @@ function museum(world,local){
   part(-10.82,1.65,-5.54,2.68,1.62,.1,metal)
   part(-6.31,1.51,-3.36,4.84,1.4,.06,ash)
   part(-10.14,1.6,-8.62,.09,1.6,3.64,ivory)
-  // The east block remains closed beyond the scope of this floor plan.
+  // Retain the mapped rear shell.
   for(const x of [-10.3,18])part(x,5,-12,.24,10,12.6,ivory,true)
   part(3.85,5,-18.3,28.5,10,.25,ivory,true)
   part(11.7,5,-5.7,12.6,10,.22,ivory,true)
@@ -161,7 +220,7 @@ function museum(world,local){
     lamps.push([x,3.24,z])
     part(x,3.3,z,.25,.09,.25,metal)
   }
-  lamps.push([-8.25,3.25,-9.4])
+  lamps.unshift([-8.25,3.25,-9.4])
   // Clip to real rooms; no overhead fixtures or adjacent volume on M.
   for(const [x,y,z,w,h,d] of contacts)for(const r of rooms){
     if(y-h/2>=1.97)continue
@@ -177,6 +236,7 @@ function museum(world,local){
   function sync(l){
     l.x=stop(l.k,slide)
     if(l.group)l.group.position.x=l.x
+    l.map[0]=l.x
     if(l.hit){
       const [x,z]=world(l.x,0)
       l.hit.x=origin.x+x
@@ -184,8 +244,9 @@ function museum(world,local){
     }
   }
   for(const l of leaves){
+    l.map=[0,0,0,bay,2.8,.07]
     sync(l)
-    obstacles.push([stop(l.k,1),0,0,bay,2.8,.07])
+    obstacles.push(l.map)
   }
   function near(){
     const p=G.player?.pos
@@ -252,7 +313,9 @@ function museum(world,local){
       origin=ctx.offset
       const apron=ground(...world(0,2))
       floor=apron+.07
-      for(const r of rooms){
+      // Retain the verified west datum. Do not lift the entrance to
+      // the uphill roof returns behind the exhibits.
+      for(const r of rooms.slice(0,2)){
         const w=Math.ceil(r.w),d=Math.ceil(r.d)
         for(let i=0;i<=w;i++)for(let j=0;j<=d;j++){
           const y=ground(...world(r.x+r.w*i/w,r.z+r.d*j/d))
@@ -339,6 +402,8 @@ function museum(world,local){
       root.position.set(X,y,Z)
       root.rotation.y=angle
       parent.add(root)
+      const releaseSlab=bindVisitSlab(ground,parent,[X,Z,c,s],
+        [[-6.2,18,5.7,18.3],[-10.3,-6.2,5.7,11.7]])
       const covers=G.sys.rainCovers??=new Map()
       covers.set(root,rooms.map(r=>({x:r.x+r.w/2,z:r.z+r.d/2,w:r.w,t:r.d,bottom:-.32,top:H+.2})))
       const unit=new T.BoxGeometry(),glass=new T.MeshPhongMaterial({color:0xc5d7db,
@@ -367,8 +432,8 @@ function museum(world,local){
       }
       lamps.forEach(([x,h,z],n)=>{
         mesh(root,x,h,z,.21,.04,.21,glow,'lamp-'+n)
-        if([0,4,7,10].includes(n)){
-          const lamp=new T.PointLight(0xffdfa9,n===10?5:12,7,2)
+        if(n===0||h>3.4&&[1,5.5,14,-3.8].includes(x)||h===3.24&&[-10.8,-2,1].includes(x)&&z===-2.1){
+          const lamp=new T.PointLight(0xffdfa9,n===0||h>3.4?5:12,7,2)
           lamp.position.set(x,h-.12,z)
           root.add(lamp)
         }
@@ -394,6 +459,59 @@ function museum(world,local){
         p.name=id+'/'+key
         root.add(p)
       }
+      // Original gold-ground seasonal studies. The temporary cases use
+      // monochrome hanging mounts instead of a fixed exhibition list.
+      cases.forEach(([x,z,w,turn,theme],i)=>{
+        panel('gallery-'+i,x,1.67,z,w,2.18,turn,(ctx,h)=>{
+          ctx.fillStyle=theme?'#c79e50':'#493e36'
+          ctx.fillRect(0,0,1024,h)
+          const n=theme===0?4:6
+          for(let j=0;j<n;j++){
+            const a=j*1024/n
+            if(!theme){
+              ctx.fillStyle='#9d855c'
+              ctx.fillRect(a+54,16,148,h-32)
+              ctx.fillStyle='#e8d5af'
+              ctx.fillRect(a+69,40,118,h-80)
+              ctx.fillStyle='#524638'
+              for(let k=0;k<5;k++)for(let t=0;t<11;t++)
+                ctx.fillRect(a+84+k*19,56+t*14,4+((t+j+k)*3)%9,6)
+              continue
+            }
+            const gold=ctx.createLinearGradient(a,0,a+171,h)
+            gold.addColorStop(0,'#9e672e')
+            gold.addColorStop(.45,'#edd17a')
+            gold.addColorStop(1,'#b18435')
+            ctx.fillStyle=gold
+            ctx.fillRect(a,0,171,h)
+          }
+          if(theme){
+            ctx.save()
+            ctx.scale(1,h/320)
+            ctx.strokeStyle='#493b29'
+            ctx.lineCap='round'
+            for(let j=0;j<9;j++){
+              const u=65+j*107,v=75+Math.sin(j*1.7+i)*42
+              ctx.lineWidth=18-j*1.7
+              ctx.beginPath()
+              ctx.moveTo(130,340)
+              ctx.bezierCurveTo(390,222,245,157,u,v)
+              ctx.stroke()
+              for(let t=0;t<76;t++){
+                ctx.fillStyle=['#315239','#617137',theme===3?'#a4381c':'#fff1d0',
+                  theme===3?'#d56528':'#eddcca'][(t+j)%4]
+                ctx.beginPath()
+                ctx.ellipse(u+Math.cos(17*t)*((t*43)%103),v+Math.sin(t*7)*((t*17)%48),
+                  5+t%7,3+t%5,t,0,2*Math.PI)
+                ctx.fill()
+              }
+            }
+            ctx.restore()
+            ctx.fillStyle='#503825'
+            for(let j=1;j<n;j++)ctx.fillRect(j*1024/n-2,0,4,h)
+          }
+        })
+      })
       function history(ctx,h){
         ctx.fillStyle='#eee6cf'
         ctx.fillRect(0,0,1024,h)
@@ -446,18 +564,20 @@ function museum(world,local){
         ctx.fillText('CHISHAKU-IN   /   TREASURY MUSEUM',180,172)
       })
       if(origin&&floor!=null){
-        const room={get inside(){
-          const p=G.player?.pos
-          return !!p&&Math.abs(p.y-origin.y-y)<1.1&&locate(...local(p.x-origin.x,p.z-origin.z))===rooms[0]
-        }}
         for(const [a,d] of seats){
+          const target=locate(a,d)
+          const room={get inside(){
+          const p=G.player?.pos
+          return !!p&&Math.abs(p.y-origin.y-y)<1.1&&locate(...local(p.x-origin.x,p.z-origin.z))===target
+          }}
           const [x,z]=world(a,d)
           addBench(parent,new T.Matrix4().makeRotationY(angle+Math.PI)
-            .scale(new T.Vector3(2.12/2.78,.515/.52,1)).setPosition(x,y,z),origin,room)
+            .scale(new T.Vector3((d< -5.7?2.12:2.18)/2.78,.515/.52,1)).setPosition(x,y,z),origin,room)
         }
       }
       parent.addEventListener('removed',function release(){
         parent.removeEventListener('removed',release)
+        releaseSlab?.()
         covers.delete(root)
         for(const item of owned)item.dispose()
         for(const l of leaves)if(l.group?.parent===root)l.group=null

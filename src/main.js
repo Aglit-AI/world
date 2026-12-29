@@ -97,9 +97,18 @@ let adventure = null;              // immutable return point while exploring Ful
 // -----------------------------------------------------------------------------
 const failed = Object.create(null);
 /** Run one module step. The first error of each module is logged; the loop always survives. */
+let measuring=null;
 function guard(name, fn, arg) {
+  const profile=measuring,start=profile?performance.now():0;
   try { fn(arg); } catch (err) {
     if (!failed[name]) { failed[name] = true; stability.exception(err); console.error('[main] ' + name + ' failed:', err); }
+  }
+  if(profile){
+    const ms=performance.now()-start;
+    profile.guarded+=ms;
+    if(name==='render')profile.render+=ms;
+    else if(name==='ui')profile.ui+=ms;
+    else if(ms>profile.slowest){profile.slowest=ms;profile.step=name}
   }
 }
 /** Let the browser paint. A timer, not requestAnimationFrame, so boot also finishes in a background tab. */
@@ -291,6 +300,7 @@ function respawn() {
 // -----------------------------------------------------------------------------
 // 5. FRAME LOOP (order fixed by CONTRACT §8)
 // -----------------------------------------------------------------------------
+let openingPainted = false;
 const draw = dt => {
   if (G.sys.space && !(G.mode === 'menu' && G.menu === 'character')) return G.sys.space.draw(renderer,scene,camera);
   if (G.mode === 'menu' && G.sys.fittingRoom?.draw(renderer)) return;
@@ -298,7 +308,7 @@ const draw = dt => {
   const subject = G.mode === 'title' ? G.sys.titlepick?.portraitGroup?.() : null;
   if (G.sys.real?.underwater && (G.mode === 'play' || G.mode === 'menu' || (G.mode === 'dialogue' && G.dialogue.id === 'world_species')))
     return G.sys.real.underwater.draw(renderer,G.mode==='play'?dt:0,stage.render);
-  stage.render(dt, G.sys.real?.capturePreview, subject);
+  if (stage.render(dt, G.sys.real?.capturePreview, subject, G.mode === 'title' && !started)) openingPainted = true;
 };
 /** The tending view of the homestead. True when it placed the camera this frame. */
 function homeCamera(dt) { let ok = false; guard('home camera', (d) => { ok = G.sys.home.camera(d); }, dt); return ok; }
@@ -475,7 +485,16 @@ function loop(t) {
   lastT = t;
   if (document.hidden || !(raw > 0)) return;   // the clock stands still while the tab is hidden
   const start=reviewMeter?performance.now():0;
+  if(reviewMeter){
+    measuring=G.sys.guestFrameCosts;
+    // Attribute synchronous calls only. Music can request the same index.
+    measuring.visitMs=measuring.roadMs=measuring.indexMs=measuring.visitIndexMs=measuring.indexRuns=0;
+    measuring.roadSlices.fill(0);
+    measuring.timingArrivals=true;
+  }
   frame(raw > 0.5 ? 1 / 60 : raw);
+  if(measuring)measuring.timingArrivals=false;
+  measuring=null;
   if(reviewMeter)reviewMeter(t,performance.now()-start);
 }
 
@@ -483,15 +502,57 @@ function loop(t) {
 const reviewMeter=guestQA&&sessionQuery.get('meter')==='1'?(()=>{
   const label=document.createElement('output');
   label.style.cssText='position:fixed;bottom:2px;right:4px;background:#101722e0;color:white;padding:4px;z-index:2147483647;pointer-events:none;font:12px monospace';
+  label.style.whiteSpace='pre-line';
+  label.style.maxWidth='calc(100vw - 16px)';
   document.body.appendChild(label);
-  let since=0,count=0,work=0;
+  // Attribute the single slowest synchronous frame, not independent
+  // subsystem maxima. NPC creation is included in the quests step.
+  // No identity, coordinates, history or network output.
+  const sample={npc:0,builds:0,render:0,ui:0,guarded:0,step:'',slowest:0,
+    loadArea:guestQA&&location.origin==='http://localhost:8801'&&sessionQuery.get('loadArea')==='1'};
+  // Ends of contiguous synchronous intervals inside real.update's roads.follow.
+  // No player, scene, tile, coordinate or block references.
+  const roadNames=['entry','traffic','sources','tiles','decks','outlines','queue','houses','planting',
+    'sites','shells','street','trees','buildings','bake','lighting','finish','swap','tail','fallback'];
+  const queueNames=['scan','shops','canopy','fits','remove'];
+  // Slot 6 is the scan remainder. Slots 20–23 contain its four named subpasses.
+  const slices=sample.roadSlices=new Float64Array(roadNames.length+queueNames.length-1);
+  let roadClock=0;
+  sample.beginRoad=t=>{roadClock=t};
+  sample.endRoad=(i,t=performance.now())=>{slices[i]+=t-roadClock;roadClock=t};
+  G.sys.guestFrameCosts=sample;
+  let since=0,count=0,work=0,peak=0,npc=0,builds=0,detail='';
+  let trafficTotal=0,trafficPeak=0;
   return (t,cost)=>{
-    if(!since||t-since>5000){since=t;count=work=0;return}
+    if(cost>peak){
+      peak=cost;
+      detail=' · slowest '+Math.round(cost)+' ms (NPC '+sample.npc.toFixed(1)+' · UI '+Math.round(sample.ui)+' · draw '+Math.round(sample.render)+')'
+        +' · longest update '+sample.step+' '+Math.round(sample.slowest)
+        +' · outside steps '+Math.round(Math.max(0,cost-sample.guarded))+' ms'
+        +'\nPeak frame ms · visits '+sample.visitMs.toFixed(1)
+        +' (incl. index '+sample.visitIndexMs.toFixed(1)+') · roads '+sample.roadMs.toFixed(1)
+        +' · all index '+sample.indexMs.toFixed(1)+' ('+sample.indexRuns+' builds)';
+      if(sample.roadMs>0){
+        const parts=queueNames.map((_,i)=>slices[i?roadNames.length+i-1:6]);
+        const queueMs=parts.reduce((sum,v)=>sum+v,0);
+        const top=roadNames.map((name,i)=>({name,ms:i===6?queueMs:slices[i]})).sort((a,b)=>b.ms-a.ms);
+        detail+='\nRoads peak frame ms · '+top.slice(0,5).filter(p=>p.ms>0)
+          .map(p=>p.name+' '+p.ms.toFixed(1)).join(' · ');
+        if(queueMs>=1)detail+='\nQueue '+queueMs.toFixed(1)+' ms · '+queueNames
+          .map((name,i)=>name+' '+parts[i].toFixed(1)).join(' · ');
+      }
+    }
+    builds+=sample.builds;npc+=sample.npc;
+    sample.builds=sample.npc=sample.render=sample.ui=0;
+    sample.guarded=sample.slowest=0;sample.step='';
+    if(!since||t-since>5000){since=t;count=work=peak=npc=builds=trafficTotal=trafficPeak=0;return}
+    trafficTotal+=slices[1];trafficPeak=Math.max(trafficPeak,slices[1]);
     count++;work+=cost;
     if(t-since<3000)return;
     const seconds=(t-since)/1000;
-    label.textContent=(count/seconds).toFixed(1)+' fps · '+Math.round(work/seconds)+' ms/s main thread';
-    since=t;count=work=0;
+    label.textContent=(count/seconds).toFixed(1)+' fps · '+Math.round(work/seconds)+' ms/s main thread'+detail+' · '+builds+' NPC builds '+npc.toFixed(1)+' ms total'+(sample.loadArea?' · upfront '+(sample.rooms??'…'):'');
+    label.textContent+='\nTraffic (road + rail) ms/frame · mean '+(trafficTotal/count).toFixed(2)+' · peak '+trafficPeak.toFixed(2);
+    since=t;count=work=peak=npc=builds=trafficTotal=trafficPeak=0;
   };
 })():null;
 
@@ -756,9 +817,16 @@ async function boot(hot) {
     await openingReady;
   }
   emit('boot:progress', { label: 'Ready', frac: 1 });
-  document.body.classList.remove('preparing-world');
-  // Fade the single boot card only once we have rendered the arrival view.
-  requestAnimationFrame(() => requestAnimationFrame(ui.hideBoot));
+  // A skipped frame or pending shader pass has not painted the camera yet.
+  const revealDeadline = performance.now() + 3500;
+  function revealOpening() {
+    if (!openingPainted && G.mode === 'title' && !graphicsLost && performance.now() < revealDeadline) {
+      return requestAnimationFrame(revealOpening);
+    }
+    document.body.classList.remove('preparing-world');
+    ui.hideBoot();
+  }
+  requestAnimationFrame(() => requestAnimationFrame(revealOpening));
   lastT = performance.now();
   requestAnimationFrame(loop);
   if (core.staleSaveText()) emit('toast', { text: 'A journey from another version of the game was found. A copy is kept, but it cannot be continued here.', kind: 'warn' });

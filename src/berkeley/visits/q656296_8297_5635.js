@@ -69,7 +69,7 @@ function museum(world,local,rim){
   const floorMapBounds={minX:Math.min(...X),maxX:Math.max(...X),minZ:Math.min(...Z),maxZ:Math.max(...Z)}
   const pieces=[],panes=[],blocks=[],slabs=[],lights=[],seats=[],obstacles=[]
   const plans=[0,3.15,6.3].map((y,n)=>({building:id,id:String(n),y,floorLabel:'Niveau '+n,
-    revision:1,estimated:true,excerpt:true,partial:true,source,trainingEligible:false,
+    revision:2,estimated:true,excerpt:true,partial:true,source,trainingEligible:false,
     mapOrigin:'generated-collision',rooms:[],doors:[],features:[],footprints:[],furniture:[],
     windows:[],stairs:[],lifts:[]}))
   const [g,m,u]=plans,L=-5.85,R=5.1
@@ -82,12 +82,12 @@ function museum(world,local,rim){
     else if(kind){
       blocks.push(p)
       obstacles.push([x,y-h/2,-d,w,h,t])
-      if(kind==='wall')for(const f of plans){
+      if(kind==='wall'||kind==='fixture')for(const f of plans){
         if(y-h/2>=f.y+1.95||y+h/2<=f.y+.05)continue
         for(const r of f.rooms){
           const a=Math.max(r.x,x-w/2),b=Math.min(r.x+r.w,x+w/2)
           const v=Math.max(r.z,-d-t/2),q=Math.min(r.z+r.d,-d+t/2)
-          if(a<b&&v<q)f.footprints.push({kind:'partition',points:[[a,v],[b,v],[b,q],[a,q]]})
+          if(a<b&&v<q)f.footprints.push({kind:kind==='wall'?'partition':'furniture',points:[[a,v],[b,v],[b,q],[a,q]]})
         }
       }
     }
@@ -161,7 +161,40 @@ function museum(world,local,rim){
   wall(3.95,R,32.88,33,0,1.08)
   for(const d of [43,64.5])partition(g,d,d===43?1.8:L,R,3.18,1.93,6.06)
   wall(L,R,74.84,75,0,11.6)
-  for(const x of [L+.06,R-.06])wall(x-.06,x+.06,14.9,75,0,11.6)
+  // Petit Café on the north side. Two ribbon lights in each recessed
+  // bay, bounded by the actual mounted stone piers (OSM 54188994).
+  // Openings are fitted, not surveyed. Pass the same intervals to both
+  // wall skins. An unrecognised facade stays intact.
+  const ribbons=[[1.02,1.49],[2.34,2.62]],bays=[]
+  for(let i=0;i<rim.length;i++){
+    const [x,z]=rim[i],[u,v]=rim[(i+1)%rim.length]
+    if(Math.max(x,u)>-6||Math.abs(u-x)>.42||Math.abs(z-v)<2.4)continue
+    const a=Math.max(20.38,Math.min(-z,-v)+.22),b=Math.min(29.62,Math.max(-z,-v)-.22)
+    if(b-a<1.4)continue
+    bays.push({i,a,b,at:d=>x+(u-x)*(d+z)/(z-v)})
+  }
+  wall(R-.12,R,14.9,75,0,11.6)
+  let cursor=14.9
+  for(const {a,b,at} of bays.sort((p,q)=>p.a-q.a)){
+    wall(L,L+.12,cursor,a,0,11.6)
+    cursor=b
+    let bottom=0
+    for(const [low,high] of ribbons){
+      const y=m.y+low,h=high-low
+      wall(L,L+.12,a,b,bottom,y-bottom)
+      wall(L+.035,L+.085,a,b,y,h,'glass')
+      for(const d of [a,(a+b)/2,b])add(L+.07,d,y+h/2,.14,h,.048,metal)
+      // Full-depth reveals to the surveyed face, including the jambs.
+      for(const d of [a,b])add((at(d)+L)/2,d,y+h/2,L-at(d),h,.045,stone)
+      for(const t of [y-.02,y+h+.02]){
+        const edge=Math.min(at(a),at(b))
+        add((edge+L+.15)/2,(a+b)/2,t,L+.15-edge,.04,b-a,stone)
+      }
+      bottom=y+h
+    }
+    wall(L,L+.12,a,b,bottom,11.6-bottom)
+  }
+  wall(L,L+.12,cursor,75,0,11.6)
   // Café landing opens to the north. Continuous parapets guard the atrium.
   wall(L,-.4,20,20.14,m.y,2.91)
   wall(L,-.4,29.86,30,m.y,2.91)
@@ -231,16 +264,57 @@ function museum(world,local,rim){
   add(3.21,7,.52,1.31,1.04,5.6,white,'fixture')
   add(3.21,7,1.07,1.42,.06,5.74,wood)
   for(const v of [5.4,8.6])add(3.34,v,1.33,.07,.46,.7,metal)
-  add(-4.84,25,m.y+.54,1.14,1.08,5.8,wood,'fixture')
-  for(const d of [21.48,28.5]){
-    add(-2.56,d,m.y+.37,.91,.74,.91,white,'fixture')
-    for(const k of signs)add(-2.56+k*.81,d,m.y+.24,.47,.48,.47,wood,'fixture')
+  // Rose Bakery, mezzanine. Nicolas Matheus, Paris je t'aime and NDA,
+  // April 2024. Seating counts and fit are interpretive.
+  // https://jeudepaume.org/visite/cafe-terrasse/
+  // https://www.architecture-magazine-design.fr/invitation-a-une-pause-chez-rose-bakery/
+  const cafe=(x,d,h,w,y,t,col,kind)=>add(x,d,m.y+h,w,y,t,col,kind)
+  const charcoal='#29282a',cream='#f4eee1',bent=[]
+  const dining={get inside(){
+    const p=G.player?.pos
+    if(!origin||!p||Math.abs(p.y-origin.y-floor-m.y)>.85)return false
+    const [x,z]=local(p.x-origin.x,p.z-origin.z)
+    return locate(m,x,-z)?.name==='Petit Café'
+  }}
+  cafe(-3.8,25,.006,3.84,.012,9.68,'#504e4c')
+  // Central doorway and stair landing stay free, including the return.
+  for(const d of [21.35,23.77,26.19,28.61]){
+    const x=-5.27,chair=-3.48
+    cafe(x,d,.47,.74,.92,2.4,null,'fixture')
+    cafe(x,d,.221,.64,.418,2.4,charcoal)
+    for(let j=0;j<24;j++){
+      const v=d-1.15+j*.1,col=j%2?charcoal:cream
+      cafe(x+.04,v,.46,.65,.08,.1,col)
+      cafe(x-.276,v,.68,.15,.48,.1,col)
+    }
+    cafe(x-.145,d+.68,.6795,.14,.359,.53,charcoal)
+    seats.push([x+.09,d,m.y,Math.PI/2,1.12,.50,dining])
+    cafe(-4.36,d,.39,.76,.76,.82,null,'fixture')
+    cafe(-4.36,d,.745,.76,.05,.82,'#675956')
+    cafe(-4.36,d,.38,.075,.68,.075,charcoal)
+    cafe(-4.36,d,.03,.52,.036,.52,charcoal)
+    // Front faces the table. The back, legs and seat share one anchor.
+    cafe(chair,d,.453,.50,.882,.49,null,'fixture')
+    for(const k of signs)for(const j of signs)
+      cafe(chair+.159*k,d+.159*j,.229,.035,.434,.035,charcoal)
+    bent.push([chair,d])
+    seats.push([chair,d,m.y,-Math.PI/2,.48,.48,dining])
   }
+  // Low service unit in the end bay, outside the turn from the stairs.
+  cafe(-1.68,28.96,.52,1.82,1.04,.78,wood,'fixture')
+  cafe(-1.68,28.96,1.069,1.9,.058,.86,cream)
+  cafe(-1.75,29,1.285,.63,.37,.49,metal)
+  for(const x of [-1.94,-1.71])cafe(x,28.73,1.32,.06,.12,.09,charcoal)
+  for(const x of [-5.46,-1.07]){
+    cafe(x,25,2.853,.074,.092,8.96,LANTERN)
+    for(const d of [22.1,25,27.9])lights.push({position:[x,m.y+2.78,-d],floorId:m.id})
+  }
+  for(const d of [20.56,29.44])cafe(-3.265,d,2.853,4.316,.092,.074,LANTERN)
   for(const f of [g,u])for(const r of f.rooms){
     if(!r.name.startsWith('Salle'))continue
     const d=-r.z-r.d/2,x=r.x+r.w*.45
     if(r.w>7){
-      seats.push([x,d,f.y])
+      seats.push([x,d,f.y,0,2.78,.49])
       add(x,d,f.y+.245,2.78,.49,.66,'#344c61','fixture')
     }
     for(const side of signs){
@@ -256,7 +330,7 @@ function museum(world,local,rim){
     }
   }
   for(const [f,a,b,y,x] of [[g,2,14,5.35,0],[g,16,42,2.66,2.9],[g,45,75,5.38,0],
-    [m,21,30,5.65,-2.1],[u,2,12,11,-2],[u,17,30,11,-3],[u,33,75,11,0]]){
+    [u,2,12,11,-2],[u,17,30,11,-3],[u,33,75,11,0]]){
     add(x,(a+b)/2,y,.09,.075,b-a,metal)
     for(let d=a+.5;d<b;d+=3){
       add(x,d,y-.13,.21,.22,.21,metal)
@@ -308,7 +382,7 @@ function museum(world,local,rim){
     components:[{id:'west-glass',glass:true,lightSource:false},...lights.map(({position,floorId},i)=>({
       id:'spot-'+i,glass:false,lightSource:true,
       light:{kind:'lamp',position,floorId,color:'#fff4dc',control:'always',groupId:id}}))],
-    splitContact:front,tickEntry:update,
+    splitContact:i=>front(i)||bays.some(q=>q.i===i),tickEntry:update,
     blockedAt(px,pz){
       const [x,z]=local(px,pz)
       if(Math.abs(x)>7||z>2||z< -76)return false
@@ -357,8 +431,27 @@ function museum(world,local,rim){
       }
     },
     roof(b,top){return {clipped:true,height:()=>top}},
-    drawElevation(b,{i,box,quad,T,parent}){
+    drawElevation(b,{i,box,quad,T,parent,top,base:groundBase}){
       const a=rim[i],v=rim[(i+1)%rim.length]
+      const bay=bays.find(q=>q.i===i)
+      if(bay){
+        const y=(floor??b.base+rise)+m.y
+        const pt=(d,h)=>{const [x,z]=world(bay.at(d),-d);return [x,h,z]}
+        const panel=(l,r,lo,hi)=>{
+          if(a[1]>v[1])quad(pt(l,hi),pt(r,hi),pt(r,lo),pt(l,lo),stone)
+          else quad(pt(r,hi),pt(l,hi),pt(l,lo),pt(r,lo),stone)
+        }
+        const low=groundBase-9
+        panel(Math.min(-a[1],-v[1]),bay.a,low,top)
+        panel(bay.b,Math.max(-a[1],-v[1]),low,top)
+        let h=low
+        for(const [l,r] of ribbons){
+          panel(bay.a,bay.b,h,y+l)
+          h=y+r
+        }
+        panel(bay.a,bay.b,h,top)
+        return true
+      }
       if(!front(i))return a[1]>=-15&&v[1]>=-15&&a[0]*v[0]>24
       if(i!==owner)return true
       const base=floor??b.base+rise
@@ -383,9 +476,23 @@ function museum(world,local,rim){
       root.position.set(ox,base,oz)
       root.rotation.y=angle
       parent.add(root)
-      for(const [x,d,y] of seats){
+      for(const [x,d,y,yaw,width,height,room] of seats){
         const [a,z]=world(x,-d)
-        addBench(parent,new T.Matrix4().makeRotationY(angle).setPosition(a,base+y,z),origin)
+        const pose=new T.Matrix4().makeRotationY(angle+yaw)
+        pose.scale(new T.Vector3(width/2.78,height/.52,1)).setPosition(a,base+y,z)
+        addBench(parent,pose,origin,room)
+      }
+      const woodwork=new T.MeshStandardMaterial({color:charcoal,roughness:.48})
+      const cushion=new T.CylinderGeometry(.235,.233,.04,24)
+      const hoop=new T.TubeGeometry(new T.CatmullRomCurve3([
+        [.18,.46,-.2],[.215,.76,-.2],[.215,.88,0],[.215,.76,.2],[.18,.46,.2]
+      ].map(v=>new T.Vector3(...v))),22,.018,7,false)
+      for(const [x,d] of bent){
+        for(const shape of [cushion,hoop]){
+          const piece=new T.Mesh(shape,woodwork)
+          piece.position.set(x,m.y+(shape===cushion ? .46 : 0),-d)
+          root.add(piece)
+        }
       }
       const glass=new T.MeshStandardMaterial({color:0xb6cdd4,opacity:.24,transparent:true,
         roughness:.16,depthWrite:false})
@@ -408,12 +515,13 @@ function museum(world,local,rim){
           group.add(bar)
         }
       }
-      for(const [x,y,z] of [[0,4.9,-7],[.7,8.9,-30]]){
-        const lamp=new T.PointLight(0xffeed9,18,10,2)
+      for(const [x,y,z,power,range] of [[0,5.06,-5.5,18,10],[0,10.71,-33.5,18,10],
+        [-5.46,m.y+2.78,-25,9,6],[-1.07,m.y+2.78,-25,9,6]]){
+        const lamp=new T.PointLight(0xffeed9,power,range,2)
         lamp.position.set(x,y,z)
         root.add(lamp)
       }
-      mesh.addEventListener('dispose',()=>{geo.dispose();glass.dispose();rail.dispose()})
+      mesh.addEventListener('dispose',()=>{geo.dispose();glass.dispose();rail.dispose();woodwork.dispose();cushion.dispose();hoop.dispose()})
       return true
     }}
   return art

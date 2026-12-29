@@ -1,13 +1,29 @@
 // Spatially index only the active map window. A busy plaza should produce
 // one arrival, not a sequence of names as the player turns in place.
-import {mapLabel,indoorTitle} from '../submaps/circulation.js';
-import { region } from '../locality.js';
+import {G} from '../core.js';
+import {indoorTitle,placeLabel} from '../submaps/circulation.js';
+import { region,shortPlace,siteLabel } from '../locality.js';
 import { visit as recordCityVisit } from '../session.js';
 import { berkeleyMusicArea, placeSoundtrackAt } from '../musicRegions.js';
 import {undergroundName} from './campusMap.js';
 import {ridgePlace} from './mutianyuPath.js';
-import {inSurvey,roomAt,surveyPlaces} from './surveyPlaces.js';
+import {inSurvey,roomAt,surveyGround,surveyPlaces} from './surveyPlaces.js';
 export function arrivals(frame,roads,list,points,show,feet){
+  // Survey pins also feed M, construction and interaction. Filter only
+  // this local arrival index. Object centres never define a neighborhood.
+  const objects=new Set([
+    'Mitchell Monument','Class of 1914 Fountain',"Ludwig's Fountain",'Grizzly Bear','The Football Players',
+    'Rondo II','Macchi Bears','Standing Waves','Builders of Berkeley','Pappy Waldorf','The Last Dryad',
+    'Voyage','Golden Bear','Smilodon','The Pelican','Class of 1877 sundial','Student Union Piano',
+    'The Bent of The Tau Beta Pi Association - CA Alpha Chapter','Japanese Lanterns','Baldwin Blues',
+    'Exegesis 14','Chipogolo','Cornucopia','Untitled','The Smiling Angel',"Walking W's",'Glide-Bye',
+    'Kikwit','Aruba',"“Mother and Daughter” Burchell's Zebras, Kenya, Africa",'Flock Falcon',
+    'Albert Einstein 1879-1955','Hans Kelsen','The Bosphorus','Interior Forge','Hermes',
+    'Still Life and Blossoming Almond Trees','Augustus','Homer','Mark Twain','Class Reunion Gifts',
+    'Apples from Heaven: The Armenian Alphabet','Washington Rallying the Troops at Monmouth',
+    'Music and Painting','Sculpture and Dancing'
+  ]);
+  points=points.filter(([name])=>!objects.has(name));
   const bins=new Map(),recent=new Map(),areas=[],lines=new Map();
   let version=-1,active,last,next=0,cooldown=0;
   const bin=(x,z)=>Math.floor(x/80)*65536+Math.floor(z/80);
@@ -99,6 +115,8 @@ export function arrivals(frame,roads,list,points,show,feet){
     }
   }
   function rebuild(){
+    const meter=G.sys.guestFrameCosts?.timingArrivals?G.sys.guestFrameCosts:null;
+    const started=meter?performance.now():0;
     districts.length=settlements.length=0;
     version=roads.nameVersion;bins.clear();areas.length=0;lines.clear();
     if(frame.home){
@@ -112,10 +130,14 @@ export function arrivals(frame,roads,list,points,show,feet){
     for(const [name,x,z,major,type,,paths,kind] of roads.names()){
       if(type==='place'&&!paths&&/^(neighbou?rhood|suburb|quarter|district|borough|city_district)$/.test(kind))districts.push({name,x,z});
       if(type==='place'&&!paths&&/^(city|town|village)$/.test(kind))settlements.push({name,x,z});
-      if(type==='skip')continue;
+      if(type==='skip'||type==='poi'&&/^(artwork|sculpture|statue|bust|memorial)$/i.test(kind))continue;
       if(paths){outline(name,paths,type);continue}
       const range=type==='place'?72:type==='waterfall'||type==='volcano'?80:major?50:22;
       add(name,x,z,range,type==='shop');
+    }
+    if(meter){
+      meter.indexMs+=performance.now()-started;
+      meter.indexRuns++;
     }
   }
   let cached,request,serial=0,pending,current,streetAfter=0,waiting=false;
@@ -135,8 +157,11 @@ export function arrivals(frame,roads,list,points,show,feet){
     }
     return cached&&Math.hypot(lat-cached.lat,lon-cached.lon)<.009?cached.parts:[];
   }
+  function localTitle(name,parts){
+    return name&&name===parts[0]&&parts.display?.[0]||name;
+  }
   function subtitle(name,parts){
-    return parts.filter(p=>p.toLowerCase()!==name.trim().toLowerCase()).join(', ');
+    return shortPlace(parts.display||parts,localTitle(name,parts)).join(', ');
   }
   async function locality(x,z,known){
     const local=regionAt(x,z,known);
@@ -179,7 +204,56 @@ export function arrivals(frame,roads,list,points,show,feet){
     const name=campus||zone?.name||district?.name||city;
     return {lat,lon,name,city,district,settlement,campus,zone:!!zone,id:key(name)};
   }
+  // The last occupied floor and the first outdoor sample belong to one
+  // crossing. Keep the exit local to this doorway, even during a long pause.
+  let interiorEdge=null,returnArea=null,passage=0;
+  function forgetExit(){interiorEdge=returnArea=null;passage++}
+  function boundary(x,z,surveyed,plan,indoor,enclosed){
+    if(enclosed){
+      if(!interiorEdge)passage++;
+      returnArea=null;
+      const host=placeLabel(plan?.name,plan)||interiorEdge?.host||indoor;
+      interiorEdge={x,z,host,shell:surveyed?locate(x,z):''};
+      return;
+    }
+    if(interiorEdge){
+      const prior=interiorEdge;
+      interiorEdge=null;
+      // Ignore jumps, including a rebase between two sampled frames.
+      if(Math.hypot(x-prior.x,z-prior.z)>12)return;
+      const area=sampleArea(x,z),district=districtAt(x,z,false);
+      // Read the occupied aperture once. Its rendered title can differ
+      // from the interior label. Never adopt a later neighbouring door.
+      const threshold=roads.thresholdAt?.(x,z,feet());
+      const names=[prior.host,prior.shell,prior.host?.split(' · ')[0],threshold,
+        !surveyed&&roads.plazaAt(x,z,feet()),surveyed&&surveyGround(x,z),
+        area.name,area.city,area.district?.name,regionAt(x,z)[0],
+        district?.type!=='building'&&district?.name,
+        surveyed?'UC Berkeley':''];
+      returnArea={x,z,area,names:new Set(names.filter(Boolean).map(key))};
+    }else if(returnArea&&Math.hypot(x-returnArea.x,z-returnArea.z)>32)returnArea=null;
+  }
+  // real.js stamps discovery before dispatch. A consumed cue bypasses
+  // both immediate and deferred HUD rendering. Settle the original cue
+  // once so a silent area change still updates music and cannot retry.
+  const consumed={valid:()=>false};
+  function announceWalk(name,cue){
+    if(returnArea&&!owned?.enclosed&&returnArea.names.has(key(name))){
+      current.silent=true;
+      cue?.shown();
+      show(name,current.subtitle,false,consumed);
+      return;
+    }
+    show(localTitle(name,regionAt(current.x,current.z)),current.subtitle,false,cue);
+  }
+  // A district queued behind a fanfare before entry must not reappear
+  // after the door closes. The existing major and owner cues self-invalidate.
+  function outdoorCue(){
+    const token=passage,arrival=current;
+    return {valid:()=>token===passage&&current===arrival,shown(){},cancel(){}};
+  }
   function beginMusic(){
+    forgetExit();
     displayed=candidate=queued=null;
     travelling=false;nextMajor=0;
   }
@@ -225,6 +299,7 @@ export function arrivals(frame,roads,list,points,show,feet){
   }
   function walkArea(x,z,now){
     const area=sampleArea(x,z);
+    if(returnArea&&area.id&&!sameArea(returnArea.area,area))returnArea=null;
     const surveyed=campusHall(area);
     if(!surveyed&&now-lastSample>1500){queued?.cancel();candidate=null}
     lastSample=now;
@@ -265,16 +340,18 @@ export function arrivals(frame,roads,list,points,show,feet){
     const title=owned?.name||area.name;
     current={name:title,x,z,owner:owned,subtitle:subtitle(title,regionAt(x,z))};
     last={x,z};recent.set(area.id,now);cooldown=streetAfter=now+5000;
-    show(title,current.subtitle,false,cue);
+    announceWalk(title,cue);
     return true;
   }
   // A curated map label can supply a location while the area is still
   // streaming. Keep it out of the locality cache and music selection.
   function travelSubtitle(title,parts,banner){
+    if(banner?.siteId)return banner.location;
     const area=subtitle(title,parts)||banner?.location;
     return [banner?.detail,area].filter(Boolean).join(' · ');
   }
   function announce(name,x,z,known,travel=false,banner){
+    forgetExit();
     candidate=queued=null;
     travelling=travel;
     sampleUntil=0;
@@ -289,19 +366,22 @@ export function arrivals(frame,roads,list,points,show,feet){
     locality(x,z,known).then(parts=>{
       if(ticket!==serial)return;
       waiting=false;
-      const title=banner?.title||name||parts[0];
+      const title=banner?.title||localTitle(name||parts[0],parts);
       if(!title){travelling=false;return}
-      pending={name:title,subtitle:travelSubtitle(title,parts,banner),banner,awaitingArea:!parts.length,x,z,known,travel,until:performance.now()+2500};
+      pending={name:title,subtitle:travelSubtitle(title,parts,banner),banner,awaitingArea:!banner?.siteId&&!parts.length,x,z,known,travel,until:performance.now()+2500};
     });
   }
-  const locate=surveyPlaces(list,points,roads);
+  const locate=surveyPlaces(list,points);
   let owned=null,sampleAfter=0;
   // Outside the fixed survey, M already resolves reviewed sites, interiors
   // and streamed visits in priority order. Reuse only its occupied floor.
   function visitName(x,z,plan,indoor,inside){
-    if(indoor&&(!plan?.room||plan.room===indoor))return mapLabel(indoor);
+    if(indoor&&(!plan?.room||plan.room===indoor)){
+      const label=placeLabel(indoor,plan);
+      if(label)return label;
+    }
     if(plan){
-      const room=roomAt(plan)||mapLabel(plan.room),host=mapLabel(plan.name);
+      const room=roomAt(plan)||placeLabel(plan.room,plan),host=placeLabel(plan.name,plan);
       if(room&&!/^(?:main )?(?:lobby|entrance|foyer|vestibule)$/i.test(room))return room;
       return host||room;
     }
@@ -384,15 +464,15 @@ export function arrivals(frame,roads,list,points,show,feet){
   function publishOwner(x,z,now){
     const place=owned;
     if(!place||now-place.since<500)return;
-    if(current?.name===place.name&&(!current.owner||current.owner===place||current.acknowledged))return;
+    if(current?.name===place.name&&!(current.silent&&place.enclosed)&&(!current.owner||current.owner===place||current.acknowledged))return;
     if(!place.enclosed&&now<streetAfter&&current?.travel)return;
     const name=place.name;
-    current={name,x,z,owner:place,subtitle:place.station?.place||subtitle(name,regionAt(x,z))};
+    current={name,x,z,owner:place,subtitle:subtitle(name,regionAt(x,z))};
     last={x,z};
-    show(name,current.subtitle,false,placeCue(place,current));
+    announceWalk(name,placeCue(place,current));
   }
   let roomTitle='',roomSince=0;
-  function follow(x,z,overhead=false,indoor='',inside=false,readPlan,station){
+  function follow(x,z,overhead=false,indoor='',inside=false,readPlan){
     const now=performance.now();
     const surveyed=inSurvey(frame,x,z);
     if(!overhead&&now<sampleAfter&&owned?.inside===inside&&owned.indoor===indoor&&
@@ -401,21 +481,21 @@ export function arrivals(frame,roads,list,points,show,feet){
     const sample=surveyed||owned?.visit||now>=next||((inside||indoor)&&now>=sampleAfter);
     if(!surveyed&&sample&&(inside||indoor))sampleAfter=now+120;
     const plan=!overhead&&sample?readPlan?.():undefined;
+    // An explicit outdoor floor remains a map, not an enclosed room.
+    const enclosed=plan?!plan.outdoors:!!(inside||indoor);
     const visit=sample&&!surveyed&&!overhead&&visitName(x,z,plan,indoor,inside);
+    if(overhead||travelling||waiting||pending){
+      if(interiorEdge||returnArea)forgetExit();
+    }
+    else if(sample)boundary(x,z,surveyed,plan,indoor,enclosed);
     if(!visit&&owned?.visit){
       if(current?.owner?.visit)current=last=null;
       owned=null;
     }
     // A floor, doorway or existing authored plaza still owns its label.
     const outdoor=!visit&&!surveyed&&!overhead&&!inside&&!indoor;
-    const deck=outdoor&&roads.plazaAt(x,z,feet());
-    // Keep the station between POI ticks without polling the entire indoor map.
-    const work=outdoor&&!plan&&!deck&&(sample||owned?.station===station)&&station;
-    const plaza=deck||work?.name;
-    // A storefront below the plaza may be closer in plan than the artwork.
-    // Reuse outdoor owner dwell and cue cancellation, without an indoor map
-    // or changing the travel destination, district music or restaurant POI.
-    if(owned?.plaza&&(!plaza||((owned.station||work)&&owned.name!==plaza))){
+    const plaza=outdoor&&roads.plazaAt(x,z,feet());
+    if(owned?.plaza&&owned.name!==plaza){
       if(current?.owner===owned){
         queued?.cancel();
         current=last=null;
@@ -425,7 +505,7 @@ export function arrivals(frame,roads,list,points,show,feet){
     }
     if(plaza){
       if(!owned?.plaza){
-        owned={name:plaza,plaza:true,station:work||null,enclosed:false,since:now};
+        owned={name:plaza,plaza:true,enclosed:false,since:now};
         active=null;
       }
     }else if((surveyed||visit)&&!overhead){
@@ -433,7 +513,6 @@ export function arrivals(frame,roads,list,points,show,feet){
       // search other levels or guess a level from the HUD elevation.
       sampleAfter=now+120;
       const name=visit||locate(x,z,plan,indoor,inside);
-      const enclosed=!!(plan||inside||indoor);
       if(!owned||!!visit!==owned.visit||name!==owned.name||owned.floor!==plan?.id||owned.enclosed!==enclosed){
         if(queued&&current?.owner&&!current.travel)queued.cancel();
         owned={name,visit:!!visit,floor:plan?.id,inside,indoor,enclosed,since:visit&&active?.shop?now-500:now};
@@ -444,8 +523,8 @@ export function arrivals(frame,roads,list,points,show,feet){
       // original names. Only shorten a matched indoor banner.
       if(owned.siteName!==plan?.name||owned.siteRoom!==plan?.room){
         owned.siteName=plan?.name;owned.siteRoom=plan?.room;
-        const heading=plan&&mapLabel(plan.name);
-        owned.indoorTitle=plan&&(name===heading||name===mapLabel(plan.room)||
+        const heading=plan&&placeLabel(plan.name,plan);
+        owned.indoorTitle=plan&&(name===heading||name===placeLabel(plan.room,plan)||
           heading.startsWith(name+' · '))?indoorTitle(plan):undefined;
       }
       if(enclosed){
@@ -457,6 +536,11 @@ export function arrivals(frame,roads,list,points,show,feet){
         return;
       }
     }else owned=null;
+    // Reaching this fallback without a mounted plan cannot identify a venue from G.
+    if(indoor){
+      indoor=placeLabel(indoor,plan);
+      if(!indoor){roomTitle='';return}
+    }
     if(indoor!==roomTitle){roomTitle=indoor;roomSince=now}
     if(indoor){
       queued?.cancel();candidate=null;
@@ -465,7 +549,7 @@ export function arrivals(frame,roads,list,points,show,feet){
         travelling=waiting=false;
         current={name:indoor,x,z,subtitle:subtitle(indoor,regionAt(x,z))};
         last={x,z};cooldown=streetAfter=now+2200;
-        show(mapLabel(indoor),current.subtitle,false);
+        show(indoor,current.subtitle,false);
       }
       return;
     }
@@ -511,10 +595,16 @@ export function arrivals(frame,roads,list,points,show,feet){
       if(owned&&!destination){
         current.name=owned.name;
         current.owner=owned;
-        current.subtitle=owned.station?.place||subtitle(owned.name,regionAt(x,z));
+        current.subtitle=subtitle(owned.name,regionAt(x,z));
       }
       const cue=destination?cueFor(destination,true):owned?placeCue(owned,current):null;
-      show(current.name,current.subtitle,false,cue);
+      if(cue&&current.banner?.siteId){
+        const arrival=current,ticket=serial;
+        cue.displayPlace=update=>siteLabel(arrival.banner.siteId,label=>{
+          if(ticket===serial&&arrival===current)update(label);
+        });
+      }
+      show(localTitle(current.name,regionAt(x,z)),current.subtitle,false,cue);
       return;
     }
     if(travelling&&queued){
@@ -539,7 +629,7 @@ export function arrivals(frame,roads,list,points,show,feet){
       current={name:shop.name,x,z,subtitle:subtitle(shop.name,regionAt(x,z))};
       active=shop;last={x,z};recent.set(shop.id,now);
       streetAfter=now+2250;cooldown=now+4500;
-      show(current.name,current.subtitle);
+      announceWalk(current.name);
       return;
     }
     if(active?.shop&&!shop&&Math.hypot(x-active.x,z-active.z)>32)active=null;
@@ -571,11 +661,13 @@ export function arrivals(frame,roads,list,points,show,feet){
       // A new arrival should not wait for a network round trip for the subtitle.
       current={...best,subtitle:subtitle(best.name,regionAt(x,z))};
       recent.set(best.id,now);active=best;last={x,z};cooldown=now+5300;streetAfter=now+2300;
-      show(best.name,current.subtitle);
+      const ambient=(!!area&&best.id===area?.id&&area?.type!=='building')||best.id===key(regionAt(x,z)[0]);
+      announceWalk(best.name,ambient?outdoorCue():undefined);
       for(const [id,time] of recent)if(now-time>60000)recent.delete(id);
     }
   }
   function reset(){
+    forgetExit();
     candidate=queued=null;travelling=false;
     serial++;request?.abort();request=null;waiting=false;
     sampleUntil=0;
@@ -589,8 +681,7 @@ export function arrivals(frame,roads,list,points,show,feet){
   function cityAt(x,z){return regionAt(x,z)[0]||''}
   function mapCityAt(x,z){
     // The HUD shares the outdoor owner. Keep cityAt and music regional.
-    if(owned?.station)return owned.name;
-    const parts=regionAt(x,z),city=parts[0]||'';
+    const parts=regionAt(x,z),city=parts.display?.[0]||parts[0]||'';
     return parts.stateCode?city+', '+parts.stateCode:city;
   }
   return {beginMusic,musicArea,musicCity,musicDistrict,follow,announce,ownerAt,nearbyName,cityAt,mapCityAt,reset};

@@ -46,6 +46,16 @@ export function floorDetails(f){
 export function worldLabel(value){
   return typeof value==='string'&&/\bestimated\b/i.test(value)?mapLabel(value):value;
 }
+// Arrival banners and passport cards only. Preserve original discovery
+// and search keys. A bare address may be the only name of a destination.
+const streetPart=/^(?:500 Howard|1515 Third|\d+[a-z]?(?:[-–]\d+)?\s+.+\s+(?:st(?:reet)?|ave(?:nue)?|rd|road|blvd|boulevard|dr(?:ive)?|ln|lane|way|pl(?:ace)?|ct|court|pkwy|parkway|hwy|highway|ter(?:race)?|sq(?:uare)?)\.?(?:\s+[NSWE]{1,2})?)$/i;
+export function visitLabel(value,detail=false){
+  const text=worldLabel(value);
+  if(typeof text!=='string'||!/\d/.test(text))return text;
+  const parts=text.split('·').map(s=>s.trim());
+  const kept=parts.filter((s,i)=>(!detail&&i===0)||!streetPart.test(s));
+  return kept.length===parts.length?text:kept.join(' · ');
+}
 export function mapLabel(value){
  return String(value??'').split('·').map(part=>part.trim()
   .replace(/^(?:estimated (?:layout|excerpt|public area|gallery route|lobby)|plano estimado|recorrido parcial estimado|collision geometry only)$/i,'')
@@ -55,10 +65,26 @@ export function mapLabel(value){
   .replace(/^(floor|level|piso|planta)\s+([A-Z]?\d+)\s*(?:of|de|\/)\s*\d+$/i,'$1 $2'))
   .filter(Boolean).join(' · ');
 }
+// A floor selector can show G while a place banner needs a destination.
+// Preserve named rooms, including Gallery G, Room 101 and Main Stacks · Level A · East.
+export function placeLabel(value,site){
+  const text=mapLabel(value);
+  if(!text)return '';
+  const cut=text.lastIndexOf(' · '),tail=cut<0?text:text.slice(cut+3);
+  const ground=/^(?:G|GF|ground (?:floor|level))$/i.test(tail);
+  const level=/^(?:level|floor)\s+(?:[a-z]|-?\d+|[bf]\d+)$/i.test(tail);
+  const code=/^(?:[a-z]|-?\d+|[bf]\d+|\d+f)$/i.test(tail);
+  if(!ground&&!level&&!(code&&site))return text;
+  if(!ground&&!level){
+    const f=site.plans?.find(p=>p.id===site.id);
+    if(![site.id,f?.levelLabel,f?.floorLabel].some(v=>mapLabel(v).toLowerCase()===tail.toLowerCase()))return text;
+  }
+  return cut<0?'':text.slice(0,cut);
+}
 // Only for mounted indoor displays. A dotted venue or city is not by
 // itself evidence of a room. Keep the full site record for reporting.
 export function indoorTitle(site,level=site.id){
-  const name=mapLabel(site.name),room=mapLabel(site.room);
+  const name=placeLabel(site.name,site),room=placeLabel(site.room,site);
   const cut=name.lastIndexOf(' · '),suffix=cut<0?'':name.slice(cut+3);
   const floor=site.plans?.find(f=>f.id===site.id);
   const specific=suffix&&(

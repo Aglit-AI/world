@@ -5,6 +5,126 @@
 // follows the path endpoint. Mullions, ornament, planting and heights are art.
 import {winding} from './shops.js';
 
+// Toll is on the visitor's right, i.e. negative lateral in site coordinates.
+// https://nassrberkeley2016.wordpress.com/directions-and-venues/
+// https://alumni.berkeley.edu/cal-spirit/alumni-house-rental/
+// Only the south portion of the event space. Meeting layout and opening
+// offsets are estimates, with no new exterior route or implied patio access.
+export async function alumniReception(origin,floor,site,yaw){
+  const [{inferredRoom},{miniature},{box},T]=await Promise.all([
+    import('./inferredRoom.js'),import('./miniatures.js'),import('../climb/solids.js'),import('three')
+  ]);
+  const wing={side:-1,near:.35,far:6.95,span:19},half=4,depth=7,ceiling=3.22;
+  const room=inferredRoom(origin,floor,site,yaw,'Alumni House',{
+    depth,width:half*2,ceiling,kind:'hall',ordinary:true,wing
+  });
+  const {group,store,seats}=room,base=group.position.y,kit=miniature();
+  const id='cal-alumni-south',outer=-half-wing.span,pass=(wing.near+wing.far)/2;
+  const rooms=[
+    {id:'welcome',name:'Reception',kind:'hall',x:-half,z:0,w:half*2,d:depth},
+    {id:'toll',name:'Toll Room',kind:'hall',x:outer,z:wing.near,w:wing.span,d:wing.far-wing.near}
+  ];
+  const fixed=[],footprints=[];
+  function mark(u,v,w,d,h){
+    fixed.push([v,0,-u,d,h,w]);
+    footprints.push({kind:h>2?'partition':'furniture',points:[
+      [v-d/2,-u-w/2],[v+d/2,-u-w/2],[v+d/2,-u+w/2],[v-d/2,-u+w/2]]});
+  }
+  // Existing welcome desk and upholstered bench belong to inferredRoom.
+  mark(-depth+.92,0,.74,2.48,1.04);
+  mark(-2.29,half-.49,1.72,.59,.49);
+  function contact(u,v,w,d,h){
+    const [x,z]=site(u,v);
+    store.add(box(origin.x+x,origin.z+z,w/2,d/2,yaw,base,base+h,'smooth',{noGrip:true}));
+    mark(u,v,w,d,h);
+  }
+  const bronze='#51463a',wood='#a35e36',linen='#ebddc9',pine='#426e64';
+  // Two seating banks, facing the lectern, leave the entry axis clear.
+  for(const v of [-7,-9,-11,-13,-15,-17])for(const u of [-1.37,-2.13,-5.17,-5.93]){
+    for(const a of [-1,1])for(const b of [-1,1])
+      kit.box(bronze,u+a*.2,.21,v+b*.19,.04,.42,.04);
+    kit.box(pine,u,.44,v,.54,.08,.51);
+    kit.box(wood,u,.69,v+.23,.53,.45,.05);
+    contact(u,v,.54,.51,.48);
+    contact(u,v+.23,.53,.05,.915);
+    seats.push({x:u,y:0,z:v,yaw:Math.PI,width:.54,height:.48});
+  }
+  kit.box(wood,-pass,.55,-20,.85,1.1,.55);
+  kit.box(bronze,-pass,1.13,-20,.96,.07,.63);
+  contact(-pass,-20,.96,.63,1.165);
+  for(let n=0;n<18;n++)kit.box(wood,-.82-n*.33,1.62,outer+.04,.22,3.16,.075);
+  for(const v of [-6,-10,-17,-21]){
+    kit.box(bronze,-pass,ceiling-.055,v,6.18,.11,.14);
+    for(const u of [-1.91,-5.39]){
+      kit.box(bronze,u,ceiling-.22,v,.035,.27,.035);
+      kit.box(linen,u,ceiling-.37,v,1.04,.12,.31);
+    }
+    const bulb=new T.PointLight(0xffe7c0,11,6,2);
+    bulb.position.set(v===-6||v===-17?-1.91:-5.39,ceiling-.47,v);
+    group.add(bulb);
+  }
+  const meshes=[kit.mesh(group)],leaves=[];
+  const glass=new T.MeshStandardMaterial({color:0xbddad9,transparent:true,opacity:.24,depthWrite:false});
+  const pane=new T.BoxGeometry(.026,2.38,1.02);
+  // Plan axes are (v,-u). Only the map receives the moving pair.
+  // Do not bake a closed leaf into the permanent floor footprints.
+  const hinge=1.19,setback=.12,reach=.5925,skin=.042,height=2.74;
+  function bounds(row,k,a){
+    const c=Math.cos(a),s=Math.sin(a);
+    row[0]=k*(hinge-reach*c);
+    row[2]=setback+k*reach*s;
+    row[3]=2*(reach*Math.abs(c)+skin*Math.abs(s));
+    row[5]=2*(reach*Math.abs(s)+skin*Math.abs(c));
+    return row;
+  }
+  for(const k of [-1,1]){
+    const pivot=new T.Group(),frame=miniature();
+    pivot.position.set(-setback,0,k*hinge);
+    group.add(pivot);
+    for(const z of [.04,1.145])frame.box(bronze,0,1.37,-k*z,.084,2.74,.08);
+    for(const h of [.09,1.04,2.65])frame.box(bronze,0,h,-k*.5925,.084,.18,1.025);
+    meshes.push(frame.mesh(pivot));
+    const window=new T.Mesh(pane,glass);
+    window.position.set(0,1.37,-k*.5925);
+    window.userData.glass=true;
+    pivot.add(window);
+    const row=bounds([0,0,0,0,height,0],k,0);
+    const open=bounds(row.slice(),k,k*Math.PI/2);
+    const [x,z]=site(-row[2],row[0]);
+    const hit=store.add(box(origin.x+x,origin.z+z,skin,reach,yaw,base,base+height,'smooth',
+      {noGrip:true,sweepRadius:2.55}));
+    leaves.push({k,pivot,hit,row,open});
+  }
+  const obstacles=fixed.concat(leaves.map(p=>p.row));
+  const reviewObstacles=()=>fixed.concat(leaves.map(p=>p.open));
+  room.setEntranceProgress=t=>{
+    for(const {k,pivot,hit,row} of leaves){
+      const a=pivot.rotation.y=k*t*Math.PI/2;
+      bounds(row,k,a);
+      const [x,z]=site(-row[2],row[0]);
+      hit.c=Math.cos(yaw+a);
+      hit.s=Math.sin(yaw+a);
+      hit.x=origin.x+x;
+      hit.z=origin.z+z;
+    }
+  };
+  const plans=[{id:'1',building:id,floorLabel:'1',y:0,estimated:true,partial:true,revision:3,
+    source:'https://alumni.berkeley.edu/cal-spirit/alumni-house-rental/',
+    rooms,doors:[[0,0,2.4,0],[-half,pass,0,2.1]],windows:[],footprints,obstacles:fixed,furniture:[],
+    features:[{kind:'exit',name:'South entrance',x:0,z:0,to:[],outdoors:true,publicEntry:true},
+      {kind:'service',name:'Reception',x:0,z:depth-1.94,to:[]}]}];
+  room.roomName=(u,v)=>rooms[v< -half?1:0].name;
+  room.mapAt=(u,v)=>({plans,id:'1',building:id,name:'Alumni House',room:room.roomName(u,v),
+    x:v,z:-u,planAngle:Math.PI/2-yaw,obstacles,reviewObstacles});
+  const dispose=room.dispose;
+  room.dispose=()=>{
+    for(const m of meshes){m.geometry.dispose();m.material.dispose()}
+    pane.dispose();glass.dispose();dispose();
+  };
+  return room;
+}
+
+
 export function alumniHouse(b,ground,roofs){
   const r=b.rim[0],corner=r[13];
   if(r.length!==16||Math.hypot(corner[0]+311,corner[1]-268.3)>.5)return;
@@ -18,7 +138,7 @@ export function alumniHouse(b,ground,roofs){
   // ODAC entrance photo above, reviewed 2026, high confidence ground-level pair.
   // Estimated 2.4 x 2.76 m opening matches inferredRoom, not a survey.
   // https://www.openstreetmap.org/way/24025427 v17 (2025) two levels, medium confidence.
-  b.entry={id:'cal-alumni-south',x,y,z,normal,length:2.4,approach:6.4,side:'South entrance',
+  b.entry={id:'cal-alumni-south',x,y,z,normal,length:2.4,approach:6.4,glazedEntry:true,doorType:'hinged',side:'South entrance',
     evidence:'photo and mapped path',primary:true};
   Object.assign(b,{height:top-b.base,eave:top,shape:'flat',pitched:false,colour:'#d8c5a7',
     tile:'#80766a',outlets:[],campusArt:{wall},front:null});

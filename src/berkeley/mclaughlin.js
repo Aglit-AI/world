@@ -252,10 +252,14 @@ export function publicRooms(landing,clear,box,stop,light){
   function slab(x,y,z,w,d){
     box(x,y-.09,z,w,.18,d,0xc4baaa);
   }
+  function turn(x,y,z){
+    slab(x,y,z,4.4,1.75);
+    turns.push({x,y,z,w:4.4,d:1.75});
+  }
   for(let n=0;n<=2;n++){
     const id=String(n+2),y=n*rise,H=n===2?3.58:rise-.18;
     const rooms=[],doors=[],features=[],furniture=[];
-    plans.push({id,building:'campus-slot-55',floorLabel:'F'+id,revision:4,y,
+    plans.push({id,building:'campus-slot-55',floorLabel:'F'+id,revision:6,y,
       estimated:true,excerpt:true,trainingEligible:false,source:sheets+'#page='+(n?51:50),
       rooms,doors,features,furniture});
     function room(key,name,l,a,r,b,kind='hall'){
@@ -294,7 +298,6 @@ export function publicRooms(landing,clear,box,stop,light){
     wall(-13,6.9,-13,9.6);
     wall(-8.6,6.9,n?end:-2.55,6.9);
     wall(end,6.9,end,9.6);
-    if(n!==2)wall(-13,9.6,end,9.6);
     if(n===1)box(-.55,y+H+.07,8.25,6.2,.14,2.7,stone);
     lamp(-10.8,8.2);lamp(-5.2,8.2);
     if(n!==2)lamp(0,8.2);
@@ -307,8 +310,7 @@ export function publicRooms(landing,clear,box,stop,light){
       flights.push({to:String(n+3),runs:[
         [up,6.9,up,2,2.2,rise/2,17],
         [down,2,down,6.9,2.2,rise/2,17]]});
-      slab(-10.8,y+rise/2,1.125,4.4,1.75);
-      turns.push(y+rise/2);
+      turn(-10.8,y+rise/2,1.125);
       barrier(-10.8,y,4.45,.105,rise,4.9,0xb5a793);
       for(let i=0;i<17;i++)for(const s of [-1,1]){
         const t=(i+.5)/17,h=rise*(s<0?t:2-t)/2;
@@ -326,9 +328,60 @@ export function publicRooms(landing,clear,box,stop,light){
       kind:'stairs',name:'East stair',x:n===0?up:n===2?down:-10.8,z:7.45,to,flights});
     if(n<2)doors.push([up,6.9,2.2,0]);
     if(n>0)doors.push([down,6.9,2.2,0]);
+    // Berkeley Space Plan I 5.4–5.5. The central passages shift north
+    // on F4. Keep the common west turn clear of the reading room slab.
+    if(n<2){
+      room('central','Central corridor',-4.15,9.6,-1.6,38.1);
+      wall(-13,9.6,-4.15,9.6);wall(-1.6,9.6,end,9.6);
+      for(const x of [-4.15,-1.6])wall(x,9.6,x,38.1);
+      doors.push([-2.875,9.6,2.55,0],[-2.875,38.1,2.55,0]);
+      wall(-6.6,38.1,-4.15,38.1);
+      for(let z=11.2;z<38;z+=4.05){
+        lamp(-2.875,z);
+        box(-2.875,y+.002,z,2.4,.004,.025,0x937f6d);
+      }
+      for(const x of [-3.9,-1.85])box(x,y+.002,23.85,.065,.004,28.46,0x765d49);
+    }
+    room('west-landing','West landing',-6.6,38.1,-1.6,40.1);
+    room('west-well','',-6.6,40.1,-2.2,46.75,'stairs');
+    wall(-6.6,38.1,-6.6,46.75);
+    wall(-1.6,38.1,-1.6,40.1);
+    wall(-2.2,40.1,-1.6,40.1);
+    wall(-2.2,40.1,-2.2,46.75);
+    wall(-6.6,46.75,-2.2,46.75);
+    lamp(-4.4,39.1);
+    const westFlights=[],westUp=-5.5,westDown=-3.3;
+    if(n<2){
+      westFlights.push({to:String(n+3),runs:[
+        [westUp,40.1,westUp,45,2.2,rise/2,17],
+        [westDown,45,westDown,40.1,2.2,rise/2,17]]});
+      turn(-4.4,y+rise/2,45.875);
+      // The full-storey central solid ran through eye height beside
+      // the lower flight. Follow each tread with its own guarded edge.
+      // Keep the outside walls and the shared camera solver intact.
+      for(let i=0;i<17;i++)for(const s of [-1,1]){
+        const z=40.1+(i+.5)*4.9/17,h=rise*(s<0?i+1:34-i)/34;
+        const rail=-4.4+s*.12,pitch=4.9/17;
+        stop(rail,y+h-.18,z,.092,1.23,pitch);
+        box(rail,y+h+1,z,.092,.10,pitch,oak);
+        box(rail,y+h+.475,z,.045,.95,.045,iron);
+        box(rail,y+h+.13,z,.055,.075,pitch,iron);
+        box(-4.4+s*1.1,y+h+.002,z+s*.13,2.02,.004,.025,0x73604e);
+      }
+    }else{
+      box(-4.4,y+H+.07,43.425,4.4,.14,6.65,stone);
+      lamp(-4.4,45.875);
+    }
+    if(n!==1)barrier(n?westUp:westDown,y,40.1,2.2,1.1,.1,iron);
+    features.push({id:'west-stair',connectionId:'campus-slot-55-west-stair',
+      kind:'stairs',name:'West stair',x:n===0?westUp:n===2?westDown:-4.4,
+      z:39.35,to:[...to],flights:westFlights});
+    if(n<2)doors.push([westUp,40.1,2.2,0]);
+    if(n>0)doors.push([westDown,40.1,2.2,0]);
     if(n!==2)continue;
 
-    room('corridor','Fourth floor corridor',-6.6,9.6,-3.65,39.6);
+    doors.push([-5.125,38.1,2.95,0]);
+    room('corridor','Fourth floor corridor',-6.6,9.6,-3.65,38.1);
     // 2025 campus library map, Transportation Studies, B-4
     // https://www.lib.berkeley.edu/sites/default/files/librarymap.pdf#page=2
     // https://its.berkeley.edu/node/4655 confirms study tables and stacks
@@ -336,7 +389,8 @@ export function publicRooms(landing,clear,box,stop,light){
     // Finish the slab inside the narrowest surveyed bay, rather than
     // projecting its western end through the University Drive windows.
     const south=6.78,first=14.8,last=46.9,mid=(first+last)/2;
-    room('412','Harmer E. Davis Transportation Library · 412',-3.65,first,south,last,'room');
+    room('412','Harmer E. Davis Transportation Library · 412',-3.65,first,south,38.1,'room');
+    room('412-west','West study tables',-1.6,38.1,south,last,'room');
     wall(-13,9.6,-6.6,9.6);
     // Sheet I 5.5 shows the men's room immediately north of the
     // corridor at the stair. The F3 staff facility remains private.
@@ -344,7 +398,7 @@ export function publicRooms(landing,clear,box,stop,light){
     features.push({id:'wc4-door',kind:'restroom',name:'Men’s restroom',x:-7.55,z:11.4});
     doors.push([-6.6,11.4,0,1.6]);
     wall(-13,9.6,-13,16.6);wall(-13,16.6,-6.6,16.6);
-    wall(-6.6,9.6,-6.6,10.6);wall(-6.6,12.2,-6.6,39.6);
+    wall(-6.6,9.6,-6.6,10.6);wall(-6.6,12.2,-6.6,38.1);
     lamp(-9.6,12.4);lamp(-9.6,15.1);
     for(const z of [10.55,12.25,13.95,15.65]){
       furnishing(-12.41,z,.82,.44,.58,0xf4f1e4);
@@ -357,9 +411,10 @@ export function publicRooms(landing,clear,box,stop,light){
       box(-6.86,y+1,z,.08,.28,.08,iron);
       box(-6.68,y+1.53,z,.035,.86,.9,0x829ca4);
     }
-    wall(-6.6,39.6,-3.65,39.6);
-    for(const z of [first,last])wall(-3.65,z,south,z);
-    wall(-3.65,39.6,-3.65,46.9);
+    wall(-3.65,first,south,first);
+    wall(-3.65,38.1,-1.6,38.1);
+    wall(-1.6,40.1,-1.6,last);
+    wall(-1.6,last,south,last);
     // The exterior's eleven attic windows already have cut-through glass.
     // Set the low wood lining against the glass guard, with its real
     // projection in the obstacle list. Leave all exterior panes intact.
@@ -383,14 +438,19 @@ export function publicRooms(landing,clear,box,stop,light){
       for(const s of [-1,1])barrier(-3.65,y,z+s*1.04,.19,2.48,.08,oak);
       from=z+1;
     }
-    wall(-3.65,from,-3.65,39.6);
-    for(let z=12;z<40;z+=4.3)lamp(-5.1,z);
-    for(let z=16.6;z<46;z+=4.1)for(const x of [-.7,4.25])lamp(x,z);
+    wall(-3.65,from,-3.65,38.1);
+    for(let z=12;z<38;z+=4.3)lamp(-5.1,z);
+    // One fixture centre per work surface, plus the shelf aisle.
+    const tableX=2.45,rows=[17.9,23.3,28.7,34.1,39.5,44.25];
+    for(const z of rows){
+      lamp(tableX,z);
+      lamp(-.55,z);
+    }
     function furnishing(x,z,w,h,d,c){
       furniture.push([x,z,w,d]);
       barrier(x,y,z,w,h,d,c);
     }
-    for(const z of [16,21,23.5,29.8,32.3,34.5,39.5,42,44.5]){
+    for(const z of [16,21,23.5,29.8,32.3,34.5]){
       // Include the projecting shelf noses in the same map and contact
       // envelope. The bookcase body ends just behind the spines.
       furniture.push([-3.225,z,.60,1.95]);
@@ -402,17 +462,52 @@ export function publicRooms(landing,clear,box,stop,light){
           [0x49636b,0x875747,0xb99b63,0x435249][(j+k)%4]);
       }
     }
-    for(const z of [17.9,23.3,28.7,34.1,39.5,44.9]){
-      furniture.push([2.45,z,3.3,1.14]);
-      stop(2.45,y,z,3.3,.77,1.14);
-      box(2.45,y+.73,z,3.3,.08,1.14,oak);
-      for(const s of [-1,1]){
-        box(2.45+s*1.43,y+.345,z,.1,.69,.98,iron);
-        const q=z+s*1.12;
-        furnishing(2.45,q,2.64,.48,.48,0x62736a);
-        seats.push({x:-q,y,z:2.45,yaw:s>0?Math.PI/2:-Math.PI/2,width:2.64,height:.48});
+    // ITS Transportation Library photograph (hackathon.jpg). The seat
+    // frame uses plan x,z. Pilot local +u is -z, and +v is x.
+    const steel=0x96958a,vinyl=0x353839,edge=0x262d31;
+    function chair(x,z,side){
+      const width=.54,depth=.54,height=.47;
+      furniture.push([x,z,width,depth]);
+      stop(x,y,z,width,height,depth);
+      box(x,y+height-.045,z,width,.09,depth,vinyl);
+      const back=z+side*(depth/2-.04);
+      stop(x,y+height,back,width,.448,.08);
+      box(x,y+.745,back,.456,.29,.075,vinyl);
+      box(x,y+.895,back,width,.035,.05,steel);
+      for(const dx of [-.249,.249]){
+        box(x+dx,y+.4475,back,.038,.895,.04,steel);
+        box(x+dx,y+.19,z-side*.222,.038,.38,.04,steel);
+        box(x+dx,y+.355,z,.038,.04,.48,steel);
+      }
+      seats.push({x:-z,y,z:x,yaw:side*Math.PI/2,width,height});
+    }
+    for(const z of rows){
+      furniture.push([tableX,z,3.3,1.14]);
+      stop(tableX,y,z,3.3,.77,1.14);
+      box(tableX,y+.72,z,3.3,.06,1.14,edge);
+      box(tableX,y+.76,z,3.28,.02,1.12,0x565954);
+      for(const side of [-1,1]){
+        box(tableX,y+.642,z+side*.46,3.04,.096,.045,iron);
+        for(const dx of [-1.5,1.5])
+          box(tableX+dx,y+.345,z+side*.455,.06,.69,.06,steel);
+        for(const dx of [-.85,.85])chair(tableX+dx,z+side*1.13,side);
       }
     }
+    // West study bay. Keep the glass wall clear and the approach
+    // outside the chair backs. The board is flush with the end wall.
+    barrier(tableX,y+1.01,last-.102,3.04,1.36,.084,steel);
+    box(tableX,y+1.69,last-.15,2.96,1.28,.012,0xeeeade);
+    barrier(tableX,y+.97,last-.145,3.04,.04,.17,iron);
+    const deskX=5.29,deskZ=last-.56;
+    furniture.push([deskX,deskZ,.88,.64]);
+    stop(deskX,y,deskZ,.88,1.19,.64);
+    for(const dx of [-.39,.39])box(deskX+dx,y+.535,deskZ,.055,1.07,.58,oak);
+    box(deskX,y+.535,deskZ+.26,.74,1.07,.04,oak);
+    for(const h of [.08,.42,.76])box(deskX,y+h,deskZ,.74,.04,.56,oak);
+    box(deskX,y+1.10,deskZ,.88,.06,.64,oak);
+    box(deskX,y+1.16,deskZ,.55,.06,.38,0xe7dec7);
+    features.push({id:'412-reference',name:'Reference lectern',kind:'service',
+      x:deskX,z:deskZ-1.08,estimated:true});
   }
   const circulation=buildCirculation(plans,{slab,covered:(_,r)=>r.kind!=='stairs'});
   return {plans,turns,seats,circulation,rise};

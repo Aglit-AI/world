@@ -50,6 +50,17 @@ export function installLook() {
     gl_FragColor.rgb = lkAir( gl_FragColor.rgb, vLkRay, cameraPosition.y + vLkRay.y );
   #endif`;
 
+  // Empty slots stabilize program keys. A uniform branch skips the entire
+  // per-pixel lighting calculation when a fixture contributes no light.
+  const point = 'pointLight = pointLights[ i ];';
+  const direct = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
+  const start = C.lights_fragment_begin.indexOf(point);
+  const end = C.lights_fragment_begin.indexOf(direct, start);
+  if (start >= 0 && end > start) {
+    const block = C.lights_fragment_begin.slice(start, end + direct.length);
+    swap('lights_fragment_begin', block, point + '\nif (any(notEqual(pointLight.color, vec3(0.0)))) {' + block.slice(point.length) + '\n}');
+  }
+
   // ---- toon light: form and cast shade meet on the same authored shade colour
   swap('lights_fragment_begin', 'IncidentLight directLight;', 'IncidentLight directLight;\n#ifndef LK_CAST\n#define LK_CAST directLight.color\n#endif');
   swap('lights_fragment_begin', 'getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );\n#ifdef LK_TOON\n lkSun = 1.0; lkCast = 1.0;\n#endif');

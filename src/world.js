@@ -1009,6 +1009,13 @@ let rainRadius = 0, rainId = 0;
 function rainDistance(p, b) {
   const x = Math.abs(p.x-b.x)-b.w/2, z = Math.abs(p.z-b.z)-b.t/2;
   const y = Math.max(b.bottom-p.y, p.y-b.top);
+  if (b.oval) {
+    // Rank by signed radial clearance in units of the shorter radius.
+    const r = Math.hypot(2*(p.x-b.x)/b.w, 2*(p.z-b.z)/b.t);
+    const clearance = (r-1)*Math.min(b.w,b.t)*.5;
+    if (clearance <= 0 && y <= 0) return clearance;
+    return Math.max(0,clearance)**2 + Math.max(0,y)**2;
+  }
   if (x <= 0 && y <= 0 && z <= 0) return Math.max(x, z);
   return Math.max(0,x)**2 + Math.max(0,y)**2 + Math.max(0,z)**2;
 }
@@ -1016,6 +1023,7 @@ function saveRainPick(slot, b, score) {
   slot.id = rainId;
   slot.score = score;
   slot.inverse.copy(rainInverse);
+  slot.oval = b.oval === true;
   slot.x = rainEye.x-b.x; slot.y = rainEye.y-(b.top+b.bottom)/2; slot.z = rainEye.z-b.z;
   slot.w = b.w; slot.h = b.top-b.bottom; slot.t = b.t;
 }
@@ -1051,6 +1059,9 @@ function writeRainCover(uniforms, slot) {
   const m = uniforms.uRainBox.value[uniforms.uCoverCount.value++];
   m.makeScale(2/slot.w, 2/slot.h, 2/slot.t).multiply(slot.inverse);
   m.setPosition(2*slot.x/slot.w, 2*slot.y/slot.h, 2*slot.z/slot.t);
+  // Both shaders use affine xyz without a perspective divide. Carry
+  // the oval flag in the unused homogeneous component, resetting on reuse.
+  m.elements[15] = slot.oval ? -1 : 1;
 }
 export function updateRainCovers(raining, uniforms = wxU) {
   uniforms.uCoverCount.value = 0;
@@ -1105,8 +1116,9 @@ function buildWeatherParticles() {
         vFade = 1.0 - smoothstep(0.72, 1.0, max(e.x, max(e.y, e.z)));
         for (int i = 0; i < ${rainCoverLimit}; ++i) {
           if (i >= uCoverCount) break;
-          vec3 q = abs((uRainBox[i] * vec4(p, 1.0)).xyz);
-          if (max(q.x, max(q.y, q.z)) <= 1.0) vFade = 0.0;
+          vec4 q = uRainBox[i] * vec4(p, 1.0);
+          float edge = q.w < 0.0 ? dot(q.xz, q.xz) : max(abs(q.x), abs(q.z));
+          if (max(edge, abs(q.y)) <= 1.0) vFade = 0.0;
         }
         vRnd = aRnd;
         vec4 mv = viewMatrix * vec4(p + uCam, 1.0);

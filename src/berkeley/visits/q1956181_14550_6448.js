@@ -29,6 +29,15 @@ const parkStart=park.mid-park.span/2,parkEnd=park.mid+park.span/2
 const shopFront={axis:'x',fixed:33,a:0,b:10,lo:7.3,hi:9.6}
 const cafeFront={axis:'z',fixed:33,a:22,b:30,lo:25,hi:27}
 const frontages=[shopFront,cafeFront]
+// https://www.geigeki.jp/rent/pdf/gallery1_drawing.pdf
+// https://www.geigeki.jp/rent/pdf/gallery2_drawing.pdf
+// Public pairs on the long faces. No access to storage or dressing rooms.
+const exhibitionDoors=[
+  {x:68,z:8.97,turn:-Math.PI/2,glass:false},
+  {x:68,z:24.03,turn:-Math.PI/2,glass:false},
+  {x:71.755,z:30,turn:0,glass:true},
+  {x:80.755,z:30,turn:0,glass:true}
+]
 const banks=[
   ['studio',35,14,1,['B2','B1','1']],
   ['atrium',17,37,-1,['1','2','5']],
@@ -50,7 +59,7 @@ function theatrePlans(){
   const plans=[]
   const add=(code,y,areas)=>{
     const rooms=areas.map(([title,...r],i)=>room(code+'-'+i,title,...r))
-    const f={building:id,revision:code==='1'?4:2,id:code,y,rooms,floorLabel:code+'F',estimated:true,
+    const f={building:id,revision:code==='5'?6:code==='1'?4:2,id:code,y,rooms,floorLabel:code+'F',estimated:true,
       trainingEligible:false,doors:[],features:[],footprints:[],furniture:[],cuts:[],screens:[]}
     plans.push(f)
     return f
@@ -73,8 +82,10 @@ function theatrePlans(){
     ['Playhouse Foyer',40,0,16,40],['Playhouse',...playhouse]])
   const balcony=add('3',10,[['Playhouse',54,1,12,38]])
   const exhibition=add('5',16,[['',12,32,20,8],['',32,24,8,16],
-    ['Concert Hall',40,1,28,39],['Gallery 1',68,9,20,17],
-    ['Gallery 2',68,26,20,13],['',68,1,20,8],['',88,1,14,38],['Symphony Space',68,-7,17,8]])
+    ['Concert Hall',40,1,28,25],['',40,26,28,14],
+    ['Gallery 1',68,5,17.14,23],['Gallery 2',68,30,15.71,9],
+    ['',68,1,17.14,4],['',68,28,17.14,2],['',83.71,30,1.43,9],
+    ['',85.14,1,16.86,38],['Symphony Space',68,-7,17,8]])
   const meeting=add('6',20,[['Meeting Rooms 5–7',98,5,7,30]])
   const c=add('7',23,[['',42,1,18,39],['Concert Hall',...mainHall]])
   const middle=add('8',27,[['',42,1,18,39],['Concert Hall',60,6,8,28]])
@@ -112,11 +123,13 @@ function theatrePlans(){
   screen(p,'x',56,5,35,[[9,11],[15,17],[23,25],[29,31]])
   screen(balcony,'x',59,5,35,[[10,13],[27,30]])
   screen(exhibition,'x',40,24,40,[[27,33]])
-  screen(exhibition,'x',68,9,39,[[15,19],[30,34]])
+  // Keep the 2 m transverse passage continuous to the meeting stair.
+  for(const {x,z,glass} of exhibitionDoors)
+    exhibition.doors.push(glass?[x,z,1.8,0]:[x,z,0,1.8])
   screen(exhibition,'z',1,68,85,[[72,75]])
-  screen(exhibition,'z',9,68,88,[])
-  screen(exhibition,'z',26,68,88,[])
-  screen(exhibition,'x',88,9,39,[])
+  for(const z of [5,28])screen(exhibition,'z',z,68,85.14,[])
+  screen(exhibition,'x',85.14,5,28,[])
+  for(const x of [68,83.71])screen(exhibition,'x',x,30,39,[])
   for(const f of [c,middle,high])screen(f,'x',60,5,35,[[10,13],[27,30]])
   for(const [f,x,z] of [[parking,26,27],[b,18,30],[p,25,35],[balcony,56,30],[exhibition,60,33],
     [meeting,101,28],[c,52,33],[middle,52,33],[high,52,33]]){
@@ -166,7 +179,7 @@ function buildRooms({plans,slab,contact,wall,piece,at}){
     const pieces=f.cuts.reduce(cut,f.rooms.map(r=>[r.x,r.z,r.w,r.d]))
     for(const [x,z,w,d] of pieces){
       if(f.id!=='1')box(x+w/2,y-.1,z+d/2,w,.2,d,f.id==='B1'?'#a66145':
-        f.id==='5'?'#dfd8c7':f.id==='2'?stone:'#966343')
+        f.id==='5'?(x===68&&(z===5||z===30)?'#eae6da':'#dfd8c7'):f.id==='2'?stone:'#966343')
       // Short transverse strips track the small shear of the original way.
       const n=Math.ceil(Math.min(w,d)/2)
       for(let j=0;j<n;j++){
@@ -330,13 +343,46 @@ function buildRooms({plans,slab,contact,wall,piece,at}){
     for(let j=0;j<10;j++)emit(15+j*2.6,-.47,z+2.5,.3,.07,.3,'atelier')
   }
   for(let i=0;i<16;i++)box(76.5,16.012,-6.75+i*.5,17,.024,.49,i%2?'#ba8755':'#c9915e')
-  for(const [z,d] of [[9,17],[26,13]]){
-    box(78,21.65,z+d/2,20,.16,d,'#f1ebe1')
-    for(let a=69;a<88;a+=2){
-      box(a,21.46,z+d/2,.09,.25,d,z===9?metal:stone)
-      for(let b=z+1;b<z+d;b+=3)emit(a,21.32,b,.42,.11,.42,'gallery-grid')
+  const fifth=plans.find(f=>f.id==='5'),y5=fifth.y
+  // One solid run between successive window reveals. Sidelights have
+  // continuous contact up to their head, with a real aperture for each pair.
+  for(const glass of [false,true]){
+    const axis=glass?'z':'x',line=glass?30:68,H=glass?3.3:3.6
+    let start=glass?68:5
+    for(const q of exhibitionDoors.filter(q=>q.glass===glass)){
+      const center=glass?q.x:q.z,edge=glass?.9:3.14
+      panel(fifth,axis,line,start,center-edge,H,'#e4e0d6')
+      if(!glass)for(const sign of [-1,1]){
+        const z=center+sign*2.02
+        board(68,y5,z,.14,.42,2.24,'#a69887')
+        contact(68,z,.06,2.24,y5+.42,y5+2.7,'smooth')
+        fifth.footprints.push({kind:'partition',points:[[67.93,z-1.12],[68.07,z-1.12],[68.07,z+1.12],[67.93,z+1.12]]})
+      }
+      board(q.x,y5+2.7,q.z,glass?1.8:.16,H-2.7,glass?.16:6.28,'#e4e0d6')
+      for(const sign of [-1,1])box(q.x+(glass?sign*.935:0),y5+1.35,
+        q.z+(glass?0:sign*.935),glass?.07:.19,2.7,glass?.19:.07,silver)
+      start=center+edge
+    }
+    panel(fifth,axis,line,start,glass?83.71:28,H,'#e4e0d6')
+  }
+  // The 6 x 8 ceiling modules, gallery 2 track rectangle and contrasting
+  // flush vents follow the hire sheets and both empty-room photographs.
+  box(76.57,y5+3.66,16.5,17.14,.12,23,'#b6ad9c')
+  for(let i=1;i<24;i++)box(68+17.14*i/24,y5+3.56,16.5,i%4?.018:.075,.07,23, i%4?stone:metal)
+  for(let j=1;j<32;j++)box(76.57,y5+3.53,5+23*j/32,17.14,.05,j%4?.018:.075,j%4?stone:metal)
+  for(let i=0;i<6;i++)for(let j=0;j<8;j++)
+    emit(68+17.14*(i+.5)/6,y5+3.49,5+23*(j+.5)/8,.48,.045,.48,'gallery-grid')
+  box(75.855,y5+3.36,34.5,15.71,.12,9,'#f1eee5')
+  for(const z of [31.5,34.5,37.5]){
+    box(75.855,y5+3.26,z,12,.08,.044,silver)
+    for(let i=0;i<4;i++){
+      const x=71.355+i*3
+      box(x,y5+3.14,z,.13,.19,.13,'#e6e3db')
+      emit(x,y5+3.025,z,.12,.045,.12,'gallery-track')
+      if(z<37)for(const offset of [-.06,.06])box(x,y5+3.292,z+1.5+offset,2.15,.014,.032,metal)
     }
   }
+  for(let i=0;i<=4;i++)box(69.855+i*3,y5+3.26,34.5,.04,.07,6,silver)
   return {paint,chairs,lights,circulation,contact,at}
 }
 function attachRooms({T,parent,origin,base,A,B,plans,rooms}){
@@ -374,6 +420,137 @@ function attachRooms({T,parent,origin,base,A,B,plans,rooms}){
   rim.position.set(28.5,1.52,32.93)
   rim.userData={componentId:id+'/cafe-rim',glass:false,lightSource:false}
   root.add(rim)
+  // Permanent exhibition pairs. Hinge frame in plan metres, including
+  // the local rotation of the long gallery. Contacts use that same pivot.
+  const fifth=plans.find(f=>f.id==='5'),level=fifth.y
+  // The cover owner carries the full local basis, including the survey shear.
+  const shelter=G.sys.rainCovers??=new Map()
+  const volumes=fifth.rooms.filter(r=>r.name==='Gallery 1'||r.name==='Gallery 2')
+    .map(r=>({x:r.x+r.w/2,z:r.z+r.d/2,w:r.w,t:r.d,bottom:level-.2,
+      top:level+(r.name==='Gallery 1'?3.72:3.42)}))
+  const cover=()=>{if(root.parent===parent)shelter.set(root,volumes)}
+  const uncover=()=>shelter.delete(root)
+  cover()
+  parent.addEventListener('added',cover)
+  parent.addEventListener('removed',uncover)
+  root.addEventListener('removed',uncover)
+  const cube=new T.BoxGeometry()
+  const clear=new T.MeshPhongMaterial({color:0xb3ced3,transparent:true,opacity:.23,depthWrite:false})
+  const paneGlass=clear.clone()
+  paneGlass.side=T.DoubleSide
+  const bronze=new T.MeshStandardMaterial({color:0x342725,roughness:.47})
+  const trim=new T.MeshStandardMaterial({color:0x98928a,metalness:.55,roughness:.34})
+  const shape=new T.Shape()
+  shape.moveTo(-.422,0)
+  shape.lineTo(.422,0)
+  shape.lineTo(.422,2.68)
+  shape.lineTo(-.422,2.68)
+  shape.closePath()
+  const eye=new T.Path()
+  eye.absarc(0,1.51,.228,0,Math.PI*2,true)
+  shape.holes.push(eye)
+  const leafBody=new T.ExtrudeGeometry(shape,{depth:.065,bevelEnabled:false,curveSegments:24})
+  const light=new T.CircleGeometry(.228,32)
+  const moves=[]
+  for(const [i,q] of exhibitionDoors.entries()){
+    const frame=new T.Group()
+    root.add(frame)
+    frame.position.set(q.x,level,q.z)
+    frame.rotation.y=q.turn
+    const add=(parent,geometry,material,x,y,z,w=1,h=1,d=1)=>{
+      const mesh=new T.Mesh(geometry,material)
+      mesh.position.set(x,y,z)
+      mesh.scale.set(w,h,d)
+      mesh.userData={componentId:id+'/gallery/'+i+'/'+parent.name+'/'+parent.children.length,
+        glass:material===clear||material===paneGlass,lightSource:false}
+      parent.add(mesh)
+      return mesh
+    }
+    const pair=[]
+    for(const sign of [-1,1]){
+      const hinge=new T.Group()
+      hinge.name=sign<0?'left':'right'
+      frame.add(hinge)
+      hinge.position.x=sign*.852
+      const center=-sign*.426
+      if(q.glass){
+        add(hinge,cube,clear,center,1.35,0,.844,2.56,.025)
+        for(const y of [.04,2.66])add(hinge,cube,trim,center,y,0,.844,.07,.06)
+        add(hinge,cube,trim,center,1.12,0,.844,.026,.036)
+      }else{
+        add(frame,cube,clear,sign*2.02,1.56,0,2.24,2.28,.032)
+        add(hinge,leafBody,bronze,center,.01,-.0325)
+        add(hinge,light,paneGlass,center,1.52,0)
+      }
+      const pull=-sign*.755
+      for(const side of [-1,1])add(hinge,cube,trim,pull,1.2,side*.054,.035,.96,.052)
+      if(q.glass)for(const h of [.78,1.62])
+        add(hinge,cube,trim,pull,h,0,.032,.04,.066)
+      // Project the handles into the walking column. No climbable step at
+      // the top of a pull or ankle-height gap in the horizontal solver.
+      // Keep the thin edge at the jamb, not a full-width handle envelope.
+      const parts=[
+        {u:center,w:.422,d:.0325,gate:rooms.galleryGate(q.x,q.z,level+.005,2.69)},
+        {u:pull,w:.0175,d:.08,gate:rooms.galleryGate(q.x,q.z,level+.005,2.69)}
+      ]
+      pair.push({sign,hinge,parts})
+    }
+    let t=0
+    const swing=k=>1.55*k*k*(3-2*k)
+    // A and B need not be perpendicular. Transform both leaf vectors,
+    // then bound the resulting parallelogram in its long-axis frame.
+    const pose=(angle,commit,px,pz,radius)=>{
+      for(const {sign,hinge,parts} of pair){
+        const turn=sign*(q.glass?1:-1)*angle
+        if(commit)hinge.rotation.y=turn
+        const c=Math.cos(q.turn+turn),s=Math.sin(q.turn+turn)
+        const ux=A.dx*c-B.dx*s,uz=A.dz*c-B.dz*s
+        const vx=A.dx*s+B.dx*c,vz=A.dz*s+B.dz*c
+        const length=Math.hypot(ux,uz),a=ux/length,b=uz/length
+        const hx=q.x+hinge.position.x*Math.cos(q.turn)
+        const hz=q.z-hinge.position.x*Math.sin(q.turn)
+        const ox=hx*A.dx+hz*B.dx,oz=hx*A.dz+hz*B.dz
+        for(const {u,w,d,gate} of parts){
+          const x=ox+u*ux,z=oz+u*uz
+          const half=w*length+d*Math.abs(a*vx+b*vz),depth=d*Math.abs(a*vz-b*vx)
+          if(!commit){
+            const dx=px-x,dz=pz-z
+            if(Math.hypot(Math.max(0,Math.abs(dx*a+dz*b)-half),
+              Math.max(0,Math.abs(dz*a-dx*b)-depth))<radius)return false
+          }else if(gate){
+            gate.x=origin.x+root.matrix.elements[12]+x
+            gate.z=origin.z+root.matrix.elements[14]+z
+            gate.c=a
+            gate.s=-b
+            gate.hx=half
+            gate.hz=depth
+          }
+        }
+      }
+      return true
+    }
+    const update=(x,z,y,dt)=>{
+      const d=Math.hypot(x-q.x,z-q.z)
+      const near=y>=level-1.85&&y<level+2.7
+      const goal=near&&d<(t>0?3.8:3.4)?1:0
+      const next=Math.max(0,Math.min(1,t+(goal?1:-1)*Math.min(.08,dt)*3.35))
+      if(next===t)return
+      const start=swing(t),end=swing(next)
+      if(near&&d<3){
+        // Check the pair before moving either leaf. Midpoint intervals
+        // bound every swept corner, even on the longest accepted frame.
+        const n=Math.ceil(Math.abs(end-start)/.04),step=(end-start)/n
+        const px=x*A.dx+z*B.dx,pz=x*A.dz+z*B.dz
+        const radius=Math.max(.4,G.player.shape?.r||0)+.5*Math.abs(step)
+        for(let j=0;j<n;j++)if(!pose(start+(j+.5)*step,false,px,pz,radius))return
+      }
+      t=next
+      pose(end,true)
+    }
+    pose(0,true)
+    moves.push(update)
+  }
+  rooms.galleryTick=(x,z,y)=>{for(const update of moves)update(x,z,y,G.time.dt)}
   const lifts=installLifts({T,root,wall,box,zone:()=>{},base:base+origin.y,plans})
   lifts.bind((x,z)=>contact(x,z,1.6,.14,-6,36,'smooth'))
   for(const [x,y,z,sign=1] of chairs){
@@ -392,6 +569,10 @@ function attachRooms({T,parent,origin,base,A,B,plans,rooms}){
   batch.userData={componentId:id+'/interiors',glass:false,lightSource:false}
   root.add(batch)
   parent.addEventListener('removed',()=>{
+    rooms.galleryTick=null
+    cube.dispose()
+    leafBody.dispose()
+    light.dispose()
     frame.geometry.dispose()
     rim.geometry.dispose()
     lifts.dispose()
@@ -487,6 +668,7 @@ function install(b,r,o,e,w){
       const [x,z]=local(p,q)
       const feet=feetNow()
       lifts.tick(x,z,feet,inside(x,z))
+      rooms?.galleryTick?.(x,z,feet)
       for(const leaf of leaves){
         if(!leaf.mesh)continue
         const {side,sign,mesh,gate}=leaf
@@ -585,6 +767,12 @@ function install(b,r,o,e,w){
         const gate=store.add(solid(offset.x+a,offset.z+c,1.25,.055,side.yaw,
           offset.y+floor,offset.y+floor+3.42,'smooth',{sweepRadius:4,noGrip:true}))
         leaves.push({side,sign,gate,open:0,a,c})
+      }
+      rooms.galleryGate=(x,z,y,h)=>{
+        if(!store)return
+        const [a,b]=at(x,z)
+        return store.add(solid(offset.x+a,offset.z+b,.422,.0325,A.yaw,
+          offset.y+floor+y,offset.y+floor+y+h,'smooth',{sweepRadius:2.15,noGrip:true}))
       }
       circulation=rooms.circulation
       contact(park.mid,0,park.span,.3,head,8)
@@ -789,7 +977,7 @@ function install(b,r,o,e,w){
       for(let j=0;j<32;j++)lamp('tickets',11+3.3*Math.cos(j*Math.PI/16),2.82,24+4*Math.sin(j*Math.PI/16))
       for(const s of sides)for(let a=1;a<s.l;a+=2)
         lamp('canopy',s===sides[0]?a:-1.2,4.62,s===sides[0]?-1.2:a)
-      parent.userData[id]={revision:'arcade-4',lamps:[...lamps,...(rooms?.lights||[])]}
+      parent.userData[id]={revision:'gallery-6',lamps:[...lamps,...(rooms?.lights||[])]}
       const p=(x,y,z)=>{const [a,c]=at(x,z);return new T.Vector3(a,base+y,c)}
       const pane=(a,b,c,d)=>{
         for(const v of d?[a,b,c,a,c,d]:[a,b,c])panes.push(v.x,v.y,v.z)

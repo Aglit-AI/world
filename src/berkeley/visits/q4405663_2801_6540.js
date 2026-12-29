@@ -16,7 +16,12 @@
 // Daily Bruin Nov 2024, reopened room, green desk lamps, trusses, end windows.
 // https://wp.dailybruin.com/images/2024/11/web.news_.powellmainroom.KW_.jpg
 // Strong room adjacency; dimensions, rises, swing, finishes and furniture estimated.
-// Only public axial route. No lateral stacks, lifts, lower ground or rear entrance.
+// West stair, carrels and First Floor Study Hall. Daytime route only.
+// https://calendar.library.ucla.edu/space/29697 (right up, then left)
+// https://www.library.ucla.edu/help/services-resources/overnight-study-space/
+// Architecture 3/1997 p106, north at sheet right. First level is raised
+// above the foyer. Rise and current fit-out estimated. Group rooms, lifts,
+// east wing, ground stacks and south door outside this partial visit.
 import {G} from '../../core.js'
 import {addBench} from '../../benches.js'
 import {LANTERN} from '../../anime/look/palette.js'
@@ -47,7 +52,7 @@ export function apply(data,frame,key,i,j){
   const ends=edges.flatMap(i=>[rim[i][0],rim[(i+1)%r.length][0]])
   if(Math.min(...ends)>-8||Math.max(...ends)<8)return
   const art=library(cx,cz,rim,edges,Math.min(...ends),Math.max(...ends))
-  Object.assign(b,handmade,{name,anchor:art.door,campusArt:art,shape:'flat',pitched:false,
+  Object.assign(b,handmade,{name,anchor:{x:cx,z:cz},campusArt:art,shape:'flat',pitched:false,
     colour:terra,tile:'#9b4b37',unknown:false})
   if(data.mask){
     const prior=data.mask.paving
@@ -55,10 +60,11 @@ export function apply(data,frame,key,i,j){
   }
 }
 function library(cx,cz,rim,edges,left,right){
-  const door={x:cx,z:cz,length:2.6,normal:Math.PI,primary:true}
+  const hinge=.27
+  const door={x:cx,z:cz+hinge,length:2.6,normal:Math.PI,primary:true}
   const arches=[],boxes=[],hits=[],decks=[],obstacles=[],seats=[],lights=[]
   const plans=[0,H].map((y,n)=>({id:String(n+1),floorLabel:String(n+1),building:id,y,
-    revision:1,partial:true,estimated:true,rooms:[],doors:[],features:[],windows:[],
+    revision:2,partial:true,estimated:true,rooms:[],doors:[],features:[],windows:[],
     obstacles,footprints:[],furniture:[],source:'https://www.usmodernist.org/AJ/A-1997-03.pdf#page=58'}))
   const [first,second]=plans
   function room(p,key,label,x,z,w,d,kind='hall'){
@@ -70,8 +76,8 @@ function library(cx,cz,rim,edges,left,right){
   room(second,'landing','Upper landing',-2.4,16,4.8,6)
   room(second,'reading','Rose Gilbert Reading Room',-29,2,58,14,'room')
   room(second,'rotunda','Rotunda',-7,22,14,14,'room')
-  first.doors.push([0,0,door.length,0],[0,12,4.8,0],[0,16,4.8,0])
-  first.features.push({id:'court',kind:'exit',name:'Royce Quad',x:0,z:0,publicEntry:true,outdoors:true,to:[]})
+  first.doors.push([0,hinge,door.length,0],[0,12,4.8,0],[0,16,4.8,0])
+  first.features.push({id:'court',kind:'exit',name:'Royce Quad',x:0,z:hinge,publicEntry:true,outdoors:true,to:[]})
   second.doors.push([0,16,4.8,0],[0,22,4.8,0])
   for(const s of sides){
     room(second,'flight'+s,'',s<0?-9:2.4,19,6.6,3,'stairs')
@@ -82,6 +88,18 @@ function library(cx,cz,rim,edges,left,right){
         name:(s<0?'West':'East')+' stair',x:s*7.7,z:lower?17.5:20.5,to:[lower?'2':'1']})
     }
   }
+  // Short west flight between the two front pairs of columns. The longer
+  // return flight at the main landing stays independent of this branch.
+  const studyY=1.44,soffit=H-.26
+  const facade=rim.findIndex(([x,z],i)=>{
+    const [u,v]=rim[(i+1)%rim.length]
+    return x< -32&&Math.abs(u+9.47)<.75&&Math.abs(z-2)<.6&&Math.abs(v-z)<.02
+  })
+  const northZ=facade<0?2:rim[facade][1]
+  room(first,'westRise','West foyer stairs',-10,6,4,3,'stairs')
+  room(first,'carrels','West reading area',-31,northZ,21,19-northZ,'room')
+  room(first,'study','First Floor Study Hall',-31,19,9,50,'room')
+  first.doors.push([-6,7.5,0,3],[-10,7.5,0,3],[-25,19,2.8,0])
   const locate=(p,x,z)=>p.rooms.find(q=>x>=q.x&&x<=q.x+q.w&&z>=q.z&&z<=q.z+q.d)
   const add=(x,y,z,w,h,d,c,a=0)=>boxes.push([x,y,z,w,h,d,a,c])
   function block(p,x,y,z,w,h,d,c,kind='partition',a=0){
@@ -120,10 +138,15 @@ function library(cx,cz,rim,edges,left,right){
     deck(s*7.7,19,2.6,6,turnY,terra)
     flight(s*4.4,17.5,4,3,2,turnY-2,'x',s,12)
     flight(s*4.4,20.5,4,3,turnY,H-turnY,'x',-s,12)
-    block(first,s*6,0,6,.24,H,12,buff)
-    block(first,s*4.2,0,12,3.6,H,.24,buff)
-    block(first,s*2.45,0,14,.18,H,4,buff)
-    block(first,s*5.7,0,16,6.6,H,.18,buff)
+    if(s>0)block(first,6,0,6.11,.24,soffit,11.78,buff)
+    else {
+      block(first,-6,0,3.11,.24,soffit,5.78,buff)
+      block(first,-6,0,10.5,.24,soffit,3,buff)
+      block(null,-6,4.94,7.5,.24,soffit-4.94,3,buff)
+    }
+    block(first,s*4.14,0,11.88,3.48,soffit,.24,buff)
+    block(first,s*2.45,0,14,.18,soffit,4,buff)
+    block(first,s*5.7,0,16,6.6,soffit,.18,buff)
     block(second,s*5.7,H,16,6.6,5,.18,buff)
     block(first,s*9,0,17.5,.22,H+5,3,buff)
     block(second,s*9,0,20.5,.22,H+5,3,buff)
@@ -142,11 +165,51 @@ function library(cx,cz,rim,edges,left,right){
     {
       const x=s*3.55
       for(const v of [5,9]){
-        block(first,x,0,v,.52,H,.52,stone)
+        block(first,x,0,v,.52,soffit,.52,stone)
         for(const y of [.3,5.35])add(x,y,v,.74,.36,.74,buff)
       }
     }
   }
+  // No slab under the stair. The reading room slab above ends at x=-29,
+  // z=16. Close only the uncovered strips of the study ceiling.
+  flight(-8,7.5,4,3,0,studyY,'x',-1,10)
+  deck(-20.5,(northZ+19)/2,21,19-northZ,studyY,'#ad8563')
+  deck(-26.5,44,9,50,studyY,'#b08a68')
+  block(null,-30,soffit,(northZ+16)/2,2,.26,16-northZ,buff)
+  block(null,-20.5,soffit,17.5,21,.26,3,buff)
+  block(null,-26.5,soffit,44,9,.26,50,buff)
+  const clear=soffit-studyY
+  for(const z of [5.9,9.1])block(first,-7.99,0,z,3.78,soffit,.2,buff)
+  block(first,-10,studyY,(northZ+.1+6)/2,.2,clear,5.9-northZ,buff)
+  block(first,-10,studyY,14,.2,clear,10,buff)
+  block(first,-31,studyY,(northZ+.1+69)/2,.2,clear,68.9-northZ,buff)
+  block(first,-28.65,studyY,19,4.5,clear,.2,buff)
+  block(first,-16.85,studyY,19,13.5,clear,.2,buff)
+  block(null,-25,studyY+3.1,19,2.8,clear-3.1,.2,oak)
+  block(first,-22,studyY,44,.2,clear,49.8,buff)
+  block(first,-26.5,studyY,69,8.8,clear,.2,buff)
+  for(const x of [-13,-16.5,-22,-25.5])for(const z of [9.8,13.4]){
+    block(first,x,studyY,z,.4,clear,.4,stone)
+    add(x,studyY+.14,z,.58,.28,.58,oak)
+    add(x,soffit-.14,z,.58,.28,.58,buff)
+  }
+  // One run of actual clear panes through the north wing's street wall.
+  // The unmodified parent wall remains the continuous contact at the glass.
+  const windows=[]
+  if(facade>=0){
+    block(first,-20.5,studyY,northZ,21,clear,.2,null)
+    let last=-31
+    for(const x of [-29,-26.4,-23.8,-18,-15.4,-12.8]){
+      const l=x-.86,r=x+.86
+      add((last+l)/2,studyY+clear/2,northZ,l-last,clear,.2,buff)
+      add(x,studyY+.48,northZ,1.72,.96,.2,stone)
+      add(x,studyY+clear-.36,northZ,1.72,.72,.2,buff)
+      windows.push([x,studyY+(clear+.24)/2,northZ,1.72,clear-1.68])
+      add(x,studyY+(clear+.24)/2,northZ,.065,clear-1.68,.1,oak)
+      last=r
+    }
+    add((last-10)/2,studyY+clear/2,northZ,-10-last,clear,.2,buff)
+  }else block(first,-20.5,studyY,2,21,clear,.2,buff)
   block(first,0,2,19,4.8,H-2-.26,.18,buff)
   block(null,0,H+5,22,4.8,8.7,.2,terra)
   block(null,0,H+5,16,4.8,6,.18,buff)
@@ -157,7 +220,7 @@ function library(cx,cz,rim,edges,left,right){
   block(null,0,H+13.7,29,14,.22,14,'#d69a61')
   // The paired glazed doors rotate into the foyer. Keep the review
   // footprints at full opening while the live colliders follow the pivots.
-  const leaves=sides.map(s=>({s,angle:0}))
+  const leaves=sides.map(s=>({s,angle:0,track:Array.from({length:10},()=>[0,0,0,.13,2.85,.09])}))
   for(const s of sides){
     const end=s<0?left:right
     block(first,(end+s*1.3)/2,0,.11,Math.abs(end)-1.3,H,.22,buff)
@@ -170,12 +233,15 @@ function library(cx,cz,rim,edges,left,right){
       add(s*x,3.54,-.12,1.13,.14,.15,stone)
     }
     for(let j=0;j<4;j++)add(s*5.25,4.04+.44*j,-.03,6.5,.078,.048,terra)
-    obstacles.push([s*1.3,0,.65,.09,2.85,1.3])
-    first.footprints.push({kind:'partition',points:[[1.255*s,0],[1.345*s,0],[1.345*s,1.3],[1.255*s,1.3]]})
+
   }
-  block(null,0,2.85,.11,2.6,H-2.85,.22,oak)
-  add(0,3.49,-.018,2.39,1.03,.045,'#637575')
-  add(0,3.49,-.054,.085,1.03,.06,oak)
+  // The north transom was a solid beam above eye level. Keep the
+  // glazed fanlight open to views in both directions with a thin contact.
+  block(null,0,2.85,.09,2.6,.15,.18,oak)
+  block(null,0,3,.11,2.6,1,.035,null)
+  windows.push([0,3.5,.11,2.6,1])
+  add(0,3.5,.11,.085,1,.12,oak)
+  block(null,0,4,.11,2.6,H-4,.22,oak)
   add(0,4.43,-.3,3.12,.47,.61,buff)
   function arch(x,y,z,r,depth){
     for(let n=0;n<19;n++){
@@ -274,10 +340,48 @@ function library(cx,cz,rim,edges,left,right){
   }
   for(let n=0;n<36;n++)add(-28+n*1.6,H+10.59,9,.12,.22,13.75,oak)
   for(let n=0;n<11;n++)add(0,H+10.43,3+n*1.2,57.75,.12,.14,oak)
+  const studySeats=[],studyLights=[]
+  function carrel(x,z){
+    block(first,x,studyY,z,1.88,.78,1,null,'furniture')
+    add(x,studyY+.735,z,1.88,.09,1,oak)
+    for(const k of sides){
+      add(x+k*.79,studyY+.345,z,.12,.69,.84,oak)
+      const seatZ=z+k*.92
+      block(first,x,studyY,seatZ,1.45,.52,.48,null,'furniture')
+      add(x,studyY+.47,seatZ,1.45,.1,.48,'#845634')
+      for(const t of sides)add(x+t*.55,studyY+.21,seatZ,.1,.42,.36,oak)
+      studySeats.push([x,seatZ,k>0?Math.PI:0])
+    }
+    add(x,studyY+.93,z,1.84,.3,.07,oak)
+    add(x,studyY+1.12,z,1.55,.08,.13,LANTERN)
+  }
+  for(const x of [-28.7,-20.1,-16,-12.6]){
+    carrel(x,4.25)
+    carrel(x,16.45)
+  }
+  for(let z=23;z<68;z+=5){
+    carrel(-29,z)
+    carrel(-23.9,z)
+  }
+  for(const [x,z] of [[-14,7.5],[-20,11],[-25,15],[-26.5,23],[-26.5,33],
+    [-26.5,43],[-26.5,53],[-26.5,63]]){
+    add(x,soffit-.22,z,.044,.44,.044,iron)
+    add(x,soffit-.5,z,1.64,.12,.46,LANTERN)
+    studyLights.push([x,soffit-.62,z])
+  }
+  const live=obstacles.concat(leaves.flatMap(p=>p.track))
+  const reviewed=obstacles.concat(sides.map(s=>[s*1.3,0,hinge+.65,.09,2.85,1.3]))
   let floor,ground,origin,last=0
   const cut=i=>edges.includes(i)
   function sync(p){
-    const a=p.s*p.angle,x=p.s*(1.3-.65*Math.cos(a)),z=.65*Math.sin(p.angle)
+    const a=p.s*p.angle,x=p.s*(1.3-.65*Math.cos(a)),z=hinge+.65*Math.sin(p.angle)
+    // Ten adjacent short sections follow the rotating panel for M.
+    const c=Math.cos(a),s=Math.sin(a)
+    p.track.forEach((row,i)=>{
+      const d=(i-4.5)*.13
+      row[0]=x+c*d;row[2]=z-s*d
+      row[3]=.13*c+.09*Math.abs(s);row[5]=.13*Math.abs(s)+.09*c
+    })
     p.x=x;p.z=z;p.a=a
     if(p.group){p.group.position.set(x,0,z);p.group.rotation.y=a}
     if(p.hit)Object.assign(p.hit,{x:origin.x+cx+x,z:origin.z+cz+z,c:Math.cos(a),s:Math.sin(a)})
@@ -315,10 +419,10 @@ function library(cx,cz,rim,edges,left,right){
   }
   const paved=(x,z)=>forecourt(x,z)||!!locate(first,x,z)||!!locate(second,x,z)
   return {id,door,plans,entryId:id+'-court',approach:14,pitch:-.11,paved,
-    wall(){},roof(){return null},splitContact:cut,streetEdges:new Set(edges),
-    components:[{id:'north-glass',glass:true,lightSource:false},...lights.map((position,n)=>({
+    wall(){},roof(){return null},tickEntry:move,splitContact:cut,streetEdges:new Set(edges),
+    components:[{id:'north-glass',glass:true,lightSource:false},...lights.concat(studyLights).map((position,n)=>({
       id:'pendant-'+n,glass:false,lightSource:true,light:{position,kind:'pendant',
-        floorId:n===1?'1':'2',control:'always',color:'#ffe1ae',groupId:id}}))],
+        floorId:n===1||n>=lights.length?'1':'2',control:'always',color:'#ffe1ae',groupId:id}}))],
     walkAt(X,Z){
       if(floor==null)return
       const x=X-cx,z=Z-cz
@@ -350,13 +454,14 @@ function library(cx,cz,rim,edges,left,right){
     },
     mapAt(X,Z,height){
       if(floor==null)return
-      const x=X-cx,z=Z-cz,feet=height+ground(cx,cz)-floor
-      if(z<.13)return
+      const x=X-cx,z=Z-cz,feet=height+ground(door.x,door.z)-floor
+      if(z<hinge)return
       const y=surface(x,z,feet)
       if(y==null||feet<y-.5||feet>y+2.6)return
       const p=y>4.15||y>=4&&z>=19?second:first
       const q=locate(p,x,z)
-      if(q)return {name,plans,id:p.id,x,z,room:q.name||'Main staircase',planAngle:0,obstacles,outline:true}
+      if(q)return {name,plans,id:p.id,x,z,room:q.name||'Main staircase',planAngle:0,obstacles:live,outline:true,
+        reviewObstacles:()=>leaves.every(p=>p.hit&&p.group)?reviewed:live}
     },
     interior(b,{ground:g,store,offset,solid}){
       ground=g;origin=offset
@@ -372,11 +477,26 @@ function library(cx,cz,rim,edges,left,right){
       for(const [lo,hi] of [[-Infinity,y],[y+H,offset.y+b.eave]])
         store.add(solid(ox+(left+right)/2,oz+.11,(right-left)/2,.11,0,lo,hi,'smooth',{noGrip:true}))
       for(const p of leaves){
+        p.hit=null
         sync(p)
         p.hit=store.add(solid(ox+p.x,oz+p.z,.65,.045,p.a,y,y+2.85,'smooth',{noGrip:true,sweepRadius:2}))
       }
     },
     drawElevation(b,{i,box,T,parent,top}){
+      if(i===facade){
+        const y=floor??b.base+1.04,[west]=rim[i],[east]=rim[(i+1)%rim.length]
+        const panel=(l,r,lo,hi,col)=>box(cx+(l+r)/2,(lo+hi)/2,cz+northZ,r-l,hi-lo,.2,0,col)
+        panel(west,east,y-12,y+studyY,terra)
+        panel(west,-31,y+studyY,y+soffit,buff)
+        panel(-10,east,y+studyY,y+soffit,buff)
+        panel(west,east,y+soffit,top,terra)
+        // Preserve the rhythm of the wing above the six transparent bays.
+        for(const x of [-29,-26.4,-23.8,-18,-15.4,-12.8]){
+          box(cx+x,y+H+5.55,cz+northZ-.16,2.1,5.2,.12,0,'#786556')
+          for(const t of [-1,0,1])box(cx+x+t*.59,y+H+5.55,cz+northZ-.25,.07,5.2,.06,0,gold)
+        }
+        return true
+      }
       if(!cut(i))return false
       if(i!==edges[0])return true
       const y=floor??b.base+1.04
@@ -386,6 +506,8 @@ function library(cx,cz,rim,edges,left,right){
       for(const [x,h,z,w,t,d,a,c] of boxes)box(cx+x,y+h,cz+z,w,t,d,a,c)
       if(ground){
         bindVisitSlab(ground,parent,[cx,cz,1,0],[[-6,6,-16,0],[-9,9,-22,-16]])
+        bindVisitSlab(ground,parent,[cx,cz,1,0],[[-31,-10,-19,-northZ],[-31,-22,-69,-19]])
+        bindVisitSlab(ground,parent,[cx,cz,1,0],[[-10,-6,-9,-6]])
         box(cx,y-.85,cz-1,12,1.7,2,0,terra)
         for(let n=0;n<8;n++)for(let k=0;k<6;k++){
           const x=-5+2*k,z=-2-n*.5,h=stairs(x,z)
@@ -404,6 +526,7 @@ function library(cx,cz,rim,edges,left,right){
         m.userData.glass=material===glass;m.userData.lightSource=false
         return m
       }
+      for(const [x,h,z,w,t] of windows)mesh(root,x,h,z,w,t,.035,glass)
       for(const [x,h,z,w,d,a] of arches)mesh(root,x,h,z,w,.25,d,trim).rotation.z=a
       for(const p of leaves){
         const group=p.group=new T.Group()
@@ -415,6 +538,12 @@ function library(cx,cz,rim,edges,left,right){
       }
       if(origin)for(const [x,z,a] of seats)addBench(parent,new T.Matrix4().makeRotationY(a)
         .scale(new T.Vector3(1.45/2.78,1,1)).setPosition(cx+x,y+H,cz+z),origin)
+      if(origin)for(const [x,z,a] of studySeats)addBench(parent,new T.Matrix4().makeRotationY(a)
+        .scale(new T.Vector3(1.45/2.78,1,1)).setPosition(cx+x,y+studyY,cz+z),origin)
+      for(const n of [0,2,3,5,7]){
+        const l=new T.PointLight(0xffeac9,16,10,2)
+        l.position.set(...studyLights[n]);l.userData.lightSource=true;root.add(l)
+      }
       for(const n of [0,1,2,3,5,9]){
         const l=new T.PointLight(0xffdfad,n===0?54:21,n===0?13:9,2)
         l.position.set(...lights[n]);l.userData.lightSource=true;root.add(l)

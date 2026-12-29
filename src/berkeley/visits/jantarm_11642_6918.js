@@ -33,6 +33,59 @@ export function apply(data,frame,key,i,j){
   if(!data.cells.has(k))data.cells.set(k,{houses:[],roads:[],rails:[],trees:[],sites:[]})
   return data.cells.get(k)
  }
+ // https://whc.unesco.org/uploads/nominations/1338.pdf (two northern gates)
+ // OSM 102879535, all 23 survey vertices, metres east and south. The ticket
+ // queue is outside the enclosure. Do not extend the title into Jaleb Chowk.
+ const grounds=[[153.3,-12.5],[152.6,-9.4],[146.6,16.6],[142.4,34.7],[127.8,97.6],
+  [127.4,99.6],[-52.1,55.9],[-34.7,-20.5],[-.6,-12.8],[23.2,-7.6],[26.1,-7.1],
+  [28.3,-7.2],[30.9,-7.8],[32.8,-9.1],[34.4,-10.6],[35.6,-12.5],[36.4,-14.8],
+  [36.9,-17.4],[37.7,-21.1],[40.5,-35.4],[42.1,-38.1],[44.4,-39],[47.1,-38.6]]
+ function contains(ring,x,z){
+  let inside=false
+  for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+   const [a,b]=ring[i],[c,d]=ring[j]
+   if((b>z)!==(d>z)&&x<a+(z-b)*(c-a)/(d-b))inside=!inside
+  }
+  return inside
+ }
+ // The northwestern ticket awning uses ticket()'s rotation and width.
+ function area(x,z,feet,ground){
+  const u=x-ox,v=z-oz
+  if(u< -52.1||u>153.3||v< -48||v>99.6)return
+  const a=u-43.8,b=v+44.6,C=Math.cos(-.22),S=Math.sin(-.22)
+  const counter=Math.abs(a*C-b*S+3)<=1.6&&Math.abs(a*S+b*C)<=2.2
+  if((counter||contains(grounds,u,v))&&Math.abs(feet-ground(x,z))<.8)return 'Jantar Mantar'
+ }
+ for(let x=Math.floor((ox-53)/128);x<=Math.floor((ox+154)/128);x++)
+  for(let z=Math.floor((oz-48)/128);z<=Math.floor((oz+100)/128);z++)
+   (cell(x*128,z*128).outdoorAreas??=[]).push(area)
+
+ // Overture Maps Foundation 2026-12-16.0, Open Buildings 2024-04-16,
+ // tile 14/11642/6918. ODbL. These four predictions cross the mapped
+ // wall, Laghu's two wings and open stone court (brochure 12 and photos).
+ // Match the complete cyclic polygon. Do not drop a multipart neighbour,
+ // the observer's room or the narrow building north of the entrance path.
+ function replacePrediction(uuid,points){
+  const ring=points.map(([x,z])=>[x+ox,z+oz])
+  ;(data.authoredSpans??=[]).push({rim:[ring],matchesSpan(h){
+   if(h.source!=='Overture'||h.geometrySource!=='Google Open Buildings'||
+      h.id!=='overture-'+uuid||h.rim.length!==1||h.rim[0].length!==ring.length)return false
+   const r=h.rim[0],n=r.length
+   return r.some((_,start)=>sides.some(k=>ring.every(([x,z],j)=>{
+    const [a,b]=r[(start+k*j+n)%n]
+    return Math.hypot(x-a,z-b)<.32
+   })))
+  }})
+ }
+ replacePrediction('753e3b36-4022-4b77-9fd0-5a48432f423f',
+  [[4.22,9.91],[4.22,-9.79],[10.08,-9.79],[10.08,9.91]])
+ replacePrediction('992015d4-118c-43dc-bbe1-e1743e2bdafd',
+  [[15.41,4.58],[15.41,.86],[18.6,.86],[18.6,4.58]])
+ replacePrediction('84ca5c10-dce8-4890-86cd-56857cdcc446',
+  [[38.3,9.91],[20.2,10.44],[20.2,-11.39],[37.77,-11.92],[37.77,-8.73],[41.49,-8.73],
+   [41.49,-5.53],[37.77,-5.53],[37.77,-.21],[34.04,-.21],[34.04,8.84],[38.3,8.84]])
+ replacePrediction('799e0d86-0b58-4ddd-85b9-e9ed2d72a593',
+  [[35.11,7.78],[34.57,.32],[39.9,.32],[40.43,7.78]])
  // Each section belongs to its own streaming cell, including its contact store.
  function add(tag,u,v,build){
   const x=ox+u,z=oz+v
@@ -187,54 +240,84 @@ export function apply(data,frame,key,i,j){
    hit(0,z+step/2,.078,step,Math.max(y,h)+.91)
   }
  })
- for(const outline of [
-  [[36,-48],[45,-46],[41,-39],[37.1,-23],[30,-25]],
-  [[38,-16],[46,-16],[46,6],[40,6],[40,15.9],[.1,15.9],
-    [2.9,-10.6],[23,-6.3],[29,-6],[34,-8],[37,-12]]
- ]){
+ // Join the shade, 170189411 and 170189438 through both gate centres.
+ // Apron widths and coursing inferred from visitor views. One terrain paint
+ // and one matching hard-ground mask, no raised lip at either threshold.
+ const outline=[[36,-49],[46,-46.8],[42,-39],[37,-22.7],
+  [44.6,-21.1],[45,-16],[46,-16],[46,6],[40,6],[40,16.4],[45.2,16.4],
+  [45.2,19],[-4.9,19],[-4.9,17.4],[-1.84,-13],[-.95,-18.1],
+  [1.55,-17.7],[.64,-12.6],[.45,-11.8],[23,-6.3],[29,-6],[34,-8],
+  [37,-12],[38,-16],[41.6,-16],[41.8,-18.7],[33,-20.4],[30,-25]]
+ const paved=(x,z)=>x>=ox-5&&x<=ox+46&&z>=oz-49&&z<=oz+19&&contains(outline,x-ox,z-oz)
+ if(data.mask){
+  const previous=data.mask.paving
+  data.mask.paving=(x,z)=>paved(x,z)||previous?.(x,z)
+ }
  const paths=[outline.map(([x,z])=>[ox+x,oz+z])]
- const plaza={paths,surface:'paving_stones'}
+ const plaza={paths,surface:'paving_stones',finish(ctx){
+  ctx.save()
+  ctx.translate(ox,oz)
+  ctx.beginPath()
+  for(const [x,z] of outline)ctx.lineTo(x,z)
+  ctx.closePath()
+  ctx.clip()
+  ctx.fillStyle='#ab7961'
+  ctx.fillRect(-5,-49,51,68)
+  const tones=['#d8aa8c','#dbaf92','#d5a789','#d4a588','#dbac8d']
+  for(let row=0;row<85;row++)for(let col=0;col<44;col++){
+   const x=col*1.2-6+(row%2)*.6,z=row*.8-49
+   ctx.fillStyle=tones[(row*7+col*3+col*row%11)%5]
+   ctx.fillRect(x,z,1.15,.75)
+  }
+  ctx.restore()
+ }}
  const xs=paths[0].map(p=>p[0]),zs=paths[0].map(p=>p[1])
  const left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...zs),bottom=Math.max(...zs)
  for(let x=Math.floor(left/128)*128;x<right;x+=128)for(let z=Math.floor(top/128)*128;z<bottom;z+=128){
   const part=cell(x,z)
   part.sites.push({kind:'plaza',plaza,x0:Math.max(left,x),z0:Math.max(top,z),
     x1:Math.min(right,x+128),z1:Math.min(bottom,z+128)})
-  ;(part.artTreeChecks??=[]).push(([u,v])=>{
-   const x=u-ox,z=v-oz
-   let inside=false
-   for(let i=0,j=outline.length-1;i<outline.length;j=i++){
-    const [a,b]=outline[i],[c,d]=outline[j]
-    if((b>z)!==(d>z)&&x<a+(z-b)*(c-a)/(d-b))inside=!inside
-   }
-   return !inside
-  })
- }
+  ;(part.artTreeChecks??=[]).push(([u,v])=>!paved(u,v))
  }
 }
 
-function ticket({block,disk,beam,frame,grade},hit,sign){
+function ticket({face,block,disk,beam,frame,grade},hit,sign){
  // West-facing service counter. Hollow behind the bars, solid below the sill.
  const t=-.22
  frame(0,0,t)
  const low=-.8
  block(0,(low+1)/2,0,2.8,1-low,3.5,sand)
- block(.14,2,0,2.52,2,3.5,sand)
+ block(1.27,2,0,.26,2,3.5,sand)
+ for(const k of sides)block(.01,1.9,k*1.63,2.26,1.8,.24,sand)
+ block(.01,2.9,0,2.26,.2,3.5,sand)
  for(const k of sides)block(-1.26,1.7,k*1.25,.28,1.4,1,sand)
  block(-1.26,2.7,0,.28,.6,3.5,sand)
- block(-1.55,1.02,0,.52,.08,1.66,pink)
+ block(-1.605,1.02,0,.41,.08,1.66,pink)
  block(-1.415,2.58,0,.05,.28,1.72,'#cf682f')
  sign(-1.446,2.58,0,1.6,.25,t-Math.PI/2,'TICKETS')
- block(-1.415,1.89,1.24,.05,.9,.68,'#6f422d')
+ // Tariff board without speculative prices.
+ block(-1.43,1.89,1.24,.06,.94,.72,'#ab803e')
+ block(-1.466,1.89,1.24,.012,.87,.65,'#352f2c')
+ for(const k of sides)block(-1.34,1.72,.727*k,.07,1.36,.046,'#966d28')
+ block(-1.34,1.04,0,.1,.08,1.41,'#966d28')
  for(let i=-5;i<=5;i++)block(-1.34,1.79,i*.13,.026,1.22,.025,'#aa8539')
  for(let i=0;i<7;i++)block(-1.35,1.2+.18*i,0,.024,.022,1.49,'#aa8539')
  block(0,3.09,0,3.12,.18,3.83,pink)
  hit(0,0,2.8,3.5,3,t)
- hit(-1.65,0,.5,1.66,1.06,t,.98)
+ hit(-1.605,0,.41,1.66,1.06,t,.98)
  hit(0,0,3.12,3.83,3.18,t,3)
  const h=Math.max(3.27,grade(-4.5,0)+2.95)
  block(-3,h,0,3.2,.08,4.4,white)
- hit(-3,0,3.2,4.4,h+.04,t,h-.12)
+ hit(-3,0,3.2,4.4,h+.04,t,h-.14)
+ // Shallow canvas scallops on the open west edge above the queue.
+ for(let i=0;i<12;i++){
+  const edge=j=>-2.2+(i+j/6)*4.4/12
+  const hem=j=>h-.075-.155*Math.sin(j*Math.PI/6)
+  for(let j=0;j<6;j++)face([[-4.6,h-.04,edge(j)],[-4.6,hem(j),edge(j)],
+   [-4.6,hem(j+1),edge(j+1)],[-4.6,h-.04,edge(j+1)]],white)
+ }
+ hit(-4.58,0,.04,4.4,h-.04,t,h-.23)
+ for(const a of [-4.49,-3,-1.52])beam([a,h-.088,-2.12],[a,h-.088,2.12],.045,iron)
  for(const k of sides){
   const y=grade(-4.49,k*2.12)
   disk(-4.49,k*2.12,y-.18,h-y+.14,.048,iron)
@@ -303,15 +386,27 @@ function dial({grade,block,beam,shape,grid,disk},hit,sign){
   }
   const x=4.39*k,h=base+3.16
   const bottom=Math.min(grade(x,-2),grade(x,1))-.45
-  block(x,(bottom+h)/2,-.52,1.73,h-bottom,3.45,pink)
+  // Staggered blocks share the old cheek volume and one solid contact.
+  const course=(h-bottom)/6
+  for(let j=0;j<6;j++){
+   const sizes=j%2?[.56,1.14,1.13,.62]:[1.15,1.16,1.14]
+   let edge=-2.245
+   for(const [i,len] of sizes.entries()){
+    block(x,bottom+(j+.5)*course,edge+len/2,1.73,course,len,
+     [pink,'#ac604b','#a65b49','#a05741'][(j*3+i)%4])
+    edge+=len
+   }
+  }
   hit(x,-.52,1.73,3.45,h)
   for(const side of sides)block(x+side*.765,(bottom+h)/2,1.216,.2,h-bottom,.035,rim)
-  for(let j=1;j<=3;j++)block(x,base+j*.79,1.212,1.33,.034,.022,'#ca876c')
   block(x,h+.05,-.52,1.75,.1,3.5,rim)
   block(x,base+3.67,-.86,.93,1.06,1.4,pink)
   hit(x,-.86,.93,1.4,base+4.2)
   // Low chain across the bottom step as in the 2026 visitor images.
-  disk(k*1.08,toe+.24,grade(k*1.08,toe+.24)-.2,1.07,.035,iron)
+  const foot=grade(k*1.08,toe+.24)
+  disk(k*1.08,toe+.24,foot-.2,1.07,.035,iron)
+  disk(k*1.08,toe+.24,foot+.87,.06,.052,'#c3974c')
+  hit(k*1.08,toe+.24,.104,.104,foot+.93)
  }
  const y=grade(0,toe+.24)
  for(let j=-6;j<6;j++){
@@ -320,6 +415,7 @@ function dial({grade,block,beam,shape,grid,disk},hit,sign){
  }
  hit(0,toe+.24,2.23,.08,y+.88)
  block(0,y+.4,toe+.51,.72,.96,.32,rim)
- sign(0,y+.63,toe+.676,.68,.18,0,'NO ENTRY')
+ sign(0,y+.625,toe+.676,.66,.158,0,'NO ENTRY')
+ sign(0,y+.403,toe+.676,.66,.176,0,'प्रवेश वर्जित')
  hit(0,toe+.51,.72,.32,y+.88)
 }

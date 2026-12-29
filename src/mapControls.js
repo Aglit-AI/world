@@ -32,7 +32,7 @@ export function mapBrowse(preview=false,address=msg('map.address','Address or pl
       <div class="atlas-status" role="status"></div>
       <div class="atlas-list scroll"></div>
       <div class="atlas-footer">
-        ${earth?`<button type="button" class="atlas-random" disabled>${msg('map.travelForMe','Travel for me')}</button>`:''}
+        ${earth?`<button type="button" class="atlas-random" disabled>${msg('map.travelForMe',"I'm feeling lucky")}</button>`:''}
         <div class="atlas-pages" hidden>
           <button type="button" aria-label="${msg('map.previous','Previous page')}">‹</button>
           <span role="status" aria-live="polite" aria-atomic="true"></span>

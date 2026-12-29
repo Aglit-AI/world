@@ -378,7 +378,7 @@ export function gladeDoor(city,entry,grade,offset){
   const yaw=entry.normal-Math.PI,recess=.67,leafWidth=1.15;
   const portal=new T.Group();
   const south=entry.id==='cal-south-main';
-  portal.name=south?'cal-south-main/east-pair':entry.id==='cal-mclaughlin-main'?'cal-mclaughlin-main/east-pair':'cal-doe-main/glade-pair';
+  portal.name=entry.id==='cal-minor-clinic'?'cal-minor-clinic/south-pair':south?'cal-south-main/east-pair':entry.id==='cal-mclaughlin-main'?'cal-mclaughlin-main/east-pair':'cal-doe-main/glade-pair';
   portal.rotation.y=yaw;
   portal.position.set(entry.x+recess*Math.sin(yaw),grade,entry.z+recess*Math.cos(yaw));
   city.add(portal);

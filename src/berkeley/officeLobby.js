@@ -32,25 +32,23 @@ export function officePair(parent,entry,floor,third){
     pane.userData.glazing.evidence=entry.id;
     pane.userData.detailTier=1;
   }
+  // Visible through the fixed lites even with no pilot visit. The district
+  // owns this mesh alongside the two hinges. A visit owns only its contacts.
+  const fitted=third?fitReception(pair,half,height,true):null;
   parent.add(pair);
   // Bind each mounted pair to its own room. Re-streaming the block cannot
   // redirect the old room's release callback to a new pair.
   return {...entry,length:2*half,officeLobby:true,y:floor,glazedEntry:true,
-    createLobby:(origin,y,site,yaw)=>reception(origin,y,site,yaw,pair,half,height,third)};
+    createLobby:(origin,y,site,yaw)=>reception(origin,y,site,yaw,pair,half,height,third,fitted)};
 }
 
-function reception(origin,floor,site,yaw,pair,half,height,third){
-  const group=new Group(),kit=miniature(),store=createStore();
-  const [x,z]=site(0),base=origin.y+floor;
-  group.position.set(origin.x+x,base,origin.z+z);
-  group.rotation.y=yaw;
-  group.name=pair.name+' · Lobby';
+function fitReception(group,half,height,third){
+  const kit=miniature(),blocks=[];
   const wood=third?'#aa744d':'#6c473b',stone=third?'#dfd8c9':'#bebcb7';
   const accent=third?'#236f68':'#984936',ink='#28373e',cream='#fff0d3';
   function piece(color,u,y,v,w,h,d){
-    kit.box(color,u,y,v,w,h,d);
-    const [a,b]=site(u,v);
-    return store.add(box(origin.x+a,origin.z+b,w/2,d/2,yaw,base+y-h/2,base+y+h/2,'smooth'));
+    if(color)kit.box(color,u,y,v,w,h,d);
+    blocks.push([u,y,v,w,h,d]);
   }
   const H=3.75;
   kit.box(stone,-4,-.06,0,8,.12,8);
@@ -58,14 +56,14 @@ function reception(origin,floor,site,yaw,pair,half,height,third){
   piece(wood,-8,H/2,0,.16,H,8);
   for(const s of [-1,1]){
     piece(stone,-4,H/2,s*4,8,H,.16);
-    piece(ink,-.08,H/2,s*(4+half)/2,.14,H,4-half);
+    piece(third?null:ink,-.08,H/2,s*(4+half)/2,.14,H,4-half);
     for(let j=0;j<4;j++)kit.box(cream,-1-j*1.9,H-.045,s*1.75,1.38,.08,.18);
   }
-  piece(ink,-.08,(H+height)/2,0,.14,H-height,2*half);
+  piece(third?null:ink,-.08,(H+height)/2,0,.14,H-height,2*half);
   // Fluted back wall, inlaid relief of the bay, reception counter and bench.
   for(let j=-22;j<=22;j++)kit.box(wood,-7.88,1.87,j*.17,.09,3.74,.075);
-  kit.box(ink,-7.79,2.14,0,.09,1.68,4.44);
-  for(let j=-18;j<=18;j++){
+  if(!third)kit.box(ink,-7.79,2.14,0,.09,1.68,4.44);
+  if(!third)for(let j=-18;j<=18;j++){
     const h=.49+.22*Math.cos(j*.35)+.14*Math.sin(j*.74);
     kit.box(j%4?accent:cream,-7.72,1.57+h/2,j*.11,.06,h,.09);
   }
@@ -80,10 +78,25 @@ function reception(origin,floor,site,yaw,pair,half,height,third){
     for(let i=0;i<9;i++)kit.box(i%2?'#477652':'#659461',u+.24*Math.cos(i*2),.96+i*.045,
       3.25+.24*Math.sin(i*2),.12,.65+i*.09,.13);
   }
-  const mesh=kit.mesh(group);
+  return {mesh:kit.mesh(group),blocks};
+}
+
+function reception(origin,floor,site,yaw,pair,half,height,third,fitted){
+  const group=new Group(),store=createStore();
+  const [x,z]=site(0),base=origin.y+floor;
+  group.position.set(origin.x+x,base,origin.z+z);
+  group.rotation.y=yaw;
+  group.name=pair.name+' · Lobby';
+  const {mesh,blocks}=fitted??fitReception(group,half,height,false);
+  for(const [u,y,v,w,h,d] of blocks){
+    const [a,b]=site(u,v);
+    store.add(box(origin.x+a,origin.z+b,w/2,d/2,yaw,base+y-h/2,base+y+h/2,'smooth'));
+  }
+  let travel=0;
   const contacts=[-1,1].map(()=>store.add(box(group.position.x,group.position.z,.047,half/2,
     yaw,base,base+height,'smooth',{noGrip:true,sweepRadius:2.6})));
   function setEntranceProgress(t){
+    travel=t;
     contacts.forEach((q,i)=>{
       const sign=i?1:-1,angle=sign*t*Math.PI/2;
       pair.children[i].rotation.y=angle;
@@ -98,7 +111,35 @@ function reception(origin,floor,site,yaw,pair,half,height,third){
     q.x=origin.x+a;q.z=origin.z+b;
   });
   return {group,store,floor,roomName:()=>third?'1515 Third · Lobby':'500 Howard · Lobby',
+    ...(third?thirdMap(base,half,height,blocks,()=>travel):{}),
     solids:createSolids([store]),floorAt:()=>floor,sweepEntry:true,
     setEntranceProgress,bindShopDoor:()=>()=>setEntranceProgress(0),
-    dispose(){group.removeFromParent();mesh.geometry.dispose();mesh.material.dispose()}};
+    dispose(){group.removeFromParent();if(!fitted){mesh.geometry.dispose();mesh.material.dispose()}}};
+}
+
+// One inferred game room only. Ground entry and opaque address panel
+// follow laneElevation. No tenant circulation inferred from older photos.
+function thirdMap(base,half,height,blocks,travel){
+  const plans=[{building:'sf-third-1515',id:'G',floorLabel:'G',revision:1,y:0,
+    estimated:true,partial:true,source:'https://rmw.com/projects/uber-hq/',
+    rooms:[{id:'reception',name:'Lobby',kind:'room',x:-4,z:0,w:8,d:8}],
+    features:[{id:'sf-third-1515',kind:'exit',name:'Third Street',x:0,z:0,
+      outdoors:true,publicEntry:true,to:[]}],
+    doors:[[0,0,2*half,0]],footprints:[],furniture:[],
+    windows:[[-3.14,0,1.72,0],[-(1.1+half)/2,0,1.1-half,0],[(4+half)/2,0,4-half,0]]}];
+  const fixed=blocks.map(([u,y,v,w,h,d])=>[v,y-h/2,-u,d,h,w]);
+  function obstacles(t){
+    const rows=fixed.slice(),c=Math.cos(t*Math.PI/2),s=Math.sin(t*Math.PI/2),step=half/8;
+    for(const side of [-1,1])for(let i=0;i<8;i++){
+      const r=(i+.5)*step;
+      rows.push([side*(half-r*c),0,r*s,c*step+s*.094,height,s*step+c*.094]);
+    }
+    return rows;
+  }
+  return {seats:[{x:-3,y:0,z:-3.25,yaw:0,width:2.76,height:.62}],
+    mapAt(u,v,y){
+    if(u>0||u< -8||Math.abs(v)>4||y<base-.15||y>=base+3.75)return;
+    return {name:'1515 Third',plans,id:'G',room:'Lobby',x:v,z:-u,
+      obstacles:obstacles(travel()),reviewObstacles:()=>obstacles(1)};
+  }};
 }

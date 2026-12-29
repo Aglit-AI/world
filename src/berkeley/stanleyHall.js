@@ -257,7 +257,7 @@ export function stanleyHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset
   // https://odac.berkeley.edu/wayfinding/campus-buildings/stanley-hall
   const source='https://qb3.berkeley.edu/wp-content/uploads/2022/03/Stanley-BEP-Feb-2022.pdf';
   const building='campus-slot-48',lower=landing-4.2;
-  const plan=(id,y,page)=>({building,id,y,floorLabel:id==='1'?'F1':id,revision:3,
+  const plan=(id,y,page)=>({building,id,y,floorLabel:id==='1'?'F1':id,revision:5,
     source:source+'#page='+page,estimated:true,excerpt:true,trainingEligible:false,
     mapOrigin:'generated-collision',rooms:[],doors:[],features:[],footprints:[],
     furniture:[],stairs:[],lifts:[]});
@@ -299,10 +299,12 @@ export function stanleyHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset
       block(x,y+.002,v-dir*(run/count-.045)/2,w,.012,.045,white);
     }
     for(const u of [x-w/2,x+w/2]){
-      for(let j=0;j<=count;j+=2){
+      for(let j=0;;j=Math.min(count,j+2)){
         const y=low+j*rise,v=start+dir*j*run/count;
         block(u,y+.52,v,.055,1.04,.055,dark);
-        if(j<count)contact(u,v+dir*run/count,.09,2*run/count,y,y+1.06);
+        if(j===count)break;
+        const segment=Math.min(count-j,2)*run/count;
+        contact(u,v+dir*segment/2,.09,segment,y,y+1.06);
       }
       for(const dy of [.48,1.04]){
         const A=site(u,low+dy,start),B=site(u,high+dy,end);
@@ -333,10 +335,47 @@ export function stanleyHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset
   // F1 extends east to the auditorium doors and turns south at the stair.
   deck(upper,0,22.1,12,southEnd);
   deck(upper,22.1,24.48,12,44.97);
-  deck(upper,24.48,35.6,12,39.4);
-  deck(upper,35.6,38.4,12,34.8);
-  deck(upper,38.4,40.34,12,44.97);
-  deck(upper,40.34,51,12,46);
+  // Lau 106: preserve the rear sill and split the slab around the bowl.
+  // All floor heights are relative to the same baked west landing.
+  const lau={l:34,r:47,n:12,s:30.38,aisle:45.1,first:15,pitch:1.5,rise:.1,rows:9};
+  const base106=landing-(lau.rows-1)*lau.rise;
+  const end106=lau.first+(lau.rows-1)*lau.pitch;
+  const in106=(x,z)=>x>=lau.l&&x<lau.r&&z>=lau.n&&z<lau.s;
+  function floor106(x,z){
+    const t=Math.min(lau.rows-1,Math.max(0,(z-lau.first)/lau.pitch));
+    return base106+lau.rise*(x>=lau.aisle?t:Math.floor(t));
+  }
+  deck(upper,24.48,lau.l,12,lau.s);
+  deck(upper,lau.r,51,12,lau.s);
+  deck(upper,24.48,35.6,lau.s,39.4);
+  deck(upper,35.6,38.4,lau.s,34.8);
+  deck(upper,38.4,40.34,lau.s,44.97);
+  deck(upper,40.34,51,lau.s,46);
+  deck({y:base106},lau.l,lau.r,lau.n,lau.first,0x685c51);
+  for(let i=0;i<lau.rows-1;i++){
+    const z=lau.first+i*lau.pitch,y=floor106(lau.l,z);
+    deck({y},lau.l,lau.aisle,z,z+lau.pitch,0x4c4140);
+    block((lau.l+lau.aisle)/2,y+.004,z+.03,lau.aisle-lau.l,.009,.06,0xb49761);
+  }
+  deck(upper,lau.l,lau.r,end106,lau.s,0x4c4140);
+  // Continuous side aisle. One inclined plane spans the same endpoints
+  // as the tier run, with no transverse lip at the teaching floor.
+  const run106=end106-lau.first,w106=lau.r-lau.aisle;
+  const cx106=lau.aisle+w106/2,cz106=lau.first+run106/2;
+  const ramp106=[site(lau.aisle,base106,lau.first),site(lau.aisle,landing,end106),
+    site(lau.r,landing,end106),site(lau.r,base106,lau.first)];
+  quad(...ramp106,0x685c51);
+  const underside=ramp106.map(([x,y,z])=>[x,y-.22,z]);
+  quad(...underside.slice().reverse(),grey);
+  for(let i=0;i<4;i++){
+    const j=(i+1)%4;
+    quad(ramp106[j],ramp106[i],underside[i],underside[j],grey);
+  }
+  if(store)store.add(solid(X(cx106,cz106)+offset.x,Z(cx106,cz106)+offset.z,
+    w106/2,run106/2,yaw,base+base106-.22,base+base106,'wall',
+    {tilt:landing-base106,thick:.22,stair:true,noGrip:true}));
+  for(const [l,r,n,s] of [[34,47,12,12.18],[34,34.08,12.18,end106],[47,47.1,12.18,end106]])
+    panel(upper,l,r,n,s,maple,landing,base106);
   deck(upper,40.34,46.95,46,57.32);
   deck(upper,50.95,51,46,57.32);
   deck(below,24.48,40.34,34,44.97);
@@ -350,7 +389,8 @@ export function stanleyHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset
   room(upper,13,22.1,12,21,'177 · Multimedia','room');
   room(upper,13,22.1,21,30.56,'179 · Classroom','room');
   room(upper,22.1,34,12,30.56,'105 · Berdahl Auditorium','room');
-  room(upper,34,47,12,30.56,'106 · Lau Auditorium','room');
+  room(upper,lau.l,lau.r,lau.n,30.56,'106 · Lau Auditorium','room');
+  feature(upper,'service','106 · Lectern',37.6,13.7);
   room(upper,sillX,22.1,30.56,southEnd,'West entrance');
   room(upper,22.1,left,30.56,39.4,'Main atrium');
   room(upper,left,right,30.56,stair.end,'Atrium landing');
@@ -410,12 +450,11 @@ export function stanleyHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset
   panel(upper,13,22.1,20.92,21.08);
   for(const x of [22.1,34])panel(upper,x-.08,x+.08,12,split);
   for(const [l,r] of [[13,23],[25,35],[37,47]])panel(upper,l,r,split-.18,split);
-  for(const z of [16.9,26.9]){
-    upper.doors.push([13,z,0,1.8]);
+  const classroomDoors=[16.9,26.9],auditoriumDoors=[24,36];
+  for(const z of classroomDoors){
     panel(upper,12.92,13.08,z-.9,z+.9,maple,ceiling,head);
   }
-  for(const x of [24,36]){
-    upper.doors.push([x,split,2,0]);
+  for(const x of auditoriumDoors){
     panel(upper,x-1,x+1,split-.18,split,maple,ceiling,head);
   }
   upper.doors.push([11.4,split,3.2,0],[9.8,26,0,3],[6.5,split,3,0]);
@@ -441,7 +480,8 @@ export function stanleyHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset
   // district transfers its staging store into the live climb grid.
   const poses=[],cube=new T.BoxGeometry(),metal=new T.MeshStandardMaterial({color:dark});
   const clearPane=new T.MeshStandardMaterial({color:0x9dd3dd,transparent:true,opacity:.23,depthWrite:false});
-  function portal(f,x,z,angle,width,y=f.y){
+  const timber=new T.MeshStandardMaterial({color:maple,roughness:.66});
+  function portal(f,x,z,angle,width,y=f.y,teaching=false){
     const c=Math.cos(angle),s=Math.sin(angle),half=width/2;
     // Door spans are unsigned. Only the moving hinge needs orientation.
     f.doors.push([x,z,Math.abs(width*c),Math.abs(width*s)]);
@@ -454,7 +494,11 @@ export function stanleyHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset
       }
       for(const t of [.045,half-.045])part(t,1.425,.09,2.85,.1);
       for(const h of [.06,1.05,2.79])part(half/2,h,half-.18,.12,.1);
-      part(half/2,1.425,half-.18,2.61,.03,clearPane);
+      if(teaching){
+        part(half/2,.525,half-.18,.93,.06,timber);
+        part(half/2,1.95,half-.18,1.68,.06,timber);
+        part(half/2,1.05,half-.18,.055,.16);
+      }else part(half/2,1.425,half-.18,2.61,.03,clearPane);
       const q=solid(0,0,half/2,.065,0,base+y,base+y+2.85,'smooth',{sweepRadius:2.7,noGrip:true});
       let t=0;
       const move=(a,b,h,dt)=>{
@@ -468,6 +512,10 @@ export function stanleyHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset
       move(0,0,-100,0);store?.add(q);poses.push(move);
     }
   }
+  // Turn into the teaching rooms, keeping the public passage and the
+  // entire landing in front of 106 clear of the swept leaves.
+  for(const z of classroomDoors)portal(upper,13,z,Math.PI/2,1.8,landing,true);
+  for(const x of auditoriumDoors)portal(upper,x,split-.09,Math.PI,2,landing,true);
   portal(upper,sillX,entry,Math.PI/2,clear);
   for(const dir of [-1,1]){
     const side=entry+dir*(bay+clear/2)/2;
@@ -534,26 +582,117 @@ export function stanleyHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset
   for(const z of [19.7,21.4])block(7.8,landing+1.35,z,.5,.48,.72,slate);
   for(const z of [18.6,22.2,25.8,29])table(upper,3,z);
   for(const x of [26.3,32])for(const z of [36.8,41.6,45.9,51.65])table(below,x,z);
-  for(const x of [17,20])for(const z of [14.3,18.4,23.3,27.5])table(upper,x,z);
+  // The two classrooms have different teaching layouts. Keep a west
+  // aisle behind each door and a continuous central approach to the board.
+  function worktop(x,z,w){
+    block(x,landing+.74,z,w,.07,.52,0xc39b68);
+    for(const k of [-1,1])block(x+k*(w/2-.08),landing+.35,z,.06,.7,.44,dark);
+    upper.furniture.push([x,z,w,.52]);
+    contact(x,z,w,.52,landing,landing+.775);
+  }
+  for(const [n,front,back] of [[177,12.18,20.92],[179,21.08,30.38]]){
+    const center=(front+back)/2,span=back-front;
+    block(17.55,landing+3.97,center,8.94,.18,span,white);
+    contact(17.55,center,8.94,span,landing+3.88,landing+4.06,'roof');
+    block(17.9,landing+1.78,front+.055,6.3,1.6,.1,dark);
+    block(17.9,landing+1.78,front+.115,6.12,1.45,.03,0x313d39);
+    block(17.9,landing+.97,front+.15,6.32,.06,.26,grey);
+    if(n===177){
+      block(18,landing+2.12,front+.21,3.36,1.9,.055,white);
+      block(18,landing+3.12,front+.21,3.55,.12,.16,slate);
+      fitting(upper,14.9,front+1,.82,.64,1.06,maple);
+      block(18,landing+3.58,center,.1,.6,.1,slate);
+      block(18,landing+3.22,center,.54,.17,.4,white);
+      block(18,landing+3.22,center-.21,.13,.12,.06,dark);
+    }
+    for(const x of [16.27,19.99])for(let i=0;i<3;i++){
+      const z=front+2.22+i*2.02;
+      if(n===177)worktop(x,z,2.42);
+      for(const dx of [-.8,0,.8]){
+        if(n===179)worktop(x+dx,z,.67);
+        seat(upper,x+dx,z+.62,Math.PI,n===177?dark:0x837b6b);
+        upper.furniture.push([x+dx,z+.62,.5,.5]);
+      }
+    }
+    for(const z of [center-2.9,center+2.9])for(const x of [15.4,19.7]){
+      block(x,landing+3.83,z,1.32,.1,.64,slate);
+      block(x,landing+3.765,z,1.22,.045,.54,LANTERN);
+    }
+  }
   // QB3 room photographs show upholstered rows and dark teaching boards.
   // Leave both side aisles and a central aisle clear. Partial seating.
-  for(const x of [28,40.5]){
+  for(const x of [28]){
     block(x,landing+2.1,12.25,7.4,2.8,.11,0x303935);
     fitting(upper,x-3,14,1.1,.78,1.1,maple);
     for(let i=0;i<8;i++)for(const k of [-1,1]){
       const z=16.1+1.53*i;
       upper.furniture.push([x+k*2.42,z,3.22,.5]);
-      for(let j=0;j<5;j++)seat(upper,x+k*(1.06+j*.68),z,Math.PI,x===28?0x88383a:0x413439);
+      for(let j=0;j<5;j++)seat(upper,x+k*(1.06+j*.68),z,Math.PI,0x88383a);
     }
   }
+  // Lau: nine rows, the shorter rear row keeps the entrance turning
+  // space clear. Bench centres, contacts and symbols use the tread top.
+  const viewer106={active:false,x:0,z:0,y:0};
+  function chair106(x,z,tone){
+    const y=floor106(x,z);
+    block(x,y+.18,z,.16,.36,.28,dark);
+    block(x,y+.41,z,.5,.1,.48,tone);
+    block(x,y+.7,z+.215,.5,.58,.09,tone);
+    for(const side of [-1,1])block(x+side*.25,y+.57,z+.05,.04,.065,.35,dark);
+    contact(x,z+.01,.54,.5,y,y+.99);
+    upper.furniture.push([x,z+.01,.54,.5]);
+    const matrix=new T.Matrix4().makeRotationY(yaw+Math.PI);
+    matrix.scale(new T.Vector3(.18,.46/.52,.2));
+    matrix.setPosition(...site(x,y,z));
+    addBench(root,matrix,offset,{get inside(){
+      if(!viewer106.active||Math.abs(viewer106.y-y)>.13)return false;
+      const dx=Math.abs(viewer106.x-x),dz=z-viewer106.z;
+      // Approach from the footwell. Do not offer the seat across its
+      // back, over the adjacent row, or through the auditorium wall.
+      return dx<.53&&dz>=-.08&&dz<=1.06;
+    }});
+  }
+  for(let i=0;i<lau.rows;i++){
+    const z=lau.first+i*lau.pitch+.93;
+    for(let j=i===lau.rows-1?3:0;j<7;j++)
+      chair106(36.15+j*.56,z,j===0?0x93434a:0x343236);
+    for(let j=0;j<6;j++)chair106(41.51+j*.56,z,0x343236);
+  }
+  const podium={y:base106,furniture:upper.furniture};
+  fitting(podium,37.6,13.7,.98,.65,1.02,maple);
+  block(37.6,base106+1.06,13.7,1.06,.08,.72,dark);
+  block(37.6,base106+1.23,13.56,.51,.28,.06,slate);
+  for(const x of [38.6,42.4]){
+    block(x,base106+2.05,12.26,3.76,2.52,.14,grey);
+    for(const y of [1.46,2.64])block(x,base106+y,12.35,3.62,1.12,.05,0x243330);
+    block(x,base106+.82,12.41,3.74,.08,.25,slate);
+    block(x,base106+3.54,12.5,3.76,.18,.22,white);
+  }
+  const lid106=landing+4.7;
+  block(40.5,lid106+.09,21.28,13,.18,18.2,white);
+  contact(40.5,21.28,13,18.2,lid106,lid106+.18,'roof');
+  for(const x of [36.1,40.5,44.9])for(const z of [14.5,18.5,22.5,26.5]){
+    block(x,lid106-.05,z,.35,.1,3.35,grey);
+    block(x,lid106-.112,z,.26,.03,3.2,LANTERN);
+  }
+  const teachingLight=new T.PointLight(0xffefd4,28,11,2);
+  teachingLight.position.set(40.5,lid106-.19,14.5);root.add(teachingLight);
   for(const [f,x,z] of [[upper,6,23],[upper,17,16],[upper,17,25],[upper,28,20],
-    [upper,40,20],[upper,9,35],[upper,25,35],[upper,38,33],[upper,49,42],
+    [upper,9,35],[upper,25,35],[upper,38,33],[upper,49,42],
     [below,28,37],[below,29,46]]){
-    const y=Math.min(ceiling-.2,f.y+3.72);
-    block(x,(y+(f===upper?ceiling:landing-.22))/2,z,.035,(f===upper?ceiling:landing-.22)-y,.035,dark);
+    const soffit=f===below?(z>39.4?ceiling:landing-.22):
+      x===17?landing+3.88:ceiling;
+    const y=Math.min(soffit-.2,f.y+3.72);
+    block(x,(y+soffit)/2,z,.035,soffit-y,.035,dark);
     block(x,y,z,1.9,.09,.36,dark);
     block(x,y-.065,z,1.82,.045,.29,LANTERN);
   }
+  // Fixed lighting below the slab keeps the foot of the stair lit from
+  // either floor. The fixture sits outside the opening and the stair run.
+  block(33.8,landing-.29,38.2,1.65,.13,.4,dark);
+  block(33.8,landing-.38,38.2,1.54,.055,.32,LANTERN);
+  const downlight=new T.PointLight(0xffedcf,14,8,2);
+  downlight.position.set(33.8,landing-.46,38.2);root.add(downlight);
   // One fixed, non-shadowing light at the atrium fixture.
   const light=new T.PointLight(0xffe3ba,12,8,2);
   light.position.set(25,landing+3.6,35);root.add(light);
@@ -569,6 +708,11 @@ export function stanleyHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset
       if(Math.abs(u-path.x)>path.w/2||t<0||t>1)continue;
       const floor=path.low+t*(path.high-path.low);
       if(Math.abs(h-floor)<1.7)return {u,v,floor,f:path===stair&&t<.5?below:upper};
+    }
+    if(in106(u,v)){
+      const floor=floor106(u,v);
+      if(Math.abs(h-floor)<=2.05)return {u,v,floor,f:upper};
+      return;
     }
     const f=h<(landing+lower)/2?below:upper;
     const floor=f===upper&&v>=southSteps.end&&u>=46.95?southY:f.y;
@@ -586,7 +730,10 @@ export function stanleyHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset
       const near=Math.abs(x-ox)<75&&Math.abs(z-oz)<75;
       if(!awake&&!near)return;
       const [u,v]=local(x,z),now=performance.now(),dt=Math.min(.08,(now-last)/1000);
-      last=now;awake=near;seating.inside=!!locate(x,z,y);
+      const location=near&&locate(x,z,y);
+      viewer106.active=!!location&&in106(u,v);
+      viewer106.x=u;viewer106.z=v;viewer106.y=y-base;
+      last=now;awake=near;seating.inside=!!location&&!viewer106.active;
       for(const pose of poses)pose(u,v,y-base,near?dt:1);
     }
   }});

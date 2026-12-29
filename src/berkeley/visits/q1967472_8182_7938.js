@@ -90,7 +90,7 @@ function museum(world,local){
  function plan(code,y,title,rings,label){
   const xs=rings[0].map(p=>p[0]),zs=rings[0].map(p=>p[1])
   const x=Math.min(...xs),z=Math.min(...zs)
-  return {id:code,building:id,floorLabel:code,y,revision:3,estimated:true,partial:true,
+  return {id:code,building:id,floorLabel:code,y,revision:4,estimated:true,partial:true,
    source:'https://www.iuav.it/sites/default/files/2024-12/Mimesis_2018-Altre-modernita.pdf#page=51',
    rooms:[{name:title,x,z,w:Math.max(...xs)-x,d:Math.max(...zs)-z,kind:'room',visitRings:rings,labelAt:label}],
    footprints:[],furniture:[],features:[],doors:[],windows:[],links:[],mapOrigin:'generated-collision'}
@@ -102,7 +102,7 @@ function museum(world,local){
    ...sides.map(k=>stairSlot(k,splitZ,openingEnd))],[0,10.4])
  const plans=[g,f]
  g.doors.push([gate,front,door.length,0])
- g.features.push({id:id+'-exit',name:'Exit to Barnes Road',x:gate,z:front,kind:'exit',publicEntry:true,outdoors:true,to:[]})
+ g.features.push({id:id+'-exit',name:'Exit to Barnes Road',x:gate,z:front-1.12,kind:'exit',publicEntry:true,outdoors:true,to:[]})
  function box(x,z,y,w,d,h,color,solid=false,a=0){
   const p={x,z,y,w,d,h,color,a}
   if(color==='glass')glass.push(p)
@@ -149,14 +149,14 @@ function museum(world,local){
  box(gate,front+4.4,3.98,8.52,.14,.48,black)
  // The gallery slab, its actual openings, and the stair landings share geometry.
  around(circle,(p,q,i)=>{
-  bar(p,q,up+1.78,3.56,.046,'glass',true)
+  bar(p,q,up+1.78,3.56,.046,'glass','guard')
   box(...p,up+1.78,.12,.13,3.56,black)
   bar(p,q,up+.22,.44,.15,white)
   bar(p,q,up+1.98,.065,.11,black)
   bar(p,q,up+3.48,.16,.32,white)
   const a=voidRing[i],b=voidRing[(i+1)%64]
-  bar(a,b,up+.51,.99,.062,'glass',true)
-  bar(a,b,up+1.03,.08,.11,wood)
+  bar(a,b,up+.51,.99,.062,'glass','guard')
+  bar(a,b,up+1.03,.08,.11,wood,'guard')
   // Balcony photos above show a second timber rail and narrow translucent lights.
   bar(a,b,up+.2,.067,.094,wood)
   box(...a,up+.51,.046,.085,1,wood)
@@ -175,6 +175,7 @@ function museum(world,local){
     bar(radial(t,10.7),radial(t,12.5),1.84,3.68,.29,white,'guard')
     const at=radial(t,9.42)
     lights.push([...at,3.6])
+    box(...at,3.655,.49,.49,.05,black)
     box(...at,3.6,.45,.45,.06,LANTERN)
    }
   }
@@ -182,7 +183,7 @@ function museum(world,local){
  for(const k of sides){
   const x=stairX*k,link=id+'-stair-'+k
   for(const level of plans)level.features.push({id:link+'-'+level.id,connectionId:link,kind:'stairs',x,
-    z:level===g?toe+.35:head-.35,name:level===g?'Upper gallery':'Rotunda',to:[level===g?'1':'G']})
+    z:level===g?toe+.72:head-.72,name:level===g?'Upper gallery':'Rotunda',to:[level===g?'1':'G']})
   for(let j=0;j<count;j++){
    const h=rise*(j+1),z=toe-run*(j+.5)
    const level=z>splitZ?g:f
@@ -202,10 +203,10 @@ function museum(world,local){
    box((u+post)/2,head+.045,up+1.08,Math.abs(u-post)-.08,.08,.07,wood)
    box(post,head+.045,up+1.0525,.08,.09,.125,wood)
    box(u,(head+openingEnd)/2,up+.53,.055,openingEnd-head,1.06,'glass','guard')
-   box(u,(head+openingEnd)/2,up+1.08,.08,openingEnd-head,.07,wood)
+   box(u,(head+openingEnd)/2,up+1.08,.08,openingEnd-head,.07,wood,'guard')
   }
   box(x,openingEnd+.04,up+.52,openingWidth+.08,.06,1.04,'glass','guard')
-  box(x,openingEnd+.04,up+1.06,openingWidth+.08,.08,.08,wood)
+  box(x,openingEnd+.04,up+1.06,openingWidth+.08,.08,.08,wood,'guard')
   for(const z of [-6,6]){
    box(k*4.6,z,1.55,4,.17,3.1,z>0?white:red,true)
    for(let i=0;i<4;i++){
@@ -226,7 +227,16 @@ function museum(world,local){
    box(x,z+k*.455,y+1.22,2.14,.03,1,'glass')
   }
   box(x,z,y+1.735,2.2,.94,.03,'glass')
-  box(x,z,y+.875,2.25,.99,1.75,null,true)
+  // Contact follows the solid cabinet below and four thin panes above.
+  // Keep the glazed interior empty and the wood frame on the perimeter.
+  box(x,z,y+.34,2.2,.94,.68,null,'guard')
+  box(x,z,y+.7,2.25,.99,.04,null,'guard')
+  for(const k of sides){
+   box(x+k*1.085,z,y+1.22,.03,.94,1,null,'guard')
+   box(x,z+k*.455,y+1.22,2.14,.03,1,null,'guard')
+   for(const m of sides)box(x+k*1.085,z+m*.455,y+1.22,.032,.032,1,black)
+  }
+  box(x,z,y+1.735,2.2,.94,.03,null,'guard')
   if(title==='Stools'){
    for(const k of sides){
     box(x+k*.5,z,y+.76,.7,.45,.08,wood)
@@ -247,27 +257,34 @@ function museum(world,local){
  for(const k of sides)for(const t of [.46,.85,Math.PI-.85,Math.PI-.46]){
   const a=k*t,[x,z]=radial(a,11.82)
   const at=(u,v)=>[x+u*Math.cos(a)+v*Math.sin(a),z+v*Math.cos(a)-u*Math.sin(a)]
-  box(x,z,up+.8,1.86,.8,1.6,null,'guard',a)
+  box(x,z,up+.4,1.86,.8,.8,null,'guard',a)
   box(x,z,up+.08,1.62,.56,.16,black,false,a)
   box(x,z,up+.45,1.8,.74,.58,'#49352d',false,a)
   box(x,z,up+.77,1.86,.8,.06,stone,false,a)
   for(const side of sides){
-   box(...at(0,side*.387),up+1.19,1.8,.024,.78,'glass',false,a)
-   box(...at(side*.915,0),up+1.19,.024,.74,.78,'glass',false,a)
+   box(...at(0,side*.387),up+1.19,1.8,.024,.78,'glass','guard',a)
+   box(...at(side*.915,0),up+1.19,.024,.74,.78,'glass','guard',a)
    for(const end of sides)box(...at(side*.915,end*.385),up+1.19,.03,.03,.78,black,false,a)
   }
-  box(x,z,up+1.59,1.86,.8,.02,'glass',false,a)
+  box(x,z,up+1.59,1.86,.8,.02,'glass','guard',a)
+  // Near-side viewing points, .87 m from the cabinet rim and
+  // more than a metre outside the atrium guard. One stop per group.
+  if(t===.46){
+   const [u,v]=radial(a,10.55)
+   f.features.push({id:id+'-vessels-'+k,kind:'art',name:k<0?'West vessels':'East vessels',x:u,z:v,to:[]})
+  }
   for(const u of [-.54,0,.54])vessels.push([...at(u,0),u===0?1:.72+u*.22])
  }
  for(const x of [-4.8,4.8]){
-  seats.push([x,12.5])
-  box(x,12.5,.46,2.78,.58,.12,wood)
-  for(const k of sides)box(x+k*1.06,12.5,.2,.13,.48,.4,black)
-  box(x,12.5,.26,2.78,.58,.52,null,true)
+  const z=12.5
+  seats.push([x,z])
+  box(x,z,.46,2.78,.58,.12,wood)
+  for(const k of sides)box(x+k*1.06,z,.2,.13,.48,.4,black)
+  box(x,z,.26,2.78,.58,.52,null,'guard')
  }
- const leaves=sides.map(k=>({k,x:gate+k*.6,z:front-.3,w:1.2,d:.07}))
+ const leaves=sides.map(k=>({k,x:gate+k*.6,z:front-.3,w:1.2,d:.162}))
  const position=(k,t)=>gate+k*(.6+1.25*t)
- let base,ground,offset,last=0,t=0
+ let base,ground,offset,owner,last=0,t=0
  function tickEntry(){
   const p=G.player?.pos,now=performance.now()
   if(!p||!offset||base==null||now-last<4)return
@@ -287,12 +304,22 @@ function museum(world,local){
  const snapshot=open=>obstacles.concat(leaves.map(l=>[open?position(l.k,1):l.x,0,l.z,l.w,2.8,l.d]))
  const stair=(x,z)=>Math.abs(Math.abs(x)-stairX)<openingWidth/2&&z<=toe&&z>=head
  const approach=9
- function entryY(x,v){
-  if(v<=1.5)return base
-  const edge=ground(...world(x,front+approach))+.082
-  if(x<gate-1.7)return base+(edge-base)*(v-1.5)/7.5
+ // The shared edge at x=gate-1.7 has two different profiles. Keep
+ // both edge heights for the vertical cheek. Never sample the step
+ // profile for a ramp vertex. The same two end samples drive each strip.
+ const seam=gate-1.7
+ function entryY(x,v,ramp=x<seam,sill=base,sample=ground){
+  if(v<=1.5)return sill
+  const left=ramp?gate-4:seam,right=ramp?seam:gate+4
+  const edge=u=>sample(...world(u,front+approach))+.082
+  const a=edge(left),b=edge(right),u=(x-left)/(right-left)
+  if(ramp){
+   // Quad diagonal from the inner left to the outer right corner.
+   const t=(v-1.5)/7.5
+   return sill+(a-sill)*t+(b-a)*Math.min(u,t)
+  }
   const n=Math.min(6,Math.floor((v-1.5)/.38)+1)
-  return base+(edge-base)*n/6
+  return sill+(a+(b-a)*u-sill)*n/6
  }
  const roofY=r=>up+3.56+3.1*(1-(r/outer)**2)
  const art={id,entryId:id+'-barnes',door,approach,pitch:-.08,tickEntry,wall(){},splitContact:()=>true,
@@ -338,7 +365,8 @@ function museum(world,local){
     reviewObstacles:()=>snapshot(leaves.every(l=>l.hit&&l.mesh))}
   },
   interior(b,ctx){
-   ground=ctx.ground;offset=ctx.offset;base=b.base+1.13
+   owner=ctx.parent;ground=ctx.ground;offset=ctx.offset;base=b.base+1.13
+   for(const leaf of leaves){leaf.hit=null;leaf.mesh=null}
    if(!offset||!ctx.store)return
    function hit(x,z,w,d,lo,hi,a=0,more=null,kind='wall'){
     const [u,v]=world(x,z),y=offset.y+base
@@ -356,7 +384,7 @@ function museum(world,local){
   },
   drawElevation(b,{i,box:paint,tri,quad,parent,T}){
    if(i!==0)return true
-   const y0=base??b.base+1.13
+   const y0=b.base+1.13,live=ground&&offset&&parent===owner
    b.doors.push({...door,y:y0})
    const pt=([x,z],h)=>{const [u,v]=world(x,z);return [u,y0+h,v]}
    for(const p of pieces)paint(...pt([p.x,p.z],p.y),p.w,p.h,p.d,yaw+p.a,p.color)
@@ -421,20 +449,25 @@ function museum(world,local){
      if(j)tri(A,C,D,j%2?'#d9d8d0':'#d4d3ce',true)
     }
    }
-   if(ground){
+   if(live){
     const P=(x,v,h)=>pt([x,front+v],h-y0)
     for(const [l,r,ramp] of [[gate-4,gate-1.7,true],[gate-1.7,gate+4,false]]){
-     const breaks=[0,1.5,1.88,2.26,2.64,3.02,3.4,3.78,5,7,9]
+     const breaks=ramp?[0,1.5,9]:[0,1.5,1.88,2.26,2.64,3.02,3.4,3.78,5,7,9]
      for(let n=1;n<breaks.length;n++){
-      const a=breaks[n-1],b=breaks[n],h=(x,v)=>entryY(x,v)
+      const a=breaks[n-1],b=breaks[n],h=(x,v)=>entryY(x,v,ramp,y0,ground)
       const p=(x,v)=>P(x,v,h(x,ramp?v:(a+b)/2))
       const edge=ramp?l:r
       const low=v=>P(edge,v,ground(...world(edge,front+v))-.12)
       quad(p(edge,a),p(edge,b),low(b),low(a),stone)
       if(!ramp&&a>=1.5){
-       quad(p(l,a),p(l,b),P(l,b,h(l-.001,b)),P(l,a,h(l-.001,a)),stone)
+       const side=v=>P(l,v,entryY(l,v,true,y0,ground))
+       quad(p(l,a),p(l,b),side(b),side(a),stone)
       }
-      quad(p(l,a),p(l,b),p(r,b),p(r,a),n%2?stone:'#d9cdbb')
+      const finish=n%2?stone:'#d9cdbb'
+      if(ramp){
+       tri(p(l,a),p(l,b),p(r,b),finish)
+       tri(p(l,a),p(r,b),p(r,a),finish)
+      }else quad(p(l,a),p(l,b),p(r,b),p(r,a),finish)
       if(!ramp&&n>=2&&n<=7)quad(P(l,a,h(l,a-.01)),p(l,a),p(r,a),P(r,a,h(r,a-.01)),white)
      }
     }
@@ -447,7 +480,8 @@ function museum(world,local){
     mesh.position.set(x,up+.8,z);mesh.scale.setScalar(scale);root.add(mesh)
    }
    pot.addEventListener('dispose',()=>clay.dispose())
-   const geo=new T.BoxGeometry(),clear=new T.MeshStandardMaterial({color:0xa4c9d6,transparent:true,opacity:.23,depthWrite:false})
+   const geo=new T.BoxGeometry(),clear=new T.MeshStandardMaterial({
+    color:0xbad6df,roughness:.16,transparent:true,opacity:.18,depthWrite:false})
    const trim=new T.MeshStandardMaterial({color:0x4b3023})
    function pane(group,x,y,z,w,h,d,mat){
     const mesh=new T.Mesh(geo,mat)
@@ -456,7 +490,8 @@ function museum(world,local){
    }
    for(const p of glass)pane(root,p.x,p.y,p.z,p.w,p.h,p.d,clear).rotation.y=p.a
    for(const l of leaves){
-    const m=l.mesh=new T.Group()
+    const m=new T.Group()
+    if(live)l.mesh=m
     m.position.set(l.x,0,l.z);root.add(m)
     pane(m,0,1.4,0,1.06,2.56,.024,clear)
     for(const k of sides){
@@ -479,9 +514,63 @@ function museum(world,local){
    }
    for(const i of [0,Math.floor(lights.length/2)]){
     const [x,z,h]=lights[i],light=new T.PointLight(0xffebcd,19,10,2)
-    light.position.set(x,h-.1,z);root.add(light)
+    light.position.set(x,h-.035,z);root.add(light)
    }
-   if(offset)for(const [x,z] of seats)addBench(parent,new T.Matrix4().makeRotationY(yaw).setPosition(...pt([x,z],0)),offset)
+   if(live){
+    const origin=offset
+    const benches=seats.map(([x,z])=>{
+     const frame=new T.Matrix4().makeRotationY(yaw).setPosition(...pt([x,z],0))
+     // Both clear approach rectangles face south. Do not reach through
+     // the plinth or a pier. Allow the seated lerp to return to the line.
+     const access={get inside(){
+      const player=G.player,p=player?.pos
+      if(!p||Math.abs(p.y-origin.y-y0)>.16)return false
+      const [u,v]=local(p.x-origin.x,p.z-origin.z)
+      if(!inside(hall,u,v)||Math.abs(u-x)>1.1||v-z>1.55||v-z<-.01)return false
+      return !!player.seat?.bench||v-z>=.28+(player.shape?.r??.4)
+     }}
+     return {frame,access}
+    })
+    // Root-local strips kept inside the stepped facade. The weather
+    // renderer chooses the four nearest, reserving eye and feet first.
+    const covers=G.sys.rainCovers??=new Map(),volumes=[]
+    const cover=(l,r,a,b,top)=>volumes.push({x:(l+r)/2,z:(a+b)/2,
+      w:r-l,t:b-a,bottom:-.28,top})
+    cover(-6.9,6.9,-23.2,-19.2,4)
+    cover(-8,8,-19.2,-14.4,4)
+    cover(-10,10,-14.4,-9.6,4)
+    cover(-12,12,-9.6,-4.8,4)
+    cover(-14.1,14.1,-4.8,4.9,4)
+    cover(-13.8,13.8,4.9,9.8,4)
+    cover(-12.3,12.3,9.8,14.7,4)
+    cover(-11.9,11.9,14.7,front,4)
+    cover(gate-4.2,gate+4.2,front,front+4.36,3.81)
+    // A player centre inside the clerestory stays at least .4 m off
+    // its panes. Step the cover widths toward the poles of the circle.
+    // Each runs down to the slab through the central void and stairs.
+    cover(-12.58,12.58,-3.6,3.6,up+3.56)
+    for(const k of sides)for(const [a,b] of [[3.6,5.8],[5.8,7.6],
+      [7.6,9.4],[9.4,10.8],[10.8,11.9],[11.9,12.6]]){
+     const w=Math.sqrt(outer*outer-a*a)
+     cover(-w,w,k>0?a:-b,k>0?b:-a,up+3.56)
+    }
+    let attached=false
+    const detach=()=>{attached=false;covers.delete(root)}
+    function attach(){
+     if(attached)return
+     attached=true
+     covers.set(root,volumes)
+     for(const {frame,access} of benches)addBench(parent,frame,origin,access)
+    }
+    parent.addEventListener('added',attach)
+    parent.addEventListener('removed',detach)
+    attach()
+    geo.addEventListener('dispose',()=>{
+     detach()
+     parent.removeEventListener('added',attach)
+     parent.removeEventListener('removed',detach)
+    })
+   }
    geo.addEventListener('dispose',()=>{stoneMap.dispose();clear.dispose();trim.dispose();ribMat.dispose()})
    return true
   }}

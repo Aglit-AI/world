@@ -59,8 +59,17 @@ export function apply(data,frame,key,i,j){
     {kind:'service',name:'Café / bar',x:-5,z:-3.6,to:[]},
     {kind:'service',name:'Box office',x:4.8,z:-3.6,to:[]}]
   const fixed=[],footprints=[],parts=[],blocks=[]
-  const plans=[{id:'1',building:id,floorLabel:'1',y:0,estimated:true,partial:true,revision:1,source,
-    rooms:[room],features,doors:[[0,0,1.7,0]],windows:[],footprints,obstacles:fixed,furniture:[]}]
+  // Read Q142's own split displays in facade coordinates. Only a full
+  // light backed by this lobby can see through to the opposite side.
+  const lights=[]
+  site.paint({l,H:site.height,door:at,face:0,site,block(x,h,d,w,height){
+    if(d===.15&&h===1.66&&height===2.38&&Math.abs(at-x)+w/2<W-.12)
+      lights.push({a:x-w/2,b:x+w/2,x:at-x,w,h,height})
+  }})
+  lights.sort((a,b)=>a.a-b.a)
+  const windows=lights.map(p=>[p.x,0,p.w,0])
+  const plans=[{id:'1',building:id,floorLabel:'1',y:0,estimated:true,partial:true,revision:2,source,
+    rooms:[room],features,doors:[[0,0,1.7,0]],windows,footprints,obstacles:fixed,furniture:[]}]
   function add(x,z,y,w,t,h,color,hit=false){
     const p={x,z,y,w,t,h,color}
     parts.push(p)
@@ -79,7 +88,8 @@ export function apply(data,frame,key,i,j){
   for(const k of signs){
     add(k*W,-D/2,H/2,.18,D,H,brick,true)
     const edge=k<0?l-at:at
-    add(k*(edge+.85)/2,-.085,H/2,edge-.85,.18,H,coal,true)
+    // Non-grippable wall contact includes the fixed glass plane.
+    add(k*(edge+.85)/2,0,H/2,edge-.85,.35,H,coal,true)
     add(k*.894,.13,1.35,.088,.31,2.7,site.trim)
   }
   add(0,0,(H+2.7)/2,1.7,.26,H-2.7,coal,true)
@@ -216,7 +226,22 @@ export function apply(data,frame,key,i,j){
       function block(x,h,d,w,height,t,col){
         const lo=x-w/2,hi=x+w/2,bottom=h-height/2,upper=h+height/2
         function strip(a,b,start,end){
-          if(b>a&&end>start)put(at-(a+b)/2,d,(start+end)/2,b-a,t,end-start,col)
+          if(b<=a||end<=start)return
+          function span(left,right,low,high){
+            if(right-left>1e-6&&high>low)
+              put(at-(left+right)/2,d,(low+high)/2,right-left,t,high-low,col)
+          }
+          // Cut the interior lining, facade field, trim backing and opaque
+          // display infill together. Keep exterior rails and mullions.
+          if(d<=.15)for(const p of lights){
+            if(p.b<=a||p.a>=b)continue
+            const left=Math.max(a,p.a),right=Math.min(b,p.b)
+            span(a,left,start,end)
+            span(left,right,start,Math.min(end,p.h-p.height/2))
+            span(left,right,Math.max(start,p.h+p.height/2),end)
+            a=right
+          }
+          span(a,b,start,end)
         }
         if(hi<=at-.85||lo>=at+.85||bottom>=2.7)return strip(lo,hi,bottom,upper)
         strip(lo,at-.85,bottom,upper)
@@ -224,7 +249,10 @@ export function apply(data,frame,key,i,j){
         strip(Math.max(lo,at-.85),Math.min(hi,at+.85),2.7,upper)
       }
       site.paint({block,l,H:top-y,door:at,face:0,site})
-      for(const p of parts)put(p.x,p.z,p.y,p.w,p.t,p.h,p.color)
+      for(const p of parts){
+        if(p.z===0&&p.t===.35&&p.h===H)block(at-p.x,p.y,-.085,p.w,p.h,.18,p.color)
+        else put(p.x,p.z,p.y,p.w,p.t,p.h,p.color)
+      }
       if(terrain){
         const point=(x,z)=>{
           const [a,b]=world(x,z)
@@ -244,6 +272,13 @@ export function apply(data,frame,key,i,j){
       const release=terrain&&bindVisitSlab(terrain,parent,[X,Z,c,s],[[-W,W,0,D]])
       const geo=new T.BoxGeometry(),glass=new T.MeshPhongMaterial({color:0xb5d7de,opacity:.22,transparent:true,depthWrite:false})
       const trim=new T.MeshLambertMaterial({color:site.doorPaint}),labels=[]
+      for(const p of lights){
+        const pane=new T.Mesh(geo,glass)
+        pane.position.set(p.x,p.h,.1625)
+        pane.scale.set(p.w,p.height,.025)
+        pane.userData.glass=true
+        root.add(pane)
+      }
       for(const p of leaves){
         const node=p.node=new T.Group()
         node.position.set(p.x,0,p.z)

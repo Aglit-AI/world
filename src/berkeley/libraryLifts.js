@@ -21,7 +21,17 @@ export function installLifts({G=localGame,T,root,wall,box,zone,plaque,inset=0,br
     wall(x+sign*1.11,low,z+d*.055,.66,high-low,.03,iron)
     box(x+sign*1.11,(low+high)/2,z-d*.145,.66,high-low,.03,iron)
    }
-   wall(x,low,z-d*2.49,2.8,high-low,.12,oak)
+   // Optional second face at the lowest landing only. The full-height
+   // shaft back stays solid everywhere above the door, including other stops.
+   if(b.rearGround){
+    const rear=car.rear=descending.at(-1)
+    wall(x,low+2.56,z-d*2.49,2.8,high-low-2.56,.12,oak)
+    for(const s of [-1,1]){
+     wall(x+s*1.09,low,z-d*2.49,.62,2.56,.12,oak)
+     parts.push({car,rear:true,s,x,y:1.27,z:z-d*2.38,w:.78,h:2.54,l:.045,color:0x867868})
+     b.rearGround.leaf(parts,car,rear,s)
+    }
+   }else wall(x,low,z-d*2.49,2.8,high-low,.12,oak)
    for(const [i,f] of descending.entries()){
     const y=f.y,next=i?descending[i-1].y:high
     box(x,(next+y+2.56)/2,z,1.56,next-y-2.56,.15,stone)
@@ -41,11 +51,18 @@ export function installLifts({G=localGame,T,root,wall,box,zone,plaque,inset=0,br
    const cabin=(u,y,v,w,h,l,color)=>parts.push({car,x:x+u,y,z:mid+v*d,w,h,l,color})
    cabin(0,-.085,0,2.78,.17,2.55,0x867868)
    cabin(0,2.65,0,2.78,.13,2.5,0xeee1c4)
-   cabin(0,1.29,-1.12,2.72,2.58,.11,oak)
-   cabin(0,1,-1.02,2.3,.065,.075,brass)
+   if(!car.rear){
+    cabin(0,1.29,-1.12,2.72,2.58,.11,oak)
+    cabin(0,1,-1.02,2.3,.065,.075,brass)
+   }
    for(const s of [-1,1]){
     cabin(1.32*s,1.29,0,.08,2.58,2.34,0xbfaa86)
     cabin(1.23*s,1,0,.07,.07,1.9,brass)
+   }
+   if(car.rear){
+    cabin(1.235,1.44,-.68,.055,.68,.34,iron)
+    for(let i=0;i<levels.length;i++)cabin(1.19,1.65-i*.14,-.68,.05,.08,.08,brass)
+    continue
    }
    cabin(.93,1.44,-1.04,.34,.68,.055,iron)
    for(let i=0;i<levels.length;i++)cabin(.93,1.65-i*.14,-.99,.08,.08,.05,brass)
@@ -56,19 +73,40 @@ export function installLifts({G=localGame,T,root,wall,box,zone,plaque,inset=0,br
  mesh.name='Public elevators'
  mesh.userData={glass:false,lightSource:false,estimated:true,detailTier:1}
  parts.forEach((p,i)=>mesh.setColorAt(i,new T.Color(p.color)))
- function draw(){
-  parts.forEach(({car:c,f,s,x,y,z,w,h,l},i)=>{
-   const shift=s?s*(.39+(!f||f===c.landing?c.open*.79:0)):0
-   pose.position.set(x+shift,y+(f?0:c.y),z+inset)
-   pose.scale.set(w,h,l);pose.updateMatrix();mesh.setMatrixAt(i,pose.matrix)
+ function draw(initial=false){
+  const attr=mesh.instanceMatrix,data=attr.array
+  let first=data.length,end=0
+  parts.forEach(({car:c,f,s,x,y,z,w,h,l,rear,travel=.79,centre=.39},i)=>{
+   const shift=s?s*(centre+((!f||f===c.landing)&&(!rear||c.rear===c.landing)?c.open*travel:0)):0
+   const tx=x+shift,ty=y+(f?0:c.y)
+   if(initial){
+    pose.position.set(tx,ty,z+inset)
+    pose.scale.set(w,h,l);pose.updateMatrix();mesh.setMatrixAt(i,pose.matrix)
+    return
+   }
+   // After assembly only door X and car Y change, in the bank's local frame.
+   const at=i*16+12
+   if(data[at]===Math.fround(tx)&&data[at+1]===Math.fround(ty))return
+   data[at]=tx;data[at+1]=ty
+   first=Math.min(first,at);end=at+2
   })
-  mesh.instanceMatrix.needsUpdate=true
+  if(!initial){
+   if(!end)return
+   // A culled bank can miss uploads. Carry forward one enclosing span.
+   for(const r of attr.updateRanges){
+    first=Math.min(first,r.start);end=Math.max(end,r.start+r.count)
+   }
+   attr.clearUpdateRanges()
+   attr.addUpdateRange(first,end-first)
+  }
+  attr.needsUpdate=true
  }
- draw();mesh.computeBoundingSphere();mesh.boundingSphere.radius+=20;root.add(mesh)
+ draw(true);mesh.computeBoundingSphere();mesh.boundingSphere.radius+=20;root.add(mesh)
  // Block the shaft at every landing except the stationary, open car.
  function bind(add){
   for(const c of cars){
    // The closed shaft remains solid between stops, including during travel.
+   if(c.rear)c.backGates=[add(c.x,c.z-c.d*2.45),add(c.x,c.b.rearGround.z)]
    c.lower=add(c.x,c.z);c.upper=add(c.x,c.z)
    c.lower.lo=base+Math.min(...c.levels.map(f=>f.y))-.2
    c.upper.top=base+Math.max(...c.levels.map(f=>f.y))+3.5
@@ -210,7 +248,7 @@ export function installLifts({G=localGame,T,root,wall,box,zone,plaque,inset=0,br
   const dt=Math.min(.06,G.time.dt||0)
   for(const c of cars){
    const dx=Math.abs(x-c.x),depth=(c.z-z)*c.d
-   const near=inside&&dx<1.48&&depth> -2.4&&depth<2.5&&(c.b.stacks==null||c.b.stacks===stacks)
+   const near=inside&&dx<1.48&&depth> -2.4&&(depth<2.5||c.rear&&depth<4.9&&Math.abs(y-c.rear.y)<1.1)&&(c.b.stacks==null||c.b.stacks===stacks)
    const within=near&&dx<1.32&&depth>.32&&depth<2.43
    // Boarding needs clear space. Once moving, the entire cabin carries its rider,
    // including the edge beside the closed gate and the rear handrail.
@@ -225,6 +263,7 @@ export function installLifts({G=localGame,T,root,wall,box,zone,plaque,inset=0,br
    const next=Math.min(1,Math.max(0,c.open+(open?1:-1)*dt*1.95))
    if(next!==c.open){
     c.open=next;dirty=true
+    if(c.backGates)for(const gate of c.backGates)gate.top=next>.93&&c.landing===c.rear?base+c.rear.y-.2:c.upper.top
     c.lower.top=next>.93?base+c.landing.y-.2:c.upper.top
     c.upper.lo=next>.93?base+c.landing.y+2.56:c.upper.top+1
    }

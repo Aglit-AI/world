@@ -26,8 +26,8 @@ export function mclaughlinLobby(origin,floor,site,yaw,pair){
   function height(x,z,y){
     const stair=circulation.surface(x,z,y);
     if(stair!=null)return stair;
-    if(x>=-13&&x<=-8.6&&z>=.25&&z<=2){
-      for(const t of turns)if(Math.abs(y-t)<1.5)return t;
+    for(const t of turns){
+      if(Math.abs(x-t.x)<=t.w/2&&Math.abs(z-t.z)<=t.d/2&&Math.abs(y-t.y)<1.5)return t.y;
     }
     return closest(y).y;
   }

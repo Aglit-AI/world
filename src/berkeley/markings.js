@@ -1,10 +1,22 @@
 import {shibuyaCrossings} from './shibuyaCrossings.js';
+import {trafficRegion} from './trafficRegions.js';
 import {stopPaint} from './roadside.js';
 
 // Keep the original polyline's distances. Tessellation points, map cells
 // and bends in a street are not places to stop a lane marking.
-export function streetNetwork(){
-  const nodes=new Map(),roads=[];
+export function streetNetwork(frame){
+  const nodes=new Map(),roads=[],regions=new Map();
+  // Resolve each half-kilometre cell once during tile decode, never per car.
+  function regionAt(path,country){
+    const [x,z]=path[path.length>>1];
+    const key=Math.floor(x/500)+','+Math.floor(z/500)+':'+(country||'');
+    let region=regions.get(key);
+    if(!region){
+      const [lat,lon]=frame?.coords(x,z)||[];
+      regions.set(key,region=trafficRegion(lat,lon,country));
+    }
+    return region;
+  }
   const key=(x,z)=>Math.round(x*20)+','+Math.round(z*20);
   function add(path,w,kind,tags,bridge){
     // Vector tiles can carry a reverse one-way as signed -1 or as a
@@ -20,7 +32,18 @@ export function streetNetwork(){
     const drivable=/^(motorway|trunk|primary|secondary|tertiary|minor)$/.test(tags.class)&&
       !/^(footway|pedestrian|cycleway|path|steps|bridleway|living_street|busway|bus_guideway|track|service)$/.test(kind)&&
       !/^(no|private|destination)$/.test(tags.motor_vehicle||tags.vehicle||tags.access);
-    const road={oneway,lanes,ramp,kind,surface,division,drivable,reverse,left:tags.driving_side==='left'};
+    const country=tags['addr:country']||tags['ISO3166-1:alpha2']||tags.country_code||tags.country||frame?.country;
+    const region=drivable&&path.length?regionAt(path,country):undefined;
+    const left=tags.driving_side==='left'||(tags.driving_side!=='right'&&!!region?.left);
+    const freeway=tags.class==='motorway'&&!ramp;
+    const posted=String(tags.maxspeed||'').match(/^(\d{1,3})\s*(mph|km\/h)?$/i);
+    const speed=posted&&+posted[1]>0?+posted[1]*(posted[2]?.toLowerCase()==='mph'?.44704:1/3.6):Infinity;
+    const cruise=Math.min(speed,ramp?12:freeway?26:tags.class==='trunk'?19:w>=12?12:w>=10?9:6);
+    const road={oneway,lanes,ramp,kind,surface,division,drivable,reverse,left,region,freeway,cruise,
+      fast:tags.class==='motorway'||tags.class==='trunk'||ramp,
+      noCycles:tags.bicycle==='no'||tags.bicycle==='private',
+      noFreight:tags.hgv==='no'||tags.hgv==='private',noBus:tags.bus==='no',
+      noMotorcycles:tags.motorcycle==='no'};
     const points=[0],joints=[],segments=[];
     for(let i=0;i<path.length;i++){
       const [x,z]=path[i];
@@ -134,6 +157,13 @@ function beforeCrossing(stop,segments){
 // Use the existing ground strokes as patch references. Neither traffic nor
 // the sidewalk generator should see the scramble as additional roads.
 export function mappedWalks(paths,frame,key,cell,roadside){
+  // Furnishing is complete. Resolve the setback once per approach so the
+  // car graph and every pavement patch use the same stop position.
+  for(const segment of paths)if(segment.stops)for(const stop of segment.stops){
+    const line=beforeCrossing(stop,paths);
+    if(line)Object.assign(stop,line);
+    else stop.unpainted=true;
+  }
   const [cx,cz]=frame.position(...shibuyaCrossings[0].points[1]);
   const [i,j]=key.split(',').map(Number);
   if(Math.max(Math.abs(cx-(i+.5)*cell),Math.abs(cz-(j+.5)*cell))>cell/2+60)return;
@@ -247,8 +277,7 @@ export function markings(strokes,band){
       const [x,z,a,b]=s,road=s.road;
       if(!road||s.deck||w<7&&!road.ramp||road.surface==='unpaved')continue;
       if(s.stops)for(const stop of s.stops){
-        const line=beforeCrossing(stop,segments);
-        if(line)stopPaint(line,band);
+        if(!stop.unpainted)stopPaint(stop,band);
       }
       if(s.crossing)crosswalk(s.crossing,band);
       const lo=s.start||0,hi=s.end??1;
@@ -265,9 +294,10 @@ export function markings(strokes,band){
           u*width,v*width,r*width,t*width,color);
       }
       if(w>7||road.ramp)for(const sign of [-1,1])stripe(sign*(w/2-.32),white,.16);
+      const center=road.region?.whiteCenter?white:yellow;
       if(road.division==='double'){
-        for(const sign of [-1,1])stripe(sign*.17,yellow,.165);
-      }else if(road.division==='yellow')stripe(0,yellow,.2);
+        for(const sign of [-1,1])stripe(sign*.17,center,.165);
+      }else if(road.division==='yellow')stripe(0,center,.2);
       // Keep each direction's lanes on its side of the centreline. An
       // odd two-way count alone doesn't tell us which side gets the extra.
       const oneWay=road.division==='white';

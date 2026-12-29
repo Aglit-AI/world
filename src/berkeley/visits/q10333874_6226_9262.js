@@ -54,14 +54,23 @@ function visit(rim,world,local,yaw,rear){
   const pieces=[],blocks=[],panes=[],seats=[],lamps=[],rails=[]
   const put=(x,z,y,w,d,h,col,a=0)=>pieces.push({x,z,y,w,d,h,col,a})
   function sheet(code,y){
-    return {building:id,id:code,floorLabel:code,revision:1,estimated:true,partial:true,y,
+    return {building:id,id:code,floorLabel:code,revision:3,estimated:true,partial:true,y,
       source,rooms:[],features:[],doors:[],links:[],footprints:[],furniture:[],mapOrigin:'generated-collision'}
   }
   const g=sheet('0',0),f=sheet('1',rise),plans=[g,f]
   const hall=6.2
-  g.rooms.push({name:'Átrio',kind:'hall',x:-hall,z:back,w:2*hall,d:-back})
+  // At grade the full landing underside is open from the centre aisle.
+  // Stop the side returns at the last riser and the inside face of the
+  // rear wall. The expanded bounding box is not a room membership test.
+  const outerEdge=axis+sw/2,rearFace=back+.12
+  const atrium={id:'atrio',name:'Átrio',kind:'hall',x:-outerEdge,z:rearFace,
+    w:2*outerEdge,d:-rearFace,labelAt:[0,-11.5],
+    visitRings:[[[-outerEdge,rearFace],[outerEdge,rearFace],[outerEdge,top],
+      [hall,top],[hall,0],[-hall,0],[-hall,top],[-outerEdge,top]]]}
+  const inAtrium=(x,z)=>z>=rearFace&&z<0&&Math.abs(x)<=(z<=top?outerEdge:hall)
+  g.rooms.push(atrium)
   f.rooms.push({name:'Patamar',kind:'hall',x:-axis-sw/2,z:back,w:2*axis+sw,d:top-back})
-  g.doors.push([0,0,2*half,0])
+  g.doors.push([0,0,2*half-.075,0])
   g.features.push({id:id+'-maua',name:'Praça Mauá',kind:'exit',publicEntry:true,outdoors:true,x:0,z:-.6,to:[]},
     {id:id+'-info',name:'Informações',kind:'service',x:0,z:-7.5,to:[]})
   function fixed(x,z,y,w,d,h,col,stair=false){
@@ -78,14 +87,15 @@ function visit(rim,world,local,yaw,rear){
     if(y-h/2<2)wall(x,z,w,.08,h,null,y-h/2)
   }
   function desk(x,z,w,d,h){
-    g.furniture.push([x,z,w,d])
-    fixed(x,z,h/2,w,d,h,white)
+    g.furniture.push([x,z,w+.06,d+.06])
+    fixed(x,z,(h+.035)/2,w+.06,d+.06,h+.035,null)
+    put(x,z,h/2,w,d,h,white)
     put(x,z,h,w+.06,d+.06,.07,wood)
     put(x,z,.13,w+.01,d+.01,.06,metal)
   }
   desk(0,-9,4.4,1.35,1.05)
   wall(0,back,2*side,.24,14)
-  put(0,back/2,-.14,2*side,-back,.28,stone)
+  put(0,back/2,-.152,2*side,-back,.28,stone)
   put(0,(back+top)/2,rise-.18,2*axis+sw,top-back,.36,white)
   fixed(0,(back+top)/2,rise-.18,2*axis+sw,top-back,.36,null,true)
   fixed(0,top,rise+.52,2*hall,.15,1.04,white)
@@ -94,6 +104,8 @@ function visit(rim,world,local,yaw,rear){
   pane(0,0,8.5,2*side,11)
   put(0,0,entryH,2*side,.2,.15,metal)
   for(const k of signs){
+    // Include the jamb faces in both the entry contact and map.
+    fixed(k*half,0,1.5,.075,.11,3,null)
     pane(k*(side+half)/2,0,1.5,side-half,3)
     for(let t=0;t<=5;t++)put(k*(half+t*(side-half)/5),0,1.5,.075,.11,3,metal)
     for(let t=0;t<=6;t++)rails.push([[0,3,-.12],[k*side*t/6,14,-.12],.17,white])
@@ -102,19 +114,54 @@ function visit(rim,world,local,yaw,rear){
     for(const [z0,z1,label] of [[-12,0,k<0?'Loja':'Guarda-volumes'],[foot,-12,k<0?'Bilheteria':'Café']]){
       const mid=(z0+z1)/2,w=side-hall
       g.rooms.push({x:k<0?-side:hall,z:z0,w,d:z1-z0,kind:'room',name:label})
-      wall(k*(hall+w/2),z0,w,.22,4.5)
+      // p.119: paired public flights behind the ground service areas.
+      // The old 7.8 m partition sealed both first treads. End at the
+      // outer stringer, leaving the full flight and return unobstructed.
+      if(z0===foot){
+        const outer=axis+sw/2
+        wall(k*(outer+side)/2,z0,side-outer,.22,4.5)
+        g.doors.push([k*axis,foot,sw-.25,0])
+        f.doors.push([k*axis,top,sw-.25,0])
+      }else wall(k*(hall+w/2),z0,w,.22,4.5)
       for(const j of signs)wall(k*hall,mid+j*((z1-z0)/4+.95),.18,(z1-z0)/2-1.9,4.5)
       g.doors.push([k*hall,mid,0,3.8])
       desk(k*11.7,mid,1.25,5,1.03)
-      for(let t=-2;t<=2;t++)put(k*13.55,mid+t,1.2,.62,.95,2.4,t%2?wood:'#c28d61')
+      // Service joinery and floor contact share the same finished depth.
+      const bank=k*13.55
+      g.furniture.push([bank,mid,.62,5])
+      fixed(bank,mid,1.2,.62,5,2.4,null)
+      put(bank+k*.27,mid,1.2,.08,5,2.4,wood)
+      for(let t=-2;t<=2;t++){
+        const z=mid+t
+        put(bank,z-.48,1.2,.62,.04,2.4,white)
+        for(let j=0;j<4;j++){
+          const y=.6*j
+          put(bank,z,y+.025,.62,.98,.05,wood)
+          if(label==='Guarda-volumes'){
+            put(bank-k*.26,z,y+.32,.06,.928,.522,j%2?stone:white)
+            put(bank-k*.30,z+.32,y+.33,.02,.08,.09,metal)
+          }else if(label==='Loja'){
+            for(let q=-1;q<=1;q++){
+              put(bank-k*.08,z+.29*q,y+.23,.19,.235,.36,
+                [metal,'#af5f42','#668781'][(j+q+4)%3])
+              put(bank-k*.18,z+.29*q,y+.31,.012,.17,.03,white)
+            }
+          }else put(bank,z,y+.285,.56,.935,.47,j%2?wood:stone)
+        }
+      }
+      put(bank,mid,2.37,.62,5,.06,white)
       lamps.push([k*9,4.26,mid])
     }
     put(k*(side+hall)/2,foot/2,4.62,side-hall,-foot,.24,white)
     wall(k*(side+axis+sw/2)/2,(foot+back)/2,side-axis-sw/2,foot-back,14)
     for(const z of [-14,-18]){
-      seats.push([k*3.8,z,k*Math.PI/2])
+      seats.push([k*3.8,z,-k*Math.PI/2])
       g.furniture.push([k*3.8,z,.64,2.78])
       fixed(k*3.8,z,.26,.64,2.78,.52,null)
+      // Inward-facing backless seats, standard bench anchor at finished floor.
+      for(const end of signs)put(k*3.8,z+end*1.03,.215,.49,.16,.43,white)
+      put(k*3.8,z,.455,.64,2.78,.05,metal)
+      for(let j=-2;j<=2;j++)put(k*3.8+j*.13,z,.50,.12,2.78,.04,wood)
     }
     const x=k*axis,connectionId=id+'-escada-'+(k<0?'oeste':'leste')
     for(const level of plans){
@@ -127,19 +174,32 @@ function visit(rim,world,local,yaw,rear){
       g.footprints.push({kind:'step',points:[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>[x+a*sw/2,z+b*run/2])})
       fixed(x,z,h/2,sw,run,h,stone,true)
       put(x,z+run/2-.024,h+.004,sw,.048,.008,metal)
-      if(i%3===0)put(x-k*(sw/2-.08),z,h+.5,.055,.055,1,metal)
+      for(const j of signs){
+        const u=x+j*(sw/2-.08)
+        // Continuous white cheeks, anchored to each tread up to the rail.
+        put(u,z,h+.37,.09,run,.74,white)
+        const hand=1.05-rise/(2*n)
+        put(u,z,h+(.74+hand)/2,.052,.052,hand-.74,metal)
+        fixed(u,z,h+.5,.09,run,1.04,null)
+      }
     }
     for(const j of signs){
       const u=x+j*(sw/2-.08)
       rails.push([[u,1.05,foot],[u,rise+1.05,top],.075,metal])
-      for(let t=0;t<10;t++)fixed(u,foot-(t+.5)*run*3,(t+.5)*rise/10+.51,.09,run*3,1.08,null)
+      for(const [sheet,z] of [[g,foot],[f,top]]){
+        const end=sheet===g?top:top+.36
+        sheet.footprints.push({kind:'partition',points:[[u-.045,z],[u+.045,z],[u+.045,end],[u-.045,end]]})
+      }
     }
     for(const z of [-4,-11,-18,-25,-32,-37]){
-      rails.push([[k*hall,4.6,z],[k*3,13.9,z],.55,white])
+      // The last two ribs previously sprang below the upper walking plane.
+      const spring=z<=foot?rise+2.85:4.6
+      rails.push([[k*hall,spring,z],[k*3,13.9,z],.55,white])
       lamps.push([k*3,13.68,z])
     }
   }
 
+  for(const k of signs)lamps.push([k*axis,rise+3.6,top-2.4])
   // Close the unsurveyed rear volume well behind the visitor circuit.
   for(const k of signs)wall(k*side,(rear+back)/2,.24,back-rear,14)
   wall(0,rear,2*side,.26,14)
@@ -152,6 +212,7 @@ function visit(rim,world,local,yaw,rear){
   const leaves=signs.map(k=>({k,x:k*half/2}))
   let ground,offset,base,slide=0,last=0
   function sync(l){
+    l.row[0]=l.x
     if(l.group)l.group.position.x=l.x
     if(l.hit){
       const [x,z]=world(l.x,.11)
@@ -172,10 +233,25 @@ function visit(rim,world,local,yaw,rear){
     }
   }
   const apron=14
+  // Shared finish at the glass and apron. Follow district.quad's a-c
+  // diagonal on the plaza, including the final row meeting raw grade.
+  const heights=new Map()
+  function corner(x,z){
+    if(z<=0)return base
+    const key=z*32+x
+    if(heights.has(key))return heights.get(key)
+    const soil=ground(...world(x,z))
+    const mix=Math.min(1,Math.max((z-1)/(apron-1),(Math.abs(x)-4)/10))
+    const y=Math.max(soil,base+(soil-base)*mix)
+    heights.set(key,y)
+    return y
+  }
   function level(x,z){
     if(z<=0)return base
-    const mix=Math.min(1,Math.max(z/apron,(Math.abs(x)-4)/10))
-    return base+(ground(...world(x,z))-base)*mix
+    const i=Math.min(side-1,Math.floor(x)),j=Math.min(apron-1,Math.floor(z))
+    const u=x-i,v=z-j,a=corner(i,j),c=corner(i+1,j+1)
+    return v>=u?(1-v)*a+(v-u)*corner(i,j+1)+u*c:
+      (1-u)*a+(u-v)*corner(i+1,j)+v*c
   }
   function tread(x,z){
     if(Math.abs(Math.abs(x)-axis)>sw/2||z>foot||z<=top)return
@@ -184,15 +260,16 @@ function visit(rim,world,local,yaw,rear){
   const deck=(x,z)=>z<=top&&z>=back&&Math.abs(x)<=axis+sw/2
   const low=blocks.filter(p=>!p.stair&&p.y-p.h/2<1.85)
   const obstacles=blocks.filter(p=>p.z>=back-.01).map(p=>[p.x,p.y-p.h/2,p.z,p.w,p.h,p.d])
-  // Static reachability uses the fully retracted pose. Live contacts follow sync().
-  for(const k of signs)obstacles.push([k*(1.5*half+.05),0,.11,half,entryH,.08])
+  const opened=obstacles.concat(signs.map(k=>[k*(1.5*half+.05),0,.11,half,entryH,.08]))
+  for(const l of leaves)obstacles.push(l.row=[l.x,0,.11,half,entryH,.08])
+  const reviewObstacles=()=>leaves.every(l=>l.hit&&l.group)?opened:obstacles
   const corners=signs.flatMap(k=>[world(k*side,0),world(k*side,back)])
   const xs=corners.map(p=>p[0]),zs=corners.map(p=>p[1])
   const floorMapBounds={minX:Math.min(...xs),maxX:Math.max(...xs),minZ:Math.min(...zs),maxZ:Math.max(...zs)}
   return {id,door,entryId:id+'-maua',approach:11,pitch:-.045,floorMapBounds,
     wall(){},roof(){return true},splitContact:()=>true,tickEntry:tick,
     components:[{id:'maua-glass',glass:true,lightSource:false},...lamps.map((position,i)=>({
-      id:'lamp-'+i,glass:false,lightSource:true,light:{kind:'lamp',position,floorId:'0',
+      id:'lamp-'+i,glass:false,lightSource:true,light:{kind:'lamp',position,floorId:position[2]<top?'1':'0',
         color:'#fff1da',control:'always',groupId:id}}))],
     paved(px,pz,pad=0){
       const [x,z]=local(px,pz)
@@ -210,12 +287,14 @@ function visit(rim,world,local,yaw,rear){
       const [x,z]=local(px,pz)
       if(Math.abs(x)>side||z<back||z>apron)return
       tick()
+      // Solid risers have no lower passage. Two treads per frame used to
+      // drop the walker to grade when the old .22 height gate failed.
+      // Under the landing keep the ground route distinct.
+      const h=tread(x,z)
+      if(h!=null)return base+h
       const p=G.player?.pos
-      if(p&&offset&&Math.hypot(px+offset.x-p.x,pz+offset.z-p.z)<1.2){
-        const feet=p.y-offset.y-base,h=tread(x,z)
-        if(h!=null&&Math.abs(feet-h)<.22)return base+h
-        if(deck(x,z)&&Math.abs(feet-rise)<.22)return base+rise
-      }
+      if(deck(x,z)&&p&&offset&&p.y-offset.y-base>=rise-.38&&
+        Math.hypot(px+offset.x-p.x,pz+offset.z-p.z)<1.2)return base+rise
       return level(x,z)
     },
     mapAt(px,pz,y){
@@ -226,9 +305,10 @@ function visit(rim,world,local,yaw,rear){
       if(h!=null&&Math.abs(feet-h)>.6)return
       const plan=deck(x,z)&&feet>=rise-.2?f:g
       if(plan===g&&h==null&&feet>4.42)return
-      const room=plan.rooms.find(r=>x>=r.x&&x<=r.x+r.w&&z>=r.z&&z<=r.z+r.d)
+      const room=plan.rooms.find(r=>r===atrium?inAtrium(x,z):
+        x>=r.x&&x<=r.x+r.w&&z>=r.z&&z<=r.z+r.d)
       if(!room&&h==null)return
-      return {name,plans,id:plan.id,x,z,room:h!=null?'Escada':room.name,planAngle:-yaw,obstacles,outline:true}
+      return {name,plans,id:plan.id,x,z,room:h!=null?'Escada':room.name,planAngle:-yaw,obstacles,reviewObstacles,outline:true}
     },
     interior(b,ctx){
       ground=ctx.ground;offset=ctx.offset
@@ -237,6 +317,8 @@ function visit(rim,world,local,yaw,rear){
         const h=ground(...world(i*2,back*j/20))
         if(Number.isFinite(h))high=Math.max(h,high)
       }
+      for(let i=-4;i<=4;i++)high=Math.max(high,ground(...world(i,1)))
+      heights.clear()
       base=high+.09
       if(!ctx.store)return
       for(const p of blocks){
@@ -263,7 +345,7 @@ function visit(rim,world,local,yaw,rear){
         const [u,v]=world(x,z)
         return [u,y0+y,v]
       }
-      const tile=(x,z)=>pt(x,(ground?level(x,z)-y0:0)+.012,z)
+      const tile=(x,z)=>pt(x,ground?corner(x,z)-y0:0,z)
       for(let i=-side;i<side;i++)for(let j=back;j<apron;j++){
         const col=j<0?((i+j)%2?'#eeeae1':'#ebe6dd'):((i+j)%2?'#bbb7ae':'#b5b2ab')
         quad(tile(i,j),tile(i,j+1),tile(i+1,j+1),tile(i+1,j),col)
@@ -331,9 +413,10 @@ function visit(rim,world,local,yaw,rear){
         const [u,v]=world(x,z)
         addBench(parent,new T.Matrix4().makeRotationY(yaw+a).setPosition(u,y0,v),offset)
       }
-      for(const [x,y,z] of [[-9,4.1,-6],[9,4.1,-17.5],[3,13.5,-11],[-3,13.5,-32]]){
+      for(const [x,y,z] of lamps){
+        if(y>10&&!(x===3&&z===-11||x===-3&&z===-32))continue
         const light=new T.PointLight(0xfff1da,y>6?95:20,y>6?18:8,2)
-        light.position.set(x,y,z);root.add(light)
+        light.position.set(x,y-.085,z);root.add(light)
       }
       return true
     }

@@ -13,7 +13,10 @@
 // OpenFreeMap 20261220 z14 2814/6536. Paths terminate at 1837,3513
 // and 1774,3512. Only these two edges of the outer ring are opened.
 // Door swing, offsets, furniture, lighting and grades estimated. No measured
-// height from the tile. No claim for gallery wings, stairs, basement or pond.
+// height from the tile. Main level south opening per visitor map p1.
+// https://www.nortonsimon.org/learn/adults/impressions/a-look-back-at-whistlers-mother
+// https://heysocal.com/2025/05/08/norton-simon-museum-gets-facelift-as-it-marks-50th-anniversary/
+// First 19th-century room only. No lateral wings, stairs, basement or pond.
 // Section relative to main FFL: slab -.22 to 0, both landings flush at 0.
 // Wall finish 0 to soffit +3.65, lid .18 thick. No raised sill, separate
 // stair trim or overlapping porch deck. Other wings keep district roof.
@@ -59,18 +62,21 @@ export function apply(data,frame,key,i,j){
     return true
   }
   const local=(X,Z)=>[X-ox,Z-oz]
-  const hall=(x,z)=>Math.abs(x)<=D&&Math.abs(z)<=W
+  const Gx=8.8,endZ=23,opening=4.7,seatZ=15
+  const south=(x,z)=>z>=W&&z<=endZ&&Math.abs(x)<=Gx
+  const hall=(x,z)=>(Math.abs(x)<=D&&Math.abs(z)<=W)||south(x,z)
   const flat=(x,z)=>hall(x,z)||(Math.abs(x)<=A&&Math.abs(z)<=P)
   const paved=(x,z)=>flat(x,z)||(Math.abs(x)<=run(Math.sign(x))&&Math.abs(z)<=1.65)
   const doors=sides.map(k=>({x:ox+k*D,z:oz,length:2*half,normal:k*Math.PI/2,primary:k>0,
     glazedEntry:true,thresholdDepth:A-D,id:id+(k>0?'-main':'-garden')}))
   const door=doors[0],entryId=door.id
   const room={id:'entrance',name:'Entrance Gallery',kind:'hall',x:-D,z:-W,w:2*D,d:2*W}
+  const gallery={id:'nineteenth',name:'19th Century',kind:'gallery',x:-Gx,z:W,w:Gx*2,d:endZ-W}
   const footprints=[],obstacles=[],contacts=[],pieces=[]
-  const plan={building:id,id:'1',floorLabel:'Main level',revision:1,y:0,partial:true,estimated:true,
+  const plan={building:id,id:'1',floorLabel:'Main level',revision:2,y:0,partial:true,estimated:true,
     source:'https://www.nortonsimon.org/assets/Gallery/2021_VisitorMap.pdf',
-    rooms:[room],footprints,windows:[],furniture:[],links:[],
-    doors:sides.map(k=>[k*D,0,0,2*half]),
+    rooms:[room,gallery],footprints,windows:[],furniture:[],links:[],
+    doors:[...sides.map(k=>[k*D,0,0,2*half]),[0,W,2*opening,0]],
     features:[...sides.map((k,n)=>({id:doors[n].id,x:k*D,z:0,name:k>0?'Main Entrance':'Sculpture Garden',
       kind:'exit',publicEntry:true,outdoors:true,to:[]})),
       ...sides.map(k=>({id:id+'-desk'+k,x:8,z:k*5.2,name:k>0?'Information':'Admissions',kind:'service',to:[]}))]}
@@ -80,14 +86,26 @@ export function apply(data,frame,key,i,j){
     pieces.push(p)
     if(!hit)return
     contacts.push(p)
-    const l=Math.max(-D,x-w/2),r=Math.min(D,x+w/2),t=Math.max(-W,z-d/2),b=Math.min(W,z+d/2)
+    const l=Math.max(-D,x-w/2),r=Math.min(D,x+w/2),t=Math.max(-W,z-d/2),b=Math.min(endZ,z+d/2)
     if(l>=r||t>=b||y-h/2>2)return
     obstacles.push([x,0,z,w,h,d])
     footprints.push({kind:h>2?'partition':'furniture',points:[[l,t],[r,t],[r,b],[l,b]]})
   }
   const lamps=[]
+  const plaster='#bab9b4',oak='#926646'
+  add(0,H/2,-W+.08,2*D,H,.16,cream,true)
+  // The central opening is continuous at floor level under a single header.
+  add(0,H-.29,W-.08,2*opening,.58,.16,cream,true)
+  add(0,H/2,endZ-.08,2*Gx,H,.16,plaster,true)
+  add(0,.22,seatZ,2.78,.44,.52,oak,true)
+  add(0,.46,seatZ,2.78,.04,.52,'#b08760')
   for(const k of sides){
-    add(0,H/2,k*(W-.08),2*D,H,.16,cream,true)
+    add(k*(D+opening)/2,H/2,W-.08,D-opening,H,.16,cream,true)
+    const depth=endZ-W-.16
+    add(k*(Gx-.08),H/2,W+depth/2,.16,H,depth,plaster,true)
+    add(k*(Gx-.18),.065,W+depth/2,.04,.13,depth,oak)
+    add(k*5.4,H-.06,seatZ,.07,.12,12,bronze)
+    for(const z of [10,12.5,15,17.5,20])lamps.push([k*5.4,H-.22,z])
     add(8,.47,k*5.2,5,.94,.85,'#d0b494',true)
     add(8,.99,k*5.2,5.1,.1,.95,cream)
     for(const x of [6.5,9.5]){
@@ -102,6 +120,7 @@ export function apply(data,frame,key,i,j){
       // Continuous collision for fixed lights. The central pair moves independently.
       const width=P-half
       contacts.push({x:k*D,y:H/2,z:s*(P+half)/2,w:.1,h:H,d:width})
+      obstacles.push([k*D,0,s*(P+half)/2,.1,H,width])
       plan.windows.push([k*D,s*(P+half)/2,0,width])
       if(k===1){
         add(14.25,.22,s*3.12,.55,.44,2.1,'#bda997',true)
@@ -152,7 +171,7 @@ export function apply(data,frame,key,i,j){
   // .04 above local terrain. Sill and landing share FFL = west grade + .16.
   const toe=k=>ground(ox+k*run(k),oz)+.04
   const grade=(k,d)=>floor+(toe(k)-floor)*(d-A)/(run(k)-A)
-  const bands=[[-D,D,-W,W],[D,A,-P,P],[-A,-D,-P,P]]
+  const bands=[[-D,D,-W,W],[D,A,-P,P],[-A,-D,-P,P],[-Gx,Gx,W,endZ]]
   function interior(b,{ground:g,store,offset,solid}){
     ground=g;floor=g(ox-A,oz)+.16
     if(!store)return
@@ -163,8 +182,8 @@ export function apply(data,frame,key,i,j){
     }
     for(const p of contacts)put(p.x,p.z,p.w,p.d,floor+p.y-p.h/2,floor+p.y+p.h/2,'wall')
     for(const [l,r,t,b] of bands){
-      put((l+r)/2,0,r-l,b-t,floor-.22,floor,'smooth')
-      put((l+r)/2,0,r-l,b-t,floor+H,floor+H+.18,'wall')
+      put((l+r)/2,(t+b)/2,r-l,b-t,floor-.22,floor,'smooth')
+      put((l+r)/2,(t+b)/2,r-l,b-t,floor+H,floor+H+.18,'wall')
     }
     for(const k of sides){
       const y=toe(k)
@@ -193,8 +212,9 @@ export function apply(data,frame,key,i,j){
     const root=new T.Group()
     root.position.set(ox,floor,oz);parent.add(root)
     const covers=G.sys.rainCovers??=new Map()
-    covers.set(root,bands.map(([l,r,t,b])=>({x:(l+r)/2,z:0,w:r-l,t:b-t,bottom:-.22,top:H+.18})))
+    covers.set(root,bands.map(([l,r,t,b])=>({x:(l+r)/2,z:(t+b)/2,w:r-l,t:b-t,bottom:-.22,top:H+.18})))
     const release=bindVisitSlab(ground,parent,[ox,oz,1,0],[bands[0],[-A,A,-P,P]])
+    const releaseGallery=bindVisitSlab(ground,parent,[ox,oz,1,0],[[-Gx,Gx,-endZ,-W]])
     for(const p of pieces)box(ox+p.x,floor+p.y,oz+p.z,p.w,p.h,p.d,0,p.color)
     function paving(l,r,t,b,nx,nz,y,palette){
       const point=(i,j)=>{
@@ -210,9 +230,16 @@ export function apply(data,frame,key,i,j){
       // Slab soffit, top finish and exposed edges meet at their boundaries.
       const L=ox+l,R=ox+r,N=oz+t,S=oz+b,y=floor-.22
       quad([L,y,N],[R,y,N],[R,y,S],[L,y,S],clay)
-      paving(l,r,t,b,l===-D?24:3,l===-D?14:8,()=>floor,l===-D?limestone:pavingStone)
-      box((L+R)/2,floor+H+.09,oz,r-l,.18,b-t,0,cream)
-      for(const z of [N,S])face([L,z],[R,z],y,floor,clay)
+      if(t===W)paving(l,r,t,b,8,64,()=>floor,['#b38a65','#bb936e','#c39d78','#ba906b','#bd9670'])
+      else paving(l,r,t,b,l===-D?24:3,l===-D?14:8,()=>floor,l===-D?limestone:pavingStone)
+      box((L+R)/2,floor+H+.09,(N+S)/2,r-l,.18,b-t,0,cream)
+      for(const z of [N,S]){
+        if(z!==oz+W)face([L,z],[R,z],y,floor,clay)
+        else if(l===-D){
+          face([L,z],[ox-Gx,z],y,floor,clay)
+          face([ox+Gx,z],[R,z],y,floor,clay)
+        }
+      }
     }
     for(const k of sides){
       paving(Math.min(k*A,k*run(k)),Math.max(k*A,k*run(k)),-1.65,1.65,k>0?18:1,3,
@@ -226,10 +253,22 @@ export function apply(data,frame,key,i,j){
       addBench(parent,new T.Matrix4().makeRotationY(-Math.PI/2)
         .scale(new T.Vector3(2.1/2.78,1,1)).setPosition(ox+14.25,floor,oz+k*3.12),origin)
     }
+    addBench(parent,new T.Matrix4().setPosition(ox,floor,oz+seatZ),origin)
     const cube=new T.BoxGeometry()
     const pane=new T.MeshStandardMaterial({color:0xa7c6c6,roughness:.16,opacity:.26,transparent:true,depthWrite:false})
     const trim=new T.MeshStandardMaterial({color:bronze,metalness:.48,roughness:.34})
     const bulb=new T.MeshLambertMaterial({color:0xfff4de,emissive:0xffe9c2})
+    // Translucent-looking ceiling diffusers, not apertures through the roof.
+    const opal=new T.MeshLambertMaterial({color:0xfffcf4})
+    const diffuser=new T.CircleGeometry(1,48)
+    for(const z of [0,seatZ]){
+      const disk=new T.Mesh(diffuser,opal)
+      disk.rotation.x=Math.PI/2
+      disk.scale.setScalar(z===0?2.52:3.45)
+      disk.position.set(0,H-.012,z)
+      disk.userData.glass=false;disk.userData.lightSource=false
+      root.add(disk)
+    }
     function part(group,x,y,z,w,h,d,mat){
       const mesh=new T.Mesh(cube,mat)
       mesh.position.set(x,y,z);mesh.scale.set(w,h,d)
@@ -259,7 +298,7 @@ export function apply(data,frame,key,i,j){
       const mount=Math.abs(x)>D?.13:.1
       part(root,x,y+mount/2,z,.17,mount,.17,trim)
       part(root,x,y-.015,z,.14,.03,.14,bulb)
-      if(x===0||Math.abs(x)>D){
+      if(x===0||Math.abs(x)>D||z===seatZ){
         const light=new T.PointLight(0xffeed7,6,5,2)
         light.position.set(x,y-.09,z);light.userData.lightSource=true;light.userData.glass=false
         root.add(light)
@@ -267,7 +306,7 @@ export function apply(data,frame,key,i,j){
     }
     cube.addEventListener('dispose',function dispose(){
       cube.removeEventListener('dispose',dispose)
-      covers.delete(root);release?.()
+      covers.delete(root);release?.();releaseGallery?.();diffuser.dispose();opal.dispose()
       for(const l of leaves)if(l.mesh?.parent===root)l.mesh=null
       for(const m of [pane,trim,bulb])m.dispose()
     })
@@ -304,7 +343,7 @@ export function apply(data,frame,key,i,j){
     mapAt(X,Z,h){
       const [x,z]=local(X,Z)
       if(floor==null||!hall(x,z)||Math.abs(x)>=D||Math.abs(h+ground(door.x,door.z)-floor)>1.4)return
-      return {id:'1',name,room:room.name,x,z,plans,planAngle:0,obstacles,reviewObstacles,outline:true}
+      return {id:'1',name,room:south(x,z)?gallery.name:room.name,x,z,plans,planAngle:0,obstacles,reviewObstacles,outline:true}
     }}
   Object.assign(b,handmade,{name,anchor:door,campusArt:art,height:5.55,levels:2,shape:'flat',
     pitched:false,unknown:false,colour:clay,tile:silver})

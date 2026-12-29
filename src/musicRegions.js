@@ -66,6 +66,7 @@ function separation(lat, lon, other) {
 const threshold = metres => Math.sin(metres / (2 * earth)) ** 2;
 // Exclusions belong to sites, never to a recording shared by other places.
 const pinOnly = new Set([
+  'Huzhou · Qiusong Hall',
   "North Gate Hall, Berkeley",
   "Pier 14, San Francisco",
   "SFMOMA, San Francisco",
@@ -174,6 +175,7 @@ const districts = [
   ['chalk-on-the-steps',48.8865,2.3408,990,820,'montmartre|clignancourt'],
   ['the-rehearsal-room',48.87198,2.3316,760,630,'opéra|opera|chaussée-d’antin|chaussée-d\'antin'],
   ['blue-tile-shadows',38.7111,-9.1295,640,580,'alfama|são vicente'],
+  ['ink-on-water',30.860861,120.103269,68,65,'qiusong hall|虬松堂'],
   ['ink-on-water',30.25,120.14,2150,2750,'west lake|xihu|西湖|西湖风景名胜区'],
   ['ink-on-water',31.3207,120.632,1600,1660,'pingjiang|pingjiang road|平江街道|平江历史街区'],
   ['ink-on-water',31.316,120.596,1320,1030,'liuyuan|留园街道|shantang'],

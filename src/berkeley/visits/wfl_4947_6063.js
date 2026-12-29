@@ -50,9 +50,14 @@ export function apply(data,frame,key,i,j){
  // showed a single mounted shell and the walker at the right fixed light.
  const clear=2.4,post=.32,bay=4,outer=bay+post
  const door={x:X,z:Z,normal:angle,width:clear,length:clear,primary:true}
- const rooms=[],doors=[[0,0,clear,0],[0,-7,5,0],[7,-14,0,2.4]],furniture=[],obstacles=[],windows=[]
- const features=[{kind:'exit',name:'Parking plaza',publicEntry:true,outdoors:true,x:0,z:0,to:[]}]
- const plan={building:id,id:'1',floorLabel:'First floor',revision:1,y:0,partial:true,estimated:true,
+ // Plan openings follow the moving track. Only the fixed panes enter
+ // the partition list. The foyer throat is an open passage.
+ const track=.065,portals=[{x:0,z:-.14,side:false},{x:7,z:-14,side:true}]
+ const axis=(p,a,t)=>p.side?[p.x+t,p.z+a]:[p.x+a,p.z+t]
+ const opening=p=>[...axis(p,0,track),p.side?0:clear,p.side?clear:0]
+ const rooms=[],doors=[opening(portals[0]),[0,-7,5,0],opening(portals[1])],furniture=[],obstacles=[],windows=[]
+ const features=[{kind:'exit',name:'Parking plaza',publicEntry:true,outdoors:true,x:doors[0][0],z:doors[0][1],to:[]}]
+ const plan={building:id,id:'1',floorLabel:'First floor',revision:2,y:0,partial:true,estimated:true,
    source,rooms,doors,windows,features,furniture,footprints:[]}
  const pieces=[],panes=[],solids=[],lamps=[],seats=[]
  const piece=(x,z,y,w,d,h,color)=>pieces.push({x,z,y,w,d,h,color})
@@ -105,10 +110,9 @@ export function apply(data,frame,key,i,j){
  wall(14.5,-8.91,15,.18);wall(14.5,-25.09,15,.18);wall(22.09,-17,.18,16)
  wall(7,-9,.18,4);wall(7,-21,.18,8)
  // Two pairs of leaves. Fixed lights have their own parallel tracks.
- const portals=[{x:0,z:-.14,side:false},{x:7,z:-14,side:true}]
  const leaves=[]
  for(const p of portals){
-   const at=(a,t)=>p.side?[p.x+t,p.z+a]:[p.x+a,p.z+t]
+   const at=(a,t)=>axis(p,a,t)
    const panel=(a,t,y,w,d,h,color)=>piece(...at(a,t),y,p.side?d:w,p.side?w:d,h,color)
    const half=p.side?3:bay
    panel(0,0,3.31,half*2,.22,.98,oak)
@@ -117,10 +121,12 @@ export function apply(data,frame,key,i,j){
      const span=half-clear/2,mid=k*(clear+span)/2
      const [a,b]=at(mid,-.08)
      panes.push([a,b,p.side?.028:span,p.side?span:.028])
-     body(a,b,p.side?.09:span,p.side?span:.13,2.69)
+     body(a,b,p.side?.13:span,p.side?span:.13,2.69)
      for(const q of [1.24,half-.05])panel(k*q,-.08,1.345,.08,.13,2.69,wood)
      panel(mid,-.08,.08,span,.13,.16,wood)
-     if(!p.side)windows.push({x:a,z:0,width:span})
+     // Contrast strips sit on the fixed glass only, clear of the moving track.
+     if(p.side)for(const y of [.84,1.24])panel(mid,-.061,y,span-.18,.008,.038,ivory)
+     if(!p.side)windows.push({x:a,z:b,width:span})
      leaves.push({p,k,at,slide:0,group:null,hit:null})
    }
  }
@@ -143,11 +149,37 @@ export function apply(data,frame,key,i,j){
  for(const a of [11,17]){
    body(a,-10.4,2.2,.7,.45,'#b66a42','furniture')
    piece(a,-10.09,.71,2.2,.08,.52,oak)
-   seats.push([a,-10.4])
+   seats.push([a,-10.4,2.2,.45])
  }
  body(13,-17,2.4,1,.67,oak,'furniture')
  for(const a of [12.3,13.1,13.65])piece(a,-17,.701,.36,.28,.062,a===13.1?blue:ivory)
- for(const [a,b] of [[0,-3],[0,-10],[2,-15],[10,-14],[16,-14],[14,-21]]){
+ // WFL 2021 renovation, children's interactive play photograph.
+ // Fit a play counter and two round upholstered stools inside the existing
+ // room. Keep the east-west door aisle and both faces of the stacks clear.
+ const playX=10,playZ=-19,pods=[]
+ body(playX,playZ,2.18,1.04,.65,null,'furniture')
+ for(const k of sides){
+   piece(playX+k*.89,playZ,.29,.09,.84,.58,oak)
+   piece(playX+k*.89,playZ+.43,.29,.09,.026,.58,wood)
+ }
+ piece(playX,playZ-.32,.32,1.69,.08,.38,oak)
+ piece(playX,playZ,.615,2.18,1.04,.07,oak)
+ piece(playX,playZ,.656,2,.88,.012,'#9cb65a')
+ // Raised building plates and a sample construction, no fixed artwork.
+ for(const k of sides){
+   const x=playX+k*.48
+   piece(x,playZ,.677,.76,.62,.03,'#668944')
+   for(let j=0;j<3;j++)piece(x+k*(j-1)*.18,playZ,.742+j*.1,.36-j*.06,.24,.1,
+     ['#e1a22b',blue,'#b94637'][j])
+ }
+ for(const k of sides){
+   const x=playX+k*.59,z=playZ+1.1,w=.64,h=.42
+   body(x,z,w,w,h,null,'furniture')
+   seats.push([x,z,w,h])
+   pods.push({x,z,w,h,color:k<0?0x297fb7:0xe6812b})
+ }
+ features.push({kind:'service',name:'Play table',x:playX,z:playZ+2.2,to:[]})
+ for(const [a,b] of [[0,-3],[0,-10],[2,-15],[10,-14],[16,-14],[14,-21],[playX,playZ]]){
    piece(a,b,H-.04,.86,.44,.08,wood);lamps.push([a,H-.09,b])
  }
  const plaza=(x,z)=>Math.abs(x)<=4&&z>=0&&z<=8
@@ -157,7 +189,7 @@ export function apply(data,frame,key,i,j){
  }
  let floor,origin,ground,last=0,grid,initialized=false
  function sync(l){
-   const [a,b]=l.at(l.k*(.6+1.31*l.slide),.065)
+   const [a,b]=l.at(l.k*(clear/4+(clear/2+.11)*l.slide),track)
    l.x=a;l.z=b
    if(l.group)l.group.position.set(a,0,b)
    if(l.hit){
@@ -215,7 +247,7 @@ export function apply(data,frame,key,i,j){
    mapAt(p,q,y){
      if(floor==null)return
      const [a,b]=local(p,q),r=locate(a,b),feet=y+ground(X,Z)-floor
-     if(!r||b>-.14||feet<-.55||feet>2.65)return
+     if(!r||b>doors[0][1]||feet<-.55||feet>2.65)return
      return {name,plans:[plan],id:'1',room:r.name,x:a,z:b,planAngle:-angle,obstacles,outline:true}
    },
    interior(b,ctx){
@@ -320,6 +352,22 @@ export function apply(data,frame,key,i,j){
        Object.assign(obj.userData,{componentId:obj.name,estimated:true,glass:m===glass,lightSource:m===glow})
        return obj
      }
+     const drum=new T.CylinderGeometry(.5,.5,1,24)
+     const cloth=new T.MeshLambertMaterial({color:0xffffff})
+     const stools=new T.InstancedMesh(drum,cloth,pods.length*3)
+     pods.forEach(({x,z,w,h,color},i)=>{
+       // Shared height with the seat prompt. A dark recessed foot and
+       // welt separate the upholstered cushion from the body.
+       const layer=(j,y,r,t,tint)=>{
+         stools.setMatrixAt(i*3+j,new T.Matrix4().makeScale(r,t,r).setPosition(x,y,z))
+         stools.setColorAt(i*3+j,new T.Color(tint))
+       }
+       layer(0,.03,w-.09,.06,0x403933)
+       layer(1,h/2,w,h-.12,color)
+       layer(2,h-.03,w-.014,.06,color)
+     })
+     Object.assign(stools.userData,{componentId:id+'/play-seats',glass:false,lightSource:false})
+     root.add(stools)
      panes.forEach(([a,b,w,d],n)=>mesh(root,a,1.345,b,w,2.69,d,glass,'fixed-'+n))
      leaves.forEach((l,n)=>{
        const g=l.group=new T.Group()
@@ -332,8 +380,9 @@ export function apply(data,frame,key,i,j){
      })
      lamps.forEach(([a,h,b],n)=>{
        mesh(root,a,h,b,.78,.02,.38,glow,'light-'+n)
-       if(n===0||n===2||n===4){
-         const light=new T.PointLight(0xffe7bf,19,10,2)
+       if(n===0||n===2||n===4||n===6){
+         const light=new T.PointLight(0xffe7bf,n===6?14:19,n===6?6:10,2)
+         Object.assign(light.userData,{componentId:id+'/light-'+n,glass:false,lightSource:true})
          light.position.set(a,h-.13,b);root.add(light)
        }
      })
@@ -342,15 +391,22 @@ export function apply(data,frame,key,i,j){
          const p=G.player?.pos
          return !!p&&Math.abs(p.y-origin.y-y)<1.1&&locate(...local(p.x-origin.x,p.z-origin.z))===rooms[2]
        }}
-       for(const [a,b] of seats){
+       const playArea={get inside(){
+         if(!room.inside)return false
+         const p=G.player.pos
+         return local(p.x-origin.x,p.z-origin.z)[1]>=playZ+.75
+       }}
+       for(const [a,b,w,h] of seats){
          const [x,z]=world(a,b)
          addBench(parent,new T.Matrix4().makeRotationY(angle+Math.PI)
-           .scale(new T.Vector3(2.2/2.78,.45/.52,1)).setPosition(x,y,z),origin,room)
+           .scale(new T.Vector3(w/2.78,h/.52,1)).setPosition(x,y,z),origin,b<playZ+2?playArea:room)
        }
      }
      parent.addEventListener('removed',function release(){
        parent.removeEventListener('removed',release)
        covers.delete(root)
+       stools.dispose();cloth.dispose();drum.dispose()
+       for(const child of root.children)if(child.isLight)child.dispose?.()
        unit.dispose();glass.dispose();rail.dispose();glow.dispose()
      })
      return true

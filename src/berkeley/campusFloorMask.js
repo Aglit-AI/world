@@ -85,7 +85,16 @@ function durantCut(localXZ,shader){
     if(${spans.join(' || ')}) discard;
   }`;
 }
+// The clinic registers the same footprint used by its permanent floor.
+const clinic={x:0,z:0,nx:0,nz:0,half:0,depth:0};
+export function clinicSlab(x,z,nx,nz,half,depth){
+  Object.assign(clinic,{x,z,nx,nz,half,depth});
+}
 export function belowFloor(x,z){
+  if(clinic.half&&Math.abs(x-clinic.x)<12&&Math.abs(z-clinic.z)<12){
+    const a=x-clinic.x,b=z-clinic.z,d=-a*clinic.nx-b*clinic.nz;
+    if(d>=0&&d<=clinic.depth&&Math.abs(a*clinic.nz-b*clinic.nx)<=clinic.half)return true;
+  }
   if(belowDurant(x,z))return true;
   if(Math.abs(x-mlkX)<60&&Math.abs(z-mlkZ)<60){
     const d=-mc*(x-mlkX)+ms*(z-mlkZ),v=ms*(x-mlkX)+mc*(z-mlkZ);
@@ -136,6 +145,13 @@ export function floorCutout(localXZ,shader){
     ${mlk}
     ${durantCut(localXZ,shader)}
     ${jacobsCutout(localXZ)}
+    ${clinic.half?`
+      vec2 mcDelta=(${localXZ})-vec2(${clinic.x},${clinic.z});
+      vec2 mcNormal=vec2(${clinic.nx},${clinic.nz});
+      float mcDepth=-dot(mcDelta,mcNormal);
+      if(mcDepth>=0. && mcDepth<=${clinic.depth.toFixed(3)} &&
+        abs(dot(mcDelta,vec2(mcNormal.y,-mcNormal.x)))<=${clinic.half}) discard;
+    `:''}
     vec2 shDelta=(${localXZ})-vec2(110.,-228.3);
     vec2 shLocal=vec2(dot(shDelta,vec2(54.,-16.6)),dot(shDelta,vec2(16.6,54.)))/length(vec2(54.,16.6));
     if(${stanleyBands.map(([l,r,n,s])=>

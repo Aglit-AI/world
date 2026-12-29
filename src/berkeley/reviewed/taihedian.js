@@ -49,29 +49,90 @@ export function openTaiheBay(parts){
     const x=-w/2+i*bay,z=front+.34
     columns.push([cx+x*c-z*s,cz+x*s+z*c])
   }
-  return {gap,front,base,head,rail,columns}
+  // Keep the terrace on the outdoor map. Read the paired south stairs
+  // and carved imperial slabs directly from the rotated solid plan.
+  const south=parts.filter(p=>p.carving==='imperial'||(p.stair&&!p.sidePitch&&p.b[2]===6.2))
+  function walkMap(ctx,u,v){
+    ctx.save()
+    ctx.translate(u,v)
+    for(const {b:[x,z,w,d,yaw],stair} of south){
+      ctx.save()
+      ctx.translate(x,z)
+      ctx.rotate(yaw)
+      ctx.fillStyle=stair?'#e9dfcb':'#b69977'
+      ctx.fillRect(-w/2,-d/2,w,d)
+      if(stair){
+        ctx.fillStyle='#867967'
+        ctx.fillRect(-w/2,-d/2,w,.14)
+      }
+      ctx.restore()
+    }
+    ctx.translate(cx,cz)
+    ctx.rotate(a)
+    ctx.fillStyle='#dfd4bd'
+    ctx.fillRect(-w/2,front,w,2.35)
+    ctx.fillStyle='#943b29'
+    for(let i=0;i<11;i++)ctx.fillRect(-w/2+i*bay-.57,front-.23,1.14,1.14)
+    ctx.fillStyle='#563f35'
+    ctx.fillRect(-gap/2,rail-.17,gap,.34)
+    ctx.restore()
+  }
+  return {gap,front,base,head,rail,columns,walkMap}
 }
 
 // Room fittings seen through the opening stay in the pavilion batch at
 // every distance. Their local origin is the centre of the hall floor.
 export function taiheSightline({gap,front,base,head,rail},kit){
-  const {box,drum}=kit
+  const {box,drum,T,emit}=kit
   const slab=(x,z,w,d,y,h,t)=>box(x,base+y+h/2,z,w,h,d,t)
   const post=(x,z,lo,hi,r,t,color)=>drum(x,z,base+lo,base+hi,r,t,color,12)
   const ceiling=head-base
-  slab(0,0,35,2*front-1.45,0,.045,'#463a32')
-  slab(0,9,3.64,14,.045,.026,'#9a6039')
+  // Palace Museum 236465. Burnished dark brick and six 1 m diameter
+  // gilded shafts. Two tones trace a winding relief in the existing batch.
+  // https://commons.wikimedia.org/wiki/File:DragonThroneHallofSupremeHarmony.jpg
+  // Pattern, pitch and brick module are approximations.
+  const depth=2*front-1.45
+  slab(0,0,35,depth,0,.034,'#463a32')
   for(const k of signs){
-    slab(k*1.66,9,.11,14,.071,.014,gold)
+    slab(k*17.495,0,.01,depth,.034,.011,'#292625')
+    slab(0,k*(depth/2-.005),34.98,.01,.034,.011,'#292625')
+  }
+  taihePaving(34.98,depth-.02,base+.045,{T,emit},['#403831','#493e35','#453c36','#292625'],.75)
+  const light=[],shade=[]
+  function relief(x,z,k,phase){
+    const point=(t,q,r)=>{
+      const a=phase+k*(t*12.57+.48*Math.sin(t*25))+q
+      return [x+r*Math.cos(a),base+.72+t*(ceiling-1.76),z+r*Math.sin(a)]
+    }
+    for(let i=0;i<96;i++){
+      const l=i/96,h=(i+1)/96
+      for(const side of signs){
+        const dst=side===1?light:shade
+        const a=point(l,side*.19,.499),b=point(h,side*.19,.499)
+        const m=point(l,0,.543),n=point(h,0,.543)
+        dst.push(...a,...b,...n,...a,...n,...m)
+      }
+    }
+  }
+  slab(0,9.375,3.64,13.25,.045,.026,'#9a6039')
+  for(const k of signs){
+    slab(k*1.66,9.375,.11,13.25,.071,.014,gold)
     for(let j=0;j<3;j++){
       const z=9-j*6.6,x=k*4.45
-      post(x,z,0,.35,.68,.62,'#746b58')
-      post(x,z,.35,ceiling,.48,.44,'#c99138')
-      for(let i=0;i<6;i++)post(x,z,.6+i*1.48,.69+i*1.48,.5,.5,gold)
+      post(x,z,.045,.35,.68,.62,'#746b58')
+      post(x,z,.35,.58,.55,.51,gold)
+      drum(x,z,base+.58,head-.85,.5,.5,'#b57624',24)
+      relief(x,z,k,j*1.2)
+      post(x,z,ceiling-.44,j===2?ceiling-.39:ceiling,.56,.6,gold)
       slab(x,z,1.52,1.25,ceiling-.85,.41,teal)
     }
     slab(k*(gap/2-.25),front-.22,.09,.64,.42,ceiling-.42,gold)
     for(let i=0;i<9;i++)slab(k*(gap/2-.15),front+.045,.16,.09,.68+i*.88,.16,gold)
+  }
+  for(const [vertices,t] of [[light,'#ffd473'],[shade,'#dc9832']]){
+    const g=new T.BufferGeometry()
+    g.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+    emit(g,t)
   }
   for(let i=-2;i<=2;i++)post(i*(gap-.12)/4,rail,1.24,1.34,.1,.06,gold)
   for(let i=-3;i<=3;i++){
@@ -81,16 +142,16 @@ export function taiheSightline({gap,front,base,head,rail},kit){
   // Raised dais with flanking stair carpets and a central decorated panel.
   slab(0,-3.6,10,6.4,.045,1.36,ochre)
   for(let i=0;i<7;i++){
-    const z=2.53-i*.45,h=(i+1)*1.36/7
+    const z=2.525-i*.45,h=(i+1)*1.36/7
     slab(0,z,9.85,.45,.045,h,'#835033')
     for(const k of signs)slab(k*2.85,z,1.78,.45,h+.045,.03,'#b83b22')
     slab(0,z,3.48,.45,h+.045,.03,i%2?gold:teal)
   }
-  for(const k of signs)for(const x of [1.93,3.95]){
-    post(k*x,2.99,.05,.34,.39,.28,ochre)
-    post(k*x,2.99,.34,1.84,.14,.09,gold)
-    post(k*x,2.99,1.84,2.18,.32,.22,'#63988a')
-    post(k*x,2.99,2.18,2.4,.29,.04,gold)
+  for(const k of signs)for(const x of [2.25,3.95]){
+    post(k*x,3.16,.045,.34,.39,.28,ochre)
+    post(k*x,3.16,.34,1.84,.14,.09,gold)
+    post(k*x,3.16,1.84,2.18,.32,.22,'#63988a')
+    post(k*x,3.16,2.18,2.4,.29,.04,gold)
   }
   // Gilded screen, seat and crest, visible from the centre of the rail.
   for(let i=-3;i<=3;i++){
@@ -114,8 +175,8 @@ export function taiheSightline({gap,front,base,head,rail},kit){
 
 // Tessellate the exposed marble apron once. The inset joints and stones
 // share a top datum with the matching solid. No second walkable surface.
-export function taihePaving(w,d,y,{T,emit}){
-  const columns=Math.round(w/2.2),rows=Math.round(d/1.35)
+export function taihePaving(w,d,y,{T,emit},palette,pitch){
+  const columns=Math.round(w/(pitch||2.2)),rows=Math.round(d/(pitch||1.35))
   const sw=w/columns,sd=d/rows
   const faces=[[],[],[],[]]
   function rect(group,x,z,u,v){
@@ -127,7 +188,7 @@ export function taihePaving(w,d,y,{T,emit}){
     rect(3,x+sw-.023,z,x+sw,z+sd)
     rect(3,x,z+sd-.023,x+sw-.023,z+sd)
   }
-  const colors=['#d1caba','#cbc3b4','#d5ccbc','#9e9584']
+  const colors=palette||['#d1caba','#cbc3b4','#d5ccbc','#9e9584']
   faces.forEach((data,i)=>{
     const g=new T.BufferGeometry()
     g.setAttribute('position',new T.Float32BufferAttribute(data,3))

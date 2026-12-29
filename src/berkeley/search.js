@@ -84,9 +84,10 @@ const routes=[
   ['JFK · John F. Kennedy International Airport','KJFK',40.6444,-73.782,40.649,-73.771,'kjfk new york aeropuerto'],
   ['LHR · London Heathrow Airport','EGLL',51.4705,-.4543,51.477,-.458,'egll london heathrow londres aeropuerto'],
   ["Living Water · St. John’s Presbyterian Church","2727 College Avenue, Berkeley",37.861172,-122.253144,37.861086,-122.25274,"livingwater church living water fellowship st johns saint john's presbyterian church center berkeley 2727 college avenue iglesia presbiteriana san juan"],
-  ['Huzhou · Wang Family Residence (Qiusong Hall)','127 Jianshe Road',30.8607774,120.1031772,30.86086095,120.10326919,'wang lumo former residence wang family heritage house home qiu song tang wanglumo 127 jianshe road wuxing zhejiang china 湖州 虬松堂 王履模 王履模故居 建设路',-.18],
+  ['Huzhou · Qiusong Hall','127 Jianshe Road',30.8607774,120.1031772,30.86086095,120.10326919,'wang lumo former residence wang family heritage house home qiu song tang wanglumo 127 jianshe road wuxing zhejiang china 湖州 虬松堂 王履模 王履模故居 建设路',-.18,undefined,'huzhou-qiusong'],
+  ['Palm Beach · Mar-a-Lago','Mar-a-Lago',26.676969,-80.036557,26.67705,-80.036929,'mar a lago maralago maro lago florida donald trump golf putting green',-.055],
   ...artRoutes
-].map(([name,title,a,b,c,d,tags,pitch,artId])=>({name,title,loc:[a,b],resume:true,artId,view:artId?{pitch,art:[c,d]}:pitch==null?true:{pitch},
+].map(([name,title,a,b,c,d,tags,pitch,artId,siteId])=>({name,title,siteId,loc:[a,b],resume:true,artId,view:artId?{pitch,art:[c,d]}:pitch==null?true:{pitch},
   yaw:Math.atan2((d-b)*Math.cos(a*Math.PI/180),a-c),key:fold(name+' '+tags+(artId?' '+t('art.'+artId+'.name',name)+' '+t('art.'+artId+'.title',title):''))}));
 export {routes as authored};
 export const officePlaces=routes.slice(0,3).map(({loc,name})=>[...loc,name,'Offices']);
@@ -145,7 +146,9 @@ function parts(text){
 const cache=new Map();
 let last=0;
 async function photon(q,signal,city){
-  let url='https://photon.komoot.io/api/?limit=12&q='+encodeURIComponent(q);
+  // Public Photon rejects lang=es. Use its English names (local fallback)
+  // consistently with reverse lookup, then localize presentation in locality.js.
+  let url='https://photon.komoot.io/api/?lang=en&limit=12&q='+encodeURIComponent(q);
   if(city){
     const {lat,lon}=city;
     url+='&lat='+lat+'&lon='+lon+'&bbox='+[lon-.1,lat-.07,lon+.1,lat+.07].map(v=>v.toFixed(3)).join(',');

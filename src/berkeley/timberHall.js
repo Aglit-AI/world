@@ -231,10 +231,10 @@ export function taihePlan(source) {
   // Stack the three courses against the central decks, never above them.
   for(const side of [-1,1])for(let i=0;i<3;i++){
     const start=parts[0].b[2]/2-i;
-    const end=[66,59,53][i], depth=[40,34,28][i]-back;
+    const end=[66,59,53][i], depth=[side>0?39.4:40,34,28][i]-back;
     const u=side*(start+end)/2,v=back+depth/2;
     parts.push({b:[u*c-v*s,u*s+v*c,end-start,depth,angle],
-      y:[3*i,3*i+3],w:'#cec6b6'});
+      y:[3*i,3*i+3],w:'#cec6b6',taiheStone:side>0});
   }
   const vessels=[];
   for(const side of [-1,1])for(let i=0;i<9;i++){
@@ -243,7 +243,11 @@ export function taihePlan(source) {
     vessels.push([u*c-v*s,u*s+v*c]);
   }
   const viewing=openTaiheBay(parts);
-  return {...source,parts,taihe:{c,s,vessels,viewing,central:central(parts)}};
+  function walkMap(ctx,x,z){
+    source.walkMap?.(ctx,x,z);
+    viewing.walkMap(ctx,x,z);
+  }
+  return {...source,parts,walkMap,taihe:{c,s,vessels,viewing,central:central(parts)}};
 }
 
 // Use the pavilion's own batched material and side frames. The painted
@@ -354,6 +358,17 @@ export function taiheDuplicate(b,cx,cz){
   for(const [x,z] of b.rim[0]){
     l=Math.min(l,x-cx);r=Math.max(r,x-cx);
     n=Math.min(n,z-cz);s=Math.max(s,z-cz);
+  }
+  // Only the three separate stair solids, never a surrounding course,
+  // its holes or the adjoining gate. Compare in the mapped plinth frame.
+  if(!b.model&&!b.edited&&!b.lift&&b.rim.length===1&&b.rim[0].length===4&&
+     l>29&&r<57&&n>27&&s<46){
+    const C=Math.cos(-.02646),S=Math.sin(-.02646)
+    const X=b.rim[0].map(([x,z])=>(x-cx)*C+(z-cz)*S)
+    const Z=b.rim[0].map(([x,z])=>(z-cz)*C-(x-cx)*S)
+    if([[43.6,53.8,39.4,44,3],[39.6,43,34,38.7,6],[32.9,37.1,30.6,33.9,9]]
+      .some(([a,d,e,f,h])=>Math.max(Math.abs(b.height-h),Math.abs(Math.min(...X)-a),
+        Math.abs(Math.max(...X)-d),Math.abs(Math.min(...Z)-e),Math.abs(Math.max(...Z)-f))<.65))return true
   }
   return taiheParts.some(([a,b,c,d])=>Math.max(Math.abs(l-a),Math.abs(r-b),
     Math.abs(n-c),Math.abs(s-d))<1.55);

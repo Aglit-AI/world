@@ -423,11 +423,19 @@ export function terrain(world,survey,invalidate,frame,lighting){
     // Match the loaded Jianshe Road elevation (~1 m above sea level)
     // during cold arrival. The stock 96 m fallback otherwise leaves the
     // player in the air when the first terrain tile replaces the street.
-    let approach=0;
-    if(!tile&&(i===13658||i===13657)&&j===6714){
+    let approach=0,streetGrade=0,streetBlend=1;
+    if((i===13658||i===13657)&&(j===6713||j===6714)){
       const east=(u-13658.033228914)*2099.6714,south=(v-6714.193479470)*2099.6714;
-      approach=1-T.MathUtils.smoothstep(Math.hypot(east,south),55,360);
-      if(approach===1)return 1-96;
+      const x=.72629*east+.6874*south,z=.72629*south-.6874*east,r=Math.hypot(east,south);
+      const centre=x<0?Math.min(186,90+Math.max(0,-x-370)*.25):50+Math.max(0,x-377)*.354;
+      // Keep the mapped Lianhuazhuang–Qianyuan loop and Hengtang
+      // branch on the same low datum as their steps and doors.
+      const loop=Math.max(295-z,z-845,-500-x,x-366);
+      const margin=Math.min(r-445,loop,Math.max(Math.abs(z-centre)-165,-x-948,x-1085));
+      streetGrade=-95+Math.min(5.25,.014*Math.max(0,r-70));
+      streetBlend=T.MathUtils.smoothstep(margin,0,95);
+      if(!streetBlend)return streetGrade;
+      if(!tile)approach=1-streetBlend;
     }
     const a=(u-i)*256-.5,b=(v-j)*256-.5;
     const col=Math.floor(a),row=Math.floor(b),dx=a-col,dz=b-row;
@@ -611,7 +619,11 @@ export function terrain(world,survey,invalidate,frame,lighting){
       const edge=Math.max(Math.abs(east+4)-34,Math.abs(south)-42);
       if(edge<19){
         const promenade=surfaceValue(tile,45+50*256);
-        const grade=promenade-4.1*(1-T.MathUtils.smoothstep(east,-10,5));
+        // The rear face of Millennium Hall is 11.072 m west of the
+        // steel centre. Keep the next 10 m terrain vertex below the floor
+        // across all three bays. Blend back under the deck, before its rim.
+        const room=1-T.MathUtils.smoothstep(Math.abs(south),21.6,30);
+        const grade=promenade-4.1*(1-T.MathUtils.smoothstep(east,-10+9.5*room,5+5*room));
         y=T.MathUtils.lerp(grade,y,T.MathUtils.smoothstep(edge,0,19));
       }
     }
@@ -629,7 +641,12 @@ export function terrain(world,survey,invalidate,frame,lighting){
       // Carry the same foundation through the upper terrace neck.
       const distance=Math.min(
         Math.hypot(Math.max(0,Math.abs(across)-81),Math.max(0,-36-along,along-104)),
-        Math.hypot(Math.max(0,Math.abs(across+1.25)-32),Math.max(0,-93-along,along+22))
+        Math.hypot(Math.max(0,Math.abs(across+1.25)-32),Math.max(0,-93-along,along+22)),
+        // Baohedian apron and porch share this substrate and 10 m cell margin.
+        3*Math.hypot(Math.max(0,Math.abs(across+1.5)-63.5),Math.max(0,-130-along,along+73)),
+        3*Math.hypot(Math.max(0,Math.abs(across+.55)-36),Math.max(0,-147.2-along,along+99.8)),
+        // Include one complete terrain cell beyond the east toe only.
+        4*Math.hypot(Math.max(0,Math.abs(across-40)-15),Math.max(0,Math.abs(along+58.45)-14))
       );
       if(distance<48){
         // Pixel centre 20,174 lies on open paving 9 m east and 88 m
@@ -652,18 +669,10 @@ export function terrain(world,survey,invalidate,frame,lighting){
         y=T.MathUtils.lerp(grade,y,T.MathUtils.smoothstep(edge,0,37));
       }
     }
-    // Qiusong Hall, Huzhou. On the live walk the DEM climbed 2.4 m
-    // between the gate and study, covering the rear floor. Sample the
-    // street by the gate and blend outside the frontage plus one grid cell.
-    if(i===13658&&j===6714&&tile){
-      const east=(u-13658.033228914)*2099.6714,south=(v-6714.193479470)*2099.6714;
-      const along=.72629*east+.6874*south,out=.72629*south-.6874*east;
-      const margin=Math.max(Math.abs(along)-48,Math.abs(out-2)-25);
-      if(margin<19){
-        const street=surfaceValue(tile,51*256+7);
-        y=T.MathUtils.lerp(street,y,T.MathUtils.smoothstep(margin,0,19));
-      }
-    }
+    // Huzhou. Terrarium 14/13657–8/6714 includes buildings. Approximate
+    // the low street (1 m) rising to the outer blocks (~6 m) on both sides
+    // of the tile seam. The same datum supports the lane sills and steps.
+    if(streetBlend<1)y=T.MathUtils.lerp(streetGrade,y,streetBlend);
     // Meridian Gate. The surface tile includes the towers (68–70 m)
     // above the route. Read the open north bridge approach at 20,206
     // instead. Adjust the shared triangles before streets and feet sample.

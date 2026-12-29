@@ -14,6 +14,10 @@
 // https://tiles.openfreemap.org/planet/20261220_080001_pt/14/2651/6288.pbf
 // Mapped shell 19 m. Registration, operable pair, lateral travel,
 // terrace grade, stair enclosures and furniture are estimates.
+// https://www.mondaviarts.org/events-and-tickets/discounts-group-sales
+// Lobby photo with horizontal gallery bands and lit soffits. The galleries
+// above remain visual only until their circulation is surveyed.
+import {bindVisitSlab} from '../terrain.js'
 import {handmade} from '../handmade.js'
 import {addBench} from '../../benches.js'
 import {G} from '../../core.js'
@@ -59,10 +63,13 @@ function visit(world,local,shell,holes){
   const pieces=[],glass=[],blocks=[],lights=[],obstacles=[],furnishings=[]
   const outline=[[-18,0],[18,0],[18,9.2],[-18,9.2]]
   const spans=[{x:-18,z:0,w:36,d:9.2,kind:'hall',name:lobby}]
-  const plans=[{building:id,id:'G',floorLabel:'Ground · Jackson Hall',y:0,revision:1,estimated:true,partial:true,
+  const seat=[-10,1.13,2.78,.58]
+  const plans=[{building:id,id:'G',floorLabel:'Ground · Jackson Hall',y:0,revision:2,estimated:true,partial:true,
     trainingEligible:false,mapOrigin:'generated-collision',rooms:spans,footprints:[],doors:[[0,track,gap,0]],
     features:[{id:id+'-main',kind:'exit',name:'East plaza',outdoors:true,publicEntry:true,x:0,z:track,to:[]},
-      {id:id+'-counter',kind:'service',name:'Concessions',x:5.9,z:8.24,to:[]}],
+      {id:id+'-counter',kind:'service',name:'Concessions',x:5.9,z:7.75,to:[]},
+      {id:id+'-north-counter',kind:'service',name:'Concessions',x:-5.9,z:7.75,to:[]},
+      {id:id+'-bench',kind:'seat',name:'Lobby bench',x:seat[0],z:seat[1],to:[]}],
     furniture:furnishings,windows:[],links:[],source:'https://bora.co/wp-content/uploads/2015/11/Floor-Plans-01.jpg'}]
   function piece(x,z,w,d,lo,hi,color,hit=false,a=0){
     const row={x,z,w,d,lo,hi,color,a}
@@ -99,27 +106,42 @@ function visit(world,local,shell,holes){
     fixed(k*1.35,9.2,2.7,.21,3.2,fir)
     piece(k*.21,9.04,.048,.09,.87,1.58,'#e2b36c')
     fixed(k*10.35,9.2,15.3,.21,H,stone)
-    fixed(k*5.9,8.78,5.35,.75,1.03,fir,true)
-    piece(k*5.9,8.78,5.42,.84,1.03,1.11,iron)
-    for(let j=-9;j<=9;j++)piece(k*5.9+j*.27,8.395,.018,.025,.08,.99,'#6f4227')
-    piece(k*5.9,8.55,5.44,1.17,2.93,3.19,fir)
+    piece(k*5.9,8.705,5.35,.78,0,1.03,fir)
+    piece(k*5.9,8.675,5.42,.84,1.03,1.11,iron)
+    blocks.push({x:k*5.9,z:8.675,w:5.42,d:.84,lo:0,hi:1.11,a:0,noGrip:true})
+    obstacles.push([k*5.9,0,8.675,5.42,1.11,.84])
+    furnishings.push([k*5.9,8.675,5.42,.84])
+    for(let j=-9;j<=9;j++)piece(k*5.9+j*.27,8.309,.018,.025,.08,.99,'#6f4227')
+    piece(k*5.9,8.51,5.44,1.17,2.93,3.19,fir)
     // Guard the unmodeled stair zone. No steps leading to a false stop.
     fixed(k*15.1,3.35,4.6,2.35,1.25,'glass',true)
     piece(k*15.1,3.35,4.55,2.3,0,1.16,stone)
     for(const a of sides)piece(k*15.1,3.35+a*1.17,4.65,.065,1.24,1.31,iron)
-    for(let i=0;i<2;i++){
-      const h=4.3+3.75*i
-      piece(k*10,7.95,16,2.47,h,h+.24,fir,true)
-      piece(k*10,6.73,16,.045,h+.24,h+1.42,'glass',true)
-      piece(k*10,6.73,16,.085,h+1.42,h+1.47,iron)
+    // Recessed counter lights over the service edge.
+    for(let j=-2;j<=2;j++)lights.push([k*5.9+j,2.90,8.14])
+  }
+  // Return the gallery fronts over the centre portal. End each slab at
+  // the inside face of the sandstone and keep the entire floor clear.
+  for(const h of [4.3,8.05]){
+    piece(0,7.905,35.84,2.38,h,h+.24,fir,true)
+    piece(0,6.77,35.84,.045,h+.24,h+1.42,'glass',true)
+    piece(0,6.77,35.84,.085,h+1.42,h+1.47,iron)
+    for(let j=-8;j<=8;j++){
+      piece(2.1*j,6.77,.045,.075,h+.24,h+1.42,iron)
+      lights.push([2.1*j,h-.035,7.08])
     }
   }
   piece(0,9.2,5.4,.21,3.2,H,stone)
   piece(0,0,gap,.05,2.85,H,'glass')
   for(const h of [2.89,4.54,6.2,8.1,10.2,12.1])piece(0,0,36,.18,h-.045,h+.045,iron)
   for(let x=-17;x<18;x+=2)for(let z=1;z<9;z+=2)lights.push([x,H-.08,z])
-  const seat=[-10,1.13,2.78,.58]
-  fixed(...seat,.52,fir,true)
+
+  piece(...seat,.41,.52,fir)
+  blocks.push({x:seat[0],z:seat[1],w:seat[2],d:seat[3],lo:0,hi:.52,a:0,noGrip:true})
+  obstacles.push([seat[0],0,seat[1],seat[2],.52,seat[3]])
+  furnishings.push(seat)
+  for(const k of sides)piece(seat[0]+k*1.02,seat[1],.12,.49,0,.41,iron)
+  piece(seat[0],seat[1],2.04,.09,.23,.35,fir)
   for(let x=-17;x<18;x++)piece(x,4.6,.011,9.2,.001,.003,iron)
   for(let z=.92;z<9;z+=.92)piece(0,z,36,.01,.001,.003,iron)
   // Open plaza trellis and glazed door hood.
@@ -257,7 +279,7 @@ function visit(world,local,shell,holes){
       for(const face of T.ShapeUtils.triangulateShape(outline.map(p=>new T.Vector2(...p)),[])){
         const [a,v,d]=face.map(n=>outline[n])
         tri(point(...a,y),point(...d,y),point(...v,y),'#8d8981')
-        tri(point(...a,y+H),point(...v,y+4.1),point(...d,y+4.1),white)
+        tri(point(...a,y+H),point(...v,y+H),point(...d,y+H),white)
       }
       if(ground)for(let x=-18;x<18;x++)for(let z=-17;z<0;z++){
         if(!plaza(x+.5,z+.5))continue
@@ -270,12 +292,21 @@ function visit(world,local,shell,holes){
       const [ax,az]=world(0,0)
       root.position.set(ax,y,az);root.rotation.y=yaw
       parent.add(root)
+      const rain=G.sys.rainCovers??=new Map()
+      rain.set(root,[{x:0,z:4.6,w:36,t:9.2,bottom:-.2,top:H},
+        {x:0,z:-1.44,w:21,t:2.86,bottom:-.2,top:3.43}])
+      const release=ground&&bindVisitSlab(ground,parent,[ax,az,c,s],[[-18,18,-9.2,0]])
       const geo=new T.BoxGeometry()
+      const retire=()=>geo.dispose()
+      parent.addEventListener('removed',retire)
       const clear=new T.MeshStandardMaterial({color:0xadc6ce,transparent:true,opacity:.2,depthWrite:false,roughness:.14})
       const frame=new T.MeshStandardMaterial({color:0x697172,metalness:.45,roughness:.31})
       const glow=new T.MeshStandardMaterial({color:0xfff3db,emissive:0xffedcd,emissiveIntensity:.85})
       geo.addEventListener('dispose',function cleanup(){
         geo.removeEventListener('dispose',cleanup)
+        parent.removeEventListener('removed',retire)
+        rain.delete(root);release?.()
+        for(const leaf of leaves)if(leaf.mesh?.parent===root)leaf.mesh=null
         clear.dispose();frame.dispose();glow.dispose()
       })
       function mesh(owner,x,h,z,w,t,d,mat,key,a=0){
@@ -303,15 +334,22 @@ function visit(world,local,shell,holes){
       for(const [n,[x,h,z]] of lights.entries()){
         mesh(root,x,h,z,.17,.075,.17,glow,'downlight-'+n)
       }
-      for(const [x,z] of [[-6,7],[6,7],[0,2]]){
+      for(const [x,h,z] of [[-5.9,2.90,8.14],[5.9,2.90,8.14],[0,4.265,7.08]]){
         const lamp=new T.PointLight(0xffecd3,11,7,2)
-        lamp.position.set(x,3.77,z);root.add(lamp)
+        lamp.position.set(x,h-.06,z);root.add(lamp)
       }
       if(origin){
         const [x,z]=world(seat[0],seat[1])
         const matrix=new T.Matrix4().makeRotationY(yaw)
         matrix.setPosition(x,y,z)
-        addBench(parent,matrix,origin)
+        // Keep the prompt and the stand-up pose inside the curtain wall.
+        const offset=origin
+        addBench(parent,matrix,offset,{get inside(){
+          const p=G.player?.pos
+          if(!p||Math.abs(p.y-offset.y-y)>.65)return false
+          const [u,v]=local(p.x-offset.x,p.z-offset.z)
+          return inside(outline,u,v)&&v>=seat[1]-.02
+        }})
       }
       return true
     }}

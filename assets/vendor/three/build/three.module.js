@@ -29336,7 +29336,30 @@ class WebGLRenderer {
 
 		}
 
-		this.compile = function ( scene, camera, targetScene = null ) {
+		// World: a detached doorway preview has no preceding draw to install
+		// its clip counts. Match setProgram's cache key without changing the
+		// current view's plane uniforms or projecting them for a future eye.
+		this.compile = function ( scene, camera, targetScene = null, previewClipping = false ) {
+
+			const prepare = ( material, scene, object ) => {
+
+				if ( ! previewClipping ) return prepareMaterial( material, scene, object );
+
+				const planes = clipping.numPlanes, intersections = clipping.numIntersection;
+				const local = material.clippingPlanes?.length || 0;
+				clipping.numPlanes = _this.clippingPlanes.length + local;
+				clipping.numIntersection = material.clipIntersection ? local : 0;
+
+				// WebGLShadowMap renders depth with a null scene (no fog or environment).
+				try { prepareMaterial( material, material.isMeshDepthMaterial ? _emptyScene : scene, object ); }
+				finally {
+
+					clipping.numPlanes = planes;
+					clipping.numIntersection = intersections;
+
+				}
+
+			};
 
 			if ( targetScene === null ) targetScene = scene;
 
@@ -29401,14 +29424,14 @@ class WebGLRenderer {
 
 							const material2 = material[ i ];
 
-							prepareMaterial( material2, targetScene, object );
+							prepare( material2, targetScene, object );
 							materials.add( material2 );
 
 						}
 
 					} else {
 
-						prepareMaterial( material, targetScene, object );
+						prepare( material, targetScene, object );
 						materials.add( material );
 
 					}

@@ -10,10 +10,10 @@ import {box as solid,createStore,createSolids,doorLeaf} from '../climb/solids.js
 import {buildCirculation} from '../submaps/buildCirculation.js';
 import {installLifts} from './libraryLifts.js';
 import {G} from '../core.js';
-import {evansFaces,evansLevels,westCourtFace,moveWestPair,eastDepth,eastMotion} from './fittedHall.js';
+import {evansFaces,evansLevels,westCourtFace,moveWestPair,upperEntries,upperMotion} from './fittedHall.js';
 
 const access='https://odac.berkeley.edu/wayfinding/campus-buildings/evans-hall';
-const building='campus-slot-5',revision=104;
+const building='campus-slot-5',revision=105;
 const ids=['G','1','2','3','4','5','6','7','8','9','10'];
 const cream=0xe0ddd1,steel=0x454744,oak=0x996748,porcelain=0xf2f0e8;
 // October 1981 Berkeley Campus Space Plan II.1.3–6 (PDF pp 15–18),
@@ -58,9 +58,12 @@ function teachingPlan(f,n){
       space(id,-side+.2,17+i*5,-22,22+i*5,'N');
   }
   if(n===1){
-    space('East lobby',-bay/2,32,bay/2,eastDepth(),'W','E',true);
-    f.doors.push([0,eastDepth(),2.4,0]);
-    space('North lobby',22,wing[0],side,wing[1],'S','N',true);
+    for(const {face,x,z} of upperEntries()){
+      if(face===1)space('East lobby',-bay/2,32,bay/2,z,'W','E',true);
+      else if(face===2)space('North lobby',22,wing[0],x,wing[1],'S','N',true);
+      else space('South lobby',x,wing[0],-22,wing[1],'N','S',true);
+      f.doors.push([x,z,face===1?2.4:0,face===1?0:2.4]);
+    }
   }
   if(n===2)space('North landing',22,wing[0],side,wing[1],'S','N',true);
   if(n===3){
@@ -355,6 +358,33 @@ export function evansHall(origin,floor,site,yaw){
       panel(1.8,6,3.6,.12,y,h);
       if(!n||n===last)panel(n? .9:2.7,0,1.8,.1,y,1.08,steel);
       if(n===last){box(cx,y+3.3,cz,w,.16,d,cream);break}
+      // The uphill deck can sit two flights higher than the old deck.
+      // Stack a second return in the same well, with the intermediate
+      // landing inside the shaft so the lower corridor stays clear.
+      if(!n&&h>6.2){
+        const rise=h/4,steps=Math.ceil(rise/.18),runs=[];
+        const landing=(t,length,height)=>{
+          const [x,z]=point(1.8,t),[w,d]=size(3.6,length);
+          slab(x,height,z,w,d);
+          turns.push({x,z,w,d,y:height});
+        };
+        for(let k=0;k<4;k++){
+          const s=k%2?2.7:.9;
+          const start=[0,4.45,1.55,4.45][k],end=[4.45,1.55,4.45,0][k];
+          runs.push([...point(s,start),...point(s,end),1.8,rise,steps]);
+          const [u,v]=point(k%2?3.46:.14,(start+end)/2);
+          const [w,d]=size(.065,Math.hypot(end-start,rise));
+          const angle=Math.atan(rise/(end-start));
+          box(u,y+(k+.5)*rise+.98,v,w,.07,d,steel,'stone',north?-angle:0,north?0:-angle);
+        }
+        p.flights.push({to:next.id,runs});
+        landing(5.225,1.55,y+rise);
+        landing(.775,1.55,y+2*rise);
+        landing(5.225,1.55,y+3*rise);
+        panel(1.8,3,.1,2.9,y,h,cream);
+        panel(1.8,0,3.6,.1,y+2*rise,1.08,steel);
+        continue;
+      }
       const rise=h/2,steps=Math.max(12,Math.ceil(rise/.185));
       p.flights.push({to:next.id,runs:[
         [...point(.9,0),...point(.9,4),1.8,rise,steps],
@@ -486,10 +516,13 @@ export function evansHall(origin,floor,site,yaw){
       const dims=(m,l,t)=>along?[m,edge,l,t]:[edge,m,t,l];
       if(side===glass){
         const [a,b,W,D]=dims(mid,len,.1);
-        if(lobby&&side==='E'){
-          const width=(w-2.4)/2;
-          for(const sign of [-1,1])stop(a+sign*(1.2+width/2),y,b,width,H,D);
-          stop(a,y+2.76,b,2.4,H-2.76,D);
+        if(lobby&&f.id==='1'){
+          const width=(len-2.4)/2;
+          for(const sign of [-1,1]){
+            const [i,j,U,V]=dims(mid+sign*(1.2+width/2),width,.1);
+            stop(i,y,j,U,H,V);
+          }
+          stop(a,y+2.76,b,along?2.4:.1,H-2.76,along?.1:2.4);
           continue;
         }
         stop(a,y,b,W,H,D);
@@ -539,7 +572,7 @@ export function evansHall(origin,floor,site,yaw){
     }
     if(lobby){
       // Along a solid return, clear of the glazing and centre path.
-      if(door==='S')furnishing(cx,z+.49,2.12,.54,.46,oak,true);
+      if(door==='S'||door==='N')furnishing(cx,z+.49,2.12,.54,.46,oak,true);
       else furnishing(x+.49,cz,.54,2.12,.46,oak,true);
       return;
     }
@@ -756,16 +789,42 @@ export function evansHall(origin,floor,site,yaw){
   // Build matching contacts once in the resident visit store.
   const westLeaves=Array.from({length:2},()=>doorLeaf(store,group.position.x,base,group.position.z,yaw));
   moveWestPair(null,0,westLeaves);
-  const depth=eastDepth(),[ex,ez]=site(-depth,0);
-  const eastLeaves=Array.from({length:2},()=>doorLeaf(store,origin.x+ex,base+first,origin.z+ez,yaw));
-  let eastTravel=0,lastEast=performance.now();
-  eastMotion(null,0,eastLeaves);
+  const entries=upperEntries().map(({face,x,z,turn})=>{
+    const [i,j]=site(-z,x),angle=yaw+turn;
+    const leaves=Array.from({length:2},()=>doorLeaf(store,origin.x+i,base+first,origin.z+j,angle));
+    upperMotion(null,face,0,leaves);
+    return {face,x,z,leaves,c:Math.cos(turn),s:Math.sin(turn),travel:0};
+  });
+  let lastUpdate=performance.now();
+  function atSill(u,v,h,reach){
+    if(Math.abs(h-base-first)>1.4)return false;
+    return entries.some(e=>{
+      const along=(u+e.z)*e.c-(v-e.x)*e.s;
+      return along>=-.6&&along<=reach&&Math.abs((u+e.z)*e.s+(v-e.x)*e.c)<1.2;
+    });
+  }
   group.userData.estimate={id:building,revision,confidence:1,trainingEligible:false};
   return {group,store,seats,floor,solids:createSolids([store]),glazedEntryId:'campus-slot-5-west',
-    sweepEntry:true,
+    sweepEntry:true,westTravel:0,
+    exitLanding(x,z,X,Z){
+      // Return to exterior collision only in the open throat. The
+      // exterior still owns both jambs and both moving contacts.
+      const h=G.player.pos.y;
+      const near=(a,b)=>atSill((a-this.x)*this.c-(b-this.z)*this.s,
+        (a-this.x)*this.s+(b-this.z)*this.c,h,1.1);
+      return near(x,z)&&near(X,Z);
+    },
+    retain(){return entries.some(e=>e.travel>0)},
     setEntranceProgress(t){
-      this.westTravel=1;
-      this.westHold=true;
+      if(!t){
+        for(const e of entries){
+          e.travel=0;
+          upperMotion(this.venue.source,e.face,0,e.leaves);
+        }
+      }
+      if(this.venue.evansLanding&&t>0)return;
+      this.westTravel=t;
+      this.westHold=!!t;
       moveWestPair(this.venue.source,t,westLeaves);
     },
     dimensions:{portico:true,depth:32.15,half:22.15,ceiling:first-.32,glazedEntry:true,ordinaryShell:false},
@@ -792,13 +851,17 @@ export function evansHall(origin,floor,site,yaw){
           moveWestPair(this.venue.source,t*t*(3-2*t),westLeaves);
         }
       }
-      // Follow the player on either side of the sill. Never move the
-      // west leaves or change the registered visit when crossing here.
-      const now=performance.now(),step=Math.min(80,now-lastEast)/350;
-      lastEast=now;
-      const near=Math.abs(h-base-first)<1.65&&Math.abs(v)<2.7&&Math.abs(u+depth)<3.6;
-      eastTravel=Math.max(0,Math.min(1,eastTravel+(near?step:-step)));
-      eastMotion(this.venue.source,eastTravel*eastTravel*(3-2*eastTravel),eastLeaves);
+      const now=performance.now(),step=Math.min(80,now-lastUpdate)/350;
+      lastUpdate=now;
+      for(const e of entries){
+        const dx=u+e.z,dz=v-e.x;
+        const near=Math.abs(h-base-first)<1.65&&Math.abs(dx*e.s+dz*e.c)<2.65&&
+          Math.abs(dx*e.c-dz*e.s)<3.6;
+        const t=Math.max(0,Math.min(1,e.travel+(near?step:-step)));
+        if(t===e.travel)continue;
+        e.travel=t;
+        upperMotion(this.venue.source,e.face,t*t*(3-2*t),e.leaves);
+      }
       north.tick(v,-u,h-base,inside);
       south.tick(-u,-v,h-base,inside);
     },
@@ -818,7 +881,7 @@ export function evansHall(origin,floor,site,yaw){
         planAngle:Math.PI/2-yaw,outline:true,circulation,liftStops};
     },
     dispose(){
-      eastMotion(this.venue?.source,0);
+      for(const e of entries)upperMotion(this.venue?.source,e.face,0);
       spill.dispose();
       north.dispose();south.dispose();group.removeFromParent();
       root.traverse(m=>{

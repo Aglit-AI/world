@@ -160,6 +160,7 @@ async function launch(){
   if(query.getAll('time').length===1&&/^\d{1,10}$/.test(time))target.searchParams.set('time',time);
   if(query.get('meter')==='1')target.searchParams.set('meter','1');
   if(location.origin==='http://localhost:8801'&&location.hash==='#dev'&&query.get('wallTrace')==='1')target.searchParams.set('wallTrace','1');
+  if(location.origin==='http://localhost:8801'&&location.hash==='#dev'&&query.get('loadArea')==='1')target.searchParams.set('loadArea','1');
   const fps=query.get('fps');
   if(/^\d{2,3}$/.test(fps)&&Number(fps)>=10&&Number(fps)<=120)target.searchParams.set('fps',fps);
   for(const key of ['music','audio'])if(query.get(key)==='0')target.searchParams.set(key,'0');

@@ -5,6 +5,8 @@
 // https://500howard.buildingengines.com/geofire/BDPW?conid=2520978593&id_client_site_rel=0&id_site=145755250
 // https://www.theeastcut.org/open-space/
 import * as T from 'three';
+import {G as guest415} from '../core.js';
+import {uberNorth1655} from './uberNorth1655.js';
 import {officePair} from './officeLobby.js';
 import {finishBatch,entrancePaving} from './sfOfficePanes.js';
 import {pierpointSpans,firstRise,officeRise} from './pierpointSpans.js';
@@ -101,8 +103,9 @@ export function anthropicOffice(data,frame,missionBay=false,key,officeOnly=false
   if(!officeOnly){
     officeCrossings(data,frame,missionBay);
     officeCanopy(data,frame,key,missionBay);
+    if(!missionBay)mission415Apron(data,frame,key);
   }
-  if(missionBay&&!officeOnly){pierpoint(data,frame,key);gatehouse(data,frame);pierpointSpans(data,frame);terraceSteps(data,frame);pierpointTower(data,frame);hearstExterior(data,frame);hearstCanopies(data,frame,key)}
+  if(missionBay&&!officeOnly){uberNorth1655(data,frame);pierpoint(data,frame,key);gatehouse(data,frame);pierpointSpans(data,frame);terraceSteps(data,frame);pierpointTower(data,frame);hearstExterior(data,frame);hearstCanopies(data,frame,key)}
   const [cx,cz]=missionBay?frame.position(37.7693366,-122.3888862):frame.position(37.78849,-122.39674);
   const [px,pz]=missionBay?frame.position(37.7697988,-122.3889828):frame.position(37.78857,-122.39625);
   let best=Infinity,house,edge,anchor,reverse;
@@ -787,11 +790,26 @@ function laneElevation(b,kit){
   // and only the perimeter below the sill is closed at the glass plane.
   face(0,l,base-9,base+.075,0,frame);
   for(const a of [0,l])quad(p(a,base,back),p(a,top,back),p(a,top,0),p(a,base,0),bronze);
-  for(const h of [base+.075,top])quad(p(0,h,back),p(l,h,back),p(l,h,0),p(0,h,0),'#b0997d');
+  const office=runs.find(q=>q.id==='office');
+  // Only the existing 8 m reception has a visible interior. Clip the
+  // shade and sill returns, never the transparent curtain wall itself.
+  const beyondRoom=(a,c,draw)=>{
+    if(!office)return draw(a,c);
+    const left=Math.min(c,office.a-4),right=Math.max(a,office.a+4);
+    if(left>a)draw(a,left);
+    if(right<c)draw(right,c);
+  };
+  const sill=base+.075,ceiling=sill+3.75;
+  const capAt=(a,c,h)=>quad(p(a,h,back),p(c,h,back),p(c,h,0),p(a,h,0),'#b0997d');
+  beyondRoom(0,l,(a,c)=>capAt(a,c,sill));
+  capAt(0,l,top);
   band(l/2,head,0,l,.1,.11,bronze);
   band(l/2,top-.06,0,l,.12,.14,frame);
-  band(l/2,base+.09,0,l,.09,.12,frame);
-  const office=runs.find(q=>q.id==='office');
+  const rail=(a,c)=>band((a+c)/2,base+.09,0,c-a,.09,.12,frame);
+  if(office){
+    rail(0,office.lo);rail(office.hi,l);
+    face(office.a-4,office.a+4,ceiling,top,back,bronze);
+  }else rail(0,l);
   let bay=0;
   function fixed(left,right){
     const count=Math.max(1,Math.round((right-left)/1.62));
@@ -805,9 +823,11 @@ function laneElevation(b,kit){
       const edge=j=>marker&&j<count?left+(cut-left)*j/(count-1):left+(right-left)*j/count;
       const a=edge(k),c=edge(k+1);
       const id='fixed/'+bay;
-      face(a,c,base,head,back,['#3d545c','#50646a','#40515a','#3c4b51'][bay%4]);
-      face(a,c,head,top,back,bay%3?'#855e40':'#996f4c');
-      if(bay%3===1)band((a+c)/2,(top+base)/2,-.73,.18,top-base,.2,'#b6a792');
+      beyondRoom(a,c,(s,t)=>{
+        face(s,t,base,head,back,['#3d545c','#50646a','#40515a','#3c4b51'][bay%4]);
+        face(s,t,head,top,back,bay%3?'#855e40':'#996f4c');
+      });
+      if(bay%3===1&&(!office||Math.abs((a+c)/2-office.a)>4.1))band((a+c)/2,(top+base)/2,-.73,.18,top-base,.2,'#b6a792');
       if(marker&&k===count-1){
         pane(id,office.a-1.1,c,base+.075,head);
         face(a,office.a-1.1,base,head,0,frame);
@@ -823,10 +843,10 @@ function laneElevation(b,kit){
   let cursor=0;
   for(const {id,a,lo,hi,width,n} of runs){
     fixed(cursor,lo);
-    face(lo,hi,id==='office'?head:base,top,back,'#273941');
+    if(id!=='office')face(lo,hi,base,top,back,'#273941');
     for(const edge of [lo,hi]){
       band(edge,(base+top)/2,.015,.105,top-base,.16,frame);
-      quad(p(edge,base,back),p(edge,top,back),p(edge,top,0),p(edge,base,0),'#64544a');
+      if(id!=='office')quad(p(edge,base,back),p(edge,top,back),p(edge,top,0),p(edge,base,0),'#64544a');
     }
     pane(id+'/upper',lo,hi,head,top-.06);
     if(id!=='office')for(let j=0;j<n;j++){
@@ -2188,4 +2208,406 @@ function pierpointRacks({x,z},ground,kit,store,offset){
     band(a,y+.8,0,.055,.055,.77,'#b7bfc1');
     if(store)store.add(solid(offset.x+u,offset.z+v,.035,.39,yaw,offset.y+y-.05,offset.y+y+.83,'thing'));
   }
+}
+
+
+// catalog/Q14684154 · corner approach and partial G, First & Mission.
+// SF Planning 2012.0257, Level 1 ENTRY at the west tip in world axes.
+// https://commissions.sfplanning.org/cpcpackets/2012.0257.pdf
+// https://s.hdnux.com/photos/01/16/06/44/20474170/35/rawImage.jpg
+// https://s.hdnux.com/photos/01/66/20/56/31001503/8/rawImage.jpg
+// OFM 20261220_080001_pt z14/2621/6331. Require BOTH visible wedges.
+// Neither is a whole tower. The hidden parent includes a lower projection.
+function mission415Apron(data,frame,key){
+  const [cx,cz]=frame.position(37.7897,-122.3969);
+  const x=cx-39,z=cz-9;
+  const id=key(x,z);
+  if(!data.mask||data.cells.get(id)?.sites.some(s=>s.draw===draw415Apron))return;
+  const candidates=[],near=[];
+  for(const part of data.cells.values()){
+    for(const h of part.houses){
+      if(h.rim?.length!==1||h.lift||Math.abs(h.height-326)>.5||
+         Math.hypot(h.x-x,h.z-z)>48)continue;
+      if(h.campusArt||h.model||h.authored||h.protected||h.profile)return;
+      candidates.push(h.rim[0]);
+    }
+    if(part.sites.some(s=>Math.hypot(s.x-x,s.z-z)<15)||
+       part.trees.some(([a,c])=>Math.hypot(a-x,c-z)<15)||
+       part.roads.some(([a,c])=>Math.hypot(a-x,c-z)<50))near.push(part);
+  }
+  const match=points=>candidates.find(r=>r.length===points.length&&
+    points.every(([a,c])=>r.some(([u,v])=>Math.hypot(u-cx-a,v-cz-c)<.72)));
+  const north=match([[-21.77,-27.46],[-12.8,-18.5],[-17.99,-10.95],[-18.46,-8.11],
+    [-34.51,-7.64],[-34.51,-10.47],[-33.56,-13.78],[-26.48,-22.74]]);
+  const south=match([[-12.33,.85],[-21.77,10.76],[-30.73,-.09],[-34.51,-7.64],
+    [-18.46,-8.11],[-17.05,-5.28]]);
+  if(!north||!south)return;
+  const entry=register415(data,north,south,cx,cz);
+  // Carry the same pavement into the recessed entry chord.
+  const rows=[[-14.65,-38.30,north,-33.56,-13.78],[-10.78,-42.64,north,-34.51,-10.47],
+    [-8.11,-46.31,north,-34.51,-7.64],[-.09,-38.29,south,-30.73,-.09]]
+    .map(([v,u,r,a,c])=>{
+      const [px,pz]=r.find(([m,n])=>Math.hypot(m-cx-a,n-cz-c)<.72);
+      return [cx+u,cz+v,px-.12,pz];
+    });
+  if(entry){
+    // Intersect each return with the apron. Add both jamb stations so
+    // the sloping faces never span the chord at a diagonal.
+    const {X,Z,W}=entry;
+    for(const sign of [-1,1]){
+      const v=Z+sign*W,i=rows.findIndex(r=>r[3]>v);
+      const a=rows[i-1],b=rows[i],t=(v-a[3])/(b[3]-a[3]);
+      rows.splice(i,0,[a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1]),X,v]);
+    }
+    for(const r of rows)if(Math.abs(r[3]-Z)<W+.001)r[2]=X;
+  }
+  const outline=rows.map(r=>r.slice(0,2)).concat(rows.map(r=>r.slice(2)).reverse());
+  const prior=data.mask.paving;
+  data.mask.paving=(u,v)=>{
+    if(Math.abs(u-x)<10&&Math.abs(v-z)<11){
+      let inside=false;
+      for(let i=0,j=outline.length-1;i<outline.length;j=i++){
+        const [a,c]=outline[i],[b,d]=outline[j];
+        if((c>v)!==(d>v)&&u<a+(b-a)*(v-c)/(d-c))inside=!inside;
+      }
+      if(inside)return true;
+    }
+    return !!prior?.(u,v);
+  };
+  // Photo-estimated short returns only. Preserve the clear central
+  // approach and omit posts at pre-existing fixtures or on mapped paths.
+  const posts=[[-36.45,-13.22],[-38.12,-11.9],[-38.08,-6.23],[-36.67,-4.81],[-35.26,-3.4]]
+    .map(([a,c])=>[cx+a,cz+c]).filter(([u,v])=>!near.some(part=>
+      part.trees.some(([a,c])=>Math.hypot(a-u,c-v)<1.4)||
+      part.sites.some(s=>Math.hypot(s.x-u,s.z-v)<1.6)||
+      part.roads.some(([a,c,dx,dz,w])=>{
+        const t=Math.max(-.5,Math.min(.5,((u-a)*dx+(v-c)*dz)/(dx*dx+dz*dz||1)));
+        return Math.hypot(u-a-t*dx,v-c-t*dz)<w/2+.6;
+      })));
+  if(!data.cells.has(id))data.cells.set(id,{houses:[],roads:[],rails:[],trees:[],sites:[]});
+  data.cells.get(id).sites.push({kind:'monument',x,z,rows,posts,entry,draw:draw415Apron});
+}
+
+function draw415Apron({rows,posts,entry},ground,{quad,tri},store,offset){
+  // Sites bake before either wedge's interior. A terrain refresh reuses
+  // the site closure, whose mounted floor can still be on the cold DEM.
+  // Sample the current sill once per bake, even in a separate apron cell.
+  const sill=entry?.level(ground);
+  // Follow the local terrain continuously. Like the adjacent public walk,
+  // use the district ground for support and one opaque batch for all stone.
+  const mix=(a,b,t)=>a+(b-a)*t;
+  const tones=['#aaa9a4','#adada9','#a7a8a5','#b0afab'];
+  for(let i=1;i<rows.length;i++){
+    const a=rows[i-1],b=rows[i],n=Math.ceil(Math.max(b[1]-a[1],b[3]-a[3])/.82);
+    const at=(j,k)=>{
+      const t=j/n,s=k/12;
+      const u=mix(mix(a[0],b[0],t),mix(a[2],b[2],t),s);
+      const v=mix(mix(a[1],b[1],t),mix(a[3],b[3],t),s);
+      const grade=entry?.approach(u,v,ground,sill);
+      return [u,grade??ground(u,v)+mix(.088,.038,s),v];
+    };
+    for(let j=0;j<n;j++)for(let k=0;k<12;k++){
+      const corners=[at(j,k),at(j+1,k),at(j+1,k+1),at(j,k+1)];
+      if(corners.every(p=>Number.isFinite(p[1])))quad(...corners,tones[(j*3+k+i)%4]);
+    }
+  }
+  const steel=['#69747b','#b6bec2','#d9dede','#8b989e','#5f6a71','#a7b0b4'];
+  for(const [u,v] of posts){
+    const foot=ground(u,v);
+    if(!Number.isFinite(foot))continue;
+    const at=(i,r,h)=>[u+r*Math.cos(i*Math.PI/6),foot+h,v+r*Math.sin(i*Math.PI/6)];
+    for(let i=0;i<12;i++){
+      quad(at(i,.123,-.04),at(i,.123,.94),at(i+1,.123,.94),at(i+1,.123,-.04),steel[i%6]);
+      quad(at(i,.123,.94),at(i,.108,.957),at(i+1,.108,.957),at(i+1,.123,.94),'#c7cecf');
+      tri(at(i,.108,.957),at(0,0,.957),at(i+1,.108,.957),'#b7c1c4');
+    }
+    if(store)store.add(round(offset.x+u,offset.z+v,.123,offset.y+foot-.04,offset.y+foot+.957,'thing'));
+  }
+}
+
+
+// Salesforce Tower. SF Planning 2012.0257 Level 1 ENTRY, 415 photograph
+// 31001503, visitor guide CPS2025 p4. Envelope and public desk limit are
+// estimates. Only the clear side door is operated. No employee circulation.
+function register415(data,north,south,cx,cz){
+  if(!Array.isArray(north)||!Array.isArray(south)||north===south)return;
+  const holders=[];
+  for(const c of data.cells.values())for(const h of c.houses){
+    const r=h?.rim?.[0];
+    if(!Array.isArray(r)||(r!==north&&r!==south))continue;
+    if(h.part||h.tiered||h.residence||h.tenants?.length||h.doors?.length)return;
+    holders.push({h,r});
+  }
+  if(holders.length!==2||holders[0].r===holders[1].r)return;
+  const at=(r,u,v)=>r.find(([x,z])=>Math.hypot(x-cx-u,z-cz-v)<.72);
+  const a=at(north,-34.51,-10.47),j=at(north,-34.51,-7.64),k=at(south,-34.51,-7.64);
+  const core=at(north,-18.46,-8.11),core2=at(south,-18.46,-8.11);
+  const left=at(north,-33.56,-13.78),right=at(south,-30.73,-.09);
+  if(![a,j,k,core,core2,left,right].every(Boolean))return;
+  if(j[0]!==k[0]||j[1]!==k[1]||core[0]!==core2[0]||core[1]!==core2[1])return;
+  const edge=(r,p,q)=>r.findIndex((n,i)=>n===p&&r[(i+1)%r.length]===q||n===q&&r[(i+1)%r.length]===p);
+  const center=edge(north,a,j),W=2.95,H=4.85,D=7.4,Z=(a[1]+j[1])/2;
+  const X=j[0]+.96,angle=-Math.PI/2,open=1.32,hinge=2.77,width=hinge-open;
+  if(center<0||Z-left[1]<=W||right[1]-Z<=W)return;
+  const id='Q14684154',name='Salesforce Tower',entryId='sf-415-mission-side';
+  const door={x:X,z:Z+(open+hinge)/2,normal:angle,length:width,id:entryId,primary:true,
+    thresholdDepth:3,glazedEntry:true,doorType:'hinged'};
+  const sides=holders.map(({h,r})=>{
+    const n=r===north;
+    return {h,r,n,seam:n?edge(r,j,core):edge(r,k,core2),flank:n?edge(r,left,a):edge(r,k,right)};
+  });
+  if(sides.some(s=>s.seam<0||s.flank<0))return;
+  const steel='#acb7bc',cream='#e8e0d6',ink='#343f48',oak='#876449',marble='#f1eee6';
+  const point=(x,y,d)=>[X+d,y,Z+x];
+  const blocks=[],trim=[],lights=[];
+  const block=(x,y,d,w,h,t,color)=>blocks.push({x,y,d,w,h,t,color});
+  const detail=(x,y,d,w,h,t,color)=>trim.push({x,y,d,w,h,t,color});
+  // The continuous floor, side returns and ceiling share one datum.
+  // Horizontal contacts never enter the 2D obstacle or map lists.
+  const slabs=[[-.18,0,'smooth'],[H,H+.18,'roof']];
+  for(const [lo,hi] of slabs)detail(0,(lo+hi)/2,D/2,2*W,hi-lo,D,cream);
+  const installed=new WeakSet();
+  for(const s of [-1,1]){
+    block(s*(W-.06),H/2,D/2,.12,H,D,cream);
+    for(let i=0;i<6;i++)detail(s*(W-.13),H/2,(i+.5)*D/6,.025,H,.022,steel);
+    detail(s*1.76,H-.033,D/2,.11,.066,D-.4,'#fff3d2');
+    lights.push([s*1.76,H-.14,D/2]);
+  }
+  block(0,H/2,D-.08,2*W-.24,H,.16,'#d4c6b6');
+  for(let i=-3;i<=3;i++)detail(i*.77,H/2,D-.17,.025,H,.02,oak);
+  // Reception boundary. No self-service access behind the counter.
+  block(0,.53,D-.92,2*W-.24,1.06,1.5,marble);
+  detail(0,1.09,D-.96,2*W-.24,.06,1.57,cream);
+  detail(0,.11,D-1.68,2*W-.3,.18,.025,ink);
+  block((-W-1.25)/2,1.48,0,W-1.25,2.96,.09,null);
+  block((1.05+open)/2,1.48,0,open-1.05,2.96,.09,null);
+  block((hinge+W)/2,1.48,0,W-hinge,2.96,.09,null);
+  // Stationary revolving assembly occupies its own envelope. The parallel
+  // hinged leaf has an independent 1.45 m opening and swept contact.
+  block(-.1,1.48,1.15,2.3,2.96,2.3,null);
+  for(const x of [-W,-1.25,1.05,open,hinge,W])detail(x,H/2,0,.062,H,.095,steel);
+  detail(0,3,0,2*W,.105,.14,steel);
+  detail(-.1,1.49,1.15,.073,2.98,.073,ink);
+  for(const [x,y,w,h] of [[-.51,3.39,.025,.27],[-.67,3.41,.025,.23],[-.59,3.33,.18,.025],
+      [-.11,3.39,.025,.27],[.29,3.515,.16,.025],[.29,3.39,.16,.025],[.29,3.265,.16,.025],
+      [.22,3.45,.025,.125],[.36,3.33,.025,.125]])detail(x,y,-.066,w,h,.04,steel);
+  const plan={building:id,id:'G',floorLabel:'G',revision:1,y:0,estimated:true,partial:true,
+    source:'https://commissions.sfplanning.org/cpcpackets/2012.0257.pdf',
+    rooms:[{id:'lobby',kind:'room',name:'Visitor lobby',x:-W,z:-D,w:2*W,d:D}],
+    doors:[[(open+hinge)/2,0,width,0]],windows:[[(-W-1.25)/2,0,W-1.25,0]],
+    features:[{id:entryId,x:(open+hinge)/2,z:0,name:'First and Mission',kind:'exit',
+      outdoors:true,publicEntry:true,to:[]}],footprints:[],furniture:[]};
+  const fixed=blocks.map(p=>[p.x,p.y-p.h/2,-p.d,p.w,p.h,p.t]);
+  for(const p of blocks)if(p.d>0){
+    const x=p.x-p.w/2,z=-p.d-p.t/2;
+    plan.footprints.push({kind:p.h<2?'furniture':'partition',points:[[x,z],[x+p.w,z],[x+p.w,z+p.t],[x,z+p.t]]});
+  }
+  const plans=[plan];
+  let floor,terrain,origin,hit,leaf,turn=0,last=0;
+  function level(ground){
+    let high=ground(X,door.z);
+    for(let i=0;i<=4;i++)for(let m=-1;m<=1;m++)high=Math.max(high,ground(X+D*i/4,Z+m*W));
+    return high+.075;
+  }
+  function approach(u,v,g,sill){
+    const d=u-X,x=Math.abs(v-Z);
+    if(d>.00001||d< -4||x>W+.65)return;
+    const base=g(u,v)+.062;
+    return base+(sill-base)*Math.min(1,1+d/4)*Math.min(1,(W+.65-x)/.65);
+  }
+  function pose(){
+    const c=Math.cos(turn),s=Math.sin(turn);
+    if(leaf)leaf.rotation.y=-turn;
+    if(hit){
+      hit.x=origin.x+X+s*width/2;hit.z=origin.z+Z+hinge-c*width/2;
+      hit.c=Math.cos(angle-turn);hit.s=Math.sin(angle-turn);
+    }
+  }
+  function update(){
+    const p=guest415.player?.pos;
+    if(!origin||!p)return;
+    const now=performance.now(),step=Math.min(.1,(now-last)/1000)*4.8;
+    if(now-last<5)return;
+    last=now;
+    const x=p.z-origin.z-Z,d=p.x-origin.x-X;
+    const target=x>(turn>.01?-.2:.62)&&x<3.75&&d> -3.3&&d<3.65&&Math.abs(p.y-origin.y-floor)<2.8?Math.PI/2:0;
+    if(turn!==target){turn+=Math.max(-step,Math.min(step,target-turn));pose()}
+  }
+  function obstacles(t){
+    const c=Math.cos(t),s=Math.sin(t),step=width/10,list=fixed.slice();
+    for(let i=0;i<10;i++){
+      const r=(i+.5)*step;
+      list.push([hinge-c*r,0,-s*r,c*step+s*.074,2.96,s*step+c*.074]);
+    }
+    return list;
+  }
+  const visit={id,entryId,approach:6,pitch:-.09,door,
+    outdoorTitleAt(u,v,y){
+      if(floor!=null&&u>=X-6&&u<X&&Math.abs(v-Z)<W&&Math.abs(y-floor)<1.3)return name;
+    },
+    walkAt(u,v){
+      if(!terrain||floor==null||u<X-4||u>X+D||Math.abs(v-Z)>W)return;
+      update();
+      return u<X?approach(u,v,terrain,floor):floor;
+    },
+    mapAt(u,v,y){
+      if(!terrain||floor==null||u<X+.035||u>X+D||Math.abs(v-Z)>W)return;
+      const dy=y+terrain(X,door.z)-floor;
+      if(dy<-.4||dy>H)return;
+      update();
+      return {name,id:'G',room:'Visitor lobby',plans,x:v-Z,z:X-u,planAngle:-angle,
+        obstacles:obstacles(turn),reviewObstacles:()=>obstacles(Math.PI/2),outline:true};
+    },
+    components:lights.map(([x,y,d],i)=>({id:entryId+'/lamp/'+i,glass:false,lightSource:true,
+      light:{kind:'lamp',position:[x,y,-d],floorId:'G',color:'#fff0ce',control:'always',groupId:id}})),
+    interior(b,{ground,store,offset,solid}){
+      terrain=ground;floor=level(ground);origin=offset;
+      // Only the southern host installs the two slabs. They meet the
+      // walls at y=0 and H and end flush at the opening, d=0.
+      // createStore.clear() replaces the inventory even on a reused store.
+      if(!store)return;
+      const inventory=store.all??store;
+      if(installed.has(inventory))return;
+      installed.add(inventory);
+      const datum=offset.y+floor;
+      for(const [lo,hi,kind] of slabs){
+        store.add(solid(offset.x+X+D/2,offset.z+Z,W,D/2,angle,
+          datum+lo,datum+hi,kind,{noGrip:true}));
+      }
+      // Cap the open door above its head. Keep the full-height upper
+      // perimeter solid without reintroducing either ground-level wedge.
+      store.add(solid(offset.x+X,offset.z+Z,W,.046,angle,offset.y+floor+2.96,
+        offset.y+floor+H,'smooth',{noGrip:true}));
+      for(const [p,q] of [[left,a],[a,j],[j,right]]){
+        const dx=q[0]-p[0],dz=q[1]-p[1];
+        store.add(solid(offset.x+(p[0]+q[0])/2,offset.z+(p[1]+q[1])/2,
+          Math.hypot(dx,dz)/2,.09,-Math.atan2(dz,dx),offset.y+floor+H,offset.y+b.eave,
+          'smooth',{noGrip:true}));
+      }
+      for(const p of blocks){
+        const y=offset.y+floor+p.y;
+        store.add(solid(offset.x+X+p.d,offset.z+Z+p.x,p.w/2,p.t/2,angle,y-p.h/2,y+p.h/2,
+          'smooth',{noGrip:true}));
+      }
+      hit=store.add(solid(offset.x+X,offset.z+door.z,width/2,.037,angle,
+        floor+offset.y,floor+offset.y+2.96,'smooth',{sweepRadius:2.9,noGrip:true}));
+      pose();
+    }
+  };
+  function lobby(b,kit,base){
+    const {box,parent}=kit;
+    b.doors.push({...door,y:base});
+    for(const p of [...blocks,...trim])if(p.color)
+      box(...point(p.x,base+p.y,p.d),p.w,p.h,p.t,angle,p.color);
+    const glass=finishBatch({...kit,indexedPanes:true},entryId);
+    const lite=(key,x,d,u,v,lo=0,hi=2.96)=>glass.face(key,point(x,base+lo,d),
+      point(x,base+hi,d),point(u,base+hi,v),point(u,base+lo,v));
+    lite('north',-W,0,-1.25,0);lite('divider',1.05,0,open,0);
+    lite('jamb',hinge,0,W,0);lite('head',-W,0,W,0,3.05,H);
+    const polar=t=>[-.1+1.15*Math.cos(t),1.15+1.15*Math.sin(t)];
+    for(const side of [0,Math.PI])for(let i=-4;i<4;i++){
+      const t=side+i*Math.PI/12;
+      lite('drum/'+side+'/'+i,...polar(t),...polar(t+Math.PI/12));
+    }
+    for(let i=0;i<4;i++){
+      const t=i*Math.PI/2+Math.PI/4,[x,d]=polar(t);
+      lite('wing/'+i,-.1,1.15,x,d);
+      box(...point(x,base+1.48,d),.038,2.96,.038,0,ink);
+    }
+    glass.mount();
+    const root=new T.Group();
+    parent.add(root);
+    root.position.set(X,base,Z);root.rotation.y=angle;
+    for(const [x,y,d] of lights){
+      const light=new T.PointLight(0xfff0ce,14,7,2);
+      light.position.set(x,y,-d);root.add(light);
+    }
+    const pivot=leaf=new T.Group();
+    root.add(pivot);pivot.position.x=hinge;
+    const pane=finishBatch({...kit,parent:pivot,indexedPanes:true},entryId+'/moving');
+    pane.face('leaf',[-width+.05,.08,0],[-width+.05,2.9,0],[-.05,2.9,0],[-.05,.08,0]);
+    pane.mount();
+    const shape=new T.BoxGeometry(),metal=new T.MeshStandardMaterial({color:steel});
+    const bars=new T.InstancedMesh(shape,metal,6);
+    [[-.025,1.48,0,.05,2.96,.074],[-width+.025,1.48,0,.05,2.96,.074],
+      [-width/2,.04,0,width,.08,.074],[-width/2,2.93,0,width,.06,.074],
+      [-width+.14,1.16,.06,.036,.53,.09],[-width+.14,1.16,-.06,.036,.53,.09]]
+      .forEach(([x,y,z,w,h,t],i)=>bars.setMatrixAt(i,new T.Matrix4().makeScale(w,h,t).setPosition(x,y,z)));
+    bars.onBeforeRender=update;
+    shape.addEventListener('dispose',()=>metal.dispose());
+    pivot.add(bars);pose();
+  }
+  for(const {h,r,n,seam,flank} of sides){
+    const host=!n,tip=n?left:right,sign=n?-1:1;
+    const cut=i=>i===flank||n&&i===center;
+    const art={...(host?visit:{interior(b,{ground}){floor=level(ground);terrain=ground}}),streetEdges:new Set(),
+      splitContact(i,wall){
+        if(i===seam||n&&i===center)return true;
+        if(i!==flank)return false;
+        wall(...tip,X,Z+sign*W);
+        return true;
+      },
+      blockedAt(u,v){
+        if(Math.abs(v-Z)<=W&&u>=X-1.1&&u<=X+D){
+          update();
+          const x=v-Z,d=u-X;
+          if(blocks.some(p=>Math.abs(p.x-x)<p.w/2&&Math.abs(p.d-d)<p.t/2))return true;
+          const c=Math.cos(turn),s=Math.sin(turn),f=(hinge-x)*c+d*s;
+          return f>=0&&f<=width&&Math.abs((hinge-x)*s-d*c)<.037;
+        }
+        if(Math.abs(u-h.x)>35||Math.abs(v-h.z)>35)return false;
+        let inside=false;
+        for(let i=0,j=r.length-1;i<r.length;j=i++){
+          const [a,c]=r[i],[b,d]=r[j];
+          if((c>v)!==(d>v)&&u<a+(b-a)*(v-c)/(d-c))inside=!inside;
+        }
+        return inside;
+      },
+      drawElevation(b,kit){
+        if(kit.i===seam)return true;
+        if(!cut(kit.i))return false;
+        const {i,x,z,u,v,base,top,quad,box}=kit;
+        const floorY=floor??base+.075,y=floorY+H;
+        const glass=finishBatch({...kit,indexedPanes:true},entryId+'/return/'+sign+'/'+i);
+        const face=(key,a,c,lo,hi,tint)=>{
+          const points=[[a[0],lo,a[1]],[a[0],hi,a[1]],[c[0],hi,c[1]],[c[0],lo,c[1]]];
+          if(tint)quad(...points,tint);else glass.face(key,...points);
+        };
+        if(i===flank){
+          const end=[X,Z+sign*W];
+          face('toe',tip,end,base-9,floorY,ink);
+          face('side',tip,end,floorY,y);
+          if(host)lobby(b,kit,floorY);
+        }
+        // Close the recessed head to the original outline at ceiling
+        // height. The shared internal radial face is never a facade.
+        const outer=[x,z],far=[u,v];
+        const ceil=([a,c])=>[a,y,c];
+        const project=([a,c])=>[X,Math.max(Z-W,Math.min(Z+W,c))];
+        const anchor=ceil(project(n?a:k));
+        if(i===flank){
+          const end=ceil([X,Z+sign*W]);
+          kit.tri(ceil(tip),end,anchor,cream);
+          kit.tri(ceil(tip),anchor,ceil(n?a:k),cream);
+        }else quad(ceil(a),ceil(j),ceil(project(j)),ceil(project(a)),cream);
+        // Facade courses only. No upper floor plates or access inferred.
+        const count=60,step=(top-y)/count;
+        for(let t=0;t<count;t++){
+          const lo=y+t*step;
+          face('band',outer,far,lo,lo+.49,'#374751');
+          face('vision/'+t,outer,far,lo+.49,lo+step);
+        }
+        const cols=Math.max(1,Math.round(kit.l/1.55));
+        for(let t=0;t<cols;t++)box(x+(u-x)*t/cols,(top+y)/2,z+(v-z)*t/cols,
+          .098,top-y,.13,-Math.atan2(v-z,u-x),ink);
+        glass.mount();
+        return true;
+      }
+    };
+    Object.assign(h,{protected:true,authored:true,detailTier:1,campusArt:art,
+      shape:'flat',pitched:false,anchor:door,design:'glass',levels:61});
+    if(host)h.name=name;
+  }
+  if(!data.names.some(([n])=>n===name))data.names.push([name,X-5,door.z,true]);
+  return {X,Z,W,level,approach};
 }

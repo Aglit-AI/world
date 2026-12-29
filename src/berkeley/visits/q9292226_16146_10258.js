@@ -13,6 +13,9 @@
 // https://s3-media0.fl.yelpcdn.com/bphoto/mXA5JEZSxHDnBszUtiCyLQ/o.jpg
 // https://wellingtonnz.bynder.com/transform/459aa75b-6f5b-4a62-87cc-482c2ae443f6/Wellington-Museum-22
 // https://saltertonartsreview.com/wp-content/uploads/2025/12/IMG-20241220-WA0288-1024x768.jpg
+// 2026-12-28 recheck: https://www.museumswellington.org.nz/accessibility-wellington-museum/
+// confirms four floors but linked diagram still unavailable. Do not infer
+// lift, toilet or stair positions. Retain earlier photo interpretation.
 // Timber, lanterns, blue round display and vitrines observed. Interpretive
 // objects. No assumed doors to shop, WC, ramps, lift or upper galleries.
 import {handmade} from '../handmade.js'
@@ -63,7 +66,7 @@ function visit(data,rings,edge,world,local,angle,left,right){
   const [X,Z]=world(0,0)
   const door={x:X,z:Z,length:clear,width:clear,normal:angle,primary:true,thresholdDepth:apron}
   const rooms=[],doors=[],features=[],footprints=[],furniture=[],obstacles=[]
-  const plans=[{building:id,id:'G',floorLabel:'G',revision:1,y:0,partial:true,estimated:true,
+  const plans=[{building:id,id:'G',floorLabel:'G',revision:2,y:0,partial:true,estimated:true,
     mapOrigin:'generated-collision',rooms,doors,features,footprints,furniture}]
   // +x toward the north end, +z out to the wharf. All contacts and
   // markers share the same signed plan coordinates as the room boxes.
@@ -80,7 +83,13 @@ function visit(data,rings,edge,world,local,angle,left,right){
     const prior=data.mask.paving
     data.mask.paving=(x,z)=>paving(...local(x,z))||prior?.(x,z)
   }
-  features.push({kind:'exit',id:'wharf',x:0,z:0,name:'Queens Wharf',publicEntry:true,outdoors:true,to:[]})
+  features.push({kind:'exit',id:id+'-wharf',x:0,z:-.125,name:'Queens Wharf',publicEntry:true,outdoors:true,to:[]})
+  // Public stopping points, clear of cases on the complete out-and-back loop.
+  features.push(
+    {id:'services',kind:'counter',name:'Visitor Services',x:-3.06,z:-8.5,to:[]},
+    {id:'cases',kind:'activity',name:'Display cases',x:-12.6,z:-4.56,to:[]},
+    {id:'cargo',kind:'activity',name:'Bonded cargo',x:-20.3,z:-7.85,to:[]},
+    {id:'table',kind:'activity',name:'Cargo records',x:-15,z:-9.65,to:[]})
   const pieces=[],panes=[],blocks=[],leaves=[],lights=[],seats=[]
   function add(x,z,y,w,d,h,color){
     const batch=color==='glass'?panes:pieces
@@ -107,14 +116,17 @@ function visit(data,rings,edge,world,local,angle,left,right){
   }
   const slide=(k,t)=>k*(clear/4+t*(clear/2+.075))
   for(const z of [0,-3.8]){
-    doors.push([0,z,clear,0])
+    doors.push([0,z-.125,clear-.08,0])
     for(const k of sides){
       const w=2.7-clear/2
       partition(k*(clear/2+w/2),z,w,.06,'glass')
-      for(const x of [clear/2,2.63])add(k*x,z,1.37,.08,.15,2.74,iron)
-      const leaf={k,z:z-.125,t:0}
+      for(const x of [clear/2,2.63]){
+        add(k*x,z,1.37,.08,.15,2.74,iron)
+        contact(k*x,z,.08,.15,0,2.74)
+      }
+      const leaf={k,z:z-.125,t:0,x:slide(k,0)}
       leaves.push(leaf)
-      obstacles.push([slide(k,1),0,leaf.z,clear/2,2.67,.074])
+      leaf.rect=[slide(k,0),0,leaf.z,clear/2,2.67,.074]
     }
     add(0,z,3.45,5.4,.23,1.5,z===0?red:dark)
     contact(0,z,5.4,.23,2.7,H)
@@ -152,7 +164,7 @@ function visit(data,rings,edge,world,local,angle,left,right){
     }
   }
   // Reception desk, lit information displays and timber slatted fascia.
-  item(-4.57,-8.5,1.26,2.97,1.12)
+  item(-4.57,-8.5,1.3,3,1.12)
   add(-4.57,-8.5,.51,1.2,2.94,1.02,dark)
   add(-4.57,-8.5,1.07,1.3,3,.1,trim)
   for(let i=0;i<24;i++)add(-3.95,-9.9+i*.12,.53,.062,.073,.96,oak)
@@ -161,9 +173,11 @@ function visit(data,rings,edge,world,local,angle,left,right){
     add(-4.53,z,1.5,.09,.61,.39,iron)
     add(-4.48,z,1.5,.018,.53,.31,blue)
   }
-  for(const [x,z] of [[3.7,-11.86],[-17.6,-12.5]]){
+  // Old gallery seat was 12.5 - 11.6 - .5 - .275 = .125 m from
+  // the barrels. Use the unobstructed rear bay between posts instead.
+  for(const [x,z] of [[3.7,-12.98],[-12.6,-12.98]]){
     for(let n=-2;n<=2;n++)add(x,z+n*.11,.47,2.78,.102,.1,oak)
-    for(const k of sides)add(x+k,z,.22,.14,.44,.5,iron)
+    for(const k of sides)add(x+k,z,.21,.14,.42,.5,iron)
     item(x,z,2.78,.55,.52);seats.push([x,z])
   }
   for(const [x,z] of [[0,-1.9],[-3,-6],[2,-6],[-3,-11],[2,-11]])light(x,z,4.05,.74,.46)
@@ -189,10 +203,27 @@ function visit(data,rings,edge,world,local,angle,left,right){
       barrels.push([x,z])
     }
   }
-  item(-15,-7.85,3.6,1.56,1.31)
+  // Interpretive bonded cargo stack against the timber end wall, not
+  // a surveyed inventory. Aisles to the original cases at either end
+  // remain 1.61 m wide. No invented connection into the rest of the museum.
+  item(-22.21,-7.85,1.38,3.18,1.84)
+  for(let i=-1;i<=1;i++){
+    const z=-7.85+i*1.05
+    cargo(-22.21,z,0,1.22,.98,.88)
+    cargo(-22.21,z,.88,1.14,.93,.92)
+    for(const y of [.44,1.34]){
+      add(-21.59,z,y,.11,.44,.23,trim)
+      for(let j=-1;j<=1;j++)add(-21.531,z,y+j*.055,.008,.25+.04*j,.022,dark)
+    }
+  }
+  item(-15,-7.85,3.6,1.56,1.35)
   for(const k of sides)for(const t of sides)add(-15+k*1.6,-7.85+t*.62,.45,.14,.14,.9,dark)
   add(-15,-7.85,.91,3.6,1.56,.17,oak)
-  add(-15,-7.85,1.16,3.53,1.5,.31,'glass')
+  add(-15,-7.85,1.31,3.46,1.44,.02,'glass')
+  for(const k of sides){
+    add(-15,-7.85+k*.735,1.148,3.5,.02,.306,'glass')
+    add(-15+k*1.74,-7.85,1.148,.02,1.45,.306,'glass')
+  }
   for(const k of sides){
     add(-15,-7.85+k*.75,1.32,3.58,.055,.055,brass)
     add(-15+k*1.76,-7.85,1.32,.055,1.54,.055,brass)
@@ -267,11 +298,14 @@ function visit(data,rings,edge,world,local,angle,left,right){
   add(0,.34,3.74,4.17,.05,.48,red)
   add(-4.54,-8.56,2.78,2.93,.12,.52,iron)
   for(const x of [-5.54,-3.54])add(x,-8.56,3.62,.033,.033,1.16,brass)
-  const old=data.mask?.paving
-  if(data.mask)data.mask.paving=(x,z)=>paving(...local(x,z))||old?.(x,z)
-  let origin,floor,ground,last=0,ready=false,grid
+  // Preserve live leaf bounds for both tracks. Only route review may
+  // consider the fully open positions, after all four leaves mount.
+  const opened=obstacles.concat(leaves.map(l=>[slide(l.k,1),...l.rect.slice(1)]))
+  for(const l of leaves)obstacles.push(l.rect)
+  const reviewObstacles=()=>leaves.every(l=>l.group?.parent&&l.hit)?opened:obstacles
+  let origin,floor,ground,last=0,grid
   function sync(l){
-    l.x=slide(l.k,l.t)
+    l.rect[0]=l.x=slide(l.k,l.t)
     if(l.group)l.group.position.set(l.x,0,l.z)
     if(l.hit){
       const [x,z]=world(l.x,l.z)
@@ -287,6 +321,7 @@ function visit(data,rings,edge,world,local,angle,left,right){
     const [x,z]=local(p.x-origin.x,p.z-origin.z)
     for(const l of leaves){
       const target=Math.abs(x)<2.6&&Math.abs(z-l.z)<3.35&&Math.abs(p.y-origin.y-floor)<2.8?1:0
+      if(l.t===target)continue
       l.t+=Math.max(-dt*2.8,Math.min(dt*2.8,target-l.t))
       sync(l)
     }
@@ -327,7 +362,7 @@ function visit(data,rings,edge,world,local,angle,left,right){
       if(floor==null||voidAt(px,pz))return
       const [x,z]=local(px,pz),r=locate(x,z),feet=y+ground(X,Z)-floor
       if(!r||z>=-.125||feet<-.7||feet>2.95)return
-      return {name,building:id,plans,obstacles,id:'G',room:r.name,x,z,planAngle:-angle,outline:true}
+      return {name,building:id,plans,obstacles,reviewObstacles,id:'G',room:r.name,x,z,planAngle:-angle,outline:true}
     },
     interior(b,ctx){
       const {store,offset,solid,tri}=ctx
@@ -366,7 +401,7 @@ function visit(data,rings,edge,world,local,angle,left,right){
       hit((left+right)/2,0,right-left,.31,H,Math.max(H+.1,b.base+b.height-floor),'wall')
       const pos=G.player?.pos
       for(const l of leaves){
-        if(!ready&&pos&&Math.abs(pos.y-origin.y-floor)<2.8){
+        if(pos&&Math.abs(pos.y-origin.y-floor)<2.8){
           const [x,z]=local(pos.x-origin.x,pos.z-origin.z)
           if(Math.abs(x)<2.6&&Math.abs(z-l.z)<3.35)l.t=1
         }
@@ -374,7 +409,7 @@ function visit(data,rings,edge,world,local,angle,left,right){
         l.hit=hit(l.x,l.z,clear/2,.074,0,2.67,'smooth',{noGrip:true,sweepRadius:3})
         sync(l)
       }
-      ready=true
+
     },
     drawElevation(b,{i,box,T,parent,base,signs}){
       if(i!==edge)return false
@@ -442,18 +477,27 @@ function visit(data,rings,edge,world,local,angle,left,right){
         }
       }
       for(const [x,h,z] of lights){
-        if(!(x===0||x===-3&&z===-11||x===-17.5&&z===-10.3))continue
+        if(!(x===0||x===-3&&z===-11||x===-17.5&&z===-10.3||x===-21&&z===-5.4||x===-13.5&&z===-5.4))continue
         const lamp=new T.PointLight(0xffdcad,15,8,2)
-        lamp.position.set(x,h-.12,z);root.add(lamp)
+        lamp.userData.lightSource=true;lamp.position.set(x,h-.12,z);root.add(lamp)
       }
       const halo=new T.PointLight(0x429aff,9,5,2)
-      halo.position.set(dialX,2.64,dialZ);root.add(halo)
+      halo.userData.lightSource=true;halo.position.set(dialX,2.64,dialZ);root.add(halo)
       if(origin)for(const [x,z] of seats){
         const [a,c]=world(x,z)
-        addBench(parent,new T.Matrix4().makeRotationY(angle).setPosition(a,y,c),origin)
+        const room=locate(x,z)
+        addBench(parent,new T.Matrix4().makeRotationY(angle).setPosition(a,y,c),origin,{get inside(){
+          const p=G.player?.pos
+          if(!p||!origin||Math.abs(p.y-origin.y-y)>.57)return false
+          const [u,v]=local(p.x-origin.x,p.z-origin.z)
+          if(locate(u,v)!==room||Math.abs(u-x)>1.39)return false
+          // Front approach and the seated centreline on a streamed return.
+          return Math.abs(v-z)<.02||(v-z>=.275&&v-z<=1.5)
+        }})
       }
       parent.addEventListener('removed',function release(){
         parent.removeEventListener('removed',release)
+        for(const l of leaves)if(l.group?.parent===root)l.group=null
         covers.delete(root)
         for(const resource of resources)resource.dispose()
       })

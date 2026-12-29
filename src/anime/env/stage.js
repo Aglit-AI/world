@@ -33,7 +33,7 @@ export let ground = null;
 
 // ---------- main.js ----------
 export function attach(r, s, c, quality = 'high') {
-  renderer = r; scene = s; camera = c; tier = quality; look = createLook(r, s, c, { quality: saver.compactGraphics ? 'low' : TIER[quality] || 'auto', wind }); setFoliageAA(look.stats.msaa > 0);
+  renderer = r; scene = s; camera = c; tier = quality; look = createLook(r, s, c, { streamed: true, quality: saver.compactGraphics ? 'low' : TIER[quality] || 'auto', wind }); setFoliageAA(look.stats.msaa > 0);
   look.adaptive = false; try { saver.attach({ renderer, scene, look, tune, gpuMs: () => look.stats.gpuMs, freeTargets: () => look.freeTargets(), buildTargets: () => resize(size.w, size.h, size.ratio) }); } catch (err) { console.error('[quality] steps are off:', err); look.adaptive = true; }
 }
 const size = { w: 1, h: 1, ratio: 2, most: 3 }; let plants = 1;
@@ -41,7 +41,7 @@ export function resize(w, h, ratio = 2) {
   size.w = w; size.h = h; size.ratio = ratio;
   // Give narrow phone screens extra detail without multiplying the number of
   // render-target pixels on tablets. The DOM stays at native resolution.
-  const budget = saver.handheld ? Math.sqrt(1100000 / Math.max(1, w * h)) : Infinity;
+  const budget = saver.handheld ? Math.sqrt(750000 / Math.max(1, w * h)) : Infinity;
   look.maxRatio = Math.min(ratio, size.most, budget);
   look.setSize(w, h); saver.redraw();
 }
@@ -76,7 +76,7 @@ export function updateVisible(node) {
   for (let i = 0; i < node.children.length; i++) updateVisible(node.children[i]);
 }
 let earth = false, waterVisible = true;
-export function render(dt, afterRender, subject = null) {
+export function render(dt, afterRender, subject = null, opening = false) {
   const d = saver.before(dt);
   if (d < 0) return;
   if (!earth) { camera.updateMatrixWorld(); updateFlora(camera, focus); }
@@ -84,12 +84,13 @@ export function render(dt, afterRender, subject = null) {
   // Keep the avatar in the scene for shadow casting, lighting and antialiasing.
   scene.userData.portraitLight=!!subject?.visible;
   try {
-    look.render(d, earth ? updateVisible : null);
+    if (look.render(d, earth ? updateVisible : null, null, opening) === false) return;
   } finally {
     scene.userData.portraitLight=false;
   }
   saver.recordCost('draw', started);
   afterRender?.(renderer.domElement);   // The frame limiter may skip a draw. Only copy a freshly rendered frame.
+  return true;
 }
 export function setQuality(q) {
   tier = q; if (!look) return; look.quality(saver.compactGraphics ? 'low' : TIER[q] || 'auto'); setFoliageAA(look.stats.msaa > 0); look.sun.castShadow = q !== 'low'; grassQ = q === 'high' ? 1 : q === 'medium' ? 0.8 : 0.5; grassR = -1; if (sky) sky.quality(q); setFloraDensity(grassQ * plants); saver.refresh();

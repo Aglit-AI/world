@@ -21,7 +21,7 @@ import {G} from '../../core.js'
 
 const silver='#dce1e0',steel='#324249',white='#f6f6f2',graphite='#273038',lime='#89bd37'
 const sides=[-1,1]
-const visitor='https://www.nvidia.com/content/dam/en-zz/Solutions/support/corp-facilities-visitor-map-2022.pdf'
+const visitor='https://www.nvidia.com/content/dam/en-zz/Solutions/support/VisitoMap.pdf'
 export function apply(data,frame,key,i,j){
   if(i!==2641||![6355,6356].includes(j))return
   const [cx,cz]=frame.position(37.37,-121.967)
@@ -255,7 +255,15 @@ function pavilion(ring,kind,skin=ring){
             band(0,len,foot+h,.16,h===6.9?.57:.19,steel)
           if(front){
             const lo=lobby.station-1.6,hi=lo+3.2
-            band(lo,hi,(foot+3.2+top-.66)/2,top-.66-foot-3.2,.24,graphite)
+            // A shallow operator case over the moving leaves. Continue the
+            // fixed curtain wall above it without a second pane at the door.
+            const head=foot+3.54,cap=top-.66
+            band(lo,hi,foot+3.33,.26,.24,graphite)
+            if(cap>head){
+              const l=point(lo,head),r=point(hi,head),a=point(lo,cap),b=point(hi,cap)
+              glass.push(...l,...a,...r,...a,...b,...r)
+              band(lo-.073,lo,(head+cap)/2,cap-head,.18,steel)
+            }
           }
         }
       }
@@ -294,7 +302,7 @@ function arrival(ring){
   const door={id:id+'-plaza1',x:X,z:Z,normal:angle,width:3.2,length:3.2,
     primary:true,gallery:true,thresholdDepth:.62}
   const rooms=[{name:'Plaza 1 lobby',kind:'room',x:-10,z:-16,w:20,d:16}]
-  const plan={id:'1',building:id,floorLabel:'1',revision:1,partial:true,estimated:true,source:visitor,
+  const plan={id:'1',building:id,floorLabel:'1',revision:2,partial:true,estimated:true,source:visitor,
     y:0,rooms,doors:[[0,0,3.2,0]],features:[{id:door.id,name:'Plaza 1 bridge',kind:'exit',
       publicEntry:true,outdoors:true,to:[],x:0,z:0}],windows:[],footprints:[],furniture:[]}
   const plans=[plan],pieces=[],blocks=[],obstacles=[],leaves=[],seats=[]
@@ -308,7 +316,7 @@ function arrival(ring){
     if(furniture)plan.furniture.push([x,z,w,d])
   }
   for(const side of sides){
-    contact(side*10,-8,.16,16,10)
+    contact(side*10,-8,.16,16,13)
     add(side*10,5,-8,.16,10,16,silver)
     add(side*10,11.5,-8,.16,3,16,graphite)
     for(let j=0;j<38;j++)add(side*9.88,2.3,-.36-j*.41,.12,4.6,.07,'#a57a56')
@@ -316,13 +324,31 @@ function arrival(ring){
     const row=[side*.8,0,-.17,1.6,3.2,.08]
     leaves.push({side,row});obstacles.push(row)
     contact(side*5.8,0,8.4,.2,13)
-    for(const z of [-4,-9]){
-      const x=side*7.1
-      seats.push([x,z])
-      contact(x,z,2.6,.72,.46,true)
-      add(x,.38,z,2.6,.16,.72,'#8d9b91')
-      for(const t of sides)add(x+t*1.05,.15,z,.18,.3,.6,steel)
+    // Keep the bridge-side bench. Split the inner row into timber
+    // lounge chairs around a dark low table, clear of the desk approach.
+    // Finish reference: Gensler, 2018 IIDA competition, NVIDIA HQ 19.
+    // The image does not establish the exact bay or the chair count.
+    const bay=side*7.1
+    seats.push([bay,-4,2.6,.46])
+    contact(bay,-4,2.6,.72,.46,true)
+    add(bay,.38,-4,2.6,.16,.72,'#8d9b91')
+    for(const t of sides)add(bay+t*1.05,.15,-4,.18,.3,.6,steel)
+    for(const t of sides){
+      const x=bay+t*.82,z=-9,w=.84,h=.46,oak='#b68861'
+      seats.push([x,z,w,h])
+      contact(x,z,w,.78,.84,true)
+      for(const a of sides){
+        for(const b of sides)add(x+a*.38,.27,z+b*.31,.08,.54,.08,oak)
+        add(x+a*.38,.57,z,.08,.06,.70,oak)
+      }
+      add(x,.33,z,.68,.06,.7,oak)
+      add(x,h-.05,z+.04,.68,.1,.62,'#aaa89d')
+      add(x,.60,z-.35,.68,.48,.08,oak)
+      add(x,.64,z-.284,.66,.32,.052,'#888980')
     }
+    contact(bay,-6.55,1.82,.82,.36,true)
+    add(bay,.332,-6.55,1.82,.056,.82,'#212225')
+    for(const t of sides)add(bay+t*.68,.152,-6.55,.055,.304,.67,graphite)
     for(const x of [side*4.7,side*8.9]){
       add(x,6.3,-7,.16,.14,13,steel)
       for(const z of [-2,-7,-12]){
@@ -342,7 +368,9 @@ function arrival(ring){
   add(0,.1,-11.5,7,.2,1,steel)
   add(0,.58,-11.5,7.2,.76,1.15,white)
   add(0,.99,-11.5,7.4,.06,1.28,silver)
-  add(0,.24,-10.918,7.2,.032,.02,lime)
+  // Recessed reveal under the pale stone reception front.
+  add(0,.175,-10.977,6.94,.04,.046,LANTERN)
+  for(const x of [-1.8,1.8])add(x,.58,-10.923,.009,.76,.004,'#c1c5c5')
   for(const x of [-2.15,2.15]){
     add(x,1.15,-11.71,.07,.26,.06,steel)
     add(x,1.39,-11.71,.7,.4,.047,graphite)
@@ -378,7 +406,7 @@ function arrival(ring){
   const api={door,entryId:door.id,approach:2.4,pitch:-.08,
     components:[{id:'plaza-glazing',glass:true,lightSource:false},...sides.map(side=>({
       id:'reception-'+side,lightSource:true,glass:false,light:{kind:'lamp',floorId:'1',
-        position:[side*4.7,6,-7],color:'#ffedd3',control:'always',groupId:id}}))],
+        position:[side*4.7,6.12,-7],color:'#ffedd3',control:'always',groupId:id}}))],
     hard(px,pz){const [x,z]=local(px,pz);return here(x,z)||inApron(x,z)},
     tickEntry(px,pz){
       const [x,z]=local(px,pz),now=performance.now(),dt=Math.min(.12,(now-last)/1000)
@@ -465,10 +493,10 @@ function arrival(ring){
     const label=new T.Mesh(new T.PlaneGeometry(4.8,1),
       new T.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false}))
     label.position.set(0,3.12,-15.71);root.add(label)
-    for(const [x,z] of seats)if(offset){
+    for(const [x,z,w,h] of seats)if(offset){
       const [a,d]=world(x,z)
       addBench(parent,new T.Matrix4().makeRotationY(angle)
-        .scale(new T.Vector3(2.6/2.78,.46/.52,1)).setPosition(a,y,d),offset,chairState)
+        .scale(new T.Vector3(w/2.78,h/.52,1)).setPosition(a,y,d),offset,chairState)
     }
     const glass=new T.MeshPhongMaterial({color:0x99c1c7,transparent:true,opacity:.23,side:T.DoubleSide,depthWrite:false})
     glass.forceSinglePass=true
@@ -488,7 +516,7 @@ function arrival(ring){
     }
     for(const x of [-4.7,4.7]){
       const lamp=new T.PointLight(0xffedd3,42,14,2)
-      lamp.position.set(x,6,-7);root.add(lamp)
+      lamp.position.set(x,6.12,-7);root.add(lamp)
     }
     parent.addEventListener('removed',function release(){
       parent.removeEventListener('removed',release)

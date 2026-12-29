@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {G} from '../core.js';
+import {compileRoom} from '../anime/look/streamLighting.js';
 
 // Planes point out. With clipIntersection only fragments inside all six
 // boundaries are discarded. Three expects these planes in world space.
@@ -16,8 +17,8 @@ function cut(center,out,side,back,front,half,bottom,top){
 }
 
 let closeCurrent;
-export function openThreshold(root,origin,venue,floor,windows,streets=null){
-  closeCurrent?.();
+export function openThreshold(root,origin,venue,floor,windows,streets=null,prepare=false){
+  if(!prepare)closeCurrent?.();
   const renderer=G.three.renderer,previous=renderer.localClippingEnabled;
   const [x,z]=venue.site(0,0),yaw=venue.yaw;
   const center=new T.Vector3(x,floor,z).add(origin);
@@ -44,7 +45,7 @@ export function openThreshold(root,origin,venue,floor,windows,streets=null){
   function close(){
     if(closed)return;
     closed=true;
-    closeCurrent=null;
+    if(!prepare)closeCurrent=null;
     // Restore by identity even after travel detached the exterior. Leave
     // replacements made by streaming or a facade fade alone.
     streets?.removeEventListener('street:mounted',mounted);
@@ -53,6 +54,9 @@ export function openThreshold(root,origin,venue,floor,windows,streets=null){
     for(const mesh of changes.keys())restore(mesh);
     for(const variants of copies.values())for(const material of variants.values())material.dispose();
     copies.clear();
+    for(const depth of depthCopies.values())depth.dispose();
+    depthCopies.clear();
+    if(prepare)return;
     renderer.localClippingEnabled=previous;
     renderer.shadowMap.needsUpdate=true;
   }
@@ -111,6 +115,7 @@ export function openThreshold(root,origin,venue,floor,windows,streets=null){
   }
   // Doe's enclosed connector extends past the library shell and under
   // exterior detail. Its own furnishings live separately in the scene.
+  const warm=[],depthCopies=new Map();
   const library=venue.id==='cal-doe-main'&&windows;
   // Parent-first traversal keeps even dormant trim current. Avoid a second
   // recursive walk over the entire district just to update transforms.
@@ -133,6 +138,12 @@ export function openThreshold(root,origin,venue,floor,windows,streets=null){
   function clipMesh(mesh,refresh=false){
     if(changes.has(mesh)||mesh.userData.vlsbLeaf)return;
     if(!mesh.isMesh||mesh.isSkinnedMesh)return;
+    // Opening a door enables local clipping scene-wide, including previously
+    // fitted doors. Seed their existing single-plane material variants too.
+    if(prepare&&mesh.visible&&mesh.material?.clippingPlanes?.length===1){
+      warm.push(mesh);
+      return;
+    }
     const grass=library&&mesh.material?.userData?.look?.kind==='grass';
     const deferred=mesh.userData.detailTier===1||(!grass&&!mesh.visible&&mesh.name!=='Facade trim'&&mesh.name!=='Windows');
     // A hidden detail mesh may be shown later without another mount event.
@@ -143,6 +154,10 @@ export function openThreshold(root,origin,venue,floor,windows,streets=null){
     // groundChunks shares its grid across indexed draw ranges. Remove
     // protruding hillside only above the floor inside the room footprint.
     const ground=mesh.renderOrder<0&&Number.isFinite(g.drawRange.count)&&!mesh.matrixAutoUpdate;
+    // The volume under the Glade spans several buildings. Only the
+    // survey shell and terrain form Doe's opening. Nearby trees, animals,
+    // and furnishings never need the library's cut or its shadow shader.
+    if(library&&!ground&&!grass&&!mesh.userData.districtShell)return;
     // A generated room occupies a bay in the district shell. Do not swap
     // materials on nearby cars, trees, signs or independently drawn art
     // just because their combined bounding spheres touch the storefront.
@@ -173,12 +188,36 @@ export function openThreshold(root,origin,venue,floor,windows,streets=null){
     const glaze=venue.ordinaryShell?atWindow:windows&&(planes!==room||library);
     const temporary=Array.isArray(original)?original.map(m=>clipped(m,planes,glaze)):clipped(original,planes,glaze);
     if(temporary===original)return;
-    const change={original,temporary};
     const publicWindow=windows?.street||venue.id==='cal-sather-north'||venue.id==='cal-hmmb-south'||
       venue.id==='cal-vlsb-north'||venue.id==='gallery-denon'||venue.id==='gallery-deep-time';
     const useAperture=(venue.id==='cal-doe-main'||venue.id==='cal-playhouse-north')&&planes===door||
       (publicWindow&&planes!==room&&atWindow);
-    if(useAperture&&windows&&mesh.castShadow&&!mesh.customDepthMaterial){
+    const glazedShadow=useAperture&&windows&&mesh.castShadow&&!mesh.customDepthMaterial;
+    if(prepare){
+      // A proxy preserves skinning, instancing and vertex attributes without
+      // changing a live material, its parent or the shadow pass.
+      const proxy=Object.create(mesh);
+      proxy.material=temporary;
+      warm.push(proxy);
+      // The shadow pass has a separate program for clipped glazing.
+      if(glazedShadow)for(const m of Array.isArray(temporary)?temporary:[temporary]){
+        if(!m)continue;
+        if(!depthCopies.has(m)){
+          const depth=new GlazedDepth();
+          depth.side=m.shadowSide??(renderer.shadowMap.type===T.VSMShadowMap?m.side:
+            [T.BackSide,T.FrontSide,T.DoubleSide][m.side]);
+          for(const key of ['map','alphaMap','alphaTest','clipShadows','clippingPlanes','clipIntersection','displacementMap'])
+            depth[key]=m[key];
+          depthCopies.set(m,depth);
+        }
+        const shadow=Object.create(mesh);
+        shadow.material=depthCopies.get(m);
+        warm.push(shadow);
+      }
+      return;
+    }
+    const change={original,temporary};
+    if(glazedShadow){
       change.previousDepth=mesh.customDepthMaterial;
       mesh.customDepthMaterial=change.depth=new GlazedDepth();
     }
@@ -189,6 +228,28 @@ export function openThreshold(root,origin,venue,floor,windows,streets=null){
     // Include the district's culled trim so it cannot paint over a
     // prepared window when its independent detail tier becomes visible.
     visit(root);
+    if(prepare){
+      // Keep these references while the preview owns the street slot.
+      // Closing a preview must not close an unrelated active doorway.
+      if(warm.length){
+        const batch=new T.Group();
+        batch.traverse=visit=>warm.forEach(visit);
+        const materials=compileRoom(renderer,batch,G.three.camera,G.three.scene);
+        const pending=new Set();
+        for(const material of materials){
+          const program=renderer.properties.get(material).currentProgram;
+          if(program?.isReady)pending.add(program);
+        }
+        // Only poll during the final approach, never stall a frame on a
+        // synchronous shader status query while the driver is still working.
+        close.ready=()=>{
+          for(const program of pending)if(!program.program||program.isReady())pending.delete(program);
+          return !pending.size;
+        };
+        warm.length=0;
+      }
+      return close;
+    }
     streets?.addEventListener('street:mounted',mounted);
     renderer.localClippingEnabled=true;
     renderer.shadowMap.needsUpdate=true;

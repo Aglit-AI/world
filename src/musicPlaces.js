@@ -88,6 +88,7 @@ const secondary = [
 export const approvedRecording = id => titles.has(id);
 
 const primary = [
+  ["ink-on-water","Huzhou · Qiusong Hall",30.86086095,120.10326919,60,[30.8607774,120.1031772]],
   ["signal-bloom","North Gate Hall, Berkeley",37.874787,-122.259541,40,[37.874787,-122.259541]],
   ["margins-in-blue","Pier 14, San Francisco",37.7926,-122.3899,124,[37.7926,-122.3899]],
   ["wheatpaste-waltz","SFMOMA, San Francisco",37.78572,-122.40087,98,[37.78572,-122.40087]],
@@ -196,6 +197,29 @@ const shared = [
 // of [latitude, longitude] pairs. List smaller nested places first.
 // No media URLs, proximity radii or map imports belong here.
 export const placeSoundtracks = [
+  // Fushimi's existing Kyoto district recording (1857910). Follow the
+  // reviewed/fushimi.js west approach, gate returns and hall at yaw .071.
+  {buildingId:'kyoto-fushimi',trackId:'vermilion-steps',footprint:[
+    [34.96714080,135.77230048], [34.96715228,135.77249730],
+    [34.96717136,135.77249564], [34.96717646,135.77258312],
+    [34.96725710,135.77257612], [34.96726284,135.77267453],
+    [34.96720997,135.77267912], [34.96722463,135.77293061],
+    [34.96707051,135.77294398], [34.96705585,135.77269249],
+    [34.96700298,135.77269708], [34.96699725,135.77259867],
+    [34.96707789,135.77259167], [34.96707280,135.77250420],
+    [34.96709188,135.77250254], [34.96708041,135.77230572],
+  ]},
+  // Hall footprint and the public gate apron, projected from reviewed/qiusong.js.
+  {buildingId:'huzhou-qiusong',trackId:'ink-on-water',footprint:[
+    [30.86096254, 120.10326593],
+    [30.86086375, 120.10338754],
+    [30.86074631, 120.10325806],
+    [30.86078336, 120.10321246],
+    [30.86075726, 120.10318368],
+    [30.86078196, 120.10315328],
+    [30.86080806, 120.10318205],
+    [30.8608451, 120.10313645]
+  ]},
   // Soda Hall survey ring (campus.json, building 100) with short, 2.8 m
   // wide approach strips at the reviewed cal-soda-3 and cal-soda-4 doors.
   {buildingId:'cal-soda-3', trackId:'copper-traces', footprint:[

@@ -61,6 +61,17 @@ export function apply(data,frame,key,i,j){
     if(facets.size!==3||mouths.size!==2)continue
     const main=[...facets.keys()].find(k=>[l,h].includes(k)&&[l,h].includes((k+1)%r.length))
     const art=venue(lobby,steps,facets,mouths,main,[lft,l,h,rgt].map(k=>lobby.local(...r[k])),b.rim)
+    // OSM 1105146969. Keep the public walk clear of inferred planting.
+    // Preserve the adjacent café and other owners on this tile.
+    if(data.mask){
+      const prior=data.mask.paving
+      data.mask.paving=(X,Z)=>{
+        const [x,v]=steps.local(X,Z)
+        if(Math.abs(x)<=rail&&v>=-3&&v<=14)return true
+        const [u,d]=lobby.local(X,Z)
+        return Math.abs(u)<=2.1&&d>=0&&d<=5.6||!!prior?.(X,Z)
+      }
+    }
     Object.assign(b,handmade,{name,campusArt:art,anchor:art.door,height:13.2,
       shape:'flat',pitched:false,unknown:false,colour:rose,tile:'#627b72'})
     return
@@ -89,6 +100,10 @@ function venue(L,S,facets,mouths,main,front,rings){
     return top+(at(S,x,v)+.03-top)*(v-6.6)/7.4
   }
   const paving=(x,z)=>floor+(at(L,x,z)+.035-floor)*z/5.6
+  let plaza,lower,upper
+  const passage=(x,v)=>v<-.65?lower(x,v):v>6.6?upper(x,v):stairY(v)
+  const onRoute=(x,v)=>v>=-3&&v<=14&&Math.abs(x)<rail&&
+    (v<1.7||v>1.7+7*tread||Math.abs(x)<1.165)
   function swing(leaf){
     const a=leaf.k*open*Math.PI/2,c=Math.cos(a),s=Math.sin(a)
     if(leaf.pivot)leaf.pivot.rotation.y=a
@@ -120,7 +135,7 @@ function venue(L,S,facets,mouths,main,front,rings){
     splitContact(k){return mouths.has(k)||facets.has(k)},
     blockedAt(X,Z){
       const [u,v]=S.local(X,Z)
-      if(Math.abs(u)<rail&&v>=-1&&v<=7)return false
+      if(Math.abs(u)<=rail&&v>=-3&&v<=14)return !onRoute(u,v)
       const [x,z]=L.local(X,Z)
       if(roomContains(room,x,z))return obstacles.some(([a,y,b,w,h,d])=>
         y<1.85&&y+h>.13&&Math.abs(a-x)<w/2&&Math.abs(b-z)<d/2)
@@ -139,13 +154,21 @@ function venue(L,S,facets,mouths,main,front,rings){
       open+=Math.sign(target-open)*Math.min(step,Math.abs(target-open))
       leaves.forEach(swing)
     },
+    // The shared plaza banner uses district feet. The stair remains outdoors.
+    outdoorTitleAt(X,Z,feet){
+      if(!upper)return
+      const [x,v]=S.local(X,Z)
+      if(!onRoute(x,v))return
+      const y=passage(x,v)
+      if(feet>=y-.28&&feet<=y+1.85)return name+' · Civic Center stairs'
+    },
     walkAt(X,Z){
       if(floor==null)return
       const [x,z]=L.local(X,Z)
       if(roomContains(room,x,z))return floor
-      if(Math.abs(x)<=2.1&&z>=0&&z<=5.6)return paving(x,z)
+      if(Math.abs(x)<=2.1&&z>=0&&z<=5.6)return plaza?.(x,z)
       const [u,v]=S.local(X,Z)
-      if(Math.abs(u)<rail&&v>=-3&&v<=14)return stair(u,v)
+      if(upper&&onRoute(u,v))return passage(u,v)
     },
     mapAt(X,Z,y){
       if(floor==null||Math.abs(y+ground(ox,oz)-floor)>.68)return
@@ -156,7 +179,7 @@ function venue(L,S,facets,mouths,main,front,rings){
     interior(b,kit){
       ground=kit.ground
       origin=kit.offset
-      const {box,solid,store,tri}=kit
+      const {box,solid,store,tri,T}=kit
       // The interior hook only provides triangles. Match district.js winding.
       function quad(a,b,c,d,color){
         tri(a,b,c,color)
@@ -213,23 +236,28 @@ function venue(L,S,facets,mouths,main,front,rings){
       segment(L,L.at(-half,0),L.at(half,0),floor+head,floor+7,green,true)
       for(let i=3;i<outline.length;i++)
         segment(L,L.at(...outline[i]),L.at(...outline[(i+1)%outline.length]),floor-.35,b.eave,pale)
-      // Faceted floor and compass inlay. Physical support uses the same ring.
+      // The lobby compass is part of the tile finish. Cut its ring from
+      // the surrounding floor so all three finishes meet at walking height.
+      const circle=r=>Array.from({length:32},(_,k)=>
+        [r*Math.cos(k*Math.PI/16),-7+r*Math.sin(k*Math.PI/16)])
+      const outer=circle(2.54),inner=circle(2.2)
+      const vec=([x,z])=>new T.Vector2(x,z)
+      const points=outline.concat(outer).map(p=>pt(L,...p,floor))
+      for(const [a,b,c] of T.ShapeUtils.triangulateShape(outline.map(vec),[outer.map(vec)]))
+        tri(points[a],points[c],points[b],a%2?'#e3c29e':'#e8ceac')
       const centre=pt(L,0,-7,floor)
-      for(let i=0;i<outline.length;i++){
-        const p=outline[i],q=outline[(i+1)%outline.length]
-        tri(centre,pt(L,...p,floor),pt(L,...q,floor),i%2?'#e3c29e':'#e8ceac')
+      for(let i=0;i<32;i++){
+        const j=(i+1)%32,a=pt(L,...inner[i],floor),b=pt(L,...inner[j],floor)
+        tri(centre,b,a,i%2?'#e3c29e':'#e8ceac')
+        quad(a,b,pt(L,...outer[j],floor),pt(L,...outer[i],floor),i%2?green:rose)
       }
       hit(L,0,-7.5,26,26,floor-.22,.22,0,{footprint:(X,Z)=>roomContains(room,...L.local(X-origin.x,Z-origin.z))})
-      for(let i=0;i<32;i++){
-        const point=(k,r)=>pt(L,r*Math.cos(k*Math.PI/16),-7+r*Math.sin(k*Math.PI/16),floor+.006)
-        quad(point(i,2.2),point(i+1,2.2),point(i+1,2.54),point(i,2.54),i%2?green:rose)
-      }
       for(const x of seats){
-        part(L,x,-10,2.78,.68,floor,.52,oak)
+        part(L,x,-10,2.78,.68,floor,.50,oak)
         hit(L,x,-10,2.78,.68,floor,.52)
         obstacles.push([x,0,-10,2.78,.52,.68])
         plan.furniture.push([x,-10,2.78,.68])
-        for(const s of [-1,1])part(L,x+s*.69,-10,1.34,.63,floor+.52,.02,green)
+        for(const s of [-1,1])part(L,x+s*.69,-10,1.34,.63,floor+.50,.02,green)
         const u=x*1.31
         part(L,u,-7,.48,.48,floor,b.eave-floor,pale)
         hit(L,u,-7,.48,.48,floor,b.eave-floor)
@@ -248,24 +276,41 @@ function venue(L,S,facets,mouths,main,front,rings){
         const x=s*(rail+.1)
         part(S,x,3,.2,7,base-.5,soffit-base+.5,pale)
         hit(S,x,3,.2,7,base-.5,soffit-base+.5)
+        // The old isolated bars stopped at every riser. Join the supports
+        // with a continuous green rail and two short level returns.
+        const axis=s*1.21
+        const edge=(v,h,k)=>pt(S,axis+(k===0||k===3?-.045:.045),v,h+(k<2?0:.06))
+        function grip(a,b,lo,hi){
+          for(let k=0;k<4;k++){
+            const n=(k+1)%4
+            quad(edge(a,lo,k),edge(a,lo,n),edge(b,hi,n),edge(b,hi,k),green)
+          }
+        }
+        const y0=base+rise+.90,y1=top+.90
+        grip(1.7,1.7+tread/2,y0,y0)
+        grip(1.7+tread/2,1.7+5.5*tread,y0,y1)
+        grip(1.7+5.5*tread,1.7+7*tread,y1,y1)
+        for(const [v,h,k] of [[1.7,y0,1],[1.7+7*tread,y1,0]])
+          quad(edge(v,h,k),edge(v,h,1-k),edge(v,h,2+k),edge(v,h,3-k),green)
         for(let j=0;j<=6;j++){
           const v=1.7+(j+.5)*tread,y=base+rise*Math.min(j+1,6)
-          part(S,s*1.21,v,.06,.06,y,.92,green)
-          part(S,s*1.21,v,.09,tread,y+.9,.06,green)
+          part(S,axis,v,.06,.06,y,.90,green)
+          hit(S,axis,v,.09,tread,y-.15,1.11,0,{crossbar:true})
         }
       }
       part(S,0,3,2*rail,7,soffit,.2,pale)
       hit(S,0,3,2*rail,7,soffit,.2)
       part(S,0,3,.36,2,soffit-.04,.04,LANTERN)
       function step(lo,hi,y){
-        part(S,0,(lo+hi)/2,2*rail,hi-lo,y-.24,.24,'#baaea1')
+        const nose=lo>=1.7&&lo<1.7+6*tread ? .05 : 0
+        if(nose)part(S,0,lo+nose/2,2*rail,nose,y-.24,.24,pale)
+        part(S,0,(lo+hi+nose)/2,2*rail,hi-lo-nose,y-.24,.24,'#baaea1')
         hit(S,0,(lo+hi)/2,2*rail,hi-lo,y-.24,.24,0,{stair:true})
       }
       step(-.65,1.7,base)
       for(let n=0;n<6;n++){
         const v=1.7+n*tread,y=base+(n+1)*rise
         step(v,v+tread,y)
-        part(S,0,v+.025,2*rail,.05,y,.004,pale)
       }
       step(1.7+6*tread,6.6,top)
       function pave(A,lo,hi,w,surface,n){
@@ -273,12 +318,29 @@ function venue(L,S,facets,mouths,main,front,rings){
           const x=w*(i/2-1),v=lo+(hi-lo)*j/n
           return pt(A,x,v,surface(x,v))
         }
+        const rows=Array.from({length:n+1},(_,j)=>Array.from({length:5},(_,i)=>point(i,j)))
         for(let i=0;i<4;i++)for(let j=0;j<n;j++)
-          quad(point(i,j),point(i,j+1),point(i+1,j+1),point(i+1,j),(i+j)%2?'#bb866a':'#c28d73')
+          quad(rows[j][i],rows[j+1][i],rows[j+1][i+1],rows[j][i+1],(i+j)%2?'#bb866a':'#c28d73')
+        // Both pedestrian and solid queries use the rendered quad diagonal.
+        const height=(x,v)=>{
+          const u=Math.max(0,Math.min(4,2+2*x/w)),t=Math.max(0,Math.min(n,n*(v-lo)/(hi-lo)))
+          const i=Math.min(3,Math.floor(u)),j=Math.min(n-1,Math.floor(t))
+          const a=u-i,b=t-j,r=rows[j],q=rows[j+1]
+          return r[i][1]*(1-Math.max(a,b))+q[i+1][1]*Math.min(a,b)+
+            (a>b?r[i+1][1]*(a-b):q[i][1]*(b-a))
+        }
+        const ys=rows.flat().map(p=>p[1]),min=Math.min(...ys),max=Math.max(...ys)
+        if(store&&origin){
+          const [x,z]=A.at(0,(lo+hi)/2)
+          store.add(solid(origin.x+x,origin.z+z,w,(hi-lo)/2,A.angle,
+            origin.y+min-.22,origin.y+max,'roof',{noGrip:true,
+              sampleTop:(X,Z)=>origin.y+height(...A.local(X-origin.x,Z-origin.z))}))
+        }
+        return height
       }
-      pave(L,0,5.6,2.1,paving,10)
-      pave(S,-3,-.65,rail,stair,5)
-      pave(S,6.6,14,rail,stair,12)
+      plaza=pave(L,0,5.6,2.1,paving,10)
+      lower=pave(S,-3,-.65,rail,stair,5)
+      upper=pave(S,6.6,14,rail,stair,12)
       for(const leaf of leaves){
         const [x,z]=L.at(leaf.k*half,0)
         if(store&&origin)leaf.move=doorLeaf(store,origin.x+x,origin.y+floor,origin.z+z,L.angle+Math.PI/2,-leaf.k*.6)
@@ -312,13 +374,13 @@ function venue(L,S,facets,mouths,main,front,rings){
         const [x,z,w,a]=edge(L,p,q)
         mesh(root,x,3.56,z,w,6.88,.035,glass,a)
       })
-      mesh(root,0,(7+head)/2,0,2*half,7-head,.035,glass)
+      mesh(root,0,(7+head+.12)/2,0,2*half,7-head-.12,.035,glass)
       mesh(root,0,head+.06,0,2*half,.12,.2,frame)
       for(const leaf of leaves){
         const g=leaf.pivot=new T.Group(),s=leaf.k
         g.position.x=s*half
         root.add(g)
-        mesh(g,-s*.6,head/2,0,1.09,head-.18,.04,glass)
+        mesh(g,-s*.6,head/2,0,1.08,head-.18,.04,glass)
         for(const k of signs){
           mesh(g,-s*.6+k*.57,head/2,0,.06,head,.12,frame)
           mesh(g,-s*.6,head/2+k*(head/2-.045),0,1.08,.09,.12,frame)

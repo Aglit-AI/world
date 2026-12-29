@@ -75,7 +75,7 @@ function church(world,local,angle,rings,edge,[fx,fz]){
   // on the right. Door centres are measured in the same frame as the pews.
   const portals=[[-8.6,2.32,3.8],[0,3.14,5.3],[8.16,2.32,3.8]]
   const parts=[],hits=[],seats=[],lamps=[],rooms=[],doors=[],features=[]
-  const plan={id:'PT',floorLabel:'PT',revision:1,building:id,y:0,estimated:true,partial:true,
+  const plan={id:'PT',floorLabel:'PT',revision:2,building:id,y:0,estimated:true,partial:true,
     trainingEligible:false,source:'https://www.churches-of-rome.info/CoR_Info/SMT%20009/PlanLegend.pdf',rooms,doors,
     features,footprints:[],windows:[],furniture:[]}
   const plans=[plan]
@@ -159,7 +159,7 @@ function church(world,local,angle,rings,edge,[fx,fz]){
     box(x,(h+9.39)/2,-porch,w,9.39-h,.54,stone,true)
     box(x,h+.27,-porch+.34,w+.84,.27,.37,ivory)
     for(const k of sides)box(x+k*(w/2+.11),h/2,-porch+.3,.22,h,.27,ivory)
-    doors.push([x,-porch,w-.24,0])
+    doors.push([x,-porch,w-.10,0])
     features.push({id:id+'-exit-'+x,name:'Piazza di Santa Maria in Trastevere',
       kind:'exit',outdoors:true,publicEntry:x===0,x,z:-porch,to:[]})
     end=x+w/2
@@ -170,9 +170,45 @@ function church(world,local,angle,rings,edge,[fx,fz]){
   // Exclude both the initial touch and the top of the stack from survey.
   for(let i=firstPorchHit;i<hits.length;i++)hits[i].noGrip=true
   // Campanile lobby and its real internal passage to the right aisle.
-  wall(5.8,-10.5,.35,6,8.8,stone)
-  wall(10,-10.5,.3,6,8.8,stone)
-  for(const x of [6.32,9.48])wall(x,-13.5,1.04,.34,8.8,stone)
+  // PlanLegend 25/26 and the accompanying guide p13 (URLs above).
+  // The nave sees the brass oil cupboard, the lobby the carved screens
+  // and wooden crucifix. Returns, colours and relief depths estimated.
+  // Begin at the inner face of the portal wall.
+  wall(5.8,-10.635,.35,5.73,9.41,stone).noGrip=true
+  const oilZ=-10.62
+  {
+    box(5.535,1.62,oilZ,.18,1.5,1.16,ivory,true).noGrip=true
+    for(const k of sides){
+      round(5.39,1.62,oilZ+k*.44,.116,1.26,.116,ivory)
+      for(const y of [1.04,2.2])box(5.39,y,oilZ+k*.44,.18,.1,.17,gold)
+      box(5.394,2.47,oilZ+k*.31,.23,.088,.62,ivory)
+    }
+    for(const h of [.88,2.36])box(5.4,h,oilZ,.23,.132,1.37,stone,true).noGrip=true
+    box(5.427,1.62,oilZ,.046,.87,.63,iron)
+    box(5.394,1.62,oilZ,.024,.79,.56,gold)
+    round(5.364,1.62,oilZ,.052,.24,.052,oak)
+    box(5.47,2.78,oilZ,.12,.82,.072,gold)
+    box(5.47,2.94,oilZ,.12,.072,.49,gold)
+  }
+  features.push({id:id+'-oil',kind:'info',name:'Olea Sancta',x:4.42,z:oilZ,to:[]})
+  for(const z of [-9.46,-10.85,-12.24]){
+    box(6.055,1.16,z,.16,1.54,1.26,ivory,true).noGrip=true
+    for(let j=0;j<8;j++){
+      const a=j*pi/4
+      box(6.148,1.16+.42*Math.cos(a),z+.42*Math.sin(a),.036,.29,.144,stone)
+    }
+    box(6.15,1.16,z,.04,.51,.084,ash)
+    box(6.15,1.16,z,.04,.084,.43,ash)
+  }
+  box(9.77,2.7,-11.3,.16,3.64,.19,oak,true).noGrip=true
+  box(9.77,3.51,-11.3,.16,.19,2.16,oak)
+  box(9.62,2.93,-11.3,.18,1.09,.31,stone)
+  box(9.62,3.45,-11.3,.14,.13,1.72,stone)
+  box(9.62,3.69,-11.3,.24,.32,.24,ivory,false,0,0,'orb')
+  for(const k of sides)box(9.655,1.54,-11.3+k*.46,.07,.42,.62,ivory)
+  features.push({id:id+'-cross',kind:'info',name:'Crocifisso',x:8.23,z:-11.3,to:[]})
+  wall(10,-10.635,.3,5.73,9.41,stone).noGrip=true
+  for(const x of [6.32,9.48])wall(x,-13.5,1.04,.34,9.41,stone).noGrip=true
   doors.push([7.9,-13.5,2.12,0])
   // Cosmatesque discs, paired timber benches, granite spolia and clerestory.
   const porchSlab=box(-1.18,-.13,-porch/2,22.72,.26,porch,ash)
@@ -191,8 +227,20 @@ function church(world,local,angle,rings,edge,[fx,fz]){
     const x=5.8*k
     for(let j=k>0?1:0;j<11;j++){
       const z=-10.68-j*2.86
-      round(x,4.28,z,.82,8.56,.82,[ash,'#92847c','#777471'][j%3],true)
-      for(const y of [.21,8.02,8.42])box(x,y,z,1.03,.38,1.03,stone,y<1)
+      round(x,4.0325,z,.82,7.265,.82,[ash,'#92847c','#777471'][j%3],true).noGrip=true
+      box(x,.2,z,1.03,.4,1.03,stone,true).noGrip=true
+      // Trabeated spolia, guide p5. Order and distribution are studies.
+      round(x,7.73,z,.94,.13,.94,ivory)
+      round(x,8.02,z,.99,.45,.99,stone)
+      box(x,8.39,z,1.16,.28,1.16,ivory)
+      if(j%3===0)for(const t of sides){
+        box(x-k*.46,8.08,z+t*.38,.3,.34,.34,ivory,false,0,0,'orb')
+        box(x-k*.594,8.08,z+t*.38,.058,.155,.155,ash,false,0,0,'orb')
+      }
+      else for(let n=0;n<9;n++){
+        const a=n*pi*2/9
+        box(x+.473*Math.sin(a),8,z+.473*Math.cos(a),.13,.41,.123,ivory,false,a,.25,'orb')
+      }
     }
     for(let n=0;n<19;n++)if(n!==9){
       const z=-12.5-n*1.44,a=3.19*k
@@ -200,7 +248,7 @@ function church(world,local,angle,rings,edge,[fx,fz]){
       box(a,.465,z,3.46,.11,.52,oak)
       box(a,.72,z+.21,3.46,.43,.09,oak)
       for(const j of sides)box(a+1.42*j,.24,z,.14,.48,.39,oak)
-      hits.push({x:a,y:.47,z,w:3.46,h:.94,d:.52,yaw:0})
+      hits.push({x:a,y:.47,z,w:3.46,h:.94,d:.52,yaw:0,noGrip:true})
     }
     wall(k*11.3,k>0?-30.35:-27.35,.4,k>0?33.7:39.7,9.4,stone)
     for(let j=0;j<6;j++){
@@ -295,7 +343,7 @@ function church(world,local,angle,rings,edge,[fx,fz]){
   const leaves=portals.flatMap(([x,w,h])=>sides.map(k=>({x,w:w/2,h,k,t:0})))
   function pose(leaf,t){
     const {x,w,k,h}=leaf,yaw=-k*pi*t/2
-    return {x:x+k*w*(1-.5*Math.cos(yaw)),z:-porch-.31+k*w*.5*Math.sin(yaw),
+    return {x:x+k*w*(1-.5*Math.cos(yaw)),z:-porch-.36+k*w*.5*Math.sin(yaw),
       y:h/2,w,h,d:.1,yaw}
   }
   function move(leaf){
@@ -357,7 +405,7 @@ function church(world,local,angle,rings,edge,[fx,fz]){
   }
   const porchAt=(x,z)=>x>=-12.38&&x<=9.96&&z>=-porch&&z<=0
   for(const leaf of leaves)leaf.p=pose(leaf,0)
-  const art={id,door,entryId:id+'-portico',approach:12,plans,tickEntry:update,
+  const art={id,door,entryId:id+'-exit-0',approach:12,plans,tickEntry:update,
     wall(){},streetEdges:new Set([edge]),splitContact:i=>i===edge,
     components:[{id:'clerestory',glass:true,lightSource:false},...lamps.map((position,n)=>({
       id:'lamp'+n,glass:false,lightSource:true,light:{position,kind:'lamp',floorId:'PT',groupId:id,
@@ -465,6 +513,12 @@ function church(world,local,angle,rings,edge,[fx,fz]){
       const base=floor??host.base+rise,rows=parts.slice()
       const root=new T.Group()
       root.position.set(ox,base,oz);root.rotation.y=angle;parent.add(root)
+      const covers=G.sys.rainCovers??=new Map()
+      const cover=(l,r,a,b,top)=>({x:(l+r)/2,z:(a+b)/2,w:r-l,t:b-a,bottom:-.26,top})
+      covers.set(root,[cover(-5.8,5.8,-54,-porch,17.1),
+        cover(-11.3,-5.8,-54,-porch,9.41),cover(5.8,11.3,-54,-porch,9.41),
+        cover(-12.38,9.96,-porch,0,6.31)])
+      const owned=[]
       function add(kind,x,y,z,w,h,d,col,yaw=0,roll=0){
         rows.push({kind,x,y,z,w,h,d,col,yaw,roll})
       }
@@ -534,7 +588,7 @@ function church(world,local,angle,rings,edge,[fx,fz]){
         })
         mesh.userData.glass=glass;mesh.userData.lightSource=lit
         if(glass)mesh.onBeforeRender=update
-        mesh.addEventListener('dispose',()=>{geo.dispose();mat.dispose()})
+        owned.push(mesh,geo,mat)
         root.add(mesh)
       }
       for(const leaf of leaves){
@@ -548,18 +602,40 @@ function church(world,local,angle,rings,edge,[fx,fz]){
           m.scale.set(leaf.w,j?.065:leaf.h,j?.098:.08)
           g.add(m)
         }
-        g.children[0].addEventListener('dispose',()=>{geometry.dispose();wood.dispose();trim.dispose()})
+        owned.push(geometry,wood,trim)
       }
       for(const [i,p] of lamps.entries()){
-        if(i>=4)continue
+        if(i===3||i===5)continue
         const light=new T.PointLight(0xffda98,21,10,2)
         light.position.set(...p);root.add(light)
       }
-      if(origin)for(const [x,z] of seats){
-        const [u,v]=world(x,z)
-        addBench(parent,new T.Matrix4().makeRotationY(angle+pi).scale(new T.Vector3(3.46/2.78,1,1))
-          .setPosition(u,base,v),origin)
+      // Pitch 1.44 minus .52 leaves .92. With a .40 radius, approach
+      // from the nave at z = row-.72, then stand in that same aisle.
+      let attached=false
+      function registerPews(){
+        if(attached||!origin)return
+        attached=true
+        for(const [x,z] of seats){
+          const [u,v]=world(x,z)
+          addBench(parent,new T.Matrix4().makeRotationY(angle+pi).scale(new T.Vector3(3.46/2.78,1,1))
+            .setPosition(u,base,v),origin,{get inside(){
+              const p=G.player?.pos
+              if(!p||Math.abs(p.y-origin.y-base)>.64)return false
+              const [a,b]=local(p.x-origin.x,p.z-origin.z)
+              if(locate(a,b)?.id!=='nave'||Math.abs(a-x)>1.73)return false
+              return (G.player.seat?.bench&&Math.abs(z-b)<.1)||(z-b>=.65&&z-b<=.79)
+            }})
+        }
       }
+      parent.addEventListener('added',registerPews)
+      registerPews()
+      parent.addEventListener('removed',function release(){
+        parent.removeEventListener('removed',release)
+        parent.removeEventListener('added',registerPews)
+        covers.delete(root)
+        for(const l of leaves)if(l.mesh?.parent===root)l.mesh=null
+        for(const resource of owned)resource.dispose()
+      })
       return true
     }}
   return art

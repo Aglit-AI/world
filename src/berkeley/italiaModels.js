@@ -13,7 +13,7 @@ const vec=p=>new T.Vector3(...p);
 // One indexed mesh per work. A shared local frame keeps rotated details,
 // ground contacts and the world collision shapes on the same axes.
 export function italia({id,x,z,work},ground,{parent},store,offset){
-  const {base,vertices,rgb,indices,frame,grade,contact,post,shape,face,grid,block,oval,beam,disk,tube,hoop,path}=sculpture(x,z,ground,store,offset);
+  const {base,vertices,rgb,indices,frame,grade,contact,post,shape,face,grid,block,oval,beam,disk,tube,hoop,path,vertex,ink:setInk}=sculpture(x,z,ground,store,offset);
   const sides=[-1,1];
   const cream='#e1d4ba',grey='#92908b';
   const graphite='#35383b';
@@ -407,7 +407,9 @@ export function italia({id,x,z,work},ground,{parent},store,offset){
     for(let i=0;i<2;i++){
       const k=sides[i],e=p(...elbows[i].slice(0,3)),hand=p(...elbows[i].slice(3));
       oval(...at(k*.405,1.978,.424),s*.5,s*.318,s*.268,c,0,0,8);
-      limb(at(.904*k,2.087,0),e,hand,s*.307,c);
+      if(id==='italia-262032514'||id==='italia-2676800498')
+        bent(at(.852*k,2.087,0),e,hand,s*.326,c,.47,true);
+      else limb(at(.904*k,2.087,0),e,hand,s*.307,c);
       if(fingers)palm(hand,.293*s,c);
     }
     return p;
@@ -450,6 +452,150 @@ export function italia({id,x,z,work},ground,{parent},store,offset){
     around(13,u=>chip(p(.546*sin(u),.134+.627*cos(u),.016),p(.798*sin(u),.854*cos(u),-.176),s*.157,d,s*.052));
     return p(0,-.21,.557);
   }
+  // Piazza Navona. Locate the four projecting lobes and four diagonal
+  // seats from the same scalloped ellipse used by basin(). Local +Z looks
+  // into the lower pool. All carving stays in the existing indexed batch.
+  function seat(t,u,w,d,scallop,inset){
+    const q=1+scallop*cos(8*u);
+    const a=(w*q-inset)*sin(u),b=(d*q-inset)*cos(u);
+    frame(a*cos(t)+b*sin(t),b*cos(t)-a*sin(t),t+u);
+  }
+  function shellFan(x,y,z,r,ink){
+    const point=(u,v)=>{
+      const a=(u-.5)*2.51,f=v*r*(1+.048*cos(9*tau*u));
+      return [x+sin(a)*f,y-cos(a)*f,z+v*.15+.062*v*cos(9*tau*u)];
+    };
+    grid(36,2,point,ink);
+    for(let j=1;j<9;j++)beam(point(j/9,0),point(j/9,1),.013,white,.02,5);
+  }
+  // Preserve a clear shaft through the fingers of a clenched hand.
+  function hold(p,shaft,side){
+    const d=vec(shaft).normalize(),across=d.clone().cross(new T.Vector3(0,0,1)).normalize().multiplyScalar(side);
+    const at=(x,y,z)=>vec(p).addScaledVector(across,x).addScaledVector(d,y).add(new T.Vector3(0,0,z)).toArray();
+    oval(...at(.054,0,-.038),.102,.125,.077,white,0,0,9);
+    for(let j=-1.5;j<=1.5;j++){
+      const y=j*.048;
+      tube([at(.104,y,0),at(.058,y,.066),at(-.045,y,.063),at(-.068,y,-.014)],
+        .026,white,false,5,5);
+    }
+    beam(at(-.023,-.082,-.061),at(-.07,.031,.006),.038,marble,.027,6);
+  }
+  function locks(p,r,count,lean){
+    for(let j=0;j<count;j++){
+      const f=j/(count-1)-.5;
+      const at=(a,b,c)=>add(p,[a*r,b*r,c*r]);
+      tube([at(f*.62,0,.28),at(f*.77,-.28,.48),at(.46*f+lean,-.52+.29*Math.abs(f),.43),
+        at(.43*f+lean+.03,-.61+.36*Math.abs(f)+.055*sin(j*3),.32)],.067*r,j%2?cream:marble,false,5,6);
+    }
+  }
+  function grasp(p,s,dir,spread){
+    oval(...p,.117*s,.133*s,.075*s,white,-dir*.28,0,8);
+    for(let j=0;j<4;j++){
+      const u=(j-1.5)*.052;
+      const tip=spread?[u*1.79,.282-.038*Math.abs(j-1),.071]:[u,.04,.16];
+      tube([[u,.042,.013],[u*1.17,.137,.081],tip].map(q=>add(p,q.map(v=>s*v))),.028*s,white,false,5,4);
+    }
+    beam(add(p,[-dir*.07*s,0,.027*s]),add(p,[-dir*.183*s,.122*s,.057*s]),.041*s,marble,.029*s,6);
+  }
+  // Pleated sash over the hips. Each end turns back into its stone seat.
+  function mantle(a,b,c,r,ink){
+    grid(13,17,(u,v)=>{
+      const p=mix(mix(a,b,u),mix(b,c,u),u);
+      const f=r*(.38+.62*sin(PI*u)),h=(v-.5)*f;
+      return add(p,[h*.17,h,.086*sin(PI*u)+.056*cos(4*tau*v+u*2)*f-h*h]);
+    },ink);
+  }
+
+  // Model hair as swept, overlapping locks rather than radial points.
+  function waves(p,s,fall,part){
+    oval(...add(p,[0,.315*s,-.065*s]),.438*s,.279*s,.455*s,marble,0,0,11);
+    for(let j=0;j<8;j++){
+      const a=j*tau/8,tip=.292-(1-cos(a))*fall;
+      const at=(angle,h,r)=>add(p,[r*s*sin(angle),s*h,s*r*cos(angle)]);
+      tube([at(a-part,.495,.166),at(a,.445,.352),at(a+.201,tip+.14,.419),
+        at(a+.327,tip,.422),at(a+.174,tip-.032,.406)],s*(.079+.013*cos(3*a)),j%3?marble:cream,false,4,6);
+    }
+  }
+  // Navona only. Share the wrap index as well as the two poles so
+  // computeVertexNormals sees one surface through the inside of a bend.
+  function skin(start,rows,end,n,ink){
+    const first=vertices.length/3;
+    setInk(ink);
+    vertex(...start);
+    for(const row of rows){
+      const base=vertices.length/3;
+      for(let i=0;i<n;i++){
+        const a=base+i,b=base+(i+1)%n;
+        vertex(...row(tau*i/n));
+        if(base===first+1)indices.push(first,b,a);
+        else indices.push(a-n,b-n,a,b-n,b,a);
+      }
+    }
+    const tip=vertices.length/3;
+    vertex(...end);
+    for(let i=0;i<n;i++)indices.push(tip-n+i,tip-n+(i+1)%n,tip);
+  }
+  function section(p,u,v,r){
+    return t=>p.clone().addScaledVector(u,r*cos(t)).addScaledVector(v,r*sin(t)).toArray();
+  }
+  function bent(a,b,c,r,ink,end=.45,hand=false){
+    const upper=vec(b).sub(vec(a)),lower=vec(c).sub(vec(b));
+    const span=Math.min(upper.length(),lower.length());
+    upper.normalize();lower.normalize();
+    const axis=upper.clone().cross(lower);
+    if(axis.lengthSq()<1e-6)axis.crossVectors(upper,Math.abs(upper.y)<.9?new T.Vector3(0,1,0):new T.Vector3(1,0,0));
+    axis.normalize();
+    const mid=upper.clone().add(lower);
+    const along=(p,d,f)=>vec(p).addScaledVector(d,r*f);
+    const ring=(p,d,w)=>section(p,axis,d.clone().cross(axis),r*w);
+    // Keep the bony point of the joint close to the pose anchor. Cut
+    // back each straight run to make room for the inside of the fold.
+    const halfTan=upper.distanceTo(lower)/Math.max(.001,mid.length());
+    mid.normalize();
+    const cut=Math.min(.46*span,r*(.48+.85*halfTan));
+    const inB=vec(b).addScaledVector(upper,-cut),outB=vec(b).addScaledVector(lower,cut);
+    const rows=[
+      ring(along(a,upper,-.62),upper,.72),ring(vec(a),upper,1.02),
+      ring(vec(a).lerp(inB,.48),upper,.95),ring(inB,upper,.73),
+      ring(vec(b).lerp(inB.clone().lerp(outB,.5),.35),mid,.71),
+      ring(outB,lower,.74),ring(outB.clone().lerp(vec(c),.27),lower,.79),
+      ring(outB.clone().lerp(vec(c),.72),lower,.39+.44*end),
+      ring(vec(c),lower,end)
+    ];
+    rows.push(hand ? ring(along(c,lower,.27),lower,.46) : ring(along(c,lower,end*.53),lower,end*.72));
+    skin(along(a,upper,-.91).toArray(),rows,along(c,lower,hand ? .58:end*.76).toArray(),10,ink);
+  }
+  function coiled(points,r,ink,n,count){
+    const curve=new T.CatmullRomCurve3(points.map(vec));
+    const {normals,binormals}=curve.computeFrenetFrames(count,false);
+    const rows=[];
+    for(let i=0;i<count;i++){
+      const f=i/count,w=(1-.24*f)*Math.sqrt(1-f**5);
+      rows.push(section(curve.getPointAt(f),normals[i],binormals[i],r*w));
+    }
+    skin(vec(points[0]).addScaledVector(curve.getTangent(0),-.56*r).toArray(),rows,points[points.length-1],n,ink);
+  }
+  function crag(x,y,z,w,h,d,c){
+    const phase=x*3+z*2+y;
+    const ledge=(level,width,depth,dx,dz)=>a=>{
+      const t=a+.15*sin(phase)+.16*level;
+      const scale=1+.086*sin(3*t+phase);
+      return [x+w*(dx+width*scale*sin(t)),y+h*(level+.061*cos(2*t+phase)),z+d*(dz+depth*scale*cos(t))];
+    };
+    skin([x-.14*w,y-.51*h,z],[
+      ledge(-.403,.73,.76,-.112,0),ledge(-.126,.97,.96,0,0),
+      ledge(.206,.816,.809,.093,-.078),ledge(.384,.496,.549,.065,-.154)
+    ],[x+.014*w,y+.469*h,z-.126*d],6,c);
+  }
+  function lipBands(w,d,lobes,y){
+    const stoneBands=[[-.305,.052],[-.239,-.034],[-.179,-.047],[-.132,.024],[-.065,.029],[-.02,-.019],[.042,-.032],[.081,.04]];
+    grid(96,stoneBands.length-1,(u,v)=>{
+      const a=u*tau,f=1+lobes*cos(8*a);
+      const [h,inset]=stoneBands[Math.round(v*(stoneBands.length-1))];
+      return [(w*f-inset+.025)*sin(a),y+h,(d*f-inset+.025)*cos(a)];
+    },'#c7a894');
+  }
+
   function trident(a,b,s,c){
     beam(a,b,.034*s,c,.043*s,8);
     const d=vec(b).sub(vec(a)).normalize(),r=new T.Vector3(d.y,-d.x,.051).normalize();
@@ -466,6 +612,11 @@ export function italia({id,x,z,work},ground,{parent},store,offset){
   // separate from the bearing leg, even on small groups.
   function stance(hip,knee,foot,r,c){
     const ankle=add(foot,[0,r*.619,0]);
+    if(id==='italia-262032514'||id==='italia-2676800498'){
+      bent(hip,knee,add(foot,[0,.29*r,.032*r]),r,c,.39);
+      toes(foot[0],foot[1],foot[2]+r*.156,2.329*r,c);
+      return;
+    }
     beam(hip,knee,r,c,.612*r,11);
     oval(...knee,r*.659,r*.692,r*.68,c,0,0,9);
     beam(knee,mix(knee,ankle,.382),.613*r,c,.652*r,10);
@@ -889,44 +1040,92 @@ export function italia({id,x,z,work},ground,{parent},store,offset){
       // Each pier rises separately, leaving daylight across both axes.
       around(4,(u,i)=>{
         side(t,u+PI/4);
-        const rock=(x,y,z,w,h,d,c)=>profiles([[y-h*.504,w*.611,d*.719,x-.212,z],[y-.13*h,w,d,x,z],[y+h*.25,w*.773,d*.768,x+.184,z-.127],[y+.469*h,w*.396,d*.498,x+.113,z-.312]],c,6);
+        const rock=crag;
         rock(0,1.781,3.459,1.917,2.815,2.124,rocks[i]);
         rock(.04,4.039,3.007,1.462,4.836,1.571,rocks[(i+1)%4]);
         rock(.091,5.502,2.42,2.271,3.732,1.743,rocks[i]);
-        for(let j=0;j<7;j++)facet([(random()-.5)*3.87,.884+random()*.787,4.71+random()],.751,1.062,.849,rocks[j%4]);
-        for(let j=-2;j<3;j++)waterJet([j*.271,1.682,4.634],[j*.375,.612,6.53],.108,.054);
-        const p=[0,3.077,4.033];
-        for(let k of sides){
-          const bend=(i%2?-1:1)*k;
-          const m=[k*.668,2.386+bend*.482,5.013-.141*bend],b=[k*1.093+.47,1.491+bend*.371,5.313];
-          beam(add(p,[k*.324,0,0]),m,.361,white,.23,7);beam(m,b,.256,white,.164,7);
-          chip(b,add(b,[.291,-.216,.265]),.168,white,.206);
+        for(let j=0;j<7;j++){
+          const x=(j-3)*.531;
+          rock(x,1.103+.214*cos(j+i),4.586+.22*sin(j+i),.631,.811,.711,rocks[j%4]);
         }
-        // Ganges east-south, Nile east-north, Plata west-north, Danube west-south.
-        const gesture=[[[ -1.32,1.38,.591,-1.71,1.154,1.56],[1.82,1.49,.013,1.341,.291,.197]],
-          [[-.477,2.689,.297,.162,3.368,.088],[1.63,.41,.18,1.186,-.651,.569]],
-          [[-1.658,1.827,-.247,-2.671,.912,-.421],[1.738,2.579,.213,1.836,3.996,.702]],
-          [[-1.376,2.457,-.52,-1.109,3.178,-1.383],[1.456,1.54,.412,2.163,.794,.916]]][i];
-        const bend=[.53,-.854,-.891,.44][i],a=(x,y,z)=>add(p,[.634*x,.634*y,.634*z]);
-        beam(p,a(bend,2.198,-.507),.435,white,.638,10);
+        // A carved spillway behind the falling water on each pier.
+        rock(0,1.371,4.599,.939,.891,.798,rocks[(i+1)%4]);
+        for(let j=-2;j<3;j++)waterJet([j*.237,1.594,4.881],[j*.375,.606,6.53],.108,.054);
+        // Local coordinates face each corner. The foreshortened knees,
+        // drapery and reach of each arm are independent of the rock piers.
+        const [lean,turn,hips,knees,feet,arms]=[
+          [.21,-.27,3.13,[[-.42,3.43,5.011],[.503,2.671,4.925]],
+            [[.043,2.474,5.852],[.73,1.602,5.267]],
+            [[[-.741,3.878,4.259],[-.522,3.319,4.764]],[[1.026,4.213,4.451],[.711,4.823,4.956]]]],
+          [-.416,-.16,3.079,[[-.967,3.224,4.71],[.157,2.415,5.049]],
+            [[-1.232,2.226,5.336],[.018,1.348,5.588]],
+            [[[-1.024,3.758,4.172],[-1.226,3.055,4.57]],[[.003,4.389,4.853],[-.987,4.931,4.822]]]],
+          [-.483,-.42,3.288,[[-.903,3.224,4.89],[.512,2.536,5.126]],
+            [[-.237,2.386,5.775],[.887,1.325,5.444]],
+            [[[-1.193,3.771,4.284],[-1.64,3.296,4.632]],[[.517,5.055,4.727],[.136,5.681,5.246]]]],
+          [.426,.315,3.118,[[-.923,3.007,4.764],[.32,2.552,5.11]],
+            [[-1.576,2.203,5.27],[.735,1.535,5.396]],
+            [[[-.864,4.339,3.948],[-1.278,4.869,3.511]],[[.557,4.107,4.842],[-.358,4.441,4.966]]]]
+        ][i];
+        const p=[0,hips,4.287];
+        const spine=(v,r,d)=>[hips+v,r,d,lean*v*.76,4.287+turn*v*.43];
+        profiles([spine(-.34,.409,.36),spine(.02,.553,.407),spine(.547,.399,.353),
+          spine(.962,.524,.392),spine(1.267,.659,.375),spine(1.476,.48,.281),spine(1.624,.201,.161)],white,16);
+        rock(0,hips-.71,4.219,1.087,1.024,1.08,rocks[(i+2)%4]);
         for(let j=0;j<2;j++){
-          const k=sides[j],v=gesture[j],e=a(...v.slice(0,3)),f=a(...v.slice(3));
-          beam(a(bend+k*.803,2.082,-.321),e,.219,marble,.161,7);beam(e,f,.146,marble,.11,7);
-          facet(f,.152,.209,.164,cream);
+          const k=sides[j],foot=feet[j],knee=knees[j];
+          bent(add(p,[k*.268,0,.021]),knee,foot,.33,white,.49);
+          const toe=add(foot,[.149*k,-.168,.293]);
+          beam(foot,toe,.139,marble,.124,9);
+          for(let n=-2;n<=2;n++)oval(...add(toe,[.047*n,-.024,.062-.011*k*n]),.033,.051,.074,white,0,0,6);
+          const shoulder=[lean+.557*k,hips+1.245+.067*k,4.287+.49*turn];
+          bent(shoulder,...arms[j],.224,white,.51);
+          if(i===0&&j===1)hold(arms[j][1],[1.527,3.082,-.858],1);
+          else grasp(arms[j][1],1.228,k,i===3||(i>0&&j===1));
+          oval(lean*.826+k*.244,hips+1.124,4.555+.487*turn,.289,.186,.141,white,k*.141,0,9);
         }
-        const h=a(bend,2.875,-.495);
-        oval(...h,.298,.406,.333,white,0,.164,8);
+        mantle(add(p,[-.662,.198,.073]),[turn,hips-.205,5.293],add(p,[.74,.277,.026]),.719,cream);
+        const h=[lean*1.37,hips+1.917,4.282+turn*.517];
         if(i===1){
-          grid(21,7,(u,v)=>add(h,[(1-v*.614)*(.592+.086*sin(7*tau*u))*sin(u*tau),-.793+v*1.337,(1-v*.419)*.631*cos(tau*u)]),cream);
+          beam(add(h,[0,-.79,-.04]),h,.207,cream,.301,12);
+          // Closed crown and pulled corner of Fancelli's veil.
+          grid(32,14,(u,v)=>{
+            const angle=tau*u,f=Math.sqrt(1-v*v),flute=.038*cos(angle*11+v);
+            return add(h,[f*(.507+flute)*sin(angle),-.61+v*1.139,
+              (.496+flute)*f*cos(angle)+.082]);
+          },cream);
+          for(let n=0;n<5;n++)tube([add(h,[.39,.188-.059*n,.214]),
+            add(h,[.091,.15-.077*n,.541]),add(arms[1][1],[0,.032*n,0])],.033,marble,false,6,10);
           beam([-1.336,2.131,3.419],[-2.036,6.861,2.525],.244,tuff,.142,8);
           around(9,v=>chip([-2.036,6.806,2.525],add([-2.036,6.806,2.525],radial(v,1.813,.498*cos(4*v))),.251,cream,.036));
         }else{
-          chip(add(h,[0,0,.269]),add(h,[.029,-.478,.211]),.152,tuff,.089);
-          for(let k of sides)facet(add(h,[.121*k,.062,.296]),.076,.04,.057,ash);
+          // Turn each face about its own neck, restoring the river frame
+          // before adding extended attributes.
+          const yaw=t+u+PI/4;
+          frame(h[0]*cos(yaw)+h[2]*sin(yaw),h[2]*cos(yaw)-h[0]*sin(yaw),yaw+turn*1.87);
+          const skull=[0,h[1],0];
+          head(...skull,.714,white,cream,wash,i===2 ? .207 : -.057);
+          waves(skull,.713,i===2 ? .097 : .24,turn);
+          oval(0,h[1]+.26,-.064,.291,.202,.327,marble,0,0,10);
+          if(i!==2)locks(add(skull,[0,-.114,0]),i===0 ? .986 : .76,9,turn*.26);
+          side(t,u+PI/4);
         }
-        if(!i){
-          const p=[-.987,4.544,4.853],b=[-.241,1.134,5.568];
-          beam(p,b,.062,tuff,.065,7);chip(b,[.082,.816,5.707],.183,cream,.189);
+        if(i===0){
+          const grip=arms[1][1],blade=[-.816,1.741,5.814];
+          beam(mix(blade,grip,1.142),blade,.096,cream,.084,10);
+          chip(blade,[-1.275,.824,6.074],.108,cream,.236);
+          tube([[-.361,2.677,4.679],[-.46,2.549,5.463],[-.869,2.571,5.864],
+            [-1.041,2.817,5.81],[-.866,2.873,5.722]],.089,marble,false,7,15);
+        }else if(i===2){
+          mantle([-.467,3.334,4.358],[1.659,3.517,4.446],arms[1][0],1.4,marble);
+          rock(-1.109,2.477,4.201,.73,1.045,.61,rocks[2]);
+          for(let n=0;n<6;n++)disk(-1.27+.096*n,4.407+.127*sin(n),2.87+.015*n,.054,.143,cream,.143,10);
+        }else if(i===3){
+          const crest=add(arms[0][1],[-.084,.428,-.183]);
+          beam(add(crest,[0,-.54,-.793]),crest,.323,cream,.227,8);
+          oval(...crest,.506,.635,.16,marble,.18,0,12);
+          for(const k of sides)tube([add(crest,[0,-.641,0]),add(crest,[.456*k,-.17,.073]),
+            add(crest,[.523*k,.467,0]),add(crest,[.275*k,.55,.08])],.07,cream,false,6,9);
         }
       });
       frame(0,0,t);
@@ -946,29 +1145,132 @@ export function italia({id,x,z,work},ground,{parent},store,offset){
       basin(t,7.195,8.27,.419,.29,.039,8,cream,56);
       basin(t,5.239,6.014,1.167,.312,.051,8,'#d1ad94',48);
       post(0,0,1.627,1.993);
-      around(12,u=>facet(radial(u,1.294,1.309),.864,.36+random()*.729,.689,tuff));
-      frame(0,0,t);
-      oval(.198,1.591,.393,.656,.609,.864,cream,0,.271,11);
-      around(8,(u,j)=>{
-        const v=radial(u,.896,1.997),b=radial(u+.464,1.174,1.366),a=radial(u+.887,1.773,1.33);
-        tube([[.134,1.749,.61],v,b,a,radial(u+1.226,1.497,1.619+j*.072)],.094,marble,false,5,10);
+      around(12,(u,j)=>{
+        const [x,,z]=radial(u,1.187,0);
+        const height=.587+.19*cos(j*2);
+        crag(x,.97+height*.51,z,.636,height,.566,j%2?marble:tuff);
       });
-      limb([-.252,3.132,.11],[-.703,2.609,.76],[-.858,1.818,.333],.354,marble,.495);
-      limb([.221,3.053,0],[.713,2.299,-.411],[1.135,1.721,-.928],.344,marble,.551);
-      torso([-.032,3.143,-.231],.506,white,tuff,-.454,1.041,[[-1.595,3.106,.355,-1.059,4.426,-.036],[1.246,1.768,1.183,.613,1.111,2.053]],true);
-      chip([-.284,4.614,.539],[-.277,4.214,.678],.143,cream,.064);
-      trident([-.636,5.588,-.354],[.656,2.681,1.381],.856,cream);
+      frame(0,0,t);
+      lipBands(5.239,6.014,.051,1.167);
+      // The left leg bears the weight. The opposite knee rises above
+      // the coils. Follow a single diagonal from the raised fist to the fork.
+      profiles([[1.008,1.124,1.036],[1.584,1.256,.87],[1.834,.899,.714,-.206],
+        [2.342,.436,.41,-.719,.152]],tuff,11,.105);
+      const knee=[-.622,3.234,.385],ankle=[-.724,2.377,.316];
+      bent([-.241,3.277,.032],knee,ankle,.33,white,.47);
+      toes(-.724,2.29,.394,.916,white);
+      stance([.26,3.314,-.051],[.683,2.598,.137],[.969,1.631,.169],.319,marble);
+      const upper=[-.917,5.382,.265],lower=[-.574,4.421,.408];
+      const end=[.112,2.499,.694];
+      trident(add(upper,[-.086,.24,-.036]),end,.791,'#59736d');
+      torso([0,3.32,.01],.513,white,tuff,-.48,.254,
+        [[-2.08,3.216,.346,-1.787,4.02,.497],[.617,1.58,1.201,-1.119,2.146,.776]],false,false);
+      waves([-.247,4.88,.146],.544,.221,.36);
+      const shaft=upper.map((v,j)=>v-end[j]);
+      hold(upper,shaft,-1);hold(lower,shaft,1);
+      locks([-.247,4.843,.148],.583,8,-.082);
+      oval(-.256,5.021,.091,.248,.182,.257,marble,0,0,11);
+      for(const k of sides)for(let j=0;j<4;j++)
+        tube([[-.244+k*.131,5.037,.226-j*.085],[-.249+k*.243,4.952,.198-j*.094],
+          [-.271+k*.186,4.791,.132-j*.092]],.042,cream,false,5,7);
+      oval(.056,2.162,.538,.396,.53,.384,marble,0,.35,12);
+      for(const k of sides)oval(.056+k*.239,2.435,.809,.066,.065,.072,wash,0,0,8);
+      // Eight different paths. Two coil around the raised knee and
+      // planted thigh. The foreground arm turns its suckers outwards.
+      const arms=[
+        [[-.404,2.572,.743],[-.764,2.983,.658],[-.781,3.265,.302],[-.491,3.174,.162]],
+        [[.554,2.325,.577],[.728,2.705,.317],[.48,2.832,.14],[.394,2.71,.146]],
+        [[-.238,2.367,.984],[-.477,2.144,1.124],[-.333,1.852,1.174],[.092,1.609,1.416]],
+        [[.352,1.997,.951],[.732,1.683,1.172],[1.157,1.356,.93],[1.322,1.471,.679]],
+        [[-.582,1.911,.623],[-1.176,1.62,.459],[-1.426,1.31,.118],[-1.298,1.254,-.308]],
+        [[.656,2.093,.154],[1.138,1.763,-.131],[1.41,1.413,-.159],[1.289,1.298,.27]],
+        [[.172,1.65,.054],[.518,1.496,-.643],[.061,1.343,-1.38],[-.233,1.438,-1.314]],
+        [[-.367,1.695,-.103],[-.721,1.536,-.664],[-1.214,1.219,-.674],[-1.37,1.273,-.493]]
+      ];
+      arms.forEach((nodes,i)=>{
+        const curve=new T.CatmullRomCurve3([[.045,2.182,.641],...nodes].map(vec));
+        const axis=new T.Vector3();
+        const ring=[];
+        for(let j=0;j<=19;j++){
+          const f=j/19,dir=curve.getTangent(f);
+          if(!j)axis.set(0,0,1);
+          axis.addScaledVector(dir,-axis.dot(dir)).normalize();
+          ring.push([curve.getPoint(f),axis.clone(),dir.clone().cross(axis),.172-.144*f]);
+        }
+        skin([.045,2.182,.641],ring.slice(1,-1).map(row=>section(...row)),nodes[3],7,marble);
+        if(i<4)for(let j=4;j<17;j+=2){
+          const [p,a,,r]=ring[j],q=p.clone().addScaledVector(a,r*.96);
+          beam(q.toArray(),q.addScaledVector(a,.043).toArray(),r*.28,cream,r*.395,7);
+        }
+      });
       around(4,(u,i)=>{
-        side(t,u+PI/4);
-        const z=5.641;
-        oval(0,1.336,z,.726,.364,.469,tuff,0,0,8);
-        crowd([.178,1.393,z],1.489,marble,tuff,[[-.296,.16],[.131,.208]],[[-.28,.684,.02,-.511,.628,.015],[.246,.623,-.083,.338,.323,.186]]);
-        beam([-.427,1.266,z],[-.659,2.281,z+.171],.257,white,.168,8);
-        oval(-.691,2.403,z+.283,.211,.248,.366,marble,0,.541,8);
-        waterJet([-.694,2.249,z+.541],[-.667,.311,z+1.291],.237);
-        side(t,u);
-        const d=dolphin([0,1.456,i%2?4.967:5.812],.766,white,wash);
-        waterJet(d,add(d,[0,.311-d[1],1.143]),.214,.017);
+        seat(t,u,5.239,6.014,.051,.84);
+        const k=i<2?1:-1;
+        if(i%2===0){
+          // Rearing sea horses. Knees are folded over the water.
+          const tilt=i===0 ? .217 : -.26;
+          const rider=[-.298*k,1.644,-.446];
+          torso(rider,.238,marble,cream,.629*k,.46,
+            [[-.776,1.82,1.088,.212,1.53,1.375],[1.285,1.821,.664,1.297,1.45,1.166]],false);
+          bent(rider,[-.538*k,1.535,-.096],[-.572*k,1.264,.007],.097,marble,.62);
+          oval(0,1.625,-.137,.393,.563,.593,white,k*.16,.42,12);
+          oval(0,1.272,-.278,.461,.24,.591,marble,0,0,10);
+          profiles([[1.53,.341,.394],[1.933,.296,.317,0,.073],
+            [2.244,.232,.286,tilt*.4,.121],[2.482,.173,.182,tilt,.138]],white,12);
+          oval(tilt,2.454,.222,.188,.226,.282,white,0,.43,11);
+          beam([tilt,2.438,.279],[tilt*1.62,2.28,.654],.165,marble,.109,10);
+          for(const s of sides){
+            oval(tilt+s*.139,2.473,.349,.04,.037,.03,wash,0,0,7);
+            chip([tilt+s*.118,2.567,.127],[tilt+s*.192,2.811,.027],.064,cream,.026);
+            const start=[s*.211,1.827,.157],joint=[s*.392,1.896+s*k*.181,.667];
+            const hoof=[s*.467,1.555+s*k*.149,.964];
+            bent(start,joint,hoof,.116,white,.65);
+            beam(hoof,add(hoof,[.044*s,-.092,.019]),.074,cream,.102,8);
+            oval(tilt*1.62+s*.069,2.305,.641,.031,.026,.055,wash,0,0,7);
+          }
+          for(let j=0;j<6;j++)chip([tilt*(1-j/6),2.57-j*.12,-.043],
+            [tilt-.18*k,2.68-j*.133,-.266-.035*j],.111,cream,.024);
+          coiled([[0,1.641,-.371],[k*.46,1.37,-.662],[k*.71,1.39,-.46],[k*.688,1.573,-.322]],.137,marble,8,12);
+          waterJet([tilt*1.62,2.236,.688],[tilt*1.53,.298,1.612],.071);
+        }else{
+          const hip=[0,1.491,0];
+          // Nereid turning toward the sea creature cradled in her lap.
+          torso(hip,.354,white,cream,.31*k,.32,
+            [[-1.369,1.152,.427,-1.172,.37,1.123],[1.406,1.361,.598,.719,.449,1.126]],true,false);
+          waves([.109*k,2.568,.116],.331,.32,.34*k);
+          oval(.109*k,2.664,.043,.173,.127,.172,cream,0,0,10);
+          oval(.233*k,2.627,-.052,.101,.094,.105,marble,0,0,8);
+          for(const s of sides){
+            coiled([[s*.127,1.56,.011],[s*.329,1.358,.188],[s*.433,1.296,-.14],[s*.535,1.449,-.532]],.166,white,8,11);
+            mantle([s*.171,1.658,.224],[s*.446,1.429,.504],[s*.58,1.187,-.139],.315,cream);
+          }
+          tube([[.272,1.631,.395],[0,1.519,.445],[-.362,1.527,.394],[-.526,1.729,.521]],.119,marble,false,8,11);
+          oval(-.536,1.739,.571,.131,.12,.171,white,0,0,8);
+          waterJet([-.535,1.711,.72],[-.708,.298,1.714],.113);
+        }
+        seat(t,u+PI/4,5.239,6.014,.051,.191);
+        // Putti lean over a gaping fish or drape themselves over a mask.
+        const seatY=1.558+.056*sin(i*2);
+        const sideX=[-.36,.442,.25,-.265][i];
+        oval(0,1.431,0,.471,.293,.337,cream,0,0,10);
+        if(i%2){
+          head(0,1.461,.167,.579,marble,wash,ash);
+          locks([0,1.42,.173],.539,6,.054);
+        }else{
+          oval(.063,1.396,.14,.308,.251,.342,marble,0,0,10);
+          for(const s of sides){
+            oval(.065+s*.164,1.493,.356,.051,.055,.043,wash,0,0,7);
+            shellFan(.35*s,1.542,.196,.258,marble);
+          }
+        }
+        oval(0,1.312,.429,.106,.066,.044,wash,0,0,8);
+        waterJet([0,1.313,.46],[.11*k,.298,1.511],.084);
+        const p=[sideX,seatY,-.055],turn=-sideX*.57;
+        torso(p,.223,white,cream,turn*3,.58,
+          [[-1.12,1.817,1.21,turn*4-.864,.826,1.477],[1.424,1.12,.184,turn*3+.41,.478,1.152]],false,false);
+        waves(add(p,[turn*.223,.676,.132]),.226,.173,.23);
+        for(const s of sides)bent(add(p,[s*.095,0,0]),add(p,[s*.151,.056*s*k,.202]),
+          [sideX*1.65+.087*s,1.281+.071*s*k,.215],.084,white,.68);
       });
       break;
     }
@@ -978,29 +1280,128 @@ export function italia({id,x,z,work},ground,{parent},store,offset){
       basin(t,4.953,5.794,1.286,.37,.087,8,'#c59885',48);
       post(0,0,1.558,1.728);
       profiles([[1.071,1.508,1.36],[1.446,1.711,1.629],[1.712,1.33,1.221]],tuff,24,.118);
-      const b=dolphin([.035,1.722,.548],1.643,white,wash);
-      waterJet(b,[.121,1.177,4.044],.054,.051);
-      limb([-.246,3.261,.034],[-.737,2.654,.284],[-.758,1.802,.213],.323,marble);
-      limb([.184,3.215,0],[.543,2.282,.024],[1.106,1.812,-.465],.369,marble);
-      torso([0,3.294,-.017],.527,white,tuff,.741,.103,[[-1.09,2.024,.941,-.418,.33,1.012],[2.181,1.062,.151,.372,.492,.889]],true);
-      for(let j=0;j<10;j++)facet(radial(j*tau/10,1.16,1.556),.484,.369,.759,marble);
+      lipBands(4.953,5.794,.087,1.286);
+      // The tail is held across the chest. The head hangs between
+      // the legs with its chin above the inward-facing stream.
+      profiles([[1.49,.72,.64],[1.83,.61,.57],[2.24,.377,.415,-.13,-.119],
+        [2.49,.294,.352,-.17,-.119]],marble,14,.083);
+      const fish=[[-.063,2.454,.459],[.047,2.883,.24],[.459,3.163,-.214],
+        [.63,3.554,-.034],[.561,3.673,.363],[.222,3.661,.513]];
+      tube(fish,.166,cream,false,9,20);
+      oval(-.067,2.432,.565,.249,.291,.282,marble,0,.19,11);
+      for(const k of sides){
+        oval(-.067+k*.166,2.474,.748,.044,.042,.045,wash,0,0,7);
+        chip(fish[5],[.049+k*.169,3.862,.638],.087,marble,.134);
+      }
+      oval(-.067,2.32,.821,.102,.082,.03,wash,0,0,9);
+      waterJet([-.067,2.32,.843],[.03,1.171,4.044],.054,.051);
+      stance([-.246,3.261,.034],[-.71,2.627,.262],[-.765,1.683,.132],.323,marble);
+      stance([.184,3.215,0],[.543,2.362,.024],[.996,1.633,-.408],.339,marble);
+      torso([0,3.294,-.017],.527,white,tuff,.29,-.18,[[-.82,1.54,.74,.34,.69,1.014],
+        [1.483,1.191,.181,.966,.763,.803]],false,false);
+      grasp([.179,3.658,.517],.86,-1,false);
+      grasp([.509,3.696,.406],.87,1,false);
+      locks([.152,4.836,-.122],.49,6,.051);
+      for(let j=0;j<10;j++){
+        const p=radial(j*tau/10,1.155,1.546);
+        oval(...p,.437,.255+.05*cos(j*3),.448,marble,.21*sin(j),0,8);
+      }
+      waves([.153,4.894,-.105],.51,.16,.27);
+      // Hair pulled into ridges, distinct from the bearded rim figures.
+      for(let j=-3;j<=3;j++){
+        const x=.157+j*.049;
+        tube([[x,5.01,.031],[x,5.159-.013*Math.abs(j),-.094],
+          [x+.017,5.032,-.302],[x-.032,4.868,-.313]],.044,marble,false,5,7);
+      }
       around(4,(u,i)=>{
-        side(t,u+PI/4);
-        const z=5.636;
-        facet([0,1.493,z],.804,.688,.577,marble);
-        beam([0,1.526,z],[0,2.384,z+.176],.222,white,.329,9);
-        oval(0,2.59,z+.222,.227,.289,.242,white,0,0,9);
-        for(let k of sides){
-          chip([k*.271,2.23,z],[k*.519,2.083,z+.279],.132,white,.11);
-          chip([k*.519,2.083,z+.279],[k*.165,2.531,z+.676],.107,marble,.089);
+        seat(t,u,4.953,5.794,.087,.72);
+        // Paired horns, two hands and two streams. Vary the arch of
+        // the back, flare of the elbows and the curl of the split tail.
+        const [lean,turn,h,reach]=[[.09,-.081,2.67,.55],[.17,.065,2.55,.61],
+          [.051,.006,2.72,.525],[.2,-.095,2.585,.637]][i];
+        const mouth=h-.108;
+        // Shell seat extends below the water and joins the inner rim.
+        oval(0,1.213,-.021,.552,.158,.473,tuff,0,0,10);
+        profiles([[1.16,.411,.332],[1.545,.33,.278],[1.83,.252,.208,0,-.039],
+          [h-.475,.366,.224,turn*.5,.049],[h-.344,.397,.206,turn*.7,.076],
+          [h-.239,.142,.125,turn,lean]],white,14);
+        head(turn,h,lean,.463,white,cream,wash,.085);
+        waves([turn,h,lean],.446,.226,turn*4);
+        locks([turn,h-.052,lean],.405,5,turn);
+        shellFan(0,1.47,.291,.31,cream);
+        if(i===0||i===3){
+          // Fish-skin headdress with the muzzle over the brow.
+          oval(turn,h+.159,lean-.023,.224,.117,.236,marble,0,.09,10);
+          for(const k of sides)oval(turn+k*.109,h+.209,lean+.155,.028,.026,.031,wash,0,0,6);
         }
-        beam([0,2.534,z+.364],[0,2.651,z+1.058],.066,tuff,.227,9);
-        waterJet([0,2.651,z+1.071],[0,.246,z+1.827],.32);
-        side(t,u);
-        const d=i%2?5.32:6.19;
-        oval(0,1.455,d,.436,.558,.375,white,0,0,9);
-        for(let k of sides)chip([.173*k,1.553,d+.347],[.911*k,1.613,d-.249],.111,tuff,.316);
-        waterJet([0,1.431,d+.392],[0,.253,d+1.483],.139);
+        for(const k of sides){
+          const curl=.65+.067*cos(i*2+k);
+          const tail=[[.163*k,1.6,0],[.389*k,1.467,.182],[curl*k,1.366,-.037],
+            [k*(curl+.049),1.568,-.231],[k*.525,1.726,-.261],[k*.418,1.575,-.286]];
+          coiled(tail,.135,marble,8,16);
+          oval(.366*k,1.488,.11,.201,.244,.224,marble,k*.65,0,9);
+          for(let j=0;j<4;j++)chip(tail[5],[k*(.252+.091*j),1.782+.061*sin(j),-.492],.068,cream,.017);
+          const grip=[turn+.178*k,mouth-.042,lean+.443];
+          bent([turn*.6+.31*k,h-.395,.063],[k*(reach+.048*k*i/3),h-.57+.043*k,.342],grip,.135,white,.51);
+          const start=[turn+.047*k,mouth,lean+.182],end=[turn+.162*k,mouth-.126+.026*k,lean+.758];
+          const axis=vec(end).sub(vec(start)).normalize();
+          const cross=axis.clone().cross(new T.Vector3(0,1,0)).normalize();
+          const up=cross.clone().cross(axis);
+          const rim=(a,r,d)=>vec(end).addScaledVector(cross,r*cos(a)).addScaledVector(up,r*sin(a)).addScaledVector(axis,d).toArray();
+          const length=vec(end).distanceTo(vec(start));
+          grid(14,6,(p,q)=>rim(p*tau,.048+.091*q*q+.007*sin(6*tau*p)*q,length*(q-1)),cream);
+          grid(14,2,(p,q)=>rim(p*tau,.136-.109*q,-.176*q),'#947e68');
+          beam(rim(0,0,-.181),rim(0,0,-.172),.031,wash,.031,9);
+          tube(path(14,p=>rim(p*tau,.136,0)),.019,marble,true,5,16);
+          for(let j=0;j<4;j++){
+            const m=add(grip,[0,.029*j-.039,.038*j]);
+            tube([add(m,[k*.049,0,0]),add(m,[-k*.039,.071,0]),add(m,[-k*.127,.064,0])],.021,white,false,5,4);
+          }
+          waterJet(rim(0,0,-.051),[end[0]+.097*k,.24,1.652+.147*sin(i+k)],.102,.018);
+        }
+
+        seat(t,u+PI/4,4.953,5.794,.087,.165);
+        // Scroll crowns over carved brows, a scallop below each mouth.
+        const [brow,jaw,crest,spread]=[[.17,.306,.18,.99],[-.25,.262,.28,.87],
+          [.31,.291,.12,1.08],[-.12,.339,.22,.95]][i];
+        const y=1.774;
+        if(i%2===0){
+          for(let j=-3;j<=3;j++){
+            const root=[j*.053,1.986,.163];
+            chip(root,[j*.088,2.165+.036*cos(j*1.4),.077],.047,cream,.019);
+          }
+        }else{
+          locks([0,1.572,.082],.415,7,i===1 ? .099 : -.071);
+        }
+        profiles([[1.267,.537,.207],[1.49,jaw,.214],[y,.306,.264],
+          [1.979,.326,.212],[2.09,.255,.166]],marble,14);
+        shellFan(0,1.6,.212,.408,cream);
+        for(const k of sides){
+          oval(.142*k,y-.047,.202,.117,.098,.102,white,brow*k,0,8);
+          oval(.121*k,y+.047,.248,.056,.028,.024,wash,brow*k,0,8);
+          oval(.137*k,y+.099,.238,.137,.043,.058,white,brow*k,0,9);
+          tube([[.015*k,2.03,.194],[.185*k,2.012+crest,.157],[.356*k,2.089,.084],
+            [.309*k,1.956,.162],[.253*k,2.01,.185]],.043,cream,false,6,10);
+          tube([[0,1.688,.289],[k*.097,1.685,.307],[k*.191,1.605+.056*sin(i),.246]],.033,white,false,6,7);
+          // Paired winged dragons curl back from the edge of each mask.
+          const q=(x,h,z)=>[x*k*spread,h,z];
+          const end=q(.415,1.87+.072*cos(i),.162);
+          coiled([end,q(.395,1.588,.056),q(.682,1.475,.012),q(.954,1.441,-.111),
+            q(1.052,1.585,-.134),q(.92,1.609,-.111)],.113,marble,7,15);
+          oval(...end,.102,.112,.152,white,0,.176,8);
+          chip(end,add(end,[k*.068,.222,-.089]),.056,cream,.005);
+          oval(...add(end,[k*.053,.026,.115]),.021,.019,.022,wash,0,0,6);
+          for(const f of [.22,.48,.72,.92]){
+            const tip=q(.455+.52*f,1.821+.157*sin(f*PI),.082-.155*f);
+            tube([q(.503,1.563,.089),mix(tip,q(.516,1.772,.101),.44),tip],.021,white,false,5,5);
+          }
+          chip(end,q(.396,1.813,.371),.062,white,.034);
+          grid(10,6,(a,b)=>q(.455+.52*a,1.51+.131*a+b*(.318+.157*sin(a*PI)-.15*a),
+            .057-.155*a+.029*cos(8*PI*a)),cream);
+        }
+        facet([0,y,.255],.074,.154,.112,white);
+        oval(0,1.589,.247,.107,.069,.042,wash,0,0,9);
+        waterJet([0,1.589,.285],[.046*sin(i),.24,1.451],.106,.029);
       });
       break;
     }

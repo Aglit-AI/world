@@ -1,6 +1,6 @@
 // The campus mesh and terrain use a metre frame anchored at the Campanile.
 // Keep that projection independent of long-distance travel and tile zoom.
-import {projection} from './projection.js';
+import {projection,N} from './projection.js';
 const home=projection();
 export const undergroundName=name=>/^(?:David (?:P\. )?Gardner |Gardner )?Main Stacks(?: Library)?$/i.test(name||'');
 export function campusEntry(b){
@@ -38,16 +38,27 @@ export function campusAnchor(b){
  }
  return anchor;
 }
-export function campusLayer(svg,buildings,project){
+export function campusLayer(svg,buildings,project,frame=home){
  if(!buildings?.length)return ()=>{};
- const origin=project(...home.coords(0,0)),unit=project(...home.coords(1,0))[0]-origin[0];
+ // Remote streets typically start at (6000,6000), outside the campus
+ // clip. Rebase the path and its bounds on the actual mounted plans.
+ let x0=0,z0=0,rx=900,rz=900;
+ if(frame!==home){
+  let l=Infinity,t=Infinity,r=-Infinity,b=-Infinity;
+  for(const building of buildings)for(const ring of building.rim)for(const [x,z] of ring){
+   l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,z);b=Math.max(b,z);
+  }
+  if(!Number.isFinite(l+r+t+b))return ()=>{};
+  x0=(l+r)/2;z0=(t+b)/2;rx=(r-l)/2;rz=(b-t)/2;
+ }
+ const origin=project(...frame.coords(x0,z0)),unit=1/(N*frame.span);
  const path=document.createElementNS(svg.namespaceURI,'path');
  path.style.cssText='fill:#74988c;fill-opacity:.24;stroke:#395e58;stroke-width:1.25;stroke-opacity:.85;fill-rule:evenodd;vector-effect:non-scaling-stroke;pointer-events:none';
- path.setAttribute('d',buildings.filter(b=>!undergroundName(b.name)).flatMap(b=>b.rim.map(r=>'M'+r.map(([x,z])=>x+','+z).join(' ')+'Z')).join(''));
+ path.setAttribute('d',buildings.filter(b=>!undergroundName(b.name)).flatMap(b=>b.rim.map(r=>'M'+r.map(([x,z])=>(x-x0)+','+(z-z0)).join(' ')+'Z')).join(''));
  svg.append(path);
  return (cx,cy,scale,w,h)=>{
   const u=(origin[0]-cx-Math.round(origin[0]-cx))*scale,v=(origin[1]-cy)*scale,s=unit*scale;
-  const show=scale>=256*2**16&&Math.abs(u)<w/2+900*s&&Math.abs(v)<h/2+900*s;
+  const show=scale>=256*2**16&&Math.abs(u)<w/2+rx*s&&Math.abs(v)<h/2+rz*s;
   path.style.display=show?'':'none';
   if(show)path.setAttribute('transform','translate('+(w/2+u)+' '+(h/2+v)+') scale('+s+')');
  };

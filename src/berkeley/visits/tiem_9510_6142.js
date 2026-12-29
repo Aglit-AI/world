@@ -81,7 +81,7 @@ function palace(at,local,yaw,outer,front,court,chamber,flight,holes){
   const [ox,oz]=at(0,0),entryId=id+'-square'
   const door={id:entryId,x:ox,z:oz,length:3.2,normal:yaw,primary:true}
   const plans=['G','1'].map((key,n)=>({building:id,id:key,y:n*H,floorLabel:n?'Avlu':'G',
-    revision:1,estimated:true,partial:true,trainingEligible:false,source,mapOrigin:'generated-collision',
+    revision:2,estimated:true,partial:true,trainingEligible:false,source,mapOrigin:'generated-collision',
     rooms:[],features:[],doors:[],windows:[],footprints:[],furniture:[],lifts:[],stairs:[],cuts:[],screens:[]}))
   const [lower,upper]=plans
   function room(f,key,label,x,z,w,d,kind='hall',ring){
@@ -122,7 +122,11 @@ function palace(at,local,yaw,outer,front,court,chamber,flight,holes){
   }
   const slab=(a,b,u,v,h,color=lime,depth=.32)=>part((a+b)/2,(u+v)/2,b-a,v-u,h-depth,h,color,'roof')
   const wall=(...p)=>part(...p,'wall')
-  slab(-4.7,2.25,-13.6,0,0)
+  // End the ticket slab at the first riser. Neither the 3.5 m landing
+  // nor the solid stair beds need a second floor inside them.
+  slab(-4.7,2.25,-5,0,0)
+  slab(-4.7,-1.65,-13.6,-5,0)
+  slab(1.65,2.25,-13.6,-5,0)
   slab(-15,-4.7,-12,-7,0)
   wall(1.88,-9.3,.46,8.6,0,7.88,stone)
   wall(2.23,-6.8,.24,13.6,0,9,stone)
@@ -191,11 +195,17 @@ function palace(at,local,yaw,outer,front,court,chamber,flight,holes){
   slab(-35.7,-5.5,-7.6,-5,H)
   // Fit the substructure between the rectangular paving and irregular walls.
   wall(-5.32,-9.5,.36,8.7,4.51,6.68,stone)
-  part(-11.1,-9.5,5.4,3.8,7.14,7.19,'glass','wall')
-  for(let i=0;i<=6;i++)part(-13.8+i*.9,-9.5,.052,3.8,7.04,7.21,iron)
-  for(const z of [-11.4,-9.5,-7.6])part(-11.1,z,5.46,.06,7.04,7.22,iron)
-  for(const z of [-11.4,-7.6])wall(-11.1,z,5.5,.1,H,H+.24,stone)
-  for(const x of [-13.8,-8.4])wall(x,-9.5,.1,3.8,H,H+.24,stone)
+  // Seat twelve panes in the actual deck opening. Keep the perimeter
+  // curb on the slab and seat the bars in it, clear of the glass.
+  for(const z of [-11.45,-7.55])wall(-11.1,z,5.6,.1,H,H+.24,stone)
+  for(const x of [-13.85,-8.35])wall(x,-9.5,.1,3.8,H,H+.24,stone)
+  for(let i=1;i<6;i++)part(-13.8+i*.9,-9.5,.052,3.8,H+.04,H+.21,iron)
+  for(let i=0;i<6;i++){
+    const a=-13.8+i*.9+(i?.026:0),b=-12.9+i*.9-(i<5?.026:0)
+    part((a+b)/2,-9.5,b-a,.06,H+.04,H+.21,iron)
+    for(const z of [-10.465,-8.535])
+      part((a+b)/2,z,b-a,1.87,H+.14,H+.19,'glass','wall')
+  }
   // The fragment is one exhibit, lit and visible from the lower aisle and well.
   // Single-valued walkAt. Guard the entire light well, including the
   // overhead strip above the accessible aisle, before the deck changes.
@@ -206,16 +216,58 @@ function palace(at,local,yaw,outer,front,court,chamber,flight,holes){
   }
   wall(-14.1,-9.5,.14,5.6,H,H+1,'glass')
   part(-14.1,-9.5,.15,5.6,H+1,H+1.06,gold)
-  part(-12.05,-9.5,3.95,3,0,.15,'#7a6857','roof')
-  part(-12.35,-9.5,3.35,2.45,.15,2.23,null,'wall')
-  for(let j=0;j<11;j++){
-    const y=.15+j*.19
-    for(let n=0;n<5-Math.floor(j/4);n++)
-      part(-13.52+.69*n+.16*(j%2),-9.5,.667,2.42-.08*(n%3),y,y+.179,
-        j%4===2?'#a75c42':['#aa9276','#c0ab8b','#928471'][(j+n)%3])
+  // Hipodrom. Exposed west seating substructure, not a public tunnel.
+  // Views 06 and 13, with the opposite view from 4traveler (2024).
+  // https://turkisharchaeonews.net/sites/tan/files/pictures/objects/underground-remains-hippodrome-constantinople/hippodrome_islamic_06.jpg
+  // https://turkisharchaeonews.net/sites/tan/files/pictures/objects/underground-remains-hippodrome-constantinople/hippodrome_islamic_13.jpg
+  // https://4traveler.me/sites/default/files/user_images/travel/turkish/istanbul/2024/istanbul_ibrahim/DSC04305.jpg
+  // Medium confidence for exposed brick vault, pale gravel and rail.
+  // Interpretive span, courses and deposit limits within the old guard.
+  const guard=ruins.x,mid=-9.5,bed=.085,spring=1.19
+  const face=-10.38,back=-13.76
+  slab(-14.81,guard-.04,-11.85,-7.15,bed,'#dfd4be',bed)
+  const masonry=['#a98068','#be9880','#887565','#b99e80','#a66550']
+  for(const k of [-1,1]){
+    const z=mid+k*1.16
+    wall((face+back)/2,z,face-back,.68,bed,spring,null)
+    for(let j=0;j<6;j++){
+      const y=bed+j*(spring-bed)/6
+      for(let n=0;n<4;n++){
+        const width=(face-back)/4
+        part(back+(n+.5)*width,z,width-.009,.68,y,bed+(j+1)*(spring-bed)/6,
+          j===2?'#965744':masonry[(j*3+n)%4])
+      }
+    }
   }
-  wall(-9.86,-9.5,.08,4.9,0,1,'glass')
-  part(-9.86,-9.5,.11,4.9,1,1.065,gold)
+  // A closed rail bounds the viewing aisle. Keep one map/contact segment
+  // for the assembly. Posts, cap and lower rails have separate faces.
+  wall(guard,mid,.08,4.7,0,1.065,null)
+  for(let j=-2;j<=2;j++)part(guard,mid+1.15*j,.07,.07,0,1.01,iron)
+  for(let j=-2;j<2;j++)for(const y of [.28,.58,.86])
+    part(guard,mid+1.15*(j+.5),.028,1.08,y,y+.028,iron)
+  part(guard,mid,.08,4.7,1.01,1.065,iron)
+  // A short blind vault facing the visitor. The soffit remains visible
+  // from below and through the glazed courtyard roof.
+  function vault(quad,base){
+    const pt=(x,r,t)=>{
+      const [u,v]=at(x,mid+r*Math.cos(t))
+      return [u,base+spring+r*Math.sin(t),v]
+    }
+    for(let n=0;n<19;n++){
+      const a=n*Math.PI/19,b=(n+1)*Math.PI/19
+      const outer=1.5-.065*(n%4)
+      const ring=x=>[pt(x,.82,a),pt(x,.82,b),pt(x,outer,b),pt(x,outer,a)]
+      const p=ring(face),q=ring(back)
+      quad(...p,n%3?'#a9543b':'#d18b64')
+      quad(q[3],q[2],q[1],q[0],stone)
+      quad(p[1],p[0],q[0],q[1],n%2?'#784938':'#905e48')
+      quad(p[3],p[2],q[2],q[3],masonry[n%5])
+      if(n){
+        const prev=1.5-.065*((n-1)%4)
+        quad(p[3],q[3],pt(back,prev,a),pt(face,prev,a),'#8d674d')
+      }
+    }
+  }
   wall(-3.92,-3.9,1.14,2.55,0,1.03,oak)
   part(-3.92,-3.9,1.22,2.63,1.03,1.1,lime)
   for(let n=0;n<13;n++)part(-3.34,-5.06+n*.19,.04,.058,.08,.96,gold)
@@ -359,6 +411,7 @@ function palace(at,local,yaw,outer,front,court,chamber,flight,holes){
           quad(pt(-1.58,z),pt(-1.58,z+.5),pt(1.58,z+.5),pt(1.58,z),n%2?stone:lime)
         }
       }
+      vault(quad,base)
       for(const p of pieces){
         const [x,z]=at(p.x,p.z)
         box(x,base+(p.y+p.top)/2,z,p.w,p.top-p.y,p.d,yaw+p.angle,p.color)

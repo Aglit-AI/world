@@ -24,7 +24,7 @@ function* buildWing(slot,origin,floor,site,yaw,{T,box,createStore,createSolids,m
  const [X,Z]=site(0),angle=yaw+Math.PI/2,starr=slot===11,cafe=slot===29;
  const name=starr?'C. V. Starr East Asian Library':cafe?'Free Speech Movement Café':'Bancroft Library · Koret Lobby';
  group.position.set(origin.x+X,origin.y+floor,origin.z+Z);group.rotation.y=angle;
- group.name=name;group.userData={detailTier:1,estimated:true,trainingEligible:false,revision:starr?'starr-levels-10':'library-public-4',entrance:'campus-slot-'+slot};
+ group.name=name;group.userData={detailTier:1,estimated:true,trainingEligible:false,revision:starr?'starr-levels-11':'library-public-4',entrance:'campus-slot-'+slot};
  const finish=document.createElement('canvas');finish.width=finish.height=128;
  const ctx=finish.getContext('2d');
  ctx.fillStyle='#fcfaf5';ctx.fillRect(0,0,128,128);
@@ -102,7 +102,7 @@ function* buildWing(slot,origin,floor,site,yaw,{T,box,createStore,createSolids,m
  }
  const datum=origin.y+floor;
  yield;
- stack=starr?starrFloors(T,group,plans,parts,windows,solid,body,datum):null;
+ stack=starr?starrFloors(T,group,plans,parts,windows,solid,body,datum,seats):null;
  // Moffitt owns the entire south lining, including the café returns.
  if(!starr&&!cafe){
   const height=4.35,half=4;
@@ -120,8 +120,13 @@ function* buildWing(slot,origin,floor,site,yaw,{T,box,createStore,createSolids,m
   const lit=pendant||kind==='emitter'||/linear|lightwell|diffuser|beam\d+$|\/light-?\d+$/.test(id)&&!id.startsWith('hall/beam')&&!id.startsWith('reading/beam');
   const round=shape==='horizontal disk'||shape==='cylinder';
   const type=glass?'glass':lit?'lamp':starr&&id.startsWith('levels/bindings/')?'books':starr&&kind==='walk'?'deck':Math.max(w,h,d)>2&&!round?'finish':'plain';
-  const key=type+(pendant?'/shade':round?'/round':'');
-  if(!batches.has(key))batches.set(key,{type,round,pendant,items:[]});
+  // Separate the basement furnishings from the public shell. Keep slabs,
+  // stairs, glazing, lift doors and fixtures in the original batches.
+  const lower = cafe && y+h/2 < -.4 && !glass && !lit && !rx && !rz &&
+   (/^moffitt\/lower\/(top|trestle|stool|back|privacy)\//.test(id) ||
+    (/^moffitt\/(leg|seatBack|partition)\//.test(id) && h<.9 && w<=3 && d<=1));
+  const key=type+(pendant?'/shade':round?'/round':'')+(lower?'/basement':'');
+  if(!batches.has(key))batches.set(key,{type,round,pendant,lower,items:[]});
   batches.get(key).items.push(parts[i]);
   if(id.endsWith('seat')){
    const base=0;
@@ -133,7 +138,8 @@ function* buildWing(slot,origin,floor,site,yaw,{T,box,createStore,createSolids,m
  // Compose directly into the final instances. Keep just the original rows
  // while batching, without a scene object and temporary matrix per part.
  const pose=new T.Object3D(),tint=new T.Color();
- for(const {type,round,pendant,items} of batches.values()){
+ const basement=[];
+ for(const {type,round,pendant,items,lower} of batches.values()){
   const glass=type==='glass';
   const mat=new T.MeshStandardMaterial({roughness:glass?.2:.8,transparent:glass,opacity:glass?.23:1,depthWrite:!glass,
    map:type==='finish'||type==='deck'?map:null,emissive:type==='lamp'?0xffde91:0x1e1916});
@@ -158,6 +164,7 @@ function* buildWing(slot,origin,floor,site,yaw,{T,box,createStore,createSolids,m
   }
   const mesh=new T.InstancedMesh(geometry,mat,items.length);
   group.add(mesh);
+  if(lower)basement.push(mesh);
   for(let i=0;i<items.length;i++){
    if(i&&i%256===0)yield;
    const [,x,y,z,w,h,d,color,,,rx=0,rz=0,,ry=0]=items[i];
@@ -177,6 +184,15 @@ function* buildWing(slot,origin,floor,site,yaw,{T,box,createStore,createSolids,m
    Object.assign(m.userData,{glass:m===glass,lightSource:false});
    for(const part of m.userData.glazing.components||[])Object.assign(part,{glass:true,lightSource:false});
   }
+ }
+ if(basement.length){
+  const track=moffitt.track;
+  moffitt.track=(u,v,y,inside)=>{
+   track(u,v,y,inside);
+   // Include the lobby and both lower floors, including views down stairs.
+   // The existing track callback receives world-space feet.
+   for(const mesh of basement)mesh.visible=y<datum+3.5;
+  };
  }
  if(!starr)librarySigns(group,T,slot);
  function label(u,v,y){
@@ -264,6 +280,13 @@ function libraryPools(mat,type,slot){
     else if(a.x>4.&&a.z< -30.75)center.xz=vec2(6.95,-34.);
     ray=center-a;
     lux=1./(1.+.21*dot(ray,ray));
+    // L2 group study task lamp. Match the 3.3 m desk's diffuser and
+    // bound the local spill to the room, away from the lift lobby.
+    if(story== -4.5&&a.x>11.&&a.z< -30.75&&a.z> -38.35){
+     vec3 task=vec3(15.26,story+1.165,-34.5)-a;
+     task.z-=clamp(task.z,-1.465,1.465);
+     lux+=.65*smoothstep(0.,.32,task.y)/(1.+3.*dot(task,task));
+    }
     if(story>5.&&a.x< -1.5&&a.z> -30.75){
      vec3 task=vec3(-5.22,story+1.165,-9.8-5.3*clamp(floor((-a.z-9.8)/5.3+.5),0.,3.))-a;
      task.z-=clamp(task.z,-1.54,1.54);

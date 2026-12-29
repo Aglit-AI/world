@@ -10,7 +10,7 @@ import {mcconeLibrary} from './mcconeLibrary.js';
 import {mcconeDetail} from './mcconeDetail.js';
 
 export function mcconeHall(origin,floor,site,yaw){
-  const [a,b]=site(0),base=origin.y+floor,revision=3;
+  const [a,b]=site(0),base=origin.y+floor,revision=4;
   const group=new T.Group(),root=new T.Group(),store=createStore(),seats=[],obstacles=[];
   group.position.set(origin.x+a,base,origin.z+b);group.rotation.y=yaw;
   group.name='McCone Hall · south';root.rotation.y=-Math.PI/2;group.add(root);
@@ -107,6 +107,61 @@ export function mcconeHall(origin,floor,site,yaw){
     root.add(mesh);
   }
 
+  // Interior privacy leaf. The same portal array also cuts both plan
+  // edges and supplies the map. Hinge hand and finish are estimates.
+  function singleDoor(plan){
+    const [x,z,,span]=plan.singleDoor;
+    const pivotZ=z-span/2+.01, length=span-.02, height=rise-.2-.72-.025;
+    const hinge=new T.Group();
+    hinge.name='McCone 464';
+    hinge.position.set(x,plan.y,pivotZ);
+    root.add(hinge);
+    const parts=[
+      [0,height/2+.012,length/2,.046,height,length,0x83694f],
+      [0,.155,length/2,.051,.265,length-.025,0x9c9991],
+      [0,1.03,length-.10,.053,.24,.07,0xb4b1a6],
+      [0,1.03,length-.095,.116,.036,.036,0x787973]
+    ];
+    for(const side of [-1,1])parts.push([side*.052,1.03,length-.152,.019,.029,.14,0xbcb9ad]);
+    const leaf=new T.InstancedMesh(new T.BoxGeometry(),
+      new T.MeshStandardMaterial({roughness:.68}),parts.length);
+    parts.forEach(([a,b,c,w,h,d,color],i)=>{
+      pose.rotation.set(0,0,0);pose.position.set(a,b,c);pose.scale.set(w,h,d);
+      pose.updateMatrix();leaf.setMatrixAt(i,pose.matrix);leaf.setColorAt(i,new T.Color(color));
+    });
+    leaf.userData={id:'mccone-464-leaf',revision,glass:false,estimated:true};
+    hinge.add(leaf);
+    // Index once at the hinge. Include the levers in the sweep envelope.
+    const [u,v]=site(-pivotZ,x);
+    const hit=store.add(solid(origin.x+u,origin.z+v,.062,length/2,yaw-Math.PI/2,
+      base+plan.y,base+plan.y+height+.012,'smooth',{noGrip:true,sweepRadius:length+.08}));
+    const matrix=new T.Matrix4();
+    group.updateMatrix();root.updateMatrix();
+    const hallFrame=new T.Matrix4().multiplyMatrices(group.matrix,root.matrix);
+    function move(t){
+      hinge.rotation.y=t*t*(3-2*t)*Math.PI/2;
+      hinge.updateMatrix();
+      const m=matrix.multiplyMatrices(hallFrame,hinge.matrix).elements;
+      hit.c=m[0];hit.s=m[8];
+      // group.matrix already includes the world origin. Transform the local +Z midpoint once.
+      hit.x=m[12]+length*.5*m[8];
+      hit.z=m[14]+length*.5*m[10];
+    }
+    move(0);
+    let t=0,open=false,last=performance.now();
+    return (px,pz,h)=>{
+      const now=performance.now(),dt=Math.min(70,now-last);
+      last=now;
+      const dx=px-x,dz=Math.abs(pz-z);
+      const above=h-plan.y;
+      if(above< -1.55||above>2.45||dx< -2.15||dx>2.52||dz>1.6)open=false;
+      else if(dx> -1.72&&dz<.82)open=true;
+      const next=Math.max(0,Math.min(1,t+(open?dt:-dt)/310));
+      if(next!==t){t=next;move(t)}
+    };
+  }
+  const single=plans.find(f=>f.singleDoor);
+  const trackSingle=single&&singleDoor(single);
   const closest=y=>plans.reduce((a,b)=>Math.abs(b.y-y)<Math.abs(a.y-y)?b:a);
   const covers=(r,x,z)=>x>=r.x-.005&&x<=r.x+r.w+.005&&z>=r.z-.005&&z<=r.z+r.d+.005;
   function surface(x,z,y){
@@ -157,6 +212,7 @@ export function mcconeHall(origin,floor,site,yaw){
       position(t);
     },
     track(u,v,h,inside){
+      trackSingle?.(v,-u,h-base);
       lift.tick(v,-u,h-base,inside);
       lobby(u,v,h,inside);
     },

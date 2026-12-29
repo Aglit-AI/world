@@ -13,7 +13,12 @@
 // helix up to dinosaur exhibits. No measured plan or current panorama found.
 // Sill projected from north path end, glazing, sliding action, widths, circular
 // fit of the oval well, levels, exhibit poses and extent of rooms estimated.
-// Masol, cyclorama, human evolution, washrooms, offices and stores excluded.
+// https://shop.museumsofindia.org/sites/default/files/2018-09/Fossil%20Exhibits%20Masol%20Gallery.jpg
+// https://shop.museumsofindia.org/sites/default/files/2018-09/Human%20Evolution%20Gallery.jpg
+// Museums of India layout and photo captions, September 2018 uploads.
+// Confirmed levels and collections. The rear fit, paired open spans, lighting,
+// specimen studies and case dimensions are inferred. No exterior door added.
+// Cyclorama, geology grounds, washrooms, offices and stores outside this fit.
 import {handmade} from '../handmade.js'
 import {bindVisitSlab} from '../terrain.js'
 import {G} from '../../core.js'
@@ -23,7 +28,7 @@ import {LANTERN} from '../../anime/look/palette.js'
 const id='nhchd-129784716',name='Natural History Museum'
 const source='https://shop.museumsofindia.org/index.php/node/512'
 const cream='#ede2ca',brick='#a25a46',oak='#994e27',steel='#323638',stone='#bcb4a3'
-const rise=4.2,depth=17,width=26,apron=3.78,span=2.4
+const rise=4.2,frontDepth=17,depth=28,width=26,apron=3.78,span=2.4
 const inside=(x,z)=>Math.abs(x)<=width/2&&z<=0&&z>=-depth
 const lane=(x,z)=>Math.abs(x)<=span/2&&z>=0&&z<=apron
 
@@ -60,9 +65,10 @@ export function apply(data,frame,key,i,j){
 function museum(world,local,angle,c,s,front,left,right){
   const [ox,oz]=world(0,0)
   const door={x:ox,z:oz,normal:angle,length:span,primary:true,thresholdDepth:apron}
-  const plans=['G','1'].map((level,i)=>({building:id,id:level,floorLabel:level,revision:1,
+  const plans=['G','1'].map((level,i)=>({building:id,id:level,floorLabel:level,revision:2,
     source,estimated:true,partial:true,y:i*rise,features:[],doors:[],windows:[],footprints:[],furniture:[],
-    rooms:[{x:-13,z:-depth,w:width,d:depth,kind:'hall',name:i?'Dinosaur Gallery':'Reception'}]}))
+    rooms:[{x:-13,z:-frontDepth,w:width,d:frontDepth,kind:'hall',name:i?'Dinosaur Gallery':'Reception'},
+      {x:-13,z:-depth,w:width,d:depth-frontDepth,kind:'room',name:i?'Human Evolution':'Masol Gallery'}]}))
   const [g,u]=plans
   g.features.push({kind:'exit',name,id:id+'-main',x:0,z:0,to:[],publicEntry:true,outdoors:true})
   g.doors.push([0,0,span,0])
@@ -75,11 +81,20 @@ function museum(world,local,angle,c,s,front,left,right){
     return p
   }
   const deck=(x,z,w,d,y)=>supports.push(add(x,y-.1,z,w,.2,d,stone))
-  deck(0,-8.5,26,17,0)
-  add(0,8.49,-8.5,26,.16,17,cream)
-  supports.push({x:0,z:-8.5,w:26,d:17,y:8.49,h:.16,a:0})
-  for(const x of [-13,13])add(x,4.2,-8.5,.22,8.7,17,cream,true)
-  add(0,4.2,-17,26,8.7,.23,cream,true)
+  deck(0,-depth/2,width,depth,0)
+  supports.push(add(0,8.49,-depth/2,width,.16,depth,cream))
+  for(const x of [-13,13])add(x,4.2,-depth/2,.22,8.7,depth,cream,true)
+  add(0,4.2,-depth,width,8.7,.23,cream,true)
+  const portal=7,clear=3.2,inner=portal-clear/2,outer=portal+clear/2
+  for(const f of plans){
+    const y=f.y
+    add(0,y+2.04,-frontDepth,2*inner,4.08,.2,cream,true)
+    for(const k of [-1,1]){
+      f.doors.push([k*portal,-frontDepth,clear,0])
+      add(k*(13+outer)/2,y+2.04,-frontDepth,13-outer,4.08,.2,cream,true)
+      add(k*portal,y+3.45,-frontDepth,clear,1.26,.2,oak,true)
+    }
+  }
   for(const [a,b] of [[left,-13],[13,right]])add((a+b)/2,4.3,0,b-a,9,.24,brick,true)
   add(0,3.5,0,span,1.6,.24,cream,true)
   add(0,3.27,.135,4.82,.82,.025,steel)
@@ -106,7 +121,7 @@ function museum(world,local,angle,c,s,front,left,right){
   const runs=Array.from({length:N},(_,i)=>[...path(i),...path(i+1),R-r,rise/N])
   g.features.push({...link,x:cx+(R+r)/2,z:cz,to:['1'],flights:[{to:'1',runs}]})
   u.features.push({...link,x:cx,z:cz+(R+r)/2,to:['G']})
-  deck(0,-14.3,26,5.4,rise)
+  deck(0,-(depth+11.6)/2,width,depth-11.6,rise)
   deck(0,-2.2,26,4.4,rise)
   deck(-11.3,cz,3.4,7.2,rise)
   deck(5.3,cz,15.4,7.2,rise)
@@ -162,11 +177,12 @@ function museum(world,local,angle,c,s,front,left,right){
     for(let j=-6;j<=6;j++)add(-1.14+i*1.83+j*.12,1.72,-13.245,.028,3.19,.03,stone)
   }
   for(const y of [0,rise]){
-    for(const x of [4,8]){
-      seats.push([x,y,-14.9])
-      add(x,y+.44,-14.9,2.78,.18,.62,steel,true)
-      add(x,y+.77,-15.17,2.78,.48,.1,steel,true)
-      for(const k of [-1,1])add(x+k,y+.18,-14.9,.09,.36,.5,steel)
+    // Keep both portal approaches and the desk return clear.
+    for(const [x,z] of [[-3.5,-15.7],[10.6,-15.7],[0,-26.6]]){
+      seats.push([x,y,z])
+      add(x,y+.43,z,2.78,.18,.62,steel,true)
+      add(x,y+.76,z-.27,2.78,.48,.1,steel,true)
+      for(const k of [-1,1])add(x+k,y+.17,z,.09,.34,.5,steel)
     }
     for(const [x,z] of [[0,-4],[7,-6],[4,-11],[-6,-14],[-9,-2]]){
       lights.push([x,y+3.72,z])
@@ -174,7 +190,12 @@ function museum(world,local,angle,c,s,front,left,right){
       add(x,y+3.84,z,2.21,.05,.23,LANTERN)
     }
     for(let i=1;i<13;i++){
-      add(-13+i*2,y+.003,-8.5,.014,.006,16.7,'#978d7d')
+      const x=-13+i*2
+      // No unsupported joint stripes across the helix opening.
+      if(y===rise&&Math.abs(x-cx)<R){
+        add(x,y+.003,-2.2,.014,.006,4.1,'#978d7d')
+        add(x,y+.003,-19.7,.014,.006,15.9,'#978d7d')
+      }else add(x,y+.003,-depth/2,.014,.006,depth-.3,'#978d7d')
     }
   }
   // Front gallery specimen island and glazed clutch cabinets.
@@ -186,11 +207,85 @@ function museum(world,local,angle,c,s,front,left,right){
     add(10,y+2.29,-8,1.6,.06,4.4,steel)
     for(const k of [-1,1])for(const n of [-1,1])add(10+k*.78,y+1.55,-8+n*2.17,.04,1.42,.04,steel)
   }
+  // Freestanding glazed tables leave a continuous circuit behind the screens.
+  // Use the district batch for the casework and specimens, no per-piece draw.
+  const clay='#95644a',bone='#e2c79c',charcoal='#393433',umber='#614334'
+  for(const y of [0,rise]){
+    for(const x of [-4,4]){
+      const z=-22.1
+      add(x,y+.395,z,3.2,.79,1.54,null,true)
+      add(x,y+.7,z,3.2,.18,1.54,oak)
+      add(x,y+1.22,z,3.16,.86,1.5,'glass',true)
+      for(const k of [-1,1])for(const n of [-1,1]){
+        add(x+k*1.51,y+.305,z+n*.68,.065,.61,.065,steel)
+        add(x+k*1.565,y+1.22,z+n*.735,.025,.86,.025,steel)
+      }
+      for(let j=-1;j<=1;j++){
+        const a=x+j*.94,h=j===0?.23:.1
+        add(a,y+.79+h/2,z,.83,h,.94,cream)
+        add(a,y+.8,z+.6,.46,.02,.16,cream)
+        const top=y+.79+h
+        if(y){
+          // Flaked stone tools on presentation pads.
+          for(let i=0;i<5;i++){
+            const size=1-Math.abs(i-1.5)*.25
+            add(a+.028*i,top+.045,z+(i-2)*.111,.42*size,.09,.12,i%2?charcoal:umber,false,.1)
+          }
+        }else{
+          // Irregular fragments in ochre matrix with embedded fossil ridges.
+          for(let i=-2;i<=2;i++){
+            const height=.22-.045*Math.abs(i)
+            add(a+i*.127,top+height/2,z,.133,height,.54-.06*Math.abs(i),i%2?clay:umber)
+            add(a+i*.127,top+height+.016,z+i*.02,.074,.032,.29,bone,false,.18)
+          }
+        }
+      }
+    }
+    for(const x of [-8,0,8]){
+      add(x,y+3.87,-22.3,.33,.12,4,steel)
+      add(x,y+3.78,-22.3,.25,.06,3.8,LANTERN)
+      lights.push([x,y+3.64,-22.3])
+    }
+  }
+  for(const k of [-1,1]){
+    // Masol return: fluted cream panels, oak uprights, shallow glass cases.
+    for(let i=0;i<4;i++){
+      const x=k*(2.8+i*2.45)
+      add(x,1.52,-27.55,2.45,3.04,.22,oak,true)
+      add(x,1.52,-27.42,2.31,2.89,.045,cream)
+      add(x,1.98,-27.38,1.48,1.47,.04,umber)
+      add(x,1.98,-27.35,1.37,1.36,.025,bone)
+      for(let j=0;j<4;j++)add(x,1.62+j*.19,-27.325,1.12,.14,.018,[stone,clay,umber,cream][(i+j)%4])
+      add(x,.43,-26.86,1.38,.86,.89,oak,true)
+      add(x,1.14,-26.86,1.36,.56,.87,'glass',true)
+      for(let j=-1;j<=1;j++)add(x+j*.33,.95,-26.86,.28,.18,.34,j?umber:stone,false,j*.2)
+    }
+    // Human Evolution: red ceiling band and glazed, dark-framed landscape bays.
+    add(k*6.4,rise+4.15,-22.5,12.8,.12,10.6,'#883b32')
+    for(const z of [-20.25,-24.8]){
+      const x=k*11.5
+      add(x,rise+1.59,z,2.5,3.18,4.28,null,true)
+      for(const h of [.32,2.86])add(x,rise+h,z,2.5,.64,4.28,charcoal)
+      for(const n of [-1,1])add(x,rise+1.59,z+n*2.06,2.5,1.9,.16,charcoal)
+      add(k*10.27,rise+1.59,z,.04,1.9,3.96,'glass')
+      add(k*12.65,rise+1.59,z,.1,1.9,3.96,'#91aaa8')
+      add(k*11.7,rise+.68,z,2.32,.08,3.96,clay)
+      for(let j=-3;j<=3;j++){
+        const h=.45+.22*Math.cos(j*2+z)
+        add(k*12.49,rise+.72+h/2,z+j*.54,.2,h,.54,'#797652')
+      }
+      for(const j of [-1,1]){
+        add(k*11.91,rise+1.36,z+j*1.27,.09,1.28,.1,umber)
+        for(let i=-1;i<=1;i++)add(k*11.9,rise+2.01-.1*Math.abs(i),z+j*1.27+i*.26,.51,.36,.31,'#525f3e')
+      }
+      add(k*11.4,rise+2.5,z,.22,.06,3.6,LANTERN)
+    }
+  }
   // The access API takes unrotated rectangles. Subdivide each curved rail
   // into short spans in plan space. Leave the physical oriented boxes intact.
   function contact(p){
     const x=Math.max(-13,p.x-p.w/2),X=Math.min(13,p.x+p.w/2)
-    const z=Math.max(-17,p.z-p.d/2),Z=Math.min(0,p.z+p.d/2)
+    const z=Math.max(-depth,p.z-p.d/2),Z=Math.min(0,p.z+p.d/2)
     return [(x+X)/2,p.y-p.h/2,(z+Z)/2,X-x,p.h,Z-z]
   }
   function obstacle(p){
@@ -211,7 +306,7 @@ function museum(world,local,angle,c,s,front,left,right){
     if(!intersects(p,f.y)||p.x-p.w/2>=13||p.x+p.w/2<=-13)continue
     const points=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>[
       Math.max(-13,Math.min(13,p.x+(a*p.w*Math.cos(p.a)+b*p.d*Math.sin(p.a))/2)),
-      Math.max(-17,Math.min(0,p.z+(b*p.d*Math.cos(p.a)-a*p.w*Math.sin(p.a))/2))])
+      Math.max(-depth,Math.min(0,p.z+(b*p.d*Math.cos(p.a)-a*p.w*Math.sin(p.a))/2))])
     f.footprints.push({kind:p.h>1?'partition':'furniture',points})
   }
   let terrain,origin,floor,last=0,open=0
@@ -247,10 +342,10 @@ function museum(world,local,angle,c,s,front,left,right){
   }
   return {id,door,entryId:id+'-main',approach:8,tickEntry,wall(){},splitContact:i=>i===front,
     components:lights.map((position,i)=>({id:'light-'+i,glass:false,lightSource:true,
-      light:{kind:'lamp',position,floorId:i<5?'G':'1',control:'always',groupId:id,color:'#fff3db'}})),
+      light:{kind:'lamp',position,floorId:position[1]<rise?'G':'1',control:'always',groupId:id,color:'#fff3db'}})),
     blockedAt(X,Z){
       const [x,z]=local(X,Z),y=feet()
-      if(x<left-.2||x>right+.2||z>1||z< -17.3)return false
+      if(x<left-.2||x>right+.2||z>1||z< -depth-.3)return false
       if(Math.hypot(x-cx,z-cz)<r)return true
       return blocks.some(p=>intersects(p,y)&&contains(p,x,z))||y<2.7&&leaves.some(p=>contains(p,x,z))
     },
@@ -268,7 +363,7 @@ function museum(world,local,angle,c,s,front,left,right){
       const y=Y+terrain(ox,oz)-floor,h=step(x,z)
       const f=plans[(h??y)>=rise/2?1:0]
       if(Math.abs(y-(h??f.y))>1.75)return
-      return {name,plans,id:f.id,x,z,room:h==null?f.rooms[0].name:'Spiral stair',
+      return {name,plans,id:f.id,x,z,room:h==null?f.rooms[z< -frontDepth?1:0].name:'Spiral stair',
         planAngle:-angle,outline:true,obstacles:access,reviewObstacles}
     },
     interior(b,{ground,store,offset,solid}){
@@ -311,9 +406,9 @@ function museum(world,local,angle,c,s,front,left,right){
       root.position.set(ox,base,oz)
       root.rotation.y=angle
       parent.add(root)
-      const release=terrain&&bindVisitSlab(terrain,parent,[ox,oz,c,s],[[-13,13,0,17]])
+      const release=terrain&&bindVisitSlab(terrain,parent,[ox,oz,c,s],[[-13,13,0,depth]])
       const covers=G.sys.rainCovers??=new Map()
-      covers.set(root,[{x:0,z:-8.5,w:26,t:17,bottom:-.22,top:b.eave-base}])
+      covers.set(root,[{x:0,z:-depth/2,w:width,t:depth,bottom:-.22,top:b.eave-base}])
       const cube=new T.BoxGeometry(),ball=new T.SphereGeometry(.5,14,10)
       const plate=new T.OctahedronGeometry(.5),spike=new T.ConeGeometry(.5,1,10)
       const mats=new Map()
@@ -349,6 +444,21 @@ function museum(world,local,angle,c,s,front,left,right){
       }
       label('NATURAL HISTORY MUSEUM',0,3.27,.16,4.8,.8)
       label('RECEPTION',1.5,.61,-9.01,1.83,.305)
+      label('MASOL  ·  REDEFINING THE PAST',0,2.52,-16.87,4.58,.76)
+      label('HUMAN EVOLUTION',0,rise+2.52,-16.87,4.58,.76)
+      label('FOSSIL REMAINS',-4,.73,-21.21,1.74,.15)
+      label('EARLY STONE TOOLS',-4,rise+.73,-21.21,1.74,.15)
+      // Small interpretive figures behind case glass. No interactive actors.
+      for(const k of [-1,1])for(const z of [-20.25,-24.8]){
+        const x=k*11.26,y=rise+.72,lean=z===-20.25?.16:.035
+        const cast='#85543b'
+        mesh(root,ball,x,y+.99,z,.35,.67,.43,cast,k*lean)
+        mesh(root,ball,x-k*lean,y+1.411,z,.25,.31,.26,umber)
+        for(const n of [-1,1]){
+          mesh(root,ball,x,y+.38,z+n*.12,.17,.785,.174,cast,n*.13)
+          mesh(root,ball,x-k*.1,y+.94,z+n*.229,.133,.64,.13,cast,-k*.32)
+        }
+      }
       label('STEGOSAURUS',2,rise+.47,-2.92,1.9,.32)
       cube.addEventListener('dispose',function clean(){
         cube.removeEventListener('dispose',clean)
@@ -403,7 +513,7 @@ function museum(world,local,angle,c,s,front,left,right){
         const [a,d]=world(x,z)
         addBench(parent,new T.Matrix4().makeRotationY(angle).setPosition(a,base+y,d),origin)
       }
-      for(const j of [0,2,5,6]){
+      for(const j of [0,2,5,6,11,14]){
         const lamp=new T.PointLight(0xfff1d8,29,12,2)
         lamp.position.set(...lights[j])
         root.add(lamp)

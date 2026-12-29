@@ -13,8 +13,15 @@
 // Photo descriptions: glazed white front, brick piers, dark exhibit approach.
 // Fitted first-floor excerpt only. Dimensions, automatic slide travel, ceiling,
 // benches, counter and finishes estimated. No measured survey or Street View.
-// Stop at gallery approach. No claimed tour past admission, store, theatre,
+// CHM230. 2019 first-floor plan and 2024 guide above both show two
+// open passages to the Orientation Theater on the lobby side of the gallery.
+// https://computerhistory.org/press-releases/revolution-opening/
+// Approximately 50 places at opening. Fitted row and screen positions,
+// not surveyed seating or film playback. Exhibition admission applies.
+// No claimed tour of the other galleries, store,
 // demo rooms, stair/lift, upper floor or link to the separate courtyard.
+import {G} from '../../core.js'
+import {bindVisitSlab} from '../terrain.js'
 import {handmade} from '../handmade.js'
 import {LANTERN} from '../../anime/look/palette.js'
 import {addBench} from '../../benches.js'
@@ -47,6 +54,13 @@ export function apply(data,frame,key,i,j){
     const world=(x,z)=>[ox+c*x+s*z,oz-s*x+c*z]
     const local=(x,z)=>[(x-ox)*c-(z-oz)*s,(x-ox)*s+(z-oz)*c]
     const art=museum(world,local,angle,edge,left,right)
+    if(data.mask){
+      const prior=data.mask.paving
+      data.mask.paving=(X,Z)=>{
+        const [x,z]=local(X,Z)
+        return (Math.abs(x)<=2.12&&z>=0&&z<=11)||!!prior?.(X,Z)
+      }
+    }
     Object.assign(b,handmade,{name,anchor:art.door,campusArt:art,height:12.1,
       levels:2,shape:'flat',pitched:false,unknown:false,colour:chalk,tile:'#7b8487'})
     return
@@ -58,16 +72,23 @@ function museum(world,local,angle,edge,left,right){
   const door={x:ox,z:oz,length:2*half,normal:angle,primary:true}
   const rooms=[
     {id:'lobby',name:'Main Lobby',x:-3,z:-16,w:20,d:16+track,kind:'hall'},
-    {id:'approach',name:'REvolution entrance',x:17,z:-20,w:6,d:15,kind:'room'}
+    {id:'approach',name:'REvolution entrance',x:17,z:-26,w:6,d:21,kind:'room'},
+    {id:'orientation',name:'Orientation Theater',x:6,z:-26,w:11,d:9.76,kind:'room'}
   ]
   const locate=(x,z)=>rooms.find(r=>x>=r.x&&x<=r.x+r.w&&z>=r.z&&z<r.z+r.d)
   const exit={id:entryId,name:t('floor.exit','Exit'),kind:'exit',publicEntry:true,outdoors:true,x:0,z:track,to:[]}
-  const plan={building:id,id:'1',floorLabel:'1',revision:1,estimated:true,partial:true,
-    trainingEligible:false,rooms,features:[exit],doors:[[0,track,half*2,0],[17,-10,0,6]],
+  const plan={building:id,id:'1',floorLabel:'1',revision:3,estimated:true,partial:true,
+    trainingEligible:false,rooms,features:[exit],doors:[[0,track,half*2,0],[17,-10,0,6],[17,-17.6,0,2.4],[17,-24.6,0,2.4]],
     source:'https://computerhistory.org/wp-content/uploads/2024/07/chm_visitor_map_only_pdf-3.pdf',
     links:[],furniture:[],footprints:[],y:0}
   const plans=[plan],pieces=[],solids=[],obstacles=[],glass=[],seats=[10,14]
-  const lights=[[0,-4],[7,-10],[14,-10],[20,-15]]
+  const lights=[[0,-4],[7,-10],[14,-10],[20,-15],[20,-22],[7.2,-21],[15.8,-21]]
+  // The plans establish the two openings, not individual seat positions.
+  // Four rows of twelve leave 1.16 m clear including the 80 mm backs.
+  const banks=seats.map(x=>({x,z:-3,w:2.78,yaw:0}))
+  const width=.54,pitch=1.98
+  for(let row=0;row<4;row++)for(const centre of [9.2,13.8])
+    for(let i=0;i<6;i++)banks.push({x:centre+(i-2.5)*width,z:-18.05-row*pitch,w:width,yaw:Math.PI})
   function add(x,z,w,d,y,h,color){pieces.push([x,z,w,d,y,h,color])}
   function block(x,z,w,d,y,h,color,kind='wall'){
     add(x,z,w,d,y,h,color)
@@ -85,36 +106,81 @@ function museum(world,local,angle,edge,left,right){
     const depth=r.id==='lobby'?16:r.d,x=r.x+r.w/2,z=r.z+depth/2
     block(x,z,r.w,depth,-.26,.26,r.id==='lobby'?'#cec9bf':'#575964','smooth')
     block(x,z,r.w,depth,height,.24,chalk,'roof')
-    for(let k=1;k<depth;k++)add(x,r.z+k,r.w,.017,.001,.002,'#969594')
+    // One flush finish across all thresholds, no raised strips on carpet.
     for(let k=1;k<r.w;k+=2)add(r.x+k,z,.018,depth,height-.015,.015,'#999d9d')
   }
-  block(-3.12,-8,.24,16,0,height,chalk)
-  block(7,-16.12,20.24,.24,0,height,chalk)
+  // Pocket behind the fixed west sidelight for the last 220 mm of travel.
+  block(-3.12,-8.19,.24,15.62,0,height,chalk)
+  block(-3.38,-.19,.28,.38,0,height,chalk)
+  block(6.88,-16.12,20.24,.24,0,height,chalk)
   block((right+17)/2,0,17-right,.22,0,height,chalk)
   block(17,-3.5,.24,7,0,height,chalk)
-  block(17,-16.5,.24,7,0,height,steel)
+  // Entry and return cut through this one shared wall. Both remain
+  // open to the exhibit aisle. No route through the lobby rear wall.
+  for(const [a,b] of [[-26,-25.8],[-23.4,-18.8],[-16.4,-13]])
+    block(17,(a+b)/2,.24,b-a,0,height,steel)
+  for(const z of [-17.6,-24.6]){
+    block(17,z,.24,2.4,3,height-3,steel)
+    add(17.14,z,.04,2.4,3,.09,LANTERN)
+  }
+  block(5.88,-21.12,.24,9.76,0,height,steel)
+  // Screen, surround, low kick and acoustic side battens.
+  block(11.5,-25.87,8.6,.26,0,4.26,'#1f2730')
+  add(11.5,-25.72,8.15,.04,.79,3.21,'#c6d2d4')
+  add(11.5,-25.72,8.15,.04,.52,.08,red)
+  for(let k=0;k<19;k++){
+    const z=-25.5+k*.47
+    add(6.025,z,.05,.19,.24,4.33,k%3?oak:'#835037')
+  }
+  solids.push([6.025,-21.27,.05,8.65,.24,4.33,'smooth'])
+  obstacles.push([6.025,.24,-21.27,.05,4.33,8.65])
   block(17,-10,.24,6,3.3,height-3.3,red)
   // Keep the shared opening at d=7..13 clear on both faces.
   add(16.86,-10,.04,5.7,3.36,.065,LANTERN)
   block(20,-4.88,6,.24,0,height,steel)
-  block(23.12,-12.5,.24,15,0,height,steel)
-  block(20,-20.12,6.24,.24,0,height,steel)
+  block(23.12,-15.5,.24,21,0,height,steel)
+  block(14.5,-26.12,17.48,.24,0,height,steel)
   // Gallery-side light fins and the admission boundary. No false inner door.
   for(let i=0;i<11;i++){
-    add(17.04,-14-i*.53,.08,.16,0,3.7,i%3?red:oak)
-    add(17.6+i*.48,-19.96,.29,.075,.65,2.4+.42*Math.cos(i),i%2?oak:red)
+    add(17.15,-19.1-i*.39,.06,.16,0,3.7,i%3?red:oak)
+    add(17.6+i*.48,-25.96,.29,.08,.65,2.4+.42*Math.cos(i),i%2?oak:red)
+  }
+  // Match the shallow fins and the end stop without blocking either turn.
+  for(const [x,z,w,d] of [[17.15,-21.05,.06,4.06],[20,-25.96,5.09,.08]]){
+    solids.push([x,z,w,d,0,3.7,'smooth'])
+    obstacles.push([x,0,z,w,3.7,d])
   }
   // Reception island leaves the entry axis and cross aisle open.
-  block(4.1,-5,4.2,1.3,0,1.04,oak,'thing')
+  add(4.1,-5,4.2,1.3,0,1.04,oak)
+  solids.push([4.1,-5,4.26,1.36,0,1.1,'thing'])
+  obstacles.push([4.1,0,-5,4.26,1.1,1.36])
+  plan.furniture.push([4.1,-5,4.26,1.36])
   add(4.1,-5,4.26,1.36,1.04,.06,chalk)
   for(const x of [3,5.2]){
     add(x,-5,.08,.12,1.1,.27,steel)
     add(x,-5,.6,.08,1.26,.36,steel)
     add(x,-4.955,.53,.01,1.31,.25,'#8bb7c8')
   }
-  for(const x of seats){
-    block(x,-3,2.78,.72,0,.52,oak,'thing')
-    for(let k=-4;k<=4;k++)add(x+k*.3,-3,.27,.73,.52,.012,'#d5a474')
+  for(const {x,z,yaw,w} of banks){
+    if(yaw){
+      // Keep the sit centre 420 mm forward of the back. Both supports
+      // reach the seat pan. The back meets the pan at its rear edge.
+      for(const s of [-1,1])add(x+s*.18,z+.05,.055,.56,0,.38,steel)
+      add(x,z+.05,w,.74,.38,.08,steel)
+      add(x,z+.05,w-.012,.74,.46,.06,red)
+      add(x,z+.46,w-.008,.08,.38,.68,'#663340')
+      solids.push([x,z+.05,w,.74,0,.52,'thing'])
+      solids.push([x,z+.46,w-.008,.08,.38,.68,'smooth'])
+      obstacles.push([x,0,z+.05,w,.52,.74],[x,.38,z+.46,w-.008,.68,.08])
+      plan.furniture.push([x,z+.09,w,.82])
+    }else{
+      for(const k of [-1,1])add(x+k*1.06,z,.1,.54,0,.38,steel)
+      add(x,z,w,.72,.38,.08,oak)
+      for(let k=-2;k<=2;k++)add(x+k*.556,z,.544,.72,.46,.06,'#d5a474')
+      solids.push([x,z,w,.72,0,.52,'thing'])
+      obstacles.push([x,0,z,w,.52,.72])
+      plan.furniture.push([x,z,w,.72])
+    }
   }
   for(const [x,z] of lights){
     add(x,z,2,.54,height-.1,.1,steel)
@@ -139,7 +205,14 @@ function museum(world,local,angle,edge,left,right){
   const leaves=[-1,1].map(s=>({s,x:s*half/2,rect:[s*half/2,0,track,half,head,.08]}))
   for(const leaf of leaves)obstacles.push(leaf.rect)
   let floor,ground,origin,slide=0,last=performance.now()
-  const apron=(x,z)=>floor+(ground(...world(x,z))+.025-floor)*z/11
+  let paving
+  function apron(x,z){
+    const u=Math.max(0,Math.min(4,x/1.06+2)),v=Math.max(0,Math.min(11,z))
+    const i=Math.min(3,Math.floor(u)),j=Math.min(10,Math.floor(v))
+    const a=u-i,b=v-j,r=paving[j],q=paving[j+1]
+    return r[i]*(1-Math.max(a,b))+q[i+1]*Math.min(a,b)+
+      (a>b?r[i+1]*(a-b):q[i]*(b-a))
+  }
   function move(leaf){
     leaf.rect[0]=leaf.x=leaf.s*(half/2+slide*(half+.12))
     if(leaf.mesh)leaf.mesh.position.x=leaf.x
@@ -193,8 +266,18 @@ function museum(world,local,angle,edge,left,right){
       for(const r of rooms)for(let u=0;u<=6;u++)for(let v=0;v<=6;v++)
         floor=Math.max(floor,ground(...world(r.x+r.w*u/6,r.z+r.d*v/6)))
       floor+=.09
+      paving=Array.from({length:12},(_,j)=>Array.from({length:5},(_,i)=>
+        floor+(ground(...world((i-2)*1.06,j))+.025-floor)*j/11))
+      const axes=[ox,oz,Math.cos(angle),Math.sin(angle)]
+      bindVisitSlab(ground,kit.parent,axes,[[-3,17,0,16],[17,23,5,26]])
+      bindVisitSlab(ground,kit.parent,axes,[[6,17,16.24,26],[-2.12,2.12,-11,0]])
       if(!store||!origin)return
       const y=origin.y+floor
+      const [mx,mz]=world(0,5.5),ys=paving.flat()
+      store.add(solid(origin.x+mx,origin.z+mz,2.12,5.5,angle,
+        origin.y+Math.min(...ys)-.22,origin.y+Math.max(...ys),'roof',{
+          noGrip:true,sampleTop:(X,Z)=>origin.y+apron(...local(X-origin.x,Z-origin.z))
+        }))
       for(const [x,z,w,d,h,t,kind] of solids){
         const [X,Z]=world(x,z)
         store.add(solid(origin.x+X,origin.z+Z,w/2,d/2,angle,y+h,y+h+t,kind,{noGrip:true}))
@@ -254,9 +337,20 @@ function museum(world,local,angle,edge,left,right){
         light.position.set(x,height-.2,z)
         root.add(light)
       }
-      if(origin)for(const x of seats){
-        const [X,Z]=world(x,-3)
-        addBench(parent,new T.Matrix4().makeRotationY(angle).setPosition(X,y,Z),origin)
+      if(origin)for(const {x,z,yaw,w} of banks){
+        const [X,Z]=world(x,z)
+        // Each strip is inside one clear aisle. No wall, other bank or
+        // next-row prompt can be reached through a seat back.
+        const area={get inside(){
+          const p=G.player?.pos
+          if(!p||Math.abs(p.y-origin.y-y)>.22)return false
+          const [u,v]=local(p.x-origin.x,p.z-origin.z)
+          if(locate(u,v)?.id!==(yaw?'orientation':'lobby'))return false
+          const front=yaw?z-v:v-z
+          return u>=x-w/2&&u<x+w/2&&front>=(yaw ? .72 : .76)-.001&&front<=1.07
+        }}
+        addBench(parent,new T.Matrix4().makeRotationY(angle+yaw)
+          .scale(new T.Vector3(w/2.78,1,1)).setPosition(X,y,Z),origin,area)
       }
       cube.addEventListener('dispose',function release(){
         cube.removeEventListener('dispose',release)
