@@ -18,6 +18,19 @@ function ramp(c,stops,t){
   return c.lerpColors(stops[i],stops[i+1],f-i);
 }
 
+// Shared by the flight mesh and the arrival globe. Ocean depth survives
+// all the way to the pole. Snow follows land relief and the local snowline.
+export function earthColor(c,h,lat,lon){
+  if(h<0)return ramp(c,sea,1-Math.sqrt(Math.min(1,-h/6200)));
+  const zone=Math.abs(lat);
+  lon=(lon%360+360)%360;
+  const arid=zone>13&&zone<36&&((lon>160&&lon<246)||(lon>290&&lat<0)||(lon<78&&lat>0));
+  ramp(c,arid?dry:land,.06+.16*Math.sin(zone*.043)+.8*Math.pow(h/5100,.7));
+  if(h<75)c.lerp(dry[0],.3);
+  const snowline=4600-4650*smooth(zone,22,lat<0?68:79);
+  return c.lerp(ice,smooth(h,snowline-180,snowline+550));
+}
+
 export function lunarColor(c,height){
   return ramp(c,basalt,(height+4900)/10400);
 }
@@ -53,16 +66,8 @@ export async function relief(body,url,signal){
       const k=j*(cols+1)+i,lon=i*stride,x=(lon*2+360)%720;
       const a=y*720+x,b=y*720+(x+719)%720;
       let h=(grid[a]+grid[b]+grid[a-720]+grid[b-720])*.25;
-      if(earth&&zone>85)h=lat<0?2100:-3000;
       if(earth){
-        if(h<0)ramp(c,sea,1-Math.sqrt(Math.min(1,-h/6200)));
-        else {
-          const arid=zone>13&&zone<36&&((lon>160&&lon<246)||(lon>290&&lat<0)||(lon<78&&lat>0));
-          const palette=arid?dry:land;
-          ramp(c,palette,.06+.16*Math.sin(zone*.043)+.8*Math.pow(h/5100,.7));
-          if(h<75)c.lerp(dry[0],.3);
-        }
-        c.lerp(ice,smooth(zone,lat>0?73:64,lat>0?84:76));
+        earthColor(c,h,lat,lon);
         h=Math.max(0,h);
       }else if(mars){
         ramp(c,rust,(h+6800)/13700);

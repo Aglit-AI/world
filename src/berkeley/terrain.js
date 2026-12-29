@@ -7,7 +7,7 @@ import {groundChunks} from './groundChunks.js';
 import {compactGraphics} from '../quality/index.js';
 import * as T from 'three';
 
-import {N} from './projection.js';
+import {N,packEnd} from './projection.js';
 
 // Cold arrival around Mansudae. Terrarium z14 from elevation-tiles-prod,
 // 100 m lattice, median of nine returns at 16 m spacing, rounded to metres.
@@ -507,6 +507,15 @@ export function terrain(world,survey,invalidate,frame,lighting){
     const {span,ox,oz}=frame;
     const u=ox+x/span,v=oz+z/span;
     const i=Math.floor(u),j=Math.floor(v);
+    // A continuous floating surface even where no polar DEM is loaded.
+    // Anchor low pressure ridges to tile coordinates across frame shifts.
+    // Keep the submerged elevation samples intact for bathymetry.
+    if(j<packEnd){
+      const a=u*2*Math.PI,b=v*2*Math.PI;
+      const crest=Math.max(0,Math.cos(3*a+b+1.2*Math.sin(a-2*b))-.68);
+      const relief=.46+.13*Math.sin(a+3*b)+.08*Math.sin(4*a-3*b)+14*crest*crest;
+      return -96+relief*Math.min(1,(packEnd-v)*span/35);
+    }
     const tile=j>=0&&j<N&&tiles.get(tileKey(i,j))?.data;
     // Before any contour is available, local Y=0 means 96 m above sea
     // level. The Palace Museum's open court is only 53.707 m (Terrarium
@@ -954,6 +963,26 @@ export function terrain(world,survey,invalidate,frame,lighting){
       const d=Math.hypot(Math.max(0,Math.abs(x-1)-30),Math.max(0,-29-z,z-13));
       if(d<25)y=T.MathUtils.lerp(24-96,y,T.MathUtils.smoothstep(d,10,25));
     }
+    // Sungri Street past Chollima. The DEM samples both hillside
+    // faces above Kumnung Tunnel and banks the road across its width.
+    // Interpolate the OFM carriageway midpoint and ease both sidewalks
+    // onto one grade, retaining the monument terrace and stair foot.
+    if((tile||localGrade!==undefined)&&i===13915&&j===6259&&a>35&&a<57&&b>89&&b<158){
+      const e=(a-39.44237)*7.42196,d=(188.62069-b)*7.42196;
+      const line=d<266?33-.18*(d-248):d<312?30+.02*(d-266):
+        d<348?31+.14*(d-312):d<423?36+.267*(d-348):
+        d<478?56+.17*(d-423):d<532?65.35+.073*(d-478):
+        d<600?69.29-.026*(d-532):67.52-.13*(d-600);
+      const radius=Math.abs(e-line);
+      if(radius<45&&d>241&&d<720){
+        const top=tile?surfaceValue(tile,189*256+40):58-96;
+        const level=top-16.35-6.88*T.MathUtils.smoothstep(d,260,414)
+          +1.26*T.MathUtils.smoothstep(d,460,594)-.5*T.MathUtils.smoothstep(d,596,691);
+        const blend=T.MathUtils.smoothstep(d,241,294)*(1-T.MathUtils.smoothstep(d,610,720))*
+          (1-T.MathUtils.smoothstep(radius,23,45))*T.MathUtils.smoothstep(e,1,10);
+        y=T.MathUtils.lerp(y,level,blend);
+      }
+    }
     // Mansu Hill. Keep the granite terrace on one DEM datum and blend
     // back into the hill beyond the museum and the lower approach.
     if((tile||localGrade!==undefined)&&i===13915&&j===6259&&a<83&&b>155&&b<225){
@@ -972,6 +1001,57 @@ export function terrain(world,survey,invalidate,frame,lighting){
         const cut=3.84*clamp((z-67)/13,0,1)+6.72*clamp((z-131)/20,0,1)
           +19.2*clamp((z-173)/74,0,1)+3.52*clamp((z-247)/12,0,1);
         y=T.MathUtils.lerp(top-cut,y,T.MathUtils.smoothstep(d,13,40));
+      }
+      // Museum side stair on Sonmun Street. Leave clearance under
+      // the treads while keeping the two road crossings near grade.
+      if(x> -231&&x< -46&&z> -55&&z<11){
+        const top=tile?surfaceValue(tile,189*256+40):58-96;
+        const apron=clamp((x+201)/38,0,1),middle=clamp((x+145)/16,0,1);
+        const ramp=clamp((x+129)/27,0,1),upper=clamp((x+102)/39,0,1);
+        const edge=Math.max(0,-207-x,x+56,Math.abs(z+21.5)-(x< -148?14:9));
+        const pad=.18+.46*clamp((x+202)/16,0,1)+.4*Math.sin(Math.PI*apron)+.45*Math.sin(Math.PI*middle)+
+          .43*Math.sin(Math.PI*ramp)+1.17*upper-.47*(1-T.MathUtils.smoothstep(Math.abs(x+154),6,13));
+        const y0=top-14.08+3.2*apron+1.92*middle+2.88*ramp+7.68*upper-pad;
+        y=T.MathUtils.lerp(y0,y,T.MathUtils.smoothstep(edge,3,15));
+      }
+      // Keep the substrate below the museum gallery floors. The
+      // staircase and the service road retain their own graded surface.
+      if(x> -157&&x< -58&&z< -26&&z> -97){
+        const top=tile?surfaceValue(tile,189*256+40):58-96;
+        const entry=Math.max(-97-x,x+68,-68-z,z+41);
+        const wing=Math.min(Math.max(-148-x,x+95,-65-z,z+35.5),Math.max(-148-x,x+132,-86-z,z+65));
+        y=T.MathUtils.lerp(Math.min(top-1.7,y),y,T.MathUtils.smoothstep(entry,0,11));
+        y=T.MathUtils.lerp(Math.min(top-7.22,y),y,T.MathUtils.smoothstep(wing,3,9));
+      }
+      // South walk. Carry the plaza edge down to the Sonmun Street
+      // junction without a sudden dip where the terrace cut ends.
+      if(x< -29&&x> -245&&z>68&&z<197){
+        const top=tile?surfaceValue(tile,189*256+40):58-96;
+        const along=clamp((-x-58)/161,0,1);
+        const line=100.4-2.52*along;
+        const blend=(1-T.MathUtils.smoothstep(Math.abs(z-line),10,28))*
+          (1-T.MathUtils.smoothstep(-x,188,240));
+        const drop=3.84+14.16*along;
+        y=T.MathUtils.lerp(y,top-drop,blend);
+        // Hold the small south walk building and its apron on one
+        // grade. Feather through the woods and along the footpath.
+        if(x< -58&&x> -219&&z<116){
+          const dist=Math.abs(z-91)-12;
+          const flat=top-10.04+6.2*clamp((x+114)/56,0,1)-7.96*clamp((-x-143)/76,0,1);
+          if(dist<19)y=T.MathUtils.lerp(flat,y,Math.max(1-T.MathUtils.smoothstep(-x,58,80),T.MathUtils.smoothstep(dist,0,13),T.MathUtils.smoothstep(-x,180,219)));
+        }
+        // The curved branch returns to the level garden landing.
+        if(z>100&&x> -143&&x< -47){
+          const t=clamp((z-100)/75,0,1);
+          const offset=Math.abs(x+110-58*t*t);
+          const mix=(1-T.MathUtils.smoothstep(offset,10,28))*T.MathUtils.smoothstep(z,100,115)*
+            (1-T.MathUtils.smoothstep(z,179,196))*T.MathUtils.smoothstep(-x,47,60);
+          y=T.MathUtils.lerp(y,top-8.35-2.21*t,mix);
+        }
+        // The broad landing is level through z=179. Hold the outer
+        // shoulder level too, clear of the narrow flight below it.
+        const lip=Math.max(Math.abs(x+45)-7,Math.abs(z-175)-5);
+        if(lip<9)y=T.MathUtils.lerp(top-10.56,y,T.MathUtils.smoothstep(lip,0,9));
       }
     }
     // Seoul, Geunjeongjeon. Terrarium 14/13970/6344, 2026-12-28:
@@ -1415,8 +1495,8 @@ export function terrain(world,survey,invalidate,frame,lighting){
     },180);
   }
   let streets,maskVersion=-1,recolorAt=0;
-  function material(x,z,slope){
-    const mapped=streets?.surface(x,z,slope);
+  function material(x,z,slope,y){
+    const mapped=streets?.surface(x,z,slope,'',y);
     if(slope>.58&&(!mapped||mapped==='scrub'||mapped==='woods'||mapped==='grass'))return 'stone';
     if(mapped)return mapped;
     if(slope>.46)return 'stone';
@@ -1451,11 +1531,13 @@ export function terrain(world,survey,invalidate,frame,lighting){
       weights[k]=weights[k+1]=weights[k+2]=0;
       return;
     }
-    const kind=mapped||material(u,v,Math.sqrt(dx*dx+dz*dz)/10),tone=groundTones[kind];
+    const kind=mapped||material(u,v,Math.sqrt(dx*dx+dz*dz)/10,y),tone=groundTones[kind];
     const d=.025*Math.sin(u/57)*Math.cos(v/76)+.015*Math.sin(u*.42+v*.32);
     weights[k]=kind==='urban'||kind==='hard'||kind==='grounds'?255:0;
     weights[k+1]=kind==='stone'||kind==='rust'?255:0;
-    weights[k+2]=kind==='sand'?255:0;
+    // Wind-scoured snow uses the existing wind ridge texture, with a
+    // softer relief than sand and the blue-white snow palette.
+    weights[k+2]=kind==='sand'?255:kind==='snow'?185:0;
     colors[k]=(tone[0]+1.6*d)*colorScale;colors[k+1]=(tone[1]+d)*colorScale;colors[k+2]=(tone[2]-.32*d)*colorScale;
   }
   // New land cover doesn't change geometry. Paint a few rows per frame
@@ -1605,6 +1687,7 @@ export function terrain(world,survey,invalidate,frame,lighting){
     if(x>=-510&&x<=340&&z>=-445&&z<=355)return height(x,z)+96;
     const {ox,oz,span}=frame;
     const u=ox+x/span,v=oz+z/span,i=Math.floor(u),j=Math.floor(v);
+    if(j<packEnd)return height(x,z)+96;
     const tile=tiles.get(tileKey(i,j));
     if(!tile?.data)return;
     const k=Math.floor((v-j)*256)*256+Math.floor((u-i)*256);

@@ -1,8 +1,11 @@
 import { G, emit } from './core.js';
 import { t, number } from './i18n.js';
+import {summitSamples} from './berkeley/summitSites.js';
 import { samplesAt,sitesReady,sampleRadius } from './materialDistribution.js';
 
 export const materials = new Map([
+  ['ice','Glacial ice','H₂O','80dafa','ice','Layers of snow compress into ice. Tiny bubbles trapped inside can preserve air from long ago.'],
+  ['glassfiber','Volcanic glass fibers','', 'ecc272','fibers','Molten lava can stretch into thin strands of volcanic glass as it flies through the air.'],
   ['quartz','Quartz','SiO₂','b1e7ff','crystal','Six-sided crystals with pointed tips. Quartz is a source of silicon for electronics.'],
   ['sand','Sand','','e9bd73','grain','Loose grains worn from rocks and shells. Silica-rich sand can be melted into glass.'],
   ['clay','Clay','','bf6948','rock','Fine particles that hold a shape when wet. Firing turns shaped clay into ceramics.'],
@@ -97,7 +100,10 @@ export function sampleEntries(){
 // Browsing the catalog never writes a record. Put locally eligible samples first.
 export function sampleCatalog(point){
   const known=new Map(sampleEntries().map(row=>[row.id,row]));
-  const local=sitesReady()?new Set(samplesAt(point.lat,point.lon)):null;
+  const local=new Set(sitesReady()?samplesAt(point.lat,point.lon):[]);
+  for(const s of summitSamples){
+    if(Math.hypot(s.lat-point.lat,(s.lon-point.lon)*Math.cos(point.lat*Math.PI/180))*111320<32)local.add(s.id);
+  }
   return [...materials.keys()].map(id=>({
     id,kind:'material',name:sampleName(id),count:0,...known.get(id),
     nearby:local?.has(id),recorded:known.has(id)
@@ -107,7 +113,9 @@ export function sampleGuide(entry){
   const {id,count}=entry;
   const m=materials.get(id);
   return {scientific:m.scientific,description:t('sample.'+id+'.note',m.description),
-    habitat:t('sample.regional','Open ground within {meters} m of a reported location',{meters:sampleRadius(id)*1000}),
+    habitat:id==='ice'?t('sample.ice.where','Look beside the ice sculptures on snowy peaks.'):
+      id==='glassfiber'?t('sample.glassfiber.where','Look on the rocky edge of the Kīlauea lava pool.'):
+      t('sample.regional','Open ground within {meters} m of a reported location',{meters:sampleRadius(id)*1000}),
     stock:number(count)};
 }
 export function sampleRange({id,name}){

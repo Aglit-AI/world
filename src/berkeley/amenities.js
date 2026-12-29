@@ -94,9 +94,13 @@ export function frontage(b,paths){
     if(l<(ordinary?3.2:4.5))continue;
     const a=(x+u)/2,c=(z+v)/2,nx=sign*(v-z)/l,nz=sign*(x-u)/l;
     let distance=45;
-    for(const [p,q] of paths){
-      const dx=p-a,dz=q-c;
-      if(Math.abs(dx)>45||Math.abs(dz)>45||dx*nx+dz*nz<0)continue;
+    // Either axis bounds the distance from below. As the nearest
+    // lane improves, skip the other coordinate and norm where possible.
+    for(const path of paths){
+      const dx=path[0]-a;
+      if(Math.abs(dx)>distance)continue;
+      const dz=path[1]-c;
+      if(Math.abs(dz)>distance||dx*nx+dz*nz<0)continue;
       distance=Math.min(distance,Math.hypot(dx,dz));
     }
     // A mapped entrance is often a vertex on an otherwise straight wall.

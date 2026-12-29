@@ -174,6 +174,8 @@ export function showPlans(host,position,signal){
      rect(58.3,-114.4,32.9,17.2,'#fff7df');
      rect(68.7,-124,23,9.6,sand);
      label(80,-119,'Building 170',2.7);
+     rect(76.73,-114.84,1.8,.48,'#ffcf39');
+     path('M77.63 -113.4V-114.36','none',green,.52);
      path('M60.16 -95.17L65.44 -95.64L65.49 -88.28L60.21 -87.81Z',sand,ink,.25);
      const {route,rack}=court170;
      path('M'+route.map(p=>p.join(' ')).join('L'),'none',green,.52);

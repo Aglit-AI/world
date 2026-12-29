@@ -102,6 +102,13 @@ export function surface(G,observer,signal){
   function spawn(b,m,site,camera,date){
     bind(b,m,date);
     lat=site.lat;lon=site.lon;
+    // Keep the vehicle at its recorded location and arrive beside it.
+    const target=patch.obstacle(lat,lon);
+    if(target){
+      const metre=1/(body.radius*1000*rad);
+      lat=target.lat-(target.clearance+1.35)*metre;
+      lon=target.lon-(target.sol?3.5:4.6)*metre/Math.cos(lat*rad);
+    }
     basis.copy(horizon(axes,lat,lon)).invert();
     up.set(0,1,0).applyQuaternion(basis);
     locate(body.radius);
@@ -193,13 +200,16 @@ export function surface(G,observer,signal){
       drift.set(it.moveX,0,-it.moveZ).clampLength(0,1).applyAxisAngle(point.set(0,1,0),yaw).applyQuaternion(basis);
       const pace=.0045*speed*cadence;
       walkRate=drift.length()*pace;
+      start.copy(relative);
       relative.addScaledVector(drift,dt*pace).setLength(floor);
+      up.copy(relative).normalize();coordinates();
+      if(patch.obstacle(lat,lon)){
+        relative.copy(start);up.copy(relative).normalize();coordinates();walkRate=0;
+      }
       // A ballistic arc is relative to the launch radius, not the changing
       // ground. Compare both points on the same loaded terrain revision.
       if(jump||vertical){
         const launchFloor=floor;
-        up.copy(relative).normalize();
-        coordinates();
         const next=b.radius+patch.elevation(lat,lon)*.001;
         jump=Math.max(0,jump+(launchFloor-next)*1000);
         if(!jump)vertical=0;
@@ -261,7 +271,7 @@ export function surface(G,observer,signal){
       return false;
     }
     if(!body||h>=patch.reach)return false;
-    patch.update(lat,lon,h);
+
     const {scene,sun,land}=patch;
     const it=G.intent,offset=land.position,close=h<.48;
     settle=clamp(settle+(walking?1:-1)*Math.min(dt,.08)/1.45,0,1);
@@ -269,13 +279,15 @@ export function surface(G,observer,signal){
     const near=1-smooth(Math.log1p(h*40),.15,Math.log1p(.48*40));
     const under=(x,z)=>land.userData.heightAt(x-offset.x,z-offset.z)+offset.y;
     eye.aspect=camera.aspect;eye.fov=camera.fov;
-    eye.near=clamp(h*2,.09,50);eye.updateProjectionMatrix();
+    // Keep depth precision across distant ridges in the third-person view.
+    eye.near=walking?Math.min(.65,3/Math.tan(camera.fov*rad/2)):clamp(h*2,.09,50);eye.updateProjectionMatrix();
     eye.quaternion.copy(local).multiply(camera.quaternion);
     sun.position.copy(center).negate();
     if(body.orbit)sun.position.add(body.center);
     sun.position.normalize().applyQuaternion(local);
     sun.intensity=2.55*smooth(sun.position.y,-.07,.08);
-    patch.fill.intensity=1.15+.54*(1-sun.intensity/2.55);
+    patch.update(lat,lon,h);
+    patch.fill.intensity=body.id==='Moon'||body.id==='Mars' ? .64:1.15+.54*(1-sun.intensity/2.55);
     actors.visible=walking;
     eye.position.copy(pose.saddle).negate().lerp(point.set(0,1.2,9),near)
       .lerp(point.set(0,0,7.8),landMix)

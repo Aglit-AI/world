@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {preserved} from './handmade.js';
 import {strips} from './glassOpenings.js';
 import {windowRows} from './facades.js';
 
@@ -35,8 +36,9 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,gl
   const cottage=/^(house|bungalow|detached|semidetached_house|cabin)$/.test(use);
   const warehouse=b.kind==='industry'||!b.kind&&!cottage&&!attached&&!multi&&b.height<7&&height<7&&b.size>420&&!b.stepped;
   const stone=/^(limestone|granite|sandstone|stone|natural_stone|stonework|masonry)$/.test(raw)||!raw&&b.design==='limestone';
-  const classical=stone||/victorian|georgian|baroque|renaissance|classical|haussmann/.test(style);
-  const brick=/^(brick|brickwork|bricks|clay_brick|red_brick|yellow_brick|buff_brick)$/.test(raw)||!raw&&b.design==='brick';
+  const treatment=!raw&&!style&&!year&&!warehouse&&!b.stepped&&localPaint?.facade;
+  const classical=stone||treatment==='stone'&&height<=22&&!b.design||/victorian|georgian|baroque|renaissance|classical|haussmann/.test(style);
+  const brick=/^(brick|brickwork|bricks|clay_brick|red_brick|yellow_brick|buff_brick)$/.test(raw)||!raw&&(b.design==='brick'||treatment==='brick'&&height<20&&!b.design);
   // A footprint alone gives no evidence of exposed wood.
   const timber=/^(wood|timber|wooden|wood_cladding|wood_panels|clapboard)$/.test(raw);
   const modern=!warehouse&&!brick&&!timber&&!classical&&(b.stepped||raw==='glass'||year>1995||
@@ -57,7 +59,8 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,gl
   const local=context&&!b.styleInfo&&!b.model&&!b.authored&&!b.profile&&!b.campusArt&&
     !b.part&&!b.lift&&!b.tiered&&!b.outlets?.length&&!modern&&!warehouse&&!style&&
     !b.metadata?.historic&&(!b.kind||b.kind==='residential')&&height<=25;
-  const family=local&&painted?context.joinery:null;
+  const family=local&&painted?(context.joinery||
+    (treatment==='screen'?'screen':treatment==='shutter'?'shutter':null)):null;
   const older=local&&(year>0?year<1945:context.old);
   const terraceSash=local&&!(year>=1960)&&(older||family==='sash'&&(attached||cottage||height<=10)||
     family==='canal'&&attached||painted&&context.brick);
@@ -70,9 +73,9 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,gl
   const panel=painted&&(compact||fabric==='compact'||fabric==='compactLots');
   const wideHouse=house&&!attached&&l>=9&&height<=8&&!brick&&!classical&&!compact;
   const walkup=lobby&&multi&&!modern&&height>6&&height<=28;
-  const ribbon=!kp&&modern&&!multi&&!cottage&&(b.kind==='office'||use==='office'||raw==='glass');
+  const ribbon=!kp&&modern&&!multi&&!cottage&&(treatment==='ribbon'||b.kind==='office'||use==='office'||raw==='glass');
   const stucco=!modern&&!brick&&!timber&&!warehouse&&b.size<450;
-  const slate=localPaint?.slate?localPaint.slate:terraceSash?['#384742','#433833','#303f50','#504744'][(seed>>>12)&3]:
+  const slate=treatment?localPaint.trim:localPaint?.slate?localPaint.slate:terraceSash?['#384742','#433833','#303f50','#504744'][(seed>>>12)&3]:
     plasterFront?'#515453':courtyard?['#334f51','#516655','#745040','#385570'][(seed>>>9)&3]:
     terraceRow?'#31453d':panel?'#474544':['#364554','#394452','#433e42','#45535d'][seed%4];
   const surface=b.colour||b.nearCoat||coat;
@@ -118,6 +121,18 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,gl
   if(hasEntry&&ordinary&&b.front?.entrance!=null&&b.front.i===b.edgeIndex){
     doorAt=b.front.entrance;
     doorIndex=Math.min(cols-1,Math.floor(doorAt/step));
+  }
+  // Choose a clear central bay facing the path, never a party wall.
+  // A guessed entrance stays separate from the mapped entrance record.
+  let inferredEntry=false;
+  if(hasEntry&&ordinary&&b.inferEntry&&b.outerEdge&&b.front.i===b.edgeIndex&&
+     !b.doors.length&&doorAt==null&&l>=5.6&&step>=2.55&&sharedTop==null){
+    const j=Math.floor(cols/2),t=step*(j+.5);
+    const a=x+dx*t,c=z+dz*t,g=ground(a,c);
+    if(t>=2.1&&l-t>=2.1&&base+floor-g>=2.85&&
+       [-1,0,1].every(v=>Math.abs(ground(a+nx*1.1+dx*v,c+nz*1.1+dz*v)-g)<.19)){
+      doorIndex=j;doorAt=t;inferredEntry=true;
+    }
   }
   // Closed leaf on an anonymous street elevation. Keep it out of the
   // opening, collision, room and map registries. A surveyed door always wins.
@@ -289,7 +304,7 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,gl
       if(!entry&&sharedTop!=null&&level<sharedTop-.1)continue;
       const shop=!k&&!b.lift&&(nearLobby||raw==='glass');
       const terrace=kp?k>0&&stack:(k>0||b.lift)&&step>2.3&&(inset||lobby&&modern&&multi&&
-        j%3===1&&k<=6&&!b.lift&&ordinary);
+        (treatment==='balcony'?j%2===1:j%3===1)&&k<=6&&!b.lift&&ordinary);
       const picture=wideHouse&&!entry&&!k&&j===(doorIndex<cols/2?cols-1:0);
       const traditional=!warehouse&&!modern&&!shop&&!entry&&!terrace&&
         (brick||timber||period||attached);
@@ -392,8 +407,40 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,gl
             put(a,bottom+.25,.24,.55,.24,.98,slate);
           }
         }
-        streetDoor={x:x+dx*t,z:z+dz*t,normal:Math.atan2(nx,nz),length:w,stockSill:grade};
+        streetDoor={x:x+dx*t,z:z+dz*t,normal:Math.atan2(nx,nz),length:w,stockSill:grade,inferredEntry};
         b.doors.push(streetDoor);
+        // The fascia sits on the outside edge of the existing canopy.
+        // Reuse its exact doorway, ground and orientation. No invented tenants.
+        const number=String(b.metadata?.number??'').trim();
+        const title=typeof b.name==='string'?b.name.trim():'';
+        const text=title||number;
+        if(text&&signs&&ordinary&&record&&b.outerEdge&&b.front?.i===b.edgeIndex&&
+           !preserved(b)&&!b.theme&&!b.styleInfo&&!b.edited&&!b.heritage&&!b.draw&&
+           !b.reviewedShell&&!b.entryId&&!b.booked&&!b.stepped&&!b.residence&&
+           !['hotel','bank','clinic'].includes(b.kind)&&!/[\r\n]/.test(text)&&
+           !(house&&!narrow&&!moved)&&!b.listing&&!b.tenants?.length){
+          const width=Math.min(w+(panel?1.03:.65),step-.08,2*Math.min(t,l-t)-.08);
+          const edge=panel?1.33:1.22,center=Math.min(high+.08,grade+2.85);
+          const tall=title ? .34 : .26;
+          if(width>=1&&center-tall/2>grade+2.35&&center+tall/2<wall&&
+             Array.from(text).length<=width*12){
+            const ink=modern?'#253945':'#423f39';
+            put(t,center,width,tall,.09,edge,ink);
+            signs.push({name:text,theme:{tint:ink},engraved:true,plaque:center,
+              letterHeight:tall,projection:edge+.054,
+              front:{a:streetDoor.x,c:streetDoor.z,nx,nz,l:width},
+              paint(ctx){
+                ctx.fillStyle='#fbf5df';
+                const count=Array.from(text).length;
+                const size=Math.min(43,Math.round(64*width/tall/(Math.min(count,10)+1)));
+                ctx.font='600 '+Math.max(25,size)+'px system-ui, sans-serif';
+                const bound=Math.min(470,512*tall/width*count*.78);
+                const scale=Math.min(bound/Math.max(1,ctx.measureText(text).width),8*tall/width);
+                ctx.translate(256,32);ctx.scale(scale,1);
+                ctx.fillText(text,0,0);
+              }});
+          }
+        }
       }else if(terrace&&kp){
         // Repeated inset stacks on long elevations. Solid aprons, a thin
         // handrail and side cheeks reuse the existing trim batches.

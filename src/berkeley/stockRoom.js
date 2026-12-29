@@ -1,13 +1,15 @@
+import {stockPlan,stockSuites} from './stockPlan.js';
+import {roomFinish} from './roomFinish.js';
 import * as T from 'three';
 import {box,createStore,createSolids} from '../climb/solids.js';
 import {entryInside} from './entryFit.js';
 
 // A fitted bay, never a claim about the actual internal plan.
 export function stockEntry(host,door,coords,ground){
-  const {x,z,normal,stockSill:floor,stock:{levels,eave}}=door;
-  if(!Number.isInteger(levels)||levels<1||levels>10||!Number.isFinite(eave+floor+normal)||
+  const {x,z,normal,stockSill:floor,stock:{levels,eave,use,seed,roofSource}}=door;
+  if(!Number.isInteger(levels)||levels<1||levels>200||!Number.isFinite(eave+floor+normal)||
      !host.rim?.length||host.rim.reduce((n,r)=>n+r.length,0)>512)return;
-  const pitch=Math.min(4.5,(eave-floor-.12)/levels);
+  const pitch=Math.min(6,(eave-floor-.12)/levels);
   if(pitch<2.95)return;
   const nx=Math.sin(normal),nz=Math.cos(normal);
   const site=(u,v=0)=>[x+nx*u-nz*v,z+nz*u+nx*v];
@@ -19,40 +21,31 @@ export function stockEntry(host,door,coords,ground){
   }
   // Clip each rim segment against the open rectangle, including inner rings.
   const rims=host.rim.map(r=>r.map(([a,b])=>[(b-z)*nx-(a-x)*nz,(x-a)*nx+(z-b)*nz]));
-  function fits(h,d){
-    if(!inside(-d*.5,0))return false;
-    for(const ring of rims)for(let i=0,j=ring.length-1;i<ring.length;j=i++){
-      const [a,b]=ring[j],[c,e]=ring[i];
-      if(Math.max(a,c)<=-h||Math.min(a,c)>=h||Math.max(b,e)<=1e-5||Math.min(b,e)>=d)continue;
-      if(Math.abs(a*(e-b)+(d/2-b)*(c-a))<=h*Math.abs(e-b)+d/2*Math.abs(c-a))return false;
-    }
-    return true;
-  }
-  let depth=0,half=0;
-  for(const h of [5.5,4,3.2,2.5,2,1.7])for(const d of [11,8,6.4,5,3.8]){
-    if(h*d<=depth*half||levels>1&&(h<2||d<6.4))continue;
-    if(fits(h+.12,d+.15)){depth=d;half=h;break}
-  }
-  if(!depth)return;
+  const layout=stockPlan(rims,levels,use,seed);
+  if(!layout)return;
+  const {depth,half}=layout;
   const id='stock-'+coords.map(v=>v.toFixed(6)).join(',');
   const name=host.name||'Interior';
-  return {stock:true,ordinaryShell:true,inferred:true,site,name,floor,depth,half,
+  const inference={buildingId:id,revision:2,coverageTier:roofSource?.coverageTier??3,layoutTier:3,layout,roofSource,
+    basis:'footprint and fitted entrance',trainingEligible:false};
+  return {stock:true,inference,ordinaryShell:true,inferred:true,site,name,floor,depth,half,
     yaw:normal-Math.PI/2,outward:normal,offset:.8,radius:1,ceiling:pitch,
     glazedEntry:!!door.glazedEntry,exit:'Outside',
     async create(origin,floor,site,yaw){
       const {installLifts}=levels>1?await import('./libraryLifts.js'):{};
-      return assemble({origin,floor,site,yaw,id,name,depth,half,pitch,levels,installLifts});
+      return assemble({origin,floor,site,yaw,id,name,depth,half,pitch,levels,installLifts,inference});
     }};
 }
 
-function assemble({origin,floor,site,yaw,id,name,depth,half,pitch,levels,installLifts}){
+function assemble({origin,floor,site,yaw,id,name,depth,half,pitch,levels,installLifts,inference}){
   const group=new T.Group(),store=createStore(),parts=[],plans=[];
   const [a,b]=site(0),base=origin.y+floor,angle=yaw-Math.PI/2;
   group.position.set(origin.x+a,base,origin.z+b);
   group.rotation.y=angle;
   group.name='Estimated interior';
   const flags={estimated:true,detailTier:4,trainingEligible:false};
-  Object.assign(group.userData,flags);
+  Object.assign(group.userData,flags,{inference});
+  const {aisle,bays,seed}=inference.layout;
   // Plan coordinates are (v,-u), in metres from the door. The lift bank,
   // wall instances, furniture, floor map and contacts use this same frame.
   const part=(x,y,z,w,h,d,color)=>parts.push({x,y,z,w,h,d,color});
@@ -68,7 +61,7 @@ function assemble({origin,floor,site,yaw,id,name,depth,half,pitch,levels,install
   const plaster=0xe3daca,oak=0x986746,trim=0x523e38,metal=0x425457;
   for(let i=0;i<levels;i++){
     const y=i*pitch,top=y+pitch-.15;
-    const rooms=[{x:-half,z:0,w:W,d:landing,kind:'hall',name:'Hall'}];
+    const rooms=[{x:-aisle,z:0,w:2*aisle,d:landing,kind:'hall',name:'Hall'}];
     const doors=i?[]:[[0,0,2.4,0]],furniture=[];
     if(multi){
       rooms.push({x:-1.5,z:landing,w:3,d:2.55,kind:'lift',name:'Lift'});
@@ -77,9 +70,9 @@ function assemble({origin,floor,site,yaw,id,name,depth,half,pitch,levels,install
     const features=i?[]:[{kind:'exit',name:'Outside',x:0,z:0,to:[],outdoors:true}];
     if(multi)features.push({kind:'lift',name:'Lift',x:0,z:landing,estimated:true,
       to:Array.from({length:levels},(_,j)=>'F'+(j+1)).filter(f=>f!=='F'+(i+1))});
-    plans.push({...flags,stock:true,building:id,revision:1,id:'F'+(i+1),y,rooms,doors,furniture,features});
+    plans.push({...flags,stock:true,coverageTier:3,building:id,revision:2,id:'F'+(i+1),y,rooms,doors,furniture,features});
     // Slabs stop at the shaft. Close unused side pockets with a solid return.
-    part(0,y-.055,landing/2,W,.11,landing,i%2?0xb7afa0:0xc2b6a1);
+    part(0,y-.09,landing/2,W,.18,landing,i%2?0xb7afa0:0xc2b6a1);
     part(0,top-.02,landing/2,W,.04,landing,0xf4efe3);
     solid(0,top-.04,landing/2,W,.19,landing);
     if(multi)for(const s of [-1,1])
@@ -93,8 +86,42 @@ function assemble({origin,floor,site,yaw,id,name,depth,half,pitch,levels,install
       part(s*(half-.154),y+.075,landing/2,.03,.15,landing,trim);
       part(s*.58,top-.065,landing/2,.16,.045,Math.min(3,landing*.6),0xfff5c8);
     }
+    // The map and contacts use the same side room and clear opening.
+    for(const r of stockSuites(inference.layout,i)){
+      const {side,x,z,w,d,entry}=r,edge=side*aisle,cx=x+w/2;
+      rooms.push(r);
+      doors.push([edge,entry,0,1.64]);
+      const len=(d-1.64)/2;
+      for(const sign of [-1,1])wall(edge,y,entry+sign*(.82+len/2),.12,pitch,len,plaster);
+      wall(edge,y+2.35,entry,.12,pitch-2.35,1.64,trim);
+      if(z>0)wall(cx,y,z,w,pitch,.12,plaster);
+      const accent=[0x396b69,0x964d40,0x43577a,0x887147][(seed+i+(side>0?1:0))%4];
+      part(cx,top-.06,entry,Math.min(3,w*.52),.06,.3,0xfff4c4);
+      const far=side*(half-.78);
+      const bed=r.name==='Bedroom',sofa=r.name==='Living room'||r.name==='Lobby';
+      const desk=r.name==='Meeting room'||r.name==='Classroom';
+      const fx=desk?side*(aisle+w*.64):far,fw=bed?1.16:desk?1.2:.76;
+      const fd=desk?Math.min(d-2,3.2):2,fh=(bed||sofa) ? .46 : .76;
+      solid(fx,y,entry,fw,fh,fd);
+      furniture.push([fx,entry,fw,fd]);
+      if(bed||sofa){
+        part(fx,y+.2,entry,fw,.4,fd,oak);
+        part(fx,y+.445,entry,fw,.09,fd,accent);
+        if(bed)part(fx,y+.55,entry-.73,.83,.12,.4,0xe9e4da);
+        else part(fx+side*.32,y+.67,entry,.13,.53,fd,accent);
+      }else{
+        part(fx,y+.72,entry,fw,.08,fd,oak);
+        for(const sign of [-1,1])part(fx,y+.34,entry+sign*(fd/2-.14),fw-.14,.68,.08,metal);
+        part(fx,y+.78,entry,.45,.04,.54,accent);
+        if(r.name==='Office'){
+          part(fx+side*.12,y+1.06,entry,.08,.51,.8,metal);
+          part(fx+side*.07,y+1.07,entry,.03,.43,.71,0x6295a0);
+        }
+      }
+      part(cx,y+1.61,z+.19,Math.min(2,w*.5),.95,.05,accent);
+    }
     // A single wood bench in broad bays, with a clear path on the opposite side.
-    if(half>=3.2&&landing>=4){
+    if(!bays&&half>=3.2&&landing>=4){
       const x=.55-half,z=landing/2;
       wall(x,y,z,.65,.46,1.95,oak);
       part(x-.27,y+.73,z,.095,.54,1.95,trim);
@@ -111,7 +138,7 @@ function assemble({origin,floor,site,yaw,id,name,depth,half,pitch,levels,install
     if(high>low)part(x,(low+high)/2,z,w,high-low,d,c);
   }
   const lifts=multi?installLifts({T,root:group,wall:shaftWall,box:shaftPart,zone(){},base,plans,
-    liftBanks:[{id:'A',name,levels:plans.map(f=>f.id),xs:[0],z:landing,dir:-1}]}):null;
+    liftBanks:[{id:'A',name,levels:plans.map(f=>f.id),xs:[0],z:landing,dir:-1,speed:Math.min(9,Math.max(2.25,levels*.14))}]}):null;
   lifts?.bind((x,z)=>solid(x,-.2,z,1.56,levels*pitch+.2,.14));
   const mesh=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial({
     roughness:.86,emissive:0x241d16}),parts.length);
@@ -120,11 +147,12 @@ function assemble({origin,floor,site,yaw,id,name,depth,half,pitch,levels,install
     pose.position.set(x,y,z);pose.scale.set(w,h,d);pose.updateMatrix();
     mesh.setMatrixAt(i,pose.matrix);mesh.setColorAt(i,color.set(t));
   });
+  roomFinish(mesh.material);
   group.add(mesh);
   for(const node of group.children)Object.assign(node.userData,flags);
   const at=(v,d,y)=>lifts?.ridingFrom(v,d)??plans[Math.max(0,Math.min(levels-1,Math.floor((y-base+.3)/pitch)))];
   let stockHost=null;
-  if(half>=3.2&&landing>=4){
+  if(!bays&&half>=3.2&&landing>=4){
     const [x,z]=site(-landing/2,half-1.12);
     stockHost={id,level:plans[0].id,points:[{x:origin.x+x,y:base,z:origin.z+z,yaw:angle-Math.PI/2}]};
   }
@@ -135,7 +163,7 @@ function assemble({origin,floor,site,yaw,id,name,depth,half,pitch,levels,install
     mapAt(u,v,y){
       const f=at(v,-u,y);
       return {...flags,stock:true,building:id,name,plans,id:f.id,x:v,z:-u,y:y-base,
-        outline:true,room:multi&&-u>=landing?'Lift':'Hall',liftStops:lifts?.stops};
+        outline:true,room:multi&&-u>=landing?'Lift':f.rooms.find(r=>r.kind==='room'&&v>=r.x&&v<=r.x+r.w&&-u>=r.z&&-u<=r.z+r.d)?.name||'Hall',liftStops:lifts?.stops};
     },
     dispose(){
       lifts?.dispose();group.removeFromParent();

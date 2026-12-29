@@ -7,6 +7,7 @@ import { t } from '../i18n.js';
 import { fishDetails, promptLabel } from '../fieldLabels.js';
 import { FISH, FISH_BY_ID, WATERS, pickFish, fishItem } from './fish.js';
 import { makeSet, rodPose, showPose, hold, letGo, elsewhere, handFish } from './gear.js';
+import { covers } from '../climb/solids.js';
 import * as friends from './friends.js';
 import * as share from '../wardrobe/share.js';
 
@@ -50,7 +51,22 @@ function castSpot() {
   // A narrow creek can fall entirely between the usual four cast distances.
   for (const d of G.sys.real ? RIVER_CASTS : NORMAL_CASTS) {
     const x = P.pos.x + s * d, z = P.pos.z + c * d, w = waterAt(x, z);
-    if (w && w.depth > 0.5) { _spot.x = x; _spot.z = z; _spot.y = w.y; _spot.depth = w.depth; return _spot; }
+    if (w && w.depth > 0.5) {
+      // A mapped waterway can be in range through dry spectator seating.
+      // Only inspect the actual seat or supporting tread, once per valid cast.
+      if (G.sys.real) {
+        if (P.seat?.bench?.room?.dryStand) return null;
+        if (P.grounded) {
+          const p=P.pos;
+          let dry=false;
+          G.sys.climb?.solids?.each(p.x,p.z,.30,q=>{
+            if (q.dryStand && Math.abs(p.y-q.top)<=.21 && covers(q,p.x,p.z,.30)) dry=true;
+          },p.y);
+          if (dry) return null;
+        }
+      }
+      _spot.x = x; _spot.z = z; _spot.y = w.y; _spot.depth = w.depth; return _spot;
+    }
   }
   return null;
 }

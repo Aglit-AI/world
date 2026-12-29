@@ -1,9 +1,11 @@
 import * as T from 'three';
+import {districtLook,finishFor,inferredFinish} from './buildingRegions.js';
+import {preserved} from './handmade.js';
 import {kpFinish} from './kpFinish.js';
 
 // Work from local patterns, never a list of cities. Nearby street names
 // describe historic lanes even where individual buildings are unmapped.
-export function characterize(cells,names){
+export function characterize(cells,names,coords){
   let han=0,kana=0,french=0,south=0,lowlands=0,central=0,streets=0;
   const old=[],grid=[],streetsSeen=new Set();
   for(const [name,x,z] of names){
@@ -83,7 +85,10 @@ export function characterize(cells,names){
       lowlands>=6&&lowlands>south&&lowlands>french?'canal':
       south>=6&&south>french?'shutter':central>=6?'render':
       french>=6?'stone':streets>=6?'sash':null;
-    const district={fabric,joinery,old:dated>=5&&early*4>=dated*3,
+    // Resolve once per occupied 128 m block, including streamed infill.
+    const place=coords&&data.houses.length?districtLook(...coords(i*128+64,j*128+64)):null;
+    const district={fabric,joinery,place,wallTone:middleTone(walls),roofTone:middleTone(roofs),
+      old:dated>=5&&early*4>=dated*3,
       brick:specified>=5&&brick*4>=specified*3,walls:walls?.length>=4?walls:null,roofs:roofs?.length>=4?roofs:null,
       flat:flats>=5&&flats>=total*.6,
       roof:observed<4?null:flats*3>=observed*2?'flat':gables*3>=observed*2?'gable':
@@ -92,6 +97,7 @@ export function characterize(cells,names){
     const lanes=localScript&&near(old,205);
     const avenue=near(grid,350);
     for(const h of data.houses){
+      if(preserved(h)||h.authored||h.campusArt||h.styleInfo?.spec)continue;
       if(!h.part&&!h.lift&&!h.model&&!h.authored&&!h.profile&&!h.campusArt&&!h.tiered)h.streetscape=district;
       const name=h.name||'';
       if(examples?.length>=2&&h.streetscape===district&&!h.shape&&!h.inferred&&
@@ -196,7 +202,117 @@ const finishes={
 };
 const slateRoof=['#454e58','#646a72','#495767','#6a7175','#576168','#4f555e','#686967','#4f5867'];
 const brickCoat=['#a75f4c','#b7735e','#ad6752','#975846'];
-export function palette(b,style,seed=b.seed){
+// Use a robust local centre, so one painted storefront cannot tint a block.
+// Compute once per cell from source samples only. Never write inferred paint
+// into a neighbour vote, an imagery record or a mapped material.
+const hexTone=/^#[0-9a-f]{6}$/i;
+function middleTone(samples){
+  if(!samples||samples.length<4)return;
+  const colors=samples.filter(v=>hexTone.test(v)).map(v=>parseInt(v.slice(1),16));
+  if(colors.length<4)return;
+  return [16,8,0].map(k=>colors.map(v=>v>>k&255).sort((a,b)=>a-b)[colors.length>>1]);
+}
+function harmonize(color,anchor){
+  if(!anchor||!hexTone.test(color))return color;
+  const n=parseInt(color.slice(1),16);
+  let out=0;
+  for(let i=0;i<3;i++){
+    const v=n>>(16-i*8)&255;
+    out=out*256+Math.round(v+Math.max(-32,Math.min(32,(anchor[i]-v)*.42)));
+  }
+  return '#'+out.toString(16).padStart(6,'0');
+}
+// Transfer the wall, trim and roof relationships of Sotokanda commercial
+// fronts, Sogyeok lanes and Saint-Honoré stone blocks. No landmark details.
+const steel=['#bbc3c3','#c7c8c4','#aebabb','#d3d2c9'];
+const render=['#e6dfd1','#d6cfc1','#ece6d9','#dcd6ca'];
+const limestone=['#e2d6c2','#d6c8b5','#e7dfd0','#dcd1c1'];
+// Broad oblique-photo cues, never an identification of a particular facade.
+// Family numbers are private keys into the reference notes in COVERAGE.md.
+const cityTones=[
+ ['#b5baba','#dddcd4','#4c5965','#858f99'],
+ ['#ccd0ce','#55585e','#a38e80','#757477'],
+ ['#bcb5a4','#60858b','#b18b7a','#677594'],
+ ['#e6e4de','#d5d7d7','#efede7','#dcdedc']
+];
+function skylineFamily([lat,lon],b){
+ if(lat>35.68&&lat<35.70&&lon>139.682&&lon<139.703)return 0;
+ if(lat>37.558&&lat<37.576&&lon>126.969&&lon<126.989)return 1;
+ if(lat>31.223&&lat<31.242&&lon>121.46&&lon<121.486)return 2;
+ if(lat>37.503&&lat<37.522&&lon>127.08&&lon<127.115&&b.height<145&&
+    (b.residential||b.kind==='residential'||/^(apartments|residential)$/.test(b.metadata?.use)))return 3;
+}
+function blockFinish(b,look,seed,coords){
+  const c=b.streetscape,m=b.metadata;
+  if(!c||seed==null||preserved(b)||b.authored||b.campusArt||b.styleInfo||b.profile||
+     b.model||b.lift||b.part||b.tiered||b.stepped||b.edited||b.draw||b.heritage||b.east||
+     b.kp||b.reviewedShell||b.houseDistrict||b.entryId||b.surveyHeight||b.measured||
+     b.detailTier!=null&&b.detailTier!==4||m?.historic||m?.architecture||
+     !(b.size>=25&&b.height>=3)||b.kind&&!ordinaryUses.has(b.kind)||
+     b.design&&!ordinaryDesigns.has(b.design))return look;
+  const high=b.height>30||b.design==='glass',stone=c.joinery==='stone'||b.design==='limestone';
+  const deck=b.shape?b.shape==='flat':!b.pitched&&(high||c.flat||look.mode==='flat'||b.height>16);
+  const i=seed>>>6&3,j=seed>>>13&7;
+  const zone=high&&coords&&b.height<220?skylineFamily(coords(b.x,b.z),b):undefined;
+  const pattern=c.place&&finishFor(c.place,seed);
+  const tones=pattern&&inferredFinish(pattern,seed,high,deck);
+  const family=zone!=null?cityTones[zone]:high?steel:stone?limestone:c.joinery==='panel'||c.joinery==='screen'?render:null;
+
+  if(!b.colour&&!b.nearCoat&&!m?.['building:material']&&!b.glass){
+    const base=family&&b.design!=='brick'&&!c.brick?family[i]:look.coat||finishes[c.fabric]?.[i]||render[i];
+    const local=tones&&zone==null&&!c.nearbyHandmade&&b.design!=='brick'&&!c.brick&&
+      !c.wallTone&&!m?.year&&!b.houseDistrict;
+    look.coat=harmonize(local?tones.wall:base,c.wallTone);
+    if(local){
+      look.districtStyle=pattern;
+      look.frame=pattern.trim;
+    }
+    look.frame??=high?'#49565d':stone?'#776f65':'#554e47';
+    look.wallTier=local||family||c.wallTone?3:4;
+    if(zone!=null&&!c.brick&&b.design!=='brick')look.skylineFamily=zone;
+  }
+  if(!b.tile&&!b.nearTile&&!m?.roofMaterial&&!b.roofWarm){
+    const base=deck?flatRoof[j]:look.tile||((c.fabric==='terracotta'||c.fabric==='plaza')?clayRoof[j&3]:slateRoof[j]);
+    // Muted green waterproofing interspersed with mineral decks around
+    // Seoul Plaza. Only infer it where neither roof nor neighbour is known.
+    const green=zone===1&&deck&&!c.roofTone&&j<3;
+    const regional=tones&&!c.roofTone&&!c.nearbyHandmade&&zone==null;
+    look.tile=green?['#82988a','#8c9f8a','#779387'][j]:harmonize(regional?tones.tile:base,c.roofTone);
+    look.roofTier=regional||green||c.nearbyHandmade||c.roofTone?3:4;
+  }
+  return look;
+}
+const ordinaryUses=new Set(['residential','office','commercial','shop','market','cafe','restaurant','hotel']);
+const ordinaryDesigns=new Set(['compact','urban','limestone','rowhouse','brick','masonry','glass']);
+// A compact screened plant room on an otherwise unrecorded tower deck.
+// The clearance disk contains the entire cap even on concave footprints.
+export function roofPlant(b,seed){
+  if(!(b.height>=32&&b.size>=320)||b.rim.length!==1||b.rim[0].length>96||
+     preserved(b)||b.authored||b.profile||b.styleInfo||b.campusArt||b.part||b.model||
+     b.stepped||b.tiered||b.lift||b.east||b.edited||b.draw||b.entryId||b.reviewedShell||b.roofEvidence||
+     b.heritage||b.surveyHeight||b.measured||b.roofHeight||b.fittings?.length||
+     b.metadata?.historic||b.metadata?.architecture||b.metadata?.roofMaterial||
+     b.shape&&b.shape!=='flat'||b.kind&&!ordinaryUses.has(b.kind)||
+     b.design&&!ordinaryDesigns.has(b.design)||b.detailTier!=null&&b.detailTier!==4)return;
+  const r=b.rim[0],{x,z}=b;
+  let inside=false,best=0,yaw=0,clear=144;
+  for(let i=0;i<r.length;i++){
+    const [a,c]=r[i],[u,v]=r[(i+1)%r.length],dx=u-a,dz=v-c,d=dx*dx+dz*dz;
+    if(!d)continue;
+    if((c>z)!==(v>z)&&x<a+dx*(z-c)/dz)inside=!inside;
+    const k=Math.max(0,Math.min(1,((x-a)*dx+(z-c)*dz)/d));
+    clear=Math.min(clear,(a+dx*k-x)**2+(c+dz*k-z)**2);
+    if(d>best){best=d;yaw=-Math.atan2(dz,dx)}
+  }
+  if(!inside||clear<35)return;
+  const radius=Math.sqrt(clear)-2;
+  return {x,z,yaw,w:radius*1.45,d:radius*.83,h:2.3+((seed>>>11)&3)*.35,
+    side:['#737b7f','#888980','#66757b','#92938d'][(seed>>>15)&3],lid:'#c9cbc6',coverageTier:3};
+}
+export function palette(b,style,seed=b.seed,coords){
+  return blockFinish(b,basePalette(b,style,seed),seed,coords);
+}
+function basePalette(b,style,seed){
   const localStock=b.kp&&kpFinish(b,seed);
   if(localStock)return localStock;
   const s=schemes[b.design];
@@ -229,6 +345,77 @@ export function palette(b,style,seed=b.seed){
       (b.roofWarm||!deck&&clay&&ri<7?clayRoof[ri&3]:deck?flatRoof[ri]:slate?slateRoof[ri]:lowRoof[ri]);
   }
   return look;
+}
+
+// Unknown use is eligible only for a substantial generic tower. Never
+// promote an estimate to a building tag, visit, address or navigable floor.
+export function officePattern(b){
+  if(b.height<14||b.size<260||b.lift||b.part||b.tiered||b.stepped||b.model||
+     b.authored||b.edited||b.protected||b.profile||b.styleInfo||b.campusArt||
+     b.detailTier!=null&&b.detailTier!==4||b.surveyHeight||b.reviewedShell||
+     b.residential||b.residence||b.kp||b.east||b.heritage||b.steps||b.draw||
+     b.metadata?.historic||b.metadata?.architecture||b.interiorDoors||
+     b.outlets?.length||b.tenants?.length||b.listing||b.booked||!b.faces?.length)return;
+  const use=b.metadata?.use;
+  if(use&&use!=='yes'&&use!=='office'&&use!=='commercial')return;
+  if(b.kind&&b.kind!=='office'&&b.kind!=='commercial')return;
+  if(!b.kind&&(!use||use==='yes')&&(b.height<=32||b.size<420))return;
+  if(b.height>32&&b.design!=='glass'&&b.design!=='masonry')return;
+  if(['hall','court','timber','limestone'].includes(b.design))return;
+  const seed=b.seed>>>0;
+  return {seed,bay:[2.45,2.95,3.35,2.7][seed&3],pitch:[3.5,3.7,3.85,4][seed>>>5&3],
+    fins:[2,4,3,5][seed>>>10&3],band:[0,4,6,8][seed>>>15&3]};
+}
+
+// One roll per session. Rebuilding a streamed block never toggles a light.
+const evening=(Math.random()*4294967296)>>>0;
+export function officeDecks(b,plan,levels,top,batch){
+  const {points,faces,base}=b;
+  if(levels<2||faces.length*levels>24000)return;
+  const tower=top-base>32,first=tower?base+3.95:base+(top-base)/levels;
+  const ceiling=tower?top-.82:top-.08;
+  const pitch=(ceiling-first)/(levels-1);
+  if(pitch<2.2)return;
+  const data=batch.decks??={v:[],room:[],indices:[]};
+  let state=(plan.seed^evening)>>>0;
+  const roll=()=>((state=Math.imul(state,1664525)+1013904223)>>>0)/4294967296;
+  const busy=roll(),warm=roll(),occupancy=busy<.17?0:busy<.7?.27:.68;
+  // Reuse the shell triangulation, including courtyard cuts. The upper
+  // surface and the ceiling below it share one plane behind real glass.
+  for(let k=0;k<levels;k++){
+    const y=first+k*pitch,offset=data.v.length/3;
+    const on=roll()<occupancy,zone=roll()*83,heat=warm*.65+roll()*.35;
+    for(let j=0;j<points.length;j+=3){
+      data.v.push(points[j],y,points[j+2]);
+      data.room.push(on?1:0,zone,heat);
+    }
+    for(const index of faces)data.indices.push(index+offset);
+  }
+}
+export function officeMaterial(night){
+  const mat=new T.MeshBasicMaterial({side:T.DoubleSide});
+  mat.onBeforeCompile=shader=>{
+    shader.uniforms.officeNight=night;
+    const vary='varying vec3 vOffice; varying vec2 vFloor;\n';
+    shader.vertexShader=vary+'attribute vec3 room;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n vOffice=room; vFloor=position.xz;');
+    shader.fragmentShader=vary+'uniform float officeNight;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+      // Broad pools of light and recessed ceiling strips. Filter fine
+      // detail with distance and leave unoccupied floors dark at night.
+      vec2 grid=vFloor/3.6;
+      vec2 zone=floor(grid/3.)+vOffice.y;
+      float lit=vOffice.x*step(.23,fract(sin(dot(zone,vec2(13.19,71.39)))*4171.7));
+      vec2 p=abs(fract(grid)-.5);
+      vec2 aa=clamp(fwidth(grid),vec2(.003),vec2(.24));
+      vec2 strip=1.-smoothstep(vec2(.31,.065)-aa,vec2(.31,.065)+aa,p);
+      float panel=strip.x*strip.y*(1.-smoothstep(.08,.24,max(aa.x,aa.y)));
+      vec3 glow=mix(vec3(.70,.85,1.),vec3(1.,.66,.32),vOffice.z);
+      outgoingLight=mix(vec3(.17,.21,.24),vec3(.009,.014,.025),officeNight);
+      outgoingLight+=glow*lit*(.06+.39*officeNight+panel*(.35+.85*officeNight));
+      #include <opaque_fragment>
+    `);
+  };
+  return mat;
 }
 
 // A tiled sheet per facade keeps skyscrapers affordable. Pane lighting is

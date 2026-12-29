@@ -480,7 +480,7 @@ export function fitStructures(parts,ground){
     const [x,z,dx,dz]=s;
     for(const sign of [-1,1]){
       const list=ends.get(prefix+key(x+sign*dx/2,z+sign*dz/2));
-      if(list)for(const n of list)if(n.tip)n.portal=true;
+      if(list)for(const n of list)if(n.tip&&n.links.length===1)n.surface=true;
     }
   }
   for(const p of parts){
@@ -491,12 +491,14 @@ export function fitStructures(parts,ground){
   for(const n of nodes.values()){
     if(n.tip&&n.links.length===1){
       const continuation=ends.get(n.at).find(m=>m!==n&&m.tip&&m.down===n.down&&m.links.length===1);
-      if(continuation&&!n.portal&&!continuation.portal){
+      if(continuation&&!n.surface&&!continuation.surface){
+        n.transfer=continuation.transfer=true;
         n.links.push([continuation,0]);continuation.links.push([n,0]);
       }
       else n.portal=true;
     }
-    if(n.portal){n.dist=0;queue.push(n)}
+    if(n.portal&&(!n.down||n.surface)){n.dist=0;queue.push(n)}
+    else if(n.down)n.portal=false;
   }
   for(let i=0;i<queue.length;i++){
     const n=queue[i];
@@ -511,6 +513,37 @@ export function fitStructures(parts,ground){
     const rise=Math.min(7.2*n.level,n.dist*.105);
     n.y=n.base+(n.down?-rise:rise);
   }
+  // A hilltop is not a track or road elevation. Resolve unbranched
+  // runs between surveyed entrances in distance along the actual path.
+  // On flat ground allow a shallow descent for the necessary cover.
+  const traced=new Set();
+  for(const start of nodes.values()){
+    if(!start.portal||!start.down||traced.has(start))continue;
+    const run=[[start,0]];
+    let prev,node=start,length=0;
+    while(!traced.has(node)){
+      traced.add(node);
+      const step=node.links.find(([m])=>m!==prev);
+      if(!step)break;
+      length+=step[1];prev=node;node=step[0];
+      run.push([node,length]);
+      if(node.portal||node.links.length!==2)break;
+    }
+    if(node===start||!node.portal||length<5)continue;
+    traced.add(node);
+    let needed=0;
+    for(const [n,d] of run){
+      const f=d/length;
+      if(f<.25||f>.75)continue;
+      const datum=start.base+f*(node.base-start.base);
+      needed=Math.max(needed,datum+Math.min(14,7*n.level)-n.base);
+    }
+    const depth=Math.min(needed,length*.033);
+    for(const [n,d] of run){
+      const f=d/length;
+      n.y=start.base+f*(node.base-start.base)-depth*Math.sin(Math.PI*f);
+    }
+  }
   for(let pass=0;pass<12;pass++){
     for(const n of nodes.values()){
       if(n.portal)continue;
@@ -523,13 +556,20 @@ export function fitStructures(parts,ground){
     }
     for(const n of nodes.values())if(!n.portal)n.y=n.next;
   }
+  // At an explicit change of mapped layer share one edge elevation.
+  for(const n of nodes.values())if(n.transfer){
+    const pair=n.links.find(([,l])=>l===0)?.[0];
+    if(pair)pair.y=n.y=(n.y+pair.y)/2;
+  }
   const profiles=new Map();
   for(const {seg,p,a,b,rail,l} of edges){
     const r=seg[7],old=seg.profile;
     if(!old||Math.abs(old[0]-a.y)>.001||Math.abs(old[1]-b.y)>.001)
       p.deckVersion=(p.deckVersion||0)+1;
     seg.profile=[a.y,b.y];
-    seg.mouth=(a.portal?1:0)|(b.portal?2:0);
+    seg.mouth=(a.surface?1:0)|(b.surface?2:0);
+    seg.joinLevel=(a.transfer?1:0)|(b.transfer?2:0);
+    seg.portalDistance=Math.min(a.dist,b.dist);
     if(rail){
       if(!profiles.has(r))profiles.set(r,[]);
       profiles.get(r).push([seg[8]-l/2,seg[8]+l/2,a.y,b.y]);

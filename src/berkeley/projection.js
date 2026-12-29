@@ -3,6 +3,9 @@ export const N=16384;
 // Campus coordinates in metres. The survey origin stays at the Campanile.
 export const gladeStart={x:-184,z:-121,yaw:.86,pitch:-.12};
 const rad=Math.PI/180;
+// Rounded tile boundaries keep preview and full coverage in agreement.
+export const polarRow=lat=>Math.round(N*(1-Math.asinh(Math.tan(lat*rad))/Math.PI)/2);
+export const packEnd=polarRow(84);
 export function projection(){
   const frame={};
   function center(lat,lon,x=0,z=0){

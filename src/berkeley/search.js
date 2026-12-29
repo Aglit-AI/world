@@ -1,3 +1,6 @@
+import {machuPicchu} from './machuPicchu.js';
+import {summits} from './summitSites.js';
+import {mountainViews} from './mountainViews.js';
 import {t} from '../i18n.js';
 import {patterns} from './metroRoutes.js';
 import {koreaTowns} from './koreaTowns.js';
@@ -52,7 +55,7 @@ const routes=[
   ['a16z · San Francisco','180 Townsend Street',37.77912035,-122.39227093,37.77936919,-122.39260615,'andreessen horowitz a16z sf soma san francisco 180 townsend street venture capital vc office',-.18],
   ['Accel · San Francisco','35 South Park Street',37.78170053,-122.39348250,37.78156306,-122.39331619,'accel partners sf soma san francisco 35 south park street venture capital vc office',-.24],
   ['Palace of Fine Arts · Rotunda','Palace of Fine Arts',37.80308046,-122.4471239,37.80292775,-122.44842,'san francisco marina palace of fine arts dome rotunda',-.246],
-  ['Tokyo · Shibuya Crossing','Shibuya Crossing',35.65925,139.70060,35.65953,139.70050,'japan scramble intersection crosswalks 渋谷 スクランブル交差点',.30],
+  [t('atlas.shibuya','Tokyo · Shibuya Crossing'),'Shibuya Crossing',35.65925,139.70060,35.65953,139.70050,'tokyo shibuya crossing japan scramble intersection crossroads crosswalks tokio cruce de shibuya japon 渋谷 スクランブル交差点 渋谷スクランブル交差点',.30,undefined,'tokyo-shibuya-crossing'],
   ['Seoul · Geunjeongjeon','Geunjeongjeon',37.578015,126.97699,37.5785445,126.9769904,'south korea gyeongbokgung palace throne hall 근정전',-.165],
   // Taihe east stair axis in plinth metres: (11,87.7) facing (11,22).
   ['Beijing · Hall of Supreme Harmony','Hall of Supreme Harmony',39.9151106631,116.3909698654,39.9157006539,116.3909495069,'china forbidden city taihedian 太和殿',-.205],
@@ -146,10 +149,28 @@ const routes=[
   ["Living Water · St. John’s Presbyterian Church","2727 College Avenue, Berkeley",37.861172,-122.253144,37.861086,-122.25274,"livingwater church living water fellowship st johns saint john's presbyterian church center berkeley 2727 college avenue iglesia presbiteriana san juan"],
   ['Huzhou · Qiusong Hall','127 Jianshe Road',30.8607774,120.1031772,30.86086095,120.10326919,'wang lumo former residence wang family heritage house home qiu song tang wanglumo 127 jianshe road wuxing zhejiang china 湖州 虬松堂 王履模 王履模故居 建设路',-.18,undefined,'huzhou-qiusong'],
   ['Palm Beach · Mar-a-Lago','Mar-a-Lago',26.676969,-80.036557,26.67705,-80.036929,'mar a lago maralago maro lago florida donald trump golf putting green',-.055],
+  ["Heavenly · Patsy's","Patsy's",38.925465,-119.926977,38.92755,-119.93007,"lake tahoe ski chairlift heavenly california telesilla nieve",-.12],
+  ["Northstar · The Big Easy","The Big Easy",39.26478,-120.12689,39.26671,-120.12969,"lake tahoe ski chairlift northstar california telesilla nieve",-.1],
+  ["Palisades Tahoe · Meadow","Meadow",39.16449,-120.23743,39.16195,-120.23494,"lake tahoe ski chairlift alpine meadows california telesilla nieve",-.1],
+  ["Whistler Blackcomb · Glacier Express","Glacier Express",50.10640,-122.89978,50.09582,-122.88123,"ski chairlift canada british columbia telesilla nieve",-.1],
+  ["Niseko · Ace Family Quad","Ace Family Quad",42.85834,140.70203,42.86253,140.69344,"ski chairlift hirafu hokkaido japan ニセコ telesilla nieve",-.1],
+  ["Zermatt · Findelbahn","Findelbahn",46.00985,7.76949,46.01688,7.77092,"ski chairlift alps switzerland sunnegga telesilla nieve",-.1],
+  ["Coronet Peak · Meadows Express","Meadows Express", -44.92691,168.73812,-44.92374,168.74171,"ski chairlift queenstown new zealand telesilla nieve",-.1],
+  ["Cerro Catedral · Centro","Centro",-41.16438,-71.46940,-41.16351,-71.47950,"ski chairlift argentina bariloche telesilla nieve",-.1],
+  ["Mount Hotham · Village","Village",-36.98067,147.15115,-36.98260,147.14292,"ski chairlift victoria australia telesilla nieve",-.1],
+  // Courtyard / plaza views. Keep the tower and the arrival separate.
+  [t('map.kutubiya','Marrakesh · Koutoubia Mosque'),'جامع الكتبية',31.6244383,-7.993105,31.624088,-7.993281,'مراكش مسجد الكتبية المغرب marrakech kutubiyya kutubiya koutoubia morocco mezquita kutubía mosque masjid islamic minaret',-.54],
+  [t('map.hassanII','Casablanca · Hassan II Mosque'),'مسجد الحسن الثاني',33.6073645,-7.6323032,33.608001,-7.632792,'الدار البيضاء المغرب hassan 2 hassan ii morocco mezquita hasan ii mosque masjid islamic minaret',-.62],
+  [t('map.zayedGrand','Abu Dhabi · Sheikh Zayed Grand Mosque'),'جامع الشيخ زايد الكبير',24.4128,54.475,24.412262,54.47417,'أبوظبي أبو ظبي الامارات الإمارات مسجد الشيخ زايد abu dhabi uae united arab emirates mezquita jeque zayed mosque masjid islamic',-.27],
+  ...mountainViews,
+  ...summits.map(({id,work})=>[work.name,work.place,...work.view,...work.center,
+    work.place+' art sculpture arte escultura',work.pitch,id]),
   ...artRoutes
 ].map(([name,title,a,b,c,d,tags,pitch,artId,siteId])=>({name,title,siteId,loc:[a,b],resume:true,artId,view:artId?{pitch,art:[c,d]}:pitch==null?true:{pitch},
   yaw:Math.atan2((d-b)*Math.cos(a*Math.PI/180),a-c),key:fold(name+' '+tags+(artId?' '+t('art.'+artId+'.name',name)+' '+t('art.'+artId+'.title',title):''))}));
+routes.push({...machuPicchu,key:fold(machuPicchu.name+' machupicchu machu pichu peru cusco cuzco inca guardian house casa del guardian')});
 export {routes as authored};
+export const shibuya=routes.find(p=>p.siteId==='tokyo-shibuya-crossing');
 export const officePlaces=routes.slice(0,7).map(({loc,name})=>[...loc,name,'Offices']);
 export function fold(s){
   return s.normalize('NFKD').toLowerCase().replace(/[\u0300-\u036f]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();

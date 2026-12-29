@@ -1,7 +1,7 @@
 // Ginkgo biloba. Branch habit and leaf lobes: NC State Extension Plant Toolbox.
 // November canopy palette: KCTV footage reported by MITV, 14 Nov 2025.
 // A street fan represents a spray of leaves. The guide resolves smaller fans.
-export function ginkgo(x,y,z,tri,trunk,tree,detail=false){
+export function ginkgo(x,y,z,tri,trunk,tree,detail=false,wood=tri){
   const {spread,rise,phase=0,gold=false}=tree;
   const colors=gold?['#ae7923','#cf9225','#e9b52c','#f6d349','#ffe479']:
     ['#587531','#77932f','#95af3d','#afc942','#cade65'];
@@ -10,8 +10,8 @@ export function ginkgo(x,y,z,tri,trunk,tree,detail=false){
     const ring=(p,j,w)=>[p[0]+w*spread*Math.cos(j*6.2831853/sides),p[1],p[2]+w*spread*Math.sin(j*6.2831853/sides)];
     for(let i=0;i<sides;i++){
       const tint=['#645444','#856d55','#76624d','#54493f'][i%4];
-      tri(ring(a,i,lo),ring(b,i,hi),ring(a,i+1,lo),tint);
-      tri(ring(b,i,hi),ring(b,i+1,hi),ring(a,i+1,lo),tint);
+      wood(ring(a,i,lo),ring(b,i,hi),ring(a,i+1,lo),tint);
+      wood(ring(b,i,hi),ring(b,i+1,hi),ring(a,i+1,lo),tint);
     }
   }
   trunk?.(x,y,z,.235*spread,8.85*rise,'Ginkgo','tree');
@@ -55,6 +55,31 @@ export function ginkgo(x,y,z,tri,trunk,tree,detail=false){
       }
     }
   }
+}
+// Use the same fans and limbs in the street and guide. Split the street
+// batches so winter can drop the fans without changing the wood or collider.
+export function ginkgoParts(T){
+  const material=new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true});
+  const collector=(leaves)=>{
+    const pos=[],rgb=[],color=new T.Color();
+    function draw(a,b,c,tint){
+      pos.push(...a,...b,...c);
+      color.set(tint);
+      if(leaves)color.setScalar(.3+color.g*.85);
+      for(let i=0;i<3;i++)rgb.push(color.r,color.g,color.b);
+    }
+    function part(){
+      const geo=new T.BufferGeometry();
+      geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+      geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
+      geo.computeVertexNormals();
+      return {slot:leaves?'Fans':'Wood',leaves,material,lods:[geo,geo,geo]};
+    }
+    return {draw,part};
+  };
+  const leaves=collector(true),wood=collector(false);
+  ginkgo(0,0,0,leaves.draw,null,{spread:1,rise:1},false,wood.draw);
+  return [wood.part(),leaves.part()];
 }
 export function ginkgoFigure(T,compact=false){
   const pos=[],rgb=[],color=new T.Color();

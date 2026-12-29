@@ -3,6 +3,7 @@
 // https://dac.berkeley.edu/wayfinding/campus-buildings/mclaughlin-hall
 import * as T from 'three';
 import {G} from '../core.js';
+import {bindVisitSlab} from './terrain.js';
 import {box as solid,createSolids,createStore} from '../climb/solids.js';
 import {publicRooms,reception320,meeting217,seminar210} from './mclaughlin.js';
 
@@ -21,6 +22,13 @@ export function mclaughlinLobby(origin,floor,site,yaw,pair){
     obstacles.push([x,y,z,w,h,d]);
   }
   const {plans,turns,seats,circulation,rise}=publicRooms(floor,pair.opening.w/2,()=>{},stop);
+  // Lobby can land before the five-storey district batch. Leave grade
+  // intact for a three-level replay, including on streamed replacement.
+  const basement=plans.find(f=>f.id==='B'&&Number.isFinite(f.y)&&f.y<0);
+  const drop=basement?-basement.y:0;
+  // Terrain axes are (u,-v), plan axes (v,-u).
+  const unbind=basement?bindVisitSlab(pair.campusGround,group,[a,b,Math.cos(yaw),Math.sin(yaw)],
+    [[-46.72,-.06,-6.74,12.96]]):undefined;
   // One moving contact, leaf and sign per physical opening.
   const cube=new T.BoxGeometry(1,1,1);
   const oak=new T.MeshStandardMaterial({color:0x906543,roughness:.72});
@@ -199,7 +207,7 @@ export function mclaughlinLobby(origin,floor,site,yaw,pair){
   }
   return {group,store,seats,floor,track,solids:createSolids([store]),sweepEntry:true,
     dimensions:{depth:46.9,half:13,portico:true,glazedEntry:true,ceiling:rise-.18,ordinaryShell:false},
-    totalHeight:rise*2+3.58,contains,
+    drop,totalHeight:rise*2+3.58,contains,
     floorAt:(u,v,h=base)=>floor+height(v,-u,h-base),
     bindShopDoor(){doors[0].mount();return ()=>{}},
     mapAt(u,v,h=base){
@@ -209,6 +217,7 @@ export function mclaughlinLobby(origin,floor,site,yaw,pair){
         x:v,z:-u,planAngle:Math.PI/2-yaw,circulation,obstacles};
     },
     dispose(){
+      unbind?.();
       group.removeFromParent();
       cube.dispose();oak.dispose();brass.dispose();pane.dispose();
       for(const door of doors)door.dispose();

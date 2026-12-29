@@ -13,7 +13,20 @@ export function sampleFigure(id){
     obj.add(mesh);
     return mesh;
   }
-  if(shape==='clay'){
+  if(shape==='ice'){
+    for(let i=0;i<5;i++){
+      const crystal=part(new T.CylinderGeometry(.07,.115,.26+.065*i,5),i%2?'#c4f4ff':color,
+        Math.sin(i*2.4)*.15,.115+.03*i,Math.cos(i*2.4)*.15,.36);
+      crystal.rotation.set(.27*Math.cos(i*2.4),i,-.31*Math.sin(i*2.4));
+    }
+  }else if(shape==='fibers'){
+    part(new T.DodecahedronGeometry(.245),'#413641',0,.11,0).scale.y=.56;
+    for(let i=0;i<14;i++){
+      const strand=part(new T.TorusGeometry(.12+i*.005,.007,5,18,3.9),i%3?color:'#fff3ad',0,.24,i*.014-.09,.37);
+      strand.scale.y=.38+i*.04;
+      strand.rotation.set(i*.19,.35*Math.sin(i),i*.23);
+    }
+  }else if(shape==='clay'){
     // Soft coils with a shallow thumbprint in the upper surface.
     for(let i=0;i<3;i++){
       const lump=part(new T.DodecahedronGeometry(.26,1),color,i*.03-.03,.075+i*.09,0);

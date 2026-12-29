@@ -1,6 +1,8 @@
 import * as T from 'three';
+import {earthColor} from './planet.js';
 import {asset,orient} from './models.js';
 import {t} from '../i18n.js';
+import {roverPins,updateRovers} from './roverFixes.js';
 import {elevationSources} from './elevationGrid.js';
 import {shortDistance} from '../distance.js';
 import {activeRegions,spotFeet} from './starSurface.js';
@@ -37,7 +39,9 @@ export function landmarks(id){
   }[id];
   if(!rows)return [];
   if(['Moon','Mars','Venus','Mercury'].includes(id))rows.push([north,90,0],[south,-90,0]);
-  return rows.map(([name,lat,lon])=>({id:lat+','+lon,name,lat,lon}));
+  const pins=rows.map(([name,lat,lon])=>({id:lat+','+lon,name,lat,lon}));
+  if(id==='Mars')pins.splice(3,0,...roverPins());
+  return pins;
 }
 
 // Place labels without moving their geographic anchors. Prefer the closest
@@ -110,6 +114,7 @@ export async function arrivalSphere(canvas,id,lat,lon,signal){
 }
 export function planetMap(body,signal,invalidate,grid,overview=false){
   const sites=landmarks(body.id),axis=new T.Object3D(),image=document.createElement('canvas');
+  if(body.id==='Mars'&&!overview)updateRovers(sites,signal,invalidate);
   const paint=image.getContext('2d'),measured=!!elevationSources[body.id];
   const bands={Venus:12,Saturn:66,Jupiter:54,Neptune:24,Uranus:16}[body.id];
   const base={Venus:[249,192,112],Jupiter:[243,189,153],Saturn:[244,211,147],
@@ -173,6 +178,7 @@ export function planetMap(body,signal,invalidate,grid,overview=false){
     if(cache!==key){
       cache=key;image.width=width;image.height=height;
       const pixels=paint.createImageData(width,height),rgb=pixels.data;
+      const pigment=new T.Color();
       const co=Math.cos(lon),so=Math.sin(lon);
       for(let j=0;j<height;j++){
         const y=(Y-(j+.5)*h/height)/r;
@@ -194,10 +200,20 @@ export function planetMap(body,signal,invalidate,grid,overview=false){
             const row=clamp(Math.floor(180-a*360/Math.PI),0,359),sample=row*720+col;
             const slope=grid[row*720+(col+719)%720]+grid[Math.max(0,row-1)*720+col]-2*grid[sample];
             if(body.id==='Earth'){
-              const h=grid[sample],polar=Math.abs(a)>1.32;
-              const color=polar?[224,243,250]:h<0?[26,99,152]:h>2300?[213,189,146]:[119,175,125];
-              light*=clamp(1+h/21000+slope/9000,.56,1.32);
-              rgb[k]=color[0]*light;rgb[k+1]=color[1]*light;rgb[k+2]=color[2]*light;rgb[k+3]=255;
+              // Interpolate the half-degree cells across the date line too.
+              const u=b/rad*2-.5,v=clamp(179.5-a/rad*2,0,359);
+              const left=(Math.floor(u)%720+720)%720,right=(left+1)%720;
+              const top=Math.floor(v)*720,bottom=Math.min(top+720,359*720);
+              const dx=u-Math.floor(u),dy=v-Math.floor(v);
+              const h=(grid[top+left]*(1-dx)+grid[top+right]*dx)*(1-dy)
+                     +(grid[bottom+left]*(1-dx)+grid[bottom+right]*dx)*dy;
+              earthColor(pigment,h,a/rad,b/rad).convertLinearToSRGB();
+              light*=clamp(1+slope/12500,.78,1.16);
+              const rim=(1-z)**3;
+              rgb[k]=255*pigment.r*light+52*rim;
+              rgb[k+1]=255*pigment.g*light+115*rim;
+              rgb[k+2]=255*pigment.b*light+150*rim;
+              rgb[k+3]=255;
               continue;
             }
             light*=clamp(.94+grid[sample]/15900+slope/4400,.42,1.45);
@@ -225,6 +241,7 @@ export function planetMap(body,signal,invalidate,grid,overview=false){
       }
     }
     ctx.drawImage(image,0,0,w,h);
+    if(overview)return project;
     ctx.save();ctx.lineWidth=1;ctx.strokeStyle='#fff5de3d';
     for(let i=0;i<17;i++){
       ctx.beginPath();let active=false;

@@ -100,16 +100,16 @@ export function horizon(model,lat,lon){
 }
 
 // Drape a contact shadow over actual terrain, including sloping lunar sites.
-export function footprint(site,unit,dx,dz,width,length,opacity){
+export function footprint(site,unit,dx,dz,width,length,opacity,tint=new T.Vector3(.12,.085,.24)){
   const g=new T.PlaneGeometry(width*unit,length*unit,12,24).rotateX(-Math.PI/2);
   const p=g.attributes.position;
   for(let i=0;i<p.count;i++){
     const x=p.getX(i)+dx*unit,z=p.getZ(i)+dz*unit;
     p.setXYZ(i,x,site.userData.heightAt(x,z)+.028*unit,z);
   }
-  const material=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{opacity:{value:opacity}},
+  const material=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{opacity:{value:opacity},tint:{value:tint}},
     vertexShader:'varying vec2 q;void main(){q=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:'varying vec2 q;uniform float opacity;void main(){gl_FragColor=vec4(.12,.085,.24,opacity*(1.-smoothstep(.34,1.,dot(q,q))));}'});
+    fragmentShader:'varying vec2 q;uniform float opacity;uniform vec3 tint;void main(){gl_FragColor=vec4(tint,opacity*(1.-smoothstep(.34,1.,dot(q,q))));}'});
   const patch=new T.Mesh(g,material);
   site.add(patch);
   return patch;

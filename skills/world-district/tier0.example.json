@@ -4,6 +4,7 @@
   "revisionDigest": null,
   "artist": null,
   "status": "draft",
+  "floorCoverage": [],
   "scope": {
     "kind": "component",
     "areas": [],
@@ -54,13 +55,13 @@
       "status": "unknown",
       "sourceIds": [],
       "matchedViews": [],
-      "notes": null
+      "notes": "Legacy field name. Include every level, room and connection, including private, service and restricted spaces. Record access, evidence and unresolved gaps separately. Include inferred layouts in playable geometry and both maps with normal names. Keep confidence internal. Reject omissions, locks or warnings based on inference or private status. Compare each storey in all wings to its slab, textured finish, connections and both maps. Missing coverage blocks whole-building approval."
     },
     "approachAndLandscape": {
       "status": "unknown",
       "sourceIds": [],
       "matchedViews": [],
-      "notes": "Evidence pending. Register neighbors, paths, access, vegetation, terrain sections and buried levels with photos and plans. Identify source types, grade, uncertainty and actual LiDAR coverage separately from DEM and inferred surfaces."
+      "notes": "Evidence pending. Register neighbors, paths, access, vegetation, terrain sections and buried levels with photos and plans. Compare canopy across the site and adjacent frontages against maps and photos. Check placement, scale, regional form, grounded trunks, clear entrances, duplicates and indoor bleed. Identify source types, grade, uncertainty and actual LiDAR coverage separately from DEM and inferred surfaces."
     },
     "siteMap": {
       "installedFootprint": {
@@ -83,7 +84,7 @@
       "status": "unknown",
       "sourceIds": [],
       "matchedViews": [],
-      "notes": null,
+      "notes": "Legacy field name. Include every level, room and connection, including private, service and restricted spaces. Record access, evidence and unresolved gaps separately. Include inferred layouts in playable geometry and both maps with normal names. Keep confidence internal. Reject omissions, locks or warnings based on inference or private status. Compare each storey in all wings to its slab, textured finish, connections and both maps. Missing coverage blocks whole-building approval.",
       "requiredLevels": [],
       "levels": []
     },

@@ -1,9 +1,11 @@
+import {departureDelay} from './calendar.js';
+import {densityWindow,densityPeriod} from './streetDensity.js';
 import {roadPeople} from './roadPeople.js';
 import {busWindows} from './busWindows.js';
 import {busBody} from './busBody.js';
 import {drawBus,busStyle} from './busModel.js';
 import * as T from 'three';
-import {trafficFlow,trafficPeriod} from './trafficCounts.js';
+import {trafficFlow} from './trafficCounts.js';
 import {vehicles,drawVehicle,narrow,carrier} from './roadVehicles.js';
 import {vehicleType,permitted} from './trafficRegions.js';
 import {signals} from './signals.js';
@@ -307,9 +309,9 @@ function finish(shader){
 // Only index the clipped three-metre pieces that actually got pavement.
 // A tile edge, deck approach or change in road class is not an exit.
 const key=(x,z)=>Math.round(x*16)*1048576+Math.round(z*16);
-function lanes(blocks,x,z,quiet){
+function lanes(blocks,x,z,quiet,density){
   const starts=new Map(),entries=[],nearby=[],curbs=[];
-  const flow=trafficFlow();
+  const flow=trafficFlow(density?.vehicles);
   let length=0,load=0,weight=0,localWeight=0;
   function add(seg,sign,len){
     const dx=sign*seg[2],dz=sign*seg[3];
@@ -329,7 +331,8 @@ function lanes(blocks,x,z,quiet){
     if(dist<100**2&&!seg.road.freeway&&!seg.road.ramp&&permitted('bus',seg.road,seg[4])){
       link.slot=profile.slot;curbs.push(link);
     }
-    const occupancy=len*profile.count/(3600*(seg.road.cruise||8));
+    const count=density?.protectedAt(seg[0],seg[1],seg.road)?profile.original??profile.count:profile.count;
+    const occupancy=len*count/(3600*(seg.road.cruise||8));
     load+=occupancy;length+=len;
     if(dist>(radius+22)**2||dist<28**2||dx0*link.ux+dz0*link.uz< -15)return;
     link.slot=profile.slot;
@@ -406,7 +409,7 @@ function lanes(blocks,x,z,quiet){
       if(inTube&&!outTube&&!(seg.mouth&(sign>0?2:1)))continue;
       if(!inTube&&outTube&&!(n.seg.mouth&(n.sign>0?1:2)))continue;
       if(inTube&&outTube&&seg[7].layer!==n.seg[7].layer&&
-        (!seg.joinLevel||!n.seg.joinLevel))continue;
+        (!(seg.joinLevel&(sign>0?2:1))||!(n.seg.joinLevel&(n.sign>0?1:2))))continue;
       const a=seg.deck?.[end],b=n.seg.deck?.[begin];
       if(a&&b?Math.abs(a[0]-b[0])>.25:a&&a[3]<.95||b&&b[3]<.95)continue;
       const same=seg.road===n.seg.road;
@@ -437,7 +440,7 @@ function lanes(blocks,x,z,quiet){
   }
   const target=!weight?0:quiet?Math.min(2,Math.ceil(length/580)):
     Math.ceil(limit*load/(limit+load));
-  return {pick,next,reconnect,nearby,curbs,stops,quiet,id:Symbol(),target,period:trafficPeriod()};
+  return {pick,next,reconnect,nearby,curbs,stops,quiet,id:Symbol(),target,period:densityPeriod()};
 }
 
 // Sample off the centreline. On a viaduct use the fitted deck elevation
@@ -521,7 +524,8 @@ function stopRoom(car,stops,dt,bumper){
   return room;
 }
 
-export function cars(scene,ground){
+export function cars(scene,ground,frame){
+  densityPeriod();
   const people=roadPeople(scene,styles,limit);
   const lights=signals(scene,ground),glazing=busWindows(scene);
   const taxiPaint={};
@@ -600,7 +604,7 @@ export function cars(scene,ground){
     path.push({...lane,at:10+Math.hypot(lane.x-path[1].x,lane.z-path[1].z)});
     const road=link.seg.road;
     const car={type:'bus',passenger:true,lane:0,factor:.8,speedCap:Infinity,speed:0,pace:0,at:5,
-      x:u,z:v,y:ground(u,v)+.085,ux,uz,path,age:0,phase:0,holdUntil:clock+45,lastStop:{x:u,z:v},
+      x:u,z:v,y:ground(u,v)+.085,ux,uz,path,age:0,phase:0,holdUntil:clock+45+departureDelay(),lastStop:{x:u,z:v},
       carrier:busStyle('bus',road.region,road.left),paint:finishes[0]};
     extend(car,network,ground);
 
@@ -671,9 +675,9 @@ export function cars(scene,ground){
     const moved=(cx-x)**2+(cz-z)**2;
     // Coalesce tile churn when frames are busy. A fast move must still
     // refresh the local network, and a teleport cannot use the old roads.
-    if(moved>70**2||clock>=check&&(generation!==version||network?.period!==trafficPeriod()||network?.quiet!==quiet||moved>26**2)){
+    if(moved>70**2||clock>=check&&(generation!==version||network?.period!==densityPeriod()||network?.quiet!==quiet||moved>26**2)){
       const empty=!network?.target;
-      network=lanes(blocks,x,z,quiet);
+      network=lanes(blocks,x,z,quiet,quiet||!frame?null:densityWindow(frame,x,z));
       // Keep lane indexing and first-time model construction off the same frame.
       if(empty&&network.target)spawn=clock+.01;
       else spawn=Math.max(spawn,clock+.01);
@@ -722,7 +726,7 @@ export function cars(scene,ground){
         }
       }
       for(const other of moving){
-        if(car===other||Math.abs(car.y-other.y)>2.5)continue;
+        if(car===other||!!car.inBore!==!!other.inBore||Math.abs(car.y-other.y)>2.5)continue;
         const u=other.x-car.x,v=other.z-car.z,ahead=u*car.ux+v*car.uz;
         const clearance=styles[car.type][1]+styles[other.type][1]+.16;
         if(ahead<=0||ahead>(road.road.fast?85:32)||Math.abs(u*car.uz-v*car.ux)>clearance)continue;
@@ -736,7 +740,7 @@ export function cars(scene,ground){
         // A pedestrian in the bus lane is ahead of the bumper, not a
         // roadside stop to align with the middle of the vehicle.
         const walker=service.walker;
-        if(!car.rider&&walker&&Math.abs(walker.y-car.y)<1.3){
+        if(!car.rider&&walker&&!!car.inBore===!!service.walkTunnel&&Math.abs(walker.y-car.y)<1.3){
           const dx=walker.x-car.x,dz=walker.z-car.z;
           const ahead=dx*car.ux+dz*car.uz,across=dx*car.uz-dz*car.ux;
           if(ahead>0&&Math.abs(across)<styles[car.type][1]+.46)
@@ -844,7 +848,7 @@ export function cars(scene,ground){
     let hit;
     for(let index=0;index<moving.length+service.rail.length;index++){
       const car=index<moving.length?moving[index]:service.rail[index-moving.length];
-      if(car.inBore||car.hit||car.rider||car.fade<.65||Math.abs(y-car.y)>(car.bounds?1.1:impact?.85:.68)||
+      if(!!car.inBore!==!!service.walkTunnel||car.hit||car.rider||car.fade<.65||Math.abs(y-car.y)>(car.bounds?1.1:impact?.85:.68)||
           movingOnly&&car.pace<1.4)continue;
       const [l,w]=car.bounds||styles[car.type],dx=x-car.x,dz=z-car.z;
       if(dx*dx+dz*dz>(l+w+r+7)**2)continue;

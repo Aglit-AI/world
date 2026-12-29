@@ -2,7 +2,7 @@
 // April 2026 accessibility map, auditorium house plot and seating chart.
 // No routing or position changes from browsing a diagram.
 import {t} from '../i18n.js';
-import {beckmanPlans,southBank,approachLoc,approachYaw,entrance,portalX,portalZ,portalWidth,portalAngle,house as houseRadius,radius,rows,stage} from './beckmanPlan.js';
+import {balconyRows,flights,strip,suites,beckmanPlans,southBank,approachLoc,approachYaw,entrance,portalX,portalZ,portalWidth,portalAngle,house as houseRadius,radius,rows,stage} from './beckmanPlan.js';
 import {hall9,hallB,hallFrame,hallApproach} from './caltechHallPlan.js';
 import {ramoSouth,baxterWest} from './caltechBaxter.js';
 import {eastSteps,parsonsEast,riserAt} from './caltechParsons.js';
@@ -17,7 +17,7 @@ const house='https://auditoriums.caltech.edu/documents/22112/beckman_house_venue
 const frame=projection();
 frame.center(34.139190,-118.125539);
 const stops=dabneyStops(frame.span/4096);
-const revision='caltech-2026-12-28.18-hall-nw1';
+const revision='caltech-house-13';
 // OSM way 44635126. No mapped spur from the walk to either stair.
 const gatesWalk=[[34.137691,-118.1257444],[34.137205,-118.1257362]];
 // One metric registration for both views. The April 2026 sheet puts
@@ -70,7 +70,7 @@ export const campus={
 };
 
 // Only the walked south entrance and main level are a draft destination.
-// The balcony remains a diagram. The campus directory keeps its own title.
+// Both levels use the mounted drum frame.
 const main=beckmanPlans.find(f=>f.id==='1'&&!f.planOnly);
 export const beckmanDraft=main&&{
   ...campus,name:'Caltech · Beckman Auditorium',buildingId:main.building,
@@ -206,20 +206,30 @@ function render(back,player){
     // Keep every caption upright, including those beside angled rows.
     caption.textContent='Beckman Auditorium · '+plans[balcony?2:1].label;
     text(12,18,'N ↑','start');
-    if(balcony){
-      draw('circle',{cx:160,cy:139,r:129,fill:'#e8deca',stroke:'#ab9474'});
-      const scale=6;
-      draw('polygon',{points:stage.outline.map(([x,z])=>[160+x*scale,84+(z-stage.lip)*scale]).join(' '),fill:'#c7ac83'});
-      text(160,64,t('caltech.stage','Stage'));
-      const pt=(angle,r)=>[160+r*Math.sin(angle),56+r*Math.cos(angle)];
-      const arc=(a,b,r)=>Array.from({length:13},(_,i)=>pt(a+(b-a)*i/12,r));
-      for(let i=-2;i<=2;i++){
-        const c=i*.265,a=c-.112,b=c+.112;
-        draw('polygon',{points:arc(a,b,112).concat(arc(b,a,170)).join(' '),fill:'#abc8df'});
-        const [x,y]=pt(c,141);
-        text(x,y+4,String([300,200,100,200,300][i+2]));
+    const flightsAt=at=>{
+      for(const f of flights){
+        draw('polygon',{points:strip(f.side*f.a,f.side*f.b,f.inner,f.outer).map(p=>at(...p)).join(' '),fill:'#78c5b4'});
       }
-      note.textContent=t('caltech.upper','Balcony seating diagram only. Stairs and access remain unverified.');
+    };
+    if(balcony){
+      const at=(x,z)=>[160+6.5*x,124+6.5*z];
+      const poly=(ps,fill)=>draw('polygon',{points:ps.map(p=>at(...p)).join(' '),fill});
+      poly(stage.outline,'#c7ac83');
+      text(160,40,t('caltech.stage','Stage'));
+      for(const r of beckmanPlans[1].rooms){
+        poly(r.visitRings?.[0]||[[r.x,r.z],[r.x+r.w,r.z],[r.x+r.w,r.z+r.d],[r.x,r.z+r.d]],r.kind==='hall'?'#e1d2b1':'#efe7d8');
+      }
+      flightsAt(at);
+      for(const r of balconyRows)poly(r.points,'#497e95');
+      text(160,255,'Control booth');
+      line([at(1.35,16),[200,255]],'#634a35',1);
+      text(204,259,'Audio','start');
+      for(const side of [-1,1])text(160+side*112,143,side<0?'West stairs':'East stairs');
+      if(player){
+        const [cx,cy]=at(...frame.position(...player));
+        if(cx>4&&cx<316&&cy>4&&cy<276)draw('circle',{cx,cy,r:4,fill:'#1747bb',stroke:'white'});
+      }
+      note.textContent='Rows AA–GG · Both stairs return to the lobby.';
       return;
     }
     const k=4.25,at=(x,z)=>[160+x*k,108+z*k];
@@ -247,6 +257,21 @@ function render(back,player){
       const u=side*portalX;
       const du=portalWidth/2*Math.cos(portalAngle),dv=side*portalWidth/2*Math.sin(portalAngle);
       line([at(u-du,portalZ+dv),at(u+du,portalZ-dv)],'#22635b',4);
+    }
+    flightsAt(at);
+    for(const q of [-1,1]){
+      rect(q*11,-15.8,8,4.32,'#d2b88d');
+      rect(q*2.57,15.15,1.71,2.28,'#927560');
+      line([at(q*17,-6.8),at(q*17,-5.2)],'#22635b',2);
+    }
+    rect(0,15.15,3.06,2.28,'#927560');
+    line([at(0,16),[196,176]],'#715646',1);
+    text(199,180,'Sound + light','start');
+    for(const {side,lo,hi,z,name} of suites){
+      rect(side*19.925,lo,2.65,hi-lo,'#cfb48b');
+      const [x,y]=at(18.6*side,z);
+      line([[x,y-2.9],[x,y+2.9]],'#22635b',2);
+      text(160+side*95,y+3,name.replace('Dressing room','Dressing'),side<0?'end':'start');
     }
     text(160,198,t('caltech.lobby','Lobby'));
     rect(0,entrance.z,entrance.neck,entrance.flare-entrance.z,'#d9cbb5');

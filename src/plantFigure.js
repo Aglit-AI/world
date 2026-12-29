@@ -11,6 +11,7 @@ const trees = new Map([
   ...gardenShrubs,
   ['Shrub',['bush','#5a9d56']], ['Flowering shrub',['bush_flowers','#86b74e']],
   ['Pine',['pine_b','#43846c']],
+  ['Amazon broadleaf tree',['tree_round_b','#457940',1.65]],
   ['Broadleaf tree',['tree_round_a','#64af62']], ['Conifer',['pine_a','#3a7954']],
   ['Coast redwood',['pine_c','#356b55',1.6]], ['Coast live oak',['tree_twisted_b','#548b5e',.66]],
 ]);

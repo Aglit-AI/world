@@ -1,5 +1,9 @@
 # World agent guide
 
+Use the [internal building coverage rubric](skills/world-district/COVERAGE.md) for every building revision. Record evidence separately for interior and exterior work. Preserve the engine's authored protection flags.
+
+**Whole-building coverage (Allen, 2026-12-28).** Build every floor, room and connection, including private, restricted, staff, service, mechanical, basement and roof spaces. Infer missing layouts from the best available evidence. Include them in playable geometry and both maps with normal room names. Keep sources, confidence and real-world access information internal. Never omit, lock, add warnings or show Estimated or Plan Only because a space is private or inferred. Public route checks are a subset of coverage. Recheck earlier public-only passes as partial. Verify gameplay and factual accuracy separately.
+
 **Always use World’s character system for every person.** This includes cyclists, scooter and motorcycle riders, drivers, passengers, pedestrians, staff and background crowds at every distance. Use the shared character rig, face, wardrobe and animation pipeline in `src/anime/` and `src/player.js`. Follow the character-design skill. Never bake a person into vehicle or scenery geometry, assemble a blocky or Minecraft-style figure, or substitute a mannequin, sprite or custom low-detail human, even temporarily. For performance, use the character system’s own detail levels, pool characters or show fewer people. Attach people to the actual moving seat or saddle and check hands, feet, posture and window visibility in play.
 
 World is an original open-world action RPG in the browser: plain JavaScript modules, three.js, no build step.
@@ -12,7 +16,7 @@ Every new chat must read the [World district skill](skills/world-district/SKILL.
 - One artist owns one canonical JavaScript source file per building for the exterior and all interiors. Share each permanent opening, glass assembly, floor, map and contact. Consolidate touched legacy code into the existing building module as work proceeds. For new visit modules follow [canonical file names](skills/world-district/SKILL.md#canonical-file-names). Each artist saves a small renderable change early, even if the rest of the site must wait. One assigned writer integrates each shared path.
 - Finish the building first. Use the building prompt in skills/world-district/ONE-SHOT.md for every site, including older assignments. Preserve existing people and wildlife. Defer new character lore, animal encounters and clothing until the building passes its live walkthrough. The second pass uses the same site ID, artist chat, evidence and built geometry. Track building and lore completion separately. A site remains unfinished until both pass.
 - Check Google Images, Google Maps photos, Google 3D, Street View and available LiDAR before modeling. Record dated sources. Inspect exact-site photos and actual floor plans for each level where available. Mark missing evidence and estimates.
-- Build one continuous playable place. Align grounds, exterior, openings, public interiors, circulation, collision, interactions and maps in one coordinate system.
+- Build one continuous playable place. Align grounds, exterior, openings, all interiors, circulation, collision, interactions and maps in one coordinate system.
 - Recheck concurrent edits and save complete files atomically. Never truncate a live file or publish a partial write.
 - Report source checks, served Dev revision, visual comparison, gameplay walkthrough and independent review separately. Mark unobserved checks UNKNOWN.
 

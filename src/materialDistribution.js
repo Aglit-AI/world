@@ -1,3 +1,4 @@
+import {summitSamples} from './berkeley/summitSites.js';
 import { inArea } from './wildlife/distribution.js';
 
 // The file declares the ID order. Three mask words cover up to 96 materials.
@@ -75,7 +76,11 @@ export function samplesAt(lat,lon){
 // One compact projected layer on demand. Never make a DOM node per mine.
 export async function locations(id,point){
   await loadSites();
+  const summit=summitSamples.filter(s=>s.id===id).map(({lat,lon,place})=>({
+    lat,lon,name:place,zoom:18,d:(lat-point.lat)**2+((lon-point.lon)*Math.cos(lat*Math.PI/180))**2
+  })).sort((a,b)=>a.d-b.d);
   const index=ids.indexOf(id),radius=sampleRadius(id);
+  if(index<0&&summit.length)return {points:[],nearest:[],summit};
   if(index<0)throw Error('Missing material '+id);
   const word=2+(index>>>5),bit=1<<(index&31),points=[],nearest=[];
   for(let i=0;i<sites.length;i+=stride){
@@ -97,5 +102,5 @@ export async function locations(id,point){
     nearest.sort((a,b)=>a.d-b.d);
     if(nearest.length>12)nearest.pop();
   }
-  return {points,nearest};
+  return {points,nearest,summit};
 }

@@ -1,5 +1,9 @@
+import {machuPicchu} from './machuPicchu.js';
+import {neighbors as monumentNeighbors,monumentPlan} from './monumentPlans.js';
 import {worldLabel} from '../submaps/circulation.js';
 import {emit} from '../core.js';
+import {places as taiwanPlaces} from './tierZeroTaiwan.js';
+import {places as amazonPlaces} from './tierZeroAmazon.js';
 import {reviewedPlaces,artistPlaces} from './tierZeroPlaces.js';
 import {mapNav,mapTrip,mapBrowse} from '../mapControls.js';
 import {diveSites,divePin} from './dives/sites.js';
@@ -8,7 +12,7 @@ import { observationLayer } from '../sightingMap.js';
 import {distanceKm,shortDistance} from '../distance.js';
 import {t, htmlText as msg, number as formatNumber} from '../i18n.js';
 import {artDirectory,browseArt,searchArt,asDestination,localArtBatches} from './artLibrary.js';
-import {fold,landmarks,worldwide,authored,songMatches} from './search.js';
+import {fold,landmarks,worldwide,authored,songMatches,shibuya} from './search.js';
 import {coveragePanel} from './coverage.js';
 import {siteLabel,siteBanner,region as localityRegion,placeParts,shortPlace} from '../locality.js';
 import {detailedAreas} from './detailedAreas.js';
@@ -157,24 +161,6 @@ function streetTile(level,i,j){
   return img;
 }
 
-// Same street zoom and URLs as Maps. Keep the pin fixed at the exact
-// geographic centre, even when the player panned the atlas before travel.
-export function arrivalTiles(lat,lon){
-  const layer=document.createElement('div');
-  layer.className='arrival-tiles';
-  layer.setAttribute('aria-hidden','true');
-  const level=16,count=2**level;
-  const [x,y]=project(lat,lon).map(n=>n*count);
-  for(let i=Math.floor(x-1);i<x+1;i++)for(let j=Math.floor(y-1);j<y+1;j++){
-    if(j<0||j>=count)continue;
-    const img=streetTile(level,i,j);
-    img.style.left=(i-x+1)*50+'%';
-    img.style.top=(j-y+1)*50+'%';
-    img.onerror=()=>img.remove();
-    layer.append(img);
-  }
-  return layer;
-}
 function project(lat,lon){
   const a=Math.max(-85,Math.min(85,lat));
   return [(lon+180)/360,(1-Math.asinh(Math.tan(a*rad))/Math.PI)/2];
@@ -215,7 +201,86 @@ const wangResidence=authored.find(p=>p.siteId==='huzhou-qiusong');
 // Southeast public approach. Keep the full pair clear of the avatar.
 // Country and city queries use the same walk as Popular, not a centroid.
 const pyongyangQuery=key=>/^(north korea|dprk|pyongyang( north korea)?|north korea pyongyang|mansudae( grand monument)?|평양|만수대|조선민주주의인민공화국)$/.test(key);
+// Match the Dev-only visit loader in streets.js. Each camera is outdoors.
+// Use the same stop for Popular, Travel for me and landmark searches.
+const monumentWalks=typeof document!=='undefined'&&document.getElementById('dev-version')?[
+  ['athens',walk('athens-hephaisteion','Athens · Temple of Hephaestus',[37.97557275,23.7216223],[37.975604,23.7214117],-.138),'hephaisteion theseion agora athens greece ναός ηφαίστου αθήνα'],
+  ['chichen-itza',walk('chichen-itza-castillo','Chichén Itzá · El Castillo',[20.68368,-88.56886],[20.6829916,-88.5686418],-.155),'kukulcan kukulkan temple of kukulcan yucatan pyramid mexico'],
+  ['delhi',walk('delhi-qutb-minar','Delhi · Qutb Minar',[28.5238056,77.1850791],[28.52441673,77.1854509],-.362),'qutub minar qutab new delhi india क़ुतुब मीनार'],
+]:[];
+const companionWalks=new Map();
+for(const [,stop] of monumentWalks){
+  const other=walk(...monumentNeighbors[stop.areaId]);
+  companionWalks.set(stop.areaId,other);
+  companionWalks.set(other.areaId,stop);
+}
+// Independently selectable stops beyond the city anchor. Keep each published
+// route ID stable when the list is shuffled or a neighboring site is added.
+const districtStops=monumentWalks.length?[
+  ["visit-q2094507","Athens · Monument of the Eponymous Heroes",[37.97494283,23.72245671],[37.97507462,23.72239153],0.16,[["G",[[-2.22,-11.34,4.44,11.34,"North precinct"],[-2.22,0,4.44,11.34,"South precinct"]]]],"visit-q2405583"],
+  ["visit-q2405583","Athens · Temple of Ares",[37.97534852,23.72290401],[37.9755307,23.72274879],0.15,[["G",[[-18.07,-8.295,36.14,16.59,"Peristyle"],[-8.15,-3.77,13.73,7.54,"Cella"],[5.58,-3.77,6.22,7.54,"East porch"],[-12.47,-3.77,4.32,7.54,"West porch"]]]],"visit-q2872376"],
+  ["visit-q2872376","Athens · Altar of the Twelve Gods",[37.975687,23.722833],[37.9758,23.7228],0.21,[["G",[[-3,-2.1,7,3.3,"Enclosure sill"],[-0.6,1.45,1.2,0.58,"Inscribed base"]]]],"visit-q2094507"],
+  ["visit-q24204674","Athens · Southeast Temple",[37.974157,23.724194],[37.97402683,23.72423108],-0.15,[["G",[[-6.1,-10.3,12.2,6.5,"Pronaos"],[-5.6,-3.8,11.2,14.1,"Cella"]]]],"visit-q1349784"],
+  ["visit-q1349784","Athens · City Eleusinion",[37.973596,23.724661],[37.973557,23.724868],-0.14,[["G",[[-11.9,-21.7,9.4,12.3,"North enclosure"],[-11.9,-6.3,4,5.5,"Propylon"],[-7.9,-6.3,10.9,11.9,"Temple"],[-7.9,5.6,10.9,6.5,"Temple porch"],[3,-6.3,9.3,18.4,"Votive terrace"],[-11.9,12.1,23.7,17.8,"Sacred court"],[-9.1,29.9,20.9,7.4,"South stoa"]]]],"visit-q24204674"],
+  ["visit-q2253987","Chichén Itzá · El Caracol",[20.67937344,-88.57114078],[20.67929991,-88.5709335],-0.17,[["Plataforma",[[-36,-29,82,52,"Explanada"]]],["Galerías",[[-12,-12,24,24,"Terraza"],[-7.6,-7.6,15.2,15.2,"Galería exterior","round"],[-4.74,-4.74,9.48,9.48,"Galería interior","round"]]],["Observatorio",[[-2.58,-2.58,5.16,5.16,"Cámara de observación","round"]]]],"visit-w49475779"],
+  ["visit-w49475779","Chichén Itzá · Templo de los Tableros Esculpidos",[20.67867791,-88.57081866],[20.6785488,-88.57053278],-0.1,[["Columnata",[[-8.2,-3,16.4,10.5,"Sala de columnas"],[-4.3,7.5,8.6,2.4,"Pasaje abovedado"]]],["Plataforma",[[-8.5,-3,17,9.9,"Azotea"],[-3.3,6.9,6.6,3.1,"Escalinata"]]],["Templo",[[-6.25,-16.6,12.5,4,"Santuario"],[-6.25,-12,12.5,3.9,"Pórtico"],[-8.5,-8.1,17,5.1,"Atrio"]]]],"visit-q2253987"],
+  ["visit-q2891038","Athens · Altar of Zeus Agoraios",[37.975128,23.722623],[37.9751425,23.7225123],.19,[["G",[[-4.57,-2.28,8.25,4.56,"Altar platform"],[3.68,-1.85,.94,3.7,"Marble steps"]]]],"visit-q739798"],
+  ["visit-w49475770","Chichén Itzá · Tzompantli",[20.684235,-88.569087],[20.6843158,-88.5693466],-0.05,[["Plataforma",[[-12.5,-28.3,12,56,"Muro de los cráneos"],[-0.5,-8.2,11.2,17,"Terraza oriental"],[10.7,-3.4,2.8,7.4,"Escalinata"]]]],"visit-w49475773"],
+  ["visit-w49475773","Chichén Itzá · Plataforma de las Águilas y los Jaguares",[20.683919,-88.569292],[20.6840415,-88.5693274],-0.055,[["Plataforma",[[-4.35,-4.32,8.7,8.64,"Terraza"],[-2.1,4.32,4.2,1.85,"Sur"],[-2.1,-6.17,4.2,1.85,"Norte"],[4.35,-2.1,1.85,4.2,"Este"],[-6.2,-2.1,1.85,4.2,"Oeste"]]]],"visit-w49475770"],
+  ["visit-w49475767","Chichén Itzá · Plataforma de Venus",[20.683828,-88.568262],[20.6839904,-88.5683126],-0.065,[["Plataforma",[[-7.3,-8,14.6,16,"Terraza"],[-3.55,8,7.1,2.74,"Sur"],[-3.55,-10.74,7.1,2.74,"Norte"],[7.3,-3.55,2.74,7.1,"Este"],[-10.04,-3.55,2.74,7.1,"Oeste"]]]],"visit-w49475773"],
+  ["visit-q2597058","Chichén Itzá · Cenote Sagrado",[20.687415,-88.56773],[20.6877252,-88.5677175],0.18,[["Mirador",[[-5,23,10,8,"Mirador del cenote"]]]],"visit-w1534654181"],
+  ["visit-w1534654181","Chichén Itzá · Gran Museo de Chichén Itzá",[20.689881,-88.568309],[20.689933,-88.5685179],-0.08,[["Planta baja",[[39,-23,21,38,"Vestíbulo"],[39,-38,21,15,"Sala multimedia"],[-67,-38,13,25.5,"Talleres"],[-54,-38,12,25.5,"Depósito"],[-42,-38,12,25.5,"Administración"],[21,3,18,12,"Sanitarios"],[-8,15,29,13,"Sala interactiva"],[-30,-38,17.25,13.67,"Intercambio"],[-12.75,-38,17.25,13.67,"Cerámica"],[4.5,-38,17.25,13.67,"Flora y fauna"],[21.75,-38,17.25,13.67,"Bienvenida"],[-30,-24.33,17.25,13.67,"Cenote Sagrado"],[-12.75,-24.33,17.25,13.67,"Cosmovisión"],[4.5,-24.33,17.25,13.67,"Escritura"],[21.75,-24.33,17.25,13.67,"Juego de Pelota"],[-30,-10.66,17.25,13.67,"Astronomía"],[-12.75,-10.66,17.25,13.67,"Arquitectura"],[4.5,-10.66,17.25,13.67,"Desarrollo urbano"],[21.75,-10.66,17.25,13.67,"Pintura mural"],[-30,3,22,3.5,"Producción"],[-8,3,29,12,"Galería sur"]]]],"visit-q2597058"],
+  ["visit-q62915972","Delhi · Alai Minar",[28.52554,77.185375],[28.5258006,77.1853476],-0.33,[["G",[[-14.5,-14.5,29,29,"South entrance","round"],[-1.3,5.5,2.6,2.6,"Landing","round"]]],["L1",[[-10.5,-10.5,21,21,"Spiral ramp","round"],[-1.3,5.5,2.6,2.6,"Landing","round"]]],["L2",[[-10.5,-10.5,21,21,"Spiral ramp","round"],[-1.3,5.5,2.6,2.6,"Landing","round"]]],["L3",[[-10.5,-10.5,21,21,"Spiral ramp","round"],[-1.3,5.5,2.6,2.6,"Landing","round"]]],["Crown",[[-10.5,-10.5,21,21,"Crown","round"]]]],"visit-q65065419"],
+  ["visit-q65065419","Delhi · Tomb of Imam Zamin",[28.524073,77.185892],[28.5242006,77.1858815],-0.3,[["G",[[-3.8,-3.8,7.6,7.6,"Tomb chamber"]]]],"visit-n11773168183"],
+  ["visit-w1267633671","Delhi · Smith’s Folly",[28.523992,77.186467],[28.5239795,77.1865605],-0.25,[["G",[[-3.2,-3.2,6.4,6.4,"Cupola","round"]]]],"visit-n11773168183"],
+  ["visit-n11773168183","Delhi · Sanderson’s Sundial",[28.524186,77.186356],[28.5242267,77.1863566],0.03,[["G",[[-2,-2,4,4,"Sundial garden"]]]],"visit-w1267633671"],
+  ["visit-w601731295","Delhi · Tomb of Mohammad Quli Khan",[28.522508,77.187299],[28.5224743,77.1869714],-0.15,[["G",[[-15.4,-15.4,30.8,30.8,"Garden terrace","octagon"],[-3.15,-3.15,6.3,6.3,"Tomb chamber"]]],["B1",[[-3.15,-3.15,6.3,6.3,"Burial chamber"],[-1.21,-15.24,2.42,12.1,"North passage"]]],["T",[[-7,-7,14,14,"Upper terrace","octagon"]]]],"visit-w1267633671"],
+  ["visit-q9087412","Athens · Tholos",[37.9748722,23.7222043],[37.9748722,23.7219393],0.09,[["G",[[-9.3,-9.3,18.6,18.6,"Dining hall","round"]]]],"visit-q751024"],
+  ["visit-q751024","Athens · New Bouleuterion",[37.975012,23.721996],[37.9751399,23.7218226],0.09,[["G",[[-8.48,-13.67,14.1,27.34,"Council chamber"],[5.62,-13.67,2.87,27.34,"Porch"]]]],"visit-q739798"],
+  ["visit-q739798","Athens · Metroon",[37.975216,23.722357],[37.975216,23.722092],0.09,[["G",[[-16.66,-20,25.7,14.65,"North hall"],[-10.6,-5.35,19.64,11.25,"Sanctuary"],[-8.94,5.9,17.98,7.1,"Archive"],[-8.94,13,17.98,7.4,"South room"],[9.04,-20,4.72,40.4,"Colonnade"]]]],"visit-q751024"],
+  ["visit-q3142437","Athens · Temple of Apollo Patroos",[37.975557,23.722389],[37.975557,23.722124],0.09,[["G",[[-8.71,-2.4,12.41,10.11,"Cella"],[-8.71,-7.7,12.41,5.3,"North chamber"],[3.7,-7.7,5.01,15.41,"Porch"]]]],"visit-q331355"],
+  ["visit-q331355","Athens · Stoa of Zeus Eleutherios",[37.975796,23.722394],[37.975832,23.72214],0.09,[["G",[[0,-24.13,15.93,11.6,"North wing"],[0,-12.53,11.48,22.27,"Portico"],[0,9.74,17.07,11.34,"South wing"],[-16.66,-10.85,16.66,16.87,"West annex"]]]],"visit-q3142437"],
+  ["visit-w49475777","Chichén Itzá · El Osario",[20.6812,-88.570636],[20.6813984,-88.5708225],-0.22,[["Cueva",[[-3.1,-2.7,6.2,5.4,"Cueva funeraria"]]],["Templo",[[-4.1,-3.5,8.2,5.4,"Santuario"],[-4.1,1.9,8.2,2.1,"Pórtico"]]]],"visit-w413209133"],
+  ["visit-w49475787","Chichén Itzá · Casa Colorada (Chichanchob)",[20.68018825,-88.57173861],[20.6801538,-88.5715306],-0.2,[["Terraza",[[-11.25,3.4,22.5,3.9,"Terraza"]]],["Chichanchob",[[-7.35,0.1,14.7,2.7,"Vestíbulo"],[-7.35,-3.3,4.5,2.85,"Cámara poniente"],[-2.32,-3.3,4.64,2.85,"Cámara central"],[2.85,-3.3,4.5,2.85,"Cámara oriente"]]]],"visit-w49475786"],
+  ["visit-w49475786","Chichén Itzá · Casa del Venado",[20.68034121,-88.57205839],[20.6805251,-88.5720134],-0.19,[["Casa del Venado",[[-6.35,0.05,12.7,2.35,"Vestíbulo"],[-6.35,-3,3.85,2.55,"Cámara occidental"],[-1.96,-3,3.92,2.55,"Cámara central"],[2.5,-3,3.85,2.55,"Cámara oriental"]]]],"visit-w49475787"],
+  ["visit-w413209131","Chichén Itzá · Plataforma de Venus del Osario",[20.68117091,-88.57044334],[20.6812529,-88.5704041],-0.03,[["Plataforma de Venus",[[-3.27,-3.18,6.54,6.36,"Plataforma"]]]],"visit-w413209133"],
+  ["visit-w413209133","Chichén Itzá · Plataforma Redonda",[20.68122111,-88.57055054],[20.6813031,-88.5705113],0.06,[["Plataforma Redonda",[[-4.36,-4.36,8.72,8.72,"Patio circular","round"]]]],"visit-w413209131"],
+  ["visit-q2747176","Athens · South Stoa I",[37.97419,23.72359],[37.974046,23.72341],0.1,[["G",[[-5.06,-5.22,5.06,5.22,"Dining room 1"],[-10.12,-5.22,5.06,5.22,"Dining room 2"],[-15.18,-5.22,5.06,5.22,"Dining room 3"],[-20.24,-5.22,5.06,5.22,"Dining room 4"],[-25.3,-5.22,5.06,5.22,"Dining room 5"],[-30.36,-5.22,5.06,5.22,"Dining room 6"],[-35.42,-5.22,5.06,5.22,"Dining room 7"],[-40.48,-5.22,5.06,5.22,"Dining room 8"],[-45.54,-5.22,5.06,5.22,"Dining room 9"],[-50.6,-5.22,5.06,5.22,"Dining room 10"],[-55.66,-5.22,5.06,5.22,"Dining room 11"],[-60.72,-5.22,5.06,5.22,"Dining room 12"],[-65.78,-4.36,5.06,4.36,"Dining room 13"],[-70.84,-3.25,5.06,3.25,"Dining room 14"],[-75.9,-2.13,5.06,2.13,"Dining room 15"],[-24.4,-13.48,24.4,8.25,"East colonnade"],[-38,-10.52,13.6,5.3,"Central colonnade"],[-55,-6.78,17,1.56,"West colonnade"]]]],"visit-w145662890"],
+  ["visit-w145662890","Athens · Southeast Fountain House",[37.974072,23.723793],[37.97397985,23.72378835],0.1,[["G",[[-9,-3,4.35,6,"West basin"],[-4.65,-3,9.3,6,"Drawing hall"],[4.65,-3,4.35,6,"East chamber"]]]],"visit-q3321024"],
+  ["visit-q24204680","Athens · East Building",[37.97432,23.72353],[37.9743319,23.72376695],0.1,[["G",[[0,-20.5,6.26,41,"East hall"],[-6.26,-20.5,6.26,8.1,"North room"],[-6.26,-12.4,6.26,8.15,"Second room"],[-6.26,-4.25,6.26,8.5,"Central stair"],[-6.26,4.25,6.26,8.15,"Exedra"],[-6.26,12.4,6.26,8.1,"Water room"]]]],"visit-w145662890"],
+  ["visit-q5727966","Athens · Library of Pantainos",[37.974465,23.724064],[37.9744202,23.7243891],0.1,[["G",[[-6.75,-9.3,13.5,20,"Marble courtyard"],[6.75,-8.9,13.45,11.45,"Reading room"],[-12,-9.3,5.25,10.3,"West entrance"],[-15.4,-13.72,8.65,4.42,"West workshop"],[-6.75,-15.65,12.7,6.35,"North stoa"],[6,-14.46,12.4,5.25,"North shops"],[18.4,-12.4,9.05,3.18,"East shops"],[27.46,-9.49,45.48,3.88,"Street colonnade"],[-4,10.7,8,4.55,"South gallery"]]]],"visit-q3321024"],
+  ["visit-q3321024","Athens · Athenian Mint",[37.97399,23.724145],[37.97394235,23.723996],0.1,[["G",[[-7.6,-6.4,5.5,5.85,"West workroom"],[-7.6,-0.55,5.5,6.95,"Bronze workshop"],[-2.1,-6.4,9.7,12.8,"Mint courtyard"]]]],"visit-w145662890"],
+  ["visit-w818709479","Delhi · Alauddin Khalji’s Tomb and Madrasa",[28.52435,77.184523],[28.52393,77.184523],-0.13,[["G",[[-9.7,-31,36,35,"College court"],[-12.25,8,10.7,12,"West chamber"],[-1.55,8,13.6,12,"Alauddin Khalji’s tomb"],[12.05,8,10.7,12,"East chamber"],[-16.4,20,42.8,7.6,"South passage"],[-17.3,-31,7.6,5,"Madrasa cells"],[-17.3,-26,7.6,5,"Madrasa cells"],[-17.3,-21,7.6,5,"Madrasa cells"],[-17.3,-16,7.6,5,"Madrasa cells"],[-17.3,-11,7.6,5,"Madrasa cells"],[-17.3,-6,7.6,5,"Madrasa cells"],[-17.3,-1,7.6,5,"Madrasa cells"]]]],"visit-q4150017"],
+  ["visit-q4150017","Delhi · Adham Khan’s Tomb",[28.522839,77.182156],[28.5230665,77.1819549],-0.22,[["G",[[-16,-16,32,32,"Verandah","octagon"],[-6.65,-6.65,13.3,13.3,"Tomb chamber","octagon"]]]],"visit-w818709479"],
+  ["visit-q6123216","Delhi · Jahaz Mahal",[28.514323,77.178732],[28.5142994,77.1785243],-0.2,[["G",[[-11,-12.7,22,4.5,"North gallery"],[-11,8.2,22,4.5,"South gallery"],[6,-8.2,5,16.4,"East gallery"],[-11,-8.2,17,16.4,"Court"],[6,-2,5,4,"East gate"],[-11,-2,3,4,"West prayer niche"]]],["T",[[-11,-12.7,22,4.44,"North terrace"],[-11,8.26,22,4.44,"South terrace"],[5.86,-8.26,5.14,16.52,"East terrace"],[-11,-8.26,4,10.41,"West pavilion"]]]],"visit-w1594542672"],
+  ["visit-w1594542670","Delhi · Shamsi Talab Pavilion",[28.513189,77.176811],[28.513232,77.176992],-0.1,[["G",[[-2.28,-7.56,15.12,15.12,"Lake terrace"],[2.28,-3,6,6,"Pavilion"],[-8.62,-1.14,6.34,2.28,"Causeway"]]]],"visit-q6123216"],
+  ["visit-w1594542672","Delhi · Mughal Jharna",[28.513252,77.179288],[28.513499,77.179168],0.14,[["G",[[-15.9,-22.8,33.8,34.5,"Water garden"],[-15,-21.4,16,5.65,"North pavilion"],[2.5,-2.9,9,5.55,"Baradari"],[17.86,-22.4,13.85,29,"East garden"]]]],"visit-q6123216"]
+].map(([id,name,loc,look,pitch,roomLayout,next])=>({...walk(id,name,loc,look,pitch),roomLayout,next})):[];
+for(const stop of districtStops)companionWalks.set(stop.areaId,districtStops.find(other=>other.areaId===stop.next));
+// Keep Akihabara as the Tokyo city start. Search already has the crossing.
+const crossing=routeWalk(shibuya.siteId,shibuya.name,shibuya);
+const extraVisits=monumentWalks.length?[
+  ...districtStops,
+  ...monumentWalks.map(([,stop])=>{
+    const site=companionWalks.get(stop.areaId);
+    return {...site,name:stop.name.split(' · ')[0]+' · '+site.name};
+  }),
+  walk('delhi-iltutmish','Delhi · Tomb of Iltutmish',[28.525202,77.184790],[28.5251747,77.1845557],-.18),
+  walk('itza-court','Chichén Itzá · Great Ball Court',[20.6840687495,-88.5701866966],[20.685062486,-88.569884942],-.055),
+  walk('delhi-quwwat','Delhi · Quwwat-ul-Islam',[28.524771,77.185205],[28.524741,77.184876],-.16),
+  walk('itza-tables','Chichén Itzá · Temple of the Great Tables',[20.683643,-88.56751],[20.683559,-88.567142],-.135),
+  walk('monteriggioni-assunta','Monteriggioni · Santa Maria Assunta',[43.389923,11.223438],[43.39005765,11.2235983],-.19),
+  walk('san-gimignano-collegiata','San Gimignano · Collegiata',[43.467738,11.043237],[43.4678131,11.04293975],-.21),
+  walk('san-gimignano-torre','San Gimignano · Torre Grossa',[43.467865,11.042957],[43.46763,11.042923],-.5)
+]:[];
+for(const [id,other] of [['delhi-iltutmish','delhi-quwwat'],['itza-court','itza-warriors'],['delhi-quwwat','delhi-alai'],['itza-tables','itza-warriors'],['san-gimignano-collegiata','san-gimignano-torre'],['san-gimignano-torre','san-gimignano-collegiata'],['monteriggioni-assunta','san-gimignano-collegiata']]){
+  const stop=extraVisits.find(p=>p.areaId===other);
+  if(stop)companionWalks.set(id,stop);
+}
 const areaWalks=[
+  ...taiwanPlaces.map(stop=>[stop.city,stop]),
+  ['machu-picchu',routeWalk(machuPicchu.siteId,machuPicchu.name,machuPicchu)],
+  ...monumentWalks,
   ['pyongyang',mansudaeWalk],
   // North footway on the Day 1 side. Look south-southeast across the
   // two foreground domes. Keep the independent street-address search.
@@ -469,7 +534,9 @@ for(const [city,id,name,loc,look,pitch] of [
 // Reuse the precise public viewpoints for coordinate links. Don't draw
 // from the shuffled collection or affect the current Lucky deck.
 export function popularViewAt(loc){
+  if(metres(crossing.loc,loc)<.2)return crossing;
   for(const stop of cityCenters.values())if(metres(stop.loc,loc)<.2)return stop;
+  for(const stop of extraVisits)if(metres(stop.loc,loc)<.2)return stop;
   if(metres(howard.loc,loc)<.2)return howard;
   for(const stop of recentWalks)if(metres(stop.loc,loc)<.2)return stop;
   return destinations.find(p=>p.view?.streetView&&metres(p.loc,loc)<.2)??null;
@@ -482,7 +549,7 @@ function popularOrder(){
   const take=keys=>keys.map(key=>cityCenters.get(key)).filter(Boolean);
   const pinned=take(popularPinsByCity),featured=take(showcaseCities);
   const reserved=new Set([...pinned,...featured]);
-  const others=[...cityCenters.values()].filter(stop=>!reserved.has(stop));
+  const others=[...cityCenters.values(),crossing,...extraVisits,...amazonPlaces].filter(stop=>!reserved.has(stop));
   if(howard&&![...cityCenters.values()].some(p=>p.areaId===howard.areaId))others.push(howard);
   // Shuffle each pool once. Page turns reuse the same routes and cameras.
   for(const pool of [featured,others]){
@@ -973,11 +1040,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
       placeText(item,refresh);
       refresh();
     });
-    if(item.draftFloor||item===station){
-      const badge=document.createElement('small');
-      badge.textContent=item.outdoor?(item.view?.art?t('floor.art','Art'):t('floor.outdoors','Outdoors'))+' · '+t('map.draft','Draft'):t('map.draft','Draft');
-      button.append(badge);
-    }else if(Number.isFinite(item.d)){
+    if(Number.isFinite(item.d)){
       const label=document.createElement('small');
       label.textContent=distanceKm(item.d/1000);
       button.append(label);
@@ -1038,6 +1101,14 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     title.textContent=label;title.title=label;report.hidden=!label;
     travel.setAttribute('aria-label',t('map.to','Travel to {name}',{name:label}));
     trip.hidden=false;draw();showArea(item);
+    const neighbor=companionWalks.get(item.areaId);
+    if(neighbor){
+      pages.hidden=true;
+      status.textContent='';
+      const panel=monumentPlan(item,option(neighbor),()=>browse(true));
+      list.replaceChildren(panel);
+      list.scrollTop=0;$('.map-side').scrollTop=0;
+    }
     placeText(item,()=>{
       if(selected!==item||!view.isConnected||trip.hidden)return;
       const name=worldLabel(pinLabel(item));
@@ -1260,6 +1331,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
       // Keep the existing gallery or directory action for duplicate routes.
       // Different venues sharing an entrance remain separately selectable.
       const at=searchPlaces.findIndex(p=>sameArrival(p,item));
+      if(row.searchTerms)item.key+=' '+fold(row.searchTerms);
       if(at<0)searchPlaces.push(item);
       else if(searchPlaces[at].status!=='pass')searchPlaces[at]={...searchPlaces[at],...item};
     }
@@ -1589,6 +1661,15 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     const approach=suggestions.find(p=>p.view?.streetView&&p.name.endsWith(' · Pyongyang · North Korea')&&
       fold(p.name.split(' · ')[0])===key);
     const starts=cityStart?[{...cityStart,key}]:approach?[{...approach,key}]:[];
+    if(!starts.length&&key.length>=3)for(const [,stop,aliases] of monumentWalks){
+      const label=fold(stop.name),index=label+' '+fold(aliases);
+      if((label.includes(key)||words.length>1||aliases.split(' ').includes(key))&&
+         words.every(w=>index.includes(w))&&!['mexico','india','temple','new'].includes(key))
+        starts.push({...stop,key});
+    }
+    if(key.length>=3)for(const other of extraVisits){
+      if(words.every(w=>fold(other.name).includes(w)))starts.push({...other,key});
+    }
     const candidates=[...starts,...listed,...indoor,...featured,...matches.filter(i=>i.entry||i.key===key),...suggestions,
       ...matches.filter(i=>!i.entry&&i.key!==key),...songMatches(key)];
     // A campus tower is both a named building and an artwork. Keep the

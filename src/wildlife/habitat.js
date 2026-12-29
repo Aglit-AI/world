@@ -1,5 +1,14 @@
 // These are placement constraints, not additional range evidence. Never infer
 // habitat from the player's language, the name of a model, or another species.
+// Additional substrates only. The population picker still requires a
+// current record in this cell, local activity and a clear footprint.
+const snowMammals=new Set(['Ursus maritimus','Vulpes lagopus','Lepus arcticus']);
+const iceBirds=new Set(['Aptenodytes forsteri','Pygoscelis adeliae','Pygoscelis antarcticus',
+  'Pygoscelis papua','Pagophila eburnea','Pagodroma nivea']);
+export function snowSite(name){
+  if(snowMammals.has(name))return 'snow';
+  if(iceBirds.has(name))return 'iceCoast';
+}
 const land=new Set(['grass','scrub','woods','field','grounds']);
 const oceanMammal=/^(Balaenopteridae|Eschrichtiidae|Delphinidae|Phocoenidae|Otariidae|Phocidae)$/;
 const freshwaterFish=/^(Cyprinidae|Leuciscidae|Gobionidae|Nemacheilidae|Siluridae|Prochilodontidae|Channidae|Centrarchidae|Salmonidae|Percidae|Ictaluridae|Cichlidae|Catostomidae|Esocidae|Cottidae|Fundulidae|Poeciliidae|Osmeridae|Acipenseridae|Gasterosteidae|Anguillidae)$/;
@@ -55,12 +64,20 @@ export function terrain(roads,x,z){
       // Nearshore proxy until bathymetry is available. Require mapped dry ground nearby.
       for(const [dx,dz] of [[9,0],[-9,0],[0,9],[0,-9]]){
         const edge=roads.surface(x+dx,z+dz);
-        if((land.has(edge)||edge==='sand'||edge==='stone')&&!roads.fishingWater(x+dx,z+dz,true))return ['sea','shallows'];
+        if((land.has(edge)||edge==='sand'||edge==='stone'||edge==='snow')&&!roads.fishingWater(x+dx,z+dz,true))return ['sea','shallows'];
       }
       return ['sea'];
     }
     if(kind==='lake'||kind==='stream')return ['fresh'];
     return [];
+  }
+  if(surface==='snow'){
+    // Keep penguins and ice-associated seabirds by the ocean, never
+    // beside inland lakes or across the Antarctic plateau.
+    for(const [dx,dz] of [[16,0],[-16,0],[0,16],[0,-16]]){
+      if(roads.fishingWater(x+dx,z+dz,true)==='ocean')return ['snow','iceCoast'];
+    }
+    return ['snow'];
   }
   if(surface==='urban'||surface==='hard')return ['urban'];
   if(!land.has(surface)&&surface!=='sand'&&surface!=='stone')return [];

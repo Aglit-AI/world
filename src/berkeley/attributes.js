@@ -25,7 +25,8 @@ export function architecturalTags(t,prior){
   const year=parseInt(t.start_date,10)||prior?.year;
   const historic=t.historic||prior?.historic;
   const use=t.building&&t.building!=='yes'?t.building:prior?.use;
-  if(architecture||material||roofMaterial||year||historic||use)return {architecture,roofMaterial,year,historic,use,'building:material':material};
+  const number=t['addr:housenumber']||prior?.number;
+  if(architecture||material||roofMaterial||year||historic||use||number)return {number,architecture,roofMaterial,year,historic,use,'building:material':material};
 }
 
 // Use the first recognized value in a compound tag. An explicit paint

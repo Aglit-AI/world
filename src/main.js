@@ -102,11 +102,13 @@ const failed = Object.create(null);
 let measuring=null;
 function guard(name, fn, arg) {
   const profile=measuring,start=profile?performance.now():0;
+  if(profile&&name==='real world')profile.beginWorld(start);
   try { fn(arg); } catch (err) {
     if (!failed[name]) { failed[name] = true; stability.exception(err); console.error('[main] ' + name + ' failed:', err); }
   }
   if(profile){
-    const ms=performance.now()-start;
+    const end=performance.now(),ms=end-start;
+    if(name==='real world')profile.finishWorld(end);
     profile.guarded+=ms;
     if(name==='render')profile.render+=ms;
     else if(name==='ui')profile.ui+=ms;
@@ -505,6 +507,7 @@ function loop(t) {
     measuring.contactMs=0;
     measuring.titlePrep=measuring.titleFacades=measuring.titleGround=0;
     measuring.roadSlices.fill(0);
+    measuring.worldParts.clear();
     measuring.timingArrivals=true;
   }
   frame(raw > 0.5 ? 1 / 60 : raw);
@@ -535,6 +538,16 @@ const reviewMeter=guestQA&&sessionQuery.get('meter')==='1'?(()=>{
   let roadClock=0;
   sample.beginRoad=t=>{roadClock=t};
   sample.endRoad=(i,t=performance.now())=>{slices[i]+=t-roadClock;roadClock=t};
+  // Partition the exact guard interval, including early returns and the tail.
+  // Only fixed code labels and elapsed times survive until the next frame.
+  const worldParts=sample.worldParts=new Map();
+  let phase,stamp;
+  function worldMark(next,t=performance.now()){
+    worldParts.set(phase,(worldParts.get(phase)||0)+t-stamp);
+    stamp=t;phase=next;
+  }
+  sample.beginWorld=t=>{phase='entry';stamp=t;sample.worldMark=worldMark};
+  sample.finishWorld=t=>{worldMark(null,t);sample.worldMark=null};
   G.sys.guestFrameCosts=sample;
   let since=0,count=0,work=0,peak=0,npc=0,builds=0,detail='';
   let trafficTotal=0,trafficPeak=0,contactTotal=0,contactPeak=0;
@@ -555,6 +568,15 @@ const reviewMeter=guestQA&&sessionQuery.get('meter')==='1'?(()=>{
         +' · all index '+sample.indexMs.toFixed(1)+' ('+sample.indexRuns+' builds)';
       if(sample.titlePrep+sample.titleFacades+sample.titleGround>0){
         detail+='\nLogin ms · prep '+Math.round(sample.titlePrep)+' · facades '+Math.round(sample.titleFacades)+' · ground '+Math.round(sample.titleGround);
+      }
+      if(worldParts.size){
+        const ranked=[...worldParts].sort((a,b)=>b[1]-a[1]);
+        const total=ranked.reduce((sum,p)=>sum+p[1],0);
+        const top=ranked.slice(0,4).filter(p=>p[1]>=.1);
+        const rest=total-top.reduce((sum,p)=>sum+p[1],0);
+        detail+='\nWorld peak frame '+total.toFixed(1)+' ms'+top
+          .map(([label,ms])=>' · '+label+' '+ms.toFixed(1)).join('')
+          +' · rest '+Math.max(0,rest).toFixed(1);
       }
       if(sample.roadMs>0){
         const parts=queueNames.map((_,i)=>slices[i?roadNames.length+i-1:6]);

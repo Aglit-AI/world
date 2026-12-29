@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {compactGraphics} from '../quality/index.js';
 import {windowRows} from './facades.js';
-import {palette} from './architecture.js';
+import {palette,roofPlant} from './architecture.js';
 import {VILLAGE} from '../anime/look/palette.js';
 
 // Bake four neighbouring blocks into one draw. Each block owns a range of
@@ -38,7 +38,7 @@ const frames=[VILLAGE.roof[0],VILLAGE.roof2[0],VILLAGE.roof3[0],'#bf6456'];
 const leaf=['#529358','#387864','#669b60','#609050'];
 const tint=new T.Color();
 const turn=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(c[0]-a[0])*(b[1]-a[1]);
-function* bake(cells,ground,seedFor){
+function* bake(cells,ground,seedFor,coords){
   const xyz=[],rgb=[],bays=[],faces=[];
   function point(x,y,z,shade=1,u=0,v=0){
     bays.push(u,v);
@@ -54,7 +54,7 @@ function* bake(cells,ground,seedFor){
     if(h.size<10&&h.height<9)return;
     // Use the street shell's geographic seed once per proxy bake. Named
     // schemes use its low bits. Fallbacks use district's first random draw.
-    const seed=seedFor(h),look=palette(h,seed%4,seed);
+    const seed=seedFor(h),look=palette(h,seed%4,seed,coords);
     const style=(Math.imul(1664525,103+seed*7919)+1013904223)>>>30;
     const home=!h.lift&&!h.kind&&(!h.design||h.design==='compact')&&h.height<=13&&h.size<450&&!h.outlets?.length;
     const shrine=h.kind==='place_of_worship';
@@ -78,6 +78,21 @@ function* bake(cells,ground,seedFor){
       for(const ring of rings)for(const p of ring)point(p.x,top,p.y);
       for(const [a,b,c] of triangles)faces.push(start+a,start+c,start+b);
     }
+    const plant=(h.shape==='flat'||!h.pitched&&(!look.mode||look.mode==='flat'))&&roofPlant(h,seed);
+    if(plant){
+      const {x,z,w,d,h:rise,yaw,lid,side}=plant,c=Math.cos(yaw),s=Math.sin(yaw);
+      const a=xyz.length/3;
+      for(const [u,v] of [[-w,-d],[w,-d],[w,d],[-w,d]]){
+        const px=x+(c*u+s*v)/2,pz=z+(c*v-s*u)/2;
+        tint.set(side);point(px,top,pz,.72);point(px,top+rise,pz);
+        tint.set(lid);point(px,top+rise,pz);
+      }
+      for(let i=0;i<4;i++){
+        const p=a+i*3,q=a+(i+1)%4*3;
+        faces.push(p,p+1,q+1,p,q+1,q);
+      }
+      faces.push(a+2,a+8,a+5,a+2,a+11,a+8);
+    }
     tint.set(coat);
     // Match the street facade's storey rule and bay pitch. Leave solid
     // structures, raised parts and custom landmark skins to their owners.
@@ -85,8 +100,9 @@ function* bake(cells,ground,seedFor){
     const glazed=rise>=3&&h.size>=25&&!shrine&&!h.part&&!h.campusArt&&
       !['garage','garages','industrial','warehouse','shed','roof','tank'].includes(h.kind);
     const levels=glazed?windowRows(rise,h.levels||Math.round(rise/3.85)):0;
-    const ribbon=h.design==='glass'||levels>=8;
-    const pitch=ribbon?3.6:h.design==='brick'?2.85:3.45;
+    const treatment=look.districtStyle?.facade;
+    const ribbon=treatment==='ribbon'&&levels>3||treatment!=='vertical'&&(h.design==='glass'||levels>=8);
+    const pitch=treatment==='vertical'?2.65:ribbon?3.6:h.design==='brick'||treatment==='brick'?2.85:3.45;
     for(const ring of h.rim){
       const first=xyz.length/3;
       let u=0;
@@ -250,7 +266,7 @@ export function skyline(scene,ground,cell,blocks,seedFor,frame){
         const cells=collect(i,j);
         if(regrade||!matches(s.cells,cells)){
           s.cells=cells;s.rev=rev;
-          s.job=cells.length?bake(cells,ground,seedFor):null;
+          s.job=cells.length?bake(cells,ground,seedFor,frame.coords):null;
           if(!s.job){dispose(s.live);s.live=null}
         }
       }

@@ -44,17 +44,23 @@ export function aircraftLights(root){
     sizes.setX(count++,size);
   }
   function add(p,matrix,distance,time,surface,eye){
-    if(distance>6500||surface&&p.speed<2)return;
+    if(surface&&p.speed<2)return;
     transform=matrix;
     const e=matrix.elements;
     const facing=(e[12]-eye.x)*e[8]+(e[14]-eye.z)*e[10];
-    const toward=facing>distance*.72*Math.hypot(e[8],e[10]);
+    const toward=facing>.72*Math.hypot(e[12]-eye.x,e[14]-eye.z)*Math.hypot(e[8],e[10]);
     const phase=(time+p.lightDelay)%1120;
     const flash=(!surface||p.speed>30)&&phase<90;
     const size=distance<300?12:distance<1500?8:5;
     const approach=toward&&(surface?p.speed>30:p.height<3050&&p.speed>35);
     if(distance>2200){
-      if(approach||flash)point(0,0,0,1,1,.93,approach?7:5);
+      // Merge position lights at distance. The beacon brightens the
+      // same point instead of leaving airborne traffic dark between flashes.
+      // Shift along the viewing ray by one rendered body length. This
+      // clears the jet's own depth buffer, preserving terrain occlusion.
+      point(0,0,0,1,1,.93,flash?12:approach?10:distance<12000?8:7);
+      v.lerp(eye,Math.min(.1,Math.hypot(e[8],e[9],e[10])/v.distanceTo(eye)));
+      positions.setXYZ(count-1,v.x,v.y,v.z);
       return;
     }
     const light=p.size===1;

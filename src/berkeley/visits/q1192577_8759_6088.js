@@ -69,10 +69,16 @@ function church(world,local,angle,rim){
   // Same PT. Fit to the recovered shell, dimensions and swing inferred.
   room('passage','Anticamera',-17.4,-31,8,11)
   room('neri','Cappella di San Filippo Neri',-9.4,-31,4.8,5.6)
+  // SAiA109 pp 3,8–10 and PlanLegend 15. The winter sacristy is
+  // the chapel itself. Fit the connection to the clear aisle by pier 5.
+  room('francesca','Santa Francesca Romana · Sagrestia invernale',-15.9,-12,6.5,7.8)
+  Object.assign(rooms[rooms.length-1],{
+    estimated:true,confidence:'low',source:'https://www.churches-of-rome.info/CoR_Info/SAA-109/SAiA109.pdf#page=9'
+  })
   const at=(x,z)=>rooms.find(r=>x>=r.x&&x<=r.x+r.w&&z>=r.z&&z<=r.z+r.d)
-  const plan={building:id,id:'PT',floorLabel:'PT',revision:6,estimated:true,partial:true,trainingEligible:false,y:0,
+  const plan={building:id,id:'PT',floorLabel:'PT',revision:7,estimated:true,partial:true,trainingEligible:false,y:0,
     source:'https://www.churches-of-rome.info/CoR_Info/SAA-109/SAiA109.pdf#page=4',
-    rooms,doorIds:[door.id],glazingLines:[],doors:[[0,0,2.9,0],[0,-7,8,0],[-9,-16,0,8],[9,-16,0,8],[-13.3,-20,2.9,0],[-9.4,-28.2,0,2.6]],windows:[],footprints:[],furniture:[],
+    rooms,doorIds:[door.id],glazingLines:[],doors:[[0,0,2.9,0],[0,-7,8,0],[-9,-16,0,8],[9,-16,0,8],[-13.3,-20,2.9,0],[-9.4,-28.2,0,2.6],[-11.35,-12,2,0]],windows:[],footprints:[],furniture:[],
     features:[{id:id+'-exit',name:'Piazza Navona',kind:'exit',outdoors:true,publicEntry:true,x:0,z:0,to:[]},
       {id:id+'-altar',kind:'art',name:'Altare maggiore · Sacra Famiglia, Domenico Guidi',x:0,z:-23.7,to:[]}]}
   const plans=[plan]
@@ -158,7 +164,7 @@ function church(world,local,angle,rim){
     }
     for(let j=0;j<9;j++)carve((j-4)*.26,6.42+.23*Math.cos(j*1.5),.586,.67,.43,j*.27,stone)
   }
-  for(const r of rooms)box(r.x+r.w/2,-1.5,r.z+r.d/2,r.w,3,r.d,r.id==='cross'?'#ffffff':stone,false,0,r.id==='cross'?'pavement':'box')
+  for(const r of rooms)box(r.x+r.w/2,-1.5,r.z+r.d/2,r.w,3,r.d,r.id==='cross'?'#ffffff':stone,false,0,r.id==='cross'?'pavement':r.id==='francesca'?'inlay':'box')
   // Support behind the existing chancel rail. No added walk destination.
   box(0,-1.5,-26.84,8,3,3.68,stone)
   for(const k of sides){
@@ -172,6 +178,11 @@ function church(world,local,angle,rim){
         wall(-16.1,-20.2,2.6,.4,8)
         wall(-10.6,-20.2,2.4,.4,8)
         box(-13.3,6.5,-20.2,3,3,.4,stone,true)
+      }else if(k<0){
+        // Offset open stone reveal, no second pair of Neri leaves.
+        wall(-14.175,-11.8,3.65,.4,8)
+        wall(-9.875,-11.8,.95,.4,8)
+        box(-11.35,6,-11.8,2,4,.4,stone,true)
       }else wall(k*12.5,-16+sign*4.2,7,.4)
       // Paired marble shafts at the four arms
       for(const [x,z] of [[k*4.48,-16+sign*8.32],[k*8.32,-16+sign*4.48]]){
@@ -225,6 +236,85 @@ function church(world,local,angle,rim){
     lamp(k*3.7,5,-4)
     box(k*4.48,4.3,-23.96,.075,.08,.66,gold)
     lamp(k*4.48,4.3,-23.66)
+  }
+  // https://www.santagneseinagone.org/cappella-di-santa-francesca-romana/
+  // Original low relief. Saint, guardian angel and open book above
+  // the older stone baptismal basin. No lettering inferred.
+  {
+    const cx=-12.65,porphyry='#783d54',marble='#f6eee1',shadowStone='#b9a99d'
+    wall(-16.07,-7.9,.34,7.4,8)
+    wall(-9.2,-5.6,.4,2.8,8)
+    wall(cx,-4,7.18,.4,8)
+    box(cx,8.15,-8.1,6.5,.3,7.8,ivory)
+    // Box volumes describe the full altar and cabinet for contacts,
+    // the visible table stays open beneath the mensa.
+    blocks.push({x:cx,z:-4.94,w:4.04,d:1.48,y:.68,h:1.36,yaw:0})
+    const piece=(u,y,z,w,h,d,color,t=0,round=false)=>{
+      box(cx+u,y,z,w,h,d,color,false,0,round?'orb':'box').roll=t
+    }
+    const relief=(u,y,z,w,h,c,t=0)=>piece(u,y,z,w,h,.21,c,t,true)
+    function angel(u,y,z,r){
+      for(const q of sides){
+        relief(u+q*.24*r,y+.17*r,z+.05,.22*r,.79*r,ivory,-q*.49)
+        relief(u+q*.16*r,y-.14*r,z-.03,.15*r,.58*r,pale,q*.23)
+      }
+      relief(u,y,z-.07,.35*r,.65*r,marble)
+      relief(u,y+.43*r,z-.08,.25*r,.32*r,pale)
+    }
+    piece(0,.075,-4.94,4,.15,1.44,stone)
+    piece(0,1.24,-4.94,4,.2,1.44,marble)
+    piece(0,1.095,-4.94,3.87,.09,1.34,porphyry)
+    piece(0,.35,-5.06,.69,.4,.59,shadowStone)
+    piece(0,.64,-5.06,1.41,.55,.88,stone,0,true)
+    piece(0,.86,-5.06,1.48,.09,.94,pale)
+    piece(0,.912,-5.06,1.18,.02,.65,shadowStone,0,true)
+    piece(0,3.57,-4.32,2.86,4.46,.24,porphyry)
+    piece(0,3.57,-4.49,2.42,4.07,.11,shadowStone)
+    for(const q of sides){
+      piece(q*1.67,.60,-4.91,.49,.9,1.03,porphyry)
+      angel(q*1.08,.53,-5.32,.78)
+      drum(cx+q*1.62,3.52,-4.86,.47,4.36,porphyry)
+      for(const y of [1.48,5.54])piece(q*1.62,y,-4.86,.68,.28,.68,pale)
+      piece(q*1.24,3.57,-4.54,.068,4.2,.14,gold)
+      piece(q*.96,6.22,-4.8,2.1,.21,.58,porphyry,-q*.37)
+      angel(q*1.34,6.41,-4.88,.73)
+      piece(q*3.08,7.39,-7.9,.34,.26,7.4,porphyry)
+      piece(q*3.08,7.61,-7.9,.36,.18,7.4,gold)
+      piece(q*2.78,4.39,-4.38,.38,7.18,.36,stone)
+      piece(1.3+q*1.11,2.07,-11.53,.22,4.14,.14,porphyry)
+    }
+    piece(1.3,4.19,-11.53,2.56,.22,.14,stone)
+    piece(0,5.8,-4.83,4.16,.24,.85,marble)
+    angel(0,6.44,-5.02,.97)
+    relief(.24,3.13,-4.61,1.19,2.62,ivory,-.09)
+    for(let j=0;j<6;j++)relief(-.23+j*.18,2.82,-4.69,.21,1.69,j%2?pale:marble,.14-j*.04)
+    relief(.32,4.38,-4.63,.7,1.08,marble)
+    relief(.24,4.41,-4.75,.41,.61,pale)
+    relief(.70,3.69,-4.72,.32,1.14,marble,.43)
+    angel(-.72,3.39,-4.68,1.31)
+    for(const q of sides){
+      piece(-.1+q*.254,3.49,-4.91,.52,.66,.09,porphyry,-q*.12)
+      piece(-.1+q*.25,3.5,-4.97,.47,.59,.048,marble,-q*.12)
+      relief(-.1+q*.48,3.29,-5.02,.19,.26,ivory)
+    }
+    // Vestment cabinet along the south side and bench facing the altar.
+    box(-15.57,1.15,-7.82,.66,2.3,3.06,wood)
+    blocks.push({x:-15.47,z:-7.82,w:.86,d:3.06,y:1.15,h:2.3,yaw:0})
+    for(let j=0;j<4;j++){
+      const z=-8.96+j*.76
+      box(-15.21,1.15,z,.065,2.12,.71,ebony)
+      box(-15.16,1.24,z,.044,1.71,.55,wood)
+      box(-15.10,1.1,z+.19,.09,.09,.09,gold,false,0,'orb')
+    }
+    const x=-14.13,z=-10.98
+    seats.push([x,z,'francesca'])
+    box(x,.47,z,2.78,.1,.54,wood)
+    box(x,.75,z-.22,2.78,.46,.1,wood)
+    for(const q of sides)box(x+q*1.08,.21,z,.12,.42,.41,wood)
+    blocks.push({x,z,w:2.78,d:.54,y:.49,h:.98,yaw:0})
+    plan.features.push({id:id+'-fonte',kind:'art',name:'Fonte battesimale e pala marmorea',x:cx,z:-6.78,to:[]})
+    drum(cx,6.73,-8.14,.04,2.54,iron)
+    lamp(cx,5.26,-8.14)
   }
   // Keep the corridor and prayer chapel continuous. The memorial
   // stair is outside this walk. No floor or portal to the tombs.
@@ -847,11 +937,28 @@ function church(world,local,angle,rim){
       covers.set(root,rooms.map(r=>({x:r.x+r.w/2,z:r.z+r.d/2,w:r.w,t:r.d,bottom:-.26,top:r.id==='cross'?33:16})))
       const all=rows.concat(rails)
       if(steps.length)drawTreads(T,root,release)
-      for(const type of ['box','glass','orb','round','lamp','pavement']){
+      for(const type of ['box','glass','orb','round','lamp','pavement','inlay']){
         const batch=all.filter(p=>p.type===type)
         const geo=type==='orb'?new T.SphereGeometry(.5,16,12):type==='round'?new T.CylinderGeometry(.5,.5,1,24):new T.BoxGeometry()
         const mat=type==='lamp'?new T.MeshBasicMaterial():type==='glass'?
           new T.MeshPhongMaterial({transparent:true,opacity:.32,depthWrite:false,side:T.DoubleSide,forceSinglePass:true}):new T.MeshLambertMaterial()
+        if(type==='inlay'){
+          // 10 × 12 fields in 6.5 × 7.8 m. Keep the finish on the
+          // existing floor UVs, with no raised or coincident floor skins.
+          const tile=document.createElement('canvas')
+          tile.width=500;tile.height=600
+          const g=tile.getContext('2d')
+          g.fillStyle='#9c847b';g.fillRect(0,0,500,600)
+          for(let j=0;j<12;j++)for(let i=0;i<10;i++){
+            g.fillStyle=i===0||i===9||j===0||j===11?'#905b63':(i+j)%2?'#faeee6':'#e8d9c3'
+            g.fillRect(50*i+1,50*j+1,49,49)
+            g.fillStyle='#58746b'
+            g.save();g.translate(50*i,50*j);g.rotate(Math.PI/4)
+            g.fillRect(-6,-6,12,12);g.restore()
+          }
+          mat.map=new T.CanvasTexture(tile);mat.map.colorSpace=T.SRGBColorSpace
+          release.push(mat.map)
+        }
         if(type==='pavement'){
           // One 18 m square UV island. Keep the existing motif flush with
           // the walk plane without intersecting strips or raised decals.
@@ -977,7 +1084,8 @@ function church(world,local,angle,rim){
               const p=G.player?.pos
               if(!p||Math.abs(p.y-origin.y-base)>.64)return false
               const [a,b]=local(p.x-origin.x,p.z-origin.z)
-              if(waiting)return at(a,b)?.id==='passage'&&Math.abs(a-x)<=1.39&&
+              if(waiting)return at(a,b)?.id===(waiting===true?'passage':waiting)&&
+                Math.abs(a-x)<=(waiting===true?1.39:.76)&&
                 ((G.player.seat?.bench&&Math.abs(b-z)<.11)||(b-z>.72&&b-z<1.23))
               if(at(a,b)?.id!=='cross')return false
               const out=Math.sign(x)*(a-x),front=z-b

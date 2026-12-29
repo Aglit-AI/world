@@ -1,4 +1,5 @@
 import {visitEvidence} from './attributes.js';
+import {preserved} from './handmade.js';
 import {tiers} from './laser.js';
 
 // Get a small georeferenced patch for the current view. Image providers
@@ -154,7 +155,7 @@ export function ortho(frame,inside,changed){
     try{
       const patch=await patchAt(source,lat,lon,signal);
       if(job!==request||signal.aborted)return;
-      image={x,z,...patch};
+      image={x,z,source,...patch};
       revision++;changed();
     }catch{if(job===request)retry=performance.now()+20000}
     finally{clearTimeout(timer);if(job===request)job=null}
@@ -179,7 +180,7 @@ export function ortho(frame,inside,changed){
     return p&&p.l>28&&p.l<192&&p.g>p.r*1.045&&p.g>p.b*1.105;
   }
   function roof(h){
-    if(!image||h.model||h.lift&&!h.stepped||!sample(h.x,h.z))return h;
+    if(!image||preserved(h)||h.authored||h.campusArt||h.styleInfo?.spec||h.model||h.lift&&!h.stepped||!sample(h.x,h.z))return h;
     const ring=h.rim[0],within=(x,z)=>inside(x,z,ring)&&!h.rim.slice(1).some(r=>inside(x,z,r));
     let yaw=0,longest=0,radius=0;
     for(let i=0;i<ring.length;i++){
@@ -209,7 +210,10 @@ export function ortho(frame,inside,changed){
       if(panel||p.l>l*.62)fittings.push({x,z,panel,yaw});
     }
 
-    return {...h,tile,fittings,roofWarm:rgb[0]>rgb[2]*1.25&&rgb[0]>rgb[1]*1.12};
+    // Only report photographic coverage for a contribution actually used.
+    const roofEvidence=!h.tile||fittings.length?{coverageTier:2,provider:image.source,
+      samples:grid.length,scope:'roof',trainingEligible:false}:undefined;
+    return {...h,tile,fittings,roofEvidence,coverageTier:roofEvidence?.coverageTier??h.coverageTier,roofWarm:rgb[0]>rgb[2]*1.25&&rgb[0]>rgb[1]*1.12};
   }
   function plant(k,cell,trees,houses,roads,open){
     if(!image)return trees;

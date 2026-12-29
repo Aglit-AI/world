@@ -28,10 +28,11 @@ function register(key,route){
     const bus=/Metrobús|\bBRT\b/i.test(model.name);
     stock[key]=bus?{...model,bus,deck:.69}:model;
   }
-  const loop=route.loop||key==='JY';
+  // Airport ring services use separate platforms at their terminus.
+  // End there instead of drawing an artificial segment across the yard.
+  const loop=route.loop&&!route.oneDirection||key==='JY';
   for(let i=0;i<stops.length-(loop?1:0);i++){
     const doors=entrances?.[i],verified=!!doors?.length;
-    if(key.startsWith('NYC_')&&!verified)continue;
     for(const loc of verified?doors:[path[stops[i][0]]]){
       const k=cell(loc[0],loc[1]);
       if(!areas.has(k))areas.set(k,[]);
@@ -56,26 +57,24 @@ register('GGF_Sausalito',{
 export function boardPrompt(model){
   return model.ferry?t('transit.boardFerry','Board ferry'):model.bus?t('transit.boardBus','Board bus'):t('transit.boardTrain','Board train');
 }
+// One-degree buckets with overlapping edges. Derived from all registered
+// station access points, so cross-border services load on either side.
+const areasFallback=new Set();
+const regionCells={"18685":["South"],"19044":["South"],"19045":["South"],"19074":["Auckland"],"19075":["Auckland"],"19434":["Auckland"],"19921":["Latin"],"20269":["Latin"],"20490":["South"],"20491":["South"],"22888":["Africa"],"23248":["Africa"],"23892":["Latin"],"23893":["Latin"],"23896":["Latin"],"24256":["Latin"],"30166":["South"],"30167":["South"],"33043":["South"],"33044":["South"],"33401":["South"],"33761":["South"],"34664":["Latin"],"34743":["Africa"],"35498":["Africa"],"35858":["Africa"],"37360":["South"],"37740":["South"],"37741":["South"],"39132":["South"],"39320":["Latin"],"39321":["Latin"],"39492":["South"],"40613":["EastAsia"],"40614":["EastAsia"],"41266":["Africa"],"41275":["Africa"],"41341":["EastAsia"],"41499":["Americas"],"41631":["Africa"],"41635":["Africa"],"41701":["EastAsia"],"42736":["South"],"42737":["South"],"43051":["Africa"],"43411":["Africa"],"43501":["EastAsia"],"43774":["Africa"],"43775":["Africa"],"43861":["EastAsia"],"43982":["Americas"],"43983":["Americas"],"44002":["Americas"],"44003":["Americas"],"44134":["Africa"],"44341":["Americas"],"44363":["Americas"],"44375":["Americas"],"44452":["Africa"],"44453":["Africa"],"44590":["EastAsia"],"44701":["Americas"],"44702":["Americas"],"44813":["Africa"],"44955":["EastAsia"],"45230":["Africa"],"45231":["Africa"],"45315":["EastAsia"],"45319":["EastAsia"],"45543":["Africa"],"45550":["Africa"],"45666":["EastAsia"],"45667":["EastAsia"],"45777":["Muni"],"46026":["EastAsia"],"46027":["EastAsia"],"46182":["Americas"],"46183":["Americas"],"46387":["EastAsia"],"46400":["EastAsia"],"46514":["Americas"],"46515":["Americas"],"46542":["Americas"],"46543":["Americas"],"46544":["Americas"],"46736":["EastAsia"],"46867":["Americas"],"46868":["Americas"],"46904":["Americas"],"46905":["NYC","NorthRail"],"46906":["NYC","NorthRail"],"46907":["NorthRail"],"46976":["Europe"],"47008":["Africa"],"47009":["Africa"],"47096":["EastAsia"],"47227":["Americas"],"47228":["Americas"],"47252":["Americas"],"47265":["NorthRail"],"47266":["NorthRail"],"47267":["NorthRail"],"47268":["NorthRail"],"47342":["Europe"],"47352":["Europe"],"47368":["Africa"],"47369":["Africa"],"47612":["Americas"],"47628":["Americas"],"47629":["Americas"],"47841":["EastAsia"],"47980":["Americas"],"48201":["EastAsia"],"48326":["Americas"],"48656":["Americas"],"48657":["Americas"],"48686":["Americas"],"48706":["Americas"],"49377":["Americas"],"49862":["Europe"],"49876":["Europe"],"50096":["Americas"],"50097":["Americas"],"50594":["Europe"],"50939":["Europe"],"50940":["Europe"],"51313":["Europe"],"52417":["Europe"],"54204":["Helsinki"],"54205":["Helsinki"]};
 function load(region){
   if(loading.has(region))return;
   loading.set(region,true);
   import('./network'+region+'.js').then(({networks})=>{
     for(const [key,route] of Object.entries(networks))register(key,route);
   }).catch(()=>{
-    if(region==='NYC'&&builtin.NY)register('NY',builtin.NY);
-    if(region==='Europe'&&builtin.V)register('V',builtin.V);
+    setTimeout(()=>loading.delete(region),30000);
+    if(region==='NYC'&&builtin.NY&&!areasFallback.has('NY')){register('NY',builtin.NY);areasFallback.add('NY')}
+    if(region==='Europe'&&builtin.V&&!areasFallback.has('V')){register('V',builtin.V);areasFallback.add('V')}
   });
 }
 export function nearbyLines(frame,x,z,blocked){
   const [lat,lon]=frame.coords(x,z),choices=[],near=new Map();
-  if(lat>37.68&&lat<37.83&&lon> -122.54&&lon< -122.36)load("Muni");
-  if(lat>40.36&&lat<41.1&&lon> -74.35&&lon< -73.6)load('NYC');
-  if(lon< -50&&lat>18&&!(lat>40.36&&lat<41.1&&lon> -74.35&&lon< -73.6))load('Americas');
-  if(lon< -30&&lat<33)load('Latin');
-  if(lon>=-26&&lon<65&&lat>35)load('Europe');
-  if(lon>=-26&&lon<67&&lat<44)load('Africa');
-  if(lon>=74&&lat>17&&lon<155)load('EastAsia');
-  if(lon>=60&&lat<37)load('South');
+  for(const region of regionCells[(Math.floor(lat)+90)*360+Math.floor(lon)+180]||[])load(region);
   const k=cell(lat,lon);
   for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){
     for(const entry of areas.get(k+a*100000+b)||[]){
@@ -90,7 +89,7 @@ export function nearbyLines(frame,x,z,blocked){
   }
   for(const {key,i,loc,verified,loop,distance} of near.values()){
     const {stops,speed,entrances}=patterns[key],name=stops[i][1];
-    for(const direction of [1,-1]){
+    for(const direction of patterns[key].oneDirection?[1]:[1,-1]){
       if(!loop&&!stops[i+direction])continue;
       const seq=[],exits=[],count=loop?stops.length-1:stops.length;
       for(let j=i;seq.length<stops.length;j+=direction){
@@ -102,7 +101,14 @@ export function nearbyLines(frame,x,z,blocked){
       choices.push({distance,key,name,seq,model,direction,destination,loop,exits,speed,entry:verified?loc[2]:null});
     }
   }
-  return choices.sort((a,b)=>a.distance-b.distance||a.model.name.localeCompare(b.model.name));
+  // Two feed variants can converge onto the same remaining stops.
+  // Keep the closest access point for that ride.
+  const unique=new Map();
+  for(const c of choices){
+    const signature=c.model.name+'|'+c.seq.map(s=>s[1]).join('|');
+    if(!unique.has(signature)||c.distance<unique.get(signature).distance)unique.set(signature,c);
+  }
+  return [...unique.values()].sort((a,b)=>a.distance-b.distance||a.model.name.localeCompare(b.model.name));
 }
 
 export function metroMenu(options,ride){
@@ -122,6 +128,9 @@ export function metroMenu(options,ride){
     const attribution={
       GGF:'Golden Gate Ferry · San Francisco – Sausalito',Muni:'SFMTA',
       NYC:'MTA New York City Transit · MTA Subway Entrances and Exits',
+      NorthRail:'MTA · LIRR / Metro-North GTFS',
+      Helsinki:'© HSL 2026 · GTFS · CC BY 4.0',
+      Auckland:'Auckland Transport · GTFS · CC BY 4.0',
       Europe:'Powered by TfL Open Data · Powered by CRTM · Île-de-France Mobilités · VBB · TMB · Roma Servizi per la Mobilità · PID/ROPID · Wiener Linien',
       EastAsia:'国土数値情報（鉄道データ）国土交通省 2025 · MTR',
       South:'Prasarana Malaysia · Victoria Department of Transport and Planning (CC BY 4.0) · LTA MRT Station Exit (2026)',
@@ -197,6 +206,7 @@ export function guideway(scene,route,frame,ground,model,key){
     if(right.name==='West Oakland'&&left.name==='Embarcadero')f=T.MathUtils.smoothstep(right.s-s,120,900);
     const below=left.under+(right.under-left.under)*f;
     const surface=ground(p.x,p.z);
+    if(model.commuter)return surface+.36-below*19;
     if(model.muni)return surface+.07-below*15;
     return surface+(key==='JY'?3.8:6.4)*(1-below)-below*22;
   }

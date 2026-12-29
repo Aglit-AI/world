@@ -13,7 +13,8 @@ const tau=2*Math.PI;
 const tower={yaw:-.039,ox:.171,oz:-.481,floor:.108,w:7.765,d:7.79};
 const towerApron=(()=>{
   const {yaw,ox,oz,w,d}=tower,c=Math.cos(yaw),s=Math.sin(yaw);
-  return [[-w,-1.5*d],[1.5*w,-1.5*d],[1.5*w,1.75*d],[.5*w,1.75*d],
+  return [[-w,-1.5*d],[1.5*w,-1.5*d],[1.5*w,1.25*d],
+    [1.75*w,1.25*d],[1.75*w,1.75*d],[.5*w,1.75*d],
     [.5*w,d],[-w,d]].map(([u,v])=>[ox+u*c+v*s,oz+v*c-u*s]);
 })();
 const {cos,sin,PI}=Math;
@@ -24,7 +25,7 @@ const vec=p=>new T.Vector3(...p);
 
 // One indexed mesh per work. A shared local frame keeps rotated details,
 // ground contacts and the world collision shapes on the same axes.
-export function deccan({id,x,z,work},ground,{parent},store,offset){
+export function deccan({id,x,z,work,outlineOnly},ground,{parent},store,offset){
   const {base,vertices,rgb,indices,frame,grade,contact,post,shape,face,grid,block,oval,beam,disk,tube,hoop,path}=sculpture(x,z,ground,store,offset);
   let releaseCover;
   const sides=[-1,1],iron='#45515a';
@@ -353,21 +354,60 @@ export function deccan({id,x,z,work},ground,{parent},store,offset){
       // runs from the mapped path round the east end to the open north face.
       // Shared triangle heights for drawing and foot probes. The apron
       // meets the raised footpath surface at the perimeter.
+      // Job 460/11, paved datum beside the tower. Carry the eastern
+      // turn one paving bay into the esplanade, never over the sunken
+      // lawn. The extent and joint spacing are a fit, not a survey.
       const dx=w/4,dz=d/4,rows=[];
       for(let j=-6;j<=7;j++){
         const row=[];
-        for(let i=-4;i<=6;i++){
+        for(let i=-4;i<=(j>=5?7:6);i++){
           const a=i*dx,b=j*dz;
           const blend=Math.min(1,Math.max(0,(i-4)/2,(-4-j)/2,(j-4)/(i===2?1:3)));
           const g=grade(a,b);
-          row.push([a,blend?Math.max(g+.102,floor+(g+.102-floor)*blend):floor,b]);
+          const height=i===7?g+.094:blend?Math.max(g+.102,floor+(g+.102-floor)*blend):floor;
+          row.push([a,height,b]);
         }
         rows.push(row);
       }
-      const inside=(i,j)=>i>=-4&&i<6&&j>=-6&&j<7&&(j<4||i>=2);
+      const inside=(i,j)=>i>=-4&&i<(j>=5?7:6)&&j>=-6&&j<7&&(j<4||i>=2);
       const paver=(i,j)=>rows[j+6][i+4];
+      // Share the A-C diagonal with the visible paving and ground probes.
+      function deck(a,b){
+        const i=Math.floor(a/dx),j=b===d&&a<2*dx?3:Math.floor(b/dz);
+        if(!inside(i,j))return;
+        const u=a/dx-i,v=b/dz-j;
+        const A=paver(i,j)[1],C=paver(i+1,j+1)[1];
+        return base+(u>v?(1-u)*A+(u-v)*paver(i+1,j)[1]+v*C:
+          (1-v)*A+(v-u)*paver(i,j+1)[1]+u*C);
+      }
+      // Previously only the square under the screens had a store solid.
+      // Use non-overlapping rectangles for the L-shaped outside floor.
+      function apron(i,j,m,n){
+        if(!store)return;
+        const l=i*dx,r=m*dx,t=j*dz,h=n*dz;
+        let high=-Infinity,low=Infinity;
+        for(let u=i;u<=m;u++)for(let v=j;v<=n;v++){
+          const y=paver(u,v)[1];
+          high=Math.max(high,y);low=Math.min(low,y);
+        }
+        const c=cos(yaw),s=sin(yaw),X=x+offset.x+ox,Z=z+offset.z+oz,Y=offset.y;
+        const U=(l+r)/2,V=(t+h)/2;
+        store.add(handBox(X+U*c+V*s,Z+V*c-U*s,(r-l)/2,(h-t)/2,yaw,
+          Y+base+low-.17,Y+base+high,'smooth',{fixed:true,noGrip:true,
+            sampleTop(px,pz){
+              const a=(px-X)*c-(pz-Z)*s,b=(px-X)*s+(pz-Z)*c;
+              // The outer edge is a closed solid but cells are half-open.
+              return Y+deck(Math.min(r-1e-7,Math.max(l+1e-7,a)),
+                Math.min(h-1e-7,Math.max(t+1e-7,b)));
+            }
+          }));
+      }
+      apron(-4,-6,4,-4);
+      apron(4,-6,6,4);
+      apron(2,4,6,7);
+      apron(6,5,7,7);
       const palette=['#c7bcaa','#bdb5a7','#c4bba9','#c8beae'];
-      for(let j=-6;j<7;j++)for(let i=-4;i<6;i++){
+      for(let j=-6;j<7;j++)for(let i=-4;i<7;i++){
         if(!inside(i,j))continue;
         const A=paver(i,j),B=paver(i+1,j),C=paver(i+1,j+1),D=paver(i,j+1);
         const hall=i<4&&j>=-4&&j<4;
@@ -476,15 +516,9 @@ export function deccan({id,x,z,work},ground,{parent},store,offset){
             if(deck!=null&&Math.abs(feet-deck)<.4)return name;
           },
           walkAt(X,Z){
-            if(Math.abs(X-x)>13||Math.abs(Z-z)>15)return;
+            if(Math.abs(X-x)>15||Math.abs(Z-z)>15)return;
             const [a,b]=local(X,Z);
-            const i=Math.floor(a/dx);
-            const j=b===d&&a<2*dx?3:Math.floor(b/dz);
-            if(!inside(i,j))return;
-            const u=a/dx-i,v=b/dz-j;
-            const A=paver(i,j)[1],C=paver(i+1,j+1)[1];
-            return base+(u>v?(1-u)*A+(u-v)*paver(i+1,j)[1]+v*C:
-              (1-v)*A+(v-u)*paver(i,j+1)[1]+u*C);
+            return deck(a,b);
           },
           mapAt(X,Z,Y){
             if(!(Math.abs(Y-floor)<1.25))return;
@@ -1420,31 +1454,210 @@ export function deccan({id,x,z,work},ground,{parent},store,offset){
       break;
     }
     case 'deccan-705888124':{
-      // The inclination changes with ecliptic position. The local studies
-      // use the survey's angular limits rather than identical dials.
-      const angles=[[26.9,-26],[15.1,-22.7],[6.51,-13],[3.5,0],[6.51,13],[15.1,22.7],
-        [26.9,26],[38.68,22.7],[47.3,13],[50.5,0],[47.3,-13],[38.68,-22.7]];
-      angles.forEach(([incl,turn],j)=>{
-        const a=incl*PI/180,l=5.747,h=.631+l*sin(a),d=l*cos(a);
-        frame((j%4-1.5)*8.549,(Math.floor(j/4)-1)*7.748,turn*PI/180);
-        slab(0,0,6.361,6.499,.194,jShade);
-        ramp(0,0,.801,d,h,.635,Jaipur);
-        bar([0,h+.046,-d/2],[0,.687,d/2],.857,.091,marble);
-        for(let k of sides){
-          const point=(u,v,height=0)=>{
-            const t=u*1.48,m=1.977*cos(t);
-            return [k*(.396+1.977*sin(t)),2.391-m*cos(a)+v*sin(a)+height,-.212-m*sin(a)-v*cos(a)];
-          };
-          grid(14,1,(u,v)=>point(u,v-.5),marble);
-          for(let side of sides)grid(14,1,(u,v)=>point(u,side*.5,-.234*v),Jaipur);
-          for(let n=0;n<5;n++){
-            const [x,y,z]=point(n*.25,0);
-            block(x,y*.5,z,.164,y,.887,Jaipur);
-            contact(x,z,.186,.906,y);
+      // Shylaja, Sanjog et al., figs 1, 2a/b and tables 1, 4.
+      // https://files.sciengine.com/pdfs/1440-2807/756168D023A844D0A30CE69641CBA33C.pdf
+      // https://www.tracyanddale.com/India/Rajasthan/HTML/Jantar%20Mantar.pdf#page=58
+      // Aries through Pisces. Estimated diagram centres adjusted for
+      // mapped footways, dial radius, engraved azimuth and inclination.
+      const instruments=[
+        [7.23,-4.39,1.65,-(25+56.5/60),24+32/60],
+        [8.73,5.16,1.24,-(21+17.5/60),14+25/60],
+        [14.04,7.53,1.24,-12.1,6+36.5/60],
+        [-.16,7.35,1.65,0,3+28.5/60],
+        [-16.29,-1.34,1.24,12.25,6+26.5/60],
+        [-9.56,5.25,1.24,21+17.5/60,14+25/60],
+        [-8.36,-4.76,1.65,25+56.5/60,24+32/60],
+        [-7.36,-11.37,1.24,25+36.75/60,35+33/60],
+        [-16.14,-10.25,1.24,17+40/60,45.7],
+        [.50,-10.56,1.65,0,50+22.5/60],
+        [13.75,.92,1.24,-(17+40/60),45.7],
+        [8.31,-11.10,1.24,-(25+36.75/60),35+33/60]
+      ];
+      // Clip convex pieces at all three families of edges in terrain.height.
+      // Both pavement and bearing samples use the actual published triangles.
+      function drape(poly,accept){
+        let parts=[poly];
+        for(const axis of [(u,v)=>x+u,(u,v)=>z+v,(u,v)=>x+z+u+v]){
+          const values=poly.map(([u,v])=>axis(u,v));
+          const limit=Math.max(...values);
+          for(let edge=10*(1+Math.floor(Math.min(...values)/10));edge<limit;edge+=10){
+            const next=[];
+            for(const ring of parts){
+              const left=[],right=[];
+              let prev=ring.at(-1),d=axis(...prev)-edge;
+              for(const cur of ring){
+                const e=axis(...cur)-edge;
+                if(d*e<0){
+                  const cut=mix(prev,cur,d/(d-e));
+                  left.push(cut);right.push(cut);
+                }
+                if(e<=0)left.push(cur);
+                if(e>=0)right.push(cur);
+                prev=cur;d=e;
+              }
+              if(left.length>=3)next.push(left);
+              if(right.length>=3)next.push(right);
+            }
+            parts=next;
           }
-          for(let n=0;n<12;n++)bar(point(n/12,-.441,.017),point(n/12,-.161,.017),.024,.026,tick);
         }
+        for(const ring of parts)accept(ring.map(([u,v])=>[u,ground(x+u,z+v)-base,v]));
+      }
+      // The street texture draws every footway .082 m above grade.
+      // Keep that route underneath a single continuous court, including
+      // the east turn. Match its clipped triangles at every foot probe.
+      const finish=.102;
+      let high=-Infinity,low=Infinity;
+      // Pale mottled paving visible in figs 2a/b. Estimated slab rhythm.
+      // UVs live in the court frame across every clipped terrain seam.
+      const paving=[],uv=[],faces=[];
+      rashiCourt.forEach((corner,i)=>{
+        const next=rashiCourt[(i+1)%rashiCourt.length];
+        const dx=next[0]-corner[0],dz=next[1]-corner[1];
+        const rim=([u,,v])=>Math.abs((u-corner[0])*dz-(v-corner[1])*dx)<1e-6;
+        drape([[0,0],next,corner],ring=>{
+          const first=paving.length/3;
+          for(const [u,y,v] of ring){
+            low=Math.min(low,y);high=Math.max(high,y);
+            paving.push(u,y+finish,v);uv.push(u/6.4,v/6.4);
+          }
+          for(let j=2;j<ring.length;j++)faces.push(first,first+j-1,first+j);
+          // Close the outer stone edge to grade only. Do not double
+          // the internal cuts or average their normals into the top.
+          for(let j=0;j<ring.length;j++){
+            const A=ring[j],B=ring[(j+1)%ring.length];
+            if(!rim(A)||!rim(B))continue;
+            const n=paving.length/3;
+            for(const [u,y,v] of [A,B]){
+              paving.push(u,y+finish,v,u,y-.025,v);
+              const t=Math.hypot(u-corner[0],v-corner[1])/6.4;
+              uv.push(t,0,t,(finish+.025)/6.4);
+            }
+            faces.push(n,n+1,n+3,n,n+3,n+2);
+          }
+        });
       });
+      if(store){
+        const X=x+offset.x,Z=z+offset.z,Y=base+offset.y;
+        // Freeze the same 10 m NE/SW planes as the rendered court.
+        // A pending DEM revision must not move feet before its rebake.
+        const west=Math.floor((x-20.49)/10)*10,north=Math.floor((z-17.30)/10)*10;
+        const levels=new Float64Array(7*6);
+        for(let j=0;j<6;j++)for(let i=0;i<7;i++)
+          levels[j*7+i]=offset.y+ground(west+10*i,north+10*j)+finish;
+        const bounds=rashiCourt.map(([u,v],i)=>{
+          const [a,b]=rashiCourt[(i+1)%rashiCourt.length];
+          return [u,v,a,b];
+        });
+        store.add(handBox(X,Z,20.49,17.30,0,Y+low-.025,Y+high+finish,'smooth',{
+          fixed:true,noGrip:true,
+          footprint(px,pz){
+            const u=px-X,v=pz-Z;
+            let inside=false;
+            for(const [m,n,a,b] of bounds){
+              if((n>v)!==(b>v)&&u<m+(a-m)*(v-n)/(b-n))inside=!inside;
+            }
+            return inside;
+          },
+          sampleTop(px,pz){
+            const a=(x-west+(px-X))/10,b=(z-north+(pz-Z))/10;
+            const i=Math.floor(a),j=Math.floor(b),k=i+7*j,u=a-i,v=b-j;
+            const tip=u+v<=1?levels[k]*(1-u-v):levels[k+8]*(u+v-1);
+            return tip+levels[k+1]*Math.min(u,1-v)+levels[k+7]*Math.min(v,1-u);
+          }
+        }));
+      }
+      // The offline map needs the paving mesh but has no DOM for textures.
+      let map=null;
+      if(!outlineOnly){
+        const canvas=document.createElement('canvas');
+        canvas.width=canvas.height=512;
+        const pen=canvas.getContext('2d'),stone=pen.createImageData(512,512);
+        const tones=Array.from({length:128},()=>random()*13-6);
+        for(let j=0;j<512;j++){
+          const phase=sin(j*tau/128);
+          for(let i=0;i<512;i++){
+            const row=j>>5,col=(i+(row%2)*32)%512;
+            const seam=col%64===0||j%32===0;
+            const fleck=sin(i*tau/64+phase*2)+cos(j*tau/32+i*tau/128);
+            const value=tones[row*8+(col>>6)]+fleck*2+random()*9-4-(seam?29:0);
+            const k=4*(512*j+i);
+            stone.data[k]=204+value;stone.data[k+1]=195+value;
+            stone.data[k+2]=179+value;stone.data[k+3]=255;
+          }
+        }
+        pen.putImageData(stone,0,0);
+        map=new T.CanvasTexture(canvas);
+        map.colorSpace=T.SRGBColorSpace;
+        map.wrapS=map.wrapT=T.RepeatWrapping;
+      }
+      const apron=new T.BufferGeometry();
+      apron.setAttribute('position',new T.Float32BufferAttribute(paving,3));
+      apron.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+      apron.setIndex(faces);apron.computeVertexNormals();
+      const pavingFinish=new T.MeshPhongMaterial({map,shininess:9,specular:0x161616});
+      const floorMesh=new T.Mesh(apron,pavingFinish);
+      floorMesh.position.set(x,base,z);floorMesh.receiveShadow=true;
+      apron.addEventListener('dispose',()=>{map?.dispose();pavingFinish.dispose()});
+      parent.add(floorMesh);
+      for(const [cx,cz,R,az,alt] of instruments){
+        const a=alt*PI/180,turn=-az*PI/180,c=cos(turn),s=sin(turn);
+        frame(cx,cz,turn);
+        const run=(R>1.5?4.78:4.12)*cos(a),half=run/2;
+        const center=Math.max(R*cos(a)+.56,.31+half*Math.tan(a));
+        // Three separated masonry elements. Estimate thicknesses and
+        // support silhouettes from the elevated and eye-level views.
+        function bearing(x0,x1,z0,z1){
+          let lo=Infinity,hi=-Infinity;
+          drape([[x0,z0],[x1,z0],[x1,z1],[x0,z1]].map(([u,v])=>
+            [cx+c*u+s*v,cz+c*v-s*u]),ring=>{
+              for(const [,y] of ring){lo=Math.min(lo,y);hi=Math.max(hi,y)}
+            });
+          return [lo-.10,hi+finish];
+        }
+        const [toe,crest]=bearing(-.34,.34,-half,half);
+        const front=-R*sin(a)-.34,back=.34;
+        const wings=sides.map(k=>bearing(k*.49,k*(R+.49),front,back));
+        const lift=Math.max(crest,...wings.map(w=>w[1]));
+        const H=v=>lift+center-v*Math.tan(a);
+        const foot=[[-.34,toe,-half],[.34,toe,-half],[.34,toe,half],[-.34,toe,half]];
+        const ridge=foot.map(([u,,v])=>[u,H(v),v]);
+        prism(foot,ridge,Jaipur);
+        prism(ridge,ridge.map(([u,y,v])=>[u,y+.054,v]),marble);
+        function surface(u,v,w,d,top,height){
+          if(!store)return;
+          const X=x+offset.x+cx,Z=z+offset.z+cz,Y=base+offset.y;
+          store.add(handBox(X+c*u+s*v,Z+c*v-s*u,w/2,d/2,turn,-Infinity,Y+top,'smooth',{
+            fixed:true,noGrip:true,sampleTop(px,pz){
+              return Y+height(c*(px-X)-s*(pz-Z),s*(px-X)+c*(pz-Z));
+            }
+          }));
+        }
+        surface(0,0,.68,run,H(-half)+.054,(_,v)=>H(v)+.054);
+        // Each quadrant is perpendicular to its own gnomon. Preserve
+        // the measured circular radius, without inventing scale values.
+        for(const [j,k] of sides.entries()){
+          const point=(t,v,extra=0)=>[k*(.49+R*sin(t)),
+            lift+center-R*cos(t)*cos(a)+v*sin(a)+extra,-R*cos(t)*sin(a)-v*cos(a)];
+          const bottom=wings[j][0];
+          for(let i=0;i<16;i++){
+            const t=i*PI/32,T=(i+1)*PI/32;
+            const cap=[point(t,-.34),point(T,-.34),point(T,.34),point(t,.34)];
+            const underside=cap.map(([u,y,v])=>[u,y-.07,v]);
+            prism(underside,cap,marble);
+            prism(underside.map(([u,,v])=>[u,bottom,v]),underside,i%4?Jaipur:jShade);
+            const [u0,h0,v0]=point(t,0),[u1,h1,v1]=point(T,0);
+            // Match each stone facet's plane. At the side silhouettes
+            // the box is centred between its two end cross-sections.
+            surface((u0+u1)/2,(v0+v1)/2,Math.abs(u1-u0),.68*cos(a),
+              h1+.34*sin(a),(u,v)=>{
+                const t=(u-u0)/(u1-u0);
+                return h0+(h1-h0)*t+(v0+(v1-v0)*t-v)*Math.tan(a);
+              });
+            bar(point(t,-.34,.008),point(t,-.16,.008),.013,.012,tick);
+          }
+        }
+      }
       break;
     }
     case 'deccan-1024427218':{
@@ -1924,7 +2137,10 @@ const handBase=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>{
   const u=i*handWidth/2,v=j*handDepth/2,c=cos(handYaw),s=sin(handYaw);
   return [u*c+v*s,v*c-u*s];
 });
-deccan.pavingOutline=id=>id==='deccan-5846373585'?hillFoot:
+// OSM contributors, ODbL, way 705888124. Enclosure as pavement estimate.
+const rashiCourt=[[-20.48,7.89],[-19.82,-16.62],[-.50,-16.89],[11.68,-17.04],
+  [13.19,-17.07],[20.49,-17.30],[20.02,17.30]];
+deccan.pavingOutline=id=>id==='deccan-705888124'?rashiCourt:id==='deccan-5846373585'?hillFoot:
   id==='deccan-10593797001'?memorialWalk:id==='deccan-1431104888'?handBase:
   id==='deccan-5790192353'?towerApron:id==='deccan-102878289'?
   [[-20.2,-22.4],[20.2,-22.4],[20.2,21.3],[2.2,21.3],[2.2,22.65],[-2.2,22.65],[-2.2,21.3],[-20.2,21.3]]:null;

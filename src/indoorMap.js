@@ -542,6 +542,30 @@ export function indoorMap(body,site,yaw=0,pick,onTravel,onHeading){
    if(controller.signal.aborted||!Array.isArray(rows)||rows.length!==plans.length)return;
    if(!plans.every(f=>rows.some(r=>r.building===building&&r.revision===revision&&r.id===f.id&&Array.isArray(r.rooms)&&Array.isArray(r.doors))))return;
    if(site.localizePlan)rows=rows.map(site.localizePlan);
+   // A same-revision response can predate mounted additions. Check every
+   // localized floor before replacing any button or the open view.
+   function retains(current,incoming,keyOf){
+    if(!Array.isArray(incoming)||incoming.length<current.length)return false;
+    const counts=new Map();
+    for(const item of incoming){
+     const key=keyOf(item);
+     counts.set(key,(counts.get(key)||0)+1);
+    }
+    for(const item of current){
+     const key=keyOf(item),n=counts.get(key);
+     if(!n)return false;
+     counts.set(key,n-1);
+    }
+    return true;
+   }
+   const roomKey=r=>JSON.stringify([r.id,r.id==null||r.id===''?r.name:null,
+     r.kind,r.x,r.z,r.w,r.d,r.visitRings]);
+   const doorKey=([x,z,a,b])=>JSON.stringify([x,z,a,b]);
+   for(const floor of plans){
+    const next=rows.find(row=>row.id===floor.id);
+    if(!next||!retains(floor.rooms,next.rooms,roomKey)||
+       !retains(floor.doors||[],next.doors,doorKey))return;
+   }
    for(const f of rows)buttons.get(f.id).onclick=()=>{picked=false;selected=f.id;render(f)};
    if(selected!=='*'&&!side.contains(document.activeElement)&&!picked&&!side.querySelector('details[open]'))render(rows.find(r=>r.id===selected));
  }).catch(()=>{});

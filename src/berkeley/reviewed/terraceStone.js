@@ -41,6 +41,26 @@ export function terraceStone(plan,{T,emit}){
         block(landing,b,l,h,n,f,t,true)
         return
       }
+      // The last going of each imperial slab bears on the actual
+      // landing. Preserve the original carved top and rake, trimming
+      // only the underside where the deck takes over from the wedge.
+      if(imperial&&sloped&&p.heel){
+        const joint=length-p.heel
+        if(a<joint&&b>joint){
+          block(a,joint,l,h,n,f,t,true)
+          block(joint,b,l,h,n,f,t,true)
+          return
+        }
+        if(a>=joint){
+          const bed=grade(length)
+          const L=at(a,bed,n),R=at(b,bed,n),U=at(a,bed,f),V=at(b,bed,f)
+          const A=at(a,h+grade(a),n),B=at(b,h+grade(b),n)
+          const C=at(a,h+grade(a),f),D=at(b,h+grade(b),f)
+          quad(t,U,V,D,C);quad(t,R,L,A,B)
+          quad(t,V,R,B,D);quad(t,C,D,B,A)
+          return
+        }
+      }
       const A=sloped?grade(a):0,B=sloped?grade(b):0
       const bl=at(a,l+A,n),br=at(b,l+B,n),tl=at(a,h+A,n),tr=at(b,h+B,n)
       const L=at(a,l+A,f),R=at(b,l+B,f),U=at(a,h+A,f),V=at(b,h+B,f)
@@ -135,7 +155,7 @@ export function terraceStone(plan,{T,emit}){
       // The top and its two borders divide one sloping slab. Stop the
       // supporting wedge where it meets the solid terrace behind it.
       for(const k of [-1,1]){
-        const a=length-.4
+        const a=length-(p.heel??.4)
         quad(stone[3],at(0,0,k*w/2),at(a,0,k*w/2),
           at(a,grade(a),k*w/2),at(0,0,k*w/2))
         const b=k*(w/2-.23)

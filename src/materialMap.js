@@ -53,13 +53,24 @@ export function materialLayer(view,side,data,center){
   locations(data.id,data.places[0]).then(result=>{
     if(closed||!view.isConnected)return;
     points=result.points;
-    const places=data.places=result.nearest;
-    note.textContent=t('sample.legend','Reported locations · {total}. Zoom in for {meters} m game areas. Nearby sites are grouped. Virtual finds only.',{total:number(points.length/3),meters:sampleRadius(data.id)*1000});
+    const reported=points.length/3;
+    for(const {lat,lon} of result.summit){
+      const rad=lat*Math.PI/180;
+      points.push((lon+180)/360,(1-Math.asinh(Math.tan(rad))/Math.PI)/2,.008/(360*111.2*Math.cos(rad)));
+    }
+    const places=data.places=[...result.summit,...result.nearest];
+    note.textContent=!reported?t('sample.summitOnly','In-game specimens beside mountain sculptures.'):t('sample.legend','Reported locations · {total}. Zoom in for {meters} m game areas. Nearby sites are grouped. Virtual finds only.',{total:number(reported),meters:sampleRadius(data.id)*1000});
     const buttons=document.createElement('div');
     buttons.className='sighting-regions';
     buttons.style.cssText='max-height:32vh;overflow-y:auto;flex-shrink:0';
     side.append(buttons);
+    if(result.summit.length){
+      const title=document.createElement('strong');
+      title.textContent=t('sample.summits','In-game summit specimens');
+      buttons.append(title);
+    }
     for(const place of places){
+      if(result.summit.length&&place===result.nearest[0])buttons.append(document.createElement('hr'));
       const button=document.createElement('button');
       button.type='button';
       button.textContent=place.name;
@@ -75,8 +86,9 @@ export function materialLayer(view,side,data,center){
       link.href=url;link.textContent=label;link.target='_blank';link.rel='noopener noreferrer';
       side.append(link);
     }
-    for(const [label,url] of materialSources(data.id))source(label,url);
-    buttons.firstElementChild?.click();
+    if(reported)for(const [label,url] of materialSources(data.id))source(label,url);
+    const nearest=places.reduce((best,p)=>!best||p.d<best.d?p:best,null);
+    buttons.querySelectorAll('button')[places.indexOf(nearest)]?.click();
   }).catch(()=>{
     if(!closed)note.textContent=t('guide.locationError','Locations could not load. Reopen the map to try again.');
   });

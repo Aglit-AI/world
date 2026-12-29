@@ -19,7 +19,10 @@
 // Approximate stair turn, risers, well, masonry fragments, lighting and seats.
 // Ministry floor plan, section 1, Rakka ve Samarra. Interpretive fit, not surveyed.
 // https://kvmgm.ktb.gov.tr/Eklenti/92405%2Cistanbul-turk-ve-islam-eserleri-muzesipdf.pdf?0=
-// No inferred access to the remaining galleries, cafe, WCs, lifts or offices.
+// Section 2, existing upper public route. Ministry p1 and installation:
+// https://arkiv.com.tr/img/Arkiv.com.tr/Proje/tasarimhane/turk-ve-islam-eserleri-muzesi-2-avlu/Tiem_02_Emevi%20ve%20Abbasi%20D%C3%B6nemi.jpg.jpeg
+// Dates https://islamansiklopedisi.org.tr/emeviler
+// No access claim for 3 onward, cafe, WCs, lifts or offices.
 import {handmade} from '../handmade.js'
 import {addBench} from '../../benches.js'
 import {LANTERN} from '../../anime/look/palette.js'
@@ -86,7 +89,7 @@ function palace(at,local,yaw,outer,front,court,chamber,flight,holes,north){
   const door={id:entryId,x:ox,z:oz,length:3.2,normal:yaw,primary:true}
   const galleryY=H+24*rise
   const plans=['G','1','2'].map((key,n)=>({building:id,id:key,y:[0,H,galleryY][n],floorLabel:['G','Avlu','Sergi'][n],
-    revision:3,estimated:true,partial:true,trainingEligible:false,source,mapOrigin:'generated-collision',
+    revision:4,estimated:true,partial:true,trainingEligible:false,source,mapOrigin:'generated-collision',
     rooms:[],features:[],doors:[],windows:[],footprints:[],furniture:[],lifts:[],stairs:[],cuts:[],screens:[]}))
   const [lower,upper,collection]=plans
   function room(f,key,label,x,z,w,d,kind='hall',ring){
@@ -110,6 +113,9 @@ function palace(at,local,yaw,outer,front,court,chamber,flight,holes,north){
   const ascent=room(upper,'north-rise','Merdiven',3,-32.4,2.8,8.4,'stairs')
   const first=room(collection,'rakka','Rakka ve Samarra',3,-35.6,6.6,17.8,'room',
     [[3,-35.6],[9.6,-35.6],[9.6,-17.8],[3,-17.8],[3,-21],[5.8,-21],[5.8,-32.4],[3,-32.4]])
+  const second=room(collection,'emevi','Dört Halife ve Emeviler Dönemi',9.6,-22.9,8.2,5,'room',
+    [[9.6,-21.55],[9.8,-21.55],[9.8,-22.9],[17.8,-22.9],[17.8,-17.9],
+      [9.8,-17.9],[9.8,-19.25],[9.6,-19.25]])
   for(const [plan,z,to] of [[upper,-23.55,'2'],[collection,-32.85,'1']])
     plan.features.push({id:'north-rise',kind:'stairs',connectionId:'north-rise',x:4.4,z,to:[to],name:'Sergi merdiveni'})
   lower.doors.push([0,0,door.length,0],[-5.1,-9.5,0,3.2],[0,-13.9,3.3,0])
@@ -388,7 +394,90 @@ function palace(at,local,yaw,outer,front,court,chamber,flight,holes,north){
   wall(5.89,-22.5,.18,3,H,Y-.32,stone)
   wall(6.3,-35.7,6.6,.2,Y,16.48,stone)
   wall(6.3,-17.7,6.6,.2,Y,16.48,stone)
-  wall(9.7,-26.7,.2,17.8,Y,16.48,stone)
+  // Ministry sheet 1, section 2. Enter along the transverse gallery
+  // from the return beside the stair. Fitted dimensions, not a survey.
+  // Keep the other end of the sequence outside this partial model.
+  const entryLo=-21.55,entryHi=-19.25
+  for(const [a,b] of [[-35.6,entryLo],[entryHi,-17.8]])
+    wall(9.7,(a+b)/2,.2,b-a,Y,16.48,stone)
+  wall(9.7,(entryLo+entryHi)/2,.2,entryHi-entryLo,Y+3.18,16.48,stone)
+  collection.doors.push([9.7,(entryLo+entryHi)/2,0,entryHi-entryLo])
+  slab(9.6,9.8,entryLo,entryHi,Y,'#997652')
+  slab(9.6,9.8,-35.6,-17.8,16.76,lime,.28)
+  // Amber-lit dark paving, flush stone courses. No raised thresholds.
+  const tiles=['#856346','#765842','#936f51','#835f41']
+  for(let j=0;j<5;j++)for(let i=0;i<10;i++){
+    const x=9.8+i*.8,z=-22.9+j
+    part(x+.4,z+.5,.8,1,Y-.32,Y,tiles[(i*3+j+Math.floor(i/3))%4])
+  }
+  slab(9.8,17.8,-22.9,-17.9,Y,null)
+  slab(9.8,17.8,-22.9,-17.9,16.76,lime,.28)
+  for(const z of [-23,-17.8])wall(13.8,z,8,.2,Y,16.48,stone)
+  wall(17.9,-20.4,.2,5,Y,16.48,stone)
+  // Tasarımhane installation photograph. Black returns, illuminated
+  // chronology and gold rule. Graphic is a new synopsis, not a facsimile.
+  const charcoal='#302d2d'
+  wall(17.56,-20.4,.48,4.8,Y,Y+3.25,charcoal)
+  for(const z of [-22.7,-18.1]){
+    wall(13.55,z,6.5,.36,Y,Y+3.25,charcoal)
+    part(13.55,z,6.5,.38,Y+3.25,Y+3.32,iron)
+    part(13.55,z,6.35,.39,Y+3.32,Y+3.35,LANTERN)
+  }
+  for(const z of [entryLo,entryHi]){
+    const side=z===entryLo?-1:1
+    part(9.7,z+side*.055,.28,.11,Y,Y+3.18,iron)
+  }
+  part(9.7,-20.4,.28,2.52,Y+3.18,Y+3.28,iron)
+  part(17.31,-20.4,.31,4.8,Y+3.25,Y+3.36,iron)
+  part(17.19,-20.4,.05,4.52,Y+3.225,Y+3.25,LANTERN)
+  lamps.push([16.42,Y+2.99,-20.4])
+  function chronology(T,root,parent){
+    const canvas=document.createElement('canvas')
+    canvas.width=1536;canvas.height=768
+    const ctx=canvas.getContext('2d')
+    if(!ctx)return
+    const wash=ctx.createLinearGradient(0,0,0,768)
+    wash.addColorStop(0,'#494239')
+    wash.addColorStop(.48,'#2e2c2e')
+    wash.addColorStop(1,'#211f22')
+    ctx.fillStyle=wash
+    ctx.fillRect(0,0,1536,768)
+    const label=(s,x,y,size,color='#f4eee3')=>{
+      ctx.fillStyle=color
+      ctx.font='600 '+size+'px sans-serif'
+      ctx.fillText(s,x,y)
+    }
+    const amber='#efb34e'
+    label('Dört Halife ve Emeviler Dönemi',82,134,70,amber)
+    label('632 – 750',86,209,36)
+    ctx.fillStyle=amber
+    ctx.fillRect(88,376,1356,10)
+    for(let year=640;year<750;year+=10){
+      const x=88+(year-632)*1356/118
+      ctx.fillRect(x,365,3,32)
+    }
+    for(const year of [632,661,750]){
+      const x=88+(year-632)*1356/118
+      ctx.fillStyle=amber
+      ctx.fillRect(x-3,321,6,120)
+      label(String(year),x-42,300,46)
+    }
+    label('Dört Halife',92,516,43)
+    label('Emeviler',462,516,43)
+    label('Şam',462,586,37,amber)
+    const texture=new T.CanvasTexture(canvas)
+    texture.colorSpace=T.SRGBColorSpace
+    const geo=new T.PlaneGeometry(4.56,2.28)
+    const material=new T.MeshBasicMaterial({map:texture})
+    const panel=new T.Mesh(geo,material)
+    panel.rotation.y=-Math.PI/2
+    panel.position.set(17.313,Y+1.78,-20.4)
+    root.add(panel)
+    parent.addEventListener('removed',function dispose(){
+      parent.removeEventListener('removed',dispose)
+      geo.dispose();material.dispose();texture.dispose()
+    })
+  }
   slab(3,9.6,-35.6,-17.8,16.76,lime,.28)
   for(let n=0;n<24;n++){
     const z=-24-n*.35,h=H+(n+1)*rise
@@ -435,6 +524,7 @@ function palace(at,local,yaw,outer,front,court,chamber,flight,holes,north){
     if(roomContains(lobby,x,z))return [upper,lobby,H]
     if(roomContains(ascent,x,z))return [upper,ascent,H+rise*Math.min(24,1+Math.floor((-24-z)/.35))]
     if(roomContains(first,x,z))return [collection,first,galleryY]
+    if(roomContains(second,x,z))return [collection,second,galleryY]
     if(x< -35.7||x>2.25||z>0||z< -38.6)return
     if(x>=-1.65&&x<=1.65&&z<=-5&&z>=-17.45)
       return [lower,half,Math.min(20,1+Math.floor((-5-z)/run))*rise]
@@ -514,6 +604,7 @@ function palace(at,local,yaw,outer,front,court,chamber,flight,holes,north){
       const root=new T.Group()
       root.position.set(ox,base,oz)
       root.rotation.y=yaw
+      chronology(T,root,parent)
       parent.add(root)
       const mat=new T.MeshStandardMaterial({color:0xaad8db,opacity:.26,roughness:.13,
         transparent:true,depthWrite:false})
@@ -522,7 +613,7 @@ function palace(at,local,yaw,outer,front,court,chamber,flight,holes,north){
         .setPosition(p.x,(p.y+p.top)/2,p.z)))
       root.add(panes)
       panes.addEventListener('dispose',()=>{geo.dispose();mat.dispose()})
-      for(const n of [0,2,4,5]){
+      for(const n of [0,2,4,5,lamps.length-1]){
         const light=new T.PointLight(0xffe2c0,32,11,2)
         light.position.set(...lamps[n])
         root.add(light)

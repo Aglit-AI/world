@@ -1,3 +1,4 @@
+import {machuPicchu} from './machuPicchu.js';
 import {artRoutes} from './outdoorArt.js';
 import {popularAsia} from './popularAsia.js';
 import {popularEurope} from './popularEurope.js';
@@ -126,7 +127,7 @@ export const popularAreas=[
   [10.4236,-75.548,"Cartagena"],
   [10.4806,-66.9036,"Caracas"],
   [-.2202,-78.5123,"Quito"],
-  [-13.1631,-72.545,"Machu Picchu"],
+  [...machuPicchu.loc,machuPicchu.name],
   [-13.5167,-71.978,"Cusco"],
   [-16.4897,-68.1193,"La Paz"],
   [-33.4489,-70.6693,"Santiago · Chile"],

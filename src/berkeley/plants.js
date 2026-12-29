@@ -1,5 +1,4 @@
 import {bayShrub,gardenShrubs,treeKind} from './plantIdentity.js';
-import {ginkgo} from './ginkgo.js';
 import {crownRadius} from './crown.js';
 
 // The caller supplies the species groups observed near this tile. Only
@@ -60,10 +59,13 @@ export function plant(x,z,n,size,habitat,flora,{ground,box,tri,put,trunk,lowPlan
   const y=ground(x,z)-.085;
   if(y<=-96)return;
   const kind=plantKind(x,z,n,habitat,flora,mapped,burialGround);
+  const evergreen=mapped?.evergreen||mapped?.leaf_cycle==='evergreen'||mapped?.type==='evergreen';
   size=horizontal(size,kind,mapped);
   const vertical=mapped?.height&&top[kind]?(mapped.height+.085)/top[kind]:0;
-  if(mapped?.label==='Ginkgo'&&mapped.spread&&mapped.rise)
-    return ginkgo(x,y,z,tri,trunk,mapped);
+  if(mapped?.label==='Ginkgo'&&mapped.spread&&mapped.rise){
+    trunk?.(x,y,z,.235*mapped.spread,8.85*mapped.rise,'Ginkgo','tree');
+    return put('Ginkgo',x,y,z,-(mapped.phase||0),mapped.spread,mapped.rise,mapped.spread,'#95af3d','Ginkgo',true,evergreen);
+  }
   const has=k=>flora?.has(k),yaw=n*19.42;
   const roll=(n*29.79)%1,accent=(n*91.21)%1;
   const grove=habitat==='wood'||habitat==='forest',low=habitat==='scrub',garden=habitat==='garden'||habitat==='orchard';
@@ -74,13 +76,13 @@ export function plant(x,z,n,size,habitat,flora,{ground,box,tri,put,trunk,lowPlan
   function shrub(scale){
     const label=kind==='shrub'?mapped?.label:undefined;
     if(mapped?.hedge){
-      put('bush',x,y,z,yaw,size,vertical||1,size,'#5a914a',label);
+      put('bush',x,y,z,yaw,size,vertical||1,size,'#5a914a',label,false,evergreen);
       return;
     }
     const bloom=(garden||has('shrub'))&&accent>.53;
     const species=label||(!mapped&&regionalGarden?bayShrub(x,z,bloom):undefined);
     const [mesh,tint]=gardenShrubs.get(species)||[bloom?'bush_flowers':'bush',accent>.5?'#86b74e':'#5a9d56'];
-    put(mesh,x,y,z,yaw,scale,kind==='shrub'&&vertical||scale*(low?.72:1),scale,tint,species);
+    put(mesh,x,y,z,yaw,scale,kind==='shrub'&&vertical||scale*(low?.72:1),scale,tint,species,false,evergreen);
   }
   // Drooping blades use two tones along a folded central vein.
   function crown(h,r,w,count){
@@ -171,7 +173,7 @@ export function plant(x,z,n,size,habitat,flora,{ground,box,tri,put,trunk,lowPlan
   // Inventory silhouettes use fixed proportions independent of the
   // coordinate frame. Keep the same width on both axes for clearance.
   if(mapped?.spread){
-    put(kind,x,y,z,yaw,mapped.spread,mapped.rise,mapped.spread,mapped.tint,mapped.label,true);
+    put(kind,x,y,z,yaw,mapped.spread,mapped.rise,mapped.spread,mapped.tint,mapped.label,true,evergreen);
     return;
   }
   const scale=size*(garden?.71:grove?1.16:1);
@@ -184,6 +186,6 @@ export function plant(x,z,n,size,habitat,flora,{ground,box,tri,put,trunk,lowPlan
     habitat==='street'?(accent<.34?'#51865d':accent<.7?'#779949':'#94af56'):
     accent<.36?'#64af62':accent<.7?'#87bf49':'#a5ca59';
   const width=scale*(habitat==='street'?.76:.89+.21*accent);
-  put(kind,x,y,z,yaw,width,vertical||scale,width*(.86+.21*roll),tint,mapped?.label);
+  put(kind,x,y,z,yaw,width,vertical||scale,width*(.86+.21*roll),tint,mapped?.label,false,evergreen);
   if(!mapped&&roll>.68)shrub(size*.83);
 }

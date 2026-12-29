@@ -42,10 +42,36 @@ export function places(ui,bodies,label,distance,choose){
     save.textContent=active?'★':'☆';
     save.setAttribute('aria-label',active?t('space.unstar','Remove from favorites'):t('space.starPlace','Add to favorites'));
   }
-  function clear(){selected=null;trip.hidden=true;}
+  // Map selection only stages the destination. Keep this control separate
+  // from the flight controls, which are also used outside the map.
+  const travel=document.createElement('button');
+  travel.type='button';travel.className='btn gold atlas-travel';
+  travel.textContent=t('map.travel','Travel');travel.hidden=true;
+  ui.actions.after(travel);
+  function clear(){
+    revision++;selected=null;trip.hidden=travel.hidden=true;travel.onclick=null;
+  }
+  function review(b,accept){
+    clear();
+    selected=b;
+    const title=b.name||label(b);
+    $('.atlas-destination').textContent=title;
+    const guide=$('.atlas-guide');
+    guide.textContent=planet?label(planet.body)+' · '+number(b.lat,{maximumFractionDigits:5})+'°, '+number(b.lon,{maximumFractionDigits:5})+'°':'';
+    guide.hidden=!guide.textContent;
+    ui.actions.hidden=ui.site.hidden=true;
+    save.hidden=!b.id;favoriteState();
+    travel.setAttribute('aria-label',t('map.to','Travel to {name}',{name:title}));
+    travel.disabled=ui.target.disabled;
+    trip.hidden=travel.hidden=false;
+    travel.onclick=()=>{
+      if(!trip.hidden&&!ui.target.disabled&&selected===b)accept();
+    };
+  }
   async function pick(b){
     if(!b||ui.target.disabled)return;
     if(b.catalogPlanet&&!catalog)return;
+    clear();save.hidden=false;
     const selectionRevision=++revision;
     if(b.catalogPlanet){
       status.textContent=t('exo.loading','Loading planetary system…');
@@ -64,7 +90,11 @@ export function places(ui,bodies,label,distance,choose){
         return;
       }
     }
-    if(ui.visitPlace)return ui.visitPlace(planet?.body||b,planet?b:null,true);
+    if(ui.visitPlace){
+      const body=planet?.body||b,site=planet?{...b}:null;
+      if(site&&!site.name)b={...site,name:t('space.coordinates','Space coordinates')};
+      return review(b,()=>ui.visitPlace(body,site,true));
+    }
     if(planet)return;
     choose(b);selected=b;trip.hidden=false;favoriteState();
     $('.atlas-destination').textContent=label(b);
@@ -72,6 +102,7 @@ export function places(ui,bodies,label,distance,choose){
   }
   function updateTrip(){
     if(!selected)return;
+    if(!travel.hidden){travel.disabled=ui.target.disabled;return;}
     const km=rows.find(r=>r.body===selected)?.km;
     const guide=$('.atlas-guide');
     if(selected.exoplanet&&!selected.center){
@@ -207,7 +238,7 @@ export function places(ui,bodies,label,distance,choose){
     if(layer==='3'&&sky!==patterns){patterns=sky;version='';}
     locked=!!ground;
     rows=entries.filter(r=>belongs(r.body)).sort((a,b)=>a.km-b.km);
-    const newVersion=[bodies.length,ui.target.disabled,layer,layer==='1'&&catalog?.rows.length].join('/');
+    const newVersion=[planet?.body.id==='Mars'?planet.sites.filter(s=>s.sol).map(s=>s.sol).join():null,bodies.length,ui.target.disabled,layer,layer==='1'&&catalog?.rows.length].join('/');
     if(version!==newVersion){
       version=newVersion;
       available=planet?planet.sites:bodies.filter(belongs);
@@ -249,5 +280,5 @@ export function places(ui,bodies,label,distance,choose){
     }
     updateTrip();
   }
-  return {open,update,pick,clear,catalog(rows){galaxies=rows;version='';},close(){revision++;available=[];rows=[];list.replaceChildren();clear();}};
+  return {open,update,pick,review,clear,catalog(rows){galaxies=rows;version='';},close(){revision++;available=[];rows=[];list.replaceChildren();clear();}};
 }

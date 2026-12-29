@@ -74,7 +74,7 @@ export function position(body,date) {
     frame={ms:+date,positions:new Map()};frames.set(date,frame);
   }
   const positions=frame.positions;
-  const id=body.craft?'Earth':body.parent||body.id;
+  const id=body.parent||body.id;
   if(!positions.has(id))positions.set(id,eq(HelioVector(id,date)).multiplyScalar(AU));
   if(!body.parent&&!body.craft)return positions.get(id).clone();
   if(!positions.has(body)){
@@ -193,7 +193,7 @@ export async function globe(body,signal) {
   if(body.craft){
     const model=(await import('./craft.js')).station(body);
     model.userData.craft=body;
-    const earth=await globe({id:'Earth',radius:6371},signal);
+    const earth=await globe({id:body.parent,radius:solar[body.parent]},signal);
     model.userData.earth=earth;earth.visible=false;model.add(earth);return model;
   }
   if(body.galaxy) return galaxy();

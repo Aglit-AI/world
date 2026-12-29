@@ -109,6 +109,26 @@ function townsendArrival(people){
   return regulars.concat(townsendTeam[0],townsendTeam[first],townsendTeam[first+1]);
 }
 export const visitorGroups=[
+  {place:'Tomb of Iltutmish',lat:28.5251747,lon:77.1845557,people:[
+    {...guide('delhi_meera','Meera',t('delhi_meera.role','Architectural sketcher'),
+      20.9,-1.65,'F',1.65,'#ae704b','ponytail','#231d26','#146678',['backpack','glasses'],
+      t('delhi_meera.hello','I’m drawing the white marble in the middle. It marks where Iltutmish lies, but his grave is a floor below us.'),
+      t('delhi_meera.life','Iltutmish was enslaved as a boy. He became a military commander and then sultan of Delhi. His daughter Raziyya ruled here too, and led an army herself.'),
+      t('delhi_meera.detail','Count the doorways. Three walls let you through. On the fourth, the tallest arch frames a prayer niche called a mihrab. It points toward Mecca.')),
+      quiet:true,facing:2.1,trim:'#e6ab4e',
+      replies:[{key:'history',text:t('delhi_meera.ask','Who was Iltutmish?'),answer:1},
+        {key:'detail',text:t('delhi_meera.look','What should I look for?'),answer:2},{text:t('soma.bye','Thanks!')}]}
+  ]},
+  {place:'Monument of the Eponymous Heroes',lat:37.97507462,lon:23.72239153,people:[
+    {...guide('agora_nikos','Nikos',t('agora_nikos.role','Typesetter'),
+      6.24,12.7,'M',1.79,'#bc815e','short','#412928','#933e30',['glasses'],
+      t('agora_nikos.hello','I set type for a living. When I see that long stone base, I wonder how big the letters had to be for the people at the back.'),
+      t('agora_nikos.life','Picture ten bronze heroes in a row. Each gave his name to one of the ten tribes that organized civic life in Athens.'),
+      t('agora_nikos.detail','Walk along the long side. Announcements hung on the face of the base below the statues. Imagine looking for news under your tribe’s hero.')),
+      facing:-.32,trim:'#eed7ac',
+      replies:[{key:'history',text:t('agora_nikos.ask','What stood here?'),answer:1},
+        {key:'detail',text:t('agora_nikos.look','Where were the letters?'),answer:2},{text:t('soma.bye','Thanks!')}]}
+  ]},
   // Fictional guard along the desk front. Door-local (-6.1,-5.35),
   // outside the turnstile lanes and the plaza entrance's moving panels.
   {building:'scaleai',place:'Scale AI, 650 Townsend Street, San Francisco',lat:37.770702,lon:-122.4033111,townsendArrival,people:[

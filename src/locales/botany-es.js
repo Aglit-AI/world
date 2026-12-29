@@ -2,6 +2,9 @@ import plantFacts from './plantFacts-es.js';
 
 export default {
   ...plantFacts,
+  'botany.Amazon broadleaf tree.name':'Árbol amazónico de hoja ancha',
+  'botany.Amazon broadleaf tree.detail':'Busca las raíces anchas que sobresalen de la base de algunos troncos. Compara las copas altas con los árboles jóvenes que crecen en los claros.',
+  'botany.Amazon broadleaf tree.site':'En la parcela Puma de Tiputini, Ecuador, crece un bosque alto siempreverde. Cuando cae un árbol, la luz llega al suelo y nuevas plantas ocupan el claro.',
   'botany.Cork Oak.name':'Alcornoque',
   'botany.Saucer magnolia.name':'Magnolia de Soulange',
   'botany.Manzanita.name':'Manzanita',

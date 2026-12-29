@@ -7,10 +7,10 @@
 import * as T from 'three';
 import {finishes,canopy} from './qiusongFabric.js';
 import {trees} from './qiusongLots.js';
-import {neighborhood,outlines,insideLot,pathAt,intersects,brushGate,brushApron} from './qiusongQuarter.js';
+import {neighborhood,outlines,insideLot,pathAt,intersects,houseGates,westGate,brushGate,brushApron} from './qiusongQuarter.js';
 import {addBench} from '../../benches.js';
 import {entryMark} from '../../submaps/entryMark.js';
-import {box} from '../../climb/solids.js';
+import {box,round} from '../../climb/solids.js';
 import {t} from '../../i18n.js';
 
 const yaw=-Math.atan2(53,56),c=Math.cos(yaw),s=Math.sin(yaw);
@@ -53,6 +53,12 @@ const sillZ=10.12,halfGate=.96;
 function walkMap(ctx,cx,cz){
  const [x,z]=world(0,sillZ);
  entryMark(ctx,cx+x,cz+z,-yaw);
+ for(const at of houseGates){
+  const [hx,hz]=world(...at);
+  entryMark(ctx,cx+hx,cz+hz,-yaw);
+ }
+ const [wx,wz]=world(...westGate);
+ entryMark(ctx,cx+wx,cz+wz,-yaw);
  const [u,v]=world(...brushGate.at);
  entryMark(ctx,cx+u,cz+v,-yaw-brushGate.angle);
 }
@@ -106,6 +112,12 @@ export function contacts(node,store,origin,cx,cz,floor){
   const [u,v]=world(x,z);
   store.add(box(X+u,Z+v,w/2,d/2,yaw+turn,Y+lo,Y+hi,kind==='tread'?'thing':kind,
     kind==='tread'?{stair:true,noGrip:true}:hi<6.8?{noGrip:true}:null));
+ }
+ const avenue=node.userData.westTree;
+ if(avenue){
+  const [u,v]=world(avenue.x,avenue.z);
+  store.add(round(X+u,Z+v,.17,Y+avenue.lo,Y+avenue.top,'wall',
+    {base:Y,tree:'Broadleaf tree',form:'tree'}));
  }
  // A terrain regrade replaces the contacts. Retire just this hall's old seats.
  node.userData.seatBatch?.removeFromParent();
@@ -267,11 +279,35 @@ function sash(x,y,z,w,h,theta,screen=false){
 }
 b(0,-.51,-3.5,86,1,35,0x817a6f);
 for(let i=-43;i<43;i++)for(let j=9;j<14;j++){
- if(i>=-12&&i<12)continue;
+ if(i>=-12&&i<12||i>=-26&&i<-12&&j<12)continue;
  b(i+.5,-.05,j+.5,.993,.1,.992,0xb6b0a3);
 }
 for(let i=-43;i<43;i++)b(i+.5,-.07,13.92,.991,.16,.16,0x8d887e);
-for(let i=-12;i<12;i++)for(let j=-9;j<14;j++)b(i+.5,-.05,j+.5,.991,.1,.991,0xb3afa3)
+for(let i=-12;i<12;i++)for(let j=-9;j<14;j++){
+ if(i<-10&&j>=9&&j<12)continue;
+ b(i+.5,-.05,j+.5,.991,.1,.991,0xb3afa3);
+}
+// Staggered dressed flags between the hall path and the low shop sill.
+for(let j=0;j<6;j++){
+ const offset=j%2*.5;
+ for(let i=0;i<7+(j%2);i++){
+  const left=Math.max(0,i-offset),right=Math.min(7,i+1-offset);
+  b(-17+(left+right)/2,-.05,9.25+j*.5,right-left-.007,.1,.494,
+   [0xb4afa6,0xaaa59c,0xbdb7ac][(i+2*j)%3]);
+ }
+}
+// First dwelling west of the tea room. Front return and back wash yard.
+for(let j=0;j<6;j++){
+ const shift=.5*(j%2);
+ for(let k=0;k<9+(j%2);k++){
+  const l=Math.max(0,k-shift),r=Math.min(9,k+1-shift);
+  b(-26+(l+r)/2,-.05,9.25+j*.5,r-l-.007,.1,.494,
+    [0xb4afa6,0xaaa59c,0xbdb7ac][(k+2*j)%3]);
+ }
+}
+for(let j=0;j<8;j++)b(-25.5+j,-.047,8.87,.991,.094,.254,0x888175);
+for(let j=0;j<5;j++)for(let k=0;k<6;k++)
+ b(-24.5+k,-.05,-1.61-j*.5,.99,.1,.492,(j+k)%2?0x938d83:0xa29a90);
 function roof(x,y,z,w,d,side=false){
  for(let k of [-1,1]){let a=.39*k,l=d*.54
  function part(u,v,h,W,H,D,c,g){b(x+(side?v:u),y+h,z+(side?-u:v),W,H,D,c,a,0,0,g);if(side){let m=groups[(g||cube).id].m.at(-1);m.premultiply(new T.Matrix4().makeRotationY(Math.PI/2));m.setPosition(x+v,y+h,z-u)}}
@@ -651,7 +687,10 @@ function camphor(x,z,form=0){
  const avenue=z>370&&x<-155;
  const y=grade(x,z)-.14,h=3.2+rand()*1.67+(avenue?1:0),r=(.8+rand()*.54)*(pine?.63:maple?.9:avenue?1.28:1);
  b(x,y+h/2-.11,z,.34,h+.3,.34,0x594535,0,0,0,tube);
- solid(x,z,.34,.34,y-.21,y+h,'plant');
+ if(x===-19&&z===12.97){
+  // The existing avenue trunk ends .04 above y+h. No species inventory.
+  S.userData.westTree={x,z,lo:y-.21,top:y+h+.04};
+ }else solid(x,z,.34,.34,y-.21,y+h,'plant');
  for(let i=0;i<7;i++){
   const a=2.4*i+x,u=Math.cos(a),v=Math.sin(a),d=i?1.57*r:.15;
   const X=x+u*d,Z=z+v*d,Y=y+h+(pine?i*.51-.42:i?.6+rand()*.87:2.36);

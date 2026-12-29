@@ -33,12 +33,42 @@ export function apply(data,frame,key,i,j){
   const art=east(X,Z+5.98)
   Object.assign(h,handmade,{campusArt:art,anchor:art.door,name,height:6.42,levels:1,faces:[],fittings:null,
     shape:'flat',pitched:false,unknown:false,colour:cream,tile:slate})
+  // North specimen: OSM tree 10564299665, no taxon or measured height.
+  // Southern shoulder: estimated from DSC_0663-1.jpg. No species claim.
+  // Keep every existing mapped candidate and the original eight pairs
+  // of authored avenue trunks. Never move a trunk into a clear gap.
+  const north=frame.position(34.9671881,135.7720274)
+  const south=[gx-65.15,gz+8.98]
+  let pocket=null
+  for(const [point,mapped] of [[north,true],[south,false]]){
+    const [x,z]=point,cell=data.cells.get(Math.floor(x/128)+','+Math.floor(z/128))
+    if(!cell)continue
+    const near=[]
+    for(let i=Math.floor((x-4)/128);i<=Math.floor((x+4)/128);i++)
+      for(let j=Math.floor((z-4)/128);j<=Math.floor((z+4)/128);j++)
+        for(const row of data.cells.get(i+','+j)?.trees||[])
+          if((x-row[0])**2+(z-row[1])**2<16)near.push(row)
+    if(near.length){
+      const present=near.find(([a,b,t])=>t==='mapped'&&Math.hypot(x-a,z-b)<.48)
+      if(!mapped&&present)pocket=present
+      continue
+    }
+    const row=[x,z,mapped?'mapped':'park',mapped?
+      {kind:'tree_round_b',spread:.86,rise:.91,tint:'#456139'}:
+      {kind:'tree_round_a',spread:.57,rise:.86,tint:'#567638'}]
+    cell.trees.push(row)
+    if(!mapped)pocket=row
+  }
+  // A single open tree pit on the sett shoulder. Only its chosen
+  // centre may pass the authored pavement exclusion for canopy checks.
+  const outside=(x,z,r)=>clear(x,z,r)&&!(pocket&&
+    (x-pocket[0])**2+(z-pocket[1])**2<(r>0 ? .000001 : .34**2))
   if(data.mask){
     const old=data.mask.paving
-    data.mask.paving=(x,z,p)=>clear(x,z)||art.paved(x,z,p)||!!old?.(x,z,p)
+    data.mask.paving=(x,z,p)=>outside(x,z)||art.paved(x,z,p)||!!old?.(x,z,p)
   }
   const trees=data.treeFits
-  if(trees)data.treeFits=(x,z,p)=>!clear(x,z,p)&&!art.paved(x,z,p)&&trees(x,z,p)
+  if(trees)data.treeFits=(x,z,p)=>!outside(x,z,p)&&!art.paved(x,z,p)&&trees(x,z,p)
 }
 
 function east(X,Z){

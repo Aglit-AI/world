@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {departureDelay} from './calendar.js';
 import {carriage} from './carriage.js';
 
 // Rail height is shared by the built track and each bogie. Blend the deck
@@ -388,7 +389,7 @@ export function trains(scene,ground){
         .sort((a,b)=>Math.abs(a.s-s)-Math.abs(b.s-s))[0];
       position=station?.s??Math.max(margin,Math.min(route.length-margin,s));
       direction=position<route.length*.5?1:-1;
-      depart=clock+(local?30:station?18:7);stop=nextStop();
+      depart=clock+(local?30:station?18:7)+departureDelay();stop=nextStop();
       train.visible=true;train.userData.appeared=clock;return;
     }
     route=null;if(train)train.visible=false;
@@ -434,7 +435,7 @@ export function trains(scene,ground){
         const terminal=position<=margin+.01||position>=route.length-margin-.01;
           if(stop===route.platform)direction=position<route.length*.5?1:-1;
           else if(stop.turn||terminal)direction*=-1;
-          depart=clock+(station===route.platform?25:station.turn?3:station.name?12:5);
+          depart=clock+(station===route.platform?25:station.turn?3:station.name?12:5)+(terminal&&!riding?departureDelay():0);
           stop=nextStop();
       }else position+=direction*travel;
     }

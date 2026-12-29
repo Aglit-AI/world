@@ -1,3 +1,8 @@
+import {summits} from './summitSites.js';
+import {summitFigure} from './summitArt.js';
+import {registerCampusArt} from './publicArt.js';
+import {stirVent} from './mountainViews.js';
+import {t} from '../i18n.js';
 import {examine} from '../speciesExam.js';
 import { G,C } from '../core.js';
 import { sampleName,sampleGuide,collectSample } from '../materials.js';
@@ -8,7 +13,51 @@ import { samplesAt,sitesReady,sampleLocality } from '../materialDistribution.js'
 // projection does not reroll a find. Only retain nearby, unblocked sites.
 export function sampleSites(root,origin,{frame,roads,outer,blocked},ground){
   const live=new Map();
-  let last='';
+  let last='',installation,vent,region;
+  function unload(){
+    if(installation){
+      installation.obj.removeFromParent();
+      installation.free();
+      installation=null;
+    }
+    if(vent){
+      vent.enabled=false;
+      if(G.focus===vent)G.focus=null;
+      const i=G.interactables.indexOf(vent);
+      if(i>=0)G.interactables.splice(i,1);
+      vent=null;
+    }
+    region=null;
+  }
+  function mount(s){
+    if(region!==s)unload();
+    if(!s)return;
+    region=s;
+    const [a,b]=frame.position(...s.work.center);
+    if(!installation){
+      installation=summitFigure(s.id);
+      root.add(installation.obj);
+      registerCampusArt(installation.obj,s.id,[[a,b,.76]],frame);
+    }
+    installation.obj.position.set(a,ground(a,b),b);
+    if(!s.hot)return;
+    // Keep the prompt at the near lip, reachable from dry basalt.
+    const [u,v]=frame.position(s.lat,s.lon);
+    if(!vent){
+      vent={id:'rim-'+s.id,kind:'landform',enabled:true,auto:false,
+        radius:1.55,label:t('sample.vent','Lava pool'),prompt:'Examine',
+        use(){
+          const p=G.player;
+          if(!this.enabled||!p.grounded||Math.hypot(p.pos.x-this.x,p.pos.z-this.z)>C.INTERACT_RANGE+this.radius)return false;
+          const opened=examine({name:this.label,guide:{description:t('sample.vent.note',
+            'Molten rock underground is magma. At the surface it’s lava. Watch the dark crust split open.')}});
+          if(opened)stirVent(frame,s.work.place);
+          return opened;
+        }};
+      G.interactables.push(vent);
+    }
+    Object.assign(vent,{x:origin.x+u,z:origin.z+v-5,y:origin.y+ground(u,v-5)});
+  }
   function remove(key){
     const {model,post}=live.get(key);
     post.enabled=false;
@@ -20,17 +69,18 @@ export function sampleSites(root,origin,{frame,roads,outer,blocked},ground){
     live.delete(key);
   }
   function reset(){
+    unload();
     for(const key of live.keys())remove(key);
     last='';
   }
   function follow(x,z,hidden){
-    if(hidden){if(live.size)reset();last='';return}
-    if(!sitesReady())return;
-    const stamp=[Math.floor(x/5),Math.floor(z/5),outer.revision,roads.generation,roads.waterVersion].join('/');
+    if(hidden){if(live.size||region)reset();last='';return}
+    const ready=sitesReady();
+    const stamp=[ready,Math.floor(x/5),Math.floor(z/5),outer.revision,roads.generation,roads.waterVersion].join('/');
     if(last===stamp)return;
     last=stamp;
     const keep=new Set();
-    function site(key,id,u,v){
+    function site(key,id,u,v,placeName){
       if(Math.hypot(u-x,v-z)>32||G.world.sampleSites?.includes(key)||blocked(u,v))return;
       const surface=roads.surface(u,v);
       if(surface==='water'||surface==='road'||surface==='hard'||roads.fishingWater(u,v,true,true)==='ocean')return;
@@ -44,6 +94,7 @@ export function sampleSites(root,origin,{frame,roads,outer,blocked},ground){
         return;
       }
       const model=sampleFigure(id);
+      if(placeName)model.obj.scale.setScalar(1.45);
       model.obj.position.set(u,y,v);
       root.add(model.obj);
       const post={id:'sample_'+key,kind:'material',label:sampleName(id),
@@ -53,10 +104,13 @@ export function sampleSites(root,origin,{frame,roads,outer,blocked},ground){
           const p=G.player.pos;
           if(!this.enabled||G.mode!=='play'||G.uiHold||G.player.state!=='ground'||
               Math.abs(p.y-this.y)>1.65||Math.hypot(p.x-this.x,p.z-this.z)>C.INTERACT_RANGE+this.radius)return false;
-          if(!G.world.samples?.[id]){
+          if(!G.world.samples?.[id]||placeName){
             const [lat,lon]=frame.coords(u,v);
-            const place=sampleLocality(id)||G.sys.real?.fieldPlace||lat.toFixed(3)+'°, '+lon.toFixed(3)+'°';
-            collectSample(id,key,place);
+            const place=placeName||sampleLocality(id)||G.sys.real?.fieldPlace||lat.toFixed(3)+'°, '+lon.toFixed(3)+'°';
+            if(collectSample(id,key,place)&&G.world.sampleSites?.includes(key)){
+              remove(key);
+              last='';
+            }
           }
           return examine({name:this.label,guide:sampleGuide({id,count:0})});
         }};
@@ -64,8 +118,14 @@ export function sampleSites(root,origin,{frame,roads,outer,blocked},ground){
       live.set(key,{model,post});
     }
     const [lat,lon]=frame.coords(x,z);
+    const summit=frame.home?null:summits.find(s=>Math.abs(lat-s.lat)<.001&&Math.abs(lon-s.lon)<.002);
+    mount(summit);
+    if(summit)for(const sample of summit.samples){
+      const [u,v]=frame.position(sample.lat,sample.lon);
+      site(sample.key,sample.id,u,v,sample.place);
+    }
     const row=Math.round(lat*6000);
-    for(let i=row-2;i<=row+2;i++){
+    if(ready)for(let i=row-2;i<=row+2;i++){
       const width=Math.round(2160000*Math.cos(i/6000*Math.PI/180));
       const col=Math.round((lon+180)*width/360);
       for(let j=col-2;j<=col+2;j++){

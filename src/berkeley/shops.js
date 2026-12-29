@@ -167,13 +167,15 @@ export function fitShops(h,paths){
     for(let j=0;j<count;j++){
       const a=x+(j+.5)*l*dx,c=z+(j+.5)*l*dz;
       let street=36,space=5;
-      for(const [px,pz,sx,sz,width] of paths){
-        const rx=px-a,rz=pz-c,away=rx*nx+rz*nz;
+      for(const path of paths){
+        const rx=path[0]-a,rz=path[1]-c,away=rx*nx+rz*nz;
         if(away<0||away>36)continue;
         const along=Math.abs(rx*dx+rz*dz);
         if(along>30)continue;
-        street=Math.min(street,Math.hypot(away,along));
-        if(along<l*.5+1)space=Math.min(space,away-width*.5);
+        // A farther lane can still restrict space in front of the shop.
+        // Only the distance calculation may use the tighter bound.
+        if(!(away>street||along>street))street=Math.min(street,Math.hypot(away,along));
+        if(along<l*.5+1)space=Math.min(space,away-path[4]*.5);
       }
       slots.push({a,c,nx,nz,l,i,street,space,yaw:Math.atan2(nx,nz)});
     }
