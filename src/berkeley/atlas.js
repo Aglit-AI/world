@@ -5,7 +5,7 @@ import {emit} from '../core.js';
 import {places as taiwanPlaces} from './tierZeroTaiwan.js';
 import {places as amazonPlaces} from './tierZeroAmazon.js';
 import {reviewedPlaces,artistPlaces} from './tierZeroPlaces.js';
-import {mapNav,mapTrip,mapBrowse} from '../mapControls.js';
+import {mapNav,mapTrip,mapBrowse,addViewShare} from '../mapControls.js';
 import {diveSites,divePin} from './dives/sites.js';
 import {localCapture,watchCapture} from './captureOptIn.js';
 import { observationLayer } from '../sightingMap.js';
@@ -739,7 +739,7 @@ function areaDestination(area,group){
 }
 
 import {campusLayer} from './campusMap.js';
-export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,previous,camera,snapshots=[],range,underwater=false,buildings,reviewed,streets){
+export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,previous,camera,snapshots=[],range,underwater=false,buildings,reviewed,streets,readView){
   // A Journal pin opens the normal map with a pending trip. Keep its
   // detail layer and controls separate from the wildlife range overlay.
   const artPreview=range?.artPreview;
@@ -752,7 +752,9 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
       <svg class="atlas-detail" aria-hidden="true" width="100%" height="100%"></svg>
       <div class="atlas-pins"></div>
       ${mapNav()}
-      <button type="button" class="atlas-google" aria-label="${msg('map.street','Open Google Street View in a new tab')}">Street View</button>
+      <div class="atlas-view-actions">
+        <button type="button" class="atlas-google" aria-label="${msg('map.street','Open Google Street View in a new tab')}">Street View</button>
+      </div>
       ${mapTrip()}
       <div class="atlas-credit">
         <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
@@ -1567,6 +1569,10 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
   }
   // Resolve the visible center only on activation. Google chooses the
   // nearest available panorama, which may be offset from the map pin.
+  if(!range)addViewShare($('.atlas-view-actions'),readView??(()=>{
+    const [lat,lon]=coords(cx,cy);
+    return {go:'earth',lat,lon};
+  }));
   $('.atlas-google').onclick=()=>{
     const [lat,lon]=coords(cx,cy);
     if(!Number.isFinite(lat)||!Number.isFinite(lon))return;
@@ -1596,7 +1602,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     return {x:(x+u)/2,y:(y+v)/2,d:Math.max(1,Math.hypot(u-x,v-y))};
   }
   view.onpointerdown=e=>{
-    if(e.target.closest('.atlas-nav,.atlas-google,.atlas-trip,.atlas-credit,a'))return;
+    if(e.target.closest('.atlas-nav,.atlas-view-actions,.atlas-trip,.atlas-credit,a'))return;
     view.setPointerCapture(e.pointerId);pointers.set(e.pointerId,relative(e));
     if(pointers.size===2){pinch=pair();drag=null;return}
     drag={x:e.clientX,y:e.clientY,cx,cy,pin:e.target.closest('button.atlas-pin')};

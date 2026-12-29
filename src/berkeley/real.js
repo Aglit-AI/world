@@ -3,7 +3,7 @@ import {shopDoorOffset} from './shops.js';
 import '../wardrobe/guide.js';
 import {outdoorArt} from './outdoorArt.js';
 const mapPyramids=Object.values(outdoorArt).filter(a=>a.model==='pyramid'&&a.center&&a.width);
-import {faceLink} from '../worldLinks.js';
+import {faceLink,sharedView} from '../worldLinks.js';
 import {t} from '../i18n.js';
 import {cityStats} from '../session.js';
 import {traveled,travelWait} from '../move/cooldown.js';
@@ -584,7 +584,7 @@ async function build(coordinates){
     go(pos.lat,pos.lon,pos.name||'',true,yaw,undefined,undefined,resume&&{resume});
   }
   function onHidden(){if(document.hidden)remember()}
-  function restore(destination,start=coordinates){
+  function restore(destination,start=coordinates,link){
     saveKey=locationKey();
     previous=destination?.home?savedPosition(G.world.lastVisit):null;
     if(previous){
@@ -611,6 +611,12 @@ async function build(coordinates){
       // when prepareLogin already placed it, never the first build's pin.
       if(frame.home&&Math.hypot(...frame.position(...start))>2500)frame.center(...start,6000,6000);
       const [x,z]=frame.position(...start);
+      // A shared view already has an arrival height. Skip landmark framing
+      // and use the same floor and flight checks as a saved position.
+      if(link?.feet!==undefined||link?.altitude!==undefined){
+        resumeAt(x,z,{feet:link.feet,altitude:link.altitude,fly:link.altitude>0});
+        return true;
+      }
       const stop=popularViewAt(start);
       const landmark=!stop&&!new URLSearchParams(location.search).has('look')&&reviewed.arrive(x,z);
       if(landmark){visits.announce(landmark,...toLocal());return true}
@@ -1130,7 +1136,7 @@ async function build(coordinates){
       Object.assign(rachel._it,{x,y,z});
       rachel.humanoid?.root.position.set(x,y,z);
     }
-    if(!restore(destination,link?.loc)){
+    if(!restore(destination,link?.loc,link)){
       faceCampus();
       visits.announce('Memorial Glade',...toLocal());
     }
@@ -1667,6 +1673,15 @@ async function build(coordinates){
           return layers;
         },
         get generation(){return roads.generation+':'+roads.maskVersion}
+      },()=>{
+        const p=G.player,[lat,lon]=frame.coords(...toLocal());
+        const view=sharedView(G,{lat,lon});
+        if(view.go==='earth'){
+          const altitude=p.pos.y-api.footHeight(p.pos.x,p.pos.z);
+          if(!p.grounded&&p.state==='glide'&&altitude>0)view.altitude=altitude;
+          else view.feet=p.pos.y-origin.y;
+        }
+        return view;
       });
   }
   // Only on explicit @Lucas requests. Reuse the streamed map without

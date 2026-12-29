@@ -4,7 +4,7 @@ import {surface,hasGround,hasSurface,arrivalHeight} from './surface.js';
 import {flyby,savedMinor} from './minor.js';
 import {mu,temperature,LIGHT_SPEED} from './physical.js';
 import {bearings} from './bearings.js';
-import {mapNav,mapTrip,mapBrowse} from '../mapControls.js';
+import {mapNav,mapTrip,mapBrowse,addViewShare} from '../mapControls.js';
 import {objects} from './remnants.js';
 import {stellarClock} from './starSurface.js';
 import {extras,fleet} from './extras.js';
@@ -65,7 +65,7 @@ function controls() {
   const css=document.createElement('link');
   css.rel='stylesheet';css.href=new URL('./flight.css',import.meta.url).href;
   panel.innerHTML='<div class="map-view star-chart"><canvas class="chart-sky" tabindex="0"></canvas>'+
-    mapNav()+mapTrip()+'<div class="orbit-actions"><button class="btn exit"></button></div>'+
+    mapNav()+mapTrip()+'<div class="orbit-actions atlas-view-actions"><button class="btn exit"></button></div>'+
     '<div class="atlas-credit"><a href="assets/space/credits.html" target="_blank" rel="noopener"></a>'+
     '<details><summary></summary><div class="atlas-sources"></div></details></div></div>'+
     '<div class="map-side">'+mapBrowse()+'</div>';
@@ -387,6 +387,8 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
     observer.copy(current.center);piloting=true;
     yaw=-T.MathUtils.degToRad(link.heading??0);
     pitch=T.MathUtils.degToRad((link.tilt??90)-90);
+    roll=T.MathUtils.degToRad(link.roll??0);
+    zoom=link.zoom??1;
     model=new T.Group();
     model.visible=false;
     scene.add(model);
@@ -432,13 +434,12 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
   }
   if(current.pin&&restored){restoreView(restored);restored=null;}
   function linkView(){
-    const v=observer.clone(),dir=camera.getWorldDirection(new T.Vector3());
-
-    const heading=(360+T.MathUtils.radToDeg(Math.atan2(dir.x,-dir.z)))%360;
-    const tilt=90+T.MathUtils.radToDeg(Math.asin(clamp(dir.y,-1,1)));
-    return {go:'space',x:v.x/LY,y:-v.z/LY,z:v.y/LY,unit:'ly',
-      heading:+heading.toFixed(2),tilt:+tilt.toFixed(2)};
+    const angles=new T.Euler().setFromQuaternion(camera.quaternion,'YXZ');
+    return {go:'space',x:observer.x/LY,y:-observer.z/LY,z:observer.y/LY,unit:'ly',
+      heading:(360-T.MathUtils.radToDeg(angles.y))%360,tilt:90+T.MathUtils.radToDeg(angles.x),
+      roll:T.MathUtils.radToDeg(angles.z),zoom:clamp(camera.fov/45,.04,3)};
   }
+  addViewShare(ui.panel.querySelector('.atlas-view-actions'),linkView);
   if(link?.spawn){
     current=bodies.find(b=>b.id===link.spawn.id);
     earthMap=false;yaw=0;pitch=0;
