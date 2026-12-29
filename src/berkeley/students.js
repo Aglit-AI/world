@@ -1,4 +1,5 @@
 import {t as studentText} from '../i18n.js';
+import {campusSpirit} from './campusSpirit.js';
 import {kashGuide} from './kashGuide.js';
 import * as T from 'three';
 const smallTalk=[
@@ -54,6 +55,10 @@ const smallTalk=[
   "The squirrels have the right idea."
 ];
 import {C,G} from '../core.js';
+import {aliasFolk} from '../anime/villagers.js';
+import {pairedWalk} from './classmates.js';
+import {retireVisitor} from './residents.js';
+import {overlapsColumn} from '../climb/solids.js';
 import {campusRoster,studentId,DISC_COURT,DISC_PASS,COURTS} from './campusRoster.js';
 import {gladeGame} from './gladeGames.js';
 import {sproulFair} from './sproulFair.js';
@@ -82,7 +87,7 @@ function circuit(path){
     out.yaw=Math.atan2(next.x-prev.x,next.z-prev.z);
   };
 }
-export function students(ground,origin,slacklines,root,tower,autos){
+export function students(ground,origin,slacklines,root,tower,autos,frame,district){
   const band=circuit([[6.4,8.2],[12.6,6.4],[9.8,-2.7],[6.9,-12.3],[-2.8,-9.4],[-12,-6.7],[-9.2,2.4],[-6.3,12],[-.4,10.3]]);
   // Give both walking lanes and the runners clearance beyond the Doe
   // apron, rails and lower landing (10.38 m from the north wall). The east
@@ -148,6 +153,7 @@ export function students(ground,origin,slacklines,root,tower,autos){
   }
   const a={},b={};
   function follow(x,z){
+    if(district)followBerth(x,z);
     fair.follow(x,z);
     for(const game of games.values())game.follow(x,z);
     disc.visible=(x+146)**2+(z+111)**2<85**2;
@@ -208,7 +214,7 @@ export function students(ground,origin,slacklines,root,tower,autos){
     if(role==='dance')model.height=1.96;
     if(look.height)model.height=look.height;
     if(look.skin)model.skin=look.skin;
-    dressStudent(id,name,role,model,k,look);
+    if(!look.berth) dressStudent(id,name,role,model,k,look);
     const rider=look.bike&&campusCyclist(look,ground,autos,bikeClock);
     const route=rider?rider.route:role==='walk'?(look.route||(delay<0?west:south)):role==='run'?(delay<0?glade:delay>=400?green:doe):['snare','trumpet','tuba','clarinet'].includes(role)?band:null;
     const lineRig=role==='balance'?slacklines[delay]:null;
@@ -221,6 +227,7 @@ export function students(ground,origin,slacklines,root,tower,autos){
     timeline.ids.add(id);
     const track={route,speed,delay,clock:timeline};
     if(look.search){
+      if(look.rally)searchable.push([look.search,x,z,false]);
       if(route)movingStops.set(look.search,track);
       else if(game)stops.push([look.search,COURTS[role].x-6,COURTS[role].z-2,x,z]);
       else stops.push([look.search,...(look.approach||[x,z+3.7]),x,z]);
@@ -241,6 +248,7 @@ export function students(ground,origin,slacklines,root,tower,autos){
         let height;
         if(game)game.move(delay,t,pos);
         if(route)route(pos,t*speed-delay);
+        if(look.berth&&pos.browsing)pos.yaw=look.partnerYaw;
         if(role==='disc'){thrower(delay,t/DISC_PASS,pos);height=pos.y-1.28}
         if(role==='dance'){
           pos.x=x+Math.sin(t*2.7)*.46;
@@ -296,6 +304,7 @@ export function students(ground,origin,slacklines,root,tower,autos){
         const dx=G.player.pos.x-n.x,dz=G.player.pos.z-n.z;
         // Actors keep their place on distant loops without querying terrain
         // thousands of kilometres away or updating off-screen skeletons.
+        if(look.rally&&dx*dx+dz*dz>115**2)look.rally(n,timeline,dx*dx+dz*dz,pos);
         if(dx*dx+dz*dz>115**2){n._it.x=n.x;n._it.z=n.z;return}
         n.y=(height??ground(pos.x,pos.z,!rider))+origin.y+(pos.lift||0);
         const talking=G.dialogue.active&&G.dialogue.npcId===id;
@@ -303,10 +312,11 @@ export function students(ground,origin,slacklines,root,tower,autos){
           pos.floor=n.y;
           rider.contact(n,dx,dz,pos,n.y-origin.y);
         }
-        const face=talking&&!lineRig&&!rider?Math.atan2(dx,dz):pos.yaw;
+        if(look.rally)pos.waving=look.rally(n,timeline,dx*dx+dz*dz,pos);
+        const face=(talking||pos.waving||look.rally&&timeline.stopped&&n.bark)&&!lineRig&&!rider?Math.atan2(dx,dz):pos.yaw;
         const turn=face-n.yaw;
         const delta=Math.atan2(Math.sin(turn),Math.cos(turn));
-        n.yaw+=delta*(route&&!talking&&Math.abs(delta)>1.45?1:1-Math.exp(-16*G.time.dt));
+        n.yaw+=delta*(route&&!look.berth&&!talking&&Math.abs(delta)>1.45?1:1-Math.exp(-16*G.time.dt));
         n._it.x=n.x;n._it.y=n.y;n._it.z=n.z;
         if(n.humanoid){
           n.humanoid.root.position.set(n.x,n.y+(n.humanoid.cycleLift||0),n.z);
@@ -336,7 +346,9 @@ export function students(ground,origin,slacklines,root,tower,autos){
         }
         const welcome=look.host&&(t+delay)%8<1.45;
         const pace=role==='disc'?(pos.speed>.08?pos.speed:0):pos.walking?pos.speed:speed;
-        const anim=talking?'talk':timeline.stopped||pos.browsing?'idle':welcome?'talk':role==='run'?'run':pace?'walk':'idle';
+        // A different partner takes the stroke count at each end of the walk.
+        const exchange=look.berth&&pos.browsing&&!timeline.stopped&&look.speaks(pos);
+        const anim=talking||exchange?'talk':pos.waving?'wave':timeline.stopped||pos.browsing?'idle':welcome?'talk':role==='run'?'run':pace?'walk':'idle';
         if(h.anim!==anim)h.setAnim(anim);
         if((role==='walk'&&!look.deck)||role==='volleyball')carryUmbrella(h,raining(),k);
         if(role!=='run'&&role!=='walk'&&role!=='meet'){
@@ -356,15 +368,87 @@ export function students(ground,origin,slacklines,root,tower,autos){
         h.update(dt,timeline.stopped||pos.browsing?0:pace/C.SPRINT_SPEED);
       }
     };
-    cast.push({id,name,title,model,x:x+origin.x,z:z+origin.z,yaw,services:[],routine,
-      talk:[{when:null,dialogue:id}],barks:look.course||look.ownDialogue?[line[0]]:[line[0],...smallTalk],line});
+    const def={id,name,title,model:look.berth?.model??model,x:x+origin.x,z:z+origin.z,yaw,services:[],routine,
+      talk:[{when:null,dialogue:id}],barks:look.rally?[]:look.course||look.ownDialogue?[line[0]]:[line[0],...smallTalk],line};
+    if(look.berth)return def;
+    cast.push(def);
+  }
+  // BRCC lists Cal Dragon Boat at Berth M (https://thebrcc.org/teams/).
+  // OpenFreeMap 20261227 z14/2625/6327, path 103204790 on shore,
+  // west of the entrance. Fictional team walk, not a practice schedule.
+  // No actors on the pier, gangway, landing bench or water.
+  let shore,crew,revision,generation,water,checkAfter=0;
+  function resetBerth(){
+    if(crew)for(const def of crew)if(NPCS[def.id]===def)retireVisitor(def.id,def);
+    crew=shore=null;
+    checkAfter=0;
+  }
+  function followBerth(x,z){
+    if(!shore||shore.ox!==frame.ox||shore.oz!==frame.oz||shore.span!==frame.span){
+      resetBerth();
+      shore={ox:frame.ox,oz:frame.oz,span:frame.span,
+        start:frame.position(37.86405785,-122.31582284),end:frame.position(37.86407560,-122.31570482)};
+    }
+    const {start,end}=shore;
+    if((x-end[0])**2+(z-end[1])**2>(crew?145:102)**2){
+      if(crew)resetBerth();
+      return;
+    }
+    const {outer,roads,climb}=district;
+    if(crew&&revision===outer.revision&&generation===roads.generation&&water===roads.waterVersion)return;
+    const now=performance.now();
+    if(now<checkAfter)return;
+    checkAfter=now+750;
+    // Wait for this actual path, not a general "streets ready" count.
+    for(const [u,v] of [start,end]){
+      if(!outer.landingReady(u,v)||!roads.landingReady(u,v,outer.revision))return;
+    }
+    const dx=end[0]-start[0],dz=end[1]-start[1],length=Math.hypot(dx,dz);
+    const count=Math.ceil(length/.55);
+    for(const side of [-.59,.59]){
+      let previous;
+      for(let j=0;j<=count;j++){
+        const u=start[0]+dx*j/count+side*dz/length,v=start[1]+dz*j/count-side*dx/length;
+        const y=ground(u,v,true);
+        let unsafe=!Number.isFinite(y)||Math.abs(y-previous)>.24||
+          roads.surface(u,v)==='water'||roads.fishingWater(u,v,false,true);
+        if(!unsafe)climb.near(origin.x+u,origin.z+v,.5,q=>{
+          if(overlapsColumn(q,origin.x+u,origin.z+v,.5,origin.y+y+.16,origin.y+y+1.85))unsafe=true;
+        });
+        if(unsafe){
+          if(crew)resetBerth();
+          return;
+        }
+        previous=y;
+      }
+    }
+    revision=outer.revision;generation=roads.generation;water=roads.waterVersion;
+    if(crew)return;
+    const team=pairedWalk([start,end],clock(),'Berth M · Berkeley Marina');
+    const defs=['Andrea','Jeremy'].map((name,i)=>{
+      const berth=cast.find(actor=>actor.id===studentId(name));
+      const side=i?1:-1,walk=team(side),pos={};
+      walk.route(pos,walk.walkClock.read()*1.32);
+      return student(name,'Cal Dragon Boat','walk',pos.x,pos.z,pos.yaw,
+        berth.model.outfit.top,berth.model.hair.style,[],berth.line,0,
+        {...walk,key:'berth_m',berth,partnerYaw:Math.atan2(-side*dz,side*dx),
+         speaks:p=>(p.x<(start[0]+end[0])/2)===(i===0)});
+    });
+    if(defs.some(d=>NPCS[d.id]||DIALOGUES[d.id]||G.npcs.some(n=>n.id===d.id)))return;
+    if(!defs.every(d=>aliasFolk(d.id,studentId(d.name))))return;
+    crew=defs;
+    for(const def of crew){
+      NPCS[def.id]=def;
+      DIALOGUES[def.id]={lines:def.line.map(text=>[def.id,text])};
+    }
   }
   campusRoster(student,circuit,{south,west,glade,green,doeWalk,churchClock:clock(),walkClock:clock});
   kashGuide(student);
+  campusSpirit(student,circuit,frame);
   installSproulSigns();
   const fair=sproulFair(root,ground,origin,student,stops,searchable);
   return {
-    follow,arrive,
+    follow,arrive,resetBerth,
     // Keep fixed destinations on the map without exposing student positions.
     names:[['Campanile steps',-32,9.8,true],['Flying disc · Memorial Glade',-146,-94,true],...searchable],
     activate(){
@@ -375,6 +459,7 @@ export function students(ground,origin,slacklines,root,tower,autos){
       }
     },
     deactivate(){
+      resetBerth();
       fair.deactivate();
       for(const def of cast){delete NPCS[def.id];delete DIALOGUES[def.id]}
     }

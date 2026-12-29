@@ -10,11 +10,12 @@ const base=1000000000;
 const page=(i,signal)=>readPage('sea-'+i+'.bin',signal);
 function rowFor([name,a,kingdom,phylum,cl,order,family,shape,reports,local,en,depth]){
   const known=marineByName.get(name);
+  if(name==='Stenella attenuata')en ||= 'Pantropical spotted dolphin';
   const bird=cl==='Aves'&&byAphia.get(a);
   if(bird){en=bird[1];depth=undefined}
   if(order==='Euphausiacea'&&!name.startsWith('Bentheuphausia '))shape='krill';
   const kind=kingdom==='Animalia'?'animal':kingdom==='Plantae'||shape==='kelp'||shape==='lettuce'?'plant':'taxon';
-  const row=known?known.row.slice():[local||base+a,name,en||'','',kind,cl,family,order,[],{}];
+  const row=known?known.row.slice():[local||base+a,name,en||'',name==='Stenella attenuata'?'Delfín moteado pantropical':'',kind,cl,family,order,[],{}];
   row.life={aphia:a,kingdom,phylum,cl,shape:known?.shape||shape,reports,depth,local:row[0]};
   return row;
 }
@@ -81,6 +82,7 @@ const profiles={
 // Approximate adult lengths in metres for outliers. Reuse the same scales
 // as authored schools where a fish already has a dive profile.
 const lengths=new Map([
+  ['Stenella attenuata',2.1],
   ['Euphausia superba',.05],['Prionace glauca',2.4],['Isurus oxyrinchus',2.6],
   ['Cetorhinus maximus',7.5],['Rhincodon typus',9],['Carcharodon carcharias',4.4],
   ['Mobula birostris',5],['Mola mola',1.9],['Balaenoptera musculus',24],

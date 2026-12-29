@@ -152,6 +152,14 @@ function looksFor([city, , palette]) {
   });
 }
 
+// Keep ceremonial uniforms and elaborate headwear in the manual picker.
+export function casualDestinations(frame) {
+  const allowed=frame==='male' ? ['studio','long','sailor'] : ['studio','long','sailor','fieldday','cove','dawn'];
+  return places.flatMap(place=>looksFor(place).map(([,look])=>look))
+    .filter(look=>allowed.includes(look.coat) && !look.hat && !look.cape &&
+      (frame==='female'||['wide','tapered'].includes(look.lower)));
+}
+
 // Share the selector between the title editor and the in-game wardrobe.
 // Only expand one destination at a time, even on a phone.
 export function collectionPicker(row, apply) {

@@ -189,7 +189,21 @@ export function createVersions({ root, quietMs = 3000, keep = 80, inUseMs = 6 * 
     const at = String(req.url).split(/[?#]/, 1)[0];
     let v = current && versions.get(current), rel = null;
     if (at === '/' || at === '/index.html') {   // the content policy allows exactly the inline scripts of the page sent, badge included
-      if (!v) return false; v.used = Date.now(); const body = page(v);
+      // A precondition on the current root only. Never load a retained
+      // document or choose a different version for an ordinary navigation.
+      const pins=new URLSearchParams(String(req.url).split('?').slice(1).join('?')).getAll('qaVersion');
+      if(pins.length){
+        if(pins.length!==1||!ID.test(pins[0])||req.headers['sec-fetch-dest']!=='iframe'||
+           req.headers['sec-fetch-site']!=='same-origin'||req.method!=='GET'||at!=='/'){
+          send(req,res,400,TYPES['.txt'],Buffer.from('Use the hosted guest QA launcher.'),'no-store');return true;
+        }
+        if(!v||v.id!==pins[0]){
+          send(req,res,409,TYPES['.txt'],Buffer.from('QA build changed before launch.'),'no-store');return true;
+        }
+      }
+      if (!v) return false;
+      res.setHeader('X-World-Version',v.id);
+      v.used = Date.now(); const body = page(v);
       if (archive && (!v.saved || v.used - v.saved > inUseMs/2)) {
         v.saved=v.used;
         setImmediate(()=>archive.remember(v));
@@ -229,6 +243,7 @@ export function createVersions({ root, quietMs = 3000, keep = 80, inUseMs = 6 * 
       if (!v && archive && ID.test(m[1]) && rel.startsWith('src/') && route('/'+rel)) {
         const f=archive.read(m[1],rel,versions.get(current)?.files.get(rel));
         if(f){
+          res.setHeader('X-World-Version',m[1]);
           res.setHeader('ETag','"'+f.hash.slice(0,20)+'"');
           send(req,res,200,TYPES[path.extname(rel).toLowerCase()] || 'application/octet-stream',f.buf,'public, max-age=86400, immutable');
           return true;
@@ -240,6 +255,7 @@ export function createVersions({ root, quietMs = 3000, keep = 80, inUseMs = 6 * 
     if (!v || !route('/' + rel)) return false;
     const f = v.files.get(rel); v.used = Date.now();
     if (!f) { send(req, res, 404, TYPES['.txt'], Buffer.from('Not in this version: ' + rel + '\n'), 'no-store'); return true; }
+    res.setHeader('X-World-Version',v.id);
     const tag = '"' + f.hash.slice(0, 20) + '"';
     if (req.headers['if-none-match'] === tag) { res.writeHead(304, { ETag: tag }); res.end(); return true; }
     res.setHeader('ETag', tag);

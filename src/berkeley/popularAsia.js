@@ -1,4 +1,5 @@
 // Curated visitor areas. Coordinate spot checks via GeoNames (geonames.org, CC BY 4.0).
+import {bund} from './search.js';
 export const popularAsia = [
   [43.062, 141.354, "Sapporo"],
   [35.681, 139.767, "Tokyo"],
@@ -27,7 +28,7 @@ export const popularAsia = [
   [47.919, 106.917, "Ulaanbaatar"],
   [39.917, 116.397, "Beijing · Forbidden City"],
   [34.261, 108.943, "Xi'an"],
-  [31.24, 121.49, "Shanghai · the Bund"],
+  [...bund.loc,bund.name],
   [30.658, 104.066, "Chengdu"],
   [25.274, 110.29, "Guilin"],
   [22.294, 114.172, "Hong Kong · Tsim Sha Tsui"],

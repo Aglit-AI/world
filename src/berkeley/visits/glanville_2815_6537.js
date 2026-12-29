@@ -55,18 +55,43 @@ export function apply(data,frame,key,i,j){
   const court=(x,z)=>within(inner,x+cx,z+cz)
   const path=(x,z)=>Math.abs(z)<=widthAt(x)&&x>=span(z)-4&&x<=east+3
   const owned=(x,z)=>within(outer,x,z)
+  // BI 2026 Town Hall pp3-4, paired east stair blocks. Institute public
+  // space photo WeilaiYu-11. Room extent, rise and hardware inferred.
+  const sill=-14,entry=20.1,clear=1.04,rise=.60,landing=-11.8,toe=-4.3
+  const keyDoor=id+'-east-patio-north-sill'
+  const annex=(x,z)=>x>=15&&x<=25&&z>=-20&&z<=-eastHalf
+  const room=(x,z)=>x>15.16&&x<24.84&&z> -19.84&&z<sill
+  const seatX=19,seatZ=-19.20
+  const fitments=[[seatX,seatZ,2.08,.60],[23.65,-17.3,1.24,.74]]
+  const plan={id:'1',building:id,revision:1,floorLabel:'First floor',y:0,
+    frame:{origin:work.center,axes:'east,south',unit:'m'},estimated:true,trainingEligible:false,
+    rooms:[{name:'East lobby',kind:'room',x:15.16,z:-19.84,w:9.68,d:5.84}],
+    doors:[[entry,sill,2*clear,0]],doorIds:[keyDoor],links:[],windows:[],
+    furniture:fitments,features:[{id:keyDoor,kind:'exit',name:'East Patio',x:entry,z:sill,
+      publicEntry:true,outdoors:true,to:[]}]}
+  const grade=(x,z)=>{
+    if(z<=landing)return rise
+    if(x<=17.3)return Math.max(0,rise*(toe-z)/(toe-landing))
+    if(x>=18.5&&x<=21.7&&z<landing+1.52)
+      return rise-.15*Math.floor((z-landing)/.38)
+    return 0
+  }
+  let mounted
   const old=data.mask.paving,fit=data.treeFits
   data.mask.paving=(x,z)=>owned(x,z)||path(x-cx,z-cz)||!!old?.(x,z)
-  data.treeFits=(x,z,r=0)=>!(Math.abs(z-cz)<widthAt(x-cx)+r&&x>=cx+span(0)-4-r&&x<=cx+east+3+r)&&
+  data.treeFits=(x,z,r=0)=>!(x>=cx+15-r&&x<=cx+25+r&&z>=cz-20-r&&z<=cz-eastHalf+r)&&!(Math.abs(z-cz)<widthAt(x-cx)+r&&x>=cx+span(0)-4-r&&x<=cx+east+3+r)&&
     Math.hypot(x-cx,z-cz)>6+r&&(!fit||fit(x,z,r))
   ;(data.artFootprints??=[]).push(owned)
   let ground,Y
-  const anchor=world([3708,999])
+  const anchor=[cx+entry,cz+sill]
   const art={id,door:{x:anchor[0],z:anchor[1]},art:{id:id+'-snub-cube',work,x:cx,z:cz,
     radius:work.radius,view:world([3767,999])},
-    // Outdoor walk surfaces participate in mountedStudies. There is no
-    // indoor floor, elevator control or entrance pin for a roofed patio.
-    mapAt(){return undefined},
+    entryId:keyDoor,
+    tickEntry(x,z){mounted?.advance(x-cx,z-cz)},
+    mapAt(x,z,h){
+      if(!mounted||Math.abs(h+ground(...anchor)-Y-rise)>1.15||!room(x-cx,z-cz))return
+      return {id:'1',name:'Beckman Institute',room:'East lobby',x:x-cx,z:z-cz,plans:mounted.plans}
+    },
     outdoorTitleAt(X,Z,y){
       if(Y!=null&&Math.abs(y-Y)<1.7&&X-cx< -R&&X-cx>span(Z-cz)&&Math.abs(Z-cz)<westHalf)
         return 'Beckman Institute · West Patio'
@@ -75,11 +100,14 @@ export function apply(data,frame,key,i,j){
     walkAt(X,Z){
       if(Y==null)return
       const x=X-cx,z=Z-cz
+      if(annex(x,z))return Y+grade(x,z)
       if(path(x,z))return height(x,z)
       if(court(x,z))return Y
     },
     blockedAt(X,Z){
       const x=X-cx,z=Z-cz
+      if(mounted&&x>=14.5&&x<=25.5&&z>=-20.5&&z<=-eastHalf+.5)
+        return mounted.blocked(x,z)
       if(Math.hypot(x,z)<2.34)return true
       if(fixtures.some(([u,v,w,d])=>Math.hypot(Math.max(0,Math.abs(x-u)-w),Math.max(0,Math.abs(z-v)-d))<.4))return true
       if(court(x,z))return false
@@ -169,7 +197,7 @@ export function apply(data,frame,key,i,j){
   function build(b,kit){
     const {T,parent,offset,store,solid,box}=kit
     ground=kit.ground
-    Y=ground(...anchor)+.08
+    Y=ground(...world([3708,999]))+.08
     art.art.viewBase=Y
     const root=new T.Group()
     root.position.set(cx,Y,cz);root.name=title;parent.add(root)
@@ -186,7 +214,7 @@ export function apply(data,frame,key,i,j){
       [[span(westHalf)-3.93,-R,-westHalf,westHalf],[R,east+2.97,-eastHalf,eastHalf]])
     const courtRelease=bindVisitSlab(ground,parent,[cx,cz,1,0],[[-R,R,-16*unit,16*unit]])
     root.addEventListener('dispose',()=>{
-      courtRelease();release();rain.delete(root);for(const v of resources)v.dispose()
+      courtRelease?.();release?.();rain.delete(root);for(const v of resources)v.dispose()
     })
     const X=cx+(offset?.x||0),Z=cz+(offset?.z||0),H=Y+(offset?.y||0)
     // Use the same geometry for the canopy supports, furniture and contacts.
@@ -224,6 +252,13 @@ export function apply(data,frame,key,i,j){
       box(cx+x,Y+head+.1,cz,w,.20,2*half,0,'#f2dfbf')
       store?.add(solid(X+x,Z,w/2,half,0,H+head,H+head+.2,'smooth',{noGrip:true}))
       for(const j of [-1,1]){
+        if(side===1&&j===-1){
+          for(const [a,b] of [[R,15],[25,east]]){
+            piece((a+b)/2,head/2,-half-.10,b-a,head,.2,'#d8bd98')
+            block((a+b)/2,-half-.10,b-a,head,.2)
+          }
+          continue
+        }
         const z=j*(half+.10)
         box(cx+x,Y+head/2,cz+z,w,head,.20,0,'#d8bd98')
         box(cx+x,Y+.21,cz+j*half,w,.42,.08,0,'#986a54')
@@ -234,6 +269,150 @@ export function apply(data,frame,key,i,j){
         box(cx+u,Y+head-.10,cz,.21,.2,2*half,0,'#8b634a')
         lamps.push(u)
       }
+    }
+    // One north-side recess in the east covered patio. Leave both axial
+    // arches and the complete water court untouched.
+    {
+      const bars=[],trim='#775843',sand='#dec6a5',bronze='#493a31'
+      const obstacle=(x,z,w,d,lo,hi,paint)=>{
+        piece(x,(lo+hi)/2,z,w,hi-lo,d,paint)
+        bars.push([x,z,w/2,d/2])
+        store?.add(solid(X+x,Z+z,w/2,d/2,0,H+lo,H+hi,'smooth',{noGrip:true}))
+      }
+      const cut=bindVisitSlab(ground,parent,[cx,cz,1,0],[[15,25,eastHalf,20]])
+      const slab=(a,b,c,d,h,color)=>{
+        piece((a+b)/2,h-.11,(c+d)/2,b-a,.22,d-c,color)
+        store?.add(solid(X+(a+b)/2,Z+(c+d)/2,(b-a)/2,(d-c)/2,0,H+h-.22,H+h,'smooth',{stair:true,noGrip:true}))
+      }
+      slab(15,25,-20,landing,rise,'#d7b994')
+      piece(20,.19,landing-.04,10,.38,.08,'#b89172')
+      slab(15,17.3,toe,-eastHalf,0,'#c99571')
+      slab(17.3,18.5,landing,-eastHalf,0,'#bc8866')
+      slab(21.7,25,landing,-eastHalf,0,'#bc8866')
+      slab(18.5,21.7,landing+1.52,-eastHalf,0,'#c99571')
+      for(let i=0;i<4;i++){
+        const h=rise-i*.15
+        slab(18.5,21.7,landing+i*.38,landing+(i+1)*.38,h,i%2?sand:'#d2b291')
+        if(h>.22)piece(entry,(h-.22)/2,landing+(i+.5)*.38,3.2,h-.22,.38,trim)
+      }
+      const run=toe-landing,mid=(toe+landing)/2
+      const incline=new T.MeshLambertMaterial({color:'#c9a17d'})
+      const slope=mesh(new T.BoxGeometry(2.30,.16,Math.hypot(run,rise)),incline,'east-ramp')
+      slope.rotation.x=Math.atan2(rise,run)
+      slope.position.set(16.15,rise/2-.08*Math.cos(slope.rotation.x),mid-.08*Math.sin(slope.rotation.x))
+      store?.add(solid(X+16.15,Z+mid,1.15,run/2,0,H+rise-.16,H+rise,'smooth',
+        {tilt:-rise,thick:.16,noGrip:true,stair:true}))
+      for(const x of [15.08,24.92])obstacle(x,-(20+eastHalf)/2,.16,20-eastHalf,0,head,sand)
+      obstacle(20,-19.92,9.68,.16,rise,head,sand)
+      for(const [a,b] of [[15.16,entry-clear],[entry+clear,24.84]])
+        obstacle((a+b)/2,sill,b-a,.18,rise,head,sand)
+      piece(entry,rise+2.65,sill,clear*2,.46,.18,trim)
+      piece(entry,(head+rise+2.88)/2,sill,clear*2,head-rise-2.88,.18,sand)
+      store?.add(solid(X+entry,Z+sill,clear,.09,0,H+rise+2.42,H+head,'wall',{noGrip:true,crossbar:true}))
+      piece(20,head+.1,-(20+eastHalf)/2,10,.20,20-eastHalf,'#f2dfbf')
+      store?.add(solid(X+20,Z-(20+eastHalf)/2,5,(20-eastHalf)/2,0,H+head,H+head+.2,'smooth',{noGrip:true}))
+      covers.push({x:20,z:-(20+eastHalf)/2,w:10,t:20-eastHalf,bottom:-.4,top:head+.2})
+      for(const [a,b] of [[17.3,18.5],[21.7,24.84]])
+        obstacle((a+b)/2,landing,b-a,.08,0,rise+.94,trim)
+      for(const x of [18.52,21.68])obstacle(x,landing+.76,.065,1.52,0,1.48,bronze)
+      for(const x of [15.32,17.24]){
+        const rail=mesh(new T.BoxGeometry(.055,.07,Math.hypot(run,rise)),
+          new T.MeshLambertMaterial({color:bronze}),'ramp-rail-'+x)
+        rail.position.set(x,.93+rise/2,mid);rail.rotation.x=slope.rotation.x
+        for(let i=0;i<=5;i++)piece(x,.45+rise*(1-i/5),landing+i*run/5,.045,.90,.045,bronze)
+        bars.push([x,mid,.035,run/2])
+        store?.add(solid(X+x,Z+mid,.035,run/2,0,H,H+rise+.97,'smooth',{tilt:-rise,thick:1,noGrip:true}))
+      }
+      // Board joints and wall trim stop at the opening.
+      for(let k=0;k<10;k++)piece(15.65+k*.96,2.23,-19.825,.044,3.26,.03,trim)
+      for(let k=0;k<6;k++)piece(20,rise+.002,-14.5-k*.96,9.68,.004,.012,'#a98f76')
+      obstacle(seatX,seatZ,2.08,.60,rise,rise+.48,wood)
+      obstacle(seatX,seatZ-.26,2.08,.08,rise+.48,rise+.94,iron)
+      for(let k=0;k<4;k++)piece(seatX,rise+.55+.098*k,seatZ-.202,2,.075,.036,wood)
+      obstacle(23.65,-17.3,1.24,.74,rise,rise+.84,trim)
+      piece(23.65,rise+.865,-17.3,1.29,.05,.78,sand)
+      for(let i=0;i<3;i++)piece(23.28+i*.36,rise+.902,-17.3,.29,.024,.42,['#877354','#5b7471','#b09165'][i])
+      const access={get inside(){
+        const p=G.player?.pos
+        return !!p&&Math.abs(p.y-H-rise)<.32&&Math.abs(p.x-X-seatX)<1.24&&
+          p.z-Z>=seatZ-.02&&p.z-Z<=seatZ+1.50
+      }}
+      if(offset)addBench(parent,new T.Matrix4().makeScale(2.08/2.78,1,1)
+        .setPosition(cx+seatX,Y+rise,cz+seatZ),offset,access)
+      for(const x of [18,22]){
+        const lamp=mesh(new T.CylinderGeometry(.19,.19,.08,12),
+          new T.MeshLambertMaterial({color:'#fff1d0',emissive:'#edca91'}),'east-lamp-'+x)
+        lamp.position.set(x,head-.045,-16.8);lamp.userData.lightSource=true
+        const light=new T.PointLight(0xffe1af,4,5.5,2)
+        light.position.set(x,head-.18,-16.8);light.userData.lightSource=true;root.add(light)
+      }
+    
+      const glass=new T.MeshStandardMaterial({color:'#91afb6',transparent:true,opacity:.34,side:T.DoubleSide,depthWrite:false})
+      const frameMat=new T.MeshLambertMaterial({color:bronze})
+      const leaves=[-1,1].map(side=>{
+        const g=new T.Group();root.add(g)
+        const part=(u,v,w,h,mat,key)=>{
+          const o=mesh(new T.BoxGeometry(w,h,.06),mat,'east-door-'+side+'-'+key)
+          o.position.set(u,v,0);o.userData.glass=mat===glass;g.add(o)
+        }
+        part(0,1.21,.92,2.26,glass,'pane')
+        for(const k of [-1,1]){
+          part(k*.49,1.21,.06,2.42,frameMat,'post'+k)
+          part(0,1.21+k*1.17,.92,.08,frameMat,'rail'+k)
+        }
+        return {side,g}
+      })
+      // Recess the sliding tracks behind solid returns so a walker
+      // cannot stand in the parking pocket on either side of the wall.
+      const plane=sill-.15
+      for(const sign of [-1,1]){
+        const x=entry+sign*1.675
+        obstacle(x,plane-.13,1.15,.12,rise,rise+2.46,trim)
+        obstacle(entry+sign*2.2,plane,.10,.14,rise,rise+2.46,trim)
+        piece(x,rise+2.46,plane,1.15,.06,.15,trim)
+      }
+      let open=mounted?.open??0,last=performance.now()
+      const near=(x,z,h)=>h> -1.65&&h<2.42&&Math.abs(x-entry)<2.75&&Math.abs(z-plane)<2.1
+      const p=G.player?.pos
+      if(p&&near(p.x-X,p.z-Z,p.y-H-rise)){
+        // Centerline occupants require an open pair. Keep a clear
+        // pocket clear on remount if the player is beside the jamb.
+        const dx=Math.abs(p.x-X-entry),dz=Math.abs(p.z-Z-plane)
+        if(dz>=.45||dx<1.45)open=1
+        else if(Math.abs(dx-(.52+1.07*open))<.94)open=0
+      }
+      function sync(){
+        for(const l of leaves){
+          l.x=entry+l.side*(.52+open*1.07)
+          l.g.position.set(l.x,rise,plane)
+          if(l.hit)l.hit.x=X+l.x
+          else if(store)l.hit=store.add(solid(X+l.x,Z+plane,.52,.03,0,H+rise,H+rise+2.42,'smooth',{noGrip:true,sweepRadius:2.3}))
+        }
+      }
+      sync()
+      const state={plans:[plan],get open(){return open},
+        advance(x,z){
+          const now=performance.now(),delta=Math.min(.18,(now-last)/380);last=now
+          const h=(G.player?.pos?.y??-Infinity)-H-rise
+          const aim=near(x,z,h)?1:0
+          if(aim===open)return
+          const next=open+Math.sign(aim-open)*Math.min(delta,Math.abs(aim-open))
+          // Also protect the pocket while opening. Ignore motion away.
+          if(h> -1.65&&h<2.42&&Math.abs(z-plane)<.45&&leaves.some(l=>{
+            const to=entry+l.side*(.52+next*1.07)
+            return Math.abs(x-to)<.94&&Math.abs(x-to)<=Math.abs(x-l.x)
+          }))return
+          open=next;sync()
+        },
+        blocked(x,z){
+          if(x<15||x>25||z< -20)return true
+          if(leaves.some(l=>Math.abs(x-l.x)<.92&&Math.abs(z-plane)<.43))return true
+          return bars.some(([u,v,w,d])=>Math.hypot(Math.max(0,Math.abs(x-u)-w),Math.max(0,Math.abs(z-v)-d))<.4)
+        }}
+      mounted=state
+      b.doors.push({x:cx+entry,z:cz+sill,y:Y+rise,normal:0,length:2*clear,
+        id:keyDoor,primary:true,glazedEntry:true,thresholdDepth:.18})
+      root.addEventListener('dispose',()=>{cut?.();if(mounted===state)mounted=null})
     }
     const lens=new T.CylinderGeometry(.155,.155,.08,16)
     const glow=new T.MeshLambertMaterial({color:'#fff0c8',emissive:'#ffe3a4'})

@@ -1,5 +1,14 @@
 // Spanish labels for the character editor. Keys refer to option IDs, not order.
 export default {
+  'designer.mixed': 'Mixto',
+  'designer.daily.hoodie': 'Sudadera y pantalón entallado',
+  'designer.daily.pullover': 'Jersey y pantalón ancho',
+  'designer.daily.shirt': 'Camisa y pantalón caqui',
+  'designer.daily.jacket': 'Chaqueta y pantalón azul',
+  'designer.daily.blazer': 'Americana y pantalón gris',
+  'designer.daily.knit': 'Jersey y falda de cuadros',
+  'designer.daily.coat': 'Abrigo largo y botas',
+  'designer.daily.campus': 'Chaqueta universitaria y falda',
   'designer.field.weave': 'Estampado',
   'designer.weave.check': 'Cuadros',
   'designer.weave.diamond': 'Rombos',

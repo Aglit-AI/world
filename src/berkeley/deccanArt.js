@@ -153,9 +153,9 @@ export const deccanArt={
     fact:"One hand rises with the palm facing out over the lake. S. M. Ganapathi Sthapati and a large team carved this standing Buddha from a single block of granite. The stone travelled from a quarry outside Hyderabad to this small island.",
     source:"https://www.indiacinehub.gov.in/location/buddha-statue-hussain-sagar",reference:"https://www.openstreetmap.org/way/211408794",
     mapPoint:"https://www.openstreetmap.org/way/1413283934",approachSource:"https://www.openstreetmap.org/way/211408794",
-    survey:"The figure is reported as 58 ft. Centre fitted to the circular base outline, 5 m east of the generic statue pin. Lower podium 4 m with an estimated upper drum. Viewing position on the mapped pier. Approach position estimated within a mapped area.",surveySource:"https://www.indiacinehub.gov.in/location/buddha-statue-hussain-sagar",
-    buildingFootprint:[11.2,11.38,0],center:[17.4155702,78.4750075],view:[17.41556221,78.47510587],pitch:-0.74,
-    model:'deccan',height:17.6784,radius:6.08,clearance:0,pose:[[24.746,12.646,25.594],[0,11.131,0],43]
+    survey:"The figure is reported as 58 ft. Centre fitted to the circular base outline, 5 m east of the generic statue pin. Square relief podium and lotus from front and aerial views. Pier 211408794 and ferry 756469760 constrain the landings. Court 1.75 m above lake, dock offsets, paving, stairs, plants and panel motifs estimated.",surveySource:"https://www.indiacinehub.gov.in/location/buddha-statue-hussain-sagar",
+    inspectionFootprint:[14.6,14.6,0],buildingFootprint:[14.6,14.6,0],center:[17.4155702,78.4750075],view:[17.41556221,78.47510587],pitch:-0.74,
+    model:'deccan',height:17.6784,radius:6.08,clearance:0,pose:[[36,14,24],[0,14.25,0],43]
   },
 
   'deccan-5967867552':{

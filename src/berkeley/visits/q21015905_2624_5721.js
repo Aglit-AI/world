@@ -565,7 +565,94 @@ function connectDoppler(main,front){
     tile(-22,-5,19,31);tile(-2,3,19,31);tile(6,28,19,31)
     tile(3,6,19,20);tile(3,6,22.55,31)
   }
-  let base,offset,car,mounted,obstacles,indicate
+  let base,offset,car,mounted,obstacles,indicate,retained,owner
+  // Keep the moving group, controller and absolute reference together.
+  // All libraryLifts base reads are numeric additions including rider Y.
+  function makeBank(T,anchor,absolute){
+    const root=new T.Group(),datum={y:absolute,valueOf(){return this.y}}
+    const pos=G.player?.pos,foot=pos?pos.y-absolute:0
+    // Cold alignment uses the real controller's opening path, before
+    // indexing either gate. No global clock changes or selection UI.
+    let aligning=false
+    const game=Object.create(G,{
+      time:{get:()=>aligning?{dt:.06}:G.time},
+      mode:{get:()=>aligning?null:G.mode}
+    })
+    const pieces=[],shaftWalls=[],box=(x,y,z,w,h,t,color)=>pieces.push([x,y,z,w,h,t,color])
+    const start=nearest(foot),levels=[ids[start],...ids.filter((id,i)=>i!==start)]
+    // DRB p15 shows grouped banks. This remains a single gameplay car.
+    // The display system, travel direction and finishes are interpretations,
+    // not evidence of the real dispatch vendor or its stop assignments.
+    const signs=[],screens=[]
+    const labels={G:'G · Breezeway',2:'2 · Reception',4:'4 · Meetings'}
+    const lift=installLifts({T,G:game,fittedJambs:true,root,box,base:datum,plans,zone(){},
+      iron:0x243842,brass:0xc69958,stone:0xd5d0bf,oak:0xa56237,
+      plaque(text,x,y,z){
+        const code=ids[nearest(y-2.9)]
+        signs.push([code,x-1.11,y-1.15,z-.074,.51,.32])
+        screens.push([x,y,z,1.86,.38])
+        for(const k of [-1,1]){
+          box(x+k*1.418,y-1.56,z-.075,.037,2.64,.022,0xae7d45)
+          box(x+k*.921,y-1.56,z-.075,.026,2.64,.022,0xb9935a)
+        }
+        // Recessed linear light in each lift reveal.
+        box(x,y+.32,z-.08,2.79,.042,.125,0xffefbd)
+      },
+      wall(x,y,z,w,h,t,color){box(x,y+h/2,z,w,h,t,color);shaftWalls.push([x,-z,w,t,y,h])},
+      liftBanks:[{id:shaft,xs:[4.5],z:-20,dir:1,name:'Doppler',levels,labels}]})
+    lift.bind(()=>({}))
+    function protect(anchor,absolute){
+      const pos=G.player?.pos
+      if(!pos)return
+      const [x,d]=local(pos.x-anchor.x,pos.z-anchor.z)
+      const shape=G.player.shape,pad=Math.max(.4,shape?.r||0)+.0175
+      const foot=pos.y-absolute,level=Y(nearest(foot)),y=foot-level
+      if(Math.abs(x-4.5)>=1.48||d<20-.06-pad||d>20+.14+pad||
+        y>=2.56||y+Math.max(1.65,shape?.h||0)<=-.2)return
+      // Probe at the car centre. Riding, moving, unaligned and already
+      // open cars retain their exact controller state. An idle aligned car
+      // with its threshold occupied must clear both skins before exposure.
+      if(lift.ridingFrom(4.5,-21.25)||lift.surface(4.5,-21.25,null,level)!==level||
+        lift.surface(4.5,-21.25,null,level+.2)!=null)return
+      aligning=true
+      try{
+        for(let i=0;i<9;i++)lift.tick(x,-d,level,true)
+      }finally{aligning=false}
+    }
+    return {lift,root,datum,pieces,shaftWalls,signs,screens,protect}
+  }
+  function valid(m){return m&&m.parent.userData.climb===m.store}
+  function bindExisting(m){
+    let i=0
+    retained.lift.bind(()=>m.gates[i++])
+  }
+  function drop(m){
+    if(owner!==m)return
+    owner=null;car=null;mounted=null;indicate=null
+    retained.lift.bind(()=>({}))
+    retained.lift.dispose()
+    retained.root.removeFromParent()
+  }
+  function accept(m){
+    if(!valid(m)||owner===m)return
+    if(owner)drop(owner)
+    const {lift,datum,root}=retained
+    const shift=m.base+m.offset.y-datum.y,pos=G.player?.pos
+    if(pos&&shift){
+      const [x,d]=local(pos.x-m.offset.x,pos.z-m.offset.z)
+      const h=pos.y-datum.y
+      const y=lift.surface(x,-d,null,h)
+      if(y!=null&&Math.abs(y-h)<.08)pos.y+=shift
+    }
+    datum.y=m.base+m.offset.y
+    retained.protect(m.offset,datum.y)
+    bindExisting(m)
+    m.root.add(root)
+    owner=m;car=lift;mounted=m.root;indicate=m.indicate
+    base=m.base;offset=m.offset;obstacles=m.obstacles
+    indicate?.()
+  }
+  function hardware(){return valid(owner)?car:undefined}
   const feet=()=>offset&&G.player?.pos?G.player.pos.y-offset.y-base:0
   const stairAt=(d,y)=>{
     // The current flight or its immediate neighbor. Never scan the tower.
@@ -580,7 +667,7 @@ function connectDoppler(main,front){
   function surface(x,d,y){
     if(link(x,d)&&Math.abs(y)<2.5)return 0
     if(!inside(x,d)||y< -1||y>Y(36)+3.1)return
-    if(cabin(x,d))return car?.surface(x,-d,null,y)
+    if(cabin(x,d))return hardware()?.surface(x,-d,null,y)
     const v=flight(x,d)?stairAt(d,y).v:Y(nearest(y))
     if(Math.abs(y-v)<2.45)return v
   }
@@ -598,6 +685,7 @@ function connectDoppler(main,front){
   art.tickEntry=(a,b)=>{
     old.tickEntry()
     const [x,d]=local(a,b)
+    if(owner&&!valid(owner))drop(owner)
     car?.tick(x,-d,feet(),inside(x,d))
     indicate?.()
   }
@@ -621,22 +709,24 @@ function connectDoppler(main,front){
     const [x,d]=local(a,b)
     if(!mounted||!inside(x,d)&&!link(x,d)){
       const f=old.mapAt(a,b,y)
-      if(f&&mounted)Object.assign(f,{obstacles,liftStops:()=>car?.stops()||[]})
+      if(f&&mounted)Object.assign(f,{obstacles,liftStops:()=>hardware()?.stops()||[]})
       return f
     }
-    const foot=y-.08,riding=car?.ridingFrom(x,-d)
+    const foot=y-.08,riding=hardware()?.ridingFrom(x,-d)
     const h=surface(x,d,foot)
     if(!riding&&(h==null||foot-h<-.6||foot-h>2.3))return
     const f=riding||plans[nearest(h)]
     const room=cabin(x,d)?'Lift':flight(x,d)?'Stairs':x>-19&&x< -14&&d>21&&d<26?'Restroom':f===g?'Lift lobby':f.rooms[0].name
     return {name:front.name,building:art.id,id:f.id,room,plans,x,z:-d,planAngle:-yaw,outline:true,
-      estimated:true,trainingEligible:false,partial:true,obstacles,liftStops:()=>car?.stops()||[]}
+      estimated:true,trainingEligible:false,partial:true,obstacles,liftStops:()=>hardware()?.stops()||[]}
   }
   art.interior=(b,kit)=>{
     old.interior(b,kit)
     const {T,ground,parent,solid,store}=kit
     if(!store||!kit.offset)return
-    offset=kit.offset;base=ground(ox,oz)+.08
+    // Candidate-local coordinates until streets accepts the new group.
+    const offset=kit.offset,base=ground(ox,oz)+.08
+    let indicate
     const root=new T.Group()
     root.position.set(ox,base,oz);root.rotation.y=yaw;parent.add(root)
     const release=bindVisitSlab(ground,root,[ox,oz,c,s],[[-22,28,14.4,36],[3,6,10,14.4]])
@@ -644,7 +734,7 @@ function connectDoppler(main,front){
     rain.set(root,[{x:3,z:-25.2,w:50,t:21.6,bottom:-.2,top:159.8},{x:4.5,z:-12.2,w:3,t:4.4,bottom:-.2,top:4.8}])
     const [a,v]=world(0,1)
     const groundPlan=old.mapAt(a,v,.08)
-    obstacles=[...(groundPlan?.obstacles||[]),...obs.flat()]
+    const obstacles=[...(groundPlan?.obstacles||[]),...obs.flat()]
     const hit=(x,d,w,t,y,h,stair=false)=>{
       const [u,z]=world(x,d)
       return store.add(solid(u+offset.x,z+offset.z,w/2,t/2,yaw,offset.y+base+y,
@@ -671,30 +761,27 @@ function connectDoppler(main,front){
       }}
       addBench(parent,new T.Matrix4().makeRotationY(yaw).setPosition(u,base+y,z),anchor,access)
     }
-    const pieces=rows.slice(),box=(x,y,z,w,h,t,color)=>pieces.push([x,y,z,w,h,t,color])
-    const start=nearest(feet()),levels=[ids[start],...ids.filter((id,i)=>i!==start)]
-    // DRB p15 shows grouped banks. This remains a single gameplay car.
-    // The display system, travel direction and finishes are interpretations,
-    // not evidence of the real dispatch vendor or its stop assignments.
-    const signs=[],screens=[]
-    const labels={G:'G · Breezeway',2:'2 · Reception',4:'4 · Meetings'}
-    const lift=installLifts({T,root,box,base:base+offset.y,plans,zone(){},
-      iron:0x243842,brass:0xc69958,stone:0xd5d0bf,oak:0xa56237,
-      plaque(text,x,y,z){
-        const code=ids[nearest(y-2.9)]
-        signs.push([code,x-1.11,y-1.15,z-.074,.51,.32])
-        screens.push([x,y,z,1.86,.38])
-        for(const k of [-1,1]){
-          box(x+k*1.418,y-1.56,z-.075,.037,2.64,.022,0xae7d45)
-          box(x+k*.921,y-1.56,z-.075,.026,2.64,.022,0xb9935a)
-        }
-        // Recessed linear light in each lift reveal.
-        box(x,y+.32,z-.08,2.79,.042,.125,0xffefbd)
-      },
-      wall(x,y,z,w,h,t,color){box(x,y+h/2,z,w,h,t,color);hit(x,-z,w,t,y,h)},
-      liftBanks:[{id:shaft,xs:[4.5],z:-20,dir:1,name:'Doppler',levels,labels}]})
-    lift.bind((x,z)=>hit(x,-z,1.56,.1,-.2,Y(36)+3.85))
-    car?.dispose();car=lift
+    const datum=base+offset.y
+    const bank=retained??=makeBank(T,offset,datum)
+    if(!owner)bank.protect(offset,datum)
+    const {signs,screens,lift}=bank
+    const pieces=rows.concat(bank.pieces)
+    for(const args of bank.shaftWalls)hit(...args)
+    // Index the fitted faces once per store. Until acceptance the live car
+    // must still address the previous block, even on a failed candidate.
+    const gates=[],previous=bank.datum.y
+    try{
+      bank.datum.y=datum
+      lift.bind((x,z,depth)=>{
+        const gate=hit(x,-z,1.56,depth,-.2,Y(36)+3.85)
+        gates.push(gate)
+        return gate
+      })
+    }finally{
+      bank.datum.y=previous
+      if(valid(owner))bindExisting(owner)
+      else lift.bind(()=>({}))
+    }
     const geo=new T.BoxGeometry(),mat=new T.MeshStandardMaterial({roughness:.73})
     const glow=new T.MeshBasicMaterial({toneMapped:false})
     const matrix=new T.Matrix4(),paint=new T.Color()
@@ -768,7 +855,7 @@ function connectDoppler(main,front){
       live.texture.generateMipmaps=false;live.texture.minFilter=T.LinearFilter
       plates(live.ink,screens)
       const cab=plates(live.ink,[[4.5,1.92,-22.331,1.27,.266]])
-      let prev=Y(start),last=''
+      let prev=lift.surface(4.5,-21.25),last=''
       indicate=()=>{
         const y=lift.surface(4.5,-21.25)
         if(!Number.isFinite(y))return
@@ -784,14 +871,20 @@ function connectDoppler(main,front){
         ctx.fillText((dir>0?'↑ ':dir<0?'↓ ':'')+id,364,41)
         live.texture.needsUpdate=true
       }
-      indicate()
     }
-    mounted=root
+    const candidate={parent,root,store,gates,offset,base,obstacles,indicate}
+    function attach(){
+      parent.removeEventListener('added',attach)
+      accept(candidate)
+    }
     parent.addEventListener('removed',function cleanup(){
+      parent.removeEventListener('added',attach)
       parent.removeEventListener('removed',cleanup)
-      release?.();rain.delete(root);lift.dispose();mesh.dispose();lights.dispose();glow.dispose();mat.dispose();geo.dispose()
+      drop(candidate)
+      release?.();rain.delete(root);mesh.dispose();lights.dispose();glow.dispose();mat.dispose();geo.dispose()
       for(const resource of disposals)resource.dispose()
-      if(mounted===root){mounted=null;car=null;indicate=null}
     })
+    if(parent.parent)attach()
+    else parent.addEventListener('added',attach)
   }
 }

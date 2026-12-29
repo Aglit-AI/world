@@ -113,6 +113,34 @@ function glaze(T,parent,panes,opacity){
   })
 }
 
+// Only the four Day 1 banks share this handoff. A successful street
+// replacement removes the old parent and adds its successor synchronously.
+// No room, scene parent, contact store or drawing callback lives in the rig.
+let dayFleet
+function dayRig(T,bank,plans,step,letter,labels,range,clock,datum){
+  const group=new T.Group(),rows=[]
+  const code=n=>n===0?'G':n<0?'P'+(-n):String(n+1)
+      bank.labels=labels
+      bank.name='Day 1 · '+letter+' · '+range
+      bank.rideStatus=(y,from,to,label)=>{
+        const nearest=y<0?Math.round(y/3.65):y<3.8?0:1+Math.round((y-7.6)/step)
+        return 'Day 1 · '+letter+'   '+code(nearest)+(from.y<to.y?' ↑ ':' ↓ ')+label
+      }
+  const car=installLifts({G:clock,T,root:group,base:datum,plans,liftBanks:[bank],
+    zone(){},wall(...args){rows.push(['wall',args])},box(...args){rows.push(['box',args])},
+    plaque(...args){rows.push(['plaque',args])},
+    brass:0xd2ba8a,iron:0x243339,stone:0xbdb9ae,oak:0x956d46})
+  return {car,group,rows}
+}
+function retireFleet(fleet){
+  if(fleet.owner||fleet.retired)return
+  if(dayFleet===fleet)dayFleet=null
+  fleet.retired=true
+  for(const {car,group} of fleet.rigs){
+    car.dispose()
+    for(const m of group.children){m.dispose?.();m.geometry?.dispose();m.material?.dispose()}
+  }
+}
 function foyer(h,cx,cz,scale,hosts){
   const art=h.campusArt,id=art.id,ring=h.rim[0]
   const east=-35,south=-15.3,W=10,D=4.8,wood='#b09168',accent='#496875'
@@ -225,7 +253,8 @@ function foyer(h,cx,cz,scale,hosts){
     if(!origin||!p)return
     const [x,z]=local(p.x-origin.x,p.z-origin.z),now=performance.now()
     const near=Math.abs(x)<2.55&&Math.abs(z)<3.6&&Math.abs(p.y-origin.y-base)<3
-    open=Math.max(0,Math.min(1,open+Math.min(100,now-last)*(near ? .004 : -.002)))
+    const inSill=near&&Math.abs(z)<.12+Math.max(.4,G.player.shape?.r||0)
+    open=inSill?1:Math.max(0,Math.min(1,open+Math.min(100,now-last)*(near ? .004 : -.002)))
     last=now
     for(const leaf of leaves){
       const x=leaf.k*(.75+open*1.55),[a,b]=world(x,0)
@@ -268,7 +297,7 @@ function foyer(h,cx,cz,scale,hosts){
     primary.revision=4
     primary.rooms.push(zone('link','Living wall',L,B,R-L,-D-B))
     primary.doors.push([C,-D,R-L,0],[C,B,R-L,0])
-    plans.length=0
+    const plans=[]
     for(let n=first;n<=last;n++){
       const idn=code(n),name=n<0?'Parking':n===0?'Lift hall':n===1?'Coffee lounge':n===15?'Breakout space':'Workspace'
       const f=n===0?primary:{building:id,id:idn,floorLabel:idn,revision:4,y:floor(n),partial:true,
@@ -347,6 +376,40 @@ function foyer(h,cx,cz,scale,hosts){
       }
       for(const x of [-14,-5,4,18,27,38])for(const z of [-39,-24,-19])
         lamps.push([x,y+H-.075,z,4.8,.12,.22,0xfff1d5])
+      // Support rooms behind the lift bank. Interior positions/uses are
+      // inferred for play from the available plate, not surveyed tenant data.
+      // Leave the aisle at the shaft back continuous to both ends.
+      const rearWall=(x,z,w,d)=>{
+        block(x,y+H/2,z,w,H,d,snow)
+        furnishing(x,z,w,d,H,'partition')
+      }
+      rearWall(0,-34.58,8.12,.12)
+      for(const x of [-4,0,4])rearWall(x,-32.94,.12,3.16)
+      for(const x of [-2,2]){
+        const role=x<0?'staff':'service'
+        areaLabel(f,n,role,x<0?'Staff room':'Supply room',x-2,-34.58,4,3.28)
+        Object.assign(f.rooms.at(-1),{estimated:true,trainingEligible:false})
+        for(const side of [-1,1])rearWall(x+side*1.38,-31.30,1.24,.12)
+        f.doors.push([x,-31.30,1.52,0])
+        block(x,y+2.4+(H-2.4)/2,-31.30,1.52,H-2.4,.12,col)
+        lamps.push([x,y+2.36,-31.30,1.5,.08,.12,0xffe7bd])
+        lamps.push([x,y+H-.09,-32.96,1.55,.12,.21,0xfff4d9])
+        if(x<0){
+          sofa(x,y,-34.04,col)
+          furnishing(x,-34.04,2.6,.76,.91,'seat')
+          block(x-1.6,y+.44,-32.64,.5,.88,1.22,oak)
+          block(x-1.6,y+.92,-32.64,.54,.08,1.27,snow)
+          furnishing(x-1.6,-32.64,.54,1.27,.96)
+        }else{
+          for(const j of [-1,0,1]){
+            const u=x+j*1.09
+            block(u,y+1,-34.21,1.07,2,.52,n<0?ink:stone)
+            block(u,y+1,-33.94,.024,1.94,.025,oak)
+            block(u+.12,y+1,-33.91,.14,.042,.048,ink)
+          }
+          furnishing(x,-34.21,3.25,.52,2)
+        }
+      }
       // A recessed washroom with a clear turning space and sliding leaf.
       if(n>=0){
         f.rooms.push(zone('wc',wc,18,-34,4.8,4.5,'restroom'))
@@ -416,7 +479,7 @@ function foyer(h,cx,cz,scale,hosts){
           [41.4,-28.9,.16,8.84],[32.6,-31.74,.16,3.16],[32.6,-25.98,.16,3.16]]){
           block(x,H/2,z,w,H,d,ink);furnishing(x,z,w,d,H,'partition')
         }
-        f.doors.push([32.6,-28.86,2.6,Math.PI/2])
+        f.doors.push([32.6,-28.86,0,2.6])
         for(const x of [26,30,35,39]){
           const color=x<32?0x728fa8:0xad8646
           const z=-31.35
@@ -599,8 +662,31 @@ function foyer(h,cx,cz,scale,hosts){
     // manufacturer, exact finishes, indicator model or button layout.
     // installLifts accepts a game context. Only Day 1 has this private
     // step clock. Keep the real player, controls and modes inherited.
-    const liftGame=Object.create(G)
-    liftGame.time=Object.create(G.time)
+    const signature=JSON.stringify([id,Math.round(scale*1e6),Math.round(yaw*1e6),banks.map(b=>[b.id,b.xs,b.z,b.dir,b.levels]),
+      plans.map(f=>[f.id,Math.round(f.y*1e6)])])
+    const fleet=dayFleet?.signature===signature?dayFleet:{
+      signature,rigs:[],datum:{y:Y,valueOf(){return this.y}},clock:Object.create(G)}
+    const liftGame=fleet.clock
+    if(!fleet.rigs.length)liftGame.time=Object.create(G.time)
+    // Static shaft geometry and gate records belong to the candidate.
+    // A failed build must never bind the surviving controller to them.
+    const stopsById=plans.map(({id,y})=>({id,y}))
+    let attached=false
+    function removeCars(){
+      parent.removeEventListener('added',attachCars)
+      parent.removeEventListener('removed',removeCars)
+      if(fleet.owner===parent){
+        fleet.owner=null
+        fleet.wc=current>=0?[current,gates[current].open]:null
+        for(const {car,group} of cars){
+          group.removeFromParent()
+          car.bind(()=>({}))
+        }
+        // Keep the trip and visible picker through a same-turn handoff.
+        queueMicrotask(()=>retireFleet(fleet))
+      }else if(fleet!==dayFleet)retireFleet(fleet)
+    }
+    parent.addEventListener('removed',removeCars)
     for(const bank of banks){
       const k=banks.indexOf(bank),letter='ABCD'[k],range=['P1–P7','2–13','14–25','26–37'][k]
       const labels={'G':'G · Day 1'}
@@ -608,22 +694,19 @@ function foyer(h,cx,cz,scale,hosts){
         const name=({2:'Coffee lounge',16:'Breakout',37:'Games'})[i]
         labels[i]=i+(name?' · '+name:i.startsWith('P')?' · Parking':'')
       }
-      bank.labels=labels
-      bank.name='Day 1 · '+letter+' · '+range
-      bank.rideStatus=(y,from,to,label)=>{
-        const nearest=y<0?Math.round(y/3.65):y<3.8?0:1+Math.round((y-7.6)/step)
-        return 'Day 1 · '+letter+'   '+code(nearest)+(from.y<to.y?' ↑ ':' ↓ ')+label
-      }
       function plaque(_,x,y,z){
         const id=bank.levels.find(i=>Math.abs(plans.find(p=>p.id===i).y+2.9-y)<.01)
         signs.push([x,y,z,letter+'   '+(id==='G'?range:id+'   ·   G')])
       }
-      const group=new T.Group()
-      root.add(group)
-      const car=installLifts({G:liftGame,T,root:group,base:Y,plans,liftBanks:[bank],zone(){},wall,box:block,plaque,
-        brass:0xd2ba8a,iron:0x243339,stone:0xbdb9ae,oak:0x956d46})
-      car.bind((x,z)=>hit(x,0,z,1.56,2.56,.12))
-      cars.push({bank,car,group})
+      const rig=fleet.rigs[k]??=dayRig(T,bank,stopsById,step,letter,labels,range,liftGame,fleet.datum)
+      for(const [kind,args] of rig.rows){
+        if(kind==='wall')wall(...args)
+        else if(kind==='box')block(...args)
+        else plaque(...args)
+      }
+      // Day 1 uses one front pair per bank, nominal .12 m gate planes.
+      const gate=()=>hit(bank.xs[0],0,bank.z,1.56,2.56,.12)
+      cars.push({...rig,bank,pair:[gate(),gate()]})
       // Close off the part of a low-rise shaft between its last stop and
       // the next full slab. Landing skins stop 3.65 m above that stop.
       if(bank.hi<last){
@@ -631,8 +714,35 @@ function foyer(h,cx,cz,scale,hosts){
         wall(bank.xs[0],y,-28.275,3,floor(bank.hi+1)-.22-y,2.55)
       }
     }
-    const mounted=cars.flatMap(c=>c.car.stops())
-    const stops=()=>mounted
+    let mounted=[]
+    const stops=()=>fleet.owner===parent?mounted:[]
+    function attachCars(){
+      if(attached||parent.userData.climb!==store)return
+      parent.removeEventListener('added',attachCars)
+      attached=true
+      const p=G.player?.pos,delta=Y-fleet.datum.y
+      if(p&&delta){
+        const [x,z]=local(p.x-offset.x,p.z-offset.z),feet=p.y-fleet.datum.y
+        for(const {car} of cars){
+          const deck=car.surface(x,z,null,feet)
+          if(deck!=null&&Math.abs(feet-deck)<=.08){p.y+=delta;break}
+        }
+      }
+      fleet.owner=parent;dayFleet=fleet;fleet.datum.y=Y
+      for(const {car,group,pair} of cars){
+        let i=0
+        car.bind(()=>pair[i++])
+        root.add(group)
+      }
+      mounted=cars.flatMap(c=>c.car.stops())
+      if(fleet.wc){
+        current=fleet.wc[0]
+        slide(current,true,fleet.wc[1])
+      }
+      core=service
+      art.plans=plans
+      resetClock()
+    }
     const batches=[]
     function batch(parts,glow=false,shape=unit){
       const mat=glow?new T.MeshBasicMaterial():new T.MeshStandardMaterial({roughness:.7})
@@ -720,8 +830,8 @@ function foyer(h,cx,cz,scale,hosts){
     }
     const area=(x,z,y)=>main(x,z)&&y>=low-.6&&y<cap-.22
     let current=-1
-    function slide(i,near){
-      const g=gates[i],amount=Math.min(1,Math.max(0,g.open+(near?1:-1)*Math.min(.1,G.time.dt||0)*2.8))
+    function slide(i,near,restore){
+      const g=gates[i],amount=restore??Math.min(1,Math.max(0,g.open+(near?1:-1)*Math.min(.1,G.time.dt||0)*2.8))
       if(amount===g.open)return
       g.open=amount
       const x=19.5+amount*1.48,[u,v]=world(x,-29.4)
@@ -762,7 +872,7 @@ function foyer(h,cx,cz,scale,hosts){
       }
       return y
     }
-    const service={stops,groundHits:by.get(0).hits,
+    const service={stops,plans,groundHits:by.get(0).hits,
       tick(x,z,y){
         if(Math.abs(y)<5&&Math.abs(x-C)<10&&Math.abs(z-center)<15){
           seconds+=Math.min(.1,G.time.dt||0)
@@ -782,18 +892,26 @@ function foyer(h,cx,cz,scale,hosts){
           slide(current,false)
           if(!gates[current].open)current=-1
         }
-        if(near){slide(n,true);current=n}
+        if(near){
+          const threshold=Math.abs(z+29.4)<.12+Math.max(.4,G.player.shape?.r||0)
+          slide(n,true,threshold?1:undefined);current=n
+        }
         active.visible=inside
         if(inside)active.position.set(4,floor(n)+2.9,-23)
       },
       walk(x,z,y){
         if(link(x,z)&&Math.abs(y)<1.5)return Y-offset.y
         if(!area(x,z,y))return
-        for(const {car,bank} of cars)if(Math.abs(x-bank.xs[0])<=1.5&&z< -27&&z>=-29.55){
+        const n=level(y)
+        if(z< -27&&z> -29.55)for(const {car,bank} of cars){
+          if(n<bank.lo||n>bank.hi||Math.abs(x-bank.xs[0])>=1.5)continue
+          // No slab in an express well. Feet-aware surface also rejects
+          // an empty car moving past the player. Keep the true plates
+          // before the first cut and above the last one.
           const up=car.surface(x,z,undefined,y)
-          if(up!=null)return Y-offset.y+up
+          return up==null?undefined:Y-offset.y+up
         }
-        return Y-offset.y+(stair(x,z)?tread(x,z,y):floor(level(y)))
+        return Y-offset.y+(stair(x,z)?tread(x,z,y):floor(n))
       },
       block(x,z,y){
         if(link(x,z)&&Math.abs(y)<1.6)return x<L+.15||x>R-.15
@@ -805,9 +923,14 @@ function foyer(h,cx,cz,scale,hosts){
       map(x,z,y){
         const bridge=link(x,z)&&y>=-.5&&y<4.8
         if(!bridge&&!area(x,z,y))return
-        const n=bridge?0:level(y),{f,name,hits}=by.get(n)
+        let ride
+        if(z< -27&&z> -29.55)for(const {car} of cars){
+          ride=car.ridingFrom(x,z)
+          if(ride)break
+        }
+        const n=bridge?0:level(ride?.y??y),{f,name,hits}=by.get(n)
         const space=rooms.find(r=>n===r.n&&x>=r.x&&x<r.x+r.w&&z>=r.z&&z<r.z+r.d)
-        const label=bridge?'Living wall':space?space.name:stair(x,z)?stairName:n>=0&&x>18&&x<22.8&&z>-34&&z< -29.5?wc:name
+        const label=ride?'Lift':bridge?'Living wall':space?space.name:stair(x,z)?stairName:n>=0&&x>18&&x<22.8&&z>-34&&z< -29.5?wc:name
         return {building:id,name:h.name,id:f.id,room:label,x,z,plans,planAngle:-yaw,obstacles:hits,
           liftStops:stops,outline:true,partial:true,estimated:true,trainingEligible:false}
       }
@@ -817,17 +940,16 @@ function foyer(h,cx,cz,scale,hosts){
       offLiftMode()
       document.removeEventListener('visibilitychange',resetClock)
       if(core===service)core=null
-      for(const {car,group} of cars){
-        car.dispose()
-        for(const m of group.children){m.dispose?.();m.geometry?.dispose();m.material?.dispose()}
-      }
       for(const m of batches)m.dispose()
       for(const m of mats)m.dispose()
       rounded.dispose();signGeo.dispose();sheet.dispose();release?.();rain.delete(root);unit.dispose()
     })
+    // All callbacks and local bindings now exist, including service.
+    if(parent.parent)attachCars()
+    else parent.addEventListener('added',attachCars)
     return service
   }
-  let core
+  let core,liveParent
   // Each interface is a clipped run in the existing registered edge. Keep
   // both jambs and the entire elevation above the pedestrian passage.
   if(linked)for(const [part,indices] of [[0,[2]],[1,[2,4]],[3,[0]]]){
@@ -851,7 +973,7 @@ function foyer(h,cx,cz,scale,hosts){
       owner.splitContact=clip
       owner.blockedAt=()=>false
       // Also keeps the default roof contact at its actual underside.
-      owner.interior=(b,{ground})=>{base=ground(ox,oz)+.08}
+      owner.interior=(b,{ground})=>{if(!liveParent)base=ground(ox,oz)+.08}
     }
     owner.drawElevation=(b,k)=>{
       const run=ranges.get(k.i)
@@ -901,10 +1023,31 @@ function foyer(h,cx,cz,scale,hosts){
       if(base==null||Math.abs(x)>W||z>=0||z< -D)return
       const feet=y+ground(ox,oz)-base
       if(feet<-.45||feet>4.8)return
-      return {building:id,name:h.name,liftStops:core?.stops,id:'G',room:lobby,x,z,plans,planAngle:-yaw,obstacles:core?.groundHits??obstacles,outline:true,
+      return {building:id,name:h.name,liftStops:core?.stops,id:'G',room:lobby,x,z,plans:core?.plans??plans,planAngle:-yaw,obstacles:core?.groundHits??obstacles,outline:true,
         partial:true,estimated:true,trainingEligible:false}
     },
     interior(b,{ground:sample,offset,store,solid,parent,T}){
+      let before={base,origin,ground,last,open,liveParent,
+        leaves:leaves.map(l=>[l.mesh,l.hit,l.shape[0]])}
+      let committed=false
+      function publish(){
+        parent.removeEventListener('added',publish)
+        committed=true;liveParent=parent;before=null
+      }
+      parent.addEventListener('removed',function unmount(){
+        parent.removeEventListener('removed',unmount)
+        parent.removeEventListener('added',publish)
+        if(!committed&&liveParent&&liveParent===before.liveParent){
+          base=before.base;origin=before.origin;ground=before.ground
+          last=before.last;open=before.open
+          leaves.forEach((l,i)=>{
+            const [mesh,hit,x]=before.leaves[i]
+            l.mesh=mesh;l.hit=hit;l.shape[0]=x
+          })
+        }else if(liveParent===parent)liveParent=null
+      })
+      if(parent.parent)publish()
+      else parent.addEventListener('added',publish)
       ground=sample;base=sample(ox,oz)+.08
       const prior=b.doors.find(d=>d.id===door.id)
       if(prior)prior.y=base
@@ -912,7 +1055,7 @@ function foyer(h,cx,cz,scale,hosts){
       if(!store)return
       origin=offset
       const Y=base+offset.y
-      if(linked)core=fit({T,parent,solid,store,offset,Y})
+      if(linked)fit({T,parent,solid,store,offset,Y})
       const room={get inside(){
         const p=G.player?.pos
         if(!p)return false
@@ -933,6 +1076,7 @@ function foyer(h,cx,cz,scale,hosts){
       }
       for(const leaf of leaves){
         const [x,z]=world(leaf.shape[0],0)
+        leaf.mesh=null
         leaf.hit=store.add(solid(x+offset.x,z+offset.z,.75,.05,yaw,Y,Y+3.23,'smooth',{noGrip:true,sweepRadius:3}))
       }
       update()

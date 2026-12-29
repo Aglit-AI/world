@@ -176,7 +176,74 @@ export function heritageWall(b,{x,z,u,v,l,sign,wall,base,levels,box,quad,tri,ent
 
 // Low-cost silhouettes for ordinary street buildings. No edits to the
 // footprint or mapped shape. Irregular outlines retain the wing builder.
-export function streetRoof(b,mode){
+// Fit the regional slope to a compact convex footprint. Each plane owns
+// the part of the ring where it is lowest. The same minimum supplies
+// climb height, and fascia triangles close the cut ends at the wall.
+function clippedPitch(r,x,z,dx,dz,w,d,kind,rise){
+  const hip=kind==='hip';
+  const planes=[[0,1,d],[0,-1,d]];
+  if(hip)planes.push([1,0,w],[-1,0,w]);
+  const sample=([a,b,c],u,v)=>a*u+b*v+c;
+  const local=([a,c])=>[a,c,(a-x)*dx+(c-z)*dz,(c-z)*dx-(a-x)*dz];
+  const ring=r.map(local);
+  const height=(u,v)=>rise*Math.max(0,Math.min(d-Math.abs(v),hip?w-Math.abs(u):d))/d;
+  const faces=[],sides=[];
+  for(const plane of planes){
+    let poly=ring;
+    for(const other of planes){
+      if(plane===other||!poly.length)continue;
+      const diff=p=>sample(other,p[2],p[3])-sample(plane,p[2],p[3]);
+      const out=[];
+      let a=poly.at(-1),s=diff(a);
+      for(const b of poly){
+        const t=diff(b);
+        if(s*t<0){
+          const f=s/(s-t);
+          out.push(a.map((v,k)=>v+f*(b[k]-v)));
+        }
+        if(t>=0)out.push(b);
+        a=b;s=t;
+      }
+      poly=out;
+    }
+    const points=poly.map(([a,c,u,v])=>[a,height(u,v),c]);
+    for(let i=2;i<points.length;i++){
+      const a=points[0],b=points[i],c=points[i-1];
+      if((b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2])>1e-9)faces.push([a,b,c]);
+    }
+    // A plane cut lies inside the roof. Close only edges that also lie
+    // on the mapped perimeter. Split there whenever the slope changes.
+    for(let i=0;i<points.length;i++){
+      const a=points[i],b=points[(i+1)%points.length];
+      if(Math.max(a[1],b[1])<1e-6||Math.hypot(b[0]-a[0],b[2]-a[2])<1e-6)continue;
+      const u=(a[0]+b[0])/2,v=(a[2]+b[2])/2;
+      if(!r.some(([p,q],j)=>{
+        const [m,n]=r[(j+1)%r.length];
+        return Math.abs((u-p)*(n-q)-(v-q)*(m-p))<1e-7;
+      }))continue;
+      const low=[a[0],0,a[2]],end=[b[0],0,b[2]];
+      if(b[1]>1e-6)sides.push([low,b,end]);
+      if(a[1]>1e-6)sides.push([low,a,b]);
+    }
+  }
+  return {faces,sides,height};
+}
+
+function compactRing(r){
+  // Reject notches, self-intersections, duplicate edges and collinear
+  // splits. In this projection a valid outer boundary winds clockwise.
+  for(let i=0;i<r.length;i++){
+    const [x,z]=r[i],[a,c]=r[(i+1)%r.length],u=a-x,v=c-z;
+    if(u*u+v*v<.16)return false;
+    for(let j=0;j<r.length;j++){
+      if(j===i||j===(i+1)%r.length)continue;
+      if(u*(r[j][1]-z)-v*(r[j][0]-x)<.000001)return false;
+    }
+  }
+  return true;
+}
+
+export function streetRoof(b,mode,roofHint){
   if(b.partSlope&&b.lift>=2.4&&!b.model&&!b.profile&&!b.authored&&!b.part&&!b.campusArt&&
      !b.stepped&&!b.surveyHeight&&!b.heritage&&!b.protected&&b.rim.length===1&&b.faces?.length){
     const angle=b.partSlope.direction*Math.PI/180,dx=Math.cos(angle),dz=Math.sin(angle);
@@ -212,7 +279,10 @@ export function streetRoof(b,mode){
   const block=ridge&&!shape&&!b.roofHeight&&!b.shared?.size&&!b.tile&&!b.nearTile&&!m?.roofMaterial&&
     !b.outlets?.length&&b.height>8.3&&b.height<=16&&b.size<=600&&(!b.kind||b.kind==='residential')&&
     (!m?.use||/^(yes|apartments|residential)$/.test(m.use));
-  const context=b.streetscape,local=context?.roof||ks?.kind||
+  const context=b.streetscape;
+  const hint=!shape&&!b.shared?.size&&!b.roofHeight&&!b.kp&&!context?.roof&&
+    !context?.flat&&!b.tile&&!b.roofEvidence&&roofHint;
+  const local=context?.roof||ks?.kind||hint||
     (ridge&&(village||block)?(town==='nampo'||town==='samjiyon'?'hip':'gable'):village?'hip':undefined);
   if(shape&&!b.faces?.length)return;
   const levels=b.levels||b.estimate;
@@ -220,7 +290,8 @@ export function streetRoof(b,mode){
   const upper=!shape&&!local&&!Number.isFinite(b.roofHeight)&&b.height>=11&&b.height<=28&&
     b.size>=160&&(!levels||levels>=3)&&(b.kind==='office'||b.kind==='residential'||
       b.design==='urban'||b.design==='masonry')&&mode==='flat';
-  if(!shape&&!upper&&(mode==='flat'&&!local||b.height>16||b.size>600))return;
+  const mid=b.height>13&&b.height<=22&&(hint==='hip'||hint==='gable');
+  if(!shape&&!upper&&(mode==='flat'&&!local||b.height>16&&!mid||b.size>600))return;
   const r=b.rim[0];
   let longest=0,dx=0,dz=0;
   for(let i=0;i<r.length;i++){
@@ -237,17 +308,20 @@ export function streetRoof(b,mode){
   }
   let w=(e-a)/2,d=(f-c)/2;
   if(Math.min(w,d)<1.6)return;
+  let cut=false;
   if(!shape&&!upper){
-    if(b.size<3.94*w*d)return;
+    if(b.size<3.94*w*d)cut=true;
     // Reject clipped corners and bays that would leave an overhang.
     let corners=0;
     for(const p of r){
       const u=p[0]*dx+p[1]*dz,v=p[1]*dx-p[0]*dz;
-      if(Math.min(u-a,e-u,v-c,f-v)>.14)return;
+      if(Math.min(u-a,e-u,v-c,f-v)>.14)cut=true;
       if(Math.min(u-a,e-u)<.18&&Math.min(v-c,f-v)<.18)
         corners|=1<<((u<a+w?0:1)+(v<c+d?0:2));
     }
-    if(corners!==15)return;
+    if(corners!==15)cut=true;
+    if(cut&&(!(hint==='gable'||hint==='hip')||r.length>8||b.size<3.36*w*d||
+       Math.max(w,d)>3.8*Math.min(w,d)||!compactRing(r)))return;
   }
   const x=(a+w)*dx-(c+d)*dz,z=(a+w)*dz+(c+d)*dx;
   if(d>w){const t=w;w=d;d=t;const n=dx;dx=-dz;dz=n}
@@ -266,7 +340,9 @@ export function streetRoof(b,mode){
     (village||block)&&!context?.roof ? (ks?.pitch??(town==='samjiyon'?.46:ridge?.25:.29)) : context?.fabric==='canal'?.58:context?.fabric==='compact'?.32:kind==='gable'?.48:.4;
   const budget=setback?b.height/(levels||Math.round(b.height/3.45)):
     Number.isFinite(b.roofHeight)?b.roofHeight:Math.min(d*pitch,b.height*.27,3.65);
-  const rise=Math.min(budget,b.height-Math.max(3.05,(levels||1)*(setback?0:2.5)));
+  // Reserve the occupied storeys before fitting a district ridge.
+  const rows=levels||(mid?Math.round(b.height/3.15):1);
+  const rise=Math.min(budget,b.height-Math.max(3.05,rows*(setback?0:mid&&!levels?2.65:hint?2.95:2.5)));
   if(rise<(shape?.2:.45)||setback&&(rise<2.6||rise>4.4))return;
   if(setback){
     w-=1.65;d-=1.65;
@@ -280,7 +356,8 @@ export function streetRoof(b,mode){
       mask=side;
     }
   }
-  return {x,z,dx,dz,w,d,rise,kind,yaw:-Math.atan2(dz,dx),outline:shape?b:undefined,kaesong:ks?.traditional};
+  const slope=cut?clippedPitch(r,x,z,dx,dz,w,d,kind,rise):undefined;
+  return {x,z,dx,dz,w,d,rise,kind,yaw:-Math.atan2(dz,dx),outline:shape?b:undefined,kaesong:ks?.traditional,slope,mid:!!mid};
 }
 
 export function drawStreetRoof(plan,y,tint,coat,glass,tri,box){
@@ -288,6 +365,13 @@ export function drawStreetRoof(plan,y,tint,coat,glass,tri,box){
   const {x,z,dx,dz,w,d,rise,kind,yaw}=plan;
   const point=(u,h,v)=>[x+dx*u-dz*v,y+h*rise,z+dz*u+dx*v];
   const top=y+rise;
+  if(plan.slope){
+    const {faces,sides,height}=plan.slope;
+    const above=([a,h,c])=>[a,y+h,c];
+    for(const [a,b,c] of faces)tri(above(a),above(b),above(c),tint,true);
+    for(const [a,b,c] of sides)tri(above(a),above(b),above(c),coat);
+    return {x,z,w,d,yaw,top,clipped:true,height:(a,c)=>y+height((a-x)*dx+(c-z)*dz,(c-z)*dx-(a-x)*dz)};
+  }
   if(kind==='setback'){
     // One existing storey moves back. Keep the lower deck accessible.
     box(x,y+.15*rise,z,2*w,.3*rise,2*d,yaw,coat);
@@ -295,7 +379,7 @@ export function drawStreetRoof(plan,y,tint,coat,glass,tri,box){
     box(x,y+.92*rise,z,2*w,.16*rise,2*d,yaw,tint);
     return {x,z,w,d,yaw,top,solid:true};
   }
-  const hip=kind==='pyramid'?w:kind==='hip'?d:0;
+  const hip=kind==='pyramid'?w:kind==='hip'?(w-d<1e-7?w:d):0;
   const single=kind==='skillion',barn=kind==='gambrel';
   if(plan.outline){
     // Clip the actual triangulation at each change in pitch. This keeps

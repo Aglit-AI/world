@@ -40,7 +40,7 @@ On each walk, compare one local detail with a similar place that still uses the 
 | Task | Public route | State |
 | --- | --- | --- |
 | sf-ferry | San Francisco · Follow Market Street to the [Ferry Building](https://www.sfport.com/media/9505/download#page=1). Check the clock tower sightline, west arcade and waterfront approach | Queued |
-| redwood-city | Redwood City · Walk Broadway from the Fox Theatre to [Courthouse Square](https://www.redwoodcity.org/home/showpublisheddocument/10001/638591604711200000#page=140). Check the portico, flanking pavilions, fountain basins and paving | Queued |
+| redwood-city | Redwood City · Walk Broadway from the Fox Theatre to [Courthouse Square](https://www.redwoodcity.org/home/showpublisheddocument/10001/638591604711200000#page=140). Check the portico, flanking pavilions, fountain basins and paving | Popular arrival and outdoor paving and fountain draft in Dev · Broadway crossing, buildings and walk review pending |
 | san-mateo | San Mateo · Walk [B Street from First to Third](https://law.cityofsanmateo.org/us/ca/cities/san-mateo/code/11.29.030). Check shop entrances and [street dining](https://www.cityofsanmateo.org/3307/Outdoor-Dining) on both blocks and the crossing at Second | Queued |
 
 - **sf-ferry** · Can public paths and building entrances identify the pedestrian frontage of a waterfront block? Compare [Jack London Square in Oakland](https://www.portofoakland.com/business/commercial-real-estate/jack-london-square). Keep the clock tower local. Check that a nearby pier without public access gains no storefronts.

@@ -147,7 +147,7 @@ export function anthropicOffice(data,frame,missionBay=false,key,officeOnly=false
       anchor={x:x+(u-x)*t,z:z+(v-z)*t};
     }
   }
-  const name=missionBay?'OpenAI · 1515 Third':'Anthropic · 500 Howard';
+  const name=missionBay?'1515 Third Street':'Anthropic · 500 Howard';
   // Retain mapped height on the Third Street volume. The adjoining lower
   // wing continues the glazed elevations along Pierpoint without a second entry.
   const height=missionBay?(house.height>=12?house.height:32):46;
@@ -245,6 +245,7 @@ export function anthropicOffice(data,frame,missionBay=false,key,officeOnly=false
   if(missionBay){
     const outline=house.rim[0];
     house.campusArt.materials=i=>frame.original?.materials?.(outline,i);
+    officeLinks(data,house);
     thirdVolumes(data,house,officeOnly?[]:thirdWalk(data,frame,key));
   }
   // Keep the structural base. Only the two fitted reception doors
@@ -274,7 +275,7 @@ export function anthropicOffice(data,frame,missionBay=false,key,officeOnly=false
   // map label on the sidewalk even before the detailed block mounts.
   if(arrival&&!data.names.some(([n])=>n===name))data.names.push([name,...arrival,true]);
   function outside(x,z,dx,dz,depth,length){
-    const entry=art.exteriorEntry={x:x+dz*depth,z:z-dx*depth,normal:Math.atan2(dz,-dx),
+    const entry=art.exteriorEntry={campus:art.campus,x:x+dz*depth,z:z-dx*depth,normal:Math.atan2(dz,-dx),
       id:art.entryId,length,primary:true,side:'Exterior'};
     return [entry.x+dz*art.approach,entry.z-dx*art.approach];
   }
@@ -806,37 +807,29 @@ function entryRuns(side,length){
 }
 function laneElevation(b,kit){
   const {i,l,base,x,z,u,v,top,quad}=kit;
-  const side=({0:'lane',3:'south',5:'north'})[i];
+  const side=({0:'lane',3:'south',5:'north'})[i]??'return-'+i;
   if(!b.campusArt.lobbyOnly||!side)return false;
   const dx=(u-x)/l,dz=(v-z)/l,{p,band}=surface(x,z,dx,dz,kit);
-  const runs=entryRuns(side,l),group='1515/'+side;
+  const runs=side.startsWith('return-')?[]:entryRuns(side,l),group='1515/'+side;
   const glass=finishBatch(kit,group),back=-1.34,head=base+3.18;
   const frame='#384449',cap='#ccb495',bronze='#a56e49';
   const face=(a,c,y,h,d,t)=>quad(p(a,y,d),p(a,h,d),p(c,h,d),p(c,y,d),t);
   const pane=(id,a,c,y,h)=>glass.face(id,p(a,y,0),p(a,h,0),p(c,h,0),p(c,y,0));
-  // Keep a single fixed envelope. The recessed shades meet the returns,
-  // and only the perimeter below the sill is closed at the glass plane.
+  // Fixed transparent lites span the full ground-floor frontage.
   face(0,l,base-9,base+.075,0,frame);
   for(const a of [0,l])quad(p(a,base,back),p(a,top,back),p(a,top,0),p(a,base,0),bronze);
   const office=runs.find(q=>q.id==='office');
-  // Only the existing 8 m reception has a visible interior. Clip the
-  // shade and sill returns, never the transparent curtain wall itself.
-  const beyondRoom=(a,c,draw)=>{
-    if(!office)return draw(a,c);
-    const left=Math.min(c,office.a-4),right=Math.max(a,office.a+4);
-    if(left>a)draw(a,left);
-    if(right<c)draw(right,c);
-  };
-  const sill=base+.075,ceiling=sill+3.75;
+  const sill=base+.075;
   const capAt=(a,c,h)=>quad(p(a,h,back),p(c,h,back),p(c,h,0),p(a,h,0),'#b0997d');
-  beyondRoom(0,l,(a,c)=>capAt(a,c,sill));
+  capAt(0,l,sill);
   capAt(0,l,top);
   band(l/2,head,0,l,.1,.11,bronze);
   band(l/2,top-.06,0,l,.12,.14,frame);
   const rail=(a,c)=>band((a+c)/2,base+.09,0,c-a,.09,.12,frame);
   if(office){
-    rail(0,office.lo);rail(office.hi,l);
-    face(office.a-4,office.a+4,ceiling,top,back,bronze);
+    const tea=runs.find(q=>q.id==='retail-south');
+    rail(0,tea.lo);rail(tea.hi,office.lo);rail(office.hi,l);
+
   }else rail(0,l);
   let bay=0;
   function fixed(left,right){
@@ -851,10 +844,6 @@ function laneElevation(b,kit){
       const edge=j=>marker&&j<count?left+(cut-left)*j/(count-1):left+(right-left)*j/count;
       const a=edge(k),c=edge(k+1);
       const id='fixed/'+bay;
-      beyondRoom(a,c,(s,t)=>{
-        face(s,t,base,head,back,['#3d545c','#50646a','#40515a','#3c4b51'][bay%4]);
-        face(s,t,head,top,back,bay%3?'#855e40':'#996f4c');
-      });
       if(bay%3===1&&(!office||Math.abs((a+c)/2-office.a)>4.1))band((a+c)/2,(top+base)/2,-.73,.18,top-base,.2,'#b6a792');
       if(marker&&k===count-1){
         pane(id,office.a-1.1,c,base+.075,head);
@@ -871,13 +860,19 @@ function laneElevation(b,kit){
   let cursor=0;
   for(const {id,a,lo,hi,width,n} of runs){
     fixed(cursor,lo);
-    if(id!=='office')face(lo,hi,base,top,back,'#273941');
+
     for(const edge of [lo,hi]){
       band(edge,(base+top)/2,.015,.105,top-base,.16,frame);
-      if(id!=='office')quad(p(edge,base,back),p(edge,top,back),p(edge,top,0),p(edge,base,0),'#64544a');
+      if(id!=='office'&&id!=='retail-south')quad(p(edge,base,back),p(edge,top,back),p(edge,top,0),p(edge,base,0),'#64544a');
     }
     pane(id+'/upper',lo,hi,head,top-.06);
-    if(id!=='office')for(let j=0;j<n;j++){
+    if(id==='retail-south'){
+      const [x,,z]=p(a,0,0),normal=Math.atan2(dz,-dx);
+      const shop={x,z,normal,id:'sf-plentea',shopName:'Plentea',left:-a+.065,right:office.a-a-6.75,depth:19.6};
+      b.doors.push(officePair(kit.parent,shop,sill,true));
+      kit.signs.push({name:shop.shopName,theme:{tint:'#31544c'},plaque:base+3.61,
+        front:{a:x,c:z,nx:dz,nz:-dx,l:3.6}});
+    }else if(id!=='office')for(let j=0;j<n;j++){
       const a0=lo+j*width/n,a1=lo+(j+1)*width/n;
       pane(id+'/'+j,a0,a1,base+.075,head);
       if(j)band(a0,(base+head)/2,.02,.072,head-base,.09,frame);
@@ -955,7 +950,10 @@ function thirdWall(b,kit){
   if(courtyard||l<.8)return;
   let {x,z,u,v}=kit;
   if(b.campusArt.reverse){[x,u]=[u,x];[z,v]=[v,z]}
-  const dx=(u-x)/l,dz=(v-z)/l,m=l/2,{p,band}=surface(x,z,dx,dz,kit);
+  const dx=(u-x)/l,dz=(v-z)/l,m=l/2,{p,band:full}=surface(x,z,dx,dz,kit);
+  const cuts=kit.cuts??[];
+  const band=(a,y,d,w,h,depth,c)=>withoutBridge(a-w/2,a+w/2,y-h/2,h,cuts,
+    (l,r,b,H)=>full((l+r)/2,b+H/2,d,r-l,H,depth,c));
   const west=dz<-.92,south=dx<-.92,front=i===b.campusArt.edge;
   // The split F1 elevations are handled separately by laneElevation.
   const lane=dx>.92&&l>10;
@@ -977,7 +975,8 @@ function thirdWall(b,kit){
   const n=Math.max(1,Math.round(l/(west?1.6:2.15))),w=l/n;
   // One plane of adjacent, non-overlapping panes and rails. The gaps
   // reveal dark gasket lines in the original solid, including at night.
-  const face=(a,c,y,h,t)=>quad(p(a,y,.19),p(a,y+h,.19),p(c,y+h,.19),p(c,y,.19),t);
+  const face=(a,c,y,h,t)=>withoutBridge(a,c,y,h,cuts,(l,r,b,H)=>
+    quad(p(l,b,.19),p(l,b+H,.19),p(r,b+H,.19),p(r,b,.19),t));
   if(!b.campusArt.lobbyOnly){
     const glass=['#496577','#678796','#96b7bd','#aecbd0','#628398'];
     for(let k=0;k<rows;k++){
@@ -985,6 +984,11 @@ function thirdWall(b,kit){
       face(0,l,y,.14,bronze);
       for(let j=0;j<n;j++){
         const a=j*w,c=a+w;
+        if(kit.clearPanes){
+          withoutBridge(a,c,y+.14,step-.14,cuts,(left,right,lo,h)=>
+            kit.clearPanes.face(k+'/'+j+'/'+left+'/'+lo,p(left,lo,.19),p(left,lo+h,.19),p(right,lo+h,.19),p(right,lo,.19)));
+          continue;
+        }
         const screen=south&&c<l-6;
         const tone=screen?['#536179','#303d50','#a6b9cd','#414c60','#93abc5'][k%5]:
           glass[(Math.floor((j+2*k)/5)+k+i)%5];
@@ -998,6 +1002,10 @@ function thirdWall(b,kit){
         const left=a+.05,right=c-.05,rail=y+step*.29;
         const reflection=pane(y-base+step*.65,['#65a1b7','#94cbd5','#789faf','#bbe0df','#80b4c7'][(j+3*k)%5]);
         face(left,right,y+.14,rail-y-.14,pane(y-base+.5,j%3?'#46657a':'#354f61',-10));
+        if(cuts.some(q=>q.y===y&&left<q.a+1.52&&right>q.a-1.52)){
+          face(left,right,rail,y+step-rail,reflection);
+          continue;
+        }
         const A=p(left,y+step,.19),B=p(right,y+step,.19);
         const C=p(right,rail,.19),D=p(left,rail,.19);
         if((j+k)%4===1){
@@ -1011,8 +1019,8 @@ function thirdWall(b,kit){
         const start=k===0?0:k===1?l*.24:k===2?l*.2:l*.68;
         for(let r=0;r<12;r++){
           const h=y+.27+r*step/12;
-          quad(p(start,h,.216),p(start,h+.085,.216),p(l,h+.085,.216),p(l,h,.216),
-            r%3?'#b4784f':'#e1a66d');
+          withoutBridge(start,l,h,.085,cuts,(a,b,y,H)=>
+            quad(p(a,y,.216),p(a,y+H,.216),p(b,y+H,.216),p(b,y,.216),r%3?'#b4784f':'#e1a66d'));
         }
       }
       if(lane){
@@ -1349,6 +1357,37 @@ function thirdHardware([x,z],[u,v],ground,kit,store,offset){
 // Keep the four upper corners and landing positions. Only the street-level
 // west wall steps back. The lower roof surfaces are quantized approximations
 // of the surveyed relief, not an atrium extending to street level.
+// Use the two existing mapped spans and the actual streamed wall datums.
+// The span centre is projected separately onto each slightly skewed face.
+function officeLinks(data,house){
+  let tower;
+  const links=[];
+  for(const cell of data.cells.values())for(const b of cell.houses){
+    if(b.campusArt?.wall===towerWall)tower=b;
+    if(b.campusArt?.officeSpan)links.push({x:b.x,z:b.z,i:b.campusArt.upper?5:3});
+  }
+  if(!tower||!links.length)return;
+  const campus={links,owners:new Map()};
+  tower.campusArt.campus=house.campusArt.campus=campus;
+}
+
+// Split an axis-aligned facade strip at a physical bridge landing. Only
+// the walls at the ends are cut. The bridge sides retain their own glass.
+function bridgeCuts(campus,x,z,dx,dz,base){
+  return (campus?.links??[]).map(q=>({
+    a:(q.x-x)*dx+(q.z-z)*dz,y:base+firstRise+(q.i-1)*officeRise
+  }));
+}
+function withoutBridge(a,b,y,h,cuts,draw){
+  const cut=cuts.find(q=>y<q.y+3.28&&y+h>q.y&&a<q.a+1.52&&b>q.a-1.52);
+  if(!cut)return draw(a,b,y,h);
+  const l=Math.max(a,cut.a-1.52),r=Math.min(b,cut.a+1.52);
+  if(l>a)draw(a,l,y,h);
+  if(r<b)draw(r,b,y,h);
+  if(y<cut.y)draw(l,r,y,cut.y-y);
+  if(y+h>cut.y+3.28)draw(l,r,cut.y+3.28,y+h-cut.y-3.28);
+}
+
 function thirdVolumes(data,h,wells){
   const outer=h.rim[0],art=h.campusArt,i=art.edge;
   if(h.rim.length!==1||outer.length!==4||art.reverse)return;
@@ -1364,12 +1403,16 @@ function thirdVolumes(data,h,wells){
   // Rotate only this new F1 ring to start at the Pierpoint end. Preserve
   // upper indices, material samples, and both bridge attachment points.
   const turn=length*(1-southFraction),deep=walk+5*.3048;
+  if(art.campus)art.campus.southEdge=length-entryRuns('south',length-turn).find(r=>r.id==='office').a;
   const ground=[at(walk,0),b,c,at(deep,length),at(deep,turn),at(walk,turn)];
   const [x,z]=at((walk+width)/2,0);
-  const anchor={x,z};
+  // Sample the perimeter once per bake. Both connected buildings and
+  // their bridges need the same level deck above the underlying terrain.
+  const anchor={x,z,supportPoints:[...outer,...ground]};
   // The split volumes, bridge heights and north facade use one datum.
   // Preserve the actual XZ footprints and independent wall origins.
   for(const part of data.cells.values())for(const near of part.houses){
+    if(near.campusArt?.wall===towerWall)anchor.supportPoints.push(...near.rim[0]);
     if(near.campusArt?.wall===towerWall||near.campusArt?.drawElevation&&
        typeof near.campusArt.upper==='boolean'&&Math.hypot(x-near.x,z-near.z)<40)near.anchor=anchor;
   }
@@ -1470,20 +1513,44 @@ function thirdVolumes(data,h,wells){
     const area=holes.reduce((s,[u,v,r,t])=>s+(r-u)*(t-v),0);
     cell.houses.push({...common,height,lift,tile,size:h.size-area,
       rim:[outer,...holes.map(rect=>cut(...rect))],
-      campusArt:{edge:i,materials:art.materials,wall:first?upper:reveal}});
+      campusArt:{edge:i,materials:art.materials,wall:first?upper:reveal,
+          roof:officeRoof,drawElevation:first?upperLane:undefined}});
     lift=height;
   };
   tier(27.1,[],'#847f73');
-  tier(28.5,[[10,19,28,24]],'#999486');
-  tier(29.6,[[10,19,28,29]],'#919b92');
-  tier(30.7,[[10,19,28,33]],'#818b85');
-  tier(roof,[[10,19,28,37]],'#aaa9a4');
+  // A single plant enclosure above F6 leaves the two vertical cores clear.
+  tier(roof,[],'#aaa9a4');
   Object.assign(h,{anchor,rim:[ground],height:soffit,levels:1,size:Math.abs(ground.reduce((sum,[x,z],j)=>{
       const [u,v]=ground[(j+1)%ground.length];return sum+x*v-u*z;
     },0))/2,
-    campusArt:{...art,edge:0,drawElevation:laneElevation,lobbyOnly:true,walk,roofLevel:roof}});
+    campusArt:{...art,edge:0,drawElevation:laneElevation,roof:officeDeck,lobbyOnly:true,walk,roofLevel:roof}});
+  // The first-floor cap is internal. Leave the stairwell open between
+  // the lobby and dining floor. The room owns the finished slab there.
+  function officeDeck(b,cap,{quad}){
+    const door=entryRuns('south',length-turn).find(r=>r.id==='office');
+    // F2 is already the ceiling over the lobby. Keep the exposed
+    // perimeter soffit only, leaving both shafts and the overlook clear.
+    const start=length-door.a;
+    function patch(left,right,near,far){
+      if(right<=left||far<=near)return;
+      const point=(x,z)=>{const [u,v]=at(x,z);return [u,cap,v]};
+      quad(point(left,near),point(left,far),point(right,far),point(right,near),'#c6c3bc');
+    }
+    patch(walk,deep,0,turn);
+    patch(deep+38,width,0,length);
+    patch(deep,deep+38,start+8,length);
+    return {ownsDeck:true,clipped:true,top:cap,height:()=>cap};
+  }
   // Only the first upper part paints the continuous skin. Each higher part
   // owns its collision ring, roof surface and the exposed inside of the cut.
+  function upperLane(part,kit){
+    const dx=(kit.u-kit.x)/kit.l,dz=(kit.v-kit.z)/kit.l;
+    const cuts=kit.i===i?bridgeCuts(art.campus,kit.x,kit.z,dx,dz,kit.base-soffit):[];
+    const clearPanes=finishBatch(kit,'1515/upper/'+kit.i);
+    upper(part,{...kit,cuts,clearPanes,wall:kit.top});
+    clearPanes.mount();
+    return true;
+  }
   function upper(part,kit){
     const base=kit.base-soffit;
     thirdWall({...part,levels:6},{...kit,base,wall:base+roof});
@@ -1526,6 +1593,19 @@ function thirdVolumes(data,h,wells){
 // 2008.0850OFA-02, SHoP sheets 39-40 (west and south). OpenFreeMap
 // z14/2621/6333: bind only the visible 59.6 x 29.8 m tower. The wider
 // hide_3d envelope shares its two west corners but is not a second tower.
+// The room stack owns the slabs, lift void and stair opening. Continue
+// the cap only around the outer margin of each actual streamed footprint.
+function officeRoof(b,cap,{quad}){
+  const r=b.rim[0];
+  const c=r.reduce(([x,z],[a,d])=>[x+a/r.length,z+d/r.length],[0,0]);
+  const pt=([x,z],t)=>[x+(c[0]-x)*t,cap-.025,z+(c[1]-z)*t];
+  for(let j=0;j<r.length;j++){
+    const a=r[j],d=r[(j+1)%r.length];
+    const t=b.height>40?.066:.16;
+    quad(pt(a,0),pt(d,0),pt(d,t),pt(a,t),'#858f91');
+  }
+  return {ownsDeck:true,clipped:true,top:cap,height:()=>cap};
+}
 function pierpointTower(data,frame){
   const corners=[[37.77015076,-122.38921881],[37.77018893,-122.38854289],
     [37.76992178,-122.38851607],[37.76988362,-122.38919199]]
@@ -1534,9 +1614,9 @@ function pierpointTower(data,frame){
     if(h.lift||h.model||h.part||h.campusArt||h.height!==54||h.rim.length!==1)continue;
     const r=h.rim[0];
     if(r.length!==4||!corners.every(([x,z])=>r.some(([u,v])=>Math.hypot(x-u,z-v)<1)))continue;
-    Object.assign(h,{levels:11,unknown:false,pitched:false,tiered:true,shape:'flat',
+    Object.assign(h,{name:'OpenAI · 1455 Third',levels:11,unknown:false,pitched:false,tiered:true,shape:'flat',
       colour:'#263945',metadata:{...h.metadata,'building:material':'glass'},
-      campusArt:{wall:towerWall,drawElevation:towerCorner,reverse:winding(r)<0,fixtures:true,walks:new WeakMap()}});
+      campusArt:{entryId:'sf-third-1455',wall:towerWall,roof:officeRoof,drawElevation:towerCorner,reverse:winding(r)<0,fixtures:true,walks:new WeakMap()}});
     const [[x,z],,,[u,v]]=corners;
     const length=Math.hypot(x-u,z-v),dx=(x-u)/length,dz=(z-v)/length;
     // Match the exact local axes of towerWalk. The grass patch samples on
@@ -1553,13 +1633,8 @@ function pierpointTower(data,frame){
   }
 }
 
-// Open only the street-level corner visible behind Ichiren-Bozu in
-// the Art Plugged and Art and Architecture SF views. Retain wall backing
-// on the remaining bays. No modeled room or passage behind the shades.
+// Each elevation owns its translucent panes without a solid backing.
 function towerCorner(b,kit){
-  const sign=b.campusArt.reverse?-1:1;
-  const dx=sign*(kit.u-kit.x)/kit.l,dz=sign*(kit.v-kit.z)/kit.l;
-  if(dx>=-.94&&dz>=-.94)return false;
   towerWall(b,{...kit,wall:kit.top,fixtureKit:kit,cornerOpen:true});
   return true;
 }
@@ -1572,24 +1647,58 @@ function towerWall(b,kit){
   const {wall,base,l,quad,courtyard}=kit;
   if(courtyard)return;
   if(b.campusArt.reverse){[x,u]=[u,x];[z,v]=[v,z]}
-  const dx=(u-x)/l,dz=(v-z)/l,{p,band}=surface(x,z,dx,dz,kit);
+  const dx=(u-x)/l,dz=(v-z)/l,{p,band:full}=surface(x,z,dx,dz,kit);
   const west=dz<-.94,south=dx<-.94,commons=west||south;
+  const cuts=south?bridgeCuts(b.campusArt.campus,x,z,dx,dz,base):[];
+  const band=(a,y,d,w,h,depth,c)=>{
+    let parts=[[a-w/2,a+w/2,y-h/2,h]];
+    for(const q of cuts){
+      const next=[];
+      for(const part of parts)withoutBridge(...part,[q],(...args)=>next.push(args));
+      parts=next;
+    }
+    for(const [l,r,b,H] of parts)full((l+r)/2,b+H/2,d,r-l,H,depth,c);
+  };
   const n=Math.round(l/1.49),w=l/n,m=l/2;
   const bronze='#986748',rim='#d6ae7b',iron='#35434a';
   const floor=base+firstRise,top=wall-.54,step=officeRise;
-  const panel=(a,c,y,h,d,t)=>quad(p(a,y,d),p(a,y+h,d),p(c,y+h,d),p(c,y,d),t);
-  const glazing=kit.cornerOpen?finishBatch(kit.fixtureKit,'sf-pierpoint/'+(south?'lane-glass':'third-glass')):null;
+  const panel=(a,c,y,h,d,t)=>withoutBridge(a,c,y,h,cuts,(l,r,b,H)=>
+    quad(p(l,b,d),p(l,b+H,d),p(r,b+H,d),p(r,b,d),t));
+  const glazing=kit.cornerOpen?finishBatch(kit.fixtureKit,'sf-pierpoint/glass/'+kit.i):null;
   const last=Math.min(n,Math.round(12/w));
   if(glazing){
-    const left=south?l-last*w:0,right=south?l:last*w;
-    const head=floor-.68;
-    panel(0,l,head,wall-head,0,'#263945');
-    panel(0,l,base-9,9.11,0,iron);
-    if(left>0)panel(0,left,base,head-base,0,iron);
-    if(right<l)panel(right,l,base,head-base,0,iron);
-    panel(left,right,base,head-base,-1.08,'#29393c');
-    for(const a of [left,right])quad(p(a,base,-1.08),p(a,head,-1.08),p(a,head,.08),p(a,base,.08),iron);
-    for(const h of [base+.11,head])quad(p(left,h,-1.08),p(left,h,.08),p(right,h,.08),p(right,h,-1.08),bronze);
+    panel(0,l,base-9,9.075,0,iron);
+    if(west){
+      const a=15*w,[x,,z]=p(a,0,0),normal=Math.atan2(dz,-dx);
+      const shop={x,z,normal,id:'sf-third-1r02',shopName:'1R-02',left:18.3-a,right:28-a,depth:9.87};
+      b.doors.push(officePair(kit.fixtureKit.parent,shop,base+.075,true));
+      kit.fixtureKit.signs.push({name:shop.shopName,theme:{tint:iron},plaque:base+3.63,
+        front:{a:x,c:z,nx:dz,nz:-dx,l:3.4}});
+      for(const side of [-1,1]){
+        const edge=a+side*w,jamb=a+side*.96;
+        band(jamb,base+1.625,.02,.09,3.1,.18,rim);
+        glazing.face('store/'+side,p(edge,base+.075,.08),p(edge,base+3.21,.08),
+          p(jamb,base+3.21,.08),p(jamb,base+.075,.08));
+      }
+    }
+    if(south){
+      // The bronze entrance is on the lane side of the glazed corner.
+      const a=l-3*w,[ex,,ez]=p(a,base,0),half=.96;
+      const entry={x:ex,z:ez,normal:Math.atan2(dz,-dx),id:b.campusArt.entryId,
+        primary:true,side:'Exterior',length:2*half,corner:3*w,campus:b.campusArt.campus};
+      // Second Pierpoint entrance, three curtain-wall modules east.
+      const [tx,,tz]=p(a-3*w,base,0);
+      entry.officeTwin={id:entry.id+'-east',x:tx,z:tz,normal:entry.normal,
+        half,height:3.105,v:-3*w,length:2*half};
+      b.doors.push(officePair(kit.fixtureKit.parent,entry,base+.075,true));
+      for(const center of [a,a-3*w])for(const sign of [-1,1]){
+        band(center+sign*(half+.045),base+1.625,.02,.09,3.1,.18,rim);
+        const edge=center+sign*w,jamb=center+sign*half;
+        glazing.face('sidelight/'+center+'/'+sign,p(edge,base+.075,.08),p(edge,base+3.21,.08),
+          p(jamb,base+3.21,.08),p(jamb,base+.075,.08));
+      }
+      addressDigits(band,'1455',a-1.84,base+1.97,.27,.23,.192,'#fff0ca');
+    }
   }
   // Ten occupied levels above the storefront, then the mechanical screen.
   for(let k=0;k<11;k++){
@@ -1604,7 +1713,9 @@ function towerWall(b,kit){
         south&&((k<2&&f<.23)||(k>=5&&k<7&&f>.21&&f<.34)||
           (k>=6&&k<9&&f>.44&&f<.59)||(k>=8&&f>.82));
       const d=bay?.365:.075;
-      panel(a,c,y+.24,step-.26,d,bay?'#8ba6ae':commons?'#577483':'#516d7e');
+      if(glazing)withoutBridge(a,c,y+.24,step-.26,cuts,(left,right,lo,h)=>
+        glazing.face('upper/'+k+'/'+j+'/'+lo+'/'+left,p(left,lo,d),p(left,lo+h,d),p(right,lo+h,d),p(right,lo,d)));
+      else panel(a,c,y+.24,step-.26,d,'#577483');
       if(bay){
         for(const edge of [a,c])quad(p(edge,y+.24,.08),p(edge,y+step,.08),
           p(edge,y+step,d),p(edge,y+.24,d),'#42555e');
@@ -1650,27 +1761,23 @@ function towerWall(b,kit){
   if(west)band(-reach/2,head+.34,reach/2,reach,.68,reach,bronze);
   for(let j=0;j<n;j++){
     const a=j*w;
-    const door=west&&(j===1||j===2);
-    if(glazing&&(west?j<last:j>=n-last)){
+    const door=south&&[3,4,6,7].includes(n-j)||west&&(j===14||j===15);
+    if(glazing){
       const pane=(name,lo,hi)=>glazing.face(name+'/'+j,p(a,lo,.08),p(a,hi,.08),p(a+w,hi,.08),p(a+w,lo,.08));
-      pane(door?'leaf':'fixed',base+(door ? .28 : .11),base+3.21);
+      if(!door)pane('fixed',base+.075,base+3.21);
       pane('transom',base+3.21,head);
     }else{
       panel(a+.055,a+w-.055,base-.65,3.86,.08,door?'#56717b':'#375564');
       panel(a+.055,a+w-.055,base+3.21,head-base-3.21,.09,'#748d90');
     }
-    band(a,base+1.91,.21,.095,4.95,.28,door?rim:iron);
-    if(door){
-      band(a+w/2,base+.14,.23,w,.28,.15,bronze);
-      band(a+(j===1?w-.16:.16),base+1.35,.39,.055,1.25,.11,rim);
-    }
+    if(!(west&&j===15)&&(!south||(j!==n-3&&j!==n-6)))band(a,base+1.91,.21,.095,4.95,.28,door?rim:iron);
     if(commons&&j%4===0&&!(south&&l-a-w*.5<12))
       band(a+w*.5,head-.085,1.15,.65,.045,.13,'#ffedbd');
-    if(south&&j>n*.53&&j<n-3)for(let t=0;t<5;t++)
+    if(south&&j>n*.53&&j<n-last)for(let t=0;t<5;t++)
       band(a+(t+.5)*w/5,base+1.98,.32,.086,4.72,.25,t%2?bronze:'#bd8658');
   }
   band(m,base+3.21,.21,l,.1,.26,bronze);
-  band(m,base+.055,.14,l,.11,.23,iron);
+  band(m,base+.035,.14,l,.07,.23,iron);
   glazing?.mount();
   if(south&&kit.fixtureKit&&l>14){
     // Henrik Kam, 2021 Art Plugged interview p.6, view along Pierpoint.

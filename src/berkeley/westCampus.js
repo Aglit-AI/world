@@ -125,7 +125,7 @@ export function westCampus(b,{i,ring,sign,ground,box,tri,quad,signs,store,offset
         const a=pitch*(k-(count-1)/2),w=pitch*.59;
         if(north&&Math.abs(a)<.1){
           const y=grade(a,.83);
-          doorway(a,y,w,2.91);entry(w,true,'North',10);
+          if(!b.arrivalDoor){doorway(a,y,w,2.91);entry(w,true,'North',10)}
           inscription('WELLMAN HALL',3.35,y+3.58,.64);
         }else panes(a,bottom+1.26,bottom+h*.35-.47,w,2,2);
         panes(a,bottom+h*.35+.37,top-1.68,w,2,4);

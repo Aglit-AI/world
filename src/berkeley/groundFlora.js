@@ -1,25 +1,67 @@
 // Regional vegetation is illustrative. Do not alter mapped plantings, collision or quest plants.
 import {inPuma} from './tiputini.js';
-import {hash2} from '../core.js';
+import {G,hash2} from '../core.js';
+import {plantCalendars,regionalPlants} from './plantCalendar.js';
 import {compactGraphics} from '../quality/index.js';
 import {inArea} from '../wildlife/distribution.js';
 import {illustrate} from '../wildlife/illustration.js';
 
 export function groundFlora(frame,roads,ground,origin,blocked,root){
   const plants=new Set(),max=compactGraphics?1:3;
-  let rows=[],last,water,revision;
+  let rows=[],climbers=[],last,water,revision,cover;
+  let loading,latest,profiles=[];
   function drop(p){
     p.load.abort();plants.delete(p);
     if(p.figure){p.figure.obj.removeFromParent();p.figure.free()}
   }
   function reset(){
     for(const p of plants)drop(p);
-    last=null;rows=[];
+    loading?.abort();loading=latest=null;profiles=[];
+    last=null;rows=[];climbers=[];
+  }
+  // Reserve at most one existing plant slot for an actual trunk. Use the
+  // block-owned contact so a streamed replacement cannot strand a vine.
+  function attached(p){
+    let mounted=false;
+    roads.near(p.host.x,p.host.z,.25,h=>{if(h===p.host)mounted=true});
+    return mounted&&roads.surface(p.x,p.z)==='woods'&&p.height+p.lift<p.host.top-p.host.base;
+  }
+  function onTrunk(x,z){
+    let host,best=18**2;
+    roads.near(x+origin.x,z+origin.z,18,h=>{
+      if(h.tree!=='Amazon broadleaf tree'||h.top-h.base<9)return;
+      const d=(x+origin.x-h.x)**2+(z+origin.z-h.z)**2;
+      if(d<best&&d>1){host=h;best=d}
+    });
+    if(!host)return;
+    const u=host.x-origin.x,v=host.z-origin.z;
+    const [lat,lon]=frame.coords(u,v);
+    const i=Math.round(lat*111320),j=Math.round(lon*111320);
+    if(compactGraphics&&hash2(i,j,711)>.34)return;
+    let e,score=Infinity;
+    for(const candidate of climbers){
+      let weight=0;
+      for(const q of candidate.places)if(inArea(q.city,lat,lon))weight=Math.max(weight,q.weight);
+      if(!weight)continue;
+      const value=-Math.log(Math.max(1e-9,hash2(i,j,candidate.num)))/weight;
+      if(value<score){e=candidate;score=value}
+    }
+    if(!e)return;
+    const angle=hash2(i,j,712)*Math.PI*2;
+    const a=u+Math.sin(angle)*host.r*.95,b=v+Math.cos(angle)*host.r*.95;
+    const lift=/epiphy/i.test(e.form)?1.22:0;
+    const p={host,x:a,z:b,r:.15,angle,e,lift,load:new AbortController()};
+    plants.add(p);grow(p).catch(()=>drop(p));
   }
   function fits(p){
-    const {x,z,r}=p;
-    if(roads.indoorHabitat(x,z,ground(x,z),r)||blocked(x,z)||!roads.clearSite(x,z,r)||roads.fishingWater(x,z,true))return false;
+    if(p.host)return attached(p);
+    const {x,z}=p,r=Math.max(p.r,p.clearance||0);
+    if(roads.indoorHabitat(x,z,ground(x,z),r,true)||blocked(x,z)||!roads.clearSite(x,z,r)||roads.fishingWater(x,z,true))return false;
     if(!['woods','grass','scrub','field'].includes(roads.surface(x,z)))return false;
+    // Check the edge of the rendered plant as well as its stem.
+    const margin=r+.15;
+    if(roads.surface(x-margin,z)==='hard'||roads.surface(x+margin,z)==='hard'||
+       roads.surface(x,z-margin)==='hard'||roads.surface(x,z+margin)==='hard')return false;
     // Art can load after the street. Honor the same local footprint and
     // camera clearance as generated trees, including for late shrub meshes.
     // Each check belongs to the block containing this candidate.
@@ -47,28 +89,52 @@ export function groundFlora(frame,roads,ground,origin,blocked,root){
     g.computeBoundingBox();
     const {min,max}=g.boundingBox;
     p.r=Math.max(.15,(max.x-min.x+max.z-min.z)*.15);
+    // Use the rotated crown's enclosing radius for regional path checks,
+    // while retaining the original interaction reach at the stem.
+    if(!p.host&&profiles.length)p.clearance=Math.hypot(
+      Math.max(Math.abs(min.x),Math.abs(max.x)),Math.max(Math.abs(min.z),Math.abs(max.z)));
     p.height=max.y-min.y;
     if(p.height>4&&roads.surface(p.x,p.z)!=='woods'){drop(p);return}
     if(!Number.isFinite(p.r+p.height)||p.r>4||p.height>16||!fits(p)){drop(p);return}
     obj.rotation.y=p.angle;
     obj.castShadow=false;obj.receiveShadow=false;
-    obj.position.set(p.x,ground(p.x,p.z),p.z);
+    obj.position.set(p.x,ground(p.x,p.z)+(p.lift||0),p.z);
     root.add(obj);
   }
   function refill(entries,x,z,lat,lon){
-    if(last!==entries){
+    const changed=last!==entries;
+    if(changed){
       reset();last=entries;
+      climbers=entries.filter(e=>e.amazon&&e.cl==='Plantae'&&
+        /climb|epiphy|vine|liana/i.test(e.form)&&!/aquatic|parasite|hydro/i.test(e.form));
       // Avoid unsupported growth forms. Large specimens require woodland.
       rows=entries.filter(e=>e.cl==='Plantae'&&e.form&&!/climb|epiphy|vine|aquatic|parasite|liana|hydro/i.test(e.form));
     }
-    if(!rows.length||!root)return;
-    const dirty=revision!==roads.habitatVersion()||water!==roads.waterVersion;
-    revision=roads.habitatVersion();water=roads.waterVersion;
-    for(const p of plants){
-      if((x-p.x)**2+(z-p.z)**2>31**2||dirty&&!fits(p))drop(p);
-      else if(dirty&&p.figure)p.figure.obj.position.y=ground(p.x,p.z);
+    if(!root||(!rows.length&&!climbers.length))return;
+    // Wait only for the optional regional page, never for an individual
+    // plant. Late responses cannot repopulate the previous neighbourhood.
+    if(changed&&rows.length&&!entries.some(e=>e.amazon)){
+      const req=loading=new AbortController();
+      const limit=setTimeout(()=>req.abort(),1250);
+      plantCalendars(lat,lon,req.signal).catch(()=>[]).then(data=>{
+        clearTimeout(limit);
+        if(loading!==req)return;
+        profiles=data;
+        const pose=latest;
+        loading=latest=null;
+        if(pose)refill(entries,...pose);
+      });
     }
-    if(plants.size>=max)return;
+    if(loading){latest=[x,z,lat,lon];return}
+    const dirty=revision!==roads.habitatVersion()||water!==roads.waterVersion||cover!==roads.coverVersion;
+    revision=roads.habitatVersion();water=roads.waterVersion;cover=roads.coverVersion;
+    for(const p of plants){
+      if((x-p.x)**2+(z-p.z)**2>31**2||(dirty||p.host)&&!fits(p))drop(p);
+      else if(dirty&&p.figure)p.figure.obj.position.y=ground(p.x,p.z)+(p.lift||0);
+    }
+    if(plants.size<max&&climbers.length&&inPuma(lat,lon)&&![...plants].some(p=>p.host))onTrunk(x,z);
+    if(plants.size>=max||!rows.length)return;
+    const month=G.sys.real?.climate?.monthPosition??new Date().getUTCMonth();
     const step=9/111320,dx=step/Math.max(.1,Math.cos(Math.round(lat)*Math.PI/180));
     const i=Math.floor(lon/dx),j=Math.floor(lat/step);
     let tries=0;
@@ -84,7 +150,11 @@ export function groundFlora(frame,roads,ground,origin,blocked,root){
       // Prefer different regional plants in neighbouring slots, retaining
       // a repeat if it is the only eligible growth form.
       const plot=inPuma(y,w);
-      const nearby=plot?new Set([...plants].map(other=>other.e.num)):null;
+      const region=!plot&&profiles.length?regionalPlants(profiles,y,w,month):null;
+      const nearby=plot||region?new Set([...plants].map(other=>other.e.num)):null;
+      // Give a regionally supported species the first available slot.
+      // Keep the broad pool for variety and for surfaces without a match.
+      const preferLocal=region&&![...nearby].some(num=>region(num));
       let score=Infinity;
       for(const e of rows){
         let weight=0;
@@ -93,10 +163,13 @@ export function groundFlora(frame,roads,ground,origin,blocked,root){
           if(inArea(q.city,y,w))weight=Math.max(weight,q.weight);
         }
         if(!weight||/tree/i.test(e.form)&&surface!=='woods')continue;
-        // Regional records include two introductions and a canopy epiphyte.
-        if(plot&&['Alpinia purpurata','Arachis pintoi','Aechmea zebrina'].includes(e.name))continue;
+        // Regional records include cultivated plants and a canopy epiphyte.
+        if(plot&&['Alpinia purpurata','Arachis pintoi','Aechmea zebrina','Coffea arabica'].includes(e.name))continue;
+        const local=region?.(e.num)||0;
+        if(local)weight*=local;
         const draw=-Math.log(Math.max(1e-9,hash2(a,b,e.num)))/weight;
-        const s=plot?Number(nearby.has(e.num))+draw/(1+draw):draw;
+        const rank=nearby?.has(e.num)?2:preferLocal&&!local?1:0;
+        const s=nearby?rank+draw/(1+draw):draw;
         if(s<score){score=s;p.e=e}
       }
       if(!p.e)continue;

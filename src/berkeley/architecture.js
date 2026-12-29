@@ -1,11 +1,31 @@
 import * as T from 'three';
-import {districtLook,finishFor,inferredFinish} from './buildingRegions.js';
+import {mixedRoof,campusAt,districtLook,finishFor,inferredFinish,roofTone,shadeTone} from './buildingRegions.js';
 import {preserved} from './handmade.js';
+import {towerSections} from './towerSections.js';
 import {kpFinish} from './kpFinish.js';
+
+// Distant tiles return before the parcel and neighbour passes. Give the
+// horizon the same 128 m location hints without running a second survey.
+export function previewFinishes(cells,coords){
+  towerSections(cells,coords);
+  for(const [key,{houses}] of cells){
+    if(!houses.length)continue;
+    const [i,j]=key.split(',').map(Number);
+    const place=districtLook(...coords(i*128+64,j*128+64));
+    if(!place)continue;
+    const context={place};
+    for(const h of houses){
+      if(h.lift||h.tiered)h.raisedContext=context;
+      if(!h.streetscape&&!h.authored&&!h.model&&!h.campusArt&&!h.lift&&!h.part&&
+         !h.tiered&&!h.profile&&!preserved(h))h.streetscape=context;
+    }
+  }
+}
 
 // Work from local patterns, never a list of cities. Nearby street names
 // describe historic lanes even where individual buildings are unmapped.
 export function characterize(cells,names,coords){
+  towerSections(cells,coords);
   let han=0,kana=0,french=0,south=0,lowlands=0,central=0,streets=0;
   const old=[],grid=[],streetsSeen=new Set();
   for(const [name,x,z] of names){
@@ -98,6 +118,7 @@ export function characterize(cells,names,coords){
     const avenue=near(grid,350);
     for(const h of data.houses){
       if(preserved(h)||h.authored||h.campusArt||h.styleInfo?.spec)continue;
+      if(h.lift||h.tiered)h.raisedContext=district;
       if(!h.part&&!h.lift&&!h.model&&!h.authored&&!h.profile&&!h.campusArt&&!h.tiered)h.streetscape=district;
       const name=h.name||'';
       if(examples?.length>=2&&h.streetscape===district&&!h.shape&&!h.inferred&&
@@ -242,20 +263,255 @@ function skylineFamily([lat,lon],b){
  if(lat>37.503&&lat<37.522&&lon>127.08&&lon<127.115&&b.height<145&&
     (b.residential||b.kind==='residential'||/^(apartments|residential)$/.test(b.metadata?.use)))return 3;
 }
+// Give unsurveyed academic stock local finishes. Anonymous shells only
+// qualify on mapped grounds or in a referenced core. Never reinterpret mapped homes or retail as schools.
+function academicFinish(b,look,seed,coords){
+  const c=b.streetscape,m=b.metadata;
+  const school=b.kind==='school'||b.kind==='library';
+  const grounds=b.campusGround;
+  if(!c?.place||!coords||seed==null||(!school&&(!c.place.campus&&!grounds||b.kind||b.size<200))||
+     b.height<3||b.height>32||b.size<60||b.residential||b.residence||b.outlets?.length||
+     b.styleInfo&&!b.styleInfo.stockAcademic||b.arcade||b.collegiate||b.profile||
+     preserved(b)||b.authored||b.campusArt||b.model||b.lift||b.part||b.tiered||
+     b.stepped||b.edited||b.draw||b.heritage||b.east||b.kp||b.reviewedShell||
+     b.houseDistrict||b.entryId||b.surveyHeight||b.measured||c.nearbyHandmade||
+     b.detailTier!=null&&b.detailTier!==4||m?.historic||m?.architecture||m?.year||
+     b.design&&!ordinaryDesigns.has(b.design)||m?.use&&!/^(yes|school|college|university|library)$/.test(m.use))return;
+  const nearby=c.place.campus&&campusAt(...coords(b.x,b.z));
+  const core=nearby&&(!nearby.requiresGround||grounds)?nearby:null;
+  if(!core&&!school&&!grounds)return;
+  const local=core||buildingFinishFor(c.place,seed,b);
+  // Keep local materials on campus. Use repeated bays and subdued
+  // trim on otherwise anonymous wings instead of residential balconies.
+  const pattern=core||!grounds?local:{...local,
+    facade:local.facade==='balcony'||local.facade==='shutter'?'ribbon':local.facade,
+    wall:harmonize(local.wall,[204,199,185]),second:harmonize(local.second,[191,182,166])};
+  // A campus boundary alone says nothing about the roof. Retain
+  // the existing shape, texture and local material unless there is
+  // a more specific campus reference.
+  const base=!school&&blockFinish(b,{...look},seed,coords);
+  const out=base&&!core?base:{...look};
+  // Retain the standard fitter and its clearance checks for anonymous
+  // detached stock. A campus palette must not erase a roof hint.
+  if(base&&core){
+    if(base.roofHint)out.roofHint=pattern.roof==='deck'?'flat':pattern.roof==='clay'?'hip':'gable';
+  }
+  const flat=b.shape?b.shape==='flat':look.mode==='flat'||!b.pitched||b.height>16;
+  const tones=inferredFinish(pattern,seed,false,flat);
+  if(!b.colour&&!b.nearCoat&&!m?.['building:material']&&!b.glass&&!c.wallTone&&!c.brick&&b.design!=='brick'){
+    out.coat=tones.wall;out.frame=pattern.trim;out.wallTier=3;
+    if(!school||grounds)out.districtStyle=pattern;
+  }
+  if((core||school)&&!b.tile&&!b.nearTile&&!b.roofEvidence&&!b.roofPhoto&&!b.roofWarm&&!m?.roofMaterial&&!c.roofTone){
+    out.tile=tones.tile;out.roofTier=3;
+    if(!b.shape&&!b.roofHeight&&!b.pitchedRoof&&!m?.roofShape&&!c.roof)out.roofPattern=pattern;
+  }
+  if(core&&(out.wallTier===3||out.roofTier===3))out.campusStyle=core.name;
+  return out;
+}
+// Keep low-rise cues on the street. A shuttered district can also
+// contain glazed offices. Use the same choice on streets and rail views.
+function frontagePattern(pattern,b,seed){
+  const base=pattern.facade,variant=seed>>>24&7;
+  let facade=base;
+  const housing=b.kind==='residential'||b.residential||/^(apartments|residential)$/.test(b.metadata?.use);
+  if(b.height>30||b.design==='glass'){
+    if(housing&&b.design!=='glass')facade=base==='balcony'||variant<5?'balcony':'vertical';
+    else if(base==='vertical'||base==='ribbon'){
+      if(variant<2)facade=base==='vertical'?'ribbon':'vertical';
+    }else if(b.height>48||b.design==='glass'||base==='shutter'){
+      facade=variant<4?'vertical':'ribbon';
+    }
+  }else if(b.height>=14&&base==='shutter'){
+    facade=housing||variant<5?'balcony':'screen';
+  }else if(b.height<=10&&base==='ribbon'){
+    facade=variant<5?'plain':'vertical';
+  }
+  return facade===base?pattern:{...pattern,facade};
+}
+// Small polygons on the skyline are often repeated piers, narrow wall
+// returns or coping. Keep one palette per block. Give them no frontage,
+// windows, roof plant, guessed use, entrance or extra floor.
+function smallFinish(b,look){
+  const c=b.raisedContext||b.streetscape,m=b.metadata;
+  if(!c?.place||!(b.size>=.15&&b.size<10&&b.height>=9)||b.part||b.colonnade||
+     b.mappedPost||b.mappedCanopy||b.stepped||b.model||b.profile||b.campusArt||
+     b.authored||b.styleInfo||preserved(b)||b.edited||b.draw||b.heritage||b.east||
+     b.kp||b.reviewedShell||b.houseDistrict||b.entryId||b.surveyHeight||b.measured||
+     b.protected||b.detailTier!=null&&b.detailTier!==4||b.fittings?.length||
+     c.nearbyHandmade||m?.historic||m?.architecture||m?.year||b.outlets?.length||
+     b.kind&&!ordinaryUses.has(b.kind)||b.design&&!ordinaryDesigns.has(b.design))return look;
+  const p=c.place.weight>=.5&&c.place.city||c.place.region;
+  if(!p)return look;
+  const rise=b.height-(b.lift||0);
+  const band=rise<3,slender=rise>6*Math.sqrt(b.size);
+  if(!b.colour&&!b.nearCoat&&!b.glass&&!m?.['building:material']){
+    // Shade the fascia below a deck. Soften very narrow verticals toward
+    // the regional trim instead of assigning each shaft a random paint.
+    const wall=band?shadeTone(p.deck,-14):slender?harmonize(p.wall,
+      [16,8,0].map(k=>parseInt(p.trim.slice(1),16)>>k&255)):p.wall;
+    look.coat=harmonize(wall,c.wallTone);
+    look.wallTier=3;
+  }
+  if(!b.tile&&!b.nearTile&&!b.roofWarm&&!b.roofEvidence&&!b.roofPhoto&&
+     !m?.roofMaterial&&!m?.roofShape&&!b.shape&&!b.roofHeight&&!b.pitchedRoof){
+    look.tile=harmonize(p.deck,c.roofTone);
+    look.roofTier=3;
+  }
+  return look;
+}
+
+// A raised volume is not a new address. Share only finish hints, never
+// the height, ground datum, entrance or use of the supporting building.
+function raisedFinish(b,look,seed,coords){
+  const c=b.raisedContext,m=b.metadata;
+  if(!c?.place||seed==null||!(b.lift||b.tiered)||b.size<10||b.part||b.colonnade||
+     b.mappedPost||b.mappedCanopy||b.stepped||b.model||b.profile||b.campusArt||
+     b.authored||b.styleInfo||preserved(b)||b.edited||b.draw||b.heritage||b.east||
+     b.kp||b.reviewedShell||b.houseDistrict||b.entryId||b.surveyHeight||b.measured||
+     b.protected||b.detailTier!=null&&b.detailTier!==4||b.fittings?.length||
+     c.nearbyHandmade||m?.historic||m?.architecture||m?.year||
+     b.kind&&!ordinaryUses.has(b.kind)||b.design&&!ordinaryDesigns.has(b.design))return;
+  if(b.anchor&&coords){
+    const [lat,lon]=coords(b.anchor.x,b.anchor.z);
+    seed=(Math.imul(Math.round(lat*1e5),73856093)^Math.imul(Math.round(lon*1e5),19349663))>>>0;
+  }
+  const pattern=buildingFinishFor(c.place,seed,b),rise=b.height-(b.lift||0);
+  const thin=rise<3,high=b.height>30;
+  const tones=inferredFinish(pattern,seed,high,!b.shape||b.shape==='flat');
+  if(!b.colour&&!b.nearCoat&&!b.glass&&!m?.['building:material']&&!c.wallTone){
+    look.coat=thin?shadeTone(tones.tile,-13):tones.wall;
+    look.wallTier=3;
+    if(!thin&&b.size>=35&&b.design!=='brick'&&b.design!=='limestone'){
+      look.districtStyle=pattern;
+      look.frame=pattern.trim;
+      if(b.height>=65&&rise>=12&&!b.residential&&b.kind!=='residential'&&
+         (pattern.facade==='vertical'||pattern.facade==='ribbon')){
+        look.towerSkin=pattern.facade==='vertical'?12:13;
+        look.coat=shadeTone(pattern.glass,((seed>>>13)&31)-15);
+      }
+    }
+  }
+  if(!b.tile&&!b.nearTile&&!b.roofWarm&&!b.roofEvidence&&!b.roofPhoto&&
+     !m?.roofMaterial&&!m?.roofShape&&!c.roofTone&&!b.shape&&!b.roofHeight){
+    look.tile=tones.tile;
+    look.roofTier=3;
+  }
+  return look;
+}
+// City aerials show repeated slopes across ordinary mid-rise blocks.
+// This is a Tier 3 transfer within the existing city blend only.
+const towerOnlyDistricts=new Set(['Almaty','Ulaanbaatar','Weifang','Shenyang','Jinan','Zhengzhou',
+  'Fortaleza','Maracaibo','Dallas','Calgary','Edmonton','Jacksonville','Fort Worth','San Antonio','Phoenix','Barranquilla',
+  'Maputo','Pretoria','Thāne','Navi Mumbai','Lucknow','Vadodara','Rasapūdipalem',
+  'Faridabad','Rājkot','Dombivali','Virār','Dhanbad','Vijayawada','Visakhapatnam','Raipur',
+  'Yokohama','Taichung','Daejeon','Sendai','Pyongyang']);
+// Use the same limits for infill, raised structures, schools and
+// ordinary blocks. Explicit campus examples still take precedence.
+function buildingFinishFor(place,seed,b){
+  const areaPattern=finishFor(place,seed,b);
+  if(areaPattern?.name==='New Territories'&&
+     (b.height>13||b.size>420||b.kind&&b.kind!=='residential'||
+      b.metadata?.use&&!/^(yes|house|detached|residential|apartments)$/.test(b.metadata.use)))return place.region;
+  // Apartment tower views give little evidence for the
+  // smaller homes nearby. Retain regional finishes there.
+  const smallHouse=b.height<=13&&b.size<=420&&
+    towerOnlyDistricts.has(areaPattern?.name);
+  // Keep some pitched and sheet roofs among concrete terraces and
+  // clay tiles. This stable mix is an estimate for small homes only.
+  const mixedHome=b.height<=13&&b.size<=420&&(seed>>>10&3)===0&&
+    (areaPattern?.name==='Chennai'||areaPattern?.name==='Surabaya'||
+     areaPattern?.name==='Coimbatore'||areaPattern?.name==='Madurai'||areaPattern?.name==='Tirunelveli'||
+     areaPattern?.name==='Tiruchirappalli');
+  // Single examples of tiled houses and market sheds are weak
+  // evidence for the rest of a street. Keep most local terraces.
+  const occasional=b.height<=13&&b.size<=420&&(seed>>>10&3)!==0&&
+    (areaPattern?.name==='Jamshedpur'||areaPattern?.name==='Kalyān'||areaPattern?.name==='Khulna'||areaPattern?.name==='Ranchi'||
+     areaPattern?.name==='Haiphong');
+  return smallHouse||mixedHome||occasional?place.region:areaPattern;
+}
+// A tile or sheet color alone does not locate a ridge. Keep the
+// regional pitch choice unless the reference also supports its form.
+const regionalPitch=new Set(['Bekasi','Bandung','Medan','Depok','Tangerang','Semarang',
+  'Batam','Jepara','Pekanbaru','Bandar Lampung','Bogor','Fukuoka','Kobe','Mandalay','Cần Thơ','Biên Hòa']);
+const ridgeDistricts=new Set([
+  'Hefei','Dalian','Qingdao',
+  'Ankara','Bursa','Amsterdam','Budapest','Copenhagen','Dublin','Edinburgh','Istanbul',
+  'Krakow','Lisbon','London','Lyon','Marseille','Milan','Munich','Paris',
+  'Porto','Prague','Rome','Stockholm','Vienna','Zurich'
+]);
 function blockFinish(b,look,seed,coords){
   const c=b.streetscape,m=b.metadata;
   if(!c||seed==null||preserved(b)||b.authored||b.campusArt||b.styleInfo||b.profile||
      b.model||b.lift||b.part||b.tiered||b.stepped||b.edited||b.draw||b.heritage||b.east||
      b.kp||b.reviewedShell||b.houseDistrict||b.entryId||b.surveyHeight||b.measured||
      b.detailTier!=null&&b.detailTier!==4||m?.historic||m?.architecture||
-     !(b.size>=25&&b.height>=3)||b.kind&&!ordinaryUses.has(b.kind)||
+     !(b.size>=10&&b.height>=2.4)||b.kind&&!ordinaryUses.has(b.kind)||
      b.design&&!ordinaryDesigns.has(b.design))return look;
+  // Paint only. A shared section seed cannot change the entrance, floor
+  // count, foundation, collisions or random choices on the actual building.
+  const section=b.towerSection;
+  if(section)seed=section.seed;
+  // Mapped paint sets the glass colour, not the spacing of the fins.
+  // Transfer only the window rhythm and retain its separate provenance.
+  if(section?.finish?.crown===11&&b.colour&&!b.glass&&!m?.['building:material']&&!c.nearbyHandmade){
+    look.towerSkin=14;
+    look.districtStyle=section.finish;
+    look.windowTier=3;
+  }
+  // Narrow infill often misses the 25 m² facade threshold. Keep its
+  // original windows, shape and entrance decisions. Only transfer paint.
+  if((b.size<25&&!section)||b.height<3){
+    if(!c.place||b.mappedPost||b.mappedCanopy||b.steps||b.colonnade||
+       b.pitchedRoof||b.partSlope||b.residence||b.fittings?.length||
+       m?.use&&!/^(yes|residential|house|apartments|detached|shop|retail|commercial|terrace)$/.test(m.use))return look;
+    const pattern=buildingFinishFor(c.place,seed,b);
+    const flat=b.shape?b.shape==='flat':c.flat||c.roof==='flat'||!b.pitched;
+    const tones=inferredFinish(pattern,seed,false,flat);
+    if(!b.colour&&!b.nearCoat&&!m?.['building:material']&&!b.glass&&!c.nearbyHandmade){
+      look.coat=harmonize(tones.wall,c.wallTone);
+      look.wallTier=3;
+    }
+    if(!b.tile&&!b.nearTile&&!b.roofEvidence&&!b.roofWarm&&!m?.roofMaterial&&
+       !m?.roofShape&&!c.nearbyHandmade){
+      look.tile=harmonize(tones.tile,c.roofTone);
+      if(!b.shape&&!c.roof&&!c.roofTone&&!b.roofHeight)look.roofPattern=pattern;
+      look.roofTier=3;
+    }
+    return look;
+  }
   const high=b.height>30||b.design==='glass',stone=c.joinery==='stone'||b.design==='limestone';
   const deck=b.shape?b.shape==='flat':!b.pitched&&(high||c.flat||look.mode==='flat'||b.height>16);
   const i=seed>>>6&3,j=seed>>>13&7;
   const zone=high&&coords&&b.height<220?skylineFamily(coords(b.x,b.z),b):undefined;
-  const pattern=c.place&&finishFor(c.place,seed);
-  const tones=pattern&&inferredFinish(pattern,seed,high,deck);
+  const areaPattern=c.place&&buildingFinishFor(c.place,seed,b);
+  const pattern=b.size>650&&areaPattern&&mixedRoof(areaPattern)?{...areaPattern,largeDeck:true}:areaPattern;
+  // Keep the transfer separate from mapped roof facts. The final roof
+  // fitter still checks area, storeys, attachments and corner clearance.
+  const mid=b.height>13&&b.height<=22&&b.size>=70&&b.size<=600&&
+    pattern&&pattern===c.place.city&&pattern.roof!=='deck'&&ridgeDistricts.has(pattern.name)&&
+    (!c.place.campus||c.place.campus.requiresGround&&!b.campusGround)&&!b.previewPart&&!b.towerSection&&!b.protected&&
+    !b.tagged&&!b.mappedCanopy&&!b.mappedPost&&!b.glass&&!b.steps&&!b.colonnade&&
+    (b.levels||b.estimate||4)>=3&&(b.levels||b.estimate||4)<=6;
+  if(pattern&&!high&&(mid||b.height<=13&&b.size>=38&&b.size<=420)&&
+     !b.shape&&!b.roofHeight&&!b.pitchedRoof&&!b.tile&&!b.nearTile&&!b.roofWarm&&
+     !b.roofEvidence&&!b.fittings?.length&&!b.shared?.size&&!b.partSlope&&
+     !m?.roofMaterial&&!m?.roofShape&&!m?.year&&!c.roof&&!c.flat&&!c.roofTone&&
+     !c.nearbyHandmade&&!b.outlets?.length&&!b.residence&&
+     (!b.kind||b.kind==='residential')&&(!m?.use||/^(house|detached|residential|yes)$/.test(m.use)||mid&&m.use==='apartments')&&
+     (!b.design||b.design==='compact'||mid&&['urban','masonry'].includes(b.design))&&b.rim?.length===1&&
+     (b.rim[0].length===4||pattern.roof!=='deck'&&b.rim[0].length>=5&&b.rim[0].length<=8)){
+    // Mix terraces among low buildings where examples show both forms. A seeded
+    // quarter is an estimate, subject to the same evidence guards.
+    const terrace=(seed>>>10&3)===0&&(pattern.name==='Santo Domingo'||
+      pattern.name==='Port-au-Prince'||pattern.name==='Santiago de los Caballeros'||
+      pattern.name==='Ouagadougou'||pattern.name==='Abobo'||pattern.name==='Douala')||
+      (pattern.name==='Mogadishu'||pattern.name==='Gazipur')&&(seed>>>10&1)===0;
+    const pitch=regionalPitch.has(pattern.name)?c.place.region.roof:pattern.roof;
+    look.roofHint=terrace||pitch==='deck'?'flat':pitch==='clay'&&
+      pattern.facade!=='brick'&&((seed>>>9)&3)!==0?'hip':'gable';
+  }
+  const tones=pattern&&inferredFinish(pattern,seed,high,look.roofHint?look.roofHint==='flat':deck);
   const family=zone!=null?cityTones[zone]:high?steel:stone?limestone:c.joinery==='panel'||c.joinery==='screen'?render:null;
 
   if(!b.colour&&!b.nearCoat&&!m?.['building:material']&&!b.glass){
@@ -264,29 +520,77 @@ function blockFinish(b,look,seed,coords){
       !c.wallTone&&!m?.year&&!b.houseDistrict;
     look.coat=harmonize(local?tones.wall:base,c.wallTone);
     if(local){
-      look.districtStyle=pattern;
-      look.frame=pattern.trim;
+      const reference=section?.finish;
+      const style=reference||frontagePattern(pattern,b,seed);
+      look.districtStyle=style;
+      look.frame=style.trim;
+      if(reference||b.height>=65&&(style.facade==='vertical'||style.facade==='ribbon')&&
+         b.design!=='limestone'&&b.design!=='rowhouse'&&!b.residential&&b.kind!=='residential'){
+        look.towerSkin=reference?.crown||(style.facade==='vertical'?12:13);
+        look.coat=reference?.wall||shadeTone(pattern.glass,((seed>>>13)&31)-15);
+      }
     }
     look.frame??=high?'#49565d':stone?'#776f65':'#554e47';
     look.wallTier=local||family||c.wallTone?3:4;
     if(zone!=null&&!c.brick&&b.design!=='brick')look.skylineFamily=zone;
   }
-  if(!b.tile&&!b.nearTile&&!m?.roofMaterial&&!b.roofWarm){
+  if(!b.tile&&!b.nearTile&&!m?.roofMaterial&&!b.roofWarm&&!b.roofEvidence&&!b.roofPhoto){
     const base=deck?flatRoof[j]:look.tile||((c.fabric==='terracotta'||c.fabric==='plaza')?clayRoof[j&3]:slateRoof[j]);
     // Muted green waterproofing interspersed with mineral decks around
     // Seoul Plaza. Only infer it where neither roof nor neighbour is known.
     const green=zone===1&&deck&&!c.roofTone&&j<3;
-    const regional=tones&&!c.roofTone&&!c.nearbyHandmade&&zone==null;
+    // A local wall palette need not disable local deck finishes. Keep
+    // Seoul's green membranes interspersed with mineral roofs, and retain
+    // mapped shapes, roof samples and stronger neighbouring evidence.
+    const zoneDeck=zone!=null&&deck&&!green&&!b.shape&&!b.roofHeight&&
+      !b.pitchedRoof&&!b.fittings?.length&&!m?.roofShape&&!c.roof;
+    const regional=tones&&!c.roofTone&&!c.nearbyHandmade&&(zone==null||zoneDeck);
+    if(regional&&zoneDeck&&zone===1)tones.tile=shadeTone(cityTones[1][3],((seed>>>12)&31)-15);
     look.tile=green?['#82988a','#8c9f8a','#779387'][j]:harmonize(regional?tones.tile:base,c.roofTone);
+    if(regional&&section){
+      // Keep deck seams continuous by using one plain finish across the wedges.
+      look.tile=section.finish?.deck||roofTone(pattern,seed,true);
+    }else if(regional&&!b.shape&&!b.roofHeight&&!b.pitchedRoof&&!b.roofEvidence&&
+       !b.fittings?.length&&!c.roof){
+      look.roofPattern=pattern;
+      if(look.roofHint&&look.roofHint!=='flat')look.lowSlope=true;
+    }
     look.roofTier=regional||green||c.nearbyHandmade||c.roofTone?3:4;
   }
   return look;
+}
+// Estimated surface families for ordinary low-rise roofs. The indexed
+// oblique references describe a mix, not measured frequencies or addresses.
+const sheetMix={
+  Manila:['#929999','#658095','#ac755e','#67877a','#adb1ac','#8a989e','#995953','#787e80'],
+  Bangkok:['#a6a09b','#7c8f9a','#ab684e','#acada8','#9f6047','#84837f','#b36444','#a39883'],
+  Hanoi:['#a96043','#799189','#a3a39c','#b27458','#8d9586','#aa614c','#adaba2','#7f958e'],
+  Lagos:['#976957','#9c887d','#907463','#9d9c98','#b08267','#95776c','#7e7975','#a5705a']
+};
+function lowRoofTone(pattern,seed){
+  const choice=(seed>>>4)&7,local=sheetMix[pattern.name];
+  if(mixedRoof(pattern))return roofTone(pattern,seed,false);
+  if(local)return shadeTone(local[choice],((seed>>>12)&31)-15);
+  // Reuse the district's mineral and sheet colors for weathered metal.
+  if(pattern.roof==='metal'&&choice<4)
+    return shadeTone(pattern.deck,((seed>>>12)&31)-22);
+  if(pattern.roof==='clay'&&choice<3)
+    return harmonize(pattern.slope,[16,8,0].map(k=>parseInt(pattern.deck.slice(1),16)>>k&255));
+  return roofTone(pattern,seed,false);
+}
+// Resolve paint after the real roof fit. A failed pitch fit leaves a deck.
+export function fittedTile(look,seed,deck){
+  if(!deck&&look.lowSlope&&look.roofPattern)return lowRoofTone(look.roofPattern,seed);
+  return look.roofPattern?roofTone(look.roofPattern,seed,deck):look.tile;
 }
 const ordinaryUses=new Set(['residential','office','commercial','shop','market','cafe','restaurant','hotel']);
 const ordinaryDesigns=new Set(['compact','urban','limestone','rowhouse','brick','masonry','glass']);
 // A compact screened plant room on an otherwise unrecorded tower deck.
 // The clearance disk contains the entire cap even on concave footprints.
 export function roofPlant(b,seed){
+  // A segmented landmark crown already includes its service screen.
+  // Avoid adding an independent mechanical penthouse to each wedge.
+  if(b.towerSection?.finish)return;
   if(!(b.height>=32&&b.size>=320)||b.rim.length!==1||b.rim[0].length>96||
      preserved(b)||b.authored||b.profile||b.styleInfo||b.campusArt||b.part||b.model||
      b.stepped||b.tiered||b.lift||b.east||b.edited||b.draw||b.entryId||b.reviewedShell||b.roofEvidence||
@@ -310,7 +614,10 @@ export function roofPlant(b,seed){
     side:['#737b7f','#888980','#66757b','#92938d'][(seed>>>15)&3],lid:'#c9cbc6',coverageTier:3};
 }
 export function palette(b,style,seed=b.seed,coords){
-  return blockFinish(b,basePalette(b,style,seed),seed,coords);
+  const look=b.styleInfo?.stockAcademic?b.styleInfo:basePalette(b,style,seed);
+  if(b.size<10&&b.height>=9)return smallFinish(b,look);
+  if(b.raisedContext)return raisedFinish(b,look,seed,coords)||look;
+  return academicFinish(b,look,seed,coords)||blockFinish(b,look,seed,coords);
 }
 function basePalette(b,style,seed){
   const localStock=b.kp&&kpFinish(b,seed);

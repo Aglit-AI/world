@@ -56,15 +56,16 @@ function finishTrip(wait) {
     traveled();
     sendState(false);
   } else {
+    trip.cancel?.();
     emit('toast', { kind: 'warn', text: travelWait() || t('map.unavailable', 'Travel unavailable. Try again.') });
   }
 }
 
 const net = {
-  requestTravel(lat, lon, move) {
+  requestTravel(lat, lon, move, cancel) {
     if (pendingTrip) return false;
     const id = ++tripId;
-    pendingTrip = { id, move, world: G.sys.real, timer: setTimeout(finishTrip, 5000) };
+    pendingTrip = { id, move, cancel, world: G.sys.real, timer: setTimeout(finishTrip, 5000) };
     if (!link.send({ t: 'travel', id, lat, lon })) { finishTrip(); return false; }
     return true;
   },

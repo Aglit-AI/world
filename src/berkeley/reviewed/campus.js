@@ -1,3 +1,4 @@
+import {campusArrival} from '../foyerVenues.js';
 import {sodaRooms} from './sodaArrival.js';
 // Curated fits are a small, explicit layer. A failed fit must leave the
 // surveyed building intact. Preview swaps replace only visual children.
@@ -106,9 +107,17 @@ export function placeReviewed(b,parent,ground,compact){
     const depth=Math.max(1,pos.base-96-min+.7,p.skirt||0);
     const plan={...p,depth,skirt:depth};
     if(b.name==='Soda Hall')sodaEntrances(plan,ground);
+    const arrival=(b.name==='Latimer Hall'||b.name==='Pimentel Hall')&&
+      campusArrival(b,{lab:b.name},ground);
+    if(arrival){
+      const dx=arrival.x-(pos.lon+122.257832)*87990,dz=arrival.z-(37.87206-pos.lat)*110995;
+      const [c,s]=pos.rotation[0],{nx,nz}=arrival.cut;
+      plan.portal={x:dx*c-dz*s,z:dx*s+dz*c,y:arrival.y-pos.base+96,
+        nx:nx*c-nz*s,nz:nx*s+nz*c};
+    }
     const kind=p.kind==='arcade'?'arcade':p.kind==='oval'?'sculpt':'architecture';
     const dev=preview();
-    if(dev&&!plan.entrances&&latest[kind]!==original[kind]){
+    if(dev&&!plan.portal&&!plan.entrances&&latest[kind]!==original[kind]){
       try{model=stage(kind,latest[kind],plan,compact)}
       catch(error){
         latest[kind]=original[kind];
@@ -116,7 +125,7 @@ export function placeReviewed(b,parent,ground,compact){
       }
     }
     model??=build(kind,original[kind],plan,compact);
-    if(dev&&!plan.entrances){
+    if(dev&&!plan.portal&&!plan.entrances){
       model[local]={kind,plan,compact,bounds:new T.Box3().setFromObject(model)};
       mounted.set(b.name,new WeakRef(model));
     }
@@ -124,6 +133,7 @@ export function placeReviewed(b,parent,ground,compact){
     model.rotation.y=Math.atan2(pos.rotation[0][1],pos.rotation[0][0]);
     model.name=b.name;model.userData.reviewed=true;
     parent.add(model);
+    if(arrival)plan.arrivalDoor=arrival;
     if(plan.entrances){
       const lobby=sodaRooms.get(plan);
       if(lobby)sodaRooms.set(b,lobby);

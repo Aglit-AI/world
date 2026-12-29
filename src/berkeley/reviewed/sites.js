@@ -85,6 +85,7 @@ export function reviewedSites(G,root,origin,district){
     return ()=>mapObservers.delete(fn);
   }
   function clear(){
+    const planting=node?.userData.shieldsPlanting;
     mapFootprints=[];
     for(const fn of mapObservers)fn();
     epoch++;
@@ -94,7 +95,11 @@ export function reviewedSites(G,root,origin,district){
     if(frame.seoulDapdo?.group===node)frame.seoulDapdo=null;
     if(frame.romonFoxes?.group===node)frame.romonFoxes=null;
     site=node=plan=renderer=null;
-    rev=-1;solids.clear();frame.surveyCovers=null;frame.reviewPaving=null;frame.reviewAvoid=null;frame.reviewCourse=null;
+    rev=-1;solids.clear();frame.surveyCovers=null;
+    frame.reviewPaving=planting?.paving?
+      (frame.reviewPaving===planting.paving?planting.prior:frame.reviewPaving):null;
+    frame.reviewAvoid=planting?(frame.reviewAvoid===planting.avoid?planting.previous:frame.reviewAvoid):null;
+    frame.reviewCourse=null;
   }
   function locate(){
     [cx,cz]=frame.position(site[1],site[2]);
@@ -106,7 +111,7 @@ export function reviewedSites(G,root,origin,district){
       mapFootprints=rings.map(r=>({rim:[r.map(([u,v])=>[x+u,z+v])]}));
       const draw=plan.walkMap,central=plan.taihe?.central.walkMap;
       if(draw||central)mapFootprints.walkMap=ctx=>{
-        draw?.(ctx,x,z);
+        if(!newman||node?.userData.newmanReady)draw?.(ctx,x,z);
         central?.(ctx,x,z);
         if(plan?.taihe?.dial){
           const dial=plan.taihe.dial;
@@ -132,11 +137,19 @@ export function reviewedSites(G,root,origin,district){
     }
     rev=-1;
   }
+  function publishNewmanEntry(){
+    if(site?.[0]!=='newman'||!node)return;
+    const ready=!!node.userData.newmanReady;
+    if(!!mapFootprints.newmanReady===ready)return;
+    mapFootprints=Object.assign([...mapFootprints],mapFootprints,{newmanReady:ready});
+    for(const fn of mapObservers)fn();
+  }
   function place(){
     rev=district.outer.revision;
     if(site[0]==='newman'){
       solids.clear();
       renderer.mount(node,district.ground,origin,solids,cx,cz,retire,coarse);
+      publishNewmanEntry();
       return;
     }
     solids.clear();
@@ -146,7 +159,8 @@ export function reviewedSites(G,root,origin,district){
       return;
     }
     // Seoul's plaza ribbon is .082 above the shared terrain triangles.
-    const floor=plan.seoul?district.outer.height(cx,cz)+.082:district.ground(cx,cz),y=origin.y+floor;
+    const floor=site[0]==='notre'&&westReady697(plan)?district.ground(cx+plan.west687[0],cz+plan.west687[1])+.055:
+      plan.seoul?district.outer.height(cx,cz)+.082:district.ground(cx,cz),y=origin.y+floor;
     node.position.set(cx,floor,cz);
     if(plan.seoul)frame.seoulDapdo=plan.seoul.dapdo(node,cx,cz,floor);
     if(site[0]==='qiusong'){
@@ -154,7 +168,18 @@ export function reviewedSites(G,root,origin,district){
       renderer.contacts(node,solids,origin,cx,cz,node.position.y);
     }else if(site[0]==='davisShields'){
       node.position.y=floor+.6;
-      renderer.contacts(node,solids,origin,cx,cz,node.position.y);
+      renderer.contacts(node,solids,origin,cx,cz,node.position.y,district.outer.height);
+      const data=node.userData;
+      if(typeof data.avoids==='function'&&!data.shieldsPlanting){
+        const previous=frame.reviewAvoid;
+        const avoid=(x,z,pad)=>previous?.(x,z,pad)||data.avoids(x-cx,z-cz,pad);
+        const prior=frame.reviewPaving;
+        const paving=typeof data.hardscape==='function'
+          ?(x,z)=>prior?.(x,z)||data.hardscape(x-cx,z-cz):null;
+        data.shieldsPlanting={previous,avoid,prior,paving};
+        if(paving)frame.reviewPaving=paving;
+        frame.reviewAvoid=avoid;
+      }
     }else if(site[0]==='rotunda'){
       node.position.set(cx-plan.c[0],floor+.135-plan.floor,cz-plan.c[1]);
       renderer.contacts(plan,solids,origin,cx,cz,floor+.135);
@@ -190,6 +215,7 @@ export function reviewedSites(G,root,origin,district){
           q.lo+part.grade(q.hz-(X-q.x)*q.s-(Z-q.z)*q.c)+(q.top-q.lo-3);
         solids.add(q);
       }
+      if(site[0]==='notre'&&westReady697(plan))plan.mount687?.(T,node,G,origin,solids,box,cx,cz,floor,district.outer.height,bindVisitSlab);
       if(site[0]==='tokyo')node.userData.registerTokyoDoors(solids,box,cx+origin.x,y,cz+origin.z);
       if(plan.taihe){
         const {columns,base,head}=plan.taihe.viewing;
@@ -251,9 +277,17 @@ export function reviewedSites(G,root,origin,district){
     if(plan.models)return plan.models.some(m=>inside(x,z,m.poly));
     return !!plan.footprint&&inside(x,z,plan.footprint);
   }
+  function westReady697(candidate){
+    return candidate?.westRevision===697&&typeof candidate.mount687==='function'&&
+      typeof candidate.notreSurface==='function'&&typeof candidate.walkMap==='function'&&
+      Array.isArray(candidate.west687)&&candidate.west687.length===2&&
+      candidate.west687.every(Number.isFinite);
+  }
   async function build(stamp,key){
-    const [{default:source},art]=await load[key]();
-    const p=key==='beijing'?taihePlan(source):source;
+    const [module,art]=await load[key]();
+    const source=module.default;
+    const west=key==='notre'&&typeof module.visitor697==='function'?module.visitor697():null;
+    const p=key==='beijing'?taihePlan(source):westReady697(west)?west:source;
     if(epoch!==stamp)return;
     const subject=key==='newman'?new T.Group():key==='rotunda'?art.sketch(p):key==='bridge'?await art.bridgeStudy(T,coarse,p):
       key==='tokyo'?art.buildTower(T,p,coarse):p.models?art.ordinary(T,p,coarse):art.sculpt(p,coarse);
@@ -282,6 +316,13 @@ export function reviewedSites(G,root,origin,district){
       };
     }else if(key==='seoul'){
       frame.reviewPaving=(x,z)=>p.seoul.paved(x-cx,z-cz);
+    }else if(key==='notre'&&westReady697(p)){
+      // Bind this generation only. Late planting probes must never address
+      // the next reviewed site through a stale callback.
+      const paved=(x,z)=>node===subject&&plan===p&&!!p.notreSurface?.(x-cx,z-cz);
+      frame.reviewPaving=paved;
+      frame.reviewAvoid=(x,z,pad=0)=>node===subject&&plan===p&&
+        (paved(x,z)||Math.hypot(x-cx-p.west687[0],z-cz-p.west687[1])<4+pad);
     }else if(key==='louvre'||key==='fushimi'){
       const c=Math.cos(p.yaw),s=Math.sin(p.yaw);
       frame.reviewPaving=(x,z)=>{
@@ -302,6 +343,7 @@ export function reviewedSites(G,root,origin,district){
     kash()?.tick(x,z,G.player.pos.y-origin.y,now);
     soda()?.tick(x,z,origin,now,G.player.pos.y-origin.y);
     node?.userData.animateHall?.(x,z,G.env?.night);
+    publishNewmanEntry();
     if(!immediate&&now<next)return;
     next=now+470;focusX=x;focusZ=z;
     const changed=basis!==frame.ox;
@@ -338,6 +380,7 @@ export function reviewedSites(G,root,origin,district){
       const level=renderer.courtSurface?.(x-cx,z-cz);
       if(level!=null)return node.position.y+level;
     }
+    if(node&&site[0]==='notre'&&westReady697(plan)&&plan.notreSurface?.(x-cx,z-cz))return node.position.y;
     if(node&&site[0]==='louvre'){
       const level=renderer.surface464?.(plan,x-cx,z-cz);
       if(level!=null)return node.position.y+level;

@@ -201,3 +201,42 @@ export function visitorVoice(site,side,id){
     }
   };
 }
+
+// The tower and campus circles share a conversation contract, but each
+// campus owns its own history. The records arrive only near a local host.
+const circles=new Map();
+export function campusVoice(host){
+  const key=host.circle;
+  if(key!=='farmWalk'&&key!=='royceWalk')return;
+  let state=circles.get(key);
+  if(!state){
+    state={heard:new Set(),introduced:new Set(),run:0};
+    circles.set(key,state);
+  }
+  const title=key==='farmWalk'?'Stanford':'UCLA';
+  let entry=pack(key);
+  return {speak(npc){
+    if(!entry.records)entry=pack(key);
+    const bank=entry.records;
+    if(!bank||!Object.keys(bank).length)return {text:host.line[0],title,url:host.reference,single:true};
+    const all=Object.keys(bank);
+    let pool=all.filter(k=>!state.heard.has(k));
+    if(!pool.length){
+      state.heard.clear();
+      pool=all.filter(k=>k!==state.last);
+      if(!pool.length)pool=all;
+    }
+    if(state.run>=2){
+      const change=pool.filter(k=>bank[k][0]!==state.topic);
+      if(change.length)pool=change;
+    }
+    const own=pool.filter(k=>bank[k][3]?.[npc.id]);
+    if(own.length&&(!state.introduced.has(npc.id)||Math.random()<.68))pool=own;
+    const id=pool[Math.floor(Math.random()*pool.length)];
+    state.introduced.add(npc.id);state.heard.add(id);state.last=id;
+    const [topic,url,line,tellings]=bank[id];
+    state.run=topic===state.topic?state.run+1:1;
+    state.topic=topic;
+    return {text:tellings?.[npc.id]||line,title,url,single:true};
+  }};
+}

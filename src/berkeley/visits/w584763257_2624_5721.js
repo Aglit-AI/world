@@ -28,7 +28,7 @@ export function apply(data,frame,key,i,j){
 }
 
 import {G} from '../../core.js'
-import {installLifts} from '../libraryLifts.js'
+import {installLifts,liftMounts} from '../libraryLifts.js'
 import {bindVisitSlab} from '../terrain.js'
 
 // SEA47. Seattle #3013153 pp.37–38, proposal only. Lobby side and
@@ -73,19 +73,67 @@ function fit(h,frame){
     p.features.push({id:id+'-phone-'+p.id,kind:'room',name:r.name,x:r.x+r.w/2,z:r.z+r.d/2,estimated:true})
   }
   const metal='#28424a',wood='#ae6c43',stone='#d8d6cb'
-  const leaves=[{k:-1},{k:1}]
-  let base,grade,offset,bank,open=0,last=0
-  function slide(){
+  const templates=plans,mounts=liftMounts()
+  function coldTrip(plans,off,Y){
     const p=G.player?.pos
-    if(!offset||!p)return
-    const [x,z]=local(p.x-offset.x,p.z-offset.z),now=performance.now()
-    const near=Math.abs(x)<3.7&&Math.abs(z)<3.65&&Math.abs(p.y-offset.y-base)<3.2
-    open=Math.max(0,Math.min(1,open+Math.min(90,now-last)*(near ? .004 : -.002)))
-    last=now
+    if(!p)return
+    const [x,z]=local(p.x-off.x,p.z-off.z)
+    const r=Math.max(.4,G.player.shape?.r||0),height=Math.max(1.65,G.player.shape?.h||0)
+    const dx=Math.abs(x-X),depth=Z-z
+    // Circle against the entire fitted gate, including the corner beyond
+    // a fixed jamb. Include a returning body already inside the cabin.
+    const sill=Math.hypot(Math.max(0,dx-.785),Math.max(0,-.06-depth,depth-.13))<=r+.0175
+    if(!sill&&!(dx<=1.38-r&&depth>0&&depth<=2.43-r))return
+    const floor=plans.find(f=>{
+      const y=p.y-Y-f.y
+      return y>-.2&&y+height<2.56
+    })
+    if(floor)return {from:floor.id,y:floor.y,open:1,riding:false,protectClosing:true}
+  }
+  function regrade(old,plans){
+    const t=old.lift.singleTrip()
+    const i=old.plans.findIndex(f=>f.y>=t.y)
+    if(i<0)throw new Error('Summit car above last stop')
+    // Map the same adjacent-stop interval, including express travel.
+    if(old.plans[i].y===t.y)t.y=plans[i].y
+    else{
+      if(!i||!t.to)throw new Error('Invalid Summit trip')
+      const a=old.plans[i-1].y,u=(t.y-a)/(old.plans[i].y-a)
+      t.y=plans[i-1].y+u*(plans[i].y-plans[i-1].y)
+    }
+    return t
+  }
+  function createUnit(T,Y,plans,singleTrip){
+    const rig=new T.Group(),fixed=[]
+    const record=hit=>(...args)=>fixed.push([hit,args])
+    const lift=installLifts({fittedJambs:true,G,T,root:rig,base:Y,plans,wall:record(true),box:record(false),zone(){},
+      liftBanks:[{singleTrip,id:bankId,name:h.name,levels:ids,labels,xs:[X],z:Z,dir:1}]})
+    return {rig,lift,fixed}
+  }
+  function slide(bank,initial=false){
+    const {off,leaves,store}=bank,p=G.player?.pos,shape=G.player?.shape
+    const [x,z]=p?local(p.x-off.x,p.z-off.z):[Infinity,Infinity]
+    const y=p?p.y-bank.y:Infinity,now=performance.now()
+    const near=Math.abs(x)<3.7&&Math.abs(z)<3.65&&Math.abs(y)<3.2
+    const r=Math.max(.4,shape?.r||0)+.0175
+    const overlap=y<3.15&&y+Math.max(1.65,shape?.h||0)>0&&Math.abs(z-.25)<r+.05
+    const clear=(a,b)=>!overlap||Math.abs(x)<1.55*Math.min(a,b)-r||Math.abs(x)>1.5+1.55*Math.max(a,b)+r
+    let f=bank.open
+    if(!bank.bound){
+      // Never materialize a leaf on a returning player, including the pocket.
+      if(!clear(f,f))f=clear(1,1)?1:0
+      if(!clear(f,f))return
+      for(const leaf of leaves){store.add(leaf.hit);leaf.mesh.visible=true}
+      bank.bound=true
+    }else if(!initial){
+      const next=Math.max(0,Math.min(1,f+Math.min(90,now-bank.last)*(near ? .004 : -.002)))
+      if(clear(f,next))f=next
+    }
+    bank.last=now;bank.open=f
     for(const leaf of leaves){
-      const a=leaf.k*(.75+1.55*open),[u,v]=world(a,.25)
-      leaf.mesh?.position.set(a,0,.25)
-      if(leaf.hit)Object.assign(leaf.hit,{x:offset.x+u,z:offset.z+v})
+      const a=leaf.k*(.75+1.55*f),[u,v]=world(a,.25)
+      leaf.mesh.position.set(a,0,.25)
+      Object.assign(leaf.hit,{x:off.x+u,z:off.z+v})
     }
   }
   const inRoom=(x,z)=>x>=L&&x<=R&&z<=0&&z>=-D
@@ -93,18 +141,22 @@ function fit(h,frame){
     blockedAt(u,v){
       const [x,z]=local(u,v)
       if(z>0||z< -D||x<L||x>R)return false
-      return z>-.16&&Math.abs(x)>=open*1.55
+      const bank=mounts.current
+      return z>-.16&&!!bank?.bound&&Math.abs(x)>=bank.open*1.55
     },
     tickEntry(u,v){
+      const bank=mounts.current
       if(!bank||!G.player?.pos)return
-      slide()
+      slide(bank)
       const [x,z]=local(u,v)
       bank.lift.tick(x,z,G.player.pos.y-bank.y,true)
       bank.car.top=bank.y+bank.lift.surface(X,Z-1)
       bank.car.lo=bank.car.top-.17
     },
     walkAt(u,v){
+      const bank=mounts.current
       if(!bank)return
+      const {base}=bank
       const [x,z]=local(u,v)
       if(!inRoom(x,z))return
       const feet=G.player?.pos?.y-bank.y
@@ -114,7 +166,9 @@ function fit(h,frame){
       return base
     },
     mapAt(u,v,y){
+      const bank=mounts.current
       if(!bank)return
+      const {base,grade,plans}=bank
       const [x,z]=local(u,v)
       if(!inRoom(x,z))return
       const feet=y+grade-base
@@ -126,16 +180,16 @@ function fit(h,frame){
         obstacles:p.obstacles,liftStops:bank.lift.stops,partial:true,estimated:true,trainingEligible:false}
     },
     drawElevation(b,k){
-      if(k.i!==edge||bank?.mounted!==k.parent)return draw(b,k)
+      if(k.i!==edge||!mounts.has(k.parent))return draw(b,k)
       return true
     },
     interior(b,{T,parent,box,store,ground,offset:off,solid}){
-      grade=ground(ox,oz);base=grade+.08
+      const grade=ground(ox,oz),base=grade+.08
       const prior=b.doors.find(d=>d.id===door.id)
       if(prior)prior.y=base
       else b.doors.push({...door,y:base})
       if(!store)return
-      offset=off
+      const plans=templates.map(p=>({...p}))
       const Y=off.y+base,cap=(b.eave??b.base+32.31)-base
       const pitch=(cap-4.65-4.05)/6
       for(const [i,p] of plans.entries()){
@@ -163,25 +217,22 @@ function fit(h,frame){
       root.position.set(ox,base,oz);root.rotation.y=yaw;parent.add(root)
       const release=bindVisitSlab(ground,parent,[ox,oz,c,s],[[L,R,0,D]])
       const rain=G.sys.rainCovers??=new Map()
-      rain.set(root,[{x:(L+R)/2,z:-D/2,w:R-L,t:D,bottom:-.2,top:cap}])
-      if(!bank||bank.y!==Y||bank.cap!==cap){
-        bank?.lift.dispose()
-        const rig=new T.Group(),fixed=[],gates=[]
-        const record=hit=>(...args)=>fixed.push([hit,args])
-        const lift=installLifts({G,T,root:rig,base:Y,plans,wall:record(true),box:record(false),zone(){},
-          liftBanks:[{id:bankId,name:h.name,levels:ids,labels,xs:[X],z:Z,dir:1}]})
-        lift.bind((x,z)=>{
-          const [u,v]=world(x,z)
-          const q=solid(u+off.x,v+off.z,.785,.06,yaw,Y,Y+2.56,'smooth',{noGrip:true})
-          gates.push(q);return q
-        })
-        bank={rig,y:Y,cap,lift,gates,fixed}
-      }
-      const active=bank
-      active.mounted=parent
-      root.add(active.rig)
-      for(const [hit,args] of active.fixed)(hit?wall:paint)(...args)
-      for(const q of active.gates)store.add(q)
+      let old=mounts.current
+      const aligned=!!old&&old.off.x===off.x&&old.off.z===off.z&&
+        plans.every((p,i)=>p.id===old.plans[i].id)
+      const same=aligned&&plans.every((p,i)=>Math.abs(p.y-old.plans[i].y)<1e-8)
+      const unit=same?old.unit:createUnit(T,Y,plans,aligned?regrade(old,plans):coldTrip(plans,off,Y))
+      if(!same)root.add(unit.rig)
+      const oldY=old?.y
+      let priorLift=aligned?old.lift:null
+      const active={parent,root,store,unit,off,grade,base,y:Y,plans,lift:unit.lift,
+        leaves:[{k:-1},{k:1}],open:old?.open??0}
+      old=undefined
+      for(const [hit,args] of unit.fixed)(hit?wall:paint)(...args)
+      const activate=unit.lift.prepareBind((x,z,depth=.12)=>{
+        const [u,v]=world(x,z)
+        return store.add(solid(u+off.x,v+off.z,.785,depth/2,yaw,Y,Y+2.56,'smooth',{noGrip:true}))
+      },Y)
       active.car=contact(X,active.lift.surface(X,Z-1)-.17,Z-1.275,2.78,.17,2.55,'roof')
       const geo=new T.BoxGeometry()
       const glass=new T.MeshStandardMaterial({color:0x89b5bf,transparent:true,opacity:.27,depthWrite:false})
@@ -301,8 +352,9 @@ function fit(h,frame){
         }
       }
       paint((R+L)/2,cap-.16,-D/2,R-L,.18,D,stone)
-      for(const leaf of leaves){
+      for(const leaf of active.leaves){
         const g=leaf.mesh=new T.Group()
+        g.visible=false
         root.add(g)
         mesh(g,glass,0,1.575,0,1.42,3.07,.04)
         for(const k of [-1,1]){
@@ -311,12 +363,24 @@ function fit(h,frame){
         }
         const [a,b]=world(leaf.k*.75,.25)
         leaf.hit=solid(a+off.x,b+off.z,.75,.05,yaw,Y,Y+3.15,'smooth',{noGrip:true,sweepRadius:3})
-        store.add(leaf.hit)
       }
-      slide()
-      parent.addEventListener('removed',function releaseAll(){
-        parent.removeEventListener('removed',releaseAll)
-        if(active.rig.parent===root){active.lift.dispose();active.mounted=null}
+      mounts.stage(active,()=>{
+        const p=G.player?.pos
+        if(aligned&&(!same||oldY!==Y)&&p&&Math.abs(G.player.vel?.y??0)<.01){
+          const [x,z]=local(p.x-off.x,p.z-off.z),feet=p.y-oldY
+          const deck=priorLift.surface(x,z,undefined,feet)
+          if(deck!=null&&Math.abs(feet-deck)<.08&&(G.player.grounded||priorLift.ridingFrom(x,z))){
+            const next=unit.lift.surface(x,z)
+            if(next!=null)p.y+=(Y+next)-(oldY+deck)
+          }
+        }
+        priorLift=null
+        activate()
+        art.plans=plans
+        rain.set(root,[{x:(L+R)/2,z:-D/2,w:R-L,t:D,bottom:-.2,top:cap}])
+        slide(active,true)
+      },owned=>{
+        if(owned)art.plans=templates
         rain.delete(root);release?.()
         for(const r of [geo,glass,steel,light])r.dispose()
       })

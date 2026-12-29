@@ -684,10 +684,38 @@ function walkMap(ctx,cx,cz){
   for(const [x,z] of stops)ctx.fillRect(x-.14,z-.14,.28,.28);
   ctx.fillStyle='#466432';
   for(const [x,z] of grove)ctx.fillRect(x-.25,z-.25,.5,.5);
+  {
+    const {l,r,end}=shrineMouth;
+    ctx.fillStyle='#99958e';ctx.beginPath();ctx.moveTo(l,end);
+    for(const x of [l,-71.57,r])ctx.lineTo(x,axisZ(x)-5.06);
+    ctx.lineTo(r,end);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#686664';
+    for(let j=0;j<3;j++)ctx.fillRect(l,shrineLip(j)-.08,r-l,.08);
+    for(const [x,z] of shrineLamps)ctx.fillRect(x-.54,z-.54,1.08,1.08);
+  }
   ctx.fillStyle='#8d8985';
   for(const [l,r,a,b] of cyclePads)ctx.fillRect(l,a,r-l,b-a);
+  {
+    const {l,r,toe,end,n,run}=sideEntry;
+    ctx.fillStyle='#5b6271';ctx.beginPath();ctx.moveTo(l,end);
+    for(const [x,z] of apronEdge)ctx.lineTo(x,z);
+    ctx.lineTo(r,end);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#b7b4ac';ctx.beginPath();
+    for(const x of [l,-61.2,r])ctx.lineTo(x,axisZ(x)+5.06);
+    ctx.lineTo(r,end);ctx.lineTo(l,end);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#757572';
+    for(let i=0;i<n;i++)ctx.fillRect(l,toe+i*run,r-l,.078);
+    ctx.fillStyle='#585350';
+    for(const [x,a,b] of cheeks)ctx.fillRect(x-.125,a,.25,b-a);
+  }
   ctx.fillStyle='#524b45';
+  for(const k of [-1,1]){
+    const [x,z]=cyclePost(k);
+    ctx.fillRect(x-.1125,z-.129,.225,.258);
+  }
   for(const [x,z,w,d] of cycleFixtures)ctx.fillRect(x-w/2,z-d/2,w,d);
+  ctx.fillStyle='#546035';
+  for(const [x,z,w,d] of cycleBeds)ctx.fillRect(x-w/2,z-d/2,w,d);
   ctx.rotate(-gateYaw);
   ctx.fillStyle='#c6bca8';
   ctx.fillRect(bank.west,-halfFlight,-jamb-bank.west,2*halfFlight);
@@ -832,17 +860,72 @@ function axisZ(x){
 // Estimated public aisle only. Stop before the service lane at z=29.
 // https://www.goriluckey.com/wp-content/uploads/DSC_0664-1.jpg
 // https://www.goriluckey.com/wp-content/uploads/DSC_0667-2.jpg
-const cyclePads=[[-70.35,-68.31,10.48,19.85],[-75.05,-68.31,19.85,24.94]];
+// OSM 1133052415, between wall returns 1133052413 and 1133052417.
+// https://fushimiinari-guide.com/reikonsha/ IMG_5734 and IMG_7003.
+// Exposed stone, three low rises and the gravel threshold opposite
+// the cycle gate. Width, rise and course lengths estimated from photos.
+const shrineMouth={l:-74.6,r:-67.66,toe:-3.28,run:.39,rise:.125,end:-8.67};
+const shrineLamps=[[-75.56,-5.12],[-68.73,-5.23]];
+const shrineLip=j=>shrineMouth.toe-j*shrineMouth.run;
+function shrineLevel(z,j){
+  const {end,rise}=shrineMouth;
+  return j<3?j*rise:3*rise*Math.max(0,Math.min(1,(z-end)/(shrineLip(3)-end)));
+}
+const cyclePads=[[-70.35,-68.31,10.48,19.85],[-75.05,-68.31,19.85,24.94],
+  // Inscribed end bays and back edge of uncovered parking way 264074614.
+  // Stop inside its slight skew, leaving the service lane untouched.
+  [-76.84,-75.05,22.66,25.62],[-75.05,-72,24.94,25.44],
+  [-72,-68.31,24.94,25.23],[-68.31,-66.2,22.18,25.10],
+  [-66.2,-64.18,22.06,24.99]];
+// OpenStreetMap contributors 1133052416, 1133052410 and 1133052420.
+// Side entrance east of the bike gate. The mapped ascent has no rail.
+// https://www.goriluckey.com/wp-content/uploads/DSC_0663-1.jpg
+// Stepped granite cheeks, dressed treads and roughcast returns.
+// Count, coursing and rise estimated.
+const sideEntry={l:-63.17,r:-57.97,toe:10.65,end:14.84,n:9,run:.355};
+// OSM contributors 626313864, 626313863 and 1158580995. Unmarked
+// asphalt apron inferred within the lot, only across the stair mouth.
+// https://www.goriluckey.com/wp-content/uploads/DSC_0668-1.jpg
+// Meet the dark body of the 5 m service stroke, past the antialiased
+// curb transition. One canvas sample at 2.5 px/m, same elevation datum.
+const apronRuns=20;
+const apronEdge=Array.from({length:6},(_,i)=>{
+  const x=sideEntry.l+(sideEntry.r-sideEntry.l)*i/5;
+  const edge=m=>28.41-m*(x+60.17)-(2.5-1/2.5)*Math.hypot(1,m);
+  return [x,Math.min(edge(1.46/28.38),edge(4.41/4.4))];
+});
+function apronSpan(x){
+  const {l,r}=sideEntry;
+  const t=Math.max(0,Math.min(5,(x-l)*5/(r-l))),i=Math.min(4,Math.floor(t));
+  return apronEdge[i][1]+(t-i)*(apronEdge[i+1][1]-apronEdge[i][1]);
+}
+const cheeks=[[-63.295,10.925,14.97,2.04],[-57.845,10.315,14.69,1.68]];
+const cycleRails=[[-74.9,25.21,3.42,.084,.87],[-66.24,24.8,3.52,.084,.87]];
 const parked=[[-74.33,23.46,0x963e39],[-73.43,23.48,0x4f7374],[-72.55,23.46,0x777369]];
 const cycleSign=[-67.55,10.71,.24,.15,1.57];
+// DSC_0663-1, DSC_0664-1 and IMG_7698_20210405. West rock edging,
+// low eastern return past the sign. Estimates, not a species survey.
+const cycleBeds=[
+  [-72.09,10.76,2.78,.58,.62],
+  [-66.46,10.56,1.7,.42,.46],
+  [-64.605,10.45,2.01,.42,.46]
+];
 const cycleFixtures=[
   [-68.18,15.53,.25,8.68,2.73],
   [-70.49,16.1,.26,6.96,1.09],
   cycleSign,
-  ...parked.map(([x,z])=>[x,z,.53,1.82,1.05])
+  ...parked.map(([x,z])=>[x,z,.53,1.82,1.05]),...cycleRails,...cycleBeds
 ];
 export function omoteHard(x,z,r=0){
-  if(cyclePads.some(([l,u,a,b])=>x>=l-r&&x<=u+r&&z>=a-r&&z<=b+r))return true;
+  // Keep grass clumps seeded outside the swept kerb, including the
+  // cantilever of their blades. The mapped shoulder tree is outside it.
+  const pad=r+.64;
+  if(x>=shrineMouth.l-pad&&x<=shrineMouth.r+pad&&
+     z>=shrineMouth.end-pad&&z<=axisZ(x)-5.06+pad)return true;
+  if(shrineLamps.some(([a,b])=>Math.abs(x-a)<.63+pad&&Math.abs(z-b)<.63+pad))return true;
+  if(cyclePads.some(([l,u,a,b])=>x>=l-pad&&x<=u+pad&&z>=a-pad&&z<=b+pad))return true;
+  if(x>=sideEntry.l-.25-pad&&x<=sideEntry.r+.25+pad&&
+     z>=axisZ(x)+5.06-pad&&z<=apronSpan(x-pad)+pad)return true;
   return x>=-147.47-r&&x<=-30.44+r&&Math.abs(z-axisZ(x))<=5.06+r;
 }
 const ichi={x:-136.705,z:9.765,yaw:Math.atan2(.71,11.49)};
@@ -857,7 +940,9 @@ const screens=[
   [-68.12,11.079,-63.35,10.8,2.04,false],
   [-57.78,10.19,-36.01,9.06,1.68,false],
   [-97.81,.51,-74.77,-.23,1.68,false],
-  [-67.46,-1.59,-48.71,-2.88,1.5,false]
+  [-67.46,-1.59,-48.71,-2.88,1.5,false],
+  [-74.77,-.23,-74.85,-4.62,1.68,false],
+  [-67.54,-4.74,-67.46,-1.59,1.5,false]
 ];
 // Clear timber gate in the screen at OSM 11740378091.
 // https://fushimiinari-guide.com/wp-content/uploads/IMG_7698_20210405.jpg
@@ -878,7 +963,9 @@ function omoteRings(){
   }
   for(const k of [-1,1])rect(...atIchi(0,k*3.21),1.06,1.06,ichi.yaw);
   for(const [x,z,w,d] of cycleFixtures)rect(x,z,w,d);
-  for(const k of [-1,1])rect(...cyclePost(k),.204,.235,cycle.yaw);
+  for(const [x,a,b] of cheeks)rect(x,(a+b)/2,.25,b-a);
+  for(const k of [-1,1])rect(...cyclePost(k),.225,.258,cycle.yaw);
+  for(const [x,z] of shrineLamps)rect(x,z,1.08,1.08);
   for(const [x,z] of lampPair)rect(x,z,.72,.72);
   for(const [x,z] of grove)rect(x,z,.24,.31);
   for(const [x,z] of stops)rect(x,z,.28,.28);
@@ -1030,6 +1117,51 @@ function nodeWest(west,root,positions,colors,{batch,block,quad,oval,lamp,tri},co
       block(x+.17*f,.834,z-.638+.154*g,.017,.228,.017,metal);
     fixture(index+3);
   }
+  // Fixed lock rails, open pickets and capped terminals (P1050217).
+  // The same extents drive both plans, refit and the walk collision.
+  for(const [i,[x,z,w,d,h]] of cycleRails.entries()){
+    const span=w-d,count=Math.round(span/.16);
+    for(const side of [-1,1]){
+      const u=x+side*span/2;
+      block(u,.37,z,d,.922,d,0x302e31);
+      block(u,h-.021,z,d,.042,d,0x494749);
+    }
+    for(const y of [.126,.802])block(x,y,z,span,.047,.046,0x363438);
+    for(let j=1;j<count;j++)
+      block(x-span/2+span*j/count,.464,z,.018,.64,.019,0x2f2e31);
+    fixture(cycleFixtures.length-cycleBeds.length-cycleRails.length+i);
+  }
+  // Anchor soil, exposed stems and chipped kerbs in the same refittable
+  // batch as the sign. Keep the clear sill, pit and stair landing free.
+  for(const [i,[x,z,w,d,h]] of cycleBeds.entries()){
+    const rock=i===0,n=Math.ceil(w/(rock ? .31:.42)),span=w/n;
+    const front=z-d/2,lip=rock ? .18:.072;
+    for(let j=0;j<n;j++){
+      const a=x-w/2+j*span,u=a+span/2,m=(j+2*i)%4;
+      block(u,-.079,z+lip/2,span-.001,.234,d-lip,[0x504538,0x544838,0x463e32,0x493e34][m]);
+      if(rock){
+        const t=[.246,.185,.222,.17][m],r=span/2;
+        const p=[a,-.18,front],b=a+span,c=front+lip;
+        const A=[u-r*.72,t*.81,front+.028],B=[u-r*.61,t,c-.012],
+          C=[u+r*.84,t*.93,c-.025],D=[u+r*.64,t*.69,front+.006];
+        quad(A,B,C,D,[0x797669,0x716b61,0x67655b,0x817c71][m]);
+        quad(p,[a,-.18,c],B,A,0x544f46);
+        quad([a,-.18,c],[b,-.18,c],C,B,0x625d51);
+        quad([b,-.18,c],[b,-.18,front],D,C,0x504e48);
+        quad([b,-.18,front],p,A,D,m%2?0x615e56:0x5b564c);
+      }else block(u,-.068,front+lip/2,span-.004,.246,lip,m%2?0xb3aca0:0xa9a497);
+      const v=z+lip/2,height=h-[0,.069,.027,.052][m];
+      const greens=rock?[0x4b572a,0x5c632f,0x465529,0x646536]:
+        [0x4d602e,0x636637,0x59612e,0x49562a];
+      block(u,.134,v,.024,.218,.028,0x524335);
+      oval(u,height*.57,v,span*.49,height*.39,(d-lip)*.46,greens[m]);
+      if(!coarse){
+        oval(u+span*.19,height*.78,v-.026,span*.29,height*.22,.108,greens[(m+1)%4]);
+        oval(u-span*.18,height*.51,v-.083,span*.29,height*.23,.084,greens[(m+2)%4]);
+      }
+    }
+    fixture(cycleFixtures.length-cycleBeds.length+i);
+  }
   const yard=collect('omote-cycle-aisle'),rest=yard.geometry.attributes.position.array.slice();
   let marker;
   if(!coarse&&typeof document!=='undefined'){
@@ -1086,6 +1218,92 @@ function nodeWest(west,root,positions,colors,{batch,block,quad,oval,lamp,tri},co
   }
   const fittings=collect('omote-stone-and-planting');
   const original=fittings.geometry.attributes.position.array.slice();
+  // The flight uses one batch. Shared row boundaries keep the toe
+  // and the nine risers closed when the terrain is fitted again.
+  const entryRows=[],entryFaces=[];
+  {
+    const {l,r,toe,end,n,run}=sideEntry;
+    const mid=(l+r)/2;
+    const surface=(a,b,z,v,j,tint)=>{
+      quad([a,0,z],[a,0,v],[b,0,v],[b,0,z],tint);
+      entryFaces.push(j,j,j,j,j,j);
+    };
+    for(let i=0;i<n;i++){
+      const z=toe+i*run,v=i===n-1?end:toe+(i+1)*run;
+      const j=i+1;
+      entryRows.push([mid,z,v,r-l,j]);
+      for(let k=0;k<5;k++){
+        const a=l+(r-l)*k/5,b=l+(r-l)*(k+1)/5;
+        quad([a,0,z],[a,0,z],[b,0,z],[b,0,z],(k+i)%2?0x8f8c86:0x96938f);
+        entryFaces.push(i||-1,j,j,i||-1,j,i||-1);
+        surface(a,b,z,z+.044,j,0xc8c3ba);
+        surface(a,b,z+.044,v,j,[0xaaa8a2,0xb2afa7,0xaba9a5][(k+2*i)%3]);
+      }
+    }
+    // Continue the same five landing facets without an internal skirt.
+    // Nonnegative grid indices start above the last tread index.
+    const grid=(i,j)=>n+1+j*6+i;
+    const pt=(i,j)=>{
+      const [x,z]=apronEdge[i];
+      return [x,0,end+(z-end)*j/apronRuns];
+    };
+    for(let j=0;j<apronRuns;j++){
+      for(let i=0;i<5;i++){
+        const k=grid(i,j);
+        quad(pt(i,j),pt(i,j+1),pt(i+1,j+1),pt(i+1,j),0x5b6271);
+        entryFaces.push(k,k+6,k+7,k,k+7,k+1);
+      }
+      for(const i of [0,5]){
+        const k=grid(i,j);
+        quad(pt(i,j),pt(i,j+1),pt(i,j+1),pt(i,j),0x666562);
+        entryFaces.push(-2,-2,k+6,-2,k+6,k);
+      }
+    }
+    // Close the short exposed returns beyond the staggered wall ends.
+    for(const [x,z,j] of [[l,10.925,1],[r,14.69,n]]){
+      const a=j===1?toe:z,b=j===1?z:end;
+      quad([x,0,a],[x,0,b],[x,0,b],[x,0,a],0x95928e);
+      entryFaces.push(-1,-1,j,-1,j,j);
+    }
+  }
+  const flight=collect('omote-side-steps');
+  const sides=[];
+  for(const [x,a,b,h] of cheeks){
+    for(let i=0;i<5;i++){
+      const z=a+(b-a)*i/5,v=a+(b-a)*(i+1)/5;
+      const top=h+.08+i*.245;
+      const skirt=.56+i*.26;
+      block(x,(skirt-.64)/2,(z+v)/2,.25,skirt+.64,v-z,i%2?0x99948e:0x918d85);
+      block(x,(skirt+top)/2,(z+v)/2,.198,top-skirt,v-z,0xe2e0d8);
+      block(x,top+.035,(z+v)/2,.28,.07,v-z,0x696664);
+      if(!coarse)for(let k=0;k<4;k++)
+        block(x,top+.087,z+(v-z)*(k+.5)/4,.296,.034,.05,0x545457);
+      sides.push([x,z,v,top+.104]);
+    }
+  }
+  const returns=collect('omote-side-cheeks');
+  const sideY=Array.from({length:returns.geometry.attributes.position.count},
+    (_,i)=>returns.geometry.attributes.position.getY(i));
+  // Stone lanterns 10236494264 and 10236505915. One moulded base,
+  // weathered shaft, open light chamber and swept stone cap per side.
+  const courtLights=shrineLamps.map(([x,z])=>{
+    block(0,-.18,0,1.08,.62,1.08,0x817e76);
+    block(0,.205,0,.91,.15,.91,0xb2aaa0);
+    drum(0,0,.28,.47,.46,.26,0x918a81);
+    drum(0,0,.47,1.08,.19,.165,0x9e988f);
+    drum(0,0,1.08,1.24,.24,.43,0x827c72);
+    block(0,1.295,0,.78,.11,.78,0xada69b);
+    for(const a of [-.235,.235])for(const b of [-.235,.235])
+      block(a,1.55,b,.098,.4,.098,0x88847c);
+    block(0,1.55,0,.32,.335,.32,0x47433a);
+    drum(0,0,1.75,1.81,.61,.61,0x716d65);
+    drum(0,0,1.81,1.92,.61,.32,0x969085);
+    drum(0,0,1.92,2.06,.32,.13,0x99938a);
+    oval(0,2.15,0,.12,.145,.12,0xb5afa1);
+    const mesh=collect('omote-stone-lantern');
+    mesh.position.set(x,0,z);
+    return mesh;
+  });
   const walls=[];
   for(const [x,z,u,v,h,timber] of screens){
     const len=Math.hypot(u-x,v-z),yaw=-Math.atan2(v-z,u-x);
@@ -1132,7 +1350,7 @@ function nodeWest(west,root,positions,colors,{batch,block,quad,oval,lamp,tri},co
   // and x+z lines as roadSurface and terrain.height, keeping the UVs.
   // Grid phase comes from district coordinates, never the floating origin.
   const lift=.087;
-  let paving,phaseX,phaseZ,ends,padEnds;
+  let paving,phaseX,phaseZ,ends,padEnds,courtCuts;
   function layout(dx,dz){
     const xyz=[],rgb=[],uv=[],tint=new T.Color();
     ends=[0];
@@ -1185,8 +1403,37 @@ function nodeWest(west,root,positions,colors,{batch,block,quad,oval,lamp,tri},co
       pave([pt(l,a,.04,.04),pt(l,b,.04,.96),pt(r,b,.96,.96),
         pt(r,a,.96,.04)],0,t,flat,face);
     }
+    // The stone approach begins on the actual slanted sett edge.
+    const {l:stairLeft,r:stairRight,toe}=sideEntry;
+    const pt=(x,z)=>[x+dx,0,z+dz,(x-stairLeft)/.122,(z-toe)/.112];
+    const foot=[stairLeft,-61.2,stairRight];
+    for(let i=1;i<foot.length;i++){
+      const l=foot[i-1],r=foot[i];
+      pave([pt(l,axisZ(l)+5.06),pt(l,toe),pt(r,toe),pt(r,axisZ(r)+5.06)],
+        0,0xaaa7a1,flat,face);
+    }
     padEnds=[xyz.length/3];
-    for(const [l,r,a,b] of cyclePads){
+    for(const [pad,[l,r,a,b]] of cyclePads.entries()){
+      if(pad>=2){
+        // Jointed concrete, white bay divisions and service-side stripes.
+        // The paint replaces strips of aggregate within this terrain cut.
+        const edge=pad<=3?25.11:pad===4?0:24.70;
+        const bays=pad===2||pad>=5?2:1;
+        for(let j=0;j<bays;j++){
+          const u=l+(r-l)*j/bays,v=l+(r-l)*(j+1)/bays;
+          const tint=(pad+j)%2?0xa6a39e:0x9e9b97;
+          if(edge){
+            if(j||pad===5){
+              strip(u,u+.052,a,edge,0xd8d6ce);
+              strip(u+.052,v,a,edge,tint);
+            }else strip(u,v,a,edge,tint);
+            strip(u,v,edge,edge+.052,0xd8d6ce);
+            strip(u,v,edge+.052,b,0x58595c);
+          }else strip(u,v,a,b,0x58595c);
+        }
+        padEnds.push(xyz.length/3);
+        continue;
+      }
       if(a<11){
         // Continue the setts up to a narrow dressed stone sill.
         const pt=(x,z)=>[x+dx,0,z+dz,(x+71.57)/.122,(z-axisZ(x)-3)/.112];
@@ -1202,6 +1449,58 @@ function nodeWest(west,root,positions,colors,{batch,block,quad,oval,lamp,tri},co
           cuts[i+1]-cuts[i]<.07&&j>=n-2?0xd8d6ce:
             j>=n-2&&a>=11?((i%3===0)?0x9e9b97:0xa6a39e):[0x535459,0x58595c,0x56575b][(i+2*j)%3]);
       padEnds.push(xyz.length/3);
+    }
+    // Split the flared path and every tread on the same grid as the
+    // underlying footway. Pin the near edge to both avenue segments.
+    courtCuts=[];
+    {
+      const {l,r,end}=shrineMouth;
+      const cuts=[l,-71.57,r];
+      const stone=(x,z)=>[x+dx,0,z+dz,(x-l)/.132,z/.127];
+      for(let j=0;j<=3;j++){
+        const start=xyz.length/3;
+        const a=j===3?end:shrineLip(j),b=j?shrineLip(j-1):axisZ(l)-5.06;
+        for(let k=1;k<cuts.length;k++){
+          const u=cuts[k-1],v=cuts[k];
+          const far=x=>j?b:axisZ(x)-5.06;
+          if(j===0)pave([stone(u,a),stone(u,far(u)),stone(v,far(v)),stone(v,a)],0,0xaaa59c,flat,face);
+          else{
+            if(j===3)strip(u,v,end,shrineLip(3),0x928f86);
+            strip(u,v,shrineLip(j),b-.045,0xaaa59c);
+            strip(u,v,b-.045,b,0xc5bfb5);
+          }
+        }
+        const top=xyz.length/3;
+        if(j){
+          // Lower two corners follow the previous tread. Split each
+          // riser at exactly the x and diagonal terrain boundaries.
+          const xs=cuts.slice();
+          for(const phase of [dx,dx+dz+b]){
+            const x=10*Math.ceil((l+phase)/10)-phase;
+            if(x>l&&x<r)xs.push(x);
+          }
+          xs.sort((a,b)=>a-b);
+          const edge=(x,h)=>[x+dx,0,b+dz,.05+(x-l)*.12,h];
+          for(let k=1;k<xs.length;k++){
+            const u=xs[k-1],v=xs[k];
+            if(v-u<1e-6)continue;
+            face(edge(u,.1),edge(v,.1),edge(v,.9),0x837d72);
+            face(edge(u,.1),edge(v,.9),edge(u,.9),0x837d72);
+          }
+        }
+        const sidesAt=xyz.length/3;
+        // Trace just the outer edges of the split triangles for the
+        // exposed stone returns. Same z cuts as the upper surface.
+        if(j)for(let i=start;i<top;i+=3)for(let k=0;k<3;k++){
+          const u=(i+k)*3,v=(i+(k+1)%3)*3,x=xyz[u];
+          if((Math.abs(x-l)>1e-5&&Math.abs(x-r)>1e-5)||
+             Math.abs(x-xyz[v])>1e-5||Math.abs(xyz[u+2]-xyz[v+2])<1e-5)continue;
+          const side=(idx,h)=>[x+dx,0,xyz[idx+2]+dz,idx===u?.1:.9,h];
+          face(side(u,.1),side(v,.1),side(v,.9),0x827f76);
+          face(side(u,.1),side(v,.9),side(u,.9),0x827f76);
+        }
+        courtCuts.push({start,top,sidesAt,stop:xyz.length/3,j,a,b});
+      }
     }
     if(!paving){
       paving=batch('omote-flagstones',xyz,rgb);
@@ -1257,6 +1556,74 @@ function nodeWest(west,root,positions,colors,{batch,block,quad,oval,lamp,tri},co
           return base+grade(u,Math.max(v-5.06,Math.min(v+5.06,z-oz)));
         }});
     }
+    {
+      const {l,r,toe,end,n}=sideEntry;
+      const a=flight.geometry.attributes.position;
+      let low=Infinity,high=-Infinity;
+      for(let j=ends.at(-1);j<padEnds[0];j++){
+        const y=grade(p.getX(j),p.getZ(j));
+        p.setY(j,y);low=Math.min(low,y);high=Math.max(high,y);
+      }
+      const start=axisZ(r)+5.06;
+      hit((l+r)/2,(start+toe)/2,r-l,toe-start,0,low-.18,high,
+        {stair:true,sampleTop(x,z){
+          const u=Math.max(l,Math.min(r,x-ox));
+          return base+grade(u,Math.max(axisZ(u)+5.06,Math.min(toe,z-oz)));
+        }});
+      // Preserve the crossfall of the avenue rather than flattening
+      // the full width to the uphill corner. Match both corners in
+      // sampleTop, including the landing. No support beyond the cut.
+      const levels=Array.from({length:6},(_,i)=>grade(l+(r-l)*i/5,toe));
+      const bottom=Math.min(...levels),top=Math.max(...levels);
+      const sill=x=>{
+        const t=Math.max(0,Math.min(5,(x-l)*5/(r-l))),i=Math.min(4,Math.floor(t));
+        return levels[i]+(t-i)*(levels[i+1]-levels[i]);
+      };
+      const rise=.15;
+      // Blend out only the difference between the built crest and
+      // terrain. Follow the streaming grade all the way to the aisle.
+      const heights=[],offset=apronEdge.map(([x],i)=>levels[i]+rise*n-grade(x,end));
+      for(let j=0;j<=apronRuns;j++){
+        const f=j/apronRuns;
+        for(const [i,[x,z]] of apronEdge.entries()){
+          heights.push(j===0?levels[i]+rise*n:
+            grade(x,end+f*(z-end))+Math.max(0,offset[i])*(1-f));
+        }
+      }
+      const far=apronEdge[0][1];
+      hit((l+r)/2,(end+far)/2,r-l,far-end,0,Math.min(...heights)-.52,
+        Math.max(...heights),{stair:true,
+          footprint(u,v){return v-oz<=apronSpan(u-ox)},
+          sampleTop(u,v){
+            // Same diagonal as quad(A,B,C,D). At fixed x, the split
+            // runs from the near left corner to the far right corner.
+            const x=u-ox,z=v-oz;
+            const t=Math.max(0,Math.min(5,(x-l)*5/(r-l))),i=Math.min(4,Math.floor(t)),w=t-i;
+            const dz=(apronSpan(x)-end)/apronRuns;
+            const j=Math.max(0,Math.min(apronRuns-1,Math.floor((z-end)/dz)));
+            const k=j*6+i,left=heights[k],right=heights[k+1];
+            const dl=(apronEdge[i][1]-end)/apronRuns,dr=(apronEdge[i+1][1]-end)/apronRuns;
+            const d=z-end-j*dz-w*dr;
+            return base+(1-w)*left+w*heights[k+7]+(d<0?
+              d*(heights[k+7]-right)/dr:d*(heights[k+6]-left)/dl);
+          }});
+      for(let i=0;i<a.count;i++){
+        const j=entryFaces[i],x=a.getX(i);
+        a.setY(i,j>n?heights[j-n-1]:j===-2?grade(x,a.getZ(i))-.52:
+          j<0?Math.min(sill(x),grade(x,a.getZ(i)))-.52:sill(x)+rise*j);
+      }
+      refresh(flight);
+      for(const [x,z,v,w,j] of entryRows){
+        hit(x,(z+v)/2,w,v-z,0,bottom-.52,
+          top+rise*j,{stair:true,sampleTop(u){return base+sill(u-ox)+rise*j}});
+      }
+      // Returns are fixed to the two respective ends of the approach.
+      const q=returns.geometry.attributes.position;
+      for(let i=0;i<q.count;i++)q.setY(i,sideY[i]+sill(q.getX(i)));
+      refresh(returns);
+      for(const [x,z,v,h] of sides)
+        hit(x,(z+v)/2,.25,v-z,0,sill(x)-.64,sill(x)+h);
+    }
     // One open ground level. Keep the whole cut surface in the
     // broad phase, including extrema inside an aisle or parking pad.
     for(const [n,[l,r,a,b]] of cyclePads.entries()){
@@ -1271,6 +1638,34 @@ function nodeWest(west,root,positions,colors,{batch,block,quad,oval,lamp,tri},co
       };
       hit((l+r)/2,(a+b)/2,r-l,b-a,0,lo-.2,hi,
         {stair:true,sampleTop(x,z){return base+floor(x-ox,z-oz)}});
+    }
+    {
+      const {l,r}=shrineMouth;
+      for(const {start,top,sidesAt,stop,j,a,b} of courtCuts){
+        let lo=Infinity,hi=-Infinity;
+        for(let i=start;i<stop;i++){
+          const z=p.getZ(i),corner=(i-top)%6;
+          const lower=corner===0||corner===1||corner===3;
+          const level=i<top?shrineLevel(z,j):i>=sidesAt?(lower?-.16:shrineLevel(z,j)):
+            (lower?j-1:j)*shrineMouth.rise;
+          const y=grade(p.getX(i),z)+level;
+          p.setY(i,y);lo=Math.min(lo,y);hi=Math.max(hi,y);
+        }
+        hit((l+r)/2,(a+b)/2,r-l,b-a,0,lo-.2,hi,{stair:true,sampleTop(x,z){
+          const u=Math.max(l,Math.min(r,x-ox));
+          const v=Math.max(a,Math.min(j?b:axisZ(u)-5.06,z-oz));
+          return base+grade(u,v)+shrineLevel(v,j);
+        }});
+      }
+      courtLights.forEach((mesh,i)=>{
+        const [x,z]=shrineLamps[i];
+        const h=grade(x,z)+(x>=l?shrineLevel(z,3):0);
+        mesh.position.y=h;
+        hit(x,z,1.08,1.08,0,h-.49,h+.28);
+        hit(x,z,.4,.4,0,h+.28,h+1.08);
+        hit(x,z,.86,.86,0,h+1.08,h+1.75);
+        hit(x,z,1.22,1.22,0,h+1.75,h+2.295);
+      });
     }
     let first=0;
     const ap=yard.geometry.attributes.position;

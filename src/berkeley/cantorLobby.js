@@ -1,4 +1,4 @@
-import {G} from '../core.js';
+import {G,C} from '../core.js';
 import {addBench} from '../benches.js';
 import {installLifts} from './libraryLifts.js';
 import {t} from '../i18n.js';
@@ -230,7 +230,15 @@ function cantorLobby(kit,s,y,top,linked){
     trim(side*(portalHalf+.05),1.8,lobbyStart/2,.1,3.6,lobbyStart+.06,rail);
     for(const face of [-.045,lobbyStart+.045])
       trim(side*(portalHalf+.075),1.8,face,.15,3.6,.03,edge);
-    trim(side*8.61,2.24,5.5,.15,4.48,10.2,marble);
+    if(!linked)trim(side*8.61,2.24,5.5,.15,4.48,10.2,marble);
+    else{
+      for(const [a,b] of [[.4,2.6],[4.7,10.6]])
+        trim(side*8.61,2.24,(a+b)/2,.15,4.48,b-a,marble);
+      solid(side*lobbyHalf,3.74,3.65,.16,1.48,2.1,marble);
+      // The high cross passage opens only above the existing F1 service block.
+      for(const [a,b] of [[14.6,15.55],[17.65,18.8]])
+        solid(side*lobbyHalf,upperRise+1.9,(a+b)/2,.14,3.8,b-a,cream);
+    }
     trim(side*8.61,(h+4.48)/2,5.5,.15,h-4.48,10.2,cream);
     trim(side*5.1,2.27,.47,7.19,4.54,.12,marble);
     trim(side*5.1,(h+4.54)/2,.47,7.19,h-4.54,.12,cream);
@@ -276,7 +284,7 @@ function cantorLobby(kit,s,y,top,linked){
     sideBlock(meet,inner-.1,lobbyEnd+.12,turn,lowerTop,deck,marble);
     sideBlock(meet-.11,meet,11.4,turn,deck,deck+1,rail);
     const end=side<0?5.7:5.3;
-    sideBlock(end,lobbyHalf,crossStart,crossEnd,0,deck,cream);
+    sideBlock(end,lobbyHalf,crossStart,crossEnd,linked?lowerTop+.2:0,deck,cream);
     sideBlock(neck,end,crossStart,crossStart+.1,0,lowerTop,marble);
     // Closed gallery boundaries. Keep the F2 deck away from the F1 void.
     sideBlock(outer,lobbyHalf,10.6,crossStart,0,deck,marble);
@@ -301,6 +309,7 @@ function cantorLobby(kit,s,y,top,linked){
         }
         continue;
       }
+      if(linked&&r.z===crossStart)continue;
       const end=a+side*r.w/2;
       trim(end-side*.05,1.76,z,.1,3.52,r.d,cream);
       trim(end-side*.1,.16,z,.12,.3,r.d,edge);
@@ -374,11 +383,12 @@ function cantorLobby(kit,s,y,top,linked){
       trim(galleryCenter,level+.003,hallEnd+j*galleryDepth/11,southEdge-northEdge-.2,.008,.013,'#aba69c');
   }
   if(linked){
-    // Two non-overlapping floor fields leave the courtyard open.
-    for(const [a,b,u,v] of [[-mouth,mouth,galleryEnd,nearCourt],[-mouth,stop220,nearCourt,farWall]]){
+    // The floor fields leave the courtyard and cab open.
+    for(const [a,b,u,v] of passage){
       slab(a,b,u,v,deck-.26,deck,marble);
       slab(a,b,u,v,deck+ceil220,deck+ceil220+.2,cream);
     }
+    finishWest(s,y+deck,1);
     for(const [x,z,w,d] of walls220){
       block(x,y+deck+ceil220/2,-lip-z,w,ceil220,d,cream,{noGrip:true});
       trim(x,deck+.08,z,w+.02,.16,d+.02,edge);
@@ -387,8 +397,8 @@ function cantorLobby(kit,s,y,top,linked){
     for(const side of [-1,1])
       trim(side*(mouth+.06),deck+1.54,galleryEnd,.12,3.08,.23,edge);
     trim(0,deck+3.14,galleryEnd,2*mouth+.24,.12,.23,edge);
-    for(let x=0;x<stop220;x+=1.3)
-      trim(x,deck+.001,38.75,.012,.002,farWall-nearCourt-.18,'#928b82');
+    for(let x=0;x<34;x+=1.3)
+      trim(x,deck+.001,(nearCourt+farWall)/2,.012,.002,farWall-nearCourt-.18,'#928b82');
     for(const seat of seats220){
       for(const k of [-1,1])solid(seat.x+k*.84,deck+.18,seat.z,.1,.36,.5,rail);
       solid(seat.x,deck+seat.h-.05,seat.z,seat.w,.1,seat.d,'#ae7d55');
@@ -416,7 +426,7 @@ function cantorLobby(kit,s,y,top,linked){
     trim(a,1.04,z+.25,w,.28,.075,'#b3b5b4');
     trim(a+.21,.965,z-.085,.055,.085,.058,'#cdcfc8');
   }
-  for(const end of [-5.7,5.3]){
+  if(!linked)for(const end of [-5.7,5.3]){
     const side=Math.sign(end);
     trim(end-side*.14,1.12,16.7,.12,2.24,1.46,rail);
     trim(end-side*.22,1.05,16.22,.09,.34,.07,'#b9ac8a');
@@ -548,11 +558,17 @@ const gardenApron=[[turnBack,-rampOutside],[runEnd,-rampOutside],
 // Register to both existing sills, the stair pair and the OSM courtyard.
 // The court's west edge reaches z=36.21. Keep the long run beyond it.
 // Estimated widths, chamfers, light positions and head heights. Only
-// the visitor path in 134, not the auditorium, cafe, B1 or west lift.
-const mouth=1.4,westA=39.85,westB=42.95,nearCourt=37.2,farWall=40.3;
+// the existing visitor path in 134. The west return is widened below.
+const mouth=1.4,westA=39.85,westB=42.95,nearCourt=37.2,farWall=43.4;
 const shoulder=gardenZ+halfBay,toe=gardenZ-halfBay,returnX=33.65;
+// West bank beside the court. Keep both floor plates and their soffits
+// out of the shaft. The 2024 numbered plan governs divisions, the 2026
+// guide governs the west gallery route. Position and finishes estimated.
+const westID='cantor-west-elevator',wx=36.55,wz=38.7;
+const passage=[[-mouth,mouth,galleryEnd,nearCourt],[-mouth,34,nearCourt,farWall],
+  [34,wx,40.2,farWall],[wx,westB,nearCourt,farWall]];
 const meier=[[-mouth,galleryEnd],[mouth,galleryEnd],[mouth,nearCourt],
-  [westA,nearCourt],[westB,nearCourt],[westB,farWall],[-mouth,farWall]];
+  [34,nearCourt],[34,40.2],[wx,40.2],[wx,nearCourt],[westA,nearCourt],[westB,nearCourt],[westB,farWall],[-mouth,farWall]];
 const diekman=[[returnX,toe],[south,toe],[south,shoulder],[44.35,shoulder],
   [44.35,31.2],[43.55,35.1],[westB,35.1],[westB,nearCourt],
   [westA,nearCourt],[westA,35.1],[38.9,35.1],[returnX,shoulder]];
@@ -562,16 +578,260 @@ function mappedGallery(name,ring){
     visitRings:[ring],name,kind:'room'};
 }
 // F2, 2024 p1 and Dec 2026 guide. Kwee returns south from 211
-// above 134. Stop short of the west shaft, terrace and 221.
-const stop220=26,ceil220=3.75;
-const ring220=[...meier.slice(0,3),[stop220,nearCourt],[stop220,farWall],[-mouth,farWall]];
+// above 134, around the shared shaft to Freidenrich.
+const ceil220=3.75,ring220=meier;
 const room220=mappedGallery('H.L. Kwee Galleria · 220',ring220);
-const seats220=[7,19].map(x=>({x,z:farWall-.51,w:2.24,h:.46,d:.62}));
-const lamps220=[1,7,13,19,24];
-const walls220=ring220.slice(1).map(([a,b],i)=>{
-  const [x,z]=ring220[(i+2)%ring220.length];
-  return [(a+x)/2,(b+z)/2,Math.abs(x-a)||.14,Math.abs(z-b)||.14];
-});
+const seats220=[...[7,19,24].map(x=>[x,farWall-.51]),[14,49],[28,49]]
+  .map(([x,z])=>({x,z,w:2.24,h:.46,d:.62}));
+const lamps220=[1,7,13,19,24,30,41];
+// Stanford 07-100, west end of 134 and 220 beside the west lift.
+// https://museum.stanford.edu/sites/default/files/inline-files/Cantor_map_for_website_12-18-24-A.pdf
+// https://museum.stanford.edu/sites/default/files/2026-12/4-color_map_for_website.pdf
+// F1 and F2 on p1 of each directory. Local +x runs south toward the
+// garden, +z west toward the café. Tie both ends to the existing bank
+// and the 141/221 partition. Turn and dimensions inferred inside OSM
+// 12236339. The lower-level branch is separate from this pair of runs.
+const westStair={id:'cantor-west-stairs',name:'West stairs',start:45.6,turn:50.19,
+  end:51.86,near:38.3,split:40.78,count:17};
+function westStairRoom(x,z){
+  const {start,end,near}=westStair;
+  return x>=start&&x<=end&&z>=near&&z<=farWall;
+}
+function drawWestStair(s,y){
+  const {start,turn,end,near,split,count}=westStair;
+  const {block,band}=s,run=(turn-start)/count,rise=upperRise/(count*2);
+  const tile='#c7c0b4',rail='#57514a',cream='#ede9df';
+  function solid(a,b,u,v,lo,hi,color){
+    block((a+b)/2,y+(lo+hi)/2,-lip-(u+v)/2,b-a,hi-lo,v-u,color,{noGrip:true});
+  }
+  const top=upperRise+ceil220;
+  solid(start,end,near-.14,near,0,top,cream);
+  solid(end,end+.14,near,farWall,0,top,cream);
+  solid(start,end,farWall,farWall+.14,0,top,cream);
+  solid(start,end,near,farWall,top,top+.2,cream);
+  solid(turn,end,near,farWall,-.26,upperRise/2,tile);
+  // Close just the void under the return, leaving a level café approach.
+  solid(start,start+.12,split,farWall,0,upperRise-.06,cream);
+  // At the top, guard only the open edge above the lower flight.
+  solid(start-.11,start,near,split,upperRise,upperRise+1.04,rail);
+  band(start-.055,y+upperRise+1.06,-lip-(near+split)/2,.15,.07,split-near,'#b18a55');
+  for(let i=0;i<count;i++){
+    const a=start+run*i,b=a+run,lower=(i+1)*rise,upper=upperRise-i*rise;
+    const finish=i%2?tile:'#d4cfc7';
+    solid(a,b,near,split-.06,-.26,lower,finish);
+    solid(a,b,split+.06,farWall,-.26,upper,finish);
+    solid(a,b,split-.06,split+.06,0,upper+.96,rail);
+    band((a+b)/2,y+upper+.99,-lip-split,run+.002,.07,.16,'#b18a55');
+    for(const [x,h,u,v] of [[a+.022,lower,near,split-.06],[b-.022,upper,split+.06,farWall]]){
+      band(x,y+h+.003,-lip-(u+v)/2,.044,.006,v-u-.04,'#978978');
+      const z=u===near?near+.065:farWall-.065;
+      band((a+b)/2,y+h+.94,-lip-z,run+.003,.075,.1,rail);
+      if(i%3===0)band((a+b)/2,y+h+.89,-lip-z,.045,.085,.13,rail);
+    }
+  }
+}
+// F1 room uses and adjacent door positions from the 2024 and 2026
+// directories above. Seating counts, aisle spacing and fixtures inferred.
+// https://storyeats.org/news/the-best-places-to-eat-on-stanford-s-campus
+// https://museum.stanford.edu/sites/default/files/images/2024-09/visitor-updates.jpg
+// Café view: square timber tops, steel chairs, dark open shelving.
+// Museum view: pale freestanding pedestals, track spots and board floor.
+const westSeats=[];
+for(const z of [45.54,46.74,47.94])
+  for(const row of [-1.8,3.4])for(const a of [-1,0,1])
+    westSeats.push([row+a*.77,z,.57,.52,.47,'lecture',1]);
+for(const z of [45.8,48,50.2,52.4])for(const x of [33.6,39.5])
+  for(const a of [-.78,.78])westSeats.push([x+a,z-.83,.52,.52,.46,'chair',1]);
+const cafeTables=[46.75,50.15,53.55,56.95].map(z=>[45.92,z,1.04,.92,.76,'table']);
+for(const [x,z] of cafeTables)for(const side of [-1,1])
+  westSeats.push([x,z-.95*side,.54,.52,.46,'chair',side]);
+function westFixtures(s,y,rows){
+  const {band,block}=s;
+  const metal='#676b6a',maple='#b28358',dark='#433c34',white='#f5f3ee';
+  for(const [x,z,w,d,h,kind,face] of rows){
+    const draw=(a,b,c,width,height,depth,tint)=>band(x+a,y+b,-lip-z-c,width,height,depth,tint);
+    const solid=(b,c,width,height,depth,tint)=>block(x,y+b,-lip-z-c,width,height,depth,tint,{noGrip:true});
+    if(kind==='chair'||kind==='lecture'){
+      const cloth=kind==='lecture'?'#695349':'#99958b';
+      solid(h-.045,0,w,.09,d,cloth);
+      for(const a of [-1,1]){
+        for(const c of [-1,1])draw(a*(w/2-.05),(h-.09)/2,c*.2,.036,h-.09,.036,metal);
+        draw(a*(w/2-.05),h+.21,-face*.21,.041,.44,.041,metal);
+      }
+      solid(h+.32,-face*.21,w,.22,.068,cloth);
+      draw(0,h+.44,-face*.21,w,.045,.06,metal);
+    }else if(kind==='table'){
+      solid(h-.045,0,w,.09,d,maple);
+      for(const a of [-1,1])for(const c of [-1,1])
+        draw(a*(w/2-.09),(h-.09)/2,c*(d/2-.09),.055,h-.09,.055,metal);
+      draw(0,h+.065,0,.12,.13,.09,white);
+    }else if(kind==='counter'){
+      solid(h/2,0,w,h,d,dark);
+      draw(0,h,0,w+.06,.07,d+.06,'#c7c3ba');
+      // Shelves are over the counter footprint, behind its service edge.
+      solid(h+.7,0,.5,1.38,d-.22,dark);
+      for(let k=0;k<4;k++){
+        const b=h+.17+k*.33;
+        draw(-.34,b,0,.3,.045,d-.16,'#24231e');
+        for(let j=0;j<14;j++)draw(-.36,b+.12,(j-6.5)*.37,.15,.2,.2,
+          ['#ad7944','#c8b397','#744b30','#a2482d','#637b62'][(k*2+j)%5]);
+      }
+    }else if(kind==='stage'){
+      solid(h/2,0,w,h,d,maple);
+      draw(0,1.95,.61,5.3,2.39,.08,dark);
+      draw(0,1.95,.55,5.16,2.24,.05,'#dedcd5');
+      solid(h+.48,-.24,.54,.96,.41,dark);
+      draw(0,h+.98,-.24,.71,.07,.54,maple);
+    }else if(kind==='plinth'){
+      solid(.065,0,w,.13,d,'#ddd9cf');
+      solid((h+.13)/2,0,w-.22,h-.13,d-.22,white);
+      draw(0,h-.07,0,w-.2,.025,d-.2,'#dfded7');
+    }else{
+      solid(h/2,0,w,h,d,'#a88968');
+      draw(0,h-.04,0,w+.02,.08,d+.02,'#dac3a3');
+    }
+  }
+}
+const rearWing=(upper)=>{
+  const rooms=[],walls=[],doors=[],furniture=[],fields=[],lights=[];
+  function room(name,a,b,u,v,finish='#cbbea9'){
+    rooms.push(mappedGallery(name,[[a,u],[b,u],[b,v],[a,v]]));
+    fields.push([a,b,u,v,finish]);
+    for(let x=a+(b-a)/Math.ceil((b-a)/8)/2;x<b;x+=(b-a)/Math.ceil((b-a)/8))
+      lights.push([x,(u+v)/2]);
+  }
+  function divide(vertical,axis,a,b,...gaps){
+    const rect=(mid,span,t)=>vertical?[axis,mid,t,span]:[mid,axis,span,t];
+    for(const [mid,w] of gaps){
+      const end=mid-w/2;
+      if(end>a)walls.push(rect((a+end)/2,end-a,.14));
+      doors.push(rect(mid,w,0));
+      a=mid+w/2;
+    }
+    if(a<b)walls.push(rect((a+b)/2,b-a,.14));
+  }
+  const across=(...args)=>divide(false,...args),along=(...args)=>divide(true,...args);
+  if(!upper)for(const side of [-1,1]){
+    const end=side<0?5.7:5.3;
+    room(side<0?'Men’s restroom':'Women’s restroom',side<0?-lobbyHalf:end,
+      side<0?-end:lobbyHalf,crossStart,crossEnd,'#c9c7c1');
+    along(side*end,crossStart,crossEnd,[16.7,1.6]);
+    along(side*(lobbyHalf-.07),crossStart,crossEnd);
+    for(const z of [crossStart+.07,crossEnd-.07])
+      across(z,side<0?-lobbyHalf:end,side<0?-end:lobbyHalf);
+    furniture.push([side*8,15.5,.68,.88,.83],[side*8,17.95,.7,.72,.5]);
+  }
+  // Common service strip in the masked portion of the old directory.
+  // Partition and uses are conjectural. Every bay opens into its gallery.
+  for(const [name,a,b] of [['Staff workroom',6,18],['Exhibition preparation',18,30],['Gallery storage',30,westB]]){
+    room(name,a,b,55,59,'#b9b6af');
+    furniture.push([(a+b)/2,58.35,b-a-2,.6,1.18]);
+    if(a>6)along(a,55,59);
+  }
+  across(55,6,westB,[12,1.6],[24,1.6],[36,1.6]);
+  across(59,6,westB);
+  along(6,farWall,59);
+  // Keep the gallery side and the cab entirely separate.
+  across(nearCourt,mouth,34);
+  across(nearCourt,wx,westA);
+  along(-mouth,galleryEnd,farWall);
+  along(mouth,galleryEnd,nearCourt);
+  if(upper){
+    room('Freidenrich Family Gallery · 221',6,westB,farWall,55,'#c6a47c');
+    across(farWall,-mouth,westB,[39,2.64]);
+    along(westB,nearCourt,59,[41,2.3]);
+    across(farWall,westB,westStair.start);
+  }else{
+    room('John L. Eastman Auditorium · 151',-4,6,farWall,51);
+    room('Pigott Family Gallery · 142',6,31,farWall,55,'#c6a47c');
+    room('Wilsey Classroom · 141',31,westB,farWall,55);
+    room('Tootsie’s at the Cantor',westB,50,farWall,59);
+    along(-4,farWall,51);
+    across(51,-4,6);
+    along(31,farWall,55);
+    across(farWall,-4,westStair.start,[.6,2.2],[10,2.2],[27,2.2],[36,2],[44.28,2.12]);
+    along(westB,nearCourt,59,[41,2.3]);
+    along(50,farWall,59);
+    across(59,westB,50);
+    furniture.push([1,50,8,1.5,.36,'stage'],[16,49,2,.9,.86,'plinth'],[23,49,2,.9,.86,'plinth'],
+      [49,55,1,6,1.02,'counter'],...westSeats,...cafeTables);
+    for(const z of [45.8,48,50.2,52.4]){
+      for(const x of [33.6,39.5])furniture.push([x,z,3,.76,.76,'table']);
+    }
+  }
+  const {start,end,near,split}=westStair;
+  room(upper?'West landing':'Café passage',westB,start,near,farWall);
+  across(near,westB,start);
+  rooms.push({...mappedGallery(westStair.name,[[start,near],[end,near],[end,farWall],[start,farWall]]),kind:'stairs'});
+  const from=upper?split+.06:near,to=upper?farWall:split-.06;
+  doors.push([start,(from+to)/2,0,to-from]);
+  // Connect the paired front wings via the lower lobby and the upper
+  // balcony. Reverse x for the north side, including doors and fixtures.
+  for(const side of [-1,1]){
+    const southSide=side>0;
+    const bay=(name,a,b,u,v)=>room(name,southSide?a:-b,southSide?b:-a,u,v,'#d2c4af');
+    const line=(z,a,b,...gaps)=>across(z,southSide?a:-b,southSide?b:-a,
+      ...gaps.map(x=>[side*x,2.2]).sort((a,b)=>a[0]-b[0]));
+    const cross=(a,u,v,...gaps)=>along(side*a,u,v,...gaps.map(z=>[z,2.2]));
+    const inner=upper?12:lobbyHalf;
+    if(upper){
+      bay(southSide?'Rebele Gallery · 212':'Rebele Gallery · 207',lobbyHalf,12,1.8,18.4);
+      line(18.4,lobbyHalf,12);
+      // Existing notch and high lobby wall close the inner face.
+      cross(12,1.8,18.4,12.6);
+      bay(southSide?'Mondavi Family Gallery · 213':'European Art · 206',12,34,1.8,15);
+    }else{
+      bay(southSide?'African Art · 125':'Miller Gallery · 108',inner,34,1.8,8);
+      bay(southSide?'Rodin · 127':'Oceanic Art · 106',inner,34,8,15);
+      line(8,inner,34,17,28);
+      cross(inner,10.6,crossStart);
+    }
+    bay(upper?(southSide?'Sigall Gallery · 214':'Rehmus Gallery · 205'):
+      (southSide?'Taylor Gallery · 128':'Russell Gallery · 105'),34,46,1.8,15);
+    line(1.8,lobbyHalf,46);
+    line(15,inner,46,41.4);
+    cross(46,1.8,15);
+    cross(34,1.8,15,...(upper?[8]:[4.5,11.5]));
+    furniture.push([side*22,5,2,.85,.8,'plinth'],[side*23,11,2,.85,.8,'plinth'],[side*37,7,1.8,.8,.8,'plinth']);
+    const end=southSide?toe:22;
+    bay(southSide?'Sculpture passage':'North passage',westA,westB,15,end);
+    for(const a of [westA,westB])cross(a,15,end);
+    if(!southSide){
+      bay(upper?'Reller Gallery · 201':'Sullivan Gallery · 101',36,47,22,32);
+      line(22,36,47,41.4);
+      line(32,36,47);
+      for(const a of [36,47])cross(a,22,32);
+      furniture.push([-41,29,2,.9,.86]);
+    }else if(upper){
+      bay('Oshman Family Gallery · 218',34,47,toe,30);
+      bay('Oshman passage',westA,westB,30,nearCourt);
+      line(toe,34,47,41.4);
+      line(30,34,47,41.4);
+      for(const a of [34,47])cross(a,toe,30);
+      for(const a of [westA,westB])cross(a,30,nearCourt);
+      furniture.push([37,27,2,.9,.9]);
+      doors.push([41.4,nearCourt,westB-westA,0]);
+    }else line(toe,returnX,south,41.4);
+    doors.push([side*lobbyHalf,upper?16.6:3.65,0,2.1]);
+  }
+  return {rooms,walls,doors,furniture,fields,lights};
+};
+const westFloors=[rearWing(false),rearWing(true)];
+const walls220=westFloors[1].walls;
+function finishWest(s,y,i){
+  const {block,band}=s,{fields,doors,furniture,lights}=westFloors[i];
+  const high=i?ceil220:3.55;
+  for(const [a,b,u,v,tint] of fields){
+    const x=(a+b)/2,z=-lip-(u+v)/2;
+    block(x,y-.13,z,b-a,.26,v-u,tint);
+    block(x,y+high+.1,z,b-a,.2,v-u,'#f1eee6');
+    for(let k=a+1.2;k<b-.1;k+=1.2)band(k,y+.001,z,.009,.002,v-u-.2,'#988672');
+  }
+  for(const [x,z,w,d] of doors)
+    block(x,y+(high+3)/2,-lip-z,w||.14,high-3,d||.14,'#eae4da');
+  westFixtures(s,y,furniture);
+  for(const [x,z] of lights)band(x,y+high-.08,-lip-z,1.3,.16,.25,'#fff3d4');
+}
 const gardenRoom=mappedGallery('Susan & John Diekman Gallery · 132',diekman);
 const meierRoom=mappedGallery('Meier Family Gallery · 134',meier);
 function within(ring,x,z){
@@ -582,7 +842,13 @@ function within(ring,x,z){
   }
   return inside;
 }
+const rearRoom=(i,x,z)=>westFloors[i].rooms.find(r=>x>=r.x&&x<=r.x+r.w&&z>=r.z&&z<=r.z+r.d);
+const inWest=(x,z)=>x>=34&&x<=wx&&Math.abs(z-wz)<=1.5;
 function linkRoom(x,z){
+  if(z>=1.8){
+    const room=rearRoom(0,x,z);
+    if(room)return room;
+  }
   if(x< -mouth||x>south||z<toe||z>farWall)return;
   if(within(diekman,x,z))return gardenRoom;
   if(within(meier,x,z))return meierRoom;
@@ -597,8 +863,11 @@ function westLink(kit,s,floor){
     block((a+b)/2,floor-.16,-lip-(u+v)/2,b-a,.32,v-u,marble);
     block((a+b)/2,floor+h,-lip-(u+v)/2,b-a,.2,v-u,'#f4eee4');
   };
-  rect(-mouth,mouth,galleryEnd,nearCourt,3.55);
-  rect(-mouth,westB,nearCourt,farWall,3.55);
+  for(const field of passage)rect(...field,3.55);
+  finishWest(s,floor,0);
+  drawWestStair(s,floor);
+  for(const [x,z,w,d] of westFloors[0].walls)
+    block(x,floor+3.55/2,-lip-z,w,3.55,d,cream,{noGrip:true});
   rect(westA,westB,35.1,nearCourt,3.55);
   rect(returnX,roomBack,toe,shoulder,5);
   // The faceted west end is convex. Both contact and triangles stop
@@ -627,7 +896,7 @@ function westLink(kit,s,floor){
     edge.band(0,floor+.11,0,w,.22,.17,'#9c9385');
     edge.band(0,floor+h-.22,0,w,.12,.17,'#ded5c4');
   };
-  for(const [ring,open,h] of [[meier,[0,3],3.55],[diekman,[1,7],5]])
+  for(const [ring,open,h] of [[diekman,[0,1,7],5]])
     ring.forEach((a,i)=>{if(!open.includes(i))wall(a,ring[(i+1)%ring.length],h)});
   // Recessed stone returns at each change of gallery. Keep the
   // reveal on the wall side of the physical gap in either direction.
@@ -638,12 +907,13 @@ function westLink(kit,s,floor){
     }
     band((a+b)/2,floor+3.16,-lip-z,b-a+.32,.16,.26,'#c2bbae');
   }
+  block((returnX+south)/2,floor+4.275,-lip-toe,south-returnX,1.45,.14,cream);
   block((westA+westB)/2,floor+3.26,-lip-35.1,westB-westA,.36,.16,cream);
   block((westA+westB)/2,floor+4.22,-lip-35.1,westB-westA,1.56,.16,cream);
-  for(let x=1;x<westB;x+=1.5)band(x,floor+.002,-lip-(nearCourt+farWall)/2,.013,.004,farWall-nearCourt,'#998f80');
+  for(let x=1;x<34;x+=1.5)band(x,floor+.002,-lip-(nearCourt+farWall)/2,.013,.004,farWall-nearCourt,'#998f80');
   for(const x of linkLights)band(x,floor+3.39,-lip-38.75,.9,.1,.23,'#fff5dc');
 }
-const linkLights=[2,10,18,26,34,41.4];
+const linkLights=[2,10,18,26,31,41.4];
 const slide=(half,side,t)=>side*(half/2+t*(half+.08));
 // Shared bank convention: u along the door and v out to the landing.
 // Rotate the entire plan, including rings, picking, map heading and both
@@ -663,13 +933,17 @@ function bankPlan(f){
   return {...f,rooms,features,doors:[...f.doors.map(bankRect),[0,0,1.56,0]],
     furniture:f.furniture.map(bankRect)};
 }
-function bankContacts(rows){
+function bankContacts(rows,west){
   const walls=[];
   for(const side of [-1,1]){
     walls.push([side*1.44,1.55,-1.275,.12,upperRise+3.65,2.55]);
     walls.push([side*1.11,1.55,.055,.66,upperRise+3.65,.03]);
   }
   walls.push([0,1.55,-2.49,2.8,upperRise+3.65,.12]);
+  if(west){
+    const [a,b]=bankPoint(wx,wz);
+    for(const [x,y,z,w,h,d] of [...walls])walls.push([x+a,y,z+b,w,h,d]);
+  }
   return rows.map(([x,y,z,w,h,d])=>{
     const [u,v]=bankPoint(x,z);
     return [u,y,v,d,h,w];
@@ -680,15 +954,112 @@ function bankContacts(rows){
 // 208 and 211. The 15 Dec 2026 two-floor guide shows the same east
 // shaft opening south from both floors. Both PDFs linked above.
 // One 3 x 2.55 m World car, estimated lining, sill and 5.61 m rise.
-// No link to the separate exterior platform or the west lift.
+// The separate exterior platform is independent of both banks.
+// Keep shared lift motion and UI. Give the controller relative heights
+// so a changing tile datum cannot change the remaining distance of a ride.
+const cantorRides=new WeakMap(),beforeRelease=new WeakMap();
+function newBank(T,root,plans,liftBanks,worldBase){
+  const rig={root,worldBase,staticParts:[],gates:[],priming:false};
+  const relative={get shape(){return G.player?.shape},get vel(){return G.player.vel},pos:{
+    set y(h){G.player.pos.y=rig.worldBase+h}
+  }};
+  const clock={dt:.06},stopped={dt:0};
+  const driver={
+    get mode(){return rig.priming||rig.cancel?null:G.mode},get menu(){return G.menu},
+    get uiHold(){return G.uiHold},get dialogue(){return G.dialogue},
+    get sys(){return G.sys},get time(){return rig.cancel?stopped:rig.priming?clock:G.time},
+    get player(){return relative}
+  };
+  // Static shaft parts are emitted into each new tile. The moving batch
+  // and its driver follow the rider through an overlapping replacement.
+  const record=kind=>(...args)=>rig.staticParts.push([kind,args]);
+  rig.car=installLifts({T,root,G:driver,base:0,plans,liftBanks,
+    wall:record('wall'),box:record('box'),zone(){}});
+  // Bind interval records first. No full-height gate touches the store
+  // until the occupied car and its real sliding faces have been posed.
+  rig.car.bind((u,v)=>{
+    const interval={u,v};
+    rig.gates.push(interval);
+    return interval;
+  });
+  rig.clearPanels=panelClearance(root,liftBanks,rig.gates);
+  return rig;
+}
+const reach=()=>Math.max(C.HERO_RADIUS,G.player?.shape?.r||0)+.0175;
+const bodyHeight=()=>Math.max(C.HERO_HEIGHT,G.player?.shape?.h||0);
+const overlapsLanding=(feet,y)=>feet<y+2.56&&feet+bodyHeight()>y-.2;
+function atSill(u,v,b){
+  const pad=reach(),depth=b.z-v;
+  return Math.abs(u-b.xs[0])<=1.57+pad&&depth>=-.06-pad&&depth<=.1125+pad;
+}
+// The shared batch owns all poses, including the landing faces at the
+// other floor. Identify only the two channel dimensions on this two-stop
+// bank. The driver updates X/Y translation only. Defer an obstructed
+// pocket by collapsing its original instances until the side clears.
+// No alternate leaf, no second batch and no changes to gate intervals.
+function panelClearance(root,banks,gates){
+  const mesh=root.children.find(m=>m.isInstancedMesh&&m.name==='Public elevators');
+  const matrix=mesh?.instanceMatrix,data=matrix?.array,panels=[];
+  const matches=(v,w)=>Math.abs(v-w)<.0001;
+  for(let i=0;i<(mesh?.count??0);i++){
+    const a=i*16,w=data[a],h=data[a+5],d=data[a+10];
+    const landing=matches(d,.065)&&matches(h,2.56);
+    const cabin=matches(d,.045)&&matches(h,2.54);
+    if(!matches(w,.78)||!(landing||cabin))continue;
+    const x=data[a+12],y=data[a+13],z=data[a+14];
+    const bank=banks.find(b=>matches(Math.abs(x-b.xs[0]),.39)&&
+      matches(b.z-z,cabin ? .09 : 0));
+    if(bank)panels.push({a,w,h,d,x,y,z,bank,gate:2*banks.indexOf(bank),
+      landing,side:Math.sign(x-bank.xs[0]),deferred:false});
+  }
+  if(panels.length!==banks.length*6)
+    console.warn('[Cantor] Check shared two-stop lift panel dimensions',panels.length);
+  return (u,v,feet,initial=false)=>{
+    const pad=reach(),head=feet+bodyHeight();
+    // Sweep both layers from the last presented pose. At first mount
+    // only the final parked transform exists in the scene.
+    for(const p of panels){
+      const x=data[p.a+12],y=data[p.a+13];
+      const oldX=initial?x:p.x,oldY=initial?y:p.y;
+      const du=Math.max(0,Math.abs(u-(x+oldX)/2)-(p.w+Math.abs(x-oldX))/2);
+      const dv=Math.max(0,Math.abs(v-p.z)-p.d/2);
+      // Keep a closed landing visibly guarded when there is no car.
+      // Only an aligned open landing or an already moving panel can
+      // require pocket deferral. The cab skin remains independently safe.
+      const shut=p.landing&&matches(Math.abs(x-p.bank.xs[0]),.39)&&
+        matches(Math.abs(oldX-p.bank.xs[0]),.39)&&
+        (gates[p.gate].top>=y||gates[p.gate+1].lo<=y);
+      p.shut=shut;
+      p.blocked=!shut&&feet<Math.max(y,oldY)+p.h/2&&head>Math.min(y,oldY)-p.h/2&&
+        du*du+dv*dv<=pad*pad;
+      p.x=x;p.y=y;
+    }
+    let dirty=false;
+    for(const p of panels){
+      // Keep the corresponding landing and cab leaf together at this
+      // sill only. A different landing always keeps its own barrier.
+      const wait=p.blocked||!p.shut&&panels.some(q=>q.blocked&&q.bank===p.bank&&
+        q.side===p.side&&Math.abs((q.y-q.h/2)-(p.y-p.h/2))<.001);
+      if(p.deferred===wait)continue;
+      p.deferred=wait;
+      data[p.a]=wait?0:p.w;
+      data[p.a+5]=wait?0:p.h;
+      data[p.a+10]=wait?0:p.d;
+      dirty=true;
+    }
+    if(dirty){
+      // Include pending translation writes made by the shared driver.
+      matrix.clearUpdateRanges();
+      matrix.addUpdateRange(0,data.length);
+      matrix.needsUpdate=true;
+    }
+  };
+}
 function mountEast(kit,pt,dx,dz,base,plans){
   const {T,parent}=kit.fixtureKit,{offset:o,store}=kit;
-  const root=new T.Group(),yaw=Math.atan2(dx,dz);
+  const yaw=Math.atan2(dx,dz);
   const [x,z]=pt(liftDoor.x,-lip-liftDoor.z);
-  root.name=bankID;
-  root.position.set(x,base,z);
-  root.rotation.y=yaw;
-  parent.add(root);
+
   const at=(u,v)=>[x+u*dz+v*dx,z-u*dx+v*dz];
   const worldBase=base+o.y;
   function box(u,y,v,w,h,d,color){
@@ -706,18 +1077,97 @@ function mountEast(kit,pt,dx,dz,base,plans){
   }
   // If a tile remounts around a rider at the upper stop, rebuild the
   // parked cab there so the first contact is at the occupied sill.
-  const pos=G.player?.pos;
+  const player=G.player,pos=player?.pos;
+  const rx=pos?pos.x-o.x-x:Infinity,rz=pos?pos.z-o.z-z:Infinity;
+  const pu=pos?rx*dz-rz*dx:Infinity,pv=pos?rx*dx+rz*dz:Infinity;
+  const feet=pos?pos.y-worldBase:Infinity;
   const upper=pos&&Math.hypot(pos.x-o.x-x,pos.z-o.z-z)<3.1&&
-    Math.abs(pos.y-worldBase-plans[1].y)<1.1;
-  const car=installLifts({T,root,base:worldBase,plans,wall,box,zone(){},
-    liftBanks:[{id:bankID,name:'Cantor Arts Center',xs:[0],z:0,dir:1,levels:upper?['2','1']:['1','2'],
-      labels:{1:'F1 · Main Lobby',2:'F2 · Geballe Family Balcony'}}]});
-  car.bind((u,v)=>solid(u,v,1.56,.1,plans[0].y-.2,plans[1].y+3.5));
+    overlapsLanding(feet,plans[1].y);
+  const liftBanks=[{id:bankID,name:'Cantor Arts Center',xs:[0],z:0,dir:1,levels:upper?['2','1']:['1','2'],
+      labels:{1:'F1 · Main Lobby',2:'F2 · Geballe Family Balcony'}}];
+  if(plans[0].features.some(f=>f.id===westID)){
+    const [u,v]=bankPoint(wx,wz),[a,b]=at(u,v);
+    const up=pos&&Math.hypot(pos.x-o.x-a,pos.z-o.z-b)<3.1&&
+      overlapsLanding(feet,plans[1].y);
+    liftBanks.push({id:westID,name:'West elevator',xs:[u],z:v,dir:1,
+      levels:up?['2','1']:['1','2'],labels:{1:'F1 · Meier',2:'F2 · Kwee'}});
+    wall(u,plans[1].y+3.65,v-1.275,3,.22,2.55,0xc7c0b1);
+  }
+  const previous=player&&cantorRides.get(player);
+  const carrying=previous&&previous.gates.length===2*liftBanks.length&&
+    previous.car.ridingFrom(pu,pv)&&Math.abs(previous.car.surface(pu,pv)-feet)<2.5;
+  if(previous&&!carrying&&!previous.root.parent){
+    // Player left the cab before the detached frame was replaced.
+    previous.car.dispose();
+    previous.root.traverse(node=>{
+      if(node.isInstancedMesh){
+        node.geometry.dispose();
+        node.material.dispose();
+        node.dispose();
+      }
+    });
+  }
+  const rig=carrying?previous:newBank(T,new T.Group(),plans,liftBanks,worldBase);
+  const {root,car,gates}=rig;
+  rig.worldBase=worldBase;
+  const sill=liftBanks.find(b=>atSill(pu,pv,b));
+  if(!carrying&&sill){
+    const landing=plans.find(f=>f.id===sill.levels[0]);
+    if(overlapsLanding(feet,landing.y)){
+      // Only the selected stationary landing may open. The other stop
+      // remains protected. Nine .06 s controller steps reach 1 at 1.95/s.
+      rig.priming=true;
+      try{for(let i=0;i<9;i++)car.tick(pu,pv,landing.y,true)}
+      finally{rig.priming=false}
+    }
+  }
+  rig.clearPanels(pu,pv,feet,true);
+  for(const [kind,args] of rig.staticParts)(kind==='wall'?wall:box)(...args);
+  const hits=gates.map(g=>solid(g.u,g.v,1.56,.1,g.lo,g.top));
+  root.name=bankID;
+  root.position.set(x,base,z);
+  root.rotation.y=yaw;
+  parent.add(root);
+  if(player)cantorRides.set(player,rig);
+  let lastU=pu,lastV=pv;
+  beforeRelease.set(parent,()=>{
+    if(root.parent!==parent)return;
+    if(car.ridingFrom(lastU,lastV)&&player&&cantorRides.get(player)===rig){
+      // Preserve a live moving cabin before owner geometry disposal.
+      root.removeFromParent();
+    }else if(player&&cantorRides.get(player)===rig) cantorRides.delete(player);
+  });
+  function advance(u,v,h){
+    if(root.parent!==parent)return;
+    lastU=u;lastV=v;
+    for(let i=0;i<liftBanks.length;i++){
+      const b=liftBanks[i];
+      if(!atSill(u,v,b))continue;
+      const lower=gates[2*i],higher=gates[2*i+1];
+      // A jump over the sill can exceed the shared call radius. Hold only
+      // a real open gate, never bypass a parked-away or travelling car.
+      if(higher.lo>lower.top+2&&higher.lo<=higher.top&&
+        overlapsLanding(h,lower.top+.2)){
+        // Use the shared not-aboard cancellation path with zero elapsed
+        // motion. A choice racing a step back must not restart on retreat.
+        rig.cancel=true;
+        try{car.tick(u,v,h,false)}finally{rig.cancel=false}
+        rig.clearPanels(u,v,h);
+        return;
+      }
+    }
+    car.tick(u,v,h,true);
+    rig.clearPanels(u,v,G.player.pos.y-worldBase);
+    gates.forEach((g,i)=>{
+      hits[i].lo=worldBase+g.lo;
+      hits[i].top=worldBase+g.top;
+    });
+  }
   // Return the cap above the moving cab. No stationary slab in the shaft.
   wall(0,plans[1].y+3.65,-1.4,3.5,.22,2.8,0xc7c0b1);
   for(const side of [-1,1])wall(side*1.625,plans[0].y,-.06,.25,
     plans[1].y+3.65-plans[0].y,.12,0xeee6d8);
-  return {car,worldBase};
+  return {car,worldBase,advance};
 }
 
 function entryStudy(pt,dx,dz,hasGarden,rim,rear,southCut){
@@ -736,7 +1186,21 @@ function entryStudy(pt,dx,dz,hasGarden,rim,rear,southCut){
   const doors=[{id:'lomita',x:0,z:mainTrack,half:portalHalf,t:0}];
   if(hasGarden){
     const hi=plans[1];
-    hi.revision=12;
+    lo.features=lo.features.map(f=>f.kind==='restroom'?{...f,x:Math.sign(f.x)*6.8,planOnly:false}:f);
+    for(const [i,plan] of plans.entries()){
+      const wing=westFloors[i];
+      plan.revision=i?14:15;
+      const stair=westStair;
+      plan.features.push({id:stair.id,connectionId:stair.id,kind:'stairs',name:stair.name,
+        x:stair.start-.48,z:i?(stair.split+farWall)/2:(stair.near+stair.split)/2,to:[i?'1':'2']});
+      plan.rooms.push(...wing.rooms,{x:wx-2.43,z:wz-1.38,w:2.43,d:2.76,name:'West elevator',kind:'room'});
+      plan.doors.push(...wing.doors,[wx,wz,0,1.56]);
+      plan.features.push({id:westID,connectionId:westID,kind:'lift',name:'West elevator',
+        x:wx,z:wz,to:[i?'1':'2']});
+      plan.furniture=[...plan.furniture,...wing.furniture.map(row=>row.slice(0,4))];
+    }
+    for(const [x,z,w,d,h] of [...westFloors[0].walls,...westFloors[0].furniture])
+      contacts.push([x,lo.y,z,w,h??3.55,d]);
     hi.rooms.push(room220);
     hi.doors.push([0,galleryEnd,2*mouth,0]);
     hi.furniture=[...hi.furniture,...seats220.map(s=>[s.x,s.z,s.w,s.d])];
@@ -748,14 +1212,15 @@ function entryStudy(pt,dx,dz,hasGarden,rim,rear,southCut){
     doors.push({id:'south',x:south,z:gardenZ,half:1.2,t:0,side:true});
   }
   for(const door of doors)for(const k of [-1,1]){
+    if(k===-1)door.contact=contacts.length;
     const a=slide(door.half,k,1);
     contacts.push(door.side?[door.x,lo.y,door.z+a,.08,2.76,door.half]:
       [a,lo.y,door.z,door.half,2.76,.08]);
   }
   const sheets=plans.map(bankPlan);
-  const lowerContacts=bankContacts(contacts),upperContacts=bankContacts([...obstacles,...upperOnly]);
+  const lowerContacts=bankContacts(contacts,hasGarden),upperContacts=bankContacts([...obstacles,...upperOnly],hasGarden);
   if(hasGarden){
-    const rects=[...walls220,...[[northEdge,-mouth],[mouth,southEdge]].map(
+    const rects=[...walls220,...westFloors[1].furniture,...[[northEdge,-mouth],[mouth,southEdge]].map(
       ([a,b])=>[(a+b)/2,galleryEnd,b-a,.36])];
     for(const [x,z,w,d,h] of [...rects,...seats220.map(s=>[s.x,s.z,s.w,s.d,s.h])]){
       const [u,v]=bankPoint(x,z);
@@ -767,6 +1232,35 @@ function entryStudy(pt,dx,dz,hasGarden,rim,rear,southCut){
   const origin=pt(0,-lip);
   const local=(x,z)=>[(x-origin[0])*dx+(z-origin[1])*dz,
     (z-origin[1])*dx-(x-origin[0])*dz];
+  // Test the union of each panel's old and proposed footprint. The
+  // cylinder also blocks the pocket while jumping or standing outside.
+  function safePair(door,from,to){
+    const body=G.player?.pos;
+    if(!body||!door.offset)return true;
+    const feet=body.y-door.base;
+    if(feet>=2.76||feet+bodyHeight()<=0)return true;
+    const [x,z]=local(body.x-door.offset.x,body.z-door.offset.z);
+    const along=door.side?z-door.z:x-door.x;
+    const across=door.side?x-door.x:z-door.z;
+    const gap=Math.max(0,Math.abs(across)-.04);
+    if(gap>reach())return true;
+    for(const k of [-1,1]){
+      const a=slide(door.half,k,from),b=slide(door.half,k,to);
+      const end=Math.max(0,Math.abs(along-(a+b)/2)-(door.half+Math.abs(a-b))/2);
+      if(Math.hypot(end,gap)<=reach())return false;
+    }
+    return true;
+  }
+  function stagePair(door){
+    // Prefer the previous pose. If the sill is occupied on first mount,
+    // try the open position. A visitor straddling both candidate poses
+    // must clear the sweep before either leaf is registered.
+    for(const pose of [door.t,0,1]){
+      if(!safePair(door,pose,pose))continue;
+      door.pose(pose);
+      return;
+    }
+  }
   let floor,ground,datum,last;
   function mount(kit,y){
     if(!kit.fixtureKit)return;
@@ -800,12 +1294,16 @@ function entryStudy(pt,dx,dz,hasGarden,rim,rear,southCut){
           mesh.userData.lightSource=false;
           group.add(mesh);
         }
-        parent.add(group);
         parts.push({group,k});
       }
-      const pose=()=>{
+      door.base=y+(offset?.y??0);
+      door.offset=offset;
+      door.ready=false;
+      const pose=t=>{
         for(const part of parts){
-          const a=slide(door.half,part.k,door.t);
+          const a=slide(door.half,part.k,t);
+          const row=lowerContacts[door.contact+(part.k>0?1:0)];
+          [row[0],row[2]]=bankPoint(door.x+(door.side?0:a),door.z+(door.side?a:0));
           const [x,z]=pt(door.x+(door.side?0:a),-lip-door.z-(door.side?a:0));
           part.group.position.set(x,y,z);
           if(!store||!offset)continue;
@@ -814,15 +1312,31 @@ function entryStudy(pt,dx,dz,hasGarden,rim,rear,southCut){
           part.hit.x=x+offset.x;
           part.hit.z=z+offset.z;
         }
+        if(!door.ready)for(const part of parts)parent.add(part.group);
+        door.t=t;
+        door.ready=true;
       };
-      pose();
-      if(store){
-        door.pose=pose;
+      door.pose=pose;
+      stagePair(door);
+      {
         parent.addEventListener('removed',function unbindDoor(){
           parent.removeEventListener('removed',unbindDoor);
           // An older frame can retire after the replacement is already active.
-          if(door.pose===pose)delete door.pose;
+          if(door.pose===pose){delete door.pose;delete door.offset;door.ready=false}
         });
+      }
+    }
+    const westGlow=hasGarden?new T.MeshBasicMaterial({color:0xffefdb}):null;
+    if(hasGarden)for(const [i,wing] of westFloors.entries()){
+      for(const [a,d] of wing.lights){
+        const [x,z]=pt(a,-lip-d);
+        const lamp=new T.Mesh(geo,westGlow);
+        lamp.scale.set(1.16,.035,.18);
+        lamp.rotation.y=-Math.atan2(dz,dx);
+        lamp.position.set(x,y+(i?upperRise+3.57:3.37),z);
+        lamp.name=cantorID+'/west/'+i+'/'+a+'/'+d;
+        lamp.userData.lightSource=true;
+        parent.add(lamp);
       }
     }
     for(const [a,d] of upperLights){
@@ -834,6 +1348,17 @@ function entryStudy(pt,dx,dz,hasGarden,rim,rear,southCut){
       parent.add(lamp);
     }
     if(store&&offset){
+      if(hasGarden)for(const [a,d,w,,h,,face] of westSeats){
+        const [x,z]=pt(a,-lip-d);
+        const matrix=new T.Matrix4().makeRotationY(-Math.atan2(dz,dx)+(face<0?Math.PI:0))
+          .scale(new T.Vector3(w/2.78,h/.52,1)).setPosition(x,y,z);
+        addBench(parent,matrix,offset,{get inside(){
+          const p=G.player?.pos;
+          if(!p||Math.abs(p.y-offset.y-y)>.60)return false;
+          const [u,v]=local(p.x-offset.x,p.z-offset.z);
+          return Math.abs(u-a)<.75&&Math.abs(v-d)<.72;
+        }});
+      }
       for(const seat of hasGarden?[seat211,...seats220]:[seat211]){
       const [x,z]=pt(seat.x,-lip-seat.z);
       const matrix=new T.Matrix4().makeRotationY(-Math.atan2(dz,dx)+Math.PI)
@@ -903,6 +1428,13 @@ function entryStudy(pt,dx,dz,hasGarden,rim,rear,southCut){
       // Keep all rings and the existing triangulated roof. Replace only
       // the internal notch boundaries at the two ends of this walk.
       splitContact(n,wall){
+        const edge=rim[0][n],next=rim[0][(n+1)%rim[0].length];
+        const [a,b]=local(...edge),[c,d]=local(...next);
+        if(Math.abs(Math.abs(a)-lobbyHalf)<.001&&Math.abs(c-a)<.001&&
+          Math.abs(Math.min(b,d)-lobbyStart)<.001&&Math.abs(Math.max(b,d)-crossEnd)<.001){
+          for(const [from,to] of [[lobbyStart,2.6],[4.7,14.6]])wall(...pt(a,-lip-from),...pt(a,-lip-to));
+          return true;
+        }
         if(n===rear){
           const at=x=>pt(x,-lip-galleryEnd);
           wall(...at(northEdge),...at(-mouth));
@@ -915,7 +1447,7 @@ function entryStudy(pt,dx,dz,hasGarden,rim,rear,southCut){
       blockedAt(px,pz){
         const [a,d]=local(px,pz);
         if(a< -55||a>56||d< -6||d>71)return false;
-        if(linkRoom(a,d))return false;
+        if(inWest(a,d)||linkRoom(a,d))return false;
         return within(rim[0],px,pz)&&!rim.slice(1).some(hole=>within(hole,px,pz));
       }
     }:{}),
@@ -926,12 +1458,16 @@ function entryStudy(pt,dx,dz,hasGarden,rim,rear,southCut){
       last=now;
       if(bank&&G.player?.pos){
         const [u,v]=bankPoint(a,d);
-        bank.car.tick(u,v,G.player.pos.y-bank.worldBase,true);
+        bank.advance(u,v,G.player.pos.y-bank.worldBase);
       }
       for(const door of doors){
-        const open=Math.hypot(a-door.x,d-door.z)<3.8+(door.t>0 ? .55 : 0);
+        if(!door.pose)continue;
+        if(!door.ready){stagePair(door);continue}
+        const feet=G.player?.pos?.y-door.base;
+        const open=feet<2.76&&feet+bodyHeight()>0&&
+          Math.hypot(a-door.x,d-door.z)<3.8+(door.t>0 ? .55 : 0);
         const t=Math.max(0,Math.min(1,door.t+(open?dt:-dt)*2.2));
-        if(door.t!==t){door.t=t;door.pose?.()}
+        if(door.t!==t&&safePair(door,door.t,t))door.pose(t);
       }
     },
     walkAt(px,pz){
@@ -948,6 +1484,8 @@ function entryStudy(pt,dx,dz,hasGarden,rim,rear,southCut){
       if(d>=lobbyStart&&d<=lobbyEnd&&Math.abs(a)<lobbyHalf&&
          !(Math.abs(a)>=stairs.inner&&d>=stairs.start))return floor;
       if(!hasGarden)return;
+      // Stair solids own their treads and the common turn on both runs.
+      if(westStairRoom(a,d))return;
       if(linkRoom(a,d))return floor;
       if(a>=roomBack&&a<=south&&Math.abs(v-axis)<=halfBay)return floor;
       return gardenWalk(a,v);
@@ -962,17 +1500,21 @@ function entryStudy(pt,dx,dz,hasGarden,rim,rear,southCut){
       const deck=bank?.car.surface(u,v);
       let m;
       if(riding||deck!=null&&Math.abs(deck-feet)<1.8){
-        m={id:riding?.id??(deck>lo.y+upperRise/2?'2':'1'),room:'East elevator'};
+        m={id:riding?.id??(deck>lo.y+upperRise/2?'2':'1'),room:hasGarden&&inWest(x,z)?'West elevator':'East elevator'};
+      }else if(hasGarden&&westStairRoom(x,z)&&feet>=lo.y-.3&&feet<=plans[1].y+1.8){
+        m={id:feet>=lo.y+upperRise/2-.01?'2':'1',room:westStair.name};
       }else if(hasGarden&&Math.abs(feet-plans[1].y)<2&&
-        (within(ring220,x,z)||Math.abs(x)<mouth&&Math.abs(z-galleryEnd)<.01)){
-        m={id:'2',room:room220.name};
+        (rearRoom(1,x,z)||within(ring220,x,z)||Math.abs(x)<mouth&&Math.abs(z-galleryEnd)<.01)){
+        m={id:'2',room:rearRoom(1,x,z)?.name??room220.name};
       }else if(linked&&Math.abs(feet-lo.y)<2){
         m={id:'1',room:linked.name};
       }else m=study.mapAt(px,pz,feet);
       if(!m)return;
       return {name:'Cantor Arts Center',plans:sheets,liftStops,id:m.id,room:m.room,
         x:u,z:v,planAngle:Math.atan2(dz,dx)-Math.PI/2,outline:true,
-        obstacles:m.id===lo.id?lowerContacts:upperContacts};
+        obstacles:m.id!==lo.id?upperContacts:doors.every(door=>door.ready)?lowerContacts:
+          lowerContacts.filter((_,i)=>!doors.some(door=>!door.ready&&
+            (i===door.contact||i===door.contact+1)))};
     },
     interior(b,kit){
       ground=kit.ground;
@@ -1088,7 +1630,12 @@ export function cantor(data,frame,approachPaving){
         entryId:'stanford-cantor-arts-center',approach:22,pitch:-.18,
         components:[...upperLights.map(([a])=>({id:cantorID+'/upper/'+a,glass:false,lightSource:true})),
           {id:cantorID+'/111/lamp',lightSource:true,glass:false},
-          ...(j>=0?[...lamps220.flatMap(a=>[
+          ...(j>=0?[...westFloors.flatMap((wing,i)=>wing.furniture.map((row,k)=>({
+            id:cantorID+'/west/'+i+'/furniture/'+k,glass:false,lightSource:false}))),
+            {id:cantorID+'/west/stairs',glass:false,lightSource:false},
+            ...westFloors.flatMap((wing,i)=>wing.lights.map(([a,d])=>({
+              id:cantorID+'/west/'+i+'/'+a+'/'+d,glass:false,lightSource:true}))),
+            ...lamps220.flatMap(a=>[
             {id:cantorID+'/220/'+a+'/glass',glass:true,lightSource:false},
             {id:cantorID+'/220/'+a+'/tube',glass:false,lightSource:true}]),
             ...linkLights.map(a=>({id:cantorID+'/134/track/'+a,glass:false,lightSource:true})),
@@ -1119,10 +1666,17 @@ function cantorRain(T,owner,origin,dx,dz,y,top,linked){
   cover(-neck-2.55,-neck,liftDoor.z-1.5,liftDoor.z+1.5,upperRise+3.87);
   cover(northEdge,southEdge,hallEnd,galleryEnd);
   if(linked){
-    cover(-mouth,mouth,galleryEnd,nearCourt,upperRise+ceil220+.2);
-    cover(-mouth,stop220,nearCourt,farWall,upperRise+ceil220+.2);
-    cover(stop220,westB,nearCourt,farWall,3.65);
-    cover(westA,westB,35.1,nearCourt,3.65);
+    for(const [a,b,u,v] of passage)cover(a,b,u,v,upperRise+ceil220+.2);
+    cover(34,wx,nearCourt,40.2,upperRise+3.87);
+    cover(6,westB,farWall,59,upperRise+ceil220+.2);
+    cover(-4,6,farWall,51,3.75);
+    cover(westB,50,farWall,59,3.75);
+    cover(westB,westStair.end,westStair.near,farWall,upperRise+ceil220+.2);
+
+    for(const [a,b,u,v] of westFloors[1].fields)
+      if(u<nearCourt&&u!==toe&&u!==30)cover(a,b,u,v,upperRise+ceil220+.2);
+    cover(34,47,toe,30,upperRise+ceil220+.2);
+    cover(westA,westB,30,nearCourt,upperRise+ceil220+.2);
     cover(returnX,south,toe,shoulder,5.1);
     // Midpoint strips follow the two sloping returns of 132. Worst
     // edge error 5.25 / 80 m stays inside the .14 m solid wall.
@@ -1158,6 +1712,8 @@ function buildCantorFixtures(b,kit,s,y,wall,dx,dz){
   function release(){
     owner.removeEventListener('removed',release);
     parent.removeEventListener('removed',retire);
+    beforeRelease.get(owner)?.();
+    beforeRelease.delete(owner);
     const geometries=new Set(),materials=new Set();
     owner.traverse(node=>{
       if(node.geometry)geometries.add(node.geometry);

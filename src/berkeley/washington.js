@@ -10,13 +10,43 @@ import {handmade} from './handmade.js';
 import {miniature} from './miniatures.js';
 import {sheet} from './glazing.js';
 import {credit} from './artCredits.js';
+import {washingtonArt,washingtonApproach} from './washingtonArt.js';
 import {rooms,slope} from './washingtonLobby.js';
 import {east,lobby,entry,partitions,counter,plinth,washingtonPlans,passages,ramp,screeningFloor} from './washingtonPlan.js';
 
 const {portal,neck,north,south,half,front,edge,roof,door,leaf,lintel,approach}=east;
 const steel='#494a4c',metal='#968d82',granite='#c9b9aa',glass='#bfdae1';
 const source='https://npgallery.nps.gov/pdfhost/docs/NRHP/Text/66000035.pdf#page=39';
+// NPS National Register, pp. 38–39. The mosaic's designer is uncertain.
+// The Lee date belongs to the speech. Shure records completion in 1994,
+// while the NPS dates the lobby work separately.
+const studio='https://robertshuresculptor.com/project/george-washington-monumental-portrait-relief/';
+const speech='https://www.mountvernon.org/library/digitalhistory/digital-encyclopedia/article/eulogies';
+const details={
+  'dc-washington-shield':{
+    type:'mosaic',material:'Terrazzo',year:1904,yearEvent:'installation',source,
+    credits:[{id:'office-public-buildings-grounds',name:'Office of Public Buildings and Grounds',role:'installer',creator:false,source}],
+    hint:'Look down opposite the marble bench in the south corridor.',
+    fact:'Trace the Greek key along the terrazzo floor. Where the pattern frames the shield, the border changes colour. The Office of Public Buildings and Grounds installed these mosaics in 1904, in the passage linking the two elevator lobbies.',
+    pose:[[.13,1.9,.47],[0,.02,0],77]
+  },
+  'dc-washington-lee':{
+    type:'inscription',material:'Bronze',source:speech,
+    credits:[{id:'henry-lee',name:'Henry Lee',aliases:['Light Horse Harry'],role:'orator',creator:true,source:speech}],
+    hint:'Face the wall across from the marble bench in the south corridor.',
+    fact:'Count the three times the word “first” appears on the wall. Henry Lee had served under Washington. On December 26, 1799, in a Philadelphia church, he used that one word to link Washington’s wartime command, his peacetime leadership and the affection of his countrymen.',
+    pose:[[0,2.15,1.54],[0,2.19,0],87]
+  },
+  'dc-washington-shure':{
+    type:'relief',material:'Bronze',artist:'Robert Shure',source:studio,
+    credits:[{id:'robert-shure',name:'Robert Shure',aliases:['Skylight Studios'],role:'sculptor',creator:true,source:studio}],
+    hint:'Look above the elevator doors as you leave the east passage.',
+    fact:'Look for the winged stone disk above Robert Shure’s bronze portrait. It looks as old as the obelisk, yet the limestone elevator surround went up in the 1990s. Its wings echo the carvings on the monument’s early doorways.',
+    pose:[[1.99,2.9,.08],[.08,3.55,0],86]
+  }
+};
 const bronze={
+  view:washingtonApproach,center:[38.88947412,-77.0353186],artist:'Jean-Antoine Houdon',
   name:'George Washington',place:'Washington Monument',type:'sculpture',material:'Bronze',
   tags:['west chamber','Houdon','Washington Monument','reproduction'],
   credits:[credit('jean-antoine-houdon','sculptor',source)],source,
@@ -255,9 +285,27 @@ export function pavilion({x,z,base,ground,parent,store,offset}){
   const roomsByName=['West','WestLobby','South','EastLobby','Portal','Passage','Glass'];
   const featuresByName=['Entrance','Exit',null,'LiftWest','LiftEast'];
   const plans=[{...plan,floorLabel:t('art.washingtonGround',plan.floorLabel),rooms:plan.rooms.map((r,i)=>({...r,name:t('art.washington'+roomsByName[i],r.name)})),
-    features:plan.features.map((f,i)=>({...f,name:t(featuresByName[i]?'art.washington'+featuresByName[i]:'art.dc-washington-houdon.name',f.name)}))}];
+    features:plan.features.map((f,i)=>({...f,name:t(featuresByName[i]?'art.washington'+featuresByName[i]:'art.'+f.id+'.name',f.name)}))}];
   const exhibit={...handmade,group,id:'dc-washington-houdon',work:bronze,x:x+plinth[0],z,
     radius:3.36,viewBase:datum-east.drop};
+  // Latitude and longitude follow the existing shaft datum. The approach
+  // stays outside the pavilion, even for a Journal return to the gallery.
+  const art=new Map();
+  for(const mark of washingtonArt){
+    const {id,name,terms}=mark;
+    const work={...details[id],name:t('art.'+id+'.name',name),place:'Washington Monument',
+      tags:[terms],view:washingtonApproach,fixedPortraitEye:true,
+      center:[38.88947412-mark.z/111195,-77.03524391+mark.x/86550]};
+    art.set(id,{...handmade,group,id,work,x:x+mark.x,z:z+mark.z,radius:2.4,viewBase:datum-east.drop});
+  }
+  function artwork(u,v){
+    if(u< -3.24&&Math.abs(v)<.91)return exhibit;
+    // Keep the east return threshold and bench clear. Stand on either
+    // side of the floor panel to inspect the wall or the mosaic.
+    if(u>2.35&&u<3.75&&Math.abs(v)<.94)return art.get('dc-washington-shure');
+    if(v<1.97||v>3.03||Math.abs(u)>1.26)return null;
+    return art.get(u<-.38?'dc-washington-lee':'dc-washington-shield');
+  }
   let last=0,lift;
   parent.addEventListener('removed',()=>lift?.dispose());
   const inside=(parts,u,v)=>parts.some(r=>u>=r.x&&u<=r.x+r.w&&v>=r.z&&v<=r.z+r.d);
@@ -287,7 +335,7 @@ export function pavilion({x,z,base,ground,parent,store,offset}){
       const label=t('art.washingtonEntry','Washington Monument');
       return {...here,building:plan.building,name:label,room:here.room||label,
         estimated:true,partial:true,trainingEligible:false,
-        exhibit:here.id==='G'&&u< -3.24&&Math.abs(v)<.91?exhibit:null,
+        exhibit:here.id==='G'&&Math.abs(y-Y+east.drop)<.45?artwork(u,v):null,
         orientation:'West boarding · East return · 500 ft observation level'};
     }
   };

@@ -1,4 +1,4 @@
-import { collectionPicker } from './collections.js';
+import { casualDestinations, collectionPicker } from './collections.js';
 import {brandHeader, installMenuStyle, worldBack} from '../worldMenu.js';
 import { t, locale } from '../i18n.js';
 // The title edits a local preview. Opening a journey commits its final look.
@@ -49,6 +49,7 @@ const irises = ['walnut','amber','pine','teal','blue','indigo','violet','slate',
 const fabric = ['ink','indigo','teal','pine','maroon','clay','rose','lilac','cream'];
 const trim = ['night','walnut','gold','sand','butter','cream','ice','mint','rose'];
 const bases={male:['sorrel','tock'],female:['niv','maren']};
+export const startingHero=()=>pick(bases.male);
 // Each starting point pairs a silhouette with a haircut and a small
 // palette of hair/eye combinations. The editor still exposes every combination.
 const styles = [
@@ -85,9 +86,7 @@ function styleLook(style, vary=false) {
   if(Math.random()<.35)look.skin=pick(Object.keys(SKIN));
   if(Math.random()<.18)look.detail=pick(['freckles','beauty']);
   look.build+=offset(6);
-  // Sample short and tall silhouettes regularly without clustering at the limits.
-  const center=pick([MIN_STATURE+7,83,94,look.stature||100,107,MAX_STATURE-7]);
-  look.stature=center+offset(7);
+  look.stature=(look.stature||100)+offset(8);
   look.chest=100+offset(4);
   look.cheeks=100+offset(5);
   look.eyeSize=101+offset(3);
@@ -113,73 +112,33 @@ function deal(key,choices,last){
   if(deck.length>1&&deck[deck.length-1]===last)deck.unshift(deck.pop());
   return deck.pop();
 }
-const cuts={
-  male:['sweep','shag','ivy','bramble','spikes','part','wispy','swept','knot','curls','bob'],
-  female:['twins','buns','long','lob','braid','bob','tail','low','fringe','hime','pony','tails','shag','part']
-};
-// Large colour blocks, one repeated accent. Hair and eyes share the
-// palette, while every individual swatch remains available in the editor.
-const swatches=[
-  'pine ink gold cream mint ink walnut teal',
-  'teal night gold cream pine night ink pine',
-  'indigo ink ice white sky ink slate blue',
-  'maroon walnut gold cream cream walnut oak amber',
-  'cream pine gold white pine walnut walnut pine',
-  'violet night ice cream lilac night ink violet',
-  'rose maroon cream cream maroon walnut maroon rose',
-  'sky indigo ice white indigo indigo cream blue',
-  'night slate gold ice teal night ink teal',
-  'sage walnut cream cream pine walnut sand pine',
-  'clay ink gold cream maroon ink oak amber',
-  'lilac indigo ice white violet indigo slate violet',
-  'cream maroon gold white maroon walnut maroon amber',
-  'blue night ice white sky night ink blue',
+// Use the same complete outfits in the picker and the opening preview.
+const daily=[
+  [t('designer.daily.hoodie','Hoodie and slim trousers'),{coat:'coast',lower:'tapered',main:'slate',legs:'night',trim:'white',accent:'cream',boot:'laced',shoes:'white'}],
+  [t('designer.daily.pullover','Pullover and wide trousers'),{coat:'studio',lower:'wide',main:'cream',legs:'indigo',trim:'sand',accent:'walnut',boot:'laced',shoes:'walnut'}],
+  [t('designer.daily.shirt','Shirt and khakis'),{coat:'fieldday',lower:'tapered',main:'sky',legs:'sand',trim:'white',accent:'indigo',boot:'laced',shoes:'walnut'}],
+  [t('designer.daily.jacket','Jacket and blue trousers'),{coat:'bay',lower:'wide',main:'pine',legs:'indigo',trim:'cream',accent:'sand',boot:'laced',shoes:'cream'}],
+  [t('designer.daily.blazer','Blazer and grey trousers'),{coat:'blazer',lower:'tapered',main:'night',legs:'slate',trim:'ice',accent:'white',boot:'laced',shoes:'ink'}],
+  [t('designer.daily.knit','Knit and plaid skirt'),{coat:'dawn',lower:'pleats',hem:'knee',weave:'check',main:'cream',legs:'maroon',trim:'walnut',accent:'sand',boot:'laced',shoes:'walnut'}],
+  [t('designer.daily.coat','Long coat and boots'),{coat:'long',lower:'pleats',hem:'midi',legwear:'tights',main:'sand',legs:'ink',trim:'walnut',accent:'cream',boot:'tall',shoes:'ink'}],
+  [t('designer.daily.campus','Letter jacket and skirt'),{coat:'varsity',lower:'pleats',hem:'knee',main:'indigo',legs:'slate',trim:'cream',accent:'gold',boot:'laced',shoes:'white'}],
 ];
-function randomLook(gender,previous,unrestricted) {
+const destinations={};
+function randomLook(gender,previous) {
   const pool=styles.filter(s=>s[1]===gender);
-  const look=styleLook(deal('base'+gender,pool),true);
-  const any=unrestricted||gender==='any',male=look.frame==='male';
-  for(const key of [...Object.keys(EXTRAS),'collar','cape','sleeve','legwear','bits'])delete look[key];
-  look.cut=deal(any?'allCuts':gender,any?Object.keys(SHAPES.cut):cuts[gender],previous?.cut);
-  look.fringe=pick(['wisps','wisps','curtain','side','curl']);
-  // Coordinate the outer cut and the space around it first.
-  // Every base garment remains independently selectable in Outfit.
-  look.coat=deal('jackets',['robe','long','grove','club','sailor','bay','blazer','field','dawn'],previous?.coat);
-  const palette=deal('fabric',swatches).split(' ');
-  [look.main,look.legs,look.trim,look.accent,look.scarf,look.shoes,look.hair,look.eyes]=palette;
-  const sporty=look.coat==='field';
-  const flowing=['robe','long','sailor','grove'].includes(look.coat);
-  const tied=['twins','tails','knot','buns','tail','low','pony','braid'].includes(look.cut);
-  const long=look.coat==='long',wrap=look.coat==='robe';
-  look.lower=long?'tapered':male?(wrap?'wide':'tapered'):
-    sporty?'tapered':wrap?'tiers':pick(['pleats','pleats','tiers']);
-  const skirt=wearsSkirt(look.lower,look.coat,!male);
-  if(skirt){
-    look.hem=wrap?pick(['midi','knee']):pick(['short','knee']);
-    look.legwear=pick(['tights','socks']);
-  }else delete look.hem;
-  look.boot=wrap?'laced':'tall';
-  look.sleeve=wrap||look.coat==='sailor'?'bell':look.coat==='dawn'?'puff':'cuff';
-  look.bits=look.scarf;
-  if(tied||['ivy','spikes','curls','bramble','sweep'].includes(look.cut))look.hat=pick(['pins','starclip','ribbon']);
-  else if(sporty)look.face=pick(['hoops','rounds','spark']);
-  else look.hat=deal('hats',['beret','blossom','lampcap','leaves','starclip'],previous?.hat);
-  // Leave the back free for braids and loose lengths. Repeat the
-  // mantle colour at the hairline and keep its clasp clear of high collars.
-  const cropped=['ivy','spikes','curls','bramble','sweep','bob','fringe','part','swept','knot','shag'].includes(look.cut);
-  if(cropped&&['field','bay','grove','blazer'].includes(look.coat)){
-    look.cape=flowing||look.lower==='wide'?'short':deal('mantles',['short','long','hood'],previous?.cape);
-    look.hat=pick(['beret','pins','starclip']);
-  }
-  if(flowing||look.coat==='blazer')look.hip=pick(['charm','bell','book']);
-  else if(!tied&&!sporty)look.face=pick(['pearls','drops']);
-  if(long||look.coat==='dawn')look.collar='high';
-  return look;
+  const base=styleLook(deal('base'+gender,pool),true);
+  const {cut,fringe}=base;
+  const [hair,eyes]=pick(['ink:walnut','walnut:amber','oak:pine','walnut:blue','sand:walnut','ink:amber']).split(':');
+  const everyday=daily.map(([,set])=>set).filter(set=>gender==='female'||!wearsSkirt(set.lower,set.coat,false));
+  const city=deal('rotation',[false,false,false,true]);
+  const options=city ? (destinations[gender]??=casualDestinations(gender)) : everyday;
+  const outfit=deal((city?'city':'daily')+gender,options,options.find(set=>set.coat===previous?.coat));
+  return {...features(base),hair,eyes,cut,fringe,...outfit};
 }
 
 export const gladeClub=()=>({...styleLook(styles[0]),gender:'any'});
 export function designer(parent, changeBase, tryOn, mirror=false, onBack=null) {
-  let gender='any', inspect=false, pending=0;
+  let gender='male', inspect=false, pending=0;
   function frame(){
     return look?.frame||(look?.gender!=='any'&&look?.gender)||(bases.female.includes(hero)?'female':'male');
   }
@@ -199,6 +158,9 @@ export function designer(parent, changeBase, tryOn, mirror=false, onBack=null) {
   title.append(root);
   root.hidden=true;
   const icons = {
+    male:'M15 14a5.5 5.5 0 1 1-11 0 5.5 5.5 0 1 1 11 0M13.4 10.1 21 2.5M15 2.5h6v6',
+    female:'M18 8a6 6 0 1 1-12 0 6 6 0 1 1 12 0M12 14v8m-4-4h8',
+    any:'M12 12a4.5 4.5 0 1 1-9 0 4.5 4.5 0 1 1 9 0M7.5 16.5V22m-3-2.8h6M18 10a4.5 4.5 0 1 1-9 0 4.5 4.5 0 1 1 9 0M16.7 6.8 21.5 2m-4.5 0h4.5v4.5',
     Face:'M12 3C6 3 4 7 5 13s5 8 7 8 6-2 7-8S18 3 12 3ZM9 11v1m6-1v1m-5 4q2 1 4 0',
     Body:'M9 4a3 3 0 1 0 6 0 3 3 0 1 0-6 0M9 9l-5 2v5l3-2 1 7h8l1-7 3 2v-5l-5-2q-3 3-6 0Z',
     Hair:'M4 19V10a8 8 0 0 1 16 0v9M4 12c4 0 8-3 9-7 1 4 3 6 7 7M7 15v5m10-5v5',
@@ -219,6 +181,25 @@ export function designer(parent, changeBase, tryOn, mirror=false, onBack=null) {
     return b;
   }
   const launch=element(root,'div','look-launch');
+  const picker=element(launch,'label','look-mode');
+  picker.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path/></svg>';
+  const symbol=picker.querySelector('path');
+  const modes=element(picker,'select','');
+  modes.setAttribute('aria-label',t('designer.message.gender','Gender'));
+  function selectMode(id){
+    const target=id==='any'?frame():id;
+    gender=id;
+    if(target!==frame()){
+      chooseBase(false,target);
+      update(randomLook(target,look),true);
+    }else update({frame:target});
+    render();
+  }
+  for(const [id,glyph] of [['male','♂'],['female','♀'],['any','⚤']]){
+    const label=id==='any'?t('designer.mixed','Mixed'):choiceFor('gender',id,cap(id));
+    modes.add(new Option(glyph+' '+label,id));
+  }
+  modes.onchange=()=>selectMode(modes.value);
   const roll=button(launch,'Randomize'),edit=button(launch,'Edit');
   const back=element(root,'button','look-back');
   back.type='button';
@@ -392,6 +373,9 @@ export function designer(parent, changeBase, tryOn, mirror=false, onBack=null) {
   function render() {
     syncCollection=null;
     fields.replaceChildren();controls.replaceChildren();
+    modes.value=gender;
+    modes.title=modes.selectedOptions[0]?.text||'';
+    symbol.setAttribute('d',icons[gender]);
     launch.hidden=!!tab;back.hidden=deck.hidden=!tab;
     title.querySelector('.title-card').inert=!!tab;
     root.classList.toggle('editing',!!tab);
@@ -471,11 +455,12 @@ export function designer(parent, changeBase, tryOn, mirror=false, onBack=null) {
       const outfits = document.createElement('select');
       outfits.setAttribute('aria-label',labelFor('Outfit'));
       outfits.add(new Option(t('designer.message.chooseSet', 'Choose a set…'),''));
-      SETS.forEach(([name],i) => outfits.add(new Option(presetLabel(name),i)));
+      const choices=[...daily,...SETS.map(([name,set])=>[presetLabel(name),set])];
+      choices.forEach(([name],i) => outfits.add(new Option(name,i)));
       outfits.onchange = () => {
         if (!outfits.value) return;
         const {hair,cut,eyes,fringe} = look;
-        update({ ...SETS[+outfits.value][1], ...features(look), hair,cut,eyes,fringe },true);
+        update({ ...choices[+outfits.value][1], ...features(look), hair,cut,eyes,fringe },true);
         outfits.value = '';
       };
       row(labelFor('Outfit')).append(outfits);
@@ -535,17 +520,18 @@ export function designer(parent, changeBase, tryOn, mirror=false, onBack=null) {
     tab=b.dataset.tab;turn=0;inspect=false;render();
   };
   roll.onclick=shuffle.onclick=()=>{
-    const any=gender==='any',target=any?(frame()==='male'?'female':'male'):gender;
-    chooseBase(true,target);update(randomLook(target,look,any),true);render();
+    const target=gender==='any'?(frame()==='male'?'female':'male'):gender;
+    chooseBase(true,target);update(randomLook(target,look),true);render();
   };
   return {
     open(){edit.click();},
-    start(id, saved) {
+    start(id, saved, initialMode) {
       if (hero === id && look) { tryOn(id,look); return; }
-      gender=saved?.frame && saved?.gender || 'any';
       hero = id; dirty = false; tab = ''; turn = 0;
-      const starters=bases.female.includes(id)?styles.slice(0,3):styles.slice(5,8);
-      look = cleanLook(id, saved && Object.keys(saved).length ? saved : styleLook(pick(starters)));
+      const target=bases.female.includes(id)?'female':'male';
+      const existing=saved && Object.keys(saved).length;
+      look=cleanLook(id,existing?saved:{...randomLook(target),gender:target});
+      gender=initialMode||look.gender||look.frame||target;
       clearHistory();
       tryOn(id,look); render();
     },

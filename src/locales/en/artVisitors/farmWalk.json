@@ -1,0 +1,82 @@
+{
+  "0": [
+    "art",
+    "https://orsl.stanford.edu/memorial-church-history",
+    "The church mosaic started as a watercolor. Otto’s trying to work backwards with a wet brush.",
+    {
+      "quad_otto": "I sent Ivo at UCLA a square of gold sky. That church mosaic started as a watercolor. I’m trying to paint it back."
+    }
+  ],
+  "1": [
+    "art",
+    "https://quake06.stanford.edu/4-repair-monuments",
+    "After the quake, the Venetian artists came back in 1914. Imagine coming home to a wall you’d already finished once.",
+    {
+      "quad_imani": "For the class scrapbook I put two dates under the mosaic. The same artists came back from Venice in 1914 to make it again."
+    }
+  ],
+  "2": [
+    "tradition",
+    "https://news.stanford.edu/stories/2016/06/stanford-class-2016-box",
+    "The class of 2016 put running shoes in its time capsule. I wonder what the owner wore home.",
+    {
+      "quad_luz": "My tours used to end with a sprint to the west gate. Then I heard the class of 2016 buried running shoes there. I took the hint."
+    }
+  ],
+  "3": [
+    "sculpture",
+    "https://www.stanford.edu/life/visit",
+    "Tao drew just the hands of Rodin’s Burghers of Calais in Memorial Court. I could still tell which figure was which.",
+    {
+      "quad_tao": "I asked Luz to hold one of the poses from Rodin’s Burghers of Calais. Her hands were perfect. Her backpack kept sliding off."
+    }
+  ],
+  "4": [
+    "sound",
+    "https://facts.stanford.edu/about",
+    "There are 48 bells in Hoover Tower. A pencil for every shade of bronze? I’m hiding my pencil case.",
+    {
+      "quad_tao": "I made a clay bell for every bell in Hoover Tower. Forty-eight. My roommates now open the cupboard very slowly."
+    }
+  ],
+  "5": [
+    "reading",
+    "https://library.stanford.edu/visiting-david-rumsey-map-center",
+    "Nela’s favorite landmark on the way up to the Rumsey Map Center is the map wallpaper. A map on the way to more maps.",
+    {
+      "green_nela": "I tell people to look for the map wallpaper on the way to the fourth floor. Otto asked me for a map of the wallpaper."
+    }
+  ],
+  "6": [
+    "reading",
+    "https://maps.stanford.edu/ada/building-ada.cfm?FACIL_ID=03-200",
+    "The Bing Wing and Green East connect on three floors. I’ve found three ways to reach the same book.",
+    {
+      "green_nela": "Luz and I race between the library wings. She takes the first floor, I take the second. We save the basement for the tiebreaker."
+    }
+  ],
+  "7": [
+    "tradition",
+    "https://news.stanford.edu/stories/2016/06/stanford-class-2016-box",
+    "Those class markers go back to 1892. Try finding the earliest date underfoot before you get distracted by the mosaic.",
+    {
+      "quad_imani": "I trace the class markers back to 1892. I’d tuck Otto’s last stub of gold pencil in our box. He says it still has a whole sunset left."
+    }
+  ],
+  "8": [
+    "art",
+    "https://www.albersfoundation.org/art/highlights/stanford-wall",
+    "Otto tried drawing the lines on Stanford Wall. He ran out of page halfway across and taped on a bus timetable.",
+    {
+      "quad_otto": "By the Oval I counted steel lines on the brick side of Stanford Wall. Lost my place when a squirrel ran along the top. That squirrel is in the drawing now."
+    }
+  ],
+  "9": [
+    "history",
+    "https://quake06.stanford.edu/1-opportunity-and-rebirth",
+    "Nela traced Stone River on a map. The line wanders so much she had to explain why the paper was wearing thin.",
+    {
+      "green_nela": "When I drew Stone River on my map I used blue ink out of habit. Now people ask where the water went. It’s sandstone from buildings that were damaged in earthquakes."
+    }
+  ]
+}

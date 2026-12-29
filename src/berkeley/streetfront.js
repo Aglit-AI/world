@@ -161,7 +161,23 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,gl
   const belt=classical||walkup||period&&attached;
   const sillTone=classical?mix(surface,'#fff6df',.48):trim;
   const sashTrim=localPaint?.trim?localPaint.trim:localFrame?localFrame:terraceSash||plasterFront?trim:courtyard||panel?slate:!modern&&!warehouse&&(brick||timber||stucco||year>0&&year<1945)?mix(trim,'#fff9e8',.55):trim;
-  const span=brick||localPaint?.inariFacing&&cladding===12?2.04:3.45;
+  // Only the ordinary stock skin participates. Keep authored atlas crops,
+  // surveyed finishes and special district overrides in their original UVs.
+  const stockSkin=ordinary&&!b.mappedCanopy&&!b.mappedPost&&!b.east&&!b.colonnade&&!b.steps&&!preserved(b)&&!b.edited&&!b.draw&&!b.heritage&&
+    !b.reviewedShell&&!b.styleInfo&&!b.measured&&!b.stepped&&!b.residence&&
+    !b.houseDistrict&&!b.profile&&!b.theme&&!b.kp&&!b.entryId&&!b.booked&&
+    !b.metadata?.historic&&!style&&!raw&&!b.listing&&!b.tenants?.length&&
+    (b.detailTier==null||b.detailTier===4)&&(b.coverageTier==null||b.coverageTier===4)&&
+    (!localPaint||treatment&&localPaint.cladding==null);
+  // Follow the existing district treatment even on a broad facade where
+  // the area heuristic would otherwise give shuttered render panel joints.
+  const stockTile=stockSkin&&treatment==='shutter'&&painted?15:
+    stockSkin&&treatment==='brick'&&brick?12:cladding;
+  const span=stockSkin&&stockTile===12?2.04:brick||localPaint?.inariFacing&&cladding===12?2.04:3.45;
+  // Eight stretchers by sixteen courses. Cast panels use three modules.
+  // Plaster varies its wash by block palette and the stable building seed.
+  const repeat=stockTile===12?2.04:stockTile===14?3.6:
+    (courtyard||shadeFront?4.2:3.6)+.18*((seed>>>12)&3);
   const paneFamily=localPaint?.paneFamily??(modern||warehouse?0:period||terraceRow||brick||terraceSash?3:screen?0:panel||cottage?2:1);
   const tallPane=terraceRow||courtyard&&multi||terraceSash||plasterFront||shadeFront;
   const faceSeed=seed^Math.imul(b.edgeIndex+1,0x9e3779b1);
@@ -223,8 +239,19 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,gl
     let ordered=true,end=cuts.length,first=end,top;
     for(let k=1;k<end;k++)if(cuts[k].hi<cuts[k-1].hi){ordered=false;break}
     function draw(a,b,lo,hi){
-      finish(texture,(a+b)/2,(lo+hi)/2,b-a,hi-lo,plane+.01,skin,
-        (hi-lo)/span,a/step-j,b/step-j,(top-hi)/span);
+      if(!stockSkin){
+        finish(texture,(a+b)/2,(lo+hi)/2,b-a,hi-lo,plane+.01,skin,
+          (hi-lo)/span,a/step-j,b/step-j,(top-hi)/span);
+        return;
+      }
+      // Anchor U at the wall corner, independent of bay widths and cutouts.
+      // Split only at atlas boundaries; wrapping the whole sheet samples glass.
+      for(let n=Math.floor(a/repeat);n*repeat<b;n++){
+        const start=n*repeat,left=Math.max(a,start),right=Math.min(b,(n+1)*repeat);
+        if(right-left<.00001)continue;
+        finish(texture,(left+right)/2,(lo+hi)/2,right-left,hi-lo,plane+.01,skin,
+          (hi-lo)/span,(left-start)/repeat,Math.min(1,(right-start)/repeat),(top-hi)/span);
+      }
     }
     for(let i=0;i<lifts;i++){
       top=wall-i*span;
@@ -264,7 +291,7 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,gl
     const inset=kp?stack:modern&&!lobby&&j%5===1&&cols>=3;
     const plane=inset?.045:modern?.23:stucco?.065:brick?.07:.12;
     const skin=kp?(stack?mix(slate,surface,.23):stair?mix(trim,surface,.32):surface):localPaint?.inariFacing?surface:b.colour||b.nearCoat||(modern?(nearLobby||inset||multi?surface:dark):surface);
-    const texture=cladding===14&&inset?15:cladding;
+    const texture=stockTile===14&&inset?15:stockTile;
     const floorBase=b.lift?base:Math.min(base,grade)-.45;
     const wallH=wall-floorBase;
     const cuts=[];

@@ -1,3 +1,4 @@
+import {miniature} from './miniatures.js';
 import {mallLining} from './nmnhSouth.js';
 import * as T from 'three';
 import {iceAge} from './iceAgeMastodon.js';
@@ -59,6 +60,15 @@ function elephant({box,rod,bead}){
 // Reconstruct a small viewing case on the way around to Fossils. Face,
 // proportions and arrangement inferred. Entirely on the existing F1 deck,
 // within its single physical and mapped 4.8 by 7 m exhibit boundary.
+// Use the installed diorama at its own scale, without the Rotunda platform.
+export function waterholeFigure(parent){
+  const kit=miniature(true),caseGroup=new T.Group();
+  waterhole(caseGroup,kit);
+  kit.mesh(caseGroup);
+  caseGroup.position.set(-2.11,-.985,0);
+  parent.add(caseGroup);
+  parent.rotation.y=-Math.PI/2;
+}
 function waterhole(group,{box,rod,bead}){
   const timber=0x433c31,rim=0xb09865,earth=0xb69360,bark=0x65462c;
   // +X faces the east aisle. The recessed backing, not a second
@@ -232,7 +242,7 @@ export function eastGallery(group,kit,barrier,walkIn=false){
       }
       box(0xe2dcca,x,7.5,-r,ice.gate,5,.2);
       barrier(x,-r,ice.gate,.2,0,5,10);
-      routePanel(group,'ice/entry',ice.title,x,5.41,-r+.112,0,ice.gate-.2);
+      routePanel(group,'ice/entry',t('museum.iceHall',ice.title),x,5.41,-r+.112,0,ice.gate-.2);
       routePanel(group,'ice/return',fossils,x,5.41,-r-.112,Math.PI,ice.gate-.2);
       // buildCirculation supplies the three outer walls and level slab.
       fossilBayFloor(group,x,ice.w,ice.d,mid);

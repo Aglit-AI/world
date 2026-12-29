@@ -265,10 +265,13 @@ export function gianniniArt(b,{i,ring,sign,ground,box,tri,quad,signs,store,offse
     slab(-8.45,y+3.92,4.22,.44,.52,.44,'#ffe8af');
     for(const h of [3.61,4.22])slab(-8.45,y+h,4.22,.54,.1,.54,iron);
 
-    slab(0,low+4.78,.16,10.86,9.7,.31,marble);
+    if(b.arrivalDoor){
+      for(const s of sides)slab(s*3.315,low+1.345,.16,4.23,2.83,.31,marble);
+      slab(0,low+6.195,.16,10.86,6.87,.31,marble);
+    }else slab(0,low+4.78,.16,10.86,9.7,.31,marble);
     slab(0,low+9.66,.4,11.48,.31,.95,sand);
     slab(0,low+9.94,.46,11.72,.22,1.08,marble);
-    gate(0,deck,2.84,3.58,true);
+    if(!b.arrivalDoor)gate(0,deck,2.84,3.58,true);
     for(const s of sides){
       window(s*3.55,low+.48,1.55,2.82,.4);
       for(const a of [2.36,4.8]){

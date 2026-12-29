@@ -316,10 +316,21 @@ server.listen(port, '127.0.0.1', () => console.log(stamp() + ' World (work in pr
 // Client-only changes still go through the independent version manager.
 const me = path.relative(root, self).split(path.sep).join('/'), starts = [me, 'tools/check/modules.mjs', 'tools/check/versions.mjs','tools/check/revision-cache.mjs'];
 const sig = (rels) => rels.map((r) => { try { const s = statSync(path.join(root, ...r.split('/'))); return r + ':' + s.mtimeMs + ':' + s.size; } catch { return r + ':gone'; } }).join('\n');
-let watched = closure(root, starts), seenSig = sig([...watched.keys()]), quietSince = 0, checkedSig = '';
+// Keep validation on the full graph. Without --data, this launcher never
+// opens the store. It only calls attach from index and exactOrigin from
+// hosted, not their standalone launchers. Drop those dynamic edges only
+// from the restart signature. Any other route to a module still counts.
+function watchPaths(snapshot) {
+  if (data) return [...snapshot.keys()];
+  const followDynamic = (from, spec) =>
+    !(from === me && spec === '../server/store.mjs') &&
+    !((from === 'server/index.mjs' || from === 'server/hosted.mjs') && spec === './store.mjs');
+  return [...closure(root, starts, { snapshot, followDynamic }).keys()];
+}
+let watched = closure(root, starts), paths = watchPaths(watched), seenSig = sig(paths), quietSince = 0, checkedSig = '';
 const first = seenSig, before = new Set(checkFiles(watched, { scope: () => true }).map((p) => p.key));
 setInterval(() => {
-  const now = Date.now(), s = sig([...watched.keys()]);
+  const now = Date.now(), s = sig(paths);
   if (s !== seenSig) {
     seenSig = s; quietSince = now;
     serverPending = s !== first;
@@ -330,7 +341,7 @@ setInterval(() => {
   if (s !== checkedSig) {
     const next = closure(root, starts), fresh = checkFiles(next, { scope: () => true }).filter((p) => !before.has(p.key));
     for (const [rel, text] of next) if (text === undefined && watched.get(rel) !== undefined) fresh.push({ file: rel, line: 0, msg: 'is missing', key: rel + ' | missing' });
-    watched = next; seenSig = checkedSig = sig([...watched.keys()]);
+    watched = next; paths = watchPaths(watched); seenSig = checkedSig = sig(paths);
     if (!fresh.length) {
       note('starting again with newer server files');
       process.exit(0);

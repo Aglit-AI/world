@@ -68,6 +68,12 @@ import * as flags from './osm2394247112_13916_6259.js';
 import * as partyFounding from './osm10663897492_13916_6259.js';
 import * as goldLane from './osm12788417562_13915_6260.js';
 import * as rungraRollerPark from './rungraRollerPark.js';
+import * as rungraWaterPark from './rungraWaterPark.js';
+import * as rungraMiniGolf from './rungraMiniGolf.js';
+import * as rungraDolphinarium from './rungraDolphinarium.js';
+import * as rungraCourt from './rungraCourt.js';
+import * as rungraRides from './rungraRides.js';
+import * as rungraNorth from './rungraNorth.js';
 import * as tongamGate from './tongamGate.js';
 import * as gate from './chilsongGate.js';
 import * as theatre from './moranbongTheatre.js';
@@ -117,7 +123,7 @@ export function buildDistrict(root,coarse){
   const westSites=[ryugyongHotel,hwanggumbolMetro,pothongStore,pothongStadium,changgwangHotel,changgwangHealth];
   const southSites=[haebangsanHotel,taedonggangHotel,pyongyangShop,taedongWestBank];
   const eastBank=[jucheSouthBank,andaeriQuay,taedongDiplomaticClub,jucheApartments,taedongSail];
-  const innerSites=[southRest,youthWalk,moranMetro,flags,partyFounding,goldLane,rungraRollerPark,youthOpenAir,paekHall,samjiyonTheatre,tongamGate];
+  const innerSites=[southRest,youthWalk,moranMetro,flags,partyFounding,goldLane,rungraRollerPark,rungraWaterPark,rungraMiniGolf,rungraDolphinarium,rungraCourt,rungraRides,rungraNorth,youthOpenAir,paekHall,samjiyonTheatre,tongamGate];
   const modules=[...innerSites,...eastBank,...southSites,...westSites,warMuseum,puebloQuay,culturePalace,ryugyongArena,konsolMetro,pothongIce,friendshipTower,kaesonPark,kaesonMetro,moranStadium,pubyokPavilion,hyonmuGate,juchePark,ryugyongHealth,jucheTower,okryuBank,flowerExhibition,eastPyongyangTheatre,squareTribune,historyMuseum,koreanArtMuseum,squareSouth,squareNorth,kaesonArch,taedongmunPark,pothongGate,studyHouse,ryongwangWalk,taedongGate,ulmilPavilion,mansudaeArtTheatre,mansudaeFountains,pond,west,lookout,lotus,sunginHalls,{...sinwonPark,probes:[[-742,-64],[-715,-52],[-697,-24],[-721,40]]},taedongCinema,aeryonPavilion,gate,theatre,people,store,liberation,riverside,pavilion,fountains];
   const active=new Map(),rings=[],bounds=[];
   return {rings,
@@ -126,7 +132,7 @@ export function buildDistrict(root,coarse){
       active.get(goldLane)?.follow(e,n);
       active.get(riverside)?.follow?.(e,n);
     },
-    mapAt(e,n,h){return active.get(southRest)?.mapAt(e,n,h)??active.get(goldLane)?.mapAt?.(e,n,h)},
+    mapAt(e,n,h){return active.get(southRest)?.mapAt(e,n,h)??active.get(goldLane)?.mapAt?.(e,n,h)??active.get(rungraWaterPark)?.mapAt?.(e,n,h)??active.get(rungraMiniGolf)?.mapAt?.(e,n,h)??active.get(rungraDolphinarium)?.mapAt?.(e,n,h)??active.get(rungraCourt)?.mapAt?.(e,n,h)??active.get(rungraRides)?.mapAt?.(e,n,h)??active.get(rungraNorth)?.mapAt?.(e,n,h)},
     // Retain an extra band behind the walker. A stop at the load edge
     // must not repeatedly discard and rebuild the street and map.
     select(e,n,retire){

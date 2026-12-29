@@ -4,9 +4,10 @@
 // Campbell Hall Replacement drawings for the section and materials.
 import {box as solid,round} from '../climb/solids.js';
 
+import {scienceDoor,mountArrival} from './foyerVenues.js';
 import {glazedBlocks} from './glassOpenings.js';
 
-export function campbellHall(b,{box,tri,quad,glassSheet,signs,store,offset,ground,compactGraphics}){
+export function campbellHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset,ground,compactGraphics}){
   const [x0,z0]=b.rim[0][0], [x1,z1]=b.rim[0][8];
   const yaw=Math.atan2(z0-z1,x1-x0),c=Math.cos(yaw),s=Math.sin(yaw);
   const pos=(x,y,z)=>[x0+c*x+s*z,y,z0+c*z-s*x];
@@ -19,6 +20,9 @@ export function campbellHall(b,{box,tri,quad,glassSheet,signs,store,offset,groun
     box(a,y,v,w,h,d,yaw,col);
   }
   const facade=glazedBlocks(pos,piece,quad,glassSheet);
+  const [X,,Z]=pos(19.55,0,0),sill=ground(X,Z);
+  const arrival=scienceDoor(b.name,'campus-slot-15-north',X,Z,yaw+Math.PI,sill);
+  facade.opening(18.35,20.75,sill,sill+2.76,0);
   function surface(x,y,z,w,h,d,col){
     if(col===pane||col===sky)facade.pane(x,y,z,w,h,d);
     else if(h>.26&&Math.max(w,d)>.35&&Math.min(w,d)<=.22)facade.frame(x,y,z,w,h,d,col);
@@ -36,7 +40,13 @@ export function campbellHall(b,{box,tri,quad,glassSheet,signs,store,offset,groun
     contact(x,z,r-l,f-a,lo===0?-Infinity:lo,top,lo===0?'wall':'roof');
   }
   // Joined rectangles follow the measured recesses at the west corners.
-  block(0,28.9,0,10.1,0,33.66,sand);
+  facade.mass(0,28.9,0,10.1,0,33.66,sand);
+  contact(9.175,.09,18.35,.18,-Infinity,33.66);
+  contact(24.825,.09,8.15,.18,-Infinity,33.66);
+  contact(19.55,.09,2.4,.18,-Infinity,sill);
+  contact(19.55,.09,2.4,.18,sill+2.76,33.66);
+  contact(14.45,5.05,28.9,10.1,33.41,33.66,'roof');
+  for(const x of [.09,28.81])contact(x,5.05,.18,10.1,-Infinity,33.66);
   block(17.9,28.9,10.1,36.45,0,31.15,sand);
   block(.82,17.9,10.1,36.45,0,27.76,sand);
   block(-3.83,.82,10.1,30.62,0,28.72,deep);
@@ -148,12 +158,19 @@ export function campbellHall(b,{box,tri,quad,glassSheet,signs,store,offset,groun
   // each portal rather than extrapolating the higher east-side grade.
   function doors(side,u,px,pz,normal,primary){
     const [x,,z]=pos(px,0,pz),base=ground(x,z)-.05,y=base+1.55;
+    if(primary){
+      b.doors.push(arrival);
+      mountArrival(arrival,parent,offset,store);
+      for(const s of [-1,1])side(u+s*1.8,y,1.1,2.98,.23,.12,sky);
+      side(u,sill+2.97,2.4,.39,.23,.12,sky);
+    }else{
     b.doors.push({x,z,primary,normal,length:2.4,glazedEntry:true,shellGlass:true});
     side(u,y,4.67,3.3,.12,.21,deep);
     for(const dx of [-1.8,-.59,.59,1.8])side(u+dx,y,1.115,2.98,.23,.12,sky);
     side(u,base+2.57,4.66,.1,.3,.09,steel);
+    }
     for(const k of [-1,1]){
-      side(u+k*.11,base+1.19,.064,.84,.35,.09,cream);
+      if(!primary)side(u+k*.11,base+1.19,.064,.84,.35,.09,cream);
       side(u+k*2.65,base+1.75,.45,3.65,.62,1.4,ash);
       contact(px+k*2.65,pz+(primary?-.62:.62),.45,1.4,-Infinity,base+3.55);
     }

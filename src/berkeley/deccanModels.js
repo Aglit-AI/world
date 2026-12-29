@@ -23,10 +23,133 @@ const white='#ecebe1';
 const radial=(a,r,y)=>[r*sin(a),y,r*cos(a)];
 const vec=p=>new T.Vector3(...p);
 
+// Gibraltar Rock. OSM contributors, pier 211408794 and ferry 756469760.
+// The DEM is flat lake level. All local heights below are from the court.
+// Dock levels, stairs, setback of the south pontoon and ornament are estimates.
+const rockPier=[[-21.7,-9.1],[-21.5,12.7],[-12.6,12.6],[-12.6,15],[12.8,14.8],
+  [12.8,13.1],[33.1,11.9],[35,10.5],[44.1,10.5],[43.9,-10.1],[37.6,-10],
+  [37.6,-7.5],[35.8,-7.5],[35.8,-11],[13,-10.9],[12.9,-14.1],[-13.3,-13.9],[-13.3,-9.2]];
+function gibraltar({block,contact,post,disk,beam,oval,hoop,frame,face,base},outlineOnly,parent,x,z,name){
+  // The loaded deck is also the arrival surface. An arrival using lake
+  // height would land below the dock, inside the slab collider.
+  const levels=[];
+  const stone='#cabda7',cap='#eee3cc',dark='#796e61',steel='#768087',deck='#aa9280';
+  function slab(a,b,w,d,h,col){
+    levels.push([a-w/2-.0001,b-d/2-.0001,a+w/2+.0001,b+d/2+.0001,base+h]);
+    block(a,(h-2.2)/2,b,w,h+2.2,d,col);
+    contact(a,b,w,d,h);
+  }
+  slab(0,.45,26,28.9,0,stone);
+  slab(24,-1.45,22,19.1,0,stone);
+  slab(15.05,9.8,4.1,3.4,0,stone);
+  slab(27.95,9.8,14.1,3.4,0,stone);
+  // Lower berths. The south edge runs along the mapped ferry endpoint.
+  slab(41.1,.2,5.8,20.6,-1.2,deck);
+  slab(-19,1.8,5.2,21.8,-1.2,deck);
+  slab(23.5,13.2,21,3.4,-1.2,deck);
+  for(let j=0;j<8;j++){
+    const h=-(j+1)*1.2/9;
+    slab(35.2+j*.4,1,.4,6,h,cap);
+    slab(-13.2125-j*.425,1,.425,5,h,cap);
+    slab(19,8.3125+j*.425,3.8,.425,h,cap);
+  }
+  if(outlineOnly)return;
+  parent.userData.gibraltarDeck={
+    walkAt(X,Z){
+      const u=X-x,v=Z-z;
+      if(u< -22||u>45||v< -15||v>16)return;
+      for(const [l,t,r,b,h] of levels)if(u>=l&&u<=r&&v>=t&&v<=b)return h;
+    },
+    outdoorTitleAt(X,Z,feet){
+      const height=this.walkAt(X,Z);
+      if(height!=null&&Math.abs(height-feet)<.45)return name;
+    }
+  };
+  // Pale and ochre square paving occupies the mapped garden 756469762
+  // in aerial views. Keep a continuous walking plane beneath the inlay.
+  for(let i=0;i<14;i++)for(let j=0;j<13;j++){
+    const a=15.8+i,b=-4.95+j;
+    face([[a,.012,b],[a,.012,b+1],[a+1,.012,b+1],[a+1,.012,b]],(i+j)%2?'#9a805f':'#ead8ab');
+  }
+  function rail(a,b,c,d,y=0){
+    const len=Math.hypot(c-a,d-b),n=Math.ceil(len/1.6),yaw=Math.atan2(b-d,c-a);
+    for(const h of [.16,.52,1.02])block((a+c)/2,y+h,(b+d)/2,len+.12,.1,.14,cap,yaw);
+    for(let i=0;i<=n;i++)block(a+(c-a)*i/n,y+.54,b+(d-b)*i/n,.16,1.08,.16,stone);
+    contact((a+c)/2,(b+d)/2,len,.16,y+1.07,yaw);
+  }
+  for(const s of [-1,1]){
+    const z=.45+s*14.22,v=.25+s*11;
+    rail(-12.78,z,12.78,z);
+    rail(-12.78,z,-12.78,1+s*2.6);
+    rail(12.78,z,12.78,v);
+    if(s===1){rail(13,v,17,v);rail(21,v,34.8,v)}
+    else rail(13,v,34.8,v);
+    rail(34.8,v,34.8,1+s*3.1);
+    for(const u of [-10,-4,3,10,15,23,31]){
+      const w=(u<13?z:v)-s*.86;
+      disk(u,w,0,.61,.45,dark,.65,12);post(u,w,.6,.61);
+      disk(u,w,.61,.08,.65,stone,.65,12);
+      beam([u,.67,w],[u,1.57,w],.115,dark,.083,7);
+      for(let i=0;i<9;i++){
+        const t=tau*i/9,reach=i%2?.92:.66;
+        const p=[u+reach*sin(t),1.58+(i%2?.09:.5),w+reach*cos(t)];
+        beam([u,1.46,w],p,.076,'#527241',.18,5);
+        beam(p,[u+reach*1.45*sin(t),p[1]-.45,w+reach*1.45*cos(t)],.18,'#749148',.012,5);
+      }
+    }
+
+    for(const u of [-8.7,8.7]){
+      const v=s*8.5;
+      block(u,.22,v,.56,.44,.55,dark);contact(u,v,.56,.55,.5);
+      block(u,.52,v,.52,.23,.42,steel);
+      block(u,.657,v,.45,.046,.34,'#ffe2a5');
+    }
+  }
+  for(let j=0;j<7;j++)hoop(43.99,-1.47,-8.6+j*2.9,.32,.09,'#38393b',0,PI/2,16);
+  for(let i=0;i<8;i++)hoop(14.5+2.55*i,-1.46,14.91,.32,.095,'#38393b',0,0,16);
+  // Square stepped masonry under a double lotus. Keep the four faces
+  // distinct from the turned stone above it. Relief motifs are interpretive.
+  for(const [y,h,w,k] of [[0,.42,14.6,dark],[.42,.42,14.1,stone],[.84,.19,14.35,cap],
+    [1.03,1.83,13.62,stone],[2.86,.19,14,cap],[3.05,.24,13.58,dark],[3.29,.39,12.8,stone]]){
+    block(0,y+h/2,0,w,h,w,k);contact(0,0,w,w,y+h);
+  }
+  for(let i=0;i<4;i++){
+    frame(0,0,i*PI/2);
+    for(let j=-4;j<=4;j++){
+      const a=j*1.48;
+      block(a,1.94,6.82,1.36,1.7,.06,'#b7aa95');
+      block(a+.71,1.94,6.87,.09,1.81,.15,cap);
+      if(j%2){
+        hoop(a,1.94,6.91,.5,.055,cap,0,0,16);
+        for(let k=0;k<8;k++)beam([a,1.94,6.91],[a+.47*sin(k*PI/4),1.94+.47*cos(k*PI/4),6.91],.034,stone,.034,5);
+      }else{
+        oval(a,2.32,6.94,.165,.205,.12,cap,0,0,7);
+        oval(a,1.91,6.94,.27,.35,.155,stone,0,0,7);
+        oval(a,1.61,6.98,.49,.14,.16,cap,0,0,7);
+        block(a,1.38,6.97,1,.23,.32,stone);
+      }
+    }
+    block(6.15,3.85,6.15,.48,.34,.49,stone);
+    oval(6.15,4.2,6.15,.21,.27,.22,cap,0,0,7);
+  }
+  frame();
+  disk(0,0,3.68,.58,4.65,stone,4.42,56);
+  disk(0,0,4.26,.34,4.45,cap,4.57,56);
+  for(let j=0;j<44;j++){
+    const t=tau*j/44;
+    frame(4.47*sin(t),4.47*cos(t),t);
+    oval(0,4.18,0,.32,.4,.21,cap,0,.24,7);
+  }
+  frame();
+  post(0,0,4.67,4.6);
+}
+
 // One indexed mesh per work. A shared local frame keeps rotated details,
 // ground contacts and the world collision shapes on the same axes.
 export function deccan({id,x,z,work,outlineOnly},ground,{parent},store,offset){
-  const {base,vertices,rgb,indices,frame,grade,contact,post,shape,face,grid,block,oval,beam,disk,tube,hoop,path}=sculpture(x,z,ground,store,offset);
+  const onRock=id==='deccan-1413283934';
+  const kit=sculpture(x,z,onRock?(a,b)=>ground(a,b)+1.75:ground,store,offset);
+  const {base,vertices,rgb,indices,frame,grade,contact,post,shape,face,grid,block,oval,beam,disk,tube,hoop,path}=kit;
   let releaseCover;
   const sides=[-1,1],iron='#45515a';
   const rust='#90442a',corten='#653626',lightRust='#b66135';
@@ -879,21 +1002,23 @@ export function deccan({id,x,z,work,outlineOnly},ground,{parent},store,offset){
       break;
     }
     case 'deccan-1413283934':{
+      gibraltar(kit,outlineOnly,parent,x,z,work.name);
       frame(0,0,1.519);
       const stone='#beb6a5',robe='#aca596',fold='#d4cbb8';
-      for(let [j,y,h,r,c]of [[0,-.181,.851,5.477,slate],[1,.657,.508,5.131,shade],[2,1.162,2.406,4.772,grey],[3,3.56,.412,5.166,shade],[4,3.971,.629,4.529,cream]])disk(0,0,y,h,r,c,r-.033,32);
-      around(26,(a,j)=>{
-        const x=4.719*sin(a),z=4.719*cos(a);
-        block(x,2.396,z,.148,2.362,.381,shade,a);
-        facet([4.437*sin(a),4.217,4.437*cos(a)],.428,.341,.458,fold);
-      });
-      post(0,0,5.218,4.537);
       for(let k of sides)toes(.774*k,4.582,.669,4.55,stone);
-      profiles([[5.091,2.197,1.772],[6.676,2.186,1.773],[11.288,1.934,1.606],[13.579,1.826,1.454],
-        [16.295,2.312,1.527],[17.732,2.318,1.332],[18.402,1.054,.883]],robe,38,.076);
-      for(let j=0;j<10;j++){
-        const h=16.83-j*1.171;
-        tube([[-1.903,h+1.118,.649],[-1.127,h+.22,1.366],[.339,h-.293,1.63],[1.801,h+.274,.909]],.081,fold,false,6,14);
+      const sections=[[5.091,2.197,1.772],[6.676,2.186,1.773],[11.288,1.934,1.606],[13.579,1.826,1.454],
+        [16.295,2.312,1.527],[17.732,2.318,1.332],[18.402,1.054,.883]];
+      profiles(sections,robe,48,.012);
+      // Fit the carved hems to the changing torso radius. A fixed depth
+      // disappears inside the lower robe and floats above the chest.
+      for(let j=0;j<22;j++){
+        const points=path(17,(_,i)=>{
+          const t=(i-8)/8,a=1.28*t,h=16.55-j*.514+.74*t*t-.33*t;
+          const k=sections.findIndex(([y])=>y>=h);
+          const [y,w,d]=sections[k-1],[top,W,D]=sections[k],f=(h-y)/(top-y);
+          return [(w+(W-w)*f+.018)*sin(a),h,(d+(D-d)*f+.018)*cos(a)];
+        });
+        tube(points,.044,fold,false,5,24);
       }
       portrait([0,19.969,.123],3.337,stone,shade,.376,.267,true);
       oval(0,21.284,-.065,1.301,.665,1.386,robe);
@@ -2140,7 +2265,7 @@ const handBase=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>{
 // OSM contributors, ODbL, way 705888124. Enclosure as pavement estimate.
 const rashiCourt=[[-20.48,7.89],[-19.82,-16.62],[-.50,-16.89],[11.68,-17.04],
   [13.19,-17.07],[20.49,-17.30],[20.02,17.30]];
-deccan.pavingOutline=id=>id==='deccan-705888124'?rashiCourt:id==='deccan-5846373585'?hillFoot:
+deccan.pavingOutline=id=>id==='deccan-1413283934'?rockPier:id==='deccan-705888124'?rashiCourt:id==='deccan-5846373585'?hillFoot:
   id==='deccan-10593797001'?memorialWalk:id==='deccan-1431104888'?handBase:
   id==='deccan-5790192353'?towerApron:id==='deccan-102878289'?
   [[-20.2,-22.4],[20.2,-22.4],[20.2,21.3],[2.2,21.3],[2.2,22.65],[-2.2,22.65],[-2.2,21.3],[-20.2,21.3]]:null;

@@ -31,7 +31,7 @@ function workshop(parent) {
 // Earlier records only saved an ID. Most prefixes match the region name.
 // Allow only the known model packs, including older city-specific aliases.
 const packs = new Set(('courroyale andes atlantic austral bayside eastasia eastus euro frisco garden harbour melbourne '+
-  'nile nordic pacific plaza southern straits trail vancouver westus brussels concourse jacaranda fynbos prairie hangang maguey sakura deccan hanse iberia polder sutro savanna fogbelt lusitania maple istanbul formosa vistula carioca italia hibernia bohemia donau andesco helvetia flanders adria vlaams baltica fjord mexplaza southatlas slovenia lima baywalk civicwalk baysteps bayline moscone chileno slovakia pacifica ube bayshore cypressbay toronto sunsetbay embarcadero presidioart parkcast clyde fairmount denver oslo perth boston').split(' '));
+  'nile nordic pacific plaza southern straits trail vancouver westus brussels concourse jacaranda fynbos prairie hangang maguey sakura deccan hanse iberia polder sutro savanna fogbelt lusitania maple istanbul formosa vistula carioca italia hibernia bohemia donau andesco helvetia flanders adria vlaams baltica fjord mexplaza southatlas slovenia lima baywalk civicwalk baysteps bayline moscone chileno slovakia pacifica ube bayshore cypressbay toronto sunsetbay embarcadero presidioart parkcast clyde fairmount denver oslo perth boston siam paloalto stanfordrodin stanfordquad murphygarden bruinplaza stonebend').split(' '));
 const cities = new Map([
   ['uk','atlantic'],['dub','atlantic'],['dlr','atlantic'],['london','atlantic'],['wlg','atlantic'],
   ['van','vancouver'],['pld','garden'],['gre','trail'],['uga','trail'],['sf','frisco'],['mel','melbourne'],
@@ -75,11 +75,23 @@ async function regional(entry,kit) {
 
 async function build(entry, kit) {
   const { id } = entry;
+  if(id?.startsWith('anderson-2014-1-')){
+    const {andersonFigure}=await import('./berkeley/visits/anderson_2631_6352.js');
+    return andersonFigure(id,{...kit,T});
+  }
+  if(['dc-washington-houdon','dc-washington-lee','dc-washington-shure','dc-washington-shield'].includes(id)){
+    const {lobbyFigure}=await import('./berkeley/washingtonLobby.js');
+    return lobbyFigure(id,kit.parent);
+  }
+  if(id==='nmnh-waterhole'){
+    const {waterholeFigure}=await import('./berkeley/rotunda.js');
+    return waterholeFigure(kit.parent);
+  }
   if(id==='moore-vaults'||id==='moore-galleries'){
     const {mooreFigure}=await import('./berkeley/mooreLobby.js');
     return mooreFigure(id,kit.parent);
   }
-  if (id==='inv779'||id==='inv142') {
+  if (['inv779','inv142','inv147','inv570','inv138','inv146','inv752','inv750','inv742','inv148','inv748','inv137','inv402','inv818','inv139','rf2110','inv125'].includes(id)) {
     const {paintingFigure}=await import('./berkeley/denon.js');
     return paintingFigure(id,kit.parent);
   }
@@ -126,6 +138,8 @@ async function build(entry, kit) {
     }
     case 'berkeley-1877-sundial':
       return (await import('./berkeley/sundial.js')).sundialFigure(parent);
+    case 'berkeley-doe-athena':
+      return (await import('./berkeley/doeAthena.js')).doeAthena(parent);
     case 'berkeley-monmouth':
       return (await import('./berkeley/monmouth.js')).monmouthFigure(parent);
     case 'berkeley-mitchell':
@@ -171,6 +185,28 @@ async function build(entry, kit) {
       stone.rotation.x=1.04;
       parent.add(stone);
       return;
+    }
+    case 'shibuya-hachiko': {
+      const {hachikoFigure}=await import('./berkeley/visits/q62124995_14549_6452.js');
+      return hachikoFigure(kit);
+    }
+    case 'miyamasu-kobayashi':
+    case 'miyamasu-1906':
+    case 'miyamasu-udagawa': {
+      const {westFigure}=await import('./berkeley/visits/q106852577_14550_6452.js');
+      return westFigure(id,kit);
+    }
+    case 'miyamasu-basho-stone': {
+      const {bashoFigure}=await import('./berkeley/visits/q106852577_14550_6452.js');
+      return bashoFigure(kit);
+    }
+    case 'miyamasu-meiji-marker': {
+      const {meijiFigure}=await import('./berkeley/visits/q106852577_14550_6452.js');
+      return meijiFigure(kit);
+    }
+    case 'miyamasu-mitake-wolves': {
+      const {wolfPairFigure}=await import('./berkeley/visits/q106852577_14550_6452.js');
+      return wolfPairFigure(kit);
     }
     case 'kyoto-romon-foxes': {
       const {gateFoxes}=await import('./berkeley/reviewed/fushimi.js');

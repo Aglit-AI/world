@@ -76,14 +76,16 @@ export function northGateHall(b,{i,ring,sign,ground,box,tri,quad,signs,store,off
     windows(start,a-1.25);
     start=a+1.25;
     const y=grade(a),[px,,pz]=point(a,y,0),primary=i===5&&a<0;
-    const door={x:px,z:pz,length:1.32,normal:yaw,primary};
-    b.doors.push(door);
-    if(primary)b.entry={...door,id:'cal-north-gate-south',side:'south courtyard',approach:4.5,evidence:'surveyed path endpoint'};
-    block(a,y+1.13,.04,1.74,2.28,.12,beam);
-    block(a,y+1.1,.12,1.32,2.2,.05,sash);
-    lights(a,1.02,y+.54,y+1.93,2,4);
-    block(a+.56,y+1.04,.19,.074,.38,.085,beam);
-    if(y+3.12<top)lights(a,1.4,y+2.35,y+2.92,4,1);
+    if(!primary||!b.arrivalDoor){
+      const door={x:px,z:pz,length:1.32,normal:yaw,primary};
+      b.doors.push(door);
+      if(primary)b.entry={...door,id:'cal-north-gate-south',side:'south courtyard',approach:4.5,evidence:'surveyed path endpoint'};
+      block(a,y+1.13,.04,1.74,2.28,.12,beam);
+      block(a,y+1.1,.12,1.32,2.2,.05,sash);
+      lights(a,1.02,y+.54,y+1.93,2,4);
+      block(a+.56,y+1.04,.19,.074,.38,.085,beam);
+    }
+    if((!primary||!b.arrivalDoor)&&y+3.12<top)lights(a,1.4,y+2.35,y+2.92,4,1);
     if(primary){
       block(a,y+3.25,.19,3.56,.46,.39,sash);
       signs.push({name:'NORTH GATE HALL',engraved:true,theme:{tint:'#ecd2a4'},

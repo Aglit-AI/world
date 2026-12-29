@@ -1,3 +1,4 @@
+import {pumaMap} from './tiputini.js';
 import {entryMark} from '../submaps/entryMark.js';
 import {shopDoorOffset} from './shops.js';
 import '../wardrobe/guide.js';
@@ -51,6 +52,7 @@ import {pedestrianBumps} from './bumps.js';
 import { aircraft } from './aircraft.js';
 import { climate } from './climate.js';
 import * as T from 'three';
+import {rubyHill} from './rubyHill.js';
 import { C, G, TERRAIN, emit, on, wrapAngle, getBootSave } from '../core.js';
 import {artGuide} from './publicArt.js';
 import {interiorPilot} from './interiorPilot.js';
@@ -107,13 +109,14 @@ async function build(coordinates){
         return cafe.floor-rise*(1+Math.floor((u-2.79)*steps/3))/(steps+1);
     };
   }
+  const ski=rubyHill(G,root,origin,district);
   function ground(x,z,treads=false){
     if(frame.home&&cafe&&Math.abs(x-cafe.x)<12&&Math.abs(z-cafe.z)<19){
       const floor=cafe.surface(x-cafe.x,z-cafe.z);
       if(floor!==undefined)return floor;
     }
     const base=reviewed.surface(x,z)??district.ground(x,z,treads);
-    return frame.home&&x>=-510&&x<=340&&z>=-445&&z<=355?base+creek.lift(x,z):base;
+    return frame.home&&x>=-510&&x<=340&&z>=-445&&z<=355?base+creek.lift(x,z):ski.surface(x,z,base);
   }
   const interior=interiorPilot(root,origin,district,ground,remember,galleries);
   const towerDoor=()=>tower?.doors?.find(d=>d.stairs);
@@ -158,11 +161,15 @@ async function build(coordinates){
       if(y!=null)return y-origin.y;
     }
   }
-  function monumentMap(){
+  let visitCamera=null;
+  function monumentMap(follow=false){
     const {x,z,y}=G.player.pos;
     for(const place of monumentVisits()){
       const map=place.mapAt(x,z,y);
-      if(map)return map;
+      if(map){
+        if(follow)visitCamera=place.visitCameraLimit;
+        return map;
+      }
     }
   }
   const indoorFloor=(x,z,terrain=false)=>underground?.floor??roads.passageFloor(x-origin.x,z-origin.z)??interior.surface(x,z)??monumentSurface(x,z,terrain);
@@ -436,7 +443,7 @@ async function build(coordinates){
   const tower=list.find(b=>b.name==='The Campanile (Sather Tower)');
   const balance=slacklineSurface(district.slacklines,origin,frame);
   const bumps=pedestrianBumps();
-  const campusCast=students(ground,origin,district.slacklines,root,tower,roads.autos);
+  const campusCast=students(ground,origin,district.slacklines,root,tower,roads.autos,frame,district);
   const samples=sampleSites(root,origin,district,ground);
   let flock,birdImport,birdRetry=0;
   function clearFlock(){flock?.clear();flock=null}
@@ -530,6 +537,21 @@ async function build(coordinates){
   function armLanding(){
     if(!landing||frame.home||!G.player.grounded||G.player.state!=='ground')return;
     landing.waitUntil=performance.now()+22000;
+    // Identity and upper bound only. The original terrain and block checks
+    // still own waitUntil. Never extend it when the UI is interrupted.
+    const owner=landing,journey=trip;
+    landing.chart=Object.freeze({deadline:owner.waitUntil,get mapSettledHere(){
+      // Ground and roads can be ready after correction ownership expires.
+      // Only zero BEFORE the deadline proves the readiness branch ran.
+      if(!owner.mapTrip||owner.waitUntil!==0||journey!==trip||landing||frame.home||
+         performance.now()>=this.deadline)return false;
+      const p=G.player;
+      return p.state==='ground'&&Math.hypot(p.pos.x-origin.x-owner.x,p.pos.z-origin.z-owner.z)<.05;
+    },get mapGradePending(){
+      if(!owner.mapTrip||!owner.waitUntil||journey!==trip||frame.home||(landing&&landing!==owner))return false;
+      const p=G.player,x=p.pos.x-origin.x,z=p.pos.z-origin.z;
+      return p.state==='ground'&&Math.hypot(x-owner.x,z-owner.z)<.75&&!outer.landingReady(x,z);
+    }});
     landing.firstFollow=true;
     // Scenery can stay pending after the title hands control to the player.
     landing.fromTitle=!!G.sys.enteringWorld;
@@ -628,7 +650,8 @@ async function build(coordinates){
       const front=Math.hypot(u-center[0],v-center[1])<14?{m:fx,n:fz,name:'Main Quad',pitch:-.18}:roads.facing(u,v),near=!!front;
       // Coordinate links at an authored lookout should face its subject.
       const lookout=authored.find(p=>p.view.pitch!==undefined&&distance([u,v],frame.position(...p.loc))<5);
-      const yaw=stop?.yaw??lookout?.yaw??(near?Math.atan2(front.m-u,front.n-v):G.player.yaw);
+      let focus=stop?.look;
+      const yaw=arrivalYaw(focus,u,v,stop?.yaw)??lookout?.yaw??(near?Math.atan2(front.m-u,front.n-v):G.player.yaw);
       G.sys.player.teleport(origin.x+u,origin.z+v,yaw);
       if(stop){G.cam.pitch=stop.view?.pitch??-.18;G.cam.dist=C.CAM_DIST}
       else if(lookout||near)G.cam.pitch=lookout?.view.pitch??front.pitch??(front.monumental?-.28:-.1);
@@ -638,6 +661,7 @@ async function build(coordinates){
         const [tx,tz]=frame.position(...look);
         const range=Math.hypot(tx-u,tz-v);
         if(range>1&&range<1200){
+          focus=look;
           G.cam.yaw=G.player.yaw=Math.atan2(tx-u,tz-v);
           const target=frame.home&&list.find(b=>Math.hypot(b.x-tx,b.z-tz)<6);
           // A link to a nearby person or door needs an eye-level view.
@@ -654,7 +678,7 @@ async function build(coordinates){
         }
       }
       visits.announce(stop?.name??lookout?.title??front?.name??null,u,v);
-      landing={x:u,z:v,street:false,keepBearing:!!stop,floor:G.player.pos.y,rev:outer.revision,gen:roads.generation,until:performance.now()+15000};
+      landing={x:u,z:v,street:false,keepBearing:!!stop,focus:stop&&focus,bearing:G.player.yaw,floor:G.player.pos.y,rev:outer.revision,gen:roads.generation,until:performance.now()+15000};
       armLanding();
       return true;
     }
@@ -674,13 +698,14 @@ async function build(coordinates){
   }
   function reset(shift){
     warmProjection=null;
-    api.inMonument=false;
+    visitCamera=null;api.inMonument=false;
     samples.reset();
     bumps.reset();balance.release();
+    campusCast.resetBerth();
     clearPlant();
     unavailable.clear();
     if(G.sys.real===api)G.env.wetness=0;
-    reviewed.clear();visits.reset();parkLife.reset();wildlife.reset();residentsHere.reset(shift);scenery.reset();climbers.reset();slopes.reset();transport.reset(shift);locals.reset();roads.reset();outer.reset();api.climate.reset();
+    reviewed.clear();visits.reset();parkLife.reset();wildlife.reset();residentsHere.reset(shift);scenery.reset();climbers.reset();slopes.reset();ski.clear();transport.reset(shift);locals.reset();roads.reset();outer.reset();api.climate.reset();
     if(shift)api.aircraft.rebase(shift.dx,shift.dz);
     else api.aircraft.reset();
     landing=null;
@@ -688,6 +713,11 @@ async function build(coordinates){
   function home(){leaveMall();interior.leave();lastSafe=null;frame.reset();reset();faceCampus();visits.announce('Memorial Glade',...toLocal());remember()}
   // A blocked sidewalk shouldn't send a scenic arrival to a different
   // building. Try close clear footing behind the camera first.
+  function arrivalYaw(focus,x,z,fallback){
+    if(!focus)return fallback;
+    const [tx,tz]=frame.position(...focus);
+    return Math.hypot(tx-x,tz-z)>.05?Math.atan2(tx-x,tz-z):fallback;
+  }
   function walkLanding(x,z,yaw){
     if(!blocked(x,z))return [x,z];
     for(const r of [.8,1.6,3.2])for(let i=0;i<8;i++){
@@ -740,16 +770,33 @@ async function build(coordinates){
     };
   }
   // Only user trips need admission. Restore and return from space also use mapTravel.
-  function requestTrip(...args){
+  function requestTrip(fromMap,...args){
     const text=travelWait();
     if(text)return emit('toast',{text,kind:'warn'});
+    const request={name:args[2]};
+    const finish=()=>request.finish?.();
     const arrive=()=>{
-      mapTravel(...args);
-      cityStats.teleported?.();
+      try{
+        mapTravel(...args);
+        if(fromMap&&landing?.waitUntil&&!landing.fromTitle)landing.mapTrip=true;
+        cityStats.teleported?.();
+      }finally{finish()}
     };
-    if(G.sys.net?.live)return G.sys.net.requestTravel(args[0],args[1],arrive);
-    arrive();
-    traveled();
+    if(fromMap)emit('map:preparing',request);
+    if(G.sys.net?.live){
+      const sent=G.sys.net.requestTravel(args[0],args[1],arrive,finish);
+      if(!sent)finish();
+      return sent;
+    }
+    if(!request.finish){arrive();traveled();return}
+    // Let the browser paint before synchronous district setup. Do not delay
+    // multiplayer move acknowledgements or outlive the originating world.
+    const owner=trip;
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      if(G.sys.real!==api||owner!==trip||G.mode!=='play'||G.sys.net?.live)return finish();
+      arrive();
+      traveled();
+    }));
   }
   function mapTravel(...args){
     G.sys.space?.close();
@@ -786,10 +833,11 @@ async function build(coordinates){
     const [u,v]=frame.position(lat,lon);
     if(frame.home&&!exact&&!entry)entry=interior.entrance(name);
     const landmark=!exact&&!entry&&reviewed.arrive(u,v);
-    const stop=exact&&view&&Number.isFinite(yaw)&&popularViewAt([lat,lon]);
+    const stop=exact&&view&&Number.isFinite(yaw)&&popularViewAt([lat,lon],view);
     const scenic=!!stop&&stop.yaw===yaw&&stop.view===view;
     if(scenic){
       const [a,b]=walkLanding(u,v,yaw);
+      yaw=arrivalYaw(stop.look,a,b,yaw);
       G.sys.player.teleport(origin.x+a,origin.z+b,yaw);
       G.cam.pitch=view.pitch??-.18;
       G.cam.dist=C.CAM_DIST;
@@ -819,7 +867,7 @@ async function build(coordinates){
       if(glade)G.cam.yaw=G.player.yaw=gladeStart.yaw;
     }
     const [a,b]=toLocal();
-    landing=view?.resume?null:{x:a,z:b,name,keepBearing:scenic,art:view?.art,street:!landmark&&!exact&&!entry&&!frame.home,floor:G.player.pos.y,rev:outer.revision,gen:roads.generation,until:performance.now()+20000};
+    landing=view?.resume?null:{x:a,z:b,name,keepBearing:scenic,focus:scenic&&stop.look,bearing:yaw,art:view?.art,street:!landmark&&!exact&&!entry&&!frame.home,floor:G.player.pos.y,rev:outer.revision,gen:roads.generation,until:performance.now()+20000};
     if(scenic&&!mall&&!entry&&!view?.art)armLanding();
     remember();
     api.musicTravel++;
@@ -862,17 +910,27 @@ async function build(coordinates){
     x: origin.x + gladeStart.x - .42, z: origin.z + gladeStart.z - .2,
     yaw: gladeStart.yaw + Math.PI,
     locate(start){
+      const owner=locationKey();
+      // Play resolves the same coordinate link again during the title fade.
+      // Respect the last draw's remaining cooldown only for that live view.
+      let sameLink=start && this.start && start[0]===this.start[0] && start[1]===this.start[1] &&
+        G.sys.enteringWorld && G.sys.loginView===this && root.parent===G.three.scene &&
+        root.visible && !frame.home && this.owner===owner;
       this.start = start;
-      this.owner = locationKey();
+      this.owner = owner;
       // The cold remote build restores campus coordinates for setup but
       // retains its mounted streets, landmark and DEM. Consume only once.
       const warm=warmProjection;
       warmProjection=null;
-      this.nextDraw = 0;
       this.gradeUntil=performance.now()+5500;
       const saved = !start && savedPosition(getBootSave()?.world?.lastVisit);
+      // Match teleport's standing height on raised floors. A link or a
+      // different account must never inherit the previous portrait's height.
+      const feet = Number.isFinite(saved?.feet) ? origin.y + saved.feet : undefined;
+      this.savedFeet = feet > -60 && feet < 12000 ? feet : -Infinity;
       const coords = start || (saved && [saved.lat,saved.lon]);
       if (!frame.home && (!coords || distance(frame.position(...coords),[6000,6000]) > 1500)) {
+        sameLink=false;
         frame.reset(); reset();
       }
       if (coords && frame.home && Math.hypot(...frame.position(...coords))>2500) {
@@ -881,6 +939,7 @@ async function build(coordinates){
            warm.oz!==frame.oz||warm.span!==frame.span)reset();
       }
       const [x,z] = coords ? frame.position(...coords) : [gladeStart.x,gladeStart.z];
+      if(!sameLink||frame.home||this.x!==origin.x+x-.42||this.z!==origin.z+z-.2)this.nextDraw=0;
       this.glade = frame.home && Math.hypot(x-gladeStart.x,z-gladeStart.z)<3;
       this.towerYaw = Math.atan2(-x,-z) + Math.PI;
       this.x = origin.x + x - .42;
@@ -893,11 +952,14 @@ async function build(coordinates){
       // The preview is stationary. Let streaming progress at a lower cadence
       // without redoing district visibility and grass work on every animation frame.
       const now = performance.now();
-      if (root.parent && now < this.nextDraw) return true;
+      const x=this.x+.42-origin.x,z=this.z+.2-origin.z;
+      if (root.parent && now < this.nextDraw) {
+        this.y = this.floorHeight(x,z);
+        return true;
+      }
       const meter=G.sys.guestFrameCosts?.timingArrivals?G.sys.guestFrameCosts:null;
       if (!root.parent) G.three.scene.add(root);
       root.visible = true;
-      const x=this.x+.42-origin.x,z=this.z+.2-origin.z;
       if (!frame.home || Math.hypot(x,z)>500) {
         outer.follow(x,z);
         // Roads is nested within Login prep, as in the gameplay road breakdown.
@@ -913,17 +975,26 @@ async function build(coordinates){
         reviewed.follow(x,z,true);
       }
       this.sky = sky(x,z);
-      this.y = origin.y + ground(x,z,true);
-      eye.position.set(x, this.y-origin.y+1.4, z);
+      eye.position.set(x, this.floorHeight(x,z)-origin.y+1.4, z);
       eye.grassRadius = getLook()?.stats.grassRadius;
       const prep=meter?performance.now():0;
       if(meter)meter.titlePrep+=prep-now;
       showGround(eye,true,0,x,z,meter);
+      // Scenery can install a walkable surface during this draw. Sample it
+      // before the camera, character and companion share the new pose.
+      this.y = this.floorHeight(x,z);
       // A slow stationary preview may already have consumed the whole
       // interval. Leave time to draw and respond before advancing again.
       const end=performance.now();
       this.nextDraw = (end-now>=240?end:now) + 240;
       return true;
+    },
+    floorHeight(x,z){
+      // The rendered pavement sits above the walking grade. Its height
+      // query returns -Infinity outside a painted road or path.
+      const grade = ground(x,z,true);
+      const road = roads.belowSurface ? -Infinity : district.roadHeight(x,z);
+      return Math.max(this.savedFeet, origin.y + Math.max(grade,road));
     },
     hide(){
       if (!G.sys.real && root.parent) root.removeFromParent();
@@ -1002,7 +1073,7 @@ async function build(coordinates){
     G.sys.real=api;
     root.userData.eshlemanNight=district.lighting.night;
     campusCast.activate();
-    offSeal=on('player:teleport',()=>{roads.leavePassage();clearFlock();waterTargets.clear();leaveSea();waterUntil=0;resetSeal()});
+    offSeal=on('player:teleport',()=>{ski.stop();roads.leavePassage();clearFlock();waterTargets.clear();leaveSea();waterUntil=0;resetSeal()});
     G.sys.climb.addSource(district.climb);
     TERRAIN.far={...far,
       heightAt(x,z){
@@ -1015,7 +1086,9 @@ async function build(coordinates){
       open:(x,z,pad)=>local(x,z)||far.open(x,z,pad),
       keep(x,z,o){if(!local(x,z))return far.keep(x,z,o);o.x=x;o.z=z;return o}
     };
-    G.sys.world={...base,get indoorCamera(){return roads.inPassage||interior.sheltered||interior.thresholdCamera},cameraLimit:interior.cameraLimit,resolveCircle(x,z,r,out={},feet,walking){
+    G.sys.world={...base,get indoorCamera(){return roads.inPassage||interior.sheltered||interior.thresholdCamera||!!visitCamera},
+    cameraLimit(...args){return visitCamera?visitCamera(...args):interior.cameraLimit(...args)},
+    resolveCircle(x,z,r,out={},feet,walking){
       if(!local(x,z))return base.resolveCircle(x,z,r,out,feet);
       if(Number.isFinite(feet)){
         const p=G.player.pos;
@@ -1072,6 +1145,9 @@ async function build(coordinates){
     if(lawn){lawnVisible=lawn.visible;lawn.visible=false}
   }
   function deactivate(){
+    ski.clear();
+    const skiIndex=G.interactables.indexOf(ski.post);
+    if(skiIndex>=0)G.interactables.splice(skiIndex,1);
     balance.release();
     if(G.sys.real!==api)return;
     residentsHere.host(null);residentsHere.seatSurvey(null);clearFlock();leaveSea();waterUntil=0;
@@ -1140,10 +1216,14 @@ async function build(coordinates){
       faceCampus();
       visits.announce('Memorial Glade',...toLocal());
     }
-    if(link&&link.kind!=='space')faceLink(link,G,C);
+    if(link&&link.kind!=='space'){
+      faceLink(link,G,C);
+      if(landing&&link.heading!==undefined)landing.focus=null;
+    }
     if(!api.capturePreview&&!destination?.mall)rememberView(frame.coords(...toLocal()));
     wildlife.start(saveKey);
     clearPlant();
+    if(!G.interactables.includes(ski.post))G.interactables.push(ski.post);
     if(!G.interactables.includes(divePost))G.interactables.push(divePost);
     if(!G.interactables.includes(plantPost))G.interactables.push(plantPost);
     update();
@@ -1190,15 +1270,17 @@ async function build(coordinates){
   const eye={position:new T.Vector3()};
   function update(){
     const worldMark=G.sys.guestFrameCosts?.worldMark;
+    ski.update();
     swimActions();
     // The full-page atlas is independent of the paused 3D scene.
     if(G.mode==='menu'&&G.menu==='map')return;
     const [x,z]=toLocal();
+    visitCamera=null;
     if(underground?.update(x,z)){residentsHere.host(null);samples.reset();clearPlant();art.hide();landing=null;api.altitude=0;return;}
     worldMark?.('monuments');
     const avatar=G.player.pos;
     for(const visit of monumentVisits())visit.update?.(avatar.x,avatar.z,avatar.y);
-    const monument=monumentMap(),inMonument=api.inMonument=!!monument;
+    const monument=monumentMap(true),inMonument=api.inMonument=!!monument;
     if(inMonument)G.env.indoors=true;
     if(roads.inPassage)G.env.indoors=true;
     worldMark?.('interior');
@@ -1215,7 +1297,13 @@ async function build(coordinates){
     const oldGround=origin.y+(interior.surface(G.player.pos.x,G.player.pos.z)??ground(x,z,true));
     followSeals(x,z,oldGround);
     worldMark?.('art');
-    detail("artwork",()=>art.follow(x,z,insideRoom||transport.riding||interior.inTower,insideRoom?interior.indoorArt:null,monument?.exhibit));
+    detail("artwork",()=>{
+      // Only a mounted gallery on the player's actual floor can offer a work.
+      const gallery=!monument&&!roads.inPassage&&!transport.riding&&!interior.inTower
+        ?roads.campusFloor?.(x,z,avatar.y-origin.y,true):null;
+      art.follow(x,z,insideRoom||!!gallery||transport.riding||interior.inTower,
+        insideRoom?interior.indoorArt:null,monument?.exhibit??gallery?.exhibit);
+    });
     const altitude=Math.max(0,G.player.pos.y-oldGround);
     api.altitude=altitude;
     worldMark?.('climate');
@@ -1230,7 +1318,7 @@ async function build(coordinates){
     const feetBeforeTerrain=G.player.pos.y;
     worldMark?.('terrain');
     const landStart=performance.now(),revision=outer.revision;
-    outer.follow(x,z);
+    outer.follow(x,z,!!(landing?.mapTrip&&landing.waitUntil&&atLanding()));
     if(landing?.waitUntil&&(insideRoom||transport.riding||!atLanding()))landing=null;
     const placed=landing?.waitUntil&&reviewed.syncLanding();
     // A late elevation tile can replace the 96 m placeholder in one frame.
@@ -1407,11 +1495,22 @@ async function build(coordinates){
         if((street||blocked(x,z)||moved)&&!G.player.climb?.on&&G.player.vel.y<=.1&&G.player.pos.y<=Math.max(landing.floor,ground(x,z)+origin.y)+.65){
           const [u,v,yaw]=landing.keepBearing?walkLanding(x,z,G.cam.yaw):
             street||(blocked(x,z)?roads.nearestRoad(x,z,50,true)||roads.nearestRoad(x,z)||nearby(x,z):[x,z]);
+          // Only re-aim a stationary arrival. Never take back the controls
+          // after the player walks away or turns the camera independently.
+          if(landing.focus&&(!atLanding()||Math.abs(wrapAngle(G.player.yaw-landing.bearing))>.001||
+             Math.abs(wrapAngle(G.cam.yaw-landing.bearing))>.001))landing.focus=null;
           landing.x=u;landing.z=v;landing.floor=ground(u,v)+origin.y;
           // A terrain refresh under a stationary player isn't a trip. Keep
           // the independent camera bearing and let normal ground following
           // handle small floor changes without replaying the arrival effect.
-          if(u!==x||v!==z)G.sys.player.teleport(origin.x+u,origin.z+v,landing.keepBearing?undefined:yaw??G.player.yaw);
+          if(u!==x||v!==z){
+            let heading=landing.keepBearing?undefined:yaw??G.player.yaw;
+            if(landing.focus){
+              landing.bearing=arrivalYaw(landing.focus,u,v,landing.bearing);
+              heading=landing.bearing;
+            }
+            G.sys.player.teleport(origin.x+u,origin.z+v,heading);
+          }
           else if(Math.abs(landing.floor-G.player.pos.y)>.1)G.sys.player.teleport(origin.x+u,origin.z+v);
         }
       }
@@ -1500,10 +1599,12 @@ async function build(coordinates){
     const move=!streetMap||streetMap.layer.width!==side||Math.abs(streetMap.x-x)>64||Math.abs(streetMap.z-z)>64;
     const reviewedOutlines=reviewed.mapFootprints;
     const outlinesChanged=streetMap?.reviewedOutlines!==reviewedOutlines||streetMap?.home!==frame.home;
-    if(move||outlinesChanged||streetMap.generation!==roads.generation||streetMap.mask!==roads.maskVersion){
+    const waterChanged=streetMap?.water!==roads.waterVersion;
+    if(move||outlinesChanged||waterChanged||streetMap.generation!==roads.generation||streetMap.mask!==roads.maskVersion){
       const mx=move?x:streetMap.x,mz=move?z:streetMap.z;
       let parts=roads.mapParts(mx,mz,half+32),outlines=roads.mountedOutlines(mx,mz,half+2);
-      if(move||outlinesChanged||parts.length!==streetMap.parts.length||parts.some((p,i)=>p!==streetMap.parts[i])||
+      if(move||outlinesChanged||waterChanged||parts.length!==streetMap.parts.length||parts.some((p,i)=>p!==streetMap.parts[i])||
+         outlines.crossings!==streetMap.outlines.crossings||
          outlines.length!==streetMap.outlines.length||outlines.some((p,i)=>p!==streetMap.outlines[i])){
         if(mx!==x||mz!==z){
           parts=roads.mapParts(x,z,half+32);
@@ -1513,6 +1614,10 @@ async function build(coordinates){
         if(layer.width!==side||layer.height!==side)layer.width=layer.height=side;
         const c=layer.getContext('2d');
         c.resetTransform();c.clearRect(0,0,side,side);c.translate(half-x,half-z);
+        // Show the same banks as the lake surface beneath paths and piers.
+        // Cache with the street bitmap. Even-odd preserves holes for islands.
+        c.fillStyle='#82b7cc';
+        roads.waterWindow(x-half,z-half,side,path=>c.fill(path,'evenodd'));
         const widths=new Map(),tracks=new Path2D();
         function segment(path,[a,b,dx,dz]){
           path.moveTo(a-dx/2,b-dz/2);path.lineTo(a+dx/2,b+dz/2);
@@ -1530,10 +1635,13 @@ async function build(coordinates){
         c.strokeStyle='#e8dcd1';c.lineWidth=1;c.stroke(tracks);
         c.fillStyle='#c5b69d';
         for(const p of parts)for(const site of p.sites)if(site.ring)line(site.ring,0,c);
+        outlines.crossings?.walkMap(c,true);
         c.fillStyle='#916467';c.strokeStyle='#563f49';c.lineWidth=1.25;
         // A tile may have roads several frames before its 3D block mounts.
         // Use its mapped rings only until the corrected block takes over.
         for(const b of pendingPlans(parts))footprint(c,b);
+        // Compact maps are symbol-only everywhere. The expanded atlas
+        // owns place names, including local storefronts.
         for(const p of outlines)for(const b of p.houses)footprint(c,b);
         // Survey buildings go above streamed roads and plaza fills too.
         if(frame.home&&x+half>=-510&&x-half<=340&&z+half>=-445&&z-half<=355)
@@ -1543,7 +1651,7 @@ async function build(coordinates){
         if(frame.home)for(const b of localOutlines)footprint(c,b);
         for(const b of reviewedOutlines)footprint(c,b);
         reviewedOutlines.walkMap?.(c);
-        streetMap={layer,x,z,parts,outlines,reviewedOutlines,home:frame.home};
+        streetMap={layer,x,z,parts,outlines,reviewedOutlines,water:roads.waterVersion,home:frame.home};
       }
       // Update markers independently of the footprint bitmap. The owner
       // cell of a long hall can lie outside the visible map altogether.
@@ -1558,14 +1666,14 @@ async function build(coordinates){
           doors.push({x:u,z:v,normal});
         }
         function mark(d){
-          if(!d||d.planOnly||d.hidden||d.private||d.disabled||d.blocked||d.decorative||
+          if(!d||d.planOnly||d.hidden||d.disabled||d.blocked||d.decorative||
              d.sealed||d.fake||d.displayOnly||d.infoOnly)return;
           const width=d.length??d.width;
           if(width!=null&&(!Number.isFinite(width)||width<=0))return;
           add(d.x,d.z,d.normal);
         }
         function collect(b,home){
-          if(b.hidden||b.planOnly||b.private)return;
+          if(b.hidden||b.planOnly)return;
           // Empty declarations do not mask an actual emitted threshold.
           if(Array.isArray(b.publicEntrances))for(const d of b.publicEntrances)mark(d);
           if(Array.isArray(b.interiorDoors))for(const d of b.interiorDoors)mark(d);
@@ -1579,7 +1687,7 @@ async function build(coordinates){
             }
           }
           for(const shop of b.outlets||[]){
-            if(!shop.front||shop.front.displayOnly||!shop.theme||shop.planOnly||shop.private||
+            if(!shop.front||shop.front.displayOnly||!shop.theme||shop.planOnly||
                b.rh||b.lafayette||b.townsend||b.enclave&&shop.front.i===b.enclave.i)continue;
             const {a,c,nx,nz,yaw}=shop.front,shift=shopDoorOffset(shop);
             add(a+nz*shift,c-nx*shift,yaw);
@@ -1589,7 +1697,7 @@ async function build(coordinates){
         if(frame.home)for(const d of eshlemanDoors)mark(d);
         if(frame.home)for(const {entry} of edgeOutlines)mark(entry);
         if(frame.home)for(const b of list){
-          if(undergroundName(b.name)||b.hidden||b.planOnly||b.private)continue;
+          if(undergroundName(b.name)||b.hidden||b.planOnly)continue;
           mark(b.entry);
           collect(b,true);
         }
@@ -1605,6 +1713,7 @@ async function build(coordinates){
       streetMap.generation=roads.generation;streetMap.mask=roads.maskVersion;
     }
     ctx.drawImage(streetMap.layer,streetMap.x-half,streetMap.z-half);
+    pumaMap(ctx,frame,x,z,radius,ppm);
     if(drawArtwork)drawArtwork(ctx,x,z,radius,ppm);
     else if(!loadingArtwork){
       loadingArtwork=true;
@@ -1664,7 +1773,7 @@ async function build(coordinates){
     if(frame.home&&cafe)door(cafe.name,{...interior.entrance(cafe.name),id:'etch-va-cafe',side:'Etcheverry Plaza'});
     for(const [name,,,d] of roads.entrances())door(name,d);
     names.unshift(...art.names());
-    return atlas(body,close,frame,toLocal(),names,requestTrip,developerMap?readCoverage:null,null,previous,G.cam,
+    return atlas(body,close,frame,toLocal(),names,requestTrip.bind(null,true),developerMap?readCoverage:null,null,previous,G.cam,
       locationKey()===saveKey?snapshots:[],range,underwater,mapHalls.concat(localOutlines),reviewed,{
         mountedOutlines(){
           const [x,z]=toLocal(),layers=roads.mountedOutlines();
@@ -1785,10 +1894,12 @@ async function build(coordinates){
     return outer.elevation(x,z);
   }
   const api={
+    ski,
     rainRoofs:{near:district.climb.near,revision:roads.habitatVersion},
     stairFooting,stairCameraLimit,supportedWalk:interior.supportedWalk,
     get arrivalCountry(){return visits.countryAt(...toLocal())},
     get arrivalName(){return landing?.name},
+    get arrivalChart(){return landing?.chart},
     get arrivalFromTitle(){return !!landing?.fromTitle},
     get arrivalPending(){return !!landing?.waitUntil&&atLanding()},
     get belowCampus(){return interior.belowCampus},
@@ -1849,7 +1960,7 @@ async function build(coordinates){
       const [x,z]=toLocal();
       return visits.ownerAt(x,z,interior.roomName,interior.inside(),arrivalPlan)??
         (reviewed.indoorMap?.()?.room||interior.roomName||monumentMap()?.room||visits.nearbyName(x,z));
-    },get terrainRevision(){return outer.revision},marker,visitLucas,partyTrip:requestTrip,surveyPoint,guidePlaces,visitorPosition,visitorCoords:(x,z)=>frame.coords(x-origin.x,z-origin.z),placeVisitor,arriveTogether,fishingWater,footHeight:(x,z)=>local(x,z)?(indoorFloor(x,z)??ground(x-origin.x,z-origin.z,true))+origin.y:undefined,
+    },get terrainRevision(){return outer.revision},marker,visitLucas,partyTrip:requestTrip.bind(null,false),surveyPoint,guidePlaces,visitorPosition,visitorCoords:(x,z)=>frame.coords(x-origin.x,z-origin.z),placeVisitor,arriveTogether,fishingWater,footHeight:(x,z)=>local(x,z)?(indoorFloor(x,z)??ground(x-origin.x,z-origin.z,true))+origin.y:undefined,
     // A short ground-level sightline, only when an NPC can speak.
     clearRemarkPath(from,to){
       if(!root.visible||transport.riding||interior.inside()||interior.insideCafe())return false;

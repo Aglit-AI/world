@@ -1,3 +1,4 @@
+import {strips} from '../glassOpenings.js';
 export function expand(plan,coarse=false) {
  const {x0:a,x1:c,z0:l,z1:r,eave:H,wall:stone,glass,storeys,floorSpacing,first,faces}=plan;
  const boxes=[];
@@ -116,7 +117,20 @@ export function expand(plan,coarse=false) {
    }
   }
  }
- return boxes;
+ // Split the north backing, infill and applied trim at the same sill.
+ if(!plan.portal)return boxes;
+ const q=plan.portal,cut=[];
+ const hole={l:q.x-1.21,r:q.x+1.21,lo:q.y,hi:q.y+2.76};
+ for(const row of boxes){
+  const [x,y,z,w,h,d,...color]=row;
+  if(z-d/2>q.z+1.4||z+d/2<q.z-4||x+w/2<hole.l||x-w/2>hole.r||
+     y+h/2<hole.lo||y-h/2>hole.hi){cut.push(row);continue}
+  const end=Math.min(q.z+1.4,z+d/2),start=z-d/2;
+  if(end<z+d/2)cut.push([x,y,(end+z+d/2)/2,w,h,z+d/2-end,...color]);
+  strips(x-w/2,x+w/2,y-h/2,y+h/2,[hole],(l,r,a,b)=>
+    cut.push([(l+r)/2,(a+b)/2,(start+end)/2,r-l,b-a,end-start,...color]));
+ }
+ return cut;
 }
 
 export function architecture(THREE,plan,coarse=false) {

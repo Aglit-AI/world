@@ -38,7 +38,7 @@ export function balance(sk,p,dt,move) {
   s.submerged=!!sea;
   const pace=walking?clamp(move||0,0,1):0;
   if (reset) {
-    s.speed=pace;s.bank=s.pitch=0;s.yaw=root.rotation.y;
+    s.supportDrop=null;s.speed=pace;s.bank=s.pitch=0;s.yaw=root.rotation.y;
     for (const f of s.feet) {f.locked=false;f.dy=f.tilt=0}
   }
   const turn=root.rotation.y-s.yaw;
@@ -120,6 +120,11 @@ export function groundFeet(sk,p,dt,s,solve) {
       ankle.z+dz*.43,Math.atan2(dx,dz),.118*weight*s.scale,.204*weight*s.scale,pitch);
   }
   drop=Math.min(drop,.19*sk.hipH);
+  // Toe-off releases the trailing foot lock in a single frame. Let the
+  // pelvis rise out of that correction over several frames instead.
+  if (s.walking && !s.turning && s.supportDrop != null)
+    drop=Math.max(drop,ease(s.supportDrop,drop,30,dt));
+  s.supportDrop=s.walking?drop:null;
   p.hy-=drop/sk.hipH;
   for (let i=0;i<P.length;i++) P[i].y-=drop;
   ahead.set(0,0,1).applyQuaternion(W[0]).setY(0).normalize();

@@ -105,7 +105,7 @@ function visit(rim,world,local,yaw,rear){
   const pieces=[],blocks=[],panes=[],seats=[],lamps=[],rails=[]
   const put=(x,z,y,w,d,h,col,a=0)=>pieces.push({x,z,y,w,d,h,col,a})
   function sheet(code,y){
-    return {building:id,id:code,floorLabel:code==='0'?'Térreo':'Patamar',revision:7,estimated:true,partial:true,y,
+    return {building:id,id:code,floorLabel:code==='0'?'Térreo':'Patamar',revision:8,estimated:true,partial:true,y,
       source,rooms:[],features:[],doors:[],links:[],footprints:[],furniture:[],mapOrigin:'generated-collision'}
   }
   const g=sheet('0',0),f=sheet('1',rise),plans=[g,f]
@@ -181,8 +181,8 @@ function visit(rim,world,local,yaw,rear){
     put(x,z,.13,w+.01,d+.01,.06,metal)
   }
   desk(0,-9,4.4,1.35,1.05)
-  wall(0,back,2*side,.24,14)
-  put(0,back/2,-.152,2*side,-back,.28,stone)
+
+  put(0,rear/2,-.152,2*side,-rear,.28,stone)
   put(0,(back+top)/2,rise-.18,2*axis+sw,top-back,.36,white)
   fixed(0,(back+top)/2,rise-.18,2*axis+sw,top-back,.36,null,true)
   // One contact up to the top of the metal cap at the viewing edge.
@@ -305,14 +305,276 @@ function visit(rim,world,local,yaw,rear){
   f.features.push({id:sphereId+'-patamar',name:'Esfera · vista do patamar',kind:'service',x:0,z:overlookZ,to:[]})
   g.features.push({id:sphereId,name:'Esfera · observação',kind:'service',x:0,z:standZ,to:[]})
   for(const k of signs)lamps.push([k*axis,rise+3.6,top-2.4])
-  // Close the unsurveyed rear volume well behind the visitor circuit.
-  for(const k of signs)wall(k*side,(rear+back)/2,.24,back-rear,14)
-  wall(0,rear,2*side,.26,14)
+  // UNIPAR fig. section p45, sea datum 2.70. Keep the existing viewing
+  // platform and make up the remaining 1.12 m in seven short rises.
+  const show=5.92,lip=back-7*run,cz=-59,rx=7.13,rz=10.245
+  const mezz=sheet('M',2.92),expo=sheet('2',show),tech=sheet('T',9.86)
+  mezz.floorLabel='Mezanino';expo.floorLabel='Exposição principal';tech.floorLabel='Galerias técnicas'
+  plans.push(mezz,expo,tech)
+  const zone=(L,name,x,z,w,d,kind='room')=>L.rooms.push({name,x,z,w,d,kind})
+  function rect(L,x,z,w,d,kind='partition'){
+    L.footprints.push({kind,points:[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>[x+a*w/2,z+b*d/2])})
+  }
+  function screen(L,x,z,w,d,h,col=white){
+    fixed(x,z,L.y+h/2,w,d,h,col);rect(L,x,z,w,d)
+  }
+  function casework(L,x,z,w,d,h,col){
+    fixed(x,z,L.y+h/2,w,d,h,null)
+    put(x,z,L.y+h/2-.03,w,d,h-.06,col)
+    put(x,z,L.y+h-.03,w,.98*d,.06,metal)
+    L.furniture.push([x,z,w,d])
+  }
+  function slabAt(L,x0,x1,z0,z1){
+    if(x1<=x0||z1<=z0)return
+    fixed((x0+x1)/2,(z0+z1)/2,L.y-.13,x1-x0,z1-z0,.26,stone,true)
+  }
+  function cross(L,z,gap,h,extent=side){
+    for(const k of signs)screen(L,k*(extent+gap)/2,z,extent-gap,.18,h)
+    L.doors.push([0,z,2*gap,0])
+  }
+  cross(g,back,2.4,4.36)
+  cross(f,back,2.1,8.9)
+
+  for(const k of signs){
+    screen(f,k*2.17,(lip+back)/2,.14,back-lip,1.92,metal)
+
+    screen(expo,k*5.92,lip,7.64,.14,1.15)
+    screen(expo,k*11.85,lip,4.3,.14,1.15)
+  }
+  for(let i=0;i<7;i++){
+    const z=back-(i+.5)*run,y=rise+(i+1)*.16
+    fixed(0,z,y-.15,4.2,run,.30,stone,true)
+    put(0,z+run/2-.025,y+.004,4.2,.05,.008,metal)
+    rect(f,0,z,4.2,run,'step')
+  }
+  for(const L of [f,expo]){
+    const up=L===f
+    L.features.push({id:'cosmos-flight-'+L.id,connectionId:id+'-cosmos',kind:'stairs',x:0,
+      z:up?back+.7:lip-.7,name:up?'Cosmos':'Átrio',to:[up?'2':'1']})
+  }
+  expo.doors.push([0,lip,4.2,0])
+  // Two service wings around the public spine. Keep crossing points flush.
+  zone(g,'Foyer',-14,-52,28,13)
+  g.rooms.at(-1).visitRings=[[[-14,-39],[14,-39],[14,-42],[6,-42],[6,-50],[14,-50],[14,-52],[-14,-52],[-14,-50],[-6,-50],[-6,-42],[-14,-42]]]
+  g.rooms.at(-1).labelAt=[0,-47]
+  for(const k of signs){
+    zone(g,k<0?'Produção':'Sanitários',k<0?-14:6,-50,8,8)
+    for(const z of [-50,-42])screen(g,k*10,z,8,.16,5.66)
+    for(const z of [-48.55,-43.45])screen(g,k*6,z,.16,2.9,5.66)
+    g.doors.push([k*6,-46,0,2.2])
+    casework(g,k*12,-46,1,4,1,wood)
+    if(k>0){
+      g.features.push({id:id+'-wc',kind:'restroom',name:'Sanitários',x:8,z:-46,to:[]})
+      for(const j of [-1,1]){
+        casework(g,9,-46+j*2.9,.62,.85,.49,white)
+        screen(g,10,-46+j*2.9,.1,2.1,2.1,stone)
+      }
+    }
+  }
+  const stages=[['Auditório',-77],['Exposição temporária',-108],['Oficinas',-128],
+    ['Laboratório',-146],['Restaurante',rear]]
+  let edge=-52
+  for(const [label,end] of stages){
+    cross(g,edge,2,5.66)
+    zone(g,label,-14,end,28,edge-end)
+    for(const k of signs){
+      if(label==='Auditório'||label==='Restaurante'){
+        if(label==='Auditório'){
+          casework(g,k*5,-74.6,5.8,2,.4,wood)
+          put(k*5,-76.79,3,5.8,.07,3.6,'#233846')
+        }
+        for(let j=0;j<4;j++){
+          const x=k*5,z=edge-4-j*3.45
+          seats.push([x,z,Math.PI])
+          if(label==='Restaurante')casework(g,x,z-1.8,2.48,.76,.78,wood)
+          casework(g,x,z,2.78,.64,.52,wood)
+        }
+      }
+      casework(g,k*(label==='Restaurante'?9:7),(edge+end)/2,1.35,7,1.06,wood)
+      lamps.push([k*4,edge===-77?2.56:5.34,(edge+end)/2])
+    }
+    edge=end
+  }
+  // Separate shaft cuts through all occupied plates, front of car faces +z.
+  const lifts=signs.map(k=>({x:k*11.55,z:-88,stops:[g,mezz,expo,tech]}))
+  for(const L of [mezz,expo,tech]){
+    const start=L===expo?lip:-80,end=L===expo?rear:-99
+    slabAt(L,-side,side,-86.7,start);slabAt(L,-side,side,end,-89.3)
+    for(const [a,b] of [[-14,-12.85],[-10.25,10.25],[12.85,14]])slabAt(L,a,b,-89.3,-86.7)
+    if(L!==expo){
+      // Transverse service galleries in the interval before Terra.
+      zone(L,L===mezz?'Administração':'Manutenção',-14,-93,28,13)
+      zone(L,L===mezz?'Sala de reunião':'Equipamentos',-14,end,28,6)
+      cross(L,-93,1.24,L===mezz?2.74:4.14)
+      for(const k of signs)casework(L,k*5,-96,4,1.35,L===mezz?.85:2.14,L===mezz?wood:metal)
+      for(const z of [start,end])screen(L,0,z,28,.15,1.24,metal)
+      for(const k of signs)casework(L,k*6,-84,3,.9,1.1,wood)
+    }
+  }
+  // MDA archive 1279. Two opposing openings in the 14.26 x 20.49 m ovoid.
+  const dark='#171927',ice='#71c4df',exhibits=[],cubeList=[]
+  function marker(label,x,z,text){
+    const code='mda-ex-'+exhibits.length
+    expo.features.push({id:code,kind:'service',name:label,x,z,to:[]})
+    exhibits.push({code,label,x,z,text})
+  }
+  for(let i=0;i<48;i++){
+    if((i+2)%24<4)continue
+    const a=i*Math.PI/24,b=a+Math.PI/24
+    const x=rx*Math.sin(a),z=cz+rz*Math.cos(a),u=rx*Math.sin(b),v=cz+rz*Math.cos(b)
+    const angle=Math.atan2(z-v,u-x),w=Math.hypot(x-u,z-v)
+    put((x+u)/2,(z+v)/2,show+1.5,w,.16,3,dark,angle)
+    blocks.push({x:(x+u)/2,z:(z+v)/2,w,d:.16,y:show+1.5,h:3,a:angle})
+    expo.footprints.push({kind:'partition',points:[[x,z],[u,v],[u*.98,cz+(v-cz)*.98],[x*.98,cz+(z-cz)*.98]]})
+  }
+  for(const k of signs){
+    expo.doors.push([0,cz+k*rz*Math.cos(Math.PI/12),2*rx*Math.sin(Math.PI/12),0])
+    for(const j of [-1,1]){
+      const x=k*4.4,z=cz+j*2
+      seats.push([x,z,-k*Math.PI/2,show])
+      casework(expo,x,z,.64,2.78,.52,dark)
+    }
+  }
+  zone(expo,'Cosmos',-rx,cz-rz,2*rx,2*rz)
+  expo.rooms.at(-1).visitRings=[Array.from({length:48},(_,i)=>[rx*Math.sin(i*Math.PI/24),cz+rz*Math.cos(i*Math.PI/24)])]
+  marker('Portal Cósmico',0,cz,'O ferro do nosso sangue e o cálcio dos ossos nasceram em estrelas. Olhe para a cúpula e procure os pontos de luz.')
+  for(const k of signs)for(let j=0;j<3;j++){
+    const x=k*(3+j*2.7)
+    casework(expo,x,-75,.72,.72,1.45,dark)
+    put(x,-74.63,show+1.1,.58,.018,.55,ice)
+  }
+  zone(expo,'Horizontes Cósmicos',-10,-79,20,9)
+  for(const [i,title] of ['Matéria','Vida','Pensamento'].entries()){
+    const z=-105-i*11
+    cubeList.push(z)
+    zone(expo,title,-3.5,z-3.5,7,7)
+    for(const k of signs){
+      screen(expo,k*3.44,z,.12,7,7,dark)
+      for(const j of signs)screen(expo,j*2.45,z+k*3.44,1.86,.12,7,dark)
+      expo.doors.push([0,z+k*3.44,3.04,0])
+    }
+    fixed(0,z,show+6.94,6.76,6.76,.12,dark)
+    marker(title,0,z,['A água muda de estado e transporta calor pelos oceanos.','Folhas, algas e bactérias transformam luz em energia química.','A linguagem permite que uma ideia viaje entre gerações.'][i])
+  }
+  // Six inward-facing displays with traversable gaps between the pairs.
+  zone(expo,'Antropoceno',-9,-151,18,17)
+  for(const k of signs)for(let j=-1;j<=1;j++){
+    const z=-142+j*5
+    screen(expo,k*5,z,1.2,3,7.8,dark)
+    put(k*4.38,z,show+4,.035,2.8,7,'#b55732')
+  }
+  marker('Antropoceno',0,-142,'O uso do solo, a produção de energia e os transportes alteram a composição da atmosfera.')
+  zone(expo,'Amanhãs',-10,-174,20,20)
+  for(const k of signs)for(let j=0;j<3;j++)casework(expo,k*4,-158-5*j,2,1.4,.94,ice)
+  zone(expo,'Nós',-10,-188,20,13)
+  marker('Nós',0,-180,'Que escolha você pode fazer hoje para mudar o futuro da sua cidade?')
+  for(const k of signs)casework(expo,k*4,-180,1.1,1.1,1.24,wood)
+  zone(expo,'Belvedere',-side,rear,2*side,-188-rear)
+  zone(expo,'Galeria',-side,rear,28,lip-rear,'hall')
+  expo.rooms.at(-1).labelAt=[0,-46]
+  for(const k of signs)for(let z=-48;z>rear;z-=12){
+    const y=z<=-80&&z>=-99?9.45:13.5
+    lamps.push([k*9,y,z])
+  }
+  for(const L of [mezz,tech])for(const k of signs)lamps.push([k*5,L.y+2.5,-90])
+  for(const k of signs){
+    wall(k*side,(rear+back)/2,.24,back-rear,14)
+    wall(k*side*.5,rear,side,.22,show)
+    fixed(k*side*.5,rear,show+3.98,side,.1,7.96,null)
+    pane(k*side*.5,rear,show+3.98,side,7.96)
+  }
+  expo.glazingLines=[[-side,rear,side,rear]]
+  for(let x=-14;x<=14;x+=2)put(x,rear,show+4,.09,.18,8,white)
+  // Stacked four-panel gates. One car and one set of walls per well.
+  for(const lift of lifts){
+    const {x,z,stops}=lift
+    lift.y=0;lift.goal=0
+    lift.gates=stops.map((L,i)=>{
+      const h=(stops[i+1]?.y??14)-L.y
+      for(const k of signs){
+        screen(L,x+k*1.25,z,.1,2.6,h,metal)
+        screen(L,x+k*.95,z+1.25,.5,.1,h,metal)
+      }
+      screen(L,x,z-1.25,2.4,.1,h,metal)
+      fixed(x,z+1.25,L.y+2.28+(h-2.28)/2,1.4,.1,h-2.28,metal)
+      L.doors.push([x,z+1.25,1.4,0])
+      const key=id+'-lift-'+x
+      L.features.push({id:key+L.id,connectionId:key,kind:'elevator',name:'Elevador',x,z,to:stops.filter(q=>q!==L).map(q=>q.id)})
+      return {y:L.y,open:i?0:1,row:[x,L.y,z+1.25,1.4,2.28,.1]}
+    })
+  }
+  function doorSpace(a,b,h,y){
+    return h<y+2.28&&h+1.98>y&&Math.hypot(Math.max(0,Math.abs(a)-.7),Math.max(0,Math.abs(b-1.25)-.05))<.47
+  }
+  function syncCar(l){
+    if(l.car)l.car.position.y=l.y
+    if(l.hit){
+      l.hit.top=base+offset.y+l.y;l.hit.lo=l.hit.top-.14
+      l.lid.lo=l.hit.top+2.24;l.lid.top=l.hit.top+2.36
+    }
+    for(const g of l.gates){
+      const low=g.y+g.open*2.28
+      g.row[1]=low;g.row[4]=2.28-1.71*g.open
+      if(g.hit){g.hit.lo=base+offset.y+low;g.hit.top=g.hit.lo+g.row[4]}
+      g.bars?.forEach((m,j)=>m.position.y=g.y+.285+.57*j+g.open*(2.28-.57*j))
+    }
+  }
+  function stageCar(l,m){
+    const [u,v]=world(l.x,l.z)
+    const solid=(d,w,r,lo,hi)=>m.store.add(m.solid(
+      u+m.offset.x+Math.sin(yaw)*d,v+m.offset.z+Math.cos(yaw)*d,w,r,yaw,
+      m.datum+lo,m.datum+hi,'smooth',{noGrip:true}))
+    return {hit:solid(0,1.2,1.2,l.y-.14,l.y),
+      lid:solid(0,1.2,1.2,l.y+2.24,l.y+2.36),
+      hits:l.gates.map(g=>solid(1.25,.7,.05,g.y+2.28*g.open,g.y+2.28+.57*g.open))}
+  }
+  function liftChoice(l){
+    const player=G.player,p=player.pos,[x,z]=local(p.x-offset.x,p.z-offset.z)
+    const a=x-l.x,b=z-l.z,h=p.y-base-offset.y
+    if(!player.grounded||player.seat||player.ride||player.climb?.on||l.goal!==l.y||Math.abs(a)>.68)return
+    const i=l.gates.findIndex(g=>Math.abs(h-g.y)<.2)
+    if(i<0)return
+    const gate=l.gates[i]
+    if(b>1.8&&b<2.85&&gate.y!==l.y)return {goal:gate.y,prompt:'Chamar elevador'}
+    if(Math.abs(b)>.65||gate.y!==l.y||gate.open!==1)return
+    const j=i===0?1:i===3?2:i+(a<0?-1:1)
+    return {goal:l.stops[j].y,prompt:(i<j?'Subir · ':'Descer · ')+l.stops[j].floorLabel,inside:true}
+  }
+  function moveCar(l,dt){
+    const p=G.player.pos,[x,z]=local(p.x-offset.x,p.z-offset.z)
+    const a=x-l.x,b=z-l.z,h=p.y-base-offset.y
+    if(l.goal!==l.y&&l.gates.some(g=>g.y===l.y&&g.open>0&&doorSpace(a,b,h,g.y))){
+      l.goal=l.y;l.rider=false
+    }
+    for(const g of l.gates){
+      if(g.y===l.y&&l.goal===l.y)g.open=Math.min(1,g.open+dt*2)
+      else if(!doorSpace(a,b,h,g.y))g.open=Math.max(0,g.open-dt*2)
+    }
+    if(l.rider&&(Math.abs(a)>1.1||Math.abs(b)>1.1||Math.abs(h-l.y)>1.6)){
+      if(l.gates.some(g=>g.open>0))l.goal=l.y
+      l.rider=false
+    }
+    if(l.gates.every(g=>!g.open)){
+      const d=l.goal-l.y
+      l.y=Math.abs(d)<=dt*2.1?l.goal:l.y+Math.sign(d)*dt*2.1
+    }
+    if(l.rider){
+      p.y=base+offset.y+l.y;G.player.vel.y=0;G.player.airTime=0
+      G.player.fallStart=p.y;G.player.grounded=true
+      if(l.y===l.goal)l.rider=false
+    }
+    syncCar(l)
+  }
+
   for(const k of signs)for(let z=-43;z>rear;z-=7){
     put(k*(side+.16),z,7,.36,.46,14,white)
     put(k*(side+.14),z,7,.04,6.4,9,metal)
   }
-  put(0,rear/2,14.1,2*side,-rear,.2,white)
+  for(const [start,end] of [[0,-46],[-72,rear]])fixed(0,(start+end)/2,14.1,2*side,start-end,.2,white)
+  for(const k of signs)fixed(k*11,-59,14.1,6,26,.2,white)
+
+
+  
   for(const [x,y,z] of lamps)put(x,z,y,.45,.45,.12,LANTERN)
   const leaves=signs.map(k=>({k,x:k*half/2}))
   let ground,offset,base,slide=0,last=0
@@ -327,6 +589,90 @@ function visit(rim,world,local,yaw,rear){
   // The suspension is on the atrium axis between the two public flights.
   // Interpret the 8.5 m catalogue height as centre height. Set the viewing
   // point back from the globe, clear of the benches, not on the floor above.
+  // Geometry is prepared before streets retires the previous group.
+  // Do not publish the candidate's transforms, controls or hardware here.
+  const pending=new WeakMap(),roofData=new WeakMap()
+  let owner,retired
+  const valid=m=>!!(m&&m.parent.parent&&m.parent.userData.climb===m.store)
+  function removeOwner(m){
+    if(owner!==m)return
+    owner=null
+    pendingEntry=null
+    resident?.release()
+    for(const l of lifts){
+      l.hit=null;l.lid=null;l.car=null
+      for(const g of l.gates){g.hit=null;g.bars=null}
+    }
+    for(const l of leaves){l.hit=null;l.group=null}
+    // Only a synchronous remove/add handoff may translate supported feet.
+    retired=m
+    queueMicrotask(()=>{if(retired===m)retired=null})
+  }
+  function support(m){
+    const player=G.player,p=player?.pos
+    if(!p||player.ride||player.climb?.on||player.seat)return
+    const [x,z]=local(p.x-m.offset.x,p.z-m.offset.z)
+    const h=p.y-m.datum
+    if(z<rear||z>0||Math.abs(x)>side)return
+    for(const l of lifts){
+      if(Math.abs(x-l.x)>=1.2||Math.abs(z-l.z)>=1.2)continue
+      if((l.rider||player.grounded)&&Math.abs(h-l.y)<.065)return {l}
+      return
+    }
+    if(!player.grounded)return
+    const y=z<back?galleryHeight(x,z,h):tread(x,z)??(deck(x,z)&&h>rise-.38?rise:0)
+    if(y!=null&&Math.abs(h-y)<.065)return {}
+    // A circle can already stand on a nosing ahead of the centre probe.
+    const r=G.player.shape?.r||.4
+    if(blocks.some(q=>q.stair&&Math.abs(h-q.y-q.h/2)<.065&&
+      Math.hypot(Math.max(0,Math.abs(x-q.x)-q.w/2),Math.max(0,Math.abs(z-q.z)-q.d/2))<=r))return {}
+  }
+  function accept(m){
+    if(!valid(m)||!m.ready||owner===m)return
+    const prev=owner||retired,supported=prev&&support(prev)
+    if(owner)removeOwner(owner)
+    retired=null
+    owner=m;ground=m.ground;offset=m.offset;base=m.base
+    heights.clear();last=performance.now()
+    if(supported){
+      const dy=m.datum-prev.datum
+      G.player.pos.y+=dy
+      G.player.fallStart+=dy
+    }
+    for(const [i,l] of lifts.entries()){
+      const rig=m.rigs[i]
+      if(!prev)l.rider=false
+      l.car=rig.car;l.hit=rig.hit;l.lid=rig.lid
+      for(const [j,g] of l.gates.entries()){
+        g.hit=rig.hits[j];g.bars=rig.bars[j]
+      }
+      syncCar(l)
+    }
+    for(const [i,l] of leaves.entries()){
+      const j=obstacles.indexOf(l.row)
+      if(j>=0)obstacles.splice(j,1)
+      l.hit=null;l.group=m.groups[i]
+    }
+    m.keepEntry=!!prev
+    pendingEntry=m
+    bindEntry()
+    for(const matrix of m.benches)addBench(m.parent,matrix,m.offset)
+    mountAtrium(m.parent,m.offset.y)
+    resident.ball=m.ball
+    if(G.player)resident.update()
+  }
+  function stage(m){
+    pending.set(m.parent,m)
+    const attach=()=>accept(m)
+    function removed(){
+      m.parent.removeEventListener('removed',removed)
+      m.parent.removeEventListener('added',attach)
+      if(pending.get(m.parent)===m)pending.delete(m.parent)
+      removeOwner(m)
+    }
+    m.parent.addEventListener('added',attach)
+    m.parent.addEventListener('removed',removed)
+  }
   let resident
   function mountAtrium(parent,offsetY){
     const [ax,az]=world(0,standZ),[gx,gz]=world(0,-10.3)
@@ -362,7 +708,7 @@ function visit(rim,world,local,yaw,rear){
     const model={height:1.69,skin:'#bd7955',hair:{style:'bun',color:'#352a2f'},
       extras:[],outfit:{style:'jacket',top:'#305372'}}
     dressStudent(hostId,'Lia','meet',model,1,{base:'F',color:'#352a2f',eye:'#42352b'})
-    const line=['Para ver a Esfera de cima, suba por qualquer uma das escadas e olhe para a entrada no centro do patamar. A loja fica à esquerda de quem entra pela praça, e a Janela fica à direita. A livraria nasceu no Jardim Botânico. Aqui você pode ler junto ao café.']
+    const line=['No patamar, siga pelos sete degraus centrais para o Cosmos. No elevador, fique à esquerda para descer e à direita para subir. Para ver a Esfera de cima, suba por qualquer uma das escadas e olhe para a entrada no centro do patamar. A loja fica à esquerda de quem entra pela praça, e a Janela fica à direita. A livraria nasceu no Jardim Botânico. Aqui você pode ler junto ao café.']
     const guide={id:hostId,name:'Lia',title:'Informações',x:gx+offset.x,z:gz+offset.z,
       yaw,model,floorBuilding:id,floorId:'0',floorY:base,services:[],line,
       talk:[{when:null,dialogue:hostId}],guideVisible:()=>state.installed&&Math.abs(G.player.pos.y-y)<1.35,
@@ -375,6 +721,32 @@ function visit(rim,world,local,yaw,rear){
         if(h.anim!==pose)h.setAnim(pose)
         h.update(dt,0)
       }}}
+    const extras=[]
+    function target(code,x,z,label,action){
+      const [a,b]=world(x,z)
+      const it={id:code,kind:'examine',radius:.35,label,x:a+offset.x,z:b+offset.z,y,enabled:false,auto:false,
+        use(){
+          if(!state.installed||!parent.visible||!parent.parent||!it.enabled||G.mode!=='play'||G.uiHold||G.dialogue.active)return false
+          return action(it,true)
+        }}
+      extras.push({it,action})
+    }
+    for(const l of lifts)target(id+'-control-'+l.x,l.x,l.z,'Elevador',(it,use)=>{
+      const c=liftChoice(l)
+      if(!c)return false
+      const [a,b]=world(l.x,l.z+(c.inside?0:1.9))
+      it.prompt=c.prompt;it.x=a+offset.x;it.z=b+offset.z;it.y=G.player.pos.y
+      if(use){l.goal=c.goal;l.rider=!!c.inside;it.enabled=false}
+      return true
+    })
+    for(const e of exhibits)target(e.code,e.x,e.z,e.label,(it,use)=>{
+      const p=G.player.pos
+      it.y=y+show;it.prompt='Examinar'
+      if(Math.abs(p.y-it.y)>.45||Math.hypot(p.x-it.x,p.z-it.z)>2||G.player.seat)return false
+      if(!use)return true
+      DIALOGUES[e.code]={indoorView:true,lines:[[e.label,e.text]]}
+      return !!G.sys.quests.startDialogue(e.code)
+    })
     state.release=()=>{
       parent.removeEventListener('removed',state.release)
       if(resident===state)resident=null
@@ -386,12 +758,20 @@ function visit(rim,world,local,yaw,rear){
       item.enabled=false
       const i=G.interactables.indexOf(item)
       if(i!==-1)G.interactables.splice(i,1)
+      for(const {it} of extras){
+        it.enabled=false
+        if(G.focus===it)G.focus=null
+        const j=G.interactables.indexOf(it)
+        if(j>=0)G.interactables.splice(j,1)
+        delete DIALOGUES[it.id]
+      }
       delete DIALOGUES[sphereId]
     }
     parent.addEventListener('removed',state.release)
     state.update=()=>{
       if(!state.ball||!parent.parent||!parent.visible||!G.sys.real){
         item.enabled=false
+        for(const {it} of extras)it.enabled=false
         return
       }
       if(!state.installed){
@@ -402,8 +782,9 @@ function visit(rim,world,local,yaw,rear){
           NPCS[hostId]=guide
           DIALOGUES[hostId]={lines:[[hostId,line[0]]]}
         }
-        G.interactables.push(item)
+        G.interactables.push(item,...extras.map(e=>e.it))
       }
+      for(const {it,action} of extras)it.enabled=action(it,false)
       const at=viewingPoint()
       item.enabled=!!at
       if(at){
@@ -416,23 +797,27 @@ function visit(rim,world,local,yaw,rear){
   }
   function followLobby(){
     tick()
-    resident?.update()
+    if(valid(owner))resident?.update()
   }
   function tick(){
+    if(!valid(owner))return
     const p=G.player?.pos,now=performance.now()
     if(!offset||!p||now-last<5)return
     const [x,z]=local(p.x-offset.x,p.z-offset.z)
     const feet=p.y-offset.y-base
+    if(pendingEntry)bindEntry()
     const open=Math.abs(x)<4&&Math.abs(z-track)<3.4&&Math.abs(feet)<2.9
     const step=Math.min(.12,(now-last)/1000)*3.8
+    for(const l of lifts)moveCar(l,Math.min(.06,(now-last)/1000))
     last=now
-    const next=Math.max(0,Math.min(1,slide+(open?step:-step)))
+    if(pendingEntry)return
+    const next=slide>1?Math.max(1,slide-step):Math.max(0,Math.min(1,slide+(open?step:-step)))
     if(next===slide)return
     // Absolute X covers both mirrored leaves from their inner to outer
     // edges over the complete step, including the pocket on opening.
-    if(feet> -1.65&&feet<entryH&&Math.abs(z-track)<.45&&
-      Math.abs(x)>=Math.min(next,slide)*travel-.41&&
-      Math.abs(x)<=Math.max(next,slide)*travel+half+.41)return
+    if(feet> -1.98&&feet<entryH&&Math.abs(z-track)<.52&&
+      Math.abs(x)>=Math.min(next,slide)*travel-.48&&
+      Math.abs(x)<=Math.max(next,slide)*travel+half+.48)return
     slide=next
     for(const l of leaves){
       l.x=l.k*(half/2+travel*slide)
@@ -443,14 +828,14 @@ function visit(rim,world,local,yaw,rear){
   // Shared finish at the glass and apron. Follow district.quad's a-c
   // diagonal on the plaza, including the final row meeting raw grade.
   const heights=new Map()
-  function corner(x,z){
-    if(z<=0)return base
+  function corner(x,z,baseY=base,terrain=ground,cache=heights){
+    if(z<=0)return baseY
     const key=z*32+x
-    if(heights.has(key))return heights.get(key)
-    const soil=ground(...world(x,z))
+    if(cache.has(key))return cache.get(key)
+    const soil=terrain(...world(x,z))
     const mix=Math.min(1,Math.max((z-1)/(apron-1),(Math.abs(x)-4)/10))
-    const y=Math.max(soil,base+(soil-base)*mix)
-    heights.set(key,y)
+    const y=Math.max(soil,baseY+(soil-baseY)*mix)
+    cache.set(key,y)
     return y
   }
   function level(x,z){
@@ -472,33 +857,82 @@ function visit(rim,world,local,yaw,rear){
     fixed(0,globeZ,globeY+dy,r*2,r*2,.5,null)
   }
   const low=blocks.filter(p=>!p.stair&&p.y-p.h/2<1.85)
-  const obstacles=blocks.filter(p=>p.z>=back-.01&&p.y-p.h/2<rise+1.65).map(p=>[p.x,p.y-p.h/2,p.z,p.w,p.h,p.d])
+  function galleryHeight(x,z,h){
+    for(const l of lifts)if(Math.abs(x-l.x)<1.2&&Math.abs(z-l.z)<1.2)return Math.abs(h-l.y)<1.2?l.y:undefined
+    if(z>lip){
+      if(h<rise-.42)return 0
+      if(Math.abs(x)<=2.1)return rise+Math.min(7,1+Math.floor((back-z)/run))*.16
+      return 0
+    }
+    if(z<=-80&&z>=-99){
+      if(h>=tech.y-.38)return tech.y
+      if(h>=show-.38)return show
+      if(h>=mezz.y-.38)return mezz.y
+    }
+    return h>=show-.38?show:0
+  }
+  const obstacles=blocks.filter(p=>p.y-p.h/2<tech.y+1.85).map(p=>[p.x,p.y-p.h/2,p.z,p.w,p.h,p.d])
+  for(const l of lifts)for(const g of l.gates)obstacles.push(g.row)
   const opened=obstacles.concat(signs.map(k=>[k*(half/2+travel),0,track,half,entryH,.08]))
-  for(const l of leaves)obstacles.push(l.row=[l.x,0,track,half,entryH,.08])
+  let pendingEntry
+  function bindEntry(){
+    if(!pendingEntry||pendingEntry!==owner||!valid(owner)||!G.player?.pos)return
+    const p=G.player.pos,[x,z]=local(p.x-offset.x,p.z-offset.z),feet=p.y-offset.y-base
+    const near=Math.abs(x)<4&&Math.abs(z)<3.4&&Math.abs(feet)<2.9
+    const free=t=>feet>=entryH||feet<=-1.98||Math.abs(z-track)>.52||
+      Math.abs(x)<travel*t-.48||Math.abs(x)>travel*t+half+.48
+    // Preserve a valid prior pose. The small extra pocket travel is only
+    // needed for a cold start straddling a jamb (x=1.45, inner edge 2.04).
+    const next=[...(pendingEntry.keepEntry?[slide]:[]),near?1:0,1,0,1.36].find(free)
+    if(next==null)return
+    slide=next
+    for(const l of leaves){
+      l.x=l.k*(half/2+travel*slide)
+      const [u,v]=world(l.x,track),y=base+offset.y
+      l.hit=pendingEntry.store.add(pendingEntry.solid(u+offset.x,v+offset.z,half/2,.04,yaw,y,y+entryH,
+        'smooth',{sweepRadius:3.6,noGrip:true}))
+      obstacles.push(l.row=[l.x,0,track,half,entryH,.08])
+      if(l.group)l.group.visible=true
+      sync(l)
+    }
+    pendingEntry=null
+  }
   const reviewObstacles=()=>leaves.every(l=>l.hit&&l.group)?opened:obstacles
-  const corners=signs.flatMap(k=>[world(k*side,0),world(k*side,back)])
+  const corners=signs.flatMap(k=>[world(k*side,0),world(k*side,rear)])
   const xs=corners.map(p=>p[0]),zs=corners.map(p=>p[1])
   const floorMapBounds={minX:Math.min(...xs),maxX:Math.max(...xs),minZ:Math.min(...zs),maxZ:Math.max(...zs)}
   return {id,door,entryId:door.id,approach:11,pitch:-.045,floorMapBounds,
-    wall(){},roof(){return true},splitContact:()=>true,tickEntry:followLobby,
+    wall(){},roof(b,cap){
+      const y=roofData.get(b)??b.base
+      return {clipped:true,contactBounds:{underside:y+14.18,top:y+18},height(px,pz){
+        const [x,z]=local(px,pz)
+        let span=0
+        for(let j=0;j<rim.length;j++){
+          const [a,t]=rim[j],[u,v]=rim[(j+1)%rim.length]
+          if(t!==v&&(t-z)*(v-z)<=0)span=Math.max(span,Math.abs(a+(u-a)*(z-t)/(v-t)))
+        }
+        const ridge=18-3.6*Math.max(0,z/75,(rear-z)/45)
+        return y+ridge+(14.25-ridge)*Math.min(1,Math.abs(x)/Math.max(.01,span))
+      }}
+    },splitContact:()=>true,tickEntry:followLobby,
     components:[{id:sphereId,glass:false,lightSource:true,light:{kind:'lamp',position:[0,globeY-1.95,globeZ],floorId:'0',color:'#77c6ff',control:'always',groupId:id}},{id:'maua-glass',glass:true,lightSource:false},...lamps.map((position,i)=>({
-      id:'lamp-'+i,glass:false,lightSource:true,light:{kind:'lamp',position,floorId:position[2]<top?'1':'0',
+      id:'lamp-'+i,glass:false,lightSource:true,light:{kind:'lamp',position,floorId:position[1]>9.86&&position[2]>=-99&&position[2]<=-80?'T':position[1]>=show?'2':position[1]>rise&&position[2]<top?'1':position[2]>=-99&&position[2]<=-80&&position[1]>2.92?'M':'0',
         color:'#fff1da',control:'always',groupId:id}}))],
     paved(px,pz,pad=0){
       const [x,z]=local(px,pz)
-      return Math.abs(x)<=side+pad&&z>=back-pad&&z<=apron+pad
+      return Math.abs(x)<=side+pad&&z>=rear-pad&&z<=apron+pad
     },
     blockedAt(px,pz){
       const [x,z]=local(px,pz)
       tick()
-      return (z<back&&z>=rear&&Math.abs(x)<=side)||
+      return lifts.some(l=>Math.abs(x-l.x)<.7&&Math.abs(z-l.z-1.25)<.05&&l.gates[0].open<.84)||
         low.some(p=>Math.abs(x-p.x)<=p.w/2&&Math.abs(z-p.z)<=p.d/2)||
-        leaves.some(l=>Math.abs(x-l.x)<=half/2&&Math.abs(z-track)<=.04)
+        leaves.some(l=>l.hit&&Math.abs(x-l.x)<=half/2&&Math.abs(z-track)<=.04)
     },
     walkAt(px,pz){
-      if(base==null)return
+      if(base==null||!valid(owner))return
       const [x,z]=local(px,pz)
-      if(Math.abs(x)>side||z<back||z>apron)return
+      if(Math.abs(x)>side||z<rear||z>apron)return
       tick()
       // Solid risers have no lower passage. Two treads per frame used to
       // drop the walker to grade when the old .22 height gate failed.
@@ -506,14 +940,25 @@ function visit(rim,world,local,yaw,rear){
       const h=tread(x,z)
       if(h!=null)return base+h
       const p=G.player?.pos
+      if(z<back){const h=galleryHeight(x,z,p&&offset&&Math.hypot(px+offset.x-p.x,pz+offset.z-p.z)<1.2?p.y-offset.y-base:0);return h==null?undefined:base+h}
       if(deck(x,z)&&p&&offset&&p.y-offset.y-base>=rise-.38&&
         Math.hypot(px+offset.x-p.x,pz+offset.z-p.z)<1.2)return base+rise
       return level(x,z)
     },
     mapAt(px,pz,y){
-      if(base==null)return
+      if(base==null||!valid(owner))return
       const [x,z]=local(px,pz),feet=y+ground(ox,oz)-base
-      if(z>=0||z<back||Math.abs(x)>side||feet<-.32||feet>rise+2.6)return
+      if(z>=0||z<rear||Math.abs(x)>side||feet<-.32||feet>tech.y+3)return
+      if(z<back){
+        const inCar=lifts.some(l=>Math.abs(x-l.x)<1.2&&Math.abs(z-l.z)<1.2)
+        const L=inCar?lifts[0].stops.reduce((a,b)=>Math.abs(feet-b.y)<Math.abs(feet-a.y)?b:a):
+          feet>=tech.y-.2&&z<=-80&&z>=-99?tech:feet>=show-.11?expo:feet>=rise-.2&&z>lip?f:
+          feet>=mezz.y-.2&&z<=-80&&z>=-99?mezz:g
+        const room=L.rooms.find(r=>x>=r.x&&x<=r.x+r.w&&z>=r.z&&z<=r.z+r.d&&
+          (r.name!=='Cosmos'||(x/rx)**2+((z-cz)/rz)**2<=1))
+        return {name,plans,id:L.id,x,z,planAngle:-yaw,obstacles,reviewObstacles,outline:true,
+          room:inCar?'Elevador':L===f?'Escada':L===g&&z<=-42&&z>=-50&&Math.abs(x)>6?(x<0?'Produção':'Sanitários'):room?.name||L.floorLabel}
+      }
       const h=tread(x,z)
       if(h!=null&&Math.abs(feet-h)>.6)return
       const plan=deck(x,z)&&feet>=rise-.2?f:g
@@ -524,32 +969,46 @@ function visit(rim,world,local,yaw,rear){
       return {name,plans,id:plan.id,x,z,room:h!=null?'Escada':room.name,planAngle:-yaw,obstacles,reviewObstacles,outline:true}
     },
     interior(b,ctx){
-      ground=ctx.ground;offset=ctx.offset
+      const ground=ctx.ground,offset=ctx.offset&&{x:ctx.offset.x,y:ctx.offset.y,z:ctx.offset.z}
       let high=ground(ox,oz)
       for(let i=-7;i<=7;i++)for(let j=0;j<=20;j++){
         const h=ground(...world(i*2,back*j/20))
         if(Number.isFinite(h))high=Math.max(h,high)
       }
       for(let i=-4;i<=4;i++)high=Math.max(high,ground(...world(i,1)))
-      heights.clear()
-      base=high+.09
+      const rows=Math.ceil((back-rear)/2)
+      for(let i=-7;i<=7;i++)for(let j=1;j<=rows;j++){
+        const h=ground(...world(2*i,back+(rear-back)*j/rows))
+        if(Number.isFinite(h))high=Math.max(high,h)
+      }
+      const base=high+.09
+      roofData.set(b,base)
       if(!ctx.store)return
-      mountAtrium(ctx.parent,offset.y)
+      const m={parent:ctx.parent,offset,base,ground,datum:base+offset.y,store:ctx.store,solid:ctx.solid,groups:[],rigs:[],benches:[]}
+      stage(m)
+      m.rigs=lifts.map(l=>stageCar(l,m))
+      // Sphere-section roof, same local radii and spring as the dome mesh.
+      const [dx,dz]=world(0,cz),spring=base+offset.y+show+3
+      const aperture=(x,z)=>{
+        const [a,b]=local(x-offset.x,z-offset.z)
+        return (a/rx)**2+((b-cz)/rz)**2
+      }
+      ctx.store.add(ctx.solid(dx+offset.x,dz+offset.z,rz,rz,yaw,spring-.16,spring+7.96,'roof',{
+        footprint:(x,z)=>aperture(x,z)<=1,
+        sampleTop:(x,z)=>spring+7.96*Math.sqrt(Math.max(0,1-aperture(x,z)))
+      }))
       for(const p of blocks){
         const [u,v]=world(p.x,p.z),y=base+offset.y+p.y
-        ctx.store.add(ctx.solid(u+offset.x,v+offset.z,p.w/2,p.d/2,yaw,
+        ctx.store.add(ctx.solid(u+offset.x,v+offset.z,p.w/2,p.d/2,yaw+(p.a||0),
           y-p.h/2,y+p.h/2,p.stair?'smooth':'wall',p.stair?{stair:true,noGrip:true}:null))
       }
-      for(const l of leaves){
-        const [u,v]=world(l.k*half/2,track),y=base+offset.y
-        l.hit=ctx.store.add(ctx.solid(u+offset.x,v+offset.z,half/2,.04,yaw,y,y+entryH,
-          'smooth',{sweepRadius:2.5,noGrip:true}))
-        sync(l)
-      }
+      // Dynamic references are published only on verified scene attachment.
     },
     drawElevation(b,{i,box,quad,T,parent}){
       if(i!==0)return true
-      const y0=base??b.base
+      const m=pending.get(parent)
+      const y0=m?.base??roofData.get(b)??b.base,cache=new Map()
+      const offset=m?.offset,ground=m?.ground
       b.doors.push({...door,y:y0})
       for(const p of pieces){
         const [u,v]=world(p.x,p.z)
@@ -559,10 +1018,14 @@ function visit(rim,world,local,yaw,rear){
         const [u,v]=world(x,z)
         return [u,y0+y,v]
       }
-      const tile=(x,z)=>pt(x,ground?corner(x,z)-y0:0,z)
-      for(let i=-side;i<side;i++)for(let j=back;j<apron;j++){
+      const tile=(x,z)=>pt(x,ground?corner(x,z,y0,ground,cache)-y0:0,z)
+      for(let i=-side;i<side;i++)for(let j=Math.ceil(rear);j<apron;j++){
         const col=j<0?((i+j)%2?'#eeeae1':'#ebe6dd'):((i+j)%2?'#bbb7ae':'#b5b2ab')
         quad(tile(i,j),tile(i,j+1),tile(i+1,j+1),tile(i+1,j),col)
+      }
+      for(let i=-side;i<side;i++){
+        const j=Math.ceil(rear)
+        if(j>rear)quad(tile(i,rear),tile(i,j),tile(i+1,j),tile(i+1,rear),stone)
       }
       // Taper measured along the two OSM edges. Ridge is lifted above the hall.
       const levels=[...new Set(rim.map(p=>p[1]))].sort((a,b)=>a-b)
@@ -619,8 +1082,9 @@ function visit(rim,world,local,yaw,rear){
       fascia.scale.set(5.6,.7,1)
       root.add(fascia)
       for(const l of leaves){
-        const group=l.group=new T.Group()
-        group.position.set(l.x,0,track);root.add(group)
+        const group=new T.Group()
+        if(m)m.groups.push(group)
+        group.visible=!m;group.position.set(l.x,0,track);root.add(group)
         panel(group,0,1.5,0,half-.07,2.9)
         for(const k of signs){
           for(const [x,y,w,h] of [[k*(half-.035)/2,1.5,.035,3],[0,1.5+k*1.475,half,.05]]){
@@ -629,13 +1093,68 @@ function visit(rim,world,local,yaw,rear){
           }
         }
       }
+      // Original point field and luminous wall studies. No museum film.
+      const darkSkin=new T.MeshStandardMaterial({color:0x18172a,roughness:.41,side:T.DoubleSide})
+      const dome=new T.Mesh(new T.SphereGeometry(1,64,24,0,2*Math.PI,0,Math.PI/2),darkSkin)
+      dome.scale.set(rx,7.96,rz);dome.position.set(0,show+3,cz);root.add(dome)
+      const dots=[]
+      for(let i=0;i<1800;i++){
+        const a=i*2.399963,h=((i*617)%1801)/1801,r=Math.sqrt(1-h*h)
+        dots.push((rx-.11)*r*Math.cos(a),show+3+(7.96-.13)*h,cz+(rz-.11)*r*Math.sin(a))
+      }
+      const stars=new T.BufferGeometry()
+      stars.setAttribute('position',new T.Float32BufferAttribute(dots,3))
+      root.add(new T.Points(stars,new T.PointsMaterial({size:.046,color:0xaadaff})))
+      for(const [z,h,col] of [[cz,show+3,0x6889ff],[-116,show+4,0x86dba1],[-142,show+4,0xff9764]]){
+        const accent=new T.PointLight(col,32,10,2)
+        accent.position.set(0,h,z);root.add(accent)
+      }
+      const glow=new T.MeshBasicMaterial({color:0x9adaff})
+      for(let i=0;i<9;i++){
+        const a=i*Math.PI*2/9
+        const lens=new T.Mesh(cube,glow)
+        lens.scale.set(.26,.11,.22);lens.position.set(5.9*Math.cos(a),show+3.3,cz+8.7*Math.sin(a));root.add(lens)
+      }
+      for(const [i,z] of cubeList.entries()){
+        const canvas=document.createElement('canvas')
+        canvas.width=canvas.height=512
+        const c=canvas.getContext('2d')
+        c.fillStyle='#151b28';c.fillRect(0,0,512,512)
+        for(let j=0;j<64;j++){
+          const x=j%8*64,v=Math.floor(j/8)*64
+          c.fillStyle='hsl('+(185-65*i+Math.sin(j*2)*19)+',55%,'+(30+j*31%38)+'%)'
+          c.fillRect(x+2,v+2,60,60)
+          c.strokeStyle='#ffffff86';c.beginPath()
+          for(let k=0;k<18;k++)c.lineTo(x+4+3*k,v+32+20*Math.sin(j+k*(i+1)*.3))
+          c.stroke()
+        }
+        const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace
+        const skin=new T.MeshBasicMaterial({map,side:T.DoubleSide})
+        for(const k of signs)for(const r of [3.369,3.511]){
+          const m=new T.Mesh(plane,skin);m.rotation.y=Math.PI/2
+          m.position.set(k*r,show+3.45,z);m.scale.set(6.73,6.73,1);root.add(m)
+        }
+      }
+      for(const [index,l] of lifts.entries()){
+        const rig=m?.rigs[index]??{}
+        const car=rig.car=new T.Group()
+        car.position.set(l.x,l.y,l.z);root.add(car)
+        for(const [h,d] of [[-.07,.14],[2.3,.12]]){
+          const m=new T.Mesh(cube,frame);m.scale.set(2.4,d,2.4);m.position.y=h;car.add(m)
+        }
+        rig.bars=l.gates.map(g=>Array.from({length:4},(_,i)=>{
+          const bar=new T.Mesh(cube,trim)
+          bar.scale.set(1.4,.57,.02);bar.position.set(l.x,g.y+.285+.57*i+g.open*(2.28-.57*i),l.z+1.25+(i-1.5)*.023);root.add(bar)
+          return bar
+        }))
+      }
       // Single 4 m LED surface and three taut support cables to the ceiling.
       const globe=new T.Mesh(new T.SphereGeometry(2,64,40),
         new T.MeshBasicMaterial({map:earthScreen(T),toneMapped:false}))
       globe.name=sphereId
       globe.position.set(0,globeY,globeZ)
       root.add(globe)
-      if(resident?.parent===parent)resident.ball=globe
+      if(m)m.ball=globe
       const ribs=rails.slice(),fanOutline=new T.Shape()
       fanOutline.moveTo(-fan,14)
       let lastArc
@@ -677,15 +1196,16 @@ function visit(rim,world,local,yaw,rear){
         })
         root.add(mesh)
       }
-      if(offset)for(const [x,z,a] of seats){
+      if(offset)for(const [x,z,a,h=0] of seats){
         const [u,v]=world(x,z)
-        addBench(parent,new T.Matrix4().makeRotationY(yaw+a).setPosition(u,y0,v),offset)
+        m.benches.push(new T.Matrix4().makeRotationY(yaw+a).setPosition(u,y0+h,v))
       }
       for(const [x,y,z] of lamps){
-        if(y>10&&!(x===3&&z===-11||x===-3&&z===-32))continue
+        if(z<back||y>10&&!(x===3&&z===-11||x===-3&&z===-32))continue
         const light=new T.PointLight(0xfff1da,y>6?95:20,y>6?18:8,2)
         light.position.set(x,y-.085,z);root.add(light)
       }
+      if(m){m.ready=true;accept(m)}
       return true
     }
   }

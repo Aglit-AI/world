@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {teaGarden,pagodaPlaza,gardenCanopy} from './teaGarden.js';
 import {sculpture,reliefFinish} from './artGeometry.js';
 
 // Sculptural studies in World metres. See fogbeltArt for artwork, artist,
@@ -13,8 +14,11 @@ const vec=p=>new T.Vector3(...p);
 
 // One indexed mesh per work. A shared local frame keeps rotated details,
 // ground contacts and the world collision shapes on the same axes.
-export function fogbelt({id,x,z,work},ground,{parent},store,offset){
-  const {base,vertices,rgb,indices,frame,grade,contact,post,shape,face,grid,block,oval,beam,disk,tube,hoop,path}=sculpture(x,z,ground,store,offset);
+fogbelt.pagodaPlaza=pagodaPlaza;
+fogbelt.gardenCanopy=gardenCanopy;
+export function fogbelt({id,x,z,work,outlineOnly},ground,{parent,addBench},store,offset){
+  const kit=sculpture(x,z,ground,store,offset);
+  const {base,vertices,rgb,indices,frame,grade,contact,post,shape,face,grid,block,oval,beam,disk,tube,hoop,path}=kit;
   const sides=[-1,1],iron='#45515a';
   const cream='#e1d4ba',grey='#92908b';
   const graphite='#35383b';
@@ -729,6 +733,8 @@ export function fogbelt({id,x,z,work},ground,{parent},store,offset){
       break;
     }
     case 'fogbelt-4110675636':{
+      // Show only the original bronze in the journal miniature.
+      if(store||outlineOnly)teaGarden(kit,outlineOnly,store&&parent&&offset?{parent,offset,x,z,addBench,id}:null);
       // SFAC 1948.1. The inventory separates the granite, lotus throne
       // and figure. The three sections overlap 1/2 inch at the seat.
       // https://kiosk.sfartscommission.org/Media/images/1948.1_overall.jpg

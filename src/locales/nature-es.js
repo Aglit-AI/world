@@ -1,4 +1,5 @@
 export default {
+  "nature.amazonReports": "Registros en un radio de {radius} km de {name} · iNaturalist {inat} · GBIF {gbif}. Las fuentes pueden coincidir.",
   "journal.undiscovered": "Por descubrir",
   "discovery.pages": "Páginas de especies",
   "discovery.prev": "Página anterior",

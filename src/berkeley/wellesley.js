@@ -336,8 +336,12 @@ function sliderPlan(f,track){
 function localizeWang(f){
  f=sliderPlan(f,terraceTrack);
  const keys=['wang.exit','wang.counter','wang.seats'];
- return frontageView({...f,revision:9,furniture:[...wangFurniture,...windowChairs],floorLabel:t('wang.ground',f.floorLabel),
-   features:f.features.map((p,i)=>({...p,name:t(keys[i],p.name)}))},wangPanes);
+ // Guide to the standing side of the first stool, never to its solid.
+ const [x,z]=barSeats[0],id='wang-west-bar-seat';
+ const features=f.features.filter(p=>p.id!==id).map((p,i)=>keys[i]?{...p,name:t(keys[i],p.name)}:p);
+ features.push({id,kind:'service',name:t('wang.barSeat','Bar seating'),x,z:z+1,to:[]});
+ return frontageView({...f,revision:10,furniture:[...wangFurniture,...windowChairs],floorLabel:t('wang.ground',f.floorLabel),
+   features},wangPanes);
 }
 const wangPlans=wangSource.filter(f=>f.id==='1').map(localizeWang);
 // Level 2 is entered independently from the north sidewalk. The bridge
@@ -599,13 +603,31 @@ function wangConnection618({at,local,yaw,floor,datum,pubX,pubZ,ring,holes,ground
   [1,'Pub entrance',[hi,lo,[-17,-49],[-20,-49]]]
  ];
  const valid=(a,c)=>{const [x,z]=at(a,c);return contains(ring,x,z)&&!holes.some(r=>contains(r,x,z))};
- for(const [,,poly] of cells){
+ // MSME Terrace 03/05 and College Road 13. Keep the entire
+ // installed 619 link intact if a new bay fails the footprint check.
+ function fits([,,poly]){
    for(let i=0;i<4;i++){
      const [a,c]=poly[i],[b,d]=poly[(i+1)%4];
-     for(let j=0;j<=32;j++)if(!valid(a+(b-a)*j/32,c+(d-c)*j/32))return;
+     for(let j=0;j<=32;j++)if(!valid(a+(b-a)*j/32,c+(d-c)*j/32))return false;
    }
-   if(holes.some(h=>h.some(p=>contains(poly,...local(...p)))))return;
+   return !holes.some(h=>h.some(p=>contains(poly,...local(...p))));
  }
+ if(!cells.every(fits))return;
+ const additions=[
+   [1,'Café passage',rect(-34,-20,-39,-35)],
+   [1,'Catering kitchen',rect(-28,-20,-43.8,-39)],
+   [1,'Pantry',rect(-31,-28,-43.8,-39)],
+   [1,'Café Hoop',rect(-42,-34,-39,-34)],
+   [1,'Restroom',rect(-35,-31,-42.8,-39)],
+   [2,'Emporium',rect(-16.4,-6,-29,-21.18)]
+ ];
+ const wing=additions.every(fits);
+ if(wing)cells.push(...additions);
+ const furniture=[],seats=[];
+ // [level, center, span] in the same common frame as the 619 stairs.
+ const entries=wing?[[1,-24,-35,2,0],[1,-22,-39,1.8,0],
+   [1,-28,-41.35,0,1.6],[1,-34,-37,0,1.8],[1,-32.25,-39,1.5,0],
+   [2,-16.4,-22.65,0,1.7]]:[];
  const walls=[],parts=[],boxes=[],lamps=[];
  function box(a,c,w,d,y,h,color,key,finish='wood',rot=0){
    parts.push({s:a,d:c,w,t:d,y:y+h/2,h,c:color,key,finish,angle:rot});
@@ -627,12 +649,75 @@ function wangConnection618({at,local,yaw,floor,datum,pubX,pubZ,ring,holes,ground
  for(const e of [
   [-16.49,-13.32,-16.49,-18.4],[-16.4,-18.4,-20,-18.4],
   [-20,-18.4,-20,-21],[-20,-21,-31,-21],[-31,-21,-31,-28],
-  [-16.4,-21,-16.4,-24],[-16.4,-24,-28,-24],[-28,-24,-28,-30],
+  ...(!wing?[[-16.4,-21,-16.4,-24]]:[[-16.4,-21,-16.4,-21.8],[-16.4,-23.5,-16.4,-29]]),[-16.4,-24,-28,-24],[-28,-24,-28,-30],
   [-28,-30,-31,-30],[-31,-28,-37.4,-28],[-37.4,-28,-37.4,-34],
-  [-37.4,-34,-31,-34],[-31,-34,-31,-35],[-31,-35,-20,-35],
+  [-37.4,-34,-31,-34],[-31,-34,-31,-35],...(!wing?[[-31,-35,-20,-35]]:[[-31,-35,-25,-35],[-23,-35,-20,-35]]),
   [-20,-35,-20,-49],[-20,-49,...hi],[-17,-49,...lo],
   [-17,-49,-17,-31],[-17,-31,-31,-31],[-31,-31,-31,-32]
  ])wall(...e);
+ if(wing){
+   for(const e of [
+     [-34,-35,-31,-35],[-34,-34,-34,-36.1],[-34,-37.9,-34,-39],
+     [-42,-34,-37.4,-34],[-42,-34,-42,-39],[-42,-39,-33,-39],
+     [-31.5,-39,-22.9,-39],[-21.1,-39,-20,-39],
+     [-35,-39,-35,-42.8],[-35,-42.8,-31,-42.8],[-31,-39,-31,-43.8],
+     [-31,-43.8,-20,-43.8],[-28,-39,-28,-40.55],[-28,-42.15,-28,-43.8],
+     [-16.4,-29,-6,-29],[-6,-29,-6,-21.18],
+     // Offset privacy screen. No moving leaf crosses the wash area.
+     [-35,-40.55,-33,-40.55]
+   ])wall(...e);
+   for(const [n,x,z,w,d] of entries){
+     const low=(n===1?datum:floor)+2.4,top=n===1?datum+terraceClear:cap;
+     box(x,z,w||.12,d||.12,low,top-low,'#684934','cased-head');
+     hit(x,z,w||.12,d||.12,low,top-low,0,'roof');
+   }
+   const unit=(x,z,w,d,h,key,paint,finish='wood',n=1)=>{
+     const y=n===1?datum:floor;
+     furniture.push([n,x,z,w,d,h]);
+     hit(x,z,w,d,y,h);
+     box(x,z,w,d,y,h,paint,key,finish);
+   };
+   function counter(x,z,w,d,n=1){
+     const y=n===1?datum:floor;
+     unit(x,z,w,d,.86,'case','#9c6046','wood',n);
+     
+     box(x,z,w,d,y+.86,.05,'#d6cec0','worktop','plaster');
+     for(let j=0;j<Math.floor(w/.7);j++)
+       box(x-w/2+.35+.7*j,z+d/2+.014,.24,.026,y+.69,.026,'#585b58','pull','structure');
+   }
+   counter(-24,-43.25,6.5,.78);
+   counter(-24.3,-41.3,2.45,.78);
+   for(const x of [-25.85,-24.95]){
+     box(x,-43.25,.78,.56,datum+.91,.025,'#697678','sink','structure');
+     box(x,-43.55,.055,.06,datum+.91,.32,'#b7bebf','tap','structure');
+   }
+   for(const z of [-39.45,-43.35])
+     unit(-29.5,z,2.5,.54,1.9,'pantry-rack','#92694d');
+   // The service aisle behind the counter opens at its west end.
+   counter(-39.7,-36.05,3.4,.65);
+   unit(-40,-34.43,3.15,.46,1.02,'back-bar','#695148');
+   box(-39.6,-36.05,.43,.25,datum+.91,.32,'#333e42','till','structure');
+   for(const x of [-36.1,-38.7]){
+     const z=-38.48;
+     furniture.push([1,x,z,1.54,.62,.85]);
+     hit(x,z,1.54,.62,datum,.85);
+     box(x,z,1.54,.62,datum,.32,'#7b5036','banquette');
+     box(x,z+.06,1.54,.5,datum+.32,.14,'#497370','cushion','fabric');
+     box(x,z-.25,1.54,.12,datum+.32,.53,'#3f625f','back','fabric');
+     seats.push([x,z+.06]);
+   }
+   unit(-34.38,-42.16,.64,.83,.42,'wc','#efece4','structure');
+   box(-34.38,-42.48,.64,.19,datum+.42,.4,'#d6d4cf','cistern','structure');
+   box(-34.38,-42.03,.38,.43,datum+.42,.018,'#93aab1','bowl','structure');
+   unit(-31.48,-41.5,.59,1,.84,'vanity','#e5e2d5','plaster');
+   box(-31.48,-41.5,.38,.63,datum+.84,.015,'#90a9ad','basin','structure');
+   box(-31.22,-41.5,.045,.045,datum+.84,.18,'#7c8080','tap','structure');
+   counter(-9,-27.65,3.7,.78,2);
+   for(const x of [-13.7,-10.9,-8.1]){
+     unit(x,-24.7,1.03,2.24,1.15,'retail-island','#b68652','wood',2);
+     for(const k of [-1,1])box(x,-24.7+k*.53,.89,.91,floor+1.15,.07,'#647e73','display','fabric');
+   }
+ }
  // The air intake is enclosed independently, between the two flights.
  for(const e of [[-35.2,-30,-31,-30],[-35.2,-32,-31,-32],[-35.2,-32,-35.2,-30],[-31,-32,-31,-30]]){
    const [a,c,b,d]=e,w=Math.abs(a-b)||.08,h=Math.abs(c-d)||.08;
@@ -660,7 +745,8 @@ function wangConnection618({at,local,yaw,floor,datum,pubX,pubZ,ring,holes,ground
        hit(u,z,going,h,v-.24,.24,0,'roof');
      }
    }else{
-     box(x,z,w,h,level(i)-.18,.18,'#be976e','oak');
+     const tile=i===10||i===11||i===13;
+     box(x,z,w,h,level(i)-.18,.18,tile?'#adafa8':'#be976e',tile?'stone':'oak',tile?'plaster':'wood');
      hit(x,z,w,h,level(i)-.18,.18,0,'roof');
    }
    box(x,z,w,h,cap,.15,'#ece1cf','ceiling','plaster');
@@ -724,14 +810,19 @@ function wangConnection618({at,local,yaw,floor,datum,pubX,pubZ,ring,holes,ground
      const ring=p.map(q=>project(upper,...q)),xs=ring.map(q=>q[0]),zs=ring.map(q=>q[1]);
      const x=Math.min(...xs),z=Math.min(...zs);
      rooms.push({...meta,name,x,z,w:Math.max(...xs)-x,d:Math.max(...zs)-z,
-       kind:i===3||i===5?'stairs':'hall',visitRings:[ring]});
+       kind:i===3||i===5?'stairs':i>=10?'room':'hall',visitRings:[ring],
+       ...(i>=9?{source:'https://msmearch.com/wp-content/gallery/wellesley-college-lulu-chow-wang-campus-center-and-davis-garage-drawings/wellesley-level'+n+'.jpg'}:{})});
    });
    if(upper)doors.push([-16.4,-19.7+mapFront,0,2.6]);
    else doors.push(segment([-5.34,-southDepth+mapFront,1.56,0]));
    const [x,z]=project(upper,-30.65,upper?-29:-33);
    const step={...meta,x,z,id:stairId,kind:'stairs',name:'Main stair',to:[upper?'1':'2']};
-   return {...base,building:wangId,revision:618,...meta,rooms,doors,
-     y:upper?rise:0,features:[...base.features,step]};
+   const n=upper?2:1,features=[...base.features,step];
+   for(const [level,x,z,w,d] of entries)if(level===n)doors.push([x,z+mapFront,w,d]);
+   if(wing&&!upper)features.push({...meta,kind:'restroom',name:'Restroom',x:-32.25,z:-39.9+mapFront,to:[]});
+   const items=furniture.filter(r=>r[0]===n).map(([,x,z,w,d])=>[x,z+mapFront,w,d]);
+   return {...base,building:wangId,revision:wing?861:860,...meta,rooms,doors,
+     furniture:[...(base.furniture||[]),...items],y:upper?rise:0,features};
  }
  const plans=[plan(pubPlan(wangPlans[0]),false),plan(northPlans[0],true)];
  const path=[[-30.65,-29],[-36.3,-29],[-36.3,-33],[-30.65,-33]];
@@ -740,7 +831,7 @@ function wangConnection618({at,local,yaw,floor,datum,pubX,pubZ,ring,holes,ground
  const cache=new WeakMap();
  function obstacles(stops){
    if(cache.has(stops))return cache.get(stops);
-   const all=[];
+   const all=furniture.map(([n,x,z,w,d,h])=>[x,n===1?0:rise,z+mapFront,w,h,d]);
    for(const b of bridgeStops){
      if(b[0]===-16.49)continue;
      const o=[b[0],b[1]+rise,b[2],b[3],b[4],b[5]];
@@ -808,10 +899,11 @@ function wangConnection618({at,local,yaw,floor,datum,pubX,pubZ,ring,holes,ground
  }
  function probe(x,z){
    const [a,c]=local(x,z);
-   if(a> -15.9||a< -38||c> -18||c< -56)return;
+   if(a> -5.9||a< -42.1||c> -18||c< -56)return;
    const i=idx(a,c);
    if(i<0)return;
-   const wall=walls.some(([x,z,b,d])=>{
+   const wall=furniture.some(([,x,z,w,d])=>Math.abs(a-x)<w/2&&Math.abs(c-z)<d/2)||
+     walls.some(([x,z,b,d])=>{
      const w=b-x,h=d-z,t=Math.min(1,Math.max(0,((a-x)*w+(c-z)*h)/(w*w+h*h)));
      return (a-x-w*t)**2+(c-z-h*t)**2<.004;
    });
@@ -819,7 +911,7 @@ function wangConnection618({at,local,yaw,floor,datum,pubX,pubZ,ring,holes,ground
  }
  return {probe,adapt,
    map(x,z,{a,c,i},stops){
-     const upper=i===4?c>=-31:i<4,[u,v]=project(upper,a,c);
+     const upper=i===4?c>=-31:cells[i][0]===2,[u,v]=project(upper,a,c);
      return adapt({name:'Wang Campus Center',id:upper?'2':'1',room:cells[i][1],x:u,z:v,
        planAngle:-yaw},stops,true);
    },
@@ -848,11 +940,22 @@ function wangConnection618({at,local,yaw,floor,datum,pubX,pubZ,ring,holes,ground
        pack.push({s:a,y:(cap+datum)/2,d:c,w:.08,h:cap-datum,t:.08,c:'#333d43',key:'mullion'});
      for(const [a,c] of lamps){
        pack.push({s:a,y:cap-.03,d:c,w:.42,h:.06,t:.42,c:'#574b43',key:'housing'});
-       if(mounted&&(a===-36.3||a===-25.5||a===-18.5)){
+       if(mounted&&(a===-36.3||a===-25.5||a===-18.5||a===-38||a===-24||a===-11.2||a===-33||a===-27||a===-29.5)){
          const lamp=new T.PointLight(0xffdeb1,22,10,2);
          lamp.position.set(a,cap-.16,c);lamp.userData={lightSource:true,glass:false};
          root.add(lamp);
        }
+     }
+     if(mounted&&offset)for(const [a,c] of seats){
+       const access={get inside(){
+         const p=G.player?.pos;
+         if(!p||Math.abs(p.y-offset.y-datum)>1.05)return false;
+         const [u,v]=local(p.x-offset.x,p.z-offset.z);
+         return Math.abs(u-a)<.77&&v>=c-.02&&v<c+1.31;
+       }};
+       const [u,v]=at(a,c);
+       addBench(parent,new T.Matrix4().makeRotationY(yaw)
+         .scale(new T.Vector3(1.54/2.78,.46/.52,1)).setPosition(u,datum,v),offset,access);
      }
      const prefix=wangId+'/main-stair/';
      for(const angle of new Set(pack.map(p=>p.angle||0)))
@@ -1327,16 +1430,28 @@ function registerWang(h,art,dataForTerrace){
        wangId+'/lawn/stone/',wangRevision));
      if(offset){
        lawnMounts.delete(b);
+       // Stand restores the exact pre-Sit point. Keep a body radius
+       // clear of all furniture and fixed slider pockets at that point.
+       const fixtures=wangFurniture.concat(windowChairs,guards);
        const room=(x0,z0,chair=false)=>({get inside(){
          const p=G.player?.pos;
          if(!p||Math.abs(p.y-offset.y-floor)>=1.05)return false;
          const a=p.x-offset.x-cx,c=p.z-offset.z-cz;
          if(!within(a,c))return false;
-         // Approach stools from the aisle and chairs beside the table,
-         // never across the top, through the back or from the terrace.
-         if(!chair)return c>=z0-.04&&Math.abs(a-x0)<.86&&
-           !wangSeats.some(([x])=>Math.abs(a-x)<Math.abs(a-x0));
-         return Math.abs(a-x0)<.40&&c<=z0+.04&&c>z0-1.45;
+         // A remounted occupied seat has no aisle approach. Only
+         // rebind at its own point (these benches have zero half-run).
+         if(G.player.seat?.bench)return (a-x0)**2+(c-z0)**2<.2**2;
+         if(Math.abs(p.y-offset.y-floor)>.12)return false;
+         const r=Math.max(.4,G.player.shape?.r||0)+.01;
+         const front=chair?z0-c:c-z0;
+         if(front<r+(chair?.24:stoolWidth/2)||front>(chair?1.45:1.4)||
+           Math.abs(a-x0)>(chair?.39:.53)||Math.abs(a)+r>=6.1||
+           c-r<=-southDepth||c+r>=terraceTrack-.16)return false;
+         for(const [x,z,w,d] of fixtures){
+           const dx=Math.max(0,Math.abs(a-x)-w/2),dz=Math.max(0,Math.abs(c-z)-d/2);
+           if(dx*dx+dz*dz<r*r)return false;
+         }
+         return true;
        }});
        // The streamed block owns the prompts and retires them on removal.
        // Face the bar. The room seat path restores the player's clear approach.

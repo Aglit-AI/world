@@ -7,7 +7,10 @@ import * as THREE from 'three';
 import { part, bakeColor, mergeGeometries } from '../toon.js';
 
 const TAU = Math.PI * 2, V = THREE.Vector3;
-const ball = new THREE.SphereGeometry(1, 14, 10), bead = new THREE.SphereGeometry(1, 8, 6);
+// part() clones each template. Clone the exact buffers without
+// constructing a default sphere and discarding its vertices every time.
+const ball = new THREE.BufferGeometry().copy(new THREE.SphereGeometry(1, 14, 10));
+const bead = new THREE.BufferGeometry().copy(new THREE.SphereGeometry(1, 8, 6));
 const oval = (c, x, y, z, sx, sy, sz, t = {}) => part(ball, c, { x, y, z, sx, sy, sz, ...t });
 const nub = (c, x, y, z, s) => part(bead, c, { x, y, z, s });
 const ring = (c, r, tube, y, t = {}) => part(new THREE.TorusGeometry(r, tube, 8, 36), c, { y, rx: Math.PI / 2, ...t });
@@ -42,10 +45,11 @@ function folded(faces) {
   for (const [c, ...q] of faces) { _c.set(c); for (let i = 1; i < q.length - 1; i++) for (const p of [q[0], q[i], q[i + 1]]) { pos.push(...p); col.push(_c.r, _c.g, _c.b); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return g;
 }
-const leaf = (c, t) => part(shape(ball.clone(), (v) => { const k = 1 - 0.55 * Math.max(0, v.z); v.x *= 0.42 * k * (1 - 0.3 * Math.max(0, -v.z)); v.y = v.y * 0.1 + 0.12 * v.x * v.x * 4 - 0.12 * v.z * v.z; }), c, t);
+let leafGeometry;
+const leaf = (c, t) => part(leafGeometry ??= shape(ball.clone(), (v) => { const k = 1 - 0.55 * Math.max(0, v.z); v.x *= 0.42 * k * (1 - 0.3 * Math.max(0, -v.z)); v.y = v.y * 0.1 + 0.12 * v.x * v.x * 4 - 0.12 * v.z * v.z; }), c, t);
 function flower(c, mid, t, s = 1) {
   const g = []; for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; g.push(oval(c, Math.sin(a) * 0.036, Math.cos(a) * 0.036, 0, 0.026, 0.026, 0.011)); }
-  g.push(oval(mid, 0, 0, 0.009, 0.02, 0.02, 0.013)); return part(mergeGeometries(g), null, { ...t, s });
+  g.push(oval(mid, 0, 0, 0.009, 0.02, 0.02, 0.013)); return part(mergePetParts(g), null, { ...t, s });
 }
 /** Two loops and a knot, facing +z. */
 function bow(c, dark, w, h) {
@@ -54,7 +58,7 @@ function bow(c, dark, w, h) {
     g.push(part(shape(ball.clone(), (v) => { const k = Math.abs((v.x + 1) / 2); v.x = (v.x + 1) * 0.5 * w; v.y *= h * (0.28 + 0.72 * Math.sqrt(k)); v.z *= 0.045 + 0.03 * k; }), c, { ry: s < 0 ? Math.PI : 0, rz: s * 0.16 }));
     g.push(part(shape(ball.clone(), (v) => { v.x *= w * 0.2 * (0.7 - 0.5 * v.y); v.y = (v.y - 0.8) * h * 0.72; v.z *= 0.018; }), dark, { rz: s * 0.5 }));
   }
-  g.push(oval(dark, 0, 0, 0.035, w * 0.21, h * 0.4, 0.05)); return mergeGeometries(g);
+  g.push(oval(dark, 0, 0, 0.035, w * 0.21, h * 0.4, 0.05)); return mergePetParts(g);
 }
 
 // ---------- hats ----------
@@ -169,12 +173,86 @@ const NECKS = {
   },
 };
 
+// Pet parts already carry their final normals and baked colours. Expand
+// each source index straight into the merged buffers in triangle order.
+export function mergePetParts(parts) {
+  let count = 0, hasUV = false;
+  for (const g of parts) {
+    const {position, normal, color, uv} = g.attributes;
+    const plain = (a, size) => a?.itemSize === size && !a.normalized &&
+      a.array instanceof Float32Array && !a.isInterleavedBufferAttribute;
+    if (!plain(position, 3) || !plain(normal, 3) || !plain(color, 3) ||
+        (uv && !plain(uv, 2))) return mergeGeometries(parts);
+    count += g.index?.count ?? position.count;
+    if (uv) hasUV = true;
+  }
+  const out = new THREE.BufferGeometry();
+  function gather(key, width) {
+    const dst = new Float32Array(count * width);
+    let offset = 0;
+    for (const g of parts) {
+      const src = g.attributes[key]?.array, idx = g.index?.array;
+      if (!src) { offset += (idx?.length ?? g.attributes.position.count) * width; continue; }
+      if (!idx) { dst.set(src, offset); offset += src.length; continue; }
+      for (let j = 0; j < idx.length; j++) {
+        const k = idx[j] * width;
+        dst[offset++] = src[k]; dst[offset++] = src[k + 1];
+        if (width === 3) dst[offset++] = src[k + 2];
+      }
+    }
+    out.setAttribute(key, new THREE.BufferAttribute(dst, width));
+  }
+  gather('position', 3); gather('normal', 3);
+  if (hasUV) gather('uv', 2);
+  gather('color', 3);
+  out.computeBoundingSphere(); out.computeBoundingBox();
+  return out;
+}
+
+// Like toon.outlineGeometry for the non-indexed outfit. Keep the same
+// corner weighting and accumulation order, normalize once per welded point.
+const outlines = new WeakMap();
+export function wearOutline(geo) {
+  const cached = outlines.get(geo);
+  if (cached) return cached;
+  const {position, normal} = geo.attributes;
+  const p = position.array, n = normal.array, groups = new Map();
+  const corners = new Array(position.count);
+  for (let i = 0; i < p.length; i += 3) {
+    const x = Math.round(p[i] * 2000), y = Math.round(p[i+1] * 2000), z = Math.round(p[i+2] * 2000);
+    // Exact 14-bit digits for local coordinates within ±4 m. Retain
+    // the original text key for anything outside this range.
+    const key = x >= -8192 && x < 8192 && y >= -8192 && y < 8192 && z >= -8192 && z < 8192
+      ? ((x + 8192) * 16384 + y + 8192) * 16384 + z + 8192 : x + '_' + y + '_' + z;
+    let sum = groups.get(key);
+    if (!sum) { sum = [0, 0, 0]; groups.set(key, sum); }
+    sum[0] += n[i]; sum[1] += n[i+1]; sum[2] += n[i+2];
+    corners[i / 3] = sum;
+  }
+  for (const sum of groups.values()) {
+    const length = Math.hypot(sum[0], sum[1], sum[2]) || 1;
+    sum[0] /= length; sum[1] /= length; sum[2] /= length;
+  }
+  const normals = new Float32Array(p.length);
+  for (let i = 0; i < corners.length; i++) {
+    const v = corners[i];
+    normals[3*i] = v[0]; normals[3*i+1] = v[1]; normals[3*i+2] = v[2];
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', position);
+  out.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+  if (geo.boundingSphere) out.boundingSphere = geo.boundingSphere.clone();
+  if (geo.boundingBox) out.boundingBox = geo.boundingBox.clone();
+  outlines.set(geo, out);
+  return out;
+}
+
 const made = new Map();
 /** The merged shape for a hat and a neck piece, or null when nothing is worn. Shared by every slime that wears the same. */
 export function wearShape(hat, neck) {
   const key = hat + '|' + neck, hit = made.get(key); if (hit) return hit.geo;
   const g = [...(HATS[hat] ? HATS[hat]().g : []), ...(NECKS[neck] ? NECKS[neck]() : [])]; if (!g.length) return null;
-  const geo = mergeGeometries(g); if (made.size > 40) { const [k, old] = made.entries().next().value; made.delete(k); old.geo.dispose(); }      // a slime still wearing it simply uploads it again
+  const geo = mergePetParts(g); if (made.size > 40) { const [k, old] = made.entries().next().value; made.delete(k); old.geo.dispose(); }      // a slime still wearing it simply uploads it again
   made.set(key, { geo }); return geo;
 }
 const OPEN = { none: 1, wreath: 1, kite: 1, lamp: 1, snail: 1, pot: 1 };

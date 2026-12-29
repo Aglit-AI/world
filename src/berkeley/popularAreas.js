@@ -5,14 +5,24 @@ import {popularEurope} from './popularEurope.js';
 
 // Each entry is [latitude, longitude, display name]. Use the same
 // destinations for browsing, search and the faint circles on the map.
-import {officePlaces,authored} from './search.js';
+import {officePlaces,authored,redwoodSquare} from './search.js';
 const wangResidence=authored.find(p=>p.title==='127 Jianshe Road');
 import {popularSights} from './popularSights.js';
 export {officePlaces,popularSights};
 
 // Curated suggestions independent of player activity. Earlier entries take
 // precedence when distant destinations share a circle.
+// One pedestrian arrival for Popular, campus browsing and the floor directory.
+export const uclouvain={
+  name:'UCLouvain · Halles universitaires',loc:[50.6694474,4.615653],
+  look:[50.6694981,4.6157196],yaw:.695,view:{pitch:-.18},resume:true,
+  buildingId:'q56309804',floorMapId:'q56309804',areaId:'q56309804',placeFirst:true
+};
+import {mcmaster} from './tierZeroMcMaster.js';
+export {mcmaster};
 export const popularAreas=[
+  [...mcmaster.loc,mcmaster.name,'Campuses',mcmaster.areaId],
+  [...uclouvain.loc,uclouvain.name,'Campuses',uclouvain.areaId],
   ...officePlaces,
   ...(wangResidence?[[...wangResidence.loc,wangResidence.name,'Sights']]:[]),
   ...popularSights,
@@ -54,7 +64,7 @@ export const popularAreas=[
   [37.7694,-122.4862,"San Francisco · Golden Gate Park"],
   [37.8078,-122.4751,"San Francisco · Golden Gate Bridge"],
   [37.805,-122.271,"Oakland"],
-  [37.485,-122.235,"Redwood City"],
+  [...redwoodSquare.loc,redwoodSquare.name,'Cities'],
   [37.565,-122.325,"San Mateo"],
   [37.337,-121.89,"San José · California"],
   [37.394,-122.08,"Mountain View"],

@@ -53,6 +53,9 @@ try{
   for(const name of [...names].sort()){
     const hit=pattern.exec(name);
     if(!hit)continue;
+    // Directly mounted by reviewed/sites.js. Mansudae exports sculpt and
+    // contacts, not the tile visitor's apply entry point.
+    if(name==='q1325633_13915_6259.js')continue;
     const x=Number(hit[1]),y=Number(hit[2]);
     if(x>=16384||y>=16384)throw Error('Invalid zoom 14 tile in '+name);
     (tiles[x+','+y]??=[]).push(name);
@@ -65,6 +68,9 @@ try{
     renameSync(tmp,index);
     staged=false;
   }
+  // Refresh the lightweight Dev arrival catalog under the same writer lock.
+  const {popularData}=await import('./popular-data.mjs');
+  popularData(tiles,true);
   console.log('Dev visit index',next===previous?'unchanged':'updated',count,'modules on',Object.keys(tiles).length,'tiles');
 }finally{
   try{if(staged)unlinkSync(tmp)}finally{rmdirSync(lock)}

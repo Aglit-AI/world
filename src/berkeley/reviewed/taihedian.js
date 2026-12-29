@@ -13,8 +13,22 @@
 // and fittings observed; rail profile, depths, sizes and paint estimated.
 // No public throne seating, hinged visitor doors, artificial lamps or glazing.
 
+import {G} from '../../core.js'
+import {entryMark} from '../../submaps/entryMark.js'
 const red='#8f3022',dark='#69231c',gold='#e4ab43',ochre='#ae6b29',teal='#265049'
 const signs=[-1,1]
+// Existing court frame and folded doors. The gate panels stand open
+// for historical exploration. No assertion about present admission.
+const passage=2.36,stepRise=1.36/7
+const stations=[5.8,10.95,16.1,21.25,26.4],rows=[9,2.4,-4.2,-10.8]
+const pitchZ=i=>2.525-i*.45
+const screenZ=i=>-5.4+Math.abs(i)*.42
+const tileY=.045
+const reliefPosts=[2.25,3.95]
+const cabinetX=27.6
+const gatePosts=(gap,rail)=>signs.flatMap(k=>[
+  [k*(gap/2-.06),rail],[k*(passage/2+.1),rail],
+  ...(k===1?[[k*(passage/2+.1),rail-passage/2]]:[])])
 
 // The feature shares the surveyed wall frame, not the slightly different
 // plinth rotation. Use these same pieces for the cut, trim and solid store.
@@ -34,16 +48,88 @@ export function openTaiheBay(parts){
   for(const k of signs){
     member(k*(gap+wing)/2,front-.36,wing,.72,base,head,red)
     member(k*(w/2-.36),0,.72,d-1.44,base,head,red)
-    // Secured, folded leaves flank the opening; there is no public passage.
+    // Retain the folded leaves and their stone bearing.
     member(k*(gap/2-.14),front-1,.28,2,base+.32,head,dark)
+    member(k*(gap/2-.14),front-1.16,.28,1.68,base+.045,base+.32,'#bda788')
   }
   member(0,-front+.36,w,.72,base,head,red)
   // Bronze rails at the exposed edge of the stone sill. The actual
   // uprights and horizontal members, not an invisible wall, stop movement.
   const rail=front+.93
-  member(0,rail,gap,.2,base,base+.53,'#917957')
-  for(const h of [.72,1.12])member(0,rail,gap,.12,base+h-.06,base+h+.06,'#594532')
-  for(let i=-2;i<=2;i++)member(i*(gap-.12)/4,rail,.12,.12,base,base+1.24,'#736044')
+  const obstacles=[],footprints=[]
+  function mark(x,z,width,depth,lo,hi){
+    obstacles.push([x,lo,z,width,hi-lo,depth])
+    const l=x-width/2,r=x+width/2,n=z-depth/2,f=z+depth/2
+    footprints.push({kind:'partition',points:[[l,n],[r,n],[r,f],[l,f]]})
+  }
+  // These pieces are already rendered in taiheSightline. Their
+  // contact-only records skip the generic pavilion box renderer.
+  function fit(x,z,width,depth,lo,hi,stair=false){
+    parts.push({b:[cx+x*c-z*s,cz+x*s+z*c,width,depth,a],y:[base+lo,base+hi],
+      central:true,taiheMember:true,taiheStone:true,stair})
+    if(!stair)mark(x,z,width,depth,lo,hi)
+  }
+  for(const k of signs){
+    const len=(gap-passage)/2
+    for(const [lo,hi,thick,t] of [[0,.53,.2,'#917957'],[.66,.78,.12,'#594532'],[1.06,1.18,.12,'#594532']]){
+      member(k*(passage+len)/2,rail,len,thick,base+lo,base+hi,t)
+      member(k*(passage/2+.1),rail-thick/2-passage/4,thick,passage/2,base+lo,base+hi,t)
+    }
+    mark(k*(passage/2+.1),rail-.69,.2,1.18,0,1.18)
+    mark(k*(gap/2-.14),front-1,.28,2,0,head-base)
+    for(const x of stations)for(const z of rows)
+      fit(k*x,z,1.36,1.36,tileY,head-base)
+    for(const x of reliefPosts)fit(k*x,3.16,.78,.78,tileY,2.4)
+    fit(k*7,-12,3,.59,tileY,6.95)
+    fit(k*cabinetX,-14.7,3.35,1.16,tileY,2.35)
+    for(const x of [6.95,9.55])fit(k*x,4.55,1.16,1.16,tileY,2.1)
+  }
+  for(const [x,z] of gatePosts(gap,rail))member(x,z,.12,.12,base,base+1.24,'#736044')
+  fit(0,-3.6,10,6.4,tileY,1.405,true)
+  for(let i=0;i<7;i++)fit(0,pitchZ(i),9.85,.45,tileY,tileY+(i+1)*stepRise,true)
+  for(let i=-3;i<=3;i++)fit(i*1.16,screenZ(i)+.065,1.16,.46,1.405,6.32-Math.abs(i)*.42)
+  fit(0,-2.85,1.6,1.09,1.405,3.13)
+  fit(0,-1.98,1.3,.58,1.405,1.705)
+  const local=(u,v)=>[(u-cx)*c+(v-cz)*s,(v-cz)*c-(u-cx)*s]
+  function surface(u,v){
+    const [x,z]=local(u,v),r=Math.abs(x)
+    if(r<=passage/2&&z>front-.725&&z<=rail+.35)return base
+    if(r>w/2-.72||Math.abs(z)>front-.725)return
+    if(r<=5&&z>=-6.8&&z<=-.4)return base+1.405
+    if(r<=4.925&&z>-.4&&z<=2.75){
+      const n=Math.min(7,1+Math.floor((2.75-z)/.45))
+      return base+tileY+n*stepRise+(r<=1.74||Math.abs(r-2.85)<=.89 ? .03 : 0)
+    }
+    if(r<=1.82&&z>=2.75&&z<=16)return base+.071
+    return base+tileY
+  }
+  const name='Hall of Supreme Harmony'
+  const room={name,id:'taihe-hall',kind:'hall',x:-w/2+.72,z:-front+.72,w:w-1.44,d:d-1.44}
+  const plans=[{building:'taihedian',id:'G',floorLabel:'G',y:0,revision:1,estimated:true,
+    source:'https://www.dpm.org.cn/explore/building/236465.html',rooms:[room],
+    features:[{id:'taihe-south',kind:'exit',name:'Marble terrace',x:0,z:front-.72,outdoors:true,to:[]}],
+    doors:[[0,front-.72,passage,0]],footprints,windows:[],furniture:[]}]
+  function mount(root,T){
+    const previous=root.userData.mapAt
+    root.userData.mapAt=(u,v,h)=>{
+      const [x,z]=local(u,v)
+      if(Number.isFinite(x+z+h)&&h>=base-.22&&h<=base+4&&
+        Math.abs(x)<=w/2-.72&&z>=-front+.72&&z<=front-.72)
+        return {id:'G',name,room:name,plans,x,z,obstacles,planAngle:a,outline:true}
+      return previous?.(u,v,h)
+    }
+    const cover=new T.Group()
+    cover.position.set(cx,base,cz)
+    cover.rotation.y=-a
+    root.add(cover)
+    const volumes=[{x:0,z:0,w,t:d,bottom:-.22,top:head-base}]
+    const on=()=>{(G.sys.rainCovers??=new Map()).set(cover,volumes)}
+    const off=()=>G.sys.rainCovers?.delete(cover)
+    root.addEventListener('added',on)
+    root.addEventListener('removed',off)
+    cover.addEventListener('removed',off)
+    if(root.parent)on()
+  }
   const columns=[]
   for(let i=0;i<11;i++){
     const x=-w/2+i*bay,z=front+.34
@@ -74,10 +160,14 @@ export function openTaiheBay(parts){
     ctx.fillStyle='#943b29'
     for(let i=0;i<11;i++)ctx.fillRect(-w/2+i*bay-.57,front-.23,1.14,1.14)
     ctx.fillStyle='#563f35'
-    ctx.fillRect(-gap/2,rail-.17,gap,.34)
+    for(const k of signs){
+      ctx.fillRect(k<0?-gap/2:passage/2,rail-.17,(gap-passage)/2,.34)
+      ctx.fillRect(k*(passage/2+.1)-.1,rail-1.28,.2,1.18)
+    }
+    entryMark(ctx,0,front-.72,0,1)
     ctx.restore()
   }
-  return {gap,front,base,head,rail,columns,walkMap,rings:parts.slice(0,5)}
+  return {gap,front,base,head,rail,columns,walkMap,mount,surface,passage,rings:parts.slice(0,5)}
 }
 
 // Outer timber courses of Taihedian's double eaves. The existing head
@@ -235,12 +325,13 @@ export function taiheSightline({gap,front,base,head,rail,rings},kit){
   // https://commons.wikimedia.org/wiki/File:DragonThroneHallofSupremeHarmony.jpg
   // Pattern, pitch and brick module are approximations.
   const depth=2*front-1.45
-  slab(0,0,35,depth,0,.034,'#463a32')
+  const breadth=rings[1].b[2]-1.45
+  slab(0,0,breadth,depth,0,.034,'#463a32')
   for(const k of signs){
-    slab(k*17.495,0,.01,depth,.034,.011,'#292625')
-    slab(0,k*(depth/2-.005),34.98,.01,.034,.011,'#292625')
+    slab(k*(breadth/2-.005),0,.01,depth,.034,.011,'#292625')
+    slab(0,k*(depth/2-.005),breadth-.02,.01,.034,.011,'#292625')
   }
-  taihePaving(34.98,depth-.02,base+.045,{T,emit},['#403831','#493e35','#453c36','#292625'],.75)
+  taihePaving(breadth-.02,depth-.02,base+.045,{T,emit},['#403831','#493e35','#453c36','#292625'],.75)
   const light=[],shade=[]
   function relief(x,z,k,phase){
     const point=(t,q,r)=>{
@@ -261,7 +352,7 @@ export function taiheSightline({gap,front,base,head,rail,rings},kit){
   for(const k of signs){
     slab(k*1.66,9.375,.11,13.25,.071,.014,gold)
     for(let j=0;j<3;j++){
-      const z=9-j*6.6,x=k*4.45
+      const z=rows[j],x=k*stations[0]
       post(x,z,.045,.35,.68,.62,'#746b58')
       post(x,z,.35,.58,.55,.51,gold)
       drum(x,z,base+.58,head-.85,.5,.5,'#b57624',24)
@@ -277,24 +368,115 @@ export function taiheSightline({gap,front,base,head,rail,rings},kit){
     g.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
     emit(g,t)
   }
-  for(let i=-2;i<=2;i++)post(i*(gap-.12)/4,rail,1.24,1.34,.1,.06,gold)
-  for(let i=-3;i<=3;i++){
-    slab(0,i*4,26,.47,ceiling-.39,.39,teal)
-    slab(0,i*4+.24,26,.05,ceiling-.36,.07,gold)
+  for(const [x,z] of gatePosts(gap,rail))post(x,z,1.24,1.34,.1,.06,gold)
+  // Twelve by six grid, including the existing 32 perimeter posts.
+  // Keep the six dragon shafts clear of the dais and tread nosings.
+  for(const k of signs){
+    for(const u of stations)for(const z of rows){
+      if(u===stations[0]&&z!==rows[3])continue
+      const x=k*u
+      post(x,z,tileY,.35,.68,.62,'#746b58')
+      post(x,z,.35,.51,.53,.49,ochre)
+      post(x,z,.51,ceiling-.91,.465,.42,'#993224')
+      post(x,z,ceiling-.91,ceiling-.78,.47,.5,gold)
+      slab(x,z,1.19,1.12,ceiling-.78,.22,teal)
+      slab(x,z,1.59,1.22,ceiling-.56,.17,'#233f5d')
+      slab(x,z,1.38,1.08,ceiling-.39,.39,teal)
+    }
+    // Service storage placed against the back wall beyond the column runs.
+    const x=k*cabinetX
+    slab(x,-14.7,3.28,1.1,tileY,.18,dark)
+    slab(x,-14.7,3.15,1.03,.225,1.995,red)
+    slab(x,-14.7,3.35,1.16,2.22,.13,dark)
+    for(let j=-1;j<=1;j++){
+      const u=x+j*1.02
+      slab(u,-14.15,.97,.07,.32,1.81,dark)
+      slab(u,-14.10,.85,.03,.41,1.63,red)
+      slab(u+.29,-14.06,.09,.05,1.08,.18,gold)
+    }
   }
+  // Exposed inner sides of the two secured panels.
+  for(const k of signs){
+    const x=k*(gap/2-.14)
+    for(const h of [.54,1.95,2.24,6.9,8.45])
+      slab(x-k*.167,front-1,.054,1.94,h,.12,ochre)
+    for(let i=0;i<8;i++)slab(x-k*.159,front-.18-i*.23,.038,.035,2.37,4.51,gold)
+    for(let i=0;i<9;i++)slab(x-k*.19,front-1,.024,1.88,2.49+i*.51,.044,red)
+    slab(x-k*.174,front-.48,.068,.26,1.3,.28,gold)
+  }
+  for(let i=-3;i<=3;i++){
+    slab(0,i*4,breadth,.47,ceiling-.39,.39,teal)
+    slab(0,i*4+.24,breadth,.05,ceiling-.36,.07,gold)
+    for(let j=-5;j<=5;j++){
+      const x=j*5.15
+      slab(x,i*4-.252,3.76,.034,ceiling-.32,.22,'#173850')
+      slab(x,i*4-.279,2.8,.02,ceiling-.237,.05,gold)
+    }
+  }
+  // Pendant over the throne. Faceted octagonal rings and a coiled
+  // dragon below the beam grid. Projection and colours are estimates.
+  const orb=(x,h,z,w,r,d,t)=>emit(new T.SphereGeometry(1,12,7).scale(w,r,d),t,x,base+h,z)
+  for(let i=0;i<4;i++){
+    const r=2.64-i*.32
+    drum(0,-2.85,head-.54-i*.15,head-.39-i*.15,r-.11,r,i%2?gold:teal,8)
+  }
+  for(let i=0;i<35;i++){
+    const a=i*.285,r=1.32-i*.029
+    orb(r*Math.sin(a),ceiling-1.02-i*.009,-2.85+r*Math.cos(a),.235,.174,.231,i%3?gold:ochre)
+  }
+  orb(0,ceiling-1.42,-3.16,.36,.26,.34,ochre)
+  for(const k of signs)orb(k*.17,ceiling-1.56,-3.01,.054,.055,.055,'#352319')
+  orb(0,ceiling-1.82,-3.11,.19,.19,.19,'#eee0b6')
   // Raised dais with flanking stair carpets and a central decorated panel.
   slab(0,-3.6,10,6.4,.045,1.36,ochre)
   for(let i=0;i<7;i++){
-    const z=2.525-i*.45,h=(i+1)*1.36/7
+    const z=pitchZ(i),h=(i+1)*stepRise
     slab(0,z,9.85,.45,.045,h,'#835033')
     for(const k of signs)slab(k*2.85,z,1.78,.45,h+.045,.03,'#b83b22')
     slab(0,z,3.48,.45,h+.045,.03,i%2?gold:teal)
   }
-  for(const k of signs)for(const x of [2.25,3.95]){
+  for(const k of signs)for(const x of reliefPosts){
     post(k*x,3.16,.045,.34,.39,.28,ochre)
     post(k*x,3.16,.34,1.84,.14,.09,gold)
     post(k*x,3.16,1.84,2.18,.32,.22,'#63988a')
     post(k*x,3.16,2.18,2.4,.29,.04,gold)
+    // Small gilt pavilion roofs and finials over the incense stands.
+    if(x===reliefPosts[0]){
+      for(const i of signs)for(const j of signs)
+        post(k*x+i*.19,3.16+j*.19,1.84,2.16,.025,.024,gold)
+      drum(k*x,3.16,base+2.16,base+2.36,.38,.095,teal,6)
+      orb(k*x,2.42,3.16,.068,.08,.068,gold)
+    }else{
+      // A curved neck rises in front of the covered vessel.
+      for(let i=0;i<10;i++)orb(k*x,1.94+i*.046,3.42+.067*Math.sin(i*.6),.042,.06,.044,gold)
+      orb(k*x,2.36,3.39,.073,.069,.096,gold)
+      orb(k*x,2.34,3.26,.024,.025,.092,ochre)
+    }
+  }
+  // Paired elephant and luduan silhouettes. The two outer pairs
+  // leave the carpeted stair and both side aisles open.
+  for(const k of signs)for(const u of [6.95,9.55]){
+    const x=k*u,z=4.55,elephant=u>8
+    slab(x,z,1.16,1.16,tileY,.115,dark)
+    slab(x,z,1.08,1.08,.16,.08,gold)
+    for(const i of signs)for(const j of signs)
+      post(x+i*.23,z+j*.24,.24,.82,.105,.128,ochre)
+    orb(x,.96,z,.43,.43,.48,gold)
+    orb(x,1.23,z+.31,.31,.33,.29,ochre)
+    for(const j of signs){
+      orb(x+j*.31,1.27,z+.24,.137,elephant ? .25 : .12,.13,gold)
+      orb(x+j*.133,1.31,z+.562,.039,.04,.036,'#31221e')
+    }
+    if(elephant){
+      for(let i=0;i<10;i++)orb(x+k*.11*Math.sin(i*.52),1.19-.065*i,z+.565,.078,.092,.086,gold)
+      slab(x,z-.1,.68,.5,1.31,.06,teal)
+      post(x,z-.1,1.37,1.57,.17,.115,gold)
+      orb(x,1.67,z-.1,.17,.16,.17,'#4f908a')
+      post(x,z-.1,1.8,1.98,.081,.118,gold)
+    }else{
+      post(x,z+.31,1.52,1.93,.102,.008,gold)
+      for(let i=0;i<5;i++)orb(x,1.39,z+.06-.11*i,.12,.126,.096,teal)
+    }
   }
   // Gilded screen, seat and crest, visible from the centre of the rail.
   for(let i=-3;i<=3;i++){
@@ -372,7 +554,7 @@ export function taiheSightline({gap,front,base,head,rail,rings},kit){
     slab(x,z,1.03,.095,1.405+h-.24,.078,bright)
   }
   for(const k of signs){
-    slab(k*7,-12,3,.35,.05,6.9,red)
+    slab(k*7,-12,3,.35,tileY,6.905,red)
     for(let i=-3;i<=3;i++)slab(k*7+i*.37,-11.77,.09,.11,2,4.77,gold)
   }
 }

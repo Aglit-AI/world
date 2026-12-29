@@ -38,6 +38,24 @@ const rampDrop=drop((inner+outer)/2,rampEnd),rise=drop(0,landing+run)/3;
 // inferred within the mapped shell. Use one sill for entry and maps.
 const west=blocks[0],westSill=west.D+.024;
 const house=blocks[1],houseSill=house.D+.024;
+const longHouse=blocks[2],longSill=longHouse.D+.024;
+const courtHome=blocks[3],courtSill=courtHome.D+.024;
+const cottage=blocks[409],cottageSill=cottage.D+.024;
+export const returnCourt={gate:cottage.at(0,cottageSill),angle:cottage.a,
+ at:cottage.at,face:cottage.D,end:u=>(-8.34-cottage.z+cottage.s*u)/cottage.c};
+export function returnPaving(x,z){
+ if(x>=-47.1&&x<=-39&&z>=-8.34&&z<=-5.96)return true;
+ if(z> -8.34||z< -14||x< -49||x> -39)return false;
+ const u=(x-cottage.x)*cottage.c-(z-cottage.z)*cottage.s;
+ const v=(x-cottage.x)*cottage.s+(z-cottage.z)*cottage.c;
+ return Math.abs(u)<=3&&v>=cottage.D;
+}
+export const courtGates=[1,-1].map(face=>courtHome.at(0,face*courtSill));
+export function courtSlope(x,z){
+ const v=Math.abs(z-courtHome.z)-courtHome.D;
+ if(v>=0&&v<=.58&&Math.abs(x-courtHome.x)<=1.12)return courtHome.y*(1-v/.58);
+}
+export const longGates=[1,-1].map(side=>longHouse.at(0,side*longSill));
 export const houseGates=[1,-1].map(side=>house.at(0,side*houseSill));
 export const westGate=west.at(0,westSill);
 export const brushGate={at:hub.at(0,sill),angle:hub.a};
@@ -304,7 +322,7 @@ export function neighborhood(S,yaw,world,art){
  function build(q,batches){
   const {W,D,w,d,n,i,type}=q;
   const bounds=[],seats=[],plans=[],leaves=[],actions=[];
-  const tea=q===west,homeWest=q===house,paired=tea||homeWest,insideDoors=[],brush=q===hub;
+  const tea=q===west,homeWest=q===house,court=q===courtHome,small=q===cottage,wide=q===longHouse||court,paired=tea||homeWest||wide||small,insideDoors=[],brush=q===hub;
   const glassLines=brush||paired?Array.from({length:n},()=>[]):null;
   let track=null;
   const basis=new T.Matrix4().makeRotationY(q.a).setPosition(q.x,q.y,q.z);
@@ -363,7 +381,9 @@ export function neighborhood(S,yaw,world,art){
    draw(x,y+(step+base+h)/2,z,width,step-base-h,.26,color);
    for(const sign of [-1,1])draw(x+sign*(width-.195)/2,y+base+h/2,z,.195,h,.26,color);
    window(x,y+base+h/2,z,win,h);
-   draw(x,y+base-.065,z,win+.28,.12,.43,0xa7a095);
+   // Recess the sill behind the two ground slider pockets.
+   if((court||small)&&!y&&Math.abs(x)<3)draw(x,base-.065,z-Math.sign(z)*.099,win+.28,.12,.24,0xa7a095);
+   else draw(x,y+base-.065,z,win+.28,.12,.43,0xa7a095);
   }
   function row(y,z,left,right){
    const count=Math.max(1,Math.round((right-left)/3.03)),width=(right-left)/count;
@@ -466,6 +486,33 @@ export function neighborhood(S,yaw,world,art){
      draw(u,.197,D+v,.383,.825,.351,[0x577433,0x48652d,0x708940][(j+r)%3],stone,0,.025*Math.sin(j));
      draw(u,.597+.021*Math.sin(j*5+r),D+v,.37,.075,.335,0x839b47);
     }
+   }else if(small){
+    for(const side of [-1,1]){
+     draw(side*(W+.025),.176,0,.05,.352,d,0x838077);
+     draw(side*2.78,.176,D+.022,2.99,.352,.044,0x858176);
+    }
+    draw(0,.176,-D-.022,w,.352,.044,0x827f79);
+    draw(0,.004,D+.122,2.24,.009,.238,0x817966);
+    for(const k of [-1,1]){
+     draw(k*1.32,1.27,D+.202,.107,2.54,.09,wood);
+     draw(k*1.32,2.626,D+.101,.13,.22,.42,ink);
+    }
+    draw(0,2.78,D+.205,3.23,.124,.66,slate,stone,.1);
+    for(let j=-9;j<=9;j++)draw(j*.17,2.86,D+.205,.089,.076,.66,0x696a65,stone,.1);
+   }else if(wide){
+    for(const side of [-1,1]){
+     // Low dressed threshold from the paving up to the existing deck.
+     const slope=side*Math.atan(q.y/.58);
+     if(court)draw(0,-q.y/2-.025*Math.cos(slope),side*(D+.29)-.025*Math.sin(slope),
+      2.24,.05,Math.hypot(.58,q.y),0x837d74,stone,slope);
+     else draw(0,-q.y/2-.025,side*(D+.29),2.24,.05,.58,0x837d74,stone,slope);
+     for(const k of [-1,1]){
+      draw(k*1.31,1.27,side*(D+.22),.105,2.54,.09,0x47382d);
+      draw(k*1.31,2.62,side*(D+.14),.12,.2,.43,wood);
+     }
+     draw(0,2.75,side*(D+.23),3.18,.14,.72,slate,stone,side*.08);
+     for(let j=-8;j<=8;j++)draw(j*.18,2.845,side*(D+.23),.085,.07,.72,0x71726e,stone,side*.08);
+    }
    }else if(homeWest){
     for(const face of [-1,1]){
      draw(0,.004,face*(D+.14),2.23,.016,.27,0x847a6a);
@@ -498,7 +545,7 @@ export function neighborhood(S,yaw,world,art){
     block(0,z,2.42,.42,-.7,top,'tread');
    }
    if(brush)brushCourt(draw,stone,post);
-   else if(i>=11){
+   else if(!small&&i>=11){
     // Lay narrow paving flags along the front, stopping at the next plot.
     const length=i<58||i>=621?8:2,cols=Math.ceil(w/1.28);
     for(let j=0;j<length;j++){
@@ -603,7 +650,7 @@ export function neighborhood(S,yaw,world,art){
     for(const a of [-1,1])for(const k of [-1,1])draw(x+a*(width/2-.061),y+.2,z+k*.2,.068,.4,.07,ink);
     draw(x,y+.69,z+side*.238,width,.43,.062,flat?accent:wood);
     draw(x,y+.91,z+side*.238,width+.02,.053,.073,oak);
-    seats.push([x,y,z,side,width,brush?{inside:false}:null]);
+    seats.push([x,y,z,side,width,brush||q===longHouse||court||small?{inside:false}:null]);
    };
    const table=(x,z,breadth=1.21)=>{
     part(x,y+.723,z,breadth,.09,.73,wood,'thing');
@@ -639,6 +686,118 @@ export function neighborhood(S,yaw,world,art){
     }
    };
    const roomX=Math.min(W-.96,Math.max(1.44,W*.48)),long=d>7;
+   if(small){
+    // Rear bath and kitchen share wet wall. Keep the only exterior sill.
+    const top=H-.13,side=1.47,pen=.107;
+    const wall=(x,z,w,d)=>part(x,top/2,z,w,top,d,cream);
+    const lintel=(x,z,w,d)=>part(x,(top+2.3)/2,z,w,top-2.3,d,wood);
+    wall(-side,-1.138,pen,2.234);
+    wall(-4.0325,-.021,.265,pen);
+    wall(-2.135,-.021,1.33,pen);
+    lintel(-3.35,-.021,1.10,pen);
+    wall(side,-1.316,pen,1.878);
+    wall(side,1.489,pen,1.532);
+    lintel(side,.173,pen,1.10);
+    function slider(label,center,line,cross){
+     track={id:'hz-409-'+label,center,level:0,z:line,cross,face:1,batches:[],slide:0};
+     const pieces=[];
+     function panel(u,v,h,w,t,d,color){
+      pieces.push(cross?moving(line+v,h,center+u,d,t,w,color):moving(center+u,h,line+v,w,t,d,color));
+     }
+     panel(0,0,1.14,1.12,2.28,.065,wood);
+     for(const sign of [-1,1]){
+      for(let j=0;j<3;j++)panel(0,sign*.039,.43+j*.71,.963,.615,.018,j===1?oak:0x70432f);
+      panel(-.418,sign*.064,1.07,.04,.232,.039,0xc59c5d);
+     }
+     track.parts=[{sign:1,move:pieces}];insideDoors.push(track);track=null;
+    }
+    slider('wash',-3.35,-.148,false);
+    slider('sleep',.173,1.597,true);
+    for(let j=0;j<7;j++)draw(-1.2+j*.4,.005,0,.395,.01,4.48,j%2?0xb3a492:0xaba292);
+    for(let j=0;j<7;j++)draw(1.71+j*.375,.005,0,.369,.01,4.48,j%2?0xb0835d:0xc4976b);
+    for(let j=0;j<6;j++)for(let k=0;k<10;k++)
+     draw(-3.94+j*.437,.006,-2.028+k*.45,.43,.012,.442,k<5?0xbccbc4:0xb9aa95);
+    part(-3.53,.389,-2.045,.48,.778,.22,cream,'thing');
+    draw(-3.53,.212,-1.624,.474,.424,.66,cream,stone,0,0,post);
+    draw(-3.53,.432,-1.624,.33,.023,.47,0x87918c,stone,0,0,post);
+    block(-3.53,-1.624,.474,.66,0,.445,'thing');
+    part(-1.89,.418,-1.326,.57,.836,.803,oak,'thing');
+    draw(-1.89,.869,-1.326,.612,.076,.847,cream);
+    draw(-1.91,.918,-1.326,.436,.025,.604,slate,stone,0,0,post);
+    draw(-1.65,1.033,-1.32,.042,.233,.042,ink);
+    draw(-1.76,1.14,-1.32,.246,.036,.036,ink);
+    draw(-1.54,1.553,-1.32,.028,.72,.75,0x93afb0);
+    part(-3.84,.426,1.32,.57,.852,1.77,wood,'thing');
+    draw(-3.84,.886,1.32,.616,.068,1.814,cream);
+    draw(-3.84,.934,1.66,.408,.025,.628,slate);
+    draw(-4.069,1.045,1.65,.036,.276,.036,ink);
+    draw(-3.99,1.166,1.65,.18,.033,.036,ink);
+    draw(-3.84,.939,.792,.385,.038,.385,ink,stone,0,0,post);
+    for(let j=0;j<3;j++)draw(-3.534,.422,.75+j*.57,.029,.661,.526,oak);
+    table(.692,-1.792,1.12);
+    chair(.692,-.868,1);
+    part(2.938,.241,-1.446,2.062,.482,1.255,wood,'thing');
+    draw(2.938,.525,-1.446,2.065,.099,1.26,cream);
+    draw(2.672,.604,-1.446,1.49,.068,1.26,0x50736e);
+    draw(3.73,.641,-1.446,.37,.146,.91,0xf6edd6);
+    part(3.62,.397,1.857,.984,.794,.59,wood,'thing');
+    draw(3.62,.828,1.857,1.02,.077,.634,oak);
+    for(let j=0;j<3;j++){
+     draw(3.62,.176+.227*j,1.546,.908,.201,.024,ink);
+     draw(3.62,.176+.227*j,1.518,.111,.041,.031,0xb38546);
+    }
+   }else if(wide){
+    // Front common room, two table groups, cooker and sink. Leave a
+    // clear lateral route at z=3.2 to the returning stair.
+    for(const x of [-2.88,3.64]){
+     table(x,.16,1.38);
+     chair(x,-.87,-1);
+     chair(x,1.19,1,true);
+    }
+    part(-3.71,y+.437,4.75,3.28,.874,.66,wood,'thing');
+    draw(-3.71,y+.905,4.75,3.34,.072,.69,cream);
+    draw(-4.57,y+.947,4.72,.78,.025,.46,slate);
+    draw(-4.57,y+1.094,4.96,.039,.31,.04,ink);
+    draw(-4.57,y+1.24,4.85,.039,.04,.24,ink);
+    for(const x of [-3.17,-2.64])draw(x,y+.96,4.73,.33,.036,.33,ink,stone,0,0,post);
+    for(let j=0;j<6;j++)draw(-5.06+j*.54,y+.47,4.409,.51,.714,.023,oak);
+    if(court){
+     // Supplement the middle span without bridging the 1.98 m stair cut.
+     for(let j=0;j<5;j++){
+      draw(-7.72+j*.577,y+.004,1.394,.57,.008,7.634,l?0xb98b65:0xb6aa90);
+      draw(7.14+j*.582,y+.004,1.394,.575,.008,7.634,l?0xbaa080:0xbdaf99);
+     }
+     // Long sideboard and fitted storage under the high front windows.
+     for(const x of [-7.14,7.64]){
+      part(x,y+.386,4.732,2.32,.772,.69,wood,'thing');
+      draw(x,y+.803,4.732,2.37,.063,.73,oak);
+      for(let j=-1;j<=1;j++){
+       draw(x+j*.75,y+.41,4.372,.71,.58,.038,ink);
+       draw(x+j*.75,y+.52,4.333,.096,.038,.045,0xbf9b59);
+      }
+     }
+     // Mat and reading set in the east bay, outside the rear doorway.
+     draw(7.6,y+.015,.16,2.55,.019,3.43,cloth[(l+3)%5]);
+     table(7.6,.16,1.38);
+     chair(7.6,-.87,-1);
+     chair(7.6,1.19,1,true);
+    }
+    // Board edges inset from the west stair cut x=-5.12.
+    for(let j=0;j<20;j++)draw(-4.814+j*.598,y+.004,1.394,.592,.008,7.634,
+     l?[0xb78b6c,0xc79a72,0xad7d55][j%3]:0xc1b59d);
+    for(let j=0;j<4;j++)draw(stairX,y+.004,2.79+j*.69,1.65,.008,.68,0x9b8973);
+    for(const x of [-2.88,3.64]){
+     draw(x,y+.015,.16,2.13,.018,3.23,cloth[(l+2)%5]);
+     for(const k of [-1,1])draw(x,y+.027,.16+1.51*k,2,.009,.032,cream);
+    }
+    // A low tea chest stays under the front sill and opens to the room.
+    part(4.57,y+.321,4.83,2.12,.642,.55,wood,'thing');
+    draw(4.57,y+.674,4.83,2.18,.062,.58,oak);
+    for(const x of [3.87,4.57,5.27]){
+     draw(x,y+.33,4.542,.635,.497,.023,ink);
+     draw(x,y+.39,4.514,.105,.042,.042,0xbc9454);
+    }
+   }else{
    table(roomX,0);
    chair(roomX,.92,1,flat&&w>6);
    if(!school)chair(roomX,-.92,-1);
@@ -768,7 +927,9 @@ export function neighborhood(S,yaw,world,art){
      const id=i+'-'+l+'-door';if(opened())settings.delete(id);else settings.add(id);position();
     },prompt:()=>opened()?t('huzhou.close','Close'):t('huzhou.open','Open')});
    }
-   const rearLights=paired?[-.25,2.57].map(x=>moving(x,y+2.95,-3.79,.37,.066,.37,0xffe9c7,light,post)):null;
+   }
+   const rearLights=small?[[-2.88,-1.08],[-2.64,1.32],[2.87,0]].map(([x,z])=>
+    moving(x,2.971,z,.35,.074,.35,0xffe9c7,light,post)):paired?(court?[-8.57,-5.7,-2.84,0,2.57,5.68,8.57]:wide?[-5.72,-2.84,0,2.84,5.68]:[-.25,2.57]).map(x=>moving(x,y+2.95,-3.79,.37,.066,.37,0xffe9c7,light,post)):null;
    // The rocker beside the entrance operates this floor only.
    if(!garden){
     const px=1.18,pz=D-.316;
@@ -810,7 +971,131 @@ export function neighborhood(S,yaw,world,art){
    draw(0,y+2.87,0,.04,.35,.04,ink);
    if(garden)draw(0,y+2.63,0,.48,.24,.48,traditional?0xffac61:0xffebbe,light,0,0,post);
    const id=String(l+1),features=[];
-   if(paired){
+   if(small){
+    const bath=t('floor.wc','Restroom');
+    const rooms=[
+     {id:'main',kind:'room',name:'起居室',x:-1.47,z:-D,w:2.94,d},
+     {id:'wash',kind:'room',name:bath,x:-W,z:-D,w:W-1.47,d:D-.021},
+     {id:'cook',kind:'room',name:'厨房',x:-W,z:-.021,w:W-1.47,d:D+.021},
+     {id:'sleep',kind:'room',name:'卧室',x:1.47,z:-D,w:W-1.47,d}];
+    features.push({id:'wash',kind:'restroom',name:bath,x:-2.87,z:-1.28,to:[]});
+    const doors=[[0,cottageSill,2.24,0],[-1.47,1.145,0,2.223],[-3.35,-.021,1.1,0],[1.47,.173,0,1.1]];
+    plans.push({building:'qiusong-lane-409',id,floorLabel:q.name+' · '+id,revision:2,y,
+     rooms,doors,features,links:[],glazingLines:glassLines[l],trainingEligible:false,
+     metadata:{confidence:'inferred',source:'Qiusong lots 409'},
+     furniture:bounds.slice(first).filter(p=>p[6]==='thing').map(p=>p.slice(0,4))});
+   }else if(wide){
+    // Back bays divide at the existing window mullions. Upper stair landings
+    // return through the west passage. No overhead lip across the flight.
+    const split=-2.43,edge=court?(l?30/7:25/6):(l?4.26:4.175);
+    const middle=court?(l?10/7:1.34):(l?1.42:1.34);
+    const outer=court?(l?50/7:85/12):edge;
+    const back=-D+.26,ceiling=top?step-.13:step-.184;
+    const wc=t('floor.wc','Restroom');
+    const rooms=[{id:'main',kind:'room',name:l?'起居室与厨房':'餐厅与厨房',x:-W,z:split,w,d:D-split}];
+    const xs=court?[-W,-outer,-edge,-middle,middle,edge,outer,W]:[-W,-edge,-middle,middle,edge,W];
+    const labels=['楼梯厅',l?'西卧室':'洗衣间',l?'书房':'后厅',wc,l?'东卧室':'储藏室'];
+    if(court){
+     labels.splice(1,0,l?'家务间':'工具间');
+     labels.push(l?'衣帽间':'备品间');
+    }
+    for(let k=0;k<labels.length;k++)rooms.push({id:'bay-'+k,kind:'room',name:labels[k],
+     x:xs[k],z:-D,w:xs[k+1]-xs[k],d:D+split});
+    const doors=[[stairX,split,1.68,0],[-outer,-3.18,0,1.32]];
+    for(const x of (court?[-edge,-middle,middle,edge,outer]:[-middle,middle,edge]))
+     part(x,y+ceiling/2,(split+back)/2,.1,ceiling,split-back,cream);
+    part(-outer,y+ceiling/2,(back-3.84)/2,.1,ceiling,-3.84-back,cream);
+    part(-outer,y+1.52,-2.475,.1,3.04,.09,cream);
+    part(-outer,y+(ceiling+2.3)/2,-3.18,.1,ceiling-2.3,1.32,wood);
+    let from=court?-8.02:-5.12;
+    const portals=[[-2.84,1.32,false],[0,1.44,false],[2.19,1.1,true],[5,1.1,true]];
+    if(court){
+     portals.unshift([-5.7,1.36,false]);
+     portals.push([7.86,1.1,true]);
+     // Workbench and shallow linen storage face the two open bays.
+     part(-5.65,y+.432,-4.814,2.18,.864,.646,wood,'thing');
+     draw(-5.65,y+.899,-4.814,2.23,.07,.68,cream);
+     for(let k=0;k<4;k++){
+      draw(-6.46+k*.54,y+.49,-4.475,.486,.585,.03,oak);
+      draw(-6.46+k*.54,y+.626,-4.44,.13,.024,.04,ink);
+     }
+     draw(-5.57,y+.958,-4.73,.725,.045,.36,cloth[l%5]);
+     draw(-5.58,y+1.012,-4.73,.7,.059,.345,cream);
+     part(8.39,y+.361,-4.783,2.04,.722,.68,wood,'thing');
+     draw(8.39,y+.755,-4.783,2.08,.067,.71,oak);
+     for(let j=0;j<3;j++){
+      draw(7.71+j*.68,y+.373,-4.419,.62,.566,.042,0x61412e);
+      draw(7.71+j*.68,y+.443,-4.387,.061,.049,.034,0xba9753);
+     }
+     draw(8.49,y+.852,-4.764,.984,.12,.394,cloth[(l+1)%5]);
+     for(const x of [-5.7,8.42])draw(x,y+.014,-3.69,1.88,.025,1.34,cloth[(l+2)%5]);
+    }
+    for(const [x,width,slide] of portals){
+     const left=x-width/2;
+     part((left+from)/2,y+ceiling/2,split,left-from,ceiling,.11,cream);
+     draw((left+from)/2,y+.155,split+.066,left-from,.31,.032,wood);
+     part(x,y+(ceiling+2.3)/2,split,width,ceiling-2.3,.11,wood);
+     for(const k of [-1,1])draw(x+k*(width/2+.03),y+1.15,split,.06,2.3,.14,ink);
+     doors.push([x,split,width,0]);
+     from=x+width/2;
+     if(!slide)continue;
+     const z=split-.115;
+     track={id:'hz-'+i+'-'+id+'-'+x,center:x,level:y,z,face:1,batches:[],slide:0};
+     const move=[moving(x,y+1.136,z,1.12,2.27,.064,wood)];
+     for(const k of [-1,1]){
+      for(let j=0;j<3;j++)move.push(moving(x,y+.42+j*.712,z+k*.038,.96,.62,.015,j===1?oak:0x865537));
+      move.push(moving(x-.428,y+1.075,z+k*.061,.041,.22,.037,0xba9059));
+     }
+     track.parts=[{sign:1,move}];insideDoors.push(track);track=null;
+    }
+    part((from+W-.24)/2,y+ceiling/2,split,W-.24-from,ceiling,.11,cream);
+    // Rear bays. Keep clear of door pockets and the stair return.
+    if(l){
+     for(const x of [-2.84,5.55]){
+      part(x,y+.24,-4.55,2.03,.48,1.14,wood,'thing');
+      draw(x,y+.523,-4.55,2.04,.089,1.15,cream);
+      draw(x-.27,y+.604,-4.55,1.5,.083,1.16,cloth[(l+1)%5]);
+      draw(x+.74,y+.635,-4.55,.39,.145,.83,0xf3ebdc);
+     }
+     part(0,y+.72,-4.69,1.94,.094,.72,wood,'thing');
+     for(const k of [-1,1])draw(k*.85,y+.34,-4.69,.08,.68,.64,ink);
+     draw(.21,y+.78,-4.69,.59,.024,.38,cream);
+     draw(.52,y+.805,-4.64,.021,.019,.31,slate);
+     chair(0,-3.74,1);
+    }else{
+     part(-2.84,y+.44,-4.77,2.15,.88,.72,wood,'thing');
+     draw(-2.84,y+.899,-4.77,2.18,.061,.76,cream);
+     draw(-3.22,y+.937,-4.77,.79,.02,.53,slate);
+     draw(-3.22,y+1.101,-5,.043,.32,.043,ink);
+     draw(-3.22,y+1.24,-4.88,.043,.044,.27,ink);
+     draw(-2.24,y+.47,-4.389,.64,.78,.045,0xd6d2c6);
+     draw(-2.24,y+.44,-4.343,.41,.042,.41,slate,stone,Math.PI/2,0,post);
+     part(5.56,y+.39,-4.83,2.02,.78,.58,wood,'thing');
+     for(let j=0;j<4;j++){
+      draw(4.86+j*.46,y+.93,-4.83,.42,.3,.39,cloth[j]);
+      draw(4.86+j*.46,y+1.1,-4.83,.44,.045,.41,oak);
+     }
+    }
+    for(let j=0;j<5;j++)for(let k=0;k<6;k++)
+     draw(1.735+j*.54,y+.008,-2.69-k*.45,.533,.016,.442,(j+k)%2?0xbbc6bf:0xcccfc6);
+    part(3.77,y+.42,-3.72,.54,.84,.86,0x778c85,'thing');
+    draw(3.74,y+.88,-3.72,.62,.087,.89,cream);
+    draw(3.72,y+.935,-3.72,.42,.03,.59,slate,stone,0,0,post);
+    draw(3.97,y+1.076,-3.72,.035,.31,.035,ink);
+    draw(3.87,y+1.22,-3.72,.23,.035,.035,ink);
+    draw(court?edge-.068:4.113,y+1.617,-3.72,.034,.74,.79,0xa2b5bb);
+    part(2.24,y+.417,-4.99,.49,.834,.24,cream,'thing');
+    draw(2.24,y+.217,-4.56,.466,.435,.68,cream,stone,0,0,post);
+    draw(2.24,y+.443,-4.56,.324,.025,.48,0x989e99,stone,0,0,post);
+    block(2.24,-4.56,.466,.68,y,y+.46,'thing');
+    features.push({id:'bath-'+id,kind:'restroom',name:wc,x:2.73,z:-3.91,to:[]});
+    const entryZ=court?courtSill:longSill;
+    if(!l)doors.unshift([0,entryZ,2.24,0],[0,-entryZ,2.24,0]);
+    plans.push({building:'qiusong-lane-'+i,id,floorLabel:q.name+' · '+id,revision:2,y,
+     rooms,doors,features,links:[],glazingLines:glassLines[l],trainingEligible:false,
+     metadata:{confidence:'inferred',source:'Qiusong lots '+i+', Jianshe Road'},
+     furniture:bounds.slice(first).filter(p=>p[6]==='thing'&&p[4]>=y-.001&&p[5]>y+.08).map(p=>p.slice(0,4))});
+   }else if(paired){
     // Rear work / sleep room includes the stair landing. Open passage
     // at center, separate sliding bathroom door inside the partition.
     const split=-2.43,end=step-.19;
@@ -913,8 +1198,8 @@ export function neighborhood(S,yaw,world,art){
      metadata:{confidence:'inferred',source:'Qiusong lots '+i+', street context https://www.sohu.com/a/984158625_121106832'},
      furniture:bounds.slice(first).filter(p=>p[6]==='thing'&&p[4]>=y-.001&&p[5]>y+.08).map(p=>p.slice(0,4))});
    }
-   if(!l)features.push({id:'street',kind:'exit',name:t('floor.exit','Exit'),x:0,z:homeWest?houseSill:tea?westSill:brush?sill:D,publicEntry:true,outdoors:true,to:[]});
-   if(!l&&rear)features.push({id:'lane',kind:'exit',name:t('floor.exit','Exit'),x:0,z:homeWest?-houseSill:-D,publicEntry:true,outdoors:true,to:[]});
+   if(!l)features.push({id:'street',kind:'exit',name:t('floor.exit','Exit'),x:0,z:small?cottageSill:court?courtSill:wide?longSill:homeWest?houseSill:tea?westSill:brush?sill:D,publicEntry:true,outdoors:true,to:[]});
+   if(!l&&rear)features.push({id:'lane',kind:'exit',name:t('floor.exit','Exit'),x:0,z:court?-courtSill:wide?-longSill:homeWest?-houseSill:-D,publicEntry:true,outdoors:true,to:[]});
    if(!top)features.push({kind:'stairs',id:'up',name:t('floor.stairs','Stairs'),x:stairX,z:2.64,to:[String(l+2)]});
    if(l)features.push({kind:'stairs',id:'down',name:t('floor.stairs','Stairs'),x:stairX,z:-2.64,to:[String(l)]});
    if(!paired)plans.push({building:'qiusong-lane-'+i,id,floorLabel:q.name+' · '+id,revision:brush?3:1,
@@ -950,7 +1235,7 @@ export function neighborhood(S,yaw,world,art){
      store.add(round(ref[0]+u,ref[2]+v,.55,Y-.28,Y+2.17-.06*j,'plant',{low:true}));
     }
    }
-   if(q===west||q===house)for(const door of leaves){
+   if(q===west||q===house||q===longHouse||q===courtHome||q===cottage)for(const door of leaves){
     // A fresh origin or store must validate even a previously open pair.
     door.store=store;door.ready=false;
     for(const [mesh] of door.batches)mesh.count=0;
@@ -980,7 +1265,8 @@ export function neighborhood(S,yaw,world,art){
   if(!ref||!d.store||!pos||!Number.isFinite(pos.x+pos.y+pos.z))return;
   const [cx,cz]=world(lot.x,lot.z),a=yaw+lot.a;
   const dx=pos.x-ref[0]-cx,dz=pos.z-ref[2]-cz;
-  const x=dx*Math.cos(a)-dz*Math.sin(a),z=dx*Math.sin(a)+dz*Math.cos(a)-d.z;
+  const localU=dx*Math.cos(a)-dz*Math.sin(a),localV=dx*Math.sin(a)+dz*Math.cos(a);
+  const x=d.cross?localV:localU,z=(d.cross?localU:localV)-d.z;
   const Y=ref[1]+lot.y+(d.level??0),bath=d.center!=null;
   const half=bath ? .56 : .548,thick=bath ? .084 : .16;
   const height=bath?2.27:2.42,travel=bath?1.1:1.18;
@@ -1002,9 +1288,9 @@ export function neighborhood(S,yaw,world,art){
   function pose(f){
    d.slide=f;
    for(const p of d.parts){
-    const [u,v]=world(...lot.at(center(p,f),d.z));
-    for(const move of p.move)move(p.sign*f,0);
-    if(!p.collider)p.collider=d.store.add(box(ref[0]+u,ref[2]+v,half,.05,a,Y,Y+height,'smooth',
+    const [u,v]=world(...(d.cross?lot.at(d.z,center(p,f)):lot.at(center(p,f),d.z)));
+    for(const move of p.move)move(d.cross?0:p.sign*f,d.cross?p.sign*f:0);
+    if(!p.collider)p.collider=d.store.add(box(ref[0]+u,ref[2]+v,d.cross ? .05 : half,d.cross ? half : .05,a,Y,Y+height,'smooth',
       {noGrip:true,sweepRadius:2.2}));
     else {p.collider.x=ref[0]+u;p.collider.z=ref[2]+v}
    }
@@ -1055,6 +1341,26 @@ export function neighborhood(S,yaw,world,art){
     if(access)access.inside=Math.abs(u)<hub.W&&Math.abs(v)<hub.D&&v*side>0;
    }
   }
+  for(const lot of [longHouse,courtHome]){
+  const residence=built.get(lot);
+  if(residence&&ref){
+   const u=x-lot.x,v=z-lot.z;
+   for(const [,floor,seatZ,side,,access] of residence.seats){
+    if(!access)continue;
+    const level=Math.abs(G.player.pos.y-ref[1]-lot.y-floor)<.56;
+    access.inside=level&&(seatZ< -2.43?
+      Math.abs(u)<1.37&&v< -2.485&&v> -4.27:
+      Math.abs(u)<lot.W-.24&&v> -2.375&&v<5.24&&(v-.16)*side>.365);
+   }
+  }
+  }
+  const single=built.get(cottage);
+  if(single&&ref){
+   const u=(x-cottage.x)*cottage.c-(z-cottage.z)*cottage.s;
+   const v=(x-cottage.x)*cottage.s+(z-cottage.z)*cottage.c;
+   for(const [,,,,,access] of single.seats)if(access)
+    access.inside=Math.abs(u)<1.405&&v> -1.373&&v<2.25&&Math.abs(G.player.pos.y-ref[1]-cottage.y)<.55;
+  }
   residents(x,z,ref);
   interact.enabled=false;
   pool.intensity=0;
@@ -1078,7 +1384,7 @@ export function neighborhood(S,yaw,world,art){
      Object.assign(interact,{enabled:true,action:a,x:ref[0]+dx,z:ref[2]+dz,y:h,prompt:a.prompt(),label:a.label});
     }
    }
-   if(q===west||q===house){for(const door of leaves)westMotion(door,dt,q);continue}
+   if(q===west||q===house||q===longHouse||q===courtHome||q===cottage){for(const door of leaves)westMotion(door,dt,q);continue}
    if(!leaves.length)continue;
    const u=(x-q.x)*q.c-(z-q.z)*q.s,v=(x-q.x)*q.s+(z-q.z)*q.c;
    for(const door of leaves){
@@ -1106,7 +1412,7 @@ export function neighborhood(S,yaw,world,art){
   for(const {q,plans} of built.values()){
    if(!q.inside(x,z)||y<q.y-.6||y>q.y+q.n*step-.14)continue;
    const l=Math.max(0,Math.min(q.n-1,Math.floor((y-q.y+.16)/step)));
-   if(q===west||q===house){
+   if(q===west||q===house||q===longHouse||q===courtHome||q===cottage){
     const u=(x-q.x)*q.c-(z-q.z)*q.s,v=(x-q.x)*q.s+(z-q.z)*q.c;
     const room=plans[l].rooms.find(r=>u>=r.x&&u<=r.x+r.w&&v>=r.z&&v<=r.z+r.d);
     return {name:q.name,plans,id:plans[l].id,room:(room||plans[l].rooms[0]).name,

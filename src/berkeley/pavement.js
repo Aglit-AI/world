@@ -147,6 +147,7 @@ function joinSidewalks(ctx,strokes,roads){
 export function roadSurface(T,city,ground,lighting,frameInfo,streetIndex){
   lighting?.connectSurface(ground);
   const patches=new Map(),dirty=new Set(),size=120,guard=2;
+  const pavingBase=ground.pavingBase??ground;
   const pavement=new T.Group();
   city.add(pavement);
   const roadLift=(x,z)=>frameInfo.home?northRoadLift(x,z):.082;
@@ -167,7 +168,7 @@ export function roadSurface(T,city,ground,lighting,frameInfo,streetIndex){
       for(let p=0;p<cover.length;p++)cover[p]=rgba[p*4+3];
       tile.cover=cover;
     }
-    return tile.cover[j*canvas.width+i]>=255*tile.mesh.material.alphaTest?ground(x,z)+roadLift(x,z):-Infinity;
+    return tile.cover[j*canvas.width+i]>=255*tile.mesh.material.alphaTest?pavingBase(x,z)+roadLift(x,z):-Infinity;
   }
   const detail=pavementMap(T);
   function discard(mesh){
@@ -270,6 +271,7 @@ export function roadSurface(T,city,ground,lighting,frameInfo,streetIndex){
       ctx.clip();plaza.finish(ctx);ctx.restore();
     }
 
+    ground.cutPaths?.(ctx,ox,oz,ox+width,oz+depth);
     const map=new T.CanvasTexture(canvas);
     map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
     const mat=new T.MeshLambertMaterial({map,alphaTest:.44});
@@ -310,6 +312,11 @@ export function roadSurface(T,city,ground,lighting,frameInfo,streetIndex){
           coverage*=(1.-smoothstep(.6,2.,footprint))*(1.-smoothstep(30.,78.,1./gl_FragCoord.w));
           if(coverage<.01)discard;
           vec3 paint=paintBand.y<1.5?vec3(.84,.84,.73):paintBand.y<2.5?vec3(1.,.56,.05):vec3(.81,.45,.06);
+          if(paintBand.y>3.5){
+            // Four longitudinal ribs per guidance tile. Fade before aliasing.
+            float rib=cos(25.132741*paintBand.x);
+            paint=vec3(.95,.57,.065)*(1.+.16*rib*(1.-smoothstep(.025,.125,footprint)));
+          }
           diffuseColor.rgb=mix(diffuseColor.rgb,paint,coverage*.94);
         }
         float aggregate=mix(pattern.r,pattern.g,slab);
@@ -323,9 +330,9 @@ export function roadSurface(T,city,ground,lighting,frameInfo,streetIndex){
       if(vertices.has(key))return vertices.get(key);
       const id=positions.length/3;
       vertices.set(key,id);
-      positions.push(a,ground(a,b)+roadLift(a,b),b);
+      positions.push(a,pavingBase(a,b)+roadLift(a,b),b);
       uv.push((a-ox)/width,1-(b-oz)/depth);
-      const nx=ground(a-3,b)-ground(a+3,b),nz=ground(a,b-3)-ground(a,b+3);
+      const nx=pavingBase(a-3,b)-pavingBase(a+3,b),nz=pavingBase(a,b-3)-pavingBase(a,b+3);
       const k=1/Math.hypot(nx,6,nz);
       normals.push(nx*k,6*k,nz*k);
       return id;

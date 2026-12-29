@@ -159,7 +159,9 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
   const list=book?b.books:b.items
   // Keep the fitted transform, including vault corrections, without a
   // Matrix4 object per piece. Copy it straight into the instance buffer.
-  list.push([m.matrix.toArray(),color,id])
+  const matrix=m.matrix.toArray()
+  list.push([matrix,color,id])
+  return matrix
  }
  function wall(x,y,z,w,h,d,c=cream){
   // The top of the Morrison walnut wall used to share the Reference
@@ -226,7 +228,15 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
      if(dims.y>.5 && p.y<0. && p.y>-16. &&
         ((p.x>34. && p.x<78. && z>-30. && z<12.)||
         (p.x>-36. && p.x<=34. && z>-28. && z< -4.)))discard;
-     float bay=floor(x/5.);
+      if(dims.z>.5 && p.x< -35.96 && p.x> -75.4 &&
+         ((p.x>= -43.5 && abs(z+16.)<1.4)||
+          (p.x>= -43.5 && p.x<= -40.5 && z>= -23.89 && z<= -17.39)||
+          (p.x>= -46. && p.x< -43.5 && z>= -23.89 && z<= -23.88+(p.x+46.)*.992)||
+          (p.x<= -40.5 && abs(z+25.28)<1.4))){
+        float passage=-10.4-2.4495*clamp((-p.x-46.)/25.,0.,1.);
+        if(p.y>passage-.05 && p.y<passage+2.85)discard;
+      }
+      float bay=floor(x/5.);
      if(p.z>-.72 && z<.24 && p.y>9. && p.y<13.9 &&
        (x<4.275 || (bay>=1. && bay<=5. && abs(x-5.*bay-2.5)<1.78)))discard;
      float t=abs(z-9.);
@@ -241,6 +251,7 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
    }
  `,dims)
  windows.limit([-39,-17,-31],[79,18,66])
+ windows.limit([-76,-13,-26],[-35,-7,-13])
  prepareWindows?.(windows)
  const [,innerZ,span]=innerDoor
  windows.pane('vestibule',0,2.92,4.36,innerZ+inset,span)
@@ -985,7 +996,78 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
   }
  }
  yield;
- const annex=gardner({box,wall,slab,shelf,seat,plaque,zone,blocks,round,cube,ball,bindings,light,oak,cream,iron,stone,brass,dark,windows,inset})
+ // Gardner C to Moffitt F3. See the reciprocal library sheets in libraryPlans.
+ // Anchored at the eastern end of Moffitt's one-metre reveal. Distances and
+ // switchback are inferred. A 24 m continuous run drops 2.4495 m to F3.
+ const seamX=-75.36637,seamZ=-25.28,cFloor=-2*rise,low=-17.9135-floor
+ const [seamA,seamB]=site(-seamZ-inset,seamX*width)
+ const linkFit=Math.hypot(seamA+233.79575936,seamB+55.00389941)<.04&&Math.abs(floor+5.064)<.04
+ let linkCap,linkOpen=false
+ const bendLength=Math.hypot(2.5*width,2.48)
+ const gradeX=x=>cFloor+(low-cFloor)*Math.max(0,Math.min(1,(-x-46)/25))
+ function westLink(y){
+  const linkZone='Main Stacks C'
+  zone(linkZone+' west link')
+  linkCap=new T.Mesh(new T.BoxGeometry(.10,2.85,2.80),new T.MeshStandardMaterial({color:0x406360,roughness:.54}))
+  linkCap.position.set(-36,y+1.425,-16+inset)
+  linkCap.userData={glass:false,lightSource:false,estimated:true}
+  root.add(linkCap)
+  // Floors and soffits butt together. Sloped pieces use the same endpoints
+  // as the collision sampler. The short return is flat at C height.
+  function run(x,z,w,d,h){
+   slab(x,h,z,w,d)
+   slab(x,h+3.05,z,w,d,cream)
+  }
+  run(-39.75,-16,7.5,2.8,y)
+  run(-42,-19.4,3,4,y)
+  run(-43.25,-24.04,5.5,5.28,y)
+  const angle=Math.atan2(y-low,25),length=Math.hypot(25,y-low)
+  // Shear the two spans instead of rotating their square ends into
+  // the landings. Matrix column zero is the local X axis of a unit cube.
+  for(const [h,tone] of [[-.1,stone],[2.95,cream]]){
+   const span=box(-58.5,(y+low)/2+h,seamZ,25,.2,2.8,tone)
+   span[1]=y-low
+  }
+  // Narrow expansion joint accommodates the one-degree difference between
+  // the two surveyed axes. No duplicate same-height floor spans the join.
+  run((seamX+.07-71)/2,seamZ,-71-seamX-.07,2.8,low)
+  for(const h of [-.05,2.91])box(seamX,low+h,seamZ,.18,.116,2.8,iron)
+  const edge=(a,b,z)=>wall((a+b)/2,gradeX(a),z,b-a,2.98+gradeX(b)-gradeX(a),.16)
+  edge(-43.58,-36,-14.52)
+  edge(-40.5,-36,-17.48)
+  wall(-43.58,y,-18,.16,2.98,6.8)
+  // Give an early turn a chamfered shoulder instead of a square hook.
+  // A matched swept contact follows the oblique face, including X scale.
+  const bend=box(-44.75,y+1.49,-22.64,1,2.98,1,cream)
+  bend[0]=2.50; bend[2]=2.48
+  bend[8]=-.16*2.48/(bendLength*width);bend[10]=.16*2.5*width/bendLength
+  wall(-40.42,y,-22.04,.16,2.98,9.28)
+  for(const z of [seamZ-1.48,seamZ+1.48]){
+   edge(seamX,-71,z)
+   for(let j=0;j<10;j++)edge(-71+2.5*j,-68.5+2.5*j,z)
+   if(z<seamZ)edge(-46,-40.5,z)
+   const side=Math.sign(z-seamZ)
+   box(-58.5,(y+low)/2+.94,z-side*.16,length,.078,.084,oak,cube,0,angle)
+   for(let i=0;i<=10;i++){
+    const x=-71+2.5*i
+    box(x,gradeX(x)+.94,z-side*.07,.06,.06,.13,brass)
+   }
+  }
+  const strip={strip:true,emitter:true,tint:0xfff4da}
+  for(const x of [-73.2,-68,-63,-58,-53,-48,-43])
+   box(x,gradeX(x)+2.78,seamZ,.23,.095,1.86,strip)
+  for(const [x,z] of [[-38,-16],[-42,-16],[-42,-20.5]])
+   box(x,y+2.78,z,1.56,.095,.23,strip)
+  zone(linkZone+' after link')
+ }
+ function inLink(x,z){
+  return linkOpen&&annex.level===2&&(
+   x>=-43.5&&x<=-35.95&&Math.abs(z+16)<=1.4||
+   x>=-43.5&&x<=-40.5&&z>=-23.89&&z<=-17.39||
+   x>=-46&&x< -43.5&&z>=-23.89&&z<=-23.88+(x+46)*.992||
+   x>=seamX-.62&&x<=-40.5&&Math.abs(z-seamZ)<=1.4)
+ }
+ const annex=gardner({westLink:linkFit?westLink:null,box,wall,slab,shelf,seat,plaque,zone,blocks,round,cube,ball,bindings,light,oak,cream,iron,stone,brass,dark,windows,inset})
  // Fitted plumbing fixtures and pocket leaves. Static components use
  // the room batches. Moving leaves and water share their mount lifetime.
  const panels=[],taps=[]
@@ -1120,9 +1202,18 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
  // Keep the static inventory for floor maps. Only query the connector's
  // contacts on the indoor route, including swept moves.
  let inStacks=false
+ const [gateX,gateZ]=site(16-inset,-36*width)
+ const capContact=linkCap&&obstacle(origin.x+gateX,origin.z+gateZ,1.4,.05*width,yaw,
+   base+cFloor,base+cFloor+2.85,'smooth',{noGrip:true})
+ if(linkCap){
+  const [bx,bz]=site(22.64-inset,-44.75*width)
+  store.add(obstacle(origin.x+bx,origin.z+bz,bendLength/2,.08,
+    yaw-Math.PI/2-Math.atan2(2.48,2.5*width),base+cFloor,base+cFloor+2.98,'smooth',{noGrip:true}))
+ }
  const near=store.near
  store.near=(x,z,r,visit)=>{
   near(x,z,r,visit)
+  if(capContact&&!linkOpen&&Math.abs(x-capContact.x)<r+1.5&&Math.abs(z-capContact.z)<r+1.5)visit(capContact)
   if(inStacks)entranceStore.near(x,z,r,visit)
  }
  const obstacles=[]
@@ -1198,7 +1289,26 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
  function setEntranceProgress(t){
   pair?.move(t)
  }
+ function stacksLink(open,ingress=false,moffittFloor,end){
+  if(!linkCap)return false
+  if(open&&(!Number.isFinite(moffittFloor)||Math.abs(moffittFloor+17.9135)>.04||
+    !end||!(Math.hypot(end.x-origin.x-seamA,end.z-origin.z-seamB,end.y-origin.y-moffittFloor)<.04)))return false
+  linkOpen=open
+  dims.z=open?1:0
+  linkCap.visible=!open
+  if(open)showStacks(true)
+  if(ingress&&open){
+   annex.arrive('C',{stacks:true})
+   inStacks=true
+  }
+  return true
+ }
+ const stacksNear=(u,v)=>!!linkCap&&annex.level===2&&v/width< -20&&
+  (Math.abs(16-u-inset)<7||v/width< -35)
  function park(){
+  stacksLink(false)
+  inStacks=false
+  annex.arrive('1',{stacks:true})
   for(const t of taps)t.flow.visible=false
   showStacks(false)
   nearDoor=false;localTravel=0
@@ -1216,7 +1326,7 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
  // Resolve the overlapping floors from the player's current height.
  // Keep the underground ceiling out of the Glade. Enter the well
  // through Circulation only, so the same XZ on the lawn stays outdoors.
- const extendsRoom=(u,v)=>inStacks&&annex.extendsRoom(v/width,-u-inset)
+ const extendsRoom=(u,v)=>inStacks&&(annex.extendsRoom(v/width,-u-inset)||inLink(v/width,-u-inset))
  function track(u,v,y,inside){
   if(!pair&&this.venue?.threshold?.gladePair){
    pair=this.venue.threshold.gladePair
@@ -1257,6 +1367,7 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
    if(Math.abs(y-base-f.y)<1.65&&x>=r.x&&x<=r.x+r.w&&z>=r.z&&z<=r.z+r.d)
     return (f.y?'Main Stacks · Level '+f.id+' · ':'')+label
   }
+  if(inLink(x,z))return 'Main Stacks · Moffitt passage'
   if(annex.level){
    const deck=plans[annex.level+1]
    const study=deck.rooms.find(r=>r.kind==='studio'&&x>r.x&&x<r.x+r.w&&z>r.z&&z<r.z+r.d)
@@ -1278,6 +1389,7 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
   const z=-u-inset,x=Math.abs(v/width)
   const car=lifts.surface(v/width,z,inStacks,y-base)
   if(car!=null)return floor+car
+  if(inStacks&&inLink(v/width,z))return floor+gradeX(v/width)
   if(extendsRoom(u,v))return floor+annex.elevation(v/width,z,y-base)
   const step=circulation.surface(v/width,z,y-base)
   if(step!=null)return floor+step
@@ -1309,7 +1421,7 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
   }
   return dist
  }
- return {group:root,floor,seats,windows,track,setEntranceProgress,park,cameraLimit,extendsRoom,mapAt,drop:rise*3,showWindows(visible){dims.w=visible?1:0},update(inside){dims.y=inside?1:0},store,solids:createSolids([store]),floorAt,contains,roomName,
+ return {group:root,floor,seats,windows,stacksLink,stacksNear,track,setEntranceProgress,park,cameraLimit,extendsRoom,mapAt,drop:rise*3,showWindows(visible){dims.w=visible?1:0},update(inside){dims.y=inside?1:0},store,solids:createSolids([store]),floorAt,contains,roomName,
   dimensions:{depth:66.1},indoorArt:'berkeley-monmouth',
   dispose(){
    lifts.dispose()

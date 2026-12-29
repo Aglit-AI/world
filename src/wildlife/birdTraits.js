@@ -26,6 +26,7 @@ const palette={
   'Spinus psaltria':[0x31352a,0xdccb34,black,black],Poecile:[0x867e75,white,black,black],
  };
 export function birdColors(name,family,order){
+  if(name==='Ara macao')return [0xca2a24,0xe23622,0xdf3022,0xe6cfaa];
   const known=palette[name]||palette[name.split(' ')[0]];
   if(known)return known;
   if(order==='Psittaciformes')return [0x557843,0x8dba48,0x557843,slate];

@@ -237,17 +237,20 @@ export function berkeleyWall(b,{i,ring,sign,ground,box,tri,signs,wall,southCuts,
   const portal=door&&width>=1.7&&H>3.04;
   if(portal){
     const [X,,Z]=at(0,0,0);
-    b.doors.push({x:X,z:Z,normal:yaw,length:width,primary,y:bottom,glazedEntry:true});
-    const count=triple?3:k==='auditorium'&&width>4?2:1;
-    const span=width/count,h=Math.min(2.6,H-.85);
-    block(0,bottom+h*.5,.085,width+.28,h+.18,.18,frame);
-    for(let j=0;j<count;j++){
-      const a=(j-(count-1)/2)*span;
-      for(const s of [-1,1]){
-        const c=a+s*span/4;
-        block(c,bottom+h*.49,.195,span*.46,h*.96,.09,classic||timber?oak:frame);
-        block(c,bottom+h*.58,.25,span*.37,h*(classic ? .51:.73),.045,glass,'pane');
-        block(a+s*.138,bottom+1.1,.308,.052,.5,.066,0xc3985d);
+    const h=Math.min(2.6,H-.85);
+    if(!primary||!b.arrivalDoor){
+      b.doors.push({x:X,z:Z,normal:yaw,length:width,primary,y:bottom,glazedEntry:true});
+      const count=triple?3:k==='auditorium'&&width>4?2:1;
+      const span=width/count;
+      block(0,bottom+h*.5,.085,width+.28,h+.18,.18,frame);
+      for(let j=0;j<count;j++){
+        const a=(j-(count-1)/2)*span;
+        for(const s of [-1,1]){
+          const c=a+s*span/4;
+          block(c,bottom+h*.49,.195,span*.46,h*.96,.09,classic||timber?oak:frame);
+          block(c,bottom+h*.58,.25,span*.37,h*(classic ? .51:.73),.045,glass,'pane');
+          block(a+s*.138,bottom+1.1,.308,.052,.5,.066,0xc3985d);
+        }
       }
     }
     const lintel=bottom+h+.36;

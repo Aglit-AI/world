@@ -36,7 +36,7 @@ export function apply(data,frame,key,i,j){
     if(face>=0)matches.push({b,face,r})
   }
   if(matches.length!==1)return
-  const [{b,face,r}]=matches[0],art=church(world,local,face,r)
+  const {b,face,r}=matches[0],art=church(world,local,face,r)
   Object.assign(b,handmade,{name,anchor:art.door,campusArt:art,height:20,levels:1,
     shape:'flat',pitched:false,unknown:false,colour:stone,tile:'#686b76',fittings:[]})
   if(data.mask){

@@ -19,7 +19,7 @@ import { simpleFeet } from './anime/footing.js';
 import { activePerk } from './mount/perks.js';
 import { stand as leaveBench } from './benches.js';
 import * as THREE from 'three';
-import { wings } from './shapes/flight.js';
+import { backWings } from './pet/wings.js';
 import {
   G, C, TAU, on, emit, clamp, clamp01, lerp, damp, dampAngle, angleDelta, wrapAngle, smoothstep, dist2, yawTo,
   TERRAIN, heightAt, normalAt, slopeAt, surfaceAt, raycastTerrain, updraftAt,
@@ -1112,6 +1112,18 @@ function poseLoco(h, p, gait) {
   p[TRY] = s * (gait === 0 ? 0.08 : 0.2);
   p[HRY] = -p[TRY] * 0.7; p[HRX] = -p[BRX] * 0.6;
   p[BRZ] = s * 0.03;
+  if (gait === 2) {
+    // Recover the heel as the thigh passes under the hips, then extend for contact.
+    const recovery = 0.94 * c - 0.34 * s;
+    p[LLX] = 0.22 + 0.73 * s; p[LRX] = 0.22 - 0.73 * s;
+    p[KL] = 0.23 + 1.03 * Math.max(0, recovery) ** 2;
+    p[KR] = 0.23 + 1.03 * Math.max(0, -recovery) ** 2;
+    p[BRX] = 0.18; p[HRX] = -0.14;
+    p[BY] = -0.024 - 0.044 * c * c;
+    p[ALX] = -0.31 - 0.79 * s; p[ARX] = -0.31 + 0.79 * s;
+    p[TRY] = 0.21 * s + 0.05 * c;
+    p[HRY] = -0.8 * p[TRY];
+  }
   if ((h.wtype === 'sword' || h.wtype === 'hammer') && !h.stowed) { p[ARX] = s * arm * 0.4 - 0.2; p[ER] = 0.7; p[WRX] = 2.5; }   // blade trails low
 }
 function poseJump(h, t, p) {
@@ -1141,11 +1153,20 @@ function poseFall(h, t, p) {
   p[BRX] = -0.06; p[HRX] = 0.15;
 }
 function poseGlide(h, t, p) {
-  const w = Math.sin(t * 1.3);
-  p[ALX] = 2.75; p[ARX] = 2.75; p[ALZ] = 0.3; p[ARZ] = 0.3; p[EL] = 0.2; p[ER] = 0.2;
-  p[BRX] = 0.3 + w * 0.03; p[HRX] = -0.3;
-  p[LLX] = -0.28 + Math.sin(t * 2) * 0.06; p[KL] = 0.35; p[LRX] = -0.45 - Math.sin(t * 2) * 0.06; p[KR] = 0.6;
-  p[BRZ] = clamp(-h.motion.turn * 0.12, -0.4, 0.4);           // bank into turns
+  const { cruise, pitch, bank, beat } = h.flight;
+  // Hands float out for balance at low speed and sweep aft into the slipstream.
+  const drift = Math.sin(t * 2.1) * 0.025;
+  p[BRX] = pitch;
+  p[BRZ] = bank; p[BY] = -0.035 * beat;
+  p[HRX] = -0.82 * p[BRX]; p[HRZ] = -0.55 * bank;
+  p[ALX] = p[ARX] = 0.13 - 0.16 * cruise;
+  p[ALZ] = 0.28 - 0.11 * cruise + bank * 0.09;
+  p[ARZ] = 0.28 - 0.11 * cruise - bank * 0.09;
+  p[EL] = p[ER] = 0.29 - 0.11 * cruise;
+  p[LLX] = -0.09 - 0.12 * cruise + drift;
+  p[LRX] = -0.09 - 0.12 * cruise - drift;
+  p[LLZ] = p[LRZ] = 0.075 - 0.04 * cruise;
+  p[KL] = p[KR] = 0.32 - 0.16 * cruise + beat * 0.035;
 }
 function poseClimb(h, t, p) {
   const s = Math.sin(h.phase), c = Math.cos(h.phase);
@@ -1220,7 +1241,15 @@ function poseSit(h, t, p) {
 }
 function poseRest(h, t, p) { const b = Math.sin(t * 1.1 + h.seed), up = P.seat ? P.seat.h : 0.5; p[BRX] = -1.53; p[BY] = (up + 0.13 - h.hipY) / h.k; p[TRX] = 0.02 + b * 0.012; p[HRX] = 0.1; p[HRZ] = 0.08; p[LLZ] = p[LRZ] = 0.05; p[KL] = 0.05; p[ALX] = 0.10; p[EL] = 0.35; p[ARX] = 0.05; p[ALZ] = 0.16; p[ARZ] = 0.2; p[ER] = 0.2; }
 // astride a Cat Horse: P.ride = { h: saddle height above P.pos.y } (mount/, TEAMS.md); h.rideH lets a friend's copy sit too
-function poseRide(h, t, p) { const up = h.rideH != null ? h.rideH : P.ride ? P.ride.h : 1.47, b = Math.sin(t * 9 + h.seed) * Math.min(1, P.speed / 9); p[BY] = (up + 0.06 - h.hipY + b * 0.03) / h.k; p[TRX] = 0.12 + b * 0.04; p[HRX] = -0.06; p[LLX] = p[LRX] = 1.1; p[KL] = p[KR] = 1.4; p[LLZ] = p[LRZ] = 0.8; p[ALX] = p[ARX] = 0.62; p[ALZ] = p[ARZ] = 0.12; p[EL] = p[ER] = 0.95; }
+function poseRide(h, t, p) {
+  const up = h.rideH ?? P.ride?.h ?? 1.47;
+  // The saddle supplies all vertical travel. Knees sit outside the flank.
+  p[BY] = (up - h.hipY) / h.k + 0.105;
+  p[TRX] = 0.13; p[HRX] = -0.09;
+  p[LLX] = p[LRX] = 1.02; p[KL] = p[KR] = 1.23;
+  p[LLZ] = p[LRZ] = 0.94;
+  p[ALX] = p[ARX] = 0.22; p[ALZ] = p[ARZ] = 0.34; p[EL] = p[ER] = 1.37;
+}
 function poseDeath(h, t, p) {
   const u = t * t * (3 - 2 * t);
   p[BRX] = -1.5 * u; p[BY] = -(h.hipY / h.k - 0.14) * u;
@@ -1491,6 +1520,12 @@ const ANIMS = {
   plunge: { loop: true, blend: 0.08, fn: posePlunge },
   wave:   { loop: false, len: 1.8, blend: 0.2, fn: poseWave },
   sit:    { loop: true, blend: 0.22, fn: poseSit },
+  ski: { loop:true, blend:.18, fn(h,t,p){
+    const bend=.66+.045*Math.sin(5*t);
+    p[BY]=-.05; p[TRX]=.34; p[HRX]=-.18;
+    p[LLX]=p[LRX]=bend*.5; p[KL]=p[KR]=bend;
+    p[ALZ]=p[ARZ]=.34; p[ALX]=p[ARX]=-.32; p[EL]=p[ER]=.55;
+  }},
   ride:   { loop: true, blend: 0.22, fn: poseRide },
   rest:   { loop: true, blend: 0.3, fn: poseRest },
   n1: { attack: true }, n2: { attack: true }, n3: { attack: true }, n4: { attack: true },
@@ -1557,9 +1592,19 @@ function updateHumanoid(h, dt, move01) {
   if (h.weapon) h.weapon.obj.visible = h.weaponShown && !G.sys.real && G.mode !== 'title';
   // A one-shot animation can outlive the movement state (especially a fall).
   const flying = h === G.player.hum ? S.base === 'glide' && !P.grounded && !S.dead && !S.stunned && !P.ride && !G.sys.space : h.anim === 'glide';
+  if (flying || h.anim === 'glide') {
+    const f = h.flight ??= { cruise: 0, lift: 0, bank: 0, phase: 0, beat: 0 };
+    f.cruise = damp(f.cruise, smoothstep(0, FLY.fast, Math.abs(h.motion.fwd)), 6, dt);
+    f.lift = damp(f.lift, clamp(h.motion.up / FLY.rise, -1, 1), 6, dt);
+    f.bank = damp(f.bank, clamp(-h.motion.turn * 0.12, -0.4, 0.4), 9, dt);
+    f.phase += dt * (5.6 - 1.9 * f.cruise + 3 * Math.max(0, f.lift));
+    f.amplitude = 1 - 0.65 * f.cruise + 0.35 * f.lift;
+    f.beat = Math.sin(f.phase) * f.amplitude;
+    f.pitch = 0.16 + 0.63 * f.cruise - 0.11 * f.lift + f.beat * 0.025;
+  } else h.flight = null;
   if (h.flap || (h.kite && flying)) {
-    h.flap ??= wings(h.root, 1.65, undefined, 0.73);
-    h.flap(dt, flying ? 'glide' : 'ground');
+    h.flap ??= backWings(h);
+    h.flap(dt, flying ? 'glide' : 'ground', h.flight);
   }
   if (h === G.player.hum && h.parryPose) {
     const pose = h.parryPose, t = (performance.now() - pose.start) / 1000;
@@ -2319,7 +2364,8 @@ function stepGround(dt, act) {
     if (S.jumpBufT > 0) { doJump(); stepAir(dt, act); return; }
   }
   // run / sprint
-  const sprint = act.sprint && wishMag > 0.2 && !S.exhausted && P.stamina > 0;
+  const skiing=G.sys.real?.ski?.glide(dt,wishX*wishMag,wishZ*wishMag);
+  const sprint = !skiing && act.sprint && wishMag > 0.2 && !S.exhausted && P.stamina > 0;
   P.sprinting = sprint;
   if (sprint) spend(C.COST_SPRINT * dt);
   let maxSp = (sprint ? C.SPRINT_SPEED : C.WALK_SPEED) * S.moveMul;
@@ -2331,8 +2377,8 @@ function stepGround(dt, act) {
   if (S.landLockT > 0) maxSp *= 0.2;
   if (S.rollT > 0) maxSp = Math.max(maxSp, Math.hypot(v.x, v.z));                // a roll carries its speed through
   const sp0 = Math.hypot(v.x, v.z), dot0 = sp0 > 0.1 ? (v.x * wishX + v.z * wishZ) / sp0 : 1;   // src/move/feel.js
-  steer(wishX * wishMag * maxSp, wishZ * wishMag * maxSp, groundAccel(sp0, wishMag * maxSp, dot0, wishMag > 0.01) * dt);
-  if (wishMag > 0.05) P.yaw = dampAngle(P.yaw, Math.atan2(wishX, wishZ), turnRate(sp0, C.SPRINT_SPEED, C.WALK_SPEED) * (P.shape ? P.shape.turn : 1), dt);
+  if (!skiing) steer(wishX * wishMag * maxSp, wishZ * wishMag * maxSp, groundAccel(sp0, wishMag * maxSp, dot0, wishMag > 0.01) * dt);
+  if (!skiing && wishMag > 0.05) P.yaw = dampAngle(P.yaw, Math.atan2(wishX, wishZ), turnRate(sp0, C.SPRINT_SPEED, C.WALK_SPEED) * (P.shape ? P.shape.turn : 1), dt);
   let gh = Math.max(groundMove(dt, v.x + S.knockX, v.z + S.knockZ), deckAt(p.x, p.z, p.y));
   const line=G.sys.real?.balance;
   if(line?.riding)gh=Math.max(gh,line.touch(P,p.x,p.z,p.y,G.time.playSec,true));   // carry/: crate tops (TEAMS.md)
@@ -2923,6 +2969,7 @@ export function update(dt) {
   else if (P.deck && name && name !== 'death') name = P.deck.windowSeat ? 'sit' : P.deck.cabin || P.deck.bus ? (P.deck.walking ? 'walk' : 'idle') : P.deck.local && (P.deck.car || P.deck.elevator) ? 'idle' : 'sit';
   else if (P.seat && (name === 'idle' || name === 'walk' || name === 'run' || name === 'land')) name = P.seat.bed ? 'rest' : 'sit';
   if (name === 'idle' && G.sys.net && G.sys.net.posing) name = null;   // a gesture for friends (src/net/)
+  if (G.sys.real?.ski?.riding && P.grounded && ['idle','walk','run','sprint'].includes(name)) name='ski';
   h.onStrap=!!(P.grounded&&G.sys.real?.balance?.riding);
   if(h.onStrap&&name==='run')name='walk';
   if (P.climb) name = P.climb.late(S, name);
@@ -3483,11 +3530,24 @@ export function updateCamera(dt) {
   // out the lens and aiming slightly toward the shoulders in tight passages.
   const squeeze = shot || artFrame || P.ride?.car ? 0 : clamp01((1.65 - CAM.dist) / 1.05);
   cam.fov = damp(cam.fov, baseFov() + 12 * squeeze + (S.launched && !reducedLaunchMotion?.matches ? 8 * clamp01(P.vel.y / 30) : fast ? 6 : 0) - CAM.dlg * 6 + (CAM.tall > 0.01 ? 9 : 0), 5, dt);
-  if (S.active) S.active.root.visible = !P.ride?.car;
+  // The wall probe can stop almost on top of a head, particularly when
+  // the follow point lags behind a corner. Measure from the resolved lens.
+  const rider = P.ride && !P.ride.car && !P.ride.space;
+  const root = S.active?.root.position;
+  const nearBody = root && Math.hypot(cx-root.x, cz-root.z,
+    cy-clamp(cy,root.y,root.y+(P.ride?.h||0)+S.active.height));
+  const margin = CAM.insideActor ? 0.19 : 0;
+  CAM.insideActor = !!(root && !shot && !artFrame && !P.ride?.space &&
+    (nearBody < 0.5 + margin || CAM.dist < 0.68 + margin ||
+      (rider && nearBody < 1.18 + margin)));
+  if (S.active) S.active.root.visible = !P.ride?.car && !CAM.insideActor;
+  if (rider && CAM.insideActor) {
+    for (const model of G.sys.mount?.flightRoots?.() || []) model.visible = false;
+  }
   let targetY = oy - .14 * squeeze * cp + tallView(cx, cy, cz, lx, oy, lz, dt);
   // A collision can shorten the boom in one frame. Fit the on-foot
   // figure from the resolved lens, without moving it through the wall.
-  if (squeeze > 0 && G.sys.real && S.active && mode === 'play' && !P.ride &&
+  if (!CAM.insideActor && squeeze > 0 && G.sys.real && S.active && mode === 'play' && !P.ride &&
       !P.deck && !P.seat && !P.shape && !G.combat.inCombat && !G.boss.tall && !G.boss.active && !P.lockOn &&
       !S.launched && !exiting && !S.tumble && !S.stunned && !S.dead && CAM.dlg < .003 &&
       Number.isFinite(S.active.height) && S.active.height >= .5 && S.active.height <= 3 &&
@@ -3519,7 +3579,10 @@ export function updateCamera(dt) {
     const flight=G.sys.travelCamera;
     if (flight && flight.world===G.sys.real && mode==='play' && !indoor && !P.ride && !P.deck) {
       const now=performance.now();
-      const t=clamp01((now-flight.start-360)/2450);
+      // Streaming a new district can stall the main thread. Advance the
+      // descent on camera frames so that load time cannot consume the shot.
+      flight.elapsed = (flight.elapsed || 0) + Math.min(dt, 0.08);
+      const t=clamp01((flight.elapsed-0.36)/2.45);
       if (!flight.skip && (P.moving || it.lookX || it.lookY || it.zoom)) flight.skip=now;
       const remaining=(1-smoothstep(0,1,t))*(flight.skip ? 1-smoothstep(0,1,(now-flight.skip)/320) : 1);
       // Open on the skyline side of the block. Tuck back over the landing

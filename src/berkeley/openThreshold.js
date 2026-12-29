@@ -26,8 +26,14 @@ export function openThreshold(root,origin,venue,floor,windows,streets=null,prepa
   const side=new T.Vector3(-out.z,0,out.x);
   const door=cut(center,out,side,-1.4,1.1,1.2,-.02,2.76);
   const depth=venue.depth??5,half=venue.half??2.5,ceiling=venue.ceiling??3;
-  const room=cut(center.clone().addScaledVector(side,venue.opening||0),
-    out,side,-depth,0,half,-(venue.drop||0)-.01,ceiling);
+  const profile=venue.haasNorthGround;
+  const room=cut(center.clone().addScaledVector(side,profile?(profile.max+profile.min)/2:venue.opening||0),
+    out,side,-depth,0,profile?(profile.max-profile.min)/2:half,-(profile?.drop??venue.drop??0)-.01,ceiling);
+  if(profile){
+    // Ground alone follows a recessed wing. Leave door and shell bounds intact.
+    const n=out.clone().addScaledVector(side,-profile.slope).normalize();
+    room.push(new T.Plane().setFromNormalAndCoplanarPoint(n,center.clone().addScaledVector(side,profile.shoulder)));
+  }
   // A coarse street tile can contain several guessed buildings *inside*
   // one museum. Clip just the physical volume occupied by this gallery.
   const shell=venue.remote&&cut(center.clone().addScaledVector(side,venue.opening||0),

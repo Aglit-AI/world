@@ -479,6 +479,10 @@ export function update(dt) {
   const c = G.cam, dc = Math.hypot(c.x - s.x, c.z - s.z), lvl = dc < 26 ? 0 : dc < 48 ? 1 : 2;
   m.setDetail(lvl); s.odd = !s.odd;
   if (lvl < 2 || s.odd) m.tick(lvl < 2 ? dt : dt * 2, st);
+  // The mount ticks after the player. Apply the current saddle displacement
+  // to the visible rider only, leaving physics and the camera target stable.
+  if (s.riding && p.hum?.anim === 'ride' && m.saddleLift != null)
+    p.hum.root.position.y = m.root.position.y + m.saddleLift;
   m.root.visible = dc < 140;
   // sounds: paws, a purr now and then when you stand with it
   if (m.look.form !== bike && m.look.form !== bear && m.look.form !== fish && s.speed > 0.6 && !s.air && !s.swim) {

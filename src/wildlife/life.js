@@ -11,6 +11,9 @@ export async function lifeReference(num,signal){
   if(source)return source;
   const row=(await readPage('cube-actors-'+num%128+'.bin',signal))[num];
   if(row)return [row,[]];
+  const {amazonReference}=await import('./amazonSurvey.js');
+  const amazon=await amazonReference(num,signal);
+  if(amazon)return [amazon,[]];
 }
 export async function fishIdentity(num,signal){
   const records=await readPage('life-fish.json',signal);

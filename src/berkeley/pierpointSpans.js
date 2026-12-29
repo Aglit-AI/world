@@ -23,7 +23,7 @@ export function pierpointSpans(data,frame){
     const lift=firstRise+(upper?4:2)*officeRise;
     Object.assign(h,{lift,height:lift+officeRise,shape:'flat',pitched:false,unknown:false,tiered:true,levels:1,
       colour:'#304653',tile:'#735048',metadata:{...h.metadata,'building:material':'metal'},
-      campusArt:{drawElevation:spanElevation,wall:spanWall,reverse:winding(h.rim[0])<0,upper}});
+      campusArt:{officeSpan:true,drawElevation:spanElevation,wall:spanWall,reverse:winding(h.rim[0])<0,upper}});
   }
 }
 
@@ -31,7 +31,13 @@ export function pierpointSpans(data,frame){
 // through both elevations, retaining the roof and lifted collision volume.
 const iron='#27343b',edge='#b59c78',joint='#18252c';
 function spanElevation(b,kit){
-  if(kit.l<10)return false;
+  if(kit.l<10){
+    // The bridge continues through both end walls at walking height.
+    const {x,z,u,v,l,base,top}=kit;
+    const {band}=surface(x,z,(u-x)/l,(v-z)/l,kit);
+    band(l/2,top-.42,0,l,.84,.16,iron);
+    return true;
+  }
   spanWall(b,{...kit,wall:kit.top},true);
   return true;
 }

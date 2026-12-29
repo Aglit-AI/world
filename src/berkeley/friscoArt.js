@@ -1397,6 +1397,7 @@ export const friscoArt={
   "sf-buckyball":{
   "model": "frisco",
   "name": "Buckyball",
+  "year": 2016,
   "artist": "Leo Villareal",
   "material": "Metal and LEDs",
   "type": "sculpture",
@@ -1445,7 +1446,7 @@ export const friscoArt={
     41
   ],
   "hint": "Find a five-sided window among the hexagons.",
-  "fact": "Leo Villareal tucked a second luminous sphere inside the first. Pick a pentagon on the outer shell and look through it to see the smaller cage suspended in the same space.",
+  "fact": "Look through a pentagon in Leo Villareal’s outer sphere to find a second cage of light. In 1985 scientists found the same pattern of pentagons and hexagons in a molecule of sixty carbon atoms. They named it after Buckminster Fuller, whose geodesic domes helped inspire this sculpture.",
   "height": 7.62,
   "mapPoint": "https://www.openstreetmap.org/node/6433062291",
   "approachSource": "https://www.openstreetmap.org/way/405280551",
@@ -1744,7 +1745,9 @@ export const friscoArt={
   "sf-hilltop":{
   "model": "frisco",
   "name": "Hilltop Park Sundial",
-  "artist": "Jaques Overhoff",
+  "artist": "Jacques Overhoff",
+  "year": 1978,
+  "yearEvent": "completion",
   "material": "Painted steel",
   "type": "sculpture",
   "place": "Hilltop Park, San Francisco, California",
@@ -1758,16 +1761,16 @@ export const friscoArt={
   "credits": [
     {
       "id": "jaques-overhoff",
-      "name": "Jaques Overhoff",
+      "name": "Jacques Overhoff",
       "role": "artist",
       "creator": true,
       "aliases": [
-        "Jacques Overhoff"
+        "Jaques Overhoff"
       ],
-      "source": "https://www.millercomp.com/hilltop-park"
+      "source": "https://www.jacquesoverhoff.com/sundial"
     }
   ],
-  "source": "https://www.millercomp.com/hilltop-park",
+  "source": "https://www.jacquesoverhoff.com/sundial",
   "reference": "https://recpark.sf.gov/615/Hilltop-Park",
   "center": [
     37.73297226,
@@ -1794,7 +1797,7 @@ export const friscoArt={
     56
   ],
   "hint": "Follow the yellow edge into the sky.",
-  "fact": "Stand on the stage and look up the long yellow edge. Jaques Overhoff made a sundial big enough for an audience. From the curved seats, you can watch its shadow travel across the concrete.",
+  "fact": "Follow the shadow of the yellow steel blade across the amphitheater. Jacques Overhoff gave the neighborhood a stage that tells time. Local children helped make the plaza, too. Their drawings and poems were engraved in the concrete.",
   "surveySource": "https://usgs-lidar-public.s3.us-west-2.amazonaws.com/CA_SanFrancisco_1_B23/ept.json",
   "estimatedHeight": 14.17,
   "dimensionsSource": "https://sfrecpark.org/facilities/facility/details/Hilltop-Park-172",

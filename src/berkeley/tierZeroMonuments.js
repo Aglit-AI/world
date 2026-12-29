@@ -1,8 +1,10 @@
+import {uclouvain} from './popularAreas.js';
 import {machuPicchu} from './machuPicchu.js';
 // Only public approaches with an installed map. Draft is a request for
 // feedback, independent of the model's Tier 1 protection or review status.
 import {t} from '../i18n.js';
-import {shibuya} from './search.js';
+import {monumentCities} from './popularMonuments.js';
+import {shibuya,bund,authored} from './search.js';
 
 const interiors=[
   ['dc-washington',t('art.washingtonVisit','Washington, DC · Washington Monument · Ground level'),[38.8894998,-77.0350214],-1.859584],
@@ -19,6 +21,8 @@ const interiors=[
 // The viewpoint and subject have different jobs. Keep the destination on
 // the approach and let the standard art landing check streamed obstacles.
 const outside=[
+  ...monumentCities.map(([, , ...record])=>record),
+  ['fuzhou-wuyi',t('atlas.fuzhouWuyi','Fuzhou · Wuyi Square'),[26.078383,119.303370],0,[26.078120,119.303370]],
   ["berkeley-rondo-ii","UC Berkeley · Rondo II",[37.8735795,-122.2569697],3.1415927,[37.8736791,-122.2569697]],
   ["beijing-mutianyu-14","Beijing · Great Wall at Mutianyu · Towers 12–18",[40.4401246,116.5591664],2.6273311,[40.4404989,116.5594443]],
   ["berkeley-mitchell","UC Berkeley · Mitchell Fountain",[37.87248553,-122.25798973],0.287191,[37.87245418,-122.257978]],
@@ -61,8 +65,6 @@ const outside=[
   ["maguey-4143247400","Mexico City · Cóatl",[19.31544947,-99.18330863],-2.8594081,[19.3155314,-99.1833338]],
   ["hanse-pool-balls","Münster · Giant Pool Balls",[51.9570281,7.6178366],1.4484351,[51.957002,7.618181]],
   ["sakura-bicycloid","Tachikawa · Bicycloid VI",[35.70128714,139.41324492],-1.8072122,[35.701299,139.4131843]],
-  ["deccan-614681966","Ekta Nagar · Statue of Unity",[21.8376302,73.7197231],-2.1478397,[21.837971074,73.719158963]],
-  ["iberia-maman","Bilbao · Maman",[43.26906,-2.9330554],2.5004221,[43.2691599,-2.932953]],
   ["iberia-puppy","Bilbao · Puppy",[43.2675733,-2.9344315],-2.6021222,[43.2676813,-2.9345203]],
   ["sutro-red-gothic","San Francisco · Red Gothic",[37.7800786,-122.4651335],-2.7554705,[37.7801204,-122.465155]],
   ["fogbelt-4149743879","San Francisco · Guardians of the Gate",[37.80863805,-122.41078034],2.9057149,[37.8086819,-122.410767]],
@@ -73,9 +75,7 @@ const outside=[
   ["lusitania-treze","Porto · Treze a Rir Uns dos Outros",[41.145404,-8.617076],0.751297,[41.1453316,-8.6169862]],
   ["lusitania-girafa","Lisboa · Girafa",[38.761504,-9.095444],2.7453194,[38.761545,-9.095422]],
   ["lusitania-adamastor","Lisboa · Adamastor",[38.709478,-9.147669],2.4228125,[38.709544,-9.147595]],
-  ["lusitania-pessoa","Lisboa · Fernando Pessoa",[38.71059,-9.142138],2.5602374,[38.710628,-9.142106]],
   ["lusitania-lusitania","Lisboa · Primeira Travessia Aérea do Atlântico Sul",[38.6920324,-9.2137768],-2.5053398,[38.692208,-9.213943]],
-  ["maple-trois-disques","Montréal · Trois disques",[45.5106742,-73.5370895],1.4794975,[45.510658,-73.536837]],
   ["maple-vire-au-vent","Montréal · Vire au vent",[45.428281,-73.6826962],2.4286077,[45.42848,-73.682451]],
   ["istanbul-109874498","Istanbul · German Fountain",[41.00716952,28.97663014],0.5486473,[41.0071133,28.976675678]],
   ["formosa-hare","Taipei · Hare on Ball and Claw",[25.04026,121.568868],-1.5707963,[25.04026,121.568802]],
@@ -90,9 +90,7 @@ const outside=[
   ["italia-2960914895","Naples · Fountain of the Giant",[40.82980487,14.25003329],0.4102992,[40.8297184,14.250083]],
   ["hibernia-gaoth","Dún Laoghaire · Gaoth na Sáile",[53.2951072,-6.1327421],-2.0889089,[53.2951441,-6.1328504]],
   ["hibernia-serpentine","Dún Laoghaire · The Serpentine seat",[53.2951009,-6.1331411],2.1223736,[53.295144,-6.1330239]],
-  ["bohemia-kafka","Prague · Hlava Franze Kafky",[50.0817554,14.4208232],-0.0699751,[50.0816611,14.4208129]],
   ["bohemia-mushrooms","Prague · Hledání štěstí",[50.0776582,14.4181056],0.2766448,[50.0776252,14.4181202]],
-  ["donau-107803504","Vienna · Plague Column on the Graben",[48.20880235,16.36964297],0.8519683,[48.20871422,16.369794107]],
   ["donau-566217414","Salzburg · Sphaera",[47.79736376,13.04595746],1.9111791,[47.797385605,13.046049279]],
   ["donau-1237886555","Innsbruck · Triumphpforte",[47.26281858,11.3947026],0.3061555,[47.2626041,11.3948025]],
   ["donau-963179447","Graz · Lichtschwert",[47.06911292,15.4445972],0.593381,[47.0688549,15.4448527]],
@@ -222,20 +220,31 @@ const outside=[
 // Existing sculpture views awaiting on-foot review. Keep these separate
 // from the walked approaches above and retain the same artwork IDs.
 outside.push(
-  ["siam-walking","Phutthamonthon · Walking Buddha",[13.776074,100.321089],-1.7129441,[13.77611,100.32083]],
-  ["siam-roi","Roi Et · Luangpho Yai",[16.06147,103.65864],-2.9312049,[16.0621,103.6585]],
-  ["siam-muang","Wat Muang · Great Buddha of Thailand",[14.593105,100.378488],-1.7406341,[14.593222,100.377783]],
+  ["siam-walking","Phutthamonthon · Walking Buddha",[13.77686201,100.32125177],-1.61479633,[13.77684581,100.32087292]],
+  ["siam-roi","Roi Et · Luangpho Yai",[16.06218224,103.65873205],-1.53779633,[16.0621898,103.6584938]],
+  ["siam-glass","Wat Muang · Wihan Kaeo · Silver Buddha",[14.59329926,100.37993285],-1.42959,[14.59326781,100.37970339]],
+  ["siam-lotus","Wat Muang · Lotus Ubosot",[14.59358627,100.38004796],1.31409,[14.59367026,100.38037982]],
+  ["siam-wheel","Sala Keoku · Wheel of Life",[17.8872691,102.7834089],1.82560982,[17.88730532,102.78355503]],
   ["siam-naga","Sala Keoku · Buddha under the Seven-headed Naga",[17.886711,102.782305],-2.9525375,[17.8869,102.782267]],
   ["deccan-1413283934","Hyderabad · Buddha of Hussain Sagar",[17.41556221,78.47510587],-1.6557178,[17.4155702,78.4750075]],
 );
 
+const obelisco=authored.find(p=>p.artId==='buenos-aires-obelisco');
 export const places=[
-  {...machuPicchu,buildingId:machuPicchu.siteId,status:'draft',tier:0},
-  {...shibuya,buildingId:shibuya.siteId,outdoor:true,status:'draft',tier:0},
-  {buildingId:'palm-beach-mar-a-lago',name:'Palm Beach · Mar-a-Lago',loc:[26.676969,-80.036557],
+  ...(obelisco?[{buildingId:obelisco.artId,name:'Buenos Aires · Obelisco',loc:obelisco.loc,
+    yaw:obelisco.yaw,view:obelisco.view,resume:true,outdoor:true,status:'draft',tier:0}]:[]),
+  {buildingId:'ny-ground-zero',searchTerms:"Survivor Tree Callery pear árbol superviviente",name:t('atlas.groundZero','New York · Ground Zero · 9/11 Memorial'),
+    loc:[40.711879,-74.013383],yaw:2.628,resume:true,view:{pitch:.18},outdoor:true,status:'draft',tier:0},
+  {...machuPicchu,buildingId:machuPicchu.siteId,searchTerms:"Temple of the Sun June solstice solsticio junio",status:'draft',tier:0},
+  {...bund,buildingId:bund.siteId,searchTerms:"Customs House clock tower Aduana",outdoor:true,status:'draft',tier:0},
+  {...shibuya,buildingId:shibuya.siteId,searchTerms:"Hachiko Family Kitahara Ryutaro mural cerámica",outdoor:true,status:'draft',tier:0},
+  {buildingId:'palm-beach-mar-a-lago',searchTerms:"Spanish tiles San Marco azulejos",name:'Palm Beach · Mar-a-Lago',loc:[26.676969,-80.036557],
     yaw:-1.81,resume:true,view:{pitch:-.055},outdoor:true,status:'draft',tier:0},
   // Use the campus building key for shared entrances. The room plan
   // keeps its museum ID, so both owners resolve to a single Popular row.
+  {...uclouvain,
+    searchTerms:'Université catholique de Louvain UCL Louvain-la-Neuve Ottignies Galerie Rue des Wallons Belgique Belgium Catholic University of Louvain',
+    status:'draft',tier:0},
   ...interiors.map(([floorMapId,name,loc,yaw])=>({
     buildingId:floorMapId==='moore'?'cal-hmmb-south':floorMapId==='wallace-atrium'?'cal-vlsb-north':floorMapId,
     name,loc,yaw,resume:true,floorMapId,status:'draft',tier:0,

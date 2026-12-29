@@ -18,14 +18,25 @@ export function addViewShare(actions,readView){
   button.onclick=async()=>{
     const url=new URL('/',location.origin);
     url.search=new URLSearchParams(readView());
+    clearTimeout(timer);
+    feedback.replaceChildren();
     try{
       await navigator.clipboard.writeText(url.href);
-      feedback.textContent=t('map.copiedView','View link copied');
-      clearTimeout(timer);
-      timer=setTimeout(()=>feedback.textContent='',2200);
     }catch{
-      window.prompt(button.title,url.href);
+      // Some WebViews suppress JavaScript prompts. Keep the URL selectable in Maps.
+      const link=document.createElement('input');
+      link.readOnly=true;
+      link.value=url.href;
+      link.setAttribute('aria-label',button.title);
+      link.onclick=()=>link.select();
+      link.onblur=()=>feedback.replaceChildren();
+      feedback.replaceChildren(t('map.manualCopy','Select and copy the teleport link'),link);
+      link.focus();
+      link.select();
+      return;
     }
+    feedback.textContent=t('map.copiedView','Copied teleport link to clipboard');
+    timer=setTimeout(()=>feedback.textContent='',3000);
   };
 }
 

@@ -1,4 +1,5 @@
-import {fossilStations} from './campusVisitFit.js';
+import {galleryFit,hall} from './galleryPlans.js';
+import {atrium,fossilStations} from './campusVisitFit.js';
 import {t} from '../i18n.js';
 import {emit} from '../core.js';
 import {galleries,locationKey} from './atlas.js';
@@ -6,7 +7,16 @@ import {galleries,locationKey} from './atlas.js';
 // Only loaded when visiting the room or opening the Fossils tab.
 // Save one institution-qualified specimen ID, never a skeleton or a photograph.
 export function deepTimeSpecimens(){
+  // The display ID refers to the composite, not an individual accession.
+  // https://www.si.edu/object/siris_sic_10581
+  // https://www.nps.gov/articles/000/mammut_americanum.htm
+  const z=-galleryFit['deep-time'].r-hall.ice.d/2;
   return [
+    {id:'nmnh-mastodon',taxon:'Mammut americanum',name:t('museum.mastodon','American mastodon'),
+      period:t('museum.pleistocene','Pleistocene'),material:t('museum.mastodon.mount','Composite skeleton'),
+      fact:t('museum.mastodon.story','Follow the sweep of the tusks back to the jaw. High points on a mastodon’s molars helped it chew leaves and twigs. Over a century ago, the Smithsonian already had an American mastodon on view in a room it called the Hall of Extinct Monsters.'),
+      station:[0,z,4.35],arrival:[0,z+2.62,Math.PI],
+      shot:{eye:[.2,2.08,z+4.12],target:[.24,1.91,z],width:7.48,height:4.02}},
     {id:'usnm555000',accession:'USNM PAL 555000',taxon:'Tyrannosaurus rex',
       period:t('museum.cretaceous','Late Cretaceous'),material:t('museum.fossilsCasts','Fossils and casts'),name:t('museum.rex','The Nation’s T. rex'),
       fact:t('museum.rex.story','Follow the long tail to the hips and then down to the foot braced against a rib cage. This mount combines fossils and casts to show how a tyrannosaur might have held a meal still. Kathy Wankel found the first piece of this skeleton in Montana in 1988. An arm bone helped settle just how short those powerful forelimbs were.'),
@@ -20,10 +30,19 @@ export function deepTimeSpecimens(){
   ];
 }
 
-// These two are display IDs. MOR 555 identifies the specimen from which
+// These are display IDs. MOR 555 identifies the specimen from which
 // the cast was made, not a Berkeley accession number.
 export function berkeleySpecimens(){
+  const x=atrium.opening+19,y=atrium.storey;
   return [
+    // Reuse the library map ID for the pair. Only the adult is an original.
+    // https://guides.lib.berkeley.edu/Bioscience-Tour
+    // https://newsarchive.berkeley.edu/news/media/releases/2006/03/06_triceratops.shtml
+    {id:'bio-skull',taxon:'Triceratops',name:t('museum.koshlandSkulls','Triceratops · Adult and baby'),
+      period:t('museum.cretaceous','Late Cretaceous'),material:t('museum.koshlandMaterial','Adult fossil skull and cast of a baby skull'),
+      fact:t('museum.koshlandStory','Look for two little horns above the baby’s eyes. Even the scalloped edge of the frill is already distinct on a skull just a foot long. At Berkeley, Mark Goodwin pieced the tiny skull together from fragments. Here at the Koshland Library entrance, you could line up six copies of the cast along the adult fossil.'),
+      floorId:'2',floorY:y,station:[x,0,2.28],arrival:[x-1.83,0,Math.PI/2],
+      shot:{eye:[x-2.6,y+1.59,.24],target:[x,y+1.54,.09],width:2.86,height:2.15}},
     {id:'ucmp-osborn',taxon:'Tyrannosaurus rex',name:t('museum.osborn','Osborn · T. rex'),
       period:t('museum.cretaceous','Late Cretaceous'),material:t('museum.osborn.material','Life-size cast of MOR 555'),
       fact:t('museum.osborn.story','Stand by the blue rope and follow the sweep of the tail. It balances a skull so far ahead of the hips that the little arms almost disappear beneath it. This cast shows the Wankel rex in mid-stride. In Washington, the Smithsonian mounted the same animal bending over a Triceratops.'),

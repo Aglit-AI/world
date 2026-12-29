@@ -5,8 +5,7 @@
 // https://dts.ucla.edu/classroom/kaplan-a65
 // https://dts.ucla.edu/sites/default/files/media/images/KAPLAN_A65-Full_Room-320x213.jpg
 // https://commons.wikimedia.org/wiki/File:2019_UCLA_Kaplan_Hall_2.jpg
-// Event route only. Interior fit, classroom bearing, swings and movable
-// seat layout estimated. Leave the separate stair and other wings alone.
+import {installLifts} from '../libraryLifts.js'
 import {G} from '../../core.js'
 import {addBench} from '../../benches.js'
 import {bindVisitSlab} from '../terrain.js'
@@ -67,7 +66,15 @@ export function apply(data,frame,key,i,j){
     }
   }
   const art=visit(X,Z,edge,u-X,a-X,r,spans)
-  Object.assign(h,handmade,{name,anchor:art.door,campusArt:art,height:20,colour:brick,
+  // Local beds along the landing. The upper walk, existing mapped trees
+  // and Dickson Court remain separate. Species and spacing unverified.
+  for(let k=0;k<9;k++){
+    const x=X+9.35+.27*Math.sin(k*2.3),z=Z+1.45+k*1.26
+    const trees=data.cells.get(Math.floor(x/128)+','+Math.floor(z/128))?.trees
+    if(trees&&!trees.some(([a,b])=>Math.hypot(x-a,z-b)<.84))
+      trees.push([x,z,'garden',{kind:k===4?'tree_round_a':'shrub',height:k===4?5.3:.68+.08*(k%3)}])
+  }
+  Object.assign(h,handmade,{name,anchor:art.door,campusArt:art,height:20,levels:4,colour:brick,
     shape:'flat',pitched:false,unknown:false})
   if(data.mask){
     const prior=data.mask.paving
@@ -82,7 +89,7 @@ function visit(X,Z,edge,left,right,ring,spans){
     x,z,w:u-x,d:v-z,kind:i?'room':'hall',estimated:true}))
   const locate=(x,z)=>rooms.find(q=>x>=q.x&&x<=q.x+q.w&&z>=q.z&&z<=q.z+q.d)
   const approach=(x,z)=>z>=0&&z<=6&&Math.abs(x)<=1.52
-  const paved=(x,z)=>approach(x,z)||!!locate(x,z)
+  const paved=(x,z)=>approach(x,z)||core(x,z)||onSteps(x,z)||z<=1&&z>=0&&Math.abs(x-flightX)<1.98
   const split=-1.65,center=-4.92,half=.74,H=3.34
   const fixed=[],openRows=[]
   function add(x,z,w,d,y,h,col,kind,trim=false){
@@ -103,8 +110,7 @@ function visit(X,Z,edge,left,right,ring,spans){
     add(x,z,q.w,q.d,-.21,.21,classroom?null:stone,'slab')
     add(x,z,q.w,q.d,H,.19,classroom?null:white,'slab')
   }
-  wall(-11.175,-16.55,25.65,.2)
-  wall(1.55,-8.225,.2,16.45)
+  wall(-12.825,-16.55,22.35,.2)
   wall(-23.9,-8.825,.2,15.25)
   wall(-12.825,-1.3,22.35,.2)
   for(const k of sides){
@@ -215,14 +221,186 @@ function visit(X,Z,edge,left,right,ring,spans){
     add(0,z,1.4,.41,H-.065,.065,ink);lamps.push([0,z])
   }
   const review=fixed.concat(openRows)
-  const plan={id:'A',floorLabel:'A',building:id,y:0,estimated:true,partial:true,revision:4,
+  const plan={id:'A',floorLabel:'A',building:id,y:0,estimated:true,partial:true,revision:5,
     source:'https://slavic.ucla.edu/wp-content/uploads/2024/04/2024-California-Slavic-Graduate-Colloquium-Program-with-updated-Zoom.pdf#page=12',
     rooms,doors:[[0,-.17,2.72,0],[split-.14,center,0,1.48]],obstacles,footprints,windows:[],furniture:[],
     features:[{id:door.id,name:'Portola Plaza',kind:'exit',x:0,z:-.17,publicEntry:true,outdoors:true,to:[]},
       {id:'presentation',kind:'service',name:'Presentation area',x:-3.6,z:-8.9,to:[]},
       {id:'av',kind:'service',name:'AV credenza',x:-3.6,z:-6.58,to:[]}]}
   const plans=[plan]
+  // Published routes, 2024 and 2026. Floor IDs and event rooms are from
+  // UCLA. Room boundaries, core location and storey datums are inferred.
+  // https://slavic.ucla.edu/event/undergraduate-conference-on-slavic-east-central-european-studies-2/
+  // https://english.ucla.edu/author-in-residence/diana-khoi-nguyen/
+  // https://complit.ucla.edu/event/meet-the-chair-and-director-of-undergraduate-studies/
+  // https://complit.ucla.edu/event/work-in-progress-workshop-featuring-allison-kanner-botan-and-moises-machuca/
+  const rise=4.56,north=-84.8,east=13.8,west=-22,pass=1.65
+  const sx=-4,low=-27,high=-36,car=4.85,gate=-19.5,bankId=id+'-east'
+  const inStair=(x,z)=>Math.abs(x-sx)<1.14&&z<=low&&z>=high
+  const inLift=(x,z)=>Math.abs(x-car)<1.43&&z<gate&&z>gate-2.53
+  const exterior=(edge+23)%25
+  const landing=3.1,toe=14.3,flightZ=1,flightX=5.2
+  const onSteps=(x,z)=>Math.abs(x-flightX)<=2.5&&z>=flightZ&&z<=toe
+  const outsideDoor=id+'-steps'
+  let bank,foot,stepDoor,stepContact,slide=0
+  const stepsY=z=>rise+(foot-rise)*Math.min(1,Math.max(0,(z-landing)/(toe-landing)))
+  const core=(x,z)=>z>=north&&z<=0&&x<=east&&x>=(z>=-16.65?-24:z< -64.9?-25.45:z< -59.2?-8.3:west)
+  const bankSpec={id:bankId,levels:['A','1','2','3'],xs:[car],dir:1,z:gate,
+    labels:{A:'A · A65',1:'1 · 135',2:'2 · Hunt Reading Room',3:'3 · Comparative Literature'}}
+  const coords=(x,z,w,d)=>[[x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]]
+  for(let n=0;n<4;n++){
+    const y=n*rise,top=rise-.22,f=n===0?plan:{building:id,id:String(n),floorLabel:String(n),y,
+      estimated:true,partial:true,revision:1,source:plan.source,rooms:[],features:[],doors:[],obstacles:[],footprints:[],furniture:[],windows:[]}
+    if(n)plans.push(f)
+    function area(name,a,b,l,r,kind='room'){
+      f.rooms.push({name,x:a,z:l,w:b-a,d:r-l,kind,estimated:true})
+    }
+    function draw(x,z,w,d,h,t,color,collide=false){
+      parts.push({x,z,w,d,y:y+h,h:t,col:color})
+      if(collide)hits.push({x,z,w,d,y:y+h,h:t,trim:true})
+    }
+    function wall(x,z,w,d,c=white){
+      draw(x,z,w,d,0,top,c,true)
+      f.footprints.push({kind:'partition',points:coords(x,z,w,d)})
+      f.obstacles.push([x,0,z,w,top,d])
+    }
+    function opening(x,z,w,side=false){
+      f.doors.push([x,z,side?0:w,side?w:0])
+      draw(x,z,side?.15:w,side?w:.15,2.54,top-2.54,white,true)
+      for(const k of sides)draw(x+(side?0:k*w/2),z+(side?k*w/2:0),side?.2:.06,side?.06:.2,0,2.55,oak)
+    }
+    function item(x,z,w,d,h,c){
+      draw(x,z,w,d,0,h,c,true)
+      f.furniture.push([x,z,w,d])
+      f.obstacles.push([x,0,z,w,h,d])
+    }
+    function slab(l,r,a,b){
+      draw((l+r)/2,(a+b)/2,r-l,b-a,-.22,.22,n?'#b7ab95':'#99938b',true)
+    }
+    // Partition horizontal slabs in depth. Stairs and the two lift
+    // landings use the same cuts throughout, right up to the top floor.
+    for(const [a,b,l] of [[north,-64.9,-25.45],[-64.9,-59.2,-8.3],[-59.2,high,west],[low,gate-2.55,west],[gate,-16.65,west]]){
+      slab(l,east,a,b)
+    }
+    slab(west,sx-1.14,high,low);slab(sx+1.14,east,high,low)
+    slab(west,car-1.38,gate-2.55,gate);slab(car+1.38,east,gate-2.55,gate)
+    if(n)slab(-24,east,-16.65,0)
+    else slab(pass,east,-16.65,0)
+    if(n===3)for(const [a,b,l] of [[north,-64.9,-25.45],[-64.9,-59.2,-8.3],[-59.2,-16.65,west],[-16.65,0,-24]])draw((l+east)/2,(a+b)/2,east-l,b-a,top,.18,white,true)
+    // Continuous central hall. A65 owns the older southern stretch on A.
+    area('Stair landing',sx-1.14,sx+1.14,high,low,'stairs')
+    area('Elevator',car-1.38,car+1.38,gate-2.55,gate,'hall')
+    area('Elevator lobby',pass,east,gate,-16.65,'hall')
+    area('Central hall',-pass,pass,north,n?0:-16.65,'hall')
+    area('Stair hall',-7,-pass,-39,-16.65,'hall')
+    area('North passage',-8.3,-pass,-64.9,-59.2,'hall')
+    f.doors.push([car,gate,1.56,0])
+    f.features.push({id:bankId,kind:'lift',name:'Elevator',x:car,z:gate,liftDir:1,to:bankSpec.levels.filter(v=>v!==f.id)})
+    for(const k of sides){
+      f.footprints.push({kind:'partition',points:coords(car+k*1.44,gate-1.275,.12,2.55)})
+      wall(sx+k*1.14,(low+high)/2,.11,low-high)
+    }
+    f.footprints.push({kind:'partition',points:coords(car,gate-2.49,2.8,.12)})
+    if(n<3){
+      f.features.push({id:id+'-up-'+n,kind:'stairs',name:'Stairs up',x:sx,z:low,to:[String(n+1)]})
+      for(let j=0;j<26;j++)draw(sx,low+(high-low)*(j+.5)/26,2.28,(low-high)/26,
+        rise*(j+.5)/26-.22,.22,j%2?'#ac9b86':'#b9a995')
+    }else wall(sx,low,2.28,.12)
+    if(n)f.features.push({id:id+'-down-'+n,kind:'stairs',name:'Stairs down',x:sx,z:high,to:[n===1?'A':String(n-1)]})
+    else wall(sx,high,2.28,.12)
+    // Each suite has a clear line from the central aisle to its opening.
+    // Furnish along perimeter walls and preserve the transverse routes.
+    function suite(label,l,r,a,b,style='office'){
+      const right=l>0,entry=right?l:r,m=(l+r)/2,z=(a+b)/2,w=r-l,d=b-a
+      area(label,l,r,a,b)
+      wall(m,a,w,.16)
+      for(const sign of sides)wall(entry,z+sign*(d+1.72)/4,.16,(d-1.72)/2)
+      opening(entry,z,1.72,true)
+      const tail=right?r-1.15:l+1.15
+      if(style==='books'){
+        for(const sign of sides)for(const row of [-1,1]){
+          const x=m+row*w*.26,q=z+sign*d*.28
+          item(x,q,3.8,1.1,.76,'#9a6542')
+          for(const u of [-1.35,0,1.35]){
+            draw(x+u,q,.045,.045,.76,.35,ink)
+            draw(x+u,q,.37,.26,1.11,.07,'#f5e1ae')
+          }
+        }
+        for(let k=0;k<5;k++){
+          const x=l+1.4+k*(w-2.8)/4
+          item(x,a+.5,2.32,.54,2.48,oak)
+          for(let j=0;j<5;j++)for(let q=0;q<7;q++)
+            draw(x-.94+.312*q,a+.78,.286,.09,.18+.45*j,.28+.032*((j+q)%3),[blue,brick,'#897554','#4b654d'][(k+j+q)%4])
+        }
+      }else if(style==='class'){
+        for(const sign of sides)for(let j=0;j<3;j++){
+          const x=m+(j-1)*w*.24,q=z+sign*d*.26
+          item(x,q,1.65,.64,.77,'#a67f5c')
+          item(x-.65*(right?-1:1),q+.79,.48,.5,.46,blue)
+        }
+        draw(tail,z,.08,d*.45,.84,1.62,white)
+      }else if(style==='wc'){
+        for(const sign of sides){
+          item(tail,z+sign*1.3,.68,.6,.5,white)
+          item(m,z+sign*(d*.5-.54),1.52,.64,.86,white)
+          draw(m,z+sign*(d*.5-.54),1.16,.49,.86,.042,'#9faebb')
+        }
+        f.features.push({id:id+'-wc-'+n,kind:'restroom',name:label,x:m,z,to:[]})
+      }else for(const sign of sides){
+        item(m,z+sign*d*.29,Math.min(3.6,w*.44),.88,.8,'#976740')
+        draw(m,z+sign*d*.29,.77,.1,.8,.55,ink)
+        draw(m,z+sign*d*.29+.06,.69,.026,.86,.38,'#406580')
+        item(tail,z+sign*d*.28,.72,2.26,1.94,oak)
+      }
+      draw(m,z,2.24,.37,top-.08,.08,'#f3edda')
+    }
+    if(n){
+      const course=['','135 · Classroom','235 · Hunt Memorial English Reading Room','348 · Seminar room'][n]
+      suite(course,-24,-pass,-16.65,0,n===2?'books':'class')
+      wall(-12.825,-.1,22.35,.18)
+    }
+    if(n===1){
+      area('Portola Plaza entrance',pass,east,-16.65,flightZ,'hall')
+      slab(2.2,8.1,0,flightZ)
+      f.doors.push([flightX,flightZ,2.72,0])
+      f.features.push({id:outsideDoor,name:'Portola Plaza steps',kind:'exit',x:flightX,z:flightZ,publicEntry:true,outdoors:true,to:[]})
+      for(const sign of sides)item(10.7,-7+sign*3.3,3.5,.76,.48,oak)
+    }else{
+      suite(['Equipment room','','Reading room office','350A · Comparative Literature'][n],pass,east,-16.65,0,n===3?'class':'office')
+    }
+    const eastRooms=n===0?['Study room','Media lab','Restrooms','Seminar room','Workroom','Storage']:
+      ['Seminar room','Study room','Restrooms','Faculty offices','Department office','Meeting room']
+    for(let j=0;j<6;j++){
+      const d=62.75/6
+      suite(eastRooms[j],pass,east,-22.05-(j+1)*d,-22.05-j*d,j===2?'wc':j===0||j===3?'class':'office')
+    }
+    for(let j=0;j<2;j++)suite(j?'Teaching studio':'Tutorial room',west,-7,-16.65-(j+1)*11.175,-16.65-j*11.175,'class')
+    for(let j=0;j<2;j++)suite(j?'Faculty offices':'Workroom',west,-pass,-39-(j+1)*10.1,-39-j*10.1)
+    for(let j=0;j<2;j++)suite(j?'North seminar room':'Department office',-25.45,-pass,-64.9-(j+1)*9.95,-64.9-j*9.95,j?'class':'office')
+    for(const [a,b,l] of [[north,-64.9,-25.45],[-64.9,-59.2,-8.3],[-59.2,-16.65,west],[-16.65,0,-24]])if(n||b!==0)wall(l,(a+b)/2,.16,b-a)
+    wall(-16.875,-64.9,17.15,.16)
+    wall(-15.15,-59.2,13.7,.16)
+    wall(-4.325,-39,5.35,.16)
+    if(n)wall(-23,-16.65,2,.16)
+    wall(0,north,3.3,.16)
+    for(let j=0;j<10;j++)draw(0,-3.7-j*8.48,1.34,.29,top-.1,.08,'#fff4db')
+  }
+
   let origin,level,ground,last=0,grid
+  const feet=()=>origin&&G.player?.pos?G.player.pos.y-origin.y-level:0
+  function datum(x,z,y){
+    if(onSteps(x,z))return stepsY(z)
+    if(z>0&&Math.abs(x-flightX)<1.98)return rise
+    if(inLift(x,z)){
+      const h=bank?.unit.surface(x,z,null,y)
+      if(h!=null)return h
+    }
+    if(inStair(x,z)){
+      const frac=(z-low)/(high-low)
+      return rise*(Math.max(0,Math.min(2,Math.round(y/rise-frac)))+frac)
+    }
+    return rise*Math.max(0,Math.min(3,Math.round(y/rise)))
+  }
   function sync(p){
     const [x,z,a]=pose(p,p.t),c=Math.cos(a),s=Math.sin(a)
     if(p.group){
@@ -296,16 +474,34 @@ function visit(X,Z,edge,left,right,ring,spans){
     return l[j]+(r[j]-l[j])*u+(l[j+1]-l[j])*v+Math.min(u,v)*(r[j+1]+l[j]-r[j]-l[j+1])
   }
   return {id,plans,door,entryId:door.id,approach:6,pitch:-.06,paved,
+    floorMapBounds:{minX:X-29,maxX:X+15,minZ:Z-86,maxZ:Z+2},
     tickEntry(a,b){
+      if(bank&&origin&&G.player?.pos){
+        const x=a-X,z=b-Z,y=G.player.pos.y-bank.base
+        bank.unit.tick(x,z,y,core(x,z))
+        const h=bank.unit.surface(car,gate-1.275)
+        bank.floor.top=bank.base+h;bank.floor.lo=bank.floor.top-.16
+        if(stepDoor&&stepContact){
+          const open=Math.abs(x-flightX)<2.5&&Math.abs(z-flightZ)<3&&Math.abs(y-rise)<1.65
+          const t=Math.max(0,Math.min(1,slide+Math.min(.08,G.time.dt||0)*(open?1.35:-1.1)))
+          const r=(G.player?.shape?.r??.4)+.055
+          if(Math.abs(y-rise)>2.9||Math.abs(z-flightZ+.18)>r||x<flightX+Math.min(t,slide)*2.84-1.36-r||x>flightX+Math.max(t,slide)*2.84+1.36+r){
+            slide=t
+            stepDoor.position.x=flightX+t*2.84
+            stepContact.x=origin.x+X+stepDoor.position.x
+          }
+        }
+      }
       if(Math.abs(a-X)<7&&Math.abs(b-Z)<10||leaves.some(p=>p.t>0))move()
     },
-    wall(){},roof(){return null},splitContact:i=>i===edge,
+    wall(){},roof(){return null},splitContact:i=>i===edge||i===exterior,
     blockedAt(a,b){
       const x=a-X,z=b-Z
       if(Math.abs(x)>45||Math.abs(z)>100)return false
       move()
-      if(hits.some(p=>p.y<1.8&&p.y+p.h>.13&&Math.abs(x-p.x)<p.w/2&&Math.abs(z-p.z)<p.d/2))return true
-      for(const p of leaves){
+      const floor=datum(x,z,feet())
+      if(hits.some(p=>p.y<floor+1.8&&p.y+p.h>floor+.13&&Math.abs(x-p.x)<p.w/2&&Math.abs(z-p.z)<p.d/2))return true
+      if(floor<.5)for(const p of leaves){
         const [u,v,t]=pose(p,p.t),c=Math.cos(t),s=Math.sin(t)
         if(Math.abs((x-u)*c-(z-v)*s)<p.size/2&&Math.abs((x-u)*s+(z-v)*c)<.04)return true
       }
@@ -316,14 +512,17 @@ function visit(X,Z,edge,left,right,ring,spans){
       const x=a-X,z=b-Z
       if(!paved(x,z))return
       move()
-      return z>0?surface(x,z):level
+      return approach(x,z)?surface(x,z):level+datum(x,z,feet())
     },
     mapAt(a,b,h){
       if(!origin)return
-      const x=a-X,z=b-Z,r=locate(x,z),feet=h+ground(door.x,door.z)-level
-      if(!r||z>=-.17||feet<-.44||feet>2.8)return
-      return {name,plans,id:'A',room:r.name,x,z,planAngle:0,obstacles,outline:true,
-        reviewObstacles:()=>leaves.every(p=>p.hit&&p.group?.parent)?review:obstacles}
+      const x=a-X,z=b-Z,y=h+ground(door.x,door.z)-level
+      if(!core(x,z)||y<-.5||y>3*rise+3.9)return
+      const f=bank?.unit.ridingFrom(x,z)??plans[Math.max(0,Math.min(3,Math.round(y/rise)))]
+      if(f===plan&&Math.abs(x)<1.65&&z>-.17)return
+      const r=f.rooms.find(q=>x>=q.x&&x<=q.x+q.w&&z>=q.z&&z<=q.z+q.d)
+      return {name,plans,id:f.id,room:r?.name??name,x,z,planAngle:0,obstacles:f.obstacles,outline:true,
+        liftStops:bank?.unit.stops,reviewObstacles:f===plan?()=>leaves.every(p=>p.hit&&p.group?.parent)?review:obstacles:undefined}
     },
     interior(b,kit){
       origin=kit.offset;ground=kit.ground
@@ -334,9 +533,45 @@ function visit(X,Z,edge,left,right,ring,spans){
         const g=ground(X+x,Z+n*.5)+.09
         return n===0?level:Math.max(g,level+(g-level)*n/12)
       }))
+      foot=ground(X+flightX,Z+toe)+.085-level
       if(!origin||!store)return
       const ox=origin.x+X,oz=origin.z+Z,y=origin.y+level
       const hit=(x,z,w,d,a,t,trim=false)=>store.add(solid(ox+x,oz+z,w/2,d/2,0,y+a,y+t,'smooth',trim?{noGrip:true}:{}))
+      if(!bank||bank.base!==y){
+        bank?.unit.dispose()
+        const root=new kit.T.Group(),fixed=[]
+        root.position.set(X,level,Z)
+        const remember=wall=>(...args)=>fixed.push([wall,args])
+        const unit=installLifts({G,T:kit.T,root,base:y,plans,liftBanks:[bankSpec],fittedJambs:true,
+          wall:remember(true),box:remember(false),zone(){}})
+        bank={root,base:y,unit,fixed}
+      }
+      const live=bank
+      for(const [wall,[a,h,d,w,t,l,c]] of live.fixed){
+        kit.box(X+a,level+h+(wall?t/2:0),Z+d,w,t,l,0,c)
+        if(wall)hit(a,d,w,l,h,h+t,true)
+      }
+      live.unit.bind((a,d,t)=>hit(a,d,1.57,t,0,3*rise+3.65,true))
+      const carY=live.unit.surface(car,gate-1.275)
+      live.floor=hit(car,gate-1.275,2.76,2.43,carY-.16,carY,true)
+      kit.parent.add(live.root)
+      kit.parent.addEventListener('removed',function release(){
+        kit.parent.removeEventListener('removed',release)
+        if(live.root.parent===kit.parent)live.unit.dispose()
+      })
+      for(let n=0;n<3;n++)store.add(solid(ox+sx,oz+(high+low)/2,1.14,(low-high)/2,0,y+n*rise-.22,y+(n+1)*rise,'smooth',{
+        thick:.22,noGrip:true,sampleTop:(u,v)=>y+rise*(n+Math.max(0,Math.min(1,(v-oz-low)/(high-low))))}))
+      store.add(solid(ox+flightX,oz+(flightZ+toe)/2,2.5,(toe-flightZ)/2,0,-Infinity,y+Math.max(rise,foot),'smooth',
+        {sampleTop:(u,v)=>y+stepsY(v-oz)}))
+      stepContact=store.add(solid(ox+flightX+slide*2.84,oz+flightZ-.18,1.36,.05,0,y+rise,y+rise+2.86,
+        'smooth',{noGrip:true,sweepRadius:4.45}))
+      hit(flightX,flightZ,3.96,.24,-10,rise,true)
+      hit(flightX,flightZ,3.96,.24,rise+2.86,b.eave-level,true)
+      for(const k of sides)hit(flightX+k*1.67,flightZ,.62,.24,rise,rise+2.86,true)
+      for(const k of [-1,0,1])for(let j=0;j<11;j++){
+        const z=landing+(j+.5)*(toe-landing)/11
+        hit(flightX+k*2.39,z,.07,(toe-landing)/11,stepsY(z)-.24,stepsY(z)+.96,true)
+      }
       for(const p of hits)hit(p.x,p.z,p.w,p.d,p.y,p.y+p.h,p.trim)
       hit((left+right)/2,0,right-left,.24,-10,0,true)
       hit((left+right)/2,0,right-left,.24,H,b.eave-level)
@@ -351,7 +586,32 @@ function visit(X,Z,edge,left,right,ring,spans){
       }
     },
     drawElevation(b,{i,parent,T,box,quad,top}){
-      if(i!==edge||!grid)return false
+      if(!grid)return false
+      if(i===exterior)return true
+      if(i===(edge+20)%25){
+        const [a,b0]=ring[i],[c,d]=ring[(i+1)%25]
+        const point=(z,h)=>[a+(c-a)*(Z+z-b0)/(d-b0),h,Z+z]
+        const face=(l,r,h,t)=>quad(point(l,h),point(l,t),point(r,t),point(r,h),brick)
+        let start=b0-Z
+        for(let j=0;j<14;j++){
+          const z=-82+j*5.98
+          for(const k of sides){
+            const l=z+.77*k-.66,r=l+1.32
+            face(start,l,level-9,top)
+            let base=level-9
+            for(let n=0;n<4;n++){
+              const low=level+n*rise+.94
+              face(l,r,base,low)
+              base=low+2.32
+            }
+            face(l,r,base,top)
+            start=r
+          }
+        }
+        face(start,d-Z,level-9,top)
+        return true
+      }
+      if(i!==edge)return false
       b.doors.push({...door,y:level})
       const block=(x,z,w,d,y,h,c)=>box(X+x,level+y+h/2,Z+z,w,h,d,0,c)
       block((left+right)/2,0,right-left,.24,-10,10,stone)
@@ -439,6 +699,88 @@ function visit(X,Z,edge,left,right,ring,spans){
       }
       for(const [x,y,k] of cells)
         form(root,x,y,-16.42,.46,.06,.46,felt[k],hex).rotation.x=Math.PI/2
+      // 10 Oct 2019, Beyond My Ken, UCLA Kaplan Hall 1–3 (Commons).
+      // Portola portal, iron handrails, upper arched openings and brick
+      // strings. Keep the A-level path and its doors beside this flight.
+      const plane=flightZ
+      block(flightX,plane,3.96,.24,-10,rise+10,stone)
+      for(const k of sides)block(flightX+1.67*k,plane,.62,.24,rise,2.86,stone)
+      block(flightX,plane,3.96,.24,rise+2.86,top-level-rise-2.86,stone)
+      block(flightX,(landing+plane)/2,5,landing-plane,rise-.24,.24,'#c5ad8c')
+      for(let j=0;j<26;j++){
+        const d=(toe-landing)/26,z=landing+d*(j+.5),h=stepsY(z)
+        block(flightX,z,5,d,h-.29,.29,j<7?'#d8c6ac':j%2?brick:'#9f5947')
+      }
+      for(const k of [-1,0,1]){
+        const x=flightX+k*2.39
+        for(let j=0;j<=11;j++){
+          const z=landing+j*(toe-landing)/11
+          block(x,z,.047,.047,stepsY(z)-.07,1.03,ink)
+        }
+      }
+      const fade='#cfb89b'
+      for(const k of sides){
+        block(flightX+k*1.72,1.23,.34,.38,rise,3.38,fade)
+        block(flightX+k*1.72,1.28,.51,.43,rise+3.28,.28,stone)
+        block(flightX+k*1.7,1.54,.21,.16,rise+2.21,.55,ink)
+        block(flightX+k*1.7,1.63,.14,.08,rise+2.29,.36,'#fff1cb')
+      }
+      for(const n of [2,3]){
+        const y=n*rise+.78,count=n===2?1:3,r=n===2?.77:.405
+        for(let i=0;i<count;i++){
+          const a=flightX+(i-(count-1)/2)*1.01
+          block(a,1.14,r*2,.06,y,1.62,'#4c6074')
+          block(a,1.19,.046,.06,y,1.62,stone)
+          for(let j=0;j<16;j++){
+            const w=r/8,u=-r+(j+.5)*w,h=Math.sqrt(r*r-u*u)
+            block(a+u,1.14,w,.06,y+1.62,h,'#4c6074')
+            block(a+u,1.17,w,.16,y+1.62+h,.18,fade)
+          }
+        }
+      }
+      for(let j=0;j<4;j++)block(flightX-1.52+j,1,.55,.6,top-level,.59,stone)
+      // Glazed landings on the court side. One repeated sash per bay,
+      // maintaining the measured slant of the long eastern edge.
+      const eastPane=(z)=>14.08+.495*(z+85.57)/85.57
+      for(let j=0;j<14;j++){
+        const z=-82+j*5.98
+        for(let n=0;n<4;n++){
+          const y=n*rise+.94
+          for(const k of sides){
+            const d=z+k*.77,x=eastPane(d)
+            block(x+.09,d,.15,1.39,y-.12,.14,stone)
+            block(x+.09,d,.15,1.39,y+2.32,.14,stone)
+            block(x+.11,d,.08,.046,y,2.32,stone)
+            for(const t of sides)block(x+.09,d+t*.665,.14,.085,y,2.32,stone)
+            for(let h=1;h<4;h++)block(x+.11,d,.07,1.36,y+.58*h,.047,ink)
+          }
+        }
+      }
+      const landingDoor=new T.Group()
+      landingDoor.position.set(flightX+slide*2.84,rise,plane-.18)
+      landingDoor.name=outsideDoor
+      root.add(landingDoor)
+      if(origin)stepDoor=landingDoor
+      for(const k of sides){
+        form(landingDoor,k*.68,1.43,0,1.25,2.74,.032,clear)
+        form(landingDoor,k*1.315,1.43,0,.09,2.86,.096,wood)
+        form(landingDoor,0,1.43+k*1.38,0,2.72,.1,.096,wood)
+        form(landingDoor,k*.12,1.15,.054,.036,.52,.035,rail)
+      }
+      form(landingDoor,0,1.43,0,.09,2.86,.095,wood)
+      const railLength=Math.hypot(toe-landing,rise-foot)
+      for(const k of [-1,0,1])form(root,flightX+k*2.39,(rise+foot)/2+.96,(toe+landing)/2,.055,.065,railLength,rail)
+        .rotation.x=Math.atan2(rise-foot,toe-landing)
+      for(let j=0;j<14;j++)for(let n=0;n<4;n++){
+        const z=-82+j*5.98
+        for(const k of sides){
+          const d=z+k*.77,x=eastPane(d)
+          const pane=form(root,x+.025,n*rise+.94+1.16,d,.04,2.32,1.32,clear)
+          pane.name=id+'/east/'+n+'/'+j+'/'+k
+          pane.rotation.y=.00578
+          pane.userData.lightSource=false
+        }
+      }
       for(const [x,z] of lamps){
         form(root,x,H-.08,z,x?3.58:1.28,.03,.24,glow)
         if(x&&z!==-10.6&&z!==-7)continue
@@ -464,7 +806,8 @@ function visit(X,Z,edge,left,right,ring,spans){
         addBench(parent,new T.Matrix4().makeRotationY(Math.PI/2)
           .scale(new T.Vector3(seatDepth/2.78,seatTop/.52,1)).setPosition(X+a,level,Z+d),origin,area)
       }
-      const release=bindVisitSlab(ground,parent,[X,Z,1,0],rooms.map(q=>[q.x,q.x+q.w,-q.z-q.d,-q.z]))
+      const release=bindVisitSlab(ground,parent,[X,Z,1,0],[[west,east,0,59.2],[-8.3,east,59.2,84.8]])
+      const releaseWing=bindVisitSlab(ground,parent,[X,Z,1,0],[[-25.45,-8.3,64.9,84.8],[-24,west,1.2,16.65]])
       const covers=G.sys.rainCovers??=new Map()
       const bounds=rooms.map(q=>({x:q.x+q.w/2,z:q.z+q.d/2,w:q.w,t:q.d,bottom:-.21,top:H+.19}))
       const retire=()=>covers.delete(root)
@@ -478,7 +821,8 @@ function visit(X,Z,edge,left,right,ring,spans){
         parent.removeEventListener('removed',retire)
         parent.removeEventListener('added',mount)
         root.removeEventListener('removed',retire)
-        retire();release?.()
+        retire();release?.();releaseWing?.()
+        if(stepDoor===landingDoor)stepDoor=null
         for(const p of leaves)if(p.group?.parent===root)p.group=null
         for(const m of [wood,rail,clear,glow,...felt])m.dispose()
         for(const o of root.children)if(o.isLight)o.dispose?.()

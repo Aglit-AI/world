@@ -16,10 +16,15 @@ export function apply(data,frame,key,i,j){
   const [ox,oz]=frame.position(47.6157,-122.3395),scale=frame.span/1648.9
   const raised=new Map()
   const view=houses.map(h=>{
-    if(h.lift!==14||h.rim?.length!==1||h.rim[0].length!==4||h.authored||
+    // OFM 20261227 publishes all three rectangles from grade, with
+    // the same four corners. Restore the existing podium cut only
+    // after matching both the observed height and the full rectangle.
+    const full=h.lift===0&&(h.height===153||h.height===132||h.height===125)
+    if((!full&&h.lift!==14)||h.rim?.length!==1||h.rim[0].length!==4||h.authored||
        h.edited||h.profile||h.protected||h.model||h.campusArt||h.part||h.residence)return h
+    const code=full&&h.height===153?137:h.height
     const rect={137:[35.8,77.2,-106.5,-55.5],132:[30.9,35.8,-101.7,-60.7],
-      125:[77.2,81.3,-101.7,-60.3]}[h.height]
+      125:[77.2,81.3,-101.7,-60.3]}[code]
     if(!rect)return h
     const [a,b,c,d]=rect
     if(![[a,c],[b,c],[b,d],[a,d]].every(([u,v])=>h.rim[0].some(([x,z])=>
@@ -52,9 +57,15 @@ export function apply(data,frame,key,i,j){
 const lite=Symbol('reinvent glass')
 function curtain(h){
   const art=h.campusArt,drawFront=art.drawElevation,door=art.door
+  // Set the two existing backed sofas against the timber wall. Leave
+  // 46 mm between the upholstery and the forward face of the battens.
+  const cushion=-3.024,shift=cushion-(-1.924)
+  function sofaPart(w,d){
+    return w===2.7&&(d===.75||d===.16)||w===.12&&d===.76
+  }
   if(door&&art.plans){
     const plan=art.plans[0],inside=art.interior
-    plan.revision=2
+    plan.revision=3
     const yaw=door.normal,c=Math.cos(yaw),s=Math.sin(yaw)
     function ink(x,z,w,d){
       plan.footprints.push({kind:'furniture',points:[[-1,-1],[1,-1],[1,1],[-1,1]]
@@ -62,7 +73,7 @@ function curtain(h){
     }
     ink(0,-2.72,4.08,.83)
     for(const k of [-1,1]){
-      ink(k*5.7,-1.924,2.7,.75)
+      ink(k*5.7,cushion,2.7,.75)
       ink(k*7.44,-.8,.66,.66)
       plan.windows.push([k*4.75,0,6.5,0])
     }
@@ -70,6 +81,7 @@ function curtain(h){
       const {solid,parent,T,offset,store}=ctx
       // Keep the sliding track at +.24 clear of both fixed jambs.
       inside(b,{...ctx,solid:(x,z,w,d,...args)=>{
+        if(sofaPart(w*2,d*2))return solid(x+s*shift,z+c*shift,w,d,...args)
         if(Math.abs(w-.06)<1e-6&&Math.abs(d-.175)<1e-6)
           return solid(x-s*.07,z-c*.07,w,.10,...args)
         return solid(x,z,w,d,...args)
@@ -77,14 +89,22 @@ function curtain(h){
       if(!store)return
       const Y=b.doors.find(d=>d.id===door.id)?.y
       if(!Number.isFinite(Y))return
-      const room={get inside(){
-        const p=G.player?.pos
-        if(!p)return false
-        const x=p.x-offset.x-door.x,z=p.z-offset.z-door.z
-        return Math.abs(c*x-s*z)<7.91&&s*x+c*z<-.15&&s*x+c*z> -3.6&&Math.abs(p.y-offset.y-Y)<1
-      }}
       for(const k of [-1,1]){
-        const x=5.7*k,z=-1.86
+        const x=5.7*k,z=cushion+.064
+        // Keep the same two bench lines. Indoor stand() restores the
+        // approach point, so accept only the clear strip in front.
+        // The existing backed-chair pitch hint applies to this sit only.
+        const room={stagePitch:.64,get inside(){
+          const player=G.player,p=player?.pos
+          if(!p||Math.abs(p.y-offset.y-Y)>=1)return false
+          const dx=p.x-offset.x-door.x,dz=p.z-offset.z-door.z
+          const u=(c*dx-s*dz)*k,v=s*dx+c*dz
+          // Let nearbyBench reattach a seated occupant after a rebake.
+          if(player.seat?.bench)return Math.abs(u-5.7)<1.11&&Math.abs(v-z)<.2
+          const r=Math.max(.4,player.shape?.r||0)
+          // Cushion front, inner glass face, outer planter and arm ends.
+          return u>=4.35+r&&u<=7.05-r&&v>=cushion+.38+r&&v<=-.13-r
+        }}
         const mat=new T.Matrix4().makeRotationY(yaw).scale(new T.Vector3(.86,.45/.52,1))
         mat.setPosition(door.x+x*c+z*s,Y,door.z-x*s+z*c)
         addBench(parent,mat,offset,room)
@@ -97,6 +117,10 @@ function curtain(h){
       if(w>.01&&t>.01)panels.push([x,y,z,w,t,yaw])
     }
     const ok=drawFront(b,{...kit,box(x,y,z,w,t,d,yaw,color,...rest){
+      if(door&&sofaPart(w,d)){
+        const angle=door.normal
+        return box(x+Math.sin(angle)*shift,y,z+Math.cos(angle)*shift,w,t,d,yaw,color,...rest)
+      }
       if(color===lite){
         if(kit.i===art.officeReturn){
           const lo=Math.max(kit.base+4.8,y-t/2),hi=y+t/2
@@ -210,6 +234,17 @@ function draw({key,l,bar,levels,height,i,dz,base,top}){
 
 // Seattle DRB 3013153, sheets 37–39. Game circulation, not surveyed
 // tenancy. One mounted shaft and no flight-only interior replacement.
+// One controller per World session for this parcel, even if the tile's
+// art object is replaced. Only an accepted mount owns its moving batch.
+const trips=new WeakMap(),streetGaps=new WeakMap()
+function makeTrip(T,Y,H,plans,bank){
+  const group=new T.Group(),datum={y:Y,valueOf(){return this.y}}
+  const boxes=[],walls=[]
+  const car=installLifts({fittedJambs:true,T,root:group,base:datum,plans,liftBanks:[bank],zone(){},
+    box(...args){boxes.push(args)},wall(...args){walls.push(args)},
+    iron:0x282a2d,stone:0x575757,brass:0xb89860,oak:0x80573e})
+  return {car,group,datum,boxes,walls,H,live:null}
+}
 function offices(houses,owned){
   const find=k=>houses.find(h=>!owned.has(h)&&h.campusArt?.id==='reinvent-'+k)
   const foyer=find('plaza'),tower=find('shaft')
@@ -245,15 +280,113 @@ function offices(houses,owned){
     wall(u,Z+(z<v?right:left),u,v)
     return true
   }
-  A.interior=(b,ctx)=>old.interior(b,{...ctx,store:ctx.store&&{add(item){
+  // Keep the existing pair of glazed panels. Set the pose before
+  // indexing either leaf, then sweep both pockets before each move.
+  let entry
+  const thresholds=new WeakMap()
+  function slider(e,initial=false){
+    const now=performance.now(),p=G.player?.pos
+    const [u,v]=p?uv(p.x-e.offset.x-X,p.z-e.offset.z-Z):[Infinity,Infinity]
+    const x=Math.abs(u),h=p?p.y-e.offset.y-e.base:Infinity
+    const shape=G.player?.shape,r=Math.max(.4,shape?.r||0)+.0175
+    const body=h<3.23&&h+Math.max(1.65,shape?.h||0)>0
+    const dv=Math.max(0,Math.abs(v-.24)-.05)
+    // In mirrored coordinates the nearer leaf always bounds both.
+    // Sweep its entire rectangle, including the jamb-side corner.
+    function clear(lo,hi=lo){
+      if(!body||dv>r)return true
+      const du=Math.max(0,Math.min(lo,hi)-x,x-Math.max(lo,hi)-1.5)
+      return du*du+dv*dv>r*r
+    }
+    const want=body&&h>-.55&&h<1.15&&Math.abs(v)<3.6&&x<2.55
+    const dt=Math.min(80,now-e.last)
+    e.last=now
+    if(initial||e.waiting){
+      if(!clear(e.gap)){
+        if(clear(1.55))e.gap=1.55
+        else if(clear(0))e.gap=0
+        else{
+          // No safe bind. Neither leaf nor contact is present until
+          // the same pair can be mounted together on a clear track.
+          e.waiting=true
+          for(const g of e.groups)g.visible=false
+          return
+        }
+      }
+      e.waiting=false
+    }else{
+      const next=Math.max(0,Math.min(1.55,e.gap+dt*(want ? .0062:-.0031)))
+      if(clear(e.gap,next))e.gap=next
+    }
+    if(entry===e)streetGaps.set(G.sys,e.gap)
+    for(let n=0;n<2;n++){
+      const a=(n?1:-1)*(.75+e.gap),[x,z]=P(a,.24)
+      const px=x+X+e.offset.x,pz=z+Z+e.offset.z
+      if(e.groups[n]){
+        e.groups[n].position.set(a,0,.24)
+        e.groups[n].visible=true
+      }
+      if(e.hits[n])Object.assign(e.hits[n],{x:px,z:pz})
+      else if(e.make.length===2)e.hits[n]=e.make[n](px,pz)
+    }
+  }
+  A.interior=(b,ctx)=>{
+    const {store,offset,parent,ground}=ctx
+    const e={offset,base:ground(D.x,D.z)+.08,hits:[],make:[],groups:[],last:performance.now(),gap:0}
+    if(store){
+      thresholds.set(parent,e)
+      e.gap=entry?.gap??streetGaps.get(G.sys)??0
+      slider(e,true)
+      function accept(){
+        if(parent.userData.climb!==store||thresholds.get(parent)!==e)return
+        parent.removeEventListener('added',accept)
+        entry=e
+        slider(e)
+      }
+      parent.addEventListener('removed',function remove(){
+        parent.removeEventListener('removed',remove)
+        parent.removeEventListener('added',accept)
+        thresholds.delete(parent)
+        if(entry===e)entry=null
+      })
+      if(parent.parent)accept()
+      else parent.addEventListener('added',accept)
+    }
+    try{old.interior(b,{...ctx,store:store&&{add(item){
     if(item)return ctx.store.add(item)
   }},solid(x,z,w,d,yaw,...rest){
     if(w===8&&d===.1){
       for(const [u,width] of jambs)ctx.store.add(ctx.solid(x+u*c,z-u*s,width/2,d,yaw,...rest))
       return
     }
+    if(w===.75&&d===.05&&store){
+      e.make.push((px,pz)=>store.add(ctx.solid(px,pz,w,d,yaw,...rest)))
+      return
+    }
     return ctx.solid(x,z,w,d,yaw,...rest)
-  }})
+    }})}finally{
+      // Shared foyer may have touched the old meshes before drawing
+      // the replacement. Restore them even when the bake is rejected.
+      if(entry&&entry!==e)slider(entry)
+    }
+    if(!store)return
+    slider(e)
+    // Short stone sill fan. Sample the two outer corners separately.
+    const corner=(u,v)=>{
+      const [a,b]=P(u,v),x=X+a,z=Z+b
+      return [x,v?ground(x,z)+.018:e.base,z]
+    }
+    const l=corner(-1.5,0),r=corner(1.5,0),a=corner(-1.5,1.6),b1=corner(1.5,1.6)
+    ctx.tri(l,a,b1,'#bcb8af');ctx.tri(l,b1,r,'#bcb8af')
+    e.top=(u,v)=>{
+      const t=Math.max(0,Math.min(1,v/1.6)),f=Math.min(t,Math.max(0,(u+1.5)/3))
+      return e.base*(1-t)+a[1]*(t-f)+b1[1]*f
+    }
+    const [x,z]=P(0,.8)
+    store.add(ctx.solid(offset.x+X+x,offset.z+Z+z,1.5,.8,D.normal,
+      offset.y+Math.min(e.base,a[1],b1[1])-.12,offset.y+Math.max(e.base,a[1],b1[1]),'roof',
+      {noGrip:true,sampleTop:(px,pz)=>offset.y+e.top(...uv(px-offset.x-X,pz-offset.z-Z))}))
+  }
   A.drawElevation=(b,k)=>{
     if(k.i===edge){
       const y=k.base+4.8
@@ -265,7 +398,8 @@ function offices(houses,owned){
         if(top>low)k.box(x,(top+low)/2,z,w,top-low,...args)
       }})
     }
-    return old.drawElevation(b,{...k,box(x,y,z,w,t,d,a,...args){
+    const first=k.parent.children.length
+    const result=old.drawElevation(b,{...k,box(x,y,z,w,t,d,a,...args){
       if(w===16&&d===.2&&t===4.8){
         for(const [u,width] of jambs)k.box(x+u*c,y,z-u*s,width,t,d,a,...args)
         return
@@ -274,11 +408,23 @@ function offices(houses,owned){
       if(w===.28&&d===.12&&u>1.98&&u<4.46)return
       k.box(x,y,z,w,t,d,a,...args)
     }})
+    const pending=thresholds.get(k.parent)
+    if(pending)for(const root of k.parent.children.slice(first)){
+      const pair=root.children.filter(g=>g.children[0]?.userData.glazing?.collision==='moving')
+      if(pair.length!==2)continue
+      pending.groups=pair
+      for(const g of pair)g.children[0].onBeforeRender=()=>{}
+      slider(pending)
+    }
+    return result
   }
-  const ID=i=>i?'F'+(i+1):'G'
+  // The Moz Block 20 landing directory shows P1–P6. Ecology lists
+  // five parking levels. Model P6 as service space, use one game core.
+  const Nbelow=6
+  const ID=i=>i<0?'P'+(-i):i?'F'+(i+1):'G'
   const rect=(x,z,w,d)=>[[x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]]
   const envelope=(x,z)=>Math.abs(x)<=W&&Math.abs(z)<=L
-  const tier=(y,H)=>Math.max(0,Math.min(36,y<H[3]?y<H[1]?0:y<H[2]?1:2:y<H[4]?3:4+Math.floor((y-H[4])/(H[5]-H[4])+1e-6)))
+  const tier=(y,H)=>y<0?Math.max(-Nbelow,Math.floor(y/3.6+1e-6)):Math.max(0,Math.min(36,y<H[3]?y<H[1]?0:y<H[2]?1:2:y<H[4]?3:4+Math.floor((y-H[4])/(H[5]-H[4])+1e-6)))
   function surface(q,x,z,y){
     const h=q.H,car=q.car.surface(x,z,undefined,y)
     if(car!=null)return car
@@ -286,7 +432,7 @@ function offices(houses,owned){
     if(x>=-8&&x<=-4&&z<0&&z>=-7){
       const t=z<=-5?.5:x< -6?-z/10:1+z/10
       let i=tier(y+.05,h)
-      if(i>0&&Math.abs(y-h[i-1]-(h[i]-h[i-1])*t)<Math.abs(y-h[i]-(h[i+1]-h[i])*t))i--
+      if(i> -Nbelow&&(i===36||Math.abs(y-h[i-1]-(h[i]-h[i-1])*t)<Math.abs(y-h[i]-(h[i+1]-h[i])*t)))i--
       if(i>=36)return
       return h[i]+(h[i+1]-h[i])*t
     }
@@ -294,7 +440,7 @@ function offices(houses,owned){
   }
   const feet=q=>G.player.pos.y-q.Y
   A.tickEntry=(u,v)=>{
-    old.tickEntry(u,v)
+    if(entry)slider(entry)
     const q=state
     if(q&&G.player){
       q.car.tick(u-X,v-Z,feet(q),Math.abs(u-X)<3&&Math.abs(v-Z)<4)
@@ -305,35 +451,59 @@ function offices(houses,owned){
     const q=state,x=u-X,z=v-Z
     if(q&&envelope(x,z)&&G.player){
       const y=feet(q)
-      if(y>=-.75&&y<q.H[37]-.5){
+      if(y>=q.H[-Nbelow]-.75&&y<q.H[37]-.5){
         const f=surface(q,x,z,y)
         if(f!=null)return q.base+f
       }
       return
     }
     if(q&&link(x,z))return q.base
-    return old.walkAt(u,v)
+    const [a,b]=uv(x,z)
+    if(entry?.top&&Math.abs(a)<=1.5&&b>=0&&b<=1.6)return entry.top(a,b)
+    if(entry&&Math.abs(a)<=8&&b<=0&&b>=-3.7)return entry.base
   }
-  A.blockedAt=(u,v)=>link(u-X,v-Z)?false:envelope(u-X,v-Z)?false:old.blockedAt(u,v)
+  const sill=rim.map(([a,b])=>uv(a-X,b-Z)).filter(([,v])=>Math.abs(v)<.01).map(([u])=>u)
+  const minU=Math.min(-8,...sill),maxU=Math.max(8,...sill)
+  A.blockedAt=(u,v)=>{
+    const x=u-X,z=v-Z
+    if(link(x,z)||envelope(x,z))return false
+    const [a,b]=uv(x,z)
+    if(b>0||b< -3.7||a<minU||a>maxU)return false
+    return Math.abs(a)>8||!entry?.waiting&&b>-.15&&Math.abs(a)>=(entry?.gap??0)
+  }
   A.officeReturn=edge
   A.mapAt=(u,v,y)=>{
     const q=state,x=u-X,z=v-Z
-    if(!q)return old.mapAt(u,v,y)
-    const inside=envelope(x,z),lobby=!inside&&old.mapAt(u,v,y)
+    // The helper's scratch ground can point at a rejected candidate.
+    const [a,b]=uv(x,z)
+    const inside=envelope(x,z)
+    const lobby=!inside&&entry&&Math.abs(a)<=8&&b<0&&b>=-3.7&&y>=-.37&&y<=4.88&&front.rooms[0]
+    if(!q){
+      if(lobby)return {building:A.id,name:foyer.name,id:'G',x:a,z:b,room:lobby.name,plans:old.plans,
+        planAngle:-D.normal,outline:true,partial:true,estimated:true,trainingEligible:false}
+      return
+    }
     if(!inside&&!lobby&&!link(x,z))return
     const t=y-.08
-    if(t<-.45||t>=q.H[37]||!inside&&t>4.8)return
+    if(t<q.H[-Nbelow]-.45||!inside&&t<-.45||t>=q.H[37]||!inside&&t>4.8)return
     const ride=q.car.ridingFrom(x,z),i=ride?ride.index:tier(t+.22,q.H)
-    const p=q.plans[i]
-    const room=lobby?lobby.room:!i&&x>8&&x<16&&z> -4&&z<0?'Lounge':x>4&&x<8&&z<0&&z> -4?'Restroom':x>=-8&&x<=-4&&z<0&&z>=-7?'Stairs':i?'Office':'Lobby'
+    const p=q.plans[i+Nbelow]
+    const suite=p.rooms.find(r=>r.suite&&x>=r.x&&x<r.x+r.w&&z>=r.z&&z<r.z+r.d)
+    const room=suite?suite.name:lobby?lobby.name:!i&&x>8&&x<16&&z> -4&&z<0?'Lounge':x>4&&x<8&&z<0&&z> -4?'Restroom':x>=-8&&x<=-4&&z<0&&z>=-7?'Stairs':z>19&&Math.abs(x)<8?(x<0?'Staff':'Storage'):i===-Nbelow?'Service':i<0?'Parking':i?'Office':'Lobby'
     return {building:A.id,name:foyer.name,id:p.id,x,z,plans:q.plans,room,obstacles:q.obstacles,
       liftStops:q.stops,planAngle:0,outline:true,partial:true,estimated:true,trainingEligible:false}
   }
   B.interior=(b,{T,parent,ground,store,offset,solid,tri})=>{
     if(!store)return
     const base=ground(D.x,D.z)+.08,Y=offset.y+base,delta=b.base-base
+    const session=G.sys,previous=trips.get(session)
     const H=[0,Math.max(5.25,(delta+5)*.28),Math.max(8.6,(delta+5)*.515),delta+.08]
     for(let i=0;i<=33;i++)H.push(delta+5+(b.eave-b.base-5)*i/33)
+    for(let n=1;n<=Nbelow;n++)H[-n]=-3.6*n
+    // Keep all deck and gate heights relative to the retained controller.
+    // A datum change moves them together, never a single destination.
+    if(previous)for(let n=-Nbelow;n<=37;n++)H[n]=previous.H[n]
+    const ids=Array.from({length:37+Nbelow},(_,n)=>ID(n-Nbelow))
     const root=new T.Group()
     root.position.set(X,base,Z);parent.add(root)
     const parts=[],plans=[]
@@ -346,8 +516,8 @@ function offices(houses,owned){
     const ivory=0xe1ddd3,oak=0xab7852,metal=0x34444b,teal=0x376666
     // N12 shows 1 at the street. Keep the canonical G ID on the map.
     const bank={id:A.id+'-office',name:'re:Invent',xs:[0],dir:1,z:0,
-      levels:H.slice(0,37).map((_,i)=>ID(i)),
-      labels:Object.fromEntries(H.slice(0,37).map((_,i)=>[ID(i),i?String(i+1):'1 · Lobby'])),
+      levels:[...ids.slice(Nbelow),...ids.slice(0,Nbelow)],
+      labels:Object.fromEntries(ids.map((id,n)=>[id,n<Nbelow?id:n>Nbelow?String(n-Nbelow+1):'1 · Lobby'])),
       rideStatus(y,from,to,label){
         return 're:Invent  '+(to.y>y?'↑ ':to.y<y?'↓ ':'')+label
       }}
@@ -371,9 +541,9 @@ function offices(houses,owned){
 
     // Continuous perimeter under the elevated rectangle, except the link.
     const panes=[]
-    for(let i=0;i<37;i++){
+    for(let i=-Nbelow;i<37;i++){
       const y=H[i],rise=H[i+1]-y,ceiling=rise-.22
-      const p={building:A.id,id:ID(i),floorLabel:i?String(i+1):'G',index:i,y,revision:5,
+      const p={building:A.id,id:ID(i),floorLabel:i<0?ID(i):i?String(i+1):'G',index:i,y,revision:i>=0?8:6,
         partial:true,estimated:true,trainingEligible:false,source:front.source,mapOrigin:'generated-collision',
         rooms:[],features:[],doors:[[0,0,1.56,0],[6,0,1.6,0]],links:[],windows:[],glazingLines:[],
         furniture:[],footprints:[],obstacles:[]}
@@ -388,11 +558,88 @@ function offices(houses,owned){
       function deck(x1,x2,z1,z2,name){
         const w=x2-x1,d=z2-z1,x=x1+w/2,z=z1+d/2
         if(w<=0||d<=0)return
-        box(x,y-.11,z,w,.22,d,i===0?0xd2c6b2:i%3===1?0xaba69d:0x999e9e)
+        box(x,y-.11,z,w,.22,d,i<0?0x828584:i===0?0xd2c6b2:i%3===1?0xaba69d:0x999e9e)
         hit(x,y-.22,z,w,.22,d)
         room(x1,z1,w,d,name)
       }
+      // The north perimeter was an empty strip on every office floor.
+      // Keep the original continuous slab and split its plan only.
       deck(-W,W,-L,-7)
+      if(i>0){
+        p.rooms.pop()
+        room(-W,-19.5,2*W,12.5)
+        room(-W,-L,W-18,L-19.5)
+        room(18,-L,W-18,L-19.5)
+        const finish=[0x426663,0x81523e,0x465878,0x805c37][i%4]
+        const hand=i%2?1:-1
+        const bays=[-13.5,-4.5,4.5,13.5]
+        const rear=-L+.22
+        for(const x of [-18,-9,0,9,18])
+          fixed(x,(rear-19.5)/2,.12,-19.5-rear,ceiling,ivory,'partition')
+        for(const [j,x] of bays.entries()){
+          const side=Math.sign(x),outer=Math.abs(x)>9
+          const utility=outer&&side===hand
+          const meet=!outer&&side===-hand
+          const name=utility?'Copy room':meet?'Meeting room':outer?'Private office':'Focus room'
+          room(x-4.5,-L,9,L-19.5,name)
+          p.rooms.at(-1).suite=true
+          // 1.6 m case opening on the inner side of each bay. A solid
+          // return and a fixed borrowed light share the same jambs.
+          const door=x-side*2.75
+          p.doors.push([door,-19.5,1.6,0])
+          box(door,y+(ceiling+2.3)/2,-19.5,1.6,ceiling-2.3,.12,ivory)
+          hit(door,y+2.3,-19.5,1.6,ceiling-2.3,.12)
+          for(const jamb of [-1,1])box(door+jamb*.84,y+1.15,-19.425,.08,2.3,.03,metal)
+          fixed(x-side*3.995,-19.5,.89,.12,ceiling,finish,'partition')
+          const pane=x+side*1.245
+          fixed(pane,-19.5,6.39,.12,1.06,finish,'partition')
+          const height=Math.min(2.5,ceiling-.16)
+          box(pane,y+(height+ceiling)/2,-19.5,6.39,ceiling-height,.12,ivory)
+          panes.push([pane,y+(height+1.06)/2,-19.5,6.39,height-1.06,0])
+          hit(pane,y+1.06,-19.5,6.39,ceiling-1.06,.12)
+          p.obstacles.at(-1)[4]=ceiling
+          p.glazingLines.push([pane-3.195,-19.5,pane+3.195,-19.5])
+          for(const a of [-1,1])box(pane+a*1.065,y+(height+1.06)/2,-19.5,.048,height-1.06,.08,metal)
+          box(x,y+ceiling-.075,-22.5,3.3,.1,.25,0xffedc1)
+          const cx=x+side*.7
+          if(utility){
+            fixed(cx,-23.95,4.6,.8,.91,oak)
+            box(cx,y+.935,-23.95,4.64,.05,.84,ivory)
+            for(const a of [-1,0,1])box(cx+a*1.46,y+.49,-23.54,1.4,.78,.02,finish)
+            fixed(x+side*3.45,-21.9,1.2,1.36,1.12,metal)
+            box(x+side*3.45,y+1.16,-21.9,1.16,.08,1.3,ivory)
+            box(x+side*3.45,y+1.21,-21.9,.76,.02,.88,0x486976)
+            continue
+          }
+          const z=meet?-22.5:-23.38,width=meet?3.2:2.4
+          fixed(cx,z,width,1,.76,oak)
+          box(cx,y+.747,z+.507,width-.04,.025,.014,finish)
+          if(!meet){
+            box(cx,y+.96,z-.16,.09,.4,.11,metal)
+            box(cx,y+1.24,z-.16,1.05,.54,.065,0x233546)
+            box(cx,y+.776,z+.23,.62,.032,.19,metal)
+            fixed(x+side*3.6,-22.8,.68,2.7,1.24,finish)
+          }
+          for(const sign of meet?[-1,1]:[1]){
+            const a=z+sign*1.38
+            fixed(cx,a,1.64,.66,.46,finish)
+            box(cx,y+.675,a+sign*.29,1.64,.43,.08,finish)
+            hit(cx,y+.46,a+sign*.29,1.64,.43,.08)
+            const m=new T.Matrix4().makeRotationY(sign===1?Math.PI:0)
+              .scale(new T.Vector3(.54,.46/.52,1))
+            m.setPosition(X+cx,base+y,Z+a)
+            addBench(parent,m,offset,{get inside(){
+              const player=G.player,pos=player?.pos
+              if(!pos||Math.abs(pos.y-Y-y)>.72)return false
+              const u=(pos.x-offset.x-X-cx)*side,v=pos.z-offset.z-Z-a
+              if(player.seat?.bench)return Math.abs(u)<.64&&Math.abs(v)<.2
+              const r=Math.max(.4,player.shape?.r||0)
+              // Side entry from the door aisle, never through the table.
+              return u<=-.82-r&&u>=-1.88&&Math.abs(v)<.24
+            }})
+          }
+        }
+      }
       deck(-W,-8,-7,0)
       deck(-4,-1.5,-7,0)
       deck(-1.5,1.5,-7,-2.55)
@@ -405,13 +652,45 @@ function offices(houses,owned){
         deck(8,16,-4,0,'Lounge')
         deck(16,W,-4,0)
       }
-      deck(-W,W,0,L,i?'Office':'Lobby')
+      deck(-W,W,0,19,i===-Nbelow?'Service':i<0?'Parking':i?'Office':'Lobby')
+      deck(-W,-8,19,L)
+      deck(-8,0,19,L,'Staff')
+      deck(0,8,19,L,'Storage')
+      deck(8,W,19,L)
+      // Estimated support bays against the existing perimeter. The two
+      // openings face the clear centre aisle, not the desk backs.
+      for(const x of [-8,0,8])fixed(x,(19+L-.18)/2,.14,L-19-.18,ceiling,ivory,'partition')
+      for(const k of [-1,1]){
+        fixed(k*4.93,19,6,.14,ceiling,teal,'partition')
+        fixed(k*.2,19,.26,.14,ceiling,teal,'partition')
+        p.doors.push([k*1.13,19,1.6,0])
+        box(k*4,y+ceiling-.06,22,2.6,.09,.23,0xffedc1)
+      }
+      fixed(-5.2,22,3.6,.86,.84,oak)
+      box(-5.2,y+.86,22,3.62,.04,.88,ivory)
+      box(-6,y+1.07,22.17,.09,.38,.1,metal)
+      box(-6,y+1.34,22.1,.96,.52,.07,metal)
+      fixed(-7.42,23.91,.8,1.42,1.92,teal)
+      for(const x of [3.6,7.3]){
+        fixed(x,22.5,.78,3.7,.13,metal)
+        hit(x,y+.13,22.5,.78,2.02,3.7)
+        p.obstacles.at(-1)[4]=2.15
+        for(const z of [20.69,24.31])box(x,y+1.12,z,.78,1.98,.08,metal)
+        for(let j=0;j<3;j++){
+          box(x,y+.79+j*.67,22.5,.78,.04,3.54,metal)
+          for(const z of [21.5,23.25])box(x,y+.35+j*.67,z,.67,.44,1.22,j===1?teal:oak)
+        }
+      }
       room(-8,-7,4,7,'Stairs','stairs')
       p.features.push({id:bank.id,kind:'lift',x:0,z:0,liftDir:1,shaftClear:true,name:'Elevator',
         estimated:true,to:bank.levels.filter(id=>id!==p.id)},
         {id:p.id+'-wc',kind:'restroom',x:6,z:-1.55,name:'Restroom',estimated:true,to:[]},
         {id:A.id+'-stairs',kind:'stairs',x:-6,z:.8,name:'Stairs',estimated:true,
-          to:bank.levels.slice(Math.max(0,i-1),i+2).filter(id=>id!==p.id)})
+          to:ids.slice(Math.max(0,i+Nbelow-1),i+Nbelow+2).filter(id=>id!==p.id)})
+      if(i>0){
+        const names=['lift','wc','staff','storage','west','inner-west','inner-east','east']
+        p.doorIds=p.doors.map((_,n)=>n===0?bank.id:p.id+'-'+names[n])
+      }
       mark(0,-1.275,3,2.55,0,'shaft')
       if(!i){
         const add=(points,name)=>{
@@ -424,14 +703,18 @@ function offices(houses,owned){
         for(const f of front.footprints)p.footprints.push({...f,points:f.points.map(q=>P(...q))})
         const [dx,dz]=P(0,0)
         p.features.push({...front.features[0],x:dx,z:dz})
-        p.doors.push([dx,dz,0,3],[...P(3.22,-3.7),0,2.2])
+        p.doors.push([dx,dz,3*c,-3*s],[...P(3.22,-3.7),2.2*c,-2.2*s])
         for(const u of [-4.75,4.75])p.glazingLines.push([...P(u-3.25,0),...P(u+3.25,0)])
       }
       function facade(x,z,w,d){
+        if(i<0){
+          fixed(x?x-Math.sign(x)*.09:0,z?z-Math.sign(z)*.09:0,w?w-.36:.18,d||.18,ceiling,0x686e71,'partition')
+          return
+        }
         p.glazingLines.push([x-w/2,z-d/2,x+w/2,z+d/2])
         if(i>2)return
         const a=w===0?Math.PI/2:0,length=w||d
-        const ht=i===2?delta-y:rise
+        const ht=i===2?H[3]-.08-y:rise
         panes.push([x,y+ht/2,z,length,ht,a])
         hit(x,y,z,w||.11,ht,d||.11)
         const count=Math.ceil(length/2.4)
@@ -456,7 +739,7 @@ function offices(houses,owned){
       for(const x of [-8,-4])fixed(x,-3.5,.1,7,rise,ivory,'partition')
       fixed(-6,-7,4,.12,rise,ivory,'partition')
       fixed(-6,-2.48,.1,4.96,rise,metal,'partition')
-      if(!i)fixed(-5,0,1.9,.1,1.12,metal,'partition')
+      if(i===-Nbelow)fixed(-5,0,1.9,.1,1.12,metal,'partition')
       if(i===36)fixed(-7,0,1.9,.1,1.12,metal,'partition')
       if(i<36){
         const N=Math.ceil(rise/.34),run=5/N
@@ -466,11 +749,12 @@ function offices(houses,owned){
             const z=-run*(n+.5),h=rise*(k<0?(n+1)/(2*N):1-n/(2*N))
             box(x,y+h-.11,z,1.9,.22,run,oak)
             box(x,y+h-.036,z-k*run*.5,1.87,.06,.035,metal)
+            // A full-rise box blocks the landing immediately below.
+            hit(x,y+h-.22,z,1.9,.22,run,0,{sampleTop:(_,pz)=>{
+              const t=Math.max(n/(2*N),Math.min((n+1)/(2*N),(Z+offset.z-pz)/10))
+              return Y+y+rise*(k<0?t:1-t)
+            }})
           }
-          hit(x,y-.22,-2.5,1.9,rise+.22,5,0,{sampleTop:(_,pz)=>{
-            const t=Math.max(0,Math.min(.5,(Z+offset.z-pz)/10))
-            return Y+y+rise*(k<0?t:1-t)
-          }})
         }
         box(-6,y+rise/2-.11,-6,3.9,.22,2,oak)
         hit(-6,y+rise/2-.22,-6,3.9,.22,2)
@@ -488,7 +772,16 @@ function offices(houses,owned){
       // Zones vary with floor, circulation lanes on both sides stay open.
       for(const k of [-1,1]){
         const z=k*(i%3===0?14:16)
-        for(const x of [-13,-5,5,13]){
+        if(i<0){
+          for(const x of [-16,-8,8,16]){
+            fixed(x,k*9,.63,.63,ceiling,0x696d70,'partition')
+            box(x,y+.95,k*9,.63,.38,.65,0xeda946)
+            if(i===-Nbelow){
+              fixed(x,k*14,3.15,1.28,2.1,0x45565a)
+              for(let h=0;h<5;h++)box(x,y+1.32+h*.12,k*13.345,2.68,.04,.03,metal)
+            }else for(let j=-1;j<=1;j++)box(x+j*2.7,y+.003,k*14,.095,.006,5.1,0xf5ecce)
+          }
+        }else for(const x of [-13,-5,5,13]){
           const table=!i||((i+Math.abs(x)+k)%4===0)
           const width=table?3.3:2.6
           fixed(x,z,width,1.2,.72,table?oak:ivory)
@@ -622,22 +915,47 @@ function offices(houses,owned){
       }
       box(6,y+ceiling-.06,-2,1.4,.09,.28,0xffedc1)
     }
-    const car=installLifts({T,root,base:Y,plans,liftBanks:[bank],zone(){},wall,box,
-      iron:0x282a2d,stone:0x575757,brass:0xb89860,oak:0x80573e})
-    car.bind((x,z)=>hit(x,0,z,1.56,2.56,.12))
+    const pos=G.player?.pos
+    if(!previous&&pos&&Math.abs(pos.x-offset.x-X)<1.43&&pos.z-offset.z-Z<0&&pos.z-offset.z-Z> -2.53){
+      const landing=plans.find(p=>Math.abs(pos.y-Y-p.y)<.08)
+      if(landing)bank.levels=[landing.id,...bank.levels.filter(id=>id!==landing.id)]
+    }
+    const trip=previous??makeTrip(T,Y,H,plans,bank)
+    const {car,group,datum}=trip
+    for(const args of trip.boxes)box(...args)
+    for(const args of trip.walls)wall(...args)
+    const gates=[]
+    function bind(m){
+      let n=0
+      car.bind(()=>m?m.gates[n++]:{})
+    }
+    // Capture exact candidate gate intervals, restoring active pointers
+    // synchronously even if a contact or a later street batch fails.
+    const saved=datum.y
+    try{
+      datum.y=Y
+      car.bind((x,z,d)=>{
+        const gate=hit(x,0,z,1.56,2.56,d)
+        gates.push(gate)
+        return gate
+      })
+    }finally{
+      datum.y=saved
+      bind(trip.live)
+    }
     // The library now fits a backlit key matrix to the rear plate.
     // Read its translation only. Keep all shared keys and highlights.
     function instruments(){
-      const lift=root.children.find(o=>o.isInstancedMesh&&o.name==='Public elevators')
+      const lift=group.children.find(o=>o.isInstancedMesh&&o.name==='Public elevators')
       if(!lift)return
       const a=lift.instanceMatrix.array,n=bank.levels.length,start=lift.count-n
       const near=(v,w)=>Math.abs(v-w)<.001
       const plate=(start-1)*16
       if(start<1||!near(a[plate],.34)||!near(a[plate+5],.68)||
-         !near(a[plate+12],.93)||!near(a[plate+13],1.44)||!near(a[plate+14],-2.315))return
+         !near(a[plate+12],.93)||!Number.isFinite(a[plate+13])||!near(a[plate+14],-2.315))return
       for(let i=0;i<n;i++){
         const o=(start+i)*16
-        if(Math.abs(a[o+12]-.93)+a[o]/2>.17||Math.abs(a[o+13]-1.44)+a[o+5]/2>.34||
+        if(Math.abs(a[o+12]-.93)+a[o]/2>.17||Math.abs(a[o+13]-a[plate+13])+a[o+5]/2>.34||
            !near(a[o+14],-2.265))return
       }
       const canvas=document.createElement('canvas')
@@ -650,13 +968,13 @@ function offices(houses,owned){
       const dial=new T.InstancedMesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({map}),n+1)
       dial.name='re:Invent lift position'
       const m=new T.Matrix4()
-      H.slice(0,n).forEach((y,i)=>dial.setMatrixAt(i,m.makeScale(.53,.353,1).setPosition(0,y+2.99,.102)))
-      const at=(start-1)*16+13,initial=a[at]
+      plans.forEach(({y},i)=>dial.setMatrixAt(i,m.makeScale(.53,.353,1).setPosition(0,y+2.99,.102)))
+      const at=(start-1)*16+13,initial=1.44
       const panel=y=>m.makeScale(.304,.203,1).setPosition(.93,1.965+y,-2.330)
       dial.setMatrixAt(n,panel(0))
       dial.computeBoundingSphere()
       dial.boundingSphere.radius+=2
-      root.add(dial)
+      group.add(dial)
       let last=NaN,code=''
       function update(){
         const y=a[at]-initial
@@ -675,7 +993,7 @@ function offices(houses,owned){
         ctx.fillStyle='#141a20';ctx.fillRect(0,0,192,128)
         ctx.fillStyle='#ffe6aa';ctx.textAlign='center'
         ctx.font='bold 78px sans-serif'
-        ctx.fillText(String(i+1),arrow?72:96,92)
+        ctx.fillText(i<0?ID(i):String(i+1),arrow?72:96,92)
         if(arrow){
           ctx.beginPath();ctx.moveTo(151,64-arrow*25)
           ctx.lineTo(130,64+arrow*13);ctx.lineTo(172,64+arrow*13)
@@ -686,7 +1004,8 @@ function offices(houses,owned){
       update()
       return {update,map}
     }
-    const gauge=instruments()
+    // Preserve the active panel and position display with the car.
+    const gauge=previous?trip.gauge:(trip.gauge=instruments())
     function batch(rows,geo,mat,flat=false){
       const mesh=new T.InstancedMesh(geo,mat,rows.length)
       const m=new T.Matrix4(),v=new T.Vector3()
@@ -700,12 +1019,47 @@ function offices(houses,owned){
     batch(parts.filter(p=>p[6]!==0xffedc1),new T.BoxGeometry(),new T.MeshStandardMaterial())
     batch(parts.filter(p=>p[6]===0xffedc1),new T.BoxGeometry(),new T.MeshBasicMaterial())
     batch(panes,new T.PlaneGeometry(),new T.MeshStandardMaterial({color:0x79a5af,transparent:true,opacity:.38,side:T.DoubleSide,depthWrite:false}),true)
-    const q=state={base,Y,H,car,gauge,plans,obstacles:plans.flatMap(p=>p.obstacles),stops:()=>car.stops()}
+    const q={base,Y,H,car,gauge,plans,gates,detach,obstacles:plans.flatMap(p=>p.obstacles),
+      stops:()=>trip.live===q&&parent.userData.climb===store?car.stops():[]}
+    function detach(){
+      if(state===q)state=null
+      if(trip.live!==q)return
+      trip.live=null
+      bind(null)
+      car.dispose() // closes the menu, leaving travel and interlocks intact
+      group.removeFromParent()
+    }
+    function attach(){
+      if(parent.userData.climb!==store||trip.live===q)return
+      parent.removeEventListener('added',attach)
+      const current=trips.get(session)
+      if(current&&current!==trip)return
+      trip.live?.detach()
+      const p=G.player?.pos,shift=Y-datum.y
+      if(p&&shift){
+        const y=p.y-datum.y
+        const support=car.surface(p.x-offset.x-X,p.z-offset.z-Z,null,y)
+        if(support!=null&&Math.abs(y-support)<.08)p.y+=shift
+      }
+      datum.y=Y
+      bind(q)
+      root.add(group)
+      trips.set(session,trip)
+      trip.live=state=q
+      gauge?.update()
+    }
     parent.addEventListener('removed',function remove(){
       parent.removeEventListener('removed',remove)
-      if(state===q)state=null
-      car.dispose();gauge?.map.dispose();release?.();releaseLink?.()
+      parent.removeEventListener('added',attach)
+      detach()
+      if(!previous&&trips.get(session)!==trip){
+        gauge?.map.dispose()
+        for(const obj of group.children){obj.geometry?.dispose();obj.material?.dispose();obj.dispose?.()}
+      }
+      release?.();releaseLink?.()
       for(const obj of root.children){obj.geometry?.dispose();obj.material?.dispose();obj.dispose?.()}
     })
+    if(parent.parent)attach()
+    else parent.addEventListener('added',attach)
   }
 }

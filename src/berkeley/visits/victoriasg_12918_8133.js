@@ -16,7 +16,8 @@
 // SSO stair photograph above: suspended tiered brass lamps, black seats.
 // Finishes interpreted procedurally. No temporary event exhibits assumed.
 // Estimated dimensions, rise, operation of glass leaves, finishes and fittings.
-// Concert Hall open-house layout only. No lift, WC, suite or Theatre wing.
+// West theatre. Arts House Group seating sheets 1–2 and VT technical
+// specifications July 2025 pp4–6. Fitted arrangement and staff connections.
 // Owner plan, p1. Standard configuration, no reserved seating entitlement.
 // https://www.artshousegroup.sg/images/venues-microsite/vtvch/venue/venue-info/victoria-concert-hall/Seating-Plan.pdf
 // https://www.artshousegroup.sg/images/venues-microsite/vtvch/venue/venue-info/victoria-concert-hall/VCH_Technical_Specs_(Updated_050725).pdf pp4–5
@@ -64,7 +65,39 @@ export function apply(data,frame,key,i,j){
    const [x,z]=local(...pt)
    return Math.abs(Math.abs(x)-4.75)<1.4&&Math.abs(z+20.4)<8
   })))continue
-  const art=venue({world,local,angle,c,s,X,Z,front,rear,rim:rim.map(pt=>local(...pt)),holes})
+  const args={world,local,angle,c,s,X,Z,front,rear,rim:rim.map(pt=>local(...pt)),holes}
+  // A detached rebuild must never take over an occupied scene.
+  const staged=new WeakMap(),initial=venue(args),mounted=[]
+  const current=()=>mounted.at(-1)??initial
+  const art={...initial}
+  for(const method of ['tickEntry','walkAt','blockedAt','mapAt'])
+   art[method]=(...values)=>current()[method](...values)
+  art.interior=(house,ctx)=>{
+   const candidate=venue(args),parent=ctx.parent
+   staged.set(parent,candidate)
+   candidate.interior(house,ctx)
+  }
+  art.drawElevation=(house,ctx)=>{
+   const parent=ctx.parent,candidate=staged.get(parent)
+   if(!candidate)return venue(args).drawElevation(house,ctx)
+   const done=candidate.drawElevation(house,ctx)
+   if(ctx.i===front&&done){
+    const on=()=>{
+     if(!parent.parent||mounted.includes(candidate))return
+     candidate.activate()
+     mounted.push(candidate)
+    }
+    const off=()=>{
+     const i=mounted.indexOf(candidate)
+     if(i>=0)mounted.splice(i,1)
+     candidate.deactivate()
+    }
+    parent.addEventListener('added',on)
+    parent.addEventListener('removed',off)
+    on()
+   }
+   return done
+  }
   Object.assign(b,handmade,{campusArt:art,name,anchor:art.door,unknown:false,
     shape:'flat',pitched:false,height:18.6,colour:stone,tile:'#777775'})
   const fits=data.treeFits,paved=data.mask?.paving
@@ -84,6 +117,8 @@ export function apply(data,frame,key,i,j){
 }
 
 function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
+ const mounts=[]
+ let active=false
  const upper=9.35,axis=21.25,left=axis-9.54,right=axis+9.54
  const step=.16,stage=-44.45,end=stage-9.56,tau=2*Math.PI,N=28
  const door={x:X,z:Z,length:2.4,primary:true,normal:angle}
@@ -92,7 +127,7 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
   const x=Math.min(...r.map(p=>p[0])),z=Math.min(...r.map(p=>p[1]))
   const room={name:label,id:id+key,kind:'hall',x,z,w:Math.max(...r.map(p=>p[0]))-x,
    d:Math.max(...r.map(p=>p[1]))-z,visitRings:[r]}
-  const f={id:key,floorLabel:key,y,building:id,estimated:true,partial:true,revision:5,
+  const f={id:key,floorLabel:key,y,building:id,estimated:true,partial:true,revision:7,
    source:'https://web-assets.sso.org.sg/documents/SSO-Open-House-Event-Guide.pdf#page=5',
    rooms:[room],doors:[],features:[],windows:[],footprints:[],furniture:[]}
   plans.push(f)
@@ -132,6 +167,12 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
   if(type==='roof'||type==='thing')return
   obstacles.push([x,lo,z,w,hi-lo,t])
   for(const f of plans)if(lo<f.y+1.85&&hi>f.y+.13){
+   if(x<=-5){
+    if((f===foyer||f===circle)||f===atrium&&lo>=2)continue
+    if(hi<f.y+1.45)f.furniture.push([x,z,w,t])
+    else f.footprints.push({kind:'partition',points:[[x-w/2,z-t/2],[x+w/2,z-t/2],[x+w/2,z+t/2],[x-w/2,z+t/2]]})
+    continue
+   }
    // A wall can rise through both storeys without adjoining both rooms.
    // Trim only the plan footprint, never the physical wall or obstacle.
    if(f===circle){
@@ -146,7 +187,7 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
     continue
    }
    if(f===foyer){
-    if(hi<=H+1.4&&lo>=H&&x-w/2>=8){
+    if(hi<=H+1.4&&lo>=H-.43&&x-w/2>=8&&x!==23.1&&x!==8.09){
      f.furniture.push([x,z,w,t])
      continue
     }
@@ -197,7 +238,28 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
  slab(0,back/2,9.6,-back,0,'#655d55')
  slab(6.4,-1.5,3.2,3,0,stone)
  slab(6.4,-13.5,3.2,3,H,stone)
- slab(15.5,-8.5,15,13,H,null)
+ // Arts House Group, VCH-1.jpg. Three risers from the spiral
+ // court to the stalls. Retain the upper cross aisle to both doors.
+ // https://www.artshousegroup.sg/images/venues-microsite/vtvch/venue/gallery/victoria-concert-hall/VCH-1.jpg
+ const court=H-.42
+ // Each strip owns one top. Edges run from the back wall toward the lawn.
+ const strips=[
+  [-15,-12,H,8],[-12,-11.6,H,8.18],[-11.6,-11.2,H-.14,8.18],
+  [-11.2,-10.8,H-.28,8.18],[-10.8,-2,court,8.18]
+ ]
+ for(const [a,b,h,l] of strips){
+  const mid=(l+23)/2,z=(a+b)/2
+  put(mid,z,23-l,b-a,h-.18,h,null,h===H||h===court?'roof':'thing')
+  if(b<=-10.8&&b>=-11.6)put(mid,b-.032,23-l,.035,h,h+.003,brass)
+  if(l>8){
+   // Match the guard footprint to the full stair cheek. The landing
+   // remains open behind -12 and the lawn wall takes over at -2.
+   wall(8.09,z,.18,b-a,0,h,stone)
+   wall(8.09,z,.18,b-a,h,H+1.05,stone)
+  }
+ }
+ mark(foyer,'court-steps','stairs','Foyer steps',11.48,-11.2)
+ const courtAt=z=>strips.find(([a,b])=>z>=a&&z<=b)?.[2]??H
  for(let i=0;i<30;i++){
   const z=-3-(i+.5)*.3,y=(i+1)*.16
   put(6.4,z,3.2,.3,-.15,y,i%2?stone:'#d4cbbc','thing')
@@ -207,17 +269,23 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
   for(const x of [5.07,7.85])put(x,z,.065,.3,y,y+1,null,'wall')
  }
  wall(4.89,(back-3)/2,.18,-back-3,0,12,stone)
- wall(-4.89,back/2,.18,-back,0,12,stone)
+ wall(-4.89,-3.75,.18,7.5,0,12,stone)
+ wall(-4.89,(-10.35+back)/2,.18,-back-10.35,0,12,stone)
+ wall(-4.89,-8.925,.18,2.85,3.5,12,stone)
  // Stop the stair cheek at the underside of the foyer slab. Split off
  // the short section ahead of it so its top still meets the guard.
- wall(8.09,-7,.18,10,0,H-.18,stone)
- wall(8.09,-1.105,.18,1.79,0,H,stone)
- wall(7.98,-7,.12,10,H,H+1.05,stone)
+ wall(8.09,-1.105,.18,1.79,0,court,stone)
+
+ // Retain the open landing at z <= -12. Close only the exposed side
+ // of the upper east passage where it meets the three lower surfaces.
+ wall(23.1,-11.05,.2,1.1,H,H+.94,stone)
+ put(23.1,-11.05,.2,1.1,court,H-.18,stone)
+ put(23.1,-11.05,.2,1.1,H+.94,H+1,brass)
  // https://www.venuexplorer.com.sg/uploads/VX_VictoriaConcertHall5.jpg
  // Marble foyer, side daylight, counter and moulded ceiling beside stalls.
  // https://www.dbz.de/imgs/102508729_cec91dda5a.jpg
  // Retain the spiral and both stalls approaches. No public exit here.
- wall(15.5,-1.9,15,.2,H,6,stone)
+ wall(15.5,-1.9,15,.2,court,6,stone)
  wall(15.5,-1.9,15,.2,10.8,11,stone)
  for(const [a,b] of [[8,8.42],[9.78,11.42],[12.78,23]])
   wall((a+b)/2,-1.9,b-a,.2,6,10.8,stone)
@@ -233,14 +301,14 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
  // Counter footprint includes the overhang. Leave a clear visitor aisle
  // between its face and the circular guard. No implied service interaction.
  const counter={x:20.9,z:-6.8,w:1.08,d:4.1}
- wall(counter.x,counter.z,counter.w,counter.d,H,H+1.06,null)
- put(counter.x,counter.z,.87,3.89,H,H+.10,brass)
- put(counter.x,counter.z,.96,3.98,H+.10,H+.98,ivory)
- for(const k of sides)put(counter.x+k*.49,counter.z,.02,3.98,H+.18,H+.21,brass)
+ wall(counter.x,counter.z,counter.w,counter.d,court,court+1.06,null)
+ put(counter.x,counter.z,.87,3.89,court,court+.10,brass)
+ put(counter.x,counter.z,.96,3.98,court+.10,court+.98,ivory)
+ for(const k of sides)put(counter.x+k*.49,counter.z,.02,3.98,court+.18,court+.21,brass)
  for(const z of [-12.9,-3.6])put(15.5,z,15,.18,15.69,16,ivory)
  for(const x of [10.4,14,18,21.6])put(x,-8.25,.16,9.12,15.76,16,stone)
- wall(23.1,-6.25,.2,8.5,H,8.95,stone)
- wall((23+right)/2,-10.4,right-23,.2,H,8.95,stone)
+ wall(23.1,-6.25,.2,8.5,court,8.95,stone)
+ wall((23.2+right)/2,-10.4,right-23.2,.2,H,8.95,stone)
  slab((23+right)/2,-12.75,right-23,4.5,H,ivory)
  slab((23+right)/2,-12.75,right-23,4.5,9.13,ivory)
  slab(13.9,-7.5,18.2,15,16.18,ivory)
@@ -268,6 +336,7 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
    put(k*4.5,z,.72,1,0,.48,ash)
    for(const h of [3.5,5.6,10.5])put(k*4.5,z,.77,1,h,h+.3,stone)
    if(j===6)continue
+   if(k<0&&j===0)continue
    const mid=z-2.925
    put(k*4.77,mid,.08,3.5,0,3.5,iron)
    // Curved heads and stone archivolts share the spring line.
@@ -276,7 +345,7 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
    for(let m=0;m<9;m++)put(k*4.72,mid,.17,5.85,6.4+m*.52,6.44+m*.52,ivory)
   }
   put(k*4.53,-23,.56,39,5.87,6.22,ivory)
-  const z=k<0?-10:-34
+  const z=k<0?-15.1:-34
   benches.push([k*3.5,z,-k*Math.PI/2])
   wall(k*3.5,z,.58,2.78,0,.52,null)
   put(k*3.5,z,.44,2.5,0,.29,'#252727')
@@ -325,11 +394,11 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
   const badge=(a,b,w,h,d,col)=>put(side?x-d:x+a,side?z+a:z+d,
    side ? .012:w,side?w:.012,y+3.47+b-h/2,y+3.47+b+h/2,col)
   badge(0,0,.32,.236,.178,walnut)
-  for(const i of ({1:[1,2],2:[0,1,3,4,6],3:[0,1,2,3,6],6:[0,2,3,4,5,6]})[num]){
+  for(const i of ({1:[1,2],2:[0,1,3,4,6],3:[0,1,2,3,6],5:[0,2,3,5,6],6:[0,2,3,4,5,6]})[num]){
    const [u,v]=[[0,2],[1,1],[1,-1],[0,-2],[-1,-1],[-1,1],[0,0]][i]
    badge(u*.043,v*.042,u ? .013 : .087,u ? .079 : .012,.191,ivory)
   }
-  wall(x,z,side ? .2:2.64,side?2.64:.2,y+3.34,f===circle?16:upper-.18,sage)
+  wall(x,z,side ? .2:2.64,side?2.64:.2,y+3.34,x<0?(f===atrium?4.02:14):f===circle?16:upper-.18,sage)
  }
  const one=axis-5.65,two=axis+5.65,three=-42.88
  portal(foyer,1,one,-15.1)
@@ -417,11 +486,11 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
  slab(19.8,-11.5,7.6,7,upper,ivory)
  wall(16,-11.5,.1,7,upper,upper+1.04,brass)
  wall(20.9,-8,5.4,.1,upper,upper+1.04,brass)
- const rise=(upper-H)/N
+ const rise=(upper-court)/N
  const turnAt=(x,z)=>((Math.atan2(-8-z,x-16)+tau)%tau)
  const turnIndex=(x,z)=>Math.min(N-1,Math.floor(turnAt(x,z)*N/tau))
  for(let i=0;i<N;i++){
-  const t=(i+.5)*tau/N,y=H+rise*(i+1)
+  const t=(i+.5)*tau/N,y=court+rise*(i+1)
   turns.push({i,t,y})
   const arc=(r,h)=>[16+r*Math.cos(h),-8-r*Math.sin(h)]
   const markArc=(f,r)=>f.footprints.push({kind:'partition',points:[
@@ -438,12 +507,195 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
   put(x,z,.048,.048,h,ceil,brass)
   put(x,z,.2,.2,h,h+.08,brass)
  }
+ // West stack. The 24 treads occupy the same void on each storey.
+ const vtX=-18.85,vtY=4.2,vtBack=-44,vtFront=-.5,vtEdge=-28.7
+ const deck=(key,h,label,a,b,l,r)=>{
+  const f=level(key,h,label,[[a,l],[b,l],[b,r],[a,r]])
+  f.source='https://www.artshousegroup.sg/images/venues-microsite/vtvch/venue/venue-info/victoria-theatre/VT_Technical_Specs_(Updated_050725).pdf'
+  return f
+ }
+ const laundry=deck('B2',-8.4,'Laundry',vtEdge,-17,-24,-7)
+ const dressing=deck('B1',-4.2,'Backstage corridor',-11.1,-5,-24,-7)
+ const balcony=deck('1M',vtY,'Theatre Circle',vtEdge,-9,-20,-7)
+ const stack=[laundry,dressing,atrium,balcony]
+
+ const rect=(a,b,l,r,h,col)=>slab((a+b)/2,(l+r)/2,b-a,r-l,h,col)
+ const line=(x,a,b,y,h,col=walnut)=>wall(x,(a+b)/2,.14,b-a,y,h,col)
+ const cross=(z,a,b,y,h,col=walnut)=>wall((a+b)/2,z,b-a,.14,y,h,col)
+ const pass=(f,x,z,side,width)=>f.doors.push([x,z,side?0:width,side?width:0])
+ const flight=(x,z)=>x>=-7.15&&x<=-5&&z> -21.2&&z< -14
+ const vtFloor=(x,z,h)=>{
+  if(x<vtEdge||x> -4.8||z<vtBack||z>vtFront)return
+  if(x> -5)return z>=-10.35&&z<=-7.5?0:undefined
+  if(flight(x,z)){
+   const t=.175*Math.min(24,1+Math.floor((z+21.2)/.3))
+   return t+vtY*Math.max(-2,Math.min(0,Math.round((h-t)/vtY)))
+  }
+  if(h< -2.1&&z>=-24&&z<=-7)return h< -6.3?-8.4:-4.2
+  if(h>2.1&&(z>=-20||x>=-9&&z>=-24))return vtY
+  if(z< -28.5&&x<=-9)return 1
+  if(x> -9&&z< -29&&z>=-31)return Math.min(1,Math.ceil((-29-z)*3)/6)
+  if(x> -9&&z< -31)return 1
+  return 0
+ }
+ room(atrium,'vt-lobby','Theatre Main Foyer',vtEdge,-5,-7,vtFront)
+ // Fitted hospitality room and audience WC off the return gallery.
+ room(atrium,'vt-suite','Theatre Suite',vtEdge,-21,-4.1,vtFront)
+ line(-21,-4.1,vtFront,0,4.02)
+ cross(-4.1,vtEdge,-25.8,0,4.02)
+ cross(-4.1,-24.2,-21,0,4.02)
+ pass(atrium,-25,-4.1,false,1.6)
+ wall(-27,-2.85,1.3,.65,0,.77,oak)
+ bank(atrium,-27,-1.1,3,0)
+ room(atrium,'vt-toilets','Restrooms',-16,-10,-4.1,vtFront,'restroom')
+ for(const x of [-16,-10])line(x,-4.1,vtFront,0,4.02,stone)
+ cross(-4.1,-16,-13.8,0,4.02,stone)
+ cross(-4.1,-12.2,-10,0,4.02,stone)
+ pass(atrium,-13,-4.1,false,1.6)
+ mark(atrium,'vt-wash','restroom','Restrooms',-13,-3)
+ wall(-10.47,-2.15,.64,2,0,.85,ivory)
+ for(const x of [-15.17,-13.62]){
+  line(x+.76,-2.22,-.5,0,2.16,stone)
+  wall(x,-1.02,.47,.74,0,.44,ivory)
+ }
+ lamps.push([-13,3.42,-2.5],[-25,3.42,-2.5])
+ room(atrium,'vt-audience','Theatre Stalls',vtEdge,-9,-28.5,-7)
+ room(atrium,'vt-side','Theatre Passage',-9,-5,-29,-7)
+ room(atrium,'vt-stage','Theatre Stage',vtEdge,-9,-44,-28.5)
+ room(atrium,'vt-wings','Backstage',-9,-5,-44,-29)
+ room(balcony,'vt-landing','Circle Landing',-9,-5,-24,-5)
+ room(balcony,'vt-return','Gallery Return',-9.5,-5,-5,vtFront)
+ room(balcony,'vt-gallery','Dressing Room Gallery',vtEdge,-9,-7,-5)
+ room(dressing,'vt-cross','Dressing Room Passage',vtEdge,-11.1,-24,-21)
+ room(laundry,'wardrobe','Wardrobe',-17,-5,-24,-7)
+ pass(atrium,-4.89,-8.925,true,2.85)
+ for(const [i,f] of stack.entries()){
+  const y=f.y,top=y+4.02
+  const col=i<2?'#9d9b94':i===2?'#775449':'#643838'
+  if(i===0)rect(vtEdge,-5,-24,-7,y,col)
+  else{
+   if(i===3){
+    rect(-9,-7.15,-24,-7,y,col)
+    rect(vtEdge,-9,-20,-7,y,col)
+   }else rect(vtEdge,-7.15,-24,-7,y,col)
+   rect(-7.15,-5,-24,-21.2,y,col)
+   rect(-7.15,-5,-14,-7,y,col)
+  }
+  if(i<2){
+   for(const x of [vtEdge,-5])line(x,-24,-7,y,top,ash)
+   for(const z of [-24,-7])cross(z,vtEdge,-5,y,top,ash)
+  }
+  if(i===3){
+   line(-5,-24,-7,y,top,stone)
+   cross(-21.2,-7.15,-5,y,y+1.04,iron)
+  }
+  if(i===0)cross(-14,-7.15,-5,y,y+1.04,iron)
+  line(-7.15,-21.2,-14,y,i===3?y+1.08:top,iron)
+  room(f,'vt-flight-'+i,'Theatre stairs',-7.15,-5,-21.2,-14,'stairs')
+  f.features.push({id:id+'-vt-step-'+i,connectionId:id+'-vt-step',kind:'stairs',name:'Theatre stairs',
+   x:-6.08,z:i===3?-13.5:-21.7,to:[stack[i-1],stack[i+1]].filter(Boolean).map(a=>a.id)})
+  if(i<3)for(let j=0;j<24;j++){
+   const h=y+.175*(j+1),z=-21.2+.3*(j+.5)
+   put(-6.04,z,2.08,.3,h-.21,h,stone,'thing')
+   put(-6.04,z-.12,2.08,.04,h,h+.003,brass)
+  }
+  for(const z of [-22.6,-11])lamps.push([-8.08,y+3.5,z])
+ }
+ // Dressing suites face their circulation strip. Each has a recessed WC.
+ function suite(f,n,x,z,w,d){
+  const y=f.y,top=y+4.02,b=x+w,r=z+d
+  room(f,'vt-dress-'+n,'Dressing Room '+n,x,b,z,r)
+  cross(z,x,x+.35,y,top)
+  cross(z,x+1.65,b,y,top)
+  pass(f,x+1,z,false,1.3)
+  line(b,z,r,y,top)
+  line(b-1.55,r-1.98,r,y,top,stone)
+  cross(r-1.98,b-.42,b,y,top,stone)
+  pass(f,b-1,r-1.98,false,1.13)
+  room(f,'vt-wc-'+n,'Toilet',b-1.55,b,r-1.98,r,'restroom')
+  mark(f,'wc-'+n,'restroom','Toilet',b-.8,r-.93)
+  wall(b-.79,r-.48,.48,.65,y,y+.44,ivory)
+  wall(x+.78,r-.28,1.13,.5,y,y+.8,oak)
+  put(x+.78,r-.09,1.09,.04,y+.9,y+1.86,'#a3bdc2')
+  lamps.push([x+.85,y+3.35,z+1.25])
+ }
+ for(let i=0;i<6;i++)suite(balcony,i+1,vtEdge+3.2*i,-5,3.2,4.5)
+ for(let i=0;i<4;i++)suite(dressing,i+7,vtEdge+4.4*i,-21,4.4,14)
+ for(const z of [-10,-12]){
+  wall(-24,z,1.4,1.05,-8.4,-7.36,ivory)
+  put(-24,z-.54,.77,.035,-8.24,-7.53,iron)
+ }
+ for(const x of [-20,-14])wall(x,-15,.72,8,-8.4,-6.7,oak)
+ line(-17,-24,-16.5,-8.4,-4.38,stone)
+ line(-17,-14.5,-7,-8.4,-4.38,stone)
+ pass(laundry,-17,-15.5,true,2)
+ // Upper gallery and stage house. Two front apertures per auditorium.
+ rect(vtEdge,-5,-7,vtFront,0,null)
+ rect(vtEdge,-5,-7,vtFront,vtY,'#a78164')
+ rect(vtEdge,-5,-28.5,-24,0,'#775449')
+ rect(-9,-5,-29,-28.5,0,ash)
+ rect(-9,-5,-44,-31,1,iron)
+ rect(vtEdge,-9,-44,-28.5,1,'#353333')
+ for(let j=0;j<6;j++)put(-7,-29-(j+.5)/3,4,1/3,0,(j+1)/6,stone,'thing')
+ rect(vtEdge,-5,vtBack,vtFront,14.18,iron)
+ line(vtEdge,vtBack,vtFront,0,14)
+ cross(vtBack,vtEdge,-5,0,14,iron)
+ cross(vtFront,vtEdge,-5,0,14,stone)
+ line(-5,-44,-24,0,14,stone)
+ line(-5,-24,-7,8.22,14,stone)
+ line(-5,-7,vtFront,4.2,14,stone)
+ cross(-24,-9,-5,vtY,14)
+ cross(-20,vtEdge,-9,vtY,vtY+.96,walnut)
+ put(-18.85,-20,19.7,.17,vtY+.96,vtY+1.02,brass)
+ for(const [f,y] of [[atrium,0],[balcony,vtY]]){
+  const top=y?14:4.02
+  for(const [a,b] of [[vtEdge,-26.52],[-23.88,-14.12],[-11.48,-9]])cross(-7,a,b,y,top)
+  for(const [x,n] of [[-25.2,1],[-12.8,2]]){
+   portal(f,n+(y?4:0),x,-7)
+  }
+ }
+ // Side passage. Leave a full cross aisle in front of the first row.
+ line(-9,-44,-34,0,14)
+ line(-9,-31,-28.48,0,14)
+ line(-9,-26.96,-7,0,14)
+ line(-9,-34,-31,4,14)
+ line(-9,-28.48,-26.96,3.2,14)
+ pass(atrium,-9,-32.5,true,3)
+ pass(atrium,-9,-27.72,true,1.52)
+ for(const [a,b] of [[vtEdge,-24],[-14,-9]])cross(-28.5,a,b,1,14,iron)
+ cross(-28.5,-24,-14,7.5,14,iron)
+ for(const k of sides)for(let j=0;j<4;j++)
+  put(vtX+k*5.6,-30-j*3,.6,.18,1,9,'#201d1b')
+ // Short staggered banks echo the horseshoe, preserving clear returns.
+ function theatreRow(f,z,n){
+  const flank=Math.floor(n*.23),middle=n-2*flank
+  bank(f,vtX,z,middle,f.y)
+  for(const k of sides)bank(f,vtX+k*(middle*.295+1.05+flank*.295),z-.28,flank,f.y)
+ }
+ for(let j=0;j<18;j++)theatreRow(atrium,-26.35+j*1.04,[14,19,22,23][j]??(j===17?16:22))
+ for(let j=0;j<9;j++)theatreRow(balcony,-18.48+j*1.08,26)
+ for(const k of sides){
+  for(let i=0;i<46;i++){
+   const z=-7.4-i*.422
+   put(k<0?-28.56:-9.14,z,.125,.23,.08,12.6,i%3?'#b87c48':'#cc995c')
+  }
+  for(const h of [2.4,6.6,10.8])put(k<0?-28.47:-9.23,-16.9,.065,19.55,h,h+.083,iron)
+ }
+ for(let j=-4;j<=4;j++){
+  put(vtX+j*2,-17.8,1.85,21,12.65,12.83,'#884b32')
+  for(const z of [-11,-17,-24])put(vtX+j*2,z,.15,.15,12.59,12.65,'#ffe7a2')
+ }
+ for(const [x,y,z] of [[-18,3.4,-3.4],[-18,3.55,-14],[-19,11,-23],[-19,10,-35],[-19,10,-11],
+  [-24,-5,-18],[-11,-5,-17]])lamps.push([x,y,z])
  // Per-mount data only. The same local extents feed rendering,
  // collision and seat eligibility. Stand returns to the clear path.
  const lawnSeats=[]
  let floor,origin,terrain,last=0
  const foot=()=>G.player?.pos&&origin?G.player.pos.y-origin.y-floor:0
  function openPose(l,a){
+  // Circle leaves open into the broad rear cross aisle. Keep the
+  // dressing gallery clear for its full length even with both pairs open.
+  if(l.x<0&&l.y===vtY)a=-a
   const rot=(l.side?Math.PI/2:0)+l.k*a
   const u=l.k*(1.32-.66*Math.cos(a)),v=.66*Math.sin(a)
   const x=l.x+(l.side?v:u),z=l.z+(l.side?-u:v)
@@ -494,7 +746,7 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
  refresh()
  function tick(init=false){
   const p=G.player?.pos
-  if(!origin||!p)return
+  if(!origin||!p||(!active&&init!==true))return
   const now=performance.now(),dt=Math.min(.1,(now-last)/1000)
   if(init!==true&&dt<.004)return
   last=now
@@ -504,12 +756,18 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
    const open=Math.abs(p.y-origin.y-floor)<2.7&&Math.hypot(x,z-l.z)<3.8
    const next=init===true?Number(open):Math.max(0,Math.min(1,l.slide+(open?1:-1)*dt*4))
    if(next===l.slide)continue
+   const here=foot()>-1.8&&foot()<2.85&&Math.abs(z-l.z-.045*l.k)<.58
+   const gap=t=>Math.abs(x-l.side*(.6+1.36*t))
+   if(here&&init===true&&gap(next)<1.11&&gap(0)>gap(next)){
+    l.slide=0;sync(l);changed=true;continue
+   }
+   if(here&&init!==true&&gap(next)<1.11&&gap(next)<=gap(l.slide))continue
    l.slide=next
    sync(l)
    changed=true
   }
   for(const l of portals){
-   const here=Math.abs(foot()-l.y)<2
+   const here=foot()-l.y> -1.8&&foot()-l.y<3.4
    const near=here&&Math.hypot(x-l.x,z-l.z)<3.85
    const target=near?Math.PI/2:0
    if(init===true){
@@ -536,6 +794,7 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
  }
  function route(x,z,h=foot()){
   if(z>0||z<back)return
+  if(x< -half)return vtFloor(x,z,h)
   if(Math.abs(x)<=half)return 0
   if(x>=half&&x<=8&&z>=-15)return Math.min(H,Math.max(0,Math.floor((-z-3)/.3+1)*step))
   if(x<8||x>right||z<stage)return
@@ -543,13 +802,14 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
   if(r<2.17){
    if(r<.69)return
    const j=turnIndex(x,z)
-   if(j>=21&&h<H+1.65)return H
+   if(j>=21&&h<court+1.65)return court
    if(j<7&&h>upper-1.65)return upper
    return turns[j].y
   }
   if(h>H+2.35&&x>=16&&x<=23.6&&z>=-15&&z<=-8)return upper
   if(h>H+2.35&&x>=left&&z<=-15&&z>=-23.4)
    return rake.find(t=>z>=t.a&&z<=t.b)?.y
+  if(x>=8.18&&x<=23&&z>=-15&&z<=-2)return courtAt(z)
   if(z<=-10.5||x<=23&&z<=-2)return H
  }
  function inside(x,z){
@@ -569,7 +829,9 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
   return a>b?A*(1-a)+B*(a-b)+C*b:A*(1-b)+D*(b-a)+C*a
  }
  const edges=new Set([front,rear])
- return {id,door,entryId:id+'-lawn',approach:7,pitch:-.09,streetEdges:edges,wall(){},
+ return {activate(){active=true;tick(true);for(const [on] of mounts)on()},
+  deactivate(){active=false;for(const [,off] of mounts)off()},
+  id,door,entryId:id+'-lawn',approach:7,pitch:-.09,streetEdges:edges,wall(){},
   tickEntry:()=>tick(),splitContact:i=>edges.has(i),roof(){return false},
   innerRingArt:{splitContact:()=>true,drawElevation(b,{x,z,u,v,box,top,base}){
    const y=(floor??base)+12
@@ -577,7 +839,7 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
    return true
   }},
   components:[{id:'atrium-glass',glass:true,lightSource:false},...lamps.map((position,n)=>({
-   id:id+n,glass:false,lightSource:true,light:{position,kind:'lamp',floorId:n===5?'3':position[0]?'2':'1',
+   id:id+n,glass:false,lightSource:true,light:{position,kind:'lamp',floorId:position[0]<0?(position[1]<-4.2?'B2':position[1]<0?'B1':position[1]>4.2?'1M':'1'):n===5?'3':position[0]?'2':'1',
      control:'always',groupId:id,color:'#ffedcb'}}))],
   blockedAt(a,d){
    const [x,z]=local(a,d)
@@ -602,6 +864,11 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
    if(floor==null)return
    const [x,z]=local(a,d),feet=y+terrain(X,Z)-floor,h=route(x,z,feet)
    if(h==null||feet<h-.65||feet>h+2.3||Math.abs(x)<=half&&(z>=-.12||z<=back+.12))return
+   if(x< -half){
+    const f=stack[Math.max(0,Math.min(3,Math.round(h/vtY)+2))]
+    const r=[...f.rooms].reverse().find(q=>x>=q.x&&x<=q.x+q.w&&z>=q.z&&z<=q.z+q.d)
+    return {name,plans,id:f.id,room:r?.name??'Theatre',x,z,planAngle:-angle,obstacles:live,reviewObstacles,outline:true}
+   }
    const f=h>(H+upper)/2?circle:(x>8||(x>half&&z<=-7.5))?foyer:atrium
    const room=Math.hypot(x-16,z+8)<2.17?'Spiral staircase':f===atrium?'Atrium':f===circle?(z< -15?'Circle':'Circle Foyer'):
      z< -15?(x<left?'Door 3 foyer':'Stalls'):'Concert Hall Main Foyer'
@@ -679,7 +946,7 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
     l.hit=store.add(solid(x+offset.x,z+offset.z,.66,.08,angle+l.rot,
       offset.y+floor+l.y,offset.y+floor+l.y+3.34,'smooth',{sweepRadius:2.9,noGrip:true}))
    }
-   hit(16,-8,1.38,1.38,H,upper+1,'smooth')
+   hit(16,-8,1.38,1.38,court,upper+1,'smooth')
    for(const {i,t,y} of turns){
     const a=Math.cos(t),b=Math.sin(t)
     const localPoint=(x,z)=>local(x-offset.x,z-offset.z)
@@ -695,7 +962,7 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
      store.add(solid(offset.x+x,offset.z+z,.247,.044,angle+t+Math.PI/2,
        offset.y+floor+l,offset.y+floor+h,'smooth',{noGrip:true}))
     }
-    if(i<21)rail(2.14,H,y+1)
+    if(i<21)rail(2.14,court,y+1)
     else rail(2.14,y-.15,y+1)
 
    }
@@ -712,16 +979,19 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
    // Walker return c3be3a76e5: sloping street tiles through the turn.
    // The entry and rear pavement share the first slot. The third rectangle
    // fits only the supported side landing and staircase, never the street.
+   const releaseWest=terrain&&bindVisitSlab(terrain,parent,[X,Z,c,s],[[-28.7,-5,.5,44]])
    const releaseStair=terrain&&bindVisitSlab(terrain,parent,[X,Z,c,s],[[half,8,0,12]])
    const root=new T.Group()
    root.position.set(X,y,Z);root.rotation.y=angle;parent.add(root)
    const covers=G.sys.rainCovers??=new Map()
-   covers.set(root,[{x:0,z:back/2,w:9.6,t:-back,bottom:-.18,top:12.18},
+   const queueBench=(owner,m,off,gate)=>mounts.push([()=>addBench(owner,m,off,gate),()=>{}])
+   const shelter=[{x:-16.85,z:-22.25,w:23.7,t:43.5,bottom:-8.6,top:14.18},{x:0,z:back/2,w:9.6,t:-back,bottom:-.18,top:12.18},
     {x:6.4,z:-7.5,w:3.2,t:15,bottom:-.18,top:11.18},
-    {x:15.5,z:-8.5,w:15,t:13,bottom:H-.18,top:16.18},
+    {x:15.5,z:-8.5,w:15,t:13,bottom:court-.18,top:16.18},
     {x:(right+23)/2,z:-12.75,w:right-23,t:4.5,bottom:H-.18,top:9.13},
     {x:(left+8)/2,z:-29.725,w:left-8,t:29.45,bottom:H-.18,top:9.33},
-    {x:axis,z:(end-15)/2,w:19.08,t:-15-end,bottom:H-.18,top:16.18}])
+    {x:axis,z:(end-15)/2,w:19.08,t:-15-end,bottom:H-.18,top:16.18}]
+   mounts.push([()=>covers.set(root,shelter),()=>covers.delete(root)])
    for(const {u,v,z,base,low} of lawnSeats){
     // Two recessed stone supports and five continuous timber boards.
     for(const k of sides){
@@ -741,7 +1011,7 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
      // Include the occupied centre for streamed reattachment.
      return Math.abs(b-z)<=1.12&&((G.player.seat?.bench&&Math.abs(d)<.06)||d>=.64&&d<=1.55)
     }}
-    addBench(parent,new T.Matrix4().makeRotationY(angle+Math.PI/2)
+    queueBench(parent,new T.Matrix4().makeRotationY(angle+Math.PI/2)
      .scale(new T.Vector3(lengthLawn/2.78,.46/.52,1)).setPosition(u,base,v),origin,access)
    }
    for(const [x,z,r] of benches){
@@ -752,7 +1022,7 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
      const [a,b]=local(pos.x-origin.x,pos.z-origin.z)
      return route(a,b)===0&&Math.abs(b-z)<2.4&&Math.abs(a)<=Math.abs(x)+.06
     }}
-    addBench(parent,new T.Matrix4().makeRotationY(angle+r).setPosition(p,y,q),origin,seating)
+    queueBench(parent,new T.Matrix4().makeRotationY(angle+r).setPosition(p,y,q),origin,seating)
    }
    const plane=new T.PlaneGeometry(),cube=new T.BoxGeometry(),dial=new T.CircleGeometry(1,48)
    const glass=new T.MeshStandardMaterial({color:0xb2d8e4,transparent:true,opacity:.23,
@@ -796,7 +1066,10 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
    function rowBatch(m,w,h,d,dx,dy,dz){
     const set=new T.InstancedMesh(cube,m,seats.length)
     const matrix=new T.Matrix4()
-    seats.forEach(([x,z,y],i)=>set.setMatrixAt(i,matrix.makeScale(w,h,d).setPosition(x+dx,y+dy,z+dz)))
+    seats.forEach(([x,z,y],i)=>{
+     set.setMatrixAt(i,matrix.makeScale(w,h,d).setPosition(x+dx,y+dy,z+dz))
+     if(m===fabric||m===cloth)set.setColorAt(i,new T.Color(x<0?'#ac3443':'#ffffff'))
+    })
     root.add(set);packs.push(set)
    }
    rowBatch(wood,.544,.91,.056,0,.55,.051)
@@ -811,6 +1084,7 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
     if(pan.visible)pan.position.set(b.room.x,b.room.y+.427,b.room.z-panOffset)
    }
    packs[0].onBeforeRender=placePan
+   const chairMatrix=new T.Matrix4(),chairScale=new T.Vector3(.58/2.78,.47/.52,1)
    if(origin)for(const [x,z,h] of seats){
     // Register the unfolded cushion centre, forward of the hard back.
     // The room gate still uses the row line for streaming and stand-up.
@@ -821,12 +1095,13 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
      const [a,b]=local(p.x-origin.x,p.z-origin.z)
      return Math.abs(a-x)<.39&&b<=z+.05&&b>=z-.95
     }}
-    addBench(parent,new T.Matrix4().makeRotationY(angle+Math.PI)
-     .scale(new T.Vector3(.58/2.78,.47/.52,1)).setPosition(u,y+h,v),origin,seat)
+    mounts.push([()=>addBench(parent,chairMatrix.makeRotationY(angle+Math.PI)
+     .scale(chairScale).setPosition(u,y+h,v),origin,seat),()=>{}])
    }
    const arch=new T.CircleGeometry(1.75,36,0,Math.PI)
    const reveal=new T.RingGeometry(1.75,1.98,36,1,0,Math.PI)
    for(const k of sides)for(let j=0;j<6;j++){
+    if(k<0&&j===0)continue
     const z=-8.925-j*5.85
     mesh(root,arch,dark,k*4.73,3.5,z,1,1,1).rotation.y=-k*Math.PI/2
     mesh(root,reveal,white,k*4.59,3.5,z,1,1,1).rotation.y=-k*Math.PI/2
@@ -865,8 +1140,10 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
    marble.generateMipmaps=true;marble.minFilter=T.LinearMipmapLinearFilter
    marble.magFilter=T.LinearFilter;marble.needsUpdate=true
    const polish=new T.MeshStandardMaterial({map:marble,roughness:.34})
-   mesh(root,cube,polish,15.5,H-.09,-8.5,15,.18,13)
-   mesh(root,cube,polish,counter.x,H+1.02,counter.z,counter.w,.08,counter.d)
+   mesh(root,cube,polish,-16.85,-.09,-3.75,23.7,.18,6.5)
+   for(const [a,b,h,l] of strips)
+    mesh(root,cube,polish,(l+23)/2,h-.09,(a+b)/2,23-l,.18,b-a)
+   mesh(root,cube,polish,counter.x,court+1.02,counter.z,counter.w,.08,counter.d)
    // Stone wedges have top, soffit and riser. Physics tests the same
    // angular intervals in the venue's local frame after every mount.
    const pos=[],uv=[]
@@ -886,7 +1163,7 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
      const [x,,z]=pt(radius,t,h),w=2*radius*Math.tan(Math.PI/N)
      mesh(root,cube,gold,x,h+.975,z,w,.071,.07).rotation.y=t+Math.PI/2
      mesh(root,cube,glow,x,h+.092,z,w,.023,.05).rotation.y=t+Math.PI/2
-     const bottom=radius>1&&i<21?H:h-.15
+     const bottom=radius>1&&i<21?court:h-.15
      for(let n=-2;n<=2;n++){
       const [a,,b]=pt(radius,t+n*tau/(5*N),h)
       mesh(root,cube,gold,a,(bottom+h+.95)/2,b,.038,h+.95-bottom,.04).rotation.y=t
@@ -898,7 +1175,7 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
    ribbon.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
    ribbon.computeVertexNormals()
    mesh(root,ribbon,enamel,0,0,0,1,1,1)
-   mesh(root,drum,white,16,(H+upper+1)/2,-8,.69,upper+1-H,.69)
+   mesh(root,drum,white,16,(court+upper+1)/2,-8,.69,upper+1-court,.69)
    // Visible speaking-front groups only. No claim to model all 2,012 pipes.
    const silver=new T.MeshStandardMaterial({color:'#c6ced2',metalness:.42,roughness:.3})
    for(let j=-2;j<=2;j++)for(let i=-5;i<=5;i++){
@@ -922,6 +1199,7 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
    })
    plane.addEventListener('dispose',function release(){
     plane.removeEventListener('dispose',release)
+    releaseWest?.()
     releaseStair?.()
     releaseSlab?.()
     covers.delete(root)

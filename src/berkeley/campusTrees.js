@@ -58,8 +58,16 @@ function fitTree(x,z,h,n,fits){
 export function campusTrees(data,kit,rand,ground,inside,soil,city,offset){
   const terraceShrubs=[];
   const fits=data.treeFits,trees=[],shade=[];
-  // Retain the surveyed tree count, heights and exclusion radii. Infer the
-  // dark evergreen canopy only beside the mapped branches of Strawberry Creek.
+  // Memorial Glade, west stand. 2009 observation, p. 128:
+  // https://escholarship.org/content/qt0v08q5qf/qt0v08q5qf.pdf#page=128
+  // https://newsarchive.berkeley.edu/news/berkeleyan/1998/0304/enrichment.html §8
+  // Stand-level inference only. Keep the existing west canopy samples,
+  // clearance, contacts and unknown species. No assignment to the north row.
+  const westStand=new Set(['-228,-117','-229,-107','-221,-92','-201,-114']);
+  // Memorial Glade's low maples turn red, orange and yellow. Use the
+  // stand's palette on low canopy samples, without assigning a species.
+  // https://newsarchive.berkeley.edu/news/media/releases/2005/11/15_autumn.shtml
+  const gladeColor=new Set(['-94,-134','-105,-129','-180,-124','-90,-124','-104,-120','-104,-91']);
   const creek=data.paths.filter(([width])=>!width).flatMap(([,path])=>path);
   const approach=(x,z,h)=>data.entries?.some(({a,c,nx,nz})=>{
       const dx=x-a,dz=z-c,d=dx*nx+dz*nz;
@@ -73,8 +81,10 @@ export function campusTrees(data,kit,rand,ground,inside,soil,city,offset){
     const yaw=rand()*6.28;
     if(tree){
       const oak=h>=7&&h<=21&&n<.52&&creek.some(([u,v])=>(x-u)**2+(z-v)**2<27*27);
+      const west=westStand.has(x+','+z);
       kit.put(tree.key,x,ground(x,z)-.18,z,yaw,tree.w,tree.h,tree.d,
-        oak?(n<.25?'#588e54':'#719748'):tone,oak?'Coast live oak':undefined);
+        oak?(n<.25?'#588e54':'#719748'):west?(n<.5?'#4f784e':'#557b54'):tone,
+        oak?'Coast live oak':undefined,false,west||oak?true:gladeColor.has(x+','+z)?false:undefined);
       trees.push([x,z,tree.h*heights[tree.key]]);
       shade.push({x,z,r:Math.min(6,h*.38,tree.r),s:.65});
     }

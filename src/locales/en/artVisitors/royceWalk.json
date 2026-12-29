@@ -1,0 +1,82 @@
+{
+  "0": [
+    "design",
+    "https://alc.ucla.edu/undergraduate/contract-courses/attachment/royce-hall-vertical/",
+    "Count the high openings on Royce. Three west, two east. I wasted half an eraser making them match.",
+    {
+      "royce_anouk": "I drew six openings on Royce. Three west, three east. See the empty bit on the east tower? That’s where my pencil went rogue."
+    }
+  ],
+  "1": [
+    "art",
+    "https://static.library.ucla.edu/craftassetsprod/documents/PowellArchitecture.pdf#page=2",
+    "Find the owl above Powell’s door. I got a postcard of it with two very inky thumbprints for eyes.",
+    {
+      "powell_ivo": "I sent Otto at Stanford a print of Powell’s owl. He sent back a square of gold sky. I’ve put them in the same frame."
+    }
+  ],
+  "2": [
+    "study",
+    "https://www.asucla.ucla.edu/ucla/ucla-map",
+    "Powell faces Royce. Ask your friends to meet by the arches and you’ll spend lunch waving across the court.",
+    {
+      "royce_basil": "Half my group waited at Royce, half at Powell. Both teams insist they were at the arches. Both get full credit."
+    }
+  ],
+  "3": [
+    "art",
+    "https://static.library.ucla.edu/craftassetsprod/documents/PowellArchitecture.pdf#page=2",
+    "The kneeling figures at Powell offer a lamp and a book. I always check for the lamp when I’ve stayed up too late.",
+    {
+      "powell_ivo": "Light and Learning kneel at Powell with a lamp and a book. I carved the book twice. My first print looked like a sandwich."
+    }
+  ],
+  "4": [
+    "study",
+    "https://calendar.library.ucla.edu/reserve/powellstudyrooms",
+    "Six group rooms at Powell and we still study in pairs. One reads, one keeps watch for Basil’s missing half.",
+    {
+      "royce_basil": "Powell has six group study rooms. I put our room number on the back of Ivo’s owl print and everybody found us. Even Ivo."
+    }
+  ],
+  "5": [
+    "route",
+    "https://guides.library.ucla.edu/cluster-71/visit",
+    "From Powell’s north door, pass the study rooms and turn left for the elevator. That’s how I find my way to 238.",
+    {
+      "royce_basil": "For room 330, go in the north door at Powell, past the study rooms and left to the elevator. I can say that in my sleep."
+    }
+  ],
+  "6": [
+    "design",
+    "https://static.library.ucla.edu/craftassetsprod/documents/PowellArchitecture.pdf#page=2",
+    "Look for the sun above the little arch at Powell. Anouk tucked one in the margin of every page of my notes.",
+    {
+      "royce_anouk": "My favorite part of Powell is the tiny arch under the sun. Ivo let me draw it on his owl print. I got the whole thing on a stamp."
+    }
+  ],
+  "7": [
+    "reading",
+    "https://www.library.ucla.edu/visit/locations/powell-library/",
+    "Past the rotunda at Powell, try the Rose Gilbert Reading Room. I get a lot of reading done while everyone else is still looking up.",
+    {
+      "royce_anouk": "I keep meaning to get past the rotunda to the Rose Gilbert Reading Room. Then I start drawing circles again."
+    }
+  ],
+  "8": [
+    "tradition",
+    "https://www.asucla.ucla.edu/ucla/inverted-fountain-ucla",
+    "Basil won’t touch the Inverted Fountain again until graduation. He says he’s got enough quarters on his schedule.",
+    {
+      "royce_basil": "I dipped my hand in at orientation. An extra quarter if I touch it again before graduation? Probably a myth. I still make Anouk fish out my pencils."
+    }
+  ],
+  "9": [
+    "sculpture",
+    "https://dailybruin.com/2022/02/11/tour-the-garden-t-e-u-c-l-a-demonstrates-importance-of-sculpture-conservation",
+    "Anouk drew the opening in Serra’s sculpture outside Broad twice. She kept the drawing of the sky in between.",
+    {
+      "royce_anouk": "Stand in the gap between those steel plates at Broad and look up. I drew the sliver of sky on tracing paper. It fits right over the doorway in my studio project."
+    }
+  ]
+}

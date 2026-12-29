@@ -1,10 +1,12 @@
 """Sample only roof finishes from the game's public imagery providers. Keep no image files."""
 from pathlib import Path
 from PIL import Image, ImageDraw
-import io, json, math, os, statistics, subprocess, time, datetime
+import io, sys, json, math, os, statistics, subprocess, time, datetime
 
 root = Path(__file__).resolve().parent/'_local/workspace/generated/coverage-v1'
+compare='--compare' in sys.argv
 for area in json.loads((root/'areas.json').read_text()):
+    if compare and area['places'][0]['name'] not in sys.argv[2:]: continue
     f = root/(area['key']+'.json')
     if not f.exists():
         continue
@@ -26,20 +28,27 @@ for area in json.loads((root/'areas.json').read_text()):
     else:
         continue
     data=json.loads(f.read_text())
-    if data.get('imagery'):
-        if any('baseTier' not in b for b in data['buildings'] if 'roof' in b):
-            for b in data['buildings']:
-                if 'roof' in b and 'baseTier' not in b:
-                    b['baseTier']=b['coverageTier']
-                    b['coverageTier']=2
+    if not compare and data.get('imagery'):
+        # A measured roof finish never turns the layout into a Tier 2 plan.
+        dirty=False
+        for b in data['buildings']:
+            if 'roof' not in b: continue
+            if 'baseTier' in b and b.get('coverageTier')==2:
+                b['coverageTier']=b.pop('baseTier')
+                dirty=True
+            if 'scope' not in b['roof']:
+                b['roof']['scope']='roof colour'
+                dirty=True
+        if dirty:
             draft=f.with_suffix(f'.{os.getpid()}.tmp')
             with draft.open('x') as out: json.dump(data,out,separators=(',',':'))
             os.chmod(draft,0o600)
             os.replace(draft,f)
         continue
+    if '--migrate' in sys.argv: continue
     try:
         used=[]
-        image=Image.new('RGB',(1024,1024))
+        image=Image.new('RGBA' if compare else 'RGB',(1024,1024))
         for i,url in enumerate(urls):
             time.sleep(.2)
             try:
@@ -63,6 +72,11 @@ for area in json.loads((root/'areas.json').read_text()):
         if provider=='USGS' and max(b-a for a,b in image.crop((256,256,768,768)).getextrema())<40:
             raise ValueError('Blank USGS data')
         if max(b-a for a,b in image.getextrema())<40: raise ValueError('Blank tile')
+        if compare:
+            head=json.dumps(dict(key=area['key'],source=provider,sources=used,w=image.width))
+            subprocess.run(['node',str(Path(__file__).with_name('building-aerial.mjs'))],
+                input=(head+'\n').encode()+image.convert('RGBA').tobytes(),check=True)
+            continue
         count=0
         for b in data['buildings']:
             rings=[[(round(x*scale),round(y*scale)) for x,y in r] for r in b['path']]
@@ -83,9 +97,7 @@ for area in json.loads((root/'areas.json').read_text()):
                     r,g,k=image.getpixel((x0+a,y0+c))
                     if 30<(r+2*g+k)/4<236 and not (g>r*1.12 and g>k*1.14): colors.append((r,g,k))
             if len(colors)<9: continue
-            b['baseTier']=b['coverageTier']
-            b['coverageTier']=2
-            b['roof']={'rgb':[round(statistics.median(ch)) for ch in zip(*colors)],'samples':len(colors),'coverageTier':2}
+            b['roof']={'rgb':[round(statistics.median(ch)) for ch in zip(*colors)],'samples':len(colors),'coverageTier':2,'scope':'roof colour'}
             count+=1
         if count:
             data['imagery']={'provider':provider,'urls':used,'scope':'roof colour only','retrieved':datetime.date.today().isoformat()}

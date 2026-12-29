@@ -10,10 +10,20 @@ function phase(second,offset){
   return t<25?2:t<28?1:0;
 }
 
-// Six 64px faces share one texture. Each triplet is stop, walk, dim stop.
+// Shibuya Station 331-06, 25 August 2020 at about 18:00.
+// https://www.shingou-saikuru.com/2019/01/shibuya-sta.html
+// Simulate one observed cycle. All ten pedestrian heads change together.
+// The traffic solver uses the same amber and all-red periods as the lenses.
+function shibuyaPhase(second,eastWest){
+  const t=second%140-(eastWest?51:101);
+  const green=eastWest?44:33;
+  return t<0?0:t<green?2:t<green+3?1:0;
+}
+
+// Two triplets of stop, walk, dim stop plus an unlit lens.
 function pedestrianMaterial(){
   const canvas=document.createElement('canvas');
-  canvas.width=384;canvas.height=64;
+  canvas.width=448;canvas.height=64;
   const c=canvas.getContext('2d');
   c.lineCap=c.lineJoin='round';
   function stroke(width,x,y,...points){
@@ -21,10 +31,11 @@ function pedestrianMaterial(){
     for(let i=0;i<points.length;i+=2)c.lineTo(points[i],points[i+1]);
     c.stroke();
   }
-  for(let i=0;i<6;i++){
+  for(let i=0;i<7;i++){
     const hand=i>=3,walk=i%3===1;
     c.fillStyle='#344350';c.fillRect(0,0,64,64);
     c.fillStyle='#080f17';c.fillRect(3,3,58,58);
+    if(i===6)break;
     c.globalAlpha=i%3===2?.28:1;
     c.fillStyle=c.strokeStyle=walk?(hand?'#fffef0':'#42ff94'):(hand?'#ff7422':'#ff4136');
     if(hand&&!walk){
@@ -51,7 +62,7 @@ function pedestrianMaterial(){
   const material=new T.MeshBasicMaterial({map,toneMapped:false});
   material.onBeforeCompile=shader=>{
     shader.vertexShader='attribute float faceIndex;\n'+shader.vertexShader.replace(
-      '#include <uv_vertex>','#include <uv_vertex>\nvMapUv.x=(vMapUv.x+faceIndex)/6.0;');
+      '#include <uv_vertex>','#include <uv_vertex>\nvMapUv.x=(vMapUv.x+faceIndex)/7.0;');
   };
   return material;
 }
@@ -179,10 +190,10 @@ export function signals(scene,ground){
     let count=0,lenses=0;
     for(const lamp of lamps){
       const p=lamp.p,x=p.junctionX??p.stopX??p.x,z=p.junctionZ??p.stopZ??p.z;
-      let j=junctions.find(q=>(q.x-x)**2+(q.z-z)**2<100);
+      let j=junctions.find(q=>q.scramble===p.scramble&&(q.x-x)**2+(q.z-z)**2<100);
       if(!j){
         const offset=Math.abs(Math.imul(Math.round(x),73856093)^Math.imul(Math.round(z),19349663))%60;
-        j={x,z,ux:p.ux,uz:p.uz,offset,posts:[]};
+        j={x,z,ux:p.scramble?1:p.ux,uz:p.scramble?0:p.uz,offset,posts:[],scramble:p.scramble};
         junctions.push(j);
       }
       if(p.type==='light'){
@@ -191,6 +202,7 @@ export function signals(scene,ground){
       }
       if(p.crossing){
         lamp.panel=count++;
+        if(p.walkHead)lamp.lower=count++;
         const pedestrian=p.streetStyle?.pedestrian;
         const hand=pedestrian==='hand'||(pedestrian!=='figure'&&/^(US|CA|USA|Canada|United States)$/i.test(p.country));
         lamp.base=hand?3:0;
@@ -222,15 +234,30 @@ export function signals(scene,ground){
     const rebuilt=last<0;
     last=second;
     for(const j of junctions){
-      j.main=phase(second,j.offset);
-      j.cross=phase(second,j.offset+30);
+      j.main=j.scramble?shibuyaPhase(second,true):phase(second,j.offset);
+      j.cross=j.scramble?shibuyaPhase(second,false):phase(second,j.offset+30);
     }
     let dirty=false,changed=false;
     const faces=panels?.geometry.attributes.faceIndex;
     for(let i=0;i<lamps.length;i++){
-      const lamp=lamps[i],state=phase(second,lamp.offset);
+      const lamp=lamps[i],state=lamp.p.scramble?
+        shibuyaPhase(second,Math.abs(lamp.p.ux)>=.7):phase(second,lamp.offset);
       const {x,z,ux,uz,stopX,stopZ}=lamp.p;
-      if(lamp.panel!==undefined){
+      if(lamp.p.walkHead){
+        if(rebuilt){
+          const [a,b,yaw]=lamp.p.walkHead;
+          pose.rotation.y=yaw;pose.scale.set(.51,.51,1);
+          for(const [index,h] of [[lamp.panel,3.048],[lamp.lower,2.612]]){
+            pose.position.set(a+.119*Math.sin(yaw),lamp.y+h,b+.119*Math.cos(yaw));
+            pose.updateMatrix();panels.setMatrixAt(index,pose.matrix);
+          }
+          pose.scale.set(1,1,1);
+        }
+        const t=second%140,stop=t>=47?0:6,walk=t<37||t<47&&t%2===0?1:6;
+        if(faces.array[lamp.panel]!==stop||faces.array[lamp.lower]!==walk){
+          faces.array[lamp.panel]=stop;faces.array[lamp.lower]=walk;changed=true;
+        }
+      }else if(lamp.panel!==undefined){
         if(rebuilt){
           // The stop line projects to the road centre on either driving side.
           const side=(stopX-x)*uz-(stopZ-z)*ux<0?-1:1;
@@ -253,7 +280,9 @@ export function signals(scene,ground){
           // Match drawPost's driver-right axis. Both layouts stay below the blades.
           const horizontal=lamp.p.streetStyle?.signalLayout==='horizontal';
           const u=horizontal?(1-lens)*.44:0;
-          pose.position.set(x-.225*ux-u*uz,lamp.y+4.22-(horizontal?0:.44*lens),z-.225*uz+u*ux);
+          const head=lamp.p.head;
+          const px=head?head[0]:x,pz=head?head[1]:z;
+          pose.position.set(px-.225*ux-u*uz,lamp.y+(head?4.58:4.22)-(horizontal?0:.44*lens),pz-.225*uz+u*ux);
           pose.rotation.y=Math.atan2(-ux,-uz);pose.updateMatrix();
           mesh.setMatrixAt(index,pose.matrix);
         }
@@ -285,6 +314,8 @@ export function signals(scene,ground){
         x=p.stopX??(j.x+along*p.ux);z=p.stopZ??(j.z+along*p.uz);
         back=0;best=dot;
       }
+      // No inferred stop in the middle of this five-way junction.
+      if(j.scramble&&back!==0)continue;
       const gap=(x-car.x)*car.ux+(z-car.z)*car.uz-back-nose;
       if(gap<-.15||gap>=nearest||gap>32)continue;
       if(Math.abs((x-car.x)*car.uz-(z-car.z)*car.ux)>5.5)continue;

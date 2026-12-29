@@ -118,6 +118,16 @@ export function dressStudent(id,name,role,m,index,look){
         sk.bandFit={brim:hm.eye.y-L.head+.062,mouth:mouth-L.head,front:hm.z(0,mouth)-.006};
       }
       if(m.extras.includes('satchel'))K.satchel('#744337',trim,{s:1,size:.86});
+      if(look.rally){
+        // A fan of folded petals and a rosette on a varsity headband.
+        const rim=K.band(look.trim,{dy:.023,w:.019,tilt:.005});
+        for(let i=-3;i<=3;i++){
+          const p=rim(i*.36,.012);
+          p.y+=(.092-.008*Math.abs(i))*K.E;
+          K.leaf(p,(.128-.01*Math.abs(i))*K.E,i%2?top:look.trim,-i*.31);
+        }
+        K.flower(rim(0,.027),.046*K.E,top,look.trim);
+      }
       if(pickup)breakBand(K,m.outfit.trim,m.outfit.accent);
       else if(active&&role!=='balance')K.band(trim,{w:.013,dy:.024,tilt:.004});
       if(poppy)poppyFrames(K);

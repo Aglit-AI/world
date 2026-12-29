@@ -127,7 +127,15 @@ export function apply(data,frame,key,i,j){
   }
   mount(podium,0,.795,2*span,20.85,(b,{box,ground})=>{
     const y=datum(ground),[X,Z]=world(0,.795)
-    box(X,y-2.34,Z,2*span,4.5,20.85,yaw,ash)
+    // The north apron falls away below the centre datum. Embed the
+    // same stone core under its perimeter without moving the paving.
+    const top=y-.09
+    let bottom=top-4.5
+    for(const sign of sides){
+      for(let i=0;i<=8;i++)bottom=Math.min(bottom,ground(...world(span*(i/4-1),.795+sign*10.425))-.45)
+      for(let i=1;i<6;i++)bottom=Math.min(bottom,ground(...world(sign*span,.795+10.425*(i/3-1)))-.45)
+    }
+    box(X,(top+bottom)/2,Z,2*span,top-bottom,20.85,yaw,ash)
     for(let j=0;j<18;j++)for(let i=0;i<16;i++){
       const w=span/8,d=20.85/18,[x,z]=world((i-7.5)*w,(j-8.5)*d+.795)
       box(x,y-.045,z,w,.09,d,yaw,['#c4baaa','#bdb6a8','#cec6b5'][(j+i*2+i*j)%3])

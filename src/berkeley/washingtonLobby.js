@@ -1,5 +1,7 @@
 // Entry level only. NPS historic structure report, vol. I, A-1 and
 // figs. 4.30–4.33. Ornament and the 1992–93 bronze remain studies.
+import {miniature} from './miniatures.js';
+import {Mesh,PlaneGeometry,BoxGeometry,MeshLambertMaterial} from 'three';
 import {addBench} from '../benches.js';
 import {Matrix4,Vector3,CanvasTexture,Float32BufferAttribute,SRGBColorSpace} from 'three';
 import {east,lobby,posts,seat,plinth,liftFaces,ramp,screeningFloor} from './washingtonPlan.js';
@@ -100,6 +102,122 @@ function paving(ctx){
   ctx.restore();
 }
 
+// NPS photograph, 11 October 2023, south corridor looking east.
+// https://www.nps.gov/wamo/planyourvisit/images/NAMA_WAMO_Stairs_20231011_KGraczyk_37.jpg
+// The north wall faces +Z. Preserve the original English for the physical
+// inscription excerpt. Its interpretation is translated with the Journal.
+function lettering(parent,display=false){
+  const page=document.createElement('canvas');
+  page.width=1536;page.height=512;
+  const ctx=page.getContext('2d');
+  if(display){ctx.fillStyle=chalk;ctx.fillRect(0,0,page.width,page.height)}
+  ctx.font='bold 68px Georgia, serif';
+  ctx.shadowOffsetX=3;ctx.shadowOffsetY=5;ctx.shadowBlur=3;ctx.shadowColor='#48351b88';
+  const ink=ctx.createLinearGradient(0,64,0,280);
+  ink.addColorStop(0,'#966431');ink.addColorStop(.5,'#5b321a');ink.addColorStop(1,'#835123');
+  ctx.fillStyle=ink;
+  ctx.fillText('First in war, first in peace, and first',60,142,1420);
+  ctx.fillText('in the hearts of his countrymen…',60,235,1420);
+  ctx.shadowColor='transparent';ctx.font='43px Georgia, serif';
+  ctx.fillText('Henry “Light Horse Harry” Lee',825,349,650);
+  ctx.fillText('December 26, 1799',825,412);
+  const map=new CanvasTexture(page);
+  map.colorSpace=SRGBColorSpace;map.anisotropy=4;
+  const material=new MeshLambertMaterial({map,alphaTest:.36});
+  const panel=new Mesh(new PlaneGeometry(2.64,.88),material);
+  if(!display){
+    panel.position.set(0,2.025,1.658);
+    material.addEventListener('dispose',()=>map.dispose());
+  }
+  panel.userData.artwork={id:'dc-washington-lee',glass:false,lightSource:false};
+  parent.add(panel);
+}
+
+// A single drawing supplies the walked floor and the Journal detail.
+// Sizes and tile counts are estimates in the existing floor frame.
+function shield(ctx){
+  ctx.save();
+  const red='#934e38',ivory='#e9ddbf',leaf='#56533a';
+  function rect(c,x,z,w,h){ctx.fillStyle=c;ctx.fillRect(x,z,w,h)}
+  rect('#b7a48b',-.77,-.55,1.54,1.1);
+  for(let i=0;i<4;i++){
+    const a=i%2?.55:.77,b=i%2?.77:.55;
+    rect(ivory,-a,-b,2*a,.115);
+    const n=i%2?7:10;
+    for(let j=0;j<n;j++){
+      const x=-a+2*a*j/n;
+      ctx.strokeStyle=red;ctx.lineWidth=.021;
+      ctx.beginPath();ctx.moveTo(x,-b+.02);
+      for(const [u,v] of [[.12,.02],[.12,.092],[.05,.092],[.05,.056],[.083,.056]])
+        ctx.lineTo(x+u,-b+v);
+      ctx.stroke();
+    }
+    ctx.rotate(Math.PI/2);
+  }
+  for(const side of [-1,1]){
+    ctx.beginPath();ctx.moveTo(0,.341);ctx.quadraticCurveTo(side*.59,.12,side*.17,-.33);
+    ctx.strokeStyle=leaf;ctx.lineWidth=.012;ctx.stroke();
+    for(let j=0;j<11;j++){
+      const t=(j+.5)/11;
+      ctx.save();ctx.translate(side*(1.18*t*(1-t)+.17*t*t),.341*(1-t)**2+.24*t*(1-t)-.33*t*t);
+      ctx.rotate(side*(1.1-1.9*t+(j%2?.46:-.46)));
+      ctx.fillStyle=j%2?'#787251':leaf;
+      ctx.beginPath();ctx.ellipse(0,0,.016,.058,0,0,Math.PI*2);ctx.fill();ctx.restore();
+    }
+    ctx.strokeStyle='#b97845';ctx.lineWidth=.026;ctx.beginPath();
+    ctx.moveTo(0,.337);ctx.lineTo(.094*side,.295);ctx.lineTo(.115*side,.35);
+    ctx.lineTo(0,.337);ctx.lineTo(.14*side,.407);ctx.stroke();
+  }
+  ctx.save();ctx.beginPath();ctx.moveTo(-.19,-.217);ctx.lineTo(.19,-.217);
+  ctx.lineTo(.19,.09);ctx.quadraticCurveTo(.18,.19,0,.245);
+  ctx.quadraticCurveTo(-.18,.19,-.19,.09);ctx.closePath();ctx.clip();
+  for(let j=0;j<13;j++)rect(j%2?ivory:red,-.19+j*.38/13,-.22,.031,.48);
+  rect('#3d3b46',-.2,-.22,.4,.122);ctx.restore();
+  ctx.fillStyle='#43342455';
+  for(let j=-27;j<=27;j++)rect(ctx.fillStyle,-.77,j*.02,1.54,.002);
+  for(let j=-38;j<=38;j++)rect(ctx.fillStyle,j*.02,-.55,.002,1.1);
+  ctx.restore();
+}
+
+function eastRelief({box,rod,bead}){
+  const {x:a,s}=liftFaces[1];
+    box(stone,a,4.17,0,.195,.18,1.83);
+    box(bronze,a+s*.025,3.15,0,.064,1.81,1.42);
+    for(const h of [2.32,3.98])box(gold,a+s*.062,h,0,.025,.037,1.36);
+    for(const v of [-.65,.65])box(gold,a+s*.062,3.15,v,.025,1.66,.037);
+    // The winged disk in the architect's east-lobby photograph is
+    // carved relief. Keep the entire lintel on the stone material.
+    if(s===1){
+      bead(stone,a+.12,4.4,0,.062,.129,.128);
+      for(const side of [-1,1])for(let j=0;j<8;j++){
+        const v=side*(.139+j*.075);
+        rod(stone,[a+.122,4.51,v],[a+.117,4.269+.016*j,v+side*.102],.023);
+      }
+    }
+  bead('#ac8555',1.663,3.05,0,.059,.168,.445);
+  bead('#b79362',1.68,3.445,0,.078,.265,.215);
+  bead('#bc9962',1.717,3.431,.192,.042,.046,.067);
+  for(const s of [-1,1])for(let j=0;j<6;j++)
+    bead(gold,1.67,2.555+j*.052,s*(.034+.09*j),.022,.083,.04,-s*.2);
+}
+
+export function lobbyFigure(id,parent){
+  if(id==='dc-washington-lee'){lettering(parent,true);return}
+  if(id==='dc-washington-shield'){
+    const canvas=document.createElement('canvas');canvas.width=770;canvas.height=550;
+    const ctx=canvas.getContext('2d');ctx.translate(385,275);ctx.scale(500,500);shield(ctx);
+    const map=new CanvasTexture(canvas);map.colorSpace=SRGBColorSpace;
+    const face=new Mesh(new BoxGeometry(1.54,1.1,.065),new MeshLambertMaterial({map}));
+    parent.add(face);return;
+  }
+  const kit=miniature(true);
+  if(id==='dc-washington-houdon')houdon(kit,0);
+  else eastRelief(kit);
+  const model=kit.mesh(parent);
+  model.geometry.center();
+  model.rotation.y=-Math.PI/2;
+}
+
 function lobbyFinish(){
   const canvas=document.createElement('canvas');
   canvas.width=4096;
@@ -126,21 +244,7 @@ function lobbyFinish(){
         tile(verde,i*.336+a,v+b,w,d);
     }
   }
-  const center=2.556;
-  tile(stone,0,center,1.46,.94);
-  for(let j=-3;j<=3;j++){
-    const len=.28-.027*Math.abs(j);
-    tile(j%2?'#91483c':'#e6d8c1',.151-len/2,center+j*.05,len,.05);
-  }
-  tile('#434957',.198,center,.096,.35);
-  for(const s of [-1,1])for(let j=0;j<12;j++){
-    const t=j*Math.PI/13;
-    ctx.save();
-    ctx.translate(-.414*Math.cos(t),center+s*.351*Math.sin(t));
-    ctx.rotate(-s*(t-1.21));
-    tile(verde,0,0,.088,.032);
-    ctx.restore();
-  }
+  ctx.save();ctx.translate(0,2.556);shield(ctx);ctx.restore();
   // Seeded aggregate across all rooms, including both sides of the sill.
   let seed=193;
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
@@ -176,6 +280,7 @@ function finishFloor(kit,floor,low,bench,apron){
       const passageway=x===passage;
       floor(x,x+w,z,z+d,passageway?slope:()=>low,'#ffffff');
     }
+    lettering(parent);
     const mesh=assemble(parent);
     const p=mesh.geometry.attributes.position;
     const uv=new Float32BufferAttribute(new Float32Array(p.count*2),2);
@@ -277,25 +382,8 @@ export function rooms({kit,block,pane,floor,lamps,ceiling,apron}){
       box(stone,a,2.315,0,.195,.15,width+.398);
       continue;
     }
-    box(stone,a,4.17,0,.195,.18,1.83);
-    box(bronze,a+s*.025,3.15,0,.064,1.81,1.42);
-    for(const h of [2.32,3.98])box(gold,a+s*.062,h,0,.025,.037,1.36);
-    for(const v of [-.65,.65])box(gold,a+s*.062,3.15,v,.025,1.66,.037);
-    // The winged disk in the architect's east-lobby photograph is
-    // carved relief. Keep the entire lintel on the stone material.
-    if(s===1){
-      bead(stone,a+.12,4.4,0,.062,.129,.128);
-      for(const side of [-1,1])for(let j=0;j<8;j++){
-        const v=side*(.139+j*.075);
-        rod(stone,[a+.122,4.51,v],[a+.117,4.269+.016*j,v+side*.102],.023);
-      }
-    }
+    eastRelief(kit);
   }
-  bead('#ac8555',1.663,3.05,0,.059,.168,.445);
-  bead('#b79362',1.68,3.445,0,.078,.265,.215);
-  bead('#bc9962',1.717,3.431,.192,.042,.046,.067);
-  for(const s of [-1,1])for(let j=0;j<6;j++)
-    bead(gold,1.67,2.555+j*.052,s*(.034+.09*j),.022,.083,.04,-s*.2);
   // The 2023 NPS view looks east along the south corridor. The seat,
   // pendant garlands and upright sconces are on the visitor's right.
   for(const [x,z,w,d] of posts){

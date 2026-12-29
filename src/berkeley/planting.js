@@ -21,8 +21,10 @@ export function specimen(kind,t,hedge=false){
   const h=m&&Number(m[1].replace(',','.'))*(m[2]&&!/^m$/i.test(m[2])?.3048:1);
   const height=h>=.2&&h<=(kind==='shrub'?12:120)?h:undefined;
   const label=mappedName(t);
-  const evergreen=t.leaf_cycle==='evergreen'||t.evergreen===true||t.type==='evergreen';
-  return hedge||height||label||evergreen?{kind,height,hedge,label,evergreen}:kind;
+  // Missing cycle is unknown, distinct from a surveyed deciduous canopy.
+  const evergreen=t.leaf_cycle==='deciduous'?false:t.leaf_cycle==='evergreen'?true:
+    typeof t.evergreen==='boolean'?t.evergreen:t.type==='evergreen'?true:t.type==='deciduous'?false:undefined;
+  return hedge||height||label||evergreen!=null?{kind,height,hedge,label,evergreen}:kind;
 }
 const species=value=>value?.kind??value;
 
@@ -121,9 +123,16 @@ export function mergePlanting(base,rows){
       const prior=species(out[i][3]);
       const keep=prior&&(kind==='tree_round_a'||kind==='needleleaf'&&prior==='pine_b'||
         kind==='palm'&&prior!=='tree_round_a'||!['tree_round_a','needleleaf','palm'].includes(prior));
-      if(!keep)out[i]=row;
-      else if(plant.height||plant.hedge||plant.label||plant.evergreen)
-        out[i]=[x,z,'mapped',{...plant,kind:prior,label:plant.label||out[i][3]?.label,evergreen:plant.evergreen||out[i][3]?.evergreen}];
+      const prev=out[i][3];
+      // An unnamed change of silhouette alone cannot carry the previous
+      // tree's leaf cycle. Matching named species may change models.
+      const compatible=plant.label&&prev?.label?plant.label===prev.label:kind===prior;
+      const evergreen=plant.evergreen??(compatible?prev?.evergreen:undefined);
+      if(!keep){
+        out[i]=evergreen===plant.evergreen?row:
+          [x,z,'mapped',{...(typeof plant==='object'?plant:{}),kind,evergreen}];
+      }else if(plant.height||plant.hedge||plant.label||plant.evergreen!=null)
+        out[i]=[x,z,'mapped',{...plant,kind:prior,label:plant.label||prev?.label,evergreen}];
     }
   }
   return out;

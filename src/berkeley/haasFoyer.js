@@ -11,8 +11,11 @@
 // Existing campus.json OSM edge 66:16 via campusEdgeHalls (not model.json
 // building 66). Door and axis from survey. No measured circulation drawing.
 // Aisle offsets, grille travel, finishes, bench positions, heights and lighting
-// estimated. No access to court, other sectors, lifts, toilets or team areas.
+// estimated. Northeast extension references https://dac.berkeley.edu/node/1838
+// Court surface and unconnected stand blocks remain beyond the rail.
 import * as T from 'three';
+import {G,on} from '../core.js';
+const haasCars=new WeakMap();
 import {handmade} from './handmade.js';
 import {miniature} from './miniatures.js';
 import {box,createStore,createSolids} from '../climb/solids.js';
@@ -26,7 +29,9 @@ export function haasEntry(district){
   return [{...handmade,id:'cal-haas-east',name:'Haas Pavilion · Lower bowl',
     site:(u,v=0)=>[x+nx*u-nz*v,z+nz*u+nx*v],yaw:normal-Math.PI/2,
     threshold:door,doorType:door.doorType??'unknown',floor:door.y,
-    offset:.78,radius:1.75,depth:29,half:14,ceiling:4.6,exit:'Spieker Plaza',create:foyer}];
+    offset:.78,radius:1.75,depth:66.4,half:14,ceiling:4.6,
+    // Clip ground only behind the recessed north shoulder of edge 66.
+    haasNorthGround:{min:-49,max:14,drop:3,shoulder:-14,slope:.42},exit:'Spieker Plaza',create:foyer}];
 }
 
 // A shared metre of matte aggregate. Reuse on subsequent mounts.
@@ -63,7 +68,7 @@ function foyer(origin,floor,site,yaw){
   group.position.set(origin.x+x,y,origin.z+z);
   group.rotation.y=yaw;
   group.name='Haas Pavilion · Lower bowl';
-  Object.assign(group.userData,handmade,{revision:'haas-r7',confidence:1,trainingEligible:false});
+  Object.assign(group.userData,handmade,{revision:'haas-r11',confidence:1,trainingEligible:false});
   // checkAccess reads [lateral, bottom, depth, width, height, length].
   // Keep every registered solid, including the header and the rail.
   const furniture=[],obstacles=[];
@@ -131,7 +136,11 @@ function foyer(origin,floor,site,yaw){
     wall(11.8,s*(4+gate)/2,.4,4-gate,3.36,bronze);
     for(let i=8;i<=16;i++)draw('#938777',-11.56,1.65,s*i*.24,.08,3.3,.042);
     wall(12,s*10,.2,8);
-    wall(15,s*14,6,.24);
+    if(s>0)wall(15,14,6,.24);
+    else{
+      for(const z of [12.8,17.2])wall(z,-13.88,1.6,.24);
+      block(navy,-15,3.62,-13.88,2.8,1.96,.24);
+    }
     wall(centre,s*(14+port+aisle)/2,run,14-port-aisle,4.6,navy);
     block(stone,-centre,3.92,s*port,run,1.36,2*aisle);
     // Light strips in each passage and alumni portrait frames along the concourse.
@@ -255,7 +264,12 @@ function foyer(origin,floor,site,yaw){
   draw(ink,-72,7.7,0,.28,15.6,72);
   for(const s of [-1,1]){
     draw(ink,-8,2.35,s*25,.28,4.9,22);
-    draw(ink,-mid,7.7,s*36,64,15.6,.28);
+    if(s>0)draw(ink,-mid,7.7,36,64,15.6,.28);
+    else{
+      draw(ink,-14.45,7.7,-36,12.9,15.6,.28);
+      draw(ink,-48.05,7.7,-36,47.9,15.6,.28);
+      draw(ink,-22.5,15.13,-36,3.2,.74,.28);
+    }
     for(let i=-4;i<=4;i++){
       draw(i%2?gold:'#518cbb',-mid+31.8*s,13,i*7.8,.14,.65,7.6);
       draw('#fcf2cf',-mid+s*10,14.65,i*7,1.15,.18,3.6);
@@ -266,6 +280,534 @@ function foyer(origin,floor,site,yaw){
   draw(light,-mid,9,0,6.11,.27,6.11);
   for(const s of [-1,1]){
     kit.rod(bronze,[-mid+s*2,13,0],[-mid+s*2,15.4,0],.08);
+  }
+  // Northeast service spine, inside the survey ring and beyond the east
+  // rake (last block ends at |v|=18.21). Plan x=v, z=-u, +z west.
+  // UC DAC lists six floors. Use a continuous stair beside the return
+  // corridor, not a second elevator (Cal places the lift in the NW).
+  const levels=[
+    ['B','Equipment','Locker room'],
+    ['1','East toilets','Court toilets'],
+    ['2','Event office','Stewards'],
+    ['3','North toilets','Officials'],
+    ['4','Event supplies','Ushers'],
+    ['5','Plant','Maintenance']
+  ];
+  const rise=3,steps=18,runStart=13,runEnd=20.2,flightX=-33.5;
+  const windowGlass=new T.MeshPhongMaterial({color:0xb9d8df,transparent:true,
+    opacity:.33,shininess:54,depthWrite:false});
+  const pane=new T.BoxGeometry(.044,1.16,2.36);
+  // Nine two-way manual sliders. Keep the effective opening, the meshes
+  // and the pilot's smooth contacts on the same scalar travel.
+  const privacy=[];
+  function body(){
+    const player=G.player,p=player?.pos;
+    if(!p)return;
+    const dx=p.x-group.position.x,dz=p.z-group.position.z;
+    return {x:dx*Math.sin(yaw)+dz*Math.cos(yaw),z:dz*Math.sin(yaw)-dx*Math.cos(yaw),
+      h:p.y-y,r:Math.max(.42,player.shape?.r||0)+.05,height:Math.max(1.85,player.shape?.height||0)};
+  }
+  function occupied(d,p){
+    return p&&p.h+p.height>d.h&&p.h<d.h+d.height&&
+      Math.abs(p.z-d.z)<p.r+.11&&Math.abs(p.x-d.x)<p.r+d.width/2;
+  }
+  function slider(f,x,z,width,stall,side){
+    const h=f.y,height=stall?2.36:2.54;
+    const d={id:f.id,x,z,h,width,height,stall,parts:[]};
+    // At bind the only admissible position for a leaf crossing a body
+    // is fully retracted. Its carriage sits inside a permanent return.
+    d.t=d.target=occupied(d,body())?1:0;
+    for(const sign of [-1,1]){
+      const w=stall?.68:1,closed=x+sign*(width-w)/2;
+      const open=stall?x-width/2-w/2:closed+sign;
+      const track=stall?z+side*sign*.029:z;
+      const leaf=miniature();
+      leaf.box(stall?'#497175':navy,0,height/2,0,.048,height,w);
+      for(const face of [-1,1]){
+        leaf.box(bronze,face*.025,1.06,(stall?1:-sign)*(w/2-.115),.002,.34,.088);
+        leaf.box(gold,face*.025,height-.16,0,.002,.026,w-.04);
+      }
+      const mesh=leaf.mesh(group);
+      finish(mesh);
+      const center=closed+(open-closed)*d.t;
+      mesh.position.set(-track,h,center);
+      const [X,Z]=site(-track,center);
+      const q=store.add(box(origin.x+X,origin.z+Z,.026,w/2,yaw,y+h,y+h+height,
+        'smooth',{noGrip:true,sweepRadius:w/2+Math.abs(open-closed)+.07}));
+      d.parts.push({track,w,mesh,q,closed,open});
+    }
+    privacy.push(d);
+  }
+  function pose(d,t){
+    d.t=t;
+    for(const part of d.parts){
+      const x=part.closed+(part.open-part.closed)*t;
+      const [X,Z]=site(-part.track,x);
+      part.mesh.position.z=x;
+      part.q.x=origin.x+X;
+      part.q.z=origin.z+Z;
+    }
+  }
+  const liftId='cal-haas-nw',cx=-44.6,doorZ=63.4;
+  const sheets=levels.map(([id,a,b],i)=>{
+    const h=(i-1)*rise;
+    const f={id,y:h,building:'cal-haas-east',revision:'haas-r11',partial:true,
+      source:'https://calbears.com/sports/2026/9/14/haas-pavilion-accessibility',
+      estimated:true,continuousHall:true,glazingLines:[],features:[],rooms:[],doors:[],furniture:[],footprints:[]};
+    const area=(name,x,z,w,d)=>f.rooms.push({id:id+'.ne.'+f.rooms.length,kind:'hall',name,x,z,w,d});
+    function slab(x,z,w,d){
+      block('#a49987',-z,h-.09,x,d,.18,w);
+    }
+    // Shaft remains clear from the basement to the service ceiling.
+    slab(-26,16.9,12,15.8);
+    slab(flightX,11,3,4);
+    slab(flightX,22.5,3,4.6);
+    const clear=i===5?2.6:2.82;
+    function panel(x,z,w,d,paint=stone){
+      block(paint,-z,h+clear/2,x,d,clear,w);
+      f.footprints.push({kind:'partition',points:[[x-w/2,z-d/2],[x+w/2,z-d/2],
+        [x+w/2,z+d/2],[x-w/2,z+d/2]]});
+    }
+    // The north spine sits outside the end stands, inside survey 66.
+    // West landing opens sideways after the last riser, never onto it.
+    panel(-34.9,14.95,.2,11.9,navy);
+    panel(-34.9,24.45,.2,.7,navy);
+    slab(-35.57,22.5,1.14,3.2);
+    area('North link',-36.14,20.9,1.14,3.2);
+    f.doors.push([-35,22.5,0,3.2],[-36.14,22.5,0,3.2]);
+    for(const z of [20.8,24.2])panel(-35.57,z,1.14,.2,navy);
+    slab(-42.57,41.8,12.86,43.2);
+    panel(-48.9,41.8,.2,43.2);
+    panel(-42.47,20.3,12.66,.2);
+    // The retained bowl lining is the east wall of this corridor.
+    for(const [z,d] of [[20.65,.5],[43.75,39.3]]){
+      contact(-z,-36,d,.28,h,h+clear);
+      if(i===0)draw(navy,-z,-1.55,-36,d,2.9,.28);
+    }
+    area('North concourse',-41,20.2,4.86,38);
+    area('Northwest lift lobby',-49,58.2,12.86,5.2);
+    for(let j=0;j<11;j++){
+      const z=22.5+3.8*j;
+      draw(bronze,-z,h+clear-.04,-38.67,.22,.08,3.96);
+      draw('#ffe9bb',-z,h+clear-.095,-38.67,.14,.03,3.78);
+      if(j>0){
+        draw(gold,-z,h+1.22,-36.365,3.48,.085,.05);
+        draw('#427194',-z,h+.57,-36.36,3.48,1.1,.04);
+      }
+    }
+    const service=[
+      ['Laundry','Kit storage','Training supplies','Team lockers'],
+      ['Event operations','Volunteer room','Guest services','Northwest toilets'],
+      ['Catering','Stewards office','Program sales','West toilets'],
+      ['Northwest lounge','Team store','North toilets west','North toilets east'],
+      ['Equipment store','Media workroom','Ushers office','Upper lounge'],
+      ['Electrical','Ventilation','Building supplies','Service office']
+    ][i];
+    const seatAt=(x,z,facing)=>{
+      fixed(navy,x,z,2.68,.74,.44);
+      block(maple,-z,h+.48,x,.74,.08,2.68);
+      block(navy,-z+facing*.33,h+.75,x,.08,.46,2.68);
+      seats.push({x:-z,y:h,z:x,yaw:-facing*Math.PI/2,width:2.68,height:.52});
+    };
+    seatAt(-38.8,62.55,-1);
+    panel(-44.9,39.2,7.8,.2);
+    panel(-44.9,58.1,7.8,.2);
+    for(const [j,name] of service.entries()){
+      const side=j%2?1:-1,axis=j<2?29.7:48.7,entry=axis+side*1.5;
+      const far=axis+side*9.5,edge=far-side*(j===0||j===3?.2:.1);
+      const wc=name.includes('toilets');
+      if(side<0){
+        area('Service cross aisle '+(j/2+1),-49,axis-1.5,8,3);
+        f.doors.push([-41,axis,0,3]);
+      }
+      area(name,-49,Math.min(entry,far),8,8);
+      panel(-41.1,(entry+edge)/2,.2,Math.abs(edge-entry),navy);
+      const plane=entry+side*.09;
+      for(const s of [-1,1]){
+        for(const face of [-1,1])panel(-45+s*1.5,plane+face*.062,1,.056,navy);
+        panel(-45+s*2.4,plane,.8,.18,navy);
+        block(navy,-plane,h+(clear+2.54)/2,-45+s*1.5,.068,clear-2.54,1);
+      }
+      block(maple,-plane,h+(clear+2.54)/2,-45,.18,clear-2.54,2);
+      slider(f,-45,plane,2,false,side);
+      for(const z of [entry+side*2,edge-side*2]){
+        draw(bronze,-z,h+clear-.032,-45,.42,.064,3);
+        draw('#fff5dc',-z,h+clear-.076,-45,.36,.024,2.82);
+      }
+      if(wc){
+        f.features.push({id:'nw-wc-'+id+'-'+j,kind:'restroom',name,x:-45,z:entry+side*1.45,to:[],estimated:true});
+        for(const x of [-46.78,-44.72])panel(x,edge-side*1.39,.08,2.78,'#91a6a6');
+        for(const left of [-48.8,-46.74]){
+          const x=left+.84,z=edge-side*.45,front=edge-side*2.69;
+          fixed('#e4e0da',x,z,.58,.86,.43);
+          draw('#fff9ea',-z,h+.45,x,.69,.04,.58);
+          block('#f3ebdf',-z-side*.3,h+.68,x,.2,.5,.56);
+          kit.rod(bronze,[-edge+side*.09,h+.84,x-.58],[-edge+side*.09,h+.84,x+.58],.032);
+          for(const face of [-1,1])panel(left+.34,front+face*.076,.68,.028,'#91a6a6');
+          block(bronze,-front,h+(clear+2.36)/2,left+.34,.124,clear-2.36,.68);
+          block(bronze,-front,h+(clear+2.36)/2,left+1.33,.18,clear-2.36,1.3);
+          slider(f,left+1.33,front,1.3,true,side);
+        }
+        const sink=entry+side*3.2;
+        fixed('#687f82',-41.68,sink,.96,3.1,.87);
+        draw('#bdd0ce',-sink,h+1.58,-41.23,3,.94,.06);
+        for(const k of [-1,0,1]){
+          kit.bead('#fff9ea',-sink+k,h+.89,-41.74,.38,.08,.3);
+          draw(bronze,-sink+k,h+1,-41.43,.07,.26,.07);
+          draw(bronze,-sink+k,h+1.13,-41.55,.07,.07,.31);
+        }
+      }else{
+        const rack=edge-side*.42,metal=i===0||i===5;
+        fixed(metal?'#435b6b':bronze,-45,rack,6.8,.84,1.92);
+        for(let k=0;k<8;k++){
+          const x=-47.975+k*.85;
+          draw(metal?'#738794':maple,-rack+side*.44,h+.97,x,.04,1.84,.82);
+          draw(gold,-rack+side*.478,h+.98,x+.29,.036,.18,.028);
+          for(let n=0;n<3;n++)draw(navy,-rack+side*.466,h+1.62+n*.064,x,.012,.028,.5);
+        }
+        seatAt(-45,edge-side*2.75,-side);
+        const desk=entry+side*2.32;
+        fixed(bronze,-42,desk,1.16,2.72,.84);
+        draw(maple,-desk,h+.88,-42,2.72,.08,1.16);
+        draw(navy,-desk,h+1.17,-41.86,.88,.5,.09);
+        draw('#537e89',-desk,h+1.17,-41.915,.78,.4,.02);
+      }
+    }
+    panel(-47.6,63.3,2.4,.2);
+    panel(-39.47,63.3,6.66,.2);
+    f.features.push({id:liftId,kind:'lift',name:'Northwest elevator',x:cx,z:doorZ,
+      to:levels.map(row=>row[0]).filter(k=>k!==id),shaftClear:true,liftDir:-1,estimated:true});
+    f.doors.push([cx,doorZ,1.6,0]);
+    panel(-27.4,9.1,14.8,.2);
+    panel(-27.4,24.7,14.8,.2);
+    if(id==='1'){
+      panel(-20.1,11.4,.2,4.4);
+      panel(-20.1,20.5,.2,8.2);
+      f.doors.push([-20,15,0,2.8],[-14,15,0,2.8]);
+      area('North passage',-20,13.6,6,2.8);
+    }else panel(-20.1,16.9,.2,15.4);
+    area('North landing',-35,9,7,4);
+    area('Return aisle',-32,13,4,7.2);
+    area('West landing',-35,runEnd,7,4.6);
+    area('North lobby',-28,13.6,8,2.8);
+    area('North stair',-35,13,3,7.2);
+    // Continuous string wall in the thickness of the adjacent slab.
+    panel(-32.09,16.6,.18,7.2,navy);
+    if(i)block(navy,-16.6,h-.09,-32.09,7.2,.18,.18);
+    if(!i)panel(-33.4,20.3,2.8,.2,navy);
+    if(i===5)panel(-33.4,12.9,2.8,.2,navy);
+    const link=(j,z)=>{
+      const to=levels[j][0],up=j>i,key='ne-'+Math.min(i,j);
+      const pin={kind:'stairs',id:key,connectionId:key,name:'North stair · '+to,
+        x:flightX,z,to:[to],estimated:true};
+      if(up)pin.flights=[{to,runs:[[flightX,13,flightX,runEnd,2.6,rise,steps]]}];
+      f.features.push(pin);
+      f.doors.push([flightX,up?13:runEnd,2.6,0]);
+    };
+    if(i)link(i-1,21);
+    if(i<5){
+      link(i+1,12.2);
+      for(let j=0;j<steps;j++){
+        const z=13+(j+.5)*.4,top=h+rise*(j+1)/steps;
+        draw('#857e72',-z,top-.1,flightX,.4,.2,2.62);
+        draw(gold,-z+.17,top+.002,flightX,.052,.004,2.6);
+        const [X,Z]=site(-z,flightX);
+        store.add(box(origin.x+X,origin.z+Z,.2,1.31,yaw,y+top-.2,y+top,'smooth',{stair:true,noGrip:true}));
+      }
+      for(const x of [-34.72,-32.27]){
+        // Same swept handrail line supported by the end posts. The
+        // full side walls stop a jump even above the handrail.
+        for(let j=0;j<steps;j++){
+          const z=13+(j+.5)*.4,base=h+j*rise/steps;
+          contact(-z,x,.4,.09,base,base+1.11);
+        }
+        kit.rod(gold,[-13,h+.98,x],[-runEnd,h+3.98,x],.042);
+        for(let j=0;j<6;j++){
+          const z=13.2+j*1.36;
+          draw(bronze,-z,h+.54+(z-13)/2.4,x,.045,.9,.045);
+        }
+      }
+    }
+    for(const [x,z] of [[-33.5,11],[-33.5,22],[-30,15],[-24,15],[-24,11],[-24,20]]){
+      draw(bronze,-z,h+clear-.035,x,.32,.07,1.96);
+      draw('#fff2cc',-z,h+clear-.082,x,.24,.024,1.8);
+    }
+    function fixed(color,x,z,w,d,t){
+      block(color,-z,h+t/2,x,d,t,w);
+      f.furniture.push([x,z,w,d]);
+    }
+    for(const side of [-1,1]){
+      const name=side<0?a:b,entry=15+side*1.4;
+      const wash=name.endsWith('toilets'),far=side<0?9.2:24.6;
+      const start=side<0?9:16.4,length=side<0?4.6:8.4;
+      area(name,-28,start,8,length);
+      const end=side<0?9.2:24.6;
+      panel(-27.9,(end+entry)/2,.2,Math.abs(end-entry));
+      // Enclosed leaf pockets. Solid on both faces, continuous across
+      // the rear jamb, clear for the entire travel behind the trim.
+      const plane=entry+side*.09;
+      if(wash){
+        for(const sign of [-1,1]){
+          panel(-24+sign*1.5,plane-.062,1,.056,navy);
+          panel(-24+sign*1.5,plane+.062,1,.056,navy);
+          panel(-24+sign*2.4,plane,.8,.18,navy);
+          block(navy,-plane,h+(clear+2.54)/2,-24+sign*1.5,.068,clear-2.54,1);
+        }
+        slider(f,-24,plane,2,false,side);
+      }else panel(-26.4,plane,2.8,.18,navy);
+      if(!wash&&id!=='B'&&id!=='5'){
+        const z=entry+side*.09;
+        block(navy,-z,h+.49,-21.6,.18,.98,2.8);
+        block(navy,-z,h+(clear+2.14)/2,-21.6,.18,clear-2.14,2.8);
+        for(const x of [-22.89,-20.31])block(bronze,-z,h+1.56,x,.18,1.16,.22);
+        const glass=new T.Mesh(pane,windowGlass);
+        glass.position.set(-z,h+1.56,-21.6);
+        group.add(glass);
+        contact(-z,-21.6,.044,2.36,h+.98,h+2.14);
+        f.glazingLines.push([-22.78,z,-20.42,z]);
+        f.footprints.push({kind:'partition',points:[[-23,z-.09],[-20.2,z-.09],[-20.2,z+.09],[-23,z+.09]]});
+      }else if(!wash)panel(-21.6,plane,2.8,.18,navy);
+      block(maple,-entry-side*.09,h+(clear+2.54)/2,-24,.18,clear-2.54,2);
+      if(!wash)f.doors.push([-24,plane,2,0]);
+      if(wash){
+        f.features.push({id:id+'-'+side,kind:'restroom',name,x:-24,z:entry+side*1.2,to:[],estimated:true});
+        // Two tiled bays, a side-transfer space and a recessed vanity.
+        const back=far-side*.45;
+        for(const x of [-26.96,-25.05]){
+          fixed('#dedbd1',x,back,.58,.86,.43);
+          draw('#fbf5e6',-back,h+.446,x,.72,.032,.59);
+          block('#faf2de',-back-side*.3,h+.68,x,.2,.5,.56);
+          kit.rod(bronze,[-far+side*.08,h+.86,x-.53],[-far+side*.08,h+.86,x+.55],.034);
+        }
+        const front=far-side*2.19;
+        for(const x of [-25.78,-23.72])panel(x,far-side*1.14,.08,2.28,'#91a6a6');
+        // Each 1.98 m bay has a 680 mm stack beside a clear 1.30 m
+        // opening. Both tracks telescope into a lined, stationary pocket.
+        for(const left of [-27.8,-25.74]){
+          for(const face of [-1,1])panel(left+.34,front+face*.076,.68,.028,'#91a6a6');
+          block(bronze,-front,h+(clear+2.36)/2,left+.34,.124,clear-2.36,.68);
+          block(bronze,-front,h+(clear+2.36)/2,left+1.33,.18,clear-2.36,1.30);
+          slider(f,left+1.33,front,1.30,true,side);
+        }
+        const vz=entry+side*1.95;
+        fixed('#687f82',-20.62,vz,.84,2.6,.84);
+        draw('#c5d2cf',-vz,h+1.56,-20.23,2.48,.97,.048);
+        for(const dz of [-.63,.63]){
+          kit.bead('#fff6e6',-vz+dz,h+.86,-20.7,.42,.08,.3);
+          draw(bronze,-vz+dz,h+1,-20.4,.08,.32,.08);
+          draw(bronze,-vz+dz,h+1.13,-20.54,.08,.06,.2);
+        }
+      }else{
+        const locker=name==='Locker room';
+        const z=far-side*.4;
+        fixed(locker?'#315477':bronze,-24,z,6.8,.8,1.98);
+        for(let j=0;j<10;j++){
+          const x=-27.06+j*.68;
+          draw(locker?navy:maple,-z+side*.02+side*.4,h+1,x,.04,1.9,.65);
+          draw(gold,-z+side*.457,h+1.08,x+.23,.074,.18,.038);
+          for(let k=0;k<4;k++)draw(ink,-z+side*.445,h+1.62+k*.057,x,.01,.022,.38);
+        }
+        if(side>0){
+          const benchZ=21.6;
+          fixed(navy,-24,benchZ,2.68,.78,.44);
+          block(maple,-benchZ,h+.48,-24,.78,.08,2.68);
+          for(let k=-3;k<=3;k++)draw('#94653a',-benchZ+k*.102,h+.521,-24,.008,.002,2.67);
+          seats.push({x:-benchZ,y:h,z:-24,yaw:Math.PI/2,width:2.68,height:.52});
+          fixed(bronze,-21,18.95,1,2.56,.83);
+          draw(maple,-18.95,h+.86,-21,2.56,.06,1);
+          draw(navy,-18.95,h+1.11,-20.8,.8,.44,.08);
+        }
+      }
+    }
+    return f;
+  });
+  block('#c7bba5',-16.9,14.68,-27.5,15.8,.16,15);
+  // Bridge the old concourse end to the north lobby, with no second
+  // shell at the outer threshold. Its 2.8 m gap is continuous both ways.
+  block('#a49987',-15,-.09,-17,2.8,.18,6);
+  block('#e4d8c4',-15,2.73,-17,2.8,.18,6);
+  for(const s of [-1,1])block(navy,-15-s*1.5,1.41,-17,.2,2.82,6);
+  draw('#fff2cf',-15,2.61,-17,.22,.06,4);
+  // The northwest bank has one car. Each section ends on the entrance
+  // plane. Never continue a storey deck through the hoistway.
+  const carZone=(x,z)=>Math.abs(x-cx)<=1.8&&z>doorZ&&z<=66.4;
+  const wing=(x,z)=>x>=-49&&x<=-36.14&&z>=20.2&&z<=doorZ||
+    x>=-36.14&&x<=-35&&z>=20.9&&z<=24.1||carZone(x,z);
+  block('#c7bba5',-41.8,14.68,-42.57,43.2,.16,12.86);
+  block('#c7bba5',-22.5,14.68,-35.57,3.2,.16,1.14);
+  block(bronze,-64.9,14.99,cx,3,.18,3.6);
+  block(bronze,-64.9,-3.59,cx,3,.18,3.6);
+  for(const s of [-1,1]){
+    block(bronze,-64.9,5.7,cx+s*1.7,3,18.4,.2);
+    block(navy,-doorZ-.07,5.7,cx+s*1.2,.05,18.4,.8);
+  }
+  block(stone,-66.3,5.7,cx,.2,18.4,3.2);
+  const p0=body(),retained=G.player&&haasCars.get(G.player);
+  const rebound=p0&&Math.abs(p0.x-cx)<=1.8&&p0.z>=doorZ-p0.r-.22&&p0.z<66.4;
+  const stopIndex=h=>Math.max(0,Math.min(5,Math.round(h/3)+1));
+  const ridingAgain=rebound&&retained&&p0.z>doorZ+.28&&Math.abs(p0.h-retained.h)<.85;
+  const car=ridingAgain?retained:{at:rebound?stopIndex(p0.h):1,target:null,rider:false,
+    h:rebound?3*(stopIndex(p0.h)-1):0,t:rebound?1:0};
+  if(G.player)haasCars.set(G.player,car);
+  const hardware=[],moving=[];
+  const cab=miniature();
+  function movingBox(x,z,w,d,lo,hi){
+    const [X,Z]=site(-z,x);
+    const q=store.add(box(origin.x+X,origin.z+Z,d/2,w/2,yaw,y+car.h+lo,y+car.h+hi,
+      'smooth',{noGrip:true}));
+    moving.push({q,lo,hi});
+    return q;
+  }
+  function cabin(color,x,h,z,w,t,d,solid=true){
+    cab.box(color,-z,h,x,d,t,w);
+    if(solid)movingBox(x,z,w,d,h-t/2,h+t/2);
+  }
+  cabin('#575c60',cx,-.08,64.85,3.16,.16,2.7);
+  cabin('#f3e2c7',cx,2.64,64.85,3.16,.12,2.7);
+  cabin('#ffefce',cx,2.56,64.85,1.6,.04,1.38,false);
+  cabin(maple,cx,1.29,66.12,3.16,2.58,.16);
+  for(const s of [-1,1]){
+    cabin('#b8a686',cx+s*1.5,1.29,64.83,.16,2.58,2.42);
+    cabin(gold,cx+s*1.36,1,64.86,.12,.08,1.98);
+    cabin(bronze,cx+s*1.11,1.29,63.59,.62,2.58,.06);
+  }
+  cabin(navy,cx+.85,1.32,66,.6,.81,.08,false);
+  for(let k=0;k<6;k++)cabin(gold,cx+.75+k%2*.2,1.11+.21*Math.floor(k/2),65.94,.1,.1,.04,false);
+  const cabinMesh=cab.mesh(group);
+  cabinMesh.position.y=car.h;
+  finish(cabinMesh);hardware.push(cabinMesh);
+  const lifts=[];
+  function pair(z,idx){
+    const inner=idx===-1,h=inner?car.h:sheets[idx].y;
+    const t=inner||idx===car.at?car.t:0;
+    const pair=[];
+    for(const sign of [-1,1]){
+      const leaf=miniature();
+      leaf.box(inner?'#927857':'#7a8589',0,1.26,0,.05,2.52,.8);
+      leaf.box(gold,.027,1.26,-sign*.375,.004,2.5,.034);
+      const mesh=leaf.mesh(group);hardware.push(mesh);finish(mesh);
+      const x=cx+sign*(.4+t*.8);
+      mesh.position.set(-z,h,x);
+      const [X,Z]=site(-z,x);
+      const q=store.add(box(origin.x+X,origin.z+Z,.03,.4,yaw,y+h,y+h+2.52,'smooth',
+        {noGrip:true,sweepRadius:1.26}));
+      pair.push({mesh,q,sign,z});
+    }
+    return pair;
+  }
+  for(const [k,f] of sheets.entries()){
+    const next=k===5?14.6:f.y+2.82;
+    for(const s of [-1,1]){
+      block(navy,-doorZ+.085,(next+f.y)/2,cx+s*1.2,.05,next-f.y,.8);
+      block(bronze,-doorZ+.1,(next+f.y)/2,cx+s*1.7,.2,next-f.y,.2);
+    }
+    block(bronze,-doorZ-.05,f.y-.09,cx,.1,.18,1.6);
+    block(navy,-doorZ+.05,(next+f.y+2.52)/2,cx,.1,next-f.y-2.52,1.6);
+    draw(bronze,-doorZ+.13,f.y+1.18,cx+1.14,.04,.44,.22);
+    draw(gold,-doorZ+.158,f.y+1.22,cx+1.14,.016,.1,.1);
+    draw('#fff1cd',-61.28,f.y+(k===5?2.52:2.74),cx,.46,.08,2.7);
+    lifts.push(pair(doorZ,k));
+  }
+  const insidePair=pair(doorZ+.13,-1);
+  function syncCar(){
+    cabinMesh.position.y=car.h;
+    for(const {q,lo,hi} of moving){q.lo=y+car.h+lo;q.top=y+car.h+hi}
+    for(const row of [insidePair,lifts[car.at]])for(const {mesh,q,sign,z} of row){
+      const x=cx+sign*(.4+.8*car.t),h=row===insidePair?car.h:sheets[car.at].y;
+      const [X,Z]=site(-z,x);
+      mesh.position.set(-z,h,x);
+      q.x=origin.x+X;q.z=origin.z+Z;q.lo=y+h;q.top=y+h+2.52;
+    }
+  }
+  function liftStops(){
+    return sheets.map((f,k)=>({id:liftId,floor:f.id,x:cx,z:doorZ,y:f.y,dir:-1,
+      mounted:cabinMesh.parent===group&&lifts[k].every(l=>l.mesh.parent===group),
+      gate:lifts[k].length===2&&lifts[k].every(l=>l.q.top>=y+f.y+2.5&&l.q.lo<=y+f.y),
+      levels:sheets.map(row=>row.id)}));
+  }
+  let controls,offMode;
+  const available=()=>G.mode==='play'&&!G.menu&&!G.uiHold&&!G.dialogue?.active;
+  function hideLift(){
+    if(!controls)return;
+    controls.remove();controls=null;offMode?.();offMode=null;
+    window.removeEventListener('keydown',liftKey,true);
+  }
+  function inCar(p){
+    return p&&Math.abs(p.x-cx)<1.42&&p.z>doorZ+.16&&p.z<66.04&&Math.abs(p.h-car.h)<1.25;
+  }
+  function sweep(p){
+    return p&&p.h<car.h+2.52&&p.h+p.height>car.h-.16&&
+      Math.abs(p.x-cx)<1.61+p.r&&p.z>doorZ-.04-p.r&&p.z<doorZ+.17+p.r;
+  }
+  function choose(k){
+    const p=body();
+    if(!controls||!available()||car.target!==null||car.t!==1||!inCar(p)||sweep(p)||
+       !G.player.grounded||Math.abs(p.h-car.h)>.14||k===car.at)return;
+    car.target=k;car.rider=true;hideLift();
+  }
+  function liftKey(e){
+    if(e.altKey||e.metaKey||e.ctrlKey||e.repeat||e.isComposing||!available()||
+      e.target?.closest?.('input,textarea,[contenteditable]'))return;
+    const k=sheets.findIndex(f=>f.id===e.key.toUpperCase());
+    if(k<0)return;
+    e.stopImmediatePropagation();e.preventDefault();choose(k);
+  }
+  function showLift(){
+    if(controls)return;
+    G.sys.input?.exitPointerLock?.();
+    controls=document.createElement('div');
+    controls.className='lift-stops';
+    controls.setAttribute('role','group');controls.setAttribute('aria-label','Northwest elevator');
+    controls.style.cssText='position:fixed;z-index:50;bottom:18%;left:50%;transform:translateX(-50%);display:grid;gap:6px;width:min(260px,88vw);max-height:66dvh;overflow-y:auto;overscroll-behavior:contain;pointer-events:auto;touch-action:pan-y';
+    const labels=['Equipment','Spieker Plaza','Concourse','North lounge','Upper lounge','Maintenance'];
+    for(let k=5;k>=0;k--){
+      const b=document.createElement('button');
+      b.className='dlg-choice';b.type='button';b.disabled=k===car.at;
+      b.textContent=sheets[k].id+' · '+labels[k];b.style.minHeight='44px';
+      b.setAttribute('aria-keyshortcuts',sheets[k].id);
+      b.onclick=()=>choose(k);
+      controls.append(b);
+    }
+    for(const name of ['pointerdown','touchstart','click'])controls.addEventListener(name,e=>e.stopPropagation());
+    document.body.append(controls);
+    window.addEventListener('keydown',liftKey,true);
+    offMode=on('mode:changed',hideLift);
+  }
+  function drive(p,inside){
+    if(!p||!inside||!available()){hideLift();return}
+    if(firstBind&&!rebound&&Math.abs(p.x-cx)<1.61+p.r&&p.z>doorZ-.04-p.r&&p.z<66.04&&!car.rider){
+      car.at=stopIndex(p.h);car.h=sheets[car.at].y;
+      car.t=1;car.target=null;syncCar();refresh();
+    }
+    const dt=Math.min(.05,Math.max(0,G.time.dt||0));
+    const near=Math.abs(p.x-cx)<1.62&&p.z>=doorZ-2.35&&p.z<66.04;
+    const k=stopIndex(p.h),here=near&&Math.abs(p.h-sheets[k].y)<.92;
+    const t=car.t,at=car.at,h=car.h;
+    const parked=car.h===sheets[car.at].y;
+    const held=parked&&car.t>0&&sweep(p);
+    if(parked&&car.target!==null&&(held||car.rider&&(!inCar(p)||!G.player.grounded))){
+      car.target=null;car.rider=false;
+    }
+    if(car.target===null&&here&&!held&&k!==car.at)car.target=k;
+    const open=held||parked&&car.target===null&&(here&&k===car.at||inCar(p));
+    car.t=Math.max(0,Math.min(1,car.t+(open?1:-1)*dt*1.9));
+    if(car.target!==null&&car.t===0){
+      const end=sheets[car.target].y,d=end-car.h;
+      car.h=Math.abs(d)<=dt*2.2?end:car.h+Math.sign(d)*dt*2.2;
+      if(car.rider){
+        G.player.pos.y=y+car.h;
+        G.player.vel.y=0;
+      }
+      if(car.h===end){car.at=car.target;car.target=null;car.rider=false}
+    }
+    if(t!==car.t||h!==car.h)syncCar();
+    if(t!==car.t||at!==car.at||parked!==(car.h===sheets[car.at].y))refresh();
+    if(car.t===1&&inCar(p)&&!held&&G.player.grounded)showLift();
+    else hideLift();
+  }
+  function disposeLift(){
+    hideLift();
+    for(const part of hardware){part.geometry.dispose();part.material.dispose()}
   }
   const mesh=kit.mesh(group);
   finish(mesh);
@@ -296,7 +838,7 @@ function foyer(origin,floor,site,yaw){
     ...[-1,1].map(s=>({id:'aisle'+s,kind:'hall',x:s*port-aisle,z:18,w:2*aisle,d:run})),
     {id:'lower',name:'Lower bowl',kind:'hall',x:-10,z:back,w:20,d:rail-back}
   ];
-  const plans=[{id:'1',building:'cal-haas-east',revision:'haas-r8',y:0,partial:true,estimated:true,
+  const plans=[{id:'1',building:'cal-haas-east',revision:'haas-r11',y:0,partial:true,estimated:true,
     // No partition at the sill. Keep the z=12 walls and recessed grille returns.
     continuousHall:true,footprints:[-1,1].map(side=>({kind:'partition',points:[
       [side*gate,11.6],[side*4,11.6],[side*4,11.9],
@@ -307,13 +849,141 @@ function foyer(origin,floor,site,yaw){
       ...[-1,1].flatMap(s=>[18,back].map(z=>[s*port,z,2*aisle,0]))],furniture,
     features:[{kind:'exit',id:'campus-edge-66',name:'Spieker Plaza',x:0,z:0,to:[],
       publicEntry:true,outdoors:true,estimated:true}]}];
-  return {group,store,seats,floor,totalHeight:15.475,solids:createSolids([store]),mapAt(u,v,height){
-    if(height<y-1||height>y+4.6)return;
-    const room=rooms.find(r=>v>=r.x&&v<=r.x+r.w&&-u>=r.z&&-u<=r.z+r.d);
+  const main=plans[0];
+  for(const key of ['rooms','doors','features','furniture','footprints'])main[key].push(...sheets[1][key]);
+  sheets[1]=main;
+  plans.splice(0,1,...sheets);
+  // Expanded map uses actual obstruction for travel. Like Doe, supply
+  // a separate operable-door pose to the static route reviewer.
+  function blockers(open){
+    const rows=obstacles.slice();
+    for(const d of privacy)for(const part of d.parts)
+      rows.push([open?part.open:part.mesh.position.z,d.h,part.track,part.w,d.height,.052]);
+    return rows;
+  }
+  let livePlans,liveBlocks;
+  function refresh(){
+    liveBlocks=blockers(false);
+    livePlans=plans.map(f=>{
+      const gates=privacy.filter(d=>d.id===f.id);
+      if(!gates.length)return f;
+      // Both map renderers cache by floor identity. Publish a fresh
+      // snapshot only when the visible threshold actually changes.
+      const footprints=f.footprints.slice(),doors=f.doors.slice();
+      for(const d of gates){
+        for(const part of d.parts){
+          const x=part.mesh.position.z,z=part.track,a=part.w/2;
+          footprints.push({kind:'partition',points:[[x-a,z-.026],[x+a,z-.026],[x+a,z+.026],[x-a,z+.026]]});
+        }
+        // During opening the active edge of the telescope moves left.
+        // Keep the line off an aperture too narrow for a walking body.
+        const width=d.width*d.t;
+        if(width>=.9)doors.push([d.x+(d.stall?(d.width-width)/2:0),d.z,width,0]);
+      }
+      const k=stopIndex(f.y);
+      const opening=k===car.at&&car.h===f.y?car.t:0;
+      for(const s of [-1,1]){
+        const x=cx+s*(.4+.8*opening);
+        footprints.push({kind:'partition',points:[[x-.4,63.44],[x+.4,63.44],[x+.4,63.56],[x-.4,63.56]]});
+      }
+      if(opening===1)footprints.push({kind:'step',points:[[cx-1.4,63.56],[cx+1.4,63.56],[cx+1.4,66],[cx-1.4,66]]});
+      return {...f,footprints,doors};
+    });
+  }
+  refresh();
+  let activePanel,registered=false,firstBind=true;
+  function near(d,p){
+    return p&&Math.abs(p.h-d.h)<.85&&Math.abs(p.x-d.x)<=d.width/2+.06&&Math.abs(p.z-d.z)<1.42;
+  }
+  const action={id:'cal-haas-privacy',kind:'door',auto:false,enabled:false,radius:0,
+    use(){
+      const d=activePanel,p=body();
+      if(!action.enabled||G.mode!=='play'||!d||!near(d,p))return false;
+      if(d.target&&occupied(d,p))return false;
+      d.target=1-d.target;
+      return true;
+    }};
+  function track(u,v,feet,inside){
+    const p=body();
+    drive(p,inside);
+    let changed=false,best=Infinity;
+    activePanel=null;
+    for(const d of privacy){
+      // A reversing leaf only moves away from the clear slot. Test the
+      // entire swept aperture, including the jamb edges, before closing.
+      if(firstBind&&occupied(d,p)){
+        d.target=1;
+        if(d.t!==1){pose(d,1);changed=true}
+      }
+      if(!d.target&&d.t>0&&occupied(d,p))d.target=1;
+      if(d.t!==d.target&&G.mode==='play'){
+        const dt=Math.max(0,Math.min(.05,G.time.dt||0));
+        const t=d.target?Math.min(1,d.t+dt*1.8):Math.max(0,d.t-dt*1.8);
+        if(t!==d.t){pose(d,t);changed=true}
+      }
+      if(!inside||!near(d,p))continue;
+      const dist=(p.x-d.x)**2+(p.z-d.z)**2;
+      if(dist<best){best=dist;activePanel=d}
+    }
+    firstBind=false;
+    if(changed)refresh();
+    const d=activePanel;
+    action.enabled=!!d&&(!d.target||!occupied(d,p));
+    if(!action.enabled){
+      if(G.focus===action)G.focus=null;
+      return;
+    }
+    const [X,Z]=site(-d.z,d.x);
+    action.x=origin.x+X;action.z=origin.z+Z;action.y=y+d.h;
+    action.label=d.stall?'Stall door':'Restroom door';
+    action.prompt=d.target?'Close':'Open';
+    if(!registered){G.interactables.push(action);registered=true}
+  }
+  function releaseDoors(){
+    action.enabled=false;
+    if(G.focus===action)G.focus=null;
+    const i=G.interactables.indexOf(action);
+    if(i>=0)G.interactables.splice(i,1);
+    for(const d of privacy)for(const {mesh} of d.parts){
+      mesh.geometry.dispose();mesh.material.dispose();
+    }
+  }
+  const north=(x,z)=>x>=-35&&x<=-20&&z>=9&&z<=24.8;
+  const passage=(x,z)=>x>=-20&&x<=-14&&z>=13.6&&z<=16.4;
+  const shaft=(x,z)=>x< -32&&z>=runStart&&z<runEnd;
+  const index=h=>Math.max(0,Math.min(5,1+Math.round((h-y)/rise)));
+  function floorAt(u,v,height){
+    const z=-u;
+    if(wing(v,z)){
+      if(!carZone(v,z)||z<=doorZ+.1)return floor+sheets[index(height)].y;
+      // The pit, never a storey plate, under an absent car. An occupied
+      // car carries the same player through the closed landing gates.
+      return floor+(car.rider||car.target===null&&Math.abs(height-y-car.h)<1.55?car.h:-3.5);
+    }
+    if(!north(v,z))return floor;
+    if(!shaft(v,z))return floor+sheets[index(height)].y;
+    // Resolve against the current run, not the nearest flat landing.
+    // Adjacent runs are a full storey apart, even at the last riser.
+    const k=Math.min(steps,1+Math.floor((z-runStart)/.4));
+    const lift=k*rise/steps;
+    return floor+sheets[Math.min(4,index(height-lift))].y+lift;
+  }
+  return {group,store,seats,track,floor,drop:3,totalHeight:15.475,sweepEntry:true,
+    // The terrain plane reaches the northwest corner, but only actual
+    // extensions can enlarge the original local collision region.
+    contains:(u,v)=>u>=-29.1&&Math.abs(v)<=14.1,
+    extendsRoom:(u,v)=>north(v,-u)||passage(v,-u)||wing(v,-u),
+    floorAt,solids:createSolids([store]),mapAt(u,v,height){
+    const cab=carZone(v,-u);
+    const f=cab?sheets[car.at]:north(v,-u)||wing(v,-u)?sheets[index(y+floorAt(u,v,height)-floor)]:main;
+    if(height<y-4||height>y+14.6)return;
+    const room=cab?{name:"Northwest elevator"}:f.rooms.find(r=>v>=r.x&&v<=r.x+r.w&&-u>=r.z&&-u<=r.z+r.d);
     if(!room)return;
-    return {plans,obstacles,id:'1',x:v,z:-u,name:group.name,room:room.name||(u<=-18?'Lower aisle':'East foyer'),outline:true};
+    return {liftStops,plans:livePlans,obstacles:liveBlocks,reviewObstacles:()=>blockers(true),id:f.id,x:v,z:-u,name:group.name,room:room.name||(u<=-18?'Lower aisle':'East foyer'),outline:true};
   },dispose(){
     group.removeFromParent();mesh.geometry.dispose();mesh.material.dispose();
+    disposeLift();releaseDoors();
+    pane.dispose();windowGlass.dispose();
     signs.dispose();sign.material.dispose();map.dispose();lamp.dispose();
   }};
 }

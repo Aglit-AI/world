@@ -3,23 +3,17 @@
 import {G,emit} from '../core.js';
 import {makeMachine} from '../kevins/machine.js';
 import {ARC,MAKE,STAY,TONG,NAMES} from '../kevins/rules.js';
-import {tag} from '../kevins/tags.js';
+import {makeCrowd} from '../kevins/crowd.js';
+import {tag,tagsDone} from '../kevins/tags.js';
 import {createStore,round} from '../climb/solids.js';
 
 import {factorySite as site} from './gladeSite.js';
-const name='Slime factory · Memorial Glade';
-const landing={x:site.x+2.7,z:site.z+4.2};
 const duration=MAKE/1000, flight=ARC/1000;
 
-export function gladeFactory(root,frame,ground,origin,flock){
+export function gladeFactory(root,frame,ground,origin){
+  const flock=makeCrowd(root);
   let machine=null,lever=null,start=null,popped=-100,revision=-1;
   const solids=createStore(),friends=[];
-  const place=[name,landing.x,landing.z,true,'activity'];
-  function visit(label){
-    if(label!==name||!frame.home)return false;
-    G.sys.player.teleport(origin.x+landing.x,origin.z+landing.z,Math.atan2(site.x-landing.x,site.z-landing.z));
-    return true;
-  }
   function use(){
     if(!lever?.enabled||G.mode!=='play'||G.uiHold)return false;
     if(start===null){
@@ -47,6 +41,7 @@ export function gladeFactory(root,frame,ground,origin,flock){
   }
   function reset(){
     if(!machine)return;
+    flock.begin();flock.end(0);tagsDone();
     machine.dispose();machine=null;
     lever.enabled=false;
     const i=G.interactables.indexOf(lever);if(i>=0)G.interactables.splice(i,1);
@@ -73,6 +68,7 @@ export function gladeFactory(root,frame,ground,origin,flock){
     lever.prompt=start===null?'Summon':'Mixing';
     lever.label=start===null?'Slime':'Slime · '+Math.ceil(duration*(1-work))+'s';
     machine.update(dt,work,now-popped,dist<14?[Math.sin(Math.atan2(x-site.x,z-site.z)),.3]:null);
+    flock.begin();
     for(let i=0;i<friends.length;i++){
       const q=friends[i],age=now-q.born,t=Math.min(1,age/flight);
       let up=0;
@@ -96,6 +92,8 @@ export function gladeFactory(root,frame,ground,origin,flock){
       flock.put({kind:q.kind,x:q.x,z:q.z,y:y+up,ground:y,yaw:q.yaw,sq:.92+Math.min(.24,up*.6),mood:age<4?'happy':'calm'});
       tag(NAMES[q.kind],origin.x+q.x,origin.y+y+up,origin.z+q.z);
     }
+    flock.end(G.env.night);
+    if(friends.length)tagsDone();
   }
-  return {place,visit,follow,reset};
+  return {follow,reset};
 }

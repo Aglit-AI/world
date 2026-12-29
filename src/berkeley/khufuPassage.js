@@ -2,12 +2,13 @@
 // scene, replacement terrain, interaction trigger or separate light rig.
 import {box as solid} from '../climb/solids.js';
 import {t} from '../i18n.js';
-import {khufuEntry,coveredKhufuPlans} from './khufuPlan.js';
+import {bindVisitSlab} from './terrain.js';
+import {khufuEntry,khufuSurvey} from './khufuPlan.js';
 
 const {east,sill,lintel,half,depth,bend,run,landing,steps}=khufuEntry;
 const high=lintel-sill;
 
-export function khufuPassage({x,z,base,r,H,width,panel,box,parent,store,offset,sampleTop}){
+export function khufuPassage({x,z,ground,base,r,H,width,panel,box,parent,store,offset,sampleTop}){
   // u runs east, v runs south, h is measured from the walking surface.
   // Keep positions in the same buffer and materials as the pyramid.
   const front=-width(sill),recess=width(sill)-width(lintel),setback=r+front;
@@ -104,8 +105,7 @@ export function khufuPassage({x,z,base,r,H,width,panel,box,parent,store,offset,s
     const cur=section(i===sections-1?bend:v,i);
     const near=shade(prev[0][2]-front),far=shade(cur[0][2]-front);
     for(let j=0;j<10;j++){
-      // The real passage turns left here. Show the start of that turn
-      // behind a physical barrier, with no speculative chamber beyond.
+      // Leave the east wall open to the continuous bypass.
       if(i===sections&&j>=7)continue;
       const colour=j>=3&&j<=6?'#ac845e':stone[(3*j+i)%stone.length];
       // Rotate the panel so both vertices of each cross section share
@@ -116,29 +116,187 @@ export function khufuPassage({x,z,base,r,H,width,panel,box,parent,store,offset,s
     prev=cur;
   }
   slab(point(-half,0,depth),point(half,0,depth),point(half,high,depth),point(-half,high,depth),'#bb936a',8,2.2);
-  const side=half+1.22;
-  for(const v of [bend,depth]){
-    slab(point(half,0,v),point(side,0,v),point(side,high,v),point(half,high,v),'#896748',8);
+
+  const {plans,rows,coffer,pit}=khufuSurvey(front,recess,!!ground);
+  const bedrock=['#967956','#b59770','#ad8b66','#887457','#b59e77'];
+  const stonePoint=(u,h,v)=>[east+u,h,front+v];
+  const stoneBox=(u,h,v,w,t,d,tint)=>block(u,h-sill,v,w,t,d,tint);
+  const tile=(a,b,c,d,col,i=0,scale=2)=>slab(a,b,c,d,col,i,scale,.89,.96);
+  const granite=['#b47c67','#985d52','#bb866e','#995d54','#ac7666'];
+  const gold='#cb995d',wood='#835332',dark='#593d32';
+  const inside=(q,u,v)=>u>=q.a&&u<=q.b&&v>=q.c&&v<=q.d;
+  // Surface and ceiling contact use the same parametric floor as each
+  // visible stone slab. Each cross-wall is cut to its neighbour's aperture.
+  function close(q,at){
+    const {a,b,c,d,clear}=q,lo=q.floor(at),top=lo+clear;
+    const cut=rows.filter(p=>p!==q&&(at===c?p.d:p.c)===at&&p.a<b&&p.b>a&&
+      Math.abs(p.floor(at)-lo)<.01).sort((p,r)=>p.a-r.a);
+    const fill=(x,u,bottom)=>{
+      if(u<=x||bottom>=top-.001)return;
+      const p=(k,t)=>stonePoint(k,t,at);
+      tile(p(x,bottom),p(u,bottom),p(u,top),p(x,top),q.finish==='granite'?granite[1]:stone[3],3,u-x);
+    };
+    let x=a;
+    for(const p of cut){
+      const start=Math.max(a,p.a),end=Math.min(b,p.b);
+      fill(x,start,lo);fill(start,end,lo+p.clear);x=end;
+    }
+    fill(x,b,lo);
   }
-  for(const y of [0,high])slab(point(half,y,bend),point(side,y,bend),point(side,y,depth),point(half,y,depth),'#71543f',6);
-  slab(point(side,0,bend),point(side,0,depth),point(side,high,depth),point(side,high,bend),'#463427',5);
-  for(let j=0;j<=10;j++)block(half-.02,high/2,bend+(depth-bend)*j/10,.045,high,.045,iron);
-  for(const y of [.16,1.06,high-.16])block(half-.02,y,(depth+bend)/2,.07,.08,depth-bend,brass);
+  for(const q of rows.slice(1)){
+    const {a,b,c,d,clear,key}=q,rock=q.finish==='granite'?granite:q.finish==='rock'?bedrock:stone;
+    const gallery=key==='gallery'||key==='greatStep';
+    const point=(u,v,h=0)=>stonePoint(u,q.floor(v)+h,v);
+    const n=Math.ceil((d-c)/2.3);
+    for(let i=0;i<n;i++){
+      const v=c+(d-c)*i/n,w=c+(d-c)*(i+1)/n;
+      if(key!=='sub')tile(point(a,v),point(b,v),point(b,w),point(a,w),rock[i%5],i,b-a);
+      if(key!=='queen')tile(point(a,v,clear),point(a,w,clear),point(b,w,clear),point(b,v,clear),rock[3],i+3,b-a);
+      for(const u of [a,b]){
+        if((key==='bend'&&u===a)||(key==='queen'&&u===b))continue;
+        const courses=Math.ceil(clear/1.13);
+        for(let j=0;j<courses;j++){
+          const lo=j*clear/courses,hi=(j+1)*clear/courses;
+          tile(point(u,v,lo),point(u,w,lo),point(u,w,hi),point(u,v,hi),rock[(i+j*2)%5],i+j,w-v);
+        }
+        const sign=u===a?1:-1;
+        if(gallery){
+          // Seven overlapping corbel courses rise to the high centre slot.
+          for(let j=0;j<7;j++){
+            const lo=clear-(7-j)*.82,hi=lo+.82,t=sign*(j+1)*.074;
+            tile(point(u+t,v,lo),point(u+t,w,lo),point(u+t,w,hi),point(u+t,v,hi),stone[(j+i)%5],j+3);
+            tile(point(u+t-sign*.074,v,lo),point(u+t-sign*.074,w,lo),point(u+t,w,lo),point(u+t,v,lo),stone[4],j);
+          }
+        }
+        if(q.h!==q.y){
+          const e=u+sign*.12;
+          tile(point(e,v,.72),point(e,w,.72),point(e,w,.81),point(e,v,.81),wood,5);
+          stoneBox(e,q.floor(v)+.39,v,.075,.78,.075,wood);
+        }
+      }
+    }
+    if(q.h!==q.y){
+      const count=Math.ceil((d-c)/.36);
+      for(let i=0;i<count;i++){
+        const v=c+(i+.5)*(d-c)/count;
+        stoneBox((a+b)/2,q.floor(v)+.013,v,b-a-.32,.056,.048,gold);
+      }
+    }
+    close(q,c);close(q,d);
+    if(key==='sub'){
+      // Cut four beds around the shaft. The 2.62 m depth is measured,
+      // its outline and the walkable protective grille are inferred.
+      const left=pit.u-pit.w/2,right=pit.u+pit.w/2,north=pit.v-pit.d/2,south=pit.v+pit.d/2;
+      function bed(l,r,n,s,h=0){
+        const count=Math.ceil((r-l)/1.65);
+        for(let k=0;k<count;k++){
+          const x=l+k*(r-l)/count,y=l+(k+1)*(r-l)/count;
+          tile(point(x,n,h),point(y,n,h),point(y,s,h),point(x,s,h),bedrock[k%5],k+2,y-x);
+        }
+      }
+      bed(a,b,c,north);bed(a,b,south,d);bed(a,left,north,south);bed(right,b,north,south);
+      bed(left,right,north,south,-2.62);
+      for(const x of [left,right])tile(point(x,north),point(x,south),point(x,south,-2.62),point(x,north,-2.62),bedrock[3],8);
+      for(const v of [north,south])tile(point(left,v),point(right,v),point(right,v,-2.62),point(left,v,-2.62),bedrock[0],3);
+      for(let i=0;i<=12;i++)stoneBox(left+i*pit.w/12,q.y-.024,pit.v,.043,.048,pit.d,iron);
+      for(let j=0;j<=4;j++)stoneBox(pit.u,q.y-.082,north+j*pit.d/4,pit.w,.068,.055,iron);
+      // Leave the east threshold clear. Jagged unfinished cutting along
+      // the west wall stays within the collision margin.
+      for(let j=0;j<17;j++){
+        const v=c+(j+.5)*(d-c)/17,depth=.12+.17*Math.abs(Math.cos(j*1.46));
+        const tall=.94+1.42*Math.abs(Math.sin(j*2.19+.2));
+        stoneBox(a+depth/2,q.y+tall/2,v,depth,tall,(d-c)/17,bedrock[j%5]);
+      }
+    }
+    if(key==='queen'){
+      // Pitched limestone ceiling. Eastern niche with four corbel offsets.
+      const m=(c+d)/2;
+      for(const v of [c,d])tile(point(a,v,clear),point(a,m,6.23),point(b,m,6.23),point(b,v,clear),stone[2],12,b-a);
+      for(const u of [a,b])tile(point(u,c,clear),point(u,m,6.23),point(u,d,clear),point(u,d,clear),stone[1],2);
+      const niche=c+3.24;
+      const face=(v,w,f,h,x=b)=>tile(point(x,v,f),point(x,w,f),point(x,w,h),point(x,v,h),stone[2],4,w-v);
+      for(let i=0;i<5;i++){
+        const w=(1.57-i*.265)/2,lo=i*.934,hi=lo+.934;
+        face(c,niche-w,lo,hi);face(niche+w,d,lo,hi);
+        face(niche-w,niche+w,lo,hi,b+1.04);
+        for(const sign of [-1,1]){
+          const at=niche+sign*w,z=at-sign*(i===4?w:.1325);
+          tile(point(b,at,lo),point(b+1.04,at,lo),point(b+1.04,at,hi),point(b,at,hi),stone[4],2);
+          tile(point(b,at,hi),point(b+1.04,at,hi),point(b+1.04,z,hi),point(b,z,hi),stone[1],3);
+        }
+      }
+    }
+    if(key==='queen'){
+      const left=c+3.24-.785,right=c+3.24+.785;
+      tile(point(b,left),point(b,right),point(b+1.04,right),point(b+1.04,left),stone[3],2);
+      tile(point(b,c,4.67),point(b,d,4.67),point(b,d,clear),point(b,c,clear),stone[2],4);
+    }
+    if(key==='ante')for(const u of [a+.04,b-.04])for(let j=0;j<4;j++)
+      stoneBox(u,q.y+clear/2,c+.35+j*.71,.074,clear,.16,dark);
+    if(key==='king'){
+      const {u,v,w,d:len}=coffer;
+      stoneBox(u,q.y+.085,v,w,.17,len,granite[1]);
+      for(const sign of [-1,1]){
+        stoneBox(u+sign*(w-.15)/2,q.y+.61,v,.15,.88,len,granite[3]);
+        stoneBox(u,q.y+.61,v+sign*(len-.15)/2,w-.3,.88,.15,granite[1]);
+      }
+    }
+  }
 
   if(!store)return;
-  // Split the old full pyramid volume only along the walkable aperture.
-  // Every outside piece keeps the same sloped top. 'wall' is deliberate:
-  // a thin 'roof' collider would ignore the solid rock above the tunnel.
-  const X=x+offset.x+east,Z=z+offset.z+front,Y=base+offset.y+sill;
+  if(ground){
+    // Terrain coordinates are district-local, not shifted player coordinates.
+    // The mask is owned by this mounted pyramid, not by the current camera.
+    const band=parts=>[Math.min(...parts.map(p=>p.a))-.04,Math.max(...parts.map(p=>p.b))+.04,
+      -Math.max(...parts.map(p=>p.d))-.04,-Math.min(...parts.map(p=>p.c))+.04];
+    const lower=rows.filter(p=>p.level==='B1');
+    const axes=[x+east,z+front,1,0];
+    const select=(...keys)=>band(lower.filter(p=>keys.includes(p.key)));
+    bindVisitSlab(ground,parent,axes,[select('downEast','downTurn'),select('descent','foot')]);
+    bindVisitSlab(ground,parent,axes,[select('recess','mouth','sub'),select('blind')]);
+  }
+  // Keep the sloping exterior continuous. Split only the bands occupied
+  // by the rooms, including the rock between the superposed passages.
+  const X=x+offset.x+east,Z=z+offset.z+front,Y=base+offset.y+sill,datum=Y-sill;
   const bounds=(a,b,c,d,lo=-Infinity)=>store.add(solid(X+(a+b)/2,Z+(c+d)/2,
-    (b-a)/2,(d-c)/2,0,lo,base+offset.y+H,'wall',{sampleTop,material:'stone'}));
+    (b-a)/2,(d-c)/2,0,lo,datum+H,'wall',{sampleTop,material:'stone'}));
   const west=-r-east,eastEdge=r-east,north=-r-front;
-  bounds(west,eastEdge,depth,r-front);
-  bounds(west,-half,north,depth);
-  bounds(half,eastEdge,north,depth);
+  bounds(west,-half,north,bend);
+  bounds(half,eastEdge,north,bend);
   bounds(-half,half,north,0);
-  bounds(-half,half,recess,depth,Y+high);
-  store.add(solid(X,Z+(depth-landing)/2,half,(depth+landing)/2,0,-Infinity,Y,'wall',{material:'stone'}));
+  bounds(-half,half,recess,bend,Y+high);
+  store.add(solid(X,Z+(bend-landing)/2,half,(bend+landing)/2,0,-Infinity,Y,'wall',{material:'stone'}));
+  const sorted=values=>[...new Set(values)].sort((a,b)=>a-b);
+  const first=Math.min(...rows.map(q=>q.a)),last=Math.max(...rows.map(q=>q.b));
+  const ends=sorted(rows.flatMap(q=>[q.c,q.d]).filter(v=>v>=bend));
+  bounds(west,first,bend,r-front);bounds(last,eastEdge,bend,r-front);
+  bounds(first,last,ends.at(-1),r-front);
+  for(let i=1;i<ends.length;i++){
+    const c=ends[i-1],d=ends[i],band=rows.filter(q=>q.c<=c&&q.d>=d);
+    const edges=sorted([first,last,...band.flatMap(q=>[q.a,q.b])]);
+    for(let j=1;j<edges.length;j++){
+      const a=edges[j-1],b=edges[j];
+      const stack=band.filter(q=>q.a<=a&&q.b>=b).sort((q,p)=>q.floor(c)-p.floor(c));
+      if(!stack.length){bounds(a,b,c,d);continue}
+      // sampleTop supplies a smooth ramp. Use short ceiling runs so
+      // vertical sweeps still follow the incline underneath the shell.
+      const n=stack.some(q=>q.h!==q.y)?Math.ceil((d-c)/1.15):1;
+      for(let k=0;k<n;k++){
+        const v=c+k*(d-c)/n,w=c+(k+1)*(d-c)/n;
+        let bottom=-Infinity;
+        for(const q of stack){
+          const lo=Math.min(q.floor(v),q.floor(w)),hi=Math.max(q.floor(v),q.floor(w));
+          store.add(solid(X+(a+b)/2,Z+(v+w)/2,(b-a)/2,(w-v)/2,0,bottom,datum+hi,'smooth',{
+            noGrip:true,material:'stone',sampleTop:(x,z)=>datum+q.floor(z-Z)
+          }));
+          bottom=datum+lo+q.clear;
+        }
+        bounds(a,b,v,w,bottom);
+      }
+    }
+  }
+  store.add(solid(X+coffer.u,Z+coffer.v,coffer.w/2,coffer.d/2,0,datum+43,datum+44.05,
+    'smooth',{material:'stone',noGrip:true}));
 
   const stairX=X+stairStart;
   const f=x=>Math.max(0,Math.min(1,(x-stairX)/run));
@@ -160,8 +318,42 @@ export function khufuPassage({x,z,base,r,H,width,panel,box,parent,store,offset,s
   // Never resolve an ascending stride against the base of the entire
   // pyramid. Sweep along the physical flight and around the inner corner
   // before handing a step back to the exterior at the bottom tread.
+  function partAt(u,v,y){
+    if(u<first||u>last||v<0||v>ends.at(-1))return;
+    for(const q of rows)if(inside(q,u,v)){
+      const rise=y-datum-q.floor(v);
+      if(rise>=-.7&&rise<q.clear-.14)return q;
+    }
+  }
   function resolveWalk(from,x,z,r,out){
     const {x:a,z:b,y}=from;
+    if(b>Z+5&&r<half){
+      const origin=partAt(a-X,b-Z,y);
+      if(!origin)return false;
+      let u=a-X,v=b-Z,floor=origin.floor(v);
+      const n=Math.max(1,Math.ceil(Math.hypot(x-a,z-b)/.09));
+      const dx=(x-a)/n,dz=(z-b)/n;
+      function take(s,t){
+        const near=(x,z)=>rows.find(q=>inside(q,x,z)&&Math.abs(q.floor(z)-floor)<.7);
+        const q=near(s,t);
+        if(!q)return false;
+        if(q.key==='king'&&Math.abs(s-coffer.u)<coffer.w/2+r&&Math.abs(t-coffer.v)<coffer.d/2+r)return false;
+        // A footprint can straddle a seam between two differently sized
+        // runs. Never compare an upper walker against the lower branch.
+        for(const side of [-1,1]){
+          if(!near(s+side*r,t)||!near(s,t+side*r)||
+             !near(s+side*r*.707,t+r*.707)||!near(s+side*r*.707,t-r*.707))return false;
+        }
+        u=s;v=t;floor=q.floor(v);return true;
+      }
+      for(let i=0;i<n;i++)if(!take(u+dx,v+dz)){
+        if(dx)take(u+dx,v);
+        if(dz)take(u,v+dz);
+      }
+      out.x=X+u;out.z=Z+v;out.tree=null;
+      out.hit=Math.hypot(out.x-x,out.z-z)>.0001;
+      return true;
+    }
     if(r>=half||x<stairX||(!onDeck(a,b,y)&&
        !(inSteps(a,b)&&Math.abs(y-stairFloor(a))<1.1)))return false;
     const n=Math.max(1,Math.ceil(Math.hypot(x-a,z-b)/.09));
@@ -182,23 +374,53 @@ export function khufuPassage({x,z,base,r,H,width,panel,box,parent,store,offset,s
     out.hit=Math.hypot(u-x,v-z)>.0001;
     return true;
   }
-  const roofStart=Z+recess,plans=coveredKhufuPlans(recess);
+  const roofStart=Z+recess;
   // Mark the north passage where the covered plan begins, in district coordinates.
   (parent.userData.miniDoorways??=[]).push({x:x+east,z:z+front+recess,normal:Math.PI,width:2*half});
-  parent.userData.monumentVisit={resolveWalk,raisedDeck:true,
-    surface(x,z,y){
+  // At the descending dogleg the avatar can clear the corner before the
+  // lens does. Sweep the whole arm across adjoining volumes at eye height.
+  // Keep an open view out through the north doorway, including the landing.
+  function lensClear(u,v,h){
+    if(v<recess)return Math.abs(u)<=half&&h>=Y+.15&&h<Y+high-.15;
+    const q=partAt(u,v,h);
+    if(!q)return false;
+    const above=h-datum-q.floor(v);
+    return above>.18&&above<q.clear-.18;
+  }
+  function visitCameraLimit(x,y,z,dx,dy,dz,dist){
+    const n=Math.ceil(dist/.10),pad=.26/Math.max(.01,Math.hypot(dx,dz));
+    for(let i=1;i<=n;i++){
+      const t=i*dist/n,u=x-X+dx*t,v=z-Z+dz*t,h=y+dy*t;
+      if(v<=recess&&dz<0&&Math.abs(u)<half-.26&&h>Y+.18&&h<Y+high-.18)return dist;
+      if(!lensClear(u,v,h)||!lensClear(u+dz*pad,v-dx*pad,h)||!lensClear(u-dz*pad,v+dx*pad,h))
+        return Math.min(dist,Math.max(.32,t-.15));
+    }
+    return dist;
+  }
+  parent.userData.monumentVisit={resolveWalk,visitCameraLimit,
+    surface(x,z,y,terrain){
+      if(terrain){
+        // The player controller takes max(terrain,deck). Supply the
+        // current low floor here too, never the upper roof or bare DEM.
+        const q=partAt(x-X,z-Z,y);
+        if(q?.level==='B1')return Math.min(datum+q.floor(z-Z),ground(x-offset.x,z-offset.z)+offset.y);
+        return;
+      }
       if(onDeck(x,z,y))return Y;
+      const q=partAt(x-X,z-Z,y);
+      if(q)return datum+q.floor(z-Z);
       if(inSteps(x,z)){
         const h=stairFloor(x);
         if(y==null||y>=h-.65&&y<h+2.4)return h;
       }
     },
     mapAt(x,z,y){
-      if(z<roofStart||!onDeck(x,z,y))return;
-      const name=t('art.khufuPassage','Great Pyramid of Khufu · North passage to the first bend');
-      return {name,room:name,id:'1',x:x-X,z:z-roofStart,plans,planAngle:0,
-        estimated:true,trainingEligible:false,partial:true,outline:false,
-        orientation:t('art.planEstimate','Estimated layout · Entrance at top')};
+      if(z<roofStart)return;
+      const q=partAt(x-X,z-Z,y);
+      if(!q)return;
+      const name=t('art.khufuInterior','Great Pyramid of Khufu');
+      return {name,room:q.name,id:q.level,x:x-X,z:z-roofStart,plans,planAngle:0,
+        estimated:true,trainingEligible:false,partial:true,outline:false};
     }
   };
 }

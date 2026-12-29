@@ -2,6 +2,30 @@ import {sproulDebate} from './sproulDebate.js';
 import {t} from '../i18n.js';
 // Local students join the same pedestrian and dialogue systems as the
 // clubs. The two Alexes have different IDs and answer to the same name.
+// One centreline and phase for two walkers. Keep lanes fixed in the
+// ground frame while both turn on planted feet, never swap through a partner.
+export function pairedWalk(path,walkClock,place){
+  let length=0;
+  const points=path.map(([x,z],i)=>{
+    const [a,b]=path[Math.max(0,i-1)],[u,v]=path[Math.min(i+1,path.length-1)];
+    if(i)length+=Math.hypot(x-a,z-b);
+    const k=.59/Math.hypot(u-a,v-b);
+    return {x,z,s:length,dx:(v-b)*k,dz:(a-u)*k};
+  });
+  const pause=1.82,leg=length+pause;
+  return side=>({walkClock,place,ownDialogue:true,route(out,distance){
+    const t=((distance%(2*leg))+2*leg)%(2*leg),back=t>=leg;
+    const phase=back?t-leg:t,d=back?Math.max(0,length-phase):Math.min(length,phase);
+    let i=1;
+    while(i<points.length-1&&d>points[i].s)i++;
+    const a=points[i-1],b=points[i],u=(d-a.s)/(b.s-a.s);
+    out.x=a.x+u*(b.x-a.x)+side*(a.dx+u*(b.dx-a.dx));
+    out.z=a.z+u*(b.z-a.z)+side*(a.dz+u*(b.dz-a.dz));
+    out.browsing=phase>=length;
+    const turn=Math.max(0,(phase-length)/pause);
+    out.yaw=Math.atan2(b.x-a.x,b.z-a.z)+(back?Math.PI:0)+side*Math.PI*turn*turn*(3-2*turn);
+  }});
+}
 export function classmates(student,circuit,routes,discCourt){
   // Follow a surveyed sidewalk in each direction with a half-turn at
   // the ends. The two lanes keep groups from walking through each other.
@@ -17,7 +41,9 @@ export function classmates(student,circuit,routes,discCourt){
   const library=sidewalk(routes.doeWalk??[[-190,-55.4],[-159,-64.6],[-128,-73.5],[-113,-77.8]]);
   const sproul=sidewalk([[-137,262.7],[-183.4,270.2],[-216.3,275.5],[-236,279]]);
   const grove=sidewalk([[-483,114],[-491,109],[-504.5,76.3],[-507.7,47.9],[-511.6,36.6]]);
-  const creek=sidewalk([[-312,85],[-296,60],[-300,35],[-318,9],[-339,-1],[-355,-15]]);
+  const creekPath=[[-312,85],[-296,60],[-300,35],[-318,9],[-339,-1],[-355,-15]];
+  const creek=sidewalk(creekPath);
+  const paddlers=pairedWalk(creekPath,routes.walkClock?.(),'UC Berkeley');
   const east=sidewalk([[152,107],[140,109],[118,107],[107,109],[89,105],[83,98],[76,82]]);
   const north=sidewalk([[203,-109],[182,-104],[156,-96],[139,-91]]);
   const {south,west,glade,green}=routes;
@@ -49,11 +75,11 @@ export function classmates(student,circuit,routes,discCourt){
   }
   const adoption=lawnWalk(-156,-129),baking=lawnWalk(-129,-128);
   const roster=[
-    ['Andrea',creek,36,'F',1.7,'#da9468','#462534','#623427','#406b97','ponytail','satchel',[
+    ['Andrea',paddlers(-1),36,'F',1.7,'#da9468','#462534','#623427','#406b97','ponytail','satchel',[
       t('cal.walk.andrea.1',"At Cal Dragon Boat practice, Jeremy yelled “one more ten!”"),
       t('cal.walk.andrea.2',"That was three tens ago.")
     ]],
-    ['Jeremy',north,52,'M',1.76,'#ebad79','#251d29','#634122','#91513b','spiky','backpack',[
+    ['Jeremy',paddlers(1),36,'M',1.76,'#ebad79','#251d29','#634122','#91513b','spiky','backpack',[
       t('cal.walk.jeremy.1',"Andrea says I can’t count to ten at Cal Dragon Boat practice."),
       t('cal.walk.jeremy.2',"I can. I just keep seeing boats we could pass.")
     ]],
@@ -111,7 +137,7 @@ export function classmates(student,circuit,routes,discCourt){
       return;
     }
     const church=route===livingWater;
-    student(name,church?'Living Water':'Berkeley student','walk',0,0,0,top,style,[extra],
+    student(name,church?'Living Water':name==='Andrea'||name==='Jeremy'?'Cal Dragon Boat':'Berkeley student','walk',0,0,0,top,style,[extra],
       Array.isArray(line)?line:[line],delay,
       {base,height,skin,color,eye,key,search:key?name+' · '+key:name,
         ownDialogue:name==='Andrea'||name==='Jeremy',...walk,

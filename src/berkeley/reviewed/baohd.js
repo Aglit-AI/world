@@ -1,3 +1,4 @@
+import {entryMark} from '../../submaps/entryMark.js'
 export const baoHD=(()=>{
 // 保和殿 · Hall of Preserving Harmony, Beijing. Reviewed 2026-12-28.
 // https://www.dpm.org.cn/explore/building/236434.html (9 by 5 bays, 29.5 m,
@@ -9,7 +10,8 @@ export const baoHD=(()=>{
 // https://upload.wikimedia.org/wikipedia/commons/3/3a/Hall_of_Preserving_Harmony_interior_2010_April.jpg
 // https://tiles.openfreemap.org/planet/20261220_080001_pt/14/13489/6207.pbf
 // Footway 427405600 from the neck to the central south bay. Outdoor map
-// through the covered apron. No public throne access or rear route inferred.
+// through the covered apron. The east guard is shown folded for
+// historical exploration, without claiming current museum access.
 // Door positions, steps, bracket forms, rail spacing and furnishings estimated.
 // Use existing shared terrace grade. No modern glazing, lamps or usable throne.
 const ox=-.55,oz=-123.5,deck=9.06,floor=deck+.72
@@ -46,9 +48,17 @@ const baoRing=point=>[[-half,-front],[half,-front],[half,front],[-half,front]]
 
 const flights=[-bay,0,bay],run=.47
 const guardZ=front+.51,guardDepth=.14
+const gate=bay*9/17,partition=15,opening=2.5
 function baoSurface(u,v){
   const x=u-ox,z=v-oz
   if(v> -83&&v<=-76&&u>16&&u<19)return deck
+  // Single bed from the full east gallery through the west warm
+  // chamber. Four steps on the south only. No rear flight inferred.
+  for(let i=4;i>=0;i--){
+    if(Math.abs(x)<=(10.6-.66*i)/2&&Math.abs(z+2.5)<=(7.3-.58*i)/2)
+      return floor+(i+1)*.16
+  }
+  if(Math.abs(x)<=26&&Math.abs(z)<=lip)return floor
   if(v> -83||z<front)return
   if(Math.abs(x)>26)return u> -54.5&&u<51.5&&v> -119.5?deck:undefined
   if(z<=lip)return floor
@@ -56,7 +66,14 @@ function baoSurface(u,v){
     return floor-Math.floor((z-lip)/run)*.18
   return deck
 }
-function addBao(add){
+function addBao(add,contact){
+  const footprints=[],obstacles=[]
+  function obstacle(x,z,w,d,l,h){
+    if(l>=2.2||h<=0||Math.abs(x)>half||Math.abs(z)>guardZ)return
+    obstacles.push([x,l,z,w,h-l,d])
+    const a=x-w/2,b=x+w/2,n=z-d/2,f=z+d/2
+    footprints.push({kind:'partition',points:[[a,n],[b,n],[b,f],[a,f]]})
+  }
   // Butt the new south apron to the existing neck at z=-83. Keep the
   // stone course continuous under the shallow flights. No lip at the seam.
   const south=oz+lip
@@ -71,7 +88,25 @@ function addBao(add){
     for(let i=0;i<n;i++)for(const [l,h] of [[.32,.84],[1.02,1.16]])
       add(x-w/2+(i+.5)*w/n,-83.18,.24,.24,deck+l,deck+h,stone,false)
   }
-  const B=(x,z,w,d,l,h,t,hit=false,shape='')=>add(ox+x,oz+z,w,d,floor+l,floor+h,t,hit,shape)
+  const B=(x,z,w,d,l,h,t,hit=false,shape='')=>{
+    add(ox+x,oz+z,w,d,floor+l,floor+h,t,hit,shape)
+    if(hit)obstacle(x,z,w,d,l,h)
+  }
+  // The five lacquered risers and freestanding display already live
+  // in ceremonialDisplay. Sample each course instead of a solid block.
+  const fitting=(x,z,w,d,l,h,step=false)=>{
+    contact?.(ox+x,oz+z,w,d,floor+l,floor+h,step)
+    if(!step)obstacle(x,z,w,d,l,h)
+  }
+  for(let i=0;i<5;i++)fitting(0,-2.5,10.6-.66*i,7.3-.58*i,i*.16,(i+1)*.16,true)
+  fitting(0,-4.42,5.68,.54,.8,4.3)
+  fitting(0,-2.56,2.21,1.4,.8,2.86)
+  fitting(0,-1.45,1.23,.51,.8,1.13)
+  for(const k of signs){
+    for(const [x,w,h] of [[1.63,.76,1.91],[2.55,.9,1.51],[3.49,.75,3.24]])
+      fitting(k*x,-2.25,w,.84,.8,h)
+    for(const x of [2.45,4.71])fitting(k*x,1.91,.86,.78,0,2.24)
+  }
   // Split the burnished room floor out of the stone apron, not over it.
   B(0,0,half*2,front*2,-floor,0,ink,true)
   for(const k of signs){
@@ -99,7 +134,50 @@ function addBao(add){
     B(0,k*12.45,45.6,.54,6.2,6.82,blue)
     B(0,k*12.755,45.6,.07,6.29,6.36,gold)
     B(k*(half+.74),0,.55,24.36,6.2,6.82,jade)
-    B(k*15,-.0325,.32,17.955,0,ceiling,dark,true)
+    // Museum 236434: paired panel doors and a gilded cloud/dragon
+    // crown at each warm chamber. Reuse the existing partition lines.
+    const wall=k*partition
+    for(const sign of signs){
+      const end=sign<0?9.01:8.945,start=opening/2
+      B(wall,sign*(end+start)/2,.32,end-start,0,ceiling,dark,true)
+      B(wall-k*.18,sign*(start+.09),.04,.18,0,4.25,red)
+      // Park the boards against the side of the passage.
+      B(wall+k*.625,sign*(start-.08),1.25,.16,0,3.85,red,true)
+      for(const level of [.32,1.95,3.52])
+        B(wall+k*.625,sign*(start-.18),1.17,.04,level,level+.08,gold)
+      B(wall+k*1.04,sign*(start-.23),.12,.06,1.04,1.22,gold)
+    }
+    B(wall,0,.32,opening,3.85,ceiling,dark,true)
+    B(wall-k*.21,0,.1,3.12,3.85,4.02,gold)
+    for(let i=-12;i<=12;i++){
+      const a=i*.12,h=4.21+.18*Math.cos(i*.74)+.28*(1-Math.abs(i)/12)
+      B(wall-k*.20,a,.08,.12,4.02,Math.max(4.06,h),gold)
+      B(wall-k*.255,a,.03,.083,4.07+.07*Math.cos(i*.8),4.15+.07*Math.cos(i*.8),'#b47729')
+    }
+    // Inferred robe storage and writing furniture on the outer walls.
+    // Leave the full axial crossing and the south windows clear.
+    const cx=k*18.25
+    B(cx,-8.19,3.45,1.1,0,.18,dark,true)
+    B(cx,-8.19,3.33,1.02,.18,2.25,red,true)
+    B(cx,-8.19,3.52,1.12,2.25,2.4,dark,true)
+    for(let i=-1;i<=1;i++){
+      B(cx+i*1.07,-7.645,1.01,.07,.27,2.14,dark)
+      B(cx+i*1.07,-7.59,.89,.04,.38,2.03,red)
+      B(cx+i*1.07+.34,-7.545,.08,.05,1,1.18,gold)
+    }
+    for(const a of signs)for(const b of signs)
+      B(cx+a*1.2,5+b*.43,.13,.13,0,.76,dark,true)
+    B(cx,5,2.65,1,.76,.88,red,true)
+    B(cx,5,2.79,1.12,.88,.96,dark,true)
+    for(let i=0;i<3;i++)B(cx-.46+i*.025,5,.86,.61,.96+.042*i,1.002+.042*i,
+      k<0?['#435959','#8d4128','#c29143'][i]:['#c6aa71','#d8c49d','#efe1bc'][i])
+    B(cx+.78,5,.32,.22,.96,1.035,ink)
+    for(let i=0;i<4;i++){
+      const z=-4.8+i*1.15
+      B(k*21.3,z,.06,1.06,.45,2.68,dark)
+      B(k*21.25,z,.04,.92,.58,2.55,red)
+      B(k*21.218,z,.024,.74,1.49,1.53,gold)
+    }
   }
   B(0,-front,43.5,.38,0,ceiling,red,true)
   B(0,front,43.5,.45,5.14,ceiling,blue,true)
@@ -116,11 +194,25 @@ function addBao(add){
       for(let j=0;j<10;j++)B(x,front+.25,bay,.06,1.56+j*.38,1.63+j*.38,red)
       continue
     }
-    // Fixed folded leaves and a guarded opening. Visitors see through
-    // real gaps, with no movable door or navigable interior behind them.
+    // Keep the centre and west viewing rails in their original state.
     for(const k of signs){
       B(x+k*(bay/2-.2),front-.8,.4,1.98,0,5.14,red,true)
       B(x+k*(bay/2-.2),front+.21,.24,.04,.32,4.95,gold)
+    }
+    // Only the eastern nine-picket section is folded inward, as two
+    // short returns. Keep the centreline of the actual opening clear.
+    if(i===1){
+      for(const k of signs){
+        const length=(bay-gate)/2,edge=x+k*gate/2
+        for(const h of [.28,1.12]){
+          B(x+k*(gate+length)/2,guardZ,length,guardDepth,h-.07,h+.07,dark,true)
+          B(edge,guardZ-guardDepth/2-gate/4,guardDepth,gate/2,h-.07,h+.07,dark,true)
+        }
+        for(let j=5;j<=8;j++)B(x+k*j*bay/17,guardZ,.073,.12,0,1.12,red,true)
+        for(let j=0;j<(k<0?4:5);j++)
+          B(edge,guardZ-guardDepth/2-(j+.5)*gate/(k<0?8:10),.12,.073,0,1.12,red,true)
+      }
+      continue
     }
     // A walking query between .35 and 1.05 m missed both rails.
     // Seat each real picket in the top rail and register its full height.
@@ -131,7 +223,7 @@ function addBao(add){
   B(0,12.93,3.7,.28,5.76,7.76,gold)
   B(0,13.12,3.46,.1,5.88,7.64,blue)
   // Dark burnished tile floor, coffered bay beams and throne dais.
-  B(0,0,46.4,27,ceiling,8.04,dark)
+  B(0,0,46.4,27,ceiling,8.04,dark,true)
   // Baohedian only. Palace Museum 236434 and interior pgFXua5sp2QCug.
   // Six painted beams spring from the rear line. Keep all six matching
   // front positions empty (减柱造). Stations and mouldings are a fit.
@@ -168,11 +260,48 @@ function addBao(add){
   // The raised ceremonial display is drawn in baoRoof, behind the guard.
   B(0,0,40.9,15.68,8.04,13.07,red)
   B(0,0,36.6,12.3,13.07,15.58,dark)
+  // Fired tile joints continue into the warm rooms. Keep them below
+  // the carpet and the side furniture, on the original floor only.
+  for(let i=-21;i<=21;i++)B(i,0,.014,17.96,0,.003,'#534740')
+  for(let j=-8;j<=8;j++)B(0,j,42.6,.012,.003,.004,'#534740')
   for(const k of signs){
     B(0,k*7.93,40.9,.18,11.35,12.22,jade)
     B(0,k*8.06,40.9,.08,11.76,11.88,gold)
     for(let i=-4;i<=4;i++)B(i*bay*.92,k*8.23,.6,.26,10.3,12.71,blue)
   }
+  const name='Hall of Preserving Harmony',id='baohedian'
+  const rooms=[
+    {id:'west-warm',name:'West warm chamber',kind:'room',x:-half,z:-front,w:half-partition,d:front*2},
+    {id:'ceremonial',name:'Hall of Preserving Harmony',kind:'hall',x:-partition,z:-front,w:partition*2,d:front*2},
+    {id:'east-warm',name:'East warm chamber',kind:'room',x:partition,z:-front,w:half-partition,d:front*2}
+  ]
+  const plans=[{building:id,id:'G',floorLabel:'G',y:0,estimated:true,revision:1,
+    source:'https://www.dpm.org.cn/explore/building/236434.html',
+    rooms,obstacles,footprints,furniture:[],windows:[],
+    doors:[[bay,front,gate-guardDepth,0],...signs.map(k=>[k*partition,0,0,opening-.52])],
+    features:[{id:'bao-east-bay',kind:'exit',name:'South gallery · Central Harmony',
+      x:bay,z:front,outdoors:true,to:[]}]}]
+  function mapAt(u,v,h,angle){
+    const x=u-ox,z=v-oz
+    if(!Number.isFinite(x+z+h)||h<floor-.25||h>floor+3.35||
+      Math.abs(x)>half||Math.abs(z)>front)return
+    const room=rooms[x< -partition?0:x>partition?2:1]
+    return {name,id:'G',room:room.name,x,z,plans,obstacles,planAngle:angle,outline:true}
+  }
+  function weather(root,T,G,point,angle){
+    const cover=new T.Group(),[x,z]=point(ox,oz)
+    cover.position.set(x,floor,z)
+    cover.rotation.y=-angle
+    root.add(cover)
+    const volumes=[{x:0,z:0,w:46.4,t:27,bottom:-.25,top:ceiling}]
+    const on=()=>{(G.sys.rainCovers??=new Map()).set(cover,volumes)}
+    const off=()=>G.sys.rainCovers?.delete(cover)
+    root.addEventListener('added',on)
+    root.addEventListener('removed',off)
+    cover.addEventListener('removed',off)
+    if(root.parent)on()
+  }
+  return {mapAt,weather}
 }
 
 // Baohedian axial display, south positive. The protected furnishings
@@ -483,7 +612,10 @@ function walkMap(ctx){
   for(const x of flights)for(let i=0;i<4;i++)
     ctx.fillRect(x-1.94,lip+i*run,3.88,run*.55)
   ctx.fillStyle=dark
-  ctx.fillRect(-1.5*bay,guardZ-guardDepth/2,3*bay,guardDepth)
+  ctx.fillRect(-1.5*bay,guardZ-guardDepth/2,2.5*bay-gate/2,guardDepth)
+  ctx.fillRect(bay+gate/2,guardZ-guardDepth/2,(bay-gate)/2,guardDepth)
+  for(const k of signs)ctx.fillRect(bay+k*gate/2-guardDepth/2,guardZ-guardDepth/2-gate/2,guardDepth,gate/2)
+  entryMark(ctx,bay,front,0,1)
   for(let i=0;i<=9;i++)ctx.fillRect(-half+i*bay-.5,11.95,1,1)
   ctx.restore()
 }

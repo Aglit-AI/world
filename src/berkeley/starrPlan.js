@@ -27,6 +27,35 @@ export const westStudy=[[...f2(308,677),4],[...f2(484,677),5.1]];
 // Berkeley EAL visitor guide pp.1–2, 2020 revision. Opposite the lifts
 // on 1, 3 and 4. Dimensions estimated from the core, fixtures inferred.
 export const wc={front:-1.5,turn:-3.15,back:-6.92,z:(bankEast+bankWest)/2,span:2.35,screen:1.46};
+// The L3 plan, fixed entrance and room contacts share this counter.
+export const starrCounter=[-1.54,-8.55,1.26,6.82];
+export function starrEntryFit(put){
+ const stone=0xc5bcb0,wood=0x946239,steel=0x372f29;
+ const [cx,cz,w,d]=starrCounter;
+ put('lobby/front-south',-3.79,2.1,-.1,.42,4.2,.2,stone);
+ put('lobby/front-north',4.79,2.1,-.1,2.42,4.2,.2,stone);
+ put('info/desk',cx,.49,cz,1.12,.98,6.7,wood);
+ put('info/cap',cx,1,cz,w,.08,d,0x593523);
+ for(let i=0;i<33;i++)put('info/batten/'+i,-.967,.482,-11.76+i*.2,.034,.896,.046,0x764626,'trim');
+ for(const z of [-10.25,-6.85]){
+  put('info/stem/'+z,-1.45,1.21,z,.09,.35,.08,steel);
+  put('info/display/'+z,-1.45,1.46,z,.09,.42,.64,0x26363e);
+ }
+}
+
+// The street cutaway and occupied room use the same walk finish, rise
+// and depth, including the final tread where the landing begins.
+export function starrDeck(box,x,y,z,a,c){
+   const step=c<.6;
+   // buildCirculation pads Z runs by 5 mm. Butt these full-depth
+   // stair blocks to the landing instead of drawing coplanar tops.
+   if(step)c-=.005;
+   // The entry tile joints in starrLevel span the south return too.
+   // Use one continuous deck finish up to the information desk aisle.
+   const foyer=y===heights[2]&&z-c/2>=-18&&x-a/2>=-4&&x+a/2<=x1;
+   const wash=x<wc.front&&z>wc.z-4&&z<wc.z+4;
+   box(x,y-.092,z,a,.184,c,step?0xb5b1aa:wash?0xb6ada1:foyer?0xd7cfbc:(x>6||x< -1.5)?0xb68a60:0xd7cfbc,'walk','deck');
+}
 const levels=['1','2','3','4'];
 function sheet(id,i){
  const rooms=[],doors=[],features=[],furniture=[];
@@ -41,17 +70,18 @@ function sheet(id,i){
  const end=i===2?0:-4.1;
  add(-1.5,x0,bankWest,bankEast,'Elevator lobby');
  add(-1.5,x0,bankEast,-18,i===0?'Study area':'');
- add(-1.5,x0,-18,end,i===2?'East lobby':'');
+ // Level 3 Information stands within the open lobby. Its south
+ // return shares the slab, with clear passage at both desk ends.
+ add(i===2?-4:-1.5,x0,-18,end,i===2?'East lobby':'');
  for(const z of [bankEast,-18])door(.825,z,4.65,0);
  add(x1,liftFace,bankWest,-18);
  if(i!==2)add(x1,liftFace,-18,end);
  else {
-  add(-4,-1.5,-18,0);door(-1.5,-9,0,18);
   add(6,8.7,-8,-4.1);add(6,north,-18,-8,'Reading room');
   door(7.35,-8,2.7,0);door(6,-5.45,0,2.7);door(0,0,2.4,0);
   mark('east','exit','East entrance · Level 3',0,0,[],{outdoors:true});
   mark('info','service','Information',-.24,-8.55);
-  furniture.push([-1.54,-8.55,1.26,6.82],...[9.06,14.94].flatMap(x=>[-10.94,-15.04].map(z=>[x,z,2.5,1.16])));
+  furniture.push([...starrCounter],...[9.06,14.94].flatMap(x=>[-10.94,-15.04].map(z=>[x,z,2.5,1.16])));
  }
  const bridge=(a,b)=>{
   add(x0,x1,a,b);
@@ -148,7 +178,7 @@ function sheet(id,i){
   studySeats.push({x:x+.91*side,z:z+offset,side});
  for(const [x,z] of carrels)studySeats.push({x:x-.74,z:z+.48,side:-1});
  for(const chair of studySeats)furniture.push([chair.x,chair.z,.47,.48]);
- return {id,building:'campus-slot-11',revision:10,studyTables,studySeats,carrels,y:heights[i],floorLabel:'Level '+id,
+ return {id,building:'campus-slot-11',revision:11,studyTables,studySeats,carrels,y:heights[i],floorLabel:'Level '+id,
   rooms,doors,features,furniture,estimated:true,excerpt:true,trainingEligible:false,
   source:guide+'#page='+(i<2?1:2),frame:{unit:'m',origin:'public threshold',xScale:1},
   links:levels.filter(k=>k!==id)};

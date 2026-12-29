@@ -65,25 +65,42 @@ async function launch(){
   const hosted=location.origin==='https://world.dev.aglit.ai';
   if(window!==window.top||(!hosted&&location.origin!=='http://localhost:8801'))return;
   const params=new URLSearchParams(location.search);
+  const pins=params.getAll('qaVersion');
+  if(pins.length&&(!hosted||params.has('plan')||params.has('street')||
+     pins.length!==1||!/^(?:latest|[a-f0-9]{10})$/.test(pins[0]))){
+    document.body.textContent='Use one qaVersion ID or latest for a hosted World Dev guest scene.';return;
+  }
   if(params.has('street')){
     try{await streetReview(params)}
     catch{document.body.textContent='Invalid or unavailable Street View. Use street=LAT,LON and optional heading and pitch in degrees.'}
     return;
   }
   if(!('credentialless' in HTMLIFrameElement.prototype))return;
+  const admission=pins.length?AbortSignal.timeout(10000):undefined;
   const read=async path=>{
-    const r=await fetch(path,{credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer'});
+    const r=await fetch(path,{signal:admission,credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer'});
     if(!r.ok)throw Error('Dev unavailable');
     return r.json();
   };
-  const [health,auth]=await Promise.all([read('/health'),read('/auth/status')]);
-  if(!health.ok||!(/^[a-f0-9]{10}$/).test(health.version?.id)||
-     auth.signedIn!==false)return;
-  // The normal guest Play button also works on the team's Dev origin.
-  // Never open a release, a host providing live inference or an account.
-  if(hosted){
-    if(health.voice?.live!==false||auth.available!==true)return;
-  }else if(auth.preview!==true||auth.available!==false)return;
+  let health,auth;
+  // Wait only before creating a fixed guest. No retries after a failed
+  // identity check, fetch failure or navigation.
+  for(let attempt=0;;attempt++){
+    [health,auth]=await Promise.all([read('/health'),read('/auth/status')]);
+    if(!health.ok||!(/^[a-f0-9]{10}$/).test(health.version?.id)||
+       auth.signedIn!==false)return;
+    // The normal guest Play button also works on the team's Dev origin.
+    // Never open a release, a host providing live inference or an account.
+    if(hosted){
+      if(health.voice?.live!==false||auth.available!==true)return;
+    }else if(auth.preview!==true||auth.available!==false)return;
+    if(!pins.length||(!health.newerServerWaiting&&!(health.uptime<4)))break;
+    if(attempt===3){
+      document.body.textContent='Dev restart pending · guest not opened';return;
+    }
+    document.body.textContent='Waiting for World Dev before opening guest…';
+    await new Promise(resolve=>setTimeout(resolve,2000));
+  }
   // Real floor renderer in isolation. No WebGL, multiplayer, or saved position.
   const plan=new URLSearchParams(location.search).get('plan');
   if(plan){
@@ -159,8 +176,16 @@ async function launch(){
   const time=query.get('time');
   if(query.getAll('time').length===1&&/^\d{1,10}$/.test(time))target.searchParams.set('time',time);
   if(query.get('meter')==='1')target.searchParams.set('meter','1');
-  if(!hosted&&location.hash==='#dev'&&query.getAll('qaTitle').length===1&&query.get('qaTitle')==='minimal')
+  if(location.hash==='#dev'&&query.getAll('qaTitle').length===1&&query.get('qaTitle')==='minimal'&&
+     (!hosted||query.get('qaRate')!=='full')){
+    // Forward only the preview choice. The hosted frame never inherits #dev.
     target.searchParams.set('qaTitle','minimal');
+    // Report browser visibility in the tab list without driving hidden frames.
+    const title=document.title;
+    const visibility=()=>{document.title=document.hidden?'World QA · hidden · frames paused':title};
+    document.addEventListener('visibilitychange',visibility);
+    visibility();
+  }
   if(query.getAll('dev').length===1&&query.get('dev')==='1')target.searchParams.set('dev','1');
   if(location.origin==='http://localhost:8801'&&location.hash==='#dev'&&query.get('wallTrace')==='1')target.searchParams.set('wallTrace','1');
   if(location.origin==='http://localhost:8801'&&location.hash==='#dev'&&query.get('loadArea')==='1')target.searchParams.set('loadArea','1');
@@ -173,6 +198,98 @@ async function launch(){
   if(lang && /^[a-z]{2,3}(?:-[a-z0-9]{2,8}){0,2}$/i.test(lang))target.searchParams.set('lang',lang);
   if(!hosted&&location.hash==='#dev')target.hash='dev';
   frame.referrerPolicy='no-referrer';
+  if(pins.length){
+    const id=health.version.id;
+    if(pins[0]!=='latest'&&pins[0]!==id){
+      document.body.textContent='QA '+pins[0]+' is no longer current. Start a separate comparison.';return;
+    }
+    // Keep the comparison ID on this launcher only. Navigate the same
+    // current root as ordinary guests, then verify the actual frame.
+    if(target.searchParams.get('dev')==='1')target.searchParams.set('qaFixed','1');
+    frame.inert=true;
+    const address=new URL(location.href);
+    address.searchParams.set('qaVersion',id);
+    history.replaceState(history.state,'',address);
+    const path='/v/'+id+'/src/main.js';
+    const notice=document.createElement('div');
+    notice.style.cssText='position:fixed;top:0;left:0;right:0;z-index:1;text-align:center;background:#17172b;color:white;pointer-events:none';
+    let generation=0,loaded=false,expired=false;
+    function report(message){
+      document.title='World QA · '+id+(message?' · '+message:'');
+      frame.inert=!!message;
+      notice.hidden=!message;
+      notice.textContent='QA '+id+' · '+message;
+    }
+    let timer;
+    async function verify(){
+      clearTimeout(timer);
+      const ticket=++generation;
+      if(document.hidden){report('hidden · evidence paused');return}
+      if(expired){report('missing scenery · stop review');return}
+      if(!loaded){
+        report('waiting for frame');
+        timer=setTimeout(()=>report('frame load unfinished · evidence paused'),45000);
+        return;
+      }
+      const until=performance.now()+8000;
+      function reason(doc,win){
+        if(!doc||!win)return 'frame inaccessible · stop review';
+        if(frame.credentialless!==true||win.credentialless!==true)
+          return 'credentialless isolation failed · stop review';
+        const entry=doc.getElementById('world-entry');
+        if(!entry)return 'entry script missing · stop review';
+        if(entry.src!==location.origin+path){
+          const actual=new URL(entry.src);
+          const parts=actual.pathname.split('/');
+          if(actual.origin===location.origin&&parts[1]==='v'&&/^[a-f0-9]{10}$/.test(parts[2])&&
+             actual.pathname==='/v/'+parts[2]+'/src/main.js'&&parts[2]!==id)
+            return 'entry build '+parts[2]+' differs · stop review';
+          return 'unexpected entry URL · stop review';
+        }
+        // The entry element can be present even if its module graph failed.
+        if(win.__bootErr)return 'game file failed to load · stop review';
+        if(doc.getElementById('boot-stuck'))return 'boot stalled · evidence paused';
+        if(win.worldPreview?.guestQA===undefined)return 'pending';
+        if(win.worldPreview.guestQA!==true)return 'guest isolation failed · stop review';
+        return '';
+      }
+      async function check(){
+        if(ticket!==generation)return;
+        try{
+          const doc=frame.contentDocument,win=frame.contentWindow;
+          const issue=reason(doc,win);
+          if(issue==='pending'){
+            if(performance.now()>=until){report('guest boot unfinished · evidence paused');return}
+            report('waiting for guest boot');
+            timer=setTimeout(check,250);
+            return;
+          }
+          if(issue){report(issue);return}
+          win.addEventListener('world:missing-scenery',onMissing);
+          report('checking source version');
+          const response=await fetch(path,{method:'HEAD',cache:'no-store',credentials:'omit',
+            signal:AbortSignal.timeout(8000),redirect:'error',referrerPolicy:'no-referrer'});
+          if(ticket!==generation)return;
+          if(doc!==frame.contentDocument){report('frame changed · evidence paused');return}
+          const after=reason(doc,win);
+          if(after){report(after==='pending'?'guest boot unfinished · evidence paused':after);return}
+          const version=response.headers.get('X-World-Version');
+          if(!response.ok||!version){report('source unavailable · evidence paused');return}
+          report(version===id?'':'source version differs · stop review');
+        }catch{
+          if(ticket===generation)report('verification unavailable · evidence paused');
+        }
+      }
+      await check();
+    }
+    function onMissing(){expired=true;void verify()}
+    document.addEventListener('visibilitychange',verify);
+    frame.addEventListener('load',()=>{loaded=true;void verify()});
+    frame.src=target.href;
+    document.body.replaceChildren(frame,notice);
+    void verify();
+    return;
+  }
   frame.src=target.href;
   document.body.replaceChildren(frame);
 }

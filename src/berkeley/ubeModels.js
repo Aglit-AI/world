@@ -786,19 +786,33 @@ export function ube({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
           face([a[j],a[k],b[k],b[j]],profile[i][3]);
         });
       });
-      // The two ends diverge in plan. Hold the city envelope at x = ±2.20
-      // and z = ±.65 m. The intermediate tapers and depths are inferred.
-      loft(1,8,(v,t)=>{
-        const r=.13+.04*v;
-        return [-1.27+3.47*v,.21+1.10*v+r*cos(t),-.21-.27*v+r*sin(t)];
-      },0x645548);
-      loft(1,8,(v,t)=>{
-        const r=.082+.034*v;
-        return [-2.2+2.03*v,.46-.32*v+r*cos(t),.568-.448*v+r*sin(t)];
-      },0x84653e);
+      // Bound the existing bronze in its own frame. The old 4.4 x 1.3
+      // contact filled both empty corners right beside the hill path.
+      // Keep the low aperture impassable and retain the original footing.
+      const [half,halfHeight]=profile[0];
+      const lip=Math.max(...profile.map(p=>Math.abs(p[2])));
+      contact(0,0,2*half,2*(lip+.09*half),.8+halfHeight);
+      function arm(x,w,y,rise,z,dr,r,delta,paint){
+        loft(1,8,(v,t)=>{
+          const radius=r+delta*v;
+          return [x+w*v,y+rise*v+radius*cos(t),z+dr*v+radius*sin(t)];
+        },paint);
+        // Linear segments. Exact extrema of both edges occur at the ends.
+        // Each short contact includes the complete tapered section.
+        const n=Math.ceil(w/.35);
+        for(let i=0;i<n;i++){
+          const a=i/n,b=(i+1)/n;
+          const lo=Math.min(z+dr*a-(r+delta*a),z+dr*b-(r+delta*b));
+          const hi=Math.max(z+dr*a+r+delta*a,z+dr*b+r+delta*b);
+          const top=y+r+Math.max((rise+delta)*a,(rise+delta)*b);
+          contact(x+w*(a+b)/2,(lo+hi)/2,w/n,hi-lo,top);
+        }
+      }
+      arm(-1.27,3.47,.21,1.10,-.21,-.27,.13,.04,0x645548);
+      arm(-2.2,2.03,.46,-.32,.568,-.448,.082,.034,0x84653e);
       foot(0,0,.38,.57,.16,iron);
       L([0,.11,-.16],[0,.59,-.31],.068,0x645548,.061,6);
-      contact(0,0,4.4,1.30,1.5);
+      contact(0,-.235,.136,.286,.658);
       break;
     }
     case 'ube-2225': { // block

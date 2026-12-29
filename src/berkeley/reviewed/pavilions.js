@@ -80,6 +80,35 @@ export function taiheDial(p,deck,{T,emit,box},u=17.25,v=53.4){
   p.taihe.dial={u,v,x:u*c-v*s,z:u*s+v*c,hits}
 }
 
+// Subtract the west threshold from the oval shell, plinth and fins before
+// uploading the static mesh. Each input triangle has one face colour.
+function cutOvalEntrance(v,c,q){
+ const along=([x,y,z])=>(x-q.x)*q.nz-(z-q.z)*q.nx;
+ const planes=[p=>along(p)-1.2,p=>-along(p)-1.2,p=>p[1]-q.y-2.76,
+   p=>q.y-p[1],([x,y,z])=>-4-(x-q.x)*q.nx-(z-q.z)*q.nz];
+ const input=v.slice(),colors=c.slice();
+ v.length=0;c.length=0;
+ for(let i=0;i<input.length;i+=9){
+  let polygon=[input.slice(i,i+3),input.slice(i+3,i+6),input.slice(i+6,i+9)];
+  for(const distance of planes){
+   const outside=[],inside=[];
+   for(let j=0;j<polygon.length;j++){
+    const a=polygon[j],b=polygon[(j+1)%polygon.length],u=distance(a),w=distance(b);
+    (u>0?outside:inside).push(a);
+    if((u>0)!==(w>0)){
+     const p=a.map((n,k)=>n+(b[k]-n)*u/(u-w));
+     outside.push(p);inside.push(p);
+    }
+   }
+   for(let j=2;j<outside.length;j++){
+    v.push(...outside[0],...outside[j-1],...outside[j]);
+    c.push(...colors.slice(i,i+9));
+   }
+   polygon=inside;
+   if(polygon.length<3)break;
+  }
+ }
+}
 export function sculpt(p,coarse=false,bare=false){
  const root=new T.Group(), v=[],c=[],tmp=new T.Vector3(),col=new T.Color(),origin=new T.Group();
  let frame=origin;
@@ -400,7 +429,7 @@ export function sculpt(p,coarse=false,bare=false){
       // The shared terrace now continues around the north face too.
       for(const s of (p.taihe?[]:[-1,1]))for(let j=0;j<15;j++)box(0,h*(1-j/15)*.5,s*(d*.5+.42+j*.7),w*.22+.11*j,h*(1-j/15),.77,stone)
      }else if(p.taihe&&v===p.parts[1]){
-      taiheBays(w,d,stoneY,e,{sides,box,drum});
+      taiheBays(w,d,stoneY,e,{sides,box,drum,pass:p.taihe.viewing.passage});
       taiheSightline(p.taihe.viewing,{box,drum,T,emit});
      }else if(p.taihe&&v===p.parts[3]){
       taiheFrieze(w,d,e,{sides,box});
@@ -471,7 +500,8 @@ export function sculpt(p,coarse=false,bare=false){
     oriented(p.parts[0].b);
     taiheDial(p,stoneY,{T,emit,box});
     terraceStone(p,{T,emit});
-    drawCentral(p.taihe.central,{T,emit,box,drum,paving:taihePaving});
+    drawCentral(p.taihe.central,{root,T,emit,box,drum,paving:taihePaving});
+    p.taihe.viewing.mount?.(root,T);
    }
    if(skins.length===4){
     const layer=skins[0],L=p.parts[0].b;
@@ -490,6 +520,7 @@ export function sculpt(p,coarse=false,bare=false){
   }
 
  }
+ if(p.kind==='oval'&&p.portal)cutOvalEntrance(v,c,p.portal);
  if(!v.length||!v.every(Number.isFinite))throw Error('Incomplete landmark');
  const geo=new T.BufferGeometry();
  geo.setAttribute('position',new T.Float32BufferAttribute(v,3));geo.setAttribute('color',new T.Float32BufferAttribute(c,3));geo.computeVertexNormals();geo.computeBoundingSphere();

@@ -13,7 +13,6 @@ const designs=new Map([
   ['Latimer Hall',[18,7.2,10.5,4.6,0xedd6b9,0xa44d30,'North lobby screen and pendants','North grade and stair landing']],
   ['Lewis Hall',[35,7.4,10,4.1,0xdaceb5,0x704632,'Pilastered lecture foyer','Accessible door and waiting area']],
   ['Pimentel Hall',[20,10,11,3.9,0xe7ccad,0xaa513e,'West lecture approach and writing boards','West landing and seat rows']],
-  ['Stanley Hall',[48,12,15,7.6,0xd5d3cb,0xac6833,'West light court with vertical timber fins','Ramp sill and atrium height']],
   ['Tan Hall',[19,8.3,12,4.2,0xe4decf,0x476569,'Gridded seminar alcove','North approach and pier spacing']]
 ]);
 export function chemistryEntry(b,door,site,depth,half){
@@ -85,11 +84,11 @@ function arrival(origin,floor,site,yaw,name,spec,D,B,H){
       piece('capital'+s,cream,a,H-.31,s*(B-.23),.66,.23,.46);
     }
   }
-  const count=slot===48?17:slot===18?11:slot===20?2:slot===38?6:4;
+  const count=slot===18?11:slot===20?2:slot===38?6:4;
   const pitch=(2*B-.6)/count;
   for(let i=0;i<count;i++){
     const v=(i-(count-1)/2)*pitch;
-    if(slot===48||slot===18){
+    if(slot===18){
       piece('fin'+i,i%3?oak:trim,-D+.12,H*.48,v,.24,H*.96,.09,true);
     }else{
       const board=slot===20||slot===36;
@@ -118,7 +117,7 @@ function arrival(origin,floor,site,yaw,name,spec,D,B,H){
     frame:{origin:'streamed sill',unit:'m',x:'along frontage',z:'inward'},
     rooms:[{name:basis,x:-B,z:0,w:2*B,d:D,kind:'hall'}],doors:[[0,0,2.4,0]],links:[],furniture}];
   // This ID identifies the aperture only. The shell owns its panes and
-  // contacts, including Stanley’s already parked pair. A primary map pin
+  // contacts. A primary map pin
   // alone supplies neither a moving panel nor an optical measurement.
   const chemistryDoor={id:room,authored:true};
   return {group,store,floor,seats,chemistryDoor,solids:createSolids([store]),

@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { toonMat, outlineMat, outlineGeometry, part, mergeGeometries } from '../toon.js';
 import { cleanLook, hexToHsl, hslToHex, luminance } from './look.js';
-import { wearShape, showsShine, sweep } from './wear.js';
+import { wearShape, wearOutline, mergePetParts, showsShine, sweep } from './wear.js';
 
 export const SCALE = 1.02;
 const INK = '#17284c', GLEAM = '#fffdf1', clock = { value: 0 };
@@ -28,7 +28,9 @@ function bodyShape() {
 }
 
 // ---------- the face ----------
-const ball = new THREE.SphereGeometry(1, 10, 7);
+// Face dabs clone twice. Preserve the sampled sphere buffers and avoid
+// building throwaway default spheres before either transform.
+const ball = new THREE.BufferGeometry().copy(new THREE.SphereGeometry(1, 10, 7));
 /** How far the skin stands out in front at (x, y). */
 const front = (x, y) => { const v = Math.acos(1 - Math.min(0.62, Math.max(0.02, y)) / 0.32) / Math.PI, r = radius(v); return Math.sqrt(Math.max(0.0004, r * r - x * x)); };
 const dab = (c, x, y, sx, sy, out = 0, deep = 0.014) => { const z = front(x, y); return part(part(ball, c, { sx, sy, sz: deep }), null, { x: x * (1 + out), y, z: z * (1 + out), ry: Math.atan2(x, z), rx: -(y - 0.3) * 1.5 }); };
@@ -73,7 +75,7 @@ function faceShape(l, mood) {
   const g = [...MOODS[mood](l), ...CHEEKS[l.cheeks]()];
   if (showsShine(l.hat)) g.push(line([[-.232,.526],[-.195,.551],[-.149,.567],[-.11,.574]],.014,'#e3faff'));
   if (l.finish === 'clear') for (const [x, y, z, s] of [[0.13, 0.44, -0.05, 0.032], [0.2, 0.36, -0.12, 0.02], [-0.02, 0.5, 0.02, 0.024], [-0.21, 0.22, 0.05, 0.026], [0.06, 0.16, 0.12, 0.018], [-0.12, 0.33, -0.1, 0.016]]) g.push(part(ball, GLEAM, { x, y, z, s }));          // air caught in the jelly
-  const geo = mergeGeometries(g); if (faces.size > 60) { const [k, old] = faces.entries().next().value; faces.delete(k); old.dispose(); } faces.set(key, geo); return geo;
+  const geo = mergePetParts(g); if (faces.size > 60) { const [k, old] = faces.entries().next().value; faces.delete(k); old.dispose(); } faces.set(key, geo); return geo;
 }
 
 // ---------- skin ----------
@@ -149,7 +151,7 @@ export function buildSlime(look) {
       const [h, s, li] = hexToHsl(l.body); for (const m of mats) m.emissive.set(hslToHex(h, s, Math.max(0.2, li * 0.86)));          // light of its own, as the wild ones have
       fig.glow(glow);
       hull.material = outlineMat(0.016, inkFor(l.body)); hull.visible = l.finish !== 'clear';
-      const w = wearShape(l.hat, l.neck); wear.visible = wearHull.visible = !!w; if (w) { wear.geometry = w; wearHull.geometry = outlineGeometry(w); }
+      const w = wearShape(l.hat, l.neck); wear.visible = wearHull.visible = !!w; if (w) { wear.geometry = w; wearHull.geometry = wearOutline(w); }
       face.geometry = faceShape(l, mood); root.scale.setScalar(SCALE * l.size); return l;
     },
     setMood(m) { if (m === mood || !MOODS[m]) return; mood = m; if (fig.look) face.geometry = faceShape(fig.look, m); },

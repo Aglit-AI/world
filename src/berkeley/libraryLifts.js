@@ -8,7 +8,7 @@ import {defaultLiftBanks} from '../submaps/liftReview.js'
 const seattleOffice=new Set(['doppler-car','summit-long-lift','frontier-high','reinvent-plaza-office',
  'day1-3-car--6','day1-3-car--2','day1-3-car-2','day1-3-car-6'])
 
-export function installLifts({G=localGame,T,root,wall,box,zone,plaque,inset=0,brass=0x876039,iron=0x393633,oak=0xb57339,stone=0xcabca6,base,plans,liftBanks=defaultLiftBanks(plans)}){
+export function installLifts({fittedJambs=false,G=localGame,T,root,wall,box,zone,plaque,inset=0,brass=0x876039,iron=0x393633,oak=0xb57339,stone=0xcabca6,base,plans,liftBanks=defaultLiftBanks(plans)}){
  const cars=[],parts=[],pose=new T.Object3D()
  for(const b of liftBanks){
   const levels=b.levels.map(id=>plans.find(p=>p.id===id))
@@ -18,14 +18,27 @@ export function installLifts({G=localGame,T,root,wall,box,zone,plaque,inset=0,br
   for(const x of b.xs){
    const car={x,z,d,b,levels,landing:levels[0],y:levels[0].y,open:0,target:null,riding:false}
    if(seattleOffice.has(b.id))car.keys=new Map()
+   if(b.singleTrip&&b.xs.length===1){
+    const t=b.singleTrip
+    const landing=levels.find(p=>p.id===t.from)
+    const target=t.to==null?null:levels.find(p=>p.id===t.to)
+    if(!landing||(t.to!=null&&!target))throw new Error('Unknown lift stop')
+    car.landing=landing;car.target=target;car.y=t.y
+    car.riding=t.riding;car.open=t.open;car.protectClosing=t.protectClosing
+   }
    cars.push(car)
    const mid=z-d*1.275
    for(const sign of [-1,1]){
     wall(x+sign*1.44,low,mid,.12,high-low,2.55,stone)
     // Separate landing and car skins leave the two sliding leaves a pocket.
     // The landing skin keeps the original outer face and doorway width.
-    wall(x+sign*1.11,low,z+d*.055,.66,high-low,.03,iron)
-    box(x+sign*1.11,(low+high)/2,z-d*.145,.66,high-low,.03,iron)
+    // One continuous return around the leaf pocket. Its visible faces
+    // and contact share the same opening, lobby and cabin limits.
+    if(fittedJambs)wall(x+sign*1.11,low,z-d*.045,.66,high-low,.23,iron)
+    else{
+     wall(x+sign*1.11,low,z+d*.055,.66,high-low,.03,iron)
+     box(x+sign*1.11,(low+high)/2,z-d*.145,.66,high-low,.03,iron)
+    }
    }
    // Optional second face at the lowest landing only. The full-height
    // shaft back stays solid everywhere above the door, including other stops.
@@ -33,9 +46,15 @@ export function installLifts({G=localGame,T,root,wall,box,zone,plaque,inset=0,br
     const rear=car.rear=descending.at(-1)
     wall(x,low+2.56,z-d*2.49,2.8,high-low-2.56,.12,oak)
     for(const s of [-1,1]){
-     wall(x+s*1.09,low,z-d*2.49,.62,2.56,.12,oak)
+     if(fittedJambs)wall(x+s*1.09,low,z-d*2.435,.62,2.56,.23,oak)
+     else wall(x+s*1.09,low,z-d*2.49,.62,2.56,.12,oak)
      parts.push({car,rear:true,s,x,y:1.27,z:z-d*2.38,w:.78,h:2.54,l:.045,color:0x867868})
+     // Owner-supplied rear leaves can be untagged. Track by origin,
+     // without changing their animation or the caller's records.
+     const start=parts.length
      b.rearGround.leaf(parts,car,rear,s)
+     car.rearLeaves??=new Set()
+     for(let i=start;i<parts.length;i++)car.rearLeaves.add(parts[i])
     }
    }else wall(x,low,z-d*2.49,2.8,high-low,.12,oak)
    for(const [i,f] of descending.entries()){
@@ -87,7 +106,7 @@ export function installLifts({G=localGame,T,root,wall,box,zone,plaque,inset=0,br
    }
   }
  }
- if(!cars.length)return {bind(){},tick(){},surface(){},stops:()=>[],dispose(){}}
+ if(!cars.length)return {bind(){},prepareBind:()=>()=>{},singleTrip(){},tick(){},surface(){},stops:()=>[],dispose(){}}
  const mesh=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial({roughness:.53,metalness:.21}),parts.length)
  mesh.name='Public elevators'
  mesh.userData={glass:false,lightSource:false,estimated:true,detailTier:1}
@@ -107,15 +126,22 @@ export function installLifts({G=localGame,T,root,wall,box,zone,plaque,inset=0,br
   const attr=mesh.instanceMatrix,data=attr.array
   let first=data.length,end=0
   parts.forEach(({car:c,f,s,x,y,z,w,h,l,rear,travel=.79,centre=.39},i)=>{
-   const shift=s?s*(centre+((!f||f===c.landing)&&(!rear||c.rear===c.landing)?c.open*travel:0)):0
-   const tx=x+shift,ty=y+(f?0:c.y)
+   const shift=s?s*(centre+((!f||f===c.landing)&&(!rear||c.rear===c.landing)?c.open*(fittedJambs&&travel===.79 ? .80:travel):0)):0
+   // Keep the moving edge. Trim only material hidden behind the jamb
+   // so it never crosses the 1.38 m shaft side into a neighboring car.
+   const trim=fittedJambs&&s?Math.max(0,Math.abs(shift)+w/2-1.37):0
+   const tx=x+shift-Math.sign(shift)*trim/2,ty=y+(f?0:c.y)
    if(initial){
     pose.position.set(tx,ty,z+inset)
-    pose.scale.set(w,h,l);pose.updateMatrix();mesh.setMatrixAt(i,pose.matrix)
+    pose.scale.set(w-trim,h,l);pose.updateMatrix();mesh.setMatrixAt(i,pose.matrix)
     return
    }
-   // After assembly only door X and car Y change, in the bank's local frame.
+   // Pocket clipping also changes the X scale of sliding panels.
    const at=i*16+12
+   if(fittedJambs&&s&&data[at-12]!==Math.fround(w-trim)){
+    data[at-12]=w-trim
+    first=Math.min(first,at-12);end=at+2
+   }
    if(data[at]===Math.fround(tx)&&data[at+1]===Math.fround(ty))return
    data[at]=tx;data[at+1]=ty
    first=Math.min(first,at);end=at+2
@@ -133,14 +159,81 @@ export function installLifts({G=localGame,T,root,wall,box,zone,plaque,inset=0,br
  }
  draw(true);mesh.computeBoundingSphere();mesh.boundingSphere.radius+=20;root.add(mesh)
  // Block the shaft at every landing except the stationary, open car.
+ // Opening and closing run over the same swept rectangle. Include the
+ // real moving panels as well as the stationary collision planes.
+ function inSweep(span,dx,depth,pad){
+  return dx<=span.half+pad&&depth>=span.lo-pad&&depth<=span.hi+pad
+ }
+ const plane=d=>({lo:d-.06,hi:d+.06})
+ for(const c of cars){
+  c.frontContact=plane(0)
+  c.frontSweep={lo:-.06,hi:.06,half:.785}
+  if(c.rear){
+   const back=(c.z-c.b.rearGround.z)*c.d
+   c.rearCab=plane(2.45)
+   c.rearContact=plane(back)
+   c.rearSweep={lo:Math.min(2.45,back)-.06,hi:Math.max(2.45,back)+.06,half:.785}
+  }
+ }
+ for(const p of parts){
+  if(!p.s)continue
+  const c=p.car,outer=c.rearLeaves?.has(p),back=outer||p.rear
+  const span=back?c.rearSweep:c.frontSweep
+  const face=outer?c.rearContact:back?c.rearCab:c.frontContact
+  const depth=(c.z-p.z-inset)*c.d
+  face.lo=Math.min(face.lo,depth-p.l/2-.0175)
+  face.hi=Math.max(face.hi,depth+p.l/2+.0175)
+  span.lo=Math.min(span.lo,depth-p.l/2)
+  span.hi=Math.max(span.hi,depth+p.l/2)
+  if(fittedJambs)span.half=1.37
+  else span.half=Math.max(span.half,Math.abs(p.x-c.x)+Math.abs(p.centre??.39)+Math.abs(p.travel??.79)+p.w/2)
+ }
+ // A partly parked panel still intrudes into the clear width.
+ const passable=c=>fittedJambs?c.open===1:c.open>.93
+ function syncGates(c,datum=base){
+  // Rebinding replaces contacts, not the car. A retained open car may
+  // have no animation tick to replay its current aperture.
+  const open=passable(c)&&c.y===c.landing.y
+  // An aperture that was passable stays protected while closing,
+  // including the last nonzero increment. A closed or moving car
+  // cannot acquire this state by proximity, rebind or destination.
+  if(open)c.protectClosing=true
+  else if(c.open===0||c.y!==c.landing.y)c.protectClosing=false
+  if(c.backGates)for(const gate of c.backGates)gate.top=open&&c.landing===c.rear?datum+c.rear.y-.2:c.upper.top
+  c.lower.top=open?datum+c.landing.y-.2:c.upper.top
+  c.upper.lo=open?datum+c.landing.y+2.56:c.upper.top+1
+ }
  function bind(add){
-  for(const c of cars){
+  for(const c of cars)bindCar(c,add,base)
+ }
+ function bindCar(c,add,datum){
    // The closed shaft remains solid between stops, including during travel.
-   if(c.rear)c.backGates=[add(c.x,c.z-c.d*2.45),add(c.x,c.b.rearGround.z)]
-   c.lower=add(c.x,c.z);c.upper=add(c.x,c.z)
-   c.lower.lo=base+Math.min(...c.levels.map(f=>f.y))-.2
-   c.upper.top=base+Math.max(...c.levels.map(f=>f.y))+3.5
-   c.lower.top=c.upper.top;c.upper.lo=c.upper.top+1
+   // Opted-in owners transform the complete local gate before indexing.
+   // Interval adapters retain their exact nominal anchors and arity.
+   const gate=(z,face)=>fittedJambs?
+     add(c.x,c.z-c.d*(face.lo+face.hi)/2,face.hi-face.lo):add(c.x,z)
+   if(c.rear)c.backGates=[gate(c.z-c.d*2.45,c.rearCab),gate(c.b.rearGround.z,c.rearContact)]
+   c.lower=gate(c.z,c.frontContact);c.upper=gate(c.z,c.frontContact)
+   c.lower.lo=datum+Math.min(...c.levels.map(f=>f.y))-.2
+   c.upper.top=datum+Math.max(...c.levels.map(f=>f.y))+3.5
+   syncGates(c,datum)
+ }
+ // Detached builds may fail. Only the accepted parent may switch the live
+ // datum and gates. All owner solids are already indexed before acceptance.
+ function prepareBind(add,y){
+  const bindings=cars.map(c=>{
+   const copy={...c}
+   bindCar(copy,add,y)
+   return copy
+  })
+  return ()=>{
+   base=y
+   cars.forEach((c,i)=>{
+    const q=bindings[i]
+    if(c.rear)c.backGates=q.backGates
+    c.lower=q.lower;c.upper=q.upper
+    syncGates(c)
+   })
   }
  }
  let active=null,panel=null,offMode=null,prefix='',until=0
@@ -183,7 +276,7 @@ export function installLifts({G=localGame,T,root,wall,box,zone,plaque,inset=0,br
  }
  function go(f){
   const c=active
-  if(!c||c.target||c.landing===f||!available())return
+  if(!c||c.target||c.landing===f||!passable(c)||c.y!==c.landing.y||!available())return
   c.target=f;c.riding=true;hide()
  }
  function key(e){
@@ -283,22 +376,32 @@ export function installLifts({G=localGame,T,root,wall,box,zone,plaque,inset=0,br
    const dx=Math.abs(x-c.x),depth=(c.z-z)*c.d
    const near=inside&&dx<1.48&&depth> -2.4&&(depth<2.5||c.rear&&depth<4.9&&Math.abs(y-c.rear.y)<1.1)&&(c.b.stacks==null||c.b.stacks===stacks)
    const within=near&&dx<1.32&&depth>.32&&depth<2.43
+   // depth increases into the car. Draw applies inset along local +Z,
+   // with signed panel offsets included in the swept bounds.
+   const shape=G.player?.shape??localGame.player?.shape
+   const clearance=Math.max(.4,shape?.r||0)+.0175
+   const occupied=inside&&c.protectClosing&&c.open>0&&c.y===c.landing.y&&
+     (c.b.stacks==null||c.b.stacks===stacks)&&y<c.y+2.56&&
+     y+Math.max(1.65,shape?.h||0)>c.y-.2&&
+     (inSweep(c.frontSweep,dx,depth,clearance)||c.rear&&c.rear===c.landing&&
+       inSweep(c.rearSweep,dx,depth,clearance))
+   // A selection may race a step back through the open doorway. Cancel
+   // on any closing step while still at the original landing.
+   if(occupied&&c.riding){c.riding=false;c.target=null}
    // Boarding needs clear space. Once moving, the entire cabin carries its rider,
    // including the edge beside the closed gate and the rear handrail.
-   const aboard=c.open>.93?within:near&&dx<1.38&&depth>0&&depth<2.43
+   const aboard=passable(c)?within:near&&dx<1.38&&depth>0&&depth<2.43
    if(c.riding&&(!aboard||Math.abs(y-c.y)>2.5)){
     c.riding=false
     if(c.y===c.landing.y)c.target=null
    }
    const here=near&&c.levels.find(f=>Math.abs(y-f.y)<1.1)
    if(!c.target&&here&&here!==c.landing)c.target=here
-   const open=(!c.target&&here===c.landing)||(!c.riding&&depth>-.5&&near&&here===c.landing)
+   const open=occupied||(!c.target&&here===c.landing)||(!c.riding&&depth>-.5&&near&&here===c.landing)
    const next=Math.min(1,Math.max(0,c.open+(open?1:-1)*dt*1.95))
    if(next!==c.open){
     c.open=next;dirty=true
-    if(c.backGates)for(const gate of c.backGates)gate.top=next>.93&&c.landing===c.rear?base+c.rear.y-.2:c.upper.top
-    c.lower.top=next>.93?base+c.landing.y-.2:c.upper.top
-    c.upper.lo=next>.93?base+c.landing.y+2.56:c.upper.top+1
+    syncGates(c)
    }
    if(c.target&&c.open===0){
     const delta=c.target.y-c.y,step=Math.sign(delta)*Math.min(Math.abs(delta),dt*(c.b.speed??2.25))
@@ -326,14 +429,21 @@ export function installLifts({G=localGame,T,root,wall,box,zone,plaque,inset=0,br
     }
     else if(here&&dx<1.1){
      if(c.target)hint='Lift called'
-     else if(c.open<=.93)hint='Doors opening'
-     else if(within&&depth>.48)menu=c
+     else if(!passable(c))hint='Doors opening'
+     else if(within&&depth>.48&&!occupied)menu=c
      else hint='Step inside to choose a floor'
     }
    }
   }
   if(dirty)draw()
   if(menu)show(menu);else status(hint)
+ }
+ // Scalar state only. No live gate, old store, mesh or plan references.
+ function singleTrip(){
+  if(cars.length!==1)return
+  const [c]=cars
+  return {from:c.landing.id,to:c.target?.id,y:c.y,riding:c.riding,
+    open:c.open,protectClosing:c.protectClosing}
  }
  function ridingFrom(x,z){
   return cars.find(c=>c.riding&&Math.abs(x-c.x)<1.38&&(c.z-z)*c.d>0&&(c.z-z)*c.d<2.43)?.landing
@@ -346,7 +456,7 @@ export function installLifts({G=localGame,T,root,wall,box,zone,plaque,inset=0,br
    // block crossing, and a moving empty car never picks up a passenger.
    if(feet!=null&&!c.riding){
     const gap=Math.abs(feet-c.y)
-    if(c.target||gap>=1.1||(c.open<=.93&&gap>.08))continue
+    if(c.target||gap>=1.1||(!passable(c)&&gap>.08))continue
    }
    if(Math.abs(x-c.x)<1.43&&(c.z-z)*c.d>0&&(c.z-z)*c.d<2.53)return c.y
   }
@@ -358,5 +468,46 @@ export function installLifts({G=localGame,T,root,wall,box,zone,plaque,inset=0,br
    mounted:mesh.parent===root,gate:!!(c.lower&&c.upper&&c.lower!==c.upper&&c.lower.lo<=base+f.y&&c.upper.top>=base+f.y+2.5),levels:c.levels.map(level=>level.id)
   })))
  }
- return {bind,tick,surface,stops,ridingFrom,dispose:hide}
+ return {bind,prepareBind,singleTrip,tick,surface,stops,ridingFrom,dispose:hide}
+}
+
+// One per visit owner. Streets builds one detached replacement at a time,
+// then either rejects it or removes the old group before adding the new one.
+// Only the moving unit can be shared. Every mount owns its contacts and UI data.
+export function liftMounts(){
+ let current,pending
+ function stage(next,accept,release){
+  const {parent,store,root,unit}=next
+  if(pending)throw new Error('Concurrent lift replacement')
+  pending=next
+  function attach(){
+   parent.removeEventListener('added',attach)
+   if(pending!==next||parent.userData.climb!==store)return
+   pending=undefined
+   if(unit.rig.parent!==root)root.add(unit.rig)
+   accept()
+   current=next
+   accept=null
+  }
+  function remove(){
+   parent.removeEventListener('added',attach)
+   parent.removeEventListener('removed',remove)
+   if(pending===next)pending=undefined
+   const owned=current===next
+   if(owned)current=undefined
+   if(unit.rig.parent===root){
+    if(pending?.unit===unit)unit.rig.removeFromParent()
+    else{
+     unit.lift.dispose()
+     // Streets disposes InstancedMesh itself after this callback.
+     unit.rig.traverse(m=>{if(m.isInstancedMesh){m.geometry.dispose();m.material.dispose()}})
+    }
+   }
+   release(owned)
+  }
+  parent.addEventListener('removed',remove)
+  parent.addEventListener('added',attach)
+  if(parent.parent)attach()
+ }
+ return {get current(){return current},has:parent=>pending?.parent===parent||current?.parent===parent,stage}
 }

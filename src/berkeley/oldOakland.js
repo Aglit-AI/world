@@ -4,6 +4,7 @@
 // https://www.old-oakland.com/ and https://www.bdearch.com/old-oakland
 // https://www.old-oakland.com/visit and https://localwiki.org/oakland/Victorian_Row
 // Dimensions between surveyed returns are estimates. No photo textures.
+import {preserved} from './handmade.js';
 const ivory='#f2e4cd',shade='#ad9279',iron='#343638',glass='#30404b',warm='#86604c';
 const c=.895,s=.446;
 export function oldOakland(data,frame,key){
@@ -17,7 +18,7 @@ export function oldOakland(data,frame,key){
   ];
   let count=0;
   for(const part of data.cells.values())for(const h of part.houses){
-    if(h.campusArt||h.model||h.authored||h.part||h.lift||h.rim.length!==1||
+    if(preserved(h)||h.campusArt||h.model||h.authored||h.part||h.lift||h.rim.length!==1||
        Math.hypot(h.x-x,h.z-z)>52)continue;
     const r=h.rim[0];
     for(const [left,right,b,height,colour,style] of rows){

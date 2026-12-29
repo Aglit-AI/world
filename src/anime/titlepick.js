@@ -2,7 +2,7 @@
 import { t, htmlText } from '../i18n.js';
 import { OrthographicCamera, Color } from 'three';
 import { tryOn } from '../wardrobe/state.js';
-import { designer } from '../wardrobe/designer.js';
+import { designer, startingHero } from '../wardrobe/designer.js';
 import { randomName } from '../wardrobe/random.js';
 import { G, on, getBootSave, heightAt } from '../core.js';
 import { account } from '../account.js';
@@ -134,8 +134,9 @@ function readSave() {
   const id = p?.members?.[p.active | 0] || p?.members?.[0];
   if (HERO_IDS.includes(id)) S.last = { id, name: cleanName(p.heroes?.[id]?.name || '') };
   // Rechecking the account or loading the renderer must not reroll a preview.
-  S.id ??= S.last?.id || HERO_IDS[Math.floor(Math.random() * HERO_IDS.length)];
-  studio?.start(S.id, p?.heroes?.[S.id]?.look);
+  S.id ??= S.last?.id || startingHero();
+  // Default the title shuffle independently of the saved character's appearance.
+  studio?.start(S.id, p?.heroes?.[S.id]?.look, 'male');
 }
 on('mode:changed', (e) => { if (e && e.mode === 'title') S.checked = false; });
 on('boot:ready', () => { S.checked = false; });
@@ -187,7 +188,10 @@ export function update(dt, cast) {
     const x=c.x+.42,z=c.z+.2;
     const hero={x,y:c.y??heightAt(x,z),z};
     const yaw=Math.atan2(G.cam.fx,G.cam.fz)+Math.PI;
+    const meter=G.sys.guestFrameCosts;
+    const started=meter?.timingArrivals?performance.now():0;
     starter.draw(dt,G.three.scene,camera,{yaw},hero,show&&!studio.editing&&cast.length>0);
+    if(meter?.timingArrivals)meter.castPet=performance.now()-started;
   }
   const hideName = account.state === 'in' || account.state === 'checking' || account.waiting;
   if (identity.hidden !== hideName) {

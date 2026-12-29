@@ -1,5 +1,15 @@
 # World catalogue and nearby populations
 
+## Amazon surveys
+
+Run `python3 tools/life/tiputini.py PRIVATE_CACHE` from the World root with an empty private directory for a fresh sample. Reuse that directory only to resume the same collection. The two radii around the approximate Puma plot centre are nested. The 5 km Tiputini sample is included in the 40 km Yasuní sample. Both are observations around a point, not park boundaries, native ranges or counts of individuals. The live picker preserves the finer record and gives wider reports a lower weight.
+
+The December 29, 2026 snapshot combines [iNaturalist research-grade species counts](https://api.inaturalist.org/v1/observations/species_counts?lat=-0.625&lng=-76.161&radius=40&quality_grade=research&rank=species) and [GBIF CC0 present records](https://www.gbif.org/occurrence/search?country=EC&license=CC0_1_0) from 1990–2026 within inscribed polygons. Sources can overlap. Use the larger count, never their sum. Single reports remain possible encounters, not estimates of prevalence. Only unique matches by kingdom and scientific name with a supported shape are eligible. Ecuadorian plant growth forms use the Kew catalogue where family and name agree. Keep the public data aggregated. Survey rows append English and Spanish labels and separate iNaturalist and GBIF counts after growth form. The reverse lookup addresses those rows by survey key and zero-based position. Regenerate it with the pages.
+
+Art references include [WDC on the boto](https://us.whales.org/whales-dolphins/species-guide/amazon-river-dolphin/) and [tucuxi](https://us.whales.org/whales-dolphins/species-guide/tucuxi/), [Smithsonian on arapaima](https://nationalzoo.si.edu/animals/arapaima), and [Animal Diversity Web on scarlet macaws](https://animaldiversity.org/accounts/Ara_macao/). Dimensions describe representative models. Other taxa share procedural family and class illustrations.
+
+## Global catalogue
+
 The reference uses [Bánki et al., Catalogue of Life 2026 Base](https://doi.org/10.48580/dgzzv), edition 317052, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The client uses accepted names and classification, plus selected English and Spanish names. The authoring database retains source distributions, including broad labels and records below species rank. Coarse or ambiguous distributions never place an animal or locate a plant on their own.
 
 World compiles at most 1,200 names into each gzip-compressed JSON page. The lexical index and a single matching page support scientific prefix lookup. A shape key selects an existing procedural family or class. It indicates a possible illustration. It does not establish measured size, life status, a local population or an independently reviewed model. Plant growth forms come from the existing inventory, a unanimous genus rule or selected family defaults. [North Carolina Extension](https://plants.ces.ncsu.edu/plants/magnolia-grandiflora/) identifies southern magnolia as an evergreen tree.

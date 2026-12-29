@@ -27,7 +27,8 @@ const task=rows.find(t=>t.id===arg);
 // claiming or releasing a route. It never creates a lease or contacts a server.
 async function audit(){
   const {detailedAreas}=await import('../src/berkeley/detailedAreas.js');
-  const {popularAreas}=await import('../src/berkeley/popularAreas.js');
+  const {popularEpicenters}=await import('../src/berkeley/atlas.js?epicenters');
+  const {stops}=await popularEpicenters();
   const authored=rows.filter(r=>r.status==='Authored · map checked');
   const review=rows.filter(r=>r.status.includes('review'));
   const queued=rows.filter(r=>r.status==='Queued');
@@ -65,9 +66,8 @@ async function audit(){
     return 12742000*Math.asin(Math.min(1,Math.sqrt(a)));
   }
   const pins=new Map();
-  for(const [lat,lon,name] of popularAreas){
-    const key=lat+','+lon;
-    if(!pins.has(key))pins.set(key,{lat,lon,name});
+  for(const {areaId,loc:[lat,lon],name} of stops){
+    pins.set(areaId,{lat,lon,name});
   }
   const untracked=[];
   let inCheckedRings=0,inOtherRings=0,nearReviewStart=0,nearOtherStart=0;
@@ -162,6 +162,30 @@ function artistBriefs(){
 
 if(op==='artist-queue'||op==='artist-lore'||op==='artist-hints'){
   artistBriefs();
+}else if(op==='epicenters'){
+  // Read-only inventory. Never claim, dispatch or overwrite a held plan.
+  const {popularEpicenters}=await import('../src/berkeley/atlas.js?epicenters');
+  const {visitTiles}=await import('../src/berkeley/visitIndex.js');
+  const {canonical}=await import('../src/berkeley/popularRegistry.js');
+  const {before,stops,ids,omitted,merged}=await popularEpicenters();
+  const modules=[...new Set(Object.values(visitTiles).flat())].sort();
+  const unresolved=modules.filter(f=>!ids.has(canonical(f.split('_')[0])));
+  const anchors=stops.map(({areaId,name,loc,look,yaw,view,mall,buildingId,artId,exhibitId})=>({
+    areaId,label:name,loc,look,yaw,pitch:view?.pitch,underground:mall?.id,buildingId,artId,exhibitId
+  }));
+  const counts={before,after:anchors.length,modules:modules.length,unresolved:unresolved.length,
+    merged:merged.length,omitted:omitted.length,underground:anchors.filter(p=>p.underground).length};
+  if(arg==='summary')out(counts);
+  else if(arg==='radius'){
+    const [lat,lon,metres]=(token||'').split(',').map(Number);
+    if(![lat,lon,metres].every(Number.isFinite)||Math.abs(lat)>90||Math.abs(lon)>180||metres<0)
+      throw Error('Use epicenters radius lat,lon,metres');
+    const rad=Math.PI/180;
+    out(anchors.filter(({loc:[a,b]})=>{
+      const h=Math.sin((lat-a)*rad/2)**2+Math.cos(a*rad)*Math.cos(lat*rad)*Math.sin((lon-b)*rad/2)**2;
+      return 12742000*Math.asin(Math.min(1,Math.sqrt(h)))<=metres;
+    }));
+  }else out({counts,anchors,unresolved,omitted,merged});
 }else if(op==='audit'){
   await audit();
 }else if(op==='status'){

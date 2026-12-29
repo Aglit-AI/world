@@ -5,6 +5,8 @@
 // Draft metres. The park corner is (0,0), +x runs SW and +z NW.
 import {ShapeUtils,Vector2} from 'three'
 import {G} from '../../core.js'
+import {bindVisitSlab} from '../terrain.js'
+import {defaultLiftBanks} from '../../submaps/liftReview.js'
 import {installLifts} from '../libraryLifts.js'
 import {addBench} from '../../benches.js'
 import {LANTERN} from '../../anime/look/palette.js'
@@ -14,7 +16,7 @@ const id='Q1956181',name='Tokyo Metropolitan Theatre',head=3.5
 const stone='#c7c3b8',metal='#455560',silver='#a6afb0',oak='#a8522b'
 const seats=[[13,2,2.78,.56],[17,2,2.78,.56],[15,30,2.78,.56]]
 const room=(id,name,x,z,w,d)=>({id,name,x,z,w,d,kind:'hall',estimated:true})
-// map-ref: Q1956181 • July 2025 visitor sheets, public rooms only.
+// map-ref: Q1956181 • July 2025 visitor sheets, public plans plus production wings.
 // /facilities/floor_map/, /accessibility/barrierfree/ and /rent/pdf/
 // ph-200-1..3, ch_1_200, te_a, tw_a. Seating is a reduced, walkable
 // arrangement. Escalator paths use steps. Dimensions are not surveyed.
@@ -23,7 +25,7 @@ const room=(id,name,x,z,w,d)=>({id,name,x,z,w,d,kind:'hall',estimated:true})
 // https://www.geigeki.jp/wp-content/uploads/2025/06/シアターアートショップ.jpg
 // https://www.geigeki.jp/wp-content/uploads/2025/06/cafedemomo.jpg
 // The guide locates the uses. Bay limits, open trading passages, furniture
-// and fixture positions are estimates. No street or staff door inferred.
+// and fixture positions are estimates. No additional street opening.
 const park={mid:6,span:5}
 const parkStart=park.mid-park.span/2,parkEnd=park.mid+park.span/2
 const shopFront={axis:'x',fixed:33,a:0,b:10,lo:7.3,hi:9.6}
@@ -31,7 +33,7 @@ const cafeFront={axis:'z',fixed:33,a:22,b:30,lo:25,hi:27}
 const frontages=[shopFront,cafeFront]
 // https://www.geigeki.jp/rent/pdf/gallery1_drawing.pdf
 // https://www.geigeki.jp/rent/pdf/gallery2_drawing.pdf
-// Public pairs on the long faces. No access to storage or dressing rooms.
+// Public pairs on the long faces. Production rooms use the stage-side circulation.
 const exhibitionDoors=[
   {x:68,z:8.97,turn:-Math.PI/2,glass:false},
   {x:68,z:24.03,turn:-Math.PI/2,glass:false},
@@ -42,7 +44,9 @@ const exhibitionDoors=[
 // Two outer panels remain parked in the central-pair entry configuration.
 const loungeSeats=[7,8.9,10.8,12.7,14.6]
 const playEntry={x:40,z:20,turn:-Math.PI/2,foyer:true}
+const production=['B4','B3','B2','B1','1','2','3','4','5','6','7','8','9','10']
 const banks=[
+  ['production',108.6,19,1,production],
   ['studio',35,14,1,['B2','B1','1']],
   ['atrium',17,37,-1,['1','2','5']],
   ['concert',46,5,1,['5','7','8','9']]
@@ -56,6 +60,7 @@ const links=[
   ['5','7',46,12,60,12,3],
   ['7','8',49,20,57,20,3]
 ]
+const insideCut=(x,z,[a,b,w,d])=>x>a&&x<a+w&&z>b&&z<b+d
 const inRect=(x,z,[a,b,w,d])=>x>=a&&x<=a+w&&z>=b&&z<=b+d
 const covers=(r,x,z)=>inRect(x,z,[r.x,r.z,r.w,r.d])
 const mainHall=[60,5,34,30],playhouse=[56,5,35,30]
@@ -63,7 +68,7 @@ function theatrePlans(){
   const plans=[]
   const add=(code,y,areas)=>{
     const rooms=areas.map(([title,...r],i)=>room(code+'-'+i,title,...r))
-    const f={building:id,revision:code==='2'?7:code==='5'?6:code==='1'?4:2,id:code,y,rooms,floorLabel:code+'F',estimated:true,
+    const f={building:id,revision:9,id:code,y,rooms,floorLabel:code+'F',estimated:true,
       trainingEligible:false,doors:[],features:[],footprints:[],furniture:[],cuts:[],screens:[]}
     plans.push(f)
     return f
@@ -73,10 +78,10 @@ function theatrePlans(){
     ['Theatre West',40,21,32,17]])
   const g=add('1',0,[['Atrium',0,0,33,33],['',0,33,22,7],['Café',22,33,8,7],['',30,33,10,7],
     ['Theatre Art Shop',33,0,7,10],['',33,10,7,23]])
-  g.features.push({kind:'entrance',id:'east',x:park.mid,z:0,name:''},
-    {kind:'entrance',id:'north',x:0,z:park.mid,name:''},
+  g.features.push({kind:'entrance',id:id+'-park',x:park.mid,z:.24,name:'East entrance',publicEntry:true,outdoors:true},
+    {kind:'entrance',id:id+'-north',x:.24,z:park.mid,name:'North entrance',publicEntry:true,outdoors:true},
     {kind:'counter',id:'tickets',x:11,z:24,name:'Box Office'})
-  g.doors.push([park.mid,0,park.span,0],[0,park.mid,0,park.span])
+  g.doors.push([park.mid,.24,park.span,0],[.24,park.mid,0,park.span])
   for(const {axis,fixed,lo,hi} of frontages){
     const mid=(lo+hi)/2
     g.doors.push(axis==='x'?[fixed,mid,0,hi-lo]:[mid,fixed,hi-lo,0])
@@ -84,16 +89,82 @@ function theatrePlans(){
   g.furniture.push(...seats,[11,24,6.6,8])
   const p=add('2',6,[['',32,0,8,40],['',0,32,32,8],['',8,27,4,5],
     ['Playhouse Foyer',40,0,16,40],['Playhouse',...playhouse]])
-  const balcony=add('3',10,[['Playhouse',54,1,12,38]])
+  const balcony=add('3',9.75,[['Playhouse',54,1,12,38]])
   const exhibition=add('5',16,[['',12,32,20,8],['',32,24,8,16],
     ['Concert Hall',40,1,28,25],['',40,26,28,14],
     ['Gallery 1',68,5,17.14,23],['Gallery 2',68,30,15.71,9],
     ['',68,1,17.14,4],['',68,28,17.14,2],['',83.71,30,1.43,9],
     ['',85.14,1,16.86,38],['Symphony Space',68,-7,17,8]])
-  const meeting=add('6',20,[['Meeting Rooms 5–7',98,5,7,30]])
+  const meeting=add('6',19.5,[['Meeting Rooms 5–7',98,5,7,30]])
   const c=add('7',23,[['',42,1,18,39],['Concert Hall',...mainHall]])
   const middle=add('8',27,[['',42,1,18,39],['Concert Hall',60,6,8,28]])
   const high=add('9',31,[['',42,1,18,39],['Concert Hall',60,7,6,26]])
+  // Rear wing. Envelope fit and circulation inferred. Dressing-room
+  // areas from the Aug 2025 Playhouse hire schedule, page 1.
+  // https://www.geigeki.jp/rent/playhouse/pdf/ph_price.pdf
+  add('B4',-17.5,[])
+  add('B3',-13.5,[])
+  add('4',12.875,[])
+  add('10',34.15,[])
+  plans.sort((a,b)=>a.y-b.y)
+  const sets={
+    B4:['Electrical plant','Pump room','Water services','Maintenance'],
+    B3:['Parking','Parking equipment','Ventilation','Stores'],
+    B2:['Rehearsal L','Rehearsal M1','Rehearsal M2','Rehearsal M3','Rehearsal S1','Rehearsal S2'],
+    B1:['East 1','East 2','East 3','East 4','West 1','West 2','West 3','West 4'].map(s=>'Dressing room '+s),
+    1:['Stage door office','Staff room','Security','Receiving','Scenery store','Workshop'],
+    2:Array.from({length:7},(_,i)=>'Dressing room '+(i+1)),
+    3:['Dressing room 8','Dressing room 9','Dressing room 10','Dressing room 11'],
+    4:['Fly gallery control','Lighting store','Sound workshop','Costumes','Laundry'],
+    5:['Meeting room 1','Meeting room 2','Meeting room 3','Meeting room 4','Childcare','Gallery store'],
+    6:['Conference office','Equipment store','Staff kitchen','Administration'],
+    7:['Conductor','Dressing room A','Dressing room B','Dressing room C','Dressing room D','Instrument store'],
+    8:['Music library','Wardrobe','Sound control','Lighting control'],
+    9:['Follow spots','Technical office','Rigging store','Projection'],
+    10:['Lift machinery','Air handling','Electrical switchroom','Roof maintenance']
+  }
+  const passages={
+    B2:[[60,15,4]],B1:[[72,3,3],[72,34,3]],1:[[40,18,4]],
+    2:[[91,31.6,3.2]],3:[[66,1,3]],5:[[102,31,3]],6:[[105,23,4]],
+    7:[[94,31.6,3.2]],8:[[60,36,3]],9:[[60,36,3]]
+  }
+  for(const f of plans){
+    f.support=[]
+    f.bridges=[]
+    const include=(label,x,z,w,d)=>{
+      const q=room(f.id+'-wing-'+f.rooms.length,label,x,z,w,d)
+      q.wing=true
+      f.rooms.push(q)
+      return q
+    }
+    include('Stage lift lobby',106,1,6,8)
+    const wc=include('Staff washroom',106,9,3,4)
+    include('',109,9,3,4)
+    include('',106,13,6,26)
+    f.features.push({id:'crew-wc-'+f.id,kind:'restroom',name:wc.name,x:108,z:11,to:[]})
+    for(const z of [9,13])screen(f,'z',z,106,109,[])
+    screen(f,'x',109,9,13,[[10.13,11.87]])
+    for(const [x,z,d] of passages[f.id]||[]){
+      const q=include('',x,z,106-x,d)
+      f.bridges.push(q)
+      for(const a of [x,106])f.doors.push([a,z+d/2,0,d])
+    }
+    const labels=sets[f.id]
+    const weights=f.id==='2'?[60.1,24.5,20.3,22.7,19.9,17.4,30.9]:
+      f.id==='3'?[84.9,39.4,42.2,60.6]:labels.map(()=>1)
+    const total=weights.reduce((a,b)=>a+b,0)
+    const depth=['2','3'].includes(f.id)?total/38:f.id==='B2'?17:10
+    let z=1
+    for(let i=0;i<labels.length;i++){
+      const end=i+1===labels.length?39:z+38*weights[i]/total
+      const q=include(labels[i],112,z,depth,end-z)
+      f.support.push(q)
+      const mid=(z+end)/2
+      screen(f,'x',112,z,end,[[mid-.94,mid+.94]])
+      if(i)screen(f,'z',z,112,112+depth,[])
+      z=end
+    }
+  }
   for(const [key,x,z,liftDir,levels] of banks)for(const code of levels){
     const f=plans.find(f=>f.id===code)
     f.features.push({id:key,kind:'lift',name:'Lift',x,z,liftDir,shaftClear:true,
@@ -171,7 +242,7 @@ function buildRooms({plans,slab,contact,wall,piece,at}){
     contact(x,z,w,d,y,y+h)
   }
   const circulation=buildCirculation(plans,{slab,wall,covered:(_,r)=>r.kind==='hall'})
-  const contours={B2:3.8,B1:5.34,'2':9.8,'3':5.7,'5':6.8,'6':3.8,'7':14.7,'8':3.8,'9':6.7}
+  const contours={B4:3.8,B3:3.8,1:5.8,4:2.925,10:3.4,B2:3.8,B1:5.34,'2':9.8,'3':5.7,'5':6.8,'6':3.3,'7':14.7,'8':3.8,'9':6.7}
   function panel(f,axis,fixed,a,b,h,tint,mark=true){
     if(b-a<.01)return
     const x=axis==='x'?fixed:(a+b)/2,z=axis==='x'?(a+b)/2:fixed
@@ -184,16 +255,63 @@ function buildRooms({plans,slab,contact,wall,piece,at}){
     const y=f.y,H=contours[f.id]
     const pieces=f.cuts.reduce(cut,f.rooms.map(r=>[r.x,r.z,r.w,r.d]))
     for(const [x,z,w,d] of pieces){
-      if(f.id!=='1')box(x+w/2,y-.1,z+d/2,w,.2,d,f.id==='B1'?'#a66145':
+      if(f.id!=='1'||x>=40)box(x+w/2,y-.1,z+d/2,w,.2,d,f.id==='B1'?'#a66145':
         f.id==='5'?(x===68&&(z===5||z===30)?'#eae6da':'#dfd8c7'):f.id==='2'?stone:'#966343')
-      // Short transverse strips track the small shear of the original way.
-      const n=Math.ceil(Math.min(w,d)/2)
-      for(let j=0;j<n;j++){
-        const u=w>=d?w:w/n,v=w>=d?d/n:d
-        contact(x+(w>=d?w/2:u*(j+.5)),z+(w>=d?v*(j+.5):d/2),u,v,y-.2,y,'roof')
+      contact(x+w/2,z+d/2,w,d,y-.2,y,'roof',true)
+    }
+    const ceiling=({B4:3.8,B3:3.8,B2:3.8,B1:5.3,1:5.8,2:3.55,3:2.925,4:2.925,5:3.3,6:3.3,7:3.8,8:3.8,9:3.05,10:3.4})[f.id]
+    const fit=(x,z,w,d,h,tint)=>{
+      board(x,y,z,w,h,d,tint)
+      f.furniture.push([x,z,w,d])
+    }
+    for(const r of f.rooms.filter(q=>q.wing)){
+      const m=r.z+r.d/2
+      // Ceiling below next slab, never across lift shaft.
+      for(const [x,z,w,d] of f.cuts.reduce(cut,[[r.x,r.z,r.w,r.d]])){
+        box(x+w/2,y+ceiling-.055,z+d/2,w,.11,d,'#d9d4ca')
+        contact(x+w/2,z+d/2,w,d,y+ceiling-.11,y+ceiling,'roof',true)
+      }
+      if(r.x===106||r.x===109){
+        for(let z=3;z<39;z+=4)if(z>=r.z&&z<r.z+r.d&&r.x+r.w>110)emit(110.8,y+ceiling-.16,z,.34,.08,1.62,'worklight')
+      }else if(r.x<106){
+        for(let x=r.x+1.5;x<105;x+=5)emit(x,y+ceiling-.16,m,1.18,.075,.32,'worklight')
       }
     }
-    if(f.id==='1')continue
+    for(const q of f.support){
+      const mid=q.z+q.d/2,back=q.x+q.w
+      const dress=/Dressing|Conductor|Costume|Wardrobe/.test(q.name)
+      const tech=/store|plant|maintenance|equipment|handling|services|machinery|switchroom|Ventilation|Receiving|Pump|Stores|Laundry/i.test(q.name)
+      emit(q.x+q.w/2,y+ceiling-.17,mid,1.62,.09,.42,'worklight')
+      if(q.name==='Parking'){
+        for(const dz of [-3,0,3])box(back-3,y+.006,mid+dz,5.5,.012,.09,stone)
+        fit(back-.6,mid,.6,.6,ceiling-.12,metal)
+      }else if(tech){
+        for(const z of [mid-1.22,mid+1.22]){
+          fit(back-.86,z,1.32,1.86,1.94,metal)
+          for(let j=0;j<5;j++)box(back-1.55,y+.28+j*.34,z,.07,.15,1.6,j===4?'#bf8141':silver)
+        }
+      }else{
+        const rehearsal=q.name.startsWith('Rehearsal')
+        const count=Math.max(1,Math.floor((q.d-.55)/2.25))
+        for(let j=0;j<count;j++){
+          const z=mid+(j-(count-1)/2)*2.25
+          fit(back-.55,z,.82,1.96,.78,oak)
+          box(back-.55,y+.8,z,.93,.05,2.04,'#dcb98a')
+          box(back-.13,y+1.51,z,.08,1.21,1.9,metal)
+          box(back-.186,y+1.51,z,.04,1.08,1.77,dress||rehearsal?'#a9bcc0':'#375066')
+          if(dress)for(const side of [-1,1])for(let j=0;j<4;j++)
+            emit(back-.235,y+1.09+j*.27,z+side*.83,.08,.108,.108,'mirror')
+          fit(back-1.86,z,.55,.66,.48,metal)
+          box(back-1.86,y+.485,z,.57,.68*.075,.68,'#8c3431')
+          chairs.push([back-1.86,y,z,1,q])
+        }
+        if(rehearsal)for(let i=0;i<3;i++){
+          const x=back-5-i*2.5
+          fit(x,mid,.44,.58,1.08,metal)
+          box(x,y+1.19,mid,.095,.35,.66,'#28282a')
+        }
+      }
+    }
     if(f.id==='B2'){
       // The cut B1 deck is also the ceiling over the parking approach.
       for(const z of [8,12,16,20,24,28,32])
@@ -203,6 +321,7 @@ function buildRooms({plans,slab,contact,wall,piece,at}){
     // Subtract adjacent rooms from each perimeter. Leave the atrium,
     // balcony fronts and upper flight arrivals open.
     for(const r of f.rooms){
+      if(f.id==='1'&&!r.wing)continue
       for(const axis of ['x','z'])for(const sign of [-1,1]){
         const along=axis==='x',a=along?r.z:r.x,b=a+(along?r.d:r.w)
         const fixed=(along?r.x:r.z)+(sign>0?(along?r.w:r.d):0)
@@ -222,8 +341,13 @@ function buildRooms({plans,slab,contact,wall,piece,at}){
           const start=cuts[j-1],end=cuts[j],m=(start+end)/2,k=fixed+sign*.01
           if(end-start<.01||f.rooms.some(q=>covers(q,along?k:m,along?m:k)))continue
           if(links.some(([,to,,,u,v,w])=>to===f.id&&(along?u:v)===fixed&&Math.abs(m-(along?v:u))<w/2))continue
+          if(r.wing){
+            if(f.id==='1'&&along&&fixed===40)continue
+            panel(f,axis,fixed,start,end,ceiling-.11,stone)
+            continue
+          }
           if(f.id==='2'&&((along&&fixed<=32)||(!along&&fixed<=32&&m<40)||(!along&&fixed===40&&m<40)))continue
-          if(f.id==='5'&&along&&fixed===102){panel(f,axis,fixed,start,end,3.79,stone);continue}
+          if(f.id==='5'&&along&&fixed===102){panel(f,axis,fixed,start,end,3.3,stone);continue}
           if(f.id==='5'&&((along&&fixed<=32)||(!along&&m<40))){
             if(fixed!==40)panel(f,axis,fixed,start,end,1.05,metal)
             continue
@@ -233,6 +357,10 @@ function buildRooms({plans,slab,contact,wall,piece,at}){
             else if(f.id==='3'&&along&&fixed===54)panel(f,axis,fixed,start,end,1.1,oak)
             continue
           }
+          if(f.id==='5'&&((along&&fixed>98)||(!along&&m>98))){
+            panel(f,axis,fixed,start,end,3.3,stone)
+            continue
+          }
           const dark=f.id==='B1'&&r.x>=40||f.id==='2'&&r.x>=56
           panel(f,axis,fixed,start,end,H,dark?'#29232a':stone,false)
         }
@@ -240,7 +368,7 @@ function buildRooms({plans,slab,contact,wall,piece,at}){
     }
     for(const {axis,fixed,a,b,openings} of f.screens){
       let start=a
-      const h=Math.min(H,3.7)
+      const h=fixed>=106||a>=106?ceiling-.11:Math.min(H,3.7)
       for(const [lo,hi] of openings){
         panel(f,axis,fixed,start,lo,h,stone)
         const x=axis==='x'?fixed:(lo+hi)/2,z=axis==='x'?(lo+hi)/2:fixed
@@ -251,12 +379,22 @@ function buildRooms({plans,slab,contact,wall,piece,at}){
       panel(f,axis,fixed,start,b,h,stone)
     }
     for(const {x,z,kind} of f.features)if(kind==='restroom'){
+      if(x===108){
+        fit(106.55,10.14,.77,.54,.44,'#e4e3de')
+        box(106.26,y+.72,10.14,.18,.53,.57,stone)
+        box(106.91,y+1.04,9.16,1.24,.055,.06,silver)
+        fit(106.65,12.34,.92,.68,.81,stone)
+        box(106.65,y+.84,12.34,.96,.06,.72,'#faf8ee')
+        box(106.14,y+1.54,12.34,.05,1,.82,'#a5bec0')
+        emit(106.41,y+2.18,12.34,.28,.08,.83,'crew-wash')
+        continue
+      }
       board(x,y,z+1.55,2.7,.84,.72,stone)
       box(x,y+.86,z+1.55,2.76,.1,.74,'#eeeadd')
       box(x,y+1.6,z+1.86,2.7,1,.045,'#9eb5c2')
       emit(x,y+2.3,z+1.73,2,.08,.14,'vanity')
     }
-    for(const r of f.rooms)if(r.w>=9&&r.d>=8&&r.x<56){
+    for(const r of f.rooms)if(f.id!=='1'&&!r.wing&&r.w>=9&&r.d>=8&&r.x<56){
       for(let x=r.x+4;x<r.x+r.w-1;x+=6)for(let z=r.z+4;z<r.z+r.d-1;z+=6){
         if(f.cuts.some(q=>inRect(x,z,q))||links.some(([from,,a,b,u,v,w])=>from===f.id&&x>=a-w/2&&x<=u+w/2&&z>=b-w/2&&z<=v+w/2))continue
         const ceiling=Math.min(H,3.75)
@@ -323,7 +461,22 @@ function buildRooms({plans,slab,contact,wall,piece,at}){
   for(const [y,x,z,w,d,h,kind] of [[-5.5,60,10.5,12,17,5.25,'east'],
     [-5.5,60,29.5,12,17,5.25,'west'],[6,79,20,12,30,9.6,'play'],[23,82,20,12,30,14,'concert']]){
     const concert=kind==='concert',black='#211f26',face=concert?'#ebbd83':'#3a363c'
-    board(x+w/2-.3,y,z,w-.7,.55,d*.74,face)
+    const plan=plans.find(f=>f.y===y)
+    const stage={x:x+.05,z:z-d*.37,w:w-.7,d:d*.74}
+    plan.stages??=[]
+    plan.stages.push(stage)
+    const side=kind==='east'?-1:1
+    const edge=z+side*d*.37
+    plan.features.push({kind:'activity',id:'stage-'+kind,name:'Stage',x:x+5,z,to:[]})
+    plan.footprints.push({kind:'step',points:[[x+4,edge],[x+6,edge],[x+6,edge+side*.99],[x+4,edge+side*.99]]})
+    for(let i=0;i<3;i++){
+      const h=(i+1)*.1375
+      const t=edge+side*(2.5-i)*.33
+      box(x+5,y+h/2,t,2,h,.33,face)
+      contact(x+5,t,2,.33,y,y+h,'roof')
+    }
+    box(x+w/2-.3,y+.275,z,w-.7,.55,d*.74,face)
+    contact(x+w/2-.3,z,w-.7,d*.74,y,y+.55,'roof')
     for(const s of [-1,1]){
       const half=kind==='west'?4:d*.35
       if(kind!=='east')board(x,y,z+s*(half+1),.65,h-1,2,concert?'#d4a674':black)
@@ -391,7 +544,7 @@ function buildRooms({plans,slab,contact,wall,piece,at}){
       chairs.push([42.6+sign*.68,y2,z,sign])
     }
   }
-  // Counter sides only. No modeled passage into staff areas.
+  // Public counter fronts. Production circulation is stage-side.
   for(const [x,z,d] of [[41.68,32,4],[53.3,26.9,2.5]]){
     fixture(x,z,.8,d,1.02,walnut)
     box(x,y2+1.055,z,.94,.07,d+.08,'#ebd7b6')
@@ -441,6 +594,86 @@ function buildRooms({plans,slab,contact,wall,piece,at}){
   for(let i=0;i<=4;i++)box(69.855+i*3,y5+3.26,34.5,.04,.07,6,silver)
   return {paint,chairs,lights,circulation,contact,at}
 }
+// Keep an occupied moving car across district replacement. Only the car
+// batch and its controller travel. Static walls and gate contacts belong
+// to the new store. The controller uses theatre-relative heights.
+const rides=new WeakMap()
+function createCars(T,plans,x,z,y){
+  const carrier=new T.Group(),parts=[],gates=[]
+  const state={carrier,parts,gates,datum:0}
+  const banks=defaultLiftBanks(plans)
+  let prime=false
+  const stops=new Map(plans.map(f=>[f.id,f.y]))
+  for(const bank of banks){
+    const depth=(bank.z-z)*bank.dir
+    const near=Math.abs(x-bank.xs[0])<1.48&&depth>-.55&&depth<2.5
+    const landing=near&&bank.levels.find(code=>Math.abs(stops.get(code)-y)<1.1)
+    const first=landing||bank.levels.find(code=>code==='1')
+    if(first)bank.levels=[first,...bank.levels.filter(code=>code!==first)]
+    if(landing)prime=true
+  }
+  const game=Object.create(G)
+  Object.defineProperties(game,{
+    mode:{get:()=>prime?'mount':G.mode},
+    time:{get:()=>prime?{dt:.06}:G.time},
+    player:{value:{pos:{set y(value){G.player.pos.y=state.datum+value}},get vel(){return G.player.vel}}}
+  })
+  const api=state.api=installLifts({G:game,T,root:carrier,base:0,plans,liftBanks:banks,
+    wall:(...args)=>parts.push([true,args]),box:(...args)=>parts.push([false,args]),zone:()=>{}})
+  api.bind((x,z)=>{const gate={x,z};gates.push(gate);return gate})
+  // Pose an occupied landing before exposing either the doors or the gates.
+  // At 1.95/s the ninth 60 ms step reaches full travel. No destination set.
+  if(prime)for(let i=0;i<9;i++)api.tick(x,z,y,true)
+  prime=false
+  return state
+}
+function discardCars(state){
+  state.api.dispose()
+  state.carrier.traverse(m=>{
+    m.geometry?.dispose()
+    m.material?.dispose()
+    m.dispose?.()
+  })
+}
+function mountCars(T,plans,root,wall,box,contact,datum,x,z,y){
+  const player=G.player
+  let state=rides.get(player)
+  if(state&&(!state.api.ridingFrom(x,z)||!(Math.abs(state.api.surface(x,z,null,y)-y)<.1))){
+    if(!state.carrier.parent)discardCars(state)
+    rides.delete(player)
+    state=null
+  }
+  state??=createCars(T,plans,x,z,y)
+  if(player)rides.set(player,state)
+  state.datum=datum
+  const {api,carrier,gates,parts}=state
+  for(const [fixed,args] of parts)(fixed?wall:box)(...args)
+  const solids=gates.map(g=>contact(g.x,g.z,1.6,.14,g.lo,g.top,'smooth'))
+  root.add(carrier)
+  return {...api,
+    tick(u,v,feet,inside){
+      if(carrier.parent!==root)return
+      x=u;z=v
+      api.tick(u,v,feet,inside)
+      for(let i=0;i<solids.length;i++){
+        const gate=solids[i]
+        if(!gate)continue
+        gate.lo=datum+gates[i].lo
+        gate.top=datum+gates[i].top
+      }
+    },
+    dispose(){
+      if(carrier.parent!==root)return
+      carrier.removeFromParent()
+      if(rides.get(player)===state){
+        if(api.ridingFrom(x,z)){api.dispose();return}
+        rides.delete(player)
+      }
+      discardCars(state)
+    }
+  }
+}
+
 function attachRooms({T,parent,origin,base,A,B,plans,rooms}){
   const {chairs,paint,at,contact}=rooms
   const root=new T.Group(),[ox,oz]=at(0,0)
@@ -486,6 +719,7 @@ function attachRooms({T,parent,origin,base,A,B,plans,rooms}){
       top:level+(r.name==='Gallery 1'?3.72:3.42)}))
   const foyer=plans.find(f=>f.id==='2')
   volumes.push({x:48,z:20,w:16,t:40,bottom:foyer.y-.2,top:foyer.y+3.9})
+  volumes.push({x:117.5,z:20,w:23,t:38,bottom:-17.7,top:37.55})
   const cover=()=>{if(root.parent===parent)shelter.set(root,volumes)}
   const uncover=()=>shelter.delete(root)
   cover()
@@ -493,7 +727,7 @@ function attachRooms({T,parent,origin,base,A,B,plans,rooms}){
   parent.addEventListener('removed',uncover)
   root.addEventListener('removed',uncover)
   const cube=new T.BoxGeometry()
-  const clear=new T.MeshPhongMaterial({color:0xb3ced3,transparent:true,opacity:.23,depthWrite:false})
+  const clear=new T.MeshPhongMaterial({color:0xb3ced3,side:T.DoubleSide,transparent:true,opacity:.23,depthWrite:false})
   const paneGlass=clear.clone()
   paneGlass.side=T.DoubleSide
   const bronze=new T.MeshStandardMaterial({color:0x342725,roughness:.47})
@@ -601,7 +835,7 @@ function attachRooms({T,parent,origin,base,A,B,plans,rooms}){
     for(const sign of [-1,1]){
       const hinge=new T.Group()
       hinge.name=sign<0?'left':'right'
-      frame.add(hinge)
+      // Attach the moving pair only once both leaves clear the occupant.
       hinge.position.x=sign*.852
       const center=-sign*.426
       if(q.glass){
@@ -624,8 +858,8 @@ function attachRooms({T,parent,origin,base,A,B,plans,rooms}){
       // the top of a pull or ankle-height gap in the horizontal solver.
       // Keep the thin edge at the jamb, not a full-width handle envelope.
       const parts=[
-        {u:center,w:.422,d:.0325,gate:rooms.galleryGate(q.x,q.z,level+.005,2.69)},
-        {u:pull,w:.0175,d:.08,gate:rooms.galleryGate(q.x,q.z,level+.005,2.69)}
+        {u:center,w:.422,d:.0325,gate:null},
+        {u:pull,w:.0175,d:.08,gate:null}
       ]
       pair.push({sign,hinge,parts})
     }
@@ -644,16 +878,20 @@ function attachRooms({T,parent,origin,base,A,B,plans,rooms}){
         const hx=q.x+hinge.position.x*Math.cos(q.turn)
         const hz=q.z-hinge.position.x*Math.sin(q.turn)
         const ox=hx*A.dx+hz*B.dx,oz=hx*A.dz+hz*B.dz
-        for(const {u,w,d,gate} of parts){
+        for(const part of parts){
+          const {u,w,d}=part
           const x=ox+u*ux,z=oz+u*uz
           const half=w*length+d*Math.abs(a*vx+b*vz),depth=d*Math.abs(a*vz-b*vx)
           if(!commit){
             const dx=px-x,dz=pz-z
             if(Math.hypot(Math.max(0,Math.abs(dx*a+dz*b)-half),
               Math.max(0,Math.abs(dz*a-dx*b)-depth))<radius)return false
-          }else if(gate){
-            gate.x=origin.x+root.matrix.elements[12]+x
-            gate.z=origin.z+root.matrix.elements[14]+z
+          }else{
+            const wx=origin.x+root.matrix.elements[12]+x,wz=origin.z+root.matrix.elements[14]+z
+            const gate=part.gate??=rooms.galleryGate(wx,wz,half,depth,a,b,level+.005,2.69)
+            if(!gate)continue
+            gate.x=wx
+            gate.z=wz
             gate.c=a
             gate.s=-b
             gate.hx=half
@@ -663,7 +901,25 @@ function attachRooms({T,parent,origin,base,A,B,plans,rooms}){
       }
       return true
     }
+    let ready=false
+    const mount=()=>{
+      const player=G.player?.pos
+      if(player&&Math.abs(player.y-origin.y-base-level)<2.7){
+        const px=player.x-origin.x-ox,pz=player.z-origin.z-oz
+        const r=Math.max(.4,G.player.shape?.r||0)+.015
+        let selected=-1
+        if(pose(0,false,px,pz,r))selected=0
+        else for(let i=20;i>0;i--)if(pose(swing(i/20),false,px,pz,r)){selected=i/20;break}
+        if(selected<0){rooms.pending.add(q);return false}
+        t=selected
+      }
+      pose(swing(t),true)
+      for(const {hinge} of pair)frame.add(hinge)
+      rooms.pending.delete(q)
+      return ready=true
+    }
     const update=(x,z,y,dt)=>{
+      if(!ready&&!mount())return
       const d=Math.hypot(x-q.x,z-q.z)
       const near=y>=level-1.85&&y<level+2.7
       const goal=near&&d<(t>0?3.8:3.4)?1:0
@@ -681,17 +937,26 @@ function attachRooms({T,parent,origin,base,A,B,plans,rooms}){
       t=next
       pose(end,true)
     }
-    pose(0,true)
+    mount()
     moves.push(update)
   }
   rooms.galleryTick=(x,z,y)=>{for(const update of moves)update(x,z,y,G.time.dt)}
-  const lifts=installLifts({T,root,wall,box,zone:()=>{},base:base+origin.y,plans})
-  lifts.bind((x,z)=>contact(x,z,1.6,.14,-6,36,'smooth'))
-  for(const [x,y,z,sign=1] of chairs){
+  const pos=G.player?.pos,datum=base+origin.y
+  const dx=pos?.x-origin.x-ox,dz=pos?.z-origin.z-oz,det=A.dx*B.dz-A.dz*B.dx
+  const lifts=mountCars(T,plans,root,wall,box,contact,datum,
+    (dx*B.dz-dz*B.dx)/det,(dz*A.dx-dx*A.dz)/det,pos?.y-datum)
+  for(const [x,y,z,sign=1,q] of chairs){
     const [u,v]=at(x,z)
     const m=new T.Matrix4().makeRotationY(A.yaw+sign*Math.PI/2)
     m.scale(new T.Vector3(.68/2.78,.51/.52,1)).setPosition(u,base+y,v)
-    addBench(parent,m,origin)
+    addBench(parent,m,origin,q?{get inside(){
+      const p=G.player?.pos
+      if(!p||Math.abs(p.y-origin.y-base-y)>.62)return false
+      const u=p.x-origin.x-ox,v=p.z-origin.z-oz
+      const det=A.dx*B.dz-A.dz*B.dx
+      const a=(u*B.dz-v*B.dx)/det,b=(v*A.dx-u*A.dz)/det
+      return covers(q,a,b)&&Math.abs(b-z)<.78&&a<=x+.05&&a>=x-1.45
+    }}:undefined)
   }
   const batch=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial({
     roughness:.68,metalness:.04}),paint.length)
@@ -715,6 +980,8 @@ function attachRooms({T,parent,origin,base,A,B,plans,rooms}){
     frame.geometry.dispose()
     rim.geometry.dispose()
     lifts.dispose()
+    batch.geometry.dispose()
+    batch.dispose()
     root.traverse(obj=>obj.material?.dispose())
   })
   return lifts
@@ -748,19 +1015,32 @@ function install(b,r,o,e,w){
   const local=(p,q)=>[((p-ox)*B.dz-(q-oz)*B.dx)/det,((q-oz)*A.dx-(p-ox)*A.dz)/det]
   const sides=[A,B].map((a,i)=>{
     const point=(s,d=0)=>i?at(d,s):at(s,d)
-    const [x,z]=point(park.mid),sign=i?-1:1
+    const [x,z]=point(park.mid,.24),sign=i?-1:1
     const nx=sign*a.dz,nz=-sign*a.dx
     // The two park bays share the same pier layout in facade metres.
     const piers=[2.6,9.5,a.l-1].map(s=>({s,center:point(s,-.65),width:1.1}))
-    return {...a,point,nx,nz,piers,door:{x,z,normal:Math.atan2(nx,nz),width:park.span,primary:!i}}
+    return {...a,point,nx,nz,piers,door:{x,z,normal:Math.atan2(nx,nz),width:park.span,length:park.span,id:id+(i?'-north':'-park'),primary:!i}}
   })
   const door=sides[0].door,plans=theatrePlans()
-  let floor,terrain,origin,circulation,lifts,rooms,leaves=[]
-  // Center the streaming map query on the ground-floor studio-lift door.
+  let floor,terrain,origin,circulation,lifts,rooms,leaves=[],parkPairs=[]
+  // Center the streaming map query between the park and production wing.
   // From the exterior sill its 80 m culling box misses the far galleries.
-  const [mapX,mapZ]=at(banks[0][1],banks[0][2])
+  const [mapX,mapZ]=at(65,20)
+  function safeSlide(side,sign,old,next,p,q,feet,mount=false){
+    if(feet< -1.85||feet>=head)return next
+    const u=p-side.door.x,v=q-side.door.z
+    const dx=sign*(u*side.dx+v*side.dz)
+    const gap=Math.max(0,Math.abs(u*side.nx+v*side.nz)-.055)
+    const rad=Math.max(.4,G.player?.shape?.r||0)+.035
+    if(gap>=rad)return next
+    const reach=Math.sqrt(rad*rad-gap*gap)
+    const lo=(dx-reach-2.5)/2.55,hi=(dx+reach)/2.55
+    if(old<=lo)return Math.min(next,lo)
+    if(old>=hi)return Math.max(next,hi)
+    return mount?(hi<=1?1:lo>=0?0:null):old
+  }
   const feetNow=()=>G.player.pos.y-origin.y-floor
-  const inside=(x,z)=>x>=0&&x<=105&&z>=-7&&z<=40&&(
+  const inside=(x,z)=>x>=0&&x<=129&&z>=-7&&z<=40&&(
     x<=40&&z>=0||plans.some(f=>f.rooms.some(r=>covers(r,x,z))))
   function levelAt(x,z,feet){
     const riding=lifts?.ridingFrom(x,z)
@@ -808,6 +1088,7 @@ function install(b,r,o,e,w){
       const feet=feetNow()
       lifts.tick(x,z,feet,inside(x,z))
       rooms?.galleryTick?.(x,z,feet)
+      for(const mount of parkPairs)mount()
       for(const leaf of leaves){
         if(!leaf.mesh)continue
         const {side,sign,mesh,gate}=leaf
@@ -815,7 +1096,7 @@ function install(b,r,o,e,w){
         // Keep the full opening while occupied, including a jump at the sill.
         const approach=feet>=-1.15&&feet<head?Math.min(1,Math.max(0,(6-d)/2.5)):0
         const target=approach*approach*(3-2*approach)
-        const next=leaf.open+Math.sign(target-leaf.open)*Math.min(Math.abs(target-leaf.open),G.time.dt*3.6)
+        const next=safeSlide(side,sign,leaf.open,leaf.open+Math.sign(target-leaf.open)*Math.min(Math.abs(target-leaf.open),G.time.dt*3.6),p,q,feet)
         if(next===leaf.open)continue
         leaf.open=next
         const [a,c]=side.point(park.mid+sign*(park.span/4+next*(park.span/2+.05)),.24)
@@ -836,9 +1117,18 @@ function install(b,r,o,e,w){
         // The district calls this with only a horizontal position. Never
         // make an overhead slab the ground while walking underneath it.
         const f=levelAt(x,z,feet)
-        if(f&&Math.abs(feet-f.y)<1.15)return floor+f.y
-        if(x<=40&&z<=40&&feet>=-1.15)return floor
-        if(feet<0&&f)return floor+f.y
+        if(f&&Math.abs(feet-f.y)<1.15){
+          if(f.cuts.some(r=>insideCut(x,z,r)))return
+          for(const s of f.stages||[]){
+            if(covers(s,x,z))return floor+f.y+.55
+            const dz=s.z<6&&f.id==='B1'?s.z-z:z-s.z-s.d
+            if(dz>=0&&dz<.99&&Math.abs(x-s.x-4.95)<=1)
+              return floor+f.y+.1375*(3-Math.floor(dz/.33))
+          }
+          return floor+f.y
+        }
+        if(x>=0&&x<=40&&z>=0&&z<=40&&feet>=-1.15&&feet<2.5&&
+          !plans.find(q=>q.id==='1').cuts.some(r=>insideCut(x,z,r)))return floor
         return
       }
       if(x>=-9&&z>=-9&&x<=16&&z<=16)return paving(x,z)
@@ -846,13 +1136,21 @@ function install(b,r,o,e,w){
     mapAt(p,q,feet){
       if(floor==null)return
       feet+=terrain(mapX,mapZ)-floor
-      if(feet< -10.2||feet>34.5)return
+      if(feet< -18.5||feet>37.8)return
       const [x,z]=local(p,q)
       const f=levelAt(x,z,feet)
       if(!f)return
       const room=f.rooms.find(r=>covers(r,x,z))
-      return {name,plans,x,z,id:f.id,planAngle:-A.yaw,circulation,
-        liftStops:lifts?.stops,room:room?.name||name}
+      const visiblePlans=rooms.pending.size?plans.map(level=>{
+        const hidden=[...rooms.pending].filter(q=>level.id===(q.normal!=null?'1':q.foyer?'2':'5'))
+        if(!hidden.length)return level
+        return {...level,doors:level.doors.filter(([a,b])=>!hidden.some(q=>{
+          const [u,v]=q.normal!=null?local(q.x,q.z):[q.x,q.z]
+          return Math.hypot(u-a,v-b)<.01
+        })),features:level.features.filter(p=>!hidden.some(q=>q.id&&p.id===q.id))}
+      }):plans
+      return {name,plans:visiblePlans,x,z,id:f.id,planAngle:-A.yaw,circulation,
+        liftStops:lifts?.stops,room:room?.name||name,building:id}
     },
     roof(host,cap){
       // Leave the corner triangle to the sloping curtain wall. Keep the
@@ -869,12 +1167,37 @@ function install(b,r,o,e,w){
       floor=host.base+.075
       terrain=ground
       origin=offset
-      for(const s of sides)host.doors.push({...s.door,y:floor})
+
       const piece=(x,y,z,w,h,d,c)=>box(...xyz(x,y,z),w,h,d,w>=d?A.yaw:B.yaw+Math.PI/2,c)
       function xyz(x,y,z){const [p,q]=at(x,z);return [p,floor+y,q]}
-      function contact(x,z,w,d,lo,hi,type='wall'){
+      function contact(x,z,w,d,lo,hi,type='wall',deck=false){
         if(!store)return
         const [p,q]=at(x,z)
+        if(deck){
+          // Exact nearest point on the four sheared edges. Preserve the
+          // radius of the foot query at the rim without extending the deck.
+          const cx=offset.x+p,cz=offset.z+q
+          const hx=(Math.abs(A.dx)*w+Math.abs(B.dx)*d)/2
+          const hz=(Math.abs(A.dz)*w+Math.abs(B.dz)*d)/2
+          const edges=[[-1,A,B,w,d],[1,A,B,w,d],[-1,B,A,d,w],[1,B,A,d,w]]
+            .map(([sign,u,v,l,h])=>[sign*v.dx*h/2,sign*v.dz*h/2,u.dx,u.dz,l/2])
+          function project(a,b,out){
+            const u=a-cx,v=b-cz
+            let i=u,j=v
+            if(Math.abs(u*B.dz-v*B.dx)>w*det/2||Math.abs(v*A.dx-u*A.dz)>d*det/2){
+              let best=Infinity
+              for(let k=0;k<4;k++){
+                const e=edges[k]
+                const t=Math.max(-e[4],Math.min(e[4],(u-e[0])*e[2]+(v-e[1])*e[3]))
+                const m=e[0]+t*e[2],n=e[1]+t*e[3],dist=(m-u)**2+(n-v)**2
+                if(dist<best){best=dist;i=m;j=n}
+              }
+            }
+            out.u=i;out.v=j;out.x=cx+i;out.z=cz+j
+            return Math.hypot(u-i,v-j)
+          }
+          return store.add(solid(cx,cz,hx,hz,0,offset.y+floor+lo,offset.y+floor+hi,type,{project}))
+        }
         return store.add(solid(offset.x+p,offset.z+q,w/2,d/2,w>=d?A.yaw:B.yaw+Math.PI/2,
           offset.y+floor+lo,offset.y+floor+hi,type))
       }
@@ -887,6 +1210,8 @@ function install(b,r,o,e,w){
         contact(x,z,w,d,y-.2,y,'roof')
       }
       for(const f of plans){
+        f.stages=[]
+        f.features=f.features.filter(p=>!p.id?.startsWith("stage-"))
         f.footprints.length=0
         f.furniture.length=f.id==='1'?seats.length+1:0
       }
@@ -901,11 +1226,35 @@ function install(b,r,o,e,w){
         ].map(([u,v])=>local(a+u*side.dx-v*side.dz,c+u*side.dz+v*side.dx))})
       }
       leaves=[]
-      if(store)for(const side of sides)for(const sign of [-1,1]){
-        const [a,c]=side.point(park.mid+sign*park.span/4,.24)
-        const gate=store.add(solid(offset.x+a,offset.z+c,1.25,.055,side.yaw,
-          offset.y+floor,offset.y+floor+3.42,'smooth',{sweepRadius:4,noGrip:true}))
-        leaves.push({side,sign,gate,open:0,a,c})
+      parkPairs=[]
+      rooms.pending=new Set()
+      const pending=rooms.pending
+      if(store)for(const side of sides){
+        const pair=[-1,1].map(sign=>({side,sign}))
+        leaves.push(...pair)
+        pending.add(side.door)
+        const mount=()=>{
+          if(!pending.has(side.door))return
+          const p=G.player?.pos
+          for(const l of pair){
+            l.open=p?safeSlide(side,l.sign,0,0,p.x-offset.x,p.z-offset.z,p.y-offset.y-floor,true):0
+            if(l.open==null)return
+          }
+          for(const l of pair){
+            const [a,c]=side.point(park.mid+l.sign*(park.span/4+l.open*2.55),.24)
+            l.a=a;l.c=c
+            l.gate=store.add(solid(offset.x+a,offset.z+c,1.25,.055,side.yaw,
+              offset.y+floor,offset.y+floor+3.42,'smooth',{sweepRadius:5.6,noGrip:true}))
+            l.attach?.()
+          }
+          const d={...side.door,y:floor}
+          if(side===sides[0])host.doors.unshift(d)
+          else host.doors.push(d)
+          if(pair[0].owner)(pair[0].owner.userData.miniDoorways??=[]).push(d)
+          pending.delete(side.door)
+        }
+        mount()
+        if(pending.has(side.door))parkPairs.push(mount)
       }
       rooms.column=(x,z,r,y)=>{
         if(!store)return
@@ -913,11 +1262,10 @@ function install(b,r,o,e,w){
         store.add({x:offset.x+p,z:offset.z+q,r:r+.04,lo:offset.y+floor+y,
           top:offset.y+floor+y+3.7,kind:'smooth',noGrip:true})
       }
-      rooms.galleryGate=(x,z,y,h)=>{
+      rooms.galleryGate=(x,z,w,d,a,b,y,h)=>{
         if(!store)return
-        const [a,b]=at(x,z)
-        return store.add(solid(offset.x+a,offset.z+b,.422,.0325,A.yaw,
-          offset.y+floor+y,offset.y+floor+y+h,'smooth',{sweepRadius:2.15,noGrip:true}))
+        return store.add(solid(x,z,w,d,-Math.atan2(b,a),
+          offset.y+floor+y,offset.y+floor+y+h,'smooth',{sweepRadius:2.35,noGrip:true}))
       }
       circulation=rooms.circulation
       contact(park.mid,0,park.span,.3,head,8)
@@ -931,18 +1279,22 @@ function install(b,r,o,e,w){
       const groundCuts=plans.find(f=>f.id==='1').cuts
       for(let x=-9;x<40;x++)for(let z=-9;z<40;z++){
         if((x<0||z<0)&&(x>=16||z>=16))continue
-        if(groundCuts.some(c=>inRect(x+.5,z+.5,c)))continue
+
         const outside=x<0||z<0
         const tint=outside?(Math.floor(Math.hypot(x+.5,z+.5))%4===0?'#88898a':'#cfcbc3'):
           ['#d6d0c4','#ddd8cb','#d9d4c8','#dad6ca'][(x*13+z*7+x*z)%4]
-        const a=point(x,z),b=point(x+1,z),c=point(x+1,z+1),d=point(x,z+1)
-        tri(a,d,c,tint);tri(a,c,b,tint)
+        for(const [u,v,w,d] of groundCuts.reduce(cut,[[x,z,1,1]])){
+          const a=point(u,v),b=point(u+w,v),c=point(u+w,v+d),e=point(u,v+d)
+          tri(a,e,c,tint);tri(a,c,b,tint)
+        }
       }
       for(const swap of [false,true]){
         const bar=(x,z,w,d,...args)=>swap?wall(z,x,d,w,...args):wall(x,z,w,d,...args)
         if(swap)bar(40,20,.24,40,0,38,stone)
         else{
-          bar(40,20,.24,40,0,6,stone)
+          bar(40,9,.24,18,0,6,stone)
+          bar(40,31,.24,18,0,6,stone)
+          bar(40,20,.24,4,3.1,6,stone)
           bar(40,20,.24,40,9.7,16,stone)
           bar(40,12,.24,24,16,19.7,stone)
           bar(40,20,.24,40,19.7,38,stone)
@@ -1110,6 +1462,19 @@ function install(b,r,o,e,w){
         front:{a,c,nx:side.nx,nz:side.nz,l:12}})
       if(i!==A.edge)return true
       if(rooms&&origin&&!rooms.attached){
+        // Shader axes are orthonormal, with depth opposite B. Project
+        // all corners to contain the sheared holes under the landing rims.
+        const shear=A.dx*B.dx+A.dz*B.dz
+        const masks=plans.find(f=>f.id==='1').cuts.map(([x,z,w,d])=>[
+          x+Math.min(z*shear,(z+d)*shear)-.04,x+w+Math.max(z*shear,(z+d)*shear)+.04,
+          -(z+d)*det-.04,-z*det+.04])
+        const unbind=[]
+        for(let j=0;j<masks.length;j+=2)
+          unbind.push(bindVisitSlab(terrain,parent,[ox,oz,A.dx,-A.dz],masks.slice(j,j+2)))
+        parent.addEventListener('removed',function release(){
+          parent.removeEventListener('removed',release)
+          for(const off of unbind)off?.()
+        })
         rooms.attached=true
         lifts=attachRooms({T,parent,origin,base:floor,A,B,plans,rooms})
       }
@@ -1122,7 +1487,7 @@ function install(b,r,o,e,w){
       for(let j=0;j<32;j++)lamp('tickets',11+3.3*Math.cos(j*Math.PI/16),2.82,24+4*Math.sin(j*Math.PI/16))
       for(const s of sides)for(let a=1;a<s.l;a+=2)
         lamp('canopy',s===sides[0]?a:-1.2,4.62,s===sides[0]?-1.2:a)
-      parent.userData[id]={revision:'playhouse-7',lamps:[...lamps,...(rooms?.lights||[])]}
+      parent.userData[id]={revision:'production-9',lamps:[...lamps,...(rooms?.lights||[])]}
       const p=(x,y,z)=>{const [a,c]=at(x,z);return new T.Vector3(a,base+y,c)}
       const pane=(a,b,c,d)=>{
         for(const v of d?[a,b,c,a,c,d]:[a,b,c])panes.push(v.x,v.y,v.z)
@@ -1201,10 +1566,14 @@ function install(b,r,o,e,w){
         const mid=new T.Mesh(new T.BoxGeometry(2.36,.055,.075),steel.material)
         mid.position.y=-.68
         mesh.add(mid)
-        mesh.position.set(leaf.a,floor+1.71,leaf.c)
-        mesh.rotation.y=leaf.side.yaw
-        parent.add(mesh)
-        leaf.mesh=mesh
+        leaf.owner=parent
+        leaf.attach=()=>{
+          mesh.position.set(leaf.a,floor+1.71,leaf.c)
+          mesh.rotation.y=leaf.side.yaw
+          parent.add(mesh)
+          leaf.mesh=mesh
+        }
+        if(leaf.gate)leaf.attach()
       }
       parent.addEventListener('removed',()=>{
         skin.material.dispose()

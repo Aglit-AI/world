@@ -27,7 +27,7 @@ export function animalSculpt(row,tri,compact=false){
    return 'schooling fish';
  }
  if(name==='Chelonia mydas')return greenTurtle(tri);
- if(/^(Balaenopteridae|Eschrichtiidae|Phocidae|Phocoenidae|Otariidae|Delphinidae)$/.test(fam)){
+ if(/^(Iniidae|Balaenopteridae|Eschrichtiidae|Phocidae|Phocoenidae|Otariidae|Delphinidae)$/.test(fam)){
    const figure=marineSculpt(row,tri);
    if(figure)return figure;
  }
@@ -147,10 +147,11 @@ export function animalSculpt(row,tri,compact=false){
    const finch=/Fringillidae|Passerellidae|Cardinalidae/.test(fam),hummer=fam==='Trochilidae';
    const [back,breast,head,bill]=birdColors(name,fam,order);
    const wing=wingChord(fam,order,traits);
-   scale=wing*(water?1.22:swift?.74:.96);
+   const scarlet=name==='Ara macao';
+   scale=scarlet?.34:wing*(water?1.22:swift?.74:.96);
    const toucan=fam==='Ramphastidae',hornbill=fam==='Bucerotidae',spoon=gen==='Platalea';
    const billLength=toucan?.58:hornbill?.49:pelican?.68:wader?.395:hummer?.36:shore?.261:finch?.099:.18;
-   const tail=traits.tail?traits.tail*.001/scale:(parrot?.69:swift?.34:.54)*(.85+.3*rnd());
+   const tail=scarlet?1.31:traits.tail?traits.tail*.001/scale:(parrot?.69:swift?.34:.54)*(.85+.3*rnd());
    const beak=traits.culmen?traits.culmen*.001/scale:billLength*(.89+.22*rnd());
    const thick=water?.345:owl?.36:.245+rnd()*.065,hip=(wader?.92:shore?.54:water?.13:.245)+thick;
    const angle=owl?1.04:water?.04:.25+rnd()*.27,neck=wader?.87:water?.39:.12;
@@ -182,9 +183,14 @@ export function animalSculpt(row,tri,compact=false){
    if(flamingo)tube([tip-.021,hy-.016,0],[tip+.066,hy-.137,0],.041,.021,black);
    if(raptor)tube([tip,hy-.026,0],[tip-.02,hy-.106,0],.036,0,bill);
    for(const s of sides){
-     eye(hx+hr*.43,hy+hr*.2,hr*.87*s,owl?.062:.033);
+     if(scarlet){
+       solid(hx+hr*.28,hy+.008,s*hr*.84,.129,.102,.039,0xfaf0da,.12);
+       solid(-.32,hip-.083,s*thick*.79,.36,.101,.062,0x185aa8,angle);
+       solid(-.175,hip-.014,s*thick*.92,.203,.131,.043,0xf6b821,angle);
+     }
+     eye(hx+hr*.43,hy+hr*.2,hr*(scarlet?1.06:.87)*s,owl?.062:.033);
      solid(-.089,hip+.012,s*thick*.75,swift?.56:.412,thick*.58,.083,back,angle*.81,8,4);
-     const tailColor=name==='Buteo jamaicensis'?0x9f4932:back;
+     const tailColor=scarlet?0xc52823:name==='Buteo jamaicensis'?0x9f4932:back;
      for(let i=0;i<3;i++){
        const root=[-.3,hip-.09,s*i*.038],end=[-.34-tail,hip-.1-tail*(swift?.1:.23),s*(i+1)*(swift?.069:.046)];
        tube(root,end,.056,.023,tailColor,4);
@@ -197,6 +203,29 @@ export function animalSculpt(row,tri,compact=false){
      for(const t of [-1,0,1])tube(foot,[.163,.012,s*.12+.055*t],water?.032:.013,0,leg,4);
    }
    return wader?'long-necked wader':water?'waterfowl':owl?'owl':parrot?'parrot':raptor?'raptor':hummer?'hummingbird':shore?'shorebird':swift?'aerial insectivore':finch?'conical bill':'folded wings';
+ }
+ if(name==='Arapaima gigas'){
+   // Representative adult, roughly two metres. Long posterior dorsal
+   // and anal fins, bony upturned jaw and red-edged scales near the tail.
+   const olive=0x425645,rust=0xb34a34;
+   solid(.05,.25,0,.81,.192,.151,olive,0,16,9);
+   solid(.12,.19,0,.71,.144,.134,0x978e65,0,12,6);
+   solid(.667,.26,0,.29,.14,.144,0x66745b,.09,10,6);
+   solid(.79,.218,0,.197,.056,.124,0xb0a178,.22);
+   tube([-.45,.25,0],[-.85,.25,0],.137,.084,olive,10);
+   solid(-.895,.25,0,.16,.151,.024,0x853d32,0,9,6);
+   for(const s of sides){
+     eye(.811,.319,.117*s,.02);
+     tube([.71,.241,.143*s],[.966,.292,.046*s],.008,.003,black);
+     face([.51,.23,.14*s],[.42,.14,.126*s],[.16,.18,.23*s],olive);
+     solid(-.55,.25+s*.146,0,.291,.063,.018,rust,s*.19,10,5);
+     for(let i=0;i<9;i++)for(let j=-1;j<=1;j++){
+       const x=-.06-i*.072,y=.248+j*.066;
+       const z=.154*Math.sqrt(Math.max(.12,1-((x-.05)/.81)**2-((y-.25)/.192)**2));
+       solid(x,y,z*s,.014,.029,.006,i<3?0xa47c49:rust,-.13,4,2);
+     }
+   }
+   return 'arapaima';
  }
  if(cl==='Actinopterygii'||shark||ray){
    const trout=name==='Oncorhynchus mykiss',long=/Syngnathidae|Anguillidae|Belonidae/.test(fam),flat=/Pleuronectidae|Paralichthyidae/.test(fam);

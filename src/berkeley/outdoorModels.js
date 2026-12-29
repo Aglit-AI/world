@@ -97,6 +97,8 @@ export async function placeOutdoor(data,frame,key,works,regional=false,signal,ce
     }
     if(signal?.aborted)return;
   }
+  if(works.some(([,w])=>w.model==='ironRing'))models.ironRing=(await import('./ironRing.js')).ironRing;
+  if(works.some(([,w])=>w.model==='fuzhou'))models.fuzhou=(await import('./fuzhouModels.js')).fuzhou;
   if(works.some(([,w])=>w.model==='fleming'))models.fleming=(await import('./flemingCannon.js')).flemingCannon;
   if(works.some(([,w])=>w.model==='bean'))models.bean=(await import('./cloudGate.js')).cloudGate;
   if(works.some(([,w])=>w.model==='pyramid'))models.pyramid=(await import('./giza.js')).giza;
@@ -149,7 +151,17 @@ export async function placeOutdoor(data,frame,key,works,regional=false,signal,ce
           points:[pt(-3.2,-entry+.04),pt(3.2,-entry+.04),pt(3.2,-entry-6),pt(-3.2,-entry-6)]},changed);
       }
     }
-    if(regional&&work.pavedArea)installCourt(data,frame,key,cellSize,work.pavedArea,changed);
+    const walking=regional&&cellSize&&id==='siam-walking';
+    if(regional&&id==='fogbelt-4110675636'&&models.fogbelt.pagodaPlaza){
+      const points=models.fogbelt.pagodaPlaza.map(([u,v])=>[x+u,z+v]);
+      installCourt(data,frame,key,cellSize,{source:id+'-pagoda',local:true,points},changed);
+    }else if(walking){
+      const points=Array.from({length:96},(_,i)=>[x+39*Math.cos(i*Math.PI/48),z+39*Math.sin(i*Math.PI/48)]);
+      installCourt(data,frame,key,cellSize,{source:id,local:true,surfaceBuilt:true,points},changed);
+      const yaw=work.buildingFootprint[2],c=Math.cos(yaw),s=Math.sin(yaw);
+      const spur=[[-3,38.5],[3,38.5],[3,53.5],[-3,53.5]].map(([a,b])=>[x+a*c+b*s,z+b*c-a*s]);
+      installCourt(data,frame,key,cellSize,{source:id+'-east',local:true,surfaceBuilt:true,points:spur},changed);
+    }else if(regional&&work.pavedArea)installCourt(data,frame,key,cellSize,work.pavedArea,changed);
     else if(regional){
       // The loaded model may own its paving, e.g. the slab of a sundial.
       // Mask generated plants without drawing a second surface on top.
@@ -189,15 +201,32 @@ export async function placeOutdoor(data,frame,key,works,regional=false,signal,ce
     // Some monuments are also mapped as one or more building outlines.
     // Replace those shells only after their actual model has loaded.
     let covers;
-    if(regional&&id==='siam-muang'){
-      // Match the 32 m radius plinth in siamModels. Leave the forecourt
-      // and buildings outside the disk to the street layer.
-      covers=(a,b)=>Math.hypot(a-x,b-z)<=32;
+    if(regional&&id==='fogbelt-4110675636'&&models.fogbelt.pagodaPlaza){
+      // Retire only the four mapped shells. Preserve the other structures
+      // and the separate Lantern of Peace discovery west of the plaza.
+      covers=(a,b)=>Math.hypot(a-x+32.74,b-z-22.1)<4.6||
+        Math.hypot(a-x+24.1,b-z-38.15)<3.65||
+        Math.hypot(a-x-18.16,b-z+9.09)<4||
+        Math.hypot(a-x-20.06,b-z+24.42)<3.5;
+      (data.artFootprints??=[]).push(covers);
+    }else if(regional&&id==='siam-muang'){
+      // The raised podium steps inward at the paired halls. Keep the
+      // separate buildings and the four public stair approaches.
+      covers=(a,b)=>models.siam.muangBase(a-x,b-z);
       (data.artFootprints??=[]).push(covers);
     }else if(regional&&work.buildingFootprint){
       const [width,depth,yaw]=work.buildingFootprint,c=Math.cos(yaw),s=Math.sin(yaw);
       covers=(a,b)=>Math.abs((a-x)*c-(b-z)*s)<=width/2+.5&&
         Math.abs((a-x)*s+(b-z)*c)<=depth/2+.5;
+      if(id==='siam-roi'){
+        // Include the east gate and covered walk up to the service lane.
+        // A narrow generic building spans the gate outside the podium.
+        covers=(a,b)=>{
+          const u=(a-x)*c-(b-z)*s,v=(a-x)*s+(b-z)*c;
+          return (Math.abs(u)<=15.4&&v>=-14&&v<=19.6)||
+            (Math.abs(u+39)<7.5&&Math.abs(v+10)<15.5);
+        };
+      }
       // These are separate OSM towers. Keep the public space between
       // them free of building overrides and retain the existing owner checks.
       if(id==='prairie-crown-fountain'&&second){
@@ -295,10 +324,22 @@ export async function placeOutdoor(data,frame,key,works,regional=false,signal,ce
     const parts=regional&&cellSize&&!second&&!covers&&bound<cellSize*2?
       nearby(x,z,bound):data.cells;
     const rashi=regional&&cellSize&&id==='deccan-705888124'&&data.mask?.artCourts?.keys.has(id);
+    const teaRoom=regional&&id==='fogbelt-4110675636'&&models.fogbelt.gardenCanopy;
+    const inRoom=(u,v)=>{
+      const along=u*.905-v*.426,across=u*.426+v*.905;
+      if(Math.abs(along)<8.8&&Math.abs(across)<4.6)return true;
+      // The low third-person camera looks back over the pond-side
+      // stools. Keep inferred trunks out of those ten sightlines.
+      if(across<4.6||across>8.6)return false;
+      const bay=Math.abs(along)-4;
+      return Math.abs(bay)<3.32&&Math.abs(bay-1.38*Math.round(bay/1.38))<.54;
+    };
     const treeFitsArt=([a,b,kind])=>{
       const dx=a-x,dz=b-z;
       // Keep mapped garden plants outside this court. The discovery
       // radius also covers neighbouring lawns, not all of it is masonry.
+      if(id==='siam-muang'&&covers?.(a,b))return false;
+      if(teaRoom&&(inRoom(dx-21.7,dz+10.2)||Math.hypot(dx-21,dz+24)<5.4))return false;
       if(rashi&&kind==='mapped')return true;
       if(terrace&&((dx>=-23&&dx<=23&&Math.abs(dz)<33)||
         (dx>=-18&&dx<=11&&Math.abs(dz)>=33&&Math.abs(dz)<42)||
@@ -320,10 +361,10 @@ export async function placeOutdoor(data,frame,key,works,regional=false,signal,ce
       }
       // Ortho imagery supplies more trees at block bake time. Keep the same
       // low camera corridor for that pass, even in cells with no OSM trees.
-      if((corridor||terrace)&&cellSize){
+      if((corridor||terrace||teaRoom)&&cellSize){
         const [i,j]=cell.split(',').map(Number);
-        if(Math.abs(x-(i+.5)*cellSize)<=(terrace?46:bound)+cellSize*.5&&
-           Math.abs(z-(j+.5)*cellSize)<=(terrace?46:bound)+cellSize*.5){
+        const reach=(terrace?46:teaRoom?36:bound)+cellSize*.5;
+        if(Math.abs(x-(i+.5)*cellSize)<=reach&&Math.abs(z-(j+.5)*cellSize)<=reach){
           (part.artTreeChecks??=[]).push(treeFitsArt);
           changed.add(cell);
         }
@@ -333,12 +374,9 @@ export async function placeOutdoor(data,frame,key,works,regional=false,signal,ce
       part.trees=part.trees.filter(treeFitsArt);
       if(part.trees.length!==before)changed.add(cell);
     }
-    if(rashi){
-      // Shylaja et al., fig. 2a from the great sundial. Low clipped
-      // borders, open entrances and canopy back against the SW wall.
-      // https://files.sciengine.com/pdfs/1440-2807/756168D023A844D0A30CE69641CBA33C.pdf#page=2
-      // Photo estimates, never surveyed inventory. Use the existing
-      // planted cell so tree clearance, terrain updates and LOD apply.
+    const wheel=regional&&cellSize&&id==='siam-wheel'&&data.mask?.artCourts?.keys.has(work.pavedArea?.source);
+    const grove=cellSize&&teaRoom;
+    if(wheel||rashi||walking||grove){
       const reserve=(u,v,plant,pad)=>{
         const a=x+u,b=z+v,slot=key(a,b);
         if(data.mask.paving(a,b))return;
@@ -349,22 +387,58 @@ export async function placeOutdoor(data,frame,key,works,regional=false,signal,ce
         data.cells.get(slot).trees.push([a,b,'garden',plant]);
         changed.add(slot);
       };
-      reserve(-31,1.1,{kind:'tree_round_a',spread:.86,rise:.89,tint:'#587440'},6);
-      reserve(-37.4,-.5,{kind:'tree_round_b',spread:.91,rise:.82,tint:'#466439'},6);
-      const hedge={kind:'shrub',hedge:true,height:.84};
-      const run=(u,v,m,n,count)=>{
-        for(let j=0;j<count;j++){
-          const t=j/(count-1);
-          reserve(u+(m-u)*t,v+(n-v)*t,hedge,1.12);
+      if(grove){
+        for(const [u,v,h] of grove){
+          if(!treeFitsArt([x+u,z+v,'garden']))continue;
+          const tall=h>10,spread=Math.min(1.47,.48+h*.034);
+          reserve(u,v,{kind:tall?'tree_round_b':'tree_round_a',spread,
+            rise:h/(tall?9.18:7.02),evergreen:true,footwayRadius:.75*spread+.2,
+            tint:h>20?'#315544':tall?'#48683c':'#658445'},3);
         }
-      };
-      // Leave the gaps on 170189410/428 and 1545722068/70/72 open.
-      run(-21.62,-15.4,-22.1,1.6,12);
-      run(-10.3,-18.36,-3.1,-18.47,6);
-      run(2.2,-18.52,8.1,-18.58,5);
-      run(15.1,-18.64,20.2,-18.79,4);
-      run(22.02,-16.6,21.88,-5.2,8);
-      run(21.77,3.8,21.63,14.9,8);
+      }else if(walking){
+        // Paired beds west of the court, with a clear axial avenue.
+        for(const side of [-1,1])for(let j=0;j<6;j++){
+          const angle=side*(.27+j*.138)-.044;
+          for(const r of [47,53]){
+            const size=r===47?.74:.94;
+            reserve(-r*Math.cos(angle),r*Math.sin(angle),{kind:'tree_round_b',spread:size,rise:size,evergreen:true,tint:'#53753d'},4);
+          }
+        }
+      }else if(wheel){
+        // Estimated broadleaf canopy around the court. The western spur,
+        // outer footway and open line through the entrance stay clear.
+        const grove=[
+          [-13,-6,'round_b',1.14],[-8,-14,'round_a',1.07],[0,-16,'twisted_b',.94],
+          [8,-12,'round_c',1.15],[14,-5,'round_b',1.09],[17,5,'twisted_b',.89],
+          [10,12,'round_a',1.2],[3,16,'round_b',1.05],[-5,14,'round_c',1.13],
+          [21,-9,'twisted_b',.92],[8,21,'twisted_b',.81],[23,2,'round_b',1.23]
+        ];
+        for(const [u,v,kind,size] of grove){
+          reserve(u,v,{kind:'tree_'+kind,spread:size,rise:size,evergreen:true,tint:kind==='twisted_b'?'#436842':'#658448'},5);
+        }
+      }else{
+        // Shylaja et al., fig. 2a from the great sundial. Low clipped
+        // borders, open entrances and canopy back against the SW wall.
+        // https://files.sciengine.com/pdfs/1440-2807/756168D023A844D0A30CE69641CBA33C.pdf#page=2
+        // Photo estimates, never surveyed inventory. Use the existing
+        // planted cell so tree clearance, terrain updates and LOD apply.
+        reserve(-31,1.1,{kind:'tree_round_a',spread:.86,rise:.89,tint:'#587440'},6);
+        reserve(-37.4,-.5,{kind:'tree_round_b',spread:.91,rise:.82,tint:'#466439'},6);
+        const hedge={kind:'shrub',hedge:true,height:.84};
+        const run=(u,v,m,n,count)=>{
+          for(let j=0;j<count;j++){
+            const t=j/(count-1);
+            reserve(u+(m-u)*t,v+(n-v)*t,hedge,1.12);
+          }
+        };
+        // Leave the gaps on 170189410/428 and 1545722068/70/72 open.
+        run(-21.62,-15.4,-22.1,1.6,12);
+        run(-10.3,-18.36,-3.1,-18.47,6);
+        run(2.2,-18.52,8.1,-18.58,5);
+        run(15.1,-18.64,20.2,-18.79,4);
+        run(22.02,-16.6,21.88,-5.2,8);
+        run(21.77,3.8,21.63,14.9,8);
+      }
     }
     const site={...handmade,kind:'monument',id,x,z,work,draw:models[work.model]||draw,
       art:{...handmade,id,x,z,radius,work,second,edgeAt,view:frame.position(...work.view),square:['wall','pyramid','obelisk'].includes(work.model),wall:work.model==='wall'}};

@@ -1,3 +1,4 @@
+import {supportGrid} from '../climb/solids.js';
 // Office exterior components, local wall coordinates in metres. Keep glass
 // out of the opaque district batch. One draw per elevation and finish.
 export function finishBatch({T,parent,night,indexedPanes=false},group,bulbs=false,kind='downlight',color='#ffdcaa'){
@@ -47,7 +48,7 @@ export function finishBatch({T,parent,night,indexedPanes=false},group,bulbs=fals
 // Evaluate direct diffuse from each actual lens at the surface vertices.
 // The cosine cone and output are estimates. The shared night factor drives
 // both this response and the lenses, with no extra scene lights.
-export function entrancePaving({T,parent,night},p,mid,ground,lamps,walk=null){
+export function entrancePaving({T,parent,night,store,offset},p,mid,ground,lamps,walk=null){
   const positions=[],uv=[],indices=[],flux=[],accent=[];
   const pavers=walk?.pavers;
   // Quarter-metre rows give both sides of the L the same vertices at
@@ -83,6 +84,7 @@ export function entrancePaving({T,parent,night},p,mid,ground,lamps,walk=null){
   const geo=new T.BufferGeometry();
   for(const [id,values,size] of [['position',positions,3],['uv',uv,2],['officeFlux',flux,1],['officeAccent',accent,1]])
     geo.setAttribute(id,new T.Float32BufferAttribute(values,size));
+  supportGrid(store,offset,geo.attributes.position.array,cols,rows);
   geo.setIndex(indices);
   geo.computeVertexNormals();
   const mat=new T.MeshLambertMaterial({color:'#bdbab2'});

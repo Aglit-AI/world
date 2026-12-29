@@ -1,3 +1,4 @@
+import {surveySlabs} from './terrain.js';
 import {belowFloor,floorCutout} from './campusFloorMask.js';
 import {northCampusWalks} from './northCampusWalks.js';
 import {esplanadeWalk} from './esplanadeWalk.js';
@@ -9,7 +10,6 @@ import {doeLeafLitter} from './doeTerracePlanting.js';
 import {havilandPath} from './havilandPath.js';
 import {campusTrees,plantingMasks} from './campusTrees.js';
 import {groundChunks} from './groundChunks.js';
-import {factoryGround} from './gladeSite.js';
 import {memorialPool} from './memorialPool.js';
 import {previewPool,mountPoolSeats} from './poolPreview.js';
 import {poolSeats} from './poolSeats.js';
@@ -321,7 +321,7 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream,lighti
     const i=Math.round((x+510)*2),j=Math.round((z+445)*2);
     if(i<0||i>=W||j<0||j>=H)return true;
     const k=j*W+i;
-    return !surface[k]&&lanes[k]<-pad&&!factoryGround(x,z)&&!data.onSteps?.(x,z);
+    return !surface[k]&&lanes[k]<-pad&&!data.onSteps?.(x,z);
   };
   if(data.buildings.some(b=>b.name==='Cory Hall'))maskCorySteps(lanes,W);
   sodaAccess(data,lanes,W);
@@ -385,15 +385,20 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream,lighti
   for(let i=0;i<p.count;i++)p.setY(i,heightAt(p.getX(i),p.getZ(i)));
   if(offset){ground.rect.x+=offset.x;ground.rect.y+=offset.z}
   geo.computeVertexNormals();
+  const slabs=surveySlabs(heightAt);
+  let lastSlabs;
   const turf=terrainMat(ground);
   const shade=turf.onBeforeCompile,program=turf.customProgramCacheKey();
-  turf.customProgramCacheKey=()=>program+'-floor-cut';
+  turf.customProgramCacheKey=()=>program+(slabs?'-floor-cut-slabs':'-floor-cut');
   turf.onBeforeCompile=shader=>{
     shade(shader);
-    const campusCut=floorCutout('vWP.xz-uGR.xy-vec2(510.,445.)',shader);
+    const point='vWP.xz-uGR.xy-vec2(510.,445.)';
+    const campusCut=floorCutout(point,shader);
+    const slabCut=slabs?.cutout(point,shader)??'';
     shader.fragmentShader=shader.fragmentShader.replace('#include <clipping_planes_fragment>',`
       #include <clipping_planes_fragment>
       ${campusCut}
+      ${slabCut}
     `);
   };
   if(offset){
@@ -418,6 +423,10 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream,lighti
   // Keep the height grid aligned with both the 2.5 m and the 10 m triangles.
   const lawn=bakeGround({size:100,res:128});
   const heights=new Float32Array(41*41);
+  // The 128² mask samples 40² cells. Only grade changes alter a cell's
+  // slope. Keep JS number precision for terrain and turf thresholds.
+  const cellSlope=new Float64Array(heights.length);
+  const pavingEdge=new Uint8Array(128*128);
   const grid=new T.DataTexture(heights,41,41,T.RedFormat,T.FloatType);
   lawn.uniforms.uHT={value:grid};
   lawn.uniforms.uHG={value:new T.Vector3(50,2.5,40)};
@@ -468,13 +477,14 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream,lighti
     const moved=a!==lastX||b!==lastZ;
     const regrade=moved||lastHeight!==outer.revision;
     const now=performance.now();
-    if(!regrade&&(rev===lastRev||now<nextMask))return;
+    if(!regrade&&lastSlabs===slabs?.revision&&(rev===lastRev||now<nextMask))return;
+    lastSlabs=slabs?.revision;
     lastX=a;lastZ=b;lastRev=rev;nextMask=now+200;lastHeight=outer.revision;
     lawn.rect.set(a+(offset?.x||0),b+(offset?.z||0),100,100);
     if(regrade)for(let j=0;j<=40;j++)for(let i=0;i<=40;i++){
       heights[j*41+i]=outer.height(a+i*2.5,b+j*2.5)+(offset?.y||0);
     }
-    if(regrade)grid.needsUpdate=true;
+    if(regrade){cellSlope.fill(-1);grid.needsUpdate=true}
     ctx.setTransform(1.28,0,0,1.28,-a*1.28,-b*1.28);ctx.clearRect(a,b,100,100);ctx.lineCap='round';
     // Red marks shorter turf in the existing mask. Black footprints
     // and roads drawn afterwards still veto blades, including at edges.
@@ -542,8 +552,10 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream,lighti
     ctx.fillStyle=ctx.strokeStyle='#000';
     ctx.lineWidth=1.2;
     ctx.fill(mlkMask);ctx.stroke(mlkMask);
+    slabs?.paint(ctx);
     const cover=ctx.getImageData(0,0,128,128).data;
     const rgba=lawn.shade.image.data;
+    pavingEdge.fill(0);
     hasGrass=false;
     for(let k=0;k<16384;k++){
       const u=a+((k%128)+.5)/1.28,v=b+(Math.floor(k/128)+.5)/1.28;
@@ -552,15 +564,26 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream,lighti
       if((cover[k*4+3]&&!shortTurf)||heights[h]<=(offset?.y||0)-95.9||!soil(u,v,.68)){
         rgba[k*4+3]=0;continue;
       }
-      const slope=Math.hypot(heights[h]-heights[h+1],heights[h]-heights[h+41])/2.5;
+      let slope=cellSlope[h];
+      if(slope<0)cellSlope[h]=slope=Math.hypot(heights[h]-heights[h+1],heights[h]-heights[h+41])/2.5;
       const surveyed=u>=-510&&u<=340&&v>=-445&&v<=355;
-      const hard=surveyed?slope>.47:!['grass','woods','scrub','field'].includes(outer.material(u,v,slope));
+      const material=surveyed?'':outer.material(u,v,slope);
+      const hard=surveyed?slope>.47:!['grass','woods','scrub','field'].includes(material);
+      // A blade can lean across one 78 cm texel. Expand only paved samples,
+      // once, without growing the exclusion into the rest of the lawn.
+      if(material==='hard'){
+        if(k%128)pavingEdge[k-1]=1;
+        if(k%128<127)pavingEdge[k+1]=1;
+        if(k>=128)pavingEdge[k-128]=1;
+        if(k<16256)pavingEdge[k+128]=1;
+      }
       // VERT_GRASS reads shade alpha as the blade height mask. Keep
       // roots above its .35 cutoff while trimming flowering spikes too.
-      if(!hard&&roads.indoorHabitat(u,v,heights[h]-(offset?.y||0),.68)){rgba[k*4+3]=0;continue}
+      if(!hard&&roads.indoorHabitat(u,v,heights[h]-(offset?.y||0),.68,true)){rgba[k*4+3]=0;continue}
       rgba[k*4+3]=hard?0:shortTurf?122:255;
       if(!hard)hasGrass=true;
     }
+    for(let k=0;k<pavingEdge.length;k++)if(pavingEdge[k])rgba[k*4+3]=0;
     lawn.shade.needsUpdate=true;
   }
   const paving=new T.Group(), patches=new Map();
@@ -620,8 +643,11 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream,lighti
     const radius=Math.min(38,cam.grassRadius??38);
     if(radius!==grassRadius){grassRadius=radius;grass.setRadius(radius)}
     if(walking&&blades)moveGrass(cam.position.x,cam.position.z);
-    grass.group.visible=walking&&blades&&hasGrass;
+    // Kumnung's underground road passes directly below a planted bank.
+    // Restore both surface batches on the first frame outside the bore.
+    const inKumnung=walking&&stream().outer?.belowKumnung;
+    grass.group.visible=walking&&blades&&hasGrass&&!inKumnung;
     if(offset&&walking&&stones)pave(cam.position.x,cam.position.z,otherBuild);
-    paving.visible=walking?stones:cam.position.y-heightAt(cam.position.x,cam.position.z)<100;
+    paving.visible=walking?stones&&!inKumnung:cam.position.y-heightAt(cam.position.x,cam.position.z)<100;
   };
 }

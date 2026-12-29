@@ -1,6 +1,6 @@
 import {buildCirculation} from '../submaps/buildCirculation.js';
 import {CanvasTexture,RepeatWrapping,Float32BufferAttribute} from 'three';
-import {starrPlans,starrPerimeter,reveals,north,bankWest,bankEast,liftFace,roof,heights} from './starrPlan.js';
+import {starrPlans,starrEntryFit,starrCounter,starrDeck,starrPerimeter,reveals,north,bankWest,bankEast,liftFace,roof,heights} from './starrPlan.js';
 import {miniature} from './miniatures.js';
 import {sheet} from './glazing.js';
 import {starrBridgeDetail} from './starrBridgeDetail.js';
@@ -268,6 +268,9 @@ function starrEntrance(parent,x,z,yaw,contact){
   pane('transom',0,2.76,3.51,2.4);
   body(0,-.04,2.4,.35,2.76,4.2);
   kit.box(0x888783,0,.003,.17,2.396,.012,.43);
+  // Keep the returns and Information counter in the portal's local
+  // frame. Neither the section visibility nor leaf travel moves them.
+  starrEntryFit((id,a,y,d,w,h,depth,color)=>kit.box(color,a,y,d,w,h,depth));
   const portal=kit.mesh(parent);
   portal.name='Starr · Level 3 entrance';
   portal.position.set(x,entry,z);
@@ -316,7 +319,7 @@ function streetSection(parent,x,z,yaw,lightWindows){
       kind:'panel',floorId:f.id,position:[x,y,z],color:0xffeed2,control:'dusk',groupId:'starr'});
   }
   buildCirculation(starrPlans,{slab(x,y,z,w,d){
-    part(x,y-.092,z,w,.184,d,d<.6?0xb5b1aa:0x957553);
+    starrDeck(part,x,y,z,w,d);
   },wall});
   for(const [i,f] of starrPlans.entries()){
     if(i<1)continue;
@@ -331,6 +334,7 @@ function streetSection(parent,x,z,yaw,lightWindows){
     for(const z of [-6,-12,-18,-24,-30,-36])
       if(i!==2||z< -18)light(f,1,z,f.y+3.28,.44,2.82);
     for(const [x,z,w,d] of f.furniture){
+      if(i===2&&x===starrCounter[0]&&z===starrCounter[1])continue;
       if(w>5&&d<.6)wall(x,f.y,z,w,1.71,d,wood);
       else if(w>=1&&d>2)wall(x,f.y+.69,z,w,.095,d,wood);
     }

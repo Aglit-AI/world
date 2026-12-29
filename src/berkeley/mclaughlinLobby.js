@@ -65,28 +65,67 @@ export function mclaughlinLobby(origin,floor,site,yaw,pair){
     plaque.position.set(-line-.103,level+1.56,doorX+side*(width/2+.76));
     group.add(plaque);
     const [X,Z]=site(-doorZ,doorX);
-    const contact=store.add(solid(origin.x+X,origin.z+Z,.058,width/2,yaw,
-      base+level,base+level+head,'smooth',{noGrip:true,sweepRadius:width*1.6}));
+    const contact=solid(origin.x+X,origin.z+Z,.058,width/2,yaw,
+      base+level,base+level+head,'smooth',{noGrip:true,sweepRadius:width*1.6});
     const obstacle=[doorX,level,doorZ,width,head,.116];
-    obstacles.push(obstacle);
-    let progress=0,last=performance.now();
-    function position(){
-      const x=doorX-(width+.05)*progress;
-      const [u,v]=site(-doorZ,x);
+    const centre=t=>doorX-(width+.05)*t;
+    let progress=0,last=performance.now(),pending=true;
+    function position(t){
+      const x=centre(t),[u,v]=site(-doorZ,x);
+      progress=t;
       leaf.position.set(-doorZ,level,x);
       contact.x=origin.x+u;contact.z=origin.z+v;obstacle[0]=x;
+      if(pending){
+        delete contact.footprint;
+        leaf.visible=true;pending=false;
+        obstacles.push(obstacle);
+      }
     }
-    position();
+    function clear(u,v,h,from,to){
+      const bottom=base+level;
+      if(h>bottom+head||h+Math.max(1.9,G.player?.shape?.h||0)<bottom)return true;
+      const a=centre(from),b=centre(to);
+      const dx=Math.max(0,Math.min(a,b)-width/2-v,v-Math.max(a,b)-width/2);
+      const dz=Math.max(0,Math.abs(u+doorZ)-.058);
+      return Math.hypot(dx,dz)>Math.max(.42,G.player?.shape?.r||0)+.006;
+    }
+    function target(u,v,h){
+      return Math.abs(h-base-level)<Math.min(1.65,rise*.45)&&
+        Math.abs(v-doorX)<1.86&&Math.abs(u+doorZ)<2.48?1:0;
+    }
+    function seed(u,v,h){
+      last=performance.now();
+      const want=target(u,v,h);
+      for(const t of [want,1-want]){
+        if(clear(u,v,h,t,t)){position(t);return}
+      }
+      // At the pocket jamb both full leaves can intersect the body.
+      // Defer geometry, collision and map obstruction together.
+      if(!pending)obstacles.splice(obstacles.indexOf(obstacle),1);
+      pending=true;leaf.visible=false;
+      contact.footprint=()=>false;
+    }
+    function mount(){
+      const p=G.player?.pos;
+      if(!p){if(pending)position(0);return}
+      const dx=p.x-group.position.x,dz=p.z-group.position.z;
+      const c=Math.cos(yaw),s=Math.sin(yaw);
+      const u=dx*c-dz*s,v=dx*s+dz*c;
+      if(pending||!clear(u,v,p.y,progress,progress))seed(u,v,p.y);
+      last=performance.now();
+    }
+    mount();
+    store.add(contact);
     function advance(u,v,h){
+      if(!Number.isFinite(u)||!Number.isFinite(v)||!Number.isFinite(h))return;
+      if(pending){seed(u,v,h);return}
       const now=performance.now(),step=Math.min(.08,(now-last)/1000)*2.8;
       last=now;
-      // Pilot sends world feet height. Ignore the vertically aligned other room.
-      const near=Number.isFinite(h)&&Math.abs((h-base)-level)<Math.min(1.65,rise*.45)&&
-        Math.abs(v-doorX)<1.86&&Math.abs(-u-doorZ)<2.48;
-      const next=Math.max(0,Math.min(1,progress+(near?step:-step)));
-      if(next!==progress){progress=next;position()}
+      const want=target(u,v,h);
+      if(progress===want||!clear(u,v,h,progress,want))return;
+      position(progress+Math.sign(want-progress)*Math.min(step,Math.abs(want-progress)));
     }
-    return {advance,dispose(){
+    return {mount,advance,dispose(){
       plaque.geometry.dispose();plaque.material.dispose();texture.dispose();
     }};
   }
@@ -102,8 +141,8 @@ export function mclaughlinLobby(origin,floor,site,yaw,pair){
     plaque.position.set(-z+width/2+.7,1.57,x-.112);
     group.add(plaque);
     const [X,Z]=site(-hinge,x);
-    const contact=store.add(solid(origin.x+X,origin.z+Z,.058,span/2,yaw,
-      base,base+head,'smooth',{noGrip:true,sweepRadius:span+.16}));
+    const contact=solid(origin.x+X,origin.z+Z,.058,span/2,yaw,
+      base,base+head,'smooth',{noGrip:true,sweepRadius:span+.16});
     const obstacle=[x,0,z,.116,head,span];
     obstacles.push(obstacle);
     let progress=0,last=performance.now();
@@ -176,6 +215,7 @@ export function mclaughlinLobby(origin,floor,site,yaw,pair){
       else last=performance.now();
     }
     mount(true);
+    store.add(contact);
     return {mount,advance(u,v,h){
       if(!Number.isFinite(h)||!Number.isFinite(u)||!Number.isFinite(v))return;
       if(pending){seed(u,v,h);return}
@@ -209,7 +249,7 @@ export function mclaughlinLobby(origin,floor,site,yaw,pair){
     dimensions:{depth:46.9,half:13,portico:true,glazedEntry:true,ceiling:rise-.18,ordinaryShell:false},
     drop,totalHeight:rise*2+3.58,contains,
     floorAt:(u,v,h=base)=>floor+height(v,-u,h-base),
-    bindShopDoor(){doors[0].mount();return ()=>{}},
+    bindShopDoor(){for(const door of doors)door.mount();return ()=>{}},
     mapAt(u,v,h=base){
       if(!contains(u,v))return;
       const f=closest(h-base),r=f.rooms.find(r=>covers(r,v,-u));

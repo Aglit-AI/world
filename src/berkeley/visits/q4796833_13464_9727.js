@@ -10,7 +10,7 @@
 // fixtures, seating and lighting estimated. Partial floor plans.
 // Gallery 01 reading area after the Mar-Aug 2026 installation, p3:
 // https://slficaa.artgallery.wa.gov.au/wp-content/uploads/2025/11/260325_Tran-Luong_Sensory-Access-Map.pdf
-// No link to Gallery 02, Centenary or back of house.
+// Continue into Gallery 01 projection and AV spaces. No Gallery 02 or Centenary link.
 // Visitor circulation excerpt, March–August 2026. Visual Story pp15–17.
 // Main lift (not the external shuttle) and curved stair. Positions and
 // rises estimated from the operator axonometric and existing ceiling.
@@ -52,6 +52,10 @@ export function apply(data,frame,key,i,j){
   const local=(x,z)=>[c*(x-ox)-s*(z-oz),s*(x-ox)+c*(z-oz)]
   const rim=ring.map(p=>local(...p)),[dx,dz]=world(0,-1)
   const door={id:id+'-plaza',x:dx,z:dz,normal:yaw,length:2*clear,width:2*clear,primary:true,glazedEntry:true}
+  // A detached street build must not overwrite any live slab or movable.
+  let active=null,sharedBank=null
+  const pending=new WeakMap()
+  function makeVisit(first=false){
   const room={id:'welcome',name:'Foyer',kind:'hall',x:-half,z:back,w:2*half,d:-1-back}
   // Visual Story pp9,12. Public return beside Information, ending at
   // the leaflet cabinet. No access behind the desk or through the brick.
@@ -65,13 +69,21 @@ export function apply(data,frame,key,i,j){
   const link={id:'concourse',name:'Concourse',kind:'hall',x:-half,z:rear,w:room.w,d:depth}
   const gallery={id:'gallery01',name:'Gallery 01',kind:'room',x:-half-11.8,z:rear,w:11.8,d:depth}
   const gx=gallery.x+gallery.w/2,pass=3.6,opening=3.2
+  // AGWA sensory map p.3 stops 3–4, March–August 2026.
+  // https://slficaa.artgallery.wa.gov.au/wp-content/uploads/2025/11/260324_Tran-Luong_Large-Print-Labels.pdf
+  // Projection layout and adjacent equipment bay are interpretive.
+  const cinema={id:'g01-video',name:'Projection room',kind:'room',x:-25.35,z:rear,w:8.15,d:6.3}
+  const booth={id:'g01-av',name:'AV equipment',kind:'service',x:-28,z:rear,w:2.65,d:cinema.d}
+  const zone=(x,z)=>z>=rear&&z<=rear+cinema.d&&x>=booth.x&&x<gallery.x?
+    (x<cinema.x?booth:cinema):null
+  const dark='#28282e',aisle=-23.95,filmSeat=[-19.55,-21.6]
   const inGallery=(x,z)=>x>=gallery.x&&x< -half&&z>=rear&&z<back
-  const inside=(x,z)=>guides(x,z)||inGallery(x,z)||Math.abs(x)<=half&&z>=rear&&z< -1
+  const inside=(x,z)=>!!zone(x,z)||guides(x,z)||inGallery(x,z)||Math.abs(x)<=half&&z>=rear&&z< -1
   const readingSeat=[gx-3.3,centre],tableX=gx-1.1
   const paved=(x,z)=>Math.abs(x)<=half&&z>=-1&&z<=end
-  const plan={building:id,id:'G',floorLabel:'G',revision:4,y:0,estimated:true,partial:true,
+  const plan={building:id,id:'G',floorLabel:'G',revision:5,y:0,estimated:true,partial:true,
     source:'https://artgallery.wa.gov.au/wp-content/uploads/2026/03/WEB__March-2026_AGWA_Map_A3.pdf#page=2',
-    rooms:[room,bay,link,gallery],doors:[[0,-1,2*clear,0],[-half,(from+to)/2,0,to-from],
+    rooms:[room,bay,link,gallery,cinema,booth],doors:[[gallery.x-.1,aisle,0,2.2],[cinema.x-.1,aisle,0,1.6],[0,-1,2*clear,0],[-half,(from+to)/2,0,to-from],
       [0,back-.1,pass,0],[-half-.1,centre,0,opening]],windows:[],footprints:[],furniture:[],
     features:[{id:id+'-plaza',name:'Perth Cultural Centre',kind:'exit',x:0,z:-1,
       outdoors:true,publicEntry:true,to:[]},
@@ -167,7 +179,47 @@ export function apply(data,frame,key,i,j){
     }
   }
   box(half+.1,centre,2.4,.2,4.8,depth,buff,true)
-  box(gallery.x-.1,centre,2.4,.2,4.8,depth,white,true)
+  // One level floor through both openings, including partition thickness.
+  const filmMid=(gallery.x+booth.x)/2,filmWidth=gallery.x-booth.x,filmZ=rear+cinema.d/2
+  box(filmMid,filmZ,-.15,filmWidth,.30,cinema.d,dark,true)
+  box(filmMid,filmZ,4.94,filmWidth,.28,cinema.d,dark,true)
+  box(booth.x-.1,filmZ,2.4,.2,4.8,cinema.d,dark,true)
+  for(const k of sides)box(filmMid-(k>0? .1:0),filmZ+k*(cinema.d/2+.1),2.4,filmWidth-(k>0? .2:0),4.8,.2,dark,true)
+  for(const [x,gap,last] of [[gallery.x,2.2,back],[cinema.x,1.6,rear+cinema.d]]){
+    for(const [l,r] of [[rear,aisle-gap/2],[aisle+gap/2,last]]){
+      box(x-.1,(l+r)/2,2.4,.2,4.8,r-l,dark,true)
+      if(x===gallery.x)box(x+.025,(l+r)/2,.085,.05,.17,r-l,slate,true)
+    }
+    box(x-.1,aisle,3.95,.2,1.7,gap,dark,true)
+  }
+  // Hung display frames and projectors. Abstract light only, no video assets.
+  const displays=[[-25.01,-22.2,1.68],[-25.01,-20.35,1.48],[-22.5,-19.78,2.8]]
+  for(const [x,z,w] of displays){
+    const side=x< -24
+    box(x,z,1.92,side? .08:w,1.48,side?w:.08,slate,true)
+    for(const k of sides)box(x+(side?0:k*w*.4),z+(side?k*w*.4:0),3.73,.025,2.14,.025,slate,true)
+    const px=x+(side?3.42:0),pz=z-(side?0:3.42)
+    box(px,pz,4.17,.045,1.26,.045,slate,true)
+    box(px,pz,3.43,.46,.22,.38,slate,true)
+    box(px-(side? .26:0),pz+(side?0:.22),3.43,.1,.11,.1,cream,true)
+  }
+  box(...filmSeat,.46,.57,.12,2.78,slate)
+  for(const k of sides)box(filmSeat[0],filmSeat[1]+k,.2,.49,.4,.18,dark)
+  box(...filmSeat,.26,.57,.52,2.78,null,true)
+  plan.furniture.push([...filmSeat,.57,2.78])
+  // Rack, patch bays and preparation surface along the back wall.
+  box(-27.64,-21.04,1,.65,2,1.26,slate,true)
+  for(let j=0;j<10;j++){
+    box(-27.305,-21.04,.16+j*.18,.02,.13,1.16,dark)
+    box(-27.29,-21.47,.16+j*.18,.01,.04,.12,'#a4b890')
+  }
+  box(-27.6,-23.98,.82,.72,.08,2.18,oak)
+  for(const k of sides)box(-27.6,-23.98+k,.39,.66,.78,.09,slate)
+  box(-27.6,-23.98,.43,.72,.86,2.18,null,true)
+  box(-27.73,-23.98,1.1,.18,.48,.78,dark,true)
+  box(-27.63,-23.98,1.1,.02,.39,.69,slate,true)
+  box(-26.7,-22.5,4.74,.24,.12,1.35,cream,true)
+  plan.features.push({id:id+'-moving-image',kind:'art',name:'Tầm Tã · Moving image',x:-21.55,z:-22,to:[]})
   box(gx-.1,back+.1,2.4,gallery.w-.2,4.8,.2,white,true)
   // Existing foyer side wall occupies x=-5.6..-5.4 at the corner.
   for(const k of sides){
@@ -270,7 +322,6 @@ export function apply(data,frame,key,i,j){
     panel.addEventListener('dispose',release)
   }
   for(const k of sides){
-    box(gallery.x+.025,centre+k*2.6,.085,.05,.17,5.2,slate,true)
     for(let n=1;n<19;n++)box(half-.006,centre+k*2.6,n*.24,.012,.009,5.2,'#af906b')
   }
   box(0,(back+edge)/2,4.94,room.w,.28,edge-back,cream,true)
@@ -346,11 +397,11 @@ export function apply(data,frame,key,i,j){
   const reviewObstacles=()=>leaves.every(p=>p.hit&&p.group?.parent)?opened:obstacles
   const contacts=[...blocks.filter(p=>p.y+p.h/2>0&&p.y-p.h/2<2),...leaves]
   const mask=data.mask
-  if(mask){
+  if(first&&mask){
     const previous=mask.paving
     mask.paving=(x,z)=>{
       if(previous?.(x,z))return true
-      if(Math.abs(x-ox)>33||Math.abs(z-oz)>33)return false
+      if(Math.abs(x-ox)>42||Math.abs(z-oz)>42)return false
       const [a,b]=local(x,z)
       return inside(a,b)||paved(a,b)
     }
@@ -358,7 +409,7 @@ export function apply(data,frame,key,i,j){
   let floor,ground,origin,overhead,slide=0
   function serviceLift(){
     const pos=G.player?.pos
-    if(!bank||!pos)return
+    if(!bank||!bank.root.parent?.parent||!pos)return
     const [x,z]=local(pos.x-bank.mount.x,pos.z-bank.mount.z)
     const near=Math.abs(x-lx)<4&&Math.abs(z-lz)<5
     if(!near&&!bank.running&&bank.tail<=0)return
@@ -371,11 +422,10 @@ export function apply(data,frame,key,i,j){
   }
   function mountLift(k,base){
     const {parent,T,offset,store}=k
-    if(bank&&bank.base===base&&bank.mount.x===offset.x&&bank.mount.z===offset.z){
+    if(sharedBank&&sharedBank.base===base&&sharedBank.mount.x===offset.x&&sharedBank.mount.z===offset.z){
+      bank=sharedBank
       for(const q of bank.hits)store.add(q)
-      parent.add(bank.root)
     }else{
-      bank?.lift.dispose()
       const root=new T.Group(),hits=[]
       root.position.set(ox,floor,oz);root.rotation.y=yaw;parent.add(root)
       function hit(x,z,w,d,lo,hi,kind='smooth'){
@@ -405,10 +455,25 @@ export function apply(data,frame,key,i,j){
       bank={root,base,mount:offset,hits,lift,car,cap,tail:.75}
     }
     const session=bank
+    function accept(){
+      if(!parent.parent)return
+      sharedBank=session
+      if(session.root.parent!==parent)parent.add(session.root)
+      session.owner=parent
+    }
+    parent.addEventListener('added',accept)
     parent.addEventListener('removed',function retire(){
+      parent.removeEventListener('added',accept)
       parent.removeEventListener('removed',retire)
-      if(session.root.parent!==parent)return
-      if(session===bank){session.lift.dispose();bank=null}
+      if(session.owner&&session.owner!==parent)return
+      if(session.root.parent===parent)parent.remove(session.root)
+      // streets removes the old block immediately before adding the new
+      // one. Reserve the car for that synchronous handover.
+      queueMicrotask(()=>{
+      if(session.root.parent||session.disposed)return
+      session.disposed=true
+      if(sharedBank===session)sharedBank=null
+      session.lift.dispose()
       const geos=new Set(),mats=new Set()
       session.root.traverse(m=>{
         if(m.geometry)geos.add(m.geometry)
@@ -416,13 +481,24 @@ export function apply(data,frame,key,i,j){
         if(m.isInstancedMesh)m.dispose()
       })
       for(const item of [...geos,...mats])item.dispose()
+      })
     })
   }
   function tickEntry(px,pz){
-    serviceLift()
-    followHat?.()
+    if(active===art){serviceLift();followHat?.()}
     const [x,z]=local(px,pz)
-    const t=Math.max(0,Math.min(1,(4.35-Math.hypot(x,z+1))/2.2))
+    const h=feet()
+    let t=h>=-.65&&h<=2.77?Math.max(0,Math.min(1,(4.35-Math.hypot(x,z+1))/2.2)):0
+    if(h>=-1.67&&h<=2.77&&Math.abs(z+.88)<.44){
+      const swept=(a,b)=>leaves.some(p=>{
+        const l=p.k*(clear/2+(clear+.11)*a),r=p.k*(clear/2+(clear+.11)*b)
+        return Math.hypot(Math.max(0,Math.min(l,r)-p.w/2-x,x-Math.max(l,r)-p.w/2),
+          Math.max(0,Math.abs(z-p.z)-p.d/2))<=.402
+      })
+      if(swept(slide,slide)){
+        if(swept(t,t))t=swept(1,1)?0:1
+      }else if(swept(slide,t))t=slide
+    }
     if(slide===t)return
     slide=t
     for(const p of leaves){
@@ -452,8 +528,8 @@ export function apply(data,frame,key,i,j){
         }
       }
     }
-    for(let x=Math.ceil((ox-33)/10)*10;x<=ox+33;x+=10)
-      for(let z=Math.ceil((oz-33)/10)*10;z<=oz+33;z+=10)
+    for(let x=Math.ceil((ox-42)/10)*10;x<=ox+42;x+=10)
+      for(let z=Math.ceil((oz-42)/10)*10;z<=oz+42;z+=10)
         if(inside(...local(x,z)))sample(x,z)
     return y+.09
   }
@@ -514,7 +590,7 @@ export function apply(data,frame,key,i,j){
       if(!car&&!(f===plan?inside(x,z):onLanding(f,x,z)))return
       if(!car&&h-f.y>2.6&&t==null)return
       const label=car?'Main Gallery lift':t!=null&&Math.abs(t-h)<.76?'Spiral staircase':
-        f!==plan?f.rooms[0].name:guides(x,z)?bay.name:inGallery(x,z)?gallery.name:z<back?link.name:room.name
+        f!==plan?f.rooms[0].name:guides(x,z)?bay.name:zone(x,z)?zone(x,z).name:inGallery(x,z)?gallery.name:z<back?link.name:room.name
       return {name,plans,id:f.id,room:label,x,z,planAngle:-yaw,obstacles,reviewObstacles,
         liftStops:bank?.lift.stops,outline:true}
     },
@@ -534,7 +610,6 @@ export function apply(data,frame,key,i,j){
       if(!k.store||!origin)return
       const mount=origin,base=mount.y+floor
       mountLift(k,base)
-      serviceLift()
       overhead=(host,x,z,y,w,h,d,turn=0)=>{
         if(host!==k.parent)return
         const [a,b]=world(x,z)
@@ -617,7 +692,8 @@ export function apply(data,frame,key,i,j){
       const root=new T.Group()
       root.position.set(ox,y,oz);root.rotation.y=yaw;parent.add(root)
       const weather=G.sys.rainCovers??=new Map()
-      weather.set(root,plan.rooms.slice(0,4).map(r=>({x:r.x+r.w/2,z:r.z+r.d/2,w:r.w,t:r.d,bottom:-.3,top:r===link?roof+3.68:rise})))
+      const cover=[room,bay,link,gallery,{...cinema,x:booth.x,w:filmWidth}]
+      const coverRows=cover.map(r=>({x:r.x+r.w/2,z:r.z+r.d/2,w:r.w,t:r.d,bottom:-.3,top:r===link?roof+3.68:rise}))
       const glass=new T.MeshStandardMaterial({color:0xabc8cf,transparent:true,
         opacity:.17,depthWrite:false,roughness:.15,side:T.DoubleSide})
       const frameMat=new T.MeshStandardMaterial({color:0x484e50,metalness:.32})
@@ -700,6 +776,19 @@ export function apply(data,frame,key,i,j){
         label('AGWA',-5.125,-6.1,3.06,2.35,.47,Math.PI/2)
       }
       const lamp=new T.MeshStandardMaterial({color:0xfff3d9,emissive:0xffdfaa,emissiveIntensity:1.5})
+      // Distinct luminous surfaces, no reproductions or recorded soundtrack.
+      const washes=[]
+      for(const [x,z,w] of displays){
+        const side=x< -24
+        const mat=new T.MeshBasicMaterial({color:side?(z< -21?0xb4c3ca:0xd7c1aa):0xc9c6c1})
+        washes.push(mat)
+        const face=mesh(root,panel,mat,x+(side? .041:0),1.92,z-(side?0:.041),w-.09,1.39)
+        face.rotation.y=side?Math.PI/2:Math.PI
+      }
+      for(const [x,z,power] of [[-24,-21,8],[-26.7,-22.5,14]]){
+        const light=new T.PointLight(0xe3eeff,power,5,2)
+        light.position.set(x,3.15,z);root.add(light)
+      }
       const drum=new T.CylinderGeometry(.16,.16,.36,12)
       lamps.forEach(([x,h,z],j)=>{
         const turn=(j%2?1:-1)*Math.atan2(3.22,3.6)
@@ -720,26 +809,74 @@ export function apply(data,frame,key,i,j){
         }
       })
       const mount=origin
+      function activate(){
+      if(!parent.parent||root.parent!==parent||active!==art)return
+      weather.set(root,coverRows)
       if(mount&&floor!=null)mountHat(root,parent,mount,y,panel)
-      if(mount&&floor!=null)for(const [line,facing] of [[seat,-1],[readingSeat,1]]){
+      if(mount&&floor!=null)for(const [line,facing] of [[seat,-1],[readingSeat,1],[filmSeat,-1]]){
         const [x,z]=world(...line)
         addBench(parent,new T.Matrix4().makeRotationY(yaw+facing*Math.PI/2).setPosition(x,y,z),mount,{get inside(){
           const player=G.player,pos=player?.pos
-          if(!pos||root.parent!==parent||origin!==mount||Math.abs(pos.y-mount.y-y)>.16)return false
+          if(!pos||active!==art||!parent.parent||root.parent!==parent||origin!==mount||Math.abs(pos.y-mount.y-y)>.16)return false
           const [u,v]=local(pos.x-mount.x,pos.z-mount.z)
-          if(!inside(u,v)||inGallery(u,v)!==(line===readingSeat)||Math.abs(v-line[1])>1.08)return false
+          if(!inside(u,v)||(zone(u,v)===cinema)!==(line===filmSeat)||inGallery(u,v)!==(line===readingSeat)||Math.abs(v-line[1])>1.08)return false
           const reach=facing*(u-line[0])
           return player.seat?.bench&&Math.abs(reach)<.2||reach>=.68&&reach<=(line===readingSeat?1.12:1.24)
         }})
       }
+      }
+      parent.addEventListener('added',activate)
+      parent.addEventListener('removed',function retire(){
+        parent.removeEventListener('added',activate)
+        parent.removeEventListener('removed',retire)
+        releaseHat?.()
+        if(root.parent===parent)parent.remove(root)
+      })
       panel.addEventListener('dispose',()=>weather.delete(root))
       root.addEventListener('removed',()=>{
         weather.delete(root)
         for(const p of leaves)if(p.group?.parent===root)p.group=null
-        for(const resource of [glass,frameMat,panel,bar,tile,polish,lamp,drum,brim,crown,straw,...tiles])resource.dispose()
+        for(const resource of [glass,frameMat,panel,bar,tile,polish,lamp,drum,brim,crown,straw,...tiles,...washes])resource.dispose()
       })
       return true
     }}
+  return art
+  }
+  const template=makeVisit(true)
+  const art={...template,
+    interior(b,k){
+      const candidate=makeVisit(),parent=k.parent
+      const entries=b.doors
+      pending.set(parent,candidate)
+      function accept(){
+        if(!parent.parent)return
+        candidate.host=b
+        candidate.entries=entries
+        active=candidate
+        pending.delete(parent)
+      }
+      parent.addEventListener('added',accept)
+      parent.addEventListener('removed',function retire(){
+        parent.removeEventListener('added',accept)
+        parent.removeEventListener('removed',retire)
+        pending.delete(parent)
+        if(active===candidate)active=null
+        else if(active?.host===b&&b.doors===entries)b.doors=active.entries
+      })
+      candidate.interior(b,k)
+    },
+    drawElevation(b,k){
+      const candidate=pending.get(k.parent)
+      // Visual-only enrichment never binds movement to a detached mesh.
+      if(!candidate)return false
+      return candidate.drawElevation(b,k)
+    },
+    wall(b,k){pending.get(k.parent)?.wall(b,k)},
+    tickEntry(...args){active?.tickEntry(...args)},
+    blockedAt(...args){return active?.blockedAt(...args)??false},
+    walkAt(...args){return active?.walkAt(...args)},
+    mapAt(...args){return active?.mapAt(...args)}
+  }
   Object.assign(owner,handmade,{name,anchor:door,campusArt:art,shape:'flat',pitched:false,
     height:Math.max(14.4,owner.height||0),unknown:false,colour:buff,tile:'#9b9186'})
 }

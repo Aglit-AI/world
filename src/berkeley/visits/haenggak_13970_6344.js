@@ -28,12 +28,47 @@ export function apply(data,frame,key,i,j){
   const [b]=hosts
   if(b.protected||b.authored||b.detailTier===1||b.model||b.profile||b.part||b.lift||
     b.campusArt||b.reviewedShell||b.residence||b.measured||b.edited||b.levels||!b.unknown)return
-  const art=rangeArt(world,local)
+  // A detached rebuild must not clear the mounted doors, rows or grade.
+  // Copy only the scalar slide values. Each candidate owns its own store.
+  const seed=rangeArt(world,local),staged=new WeakMap()
+  let live=null
+  const art={...seed,
+    get plans(){return (live||seed).plans},
+    tickEntry(x,z){live?.tickEntry(x,z)},
+    blockedAt(x,z){return live?.blockedAt(x,z)??false},
+    walkAt(x,z){return live?.walkAt(x,z)},
+    mapAt(x,z,h){return live?.mapAt(x,z,h)},
+    interior(host,ctx){
+      const next=rangeArt(world,local,live?.slides()),parent=ctx.parent
+      staged.set(host,next)
+      next.interior(host,ctx)
+      const accept=()=>{if(parent.parent&&staged.get(host)===next)live=next}
+      const retire=()=>{
+        if(live===next)live=null
+        if(staged.get(host)===next)staged.delete(host)
+        parent.removeEventListener('added',accept)
+        parent.removeEventListener('removed',retire)
+      }
+      parent.addEventListener('added',accept)
+      parent.addEventListener('removed',retire)
+      if(parent.parent)accept()
+    },
+    roof(host,cap){return (staged.get(host)||live||seed).roof(host,cap)},
+    // Consume each edge BEFORE district queues its opaque source extrusion.
+    // footprint() supplies one segment per edge of this one matched rim.
+    drawElevation(host,ctx){
+      const view=staged.get(host)||live
+      if(!view)return false
+      view.wall(host,ctx)
+      return true
+    },
+    wall(host,ctx){(staged.get(host)||live||seed).wall(host,ctx)}
+  }
   Object.assign(b,handmade,{name:'행각 · Haenggak',campusArt:art,anchor:art.door,height:5.27,unknown:false,
     pitched:false,shape:'flat',colour:'#bba98d',tile:'#393d41'})
 }
 
-function rangeArt(world,local){
+function rangeArt(world,local,saved){
   const obstacles=[],spans=[],rooms=[],doors=[],contacts=[],pieces=[],roof=[],features=[],floors=[]
   const [x,z]=world(-47.81,-48)
   const door={x,z,id:id+'-west',length:2.96,normal:Math.PI/2-angle,primary:true}
@@ -47,7 +82,7 @@ function rangeArt(world,local){
   const bounds=ring.map(p=>world(...p))
   const floorMapBounds={minX:Math.min(...bounds.map(p=>p[0]))-3,maxX:Math.max(...bounds.map(p=>p[0]))+3,
     minZ:Math.min(...bounds.map(p=>p[1]))-3,maxZ:Math.max(...bounds.map(p=>p[1]))+3}
-  const previous=new Map()
+  const previous=new Map(saved)
   let attach
   // A projection along the outward slide direction works for both signs
   // and both axes. The .09 normal bound includes stile and handle.
@@ -76,35 +111,45 @@ function rangeArt(world,local){
     const feet=pos?pos.y-origin.y:null
     const radius=Math.max(.4,player?.shape?.r||0)+.01
     let dirty=false
-    for(const p of panels){
+    // Defer the entire pair when either saved leaf has no safe pose.
+    // This keeps both instances, solids and obstacle rows in step.
+    const start=p=>{
       const dx=x-p.u,dz=z-p.v
       const along=dx*p.du+dz*p.dv,across=dx*p.nx+dz*p.nz
       const pad=feet==null||Math.abs(feet-p.y)<2.75?radius:0
-      if(!p.hit){
-        // Do not insert anything into the new store until the saved pose
-        // clears the player. A first mount can start at either free end.
-        const f=previous.get(p.key)??(clearance(along,across,0,0)<pad?1:0)
-        if(clearance(along,across,.72*f,.72*f)<pad)continue
-        pose(p,f)
-        p.hit=attach(p)
-        if(!p.hit)continue
-        obstacles.push(p.row)
+      const f=previous.get(p.key)??(clearance(along,across,0,0)<pad?1:0)
+      return clearance(along,across,.72*f,.72*f)<pad?null:f
+    }
+    for(let i=0;i<panels.length;i+=2){
+      const a=panels[i],b=panels[i+1]
+      if(!a.hit){
+        const u=start(a),v=start(b)
+        if(u==null||v==null)continue
+        pose(a,u);pose(b,v)
+        a.hit=attach(a);b.hit=attach(b)
+        obstacles.push(a.row,b.row)
         dirty=true
         continue
       }
+      move(a);move(b)
+    }
+    if(dirty)paint()
+    function move(p){
+      const dx=x-p.u,dz=z-p.v
+      const along=dx*p.du+dz*p.dv,across=dx*p.nx+dz*p.nz
+      const pad=feet==null||Math.abs(feet-p.y)<2.75?radius:0
       const target=pad&&Math.abs(along)<1.34&&Math.abs(across)<2.35?1:0
-      if(p.slide===target||!step)continue
+      if(p.slide===target||!step)return
       const start=.72*p.slide,end=.72*target
       // Check the full remaining sweep, even on the first frame after a
       // long stall. Only allow contact to separate monotonically.
       if(clearance(along,across,start,end)<pad){
         const separating=end>start?along<=start:along>=start+.70
-        if(!separating)continue
+        if(!separating)return
       }
       pose(p,p.slide+Math.max(-step,Math.min(step,target-p.slide)))
       dirty=true
     }
-    if(dirty)paint()
   }
   function install(T,parent,store,solid){
     const root=new T.Group(),[a,b]=world(0,0)
@@ -167,7 +212,9 @@ function rangeArt(world,local){
       const n=pass?1:Math.max(1,Math.round(L/3.35)),bay=L/n
       const at=(t,q)=>ground(...world(...pos(t,q)))
       for(let k=0;k<n;k++){
-        const l=a+k*bay,h=a+(k+1)*bay,t=(l+h)/2
+        // Pin the final endpoint. -30.8 + 7*bay misses -7.86 by one ULP,
+        // which used to omit the return wall and gable at the gate.
+        const l=a+k*bay,h=k===n-1?b:a+(k+1)*bay,t=(l+h)/2
         const height=u=>Math.max(at(u,0),at(u,-r),at(u,r))
         const left=height(l),right=height(h)
         const first=k-k%3,last=Math.min(first+3,n)
@@ -325,7 +372,7 @@ function rangeArt(world,local){
     return p?[p.u+p.du*1.07,0,p.v+p.dv*1.07,p.w,2.37,p.d]:row
   })
   return {id,door,plans,floorMapBounds,tickEntry,entryId:id+'-west',approach:6,pitch:0,
-    splitContact:()=>true,
+    slides:()=>previous,splitContact:()=>true,
     interior(b,{ground,store,offset,solid,parent,T}){
       origin=offset
       build(ground)

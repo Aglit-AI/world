@@ -401,7 +401,7 @@ function mount(b,{parent,offset,ground,store,box},art,P,A,ring){
   const rearGround={z:carRear,leaf(parts,car,f,s){
     parts.push({car,f,s,x:0,y:1.28,z:carRear,w:.78,h:2.56,l:.06,color:0x838a89});
   }};
-  const lift=installLifts({T,root:ag,base:oy+grade,plans:stops,zone(){},
+  const lift=installLifts({fittedJambs:true,T,root:ag,base:oy+grade,plans:stops,zone(){},
     box(x,y,z,w,h,d,color){a(x,y,z,w,h,d,'#'+color.toString(16).padStart(6,'0'))},
     wall(x,y,z,w,h,d,color){a(x,y+h/2,z,w,h,d,'#'+color.toString(16).padStart(6,'0'));ah(x,z,w,d,y,y+h)},
     brass:0x929996,stone:0xbcb3a4,oak:0xc8bda8,
@@ -409,9 +409,9 @@ function mount(b,{parent,offset,ground,store,box},art,P,A,ring){
       labels:{1:'1 · 5th Avenue',3:'3 · Monorail'}}]});
   // libraryLifts moves the vertical extents of both front gate sections
   // and the two rear gates in place. Keep those actual references.
-  lift.bind((x,z)=>{
+  lift.bind((x,z,depth=.08)=>{
     const [u,v]=A.world(x,z);
-    const q=solid(ox+u,oz+v,.78,.04,A.yaw,
+    const q=solid(ox+u,oz+v,.78,depth/2,A.yaw,
       oy+grade-.2,oy+grade+H+3.5,'wall',{noGrip:true});
     fixed.push(q);gates.push({q,x,z});
     return store?.add(q)??q;

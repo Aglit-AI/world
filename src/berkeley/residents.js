@@ -1,10 +1,12 @@
 // Site rosters stay at their own anchors. General street and artwork
 // visitors use a bounded set of anonymous slots on the normal character rig.
 import {C,G,hashStr,emit,makeRng} from '../core.js';
+import {roadLocation} from './trafficWorld.js';
+import {localTime,trafficPeriod} from './trafficCounts.js';
 import {densityWindow,densityPeriod} from './streetDensity.js';
 import {libraryStudents} from './libraryStudents.js';
 import {inKorea,localPerson,localStops} from './koreaResidents.js';
-import {visitorVoice} from './monumentTalk.js';
+import {visitorVoice,campusVoice} from './monumentTalk.js';
 import {locale} from '../i18n.js';
 import {NPCS,DIALOGUES,QUESTS} from '../data.js';
 import {disposeTree} from '../toon.js';
@@ -97,6 +99,26 @@ function museumLine(paris,sketch,side){
 
 // A fixed geographic grid, independent of the camera and of the projection
 // origin chosen on teleport. Prefer a named counter to an anonymous doorway.
+// Relative preferences for new arrivals only. Existing walks and conversations
+// finish naturally. Read the same destination clock and weekday as road traffic.
+function streetRhythm(frame,x,z){
+  const {zone}=roadLocation(...frame.coords(x,z));
+  const {day,time}=localTime(zone,trafficPeriod());
+  const peak=(centre,width)=>Math.max(0,1-Math.abs(time-centre)/width);
+  const rush=day<5?Math.max(peak(8.5,2),peak(17.5,2.5)):0;
+  const meals=Math.max(peak(12.5,1.75),peak(19,2.5));
+  const daylight=time>=8&&time<18;
+  const workday=day<5&&time>=6&&time<21;
+  return site=>{
+    if(site.office)return {weight:workday ? .8+.55*rush : .3,
+      commute:workday ? .55+.39*rush : .09,walk:.72,sketch:.04};
+    const meal=/cafe|restaurant|bakery|food/.test(site.kind||'')?meals:0;
+    const outing=day>=5&&daylight&&(site.name||site.kind);
+    return {weight:.91+.22*rush+.36*meal+(outing ? .22 : 0),
+      walk:.59+.28*rush-.18*meal,sketch:daylight?(outing ? .42 : .23):.04};
+  };
+}
+
 function address(frame,site){
   const [lat,lon]=frame.coords(site.x,site.z);
   const rows=111320/42,row=Math.floor(lat*rows);
@@ -302,8 +324,9 @@ export function residents(frame,roads,ground,origin,blocked,locals,soda){
     if(!name)return false;
     const base=rng.pick(['F','M']),color=rng.pick(['#262338','#744638','#49322b','#a16e51','#352a2f','#5e595d']);
     const skin=rng.pick(['#ffe5d4','#f6c8a7','#dfa377','#bd7955','#995b40','#754331','#522e27']);
-    const commuter=post.site.office&&rng.chance(.82);
-    const sketch=!commuter&&(!!post.site.art||rng.chance(.36)),walk=commuter||!sketch&&rng.chance(.6);
+    const commuter=post.site.office&&rng.chance(post.rhythm?.commute??.82);
+    const sketch=!commuter&&(!!post.site.art||rng.chance(post.rhythm?.sketch??.36));
+    const walk=commuter||!sketch&&rng.chance(post.rhythm?.walk??.6);
     const extras=walk&&(!commuter||rng.chance(.35))?['backpack']:['satchel'];
     if(rng.chance(.32))extras.push('glasses');
     const top=rng.pick(bay?['#273f63','#55738b','#823947','#42675d']:['#8c5046','#364962','#526653','#69556d','#45646e']);
@@ -651,6 +674,7 @@ export function residents(frame,roads,ground,origin,blocked,locals,soda){
     const availablePosts=limit-hosts.count-(guest?1:0);
     if(occupied.size>=availablePosts)return;
     const cells=new Map(),density=densityWindow(frame,x,z);
+    const rhythm=density&&streetRhythm(frame,x,z);
     roads.posts(x,z,116,site=>{
       const post=address(frame,site);
       // The campus has its own students, with authored routines.
@@ -660,7 +684,8 @@ export function residents(frame,roads,ground,origin,blocked,locals,soda){
       // local frontage density and favour venues within eligible cells.
       const ordinary=!site.office&&!site.name&&!site.kind;
       if(density&&!density.protectedAt(site.x,site.z,site)){
-        const activity=density.foot*(.8+.05*Math.min(8,site.count||0));
+        post.rhythm=rhythm(site);
+        const activity=density.foot*post.rhythm.weight*(.8+.05*Math.min(8,site.count||0));
         if(hashStr('foot:'+post.key)/4294967296>=activity)return;
         if(ordinary&&post.seed%10>=Math.min(10,site.count+1+Math.floor(activity*2)))return;
       }else if(ordinary&&post.seed%10>=Math.min(9,site.count+1))return;
@@ -852,7 +877,14 @@ function campusHosts(frame,roads,ground,origin,blocked,scratch){
     // A hosted indoor post requires its actual mounted plan and support.
     // Never move an usher onto the street while waiting for the interior.
     let indoorY,chair;
-    if(p.floorBuilding){
+    if(p.officePost){
+      const entry=roads.entrances().find(row=>row[3]?.id===p.floorBuilding)?.[3];
+      if(!entry?.officeLobby||!Number.isFinite(entry.y))return;
+      const c=Math.cos(entry.normal),s=Math.sin(entry.normal);
+      x=entry.x-east*c-south*s;z=entry.z+east*s-south*c;
+      indoorY=entry.y;
+      p={...p,facing:entry.normal+(south<5?Math.PI:0)};
+    }else if(p.floorBuilding){
       const h=support(p,laneX,laneZ);
       if(!Number.isFinite(h))return;
       const plan=roads.campusFloor(laneX,laneZ,h);
@@ -925,7 +957,8 @@ function campusHosts(frame,roads,ground,origin,blocked,scratch){
         h.update(dt,0);
       }
     };
-    const def={id,name,title,floorBuilding:p.floorBuilding,floorY:indoorY,x:origin.x+x,z:origin.z+z,yaw,model,routine,services:[],
+    if(p.circle){routine.artVisitor=true;routine.voice=campusVoice(p);}
+    const def={id,name,title,officePost:p.officePost,floorBuilding:p.floorBuilding,floorY:indoorY,x:origin.x+x,z:origin.z+z,yaw,model,routine,services:[],
       talk:[{when:null,dialogue:id}],barks:[line[0]],line};
     NPCS[id]=def;
     DIALOGUES[id]={lines:line.map(text=>[id,text])};
@@ -966,6 +999,11 @@ function campusHosts(frame,roads,ground,origin,blocked,scratch){
     if(!winner)return;
     for(const [id,def] of cast){
       if(!def.floorBuilding)continue;
+      if(def.officePost){
+        if(roads.entrances().some(row=>row[3]?.id===def.floorBuilding&&
+          Math.abs(row[3].y-def.floorY)<.01))continue;
+        retireVisitor(id,def);cast.delete(id);continue;
+      }
       const a=def.x-origin.x,b=def.z-origin.z,h=support(def,a,b);
       if(Number.isFinite(h)&&Math.abs(h-def.floorY)<.01&&
         roads.campusFloor(a,b,h)?.plans.some(f=>f.building===def.floorBuilding))continue;

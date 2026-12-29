@@ -110,6 +110,8 @@ export function update(dt) {
       console.warn('[title] Campus scenery unavailable', err);
     }
   }
+  const meter=!film&&G.sys.guestFrameCosts?.timingArrivals?G.sys.guestFrameCosts:null;
+  const startCast=meter?performance.now():0;
   if (!on || film !== filmed) {
     on = true; filmed = film;
     if (film) G.sys.opening.placeOpening(CAST);
@@ -122,6 +124,7 @@ export function update(dt) {
 
     m.h.update(dt, 0);
   }
+  const endCast=meter?performance.now():0;
   if (film) titlepick.hide();
   if (film && G.sys.opening.update(dt, CAST)) return true;
   // The camera looks over the valley. Frame the hero beside the controls on
@@ -164,7 +167,13 @@ export function update(dt) {
   if (Math.abs(camera.fov - fov) > 0.02) { camera.fov = fov; camera.updateProjectionMatrix(); }
   const l = Math.hypot(lx - cx, ly - cy, lz - cz) || 1, k = G.cam;
   k.x = cx; k.y = cy; k.z = cz; k.fx = (lx - cx) / l; k.fy = (ly - cy) / l; k.fz = (lz - cz) / l; k.fov = fov;
+  const startPicker=meter?performance.now():0;
   if (!film) titlepick.update(dt, CAST);
+  if(meter){
+    meter.castAnimation=endCast-startCast;
+    meter.castCamera=startPicker-endCast;
+    meter.castPicker=performance.now()-startPicker;
+  }
   const hero=CAST.find(m=>m.h?.titleSelected && m.h.root.visible)?.h;
   if (G.sys.loginView && hero && !film) {
     portraitPose ??= {position:camera.position.clone(),rotation:camera.quaternion.clone(),direction:camera.position.clone()};

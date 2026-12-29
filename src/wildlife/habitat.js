@@ -16,7 +16,26 @@ const shoreBird=/^(Scolopacidae|Charadriidae|Recurvirostridae|Ardeidae|Threskior
 // Survey and grid IDs differ. Use scientific names for aquatic species
 // in mixed families so weasels, badgers and voles retain their land sites.
 const bankMammals=new Set(['Lontra canadensis','Ondatra zibethicus']);
-export function niche({name,cl,habitat,order,family,places}){
+// Ground feeding in parks as well as woodland. This is a substrate
+// constraint only. Survey and grid records still determine the range.
+const parkBirds=new Set(['Turdus migratorius','Turdus merula','Columba palumbus','Passer montanus']);
+const openBirds=new Set(['Passer domesticus','Sturnus vulgaris']);
+const openButterflies=new Set(['Pieris rapae','Pieris brassicae','Colias eurytheme','Phoebis sennae','Vanessa cardui','Danaus plexippus']);
+export function niche({name,cl,habitat,order,family,places,amazon}){
+  // Only for the inland Amazon surveys. Coastal defaults would strand
+  // freshwater dolphins and most of the tributary fish outside their area.
+  if(amazon){
+    if(cl==='Actinopterygii'||name==='Inia geoffrensis'||name==='Sotalia fluviatilis')
+      return {site:'fresh',motion:'swim'};
+    if(cl==='Aves'&&(name==='Pandion haliaetus'||/^(Alcedinidae|Anhingidae|Phalacrocoracidae|Laridae|Anhimidae)$/.test(family)))
+      return {site:'bank',motion:'bird'};
+    if(/^(Podocnemididae|Chelidae)$/.test(family)||
+      ['Hydrochoerus hydrochaeris','Chironectes minimus','Eunectes murinus','Pteronura brasiliensis','Lontra longicaudis'].includes(name))
+      return {site:'bank',motion:'still'};
+    if(name==='Pomacea canaliculata'||name==='Corbicula fluminea')return {site:'fresh',motion:'still'};
+    if(/^(Neocyclotidae|Helicinidae|Scleropactidae|Formicidae)$/.test(family)||name.startsWith('Pristimantis '))
+      return {site:'woods',motion:'still'};
+  }
   let site='green',motion='still';
   if(cl==='Aves'){
     motion='bird';
@@ -27,6 +46,8 @@ export function niche({name,cl,habitat,order,family,places}){
     else if(shoreBird.test(family)||habitat==='Wetland'||habitat==='Riverine'||
        (!habitat&&/^(Anseriformes|Podicipediformes|Gaviiformes)$/.test(order)))site='bank';
     else if(habitat==='Coastal'||habitat==='Marine')site='coast';
+    else if(parkBirds.has(name))site='park';
+    else if(openBirds.has(name))site='open';
     else if(habitat==='Forest'||habitat==='Woodland')site='woods';
     else if(habitat==='Shrubland')site='scrub';
     else if(habitat==='Grassland')site='grass';
@@ -42,6 +63,7 @@ export function niche({name,cl,habitat,order,family,places}){
   }else if(cl==='Insecta'){
     if(/^(Lepidoptera|Odonata|Hymenoptera|Diptera)$/.test(order))motion='flutter';
     if(order==='Odonata')site='bank';
+    else if(openButterflies.has(name))site='open';
   }else if(cl==='Mollusca'||cl==='Animalia'){
     if(/^(Unionida|Sphaeriida)$/.test(order)||/^(Cambaridae|Astacidae|Parastacidae|Lymnaeidae)$/.test(family))site='fresh';
     else if(!/^(Stylommatophora|Polydesmida|Scolopendromorpha|Scutigeromorpha|Julida|Spirobolida)$/.test(order)&&!/^(Armadillidiidae|Oniscidae|Philosciidae|Porcellionidae)$/.test(family))site='sea';
@@ -84,6 +106,8 @@ export function terrain(roads,x,z){
   const out=[];
   if(land.has(surface))out.push('green');
   if(surface==='woods')out.push('woods');
+  if(land.has(surface)&&surface!=='scrub')out.push('park');
+  if(land.has(surface)&&surface!=='woods')out.push('open');
   if(surface==='woods'||surface==='scrub')out.push('cover');
   if(land.has(surface)&&surface!=='grounds')out.push('edge');
   if(surface==='scrub'||surface==='woods'||surface==='grass')out.push('scrub');

@@ -1446,7 +1446,8 @@ html { overscroll-behavior: none; }
 .atlas-view-actions {position:absolute;z-index:5;top:10px;right:10px;max-width:calc(100% - 78px);display:flex;gap:5px}
 .atlas-share {display:grid;place-items:center;flex:0 0 44px}
 .atlas-share-status:empty {display:none}
-.atlas-share-status:not(:empty) {position:absolute;right:0;top:calc(100% + 5px);background:#183c40;color:white;border-radius:10px;padding:7px 10px;white-space:nowrap;font:600 14px var(--f-body);pointer-events:none}
+.atlas-share-status:not(:empty) {position:absolute;right:0;top:calc(100% + 5px);background:#183c40;color:white;border-radius:10px;padding:7px 10px;box-sizing:border-box;width:max-content;max-width:min(15rem,65vw);white-space:normal;font:600 14px/1.35 var(--f-body);pointer-events:none}
+.atlas-share-status input {display:block;box-sizing:border-box;width:100%;margin-top:5px;pointer-events:auto;user-select:text;-webkit-user-select:text}
 .atlas-share,.atlas-google {
   min-height:44px;padding:5px 8px;cursor:pointer;background:#116c73;color:white;
   border:2px solid #34304d;border-radius:12px;font:700 14px/1.15 system-ui;text-align:left;touch-action:manipulation}
@@ -1934,6 +1935,13 @@ dialog.angler button:last-child {background:transparent;color:#254254}
     animation:arrival-break .99s both;
   }
   .arrival-chart.arrival-earth.arrival-ready .arrival-cloud.east {animation-delay:45ms}
+}
+/* The globe may still be decoding, or unavailable offline. Keep the
+   existing beacon visible until the globe or live camera takes over. */
+.arrival-earth:not(.from-orbit):not(.arrival-ready)::after,
+.arrival-earth:not(.from-orbit):not(.arrival-ready) b {display:block}
+.arrival-earth:not(.from-orbit):not(.arrival-ready) strong {
+  clip-path:none;width:auto;height:auto;top:auto;bottom:17%;padding:.42em .88em;max-width:85%;text-align:center;
 }
 @keyframes arrival-approach {
   from {scale:.94}

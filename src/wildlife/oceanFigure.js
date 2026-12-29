@@ -137,7 +137,7 @@ export function oceanFigure(T,kind,id,spec){
       }
       last=ring;
     }
-  }else if(kind==='cetacean'||kind==='pinniped'){
+  }else if(kind==='cetacean'||kind==='pinniped'||(kind==='dolphin'&&spec.row[1]==='Stenella attenuata')){
     const unit=p=>[p[0]/spec.size,p[1]/spec.size-.18,p[2]/spec.size];
     marineSculpt(spec.row,(a,b,c,tint)=>face(unit(a),unit(b),unit(c),tint));
   }else if(kind==='shark'){

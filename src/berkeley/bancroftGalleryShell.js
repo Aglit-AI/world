@@ -5,7 +5,7 @@
 // uncertain, inspected 2026-12-27). East sill and roundel anchor the plan.
 // Gallery photos 1redesign-bancgallery-8 and 3redesign-bancgallery-06578
 // show timber rails, pale ledges and glazing. North bay and sizes estimated.
-// Doe F3, doe_3.pdf p.1, gives no rise from this sill. No inferred stop.
+// Doe F3 gives no rise from this sill. The stair in wingPlans is estimated.
 const display=[11.69,-16.75,.42,4.8]; // centre X,Z and full footprint in metres
 const bays=[
  [4.09,11.2,-7.4,-3.1],
@@ -101,7 +101,8 @@ export function bancroftGalleryShell(parts){
   band('cove',.029,H-.044,.088,.058,0xeadfcb);
  }
  wall('east','x',-3.1,4.09,11.36,-1);
- wall('return','z',11.2,-7.4,-3.1,-1);
+ wall('return-west','z',11.2,-7.4,-6.5,-1);
+ wall('return-east','z',11.2,-4.2,-3.1,-1);
  wall('step','x',-7.4,11.2,12.06,-1);
  wall('north','z',11.9,-20.4,-7.4,-1);
  wall('west','x',-20.4,2.14,12.06,1);

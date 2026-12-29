@@ -208,6 +208,7 @@ export function buildBuffalo(look){
   }
   tick(0);
   return {root,look:{...look,name:'Winged Buffalo',size:1},seatY:1.55,headY:1.94,tick,
+    get saddleLift(){return body.position.y - 1},
     setDetail(level){for(const line of edges)line.visible=level===0},
     dispose(){root.removeFromParent()}};
 }

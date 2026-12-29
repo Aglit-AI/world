@@ -46,9 +46,12 @@ export function stroke() {
   pet.mood('happy',2.6); pet.jump(2.6); pet.wobble(.8); pet.burst(6);
   sound('chime',.35); return true;
 }
+// Match follow.choose's vertical allowance. A follower outside a narrow
+// underground floor can be standing on the landscape overhead.
+const withinPetHeight = () => Math.abs(pet.s.y - G.player.pos.y) <= 1.6;
 function use() {
   const journal=G.sys.wildlife?.journal;
-  if (!post.enabled || !journal?.meet({id:'pet_slime',name:'Slime'})) return false;
+  if (!post.enabled || !withinPetHeight() || !journal?.meet({id:'pet_slime',name:'Slime'})) return false;
   post.enabled = false;
   if (G.focus === post) G.focus = null;
   return true;
@@ -129,7 +132,13 @@ export function update(dt) {
   if (!pet.fig.root.visible) { pet.show(true); pet.s.born = false; }
   pet.update(dt); pet.fig.glow(G.env.night || 0);
   const c = G.cam, close = Math.hypot(c.x - pet.s.x, c.y - pet.s.y - 0.5, c.z - pet.s.z) < 1.25 * look.size; pet.fig.body.visible = !close;          // never fills the picture
-  post.x = pet.s.x; post.y = p.pos.y; post.z = pet.s.z; checkT -= dt; if (checkT <= 0) { checkT = 0.15; post.enabled = offered(); if (!G.interactables.includes(post)) G.interactables.push(post); } else if (post.enabled && (G.combat.inCombat || v > 0.4)) post.enabled = false;
+  post.x = pet.s.x; post.y = pet.s.y; post.z = pet.s.z;
+  if (!withinPetHeight()) {
+    post.enabled = false;
+    if (G.focus === post) G.focus = null;
+    return;
+  }
+  checkT -= dt; if (checkT <= 0) { checkT = 0.15; post.enabled = offered(); if (!G.interactables.includes(post)) G.interactables.push(post); } else if (post.enabled && (G.combat.inCombat || v > 0.4)) post.enabled = false;
 }
 /** After the camera of the game: the styler has its own, and its own clock. True while it is open. */
 export function frame(dt) { wings.frame(dt); if (!styler.isOpen()) return false; tick(dt); styler.update(dt); return true; }

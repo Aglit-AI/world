@@ -1,7 +1,7 @@
 // Moffitt Undergraduate Library · campus-slot-29. Edit this file.
 // No imports or mount side effects. The shell adapter owns one door registry.
 // Floor data and fittings initialize through the existing lazy library adapters.
-const survey={rise:4.04,eastWall:45.2,terraceDoor:-15.3,main:9.32};
+const survey={stacksZ:-16,rise:4.04,eastWall:45.2,terraceDoor:-15.3,main:9.32};
 
 // Street grade, shell, live entrances and permanent facade
 export function moffittExterior(T){
@@ -42,6 +42,13 @@ function moffittCuts(i,x,z,u,v,ground){
     const lo=Math.max(0,m-r),hi=Math.min(1,m+r);
     if(hi-lo>.00001)gaps.push({lo,hi,y,head:y+2.85});
   }
+  // F3 east link under F4 terrace. UC Library sheet 3 gives direction,
+  // not surveyed section or coordinates. Keep both heights on one face.
+  if(upper){
+    const m=(survey.stacksZ-a)/d,r=1.4/Math.abs(d);
+    const lo=Math.max(0,m-r),hi=Math.min(1,m+r);
+    if(hi-lo>.00001)gaps.push({lo,hi,y:y-rise,head:y-rise+2.85});
+  }
   return gaps.sort((a,b)=>a.lo-b.lo);
 }
 
@@ -66,17 +73,26 @@ function moffittContact(i,x,z,u,v,ground,wall,store,offset,solid,top){
   const gaps=moffittCuts(i,x,z,u,v,ground);
   if(!gaps.length)return false;
   const dx=u-x,dz=v-z;
-  let start=0;
-  for(const {lo,hi,y,head} of gaps){
-    wall(x+dx*start,z+dz*start,x+dx*lo,z+dz*lo);
+  const stops=[0,1,...gaps.flatMap(g=>[g.lo,g.hi])].sort((a,b)=>a-b);
+  for(let j=1;j<stops.length;j++){
+    const lo=stops[j-1],hi=stops[j];
+    if(hi<=lo)continue;
     const m=(lo+hi)/2;
+    const cuts=gaps.filter(g=>m>=g.lo&&m<=g.hi).sort((a,b)=>a.y-b.y);
+    if(!cuts.length){
+      wall(x+dx*lo,z+dz*lo,x+dx*hi,z+dz*hi);
+      continue;
+    }
     const band=(low,high)=>store.add(solid(offset.x+x+dx*m,offset.z+z+dz*m,
       Math.hypot(dx,dz)*(hi-lo)/2,.18,-Math.atan2(dz,dx),low,high,'wall'));
-    band(-Infinity,offset.y+y-.05);
-    band(offset.y+head,top);
-    start=hi;
+    let low=-Infinity;
+    for(const cut of cuts){
+      const sill=offset.y+cut.y-.05;
+      if(sill>low)band(low,sill);
+      low=Math.max(low,offset.y+cut.head);
+    }
+    if(top>low)band(low,top);
   }
-  wall(x+dx*start,z+dz*start,u,v);
   return true;
 }
 
@@ -186,7 +202,8 @@ function installMoffitt(b,parent,ground,contact,signs){
   fixed.push([main,landing-floor-.085,1.3,7.5,.17,2.6,0xb9b7ab],
     [east+4,rise-.09,-28,8,.18,30,0xbcb5a7]);
   const delta=ground(...at(56.7,terrace))-floor-rise;
-  fixed.push([54.95,rise+delta/2-.075,terrace,Math.hypot(3.5,delta),.15,3,0xb9b7ab,Math.atan2(delta,3.5)]);
+  const slope=Math.atan2(delta,3.5);
+  fixed.push([54.95+.075*Math.sin(slope),rise+delta/2-.075*Math.cos(slope),terrace,Math.hypot(3.5,delta),.15,3,0xb9b7ab,slope]);
   if(contact){
     // Roof contacts provide the same landing while the room is streaming.
     function deck(x,z,w,d,y,h,tilt){
@@ -195,7 +212,7 @@ function installMoffitt(b,parent,ground,contact,signs){
       q.kind='roof';
       if(tilt){
         const base=q.top;
-        q.sampleTop=u=>base+tilt*(u/w+.5);
+        q.sampleTop=(px,pz)=>base+tilt*Math.max(0,Math.min(1,((px-q.x)*q.c-(pz-q.z)*q.s)/w+.5));
         q.top+=Math.max(0,tilt);
         q.lo+=Math.min(0,tilt);
       }
@@ -921,6 +938,8 @@ function completePlan(source,press){
  }else{
   if(n===3){
    rooms.push(room('Study and collaborate',-14,-36,28,14));
+   rooms.push({...room('Main (Gardner) Stacks',eastWall,survey.stacksZ-1.4,1,2.8,'hall'),estimated:true});
+   doors.push([eastWall,survey.stacksZ,0,2.8]);
    mark('main-south','exit','Main Entrance',9.32,0);
    mark('welcome-counter','service','Welcome Desk',10.55,-8.15);
    mark('west-counter','service','Service Desk',7.87,-14);
@@ -973,7 +992,7 @@ function completePlan(source,press){
  }
  rooms.push({...room('',l,t,r-l,b-t,'hall'),envelope:true,estimated:true});
  const fitted=rooms.filter(q=>q.fit);
- const plan={...source,revision:n===5?10:n===3?9:8,features,rooms:[...fitted,...rooms.filter(q=>!q.fit)],doors,furniture};
+ const plan={...source,revision:n===5||n===3?10:8,features,rooms:[...fitted,...rooms.filter(q=>!q.fit)],doors,furniture};
  if(n===5){
    plan.carrels=[];
    for(const start of [-32.55,-22.25,-11.95])for(let i=0;i<4;i++){
@@ -1363,7 +1382,8 @@ function moffittLevels({group,T,parts,plans:shared,obstacles,angle,floor,seats,b
  const inRoom=(r,u,v)=>-v>=r.x-.1&&-v<=r.x+r.w+.1&&u>=r.z-.1&&u<=r.z+r.d+.1;
  const wells=[one.features.find(p=>p.well).well,two.features.find(p=>p.id==='f2-main').well];
  const bounds=[...wells,...plans.flatMap(f=>f.rooms.filter(r=>r.envelope||r.name==='Sonsini Family Terrace'))];
- const boundary=(u,v)=>bounds.some(r=>inRoom(r,u,v));
+ const inLink=(u,v)=>-v>=eastWall&&-v<=eastWall+1.55&&Math.abs(u-survey.stacksZ)<=1.4;
+ const boundary=(u,v)=>bounds.some(r=>inRoom(r,u,v))||inLink(u,v);
  const extendsRoom=(u,v)=>u>=0&&u<=southRun&&Math.abs(v+9.32)<3.75||
   -v>=rim&&-v<=rim+eastRun&&Math.abs(u-terraceDoor)<1.5;
  function exitLanding(X,Z,A,B){
@@ -1534,7 +1554,21 @@ function moffittLevels({group,T,parts,plans:shared,obstacles,angle,floor,seats,b
   }
  }
  const lifts=completeBuilding({T,group,parts,seats,plans,base,body,sign});
- return {floorAt,boundary,extendsRoom,exitLanding,contains:boundary,planAt,mapAt:planAt,roomName,
+ // A paired Stacks owner provides the continuing floor and passage.
+ // Keep the visible stop and collision together if that owner is absent.
+ const linkX=eastWall+1,linkZ=survey.stacksZ;
+ const stacksEnd={x:group.position.x+c*linkX+s*linkZ,y:base,z:group.position.z-s*linkX+c*linkZ,nx:c,nz:-s};
+ const stop=body(eastWall,0,linkZ,.12,2.85,2.8);
+ const cap=new T.Mesh(new T.BoxGeometry(.12,2.85,2.8),new T.MeshStandardMaterial({color:stone}));
+ cap.position.set(eastWall,1.425,linkZ);
+ cap.userData={estimated:true,trainingEligible:false};
+ group.add(cap);
+ function stacksLink(open){
+   cap.visible=!open;
+   stop.lo=open?Infinity:base;
+   stop.top=open?-Infinity:base+2.85;
+ }
+ return {stacksEnd,stacksLink,floorAt,boundary,extendsRoom,exitLanding,contains:boundary,planAt,mapAt:planAt,roomName,
   track(u,v,y,inside){lifts.tick(-v,u,y-base,inside)},disposeLifts:lifts.dispose,
   circulation,drop:-one.y,dimensions:{depth:46.2,half:30.3,opening:-15,drop:-one.y,ceiling:3*rise}};
 }
@@ -1664,7 +1698,15 @@ function completeBuilding({T,group,parts,seats,plans,base,body,sign}){
     const count=Math.ceil((v-u)/1.5);
     for(let j=0;j<=count;j++)put('baluster',r+8,y+.8,u+(v-u)*j/count,.09,.5,.09,ink);
    }
-  }else if(n===3||n===5)perimeter(r,y,cz,.09,b-t);
+  }else if(n===3){
+   const z=survey.stacksZ,a=z-1.4,h=z+1.4;
+   perimeter(r,y,(t+a)/2,.09,a-t);
+   perimeter(r,y,(h+b)/2,.09,b-h);
+   wall(r+.5,y+2.85,z,1,rise-2.85,3.12);
+   for(const side of [-1,1])wall(r+.5,y,z+side*1.48,1,2.85,.16);
+   put('stacksLanding',r+.5,y-.09,z,1,.18,2.8,stone,'walk');
+   sign('Main (Gardner) Stacks',r-.06,y+3.16,z,-Math.PI/2,2.55);
+  }else if(n===5)perimeter(r,y,cz,.09,b-t);
   else wall(r,y,cz,.14,rise,b-t);
   for(let x=-10;x<r;x+=8)for(let z=-5;z>t;z-=8){
    if(n===3&&x===6&&(z===-5||z===-13)||x===14&&z===-21||x===6&&z===-13||n===3&&x<0&&z===-5||n<=3&&x===22&&z===-13)continue;

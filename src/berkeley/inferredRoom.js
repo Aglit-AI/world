@@ -345,38 +345,16 @@ export function inferredRoom(origin,floor,site,yaw,name,optionsOrSignal,options=
       store.add(box(origin.x+a,origin.z+b,w/2,d/2,yaw,y,y+h,wall?'wall':'thing',{noGrip:wall}));
     }});
     group.userData.estimate={id:'cal-north-gate-south/press',revision:2,confidence:1,trainingEligible:false};
-  }else if(!tenant&&!level&&depth>=5.25&&width>=5&&(
-      (name==='Alumni House'&&Math.hypot(x+311,z-268.3)<.25)||
-      (name==='Blum Hall'&&Math.hypot(x+69,z+331.7)<.25))){
-    const alumni=name==='Alumni House';
-    const id=alumni?'cal-alumni-south/welcome':'cal-blum-east/arrival';
+  }else if(!tenant&&!level&&depth>=5.25&&width>=5&&
+      name==='Blum Hall'&&Math.hypot(x+69,z+331.7)<.25){
+    const id='cal-blum-east/arrival';
     group.userData.estimate={id,revision:1,confidence:1,trainingEligible:false};
     const prop=(u,v,w,d,h)=>{
       const [a,b]=site(u,v);
       store.add(box(origin.x+a,origin.z+b,w/2,d/2,yaw,y,y+h,'thing',{noGrip:false}));
     };
     seats=[];
-    if(alumni){
-      // South portico palette. Keep the middle clear to the check-in point.
-      const bronze='#4e4235',brick='#a5553f',linen='#e4d5b7';
-      for(let row=0;row<Math.floor((ceiling-.12)/.15);row++){
-        for(let i=-4;i<=4;i++){
-          const v=(i+(row%2)*.5)*.44;
-          slab((i+row)%3?brick:'#964936',back+.025,.09+row*.15,v,.05,.138,.427);
-        }
-      }
-      const deskX=back+.92;
-      slab(bronze,deskX,.47,0,.64,.94,2.38);
-      slab(linen,deskX,.99,0,.74,.1,2.48);
-      for(let i=-10;i<=10;i++)slab(oak,deskX+.33,.49,i*.108,.035,.79,.064);
-      prop(deskX,0,.74,2.48,1.04);
-      const v=half-.49;
-      slab(bronze,-2.29,.2,v,1.61,.4,.53);
-      slab('#577968',-2.29,.44,v,1.72,.1,.59);
-      prop(-2.29,v,1.72,.59,.49);
-      seats.push({x:-2.29,y:0,z:v,yaw:Math.PI,width:1.72,height:.49});
-      for(const s of [-1,1])rod(linen,[-1.7,0,s*(half-.18)],[-1.7,ceiling,s*(half-.18)],.11);
-    }else{
+    {
       // East arrival only. Keep the internal stair out of the exterior mesh.
       const ash='#c78755',silver='#a2a6a3';
       for(let i=0;i<Math.floor(depth/.32);i++){
@@ -418,42 +396,6 @@ export function inferredRoom(origin,floor,site,yaw,name,optionsOrSignal,options=
       slab(pearl,back+.05,1.5,i*.54,.02,.76,.44);
       slab(i%2?iron:gold,back+.07,1.62,i*.54,.02,.28,.36);
       for(let k=0;k<3;k++)slab(pine,back+.07,1.39-.07*k,i*.54,.02,.02,.31);
-    }
-  }else if(!tenant&&!level&&name==='South Hall'&&Math.hypot(x+53.8,z-77.55)<.18&&width>=8&&depth>=8){
-    // campusFronts east arch. The photographed flight has no level tie.
-    group.userData.estimate={id:'cal-south-east/vestibule',revision:1,confidence:1,trainingEligible:false};
-    const walnut='#60351f',honey='#b87543',parchment='#ffe9c0';
-    seats=[];
-    for(const s of [-1,1]){
-      const edge=s*(half-.16),v=s*(half-.61);
-      slab(walnut,mid,.43,edge,depth,.86,.12);
-      slab(honey,mid,.86,edge,.99*depth,.07,.2);
-      for(let u=-.48;u>back+.32;u-=.66){
-        slab(honey,u,.43,edge-s*.07,.55,.6,.04);
-        slab(walnut,u,.43,edge-s*.096,.47,.51,.025);
-      }
-      const u=mid+.4;
-      slab(walnut,u,.47,v,2.42,.1,.58);
-      slab(honey,u,.75,v+s*.26,2.42,.5,.08);
-      for(const t of [-1,1]){
-        slab(walnut,u+t*1.09,.21,v,.15,.42,.48);
-        slab(walnut,u+t*1.09,.79,v+s*.23,.14,.58,.14);
-        bead(honey,u+t*1.09,1.1,v+s*.23,.1,.1,.1);
-      }
-      const [a,c]=site(u,v);
-      store.add(box(origin.x+a,origin.z+c,1.21,.29,yaw,y,y+.52,'thing',{noGrip:false}));
-      solid(u,v+s*.26,2.42,.08,1,.52);
-      seats.push({x:u,y:0,z:v,yaw:s>0?Math.PI:0,width:2.42,height:.52});
-      for(let i=1;i<=3;i++){
-        const at=back*i/4;
-        rod(walnut,[at,ceiling,s*1.5],[at,ceiling-.36,s*1.5],.025);
-        globe(parchment,at,ceiling-.48,s*1.5,.17,.18,.17);
-      }
-    }
-    for(let i=-2;i<=2;i++){
-      slab(walnut,back+.065,1.46,i*.84,.13,1.68,.78);
-      slab(parchment,back+.14,1.46,i*.84,.025,1.53,.64);
-      for(let j=0;j<5;j++)slab(j?walnut:gold,back+.16,1.92-j*.18,i*.84,.02,j?.025:.12,.42);
     }
   }else if(sideBay){
     const {near,far,span,side}=sideBay;
@@ -707,7 +649,7 @@ export function inferredRoom(origin,floor,site,yaw,name,optionsOrSignal,options=
   if(options.ordinary&&!group.userData.estimate)
     group.userData.estimate={source:'footprint',estimated:true,trainingEligible:false};
   const mesh=kit.mesh(group);
-  if(['cal-north-gate-south/press','cal-alumni-south/welcome','cal-blum-east/arrival','cal-pelican-south/foyer','cal-south-east/vestibule'].includes(group.userData.estimate?.id)){
+  if(['cal-north-gate-south/press','cal-blum-east/arrival','cal-pelican-south/foyer'].includes(group.userData.estimate?.id)){
     Object.assign(group.userData,handmade);
     marks.bind(mesh,group.userData.estimate);
     const {position:p,normal:n}=mesh.geometry.attributes;
