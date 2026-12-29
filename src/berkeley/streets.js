@@ -730,6 +730,18 @@ export function streets(scene,ground,inside,build,refresh,frame){
           const f=.962*(a-696.7)+.2735*(b-2486.6),g=-.2735*(a-696.7)+.962*(b-2486.6);
           if(f> -17&&f<18&&g> -15&&g<120)return true;
         }
+        if(b> -850&&b<910&&a> -760&&a<670){
+          const x=.735*(a+618)-.678*(b+730),z=.678*(a+618)+.735*(b+730);
+          if(x*x+z*z<1225||x> -36&&x< -13&&z>34&&z<111||
+            x> -13&&x<27&&z>39&&z<67||x>27&&x<60&&z>29&&z<66||
+            x>22&&x<53&&z>66&&z<110)return true;
+          const u=.58*(a-382)+.815*(b+142),v=-.815*(a-382)+.58*(b+142);
+          if(Math.abs(u)<30&&Math.abs(v)<17)return true;
+          const p=.985585*(a-336.5)+.169182*(b-865.15),q=-.169182*(a-336.5)+.985585*(b-865.15);
+          if(Math.abs(p)<10.65&&Math.abs(q)<9)return true;
+          if(Math.abs(.392*(a-637.79)-.92*(b+768.14))<5.5&&
+             Math.abs(.92*(a-637.79)+.392*(b+768.14))<3.8)return true;
+        }
         // Ulmil: the second building source includes the entire open
         // stone terrace and stair as a windowed two-storey house.
         const dx=a-572.85,dz=b+1033.48;

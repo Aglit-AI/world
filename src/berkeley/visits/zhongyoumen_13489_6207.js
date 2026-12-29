@@ -14,6 +14,10 @@ import {bindVisitSlab} from '../terrain.js'
 const id='zhongyoumen',name='Central Right Gate · 中右门'
 const yaw=.0293,c=Math.cos(yaw),s=Math.sin(yaw),sides=[-1,1]
 const half=11.68,end=7.9,landing=10.87,toe=27.82,radius=5.72
+// South court transition, stopping before the next mapped building.
+// https://static.bjd.com.cn/dams-res/editing/image/202601/10/fptobmmschzp0orq9gnftocm_m.jpg
+// Course size, coping profile and extent of the paving blend are estimates.
+const apron=toe+4,apronRows=8
 const rise=1.84,cap=10.45,ceiling=cap-rise-.22
 const red='#a23827',wine='#75291f',blue='#1b4059',green='#227061',gold='#e2ad4c'
 const white='#dfd7c8',ash='#afa99e',tile='#db9321'
@@ -96,7 +100,7 @@ function returnStone(T){
   map.wrapS=map.wrapT=T.RepeatWrapping
   map.colorSpace=T.SRGBColorSpace
   map.anisotropy=4
-  const material=new T.MeshStandardMaterial({map,roughness:.93})
+  const material=new T.MeshStandardMaterial({map,roughness:.93,vertexColors:true})
   material.addEventListener('dispose',()=>map.dispose())
   return material
 }
@@ -335,6 +339,14 @@ function gate(world,local,cx,cz){
     }
     for(const h of [1.85,5.73])add(mid,face*.35,7.63,.06,h,h+.1,gold)
   }
+  // Deep red recessed fields above the south doors beside the tablet.
+  for(const side of sides){
+    const x=side*1.77
+    add(x,.445,1.56,.05,5.91,7.89,wine)
+    add(x,.48,1.40,.02,6.02,7.78,'#55211e')
+    add(x,.50,1.33,.02,6.06,7.74,'#81281f')
+    for(const h of [6.04,7.74])add(x,.50,1.34,.02,h,h+.02,'#ba8544')
+  }
   // Inset tablet over the passage, behind the decorated front beam.
   add(0,.53,1.88,.22,5.91,8.01,wine)
   for(const x of [-1.11,-.37,.37,1.11]){
@@ -345,9 +357,12 @@ function gate(world,local,cx,cz){
   const reach=radius-.4,rows=32
   const xs=[-radius,-reach,-4,-3,-2.6,-2,-1,0,1,2,2.6,3,4,reach,radius]
   const rampRows=new Map()
+  let court
   function bake(){
     for(const k of sides){
       const outer=xs.map(x=>ground(...world(x,k*toe))+.055)
+      if(k>0)court=Array.from({length:apronRows+1},(_,j)=>j===0?outer:
+        xs.map(x=>ground(...world(x,toe+j*(apron-toe)/apronRows))+.055))
       rampRows.set(k,Array.from({length:rows+1},(_,j)=>
         outer.map(h=>floor+(h-floor)*j/rows)))
     }
@@ -408,6 +423,7 @@ function gate(world,local,cx,cz){
     }
     if(p.turn!==from)pose(p)
   }
+  let holdOpen=false
   function update(){
     const player=G.player?.pos
     if(!origin||!player||floor==null)return
@@ -416,9 +432,12 @@ function gate(world,local,cx,cz){
     const [x,z]=local(player.x-origin.x,player.z-origin.z)
     const step=Math.min(.08,(now-last)/1000)*3.5
     last=now
+    // Acquire at the outer post line. Release beyond it to avoid
+    // cycling on a pause or a reversal near the landing.
+    holdOpen=Math.abs(x)<(holdOpen?4.45:3.9)&&Math.abs(z)<(holdOpen?9.6:8.1)&&
+      Math.abs(player.y-origin.y-floor)<3.2
     for(const p of leaves){
-      const near=Math.abs(x-p.lane)<3.9&&Math.abs(z)<6.8&&Math.abs(player.y-origin.y-floor)<3.2
-      const next=near?Math.min(Math.PI/2,p.turn+step):Math.max(0,p.turn-step)
+      const next=holdOpen?Math.min(Math.PI/2,p.turn+step):Math.max(0,p.turn-step)
       if(next!==p.turn)advance(p,next,x,z,G.player.shape?.r??C.HERO_RADIUS)
     }
   }
@@ -428,16 +447,18 @@ function gate(world,local,cx,cz){
     if(d<=landing)return floor
     // Same diagonal as the triangles emitted below. The two toe profiles
     // are independently sampled on each fresh ground bake.
-    const section=rampRows.get(Math.sign(z))
-    const j=Math.min(rows,(d-landing)*rows/(toe-landing))
-    const n=Math.min(rows-1,Math.floor(j)),v=j-n
+    const outside=z>toe
+    const section=outside?court:rampRows.get(Math.sign(z))
+    const count=section.length-1
+    const j=Math.min(count,count*(outside?(d-toe)/(apron-toe):(d-landing)/(toe-landing)))
+    const n=Math.min(count-1,Math.floor(j)),v=j-n
     let i=0
     while(i<xs.length-2&&x>xs[i+1])i++
     const u=Math.max(0,Math.min(1,(x-xs[i])/(xs[i+1]-xs[i])))
     const a=section[n][i],b=section[n+1][i],d1=section[n+1][i+1],e=section[n][i+1]
     return u<v?a*(1-v)+b*(v-u)+d1*u:a*(1-u)+e*(u-v)+d1*v
   }
-  const paved=(x,z)=>Math.abs(z)<=landing?Math.abs(x)<=half:Math.abs(z)<=toe&&Math.abs(x)<=radius
+  const paved=(x,z)=>Math.abs(z)<=landing?Math.abs(x)<=half:z>=-toe&&z<=apron&&Math.abs(x)<=radius
   const blocked=(x,z)=>leaves.some(p=>gap(p,x,z)===0)||solids.some(p=>p.lo<2&&Math.abs(x-p.x)<p.w/2&&Math.abs(z-p.z)<p.d/2)||
     (Math.abs(z)>landing&&Math.abs(z)<toe&&Math.abs(Math.abs(x)-radius+.2)<.2)
   return {id,name,door,plans,entryId:door.id,approach:22,pitch:-.11,
@@ -479,11 +500,14 @@ function gate(world,local,cx,cz){
       for(const k of sides){
         const mid=k*(toe+landing)/2
         const sampleTop=(X,Z)=>offset.y+top(...local(X-offset.x,Z-offset.z))
+        if(k>0)hit(0,(toe+apron)/2,2*radius,apron-toe,-Infinity,
+          Math.max(...court.flat()),'roof',{sampleTop})
         hit(0,mid,2*radius,toe-landing,-Infinity,floor,'roof',{sampleTop})
         for(const side of sides){
           const x=side*(radius-.2),pitch=(toe-landing)/rows
-          hit(x,mid,.4,toe-landing,-Infinity,floor+.24,'wall',
-            {sampleTop:(X,Z)=>sampleTop(X,Z)+.24})
+          const curb=k>0?.58:.24
+          hit(x,mid,.4,toe-landing,-Infinity,floor+curb,'wall',
+            {sampleTop:(X,Z)=>sampleTop(X,Z)+curb})
           for(let j=0;j<rows;j++){
             const a=landing+j*pitch,f=a+pitch,z=k*(a+f)/2
             const low=Math.min(top(x,k*a),top(x,k*f))+.86
@@ -491,8 +515,12 @@ function gate(world,local,cx,cz){
               {sampleTop:(X,Z)=>sampleTop(X,Z)+1})
             if(j%4===0||j===rows-1){
               const u=k*(j===rows-1?f-.24:a+.24),h=top(x,u)
-              hit(x,u,.32,.32,h+.24,h+.86)
-              hit(x,u,.29,.29,h+1,h+1.23)
+              hit(x,u,.32,.32,h+curb,h+.86)
+              hit(x,u,.29,.29,h+1,h+(k>0?1.43:1.23))
+            }
+            if(k>0&&j%2===1&&j<rows-1){
+              const h=top(x,z)
+              hit(x,z,.22,.22,h+.58,h+.86)
             }
           }
         }
@@ -505,8 +533,10 @@ function gate(world,local,cx,cz){
       const at=(x,h,z)=>{const [u,v]=world(x,z);return [u,h,v]}
       // Replace the flat north finish, including its exposed fascia.
       // Use local coordinates under the same rotated root as the tablet.
-      const stone=[],uv=[]
-      function pave(x,a,h){
+      const stone=[],uv=[],tints=[]
+      const neutral=new T.Color('#ffffff'),slate=new T.Color('#b6b2b6')
+      function pave(x,a,h,tint=neutral){
+        tints.push(tint.r,tint.g,tint.b)
         stone.push(x,h-y,-a)
         uv.push(x/5.12+.5,a/5.12)
       }
@@ -551,35 +581,55 @@ function gate(world,local,cx,cz){
             // only, keeping the same sampled ramp profile and contacts.
             const t=k>0&&l>=4?'#d7c7b3':n%2?'#b3ab9c':'#beb4a4'
             const A=pt(l,a),B=pt(l,f),D=pt(r,f),E=pt(r,a)
-            if(k>0){tri(A,B,D,t);tri(A,D,E,t)}
+            if(k>0&&l>=4){tri(A,B,D,t);tri(A,D,E,t)}
+            else if(k>0){
+              pave(l,-a,A[1],slate);pave(l,-f,B[1],slate);pave(r,-f,D[1],slate)
+              pave(l,-a,A[1],slate);pave(r,-f,D[1],slate);pave(r,-a,E[1],slate)
+            }
             else{
               // Same A-D diagonal and heights as top() in both directions.
               pave(l,a,A[1]);pave(r,f,D[1]);pave(l,f,B[1])
               pave(l,a,A[1]);pave(r,a,E[1]);pave(r,f,D[1])
             }
           }
+          function turned(x,d,profile){
+            const h=top(x,d)
+            const point=([r,b],i)=>at(x+r*Math.cos(i*Math.PI/5),h+b,d+r*Math.sin(i*Math.PI/5))
+            for(let j=1;j<profile.length;j++){
+              const lo=profile[j-1],hi=profile[j]
+              for(let i=0;i<10;i++)
+                quad(point(lo,i),point(hi,i),point(hi,i+1),point(lo,i+1),j%3?white:'#cec5b6')
+            }
+          }
           for(const side of sides){
             const l=side*edge,r=side*radius
             for(const h of [0,.86]){
-              const t=h?1:.24
+              const t=h?1:k>0?.58:.24
               strip(l,r,a,f,t)
               for(const u of [l,r]){
                 const face=[pt(u,a,h),pt(u,f,h),pt(u,f,t),pt(u,a,t)]
-                if(k<0&&(u===l?side>0:side<0))face.reverse()
+                if(u===l?k*side<0:k*side>0)face.reverse()
                 quad(...face,k<0&&u===l?(h?'#d9d1c2':'#c8bfae'):white)
               }
               if(h)strip(l,r,a,f,h)
               if(!n||n===rows-1){
                 const e=n?f:a
                 const capFace=[pt(l,e,h),pt(r,e,h),pt(r,e,t),pt(l,e,t)]
-                if(k<0&&(n?side>0:side<0))capFace.reverse()
+                if(n?k*side<0:k*side>0)capFace.reverse()
                 quad(...capFace,white)
               }
             }
+            if(k>0){
+              // Turned stone supports between the panel and top rail.
+              const x=(l+r)/2
+              if(n%2===1&&n<rows-1)turned(x,(a+f)/2,
+                [[.10,.56],[.11,.63],[.065,.70],[.07,.78],[.11,.84],[.11,.88]])
+            }
             if(n%4===0||n===rows-1){
               const d=n===rows-1?f-.24:a+.24
-              box(...pt((l+r)/2,d,.55),.32,.62,.32,yaw,white)
-              if(k>0)box(...pt((l+r)/2,d,1.115),.29,.23,.29,yaw,white)
+              box(...pt((l+r)/2,d,k>0?.72:.55),.32,k>0?.34:.62,.32,yaw,white)
+              if(k>0)turned((l+r)/2,d,[[.13,.98],[.145,1.06],[.10,1.11],
+                [.14,1.17],[.13,1.25],[.085,1.31],[.035,1.39],[.012,1.43],[0,1.43]])
               else{
                 // Articulate the pale finials within the existing cap contact.
                 for(const [w,h,t,col] of [[.29,1,.055,ash],[.24,1.055,.055,white],
@@ -589,14 +639,31 @@ function gate(world,local,cx,cz){
             }
           }
         }
+        // Continue the same walking triangles into the court. The
+        // accessibility strip ends at the ramp foot, before the turn.
+        if(k>0)for(let n=0;n<apronRows;n++){
+          const a=toe+n*(apron-toe)/apronRows,f=a+(apron-toe)/apronRows
+          for(let j=0;j<xs.length-1;j++){
+            const l=xs[j],r=xs[j+1]
+            pave(l,-a,court[n][j],slate);pave(l,-f,court[n+1][j],slate)
+            pave(r,-f,court[n+1][j+1],slate);pave(l,-a,court[n][j],slate)
+            pave(r,-f,court[n+1][j+1],slate);pave(r,-a,court[n][j+1],slate)
+          }
+          for(const x of [-radius,radius]){
+            const edge=[pt(x,a),pt(x,f),pt(x,f,-.3),pt(x,a,-.3)]
+            quad(...(x<0?edge.reverse():edge),ash)
+          }
+        }
+        const lip=k>0?apron:toe
         for(let j=0;j<xs.length-1;j++){
           const l=xs[j],r=xs[j+1]
-          quad(pt(l,toe),pt(r,toe),pt(r,toe,-.5),pt(l,toe,-.5),ash)
+          const face=[pt(l,lip),pt(r,lip),pt(r,lip,-.5),pt(l,lip,-.5)]
+          quad(...(k>0?face.reverse():face),ash)
         }
         for(const edge of [-radius,radius]){
           const last=pt(edge,toe)
           const flank=[pt(edge,landing),last,at(edge,last[1]-.5,k*toe),at(edge,b.base-.45,k*landing)]
-          if(k<0&&edge>0)flank.reverse()
+          if(k*edge<0)flank.reverse()
           quad(...flank,ash)
         }
       }
@@ -613,6 +680,7 @@ function gate(world,local,cx,cz){
       parent.add(root)
       const path=new T.BufferGeometry()
       path.setAttribute('position',new T.Float32BufferAttribute(stone,3))
+      path.setAttribute('color',new T.Float32BufferAttribute(tints,3))
       path.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
       path.computeVertexNormals()
       root.add(new T.Mesh(path,returnStone(T)))
@@ -636,7 +704,7 @@ function gate(world,local,cx,cz){
       parent.addEventListener('removed',retire)
       root.addEventListener('removed',retire)
       mount()
-      bindVisitSlab(ground,parent,[cx,cz,c,s],[[-half,half,-landing,landing],[-radius,radius,-toe+.12,toe-.12]])
+      bindVisitSlab(ground,parent,[cx,cz,c,s],[[-half,half,-landing,landing],[-radius,radius,-toe+.12,apron-.12]])
       return true
     }}
 }

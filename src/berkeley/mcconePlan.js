@@ -3,7 +3,7 @@
 // https://geography.berkeley.edu/sites/default/files/mccone_bep_2023.pdf
 // Earth Sciences and Map Library, undated. https://www.lib.berkeley.edu/sites/default/files/eartfloorplan.pdf
 // Reviewed 2026-12-28. Public routes only. Preserve the documented G,1–5
-// numbering. Lab, office and freight areas are excluded rather than guessed.
+// numbering. Research lab, office and freight areas are excluded rather than guessed.
 // Left on the landscape sheet is south. Register the south exit at (109,520)
 // in the 1000px rendering. 787px to the north wall, 75m on OSM/model rim.
 // F5 uses the F1 frame after rescaling its longer 841px wall and shifting
@@ -15,7 +15,7 @@ export const ids=['G','1','2','3','4','5'],rise=3.32;
 export function mcconePlans(){
  return ids.map((id,n)=>{
   const rooms=[],features=[],doors=[],furniture=[],stairs=[],lifts=[];
-  const plan={id,building:'campus-slot-56-south',revision:6,floorLabel:n?'F'+n:'G',
+  const plan={id,building:'campus-slot-56-south',revision:7,floorLabel:n?'F'+n:'G',
    y:n*rise,source:source+'#page='+(18+n*2),estimated:true,excerpt:true,trainingEligible:false,
    rooms,features,doors,furniture,stairs,lifts};
   function rect(a,b,c,d,name='',key='',kind='hall'){
@@ -126,6 +126,15 @@ export function mcconePlans(){
     // 367 separate. The east wall coincides with the existing shell.
     publicRoom('365',216,376,603,694,230,'Teaching lab',false,false,1.06);
     portal(361.25,603,false,1.06);
+    // BEP p24. Teaching lab 355 shares the north partition of 365.
+    // The south jamb is recessed. The north jamb is flush with the hall.
+    rect(376,394.25,603,609);
+    const return355=rect(394.25,445,603,609,'','355-return','room');
+    return355.enclosed=true;
+    portal(437.25,603,false,1.09);
+    publicRoom('355',376,445,609,694,383.875,'Teaching lab',false,false,1.02);
+    // Full-width internal join as in 369. No separate door leaf.
+    portal((394.25+445)/2,609,false,(445-394.25)*.095);
     // BEP p24. Approach from the east gallery through the recess shared
     // with the closed store 367. The classroom jamb faces the gallery.
     // Keep the south and east edges on the shell's actual pane stops.

@@ -280,7 +280,7 @@ function build(b,{box,tri,ground,offset,store,parent,T}){
   // Radial lobby partition, two audience portals and an inset control booth.
   for(let i=-10;i<=10;i++){
     const a=i*portalAngle/2,s=Math.sin(a),c=Math.cos(a);
-    const passage=Math.abs(i)===2;
+    const passage=Math.abs(i)===2,portalTrim=.105;
     if(passage){
       // Width and head height are estimates shared by both portals.
       // The lintel blocks climbing without closing the pedestrian path.
@@ -290,7 +290,24 @@ function build(b,{box,tri,ground,offset,store,parent,T}){
         offset.y+y+portalHead,offset.y+y+5.5,'wall',{crossbar:true,noGrip:true}));
       for(const side of [-1,1]){
         const u=side*(portalWidth+jamb)/2;
-        block(x+u*c,portalHead/2,portalZ-u*s,jamb,portalHead,.27,a,walnut,'wall');
+        // Keep the full clear width and follow the oak casing on the lobby side.
+        const jx=x+u*c,jz=portalZ-u*s;
+        block(jx,portalHead/2,jz,jamb,portalHead,.27,a,walnut);
+        const stop=(d,w,lo,hi,front,back)=>{
+          const r=(front+back)/2,h=(back-front)/2;
+          const px=x+d*c+r*s,pz=portalZ-d*s+r*c;
+          if(store)store.add(solid(offset.x+cx+px,offset.z+cz+pz,w/2,h,a,
+            offset.y+y+lo,offset.y+y+hi,'wall',{noGrip:true}));
+        };
+        stop(u,jamb,0,portalHead,-.135,.135);
+        barriers.push(solid(jx,jz,jamb/2,.135,a));
+        trace(jx,jz,jamb,.27,a,'partition');
+        const d=side*(portalWidth+portalTrim)/2;
+        stop(d,portalTrim,0,.28,.135,.210);
+        stop(d,portalTrim,.28,portalHead,.135,.195);
+        const px=x+d*c+.1725*s,pz=portalZ-d*s+.1725*c;
+        barriers.push(solid(px,pz,portalTrim/2,.0375,a));
+        trace(px,pz,portalTrim,.075,a,'partition');
       }
     }else block(s*house,2.75,c*house,2.38,5.5,.24,a,walnut,'wall');
     block(s*house,5.3,c*house,2.38,.23,.42,a,gold);
@@ -302,7 +319,7 @@ function build(b,{box,tri,ground,offset,store,parent,T}){
       // Undated, reviewed 2026. Paired routes: medium confidence. Casing
       // dimensions and finish estimated. Keep both plan openings clear.
       if(passage){
-        const trim=.105;
+        const trim=portalTrim;
         for(const side of [-1,1]){
           const d=side*(portalWidth+trim)/2;
           panel(d,portalHead/2,trim,portalHead,.09,'#ab7951');

@@ -370,6 +370,36 @@ function buildingTenArcade(data,main,houses,common,door){
   const bend=62.94,half=1.05,end=-86.79;
   const outerWest=at(bend-half,end),outerEast=at(bend+half,end);
   const frontRun=[sw,se,innerEast,innerWest];
+  // Stanford 01-170 access sheet. Keep the return west of the small
+  // building (OSM 1537948119). Do not run straight through its footprint.
+  const edge=ring.findIndex((q,k)=>{
+    const r=ring[(k+1)%ring.length];
+    return along(q)>90&&along(q)<93&&Math.abs(along(r)-68.7)<1&&
+      Math.abs(depth(q)+114.6)<1&&Math.abs(depth(r)+114.2)<1;
+  });
+  if(edge>=0){
+    const A=ring[edge],B=ring[(edge+1)%ring.length];
+    const face=depth(cut(A,B,77.63));
+    const id='stanford-01-170/court';
+    const strips=court170.strips;
+    for(const [j,[a,t,b,h]] of strips.entries())
+      approachPaving(data,at,[[a,t],[b,t],[b,h],[a,h]],id+'/walk-'+j);
+    if(data.mask){
+      const prior=data.mask.paving;
+      data.mask.paving=(u,v)=>{
+        const a=(u-x)*dx+(v-z)*dz,t=(v-z)*dx-(u-x)*dz;
+        return a>=59&&a<=80&&t>=-114&&t<=-86&&
+          strips.some(([l,f,r,b])=>a>=l&&a<=r&&t>=f&&t<=b)||!!prior?.(u,v);
+      };
+    }
+    const [cx,cz]=at(77.63,face+4);
+    const sites=data.cells.get(Math.floor(cx/128)+','+Math.floor(cz/128))?.sites;
+    if(sites&&!sites.some(p=>p.id===id))
+      sites.push({kind:'monument',type:'stanfordCourt170',id,x:cx,z:cz,at,face,dx,dz,
+        draw:drawCourt170,components:['trellis','rails'].map(k=>({
+          id:id+'/'+k,glass:false,lightSource:false
+        }))});
+  }
   const rearRun=[outerWest,outerEast,ne,nw];
   approachPaving(data,(u,v)=>[u,v],frontRun,'stanford-01-010/passage/arcade');
   approachPaving(data,(u,v)=>[u,v],rearRun,'stanford-01-010/passage/court');
@@ -394,6 +424,57 @@ function buildingTenArcade(data,main,houses,common,door){
       return a>=left&&a<=right;
     }
     mask.paving=(u,v)=>paved(u,v)||!!prior?.(u,v);
+  }
+}
+
+// Local survey coordinates in metres. OSM 1537948106, 689423955,
+// 1537948107 and 1537948100. End on the court side of the shared wall.
+export const court170={
+  route:[[62.94,-86.79],[59.52,-86.79],[59.41,-96.22],[63.02,-96.22],
+    [62.74,-103.4],[77.74,-103.36],[77.63,-113.4]],
+  strips:[[59.08,-87.42,61.89,-86.16],[61.89,-86.79,63.99,-86.16],
+    [59.02,-95.77,59.99,-87.42],[59.02,-96.81,63.89,-95.77],
+    [61.99,-102.37,63.89,-96.81],[61.99,-104.35,78.96,-102.37],
+    [76.39,-113.98,78.96,-104.35],[69.96,-109.2,71.39,-104.35]],
+  rack:[70.68,-109.88]
+};
+
+// https://campus-map.stanford.edu/images_repo/bldg/01-170/01-170-1.jpg
+// Open timber shade at the entry. No rain slab across the slats.
+// The two courtyard walls coincide here. Keep their contacts and stop
+// outside the powered door until an interior plan resolves both shells.
+function drawCourt170({at,face,dx,dz},ground,{box},store,o){
+  const yaw=-Math.atan2(dz,dx),mid=77.63;
+  function solid(a,t,low,high,w,d,tint,rail=false){
+    const [u,v]=at(a,t);
+    box(u,(low+high)/2,v,w,high-low,d,yaw,tint);
+    if(store&&o)store.add(contact(o.x+u,o.z+v,w/2,d/2,yaw,
+      o.y+low,o.y+high,'smooth',{noGrip:true,crossbar:rail}));
+  }
+  const posts=[];
+  for(const a of [mid-1.62,mid+1.62])for(const t of [face+1.05,face+7.95])
+    posts.push([a,t,ground(...at(a,t))]);
+  const y=Math.max(...posts.map(p=>p[2]),ground(...at(mid,face+4.5)))+2.84;
+  for(const [a,t,h] of posts){
+    solid(a,t,h-.13,h+.33,.35,.35,'#bf9e74');
+    solid(a,t,h+.33,y,.22,.22,'#66442f');
+    solid(a,t,y-.27,y-.12,.32,.32,'#493625');
+  }
+  for(const side of [-1,1])
+    solid(mid+side*1.62,face+4.5,y,y+.24,.21,8.25,'#513922',true);
+  for(let j=0;j<15;j++)
+    solid(mid,face+.52+j*.565,y+.24,y+.39,4.16,.11,j%3?'#6c4a34':'#77533b',true);
+  // Uncovered bicycle parking node 14008308729. Keep the central
+  // approach between the two banks free. No bike spawn or rental pin.
+  const [a,t]=court170.rack;
+  for(const side of [-1,1])for(const dt of [-1.44,0,1.44]){
+    const u=a+side*1.25,v=t+dt;
+    const q=Math.max(ground(...at(u,v-.38)),ground(...at(u,v+.38)))+.77;
+    for(const d of [-.38,.38]){
+      const h=ground(...at(u,v+d));
+      solid(u,v+d,h-.09,q,.052,.052,'#424a46');
+    }
+    solid(u,v,q,q+.052,.052,.812,'#66716c',true);
   }
 }
 

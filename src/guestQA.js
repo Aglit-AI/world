@@ -159,6 +159,7 @@ async function launch(){
   const time=query.get('time');
   if(query.getAll('time').length===1&&/^\d{1,10}$/.test(time))target.searchParams.set('time',time);
   if(query.get('meter')==='1')target.searchParams.set('meter','1');
+  if(query.getAll('dev').length===1&&query.get('dev')==='1')target.searchParams.set('dev','1');
   if(location.origin==='http://localhost:8801'&&location.hash==='#dev'&&query.get('wallTrace')==='1')target.searchParams.set('wallTrace','1');
   if(location.origin==='http://localhost:8801'&&location.hash==='#dev'&&query.get('loadArea')==='1')target.searchParams.set('loadArea','1');
   const fps=query.get('fps');

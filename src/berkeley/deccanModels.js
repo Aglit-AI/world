@@ -900,13 +900,22 @@ export function deccan({id,x,z,work},ground,{parent},store,offset){
       // https://upload.wikimedia.org/wikipedia/commons/9/97/Jaipur-Jantar_Mantar-Brihat_Samrat_Yantra-20131016.jpg
       // https://upload.wikimedia.org/wikipedia/commons/2/2e/Perspective_view_of_samrat_yantra_at_jantar_mantar_%2CJaipur_1.jpg
       // https://redeemer.biz/images/blog2019/indien_jaipur-jantar-mantar-samrat-jantar_klein.jpg
-      const count=103,run=44.38,pitch=run/count,width=3.312,stair=2.611;
+      // Ground views above show streaked plaster, a flight between two
+      // stepped shoulders and a red chhatri with a pair of finials. Xu 4
+      // informs proportions only. Retain the registered run, 22.6 m top
+      // and low scale axis. The last six stations support the level pavilion.
+      const count=103,run=44.38,pitch=run/count,width=3.312,stair=1.78;
       const edge=i=>run/2-i*pitch;
-      const slope=i=>.121+(22.6-.121)*i/count;
+      const summit=count-6;
+      const slope=i=>.121+(22.6-.121)*Math.min(i,summit)/summit;
       const bays=[
         [17,[0]], [30,[0,1]], [43,[0,1,2]],
         [56,[1,2]], [69,[0,1,2,3]], [82,[0,1,2,3]]
       ];
+      const lime='#e8be7c',stone='#ceb18c',drip='#ad804b',reveal='#bc8c52';
+      const shell=width/2;
+      // Piecewise pointed arch. Shared ordinate for mesh and clear span.
+      const rise=t=>Math.sqrt(Math.max(0,1-Math.abs(t)))*(1+.19*Math.abs(t));
       // Extrude the elevation along X. Sink the lower reveals below
       // sampled ground so the court continues through without a sill.
       let sill=-.15;
@@ -916,92 +925,213 @@ export function deccan({id,x,z,work},ground,{parent},store,offset){
       wall.moveTo(edge(0),sill-.25);
       wall.lineTo(edge(count),sill-.25);
       wall.lineTo(edge(count),slope(count));
+      wall.lineTo(edge(summit),slope(summit));
       wall.lineTo(edge(0),slope(0));
       wall.closePath();
       const cuts=Array.from({length:count},()=>[]);
-      const crown=[0,.29,.48,.6,.48,.29,0];
       for(const [first,rows] of bays)for(const row of rows){
-        const bottom=row===0?sill:row*3.25;
-        const spring=row*3.25+2.32;
+        const bottom=row===0?sill:[0,3.86,7.38,11.13][row];
+        const head=Math.min(slope(first)-.62,[3.31,7.02,10.73,14.91][row]);
+        const spring=head-Math.min(.79,(head-bottom)*.36);
+        const arch=t=>spring+(head-spring)*rise(t/3-1);
         const opening=new T.Path();
         opening.moveTo(edge(first),bottom);
-        for(let i=0;i<=6;i++){
-          opening.lineTo(edge(first+i),spring+crown[i]);
-          // Bound each sloping soffit at the low end of its tread interval.
-          if(i<6)cuts[first+i].push([bottom,spring+Math.min(crown[i],crown[i+1])]);
-        }
+        for(let i=0;i<=24;i++)opening.lineTo(edge(first+i/4),arch(i/4));
         opening.lineTo(edge(first+6),bottom);
         opening.closePath();
         wall.holes.push(opening);
+        for(let i=0;i<6;i++)cuts[first+i].push([bottom,Math.min(arch(i),arch(i+1))]);
+        // A narrow sill and its drip shadow, without filling the void.
+        if(row){
+          const z=edge(first+3);
+          for(const k of sides){
+            block(k*shell,bottom-.056,z,.14,.112,6*pitch+.09,stone);
+            block(k*shell,bottom-.136,z,.057,.048,6*pitch,drip);
+          }
+        }
       }
       shape(new T.ExtrudeGeometry(wall,{depth:width,bevelEnabled:false})
-        .rotateY(-PI/2).translate(width/2,0,0),Jaipur);
+        .rotateY(-PI/2).translate(shell,0,0),lime);
 
-      for(const k of sides)bar([1.438*k,22.654,-22.199],[1.438*k,.171,22.216],.289,.253,marble);
+      // The same ramp supports the strips of marble and the inset flight.
+      // Avoid a stone cap crossing the pavilion columns at the north end.
+      const landingZ=edge(summit+3);
+      const coping=.358;
+      for(const k of sides){
+        const a=k*(shell-coping/2);
+        bar([a,22.62,edge(summit)],[a,.141,edge(0)],coping,.146,marble);
+        bar([k*(shell-.038),22.48,edge(summit)],[k*(shell-.038),.001,edge(0)],.099,.116,stone);
+      }
       for(let j=0;j<count;j++){
-        const z=edge(j+.5),top=.1565+22.44*(j+1)/count;
-        const bed=slope(j+.5);
-        // One continuous pier or the solid intervals between reveals.
-        // No full-height ramp contact behind the openings.
+        const z=edge(j+.5),bed=slope(j+.5),top=slope(j+1)+.038;
         let low=-Infinity;
         for(const [bottom,head] of cuts[j]){
           if(bottom>sill)contact(0,z,width,pitch,bottom,0,low);
           low=head;
         }
         contact(0,z,width,pitch,bed,0,low);
-        block(0,(top+slope(j))/2,z,stair,top-slope(j),pitch,j%2?cream:alabaster);
+        if(j>=summit)continue;
+        const dye=[stone,'#d0b793','#b89d7d','#c4ae92','#dac29d'][j%5];
+        block(0,(top+slope(j))/2,z,stair,top-slope(j),pitch,dye);
+        block(0,top-.025,z+pitch*.415,stair,.05,.073,cream);
         contact(0,z,stair,pitch,top,0,bed);
+        for(const k of sides){
+          const w=shell-stair/2-coping,a=k*(stair+w)/2;
+          const shoulder=top+Math.min(.64,.17*j,.17*(summit-1-j));
+          block(a,(shoulder+slope(j))/2,z,w,shoulder-slope(j),pitch,Jaipur);
+          block(a,shoulder-.024,z,w+.01,.048,pitch,cream);
+          contact(a,z,w,pitch,shoulder,0,bed);
+          // Taper runoff down solid plaster. Limit it to the masonry
+          // remaining above each arch rather than painting over a reveal.
+          const head=cuts[j].at(-1)?.[1]??0;
+          const safe=Math.min(3.4,slope(j)-head-1.02);
+          if(safe<=0)continue;
+          for(let m=0;m<3;m++){
+            const b=edge(j+(m+.5)/3),y=slope(j+(m+.5)/3)-.113;
+            const h=(.09+.88*random()**2)*safe,w=.023+.045*random();
+            const x=k*(shell+.008);
+            face([[x,y-.04,b-w],[x,y+.028,b+w],[x,y-h,b+w*.22],[x,y-h*.74,b-w*.34]],
+              [drip,'#d3a865','#c19760','#e1b371'][(j*3+m+(k+1))%4]);
+          }
+        }
       }
-      for(let k of sides){
-        const p=(u,v,r=17.453)=>{
-          const t=u*PI*.498,d=r*cos(t);
+      block(0,22.588,landingZ,width,.146,pitch*6,cream);
+      contact(0,landingZ,width,pitch*6,22.661,0,22.6);
+
+      for(const k of sides){
+        // Xu 4 shows a narrow scale between two stepped bands. Lower
+        // centre z=-5.39 m. Higher end z=+2.5 m. Read forward along x.
+        const radius=17.453,thick=.45,half=1.31;
+        const p=(u,v,r=radius)=>{
+          const t=u*PI/2,d=r*cos(t);
           return [k*(1.633+r*sin(t)),16.84-d*.891+.451*v,2.5-d*.452-.89*v];
         };
-        grid(56,1,(u,v)=>p(u,3.71*v-1.855),marble);
-        grid(56,1,(u,v)=>p(u,3.71*v-1.855,17.903),jShade);
-        for(let t of sides)grid(56,1,(u,v)=>p(u,1.855*t,17.453+.45*v),Jaipur);
-        for(let j=0;j<85;j++)bar(p(j/84,-1.846,17.412),p(j/84,j%7===0?.864:-.874,17.412),.041,.043,tick);
-        // Two continuous masonry webs carry the reading arc. The former
-        // nine isolated posts left daylight between scale and supports.
-        // Join the sampled soffit to its matching lintel at each section.
-        const section=(a,v)=>{
-          const d=Math.sqrt(17.903**2-(a-1.633)**2)
-          return [k*a,16.84-d*.891+.451*v,2.5-d*.452-.89*v]
+        const angleAt=a=>2*Math.asin(Math.min(1,(a-1.633)/(radius+thick)))/PI;
+        const section=(a,v)=>p(angleAt(a),v,radius+thick);
+        const slabs=28;
+        for(let n=0;n<slabs;n++){
+          const u=n/slabs;
+          grid(3,1,(a,b)=>p(u+a/slabs,half*(2*b-1)),
+            [marble,'#e5dfd0','#ece5d7','#f3eedf','#dad5cb'][n%5]);
+          face([p(u,-half,radius-.009),p(u,half,radius-.009),
+            p(u+.00049,half,radius-.009),p(u+.00049,-half,radius-.009)],shade);
         }
-        const arch=a=>{
-          for(const [mid,r,h] of [[10.85,.82,1.24],[13.34,1.04,2.36],[16.09,.93,3.06]]){
-            const t=Math.abs(a-mid)/r
-            if(t<=1)return h+.61*Math.sqrt(1-t)
+        grid(84,1,(u,v)=>p(u,half*(2*v-1),radius+thick),jShade);
+        for(const t of sides){
+          grid(84,1,(u,v)=>p(u,half*t,radius+thick*v),stone);
+          grid(84,1,(u,v)=>p(u,t*(half-.065*v),radius-.009),alabaster);
+        }
+        for(const u of [0,1])grid(1,1,(a,b)=>p(u,half*(2*a-1),radius+thick*b),stone);
+        // Incised lines on the curved face, not projecting black rails.
+        // Visual spacing only, not a calibrated astronomical scale.
+        for(let j=1;j<180;j++){
+          const u=j/180,end=j%15===0?.94:j%5===0?-.21:-.83;
+          face([p(u,-1.22,radius-.014),p(u,end,radius-.014),
+            p(u+.00073,end,radius-.014),p(u+.00073,-1.22,radius-.014)],tick);
+        }
+        for(const v of [-1.21,-.84,.96])grid(84,1,(u,t)=>p(u,v+.018*t,radius-.015),tick);
+        // The low tail of the dial overhangs its support. No ground
+        // wall below this end. Upper contacts follow the scale itself.
+        for(let i=0;i<40;i++){
+          const a=i/40,b=(i+1)/40;
+          for(let j=0;j<4;j++){
+            const v=half*(j/2-1),w=v+half/2;
+            const A=p(a,v),B=p(b,w),C=p(a,v,radius+thick),D=p(b,w,radius+thick);
+            const lo=Math.min(A[2],B[2],C[2],D[2],p(a,w,radius+thick)[2]);
+            const hi=p(b,v)[2];
+            contact((A[0]+D[0])/2,(lo+hi)/2,Math.abs(D[0]-A[0]),hi-lo,B[1],0,C[1]);
           }
-          return -.28
         }
-        for(let i=0;i<72;i++){
-          const a=1.66+i*.22,b=a+.22,lo=arch((a+b)/2)
-          for(const v of [-1.855,1.855]){
-            const p0=section(a,v),p1=section(b,v)
-            const d0=[k*a,lo,p0[2]],d1=[k*b,lo,p1[2]]
-            face([d0,d1,p1,p0],Jaipur)
-            const shift=v>0?.28:-.28
-            for(const [d,p] of [[d0,p0],[d1,p1]]){
-              if(lo>0)face([d,p,add(p,[0,0,shift]),add(d,[0,0,shift])],jShade)
-            }
-            if(lo>0)face([d0,d1,add(d1,[0,0,shift]),add(d0,[0,0,shift])],jShade)
-            const top=Math.max(p0[1],p1[1])
-            if(top>lo)contact(k*(a+.11),(p0[2]+p1[2]+shift)/2,.22,.28,top,0,lo<0?-Infinity:lo)
+
+        // A real through arcade under both quadrants. Build a continuous
+        // soffit, with no intermediate cross-walls inside the openings.
+        // Positions and arch rises estimated from opposite obliques.
+        const abut=17.5,origin=4.35;
+        const portals=[[7.16,.63,.51,.33],[10.76,.91,1.41,.49],[14.41,1.17,2.37,.72]];
+        const nodes=[origin,abut];
+        for(let j=1;j<42;j++)nodes.push(origin+(abut-origin)*j/42);
+        for(const [a,r] of portals)for(let n=-10;n<=10;n++)nodes.push(a+r*n/10);
+        nodes.sort((a,b)=>a-b);
+        const underside=(a,y,t)=>[k*a,y,section(a,t*half)[2]];
+        function jamb(a,y){
+          face([underside(a,-.28,-1),underside(a,y,-1),
+            underside(a,y,1),underside(a,-.28,1)],reveal);
+        }
+        for(const [a,r,h] of portals){jamb(a-r,h);jamb(a+r,h)}
+        for(let j=1;j<nodes.length;j++){
+          const a=nodes[j-1],b=nodes[j],m=(a+b)/2;
+          const arc=portals.find(([c,r])=>Math.abs(m-c)<r);
+          const head=x=>arc?arc[2]+arc[3]*rise((x-arc[0])/arc[1]):-.36;
+          const y0=head(a),y1=head(b);
+          for(const t of sides){
+            const v=t*half,A=section(a,v),B=section(b,v);
+            face([underside(a,y0,t),underside(b,y1,t),B,A],lime);
+          }
+          if(arc)face([underside(a,y0,-1),underside(a,y0,1),underside(b,y1,1),underside(b,y1,-1)],reveal);
+          const z0=section(a,half)[2],z1=section(b,-half)[2];
+          contact(k*m,(z0+z1)/2,b-a,z1-z0,section(b,half)[1],0,arc?Math.min(y0,y1):-Infinity);
+        }
+        for(const x of [origin,abut])face([underside(x,-.36,-1),underside(x,-.36,1),
+          section(x,half),section(x,-half)],reveal);
+        // Pairs of stepped bands above the web. The inner part of each
+        // tread meets the scale and the outer edge folds over the cheek.
+        for(const t of sides){
+          const zAt=a=>section(a,t*half)[2];
+          for(let j=0;j<34;j++){
+            const a=origin+(abut-origin)*j/34,b=origin+(abut-origin)*(j+1)/34;
+            const A=section(a,t*half),B=section(b,t*half);
+            const h=B[1]+.18;
+            const outer=(x,y,d)=>[k*x,y,zAt(x)-t*d];
+            const r0=outer(a,h,0),r1=outer(b,h,0),r2=outer(b,h,.91),r3=outer(a,h,.91);
+            face([r0,r1,r2,r3],j%2?cream:stone);
+            face([r0,r3,outer(a,A[1]-.16,.91),outer(a,A[1]-.16,0)],reveal);
+            face([r3,r2,outer(b,B[1]-.16,.91),outer(a,A[1]-.16,.91)],Jaipur);
+            face([A,B,r1,r0],stone);
+            face([outer(a,A[1]-.16,.91),outer(b,B[1]-.16,.91),
+              outer(b,B[1]-.16,0),outer(a,A[1]-.16,0)],drip);
+            contact(k*(a+b)/2,(zAt(a)+zAt(b))/2-t*.455,b-a,.91+zAt(b)-zAt(a),h,0,A[1]-.16);
           }
         }
         // Shashthamsa towers: transverse end walls, exterior stair cheeks,
         // paired recessed pointed niches. No invented access to the rooms.
         const ochre='#d9a55a',plaster='#ebc477'
+        // The outer court face has a blind pointed recess, with a narrow
+        // rectangular light beside it. Cut the opening through the screen
+        // and set its masonry backing behind the jamb, not on the facade.
         for(const z of [-1.32,4.62]){
-          block(k*18.85,8.1,z,2.7,17,.64,plaster)
-          contact(k*18.85,z,2.7,.64,16.6)
-          block(k*18.85,16.73,z,2.76,.26,.72,cream)
-          const front=z<0?z-.334:z+.334
-          for(let j=0;j<13;j++){
-            const h=2.64+Math.sqrt(1-Math.abs(j-6)/6.5)*.76
-            block(k*(18.85+(j-6)*.13),12.19+h/2,front,.13,h,.028,ochre)
+          const dir=Math.sign(z),x=k*18.85;
+          const screen=new T.Shape();
+          screen.moveTo(-1.35,-.4);screen.lineTo(1.35,-.4);
+          screen.lineTo(1.35,16.6);screen.lineTo(-1.35,16.6);screen.closePath();
+          const niche=new T.Path(),light=new T.Path();
+          niche.moveTo(-.87,11.82);
+          for(let i=-12;i<=12;i++)niche.lineTo(.87*i/12,14.78+.65*rise(i/12));
+          niche.lineTo(.87,11.82);niche.closePath();
+          screen.holes.push(niche);
+          const l=k*1.105;
+          light.moveTo(l-.136,14.68);light.lineTo(l+.136,14.68);
+          light.lineTo(l+.136,16.21);light.lineTo(l-.136,16.21);light.closePath();
+          screen.holes.push(light);
+          shape(new T.ExtrudeGeometry(screen,{depth:.64,bevelEnabled:false}).translate(x,0,z-.32),plaster);
+          block(x,13.636,z-dir*.205,1.826,3.716,.238,ochre);
+          block(x,11.827,z+dir*.22,1.86,.095,.27,stone);
+          // The light is narrower than an avatar. Keep the screen solid.
+          contact(x,z,2.7,.64,16.6);
+          block(x,16.73,z,2.76,.26,.72,cream);
+          contact(x,z,2.76,.72,16.86,0,16.6);
+          for(let i=0;i<29;i++){
+            const a=x+(i-14)*.09,d=z+dir*.325;
+            const y=16.6-(.12+.65*random());
+            face([[a-.025,16.6,d],[a+.033,16.6,d],[a+.014,y,d]],i%3?stone:drip);
           }
+        }
+        // End bearing under the ascending quarter-cylinder. Narrow
+        // sections keep the supporting core below, not through, the scale.
+        for(let i=0;i<18;i++){
+          const a=abut+(19.536-abut)*i/18,b=abut+(19.536-abut)*(i+1)/18;
+          const h=section(a,-half)[1],z0=section(a,half)[2],z1=section(b,-half)[2];
+          block(k*(a+b)/2,(8.1+h)/2,(z0+z1)/2,b-a,h-8.1,z1-z0,Jaipur);
+          contact(k*(a+b)/2,(z0+z1)/2,b-a,z1-z0,h,0,8.1);
         }
         // Axial abutment remains solid behind both recessed panels.
         block(k*19.91,8.04,1.65,.58,16.88,5.3,Jaipur)
@@ -1045,13 +1175,54 @@ export function deccan({id,x,z,work},ground,{parent},store,offset){
         face([[a,.018,u],[a,.018,v],[b,.018,v],[b,.018,u]],
           ['#bc8874','#c68f7c','#c39380','#c18c77'][(i*13+j*3+(i*j)%5)%4])
       }
-      for(let k of sides)for(let j of sides){
-        disk(1.211*k,-20.977+1.211*j,21.843,3.529,.174,marble,.186,8);
-        disk(1.211*k,-20.977+1.211*j,24.987,.418,.261,cream,.394,8);
+      // Chhatri. The old front posts began above the last treads.
+      // Flat stone seats, bracketed square shafts, broad chhajja,
+      // pierced light drum and a low rounded red roof with two pinnacles.
+      const cz=landingZ,seat=22.661;
+      for(const k of sides)for(const t of sides){
+        const x=k*1.21,z=cz+t*1.035;
+        block(x,seat+.104,z,.49,.208,.464,stone);
+        block(x,seat+1.355,z,.314,2.31,.307,lime);
+        for(const [h,w] of [[.24,.41],[2.39,.40],[2.49,.49],[2.59,.58]])
+          block(x,seat+h,z,w,.108,w,cream);
+        contact(x,z,.355,.355,25.31,0,seat);
+        for(const [dx,dz] of [[-k,0],[0,-t]]){
+          const a=[x,24.86,z],b=[x+.545*dx,25.27,z+.545*dz];
+          bar(a,b,.142,.161,stone);
+        }
       }
-      block(0,25.469,-20.977,4.172,.238,4.181,marble);
-      oval(0,25.727,-20.977,1.759,1.201,1.76,cream,0,0,16);
-      disk(0,-20.977,26.821,.849,.263,brass,.076,9);
+      for(const t of sides){
+        block(0,25.219,cz+t*1.035,2.76,.21,.316,lime);
+        block(t*1.21,25.219,cz,.316,.21,2.36,lime);
+      }
+      block(0,25.344,cz,4.077,.105,3.942,stone);
+      block(0,25.433,cz,4.19,.087,4.047,cream);
+      block(0,25.532,cz,2.937,.126,2.736,marble);
+      block(0,25.76,cz,2.67,.395,2.46,reveal);
+      for(const k of sides){
+        for(let j=-6;j<=6;j++){
+          block(j*.227,25.75,cz+k*1.309,.114,.348,.105,cream);
+          block(k*1.419,25.75,cz+j*.207,.099,.348,.1,marble);
+        }
+        block(0,25.755,cz+k*1.312,2.86,.054,.11,cream);
+        block(k*1.418,25.755,cz,.107,.054,2.68,cream);
+      }
+      block(0,25.96,cz,2.995,.121,2.796,cream);
+      contact(0,cz,4.19,4.047,25.47,0,25.12);
+      contact(0,cz,2.99,2.8,26.57,0,25.47);
+      const roof=(u,v)=>{
+        const angle=u*tau,t=v*PI/2,r=cos(t)**.56;
+        const quad=a=>Math.sign(a)*Math.abs(a)**.46;
+        return [1.414*quad(cos(angle))*r,26.004+.588*sin(t),cz+1.322*quad(sin(angle))*r];
+      };
+      grid(40,8,roof,'#a4583f');
+      for(const k of sides){
+        const x=k*.294;
+        disk(x,cz,26.55,.075,.222,stone,.176,12);
+        disk(x,cz,26.615,.147,.107,darkBronze,.139,10);
+        disk(x,cz,26.76,.251,.119,bronze,.024,10);
+        oval(x,27.044,cz,.048,.052,.048,brass,0,0,8);
+      }
       break;
     }
     case 'deccan-10891551241':{

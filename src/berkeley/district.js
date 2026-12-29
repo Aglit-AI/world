@@ -495,6 +495,32 @@ function inariApproach(b){
    trim:tan?'#514337':'#696965',slate:tan?'#53493f':'#747779',glass:tan?'#8c8980':'#9aa7a7',
    finish:tan?6:5,cladding:tan?12:15,paneFamily:2};
 }
+// Estimated domestic finishes on the flanks of the Inari approach only.
+// Keep the station, shop strip, torii axis and shrine grounds independent.
+// OFM render_height is an envelope, never proof of a surveyed storey count.
+const inariHomes=inariTones.map((t,i)=>({...t,
+  glass:['#817f74','#969389','#768181','#8a8679'][i],paneFamily:2}));
+function inariHome(b){
+ if(frame.home||Math.floor(frame.ox+b.x/frame.span)!==14371||
+    Math.floor(frame.oz+b.z/frame.span)!==6491)return;
+ const m=b.metadata,c=b.streetscape;
+ if(!c||c.nearbyHandmade||c.brick||c.walls||c.roofs||b.name||b.kind&&b.kind!=='residential'||
+    b.design&&!['compact','urban','rowhouse'].includes(b.design)||
+    b.detailTier!=null&&b.detailTier!==4||b.rim.length!==1||b.size<35||b.size>270||
+    b.height<5||b.height>12||b.lift||b.part||b.tiered||b.stepped||b.edited||b.model||
+    b.styleInfo||b.authored||b.protected||b.heritage||b.east||b.profile||b.campusArt||
+    b.mappedEntry||b.front?.entrance!=null||b.doorType||b.entryId||b.interiorDoors||
+    b.listing||b.tenants?.length||b.outlets?.length||b.residence||b.booked||b.draw||
+    b.steps||b.colonnade||b.mountedFloor||b.houseDistrict||b.reviewedShell||b.measured||
+    b.surveyHeight||b.fittings?.length||b.mappedPost||b.mappedCanopy||b.roofWarm||
+    b.colour||b.glass||b.tile||b.nearTile||b.nearCoat||b.shape||b.roofHeight||
+    m&&(m.historic||m.architecture||m.year||m.roofMaterial||m.roofShape||m['building:material']||
+       m.use&&!/^(yes|house|residential|detached|terrace|semidetached_house)$/.test(m.use)))return;
+ const [x,z]=frame.position(34.96711483,135.77232414);
+ const side=Math.sign(b.z-z);
+ if(!b.rim[0].every(([u,v])=>u>x-220&&u<x+55&&(v-z)*side>26&&(v-z)*side<155)||hasPlan(b))return;
+ return inariHomes[(b.seed>>>7)&3];
+}
 function inariFinish(b,lat,lon){
  if(!b.front?.nearPath||!anonymousFront(b)||b.height>11||b.height<3||b.size<30||b.size>300)return;
  if(lon>=135.76965&&lon<=135.7722&&Math.abs(lat-34.96860+(lon-135.76965)*.30)<=.00047)
@@ -733,8 +759,24 @@ for(const original of source){
   // Local roof evidence is advisory and does not become a mapped shape.
   if(home&&mode==='simple'&&b.streetscape?.flat&&!b.shape&&!b.roofHeight&&!b.profile&&
      !b.model&&!b.heritage&&!b.campusArt&&!b.authored&&!reviewed)mode='flat';
-  const form=index<0&&!simplePart&&!gallery&&!reviewed&&!generated&&!academic&&!preserved(b)&&
+  const flank=index<0&&!simplePart&&!gallery&&!reviewed&&!academic&&!preserved(b)&&
+    (!generated||generated.estimated)&&pref.design==='auto'&&!pref.tiles&&pref.pitch===100&&inariHome(b);
+  let form=index<0&&!simplePart&&!gallery&&!reviewed&&!generated&&!academic&&!preserved(b)&&
     !hasPlan(b)&&streetRoof(b,mode);
+  // Keep local roof votes and every successful fit. For a generic flat
+  // cap only, try the existing rectangle and clearance checks. Never
+  // write the estimate back as a shape or feed it into neighbour votes.
+  if(flank&&!form&&mode==='flat'&&!b.streetscape.roof&&!b.streetscape.flat&&
+     !b.shared?.size&&!b.pitchedRoof&&!b.partSlope&&b.size<=185&&b.height<=10.5){
+    const roof=streetRoof(b,'simple');
+    if(roof&&['gable','hip','pyramid'].includes(roof.kind)){
+      const h=b.eave-base,unit=home||b.residential?3.15:3.55;
+      const rows=t=>windowRows(t,b.levels||(!b.tagged&&b.estimate)||t/unit);
+      const minWall=b.levels||(!b.tagged&&b.estimate)?0:(rows(h)-.5)*unit+.01;
+      const rise=Math.min(roof.rise,h-Math.max(3.05,2.5*rows(h),minWall),1.8);
+      if(rise>=.45&&rows(h-rise)===rows(h))form={...roof,rise};
+    }
+  }
   if(form)mode=form.kind==='flat'?'flat':'street';
   if(home&&mode==='simple'&&!b.shape&&!b.roofHeight&&!b.profile&&!b.campusArt&&
      !b.authored&&!reviewed&&rim.length===1&&!roofs.coversHome(b))mode='flat';
@@ -761,7 +803,7 @@ for(const original of source){
   const houseRoof=(b.houseDistrict||b.reviewedShell)&&home&&!surveyed&&!gallery&&!reviewed&&!academic&&
     !preserved(b)&&!hasPlan(b)&&(mode==='simple'||!b.houseDistrict&&b.reviewedShell&&mode==='flat'||mode==='street'&&
       ['hip','gable','pyramid'].includes(form?.kind))&&fallbackRoof(b,look.tile);
-  const regional=kpStock||!surveyed&&!reviewed&&!academic&&!gallery&&!temple&&!shrine&&!civic&&
+  const regional=kpStock||flank||!surveyed&&!reviewed&&!academic&&!gallery&&!temple&&!shrine&&!civic&&
     regionalFinish(b,style,index<0&&!simplePart&&pref.design==='auto'&&!pref.tiles&&pref.pitch===100);
   const localPaint=regional?.shellOnly?undefined:regional;
   const coat=surveyed?surveyed.wall:b.colour||b.east?.wall||regional?.wall||look.coat||(home?['#e6ddc9','#c6d3cf','#dad3c7','#ebd4b7'][style]:temple?'#f3d195':civic?'#d7c9ae':shrine?'#f8e9cf':b.profile?PAPER:tall?'#b5c4d5':guild?'#ffdfa5':[VILLAGE.plaster[0],'#ffd1a4','#f3e5cf','#eaa881'][style]);
@@ -1163,7 +1205,9 @@ for(const original of source){
       };
       const at=(d,y,w,h,t,depth=.26)=>box(x+(u-x)*d/l,y,z+(v-z)*d/l,w,h,depth,yaw,t);
       if(automaticDesign&&creekEdge(b,ring,i,ground,box,quad))return;
-      if(generated&&(!kpStock||outlets.some(o=>o.front.i===i))){
+      // Use Kyoto's paired sash, recessed glazing and two-piece eaves
+      // in place of an estimated grid. Surveyed openings remain authoritative.
+      if(generated&&!flank&&(!kpStock||outlets.some(o=>o.front.i===i))){
         const grade=d=>ground(x+(u-x)*d/l,z+(v-z)*d/l);
         const primary=ring===rim[0]&&i===b.entryEdge;
         // A partial prediction owns only the sides it actually drew.

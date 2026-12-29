@@ -58,6 +58,10 @@ import * as andaeriQuay from './andaeriQuay.js';
 import * as taedongDiplomaticClub from './taedongDiplomaticClub.js';
 import * as jucheApartments from './jucheApartments.js';
 import * as taedongSail from './taedongSail.js';
+import * as youthOpenAir from './youthOpenAir.js';
+import * as paekHall from './paekHall.js';
+import * as samjiyonTheatre from './samjiyonTheatre.js';
+import * as tongamGate from './tongamGate.js';
 import * as gate from './chilsongGate.js';
 import * as theatre from './moranbongTheatre.js';
 import * as people from './mansuPeopleTheatre.js';
@@ -106,7 +110,8 @@ export function buildDistrict(root,coarse){
   const westSites=[ryugyongHotel,hwanggumbolMetro,pothongStore,pothongStadium,changgwangHotel,changgwangHealth];
   const southSites=[haebangsanHotel,taedonggangHotel,pyongyangShop,taedongWestBank];
   const eastBank=[jucheSouthBank,andaeriQuay,taedongDiplomaticClub,jucheApartments,taedongSail];
-  const modules=[...eastBank,...southSites,...westSites,warMuseum,puebloQuay,culturePalace,ryugyongArena,konsolMetro,pothongIce,friendshipTower,kaesonPark,kaesonMetro,moranStadium,pubyokPavilion,hyonmuGate,juchePark,ryugyongHealth,jucheTower,okryuBank,flowerExhibition,eastPyongyangTheatre,squareTribune,historyMuseum,koreanArtMuseum,squareSouth,squareNorth,kaesonArch,taedongmunPark,pothongGate,studyHouse,ryongwangWalk,taedongGate,ulmilPavilion,mansudaeArtTheatre,mansudaeFountains,pond,west,lookout,lotus,sunginHalls,{...sinwonPark,probes:[[-742,-64],[-715,-52],[-697,-24],[-721,40]]},taedongCinema,aeryonPavilion,gate,theatre,people,store,liberation,riverside,pavilion,fountains];
+  const innerSites=[youthOpenAir,paekHall,samjiyonTheatre,tongamGate];
+  const modules=[...innerSites,...eastBank,...southSites,...westSites,warMuseum,puebloQuay,culturePalace,ryugyongArena,konsolMetro,pothongIce,friendshipTower,kaesonPark,kaesonMetro,moranStadium,pubyokPavilion,hyonmuGate,juchePark,ryugyongHealth,jucheTower,okryuBank,flowerExhibition,eastPyongyangTheatre,squareTribune,historyMuseum,koreanArtMuseum,squareSouth,squareNorth,kaesonArch,taedongmunPark,pothongGate,studyHouse,ryongwangWalk,taedongGate,ulmilPavilion,mansudaeArtTheatre,mansudaeFountains,pond,west,lookout,lotus,sunginHalls,{...sinwonPark,probes:[[-742,-64],[-715,-52],[-697,-24],[-721,40]]},taedongCinema,aeryonPavilion,gate,theatre,people,store,liberation,riverside,pavilion,fountains];
   const active=new Map(),rings=[],bounds=[];
   return {rings,
     // Retain an extra band behind the walker. A stop at the load edge
@@ -168,6 +173,7 @@ export function buildDistrict(root,coarse){
       if(e< -1340)for(const m of westSites)if(active.has(m)&&m.covers(e,n))return true;
       if(n>1590)for(const m of southSites)if(active.has(m)&&m.covers?.(e,n))return true;
       if(n>1660&&e>300)for(const m of eastBank)if(active.has(m)&&m.covers?.(e,n))return true;
+      for(const m of innerSites)if(active.has(m)&&m.covers(e,n))return true;
       if(active.has(warMuseum)&&warMuseum.covers(e,n))return true;
       if(active.has(studyHouse)&&studyHouse.covers(e,n))return true;
       if(active.has(kaesonArch)&&e> -12&&e<53&&n> -1415&&n< -1367)return true;
@@ -183,6 +189,7 @@ export function buildDistrict(root,coarse){
     // These basins replace the generic swim layer. Do not assign
     // residents to the now-dry terrain beneath their water surfaces.
     avoid(e,n,pad){
+      if(innerSites.some(m=>m.hardscape(e,n)))return true;
       if(n>1660&&e>300&&eastBank.some(m=>m.hardscape(e,n)))return true;
       if(n>1490&&n<2220&&southSites.some(m=>m.hardscape(e,n)))return true;
       if(e< -1340&&westSites.some(m=>m.hardscape(e,n)))return true;
@@ -214,6 +221,7 @@ export function buildDistrict(root,coarse){
       return e> -304&&e< -159&&n>870&&n<1075&&mansudaeFountains.pools.some(near);
     },
     paved(e,n){
+      if(innerSites.some(m=>m.hardscape(e,n)))return true;
       if(n>1660&&e>300&&eastBank.some(m=>m.hardscape(e,n)))return true;
       if(n>1490&&n<2220&&southSites.some(m=>m.hardscape(e,n)))return true;
       if(e< -1340&&westSites.some(m=>m.hardscape(e,n)))return true;

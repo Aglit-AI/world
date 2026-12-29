@@ -331,6 +331,10 @@ export function reviewedSites(G,root,origin,district){
     if(entry!=null)return entry;
     // Teleport asks for height before the climb store resolves feet.
     // Follow the mounted plinth datum through streaming and rebases.
+    if(node&&site[0]==='mansudae'){
+      const level=renderer.courtSurface?.(x-cx,z-cz);
+      if(level!=null)return node.position.y+level;
+    }
     if(node&&site[0]==='louvre'){
       const level=renderer.surface464?.(plan,x-cx,z-cz);
       if(level!=null)return node.position.y+level;
