@@ -1,3 +1,5 @@
+import { collectionPicker } from './collections.js';
+import { features } from './look.js';
 import { brandHeader, worldClose } from '../worldMenu.js';
 // =============================================================================
 // World — wardrobe/panel.js
@@ -28,6 +30,7 @@ const CSS = `
 #wardrobe .say{margin:6px 16px 0;font-size:15px;color:#ffe2a0}#wardrobe .say:empty{display:none}#wardrobe .ask{margin:4px 12px 0;display:flex;flex-wrap:wrap;align-items:center;gap:2px}#wardrobe .ask span{width:100%;padding:0 4px;color:#ffe2a0}#wardrobe .ask button span{width:auto;color:inherit}
 #wardrobe .body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:2px 12px 10px;scrollbar-width:thin;scrollbar-color:rgba(255,226,160,.4) transparent;touch-action:pan-y}
 #wardrobe h3{font:700 15px/1.2 var(--f-display),serif;color:#ffe2a0;margin:14px 4px 5px}
+#wardrobe .collection{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 4px}#wardrobe .collection select{max-width:60%;min-height:36px;border-radius:8px}
 #wardrobe .sets{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:0 4px}#wardrobe .sets button{display:flex;flex-direction:column;justify-content:flex-end;padding:0;min-height:58px;border:1px solid rgba(255,248,234,.22);font-size:15px}
 #wardrobe .sets i{display:flex;height:22px;width:100%}#wardrobe .sets i b{flex:1}#wardrobe .sets span{padding:6px 8px;line-height:1.1}
 #wardrobe .sw{display:grid;grid-template-columns:repeat(11,1fr);gap:4px;padding:2px 4px}#wardrobe .sw button{min-height:0;height:auto;aspect-ratio:1;padding:0;border:1px solid rgba(255,248,234,.25)}
@@ -78,6 +81,15 @@ function fill() {
   const own = looksOf(hero), sets = el('div', 'sets');
   if (own.length) { const y = el('div', 'sets'); own.forEach((l, i) => { const s = SETS.find(([, q]) => lookKey(cleanLook(hero, q)) === lookKey(l)); y.append(card(s ? s[0] : (l.design ? 'By Lucas ' : 'Look ') + (own.length - i), l)); }); out.push(el('h3', '', 'Yours'), y); }
   for (const [label, look] of SETS) { const l = cleanLook(hero, look); if (!own.some((o) => lookKey(o) === lookKey(l))) sets.append(card(label, l)); } if (sets.children.length) out.push(el('h3', '', 'Ready-made'), sets);
+  parts.syncCollection=collectionPicker(title=>{
+    const row=el('label','collection',title);
+    out.push(row);
+    return row;
+  },(set,label)=>{
+    const {hair,cut,eyes,fringe}=draft;
+    draft=cleanLook(hero,{...set,...features(draft),hair,cut,eyes,fringe});
+    near=null; question(null); say(label); update();
+  });
   const swatches = (f, label) => {
     const row = el('div', 'sw'), none = el('button', 'own'); none.type = 'button'; none.title = 'Own colour'; none.setAttribute('aria-label', label + ', own colour'); none.addEventListener('click', () => set({ [f]: null }, f)); press.push([none, () => !draft[f]]); row.append(none);
     for (const c of Object.keys(PALETTE)) { const b = el('button'); b.type = 'button'; b.title = c; b.setAttribute('aria-label', label + ' ' + c); b.style.background = PALETTE[c]; b.addEventListener('click', () => set({ [f]: c }, f)); press.push([b, () => draft[f] === c]); row.append(b); } return row;
@@ -89,6 +101,7 @@ function fill() {
   parts.bits = el('div'); parts.bits.append(el('h3', '', 'Colour of these'), swatches('bits', 'Small things')); out.push(parts.bits); parts.body.replaceChildren(...out);
 }
 function show() {
+  parts.syncCollection?.(draft);
   for (const b of parts.who.children) b.setAttribute('aria-pressed', String(b.dataset.h === hero));
   for (const [b, is] of parts.press) b.setAttribute('aria-pressed', String(is())); parts.bits.hidden = !PLACES.some((p) => draft[p]);
   const c = cost(), own = owns(hero, draft), n = stars(), first = !looksOf(hero).length;

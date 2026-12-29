@@ -19,7 +19,8 @@ export const FIELDS = Object.freeze({
 export const COLOURS = Object.freeze(['hair', 'eyes', 'main', 'trim', 'legs', 'shoes', 'accent', 'scarf', 'bits']);
 /** Small things to wear on top. One per place. */
 export const EXTRAS = Object.freeze({
-  hat: { blossom:'Peach blossom', starclip:'Shooting star', ears:'Cat ears', phones:'Headphones', halo:'Golden halo', crown:'Little crown', beanie:'Pom beanie', pins:'Twin pins', beret: 'Baker beret', ribbon: 'Big ribbon', leaves: 'Leaf circlet', stars: 'Star pins', feelers: 'Moth feelers', lampcap: 'Lamplighter cap' },
+  hat: { blossom:'Peach blossom', starclip:'Shooting star', ears:'Cat ears', phones:'Headphones', halo:'Golden halo', crown:'Little crown', beanie:'Pom beanie', pins:'Twin pins', beret: 'Baker beret', ribbon: 'Big ribbon', leaves: 'Leaf circlet', stars: 'Star pins', feelers: 'Moth feelers', lampcap: 'Lamplighter cap',
+    bearskin:'Guard bearskin', campaign:'Campaign hat', alpine:'Alpine hat', conical:'Conical hat', boater:'Straw boater', flatbrim:'Flat brim', bowler:'Bowler', fez:'Fez', pillbox:'Pillbox cap', charro:'Charro hat' },
   face: { hoops:'Gold hoops', spark:'Star earrings', pearls:'Pearl studs', drops:'Drop earrings', rounds: 'Round glasses', halfmoon: 'Half-moon glasses', petal: 'Petal on the cheek' },
   back: { pack:'Daypack', wings: 'Moth wings', sash: 'Festival bow', scrolls: 'Map case' },
   aura: { petals:'Cherry blossoms', embers:'Flying embers', stars:'Starlight', frost:'Frost crystals', fireflies:'Fireflies', lilac:'Wisteria' },
@@ -29,9 +30,10 @@ export const PLACES = Object.freeze(['hat', 'face', 'back', 'hip', 'aura']);
 /** Another cut for a part of the outfit, or for the hair. One per part, for every hero. */
 export const SHAPES = Object.freeze({
   cut: { bramble:'Feathered bob', spikes:'Brushed crop', fringe:'Split bangs', hime:'Hime cut', pony:'Low ponytail', tails:'Twin bunches', wispy:'Wispy layers', swept:'Windswept', part:'Curtain part', ivy:'Ivy part', shag:'Tousled shag', knot:'High knot', curls:'Soft crop', low:'Twin braids', sweep: 'Side sweep', lob: 'Wavy lob', bob: 'Short bob', tail: 'High ponytail', twins: 'Twin tails', buns: 'High pigtails', long: 'Long and loose', braid: 'Long braid' },
-  coat: { cove:'Cove shirt and tie', grove:'Grove uniform', coast:'Coast hoodie', bay:'Bay jacket', dawn:'Dawn knit', fieldday:'Field shirt', studio:'Studio pullover', club:'Bow blazer', blazer:'Campus blazer', varsity:'Letter jacket', field:'Field jacket', sailor:'Sailor knit', long: 'Long coat', robe: 'Wrapped robe', puffer: 'Hoodie' },
+  coat: { cove:'Cove shirt and tie', grove:'Grove uniform', coast:'Coast hoodie', bay:'Bay jacket', dawn:'Dawn knit', fieldday:'Field shirt', studio:'Studio pullover', club:'Bow blazer', blazer:'Campus blazer', varsity:'Letter jacket', field:'Field jacket', sailor:'Sailor knit', long: 'Long coat', robe: 'Wrapped robe', puffer: 'Hoodie', guard:'Parade tunic' },
   sleeve: { bell: 'Bell sleeves', puff: 'Puff sleeves', cuff: 'Wide cuffs' },
   legwear: { bare:'Bare legs', socks:'Knee socks', tights:'Tights' },
+  weave: { check:'Plaid', diamond:'Diamonds', stripe:'Woven bands', dot:'Polka dots' },
   lower: { tapered:'Tapered trousers', pleats: 'Pleated skirt', tiers: 'Layered skirt', wide: 'Wide trousers' },
   boot: { tall: 'Tall boots', snow: 'Snow boots', laced: 'Laced boots' },
   cape: { short: 'Shoulder cape', long: 'Long cape', hood: 'Hooded cape' },
@@ -44,7 +46,7 @@ export function wearsSkirt(lower,coat,female) {
   return coat==='robe'||coat==='long'||(female&&coat!=='field');
 }
 export const PARTS = Object.freeze(Object.keys(SHAPES));
-export const PART_NAME = Object.freeze({ cut: 'Hairstyle', coat: 'Coat', sleeve: 'Sleeves', lower: 'Trousers or skirt', legwear: 'Legwear', boot: 'Boots', cape: 'Cape', collar: 'Collar' });
+export const PART_NAME = Object.freeze({ weave:'Fabric pattern', cut: 'Hairstyle', coat: 'Coat', sleeve: 'Sleeves', lower: 'Trousers or skirt', legwear: 'Legwear', boot: 'Boots', cape: 'Cape', collar: 'Collar' });
 /** Which colour a shape takes. A hero without that colour field gets it with the shape. */
 export const TINT = Object.freeze({ coat: 'main', sleeve: 'main', lower: 'legs', boot: 'shoes', cape: 'scarf', collar: 'trim' });
 const TINT_NAME = { main: 'Coat', legs: 'Trousers or skirt', shoes: 'Boots', scarf: 'Cape', trim: 'Trim' };

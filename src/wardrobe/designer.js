@@ -1,3 +1,4 @@
+import { collectionPicker } from './collections.js';
 import {brandHeader, installMenuStyle, worldBack} from '../worldMenu.js';
 import { t, locale } from '../i18n.js';
 // The title edits a local preview. Opening a journey commits its final look.
@@ -375,7 +376,9 @@ export function designer(parent, changeBase, tryOn, mirror=false, onBack=null) {
     input.onchange=()=>{scrub=null;};
     row(title).append(input,value); show();
   }
+  let syncCollection;
   function sync() {
+    syncCollection?.(look);
     const skirt=wearsSkirt(look.lower,look.coat,frame()==='female');
     for(const el of fields.querySelectorAll('[data-key="hem"],[data-range="flare"],[data-key="legwear"]')){
       el.closest('label').hidden=!skirt;
@@ -387,6 +390,7 @@ export function designer(parent, changeBase, tryOn, mirror=false, onBack=null) {
     }
   }
   function render() {
+    syncCollection=null;
     fields.replaceChildren();controls.replaceChildren();
     launch.hidden=!!tab;back.hidden=deck.hidden=!tab;
     title.querySelector('.title-card').inert=!!tab;
@@ -475,7 +479,12 @@ export function designer(parent, changeBase, tryOn, mirror=false, onBack=null) {
         outfits.value = '';
       };
       row(labelFor('Outfit')).append(outfits);
+      syncCollection=collectionPicker(row, set=>{
+        const {hair,cut,eyes,fringe}=look;
+        update({...set,...features(look),hair,cut,eyes,fringe},true);
+      });
       select('Bottoms','lower',SHAPES.lower);
+      select('Fabric pattern','weave',SHAPES.weave);
       select('Skirt length','hem',HEMS);
       range('Skirt width','flare',80,120,'%');
       select('Legwear','legwear',SHAPES.legwear);

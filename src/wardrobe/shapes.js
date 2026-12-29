@@ -149,6 +149,14 @@ const band = (K, y0, y1, e, c, metal) => { const r = K.tl.region(256, 40, (p) =>
 
 // ---- the pieces --------------------------------------------------------------------------------------------------------------
 const COAT = {
+  guard(K,c,t) {
+    const draw=p=>{
+      p.line([[.5,0],[.5,1]],shade(c,.5),4,false);
+      for(let i=0;i<7;i++)p.dot(.5,.12+i*.11,6,t,shade(t,.5));
+      p.line([[0,.91],[1,.91]],'#fff7e1',20,false);
+    };
+    top(K,.02,K.waist-.02,cloth(K.tl,c,t,{w:560,h:220,hem:0,folds:4,draw}),shade(c,.4));
+  },
   long(K, c, t) {
     const buttons = (p) => { p.line([[0.5, -0.1], [0.5, 1.1]], shade(c, 0.6), 4, false); p.line([[0.522, -0.1], [0.522, 1.1]], t, 5, false); for (let i = 0; i < 5; i++) for (const x of [0.465, 0.56]) p.dot(x, 0.2 + i * 0.17, 8, t, shade(t, 0.6)); };
     top(K, 0.02, K.waist - 0.02, cloth(K.tl, c, t, { w: 560, h: 220, hem: 0, folds: 6, draw: buttons }), shade(c, 0.4));
@@ -169,6 +177,7 @@ const COAT = {
   },
 };
 const COATSLEEVE = {
+  guard: (K,c,t) => straightSleeve(K,c,t),
   long: (K, c, t) => straightSleeve(K, c, t), robe: (K, c, t) => SLEEVE.bell(K, c, t),
   puffer: (K, c, t) => straightSleeve(K, c, t, 0.014, 0.014, (v) => 0.018 * Math.pow(Math.abs(Math.sin(v * PI * 6)), 0.7)),
 };
