@@ -543,7 +543,7 @@ export function transit(frame,roads,origin,ground,blocked){
     }
     else{
       rail.setRider(true,index);
-      seat.localRail=!rail.named;seat.cabin=true;seat.across=0;
+      seat.localRail=!rail.named;seat.caltrain=rail.caltrain;seat.cabin=true;seat.across=0;
       seat.cameraLimit=rail.train.userData.half-.22;
       delete seat.trainSeatH;
       G.cam.yaw=car.rotation.y+Math.PI/2+(row>0?Math.PI:0);
@@ -694,6 +694,30 @@ export function transit(frame,roads,origin,ground,blocked){
     const {moveX,moveZ}=G.intent,c=Math.cos(G.cam.yaw),s=Math.sin(G.cam.yaw);
     return Math.sign(across)*((s*moveZ-c*moveX)*nx+(c*moveZ+s*moveX)*nz)<-.28;
   }
+  // Keep live observations in the existing optional guest meter. No
+  // telemetry, gameplay HUD, or per-frame footprint scans for players.
+  function inspectRail(meter){
+    const now=performance.now();
+    const audit=seat.audit??={at:0,count:0,obstacles:0,cars:0,last:[]};
+    if(now<audit.at)return;
+    audit.at=now+95;audit.count++;
+    for(const body of rail.bodies){
+      const car=autos.railOverlap(body);
+      function note(kind,x,z){
+        const [lat,lon]=frame.coords(x,z);
+        const key=kind+' '+lat.toFixed(4)+','+lon.toFixed(4);
+        if(!audit.last.includes(key)){
+          audit[kind]++;audit.last.unshift(key);audit.last.length=Math.min(5,audit.last.length);
+        }
+      }
+      if(car)note('cars',car.x,car.z);
+      for(const offset of [-10,-5,0,5,10]){
+        const x=body.x+body.ux*offset,z=body.z+body.uz*offset;
+        if(blocked(x,z))note('obstacles',x,z);
+      }
+    }
+    meter.fleet='Caltrain · '+audit.count+' samples · '+audit.cars+' road overlaps · '+audit.obstacles+' blocked points · '+audit.last.join(' / ');
+  }
   function follow(x,z){
     autos.service.rail=rail.bodies;
     autos.service.walker=!seat&&!p.deck&&!p.ride&&p.grounded?{x,z,y:p.pos.y-origin.y}:null;
@@ -717,6 +741,7 @@ export function transit(frame,roads,origin,ground,blocked){
     if(G.mode!=='play')return;
     if(seat){
       if(transition){stepAcross();return}
+      if(seat.caltrain&&G.sys.guestFrameCosts?.timingArrivals)inspectRail(G.sys.guestFrameCosts);
       seat.inTunnel=!seat.bus&&rail.tunnel;
       pin(seat.hop||seat.transfer?0:G.time.dt);
       if(seat.transfer){
@@ -824,10 +849,11 @@ export function transit(frame,roads,origin,ground,blocked){
       // door interaction beside that car, but do not mask the whole station.
       if(options.length&&(!rail.named||!rail.stopped||rail.terminal||
           !train.children.some(c=>Math.hypot(c.position.x-x,c.position.z-z)<train.userData.half+1.8))){
+        // Keep this as a fallback while checking real platform doors below.
         offer={metro:options};post.enabled=true;post.radius=2;
         post.x=p.pos.x;post.y=p.pos.y;post.z=p.pos.z;
         post.prompt=boardPrompt(options[0].model);post.label=options[0].name;
-        return;
+        if(!rail.caltrain||!rail.stopped||rail.terminal)return;
       }
     }
     if(!offer&&rail.waiting&&rail.nearStation(x,z,36)){
@@ -849,10 +875,8 @@ export function transit(frame,roads,origin,ground,blocked){
     // boarding possible beside the full car on short or uneven platforms.
     const door=train.userData.door??(rail.heavy?6.45:4.43),wall=train.userData.w??(rail.heavy?1.47:1.39);
     const platform=rail.platform;
-    const onPlatform=platform&&Math.hypot(x-platform.x,z-platform.z)<12;
-    post.radius=onPlatform?4.2:2.8;
-    if(!offer)best=onPlatform&&rail.named?10:onPlatform?6.5:4;
-    if(onPlatform&&rail.named)post.radius=8;
+    const onPlatform=platform&&Math.hypot(x-platform.x,z-platform.z)<(rail.caltrain?20:12);
+    if(!offer||offer.metro)best=onPlatform&&rail.named?(rail.caltrain?14:10):onPlatform?6.5:4;
     for(let i=0;i<(rail.train.userData.count||3);i++){
       if(rail.shortPlatform&&i>=3)continue;
       const car=train.children[i],yaw=car.rotation.y,c=Math.cos(yaw),s=Math.sin(yaw);
@@ -863,6 +887,7 @@ export function transit(frame,roads,origin,ground,blocked){
       const a=point.x,b=point.z,d=Math.hypot(a-x,b-z);
       if(d>=best||Math.abs(p.pos.y-origin.y-point.y)>2.1)continue;
       best=d;
+      post.radius=onPlatform&&rail.named?Math.max(8,d+.65):onPlatform?4.2:2.8;
       post.x=origin.x+a;post.z=origin.z+b;post.y=origin.y+point.y;
       offer={car,index:i,row:local,side:across<0?-1:1};
       post.prompt=serviceName(a,b).includes('Cable Car')||rail.platform?.name?.includes('Cable Car')?

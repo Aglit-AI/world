@@ -717,5 +717,5 @@ export function arrivals(frame,roads,list,points,show,feet){
     const parts=regionAt(x,z),city=parts.display?.[0]||parts[0]||'';
     return parts.stateCode?city+', '+parts.stateCode:city;
   }
-  return {beginMusic,musicArea,musicCity,musicDistrict,follow,announce,ownerAt,nearbyName,cityAt,mapCityAt,reset};
+  return {beginMusic,musicArea,musicCity,musicDistrict,follow,announce,ownerAt,nearbyName,cityAt,mapCityAt,countryAt:(x,z)=>regionAt(x,z).countryCode,reset};
 }

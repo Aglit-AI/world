@@ -440,11 +440,19 @@ function updateFeed(dt) {
 let areaBox = null, areaT = 0;
 let areaNext = null;               // banner waiting for a fanfare to leave the same spot on screen
 let areaCue = null;
+function clearAreaBanner() {
+  areaT = 0;
+  areaNext?.cue?.cancel();
+  areaCue?.cancel();
+  areaNext = areaCue = null;
+  areaBox?.classList.remove('on');
+  areaBox?.replaceChildren();
+}
 function showArea(name, subtitle, cue) {
   if (!areaBox || (cue && !cue.valid())) return;
   // Keep a pending major arrival ahead of incidental street and shop labels.
   if (!cue && (areaNext?.cue?.valid() || areaCue?.valid())) return;
-  if (fanT > 0 || toastLive.length > 1 || (cue && fanfareQueue.length)) {
+  if (arrival || fanT > 0 || toastLive.length > 1 || (cue && fanfareQueue.length)) {
     areaNext = { name, subtitle, cue };
     return;
   }
@@ -503,7 +511,7 @@ function updateBanners(dt) {
     areaCue.shown();
     areaCue = null;
   }
-  if (areaNext && fanT <= 0 && !fanfareQueue.length && toastLive.length < 2) {
+  if (!arrival && areaNext && fanT <= 0 && !fanfareQueue.length && toastLive.length < 2) {
     const { name, subtitle, cue } = areaNext;
     areaNext = null;
     showArea(name, subtitle, cue);
@@ -2824,6 +2832,7 @@ SCREENS.map = {
   custom: true,
   build(body) {
     function earth(){
+      loadSphere().then(module => module?.warmRelief('Earth'));
       mapView.release = G.sys.real.map(body, resumeGame, menu.arg?.fieldRegion, menu.arg?.underwater);
       return;
     }
@@ -3241,12 +3250,9 @@ function clearTransient() {
   for (let i = 0; i < feed.length; i++) feed[i].el.remove();
   feed.length = 0;
   fanfareQueue.length = 0;
-  fanT = 0; areaT = 0; narrT = 0;
-  areaNext?.cue?.cancel();
-  areaCue?.cancel();
-  areaNext = areaCue = null;
+  fanT = 0; narrT = 0;
+  clearAreaBanner();
   if (fanBox) fanBox.classList.remove('on');
-  if (areaBox) areaBox.classList.remove('on');
   if (narrBox) narrBox.classList.remove('on');
   for (let i = 0; i < floats.length; i++) { floats[i].on = false; setOp(floats[i].el, 0); }
   for (let i = 0; i < ebars.length; i++) { ebars[i].id = 0; ebars[i].seen = -9; setOp(ebars[i].el, 0); }
@@ -3490,6 +3496,10 @@ function bindEvents() {
   on('item:used', () => { hud.dirty = true; menu.dirty = true; hud.buffSig = '\u0000'; });
   on('commission:done', () => { menu.dirty = true; });
   on('commission:claimed', () => { menu.dirty = true; toast('Rounds pay collected.', 'reward', 'board'); });
+  on('area:departed', beginArrival);
+  on('travel:arrived', () => {
+    if (!G.sys.real && !G.sys.space && G.sys.earth) beginArrival({dream:true});
+  });
   on('area:subtitle', ({ name, subtitle }) => {
     if (!G.sys.real || !areaBox || !subtitle) return;
     if (areaNext?.name === name && !areaNext.cue?.displayPlace) areaNext.subtitle = subtitle;
@@ -3583,59 +3593,125 @@ export function update(dt) {
 }
 // Match preparing-world without re-entering title mode. Above projected
 // labels, below the existing area banner, HUD and menus. Physics owns readiness.
-let sceneryCover, sceneryFade, sceneryNextDraw, sceneryStill = false;
-function showArrivalScenery() {
-  if (!G.sys.space && G.sys.real?.arrivalPending === true) {
-    sceneryStill = false;
-    if (sceneryFade) {
-      sceneryFade.onfinish = null;
-      sceneryFade.cancel();
-      sceneryFade = null;
-    }
-    const real = G.sys.real;
-    const {lat,lon} = real.surveyPoint();
-    const destination = [lat,lon].map(value => value.toFixed(4)).join(', ');
-    if (!sceneryCover?.isConnected || sceneryCover.dataset.destination !== destination) {
-      sceneryCover?.remove();
-      const cover = sceneryCover = document.createElement('div');
-      cover.className = 'arrival-chart';
-      cover.dataset.destination = destination;
-      cover.setAttribute('role','status');
-      cover.setAttribute('aria-label',t('world.loadingScenery', 'Loading scenery…'));
-      const map = document.createElement('canvas');
-      map.width = map.height = 768;
-      map.setAttribute('aria-hidden','true');
-      const label = document.createElement('strong');
-      label.textContent = worldLabel(real.arrivalName || real.mapCity) || destination;
-      cover.append(map,document.createElement('b'),label);
-      ui.L.world.after(cover);
-      sceneryNextDraw = 0;
-    }
-    // Streets stream in while landing. Refresh the chart independently
-    // of the compositor's zoom and keep north fixed through camera turns.
-    if (ui.clock >= sceneryNextDraw) {
-      sceneryNextDraw = ui.clock + .75;
-      const map = sceneryCover.firstElementChild;
-      const ctx = map.getContext('2d');
-      // Match the HUD radius so both views share the street bitmap.
-      if (ctx) real.mini(ctx,map.width,map.width / (2 * MINI_RANGE),-Math.PI);
-      const label = sceneryCover.lastElementChild;
-      const title = worldLabel(real.arrivalName || real.mapCity) || destination;
-      if (label.textContent !== title) label.textContent = title;
-    }
-    return;
+let arrival = null;
+let sphereModule;
+function loadSphere() {
+  return sphereModule ??= import('./space/planetMap.js').catch(() => { sphereModule = null; });
+}
+// Paint two soft banks once per arrival. Only their transforms move.
+function arrivalCloud(side) {
+  const cloud = document.createElement('canvas');
+  cloud.className = 'arrival-cloud ' + side;
+  cloud.width = 384;
+  cloud.height = 640;
+  cloud.setAttribute('aria-hidden','true');
+  const ctx = cloud.getContext('2d');
+  if (!ctx) return cloud;
+  for (let i = 0; i < 95; i++) {
+    const y = Math.random() * cloud.height;
+    const x = Math.random() * 150 + Math.abs(y - 320) * .38;
+    const r = 30 + Math.random() * 88;
+    const puff = ctx.createRadialGradient(x,y-r*.25,0,x,y,r);
+    puff.addColorStop(0,'rgba(255,254,246,.88)');
+    puff.addColorStop(.48,'rgba(240,249,255,.63)');
+    puff.addColorStop(.8,'rgba(188,215,236,.32)');
+    puff.addColorStop(1,'rgba(160,195,228,0)');
+    ctx.fillStyle = puff;
+    ctx.fillRect(x-r,y-r,2*r,2*r);
   }
-  if (!sceneryCover || sceneryFade) return;
-  // UI precedes draw. Leave the first ready scene covered for one draw.
-  if (!sceneryStill) { sceneryStill = true; return; }
-  const cover = sceneryCover;
-  const reveal = () => {
-    cover.remove();
-    sceneryCover = sceneryFade = null;
+  return cloud;
+}
+function endArrival() {
+  if (!arrival) return;
+  arrival.abort.abort();
+  arrival.cover.remove();
+  arrival = null;
+}
+function beginArrival(trip) {
+  endArrival();
+  clearAreaBanner();
+  if (!trip || !ui.L.world || G.mode === 'title') return;
+  const {space,dream,id,lat=0,lon=0} = trip;
+  const real = !space && !dream ? G.sys.real : null;
+  if (!space && !dream && !real) return;
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const cover = document.createElement('div');
+  cover.className = 'arrival-chart';
+  cover.setAttribute('role','status');
+  cover.setAttribute('aria-label',t('world.loadingScenery', 'Loading scenery…'));
+  const map = document.createElement('canvas');
+  map.width = map.height = 640;
+  map.setAttribute('aria-hidden','true');
+  const local = document.createElement('div');
+  local.className = 'arrival-globe';
+  local.append(map);
+  cover.append(local);
+  const label = document.createElement('strong');
+  if (real) {
+    local.append(real.arrivalTiles(lat,lon));
+    const credit = document.createElement('a');
+    credit.href = 'https://www.openstreetmap.org/copyright';
+    credit.target = '_blank';
+    credit.rel = 'noopener';
+    credit.textContent = '© OpenStreetMap contributors';
+    cover.append(arrivalCloud('west'),arrivalCloud('east'),credit);
+  }
+  cover.append(document.createElement('b'),label);
+  const abort = new AbortController();
+  const state = arrival = {cover,abort,trip,real,map,label,reduced,next:0,start:performance.now()};
+  ui.L.world.after(cover);
+  if (!id || reduced) return;
+  cover.classList.add('await-orbit');
+  loadSphere().then(async module => {
+    if (!module || state !== arrival) return;
+    const orb = document.createElement('canvas');
+    orb.width = orb.height = 448;
+    orb.className = 'arrival-orb';
+    orb.setAttribute('aria-hidden','true');
+    if (!await module.arrivalSphere(orb,id,lat,lon,abort.signal)) return;
+    if (state !== arrival || !cover.classList.contains('await-orbit') || state.fading) return;
+    state.start = performance.now();
+    cover.prepend(orb);
+    cover.classList.add('from-orbit');
+  }).catch(() => {}).finally(() => cover.classList.remove('await-orbit'));
+}
+function showArrivalScenery() {
+  const real = !G.sys.space && G.sys.real;
+  if (!arrival && real?.arrivalPending) beginArrival({id:'Earth',...real.surveyPoint(),name:real.arrivalName});
+  const a = arrival;
+  if (!a || a.fading) return;
+  const {trip,cover,map,label,reduced} = a;
+  const {space,dream,name} = trip;
+  if ((space && space !== G.sys.space) || (a.real && real !== a.real) || G.mode === 'title') return endArrival();
+  const now = performance.now();
+  if (now-a.start > 1200) cover.classList.remove('await-orbit');
+  const pending = a.real ? real.arrivalPending : trip.pending?.();
+  const code = a.real?.arrivalCountry;
+  const flag = /^[A-Z]{2}$/.test(code) ?
+    String.fromCodePoint(...Array.from(code,c => c.charCodeAt(0) + 127397)) + ' ' : '';
+  const title = flag + (worldLabel(name || a.real?.mapCity) || '');
+  if (label.textContent !== title) label.textContent = title;
+  if (now >= a.next) {
+    a.next = now + (space ? 250 : 750);
+    const ctx = map.getContext('2d'), S = map.width;
+    if (ctx && space) space.mini(ctx,S);
+    else if (ctx && dream) {
+      const {x,z} = G.player.pos;
+      const src = call('world','getMapCanvas');
+      const ppm = S / 600;
+      if (src) ctx.drawImage(src,S/2-(x+C.WORLD_HALF)*ppm,S/2-(z+C.WORLD_HALF)*ppm,C.WORLD_SIZE*ppm,C.WORLD_SIZE*ppm);
+      G.sys.earth.mini(ctx,S,ppm,-Math.PI);
+    } else if (ctx) real.mini(ctx,S,S/(2*MINI_RANGE),-Math.PI);
+  }
+  // Let movement dismiss the cinematic as soon as the destination is safe.
+  if (pending) return;
+  if (!a.drawn) { a.drawn = true; return; }
+  if (reduced || !cover.animate || G.player.moving || G.mode !== 'play') return endArrival();
+  if (now-a.start < (dream ? 1250 : 2800)) return;
+  a.fading = true;
+  cover.animate([{opacity:1},{opacity:0}],{duration:400,easing:'ease-out',fill:'forwards'}).onfinish = () => {
+    if (arrival === a) endArrival();
   };
-  if (!cover.animate || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return reveal();
-  sceneryFade = cover.animate([{opacity:1},{opacity:0}], {duration:300,easing:'ease-out',fill:'forwards'});
-  sceneryFade.onfinish = reveal;
 }
 
 function frame(dt) {

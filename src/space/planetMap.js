@@ -80,7 +80,35 @@ function grain(x,y,z,scale){
 
 // A small north-up orthographic map, reusing the orbit elevation tiles.
 // Draw only the visible rectangle, with lower resolution during a drag.
-export function planetMap(body,signal,invalidate,grid){
+// A fixed, destination-centred projection for the travel transition.
+// Reuse the surface chart without starting its interactive tile renderer.
+const reliefGrids=new Map();
+export function warmRelief(id){
+  if(!reliefGrids.has(id)){
+    const job=fetch(asset(id+'-relief.bin')).then(async response=>{
+      if(!response.ok)throw Error('Missing relief');
+      const grid=new Int16Array(await response.arrayBuffer());
+      if(grid.length!==720*360)throw Error('Incomplete relief');
+      return grid;
+    }).catch(()=>{reliefGrids.delete(id);return null});
+    reliefGrids.set(id,job);
+  }
+  return reliefGrids.get(id);
+}
+export async function arrivalSphere(canvas,id,lat,lon,signal){
+  const measured=id==='Earth'||elevationSources[id];
+  if(!measured&&!landmarks(id).length)return false;
+  let grid;
+  if(measured){
+    grid=await warmRelief(id);
+    if(!grid)return false;
+  }
+  if(signal.aborted)return false;
+  const chart=planetMap({id},signal,()=>{},grid,true);
+  chart.globe(canvas.getContext('2d'),canvas.width,canvas.height,lon*rad,lat*rad,1.18,false);
+  return true;
+}
+export function planetMap(body,signal,invalidate,grid,overview=false){
   const sites=landmarks(body.id),axis=new T.Object3D(),image=document.createElement('canvas');
   const paint=image.getContext('2d'),measured=!!elevationSources[body.id];
   const bands={Venus:12,Saturn:66,Jupiter:54,Neptune:24,Uranus:16}[body.id];
@@ -94,7 +122,7 @@ export function planetMap(body,signal,invalidate,grid){
     return [Math.asin(spotFeet[k+1]),Math.atan2(-spotFeet[k+2],spotFeet[k]),1/Math.sqrt(spotFeet[k+3])];
   });
   let reliefDraw,view;
-  if(measured)import('./lunarMap.js').then(({reliefMap})=>{
+  if(measured&&!overview)import('./lunarMap.js').then(({reliefMap})=>{
     if(signal.aborted)return;
     reliefDraw=reliefMap(body,signal,invalidate);
     invalidate();
@@ -163,9 +191,16 @@ export function planetMap(body,signal,invalidate,grid){
           if(grid){
             const a=Math.asin(clamp(s,-1,1)),b=lon+Math.atan2(x,cl*z-sl*y);
             const col=(Math.floor(b*360/Math.PI)%720+720)%720;
-            const row=clamp(Math.floor(180-a*360/Math.PI),0,359),k=row*720+col;
-            const slope=grid[row*720+(col+719)%720]+grid[Math.max(0,row-1)*720+col]-2*grid[k];
-            light*=clamp(.94+grid[k]/15900+slope/4400,.42,1.45);
+            const row=clamp(Math.floor(180-a*360/Math.PI),0,359),sample=row*720+col;
+            const slope=grid[row*720+(col+719)%720]+grid[Math.max(0,row-1)*720+col]-2*grid[sample];
+            if(body.id==='Earth'){
+              const h=grid[sample],polar=Math.abs(a)>1.32;
+              const color=polar?[224,243,250]:h<0?[26,99,152]:h>2300?[213,189,146]:[119,175,125];
+              light*=clamp(1+h/21000+slope/9000,.56,1.32);
+              rgb[k]=color[0]*light;rgb[k+1]=color[1]*light;rgb[k+2]=color[2]*light;rgb[k+3]=255;
+              continue;
+            }
+            light*=clamp(.94+grid[sample]/15900+slope/4400,.42,1.45);
           }else if(bands)light*=.97+.10*Math.sin(s*bands)+.045*Math.cos(s*3*bands);
           rgb[k]=base[0]*light;rgb[k+1]=base[1]*light;rgb[k+2]=base[2]*light;rgb[k+3]=255;
         }
@@ -305,7 +340,7 @@ export function planetMap(body,signal,invalidate,grid){
     ctx.restore();
     return visible;
   }
-  const map={body,sites,locate,center,draw,track,mini,
+  const map={body,sites,locate,center,draw,track,mini,globe,
     ready:()=>!!here&&(!measured||!!(grid&&reliefDraw))};
   if(solar)map.pick=pick;
   if(measured)Object.assign(map,{pixelsPerRadian,pick,release:()=>reliefDraw?.release()});

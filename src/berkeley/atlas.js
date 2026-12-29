@@ -149,6 +149,32 @@ function pyramidMatch(p){
   const name=fold(p.title||p.name||'');
   return pyramidPins.find(q=>q.aliases.has(name)&&metres(q.item.view.art,p.loc)<1000)?.item;
 }
+function streetTile(level,i,j){
+  const count=2**level;
+  const img=new Image();
+  img.alt='';img.draggable=false;img.referrerPolicy='origin';
+  img.src='https://tile.openstreetmap.org/'+level+'/'+((i%count+count)%count)+'/'+j+'.png';
+  return img;
+}
+
+// Same street zoom and URLs as Maps. Keep the pin fixed at the exact
+// geographic centre, even when the player panned the atlas before travel.
+export function arrivalTiles(lat,lon){
+  const layer=document.createElement('div');
+  layer.className='arrival-tiles';
+  layer.setAttribute('aria-hidden','true');
+  const level=16,count=2**level;
+  const [x,y]=project(lat,lon).map(n=>n*count);
+  for(let i=Math.floor(x-1);i<x+1;i++)for(let j=Math.floor(y-1);j<y+1;j++){
+    if(j<0||j>=count)continue;
+    const img=streetTile(level,i,j);
+    img.style.left=(i-x+1)*50+'%';
+    img.style.top=(j-y+1)*50+'%';
+    img.onerror=()=>img.remove();
+    layer.append(img);
+  }
+  return layer;
+}
 function project(lat,lon){
   const a=Math.max(-85,Math.min(85,lat));
   return [(lon+180)/360,(1-Math.asinh(Math.tan(a*rad))/Math.PI)/2];
@@ -1316,8 +1342,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
       const k=level+'/'+i+'/'+j;wanted.add(k);
       let img=images.get(k);
       if(!img){
-        img=new Image();img.alt='';img.draggable=false;img.referrerPolicy='origin';
-        img.src='https://tile.openstreetmap.org/'+level+'/'+((i%count+count)%count)+'/'+j+'.png';
+        img=streetTile(level,i,j);
         images.set(k,img);tiles.append(img);
       }
       img.style.width=img.style.height=(tile+.5)+'px';

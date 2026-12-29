@@ -79,8 +79,19 @@ export function apply(data,frame,key,i,j){
     !cells.some(c=>c.roads.some(([x,z,u,v,w,,,bridge],n,roads)=>
       !bridge&&roads[n].road?.drivable&&Math.abs(z-oz)<=Math.abs(v)/2+w/2+side&&
       x+Math.abs(u)/2+w/2>=ox+start&&x-Math.abs(u)/2-w/2<=ox+end))
+  // NPS 2025-08-28: both comfort stations require leaving the shop.
+  // Complete only the south turn on the eastern approach. No inferred
+  // WC thresholds or indoor through route. Keep the fountain independent.
+  const southPad=end-start>=1.5&&!conflict(ox+start,oz+porch,ox+end,oz+side)&&
+    !cells.some(c=>c.roads.some(seg=>{
+      const [x,z,u,v,w,,,bridge]=seg
+      return !bridge&&seg.road?.drivable&&z+Math.abs(v)/2+w/2>=oz+porch&&
+        z-Math.abs(v)/2-w/2<=oz+side&&x+Math.abs(u)/2+w/2>=ox+start&&
+        x-Math.abs(u)/2-w/2<=ox+end
+    }))
   const apron=(x,z)=>z<=end&&((Math.abs(x)<=porch&&z>=-1)||
-    (pad&&x>porch&&x<=side&&z>=start))
+    (pad&&x>porch&&x<=side&&z>=start)||
+    (southPad&&x< -porch&&x>=-side&&z>=start))
   const shop=t('monumentLodge.shop','Bookstore')
   const plan={building:id,id:'G',floorLabel:t('monumentLodge.ground','Ground floor'),revision:2,estimated:true,partial:true,y:0,
     source:'https://www.nps.gov/wamo/planyourvisit/physical-mobility.htm',
@@ -166,13 +177,15 @@ export function apply(data,frame,key,i,j){
   tickEntry(Infinity,Infinity)
   const rowZ=j=>j<=3?-1+j*.5:start+(j-3)*(end-start)/5
   const grid=[]
+  const extra=j=>southPad&&j>=3?2:0
   function outY(x,z){
     const max=pad&&z>=start?8:6
-    const a=Math.max(0,Math.min(max,3*x/porch+3))
+    const a=Math.max(southPad&&z>=start?-2:0,Math.min(max,3*x/porch+3))
     const v=Math.max(0,Math.min(8,z<start?2*(z+1):3+5*(z-start)/(end-start)))
     const i=Math.min(max-1,Math.floor(a)),j=Math.min(7,Math.floor(v))
     const u=a-i,t=v-j,p=grid[j],q=grid[j+1]
-    return p[i]*(1-Math.max(u,t))+q[i+1]*Math.min(u,t)+(u>t?p[i+1]*(u-t):q[i]*(t-u))
+    const l=i+extra(j),r=i+extra(j+1)
+    return p[l]*(1-Math.max(u,t))+q[r+1]*Math.min(u,t)+(u>t?p[l+1]*(u-t):q[r]*(t-u))
   }
   if(!b.unknown&&b.height<3.9)return
   const edges=new Set(),walls=[]
@@ -244,8 +257,8 @@ export function apply(data,frame,key,i,j){
       const y=floor,cap=host.eave-y
       for(let j=0;j<=8;j++){
         const z=rowZ(j),t=Math.max(0,z/end)
-        grid[j]=Array.from({length:pad&&j>=3?9:7},(_,i)=>{
-          const x=(i-3)*porch/3
+        grid[j]=Array.from({length:extra(j)+(pad&&j>=3?9:7)},(_,i)=>{
+          const x=(i-3-extra(j))*porch/3
           return j?Math.max(ground(...world(x,z))+.08,y*(1-t)+(ground(...world(x,end))+.08)*t):y
         })
       }
@@ -307,18 +320,19 @@ export function apply(data,frame,key,i,j){
       }
       const vertex=(i,j)=>{
         const x=i*porch/3,z=rowZ(j),[a,c]=world(x,z)
-        return [a,grid[j][i+3],c]
+        return [a,grid[j][i+3+extra(j)],c]
       }
-      for(let n=-3;n<(pad?5:3);n++)for(let j=n>=3?3:0;j<8;j++){
+      for(let n=southPad?-5:-3;n<(pad?5:3);n++)for(let j=n< -3||n>=3?3:0;j<8;j++){
         const a=vertex(n,j),b=vertex(n,j+1),c=vertex(n+1,j+1),d=vertex(n+1,j)
         const tile=j<2&&(n+j)%2?'#d1cbbc':stone
         tri(a,b,c,tile);tri(a,c,d,tile)
       }
       contact(...world(0,(end-1)/2),2*porch,end+1,yaw,Math.min(...grid.flat())-y-.2,
         Math.max(...grid.flat())-y,'roof',{sampleTop:(a,c)=>offset.y+outY(...local(a-offset.x,c-offset.z))})
-      if(pad){
-        const heights=grid.slice(3).flatMap(row=>row.slice(6))
-        contact(...world((porch+side)/2,(start+end)/2),side-porch,end-start,yaw,
+      for(const sign of sides){
+        if(!(sign<0?southPad:pad))continue
+        const heights=grid.slice(3).flatMap(row=>sign<0?row.slice(0,3):row.slice(-3))
+        contact(...world(sign*(porch+side)/2,(start+end)/2),side-porch,end-start,yaw,
           Math.min(...heights)-y-.2,Math.max(...heights)-y,'roof',
           {sampleTop:(a,c)=>offset.y+outY(...local(a-offset.x,c-offset.z))})
       }

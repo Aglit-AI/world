@@ -695,6 +695,15 @@ export function cars(scene,ground){
       const bumper=styles[car.type][0]+.75;
       let room=road.deck||road[7]||road.road.ramp||road.road.freeway?Infinity:
         Math.min(lights.clearance(car,bumper),stopRoom(car,network.stops,dt,bumper));
+      if(service.crossings?.length&&!road.deck&&!road[7]&&!road.road.freeway){
+        for(const p of service.crossings){
+          const dx=p.x-car.x,dz=p.z-car.z,ahead=dx*car.ux+dz*car.uz;
+          if(ahead<10||ahead>90||Math.abs(dx*car.uz-dz*car.ux)>p.width+2||
+             Math.abs(p.u*car.ux+p.v*car.uz)<.78)continue;
+          // Let traffic already past the gate clear the tracks.
+          if(ahead>bumper+10)room=Math.min(room,Math.max(0,ahead-bumper-12));
+        }
+      }
       for(const other of moving){
         if(car===other||Math.abs(car.y-other.y)>2.5)continue;
         const u=other.x-car.x,v=other.z-car.z,ahead=u*car.ux+v*car.uz;
@@ -875,7 +884,19 @@ export function cars(scene,ground){
     for(const m of batches.values())if(m.count)names.push(m.name);
     return [region.district||region.code,region.area,region.fleetName,names.join(', ')].filter(Boolean).join(' · ');
   }
-  return {update,reset,roof,height,bumper,contact,smack,fleetSummary,service,
+  // Separating axes of both oriented footprints. Guest inspection only.
+  function railOverlap(body){
+    const {x,z,y,ux:u,uz:v,bounds:[l,w]}=body;
+    for(const car of moving){
+      const dx=car.x-x,dz=car.z-z;
+      if(dx*dx+dz*dz>625||car.fade<.5||car.y>y+5.6||height(car)<y)continue;
+      const [a,b]=styles[car.type],m=car.ux,n=car.uz;
+      const c=Math.abs(u*m+v*n),s=Math.abs(u*n-v*m);
+      if(Math.abs(dx*u+dz*v)<l+a*c+b*s&&Math.abs(dx*v-dz*u)<w+a*s+b*c&&
+        Math.abs(dx*m+dz*n)<a+l*c+w*s&&Math.abs(dx*n-dz*m)<b+l*s+w*c)return car;
+    }
+  }
+  return {update,reset,roof,height,bumper,contact,smack,fleetSummary,railOverlap,service,
     hold(car,seconds){car.holdUntil=clock+seconds},
     stopped(car){return car.pace<.1&&(!car.path[1].link.seg.road.fast||car.wait>0||clock<car.holdUntil)}};
 }

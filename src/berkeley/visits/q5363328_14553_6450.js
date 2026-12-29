@@ -146,6 +146,53 @@ function visit([X,Z],[U,V],edge,W){
       }
       for(const side of [-1,1])glass.push([x,y+.88,z+side*.44,w,1.4,.016])
     }
+    if(n===3){
+      // https://akihabara-radiokaikan.co.jp/floor-guide/?f=4
+      // https://www.locationbox.metro.tokyo.lg.jp/catalog/5804/
+      // Continuous 10 m+ sample display. Fitted run and abstract models,
+      // no claim about today's merchandise or an exact fixture survey.
+      const cx=-24,cz=-6.3,bays=9,pitch=1.2,span=bays*pitch,depth=.78,H=2.22
+      p.revision=2
+      block(p,cx,y,cz,span,H,depth,null)
+      const frame='#e1e3df',base='#45484d',hues=['#df8b42','#3e91b0','#b7394b','#587d66','#735499']
+      add(cx,y+.08,cz,span,.16,depth,base)
+      add(cx,y+2.13,cz,span,.18,depth,frame)
+      for(const side of [-1,1]){
+        glass.push([cx,y+1.1,cz+side*.379,span-.046,1.88,.018])
+        glass.push([cx+side*(span/2-.012),y+1.1,cz,.018,1.88,.686])
+        for(let k=0;k<=bays;k++)
+          add(cx-span/2+.021+k*(span-.042)/bays,y+1.1,cz+side*.344,.042,1.88,.05,frame)
+      }
+      for(let tier=0;tier<3;tier++){
+        const h=y+.18+tier*.62
+        add(cx,h,cz,span-.05,.04,.732,frame)
+        lit.push([cx,h+.569,cz-.233,span-.11,.024,.048])
+        for(let k=0;k<bays;k++){
+          const x=cx+(k-4)*pitch
+          // Two small originals per bay on individual plinths. Alternate
+          // a spread-wing glider and a compact two-tone clockwork toy.
+          for(const side of [-1,1]){
+            const u=x+side*.286,color=hues[(k+tier*2+side+1)%hues.length]
+            add(u,h+.049,cz,.358,.058,.31,base)
+            add(u,h+.066,cz-.25,.153,.092,.017,snow)
+            if((k+tier+(side===1?1:0))%2===0){
+              add(u,h+.16,cz,.032,.164,.032,steel)
+              add(u,h+.267,cz,.094,.087,.36,color)
+              add(u,h+.275,cz,.466,.034,.125,color)
+              add(u,h+.35,cz+.125,.035,.083,.081,frame)
+            }else{
+              add(u,h+.119,cz,.187,.082,.139,steel)
+              add(u,h+.244,cz,.22,.168,.164,color)
+              add(u,h+.395,cz,.19,.134,.155,frame)
+              add(u,h+.408,cz-.087,.138,.039,.018,ink)
+            }
+          }
+        }
+      }
+      // Approach on the escalator side of the glass, never inside the solid.
+      p.features.push({id:id+'-4f-samples',kind:'service',name:'新作展示 · Figure previews',
+        x:cx,z:cz-depth/2-1.15,to:[],estimated:true})
+    }
     if(n===8)for(const x of [-3,-7.5])for(const z of [-4,-11]){
       block(p,x,y,z,3.4,.76,.86,snow)
       for(const side of [-1,1])for(const off of [-1,0,1]){
@@ -188,6 +235,66 @@ function visit([X,Z],[U,V],edge,W){
   }
   // Narrow front casings and the ATM/AED core shown on the current 1F guide.
   const lo=plans[0]
+  // 1F, station-side gift store just inside the north sliders.
+  // https://akihabara-radiokaikan.co.jp/floor-guide/?f=1 (north down)
+  // https://signalrosso.com/akiba-giftshop-entry 2018: open red portal,
+  // central endcap and stacked confectionery. Fitted, not a measured fit-out.
+  lo.revision=2
+  const gift=lo.rooms.find(r=>r.name==='The AkiBa')
+  const x0=gift.x,x1=gift.x+gift.w-.19,front=gift.z
+  const mid=(x0+x1)/2,opening=5.96,stand=2.04
+  const coral='#cf3544',pink='#ff8997',cream='#ffefcd',plum='#742b49'
+  const gap=(opening-stand)/2
+  // Each walkable gap has its own map segment. Neither goes outdoors.
+  for(const side of [-1,1]){
+    const outer=mid+side*opening/2,end=mid+side*stand/2
+    const edgeX=side<0?x0:x1
+    const w=Math.abs(edgeX-outer),a=(edgeX+outer)/2
+    block(null,a,0,front,w,3.51,.16,coral)
+    lo.footprints.push({kind:'partition',points:[[a-w/2,front-.08],
+      [a+w/2,front-.08],[a+w/2,front+.08],[a-w/2,front+.08]]})
+    add(outer+side*.041,1.235,front-.093,.082,2.47,.026,pink)
+    lo.doors.push([(outer+end)/2,front,gap,0])
+  }
+  block(null,mid,2.47,front,opening,1.04,.16,coral)
+  add(mid,2.51,front-.093,opening,.08,.026,pink)
+  // Clear north glazing faces the street. Keep the rear cross-aisle open.
+  const stock=['#eac138','#c85946','#e69a54','#496997','#854965','#6e493e']
+  const rackZ=front+.58
+  block(lo,mid,0,rackZ,stand,1.67,1,null)
+  add(mid,.825,rackZ,stand,1.65,.12,plum)
+  for(let j=0;j<4;j++){
+    const h=.13+j*.38
+    add(mid,h,rackZ,stand,.052,1,plum)
+    for(let k=0;k<6;k++){
+      const x=mid+(k-2.5)*.33
+      add(x,h+.166,rackZ-.24,.307,.28,.355,stock[(j+k)%6])
+      add(x,h+.156,rackZ-.42,.19,.085,.005,cream)
+      add(x,h+.167,rackZ+.25,.28,.282,.36,stock[(j*2+5-k)%6])
+    }
+  }
+  add(mid,1.615,rackZ,stand,.11,1,plum)
+  // Two staggered box displays at the window. Keep the previous central
+  // shelf and allow a circuit from either end of the open counter.
+  for(const [x,z,count] of [[-2.25,-2.22,4],[-6.55,-2.22,5]]){
+    block(lo,x,0,z,1.56,.64+count*.102,.86,null)
+    add(x,.32,z,1.56,.64,.86,cream)
+    for(let k=0;k<4;k++)for(let j=0;j<count-k%3;j++){
+      const u=x+(k-1.5)*.382,h=.689+j*.102
+      add(u,h,z,.367,.098,.76,stock[(count+k)%6])
+      add(u,h,z-.382,.075,.085,.004,cream)
+    }
+  }
+  lo.features.push({id:id+'-gift',kind:'service',name:'箱菓子 · Boxed sweets',
+    x:-4.4,z:-2.22,to:[],estimated:true})
+  // Warm ceiling inset and track lights above the two customer aisles.
+  add(mid,3.235,-4.95,8.68,.1,9.31,coral)
+  add(mid,3.16,-4.95,7.83,.05,8.53,cream)
+  for(const side of [-1,1]){
+    const x=mid+side*(stand+gap)/2
+    add(x,3.105,-4.95,.055,.06,8.21,ink)
+    for(let j=0;j<6;j++)lit.push([x,3.042,-8.55+j*1.44,.145,.066,.145])
+  }
   block(lo,-21.5,0,-8.22,1.32,1.85,.67,steel)
   add(-21.5,1.32,-7.87,.88,.49,.04,ink)
   add(-21.5,.94,-7.72,1.2,.1,.42,snow)
@@ -391,15 +498,20 @@ function visit([X,Z],[U,V],edge,W){
       batch(root,T,lit,new T.MeshBasicMaterial({color:0xfffce7}))
       batch(root,T,glass,new T.MeshStandardMaterial({color:0x9cbec8,transparent:true,
         opacity:.29,depthWrite:false,side:T.DoubleSide}))
-      function panel(x,y,z,w,h,width,height,paint){
+      function panel(x,y,z,w,h,width,height,paint,angle=Math.PI/2){
         const el=document.createElement('canvas');el.width=width;el.height=height
         const g=el.getContext('2d');paint(g)
         const map=new T.CanvasTexture(el);map.colorSpace=T.SRGBColorSpace
         const obj=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map,transparent:true}))
-        obj.rotation.y=Math.PI/2;obj.position.set(x,y,z);root.add(obj)
+        obj.rotation.y=angle;obj.position.set(x,y,z);root.add(obj)
         return map
       }
       const maps=[
+        panel(mid,2.963,front-.092,3.42,.51,1024,152,g=>{
+          g.fillStyle='#ffbd55';g.font='bold 62px sans-serif'
+          g.fillText('GIFT SHOP',20,102,364)
+          g.font='bold 139px sans-serif';g.fillText('The AkiBa',406,124,600)
+        },Math.PI),
         panel(1.31,4.99,-8.35,16.4,2.5,2048,320,g=>{
           g.fillStyle='#0061aa';g.font='900 134px sans-serif'
           g.fillText('世界の',15,205);g.fillText('秋葉原',1620,205)

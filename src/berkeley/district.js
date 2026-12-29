@@ -1287,7 +1287,7 @@ for(const original of source){
         return;
       }
       if(b.campusArt&&(!b.campusArt.streetEdges||b.campusArt.streetEdges.has(i))){
-        b.campusArt.wall(b,{i,x,z,u,v,l,base,wall,box,tri,quad,signs,openings,courtyard:ring!==rim[0],
+        b.campusArt.wall(b,{i,x,z,u,v,l,base,wall,ground,box,tri,quad,signs,openings,courtyard:ring!==rim[0],
           parent,offset,store:offset&&!visualOnly?parent.userData.climb:null,
           fixtureKit:b.campusArt.fixtures?{T,parent,night:lighting.night}:null});
         return;

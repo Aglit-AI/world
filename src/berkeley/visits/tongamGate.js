@@ -1,3 +1,4 @@
+import {theatrePlanting as planting} from './theatrePlanting.js';
 // Tongam postern. OFM z14 13915/6259 POI 4082548192, footpath 540395240.
 // CyberNK DR010800053338 records a 5.1 m vault, 2.45 / 2.60 m clear
 // heights and 22 cm arch stones. The raked crest, rough courses and trees
@@ -120,5 +121,22 @@ export function garden(T,ground){
     face(a,b,v(half,z,-.36),v(-half,z,-.36),0x777067);
     for(const x of [-half,half])face(v(x,z,.11),v(x,Z,.11),v(x,Z,-.4),v(x,z,-.4),0x7d796b);
   }
-  return finish();
+  const root=finish();
+  // Darker evergreen stand uphill. Leave both the arch and the river view open.
+  planting(T,root,false,(tree,bush,rand)=>{
+    for(const side of [-1,1]){
+      for(const [offset,along] of [[7,-5],[5,-12],[10,-16],[6,-21],[9,-25],[5,-31],[11,-35],[7,-39]]){
+        const [e,n]=at(side*(offset+rand())+along*.024,along+rand()*2);
+        tree(e,ground(e,n)-.12,n,7+rand()*5,offset<9);
+      }
+      for(let j=0;j<11;j++){
+        const z=-4-j*3.35-rand(),x=side*(3.1+rand()*2.6)+z*.024;
+        for(let i=0;i<4;i++){
+          const [e,n]=at(x+rand()*1.6-.8,z+rand()*2-1);
+          bush(e,ground(e,n)-.09,n,.38+rand()*.65);
+        }
+      }
+    }
+  });
+  return root;
 }
