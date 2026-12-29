@@ -15,7 +15,7 @@ export function covers(e,n){
 }
 export function hardscape(e,n){
   const [x,z]=local(e,n);
-  return covers(e,n)||z>=-48.2&&z<=8&&Math.abs(x-Math.min(0,z*.024))<1.68;
+  return covers(e,n)||z>=-48.2&&z<=16&&Math.abs(x-Math.min(0,z*.024))<(z>2?4:1.68);
 }
 export const probes=[anchor,...[-47,-33,-20,-12,7].map(z=>at(0,z))];
 function batch(T){

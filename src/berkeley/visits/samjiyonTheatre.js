@@ -2,6 +2,7 @@
 // ring heights 10,13,15,19,20,32 m. For the People's Wellbeing 2018 p91.
 // The street photograph looks SE past the front canopy to Chollima.
 // Inferred bay count, inner glazing, annex openings and metalwork.
+import {theatrePlanting} from './theatrePlanting.js';
 export const anchor=[-618,-730];
 const yaw=Math.atan2(.678,.735),c=Math.cos(yaw),s=Math.sin(yaw),tau=Math.PI*2;
 const world=(x,z)=>[anchor[0]+x*c+z*s,anchor[1]-x*s+z*c];
@@ -161,5 +162,17 @@ export function build(T,coarse){
     mesh.setMatrixAt(i,pose.matrix);mesh.setColorAt(i,tint.setHex(col));
   });
   for(const m of [shell,mesh]){m.receiveShadow=true;m.castShadow=!coarse;root.add(m)}
+  theatrePlanting(T,root,coarse,(tree,bush,rand)=>{
+    for(const side of [-1,1]){
+      for(const z of [-46,-43,-40])bush(side*17,.45,z,1.15);
+      for(let j=0;j<2;j++){
+        const x=side*(31+3*j),z=-42-14*j;
+        box(x,.02,z,12,.2,12,0x69784b);
+        tree(x,.12,z,6.5+1.4*rand(),j===0);
+        block(x,z,.48,.48,3);
+        for(let i=0;i<12;i++)bush(x+3.8*Math.cos(i*.524),.1,z+3.8*Math.sin(i*.524),.7+.55*rand());
+      }
+    }
+  });
   return {root,blocks,rings};
 }

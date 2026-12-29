@@ -921,6 +921,17 @@ export function deccan({id,x,z,work},ground,{parent},store,offset){
       let sill=-.15;
       for(const [first] of bays)for(const i of [first,first+3,first+6])
         for(const a of [-width/2,0,width/2])sill=Math.min(sill,grade(a,edge(i))-.15);
+      // A light ochre wash on the masonry's own vertices. Distances
+      // follow the rake, so the colour ends at the actual arch reveals.
+      function wash(start,top){
+        for(let n=start;n<vertices.length;n+=3){
+          const depth=top(vertices[n+2])-vertices[n+1];
+          const tone=Math.max(0,1-depth/1.25);
+          rgb[n]*=1-.071*tone;
+          rgb[n+1]*=1-.094*tone;
+          rgb[n+2]*=1-.112*tone;
+        }
+      }
       const wall=new T.Shape();
       wall.moveTo(edge(0),sill-.25);
       wall.lineTo(edge(count),sill-.25);
@@ -936,7 +947,11 @@ export function deccan({id,x,z,work},ground,{parent},store,offset){
         const arch=t=>spring+(head-spring)*rise(t/3-1);
         const opening=new T.Path();
         opening.moveTo(edge(first),bottom);
-        for(let i=0;i<=24;i++)opening.lineTo(edge(first+i/4),arch(i/4));
+        for(let i=0;i<=24;i++){
+          const u=i/4;
+          const t=u<1?u*u:u>5?6-(6-u)**2:u;
+          opening.lineTo(edge(first+t),arch(t));
+        }
         opening.lineTo(edge(first+6),bottom);
         opening.closePath();
         wall.holes.push(opening);
@@ -950,8 +965,10 @@ export function deccan({id,x,z,work},ground,{parent},store,offset){
           }
         }
       }
+      const startWall=vertices.length;
       shape(new T.ExtrudeGeometry(wall,{depth:width,bevelEnabled:false})
         .rotateY(-PI/2).translate(shell,0,0),lime);
+      wash(startWall,z=>slope((run/2-z)/pitch));
 
       // The same ramp supports the strips of marble and the inset flight.
       // Avoid a stone cap crossing the pavilion columns at the north end.
@@ -981,18 +998,6 @@ export function deccan({id,x,z,work},ground,{parent},store,offset){
           block(a,(shoulder+slope(j))/2,z,w,shoulder-slope(j),pitch,Jaipur);
           block(a,shoulder-.024,z,w+.01,.048,pitch,cream);
           contact(a,z,w,pitch,shoulder,0,bed);
-          // Taper runoff down solid plaster. Limit it to the masonry
-          // remaining above each arch rather than painting over a reveal.
-          const head=cuts[j].at(-1)?.[1]??0;
-          const safe=Math.min(3.4,slope(j)-head-1.02);
-          if(safe<=0)continue;
-          for(let m=0;m<3;m++){
-            const b=edge(j+(m+.5)/3),y=slope(j+(m+.5)/3)-.113;
-            const h=(.09+.88*random()**2)*safe,w=.023+.045*random();
-            const x=k*(shell+.008);
-            face([[x,y-.04,b-w],[x,y+.028,b+w],[x,y-h,b+w*.22],[x,y-h*.74,b-w*.34]],
-              [drip,'#d3a865','#c19760','#e1b371'][(j*3+m+(k+1))%4]);
-          }
         }
       }
       block(0,22.588,landingZ,width,.146,pitch*6,cream);
@@ -1050,7 +1055,10 @@ export function deccan({id,x,z,work},ground,{parent},store,offset){
         const portals=[[7.16,.63,.51,.33],[10.76,.91,1.41,.49],[14.41,1.17,2.37,.72]];
         const nodes=[origin,abut];
         for(let j=1;j<42;j++)nodes.push(origin+(abut-origin)*j/42);
-        for(const [a,r] of portals)for(let n=-10;n<=10;n++)nodes.push(a+r*n/10);
+        for(const [a,r] of portals)for(let n=-10;n<=10;n++){
+          const t=n/10;
+          nodes.push(a+r*t*(2-Math.abs(t)));
+        }
         nodes.sort((a,b)=>a-b);
         const underside=(a,y,t)=>[k*a,y,section(a,t*half)[2]];
         function jamb(a,y){
@@ -1105,25 +1113,25 @@ export function deccan({id,x,z,work},ground,{parent},store,offset){
           screen.lineTo(1.35,16.6);screen.lineTo(-1.35,16.6);screen.closePath();
           const niche=new T.Path(),light=new T.Path();
           niche.moveTo(-.87,11.82);
-          for(let i=-12;i<=12;i++)niche.lineTo(.87*i/12,14.78+.65*rise(i/12));
+          for(let i=-12;i<=12;i++){
+            const t=i/12*(2-Math.abs(i/12));
+            niche.lineTo(.87*t,14.78+.65*rise(t));
+          }
           niche.lineTo(.87,11.82);niche.closePath();
           screen.holes.push(niche);
           const l=k*1.105;
           light.moveTo(l-.136,14.68);light.lineTo(l+.136,14.68);
           light.lineTo(l+.136,16.21);light.lineTo(l-.136,16.21);light.closePath();
           screen.holes.push(light);
+          const startScreen=vertices.length;
           shape(new T.ExtrudeGeometry(screen,{depth:.64,bevelEnabled:false}).translate(x,0,z-.32),plaster);
+          wash(startScreen,()=>16.6);
           block(x,13.636,z-dir*.205,1.826,3.716,.238,ochre);
           block(x,11.827,z+dir*.22,1.86,.095,.27,stone);
           // The light is narrower than an avatar. Keep the screen solid.
           contact(x,z,2.7,.64,16.6);
           block(x,16.73,z,2.76,.26,.72,cream);
           contact(x,z,2.76,.72,16.86,0,16.6);
-          for(let i=0;i<29;i++){
-            const a=x+(i-14)*.09,d=z+dir*.325;
-            const y=16.6-(.12+.65*random());
-            face([[a-.025,16.6,d],[a+.033,16.6,d],[a+.014,y,d]],i%3?stone:drip);
-          }
         }
         // End bearing under the ascending quarter-cylinder. Narrow
         // sections keep the supporting core below, not through, the scale.

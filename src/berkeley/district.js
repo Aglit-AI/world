@@ -500,11 +500,57 @@ function inariApproach(b){
 // OFM render_height is an envelope, never proof of a surveyed storey count.
 const inariHomes=inariTones.map((t,i)=>({...t,
   glass:['#817f74','#969389','#768181','#8a8679'][i],paneFamily:2}));
+// OFM 14/14371/6491, 20261227. OSM contributors. Anonymous rings
+// north of the west walk only. The shop fronts beside JR are separate.
+// Metres east and south of the Popular start. Finishes are estimates.
+const northInari=[
+  [0,[[-81.6,-24.3],[-68.3,-24.8],[-68.8,-15],[-67.4,-15],[-66.9,-12.1],[-70.3,-12.1],[-70.3,-13],[-81.1,-13]]], // 305215282
+  [3,[[-89.4,-31.6],[-67.9,-32.6],[-67.9,-25.8],[-83,-25.3],[-83,-22.8],[-89.4,-22.8]]], // 305215316
+  [2,[[-91.3,-18.4],[-102.6,-18.4],[-102.6,-31.1],[-91.3,-31.1]]], // 305214940
+  [1,[[-121.7,-25.8],[-121.7,-32.1],[-109,-32.1],[-109,-25.8]]], // 795552055
+  [2,[[-83,-35.1],[-83,-39.9],[-69.3,-40.9],[-69.3,-35.1],[-72.3,-35.1],[-72.3,-33.6],[-76.7,-33.6],[-76.7,-35.1]]], // 305215284
+  [1,[[-75.2,-65.4],[-73.7,-50.2],[-74.7,-50.2],[-73.7,-43.4],[-78.6,-42.9],[-79.1,-47.3],[-78.1,-47.3],[-78.6,-49.7],[-81.1,-49.7],[-83,-64.9]]], // 305215283
+  [0,[[-90.4,-39],[-90.4,-58.5],[-86,-58.5],[-85,-51.2],[-83.5,-51.2],[-84,-39]]], // 305215281
+  [3,[[-123.2,-37],[-98.7,-37.5],[-98.7,-33.1],[-122.7,-32.6]]] // 305214941
+];
+function northInariTone(b,x,z){
+ if(Math.abs(b.x-x+95)>33||Math.abs(b.z-z+38)>29)return;
+ const ring=b.rim[0];
+ for(const [tone,points] of northInari){
+   if(points.length!==ring.length||!points.every(([u,v])=>
+     ring.some(([a,c])=>Math.hypot(a-x-u,c-z-v)<.48)))continue;
+   // A sampled roof colour can arrive during streaming. It says
+   // nothing about window width or plaster. Preserve the roof sample.
+   return {...inariHomes[tone],northLane:true,tile:b.tile||b.nearTile||inariHomes[tone].tile};
+ }
+}
+// Clip the ridge to the real triangulation, including recesses. Use the
+// same planes for contact. Leave mapped and neighbouring roof forms alone.
+function northInariRoof(b){
+ const r=b.rim[0];
+ if(!b.faces?.length||b.fittings?.length||b.tile&&!b.fittings||
+    b.nearTile||b.metadata?.roofMaterial||b.streetscape.roofs)return;
+ let length=0,dx,dz;
+ for(let i=0;i<r.length;i++){
+   const [a,c]=r[i],[u,v]=r[(i+1)%r.length],l=Math.hypot(u-a,v-c);
+   if(l>length){dx=(u-a)/l;dz=(v-c)/l;length=l}
+ }
+ if(length<4)return;
+ let lo=Infinity,hi=-Infinity;
+ for(const [x,z] of r){
+   const n=(z-b.z)*dx-(x-b.x)*dz;
+   lo=Math.min(lo,n);hi=Math.max(hi,n);
+ }
+ const mid=(hi+lo)/2,d=(hi-lo)/2;
+ if(d<1.7||d>7)return;
+ return {kind:'gable',outline:b,dx,dz,x:b.x-dz*mid,z:b.z+dx*mid,
+   w:length/2,d,yaw:-Math.atan2(dz,dx),rise:Math.min(1.8,.34*d)};
+}
 function inariHome(b){
  if(frame.home||Math.floor(frame.ox+b.x/frame.span)!==14371||
     Math.floor(frame.oz+b.z/frame.span)!==6491)return;
  const m=b.metadata,c=b.streetscape;
- if(!c||c.nearbyHandmade||c.brick||c.walls||c.roofs||b.name||b.kind&&b.kind!=='residential'||
+ if(!c||c.nearbyHandmade||c.brick||c.walls||b.name||b.kind&&b.kind!=='residential'||
     b.design&&!['compact','urban','rowhouse'].includes(b.design)||
     b.detailTier!=null&&b.detailTier!==4||b.rim.length!==1||b.size<35||b.size>270||
     b.height<5||b.height>12||b.lift||b.part||b.tiered||b.stepped||b.edited||b.model||
@@ -512,11 +558,15 @@ function inariHome(b){
     b.mappedEntry||b.front?.entrance!=null||b.doorType||b.entryId||b.interiorDoors||
     b.listing||b.tenants?.length||b.outlets?.length||b.residence||b.booked||b.draw||
     b.steps||b.colonnade||b.mountedFloor||b.houseDistrict||b.reviewedShell||b.measured||
-    b.surveyHeight||b.fittings?.length||b.mappedPost||b.mappedCanopy||b.roofWarm||
-    b.colour||b.glass||b.tile||b.nearTile||b.nearCoat||b.shape||b.roofHeight||
-    m&&(m.historic||m.architecture||m.year||m.roofMaterial||m.roofShape||m['building:material']||
+    b.surveyHeight||b.mappedPost||b.mappedCanopy||
+    b.colour||b.glass||b.nearCoat||
+    m&&(m.historic||m.architecture||m.year||m['building:material']||
        m.use&&!/^(yes|house|residential|detached|terrace|semidetached_house)$/.test(m.use)))return;
  const [x,z]=frame.position(34.96711483,135.77232414);
+ const north=northInariTone(b,x,z);
+ if(north&&!hasPlan(b))return north;
+ if(c.roofs||b.fittings?.length||b.roofWarm||b.tile||b.nearTile||b.shape||
+    b.roofHeight||m?.roofMaterial||m?.roofShape)return;
  const side=Math.sign(b.z-z);
  if(!b.rim[0].every(([u,v])=>u>x-220&&u<x+55&&(v-z)*side>26&&(v-z)*side<155)||hasPlan(b))return;
  return inariHomes[(b.seed>>>7)&3];
@@ -766,9 +816,13 @@ for(const original of source){
   // Keep local roof votes and every successful fit. For a generic flat
   // cap only, try the existing rectangle and clearance checks. Never
   // write the estimate back as a shape or feed it into neighbour votes.
+  // Test failed wing coverage before selecting the fallback, not after.
+  if(flank?.northLane&&!form&&mode==='simple'&&home&&!b.shape&&!b.roofHeight&&
+     !roofs.coversHome(b))mode='flat';
   if(flank&&!form&&mode==='flat'&&!b.streetscape.roof&&!b.streetscape.flat&&
+     !b.shape&&!b.roofHeight&&!b.metadata?.roofShape&&!b.fittings?.length&&
      !b.shared?.size&&!b.pitchedRoof&&!b.partSlope&&b.size<=185&&b.height<=10.5){
-    const roof=streetRoof(b,'simple');
+    const roof=flank.northLane?northInariRoof(b):streetRoof(b,'simple');
     if(roof&&['gable','hip','pyramid'].includes(roof.kind)){
       const h=b.eave-base,unit=home||b.residential?3.15:3.55;
       const rows=t=>windowRows(t,b.levels||(!b.tagged&&b.estimate)||t/unit);

@@ -7,6 +7,11 @@
 // https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=37.76129,-122.39055&heading=111&pitch=12
 // Estimated bay spacing, relief, colours, railing and planting offsets.
 // Keep the mapped height and access. No door, corner frontage or photo textures.
+// Potrero Square, 701 Minnesota. 4060006 identifies a unit, not the full shell.
+// https://data.sfgov.org/resource/3mea-di5p.json?address=701%20MINNESOTA%20ST
+// https://www.bayareamodern.com/lofts/potrero-square-lofts/
+// https://insidesfre.com/what-you-can-buy-in-november-21-days-counting/
+// Brick and arched openings supported. Count and arch distribution estimated.
 const id='sf26-26-274422752'
 const outline=[
   [37.7610184,-122.3903288],[37.7613470,-122.3903581],

@@ -431,7 +431,7 @@ function build(b,{box,tri,ground,offset,store,parent,T}){
   }
   // Register the exact centers on the shared seat slab. Use the indoor
   // return path so standing never sends the player through a seat back.
-  const orchestra={inside:true},chair=store&&new T.Matrix4();
+  const orchestra={inside:true,stagePitch:.22},chair=store&&new T.Matrix4();
   // Fictional rehearsal guests. Reserve only inner chairs in the
   // mounted fan, never aisle seats or wheelchair positions. The renderer,
   // player prompts and visitors use the exact same chair transform.

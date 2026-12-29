@@ -13,9 +13,9 @@ function save(k,on){
   try{if(on)localStorage.setItem(k,'yes');else localStorage.removeItem(k)}catch{}
 }
 let opted=allowed(key), first=true, current='', since=0, status='';
-// Each property loads its own tag. A Physical page view cannot acknowledge
-// the Virtual queue, and a failed Virtual load can retry independently.
-const physical={}, virtual={};
+// Only page views and faults use the browser tag. The Virtual stream
+// receives a game city through the existing same-origin network calls.
+const physical={};
 export function reportingStatus(){
   if(!opted&&!sharingErrors()&&!sharingVisits())return '';
   if(status)return status;
@@ -57,7 +57,7 @@ let pageSent=false,reviewed=false;
 try{reviewed=sessionStorage.getItem('world.playTerms.20261226.2')==='yes'}catch{}
 export function beginSharing(){
   reviewed=true;
-  if(needsPage()||waiting.size||faults.length)send();
+  if(needsPage()||faults.length)send();
 }
 function needsPage(){
   return !pageSent&&sharingVisits()&&window.top===window;
@@ -75,7 +75,7 @@ export function consent(on){
   rememberChoice();
   save(key,on);opted=allowed(key);
   if(!opted){
-    waiting.clear();seen.clear();current='';first=true;
+    clearVisits();seen.clear();current='';first=true;
     resetFrame();
   }
 }
@@ -91,9 +91,8 @@ function closeChannel(channel){
 }
 function resetFrame(){
   closeChannel(physical);
-  closeChannel(virtual);
   forgetCookies();updateStatus('');
-  if(needsPage()||waiting.size||faults.length)send();
+  if(needsPage()||faults.length)send();
 }
 function unavailable(channel){
   closeChannel(channel);
@@ -101,8 +100,8 @@ function unavailable(channel){
 }
 if(available)window.addEventListener('message',e=>{
   if(e.origin!==location.origin||!e.source)return;
-  const channel=[physical,virtual].find(c=>c.frame?.contentWindow===e.source);
-  if(!channel)return;
+  const channel=physical;
+  if(channel.frame?.contentWindow!==e.source)return;
   switch(e.data?.worldReportsV2){
     case 'ready':
       if(!channel.ready){channel.ready=true;sendChannel(channel)}
@@ -110,8 +109,7 @@ if(available)window.addEventListener('message',e=>{
     case 'loaded':
       clearTimeout(channel.timer);
       channel.loaded=true;
-      if(channel===virtual)waiting.clear();
-      else faults.length=0;
+      faults.length=0;
       updateStatus('Google Analytics loaded. Delivery is unconfirmed.');
       break;
     case 'unavailable':unavailable(channel);break;
@@ -120,11 +118,9 @@ if(available)window.addEventListener('message',e=>{
 function send(){
   if(!reviewed)return;
   sendChannel(physical);
-  sendChannel(virtual);
 }
 function sendChannel(channel){
-  const cities=channel===virtual;
-  const pending=cities ? waiting.size&&allowed(key) : needsPage()||(faults.length&&sharingErrors());
+  const pending=needsPage()||(faults.length&&sharingErrors());
   if(!pending)return;
   if(!channel.frame){
     const frame=channel.frame=document.createElement('iframe');
@@ -136,11 +132,6 @@ function sendChannel(channel){
     document.body.append(frame);
   }else if(channel.ready){
     const target=channel.frame.contentWindow;
-    if(cities){
-      target.postMessage({worldReportsV2:{cities:[...waiting]}},location.origin);
-      if(channel.loaded)waiting.clear();
-      return;
-    }
     if(needsPage()){
       target.postMessage({worldReportsV2:{page:true}},location.origin);
       pageSent=true;
@@ -149,7 +140,28 @@ function sendChannel(channel){
     if(channel.loaded)faults.length=0;
   }
 }
-function schedule(city){waiting.add({city,visit:++sequence});send()}
+let session;
+function clearVisits(){waiting.clear();session=null}
+// Keep a short, tab-only queue. No separate request, analytics cookie,
+// device location, account ID or persistent storage for the Virtual map.
+function schedule(parts){
+  if(!reviewed||!allowed(key)||!parts.gameLocation)return;
+  const {city,country,regionId}=parts.gameLocation;
+  const now=Date.now();
+  session??={id:crypto.getRandomValues(new Uint32Array(1))[0],start:Math.floor(now/1000)};
+  waiting.add({at:now,city,country,regionId,label:parts.cityLabel,visit:++sequence});
+}
+export function cityHeaders(){
+  if(!session||!waiting.size||!reviewed||!opted||!allowed(key))return {};
+  const now=Date.now(),rows=[];
+  for(const row of waiting){
+    if(now-row.at>300000){waiting.delete(row);continue}
+    const value=encodeURIComponent(JSON.stringify([session.id,session.start,...rows,row]));
+    if(value.length>3200)break;
+    rows.push(row);waiting.delete(row);
+  }
+  return rows.length?{'X-World-Cities':encodeURIComponent(JSON.stringify([session.id,session.start,...rows]))}:{};
+}
 export function sendFault(row){
   if(!sharingErrors()||faults.length>=8||!document.body)return;
   faults.push(row);send();
@@ -162,7 +174,7 @@ if(available)try{
 if(available)window.addEventListener('storage',e=>{
   if(!e.key||e.key===pageKey||e.key===key||e.key===crashKey){
     opted=allowed(key);
-    if(!opted){waiting.clear();seen.clear();current='';first=true}
+    if(!opted){clearVisits();seen.clear();current='';first=true}
     if(!sharingErrors())faults.length=0;
     resetFrame();
   }
@@ -176,6 +188,6 @@ export function visit(parts, now){
   if(first){first=false;seen.add(city)}
   if(city!==current){current=city;since=now;return}
   if(now-since<10000||seen.has(city))return;
-  seen.add(city);schedule(city);
+  seen.add(city);schedule(parts);
 }
 export { region } from '../locality.js';

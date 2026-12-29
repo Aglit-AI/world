@@ -1,3 +1,4 @@
+import { relayCities } from './virtual.js';
 import { forecast } from '../../server/weather.mjs';
 import { appLinks } from '../../tools/app-links.mjs';
 // world.aglit.ai is the game's public address. This Worker passes gameplay requests through to the hosted game and
@@ -64,6 +65,11 @@ export default {
       if (request.headers.get('Sec-Fetch-Site') === 'cross-site') return new Response(null,{status:403,headers:plain});
       if (url.pathname.length > 256) return new Response(null,{status:414,headers:plain});
       if (!allowPlan(request,url.pathname)) return new Response(null,{status:429,headers:{...plain,'Retry-After':'60'}});
+    }
+    // Consume locally before cache lookup. This header is excluded from
+    // the game origin allowlist, the shared cache key and the forecast URL.
+    if(request.headers.has('X-World-Cities')&&['/weather','/aircraft','/buses','/channels/earth','/channels/dream'].includes(url.pathname)){
+      ctx.waitUntil(relayCities(request,env).catch(()=>{}));
     }
     // Public forecasts only. Auth, saves, WebSockets and private data
     // never enter the shared cache. The game host stays offline.

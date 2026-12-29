@@ -3300,6 +3300,12 @@ export function updateCamera(dt) {
     artFrame = null; artTime = 0;
   }
   const it = G.intent, p = P.pos;
+  // Only backed chairs that request a stage view. Capture the approach
+  // before look input and keep the adjustment on this sit alone.
+  const chair = P.seat?.bench?.room?.stagePitch;
+  const seatedView = Number.isFinite(chair) && mode === 'play' && G.sys.real &&
+    !P.deck && !P.ride && !P.lockOn && !G.combat.inCombat && !G.boss.active && !P.shape;
+  if (seatedView) P.seat.stageLift ??= clamp(chair - cam.pitch, 0, .48);
   if (mode === 'play' || mode === 'dead') {
     cam.yaw = wrapAngle(cam.yaw - it.lookX);
     const trim=P.ride?.flight ? .245:0;
@@ -3413,6 +3419,13 @@ export function updateCamera(dt) {
     const clear=Math.max(0,oy-Math.max(0,heightAt(p.x,p.z))-2);
     const limit=-Math.asin(Math.min(1,clear/Math.max(1,wantDist)));
     pitch=Math.max(pitch,limit);
+  }
+  if (seatedView && !P.lockOn && CAM.dlg < .003 && !traffic?.steering) {
+    // Keep orbit responsive through both pitch limits. Resolve every
+    // collision and ceiling probe on this arm, never move the lens after.
+    const margin = Math.min(pitch - C.CAM_PITCH_MIN, C.CAM_PITCH_MAX - pitch);
+    const lift = Math.min(P.seat.stageLift, Math.max(0, margin * .55));
+    pitch += smoothstep(0, .24, P.seat.t) * lift;
   }
   const cp = Math.cos(pitch), sp = Math.sin(pitch);
   const bx = -Math.sin(cam.yaw) * cp, by = sp, bz = -Math.cos(cam.yaw) * cp;       // from the follow point back to the camera

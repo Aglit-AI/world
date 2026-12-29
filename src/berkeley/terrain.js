@@ -888,7 +888,7 @@ export function terrain(world,survey,invalidate,frame,lighting){
       }
       if(e>293&&n>820){
         const x=.985585*(e-336.5)+.169182*(n-865.15),z=-.169182*(e-336.5)+.985585*(n-865.15);
-        pad(Math.max(-12-x,x-22,-19-z,z-18),18.5,9);
+        pad(Math.max(-12-x,x-36,-24-z,z-23),18.5,17);
       }
     }
     // Mansu Hill. Keep the granite terrace on one DEM datum and blend

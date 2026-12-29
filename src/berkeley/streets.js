@@ -15,6 +15,7 @@ import {cemeteryAt,cemeteryPlots} from './cemetery.js';
 import {treeClearance} from './treeSpace.js';
 import {inventoryTrees} from './plantIdentity.js';
 import {plantRadius} from './plants.js';
+import {hillPlanting} from './visits/moranWoodland.js';
 import {mappedTreeKind,mergePlanting} from './planting.js';
 import {placeRoadSigns} from './roadSigns.js';
 import {placeFurniture} from './streetFurniture.js';
@@ -1040,8 +1041,22 @@ export function streets(scene,ground,inside,build,refresh,frame){
     for(const {owner,row} of local)if(owner===k)merged.push(row);
     return merged;
   }
+  let hillRows,hillX,hillZ,hillSpan;
   function accepted(candidates,sites,blockKey,parts){
     candidates=streetInventory(blockKey,candidates);
+    if(!frame.home){
+      if(!hillRows||hillX!==frame.ox||hillZ!==frame.oz||hillSpan!==frame.span){
+        hillRows=hillPlanting(frame,(x,z)=>Math.floor(x/cell)+','+Math.floor(z/cell));
+        hillX=frame.ox;hillZ=frame.oz;hillSpan=frame.span;
+      }
+      const additions=hillRows.get(blockKey);
+      if(additions){
+        // Preserve existing trees. Apply all ordinary street and building
+        // checks below, even inside a mapped woodland.
+        candidates=candidates.concat(additions.filter(([x,z,habitat])=>
+          !candidates.some(([a,b])=>(a-x)**2+(b-z)**2<(habitat==='wood'?25:1.5))));
+      }
+    }
     // Test late inferred canopy only against sightlines reaching this block.
     // Surveyed plants retain their positions and the usual road/footprint checks.
     const checks=candidates.length&&parts?.some(part=>part.artTreeChecks)
@@ -1391,7 +1406,10 @@ export function streets(scene,ground,inside,build,refresh,frame){
         if(i===2621&&j===6332)parts.push(import('./sf26Block18.js').catch(missingScenery));
         if(i===2621&&j===6333)parts.push(import('./sf26Block19.js').catch(missingScenery));
         if(i===2621&&j===6333)parts.push(import('./sf26Block20.js').catch(missingScenery));
+        if(i===2621&&j===6333)parts.push(import('./sf26Block25.js').catch(missingScenery));
+        if(i===2621&&j===6333)parts.push(import('./sf26Block26.js').catch(missingScenery));
         if(i===2621&&j===6333)parts.push(import('./sf26Block27.js').catch(missingScenery));
+        if(i===2621&&j===6333)parts.push(import('./sf26Block28.js').catch(missingScenery));
         if(i===2621&&j===6333)parts.push(import('./sf26Block29.js').catch(missingScenery));
         if(i===2621&&j===6333)parts.push(import('./sf26Block30.js').catch(missingScenery));
         if(i===2621&&j===6333)parts.push(import('./sf26Block32.js').catch(missingScenery));
