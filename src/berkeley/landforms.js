@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {ventHeat} from './mountainViews.js';
 import {pave} from './pavement.js';
 import {addRock} from './cover.js';
 import {createStore} from '../climb/solids.js';
@@ -146,6 +147,9 @@ function basalt(feature,ground,roads,points,colors,ash,air,store,offset){
   for(let i=0;i<84;i++){
     const angle=rng()*tau,reach=3+36*rng()**1.6;
     const a=x+reach*Math.cos(angle),b=z+reach*Math.sin(angle);
+    // Leave the south rim walk and its specimens clear.
+    if(feature.lava&&(reach<feature.radius*.99||
+      (Math.abs(a-x)<8&&Math.abs(b-z-feature.radius-5)<6)))continue;
     if(!can(a,b))continue;
     const radius=.28+1.37*rng(),height=.12+.55*rng(),base=ground(a,b);
     const top=[a+.21*radius,base+height,b-.12*radius],edge=[],rim=[];
@@ -170,17 +174,158 @@ function basalt(feature,ground,roads,points,colors,ash,air,store,offset){
   }
 }
 
+// Split ice shoulders flank a clear walking route. The climbing hulls use
+// the same rings as the blue faces and irregular snow caps.
+function iceRidge(f,ground,roads,rocks,colors,store,offset){
+  const rng=random(f.line+f.name.length);
+  const tones=['#337ea3','#6fbed9','#a2e3f4','#d6f6ff','#f8ffff','#57566b','#857e88'].map(c=>new T.Color(c));
+  function tri(a,b,c,k){
+    rocks.push(...a,...b,...c);
+    const {r,g,b:blue}=tones[k];
+    for(let i=0;i<3;i++)colors.push(r,g,blue);
+  }
+  for(const side of [-1,1])for(let i=0;i<15;i++){
+    const x=f.x+side*(6.5+rng()*3+i*.43),z=f.z-4-i*1.95+rng();
+    const y=ground(x,z);
+    if(y+96<f.line||roads.blocked(x,z)||['water','hard','urban'].includes(roads.surface(x,z)))continue;
+    const dark=i%5===3||f.name==='Mount Fuji';
+    const r=.9+rng()*1.25,h=.65+rng()*2.8+i*.105;
+    const foot=[],shoulder=[],cap=[];
+    const peak=[x+.21*r,y+h,z-.12*r];
+    for(let j=0;j<6;j++){
+      const a=j*tau/6+.34,u=r*Math.cos(a),v=r*Math.sin(a)*.88;
+      const base=ground(x+u,z+v);
+      foot.push([x+u,base-.28,z+v]);
+      shoulder.push([x+u*.82,y+h*(.46+.24*rng())+(base-y)*.47,z+v*.82]);
+      cap.push([x+u*.57,y+h*(.78+.16*rng())+(base-y)*.18,z+v*.57]);
+    }
+    addRock(store,offset,shoulder,peak,cap);
+    for(let j=0;j<6;j++){
+      const k=(j+1)%6;
+      tri(foot[j],shoulder[j],foot[k],dark?5:0);
+      tri(shoulder[j],shoulder[k],foot[k],dark?6:1);
+      tri(shoulder[j],cap[j],shoulder[k],dark?5:1);
+      tri(cap[j],cap[k],shoulder[k],dark?6:2);
+      tri(cap[j],peak,cap[k],j%2?4:3);
+    }
+  }
+}
+
+// A terrain-following crust with moving incandescent seams. Use local
+// coordinates for the pattern so it remains stable across frame shifts.
+function lavaPool({x,z,radius},ground,clock,heat){
+  const geo=new T.PlaneGeometry(2*radius,2*radius,48,48);
+  const pos=geo.attributes.position;
+  for(let i=0;i<pos.count;i++){
+    const a=x+pos.getX(i),b=z-pos.getY(i);
+    pos.setXYZ(i,a,ground(a,b)+.105,b);
+  }
+  const mat=new T.MeshBasicMaterial({side:T.DoubleSide,toneMapped:false});
+  mat.onBeforeCompile=shader=>{
+    shader.uniforms.lavaTime=clock;
+    shader.uniforms.burst=heat;
+    shader.vertexShader='varying vec2 vent;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      vent=uv*2.-1.;
+    `);
+    shader.fragmentShader=`
+      uniform float lavaTime,burst;
+      varying vec2 vent;
+      vec2 grit(vec2 p){
+        vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
+        q+=dot(q,q.yzx+33.33);
+        return fract((q.xx+q.yz)*q.zy);
+      }
+      float grain(vec2 p){
+        vec2 i=floor(p),f=fract(p);
+        f=f*f*(3.-2.*f);
+        return mix(mix(grit(i).x,grit(i+vec2(1,0)).x,f.x),
+          mix(grit(i+vec2(0,1)).x,grit(i+1.).x,f.x),f.y);
+      }
+      // Distance to the seam between the two closest drifting plates.
+      vec2 plates(vec2 p,float t){
+        vec2 a=floor(p),b=fract(p);
+        float d=8.,nextD=8.,tone=0.;
+        for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
+          vec2 cell=vec2(float(i),float(j));
+          vec2 seed=grit(a+cell);
+          vec2 delta=cell+.5+.38*sin(seed*6.28+t)-b;
+          float r=dot(delta,delta);
+          if(r<d){nextD=d;d=r;tone=seed.y;}
+          else nextD=min(nextD,r);
+        }
+        return vec2(sqrt(nextD)-sqrt(d),tone);
+      }
+      `+
+      shader.fragmentShader.replace('#include <color_fragment>',`
+        float t=lavaTime*.24;
+        float edge=length(vent)+.16*(grain(vent*7.)-.5)+.055*(grain(vent*29.)-.5);
+        if(edge>.935)discard;
+        vec2 p=vent*8.5;
+        float gritFine=grain(p*15.);
+        float rough=.55*grain(p*2.3)+.3*grain(p*6.)+.15*gritFine;
+        vec2 drift=p+vec2(.26*sin(p.y*.65+t),-.34*t)+.42*(rough-.5);
+        vec2 plate=plates(drift,t*.65);
+        float gap=.055+.13*grain(p*.7+t)+.13*burst;
+        float seam=1.-smoothstep(.0,gap,plate.x);
+        float melt=smoothstep(.43,.78,grain(p*.53-t*.4)+.23*(rough-.5)+.24*burst);
+        float rim=1.-smoothstep(.76,.94,edge);
+        float glow=max(melt,seam)*rim;
+        vec3 crust=vec3(.038,.027,.034)*(.35+rough*rough*2.4+plate.y*.58);
+        crust.r+=.25*pow(max(0.,1.-plate.x*2.),4.)*rim;
+        vec3 fire=mix(vec3(.94,.024,.002),vec3(1.,.38,.009),smoothstep(.18,.82,glow));
+        fire+=vec3(.03,.42,.16)*smoothstep(.70,1.,glow)*(.4+gritFine*.6);
+        diffuseColor.rgb=mix(crust,fire,smoothstep(.015,.89,glow));
+      `);
+  };
+  return new T.Mesh(geo,mat);
+}
+
+// Droplets follow short ballistic arcs. The same pulse widens the seams
+// and sends a taller spray out of the near vent when it is examined.
+function spatter({x,z,radius},ground,clock,heat){
+  const pos=[],attrs=[],rng=random(radius);
+  for(let i=0;i<105;i++){
+    const a=x+(rng()-.5)*radius*.72,b=z+radius*(.39+rng()*.31);
+    pos.push(a,ground(a,b)+.08,b);
+    attrs.push(rng(),rng()*tau,rng(),rng());
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  geo.setAttribute('arc',new T.Float32BufferAttribute(attrs,4));
+  geo.computeBoundingSphere();geo.boundingSphere.radius+=7;
+  const mat=new T.PointsMaterial({color:'#ffba43',size:.09,toneMapped:false});
+  mat.onBeforeCompile=s=>{
+    s.uniforms.clock=clock;s.uniforms.burst=heat;
+    s.vertexShader='attribute vec4 arc; uniform float clock,burst; varying float warmth;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      float age=fract(clock*(.45+.4*arc.z)+arc.x);
+      float launch=(2.3+6.8*burst)*(.5+.5*arc.w);
+      float sec=age*1.15;
+      transformed.y+=sec*(launch-4.905*sec);
+      transformed.xz+=vec2(cos(arc.y),sin(arc.y))*sec*(.55+burst);
+      warmth=1.-age;
+    `).replace('gl_PointSize = size;','gl_PointSize = size*(.6+arc.w+burst);');
+    s.fragmentShader='varying float warmth;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+      if(length(gl_PointCoord-.5)>.5)discard;
+      diffuseColor.rgb=vec3(1.,.035+.72*warmth*warmth,.015);
+    `);
+  };
+  return new T.Points(geo,mat);
+}
+
 export function landforms(root,roads,ground){
-  const clock={value:0},group=new T.Group();
+  const clock={value:0},group=new T.Group(),vents=[];
   const store=root.userData.landformSolids=createStore();
   group.name='Mapped landforms';root.add(group);
   let previous='',lastX=Infinity,lastZ=Infinity;
   function reset(){
     for(const mesh of group.children){mesh.geometry.dispose();mesh.material.dispose()}
-    store.clear();group.clear();previous='';lastX=lastZ=Infinity;
+    vents.length=0;store.clear();group.clear();previous='';lastX=lastZ=Infinity;
   }
   function follow(x,z,revision){
     clock.value=performance.now()*.001;
+    for(const {f,heat} of vents)heat.value=ventHeat(f.frame,f.name,clock.value);
     const key=revision+','+roads.coverVersion;
     if(previous===key&&Math.hypot(x-lastX,z-lastZ)<120)return;
     reset();previous=key;lastX=x;lastZ=z;
@@ -195,7 +340,19 @@ export function landforms(root,roads,ground){
       if(Math.hypot(f.x-x,f.z-z)>560&&!f.path?.some(([a,b])=>Math.hypot(x-a,z-b)<500))continue;
       if(visited.some(p=>p.kind===f.kind&&Math.hypot(p.x-f.x,p.z-f.z)<12))continue;
       visited.push(f);
-      if(f.kind==='volcano'){
+      if(f.kind==='iceRidge'){
+        iceRidge(f,ground,roads,rocks,colors,store,root.position);
+      }else if(f.kind==='volcano'){
+        if(f.lava){
+          const heat={value:ventHeat(f.frame,f.name,clock.value)};
+          vents.push({f,heat});
+          group.add(lavaPool(f,ground,clock,heat),spatter(f,ground,clock,heat));
+          const rng=random(f.radius);
+          for(let i=0;i<14;i++){
+            const a=f.x+(rng()-.5)*f.radius,b=f.z+(rng()-.5)*f.radius;
+            air(a,ground(a,b),b,rng(),4+rng()*5,.32,.1);
+          }
+        }
         basalt(f,ground,roads,rocks,colors,ash,air,store,root.position);
       }else if(f.kind==='waterfall'){
         const rng=random(f.x*7+f.z);

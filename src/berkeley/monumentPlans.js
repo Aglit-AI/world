@@ -25,7 +25,10 @@ export function monumentPlan(item,near,back){
   const rect=(x,y,width,height,color)=>shape('rect',{x,y,width,height},color)
   const dot=(cx,cy,r,color)=>shape('circle',{cx,cy,r},color)
   const view=(w,h)=>svg.setAttribute('viewBox',[-w/2,-h/2,w,h].join(' '))
-  const levels={
+  const layout=item.roomLayout
+  const levels=layout?layout.map(([title])=>title==='G'?t('landmark.ground','Ground floor'):title):{
+    'delhi-iltutmish':[t('landmark.ground','Ground floor'),t('landmark.basement','Basement')],
+    'itza-court':[t('landmark.ballCourt','Great Ball Court'),t('landmark.jaguarLower','Temple of the Jaguars · Lower'),t('landmark.jaguarUpper','Temple of the Jaguars · Upper'),'Templo del Hombre Barbado','Templo Sur'],
     'agora-stoa':[t('landmark.ground','Ground floor'),t('landmark.upper','Upper floor'),t('landmark.basement','Basement')],
     'chichen-itza-castillo':[t('landmark.summit','Summit shrine'),t('landmark.older','Earlier temple')],
     'itza-warriors':[t('landmark.summit','Summit shrine'),t('landmark.older','Earlier temple'),t('landmark.tables','Great Tables'),t('landmark.buried','Great Tables · Inner chamber')],
@@ -40,7 +43,103 @@ export function monumentPlan(item,near,back){
   function draw(level){
   svg.replaceChildren()
   let caption
-  if(key==='san-gimignano-torre'){
+  if(layout){
+    // Survey and model coordinates are metres in the site's own local frame.
+    const rooms=layout[level][1]
+    const x0=Math.min(...rooms.map(r=>r[0])),z0=Math.min(...rooms.map(r=>r[1]))
+    const w=Math.max(...rooms.map(r=>r[0]+r[2]))-x0,h=Math.max(...rooms.map(r=>r[1]+r[3]))-z0
+    const unit=Math.max(w/29,h/15),pad=unit*.7
+    svg.setAttribute('viewBox',[x0-pad,z0-pad,w+pad*2,h+pad*2].join(' '))
+    const labels=[...new Set(rooms.map(r=>r[4]))]
+    for(const [x,z,a,b,name,type] of rooms){
+      const index=labels.indexOf(name),cx=x+a/2,cy=z+b/2
+      const color=[room,floor,'#b9ced9','#c4d1a6','#dfb49b'][index%5]
+      const outline={stroke:ink,'stroke-width':Math.min(unit*.1,a/5,b/5)}
+      if(type==='round')shape('ellipse',{cx,cy,rx:a/2,ry:b/2,...outline},color)
+      else if(type==='octagon'){
+        const points=Array.from({length:8},(_,i)=>{
+          const t=(i+.5)*Math.PI/4
+          return [cx+Math.cos(t)*a/1.847759,cy+Math.sin(t)*b/1.847759].join(',')
+        }).join(' ')
+        shape('polygon',{points,...outline},color)
+      }else shape('rect',{x,y:z,width:a,height:b,...outline},color)
+    }
+    for(const [x,z,a,b,name] of rooms){
+      const index=labels.indexOf(name)
+      let cx=x+a/2,cy=z+b/2
+      const nested=rooms.find(([l,t,r,d])=>r*d<a*b&&l<=cx&&t<=cy&&l+r>=cx&&t+d>=cy)
+      if(nested)cy=(z+nested[1])/2
+      const size=Math.min(unit*1.4,a*.7,b*.7)
+      if(labels.length>1&&size>unit*.46)shape('text',{x:cx,y:cy,'dominant-baseline':'central','text-anchor':'middle','font-size':size,'font-weight':700}).textContent=index+1
+    }
+    caption=labels.map((name,i)=>labels.length===1?name:(i+1)+' '+name).join(' · ')
+  }else if(key==='delhi-iltutmish'){
+    view(16,22)
+    if(level){
+      rect(-3.8,-3.8,7.6,7.6)
+      rect(-3.4,-3.4,6.8,6.8,paper)
+      rect(1.85,-6.75,1.5,3.4,room)
+      rect(-.55,-1.2,1.1,2.4,floor)
+      caption=t('landmark.crypt','The north stair leads to the burial chamber beneath the cenotaph.')
+    }else{
+      rect(-6.75,-6.75,13.5,13.5)
+      rect(-4.55,-4.55,9.1,9.1,paper)
+      rect(4.55,-1.2,2.2,2.4,room)
+      for(const z of [-6.75,4.55])rect(-1.2,z,2.4,2.2,room)
+      for(const z of [-3,0,3])rect(-5.12,z-.64,.57,1.28,floor)
+      rect(-.86,-1.65,1.72,3.3,floor)
+      rect(-.48,-1.15,.96,2.3,accent)
+      caption=t('landmark.tomb','Three arches open onto the cenotaph. The prayer niches face west.')
+    }
+    for(let i=0;i<18;i++)rect(1.85,-12.15+i*.3,1.5,.21,accent)
+    svg.setAttribute('viewBox','-8 -13 16 21')
+  }else if(key==='itza-court'&&level===3){
+    view(16,14)
+    rect(-4.8,-6,9.6,5.3)
+    rect(-4.32,-5.53,8.64,4.83,paper)
+    for(const x of [-3.93,-1.52,1.52,3.93])rect(x-.34,-1.53,.68,.68)
+    for(let i=0;i<16;i++)rect(-2.25,-.7+i*.375,4.5,.28,floor)
+    caption=t('landmark.northTemple','Climb the central steps to the three openings of the north sanctuary.')
+  }else if(key==='itza-court'&&level===4){
+    view(39,18)
+    rect(-17.7,-4,35.4,10.8)
+    rect(-16.74,-4,33.48,9.78,paper)
+    for(const y of [-2.59,2.76])for(const x of [-14.1,-8.45,-2.8,2.8,8.45,14.1])rect(x-.46,y-.46,.92,.92)
+    for(let i=0;i<10;i++)rect(-4,-8+i*.4,8,.3,floor)
+    caption=t('landmark.southTemple','Two rows of piers stand behind the north-facing steps.')
+  }else if(key==='itza-court'&&level){
+    view(18,17)
+    if(level===1){
+      rect(-3.8,-5.4,7.6,10.8)
+      rect(-3.26,-4.8,7.06,9.6,paper)
+      for(const y of [-4.66,-1.68,1.68,4.66])rect(2.95,y-.39,.84,.78)
+      caption=t('landmark.lowerEast','Enter the lower temple from the east.')
+    }else{
+      rect(-5.4,-6,10.8,12)
+      rect(-4.8,-5.4,9.6,10.8,paper)
+      rect(-5.4,-5.4,.6,10.8,room)
+      for(const z of [-5.4,1.1])rect(-1.1,z,.55,4.3)
+      for(let i=0;i<10;i++)rect(2.1,-8+i*.2,1.7,.15,accent)
+      caption=t('landmark.upperWest','The upper portico overlooks the court to the west.')
+    }
+  }else if(key==='itza-court'){
+    view(185,65)
+    // Rotate the court so the north end is left in the wide map panel.
+    rect(-87,-29,176,58,floor)
+    rect(-46,-12.4,96,24.8,room)
+    for(const side of [-1,1]){
+      rect(-46,side<0?-19.6:14.9,96,4.2)
+      dot(1.5,side*14.7,2.2,accent)
+    }
+    rect(-79.7,-4.5,5.3,9)
+    rect(76,-25.4,10.8,35.4)
+    rect(29,14,12,12.1,accent)
+    for(let i=0;i<6;i++){
+      rect(-74.4+i,-2,.65,4,paper)
+      rect(72+i*.66,-12,.45,9,paper)
+    }
+    caption=t('landmark.rings','North is left. The stone rings face each other across the court. The Temple of the Jaguars is at lower right.')
+  }else if(key==='san-gimignano-torre'){
     view(13,14)
     rect(-4.6,-5.65,9.2,11.3)
     rect(-2.05,-5.65,4.1,11.3,room)
@@ -224,7 +323,7 @@ export function monumentPlan(item,near,back){
   button.textContent=t('map.popular','Popular')
   button.onclick=back
   panel.append(heading)
-  if(levels)panel.append(selector)
+  if(levels?.length>1)panel.append(selector)
   panel.append(svg,near,description,button)
   return panel
 }

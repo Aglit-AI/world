@@ -13,7 +13,8 @@ const tau=2*Math.PI;
 const tower={yaw:-.039,ox:.171,oz:-.481,floor:.108,w:7.765,d:7.79};
 const towerApron=(()=>{
   const {yaw,ox,oz,w,d}=tower,c=Math.cos(yaw),s=Math.sin(yaw);
-  return [[-w,-1.5*d],[1.5*w,-1.5*d],[1.5*w,1.75*d],[.5*w,1.75*d],
+  return [[-w,-1.5*d],[1.5*w,-1.5*d],[1.5*w,1.25*d],
+    [1.75*w,1.25*d],[1.75*w,1.75*d],[.5*w,1.75*d],
     [.5*w,d],[-w,d]].map(([u,v])=>[ox+u*c+v*s,oz+v*c-u*s]);
 })();
 const {cos,sin,PI}=Math;
@@ -24,7 +25,7 @@ const vec=p=>new T.Vector3(...p);
 
 // One indexed mesh per work. A shared local frame keeps rotated details,
 // ground contacts and the world collision shapes on the same axes.
-export function deccan({id,x,z,work},ground,{parent},store,offset){
+export function deccan({id,x,z,work,outlineOnly},ground,{parent},store,offset){
   const {base,vertices,rgb,indices,frame,grade,contact,post,shape,face,grid,block,oval,beam,disk,tube,hoop,path}=sculpture(x,z,ground,store,offset);
   let releaseCover;
   const sides=[-1,1],iron='#45515a';
@@ -353,21 +354,60 @@ export function deccan({id,x,z,work},ground,{parent},store,offset){
       // runs from the mapped path round the east end to the open north face.
       // Shared triangle heights for drawing and foot probes. The apron
       // meets the raised footpath surface at the perimeter.
+      // Job 460/11, paved datum beside the tower. Carry the eastern
+      // turn one paving bay into the esplanade, never over the sunken
+      // lawn. The extent and joint spacing are a fit, not a survey.
       const dx=w/4,dz=d/4,rows=[];
       for(let j=-6;j<=7;j++){
         const row=[];
-        for(let i=-4;i<=6;i++){
+        for(let i=-4;i<=(j>=5?7:6);i++){
           const a=i*dx,b=j*dz;
           const blend=Math.min(1,Math.max(0,(i-4)/2,(-4-j)/2,(j-4)/(i===2?1:3)));
           const g=grade(a,b);
-          row.push([a,blend?Math.max(g+.102,floor+(g+.102-floor)*blend):floor,b]);
+          const height=i===7?g+.094:blend?Math.max(g+.102,floor+(g+.102-floor)*blend):floor;
+          row.push([a,height,b]);
         }
         rows.push(row);
       }
-      const inside=(i,j)=>i>=-4&&i<6&&j>=-6&&j<7&&(j<4||i>=2);
+      const inside=(i,j)=>i>=-4&&i<(j>=5?7:6)&&j>=-6&&j<7&&(j<4||i>=2);
       const paver=(i,j)=>rows[j+6][i+4];
+      // Share the A-C diagonal with the visible paving and ground probes.
+      function deck(a,b){
+        const i=Math.floor(a/dx),j=b===d&&a<2*dx?3:Math.floor(b/dz);
+        if(!inside(i,j))return;
+        const u=a/dx-i,v=b/dz-j;
+        const A=paver(i,j)[1],C=paver(i+1,j+1)[1];
+        return base+(u>v?(1-u)*A+(u-v)*paver(i+1,j)[1]+v*C:
+          (1-v)*A+(v-u)*paver(i,j+1)[1]+u*C);
+      }
+      // Previously only the square under the screens had a store solid.
+      // Use non-overlapping rectangles for the L-shaped outside floor.
+      function apron(i,j,m,n){
+        if(!store)return;
+        const l=i*dx,r=m*dx,t=j*dz,h=n*dz;
+        let high=-Infinity,low=Infinity;
+        for(let u=i;u<=m;u++)for(let v=j;v<=n;v++){
+          const y=paver(u,v)[1];
+          high=Math.max(high,y);low=Math.min(low,y);
+        }
+        const c=cos(yaw),s=sin(yaw),X=x+offset.x+ox,Z=z+offset.z+oz,Y=offset.y;
+        const U=(l+r)/2,V=(t+h)/2;
+        store.add(handBox(X+U*c+V*s,Z+V*c-U*s,(r-l)/2,(h-t)/2,yaw,
+          Y+base+low-.17,Y+base+high,'smooth',{fixed:true,noGrip:true,
+            sampleTop(px,pz){
+              const a=(px-X)*c-(pz-Z)*s,b=(px-X)*s+(pz-Z)*c;
+              // The outer edge is a closed solid but cells are half-open.
+              return Y+deck(Math.min(r-1e-7,Math.max(l+1e-7,a)),
+                Math.min(h-1e-7,Math.max(t+1e-7,b)));
+            }
+          }));
+      }
+      apron(-4,-6,4,-4);
+      apron(4,-6,6,4);
+      apron(2,4,6,7);
+      apron(6,5,7,7);
       const palette=['#c7bcaa','#bdb5a7','#c4bba9','#c8beae'];
-      for(let j=-6;j<7;j++)for(let i=-4;i<6;i++){
+      for(let j=-6;j<7;j++)for(let i=-4;i<7;i++){
         if(!inside(i,j))continue;
         const A=paver(i,j),B=paver(i+1,j),C=paver(i+1,j+1),D=paver(i,j+1);
         const hall=i<4&&j>=-4&&j<4;
@@ -476,15 +516,9 @@ export function deccan({id,x,z,work},ground,{parent},store,offset){
             if(deck!=null&&Math.abs(feet-deck)<.4)return name;
           },
           walkAt(X,Z){
-            if(Math.abs(X-x)>13||Math.abs(Z-z)>15)return;
+            if(Math.abs(X-x)>15||Math.abs(Z-z)>15)return;
             const [a,b]=local(X,Z);
-            const i=Math.floor(a/dx);
-            const j=b===d&&a<2*dx?3:Math.floor(b/dz);
-            if(!inside(i,j))return;
-            const u=a/dx-i,v=b/dz-j;
-            const A=paver(i,j)[1],C=paver(i+1,j+1)[1];
-            return base+(u>v?(1-u)*A+(u-v)*paver(i+1,j)[1]+v*C:
-              (1-v)*A+(v-u)*paver(i,j+1)[1]+u*C);
+            return deck(a,b);
           },
           mapAt(X,Z,Y){
             if(!(Math.abs(Y-floor)<1.25))return;
@@ -1469,37 +1503,94 @@ export function deccan({id,x,z,work},ground,{parent},store,offset){
         }
         for(const ring of parts)accept(ring.map(([u,v])=>[u,ground(x+u,z+v)-base,v]));
       }
-      // One unraised continuous stone finish. Keep the path and foot
-      // collision grade owned by terrain. No new steps at the perimeter.
+      // The street texture draws every footway .082 m above grade.
+      // Keep that route underneath a single continuous court, including
+      // the east turn. Match its clipped triangles at every foot probe.
+      const finish=.102;
+      let high=-Infinity,low=Infinity;
       // Pale mottled paving visible in figs 2a/b. Estimated slab rhythm.
       // UVs live in the court frame across every clipped terrain seam.
       const paving=[],uv=[],faces=[];
       rashiCourt.forEach((corner,i)=>{
-        drape([[0,0],rashiCourt[(i+1)%rashiCourt.length],corner],ring=>{
+        const next=rashiCourt[(i+1)%rashiCourt.length];
+        const dx=next[0]-corner[0],dz=next[1]-corner[1];
+        const rim=([u,,v])=>Math.abs((u-corner[0])*dz-(v-corner[1])*dx)<1e-6;
+        drape([[0,0],next,corner],ring=>{
           const first=paving.length/3;
           for(const [u,y,v] of ring){
-            paving.push(u,y+.026,v);uv.push(u/6.4,v/6.4);
+            low=Math.min(low,y);high=Math.max(high,y);
+            paving.push(u,y+finish,v);uv.push(u/6.4,v/6.4);
           }
           for(let j=2;j<ring.length;j++)faces.push(first,first+j-1,first+j);
+          // Close the outer stone edge to grade only. Do not double
+          // the internal cuts or average their normals into the top.
+          for(let j=0;j<ring.length;j++){
+            const A=ring[j],B=ring[(j+1)%ring.length];
+            if(!rim(A)||!rim(B))continue;
+            const n=paving.length/3;
+            for(const [u,y,v] of [A,B]){
+              paving.push(u,y+finish,v,u,y-.025,v);
+              const t=Math.hypot(u-corner[0],v-corner[1])/6.4;
+              uv.push(t,0,t,(finish+.025)/6.4);
+            }
+            faces.push(n,n+1,n+3,n,n+3,n+2);
+          }
         });
       });
-      const canvas=document.createElement('canvas');
-      canvas.width=canvas.height=512;
-      const pen=canvas.getContext('2d'),stone=pen.createImageData(512,512);
-      const tones=Array.from({length:128},()=>random()*13-6);
-      for(let j=0;j<512;j++)for(let i=0;i<512;i++){
-        const row=j>>5,col=(i+(row%2)*32)%512;
-        const seam=col%64===0||j%32===0;
-        const fleck=sin(i*tau/64+sin(j*tau/128)*2)+cos(j*tau/32+i*tau/128);
-        const value=tones[row*8+(col>>6)]+fleck*2+random()*9-4-(seam?29:0);
-        const k=4*(512*j+i);
-        stone.data[k]=204+value;stone.data[k+1]=195+value;
-        stone.data[k+2]=179+value;stone.data[k+3]=255;
+      if(store){
+        const X=x+offset.x,Z=z+offset.z,Y=base+offset.y;
+        // Freeze the same 10 m NE/SW planes as the rendered court.
+        // A pending DEM revision must not move feet before its rebake.
+        const west=Math.floor((x-20.49)/10)*10,north=Math.floor((z-17.30)/10)*10;
+        const levels=new Float64Array(7*6);
+        for(let j=0;j<6;j++)for(let i=0;i<7;i++)
+          levels[j*7+i]=offset.y+ground(west+10*i,north+10*j)+finish;
+        const bounds=rashiCourt.map(([u,v],i)=>{
+          const [a,b]=rashiCourt[(i+1)%rashiCourt.length];
+          return [u,v,a,b];
+        });
+        store.add(handBox(X,Z,20.49,17.30,0,Y+low-.025,Y+high+finish,'smooth',{
+          fixed:true,noGrip:true,
+          footprint(px,pz){
+            const u=px-X,v=pz-Z;
+            let inside=false;
+            for(const [m,n,a,b] of bounds){
+              if((n>v)!==(b>v)&&u<m+(a-m)*(v-n)/(b-n))inside=!inside;
+            }
+            return inside;
+          },
+          sampleTop(px,pz){
+            const a=(x-west+(px-X))/10,b=(z-north+(pz-Z))/10;
+            const i=Math.floor(a),j=Math.floor(b),k=i+7*j,u=a-i,v=b-j;
+            const tip=u+v<=1?levels[k]*(1-u-v):levels[k+8]*(u+v-1);
+            return tip+levels[k+1]*Math.min(u,1-v)+levels[k+7]*Math.min(v,1-u);
+          }
+        }));
       }
-      pen.putImageData(stone,0,0);
-      const map=new T.CanvasTexture(canvas);
-      map.colorSpace=T.SRGBColorSpace;
-      map.wrapS=map.wrapT=T.RepeatWrapping;
+      // The offline map needs the paving mesh but has no DOM for textures.
+      let map=null;
+      if(!outlineOnly){
+        const canvas=document.createElement('canvas');
+        canvas.width=canvas.height=512;
+        const pen=canvas.getContext('2d'),stone=pen.createImageData(512,512);
+        const tones=Array.from({length:128},()=>random()*13-6);
+        for(let j=0;j<512;j++){
+          const phase=sin(j*tau/128);
+          for(let i=0;i<512;i++){
+            const row=j>>5,col=(i+(row%2)*32)%512;
+            const seam=col%64===0||j%32===0;
+            const fleck=sin(i*tau/64+phase*2)+cos(j*tau/32+i*tau/128);
+            const value=tones[row*8+(col>>6)]+fleck*2+random()*9-4-(seam?29:0);
+            const k=4*(512*j+i);
+            stone.data[k]=204+value;stone.data[k+1]=195+value;
+            stone.data[k+2]=179+value;stone.data[k+3]=255;
+          }
+        }
+        pen.putImageData(stone,0,0);
+        map=new T.CanvasTexture(canvas);
+        map.colorSpace=T.SRGBColorSpace;
+        map.wrapS=map.wrapT=T.RepeatWrapping;
+      }
       const apron=new T.BufferGeometry();
       apron.setAttribute('position',new T.Float32BufferAttribute(paving,3));
       apron.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
@@ -1507,7 +1598,7 @@ export function deccan({id,x,z,work},ground,{parent},store,offset){
       const pavingFinish=new T.MeshPhongMaterial({map,shininess:9,specular:0x161616});
       const floorMesh=new T.Mesh(apron,pavingFinish);
       floorMesh.position.set(x,base,z);floorMesh.receiveShadow=true;
-      apron.addEventListener('dispose',()=>{map.dispose();pavingFinish.dispose()});
+      apron.addEventListener('dispose',()=>{map?.dispose();pavingFinish.dispose()});
       parent.add(floorMesh);
       for(const [cx,cz,R,az,alt] of instruments){
         const a=alt*PI/180,turn=-az*PI/180,c=cos(turn),s=sin(turn);
@@ -1522,7 +1613,7 @@ export function deccan({id,x,z,work},ground,{parent},store,offset){
             [cx+c*u+s*v,cz+c*v-s*u]),ring=>{
               for(const [,y] of ring){lo=Math.min(lo,y);hi=Math.max(hi,y)}
             });
-          return [lo-.10,hi+.026];
+          return [lo-.10,hi+finish];
         }
         const [toe,crest]=bearing(-.34,.34,-half,half);
         const front=-R*sin(a)-.34,back=.34;

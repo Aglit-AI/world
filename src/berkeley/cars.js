@@ -1,3 +1,4 @@
+import {departureDelay} from './calendar.js';
 import {densityWindow,densityPeriod} from './streetDensity.js';
 import {roadPeople} from './roadPeople.js';
 import {busWindows} from './busWindows.js';
@@ -603,7 +604,7 @@ export function cars(scene,ground,frame){
     path.push({...lane,at:10+Math.hypot(lane.x-path[1].x,lane.z-path[1].z)});
     const road=link.seg.road;
     const car={type:'bus',passenger:true,lane:0,factor:.8,speedCap:Infinity,speed:0,pace:0,at:5,
-      x:u,z:v,y:ground(u,v)+.085,ux,uz,path,age:0,phase:0,holdUntil:clock+45,lastStop:{x:u,z:v},
+      x:u,z:v,y:ground(u,v)+.085,ux,uz,path,age:0,phase:0,holdUntil:clock+45+departureDelay(),lastStop:{x:u,z:v},
       carrier:busStyle('bus',road.region,road.left),paint:finishes[0]};
     extend(car,network,ground);
 

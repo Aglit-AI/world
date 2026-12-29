@@ -1,8 +1,22 @@
+import {seasonMonth} from './calendar.js';
 import * as T from 'three';
 import {horizon} from './skyline.js';
 
 // One opaque, unshadowed draw per grove beyond the textured leaf cards.
 // Keep each tree's original transform and measure its own species' crown.
+// Per-instance colours stay stable across streaming and every detail level.
+// null means bare wood. Keep the bark mesh and all trunk contacts in place.
+function crown(row,name) {
+  const [matrix,tint,,persistent]=row;
+  if(persistent)return tint;
+  if(seasonMonth===12||seasonMonth<=2)return null;
+  const p=matrix.elements;
+  const seed=Math.abs(Math.sin(p[12]*3.7+p[14]*1.91)*517)%1;
+  if(name==='Ginkgo'&&seasonMonth>=9)return '#ffcb25';
+  if(seasonMonth<=5)return seasonMonth===3&&seed<.24?'#ffbace':seed<.55?'#b9ea55':'#84d954';
+  if(seasonMonth>=9)return seed<.33?'#ffbd16':seed<.68?'#fe6318':'#e72b17';
+  return tint;
+}
 const distantPaint=new T.MeshLambertMaterial({vertexColors:true,flatShading:true});
 function buildGrove(grove){
   const pos=[],rgb=[],index=[],point=new T.Vector3(),leaf=new T.Color(),wood=new T.Color('#785646');
@@ -20,7 +34,7 @@ function buildGrove(grove){
     const base=palm?max.y*.63:Math.max(.45,min.y),h=max.y-base;
     set.ranges=new Uint32Array(set.rows.length+1);
     for(let i=0;i<set.rows.length;i++){
-      const [matrix,tint]=set.rows[i];
+      const [matrix]=set.rows[i],tint=palm?set.rows[i][1]:crown(set.rows[i],set.name);
       leaf.set(palm?'#689556':tint||'#68964e');
       function vertex(x,y,z,k,col=leaf){
         point.set(x,y,z).applyMatrix4(matrix);
@@ -35,6 +49,7 @@ function buildGrove(grove){
       const r=palm?.29:Math.min(.63,rx*.19);
       vertex(r,0,0,.67,wood);vertex(-r*.5,0,.87*r,.7,wood);vertex(-r*.5,0,-.87*r,.76,wood);
       index.push(foot,foot+2,foot+1,foot,foot+3,foot+2,foot,foot+1,foot+3);
+      if(tint===null)continue;
       const tip=vertex(cx,max.y,cz,1.08),bottom=vertex(cx,base,cz,.44);
       for(let j=0;j<6;j++){
         const a=j*Math.PI/3,u=rx*Math.cos(a),v=rz*Math.sin(a);
@@ -81,9 +96,10 @@ export function canopy(){
   const sets=new Set(),groves=new WeakMap(),dirty=new Set();
   let px=Infinity,pz=Infinity,py=Infinity;
   const white=new T.Color(0xffffff),color=new T.Color();
-  function update(set){
+  const growth=new T.Matrix4(),centre=new T.Vector3();
+  function update(set,refresh=false){
     const {rows,groups,levels,bush}=set;
-    let changed=false;
+    let changed=refresh;
     for(let i=0;i<rows.length;i++){
       const e=rows[i][0].elements,dx=e[12]-px,dz=e[14]-pz,dy=e[13]-py;
       const d=dx*dx+dz*dz+dy*dy*.5;
@@ -101,10 +117,22 @@ export function canopy(){
     for(let i=0;i<rows.length;i++){
       if(levels[i]>=groups.length)continue;
       const [matrix,tint,bloom]=rows[i];
+      const foliage=crown(rows[i],set.name);
       for(const {mesh,base,leaves,flowers} of groups[levels[i]]){
-        mesh.setMatrixAt(mesh.count,matrix);
-        color.set((flowers&&bloom)||base||tint);
-        if(leaves)color.lerp(white,.41);
+        // London planes combine wood and leaves in one seasonal mesh.
+        if(leaves&&foliage===null&&set.name!=='London plane')continue;
+        if(flowers&&(seasonMonth<3||seasonMonth>5))continue;
+        // Small flushes open around the branch tips before summer.
+        if(leaves&&!base&&!rows[i][3]&&(seasonMonth===3||seasonMonth===4)){
+          const geo=mesh.geometry;
+          if(!geo.boundingBox)geo.computeBoundingBox();
+          geo.boundingBox.getCenter(centre);
+          const size=seasonMonth===3?.55:.8;
+          growth.makeScale(size,size,size).setPosition(centre.multiplyScalar(1-size));
+          mesh.setMatrixAt(mesh.count,growth.premultiply(matrix));
+        }else mesh.setMatrixAt(mesh.count,matrix);
+        color.set((flowers&&bloom)||base||(leaves?foliage:tint)||'#68964e');
+        if(leaves&&foliage===tint)color.lerp(white,.41);
         mesh.setColorAt(mesh.count++,color.multiplyScalar(leaves?1.06:1.24));
       }
     }
@@ -116,6 +144,7 @@ export function canopy(){
     }
   }
   function add(parent,name,rows,parts,paint){
+    parts[0].refresh?.();
     const bush=name.startsWith('bush');
     const groups=Array.from({length:bush?2:3},(_,i)=>parts.map(part=>{
       const mesh=new T.InstancedMesh(part.lods[i],part.material,rows.length);
@@ -140,10 +169,20 @@ export function canopy(){
     });
     update(set);
   }
+  let month=seasonMonth;
   function follow({x,y,z}){
-    if((x-px)**2+(z-pz)**2+(y-py)**2>=25){
+    const refresh=month!==seasonMonth;
+    month=seasonMonth;
+    if(refresh||(x-px)**2+(z-pz)**2+(y-py)**2>=25){
       px=x;py=y;pz=z;
-      for(const set of sets)update(set);
+      for(const set of sets){
+        if(refresh)set.parts[0].refresh?.();
+        if(refresh&&set.grove){
+          set.grove.build=true;
+          if(set.grove.mesh)dirty.add(set.grove);
+        }
+        update(set,refresh);
+      }
     }
     for(const grove of dirty)showGrove(grove);
     dirty.clear();

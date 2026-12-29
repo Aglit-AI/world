@@ -1,3 +1,4 @@
+import {selected} from './calendar.js';
 import {cityHeaders} from '../session.js';
 import {nearbyLines,metroMenu,boardPrompt} from './metroService.js';
 import {greeting,driverName} from './trafficCulture.js';
@@ -38,11 +39,13 @@ export function transit(frame,roads,origin,ground,blocked){
   // Resolve again after map recentering. These are platform viewpoints,
   // independent of the optional timetable and live bus feed.
   const platforms=authored.filter(place=>place.name.endsWith('· Caltrain Station')||place.name.startsWith('San Francisco · ')&&place.key.includes('sf muni historic'));
+  const mappedPlatform=rail.platformAt;
   rail.platformAt=(x,z)=>{
     for(const place of platforms){
       const [a,b]=frame.position(...place.loc);
-      if(Math.hypot(a-x,b-z)<40)return {x:a,z:b,name:place.title,muni:place.name.startsWith('San Francisco')};
+      if(Math.hypot(a-x,b-z)<40)return {x:a,z:b,name:place.title,muni:place.key.includes('sf muni historic')};
     }
+    return mappedPlatform?.(x,z);
   };
   let carSeat=null;
   let stops=[],request,last,seat,exitRequested=false,side=1,quiet=0;
@@ -181,6 +184,10 @@ export function transit(frame,roads,origin,ground,blocked){
     tag=null;scan=nextPoll=0;buses=[];
   }
   function refresh(x,z,now){
+    if(selected){
+      if(poll||buses.length)clearNearby();
+      return;
+    }
     if(choice()==='alone')return;
     if(poll||now<nextPoll||document.hidden)return;
     nextPoll=now+3000;
@@ -202,6 +209,7 @@ export function transit(frame,roads,origin,ground,blocked){
       .finally(()=>{clearTimeout(timer);if(poll===owner)poll=null});
   }
   function fresh(b){
+    if(selected)return false;
     const age=Date.now()/1000-b.time;
     return age>=-5&&age<=90;
   }

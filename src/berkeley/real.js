@@ -27,6 +27,7 @@ import {residents} from './residents.js';
 import {starlight} from './starlight.js';
 import {landforms} from './landforms.js';
 import {everest} from './everest.js';
+import {skiArea} from './skiArea.js';
 import {arrivals} from './arrivals.js';
 import {neighborhood} from './neighborhood.js';
 import {campusAnchor,campusEntry,undergroundName} from './campusMap.js';
@@ -332,6 +333,7 @@ async function build(coordinates){
   const pets=campusPets(district.city,ground,district.lucas);
   const scenery=landforms(root,roads,ground);
   const climbers=everest(root,frame,outer);
+  const slopes=skiArea(root,origin,frame,roads,outer,blocked);
   const sky=starlight(root,frame,asset,G.three.renderer);
   const remote=coordinates&&Math.hypot(...frame.position(...coordinates))>2500;
   if(remote){
@@ -672,7 +674,7 @@ async function build(coordinates){
     clearPlant();
     unavailable.clear();
     if(G.sys.real===api)G.env.wetness=0;
-    reviewed.clear();visits.reset();parkLife.reset();wildlife.reset();residentsHere.reset(shift);scenery.reset();climbers.reset();transport.reset(shift);locals.reset();roads.reset();outer.reset();api.climate.reset();
+    reviewed.clear();visits.reset();parkLife.reset();wildlife.reset();residentsHere.reset(shift);scenery.reset();climbers.reset();slopes.reset();transport.reset(shift);locals.reset();roads.reset();outer.reset();api.climate.reset();
     if(shift)api.aircraft.rebase(shift.dx,shift.dz);
     else api.aircraft.reset();
     landing=null;
@@ -1085,6 +1087,7 @@ async function build(coordinates){
       detail('underground exit',()=>underground?.deactivate());
       underground=null;
       G.sys.real=null;G.sys.world=base;TERRAIN.far=far;G.env.wetness=adventureWetness;
+      slopes.reset();
       art.deactivate();
       interior.deactivate();
       const sources=G.sys.climb.solids.sources,i=sources.indexOf(district.climb);
@@ -1180,33 +1183,46 @@ async function build(coordinates){
   const arrivalPlan=()=>api.indoorMap;
   const eye={position:new T.Vector3()};
   function update(){
+    const worldMark=G.sys.guestFrameCosts?.worldMark;
     swimActions();
     // The full-page atlas is independent of the paused 3D scene.
     if(G.mode==='menu'&&G.menu==='map')return;
     const [x,z]=toLocal();
     if(underground?.update(x,z)){residentsHere.host(null);samples.reset();clearPlant();art.hide();landing=null;api.altitude=0;return;}
+    worldMark?.('monuments');
     const avatar=G.player.pos;
     for(const visit of monumentVisits())visit.update?.(avatar.x,avatar.z,avatar.y);
     const monument=monumentMap(),inMonument=api.inMonument=!!monument;
     if(inMonument)G.env.indoors=true;
     if(roads.inPassage)G.env.indoors=true;
+    worldMark?.('interior');
     const insideRoom=roads.inPassage||interior.update(x,z)||inMonument;
     if(interior.activeDoor)landing=null;
     root.visible=local(G.player.pos.x,G.player.pos.z);
     if(!root.visible){residentsHere.host(null);samples.reset();clearPlant();art.hide();return}
+    worldMark?.('save');
     if(performance.now()>=nextSave){remember();nextSave=performance.now()+2000}
+    worldMark?.('reviewed');
     reviewed.follow(x,z,!!landing?.firstFollow);
     if(landing?.firstFollow)landing.firstFollow=false;
+    worldMark?.('surface');
     const oldGround=origin.y+(interior.surface(G.player.pos.x,G.player.pos.z)??ground(x,z,true));
     followSeals(x,z,oldGround);
+    worldMark?.('art');
     detail("artwork",()=>art.follow(x,z,insideRoom||transport.riding||interior.inTower,insideRoom?interior.indoorArt:null,monument?.exhibit));
     const altitude=Math.max(0,G.player.pos.y-oldGround);
     api.altitude=altitude;
+    worldMark?.('climate');
     detail("weather",()=>api.climate.follow(x,z));
+    detail("ski area",()=>slopes.follow(x,z,api.climate,insideRoom||transport.riding));
     if(G.mode==='play')detail("aircraft",()=>api.aircraft.follow(x,z,G.three.camera,outer.revision));
     api.sky=sky(x,z);
-    roads.traffic.paused=G.mode!=='play';
+    // Keep terrain and station exits streamed, but suspend street life
+    // while the rail cabin and camera are inside a tunnel.
+    const belowStreet=G.player.deck?.cabin&&G.player.deck.inTunnel;
+    roads.traffic.paused=G.mode!=='play'||!!belowStreet;
     const feetBeforeTerrain=G.player.pos.y;
+    worldMark?.('terrain');
     const landStart=performance.now(),revision=outer.revision;
     outer.follow(x,z);
     if(landing?.waitUntil&&(insideRoom||transport.riding||!atLanding()))landing=null;
@@ -1233,6 +1249,7 @@ async function build(coordinates){
       }
     }
     recordCost('terrain',landStart);
+    worldMark?.('arrival');
     const roadStart=performance.now();
     const meter=G.sys.guestFrameCosts?.timingArrivals?G.sys.guestFrameCosts:null;
     const priorIndex=meter?.indexMs;
@@ -1245,6 +1262,7 @@ async function build(coordinates){
     }
     const beforeBlocks=roads.generation;
     const arrivalFeet=G.player.pos.y;
+    worldMark?.('roads');
     const followStart=meter?performance.now():0;
     meter?.beginRoad?.(followStart);
     const deferBake=!!landing?.waitUntil&&performance.now()<landing.waitUntil&&!outer.landingReady(x,z);
@@ -1255,6 +1273,7 @@ async function build(coordinates){
       meter.endRoad?.(18,end);
       meter.roadMs+=end-followStart;
     }
+    worldMark?.('landing');
     // A rebuilt street can replace its old slab after the DEM update.
     // Retain existing foot contact only at a stationary arrival, never
     // while stepping off a ledge, jumping, riding or already falling.
@@ -1282,9 +1301,12 @@ async function build(coordinates){
       }
     }
     recordCost('streets',roadStart);
+    worldMark?.('materials');
     detail('materials',()=>samples.follow(x,z,insideRoom||transport.riding||altitude>12||G.player.seat));
     const lifeStart=performance.now();
+    worldMark?.('lights');
     district.lighting.follow(district.city,x,z,roads.generation,G.env.night);
+    worldMark?.('hill');
     hill.follow(x,z,outer.revision);
     if(frame.home&&G.mode==='play'&&G.player.grounded&&!G.player.climb?.on){
       if(!G.world.earnedTitles?.big_c&&(x-hill.x)**2+(z-hill.z)**2<=12**2&&altitude<1.1)
@@ -1292,15 +1314,19 @@ async function build(coordinates){
       if(tower&&!G.world.earnedTitles?.tower_watch&&x*x+z*z<6.4**2&&Math.abs(G.player.pos.y-origin.y-tower.base-61)<.6)
         emit('world:viewpoint',{id:'tower_watch'});
     }
+    worldMark?.('birds');
     surfaceBirds(x,z);
     wildlife.begin();
-    if(altitude<55){
+    if(!belowStreet&&altitude<55){
+      worldMark?.('scenery');
       detail("scenery",()=>scenery.follow(x,z,outer.revision));
       climbers.follow(x,z);
+      worldMark?.('wildlife');
       detail("local wildlife",()=>locals.follow(x,z));
       const squirrel=detail("campus wildlife",()=>district.wildlife(x,z,G.time.now,frame.home));
       const nearbyWildlife=squirrel&&(!locals.animal||
         (squirrel.labelX-x)**2+(squirrel.labelZ-z)**2<(locals.animal.labelX-x)**2+(locals.animal.labelZ-z)**2)?squirrel:locals.animal;
+      worldMark?.('pets');
       const companion=detail("companions",()=>pets(x,z,G.time.now,frame.home));
       const animal=companion||nearbyWildlife;
       api.animal=animal?animalTag:null;
@@ -1311,22 +1337,30 @@ async function build(coordinates){
         animalTag.x=animal.labelX+origin.x;animalTag.y=animal.labelY+origin.y;animalTag.z=animal.labelZ+origin.z;
         if(companion)wildlife.sighting(animalTag,false,companion);
       }
+      worldMark?.('plants');
       if(insideRoom||transport.riding||G.player.seat||G.player.state!=='ground')clearPlant();
       else scanPlants();
     }else{locals.hideFlights?.();api.animal=null;clearPlant()}
     // Flying wildlife remains active above the ground fauna cutoff, including on the observation deck.
+    worldMark?.('falcons');
     const falcon=detail("peregrines",()=>falcons(x,G.player.pos.y-origin.y,z,G.time.now,frame.home?api.sky.night:1));
     if(falcon){api.animal=falcon;wildlife.sighting(falcon,true)}
+    worldMark?.('transport');
     transport.follow(x,z);
-    if(transport.riding||G.player.seat?.bench)landing=null;
-    if(altitude<75){
+    if(transport.riding||G.player.seat?.bench||G.player.seat?.skiLift)landing=null;
+    if(!belowStreet&&altitude<75){
+      worldMark?.('residents');
       detail("residents",()=>residentsHere.follow(x,z,art.visitorSites));
+      worldMark?.('parks');
       detail("parks",()=>parkLife.follow(x,z));
+      worldMark?.('students');
       detail("students",()=>campusCast.follow(x,z));
     }
+    worldMark?.('host');
     residentsHere.host(inMonument||transport.riding||altitude>2&&!insideRoom?null:
       insideRoom?interior.surveyRoom??null:false,x,z);
     if(wildlife.end(insideRoom))divePost.enabled=false;
+    worldMark?.('recenter');
     recordCost('local activity',lifeStart);
     if(landing){
       if((!landing.waitUntil&&performance.now()>landing.until)||Math.hypot(x-landing.x,z-landing.z)>4)landing=null;
@@ -1393,6 +1427,7 @@ async function build(coordinates){
     }
     eye.position.copy(G.three.camera.position).sub(origin);
     eye.grassRadius=getLook()?.stats.grassRadius;
+    worldMark?.('ground');
     const groundStart=performance.now();
     // Enclosed stacks are separate scene children. Cull the exterior as a
     // unit, including terrain scatter, without stopping map or floor updates.

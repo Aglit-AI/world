@@ -1,17 +1,18 @@
 import * as T from 'three';
 import {buildHumanoid} from '../player.js';
 import {disposeTree} from '../toon.js';
+import {artworks,registerCampusArt} from './publicArt.js';
 
 // Fictional, anonymous adults. These are illustrative placements on the
 // upper mountain, not records of casualties or recovery coordinates.
 // Context: AP, July 7 2024, Everest South Col cleanup.
 const sites=[
-  [27.98510,86.92521,'#c78234','#384965','#ebe3cf'],
-  [27.97818,86.92962,'#a94542','#293854','#a4ccda']
+  ['everest-ochre','#c78234','#384965','#ebe3cf'],
+  ['everest-pack','#a94542','#293854','#a4ccda']
 ];
 
 function climber(index){
-  const [,,top,bottom,trim]=sites[index];
+  const [,top,bottom,trim]=sites[index];
   const h=buildHumanoid({
     height:index?1.74:1.8,build:'sturdy',headScale:.9,
     hair:{style:'short',color:'#302e33'},mouth:'neutral',
@@ -31,6 +32,19 @@ function climber(index){
   return h;
 }
 
+// Rig materials are shared. Use the character disposer for the miniature.
+export function memorialFigure(id){
+  const i=sites.findIndex(site=>site[0]===id);
+  if(i<0)return null;
+  const h=climber(i),obj=new T.Group();
+  h.root.rotation.z=-Math.PI/2;
+  h.root.rotateY(-Math.PI/2+(i?.28:1.02));
+  h.root.position.x=-h.hipY;
+  obj.add(h.root);
+  obj.scale.setScalar(1.45);
+  return {obj,free(){h.releaseAppearance();disposeTree(h.root);obj.clear()}};
+}
+
 export function everest(root,frame,terrain){
   let body,current=-1,revision=-1;
   function reset(){
@@ -43,13 +57,14 @@ export function everest(root,frame,terrain){
   function follow(x,z){
     if(frame.home||terrain.height(x,z)<7400){reset();return}
     for(let i=0;i<sites.length;i++){
-      const [lat,lon]=sites[i],[a,b]=frame.position(lat,lon);
+      const [id]=sites[i],[a,b]=frame.position(...artworks[id].center);
       if((a-x)**2+(b-z)**2>55**2)continue;
       if(current===i&&terrain.revision===revision)return;
       const ground=terrain.height,y=ground(a,b);
       if(!(y>7600)){reset();return}
       if(current!==i){
         reset();body=climber(i);current=i;root.add(body.root);
+        registerCampusArt(body.root,id,[[a,b,1.3]],frame);
       }
       // Align the spine across the grade. Sink part of the downhill
       // shoulder into the snow, including after a DEM tile refresh.

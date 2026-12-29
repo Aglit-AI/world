@@ -1,3 +1,4 @@
+import {serviceDate} from './calendar.js';
 import {national,centres} from './streetPopulation.js';
 import {roadLocation} from './trafficWorld.js';
 import {localTime,trafficPeriod} from './trafficCounts.js';
@@ -31,7 +32,7 @@ let places,loading;
 export function densityPeriod(){
   // Refresh stationary windows as soon as the shared registry arrives.
   loading??=artistPlaces().then(rows=>{places=reviewedPlaces.concat(rows)});
-  return trafficPeriod()*2+(places?1:0);
+  return (trafficPeriod()*100000+serviceDate)*2+(places?1:0);
 }
 export function densityWindow(frame,x,z){
   if(!places)return;

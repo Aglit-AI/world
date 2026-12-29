@@ -97,10 +97,10 @@ export function menuFrame(id, titleHtml, back, tools = '') {
     '</button></header><div class="menu-body"></div></section>';
 }
 
-// Keep travel and personal actions within one tap of play.
+// Share the partition so a persistent shortcut never also occupies a menu tile.
+const hudKeys = ['Map','Character','Pets','Journal'].map(label => keys.find(row => row[0] === label));
 export function hudActions() {
-  const shortcuts = ['Map','Character','Pets','Journal'].map(label => keys.find(row => row[0] === label));
-  shortcuts.push(['Menu','pause','I']);
+  const shortcuts = [...hudKeys, ['Menu','pause','I']];
   return shortcuts.map(([label,action,key]) =>
     '<button class="hbtn" type="button" data-menu="' + action + '" aria-label="' + msg('menu.' + action, label) +
     '" aria-keyshortcuts="' + key + '" title="' + msg('menu.' + action, label) + '">' +
@@ -109,7 +109,8 @@ export function hudActions() {
 }
 
 export function mainMenu(showNPCs = false) {
-  const entries = showNPCs ? [...keys, ['My NPCs', 'npcs']] : [...keys, ['Style', 'style']];
+  const entries = keys.filter(row => !hudKeys.includes(row));
+  entries.push(showNPCs ? ['My NPCs', 'npcs'] : ['Style', 'style']);
   const tiles = entries.map(([label, action, key]) =>
     '<button type="button" class="world-tile" data-act="launch" data-arg="' + action + '"' +
     (key ? ' aria-keyshortcuts="' + key + '"' : '') + '>' + menuIcon(action === 'npcs' ? 'Character' : label) + msg('menu.' + action, label) +

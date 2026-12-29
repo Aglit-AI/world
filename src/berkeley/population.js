@@ -1,6 +1,7 @@
 // Per-district wildlife. Create only the models that pass the local range,
 // terrain and time checks. Keep these independent of player-owned pets.
 import * as T from 'three';
+import {inPuma,tiputiniRecords} from './tiputini.js';
 import {G,hash2} from '../core.js';
 import {guideLabel} from '../fieldLabels.js';
 import {locale} from '../i18n.js';
@@ -81,6 +82,7 @@ export function population(frame,roads,ground,origin,blocked,root){
   }
   function choose(u,v,sites,seed,c,resident=false,only=null){
     const [lat,lon]=frame.coords(u,v);
+    const puma=inPuma(lat,lon);
     let winner,best=Infinity,total=0,peak=0;
     for(const site of sites){
       for(const e of table.get(site)||[]){
@@ -103,7 +105,10 @@ export function population(frame,roads,ground,origin,blocked,root){
         for(const q of active)if(q.e.num===e.num){used=true;break}
         if(used)continue;
         // Weighted rendezvous sampling. Reordering results cannot change the winner.
-        const score=-Math.log(Math.max(1e-9,hash2(seed,e.num,709)))/weight;
+        // Prefer station records over broad regional observations without
+        // changing occupancy, seasonality, active limits or range eligibility.
+        const evidence=puma&&tiputiniRecords.has(e.name)?3:1;
+        const score=-Math.log(Math.max(1e-9,hash2(seed,e.num,709)))/(weight*evidence);
         if(score<best){best=score;winner=e}
       }
     }

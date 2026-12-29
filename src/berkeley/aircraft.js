@@ -124,7 +124,7 @@ export function aircraft(root,frame,ground){
   // Flight display is compressed into the camera frustum. Guidance and
   // steering always use real local metres, even at long range.
   let horizonId,horizonAt=0,horizon=30;
-  function project(p,course,surface,now,terrain){
+  function project(p,course,surface,now,terrain,skyDepth){
     line.visible=false;
     velocity.set(Math.sin(course)*p.speed,p.climb,-Math.cos(course)*p.speed);
 
@@ -142,7 +142,7 @@ export function aircraft(root,frame,ground){
     for(let sec=0;sec<horizon;sec++){
       for(let offset=0;offset<1;offset+=.58){
         lead.copy(target).addScaledVector(velocity,sec+offset);
-        lead.lerp(eye,1-Math.min(1,1300/lead.distanceTo(eye)));
+        lead.lerp(eye,1-Math.min(1,skyDepth/lead.distanceTo(eye)));
         points.setXYZ(i++,lead.x,lead.y,lead.z);
       }
     }
@@ -402,7 +402,7 @@ export function aircraft(root,frame,ground){
     }
     lights.commit();
     if(focused){
-      project(focused,trackCourse,onSurface,now,terrain);
+      project(focused,trackCourse,onSurface,now,terrain,skyDepth);
       const name=models?.airline(focused);
       const km=range<1000?number(Math.round(range))+' m':kilometers.format(range/1000)+' km';
       tag.name=[name?'≈ '+name:null,focused.flight||tr('sky.plane','Aircraft'),focused.type,km,
@@ -432,7 +432,9 @@ export function aircraft(root,frame,ground){
       if(api.status==='recent')api.status='expired';
     }
   }
-  if(['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).has('airMeter')){
+  const debug=new URLSearchParams(location.search);
+  if((['localhost','127.0.0.1'].includes(location.hostname)&&debug.has('airMeter'))||
+     (location.hostname==='world.dev.aglit.ai'&&debug.get('meter')==='1'&&window!==window.top)){
     const output=document.createElement('output');
     output.style.cssText='position:fixed;bottom:2px;right:4px;pointer-events:none;background:#102136dd;color:white;padding:4px;font:12px monospace;z-index:2147483647';
     document.body.appendChild(output);

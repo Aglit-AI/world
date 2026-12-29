@@ -1893,26 +1893,46 @@ dialog.angler button:last-child {background:transparent;color:#254254}
 .arrival-surface .arrival-orb {width:86vmin;height:86vmin}
 @media (prefers-reduced-motion:no-preference) {
   .arrival-surface .arrival-globe {animation:arrival-focus 2.8s both}
-  .arrival-neighbourhood .arrival-globe canvas {animation:arrival-streets 2.8s both}
-  .arrival-surface.await-orbit .arrival-globe,
-  .arrival-neighbourhood.await-orbit .arrival-globe canvas {animation-play-state:paused}
+  .arrival-surface.await-orbit .arrival-globe {animation-play-state:paused}
   .arrival-surface.from-orbit .arrival-globe {animation-name:arrival-focus-orbit}
+}
+/* Fade the sky independently of the clouds to reveal the live camera. */
+.arrival-chart.arrival-earth {background:none}
+.arrival-chart.arrival-earth::before {
+  content:"";display:block;position:absolute;inset:0;z-index:-3;
+  width:auto;aspect-ratio:auto;border:0;border-radius:0;box-shadow:none;opacity:1;
+  background:radial-gradient(ellipse at 30% 15%,#224e76,transparent 65%),
+             radial-gradient(ellipse at 60% 65%,#15345a,#060f26 80%);
+}
+.arrival-earth .arrival-orb {box-shadow:0 0 1.5vmin #94e6ff88,0 0 8vmin #498bde55}
+.arrival-chart.arrival-earth .arrival-cloud {
+  width:83%;height:138%;top:-19%;transform-origin:center;
+}
+@media (prefers-reduced-motion:no-preference) {
   .arrival-earth .arrival-orb {
-    animation:none;transform:scale(.9);transition:transform .72s ease-in-out,opacity .58s ease-in-out;
+    animation:none;transform:scale(.94);
+    transition:transform .75s cubic-bezier(.48,.04,.65,.58),opacity .38s .28s ease-in;
   }
-  .arrival-earth.from-orbit .arrival-orb {animation:arrival-approach 1.6s ease-out both}
-  .arrival-earth.arrival-ready .arrival-orb {opacity:0;transform:scale(1.65)}
-  .arrival-earth.arrival-surface .arrival-globe {
-    animation:none;opacity:0;transform:scale(.84);
-    transition:opacity .52s ease-in-out,transform .85s ease-out;
+  .arrival-earth.from-orbit .arrival-orb {animation:arrival-approach 4s ease-out both}
+  .arrival-earth.arrival-ready .arrival-orb {opacity:0;transform:scale(3.6)}
+  .arrival-chart.arrival-earth.arrival-ready::before,
+  .arrival-earth.arrival-ready a {opacity:0;transition:opacity .32s .29s ease-in-out}
+  .arrival-chart.arrival-earth .arrival-cloud {
+    animation:none;transform:translateX(-54%);opacity:.83;
   }
-  .arrival-earth.arrival-ready .arrival-globe {opacity:1;transform:scale(1)}
-  .arrival-earth.arrival-neighbourhood .arrival-globe canvas {animation:none;transition:transform .94s cubic-bezier(.4,0,.22,1)}
-  .arrival-earth.arrival-ready.arrival-neighbourhood .arrival-globe canvas {transform:scale(3)}
+  .arrival-chart.arrival-earth.arrival-ready .arrival-cloud {
+    animation:arrival-break .99s both;
+  }
+  .arrival-chart.arrival-earth.arrival-ready .arrival-cloud.east {animation-delay:45ms}
 }
 @keyframes arrival-approach {
   from {scale:.94}
-  to {scale:1.16}
+  to {scale:1.25}
+}
+@keyframes arrival-break {
+  0% {transform:translateX(-54%);animation-timing-function:ease-in}
+  37% {transform:translateX(5%) scale(1.25);opacity:.97;animation-timing-function:ease-out}
+  100% {transform:translate(-60%,-9%) scale(1.48);opacity:0}
 }
 @keyframes arrival-focus {
   from {transform:scale(.72)}
@@ -1922,10 +1942,6 @@ dialog.angler button:last-child {background:transparent;color:#254254}
   0%,36% {opacity:0;transform:scale(.42)}
   62% {opacity:1}
   100% {transform:scale(1);opacity:1}
-}
-@keyframes arrival-streets {
-  0%,40% {transform:scale(1)}
-  100% {transform:scale(3)}
 }
 @keyframes arrival-zoom {from {transform:scale(.68)} to {transform:scale(1.24)}}
 @keyframes arrival-descent {

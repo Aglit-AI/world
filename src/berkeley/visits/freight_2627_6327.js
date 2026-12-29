@@ -12,7 +12,7 @@
 // https://olli.berkeley.edu/sites/default/files/files/docs/freight_seatingchart_hearingloop.pdf
 // Published seating plan covers the hall only. Adjacent lobby and bar documented,
 // counter offsets, seating, operable glass, graphic panels, heights and grade
-// inferred. Auditorium, offices, teaching rooms and service areas excluded.
+// inferred. House section and service partitions fitted to the mapped envelope.
 import {handmade} from '../handmade.js'
 import {G} from '../../core.js'
 import {addBench} from '../../benches.js'
@@ -68,7 +68,7 @@ export function apply(data,frame,key,i,j){
   }})
   lights.sort((a,b)=>a.a-b.a)
   const glazingLines=lights.map(p=>[p.x-p.w/2,0,p.x+p.w/2,0])
-  const plans=[{id:'1',building:id,floorLabel:'1',y:0,estimated:true,partial:true,revision:3,source,
+  const plans=[{id:'1',building:id,floorLabel:'1',y:0,estimated:true,partial:true,revision:4,source,
     rooms:[room],features,doors:[[0,0,1.7,0]],glazingLines,footprints,obstacles:fixed,furniture:[]}]
   function add(x,z,y,w,t,h,color,hit=false){
     const p={x,z,y,w,t,h,color}
@@ -83,12 +83,84 @@ export function apply(data,frame,key,i,j){
     fixed.push([(left+right)/2,y-h/2,(near+far)/2,right-left,h,near-far])
     footprints.push({kind:h>2?'partition':'furniture',points:[[left,far],[right,far],[right,near],[left,near]]})
   }
+  // https://olli.berkeley.edu/sites/default/files/files/docs/freight_seatingchart_hearingloop.pdf
+  // https://wonglogan.com/the-freight-salvage-music-preservation-center
+  // Common section fitted to OSM 43155311. Keep the foyer and its active
+  // track. Interior jambs below are fixed open, with no duplicate leaves.
+  const L=-11.94,R=17.85,B=40.64,M=11.3,U=4.3,ceiling=9.55
+  const upper={...plans[0],id:'2',floorLabel:'2',y:U,rooms:[],doors:[],features:[],
+    footprints:[],glazingLines:[],obstacles:[],furniture:[]}
+  const groundPlan=plans[0],glassPanels=[],upholstery=[],chairs=[],supports=[],upperLights=[]
+  const fits=[L,R].every(x=>[.36,D,24,B].every(d=>within(x,-d)))
+  const flight=(x,d)=>fits&&x>=15.25&&x<=R&&d>=3.3&&d<=11.7
+  const stepY=d=>U*Math.max(0,Math.min(25,1+Math.floor((d-3.3)/.336)))/25
+  const stageY=(x,d)=>Math.abs(x)<=5.35&&d>=26&&d<32.6?
+    Math.min(.51,.17*(1+Math.floor((d-26)/.4))):0
+  const levelAt=(x,d,y)=>flight(x,d)?stepY(d):y>U/2?U:fits?stageY(x,d):0
+  const findRoom=(f,x,z)=>f.rooms.find(r=>x>=r.x-.00001&&x<=r.x+r.w+.00001&&z>=r.z-.00001&&z<=r.z+r.d+.00001)
+  function space(f,key,name,a,b,u,v){
+    f.rooms.push({id:key,name,kind:'hall',x:a,z:-v,w:b-a,d:v-u})
+  }
+  function solidPart(f,x,d,y,w,t,h,color){
+    if(color==='glazing')glassPanels.push([x,-d,y,w,t,h])
+    else if(color)add(x,-d,y,w,t,h,color)
+    blocks.push({x,z:-d,y,w,t,h,level:f.id})
+    const bottom=Math.max(f.y,y-h/2)
+    if(bottom>=f.y+2.45)return
+    const row=[x,bottom,-d,w,h,t]
+    fixed.push(row)
+    if(f===upper)upper.obstacles.push(row)
+    f.footprints.push({kind:h>2?'partition':'furniture',
+      points:[[x-w/2,-d-t/2],[x+w/2,-d-t/2],[x+w/2,-d+t/2],[x-w/2,-d+t/2]]})
+  }
+  function deck(a,b,u,v,y,h,col){
+    const x=(a+b)/2,d=(u+v)/2
+    add(x,-d,y-h/2,b-a,v-u,h,col)
+    supports.push({x,z:-d,y:y-h/2,w:b-a,t:v-u,h})
+  }
+  const dark='#2e2929',wallColor='#ae8053',brass='#cea962',ivory='#ede4d3'
+  function partition(f,side,line,a,b,gaps=[],top=f===upper?ceiling:U-.2,col=wallColor){
+    const piece=(l,r,base,finish)=>{
+      if(r-l<.001||finish<=base)return
+      solidPart(f,side?line:(l+r)/2,side?(l+r)/2:line,(base+finish)/2,
+        side?.15:r-l,side?r-l:.15,finish-base,col)
+    }
+    for(const m of gaps){
+      piece(a,m-.93,f.y,top)
+      piece(m-.93,m+.93,f.y+2.63,top)
+      for(const k of signs)add(side?line:m+k*.9,side?-m-k*.9:-line,f.y+1.315,
+        side?.21:.06,side?.06:.21,2.63,coal)
+      f.doors.push([side?line:m,side?-m:-line,side?0:1.8,side?1.8:0])
+      a=m+.93
+    }
+    piece(a,b,f.y,top)
+  }
+  function placeSeat(f,x,d,y,dir,tone,usable=true){
+    upholstery.push([x,d,y,dir])
+    add(x,-d,y+.43,.498,.458,.115,tone)
+    add(x,-d+dir*.20,y+.684,.50,.086,.446,tone)
+    for(const k of signs){
+      add(x+.221*k,-d,y+.20,.043,.34,.40,iron)
+      add(x+.245*k,-d,y+.553,.027,.033,.32,iron)
+      add(x+.245*k,-d,y+.695,.047,.41,.043,oak)
+    }
+    solidPart(f,x,d,y+.46,.55,.51,.92)
+    if(usable)chairs.push([x,d,y,dir,f])
+  }
+  function light(f,x,d,h){
+    const cap=f===upper||d>D&&x<M&&d<32.6?ceiling:U-.2
+    add(x,-d,(cap+h)/2,.045,.045,cap-h,coal)
+    add(x,-d,h,.59,.59,.12,brass)
+    add(x,-d,h-.084,.51,.51,.05,LANTERN)
+    ;(f===upper?upperLights:lamps).push([x,h-.14,-d])
+  }
   add(0,-D/2,-.15,W*2,D,.3,'#b4987a',true)
   add(0,-D/2,H+.1,W*2,D,.2,oak,true)
   add(0,-D,H/2,W*2,.18,H,brick,true)
   const signs=[-1,1]
   for(const k of signs){
-    add(k*W,-D/2,H/2,.18,D,H,brick,true)
+    if(fits)partition(groundPlan,true,k*W,0,D,[2.93],H,brick)
+    else add(k*W,-D/2,H/2,.18,D,H,brick,true)
     const edge=k<0?l-at:at
     // Non-grippable wall contact includes the fixed glass plane.
     add(k*(edge+.85)/2,0,H/2,edge-.85,.35,H,coal,true)
@@ -140,7 +212,7 @@ export function apply(data,frame,key,i,j){
     add(x,z,.464,2.7,.68,.05,fir)
     for(let n=-5;n<=5;n++)add(x+.23*n,z,.493,.014,.62,.009,coal)
   }
-  for(const k of signs)for(const z of [-2,-3.8]){
+  for(const k of signs)for(const z of fits?[-1.11,-4.82]:[-2,-3.8]){
     add(k*8.85,z,1.78,.14,1.36,1.92,coal)
     add(k*8.76,z,1.78,.045,1.24,1.8,cream)
     for(let n=-5;n<=5;n++)add(k*8.726,z+.1*n,1.78,.03,.074,.84+.61*Math.cos(n*1.4+z),n%2?brick:oak)
@@ -189,7 +261,206 @@ export function apply(data,frame,key,i,j){
   }
   features.push({id:'nancy-owens',kind:'service',name:'Nancy Owens Legacy Stage',
     x:artistX,z:-4.24,to:[]})
-  const contacts=blocks.filter(p=>p.y+p.h/2>.01&&p.y-p.h/2<2.6)
+  if(fits){
+    plans.push(upper)
+    const g=groundPlan,u=upper
+    space(g,'east','House entrance',L,-W,0,D)
+    space(g,'west','West foyer',W,R,0,D)
+    space(g,'house','Listening room',L,M,D,26)
+    space(g,'platform','Stage',-5.35,5.35,26,32.6)
+    space(g,'wing-e','East wing',L,-5.35,26,32.6)
+    space(g,'wing-w','West wing',5.35,M,26,32.6)
+    space(g,'service','Side corridor',M,13.9,D,32.6)
+    space(g,'flight','Education stair',13.9,R,D,12)
+    space(g,'back','Backstage',L,R,32.6,35.2)
+    space(u,'gallery','Classroom gallery',L,M,3.96,D)
+    space(u,'landing','Stair landing',M,R,0,14)
+    space(u,'overlook','House overlook',M,13.9,14,32.6)
+    space(u,'staff','Staff corridor',L,R,32.6,35.2)
+    for(const f of plans)f.features.push({kind:'stairs',name:'Education stair',id:'education-flight',
+      connectionId:'education-flight',to:[f===g?'2':'1'],x:16.48,z:f===g?-3.46:-11.54})
+    deck(L,-W,0,D,0,.3,'#927762')
+    deck(W,R,0,D,0,.3,'#927762')
+    deck(L,R,D,B,0,.3,'#916d4d')
+    deck(L,-W,0,D,U,.2,oak)
+    deck(W,15.25,0,D,U,.2,oak)
+    deck(M,15.25,D,11.7,U,.2,oak)
+    deck(15.25,R,0,3.3,U,.2,oak)
+    deck(M,R,11.7,32.6,U,.2,oak)
+    deck(L,R,32.6,B,U,.2,oak)
+    add((L+R)/2,-B/2,ceiling+.11,R-L,B,.22,dark)
+    for(const f of plans){
+      for(const x of [L,R])partition(f,true,x,0,B,[],f===g?U:ceiling,brick)
+      partition(f,false,B,L,R,[],f===g?U:ceiling,brick)
+    }
+    partition(u,false,0,L,R,[],ceiling,brick)
+    partition(g,false,D,L,-W,[-10.44])
+    partition(g,false,D,W,M,[10.14])
+    partition(g,true,13.9,D,12,[8.4])
+    partition(u,false,D,L,M)
+    partition(u,true,M,0,3.96)
+    partition(g,true,M,D,32.6,[10.4,24.1,30])
+    partition(g,false,32.6,L,M,[-8.42,8.4])
+    partition(u,false,32.6,L,M)
+    partition(g,true,15.25,3.3,11.7,[],U)
+    partition(g,false,12,13.9,R)
+
+    for(let i=0;i<25;i++){
+      const a=3.3+.336*i,y=stepY(a+.168)
+      deck(15.25,R,a,a+.336,y,y,'#785239')
+      add(16.55,-a-.024,y+.005,2.41,.047,.01,brass)
+      add(17.65,-a-.168,y+.92,.077,.34,.066,iron)
+      if(i%2===0)add(17.71,-a-.168,y+.91,.16,.046,.052,iron)
+    }
+    for(const [x,d,w,t] of [[15.25,7.5,.10,8.4],[16.55,3.3,2.6,.1]]){
+      solidPart(u,x,d,U+.53,w,t,1.06,'glazing')
+      add(x,-d,U+1.08,w,t,.07,iron)
+    }
+    // Interior gallery overlooks the tall listening room.
+    for(let i=0;i<8;i++){
+      const d=D+(i+.5)*(32.6-D)/8,t=(32.6-D)/8
+      solidPart(u,M,d,U+.48,.16,t,.96,oak)
+      solidPart(u,M,d,U+1.86,.046,t,1.8,'glazing')
+      add(M,-d,U+2.76+(ceiling-U-2.76)/2,.16,t,ceiling-U-2.76,coal)
+      add(M,-d+t/2,U+1.86,.14,.09,1.8,iron)
+    }
+    u.glazingLines.push([M,-D,M,-32.6])
+    function furnish(f,x,d,kind){
+      const y=f.y
+      if(kind==='wc'){
+        f.features.push({id:'wc-'+f.id+'-'+d,kind:'toilet',name:'Restroom',x:x-.42,z:-d,to:[]})
+        solidPart(f,x+.9,d+.61,y+.205,.69,.84,.41,ivory)
+        add(x+.9,-d-.94,y+.67,.64,.21,.54,cream)
+        add(x+.9,-d-.51,y+.415,.42,.41,.018,'#796e62')
+        solidPart(f,x+.92,d-.78,y+.437,.72,.76,.874,ivory)
+        add(x+.92,-d+.78,y+.88,.46,.52,.025,'#81939b')
+        add(x+1.2,-d+.78,y+.99,.06,.065,.24,iron)
+      }else if(kind==='store'){
+        solidPart(f,x+.94,d,y+1,.6,2.36,2,coal)
+        for(let j=0;j<4;j++){
+          add(x+.89,-d,y+.12+j*.46,.81,2.39,.058,fir)
+          for(const k of signs)add(x+.76,-d+k*.54,y+.33+j*.46,.5,.88,.35,k<0?brick:wallColor)
+        }
+      }else{
+        const office=kind==='office'
+        solidPart(f,x,d-1.13,y+.39,1.8,.64,.78,oak)
+        add(x,-d+1.13,y+.802,1.87,.69,.044,fir)
+        if(office){
+          add(x,-d+1.23,y+.94,.09,.12,.3,iron)
+          add(x,-d+1.25,y+1.19,.75,.07,.4,dark)
+        }else add(x,-d+1.13,y+.92,.61,.31,.17,coal)
+        placeSeat(f,x-.46,d+.53,y,-1,colors[1])
+        if(!office)placeSeat(f,x+.46,d+.53,y,-1,colors[0])
+      }
+      light(f,x,d,f.y+3.12)
+    }
+    for(let i=0;i<6;i++){
+      const w=(M-L)/6,a=L+i*w
+      space(u,'class-'+i,'Classroom '+(i+1),a,a+w,0,3.96)
+      if(i)partition(u,true,a,0,3.96)
+      partition(u,false,3.96,a,a+w,[a+w/2])
+      furnish(u,a+w/2,1.98,'class')
+      add(a+.15,-1.8,U+1.44,.12,1.56,.84,i%2?brick:coal)
+    }
+    for(const f of plans){
+      const start=f===g?12:14,pitch=(32.6-start)/4
+      const list=f===g?['Restroom','Restroom','Equipment','Production']:['Meeting room','Office','Office','Restroom']
+      for(let i=0;i<4;i++){
+        const a=start+i*pitch,d=a+pitch/2
+        space(f,'side-'+i,list[i],13.9,R,a,a+pitch)
+        partition(f,true,13.9,a,a+pitch,[d])
+        if(i||f===u)partition(f,false,a,13.9,R)
+        furnish(f,15.88,d,list[i]==='Restroom'?'wc':list[i]==='Equipment'?'store':'office')
+      }
+      partition(f,false,32.6,13.9,R)
+      const names=f===g?['Wardrobe','Green room','Dressing room','Instrument store','Loading store']:
+        ['Archive','Staff office','Administration','Staff room','Building services']
+      for(let i=0;i<5;i++){
+        const w=(R-L)/5,a=L+i*w,x=a+w/2
+        space(f,'rear-'+i,names[i],a,a+w,35.2,B)
+        partition(f,false,35.2,a,a+w,[x])
+        if(i)partition(f,true,a,35.2,B)
+        furnish(f,x,37.86,i===0||i===4||i===3&&f===g?'store':i===1&&f===g?'green':'office')
+      }
+      for(const x of [-8,1,10,16])light(f,x,33.85,f.y+3.17)
+      for(const d of [8,13.7,19,24,29])light(f,12.55,d,f.y+3.3)
+    }
+    // Exposed timber braces and narrow acoustic strips beneath the gallery.
+    for(let i=0;i<26;i++){
+      const x=L+.5+i*.84
+      add(x,-D-.14,6.86,.65,.09,4.94,i%3?oak:fir)
+    }
+    for(let i=0;i<5;i++){
+      const x=-8.4+i*4.1
+      add(x,-5.86,U+1.55,.19,.24,3.1,oak)
+    }
+    light(g,-10.42,3,3.2)
+    light(g,12.5,2.6,3.2)
+    light(u,13.9,2,7.6)
+    light(u,16.48,12.69,7.6)
+    for(let i=0;i<4;i++)light(u,-9+i*5.9,5,U+3.15)
+    // Bamboo stage with its three shallow front rises. Keep the wings
+    // open around the side rails and reach backstage at both ends.
+    for(let i=0;i<3;i++){
+      const a=26+i*.4,y=(i+1)*.17
+      deck(-5.35,5.35,a,i===2?32.6:a+.4,y,y,'#ad7143')
+      add(0,-a-.025,y+.003,10.6,.05,.006,brass)
+    }
+    for(let n=0;n<47;n++)add(-5.23+n*.227,-29.71,.513,.012,5.61,.006,oak)
+    for(const k of signs){
+      solidPart(g,k*5.35,29.7,.78,.093,5.8,1.56,dark)
+      for(let j=0;j<8;j++)add(k*(4.78+.07*j),-31.5,4.13,.087,.45,7.25,j%2?coal:dark)
+      solidPart(g,k*3.6,27.62,.72,.76,.45,.42,coal)
+    }
+    for(let j=0;j<72;j++)add(-4.53+j*.128,-32.43,4.45,.109,.09+.014*(j%4),7.9,j%3?fir:oak)
+    for(let j=0;j<3;j++){
+      const x=(j-1)*2.22
+      solidPart(g,x,28.61,1.21,.28,.28,1.4)
+      add(x,-28.61,.54,.28,.28,.06,iron)
+      add(x,-28.61,1.24,.026,.026,1.4,iron)
+      add(x,-28.61,1.95,.065,.21,.067,coal)
+    }
+    // Fan banks step out from the center aisles. The clear cross aisles
+    // are part of the listening room, not extra floor levels.
+    for(let i=0;i<9;i++){
+      const n=[10,10,11,12,13,15,16,18,18][i],d=23.5-i*1.16
+      for(let j=0;j<n;j++){
+        if(i===8&&j>=4&&j<14)continue
+        placeSeat(g,(j-(n-1)/2)*.575,d,0,1,colors[(i+j)%3],!i)
+      }
+    }
+    for(let j=0;j<4;j++)for(let i=0;i<[18,18,17,16][j];i++)
+      placeSeat(g,(i-([18,18,17,16][j]-1)/2)*.575,7.09+j*1.09,0,1,colors[(i+2*j)%3],j===3)
+    solidPart(g,0,14.17,.53,4.52,.81,1.06,coal)
+    for(let j=0;j<24;j++)add(-2.04+j*.176,-14.17,1.08,.052,.54,.04,j%3?iron:cream)
+    for(const k of signs){
+      for(let i=0;i<9;i++){
+        const d=23.52-i*1.16,a=4.78+.315*i
+        for(let j=0;j<5;j++)placeSeat(g,k*(a+j*.59),d,0,1,colors[(i+j)%3],!i)
+      }
+      if(k<0)for(let j=0;j<64;j++)add(k<0?L+.14:M-.14,-D-.21-j*.404,6.95,.094,.35,4.49,j%3?oak:fir)
+    }
+    for(const d of [9,15,21,28]){
+      add(-.32,-d,9.17,M-L,.23,.4,coal)
+      for(const x of [-7,0,7]){
+        add(x,-d,7.96,.052,.052,2.41,iron)
+        for(let i=0;i<12;i++){
+          const a=i*Math.PI/6
+          add(x+Math.cos(a)*.68,-d+Math.sin(a)*.68,6.75,.14,.14,.36,LANTERN)
+          add(x+Math.cos(a)*.68,-d+Math.sin(a)*.68,6.55,.31,.31,.085,iron)
+        }
+        for(const k of signs)add(x,-d,6.73,k<0?1.43:.06,k<0?.06:1.43,.075,iron)
+        lamps.push([x,6.38,-d])
+      }
+    }
+  }
+  // blockedAt is planar. Project only solids in the same body-height
+  // band on either floor. Keep full lintels in the 3D contact store.
+  const overlapsBody=(p,base)=>p.y+p.h/2>base+.01&&p.y-p.h/2<base+2.6
+  const contacts=blocks.filter(p=>p.level!=='2'&&overlapsBody(p,0))
+  const high=blocks.filter(p=>p.level==='2'&&overlapsBody(p,U))
+  const feet=()=>origin&&G.player?.pos?G.player.pos.y-origin.y-floor:0
+  const here=(x,z,y)=>fits&&y>U/2&&findRoom(upper,x,z)?upper:groundPlan
   const leaves=signs.map(k=>({k,x:k*.425,z:.36,y:1.35,w:.85,t:.075,h:2.7,row:[k*.425,0,.36,.85,2.7,.075]}))
   const obstacles=fixed.slice()
   let terrain,origin,floor,last=0,mount
@@ -260,28 +531,32 @@ export function apply(data,frame,key,i,j){
   const previous=data.mask.paving
   data.mask.paving=(x,z)=>lane(...local(x,z))||previous?.(x,z)||false
   Object.assign(art,{id,door,entryId:door.id,approach:A,tickEntry:update,roof(){return false},
-    components:[{id:'addison-glass',glass:true,lightSource:false},...lamps.map((position,n)=>({
-      id:'pendant-'+n,lightSource:true,glass:false,light:{kind:'lamp',position,floorId:'1',groupId:id,color:'#ffddab',control:'always'}}))],
+    components:[{id:'addison-glass',glass:true,lightSource:false},...lamps.concat(upperLights).map((position,n)=>({
+      id:'pendant-'+n,lightSource:true,glass:false,light:{kind:'lamp',position,floorId:n<lamps.length?'1':'2',groupId:id,color:'#ffddab',control:'always'}}))],
     splitContact:i=>streetEdges.has(i),
     blockedAt(a,b){
       const [x,z]=local(a,b)
       if(Math.abs(x)>58||Math.abs(z)>64)return false
       update()
       const hit=p=>Math.abs(x-p.x)<=p.w/2&&Math.abs(z-p.z)<=p.t/2
-      if(contacts.some(hit)||leaves.some(p=>p.hit&&hit(p)))return true
-      return z<0&&!lobby(x,z)&&within(x,z)
+      const f=here(x,z,feet())
+      if(flight(x,-z))return x>=R-.075||x<=15.325
+      if((f===upper?high:contacts).some(hit)||f===groundPlan&&leaves.some(p=>p.hit&&hit(p)))return true
+      return z<0&&!findRoom(f,x,z)&&within(x,z)
     },
     walkAt(a,b){
       if(floor==null)return
       const [x,z]=local(a,b)
       if(lane(x,z))return apron(x,z)
-      if(lobby(x,z))return floor
+      const f=here(x,z,feet())
+      if(findRoom(f,x,z)&&(z>=-.35||within(x,z)))return floor+levelAt(x,-z,f.y)
     },
     mapAt(a,b,y){
       if(floor==null)return
       const [x,z]=local(a,b)
-      if(!lobby(x,z)||z>=-.05||Math.abs(y+terrain(X,Z)-floor)>2.3)return
-      return {name,building:id,plans,id:'1',room:room.name,x,z,planAngle:-angle,outline:true,obstacles,
+      const h=y+terrain(X,Z)-floor,f=here(x,z,h),place=findRoom(f,x,z)
+      if(!place||z>=-.05||Math.abs(h-levelAt(x,-z,f.y))>2.3)return
+      return {name,building:id,plans,id:f.id,room:flight(x,-z)?'Education stair':place.name,x,z,planAngle:-angle,outline:true,obstacles,
         reviewObstacles:()=>leaves.every(p=>p.node&&p.hit)?fixed.concat(leaves.map(p=>[slide(p,1),0,p.z,.85,2.7,.075])):obstacles}
     },
     interior(b,{ground,store,offset,solid,parent}){
@@ -297,6 +572,7 @@ export function apply(data,frame,key,i,j){
           'smooth',{noGrip:true,...extra}))
       }
       for(const p of blocks)contact(p)
+      for(const p of supports)contact(p)
       mount={parent,contact}
     },
     drawElevation(b,{i,box,quad,tri,base,top,parent,T}){
@@ -355,9 +631,43 @@ export function apply(data,frame,key,i,j){
       root.rotation.y=angle
       parent.add(root)
       const covers=G.sys.rainCovers??=new Map()
-      covers.set(root,[{x:0,z:-D/2,w:2*W,t:D,bottom:-.3,top:H+.2}])
-      const release=terrain&&bindVisitSlab(terrain,parent,[X,Z,c,s],[[-W,W,0,D]])
+      covers.set(root,fits?[{x:(L+R)/2,z:-B/2,w:R-L,t:B,bottom:-.3,top:ceiling+.22}]:
+        [{x:0,z:-D/2,w:2*W,t:D,bottom:-.3,top:H+.2}])
+      const release=terrain&&bindVisitSlab(terrain,parent,[X,Z,c,s],fits?[[L,R,0,B]]:[[-W,W,0,D]])
       const geo=new T.BoxGeometry(),glass=new T.MeshPhongMaterial({color:0xb5d7de,opacity:.22,transparent:true,depthWrite:false})
+      if(upholstery.length){
+        // Shared weave over the exposed chair backs, one draw for both floors.
+        const swatch=document.createElement('canvas')
+        swatch.width=swatch.height=64
+        const ctx=swatch.getContext('2d')
+        for(let i=0;i<64;i++)for(let j=0;j<64;j++){
+          ctx.fillStyle=(i+j)%2?'rgba(32,12,5,.19)':'rgba(255,234,178,.14)'
+          ctx.fillRect(i,j,1,1)
+        }
+        const cloth=new T.CanvasTexture(swatch),pts=[],uv=[]
+        for(const [x,d,h,dir] of upholstery)for(const [u,v] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]){
+          pts.push(x+(u-.5)*.482,h+.477+.414*v,-d+dir*.245)
+          uv.push(u,v)
+        }
+        const geom=new T.BufferGeometry()
+        geom.setAttribute('position',new T.Float32BufferAttribute(pts,3))
+        geom.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+        const finish=new T.MeshBasicMaterial({map:cloth,transparent:true,depthWrite:false,side:T.DoubleSide})
+        root.add(new T.Mesh(geom,finish))
+        parent.addEventListener('removed',function releaseCloth(){
+          parent.removeEventListener('removed',releaseCloth)
+          geom.dispose()
+          finish.dispose()
+          cloth.dispose()
+        })
+      }
+      for(const [x,z,h,w,t,height] of glassPanels){
+        const panel=new T.Mesh(geo,glass)
+        panel.position.set(x,h,z)
+        panel.scale.set(w,height,t)
+        panel.userData.glass=true
+        root.add(panel)
+      }
       const trim=new T.MeshLambertMaterial({color:site.doorPaint}),labels=[]
       for(const p of lights){
         const pane=new T.Mesh(geo,glass)
@@ -419,6 +729,25 @@ export function apply(data,frame,key,i,j){
         const light=new T.PointLight(0xffdbab,22,10,2)
         light.position.set(...lamps[n])
         root.add(light)
+      }
+      if(fits)for(const pos of [[0,5.85,-10],[-5,5.86,-20],[5,5.86,-20],[0,6,-29],[12.72,7.4,-18]]){
+        const spot=new T.PointLight(0xffdda9,39,12,2)
+        spot.position.set(...pos)
+        root.add(spot)
+      }
+      if(origin)for(const [x,d,h,dir,f] of chairs){
+        const [a,v]=world(x,-d)
+        const m=new T.Matrix4().makeRotationY(angle+(dir>0?Math.PI:0))
+        m.scale(new T.Vector3(.55/2.78,.488/.52,1)).setPosition(a,y+h,v)
+        addBench(parent,m,origin,{get inside(){
+          const p=G.player?.pos
+          if(!p||Math.abs(p.y-origin.y-y-h)>.72)return false
+          const [u,w]=local(p.x-origin.x,p.z-origin.z)
+          if(G.player?.seat?.bench&&Math.hypot(u-x,w+d)<.14)return true
+          if(findRoom(f,u,w)!==findRoom(f,x,-d))return false
+          const ahead=(-w-d)*dir
+          return Math.abs(u-x)<.284&&ahead>.65&&ahead<1.19
+        }})
       }
       if(origin)for(const [x,z,yaw] of listening){
         const [a,v]=world(x,z)

@@ -1,3 +1,4 @@
+import {selected} from './calendar.js';
 import {sceneTime} from './astronomy.js';
 import {weekly,britishCounts} from './trafficWorld.js';
 
@@ -68,7 +69,7 @@ export const trafficPeriod=()=>Math.floor(sceneTime()/900000);
 const clocks=new Map();
 export function localTime(zone,period){
   let entry=clocks.get(zone);
-  if(entry?.period===period)return entry;
+  if(entry?.period===period&&entry.date===selected)return entry;
   if(!entry){
     if(clocks.size>=8)clocks.clear();
     const options={timeZone:zone,hourCycle:'h23',weekday:'short',hour:'2-digit',minute:'2-digit'};
@@ -79,7 +80,8 @@ export function localTime(zone,period){
   }
   const parts=Object.fromEntries(entry.clock.formatToParts(period*900000).map(p=>[p.type,p.value]));
   entry.period=period;
-  entry.day=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].indexOf(parts.weekday);
+  entry.date=selected;
+  entry.day=selected?(selected.getUTCDay()+6)%7:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].indexOf(parts.weekday);
   entry.hour=Number(parts.hour);entry.time=entry.hour+Number(parts.minute)/60;
   return entry;
 }

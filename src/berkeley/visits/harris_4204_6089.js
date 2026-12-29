@@ -12,8 +12,14 @@
 // exterior and north face. North midpoint near mapped path (942,435), spacing, sections, runs, grades,
 // shaft choice, furniture and lighting are estimates from photos and the
 // visitor guide. No dimensioned lobby drawing or Street View pass. One
-// working center car of four. No auditorium, garage, restrooms or levels 1/2.
+// working center car of four. Upper balcony only. No garage or levels 1/2.
+// https://www.harristheaterchicago.org/sites/default/files/downloads/SeatMapSept2019_STAIRSTEPS.pdf
+// https://www.harristheaterchicago.org/accessibility
+// L3 banks, A/B, wheelchair positions, relative stair counts from chart.
+// Section, portals, rooms, backstage support and finishes reconstructed.
+// Welcome Guide pp6,8. No survey of service rooms or exact WC bays.
 // Access past ticket scan in the real building is ticketed.
+import {bindVisitSlab} from '../terrain.js'
 import {installLifts} from '../libraryLifts.js'
 import {handmade,preserved} from '../handmade.js'
 import {G} from '../../core.js'
@@ -73,6 +79,16 @@ function concourse(world,local,rings,edge){
   const rear=36.7,mid=(start+rear)/2,seatDepth=rear-1.04
   const five=level(entry,0),three=level(down,bottom),plans=[five,three]
   const pieces=[],contacts=[],panes=[],lights=[],leaves=[],obstacles=[],benches=[]
+  const extent=14.6,rake=38.5,rowPitch=1.42,front=rake+7*rowPitch
+  const chairs=[],signs=[],steps=[0,.30,.60,rowPitch]
+  const tread=(n,j,outer)=>bottom+(outer&&n<=1?0:n===0?(j+1)*.15:(2-n)*.45-(j+1)*.15)
+  function balconyHeight(a,d){
+    if(d<rake)return bottom
+    const n=Math.min(6,Math.floor((d-rake)/rowPitch)),u=d-rake-n*rowPitch
+    if(a>=12.9||a>=4&&a<5.4)return tread(n,u<steps[1]?0:u<steps[2]?1:2,a>=12.9)
+    return bottom+(1-n)*.45
+  }
+  five.revision=three.revision=4
   function room(f,key,x,w,a,b,name='',kind='hall'){
     f.rooms.push({id:key,x:x-w/2,z:-b,w,d:b-a,name,kind})
   }
@@ -130,6 +146,7 @@ function concourse(world,local,rings,edge){
     const band=approach(x,z)
     if(band)return band.y+.09
     if(a<=15&&d>=0&&d<=start)return 0
+    if(a<=extent&&d>=end&&d<=front)return balconyHeight(a,d)
     if(a>5||d<start||d>rear)return
     if(d>=end)return bottom
     if(a>=3){
@@ -155,7 +172,8 @@ function concourse(world,local,rings,edge){
   }
   const wall=(x,d,w,t,y,h,color=cream)=>add(x,d,y+h/2,w,h,t,color,true)
   function slab(x,a,b,w,y,color){
-    add(x,(a+b)/2,y-.13,w,.26,b-a,color,true).stair=true
+    const depth=a>=rake ? .48 : .26
+    add(x,(a+b)/2,y-depth/2,w,depth,b-a,color,true).stair=true
   }
   slab(0,0,start,30,0,slate)
   slab(0,start,25.6,6,0,slate)
@@ -188,6 +206,7 @@ function concourse(world,local,rings,edge){
     const span=rear-.21-end
     for(let j=0;j<7;j++){
       const d=end+span*(j+.5)/7
+      if(d+span/14>33.4&&d-span/14<35.54)continue
       add(k*4.877,d,bottom+2.065,.046,3.89,span/7-.008,j%2?'#ffbd30':'#ffc540')
       if(j%2===1)add(k*4.84,d,bottom+2.065,.028,3.84,.067,LANTERN)
     }
@@ -198,7 +217,8 @@ function concourse(world,local,rings,edge){
   for(const k of sides){
     wall(k*15,9.7,.22,start,0,4.6)
     wall(k*10,start,10,.22,0,4.6)
-    wall(k*5,mid,.2,rear-start,bottom,9.08)
+    for(const [a,b] of [[start,33.4],[35.54,rear]])wall(k*5,(a+b)/2,.2,b-a,bottom,9.08)
+    wall(k*5,34.47,.2,2.14,bottom+2.64,6.44)
     slab(k*2.25,25.6,28.15,1.5,bottom,slate)
     // The landing at 5 projects over the approach to the same car on 3.
     wall(k*2.25,25.6,1.5,.12,0,1.12,'glass')
@@ -302,6 +322,145 @@ function concourse(world,local,rings,edge){
     }
     return yes
   }
+  // Level 3. A faces the audience's right looking south. Keep the
+  // original lined rear wall and route around it from both stair toes.
+  const wood='#925735',carpet='#34353c',amber='#f2a127'
+  const seatBank=(x,d,y,n)=>{
+    const w=n*.5
+    contacts.push({x,z:-d,y:y+.47,w,t:.44,h:.94,bank:true})
+    for(let i=0;i<n;i++)chairs.push({x:x+(i-(n-1)/2)*.5,d,y,dir:d<rear?-1:1})
+  }
+  room(three,'upper-balcony',0,extent*2,rear,front,'Upper Balcony')
+  slab(0,rear,rake,extent*2,bottom,carpet)
+  add(0,(rear+front)/2,-.22,extent*2,.26,front-rear,iron,true)
+  for(const k of sides){
+    const west=k>0,letter=west?'A':'B',portal=k*13.75
+    room(three,'foyer-'+letter,k*9.8,9.6,33.4,rear,'Door '+letter+' foyer')
+    three.doors.push([k*5,-34.47,0,2.14],[portal,-rear,1.46,0])
+    slab(k*9.8,end,rear,9.6,bottom,slate)
+    add(k*9.8,(end+rear)/2,-.22,9.6,.26,rear-end,yellow,true)
+    wall(k*9.8,end,9.6,.14,bottom,4.14,cream)
+    wall(k*extent,(end+rear)/2,.16,rear-end,bottom,4.14,yellow)
+    wall(k*9.01,rear,8.02,.18,bottom,4.14,wood)
+    wall(k*14.54,rear,.12,.18,bottom,4.14,iron)
+    wall(portal,rear,1.46,.18,bottom+2.6,1.54,iron)
+    signs.push([portal,bottom+2.98,-rear+.1,1.41,.55,'DOOR '+letter,'Upper Balcony'])
+    for(const t of sides)add(portal+t*.76,rear-.105,bottom+1.3,.05,2.6,.04,LANTERN)
+    for(let i=0;i<3;i++){
+      const u=6.6+3.2*i,x=k*u,key='suite-'+letter+i
+      const label=(west?['All-gender WC','Men’s restroom','Women’s restroom']:['Ushers','Storage','Technical office'])[i]
+      room(three,key,x,3.2,end,33.4,label)
+      three.doors.push([x,-33.4,1.34,0])
+      if(west)three.features.push({id:id+'-'+key,kind:i?'restroom':'accessibleRestroom',name:label,x,z:-32.3,to:[]})
+      if(i)wall(k*(u-1.6),(end+33.4)/2,.12,33.4-end,bottom,4.14,cream)
+      for(const t of sides){
+        wall(x+t*1.135,33.4,.93,.14,bottom,4.14,amber)
+        add(x+t*1.135,33.48,bottom+.115,.927,.23,.02,silver)
+        add(x+t*.712,33.48,bottom+1.17,.045,2.34,.025,LANTERN)
+      }
+      wall(x,33.4,1.34,.14,bottom+2.34,1.80,amber)
+      // Parked pocket panels leave the full clear width.
+      for(const t of sides)add(x+t*.695,33.4,bottom+1.16,.05,2.32,.16,iron)
+      signs.push([x,bottom+2.68,-33.48,1.84,.49,label,'Level 3'])
+      add(x,32,-.39,1.27,.08,.27,LANTERN)
+      add(x,35,-.39,2.81,.08,.14,LANTERN)
+      if(west){
+        const wc=x-.83
+        wall(wc,31.04,.48,.78,bottom,.4,cream)
+        add(wc,30.77,bottom+.63,.47,.26,.21,cream)
+        add(wc,31.18,bottom+.417,.37,.035,.4,silver)
+        add(wc,31.18,bottom+.436,.25,.012,.28,slate)
+        add(x-1.42,31.25,bottom+.84,.05,.052,1.05,silver)
+        wall(x+.9,30.91,.97,.55,bottom,.84,slate)
+        add(x+.9,30.91,bottom+.867,1,.055,.58,cream)
+        add(x+.9,30.96,bottom+.897,.55,.015,.32,silver)
+        add(x+.9,30.74,bottom+.99,.06,.2,.07,silver)
+        add(x+.9,30.63,bottom+1.59,.89,.9,.038,'#9cb6be')
+        if(i)wall(x-.14,31.28,.05,1.32,bottom,1.87,silver)
+        for(let j=0;j<5;j++)add(x,30.602,bottom+.37*j+.1,3.03,.013,.02,'#bbb5a7')
+      }else if(i===1){
+        for(const t of sides){
+          wall(x+t*1.18,31.84,.56,2.15,bottom,2.2,iron)
+          for(let j=0;j<4;j++){
+            add(x+t*.88,31.84,bottom+.48*j+.26,.055,.42,2.1,wood)
+            add(x+t*.84,31.84,bottom+.48*j+.26,.03,.095,.43,cream)
+          }
+        }
+      }else{
+        wall(x,30.96,2.46,.64,bottom,.74,wood)
+        add(x,31,bottom+1.06,.87,.51,.07,iron)
+        add(x,31.04,bottom+1.06,.79,.43,.02,'#608694')
+        seatBank(x,32.49,bottom,1)
+      }
+    }
+    wall(k*extent,(rear+front)/2,.16,front-rear,bottom-2.3,6.44,iron)
+    for(let j=0;j<26;j++){
+      const d=rear+(j+.5)*(front-rear)/26
+      add(k*14.49,d,bottom+.97,.07,6.28,.412,j%2?wood:'#ab653e')
+      if(j%5===2)add(k*14.44,d,bottom+2.67,.04,1.82,.071,LANTERN)
+    }
+    lights.push({floorId:down,position:[k*9.8,-.56,-35]})
+  }
+  for(let n=0;n<7;n++){
+    const a=rake+n*rowPitch,b=a+rowPitch,y=bottom+(1-n)*.45
+    slab(0,a,b,8,y,carpet)
+    seatBank(0,a+.24,y,n===0?14:n===6?13:16)
+    for(const k of sides){
+      slab(k*9.15,a,b,7.5,y,carpet)
+      // Leave J 25/27/29 and 26/28/30 free at grade.
+      if(n<6)seatBank(k*(n===0?10.1:n===1?8.4:9.15),a+.24,y,n===0?5:n===1?12:15)
+      for(const outer of [false,true]){
+        const x=k*(outer?13.75:4.7),w=outer?1.7:1.4
+        if(outer&&n<=1){slab(x,a,b,w,bottom,carpet);continue}
+        for(let j=0;j<3;j++){
+          const h=tread(n,j,outer)
+          slab(x,a+steps[j],a+steps[j+1],w,h,carpet)
+          add(x,a+steps[j]+.022,h+.004,w-.035,.008,.038,cream)
+          add(x+k*(w/2-.075),a+steps[j]+.1,h+.005,.092,.01,.085,LANTERN)
+        }
+      }
+    }
+    add(0,a+.67,-.41,26,.11,.09,n%2?iron:'#68544a')
+  }
+  // Harris Theater Technical Specifications 6/30/20 pp1–2.
+  // Stage view from the balcony. Nominal opening 45 by 30 feet,
+  // 45 feet to back wall, 52 by 36 foot sprung dance floor. Inferred
+  // section and rigging, no claim on the subgrade dock or setup room.
+  // https://www.harristheaterchicago.org/sites/default/files/downloads/Harris%20Theater%20Technical%20One-Pager%206.30.20.pdf
+  const low=bottom-2.25
+  wall(0,front-.05,29.2,.10,low,1.13,'glass').guard=true
+  add(0,front-.05,low+1.155,29.2,.05,.13,bronze)
+  const ft=.3048,pro=50.35,back=pro+45*ft,deck=-13.25,opening=45*ft,head=deck+30*ft
+  const depth=back-front,centre=(back+front)/2,wing=extent-opening/2
+  add(0,centre,-.22,2*extent,.26,depth,iron)
+  add(0,centre,deck-.15,2*extent,.3,depth,'#242127')
+  add(0,back,deck+6.45,2*extent,12.9,.14,iron)
+  add(0,pro,(head-.35)/2,opening,-.35-head,.37,'#553428')
+  add(0,pro-.21,head+.09,opening,.18,.07,bronze)
+  // Clear central field. Fluted timber returns and black masking legs.
+  for(const k of sides){
+    add(k*extent,centre,deck+6.45,.16,12.9,depth,iron)
+    add(k*(extent-wing/2),pro,deck+6.45,wing,12.9,.37,'#42291f')
+    for(let j=0;j<24;j++)
+      add(k*(opening/2+(j+.5)*wing/24),pro-.214,deck+6.45,wing/24-.036,12.9,.078,j%3?wood:'#ad7046')
+    for(let j=0;j<5;j++){
+      const z=pro+1.2+2.38*j
+      add(k*(opening/2+1.41),z,deck+5.334,6.096,10.668,.084,'#14141c')
+      add(k*(opening/2-1.62),z-.065,deck+5.334,.085,10.668,.15,'#29252b')
+    }
+    for(let j=0;j<6;j++)add(k*7.73,pro-.48,head-.42*j,.76,.39,.38,iron)
+    for(let j=0;j<7;j++)add(k*14.49,front+(j+.5)*(pro-front)/7,deck+6.45,.085,12.9,.24,wood)
+  }
+  for(let j=0;j<5;j++)add(0,pro+1.2+2.38*j,head+1.82,10.35,3.64,.09,'#14141c')
+  for(let j=0;j<8;j++)add(0,pro+(j+.5)*4.5*ft,deck+.019,52*ft,.038,4.5*ft-.012,j%2?'#64636a':'#68676d')
+  // Neutral cyclorama and overhead wash. No performance or scenic imagery.
+  add(0,back-.42,deck+4.65,16.5,9.3,.08,'#9698ad')
+  add(0,pro+.58,head-.23,13,.13,.14,iron)
+  for(let j=-5;j<=5;j++){
+    add(j*1.16,pro+.58,head-.46,.29,.36,.39,iron)
+    add(j*1.16,pro+.58,head-.655,.23,.031,.27,LANTERN)
+  }
+  lights.push({floorId:down,position:[0,-.71,-42]})
   // Only barriers contribute to routing. Treads are supporting surfaces.
   for(const p of contacts){
     if(p.stair)continue
@@ -311,7 +470,7 @@ function concourse(world,local,rings,edge){
       const a=Math.max(p.x-p.w/2,r.x),b=Math.min(p.x+p.w/2,r.x+r.w)
       const u=Math.max(p.z-p.t/2,r.z),v=Math.min(p.z+p.t/2,r.z+r.d)
       if(b<=a||v<=u)continue
-      const y=f.y
+      const y=p.bank||p.guard&&-p.z>=rear?p.y-.47:f.y
       if(bottom>y+1.85||bottom+p.h<y+.12)continue
       f.footprints.push({kind:p.guard||p.h>1.2?'partition':'furniture',points:[[a,u],[b,u],[b,v],[a,v]]})
     }
@@ -533,6 +692,7 @@ function concourse(world,local,rings,edge){
         map.colorSpace=T.SRGBColorSpace
         const mat=new T.MeshBasicMaterial({map}),geometry=new T.PlaneGeometry(w,h)
         const panel=new T.Mesh(geometry,mat)
+        if(z===-33.48)panel.rotation.y=Math.PI
         panel.position.set(x,y,z);panel.userData.lightSource=true
         root.add(panel);finishes.push(geometry,mat,map)
       }
@@ -544,8 +704,11 @@ function concourse(world,local,rings,edge){
       }
       for(const x of [-2,0,2])display(x,3.3,-10.738,1.8,.65,
         x===0?'BOX OFFICE':'HARRIS THEATER',x===0?'Upper Randolph':'Music and Dance')
+      for(const args of signs)display(...args)
+      if(terrain)bindVisitSlab(terrain,parent,[dx,dz,c,s],[[-extent,extent,end,back]])
       const cover=G.sys.rainCovers??=new Map()
-      cover.set(root,[{x:0,z:-start/2,w:30,t:start,bottom:-.16,top:4.64}])
+      cover.set(root,[{x:0,z:-start/2,w:30,t:start,bottom:-.16,top:4.64},
+        {x:0,z:-(end+front)/2,w:2*extent,t:front-end,bottom:low-.24,top:0}])
       function retireCases(){
         cover.delete(root)
         for(const item of finishes)item.dispose()
@@ -585,6 +748,36 @@ function concourse(world,local,rings,edge){
         parent.addEventListener('removed',detach)
       }
       const cube=new T.BoxGeometry()
+      // Tufted backs, cushion, pedestal and shared arms in a single batch.
+      const cloth=new T.MeshStandardMaterial({roughness:.87})
+      const kit=[[0,.46,0,.456,.12,.427,0x34313d],[0,.71,.175,.454,.45,.085,0x24232c],
+        [0,.207,0,.12,.414,.21,0x16181c],[.222,.64,-.014,.044,.067,.39,0x675040],
+        [0,.883,.127,.37,.012,.014,0x554e56]]
+      const seats=new T.InstancedMesh(cube,cloth,chairs.length*kit.length)
+      let index=0
+      for(const {x,y,d,dir} of chairs){
+        for(const [a,b,e,w,h,t,color] of kit){
+          seats.setMatrixAt(index,new T.Matrix4().makeScale(w,h,t).setPosition(x+dir*a,y+b,dir*e-d))
+          seats.setColorAt(index++,new T.Color(color))
+        }
+        if(!origin)continue
+        const anchor=origin,[u,v]=world(x,-d)
+        const access={get inside(){
+          const actor=G.player,pos=actor?.pos
+          if(!pos||Math.abs(pos.y-anchor.y-base-y)>.22)return false
+          const a=pos.x-anchor.x-dx,b=pos.z-anchor.z-dz
+          if(Math.abs(c*a-s*b-x)>.251)return false
+          const forward=dir*(-s*a-c*b-d)
+          if(actor.seat?.bench)return Math.abs(forward)<.25
+          return forward>=.22+(actor.shape?.r??.4)&&forward<=.79
+        }}
+        addBench(parent,new T.Matrix4().makeRotationY(angle+(dir>0?Math.PI:0))
+          .scale(new T.Vector3(.5/2.78,1,1)).setPosition(u,base+y,v),anchor,access)
+      }
+      const wash=new T.PointLight(0xffe0bf,255,16,2)
+      wash.position.set(0,deck+5.7,-pro-5.4)
+      root.add(seats,wash)
+      finishes.push(seats,cloth)
       const glass=new T.MeshPhongMaterial({color:0x92b7ba,shininess:85,transparent:true,opacity:.32,depthWrite:false})
       const brass=new T.MeshStandardMaterial({color:0x715e45,roughness:.32,metalness:.35})
       const glazing=new T.InstancedMesh(cube,glass,panes.length)
@@ -603,7 +796,7 @@ function concourse(world,local,rings,edge){
         for(const y of [.06,2.7])part(p.w/2,y,p.w-.12,.09,brass)
         part(p.w/2,1.07,p.w-.12,.06,brass)
       }
-      for(const n of [0,1,3,4,6]){
+      for(const n of [0,1,3,4,6,lights.length-3,lights.length-2,lights.length-1]){
         const light=new T.PointLight(n>=4?0xffb221:0xfff6ea,66,12,2)
         light.position.set(...lights[n].position);light.position.y-=.18;root.add(light)
       }

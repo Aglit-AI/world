@@ -2,6 +2,12 @@
 
 Sources checked 26 December 2026. Keep the species, the regional record and the individual planting separate. A nearby sighting can support a regional example. A mapped specimen needs its own identification. Retain the saved plant key when adding a scientific name or alias.
 
+## Tiputini, Ecuador
+
+The [Puma plot map and study site description](https://journal.afonet.org/vol95/iss3/art12/) inform the grid, evergreen forest, canopy gaps and bird records. The [station mammal guide](https://fieldguides.fieldmuseum.org/sites/default/files/rapid-color-guides-pdfs/904_ecuador_mammals_of_tiputini.pdf) informs mammal selection. Individual tree positions and forms are illustrative. Keep the broadleaf group separate from identified regional plants.
+
+In the Puma plot, omit the canopy epiphyte [Aechmea zebrina](https://powo.science.kew.org/taxon/urn%3Alsid%3Aipni.org%3Anames%3A271782-2/general-information) and the introduced [Alpinia purpurata](https://powo.science.kew.org/taxon/795383-1) and [Arachis pintoi](https://powo.science.kew.org/taxon/urn%3Alsid%3Aipni.org%3Anames%3A318518-2) from ground flora.
+
 ## Durant Hall, UC Berkeley
 
 The [campus arborist inventory via Berkleaf](https://berkleaf.com/about/) provides tree numbers and coordinates in its [public tree layer](https://services2.arcgis.com/iq8zYa0SRsvIFFKz/arcgis/rest/services/TreePoints_MultipatchCurrent/FeatureServer/31). The layer was updated on 27 August 2026. Survey dates are unspecified. Coordinates are rounded for the game. The four west magnolias are fitted to the raised planters, up to 1.4 m inward from inventory points to clear the walk. The tree shapes, flowering stage and clump positions are illustrative. Keep Berkleaf models and map artwork out of the game.

@@ -301,7 +301,7 @@ export function installLifts({G=localGame,T,root,wall,box,zone,plaque,inset=0,br
     c.upper.lo=next>.93?base+c.landing.y+2.56:c.upper.top+1
    }
    if(c.target&&c.open===0){
-    const delta=c.target.y-c.y,step=Math.sign(delta)*Math.min(Math.abs(delta),dt*2.25)
+    const delta=c.target.y-c.y,step=Math.sign(delta)*Math.min(Math.abs(delta),dt*(c.b.speed??2.25))
     c.y+=step;dirty=true
     if(c.riding){
      G.player.pos.y=base+c.y;G.player.vel.y=0

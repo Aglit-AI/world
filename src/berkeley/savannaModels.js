@@ -669,11 +669,14 @@ export function savanna({id,x,z,work,stand,outlineOnly=false},ground,{parent},st
       const turn=.201+PI,ivory='#f5efdf',sand='#dfc695',steel='#596166',ochre='#b69967';
       // Both inner returns frame the arrival. See accra378.md for image
       // provenance. Private reviewing levels have no invented approach.
-      // Two adjacent western spectator roofs north of the southwest return.
+      // Three western spectator roofs facing the open court.
       // Existing mapped yaw faces back into the court. Reuse the continuous
       // half-step aisles and bench contacts in that roof's own local frame.
       const westMiddle=stand?.way===169866121;
-      const westApproach=stand?.way===169866124||westMiddle;
+      // The northernmost roof completes the run along the western apron.
+      // Preserve its own offset, court-facing yaw and red seating palette.
+      const westNorth=stand?.way===169866125;
+      const westApproach=stand?.way===169866124||westMiddle||westNorth;
       const shelter=(yaw,covers)=>{
         if(!store||!parent)return;
         const root=new T.Group();
@@ -685,7 +688,7 @@ export function savanna({id,x,z,work,stand,outlineOnly=false},ground,{parent},st
         register();
       };
       if(stand?.way===169866129||stand?.way===169866130||westApproach){
-        // OSM 169866129 / 169866130 / 169866124 / 169866121 alongside pedestrian way 11529315.
+        // OSM 169866129 / 169866130 / 169866124 / 169866121 / 169866125 alongside pedestrian way 11529315.
         // HACSA Independence Square, stands and canopy. Retain the prior
         // six bays and fifteen tiers as estimates. No enclosed rooms.
         const {yaw,width:w,depth:d}=stand,c=cos(yaw),s=sin(yaw);
@@ -698,10 +701,10 @@ export function savanna({id,x,z,work,stand,outlineOnly=false},ground,{parent},st
         const roof=datum+9.18,frames=[],pitch=.046;
         const soffit=v=>roof+v*Math.tan(pitch)-.17/cos(pitch);
         shelter(yaw,[{x:0,z:0,w,t:d,bottom:datum-1,top:roof-.17}]);
-        function support(a,b,width,depth,lo,hi,stair=false,crossbar=false){
+        function support(a,b,width,depth,lo,hi,stair=false,crossbar=false,dryStand=false){
           if(store)store.add(solid(x+offset.x+a*c+b*s,z+offset.z+b*c-a*s,
             width/2,depth/2,yaw,base+offset.y+lo,base+offset.y+hi,
-            'smooth',{fixed:true,noGrip:true,stair,crossbar}));
+            'smooth',{fixed:true,noGrip:true,stair,crossbar,dryStand}));
         }
         // Land on the terrain at the central aisle. Where the apron drops
         // away, split the first rise into short additional concrete steps.
@@ -713,16 +716,36 @@ export function savanna({id,x,z,work,stand,outlineOnly=false},ground,{parent},st
             const b=lip+(count-j-.5)*.42,h=floor+(y-floor)*j/count;
             const low=Math.min(h-.22,grade(u,b)-.24);
             block(u,(h+low)/2,b,width,h-low,.42,paleStone);
-            support(u,b,width,.42,-Infinity,h,true);
+            support(u,b,width,.42,-Infinity,h,true,false,true);
           }
         }
+        const lowerPaint=westNorth?'#873c35':westMiddle?'#bc932f':'#596c59';
+        const edgePaint=westNorth?'#bd6957':westMiddle?'#e0b84e':'#87937e';
         // A stepped soffit under the open rake. Each concrete slab owns
         // precisely one footprint. The outer 0.72 m is the half aisle.
         const slabAt=(l,r,b,y,ink,aisle,depth=.42)=>{
           const u=(l+r)/2,width=r-l,lo=b>lip-1.3?
             Math.min(y-.56,grade(u,b)-.24):y-.56;
-          block(u,(lo+y)/2,b,width,y-lo,depth,ink);
-          support(u,b,width,depth,lo,y,aisle);
+          if(westNorth){
+            // Same slab and footprint. Separate the sun-exposed tread,
+            // narrow leading edge and riser without overlaying a second top.
+            const near=b+depth/2,far=b-depth/2;
+            const line=near-.028;
+            const A=[l,y,near],B=[r,y,near],C=[r,y,far],D=[l,y,far];
+            const E=[l,lo,near],F=[r,lo,near],H=[r,lo,far],J=[l,lo,far];
+            const L=[l,y,line],R=[r,y,line];
+            const concrete=aisle?'#a19989':ink;
+            if(depth>.11){
+              face([A,B,R,L],aisle?'#cbc2ae':edgePaint);
+              face([L,R,C,D],ink);
+            }else face([A,B,C,D],ink);
+            face([E,F,B,A],concrete);
+            face([F,H,C,B],concrete);
+            face([H,J,D,C],concrete);
+            face([J,E,A,D],concrete);
+            face([J,H,F,E],paleStone);
+          }else block(u,(lo+y)/2,b,width,y-lo,depth,ink);
+          support(u,b,width,depth,lo,y,aisle,false,true);
         };
         for(let j=0;j<15;j++){
           const b=lip-.84*j-.21,h=datum+(2*j+1)*rise;
@@ -737,9 +760,9 @@ export function savanna({id,x,z,work,stand,outlineOnly=false},ground,{parent},st
             // Estimated section, not a surveyed bench dimension.
             const inset=.10,seatZ=b-.42-inset/2,paint=b-.209-inset;
             slabAt(r,u+bay-.72,b-.21-inset/2,h,j%2?'#a8a091':'#aba496',true,inset);
-            slabAt(r,u+bay-.72,seatZ,h+2*rise,j%3?stand.seat:(westMiddle?'#bc932f':'#596c59'),false,.42-inset);
+            slabAt(r,u+bay-.72,seatZ,h+2*rise,j%3?stand.seat:lowerPaint,false,.42-inset);
             face([[r,h+.28,paint],[u+bay-.72,h+.28,paint],
-              [u+bay-.72,h+.312,paint],[r,h+.312,paint]],westMiddle?'#e0b84e':'#87937e');
+              [u+bay-.72,h+.312,paint],[r,h+.312,paint]],edgePaint);
             if(store&&offset)frames.push(new T.Matrix4().makeRotationY(yaw)
               .scale(new T.Vector3(len/2.78,2*rise/.52,1))
               .setPosition(x+a*c+seatZ*s,base+h,z+seatZ*c-a*s));
@@ -754,7 +777,7 @@ export function savanna({id,x,z,work,stand,outlineOnly=false},ground,{parent},st
               // Only the tread directly in front or the active seat can
               // reattach. Approaches from the back and adjacent rows fail.
               const e=m.elements;
-              addBench(parent,m,offset,{get inside(){
+              addBench(parent,m,offset,{dryStand:true,get inside(){
                 const player=G.player,p=player?.pos;
                 if(!p||Math.abs(p.y-offset.y-e[13])>.21)return false;
                 const u=p.x-offset.x-e[12],v=p.z-offset.z-e[14];

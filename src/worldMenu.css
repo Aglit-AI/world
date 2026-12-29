@@ -327,6 +327,17 @@ html.tc-on body:has(.sky-land,.sky-water) #net.docked .net-hud {
 .mp-pause .world-mark {width:clamp(40px,7vh,54px);height:auto}
 #ui-root .mp-pause .menu-body {padding:0;flex:0 1 auto;overflow-y:auto;touch-action:pan-y}
 #ui-root .world-launcher {flex:none;overflow:visible}
+.world-date {padding:12px 4px}
+.world-date>div {display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}
+#ui-root .world-date select {pointer-events:auto;min-height:44px;border:1px solid #b69a64;border-radius:12px;padding:6px 10px;font:inherit;color:#36465b;background:#fff9ea}
+.world-date .fine {margin:6px 0 0}
+.date-sweep {padding:0;border:0;overflow:visible;background:transparent;color:#ffedbe;pointer-events:auto}
+.date-sweep::backdrop {background:radial-gradient(circle,#182d49ed,#071426ad);backdrop-filter:blur(5px)}
+.date-orbit {position:relative;display:grid;place-items:center;width:min(62vmin,320px);aspect-ratio:1;border:2px solid #ffe3a8;border-radius:50%;box-shadow:0 0 40px #f5cd7944,inset 0 0 38px #89cfed47;outline:1px solid #ffebbd84;outline-offset:10px}
+.date-orbit:before {content:'';position:absolute;inset:5px;border-radius:50%;background:repeating-conic-gradient(from -1deg,#ffe4a9 0deg 2deg,transparent 2deg 30deg),repeating-conic-gradient(#ffda9066 0deg 1deg,transparent 1deg 6deg);mask:radial-gradient(closest-side,transparent 89%,black 90%)}
+.date-orbit strong {font:500 clamp(24px,7vmin,42px) Georgia,serif;text-shadow:0 0 16px #ffecb9}
+.date-hand {position:absolute;inset:-.5em 0;text-align:center;font:46px/1 Georgia;color:#fff7d6;text-shadow:0 0 10px #ffc768,0 0 26px #fbb952}
+.date-hand:after {content:'';position:absolute;inset:.5em 0;border-radius:50%;background:conic-gradient(#fff1b6,transparent 28%);mask:radial-gradient(closest-side,transparent 96%,black 98%)}
 .world-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:clamp(13px,3vh,25px) 24px 18px}
 #ui-root .world-tile {
   height:clamp(90px,14vh,115px);position:relative;display:flex;align-items:center;

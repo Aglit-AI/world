@@ -46,7 +46,14 @@ function reserveBeckman(data,art,x,z){
     return a*Math.sin(t)+b*Math.cos(t)<=apothem+pad;
   }
   data.mask.paving=(u,v)=>occupied(u,v)||previous?.(u,v);
-  data.treeFits=(u,v,r=0)=>!occupied(u,v,r)&&fits(u,v,r);
+  // The custom grass banks bridge native grade and the stair slab.
+  // Keep tree roots off this fill without classifying the lawn as pavement.
+  data.treeFits=(u,v,r=0)=>{
+    const d=Math.abs(u-x),s=v-z;
+    if(s>=flare-r&&s<=south.toe+r&&d<=9.7+r&&
+        s<=south.toe-.53*Math.max(0,d-half-r)+r)return false;
+    return !occupied(u,v,r)&&fits(u,v,r);
+  };
   // Do not sample sill terrain or construct a plan for outdoor habitat
   // queries. mapAt retains the exact chord, opening and height checks.
   art.floorMapBounds={minX:x-R,maxX:x+R,minZ:z-R,maxZ:z+R};

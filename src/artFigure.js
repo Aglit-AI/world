@@ -201,6 +201,15 @@ async function build(entry, kit) {
 }
 
 export async function artFigure(entry) {
+  if(entry.id?.startsWith('summit-')){
+    const {summitFigure}=await import('./berkeley/summitArt.js');
+    const figure=summitFigure(entry.id);
+    if(figure)return figure;
+  }
+  if(entry.id==='everest-ochre'||entry.id==='everest-pack'){
+    const {memorialFigure}=await import('./berkeley/everest.js');
+    return memorialFigure(entry.id);
+  }
   const obj = new T.Group(), kit = workshop(obj);
   function free() {
     obj.traverse(o => {

@@ -12,7 +12,9 @@ import {N} from '../src/berkeley/projection.js';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const target=process.argv[2]||join(root,'assets/art-index');
-const sources=['melbourne','vancouver','atlantic','euro','eastasia','westus','eastus','southern','garden','austral','plaza','nordic','frisco','trail','bayside','pacific','nile','andes','straits','harbour','concourse','brussels','jacaranda','fynbos','prairie','hangang','maguey','sakura','deccan','hanse','iberia','polder','sutro','savanna','fogbelt','lusitania','maple','istanbul','formosa','vistula','carioca','italia','hibernia','bohemia','donau','andesco','helvetia','flanders','adria','vlaams','baltica','fjord','mexplaza','southatlas','slovenia','lima','baywalk','civicwalk','baysteps','bayline','moscone','chileno','slovakia','pacifica','ube','bayshore','cypressbay','toronto','sunsetbay','embarcadero','presidioart','parkcast','clyde','fairmount','denver','oslo','perth','courroyale','boston'];
+const sources=['melbourne','vancouver','atlantic','euro','eastasia','westus','eastus','southern','garden','austral','plaza','nordic','frisco','trail','bayside','pacific','nile','andes','straits','harbour','concourse','brussels','jacaranda','fynbos','prairie','hangang','maguey','sakura','deccan','hanse','iberia','polder','sutro','savanna','fogbelt','lusitania','maple','istanbul','formosa','vistula','carioca','italia','hibernia','bohemia','donau','andesco','helvetia','flanders','adria','vlaams','baltica','fjord','mexplaza','southatlas','slovenia','lima','baywalk','civicwalk','baysteps','bayline','moscone','chileno','slovakia','pacifica','ube','bayshore','cypressbay','toronto','sunsetbay','embarcadero','presidioart','parkcast','clyde','fairmount','denver','oslo','perth','courroyale','boston','siam'];
+// Only the four Buddha stations are ready for this regional rollout.
+const siamStations=new Set(['siam-walking','siam-roi','siam-muang','siam-naga']);
 const chunk=24;
 mkdirSync(target,{recursive:true});
 // Keep the previous directory usable while a new revision is being written.
@@ -34,9 +36,10 @@ for(const region of sources){
  if(!existsSync(join(root,'src/berkeley',region+'Models.js')))throw Error('No renderer for '+region);
  const renderer=readFileSync(join(root,'src/berkeley',region+'Models.js'),'utf8');
  for(const [id,work] of Object.entries(module[region+'Art'])){
+   if(region==='siam'&&!siamStations.has(id))continue;
    // Metadata may arrive before the corresponding model in a shared project.
    // Leave those records out of the published stations.
-   if(['nordic','austral','plaza','frisco','trail','bayside','pacific','nile','andes','straits','harbour','concourse','brussels','jacaranda','fynbos','prairie','hangang','maguey','sakura','deccan','hanse','iberia','polder','sutro','savanna','fogbelt','lusitania','maple','istanbul','formosa','vistula','carioca','italia','hibernia','bohemia','donau','andesco','helvetia','flanders','adria','vlaams','baltica','fjord','mexplaza','southatlas','slovenia','lima','baywalk','civicwalk','baysteps','bayline','moscone','chileno','slovakia','pacifica','ube','bayshore','cypressbay','toronto','sunsetbay','embarcadero','presidioart','parkcast','clyde','fairmount','denver','oslo','perth','courroyale','boston'].includes(region)&&!renderer.includes(id)){
+   if(['nordic','austral','plaza','frisco','trail','bayside','pacific','nile','andes','straits','harbour','concourse','brussels','jacaranda','fynbos','prairie','hangang','maguey','sakura','deccan','hanse','iberia','polder','sutro','savanna','fogbelt','lusitania','maple','istanbul','formosa','vistula','carioca','italia','hibernia','bohemia','donau','andesco','helvetia','flanders','adria','vlaams','baltica','fjord','mexplaza','southatlas','slovenia','lima','baywalk','civicwalk','baysteps','bayline','moscone','chileno','slovakia','pacifica','ube','bayshore','cypressbay','toronto','sunsetbay','embarcadero','presidioart','parkcast','clyde','fairmount','denver','oslo','perth','courroyale','boston','siam'].includes(region)&&!renderer.includes(id)){
      console.warn('Awaiting mesh:',id);continue;
    }
    if(typeof work.fact!=='string'||work.fact.includes(String.fromCharCode(10))||!work.hint||!work.name||

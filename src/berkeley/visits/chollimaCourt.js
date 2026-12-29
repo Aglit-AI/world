@@ -11,13 +11,16 @@ export function terrace(e,n,building=false){
   if(Math.abs(e-east)>30||Math.abs(n-south)>39)return false;
   const x=c*(e-east)-s*(n-south),z=s*(e-east)+c*(n-south);
   if(building)return Math.abs(x)<8&&Math.abs(z)<5;
-  return Math.abs(x)<13&&Math.abs(z)<11||Math.abs(x-11)<3.1&&z>10&&z<33;
+  return Math.abs(x)<13&&Math.abs(z)<11||Math.abs(x-11)<3.6&&Math.abs(z)>10&&Math.abs(z)<33;
 }
 export function court(bronze){
   const root=new T.Group(),terrace=new T.Group();
   root.name='Chollima · 천리마동상';
   root.add(terrace);root.rotation.y=theta;
-  bronze.rotation.y=Math.PI;
+  // Jan Engelhardt, 27 July 2019, views 01 (270 degrees) and
+  // 06 (284 degrees). Muzzle points screen right looking west.
+  // Retain the mapped long axis, with local +X toward the northeast.
+  bronze.rotation.y=0;
   terrace.add(bronze);
   const slabs=[],shrubs=[];
   function block(x,y,z,w,h,d,color){slabs.push([x,y,z,w,h,d,color])}
@@ -51,6 +54,8 @@ export function court(bronze){
   }
   batch(cube,slabs);batch(new T.IcosahedronGeometry(1,1),shrubs);
   const flight=batch(cube,Array.from({length:32},()=>[0,0,0,1,1,1,0xd1cdc2]));
+  const north=batch(cube,Array.from({length:304},()=>[0,0,0,1,1,1,0xc4bfb3]));
+  const plants=batch(new T.IcosahedronGeometry(1,1),Array.from({length:48},()=>[0,0,0,1,1,1,0x476636]));
   return {root,place(ground,solids,origin,cx,cz,floor){
     const h=ground(east,south)+1.73,base=origin.y+floor+h;
     root.position.set(east,h,south);
@@ -73,6 +78,46 @@ export function court(bronze){
       flight.setColorAt(i,paint.setHex(landing?0xe3ddd2:i%2?0xd6d2c8:0xcac8be));
       contact(11,z+d/2,5.8,d,top);
       z+=d;
+    }
+    // North stair 2312138710. Three runs, two pale breaks and clipped
+    // planting visible from overhead. Fit the rise to the streamed end.
+    const bottom=ground(...pos(10.8,-32.6))-h+.15;
+    const cross=Array.from({length:5},(_,j)=>ground(...pos(10.8+(j-2)*.92,-32.6))-h+.15-bottom);
+    const dy=Math.max(0,(-.56-bottom)/54);
+    let dist=10.56,k=0,steps=0,leaves=0;
+    for(let i=0;i<56;i++){
+      const pause=i===18||i===37,d=pause?1.84:.34;
+      if(!pause)steps++;
+      const y=-.56-dy*steps,t=-dist-d*.5;
+      function piece(x,top,w,depth,color){
+        north.setMatrixAt(k,matrix.makeScale(w,depth,d).setPosition(x,top-depth*.5,t));
+        north.setColorAt(k++,paint.setHex(color));
+      }
+      const tint=pause?0xe1dad0:i%2?0xc9c6c0:0xc0bbb1;
+      // Ease into the crossfall over the last six steps.
+      if(steps<=48){
+        piece(10.8,y,4.6,Math.max(.32,y+12),tint);
+        contact(10.8,t,4.6,d,y);
+      }else for(let j=0;j<5;j++){
+        const x=10.8+(j-2)*.92,top=y+cross[j]*(steps-48)/6;
+        piece(x,top,.92,Math.max(.32,top+12),tint);
+        contact(x,t,.92,d,top);
+      }
+      for(const sign of [-1,1]){
+        const x=10.8+sign*2.86;
+        piece(x,y+.07,1.12,Math.max(.42,y+12),0x667542);
+        piece(10.8+sign*2.31,y+.14,.17,.22,0xe0dacc);
+        contact(x,t,1.12,d,y+.08);
+        if(pause||i%3===1){
+          plants.setMatrixAt(leaves,matrix.makeScale(.48,.51,.57).setPosition(x,y+.4,t));
+          plants.setColorAt(leaves++,paint.setHex(i%2?0x365d35:0x496536));
+        }
+      }
+      dist+=d;
+    }
+    plants.count=leaves;
+    for(const m of [north,plants]){
+      m.instanceMatrix.needsUpdate=true;m.instanceColor.needsUpdate=true;m.computeBoundingSphere();
     }
     flight.instanceMatrix.needsUpdate=true;flight.instanceColor.needsUpdate=true;
     flight.computeBoundingSphere();

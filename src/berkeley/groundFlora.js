@@ -1,4 +1,5 @@
 // Regional vegetation is illustrative. Do not alter mapped plantings, collision or quest plants.
+import {inPuma} from './tiputini.js';
 import {hash2} from '../core.js';
 import {compactGraphics} from '../quality/index.js';
 import {inArea} from '../wildlife/distribution.js';
@@ -80,6 +81,10 @@ export function groundFlora(frame,roads,ground,origin,blocked,root){
       if(!fits(p))continue;
       tries++;
       const surface=roads.surface(u,v);
+      // Prefer different regional plants in neighbouring slots, retaining
+      // a repeat if it is the only eligible growth form.
+      const plot=inPuma(y,w);
+      const nearby=plot?new Set([...plants].map(other=>other.e.num)):null;
       let score=Infinity;
       for(const e of rows){
         let weight=0;
@@ -88,7 +93,10 @@ export function groundFlora(frame,roads,ground,origin,blocked,root){
           if(inArea(q.city,y,w))weight=Math.max(weight,q.weight);
         }
         if(!weight||/tree/i.test(e.form)&&surface!=='woods')continue;
-        const s=-Math.log(Math.max(1e-9,hash2(a,b,e.num)))/weight;
+        // Regional records include two introductions and a canopy epiphyte.
+        if(plot&&['Alpinia purpurata','Arachis pintoi','Aechmea zebrina'].includes(e.name))continue;
+        const draw=-Math.log(Math.max(1e-9,hash2(a,b,e.num)))/weight;
+        const s=plot?Number(nearby.has(e.num))+draw/(1+draw):draw;
         if(s<score){score=s;p.e=e}
       }
       if(!p.e)continue;

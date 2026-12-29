@@ -3,7 +3,7 @@ import {sculpture} from './artGeometry.js';
 
 // Original metric studies. Local front (+z) faces the approach. Small features
 // exaggerate relief for readability. Water pieces use the bank as eye position.
-export function straits({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
+export function straits({id,x,z,work,outlineOnly},ground,{box,quad,tri,parent},store,offset){
   const {vertices,rgb,indices,base,frame,block:B,oval:ellipsoid,beam:L,disk:D,tube:C,hoop:H,
     path:P,contact:K,post:R,grid:G,face:F,point,grade}=sculpture(x,z,ground,store,offset);
   const {sin,cos,PI:pi,atan2,pow}=Math,tau=2*pi,S=[-1,1];
@@ -704,6 +704,7 @@ export function straits({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       }
       K(0,0,5.54,3.42,16.76,0,16.36);
       K(0,0,4.37,2.92,17.96,0,17.54);
+      if(outlineOnly)break; // Surface lettering adds no footprint.
       // One small atlas for both inscriptions and all twelve dated risers.
       const sheet=document.createElement('canvas');sheet.width=512;sheet.height=1024;
       const pen=sheet.getContext('2d');

@@ -1,3 +1,4 @@
+import {addBench} from '../benches.js';
 import {quadElevation,sideClerestory} from './stanfordGlass.js';
 import {cantor} from './cantorLobby.js';
 export {cantorFront} from './cantorLobby.js';
@@ -429,8 +430,8 @@ function buildingTenArcade(data,main,houses,common,door){
 }
 
 // Stanford 01-170 south threshold. ADAMAP01-170 p1 and the Campus
-// Access Guide establish a powered door at F1. Only its immediate
-// landing is represented. No inference of offices or the connector to 160.
+// Access Guide establish a powered door at F1. See ADAMAP01-170 and
+// the private 624 register for the adjoining bay.
 function courtLanding170(data,main,A,B,[x,z]){
   // Two coincident perimeter walls. Require both exact endpoints and
   // untouched stock geometry. Never change an authored second owner.
@@ -456,22 +457,34 @@ function courtLanding170(data,main,A,B,[x,z]){
   const notch=(w,d)=>[world(w,0),world(w,-d),world(-w,-d),world(-w,0)];
   // Keep the two returns apart and retain both roof boundaries. The
   // small entry volume occupies only the cut and owns its wall contacts.
-  outer.splice(front+1,0,...notch(2.2,2.55));
+  outer.splice(front+1,0,...notch(2.2,8.35));
   main.campusArt.courtRange[1]+=4;
-  r.splice(k+1,0,...notch(2.23,2.58));
+  r.splice(k+1,0,...notch(2.23,8.38));
   const id='stanford-01-170-south',name='Building 170';
   const [mx,mz]=world(0,-.19);
   const door={x:mx,z:mz,normal:yaw,length:1.8,primary:true,id};
-  const center=world(0,-1.275);
+  const center=world(0,-4.175);
   const fixed=[[-1.45,0,-.19,1.1,3.18,.24],[1.45,0,-.19,1.1,3.18,.24],
-    [-2.1,0,-1.275,.2,3.18,2.55],[2.1,0,-1.275,.2,3.18,2.55],
-    [0,0,-2.45,4,3.18,.2]];
+    [-2.1,0,-4.175,.2,3.18,8.35],[2.1,0,-4.175,.2,3.18,8.35],
+    [0,0,-8.25,4,3.18,.2]];
+  const passages=[[-2.45,1.6],[-6.05,1.4]];
+  for(const [d,w] of passages)for(const sign of [-1,1])
+    fixed.push([sign*(1+w/4),0,d,2-w/2,3.18,.20]);
+  const bench=[-1.54,0,-4.25,.54,.46,1.74];
+  const table=[1.20,0,-4.25,1.12,.76,1.74];
+  const counter=[1.58,0,-7.15,.62,.89,1.68];
+  const shelf=[-1.64,0,-7.15,.44,1.92,1.50];
+  const fittings=[bench,table,counter,shelf];
+  const blocks=fixed.concat(fittings);
   const moving=[-1,1].map(side=>[side*.45,0,-.19,.90,2.32,.07]);
-  const obstacles=fixed.slice();
-  const plans=[{building:id,id:'1',floorLabel:'1',revision:1,y:0,
-    rooms:[{name:'Entrance',kind:'hall',x:-2,z:-2.35,w:4,d:2.16},
+  const obstacles=blocks.slice();
+  const plans=[{building:id,id:'1',floorLabel:'1',revision:2,y:0,
+    rooms:[{name:'Staff workroom',kind:'room',x:-2,z:-8.15,w:4,d:2.10},
+           {name:'Conference room',kind:'room',x:-2,z:-6.05,w:4,d:3.60},
+           {name:'Entrance',kind:'hall',x:-2,z:-2.35,w:4,d:2.26},
            {name:'Threshold',kind:'hall',x:-.90,z:-.19,w:1.8,d:.19}],
-    doors:[[0,-.19,1.8,0]],furniture:[],
+    doors:[[0,-.19,1.8,0],...passages.map(([d,w])=>[0,d,w,0])],
+    furniture:fittings.map(([x,,z,w,,d])=>[x,z,w,d]),
     features:[{id:id+'-out',name:'Courtyard',kind:'exit',x:0,z:-.19,outdoors:true,to:[]}]}];
   let live,progress=0,stamp,held=false;
   const track=(side,t)=>side*(.45+t*.99);
@@ -526,27 +539,28 @@ function courtLanding170(data,main,A,B,[x,z]){
     },
     blockedAt(u,v){
       const [a,d]=local(u,v);
-      return Math.abs(a)<2.21&&d<0&&d> -2.56&&obstacles.some(([x,,z,w,,l])=>
+      return Math.abs(a)<2.21&&d<0&&d> -8.36&&obstacles.some(([x,,z,w,,l])=>
         Math.abs(a-x)<=w/2&&Math.abs(d-z)<=l/2);
     },
     walkAt(u,v){
       if(!live)return;
       const [a,d]=local(u,v);
-      if(Math.abs(a)<=2&&d>=-2.35&&d<=0)return live.floor;
+      if(Math.abs(a)<=2&&d>=-8.15&&d<=0)return live.floor;
       if(Math.abs(a)<=1.08&&d>0&&d<=.8)return live.ramp(a,d);
     },
     mapAt(u,v,h){
       if(!live||Math.abs(h-live.rise)>1.2)return;
       const [a,d]=local(u,v);
-      if(d>=0||d< -2.35||Math.abs(a)>(d>-.19 ? .9:2))return;
-      return {name,room:d>-.19 ? 'Threshold':'Entrance',id:'1',plans,x:a,z:d,
+      if(d>=0||d< -8.15||Math.abs(a)>(d>-.19 ? .9:2))return;
+      const room=plans[0].rooms.find(r=>d<=r.z+r.d+1e-6);
+      return {name,room:room?.name??'Entrance',id:'1',plans,x:a,z:d,
         planAngle:-yaw,outline:true,obstacles,reviewObstacles:()=>live?
-          fixed.concat(moving.map((row,j)=>[track(2*j-1,1),...row.slice(1)])):obstacles};
+          blocks.concat(moving.map((row,j)=>[track(2*j-1,1),...row.slice(1)])):obstacles};
     },
     interior(b,{T,parent,store,offset,ground,solid,box,tri}){
       if(!store||!offset)return;
-      const grade=ground(mx,mz),floor=Math.max(...[-1,0,1].flatMap(a=>
-        [0,-1,-2].map(d=>ground(...world(a,d)))))+.028;
+      const grade=ground(mx,mz),floor=Math.max(...[-1.94,-1,0,1,1.94].flatMap(a=>
+        [0,-1,-2,-3,-4,-5,-6,-7,-8].map(d=>ground(...world(a,d)))))+.028;
       const root=new T.Group(),leaves=[],hits=[];
       root.position.set(x,floor,z);root.rotation.y=yaw;parent.add(root);
       const geometry=new T.BoxGeometry();
@@ -563,15 +577,58 @@ function courtLanding170(data,main,A,B,[x,z]){
         const [u,v]=world(a,d),lo=offset.y+floor+y;
         return store.add(solid(offset.x+u,offset.z+v,w/2,l/2,yaw,lo,lo+h,'smooth',{noGrip:true,...extra}));
       }
-      for(const row of fixed)hit(row);
-      hit([0,-.18,-1.275,4.4,.18,2.55]);
+      for(const row of blocks)hit(row);
+      hit([0,-.18,-4.175,4.4,.18,8.35]);
       hit([0,2.32,-.19,1.8,.86,.10],{crossbar:true});
-      hit([0,3.18,-1.275,4.4,.18,2.55],{crossbar:true});
+      hit([0,3.18,-4.175,4.4,.18,8.35],{crossbar:true});
       const slab=(a,y,d,w,h,l,tint)=>{
         const [u,v]=world(a,d);box(u,floor+y,v,w,h,l,yaw,tint);
       };
-      slab(0,-.09,-1.275,4.4,.18,2.55,'#c4b49b');
-      slab(0,3.27,-1.275,4.4,.18,2.55,'#e3d7bf');
+      slab(0,-.09,-4.175,4.4,.18,8.35,'#c4b49b');
+      slab(0,3.27,-4.175,4.4,.18,8.35,'#e3d7bf');
+      // The two open frames connect the same uninterrupted floor.
+      for(const [d,w] of passages){
+        hit([0,2.30,d,w,.88,.20],{crossbar:true});
+        slab(0,2.74,d,w,.88,.20,'#ece1c8');
+        for(const side of [-1,1]){
+          slab(side*(w/2+.035),1.15,d,.07,2.30,.235,'#764c38');
+          slab(0,2.345,d+side*.11,w+.14,.09,.02,'#764c38');
+        }
+      }
+      const oak='#956643',baseMetal='#473e38';
+      for(const [x,,z,w,h,l] of fittings){
+        slab(x,h-.035,z,w,.07,l,oak);
+        if(x===bench[0]||x===table[0]){
+          for(const e of [-1,1])for(const f of [-1,1])
+            slab(x+e*(w/2-.085),(h-.07)/2,z+f*(l/2-.085),.065,h-.07,.065,baseMetal);
+          for(let b=1;b<6;b++)slab(x-w/2+w*b/6,h+.001,z,.006,.002,l,'#67412e');
+        }else{
+          slab(x+Math.sign(x)*(w/2-.025),(h-.07)/2,z,.05,h-.07,l,oak);
+          for(const e of [-1,1])slab(x,(h-.07)/2,z+e*(l/2-.025),w-.1,h-.07,.05,oak);
+          for(let y=.10;y<h-.13;y+=.41)slab(x,y,z,w-.05,.035,l-.10,'#bd9060');
+        }
+      }
+      // Marker board and tray on the table side, inside the furniture line.
+      slab(1.973,1.59,-4.25,.05,1.14,2.12,baseMetal);
+      slab(1.942,1.59,-4.25,.012,1.06,2.04,'#e9e8dd');
+      slab(1.916,1.02,-4.25,.064,.03,2.10,baseMetal);
+      const [sx,sz]=world(bench[0],bench[2]);
+      addBench(parent,new T.Matrix4().makeRotationY(yaw+Math.PI/2)
+        .scale(new T.Vector3(bench[5]/2.78,bench[4]/.52,1)).setPosition(sx,floor,sz),
+        offset,{get inside(){
+          const p=G.player?.pos;
+          if(!p||Math.abs(p.y-offset.y-floor)>.65)return false;
+          const [a,d]=local(p.x-offset.x,p.z-offset.z);
+          return a>=-1.85&&a<=-.05&&Math.abs(d-bench[2])<=.87;
+        }});
+      const diffuser=new T.MeshBasicMaterial({color:0xffefd6});
+      for(const z of [-4.25,-7.15]){
+        const lens=new T.Mesh(geometry,diffuser);
+        lens.scale.set(1.10,.048,.26);lens.position.set(0,3.15,z);
+        lens.userData.lightSource=true;lens.userData.glass=false;root.add(lens);
+        const lamp=new T.PointLight(0xffebcf,14,4.6,2);
+        lamp.position.set(0,3.04,z);lamp.userData.lightSource=true;root.add(lamp);
+      }
       // Solid pocket envelopes. The two skins leave a 120 mm track
       // for 70 mm panels. No backing spans the central clear width.
       for(const [a,y,d,w,h,l] of fixed){
@@ -604,15 +661,15 @@ function courtLanding170(data,main,A,B,[x,z]){
         offset.y+Math.min(left,right,floor)-.15,offset.y+Math.max(left,right,floor),'smooth',
         {noGrip:true,sampleTop:(u,v)=>offset.y+ramp(...local(u-offset.x,v-offset.z))}));
       const covers=G.sys.rainCovers??=new Map();
-      covers.set(root,[{x:0,z:-1.275,w:4.4,t:2.55,bottom:-.18,top:3.36}]);
-      obstacles.length=fixed.length;
+      covers.set(root,[{x:0,z:-4.175,w:4.4,t:8.35,bottom:-.18,top:3.36}]);
+      obstacles.length=blocks.length;
       live={root,hits,hit,offset,leaves,floor,rise:floor-grade,ramp};stamp=undefined;
       const pos=G.player?.pos;
       if(pos)fit(...local(pos.x-offset.x,pos.z-offset.z));
       parent.addEventListener('removed',function release(){
         parent.removeEventListener('removed',release);
-        if(live?.root===root){live=null;obstacles.length=fixed.length}
-        covers.delete(root);geometry.dispose();glass.dispose();metal.dispose();
+        if(live?.root===root){live=null;obstacles.length=blocks.length}
+        covers.delete(root);geometry.dispose();diffuser.dispose();glass.dispose();metal.dispose();
       });
     },
     drawElevation(b,{i,box,base,top}){
@@ -627,8 +684,8 @@ function courtLanding170(data,main,A,B,[x,z]){
     }
   };
   const [u,v]=center;
-  cell.houses.push({...handmade,x:u,z:v,size:11.22,anchor:{x,z},name,levels:1,
-    rim:[[world(-2.2,-2.55),world(2.2,-2.55),world(2.2,0),world(-2.2,0)]],
+  cell.houses.push({...handmade,x:u,z:v,size:36.74,anchor:{x,z},name,levels:1,
+    rim:[[world(-2.2,-8.35),world(2.2,-8.35),world(2.2,0),world(-2.2,0)]],
     campusArt:art,height:walkHeight,shape:'flat',pitched:false,unknown:false,colour:stone,tile:clay});
 }
 

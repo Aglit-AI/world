@@ -17,6 +17,8 @@ export const reviewedPlaces=published.filter(p=>{
 let pending;
 export function artistPlaces(){
   return pending??=Promise.allSettled([
+    import('./tierZeroTaiwan.js'),
+    import('./tierZeroAmazon.js'),
     import('./tierZeroMonuments.js'),
     import('./tierZeroStanford.js'),
     import('./tierZeroCaltech.js'),

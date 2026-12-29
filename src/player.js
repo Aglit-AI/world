@@ -2787,7 +2787,8 @@ export function update(dt) {
 
   // --- sitting or lying down: any wish to move, jump or fight gets the hero up
   const seat = P.seat;
-  if (seat) {
+  // Moving chairs own their passenger until a grounded unloading point.
+  if (seat && !seat.skiLift) {
     seat.t += dt;
     if (!free || S.base !== 'ground' || (seat.t > 0.35 && (wishMag > 0.3 || act.jump || act.dash || act.attack || act.skill || act.ult))) {
       S.jumpBufT = 0;
@@ -3512,7 +3513,27 @@ export function updateCamera(dt) {
     }
   }
   if (shot || artFrame) presentArt(shot, dt, cx, cy, cz, lx, targetY, lz);
-  else writeCamera(cx, cy, cz, lx, targetY, lz);
+  else {
+    // Travel only moves the lens. Keep streaming, collision and the normal
+    // camera boom centred on the actual destination throughout the approach.
+    const flight=G.sys.travelCamera;
+    if (flight && flight.world===G.sys.real && mode==='play' && !indoor && !P.ride && !P.deck) {
+      const now=performance.now();
+      const t=clamp01((now-flight.start-360)/2450);
+      if (!flight.skip && (P.moving || it.lookX || it.lookY || it.zoom)) flight.skip=now;
+      const remaining=(1-smoothstep(0,1,t))*(flight.skip ? 1-smoothstep(0,1,(now-flight.skip)/320) : 1);
+      // Open on the skyline side of the block. Tuck back over the landing
+      // point before roof height, then ease into the collision-resolved boom.
+      const lift=5*Math.expm1(Math.log(25)*remaining);
+      const offset=lift*(.035+.52*smoothstep(25,105,lift));
+      const back=offset/Math.max(.5,Math.hypot(cx-lx,cz-lz));
+      writeCamera(cx+(cx-lx)*back,cy+lift,cz+(cz-lz)*back,lx,targetY,lz);
+      if (!remaining) flight.done=true;
+    } else {
+      if(flight)flight.done=true;
+      writeCamera(cx, cy, cz, lx, targetY, lz);
+    }
+  }
 }
 /** With such a foe right behind the camera, the view comes closer to the hero instead of going into its body. */
 function outside(lx, lz, bx, bz, dist) {

@@ -146,7 +146,7 @@ export const deccanArt={
   'deccan-1413283934':{
     name:"Buddha of Hussain Sagar",year:1992,artist:"S. M. Ganapathi Sthapati",
     type:"sculpture",material:"Granite on a stone and concrete pedestal",place:"Gibraltar Rock, Hussain Sagar, Hyderabad, Telangana, India",
-    tags:["India","Hyderabad Buddha","Gautama Buddha","Hussain Sagar Lake"],credits:[
+    tags:["India","Hyderabad Buddha","Gautama Buddha","Budha","Buddhist","Hussain Sagar Lake"],credits:[
       {id:'s-m-ganapathi-sthapati',name:"S. M. Ganapathi Sthapati",aliases:["S. M. Ganapathy Sthapathy"],creator:true,role:"sculptor",source:"https://www.indiacinehub.gov.in/location/buddha-statue-hussain-sagar"}
     ],
     hint:"Find the standing Buddha on the island in Hussain Sagar.",

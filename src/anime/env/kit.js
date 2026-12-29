@@ -69,7 +69,7 @@ function prepareTextures(index) {
   let active = 0;
   async function next() {
     if (active >= limit || !queue.length) return;
-    const [map, path] = queue.shift();
+    const [map, path, attempt = 0] = queue.shift();
     active++;
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 60000);
@@ -82,7 +82,16 @@ function prepareTextures(index) {
       map.image = ready;
       map.needsUpdate = true;
     } catch (err) {
-      console.warn('[anime world] missing scenery texture:', map.name);
+      // Warm foliage starts transparent. A transient timeout during travel
+      // must not leave the whole forest bare for the rest of the session.
+      if (attempt < 2 && /^(leaves_|flowers_atlas)/.test(map.name)) {
+        setTimeout(() => {
+          queue.push([map, path, attempt + 1]);
+          next();
+        }, 1500 * (attempt + 1));
+      } else {
+        console.warn('[anime world] missing scenery texture:', map.name);
+      }
     } finally {
       clearTimeout(timeout);
       active--;

@@ -220,6 +220,7 @@ function viewingLanes(points,x,z){
 export function residents(frame,roads,ground,origin,blocked,locals,soda){
   const readers=libraryStudents(retireVisitor);
   const occupied=new Map();
+  let dressedForCold=false;
   // Only reseed on a new visit. Occupancy, animation and camera ticks never
   // roll an outfit. Slot IDs cap the villager tailor's per-ID cache.
   let visit=Math.floor(Math.random()*4294967296);
@@ -325,6 +326,11 @@ export function residents(frame,roads,ground,origin,blocked,locals,soda){
     Object.assign(model.pattern,pack);
     const regional=paris||mall;
     if(regional)museumWalk(model,rng,paris,walk,sketch);
+    else if(dressedForCold){
+      Object.assign(model.pattern,{coat:'field',lower:'tapered',boot:'snow',sleeve:'cuff'});
+      Object.assign(model.outfit,{style:'jacket',gloves:'#344255',boots:'#403b3b'});
+      model.extras.push('earmuffs');
+    }
     const localLine=regional?museumLine(paris,sketch,side):null;
     const [purpose,remark]=regional?[sketch?'Sketching':walk?'Walking':'Exploring',localLine]:post.site.art?['Sketching',null]:tokyo?
       (sketch?['Sketching','I’m sketching the storefronts one sign at a time.']:['Shopping','I’m comparing parts for a little speaker I’m building.']):kyoto?
@@ -590,6 +596,11 @@ export function residents(frame,roads,ground,origin,blocked,locals,soda){
     if(G.mode!=='play')return;
     if(now<next)return;
     next=now+500;
+    if(dressedForCold!==roads.winter.cold&&!G.dialogue.active){
+      dressedForCold=roads.winter.cold;
+      for(const post of occupied.values())release(post);
+      generation=-1;
+    }
     readers.follow(frame.home?G.sys.real?.indoorMap:null);
     const current=densityPeriod();
     if(period===current&&reviewRevision===frame.reviewRevision&&generation===roads.generation&&castSize===G.npcs.length&&Math.hypot(x-lastX,z-lastZ)<14)return;

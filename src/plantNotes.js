@@ -5,6 +5,7 @@ import {marineByName} from './wildlife/marineLife.js';
 import {t,number} from './i18n.js';
 
 const notes=new Map([
+  ['Amazon broadleaf tree',['','Look for the wide roots that flare out from some trunks. Compare the crowns above you with the young trees growing in gaps below.','The Puma plot at Tiputini in Ecuador has tall evergreen forest. When a tree falls, light reaches the forest floor and new growth fills the gap.']],
   ['Ginkgo',['Ginkgo biloba',
     'Fan-shaped leaves have repeatedly forked veins and often a central notch. They turn yellow in autumn.',
     'Native to China and cultivated in parks and streets. Ginkgos grow along Chollima Street in Pyongyang. Individual tree positions are estimated.']],

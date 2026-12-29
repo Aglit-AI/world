@@ -119,6 +119,9 @@ export function reviewedSites(G,root,origin,district){
       };
       // Include the southern stairs and Bao apron beyond the three roof rings.
       if(central)mapFootprints.walkBounds=[x-60,z-142,156,228];
+      // Geunjeongjeon court, including both side pavilions and south steps
+      // after the 0.04011 rad turn. Reuse the existing ground-level painter.
+      else if(site[0]==='seoul'&&plan.seoul&&draw)mapFootprints.walkBounds=[x-72,z-48,144,152];
       // A map already open during streaming needs its painter on first sync.
       for(const fn of mapObservers)fn();
     }

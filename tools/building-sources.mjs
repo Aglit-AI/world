@@ -3,6 +3,7 @@ import {readFileSync, readdirSync, writeFileSync, renameSync, statSync} from 'no
 import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
 import {randomUUID} from 'node:crypto';
+import {districtLook} from '../src/berkeley/buildingRegions.js';
 import {artistPlaces,reviewedPlaces} from '../src/berkeley/tierZeroPlaces.js';
 import {visitTiles} from '../src/berkeley/visitIndex.js';
 import { wingPlans } from '../src/berkeley/wingPlans.js';
@@ -20,6 +21,34 @@ const root=fileURLToPath(new URL('../',import.meta.url));
 const workspace=join(root,'tools/_local/workspace');
 const target=join(workspace,'building-sources.json');
 const arg=process.argv[2];
+// Draft IDs are private tile keys. Do not alias them to a registered building.
+if(/^\d{1,5}-\d{1,5}\/[a-f0-9]{20}$/.test(arg)){
+  const [tile,id]=arg.split('/');
+  const data=JSON.parse(readFileSync(join(workspace,'generated/coverage-v1',tile+'.json'),'utf8'));
+  const b=data.buildings.find(x=>x.id===id);
+  if(!b)throw Error('Unknown draft ID');
+  // Context only. A draft is not the final streamed shell and a nearby
+  // photograph does not establish a match to the individual building.
+  const [tx,ty]=tile.split('-').map(Number),ring=b.path[0];
+  const center=k=>ring.reduce((sum,q)=>sum+q[k],0)/(10*ring.length*data.span);
+  const lat=Math.atan(Math.sinh(Math.PI*(1-2*(ty+center(1))/16384)))*180/Math.PI;
+  const lon=(tx+center(0))*360/16384-180;
+  const {region,city,weight}=districtLook(lat,lon);
+  let ref;
+  if(city){
+    try{ref=JSON.parse(readFileSync(join(workspace,'generated/city-references-v1.json'),'utf8'))
+      .find(row=>row[2]===city.name)}
+    catch(error){if(error.code!=='ENOENT')throw error}
+  }
+  const finishCandidate={coverageTier:3,scope:'unverified district finish candidate',
+    region:region.name,city:city?.name,weight,reference:ref?.[3],cue:ref?.[4]};
+  console.log(JSON.stringify({draftId:arg,finishCandidate,revision:data.revision,footprint:data.url,attribution:data.attribution,
+    imagery:b.roof?data.imagery:undefined,trainingEligible:false,...b},null,2));
+  process.exitCode=0;
+}else{
+  await lookup();
+}
+async function lookup(){
 const key=id=>typeof id==='string' && /^[a-z0-9][a-z0-9_.-]{0,127}$/i.test(id)
   ? (/^q\d+$/i.test(id)?id.toUpperCase():id) : null;
 const rows=new Map(), aliases=new Map(), skipped=[], unresolved=[];
@@ -138,4 +167,5 @@ if(arg==='--index'){
   console.log(JSON.stringify(r,null,2));
 }
 if(!arg||arg==='--index')console.log(summary);
+}
 

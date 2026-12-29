@@ -1,9 +1,11 @@
 import * as T from 'three';
+import {districtLook,finishFor,inferredFinish} from './buildingRegions.js';
+import {preserved} from './handmade.js';
 import {kpFinish} from './kpFinish.js';
 
 // Work from local patterns, never a list of cities. Nearby street names
 // describe historic lanes even where individual buildings are unmapped.
-export function characterize(cells,names){
+export function characterize(cells,names,coords){
   let han=0,kana=0,french=0,south=0,lowlands=0,central=0,streets=0;
   const old=[],grid=[],streetsSeen=new Set();
   for(const [name,x,z] of names){
@@ -83,7 +85,10 @@ export function characterize(cells,names){
       lowlands>=6&&lowlands>south&&lowlands>french?'canal':
       south>=6&&south>french?'shutter':central>=6?'render':
       french>=6?'stone':streets>=6?'sash':null;
-    const district={fabric,joinery,old:dated>=5&&early*4>=dated*3,
+    // Resolve once per occupied 128 m block, including streamed infill.
+    const place=coords&&data.houses.length?districtLook(...coords(i*128+64,j*128+64)):null;
+    const district={fabric,joinery,place,wallTone:middleTone(walls),roofTone:middleTone(roofs),
+      old:dated>=5&&early*4>=dated*3,
       brick:specified>=5&&brick*4>=specified*3,walls:walls?.length>=4?walls:null,roofs:roofs?.length>=4?roofs:null,
       flat:flats>=5&&flats>=total*.6,
       roof:observed<4?null:flats*3>=observed*2?'flat':gables*3>=observed*2?'gable':
@@ -92,6 +97,7 @@ export function characterize(cells,names){
     const lanes=localScript&&near(old,205);
     const avenue=near(grid,350);
     for(const h of data.houses){
+      if(preserved(h)||h.authored||h.campusArt||h.styleInfo?.spec)continue;
       if(!h.part&&!h.lift&&!h.model&&!h.authored&&!h.profile&&!h.campusArt&&!h.tiered)h.streetscape=district;
       const name=h.name||'';
       if(examples?.length>=2&&h.streetscape===district&&!h.shape&&!h.inferred&&
@@ -196,7 +202,117 @@ const finishes={
 };
 const slateRoof=['#454e58','#646a72','#495767','#6a7175','#576168','#4f555e','#686967','#4f5867'];
 const brickCoat=['#a75f4c','#b7735e','#ad6752','#975846'];
-export function palette(b,style,seed=b.seed){
+// Use a robust local centre, so one painted storefront cannot tint a block.
+// Compute once per cell from source samples only. Never write inferred paint
+// into a neighbour vote, an imagery record or a mapped material.
+const hexTone=/^#[0-9a-f]{6}$/i;
+function middleTone(samples){
+  if(!samples||samples.length<4)return;
+  const colors=samples.filter(v=>hexTone.test(v)).map(v=>parseInt(v.slice(1),16));
+  if(colors.length<4)return;
+  return [16,8,0].map(k=>colors.map(v=>v>>k&255).sort((a,b)=>a-b)[colors.length>>1]);
+}
+function harmonize(color,anchor){
+  if(!anchor||!hexTone.test(color))return color;
+  const n=parseInt(color.slice(1),16);
+  let out=0;
+  for(let i=0;i<3;i++){
+    const v=n>>(16-i*8)&255;
+    out=out*256+Math.round(v+Math.max(-32,Math.min(32,(anchor[i]-v)*.42)));
+  }
+  return '#'+out.toString(16).padStart(6,'0');
+}
+// Transfer the wall, trim and roof relationships of Sotokanda commercial
+// fronts, Sogyeok lanes and Saint-Honoré stone blocks. No landmark details.
+const steel=['#bbc3c3','#c7c8c4','#aebabb','#d3d2c9'];
+const render=['#e6dfd1','#d6cfc1','#ece6d9','#dcd6ca'];
+const limestone=['#e2d6c2','#d6c8b5','#e7dfd0','#dcd1c1'];
+// Broad oblique-photo cues, never an identification of a particular facade.
+// Family numbers are private keys into the reference notes in COVERAGE.md.
+const cityTones=[
+ ['#b5baba','#dddcd4','#4c5965','#858f99'],
+ ['#ccd0ce','#55585e','#a38e80','#757477'],
+ ['#bcb5a4','#60858b','#b18b7a','#677594'],
+ ['#e6e4de','#d5d7d7','#efede7','#dcdedc']
+];
+function skylineFamily([lat,lon],b){
+ if(lat>35.68&&lat<35.70&&lon>139.682&&lon<139.703)return 0;
+ if(lat>37.558&&lat<37.576&&lon>126.969&&lon<126.989)return 1;
+ if(lat>31.223&&lat<31.242&&lon>121.46&&lon<121.486)return 2;
+ if(lat>37.503&&lat<37.522&&lon>127.08&&lon<127.115&&b.height<145&&
+    (b.residential||b.kind==='residential'||/^(apartments|residential)$/.test(b.metadata?.use)))return 3;
+}
+function blockFinish(b,look,seed,coords){
+  const c=b.streetscape,m=b.metadata;
+  if(!c||seed==null||preserved(b)||b.authored||b.campusArt||b.styleInfo||b.profile||
+     b.model||b.lift||b.part||b.tiered||b.stepped||b.edited||b.draw||b.heritage||b.east||
+     b.kp||b.reviewedShell||b.houseDistrict||b.entryId||b.surveyHeight||b.measured||
+     b.detailTier!=null&&b.detailTier!==4||m?.historic||m?.architecture||
+     !(b.size>=25&&b.height>=3)||b.kind&&!ordinaryUses.has(b.kind)||
+     b.design&&!ordinaryDesigns.has(b.design))return look;
+  const high=b.height>30||b.design==='glass',stone=c.joinery==='stone'||b.design==='limestone';
+  const deck=b.shape?b.shape==='flat':!b.pitched&&(high||c.flat||look.mode==='flat'||b.height>16);
+  const i=seed>>>6&3,j=seed>>>13&7;
+  const zone=high&&coords&&b.height<220?skylineFamily(coords(b.x,b.z),b):undefined;
+  const pattern=c.place&&finishFor(c.place,seed);
+  const tones=pattern&&inferredFinish(pattern,seed,high,deck);
+  const family=zone!=null?cityTones[zone]:high?steel:stone?limestone:c.joinery==='panel'||c.joinery==='screen'?render:null;
+
+  if(!b.colour&&!b.nearCoat&&!m?.['building:material']&&!b.glass){
+    const base=family&&b.design!=='brick'&&!c.brick?family[i]:look.coat||finishes[c.fabric]?.[i]||render[i];
+    const local=tones&&zone==null&&!c.nearbyHandmade&&b.design!=='brick'&&!c.brick&&
+      !c.wallTone&&!m?.year&&!b.houseDistrict;
+    look.coat=harmonize(local?tones.wall:base,c.wallTone);
+    if(local){
+      look.districtStyle=pattern;
+      look.frame=pattern.trim;
+    }
+    look.frame??=high?'#49565d':stone?'#776f65':'#554e47';
+    look.wallTier=local||family||c.wallTone?3:4;
+    if(zone!=null&&!c.brick&&b.design!=='brick')look.skylineFamily=zone;
+  }
+  if(!b.tile&&!b.nearTile&&!m?.roofMaterial&&!b.roofWarm){
+    const base=deck?flatRoof[j]:look.tile||((c.fabric==='terracotta'||c.fabric==='plaza')?clayRoof[j&3]:slateRoof[j]);
+    // Muted green waterproofing interspersed with mineral decks around
+    // Seoul Plaza. Only infer it where neither roof nor neighbour is known.
+    const green=zone===1&&deck&&!c.roofTone&&j<3;
+    const regional=tones&&!c.roofTone&&!c.nearbyHandmade&&zone==null;
+    look.tile=green?['#82988a','#8c9f8a','#779387'][j]:harmonize(regional?tones.tile:base,c.roofTone);
+    look.roofTier=regional||green||c.nearbyHandmade||c.roofTone?3:4;
+  }
+  return look;
+}
+const ordinaryUses=new Set(['residential','office','commercial','shop','market','cafe','restaurant','hotel']);
+const ordinaryDesigns=new Set(['compact','urban','limestone','rowhouse','brick','masonry','glass']);
+// A compact screened plant room on an otherwise unrecorded tower deck.
+// The clearance disk contains the entire cap even on concave footprints.
+export function roofPlant(b,seed){
+  if(!(b.height>=32&&b.size>=320)||b.rim.length!==1||b.rim[0].length>96||
+     preserved(b)||b.authored||b.profile||b.styleInfo||b.campusArt||b.part||b.model||
+     b.stepped||b.tiered||b.lift||b.east||b.edited||b.draw||b.entryId||b.reviewedShell||b.roofEvidence||
+     b.heritage||b.surveyHeight||b.measured||b.roofHeight||b.fittings?.length||
+     b.metadata?.historic||b.metadata?.architecture||b.metadata?.roofMaterial||
+     b.shape&&b.shape!=='flat'||b.kind&&!ordinaryUses.has(b.kind)||
+     b.design&&!ordinaryDesigns.has(b.design)||b.detailTier!=null&&b.detailTier!==4)return;
+  const r=b.rim[0],{x,z}=b;
+  let inside=false,best=0,yaw=0,clear=144;
+  for(let i=0;i<r.length;i++){
+    const [a,c]=r[i],[u,v]=r[(i+1)%r.length],dx=u-a,dz=v-c,d=dx*dx+dz*dz;
+    if(!d)continue;
+    if((c>z)!==(v>z)&&x<a+dx*(z-c)/dz)inside=!inside;
+    const k=Math.max(0,Math.min(1,((x-a)*dx+(z-c)*dz)/d));
+    clear=Math.min(clear,(a+dx*k-x)**2+(c+dz*k-z)**2);
+    if(d>best){best=d;yaw=-Math.atan2(dz,dx)}
+  }
+  if(!inside||clear<35)return;
+  const radius=Math.sqrt(clear)-2;
+  return {x,z,yaw,w:radius*1.45,d:radius*.83,h:2.3+((seed>>>11)&3)*.35,
+    side:['#737b7f','#888980','#66757b','#92938d'][(seed>>>15)&3],lid:'#c9cbc6',coverageTier:3};
+}
+export function palette(b,style,seed=b.seed,coords){
+  return blockFinish(b,basePalette(b,style,seed),seed,coords);
+}
+function basePalette(b,style,seed){
   const localStock=b.kp&&kpFinish(b,seed);
   if(localStock)return localStock;
   const s=schemes[b.design];

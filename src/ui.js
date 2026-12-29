@@ -1,3 +1,4 @@
+import {timeSetting,dateBadge} from './timeSetting.js';
 import { chooseStyle } from './worldStyle.js';
 import {entryMark} from './submaps/entryMark.js';
 import {worldLabel,indoorTitle,visitLabel} from './submaps/circulation.js';
@@ -889,7 +890,7 @@ function refreshSlow(heroId) {
         icon(key, key === 'moon' ? '#eeeaff' : key === 'clear' || key === 'partly' ? '#ffdc69' : '#8ce1ff',
           undefined, key === 'clear' || key === 'partly' ? 'sky-sun' : '');
     }
-    setTxt(hud.skyTime, climate?.clockText || core.fmtClock(G.time.hours));
+    setTxt(hud.skyTime, climate?.clockText ? dateBadge()+climate.clockText : core.fmtClock(G.time.hours));
     const condition = unavailable ? (raw.startsWith('Checking') ? t('weather.loading','Checking…') : t('weather.offline','Unavailable')) :
       key === 'showers' ? t('weather.showers','Possible showers') :
       sky === 'partly' ? t('weather.partly','Partly cloudy') :
@@ -2241,6 +2242,8 @@ SCREENS.settings = {
     smart.dataset.smartConvo = '';
     list.prepend(account, controls, smart);
     list.insertAdjacentHTML('afterbegin', styleButton());
+    // The calendar can be set before entering Earth, including from the title.
+    list.prepend(timeSetting());
     G.sys.talk?.settings();
     if (document.documentElement.dataset.offlineReady)
       list.append(el('p','fine',msg('settings.offline','Ready for offline play on this browser. New areas and multiplayer need a connection.')));
@@ -3624,22 +3627,27 @@ function arrivalCloud(side) {
   cloud.setAttribute('aria-hidden','true');
   const ctx = cloud.getContext('2d');
   if (!ctx) return cloud;
-  for (let i = 0; i < 95; i++) {
-    const y = Math.random() * cloud.height;
-    const x = Math.random() * 150 + Math.abs(y - 320) * .38;
-    const r = 30 + Math.random() * 88;
-    const puff = ctx.createRadialGradient(x,y-r*.25,0,x,y,r);
-    puff.addColorStop(0,'rgba(255,254,246,.88)');
-    puff.addColorStop(.48,'rgba(240,249,255,.63)');
-    puff.addColorStop(.8,'rgba(188,215,236,.32)');
-    puff.addColorStop(1,'rgba(160,195,228,0)');
-    ctx.fillStyle = puff;
-    ctx.fillRect(x-r,y-r,2*r,2*r);
+  // Overlapping, sunlit shelves. Leave the inner edge transparent so two
+  // independently moving banks can cross without a rectangular seam.
+  for (let row=0;row<3;row++) {
+    for (let y=-40;y<720;y+=48) {
+      const r=55+Math.random()*44;
+      const x=152-row*68+Math.abs(y-320)*.23+Math.random()*46;
+      const puff=ctx.createRadialGradient(x-10,y-r*.38,0,x,y,r);
+      puff.addColorStop(0,'#fff9e9');
+      puff.addColorStop(.48,'#f1f7ff');
+      puff.addColorStop(.72,'#cbdff3ee');
+      puff.addColorStop(.88,'#98b5d08c');
+      puff.addColorStop(1,'#89a6ca00');
+      ctx.fillStyle=puff;
+      ctx.fillRect(x-r,y-r,2*r,2*r);
+    }
   }
   return cloud;
 }
 function endArrival() {
   if (!arrival) return;
+  if (arrival.flight && G.sys.travelCamera === arrival.flight) delete G.sys.travelCamera;
   arrival.abort.abort();
   arrival.cover.remove();
   arrival = null;
@@ -3657,16 +3665,12 @@ function beginArrival(trip) {
   cover.setAttribute('role','status');
   cover.setAttribute('aria-label',t('world.loadingScenery', 'Loading scenery…'));
   const map = document.createElement('canvas');
-  // Crop one wider neighbourhood down to the HUD radius without rebuilding
-  // the street layer on every animation frame.
-  const wide = real && !reduced && !real.underwater;
-  map.width = map.height = wide ? 768 : 640;
-  if (wide) cover.classList.add('arrival-neighbourhood');
+  if (!real) map.width = map.height = 640;
   map.setAttribute('aria-hidden','true');
   const local = document.createElement('div');
   local.className = 'arrival-globe';
   local.append(map);
-  cover.append(local);
+  if (!real) cover.append(local);
   const label = document.createElement('strong');
   if (real) {
     cover.classList.add('arrival-earth');
@@ -3680,7 +3684,7 @@ function beginArrival(trip) {
   if (real || space && id) cover.classList.add('arrival-surface');
   cover.append(document.createElement('b'),label);
   const abort = new AbortController();
-  const state = arrival = {cover,abort,trip,real,map,label,reduced,wide,next:0,start:performance.now()};
+  const state = arrival = {cover,abort,trip,real,map,label,reduced,next:0,start:performance.now()};
   ui.L.world.after(cover);
   if (!id || reduced) return;
   cover.classList.add('await-orbit');
@@ -3713,12 +3717,26 @@ function showArrivalScenery() {
     String.fromCodePoint(...Array.from(code,c => c.charCodeAt(0) + 127397)) + ' ' : '';
   const title = flag + (worldLabel(name || a.real?.mapCity) || '');
   if (label.textContent !== title) label.textContent = title;
-  // The HUD owns a street cache at a different scale. Take one wide
-  // snapshot when ready, without evicting that cache throughout loading.
-  if (a.real && !reduced && (pending || cover.classList.contains('await-orbit'))) return;
+  if (a.real) {
+    if (G.mode !== 'play' || G.sys.space) return endArrival();
+    if (a.flight) {
+      if (a.flight.done || now-a.flight.start > 3100 || reduced) endArrival();
+      return;
+    }
+    if (pending) return;
+    if (reduced || G.player.moving || G.intent.lookX || G.intent.lookY || G.intent.zoom ||
+        real.underwater || G.sys.world?.indoorCamera || G.player.ride || G.player.deck) return endArrival();
+    if (cover.classList.contains('await-orbit') ||
+        (cover.classList.contains('from-orbit') && now-a.start < 450)) return;
+    // The next normal camera update frames the actual streamed buildings.
+    // Clouds screen the change of lens, then reveal the live render.
+    a.flight = G.sys.travelCamera = {world:real,start:now};
+    cover.classList.add('arrival-ready');
+    return;
+  }
   if (now >= a.next || a.pending !== pending) {
     a.pending = pending;
-    a.next = a.wide ? Infinity : now + (space ? 250 : 750);
+    a.next = now + (space ? 250 : 750);
     const ctx = map.getContext('2d'), S = map.width;
     if (ctx && space) space.mini(ctx,S);
     else if (ctx && dream) {
@@ -3727,22 +3745,14 @@ function showArrivalScenery() {
       const ppm = S / 600;
       if (src) ctx.drawImage(src,S/2-(x+C.WORLD_HALF)*ppm,S/2-(z+C.WORLD_HALF)*ppm,C.WORLD_SIZE*ppm,C.WORLD_SIZE*ppm);
       G.sys.earth.mini(ctx,S,ppm,-Math.PI);
-    } else if (ctx) {
-      real.mini(ctx,S,S/(2*MINI_RANGE*(a.wide ? 3 : 1)),G.cam.yaw);
     }
   }
-  // Let movement dismiss the cinematic as soon as the destination is safe.
   if (pending) return;
-  if (a.real && !reduced && !a.reveal) {
-    if (!G.player.moving && cover.classList.contains('from-orbit') && now-a.start < 520) return;
-    a.reveal = now;
-    cover.classList.add('arrival-ready');
-  }
   if (!a.drawn) { a.drawn = true; return; }
   if (reduced || !cover.animate || G.player.moving || G.mode !== 'play') return endArrival();
-  if (a.real ? now-a.reveal < 650 : now-a.start < (dream ? 1250 : 2800)) return;
+  if (now-a.start < (dream ? 1250 : 2800)) return;
   a.fading = true;
-  cover.animate([{opacity:1},{opacity:0}],{duration:400,easing:'ease-out',fill:'forwards'}).onfinish = () => {
+  cover.animate([{opacity:1},{opacity:0}],{duration:400,easing:'ease-in-out',fill:'forwards'}).onfinish = () => {
     if (arrival === a) endArrival();
   };
 }

@@ -1,3 +1,4 @@
+import {seasonMonth} from './calendar.js';
 import * as T from 'three';
 import {makeRng} from '../core.js';
 import {round} from '../climb/solids.js';
@@ -35,7 +36,8 @@ function paint(month,flush){
   ctx.putImageData(bark,0,0);
   if(flush){
     // A dark interior under sprays of palmately lobed leaves.
-    const colors=month>=10?['#795535','#b47438','#d8923f','#e6af57','#f8cf74']:
+    const colors=month>=9?['#803421','#bf4421','#e36926','#f5a532','#ffdb61']:
+      month<=5?['#55803e','#78a943','#94c74b','#b4db6a','#def19a']:
       ['#34623f','#477944','#6e9f4d','#9ebb54','#c1d971'];
     ctx.translate(128,384);ctx.fillStyle=colors[0];
     ctx.beginPath();ctx.ellipse(0,0,74,61,0,0,tau);ctx.fill();
@@ -164,7 +166,7 @@ function plane(seed,flush,distant=false,esplanade=false){
       const extra=tip.clone().add(v(.25*Math.sin(dir),-.07,.25*Math.cos(dir)));
       tube([[elbow,.016,.42],[extra,.002,.51]],3);
       if(flush)leaves(tip,dir,.37+flush*.62,j===3?1.1:rng.range(-.7,.6));
-      else leaves(tip,dir-Math.PI*.5+.28*Math.sin(a+j),.239+.036*Math.cos(a*3+j),.62+.35*Math.cos(dir));
+      else if(seasonMonth===3)leaves(tip,dir-Math.PI*.5+.28*Math.sin(a+j),.239+.036*Math.cos(a*3+j),.62+.35*Math.cos(dir));
     }
   }
   const geo=new T.BufferGeometry();
@@ -183,8 +185,8 @@ function plane(seed,flush,distant=false,esplanade=false){
 }
 
 function season(){
-  const month=Number(new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',month:'numeric'}).format(new Date()));
-  const flush=[0,0,0,.24,.62,.86,1,1,1,.9,.76,.46,0][month];
+  const month=seasonMonth;
+  const flush=[0,0,0,0,.62,.86,1,1,1,.9,.76,.46,0][month];
   return {month,flush};
 }
 
@@ -196,6 +198,18 @@ export function planeFigure(compact=false){
 
 // Share one pair of seasonal meshes across all fitted survey trees.
 // Fit both detail levels inside the approved footprint, keeping the pivot.
+// Replace shared buffers in place so every resident instance updates together.
+function repaint(material,next){
+  material.map.dispose();
+  material.map=next.map;
+  material.alphaTest=next.alphaTest;
+  next.dispose();
+}
+function reshape(geometry,next){
+  geometry.dispose();
+  geometry.copy(next);
+}
+
 export function planeParts(){
   const {month,flush}=season();
   const lods=[false,true].map(far=>{
@@ -207,7 +221,16 @@ export function planeParts(){
     }
     return geo.scale(3/reach,7/top,3/reach);
   });
-  return [{slot:'Plane',leaves:true,material:paint(month,flush),lods:[...lods,lods[1]]}];
+  const material=paint(month,flush);
+  let last=month;
+  function refresh(){
+    if(last===seasonMonth)return;
+    last=seasonMonth;
+    const [next]=planeParts();
+    repaint(material,next.material);
+    lods.forEach((geo,i)=>reshape(geo,next.lods[i]));
+  }
+  return [{slot:'Plane',leaves:true,material,lods:[...lods,lods[1]],refresh}];
 }
 
 export function planeRows(city,trees,ground,store,offset){
@@ -237,7 +260,15 @@ export function planeRows(city,trees,ground,store,offset){
     batches.push({parts,meshes});
   }
   let px=Infinity,py=Infinity,pz=Infinity;
+  let last=month;
   radii.follow=({x,y,z})=>{
+    if(last!==seasonMonth){
+      last=seasonMonth;
+      const next=season();
+      repaint(paintwork,paint(last,next.flush));
+      geometry.forEach((geo,i)=>reshape(geo,plane(452+i%3,next.flush,i%6>=3,i>=6)));
+      for(const {meshes} of batches)for(const mesh of meshes)mesh.boundingSphere=null;
+    }
     if((px-x)**2+(py-y)**2+(pz-z)**2<9)return;
     px=x;py=y;pz=z;
     for(const {parts,meshes} of batches){

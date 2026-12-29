@@ -1,6 +1,8 @@
+import {machuPicchu} from './machuPicchu.js';
 // Only public approaches with an installed map. Draft is a request for
 // feedback, independent of the model's Tier 1 protection or review status.
 import {t} from '../i18n.js';
+import {shibuya} from './search.js';
 
 const interiors=[
   ['dc-washington',t('art.washingtonVisit','Washington, DC · Washington Monument · Ground level'),[38.8894998,-77.0350214],-1.859584],
@@ -217,7 +219,19 @@ const outside=[
   ["boston-glover","Boston · John Glover",[42.3528479,-71.0746627],-1.2181394,[42.3528312,-71.0747241]]
 ];
 
+// Existing sculpture views awaiting on-foot review. Keep these separate
+// from the walked approaches above and retain the same artwork IDs.
+outside.push(
+  ["siam-walking","Phutthamonthon · Walking Buddha",[13.776074,100.321089],-1.7129441,[13.77611,100.32083]],
+  ["siam-roi","Roi Et · Luangpho Yai",[16.06147,103.65864],-2.9312049,[16.0621,103.6585]],
+  ["siam-muang","Wat Muang · Great Buddha of Thailand",[14.593105,100.378488],-1.7406341,[14.593222,100.377783]],
+  ["siam-naga","Sala Keoku · Buddha under the Seven-headed Naga",[17.886711,102.782305],-2.9525375,[17.8869,102.782267]],
+  ["deccan-1413283934","Hyderabad · Buddha of Hussain Sagar",[17.41556221,78.47510587],-1.6557178,[17.4155702,78.4750075]],
+);
+
 export const places=[
+  {...machuPicchu,buildingId:machuPicchu.siteId,status:'draft',tier:0},
+  {...shibuya,buildingId:shibuya.siteId,outdoor:true,status:'draft',tier:0},
   {buildingId:'palm-beach-mar-a-lago',name:'Palm Beach · Mar-a-Lago',loc:[26.676969,-80.036557],
     yaw:-1.81,resume:true,view:{pitch:-.055},outdoor:true,status:'draft',tier:0},
   // Use the campus building key for shared entrances. The room plan

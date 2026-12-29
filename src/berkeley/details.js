@@ -36,7 +36,9 @@ export function identity(tags){
     if(/\b(church|cathedral|chapel)\b/i.test(name)||['church','cathedral','chapel'].includes(style))style='christian';
     else if(/\b(shinto|jinja)\b/i.test(name))style='shinto';
     else if(/\b(buddhist|buddhism)\b/i.test(name))style='buddhist';
-    else if(/\b(mosque|masjid)\b/i.test(name))style='muslim';
+    else if(style==='mosque'||tags.religion==='muslim'||
+      /(?:^|[^\p{L}])(?:mosque|masjid|mosquée|mezquita|(?:ال)?(?:مسجد|جامع))(?!\p{L})/iu.test(
+        name.replace(/[ـً-ٰٟ]/gu,'')))style='muslim';
     if(['christian','buddhist','muslim','shinto'].includes(style))kind='place_of_worship';
   }
   if(kind&&name&&(kind==='restaurant'||kind==='cafe'||kind==='market')){

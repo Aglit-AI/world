@@ -1,3 +1,6 @@
+import {puma,pumaTrees} from './tiputini.js';
+import {snowClimate} from './snowClimate.js';
+import {mountainCover,mountainFeatures} from './mountainViews.js';
 import {kaesongArea} from './kpKaesong.js';
 import {reviewedShells} from './houseDistricts.js';
 import {memorialClearance} from './koreaMemorials.js';
@@ -17,7 +20,7 @@ import {inventoryTrees} from './plantIdentity.js';
 import {plantRadius} from './plants.js';
 import {woodlandBlock} from './visits/pyongyangWoods.js';
 import {hillPlanting} from './visits/moranWoodland.js';
-import {mappedTreeKind,mergePlanting} from './planting.js';
+import {mappedTreeKind,mergePlanting,specimen} from './planting.js';
 import {placeRoadSigns} from './roadSigns.js';
 import {placeFurniture} from './streetFurniture.js';
 import {bindings,captureDraws,affected,swapped,validateDraw} from './previewParts.js';
@@ -48,11 +51,8 @@ import {mapName,arrivalAlias} from '../locality.js';
 import {tileBatches} from './vector.js';
 import {busyFrames,compactGraphics} from '../quality/index.js';
 
-import {N,projection} from './projection.js';
-// Use whole Mercator rows so preview and detailed masks agree. Approximate
-// central pack ice, not a live sea-ice extent or a frozen Arctic coastline.
-const polarRow=lat=>Math.round(N*(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2);
-const packEnd=polarRow(84),antarcticStart=polarRow(-63);
+import {N,projection,polarRow,packEnd} from './projection.js';
+const antarcticStart=polarRow(-63);
 // Only Dev requests the known, versioned index. Production never loads
 // experimental visits. Leave discovery off the critical startup path.
 let visitIndex;
@@ -162,7 +162,7 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,resto
     }
     // Only an individual, typed tree point can confirm a palm here.
     if(type===1&&(tags.natural==='tree'||tags.class==='tree'||tags.subclass==='tree')){
-      const kind=mappedTreeKind(tags);
+      const kind=specimen(mappedTreeKind(tags),tags);
       for(const [[x,z]] of paths)if(owns(x,z)&&!campus(x,z))at(x,z).trees.push([x,z,'mapped',kind]);
     }
     if(!tags.name)tags.name=mapName(tags)||tags['name:fr'];
@@ -282,7 +282,7 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,resto
         house=null;
         const [x,z]=center(r);
         if(!(size>0)||size<minFootprint&&!((mapped>=4||support&&mapped>=2.4||canopy&&mapped>=2.4)&&size>=.15)||surveyedBuilding(x,z,r)||!owns(x,z))continue;
-        const floors=levels>0?Math.min(90,Math.round(levels)):size<105?1:size<330?2:Math.min(6,Math.round(Math.sqrt(size)/10));
+        const floors=levels>0?Math.min(200,Math.round(levels)):size<105?1:size<330?2:Math.min(6,Math.round(Math.sqrt(size)/10));
         const unknown=!explicit&&(!mapped||mapped===5);
         const height=Math.min(850,Math.max(3,unknown&&levels>0?levels*3.2+1:mapped>0?mapped:3.15*floors+1.25));
         if(preview&&(tags.hide_3d||size<10&&height<9))continue;
@@ -359,7 +359,14 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,resto
       if(!preview&&!bore)routes.push({paths,width:width+4});
       for(const path of paths){
         const driveway=bukchonTile&&kind==='service'&&+tags.layer===1&&bukchonDrive(path);
-        const bridge=!bore&&(tags.brunnel==='bridge'||(!!tags.bridge&&tags.bridge!=='no')||(+tags.layer>0&&!driveway));
+        // The compacted walk east of the Metroon (OSM 64089639) lies on
+        // the excavation surface. Its layer separates it from the remains.
+        // Match the surveyed bends, preserving explicit bridges and rail.
+        const agoraWalk=column===9271&&row===6321&&roadClass==='path'&&
+          tags.subclass==='footway'&&tags.surface==='unpaved'&&+tags.layer===1&&
+          [[2585,859],[2609,858],[2602,923],[2660,927]].every(([a,b])=>
+            path.some(([x,z])=>Math.abs((x-x0)*4096/span-a)<.5&&Math.abs((z-z0)*4096/span-b)<.5));
+        const bridge=!bore&&(tags.brunnel==='bridge'||(!!tags.bridge&&tags.bridge!=='no')||(+tags.layer>0&&!driveway&&!agoraWalk));
         const layer=bore?-Math.min(6,Math.max(1,Math.abs(Number(tags.layer)||1))):Math.min(4,Math.max(1,+tags.layer||1));
         const route=!preview&&(rail||bridge||bore)?{kind,line:tags.name||tags.ref,service:tags.service,bridge,tunnel:bore,layer,path,length:0,points:[0],stops:[]}:null;
         // Okryu Bridge, OpenFreeMap 14/13915/6260, way 289975808.
@@ -583,7 +590,7 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,resto
     else if(h.height<22&&h.size>350)h.collegiate=true;
   }
   if(performance.now()>=until)await giveTime();
-  characterize(cells,names);
+  characterize(cells,names,roadFrame.coords);
   // Index observations before estimating. Reference buildings across a
   // cell boundary count too, including on dense tiles.
   const references=new Map();
@@ -844,7 +851,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
         if(facesRail){edges[i]=[nx,nz];frontage+=len}
       }
       if(frontage<15)continue
-      p.palo={edges,lift:.31}
+      p.palo={edges,lift:.31,name:traffic.nearStation(p.x,p.z,320)}
       decks.push({owner,p})
     }
     if(!decks.length)return
@@ -864,7 +871,10 @@ export function streets(scene,ground,inside,build,refresh,frame){
     }
   }
   // The normal boarding provider can replace this local fallback.
-  traffic.platformAt??=(x,z)=>paloDeck(x,z)?{x,z,name:'Palo Alto'}:null
+  traffic.platformAt??=(x,z)=>{
+    const deck=paloDeck(x,z)
+    return deck?.name?{x,z,name:deck.name}:null
+  }
   function seedFor(h){
     const [lat,lon]=frame.coords(h.x,h.z);
     return buildingSeed(lat,lon);
@@ -933,7 +943,16 @@ export function streets(scene,ground,inside,build,refresh,frame){
     }
     return null;
   }
-  function surface(x,z,slope=0,unclassified='',y){
+  const alpine=mountainCover(frame,ground),winter=snowClimate(frame,ground);
+  let plotX,plotZ,plotSpan,plot;
+  function plotCenter(){
+    if(plotX!==frame.ox||plotZ!==frame.oz||plotSpan!==frame.span){
+      plotX=frame.ox;plotZ=frame.oz;plotSpan=frame.span;
+      plot=frame.position(...puma);
+    }
+    return plot;
+  }
+  function surface(x,z,slope=0,unclassified='',y,baseOnly=false){
     const u=frame.ox+x/frame.span,v=frame.oz+z/frame.span,i=Math.floor(u),j=Math.floor(v);
     const t=j>=0&&j<N&&tiles.get(tileKey(i,j));
     const mask=(t?.data||t?.preview)?.mask;
@@ -943,10 +962,27 @@ export function streets(scene,ground,inside,build,refresh,frame){
     // The summit and the lower valley may share a single vegetation
     // polygon. Use the actual surface datum (sea level is local -96).
     // Retain mapped water, glacier, exposed rock and built surfaces.
+    if(!frame.home&&(!kind||['grass','woods','scrub','field','stone'].includes(kind))){
+      const cap=alpine(x,z,y,slope);
+      if(cap){
+        // Allow the seasonal margin to retreat on named peaks. Keep
+        // bare summit rock above the tree line and permanent ice intact.
+        if(cap==='snow'&&Number.isFinite(winter.line)&&!winter.snowy(x,z,y))return 'stone';
+        return cap;
+      }
+    }
     if(!kind||kind==='grass'||kind==='woods'||kind==='scrub'||kind==='field'){
       const altitude=(y??ground(x,z))+96;
       if(altitude>=6000)return slope>.83?'stone':'snow';
       if(altitude>=5500)return 'stone';
+    }
+    if(!baseOnly&&(!kind||kind==='grass'||kind==='woods'||kind==='field'||kind==='scrub'||kind==='grounds'||kind==='stone')){
+      if(winter.snowy(x,z,y))return slope>.95?'stone':'snow';
+      if(frame.skiTrail?.(x,z))return slope>.75?'stone':'grass';
+    }
+    if(!frame.home&&(!kind||kind==='grass'||kind==='scrub')){
+      const [px,pz]=plotCenter();
+      if(Math.abs(x-px)<500&&Math.abs(z-pz)<500)return 'woods';
     }
     if(!mask)return fallback;
     if(!kind&&fallback)return fallback;
@@ -965,7 +1001,9 @@ export function streets(scene,ground,inside,build,refresh,frame){
     // Aerial imagery sees the surveyed campus trees too. Never add a
     // second stand on top of them when rendering a boundary block.
     if(campus(x,z))return false;
-    const k=surface(x,z);
+    // Deciduous and evergreen trunks remain in place under seasonal snow.
+    if(frame.skiTrail?.(x,z))return false;
+    const k=surface(x,z,0,'',undefined,true);
     return k!=='court'&&k!=='hard'&&k!=='water'&&k!=='snow'&&k!=='stone'&&k!=='sand';
   }
   let extraFits=null,treeVersion=0,queries=null;
@@ -2017,7 +2055,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
         t.data.applyParcels(fresh);
         context.push(...t.data.names);
       }
-      characterize(fresh,context);
+      characterize(fresh,context,frame.coords);
       for(const [k,part] of fresh){
         const old=extra.get(k);
         if(old&&old.houses.length===part.houses.length&&old.houses.every((h,i)=>
@@ -2158,7 +2196,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
           const seed=seedFor(h);
           if(preserved(h))return {...h,seed};
           return tradition({...h,seed},details.names,courtFrame);
-        }).flatMap(h=>preserved(h)||h.part||h.tiered||h.campusArt||h.authored||h.east?.imperial?[h]:photo.split(h)).map(h=>preserved(h)||h.part||h.campusArt?h:photo.roof(h.stepped?h:other.enrich(h))),inside).filter(offTrack);
+        }).flatMap(h=>preserved(h)||h.part||h.tiered||h.campusArt||h.authored||h.east?.imperial?[h]:photo.split(h)).map(h=>preserved(h)||h.authored||h.part||h.campusArt||h.styleInfo?.spec?h:photo.roof(h.stepped?h:other.enrich(h))),inside).filter(offTrack);
         roadEnd?.(7);
         sites=parts.flatMap(p=>p.sites);
         if(frame.home&&k===churchCell)sites.push(churchSite);
@@ -2181,6 +2219,12 @@ export function streets(scene,ground,inside,build,refresh,frame){
           if(furniture)art.placeFurniture(paths,sites,furniture,houses,inside,treeFits,surface);
           baseCandidates=reuse?previous.baseCandidates:photo.plant(k,cell,parts.flatMap(p=>p.trees),houses,rails.length?paths.concat(rails):paths,plantable);
           candidates=mergePlanting(baseCandidates,details.planting.get(k));
+          // Store inferred stems with the block. Late mask checks compare
+          // candidates by identity to avoid rebaking an unchanged grove.
+          if(!frame.home){
+            const [px,pz]=plotCenter();
+            if(Math.abs(px)<14000&&Math.abs(pz)<14000)candidates=pumaTrees(frame,k,cell,candidates);
+          }
           // Road furniture is placed after house clearance. Keep its
           // anchors outside the same passenger corridor as the planting.
           if(traffic.caltrain)sites=sites.filter(p=>!Number.isFinite(p.x+p.z)||
@@ -2402,14 +2446,29 @@ export function streets(scene,ground,inside,build,refresh,frame){
       if(!layer||layer.revision!==revision){
         let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
         const houses=[],seen=new Set();
-        for(const b of block.houses){
-          if(b.hidden||b.planOnly||!b.rim?.[0]?.length||seen.has(b.rim[0])||frame.surveyCovers?.(b))continue;
-          seen.add(b.rim[0]);
+        function include(b){
           houses.push(b);
           for(const ring of b.rim)for(const [u,v] of ring){
             if(u<left)left=u;if(u>right)right=u;
             if(v<top)top=v;if(v>bottom)bottom=v;
           }
+        }
+        for(const b of block.houses){
+          if(b.hidden||b.planOnly||!b.rim?.[0]?.length||seen.has(b.rim[0])||frame.surveyCovers?.(b))continue;
+          seen.add(b.rim[0]);
+          include(b);
+        }
+        // Black Star Square. The Arch has its own art contour. The eight
+        // open stands replace masked shells and share the Arch's single pin.
+        for(const site of block.sites){
+          if(!site.stand||site.id!=='savanna-169866122')continue;
+          const {way,width,depth,yaw}=site.stand;
+          if(seen.has(way))continue;
+          seen.add(way);
+          const c=Math.cos(yaw),s=Math.sin(yaw),w=width/2,d=depth/2;
+          const roof=[[-w,-d],[w,-d],[w,d],[-w,d]].map(([u,v])=>
+            [site.x+u*c+v*s,site.z+v*c-u*s]);
+          include({rim:[roof]});
         }
         layer=block.mapOutlines={revision,houses,left,top,right,bottom};
       }
@@ -2517,7 +2576,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
     }
     return best;
   }
-  function features(){return details.features.concat(...[...tiles.values()].map(t=>t.data?.features||[]))}
+  function features(){return mountainFeatures(frame).concat(details.features,...[...tiles.values()].map(t=>t.data?.features||[]))}
   function artPoints(){
     const out=[];
     for(const {group,anchors} of artBlocks.values()){
@@ -2764,6 +2823,12 @@ export function streets(scene,ground,inside,build,refresh,frame){
   }
   const api={
     get belowSurface(){return belowSurface},
+    winter,
+    seasonsChanged(trails=false){
+      maskVersion++;coverVersion++;
+      if(trails){treeVersion++;dirty=true}
+      refresh();
+    },
     tunnelMove,passageFloor,get inPassage(){return !!passage},
     leavePassage(){passage=null},
     landingReady(x,z,rev){

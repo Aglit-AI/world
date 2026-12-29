@@ -1132,7 +1132,7 @@ function nodeWest(west,root,positions,colors,{batch,block,quad,oval,lamp,tri},co
   // and x+z lines as roadSurface and terrain.height, keeping the UVs.
   // Grid phase comes from district coordinates, never the floating origin.
   const lift=.087;
-  let paving,phaseX,phaseZ,ends;
+  let paving,phaseX,phaseZ,ends,padEnds;
   function layout(dx,dz){
     const xyz=[],rgb=[],uv=[],tint=new T.Color();
     ends=[0];
@@ -1147,8 +1147,30 @@ function nodeWest(west,root,positions,colors,{batch,block,quad,oval,lamp,tri},co
       }
     }
     const flat=()=>0;
+    // The side approach is surfaced in small grey setts, unlike
+    // the pale long slabs of the walking strip. DSC_0663-1 and IMG_7698.
+    // Use the same faces and grade. No second plane across the threshold.
     for(let i=0;i<rows.length-1;i++){
+      const turn=rows[i]>=-75&&rows[i+1]<=-61.2;
       for(let k=0;k<bands.length-1;k++){
+        if(turn&&k>=bands.length-3){
+          // Recess of the roadside tree at (-65.15,8.98). Split
+          // the setts around the soil square rather than hiding a decal
+          // under the trunk or laying another plane on top.
+          const tx=-65.15,td=8.98-axisZ(tx);
+          const cuts=(a,b,c)=>[a,...[-.39,-.33,.33,.39].map(t=>c+t).filter(t=>t>a&&t<b),b];
+          const xs=cuts(rows[i],rows[i+1],tx),ds=cuts(bands[k],bands[k+1],td);
+          for(let j=1;j<xs.length;j++)for(let m=1;m<ds.length;m++){
+            const a=xs[j-1],b=xs[j],l=ds[m-1],r=ds[m];
+            const radius=Math.max(Math.abs((a+b)/2-tx),Math.abs((l+r)/2-td));
+            const sett=(x,d)=>[x+dx,0,axisZ(x)+d+dz,
+              radius<.39 ? .5+x-tx:(x+71.57)/.122,radius<.39 ? .5+d-td:(d-3)/.112];
+            const tone=radius<.33?0x544738:radius<.39?0x716e66:
+              [0xaca79f,0xa5a39f,0xb0ada8,0xa9a49f][(i+3*k)%4];
+            pave([sett(a,l),sett(a,r),sett(b,r),sett(b,l)],0,tone,flat,face);
+          }
+          continue;
+        }
         const edge=k===0||k===bands.length-2;
         const color=edge?0x898580:[0xbdb9b0,0xc4bfb6,0xb8b4ac,0xcac6bd][(i*17+k*k+3*k)%4];
         pave([point(i,k),point(i,k+1),point(i+1,k+1),point(i+1,k)],0,color,flat,face);
@@ -1158,20 +1180,28 @@ function nodeWest(west,root,positions,colors,{batch,block,quad,oval,lamp,tri},co
     // Join the exact south edge, including the slight grade across
     // the shoulder. Split the apron on the same DEM diagonals. Keep
     // asphalt UVs within the aggregate, avoiding dressed stone seams.
-    function strip(l,r,a,b,t,join=false){
+    function strip(l,r,a,b,t){
       const pt=(x,z,u,v)=>[x+dx,0,z+dz,u,v];
-      const near=x=>join?axisZ(x)+5.06:a;
-      pave([pt(l,near(l),.04,.04),pt(l,b,.04,.96),pt(r,b,.96,.96),
-        pt(r,near(r),.96,.04)],0,t,flat,face);
+      pave([pt(l,a,.04,.04),pt(l,b,.04,.96),pt(r,b,.96,.96),
+        pt(r,a,.96,.04)],0,t,flat,face);
     }
+    padEnds=[xyz.length/3];
     for(const [l,r,a,b] of cyclePads){
-      if(a<11)strip(l,r,a,11.34,0xb2aea6,true);
+      if(a<11){
+        // Continue the setts up to a narrow dressed stone sill.
+        const pt=(x,z)=>[x+dx,0,z+dz,(x+71.57)/.122,(z-axisZ(x)-3)/.112];
+        pave([pt(l,axisZ(l)+5.06),pt(l,10.99),pt(r,10.99),pt(r,axisZ(r)+5.06)],
+          0,0xa9a49f,flat,face);
+        strip(l,r,10.99,11.34,0xbcb9b1);
+      }
       const start=Math.max(a,11.34),n=Math.ceil(b-start);
       const cuts=a<11?[l,(l+r)/2,r]:[l,-74.82,-74.76,-73.88,-73.82,-72.99,-72.93,-72.11,-72.05,-71,-70,-69,r];
       const cols=cuts.length-1;
       for(let i=0;i<cols;i++)for(let j=0;j<n;j++)
         strip(cuts[i],cuts[i+1],start+(b-start)*j/n,start+(b-start)*(j+1)/n,
-          cuts[i+1]-cuts[i]<.07&&j>=n-2?0xd8d6ce:(i+j)%2?0x615f60:0x636161);
+          cuts[i+1]-cuts[i]<.07&&j>=n-2?0xd8d6ce:
+            j>=n-2&&a>=11?((i%3===0)?0x9e9b97:0xa6a39e):[0x535459,0x58595c,0x56575b][(i+2*j)%3]);
+      padEnds.push(xyz.length/3);
     }
     if(!paving){
       paving=batch('omote-flagstones',xyz,rgb);
@@ -1227,11 +1257,19 @@ function nodeWest(west,root,positions,colors,{batch,block,quad,oval,lamp,tri},co
           return base+grade(u,Math.max(v-5.06,Math.min(v+5.06,z-oz)));
         }});
     }
-    for(let i=ends.at(-1);i<p.count;i++)p.setY(i,grade(p.getX(i),p.getZ(i)));
-    for(const [l,r,a,b] of cyclePads){
-      const floor=(x,z)=>grade(Math.max(l,Math.min(r,x)),Math.max(a,Math.min(b,z)));
-      const corners=[floor(l,a),floor(l,b),floor(r,a),floor(r,b)];
-      hit((l+r)/2,(a+b)/2,r-l,b-a,0,Math.min(...corners)-.2,Math.max(...corners)+.1,
+    // One open ground level. Keep the whole cut surface in the
+    // broad phase, including extrema inside an aisle or parking pad.
+    for(const [n,[l,r,a,b]] of cyclePads.entries()){
+      let lo=Infinity,hi=-Infinity;
+      for(let i=padEnds[n];i<padEnds[n+1];i++){
+        const y=grade(p.getX(i),p.getZ(i));
+        p.setY(i,y);lo=Math.min(lo,y);hi=Math.max(hi,y);
+      }
+      const floor=(x,z)=>{
+        const u=Math.max(l,Math.min(r,x));
+        return grade(u,Math.max(n===0?axisZ(u)+5.06:a,Math.min(b,z)));
+      };
+      hit((l+r)/2,(a+b)/2,r-l,b-a,0,lo-.2,hi,
         {stair:true,sampleTop(x,z){return base+floor(x-ox,z-oz)}});
     }
     let first=0;

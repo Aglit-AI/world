@@ -16,12 +16,13 @@ export function mappedTreeKind(t){
 
 // district.js passes the fourth field to both clearance and drawing.
 // Keep plain species strings for unmeasured points and vector tiles.
-function specimen(kind,t,hedge=false){
+export function specimen(kind,t,hedge=false){
   const m=String(t.height??'').trim().match(/^(\d+(?:[.,]\d+)?)\s*(m|ft|feet|'|′)?$/i);
   const h=m&&Number(m[1].replace(',','.'))*(m[2]&&!/^m$/i.test(m[2])?.3048:1);
   const height=h>=.2&&h<=(kind==='shrub'?12:120)?h:undefined;
   const label=mappedName(t);
-  return hedge||height||label?{kind,height,hedge,label}:kind;
+  const evergreen=t.leaf_cycle==='evergreen'||t.evergreen===true||t.type==='evergreen';
+  return hedge||height||label||evergreen?{kind,height,hedge,label,evergreen}:kind;
 }
 const species=value=>value?.kind??value;
 
@@ -97,7 +98,7 @@ export function plantingIndex(){
       const old=cells.get(k);
       if(old?.length===rows.length&&rows.every(([u,v,,plant],i)=>{
         const [a,b,,prior]=old[i];
-        return a===u&&b===v&&species(prior)===species(plant)&&prior?.height===plant?.height&&prior?.hedge===plant?.hedge&&prior?.label===plant?.label;
+        return a===u&&b===v&&species(prior)===species(plant)&&prior?.height===plant?.height&&prior?.hedge===plant?.hedge&&prior?.label===plant?.label&&prior?.evergreen===plant?.evergreen;
       }))next.set(k,old);
     }
     cells=next;
@@ -121,7 +122,8 @@ export function mergePlanting(base,rows){
       const keep=prior&&(kind==='tree_round_a'||kind==='needleleaf'&&prior==='pine_b'||
         kind==='palm'&&prior!=='tree_round_a'||!['tree_round_a','needleleaf','palm'].includes(prior));
       if(!keep)out[i]=row;
-      else if(plant.height||plant.hedge||plant.label)out[i]=[x,z,'mapped',{...plant,kind:prior,label:plant.label||out[i][3]?.label}];
+      else if(plant.height||plant.hedge||plant.label||plant.evergreen)
+        out[i]=[x,z,'mapped',{...plant,kind:prior,label:plant.label||out[i][3]?.label,evergreen:plant.evergreen||out[i][3]?.evergreen}];
     }
   }
   return out;

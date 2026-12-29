@@ -16,14 +16,30 @@ import {DIALOGUES} from '../data.js';
 // Lazy campus landmark groups supply their own display and inspection points.
 const campusArt=new Map();
 let campusRevision=0;
-export function registerCampusArt(group,id,points){
-  campusArt.set(id,points.map(([x,z,radius,viewBase])=>({...handmade,id,x,z,radius,group,viewBase})));
+export function registerCampusArt(group,id,points,owner=null){
+  campusArt.set(id,points.map(([x,z,radius,viewBase])=>({...handmade,id,x,z,radius,group,viewBase,owner})));
   campusRevision++;
   group.addEventListener('removed',()=>{
     if(campusArt.get(id)?.[0]?.group===group){campusArt.delete(id);campusRevision++}
   });
 }
+import {summitWorks} from './summitSites.js';
 export const artworks={
+  ...summitWorks,
+  'everest-ochre':{
+    name:'Above the Clouds',place:'Mount Everest',type:'sculpture',credits:[],
+    hint:'Look for an ochre hood on the snowy ridge.',
+    fact:'Snow softens the outline of an ochre jacket. This fictional figure honours climbers who died on Everest.',
+    center:[27.98510,86.92521],view:[27.98507,86.92521],pitch:-.18,
+    pose:[[.35,1.95,2.45],[0,.31,0],46],trainingEligible:false
+  },
+  'everest-pack':{
+    name:'The Last Pack',place:'Mount Everest',type:'sculpture',credits:[],
+    hint:'Look for a pack above a red jacket near the South Col.',
+    fact:'A pack rises above the snow. This fictional memorial recalls those who never returned from Everest.',
+    center:[27.97818,86.92962],view:[27.97815,86.92962],pitch:-.18,
+    pose:[[-.65,2.1,2.36],[0,.31,0],46],trainingEligible:false
+  },
   'seoul-geunjeongjeon-dapdo':{
     name:'Phoenix Relief at Geunjeongjeon',place:'Gyeongbokgung Palace, Seoul',type:'relief',
     material:'Carved stone',credits:[],
@@ -295,7 +311,12 @@ export function artGuide(origin,frame,roads,seals,ground){
     if(dapdoStation&&artworks[dapdoStation.id])points.push({...dapdoStation,...handmade});
     foxStation=frame.romonFoxes;
     if(foxStation&&artworks[foxStation.id])points.push({...foxStation,...handmade});
-    if(home)for(const group of campusArt.values())for(const point of group){
+    for(const group of campusArt.values())for(const point of group){
+      if(point.owner){
+        if(point.owner===frame)points.push(point);
+        continue;
+      }
+      if(!home)continue;
       const work=artworks[point.id];
       // Offer the same action at the pedestrian overlook as at the base.
       if(work?.view&&group.length===1){
