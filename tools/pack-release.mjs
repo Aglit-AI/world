@@ -27,7 +27,20 @@ const settings = { origin, frame, preview: args.includes('--preview'), forwarded
 try { visitorOf(settings); } catch { console.error('--edge-key-hash needs --forwarded and the SHA-256 of the key: 64 hex digits in lower case.'); process.exit(1); }
 loginOf(settings, 'given when it runs');                        // the same test as at the start: settings that do not fit are not packed
 await mkdir(out);                                              // refuses a folder that already exists
-const keep = (src) => { const b = path.basename(src); return !b.startsWith('.') && !b.startsWith('_') && !/\.env(?:\.|$)/i.test(b) && b !== 'tools' && !/\.(md|log|map)$/.test(b) && b !== 'check.mjs'; };
+// Dev retains earlier atlas revisions for open maps. Public tabs already
+// have their own immutable client prefix, including the previous atlas.
+const art = path.resolve(root, 'assets/art-index');
+let activeArt;
+if (settings.public && settings.environment === 'production' && !settings.preview) {
+  const { folder, revision } = JSON.parse(await readFile(path.join(art, 'directory.json'), 'utf8'));
+  if (!/^rev-[a-f0-9]{16}\/$/.test(folder) || folder !== 'rev-' + revision + '/') throw Error('Invalid atlas revision');
+  activeArt = folder.slice(0, -1);
+  if (!(await lstat(path.join(art, activeArt))).isDirectory()) throw Error('Missing atlas revision');
+}
+const keep = (src) => {
+  const b = path.basename(src);
+  if (activeArt && path.dirname(path.resolve(src)) === art && /^rev-[a-f0-9]{16}$/.test(b)) return b === activeArt;
+  return !b.startsWith('.') && !b.startsWith('_') && !/\.env(?:\.|$)/i.test(b) && b !== 'tools' && !/\.(md|log|map)$/.test(b) && b !== 'check.mjs'; };
 for (const part of ['index.html', 'src', 'assets', 'server']) await cp(path.join(root, part), path.join(out, part), { recursive: true, filter: keep, mode: constants.COPYFILE_FICLONE });
 if (settings.public && settings.environment === 'production' && !settings.preview) {
   const catalog = await runtimeAssets(out);
