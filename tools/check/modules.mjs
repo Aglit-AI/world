@@ -61,12 +61,12 @@ function importMap(html) {
  * others are still looked up when imported); the page is checked when index.html is among the files.
  */
 export function checkFiles(files, { scope = (f) => f.startsWith('src/') && !f.startsWith('src/anime/tools/') } = {}) {
-  const out = [], add = (file, line, msg) => out.push({ file, line, msg, key: file + ' | ' + msg });
+  const out = [], add = (file, line, msg, dependency) => out.push({ file, line, msg, dependency, key: file + ' | ' + msg });
   const text = (f) => { const t = files.get(f); return t === undefined ? undefined : String(t); };
   const html = text('index.html'), mapped = importMap(html);
   if (html !== undefined) {
     if (mapped === null) add('index.html', 0, 'the import map is not valid JSON');
-    for (const m of html.matchAll(/\b(?:src|href)=["']((?:\.\/)?src\/[^"'?#]+)/g)) { const f = m[1].replace(/^\.\//, ''); if (!files.has(f)) add('index.html', lineAt(html, m.index), 'refers to ' + f + ', which does not exist'); }
+    for (const m of html.matchAll(/\b(?:src|href)=["']((?:\.\/)?src\/[^"'?#]+)/g)) { const f = m[1].replace(/^\.\//, ''); if (!files.has(f)) add('index.html', lineAt(html, m.index), 'refers to ' + f + ', which does not exist', f); }
   }
   const resolve = (from, spec) => {
     if (/^(?:https?:|data:|blob:|node:)/.test(spec)) return { skip: true };
@@ -91,13 +91,13 @@ export function checkFiles(files, { scope = (f) => f.startsWith('src/') && !f.st
     if (info.syntax) add(file, info.syntax.line, 'does not parse: ' + info.syntax.msg);
     for (const im of [...info.imports, ...info.stars]) {
       const r = resolve(file, im.spec); if (r.skip) continue;
-      if (r.bad) { add(file, im.line, r.bad); continue; }
-      if (!files.has(r.file)) { add(file, im.line, 'imports ' + im.spec + ', which does not exist'); continue; }
+      if (r.bad) { add(file, im.line, r.bad, 'index.html'); continue; }
+      if (!files.has(r.file)) { add(file, im.line, 'imports ' + im.spec + ', which does not exist', r.file); continue; }
       if (!/\.m?js$/.test(r.file) || !im.names || !im.names.length) continue;
       const have = exportsOf(r.file);
-      for (const n of im.names) if (!have.has(n) && !(n !== 'default' && roughly(r.file, n))) add(file, im.line, 'imports "' + n + '" from ' + im.spec + ', which does not export it');
+      for (const n of im.names) if (!have.has(n) && !(n !== 'default' && roughly(r.file, n))) add(file, im.line, 'imports "' + n + '" from ' + im.spec + ', which does not export it', r.file);
     }
-    for (const d of info.dynamic) { const r = resolve(file, d.spec); if (r.file && !files.has(r.file)) add(file, d.line, 'loads ' + d.spec + ' later, which does not exist'); }
+    for (const d of info.dynamic) { const r = resolve(file, d.spec); if (r.file && !files.has(r.file)) add(file, d.line, 'loads ' + d.spec + ' later, which does not exist', r.file); }
   }
   return out;
 }

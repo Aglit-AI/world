@@ -1,7 +1,7 @@
 // Keeps whole, checked versions of the game for the Dev server, so a page never gets half-saved files or files that do not match.
 //  * It looks at index.html and src/ every second. Once nothing has changed for a few seconds it reads every file, checks that they
 //    fit together (modules.mjs) and only then switches to them, all at once. Until then the last good version is served.
-//  * A new problem holds the newest files back and says which file and why (log() and status()). A problem the served version
+//  * A new problem holds the affected edits back and says which file and why (log() and status()). A problem the served version
 //    already had does not hold anything back, so one old fault cannot stop everyone else's work.
 //  * Each version has an address of its own (/v/<id>/src/...). A page loads its modules from the version it started with, so a page
 //    that is already open keeps getting matching files, also for parts it loads later. Reloading gets the newest good version.
@@ -40,27 +40,72 @@ export function createVersions({ root, quietMs = 3000, keep = 80, inUseMs = 6 * 
   const sign = (l) => l.map((f) => f.join(':')).join('\n');
 
   function build(l, sig) {
-    const before = current && versions.get(current), files = new Map();
+    let before = current && versions.get(current), files = new Map();
     for (const [rel] of l) {
       let buf; try { buf = readFileSync(path.join(root, ...rel.split('/'))); } catch { return 'moving'; }
       const h = hash(buf), old = before && before.files.get(rel);
       files.set(rel, old && old.hash === h ? old : { buf, hash: h, type: TYPES[path.extname(rel).toLowerCase()] || 'application/octet-stream' });
     }
     if (sign(list()) !== sig) return 'moving';                         // something was saved while we read: wait for quiet again
-    const texts = new Map(); for (const [rel, f] of files) texts.set(rel, TEXT.test(rel) ? f.buf.toString('utf8') : '');   // others only need to be there
-    includeVendorModules(root, texts);
-    const problems = checkFiles(texts); if (!texts.has('index.html')) problems.unshift({ file: 'index.html', line: 0, msg: 'index.html is missing', key: 'index.html | missing' });
-    const known = new Set(before ? before.problems.map((p) => p.key) : []);
-    const fresh = before ? problems.filter((p) => !known.has(p.key)) : [];
-    const changed = [...files.keys()].filter((r) => !before || !before.files.has(r) || before.files.get(r).hash !== files.get(r).hash);
-    const removed = before ? [...before.files.keys()].filter((r) => !files.has(r)) : [];
-    if (fresh.length) {
-      const was = held && held.problems.map((p) => p.key).join('\n'), now = fresh.map((p) => p.key).join('\n');
-      held = { since: held && was === now ? held.since : Date.now(), problems: fresh, changed: [...changed, ...removed.map((r) => r + ' (removed)')] };
-      if (was !== now) for (const p of fresh) say('HELD BACK, still serving ' + current + ': ' + p.file + (p.line ? ':' + p.line : '') + ' ' + p.msg);
-      return 'held';
+    function inspect(candidate) {
+      const texts = new Map();
+      for (const [rel,f] of candidate) texts.set(rel, TEXT.test(rel) ? f.buf.toString('utf8') : '');
+      includeVendorModules(root, texts);
+      const issues = checkFiles(texts);
+      if (!texts.has('index.html')) issues.unshift({ file:'index.html', line:0, msg:'index.html is missing', key:'index.html | missing' });
+      return issues;
     }
-    if (held) say('the held-back files fit together again'); held = null;
+    let problems = inspect(files);
+    if (!before && problems.length && archive) {
+      const prior = archive.latest(files, rel => (rel === 'index.html' || rel.startsWith('src/')) && route('/'+rel));
+      if (prior) {
+        for (const [rel,f] of prior) f.type ??= TYPES[path.extname(rel).toLowerCase()] || 'application/octet-stream';
+        if (!inspect(prior).length) before = { files:prior, problems:[] };
+      }
+    }
+    const known = new Set(before ? before.problems.map(p => p.key) : []);
+    const rejected = new Set(), reasons = new Map();
+    // An unchanged importer can report a broken export or a deleted module.
+    // Restore the changed side, then recheck for dependent edits before serving.
+    if (before) {
+      const pending = new Set([...files.keys(), ...before.files.keys()]);
+      for (const rel of pending) if (files.get(rel)?.hash === before.files.get(rel)?.hash) pending.delete(rel);
+      for (let pass = 0; ; pass++) {
+        const fresh = problems.filter(p => !known.has(p.key));
+        if (!fresh.length) break;
+        const rollback = new Set();
+        for (const p of fresh) {
+          reasons.set(p.key,p);
+          const rel = pending.has(p.file) ? p.file : p.dependency;
+          if (pending.has(rel)) rollback.add(rel);
+        }
+        // Bound work on the server for long dependency chains or ambiguous re-exports.
+        if (!rollback.size || pass >= 6) {
+          for (const rel of pending) rejected.add(rel);
+          files = new Map(before.files);
+          problems = before.problems;
+          break;
+        }
+        for (const rel of rollback) {
+          pending.delete(rel);
+          rejected.add(rel);
+          if (before.files.has(rel)) files.set(rel,before.files.get(rel));
+          else files.delete(rel);
+        }
+        problems = inspect(files);
+      }
+    }
+    if (rejected.size) {
+      files = new Map([...files].sort(([a],[b]) => a < b ? -1 : a > b ? 1 : 0));
+      const same = held && held.problems.map(p => p.key).join('\n') === [...reasons.keys()].join('\n');
+      held = { since:same ? held.since : Date.now(), problems:[...reasons.values()], changed:[...rejected] };
+      if (!same) for (const p of held.problems) say('HELD BACK: ' + p.file + (p.line ? ':' + p.line : '') + ' ' + p.msg);
+    } else if (held) {
+      say('the held-back files fit together again');
+      held = null;
+    }
+    const changed = [...files.keys()].filter(r => !before || before.files.get(r)?.hash !== files.get(r).hash);
+    const removed = before ? [...before.files.keys()].filter(r => !files.has(r)) : [];
     const id = hash([...files].map(([r, f]) => r + ' ' + f.hash).join('\n')).slice(0, 10);
     if (id === current) return 'same';
     versions.set(id, { id, at: Date.now(), files, problems, used: Date.now() });

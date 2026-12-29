@@ -81,5 +81,24 @@ export function revisionCache(folder, hash, log) {
       if (record.index.get(rel) === digest && Date.now()-record.at < maxAge) return read(id,rel);
     }
   }
-  return {read,remember,readDigest};
+  // Recover a complete opened revision after a supervised restart. Reuse
+  // matching live buffers and verify every other digest before use.
+  function latest(live, allowed) {
+    let ids;
+    try { ids = readdirSync(folder).filter(name => manifest.test(name)).map(name => name.slice(0,10)); }
+    catch { return; }
+    const records = ids.map(id => [id,lookup(id)]).filter(([,r]) => r)
+      .sort((a,b) => b[1].at - a[1].at);
+    for (const [id,record] of records) {
+      const files = new Map();
+      for (const rel of record.index.keys()) {
+        if (!allowed(rel)) break;
+        const item = read(id,rel,live.get(rel));
+        if (!item) break;
+        files.set(rel,item);
+      }
+      if (files.size === record.index.size && files.has('index.html')) return files;
+    }
+  }
+  return {read,remember,readDigest,latest};
 }
