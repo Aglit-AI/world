@@ -28,13 +28,13 @@ export function surface(G,observer,signal){
   const relative=new T.Vector3(),drift=new T.Vector3();
   const rig=new T.Group(),northUp=new T.Vector3(0,1,0),actors=new T.Group();
   const frame=new T.Quaternion(),start=new T.Vector3();
-  let settle=0,mountHeading=null;
+  let cadence=1,walkRate=0,settle=0,mountHeading=null;
   // The foreground belongs to the same player throughout a flight.
   function clear(){
     rig.removeFromParent();rig.clear();actors.clear();settle=0;mountHeading=null;
     deck?.dispose();deck=null;arcs?.dispose();arcs=null;
     patch?.dispose();patch=walk=body=mesh=null;walking=aim=false;
-    h=Infinity;hold=vertical=jump=0;groundedAt=null;
+    h=Infinity;walkRate=hold=vertical=jump=0;groundedAt=null;
   }
   function coordinates(){
     point.copy(up).applyQuaternion(tmp.copy(axes.quaternion).invert());
@@ -171,13 +171,18 @@ export function surface(G,observer,signal){
     const ride=G.player.ride;
     const liftOff=rocketLift(ride,it,h*1000);
     if(walking){
-      if(it.jump)vertical=2.2;
+      if(it.jump&&!jump)vertical=2.2;
       hold=ride?.space&&!ride.rocket&&it.jumpHeld?hold+dt:0;
       const g=gravity(b,(floor-b.radius)*1000+jump)||9.81;
-      jump=Math.max(0,jump+vertical*dt-.5*g*dt*dt);
-      vertical=jump?vertical-g*dt:0;
+      // Dynamic similarity (v²/gL) at fixed stride length. Preserve vehicle
+      // handling and bound the game pace on asteroids and massive bodies.
+      cadence=ride?.space?1:clamp(Math.sqrt(g/9.80665),.12,1.5);
+      if(jump||vertical){
+        jump+=vertical*dt-.5*g*dt*dt;
+        vertical-=g*dt;
+      }
       if(liftOff||hold>.24){
-        walking=false;hold=vertical=jump=0;groundedAt=null;
+        walking=false;walkRate=hold=vertical=jump=0;groundedAt=null;
         velocity.copy(up).multiplyScalar(.004);
       }
     }
@@ -186,7 +191,19 @@ export function surface(G,observer,signal){
       state.free=false;
       input.setScalar(0);
       drift.set(it.moveX,0,-it.moveZ).clampLength(0,1).applyAxisAngle(point.set(0,1,0),yaw).applyQuaternion(basis);
-      relative.addScaledVector(drift,dt*.0045*speed).setLength(floor);
+      const pace=.0045*speed*cadence;
+      walkRate=drift.length()*pace;
+      relative.addScaledVector(drift,dt*pace).setLength(floor);
+      // A ballistic arc is relative to the launch radius, not the changing
+      // ground. Compare both points on the same loaded terrain revision.
+      if(jump||vertical){
+        const launchFloor=floor;
+        up.copy(relative).normalize();
+        coordinates();
+        const next=b.radius+patch.elevation(lat,lon)*.001;
+        jump=Math.max(0,jump+(launchFloor-next)*1000);
+        if(!jump)vertical=0;
+      }
       observer.copy(center).add(relative);
       velocity.setScalar(0);
       return;
@@ -295,7 +312,7 @@ export function surface(G,observer,signal){
         land.add(bear);bear.position.sub(offset);
         const alt=walking?jump:1000*h;
         walk(-offset.x,-offset.z,yaw,walking?it.moveZ:0,walking?it.moveX:0,dt,
-          bear,alt,vertical,riding,()=>renderer.render(scene,eye));
+          bear,alt,vertical,riding,cadence,()=>renderer.render(scene,eye));
       }else if(riding)rider(dt,()=>renderer.render(scene,eye));
       else renderer.render(scene,eye);
       return true;
@@ -305,6 +322,6 @@ export function surface(G,observer,signal){
     }
   }
   return {prepare,finish,draw,spawn,approach,resume,clear,get body(){return body;},get walking(){return walking;},
-    get site(){return groundedAt;},get height(){return h;},get up(){return up;},get floor(){return floor;},
+    get walkRate(){return walkRate;},get site(){return groundedAt;},get height(){return h;},get up(){return up;},get floor(){return floor;},
     get feature(){return arcs?.feature;},get axes(){return axes;},get anchored(){return aim;},get relative(){return relative;}};
 }

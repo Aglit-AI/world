@@ -21,7 +21,8 @@ import {neighbourhood,survey} from './systems.js';
 import {giants,fillDestinations} from './destinations.js';
 import * as T from 'three';
 import {t,number} from '../i18n.js';
-import {distanceKm,compactKm} from '../distance.js';
+import {elevationSources} from './elevationGrid.js';
+import {distanceKm,compactKm,shortDistance} from '../distance.js';
 import {chaseView,advance,flightMotion} from './vehicle.js';
 import {flightRider} from './walk.js';
 import {flightWake} from './wake.js';
@@ -665,7 +666,11 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
     const source=body.id==='Moon'?t('space.moonTemp','Estimated surface temperature · Sun angle · NASA Moon Facts'):
       body.id==='Sun'?'NASA · Photosphere':['Jupiter','Saturn','Uranus','Neptune'].includes(body.id)?
       'NASA · Mean at 1 bar':'NASA · Mean surface temperature';
-    const range=piloting||flight?(gap>=10000?compactKm(gap,2):distanceKm(Math.max(0,gap))):'';
+    // On foot clearance is always zero. Report signed terrain elevation
+    // relative to each data set’s datum, retaining clearance in flight.
+    const range=terrain.walking&&terrain.body===body&&elevationSources[body.id]?
+      shortDistance((terrain.floor-body.radius)*1000):
+      piloting||flight?(gap>=10000?compactKm(gap,2):distanceKm(Math.max(0,gap))):'';
     return {body,temp,source,range};
   }
   let lens=1,sonic=false,luminal=false;
@@ -946,7 +951,7 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
       }
       const place=!body?region():body.id==='Earth'?t('space.orbit','Orbit'):label(body);
       const detail=flight?rateText(flight.rate||0)+' · '+Math.round(flight.t*100)+'%':
-        piloting?(motion.free?(motion.orbit?t('space.boundOrbit','Orbit'):t('space.freeFall','Free fall'))+' · ':'')+rateText(motion.rate):busy||lastClock>performance.now()?ui.status.textContent:atlas.nearest();
+        terrain.walking?rateText(terrain.walkRate):piloting?(motion.free?(motion.orbit?t('space.boundOrbit','Orbit'):t('space.freeFall','Free fall'))+' · ':'')+rateText(motion.rate):busy||lastClock>performance.now()?ui.status.textContent:atlas.nearest();
       const context=range?range:flight?compactLy(observer.distanceTo(flight.end)):
         piloting&&!body?(observer.length()>.99*HORIZON?compactLy(observer.length())+' '+t('space.fromEarth','from Earth'):
           compactLy(observer.length())+' '+t('space.fromSun','from Sun')):place!==region()?region():'';

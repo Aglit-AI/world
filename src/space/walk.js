@@ -27,7 +27,7 @@ export function walker(site,unit){
     };
   }
   const shadow=shade(1.12,1.54),petShadow=shade(1.35,.94);
-  return (x,z,yaw,forward,right,dt,bear,altitude,vertical,riding,render)=>{
+  return (x,z,yaw,forward,right,dt,bear,altitude,vertical,riding,cadence,render)=>{
     shadow(x,z);petShadow(bear.position.x,bear.position.z,bear.visible&&!riding);
     const h=G.player.hum;
     if(!h)return render();
@@ -49,8 +49,8 @@ export function walker(site,unit){
       x-=Math.sin(facing)*.24*unit;
       z-=Math.cos(facing)*.24*unit;
     }
-    h.setAnim(riding?'ride':altitude>0?(vertical>0?'jump':'fall'):speed>1?'sprint':speed?'run':'idle');
-    if(dt)h.update(dt,Math.min(1,speed*.65));
+    h.setAnim(riding?'ride':altitude>0?(vertical>0?'jump':'fall'):speed&&G.intent.sprint?'sprint':speed?'run':'idle');
+    if(dt)h.update(dt*(speed&&!altitude&&!riding?cadence:1),Math.min(1,speed*.65));
     frame.position.set(x,riding?bear.position.y:site.userData.heightAt(x,z)+altitude*unit,z);
     frame.rotation.y=facing;
     drawHero(h,dt,render);
