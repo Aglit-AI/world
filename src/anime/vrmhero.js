@@ -257,6 +257,9 @@ function sampleGait(sk, cyc, run, sprint, T) {
   const m = sk.moves, W = sk.set.walk;
   if (run < 0.999) sample(m, W, (cyc + 0.03) * m.clips[W].dur, T);
   if (run > 0.001) { sample(m, 'jog', (cyc + 0.035) * m.clips.jog.dur, _t2); if (run < 0.999) mixPose(T, _t2, run); else copyPose(T, _t2); }
+  // Retain a little of the jog's relaxed reach even at top speed. The stride
+  // calibration below samples this same mix to keep foot travel in sync.
+  sprint *= 0.88;
   if (sprint > 0.001) { sample(m, 'sprint', (cyc + 0.055) * m.clips.sprint.dur, _t2); mixPose(T, _t2, sprint); }
 }
 /** Metres this body really covers per stride for a gait mix: the median backward speed of whichever sole is on the ground. */
@@ -292,9 +295,12 @@ function evaluate(sk, dt, move01) {
     } else { proc = true; carryPose(h, ch, T); T.stick = 1; hold = armed ? 1 : 0; air = a === 'charged' && wt === 'sword'; if (air) T.stick = 0; }
   } else if (a === 'walk' || a === 'run' || a === 'sprint') {
     // one stride clock (h.phase) drives all three gaits, so they blend without the feet crossing
-    const speed = move01 * C.SPRINT_SPEED || (a === 'walk' ? 1.4 : C.WALK_SPEED);
+    const speed = move01 * C.SPRINT_SPEED || (a === 'walk' ? 1.4 : a === 'sprint' ? C.SPRINT_SPEED : C.WALK_SPEED);
     const fresh = sk.gaitAge > 0.1, k = fresh ? 1 : 1 - Math.exp(-9 * dt);
-    sk.gRun = lerp(sk.gRun, smooth(1.7, 3.6, speed), k); sk.gSprint = lerp(sk.gSprint, a === 'sprint' ? 1 : 0, k); sk.gaitAge = 0;
+    sk.gRun = lerp(sk.gRun, smooth(1.7, 3.6, speed), k);
+    const drive = a === 'sprint' ? smooth(C.WALK_SPEED, C.SPRINT_SPEED, speed) : 0;
+    sk.gSprint = fresh ? drive : damp(sk.gSprint, drive, 18, dt);
+    sk.gaitAge = 0;
     sampleGait(sk, h.phase / TAU - 0.25, sk.gRun, sk.gSprint, T);
     const g = sk.gRun * 4, gi = Math.min(3, Math.floor(g));
     h.cycleM = lerp(lerp(sk.cycle[gi], sk.cycle[gi + 1], g - gi), sk.cycle[5], sk.gSprint) * (sk.stature || 1);
@@ -360,8 +366,13 @@ function updateSkin(sk, dt, move01) {
   if (sk.seq !== h.animSeq) {
     const was = sk.anim, atk = sk.wasAtk;
     sk.seq = h.animSeq; sk.anim = h.anim; sk.wasAtk = !!h.atk; sk.t = 0;
-    copyPose(sk.from, CALM[was] && (CALM[h.anim] || h.turnSteps) ? sk.plain : sk.out); sk.bt = 0;                      // what is laid on top (glances, gestures) goes on by itself: blending from it would count it twice
-    sk.bd = h.blendT === h.blendDur ? 0 : h.atk ? (atk ? 0.09 : 0.07) : h.anim === 'idle' ? (atk ? 0.34 : 0.24) : h.anim === 'fall' ? 0.28 : h.anim === 'hit' ? 0.05 : atk ? 0.2 : Math.max(0.1, h.blendDur);
+    // Both clips already blend on the live stride clock. Preserve any
+    // entry blend in progress instead of freezing a step on Shift changes.
+    const changingPace = (was === 'run' && h.anim === 'sprint') || (was === 'sprint' && h.anim === 'run');
+    if (!changingPace) {
+      copyPose(sk.from, CALM[was] && (CALM[h.anim] || h.turnSteps) ? sk.plain : sk.out); sk.bt = 0;                      // what is laid on top (glances, gestures) goes on by itself: blending from it would count it twice
+      sk.bd = h.blendT === h.blendDur ? 0 : h.atk ? (atk ? 0.09 : 0.07) : h.anim === 'idle' ? (atk ? 0.34 : 0.24) : h.anim === 'fall' ? 0.28 : h.anim === 'hit' ? 0.05 : atk ? 0.2 : Math.max(0.1, h.blendDur);
+    }
     if (h.anim === 'hit') sk.flash = 1;
     if (was === 'death' && h.anim === 'idle') sk.bd = 0.5;
   } else sk.t += dt * (h.atk ? 1 : h.animSpeed || 1);

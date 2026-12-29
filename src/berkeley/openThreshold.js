@@ -157,7 +157,10 @@ export function openThreshold(root,origin,venue,floor,windows,streets=null,prepa
     // The volume under the Glade spans several buildings. Only the
     // survey shell and terrain form Doe's opening. Nearby trees, animals,
     // and furnishings never need the library's cut or its shadow shader.
-    if(library&&!ground&&!grass&&!mesh.userData.districtShell)return;
+    // The tower's built north face and the terrain own the lobby cut.
+    // Wide paving batches, trees and moving birds overlap its bounds but
+    // must keep their normal materials as the paired leaves move.
+    if((library||venue.id==='cal-sather-north')&&!ground&&!grass&&!mesh.userData.districtShell)return;
     // A generated room occupies a bay in the district shell. Do not swap
     // materials on nearby cars, trees, signs or independently drawn art
     // just because their combined bounding spheres touch the storefront.
