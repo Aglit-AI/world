@@ -66,7 +66,7 @@ const counts={
 // calendar reading across rebuilds. No wall-clock formatting in the draw loop.
 export const trafficPeriod=()=>Math.floor(sceneTime()/900000);
 const clocks=new Map();
-function localTime(zone,period){
+export function localTime(zone,period){
   let entry=clocks.get(zone);
   if(entry?.period===period)return entry;
   if(!entry){
@@ -86,16 +86,16 @@ function localTime(zone,period){
 
 // Estimated amounts are deliberately separate from hourly observations.
 // Model passing traffic, not the number of vehicles registered in an area.
-function hourly(road,width,ux,uz,slot){
+function hourly(road,width,ux,uz,slot,regional){
   const {area,code}=road.region||{},row=counts[area];
   const {time,hour,day}=slot;
   const activity=weekly.all[day][hour]/100;
   if(road.freeway){
     if(code==='GB'&&day<5&&hour>=7&&hour<19)
       return britishCounts.motorway[hour-7].reduce((a,b)=>a+b,0);
-    return Math.max(1,Math.min(5,road.lanes||Math.round(width/3.6)))*390*activity;
+    return Math.max(1,Math.min(5,road.lanes||Math.round(width/3.6)))*390*activity*(1+.35*(regional-1));
   }
-  if(road.ramp)return 345*activity;
+  if(road.ramp)return 345*activity*(1+.35*(regional-1));
   if(area==='sf'&&width>=10&&day<5){
     // SFCTA 2025 CMP figures 4-27/28, totals across 29 midblocks.
     // Preserve the peak totals and distribute the off-peak remainder by
@@ -115,10 +115,10 @@ function hourly(road,width,ux,uz,slot){
     const direction=Math.abs(ux)>Math.abs(uz)?(ux>0?'E':'W'):(uz>0?'S':'N');
     return row[direction][hour];
   }
-  return (width>=13?860:width>=12?530:width>=10?360:width>=9?175:85)*activity;
+  return (width>=13?860:width>=12?530:width>=10?360:width>=9?175:85)*activity*regional;
 }
 
-export function trafficFlow(){
+export function trafficFlow(regional=1){
   const period=trafficPeriod(),profiles=new Map();
   return (road,width,ux,uz)=>{
     // Only NYC has individual cardinal observations. Reuse the same
@@ -129,7 +129,9 @@ export function trafficFlow(){
     if(!byDirection)profiles.set(road,byDirection=[]);
     if(!byDirection[index]){
       const slot=localTime(road.region?.zone||'UTC',period);
-      byDirection[index]={slot,count:hourly(road,width,ux,uz,slot)};
+      byDirection[index]={slot,// Keep public counts intact. Only unsurveyed estimates use density.
+        count:hourly(road,width,ux,uz,slot,regional),
+        original:regional===1?undefined:hourly(road,width,ux,uz,slot,1)};
     }
     return byDirection[index];
   };

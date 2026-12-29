@@ -1849,8 +1849,7 @@ dialog.angler button:last-child {background:transparent;color:#254254}
   position:absolute;width:max(92vmin,68vmax);aspect-ratio:1;z-index:-2;
   mask-image:radial-gradient(circle,#000 35%,transparent 70%);
 }
-.arrival-globe canvas,.arrival-tiles {position:absolute;inset:0;width:100%;height:100%;overflow:hidden}
-.arrival-tiles img {position:absolute;width:calc(50% + 1px);height:calc(50% + 1px);max-width:none}
+.arrival-globe canvas {position:absolute;inset:0;width:100%;height:100%;overflow:hidden}
 .arrival-cloud {
   position:absolute;left:-4%;top:-12%;width:56%;height:124%;z-index:-1;
   transform-origin:left center;opacity:.93;
@@ -1882,6 +1881,51 @@ dialog.angler button:last-child {background:transparent;color:#254254}
   .arrival-cloud {animation:arrival-drift 6s cubic-bezier(.2,.7,.25,1) both}
   .arrival-cloud.east {animation-duration:7s}
   .arrival-chart::after {animation:arrival-wave 2.4s ease-out infinite}
+}
+/* Keep the globe, neighbourhood and live minimap on the same centre. */
+.arrival-surface {background:radial-gradient(ellipse,#295477,#081528 76%)}
+.arrival-surface::before,.arrival-surface::after,.arrival-surface b {display:none}
+.arrival-surface strong {position:absolute;clip-path:inset(50%);width:1px;height:1px;padding:0;overflow:hidden}
+.arrival-surface .arrival-globe {
+  width:86vmin;border-radius:50%;overflow:hidden;mask-image:none;
+  box-shadow:0 0 0 2px #ffedbc99,0 0 7vmin #78dfff66;
+}
+.arrival-surface .arrival-orb {width:86vmin;height:86vmin}
+@media (prefers-reduced-motion:no-preference) {
+  .arrival-surface .arrival-globe {animation:arrival-focus 2.8s both}
+  .arrival-neighbourhood .arrival-globe canvas {animation:arrival-streets 2.8s both}
+  .arrival-surface.await-orbit .arrival-globe,
+  .arrival-neighbourhood.await-orbit .arrival-globe canvas {animation-play-state:paused}
+  .arrival-surface.from-orbit .arrival-globe {animation-name:arrival-focus-orbit}
+  .arrival-earth .arrival-orb {
+    animation:none;transform:scale(.9);transition:transform .72s ease-in-out,opacity .58s ease-in-out;
+  }
+  .arrival-earth.from-orbit .arrival-orb {animation:arrival-approach 1.6s ease-out both}
+  .arrival-earth.arrival-ready .arrival-orb {opacity:0;transform:scale(1.65)}
+  .arrival-earth.arrival-surface .arrival-globe {
+    animation:none;opacity:0;transform:scale(.84);
+    transition:opacity .52s ease-in-out,transform .85s ease-out;
+  }
+  .arrival-earth.arrival-ready .arrival-globe {opacity:1;transform:scale(1)}
+  .arrival-earth.arrival-neighbourhood .arrival-globe canvas {animation:none;transition:transform .94s cubic-bezier(.4,0,.22,1)}
+  .arrival-earth.arrival-ready.arrival-neighbourhood .arrival-globe canvas {transform:scale(3)}
+}
+@keyframes arrival-approach {
+  from {scale:.94}
+  to {scale:1.16}
+}
+@keyframes arrival-focus {
+  from {transform:scale(.72)}
+  to {transform:scale(1)}
+}
+@keyframes arrival-focus-orbit {
+  0%,36% {opacity:0;transform:scale(.42)}
+  62% {opacity:1}
+  100% {transform:scale(1);opacity:1}
+}
+@keyframes arrival-streets {
+  0%,40% {transform:scale(1)}
+  100% {transform:scale(3)}
 }
 @keyframes arrival-zoom {from {transform:scale(.68)} to {transform:scale(1.24)}}
 @keyframes arrival-descent {

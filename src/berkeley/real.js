@@ -26,6 +26,7 @@ import {students} from './students.js';
 import {residents} from './residents.js';
 import {starlight} from './starlight.js';
 import {landforms} from './landforms.js';
+import {everest} from './everest.js';
 import {arrivals} from './arrivals.js';
 import {neighborhood} from './neighborhood.js';
 import {campusAnchor,campusEntry,undergroundName} from './campusMap.js';
@@ -36,7 +37,7 @@ import {churchFootprint} from './livingWater.js';
 // Keep their map-only geometry separate from building IDs and collisions.
 const baseOutlines=[unionRim,eshlemanRim].map(r=>({rim:[r.map(([u,v])=>unionSite(u,v))]}));
 baseOutlines.push(churchFootprint);
-import {atlas,arrivalTiles,locationKey,savedPosition,galleries,popularViewAt} from './atlas.js';
+import {atlas,locationKey,savedPosition,galleries,popularViewAt} from './atlas.js';
 import {authored} from './search.js';
 import {sampleSites} from './samples.js';
 import {gladeStart} from './projection.js';
@@ -163,7 +164,7 @@ async function build(coordinates){
       if(map)return map;
     }
   }
-  const indoorFloor=(x,z,terrain=false)=>underground?.floor??interior.surface(x,z)??monumentSurface(x,z,terrain);
+  const indoorFloor=(x,z,terrain=false)=>underground?.floor??roads.passageFloor(x-origin.x,z-origin.z)??interior.surface(x,z)??monumentSurface(x,z,terrain);
   function leaveMall(){
     ++trip;mallPending=false;
     underground?.leave();
@@ -330,6 +331,7 @@ async function build(coordinates){
 
   const pets=campusPets(district.city,ground,district.lucas);
   const scenery=landforms(root,roads,ground);
+  const climbers=everest(root,frame,outer);
   const sky=starlight(root,frame,asset,G.three.renderer);
   const remote=coordinates&&Math.hypot(...frame.position(...coordinates))>2500;
   if(remote){
@@ -670,7 +672,7 @@ async function build(coordinates){
     clearPlant();
     unavailable.clear();
     if(G.sys.real===api)G.env.wetness=0;
-    reviewed.clear();visits.reset();parkLife.reset();wildlife.reset();residentsHere.reset(shift);scenery.reset();transport.reset(shift);locals.reset();roads.reset();outer.reset();api.climate.reset();
+    reviewed.clear();visits.reset();parkLife.reset();wildlife.reset();residentsHere.reset(shift);scenery.reset();climbers.reset();transport.reset(shift);locals.reset();roads.reset();outer.reset();api.climate.reset();
     if(shift)api.aircraft.rebase(shift.dx,shift.dz);
     else api.aircraft.reset();
     landing=null;
@@ -992,7 +994,7 @@ async function build(coordinates){
     G.sys.real=api;
     root.userData.eshlemanNight=district.lighting.night;
     campusCast.activate();
-    offSeal=on('player:teleport',()=>{clearFlock();waterTargets.clear();leaveSea();waterUntil=0;resetSeal()});
+    offSeal=on('player:teleport',()=>{roads.leavePassage();clearFlock();waterTargets.clear();leaveSea();waterUntil=0;resetSeal()});
     G.sys.climb.addSource(district.climb);
     TERRAIN.far={...far,
       heightAt(x,z){
@@ -1005,11 +1007,18 @@ async function build(coordinates){
       open:(x,z,pad)=>local(x,z)||far.open(x,z,pad),
       keep(x,z,o){if(!local(x,z))return far.keep(x,z,o);o.x=x;o.z=z;return o}
     };
-    G.sys.world={...base,get indoorCamera(){return interior.sheltered||interior.thresholdCamera},cameraLimit:interior.cameraLimit,resolveCircle(x,z,r,out={},feet,walking){
+    G.sys.world={...base,get indoorCamera(){return roads.inPassage||interior.sheltered||interior.thresholdCamera},cameraLimit:interior.cameraLimit,resolveCircle(x,z,r,out={},feet,walking){
       if(!local(x,z))return base.resolveCircle(x,z,r,out,feet);
       if(Number.isFinite(feet)){
         const p=G.player.pos;
         const from=feet===p.y+G.player.stepUp&&Math.hypot(p.x-x,p.z-z)<8?p:undefined;
+        if(from&&(roads.inPassage||walking&&G.player.grounded&&!G.player.deck&&!G.player.ride&&
+          !interior.sheltered&&underground?.floor===undefined)){
+          if(roads.tunnelMove(p.x-origin.x,p.z-origin.z,p.y-origin.y,x-origin.x,z-origin.z,r,out)){
+            out.x+=origin.x;out.z+=origin.z;
+            return out;
+          }
+        }
         if(from&&interior.resolveWalk(from,x,z,r,feet,out,walking))return out;
         if(from&&G.player.grounded)for(const visit of monumentVisits()){
           if(visit.resolveWalk?.(from,x,z,r,out))return out;
@@ -1180,7 +1189,8 @@ async function build(coordinates){
     for(const visit of monumentVisits())visit.update?.(avatar.x,avatar.z,avatar.y);
     const monument=monumentMap(),inMonument=api.inMonument=!!monument;
     if(inMonument)G.env.indoors=true;
-    const insideRoom=interior.update(x,z)||inMonument;
+    if(roads.inPassage)G.env.indoors=true;
+    const insideRoom=roads.inPassage||interior.update(x,z)||inMonument;
     if(interior.activeDoor)landing=null;
     root.visible=local(G.player.pos.x,G.player.pos.z);
     if(!root.visible){residentsHere.host(null);samples.reset();clearPlant();art.hide();return}
@@ -1286,6 +1296,7 @@ async function build(coordinates){
     wildlife.begin();
     if(altitude<55){
       detail("scenery",()=>scenery.follow(x,z,outer.revision));
+      climbers.follow(x,z);
       detail("local wildlife",()=>locals.follow(x,z));
       const squirrel=detail("campus wildlife",()=>district.wildlife(x,z,G.time.now,frame.home));
       const nearbyWildlife=squirrel&&(!locals.animal||
@@ -1406,7 +1417,7 @@ async function build(coordinates){
   let drawArtwork,loadingArtwork=false;
   function draw(ctx,w,h,ppm,yaw){
     const [x,z]=toLocal();
-    ctx.save();ctx.fillStyle='#a4c88a';ctx.fillRect(0,0,w,h);
+    ctx.save();ctx.fillStyle=roads.surface(x,z)==='snow'?'#d1e3ee':'#a4c88a';ctx.fillRect(0,0,w,h);
     ctx.translate(w/2,h/2);ctx.rotate(yaw);ctx.scale(ppm,ppm);ctx.translate(-x,-z);
     ctx.strokeStyle='#ffe4b2';ctx.fillStyle='#916467';
     const target=ctx;
@@ -1726,7 +1737,6 @@ async function build(coordinates){
   const api={
     rainRoofs:{near:district.climb.near,revision:roads.habitatVersion},
     stairFooting,stairCameraLimit,supportedWalk:interior.supportedWalk,
-    arrivalTiles,
     get arrivalCountry(){return visits.countryAt(...toLocal())},
     get arrivalName(){return landing?.name},
     get arrivalFromTitle(){return !!landing?.fromTitle},

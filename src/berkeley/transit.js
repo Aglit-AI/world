@@ -751,6 +751,7 @@ export function transit(frame,roads,origin,ground,blocked){
   }
   function follow(x,z){
     autos.service.rail=rail.bodies;
+    autos.service.walkTunnel=roads.inPassage;
     autos.service.walker=!seat&&!p.deck&&!p.ride&&p.grounded?{x,z,y:p.pos.y-origin.y}:null;
     if(carSeat)pinCar();
     else if(!seat){

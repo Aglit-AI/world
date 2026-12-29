@@ -1,3 +1,4 @@
+import {neighbors as monumentNeighbors,monumentPlan} from './monumentPlans.js';
 import {worldLabel} from '../submaps/circulation.js';
 import {emit} from '../core.js';
 import {reviewedPlaces,artistPlaces} from './tierZeroPlaces.js';
@@ -157,24 +158,6 @@ function streetTile(level,i,j){
   return img;
 }
 
-// Same street zoom and URLs as Maps. Keep the pin fixed at the exact
-// geographic centre, even when the player panned the atlas before travel.
-export function arrivalTiles(lat,lon){
-  const layer=document.createElement('div');
-  layer.className='arrival-tiles';
-  layer.setAttribute('aria-hidden','true');
-  const level=16,count=2**level;
-  const [x,y]=project(lat,lon).map(n=>n*count);
-  for(let i=Math.floor(x-1);i<x+1;i++)for(let j=Math.floor(y-1);j<y+1;j++){
-    if(j<0||j>=count)continue;
-    const img=streetTile(level,i,j);
-    img.style.left=(i-x+1)*50+'%';
-    img.style.top=(j-y+1)*50+'%';
-    img.onerror=()=>img.remove();
-    layer.append(img);
-  }
-  return layer;
-}
 function project(lat,lon){
   const a=Math.max(-85,Math.min(85,lat));
   return [(lon+180)/360,(1-Math.asinh(Math.tan(a*rad))/Math.PI)/2];
@@ -215,7 +198,38 @@ const wangResidence=authored.find(p=>p.siteId==='huzhou-qiusong');
 // Southeast public approach. Keep the full pair clear of the avatar.
 // Country and city queries use the same walk as Popular, not a centroid.
 const pyongyangQuery=key=>/^(north korea|dprk|pyongyang( north korea)?|north korea pyongyang|mansudae( grand monument)?|평양|만수대|조선민주주의인민공화국)$/.test(key);
+// Match the Dev-only visit loader in streets.js. Each camera is outdoors.
+// Use the same stop for Popular, Travel for me and landmark searches.
+const monumentWalks=typeof document!=='undefined'&&document.getElementById('dev-version')?[
+  ['athens',walk('athens-hephaisteion','Athens · Temple of Hephaestus',[37.97554835,23.721785],[37.975604,23.7214117],-.138),'hephaisteion theseion agora athens greece ναός ηφαίστου αθήνα'],
+  ['chichen-itza',walk('chichen-itza-castillo','Chichén Itzá · El Castillo',[20.68368,-88.56886],[20.6829916,-88.5686418],-.155),'kukulcan kukulkan temple of kukulcan yucatan pyramid mexico'],
+  ['delhi',walk('delhi-qutb-minar','Delhi · Qutb Minar',[28.5238056,77.1850791],[28.52441673,77.1854509],-.362),'qutub minar qutab new delhi india क़ुतुब मीनार'],
+]:[];
+const companionWalks=new Map();
+for(const [,stop] of monumentWalks){
+  const other=walk(...monumentNeighbors[stop.areaId]);
+  companionWalks.set(stop.areaId,other);
+  companionWalks.set(other.areaId,stop);
+}
+// Independently selectable stops beyond the city anchor. Keep each published
+// route ID stable when the list is shuffled or a neighboring site is added.
+const extraVisits=monumentWalks.length?[
+  ...monumentWalks.map(([,stop])=>{
+    const site=companionWalks.get(stop.areaId);
+    return {...site,name:stop.name.split(' · ')[0]+' · '+site.name};
+  }),
+  walk('delhi-quwwat','Delhi · Quwwat-ul-Islam',[28.524771,77.185205],[28.524741,77.184876],-.16),
+  walk('itza-tables','Chichén Itzá · Temple of the Great Tables',[20.683643,-88.56751],[20.683559,-88.567142],-.135),
+  walk('monteriggioni-assunta','Monteriggioni · Santa Maria Assunta',[43.389923,11.223438],[43.39005765,11.2235983],-.19),
+  walk('san-gimignano-collegiata','San Gimignano · Collegiata',[43.467738,11.043237],[43.4678131,11.04293975],-.21),
+  walk('san-gimignano-torre','San Gimignano · Torre Grossa',[43.467865,11.042957],[43.46763,11.042923],-.5)
+]:[];
+for(const [id,other] of [['delhi-quwwat','delhi-alai'],['itza-tables','itza-warriors'],['san-gimignano-collegiata','san-gimignano-torre'],['san-gimignano-torre','san-gimignano-collegiata'],['monteriggioni-assunta','san-gimignano-collegiata']]){
+  const stop=extraVisits.find(p=>p.areaId===other);
+  if(stop)companionWalks.set(id,stop);
+}
 const areaWalks=[
+  ...monumentWalks,
   ['pyongyang',mansudaeWalk],
   // North footway on the Day 1 side. Look south-southeast across the
   // two foreground domes. Keep the independent street-address search.
@@ -470,6 +484,7 @@ for(const [city,id,name,loc,look,pitch] of [
 // from the shuffled collection or affect the current Lucky deck.
 export function popularViewAt(loc){
   for(const stop of cityCenters.values())if(metres(stop.loc,loc)<.2)return stop;
+  for(const stop of extraVisits)if(metres(stop.loc,loc)<.2)return stop;
   if(metres(howard.loc,loc)<.2)return howard;
   for(const stop of recentWalks)if(metres(stop.loc,loc)<.2)return stop;
   return destinations.find(p=>p.view?.streetView&&metres(p.loc,loc)<.2)??null;
@@ -482,7 +497,7 @@ function popularOrder(){
   const take=keys=>keys.map(key=>cityCenters.get(key)).filter(Boolean);
   const pinned=take(popularPinsByCity),featured=take(showcaseCities);
   const reserved=new Set([...pinned,...featured]);
-  const others=[...cityCenters.values()].filter(stop=>!reserved.has(stop));
+  const others=[...cityCenters.values(),...extraVisits].filter(stop=>!reserved.has(stop));
   if(howard&&![...cityCenters.values()].some(p=>p.areaId===howard.areaId))others.push(howard);
   // Shuffle each pool once. Page turns reuse the same routes and cameras.
   for(const pool of [featured,others]){
@@ -1038,6 +1053,14 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     title.textContent=label;title.title=label;report.hidden=!label;
     travel.setAttribute('aria-label',t('map.to','Travel to {name}',{name:label}));
     trip.hidden=false;draw();showArea(item);
+    const neighbor=companionWalks.get(item.areaId);
+    if(neighbor){
+      pages.hidden=true;
+      status.textContent='';
+      const panel=monumentPlan(item,option(neighbor),()=>browse(true));
+      list.replaceChildren(panel);
+      list.scrollTop=0;$('.map-side').scrollTop=0;
+    }
     placeText(item,()=>{
       if(selected!==item||!view.isConnected||trip.hidden)return;
       const name=worldLabel(pinLabel(item));
@@ -1589,6 +1612,15 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     const approach=suggestions.find(p=>p.view?.streetView&&p.name.endsWith(' · Pyongyang · North Korea')&&
       fold(p.name.split(' · ')[0])===key);
     const starts=cityStart?[{...cityStart,key}]:approach?[{...approach,key}]:[];
+    if(!starts.length&&key.length>=3)for(const [,stop,aliases] of monumentWalks){
+      const label=fold(stop.name),index=label+' '+fold(aliases);
+      if((label.includes(key)||words.length>1||aliases.split(' ').includes(key))&&
+         words.every(w=>index.includes(w))&&!['mexico','india','temple','new'].includes(key))
+        starts.push({...stop,key});
+    }
+    if(key.length>=3)for(const other of extraVisits){
+      if(words.every(w=>fold(other.name).includes(w)))starts.push({...other,key});
+    }
     const candidates=[...starts,...listed,...indoor,...featured,...matches.filter(i=>i.entry||i.key===key),...suggestions,
       ...matches.filter(i=>!i.entry&&i.key!==key),...songMatches(key)];
     // A campus tower is both a named building and an artwork. Keep the

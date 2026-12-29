@@ -61,6 +61,7 @@ import * as taedongSail from './taedongSail.js';
 import * as youthOpenAir from './youthOpenAir.js';
 import * as paekHall from './paekHall.js';
 import * as samjiyonTheatre from './samjiyonTheatre.js';
+import * as southRest from './osm24560220b_13915_6259.js';
 import * as youthWalk from './youthParkWalk.js';
 import * as moranMetro from './osm24560220_13915_6259.js';
 import * as flags from './osm2394247112_13916_6259.js';
@@ -116,15 +117,16 @@ export function buildDistrict(root,coarse){
   const westSites=[ryugyongHotel,hwanggumbolMetro,pothongStore,pothongStadium,changgwangHotel,changgwangHealth];
   const southSites=[haebangsanHotel,taedonggangHotel,pyongyangShop,taedongWestBank];
   const eastBank=[jucheSouthBank,andaeriQuay,taedongDiplomaticClub,jucheApartments,taedongSail];
-  const innerSites=[youthWalk,moranMetro,flags,partyFounding,goldLane,rungraRollerPark,youthOpenAir,paekHall,samjiyonTheatre,tongamGate];
+  const innerSites=[southRest,youthWalk,moranMetro,flags,partyFounding,goldLane,rungraRollerPark,youthOpenAir,paekHall,samjiyonTheatre,tongamGate];
   const modules=[...innerSites,...eastBank,...southSites,...westSites,warMuseum,puebloQuay,culturePalace,ryugyongArena,konsolMetro,pothongIce,friendshipTower,kaesonPark,kaesonMetro,moranStadium,pubyokPavilion,hyonmuGate,juchePark,ryugyongHealth,jucheTower,okryuBank,flowerExhibition,eastPyongyangTheatre,squareTribune,historyMuseum,koreanArtMuseum,squareSouth,squareNorth,kaesonArch,taedongmunPark,pothongGate,studyHouse,ryongwangWalk,taedongGate,ulmilPavilion,mansudaeArtTheatre,mansudaeFountains,pond,west,lookout,lotus,sunginHalls,{...sinwonPark,probes:[[-742,-64],[-715,-52],[-697,-24],[-721,40]]},taedongCinema,aeryonPavilion,gate,theatre,people,store,liberation,riverside,pavilion,fountains];
   const active=new Map(),rings=[],bounds=[];
   return {rings,
     follow(e,n){
+      active.get(southRest)?.follow(e,n);
       active.get(goldLane)?.follow(e,n);
       active.get(riverside)?.follow?.(e,n);
     },
-    mapAt(e,n,h){return active.get(goldLane)?.mapAt?.(e,n,h)},
+    mapAt(e,n,h){return active.get(southRest)?.mapAt(e,n,h)??active.get(goldLane)?.mapAt?.(e,n,h)},
     // Retain an extra band behind the walker. A stop at the load edge
     // must not repeatedly discard and rebuild the street and map.
     select(e,n,retire){

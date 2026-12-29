@@ -231,6 +231,77 @@ export function palette(b,style,seed=b.seed){
   return look;
 }
 
+// Unknown use is eligible only for a substantial generic tower. Never
+// promote an estimate to a building tag, visit, address or navigable floor.
+export function officePattern(b){
+  if(b.height<14||b.size<260||b.lift||b.part||b.tiered||b.stepped||b.model||
+     b.authored||b.edited||b.protected||b.profile||b.styleInfo||b.campusArt||
+     b.detailTier!=null&&b.detailTier!==4||b.surveyHeight||b.reviewedShell||
+     b.residential||b.residence||b.kp||b.east||b.heritage||b.steps||b.draw||
+     b.metadata?.historic||b.metadata?.architecture||b.interiorDoors||
+     b.outlets?.length||b.tenants?.length||b.listing||b.booked||!b.faces?.length)return;
+  const use=b.metadata?.use;
+  if(use&&use!=='yes'&&use!=='office'&&use!=='commercial')return;
+  if(b.kind&&b.kind!=='office'&&b.kind!=='commercial')return;
+  if(!b.kind&&(!use||use==='yes')&&(b.height<=32||b.size<420))return;
+  if(b.height>32&&b.design!=='glass'&&b.design!=='masonry')return;
+  if(['hall','court','timber','limestone'].includes(b.design))return;
+  const seed=b.seed>>>0;
+  return {seed,bay:[2.45,2.95,3.35,2.7][seed&3],pitch:[3.5,3.7,3.85,4][seed>>>5&3],
+    fins:[2,4,3,5][seed>>>10&3],band:[0,4,6,8][seed>>>15&3]};
+}
+
+// One roll per session. Rebuilding a streamed block never toggles a light.
+const evening=(Math.random()*4294967296)>>>0;
+export function officeDecks(b,plan,levels,top,batch){
+  const {points,faces,base}=b;
+  if(levels<2||faces.length*levels>24000)return;
+  const tower=top-base>32,first=tower?base+3.95:base+(top-base)/levels;
+  const ceiling=tower?top-.82:top-.08;
+  const pitch=(ceiling-first)/(levels-1);
+  if(pitch<2.2)return;
+  const data=batch.decks??={v:[],room:[],indices:[]};
+  let state=(plan.seed^evening)>>>0;
+  const roll=()=>((state=Math.imul(state,1664525)+1013904223)>>>0)/4294967296;
+  const busy=roll(),warm=roll(),occupancy=busy<.17?0:busy<.7?.27:.68;
+  // Reuse the shell triangulation, including courtyard cuts. The upper
+  // surface and the ceiling below it share one plane behind real glass.
+  for(let k=0;k<levels;k++){
+    const y=first+k*pitch,offset=data.v.length/3;
+    const on=roll()<occupancy,zone=roll()*83,heat=warm*.65+roll()*.35;
+    for(let j=0;j<points.length;j+=3){
+      data.v.push(points[j],y,points[j+2]);
+      data.room.push(on?1:0,zone,heat);
+    }
+    for(const index of faces)data.indices.push(index+offset);
+  }
+}
+export function officeMaterial(night){
+  const mat=new T.MeshBasicMaterial({side:T.DoubleSide});
+  mat.onBeforeCompile=shader=>{
+    shader.uniforms.officeNight=night;
+    const vary='varying vec3 vOffice; varying vec2 vFloor;\n';
+    shader.vertexShader=vary+'attribute vec3 room;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n vOffice=room; vFloor=position.xz;');
+    shader.fragmentShader=vary+'uniform float officeNight;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+      // Broad pools of light and recessed ceiling strips. Filter fine
+      // detail with distance and leave unoccupied floors dark at night.
+      vec2 grid=vFloor/3.6;
+      vec2 zone=floor(grid/3.)+vOffice.y;
+      float lit=vOffice.x*step(.23,fract(sin(dot(zone,vec2(13.19,71.39)))*4171.7));
+      vec2 p=abs(fract(grid)-.5);
+      vec2 aa=clamp(fwidth(grid),vec2(.003),vec2(.24));
+      vec2 strip=1.-smoothstep(vec2(.31,.065)-aa,vec2(.31,.065)+aa,p);
+      float panel=strip.x*strip.y*(1.-smoothstep(.08,.24,max(aa.x,aa.y)));
+      vec3 glow=mix(vec3(.70,.85,1.),vec3(1.,.66,.32),vOffice.z);
+      outgoingLight=mix(vec3(.17,.21,.24),vec3(.009,.014,.025),officeNight);
+      outgoingLight+=glow*lit*(.06+.39*officeNight+panel*(.35+.85*officeNight));
+      #include <opaque_fragment>
+    `);
+  };
+  return mat;
+}
+
 // A tiled sheet per facade keeps skyscrapers affordable. Pane lighting is
 // baked into a repeating pattern with mipmaps, not thousands of small boxes.
 export function towerPaint(stone){

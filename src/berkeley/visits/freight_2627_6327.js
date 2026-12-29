@@ -67,14 +67,16 @@ export function apply(data,frame,key,i,j){
       lights.push({a:x-w/2,b:x+w/2,x:at-x,w,h,height})
   }})
   lights.sort((a,b)=>a.a-b.a)
-  const windows=lights.map(p=>[p.x,0,p.w,0])
-  const plans=[{id:'1',building:id,floorLabel:'1',y:0,estimated:true,partial:true,revision:2,source,
-    rooms:[room],features,doors:[[0,0,1.7,0]],windows,footprints,obstacles:fixed,furniture:[]}]
+  const glazingLines=lights.map(p=>[p.x-p.w/2,0,p.x+p.w/2,0])
+  const plans=[{id:'1',building:id,floorLabel:'1',y:0,estimated:true,partial:true,revision:3,source,
+    rooms:[room],features,doors:[[0,0,1.7,0]],glazingLines,footprints,obstacles:fixed,furniture:[]}]
   function add(x,z,y,w,t,h,color,hit=false){
     const p={x,z,y,w,t,h,color}
     parts.push(p)
-    if(!hit)return
-    blocks.push(p)
+    if(hit)contactBox(x,z,y,w,t,h)
+  }
+  function contactBox(x,z,y,w,t,h){
+    blocks.push({x,z,y,w,t,h})
     if(y-h/2>2.6||y+h/2<=.01)return
     const left=Math.max(-W,x-w/2),right=Math.min(W,x+w/2),near=Math.min(0,z+t/2),far=Math.max(-D,z-t/2)
     if(left>=right||near<=far)return
@@ -143,27 +145,110 @@ export function apply(data,frame,key,i,j){
     add(k*8.76,z,1.78,.045,1.24,1.8,cream)
     for(let n=-5;n<=5;n++)add(k*8.726,z+.1*n,1.78,.03,.074,.84+.61*Math.cos(n*1.4+z),n%2?brick:oak)
   }
+  // Owner: https://thefreight.org/the-nancy-owens-legacy-stage/
+  // Temporary flat-floor lobby set, not a surveyed stage or a new room.
+  // Movable chair palette after Wong Logan images 08 and 13. Keep the
+  // existing floor, both queues, window benches and center aisle intact.
+  const listening=[],iron='#322b29',colors=['#b74332','#d69a37','#974536']
+  const seatZ=-1.15
+  for(const k of signs)for(let i=0;i<3;i++){
+    const x=k*(1.66+i*.64),tone=colors[k===1?i:2-i]
+    listening.push([x,seatZ,Math.PI])
+    for(const t of signs){
+      for(const u of signs)add(x+t*.214,seatZ+u*.185,.202,.031,.033,.404,iron)
+      add(x+t*.222,seatZ+.205,.632,.032,.036,.472,iron)
+      add(x+t*.213,seatZ,.367,.044,.435,.046,iron)
+    }
+    add(x,seatZ,.429,.498,.451,.113,tone)
+    contactBox(x,seatZ,.445,.5,.48,.89)
+    add(x,seatZ+.196,.675,.48,.089,.413,tone)
+    add(x,seatZ+.202,.875,.455,.09,.027,iron)
+    for(const t of signs)add(x+t*.216,seatZ+.147,.676,.009,.007,.34,cream)
+  }
+  // One loose seat faces back into the room. No rise, wall or staff
+  // passage inferred between the established service counters.
+  const artistX=.1,artistZ=-5.38
+  listening.push([artistX,artistZ,0])
+  add(artistX,artistZ,.428,.5,.45,.114,colors[1])
+  contactBox(artistX,artistZ,.447,.5,.48,.894)
+  for(const t of signs)for(const k of signs)
+    add(artistX+t*.205,artistZ+k*.176,.19,.037,.039,.38,iron)
+  add(artistX,artistZ-.202,.68,.47,.075,.428,colors[1])
+  for(const k of signs){
+    const x=artistX+k*.94
+    add(x,-5.29,.035,.33,.34,.07,iron)
+    add(x,-5.29,.63,.028,.028,1.19,iron)
+    contactBox(x,-5.29,.635,.34,.34,1.27)
+    add(x,-5.29,1.2,.047,.047,.09,coal)
+    add(x-.084*k,-5.29,1.24,.19,.046,.049,iron)
+    add(x-.196*k,-5.29,1.24,.083,.066,.066,'#a29c91')
+    add(x,-4.47,3.43,.064,.064,.39,iron)
+    add(x,-4.47,3.21,.185,.185,.16,coal)
+    add(x,-4.47,3.112,.15,.15,.036,LANTERN)
+    lamps.push([x,3.05,-4.47])
+  }
+  features.push({id:'nancy-owens',kind:'service',name:'Nancy Owens Legacy Stage',
+    x:artistX,z:-4.24,to:[]})
   const contacts=blocks.filter(p=>p.y+p.h/2>.01&&p.y-p.h/2<2.6)
   const leaves=signs.map(k=>({k,x:k*.425,z:.36,y:1.35,w:.85,t:.075,h:2.7,row:[k*.425,0,.36,.85,2.7,.075]}))
-  const obstacles=fixed.concat(leaves.map(p=>p.row))
-  let terrain,origin,floor,last=0,f=0
+  const obstacles=fixed.slice()
+  let terrain,origin,floor,last=0,mount
+  const slide=(p,f)=>p.k*(.425+.94*f)
+  function detach(){
+    mount=null
+    obstacles.length=fixed.length
+    for(const p of leaves){
+      p.node?.removeFromParent()
+      p.node=p.hit=null
+    }
+  }
+  function pose(p,f){
+    p.f=f
+    p.x=p.row[0]=slide(p,f)
+    if(p.node)p.node.position.x=p.x
+    if(p.hit){
+      const [a,b]=world(p.x,p.z)
+      p.hit.x=origin.x+a
+      p.hit.z=origin.z+b
+    }
+  }
+  // Use the same padded circle against the leaf at rest and its swept
+  // footprint. A replacement store never inherits an unvalidated solid.
+  function gap(p,a,b,x,z){
+    const u=Math.max(0,Math.min(a,b)-x-p.w/2,x-Math.max(a,b)-p.w/2)
+    return Math.hypot(u,Math.max(0,Math.abs(z-p.z)-p.t/2))
+  }
+  function attach(p,x,z,radius){
+    if(!mount?.make||!mount.contact)return false
+    // Prefer the last rendered fraction on rebuild. On a new adapter
+    // prefer the farther endpoint while the player occupies the track.
+    const closed=slide(p,0),open=slide(p,1)
+    const f=p.f??(gap(p,closed,closed,x,z)<radius?1:0)
+    const u=slide(p,f)
+    if(gap(p,u,u,x,z)<radius)return false
+    pose(p,f)
+    p.hit=mount.contact(p,{sweepRadius:2.15})
+    if(!p.hit)return false
+    p.node=mount.make(p)
+    obstacles.push(p.row)
+    return true
+  }
   function update(){
     const pos=G.player?.pos,now=performance.now()
     if(!origin||!pos||now-last<4)return
     const [x,z]=local(pos.x-origin.x,pos.z-origin.z)
     const target=Math.abs(x)<1.98&&Math.abs(z-.36)<3.15&&Math.abs(pos.y-origin.y-floor)<2.5?1:0
-    const step=Math.min(.1,(now-last)/1000)*3.8
+    const step=Number.isFinite(last)?Math.min(.1,(now-last)/1000)*3.8:0
     last=now
-    if(target===f)return
-    f+=Math.max(-step,Math.min(step,target-f))
+    const radius=Math.abs(pos.y-origin.y-floor)<2.75?Math.max(.4,G.player?.shape?.r||0)+.01:0
     for(const p of leaves){
-      p.x=p.row[0]=p.k*(.425+.94*f)
-      if(p.node)p.node.position.x=p.x
-      if(p.hit){
-        const [a,b]=world(p.x,p.z)
-        p.hit.x=origin.x+a
-        p.hit.z=origin.z+b
-      }
+      if(!p.hit){attach(p,x,z,radius);continue}
+      if(p.f===target)continue
+      const end=slide(p,target)
+      // If already touching, allow travel only away from the body.
+      const away=(end-p.x)*(p.x-x)>0
+      if(!away&&gap(p,p.x,end,x,z)<radius)continue
+      pose(p,p.f+Math.max(-step,Math.min(step,target-p.f)))
     }
   }
   const apron=(x,z)=>floor+(terrain(...world(x,z))+.072-floor)*z/A
@@ -183,7 +268,7 @@ export function apply(data,frame,key,i,j){
       if(Math.abs(x)>58||Math.abs(z)>64)return false
       update()
       const hit=p=>Math.abs(x-p.x)<=p.w/2&&Math.abs(z-p.z)<=p.t/2
-      if(contacts.some(hit)||leaves.some(hit))return true
+      if(contacts.some(hit)||leaves.some(p=>p.hit&&hit(p)))return true
       return z<0&&!lobby(x,z)&&within(x,z)
     },
     walkAt(a,b){
@@ -197,12 +282,14 @@ export function apply(data,frame,key,i,j){
       const [x,z]=local(a,b)
       if(!lobby(x,z)||z>=-.05||Math.abs(y+terrain(X,Z)-floor)>2.3)return
       return {name,building:id,plans,id:'1',room:room.name,x,z,planAngle:-angle,outline:true,obstacles,
-        reviewObstacles:()=>leaves.every(p=>p.node&&p.hit)?fixed.concat(leaves.map(p=>[p.k*1.365,0,p.z,.85,2.7,.075])):obstacles}
+        reviewObstacles:()=>leaves.every(p=>p.node&&p.hit)?fixed.concat(leaves.map(p=>[slide(p,1),0,p.z,.85,2.7,.075])):obstacles}
     },
-    interior(b,{ground,store,offset,solid}){
+    interior(b,{ground,store,offset,solid,parent}){
       terrain=ground
       origin=offset
       floor=ground(X,Z)+.18
+      detach()
+      last=-Infinity
       if(!store)return
       function contact(p,extra){
         const [a,v]=world(p.x,p.z),h=floor+offset.y+p.y
@@ -210,7 +297,7 @@ export function apply(data,frame,key,i,j){
           'smooth',{noGrip:true,...extra}))
       }
       for(const p of blocks)contact(p)
-      for(const p of leaves)p.hit=contact(p,{sweepRadius:2.15})
+      mount={parent,contact}
     },
     drawElevation(b,{i,box,quad,tri,base,top,parent,T}){
       if(!streetEdges.has(i))return false
@@ -258,9 +345,9 @@ export function apply(data,frame,key,i,j){
           const [a,b]=world(x,z)
           return [a,apron(x,z)+.006,b]
         }
-        for(let n=0;n<8;n++){
-          const z=n*.5
-          quad(point(-1.28,z),point(-1.28,z+.5),point(1.28,z+.5),point(1.28,z),n%2?'#bcb4a8':'#c2bbae')
+        for(let n=0;n<8;n++)for(let j=0;j<4;j++){
+          const z=n*.5,x=-1.28+j*.64
+          quad(point(x,z),point(x,z+.5),point(x+.64,z+.5),point(x+.64,z),n%2?'#bcb4a8':'#c2bbae')
         }
       }
       const root=new T.Group()
@@ -279,8 +366,9 @@ export function apply(data,frame,key,i,j){
         pane.userData.glass=true
         root.add(pane)
       }
-      for(const p of leaves){
-        const node=p.node=new T.Group()
+      const owner=mount?.parent===parent?mount:null
+      function makeLeaf(p){
+        const node=new T.Group()
         node.position.set(p.x,0,p.z)
         root.add(node)
         function pane(x,h,w,height,m){
@@ -296,6 +384,12 @@ export function apply(data,frame,key,i,j){
           pane(0,1.35+k*1.29,.85,.12,trim)
         }
         pane(0,1.08,.85,.07,trim)
+        return node
+      }
+      if(owner){
+        owner.make=makeLeaf
+        last=-Infinity
+        update()
       }
       function label(text,x,h,z,w,height){
         const canvas=document.createElement('canvas')
@@ -321,10 +415,23 @@ export function apply(data,frame,key,i,j){
       // between the 2.82 m door head and the 3.36 m canopy underside.
       put(0,.35,3.09,4.5,.05,.5,coal)
       label('FREIGHT & SALVAGE',0,3.09,.39,4.46,.48)
-      for(const n of [1,6]){
+      for(const n of [1,6,8]){
         const light=new T.PointLight(0xffdbab,22,10,2)
         light.position.set(...lamps[n])
         root.add(light)
+      }
+      if(origin)for(const [x,z,yaw] of listening){
+        const [a,v]=world(x,z)
+        const matrix=new T.Matrix4().makeRotationY(angle+yaw)
+        matrix.scale(new T.Vector3(.52/2.78,.486/.52,1)).setPosition(a,y,v)
+        addBench(parent,matrix,origin,{get inside(){
+          const p=G.player?.pos
+          if(!p||Math.abs(p.y-origin.y-y)>.74)return false
+          const [u,w]=local(p.x-origin.x,p.z-origin.z)
+          if(G.player?.seat?.bench&&Math.hypot(u-x,w-z)<.15)return true
+          const front=yaw?z-w:w-z
+          return lobby(u,w)&&Math.abs(u-x)<.30&&front>.63&&front<1.36
+        }})
       }
       if(origin)for(const [x,z] of seats){
         const [a,v]=world(x,z)
@@ -337,6 +444,7 @@ export function apply(data,frame,key,i,j){
       }
       parent.addEventListener('removed',function dispose(){
         parent.removeEventListener('removed',dispose)
+        if(owner&&mount===owner)detach()
         release?.()
         covers.delete(root)
         geo.dispose()

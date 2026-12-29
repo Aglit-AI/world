@@ -1420,31 +1420,119 @@ export function deccan({id,x,z,work},ground,{parent},store,offset){
       break;
     }
     case 'deccan-705888124':{
-      // The inclination changes with ecliptic position. The local studies
-      // use the survey's angular limits rather than identical dials.
-      const angles=[[26.9,-26],[15.1,-22.7],[6.51,-13],[3.5,0],[6.51,13],[15.1,22.7],
-        [26.9,26],[38.68,22.7],[47.3,13],[50.5,0],[47.3,-13],[38.68,-22.7]];
-      angles.forEach(([incl,turn],j)=>{
-        const a=incl*PI/180,l=5.747,h=.631+l*sin(a),d=l*cos(a);
-        frame((j%4-1.5)*8.549,(Math.floor(j/4)-1)*7.748,turn*PI/180);
-        slab(0,0,6.361,6.499,.194,jShade);
-        ramp(0,0,.801,d,h,.635,Jaipur);
-        bar([0,h+.046,-d/2],[0,.687,d/2],.857,.091,marble);
-        for(let k of sides){
-          const point=(u,v,height=0)=>{
-            const t=u*1.48,m=1.977*cos(t);
-            return [k*(.396+1.977*sin(t)),2.391-m*cos(a)+v*sin(a)+height,-.212-m*sin(a)-v*cos(a)];
-          };
-          grid(14,1,(u,v)=>point(u,v-.5),marble);
-          for(let side of sides)grid(14,1,(u,v)=>point(u,side*.5,-.234*v),Jaipur);
-          for(let n=0;n<5;n++){
-            const [x,y,z]=point(n*.25,0);
-            block(x,y*.5,z,.164,y,.887,Jaipur);
-            contact(x,z,.186,.906,y);
+      // Shylaja, Sanjog et al., figs 1, 2a/b and tables 1, 4.
+      // https://files.sciengine.com/pdfs/1440-2807/756168D023A844D0A30CE69641CBA33C.pdf
+      // https://www.tracyanddale.com/India/Rajasthan/HTML/Jantar%20Mantar.pdf#page=58
+      // Aries through Pisces. Estimated diagram centres adjusted for
+      // mapped footways, dial radius, engraved azimuth and inclination.
+      const instruments=[
+        [7.23,-4.39,1.65,-(25+56.5/60),24+32/60],
+        [8.73,5.16,1.24,-(21+17.5/60),14+25/60],
+        [14.04,7.53,1.24,-12.1,6+36.5/60],
+        [-.16,7.35,1.65,0,3+28.5/60],
+        [-16.29,-1.34,1.24,12.25,6+26.5/60],
+        [-9.56,5.25,1.24,21+17.5/60,14+25/60],
+        [-8.36,-4.76,1.65,25+56.5/60,24+32/60],
+        [-7.36,-11.37,1.24,25+36.75/60,35+33/60],
+        [-16.14,-10.25,1.24,17+40/60,45.7],
+        [.50,-10.56,1.65,0,50+22.5/60],
+        [13.75,.92,1.24,-(17+40/60),45.7],
+        [8.31,-11.10,1.24,-(25+36.75/60),35+33/60]
+      ];
+      // Clip convex pieces at all three families of edges in terrain.height.
+      // Both pavement and bearing samples use the actual published triangles.
+      function drape(poly,accept){
+        let parts=[poly];
+        for(const axis of [(u,v)=>x+u,(u,v)=>z+v,(u,v)=>x+z+u+v]){
+          const values=poly.map(([u,v])=>axis(u,v));
+          const limit=Math.max(...values);
+          for(let edge=10*(1+Math.floor(Math.min(...values)/10));edge<limit;edge+=10){
+            const next=[];
+            for(const ring of parts){
+              const left=[],right=[];
+              let prev=ring.at(-1),d=axis(...prev)-edge;
+              for(const cur of ring){
+                const e=axis(...cur)-edge;
+                if(d*e<0){
+                  const cut=mix(prev,cur,d/(d-e));
+                  left.push(cut);right.push(cut);
+                }
+                if(e<=0)left.push(cur);
+                if(e>=0)right.push(cur);
+                prev=cur;d=e;
+              }
+              if(left.length>=3)next.push(left);
+              if(right.length>=3)next.push(right);
+            }
+            parts=next;
           }
-          for(let n=0;n<12;n++)bar(point(n/12,-.441,.017),point(n/12,-.161,.017),.024,.026,tick);
         }
+        for(const ring of parts)accept(ring.map(([u,v])=>[u,ground(x+u,z+v)-base,v]));
+      }
+      // One unraised continuous stone finish. Keep the path and foot
+      // collision grade owned by terrain. No new steps at the perimeter.
+      rashiCourt.forEach((corner,i)=>{
+        drape([[0,0],rashiCourt[(i+1)%rashiCourt.length],corner],
+          ring=>face(ring.map(([u,y,v])=>[u,y+.026,v]),'#c7bba8'));
       });
+      for(const [cx,cz,R,az,alt] of instruments){
+        const a=alt*PI/180,turn=-az*PI/180,c=cos(turn),s=sin(turn);
+        frame(cx,cz,turn);
+        const run=(R>1.5?4.78:4.12)*cos(a),half=run/2;
+        const center=Math.max(R*cos(a)+.56,.31+half*Math.tan(a));
+        // Three separated masonry elements. Estimate thicknesses and
+        // support silhouettes from the elevated and eye-level views.
+        function bearing(x0,x1,z0,z1){
+          let lo=Infinity,hi=-Infinity;
+          drape([[x0,z0],[x1,z0],[x1,z1],[x0,z1]].map(([u,v])=>
+            [cx+c*u+s*v,cz+c*v-s*u]),ring=>{
+              for(const [,y] of ring){lo=Math.min(lo,y);hi=Math.max(hi,y)}
+            });
+          return [lo-.10,hi+.026];
+        }
+        const [toe,crest]=bearing(-.34,.34,-half,half);
+        const front=-R*sin(a)-.34,back=.34;
+        const wings=sides.map(k=>bearing(k*.49,k*(R+.49),front,back));
+        const lift=Math.max(crest,...wings.map(w=>w[1]));
+        const H=v=>lift+center-v*Math.tan(a);
+        const foot=[[-.34,toe,-half],[.34,toe,-half],[.34,toe,half],[-.34,toe,half]];
+        const ridge=foot.map(([u,,v])=>[u,H(v),v]);
+        prism(foot,ridge,Jaipur);
+        prism(ridge,ridge.map(([u,y,v])=>[u,y+.054,v]),marble);
+        function surface(u,v,w,d,top,height){
+          if(!store)return;
+          const X=x+offset.x+cx,Z=z+offset.z+cz,Y=base+offset.y;
+          store.add(handBox(X+c*u+s*v,Z+c*v-s*u,w/2,d/2,turn,-Infinity,Y+top,'smooth',{
+            fixed:true,noGrip:true,sampleTop(px,pz){
+              return Y+height(c*(px-X)-s*(pz-Z),s*(px-X)+c*(pz-Z));
+            }
+          }));
+        }
+        surface(0,0,.68,run,H(-half)+.054,(_,v)=>H(v)+.054);
+        // Each quadrant is perpendicular to its own gnomon. Preserve
+        // the measured circular radius, without inventing scale values.
+        for(const [j,k] of sides.entries()){
+          const point=(t,v,extra=0)=>[k*(.49+R*sin(t)),
+            lift+center-R*cos(t)*cos(a)+v*sin(a)+extra,-R*cos(t)*sin(a)-v*cos(a)];
+          const bottom=wings[j][0];
+          for(let i=0;i<16;i++){
+            const t=i*PI/32,T=(i+1)*PI/32;
+            const cap=[point(t,-.34),point(T,-.34),point(T,.34),point(t,.34)];
+            const underside=cap.map(([u,y,v])=>[u,y-.07,v]);
+            prism(underside,cap,marble);
+            prism(underside.map(([u,,v])=>[u,bottom,v]),underside,i%4?Jaipur:jShade);
+            const [u0,h0,v0]=point(t,0),[u1,h1,v1]=point(T,0);
+            // Match each stone facet's plane. At the side silhouettes
+            // the box is centred between its two end cross-sections.
+            surface((u0+u1)/2,(v0+v1)/2,Math.abs(u1-u0),.68*cos(a),
+              h1+.34*sin(a),(u,v)=>{
+                const t=(u-u0)/(u1-u0);
+                return h0+(h1-h0)*t+(v0+(v1-v0)*t-v)*Math.tan(a);
+              });
+            bar(point(t,-.34,.008),point(t,-.16,.008),.013,.012,tick);
+          }
+        }
+      }
       break;
     }
     case 'deccan-1024427218':{
@@ -1924,7 +2012,10 @@ const handBase=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>{
   const u=i*handWidth/2,v=j*handDepth/2,c=cos(handYaw),s=sin(handYaw);
   return [u*c+v*s,v*c-u*s];
 });
-deccan.pavingOutline=id=>id==='deccan-5846373585'?hillFoot:
+// OSM contributors, ODbL, way 705888124. Enclosure as pavement estimate.
+const rashiCourt=[[-20.48,7.89],[-19.82,-16.62],[-.50,-16.89],[11.68,-17.04],
+  [13.19,-17.07],[20.49,-17.30],[20.02,17.30]];
+deccan.pavingOutline=id=>id==='deccan-705888124'?rashiCourt:id==='deccan-5846373585'?hillFoot:
   id==='deccan-10593797001'?memorialWalk:id==='deccan-1431104888'?handBase:
   id==='deccan-5790192353'?towerApron:id==='deccan-102878289'?
   [[-20.2,-22.4],[20.2,-22.4],[20.2,21.3],[2.2,21.3],[2.2,22.65],[-2.2,22.65],[-2.2,21.3],[-20.2,21.3]]:null;

@@ -102,6 +102,8 @@ export const popularSights = [
   [39.039131, 125.760156, "Tongam Gate · Pyongyang · North Korea", "Sights", null, 113, 79],
   [39.03178572, 125.75724165, "Youth Park circular walk · Pyongyang · North Korea", "Sights", null, 111, 83],
   [39.03196454, 125.75676683, "Moranbong Station · Pyongyang · North Korea", "Sights", null, 278, 94],
+  [39.03085387, 125.75375599, "Mansu Hill woodland stop · Pyongyang · North Korea", "Sights", null, 281, 85],
+  [39.0315355, 125.7539448, "Mansu Hill south walk · Pyongyang · North Korea", "Sights", null, 194, 81],
   [39.03148984, 125.75589309, "Mansu Hill garden stairs · Pyongyang · North Korea", "Sights", null, 283, 105],
   [39.03190841, 125.75430792, "Mansudae lower plaza · Pyongyang · North Korea", "Sights", null, 297, 95],
   [39.03205454, 125.75354423, "Mansudae upper court · Pyongyang · North Korea", "Sights", null, 295, 98],

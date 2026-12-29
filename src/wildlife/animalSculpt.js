@@ -93,17 +93,29 @@ export function animalSculpt(row,tri,compact=false){
  }
  if(fam==='Spheniscidae'||fam==='Alcidae'){
    const penguin=fam==='Spheniscidae',little=gen==='Eudyptula',puffin=gen==='Fratercula';
-   scale=penguin?(little?.313:.616):.33+(traits.mass||630)/8500;
+   // Australian Antarctic Program, Penguins of the World. Adult field marks.
+   const emperor=name==='Aptenodytes forsteri',adelie=name==='Pygoscelis adeliae';
+   const gentoo=name==='Pygoscelis papua',chinstrap=name==='Pygoscelis antarcticus';
+   scale=penguin?(emperor?1.14:gentoo?.76:adelie?.69:little?.313:.616):.33+(traits.mass||630)/8500;
    const coat=little?0x324969:black,width=.164+rnd()*.035;
    solid(0,.478,0,.404,.224,width,coat,1.29,9,6);
    solid(.109,.439,0,.318,.164,width*.95,white,1.26);
    solid(.133,.839,0,.158,.151,width*.81,coat);
-   tube([.256,.828,0],[puffin?.487:.404,.79,0],puffin?.092:.052,puffin?.028:0,puffin?0xde6934:black);
+   tube([.256,.828,0],[puffin?.487:emperor?.471:.404,.79,0],puffin?.092:.052,puffin?.028:0,puffin||gentoo?0xde6934:black);
+   if(emperor){
+     tube([.289,.804,0],[.433,.783,0],.021,.007,0xe68b4e);
+     solid(.194,.689,0,.075,.074,width*.79,0xffdf95,.25);
+   }
    for(const s of sides){
-     if(!little)solid(.164,.842,s*width*.675,.106,.085,.025,white,.1);
-     eye(.196,.851,s*width*.806,.018);
+     if(emperor)solid(.081,.776,s*width*.74,.047,.086,.023,amber,-.44);
+     else if(adelie)solid(.196,.851,s*width*.77,.03,.03,.014,white);
+     else if(gentoo)solid(.146,.932,s*width*.51,.055,.06,.047,white,.62);
+     else if(!little)solid(.164,.842,s*width*.675,.106,.085,.025,white,.1);
+     if(chinstrap)tube([.091,.839,s*width*.81],[.197,.723,s*width*.57],.009,.008,black);
+     eye(.196,.851,s*width*.83,.018);
+     if(penguin)solid(.202,.857,s*width*.88,.005,.005,.004,white);
      solid(-.071,.501,s*width,.083,.271,.039,coat,-.44);
-     solid(.078,.043,s*.091,.12,.039,.073,little||puffin?amber:black);
+     solid(.078,.043,s*.091,.12,.039,.073,little||puffin||gentoo?amber:adelie||chinstrap?0xcd877d:black);
      tube([.02,.244,.09*s],[.055,.047,.09*s],.054,.031,coat);
    }
    return penguin?'penguin':'auk';

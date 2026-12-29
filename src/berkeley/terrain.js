@@ -973,6 +973,36 @@ export function terrain(world,survey,invalidate,frame,lighting){
           +19.2*clamp((z-173)/74,0,1)+3.52*clamp((z-247)/12,0,1);
         y=T.MathUtils.lerp(top-cut,y,T.MathUtils.smoothstep(d,13,40));
       }
+      // South walk. Carry the plaza edge down to the Sonmun Street
+      // junction without a sudden dip where the terrace cut ends.
+      if(x< -29&&x> -245&&z>68&&z<197){
+        const top=tile?surfaceValue(tile,189*256+40):58-96;
+        const along=clamp((-x-58)/161,0,1);
+        const line=100.4-2.52*along;
+        const blend=(1-T.MathUtils.smoothstep(Math.abs(z-line),10,28))*
+          (1-T.MathUtils.smoothstep(-x,188,240));
+        const drop=3.84+14.16*along;
+        y=T.MathUtils.lerp(y,top-drop,blend);
+        // Hold the small south walk building and its apron on one
+        // grade. Feather through the woods and along the footpath.
+        if(x< -58&&x> -219&&z<116){
+          const dist=Math.abs(z-91)-12;
+          const flat=top-10.04+6.2*clamp((x+114)/56,0,1)-7.96*clamp((-x-143)/76,0,1);
+          if(dist<19)y=T.MathUtils.lerp(flat,y,Math.max(1-T.MathUtils.smoothstep(-x,58,80),T.MathUtils.smoothstep(dist,0,13),T.MathUtils.smoothstep(-x,180,219)));
+        }
+        // The curved branch returns to the level garden landing.
+        if(z>100&&x> -143&&x< -47){
+          const t=clamp((z-100)/75,0,1);
+          const offset=Math.abs(x+110-58*t*t);
+          const mix=(1-T.MathUtils.smoothstep(offset,10,28))*T.MathUtils.smoothstep(z,100,115)*
+            (1-T.MathUtils.smoothstep(z,179,196))*T.MathUtils.smoothstep(-x,47,60);
+          y=T.MathUtils.lerp(y,top-8.35-2.21*t,mix);
+        }
+        // The broad landing is level through z=179. Hold the outer
+        // shoulder level too, clear of the narrow flight below it.
+        const lip=Math.max(Math.abs(x+45)-7,Math.abs(z-175)-5);
+        if(lip<9)y=T.MathUtils.lerp(top-10.56,y,T.MathUtils.smoothstep(lip,0,9));
+      }
     }
     // Seoul, Geunjeongjeon. Terrarium 14/13970/6344, 2026-12-28:
     // column 220 reads 43.7 m on the hall (row 12), 40.1 by the steps
@@ -1415,8 +1445,8 @@ export function terrain(world,survey,invalidate,frame,lighting){
     },180);
   }
   let streets,maskVersion=-1,recolorAt=0;
-  function material(x,z,slope){
-    const mapped=streets?.surface(x,z,slope);
+  function material(x,z,slope,y){
+    const mapped=streets?.surface(x,z,slope,'',y);
     if(slope>.58&&(!mapped||mapped==='scrub'||mapped==='woods'||mapped==='grass'))return 'stone';
     if(mapped)return mapped;
     if(slope>.46)return 'stone';
@@ -1451,11 +1481,13 @@ export function terrain(world,survey,invalidate,frame,lighting){
       weights[k]=weights[k+1]=weights[k+2]=0;
       return;
     }
-    const kind=mapped||material(u,v,Math.sqrt(dx*dx+dz*dz)/10),tone=groundTones[kind];
+    const kind=mapped||material(u,v,Math.sqrt(dx*dx+dz*dz)/10,y),tone=groundTones[kind];
     const d=.025*Math.sin(u/57)*Math.cos(v/76)+.015*Math.sin(u*.42+v*.32);
     weights[k]=kind==='urban'||kind==='hard'||kind==='grounds'?255:0;
     weights[k+1]=kind==='stone'||kind==='rust'?255:0;
-    weights[k+2]=kind==='sand'?255:0;
+    // Wind-scoured snow uses the existing wind ridge texture, with a
+    // softer relief than sand and the blue-white snow palette.
+    weights[k+2]=kind==='sand'?255:kind==='snow'?185:0;
     colors[k]=(tone[0]+1.6*d)*colorScale;colors[k+1]=(tone[1]+d)*colorScale;colors[k+2]=(tone[2]-.32*d)*colorScale;
   }
   // New land cover doesn't change geometry. Paint a few rows per frame

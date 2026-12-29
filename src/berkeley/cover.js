@@ -18,11 +18,17 @@ const categories={
 const kinds=new Map();
 for(const [kind,keys] of Object.entries(categories))for(const k of keys.split(' '))kinds.set(k,kind);
 const ids=['','urban','field','grass','woods','scrub','sand','stone','snow','water','rust','grounds','court','hard'];
-export function coverBuilder(x0,z0,span){
+export function coverBuilder(x0,z0,span,packIce=false){
   const layers=ids.map(()=>[]),waters=new WeakMap(),waterNames=new WeakMap();
   function add(layer,tags,paths){
     const kind=layer==='water'?'water':layer==='park'?'grass':
       ['landuse','landcover'].includes(layer)?kinds.get(tags.subclass)||kinds.get(tags.class):null;
+    // Ice replaces the ocean polygon before rasterization. This also
+    // keeps waves, fish, casts and Dive off the solid surface.
+    if(packIce&&kind==='water'&&/^(ocean|sea)$/.test(tags.class)){
+      layers[ids.indexOf('snow')].push(paths);
+      return;
+    }
     if(kind==='water'){
       const type=tags.class;
       waterNames.set(paths,tags.name||tags['name:en']);

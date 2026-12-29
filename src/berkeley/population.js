@@ -7,7 +7,7 @@ import {locale} from '../i18n.js';
 import {compactGraphics} from '../quality/index.js';
 import {animalRow,distribution,inArea} from '../wildlife/distribution.js';
 import {activity,chance,conditions,rhythm,season} from '../wildlife/activity.js';
-import {terrain,niche} from '../wildlife/habitat.js';
+import {terrain,niche,snowSite} from '../wildlife/habitat.js';
 import {groundFlora} from './groundFlora.js';
 import {foxLawns} from './campusResidents.js';
 import {localFlights} from './localFlights.js';
@@ -65,6 +65,11 @@ export function population(frame,roads,ground,origin,blocked,root){
       if(!options.has(meta.site))options.set(meta.site,[]);
       const candidate={...e,...meta,curve:rhythm(e)};
       options.get(meta.site).push(candidate);
+      const winter=snowSite(e.name);
+      if(winter){
+        if(!options.has(winter))options.set(winter,[]);
+        options.get(winter).push({...candidate,site:winter});
+      }
       // Built-up land is separate from green habitat. Only documented
       // urban birds can forage here. fits() excludes traffic and buildings.
       if(type?.urban&&meta.site!=='urban'&&!type.swift&&!type.bankOnly){
@@ -80,6 +85,7 @@ export function population(frame,roads,ground,origin,blocked,root){
     for(const site of sites){
       for(const e of table.get(site)||[]){
         if(!e.awake||only&&e!==only)continue;
+        if(e.family==='Spheniscidae'&&lat>1||e.name==='Ursus maritimus'&&lat<0)continue;
         if(resident&&e.name!=='Mephitis mephitis'&&e.name!=='Procyon lotor')continue;
         // Nearby surveys can overlap. Only use evidence covering this cell.
         let support=0;
@@ -112,7 +118,7 @@ export function population(frame,roads,ground,origin,blocked,root){
       const u=x+dx*half*sign,v=z+dz*half*sign;
       const y=ground(u,v);
       if(!Number.isFinite(y)||blocked(u,v))return false;
-      if((wet||e.site==='urban')&&!terrain(roads,u,v).includes(e.site))return false;
+      if((wet||e.site==='urban'||e.site==='snow'||e.site==='iceCoast')&&!terrain(roads,u,v).includes(e.site))return false;
       if(!wet&&(!roads.clearSite(u,v,Math.max(.35,q.width*.55))||roads.fishingWater(u,v,true)))return false;
     }
     return wet||roads.campusRange(q,-half,half,Math.max(.35,q.width*.55));
@@ -323,7 +329,8 @@ export function population(frame,roads,ground,origin,blocked,root){
       const cycle=t*(fly?1.54:swim?.55:.64),speed=Math.abs(Math.cos(cycle));
       const offset=walk?Math.sin(cycle)*q.reach:0;
       let a=q.x+q.dx*offset,b=q.z+q.dz*offset;
-      const hop=bird?.042*speed*Math.abs(Math.sin(t*11)):0;
+      const penguin=q.e.family==='Spheniscidae';
+      const hop=bird?(penguin?.009:.042)*speed*Math.abs(Math.sin(t*11)):0;
       const lift=fly?.9+.19*Math.sin(3*t):swim?.018-q.height*.24:q.e.site==='shallows'?-q.height*.45:hop+.004;
       let y=ground(a,b)+lift;
       const yaw=q.yaw+(walk?Math.PI*smooth((.18-Math.cos(cycle))/.36):.14*Math.sin(t*1.26));

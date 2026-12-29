@@ -5,6 +5,9 @@ import {box as solid,round} from '../climb/solids.js';
 // for the resident cell. All shape and collider offsets use the same yaw.
 const {cos,sin}=Math;
 const vec=p=>new T.Vector3(...p);
+// Only positions and indices feed the sculpture batch. Read this CPU
+// template without mutating it or attaching it to any scene.
+let unitBlock;
 export function sculpture(x,z,ground,store,offset){
   const base=ground(x,z);
   const vertices=[],rgb=[],indices=[];
@@ -55,6 +58,20 @@ export function sculpture(x,z,ground,store,offset){
     }
   }
   function block(a,y,b,w,h,d,ink,turn=0,tilt=0,pitch=0){
+    if(turn===0&&tilt===0&&pitch===0&&Number.isFinite(w)&&Number.isFinite(h)&&Number.isFinite(d)){
+      const unit=unitBlock??=new T.BoxGeometry(1,1,1);
+      const start=vertices.length/3,p=unit.attributes.position.array;
+      color.set(ink);
+      // BoxGeometry writes Float32 corners, then translate writes Float32
+      // again. Preserve both rounds before vertex applies the site frame.
+      for(let i=0;i<p.length;i+=3){
+        vertex(Math.fround(Math.fround(w*p[i])+a),
+          Math.fround(Math.fround(h*p[i+1])+y),
+          Math.fround(Math.fround(d*p[i+2])+b));
+      }
+      for(const i of unit.index.array)indices.push(start+i);
+      return;
+    }
     shape(new T.BoxGeometry(w,h,d).rotateZ(tilt).rotateX(pitch).rotateY(turn).translate(a,y,b),ink);
   }
   function oval(a,y,b,w,h,d,ink,lean=0,pitch=0,n=14){

@@ -1,6 +1,7 @@
 // Site rosters stay at their own anchors. General street and artwork
 // visitors use a bounded set of anonymous slots on the normal character rig.
 import {C,G,hashStr,emit,makeRng} from '../core.js';
+import {densityWindow,densityPeriod} from './streetDensity.js';
 import {libraryStudents} from './libraryStudents.js';
 import {inKorea,localPerson,localStops} from './koreaResidents.js';
 import {visitorVoice} from './monumentTalk.js';
@@ -102,7 +103,7 @@ function address(frame,site){
   const col=Math.floor(lon*rows*Math.cos((row+.5)/rows*Math.PI/180));
   const key=row+','+col;
   const seed=hashStr(lat.toFixed(5)+','+lon.toFixed(5));
-  const score=seed/4294967296+(site.name?2:0)+(site.kind?1:0);
+  const score=seed/4294967296+(site.name?2:0)+(site.kind?1:0)+(site.office?1.5:0);
   return {key,seed,site,score};
 }
 
@@ -112,7 +113,10 @@ function address(frame,site){
 function artWalk(post,origin,ground){
   const {x,z,site,seed}=post;
   let time=(seed%100)/20,walking=false,pace=0;
-  const rest=5+seed%5,duration=2.1;
+  const commute=site.office&&post.du!=null;
+  const rest=commute?1.5+seed%4:5+seed%5;
+  const speed=commute?1.12+(seed%5)*.085:1;
+  const duration=commute?Math.hypot(post.du,post.dv)/speed:2.1;
   const talking=()=>G.dialogue.active&&G.dialogue.npcId===post.npc.id;
   return {
     // Visitors stop for conversation. Running up to them shouldn't
@@ -145,12 +149,12 @@ function artWalk(post,origin,ground){
       const pose=talking()?'talk':walking?'walk':'idle';
       if(h.anim!==pose)h.setAnim(pose);
       if(walking){
-        pace+=dt;
+        pace+=dt*speed;
         h.cycleM=1.5*h.k;
         h.phase=2*Math.PI*(pace%h.cycleM)/h.cycleM;
         h.blendT=1;
       }
-      h.update(dt,walking?1/C.SPRINT_SPEED:0);
+      h.update(dt,walking?speed/C.SPRINT_SPEED:0);
     }
   };
 }
@@ -221,7 +225,7 @@ export function residents(frame,roads,ground,origin,blocked,locals,soda){
   let visit=Math.floor(Math.random()*4294967296);
   let lastX=Infinity,lastZ=Infinity,next=0,generation=-1,castSize=-1;
   const scratch={},hosts=campusHosts(frame,roads,ground,origin,blocked,scratch);
-  let visitors,reviewRevision;
+  let visitors,reviewRevision,period;
   function position(n,x,y,z,yaw){
     Object.assign(n,{x,y,z,yaw});
     Object.assign(n._it,{x,y,z});
@@ -297,13 +301,14 @@ export function residents(frame,roads,ground,origin,blocked,locals,soda){
     if(!name)return false;
     const base=rng.pick(['F','M']),color=rng.pick(['#262338','#744638','#49322b','#a16e51','#352a2f','#5e595d']);
     const skin=rng.pick(['#ffe5d4','#f6c8a7','#dfa377','#bd7955','#995b40','#754331','#522e27']);
-    const sketch=!!post.site.art||rng.chance(.36),walk=!sketch&&rng.chance(.6);
-    const extras=walk?['backpack']:['satchel'];
+    const commuter=post.site.office&&rng.chance(.82);
+    const sketch=!commuter&&(!!post.site.art||rng.chance(.36)),walk=commuter||!sketch&&rng.chance(.6);
+    const extras=walk&&(!commuter||rng.chance(.35))?['backpack']:['satchel'];
     if(rng.chance(.32))extras.push('glasses');
     const top=rng.pick(bay?['#273f63','#55738b','#823947','#42675d']:['#8c5046','#364962','#526653','#69556d','#45646e']);
     const model={height:rng.range(1.55,1.87),skin,hair:{style:'short',color},extras,outfit:{style:'jacket',top}};
     dressStudent(id,name,'walk',model,rng.int(0,6),{base,color,eye:rng.pick(['#42352b','#384659','#506253','#694c37'])});
-    const pack=walk?{back:'pack'}:{hip:sketch?'book':'pouch'};
+    const pack=extras.includes('backpack')?{back:'pack'}:{hip:sketch?'book':'pouch'};
     Object.assign(model.pattern,{cut:rng.pick(['sweep','bob','part','low','curls','shag','swept','knot']),
       jaw:rng.pick(['angular','soft','oval','diamond']),fringe:rng.pick(['side','wisps','curtain']),
       coat:rng.pick(bay?['bay','varsity','studio','coast']:['studio','field','bay','dawn','coast']),
@@ -311,6 +316,11 @@ export function residents(frame,roads,ground,origin,blocked,locals,soda){
     delete model.pattern.hem;
     Object.assign(model.outfit,{bottom:rng.pick(['#303541','#4c4540','#283f55','#59464b']),
       trim:rng.pick(['#dbcba9','#b99d71','#93aba6']),boots:rng.pick(['#e5dfd2','#383439','#715440'])});
+    if(commuter){
+      Object.assign(model.pattern,{coat:rng.pick(['blazer','studio','bay']),lower:'tapered',sleeve:'cuff'});
+      Object.assign(model.outfit,{top:rng.pick(['#293951','#495451','#685554','#524564']),
+        trim:rng.pick(['#ece0cd','#abc2c9','#c19263']),boots:'#332e30'});
+    }
     Object.assign(model,streetLook(frame,x,z,id,model,rng.int(0,2)));
     Object.assign(model.pattern,pack);
     const regional=paris||mall;
@@ -338,11 +348,13 @@ export function residents(frame,roads,ground,origin,blocked,locals,soda){
     // Turn a blocked route into a resting post without changing the person.
     if(walk){
       const dx=post.site.nz*side,dz=-post.site.nx*side;
-      if([.34,.68,1.02,1.36].every(d=>{
-        const a=x+dx*d,b=z+dz*d,h=ground(a,b);
-        return Number.isFinite(h)&&!inView(a,b)&&roads.clearSite(a,b,.52)&&!blocked(a,b)&&
-          spaced(a,b,2)&&!G.sys.climb.solids.resolve(origin.x+a,origin.z+b,.48,origin.y+h+.25,scratch).hit;
-      })){post.du=dx*1.36;post.dv=dz*1.36}
+      const steps=commuter?Math.min(12+post.seed%10,Math.floor((post.site.width/2-3)/.34)):4;
+      for(let j=1;j<=steps;j++){
+        const d=j*.34,a=x+dx*d,b=z+dz*d,h=ground(a,b);
+        if(!Number.isFinite(h)||inView(a,b)||!roads.clearSite(a,b,.52)||blocked(a,b)||
+           !spaced(a,b,2)||G.sys.climb.solids.resolve(origin.x+a,origin.z+b,.48,origin.y+h+.25,scratch).hit)break;
+        if(j>=4){post.du=dx*d;post.dv=dz*d}
+      }
     }
     const stroll=!post.site.art&&(post.du||post.dv)?artWalk(post,origin,ground):null;
     const routine=post.site.art?artWalk(post,origin,ground):{
@@ -389,7 +401,7 @@ export function residents(frame,roads,ground,origin,blocked,locals,soda){
       if(G.sys.climb.solids.resolve(wx,wz,.52,y+.28,scratch).hit)continue;
       if(!spaced(x,z,6))continue;
       const yaw=Math.atan2(site.nx,site.nz)-Math.sign(along)*.45;
-      return createVisitor(post,x,z,yaw,side,inView);
+      return createVisitor(post,x,z,yaw,site.office?Math.sign(along):side,inView);
     }
     return false;
   }
@@ -579,9 +591,10 @@ export function residents(frame,roads,ground,origin,blocked,locals,soda){
     if(now<next)return;
     next=now+500;
     readers.follow(frame.home?G.sys.real?.indoorMap:null);
-    if(reviewRevision===frame.reviewRevision&&generation===roads.generation&&castSize===G.npcs.length&&Math.hypot(x-lastX,z-lastZ)<14)return;
+    const current=densityPeriod();
+    if(period===current&&reviewRevision===frame.reviewRevision&&generation===roads.generation&&castSize===G.npcs.length&&Math.hypot(x-lastX,z-lastZ)<14)return;
     generation=roads.generation;castSize=G.npcs.length;lastX=x;lastZ=z;
-    reviewRevision=frame.reviewRevision;
+    period=current;reviewRevision=frame.reviewRevision;
     const art=visitorSites?.()||[];
     // Use the registered overlook when a mounted point only supplies the
     // obelisk itself. Keep its original identity, camera and host group.
@@ -626,15 +639,20 @@ export function residents(frame,roads,ground,origin,blocked,locals,soda){
     // Reserve spots for the fixed guides within the existing resident budget.
     const availablePosts=limit-hosts.count-(guest?1:0);
     if(occupied.size>=availablePosts)return;
-    const cells=new Map();
+    const cells=new Map(),density=densityWindow(frame,x,z);
     roads.posts(x,z,116,site=>{
       const post=address(frame,site);
       // The campus has its own students, with authored routines.
       if(frame.home&&site.x>-455&&site.x<285&&site.z>-435&&site.z<245)return;
       if(occupied.has(post.key))return;
-      // Low density blocks have fewer occupied pavements. Public venues
-      // always participate, even in a hamlet with a single building.
-      if(!site.name&&!site.kind&&post.seed%10>=Math.min(9,site.count+1))return;
+      // Gate whole 42 m cells consistently across tile rebuilds. Keep
+      // local frontage density and favour venues within eligible cells.
+      const ordinary=!site.office&&!site.name&&!site.kind;
+      if(density&&!density.protectedAt(site.x,site.z,site)){
+        const activity=density.foot*(.8+.05*Math.min(8,site.count||0));
+        if(hashStr('foot:'+post.key)/4294967296>=activity)return;
+        if(ordinary&&post.seed%10>=Math.min(10,site.count+1+Math.floor(activity*2)))return;
+      }else if(ordinary&&post.seed%10>=Math.min(9,site.count+1))return;
       const options=cells.get(post.key);
       if(!options)cells.set(post.key,[post]);
       else options.push(post);

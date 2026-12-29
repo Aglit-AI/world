@@ -73,7 +73,7 @@ import {plant} from './plants.js';
 import {palmBuilder} from './palms.js';
 import {eucalyptusGrove} from './eucalyptus.js';
 import {cemeteryMarkers,cemeteryAt} from './cemetery.js';
-import {palette,towerPaint} from './architecture.js';
+import {palette,towerPaint,officePattern,officeDecks,officeMaterial} from './architecture.js';
 import {decorate} from './details.js';
 import {pave,pavementMaterial,roadSurface} from './pavement.js';
 import {recreation,frontage,storefront,sharedWalls} from './amenities.js';
@@ -843,10 +843,16 @@ for(const original of source){
     b.eave-=b.roofBudget;
   }
   const eave=b.eave;
+  const office=index<0&&mode==='flat'&&!generated&&!reviewed&&!gallery&&!academic&&
+    !preserved(b)&&!hasPlan(b)&&officePattern(b);
   const rise=eave-base, tall=rise>30, levels=windowRows(rise,
     form?.kind==='setback'?(b.levels||b.estimate||Math.round(b.height/3.45))-1:
-    b.levels||(!b.tagged&&b.estimate)||rise/(home||b.residential?3.15:3.55));
+    b.levels||(!b.tagged&&b.estimate)||rise/(office?office.pitch:home||b.residential?3.15:3.55));
   b.drawnLevels=levels;
+  if(office&&levels>1){
+    officeDecks(b,office,levels,eave,g);
+    b.officeFront=true;
+  }
   const guild=rise>14 && b.pitched,style=Math.floor(rand()*4);
   // Live estimates contain default RGB and finish values even when the
   // input has no paint samples. Keep the existing shell and roof on those
@@ -1416,7 +1422,7 @@ for(const original of source){
         }
         return;
       }
-      const cols=Math.max(1,Math.round(l/(tall?2.7:3.55))),step=l/cols;
+      const cols=Math.max(1,Math.round(l/(office?office.bay:tall?2.7:3.55))),step=l/cols;
       // Broad fronts get a covered entrance. A repeatable bay module chooses
       // between buttresses, timber framing, ribbon windows and hanging flags.
       if((civic||shrine)&&l>9&&height>4){
@@ -1471,7 +1477,14 @@ for(const original of source){
           glazedBay((x+u)/2,(top+bottom)/2,(z+v)/2,nx,nz,l*.98,top-bottom,.075);
         }
         at(l/2,bottom,l+.38,.39,trim,.87);
-        if(l>6)for(let j=0;j<=cols;j+=3)at(l*j/cols,(bottom+top)/2,.27,top-bottom,frame,.46);
+        const stride=office?office.fins:3;
+        if(l>6)for(let j=0;j<=cols;j+=stride)
+          at(l*j/cols,(bottom+top)/2,office&&stride===2?.16:.27,top-bottom,frame,office&&stride===4?.74:.46);
+        if(office&&office.band&&l>3){
+          const pitch=(top-bottom)/(levels-1);
+          for(let j=office.band;j<levels-1;j+=office.band)
+            at(l/2,bottom+j*pitch,l+.08,.19,office.band===6?frame:trim,.68);
+        }
         if(!lobbyDrawn&&!storeSide&&!entry){
           glazedBay((x+u)/2,base+2,(z+v)/2,nx,nz,l*.87,2.8,.17);
           for(let j=1;j<cols;j++)at(l*(.065+.87*j/cols),base+2,.085,2.8,frame,.38);
@@ -1845,6 +1858,7 @@ function showGround(camera,walking,altitude=0,playerX,playerZ,titleMeter){
       mesh.visible=mesh.count>0;
     }
   }
+  drawStreets.surfaceVisible?.(!roads.belowSurface);
   drawGround(camera,walking,altitude,built);
   palms.follow(camera.position);
   garden.followPlanes?.(camera.position);
@@ -1857,6 +1871,7 @@ const paint=trimPaint(lighting);
 const approachPaint=offset?lighting.receive(trimPaint(lighting)):paint;
 const facadeGlass=new T.MeshBasicMaterial({color:0xa6d4e3,transparent:true,opacity:.115,depthWrite:false,side:T.DoubleSide,forceSinglePass:true});
 const panels={glass:towerPaint(false),masonry:towerPaint(true)};
+const decks=officeMaterial(lighting.night);
 const cube=new T.BoxGeometry();
 // These static batches contain independent triangles. Write the shared face
 // normal directly to normalized shorts, avoiding temporary float normals.
@@ -1889,6 +1904,15 @@ function add(mesh,cast=true){
   mesh.castShadow=cast;mesh.receiveShadow=true;parent.add(mesh);
 }
 for(const batch of bins.values()){
+  if(batch.decks){
+    const {v,room,indices}=batch.decks,geo=new T.BufferGeometry();
+    geo.setAttribute('position',new T.Float32BufferAttribute(v,3));
+    geo.setAttribute('room',new T.Float32BufferAttribute(room,3));
+    geo.setIndex(indices);
+    const mesh=new T.Mesh(geo,decks);
+    mesh.name='Office floors';
+    add(mesh,false);
+  }
   if(batch.clearGlass?.length){
     const geo=new T.BufferGeometry();
     geo.setAttribute('position',new T.Float32BufferAttribute(batch.clearGlass,3));
@@ -2123,7 +2147,7 @@ function frontagePosts(buildings){
     const d=!shop&&(b.doors?.find(d=>d.primary)||b.doors?.[0]);
     if(!f&&!d)continue;
     const yaw=f?.yaw??d.normal;
-    posts.push({x:f?.a??d.x,z:f?.c??d.z,nx:Math.sin(yaw),nz:Math.cos(yaw),
+    posts.push({office:!!b.officeFront&&!!f?.nearPath,x:f?.a??d.x,z:f?.c??d.z,nx:Math.sin(yaw),nz:Math.cos(yaw),
       width:f?.l??d.length??5,name:shop?.name||b.name||'',kind:shop?.theme?.type||b.kind||'',count:0});
   }
   for(const post of posts)post.count=posts.length;

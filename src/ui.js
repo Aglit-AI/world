@@ -3657,7 +3657,11 @@ function beginArrival(trip) {
   cover.setAttribute('role','status');
   cover.setAttribute('aria-label',t('world.loadingScenery', 'Loading scenery…'));
   const map = document.createElement('canvas');
-  map.width = map.height = 640;
+  // Crop one wider neighbourhood down to the HUD radius without rebuilding
+  // the street layer on every animation frame.
+  const wide = real && !reduced && !real.underwater;
+  map.width = map.height = wide ? 768 : 640;
+  if (wide) cover.classList.add('arrival-neighbourhood');
   map.setAttribute('aria-hidden','true');
   const local = document.createElement('div');
   local.className = 'arrival-globe';
@@ -3665,7 +3669,7 @@ function beginArrival(trip) {
   cover.append(local);
   const label = document.createElement('strong');
   if (real) {
-    local.append(real.arrivalTiles(lat,lon));
+    cover.classList.add('arrival-earth');
     const credit = document.createElement('a');
     credit.href = 'https://www.openstreetmap.org/copyright';
     credit.target = '_blank';
@@ -3673,9 +3677,10 @@ function beginArrival(trip) {
     credit.textContent = '© OpenStreetMap contributors';
     cover.append(arrivalCloud('west'),arrivalCloud('east'),credit);
   }
+  if (real || space && id) cover.classList.add('arrival-surface');
   cover.append(document.createElement('b'),label);
   const abort = new AbortController();
-  const state = arrival = {cover,abort,trip,real,map,label,reduced,next:0,start:performance.now()};
+  const state = arrival = {cover,abort,trip,real,map,label,reduced,wide,next:0,start:performance.now()};
   ui.L.world.after(cover);
   if (!id || reduced) return;
   cover.classList.add('await-orbit');
@@ -3708,8 +3713,12 @@ function showArrivalScenery() {
     String.fromCodePoint(...Array.from(code,c => c.charCodeAt(0) + 127397)) + ' ' : '';
   const title = flag + (worldLabel(name || a.real?.mapCity) || '');
   if (label.textContent !== title) label.textContent = title;
-  if (now >= a.next) {
-    a.next = now + (space ? 250 : 750);
+  // The HUD owns a street cache at a different scale. Take one wide
+  // snapshot when ready, without evicting that cache throughout loading.
+  if (a.real && !reduced && (pending || cover.classList.contains('await-orbit'))) return;
+  if (now >= a.next || a.pending !== pending) {
+    a.pending = pending;
+    a.next = a.wide ? Infinity : now + (space ? 250 : 750);
     const ctx = map.getContext('2d'), S = map.width;
     if (ctx && space) space.mini(ctx,S);
     else if (ctx && dream) {
@@ -3718,13 +3727,20 @@ function showArrivalScenery() {
       const ppm = S / 600;
       if (src) ctx.drawImage(src,S/2-(x+C.WORLD_HALF)*ppm,S/2-(z+C.WORLD_HALF)*ppm,C.WORLD_SIZE*ppm,C.WORLD_SIZE*ppm);
       G.sys.earth.mini(ctx,S,ppm,-Math.PI);
-    } else if (ctx) real.mini(ctx,S,S/(2*MINI_RANGE),-Math.PI);
+    } else if (ctx) {
+      real.mini(ctx,S,S/(2*MINI_RANGE*(a.wide ? 3 : 1)),G.cam.yaw);
+    }
   }
   // Let movement dismiss the cinematic as soon as the destination is safe.
   if (pending) return;
+  if (a.real && !reduced && !a.reveal) {
+    if (!G.player.moving && cover.classList.contains('from-orbit') && now-a.start < 520) return;
+    a.reveal = now;
+    cover.classList.add('arrival-ready');
+  }
   if (!a.drawn) { a.drawn = true; return; }
   if (reduced || !cover.animate || G.player.moving || G.mode !== 'play') return endArrival();
-  if (now-a.start < (dream ? 1250 : 2800)) return;
+  if (a.real ? now-a.reveal < 650 : now-a.start < (dream ? 1250 : 2800)) return;
   a.fading = true;
   cover.animate([{opacity:1},{opacity:0}],{duration:400,easing:'ease-out',fill:'forwards'}).onfinish = () => {
     if (arrival === a) endArrival();

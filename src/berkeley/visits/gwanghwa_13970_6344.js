@@ -100,7 +100,87 @@ function passages(ox,oz){
       put(x+Math.cos(a)*.59,5.49,z+Math.sin(a)*.59,.21,.07,.21,'#78ae9b')
     }
   }
+  // Restored Woldae, south of the arches. Seoul City, October 2023
+  // https://mediahub.seoul.go.kr/archives/2009341
+  // OFM 13506962842, 1701994840, 2385412500. Fit the reported width,
+  // centre path and front rise to the mapped platform and axial approach.
+  // Tread run, post spacing and transition to the gate apron are estimates.
+  const axis=-3.95,half=14.85,royal=3.5,start=10.6,lip=48.1,end=55.5
+  const railStart=12.5,railX=half-.2
   let terrain,floor
+  const faces=[],stones=[],runs=[]
+  const point=(x,y,z)=>{const [u,v]=world(x,z);return [u,y,v]}
+  function woldae(){
+    faces.length=stones.length=runs.length=0
+    const stone=(x,y,z,w,h,d,color)=>stones.push({x,y,z,w,h,d,color})
+    const deck=(x,z)=>at(x,z)+.015+.685*Math.min(1,(z-start)/(lip-start))
+    // Same a-c diagonal as district.quad. Store all corners in district metres.
+    function strip(l,h,z,t,f,g,color,front=0){
+      const a=point(l,f(l),z),b=point(l,g(l),t),c=point(h,g(h),t),d=point(h,f(h),z)
+      faces.push([a,b,c,d,color])
+      runs.push({l,h,z,t,a:a[1],b:b[1],c:c[1],d:d[1]})
+      if(front)faces.push([b,point(l,b[1]-front,t),point(h,c[1]-front,t),c,'#b8ad9b'])
+      for(const [x,p,q] of [[l,a,b],[h,d,c]]){
+        if(Math.abs(x-axis)<half-.001&&!(!front&&z>=lip&&Math.abs(Math.abs(x-axis)-royal)<.001))continue
+        const side=[p,q,point(x,at(x,t)-.18,t),point(x,at(x,z)-.18,z)]
+        faces.push([...(x<axis?side.reverse():side),'#b9ac98'])
+      }
+    }
+    // Earth lanes and flush granite edging, split at each gate paving vertex.
+    const cuts=[-half,-royal,-royal+.24,0,royal-.24,royal,half].map(k=>axis+k)
+    for(const [u,r] of bays)for(let k=0;k<=4;k++)cuts.push(u-r+k*r/2)
+    cuts.sort((a,b)=>a-b)
+    for(let j=1;j<cuts.length;j++){
+      const l=cuts[j-1],h=cuts[j],r=Math.abs((l+h)/2-axis),inner=r<royal
+      const trim=inner&&r>royal-.24
+      const color=trim?pale:inner?'#ddc5a3':'#dcc09a'
+      for(let i=0;i<20;i++){
+        const z=start+(lip-start)*i/20,t=start+(lip-start)*(i+1)/20
+        strip(l,h,z,t,x=>deck(x,z),x=>deck(x,t),color,(!inner&&i===19) ? .19 : 0)
+      }
+      if(inner){
+        for(let i=0;i<6;i++){
+          const z=lip+(end-lip)*i/6,t=lip+(end-lip)*(i+1)/6
+          const slope=(x,v)=>at(x,v)+.015+.685*(end-v)/(end-lip)
+          strip(l,h,z,t,x=>slope(x,z),x=>slope(x,t),trim?pale:'#d9bf9d')
+        }
+      }else{
+        // Four equal drops, including the last onto the square itself.
+        for(let i=1;i<=3;i++){
+          const z=lip+(i-1)*.46,t=lip+i*.46
+          const tread=(x,v)=>at(x,v)+.015+.685*(1-i/4)
+          strip(l,h,z,t,x=>tread(x,z),x=>tread(x,t),i===2?'#cdc4b4':pale,.23)
+        }
+      }
+    }
+    // Paired stone balustrades. Seat each shaft independently on its strip.
+    for(const sign of [-1,1]){
+      const x=axis+railX*sign,n=16,pitch=(lip-.18-railStart)/n
+      for(let k=0;k<=n;k++){
+        const z=railStart+k*pitch,y=surface(x,z)
+        stone(x,y+.5,z,.28,1.06,.28,pale)
+        stone(x,y+.94,z,.35,.095,.35,'#e6dfd0')
+        stone(x,y+1.085,z,.22,.13,.22,pale)
+        stone(x,y+1.18,z,.125,.07,.125,pale)
+        if(k===n)break
+        const m=z+pitch/2,base=surface(x,m)
+        stone(x,base+.08,m,.34,.22,pitch,'#bfb5a5')
+        stone(x,base+.74,m,.19,.145,pitch-.24,'#e0d8c9')
+        for(const u of [z+pitch/3,z+2*pitch/3]){
+          stone(x,base+.43,u,.16,.5,.16,pale)
+          stone(x,base+.608,u,.22,.12,.23,'#cec5b4')
+        }
+      }
+    }
+  }
+  function surface(x,z){
+    if(z<start||z>end||Math.abs(x-axis)>half)return
+    for(const r of runs){
+      if(z<r.z-1e-8||z>r.t+1e-8||x<r.l||x>r.h)continue
+      const u=(x-r.l)/(r.h-r.l),v=(z-r.z)/(r.t-r.z)
+      return r.a+Math.min(u,v)*(r.c-r.a)+(u>v?(u-v)*(r.d-r.a):(v-u)*(r.b-r.a))
+    }
+  }
   const door=entries.find(e=>e.primary)
   const at=(x,z)=>terrain(...world(x,z))
   const level=(x,z)=>{
@@ -124,18 +204,21 @@ function passages(ox,oz){
     mapAt(){return undefined},
     paved(px,pz,r=0){
       const [x,z]=local(px,pz)
-      return near(x,z,r)||(z>0&&z<47.6+r&&Math.abs(x+4)<14+r)||
+      return near(x,z,r)||(z>0&&z<lip+1.38+r&&Math.abs(x-axis)<half+r)||
+        (z>=lip&&z<end+r&&Math.abs(x-axis)<royal+r)||
         (z<0&&z> -104-r&&Math.abs(x+3+.03*z)<4+r)||
         (z< -32&&z> -57&&x>40-r&&x<47+r)
     },
     walkAt(px,pz){
       if(floor==null)return
       const [x,z]=local(px,pz)
+      if(z>=start)return surface(x,z)
       if(near(x,z)&&bays.some(([u,r])=>Math.abs(x-u)<r))return level(x,z)+.015
     },
     blockedAt(px,pz){
       const [x,z]=local(px,pz)
       if(Math.abs(x)>55||Math.abs(z)>60)return false
+      if(z>=railStart-.14&&z<=lip&&Math.abs(Math.abs(x-axis)-railX)<=.17)return true
       return blocks.some(p=>p.y-p.h/2<2&&contains(p,x,z))
     },
     interior(b,{ground,store,offset,solid}){
@@ -144,7 +227,13 @@ function passages(ox,oz){
       for(const [u,r] of bays)for(const side of [-1,0,1])for(const z of [-5,0,5])
         floor=Math.max(floor,at(u+side*r,z))
       floor+=.045
+      woldae()
       if(!store)return
+      for(const side of [-1,1])for(let k=0;k<16;k++){
+        const x=axis+side*railX,d=(lip-.18-railStart)/16,z=railStart+(k+.5)*d
+        const [u,v]=world(x,z),y=offset.y+surface(x,z)
+        store.add(solid(u+offset.x,v+offset.z,.17,d/2+.14,yaw,y-.9,y+1.21,'wall',{noGrip:true}))
+      }
       for(const p of blocks){
         const [x,z]=world(p.x,p.z),y=offset.y+b.base+p.y
         store.add(solid(x+offset.x,z+offset.z,p.w/2,p.d/2,yaw,y-p.h/2,y+p.h/2,'wall'))
@@ -152,12 +241,17 @@ function passages(ox,oz){
     },
     drawElevation(b,{i,box,quad}){
       if(i)return true
-      for(const [n,e] of entries.entries())b.doors.push({...e,id:id+'-'+n,y:floor??b.base})
+      for(const [n,e] of entries.entries())b.doors.push({...e,id:e.primary?id+'-east':id+'-'+n,y:(floor??b.base)+.015})
       for(const p of pieces){
         const [x,z]=world(p.x,p.z)
         box(x,b.base+p.y,z,p.w,p.h,p.d,yaw,p.color)
       }
       if(!terrain)return true
+      for(const q of faces)quad(...q)
+      for(const p of stones){
+        const [u,v]=world(p.x,p.z)
+        box(u,p.y,v,p.w,p.h,p.d,yaw,p.color)
+      }
       const pt=(x,z)=>{const [u,v]=world(x,z);return [u,level(x,z)+.015,v]}
       for(const [x,r] of bays)for(let n=0;n<26;n++)for(let k=0;k<4;k++){
         const l=x-r+k*r/2,h=l+r/2,z=-10.6+n*21.2/26,t=z+21.2/26

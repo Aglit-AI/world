@@ -4,7 +4,7 @@
 // OpenFreeMap 20261220_080001_pt z14/8297/5635. No mapped courtyard.
 // November 2025 FALC pp14–19: security, counter, numbered galleries, café,
 // stairs, bookshop. High confidence adjacency. Diagram scaled to 81 m shell,
-// estimated partitions, stair runs, landing heights, automatic leaf motion.
+// estimated partitions, stair runs, landing heights, estimated opening timing. West approach revised from terrace photographs.
 // No lift ride, basement, education space or east service stair in this excerpt.
 // West elevation, hall and displays (capture dates unknown):
 // https://parisjetaime.com/data/layout_image/30210_Jeu-de-Paume-Entr%C3%A9e--630x405--%C2%A9-Eleonora-Alzetta-Jeu-de-Paume_landscape_3-2_xl.jpg?ver=1700685299
@@ -61,7 +61,7 @@ export function apply(data,frame,key,i,j){
     const previous=data.mask.paving
     data.mask.paving=function(x,z,...args){
       const [u,v]=local(x,z)
-      return (Math.abs(u)<2.8&&v>=0&&v<=5)||(u>=-5.85&&u<=5.1&&v<0&&v>=-tail504)||
+      return (Math.abs(u)<2.8&&v>=0&&v<=5)||(u>=2.34&&u<=5.88&&v>=1.41&&v<=3.14)||(u>=-5.85&&u<=5.1&&v<0&&v>=-tail504)||
         previous?.call(this,x,z,...args)
     }
   }
@@ -268,6 +268,8 @@ function museum(world,local,rim){
       add(k*x,-.55,8.97,1.21,.24,1.29,white)
     }
   }
+  wall(5.1,5.96,.46,1.02,0,11.6,stone)
+  add(5.982,.41,1.34,.042,1.03,.95,null,'wall')
   wall(-2.45,2.45,.16,.25,2.7,3.36,'glass')
   for(const y of [2.72,4.42,6])add(0,.2,y,4.9,.1,.2,metal)
   for(const x of [-1.1,0,1.1])add(x,.2,4.38,.066,3.36,.19,metal)
@@ -375,33 +377,118 @@ function museum(world,local,rim){
       lights.push({position:[x,y-.29,-d],floorId:f.id})
     }
   }
-  const moving=signs.map(k=>{
-    const row=[k*.54,0,track,1.08,2.67,.056]
-    obstacles.push(row)
-    return {k,row}
-  })
-  const reviewObstacles=()=>obstacles.slice(0,-2).concat(moving.map(({k,row,hit,group})=>
-    hit&&group?[k*1.78,0,track,1.08,2.67,.056]:row))
-  let floor,origin,terrain,last=0,slide=0
+  // Main landing and south return to Terrasse du Jeu de Paume. Path
+  // 741830415, memorial 4655962859. Widths from front and oblique views.
+  // https://www.eutouring.com/tuileries_gardens_b15_DSC04615TA_lrg.jpg
+  // https://www.eutouring.com/tuileries_gardens_b15_DSC04605TA_lrg.jpg
+  // https://commons.wikimedia.org/wiki/File:Plaque_Rose_Valland.jpg
+  const rise=.20,edge=2.34,toe=5.88,back=1.41,nose=3.14,stepEnd=3.52
+  const court=[],moving=[],still=obstacles.length
+  let floor,origin,terrain,last=0,makeHit,makeSash,mountOwner
+  function fitCourt(){
+    court.length=0
+    const grade=(x,z)=>terrain(...world(x,z))-floor
+    // Order around each quadrilateral: rear left, front left, front right, rear right.
+    function strip(a,b,l,r,p,q,v,t){
+      if(![a,b,l,r,p,q,v,t].every(Number.isFinite)||b<=a||r<=l)throw Error('Jeu de Paume terrace')
+      const sample=(x,z)=>{
+        const u=Math.max(0,Math.min(1,(x-a)/(b-a))),w=Math.max(0,Math.min(1,(z-l)/(r-l)))
+        return w>=u?p+(q-p)*w+(v-q)*u:p+(t-p)*u+(v-t)*w
+      }
+      court.push({a,b,l,r,p,q,v,t,sample})
+    }
+    strip(-edge,edge,0,nose,0,0,0,0)
+    // One exposed lower tread between the landing and the forecourt.
+    for(let n=0;n<8;n++){
+      const a=edge*(n/4-1),b=edge*((n+1)/4-1)
+      const y=grade(a,stepEnd)/2,h=grade(b,stepEnd)/2
+      strip(a,b,nose,stepEnd,y,y,h,h)
+    }
+    for(let n=0;n<4;n++){
+      const l=back+(nose-back)*n/4,r=back+(nose-back)*(n+1)/4
+      strip(edge,toe,l,r,0,0,grade(toe,r),grade(toe,l))
+    }
+  }
+  // Both leaves pivot out onto the landing. Resolve contact, visible sash
+  // and floor review from the same angle, including a streamed return.
+  const reach=1.046,half=reach/2,segments=12
+  for(const k of signs){
+    const rows=Array.from({length:segments},()=>[0,0,track,0,2.66,0])
+    moving.push({k,rows,theta:0})
+  }
+  function poseLeaf(leaf,theta){
+    const {k,group,hit,rows}=leaf
+    const C=Math.cos(theta),S=Math.sin(theta)
+    const x=k*(reach-half*C),z=track+half*S
+    if(group){
+      group.position.set(x,0,z)
+      group.rotation.y=k*theta
+    }
+    if(hit){
+      const [a,b]=world(x,z)
+      hit.x=a+origin.x;hit.z=b+origin.z
+      hit.c=Math.cos(angle+k*theta);hit.s=Math.sin(angle+k*theta)
+    }
+    for(let n=0;n<segments;n++){
+      const row=rows[n],d=(n+.5)*reach/segments
+      row[0]=k*(reach-d*C);row[2]=track+d*S
+      row[3]=reach*C/segments+.056*S;row[5]=reach*S/segments+.056*C
+    }
+  }
+  // A hinge can itself be occupied during streaming. Neither a candidate
+  // angle nor an unmounted leaf is a valid contact or review obstacle.
+  const reviewObstacles=()=>obstacles.slice(0,still).concat(moving.flatMap(({k,hit,group})=>
+    hit&&group?[[k*reach,0,track+half,.056,2.66,reach]]:[]))
+  function resetSashes(){
+    makeSash=makeHit=mountOwner=null
+    obstacles.length=still
+    for(const leaf of moving){
+      leaf.hit=leaf.group=null
+      leaf.theta=0
+    }
+    last=0
+  }
   function update(){
     const p=G.player?.pos
-    if(!p||!origin)return
+    if(!p||!origin||!makeHit||!makeSash)return
     const now=performance.now()
-    if(now-last<5)return
+    if(last&&now-last<5)return
     const [x,z]=local(p.x-origin.x,p.z-origin.z)
-    const target=Math.abs(x)<2.7&&Math.abs(z-track)<3.3&&Math.abs(p.y-origin.y-floor)<2.7?1:0
-    const amount=Math.min(.1,(now-last)/1000)*3
+    const dy=p.y-origin.y-floor
+    const radius=Math.max(.4,G.player.shape?.r||.4)+.028
+    if(![x,z,dy,radius].every(Number.isFinite))return
+    const active=dy> -1.95&&dy<2.75
+    const target=active&&Math.abs(x)<3.2&&Math.abs(z-track)<4.25?Math.PI/2:0
+    const delta=Math.min(.08,(now-last)/1000)*3.6
     last=now
-    if(slide===target)return
-    slide+=Math.max(-amount,Math.min(amount,target-slide))
     for(const leaf of moving){
-      const a=leaf.row[0]=leaf.k*(.54+1.24*slide)
-      if(leaf.group)leaf.group.position.x=a
-      if(leaf.hit){
-        const [u,v]=world(a,track)
-        leaf.hit.x=u+origin.x
-        leaf.hit.z=v+origin.z
+      const a=reach-leaf.k*x,b=z-track
+      const clearance=theta=>{
+        const C=Math.cos(theta),S=Math.sin(theta)
+        const d=Math.min(reach,Math.max(0,a*C+b*S))
+        return Math.hypot(a-d*C,b-d*S)
       }
+      if(!leaf.hit){
+        // Retry each tick even when the desired angle is stationary.
+        // No intermediate-angle fallback, no dormant solid in the grid.
+        if(active&&clearance(target)<=radius+.002)continue
+        leaf.theta=target
+        leaf.group=makeSash(leaf)
+        leaf.hit=makeHit()
+        poseLeaf(leaf,target)
+        obstacles.push(...leaf.rows)
+        continue
+      }
+      if(target===leaf.theta)continue
+      const next=leaf.theta+Math.max(-delta,Math.min(delta,target-leaf.theta))
+      let safe=true
+      if(active){
+        const pad=reach*Math.abs(next-leaf.theta)/16
+        for(let n=0;n<=8;n++){
+          if(clearance(leaf.theta+(next-leaf.theta)*n/8)<=radius+pad){safe=false;break}
+        }
+      }
+      if(safe){leaf.theta=next;poseLeaf(leaf,next)}
     }
   }
   function surface(x,d,feet){
@@ -414,7 +501,6 @@ function museum(world,local,rim){
     for(const f of plans)if(Math.abs(feet-f.y)<1.55&&locate(f,x,d))return {f,y:f.y}
   }
   const standing=()=>origin&&G.player?.pos?G.player.pos.y-origin.y-floor:0
-  const rise=.2
   const art={id,door,entryId:id+'-west',approach:10,pitch:-.085,wall(){},floorMapBounds,
     components:[{id:'west-glass',glass:true,lightSource:false},...lights.map(({position,floorId},i)=>({
       id:'spot-'+i,glass:false,lightSource:true,
@@ -433,9 +519,11 @@ function museum(world,local,rim){
       const [x,z]=local(px,pz)
       if(Math.abs(x)>6||z>5||z< -tail504)return
       update()
-      if(z>=track&&Math.abs(x)<2.28){
-        if(z<=0)return floor
-        return floor+(terrain(px,pz)-floor)*z/5
+      if(z>=track&&z<=0&&Math.abs(x)<edge)return floor
+      if(z>0){
+        const tile=court.find(t=>x>=t.a&&x<=t.b&&z>=t.l&&z<=t.r)
+        if(tile)return floor+tile.sample(x,z)
+        return
       }
       const p=surface(x,-z,standing())
       if(p)return floor+p.y
@@ -455,20 +543,26 @@ function museum(world,local,rim){
       terrain=ground
       floor=ground(dx,dz)+rise
       origin=offset
+      fitCourt()
+      resetSashes()
       if(!store)return
+      for(const {a,b,l,r,p,q,v,t,sample} of court){
+        const [x,z]=world((a+b)/2,(l+r)/2),y=offset.y+floor
+        store.add(solid(x+offset.x,z+offset.z,(b-a)/2,(r-l)/2,angle,
+          y+Math.min(p,q,v,t)-.22,y+Math.max(p,q,v,t),'roof',{
+            noGrip:true,sampleTop:(u,w)=>y+sample(...local(u-offset.x,w-offset.z))}))
+      }
       for(const p of [...blocks,...slabs]){
         const [x,z]=world(p.x,p.z),y=offset.y+floor+p.y
         store.add(solid(x+offset.x,z+offset.z,p.w/2,p.t/2,angle,y-p.h/2,y+p.h/2,
           p.deck?'roof':'wall',{noGrip:true}))
       }
-      for(const leaf of moving){
-        const [x,z]=world(leaf.row[0],track),y=offset.y+floor
-        leaf.hit=store.add(solid(x+offset.x,z+offset.z,.54,.028,angle,y,y+2.67,'smooth',
-          {sweepRadius:2.4,noGrip:true}))
-      }
+      const sillY=offset.y+floor
+      makeHit=()=>store.add(solid(dx+offset.x,dz+offset.z,half,.028,angle,sillY,sillY+2.66,'smooth',
+        {sweepRadius:2.4,noGrip:true}))
     },
     roof(b,top){return {clipped:true,height:()=>top}},
-    drawElevation(b,{i,box,quad,T,parent,top,base:groundBase}){
+    drawElevation(b,{i,box,quad,tri,T,parent,top,base:groundBase}){
       const a=rim[i],v=rim[(i+1)%rim.length]
       const bay=bays.find(q=>q.i===i)
       if(bay){
@@ -499,20 +593,88 @@ function museum(world,local,rim){
         box(x,base+p.y,z,p.w,p.h,p.t,angle,p.color)
       }
       if(terrain){
-        const pt=(u,v)=>{
-          const [x,z]=world(u,v)
-          return [x,base+(terrain(x,z)-base)*v/5+.009,z]
+        // These are the same triangles sampled by walkAt and climb contacts.
+        const point=(x,y,z)=>{
+          const [u,v]=world(x,z)
+          return [u,base+y,v]
         }
-        for(let n=0;n<10;n++)for(let k=-3;k<3;k++){
-          const x=k*.76,z=n*.5
-          quad(pt(x,z),pt(x,z+.5),pt(x+.76,z+.5),pt(x+.76,z),n%2?stone:'#d0c3ae')
+        const fascia=(x,z,X,Z,h,H,low,Low)=>{
+          quad(point(x,low,z),point(X,Low,Z),point(X,H,Z),point(x,h,z),'#a69b88')
         }
+        const foot=(x,z)=>terrain(...world(x,z))-base-.04
+        // Each paired column has a different footprint on the sloping terrace.
+        for(const k of signs)for(const x of [3.02,4.46]){
+          const x0=k*x-.605,x1=k*x+.605
+          const corners=[[x0,-.14],[x1,-.14],[x1,1.3],[x0,1.3]]
+          for(let j=0;j<4;j++){
+            const [u,w]=corners[j],[U,W]=corners[(j+1)%4]
+            fascia(U,W,u,w,0,0,Math.min(-.02,foot(U,W)),Math.min(-.02,foot(u,w)))
+          }
+        }
+        for(const {a,b,l,r,p,q,v,t} of court){
+          const A=point(a,p,l),B=point(a,q,r),C=point(b,v,r),D=point(b,t,l)
+          tri(A,B,C,stone);tri(A,C,D,stone)
+          if(l===nose){
+            fascia(a,l,b,l,0,0,p,t)
+            fascia(a,r,b,r,q,v,foot(a,r),foot(b,r))
+          }
+          if(a===-edge)fascia(a,l,a,r,p,q,foot(a,l),foot(a,r))
+          if(b===edge&&l===0)fascia(b,back,b,0,0,0,foot(b,back),foot(b,0))
+          if(b===edge&&l===nose)fascia(b,r,b,l,v,t,foot(b,r),foot(b,l))
+          if(b===toe){
+            if(l===back)fascia(b,l,a,l,t,p,foot(b,l),foot(a,l))
+            if(r===nose)fascia(a,r,b,r,q,v,foot(a,r),foot(b,r))
+          }
+        }
+        for(const z of [1.4,2.27,nose-.024])
+          {const [x,v]=world(0,z);box(x,base+.001,v,edge*2,.002,.012,angle,'#968e82')}
       }
       const root=new T.Group()
       const [ox,oz]=world(0,0)
       root.position.set(ox,base,oz)
       root.rotation.y=angle
       parent.add(root)
+      // Side face of the southern return. Original interpretive lettering,
+      // never a facsimile of the memorial inscription or a second map pin.
+      const tablet=new T.BoxGeometry(.042,1.03,.95)
+      const limestone=new T.MeshStandardMaterial({color:0xd7c5ae,roughness:.87})
+      const plate=new T.Mesh(tablet,limestone)
+      plate.position.set(5.982,1.34,-.41)
+      root.add(plate)
+      const canvas=document.createElement('canvas')
+      canvas.width=512;canvas.height=552
+      const ctx=canvas.getContext('2d')
+      ctx.fillStyle='#d9c9bd';ctx.fillRect(0,0,512,552)
+      for(let i=0;i<4800;i++){
+        ctx.fillStyle=i%2?'#75544619':'#fff9f520'
+        ctx.fillRect(i*137%512,i*97%551,1,2)
+      }
+      ctx.textAlign='center';ctx.fillStyle='#473c35';ctx.font='23px serif'
+      ctx.fillText('1940 – 1944',256,86)
+      ctx.font='bold 34px serif';ctx.fillText('ROSE VALLAND',256,159)
+      ctx.font='23px serif'
+      const lines=['Au Jeu de Paume, Rose Valland','a consigné en secret le parcours','des œuvres spoliées par les nazis.','Ses notes ont aidé à les retrouver','et à les rendre à leurs propriétaires.']
+      lines.forEach((line,i)=>ctx.fillText(line,256,228+i*36))
+      ctx.font='19px serif';ctx.fillText('27 AVRIL 2005',256,474)
+      const lettering=new T.CanvasTexture(canvas)
+      lettering.colorSpace=T.SRGBColorSpace
+      const face=new T.PlaneGeometry(.947,1.027)
+      const inscription=new T.MeshLambertMaterial({map:lettering})
+      const textPlate=new T.Mesh(face,inscription)
+      textPlate.rotation.y=Math.PI/2;textPlate.position.set(6.005,1.34,-.41)
+      root.add(textPlate)
+      const brass=new T.MeshStandardMaterial({color:0xb58d59,metalness:.42,roughness:.48})
+      const stud=new T.CylinderGeometry(.016,.016,.043,10)
+      for(const a of signs)for(const b of signs){
+        const pin=new T.Mesh(stud,brass)
+        pin.rotation.z=Math.PI/2;pin.position.set(6.004,1.34+a*.506,-.41+b*.393)
+        root.add(pin)
+      }
+      parent.addEventListener('removed',function retire612(){
+        parent.removeEventListener('removed',retire612)
+        for(const item of [tablet,limestone,lettering,face,inscription,brass,stud])item.dispose()
+        if(mountOwner===root)resetSashes()
+      })
       for(const [x,d,y,yaw,width,height,room] of seats){
         const [a,z]=world(x,-d)
         const pose=new T.Matrix4().makeRotationY(angle+yaw)
@@ -540,18 +702,27 @@ function museum(world,local,rim){
       mesh.onBeforeRender=update
       root.add(mesh)
       const rail=new T.MeshStandardMaterial({color:0x434949})
-      for(const leaf of moving){
-        const group=leaf.group=new T.Group()
-        group.position.set(leaf.row[0],0,track)
-        root.add(group)
-        for(const [x,y,w,h,mat] of [[0,1.33,1.08,2.66,glass],[-leaf.k*.51,1.33,.05,2.66,rail],
-          [0,.08,1.08,.12,rail],[0,2.61,1.08,.08,rail],[0,1.19,1.08,.042,rail]]){
+      mountOwner=root
+      makeSash=leaf=>{
+        const group=new T.Group()
+        for(const [x,y,w,h,mat] of [[0,1.33,reach,2.66,glass],[-leaf.k*(half-.025),1.33,.05,2.66,rail],
+          [leaf.k*(half-.025),1.33,.05,2.66,rail],[0,.08,reach,.12,rail],
+          [0,2.61,reach,.08,rail],[0,1.19,reach,.042,rail]]){
           const bar=new T.Mesh(geo,mat)
           bar.position.set(x,y,0)
           bar.scale.set(w,h,mat===rail?.056:.026)
           group.add(bar)
         }
+        root.add(group)
+        return group
       }
+      // Reattach already-safe leaves on a visual-only refresh. Do not
+      // add a second solid or expose an unmounted sibling.
+      for(const leaf of moving)if(leaf.hit){
+        leaf.group=makeSash(leaf)
+        poseLeaf(leaf,leaf.theta)
+      }
+      update()
       for(const [x,y,z,power,range] of [[.14,5.71,-77.32,14,7],[.14,11.25,-77.32,14,7],[0,5.06,-5.5,18,10],[0,10.71,-33.5,18,10],
         [-5.46,m.y+2.78,-25,9,6],[-1.07,m.y+2.78,-25,9,6]]){
         const lamp=new T.PointLight(0xffeed9,power,range,2)

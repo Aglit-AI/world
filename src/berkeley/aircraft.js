@@ -237,7 +237,7 @@ export function aircraft(root,frame,ground){
     const timer=setTimeout(()=>controller.abort(),8500);
     try{
       const response=await fetch('/aircraft?lat='+lat.toFixed(1)+'&lon='+lon.toFixed(1),
-        {credentials:'omit',headers:cityHeaders(),signal:controller.signal});
+        {credentials:'omit',referrerPolicy:'no-referrer',headers:choice()==='alone'?{}:cityHeaders(),signal:controller.signal});
       const data=await response.json().catch(()=>null);
       if(request!==controller)return;
       if(!response.ok){
@@ -254,10 +254,10 @@ export function aircraft(root,frame,ground){
       const serverTime=Date.parse(response.headers.get('Date'))||Date.now();
       clockOffset=serverTime+age*1000-now;
       if(Math.abs(now+clockOffset-data.at)>30000)throw Error('Expired');
-      tracks=data.planes.map(observe);retryDelay=5000;
+      tracks=data.planes.slice(0,96).map(observe);retryDelay=5000;
       api.reports=tracks.map(({id,phase,at})=>({id,phase,at}));
       api.status=tracks.length?'recent':'no reports';
-      next=now+1000*Math.max(3,data.ttl-age+1);
+      next=now+1000*Math.max(3,(Number(data.ttl)||18)-age+1);
     }catch{
       if(request===controller)retry();
     }finally{
@@ -282,9 +282,9 @@ export function aircraft(root,frame,ground){
     }
     if(!document.hidden)fields?.update(x,z,now,terrain);
     api.tag=null;
-    if(now-lastFrame>3000||document.hidden||choice()==='alone')release();
+    if(now-lastFrame>3000||document.hidden)release();
     lastFrame=now;
-    if(choice()==='alone'||document.hidden){
+    if(document.hidden){
       originRequest?.abort();originRequest=null;focusKey=null;
       props.count=jets.count=fins.count=0;return;
     }
@@ -306,7 +306,10 @@ export function aircraft(root,frame,ground){
     const cone=1/Math.hypot(1,1/projection[0],1/projection[5]);
     let focused=null,closeJet=null,priority=-Infinity;
     let trackCourse,onSurface,phase,range;
-    let nearestDistance=10500;
+    // The gameplay camera changes far plane with altitude. Keep distant
+    // lights and silhouettes inside it while preserving actual bearings.
+    const skyDepth=Math.min(1300,camera.far*.88);
+    let nearestDistance=18000;
     let best=.996; // One label in a five-degree cone around the view.
 
     // Delay by one sample. Bridge a short network gap only in flight.
@@ -332,7 +335,7 @@ export function aircraft(root,frame,ground){
         pose.position.y+=p.climb*seconds;
       }
       const d=pose.position.distanceTo(eye);
-      if(d>14000||!Number.isFinite(d))continue;
+      if(d>32000||!Number.isFinite(d)||d<.01)continue;
       const surface=p.height===null&&(!a||a.surface||t===1);
       if(surface&&d>1300)continue;
       if(!models&&!loading&&p.size>=2){
@@ -361,9 +364,9 @@ export function aircraft(root,frame,ground){
       if(forward < cone*d-length)continue;
       // Fit distant air traffic inside the scene clip plane, preserving
       // its angular size and bearing. Keep ground traffic at true depth.
-      const scale=surface?1:Math.min(1,1300/d);
+      const scale=surface?1:Math.min(1,skyDepth/d);
       const score=forward/ray.length();
-      const selected=locked?p.id===locked:score>best&&d<6500;
+      const selected=locked?p.id===locked:score>best&&d<24000;
       if(selected)target.copy(pose.position);
       pose.position.lerp(eye,1-scale);
       if(selected){
@@ -374,8 +377,11 @@ export function aircraft(root,frame,ground){
         phase=a&&t<1&&p.height===null&&!a.surface?a.phase:p.phase;
         focused=p;trackCourse=course;onSurface=surface;range=d;
       }
-      const size=length*scale;
-      pose.scale.set(dimensions?dimensions[1]*scale:regional?size*1.19:size,regional?size*1.24:size,size);
+      // Distant airframes otherwise occupy less than a pixel on phones.
+      // Leave close-up scale and all physics / pursuit positions unchanged.
+      const magnify=surface?1:T.MathUtils.clamp(d*.009/length,1,4);
+      const size=length*scale*magnify;
+      pose.scale.set(dimensions?dimensions[1]*scale*magnify:regional?size*1.19:size,regional?size*1.24:size,size);
       const pitch=surface||p.speed<10?0:T.MathUtils.clamp(Math.atan2(p.climb,p.speed),-.18,.22);
       pose.rotation.set(pitch,-course,0,'YXZ');
       pose.updateMatrix();
@@ -405,7 +411,7 @@ export function aircraft(root,frame,ground){
       if(!locked&&line.visible&&focused.height!==null&&focused.speed>=8)api.pursuit={id:focused.id,target,velocity};
       api.tag=tag;
     }
-    describeOrigin(focused,now);
+    if(choice()!=='alone')describeOrigin(focused,now);
     if(closeJet){
       if(!detail){detail=models.airliner();root.add(detail.group)}
       detail.paint(closeJet);

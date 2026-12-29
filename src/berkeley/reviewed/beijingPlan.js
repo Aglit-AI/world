@@ -91,18 +91,35 @@ balustrade((turnWest+east[0].head)/2,turnSouth-.5,east[0].head-turnWest,false,3,
 const middleEnd=east[1].axis-east[1].clear/2-curb
 balustrade((east[2].toe+middleEnd)/2,east[1].head-.5,middleEnd-east[2].toe,false,6,true)
 
-// East public lane of the main stair, clear of the axial relief and
+// Paired visitor lanes on the main stair, clear of the axial relief and
 // the cheeks. Same section for tread boxes, approach map and height.
 const lane=11,clearLane=6.2
 const flightFace=tier=>59-going+(2-tier)*8
+// Keep the front terrace, upper return and two south descents on
+// their actual stone, including after a terrain or origin change.
+const upperWidth=width-4
+const [wallX,wallZ,,wallDepth,wallAngle]=hall.parts[1].b
+const wc=Math.cos(wallAngle),ws=Math.sin(wallAngle)
+const topLevel=6+steps*rise
 // Use the walkable strip only, never the inclined guards. Share the
 // elevation query with both the teleport and ordinary terrain sampler.
 hall.eastWalk=(u,v)=>{
   const x=u*c+v*s,z=v*c-u*s
   // The DEM is the bare court. Give arrivals the mounted upper paving
   // south of the hall, short of its stair cheeks and imperial stone.
-  if(Math.abs(x)<26&&z>=back&&z<59-going)return 6+steps*rise
-  if(Math.abs(x-lane)<clearLane/2-.32&&z>=flightFace(2)){
+  const across=Math.abs(x)
+  // The 39.65 m hall foundation and terrace meet at back. Keep the
+  // wall-frame test independent from the slightly different plinth yaw.
+  // Stop at the outer face of the bronze rail. The column and post
+  // solids still resolve over this floor, never as part of its height.
+  if(across<upperWidth/2-1&&z<flightFace(2)){
+    if(z>=back)return topLevel
+    const front=(v-wallZ)*wc-(u-wallX)*ws
+    if(z>0&&front>=wallDepth/2+.93+.1)return hall.parts[0].y[1]
+  }
+  // Side stair head extends through the break in the upper parapet.
+  if(x>=26&&x<=east[2].head&&Math.abs(z-east[2].axis)<east[2].clear/2)return topLevel
+  if(Math.abs(across-lane)<clearLane/2&&z>=flightFace(2)){
     for(let tier=2;tier>=0;tier--){
       const face=flightFace(tier)
       if(z<face+steps*going)
@@ -117,7 +134,6 @@ hall.eastWalk=(u,v)=>{
   }
   if(x>=40.55&&x<=east[0].head&&z>=east[1].toe&&z<=turnSouth-1)return 3
   if(x>=east[2].toe&&x<=42.75&&z>=31.1&&z<=(x<middleEnd?33:east[1].head))return 6
-  if(x<=east[2].head&&z>=32.1&&z<=33.45)return 9
 }
 // Street-layer callback, rebuilt on frame change. Tread ticks only
 // inside the three flights, never across either horizontal landing.
@@ -130,11 +146,26 @@ hall.walkMap=(ctx,x,z)=>{
   // across the high terrace. OFM 14/13489/6207 paths 427405600 and
   // 14514647162/72. Show paving across the two open courts, leaving
   // the actual gate and both live door marks to the visit owner.
+  // Paint the connected apron and level changes first. openTaiheBay
+  // paints the real tread footprints, imperial relief, columns and
+  // stopping rail next. Do not draw a second set of east stair ticks.
   ctx.fillStyle='#e1d7c4'
-  ctx.fillRect(lane-clearLane/2,52,clearLane,flightFace(0)+steps*going-52)
+  ctx.fillRect(-upperWidth/2+1,back,upperWidth-2,flightFace(2)-back)
+  for(const sign of [-1,1]){
+    const left=sign*lane-clearLane/2
+    for(let t=0;t<3;t++){
+      const start=t===2?flightFace(t):flightFace(t+1)+steps*going
+      ctx.fillRect(left,start,clearLane,flightFace(t)+steps*going-start)
+    }
+  }
   ctx.fillStyle='#827663'
-  for(let t=0;t<3;t++)for(let j=0;j<steps;j+=3)
-    ctx.fillRect(lane-clearLane/2,flightFace(t)+j*going,clearLane,.34)
+  for(const p of hall.parts){
+    if(p.carving!=='face'&&p.carving!=='flight'&&p.carving!=='return')continue
+    if(p.sidePitch)continue
+    const [px,pz,w,d]=p.b
+    const a=px*c+pz*s,b=pz*c-px*s
+    ctx.fillRect(a-w/2,b-d/2,w,d)
+  }
   // Preserve the separate alignment of the gate, not the hall yaw.
   const gx=77.28*c+9.71*s,gz=9.71*c-77.28*s,turn=-.0293-angle
   const mouth=v=>[gx-v*Math.sin(turn),gz+v*Math.cos(turn)]
@@ -200,7 +231,7 @@ for (let tier=0; tier<3; tier++) {
     const height = base + (i+1)*rise;
     if (i<steps-1) {
       for (const side of [-1,1]) {
-        marble(side*11, front-going/2, 6.2, going, base, height,
+        marble(side*lane, front-going/2, clearLane, going, base, height,
           i%2 ? '#ddd6c8' : '#e4ddcf').stair=true;
       }
     }
@@ -208,6 +239,7 @@ for (let tier=0; tier<3; tier++) {
   // A continuous imperial stone, not another visitor staircase.
   const axial=marble(0,face+steps*going/2,5,steps*going,base,floor+.55,'#c7b79f','imperial');
   axial.grade=a=>a*rise/going;
+  axial.heel=going;
   for(const sign of [-1,1]){
     const edge=marble(sign*2.27,face+steps*going/2,.18,steps*going,base,floor+.62,'#eee6d6','span');
     edge.grade=axial.grade;

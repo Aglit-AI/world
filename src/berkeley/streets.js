@@ -49,6 +49,10 @@ import {tileBatches} from './vector.js';
 import {busyFrames,compactGraphics} from '../quality/index.js';
 
 import {N,projection} from './projection.js';
+// Use whole Mercator rows so preview and detailed masks agree. Approximate
+// central pack ice, not a live sea-ice extent or a frozen Arctic coastline.
+const polarRow=lat=>Math.round(N*(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2);
+const packEnd=polarRow(84),antarcticStart=polarRow(-63);
 // Only Dev requests the known, versioned index. Production never loads
 // experimental visits. Leave discovery off the critical startup path.
 let visitIndex;
@@ -109,8 +113,9 @@ async function parse(buf,x0,z0,span,inside,preview,signal,surveyedBuilding,resto
     if(signal.aborted)throw signal.reason;
     until=performance.now()+4;
   }
-  const cover=coverBuilder(x0,z0,span),network=streetNetwork(roadFrame);
+  const network=streetNetwork(roadFrame);
   const column=(Math.round(roadFrame.ox+x0/span)%N+N)%N,row=Math.round(roadFrame.oz+z0/span);
+  const cover=coverBuilder(x0,z0,span,row<packEnd);
   // Optional regional data. Keep the vector tile playable on load failure.
   let fallback,restoreBuilding,inDprk;
   if(column>=13844&&column<=14140&&row>=6019&&row<=6338){
@@ -806,7 +811,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
   const artBlocks=new Map();
   let artGeneration=0;
   const bores=tunnelView(scene);
-  const tiles=new Map(),blocks=new Map(),traffic=lineService(scene,ground,frame,trains(scene,ground)),autos=cars(scene,ground);
+  const tiles=new Map(),blocks=new Map(),traffic=lineService(scene,ground,frame,trains(scene,ground)),autos=cars(scene,ground,frame);
   // Palo Alto Caltrain, 95 University Ave. The 511 station map (media/533/show)
   // distinguishes the two rail platforms from the adjacent bus islands.
   // Match the mapped edge to a parallel main line, never to a bus lane.
@@ -928,13 +933,23 @@ export function streets(scene,ground,inside,build,refresh,frame){
     }
     return null;
   }
-  function surface(x,z,slope=0,unclassified=''){
+  function surface(x,z,slope=0,unclassified='',y){
     const u=frame.ox+x/frame.span,v=frame.oz+z/frame.span,i=Math.floor(u),j=Math.floor(v);
     const t=j>=0&&j<N&&tiles.get(tileKey(i,j));
     const mask=(t?.data||t?.preview)?.mask;
-    if(!mask)return '';
-    if(mask.paving?.(x,z)||frame.reviewPaving?.(x,z))return 'hard';
-    const kind=coverAt(mask,u-i,v-j);
+    const fallback=j<packEnd||j>=antarcticStart?'snow':'';
+    if(mask&&(mask.paving?.(x,z)||frame.reviewPaving?.(x,z)))return 'hard';
+    const kind=mask?coverAt(mask,u-i,v-j):'';
+    // The summit and the lower valley may share a single vegetation
+    // polygon. Use the actual surface datum (sea level is local -96).
+    // Retain mapped water, glacier, exposed rock and built surfaces.
+    if(!kind||kind==='grass'||kind==='woods'||kind==='scrub'||kind==='field'){
+      const altitude=(y??ground(x,z))+96;
+      if(altitude>=6000)return slope>.83?'stone':'snow';
+      if(altitude>=5500)return 'stone';
+    }
+    if(!mask)return fallback;
+    if(!kind&&fallback)return fallback;
     if((kind==='grounds'||kind==='urban'||!kind)&&photo.greenery(x,z))return 'grass';
     if(mask.red&&slope>.23&&(!kind||kind==='scrub'||kind==='sand'))return 'rust';
     // A loaded map marks water explicitly. An empty fallback tile has
@@ -1736,7 +1751,9 @@ export function streets(scene,ground,inside,build,refresh,frame){
   let leadX=0,leadZ=0;
   let passing=false;
   const occluded=new Set();
+  let belowSurface=false;
   function surfaceView(tunnel){
+    belowSurface=!!tunnel;
     if(!tunnel){
       for(const group of occluded)group.visible=true;
       occluded.clear();
@@ -1812,8 +1829,9 @@ export function streets(scene,ground,inside,build,refresh,frame){
     // Keep destination roads and collision data for exit validation. While
     // underground, skip drawing the surface and building the outer ring.
     const ridingRoad=autos.service.fleet.some(c=>c.inBore&&(c.occupied||c.rider));
-    const tunnel=traffic.tunnel||ridingRoad;
-    bores.update(blocks,x,z,generation,ridingRoad||(!traffic.named&&traffic.tunnel));
+    if(passage&&Math.hypot(x-passage.x,z-passage.z)>4)passage=null;
+    const tunnel=traffic.tunnel||ridingRoad||!!passage;
+    bores.update(blocks,x,z,generation,!!passage||ridingRoad||(!traffic.named&&traffic.tunnel));
     surfaceView(tunnel);
     // Use the same lower-cost mapped facades on a passenger bus. Keep
     // them during traffic-light stops to avoid rebuilding each intersection.
@@ -2438,7 +2456,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
     }
   }
   function reset(){
-    bores.reset();gradeDeferred=false;surfaceView(false);passing=false;
+    passage=null;bores.reset();gradeDeferred=false;surfaceView(false);passing=false;
     clearPlateau();
     grid=null;
     failedBlocks.clear();
@@ -2673,7 +2691,69 @@ export function streets(scene,ground,inside,build,refresh,frame){
     }
     return traceText=' · wall '+line+(others.length?' · same edge '+others.join(' | '):' · no second edge')
   }
+  // The layer is entered by crossing a connected mouth, never by the
+  // player's latitude alone. A sidewalk above a tunnel remains walkable.
+  let passage;
+  function passageAt(x,z,r,entry=false){
+    let candidate,best=Infinity;
+    const i=Math.floor(x/cell),j=Math.floor(z/cell);
+    for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++){
+      const block=blocks.get(a+','+b);
+      if(!block)continue;
+      for(const part of block.parts){
+        if(!part.tunnelRoads)continue;
+        for(const seg of part.tunnelRoads){
+          if(!seg.profile||entry&&!seg.mouth)continue;
+          const [u,v,dx,dz,w,,,route]=seg;
+          if(Math.abs(u-x)>w/2+3||Math.abs(v-z)>w/2+3)continue;
+          if(!seg.road.drivable||w<5)continue;
+          if(passage&&passage.layer!==route.layer&&!seg.joinLevel&&!passage.seg.joinLevel)continue;
+          const len=Math.hypot(dx,dz),along=((x-u)*dx+(z-v)*dz)/len;
+          const offset=((x-u)*dz-(z-v)*dx)/len;
+          const t=along/len+.5;
+          if(Math.abs(offset)>w/2-.05-r||Math.abs(along)>len/2+.32)continue;
+          const y=T.MathUtils.lerp(seg.profile[0],seg.profile[1],T.MathUtils.clamp(t,0,1))+.065;
+          if(passage&&Math.abs(passage.y-y)>1.3)continue;
+          const score=Math.abs(along)+Math.abs(offset)*.1+(passage?Math.abs(passage.y-y):0);
+          if(score<best){
+            best=score;candidate={x,z,y,seg,layer:route.layer,t};
+          }
+        }
+      }
+    }
+    return candidate;
+  }
+  function outsidePortal(s,x,z){
+    const [u,v,dx,dz]=s;
+    const t=((x-u)*dx+(z-v)*dz)/(dx*dx+dz*dz)+.5;
+    return !!((s.mouth&1)&&t<=0||(s.mouth&2)&&t>=1);
+  }
+  function tunnelMove(px,pz,feet,x,z,r,out){
+    if(passage&&Math.hypot(px-passage.x,pz-passage.z)>3)passage=null;
+    if(!passage){
+      const q=passageAt(x,z,r,true);
+      if(!q||!outsidePortal(q.seg,px,pz)||outsidePortal(q.seg,x,z)||Math.abs(q.y-feet)>.65)return false;
+      passage=q;
+    }else{
+      const q=passageAt(x,z,r);
+      if(q&&!outsidePortal(q.seg,x,z))passage=q;
+      else if(outsidePortal(passage.seg,x,z)){
+        passage=null;return false;
+      }else{
+        out.x=px;out.z=pz;out.hit=true;return true;
+      }
+    }
+    out.x=x;out.z=z;out.hit=false;return true;
+  }
+  function passageFloor(x,z){
+    if(!passage||Math.abs(x-passage.x)>4||Math.abs(z-passage.z)>4)return;
+    if(passage.x===x&&passage.z===z)return passage.y;
+    return (passageAt(x,z,0)||passage).y;
+  }
   const api={
+    get belowSurface(){return belowSurface},
+    tunnelMove,passageFloor,get inPassage(){return !!passage},
+    leavePassage(){passage=null},
     landingReady(x,z,rev){
       // Four unrelated mounted blocks do not establish footing here.
       const {ox,oz,span}=frame;
@@ -2737,7 +2817,10 @@ function tunnelView(scene){
     if(!s.profile)return;
     const [u,v,dx,dz,w,,,route,t]=s;
     const dist=(u-x)**2+(v-z)**2;
-    if(dist>175**2||!inside&&!s.mouth)return;
+    // From outside, expose the first section of a connected entrance.
+    // Small utility passages must not sprout motorway portals on sidewalks.
+    if(dist>175**2||!inside&&((s.portalDistance??Infinity)>24||
+      !rail&&(!s.road.drivable||w<5)))return;
     if(!mesh){
       mesh=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial(),6144);
       mesh.frustumCulled=false;scene.add(mesh);
@@ -2754,17 +2837,29 @@ function tunnelView(scene){
     }
     if(s.mouth){
       const offset=(s.mouth&1?-1:1)*len/2;
-      panel(0,height+.22,2*half+1.1,.49,0x8b9093,.78,offset);
+      const out=s.mouth&1?-1:1;
+      panel(0,height+.3,2*half+1.7,.77,0x878584,1.2,offset);
+      panel(0,height+.75,2*half+2,.17,0xb5b6b3,1.4,offset);
+      panel(0,height-.11,2*half+.2,.18,0x34383f,1.24,offset);
+      panel(0,height+.32,half*1.3,.45,0x2a393e,.08,offset+out*.63);
+      for(const k of [-1,1]){
+        panel(k*(half+.45),height/2,.86,height,0x77787c,1.18,offset);
+        panel(k*(half+.45),.5,1.1,1,0x54565f,1.46,offset);
+        panel(k*half*.42,height+.32,.64,.11,0x88e6c5,.1,offset+out*.69);
+      }
       for(const k of [-1,1]){
         panel(k*(half+.23),height/2,.53,height,0x7c8387,.8,offset);
         panel(k*(half-.06),1.15,.12,1.8,0xffbb36,.82,offset);
       }
     }
-    if(!inside)return;
+    const throat=s.portalDistance<8;
     panel(0,rail?.04:-.07,half*2,.25,rail?0x514d49:0x474a54);
-    panel(0,height,half*2+.45,.28,0x343741);
+    panel(0,height,half*2+.45,.28,throat?0x353942:0x252832);
+    if(!inside)panel(0,height+.25,half*2+.68,.36,0x707274);
     for(const k of [-1,1]){
-      panel(k*(half+.08),height/2,.26,height,0x666970);
+      panel(k*(half+.08),height/2,.26,height,throat?0x626572:0x414650);
+      panel(k*(half-.12),.28,.36,.5,0x85868b);
+      panel(k*(half-.17),height-.42,.5,.62,0x31323b);
       panel(k*(half-.08),1.05,.12,.23,0xdbc697);
       if(Math.floor((t-len/2)/9)!==Math.floor((t+len/2)/9))
         panel(k*(half-.31),height-.32,.29,.14,0xffedc1,2.3);

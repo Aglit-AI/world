@@ -44,7 +44,7 @@ export function aircraftLights(root){
     sizes.setX(count++,size);
   }
   function add(p,matrix,distance,time,surface,eye){
-    if(distance>6500||surface&&p.speed<2)return;
+    if(surface&&p.speed<2)return;
     transform=matrix;
     const e=matrix.elements;
     const facing=(e[12]-eye.x)*e[8]+(e[14]-eye.z)*e[10];
@@ -54,7 +54,9 @@ export function aircraftLights(root){
     const size=distance<300?12:distance<1500?8:5;
     const approach=toward&&(surface?p.speed>30:p.height<3050&&p.speed>35);
     if(distance>2200){
-      if(approach||flash)point(0,0,0,1,1,.93,approach?7:5);
+      // Merge position lights at distance. The beacon brightens the
+      // same point instead of leaving airborne traffic dark between flashes.
+      point(0,0,0,1,1,.93,flash?9:approach?7:distance<12000?5:4);
       return;
     }
     const light=p.size===1;

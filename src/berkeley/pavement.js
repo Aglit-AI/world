@@ -147,6 +147,8 @@ function joinSidewalks(ctx,strokes,roads){
 export function roadSurface(T,city,ground,lighting,frameInfo,streetIndex){
   lighting?.connectSurface(ground);
   const patches=new Map(),dirty=new Set(),size=120,guard=2;
+  const pavement=new T.Group();
+  city.add(pavement);
   const roadLift=(x,z)=>frameInfo.home?northRoadLift(x,z):.082;
   // Keep tire contact on the rendered ribbon, including rounded ends,
   // crossings and sidewalks. Sample only patches actually reached by a bike.
@@ -416,7 +418,7 @@ export function roadSurface(T,city,ground,lighting,frameInfo,streetIndex){
         const tile=nearest(performance.now());
         dirty.delete(tile);
         const mesh=build(tile),old=tile.mesh;
-        if(mesh)city.add(mesh);
+        if(mesh)pavement.add(mesh);
         tile.mesh=mesh;tile.cover=null;discard(old);
         if(performance.now()>=until)break;
       }
@@ -456,6 +458,7 @@ export function roadSurface(T,city,ground,lighting,frameInfo,streetIndex){
     });
   }
   draw.roadHeight=roadHeight;
+  draw.surfaceVisible=visible=>{pavement.visible=visible};
   return draw;
 }
 

@@ -82,6 +82,12 @@ export function walkMap(ctx,x,z){
   courtMap(ctx,x,z);
   mapGarden(ctx,x,z);
   ctx.save();ctx.translate(x,z);ctx.rotate(-yaw);
+  for(const [width,points] of southWays){
+    ctx.strokeStyle=width>6?'#99958c':'#b8ae9b';ctx.lineWidth=width;
+    ctx.beginPath();ctx.moveTo(...points[0]);
+    for(const point of points.slice(1))ctx.lineTo(...point);
+    ctx.stroke();
+  }
   ctx.fillStyle='#d3c6b1';
   ctx.fillRect(-26.5,138,46,125);ctx.fillRect(-41.5,156,76,23);
   ctx.fillStyle='#628353';ctx.fillRect(-10.5,179,14,74);
@@ -131,8 +137,70 @@ function streetFan(ground,coarse){
   mat.addEventListener('dispose',()=>map.dispose());
   const mesh=new T.Mesh(geo,mat);mesh.receiveShadow=true;return mesh;
 }
+// Southern walk to Sonmun Street and fork to the stair landing.
+// OFM 267565400 and 267566622. The grey surface and pale trim are
+// visible from above. Widths, paving joints and individual trees estimated.
+const southWays=[
+  [8.15,[[-56.5,100.4],[-219,97.88]]],
+  [4.45,[[-109.25,99.58],[-109.7,109.63],[-107.23,120.49],[-103.36,129.12],
+    [-96.72,139.5],[-74.85,164.49],[-68.43,169.69],[-52.7,175.6],[-41.5,175.6]]]
+];
+function onSouthWalk(x,z){
+  if(x< -220||x> -40||z<92||z>179)return false;
+  for(const [width,points] of southWays)for(let j=1;j<points.length;j++){
+    const [a,b]=points[j-1],[p,q]=points[j],dx=p-a,dz=q-b;
+    const t=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz)));
+    if((x-a-t*dx)**2+(z-b-t*dz)**2<(width*.5+.46)**2)return true;
+  }
+  return false;
+}
+function southWalk(ground,coarse){
+  const pos=[],rgb=[],idx=[],color=new T.Color();
+  for(const [width,points] of southWays){
+    const angles=points.slice(1).map(([x,z],i)=>Math.atan2(z-points[i][1],x-points[i][0]));
+    const edge=points.map(([x,z],i)=>{
+      const a=angles[i-1]??angles[0],b=angles[i]??a;
+      const k=1/(1+Math.cos(a-b));
+      return [x,z,-k*(Math.sin(a)+Math.sin(b)),k*(Math.cos(a)+Math.cos(b))];
+    });
+    for(let j=1;j<edge.length;j++){
+      const [x,z,n,m]=edge[j-1],[p,q,u,v]=edge[j],length=Math.hypot(p-x,q-z);
+      const count=Math.ceil(length/(coarse?1.7:.95));
+      function band(low,high,cols,dy,tone,skip){
+        const start=pos.length/3;
+        for(let i=0;i<=count;i++){
+          const t=i/count;
+          for(let h=0;h<=cols;h++){
+            const d=low+(high-low)*h/cols,px=x+(p-x)*t+d*(n+(u-n)*t),pz=z+(q-z)*t+d*(m+(v-m)*t);
+            const [e,r]=world([px,pz]);
+            const y=ground(e,r),join=width>6?Math.max(0,(px+61.5)/5):Math.max(0,(px+49.5)/8);
+            pos.push(e,y+dy+join*((width>6?plazaTop:gardenTop)+.014-y-.1),r);
+            color.setHex(tone).multiplyScalar(.98+.02*Math.sin(17*i+3*h));
+            rgb.push(color.r,color.g,color.b);
+            if(i&&h&&!(skip&&skip(px,pz))){
+              const k=start+i*(cols+1)+h;
+              idx.push(k-cols-2,k-cols-1,k,k-cols-2,k,k-1);
+            }
+          }
+        }
+      }
+      const w=width/2;
+      band(-w,w,Math.ceil(width),width>6?.10:.108,width>6?0x858482:0xada99e);
+      for(const d of [-w,w]){
+        band(d-.13,d+.13,1,.136,0xd9d4c7,(px,pz)=>width>6?(d<0&&px> -112.6&&px< -107)||(d>0&&px> -136&&px< -122):pz<104);
+      }
+    }
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
+  geo.setIndex(idx);geo.computeVertexNormals();
+  const path=new T.Mesh(geo,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}));
+  path.receiveShadow=true;return path;
+}
 export function paved(e,n,node){
   const x=e*c-n*s,z=e*s+n*c;
+  if(onSouthWalk(x,z))return true;
   if(z>=263&&Math.abs(x+3.5)<23&&z<=sidewalk(x))return true;
   return terrace(e,n)||node.userData.district.paved(e,n)||onApproach(e*c-n*s,e*s+n*c)||stairLevel(e*c-n*s,e*s+n*c)!=null||Math.abs(e*c-n*s)<56&&e*s+n*c>-42&&e*s+n*c<60.8}
 export function contacts(plan,solids,origin,u,v,floor,node,district){
@@ -140,7 +208,7 @@ export function contacts(plan,solids,origin,u,v,floor,node,district){
   const ground=(e,n)=>district.outer.height(u+e,v+n)-floor;
   node.userData.district.place(ground,solids,origin,u,v,floor);
   const h=hill.court.place(ground,solids,origin,u,v,floor);
-  const stamp=[ground(11,-183),ground(31,-147),ground(-16,-200),ground(22,-126),ground(116,-52),ground(108,99),ground(284,84),ground(263,51),h].join('/');
+  const stamp=[ground(11,-183),ground(31,-147),ground(-16,-200),ground(22,-126),ground(116,-52),ground(108,99),ground(284,84),ground(263,51),ground(69,150),ground(52,221),ground(143,115),h].join('/');
   if(hill.stamp!==stamp){
     hill.stamp=stamp;
     if(hill.paths){
@@ -152,14 +220,14 @@ export function contacts(plan,solids,origin,u,v,floor,node,district){
     // crowns estimated inside buffered mapped woodland off footpaths.
     const grove=new T.Group();
     theatrePlanting(T,grove,hill.coarse,(tree,bush,rand)=>{
-      const trunks=[[-97,121],[78,70],[-75,138],[-80,120],[-87,132],[-73,127],[59,112],[-91,117],[58,132],[80,86],[85,65],[70,81],[-67,133],[84,75],[-101,79],[59,123],[71,92],[-73,118],[-101,88],[-103,71],[-83,139],[60,140],[-94,129],[-86,124],[-101,141],[76,77]];
+      const trunks=[[-97,121],[78,70],[-75,138],[-80,120],[-87,132],[-73,127],[59,112],[-91,117],[58,132],[80,86],[85,65],[70,81],[-67,133],[84,75],[-101,79],[59,123],[71,92],[-73,118],[-101,88],[-103,71],[-83,139],[60,140],[-94,129],[-86,124],[-101,141],[76,77],[-108,79],[-148,130],[-187,153],[-142,59],[-110,141],[-124,118],[-182,135],[-149,85],[-176,130],[-157,85],[-109,91],[-135,69],[-163,139],[-149,109],[-178,61],[-187,123],[-133,145],[-162,67],[-191,140],[-159,120],[-202,120],[-189,133],[-115,114],[-199,128],[-180,158],[-149,74],[-141,158],[-153,57],[-177,110],[-174,72],[-114,64],[-138,137],[-195,147],[-184,142],[-160,75],[-165,87],[-104,154],[-166,158],[-174,82],[-150,142],[-116,136],[-156,113],[-144,67],[-142,80],[-168,63],[-190,88],[-130,112],[-158,127],[-165,116],[-146,121],[-128,71],[-174,120],[-196,111],[-135,117],[-118,77],[-140,144],[-201,137],[-167,77],[-180,87],[-197,155],[-189,110],[-118,70],[-156,137],[-173,90],[-117,146],[-96,158],[-160,58],[-180,78],[-111,157],[-194,82],[-134,130],[-164,150],[-184,116],[-122,111],[-121,155],[-140,110],[-172,57],[-130,136],[-183,54],[-168,133],[-180,68],[-121,63],[-138,124],[-155,67],[-98,149],[-110,132],[-203,144],[-157,144],[-115,84],[-198,89],[-110,72],[-88,158],[-127,126],[-150,158],[-194,123],[-133,77],[-168,126],[-164,109],[-106,147],[-137,54],[-143,89],[-178,148],[-187,80]];
       for(const point of trunks){
         const [x,z]=world(point);
         tree(x,ground(x,z)-.21,z,7.2+rand()*5.9,rand()<.39);
         if(rand()<.7)bush(x+1,ground(x+1,z)-.08,z,1+rand()*.64);
       }
     });
-    hill.paths.add(grove,streetFan(ground,hill.coarse));
+    hill.paths.add(grove,southWalk(ground,hill.coarse),streetFan(ground,hill.coarse));
     hill.root.add(hill.paths);
   }
   node.userData.stations=[
