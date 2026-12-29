@@ -1,4 +1,5 @@
 import UIKit
+import OSLog
 import WebKit
 
 /// One persistent page. The game owns controls, saving, audio and multiplayer.
@@ -14,7 +15,10 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
         return URL(string: "https://world.aglit.ai/")!
     }()
     private let offline = OfflineView()
-    private var retriedRenderer = false
+    private let log = Logger(subsystem: "ai.aglit.world", category: "navigation")
+    private var recovering = false
+    private var recoveredAt: TimeInterval?
+    private var triedHome = false
     private var retryURL: URL?
     private var web: WKWebView { view as! WKWebView }
 
@@ -23,6 +27,9 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
 
     override func loadView() {
         let config = WKWebViewConfiguration()
+        // Allow the existing offline worker only on the configured World site.
+        let domains = Bundle.main.object(forInfoDictionaryKey: "WKAppBoundDomains") as? [String]
+        config.limitsNavigationsToAppBoundDomains = domains?.contains(game.host ?? "") == true
         config.userContentController.addScriptMessageHandler(WorldModel(game), contentWorld: .page, name: "worldModel")
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
@@ -47,12 +54,17 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
     }
 
     @objc private func retry() {
-        retriedRenderer = false
+        recovering = false
+        recoveredAt = nil
+        triedHome = false
         offline.isHidden = true
         web.load(URLRequest(url: retryURL ?? game))
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        if recovering && recoveredAt == nil { recoveredAt = ProcessInfo.processInfo.systemUptime }
+        triedHome = false
+        offline.isHidden = true
         retryURL = nil
     }
 
@@ -139,6 +151,7 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
     func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse,
                  decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
         if response.isForMainFrame, let http = response.response as? HTTPURLResponse, http.statusCode >= 400 {
+            log.error("Main page HTTP status \(http.statusCode)")
             decisionHandler(.cancel)
             showRetry()
         } else { decisionHandler(.allow) }
@@ -153,6 +166,18 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
         if e.domain == NSURLErrorDomain && e.code == NSURLErrorCancelled { return }
         if e.domain == WKError.errorDomain && e.code == WKError.webContentProcessTerminated.rawValue { return }
         if e.domain == "WebKitErrorDomain" && e.code == 102 { return }
+        log.error("Main page failure \(e.domain, privacy: .public) \(e.code)")
+        // The worker only serves a clean home navigation offline. Never replay
+        // an invitation, auth callback or arbitrary query as a cached response.
+        if e.domain == NSURLErrorDomain,
+           [NSURLErrorNotConnectedToInternet, NSURLErrorNetworkConnectionLost,
+            NSURLErrorTimedOut, NSURLErrorCannotFindHost, NSURLErrorCannotConnectToHost].contains(e.code),
+           !triedHome, let url = e.userInfo[NSURLErrorFailingURLErrorKey] as? URL,
+           isGame(url), url.path == "/", url.query != nil {
+            triedHome = true
+            web.load(URLRequest(url: game))
+            return
+        }
         showRetry()
     }
 
@@ -165,8 +190,18 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-        guard !retriedRenderer else { return showRetry() }
-        retriedRenderer = true
+        guard offline.isHidden else { return }
+        // Count repeated exits during startup as one incident. didFinish alone
+        // is too early to reset the guard because the scene is still loading.
+        if recovering {
+            guard let recoveredAt, ProcessInfo.processInfo.systemUptime - recoveredAt >= 60 else {
+                log.error("Web content stopped again during recovery")
+                return showRetry()
+            }
+        }
+        log.notice("Web content stopped, reopening World")
+        recovering = true
+        recoveredAt = nil
         if webView.url == nil { webView.load(URLRequest(url: retryURL ?? game)) }
         else { webView.reload() }
     }

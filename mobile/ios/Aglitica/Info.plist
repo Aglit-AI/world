@@ -31,6 +31,10 @@
 	</array>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>WKAppBoundDomains</key>
+	<array>
+		<string>world.aglit.ai</string>
+	</array>
 	<key>AgliticaGameURL</key>
 	<string>$(AGLITICA_GAME_URL)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
