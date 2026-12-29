@@ -1,3 +1,4 @@
+import {cityHeaders} from '../session.js';
 import { brandHeader, menuIcon, worldClose } from '../worldMenu.js';
 import { t } from '../i18n.js';
 import { channel, choose, clearInvitation, isPartyCode, playMode, rememberMode } from './choice.js';
@@ -106,7 +107,7 @@ export function channelSettings(net,earth){
     if(loading||!section.isConnected||document.hidden)return;
     loading=true;
     try{
-      const response=await fetch('/channels/'+(earth?'earth':'dream'),{cache:'no-store',credentials:'omit',mode:'same-origin',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(4000)});
+      const response=await fetch('/channels/'+(earth?'earth':'dream'),{cache:'no-store',headers:cityHeaders(),credentials:'omit',mode:'same-origin',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(4000)});
       if(!response.ok)throw Error();
       const state=await response.json();
       if(!Array.isArray(state.seats)||state.seats.length!==50||!state.seats.every(Number.isInteger)||!Number.isInteger(state.capacity))throw Error();

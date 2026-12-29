@@ -1,3 +1,4 @@
+import {cityHeaders} from '../session.js';
 import { choice } from '../net/choice.js';
 import * as T from 'three';
 import {t as tr,number,locale} from '../i18n.js';
@@ -236,7 +237,7 @@ export function aircraft(root,frame,ground){
     const timer=setTimeout(()=>controller.abort(),8500);
     try{
       const response=await fetch('/aircraft?lat='+lat.toFixed(1)+'&lon='+lon.toFixed(1),
-        {credentials:'omit',signal:controller.signal});
+        {credentials:'omit',headers:cityHeaders(),signal:controller.signal});
       const data=await response.json().catch(()=>null);
       if(request!==controller)return;
       if(!response.ok){

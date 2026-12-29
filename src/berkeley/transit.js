@@ -1,3 +1,4 @@
+import {cityHeaders} from '../session.js';
 import {nearbyLines,metroMenu,boardPrompt} from './metroService.js';
 import {greeting,driverName} from './trafficCulture.js';
 import {vehicles,narrow} from './roadVehicles.js';
@@ -158,7 +159,7 @@ export function transit(frame,roads,origin,ground,blocked){
     if(lat<37.35||lat>37.46||lon< -122.15||lon> -122.01)return;
     nextPoll=now+31000;
     const owner=poll=new AbortController(),timer=setTimeout(()=>owner.abort(),8500);
-    fetch('/buses',{signal:owner.signal,headers:{'X-World-Map':'1'},credentials:'omit'})
+    fetch('/buses',{signal:owner.signal,headers:{'X-World-Map':'1',...cityHeaders()},credentials:'omit'})
       .then(r=>r.ok?r.json():null).then(data=>{
         if(poll!==owner)return;
         if(!Array.isArray(data?.buses)||data.unavailable){nextPoll=now+120000;return}

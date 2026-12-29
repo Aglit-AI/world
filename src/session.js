@@ -7,6 +7,9 @@ export let stability = {
   pending: () => false, takeRecovery: () => null, titleReady: noop,
 };
 export function exception(...args) { stability.exception(...args); }
+export function cityHeaders(){
+  try{return cityStats.cityHeaders?.()||{}}catch{return {}}
+}
 export function visit(...args) { cityStats.visit?.(...args); }
 
 if (typeof window !== 'undefined') {

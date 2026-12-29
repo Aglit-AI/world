@@ -6,6 +6,11 @@
 // https://www.google.com/maps/@?api=1&map_action=pano&pano=iqNeinLpsYR7q2Kjz8THgg&heading=266&pitch=0
 // https://www.google.com/maps/@?api=1&map_action=pano&pano=zAwFORFbf9-KB05dsxukEw&heading=226&pitch=0
 // Bay widths, colours, relief and tree positions estimated. Keep mapped shell and height.
+// UCSF adaptive reuse and operable windows, 2010–11. No public route confirmed.
+// https://cbe.berkeley.edu/livable-building/654-minnesota-street-uc-san-francisco/
+// https://escholarship.org/uc/item/61t8z6ff
+// Retain the artist's estimated recess as a view behind closed glazing.
+// The original footprint supplies contact. No interior or entrance pin.
 const id='sf26-25-274423715'
 const outline=[
   [37.7621404,-122.3907584],[37.7617319,-122.3907190],
@@ -29,63 +34,10 @@ export function apply(data,frame,key,i,j){
     if(edge<0)continue
     // OSM v3 2020 (URL above), 10 m shared shell, confidence 2. SF address
     // register checked 2026. Earlier panorama annotations, dates unknown.
-    // Confidence 1: vestibule extent, grade, open leaves and finishes estimated.
+    // Confidence 1: vestibule extent, grade, closed leaves and finishes estimated.
     const reverse=near(ring[edge],south)
-    const pair=[ring[edge],ring[(edge+1)%ring.length]]
-    const [a,c]=reverse?pair.reverse():pair
-    const len=Math.hypot(c[0]-a[0],c[1]-a[1])
-    const dx=(c[0]-a[0])/len,dz=(c[1]-a[1])/len
-    const half=2.18,gap=.82,depth=2.85,face=.16
-    // Local plan axes point south along the facade and west into the building.
-    const at=(s,t)=>[a[0]+(.44*len+s)*dx+(face-t)*dz,a[1]+(.44*len+s)*dz-(face-t)*dx]
-    const [cx,cz]=at(0,0)
-    const local=(x,z)=>[(x-cx)*dx+(z-cz)*dz,(z-cz)*dx-(x-cx)*dz]
-    const rooms=[{id:'entry',name:'Entrance',kind:'hall',x:-half,z:0,w:2*half,d:depth}]
-    const plans=[{building:id,id:'1',revision:1,name:'Ground floor',rooms,
-      doors:[[-gap,0,gap,0]],features:[],furniture:[]}]
-    b.campusArt={id,streetEdges:new Set([edge]),reverse,door:{x:cx,z:cz},
-      half,depth,gap,face,wall:lobby,
-      mapAt(x,z,y){
-        const [s,t]=local(x,z)
-        if(Math.abs(s)>half||t<0||t>depth||y<-.6||y>3)return
-        return {name:'654 Minnesota Street',room:'Entrance',outline:true,
-          orientation:'Estimated entrance only · Minnesota Street at top',
-          x:s,z:t,id:'1',plans,planAngle:Math.atan2(dz,dx)}
-      },
-      blockedAt(x,z){
-        const [s,t]=local(x,z)
-        if(t>=0&&t<depth&&Math.abs(s)<half)
-          return Math.abs(s)>=gap&&(t<.1||(t<.86&&Math.abs(s)<gap+.12))
-        let inside=false
-        for(let i=0,j=ring.length-1;i<ring.length;j=i++){
-          const [p,q]=ring[i],[u,v]=ring[j]
-          if((q>z)!==(v>z)&&x<p+(u-p)*(z-q)/(v-q))inside=!inside
-        }
-        return inside
-      },
-      splitContact(n,wall){
-        if(n!==edge)return false
-        wall(...a,...at(-half,face))
-        wall(...at(half,face),...c)
-        for(const side of [-1,1])wall(...at(side*gap,0),...at(side*half,0))
-        return true
-      },
-      interior(b,{ground,store,offset,solid}){
-        const floor=ground(cx,cz)
-        b.campusArt.floor=floor
-        if(!store||!offset)return
-        function slab(s,t,w,d,lo,hi){
-          const [x,z]=at(s,t)
-          store.add(solid(offset.x+x,offset.z+z,w/2,d/2,-Math.atan2(dz,dx),
-            offset.y+floor+lo,offset.y+floor+hi,'smooth',{noGrip:true}))
-        }
-        slab(0,depth/2,half*2,depth,-.12,.02)
-        slab(0,depth+.06,half*2,.12,0,3)
-        for(const side of [-1,1]){
-          slab(side*(half+.06),depth/2,.12,depth,0,3)
-          slab(side*(gap+.06),.43,.08,.86,0,2.4)
-        }
-      },
+    b.campusArt={id,streetEdges:new Set([edge]),reverse,
+      half:2.18,depth:2.85,gap:.82,face:.16,wall:lobby,
       drawElevation(b,k){
         if(k.i!==edge)return false
         lobby(b,{...k,wall:k.top})
@@ -99,8 +51,8 @@ export function apply(data,frame,key,i,j){
 function lobby(b,k){
   if(k.courtyard||!b.campusArt.streetEdges.has(k.i))return
   const {wall,l,box,T,parent}=k
-  const {half,depth,gap,face,floor}=b.campusArt
-  const base=floor??k.base
+  const {half,depth,gap,face}=b.campusArt
+  const base=k.base
   const [x,z,u,v]=b.campusArt.reverse?[k.u,k.v,k.x,k.z]:[k.x,k.z,k.u,k.v]
   const dx=(u-x)/l,dz=(v-z)/l,yaw=-Math.atan2(dz,dx)
   // North to south, positive relief east. The viewer's left is south.
@@ -148,12 +100,12 @@ function lobby(b,k){
     pane(s,1.28,face,half-gap-.05,2.27)
     for(const y of [.09,.79])bay(s,y,face,half-gap,.065,.06,silver)
     for(const a of [gap+.03,half])bay(side*a,1.43,face,.06,2.86,.075,silver)
-    // Double leaves shown fully open inward, pulls outside the clear aisle.
-    const rail=side*(gap+.06)
-    for(const t of [.04,.84])bay(rail,1.21,face-t,.06,2.38,.05,silver)
-    for(const y of [.12,2.37])bay(rail,y,face-.44,.06,.09,.8,silver)
-    bay(rail+side*.048,1.23,face-.83,.04,.42,.04,trim)
-    pane(rail,1.24,face-.44,.76,2.17,Math.PI/2)
+    // Closed glazed leaves align with the two fixed sidelights.
+    const leaf=side*gap/2
+    pane(leaf,1.24,face,gap-.07,2.17)
+    for(const t of [.025,gap-.025])bay(side*t,1.21,face,.05,2.38,.05,silver)
+    for(const y of [.08,2.37])bay(leaf,y,face,gap,.09,.06,silver)
+    bay(side*.13,1.23,face+.055,.04,.42,.04,trim)
     bay(s,.015,.49,half-gap,.03,.66,'#a29a89')
   }
   pane(0,2.64,face,half*2,.34)

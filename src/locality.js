@@ -155,7 +155,14 @@ export function region(p){
   if(code&&(city||p.county))parts.stateCode=code;
   if(city&&p.country&&parts.every(v=>typeof v==='string'&&/^[\p{L}\p{M} .’'()-]{1,64}$/u.test(v))){
     const label=[...new Set(parts)].join(', ');
-    if(label.length<=100)parts.cityLabel=label;
+    if(label.length<=100){
+      parts.cityLabel=label;
+      // Use only the game geocoder's settlement and administrative codes.
+      const country=code?'US':codeOf(p);
+      const subdivision=String(p['ISO3166-2']||p.statecode||'').toUpperCase();
+      const regionId=code?'US-'+code:subdivision.startsWith(country+'-')&&/^[A-Z]{2}-[A-Z0-9]{1,3}$/.test(subdivision)?subdivision:'';
+      if(/^[A-Z]{2}$/.test(country)&&(country!=='US'||code))parts.gameLocation={city,country,regionId};
+    }
   }
   if(codeOf(p)==='JP')parts.japan=true;
   const display=placeParts(p);

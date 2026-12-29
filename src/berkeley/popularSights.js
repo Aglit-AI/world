@@ -88,7 +88,7 @@ export const popularSights = [
   [39.03313578, 125.7567826, "Youth Park Open-Air Theatre · Pyongyang · North Korea", "Sights", null, 54.6, 97],
   [39.03357344, 125.75757428, "Youth Park auditorium · Pyongyang · North Korea", "Sights", null, 54.6, 100],
   [39.039127, 125.74525, "Samjiyon Theatre · Pyongyang · North Korea", "Sights", null, 135, 106],
-  [39.024490997, 125.7570847, "Paek Son Haeng Memorial Hall · Pyongyang · North Korea", "Sights", null, 226, 112],
+  [39.02437235, 125.757069, "Paek Son Haeng Memorial Hall · Pyongyang · North Korea", "Sights", null, 280, 103],
   [39.039131, 125.760156, "Tongam Gate · Pyongyang · North Korea", "Sights", null, 113, 79],
   [39.03205454, 125.75354423, "Mansudae upper court · Pyongyang · North Korea", "Sights", null, 295, 98],
   [39.032019, 125.753747, "Mansudae Grand Monument Approach · Pyongyang · North Korea", "Sights", "pyongyang-mansudae"],

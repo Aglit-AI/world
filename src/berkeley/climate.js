@@ -1,3 +1,4 @@
+import {cityHeaders} from '../session.js';
 // Coordinates are from the game map. Never request device location.
 import {sceneTime} from './astronomy.js';
 import timeZoneAt from '../../assets/vendor/tz-lookup.js';
@@ -131,7 +132,7 @@ export function climate(frame){
     }
     async function globalForecast(){
       const response=await fetch('/weather?lat='+lat.toFixed(2)+'&lon='+lon.toFixed(2),
-        {signal:request.signal,credentials:'omit',referrerPolicy:'no-referrer'});
+        {signal:request.signal,headers:cityHeaders(),credentials:'omit',referrerPolicy:'no-referrer'});
       if(!response.ok)throw Error('Forecast unavailable');
       const {code,end,ttl,cloudCover,temperatureC}=await response.json();
       if(controller!==request||request.signal.aborted)return;

@@ -1,6 +1,7 @@
 // Pyongyang Municipal Youth Park Open-Air Theatre. Korea 11/2020 pp36-37,
 // OFM 24560220, 55072993, 41002575591. Fan, canopy and service wings
 // measured in plan. Heights, seat pitch and structural members inferred.
+import {theatrePlanting} from './theatrePlanting.js';
 export const anchor=[382,-142];
 const yaw=Math.atan2(-.815,.58),c=Math.cos(yaw),s=Math.sin(yaw);
 const at=(x,z)=>[382+c*x+s*z,-142-s*x+c*z];
@@ -150,5 +151,17 @@ export function build(T,coarse){
     pieces.setMatrixAt(i,pose.matrix);pieces.setColorAt(i,color.setHex(col));
   });
   for(const m of [skin,pieces]){m.receiveShadow=true;m.castShadow=!coarse;root.add(m)}
+  theatrePlanting(T,root,coarse,(tree,bush,rand)=>{
+    for(const side of [-1,1]){
+      for(const x of [-31,-23,22,31]){
+        const z=80+side*23.2;
+        box(x,.16,z,5.5,.12,4.5,0x69784a);
+        tree(x,.21,z,5.8+rand()*2.5,Math.abs(x)>25);
+        solid(x,z,.52,.52,-1,3.6);
+        for(let i=0;i<6;i++)bush(x+1.65*Math.cos(i*1.047),.18,z+1.35*Math.sin(i*1.047),.57+.37*rand());
+      }
+      for(let j=0;j<12;j++)bush(side*(31+j*1.86),.02,11.9,.75+.31*rand());
+    }
+  });
   return {root,blocks,rings:[]};
 }

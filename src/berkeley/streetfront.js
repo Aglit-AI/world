@@ -142,7 +142,7 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,gl
   const faceSeed=seed^Math.imul(b.edgeIndex+1,0x9e3779b1);
   const cornice=terraceSash||plasterFront;
   // Reuse both cap pieces. Keep the clear bays and all entrance hardware.
-  const jp=localPaint?.japan;
+  const jp=localPaint?.japan,north=localPaint?.northLane;
   if(kp){
     // Pale corner returns and projecting concrete coping. Restrict the
     // second belt to apartment blocks, leaving low roof edges legible.
@@ -160,7 +160,10 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,gl
       }
     }
   }else if(jp==='kyoto'){
-    put(l/2,wall-.1,l+.13,.16,.74,.26,slate);
+    put(l/2,wall-.1,l+.13,.16,north?.95:.74,north?.36:.26,slate);
+    // A shallow band at the floor line stays above the lower openings.
+    if(north&&rows>1&&floor>=2.65&&l>=3.2&&!lobby&&sharedTop==null)
+      put(l/2,base+floor-.12,l,.13,.68,.25,trim);
     put(l/2,wall-.25,l+.06,.14,.46,.17,trim);
   }else if(jp==='tokyo'){
     put(l/2,wall-.075,l+.13,.11,.51,.18,trim);
@@ -268,7 +271,9 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,gl
       const cy=(high+low)/2;
       if(kp&&!entry&&localPaint.slab&&cols<=4&&!lobby&&k>0&&
         (cols>=3?j!==Math.floor(cols/2):j!==0))continue;
+      // Feed the same width into wall cutouts, glazing and pane records.
       const w=entry?Math.min(step-.16,shop?1.78:1.02):shop?step-.15:
+        north?Math.min(step-.25,k?1.52:1.72,step*(k?.46:.54)):
         kp?Math.min(step-.25,step*(stack?.79:stair?.35:localPaint.small?.53:.59)):
         Math.min(step-.25,step*(ribbon?.96:terrace?.89:picture?.83:terraceRow?.47:terraceSash?Math.min(.54,Math.max(.39,h*.55/step)):
           plasterFront?.50:screen?.76:courtyard?.48:walkup?.53:panel?.74:periodSash?Math.min(.61,Math.max(.4,h*.59/step)):brick?.51:warehouse?.83:modern?.82:timber?.56:stucco?.57:.69));
@@ -306,9 +311,13 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,gl
         if(entry)entryCut=cut;
         glazedBay(x+dx*t,cy,z+dz*t,nx,nz,span,hi-lo,offset+.067);
         if(!entry&&sash&&!shutters){
-          if(w>=1.65&&w/h>.8)put(t,cy,.065,h,.065,offset+.08,sashTrim);
-          if(jp==='kyoto'&&!(w>=1.65&&w/h>.8))put(t,cy,.062,h,.065,offset+.08,sashTrim);
-          else put(t,low+h*.62,w,.065,.065,offset+.08,sashTrim);
+          if(north&&k>0&&w>=1.22){
+            for(const side of [-1,1])put(t+side*w/6,cy,.052,h,.065,offset+.08,sashTrim);
+          }else{
+            if(w>=1.65&&w/h>.8)put(t,cy,.065,h,.065,offset+.08,sashTrim);
+            if(jp==='kyoto'&&!(w>=1.65&&w/h>.8))put(t,cy,.062,h,.065,offset+.08,sashTrim);
+            else put(t,low+h*.62,w,.065,.065,offset+.08,sashTrim);
+          }
         }
         if(shutters)for(const side of [-1,1])
           finish(13,t+side*((w+Math.min(.52,(step-w)*.4))/2+.055),cy,Math.min(.52,(step-w)*.4),h,offset+.055,slate);

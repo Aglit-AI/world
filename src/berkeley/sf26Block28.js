@@ -7,6 +7,10 @@
 // https://streetviewpixels-pa.googleapis.com/v1/thumbnail?cb_client=maps_sv.tactile&w=160&h=140&pitch=8&yaw=265&thumbfov=65&ll=37.758276,-122.39031
 // https://streetviewpixels-pa.googleapis.com/v1/thumbnail?cb_client=maps_sv.tactile&w=166&h=203&pitch=-9&yaw=265&thumbfov=55&ll=37.758276,-122.39031
 // Bay depth, upper sash spacing behind foliage, colors and stair rise estimated.
+// Both numbers identify 4106012. Two wood flats with a front stair
+// (SF DBI permit 201511021481). Sash, porch and stair dimensions estimated.
+// https://data.sfgov.org/resource/3mea-di5p.json?address=968%20MINNESOTA%20ST
+// https://knowthis.place/san-francisco/dogpatch/minnesota-street/966/
 const id='sf26-28-4106012'
 export function apply(data,frame,key,i,j){
   if(i!==2621||j!==6333)return
@@ -28,7 +32,7 @@ export function apply(data,frame,key,i,j){
 }
 
 function flats(b,k){
-  if(k.courtyard)return
+  if(k.courtyard||!b.campusArt.streetEdges.has(k.i))return
   const {base,wall,l,box}=k,h=wall-base
   const [x,z,u,v]=b.campusArt.reverse?[k.u,k.v,k.x,k.z]:[k.x,k.z,k.u,k.v]
   // North to south. Positive depth faces the sidewalk.

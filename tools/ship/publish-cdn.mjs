@@ -112,6 +112,7 @@ async function confirmTarget() {
   // edge key. Preserve that setting exactly as provisioned.
   const bindings = data.result?.bindings || [];
   check(data.success === true && bindings.some(b => b.name === 'GAME_ORIGIN' && b.type === 'secret_text')
+    && bindings.some(b => b.name === 'WORLD_VIRTUAL_SECRET' && b.type === 'secret_text')
     && bindings.every(b => b.name !== 'EDGE_KEY' || b.type === 'secret_text'),
     'Existing World Worker bindings not confirmed');
 }
