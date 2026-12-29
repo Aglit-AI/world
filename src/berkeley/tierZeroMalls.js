@@ -26,10 +26,32 @@ function basement(mall){
     floorMapId:mall.id,mall};
 }
 
+// Each named destination opens its own pin on the shared floor map.
+// Keep ambiguous duplicate names in the directory until disambiguated.
+// The north sidewalk remains the travel target for both levels.
+function valleyPlaces(site){
+  const arrival=approach(site,-.026336769);
+  const levels=new Map(site.levels),counts=new Map();
+  const slug=name=>name.normalize('NFD').toLowerCase().replace(/[\u0300-\u036f]/g,'')
+    .replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+  for(const [,name] of site.shops){
+    const id=slug(name);
+    counts.set(id,(counts.get(id)||0)+1);
+  }
+  const rows=[arrival];
+  for(const shop of site.shops){
+    const [level,name]=shop,id=slug(name);
+    if(!id||counts.get(id)!==1||!levels.has(level))continue;
+    rows.push({...arrival,buildingId:site.id+'-'+id,name:site.name+' · '+name,
+      directory:{...site,selectedShop:shop}});
+  }
+  return rows;
+}
+
 export const places=[
   approach(walk,-3.050622,'stanford-shopping'),
   approach(appleDirectory,-1.532027),
-  ...(valley?[approach(valley,-.026336769)]:[]),
+  ...(valley?valleyPlaces(valley):[]),
   basement(mallTokyo),
   basement(mallTaipei),
   basement(mallSeoul)

@@ -1,4 +1,7 @@
 export default {
+  'atlas.groundZero':'Nueva York · Zona Cero · Memorial del 11-S',
+  'atlas.northPool':'Memorial del 11-S · Estanque norte',
+  'atlas.southPool':'Memorial del 11-S · Estanque sur',
   'atlas.libertySquare':'Taipéi · Plaza de la Libertad',
   'atlas.taichungPlaza':'Taichung · Plaza del Teatro Nacional de Taichung',
   'atlas.pierTwo':'Kaohsiung · Centro de Arte Pier-2',
