@@ -1265,7 +1265,9 @@ async function build(coordinates){
     // Enclosed stacks are separate scene children. Cull the exterior as a
     // unit, including terrain scatter, without stopping map or floor updates.
     // The local check restores the exterior on ascent, exit or map travel.
-    if(interior.belowCampus)root.visible=false;
+    // The moving cab is a separate scene child. Restore the district
+    // before the first opening frame at either end of the ride.
+    if(interior.belowCampus||G.player.deck?.enclosed)root.visible=false;
     else showGround(eye,true,altitude,x,z);
     recordCost('campus',groundStart);
   }

@@ -9,6 +9,7 @@ import {G,emit} from '../core.js';
 import {t} from '../i18n.js';
 import {box,createStore} from '../climb/solids.js';
 import {miniature} from './miniatures.js';
+import {compileRoom} from '../anime/look/streamLighting.js';
 
 export function satherLobby(origin,floor,site,yaw,name,door){
   const group=new T.Group(),store=createStore(),shell=miniature();
@@ -249,6 +250,28 @@ export function satherLobby(origin,floor,site,yaw,name,door){
     if(!upper)cam={dist:G.cam.dist,pitch:G.cam.pitch};
     return true;
   }
+  // While both leaves are shut, submit the destination view without
+  // moving the real camera or exposing the shaft during the turn.
+  function warmLanding(deck){
+    const {renderer,scene,camera}=G.three;
+    if(!renderer.extensions.has('KHR_parallel_shader_compile'))return;
+    const eye=camera.clone(),y=Y+(upper?0:height)+1.56;
+    eye.position.set(deck.eyeX,y,deck.eyeZ);
+    eye.lookAt(deck.eyeX+Math.sin(stairs.yaw),y+.065,deck.eyeZ+Math.cos(stairs.yaw));
+    eye.updateMatrixWorld();
+    const view=new T.Frustum().setFromProjectionMatrix(
+      new T.Matrix4().multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse));
+    const batch=new T.Group();
+    batch.traverse=visit=>scene.traverseVisible(o=>{
+      if(o.isMesh&&o.layers.test(eye.layers)&&(!o.frustumCulled||view.intersectsObject(o)))visit(o);
+    });
+    const materials=compileRoom(renderer,batch,eye,scene),programs=new Set();
+    for(const material of materials){
+      const program=renderer.properties.get(material).currentProgram;
+      if(program?.isReady)programs.add(program);
+    }
+    return programs;
+  }
   function move(){
     const now=performance.now(),p=G.player;
     const {deck}=ride;
@@ -259,6 +282,21 @@ export function satherLobby(origin,floor,site,yaw,name,door){
     const smooth=q=>(q=Math.min(1,Math.max(0,q)),q*q*(3-2*q));
     const f=smooth((seconds-.47)/5.2),travel=upper?1-f:f;
     const opening=1-smooth(seconds/.45)+smooth((seconds-5.69)/.45);
+    deck.enclosed=opening===0;
+    if(deck.enclosed&&!ride.warmed){
+      ride.warmed=true;
+      try{ride.programs=warmLanding(deck)}catch(error){console.warn('[World] Landing preview unavailable',error)}
+    }else if(deck.enclosed&&ride.programs?.size){
+      // First use also resolves shader attributes and uniforms. Spread this
+      // across closed-door frames, only for completed, still-owned programs.
+      for(const program of ride.programs){
+        if(!program.program){ride.programs.delete(program);continue}
+        if(!program.isReady())continue;
+        ride.programs.delete(program);
+        program.getUniforms();
+        break;
+      }
+    }
     for(const {panel,sign,pos,original} of panels){
       const offset=.5+1.01*opening;
       panel.visible=offset-.499<1.01;
