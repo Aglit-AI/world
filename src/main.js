@@ -301,7 +301,14 @@ function respawn() {
 // 5. FRAME LOOP (order fixed by CONTRACT §8)
 // -----------------------------------------------------------------------------
 let openingPainted = false;
+let lastChatDraw = -Infinity;
 const draw = dt => {
+  // Leave GPU time for on-device inference without slowing input or network simulation.
+  if (G.mode === 'dialogue' && G.sys.talk?.replying?.()) {
+    const now = performance.now();
+    if (now - lastChatDraw < 100) return;
+    lastChatDraw = now;
+  }
   if (G.sys.space && !(G.mode === 'menu' && G.menu === 'character')) return G.sys.space.draw(renderer,scene,camera);
   if (G.mode === 'menu' && G.sys.fittingRoom?.draw(renderer)) return;
   if (G.mode==='title' && G.sys.titlepick?.fittingView(renderer)) return;

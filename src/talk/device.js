@@ -86,3 +86,37 @@ export async function generate(prompt, signal = AbortSignal.timeout(45000)) {
   if (!result?.trim()) throw Error('Empty reply');
   return result.trim();
 }
+
+// A browser session belongs to one conversation. Prepare the character while the player reads.
+export function prepareChat(context) {
+  const api = provider?.browser;
+  if (!api || !available()) return null;
+  const lifetime = new AbortController();
+  const { signal } = lifetime;
+  const session = (async () => {
+    if (await api.availability(options) !== 'available') return null;
+    signal.throwIfAborted();
+    return api.create({ ...options, signal, initialPrompts: [{ role: 'system', content: context }] });
+  })().catch(() => null);
+  return {
+    close() {
+      lifetime.abort();
+      session.then(model => model?.destroy?.()).catch(() => {});
+    },
+    async reply(text, cancel, show) {
+      const model = await bounded(session, cancel);
+      cancel.throwIfAborted();
+      if (!model) return null;
+      if (typeof model.promptStreaming !== 'function') return bounded(model.prompt(text, { signal: cancel }), cancel);
+      let answer = '';
+      const stream = model.promptStreaming(text, { signal: cancel });
+      for await (const chunk of stream) {
+        cancel.throwIfAborted();
+        answer += chunk;
+        if (answer.trim()) show(answer);
+        if (answer.length >= 500) break;
+      }
+      return answer;
+    }
+  };
+}
