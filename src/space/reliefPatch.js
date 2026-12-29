@@ -1,3 +1,4 @@
+import {localGrids,loadSite,inSite,siteHeight} from './siteRelief.js';
 import {sample,elevationSources} from './elevationGrid.js';
 import {lunarColor} from './planet.js';
 import * as T from 'three';
@@ -11,9 +12,25 @@ const wrap=(x,n)=>x-n*Math.floor(x/n);
 export function reliefPatch(body,signal){
   const R=body.radius,moon=body.id==='Moon',mars=body.id==='Mars';
   const source=elevationSources[body.id];
+  const sites=localGrids(body);
+  let local,requested;
+  function requestSite(y,x,now){
+    const g=sites.find(g=>inSite(g,y,x));
+    if(!g||local?.g===g||requested||retry.get(g)>now)return;
+    requested=g;
+    loadSite(g).then(heights=>{
+      if(closed||signal.aborted)return;
+      local={g,heights,at:performance.now(),blend:0};
+    }).catch(()=>retry.set(g,performance.now()+30000)).finally(()=>{requested=null;});
+  }
   const scene=new T.Scene(),sun=new T.DirectionalLight(0xfff3df,2.45);
   const fill=new T.HemisphereLight(0xd7ddff,0x957586,1.2);
   scene.add(sun,fill);
+  // Directional fill preserves slope contrast on the unlit hemisphere.
+  if(source){
+    const bounce=new T.DirectionalLight(moon?0xe0e6ff:0xffdac0,1.3);
+    bounce.position.set(-1,.42,.6);scene.add(bounce);
+  }
   // Stable orthographic footprint past the geometric horizon throughout the
   // local pass (up to 260 km plus relief). Ring count stays fixed even on approach.
   const radius=R*1000;
@@ -21,11 +38,11 @@ export function reliefPatch(body,signal){
   const horizon=radius*Math.sqrt(1-(radius/(radius+(reach+30)*1000))**2);
   const extent=Math.min(radius*.99999,horizon*1.15);
   // Resolve the native elevation grid across nearby crater walls.
-  const segments=source?160:80,rings=source?112:72;
+  const segments=source?192:80,rings=source?176:72;
   const geo=new T.PlaneGeometry(1,1,segments,rings);
   const pos=geo.attributes.position,colors=new T.BufferAttribute(new Float32Array(pos.count*3),3);
   geo.setAttribute('color',colors);
-  const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,transparent:true});
+  const mat=new T.MeshLambertMaterial({vertexColors:true,side:source?T.FrontSide:T.DoubleSide,transparent:true});
   const shift={value:new T.Vector2()};
   mat.onBeforeCompile=s=>{
     s.uniforms.shift=shift;
@@ -114,6 +131,10 @@ export function reliefPatch(body,signal){
       }
       if(chosen)z+=(sample(chosen.heights,u,v,512)*source.unit-z)*best*detail;
     }
+    if(local&&detail){
+      const fine=siteHeight(local.g,local.heights,y,x,z);
+      z+=(fine-z)*local.blend*detail;
+    }
     // Only bodies without measured elevation use generated relief. Sample
     // in body coordinates to keep ridges fixed across longitude seams.
     if(!grid&&!source){
@@ -130,7 +151,7 @@ export function reliefPatch(body,signal){
     return up-radius+m*up/radius;
   }
   // Reduce undersampled fine detail where rings are many kilometres apart.
-  const detailAt=d2=>source?1-smooth(d2,24000**2,72000**2):1-smooth(d2,10000**2,48000**2);
+  const detailAt=d2=>source?1-smooth(d2,60000**2,130000**2):1-smooth(d2,10000**2,48000**2);
   function heightAt(x,z){
     const d2=x*x+z*z;
     return projectedHeight(x,z,Math.sqrt(Math.max(0,radius*radius-d2)),detailAt(d2));
@@ -144,7 +165,10 @@ export function reliefPatch(body,signal){
   });
   const curve=Math.log1p(extent/2);
   const profile=Array.from({length:rings+1},(_,j)=>{
-    const r=2*Math.expm1(j/rings*curve);
+    // Reserve rings for distant ridgelines instead of skipping several
+    // kilometres between adjacent samples on crater rims.
+    const r=source&&j>120?10000*Math.pow(extent/10000,(j-120)/(rings-120)):
+      2*Math.expm1(source?j/120*Math.log1p(5000):j/rings*curve);
     return {r,up:Math.sqrt(Math.max(0,radius*radius-r*r)),detail:detailAt(r*r)};
   });
   const eastSouth=new T.Vector3();
@@ -185,6 +209,21 @@ export function reliefPatch(body,signal){
     }
     v.normalize();
     for(let k=0;k<=segments;k++)normals.setXYZ(k,v.x,v.y,v.z);
+    if(source){
+      // Shade concave terrain from measured changes in slope along each
+      // radial profile. No vertical exaggeration or generated landforms.
+      for(let j=1;j<rings-1;j++){
+        const stride=segments+1,span=Math.min(j,6,rings-j);
+        const dr0=profile[j].r-profile[j-span].r,dr1=profile[j+span].r-profile[j].r;
+        for(let i=0;i<=segments;i++){
+          const k=j*stride+i,h=pos.getY(k);
+          const bowl=(pos.getY(k-span*stride)-h)/dr0+(pos.getY(k+span*stride)-h)/dr1;
+          const grade=Math.hypot(normals.getX(k),normals.getZ(k));
+          const light=clamp(1-.95*bowl-.8*grade,.40,1.14);
+          colors.setXYZ(k,colors.getX(k)*light,colors.getY(k)*light,colors.getZ(k)*light);
+        }
+      }
+    }
     normals.needsUpdate=true;
   }
   function rebuildStones(){
@@ -204,6 +243,11 @@ export function reliefPatch(body,signal){
     if(h<450&&source){
       const now=performance.now();
       request(y,x,h,now);
+      requestSite(y,x,now);
+      if(local&&local.blend<1){
+        const blend=smooth(Math.floor((now-local.at)/90),0,8);
+        if(blend!==local.blend){local.blend=blend;revision++;}
+      }
       // Ease newly arrived detail into the same surface used by the walker.
       // Eight bounded revisions avoid tessellating on every animation frame.
       for(const tile of tiles.values())if(tile.blend<1){

@@ -267,19 +267,20 @@ export function chart(ui,bodies,label,distance,signal,select){
         const x=e.offsetX,y=e.offsetY;
         const edge=ui.visitHorizon&&universe.horizon(x,y);
         const point=text||pointAt(x,y)||hit;
-        if(edge&&(edge.onTitle||!text&&(!point||Math.hypot(point.x-x,point.y-y)>5)))ui.visitHorizon(edge.direction,edge.date);
+        if(edge&&(edge.onTitle||!text&&(!point||Math.hypot(point.x-x,point.y-y)>5)))browse.review({name:t('space.horizon','Observable horizon · 46 billion ly')},
+          ()=>ui.visitHorizon(edge.direction,edge.date));
         else if(point)browse.pick(point.body);
       }
       else if(!ui.target.disabled){
         // A planet's expanded touch target must not swallow a closer asteroid.
         const rock=!text&&rocksVisible&&minor?.pick(e.offsetX,e.offsetY);
         const gap=m=>Math.hypot(m.x-e.offsetX,m.y-e.offsetY);
-        if(rock&&(!hit||gap(hit)>Math.max(3,gap(rock))))ui.visitPlace?.(rock.row.body,null,true);
-        else if(hit?.body.minor)ui.visitPlace?.(hit.body,null,true);
+        if(rock&&(!hit||gap(hit)>Math.max(3,gap(rock))))browse.pick(rock.row.body);
+        else if(hit?.body.minor)browse.pick(hit.body);
         else if(hit&&(belongs(hit.body)||layerId==='1'&&hit.body.id==='Sun'))browse.pick(hit.body);
         else if(planet?.pick){
           const site=planet.pick(e.offsetX,e.offsetY);
-          if(site)ui.visitPlace?.(planet.body,site);
+          if(site)browse.pick(site);
         }
       }
       lastDraw=0;

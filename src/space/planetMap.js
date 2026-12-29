@@ -2,6 +2,7 @@ import * as T from 'three';
 import {earthColor} from './planet.js';
 import {asset,orient} from './models.js';
 import {t} from '../i18n.js';
+import {roverPins,updateRovers} from './roverFixes.js';
 import {elevationSources} from './elevationGrid.js';
 import {shortDistance} from '../distance.js';
 import {activeRegions,spotFeet} from './starSurface.js';
@@ -38,7 +39,9 @@ export function landmarks(id){
   }[id];
   if(!rows)return [];
   if(['Moon','Mars','Venus','Mercury'].includes(id))rows.push([north,90,0],[south,-90,0]);
-  return rows.map(([name,lat,lon])=>({id:lat+','+lon,name,lat,lon}));
+  const pins=rows.map(([name,lat,lon])=>({id:lat+','+lon,name,lat,lon}));
+  if(id==='Mars')pins.splice(3,0,...roverPins());
+  return pins;
 }
 
 // Place labels without moving their geographic anchors. Prefer the closest
@@ -111,6 +114,7 @@ export async function arrivalSphere(canvas,id,lat,lon,signal){
 }
 export function planetMap(body,signal,invalidate,grid,overview=false){
   const sites=landmarks(body.id),axis=new T.Object3D(),image=document.createElement('canvas');
+  if(body.id==='Mars'&&!overview)updateRovers(sites,signal,invalidate);
   const paint=image.getContext('2d'),measured=!!elevationSources[body.id];
   const bands={Venus:12,Saturn:66,Jupiter:54,Neptune:24,Uranus:16}[body.id];
   const base={Venus:[249,192,112],Jupiter:[243,189,153],Saturn:[244,211,147],

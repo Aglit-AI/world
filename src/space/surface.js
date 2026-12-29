@@ -269,13 +269,14 @@ export function surface(G,observer,signal){
     const near=1-smooth(Math.log1p(h*40),.15,Math.log1p(.48*40));
     const under=(x,z)=>land.userData.heightAt(x-offset.x,z-offset.z)+offset.y;
     eye.aspect=camera.aspect;eye.fov=camera.fov;
-    eye.near=clamp(h*2,.09,50);eye.updateProjectionMatrix();
+    // Keep depth precision across distant ridges in the third-person view.
+    eye.near=walking?Math.min(.65,3/Math.tan(camera.fov*rad/2)):clamp(h*2,.09,50);eye.updateProjectionMatrix();
     eye.quaternion.copy(local).multiply(camera.quaternion);
     sun.position.copy(center).negate();
     if(body.orbit)sun.position.add(body.center);
     sun.position.normalize().applyQuaternion(local);
     sun.intensity=2.55*smooth(sun.position.y,-.07,.08);
-    patch.fill.intensity=1.15+.54*(1-sun.intensity/2.55);
+    patch.fill.intensity=body.id==='Moon'||body.id==='Mars' ? .64:1.15+.54*(1-sun.intensity/2.55);
     actors.visible=walking;
     eye.position.copy(pose.saddle).negate().lerp(point.set(0,1.2,9),near)
       .lerp(point.set(0,0,7.8),landMix)

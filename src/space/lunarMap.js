@@ -2,6 +2,7 @@
 // https://pds-geosciences.wustl.edu/lro/lro-l-lola-3-rdr-v1/lrolol_1xxx/document/archsis.htm
 // tools/space-relief.py averages 8x8 samples to metres for the overview.
 // tools/space-lola.py preserves native LOLA and Mars MOLA units and a 16-sample border.
+import {localGrids,loadSite,inSite,siteHeight} from './siteRelief.js';
 import {sample,elevationSources} from './elevationGrid.js';
 import {asset} from './models.js';
 
@@ -10,16 +11,16 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
 // Fixed north-west cartographic lighting makes relief legible on both sides.
 // Compute once per grid, including the overlap so slopes cross tile boundaries.
-function shade(grid,body,band){
+function shade(grid,body,band,site){
   const mars=body.id==='Mars';
   const fine=band!==undefined;
   const W=fine?512:720,H=fine?512:360,unit=fine?elevationSources[body.id].unit:1;
-  const metres=body.radius*1000*rad/16*(fine?1:8),gain=(fine?4.2:8)*unit/(2*metres);
+  const metres=body.radius*1000*rad/(site?.ppd||16)*(fine?1:8),gain=(fine?4.2:8)*unit/(2*metres);
   const image=document.createElement('canvas');
   image.width=W;image.height=H;
   const ctx=image.getContext('2d'),pixels=ctx.createImageData(W,H),out=pixels.data;
   for(let y=0;y<H;y++){
-    const lat=90-(fine?band*30+(y-16+.5)/16:(y+.5)/2);
+    const lat=site?site.lat+(255.5-y)/site.ppd:90-(fine?band*30+(y-16+.5)/16:(y+.5)/2);
     const east=gain/Math.max(.12,Math.cos(lat*rad));
     const n=Math.max(0,y-1)*W,s=Math.min(H-1,y+1)*W;
     for(let x=0;x<W;x++){
@@ -36,7 +37,7 @@ function shade(grid,body,band){
       out[k*4+2]=mars?intensity*.54:intensity+11-warm;
       // Adjacent 30° cores are opaque. Their shared 1° margins taper
       // into the overview while a neighbouring tile is still in transit.
-      const edge=fine?Math.min(1,x/16,y/16,(W-1-x)/16,(H-1-y)/16):1;
+      const edge=fine?Math.min(1,Math.min(x,y,W-1-x,H-1-y)/(site?48:16)):1;
       out[k*4+3]=255*edge*edge*(3-2*edge);
     }
   }
@@ -46,6 +47,7 @@ function shade(grid,body,band){
 
 export function reliefMap(body,signal,invalidate){
   const {folder,unit}=elevationSources[body.id];
+  const grids=localGrids(body),overlays=new Map();
   const tiles=new Map(),retry=new Map();
   const compact=matchMedia('(pointer: coarse), (max-width: 700px)').matches;
   const limit=compact?10:16;
@@ -76,7 +78,7 @@ export function reliefMap(body,signal,invalidate){
   }
   function release(){
     pending?.controller.abort();
-    tiles.clear();
+    tiles.clear();overlays.clear();
   }
   function draw(ctx,grid,w,h,centerX,top,world,drag,mini=false){
     if(signal.aborted)return;
@@ -134,6 +136,26 @@ export function reliefMap(body,signal,invalidate){
       ctx.drawImage(tile.image,x-pad,y-pad,size+2*pad,size+2*pad);
       if(!mini&&!drag&&size>=1920)contours(ctx,tile.heights,x,y,size/480,w,h,1000/unit);
     }
+    if(!drag&&!mini&&size>=250){
+      ctx.globalAlpha=1;
+      for(const g of grids){
+        const span=world*512/(360*g.ppd);
+        const cx=centerX+world*g.lon/360;
+        const x=cx+world*Math.round((w/2-cx)/world)-span/2;
+        const y=top+world*(90-g.lat)/360-span/2;
+        if(x>w||x+span<0||y>h||y+span<0)continue;
+        const overlay=overlays.get(g);
+        if(overlay)ctx.drawImage(overlay.image,x,y,span,span);
+        else if(!overlays.has(g)&&!(retry.get(g)>now)){
+          overlays.set(g,null);
+          loadSite(g).then(heights=>{
+            if(signal.aborted||!overlays.has(g))return;
+            overlays.set(g,{heights,image:shade(heights,body,0,g)});
+            invalidate();
+          }).catch(()=>{overlays.delete(g);retry.set(g,performance.now()+30000);});
+        }
+      }
+    }
     if(!mini&&pending&&!cells.some(c=>c.key===pending.key))pending.controller.abort();
     if((mini||!drag)&&!pending&&missing!=null)request(missing);
     if(mini){ctx.restore();return true;}
@@ -150,7 +172,11 @@ export function reliefMap(body,signal,invalidate){
     const u=((lon%360)+360)%360/30,v=clamp((90-lat)/30,0,6);
     const i=Math.floor(u),j=Math.min(5,Math.floor(v));
     const tile=tiles.get(j*12+i);
-    if(tile)return sample(tile.heights,15.5+480*(u-i),15.5+480*(v-j),512)*unit;
+    if(!tile)return;
+    const base=sample(tile.heights,15.5+480*(u-i),15.5+480*(v-j),512)*unit;
+    for(const [g,overlay] of overlays)if(overlay&&inSite(g,lat,lon))
+      return siteHeight(g,overlay.heights,lat,lon,base);
+    return base;
   };
   draw.release=release;
   return draw;
