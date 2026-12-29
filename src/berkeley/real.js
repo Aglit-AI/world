@@ -527,6 +527,8 @@ async function build(coordinates){
     if(!landing||frame.home||!G.player.grounded||G.player.state!=='ground')return;
     landing.waitUntil=performance.now()+22000;
     landing.firstFollow=true;
+    // Scenery can stay pending after the title hands control to the player.
+    landing.fromTitle=!!G.sys.enteringWorld;
   }
   function atLanding(){
     const p=G.player;
@@ -1712,6 +1714,7 @@ async function build(coordinates){
     arrivalTiles,
     get arrivalCountry(){return visits.countryAt(...toLocal())},
     get arrivalName(){return landing?.name},
+    get arrivalFromTitle(){return !!landing?.fromTitle},
     get arrivalPending(){return !!landing?.waitUntil&&atLanding()},
     get belowCampus(){return interior.belowCampus},
     inMonument:false,

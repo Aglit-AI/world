@@ -3630,7 +3630,7 @@ function endArrival() {
 function beginArrival(trip) {
   endArrival();
   clearAreaBanner();
-  if (!trip || !ui.L.world || G.mode === 'title') return;
+  if (!trip || !ui.L.world || G.mode === 'title' || G.sys.enteringWorld) return;
   const {space,dream,id,lat=0,lon=0} = trip;
   const real = !space && !dream ? G.sys.real : null;
   if (!space && !dream && !real) return;
@@ -3677,7 +3677,7 @@ function beginArrival(trip) {
 }
 function showArrivalScenery() {
   const real = !G.sys.space && G.sys.real;
-  if (!arrival && real?.arrivalPending) beginArrival({id:'Earth',...real.surveyPoint(),name:real.arrivalName});
+  if (!arrival && real?.arrivalPending && !real.arrivalFromTitle) beginArrival({id:'Earth',...real.surveyPoint(),name:real.arrivalName});
   const a = arrival;
   if (!a || a.fading) return;
   const {trip,cover,map,label,reduced} = a;
