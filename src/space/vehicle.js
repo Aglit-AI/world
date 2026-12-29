@@ -1,3 +1,4 @@
+import {compileRoom} from '../anime/look/streamLighting.js';
 import {exhaustJet} from './exhaust.js';
 import {overlapsColumn} from '../climb/solids.js';
 import * as T from 'three';
@@ -40,6 +41,22 @@ function steering(){
     attitude.slerp(target,1-Math.exp(-dt*6)).normalize();
     out.copy(attitude).multiply(trim.setFromAxisAngle(Y,bank));
   };
+}
+
+// Keep the equipment menu interactive while the driver links the hull,
+// glass and exhaust against the same lighting and HDR target as takeoff.
+export async function readyRocket({renderer,camera,scene}){
+  const ship=rocket();
+  if(renderer.extensions.has('KHR_parallel_shader_compile')){
+    try{
+      const materials=compileRoom(renderer,ship,camera,scene);
+      const programs=Array.from(materials,m=>renderer.properties.get(m).currentProgram);
+      const until=performance.now()+1600;
+      while(performance.now()<until&&programs.some(p=>p?.isReady&&!p.isReady()))
+        await new Promise(resolve=>requestAnimationFrame(resolve));
+    }catch(error){console.warn('[space] rocket warmup',error);}
+  }
+  return ship;
 }
 
 // Metres in both the chase camera and landing site. Feet y=0, tip y=22.

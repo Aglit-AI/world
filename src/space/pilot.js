@@ -2,7 +2,6 @@ import {visibleDeep} from './deepSky.js';
 import {hasSurface} from './surface.js';
 import {envelope,photosphere} from './cloudDeck.js';
 import {mu,LIGHT_SPEED} from './physical.js';
-import {discs} from './discs.js';
 import {flightSpeed,descentSpeed} from '../pet/travel.js';
 import * as T from 'three';
 import {LY,position,sightline,projectGlobe,globe,dispose} from './models.js';
@@ -42,9 +41,8 @@ function closingLimit(gap,body){
 
 // Keep the camera at zero and project nearby bodies by their angular radius.
 // The observer remains in double precision heliocentric kilometres.
-export function pilot(scene,observer,signal,terrain,G){
+export function pilot(scene,observer,signal,terrain,G,lights){
   const velocity=new T.Vector3(),wanted=new T.Vector3(),delta=new T.Vector3();
-  const lights=discs(scene);
   const targets=[],pool=[],nearbyStars=new Set();
   const meshes=new Map(),pending=new Set(),failed=new Map();
   let reference=null;

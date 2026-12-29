@@ -161,7 +161,7 @@ export function universeMap(signal,invalidate,label,addCatalog){
         ctx.fillStyle=ctx.strokeStyle;ctx.fillRect(x-1.45,base-.5,2.9,1);
       }
       ctx.fillStyle=color;
-      if(i>=7)ctx.fillRect(x-r,y-r,2*r,2*r);
+      if(i>=7&&dots!==solar)ctx.fillRect(x-r,y-r,2*r,2*r);
       else{
         ctx.beginPath();ctx.arc(x,y,r,0,2*Math.PI);
         ctx.strokeStyle='#102338';ctx.stroke();ctx.fill();

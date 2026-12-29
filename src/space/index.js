@@ -14,6 +14,8 @@ import {atmosphere,skyLayers} from './atmosphere.js';
 import {navigation} from './navigation.js';
 import {observations} from './observations.js';
 import {spaceArrival} from './guide.js';
+import {linePaint} from './figures.js';
+import {discs} from './discs.js';
 import {pilot,limit as topSpeed,rateText,compactLy} from './pilot.js';
 import {neighbourhood,survey} from './systems.js';
 import {giants,fillDestinations} from './destinations.js';
@@ -30,7 +32,7 @@ import {spacePet} from '../pet/travel.js';
 import {chart} from './chart.js';
 import {regionalSky,starRow,siriusB} from './starField.js';
 import {starDetail} from './stellarCatalog.js';
-import {firmament,radiusOf,horizon} from './sky.js';
+import {firmament,radiusOf,horizon,starPaint} from './sky.js';
 import {INK} from '../anime/look/palette.js';
 import {sceneTime,useOrbitSky} from '../berkeley/astronomy.js';
 import {PC,LY,AU,xyz,solar,position,sightline,projectGlobe,orient,data,globe,dispose} from './models.js';
@@ -241,24 +243,41 @@ export function previewChart(body,header,launchRocket){
 }
 
 // Resolve terrain while World physics and input are still running.
+// Link the actual orbital materials while the district is still rendering.
+function flightScene(){
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(45,1,.01,3000);
+  scene.background=new T.Color(0x020611);
+  const pose=flightMotion(flightWake(scene)),skyDome=firmament();
+  const light=new T.DirectionalLight(0xfff7e9,3.1),ambient=new T.AmbientLight(0xddeaff,.24);
+  scene.add(skyDome,camera,light,ambient);
+  return {scene,camera,pose,skyDome,light,ambient,lights:discs(scene)};
+}
 export async function departureModel(){
-  const layers=skyLayers();
+  const layers=skyLayers(),flight=flightScene();
+  const {scene,camera}=flight;
+  // The star catalog arrives after takeoff. Hold both program variants
+  // until the first real points arrive or the flight is cancelled.
+  const stars=[starPaint(),starPaint(new Float32Array(48))].map(material=>{
+    const points=new T.Points(new T.BufferGeometry(),material);
+    points.visible=false;scene.add(points);return points;
+  });
+  const lines=new T.LineSegments(new T.BufferGeometry(),linePaint());
+  lines.visible=false;scene.add(lines);stars.push(lines);
   try{
     const [mesh]=await Promise.all([
       globe({id:'Earth',radius:solar.Earth}),
       layers.prepare(worldState).catch(error=>console.warn('[space] shader warmup',error))
     ]);
     layers.globe(mesh.geometry);
-    return {mesh,layers,discard(){layers.dispose();dispose(mesh);}};
-  }catch(error){layers.dispose();throw error;}
+    scene.add(mesh);
+    try{await worldState.three.renderer.compileAsync?.(scene,camera);}
+    catch(error){console.warn('[space] orbital warmup',error);}
+    return {mesh,layers,flight,stars,discard(){layers.dispose();dispose(scene);}};
+  }catch(error){layers.dispose();dispose(scene);throw error;}
 }
 export function launch(G,finish,direct=false,link=null,departureModel=null) {
   const ui=controls(), abort=new AbortController(), signal=abort.signal;
-  const scene=new T.Scene(),camera=new T.PerspectiveCamera(45,1,.01,3000);
-  scene.background=new T.Color(0x020611);
-  const pose=flightMotion(flightWake(scene));
-  const skyDome=firmament();scene.add(skyDome);
-  const light=new T.DirectionalLight(0xfff7e9,3.1), ambient=new T.AmbientLight(0xddeaff,.24);
+  const {scene,camera,pose,skyDome,light,ambient,lights}=departureModel?.flight||flightScene();
   let ship,chase,bear,rider;
   // Ascents keep the existing World mount. Build the distant chase rig
   // only if the rider actually needs it for another body or a route.
@@ -288,7 +307,7 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
   const previousVisibility=worldLabels?.style.visibility;
   if(worldLabels) worldLabels.style.visibility='hidden';
   G.focus=null;
-  scene.add(camera,light,ambient);
+
   const bodies=catalog();
   const linked=link?.spawn||link?.route;
   if(linked&&!bodies.some(b=>b.id===linked.id))bodies.push(linked);
@@ -321,7 +340,7 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
   const attitude=new T.Euler(0,0,0,'YXZ');
   let piloting=false,departing=!!departureModel;
   const terrain=surface(G,observer,signal),rocks=flyby(signal,scene);
-  const manual=pilot(scene,observer,signal,terrain,G),motion=manual.state;
+  const manual=pilot(scene,observer,signal,terrain,G,lights),motion=manual.state;
   const nearby=neighbourhood(signal);
   const air=atmosphere(G,bodies[0],observer,manual,departureModel?.layers);
   const showBearings=bearings(G,observer,label,signal);
@@ -682,8 +701,6 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
     const localBodies=nearby(now,observer,bodies,nav.target||current);
     if(departing){
       air.start(eye,date);departing=false;piloting=true;refresh();
-      // Compile the distant scene during the last fully local frames.
-      renderer.compileAsync?.(scene,camera).catch(()=>{});
     }
     if(!model&&world&&eye){renderer.render(world,eye);return;}
     if(model&&now>=nextLocalCheck&&(!air.active||air.height>1.5)){
@@ -938,7 +955,7 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
   };
   if(link?.spawn?.craft)ui.orbiters();
   if(departing){
-    model=departureModel.mesh;scene.add(model);
+    model=departureModel.mesh;
   }
   const initial=departing||current.pin?Promise.resolve(refresh()):travel(current,false,link?.place);
   function localCatalog(){
@@ -971,7 +988,7 @@ export function launch(G,finish,direct=false,link=null,departureModel=null) {
     known.add(body.id);
     if(!bodies.some(b=>b.id===body.id)){bodies.push(body);add(body);}
   }
-  field=regionalSky(scene,signal,register,true);
+  field=regionalSky(scene,signal,register,true,departureModel?.stars);
   const routes=Promise.allSettled([
     data('routes',signal).then(rows=>{if(!signal.aborted)for(const row of rows)register(starRow(row));}),
     data('galaxies',signal).then(rows=>{

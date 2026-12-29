@@ -3,7 +3,10 @@ import {data,LY,xyz} from './models.js';
 
 // Stellarium modern figures joined by Hipparcos number to HYG 4.1.
 // Figures are a convention. IAU boundary labels remain separate.
-export async function figures(scene,signal,starRow){
+export function linePaint(){
+  return new T.LineBasicMaterial({color:0xb4d6ff,transparent:true,depthWrite:false,opacity:.16});
+}
+export async function figures(scene,signal,starRow,take){
   const [rows,missing,groups]=await data('figures',signal);
   if(signal.aborted)return;
   const stars=rows.map(starRow),points=stars.slice();
@@ -26,7 +29,7 @@ export async function figures(scene,signal,starRow){
   const geometry=new T.BufferGeometry();
   const pos=new T.BufferAttribute(new Float32Array(points.length*3),3);
   geometry.setAttribute('position',pos);geometry.setIndex(indices);
-  const material=new T.LineBasicMaterial({color:0xb4d6ff,transparent:true,depthWrite:false,opacity:.16});
+  const material=take?.()||linePaint();
   const lines=new T.LineSegments(geometry,material);
   lines.frustumCulled=false;lines.visible=false;scene.add(lines);
   const last=new T.Vector3(Infinity,0,0),ray=new T.Vector3();

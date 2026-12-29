@@ -532,6 +532,8 @@ export function skyLayers(){
       await ready;
     }
     await nextFrame();
+    await getLook()?.prepareCapture?.();
+    await nextFrame();
     await renderer.compileAsync(screen,lens);
     await nextFrame();
     await renderer.compileAsync(groundPass,lens);

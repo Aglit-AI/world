@@ -241,6 +241,20 @@ export function createLook(renderer, scene, camera, { streamed = false, quality 
   }
 
   const look = {
+    // During ascent the last pass writes to a texture instead of the
+    // default framebuffer. That changes the output color-space program.
+    prepareCapture() {
+      if (!sceneRT || !renderer.compileAsync) return;
+      const prev = renderer.getRenderTarget(), material = quad.material;
+      try {
+        quad.material = fxaa ? M.fxaa : M.composite;
+        renderer.setRenderTarget(sceneRT);
+        return renderer.compileAsync(stage, flat);
+      } finally {
+        renderer.setRenderTarget(prev);
+        quad.material = material;
+      }
+    },
     sun, ambient, stats, shadows: kept.stats,
     /** The current timeAt() result with overrides applied, plus hour and weather {density, light, key, grey, cloud}. */
     get time() { return time; },

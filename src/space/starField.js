@@ -43,14 +43,14 @@ export function starRow([id,a,b,c,mag,bv,vx=0,vy=0,vz=0],defer=false){
   return star;
 }
 
-function sky(stars,discovered){
+function sky(stars,discovered,paint){
   const g=new T.BufferGeometry();
   const p=new T.BufferAttribute(new Float32Array(stars.length*3),3);
   const colors=new T.BufferAttribute(new Float32Array(stars.length*3),3);
   g.setAttribute('position',p);g.setAttribute('color',colors);
   const indices=new T.BufferAttribute(new Uint16Array(stars.length),1);
   g.setIndex(indices);
-  const cloud=new T.Points(g,starPaint());
+  const cloud=new T.Points(g,paint||starPaint());
   cloud.frustumCulled=false;
   cloud.visible=false;
   const photo=stars.map(star=>{
@@ -111,7 +111,13 @@ function sector(v){
   return Math.floor(8*ra)+8*clamp(Math.floor((v.y+1)*3),0,5);
 }
 
-export function regionalSky(scene,signal,discovered,withFigures=false){
+export function regionalSky(scene,signal,discovered,withFigures=false,prepared){
+  function take(index){
+    const point=prepared?.[index];
+    if(!point)return;
+    prepared[index]=null;point.removeFromParent();point.geometry.dispose();
+    return point.material;
+  }
   let patterns;
   let loadingFigures=false,retryFigures=0;
   const loaded=new Map(),pending=new Map(),retry=new Map(),wanted=new Set();
@@ -141,7 +147,9 @@ export function regionalSky(scene,signal,discovered,withFigures=false){
       g.setAttribute('position',new T.Float32BufferAttribute(points,3));
       g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
       g.setAttribute('sector',new T.Float32BufferAttribute(sectors,1));
-      base=new T.Points(g,starPaint(coverage));base.frustumCulled=false;
+      const paint=take(1)||starPaint(coverage);
+      paint.uniforms.coverage.value=coverage;
+      base=new T.Points(g,paint);base.frustumCulled=false;
       base.visible=false;scene.add(base);
     }).catch(()=>{ /* A sector can still render from its own catalog. */ });
   }
@@ -154,7 +162,7 @@ export function regionalSky(scene,signal,discovered,withFigures=false){
       pending.set(id,controller);
       data('tiles/'+id,controller.signal).then(rows=>{
         if(signal.aborted||controller.signal.aborted)return;
-        const tile=sky(rows.map(row=>starRow(row,true)),discovered);
+        const tile=sky(rows.map(row=>starRow(row,true)),discovered,take(0));
         tile.used=now;
         tile.arrived=performance.now();tile.used=tile.arrived;loaded.set(id,tile);
         scene.add(tile.cloud);
@@ -239,7 +247,7 @@ export function regionalSky(scene,signal,discovered,withFigures=false){
     if(signal.aborted)return;
     if(withFigures&&!patterns&&!loadingFigures&&!daylight&&observer.length()<3*LY&&now>=retryFigures){
       loadingFigures=true;
-      figures(scene,signal,starRow).then(result=>{patterns=result;})
+      figures(scene,signal,starRow,()=>take(2)).then(result=>{patterns=result;})
         .catch(()=>{retryFigures=performance.now()+15000;}).finally(()=>{loadingFigures=false;});
     }
     patterns?.update(camera,observer,daylight,frame);

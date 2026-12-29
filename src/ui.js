@@ -2393,10 +2393,15 @@ async function useVehicle(id,origin,close){
   if(inWater(G))return;
   origin.disabled=true;
   try{
-    const build=id==='car'?(await import('./berkeley/cars.js')).playerCar:(await import('./space/vehicle.js')).rocket;
-    if(!origin.isConnected||G.sys.space||inWater(G))return;
-    leaveEquipment(close);
-    G.sys.mount.rideVehicle(build,id);
+    const car=id==='car'?(await import('./berkeley/cars.js')).playerCar:null;
+    const ship=car?null:await (await import('./space/vehicle.js')).readyRocket(G.three);
+    try{
+      if(!origin.isConnected||G.sys.space||inWater(G))return;
+      leaveEquipment(close);
+      G.sys.mount.rideVehicle(car||(()=>ship),id);
+    }finally{
+      if(ship&&!ship.parent)ship.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});
+    }
   }catch(error){
     console.warn('[vehicle]',error);
     toast(t('space.failed','Download failed. Please try again.'),'info');
