@@ -372,6 +372,14 @@ function library(cx,cz,rim,edges,left,right){
   const live=obstacles.concat(leaves.flatMap(p=>p.track))
   const reviewed=obstacles.concat(sides.map(s=>[s*1.3,0,hinge+.65,.09,2.85,1.3]))
   let floor,ground,origin,last=0
+  // Use the final host floor as the eye datum. The block owns the
+  // mounted point and retires it with its other street anchors.
+  const relief={id:'ucla-powell-owl',x:cx,z:cz-.17,radius:1.54,
+    view:[cx,cz-8.4],get viewBase(){return floor},
+    edgeAt(dx,dz){
+      if(dz> -1||Math.abs(dx)>3.4)return Infinity
+      return Math.hypot(dx,dz)
+    }}
   const cut=i=>edges.includes(i)
   function sync(p){
     const a=p.s*p.angle,x=p.s*(1.3-.65*Math.cos(a)),z=hinge+.65*Math.sin(p.angle)
@@ -418,7 +426,7 @@ function library(cx,cz,rim,edges,left,right){
     return origin&&G.player?.pos?G.player.pos.y-origin.y-floor:0
   }
   const paved=(x,z)=>forecourt(x,z)||!!locate(first,x,z)||!!locate(second,x,z)
-  return {id,door,plans,entryId:id+'-court',approach:14,pitch:-.11,paved,
+  return {id,art:relief,door,plans,entryId:id+'-court',approach:14,pitch:-.11,paved,
     wall(){},roof(){return null},tickEntry:move,splitContact:cut,streetEdges:new Set(edges),
     components:[{id:'north-glass',glass:true,lightSource:false},...lights.concat(studyLights).map((position,n)=>({
       id:'pendant-'+n,glass:false,lightSource:true,light:{position,kind:'pendant',
@@ -517,6 +525,7 @@ function library(cx,cz,rim,edges,left,right){
       }
       const root=new T.Group()
       root.position.set(cx,y,cz);parent.add(root)
+      carvePowell(T,root)
       const cube=new T.BoxGeometry(),wood=new T.MeshStandardMaterial({color:oak})
       const trim=new T.MeshStandardMaterial({color:buff})
       const glass=new T.MeshStandardMaterial({color:0xa8c9cf,transparent:true,opacity:.27,depthWrite:false,roughness:.21})
@@ -550,4 +559,149 @@ function library(cx,cz,rim,edges,left,right){
       }
       return true
     }}
+}
+
+// Powell's north portal, seen from Dickson Plaza. Original shallow relief
+// study in the existing archivolt. Dimensions are proportional estimates.
+// https://static.library.ucla.edu/craftassetsprod/documents/PowellArchitecture.pdf p2
+// https://wp.dailybruin.com/images/2022/05/Copy-of-MK3_2008-1-1024x683.jpg
+export function carvePowell(T,root,preview=false){
+  // The design occupies a 640 by 320 semicircle. Layered raised fields
+  // and incised strokes become an actual lit, textured stone surface.
+  const field=document.createElement('canvas')
+  field.width=640;field.height=320
+  const c=field.getContext('2d')
+  c.lineCap=c.lineJoin='round'
+  const tone=n=>'rgb('+n+','+n+','+n+')'
+  function line(path,t,w){
+    c.strokeStyle=tone(t);c.lineWidth=w;c.stroke(new Path2D(path))
+  }
+  function cut(path,t){
+    c.fillStyle=tone(t);c.fill(new Path2D(path));line(path,66,2.6)
+  }
+  function ring(x,y,r,b,n){
+    c.beginPath();c.ellipse(x,y,r,b,0,0,Math.PI*2)
+    c.fillStyle=tone(n);c.fill();c.strokeStyle=tone(70);c.lineWidth=2;c.stroke()
+  }
+  c.fillStyle=tone(95);c.fillRect(0,0,640,320)
+  // Rope moulding, voussoirs and a smaller arch around the owl.
+  for(const r of [305,243,180,80]){
+    c.beginPath();c.arc(320,320,r,Math.PI,2*Math.PI)
+    c.strokeStyle=tone(72);c.lineWidth=4;c.stroke()
+  }
+  for(let i=0;i<58;i++){
+    const a=(i+.5)*Math.PI/58
+    c.save();c.translate(320-300*Math.cos(a),320-300*Math.sin(a));c.rotate(a)
+    line('M-6 6Q-2 -6 7 -7',158,5);c.restore()
+  }
+  c.beginPath();c.arc(320,142,69,Math.PI,2*Math.PI)
+  c.strokeStyle=tone(169);c.lineWidth=14;c.stroke()
+  for(let i=0;i<17;i++){
+    c.save();c.translate(320,142);c.rotate(Math.PI*i/16)
+    line('M-55 0Q-38 -5 -18 0',170,5)
+    line('M-75 0L-63 4',87,3);c.restore()
+  }
+  ring(320,142,21,20,204)
+  cut('M243 141H397V162H243Z',164)
+  cut('M236 300H404V319H236Z',156)
+  cut('M283 285H357L363 300H277Z',191)
+  for(const side of [-1,1]){
+    c.save()
+    if(side===1){c.translate(640,0);c.scale(-1,1)}
+    for(let i=0;i<8;i++)line('M'+(253+i*8)+' 161v-8',77,3)
+    cut('M242 156H262V299H242Z',155)
+    for(let j=0;j<18;j++){
+      c.save();c.translate(252,170+7*j)
+      line('M-8 -3L0 2L8 -3',201,3);c.restore()
+    }
+    cut('M234 140H270L262 161H242Z',182)
+    ring(252,147,8,6,126)
+    // Two kneeling readers with different attributes and robe hems.
+    cut('M26 307Q40 254 68 205Q104 111 146 123Q180 128 160 192L169 225Q213 247 201 298Q179 319 92 308L52 315Z',141)
+    cut('M57 303Q47 272 74 236L128 248L134 274L91 280L85 310Z',163)
+    cut(side<0?'M113 246Q196 235 189 296Q177 313 113 298Q93 288 113 246Z':
+      'M100 243Q169 179 182 240L205 303L164 309L148 274L100 265Z',180)
+    for(let j=0;j<5;j++){
+      c.save();c.translate(j*6,j*3)
+      line('M67 248Q78 218 121 198',87,2)
+      line('M81 188Q95 158 129 165',110,2)
+      line(side<0?'M112 258Q99 276 107 292':'M130 237Q147 254 171 256',98,2)
+      c.restore()
+    }
+    cut('M135 134L148 106Q154 79 191 91Q219 98 208 126L214 139L206 140L199 155L182 149L166 161Z',186)
+    cut('M132 129Q137 80 175 86Q198 82 210 108Q168 100 163 139Z',158)
+    for(let j=0;j<4;j++){
+      c.save();c.translate(j*6,0);line('M140 125Q143 102 167 94',97,2);c.restore()
+    }
+    line('M191 119L201 125M198 143L204 144M183 144L175 132',65,3)
+    cut('M123 156Q153 150 151 202L206 191L239 181Q245 194 215 204Q158 232 129 224Q109 199 123 156Z',197)
+    line('M199 193L203 207M205 196L226 191',88,2)
+    if(side<0){
+      cut('M178 170Q205 176 235 160L221 182H193Z',195)
+      cut('M227 159Q220 152 230 138Q238 153 227 159Z',206)
+    }else{
+      cut('M180 181L222 153L238 170L195 191Z',171)
+      line('M190 180L225 158',226,4)
+    }
+    c.restore()
+  }
+  ring(320,227,33,58,171)
+  for(let j=0;j<10;j++)for(let i=-2;i<=2;i++){
+    if(j>7&&Math.abs(i)===2)continue
+    c.save();c.translate(320+i*9,204+j*7);line('M-4 0Q0 7 4 0',106,2);c.restore()
+  }
+  cut('M293 198L294 169L320 178L346 169L347 198Q320 218 293 198Z',178)
+  for(const s of [-1,1]){
+    ring(320+s*13,191,10,10,224);ring(320+s*13,191,4,4,32)
+    ring(320+s*12,265,10,18,190)
+    for(let i=-1;i<=1;i++)line('M'+(320+s*12+i*5)+' 278v9',225,3)
+  }
+  cut('M315 196L320 207L325 196Z',222)
+  // Sample a half disc radially so the perimeter follows the masonry.
+  const pixels=c.getImageData(0,0,640,320).data
+  const pos=[],colors=[],index=[],steps=256
+  for(let i=0;i<=128;i++)for(let j=0;j<=steps;j++){
+    const r=1.54*i/128,t=j*Math.PI/steps,x=r*Math.cos(t),h=r*Math.sin(t)
+    const u=Math.max(0,Math.min(639,Math.floor(320-x*320/1.54)))
+    const v=Math.max(0,Math.min(319,Math.floor(320-h*320/1.54)))
+    const value=pixels[(u+640*v)*4]/255
+    const grain=Math.sin(193*u+97*v)*Math.cos(37*u-71*v)
+    const depth=.118+value*.082+grain*.001
+    pos.push(x,4.8+h,-depth)
+    const light=.72+.42*value+grain*.043
+    colors.push(.76*light,.55*light,.36*light)
+    if(i&&j){
+      const k=i*(steps+1)+j,a=k-steps-2
+      index.push(a,k,k-1)
+      if(i>1)index.push(a,a+1,k)
+    }
+  }
+  // Return the rim to the existing wall. Keep stone clear of the
+  // glazed transom and the inner radius of the portal.
+  function skirt(a,b){
+    const i=pos.length/3
+    for(const k of [a,b]){
+      pos.push(pos[k*3],pos[k*3+1],.006)
+      colors.push(.42,.28,.18)
+    }
+    index.push(a,i,b,b,i,i+1)
+  }
+  const stride=steps+1,base=128*stride
+  for(let j=0;j<steps;j++)skirt(base+j,base+j+1)
+  for(let i=0;i<128;i++){
+    const k=i*stride
+    skirt(k,k+stride);skirt(k+stride+steps,k+steps)
+  }
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  geo.setIndex(index);geo.computeVertexNormals()
+  const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.93})
+  const sculpture=new T.Mesh(geo,mat)
+  sculpture.userData={artId:'ucla-powell-owl',glass:false,lightSource:false}
+  root.add(sculpture)
+  if(preview)return
+  root.addEventListener('removed',function retire(){
+    root.removeEventListener('removed',retire);geo.dispose();mat.dispose()
+  })
 }

@@ -96,10 +96,12 @@ function visit(X,Z,edge,left,right,ring,spans){
   }
   const wall=(x,z,w,d,col=white,trim=false)=>add(x,z,w,d,0,H,col,'partition',trim)
   const fixture=(x,z,w,d,h)=>add(x,z,w,d,0,h,null,'furniture')
+  // The room meshes below own the exposed top and soffit. Keep
+  // contacts here and avoid covering the textures with a second box.
   for(const q of rooms){
-    const x=q.x+q.w/2,z=q.z+q.d/2
-    add(x,z,q.w,q.d,-.21,.21,q.id==='A65'?'#585a5d':stone,'slab')
-    add(x,z,q.w,q.d,H,.19,white,'slab')
+    const x=q.x+q.w/2,z=q.z+q.d/2,classroom=q.id==='A65'
+    add(x,z,q.w,q.d,-.21,.21,classroom?null:stone,'slab')
+    add(x,z,q.w,q.d,H,.19,classroom?null:white,'slab')
   }
   wall(-11.175,-16.55,25.65,.2)
   wall(1.55,-8.225,.2,16.45)
@@ -136,23 +138,34 @@ function visit(X,Z,edge,left,right,ring,spans){
   }
   for(const k of sides)leaf(false,k,1.36)
   leaf(true,1,1.48)
-  // Continuous carpet below movable writing chairs. The writing tablet
-  // and back share the full occupied envelope of each five-seat bank.
+  // DTS A65 shows separate movable shells with a right-hand tablet.
+  // Preserve the fitted layout. Use the shell and writing arm envelopes
+  // for collision and M, leaving the open ends accessible off the aisle.
+  const pitch=1.86,seatDepth=.55,seatTop=.48,backEdge=-.236-.068/2
+  const tabletX=.325,tabletZ=.155,tabletW=.42,tabletD=.46
+  const frontEdge=tabletX+tabletW/2,armEdge=.12-.065/2
+  const chairFront=pitch+backEdge
   for(let i=0;i<10;i++)for(const start of [-15,-7.25]){
-    const x=-5.82-i*1.86
-    fixture(x+.135,start+2,.81,4.8,1.02)
+    const x=-5.82-i*pitch
     for(let j=0;j<5;j++){
       const z=start+j
-      chairs.push([x,z])
-      add(x,z,.52,.55,.405,.075,'#626a74')
-      add(x-.236,z,.068,.53,.48,.51,white)
-      add(x-.238,z,.075,.37,.99,.045,white)
+      fixture(x+(backEdge+.26)/2,z,.26-backEdge,seatDepth,1.02)
+      fixture(x+(armEdge+frontEdge)/2,z+tabletZ,frontEdge-armEdge,tabletD,.785)
+      const aisleSide=start===-15&&j===4?1:start===-7.25&&j===0?-1:0
+      chairs.push({x,z,aisleSide})
+      add(x,z,.52,seatDepth,seatTop-.075,.075,'#626a74')
+      // White shell and dark inset. The two shoulders leave the
+      // central finger recess visible from the following row.
+      add(x-.236,z,.068,.53,.48,.405,white)
+      add(x-.236,z,.068,.39,.885,.087,white)
+      for(const k of sides)add(x-.236,z+k*.135,.068,.12,.972,.048,white)
+      add(x-.199,z,.006,.414,.55,.29,'#626a74')
       add(x,z,.085,.085,.08,.325,ink)
       add(x,z,.50,.44,0,.08,ink)
-      add(x+.12,z+.31,.065,.055,.36,.365,ink)
+      add(x+.12,z+.31,.065,.055,.405,.32,ink)
       add(x+.12,z+.16,.075,.35,.33,.075,ink)
-      add(x+.325,z+.155,.42,.46,.725,.052,ink)
-      add(x+.325,z+.155,.39,.43,.777,.008,'#44474c')
+      add(x+tabletX,z+tabletZ,tabletW,tabletD,.725,.052,ink)
+      add(x+tabletX,z+tabletZ,tabletW-.03,tabletD-.03,.777,.008,'#44474c')
     }
   }
   // Front writing wall, AV cart, projector and clear central presentation aisle.
@@ -163,14 +176,37 @@ function visit(X,Z,edge,left,right,ring,spans){
     add(-1.84,m,.02,d-.08,.92,1.35,'#faf9ee','partition')
     add(-1.91,m,.16,d-.06,.83,.045,ink,'partition')
   }
-  fixture(-2.42,-6.58,.83,1.36,1.345)
+  // DTS places a wired presentation station, clip-on and Catchbox
+  // at the AV credenza. Keep everything inside its guarded footprint.
+  fixture(-2.42,-6.58,.83,1.36,1.425)
   add(-2.42,-6.58,.81,1.32,0,1,ink)
   add(-2.42,-6.58,.83,1.36,1,.065,grey)
-  add(-2.35,-6.58,.16,.6,1.065,.28,blue)
+  add(-2.35,-6.58,.23,.42,1.065,.034,ink)
+  add(-2.35,-6.58,.067,.098,1.099,.116,grey)
+  add(-2.35,-6.58,.064,.61,1.215,.21,ink)
+  add(-2.385,-6.58,.006,.565,1.232,.176,blue)
+  add(-2.665,-6.58,.19,.49,1.065,.022,ink)
+  for(let n=0;n<4;n++)add(-2.731+n*.044,-6.58,.029,.45,1.087,.004,grey)
+  add(-2.43,-7.045,.21,.21,1.065,.21,blue)
+  add(-2.43,-7.045,.14,.14,1.275,.008,ink)
+  add(-2.38,-6.09,.19,.24,1.065,.033,grey)
+  add(-2.38,-6.09,.05,.146,1.098,.025,ink)
+  for(let j=0;j<8;j++)add(-2.827,-6.58,.004,.48,.39+j*.05,.023,grey)
+  // The felt wall in the DTS view is perpendicular to the boards,
+  // on the audience's left (north in this existing fitted room).
+  const cells=[]
+  for(let j=0;j<3;j++)for(let i=0;i<14;i++){
+    if((i*5+j*3)%7===1)continue
+    const x=-14.25+i*.8+(j%2)*.4,y=1.06+j*.696
+    cells.push([x,y,(i+2*j)%3])
+    add(x,-16.42,.8,.06,y-.462,.924,null,'partition')
+  }
   add(-1.83,-9.75,.16,4.28,2.67,.17,ink)
   add(-7.3,-9.75,.09,.09,2.97,.37,ink)
   add(-7.3,-9.75,.54,.65,2.72,.25,white)
   for(let n=0;n<8;n++)add(0,-1.9-1.85*n,3,.016,0,.006,'#987c5c')
+  for(const k of sides)add(-2.95,-9.75+k*2.55,.42,.42,H-.048,.048,grey)
+  for(const x of [-9.6,-14.8])add(x,-8.8,.45,.45,H-.05,.05,white)
   for(const x of [-4.4,-9.6,-14.8,-20])for(const z of [-14.2,-10.6,-7,-3.4]){
     add(x,z,3.78,.41,H-.065,.065,ink)
     lamps.push([x,z])
@@ -179,11 +215,12 @@ function visit(X,Z,edge,left,right,ring,spans){
     add(0,z,1.4,.41,H-.065,.065,ink);lamps.push([0,z])
   }
   const review=fixed.concat(openRows)
-  const plan={id:'A',floorLabel:'A',building:id,y:0,estimated:true,partial:true,revision:2,
+  const plan={id:'A',floorLabel:'A',building:id,y:0,estimated:true,partial:true,revision:4,
     source:'https://slavic.ucla.edu/wp-content/uploads/2024/04/2024-California-Slavic-Graduate-Colloquium-Program-with-updated-Zoom.pdf#page=12',
     rooms,doors:[[0,-.17,2.72,0],[split-.14,center,0,1.48]],obstacles,footprints,windows:[],furniture:[],
     features:[{id:door.id,name:'Portola Plaza',kind:'exit',x:0,z:-.17,publicEntry:true,outdoors:true,to:[]},
-      {id:'presentation',kind:'service',name:'Kaplan A65',x:-3.6,z:-8.9,to:[]}]}
+      {id:'presentation',kind:'service',name:'Presentation area',x:-3.6,z:-8.9,to:[]},
+      {id:'av',kind:'service',name:'AV credenza',x:-3.6,z:-6.58,to:[]}]}
   const plans=[plan]
   let origin,level,ground,last=0,grid
   function sync(p){
@@ -259,6 +296,9 @@ function visit(X,Z,edge,left,right,ring,spans){
     return l[j]+(r[j]-l[j])*u+(l[j+1]-l[j])*v+Math.min(u,v)*(r[j+1]+l[j]-r[j]-l[j+1])
   }
   return {id,plans,door,entryId:door.id,approach:6,pitch:-.06,paved,
+    tickEntry(a,b){
+      if(Math.abs(a-X)<7&&Math.abs(b-Z)<10||leaves.some(p=>p.t>0))move()
+    },
     wall(){},roof(){return null},splitContact:i=>i===edge,
     blockedAt(a,b){
       const x=a-X,z=b-Z
@@ -338,6 +378,37 @@ function visit(X,Z,edge,left,right,ring,spans){
       const clear=new T.MeshStandardMaterial({color:'#a4c3cf',transparent:true,opacity:.27,depthWrite:false,roughness:.15})
       const glow=new T.MeshStandardMaterial({color:0xfff4dc,emissive:0xffecc0,emissiveIntensity:.83})
       const felt=[blue,'#606b7c',white].map(color=>new T.MeshStandardMaterial({color}))
+      // A65 only. BoxGeometry top/bottom UVs run across x and z.
+      // The texture includes alternating courses of carpet tiles
+      // or four pale acoustic ceiling panels. No external texture IO.
+      const finishes=[]
+      function finish(q,ceiling){
+        const canvas=document.createElement('canvas')
+        canvas.width=canvas.height=256
+        const ctx=canvas.getContext('2d')
+        ctx.fillStyle=ceiling?'#a19d93':'#645f57';ctx.fillRect(0,0,256,256)
+        for(let i=0;i<2;i++)for(let j=0;j<2;j++){
+          ctx.save()
+          ctx.translate(64+i*128,64+j*128)
+          if(i!==j&&!ceiling)ctx.rotate(Math.PI/2)
+          ctx.fillStyle=ceiling?'#e4e1d9':i===j?'#938877':'#908675'
+          ctx.fillRect(-63,-63,126,126)
+          for(let n=0;n<900;n++){
+            ctx.fillStyle=ceiling?'#635e521c':n%2?'#453e3526':'#faf0db34'
+            ctx.fillRect((n*71%1187)/10-60,(n*37%1201)/10-60,ceiling?1:4,1)
+          }
+          ctx.restore()
+        }
+        const map=new T.CanvasTexture(canvas)
+        map.colorSpace=T.SRGBColorSpace
+        map.wrapS=map.wrapT=T.RepeatWrapping
+        map.repeat.set(q.w/(ceiling?2.4:1.2),q.d/1.2)
+        const mat=new T.MeshStandardMaterial({map,roughness:.96})
+        finishes.push(mat)
+        form(root,q.x+q.w/2,ceiling?H+.095:-.105,q.z+q.d/2,q.w,ceiling?.19:.21,q.d,mat)
+      }
+      const classroom=rooms.find(q=>q.id==='A65')
+      finish(classroom,false);finish(classroom,true)
       function form(group,x,y,z,w,h,d,mat,geo=cube){
         const o=new T.Mesh(geo,mat)
         o.scale.set(w,h,d);o.position.set(x,y,z);group.add(o)
@@ -347,7 +418,18 @@ function visit(X,Z,edge,left,right,ring,spans){
       for(const p of leaves){
         const group=p.group=new T.Group(),h=p.rows[0][4]
         root.add(group)
-        const width=p.inner ? .23:p.size-.21
+        // The photographed A65 room door is opaque, with a bar.
+        // Only the street pair retains glazing.
+        if(p.inner){
+          form(group,0,h/2,0,p.size,h,.062,wood).onBeforeRender=move
+          for(const k of sides){
+            form(group,0,1.03,k*.035,p.size-.18,.067,.008,rail)
+            form(group,0,h-.17,k*.035,.44,.09,.008,rail)
+          }
+          sync(p)
+          continue
+        }
+        const width=p.size-.21
         for(const k of sides)form(group,k*(p.size+width)/4,h/2,0,(p.size-width)/2,h,.08,wood)
         form(group,0,.49,0,width,.98,.08,wood)
         form(group,0,h-.07,0,width,.14,.08,wood)
@@ -355,28 +437,32 @@ function visit(X,Z,edge,left,right,ring,spans){
         for(const k of sides)form(group,0,1.03,k*.031,p.size-.18,.071,.018,rail)
         sync(p)
       }
-      for(let i=0;i<13;i++)for(let j=0;j<3;j++){
-        const z=-14.8+.89*i+(j%2)*.445
-        form(root,-23.76,1.21+j*.77,z,.49,.072,.49,felt[(i+2*j)%3],hex).rotation.z=Math.PI/2
-      }
+      for(const [x,y,k] of cells)
+        form(root,x,y,-16.42,.46,.06,.46,felt[k],hex).rotation.x=Math.PI/2
       for(const [x,z] of lamps){
         form(root,x,H-.08,z,x?3.58:1.28,.03,.24,glow)
         if(x&&z!==-10.6&&z!==-7)continue
         const light=new T.PointLight(0xfff1de,x?21:15,7,2)
         light.position.set(x,H-.14,z);light.userData.lightSource=true;root.add(light)
       }
-      if(origin)for(const [a,d] of chairs){
+      if(origin)for(const {x:a,z:d,aisleSide} of chairs){
         const area={get inside(){
           const player=G.player,pos=player?.pos
           if(!pos||Math.abs(pos.y-origin.y-level)>.22)return false
           const x=pos.x-origin.x-X,z=pos.z-origin.z-Z
-          if(locate(x,z)?.id!=='A65'||Math.abs(z-d)>.42)return false
+          const along=x-a,across=z-d
+          if(Math.abs(along)>1.55||Math.abs(across)>1.1||locate(x,z)?.id!=='A65')return false
+          // Only reattach the occupied place. Stand uses the room's
+          // saved approach point, including a lateral aisle approach.
+          if(player.seat?.bench)return Math.abs(along)<.29&&Math.abs(across)<.2
           const r=player.shape?.r??.40
-          if(player.seat?.bench&&Math.abs(x-a)<.29)return true
-          return x-a>=.54+r-.01&&x-a<=1.59-r+.01
+          if(Math.abs(across)<=.42&&along>=frontEdge+r-.01&&along<=chairFront-r+.01)return true
+          if(!aisleSide||Math.abs(along)>.26)return false
+          const sideEdge=aisleSide>0?tabletZ+tabletD/2:seatDepth/2
+          return across*aisleSide>=sideEdge+r&&across*aisleSide<=1.1
         }}
         addBench(parent,new T.Matrix4().makeRotationY(Math.PI/2)
-          .scale(new T.Vector3(.64/2.78,.48/.52,1)).setPosition(X+a,level,Z+d),origin,area)
+          .scale(new T.Vector3(seatDepth/2.78,seatTop/.52,1)).setPosition(X+a,level,Z+d),origin,area)
       }
       const release=bindVisitSlab(ground,parent,[X,Z,1,0],rooms.map(q=>[q.x,q.x+q.w,-q.z-q.d,-q.z]))
       const covers=G.sys.rainCovers??=new Map()
@@ -396,6 +482,7 @@ function visit(X,Z,edge,left,right,ring,spans){
         for(const p of leaves)if(p.group?.parent===root)p.group=null
         for(const m of [wood,rail,clear,glow,...felt])m.dispose()
         for(const o of root.children)if(o.isLight)o.dispose?.()
+        for(const m of finishes){m.map.dispose();m.dispose()}
         hex.dispose()
       })
       return true

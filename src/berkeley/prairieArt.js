@@ -1,7 +1,26 @@
+import {credit} from './artCredits.js';
 // Survey: Chicago Park District facility points unless noted. Views are estimated
 // pedestrian offsets, not surveyed routes. Heights in metres include visible bases
 // unless a separate figure height is noted. Poses reserve the lower dialogue band.
 export const prairieArt={
+  'prairie-crown-fountain':{
+    survey:'OpenFreeMap 20261227_080001_pt 14/4204/6089. North and south tower centres from two 16 m outlines inside seasonal water 3154126. Pool dimensions from artist. Viewing station, brick pattern, flow and colour study estimated.',
+    name:'Crown Fountain',model:'prairie',type:'fountain',year:2004,
+    artist:'Jaume Plensa',material:'Glass brick, steel, LED displays, water and black granite',
+    place:'Millennium Park, Chicago, Illinois',tags:['Chicago','Millennium Park','water','glass towers'],
+    source:'https://jaumeplensa.com/works-and-projects/public-space/the-crown-fountain-2004',
+    dimensionsSource:'https://jaumeplensa.com/works-and-projects/public-space/the-crown-fountain-2004',
+    credits:[credit('jaume-plensa','sculptor','https://jaumeplensa.com/works-and-projects/public-space/the-crown-fountain-2004')],
+    hint:'Walk south from Cloud Gate to the two glass towers.',
+    fact:'Jaume Plensa turned Chicagoans into gargoyles. At the real fountain, a jet of water shoots from the mouth of each video portrait. Here the lights ripple in bands of colour across the glass bricks.',
+    center:[41.881716533,-87.623753244],secondCenter:[41.881256226,-87.6237378],
+    view:[41.881675434,-87.62386606],pitch:-.25,radius:3.4,height:16,clearance:0,
+    buildingFootprint:[6.64,4.52,.02498],inspectionDisks:[[0,0,3.5],[1.28,51.24,3.5]],
+    pavedArea:{source:'Crown Fountain · 3154126',basin:true,surfaceBuilt:true,
+      points:[[41.881795452,-87.623675419],[41.881184313,-87.62367011],
+        [41.881180361,-87.623825639],[41.881791409,-87.623836378]]},
+    pose:[[-17,9,-15],[.64,7.9,25.62],54]
+  },
   // Park District facility point. Estimated approach on Touhy Park grounds.
   'prairie-receptor':{
     survey:"Park District facility point. Estimated approach on Touhy Park grounds. Approach, orientation, pose and unmeasured dimensions estimated.",

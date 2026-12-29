@@ -1,16 +1,45 @@
+import {exteriorThresholds} from './submaps/mini.js';
 import {mapTrip} from './mapControls.js';
-import {floorIcons} from './submaps/icons.js';
-import {checkAccess,roomContains} from './submaps/access.js';
+import {floorIcons,markerKind} from './submaps/icons.js';
+import {checkAccessAsync,roomContains} from './submaps/access.js';
 
 import {floorDetails,directions,floorName,mapLabel,indoorTitle,isGenericHall} from './submaps/circulation.js';
 
-import {t} from './i18n.js';
+import {locale,t} from './i18n.js';
+
+// Visitor guidance without inferred coordinates. Only the visible floor owns the note.
+// https://www.nps.gov/wamo/planyourvisit/physical-mobility.htm
+// https://maps.stanford.edu/ada/building-ada.cfm?FACIL_ID=03-130
+// https://www.nps.gov/stli/planyourvisit/physical-mobility.htm
+// https://www.hoover.org/visit-us-hoover-tower
+const visitorNotes=new Map([
+ ['Q37311310/G',[
+  'Restroom entrances are outside, one on each side of the lodge.',
+  'Los baños tienen entradas exteriores, una a cada lado del edificio.']],
+ ['stanford-03-130/1',[
+  'Past the elevator on this floor is an accessible, single-user restroom for all genders.',
+  'En esta planta, después del ascensor, hay un baño individual accesible para todos los géneros.']],
+ ['stli-240411-gift-pavilion/1',[
+  'Accessible public restrooms and drinking fountains are inside the pavilion.',
+  'Dentro del pabellón hay baños públicos accesibles y fuentes de agua potable.']],
+ ...['1','14'].map(level=>['stanford-hoover-north/'+level,[
+  'Hoover Tower has no public restrooms.',
+  'La torre Hoover no tiene baños públicos.']])
+]);
+
 // Public plans are versioned independently of journeys. The pinned copy is
 // also the offline fallback while a server is waiting for a new version.
 export function indoorMap(body,site,yaw=0,pick,onTravel,onHeading){
  const {plans,x,z,id}=site,controller=new AbortController();
  let selected=id,picked=false,access;
- const registered=()=>access??=checkAccess(site);
+ let reviewTask,pickTicket=0
+ const registered=()=>access??=checkAccessAsync(site,controller.signal)
+ function reviewPlan(){
+  if(reviewTask)return reviewTask
+  // A static pose is never a source for a live destination.
+  const pose=site.reviewObstacles?.()
+  return reviewTask=pose?checkAccessAsync({...site,obstacles:pose},controller.signal):registered()
+ }
  const add=(parent,tag,text,cls)=>{
    const node=document.createElement(tag);
    if(text)node.textContent=text;
@@ -21,7 +50,12 @@ export function indoorMap(body,site,yaw=0,pick,onTravel,onHeading){
  const scoped=['usc-bovard','wallace-atrium'].includes(plans[0]?.building);
  if(scoped)panel.classList.add('floor-choices');
  const planOnly=t('floor.planOnly','Plan only');
- const reference=(floor,item)=>scoped&&(floor.planOnly||item?.planOnly);
+ const amenities={
+   restroom:t('floor.restroom','Restrooms'),accessibleRestroom:t('floor.accessibleWC','Accessible restroom'),
+   water:t('floor.water','Drinking fountain'),service:t('floor.service','Desk')
+ };
+ const practical=kind=>Object.hasOwn(amenities,kind)||['stairs','lift','elevator','exit','entrance','emergency'].includes(kind);
+ const reference=(floor,item)=>(scoped||!item||practical(markerKind(item)))&&(floor.planOnly||item?.planOnly);
  const named=(floor,item,name)=>reference(floor,item)?mapLabel(name)+' · '+planOnly:mapLabel(name);
  add(panel,'style',`
  .indoor-plan{display:grid;grid-template-columns:minmax(0,1fr) clamp(195px,25%,295px);width:100%;height:100%;min-height:0;color:var(--world-ink);font-family:var(--f-body);background:var(--world-surface)}
@@ -70,7 +104,11 @@ export function indoorMap(body,site,yaw=0,pick,onTravel,onHeading){
  .indoor-plan.floor-choices .diagram{grid-template-columns:minmax(0,1fr)}
  .indoor-plan.floor-choices nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr));align-content:start}
  .indoor-plan.floor-choices nav button{min-width:0;white-space:normal;overflow-wrap:anywhere}
- .indoor-plan.floor-choices [data-reference]{fill:#66577b;stroke:#fff;stroke-dasharray:.28 .18}
+ .indoor-plan .floor-tools{max-width:38rem;margin:auto}
+ .indoor-plan .floor-tools .visitor-note{margin:0 4px 10px;color:var(--world-ink);font:400 15px/1.4 var(--f-body);overflow-wrap:anywhere}
+ .indoor-plan .floor-tools summary{color:var(--world-ink);padding:10px 4px}
+ .indoor-plan .floor-tools summary::marker{color:#176566}
+ .indoor-plan [data-reference]{fill:#66577b;stroke:#fff;stroke-dasharray:.28 .18}
  `);
  panel.classList.add('compact')
  const main=add(panel,'div',null,'diagram'),nav=add(main,'nav');
@@ -109,19 +147,18 @@ export function indoorMap(body,site,yaw=0,pick,onTravel,onHeading){
   add(side,'h2',doe?(f.id==='1'?'Doe · Main Stacks A':f.id==='2'?'Doe · '+level(f):'Main Stacks · '+f.id):title);
   if(location.hash==='#dev'){
    const report=add(side,'details')
-   const summary=add(report,'summary','Check floor connections')
-   import('./submaps/liftReview.js').then(({reviewLifts})=>{
+   const summary=add(report,'summary','Checking floor connections…')
+   import('./submaps/liftReview.js').then(async({reviewLifts})=>{
     if(!report.isConnected)return
+    const review=await reviewPlan()
+    if(!review||!report.isConnected||controller.signal.aborted)return
     const {count,issues}=reviewLifts(site)
-    // Only the static Dev report can use an authored approach pose.
-    // Keep registered() on live obstacles for travel and landing checks.
-    const pose=site.reviewObstacles?.()
-    const review=pose?checkAccess({...site,obstacles:pose}):registered()
     issues.push(...(site.circulation?.issues||[]),...review.issues)
     for(const level of plans)for(const p of level.features||[]){
      if(p.kind==='stairs'&&(p.planOnly||!p.to?.length))issues.push(level.id+' · '+(p.name||p.id)+' · check stair landings')
     }
     summary.textContent=count+' lift markers · '+issues.length+' connection flags'
+    if(review.unchecked!=null)summary.textContent+=' · access review incomplete at '+review.unchecked
     for(const issue of issues)add(report,'p',issue)
     add(report,'p','Geometry review only. Walk each route both ways.')
    }).catch(()=>{summary.textContent='Connection review unavailable'})
@@ -136,11 +173,19 @@ export function indoorMap(body,site,yaw=0,pick,onTravel,onHeading){
    ring.setAttribute('visibility','hidden');
   }
   trip.querySelector('.atlas-cancel').onclick=clearPick;
-  function destination(btn,goal){
+  async function destination(btn,goal){
+   const ticket=++pickTicket
    trip.hidden=false;
    trip.querySelector('.atlas-destination').textContent=named(f,goal,goal.name);
    const mounted=plans.find(level=>level.id===f.id)
-   const travel=onTravel&&mounted&&!mounted.planOnly&&!goal.emergencyOnly&&!goal.planOnly&&!f.planOnly&&site.arrival?.(mounted,goal,registered())
+   let travel
+   if(onTravel&&mounted&&!mounted.planOnly&&!goal.emergencyOnly&&!goal.planOnly&&!f.planOnly&&site.arrival){
+    go.hidden=true;go.onclick=null;guide.hidden=false;guide.textContent=level(f)
+    let result
+    try{result=await registered()}catch(error){console.warn('Floor access unavailable',error)}
+    if(controller.signal.aborted||ticket!==pickTicket||trip.hidden||!panel.isConnected)return
+    if(result&&result.unchecked==null)travel=site.arrival(mounted,goal,result)
+   }
    go.hidden=!travel;
    go.textContent=t('floor.teleport','Teleport');
    const unavailable=t('floor.unavailable','No safe arrival yet');
@@ -176,8 +221,10 @@ export function indoorMap(body,site,yaw=0,pick,onTravel,onHeading){
    draw('path',{d,stroke:'#00786c','stroke-width':2,'vector-effect':'non-scaling-stroke','pointer-events':'none'});
   }
   for(const p of f.windows||[])draw('path',{d:'M'+(p.x-p.width/2)+' -1h'+p.width,stroke:'#329cc2','stroke-width':.73});
+  for(const [x,z,X,Z] of f.glazingLines||[])draw('path',{d:'M'+x+' '+z+'L'+X+' '+Z,stroke:'#329cc2','stroke-width':.5,'pointer-events':'none'});
   const size=Math.max(.45,Math.min(1.75,Math.max(w,d)*.045),w*.019);
-  const marks=floorDetails(f).features, pins=[];
+  const exits=exteriorThresholds(f);
+  const marks=floorDetails(f).features, pins=[],tools=[];
   if(note)note.hidden=![...marks,...rooms].some(p=>reference(f,p));
   let routes;
   if(marks.length){
@@ -186,23 +233,32 @@ export function indoorMap(body,site,yaw=0,pick,onTravel,onHeading){
    const kinds={specimen:t('art.specimen','Specimen'),exit:t('floor.exit','Exit'),restroom:t('floor.wc','Restroom'),stairs:t('floor.stairs','Stairs'),lift:t('floor.lift','Elevator'),art:t('floor.art','Art'),service:t('floor.service','Desk'),studio:t('floor.studio','Workshop')};
    Object.assign(kinds,{exit:t('floor.exit','Exit'),emergency:t('floor.emergency','Emergency exit'),restroom:t('floor.restroom','Restrooms'),water:t('floor.water','Drinking fountain'),computer:t('floor.computer','Public computers'),printer:t('floor.printer','Print station'),scanner:t('floor.scanner','Book scanner')});
    Object.assign(kinds,{entrance:t('floor.entry','Entrance'),shop:t('floor.shop','Shop'),elevator:t('floor.lift','Elevator')});
-   const symbols={entrance:'↪',lift:'⇅',elevator:'⇅',exit:'➜',emergency:'!',restroom:'WC',water:'W',computer:'PC',printer:'P',scanner:'S'};
+   Object.assign(kinds,amenities);
+   const symbols={accessibleRestroom:'♿ WC',entrance:'↪',lift:'⇅',elevator:'⇅',exit:'➜',emergency:'!',restroom:'WC',water:'W',computer:'PC',printer:'P',scanner:'S'};
    for(const p of marks){
-    const icon=symbols[p.kind]||{stairs:'↗',lift:'↕',art:'◆',service:'i',studio:'✦'}[p.kind]||'●';
-    const color={entrance:'#176747',elevator:'#66538e',exit:'#176747',emergency:'#993d31',restroom:'#345878',water:'#145f89',computer:'#775520',printer:'#475461',scanner:'#475461',stairs:'#17625e',lift:'#66538e',art:'#a74a23',service:'#1c527d',specimen:'#714c29',studio:'#73501d'}[p.kind];
-    const detail=mapLabel((kinds[p.kind]||p.kind)+(p.name?' · '+p.name:''));
+    const marker=markerKind(p);
+    const icon=symbols[marker]||{stairs:'↗',lift:'↕',art:'◆',service:'i',studio:'✦'}[marker]||'●';
+    const color={entrance:'#176747',elevator:'#66538e',exit:'#176747',emergency:'#993d31',accessibleRestroom:'#345878',restroom:'#345878',water:'#145f89',computer:'#775520',printer:'#475461',scanner:'#475461',stairs:'#17625e',lift:'#66538e',art:'#a74a23',service:'#1c527d',specimen:'#714c29',studio:'#73501d'}[marker];
+    const kind=kinds[marker]||marker;
+    const rest=marker==='restroom'&&p.name?.toLowerCase().includes(t('floor.wc','Restroom').toLowerCase());
+    const label=p.name?(rest||p.name.toLowerCase().includes(kind.toLowerCase())?p.name:kind+' · '+p.name):kind;
+    const detail=mapLabel(label);
     const link=(p.to||[]).map(k=>plans.find(a=>a.id===k)).filter(Boolean);
     const info=reference(f,p)?named(f,p,detail):detail+(link.length?' → '+directions(f,p,plans):'');
-    const r=symbols[p.kind]?size*.98:size*1.12;
+    const r=symbols[marker]?size*.98:size*1.12;
     const pin=draw('rect',{x:p.x-r,y:p.z-r,width:r*2,height:r*2,rx:r*.38,fill:color||'#244864',stroke:'white','stroke-width':.22});
     if(reference(f,p))pin.setAttribute('data-reference','');
-    const glyph=floorIcons[p.kind]?draw('path',{d:floorIcons[p.kind],transform:'translate('+p.x+' '+p.z+') scale('+r/9+')',fill:'none',stroke:'white','stroke-width':1.45,'stroke-linecap':'round','stroke-linejoin':'round'}):draw('text',{x:p.x,y:p.z,'dominant-baseline':'central','text-anchor':'middle','font-size':r*(icon.length>1?.95:1.44),'font-weight':800,fill:'white'},icon);
-    const btn=add(routes,'button');btn.type='button';btn.dataset.kind=p.kind;
+    const glyph=floorIcons[marker]?draw('path',{d:floorIcons[marker],transform:'translate('+p.x+' '+p.z+') scale('+r/9+')',fill:'none',stroke:'white','stroke-width':1.45,'stroke-linecap':'round','stroke-linejoin':'round'}):draw('text',{x:p.x,y:p.z,'dominant-baseline':'central','text-anchor':'middle','font-size':r*(icon.length>1?.95:1.44),'font-weight':800,fill:'white'},icon);
+    // Retain the keyboard/touch target and named action under the sill.
+    if(exits.some(e=>e.f===p)){
+      pin.setAttribute('fill','transparent');pin.setAttribute('stroke','none');
+      glyph.setAttribute('display','none');
+    }
+    const btn=add(routes,'button');btn.type='button';btn.dataset.kind=marker;
     const key=add(btn,'b',icon);key.style.color=color||'#244864';
-    const kind=kinds[p.kind]||p.kind;
-    const label=p.name?(p.name.toLowerCase().includes(kind.toLowerCase())?p.name:kind+' · '+p.name):kind;
-    add(btn,'span',named(f,p,label));
+    add(btn,'span',named(f,p,label)+(link.length&&link.length<=3&&!reference(f,p)?' → '+directions(f,p,plans):''));
     btn.title=info;btn.setAttribute('aria-label',info);
+    if(practical(marker))tools.push(btn);
     const open=()=>{
      highlight(btn,p.x,p.z);
      destination(btn,{...p,name:label});
@@ -286,6 +342,21 @@ export function indoorMap(body,site,yaw=0,pick,onTravel,onHeading){
   for(const {r} of small)caption(r.name,(r.labelAt?.[0]??r.x+r.w/2),(r.labelAt?.[1]??r.z+r.d/2));
   for(const p of marks)if(['shop','store','art','specimen','entrance','exit'].includes(p.kind))caption(p.name,p.x,p.z);
   for(const marker of pins)svg.append(marker);
+  // Compact maps hide the full directory. Reuse the original controls
+  // so crowded pins remain selectable without enlarging their hit areas.
+  const guidance=visitorNotes.get(f.building+'/'+f.id);
+  if(tools.length||guidance){
+   const drawer=add(side,'details',null,'floor-tools');
+   const summary=add(drawer,'summary',t('floor.facilities','Amenities & connections')+(tools.length?' ('+tools.length+')':''));
+   if(guidance)add(drawer,'p',guidance[/^es(?:-|$)/i.test(locale)?1:0],'visitor-note');
+   drawer.append(...tools);
+   drawer.addEventListener('click',e=>{
+    if(!e.target.closest('button'))return;
+    drawer.open=false;
+    summary.focus({preventScroll:true});
+    side.scrollTop=0;
+   });
+  }
   const directory=add(side,'div',null,'map-directory');
   if(routes&&(doe||marks.length>8)){
    // Keep all destinations searchable and all icons clickable. Long
@@ -334,6 +405,14 @@ export function indoorMap(body,site,yaw=0,pick,onTravel,onHeading){
    highlight(item?.btn,px,pz,regions[j]);
    destination(item?.btn,{...r,x:px,z:pz,name:r.name||site.name,point:true});
   };
+  for(const e of exits){
+   const len=Math.hypot(e.w,e.d);
+   const half=Math.max(size*.95,Math.min(len/2,size*1.6));
+   const dx=e.w*half/len,dz=e.d*half/len;
+   const d='M'+(e.x-dx)+' '+(e.z-dz)+'l'+2*dx+' '+2*dz;
+   for(const [stroke,width] of [['#382c19',.98],['#ffda35',.59]])
+    draw('path',{d,stroke,'stroke-width':width*size,'pointer-events':'none'});
+  }
   if(target)actions.get(target)?.();
   if(here){
    const angle=-(yaw+Math.PI+(site.planAngle||0));
@@ -435,6 +514,22 @@ export function indoorMap(body,site,yaw=0,pick,onTravel,onHeading){
      const up=[...to].some(k=>order.get(k)<order.get(f.id));
      const down=[...to].some(k=>order.get(k)>order.get(f.id));
      link.append(up&&down?'↕':up?'↑':'↓');
+    }
+    // One indicator per explicit facility type. Prefer the mounted
+    // marker when both mounted and plan-only points exist on a level.
+    const present=new Map();
+    for(const p of features){
+     const kind=markerKind(p);
+     if(!Object.hasOwn(amenities,kind)||!Number.isFinite(p.x)||!Number.isFinite(p.z))continue;
+     present.set(kind,(present.get(kind)??true)&&!!(f.planOnly||p.planOnly));
+    }
+    for(const [kind,planned] of present){
+     const badge=add(label,'span',null,'level-link');
+     badge.title=amenities[kind]+(planned?' · '+planOnly:'');
+     badge.setAttribute('role','img');badge.setAttribute('aria-label',badge.title);
+     if(planned)badge.dataset.plan='';
+     const icon=part(badge,'svg',{viewBox:'-9 -9 18 18','aria-hidden':true});
+     part(icon,'path',{d:floorIcons[kind],stroke:'currentColor','stroke-width':1.6,fill:'none','stroke-linejoin':'round'});
     }
    }
    list.querySelector('[aria-current]')?.scrollIntoView({block:'nearest'});

@@ -208,7 +208,12 @@ export function mclaughlin(b,{ring,i,sign,ground,box,tri,signs,glazedBay,light})
   if(pair){
     // Render once with the campus, even outside the lobby preview radius.
     publicRooms(base,pair.opening.w/2,(v,y,z,w,h,d,t)=>
-      slab(-v,base+y,w,h,t,-z,d),()=>{},light);
+      slab(-v,base+y,w,h,t,-z,d),()=>{},light,(v,y,z,w,h)=>{
+        // Interior glazing uses the district glass batch, never the
+        // exterior pane() helper whose holes belong to the east skin.
+        const [px,py,pz]=pt(-v,base+y,-z);
+        glazedBay?.(px,py,pz,-nz,nx,w,h,0);
+      });
   }
   for(let k=0;k<24;k++){
     const edge=(n,r,p)=>pt(r*Math.cos(n*Math.PI/12),apex-1.98+r*Math.sin(n*Math.PI/12),p);
@@ -216,8 +221,24 @@ export function mclaughlin(b,{ring,i,sign,ground,box,tri,signs,glazedBay,light})
     tri(a,b,c,cream);tri(a,c,d,cream);tri(d,c,pt(0,apex-1.98,.41),stone);
   }
   for(const s of [-1,1]){
-    const a=pt(0,apex,.49),b=pt(s*6.85,apex-2.38,.49);
+    // The attic block ends at 5.175 m but the raking cornice runs to
+    // 6.85 m. Close each projecting cheek and the underside of the
+    // rake without spanning the survey roof or covering the roundel.
+    const inner=5.175,outer=6.85;
+    const corner=(d,p)=>pt(s*d,apex-d*2.38/outer,p);
+    const heel=(d,p)=>pt(s*d,top,p);
+    function face(a,b,c,d){
+      if(s>0){tri(a,b,c,stone);tri(a,c,d,stone)}
+      else{tri(a,c,b,stone);tri(a,d,c,stone)}
+    }
+    face(heel(inner,.295),heel(outer,.295),corner(outer,.295),corner(inner,.295));
+    face(heel(outer,.295),heel(outer,0),corner(outer,0),corner(outer,.295));
+    face(corner(inner,.295),corner(outer,.295),corner(outer,0),corner(inner,0));
+    const a=pt(0,apex,.49),b=pt(s*outer,apex-2.38,.49);
     const c=pt(s*6.85,apex-2.64,.49),d=pt(0,apex-.26,.49);
+    face(a,b,corner(outer,.295),corner(0,.295));
+    face(c,d,pt(0,apex-.26,.295),pt(s*outer,apex-2.64,.295));
+    face(b,c,pt(s*outer,apex-2.64,.295),corner(outer,.295));
     if(s>0){tri(a,d,c,cream);tri(a,c,b,cream)}
     else{tri(a,b,c,cream);tri(a,c,d,cream)}
   }
@@ -242,7 +263,7 @@ export function mclaughlin(b,{ring,i,sign,ground,box,tri,signs,glazedBay,light})
 // estimates. O'Brien owns the lift. No implied through-route to that hall.
 // https://its.berkeley.edu/node/4655 (412, tables and one-sided stacks)
 const sheets='https://digicoll.lib.berkeley.edu/nanna/record/265180/files/berkeley_space_plan_v2_1.pdf?registerDownload=1&version=1&withMetadata=0&withWatermark=0';
-export function publicRooms(landing,clear,box,stop,light){
+export function publicRooms(landing,clear,box,stop,light,glass=()=>{}){
   const rise=(15.44-landing)/2,plans=[],turns=[],seats=[];
   const stone=0xe5ddcd,oak=0x976842,iron=0x364246;
   function barrier(x,y,z,w,h,d,c=stone){
@@ -259,7 +280,7 @@ export function publicRooms(landing,clear,box,stop,light){
   for(let n=0;n<=2;n++){
     const id=String(n+2),y=n*rise,H=n===2?3.58:rise-.18;
     const rooms=[],doors=[],features=[],furniture=[];
-    plans.push({id,building:'campus-slot-55',floorLabel:'F'+id,revision:6,y,
+    plans.push({id,building:'campus-slot-55',floorLabel:'F'+id,revision:7,y,
       estimated:true,excerpt:true,trainingEligible:false,source:sheets+'#page='+(n?51:50),
       rooms,doors,features,furniture});
     function room(key,name,l,a,r,b,kind='hall'){
@@ -434,8 +455,33 @@ export function publicRooms(landing,clear,box,stop,light){
       // Keep the full two metres clear between the oak returns. Seat
       // each jamb on the wall side of the opening, including its contact.
       doors.push([-3.65,z,0,2]);
-      barrier(-3.65,y+2.48,z,.15,H-2.48,2,stone);
-      for(const s of [-1,1])barrier(-3.65,y,z+s*1.04,.19,2.48,.08,oak);
+      // Space Plan I 5.3, PDF p.49, describes glazed hall transoms.
+      // Keep the two-metre opening free below its fixed head rail.
+      const sill=2.48,head=3.16,rail=.08;
+      barrier(-3.65,y+head,z,.15,H-head,2,stone);
+      for(const s of [-1,1])barrier(-3.65,y,z+s*1.04,.19,head,.08,oak);
+      for(const h of [sill,head-rail])barrier(-3.65,y+h,z,.18,rail,2,oak);
+      const clearH=head-sill-2*rail;
+      glass(-3.65,y+(sill+head)/2,z,2,clearH);
+      stop(-3.65,y+sill+rail,z,.04,clearH,2);
+      box(-3.65,y+(sill+head)/2,z,.058,clearH,.048,iron);
+      // Flush threshold and alternating joints across the oak casing.
+      box(-3.65,y+.003,z,.21,.006,2,oak);
+      for(const side of [-1,1])for(let k=1;k<5;k++)
+        box(-3.65,y+k*.48,z+side*1.04,.194,.012,.08,0x70472f);
+      // Show the library leaves parked inside 412. Their open position
+      // clears the corridor and the mapped two-metre passage. The
+      // moving exterior pair remains mounted by the campus entrance.
+      for(const side of [-1,1]){
+        const edge=z+side*1.05,x=-3.055;
+        furniture.push([x,edge,1,.10]);
+        stop(x,y,edge,1,2.46,.10);
+        box(x,y+1.24,edge,1,2.44,.056,oak);
+        for(const face of [-1,1]){
+          box(x,y+1.34,edge+face*.03,.79,1.96,.012,0x815536);
+          box(x+.39,y+1.02,edge+face*.04,.043,.24,.02,0xb8975d);
+        }
+      }
       from=z+1;
     }
     wall(-3.65,from,-3.65,38.1);

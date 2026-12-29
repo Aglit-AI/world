@@ -9,7 +9,7 @@ import * as T from 'three';
 import {buildCirculation} from '../submaps/buildCirculation.js';
 import {installLifts} from './libraryLifts.js';
 import {atrium} from './campusVisitFit.js';
-import {axis,mouth,clear,lift,ids,rise,stairs} from './koshlandPlan.js';
+import {axis,mouth,clear,lift,ids,rise,stairs,publicPCs,carrels,stationZ,groupBays,groupFront,groupClear} from './koshlandPlan.js';
 const cream=0xe4dfcf,bronze=0x504844,oak=0x965236,steel=0x657579,rail=0x3a4446;
 const paper=0xf4ead3,green=0x33534d;
 const tones=[0x8a3530,0xc89449,0x47787d,0x415065,0x5a6246,0xbdaf89,0x633846];
@@ -135,18 +135,31 @@ export function installKoshland(group,plans,barrier,Y,seats){
   if(i===1){
    for(const z of [25.5,42.4])wall(-59.15,y,z,7.7,rise,.12);
    wall(-60.4,y,22.75,.12,rise,5.5);
-   wall(-61.7,y,44.7,2.6,rise,.12);
-   for(const [z,d,gate] of [[42.4,2.3,43.87],[44.7,3.2,45.55]]){
-    for(const [a,b] of [[z,gate-.6],[gate+.6,z+d]])wall(-60.4,y,(a+b)/2,.12,rise,b-a);
-    box(-60.4,y+2.91,gate,.12,.94,1.2,cream);
-    plaque('GROUP STUDY',-60.326,y+2.65,gate,Math.PI/2,1.14);
-    wall(-62.56,y,z+d/2,.72,.75,1.15,oak);
-    box(-62.56,y+.756,z+d/2,.76,.045,1.19,paper);
-    studyChair(-62.36,y,z+d/2+.84);
+   // Two four-place rooms. The only access is through the clear centre
+   // of each glazed front, never through the common partition.
+   const head=rise-.15;
+   wall((-63+groupFront)/2,y,45.15,groupFront+63,head,.12);
+   for(const z of groupBays){
+    const edge=groupClear/2,depth=1.315-edge;
+    for(const side of [-1,1]){
+     const v=z+side*(edge+depth/2);
+     wall(groupFront,y,v,.12,.67,depth,oak);
+     glass(groupFront,y+.71,v,.05,1.64,depth);
+     box(groupFront,y+1.51,z+side*(edge+.035),.13,1.7,.065,steel);
+    }
+    wall(groupFront,y+2.4,z,.12,head-2.4,2.63);
+    plaque('GROUP STUDY',groupFront+.076,y+2.7,z,Math.PI/2,1.52);
+    box(-62.88,y+1.5,z,.04,1.04,1.94,paper);
+    stop(-61.36,y,z,1.84,.76,.84);
+    box(-61.36,y+.725,z,1.84,.07,.84,oak);
+    for(const s of [-1,1]){
+     box(-61.36+s*.77,y+.345,z,.06,.69,.69,steel);
+     for(const side of [-1,1])studyChair(-61.36+s*.48,y,z+side*.8,side);
+    }
    }
-   for(const z of [22.75,45.2]){
-    wall(-57.42,y,z,2.8,.74,.96,oak);
-    for(const sign of [-1,1])studyChair(-57.42+sign*.8,y,z+.85);
+   for(const [x,z] of [[-57.42,22.75],[-56.76,45.2]]){
+    wall(x,y,z,2.8,.74,.96,oak);
+    for(const sign of [-1,1])studyChair(x+sign*.8,y,z+.85);
    }
   }
   if(i){
@@ -225,11 +238,11 @@ export function installKoshland(group,plans,barrier,Y,seats){
   }
   plaque(title,x+r*.64+.232,base+2.68,z,Math.PI/2,r*1.34);
  }
- function monitor(x,y,z){
+ function monitor(x,y,z,dir=1){
   box(x,y+.19,z,.11,.36,.09,steel);
   box(x,y+.4,z,.076,.39,.64,rail);
-  box(x+.043,y+.4,z,.015,.338,.58,0x689da8);
-  box(x+.24,y+.016,z,.16,.026,.45,rail);
+  box(x+dir*.043,y+.4,z,.015,.338,.58,0x689da8);
+  box(x+dir*.24,y+.016,z,.16,.026,.45,rail);
  }
  desk(-27,axis,2.43,'CIRCULATION   &   RESERVES');
  desk(-27,40.6,1.41,'REFERENCE');
@@ -275,6 +288,33 @@ export function installKoshland(group,plans,barrier,Y,seats){
    }
   }
  }
+ // Device faces and chair records use opposite signs because this child
+ // rotates through pi before registering seats in gallery space.
+ function stationRow(row,dir){
+  const {x,z,count,pitch}=row,run=count*pitch;
+  stop(x,base,z,.76,.76,run);
+  box(x,base+.725,z,.76,.07,run,paper);
+  for(let i=0;i<=count;i++){
+   const v=z+(i-count/2)*pitch;
+   box(x,base+.345,v,.68,.69,.052,oak);
+   if(row===carrels)wall(x,base+.76,v,.74,.55,.045,oak);
+   if(i===count)break;
+   const a=x+dir*.8,b=stationZ(row,i);
+   if(row===publicPCs)monitor(x,base+.76,b,dir);
+   else{
+    box(x-.32,base+1.05,b,.06,.58,pitch-.05,oak);
+    box(x-.21,base+1.34,b,.28,.05,pitch-.05,oak);
+    box(x-.16,base+1.30,b,.1,.025,1.12,0xffedc7,'strip');
+   }
+   stop(a,base,b,.44,.44,.46);
+   box(a,base+.19,b,.25,.38,.29,steel);
+   box(a,base+.4,b,.44,.08,.46,green);
+   box(a+dir*.19,base+.66,b,.055,.46,.46,oak);
+   seats.push({x:atrium.opening-a,y:base,z:axis-b,yaw:dir*Math.PI/2,width:.46,height:.44});
+  }
+ }
+ stationRow(publicPCs,-1);
+ stationRow(carrels,1);
  table(-31.7,50.55,true);table(-27.8,50.55,true);
  // Close-set compact units with a crank and two runners per carriage.
  for(const z of [26.8,27.47,28.14,28.81]){
@@ -299,6 +339,16 @@ export function installKoshland(group,plans,barrier,Y,seats){
   wall(-42.8,base,axis+s*1.36,.89,1.14,1.34,steel);
   box(-42.75,base+1.19,axis+s*1.36,.98,.12,1.36,paper);
   box(-42.32,base+.82,axis+s*1.36,.11,.17,.84,rail);
+  // Public print room. Retain the central approach to both copiers.
+  const bench=axis+s*2.54;
+  stop(-39.68,base,bench,1.9,.76,.82);
+  box(-39.68,base+.72,bench,1.9,.08,.82,oak);
+  for(const side of [-1,1]){
+   box(-39.68+.83*side,base+.34,bench,.07,.68,.7,steel);
+   box(-39.68+.46*side,base+.83,bench,.71,.14,.54,rail);
+   box(-39.68+.46*side,base+.92,bench,.68,.04,.52,paper);
+   box(-39.68+.46*side,base+.85,bench-s*.275,.23,.065,.02,0x61838a);
+  }
  }
  wall(-44,base,axis,.16,3.5,6.16);
  plaque('PRINT   &   SCAN',-43.9,base+2.38,axis,Math.PI/2,2.83);
@@ -395,7 +445,7 @@ function finish(root,batches){
   const mesh=new T.InstancedMesh(geometry,mat,items.length);
   items.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,new T.Color(color))});
   mesh.name='Koshland · '+kind;
-  mesh.userData={glass,lightSource:lit,estimated:true,detailTier:1,component:'koshland/'+kind,revision:15};
+  mesh.userData={glass,lightSource:lit,estimated:true,detailTier:1,component:'koshland/'+kind,revision:16};
   root.add(mesh);
  }
 }

@@ -75,7 +75,7 @@ function visit(cx,cz,r,bridge,connect){
   const cafe=8.55,turn=4.65,north=-10.85,deckEnd=east,flat=patio+7.25
   const door={id:id+'-patio',x:cx+patio,z:cz+entry,length:2.66,normal:Math.PI/2,primary:true}
   const rooms=[],doors=[],features=[],footprints=[],obstacles=[],pieces=[],hits=[],panes=[],seats=[],lamps=[],leaves=[]
-  const plan={id:'2',building:id,revision:3,floorLabel:'2',partial:true,estimated:true,y:0,
+  const plan={id:'2',building:id,revision:4,floorLabel:'2',partial:true,estimated:true,y:0,
     rooms,doors,features,footprints,obstacles,windows:[],furniture:[],
     source:'https://ioa.ucla.edu/sites/default/files/media/assets/Program%20with%20Abstracts%20-%208th%20Graduate%20Archaeology%20Research%20Conference.pdf#page=7'}
   const plans=[plan]
@@ -113,6 +113,10 @@ function visit(cx,cz,r,bridge,connect){
     if(!kind)return
     hits.push(p)
     if(kind==='partition'||kind==='furniture')footprint(x,z,w,d,kind,y-h/2,h)
+  }
+  function contact(x,z,w,d,low,high,kind){
+    hits.push({x,z,w,d,y:(low+high)/2,h:high-low})
+    if(kind!=='outside')footprint(x,z,w,d,kind,low,high-low)
   }
   const wall=(x,z,w,d,h=4.5,color=cream)=>add(x,z,h/2,w,h,d,color,'partition')
   const furnishing=(x,z,w,d,h,color)=>add(x,z,h/2,w,h,d,color,'furniture')
@@ -176,8 +180,16 @@ function visit(cx,cz,r,bridge,connect){
     wall(x,south,pitch-1.4,.32,.86,brick)
     add(x,south,4.01,pitch-1.4,.98,.32,brick,'lintel')
     for(const k of sides)wall(x+k*(pitch/2-.35),south,.7,.32,4.5,brick)
-    add(x,south,2.19,pitch-1.4,2.66,.035,'glass','partition')
-    plan.windows.push([x,south,pitch-1.4,0])
+    // Four lights between the actual mullions. Include the projecting
+    // sill in the physical and mapped section, not an offset window icon.
+    for(let j=0;j<4;j++){
+      const step=(pitch-1.4)/4,l=x+(j-2)*step+(j%2?.03:.06)
+      const u=x+(j-1)*step-(j%2?.06:.03)
+      for(const [a,b] of [[.90,2.76],[2.88,3.48]])
+        add((l+u)/2,south,(a+b)/2,u-l,b-a,.035,'glass')
+    }
+    contact(x,south,pitch-1.4,.21,.86,3.52,'partition')
+    contact(x,south,pitch-1.27,.44,.78,.90,'partition')
     for(let j=-2;j<=2;j++)add(x+j*(pitch-1.4)/4,south,2.19,j%2?.06:.12,2.66,.21,cream)
     for(const y of [.84,2.82,3.54])add(x,south,y,pitch-1.27,.12,.44,cream)
   }
@@ -199,10 +211,21 @@ function visit(cx,cz,r,bridge,connect){
       add(x,-8.56,1.225+.10*n,.117,.022,.117,iron)
     }
   }
-  for(let n=0;n<20;n++)add(14.25+n*.5,-8.41,.56,.43,.76,.045,'#825238')
+  // ASUCLA describes decorated wood panels. Repeat the inset and
+  // rail profile on the lobby side of the actual coffeehouse entry.
+  const panels=[]
+  for(let n=0;n<20;n++)panels.push([14.25+n*.5,-8.43,.56,.43,.76,false])
+  for(const [a,b] of [[lo+.24,-1.72],[.82,south-.22]]){
+    const count=Math.floor((b-a)/.55),step=(b-a)/count
+    for(let i=0;i<count;i++)panels.push([cafe-.115,a+(i+.5)*step,.74,step-.045,1.16,true])
+    contact(cafe-.1375,(a+b)/2,.045,b-a,.16,1.32,'partition')
+  }
+  contact(19,-8.4075,10,.045,0,1.04,'furniture')
   for(const x of [16,20,23]){
-    add(x,-8.94,1.46,1.1,.64,.59,iron)
-    add(x,-8.63,1.47,.93,.3,.06,stone)
+    // Leave the mapped service point at x20 clear for handoff.
+    const machine=x===20?19:x
+    add(machine,-8.94,1.46,1.1,.64,.59,iron)
+    add(machine,-8.63,1.47,.93,.3,.06,stone)
     add(x,north+.2,2.65,2.9,1.03,.12,oak)
     add(x,north+.28,2.65,2.7,.89,.055,'#293432')
     for(let j=0;j<4;j++)add(x,north+.32,2.9-j*.17,1.7+.15*(j%2),.025,.02,cream)
@@ -218,13 +241,16 @@ function visit(cx,cz,r,bridge,connect){
     // Thin tops and a trestle instead of a floor-to-top block. The
     // tabletop and bench seats define their own collision envelopes.
     const halfDepth=out ? .34:.39,offset=out?1.60:1.74
-    add(x,z,.785,1.30,.07,2*halfDepth,out?cream:'#bc8d61',kind)
+    // Carry each footprint down past the walking probe at .45.
+    add(x,z,.785,1.30,.07,2*halfDepth,out?cream:'#bc8d61')
+    contact(x,z,1.30,2*halfDepth,0,.82,kind)
     for(const side of sides){
       add(x+.46*side,z,.395,.075,.71,.44,iron)
       add(x+.46*side,z,.02,.30,.04,.54,iron)
       const a=z+side*offset
       for(const k of sides)add(x+.53*k,a,.23,.07,.46,.37,iron)
-      add(x,a,.49,1.45,.06,.46,out?iron:oak,kind)
+      add(x,a,.49,1.45,.06,.46,out?iron:oak)
+      contact(x,a,1.45,.46,0,.52,kind)
       seats.push({x,z:a,side,out,reach:offset-halfDepth})
     }
   }
@@ -266,15 +292,31 @@ function visit(cx,cz,r,bridge,connect){
     if(p.group){p.group.position.set(x,0,z);p.group.rotation.y=yaw}
     if(p.hit)Object.assign(p.hit,{x:origin.x+cx+x,z:origin.z+cz+z,c:Math.cos(yaw),s:Math.sin(yaw)})
   }
+  function clearance(p,t,x,z,r){
+    const [a,b,yaw]=pose(p,t),c=Math.cos(yaw),s=Math.sin(yaw)
+    const u=Math.abs((x-a)*c-(z-b)*s)-.045
+    const v=Math.abs((z-b)*c+(x-a)*s)-half
+    return Math.hypot(Math.max(0,u),Math.max(0,v))-r
+  }
+  // Bound every frame corner over the interval, including reversals.
+  function clearSweep(p,x,z,r,a,b,n=8){
+    const t=(a+b)/2,d=clearance(p,t,x,z,r)
+    if(d<=.001)return false
+    if(d>.001+Math.hypot(1.08,.045)*Math.abs(b-a)/2)return true
+    return n>0&&clearSweep(p,x,z,r,a,t,n-1)&&clearSweep(p,x,z,r,t,b,n-1)
+  }
   function move(){
     const player=G.player?.pos
     if(!origin||!player)return
     const now=performance.now(),step=Math.min(.1,(now-last)/1000)*4
     last=now
     for(const p of leaves){
-      const near=Math.abs(player.x-origin.x-cx-p.x)<3.45&&Math.abs(player.z-origin.z-cz-p.z)<2.1&&
-        Math.abs(player.y-origin.y-level)<2.9
-      p.angle=Math.min(Math.PI/2,Math.max(0,p.angle+(near?step:-step)))
+      const x=player.x-origin.x-cx,z=player.z-origin.z-cz,y=player.y-origin.y-level
+      const present=y<2.66&&y> -1.8
+      const near=present&&Math.abs(x-p.x)<3.45&&Math.abs(z-p.z)<2.1
+      const goal=Math.min(Math.PI/2,Math.max(0,p.angle+(near?step:-step)))
+      if(goal===p.angle||present&&!clearSweep(p,x,z,G.player.shape?.r??.4,p.angle,goal))continue
+      p.angle=goal
       sync(p)
     }
   }
@@ -346,6 +388,11 @@ function visit(cx,cz,r,bridge,connect){
       store.add(solid(ox+(patio+deckEnd)/2,oz+south+5.5,(deckEnd-patio)/2,5.5,0,-Infinity,y,'roof',
         {sampleTop:(x,z)=>origin.y+patioHeight(x-ox,z-oz)}))
       for(const p of leaves){
+        const pos=G.player?.pos
+        if(pos&&pos.y-y<2.66&&pos.y-y> -1.8){
+          const gap=t=>clearance(p,t,pos.x-ox,pos.z-oz,G.player.shape?.r??.4)
+          if(gap(p.angle)<0)p.angle=gap(0)>gap(Math.PI/2)?0:Math.PI/2
+        }
         const [x,z,yaw]=pose(p,p.angle)
         p.hit=store.add(solid(ox+x,oz+z,.045,half,yaw,y,y+2.66,'smooth',{noGrip:true,sweepRadius:1.8}))
         sync(p)
@@ -404,6 +451,27 @@ function visit(cx,cz,r,bridge,connect){
       bondMap.colorSpace=T.SRGBColorSpace
       bondMap.wrapS=bondMap.wrapT=T.RepeatWrapping
       bondMap.repeat.set(7,5)
+      const board=document.createElement('canvas')
+      board.width=128;board.height=256
+      const ctx=board.getContext('2d')
+      ctx.fillStyle='#834c30';ctx.fillRect(0,0,128,256)
+      for(let i=0;i<80;i++){
+        ctx.strokeStyle=i%3?'#4a221c40':'#eda76154'
+        ctx.beginPath()
+        for(let j=0;j<=256;j+=4)
+          ctx.lineTo(i*1.7+3*Math.sin(i*.27+j*.036)+Math.sin(i*2+j*.1),j)
+        ctx.stroke()
+      }
+      for(const [m,c] of [[2,'#522c20'],[9,'#c48a57'],[13,'#613622'],[18,'#a26940']]){
+        ctx.strokeStyle=c;ctx.lineWidth=3;ctx.strokeRect(m,m,128-2*m,256-2*m)
+      }
+      const grain=new T.CanvasTexture(board)
+      grain.colorSpace=T.SRGBColorSpace
+      const wood=new T.MeshStandardMaterial({map:grain,roughness:.63})
+      for(const [x,z,h,w,d,side] of panels){
+        const panel=mesh(root,x-(side?.0225:0),h,z+(side?0:.0225),w,d,.045,wood)
+        if(side)panel.rotation.y=-Math.PI/2
+      }
       const brickwork=new T.MeshStandardMaterial({map:bondMap,roughness:.92})
       mesh(root,19,2.25,north+.203,12,4.49,.006,brickwork)
       const tints=[0x397b9a,0xc18d35,0x99443c].map(color=>
@@ -416,7 +484,7 @@ function visit(cx,cz,r,bridge,connect){
         retire()
         for(const p of leaves)if(p.group?.parent===root)p.group=null
         for(const child of root.children)if(child.isLight)child.dispose?.()
-        bondMap.dispose()
+        bondMap.dispose();grain.dispose();wood.dispose()
         for(const m of [brickwork,glass,frame,...tints])m.dispose()
       })
       function mesh(group,x,y,z,w,h,d,mat){

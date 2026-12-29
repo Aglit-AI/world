@@ -1,0 +1,427 @@
+// Q5363328 • 秋葉原ラジオ会館 • OFM 20261220_080001_pt way 47127856
+// https://akihabara-radiokaikan.co.jp/floor-guide/?f=1 (north down)
+// https://wc.m47.jp/data-11838.html 2F, https://suberidome2.blog.fc2.com/blog-entry-940.html
+// Open hours, event setup. Fit to directory, not a survey. Furniture, section,
+// pace, portal travel and fixture dimensions estimated. Separate B1 not implied.
+import {handmade} from '../handmade.js'
+import {bindVisitSlab} from '../terrain.js'
+import {installLifts} from '../libraryLifts.js'
+import {G} from '../../core.js'
+import {addBench} from '../../benches.js'
+const id='q5363328',name='秋葉原ラジオ会館 · Radio Kaikan'
+export function apply(data,frame,key,i,j){
+  if(i!==14553||j!==6450)return
+  const marks=[[749,2924],[700,2923],[699,3024],[748,3025]].map(([x,z])=>
+    [(i-frame.ox+x/4096)*frame.span,(j-frame.oz+z/4096)*frame.span])
+  let host
+  for(const cell of data.cells.values())for(const h of cell.houses){
+    const r=h.rim[0]
+    if(r.length!==4)continue
+    const ix=marks.map(([x,z])=>r.findIndex(([u,v])=>Math.hypot(u-x,v-z)<.26))
+    if(ix.includes(-1))continue
+    if(host||h.rim.length!==1||h.part||h.profile||h.lift||h.authored||h.campusArt||h.model||h.protected||h.edited||h.tiered)return
+    const [a,b]=ix
+    if(Math.abs(a-b)===2)return
+    host=[h,r[a],r[b],(a+1)%4===b?a:b]
+  }
+  if(!host)return
+  const [h,A,B,e]=host
+  const W=Math.hypot(B[0]-A[0],B[1]-A[1])
+  if(W<23||W>24.6)return
+  const art=visit(A,B,e,W)
+  Object.assign(h,handmade,{name,anchor:art.door,campusArt:art,levels:10,height:37,
+    pitched:false,shape:'flat',unknown:false,colour:'#dadbd8'})
+}
+function visit([X,Z],[U,V],edge,W){
+  // x north, z east. Both lift normals are +z. The street opening faces +x.
+  const s=(X-U)/W,c=(Z-V)/W,yaw=Math.atan2(s,c)
+  const world=(x,z)=>[X+c*x+s*z,Z-s*x+c*z]
+  const local=(u,v)=>[c*(u-X)-s*(v-Z),s*(u-X)+c*(v-Z)]
+  const [dx,dz]=world(0,-12)
+  const door={id:id+'-north',x:dx,z:dz,length:2.6,width:2.6,normal:yaw+Math.PI/2,primary:true}
+  const title=['The AkiBa','トモカ・アストップ','K-BOOKS','あみあみ','海洋堂・宇宙船','イエローサブマリン','アゾン・DOLK','ボークス','カードラボ','イベントスペース']
+  const plans=title.map((v,i)=>({building:id,id:String(i+1),floorLabel:i+1+'F',y:i*3.68,
+    revision:1,partial:true,estimated:true,trainingEligible:false,rooms:[],features:[],doors:[],
+    source:'https://akihabara-radiokaikan.co.jp/floor-guide/?f='+(i+1),
+    windows:[],footprints:[],furniture:[],glazingLines:[]}))
+  const boxes=[],glass=[],lit=[],hits=[],obstacles=[],chairs=[]
+  const snow='#eeeae1',steel='#929ca2',ink='#262934',gold='#ffce13',red='#bd2735'
+  const add=(...q)=>boxes.push(q)
+  function block(p,x,y,z,w,h,d,color,kind='smooth'){
+    if(color)add(x,y+h/2,z,w,h,d,color)
+    const row=[x,y,z,w,h,d]
+    hits.push([...row,kind])
+    if(kind==='roof')return
+    obstacles.push(row)
+    if(p)p.furniture.push([x,z,w,d])
+  }
+  const cars=[-11,-15.3],lz=-20.2,levels=plans.map(p=>p.id)
+  const labels=Object.fromEntries(plans.map((p,i)=>[p.id,p.floorLabel+' · '+title[i]]))
+  const banks=cars.map((x,i)=>({id:id+'-ev'+i,xs:[x],z:lz,dir:1,name:'EV '+(i+1),levels,labels}))
+  const sliders=[]
+  function sliding(x,z,y,w,sign,height){
+    const row=[x,y,z,.066,height,w]
+    sliders.push({x,y,z,w,sign,height,row})
+    obstacles.push(row)
+  }
+  sliding(0,-12,0,1.3,-1,2.78);sliding(0,-12,0,1.3,1,2.78)
+  sliding(-43.89,-15.4,3.68,1.18,-1,2.22)
+  function room(p,label,a,b,l,r,kind='room'){
+    p.rooms.push({id:p.id+'-'+p.rooms.length,name:label,x:a,z:l,w:b-a,d:r-l,kind})
+  }
+  // Open shop islands. Bounds are simplified from the individual sheets.
+  const zones=[
+    [['The AkiBa',-9,0,-9.7,0],['カードラボ',-9,0,-19.6,-14],['FamilyMart',-36,-12,-6.3,0],['OWNDAYS',-27,-19,-22,-15],['ホビーステーション',-39,-27,-22,-15]],
+    [['ホビーステーション',-10,0,-18,0],['トモカ',-39,-10,-6,0],['買賊王',-19,-17,-20,-15],['ハビコロ玩具',-27,-19,-22,-15],['アストップ',-39,-27,-22,-15]],
+    [['K-BOOKS MEN’S',-37,0,-3,0],['K-BOOKS 本館',-39,-17,-22,-15]],
+    [['あみあみ',-39,-17,-22,-15]],
+    [['らしんばん',-10,0,-7,0],['海洋堂',-9,0,-17,-7],['magi',-21,-11,-6,0],['若松通商',-26,-21,-6,0],['ドーリーテリア',-32,-26,-6,0],['らしんばん',-39,-32,-6,0],['宇宙船',-27,-17,-22,-15],['アキバのエックス',-39,-27,-22,-15]],
+    [['ホビー',-10,0,-18,0],['ゲーム',-39,-17,-22,-15]],
+    [['アゾン',-10,0,-17,0],['ジャングル',-30,-11,-6,0],['DOLK',-39,-30,-6,0],['トレカパーク',-39,-17,-22,-15]],
+    [['ドールポイント',-11,0,-17,0],['ホビースクエア',-39,-17,-22,-15]],
+    [['カードラボ',-11,0,-17,0],['BIG MAGIC',-32,-17,-22,-15],['フルコンプ',-39,-32,-20,-5]],
+    [['イベントスペース',-38,-17,-22,-15]]
+  ]
+  const lane=n=>n%2?-10:-11.8
+  for(const [n,p] of plans.entries()){
+    const y=p.y
+    const cut=cars.map(x=>[x-1.5,x+1.5,lz-2.55,lz])
+    if(n)cut.push([-29,-19,lane(n-1)-.9,lane(n-1)+.9])
+    const grid=[...new Set([-48,0,...cut.flatMap(([a,b])=>[a,b])])].sort((a,b)=>a-b)
+    function slab(a,b,l,r){
+      if(r>l)block(null,(a+b)/2,y-.17,(l+r)/2,b-a,.17,r-l,n%2?'#e3e1d8':'#dad8cf','roof')
+    }
+    for(let j=1;j<grid.length;j++){
+      const a=grid[j-1],b=grid[j],gap=cut.find(([m,k])=>m<=a&&k>=b)
+      if(!gap)slab(a,b,-W+.56,-.14)
+      else{slab(a,b,-W+.56,gap[2]);slab(a,b,gap[3],-.14)}
+    }
+    for(const b of banks){
+      const x=b.xs[0]
+      p.features.push({kind:'lift',id:b.id,connectionId:b.id,x,z:lz,liftDir:1,shaftClear:true,
+        name:b.name,to:levels.filter(v=>v!==p.id)})
+      p.doors.push([x,lz,1.56,0])
+      room(p,b.name,x-1.5,x+1.5,lz-2.55,lz,'lift')
+    }
+    if(n<9){
+      const z=lane(n),dir=n%2?1:-1,start=dir===1?-29:-19
+      const conn=id+'-es'+n
+      for(const [j,x] of [[n,start-dir*.8],[n+1,start+10.8*dir]])
+        plans[j].features.push({id:conn+'-'+j,kind:'stairs',connectionId:conn,
+          x,z,name:'エスカレーター '+(j===n?n+2:n+1)+'F',to:[String(j===n?n+2:n+1)]})
+      for(let j=0;j<23;j++){
+        const x=start+dir*(j+.5)*10/23,h=y+.16*(j+1)
+        block(null,x,h-.2,z,10/23,.2,1.76,steel,'roof')
+        add(x-dir*.19,h+.002,z,.04,.004,1.66,gold)
+      }
+      // Guard the underflight entry at the far end and the upper void.
+      block(null,start+dir*9.93,y,z,.14,3.46,1.76,steel)
+      block(null,start,y+3.68,z,.09,1.08,1.76,steel)
+    }
+    for(const z of [-12.7,-10.9,-9.1]){
+      block(null,-24,y,z,10,3.68,.08,null)
+      glass.push([-24,y+1.84,z,10,3.68,.08])
+      
+    }
+    if(!n||n===plans.length-1){
+      // Close only the lane opposite the terminal flight. At 10F the
+      // incoming cut, upper landing and descending path all use lane(8).
+      const flight=n===0?0:n-1
+      const z=lane(flight+1)
+      block(p,-24,y,z,10,1.07,1.69,steel)
+    }
+    if(n===9){
+      block(p,-4.48,y,-11,8.92,3.5,21,snow)
+      block(p,-25,y,-3.1,29.4,3.5,6,snow)
+    }
+    for(const [label,a,b,l,r] of zones[n]){
+      room(p,label,a,b,l,r)
+      if(n===9||n===8&&a===-11)continue
+      const x=(a+b)/2,z=(l+r)/2,w=Math.min(4.5,(b-a)*.56)
+      block(p,x,y,z,w,1.52,.74,ink)
+      for(let j=0;j<4;j++){
+        add(x,y+.23+j*.395,z,w+.04,.04,.85,snow)
+        for(let k=0;k<6;k++)add(x+(k-2.5)*w/6,y+.39+j*.395,z,w*.142,.28,.77,
+          [red,'#3c759c','#f4be4e','#ede5db','#578675'][(n+j+k)%5])
+      }
+      for(const side of [-1,1])glass.push([x,y+.88,z+side*.44,w,1.4,.016])
+    }
+    if(n===8)for(const x of [-3,-7.5])for(const z of [-4,-11]){
+      block(p,x,y,z,3.4,.76,.86,snow)
+      for(const side of [-1,1])for(const off of [-1,0,1]){
+        const u=x+off,v=z+side*.96
+        block(p,u,y,v,.54,.46,.52,ink)
+        add(u,y+.67,v+side*.24,.54,.42,.05,steel)
+        chairs.push([u,y,v,side>0?Math.PI:0])
+      }
+    }
+    if(n%2){
+      const label=n===1?'多機能トイレ · WC':n===5?'男性用 WC':'トイレ · WC'
+      const z=n===1?-15.4:-11
+      room(p,label,-48,-44,z-2,z+2,'restroom')
+      p.features.push({id:'wc'+n,kind:'restroom',name:label,x:-42.96,z,to:[]})
+      p.doors.push([n===1?-43.89:-44,z,0,1.18])
+      for(const side of [-1,1]){
+        block(p,-46,y,z+side*1.95,4,3.51,.1,snow)
+        block(p,-44,y,z+side*1.295,.12,3.51,1.41,snow)
+      }
+      block(null,-44,y+2.28,z,.12,1.23,1.18,steel)
+      block(p,-47.25,y,z+.8,.82,.44,.53,snow)
+      add(-47.66,y+.69,z+.8,.21,.5,.5,snow)
+      add(-47.33,y+.82,z+1.29,1.1,.052,.052,steel)
+      block(p,-46.1,y,z-1.5,1,.83,.72,snow)
+      add(-46.1,y+.84,z-1.5,.62,.025,.39,steel)
+      add(-46.1,y+1.4,z-1.884,.85,.84,.018,'#aec9cb')
+      if(n===1)block(p,-47.59,y,z-.74,.58,.79,.58,snow)
+    }
+    block(null,-47.91,y,-11.6,.18,3.51,22.9,snow)
+    for(const [l,r] of [[-W+.56,-18],[-5,-.14]])block(p,-43.45,y,(l+r)/2,8.7,3.51,r-l,steel)
+    room(p,n===9?'10F ホール':p.floorLabel+' · '+title[n],-48,0,-W,0,'hall')
+    for(const x of [-6,-15,-34,-42])for(const z of [-6,-14,-18])
+      lit.push([x,y+3.46,z,3,.064,.19])
+    if(n){
+      glass.push([-.12,y+1.68,-W/2,.08,3.08,W-1])
+      p.glazingLines.push([0,-W+.5,0,-.5])
+      for(let j=0;j<8;j++)add(-.045,y+1.68,-.5-j*(W-1)/7,.12,3.1,.09,steel)
+      add(-.07,y+3.45,-W/2,.24,.46,W,snow)
+    }
+  }
+  // Narrow front casings and the ATM/AED core shown on the current 1F guide.
+  const lo=plans[0]
+  block(lo,-21.5,0,-8.22,1.32,1.85,.67,steel)
+  add(-21.5,1.32,-7.87,.88,.49,.04,ink)
+  add(-21.5,.94,-7.72,1.2,.1,.42,snow)
+  add(-21.5,1.68,-7.868,.46,.11,.045,red)
+  lo.features.push({kind:'service',id:id+'-atm',name:'ATM',x:-21.5,z:-6.68,to:[]})
+  // Rails follow the tread flights. The returns close the exposed top ends.
+  for(let n=0;n<9;n++){
+    const dir=n%2?1:-1,z=lane(n)
+    for(let j=0;j<23;j++)for(const side of [-1,1])
+      add(-24+dir*(j-11)*10/23,n*3.68+(j+1)*.16+.97,z+side*.81,10/23,.08,.084,ink)
+  }
+  // No guessed access through the top-level service zone.
+  block(plans[9],-37.6,9*3.68,-13,5,3.5,2,snow)
+  // Directory landmarks. A single tenant occupies both sides of 4F.
+  plans[3].rooms=plans[3].rooms.filter(r=>r.name!=='あみあみ')
+  
+  lo.features.push({id:door.id,kind:'exit',publicEntry:true,outdoors:true,name:'正面入口',x:0,z:-12,to:[]})
+  lo.doors.push([0,-12,0,2.6]);lo.doorIds=[door.id]
+  for(const [l,r] of [[-W,-13.3],[-10.7,0]]){
+    block(null,-.14,0,(l+r)/2,.1,2.8,r-l,null)
+    glass.push([-.14,1.4,(l+r)/2,.1,2.8,r-l])
+    lo.glazingLines.push([0,l,0,r])
+    for(let z=l;z<r;z+=1.82)add(-.14,1.4,z,.13,2.8,.065,steel)
+  }
+  block(null,-.12,2.8,-W/2,.18,34.2,W,null)
+  for(let n=1;n<10;n++)add(-.1,n*3.68+.07,-W/2,.2,.14,W,steel)
+  add(0,3.22,-W/2,.42,.84,W,snow)
+  add(.51,4.99,-8.35,1.45,2.7,16.7,gold)
+  for(let i=0;i<82;i++)add(1.26,4.99,-.14-i*.202,.055,2.68,.052,'#df9a0c')
+  add(.51,4.99,-19.85,1.45,2.7,6.3,ink)
+  // Freestanding directory beside the circulation core, clear of lift mouths.
+  block(lo,-16.7,0,-8.2,.26,2.35,1.62,ink)
+  lo.features.push({id:id+'-guide',kind:'service',name:'フロアガイド',x:-15.6,z:-8.2,to:[]})
+  function batch(root,T,rows,mat){
+    const m=new T.InstancedMesh(new T.BoxGeometry(),mat,rows.length),a=new T.Matrix4()
+    rows.forEach(([x,y,z,w,h,d,col],i)=>{
+      m.setMatrixAt(i,a.makeScale(w,h,d).setPosition(x,y,z))
+      if(col!=null)m.setColorAt(i,new T.Color(col))
+    })
+    root.add(m);return m
+  }
+  let floor,ground,state
+  function reviewObstacles(){
+    if(!state||!sliders.every(l=>l.hit&&l.group?.parent))return obstacles
+    const clear=obstacles.slice()
+    for(const l of sliders){
+      const q=l.row.slice()
+      q[2]=l.z+l.sign*(l.w*(l.y?1:1.5)+.045)
+      clear[clear.indexOf(l.row)]=q
+    }
+    return clear
+  }
+  const inside=(x,z)=>x<=0&&x>=-48&&z<-.14&&z> -W+.56
+  const nearest=y=>Math.min(9,Math.max(0,Math.round(y/3.68)))
+  function tick(seed=false){
+    const b=state,q=G.player?.pos
+    if(!b||!q)return
+    const [x,z]=local(q.x-b.off.x,q.z-b.off.z),y=q.y-b.Y
+    const near=x> -19&&x< -7&&z< -16&&z> -24
+    if(near||b.tail>0){
+      b.lift.tick(x,z,y,near)
+      b.tail=near?18:b.tail-Math.min(.06,G.time.dt||0)
+      for(const car of b.cabs){
+        const t=b.Y+b.lift.surface(car.x,lz-1.2)
+        car.floor.lo=t-.17;car.floor.top=t
+        car.cap.lo=t+2.585;car.cap.top=t+2.715
+      }
+    }
+    for(const leaf of sliders){
+      const {x:a,z:v,y:f,w,sign,row}=leaf
+      const u=(z-v)*sign,d=Math.abs(x-a),ok=Math.abs(y-f)<2.6
+      const open=ok&&d<2.35&&Math.abs(u)<(f?1.05:2.18)
+      const closed=f?0:w/2,max=closed+w+.045,t=seed?closed:leaf.travel
+      let next=seed?(open?max:closed):Math.max(closed,Math.min(max,t+(open?4:-1.55)*Math.min(.06,G.time.dt||0)))
+      if(ok&&d<.5){
+        const reach=w/2+(G.player.shape?.r??.4)+.02
+        if(seed)next=u+reach<=max?max:u-reach>=closed?closed:u+reach
+        else if(t>=u+reach)next=Math.max(next,u+reach)
+        else if(t<=u-reach)next=Math.min(next,u-reach)
+        else next=t
+      }
+      if(!seed&&next===t)continue
+      leaf.travel=next
+      const center=row[2]=v+next*sign,[m,n]=world(a,center)
+      leaf.group.position.set(a,f,center)
+      leaf.hit.x=m+b.off.x;leaf.hit.z=n+b.off.z
+    }
+  }
+  function shaft(x,z){return z<lz&&z>lz-2.55&&cars.some(a=>Math.abs(a-x)<1.44)}
+  function height(x,z,feet){
+    if(state&&shaft(x,z))return state.lift.surface(x,z,undefined,feet)
+    const i=nearest(feet)
+    if(x>=-29&&x<=-19){
+      for(const n of [i-1,i])if(n>=0&&n<9&&Math.abs(z-lane(n))<.9){
+        const v=(n%2?x+29:-19-x)/10
+        return n*3.68+Math.min(23,Math.max(1,Math.ceil(v*23)))*.16
+      }
+    }
+    return i*3.68
+  }
+  const ramp=(x,z)=>floor+x/1.7*(ground(...world(1.7,z))+.035-floor)
+  return {id,name,plans,door,entryId:door.id,edgeHall:true,approach:4,pitch:-.17,
+    wall(){},roof(){return false},tickEntry(){tick()},
+    splitContact(i){return i===edge},
+    components:[{id:id+'-glass',glass:true,lightSource:false},...plans.map(p=>({
+      id:'lamp'+p.id,glass:false,lightSource:true,light:{kind:'lamp',floorId:p.id,
+        position:[world(-15,-14)[0],p.y+3.46,world(-15,-14)[1]],color:'#fffce7',control:'always',groupId:id}}))],
+    walkAt(u,v){
+      if(!state)return
+      const [x,z]=local(u,v)
+      if(x>0&&x<=1.7&&Math.abs(z+12)<=2)return ramp(x,z)
+      if(!inside(x,z))return
+      const y=height(x,z,(G.player?.pos.y??state.Y)-state.Y)
+      if(y!=null)return floor+y
+    },
+    blockedAt(u,v){
+      const [x,z]=local(u,v)
+      if(x>0||x< -49||z< -W||z>0)return false
+      return !inside(x,z)||x>-.23&&(Math.abs(z+12)>1.3||sliders.slice(0,2).some(l=>Math.abs(l.row[2]-z)<.65))
+    },
+    mapAt(u,v,y){
+      if(!state)return
+      const [x,z]=local(u,v),h=y+ground(dx,dz)-floor
+      if(!inside(x,z)||h<-.42||h>36.6)return
+      const p=state.lift.ridingFrom(x,z)??plans[nearest(h)]
+      const r=p.rooms.find(t=>x>=t.x&&x<=t.x+t.w&&z>=t.z&&z<=t.z+t.d)
+      return {building:id,name,id:p.id,room:r?.name??name,plans,x,z,planAngle:-yaw,
+        liftStops:state.lift.stops,reviewObstacles,obstacles,outline:true,estimated:true,partial:true,trainingEligible:false}
+    },
+    interior(b,{ground:g,offset,store,parent,solid,T,tri}){
+      ground=g;floor=g(dx,dz)+.085
+      if(!b.doors.some(d=>d.id===door.id))b.doors.push({...door,y:floor})
+      bindVisitSlab(g,parent,[X,Z,c,s],[[-48,0,.14,W-.56]])
+      const Y=floor+(offset?.y??0)
+      function hit(x,y,z,w,h,d,kind='smooth',extra={}){
+        const [a,b]=world(x,z)
+        const q=solid(a+offset.x,b+offset.z,w/2,d/2,yaw,Y+y,Y+y+h,kind,{noGrip:true,...extra})
+        store.add(q);return q
+      }
+      for(let j=0;j<8;j++){
+        const z=-14+j*.5
+        const pt=(x,v)=>{const [a,b]=world(x,v);return [a,ramp(x,v),b]}
+        const A=pt(0,z),B=pt(0,z+.5),C=pt(1.7,z+.5),D=pt(1.7,z)
+        tri(A,B,C,steel);tri(A,C,D,steel)
+        if(store)hit(.85,Math.min(A[1],C[1],D[1])-floor-.2,z+.25,1.7,
+          Math.max(A[1],C[1],D[1])-Math.min(A[1],C[1],D[1])+.2,.5,'roof',{
+          sampleTop:(u,v)=>offset.y+ramp(...local(u-offset.x,v-offset.z))})
+      }
+      if(!store)return
+      const root=new T.Group()
+      root.position.set(X,floor,Z);root.rotation.y=yaw;parent.add(root)
+      for(const row of hits)hit(...row)
+      const fixed=[]
+      const lift=installLifts({root,T,base:Y,plans,liftBanks:banks,zone(){},
+        brass:0xc1c5c7,iron:0x414143,oak:0x9b9d9f,stone:0xeeeae1,
+        wall(x,y,z,w,h,d,col){fixed.push([x,y+h/2,z,w,h,d,col]);hit(x,y,z,w,h,d)},
+        box(...a){fixed.push(a)}})
+      lift.bind((x,z)=>hit(x,-.2,z,1.56,37,.085))
+      const cabs=cars.map(x=>({x,floor:hit(x,-.17,lz-1.275,2.78,.17,2.55,'roof'),
+        cap:hit(x,2.585,lz-1.275,2.78,.13,2.5,'roof')}))
+      batch(root,T,fixed,new T.MeshStandardMaterial())
+      const panes=new T.MeshStandardMaterial({color:0xb3d8dc,opacity:.22,transparent:true,depthWrite:false})
+      for(const l of sliders){
+        const {w,height:h,x,y,z}=l
+        const a=l.group=new T.Group()
+        root.add(a)
+        l.hit=hit(x,y,z,.066,h,w,'smooth',{sweepRadius:3.1})
+        const parts=[]
+        for(const side of [-1,1]){
+          parts.push([0,h/2,side*(w/2-.024),.066,h,.048,steel])
+          parts.push([0,h/2+side*(h/2-.04),0,.066,.08,w-.096,steel])
+        }
+        if(y)parts.push([0,h/2,0,.05,h-.16,w-.096,snow])
+        else{
+          batch(a,T,[[0,h/2,0,.027,h-.16,w-.096]],panes)
+          parts.push([0,1.15,0,.034,.055,w-.096,gold])
+        }
+        batch(a,T,parts,new T.MeshStandardMaterial())
+      }
+      for(const [x,y,z,turn] of chairs){
+        const [u,v]=world(x,z),m=new T.Matrix4().makeRotationY(yaw+turn)
+        m.scale(new T.Vector3(.54/2.78,.46/.52,1)).setPosition(u,floor+y,v)
+        addBench(parent,m,offset,{get inside(){
+          const p=G.player?.pos
+          return !!p&&Math.abs(p.y-Y-y)<1&&Math.hypot(p.x-offset.x-u,p.z-offset.z-v)<1.28
+        }})
+      }
+      const session=state={off:offset,Y,lift,cabs,tail:0}
+      tick(true)
+      parent.addEventListener('removed',function release(){
+        parent.removeEventListener('removed',release)
+        lift.dispose();if(state===session)state=null
+      })
+    },
+    drawElevation(b,{i,parent,T,base}){
+      if(i!==edge)return false
+      const root=new T.Group()
+      root.position.set(X,floor??base+.08,Z);root.rotation.y=yaw;parent.add(root)
+      if(!b.doors.some(d=>d.id===door.id))b.doors.push({...door,y:floor??base+.08})
+      batch(root,T,boxes,new T.MeshStandardMaterial({roughness:.74}))
+      batch(root,T,lit,new T.MeshBasicMaterial({color:0xfffce7}))
+      batch(root,T,glass,new T.MeshStandardMaterial({color:0x9cbec8,transparent:true,
+        opacity:.29,depthWrite:false,side:T.DoubleSide}))
+      function panel(x,y,z,w,h,width,height,paint){
+        const el=document.createElement('canvas');el.width=width;el.height=height
+        const g=el.getContext('2d');paint(g)
+        const map=new T.CanvasTexture(el);map.colorSpace=T.SRGBColorSpace
+        const obj=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map,transparent:true}))
+        obj.rotation.y=Math.PI/2;obj.position.set(x,y,z);root.add(obj)
+        return map
+      }
+      const maps=[
+        panel(1.31,4.99,-8.35,16.4,2.5,2048,320,g=>{
+          g.fillStyle='#0061aa';g.font='900 134px sans-serif'
+          g.fillText('世界の',15,205);g.fillText('秋葉原',1620,205)
+          g.fillStyle=red;g.font='900 222px sans-serif';g.fillText('ラジオ会館',430,240,1150)
+        }),
+        panel(.22,3.2,-8.2,12,.7,1536,96,g=>{
+          g.fillStyle='#df6918';g.font='bold 86px sans-serif';g.fillText('The AkiBa',45,79)
+          g.fillStyle=red;g.font='bold 49px sans-serif';g.fillText('AKIHABARA RADIOKAIKAN',840,66)
+        }),
+        panel(-16.55,1.23,-8.2,1.53,2.11,768,1056,g=>{
+          g.fillStyle=gold;g.fillRect(0,0,768,100);g.fillStyle=ink
+          g.font='bold 57px sans-serif';g.fillText('フロアガイド',42,70)
+          for(let i=0;i<10;i++){
+            g.fillStyle=i%2?'#41434a':ink;g.fillRect(0,100+i*95,768,95)
+            g.fillStyle=snow;g.font='bold 48px sans-serif';g.fillText(labels[String(10-i)],35,164+i*95,705)
+          }
+        })]
+      const covers=G.sys.rainCovers??=new Map()
+      covers.set(root,[{x:-24,z:-W/2,w:48,t:W,bottom:-.2,top:37}])
+      parent.addEventListener('removed',function end(){
+        parent.removeEventListener('removed',end);covers.delete(root);for(const m of maps)m.dispose()
+      })
+      return true
+    }}
+}

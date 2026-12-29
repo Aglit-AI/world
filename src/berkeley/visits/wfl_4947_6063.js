@@ -49,16 +49,19 @@ export function apply(data,frame,key,i,j){
  // Parking entrance: follow its normal, not due north. Dev 3b4463ccd0
  // showed a single mounted shell and the walker at the right fixed light.
  const clear=2.4,post=.32,bay=4,outer=bay+post
- const door={x:X,z:Z,normal:angle,width:clear,length:clear,primary:true}
  // Plan openings follow the moving track. Only the fixed panes enter
  // the partition list. The foyer throat is an open passage.
  const track=.065,portals=[{x:0,z:-.14,side:false},{x:7,z:-14,side:true}]
  const axis=(p,a,t)=>p.side?[p.x+t,p.z+a]:[p.x+a,p.z+t]
  const opening=p=>[...axis(p,0,track),p.side?0:clear,p.side?clear:0]
- const rooms=[],doors=[opening(portals[0]),[0,-7,5,0],opening(portals[1])],furniture=[],obstacles=[],windows=[]
+ const rooms=[],doors=[opening(portals[0]),[0,-7,5,0],opening(portals[1])],furniture=[],obstacles=[],glazingLines=[]
+ // Use the center of the actual moving opening for both HUD paths.
+ // The authored apron and its support grid still start at structural z=0.
+ const [doorX,doorZ]=world(doors[0][0],doors[0][1])
+ const door={x:doorX,z:doorZ,normal:angle,width:clear,length:clear,primary:true}
  const features=[{kind:'exit',name:'Parking plaza',publicEntry:true,outdoors:true,x:doors[0][0],z:doors[0][1],to:[]}]
- const plan={building:id,id:'1',floorLabel:'First floor',revision:2,y:0,partial:true,estimated:true,
-   source,rooms,doors,windows,features,furniture,footprints:[]}
+ const plan={building:id,id:'1',floorLabel:'First floor',revision:3,y:0,partial:true,estimated:true,
+   source,rooms,doors,glazingLines,features,furniture,footprints:[]}
  const pieces=[],panes=[],solids=[],lamps=[],seats=[]
  const piece=(x,z,y,w,d,h,color)=>pieces.push({x,z,y,w,d,h,color})
  function body(x,z,w,d,h,color,kind='wall'){
@@ -126,7 +129,9 @@ export function apply(data,frame,key,i,j){
      panel(mid,-.08,.08,span,.13,.16,wood)
      // Contrast strips sit on the fixed glass only, clear of the moving track.
      if(p.side)for(const y of [.84,1.24])panel(mid,-.061,y,span-.18,.008,.038,ivory)
-     if(!p.side)windows.push({x:a,z:b,width:span})
+     // Both plan renderers pin legacy windows to z=-1. Preserve the
+     // two perpendicular fixed-glass lines, with the clear gap between.
+     glazingLines.push([...at(mid-span/2,-.08),...at(mid+span/2,-.08)])
      leaves.push({p,k,at,slide:0,group:null,hit:null})
    }
  }
@@ -246,7 +251,7 @@ export function apply(data,frame,key,i,j){
    },
    mapAt(p,q,y){
      if(floor==null)return
-     const [a,b]=local(p,q),r=locate(a,b),feet=y+ground(X,Z)-floor
+     const [a,b]=local(p,q),r=locate(a,b),feet=y+ground(door.x,door.z)-floor
      if(!r||b>doors[0][1]||feet<-.55||feet>2.65)return
      return {name,plans:[plan],id:'1',room:r.name,x:a,z:b,planAngle:-angle,obstacles,outline:true}
    },

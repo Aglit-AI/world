@@ -94,6 +94,36 @@ export function mcconeDetail({plan,box,seat,stop}) {
     }
   }
 
+  // https://classrooms.berkeley.edu/mccone-365
+  // EPS teaching space. Bench configuration estimated. The long gallery
+  // return lies between the two openings, not against the east windows.
+  function teachingLab(room) {
+    const {part,block,chair,table,span,depth}=frame(room);
+    const start=(237.75-216)*.095,end=(353-216)*.095;
+    const run=end-start,mid=(start+end)/2;
+    part(mid,.42,.29,run,.84,.44,0x96724e,'oak');
+    part(mid,.865,.29,run,.05,.47,0x4c5053);
+    block(mid,.305,run,.50,.89);
+    for(let j=0;j<12;j++){
+      const u=start+(j+.5)*run/12;
+      part(u,.456,.518,run/12-.022,.73,.018,0xb78c5d,'oak');
+      part(u,.74,.54,.16,.025,.03,steel);
+    }
+    // Clear north and south approaches and a through aisle at mid-depth.
+    for(const u of [span*.2,span*.5,span*.8]){
+      for(const v of [2.76,depth-2.2]){
+        table(u,v,2.58,1.14);
+        for(const side of [-1,1])for(const i of [-1,0,1])
+          chair(u+i*.84,v-side*.89,side);
+      }
+    }
+    // Writing surface on the solid short wall, clear of window bays.
+    part(span-.105,1.625,depth/2,.09,1.73,5.1,steel);
+    part(span-.16,1.625,depth/2,.025,1.64,5,enamel);
+    part(span-.20,.785,depth/2,.15,.04,5,steel);
+    stop(room.x+depth/2,plan.y+.765,room.z+span-.165,5.1,1.725,.22);
+  }
+
   function meeting(room) {
     const {chair,table,span,depth}=frame(room);
     // Fit a smaller meeting configuration than the posted event limit.
@@ -156,6 +186,7 @@ export function mcconeDetail({plan,box,seat,stop}) {
       case '165': classroom(room,[3,4],4,.69); break;
       case '241': classroom(room,[4],4,.77); break;
       case '265': case '325': classroom(room,[5,5],4,.71); break;
+      case '365': teachingLab(room); break;
       case '575': classroom(room,[6],6,.74); break;
       case '183': case '220': case '369': meeting(room); break;
       case '196': case '290': case '390': case '490': case '592': case 'Women':

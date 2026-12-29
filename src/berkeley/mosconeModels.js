@@ -123,11 +123,95 @@ function node(g,w){
   g.post(.32,-.09,.62,5.18,2.65);
 }
 
+// Six related open cages, estimated from the SF Planning view and
+// Kenneth Baker's 2003 account. Local +Z looks out to Howard Street.
+function foundryTread(x,z,work,ground,parent,store,offset){
+  const g=sculpture(x,z,ground,store,offset),uv=[];
+  g.frame(0,0,work.yaw);
+  // The existing Howard arcade owns its stone dais. Never add another.
+  const radius=.154,flat=radius*Math.sqrt(3)/2;
+  const low=.48+flat,high=low+2.16,mid=high+flat;
+  const colors=[0xbcc4c7,0xf2f2eb,0xd6d7ce,0x9ca6ae,0x818d93,0xbcc6cc];
+  function member(a,b){
+    const A=new T.Vector3(...a),B=new T.Vector3(...b);
+    const axis=B.clone().sub(A),length=axis.length();
+    const horizontal=Math.hypot(axis.x,axis.z);
+    const side=new T.Vector3(-axis.z,0,axis.x).normalize();
+    const up=side.clone().cross(axis.normalize());
+    const ring=Array.from({length:6},(_,i)=>{
+      const t=i*PI/3;
+      return side.clone().multiplyScalar(radius*cos(t)).addScaledVector(up,radius*sin(t));
+    });
+    const ends=[A.addScaledVector(axis,-.045),B.addScaledVector(axis,.045)].map(o=>
+      ring.map(r=>o.clone().add(r).toArray()));
+    const [p,q]=ends;
+    for(let j=0;j<6;j++){
+      const k=(j+1)%6;
+      g.face([p[j],q[j],q[k],p[k]],colors[j]);
+      uv.push(0,0,0,length+.09,radius,length+.09,radius,0);
+    }
+    for(const [i,cap] of ends.entries()){
+      g.face(i?cap.slice().reverse():cap,0xb1b8bc);
+      for(const pt of cap)uv.push(pt[0]+pt[1],pt[2]);
+    }
+    // Leave the hollow centers open. Follow the inclined members with
+    // short finite-height contacts instead of boxing the entire work.
+    const n=Math.abs(b[1]-a[1])>.2?4:1,angle=Math.atan2(a[2]-b[2],b[0]-a[0]);
+    for(let j=0;j<n;j++){
+      const t=(j+.5)/n,y=lerp(a[1],b[1],t),dy=Math.abs(a[1]-b[1])/(2*n)+flat;
+      g.contact(lerp(a[0],b[0],t),lerp(a[2],b[2],t),horizontal/n+(n===1?.09:.28),
+        2*radius,y+dy,angle,y-dy);
+    }
+  }
+  const profile=[[-.52,-.9],[.52,-.9],[1,-.37],[.86,.18],[1,.55],[.34,.99],[-.34,.99],[-1,.55],[-.86,.18]];
+  for(const [cx,cz,turn,flip] of [[0,.98,0,false],[-1.21,-.82,-2.12,true],[1.21,-.82,2.12,true]]){
+    for(const inverted of [false,true]){
+      const loops=[0,1].map(i=>{
+        const r=Boolean(i)===flip?1.15:.78;
+        const h=i?high:low;
+        return profile.map(([u,v])=>[cx+r*(u*cos(turn)+v*sin(turn)),
+          inverted?2*mid-h:h,cz+r*(v*cos(turn)-u*sin(turn))]);
+      });
+      for(const line of loops)line.forEach((p,i)=>member(p,line[(i+1)%9]));
+      // Braces spring from the faces, away from the bends in the rail.
+      const at=(line,i)=>line[i].map((v,j)=>lerp(v,line[(i+1)%9][j],.5));
+      for(const i of [0,1,3,5,6,8])member(at(loops[0],i),at(loops[1],i));
+    }
+  }
+  // Alternating raised lozenges, 48 mm pitch. One repeating relief map.
+  const N=128,data=new Uint8Array(N*N*4);
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+    const a=x%32-15.5,b=y%32-15.5,s=((x>>5)^(y>>5))&1?1:-1;
+    const h=Math.max(0,1-Math.abs(a+s*b)/6-Math.abs(a-s*b)/22);
+    const i=(y*N+x)*4;
+    data[i]=data[i+1]=data[i+2]=Math.round(255*Math.sqrt(h));data[i+3]=255;
+  }
+  const bump=new T.DataTexture(data,N,N);
+  bump.wrapS=bump.wrapT=T.RepeatWrapping;
+  bump.generateMipmaps=true;bump.minFilter=T.LinearMipmapLinearFilter;bump.magFilter=T.LinearFilter;
+  bump.repeat.set(1/.192,1/.192);bump.needsUpdate=true;
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(g.vertices,3));
+  geo.setAttribute('color',new T.Float32BufferAttribute(g.rgb,3));
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  geo.setIndex(g.indices);geo.computeVertexNormals();
+  const mat=reliefFinish(new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,
+    bumpMap:bump,bumpScale:.0024,specular:0x929da4,shininess:43}));
+  const mesh=new T.Mesh(geo,mat);
+  mesh.position.set(x,g.base,z);mesh.name=work.name;
+  mesh.userData.glass=false;mesh.userData.lightSource=false;
+  mesh.castShadow=mesh.receiveShadow=true;
+  geo.addEventListener('dispose',()=>{bump.dispose();mat.dispose()});
+  parent.add(mesh);
+}
+
 export function moscone({id,x,z,work},ground,{parent},store,offset){
-  if(id!=='moscone-10859142596'&&id!=='moscone-10857386260')return;
+  if(id==='moscone-11019019812')return foundryTread(x,z,work,ground,parent,store,offset);
+  if(id!=='moscone-7631027124'&&id!=='moscone-10859142596'&&id!=='moscone-10857386260')return;
   const g=sculpture(x,z,ground,store,offset);
   g.frame(0,0,work.yaw);
-  if(id==='moscone-10859142596')geneses(g,work);
+  if(id==='moscone-7631027124')responderPlaza(g);
+  else if(id==='moscone-10859142596')geneses(g,work);
   else node(g,work);
   const geometry=new T.BufferGeometry();
   geometry.setAttribute('position',new T.Float32BufferAttribute(g.vertices,3));
@@ -143,4 +227,77 @@ export function moscone({id,x,z,work},ground,{parent},store,offset){
   mesh.position.set(x,g.base,z);
   mesh.castShadow=mesh.receiveShadow=true;
   parent.add(mesh);
+}
+
+// Paul Kos, SFAC 4377. +x follows China Basin east along the old engine
+// house. Profiles are original approximations. One static indexed batch.
+function responderPlaza(g){
+  const red=0xbd4029,shadow=0x74271c,rust=0xe46141
+  // Paired flanges and recessed web. Keep the central pedestrian path open.
+  for(const [x,width,r,t,ink] of [[0,.34,1.68,.095,shadow],[-.18,.055,1.68,.31,red],[.18,.055,1.68,.31,rust]]){
+    for(const side of [-1,1]){
+      const z=side*r,bottom=Math.min(-.08,g.grade(x,z)-.09)
+      g.block(x,(bottom+3.8)/2,z,width,3.8-bottom,t,ink)
+    }
+    const arc=(u,v,w)=>[x+u*width,3.8+(r+v*t)*sin(w*PI),(r+v*t)*cos(w*PI)]
+    for(const k of [-.5,.5]){
+      g.grid(40,1,(w,u)=>arc(u-.5,k,w),k>0?ink:shadow)
+      g.grid(40,1,(w,v)=>arc(k,v-.5,w),ink)
+    }
+  }
+  for(const side of [-1,1])g.contact(0,1.68*side,.415,.31,3.86)
+  g.contact(0,0,.42,3.36,5.64,0,3.73)
+  // Hollow cast profile, 100 in lip, 84 in height, underside at 120 in.
+  const rim=3.048,bronze=0xb2855b
+  const profile=[[0,2.1336],[.615,2.1336],[.693,2.09],[.707,2.035],[.721,1.83],
+    [.742,1.57],[.79,1.18],[.826,.99],[.884,.81],[.96,.63],[1.058,.49],
+    [1.15,.38],[1.19,.35],[1.205,.28],[1.27,.025],[1.27,0],[1.096,0],
+    [1.056,.22],[.942,.43],[.765,.73],[.682,1.04],[.588,1.83],[.556,1.97],[0,1.97]]
+  for(let j=1;j<profile.length;j++){
+    const [r,h]=profile[j-1],[s,b]=profile[j]
+    g.grid(64,1,(u,v)=>{
+      const a=tau*u,f=lerp(r,s,v)
+      return [cos(a)*f,rim+lerp(h,b,v),sin(a)*f]
+    },j>15?0x493626:j===12||j===3?0xe0ba81:j===14?0x986f46:bronze)
+  }
+  g.disk(0,0,5.17,.22,.15,0x584237)
+  g.disk(0,0,2.38,2.72,.074,0x564333)
+  g.oval(0,2.8,0,.21,.21,.21,0xcfb48d,0,0,24)
+  g.disk(0,0,2.34,.07,.146,0xb1966a)
+  g.post(0,0,1.27,5.18,rim)
+  g.post(0,0,.21,rim,2.34)
+  for(const r of [.87,1.78,2.61]){
+    g.grid(64,1,(u,v)=>{
+      const x=cos(tau*u)*(r+v*.08),z=sin(tau*u)*(r+v*.08)
+      return [x,g.grade(x,z)+.022,z]
+    },0x965f51)
+  }
+  // Fourteen alternating vertices. Grade below each tip, crown at 22 in.
+  const sx=-5.05,sz=.14,datum=g.grade(sx,sz)
+  const star=(j,f)=>{
+    const a=tau*j/14+.15,r=(j%2?.956:1.524)*f
+    return [sx+r*cos(a),datum+.5588-.192*f*f,sz+r*sin(a)]
+  }
+  for(let j=0;j<14;j++){
+    const A=star(j,1),B=star(j+1,1),toe=([x,y,z])=>[x,Math.min(y-.1,g.grade(x,z)-.09),z]
+    g.face([A,B,toe(B),toe(A)],j%2?0x343439:0x202125)
+    g.grid(1,6,(u,v)=>star(j+u,v),0x404144)
+  }
+  g.post(sx,sz,.95,datum+.5588)
+  for(let j=0;j<7;j++){
+    const a=tau*j/7+.15
+    g.contact(sx+1.13*cos(a),sz+1.13*sin(a),.7,.46,datum+.46,-a)
+  }
+  // Narrow silhouette behind the arch. The actual tree can grow or change.
+  const x=5.46,z=-.36,y=g.grade(x,z)
+  g.disk(x,z,y-.09,4.02,.108,0x675043,.032)
+  g.post(x,z,.124,y+3.92)
+  for(let k=0;k<19;k++){
+    const a=k*2.4,H=y+.62+k*.18,r=1.05-.048*k
+    for(let j=0;j<7;j++){
+      const t=a+tau*j/7,l=r*(.9+.1*cos(j+k))
+      g.beam([x,H+.36,z],[x+l*cos(t),H-.14,z+l*sin(t)],.245-.007*k,
+        [0x2a4838,0x435d43,0x355840,0x536a45][(j+3*k)%4],.012,6)
+    }
+  }
 }

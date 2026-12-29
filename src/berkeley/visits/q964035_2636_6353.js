@@ -20,7 +20,7 @@
 // not surveyed seating or film playback. Exhibition admission applies.
 // No claimed tour of the other galleries, store,
 // demo rooms, stair/lift, upper floor or link to the separate courtyard.
-import {G} from '../../core.js'
+import {G,C} from '../../core.js'
 import {bindVisitSlab} from '../terrain.js'
 import {handmade} from '../handmade.js'
 import {LANTERN} from '../../anime/look/palette.js'
@@ -53,7 +53,7 @@ export function apply(data,frame,key,i,j){
     const ox=a[0]-left*c,oz=a[1]+left*s
     const world=(x,z)=>[ox+c*x+s*z,oz-s*x+c*z]
     const local=(x,z)=>[(x-ox)*c-(z-oz)*s,(x-ox)*s+(z-oz)*c]
-    const art=museum(world,local,angle,edge,left,right)
+    const art=museum(world,local,angle,edge,left,right,ring)
     if(data.mask){
       const prior=data.mask.paving
       data.mask.paving=(X,Z)=>{
@@ -67,9 +67,10 @@ export function apply(data,frame,key,i,j){
   }
 }
 
-function museum(world,local,angle,edge,left,right){
+function museum(world,local,angle,edge,left,right,ring){
   const [ox,oz]=world(0,0)
-  const door={x:ox,z:oz,length:2*half,normal:angle,primary:true}
+  const [sx,sz]=world(0,track)
+  const door={id:entryId,x:sx,z:sz,length:2*half,normal:angle,primary:true,thresholdDepth:2.5-track}
   const rooms=[
     {id:'lobby',name:'Main Lobby',x:-3,z:-16,w:20,d:16+track,kind:'hall'},
     {id:'approach',name:'REvolution entrance',x:17,z:-26,w:6,d:21,kind:'room'},
@@ -77,10 +78,10 @@ function museum(world,local,angle,edge,left,right){
   ]
   const locate=(x,z)=>rooms.find(r=>x>=r.x&&x<=r.x+r.w&&z>=r.z&&z<r.z+r.d)
   const exit={id:entryId,name:t('floor.exit','Exit'),kind:'exit',publicEntry:true,outdoors:true,x:0,z:track,to:[]}
-  const plan={building:id,id:'1',floorLabel:'1',revision:3,estimated:true,partial:true,
-    trainingEligible:false,rooms,features:[exit],doors:[[0,track,half*2,0],[17,-10,0,6],[17,-17.6,0,2.4],[17,-24.6,0,2.4]],
+  const plan={building:id,id:'1',floorLabel:'1',revision:7,estimated:true,partial:true,
+    trainingEligible:false,rooms,features:[exit],doorIds:[entryId,'chm-gallery','chm-theater-in','chm-theater-out'],doors:[[0,track,half*2,0],[17,-10,0,6],[17,-17.6,0,2.4],[17,-24.6,0,2.4]],
     source:'https://computerhistory.org/wp-content/uploads/2024/07/chm_visitor_map_only_pdf-3.pdf',
-    links:[],furniture:[],footprints:[],y:0}
+    links:[],glazingLines:[[left,0,-half,0],[half,0,right,0]],furniture:[],footprints:[],y:0}
   const plans=[plan],pieces=[],solids=[],obstacles=[],glass=[],seats=[10,14]
   const lights=[[0,-4],[7,-10],[14,-10],[20,-15],[20,-22],[7.2,-21],[15.8,-21]]
   // The plans establish the two openings, not individual seat positions.
@@ -222,7 +223,21 @@ function museum(world,local,angle,edge,left,right){
       leaf.hit.z=z+origin.z
     }
   }
-  return {id,door,entryId,approach:10,pitch:-.1,
+  const perimeter=ring.map(([x,z])=>local(x,z))
+  function blockedAt(X,Z){
+    const [x,z]=local(X,Z)
+    if(!Number.isFinite(x+z))return false
+    if(obstacles.some(([a,y,b,w,h,d])=>y<1.85&&y+h>.13&&
+      Math.abs(a-x)<=w/2&&Math.abs(b-z)<=d/2))return true
+    if(locate(x,z)||Math.abs(x)<half&&z>=track&&z<=0)return false
+    let inside=false
+    for(let i=0,j=perimeter.length-1;i<perimeter.length;j=i++){
+      const [a,b]=perimeter[i],[u,v]=perimeter[j]
+      if((b>z)!==(v>z)&&x<a+(u-a)*(z-b)/(v-b))inside=!inside
+    }
+    return inside
+  }
+  return {id,plans,blockedAt,door,entryId,approach:10,pitch:-.1,
     components:lights.map((p,n)=>({id:'chm-lamp-'+n,lightSource:true,glass:false,
       light:{kind:'lamp',position:[p[0],height-.2,p[1]],floorId:'1',color:'#ffe7c4',control:'always',groupId:id}})),
     roof(){return false}, // district triangulates the unchanged outer ring
@@ -244,7 +259,17 @@ function museum(world,local,angle,edge,left,right){
       last=now
       const target=Math.abs(x)<3.9&&Math.abs(z-track)<4.6?1:0
       if(slide===target)return
-      slide+=Math.sign(target-slide)*Math.min(Math.abs(target-slide),dt*3.6)
+      const next=slide+Math.sign(target-slide)*Math.min(Math.abs(target-slide),dt*3.6)
+      const radius=G.player?.shape?.r||C.HERO_RADIUS
+      for(const leaf of leaves){
+        const end=leaf.s*(half/2+next*(half+.12))
+        const gap=Math.max(0,Math.min(end,leaf.x)-half/2-x,x-Math.max(end,leaf.x)-half/2)
+        // Permit tangential or separating motion at contact. A resting
+        // player on the flat face must not jam both leaves on opening.
+        const nowGap=Math.max(0,Math.abs(x-leaf.x)-half/2)
+        if(gap<nowGap&&Math.hypot(gap,Math.max(0,Math.abs(z-track)-.04))<radius+.002)return
+      }
+      slide=next
       leaves.forEach(move)
     },
     walkAt(X,Z){
@@ -254,7 +279,7 @@ function museum(world,local,angle,edge,left,right){
       if(Math.abs(x)<=2.12&&z>=0&&z<=11)return apron(x,z)
     },
     mapAt(X,Z,y){
-      if(floor==null||Math.abs(y+ground(ox,oz)-floor)>.75)return
+      if(floor==null||Math.abs(y+ground(door.x,door.z)-floor)>.75)return
       const [x,z]=local(X,Z),room=locate(x,z)
       if(room)return {name,plans,id:'1',room:room.name,x,z,planAngle:-angle,obstacles,outline:true}
     },
@@ -272,6 +297,17 @@ function museum(world,local,angle,edge,left,right){
       bindVisitSlab(ground,kit.parent,axes,[[-3,17,0,16],[17,23,5,26]])
       bindVisitSlab(ground,kit.parent,axes,[[6,17,16.24,26],[-2.12,2.12,-11,0]])
       if(!store||!origin)return
+      const restore=()=>{
+        const p=G.player?.pos
+        if(!p)return
+        const [x,z]=local(p.x-origin.x,p.z-origin.z)
+        if(Math.abs(x)<=half+.12-(G.player.shape?.r||C.HERO_RADIUS)&&Math.abs(z-track)<.55){
+          slide=1
+          leaves.forEach(move)
+        }
+      }
+      restore()
+      kit.parent.addEventListener('added',restore)
       const y=origin.y+floor
       const [mx,mz]=world(0,5.5),ys=paving.flat()
       store.add(solid(origin.x+mx,origin.z+mz,2.12,5.5,angle,
@@ -342,6 +378,13 @@ function museum(world,local,angle,edge,left,right){
         // Each strip is inside one clear aisle. No wall, other bank or
         // next-row prompt can be reached through a seat back.
         const area={get inside(){
+          const seated=G.player?.seat
+          if(seated?.bench){
+            // nearbyBench must be able to rebind the occupied spot when
+            // the old owner retires. No wider standing prompt.
+            const [sx,sz]=local(seated.x-origin.x,seated.z-origin.z)
+            return Math.abs(seated.y-origin.y-y)<.2&&Math.abs(sz-z)<.05&&Math.abs(sx-x)<w/2
+          }
           const p=G.player?.pos
           if(!p||Math.abs(p.y-origin.y-y)>.22)return false
           const [u,v]=local(p.x-origin.x,p.z-origin.z)

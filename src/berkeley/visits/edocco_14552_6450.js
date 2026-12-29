@@ -14,7 +14,7 @@
 // Museum excerpt ends inside 1F. No verified stairs to 2F/3F, no ritual room,
 // cafe, rear exit, basement, hall or lift access implied. Street View unverified.
 import {handmade} from '../handmade.js'
-import {G} from '../../core.js'
+import {C,G} from '../../core.js'
 import {LANTERN} from '../../anime/look/palette.js'
 import {addBench} from '../../benches.js'
 
@@ -112,7 +112,7 @@ function mount({h,r,edge,a,b},fromRight,museum,rear){
   }
   const recess=i=>museum&&i>=edge&&i<=edge+4
   const rooms=[],features=[],doors=[[0,-.11,2.2,0]],footprints=[],obstacles=[],components=[]
-  const plan={building:id,id:'1',floorLabel:'1F',revision:1,y:0,estimated:true,excerpt:true,
+  const plan={building:id,id:'1',floorLabel:'1F',revision:museum?4:3,y:0,estimated:true,excerpt:true,
     source:museum?'https://www.kandamyoujin.or.jp/museum/':'https://jp-culture.or.jp/wp-content/uploads/2024/01/2024_01_usage_guide.pdf#page=7',
     mapOrigin:'generated-collision',trainingEligible:false,rooms,features,doors,footprints,
     furniture:[],windows:[],stairs:[],lifts:[],cuts:[],screens:[]}
@@ -151,10 +151,25 @@ function mount({h,r,edge,a,b},fromRight,museum,rear){
   block(0,-depth+.08,2*half,.16,0,head,museum?red:oak)
   for(const k of signs){
     block(k*(half-.08),-depth/2,.16,depth,0,head,museum?red:paper)
-    block(k*(half+1.1)/2,0,half-1.1,.066,0,2.72,'glass')
+    if(museum){
+      block(k*(half+1.1)/2,0,half-1.1,.066,0,2.72,'glass','wall',true)
+      // Keep the visible entrance mullions in the contact and plan too.
+      contacts.push([k*1.1,0,.055,.09,0,2.72,'wall',true])
+      mark(k*1.1,0,.055,.09,0,2.72)
+    }
+    else{
+      // Clear fixed pane, steel mullions and a shallow bottom shoe.
+      const center=k*(half+1.1)/2
+      block(center,0,half-1.1,.066,0,2.72,'glass','wall',true)
+      block(center,0,half-1.1,.09,0,.088,metal,'wall',true)
+      for(let x=1.1;x<half;x+=1.23){
+        contacts.push([k*x,0,.055,.09,0,2.72,'wall',true])
+        mark(k*x,0,.055,.09,0,2.72)
+      }
+    }
     for(let x=1.1;x<half;x+=1.23)part(k*x,1.36,0,.055,2.72,.09,metal)
     part(k*(half+1.1)/2,1.03,0,half-1.1,.048,.072,paper)
-    block(k*(half-.15),0,.3,.42,-.3,head,museum?red:ink)
+    block(k*(half-.15),0,.3,.42,-.3,head,museum?red:ink,'wall',!museum)
   }
   part(0,2.76,0,half*2,.1,.28,metal)
   for(let z=-1;z> -depth;z-=3)for(const k of signs){
@@ -174,14 +189,28 @@ function mount({h,r,edge,a,b},fromRight,museum,rear){
       block(-.65,z,3.7,.34,-.82,y,stone,'roof')
       part(-.65,y-.018,z+.172,3.54,.036,.004,metal)
     }
+    // Keep the right-hand ramp open past the portico. The center
+    // guard starts at the post, leaving a transverse landing by the door.
+    // The crown follows the adjacent tread or ramp rather than slicing it.
     for(const x of [-2.42,1.2,2.42]){
-      block(x,1.92,.055,2.42,-.62,.73,'glass','wall',true)
-      for(let j=0;j<12;j++)part(x,.83-j*.04,.8+j*.2,.068,.07,.21,metal)
+      const inner=x===1.2,ramp=x>1.2
+      const start=inner?1.54:.74,finish=ramp?6.2:3.16
+      const count=Math.ceil((finish-start)/.24),pitch=(finish-start)/count
+      for(let i=0;i<count;i++){
+        const z=start+(i+.5)*pitch
+        const drop=Math.max(0,z-1.8)*(ramp?.64/4.4:.64/1.36)
+        const top=.88-(inner?Math.max(0,z-1.8)*.64/4.4:drop)
+        block(x,z,.048,pitch,-.66,top-.035,'glass','wall',true)
+        block(x,z,.068,pitch,top-.035,top+.035,metal,'wall',true)
+        if(i===0||i===count-1||i%5===0)
+          part(x,top/2-.33,z,.058,top+.66,.044,metal)
+      }
     }
     for(const k of signs){
-      block(k*1.53,1.38,.31,.31,0,3.15,red)
-      part(k*1.53,.22,1.38,.33,.36,.33,gold)
-      for(let j=0;j<4;j++)part(k*1.53,2.8+j*.14,1.38,.4+j*.18,.12,.5,j%2?red:gold)
+      const x=k*1.2
+      block(x,1.38,.31,.31,0,3.15,red)
+      block(x,1.38,.33,.33,.04,.4,gold)
+      for(let j=0;j<4;j++)part(x,2.8+j*.14,1.38,.4+j*.18,.12,.5,j%2?red:gold)
     }
     for(let i=-17;i<=17;i++){
       const x=i*.155,y=3.55+.55*Math.cos(x*1.5)
@@ -191,11 +220,29 @@ function mount({h,r,edge,a,b},fromRight,museum,rear){
     }
     part(0,2.99,1.39,3.2,.25,.27,red)
     for(let k=-3;k<=3;k++)part(k*.37,2.75,1.4,.035,.24,.026,paper)
-    for(let i=-2;i<=2;i++)part(i*.72,1.56,-depth+.19,.58,1.44,.035,i%2?ash:paper)
+    // Keep the existing panels on the vestibule side of the closed
+    // return. No new public exhibition, ticket counter or ritual access.
+    const panelZ=-depth+.19
+    for(let i=-2;i<=2;i++){
+      const x=i*.72
+      block(x,panelZ,.58,.06,.84,2.28,i%2?ash:paper)
+      for(const k of signs){
+        part(x+k*.274,1.56,panelZ+.036,.032,1.44,.012,oak)
+        part(x,1.56+.7*k,panelZ+.036,.52,.04,.012,oak)
+      }
+    }
+    // Stone joints and a contrasting metal sill stay flush with the slab.
+    for(let i=-3;i<=3;i++)for(let n=0;n<6;n++)
+      part(i*.64+(n%2?.16:0),.002,-.3-n*.5,.008,.004,.4,metal)
+    part(0,.005,-.11,2.2,.01,.15,metal)
   }else{
     // Covered forecourt and backless seat beside the shop window.
     block(-4.35,1.1,2.78,.52,.42,.52,red,'wall',true)
-    for(const x of [-5.4,-3.3])part(x,.21,1.1,.16,.42,.42,ink)
+    for(const x of [-5.4,-3.3])block(x,1.1,.16,.42,0,.42,ink,'wall',true)
+    for(const k of signs)part(-4.35,.47,1.1+k*.262,2.72,.024,.004,gold)
+    // Stagger the seams between the existing timber boards. No second floor.
+    for(let row=0;row<32;row++)for(let j=-2;j<=2;j++)
+      part(j*2.48+(row%3-1)*.73,.002,-.25-row*.5,.009,.004,.48,'#795136')
     part(0,4.21,1.03,17,.4,2.5,ink)
     for(let k=-3;k<=3;k++)part(k*.75,3.35,.3,.736,1.16,.046,'#303442')
     for(let i=-6;i<=6;i++)part(i*1.23,7.3,.07,1.18,5.6,.12,'#647782')
@@ -239,10 +286,39 @@ function mount({h,r,edge,a,b},fromRight,museum,rear){
     for(let k=-8;k<=8;k++)part(k*.7,head-.085,-8,.065,.12,15.8,ash)
     for(let k=-6;k<=6;k++)part(k*.82,1.64,-15.76,.72,2.88,.12,k%2?ash:oak)
   }
-  const leafX=(k,t)=>k*(.55+1.22*t)
+  // Jamb begins at half-.3. Hold the museum leaf just inside that
+  // plane at full travel. Shop recovery still has its longer sidelight.
+  const stroke=Math.min(1.22,half-.3-1.1-.01)
+  const leafX=(k,t)=>k*(.55+stroke*t)
   const leaves=signs.map(k=>({k,x:leafX(k,0)}))
-  for(const k of signs)mark(leafX(k,1),-.11,1.1,.06,0,2.7)
+  const opened=obstacles.slice()
+  for(const leaf of leaves){
+    leaf.bounds=[leaf.x,0,-.11,1.1,2.7,.06]
+    obstacles.push(leaf.bounds)
+    opened.push([leafX(leaf.k,1),0,-.11,1.1,2.7,.06])
+  }
+  const reviewObstacles=()=>leaves.every(l=>l.group?.parent&&l.hit)&&!held?opened:obstacles
+  plan.obstacles=obstacles
   let floor,terrain,origin,last=0,slide=0
+  let held=false
+  function safeShop(next,mount){
+    const p=G.player?.pos
+    held=false
+    if(!p||!origin)return next
+    const [u,v]=local(p.x-origin.x,p.z-origin.z),y=p.y-origin.y-floor
+    const radius=(G.player.shape?.r??C.HERO_RADIUS)+.01
+    const dz=Math.max(0,Math.abs(v+.11)-.03)
+    if(y< -C.HERO_HEIGHT||y>2.71||dz>=radius)return next
+    // Fold both leaves into the positive half-axis. Restrict the full
+    // swept interval, including motion past a visitor beside the sidelight.
+    const x=Math.abs(u),reach=Math.sqrt(radius*radius-dz*dz)
+    const before=(x-1.1-reach)/stroke,after=(x+reach)/stroke
+    held=slide<=before?before<1:slide<after||after>1
+    if(slide<=before)return Math.min(next,before)
+    if(slide>=after)return Math.max(next,after)
+    if(mount)return after<=1?1:before>=0?0:Math.min(museum?1:2,after)
+    return x<stroke*slide+.55?Math.max(next,slide):Math.min(next,slide)
+  }
   function tickEntry(){
     const p=G.player?.pos,now=performance.now()
     if(!p||!origin||now-last<4)return
@@ -250,10 +326,13 @@ function mount({h,r,edge,a,b},fromRight,museum,rear){
     const target=Math.abs(x)<2.5&&Math.abs(z)<3.45&&Math.abs(p.y-origin.y-floor)<2.5?1:0
     const dt=Math.min(.1,(now-last)/1000)*3.5
     last=now
-    if(target===slide)return
-    slide+=Math.max(-dt,Math.min(dt,target-slide))
+    const next=slide+Math.max(-dt,Math.min(dt,target-slide))
+    const allowed=safeShop(next,false)
+    if(allowed===slide)return
+    slide=allowed
     for(const leaf of leaves){
       leaf.x=leafX(leaf.k,slide)
+      leaf.bounds[0]=leaf.x
       if(leaf.group)leaf.group.position.x=leaf.x
       const [u,v]=world(leaf.x,-.11)
       if(leaf.hit){leaf.hit.x=origin.x+u;leaf.hit.z=origin.z+v}
@@ -342,8 +421,11 @@ function mount({h,r,edge,a,b},fromRight,museum,rear){
         return true
       }
       if(i!==edge)return join?.splitContact(i,wall)??false
-      wall(...world(left,0),...world(-1.1,0))
-      wall(...world(1.1,0),...world(right,0))
+      // Only masonry flanks use district's full-height .36 m wall.
+      // The shop has its own glass and a separate solid above the header.
+      const jamb=museum?1.1:half
+      wall(...world(left,0),...world(-jamb,0))
+      wall(...world(jamb,0),...world(right,0))
       return true
     },
     blockedAt(u,v){
@@ -372,22 +454,45 @@ function mount({h,r,edge,a,b},fromRight,museum,rear){
       if(!room||z>=-.11||hit(x,z))return
       const feet=y+terrain(dx,dz)-floor
       if(feet<-.45||feet>2.55)return
-      return {name,building:id,plans,id:'1',x,z,room:room.name,obstacles,outline:true,planAngle:-angle}
+      return {name,building:id,plans,id:'1',x,z,room:room.name,obstacles,reviewObstacles,outline:true,planAngle:-angle}
     },
     interior(host,{ground,store,offset,solid}){
       terrain=ground
       floor=shopDatum(ground)+(museum?.64:0)
       origin=offset
-      host.doors.push({...door,y:floor})
+      const sill={...door,y:floor}
+      host.doors.push(sill)
+      // Keep the outdoor threshold available on a visual-only shell
+      // rebuild as well as the original mounted parcel. Preserve prior lists.
+      if(!h.publicEntrances&&!h.interiorDoors)h.publicEntrances=[sill]
+      else if(h.publicEntrances?.length===1&&h.publicEntrances[0]?.id===sill.id)
+        h.publicEntrances=[sill]
       if(!store)return
       const y=offset.y+floor
+      // The visitor paving was drawn and sampled by walkAt but absent
+      // from the solid store. Match its flat apron then its existing fall.
+      if(!museum){
+        const [a,b]=world(0,1.5),[u,v]=world(0,4)
+        store.add(solid(offset.x+a,offset.z+b,half,1.5,angle,y-.22,y,'roof',{noGrip:true}))
+        store.add(solid(offset.x+u,offset.z+v,half,1,angle,y-.226,y,'roof',
+          {noGrip:true,tilt:-.006,thick:.22}))
+      }
       for(const [x,z,w,d,lo,hi,kind,noGrip] of contacts){
         const [u,v]=world(x,z)
         store.add(solid(offset.x+u,offset.z+v,w/2,d/2,angle,y+lo,y+hi,kind,{noGrip}))
       }
+      slide=safeShop(slide,true)
       for(const leaf of leaves){
+        leaf.bounds[0]=leaf.x=leafX(leaf.k,slide)
         const [x,z]=world(leaf.x,-.11)
-        leaf.hit=store.add(solid(x+offset.x,z+offset.z,.55,.03,angle,y,y+2.7,'smooth',{sweepRadius:2,noGrip:true}))
+        leaf.hit=store.add(solid(x+offset.x,z+offset.z,.55,.03,angle,y,y+2.7,'smooth',{sweepRadius:museum?2:3.01,noGrip:true}))
+      }
+      if(!museum){
+        const x=offset.x+ox,z=offset.z+oz
+        store.add(solid(x,z,half,.08,angle,y-5,y-.015,'wall',{noGrip:true}))
+        store.add(solid(x,z,half,.14,angle,y+2.71,y+2.81,'wall',{crossbar:true,noGrip:true}))
+        if(offset.y+host.eave>y+2.72)
+          store.add(solid(x,z,half,.08,angle,y+2.72,offset.y+host.eave,'wall',{crossbar:true}))
       }
       if(museum){
         // Close the roof over the cut with the same dimensions as its mesh.
@@ -436,11 +541,42 @@ function mount({h,r,edge,a,b},fromRight,museum,rear){
           paving(k*.8,k*.8+.8,n*.5,n*.5+.5,y(n*.5),y(n*.5+.5),(k+n)%2?stone:'#bdb8b0')
         }
         const [x,z]=world(-4.35,1.1)
-        addBench(parent,new T.Matrix4().makeRotationY(angle).setPosition(x,level,z),origin)
+        // Use the saved approach on stand, not a point behind the glass.
+        const offset=origin
+        const court={get inside(){
+          const player=G.player,p=player?.pos
+          if(!p||!offset)return false
+          const seated=player.seat?.bench
+          const pos=seated?player.seat:p
+          const [u,v]=local(pos.x-offset.x,pos.z-offset.z)
+          if(Math.abs(pos.y-offset.y-level)>.32)return false
+          if(seated)return Math.abs(v-1.1)<.12&&Math.abs(u+4.35)<1.3
+          return v>=1.36+(player.shape?.r??C.HERO_RADIUS)-.01&&v<=2.6&&Math.abs(u+4.35)<=1.33
+        }}
+        addBench(parent,new T.Matrix4().makeRotationY(angle).setPosition(x,level,z),offset,court)
       }
       const root=new T.Group()
       root.position.set(ox,level,oz);root.rotation.y=angle
       parent.add(root)
+      if(museum){
+        const covers=G.sys.rainCovers??=new Map()
+        covers.set(root,[{x:0,z:-depth/2,w:2*half,t:depth,bottom:-.24,top:head+.18},
+          {x:0,z:.9,w:2*half,t:1.8,bottom:-.24,top:3.18}])
+        parent.addEventListener('removed',function release(){
+          parent.removeEventListener('removed',release)
+          covers.delete(root)
+          for(const leaf of leaves)if(leaf.group?.parent===root){leaf.group=null;leaf.hit=null}
+        })
+      }else{
+        const covers=G.sys.rainCovers??=new Map()
+        covers.set(root,[{x:0,z:-depth/2,w:2*half,t:depth,bottom:-.24,top:head+.18},
+          {x:0,z:1.14,w:2*half,t:2.28,bottom:-.24,top:4.41}])
+        parent.addEventListener('removed',function release(){
+          parent.removeEventListener('removed',release)
+          covers.delete(root)
+          for(const leaf of leaves)if(leaf.group?.parent===root){leaf.group=null;leaf.hit=null}
+        })
+      }
       const pane=new T.MeshStandardMaterial({color:0xc1deeb,transparent:true,opacity:.24,depthWrite:false,roughness:.2})
       const frame=new T.MeshStandardMaterial({color:0x514943})
       const geo=new T.BoxGeometry()
@@ -469,7 +605,12 @@ function mount({h,r,edge,a,b},fromRight,museum,rear){
       texture.colorSpace=T.SRGBColorSpace
       const label=new T.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false})
       mesh(root,0,museum?3:3.35,museum?1.54:.34,museum?1.1:2.68,museum?.24:.59,.01,label)
-      for(const z of museum?[-1]:[-1,-7,-13]){
+      if(museum)for(const k of signs){
+        const lamp=new T.PointLight(0xffe4bf,9,4.8,2)
+        lamp.position.set(k*half*.55,head-.12,-1)
+        root.add(lamp)
+      }
+      if(!museum)for(const z of [-1,-7,-13]){
         const lamp=new T.PointLight(0xffe2b9,13,8,2)
         lamp.position.set(0,head-.24,z);root.add(lamp)
       }

@@ -296,7 +296,12 @@ function foyer(origin,floor,site,yaw){
     ...[-1,1].map(s=>({id:'aisle'+s,kind:'hall',x:s*port-aisle,z:18,w:2*aisle,d:run})),
     {id:'lower',name:'Lower bowl',kind:'hall',x:-10,z:back,w:20,d:rail-back}
   ];
-  const plans=[{id:'1',building:'cal-haas-east',revision:'haas-r7',y:0,partial:true,estimated:true,
+  const plans=[{id:'1',building:'cal-haas-east',revision:'haas-r8',y:0,partial:true,estimated:true,
+    // No partition at the sill. Keep the z=12 walls and recessed grille returns.
+    continuousHall:true,footprints:[-1,1].map(side=>({kind:'partition',points:[
+      [side*gate,11.6],[side*4,11.6],[side*4,11.9],
+      [side*14,11.9],[side*14,12.1],[side*gate,12.1]
+    ]})),
     source:'https://calbears.com/sports/2022/8/17/2022-haas-gameday-a-to-z-guide',
     rooms,doors:[[0,0,2*jamb,0],[0,12,2*gate,0],
       ...[-1,1].flatMap(s=>[18,back].map(z=>[s*port,z,2*aisle,0]))],furniture,

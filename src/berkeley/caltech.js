@@ -11,7 +11,7 @@ import {recessWalks,coveredWalk,hallLanding} from './caltechArcades.js';
 import {hall9,hallFrame} from './caltechHallPlan.js';
 import {mountLights} from './beckmanLights.js';
 import {beckman} from './beckmanInterior.js';
-import {entrance as south,radius as drumRadius} from './beckmanPlan.js';
+import {entrance as south,southBank,radius as drumRadius} from './beckmanPlan.js';
 import {surface} from './campusMasonry.js';
 
 const walnutDoor='#4d3235',ivory='#f5ecd8',stone='#d5be99',bronze='#786047',shadow='#34404b';
@@ -97,7 +97,7 @@ export function caltech(data,frame){
 
 function auditorium(b,kit){
   if(kit.i)return;
-  mountLights(b,kit.fixtureKit);
+  const clusters=mountLights(b,kit.fixtureKit,kit.wall);
   const {wall}=kit,base=kit.base-b.lift,[x,z]=b.campusArt.center;
   const radius=25.6,step=Math.PI/16;
   for(let j=0;j<32;j++){
@@ -121,6 +121,7 @@ function auditorium(b,kit){
       for(const a of [-2.23,-.75,.75,2.23])band(a,base+5.8,-1.92,.095,11.6,.13,bronze);
       for(const y of [3.1,7.5,11.6])band(0,base+y,-1.9,4.65,.12,.15,stone);
     }else{
+      if(clusters?.has(j))continue;
       band(0,wall-3.5,-1,.05,6.5,.05,bronze);
       for(const a of [-.22,0,.22])band(a,wall-6.8+Math.abs(a),-1,.32,.38,.32,bronze);
     }
@@ -243,7 +244,7 @@ function southElevation(b,kit){
     piece(a,sill,head,.08,.23,'#403132');
   const width=opening/2-.12;
   const geo=new T.PlaneGeometry(width,head-sill);
-  const mat=new T.MeshBasicMaterial({color:'#926753',side:T.DoubleSide,
+  const mat=new T.MeshBasicMaterial({color:'#494655',side:T.DoubleSide,
     transparent:true,opacity:.34,depthWrite:false});
   mat.forceSinglePass=true;
   const mesh=new T.InstancedMesh(geo,mat,2);
@@ -254,57 +255,51 @@ function southElevation(b,kit){
   });
   mesh.addEventListener('dispose',()=>{geo.dispose();mat.dispose()});
   parent.add(mesh);
-  // Estimated paired sliders under the transom. The visible passage and
-  // walkAt share the same sill, including when the terrain tile changes.
-  const art=b.campusArt,floor=base-b.lift+art.level;
-  if(Number.isFinite(floor)&&base-floor>1.9){
-    const h=base-floor,w=opening/2;
-    const paneGeo=new T.PlaneGeometry(w-.08,h-.12);
-    const panels=new T.InstancedMesh(paneGeo,mat,2);
-    const frameGeo=new T.BoxGeometry(),trim=new T.MeshLambertMaterial({color:0x584238});
-    const frames=new T.InstancedMesh(frameGeo,trim,12);
-    panels.name='Beckman · south sliding glass doors';
-    panels.userData.components=['west','east'].map(side=>({
-      id:'caltech-drum/south/door/'+side,glass:true,lightSource:false,estimated:true
+  // Four independently posed leaves, sharing their poses with the solids.
+  const art=b.campusArt,floor=base-b.lift+art.level,h=base-floor;
+  if(Number.isFinite(h)&&h>1.9&&art.southLeaves){
+    const w=southBank.leaf;
+    const paneGeo=new T.PlaneGeometry(w-.1,h-.16);
+    const panels=new T.InstancedMesh(paneGeo,mat,4);
+    const frameGeo=new T.BoxGeometry(),trim=new T.MeshLambertMaterial({color:0x999998});
+    const frames=new T.InstancedMesh(frameGeo,trim,24);
+    panels.name='Beckman · south glass pairs';
+    frames.name='Beckman · south frames and pulls';
+    panels.userData.components=art.southLeaves.map(l=>({id:l.id,glass:true,lightSource:false,estimated:true}));
+    frames.userData.components=Array.from({length:24},(_,i)=>({
+      id:art.southLeaves[Math.floor(i/6)].id+'/trim/'+i%6,glass:false,lightSource:false
     }));
-    frames.name='Beckman · south door frames';
     const pose=new T.Object3D();
-    function update(open){
-      for(let i=0;i<2;i++){
-        const sign=2*i-1,x=cx+sign*w*(.5+open),y=floor+h/2;
-        pose.position.set(x,y,cz+.24);pose.scale.set(1,1,1);pose.updateMatrix();
+    function update(){
+      for(const [i,l] of art.southLeaves.entries()){
+        const {x,z,c,s}=l.q;
+        pose.rotation.y=l.angle;
+        pose.position.set(cx+x,floor+h/2,cz+z-south.z);
+        pose.scale.set(1,1,1);pose.updateMatrix();
         panels.setMatrixAt(i,pose.matrix);
         let n=i*6;
-        function rail(dx,dy,dz,width,height,depth){
-          pose.position.set(x+dx,y+dy,cz+dz);pose.scale.set(width,height,depth);
-          pose.updateMatrix();frames.setMatrixAt(n++,pose.matrix);
+        function rail(u,y,v,width,height,d){
+          pose.position.set(cx+x+c*u+s*v,floor+y,cz+z-south.z-s*u+c*v);
+          pose.scale.set(width,height,d);pose.updateMatrix();frames.setMatrixAt(n++,pose.matrix);
         }
         for(const k of [-1,1]){
-          rail(k*(w-.06)/2,0,.24,.06,h,.08);
-          rail(0,k*(h-.09)/2,.24,w,.09,.08);
+          rail(k*(w-.05)/2,h/2,0,.05,h-.16,.075);
+          rail(0,h/2+k*(h-.08)/2,0,w,.08,.075);
+          rail(-l.side*(w/2-.095),1.1,k*.036,.032,.39,.072);
         }
-        rail(0,1.02-h/2,.24,w,.08,.08);
-        rail(-sign*(w/2-.17),1.12-h/2,.32,.04,.46,.04);
       }
       panels.instanceMatrix.needsUpdate=frames.instanceMatrix.needsUpdate=true;
     }
-    let amount=0,last=0;
-    update(amount);
+    art.paintSouth=update;update();
     for(const m of [panels,frames]){
       m.boundingSphere=new T.Sphere(new T.Vector3(cx,floor+h/2,cz),opening+h);
       parent.add(m);
     }
-    panels.addEventListener('dispose',()=>paneGeo.dispose());
+    panels.addEventListener('dispose',()=>{
+      if(art.paintSouth===update)art.paintSouth=null;
+      paneGeo.dispose();
+    });
     frames.addEventListener('dispose',()=>{frameGeo.dispose();trim.dispose()});
-    art.tickEntry=(px,pz)=>{
-      const near=Math.abs(px-cx)<w+.8&&Math.abs(pz-cz)<4.4;
-      if(amount===(near?1:0)){last=0;return}
-      const now=performance.now(),delta=last?Math.min(1,(now-last)/270):.08;
-      last=now;
-      amount=near?Math.min(1,amount+delta):Math.max(0,amount-delta);
-      if(near&&Math.abs(pz-cz)<1.2)amount=1;
-      update(amount);
-    };
   }
   return true;
 }

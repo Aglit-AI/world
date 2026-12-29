@@ -42,32 +42,42 @@ export function apply(data,frame,key,i,j){
   const rooms=[
     {id:'teatro',name:'Vestíbulo del Teatro',kind:'hall',x:-8.6,z:3.6,w:8.6,d:11.4},
     {id:'foro',name:'Vestíbulo del Foro',kind:'hall',x:1.6,z:5.2,w:4,d:6.4},
-    {id:'paso',name:'Escalera',kind:'stairs',x:0,z:6,w:1.6,d:4}]
+    {id:'paso',name:'Escalera entre vestíbulos',kind:'stairs',x:0,z:6,w:1.6,d:4}]
   const entries=[[-2.55,3.6,up,'Teatro Juan Ruiz de Alarcón'],[3.52,5.2,0,'Foro Sor Juana Inés de la Cruz']]
   const doors=entries.map(([u,v,h,label],i)=>{
     const [x,z]=world(u,v)
     return {x,z,id:id+'-'+i,normal:a+Math.PI,length:2.08,primary:!i,glazedEntry:true,thresholdDepth:i?2.2:4}
   })
   const footprints=[],obstacles=[],windows=[]
-  const plan={building:id,id:'PB',floorLabel:'Planta baja',partial:true,estimated:true,revision:1,y:0,
+  const plan={building:id,id:'PB',floorLabel:'Planta baja',partial:true,estimated:true,revision:2,y:0,
     source:'https://tesiunamdocumentos.dgb.unam.mx/ptd2018/junio/0775455/0775455.pdf#page=22',
     rooms,windows,footprints,links:[],furniture:[],doors:[...entries.map(([x,z])=>[x,z,2.08,0]),[0,8,0,4],[1.6,8,0,4]],
-    features:entries.map(([x,z,h,label],i)=>({x,z,id:doors[i].id,kind:'exit',name:label,publicEntry:true,outdoors:true,to:[]}))}
+    features:entries.map(([x,z,h,label],i)=>({x,z,id:doors[i].id,kind:'exit',name:i?'Salida del Foro · plaza':'Salida del Teatro · rampa y escaleras a la plaza',publicEntry:true,outdoors:true,to:[]}))
+      .concat({id:id+'-paso',x:.8,z:8,kind:'stairs',name:'Subida al Teatro · bajada al Foro',to:[]})}
   const plans=[plan],parts=[],hits=[],floors=[]
   const deck=(l,r,t,d,y)=>floors.push({l,r,t,d,y})
+  // UNAM accessibility study 279705 p.128 and Visit México plaza view.
+  // South return along the outside face. Fit to existing PB datums.
+  const foot=-19.1,crest=-8.6,end=-6.4,outer=-8.5,inner=-6.8,left=-21.3
+  const length=crest-foot,depth=inner-outer
+  const onSlope=(x,z)=>x>=foot&&x<=crest&&z>=outer&&z<=inner
+  const height=x=>up*Math.max(0,Math.min(1,(x-foot)/length))
+  deck(left,crest,-10,outer,0)
+  deck(left,foot,outer,inner,0)
+  deck(crest,end,outer,-5.2,up)
   deck(-8.6,-.55,-5.2,3.6,up)
   deck(-8.6,0,3.6,15,up)
   deck(-.55,5.6,-6.8,5.2,0)
   deck(1.6,5.6,5.2,11.6,0)
   deck(-8.6,5.6,-10,-6.8,0)
   for(let i=0;i<4;i++){
-    deck(-8.6,-.55,-6.8+i*.4,-6.8+(i+1)*.4,.15*(i+1))
+    deck(end,-.55,inner+i*.4,inner+(i+1)*.4,.15*(i+1))
     deck(i*.4,(i+1)*.4,6,10,.15*(4-i))
   }
   const find=(x,z)=>floors.find(p=>x>=p.l&&x<=p.r&&z>=p.t&&z<=p.d)
   const approach=(x,z)=>x>=-8.6&&x<=5.6&&z>=-14&&z< -10
   const prior=data.mask.paving
-  data.mask.paving=(X,Z)=>!!find(...local(X,Z))||approach(...local(X,Z))||!!prior?.(X,Z)
+  data.mask.paving=(X,Z)=>!!find(...local(X,Z))||onSlope(...local(X,Z))||approach(...local(X,Z))||!!prior?.(X,Z)
   function add(x,z,w,d,lo,hi,color,hit=false){
     const p={x,z,w,d,lo,hi,color}
     parts.push(p)
@@ -102,6 +112,18 @@ export function apply(data,frame,key,i,j){
     add(x,z,2.08,.16,h+2.5,h+2.65,ink)
     add(x,z,2.08,.15,h+2.76,h+3.13,ink)
   }
+  // Guard the terrace edge and stair return without crossing either route.
+  const rails=[[foot,end,outer+.045],[foot,crest,inner-.045]]
+  for(const [l,r,z] of rails){
+    const count=Math.ceil((r-l)/1.35)
+    for(let i=0;i<=count;i++){
+      const x=l+.035+(r-l-.07)*i/count,h=height(x)
+      add(x,z,.05,.05,h-.025,h+.92,ink)
+    }
+  }
+  for(const z of [outer+.045,-7.1,-5.25])add(end-.045,z,.05,.05,up,up+.92,ink)
+  for(const h of [.12,.6,.92])add(end-.045,(outer-5.2)/2,.05,-5.2-outer,up+h-.025,up+h+.025,ink)
+  hits.push({x:end-.045,z:(outer-5.2)/2,w:.09,d:-5.2-outer,lo:0,hi:up+.95})
   const seats=[[-6.2,13.85,up],[3.48,10.82,0]]
   for(const [x,z,h] of seats){
     add(x,z,2,.56,h,h+.41,ink,true)
@@ -171,6 +193,12 @@ export function apply(data,frame,key,i,j){
       return store.add(solid(X+offset.x,Z+offset.z,w/2,d/2,a+angle,offset.y+base+lo,offset.y+base+hi,type,{noGrip:true,...extra}))
     }
     for(const p of hits)put(p.x,p.z,p.w,p.d,p.lo,p.hi)
+    // Local +Z at yaw + pi/2 points up the ramp along site +X.
+    put((foot+crest)/2,(outer+inner)/2,depth,length,-2,0,'smooth',Math.PI/2,{tilt:up,thick:2})
+    for(const [l,r,z] of rails){
+      put((l+crest)/2,z,.09,length,0,.95,'wall',Math.PI/2,{tilt:up,thick:2})
+      if(r>crest)put((crest+r)/2,z,r-crest,.09,0,up+.95)
+    }
     for(const {l,r,t,d,y} of floors)put((l+r)/2,(t+d)/2,r-l,d-t,-2,y,'smooth')
     put(-1.5,-12,14.2,4,-2.12,-.12,'smooth',0,{tilt:.12,thick:2})
     for(const [x,z,w,d] of [...ceilings,[3.57,4.58,2.94,1.24]])put(x,z,w,d,H,H+.24)
@@ -196,6 +224,7 @@ export function apply(data,frame,key,i,j){
     const covers=G.sys.rainCovers??=new Map()
     covers.set(root,[...ceilings,[3.57,4.58,2.94,1.24]].map(([x,z,w,t])=>({x,z,w,t,bottom:-2,top:H+.24})))
     const release=bindVisitSlab(ground,parent,[ox,oz,c,s],[[-8.6,0,-15,10],[0,5.6,-11.6,10]])
+    const freeRamp=bindVisitSlab(ground,parent,[ox,oz,c,s],[[left,crest,-inner,10]])
     const block=(x,y,z,w,h,d,color)=>{
       const [X,Z]=world(x,z)
       box(X,base+y,Z,w,h,d,a,color)
@@ -220,6 +249,22 @@ export function apply(data,frame,key,i,j){
       const nx=Math.ceil((r-l)/1.1),nz=Math.ceil((d-t)/1.1),w=(r-l)/nx,h=(d-t)/nz
       for(let m=0;m<nx;m++)for(let n=0;n<nz;n++)
         block(l+(m+.5)*w,y-.0175,t+(n+.5)*h,w-.004,.035,h-.004,['#a59c91','#afa79e','#a39b92'][(m*7+n*5+m*n)%3])
+    }
+    // Same axes as the sloped contact. Keep all paving below the rails.
+    const at=(x,z,h=0)=>{const [X,Z]=world(x,z);return [X,base+height(x)+h,Z]}
+    for(let i=0;i<14;i++){
+      const x=foot+length*i/14,u=foot+length*(i+1)/14
+      quad(at(x,outer),at(x,inner),at(u,inner),at(u,outer),i%2?'#aca499':'#a79f94')
+    }
+    quad(at(foot,outer),at(crest,outer),at(crest,outer,-2),at(foot,outer,-2),stone)
+    quad(at(crest,inner),at(foot,inner),at(foot,inner,-2),at(crest,inner,-2),stone)
+    for(const [l,r,z] of rails)for(const h of [.12,.6,.92]){
+      const beam=new T.Mesh(geo,frameMat)
+      beam.scale.set(Math.hypot(length,up),.05,.05)
+      beam.rotation.z=Math.atan2(up,length)
+      beam.position.set((foot+crest)/2,up/2+h,z)
+      beam.userData.glass=false;beam.userData.lightSource=false;root.add(beam)
+      if(r>crest)block((crest+r)/2,up+h,z,r-crest,.05,.05,ink)
     }
     const pt=(x,z)=>{const [X,Z]=world(x,z);return [X,ramp(z),Z]}
     for(let n=0;n<14;n++){
@@ -259,7 +304,7 @@ export function apply(data,frame,key,i,j){
       light.userData.lightSource=true;light.userData.glass=false;light.position.set(x,H-.24,z);root.add(light)
     }
     geo.addEventListener('dispose',function dispose(){
-      geo.removeEventListener('dispose',dispose);covers.delete(root);release?.()
+      geo.removeEventListener('dispose',dispose);covers.delete(root);release?.();freeRamp?.()
       for(const m of [pane,frameMat,pull,bulb])m.dispose()
       for(const l of leaves)if(l.mesh?.parent===root)l.mesh=null
     })
@@ -279,12 +324,14 @@ export function apply(data,frame,key,i,j){
     },
     blockedAt(X,Z){
       const [x,z]=local(X,Z)
+      if(rails.some(([l,r,v])=>Math.hypot(Math.max(l-x,0,x-r),Math.max(0,Math.abs(z-v)-.045))<.32))return true
       if(hits.some(p=>p.lo<2.5&&Math.abs(x-p.x)<p.w/2+.32&&Math.abs(z-p.z)<p.d/2+.32))return true
       return leaves.some(l=>distance(l,x,z)<.32)
     },
     walkAt(X,Z){
       if(base==null)return
       const [x,z]=local(X,Z),p=find(x,z)
+      if(onSlope(x,z))return base+height(x)
       if(p)return base+p.y
       if(approach(x,z))return ramp(z)
     },

@@ -1084,6 +1084,11 @@ def('toast', 0.5, 0.25, '', (t) => { T(t, 'sine', C6, C6, 0.08, 0.1); T(t + 0.07
 def('toast:warn', 0.7, 0.3, '', (t) => { T(t, 'triangle', 392, 392, 0.09, 0.16); T(t + 0.11, 'triangle', 330, 311, 0.16, 0.16); });
 def('coin', 0.8, 0.05, '', (t) => { FM(t, 1760, 2.5, 1.2, 0.12, 0.2); FM(t + 0.06, 2637, 2.5, 1, 0.3, 0.18); });
 def('sparkle', 0.9, 0.08, 'w', (t) => { sparkle(t, 5, 0.1); });
+// Passenger arrival signal through the normal effects mix and mute controls.
+def('transitArrival', 1, .8, 'w', (t) => {
+  FM(t, 784, 2, .55, .48, .15);
+  FM(t+.24, 587.33, 2, .42, .78, .14);
+});
 def('chime', 0.9, 0.08, 'w', (t) => { FM(t, C6, 3.5, 1.5, 0.9, 0.22); FM(t + 0.12, 1568, 3.5, 1.2, 1.1, 0.16); });
 
 // Dondolo counts in with three short wooden taps. The fourth beat lands with the attack.

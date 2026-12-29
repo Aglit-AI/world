@@ -39,7 +39,17 @@ try{
     }
   }
   const tiles=Object.create(null);
+  // Retain explicit place keys and cross-tile registrations. Only q-number
+  // names are auto-discovered here. Unlisted sketches stay unregistered.
   let count=0;
+  for(const [key,files] of Object.entries(JSON.parse(previous.slice(header.length,-2)))){
+    for(const name of files){
+      if(pattern.test(name)||!/^[a-z0-9]+_\d+_\d+\.js$/.test(name))continue;
+      if(!names.has(name)&&!lstatSync(path.join(dir,name),{throwIfNoEntry:false})?.isFile())continue;
+      (tiles[key]??=[]).push(name);
+      count++;
+    }
+  }
   for(const name of [...names].sort()){
     const hit=pattern.exec(name);
     if(!hit)continue;

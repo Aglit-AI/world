@@ -1,6 +1,7 @@
+import {C} from '../core.js';
 import {addBench} from '../benches.js';
 import {box as solid,round,covers} from '../climb/solids.js';
-import {beckmanPlans,entrance,portalAngle,portalHead,portalWidth,portalX,portalZ,stage,stageHeight,rows,house,radius} from './beckmanPlan.js';
+import {beckmanPlans,southBank,entrance,portalAngle,portalHead,portalWidth,portalX,portalZ,stage,stageHeight,rows,house,radius} from './beckmanPlan.js';
 import {t} from '../i18n.js';
 const pi=Math.PI,cream='#f0e6d0',gold='#bc944d',walnut='#643c2b',wine='#81293f',floor='#aa7958';
 const step=pi/16,doorZ=entrance.z;
@@ -15,6 +16,12 @@ export function beckman(h,x,z){
   h.x=x;h.z=z;
   const art=h.campusArt;
   art.door=h.anchor;art.entryId='caltech-drum-south';
+  // Preserve the structural anchor. Emit each mounted sill once through
+  // b.doors so district.miniThresholds can join it to the streamed rim.
+  art.southEntries=southBank.pairs.map(({x:mid,id})=>({
+    x:x+mid,z:z+doorZ,normal:0,length:2*southBank.leaf,
+    primary:mid<0,id,glazedEntry:true,estimated:true
+  }));
   // Travel consumes a scalar along the outward normal. Land on the
   // mall path, 77 cm beyond the toe at the Popular arrival's northing.
   art.approach=entrance.toe+.77-doorZ;
@@ -74,7 +81,55 @@ function build(b,{box,tri,ground,offset,store,parent,T}){
     if(i)block(s*doorZ,(lintel-3)/2,c*doorZ,w+.05,lintel+3,.32,a,cream,'wall');
     else{
       for(const j of [-1,1])block(j*(w/2-.1),lintel/2,doorZ,.2,lintel,.4,0,walnut,'wall');
-      b.doors.push({x:cx,z:cz+doorZ,normal:0,length:entrance.width,primary:true,estimated:true});
+      const {post,leaf,depth,pairs}=southBank;
+      block(0,lintel/2,doorZ,post,lintel,.4,0,'#949597','wall');
+      const previous=art.southLeaves;
+      const leaves=art.southLeaves=[];
+      function pose(l,t){
+        const angle=l.side*t*pi/2,c=Math.cos(angle),s=Math.sin(angle);
+        return {angle,c,s,x:l.mid+l.side*leaf*(1-.5*c),
+          z:doorZ+.245+l.side*leaf*.5*s};
+      }
+      function clear(p,x,z){
+        const a=x-p.x,d=z-p.z;
+        return Math.hypot(Math.max(0,Math.abs(a*p.c-d*p.s)-leaf/2),
+          Math.max(0,Math.abs(a*p.s+d*p.c)-depth));
+      }
+      function sync(l,p){
+        l.angle=p.angle;
+        Object.assign(l.q,{x:p.x,z:p.z,c:p.c,s:p.s});
+        if(l.hit)Object.assign(l.hit,{x:cx+offset.x+p.x,z:cz+offset.z+p.z,c:p.c,s:p.s});
+      }
+      for(const [i,{x:mid,id}] of pairs.entries()){
+        b.doors.push({...art.southEntries[i],y});
+        for(const side of [-1,1]){
+          const t=previous?.[leaves.length]?.t??0;
+          const l={mid,side,t,id:id+'/'+(side<0?'west':'east'),
+            q:solid(0,0,leaf/2,depth)};
+          const p=pose(l,t);
+          if(store)l.hit=store.add(solid(cx+offset.x+p.x,cz+offset.z+p.z,leaf/2,depth,
+            p.angle,offset.y+y,offset.y+y+lintel,'smooth',{noGrip:true,sweepRadius:2}));
+          sync(l,p);leaves.push(l);
+        }
+      }
+      let last;
+      art.tickEntry=(px,pz)=>{
+        const x=px-cx,z=pz-cz,now=performance.now();
+        const delta=last==null ? .06 : Math.min(.25,(now-last)/360);
+        last=now;
+        let changed=false;
+        for(const l of leaves){
+          const near=Math.abs(x-l.mid)<leaf+1&&Math.abs(z-doorZ)<4.4;
+          const goal=Math.max(0,Math.min(1,l.t+(near?delta:-delta)));
+          while(goal!==l.t){
+            const t=near?Math.min(goal,l.t+.01):Math.max(goal,l.t-.01);
+            const p=pose(l,t),d=clear(p,x,z);
+            if(d<C.HERO_RADIUS+.035&&d<=clear(l.q,x,z))break;
+            l.t=t;sync(l,p);changed=true;
+          }
+        }
+        if(changed)art.paintSouth?.();
+      };
     }
     if(i===0||i===31){
       // caltech.auditorium draws the two south piers at the ends of
@@ -370,8 +425,21 @@ function build(b,{box,tri,ground,offset,store,parent,T}){
   const audience={};
   for(const {id,x,z,w,a,seats} of rows){
     if(chair)chair.makeRotationY(a+pi).scale(new T.Vector3(.51/2.78,1,1));
-    trace(x,z,w,.62,a,'seat');
-    block(x,.43,z,w,.18,.62,a,'#b57855','thing');
+    // The aisle edge, map and broad contact share the same row limits.
+    // The seat surface stops 4 cm below the .52 m Sit and guest anchors.
+    // Keep the front low and give the back its own non-grippable contact.
+    const c=Math.cos(a),s=Math.sin(a)
+    const front=-.31,rear=.375,center=(front+rear)/2
+    const rx=x+center*s,rz=z+center*c
+    trace(rx,rz,w,rear-front,a,'seat')
+    barriers.push(solid(rx,rz,w/2,(rear-front)/2,a))
+    if(store){
+      const X=offset.x+cx+x,Z=offset.z+cz+z,Y=offset.y+y
+      store.add(solid(X,Z,w/2,.31,a,Y,Y+.48,'thing',{noGrip:true}))
+      const k=(.20+rear)/2
+      store.add(solid(X+k*s,Z+k*c,w/2,(rear-.20)/2,a,Y+.27,Y+1.11,'smooth',{noGrip:true}))
+    }
+    block(x,.405,z,w,.15,.62,a,'#b57855');
     block(x+.27*Math.sin(a),.69,z+.27*Math.cos(a),w,.84,.14,a,wine);
     const back=(d,k,h,width,height,color)=>block(x+d*Math.cos(a)+k*Math.sin(a),h,
       z-d*Math.sin(a)+k*Math.cos(a),width,height,.042,a,color);
@@ -385,15 +453,20 @@ function build(b,{box,tri,ground,offset,store,parent,T}){
       back(d,.35,.79,w/seats-.055,.53,j%2?'#ae5551':'#a14a49');
     }
     for(let j=0;j<=seats;j++){
-      const d=w*(j/seats-.5);
-      block(x+d*Math.cos(a),.43,z-d*Math.sin(a),.07,.73,.48,a,walnut);
+      // Set the end standards inside the row instead of projecting into
+      // the aisle. Carry each arm to the floor and retain the wood cap.
+      const d=w*(j/seats-.5)+(j===0 ? .035 : j===seats ? -.035 : 0)
+      const u=x+d*c,v=z-d*s
+      block(u,.365,v,.067,.73,.20,a,'#514740')
+      block(u,.7625,v,.07,.065,.48,a,walnut);
     }
   }
   // Local display adapter. Do not mutate the shared directory records
   // or expose unconnected levels, platforms or outdoor stairs as stops.
   const main=beckmanPlans.find(f=>f.id==='1');
   art.housePlans=[{...main,rooms:main.rooms.filter(r=>r.z<doorZ),
-    footprints,audience,furniture:[],features:[],doorIds:['beckman-south-sill',null,null]}];
+    footprints,audience,furniture:[],features:main.features.filter(f=>f.kind==='exit'),
+    doorIds:[...southBank.pairs.map(p=>p.id),null,null]}];
 
   // Gallery view from the orchestra: continuous pale curved fascia,
   // inset dark underside and top rail. Estimated profile within the
@@ -425,6 +498,7 @@ function build(b,{box,tri,ground,offset,store,parent,T}){
     const dx=u-cx,dz=v-cz;
     // Include the outside ends of the rail profiles, beyond the colonnade.
     if(Math.abs(dx)>27||dz< -27||dz>entrance.toe+.32)return false;
+    if(art.southLeaves?.some(l=>covers(l.q,dx,dz,C.HERO_RADIUS)))return true;
     return barriers.some(q=>covers(q,dx,dz,.32));
   };
   art.walkAt=(u,v)=>{

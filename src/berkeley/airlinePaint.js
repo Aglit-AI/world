@@ -102,16 +102,26 @@ export function drawLivery(ctx,fin,livery,length,type){
     }
     const dark='#132535';
     shape(ctx,dark,20,122,36,96,77,98,83,115,57,121);
+    ctx.globalCompositeOperation='destination-out';
+    shape(ctx,dark,24,120,37,99,75,101,79,113,56,118);
+    ctx.globalCompositeOperation='source-over';
     rect(ctx,upper,45,95,3,27);
     if(paint!=='FDX'&&paint!=='UPS'){
       const step=1024*.82/length;
       ctx.fillStyle=paint==='SIA'||paint==='ANA'?'#93c3da':dark;
       for(let x=119;x<816;x+=step){
         if(Math.abs(x-456)<12||Math.abs(x-495)<10)continue;
-        ctx.beginPath();ctx.ellipse(x,125,step*.21,6,0,0,Math.PI*2);ctx.fill();
-        if(type==='A388'||(/^B74/.test(type)&&x<285)){
-          ctx.beginPath();ctx.ellipse(x,89,step*.19,5,0,0,Math.PI*2);ctx.fill();
+        const upperDeck=type==='A388'||(/^B74/.test(type)&&x<285);
+        ctx.beginPath();ctx.ellipse(x,125,step*.22,6,0,0,Math.PI*2);ctx.fill();
+        if(upperDeck){
+          ctx.beginPath();ctx.ellipse(x,89,step*.20,5,0,0,Math.PI*2);ctx.fill();
         }
+        ctx.globalCompositeOperation='destination-out';
+        ctx.beginPath();ctx.ellipse(x,125,step*.166,4.95,0,0,Math.PI*2);ctx.fill();
+        if(upperDeck){
+          ctx.beginPath();ctx.ellipse(x,89,step*.15,4,0,0,Math.PI*2);ctx.fill();
+        }
+        ctx.globalCompositeOperation='source-over';
       }
     }
     for(const x of [94,829]){

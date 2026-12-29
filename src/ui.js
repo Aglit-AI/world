@@ -751,9 +751,9 @@ function updateHud(dt) {
     flightWarm=true;
     import('./space/index.js').catch(()=>{flightWarm=false;});
   }
-  // Start one cancellable preparation during a sustained rocket burn.
+  // Start one cancellable preparation for either space mount.
   // The actual switch still requires 120 m and a live climb.
-  if(!launching&&!ascent&&upward&&G.player.ride?.rocket&&canSwitchToSpace(false,50)){
+  if(!launching&&!ascent&&upward&&G.player.ride?.space&&canSwitchToSpace(false,50)){
     const ride=G.player.ride;
     const pending=import('./space/index.js').then(flight=>flight.departureModel()).catch(()=>null);
     ascent={ride,pending};
@@ -1360,15 +1360,23 @@ const MARK_ICON = { quest: ['quest', '#ffc83a'], turnin: ['check', '#3fd0c0'], s
 function updateNpcTags() {
   const npcs = G.npcs, p = G.player.pos, fr = ui.frame;
   let used = 0;
-  for (let i = 0; i < npcs.length && used < NTAG_MAX; i++) {
-    const n = npcs[i];
+  // A passing driver borrows one speech tag without joining the persistent
+  // NPC list. Keep the line readable when the impact turns the camera away.
+  const speaker = G.trafficSpeaker;
+  for (let i = speaker ? -1 : 0; i < npcs.length && used < NTAG_MAX; i++) {
+    const n = i < 0 ? speaker : npcs[i];
     if (n.visible === false || n.down) continue;
     const dx = n.x - p.x, dz = n.z - p.z, d2 = dx * dx + dz * dz;
     const bark = n.bark && n.bark.t > 0 && n.bark.text ? n.bark.text : '';
-    if (d2 > 3600 || (d2 > 144 && !n.marker && !bark)) continue;
+    if (i >= 0 && (d2 > 3600 || (d2 > 144 && !n.marker && !bark))) continue;
     const def = n.def || NPCS[n.id];
     const ht = (def && def.model && def.model.height) || (n.humanoid && n.humanoid.height) || (def && def.hero && HEROES[def.hero] ? HEROES[def.hero].model.height : 1.6);
-    if (!project(n.x, n.y + ht + 0.3, n.z)) continue;
+    if (i < 0) {
+      if (!project(n.x, n.y + ht + .3, n.z) || _px < 86 || _px > ui.vw - 86 || _py < 106 || _py > ui.vh - 44) {
+        if(n.hello)continue;
+        _px = ui.vw * .5; _py = Math.max(112, ui.vh * .29);
+      }
+    } else if (!project(n.x, n.y + ht + 0.3, n.z)) continue;
     if (_px < -60 || _px > ui.vw + 60 || _py < -30 || _py > ui.vh + 30) continue;
     const t = ntags[used++];
     t.seen = fr;
@@ -1376,7 +1384,7 @@ function updateNpcTags() {
     const mk = n.saw ? 'saw' : n.marker || '';
     if (t.markKey !== mk) { t.markKey = mk; t.mark.innerHTML = MARK_ICON[mk] ? icon(MARK_ICON[mk][0], MARK_ICON[mk][1]) : ''; setShow(t.mark, !!MARK_ICON[mk]); }
     if (t.barkTxt !== bark) { t.barkTxt = bark; if (bark) setTxt(t.bark, bark); setCls(t.bark, 'on', !!bark); }
-    setCls(t.name, 'on', d2 < 100);
+    setCls(t.name, 'on', i < 0 || d2 < 100);
     setTx(t.el, 'translate3d(' + r2(_px) + 'px,' + r2(_py) + 'px,0) translate(-50%,-100%)');
     setOp(t.el, 1);
   }
@@ -1700,6 +1708,7 @@ const menu = {
   sel: { inv: null, shop: 0, recipe: null, forge: null, mark: null },
 };
 const MENU_META = {
+  caltrain: ['Caltrain', 'map'],
   privateParty: ['Private party','heart'],
   storefront: ['', 'board'], business: ['', 'board'],
   friends: ['Friends', 'heart'],
@@ -1797,6 +1806,7 @@ function renderMenuFrame() {
     return;
   }
   let name = id === 'business' ? menu.arg.name : t('menu.' + id, meta[0]);
+  if (id === 'caltrain' && menu.arg?.title) name = menu.arg.title;
   if (id === 'shop' && SHOPS[menu.arg]) name = SHOPS[menu.arg].name;
   if (id === 'map' && G.sys.space && !menu.arg?.fieldRegion) name = t('space.Earth','Earth');
   else if (id === 'map' && G.sys.real) name = (menu.arg?.fieldRegion?.taxon||menu.arg?.fieldRegion?.locationPreview) ?
@@ -1954,7 +1964,7 @@ SCREENS.art = { custom:true, build(host) { artCollection(host,artworks,G.sys.rea
     if(G.sys.real?.map&&menu.id==='art')openMenu('map',{fieldRegion:{artPreview:{id,work}}});
   }:null); } };
 SCREENS.passport = { custom:true, build:passport };
-SCREENS.survey = { custom:true, build(host) { survey(host,G); } };
+SCREENS.survey = { custom:true, build(host) { survey(host,G,menu.arg?.landmark); } };
 SCREENS.pause = { render: () => mainMenu(!!G.sys.talk?.available()) };
 SCREENS.npcs = { custom:true, build(host) {
   G.sys.talk?.roster(host, target => {
@@ -1984,12 +1994,7 @@ ACT.launch = action => {
 ACT.close = () => closeMenu();
 // An action that enters play should leave the entire panel stack.
 function resumeGame() { menu.returnTo = null; closeMenu(); }
-ACT.reportProblem = () => {
-  if(!G.sys.net)return toast(t('menu.chatLoading','Chat is still loading.'),'info');
-  menu.hadLock=false;
-  resumeGame();
-  emit('lucas:ask',{report:true});
-};
+ACT.reportProblem = () => openMenu('survey');
 ACT.dismiss = resumeGame;
 ACT.together = () => { resumeGame(); emit('net:open', {}); };   // src/net/panel.js
 ACT.myworld = () => { resumeGame(); if (G.sys.homemade?.inside) G.sys.homemade.leave(); };
@@ -2004,6 +2009,11 @@ export function registerPanel(id, label, extension) {
   } };
 }
 const fusions={ashpepper:'ember',frostmint:'rime',glowcap:'volt',purple_iris:'bloom',fen_lotus:'tide',skyiron_ore:'ward'};
+SCREENS.caltrain={render:()=>menu.arg.render(esc)};
+ACT.ctPick=key=>{
+  if(menu.arg.pick(key))closeMenu();
+  else renderMenuBody(false);
+};
 SCREENS.explore={ render() {
   const actions=[
     ['vehicle','Vehicle workshop','Grab, rotate and join parts. Choose a plan or build your own.'],
@@ -3571,6 +3581,44 @@ export function update(dt) {
     if (ui.clock - lastErrAt > 2) { lastErrAt = ui.clock; console.error('[ui] update failed', err); }
   }
 }
+// Match preparing-world without re-entering title mode. Above projected
+// labels, below the existing area banner, HUD and menus. Physics owns readiness.
+let sceneryCover, sceneryFade, sceneryStill = false;
+function showArrivalScenery() {
+  if (!G.sys.space && G.sys.real?.arrivalPending === true) {
+    sceneryStill = false;
+    if (sceneryFade) {
+      sceneryFade.onfinish = null;
+      sceneryFade.cancel();
+      sceneryFade = null;
+    }
+    if (sceneryCover?.isConnected) return;
+    const cover = sceneryCover = document.createElement('div');
+    cover.style.cssText = 'position:absolute;inset:0;pointer-events:none;display:grid;place-items:center;background:radial-gradient(ellipse at 70% 30%,#65649d,#342e58 55%,#1e1937);color:#fff8ea';
+    const cue = document.createElement('span');
+    cue.setAttribute('role','status');
+    cue.textContent = t('world.loadingScenery', 'Loading scenery…');
+    cover.append(cue);
+    ui.L.world.after(cover);
+    if (cue.animate && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      cue.animate([{opacity:.72},{opacity:1}], {duration:1350,easing:'ease-in-out',direction:'alternate',iterations:16});
+    }
+    return;
+  }
+  if (!sceneryCover || sceneryFade) return;
+  // UI precedes draw. Leave the first ready scene covered for one draw.
+  if (!sceneryStill) { sceneryStill = true; return; }
+  const cover = sceneryCover;
+  const reveal = () => {
+    cover.firstElementChild?.getAnimations?.().forEach(animation => animation.cancel());
+    cover.remove();
+    sceneryCover = sceneryFade = null;
+  };
+  if (!cover.animate || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return reveal();
+  sceneryFade = cover.animate([{opacity:1},{opacity:0}], {duration:300,easing:'ease-out',fill:'forwards'});
+  sceneryFade.onfinish = reveal;
+}
+
 function frame(dt) {
   ui.clock += dt; ui.frame++;
   const it = G.intent, mode = G.mode;
@@ -3596,6 +3644,7 @@ function frame(dt) {
     else if (mode === 'title') { const b = title.btns && title.btns.querySelector('button[data-act]'); if (b) b.click(); }
   }
 
+  showArrivalScenery();
   const now = G.mode;
   if (dlg.relock && now !== 'dialogue') {
     dlg.relock = false;

@@ -16,7 +16,8 @@ export function outline(draw,id,work){
     const p=(u,v)=>[x+u*C+v*S,0,z-u*S+v*C];
     quad(p(-w/2,-d/2),p(w/2,-d/2),p(w/2,d/2),p(-w/2,d/2));
   }
-  draw({id,x:0,z:0,work},()=>0,{parent,tri,quad,box},null,{x:0,y:0,z:0});
+  // A renderer may also own detached landscaping. Request only the artwork.
+  draw({id,x:0,z:0,work,outlineOnly:true},()=>0,{parent,tri,quad,box},null,{x:0,y:0,z:0});
   parent.updateMatrixWorld();
   const v=new T.Vector3(),instance=new T.Matrix4(),m=new T.Matrix4();
   parent.traverseVisible(o=>{

@@ -1,5 +1,5 @@
 import {t} from '../i18n.js';
-import {sanctuaryLayout,portalOffsets} from '../berkeley/stanford.js';
+import {sanctuaryLayout,portalOffsets,tenWalk} from '../berkeley/stanford.js';
 
 // North portal midpoint, east along the facade, south toward the altar.
 // © OpenStreetMap contributors via OpenFreeMap 14/2631/6352, 2026-12-20.
@@ -7,7 +7,7 @@ import {sanctuaryLayout,portalOffsets} from '../berkeley/stanford.js';
 // https://music.stanford.edu/venues-facilities/venues/memorial-church
 // https://trees.stanford.edu/treewalks/innerquadtrees-2025-10-17.pdf
 // Room and fixture locations are schematic. Never use as collision bounds.
-export const revision='stanford-campus-20261228-8';
+export const revision='stanford-campus-20261229-565';
 // https://maps.stanford.edu/ada/pdf/ADAMAP01-500.pdf (13 July 2007)
 const outline='M-12.6 0H12.5V6.4Q14 8.6 12.4 10.4V24.6H14V29.1H17.6C27 31 28 45 14 47V52H9Q1 68 -9 52H-14Q-16 60 -23 58Q-32 53 -21 46C-28 38 -22 30 -14 30V24.5H-12.2V10.7Q-14 8.5 -12.3 6.8Z';
 const ink='#364749',sand='#ead7aa',gold='#ab7947',green='#226c61';
@@ -162,6 +162,15 @@ export function showPlans(host,position,signal){
      path('M-1.39 -98.97L-1.28 -77.55L-1.15 -73.61L.37 -37.08','none',green,.58);
      label(26,-77.45,'North passage',3.4,green);
      path('M2 -77.45H11','none',green,.38);
+     // Exterior passage only. No waypoint into the office.
+     const {west,east,front,back}=tenWalk;
+     // Trace the narrow courtyard neck until it flares at the far end.
+     path('M58.6 -81L58.2 -97.2H66.1L66.4 -81Z','#fff7df');
+     path('M58.6 -81L58.2 -97.2 M66.4 -81L66.1 -97.2','none',ink,.34);
+     rect(58.6,back,7.6,1.3,'#fff7df');
+     rect(west,back,east-west,front-back+.6,'#fff7df');
+     path('M'+west+' '+back+'V'+front+' M'+east+' '+back+'V'+front,'none',green,.52);
+     label(76,-77.5,'Building 10',2.85);
      // S. Patel, 17 October 2025. Numbering begins at outer southeast.
      let island=8;
      for(const [u,v,r] of [[-61.24,-32.22,8.34],[-18.11,-19.62,8.33],[25.94,-8.51,8.87],[68.5,3.1,8.48],
@@ -169,7 +178,14 @@ export function showPlans(host,position,signal){
        const [cx,cy]=local(u,v);
        node('circle',{cx,cy,r,fill:'#93b685',stroke:green,'stroke-width':.6});
        for(const [x,y] of [[-3,-2],[2,3],[4,-3]])node('circle',{cx:cx+x,cy:cy+y,r:3.2,fill:'#497d60'});
-       label(cx,cy,String(island--),5.5,green);
+       if(island===6){
+         // Center of the one circular bench, not a building entry.
+         node('circle',{cx,cy,r:1.32,fill:'#e5d4b7',stroke:ink,'stroke-width':.42});
+         label(cx,cy+5.2,'6',3.6,green);
+         path('M'+cx+' '+(cy-1.4)+'v-8.6','none',ink,.36);
+         label(cx,cy-12.1,'Fingado Memorial Bench',2.65);
+       }else label(cx,cy,String(island),5.5,green);
+       island--;
      }
      path(outline,sand,ink,.65);
      label(0,-101,'The Oval ↑',3.7);label(0,-92,'Memorial Court',3.9);label(-44,-37,'Main Quad',5.4);
@@ -179,7 +195,8 @@ export function showPlans(host,position,signal){
        const [cx,cy]=local((position.lon+122.170262)*88400,(37.427487-position.lat)*111320);
        const throughGate=cx>=-3.55&&cx<=1.05&&cy>=-81.1&&cy< -73.7;
        const memorialCourt=cx>=-21&&cx<=18.3&&cy>=-100&&cy< -81;
-       if(throughGate||memorialCourt||(Math.abs(cx)<88&&cy>=-74&&cy<=0)){
+       const tenPass=cy>=back?cx>=west&&cx<=east&&cy< -74:cy>=-97&&cx>=58.6&&cx<=66;
+       if(tenPass||throughGate||memorialCourt||(Math.abs(cx)<88&&cy>=-74&&cy<=0)){
          node('circle',{cx,cy,r:2.6,fill:'#176bd3',stroke:'white','stroke-width':.8});
          notice.textContent=t('plan.here','Blue dot indicates your position');return;
        }

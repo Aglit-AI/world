@@ -111,7 +111,7 @@ function museum(world,local,angle,rim,front,rear,north,south,a,bEnd,link){
     x:outerX,z:far,w:5,d:23})
   const locate=(x,z)=>rooms.find(r=>x>=r.x&&x<=r.x+r.w&&z>=r.z&&z<=r.z+r.d+.0001)
   const parts=[],blocks=[],lights=[],seats=[],panes=[]
-  const plan={id:'PT',building:id,revision:4,floorLabel:'PT',y:0,rooms,estimated:true,
+  const plan={id:'PT',building:id,revision:5,floorLabel:'PT',y:0,rooms,estimated:true,
     partial:true,trainingEligible:false,source:'https://www.museodiromaintrastevere.it/it/infopage/accessibilit-disabili',
     doors:[[0,0,2*half,0],[midDoor,wallZ,span,0]],windows:[],furniture:[],footprints:[],
     features:[{id:id+'-1b',kind:'exit',name:"Piazza di Sant’Egidio",x:0,z:0,
@@ -319,6 +319,37 @@ function museum(world,local,angle,rim,front,rear,north,south,a,bEnd,link){
         roll:0,yaw:0,tilt:k*(Math.PI/2-a)})
     }
   }
+  // Visitor services, 2026 service charter p34, checked 2026-12-29.
+  // https://museodiromaintrastevere.it/sites/default/files/f_servizio-scientifico/Carta%20dei%20Servizi%20MUSEI%202026.pdf#page=34
+  // https://museodiromaintrastevere.it/it/informazioni_pratiche/condizioni_di_accesso2
+  // Reception and publications confirmed. Their joinery, right-hand placement
+  // and shared counter are estimates. No invented doorway to toilets or lift.
+  // End before the inward swing and leave the tactile stand opposite clear.
+  const brass='#aa8248',teal='#35595a',prints=[wine,teal,stone,iron,peach]
+  const stop=(key,name,x,z)=>plan.features.push({id:id+'-'+key,kind:'info',name,x,z,to:[]})
+  stop('desk','Biglietteria e libreria',.53,-3.06)
+  stop('tactile','Mappa tattile',-2.49,-1.57)
+  wall(1.86,-3.19,.72,2.21,.78,wood)
+  box(1.84,.825,-3.19,.82,.09,2.29,stone,true)
+  box(1.48,.46,-3.19,.044,.46,2.08,wine)
+  for(let i=0;i<11;i++)box(1.45,.46,-4.14+i*.19,.019,.44,.018,brass)
+  box(1.91,.895,-2.46,.26,.05,.38,iron)
+  box(1.92,1.03,-2.46,.06,.23,.09,iron)
+  box(1.92,1.25,-2.46,.062,.35,.53,iron)
+  box(1.886,1.25,-2.46,.012,.306,.49,teal)
+  box(1.59,.91,-2.49,.16,.08,.24,grey)
+  // Catalogue stacks and bilingual admission notices mounted on the return.
+  for(let j=0;j<3;j++)for(let n=0;n<4;n++){
+    const z=-3.21-.36*j
+    box(1.79,.891+.042*n,z,.39,.042,.29,prints[j])
+    box(1.787,.891+.042*n,z,.391,.027,.278,cream)
+  }
+  for(const z of [-2.74,-3.52]){
+    box(2.236,1.88,z,.084,.94,.68,wood)
+    box(2.187,1.88,z,.018,.86,.61,cream)
+    box(2.174,2.19,z,.01,.09,.52,wine)
+    for(let i=0;i<6;i++)box(2.174,2.04-i*.087,z,.01,.017,i%3?.48:.36,iron)
+  }
   // Low tactile orientation stand inside the left jamb.
   wall(-3.68,-1.57,.74,1.42,.94,wood)
   box(-3.68,.985,-1.57,.84,.09,1.62,stone)
@@ -333,17 +364,36 @@ function museum(world,local,angle,rim,front,rear,north,south,a,bEnd,link){
   for(let j=0;j<6;j++){
     const x=L+1.53+j*2.54
     wall(x,wallZ-.26,2.24,.18,2.61,grey)
+    blocks.push({x,y:1.43,z:wallZ-.414,w:2.12,h:2.12,d:.128,yaw:0})
     box(x,1.52,wallZ-.37,2.12,1.94,.05,cream)
     box(x,1.1,wallZ-.41,2.08,.06,.045,wine)
-    for(let i=0;i<5;i++){
-      const h=.39+.12*((j+i)%4)
-      box(x+.35*(i-2),1.23+h/2,wallZ-.42,.32,h,.036,i%2?iron:grey)
+    // A removable relief study of courtyard arches, different crops per
+    // bay. Keep its full depth inside the footprint of the display feet.
+    const count=2+j%3,p=1.86/count,r=p*.4
+    for(let i=0;i<count;i++){
+      const u=x+p*(i-(count-1)/2)
+      box(u,1.67,wallZ-.416,p-.014,1.01,.038,j%2?grey:iron)
+      for(const k of sides)box(u+k*r,1.47,wallZ-.446,.045,.58,.028,stone)
+      for(let n=0;n<10;n++){
+        const a=(n+.5)*Math.PI/10
+        box(u+r*Math.cos(a),1.76+r*Math.sin(a),wallZ-.446,
+          .318*r,.044,.028,cream,false,a-Math.PI/2)
+      }
+      box(u,1.48,wallZ-.446,.014,.56,.026,cream)
     }
+    for(const k of sides)box(x+k*.82,.055,wallZ-.29,.14,.11,.38,iron,true)
+    box(x-.71,.91,wallZ-.412,.55,.18,.03,stone)
+    for(let n=0;n<3;n++)box(x-.71,.95-n*.04,wallZ-.432,.43,.011,.013,grey)
   }
-  for(const x of [-15.3,-6.3]){
+  // The plan locates the approach to each display, not a point in its plinth.
+  // Keep the corridor and garden-facing rest area in one mapped room.
+  stop('gallery','Mostre · Chiostro',L+1.53+3*2.54,wallZ-1.29)
+  stop('rest','Panche · Chiostro',-10.8,back+1.58)
+  if(hall)stop('sala','Sala multimediale',edgeX+.97,wallZ-2.3)
+  for(const x of [-15.3,-10.8,-6.3]){
     const z=back+.73
     seats.push([x,z])
-    blocks.push({x,z,w:2.78,d:.57,y:.54,h:1.08,yaw:0})
+    blocks.push({x,z:z-.035,w:2.78,d:.61,y:.559,h:1.118,yaw:0})
     for(let i=0;i<4;i++){
       box(x,.47,z-.21+.14*i,2.78,.1,.12,wood)
       box(x,.68+.13*i,z-.25,2.78,.095,.07,wood)
@@ -362,7 +412,7 @@ function museum(world,local,angle,rim,front,rear,north,south,a,bEnd,link){
     box(x,3.98,z,.26,.25,.24,grey)
     box(x,3.83,z,.21,.05,.2,'light')
   }
-  let floor,origin,terrain,obstacles,travel=0,last=0
+  let floor,origin,terrain,obstacles,last=0
   // Positive z faces the square. Two lateral flights meet a single landing.
   // Walk from (-6.7,1.07) along +x to (0,1.07), then turn toward -z.
   const stairs=(x,z)=>Math.abs(x)<=end&&z>=0&&z<=depth
@@ -378,30 +428,70 @@ function museum(world,local,angle,rim,front,rear,north,south,a,bEnd,link){
   }
   const stepHeight=(f,n)=>n===8?floor:f.foot+n*f.dy
   // Inward door pair. The original assembly's exact swing is undocumented.
-  // Pivot, leaf centre, render yaw and contacts use one opening parameter.
-  function pose(k,t){
+  // Each leaf shares one pose between mesh, door contact and map.
+  function pose(k,t,retreat=0){
     const yaw=-k*t*Math.PI/2
-    return {x:k*half*(1-.5*Math.cos(yaw)),z:-.26+k*half*.5*Math.sin(yaw),
-      yaw,w:half,d:.09,h:head,y:head/2}
+    return {x:k*half*(1-.5*Math.cos(yaw)),z:-.30-retreat+k*half*.5*Math.sin(yaw),
+      yaw,w:half,d:.12,h:head,y:head/2}
   }
-  const leaves=sides.map(k=>({k,...pose(k,0)}))
+  const leaves=sides.map(k=>({k,t:0,retreat:0,...pose(k,0)}))
+  // A stationary player's centre is tested against the full rectangle
+  // before restoring a leaf, then against the thickened circular sector
+  // swept through the next interval, including both end rays.
+  function clearPose(leaf,x,z,r,t,retreat=0){
+    const p=pose(leaf.k,t,retreat),a=x-p.x,b=z-p.z
+    const c=Math.cos(p.yaw),s=Math.sin(p.yaw)
+    return Math.hypot(Math.max(0,Math.abs(a*c-b*s)-half/2),
+      Math.max(0,Math.abs(a*s+b*c)-p.d/2))>=r
+  }
+  function clearArc(leaf,x,z,r,next){
+    const u=half-leaf.k*x,v=-.30-z
+    const a=Math.min(next,leaf.t)*Math.PI/2,b=Math.max(next,leaf.t)*Math.PI/2
+    const alpha=Math.atan2(v,u),gap=r+.065
+    if(alpha>=a&&alpha<=b)return Math.hypot(u,v)>half+gap
+    function clearRay(theta){
+      const c=Math.cos(theta),s=Math.sin(theta)
+      const d=Math.max(0,Math.min(half,u*c+v*s))
+      return Math.hypot(u-d*c,v-d*s)>gap
+    }
+    return clearRay(a)&&clearRay(b)
+  }
   function update(mount=false){
     const p=G.player?.pos
     if(!p||!origin)return
     const now=performance.now()
     if(mount!==true&&now-last<5)return
     const [x,z]=local(p.x-origin.x,p.z-origin.z)
-    const open=Math.abs(x)<3.35&&z> -3.65&&z<2.9&&Math.abs(p.y-origin.y-floor)<2.2
+    const feet=p.y-origin.y-floor,r=Math.max(.4,G.player?.shape?.r??.4)
+    const occupied=feet<head&&feet+1.9>0
+    const target=occupied&&Math.abs(x)<3.35&&z> -3.65&&z<2.9?1:0
     const delta=Math.min(.1,(now-last)/1000)*3.8
     last=now
-    const next=mount===true&&open?1:open?Math.min(1,travel+delta):Math.max(0,travel-delta)
-    if(next===travel)return
-    travel=next
     for(const leaf of leaves){
-      Object.assign(leaf,pose(leaf.k,travel))
+      if(mount===true){
+        if(occupied&&!clearPose(leaf,x,z,r,leaf.t,leaf.retreat)){
+          leaf.retreat=0
+          if(clearPose(leaf,x,z,r,1))leaf.t=1
+          else if(clearPose(leaf,x,z,r,0))leaf.t=0
+          else if(clearPose(leaf,x,z,r,2))leaf.t=2
+          else{
+            // On the pivot itself no rotation alone clears the body.
+            // Keep that panel edge-on inside until its jamb is free.
+            leaf.t=1;leaf.retreat=.92
+          }
+        }
+      }else if(leaf.retreat>0){
+        const d=Math.max(0,leaf.retreat-delta),v=-.30-z
+        if(!occupied||Math.hypot(Math.max(0,Math.abs(x-leaf.k*half)-.06),
+          Math.max(0,d-v,v-leaf.retreat-half))>r+.005)leaf.retreat=d
+      }else if(target!==leaf.t){
+        const t=leaf.t+Math.max(-delta,Math.min(delta,target-leaf.t))
+        if(!occupied||clearArc(leaf,x,z,r,t))leaf.t=t
+      }
+      Object.assign(leaf,pose(leaf.k,leaf.t,leaf.retreat))
       if(leaf.obstacle){
         const c=Math.abs(Math.cos(leaf.yaw)),s=Math.abs(Math.sin(leaf.yaw))
-        Object.assign(leaf.obstacle,{0:leaf.x,2:leaf.z,3:c*half+s*.09,5:s*half+c*.09})
+        Object.assign(leaf.obstacle,{0:leaf.x,2:leaf.z,3:c*half+s*.12,5:s*half+c*.12})
       }
       if(leaf.mesh){
         leaf.mesh.position.set(leaf.x,0,leaf.z)
@@ -415,12 +505,8 @@ function museum(world,local,angle,rim,front,rear,north,south,a,bEnd,link){
     }
   }
   const groundBlocks=blocks.filter(p=>p.y-p.h/2<1.85&&p.y+p.h/2>.13)
-  // At the 90 degree stop the same leaf spans exchange axes in plan.
-  const openBlocks=[...groundBlocks,...sides.map(k=>{
-    const p=pose(k,1)
-    return {...p,w:p.d,d:p.w,yaw:0}
-  })]
-  for(const p of openBlocks)for(const r of rooms){
+  // Live leaf obstacle rows own both map positions.
+  for(const p of groundBlocks)for(const r of rooms){
     const l=Math.max(p.x-p.w/2,r.x),u=Math.min(p.x+p.w/2,r.x+r.w)
     const a=Math.max(p.z-p.d/2,r.z),b=Math.min(p.z+p.d/2,r.z+r.d)
     if(l>=u||a>=b)continue
@@ -512,12 +598,12 @@ function museum(world,local,angle,rim,front,rear,north,south,a,bEnd,link){
       if(hall)contact(dais.x,dais.z,dais.w,dais.d,0,dais.h,'roof',0,{stair:true,noGrip:true})
       for(const leaf of leaves)leaf.hit=null
       update(true)
-      for(const leaf of leaves)leaf.hit=contact(leaf.x,leaf.z,half,.09,0,head,'smooth',leaf.yaw,
-        {sweepRadius:1.25,noGrip:true})
+      for(const leaf of leaves)leaf.hit=contact(leaf.x,leaf.z,half,.12,0,head,'smooth',leaf.yaw,
+        {sweepRadius:2.45,noGrip:true})
       obstacles=groundBlocks.map(p=>[p.x,p.y-p.h/2,p.z,p.w,p.h,p.d])
       for(const leaf of leaves){
         const c=Math.abs(Math.cos(leaf.yaw)),s=Math.abs(Math.sin(leaf.yaw))
-        leaf.obstacle=[leaf.x,0,leaf.z,c*half+s*.09,head,s*half+c*.09]
+        leaf.obstacle=[leaf.x,0,leaf.z,c*half+s*.12,head,s*half+c*.12]
         obstacles.push(leaf.obstacle)
       }
       contact(0,depth/2,landing*2,depth,-3,0,'roof',0,{stair:true,noGrip:true})
@@ -593,7 +679,10 @@ function museum(world,local,angle,rim,front,rear,north,south,a,bEnd,link){
         }
       }
       for(const [i,row] of lights.entries()){
-        if(![0,2,5,8,11].includes(i))continue
+        // The number of lamps changes when the south wing is absent.
+        // Index the seven permanent fixtures from the end in either case.
+        const fixed=i-(lights.length-7)
+        if(fixed<0?![0,2].includes(i):![0,2,4,6].includes(fixed))continue
         const light=new T.PointLight(0xffe2be,16,7,2)
         light.position.set(row[0],row[1]-.12,row[2])
         root.add(light)

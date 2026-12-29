@@ -1,4 +1,6 @@
 import {t} from '../i18n.js';
+import {patterns} from './metroRoutes.js';
+import {koreaTowns} from './koreaTowns.js';
 import {davisRoutes} from './davisRoutes.js';
 import {artRoutes} from './outdoorArt.js';
 import {listeningAreas} from '../musicPlaces.js';
@@ -6,9 +8,18 @@ import {regionAt} from '../musicRegions.js';
 // Global discovery of built landmarks should work even without a geocoder.
 // These are pedestrian viewpoints. Keep the actual coordinates out of labels.
 const routes=[
+  [t('map.amazonCampus','Seattle · Amazon Campus'),'Amazon Spheres · 2111 7th Avenue',47.615453,-122.339095,47.61567,-122.33949,'seattle amazon campus spheres the spheres esferas day one day 1 doppler denny triangle regrade 2111 seventh avenue 7th',-.31,undefined,'amazon-spheres'],
   ['Googleplex · Gradient Canopy','Google Visitor Experience',37.421690,-122.081055,37.4217445,-122.0807166,'google mountain view charleston east googleplex visitor experience'],
   ['Anthropic · San Francisco','500 Howard Street',37.788327914,-122.396444754,37.78840763,-122.3965062,'anthropic claude foundry square iv soma san francisco',-.18],
+  ['Scale AI · San Francisco','650 Townsend Street',37.7706766,-122.4032789,37.770702,-122.4033111,'scaleai scale ai 650 townsend street st soma san francisco sf showplace square townsend center',-.13],
+  ['Airbnb · San Francisco','888 Brannan Street',37.7717006,-122.4050787,37.7717261,-122.4051109,'airbnb air bnb 888 brannan street soma san francisco sf',-.13],
+  ['999 Brannan · San Francisco','999 Brannan Street',37.770331,-122.4065244,37.7703055,-122.4064922,'airbnb 999 brannan street soma san francisco sf',-.13],
   ['OpenAI · San Francisco','1515 Third Street',37.769031916,-122.389101241,37.76903406,-122.38906443,'openai open ai mission bay san francisco 1515 third 3rd street pierpoint lane',-.14],
+  ['Seattle · Amazon Day 1','2121 7th Avenue',47.615791,-122.339896,47.615838,-122.339966,'amazon day one day1 day 1 2121 seventh avenue seattle denny triangle',-.08,undefined,'amazon-day1'],
+  ['Seattle · Amazon Doppler','2021 7th Avenue',47.615159,-122.338649,47.615117,-122.338583,'amazon doppler 2021 seventh avenue seattle denny triangle',-.08,undefined,'amazon-doppler'],
+  ['Seattle · Amazon Meeting Center','2031 7th Avenue',47.61519,-122.338666,47.615222,-122.338726,'amazon conference center sea45 2031 7th seventh avenue seattle',-.055,undefined,'sea45'],
+  ['Seattle · Amazon re:Invent','2101 Westlake Avenue',47.616425,-122.339287,47.616437,-122.339154,'amazon reinvent re invent tower 2101 westlake avenue seattle gage academy of art',-.04,undefined,'reinvent'],
+  ['Seattle · Via6','2121 6th Avenue',47.61565,-122.34004,47.615457,-122.340392,'via 6 via6 sixth avenue 2121 6th seattle towers',-.13,undefined,'via6'],
   ['Newman Hall – Holy Spirit Parish','2700 Dwight Way',37.865654,-122.253390,37.865509,-122.253377,'newman hall holy spirit parish 2700 dwight way college avenue berkeley chapel'],
   ['Thrive City · Gatehouse','Misalignment Museum',37.767939,-122.389227,37.7679237,-122.3889185,'gatehouse misalignment museum chase center thrive city third 3rd street san francisco mission bay west plaza',-.16],
   ['Orbital · FUTUREFORMS','Pierpoint Lane · Mission Bay',37.7698751,-122.3880225,37.7698200,-122.3878670,'orbital sculpture futureforms openai pierpoint lane bridgeview way san francisco mission bay',-.22],
@@ -61,10 +72,59 @@ const routes=[
   ['UC Berkeley · Mike at La Val’s Pizza','La Val’s Pizza',37.875554,-122.26055,37.87552,-122.26054,'mike pizza lavals la vals northside euclid',.055],
   ['UC Berkeley · Stanley Hall','Stanley Hall',37.87375,-122.25679,37.87382,-122.25647,'stanley hall qb3 biosciences kiklo',-.164],
   ['UC Berkeley · Bancroft Gallery','Bancroft Gallery',37.87235,-122.258436,37.87231,-122.258644,'bancroft library exhibit doe annex',-.086],
+  // Directional GTFS calls, with estimated trackside viewpoints. Stanford
+  // uses the event station centroid. San Martin has staggered platforms.
+  ["Golden Gate Ferry · San Francisco", "San Francisco Ferry Building", 37.79553, -122.39405, 37.79565, -122.39385, "sf bay waterfront ferry building boat golden gate sausalito", -.12],
+  ["Golden Gate Ferry · Sausalito", "Sausalito Ferry Terminal", 37.85585, -122.47978, 37.8559, -122.4779, "sf bay marin sausalito golden gate ferry boat", -.12],
+  ["Muni Metro · N Judah", "Duboce Park", 37.769321, -122.433557, 37.769365, -122.433561, "san francisco sf muni metro rail light train duboce park ocean beach", 1.55],
+  ["Muni bus · Geary Blvd & 6th Ave", "Geary Blvd & 6th Ave", 37.781132, -122.464492, 37.781103, -122.464494, "san francisco bus stop muni richmond district", -.14],
+  ["Caltrain · San Jose Diridon", "San Jose Diridon", 37.3292852,-121.9031411,37.3293388,-121.9030842,"cal train rail transit station San Jose Diridon", 0.065],
+  ["Caltrain · Santa Clara", "Santa Clara", 37.3532227,-121.9361576,37.3532890,-121.9361865,"cal train rail transit station Santa Clara", 0.065],
+  ["Caltrain · Lawrence", "Lawrence", 37.3706508,-121.9971535,37.3706190,-121.9972322,"cal train rail transit station Lawrence", 0.065],
+  ["Caltrain · Sunnyvale", "Sunnyvale", 37.3789428,-122.0314242,37.3789223,-122.0315086,"cal train rail transit station Sunnyvale", 0.065],
+  ["Caltrain · San Antonio", "San Antonio", 37.4073799,-122.1070872,37.4073764,-122.1071754,"cal train rail transit station San Antonio", 0.065],
+  ["Caltrain · California Avenue", "California Avenue", 37.4294133,-122.1419615,37.4294140,-122.1420499,"cal train rail transit station California Avenue", 0.065],
+  ["Caltrain · Menlo Park", "Menlo Park", 37.4548266,-122.1824215,37.4548953,-122.1824397,"cal train rail transit station Menlo Park", 0.065],
+  ["Caltrain · Redwood City", "Redwood City", 37.4862130,-122.2319941,37.4862105,-122.2320825,"cal train rail transit station Redwood City", 0.065],
+  ["Caltrain · San Carlos", "San Carlos", 37.5080120,-122.2602580,37.5080821,-122.2602618,"cal train rail transit station San Carlos", 0.065],
+  ["Caltrain · Belmont", "Belmont", 37.5208450,-122.2758961,37.5209150,-122.2759027,"cal train rail transit station Belmont", 0.065],
+  ["Caltrain · Hillsdale", "Hillsdale", 37.5426197,-122.3015757,37.5426895,-122.3015674,"cal train rail transit station Hillsdale", 0.065],
+  ["Caltrain · Hayward Park", "Hayward Park", 37.5529628,-122.3094117,37.5530296,-122.3093846,"cal train rail transit station Hayward Park", 0.065],
+  ["Caltrain · San Mateo", "San Mateo", 37.5682074,-122.3238031,37.5682172,-122.3238908,"cal train rail transit station San Mateo", 0.065],
+  ["Caltrain · Burlingame", "Burlingame", 37.5802309,-122.3449320,37.5802169,-122.3450188,"cal train rail transit station Burlingame", 0.065],
+  ["Caltrain · Millbrae", "Millbrae", 37.5999430,-122.3866370,37.5999581,-122.3867234,"cal train rail transit station Millbrae", 0.065],
+  ["Caltrain · San Bruno", "San Bruno", 37.6305478,-122.4116181,37.6305773,-122.4116986,"cal train rail transit station San Bruno", 0.065],
+  ["Caltrain · South San Francisco", "South San Francisco", 37.6559647,-122.4049669,37.6559822,-122.4048811,"cal train rail transit station South San Francisco", 0.065],
+  ["Caltrain · Bayshore", "Bayshore", 37.7095851,-122.4016427,37.7096425,-122.4016937,"cal train rail transit station Bayshore", 0.065],
+  ["Caltrain · 22nd Street", "22nd Street", 37.7576468,-122.3921315,37.7577036,-122.3921835,"cal train rail transit station 22nd Street", 0.065],
+  ["Caltrain · San Francisco", "San Francisco", 37.7761922,-122.3948218,37.7761225,-122.3948320,"cal train rail transit station San Francisco", 0.065],
+  ["Caltrain · Tamien", "Tamien", 37.3117483,-121.8837987,37.3117680,-121.8838834,"cal train rail transit station Tamien", 0.065],
+  ["Caltrain · College Park", "College Park", 37.3425138,-121.9147505,37.3425050,-121.9148380,"cal train rail transit station College Park", 0.065],
+  ["Caltrain · Broadway", "Broadway", 37.5875974,-122.3627607,37.5876624,-122.3627941,"cal train rail transit station Broadway", 0.065],
+  ["Caltrain · Gilroy", "Gilroy", 37.0037639,-121.5661987,37.0037994,-121.5662745,"cal train rail transit station Gilroy", 0.065],
+  ["Caltrain · San Martin", "San Martin", 37.0853170,-121.6099779,37.0853459,-121.6100580,"cal train rail transit station San Martin", 0.065],
+  ["Caltrain · Morgan Hill", "Morgan Hill", 37.1294011,-121.6502598,37.1294155,-121.6503460,"cal train rail transit station Morgan Hill", 0.065],
+  ["Caltrain · Blossom Hill", "Blossom Hill", 37.2525019,-121.7976565,37.2524981,-121.7977445,"cal train rail transit station Blossom Hill", 0.065],
+  ["Caltrain · Capitol", "Capitol", 37.2841652,-121.8419476,37.2841781,-121.8420343,"cal train rail transit station Capitol", 0.065],
+  ["Caltrain · Stanford", "Stanford", 37.43895, -122.15715, 37.43897, -122.15713, "cal train rail transit station Stanford event football", -0.12],
+  ["Caltrain · San Martin southbound", "San Martin", 37.0866723,-121.6110240,37.0867402,-121.6110022,"south county gilroy", 0.065],
+  // Endpoints of the full passenger runs in railPaths.js.
+  ['Powell–Hyde / Powell–Mason · Powell St & Market St','Powell St & Market St',37.784412,-122.407648,37.784703,-122.407711,'rail transit terminal Powell–Hyde / Powell–Mason Powell St & Market St',-.12],
+  ['Powell–Hyde Cable Car · Hyde St & Beach St','Hyde St & Beach St',37.806662,-122.420573,37.805725,-122.420382,'rail transit terminal Powell–Hyde Cable Car Hyde St & Beach St',-.12],
+  ['Powell–Mason Cable Car · Taylor St & Bay St','Taylor St & Bay St',37.805364,-122.41525,37.805234,-122.415216,'rail transit terminal Powell–Mason Cable Car Taylor St & Bay St',-.12],
+  ['California Cable Car · California St & Drumm St','California St & Drumm St',37.793668,-122.396403,37.793527,-122.397474,'rail transit terminal California Cable Car California St & Drumm St',-.12],
+  ['California Cable Car · California St & Van Ness Ave','California St & Van Ness Ave',37.790394,-122.422238,37.790583,-122.4207,'rail transit terminal California Cable Car California St & Van Ness Ave',-.12],
+  ['F Market & Wharves · 17th St & Castro St','17th St & Castro St',37.762504,-122.434945,37.762674,-122.435197,'rail transit terminal F Market & Wharves 17th St & Castro St',-.12],
+  ['F Market & Wharves · Jones St & Beach St','Jones St & Beach St',37.807239,-122.417324,37.808006,-122.41745,'rail transit terminal F Market & Wharves Jones St & Beach St',-.12],
+  // SFMTA stops (muniStops.js), facing the adjacent track.
+  ['San Francisco · Powell–Hyde Cable Car','Powell–Hyde Cable Car',37.801011,-122.419494,37.801026,-122.419464,'sf muni historic streetcar transit powell hyde cable car Hyde St Greenwich St',-.12],
+  ['San Francisco · Powell–Mason Cable Car','Powell–Mason Cable Car',37.799974,-122.412546,37.799989,-122.412516,'sf muni historic streetcar transit powell mason cable car Mason St Union St',-.12],
+  ['San Francisco · California Cable Car','California Cable Car',37.791347,-122.414098,37.791362,-122.414068,'sf muni historic streetcar transit california cable car California St Jones St',-.12],
+  ['San Francisco · F Market & Wharves','F Market & Wharves',37.77057,-122.424971,37.770585,-122.424941,'sf muni historic streetcar transit f market wharves Market St Guerrero St',-.12],
   // In-game viewpoints inside mapped platform outlines, facing the near rail.
   // © OpenStreetMap contributors, ways 73604660 / 1340959817 and 133164453 / 367132249.
-  ['Palo Alto · Caltrain Station','Palo Alto Caltrain',37.4434522,-122.1646100,37.4434275,-122.1646347,'cal train commuter rail platform boarding transit university avenue',-.12],
-  ['Mountain View · Caltrain Station','Mountain View Caltrain',37.3945000,-122.0759560,37.3944666,-122.0759771,'cal train commuter rail platform boarding transit castro street',-.12],
+  ['Palo Alto · Caltrain Station','Palo Alto Caltrain',37.4435381,-122.1646234,37.4435362,-122.1647117,'cal train commuter rail platform boarding transit university avenue',0.065],
+  ['Mountain View · Caltrain Station','Mountain View Caltrain',37.3945069,-122.0759865,37.3944898,-122.0760721,'cal train commuter rail platform boarding transit castro street',0.065],
   ['UC Berkeley · Memorial Pool','Memorial Pool',37.8730643,-122.2601490,37.8730675,-122.2602164,'university of california berkeley reflecting pond northwest glade',.29],
   ['UC Berkeley · Memorial Glade','Memorial Glade',37.873015,-122.259835,37.872060,-122.257832,'university of california berkeley doe library campanile'],
   ['Wellesley College · Academic Quad','Galen Stone Tower',42.293187,-71.3057867,42.2929641,-71.3053004,'wellesley massachusetts green hall galen stone tower welessely',-.43],
@@ -90,7 +150,7 @@ const routes=[
 ].map(([name,title,a,b,c,d,tags,pitch,artId,siteId])=>({name,title,siteId,loc:[a,b],resume:true,artId,view:artId?{pitch,art:[c,d]}:pitch==null?true:{pitch},
   yaw:Math.atan2((d-b)*Math.cos(a*Math.PI/180),a-c),key:fold(name+' '+tags+(artId?' '+t('art.'+artId+'.name',name)+' '+t('art.'+artId+'.title',title):''))}));
 export {routes as authored};
-export const officePlaces=routes.slice(0,3).map(({loc,name})=>[...loc,name,'Offices']);
+export const officePlaces=routes.slice(0,7).map(({loc,name})=>[...loc,name,'Offices']);
 export function fold(s){
   return s.normalize('NFKD').toLowerCase().replace(/[\u0300-\u036f]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 }
@@ -102,10 +162,39 @@ function similar(a,b){
   if(a.length!==b.length)return a.slice(i+Number(a.length>b.length))===b.slice(i+Number(b.length>a.length));
   return a.slice(i+1)===b.slice(i+1)||a[i]===b[i+1]&&a[i+1]===b[i]&&a.slice(i+2)===b.slice(i+2);
 }
+// Keep regional road starts separate from authored landmarks and Popular.
+// Match the town itself, so a country search still surfaces the visitor list.
+const townRoutes=koreaTowns.map(([name,local,lat,lon,heading])=>({
+  name:name+' · '+local+' · North Korea',title:local,loc:[lat,lon],
+  yaw:(180-heading)*Math.PI/180,view:true,resume:true,key:fold(name+' '+local)
+}));
+// Station search results share the boarding coordinates, with one entry
+// per interchange. Keep these separate from building and artwork pins.
+const railPins=new Map();
+for(const [line,{path,stops}] of Object.entries(patterns)){
+  const system=({JY:'JR 山手線 Yamanote Tokyo',V:'London Underground Victoria line',NY:'NYC Subway 7 New York'})[line]||'BART';
+  for(const [i,title] of stops){
+    const name=system+' · '+title;
+    if(!railPins.has(name))railPins.set(name,{name,title,loc:path[i],resume:true,view:true,
+      key:fold(name+' station rail transit train')});
+    railPins.get(name).key+=' '+fold(line);
+  }
+}
 export function landmarks(key){
   if(key.length<3)return [];
   const words=key.split(' ');
-  return routes.filter(r=>words.every(w=>r.key.split(' ').some(k=>k.startsWith(w)||similar(k,w))));
+  const matches=routes.filter(r=>words.every(w=>r.key.split(' ').some(k=>k.startsWith(w)||similar(k,w))));
+  for(const pin of railPins.values()){
+    if(words.every(w=>pin.key.split(' ').some(k=>k.startsWith(w))))matches.push(pin);
+  }
+  const place=key.replace(/^(?:north korea|dprk) | (?:north korea|dprk)$/gu,'');
+  if(place.length>=3){
+    const terms=place.split(' ');
+    for(const town of townRoutes){
+      if(terms.every(w=>town.key.split(' ').some(k=>k.startsWith(w))))matches.push(town);
+    }
+  }
+  return matches;
 }
 // Search only metadata. A visit pin is not proof of walkable ground.
 // Reuse existing pedestrian viewpoints within rounding tolerance (~2 m).

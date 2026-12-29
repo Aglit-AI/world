@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {sculpture} from './artGeometry.js';
+import {round as rockSolid} from '../climb/solids.js';
 
 // Sculptural studies in World metres. See magueyArt for artwork, artist,
 // material and location sources. Relief and fine detail are interpretive.
@@ -13,7 +14,7 @@ const vec=p=>new T.Vector3(...p);
 
 // One indexed mesh per work. A shared local frame keeps rotated details,
 // ground contacts and the world collision shapes on the same axes.
-export function maguey({id,x,z,work},ground,{parent},store,offset){
+export function maguey({id,x,z,work,outlineOnly=false},ground,{parent},store,offset){
   const {base,vertices,rgb,indices,frame,grade,contact,post,shape,face,grid,block,oval,beam,disk,tube,hoop,path}=sculpture(x,z,ground,store,offset);
   const sides=[-1,1],iron='#45515a';
   const rust='#90442a',corten='#653626',lightRust='#b66135';
@@ -1174,7 +1175,83 @@ export function maguey({id,x,z,work},ground,{parent},store,offset){
   mesh.position.set(x,base,z);
   mesh.castShadow=mesh.receiveShadow=true;
   parent.add(mesh);
-  if(id==="maguey-4143247400")pedregal(x,z,ground,parent,store,offset);
+  if(!outlineOnly&&id==="maguey-4143247400")pedregal(x,z,ground,parent,store,offset);
+}
+
+// Xitle flow: irregular cracked plates, cavities and worn edges.
+// https://ciencia.unam.mx/contenido/infografia/263/naturaleza-sobre-un-volcan-extinto-
+// https://www.gaceta.unam.mx/el-ecosistema-del-pedregal-de-san-angel-unico-en-el-mundo/
+// One repeating linear albedo tile. No baked sun direction or external assets.
+function lavaGrain(){
+  const size=128,pixels=new Uint8Array(size*size*4);
+  let state=92713;
+  const next=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296);
+  for(let i=0;i<pixels.length;i+=4){
+    const c=190+Math.floor(next()*59);
+    pixels[i]=c;pixels[i+1]=c;pixels[i+2]=c;pixels[i+3]=255;
+  }
+  // Wrap the vesicles and paler mineral rims over both seams.
+  for(let j=0;j<390;j++){
+    const u=next()*size,v=next()*size,r=.6+next()**3*3.2;
+    for(let i=-5;i<=5;i++)for(let k=-5;k<=5;k++){
+      const x=Math.floor(u)+i,y=Math.floor(v)+k;
+      const d=((x-u)**2+1.55*(y-v)**2)/(r*r);
+      if(d>1.6)continue;
+      const p=4*((x&127)+size*(y&127));
+      if(d<1){
+        const c=pixels[p]*(.34+.5*d);
+        pixels[p]=c;pixels[p+1]=c;pixels[p+2]=c;
+      }else{
+        pixels[p]=252;pixels[p+1]=238;pixels[p+2]=220;
+      }
+    }
+  }
+  const map=new T.DataTexture(pixels,size,size);
+  map.wrapS=map.wrapT=T.RepeatWrapping;
+  map.generateMipmaps=true;map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.LinearFilter;
+  map.needsUpdate=true;
+  return map;
+}
+
+// Closed radial polygon, vertical joint faces and a broken bevel. U,V are
+// coefficients of two adjacent rays. The bevel diagonal runs outer i to
+// inner j, exactly as in the drawn triangles. The routine closest-point and height paths allocate nothing.
+function lavaContact(store,x,z,r,top,edges,inset){
+  function project(px,pz,out,boundary=false){
+    const dx=px-x,dz=pz-z;
+    let best=Infinity,bx=0,bz=0,nx=0,nz=0;
+    for(const p of edges){
+      const u=dx-p.x,v=dz-p.z;
+      if(!boundary){
+        const a=(dx*p.ez-dz*p.ex)*p.inv;
+        if(a>=0&&a<=1&&(p.x*dz-p.z*dx)>=0&&(dx*p.qz-dz*p.qx)>=0){
+          out.x=px;out.z=pz;out.u=dx;out.v=dz;return 0;
+        }
+      }
+      const t=Math.max(0,Math.min(1,(u*p.ex+v*p.ez)*p.il));
+      const d=(u-t*p.ex)**2+(v-t*p.ez)**2;
+      if(d<best){
+        best=d;bx=p.x+t*p.ex;bz=p.z+t*p.ez;
+        nx=p.ez;nz=-p.ex;
+      }
+    }
+    out.x=x+bx;out.z=z+bz;out.u=bx;out.v=bz;
+    if(boundary){const l=Math.hypot(nx,nz);out.nx=nx/l;out.nz=nz/l}
+    return Math.sqrt(best);
+  }
+  function sampleTop(px,pz){
+    const dx=px-x,dz=pz-z;
+    for(const p of edges){
+      const u=(dx*p.qz-dz*p.qx)*p.inv,v=(p.x*dz-p.z*dx)*p.inv;
+      if(u< -1e-7||v< -1e-7)continue;
+      const w=Math.min(1,Math.max(0,(u+v-inset)/(1-inset)));
+      const first=Math.min(w,Math.max(0,u));
+      return top-first*p.drop-(w-first)*p.nextDrop;
+    }
+    return top;
+  }
+  function boundary(px,pz){const out={};project(px,pz,out,true);return out}
+  store.add(rockSolid(x,z,r,-Infinity,top,'rock',{fixed:true,project,sampleTop,boundary}));
 }
 
 // Pedregal de San Ángel · offsets in metres east/south of 4143247400.
@@ -1261,22 +1338,45 @@ function pedregal(x,z,ground,parent,store,offset){
   const skins=['#655e58','#716558','#554f4e','#655f60'];
   const green=['#687437','#586931','#7a803e','#425735','#536032'];
   const straw=['#b6a263','#c2b073','#948443','#929451','#777f40'];
-  // Irregular column joints, inset broken tops and warm weathered lips.
+  // Keep the path, reserve and artwork buffers. All radii stay inside the
+  // existing disk. Retain every placement draw including both face picks.
+  const lava=sculpture(x,z,ground,null,offset),uv=[];
   function rock(a,b,r,h,solid){
     const y=grade(a,b),start=tau*rand(),n=r>.8?7:5;
-    const low=[],rim=[],peak=[a+.13*r,y+h,b-.09*r];
+    const major=solid&&h>.45,inset=.34+.31*Math.abs(cos(3*start));
+    const aspect=.56+.41*Math.abs(sin(2*start)),c=cos(start),s=sin(start);
+    const low=[],rim=[],lip=[],peak=[a,y+h,b],edges=[];
     for(let j=0;j<n;j++){
-      const t=start+tau*(j+rand()*.26)/n;
-      const u=r*cos(t),v=.82*r*sin(t),f=.57+.35*rand();
-      low.push([a+u,y-.22-r*.35,b+v]);
-      rim.push([a+u*f,y+h*(.48+.45*rand()),b+v*f]);
+      const t=tau*(j+rand()*.26)/n;
+      const length=r*(.67+.33*rand()),u=length*cos(t),v=length*aspect*sin(t);
+      const dx=c*u-s*v,dz=s*u+c*v;
+      const drop=h*(.12+.48*rand()),outside=major?grade(a+dx,b+dz):y;
+      low.push([a+dx,Math.min(y,outside)-.22-r*.35,b+dz]);
+      rim.push([a+dx,y+h-drop,b+dz]);
+      lip.push([a+dx*inset,major?y+h:y+h-drop*.46,b+dz*inset]);
     }
+    const horizontal=p=>uv.push(p[0]*.81,p[2]*.81);
+    const crust=skins[Math.floor(4*start/tau)];
     for(let i=0;i<n;i++){
-      const j=(i+1)%n;
-      face([low[i],low[j],rim[j],rim[i]],pick(basalt));
-      face([rim[i],rim[j],peak],pick(skins));
+      const j=(i+1)%n,p=rim[i],q=rim[j],ex=q[0]-p[0],ez=q[2]-p[2];
+      const joint=pick(basalt),skin=pick(skins);
+      const left=i===0||i===3?'#353435':joint;
+      lava.face([low[i],p,q,low[j]],left);
+      const l=Math.hypot(ex,ez),s0=a+i*.41;
+      uv.push(s0,low[i][1],s0,p[1],s0+l,q[1],s0+l,low[j][1]);
+      lava.face([p,lip[j],q],joint);
+      horizontal(p);horizontal(lip[j]);horizontal(q);
+      lava.face([p,lip[i],lip[j]],i%3?skin:joint);
+      horizontal(p);horizontal(lip[i]);horizontal(lip[j]);
+      lava.face([lip[i],peak,lip[j]],crust);
+      horizontal(lip[i]);horizontal(peak);horizontal(lip[j]);
+      if(major&&store){
+        const dx=p[0]-a,dz=p[2]-b;
+        edges.push({x:dx,z:dz,qx:q[0]-a,qz:q[2]-b,ex,ez,
+          inv:1/(dx*ez-dz*ex),il:1/(ex*ex+ez*ez),drop:y+h-p[1],nextDrop:y+h-q[1]});
+      }
     }
-    if(solid&&h>.45)post(a,b,r*.6,y+h*.91,y-.4,'rock');
+    if(major&&store)lavaContact(store,x+offset.x+a,z+offset.z+b,r,offset.y+base+y+h,edges,inset);
   }
   // Arching grass and folded succulent leaves grow out of the sampled soil.
   function tuft(a,b,h,wide){
@@ -1378,6 +1478,19 @@ function pedregal(x,z,ground,parent,store,offset){
   const material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
   const mesh=new T.Mesh(geometry,material);
   mesh.position.set(x,base,z);
+  // Separate basalt from the grass so only solid lava casts new shadows.
+  const stone=new T.BufferGeometry();
+  stone.setAttribute('position',new T.Float32BufferAttribute(lava.vertices,3));
+  stone.setAttribute('color',new T.Float32BufferAttribute(lava.rgb,3));
+  stone.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  stone.setIndex(lava.indices);stone.computeVertexNormals();
+  const map=lavaGrain(),finish=new T.MeshLambertMaterial({map,vertexColors:true,side:T.DoubleSide});
+  const outcrop=new T.Mesh(stone,finish);
+  outcrop.name='Pedregal · Xitle';
+  outcrop.position.copy(mesh.position);
+  outcrop.castShadow=outcrop.receiveShadow=true;
+  parent.add(outcrop);
+  stone.addEventListener('dispose',()=>{map.dispose();finish.dispose()});
   mesh.name='Pedregal · Paseo de las Esculturas';
   mesh.receiveShadow=true;
   parent.add(mesh);

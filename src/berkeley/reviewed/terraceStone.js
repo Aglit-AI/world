@@ -49,13 +49,18 @@ export function terraceStone(plan,{T,emit}){
       quad(t,U,V,tr,tl);quad(t,bl,br,R,L)
     }
     // Rounded mouldings with a stepped silhouette, no texture planes.
+    // Palace Museum, Taihedian rail and corner drain photographs.
+    // https://img.dpm.org.cn/Uploads/Picture/2020/03/04/s5e5f0a83254d3.jpg
+    // https://taociguan.dpm.org.cn/images/zjcphoto/2023-12-05/20f5a2ecb4244258953ea317c56dd3e4.jpg
     function turned(a,y,rings,t){
       let prior
       for(const [h,r] of rings){
         const row=[]
         for(let k=0;k<8;k++){
           const theta=k*Math.PI/4
-          row.push(at(a+r*Math.cos(theta),y+h,r*Math.sin(theta)))
+          // Staggered scallops on the short cylindrical carved crowns.
+          const wave=h>.93&&h<1.195?.012*Math.cos(3*theta+24*h):0
+          row.push(at(a+r*Math.cos(theta),y+h+wave,r*Math.sin(theta)))
         }
         if(prior)for(let k=0;k<8;k++){
           const j=(k+1)%8
@@ -88,6 +93,25 @@ export function terraceStone(plan,{T,emit}){
         quad(shadow,tip(k*.21,.04,.27),tip(k*.17,.07,.43),tip(k*.2,.14,.33),eye)
         quad(cap,tip(k*.24,.1,.21),eye,tip(k*.16,.16,.42),tip(k*.19,.21,.27))
         quad(cream,tip(k*.19,-.14,.1),tip(k*.12,-.17,.55),tip(k*.12,-.105,.58),tip(k*.18,-.05,.19))
+      }
+      // Close the underside of the jaw. The open throat above it
+      // remains in shadow, with a pair of teeth cut into the upper lip.
+      quad(grey,tip(-.19,-.14,.1),tip(.19,-.14,.1),tip(.12,-.17,.55),tip(-.12,-.17,.55))
+      quad(shadow,tip(-.18,-.05,.19),tip(.18,-.05,.19),tip(.16,-.075,.41),tip(-.16,-.075,.41))
+      for(const side of [-1,1]){
+        const x=side*.092
+        quad(cap,tip(x-.02,.06,.59),tip(x+.02,.06,.59),
+          tip(x+.011,-.052,.575),tip(x-.011,-.052,.575))
+        // Turned nostril scroll on each flank of the upturned muzzle.
+        curl((u,v,h)=>{
+          const z=.566+.061*u,Y=.106+.041*v
+          const r=z<.59?.16+(z-.41)/9:.18-(z-.59)*.75
+          const mid=z<.59?.04+(z-.41)*.05/.18:.09+(z-.59)/12
+          const H=z<.59?.115-(z-.41)*.02/.18:.095-(z-.59)*.023/.06
+          const t=(Y-mid)/H
+          const width=r*(t<0?1+t:t<.8?1-.2875*t:3.85*(1-t))
+          return tip(side*(width+.002+.018*h),Y,z)
+        },side)
       }
       quad(grey,tip(-.12,-.17,.55),tip(.12,-.17,.55),tip(.12,-.105,.58),tip(-.12,-.105,.58))
       quad(cream,tip(-.18,-.05,.19),tip(.18,-.05,.19),tip(.12,-.105,.58),tip(-.12,-.105,.58))
@@ -124,6 +148,32 @@ export function terraceStone(plan,{T,emit}){
         }
       }
       block(0,length,0,.55,-w/2+.46,w/2-.46,stone[2],true)
+      // Imperial path motif, original estimate within the existing
+      // cloud borders. https://www.dpm.org.cn/lemmas/244764.html
+      // Carve a winding spine, tapering whiskers and forked antlers.
+      const relief=(a,b,h)=>at(a,grade(a)+.55+h,b)
+      function ridge(path,rise){
+        let prior
+        for(const [a,b,r] of path){
+          const row=[-1,-.54,0,.54,1].map(t=>relief(a,b+r*t,r*rise*(1-t*t)))
+          if(prior)for(let i=0;i<4;i++)quad([grey,cream,cap,stone[1]][i],prior[i],prior[i+1],row[i+1],row[i])
+          prior=row
+        }
+      }
+      const spine=[]
+      for(let i=0;i<=54;i++){
+        const t=i/54
+        spine.push([.25+4.26*t,.394*Math.sin(5*Math.PI*t),.004+.158*Math.sin(t*Math.PI*.63)])
+      }
+      ridge(spine,.51)
+      ridge([[4.29,0,.08],[4.51,0,.23],[4.71,0,.256],[4.86,0,.144],[5,0,.178],[5.07,0,.002]],.49)
+      for(const k of [-1,1]){
+        ridge([[4.55,k*.17,.058],[4.72,k*.35,.049],[5.01,k*.41,.035],[5.32,k*.34,.002]],.84)
+        ridge([[4.88,k*.38,.03],[5.04,k*.52,.022],[5.14,k*.54,.002]],.8)
+        ridge([[4.91,k*.1,.034],[5.02,k*.36,.03],[5.18,k*.49,.021],[5.27,k*.44,.002]],.96)
+        ridge([[4.58,k*.12,.048],[4.68,k*.128,.062],[4.75,k*.12,.002]],2.1)
+      }
+      curl((x,y,h)=>relief(5.58+y*.19,x*.19,.052*h),1)
       continue
     }
     if(stairs){
@@ -169,7 +219,7 @@ export function terraceStone(plan,{T,emit}){
         curl((x,b,h)=>at(a-.175-.026*h,y+.59+b*.145,x*.13),1)
       }
       block(a-.195,a+.195,y+.86,y+.93,-.195,.195,cream)
-      turned(a,y,[[.93,.15],[1,.195],[1.055,.158],[1.12,.19],[1.175,.16],[1.21,.04],[1.215,0]],cap)
+      turned(a,y,[[.93,.14],[.99,.162],[1.025,.144],[1.09,.161],[1.13,.148],[1.178,.166],[1.205,.13],[1.215,0]],cap)
       if(front && Math.abs(Math.abs(u+a-w/2)-11)>4.1)spout(a)
       if(i===count)continue
       const m=a+spacing/2
@@ -182,8 +232,21 @@ export function terraceStone(plan,{T,emit}){
         },hand)
       }
       // Two genuine openings between the panel and handrail.
-      block(m-.065,m+.065,.485,.66,-.09,.09,cream,true)
-      block(m-.14,m+.14,.66,.745,-.105,.105,stone[1],true)
+      // One turned support per opening pair. Follow the inclination
+      // across the neck so the collar meets both pitched mouldings.
+      let last
+      for(const [height,r] of [[.485,.082],[.54,.055],[.606,.108],[.65,.072],[.696,.137],[.745,.146]]){
+        const ring=[]
+        for(let j=0;j<6;j++){
+          const t=j*Math.PI/3,q=m+r*Math.cos(t)
+          ring.push(at(q,grade(q)+height,r*Math.sin(t)))
+        }
+        if(last)for(let j=0;j<6;j++){
+          const k=(j+1)%6
+          quad(height===.65?stone[0]:cream,last[j],last[k],ring[k],ring[j])
+        }
+        last=ring
+      }
       for(const k of [-1,1]){
         const x=m+k*(spacing*.5-.255)
         block(x-.09,x+.09,.625,.745,-.1,.1,cream,true)

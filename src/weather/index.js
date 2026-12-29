@@ -14,7 +14,7 @@
 import * as THREE from 'three';
 import { G, on, emit, clamp01, damp, heightAt, slopeAt } from '../core.js';
 import { WEATHER } from '../data.js';
-import { resolveCircle, updateRainCovers, rainCoverLimit } from '../world.js';
+import { resolveCircle, updateRainCovers, rainCoverLimit, roofWeatherShader, roofWeatherUniforms } from '../world.js';
 import { weatherAt, snowlineAt, seasonOf, SLOT_HOURS } from './forecast.js';
 import { nameAt } from '../daylight/blend.js';
 
@@ -47,6 +47,8 @@ const PUD_VERT = /* glsl */`
     gl_Position = projectionMatrix * modelViewMatrix * localPoint;
   }`;
 const puddleFragment = () => /* glsl */`
+  ${roofWeatherShader}
+  uniform vec3 uCoverEye;
   uniform float uWet, uRain, uTime, uLight; uniform vec3 uDeep, uSky;
   varying vec2 vUv; varying float vSeed;
   varying vec3 vCoverPos;
@@ -59,6 +61,7 @@ const puddleFragment = () => /* glsl */`
     float r = length(vUv) / edge;
     float fill = smoothstep(1.0, 1.0 - 0.6 * uWet, r / max(uWet, 0.05) * 0.95);
     if (r > 1.0 || fill <= 0.01) discard;
+    if (roofAbove(vCoverPos + uCoverEye)) discard;
     // Clip the wet surface and its rings together, including partial
     // overlaps at a doorway. Do not reject a whole cached street cell.
     for (int i = 0; i < ${rainCoverLimit}; ++i) {
@@ -82,7 +85,7 @@ const puddleFragment = () => /* glsl */`
 function makePuddles() {
   const geo = new THREE.CircleGeometry(1, 20);
   geo.setAttribute('aSeed', new THREE.InstancedBufferAttribute(new Float32Array(MAX_PUDDLES), 1));
-  pudU = { uWet: { value: 0 }, uRain: { value: 0 }, uTime: { value: 0 }, uLight: { value: 1 }, uDeep: { value: new THREE.Color('#3d5566') }, uSky: { value: new THREE.Color('#a9c3d6') } };
+  pudU = { ...roofWeatherUniforms, uWet: { value: 0 }, uRain: { value: 0 }, uTime: { value: 0 }, uLight: { value: 1 }, uDeep: { value: new THREE.Color('#3d5566') }, uSky: { value: new THREE.Color('#a9c3d6') } };
   // Wet paving can outlast the rain particle batch.
   pudU.uCoverCount = { value: 0 };
   pudU.uCoverEye = { value: new THREE.Vector3() };

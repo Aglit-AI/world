@@ -8,6 +8,7 @@
 // Courtyard axis from path 170189410. Approximate elevation, levels of
 // paving, door travel, benches, painted details and display positions.
 import {G} from '../../core.js'
+import {locale,t} from '../../i18n.js'
 import {addBench} from '../../benches.js'
 import {handmade} from '../handmade.js'
 import {LANTERN} from '../../anime/look/palette.js'
@@ -16,7 +17,10 @@ const id='sabhaniwas',name='Sabha Niwas · Diwan-e-Aam',ends=[-1,1]
 const cream='#f2dfbf',rose='#ba6852',tile='#deb48a',wine='#842c32',ink='#38292a',
  gold='#dcaa52',teal='#367671',marble='#f1e7cf',wood='#684032'
 const leaf=1.14,panel=1.137,depth=.13,sill=0,half=13.85,rear=-24.7,high=7.7
-const width=2.65,landing=2.15,end=13
+// https://citypalace.org/visit and visitor map p2 describe the complex.
+// Only the court return is identified for this hall. Grade is estimated.
+const width=2.65,landing=3,transition=10.2,end=13
+const courtLabel=()=>t('floor.exit','Exit')+' · '+(locale.startsWith('es')?'Patio':locale.startsWith('en')?'Courtyard':'Sabha Niwas')
 const rect=(x,z,w,d)=>[[x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]]
 const publicAt=(x,z)=>Math.abs(x)<=half&&z>=rear&&z<=0
 const onDeck=(x,z)=>Math.abs(x)<=width&&z>=0&&z<=end
@@ -83,10 +87,10 @@ function gallery(world,local,angle,front,len,inHost){
  const door={id:id+'-court',x:ox,z:oz,length:2*leaf,normal:angle,primary:true,thresholdDepth:end}
  const room={name:'Durbar Hall',kind:'room',x:-half,z:rear,w:half*2,d:-rear,
   labelAt:[0,-6],visitRings:[rect(0,rear/2,2*half,-rear)]}
- const low={id:'G',building:id,floorLabel:'G',revision:1,y:0,rooms:[room],
+ const low={id:'G',building:id,floorLabel:'G',revision:2,y:0,rooms:[room],
   mapOrigin:'generated-collision',source:'https://citypalace.org/pdfs/Brochure.pdf#page=2',
   estimated:true,footprints:[],furniture:[],doors:[[0,0,leaf*2,0]],windows:[],links:[],
-  features:[{id:id+'-court',name:'Courtyard',kind:'exit',publicEntry:true,outdoors:true,x:0,z:-1,to:[]},
+  features:[{id:id+'-court',get name(){return courtLabel()},kind:'exit',publicEntry:true,outdoors:true,x:0,z:-2.05,to:[]},
    {id:id+'-canopy',name:'Royal canopy',kind:'art',x:0,z:-11,to:[]},
    {id:id+'-chairs',name:'Thrones',kind:'art',x:0,z:-17.75,to:[]}]}
  const plans=[low],parts=[],hits=[],panes=[],fixed=[],leaves=[],lamps=[],benches=[]
@@ -327,13 +331,16 @@ function gallery(world,local,angle,front,len,inHost){
    return [q.x+t*c,0,q.z-t*s,Math.abs(c)*w+Math.abs(s)*depth,2.66,Math.abs(s)*w+Math.abs(c)*depth]
   })
  }))
- let samples=[]
+ let samples=[],shoulder
  const lanes=14,pitch=2*width/lanes
  function apron(x,z){
   if(z<=landing)return base
+  // The long central run has no crossfall. Only the court end fans
+  // out to the surveyed edge. Same diagonal as the visible triangles.
+  if(z<=transition)return base+(shoulder-base)*(z-landing)/(transition-landing)
   const f=Math.max(0,Math.min(lanes,(x+width)/pitch)),n=Math.min(lanes-1,Math.floor(f))
-  const t=Math.min(1,(z-landing)/(end-landing))
-  return base+(samples[n]-base)*t+(samples[n+1]-samples[n])*Math.min(t,f-n)
+  const t=Math.min(1,(z-transition)/(end-transition))
+  return shoulder+(samples[n]-shoulder)*t+(samples[n+1]-samples[n])*Math.min(t,f-n)
  }
  return {id,entryId:id+'-court',door,approach:end,pitch:-.065,tickEntry,
   components:[{id:'entry',glass:true,lightSource:false},...lamps.map(([x,z,y],i)=>({
@@ -376,7 +383,17 @@ function gallery(world,local,angle,front,len,inHost){
    base=Math.max(bed(-leaf,0),bed(leaf,0),bed(0,0),...samples)
    for(let i=0;i<=lanes;i++)for(let j=0;j<=4;j++)
     base=Math.max(base,bed(i*pitch-width,j*landing/4))
-   base+=.45
+   // Keep a level turning space clear of the entire 1.137 m swing.
+   // Avoid adding the old fixed 45 cm to the highest point of the court.
+   const lowEdge=Math.min(...samples),highEdge=Math.max(...samples)
+   shoulder=(lowEdge+highEdge)/2
+   base=Math.max(base,bed(0,0)+.18)
+   // Sample the sloped run too. Preserve the court seam at z=end.
+   for(let i=0;i<=lanes;i++)for(let j=1;j<=12;j++){
+    const z=landing+(transition-landing)*j/12
+    shoulder=Math.max(shoulder,bed(i*pitch-width,z)+.082)
+   }
+   base=Math.max(base,shoulder+.1)
    for(const l of leaves){l.hit=null;l.mesh=null}
    if(!ctx.store||!offset)return
    resumeEntry()
@@ -428,14 +445,16 @@ function gallery(world,local,angle,front,len,inHost){
     draw(0,landing/2,-.5,width*2,landing,1,tile)
     for(let i=0;i<lanes;i++){
      const x=-width+i*pitch,r=x+pitch
-     const a=pt(x,landing,0),b=pt(x,end,samples[i]-base)
-     const c=pt(r,end,samples[i+1]-base),d=pt(r,landing,0)
      const col=i===0||i===lanes-1?rose:i%2?tile:'#e5bb90'
-     tri(a,b,c,col);tri(a,c,d,col)
      const below=([x,y,z])=>[x,y-1,z]
-     quad(b,c,below(c),below(b),rose)
-     if(i===0)quad(a,b,below(b),below(a),tile)
-     if(i===lanes-1)quad(d,c,below(c),below(d),tile)
+     const vertex=(u,v)=>pt(u,v,apron(u,v)-base)
+     for(const [near,far] of [[landing,transition],[transition,end]]){
+      const a=vertex(x,near),b=vertex(x,far),c=vertex(r,far),d=vertex(r,near)
+      tri(a,b,c,col);tri(a,c,d,col)
+      if(far===end)quad(b,c,below(c),below(b),rose)
+      if(i===0)quad(a,b,below(b),below(a),tile)
+      if(i===lanes-1)quad(d,c,below(c),below(d),tile)
+     }
     }
    }
    const root=new T.Group()

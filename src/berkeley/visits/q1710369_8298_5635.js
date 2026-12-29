@@ -24,12 +24,24 @@ const portals=[[-9.6,2.15,3.7],[0,3.45,6.5],[9.6,2.15,3.7]]
 // Art, Culture et Foi Paris, Notre-Dame-de-Lorette, chapels and glazing.
 // The sacristy is the only pictorial window. Keep public panes translucent.
 // map-ref: q1710369-paris-f1
-const lamps=[...sides.flatMap(side=>[44,49].map(d=>[side*4.25,3.5,-d])),[0,4.15,-11.45]]
+const lamps=[...sides.flatMap(side=>[44,51.8].map(d=>[side*4.04,3.83,-d])),[0,4.15,-11.45]]
 const votives=[[-14.63,1.14,-46.6],[14.63,1.14,-46.6],[13.82,1.09,-13.57]]
 const saints=[['Sainte Geneviève','Saint Philibert','Saint Étienne'],
   ['Saint Hippolyte','Saint Hyacinthe','Sainte Thérèse d’Avila']]
 const altars=[-21,-30,-39]
 const font=[14,-11.65,1.38,1.38,1.23]
+// The public floor ends at the communion rail. The reredos and the
+// high altar behind it are seen from the nave, not a visitor shortcut.
+const table=[0,-48.25,2.86,1.14,1.41]
+const rail=[0,-51.8,9.1,.27,1.23]
+const dais=[[0,-48.3,9.04,6.74,.14],[0,-48.48,8.36,6.38,.28]]
+const sanctuaryHeight=(x,z)=>{
+  for(let i=dais.length-1;i>=0;i--){
+    const [a,b,w,d,h]=dais[i]
+    if(Math.abs(x-a)<=w/2&&Math.abs(z-b)<=d/2)return h
+  }
+  return 0
+}
 
 export function apply(data,frame,key,i,j){
   if(i!==8298||j!==5635)return
@@ -52,7 +64,7 @@ export function apply(data,frame,key,i,j){
 function lorette(world,local){
   const entries=portals.map(([a,length])=>{
     const [x,z]=world(a,-5.5)
-    return {x,z,length,primary:a===0,normal:angle}
+    return {id:id+'/portal/'+a,x,z,length:length-.28,primary:a===0,normal:angle,doorType:'hinged'}
   })
   const door=entries[1],blocks=[],posts=[],seats=[]
   // F1, historical sheet registered at portico axis and apse. Bay depths,
@@ -68,9 +80,10 @@ function lorette(world,local){
   room('entry',0,8.4,23.3,6.6,t('stanford.vest','Vestibule'))
   room('bapteme',13.9,8.4,4.5,6.6,'Chapelle du Baptême')
   room('nave',0,15,12,29,t('stanford.nave','Nave'))
-  room('cross',0,44,22,8,name)
-  room('choir',0,52,10,6,t('stanford.chancel','Chancel'))
+  room('cross',0,44,22,.93,name)
+  room('choir',0,44.93,9.04,6.74,t('stanford.chancel','Chancel'))
   for(const k of sides){
+    room('return'+k,k*7.76,44.93,6.48,6.97,t('stanford.aisle','Aisle'))
     room('aisle'+k,k*8.875,15,5.75,29,t('stanford.aisle','Aisle'))
     for(const [i,d] of [15,25.5,34.5].entries()){
       room('bay'+k+'-'+i,k*13.975,d,4.45,[10.5,9,9.5][i],saints[k>0?1:0][i])
@@ -84,6 +97,9 @@ function lorette(world,local){
       const w=short?2.925:3.9
       seats.push([k*(1.17+w/2),z,w,.49])
     }
+    // The standing space beside the votive stands stays clear.
+    for(const z of [-24.56,-25.91,-27.26,-35.7,-37.05])
+      seats.push([k*13.53,z,1.95,.49])
     for(const z of altars)blocks.push([k*15.36,z,1.2,2.5,1])
     blocks.push([k*10.7,-52.2,11.1,.6,10],[k*5.2,-58,.55,12,12],
       [k*13.9,-14.9,4.5,.44,10],[k*5.95,-11.65,.52,6.5,9],
@@ -97,7 +113,6 @@ function lorette(world,local){
   for(const k of sides)posts.push([k*1.88,-14.35,.93,.93])
   const joinery=[[5.95,pulpitZ,.6,2.17,5.9],[6.97,pulpitZ,1.44,5.76,2.95],
     [5.18,pulpitZ,.99,1.57,3.65]]
-  const fixtures=lamps.slice(0,4).map(([x,,z])=>[x,z,.58,.58,3.5])
   blocks.push(font,...votives.map(([x,y,z])=>[x,z,.52,.52,y-.16]),[0,-55.8,4,1.55,1.1],[0,-58.12,10,.12,15.1])
   const front=[]
   let end=-12.4
@@ -110,15 +125,46 @@ function lorette(world,local){
   for(const k of sides)front.push([k*12.2,-7,.4,3,10],[k*14.3,-8.4,4.2,.48,10])
   const perimeter=sides.flatMap(k=>[[k*16.2,-31.2,.5,45.6,10],
     [k*14.6,-53,3.6,2,10],[k*13.4,-58.6,.5,10.8,10],[k*6.85,-64,13.7,.5,10]])
-  const leaves=portals.flatMap(([x,w])=>sides.map(k=>[x+k*(w/2-.08),-5.15,.12,w*.5]))
-  const walls=[...front,...blocks,...posts,...seats,...leaves,...perimeter,...forecourt,...joinery,...fixtures]
-  const plan={building:id,id:'1',revision:4,y:rise,rooms,furniture:walls.map(a=>a.slice(0,4)),
-    doors:[...portals.map(([x,w])=>[x,-5.5,w-.28,0]),[11.65,-11.65,0,2.2],
+  // One permanent pair per portico opening. Panel coordinates in the
+  // same local frame as blockedAt, with the pivot beyond the stone reveal.
+  const banks=portals.map(([x,w,h])=>({x,w,h,travel:0,near:false,
+    leaves:sides.map(k=>({k,hinge:x+k*(w/2-.08),span:w/2-.084,h}))}))
+  const leaves=banks.flatMap(b=>b.leaves)
+  let last
+  function turn(q,t){
+    const a=q.k*t*Math.PI/2
+    q.c=Math.cos(a);q.s=Math.sin(a)
+    q.x=q.hinge-q.k*q.span*.5*q.c
+    q.z=-5.17+q.k*q.span*.5*q.s
+    if(q.mesh)q.mesh.rotation.y=a
+    if(q.hit){
+      const [u,v]=world(q.x,q.z)
+      q.hit.x=origin.x+u;q.hit.z=origin.z+v
+      q.hit.c=Math.cos(angle+a);q.hit.s=Math.sin(angle+a)
+    }
+  }
+  for(const q of leaves)turn(q,0)
+  function tickEntry(px,pz){
+    const now=performance.now(),dt=Math.min(55,now-(last??now))
+    last=now
+    const [x,z]=local(px,pz)
+    for(const bank of banks){
+      const pad=bank.near?1.22:.6
+      bank.near=Math.abs(x-bank.x)<bank.w/2+pad&&Math.abs(z+5.17)<(bank.near?4.8:3.95)
+      const t=Math.max(0,Math.min(1,bank.travel+(bank.near?dt/440:-dt/670)))
+      if(t===bank.travel)continue
+      bank.travel=t
+      for(const q of bank.leaves)turn(q,t*t*(3-2*t))
+    }
+  }
+  const walls=[rail,table,...front,...blocks,...posts,...seats,...perimeter,...forecourt,...joinery]
+  const plan={building:id,id:'1',revision:5,y:rise,rooms,furniture:walls.map(a=>a.slice(0,4)),
+    doors:[[0,-44.93,7.92,0],...portals.map(([x,w])=>[x,-5.5,w-.28,0]),[11.65,-11.65,0,2.2],
       ...sides.map(k=>[k*11.48,-48,0,5.8])],
     features:portals.map(([x])=>({id:'exit'+x,kind:'exit',name,x,z:-5.5,outdoors:true,to:[]}))}
   const locate=(x,z)=>rooms.find(r=>x>=r.x&&x<=r.x+r.w&&z>=r.z&&z<=r.z+r.d+.0001)
   let datum,origin,apron
-  return {id,door,entryId:id,approach:13,pitch:-.16,wall(){},
+  return {id,door,tickEntry,entryId:id,approach:13,pitch:-.16,wall(){},
     components:[{id:'windows',glass:true,lightSource:false},{id:'masonry',glass:false,lightSource:false},
       ...[...lamps,...votives].map((position,n)=>({id:'lamp'+n,glass:false,lightSource:true,
         light:{kind:'lamp',position,floorId:'1',color:'#ffd691',control:'dusk',groupId:id}}))],
@@ -130,6 +176,7 @@ function lorette(world,local){
       if(datum==null)return
       const [x,z]=local(px,pz),r=locate(x,z)
       if(!r)return
+      if(r.id==='choir')return datum+rise+sanctuaryHeight(x,z)
       if(r.id==='apron')return datum+(apron??0)*(z-3.6)/2.4
       return datum+(r.kind==='stairs'?rise*Math.min(8,Math.ceil((3.6-z)/.4))/8:rise)
     },
@@ -137,6 +184,10 @@ function lorette(world,local){
       const [x,z]=local(px,pz)
       if(Math.abs(x)>17||z>6||z< -70)return false
       if(z< -52&&Math.abs(x)>5.2&&Math.abs(x)<13.4&&z> -64)return true
+      for(const q of leaves){
+        const u=x-q.x,v=z-q.z
+        if(Math.abs(u*q.c-v*q.s)<q.span/2&&Math.abs(u*q.s+v*q.c)<.08)return true
+      }
       return walls.some(([a,b,w,d])=>Math.abs(x-a)<w/2&&Math.abs(z-b)<d/2)
     },
     splitContact(){
@@ -146,14 +197,15 @@ function lorette(world,local){
     },
     interior(b,{store,offset,solid,ground}){
       datum=b.base
+      for(const d of entries)d.y=datum+rise
       origin=offset
-    apron=ground(...world(0,6))-datum
+      apron=ground(...world(0,6))-datum
       if(!store)return
       function contact(x,z,w,d,h=9,lo=0){
         const [u,v]=world(x,z),y=offset.y+datum+rise
         store.add(solid(offset.x+u,offset.z+v,w/2,d/2,angle,y+lo,y+h,'wall'))
       }
-      for(const a of [...front,...blocks,...posts,...perimeter,...joinery,...fixtures])contact(...a)
+      for(const a of [rail,table,...front,...blocks,...posts,...perimeter,...joinery])contact(...a)
       contact(0,-10,12,9,9,8.4)
       contact(0,-11.45,1.35,1.35,8.4,3.83)
       for(const [x,z,w,d,h] of forecourt){
@@ -162,7 +214,13 @@ function lorette(world,local){
       }
       for(const a of seats)contact(...a,.88)
       for(const [x,w,h] of portals)contact(x,-5.5,w,.56,10,h)
-      for(const a of leaves)contact(...a,Math.abs(a[0])<3?6.5:3.7)
+      for(const q of leaves){
+        const [u,v]=world(q.hinge,-5.17),lo=offset.y+datum+rise
+        q.hit=solid(offset.x+u,offset.z+v,q.span/2,.08,angle,lo,lo+q.h,
+          'smooth',{noGrip:true,sweepRadius:q.span+.25})
+        store.add(q.hit)
+        turn(q,0)
+      }
     },
     roof(b,top){
       // Suppress the flat triangulation of this transient shell. It would
@@ -177,6 +235,7 @@ function lorette(world,local){
     drawElevation(b,kit){
       if(kit.i===0){
         b.doors.push(...entries)
+        mountPortals(kit,world,b.base+rise,leaves)
         draw(kit,world,b.base+rise,origin,{front,blocks,posts,seats,apron:apron??0})
       }
       return true
@@ -184,6 +243,35 @@ function lorette(world,local){
   }
 }
 
+function mountPortals({T,parent},world,floor,leaves){
+  const root=new T.Group(),[u,v]=world(0,0)
+  root.position.set(u,floor,v);root.rotation.y=angle
+  root.name=name+' · portique'
+  parent.add(root)
+  const cube=new T.BoxGeometry(),finish=new T.MeshStandardMaterial({roughness:.6,metalness:.24})
+  const pose=new T.Object3D()
+  for(const q of leaves){
+    const {k,span:w,h}=q,m=-k*w/2
+    const rows=[[m,h/2,0,w,h-.035,.092,'#233534']]
+    for(const face of sides){
+      for(const i of [-1,1])rows.push([m+i*(w/2-.056),h/2,.056*face,.106,h-.038,.022,bronze])
+      for(const t of [.035,.33,.77,.967])rows.push([m,h*t,face*.056,w-.214,.105,.023,bronze])
+      for(const [a,b] of [[.035,.33],[.33,.77],[.77,.967]]){
+        rows.push([m,(a+b)*h/2,face*.052,w-.337,(b-a)*h-.25,.024,'#334843'])
+      }
+      rows.push([-k*(w-.16),1.1,face*.067,.052,.27,.028,'#b88a48'])
+    }
+    const mesh=q.mesh=new T.InstancedMesh(cube,finish,rows.length)
+    mesh.position.set(q.hinge,0,-5.17)
+    mesh.rotation.y=Math.atan2(q.s,q.c)
+    rows.forEach(([x,y,z,w,h,d,tint],i)=>{
+      pose.position.set(x,y,z);pose.scale.set(w,h,d);pose.updateMatrix()
+      mesh.setMatrixAt(i,pose.matrix);mesh.setColorAt(i,new T.Color(tint))
+    })
+    mesh.userData={glass:false,lightSource:false}
+    root.add(mesh)
+  }
+}
 function draw({T,parent,night,signs},world,floor,origin,{front,blocks,posts,seats,apron}){
   const batches=new Map()
   function put(kind,x,y,z,w,h,d,color,roll=0,yaw=0){
@@ -249,9 +337,7 @@ function draw({T,parent,night,signs},world,floor,origin,{front,blocks,posts,seat
     cornice(x,h+.37,-5.16,w+.83,.44)
     for(const k of sides){
       box(x+k*(w/2+.14),h/2,-5.14,.28,h,.31,ivory)
-      const a=x+k*(w/2-.08)
-      box(a,h/2,-5.15,.12,h,w*.5,bronze)
-      for(let n=1;n<4;n++)box(a,h*n/4,-5.15,.15,.09,w*.5,shadow)
+      box(x+k*(w/2-.024),h/2,-5.34,.048,h,.25,bronze)
       if(x)box(x+k*w*.27,h+.81,-5.11,w*.62,.12,.18,ivory,-k*.38)
     }
   }
@@ -288,9 +374,19 @@ function draw({T,parent,night,signs},world,floor,origin,{front,blocks,posts,seat
     for(let n=0;n<count;n++){
       const z=z0+pitch*(n+.5),w=pitch*.43
       for(const k of sides)box(x,y,z+k*(pitch+w)/4,.5,h,(pitch-w)/2,stone)
-      put('glass',x,y,z,.056,h,w,'#9dc3d5')
-      box(x,y,z,.13,h,.075,bronze)
-      for(let j=-1;j<=1;j++)box(x,y+j*h/4,z,.13,.071,w,bronze)
+      const border=.095
+      put('glass',x,y,z,.032,h-2*border,w-2*border,'#e0e9ec')
+      for(const side of sides){
+        put('jewel',x,y,z+side*(w-border)/2,.036,h,border,'#465899')
+        put('jewel',x,y+side*(h-border)/2,z,.036,border,w-2*border,'#465899')
+        box(x,y,z+side*w/2,.22,h,.061,bronze)
+        box(x,y+side*h/2,z,.22,.064,w,bronze)
+        box(x+side*.263,y-h/2-.052,z,.16,.101,w+.21,ivory)
+      }
+      for(const j of [-1,0,1]){
+        box(x,y+j*h/4,z,.11,.036,w,bronze)
+        box(x,y,z+j*w/4,.11,h,.032,bronze)
+      }
     }
   }
   // Four overhead lights, fitted into the actual aisle roof instead of
@@ -402,10 +498,10 @@ function draw({T,parent,night,signs},world,floor,origin,{front,blocks,posts,seat
     // Alternate paintings and tall clear panes along the nave.
     for(let i=0;i<4;i++){
       const z=-58.5+(3+i)*53/9
-      box(k*5.965,14.42,z,.06,3.3,3.08,blue)
+      box(k*5.965,14.42,z,.06,3.3,3.02,blue)
       for(const side of sides){
-        box(k*5.92,14.42+side*1.63,z,.08,.095,3.15,gold)
-        box(k*5.92,14.42,z+side*1.51,.08,3.21,.095,gold)
+        box(k*5.92,14.42+side*1.63,z,.08,.095,3.05,gold)
+        box(k*5.92,14.42,z+side*1.48,.08,3.21,.095,gold)
       }
       for(let n=-1;n<=1;n++)bead(k*5.89,14.33,z+n*.73,.08,1.95,.65,n?shadow:ivory)
     }
@@ -447,6 +543,43 @@ function draw({T,parent,night,signs},world,floor,origin,{front,blocks,posts,seat
   box(0,34,-56,.17,3.3,.17,bronze)
   box(0,34.6,-56,1.8,.17,.17,bronze)
 
+  // Paris nave and oblique chancel views: two low nosings, a linen
+  // altar table, a turned rail and the raised red sanctuary behind.
+  for(const [x,z,w,d,h] of dais){
+    box(x,h-.07,z,w,.14,d,ivory)
+    box(x,h-.043,z+d/2+.003,w,.032,.012,shadow)
+    for(const k of sides)box(x+k*(w/2-.012),h-.025,z,.03,.033,d,gold)
+  }
+  const [tx,tz,tw,td,th]=table
+  box(tx,th-.067,tz,tw,.134,td,ivory)
+  for(const k of sides){
+    box(tx+k*(tw/2-.28),.795,tz,.28,1.03,.84,shadow)
+    box(tx+k*(tw/2-.15),.86,tz,.028,1.16,td,ivory)
+    box(tx+k*(tw/2-.15),.365,tz,.035,.04,td,gold)
+    box(tx,th-.19,tz+k*td/2,tw,.145,.025,ivory)
+  }
+  const [rx,rz,rw,rd,rh]=rail
+  box(rx,.36,rz,rw,.16,rd,wood)
+  box(rx,rh-.063,rz,rw,.126,rd,wood)
+  for(let i=0;i<36;i++){
+    const x=rx+rw*((i+.5)/36-.5)
+    round(x,.77,rz,.085,.72,.085,wood)
+    bead(x,.69,rz,.159,.29,.159,shadow)
+    for(const y of [.48,.92])round(x,y,rz,.13,.055,.13,gold)
+  }
+  // Closed choir behind the rail. No public walkway in the sacristies.
+  for(let n=0;n<3;n++){
+    const top=.28+.16*(n+1)
+    box(0,top/2,-54.71-n*.18,9.65,top,5.55-n*.36,'#893830')
+    box(0,top-.03,-51.93-n*.36,9.65,.023,.028,gold)
+  }
+  for(const k of sides){
+    box(k*3.48,1.37,-52.64,2.1,1.33,.61,shadow)
+    box(k*3.48,1.43,-52.31,1.84,.98,.09,ivory)
+    box(k*3.48,1.43,-52.25,1.59,.79,.062,wood)
+    box(k*3.48,1.43,-52.21,.48,.48,.033,gold,Math.PI/4)
+    box(k*3.48,2.09,-52.64,2.28,.15,.78,stone)
+  }
   // Gilt coffer grid, floral bosses, sanctuary arch and reredos.
   box(0,17.26,-32,12.2,.18,53,blue)
   for(let n=0;n<=5;n++)box((n-2.5)*2.4,17.04,-32,.19,.35,53,gold)
@@ -538,6 +671,21 @@ function draw({T,parent,night,signs},world,floor,origin,{front,blocks,posts,seat
       box(7.62,h+.9,z,.307,.09,.078,wood,.775,k*Math.PI/2)
     }
   }
+  // Dark border and inset lozenges along the side circulation.
+  for(const k of sides){
+    for(const x of [8.06,9.76])box(k*x,.005,-31.55,.046,.009,40.5,blue)
+    for(const z of [-15,-21,-27,-30,-36,-42,-48])
+      box(k*8.91,.006,z,.306,.011,.306,blue,0,Math.PI/4)
+    // Continue the coffer rhythm across the inner aisle up to the crossing.
+    for(let i=0;i<=9;i++){
+      const z=-14.97-i*3.2
+      box(k*8.91,9.74,z,5.27,.154,.117,shadow)
+      box(k*8.91,9.656,z,5.27,.024,.051,gold)
+      if(i<9)round(k*8.91,9.713,z-1.6,.32,.18,.32,gold)
+    }
+    for(const x of [7.1,8.08,9.74,10.72])
+      box(k*x,9.76,-29.37,.085,.12,28.8,shadow)
+  }
   // Narrow paired inlaid runners follow the clear central route. The
   // transverse strip aligns with the break in the seat banks.
   for(const k of sides){
@@ -565,11 +713,14 @@ function draw({T,parent,night,signs},world,floor,origin,{front,blocks,posts,seat
     }
   }
   for(const [x,y,z] of lamps.slice(0,4)){
-    round(x,y/2,z,.09,y,.09,bronze)
-    round(x,.1,z,.58,.2,.58,bronze)
+    const sign=Math.sign(x)
+    bead(sign*4.51,y-.56,z,.17,.53,.37,gold)
+    box(x+sign*.236,y-.56,z,.51,.084,.084,bronze)
+    bead(x,y-.56,z,.19,.24,.19,gold)
     for(const k of [-1,0,1]){
-      box(x+k*.17,y-.36,z,.055,.64,.055,gold,k*-.52)
-      put('lamp',x+k*.34,y,z,.21,.36,.21,'#ffdc94')
+      box(x,y-.37,z+k*.141,.53,.046,.046,gold,-k*.89+Math.PI/2,Math.PI/2)
+      round(x,y-.158,z+k*.284,.162,.126,.162,gold)
+      put('lamp',x,y,z+k*.284,.217,.273,.217,'#ffdc94')
     }
   }
   for(const [x,y,z] of votives){
@@ -589,7 +740,7 @@ function draw({T,parent,night,signs},world,floor,origin,{front,blocks,posts,seat
       lit?new T.MeshBasicMaterial():new T.MeshLambertMaterial()
     if(lit)mat.onBeforeRender=()=>mat.color.setScalar(.87+(night?.value??0)*1.8)
     if(!lit&&!glass){
-      mat.customProgramCacheKey=()=> 'lorette-v2'
+      mat.customProgramCacheKey=()=> 'lorette-v3'
       mat.onBeforeCompile=shader=>{
         shader.uniforms.dusk=night
         shader.uniforms.candles={value:[...lamps,...votives].map(p=>new T.Vector3(...p))}

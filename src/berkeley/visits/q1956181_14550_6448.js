@@ -38,6 +38,10 @@ const exhibitionDoors=[
   {x:71.755,z:30,turn:0,glass:true},
   {x:80.755,z:30,turn:0,glass:true}
 ]
+// Playhouse. July 2025 02_geigeki_MiddleHall_BF_2507n, page 1.
+// Two outer panels remain parked in the central-pair entry configuration.
+const loungeSeats=[7,8.9,10.8,12.7,14.6]
+const playEntry={x:40,z:20,turn:-Math.PI/2,foyer:true}
 const banks=[
   ['studio',35,14,1,['B2','B1','1']],
   ['atrium',17,37,-1,['1','2','5']],
@@ -59,7 +63,7 @@ function theatrePlans(){
   const plans=[]
   const add=(code,y,areas)=>{
     const rooms=areas.map(([title,...r],i)=>room(code+'-'+i,title,...r))
-    const f={building:id,revision:code==='5'?6:code==='1'?4:2,id:code,y,rooms,floorLabel:code+'F',estimated:true,
+    const f={building:id,revision:code==='2'?7:code==='5'?6:code==='1'?4:2,id:code,y,rooms,floorLabel:code+'F',estimated:true,
       trainingEligible:false,doors:[],features:[],footprints:[],furniture:[],cuts:[],screens:[]}
     plans.push(f)
     return f
@@ -119,7 +123,9 @@ function theatrePlans(){
   for(const z of [6,34])screen(b,'z',z,14,40,[[24,27]])
   screen(b,'x',40,2,19,[[6,8],[13,15]])
   screen(b,'x',40,21,38,[[25,27],[32,34]])
-  screen(p,'x',40,0,40,[[17,23]])
+  p.doors.push([playEntry.x,playEntry.z,0,1.8])
+  p.features.push({kind:'counter',id:'play-bar',x:42,z:32,name:'Bar Corner',estimated:true},
+    {kind:'counter',id:'play-cloak',x:53,z:26.9,name:'Cloakroom',estimated:true})
   screen(p,'x',56,5,35,[[9,11],[15,17],[23,25],[29,31]])
   screen(balcony,'x',59,5,35,[[10,13],[27,30]])
   screen(exhibition,'x',40,24,40,[[27,33]])
@@ -343,6 +349,56 @@ function buildRooms({plans,slab,contact,wall,piece,at}){
     for(let j=0;j<10;j++)emit(15+j*2.6,-.47,z+2.5,.3,.07,.3,'atelier')
   }
   for(let i=0;i<16;i++)box(76.5,16.012,-6.75+i*.5,17,.024,.49,i%2?'#ba8755':'#c9915e')
+  const ph=plans.find(f=>f.id==='2'),y2=ph.y
+  const fixture=(x,z,w,d,h,c)=>{
+    board(x,y2,z,w,h,d,c)
+    ph.furniture.push([x,z,w,d])
+  }
+  const walnut='#603329',rib='#8e5438'
+  // The original wall gap was six metres across. Give it one walkable
+  // centre, inboard and outboard sightlines and continuous side contact.
+  for(const sign of [-1,1]){
+    panel(ph,'x',40,sign<0?0:21.8,sign<0?18.2:40,3.7,'#59382e')
+    contact(40,20+sign*1.35,.07,.9,y2,y2+2.7,'smooth')
+    ph.footprints.push({kind:'partition',points:[[39.965,20+sign*.9],
+      [40.035,20+sign*.9],[40.035,20+sign*1.8],[39.965,20+sign*1.8]]})
+    for(let j=0;j<22;j++){
+      const z=20+sign*(1.91+j*.219)
+      box(39.85,y2+1.85,z,.15,3.7,.062,j%3?walnut:rib)
+    }
+    box(40,y2+1.35,20+sign*1.777,.21,2.7,.05,metal)
+  }
+  board(40,y2+2.7,20,.21,1,3.6,walnut)
+  box(39.71,y2+3.04,20,.21,.64,4.62,'#211c20')
+  for(let j=-10;j<=10;j++)box(39.83,y2+3.54,20+j*.212,.12,.33,.06,rib)
+  // A strip of tactile ribs on the existing landing stops at the sill.
+  for(let j=-2;j<=2;j++)box(36,y2+.007,20+j*.064,7.94,.014,.028,'#c6a665')
+  // The foyer soffit ends before the balcony slab and misses both flights.
+  box(47,y2+3.78,20,14,.16,30,'#563b31')
+  for(const z of [6,34])emit(47,y2+3.68,z,13.4,.04,.07,'play-cove')
+  for(let j=-6;j<=6;j++)emit(39.46,y2+3.674,20+j*.42,.09,.055,.09,'play-entry')
+  box(39.17,y2+3.78,20,1.66,.16,6.4,walnut)
+  // Quiet woven colour changes, with a clear, centred path to the house.
+  const carpet=['#986e57','#9d735b','#905f4f','#a3775c','#936851']
+  for(let i=0;i<17;i++)for(let j=0;j<37;j++)
+    box(40.6+i*.8,y2+.003,5.6+j*.8,.799,.006,.799,carpet[(i*7+j*3+i*j)%5])
+  // Rounded ottomans face across the foyer, away from the entrance queue.
+  // One seat transform per cushion. Keep both ends of the stairs clear.
+  for(const z of loungeSeats){
+    ph.furniture.push([42.6,z,2.08,.72])
+    contact(42.6,z,2.08,.72,y2,y2+.51,'smooth')
+    for(const sign of [-1,1]){
+      chairs.push([42.6+sign*.68,y2,z,sign])
+    }
+  }
+  // Counter sides only. No modeled passage into staff areas.
+  for(const [x,z,d] of [[41.68,32,4],[53.3,26.9,2.5]]){
+    fixture(x,z,.8,d,1.02,walnut)
+    box(x,y2+1.055,z,.94,.07,d+.08,'#ebd7b6')
+    const dir=x<45?1:-1
+    for(let i=0;i<18;i++)box(x+dir*.409,y2+.53,z+d*((i+.5)/18-.5),.018,.83,d/23,rib)
+    emit(x+dir*.43,y2+.955,z,.03,.042,d,'play-counter')
+  }
   const fifth=plans.find(f=>f.id==='5'),y5=fifth.y
   // One solid run between successive window reveals. Sidelights have
   // continuous contact up to their head, with a real aperture for each pair.
@@ -428,6 +484,8 @@ function attachRooms({T,parent,origin,base,A,B,plans,rooms}){
   const volumes=fifth.rooms.filter(r=>r.name==='Gallery 1'||r.name==='Gallery 2')
     .map(r=>({x:r.x+r.w/2,z:r.z+r.d/2,w:r.w,t:r.d,bottom:level-.2,
       top:level+(r.name==='Gallery 1'?3.72:3.42)}))
+  const foyer=plans.find(f=>f.id==='2')
+  volumes.push({x:48,z:20,w:16,t:40,bottom:foyer.y-.2,top:foyer.y+3.9})
   const cover=()=>{if(root.parent===parent)shelter.set(root,volumes)}
   const uncover=()=>shelter.delete(root)
   cover()
@@ -451,8 +509,81 @@ function attachRooms({T,parent,origin,base,A,B,plans,rooms}){
   shape.holes.push(eye)
   const leafBody=new T.ExtrudeGeometry(shape,{depth:.065,bevelEnabled:false,curveSegments:24})
   const light=new T.CircleGeometry(.228,32)
+  // Brushed flutes and plain poster bands. No campaign artwork.
+  const drum=new T.CylinderGeometry(1,1,1,40)
+  const weave=new Uint8Array(32*32*4)
+  for(let k=0;k<1024;k++){
+    const a=(k%32),b=k>>5,v=210+((a*7+b*3)%17)+((a+b)%2)*24
+    weave.set([v,v,v,255],k*4)
+  }
+  const cloth=new T.DataTexture(weave,32,32)
+  cloth.wrapS=cloth.wrapT=T.RepeatWrapping
+  cloth.repeat.set(10,3)
+  cloth.minFilter=T.LinearMipmapLinearFilter
+  cloth.magFilter=T.LinearFilter
+  cloth.generateMipmaps=cloth.needsUpdate=true
+  const plum=new T.MeshStandardMaterial({color:0x81273f,map:cloth,roughness:.96})
+  const timber=new T.MeshStandardMaterial({color:0x72402c,roughness:.54})
+  const round=(x,h,z,r,d,material)=>{
+    const mesh=new T.Mesh(drum,material)
+    mesh.position.set(x,foyer.y+h,z)
+    mesh.scale.set(r,d,r)
+    mesh.userData={componentId:id+'/playhouse/finish/'+root.children.length,
+      glass:false,lightSource:false}
+    root.add(mesh)
+  }
+  const cushion=new T.Shape()
+  cushion.moveTo(-.68,-.36)
+  cushion.lineTo(.68,-.36)
+  cushion.absarc(.68,0,.36,-Math.PI/2,Math.PI/2,false)
+  cushion.lineTo(-.68,.36)
+  cushion.absarc(-.68,0,.36,Math.PI/2,Math.PI*1.5,false)
+  const seatBody=new T.ExtrudeGeometry(cushion,{depth:.47,bevelThickness:.015,bevelSize:.008,bevelSegments:2,curveSegments:12})
+  for(const z of loungeSeats){
+    const seat=new T.Mesh(seatBody,plum)
+    seat.rotation.x=-Math.PI/2
+    seat.position.set(42.6,foyer.y+.025,z)
+    seat.userData={componentId:id+'/playhouse/seat/'+z,glass:false,lightSource:false}
+    root.add(seat)
+  }
+  for(const sign of [-1,1]){
+    for(const [x,off,r] of [[38.84,2.96,.57],[44.95,2.62,.43],[50.94,2.62,.43]]){
+      const z=20+sign*off
+      rooms.column(x,z,r,foyer.y)
+      foyer.furniture.push([x,z,2*r,2*r])
+      round(x,.39,z,r,.78,trim)
+      round(x,1.59,z,r+.008,1.62,timber)
+      round(x,3.05,z,r,1.3,trim)
+      for(const y of [.07,.78,2.4])round(x,y,z,r+.02,.035,bronze)
+      if(x<40)for(let j=0;j<48;j++){
+        const a=Math.PI*j/24
+        for(const [y,h] of [[.41,.68],[3.06,1.26]])
+          box(x+r*Math.cos(a),foyer.y+y,z+r*Math.sin(a),.014,h,.014,'#6b635e')
+      }
+    }
+  }
+  const face=document.createElement('canvas')
+  face.width=768
+  face.height=112
+  const ctx=face.getContext('2d')
+  ctx.fillStyle='#19161a'
+  ctx.fillRect(0,0,768,112)
+  ctx.textAlign='center'
+  ctx.fillStyle='#fff6ec'
+  ctx.font='bold 65px sans-serif'
+  ctx.fillText('Playhouse',384,69)
+  ctx.font='22px sans-serif'
+  ctx.fillText('プレイハウス',384,100)
+  const label=new T.CanvasTexture(face)
+  label.colorSpace=T.SRGBColorSpace
+  const plaque=new T.Mesh(new T.PlaneGeometry(4.58,.62),new T.MeshBasicMaterial({map:label}))
+  plaque.rotation.y=-Math.PI/2
+  plaque.position.set(39.595,foyer.y+3.04,20)
+  plaque.userData={componentId:id+'/playhouse/name',glass:false,lightSource:false}
+  root.add(plaque)
   const moves=[]
-  for(const [i,q] of exhibitionDoors.entries()){
+  for(const [i,q] of [...exhibitionDoors,playEntry].entries()){
+    const level=q.foyer?foyer.y:fifth.y
     const frame=new T.Group()
     root.add(frame)
     frame.position.set(q.x,level,q.z)
@@ -461,7 +592,7 @@ function attachRooms({T,parent,origin,base,A,B,plans,rooms}){
       const mesh=new T.Mesh(geometry,material)
       mesh.position.set(x,y,z)
       mesh.scale.set(w,h,d)
-      mesh.userData={componentId:id+'/gallery/'+i+'/'+parent.name+'/'+parent.children.length,
+      mesh.userData={componentId:id+(q.foyer?'/playhouse/':'/gallery/')+i+'/'+parent.name+'/'+parent.children.length,
         glass:material===clear||material===paneGlass,lightSource:false}
       parent.add(mesh)
       return mesh
@@ -478,7 +609,10 @@ function attachRooms({T,parent,origin,base,A,B,plans,rooms}){
         for(const y of [.04,2.66])add(hinge,cube,trim,center,y,0,.844,.07,.06)
         add(hinge,cube,trim,center,1.12,0,.844,.026,.036)
       }else{
-        add(frame,cube,clear,sign*2.02,1.56,0,2.24,2.28,.032)
+        if(q.foyer){
+          add(frame,leafBody,bronze,sign*1.35,.01,-.0325)
+          add(frame,light,paneGlass,sign*1.35,1.52,0)
+        }else add(frame,cube,clear,sign*2.02,1.56,0,2.24,2.28,.032)
         add(hinge,leafBody,bronze,center,.01,-.0325)
         add(hinge,light,paneGlass,center,1.52,0)
       }
@@ -569,6 +703,11 @@ function attachRooms({T,parent,origin,base,A,B,plans,rooms}){
   batch.userData={componentId:id+'/interiors',glass:false,lightSource:false}
   root.add(batch)
   parent.addEventListener('removed',()=>{
+    label.dispose()
+    plaque.geometry.dispose()
+    seatBody.dispose()
+    drum.dispose()
+    cloth.dispose()
     rooms.galleryTick=null
     cube.dispose()
     leafBody.dispose()
@@ -767,6 +906,12 @@ function install(b,r,o,e,w){
         const gate=store.add(solid(offset.x+a,offset.z+c,1.25,.055,side.yaw,
           offset.y+floor,offset.y+floor+3.42,'smooth',{sweepRadius:4,noGrip:true}))
         leaves.push({side,sign,gate,open:0,a,c})
+      }
+      rooms.column=(x,z,r,y)=>{
+        if(!store)return
+        const [p,q]=at(x,z)
+        store.add({x:offset.x+p,z:offset.z+q,r:r+.04,lo:offset.y+floor+y,
+          top:offset.y+floor+y+3.7,kind:'smooth',noGrip:true})
       }
       rooms.galleryGate=(x,z,y,h)=>{
         if(!store)return
@@ -977,7 +1122,7 @@ function install(b,r,o,e,w){
       for(let j=0;j<32;j++)lamp('tickets',11+3.3*Math.cos(j*Math.PI/16),2.82,24+4*Math.sin(j*Math.PI/16))
       for(const s of sides)for(let a=1;a<s.l;a+=2)
         lamp('canopy',s===sides[0]?a:-1.2,4.62,s===sides[0]?-1.2:a)
-      parent.userData[id]={revision:'gallery-6',lamps:[...lamps,...(rooms?.lights||[])]}
+      parent.userData[id]={revision:'playhouse-7',lamps:[...lamps,...(rooms?.lights||[])]}
       const p=(x,y,z)=>{const [a,c]=at(x,z);return new T.Vector3(a,base+y,c)}
       const pane=(a,b,c,d)=>{
         for(const v of d?[a,b,c,a,c,d]:[a,b,c])panes.push(v.x,v.y,v.z)

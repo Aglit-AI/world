@@ -71,11 +71,12 @@ export function apply(data,frame,key,i,j){
 
 function gallery(world,local,angle,c,s){
   // Approx approach 30.74832213,76.78674124 to sill 30.74822719,76.78682035.
-  const [dx,dz]=world(axis,0)
-  const door={x:dx,z:dz,normal:angle,length:2.2,primary:true,thresholdDepth:2}
+  const track=-.22,entryId=id+'-entry'
+  const [dx,dz]=world(axis,track)
+  const door={id:entryId,x:dx,z:dz,normal:angle,length:2.2,primary:true,thresholdDepth:2-track}
   const rows=[],panes=[],blocks=[],decks=[],seats=[],lights=[]
   const plans=['1','2','3','4'].map((level,i)=>({building:id,id:level,floorLabel:'L'+level,
-    revision:2,source,partial:true,estimated:true,y:i*rise,rooms:[],doors:[],features:[],
+    revision:3,source,partial:true,estimated:true,y:i*rise,rooms:[],doors:[],features:[],
     furniture:[],windows:[],footprints:[]}))
   const [lower,,,terrace]=plans
   const room=(p,x,z,w,d,title,kind='room')=>p.rooms.push({x,z,w,d,name:title,kind})
@@ -98,7 +99,7 @@ function gallery(world,local,angle,c,s){
     if(p!==lower)p.doors.push([-1,-4,1.8,0])
     p.doors.push([1,-4,1.8,0])
   }
-  lower.features.push({id:id+'-entry',kind:'exit',publicEntry:true,outdoors:true,to:[],name,x:axis,z:0})
+  lower.features.push({id:entryId,kind:'exit',publicEntry:true,outdoors:true,to:[],name,x:axis,z:track})
   for(let i=0;i<3;i++){
     const from=plans[i],to=plans[i+1]
     const link={id:'central-'+i,connectionId:id+'-central-'+i,kind:'stairs',name:'Return stair'}
@@ -106,7 +107,9 @@ function gallery(world,local,angle,c,s){
       runs:[[1,-4,1,-8,2,1.8,12],[-1,-8,-1,-4,2,1.8,12]]}]})
     to.features.push({...link,x:-1,z:-3.6,to:[from.id]})
   }
-  lower.doors.push([axis,0,2.2,0])
+  lower.doorIds=lower.doors.map(()=>null)
+  lower.doorIds.push(entryId)
+  lower.doors.push([axis,track,door.length,0])
   function box(x,y,z,w,h,d,t,solid=false){
     const p={x,y,z,w,h,d,t}
     if(t==='glass')panes.push(p)
@@ -144,7 +147,12 @@ function gallery(world,local,angle,c,s){
       for(const k of sides){
         const top=k===1?y-rise+(i+1)*.15:y-i*.15
         slab(k,z,2,1/3,top,'#928779',true)
+        // Contrast the down edge on each run, including the return.
+        // Inset into the existing tread. Its walk surface stays at top.
+        box(k,top+.001,z+k*.139,1.78,.002,.038,lime)
         box(k*1.91,top+1.02,z,.06,.065,1/3,oak)
+        if(i===0||i===11||i%3===2)
+          box(k*1.91,top+.50,z,.045,1,.045,metal)
       }
     }
   }
@@ -251,15 +259,21 @@ function gallery(world,local,angle,c,s){
       box(x,third+3.19,z,2.12,.07,.23,LANTERN)
     }
     const z=-8.1
-    blocks.push({x,z,y:third+.39,w:3.54,h:.78,d:1.82})
+    // The protected model is not a step. Bound the whole display to
+    // the glass lid, with one footprint rather than four partition marks.
+    const height=2.04
+    blocks.push({x,z,y:third+height/2,w:3.54,h:height,d:1.82,display:true})
+    plans[2].features.push({id:id+(k>0?'-secretariat':'-assembly'),
+      kind:'specimen',name:k>0?'Secretariat model':'Assembly model',
+      x,z:z+1.62,to:[],estimated:true})
     for(const a of sides)for(const b of sides){
       box(x+a*1.62,third+.37,z+b*.78,.085,.74,.085,metal)
       box(x+a*1.745,third+1.42,z+b*.885,.035,1.2,.035,silver)
     }
     box(x,third+.78,z,3.54,.08,1.82,metal)
     for(const a of sides){
-      wall(x+a*1.76,z,.02,1.8,third+.82,1.2,'glass')
-      wall(x,z+a*.9,3.5,.02,third+.82,1.2,'glass')
+      box(x+a*1.76,third+1.42,z,.02,1.2,1.8,'glass')
+      box(x,third+1.42,z+a*.9,3.5,1.2,.02,'glass')
     }
     box(x,third+2.03,z,3.54,.02,1.82,'glass')
     if(k===1){
@@ -269,6 +283,18 @@ function gallery(world,local,angle,c,s){
       for(let i=0;i<6;i++)box(x,third+.84+i*.137,z,3.08,.025,.76,concrete)
     }else{
       box(x,third+.94,z,2.81,.24,1.23,lime)
+      // Museums of India, node 533, L3. Small schematic Open Hand
+      // study on the free end of the existing model deck. Placement inferred.
+      const u=x+1.04,v=z+.16,h=third+1.06
+      box(u,h+.029,v,.43,.058,.36,concrete)
+      box(u,h+.198,v,.049,.28,.049,metal)
+      box(u,h+.39,v,.23,.12,.042,silver)
+      for(let j=0;j<4;j++){
+        const length=[.10,.14,.17,.19][j]
+        box(u-.077+j*.054,h+.45+length/2,v,.044,length,.042,silver)
+      }
+      for(let j=0;j<4;j++)
+        box(u-.126-j*.025,h+.412+j*.021,v,.04,.061,.042,silver)
       // Stacked sections of the Assembly tower, with an offset neck.
       for(let j=0;j<16;j++){
         const t=(j+.5)/16,w=.51+.92*(t-.6)**2
@@ -316,7 +342,7 @@ function gallery(world,local,angle,c,s){
     }
   }
   const leafX=(k,t)=>axis+k*(.55+1.22*t)
-  const leaves=sides.map(k=>({k,x:leafX(k,0),z:-.22,w:1.1,d:.065,y:1.34,h:2.68}))
+  const leaves=sides.map(k=>({k,x:leafX(k,0),z:track,w:door.length/2,d:.065,y:1.34,h:2.68}))
   const contact=p=>[p.x,p.y-p.h/2,p.z,p.w,p.h,p.d]
   const fixed=blocks.map(contact)
   const access=fixed.concat(leaves.map(p=>p.row=contact(p)))
@@ -326,6 +352,10 @@ function gallery(world,local,angle,c,s){
     if(p.y-p.h/2>=f.y+1.85||p.y+p.h/2<=f.y+.13)continue
     const a=Math.max(-14,p.x-p.w/2),b=Math.min(14,p.x+p.w/2)
     const l=Math.max(-13.5,p.z-p.d/2),r=Math.min(0,p.z+p.d/2)
+    if(p.display){
+      f.furniture.push([p.x,p.z,p.w,p.d])
+      continue
+    }
     if(b>a&&r>l)f.footprints.push({kind:p.h>1?'partition':'furniture',points:[[a,l],[b,l],[b,r],[a,r]]})
   }
   let origin,ground,floor,open=0,last=0
@@ -365,7 +395,7 @@ function gallery(world,local,angle,c,s){
     const t=Math.max(Math.abs(x-k*7)/7,Math.abs(z+6.75)/6.75)
     return 14.46+k*1.28*(1-Math.min(1,t))
   }
-  return {id,door,entryId:id+'-entry',approach:13,wall(){},splitContact:()=>true,tickEntry,
+  return {id,door,entryId,approach:13-track,wall(){},splitContact:()=>true,tickEntry,
     components:lights.map((position,n)=>({id:'strip-'+n,lightSource:true,glass:false,
       light:{kind:'lamp',position,floorId:plans[Math.floor(position[1]/rise)].id,color:'#fff2d3',control:'always',groupId:id}})),
     blockedAt(X,Z){
@@ -388,9 +418,11 @@ function gallery(world,local,angle,c,s){
     mapAt(X,Z,Y){
       if(floor==null)return
       const [x,z]=local(X,Z)
-      if(!indoor(x,z)||z>=-.24)return
+      if(!indoor(x,z)||z>=track-.0325)return
       const y=Y+ground(dx,dz)-floor,h=landing(x,z,y)
-      const f=plans[Math.max(0,Math.min(3,Math.round((h??y)/rise)))]
+      // The three half-landings belong to the upper map in either
+      // direction. Do not round 5.4 / 3.6 differently after a frame transform.
+      const f=plans[Math.max(0,Math.min(3,Math.floor((h??y)/rise+.5+1e-7)))]
       if(Math.abs(y-(h??f.y))>1.72)return
       const room=f.rooms.find(r=>x>=r.x&&x<=r.x+r.w&&z>=r.z&&z<=r.z+r.d)
       return {name,id:f.id,plans,room:h!=null?'Return stair':room?.name||'Gallery landing',x,z,planAngle:-angle,outline:true,obstacles:access,reviewObstacles}
@@ -475,7 +507,17 @@ function gallery(world,local,angle,c,s){
       }
       if(origin)for(const [x,y,z] of seats){
         const [a,d]=world(x,z)
-        addBench(parent,new T.Matrix4().makeRotationY(angle).setPosition(a,base+y,d),origin)
+        // All indoor backs are on the -z edge. Keep the visitor on
+        // the open side and restore the approach on stand, even on L4.
+        const offset=origin
+        const room=z>0?null:{get inside(){
+          const player=G.player,p=player?.pos
+          if(!p||Math.abs(p.y-offset.y-base-y)>.18)return false
+          const [u,v]=local(p.x-offset.x,p.z-offset.z)
+          return Math.abs(u-x)<=1.1&&v-z<=1.55&&
+            v-z>=(player.seat?.bench?-.01:.295+(player.shape?.r??.4)-.01)
+        }}
+        addBench(parent,new T.Matrix4().makeRotationY(angle).setPosition(a,base+y,d),offset,room)
       }
       for(const n of [0,2,5,7,8,10]){
         const lamp=new T.PointLight(0xfff2d3,21,10,2)

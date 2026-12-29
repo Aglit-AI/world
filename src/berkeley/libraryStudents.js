@@ -222,14 +222,15 @@ export function libraryStudents(retire){
  function follow(site){
   walker.follow(site);
   const floor=site?.plans?.find(f=>f.id===site.id);
-  const group=groups[floor?.building]?.[site?.id];
+  const lecture=floor?.building==='campus-slot-122'&&floor.id==='M'&&floor.wheelerReaders;
+  const group=lecture||groups[floor?.building]?.[site?.id];
   if(!group){if(active)reset();return}
   const key=floor.building,scene=G.three.scene;
   const doe=key==='cal-doe-main',bio=key==='wallace-atrium',soda=key==='cal-soda',esh=key==='cal-eshleman';
   const store=key==='mlk-store',nested=esh||store;
   const union=store||key==='mlk-lobby'||key==='mlk-amazon',cory=key==='campus-slot-1',evans=key==='campus-slot-5';
   const quarter=union||cory||evans||key==='campus-slot-55'||key==='campus-slot-56-south';
-  const matches=o=>o.visible&&(bio?o.userData?.gallery===key&&!!o.koshland:
+  const matches=o=>o.visible&&(lecture?o.userData?.wheelerReaders===lecture:bio?o.userData?.gallery===key&&!!o.koshland:
    store?o.unionEntry?.id===key:
    esh?o.name==='Eshleman Hall'&&o.parent?.userData.eshleman:
    key==='campus-slot-56-south'?o.name==='McCone Hall · south':
@@ -261,9 +262,14 @@ export function libraryStudents(retire){
   for(const [i,[given,title,x,z,yaw,base,top,first,reply,again,job]] of group.entries()){
    // Two outdoor rosters already use Suki. Give the new desk worker a distinct identity.
    const name=bio&&given==='Suki'?'Sumiko':given;
-   const id='cal_reader_'+name.normalize('NFD').replace(/[^a-zA-Z]/g,'').toLowerCase();
+   const id='cal_reader_'+(lecture?'wheeler_':'')+name.normalize('NFD').replace(/[^a-zA-Z]/g,'').toLowerCase();
    if(NPCS[id])continue;
-   const y=floor.y;
+   // A reserved lecture chair supplies its own rake height and contact.
+   const fixed=lecture&&job?.reserved;
+   // The Wheeler stage has its own deck height. Keep standing posts
+   // subject to the room and furniture checks, unlike reserved chairs.
+   const stage=lecture&&Number.isFinite(job?.stageY);
+   const y=fixed?fixed.y:stage?job.stageY:floor.y;
    if(doe&&floor.id==='1'&&x>=30&&!stacks)continue;
    if(doe&&!host.readerFloor.supports(x,y,z))continue;
    // Only the public side of Koret is mapped. The staff tile behind the
@@ -281,8 +287,9 @@ export function libraryStudents(retire){
     const u=union||cory?a+w/2:a,v=union||cory?b+d/2:b;
     return Math.abs(x-u)<w/2+.4&&Math.abs(z-v)<d/2+.4;
    }))continue;
-   if(site.obstacles?.some(([a,b,c,w,h,d])=>b<y+1.85&&b+h>y+.06&&Math.abs(x-a)<w/2+.45&&Math.abs(z-c)<d/2+.45))continue;
-   const anchor=point(x,z),spot=anchor.clone(),facing=yawBase+yaw;
+   if(!fixed&&site.obstacles?.some(([a,b,c,w,h,d])=>b<y+1.85&&b+h>y+.06&&Math.abs(x-a)<w/2+.45&&Math.abs(z-c)<d/2+.45))continue;
+   const anchor=(fixed||stage)?frame.localToWorld(frame.position.clone().set(x,y,z)):point(x,z);
+   const spot=anchor.clone(),facing=yawBase+yaw;
    if(!Number.isFinite(anchor.y))continue;
    const activity=job?.activity||job;
    // The registered point is always a checked, clear standing location.
@@ -290,13 +297,13 @@ export function libraryStudents(retire){
    const chair=job?.seat,seat=chair?point(chair[0],chair[1]):null;
    const distance=seat?.distanceTo(anchor)||0;
    const staff=activity==='desk';
-   let seated=false,walking=false,progress=0,atDesk=0;
+   let seated=!!fixed,walking=false,progress=0,atDesk=0;
    const nearSeat=()=>Math.hypot(G.player.pos.x-seat.x,G.player.pos.z-seat.z);
    if(seat&&nearSeat()>3.6){progress=1;spot.copy(seat);seated=true}
    if(!looks.has(id)){
     const k=name.charCodeAt(0)+i;
     const model={height:[1.62,1.73,1.68,1.78][k%4],skin:['#aa6646','#efb780','#865032','#fed1ae','#d79265'][k%5],
-     hair:{style:base==='M'?'short':i%2?'ponytail':'bun',color:'#342a23'},extras:k%2?['glasses']:staff||chair?[]:['backpack'],outfit:{style:'jacket',top}};
+     hair:{style:base==='M'?'short':i%2?'ponytail':'bun',color:'#342a23'},extras:k%2?['glasses']:staff||chair||fixed?[]:['backpack'],outfit:{style:'jacket',top}};
     // A transferred student keeps the same appearance on the library shift.
     const look=job?.look;
     if(look){
@@ -347,7 +354,7 @@ export function libraryStudents(retire){
      if(wasTalking&&!speaking)finish();
      wasTalking=speaking;
      const anim=seated?'sit':walking?'walk':speaking?'talk':'idle';
-     if(seated)h.seatH=chair[3]/h.root.scale.y;
+     if(seated)h.seatH=(fixed?fixed.height:chair[3])/h.root.scale.y;
      if(h.anim!==anim)h.setAnim(anim);
      h.update(dt,walking?2.6/C.SPRINT_SPEED:0);
      // Pose after the shared rig has restored the base animation.

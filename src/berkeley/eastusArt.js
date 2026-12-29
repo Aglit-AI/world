@@ -1,7 +1,26 @@
+import {credit as upsurgeCredit} from './artCredits.js';
+const upsurgeMap='https://www1.wellesley.edu/sites/default/files/assets/departments/davismuseum/outdoor_sculpture_map_2025.pdf#page=2';
 // Philadelphia centers from https://associationforpublicart.org/public-art-map/
 // Catalogue sizes in metres. Clothespin spread, orientations, approach points,
 // camera framing and details within each envelope are estimates, not survey data.
 export const eastusArt={
+  // Davis 2012.6. Fitted berm position, separate paved path station.
+  'eastus-wellesley-upsurge':{
+    model:'eastus',name:'Upsurge',artist:'Clement Meadmore',year:1989,yearEvent:'creation',
+    material:'Aluminum with polyurethane paint',type:'sculpture',place:'Wellesley College · Davis Parking Facility',
+    tags:['Diana Chapman Walsh Alumnae Hall','Davis Museum','2012.6','Meadmore','abstract sculpture','Massachusetts'],
+    credits:[upsurgeCredit('clement-meadmore','sculptor',upsurgeMap),
+      upsurgeCredit('lynn-dixon-johnston','donor',upsurgeMap),upsurgeCredit('robert-f-johnston','donor',upsurgeMap)],
+    source:upsurgeMap,
+    reference:'https://www.wellesley.edu/news/outdoor-sculptures-at-wellesley-invite-you-to-stop-and-contemplate',
+    dimensionsSource:'https://www1.wellesley.edu/sites/default/files/assets/departments/davismuseum/news%20imgs/archive%20PDF/news_2012.pdf#page=9',
+    hint:'Look across the grassy rise between the Davis garage and Alumnae Hall.',
+    fact:'Follow a sharp edge from the grass up through the bend. From a few steps farther along the path, a broad black face narrows to a line. Clement Meadmore loved jazz, and he found a way to give a square beam a sense of swing.',
+    center:[42.29516076,-71.30980659],view:[42.29524420,-71.30990240],pitch:-.17,
+    height:6.096,width:3.9624,depth:2.4384,radius:2.14,clearance:0,
+    inspectionFootprint:[2.64,4.23,0],pose:[[-7.89,2.1,-9.29],[0,3,0],44],
+    status:'draft',trainingEligible:false
+  },
   'eastus-clothespin':{
     model:'eastus', name:"Clothespin", artist:"Claes Oldenburg", year:1976,
     material:"Weathering steel, stainless steel and concrete", type:"sculpture", place:"Centre Square Plaza, Philadelphia",

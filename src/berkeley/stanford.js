@@ -4,6 +4,9 @@ export {cantorFront} from './cantorLobby.js';
 import {box as contact,round as circleContact} from '../climb/solids.js';
 import {t} from '../i18n.js';
 import {surface} from './campusMasonry.js';
+import {G} from '../core.js';
+import {installLifts} from './libraryLifts.js';
+import {handmade} from './handmade.js';
 // Stanford Main Quad, matched against the streamed building outlines.
 // Facade proportions and materials from Stanford's architectural history:
 // https://orsl.stanford.edu/memorial-church-history
@@ -117,6 +120,7 @@ export function stanford(data,frame){
     mapAt=sanctuary(court,to,common,door,entry);
     if(mapAt){
       northPassage(data,main,court,to,common,door);
+      buildingTenArcade(data,main,to,common,door);
       // 01-500 sheet (2007) + ORSL ground diagram. Short branches
       // from OSM 31705924 and 696250799. Both end at the exterior.
       // No step-free grade, working automatic door or indoor link inferred.
@@ -260,7 +264,9 @@ function drawQuadPlanter({x,z,r,i},ground,{quad,tri,box,parent,addBench},store,o
       box(u,h,v,.66,.30,.145,-theta(j),'#bda17b');
     }
     if(j%6===3&&o){
-      const [u,h,v]=at(j,.735,0);
+      // Fingado: clear the .43 back by one .40 avatar radius with
+      // .02 spare. The .95 outward step then clears the pad as well.
+      const [u,h,v]=at(j,.85,0);
       const matrix=parent.matrix.clone().makeRotationY(Math.PI/2-theta(j))
         .scale({x:.56/2.78,y:seat/.52,z:1}).setPosition(u,h,v);
       addBench(parent,matrix,o);
@@ -309,6 +315,86 @@ export function northPassage(data,main,court,houses,common,door){
     }))}});
   // One joined paving strip up to the existing plaza. Preserve terrain.
   approachPaving(data,(a,d)=>[a,d],rim,'stanford-main-quad/north/walk');
+}
+
+// 01-010. OpenFreeMap 358200, OSM 27520214 and 27520345.
+// The photographed arcade continues through the bay west of the two
+// closed offices. Model only the open-air connection to the back court.
+// https://maps.stanford.edu/ada/pdf/ADAMAP01-010.pdf
+export const tenWalk={west:60.2,east:64.8,front:-74.1,back:-82};
+function buildingTenArcade(data,main,houses,common,door){
+  const {x,z,dx,dz}=door,range=main.campusArt.courtRange;
+  if(!range)return;
+  const {west,east,front,back}=tenWalk;
+  const along=([u,v])=>(u-x)*dx+(v-z)*dz;
+  const depth=([u,v])=>(v-z)*dx-(u-x)*dz;
+  const outer=main.rim[0],i=range[1];
+  const a=outer[i],b=outer[i+1];
+  if(!a||!b||Math.abs(along(a)-87.5)>1.5||Math.abs(along(b)-1.05)>.1||
+     Math.abs(depth(a)-front)>1||Math.abs(depth(b)-front)>1)return;
+  // The short opposite edge runs west to east. Require a unique match.
+  const matches=[];
+  for(const ring of main.rim.slice(1))ring.forEach((c,j)=>{
+    const d=ring[(j+1)%ring.length];
+    if(along(c)<west-.5&&along(d)>east+.5&&along(d)-along(c)<9&&
+       Math.abs(depth(c)-back)<1&&Math.abs(depth(d)-back)<1)
+      matches.push({ring,j,c,d});
+  });
+  if(matches.length!==1)return;
+  const [{ring,j,c,d}]=matches;
+  function cut(p,q,s){
+    const f=(s-along(p))/(along(q)-along(p));
+    return p.map((v,k)=>v+(q[k]-v)*f);
+  }
+  const nw=cut(c,d,west),ne=cut(c,d,east),se=cut(a,b,east),sw=cut(a,b,west);
+  const inserted=[se,ne,...ring.slice(j+1),...ring.slice(0,j+1),nw,sw];
+  // Join the actual holes. Walls, foundation and collision follow the
+  // resulting perimeter. The overpass is the only solid across the path.
+  outer.splice(i+1,0,...inserted);
+  main.rim.splice(main.rim.indexOf(ring),1);
+  range[1]+=inserted.length;
+  main.campusArt.tenEdge=i;
+  const rim=[nw,ne,se,sw],center=k=>rim.reduce((n,p)=>n+p[k]/4,0);
+  houses.push({...common,x:center(0),z:center(1),rim:[rim],levels:1,
+    size:(east-west)*(front-back),height:walkHeight,lift:5.93,part:'band',
+    campusArt:{wall:gateFinish,components:['soffit','arch','jambs'].map(k=>({
+      id:'stanford-01-010/passage/'+k,glass:false,lightSource:false
+    }))}});
+  approachPaving(data,(u,v)=>[u,v],rim,'stanford-01-010/passage/walk');
+  // Join the covered bay to the arcade and the first turn in the
+  // courtyard behind 10. OSM 1537948106 nodes 14008324715–16.
+  // The two jamb edges are skew. Share their actual endpoints with
+  // the existing paving instead of stacking a flat slab over terrain.
+  const at=(s,t)=>[x+s*dx-t*dz,z+s*dz+t*dx];
+  const innerWest=at(west,depth(sw)+3.25),innerEast=at(east,depth(se)+3.25);
+  const bend=62.94,half=1.05,end=-86.79;
+  const outerWest=at(bend-half,end),outerEast=at(bend+half,end);
+  const frontRun=[sw,se,innerEast,innerWest];
+  const rearRun=[outerWest,outerEast,ne,nw];
+  approachPaving(data,(u,v)=>[u,v],frontRun,'stanford-01-010/passage/arcade');
+  approachPaving(data,(u,v)=>[u,v],rearRun,'stanford-01-010/passage/court');
+  // A plaza alone does not set streets.surface. Mark only this walk
+  // hard, including the original span, before gardens chains its mask.
+  const mask=data.mask;
+  if(mask){
+    const prior=mask.paving;
+    const farWest=depth(nw),farEast=depth(ne);
+    const nearWest=depth(innerWest),nearEast=depth(innerEast);
+    const near=Math.max(nearWest,nearEast);
+    function paved(u,v){
+      const t=(v-z)*dx-(u-x)*dz;
+      if(t<end||t>near)return false;
+      const a=(u-x)*dx+(v-z)*dz;
+      if(a<west||a>east)return false;
+      const k=(a-west)/(east-west);
+      if(t>nearWest+k*(nearEast-nearWest))return false;
+      if(t>=farWest+k*(farEast-farWest))return true;
+      const left=west+(bend-half-west)*Math.max(0,farWest-t)/(farWest-end);
+      const right=east+(bend+half-east)*Math.max(0,farEast-t)/(farEast-end);
+      return a>=left&&a<=right;
+    }
+    mask.paving=(u,v)=>paved(u,v)||!!prior?.(u,v);
+  }
 }
 
 // Open both faces below the elevated span. No default door, glass,
@@ -520,7 +606,16 @@ function northDoors(door,initial=0){
       return {side,map,pivot:a+side*(portalRadius-inset)};
     })
   }));
-  let draw,last;
+  // F1 review uses local contact boxes in the same order as the
+  // moving map rectangles. Never project an unmounted portal as open.
+  const live=[],opened=[];
+  for(const {leaves} of bays)for(const {side,pivot} of leaves){
+    for(const [recess,y,d,w,h,l] of leafParts){
+      live.push([0,y-h/2,0,w,h,l]);
+      opened.push([pivot+side*(inset-recess),y-h/2,d,w,h,l]);
+    }
+  }
+  let draw,last,mounted=false;
   function mount(base,{fixtureKit,store,offset}){
     if(!fixtureKit)return;
     const {T,parent}=fixtureKit;
@@ -540,6 +635,15 @@ function northDoors(door,initial=0){
         }
       });
     }
+    // Fixed fanlight above the entire motion of each pair. Chord
+    // strips stay above the door head even when a bay is fully open.
+    if(store&&offset)for(const {a} of bays)for(let j=0;j<12;j++){
+      const w=2*portalRadius/12,u=(j+.5)*w-portalRadius;
+      const h=Math.sqrt(portalRadius**2-u*u);
+      store.add(contact(offset.x+x+dx*(a+u),offset.z+z+dz*(a+u),w/2,.065,
+        -Math.atan2(dz,dx),offset.y+base+3.54,offset.y+base+3.55+h,
+        'smooth',{crossbar:true,noGrip:true}));
+    }
     function pose({i,t,leaves}){
       const angle=(1-t*t*(3-2*t))*Math.PI/2;
       for(const {side,pivot,map} of leaves){
@@ -558,6 +662,8 @@ function northDoors(door,initial=0){
           if(map[j]){
             const rect=map[j];
             rect[0]=a;rect[1]=b;rect[2]=w*c+l*Math.abs(s);rect[3]=l*c+w*Math.abs(s);
+            const row=live[(2*i+(side>0?1:0))*leafParts.length+j];
+            row[0]=a;row[2]=b;row[3]=rect[2];row[5]=rect[3];
           }
         });
       }
@@ -566,9 +672,10 @@ function northDoors(door,initial=0){
     bays.forEach(pose);
     parent.add(mesh);
     draw=pose;
+    mounted=contacts.filter(Boolean).length===live.length;
     function detach(){
       parent.removeEventListener('removed',detach);
-      if(draw===pose){draw=null;last=undefined}
+      if(draw===pose){draw=null;last=undefined;mounted=false}
     }
     parent.addEventListener('removed',detach);
   }
@@ -586,7 +693,7 @@ function northDoors(door,initial=0){
       if(next!==bay.t){bay.t=next;draw(bay)}
     }
   }
-  return {mount,tickEntry,footprints};
+  return {mount,tickEntry,footprints,live,opened,mounted:()=>mounted};
 }
 // Limit the crossing to the available width behind each curved return.
 // These intervals also keep the Quad's inner ring inside its outer ring.
@@ -672,9 +779,13 @@ function sanctuary(court,houses,common,door,entry){
   // The district also draws the post face. Recess it 2 cm behind the
   // facade skin so the two stone surfaces never share a depth plane.
   const front=.02-(portalStone.center+portalStone.depth/2),rear=churchEntry.inner;
+  // Same local boxes as churchDeck. Treads are walk surfaces and the
+  // overhead fanlights are above the F1 clearance band.
+  const fixed=woodwork.map(([,a,y,d,w,h,l])=>[a,y-h/2,d,w,h,l]);
   for(let i=1;i<offsets.length;i++){
     const lo=offsets[i-1]+portalRadius,hi=offsets[i]-portalRadius;
     const [x,z]=at((lo+hi)/2,(front+rear)/2);
+    fixed.push([(lo+hi)/2,0,(front+rear)/2,hi-lo,walkHeight,rear-front]);
     houses.push({...common,x,z,height:walkHeight,levels:1,size:(hi-lo)*(rear-front),part:'post',
       rim:[[at(lo,front),at(hi,front),at(hi,rear),at(lo,rear)]],
       // The first pier is on the common Quad datum. Its ordinary wall
@@ -687,6 +798,8 @@ function sanctuary(court,houses,common,door,entry){
         entry.mount(kit.base,kit);
       }}:{wall(){}}});
   }
+  const obstacles=fixed.concat(entry.live),openRoute=fixed.concat(entry.opened);
+  const reviewObstacles=()=>entry.mounted()?openRoute:undefined;
   // The side portals lead across the open vestibule to the aisles.
   // Keep their map breaks clear of the first pew ends at ±6.8 m.
   const aisleDoors=[-1,1].map(side=>[side*8.7,6,3.2,0]);
@@ -713,6 +826,7 @@ function sanctuary(court,houses,common,door,entry){
     const room=rooms.find(r=>a>=r.x&&a<=r.x+r.w&&d>=r.z&&d<=r.z+r.d+1e-6);
     if(!room||d<vestibule&&!offsets.some(q=>Math.abs(a-q)<=portalRadius))return;
     return {name:'Memorial Church',plans:churchPlans,id:'1',room:room.name,x:a,z:d,
+      obstacles:entry.mounted()?obstacles:undefined,reviewObstacles,
       planAngle:Math.atan2(dz,dx),outline:true};
   };
 }
@@ -1008,7 +1122,12 @@ export function churchElevation(b,kit){
       quad(C,D,crown(D),crown(C),stone);
       quad(A,D,C,B,shade);
       const w=large?.46:.19;
-      quad(arc(j,.18),arc(j+1,.18),arc(j+1,.18,w),arc(j,.18,w),j%3?stone:cream);
+      // Return moulding to the masonry outside the clear pane.
+      const lip=large?.32:.26;
+      quad(A,B,arc(j+1,lip),arc(j,lip),shade);
+      quad(arc(j,lip),arc(j+1,lip),arc(j+1,lip,w*.36),arc(j,lip,w*.36),cream);
+      quad(arc(j,lip,w*.36),arc(j+1,lip,w*.36),arc(j+1,.21,w),arc(j,.21,w),j%3?stone:cream);
+      quad(arc(j,.21,w),arc(j+1,.21,w),arc(j+1,front,w),arc(j,front,w),shade);
       const tint=['#688bb1','#446d94','#687f8b','#ad8659'][j%4];
       for(const pt of [p(a,spring,-.13),arc(j,-.13),arc(j+1,-.13)])glassPoint(pt,tint);
     }
@@ -1029,6 +1148,35 @@ export function churchElevation(b,kit){
       start,count:positions.length/3-start});
   }
   masonry(left,base,l,top);
+  // 22 March 2008 exterior, Stanford_Memorial_Church_door.JPG.
+  // Dark recessed fanlights and bronze tracery, independent of the
+  // upper seven openings. Do not draw through a closed fallback shell.
+  if(b.campusArt.mapAt)for(const offset of portalOffsets(l)){
+    const a=c+offset,y=floor+3.55,r=portalRadius,start=positions.length/3;
+    const bay=offset<0?'west':offset>0?'east':'center';
+    const id='stanford-memorial-north/f1/'+bay+'/fanlight';
+    const point=(x,h,d)=>p(a+x,y+h,d);
+    const edge=(j,w,d)=>point(w*Math.cos(j*Math.PI/24),w*Math.sin(j*Math.PI/24),d);
+    for(let j=0;j<24;j++){
+      for(const pt of [point(0,0,0),edge(j,r,0),edge(j+1,r,0)])glassPoint(pt,'#465657');
+      quad(edge(j,r,.054),edge(j+1,r,.054),edge(j+1,r-.095,.054),edge(j,r-.095,.054),'#4b382b');
+      quad(edge(j,r-.095,.054),edge(j+1,r-.095,.054),edge(j+1,r-.095,-.032),edge(j,r-.095,-.032),'#826243');
+    }
+    band(a,y+.06,.01,2*r,.14,.12,'#443225');
+    band(a,y+.146,.046,2*r-.08,.032,.04,'#94754e');
+    for(const side of [-1,1]){
+      band(a+side*.135,y+.86,.034,.056,1.5,.06,'#60452e');
+      const loop=(i,w)=>point(side*.80+w*Math.cos(i*Math.PI/12),.75+w*Math.sin(i*Math.PI/12),.026);
+      for(let j=0;j<24;j++){
+        quad(loop(j,.55),loop(j+1,.55),loop(j+1,.485),loop(j,.485),'#775538');
+        if(j%3===0)tri(loop(j,.48),loop(j+1,.45),loop(j+2,.14),'#9d794d');
+      }
+    }
+    band(a,y+.84,.044,.08,1.44,.04,'#a78351');
+    band(a,y+1.08,.046,.58,.074,.044,'#a78351');
+    components.push({id,glass:true,lightSource:false,start,count:positions.length/3-start},
+      {id:id+'/frame',glass:false,lightSource:false});
+  }
   const geometry=new T.BufferGeometry();
   geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));
   geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));
@@ -1217,10 +1365,27 @@ export function nave(b,top,{box,quad,tri}){
       const a=.32-i*(2*d+.32)/48,b=a-(2*d+.32)/48;
       strip(slope(a,0),slope(a,1),slope(b,1),slope(b,0),i%3?clay:'#cb6948');
     }
-    for(let j=0;j<3;j++){
-      const h=.28*j;
-      quad(p(0,top+rise-h,.38),p(edge,top-h,.38),
-        p(edge,top-h-.25,.38),p(0,top+rise-h-.25,.38),j===1?shade:cream);
+    // North rake, Robert Siegel IMG_2614 and IMG_6961.
+    const rake=(k,h,z)=>p(edge*k,top+rise*(1-k)-h,z);
+    const ribbon=(a,b,y,z,tint)=>quad(rake(0,a,y),rake(1,a,y),rake(1,b,z),rake(0,b,z),tint);
+    ribbon(0,.12,.32,.49,cream);
+    ribbon(.12,.23,.49,.49,stone);
+    ribbon(.23,.29,.49,.25,shade);
+    ribbon(.29,.71,.25,.25,'#895736');
+    ribbon(.71,.76,.25,.43,cream);
+    ribbon(.76,.84,.43,.43,stone);
+    ribbon(.84,.84,.43,0,shade);
+    const n=Math.max(1,Math.round(w/.63));
+    for(let j=0;j<n;j++){
+      const at=(t,h,d)=>rake((j+t)/n,h,d);
+      const relief=(a,b,h,k,d,e,color)=>
+        quad(at(a,h,d),at(b,h,d),at(b,k,e),at(a,k,e),color);
+      relief(.06,.94,.29,.37,.25,.46,cream);
+      relief(.06,.94,.37,.45,.46,.46,stone);
+      relief(.06,.94,.45,.52,.46,.25,shade);
+      relief(.29,.71,.52,.63,.25,.39,cream);
+      relief(.29,.71,.63,.71,.39,.25,stone);
+      for(const t of [.29,.71])tri(at(t,.52,.25),at(t,.63,.39),at(t,.71,.25),shade);
     }
     band(edge,top-.1,-d,.45,.35,2*d+.5,cream);
   }
@@ -1293,7 +1458,7 @@ export function hoover(data,frame){
     [-9.66,-24.98],[-8.2,-26.44],[-8.0,-29.66],[-7.43,-30.08],
     [-1.02,-30.18],[0.82,-31.6],[0.82,-35.9],[-0.82,-35.9]
   ],'stanford-hoover-north/west/north-approach');
-  const anchor={x,z};
+  const anchor={x,z},visit=hooverEntry(at(-.38,23.03),west(-18.55)+.38);
   function tier(w,d,north,lift,height,art,name,edge,offset=0){
     const rim=[at(offset-w,north+d),at(offset+w,north+d),at(offset+w,north-d),at(offset-w,north-d)];
     if(edge){
@@ -1301,18 +1466,25 @@ export function hoover(data,frame){
       rim[3]=at(edge(d),-d);
     }
     const [u,v]=at(offset,north);
-    cell.houses.push({x:u,z:v,anchor,rim:[rim],size:edge?(2*w-edge(-d)-edge(d))*d:4*w*d,height,lift,
-      tiered:true,shape:'flat',unknown:false,colour:ivory,tile:'#c8b8a5',
+    // All three flat caps above the car need the same opening. Keep
+    // upper walls intact. The lift kit supplies all four shaft faces.
+    const rings=[rim];
+    if(north===0||height===14.3){
+      rings.push([at(-1.39,1.275),at(-1.39,-1.20),at(1.39,-1.20),at(1.39,1.275)]);
+      art={...art,innerRingArt:{splitContact:()=>true,drawElevation:()=>true}};
+    }
+    cell.houses.push({...handmade,x:u,z:v,anchor,rim:rings,size:edge?(2*w-edge(-d)-edge(d))*d:4*w*d,height,lift,
+      tiered:true,shape:'flat',unknown:false,colour:ivory,tile:height===65?'#b57857':'#c8b8a5',
       metadata:{'building:material':'concrete'},campusArt:{wall:hooverWall,...art},name});
   }
-  tier(18.55,18.55,0,0,11,{drawElevation:hooverWindows,components:['west-door','intercom'].map(part=>({
+  tier(18.55,18.55,0,0,11,{...visit.plinth,drawElevation:hooverWindows,components:['west-door','intercom'].map(part=>({
     id:'stanford-hoover-north/west/'+part,glass:part==='west-door'?null:false,lightSource:false
   }))},undefined,west);
   // OSM 1346548887 and 1346548886 (2024-12-27), local metres.
   // Separate the projecting portal from its two shoulders at the
   // plinth seam. Keep its stair and the entrance node on the same axis.
   tier(12.5,12.55,.1,11,14.3,undefined,undefined,undefined,-.25);
-  tier(4.905,2.24,20.79,0,18.5,{...hooverEntry(at(-.38,23.03)),entryId:'stanford-hoover-north',drawElevation:towerPortal,
+  tier(4.905,2.24,20.79,0,18.5,{...visit.portal,entryId:'stanford-hoover-north',drawElevation:towerPortal,
     components:['arch','threshold','doors','hardware','upper-infill','steps','landing'].map((part,i)=>({
       id:'stanford-hoover-north/front/'+part,glass:i===4?null:false,lightSource:false
     })),approach:19,pitch:-.55},'Hoover Tower',undefined,-.38);
@@ -1327,7 +1499,7 @@ export function hoover(data,frame){
     return sum+(b*c-a*d)/2;
   },0);
   const [rx,rz]=at(-.36,14.24);
-  cell.houses.push({x:rx,z:rz,anchor,rim:[drum.map(([a,d])=>at(a,d))],size:area,
+  cell.houses.push({...handmade,x:rx,z:rz,anchor,rim:[drum.map(([a,d])=>at(a,d))],size:area,
     height:19.3,lift:18.5,tiered:true,shape:'flat',unknown:false,colour:ivory,tile:'#ab5b42',
     campusArt:{wall:hooverWall,roof:entryRoof,skyline:entrySky,
       components:['drum','tile-roof'].map(part=>({id:'stanford-hoover-north/front/'+part,glass:false,lightSource:false}))}});
@@ -1337,19 +1509,162 @@ export function hoover(data,frame){
     }))).flat()});
 }
 
-// The front projection ends at the original plinth wall. Only its
-// vestibule is walkable here. No access through the archive perimeter.
-function hooverEntry([x,z]){
-  const door={x,z},id='stanford-hoover-north',rise=1.65,hinge=1.07;
+// https://www.hoover.org/visit-us-hoover-tower
+// https://www.hoover.org/library-archives/visit
+// Normal visitor circulation, not opening hours. The two gallery positions,
+// cut through the plinth, cabin, case layouts and deck datum are estimates.
+// Front frame: x east, d south. The centre lies .38 m east of the portal.
+function hooverEntry([x,z],west){
+  const id='stanford-hoover-north',rise=1.65,hinge=1.07,cx=.38,cz=23.03,gate=cz-1.275,deck=65;
   const local=(px,pz)=>[(px-x)*cos+(pz-z)*sin,(pz-z)*cos-(px-x)*sin];
-  const plans=[{building:id,id:'1',revision:1,y:rise,furniture:[],
-    rooms:[{x:-2.83,z:hinge,w:5.66,d:4.48-hinge,name:'Vestibule',kind:'hall'}],
-    doors:[[0,hinge,4,0]],features:[{id:id+'/front',kind:'exit',name:'North steps',x:0,z:hinge,to:[],outdoors:true}]}];
+  const world=(a,d)=>[x+a*cos-d*sin,z+a*sin+d*cos];
+  const door={x:x-hinge*sin,z:z+hinge*cos,id,normal:Math.PI-tilt,length:4,primary:true,thresholdDepth:hinge+1.4};
+  const room=(name,x,z,w,d)=>({name,x,z,w,d,kind:'hall',estimated:true});
+  const stop=to=>({id:'hoover-visitor',kind:'lift',name:'Visitor elevator',x:cx,z:gate,liftDir:-1,to:[to],estimated:true});
+  const lower={building:id,id:'1',revision:2,floorLabel:'1 · Lobby',y:rise,estimated:true,partial:true,
+    rooms:[room('Vestibule',-2.83,hinge,5.66,4.48-hinge),room('Rotunda',-5,4.48,10,10.52),
+      room('Elevator lobby',-3,15,6,gate-15),room('Visitor elevator',cx-1.38,gate,2.76,2.43)],
+    doors:[[0,hinge,4,0],[0,4.48,5.66,0],[0,15,6,0],[cx,gate,1.56,0]],
+    features:[{id,kind:'exit',name:'North steps',x:0,z:hinge,to:[],publicEntry:true,outdoors:true},stop('14')],
+    furniture:[],footprints:[]};
+  const ring=Array.from({length:8},(_,i)=>{
+    const a=(i+.5)*Math.PI/4,r=7.28/Math.cos(Math.PI/8);
+    return [cx+r*Math.cos(a),cz+r*Math.sin(a)];
+  });
+  const upper={building:id,id:'14',revision:2,floorLabel:'14 · Observation deck',y:deck,estimated:true,
+    rooms:[{...room('Lou Henry Hoover Observation Deck',cx-7.28,cz-7.28,14.56,14.56),
+      visitRings:[ring],labelAt:[cx,cz+4.6]}],
+    doors:[[cx,gate,1.56,0]],features:[stop('1')],furniture:[],footprints:[]};
+  const plans=[lower,upper];
+  const partition=(plan,a,d,w,t)=>plan.footprints.push({kind:'partition',points:[
+    [a-w/2,d-t/2],[a+w/2,d-t/2],[a+w/2,d+t/2],[a-w/2,d+t/2]]});
+  for(const f of plans){
+    for(const side of [-1,1])partition(f,cx+side*1.44,cz,.12,2.55);
+    partition(f,cx,gate+2.49,2.8,.12);
+  }
+  for(const side of [-1,1]){
+    lower.rooms.push(room('Exhibition gallery',side<0?-14:5,5,9,10));
+    lower.doors.push([side*5,10,0,2.8]);
+    for(const d of [6.8,13.2])partition(lower,side*5,d,.18,3.6);
+    for(const d of [7.7,12.3])lower.furniture.push([side*9.5,d,4.5,.86]);
+  }
+  const inside=(a,d)=>lower.rooms.find(q=>a>=q.x&&a<=q.x+q.w&&d>=q.z&&d<=q.z+q.d);
+  const onDeck=(a,d)=>{
+    const u=Math.abs(a-cx),v=Math.abs(d-cz);
+    return Math.max(u,v,(u+v)*Math.SQRT1_2)<=7.28;
+  };
+  let bank,datum,offset,doorGrade,toe;
+  function lobby(b,kit){
+    const {parent,T,store,ground}=kit;
+    if(!kit.offset||!store)return;
+    datum=b.base;offset=kit.offset;doorGrade=ground(door.x,door.z);
+    const base=offset.y+datum;
+    const draw=(a,y,d,w,h,t,color,angle=0)=>{
+      const [u,v]=world(a,d);
+      kit.box(u,datum+y,v,w,h,t,-tilt-angle,color);
+    };
+    function hit(a,d,w,t,lo,hi,angle=0){
+      const [u,v]=world(a,d);
+      return store.add(contact(offset.x+u,offset.z+v,w/2,t/2,-tilt-angle,base+lo,base+hi,'smooth',{noGrip:true}));
+    }
+    function wall(a,y,d,w,h,t,color=ivory){
+      draw(a,y+h/2,d,w,h,t,color);
+      return hit(a,d,w,t,y,y+h);
+    }
+    // Close back-of-house rooms. Keep a continuous floor from the
+    // vestibule to the car and a clear return through both galleries.
+    wall(0,rise-.24,13.1175,10,.24,17.275,'#c79f76');
+    const charcoal='#383632',sand='#eddfbf',edge='#916a43';
+    const H=4.9;
+    function lid(a,d,w,t){
+      wall(a,rise+H,d,w,.22,t,sand);
+    }
+    lid(0,13.1175,10,17.275);
+    for(const k of [-1,1]){
+      wall(k*9.5,rise-.24,10,9,.24,10,'#a27e5a');
+      lid(k*9.5,10,9,10);
+      wall(k*14.1,rise,10,.2,H,10,charcoal);
+      for(const d of [4.9,15.1])wall(k*9.5,rise,d,9,H,.2,charcoal);
+      for(const d of [6.54,13.2])wall(k*5,rise,d,.18,H,d<10?4.12:3.6);
+      wall(k*5,rise+3.36,10,.18,H-3.36,2.8);
+      wall(k*4,rise,15,2,H,.2);
+      wall(k*3.1,rise,18.43,.2,H,6.86);
+      const start=cx+k*1.5;
+      wall((start+k*3)/2,rise,gate,Math.abs(k*3-start),H,.16);
+      for(const d of [7.7,12.3]){
+        wall(k*9.5,rise,d,4.5,.9,.86,charcoal);
+        draw(k*9.5,rise+.925,d,4.5,.05,.86,edge);
+        for(let j=-2;j<=2;j++)draw(k*9.5+j*.82,rise+.963,d,.61,.026,.45,j%2?sand:'#d7c191');
+      }
+      for(let j=0;j<5;j++){
+        const d=6+j*2;
+        draw(k*9.5,rise+H-.12,d,8.95,.24,.21,stoneLight);
+        draw(k*9.5,rise+H-.26,d,5.25,.04,.09,'#fff5da');
+        draw(k*13.96,rise+2.15,d,.08,1.22,1.25,edge);
+        draw(k*13.91,rise+2.15,d,.025,1.08,1.11,j%2?'#b3a689':'#c2b395');
+      }
+      draw(k*13.91,rise+1.34,10,.04,.045,9.85,stoneLight);
+      for(const d of [8.52,11.48])draw(k*4.84,rise+1.69,d,.16,3.38,.16,edge);
+      draw(k*4.84,rise+3.42,10,.16,.16,3.12,edge);
+    }
+    // Recessed rotunda mouldings and concentric inset ceiling.
+    for(let i=0;i<24;i++){
+      const a=i*Math.PI/12;
+      for(const r of [3.3,4.14])draw(r*Math.sin(a),rise+H-.14,10-r*Math.cos(a),r*.264,.23,.17,r>4?edge:stoneLight,a);
+    }
+    // Deck screens are visually open between the steel bars. A continuous
+    // octagon inside their inner faces keeps a walking circle off the ledge.
+    for(let i=0;i<8;i++){
+      const a=i*Math.PI/4,m=7.28,l=2*m*Math.tan(Math.PI/8)+.04;
+      const u=cx+m*Math.sin(a),v=cz-m*Math.cos(a);
+      hit(u,v,l,.14,deck,deck+9.92,a);
+      for(const h of [.12,.95])draw(u,deck+h,v,l,.085,.09,edge,a);
+      for(const k of [-2,-1,0,1,2])draw(u+k*Math.cos(a),deck+.51,v+k*Math.sin(a),.055,.98,.055,edge,a);
+    }
+    // A second face below the existing crown closes its underside.
+    const soffit=(a,d)=>{
+      const [u,v]=world(cx+(a-cx)*1.02,cz+(d-cz)*1.02);
+      return [u,datum+deck+9.69,v];
+    };
+    for(let i=0;i<8;i++)kit.tri(soffit(cx,cz),soffit(...ring[i]),soffit(...ring[(i+1)%8]),sand);
+    hit(cx,cz,15.32,15.32,deck+9.69,deck+10);
+    hit(0,4.48,5.66,.22,rise+3.84,11);
+    wall(cx,deck+3.65,cz,3.06,6.04,2.64,ivory);
+    // Keep the moving car through same-datum block rebuilds. Replay its
+    // static faces into the new batch, and retain the two mutable gates.
+    if(!bank||bank.base!==base){
+      bank?.lift.dispose();
+      const root=new T.Group(),fixed=[],gates=[];
+      root.position.set(x,datum,z);root.rotation.y=-tilt;
+      const record=solid=>(...args)=>fixed.push([solid,args]);
+      const lift=installLifts({G,T,root,base,plans,wall:record(true),box:record(false),zone(){},
+        liftBanks:[{id:'hoover-visitor',name:'Hoover Tower',levels:['1','14'],xs:[cx],z:gate,dir:-1,
+          labels:{1:'1 · Lobby',14:'14 · Observation deck'}}]});
+      lift.bind((a,d)=>{
+        const [u,v]=world(a,d);
+        const q=contact(offset.x+u,offset.z+v,.785,.06,-tilt,base,base+2.56,'smooth',{noGrip:true});
+        gates.push(q);return q;
+      });
+      bank={lift,base,root,fixed,gates};
+    }
+    const session=bank;
+    for(const [solid,args] of bank.fixed)(solid?wall:draw)(...args);
+    for(const q of bank.gates)store.add(q);
+    const y=bank.lift.surface(cx,cz);
+    bank.car=hit(cx,cz,2.78,2.55,y-.17,y);
+    parent.add(bank.root);
+    parent.addEventListener('removed',function detach(){
+      parent.removeEventListener('removed',detach);
+      if(session.root.parent===parent)session.lift.dispose();
+    });
+  }
   let pose,last,t=0,held=false;
   // Register the walkable projection as an interior. A split facade
   // alone still leaves the district's full-height solid under the roof.
   function interior(b,kit){
     const sill=b.base+rise;
+    const grade=kit.ground(...world(0,-6.2));
+    toe=Number.isFinite(grade)&&sill-grade>.35&&sill-grade<2.75?grade:b.base;
     const {block}=outside(kit,[x,z],cos,sin);
     block(0,sill-.18,-2.24,5.66,.36,4.48,'#c4b599');
     for(const side of [-1,1])block(side*2.94,sill+1.95,-2.775,.22,3.9,3.41,ivory);
@@ -1401,8 +1716,32 @@ function hooverEntry([x,z]){
     }
     parent.addEventListener('removed',detach);
   }
-  return {door,mount,interior,fixtures:true,
+  const plinth={interior:lobby,
     splitContact(i,wall){
+      if(i!==0)return false;
+      wall(...world(west,4.48),...world(-2.83,4.48));
+      wall(...world(2.83,4.48),...world(18.93,4.48));
+      return true;
+    }};
+  // Subdivide the door arc to keep both the leaf and projecting hardware
+  // outside a .4 m walking circle during lateral arrivals and reversals.
+  function clear(a,d,to){
+    if(Math.abs(a)>2.6||d<hinge-.6||d>hinge+2.6)return true;
+    const n=Math.max(1,Math.ceil(Math.abs(to-t)*100));
+    for(let i=1;i<=n;i++){
+      const f=t+(to-t)*i/n,r=f*f*(3-2*f)*Math.PI/2;
+      for(const side of [-1,1]){
+        const dx=2-side*a,dz=d-hinge;
+        const u=dx*Math.cos(r)+dz*Math.sin(r),v=Math.abs(dz*Math.cos(r)-dx*Math.sin(r));
+        if(Math.hypot(Math.max(0,-u,u-1.99),Math.max(0,v-.05))<.412||
+           Math.hypot(Math.max(0,Math.abs(u-1.78)-.045),Math.max(0,v-.145))<.412)return false;
+      }
+    }
+    return true;
+  }
+  const portal={door,mount,interior,fixtures:true,stepBase:()=>toe,
+    splitContact(i,wall){
+      if(i===2)return true;
       if(i!==0)return false;
       const at=a=>[x+a*cos,z+a*sin];
       wall(...at(-4.905),...at(-2));
@@ -1414,19 +1753,32 @@ function hooverEntry([x,z]){
       return d>=0&&d<=4.48&&Math.abs(a)<=4.905&&Math.abs(a)>(d<hinge?2:2.83);
     },
     tickEntry(px,pz){
+      if(bank&&G.player?.pos){
+        const [a,d]=local(px,pz),y=G.player.pos.y-bank.base;
+        bank.lift.tick(a,d,y,true);
+        bank.car.top=bank.base+bank.lift.surface(cx,cz);
+        bank.car.lo=bank.car.top-.17;
+      }
       if(!pose)return;
       const [a,d]=local(px,pz),now=performance.now(),dt=Math.min(.075,(now-(last??now))/1000);
       last=now;
       const pad=held ? .7 : 0;
-      held=Math.abs(a)<3.15+pad&&d> -2.75-pad&&d<4.6+pad;
+      held=Math.abs(a)<3.15+pad&&d> -4.95-pad&&d<6.9+pad;
       const next=Math.max(0,Math.min(1,t+(held?1:-1)*dt/.68));
-      if(next!==t){t=next;pose()}
+      if(next!==t&&clear(a,d,next)){t=next;pose()}
     },
     mapAt(px,pz,h){
       const [a,d]=local(px,pz);
-      if(Math.abs(h-rise)>1.5||Math.abs(a)>2.83||d<hinge||d>4.48)return;
-      return {name:'Hoover Tower',room:'Vestibule',id:'1',x:a,z:d,plans,planAngle:tilt,outline:true};
+      if(!bank)return;
+      const feet=h+doorGrade-datum,riding=bank.lift.ridingFrom(a,d);
+      const room=inside(a,d),car=Math.abs(a-cx)<1.38&&d>=gate&&d<gate+2.43;
+      const floor=riding||(Math.abs(feet-rise)<1.5&&room?lower:
+        Math.abs(feet-deck)<1.5&&onDeck(a,d)?upper:null);
+      if(!floor)return;
+      return {name:'Hoover Tower',room:car?'Visitor elevator':floor===upper?upper.rooms[0].name:room?.name,
+        id:floor.id,x:a,z:d,plans,planAngle:tilt,outline:true,liftStops:bank.lift.stops};
     }};
+  return {portal,plinth};
 }
 
 // The wall and its steel-window reveals share the same cut perimeter.
@@ -1483,7 +1835,11 @@ function hooverWindows(b,kit){
       for(const h of [1.4,4.93,8.05])band(a,base+h,.04,1.93,.16,.45,stoneLight);
     }
   }
-  fill([[0,base-(shaft?0:9)],[l,base-(shaft?0:9)],[l,top],[0,top]],shaft?cuts:holes,ivory);
+  if(!shaft&&i===0){
+    const a=(b.x-x)*cos+(b.z-z)*sin-.38;
+    holes.push([[a-2.83,base+1.65],[a+2.83,base+1.65],[a+2.83,base+5.49],[a-2.83,base+5.49]]);
+  }
+  fill([[0,base-(shaft?0:9)],[l,base-(shaft?0:9)],[l,top],[0,top]],shaft?cuts:holes,0,ivory);
   const geometry=new T.BufferGeometry();
   geometry.setAttribute('position',new T.Float32BufferAttribute(panes,3));
   geometry.computeVertexNormals();
@@ -1500,11 +1856,12 @@ function hooverWindows(b,kit){
 }
 
 function towerPortal(b,{i,x,z,u,v,l,base,top,box,quad,tri}){
+  if(i===2)return true;
   if(i!==0||l<9||top-base<11||!box)return false;
   const c=l/2,spring=base+7.05;
   const sill=base+1.65;
   const {p,band}=surface(x,z,(u-x)/l,(v-z)/l,{box,quad,tri});
-  b.doors.push({x:(x+u)/2,z:(z+v)/2,primary:true,normal:Math.atan2(v-z,x-u),length:4});
+  b.doors.push({...b.campusArt.door,y:sill});
   const layers=[[3.65,0],[3.65,-.24],[3.19,-.24],[3.19,-.53],[2.83,-.53],[2.83,-1.07]];
   const point=(j,[r,d])=>p(c+r*Math.cos(j*Math.PI/20),spring+r*Math.sin(j*Math.PI/20),d);
   for(const s of [-1,1])band(c+s*(c+3.65)/2,(base+top)/2,-.1,c-3.65,top-base,.2,ivory);
@@ -1543,7 +1900,8 @@ function hooverWall(b,kit){
   if(b.campusArt.entryId&&i===1){
     const [[a,bz],[e,f]]=b.rim[0],len=Math.hypot(e-a,f-bz);
     const s=outside(kit,[(a+e)/2,(bz+f)/2],(e-a)/len,(f-bz)/len);
-    stoop(s,base,8.2,6.2,1.4,11,1.65);
+    const toe=b.campusArt.stepBase()??base;
+    stoop(s,toe,8.2,6.2,1.4,11,base+1.65-toe);
     b.campusArt.mount(base,kit);
   }
   if(b.height===65){
@@ -1570,7 +1928,7 @@ function hooverWall(b,kit){
   }
   if(b.height!==11)return;
   // 03-100 ADA sheet: west jamb about 9 m south of the NW corner.
-  // Staff access only. No public door record or invented ramp grade.
+  // Locked intercom for escorted admission. No free entrance or assumed ramp grade.
   if(i===3){
     const a=l*(1-9/37.1);
     band(a,base+1.24,.08,1.92,2.48,.16,'#51483d');
@@ -1606,7 +1964,7 @@ function hooverCrown(b,cap,kit){
     const {p,band}=surface(u,v,-Math.sin(t),Math.cos(t),kit);
     const c=8.36*Math.sin(step/2),r=1.55;
     // ARG/CS restoration view. Recess the open grille between the fluted
-    // piers. The deck and carillon remain exterior geometry only.
+    // piers. The carillon stays outside the visitor route.
     const spring=5.89,low=1.02,depth=.36;
     for(const side of [-1,1])band(c+side*(c+r)/2,cap+5,-depth/2,c-r,10,depth,ivory);
     band(c,cap+low/2,-depth/2,2*r,low,depth,ivory);

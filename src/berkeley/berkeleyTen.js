@@ -1,3 +1,5 @@
+import * as T from 'three';
+import {box as leafBox} from '../climb/solids.js';
 // Berkeley survey exterior details. Names + centre + rim count bind each
 // drawing to one model.json building. Keep survey geometry, grade and roofs.
 // Campus entrance references: https://dac.berkeley.edu/navigating-cal/buildings
@@ -57,7 +59,7 @@ export function berkeleyStyle(b,style){
 }
 
 const cream=0xeee5d1,bronze=0x443d35,iron=0x354143,oak=0x71472f,stone=0xb5a891;
-export function berkeleyWall(b,{i,ring,sign,ground,box,tri,signs,wall,southCuts,glassTriangle}){
+export function berkeleyWall(b,{i,ring,sign,ground,box,tri,signs,wall,southCuts,parent,offset,glassTriangle}){
   const p=b.styleInfo?.berkeley;
   if(!p||ring!==b.rim[0]||b.outlets?.some(o=>o.front?.i===i))return false;
   const {kind:k,slot:id}=p;
@@ -150,16 +152,59 @@ export function berkeleyWall(b,{i,ring,sign,ground,box,tri,signs,wall,southCuts,
             block(s+d,floor+.42,.54,.63,.84,.73,stone);
           }
         }
-        block(0,base+1.55,.25,4.55,3.1,.56,bronze);
-        for(const j of [-1,1]){
-          block(j*.94,base+1.46,.56,1.83,2.92,.12,oak);
-          block(j*.94,base+1.97,.64,1.43,1.39,.05,glass);
-          block(j*.94,base+.64,.64,1.44,.82,.06,0x523826);
-          block(j*.22,base+1.12,.72,.074,.48,.12,0xd6ac64);
+        // Moore's passage and south lining share this 2.40 x 2.76 opening.
+        // Cut both surveyed wall segments even before the room is resident.
+        southCuts.push({center:pt(0,base,0),tx:nz,tz:-nx,w:2.4,lo:base-.04,hi:base+2.76});
+        block(0,base+2.93,.25,4.55,.34,.56,bronze);
+        for(const side of [-1,1]){
+          block(side*1.7375,base+1.38,.25,1.075,2.76,.56,bronze);
+          block(side*1.55,base+1.38,.56,.69,2.76,.12,oak);
+          block(side*1.55,base+.64,.64,.47,.82,.06,0x523826);
+          block(side*1.55,base+1.97,.64,.47,1.31,.06,bronze);
         }
-        b.doors.push({id:'cal-hmmb-south',gallery:'moore',doorType:'unknown',
-          x:cx,z:cz,normal:yaw,length:3.72,primary:true,y:base,
-          glazing:{step,spring:spring-base,r}});
+        const entry={id:'cal-hmmb-south',gallery:'moore',doorType:'hinged',
+          x:cx,z:cz,normal:yaw,length:2.4,primary:true,y:base,
+          glazing:{step,spring:spring-base,r}};
+        b.doors.push(entry);
+        const pair=new T.Group();
+        pair.name=entry.id;pair.position.set(cx,base,cz);pair.rotation.y=yaw;
+        parent.add(pair);
+        const X=cx+(offset?.x??0),Y=base+(offset?.y??0),Z=cz+(offset?.z??0);
+        // Like fitted campus leaves, keep these meshes out of the temporary
+        // aperture shader. A single sill plane clips only below the stone.
+        const geometry=new T.BoxGeometry(),clippingPlanes=[new T.Plane(new T.Vector3(0,1,0),-Y)];
+        const wood=new T.MeshStandardMaterial({color:oak,clippingPlanes});
+        const brass=new T.MeshStandardMaterial({color:0xd6ac64,metalness:.48,roughness:.32,clippingPlanes});
+        const pane=new T.MeshStandardMaterial({color:0x9db5ba,transparent:true,opacity:.34,
+          depthWrite:false,roughness:.18,clippingPlanes});
+        const leaves=[];
+        for(const side of [-1,1]){
+          const pivot=new T.Group();
+          pivot.position.x=side*1.14;
+          pair.add(pivot);
+          function piece(material,d,y,z,w,h,t){
+            const mesh=new T.Mesh(geometry,material);
+            mesh.position.set(-side*d,y,z);mesh.scale.set(w,h,t);
+            pivot.add(mesh);
+          }
+          piece(wood,.57,.57,0,1.14,1.1,.092);
+          piece(wood,.57,2.665,0,1.14,.15,.092);
+          for(const d of [.06,1.08])piece(wood,d,1.855,0,.12,1.47,.092);
+          piece(pane,.57,1.855,0,.9,1.47,.022);
+          for(const face of [-1,1])piece(brass,1.065,1.12,face*.064,.048,.44,.044);
+          const q=leafBox(X,Z,.57,.06,yaw,Y,Y+2.74,'smooth',{noGrip:true,sweepRadius:2});
+          leaves.push({pivot,q,side});
+        }
+        entry.miningContacts=leaves.map(l=>l.q);
+        entry.setEntranceProgress=t=>{
+          for(const {pivot,q,side} of leaves){
+            const a=pivot.rotation.y=-side*t*Math.PI/2;
+            q.c=Math.cos(yaw+a);q.s=Math.sin(yaw+a);
+            q.x=X+side*(1.14*nz-.57*q.c);
+            q.z=Z-side*(1.14*nx-.57*q.s);
+          }
+        };
+        entry.setEntranceProgress(0);
         return true;
       }
     }

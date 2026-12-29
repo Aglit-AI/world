@@ -60,14 +60,17 @@ export function apply(data,frame,key,i,j){
 
 function office(world,local,rim,front){
   const [dx,dz]=world(0,0)
-  const door={x:dx,z:dz,normal:angle,primary:true,length:2}
+  // Centre both map marks on the moving track, not the outer sill.
+  const track=-.23,entryId=id+'-porch',opening=2
+  const [entryX,entryZ]=world(0,track)
+  const door={id:entryId,x:entryX,z:entryZ,normal:angle,primary:true,length:opening,thresholdDepth:2.5-track}
   const rooms=[{x:-1.5,z:-13,w:3,d:13,name:'Portrait gallery',kind:'hall'},
     {x:-6.1,z:-13,w:4.6,d:13,name:'Archives',kind:'room'},
     {x:1.5,z:-13,w:4.6,d:13,name:'Maps and models',kind:'room'}]
-  const plan={building:id,id:'G',floorLabel:'G',revision:2,y:0,estimated:true,partial:true,
+  const plan={building:id,id:'G',floorLabel:'G',revision:6,y:0,estimated:true,partial:true,
     source:'https://repository.nottingham.ac.uk/server/api/core/bitstreams/8fa4c47a-9e51-4b27-a818-917306d62119/content#page=114',
-    rooms,doors:[[0,0,2,0]],windows:[],footprints:[],furniture:[],
-    features:[{kind:'exit',id:id+'-porch',name,x:0,z:0,to:[],publicEntry:true,outdoors:true}]}
+    rooms,doors:[[0,track,opening,0]],windows:[],glazingLines:[],footprints:[],furniture:[],
+    features:[{kind:'exit',id:entryId,name,x:0,z:track,to:[],publicEntry:true,outdoors:true}]}
   const plans=[plan],rows=[],panes=[],solids=[],lights=[]
   function add(x,y,z,w,h,d,t,solid=false){
     const p={x,y,z,w,h,d,t}
@@ -97,6 +100,7 @@ function office(world,local,rim,front){
     // Fixed glass is set outside the sliding tracks.
     wall(k*3.75,0,4.5,.2,.76)
     wall(k*3.75,0,4.5,.035,1.89,'glass',.76)
+    plan.glazingLines.push([k*1.5,0,k*6,0])
     for(let j=0;j<=5;j++)add(k*(1.5+j*.9),1.7,0,.065,1.94,.16,green)
     add(k*3.75,.77,0,4.5,.08,.26,stone)
     add(k*1.02,1.33,0,.04,2.66,.22,green)
@@ -141,7 +145,7 @@ function office(world,local,rim,front){
     // Timber exhibition screens and low cases, after Sector 19 hall photos.
     // The stepped display order and fitted dimensions are interpretive.
     add(k*3.78,.435,-8.7,1.5,.87,3.05,wood)
-    solids.push({x:k*3.78,y:.67,z:-8.7,w:1.5,h:1.34,d:3.05})
+    solids.push({x:k*3.78,y:.67,z:-8.7,w:1.5,h:1.34,d:3.05,furnishing:true})
     add(k*3.78,1.333,-8.7,1.5,.014,3.05,'glass')
     for(const side of signs){
       add(k*3.78+side*.742,1.13,-8.7,.016,.39,3.018,'glass')
@@ -177,8 +181,16 @@ function office(world,local,rim,front){
         const h=.08+.06*((j+n)%4)
         add(x,.94+h/2,z,.49,h,.37,j===1?green:stone)
       }else{
-        add(x,.95,z,.49,.018,.42,'#d2c19e')
-        for(let l=0;l<4;l++)add(x,.962,z-.11+l*.064,.34,.008,.015,ink)
+        // Archived correspondence, not facsimiles. Vary paper, address
+        // block and paragraph lengths inside the existing protected case.
+        add(x,.942,z,.53,.014,.46,wood)
+        add(x,.954,z,.49,.01,.42,(j+n)%2?'#e2cda6':'#ecdfbf')
+        add(x+.11,.961,z-.146,.15,.004,.022,green)
+        for(let l=0;l<5;l++){
+          const span=.36-.038*((j+2*l+n)%4)
+          add(x-.18+span/2,.961,z-.078+l*.039,span,.004,.009,ink)
+        }
+        add(x+.1,.961,z+.137,.105,.004,.013,clay)
       }
     }
   }
@@ -189,8 +201,9 @@ function office(world,local,rim,front){
     add(j*.24,1.72+(j%2)*.04,-12.76,.14,.2,.04,ink)
     add(j*.24,1.42,-12.76,.21,.37,.04,j%2?green:stone)
   }
-  wall(bench.x,bench.z,bench.w,bench.d,.13,wood,bench.top-.13)
-  for(const side of signs)wall(bench.x+side*1.08,bench.z,.12,.49,bench.top-.13,green)
+  add(bench.x,bench.top-.065,bench.z,bench.w,.13,bench.d,wood)
+  for(const side of signs)add(bench.x+side*1.08,(bench.top-.13)/2,bench.z,.12,bench.top-.13,.49,green)
+  solids.push({...bench,y:bench.top/2,h:bench.top,furnishing:true})
   for(const z of [-2.4,-7.8,-11.4]){
     add(0,3.19,z,2.04,.075,.13,iron)
     add(0,3.11,z,1.69,.085,.115,LANTERN)
@@ -204,7 +217,7 @@ function office(world,local,rim,front){
   }
   add(0,2.88,3.69,.07,.44,2.26,green)
   for(const z of [2.86,4.52])add(0,3.32,z,.026,.48,.026,iron)
-  const leaves=signs.map(k=>({k,x:k*.5,y:1.32,z:-.23,w:1,h:2.64,d:.065}))
+  const leaves=signs.map(k=>({k,x:k*.5,y:1.32,z:track,w:opening/2,h:2.64,d:.065}))
   const leafX=(k,t)=>k*(.5+1.11*t)
   const contact=p=>[p.x,p.y-p.h/2,p.z,p.w,p.h,p.d]
   const obstacles=solids.map(contact)
@@ -212,6 +225,11 @@ function office(world,local,rim,front){
   for(const p of leaves)obstacles.push(p.row=contact(p))
   const reviewObstacles=()=>leaves.every(p=>p.hit&&p.group)?opened:obstacles
   for(const p of solids){
+    // Keep free-standing furniture out of the wall trace on both maps.
+    if(p.furnishing){
+      plan.furniture.push([p.x,p.z,p.w,p.d])
+      continue
+    }
     if(p.y-p.h/2>=2||p.z>0)continue
     const a=Math.max(-6.1,p.x-p.w/2),b=Math.min(6.1,p.x+p.w/2)
     const l=Math.max(-13,p.z-p.d/2),h=Math.min(0,p.z+p.d/2)
@@ -228,7 +246,24 @@ function office(world,local,rim,front){
     const y=G.player?.pos?.y-origin.y-floor
     const goal=Math.abs(x)<1.36&&z> -3.4&&z<4.25&&Math.abs(y)<2.9?1:0
     if(goal===open)return
-    open+=Math.max(-dt*4,Math.min(dt*4,goal-open))
+    const next=open+Math.max(-dt*4,Math.min(dt*4,goal-open))
+    // Test the whole interval, including reversal and the two projecting
+    // handles. Allow a pre-existing overlap to separate on remount.
+    if(y<2.64&&y> -1.65){
+      const r=G.player?.shape?.r??.4
+      function crosses(a,b,half,depth){
+        const gap=Math.max(0,Math.abs(z-track)-depth)
+        if(gap>=r)return false
+        const reach=half+Math.sqrt(r*r-gap*gap)
+        if(Math.abs(x-a)<=reach)return (x-a)*(b-a)>0
+        return x>Math.min(a,b)-reach&&x<Math.max(a,b)+reach
+      }
+      for(const p of leaves){
+        const to=leafX(p.k,next),handle=p.k*.37
+        if(crosses(p.x,to,p.w/2,p.d/2)||crosses(p.x-handle,to-handle,.019,.065))return
+      }
+    }
+    open=next
     for(const p of leaves){
       p.row[0]=p.x=leafX(p.k,open)
       if(p.group)p.group.position.x=p.x
@@ -242,11 +277,16 @@ function office(world,local,rim,front){
   function surface(x,z){
     if(indoor(x,z)||x>=-7&&paved(x,z))return floor
     if(x< -7&&x>=-13&&z>=0&&z<=6.1){
-      const [u,v]=world(-13,z)
-      return floor+(ground(u,v)-floor)*(-7-x)/6
+      // Same A-C diagonal as district.quad, including the sloping
+      // outer edge. The deck seam at x=-7 is level across all ten strips.
+      const n=Math.min(9,Math.floor(z/.61)),t=z/.61-n,u=(x+13)/6
+      const a=ground(...world(-13,n*.61))+.012
+      if(t<=u)return a+(floor-a)*u
+      const b=ground(...world(-13,(n+1)*.61))+.012
+      return (1-t)*a+(t-u)*b+u*floor
     }
   }
-  return {id,door,entryId:id+'-porch',approach:3.3,wall(){},roof(){return false},
+  return {id,door,entryId,approach:3.3-track,wall(){},roof(){return false},
     splitContact:i=>i===front,tickEntry,
     components:[{id:'porch-glass',glass:true,lightSource:false},...lights.map((position,i)=>({
       id:'track-'+i,lightSource:true,glass:false,
@@ -268,8 +308,8 @@ function office(world,local,rim,front){
     },
     mapAt(X,Z,Y){
       if(floor==null)return
-      const [x,z]=local(X,Z),y=Y+ground(dx,dz)-floor
-      if(!indoor(x,z)||z>=-.263||y<-.45||y>2.95)return
+      const [x,z]=local(X,Z),y=Y+ground(door.x,door.z)-floor
+      if(!indoor(x,z)||z>=track-.033||y<-.45||y>2.95)return
       const r=rooms.find(r=>x>=r.x&&x<=r.x+r.w)
       return {name,plans,id:'G',room:r.name,x,z,planAngle:-angle,obstacles,reviewObstacles,outline:true}
     },
@@ -309,10 +349,10 @@ function office(world,local,rim,front){
       if(ground)for(let n=0;n<10;n++){
         const pt=(x,z)=>{
           const [a,v]=world(x,z)
-          return [a,surface(x,z)+.012,v]
+          return [a,surface(x,z),v]
         }
-        const z=n*.61
-        quad(pt(-13,z),pt(-13,z+.61),pt(-7,z+.61),pt(-7,z),stone)
+        const z=n*.61,end=Math.min(6.1,(n+1)*.61)
+        quad(pt(-13,z),pt(-13,end),pt(-7,end),pt(-7,z),stone)
       }
       // Cast wave shell extruded along the driveway with two visible faces.
       const edge=(x,z,h)=>{
@@ -362,7 +402,9 @@ function office(world,local,rim,front){
       const rain=G.sys.rainCovers??=new Map()
       rain.set(root,[{x:0,z:-6.5,w:12.2,t:13,bottom:-.22,top:3.76},
         {x:0,z:3.64,w:12.6,t:5.88,bottom:-.22,top:3.12}])
-      const glass=new T.MeshStandardMaterial({color:0xc9e6e2,opacity:.24,transparent:true,depthWrite:false,roughness:.2})
+      // Closed boxes already have an outward face for each viewing side.
+      // Render one pane per ray, without a second transparent back pass.
+      const glass=new T.MeshStandardMaterial({side:T.FrontSide,color:0xc9e6e2,opacity:.24,transparent:true,depthWrite:false,roughness:.2})
       const trim=new T.MeshStandardMaterial({color:0x264e44})
       const geo=new T.BoxGeometry()
       function panel(owner,x,y,z,w,h,d,mat){
@@ -382,7 +424,7 @@ function office(world,local,rim,front){
         for(const y of [.08,2.56])panel(group,0,y,0,p.w,.16,p.d,trim)
         panel(group,-p.k*.37,1.15,0,.038,.6,.13,trim)
       }
-      for(const n of [1,4,7]){
+      for(const n of [0,1,4,7]){
         const lamp=new T.PointLight(0xffe4bc,18,8,2)
         lamp.position.set(...lights[n])
         root.add(lamp)
@@ -396,7 +438,22 @@ function office(world,local,rim,front){
           return Math.abs(x-bench.x)<=1.1&&ahead<=1.55&&
             ahead>=(player.seat?.bench?-.01:bench.d/2+(player.shape?.r??.4)-.01)
         }}
-        addBench(parent,new T.Matrix4().makeRotationY(angle+Math.PI).setPosition(a,base,v),offset,access)
+        const matrix=new T.Matrix4().makeRotationY(angle+Math.PI).setPosition(a,base,v)
+        let attached=false
+        const attach=()=>{
+          if(attached)return
+          attached=true
+          addBench(parent,matrix,offset,access)
+        }
+        const detach=()=>{attached=false}
+        parent.addEventListener('added',attach)
+        parent.addEventListener('removed',detach)
+        if(parent.parent)attach()
+        geo.addEventListener('dispose',function unbind(){
+          geo.removeEventListener('dispose',unbind)
+          parent.removeEventListener('added',attach)
+          parent.removeEventListener('removed',detach)
+        })
       }
       geo.addEventListener('dispose',function cleanup(){
         geo.removeEventListener('dispose',cleanup)

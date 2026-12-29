@@ -4,7 +4,7 @@
 // https://saintgermainlauxerrois.fr/plan-1/ and /plan-3/ (parish)
 // https://www.patrimoine-histoire.fr/images/Patrimoine/Paris/e01StGermainAux/1/ParSGlA69.JPG
 // https://commons.wikimedia.org/wiki/File:F1716_Paris_Ier_Eglise_St-Germain-Auxerrois_plan.jpg
-// Ground excerpt through crossing. Scale, hinges, chair groups and roof
+// Ground excerpt including the ambulatory. Scale, hinges, chair groups and roof
 // section fitted to mapped frontage. No public route through the sanctuary.
 import {G} from '../../core.js'
 import {addBench} from '../../benches.js'
@@ -51,7 +51,7 @@ function church(world,local,face,rim){
   const [dx,dz]=world(mid,sill)
   const door={x:dx,z:dz,normal:angle,length:width,width,primary:true,thresholdDepth:5.75}
   const rooms=[],features=[],doors=[],footprints=[],lights=[],pieces=[],blocks=[],obstacles=[],chairs=[]
-  const plan={building:id,id:'0',floorLabel:'RDC',y:0,source,revision:1,partial:true,
+  const plan={building:id,id:'0',floorLabel:'RDC',y:0,source,revision:2,partial:true,
     estimated:true,excerpt:true,trainingEligible:false,mapOrigin:'generated-collision',
     rooms,features,doors,footprints,furniture:[],stairs:[],windows:[],lifts:[]}
   const plans=[plan]
@@ -65,8 +65,9 @@ function church(world,local,face,rim){
     features.push({kind:'exit',outdoors:true,publicEntry:k===1,name:k===1?name:'Sortie',
       id:id+'-'+k,x:k*mid,z:-sill,to:[]})
   }
-  // Carry real floor support behind the low grille, without adding
-  // a public gate. Clip the rear plate to the mounted apse outline.
+  // The same clipped plate supports the choir and both side approaches.
+  // Parish /plan-8/ and /plan-10/, F1716 plan above. The straight
+  // return approximates the curving east screen. No chapel doors.
   const rear=[]
   for(let j=0;j<rim.length;j++){
     const [x,d]=rim[j],[u,v]=rim[(j+1)%rim.length]
@@ -75,9 +76,32 @@ function church(world,local,face,rim){
   }
   const rx=rear.map(p=>p[0]),end=Math.max(...rear.map(p=>p[1]))
   const west=Math.min(...rx),east=Math.max(...rx)
-  const choir={id:'choir',name:'Chœur',kind:'hall',x:west,z:-end,w:east-west,d:end-43,
-    labelAt:[0,-52],visitRings:[rear.map(([x,d])=>[x,-d])]}
-  rooms.push(choir)
+  const rail=4.85,turn=65
+  function cut(poly,axis,value,sign){
+    const ring=[]
+    for(let i=0;i<poly.length;i++){
+      const a=poly[i],b=poly[(i+1)%poly.length]
+      const h=sign*(a[axis]-value),j=sign*(b[axis]-value)
+      if(h>=0)ring.push(a)
+      if(h*j<0)ring.push(a.map((v,k)=>v+(b[k]-v)*h/(h-j)))
+    }
+    return ring
+  }
+  function zone(key,name,ring,labelAt){
+    const xs=ring.map(a=>a[0]),ds=ring.map(a=>a[1])
+    const x=Math.min(...xs),z=-Math.max(...ds)
+    const r={id:key,name,kind:'hall',x,z,w:Math.max(...xs)-x,d:-z-Math.min(...ds),
+      labelAt,visitRings:[ring.map(([a,b])=>[a,-b])]}
+    rooms.push(r)
+    return r
+  }
+  const sides=cut(rear,1,turn,-1)
+  const naveEnd=rooms.length
+  const choir=zone('choir','Chœur',cut(cut(sides,0,-rail,1),0,rail,-1),[0,-52])
+  const north=zone('amb-n','Déambulatoire nord',cut(sides,0,-rail,-1),[-7.65,-54])
+  const south=zone('amb-s','Déambulatoire sud',cut(sides,0,rail,1),[7.65,-54])
+  const eastWalk=zone('amb-e','Déambulatoire',cut(rear,1,turn,1),[0,-68.5])
+  const frontRooms=rooms.slice(0,naveEnd)
   function rearFloor(x,d){
     if(d<43||d>end||x<west||x>east)return false
     let inside=false
@@ -87,8 +111,11 @@ function church(world,local,face,rim){
     }
     return inside
   }
-  const locate=(x,d)=>rooms.find(r=>r===choir?rearFloor(x,d):
-    x>=r.x&&x<=r.x+r.w&&d>=-r.z-r.d-.0001&&d<=-r.z+.0001)
+  function locate(x,d){
+    if(d<=43)return frontRooms.find(r=>x>=r.x&&x<=r.x+r.w&&d>=-r.z-r.d-.0001&&d<=-r.z+.0001)
+    if(!rearFloor(x,d))return
+    return d>=turn?eastWalk:x<-rail?north:x>rail?south:choir
+  }
   function block(x,d,y,w,h,t,color,kind){
     if(color)pieces.push({x,d,y,w,h,t,color})
     if(!kind)return
@@ -168,9 +195,25 @@ function church(world,local,face,rim){
   block(0,7.95,5.98,9.34,.94,.25,oak)
   // The low screen is vaultable. Physical altar steps, table and
   // glazing stand on the same rear surface as the map.
-  block(0,43.09,.52,30.8,1.04,.18,null,'wall')
-  for(let i=-48;i<=48;i++)block(i*.316,43.09,.5,.037,1,.05,iron)
-  block(0,43.09,1,30.8,.083,.15,gold)
+  block(0,43.09,.52,2*rail,1.04,.18,null,'wall')
+  for(let i=-15;i<=15;i++)block(i*.316,43.09,.5,.037,1,.05,iron)
+  block(0,43.09,1,2*rail,.083,.15,gold)
+  // Keep the inner choir enclosed while opening the two aisles.
+  // Wood panelling and cylindrical piers from the parish aisle views.
+  const bays=[42.26,48,53,58,63]
+  for(const k of both){
+    for(const d of bays){
+      const x=k*10.53
+      block(x,d,3.63,1,7.26,1,null,'wall')
+      block(x,d,.16,1.18,.32,1.18,stone,'wall')
+      block(x,d,7.12,1.25,.28,1.25,cream,'wall')
+    }
+    for(const [y,h,w,color,solid] of [[.68,1.36,.16,oak,'wall'],[.12,.24,.25,'#493222','wall'],[1.36,.1,.24,reed,'wall']]){
+      block(k*rail,(43+turn)/2,y,w,h,turn-43,color,solid)
+      if(k===1)block(0,turn,y,2*rail,h,w,color,solid)
+    }
+    for(let n=0;n<22;n++)block(k*(rail+.09),43.5+n,.72,.045,.94,.84,'#805a3b')
+  }
   const steps=[]
   for(let n=0;n<3;n++){
     const start=43.5+.42*n,h=.16*(n+1)
@@ -454,6 +497,17 @@ function church(world,local,face,rim){
         }
         const g=new T.TubeGeometry(new T.CatmullRomCurve3(pts),28,.117,7,false)
         assets.push(g);return g
+      }
+      const drum=new T.CylinderGeometry(.5,.5,7.26,16)
+      const sideRib=rib(2.84,3.22,0),bayRib=rib(0,3.22,2.5)
+      assets.push(drum,sideRib,bayRib)
+      for(const k of both){
+        for(let j=0;j<bays.length;j++){
+          const d=bays[j]
+          mesh(drum,masonry,k*10.53,3.63,d)
+          mesh(sideRib,mould,k*7.69,7.26,d)
+          if(j)mesh(bayRib,mould,k*10.53,7.26,(d+bays[j-1])/2).scale.z=(d-bays[j-1])/5
+        }
       }
       const long=rib(0,3.87,3.125),diagonal=rib(4.85,3.85,3.125),span=rib(4.85,3.85,0)
       for(const k of both){

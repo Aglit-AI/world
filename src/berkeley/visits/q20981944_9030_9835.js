@@ -13,6 +13,7 @@
 // https://dynamic-media-cdn.tripadvisor.com/media/photo-o/2e/ef/39/34/caption.jpg?h=446&s=1&w=674
 // Fit, lighting, displays, leaf speeds and furnishings estimated. No office access.
 import {handmade} from '../handmade.js'
+import {t} from '../../i18n.js'
 import {G} from '../../core.js'
 import {addBench} from '../../benches.js'
 
@@ -62,11 +63,16 @@ export function apply(data,frame,key,i,j){
 function lodge(world,local,half){
   const [dx,dz]=world(0,0),[ex,ez]=world(0,-.08),door={x:ex,z:ez,length:1.98,width:1.98,normal:angle,primary:true}
   const rooms=[],obstacles=[],pieces=[],blocks=[],lights=[],glass=[],seats=[],leaves=[]
-  const plan={building:id,id:'G',floorLabel:'G',revision:1,partial:true,estimated:true,y:0,source,
+  const plan={building:id,id:'G',floorLabel:'G',revision:2,partial:true,estimated:true,y:0,source,
     rooms,footprints:[],furniture:[],windows:[],doors:[[0,-.08,1.98,0],[0,-1.64,1.98,0],
-      [0,-5.62,4.3,0],[-4.2,-6.64,0,1.5],[-12.6,-6.64,0,1.64],[-14,-10.5,1.5,0]],
+      [0,-5.62,4.3,0],[-4.2,-6.64,0,1.5],[-12.6,-6.64,0,1.64],[-14,-10.5,1.5,0],
+      [-4.2,-3.14,0,1.22],[-5.58,-5.62,1.88,0],[4.2,-6.64,0,1.5],
+      [-11.46,-7.66,1.88,0],[11.61,-7.66,2.12,0],
+      [-10.86,-9.35,1,0],[11.84,-9.13,1.08,0]],
     features:[{id:id+'-main',x:0,z:-.08,kind:'exit',publicEntry:true,outdoors:true,name:'Adderley Street',to:[]},
-      {id:id+'-desk',x:2.36,z:-3.72,kind:'service',name:'Reception',to:[]}]}
+      {id:id+'-desk',x:1.1,z:-3.72,kind:'service',get name(){return t('lodge.reception','Reception')},to:[]},
+      {id:id+'-men',x:-10.86,z:-10.34,kind:'restroom',get name(){return t('lodge.men','Men’s restroom')},to:[]},
+      {id:id+'-women',x:11.84,z:-10.34,kind:'restroom',get name(){return t('lodge.women','Women’s restroom')},to:[]}]}
   const plans=[plan]
   function room(id,name,l,r,a,b){
     rooms.push({id,name,x:l,w:r-l,z:-b,d:b-a,kind:'hall'})
@@ -77,11 +83,27 @@ function lodge(world,local,half){
   room('east','East hallway',-12.6,-4.2,5.62,7.66)
   room('one','Gallery 1',-18.36,-12.6,5.62,10.5)
   room('two','Gallery 2',-18.36,-12.6,10.5,16.65)
+  // ISL drawing p21. Both public-side lobbies stop at closed lift walls.
+  room('landing','Stairwell A landing',-6.92,-4.2,1.92,5.62)
+  room('turn','East lobby',-12.6,-9.94,7.66,9.35)
+  room('men',null,-12.6,-6.98,9.35,11.3)
+  room('west','West hallway',4.2,10.55,5.62,7.66)
+  room('lobby','West lobby',10.55,12.67,5.62,9.35)
+  room('women',null,7.9,12.67,9.35,11.3)
+  for(const r of rooms)if(!r.name){
+    const mark=plan.features.find(f=>f.id===id+'-'+r.id)
+    Object.defineProperty(r,'name',{enumerable:true,get:()=>mark.name})
+  }
   const locate=(x,d)=>rooms.find(r=>x>=r.x&&x<=r.x+r.w&&d>=-r.z-r.d-1e-6&&d<=-r.z+1e-6)
   const paved=(x,z)=>!!locate(x,-z)||z>=0&&z<=4&&Math.abs(x)<=1.35
   const clip=t=>Math.min(1,Math.max(0,t))
   function height(x,d){
-    if(x< -4.2&&d>=5.62)return .45-.51*clip((-x-7.15)/3.3)
+    // Tile datums relative to reception FFL 12.660 m.
+    if((d>7.66&&x<=-9.94)||(d>=9.35&&x<=-6.98))return -.06
+    if(d>=9.35&&x>=7.9)return .21
+    if(d>=5.62&&Math.abs(x)>4.2)return .45-(x<0?.51:.24)*clip((Math.abs(x)-7.42)/3.13)
+    if(x<=-4.2&&d>=1.92)return .45
+    if(x< -1.32&&d>=2.53&&d<=3.75)return .45*clip((-x-1.32)/2.88)
     if(d>=5.62)return .45
     if(d<4.63||Math.abs(x)>2.15)return 0
     return .15*Math.min(3,1+Math.floor((d-4.63)/.33))
@@ -144,12 +166,62 @@ function lodge(world,local,half){
   wall(2.92,3.42,2.28,2.08,0,1,oak)
   wall(2.92,3.42,2.4,2.2,1,1.08,slate)
   add(2.52,3.32,.58,.12,1.08,.39,green)
-  wall(-4.3,3.73,.2,4.18)
-  wall(4.3,5.42,.2,7.56)
-  wall(-4.3,8.33,.2,1.74)
-  wall(-4.3,6.64,.2,1.64,2.91)
-  for(const k of signs)wall(-4.28,6.64+k*.785,.24,.07,.45,2.91,oak).jamb=true
-  for(const d of [5.51,7.77])wall(-8.4,d,8.4,.22)
+  // Ramp cheeks prevent stepping across the exposed rise.
+  for(const d of [2.47,3.81])wall(-2.76,d,2.88,.12,0,.58,clay)
+  wall(-4.3,2.085,.2,.89)
+  wall(-4.3,3.14,.2,1.22,2.91)
+  wall(-4.3,4.785,.2,2.07)
+  wall(-7.02,3.66,.2,3.48)
+  wall(-5.66,1.82,2.52,.2)
+  wall(-9.56,5.51,6.08,.22)
+  wall(-4.52,5.51,.24,.22)
+  wall(-5.58,5.51,1.88,.22,2.91)
+  wall(4.3,3.73,.2,4.18)
+  for(const side of signs){
+    wall(side*4.3,8.33,.2,1.74)
+    wall(side*4.3,6.64,.2,1.64,2.91)
+    for(const k of signs)wall(side*4.28,6.64+k*.785,.24,.07,.45,2.91,oak).jamb=true
+  }
+  wall(8.535,5.51,8.27,.22)
+  wall(12.77,8.46,.2,5.68)
+  wall(7.475,7.77,6.15,.22)
+  wall(10.45,8.505,.2,1.25)
+  wall(-7.46,7.77,6.12,.22)
+  wall(-9.84,8.505,.2,1.25)
+  wall(-11.46,7.77,1.88,.22,2.5)
+  // Open men's reveal and outward swinging ladies' leaf on the lobby side.
+  for(const [left,right,x,w,y] of [[-12.4,-6.98,-10.86,1,-.06],[7.9,12.67,11.84,1.08,.21]]){
+    const a=x-w/2,b=x+w/2
+    wall((left+a)/2,9.24,a-left,.22,-.26)
+    wall((right+b)/2,9.24,right-b,.22,-.26)
+    wall(x,9.24,w,.22,y+2.4)
+    wall((left+right)/2,11.4,right-left,.2,-.26)
+    wall(left<0?right+.1:left-.1,10.215,.2,2.17,-.26)
+    add((left+right)/2,11.288,right-left,.024,y,1.17,linen)
+  }
+  wall(-12.5,10.96,.2,.68,-.26)
+  wall(-10.05,9.79,.1,.88,-.06,2.04,oak)
+  function basin(x,y){
+    wall(x,9.55,.52,.4,y+.69,y+.85,linen)
+    add(x,9.58,.39,.26,y+.85,.012,'#b2c3c1')
+    add(x,9.4,.04,.05,y+.85,.19,brass)
+    add(x,9.48,.04,.19,y+1,.04,brass)
+    add(x,9.44,.09,.09,y,.69,slate)
+  }
+  for(const x of [-11.86,-9.12])basin(x,-.06)
+  basin(10.02,.21)
+  for(const d of [9.72,10.28,10.84]){
+    wall(-12.25,d,.3,.36,.34,.75,linen)
+    add(-12.36,d,.08,.36,.75,.38,linen)
+    add(-12.095,d,.018,.24,.46,.22,'#b2c3c1')
+  }
+  for(const [x,k,d,y] of [[-6.98,-1,9.86,-.06],[7.9,1,10.69,.21]]){
+    wall(x+k*.11,d,.22,.45,y,y+.83,linen)
+    wall(x+k*.44,d,.44,.38,y,y+.4,linen)
+    add(x+k*.44,d,.48,.41,y+.4,.04,oak)
+    add(x+k*.45,d,.31,.25,y+.44,.009,linen)
+    add(x+k*.11,d,.05,.08,y+.83,.013,brass)
+  }
   for(const d of [5.72,9.04])wall(-12.5,d,.2,d<6?.2:3.16)
   wall(-12.5,6.64,.2,1.64,2.91)
   wall(-18.46,11.135,.2,11.03)
@@ -183,8 +255,12 @@ function lodge(world,local,half){
   for(const r of rooms){
     const x=r.x+r.w/2,d=-r.z-r.d/2,top=r.id==='hall'?7.43:3.68
     add(x,d,r.w,r.d,top,.22,chalk)
-    if(r.id!=='east'){
-      const y=height(x,d),len=r.id==='desk'?2.99:r.d
+    if(r.id==='desk'){
+      add(0,2.085,8.4,.89,-.2,.2,clay)
+      add(1.44,3.14,5.52,1.22,-.2,.2,clay)
+      add(0,4.19,8.4,.88,-.2,.2,clay)
+    }else if(r.id!=='east'&&r.id!=='west'){
+      const y=height(x,d),len=r.d
       const start=-r.z-r.d
       add(x,start+len/2,r.w,len,y-.2,.2,r.id==='one'||r.id==='two'?oak:clay)
       for(let n=1;n<len/.56;n++)add(x,start+n*.56,r.w,.012,y,.003,'#875441')
@@ -240,20 +316,24 @@ function lodge(world,local,half){
     obstacles.push(bound)
     leaves.push({d,k,bound,w:.99,h:3.4})
   }
-  for(const k of signs){
+  for(const side of [1,2])for(const k of signs){
     const bound=[0,.45,0,0,2.46,0]
     obstacles.push(bound)
-    leaves.push({k,bound,w:.75,h:2.46,side:true})
+    leaves.push({k,bound,w:.75,h:2.46,side,bank:side})
   }
+  const wcBound=[0,.21,0,0,2.4,0]
+  obstacles.push(wcBound)
+  leaves.push({k:1,bound:wcBound,w:1.08,h:2.4,d:9.13,bank:3})
   // The outer pair may fold out on occupied remount. The inner pair must
   // never fold back into an inward opening outer pair.
   // In hinge coordinates u is along the closed leaf and v along its opening.
-  let base,origin,mount,ground,last=0,open=0,east=0,diverge=false
+  let base,origin,mount,ground,last=0,open=0,east=0,west=0,wc=0,diverge=false
   for(const l of leaves){
-    l.hx=l.side?-4.2:l.k*l.w
+    l.hx=l.bank===3?12.38:l.side===2?4.2:l.side?-4.2:l.k*l.w
     l.hz=l.side?-6.64-l.k*l.w:-l.d
   }
-  function fraction(l,f){return !l.side&&diverge&&l.d>1?-f:f}
+  function opening(l){return l.bank===3?wc:l.bank===2?west:l.bank===1?east:open}
+  function fraction(l,f){return (l.bank===3||l.bank===2||(!l.bank&&diverge&&l.d>1))?-f:f}
   function geometry(l,f){
     f=fraction(l,f)
     const r=((l.side?1:0)-l.k*f)*Math.PI/2,C=Math.cos(r),S=Math.sin(r)
@@ -261,7 +341,7 @@ function lodge(world,local,half){
   }
   function pose(){
     for(const l of leaves){
-      const {r,C,S,x,z}=geometry(l,l.side?east:open)
+      const {r,C,S,x,z}=geometry(l,opening(l))
       l.r=r;l.x=x;l.z=z
       const a=l.bound
       a[0]=x;a[2]=z;a[3]=l.w*Math.abs(C)+.12*Math.abs(S);a[5]=l.w*Math.abs(S)+.12*Math.abs(C)
@@ -279,7 +359,7 @@ function lodge(world,local,half){
     const now=performance.now(),step=4*Math.min(.08,Math.max(0,(now-last)/1000))
     last=now
     function advance(side,value,want){
-      const overlap=h+1.85>(side ? .45 : 0)&&h+.16<(side?2.91:3.4)
+      const overlap=side===3?h+1.85>.21&&h+.16<2.61:h+1.85>(side ? .45 : 0)&&h+.16<(side?2.91:3.4)
       const goal=want&&overlap?(value<0?-1:1):0
       if(!overlap)return value+Math.max(-step,Math.min(step,goal-value))
       if(reset){
@@ -291,7 +371,7 @@ function lodge(world,local,half){
         for(const [f,apart] of candidates){
           if(!side)diverge=apart
           if(leaves.every(l=>{
-            if(!!l.side!==side)return true
+            if((l.bank||0)!==side)return true
             const q=geometry(l,f),u=x-q.x,v=z-q.z
             return Math.hypot(Math.max(0,Math.abs(u*q.C-v*q.S)-l.w/2),
               Math.max(0,Math.abs(u*q.S+v*q.C)-.06))>=radius-1e-7
@@ -303,10 +383,10 @@ function lodge(world,local,half){
       if(!side&&value===0)diverge=false
       if(value===goal)return value
       for(const l of leaves){
-        if(!!l.side!==side)continue
+        if((l.bank||0)!==side)continue
         const start=fraction(l,value),end=fraction(l,goal)
         const lo=Math.min(start,end)*Math.PI/2,hi=Math.max(start,end)*Math.PI/2
-        const u=side?l.k*(z-l.hz):l.k*(l.hx-x),v=side?l.hx-x:l.hz-z
+        const u=l.side?l.k*(z-l.hz):l.k*(l.hx-x),v=l.side?l.hx-x:l.hz-z
         const clearance=radius+.06+.005
         if(Math.hypot(u,v)>l.w+clearance)continue
         const bearing=Math.atan2(v,u)
@@ -318,8 +398,10 @@ function lodge(world,local,half){
       }
       return value+Math.max(-step,Math.min(step,goal-value))
     }
-    open=advance(false,open,Math.abs(x)<2.85&&z<3.35&&z> -5.1)
-    east=advance(true,east,Math.abs(x+4.2)<3.4&&Math.abs(z+6.64)<2.48)
+    open=advance(0,open,Math.abs(x)<2.85&&z<3.35&&z> -5.1)
+    west=advance(2,west,Math.abs(x-4.2)<3.4&&Math.abs(z+6.64)<2.48)
+    wc=advance(3,wc,Math.abs(x-11.84)<1.95&&Math.abs(z+9.13)<2.3)
+    east=advance(1,east,Math.abs(x+4.2)<3.4&&Math.abs(z+6.64)<2.48)
     pose()
     if(z<-.08&&locate(x,-z)&&Math.abs(h-height(x,-z))<2)G.env.indoors=true
   }
@@ -341,7 +423,7 @@ function lodge(world,local,half){
     }
   }
   const reviewObstacles=()=>obstacles.slice(0,count).concat(leaves.map(l=>{
-    const q=geometry(l,(l.side?east:open)<0?-1:1)
+    const q=geometry(l,opening(l)<0?-1:1)
     return [q.x,l.bound[1],q.z,l.side?l.w:.12,l.h,l.side ? .12 : l.w]
   }))
   return {id,door,entryId:id+'-main',approach:4,pitch:-.1,paved,
@@ -402,8 +484,9 @@ function lodge(world,local,half){
         const [u,v]=world(x,-d)
         return [u,ground?floor(x,d):Y+height(x,d),v]
       }
-      for(const [a,b] of [[-12.6,-10.45],[-10.45,-7.15],[-7.15,-4.2]])
+      for(const [a,b] of [[-12.6,-10.55],[-10.55,-7.42],[-7.42,-4.2],[4.2,7.42],[7.42,10.55]])
         quad(point(a,7.66),point(a,5.62),point(b,5.62),point(b,7.66),clay)
+      quad(point(-4.2,3.75),point(-4.2,2.53),point(-1.32,2.53),point(-1.32,3.75),clay)
       for(let i=0;i<8;i++)for(let j=0;j<8;j++){
         const x=1.35*(i/4-1),d=-4+j/2
         quad(point(x,d+.5),point(x,d),point(x+.3375,d),point(x+.3375,d+.5),i%2?'#ae6750':'#b06c54')
@@ -467,7 +550,7 @@ function lodge(world,local,half){
         }
         const covers=G.sys.rainCovers??=new Map()
         covers.set(root,rooms.map(r=>({x:r.x+r.w/2,z:r.z+r.d/2,w:r.w,t:r.d,bottom:-.24,top:r.id==='hall'?7.65:3.9})))
-        for(const i of [1,3,6,7]){
+        for(const i of [1,3,6,7,10,13]){
           const lamp=new T.PointLight(0xffe5ba,29,10,2)
           lamp.position.set(...lights[i]);root.add(lamp)
         }

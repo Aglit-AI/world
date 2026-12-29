@@ -29,9 +29,8 @@ export function apply(data,frame,key,i,j){
     // not a surveyed dimension. No public dining plan verified.
     const a=ring[edge],c=ring[(edge+1)%ring.length]
     const l=Math.hypot(c[0]-a[0],c[1]-a[1])
-    const x=(a[0]+c[0])/2,z=(a[1]+c[1])/2
     const tx=(c[0]-a[0])/l,tz=(c[1]-a[1])/l
-    b.anchor={x,z}
+    b.anchor={x:(a[0]+c[0])/2,z:(a[1]+c[1])/2}
     b.name='Mission Chinese Food'
     b.kind='restaurant'
     b.campusArt={

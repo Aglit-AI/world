@@ -5,16 +5,23 @@ import {atrium} from './campusVisitFit.js';
 export const librarySource='https://libapps.s3.amazonaws.com/accounts/20577/images/biosplan.png';
 export const mouth=atrium.opening-atrium.h,axis=atrium.lead+atrium.r,clear=3.6;
 export const ids=['2','LM','UM'],rise=3.38;
+// https://guides.lib.berkeley.edu/Bioscience-Tour · public stations on the east wall,
+// quiet carrels behind compact stacks, two LM group rooms. Fit, finishes and seat
+// positions estimated. Positive z is south, measured from the public north door.
+export const publicPCs={x:-22.63,z:41.7,count:9,pitch:1.02};
+export const carrels={x:-62.5,z:34,count:5,pitch:1.64};
+export const groupBays=[43.775,46.525],groupFront=-58.9,groupClear=1.38;
+export const stationZ=(row,i)=>row.z+(i-(row.count-1)/2)*row.pitch;
 export const lift={x:-47,z:32.7,id:'koshland-lift',dir:1};
 export const stairs=[['north',27.4,21.8],['south',40.5,46.1]];
 export const name='Marian Koshland Bioscience Library';
 export function addLibrary(decks){
  const entry=decks.find(p=>p.id==='2');
  entry.sources=[entry.source,librarySource];
- entry.revision=15;
+ entry.revision=16;
  entry.floorLabel='F2 · Atrium, courtyard & Koshland Library';
  const plans=[entry,...ids.slice(1).map((id,i)=>({
-  id,building:entry.building,revision:15,y:entry.y+(i+1)*rise,estimated:true,excerpt:true,
+  id,building:entry.building,revision:16,y:entry.y+(i+1)*rise,estimated:true,excerpt:true,
   trainingEligible:false,floorLabel:(i?'Upper':'Lower')+' mezzanine · Koshland',
   source:librarySource,rooms:[],features:[],doors:[],furniture:[],frame:entry.frame
  }))];
@@ -52,6 +59,18 @@ export function addLibrary(decks){
    mark('bio-desk','service','Circulation & reserves',-24.4,axis);
    mark('bio-reference','service','Reference desk',-24.8,40);
    mark('bio-computers','computer','Research computers',-30,49);
+   for(const row of [publicPCs,carrels]){
+    const dir=row===publicPCs?-1:1;
+    f.furniture.push([row.x,row.z,.76,row.count*row.pitch]);
+    for(let j=0;j<row.count;j++)f.furniture.push([row.x+dir*.8,stationZ(row,j),.44,.46]);
+   }
+   mark('bio-public','computer','Public research computers',-24.4,42.72);
+   mark('bio-carrels','study','Quiet carrels',-60.95,34);
+   door(-26.15,30.6,2.3,0);
+   door(-38,axis,0,6.16);
+   for(const side of [-1,1])f.furniture.push([-42.8,axis+side*1.36,.98,1.36],[-39.68,axis+side*2.54,1.9,.82]);
+   for(const x of [-33.96,-30.45])f.furniture.push([x,55.36,1.92,.88]);
+   f.furniture.push([-24.06,51.24,1.92,.88]);
    mark('bio-training','passage','Library training room',-26,28.14);
    mark('bio-print','printer','Printing & scanning',-41,34);
    mark('bio-compact','passage','Compact shelving',-56.1,29.95);
@@ -76,14 +95,17 @@ export function addLibrary(decks){
    // The opposing conference room is not included in the visit.
    hall(-63,25.5,10,16.9,'RC601 – SB196');
    hall(-60.4,20,7.4,5.5,'Study area');
-   hall(-60.4,42.4,7.4,5.5,'Study area');
+   hall(groupFront,42.4,-53-groupFront,5.5,'Study area');
    for(const z of [25.5,42.4])door(-54.15,z,2.3,0);
-   for(const [z,d,gate] of [[42.4,2.3,43.87],[44.7,3.2,45.55]]){
-    hall(-63,z,2.6,d,'Group study');
-    door(-60.4,gate,0,1.2);
-    f.furniture.push([-62.56,z+d/2,.72,1.15]);
+   for(const z of groupBays){
+    hall(-63,z-1.375,groupFront+63,2.75,'Group study');
+    door(groupFront,z,0,groupClear);
+    f.furniture.push([-61.36,z,1.84,.84]);
+    mark('bio-study-'+z,'study','Group study',groupFront-.77,z);
    }
+   f.furniture.push([-57.42,22.75,2.8,.96],[-56.76,45.2,2.8,.96]);
   }else hall(-63,20,10,27.9,i?'SB197 – Z':'Study atrium');
+  if(i===2)for(const z of [22.5,44.75])f.furniture.push([-56.85,z,2.36,.88]);
   mark(lift.id,'lift','Library elevator',lift.x,lift.z,ids.filter(id=>id!==f.id),{liftDir:1,shaftClear:true});
   for(const [side,a,b] of stairs){
    const sign=Math.sign(b-a),key='bio-'+side,label=side==='north'?'North':'South';

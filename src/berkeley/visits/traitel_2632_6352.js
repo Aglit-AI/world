@@ -42,11 +42,15 @@ export function apply(data,frame,key,i,j){
 }
 function pavilion(world,local,yaw,edge,rear,half){
   const sill=0,end=-11.9,H=6.6,rise=0
+  // Stanford 03-130, ADA sheet 1. Only the landing is public at events.
+  // 00 and 2 require credentials. No callable car or public floor links.
+  const south=12.25,span=south+12,mid=(south-12)/2
+  const bank={face:south-.16,z:-5.1,width:1.6,head:2.35}
   const [x,z]=world(0,sill)
   const door={x,z,length:2.4,normal:yaw,thresholdDepth:0,id:id+'-west',primary:true}
   const room=(name,x,z,w,d)=>({name,x,z,w,d,kind:'hall'})
-  const rooms=[room('Entrance pavilion',-3.8,end,7.6,-end),room('Lounge',-12,end,8.2,-end),room('Reception',3.8,end,7.2,-end)]
-  const plans=[{building:id,id:'1',floorLabel:'L',y:0,revision:1,partial:true,estimated:true,
+  const rooms=[room('Entrance pavilion',-3.8,end,7.6,-end),room('Lounge',-12,end,8.2,-end),room('Reception',3.8,end,south-3.8,-end)]
+  const plans=[{building:id,id:'1',floorLabel:'1',y:0,revision:2,partial:true,estimated:true,
     source:'https://maps.stanford.edu/ada/pdf/ADAMAP03-130.pdf',rooms,doors:[[0,sill,2.4,0],[-3.8,-6,0,6],[3.8,-6,0,6]],
     features:[{id:door.id,x:0,z:sill,name:'Lasuen Mall',kind:'exit',publicEntry:true,outdoors:true,to:[]}],
     windows:[],footprints:[],furniture:[]}]
@@ -76,14 +80,33 @@ function pavilion(world,local,yaw,edge,rear,half){
       if(y-h/2<2&&y+h/2>.05&&z<=sill)obstacles.push([x,y-h/2,z,w,h,t])
     }
   }
-  add(-.5,end/2,-.16,23,-end,.32,'#b88456',true)
-  add(-.5,end/2,H+.1,23,-end,.2,'#c49261',true)
-  for(let i=1;i<92;i++)add(-12+i*.25,end/2,.001,.009,-end,.002,'#98653e')
-  for(let i=0;i<92;i++)add(-11.875+i*.25,end/2,H-.035,.19,-end,.07,i%3?'#dfa76c':'#d49b60')
+  add(mid,end/2,-.16,span,-end,.32,'#b88456',true)
+  add(mid,end/2,H+.1,span,-end,.2,'#c49261',true)
+  for(let i=1;i<span*4;i++)add(-12+i*.25,end/2,.001,.009,-end,.002,'#98653e')
+  for(let i=0;i<span*4;i++)add(-11.875+i*.25,end/2,H-.035,.19,-end,.07,i%3?'#dfa76c':'#d49b60')
   add(-11.92,end/2,H/2,.16,-end,H,wood,true)
-  add(10.92,end/2,H/2,.16,-end,H,'#862935',true)
+  // The public approach continues around the desk. Stop at the closed
+  // stainless leaves. The reveal and lintel surround a real recess.
+  const red='#862935',halfBank=bank.width/2,trim=.11
+  const back=bank.face+.08
+  const low=bank.z-halfBank-trim,high=bank.z+halfBank+trim
+  add(back,(end+low)/2,H/2,.16,low-end,H,red,true)
+  add(back,high/2,H/2,.16,-high,H,red,true)
+  add(back,bank.z,(H+bank.head+trim)/2,.16,bank.width+2*trim,H-bank.head-trim,red,true)
+  add(back-.02,bank.z,bank.head+trim/2,.20,bank.width+2*trim,trim,dark,true)
+  for(const side of sides){
+    add(back-.02,bank.z+side*(halfBank+trim/2),bank.head/2,.20,trim,bank.head,dark,true)
+    add(back+.02,bank.z+side*halfBank/2,bank.head/2,.12,halfBank,bank.head,
+      side<0?'#a8a9a5':'#b9b9b2',true)
+  }
+  add(bank.face+.035,bank.z,bank.head/2,.01,.014,bank.head,dark)
+  // Flush credential reader and trim. No simulated public call control.
+  add(bank.face-.025,high+.23,1.08,.05,.15,.26,dark,true)
+  add(bank.face-.054,high+.23,1.08,.008,.105,.15,'#717675')
+  plans[0].features.push({id:id+'-lift-1',name:'Elevator · Card access required',
+    x:bank.face-1.1,z:bank.z,kind:'lift',planOnly:true,to:[]})
   for(const k of sides){
-    const width=k<0?12:11
+    const width=k<0?12:south
     add(k*(width+half)/2,-.08,H/2,width-half,.16,H,ivory,true)
     add(k*(width+3.2)/2,end+.08,H/2,width-3.2,.16,H,ivory,true)
     windowPane(k*(half+1.2)/2,-.21,H/2,half-1.2,H)
@@ -103,7 +126,7 @@ function pavilion(world,local,yaw,edge,rear,half){
   add(0,end+.08,3,6.4,.15,.12,dark)
   add(8,-6,.52,1.25,5,1.04,ivory,true)
   add(8,-6,1.065,1.25,5,.05,'#faf5ec',true)
-  add(10.81,-6,2.45,.06,3.3,1.7,dark,true)
+  add(bank.face-.03,-8.8,2.45,.06,3.3,1.7,dark,true)
   plans[0].furniture.push([8,-6,1.25,5])
   plans[0].features.push({id:id+'-desk',name:'Visitor desk',kind:'service',x:6.3,z:-6})
   for(const a of [-9,-6]){
@@ -119,7 +142,7 @@ function pavilion(world,local,yaw,edge,rear,half){
     }
   }
   let floor,offset,ground,time=0
-  const inside=(a,b)=>a>=-12&&a<=11&&b>=end&&b<=0
+  const inside=(a,b)=>a>=-12&&a<=south&&b>=end&&b<=0
   const apron=(a,b)=>Math.abs(a)<=2.75&&b>=0&&b<=32
   const paved=(a,b)=>inside(a,b)||apron(a,b)
   const strips=[[-2.75,2.75,0,32,10,32]]
@@ -336,10 +359,10 @@ function pavilion(world,local,yaw,edge,rear,half){
         root.add(l)
       }
       const unbind=ground&&bindVisitSlab(ground,parent,[u,v,Math.cos(yaw),Math.sin(yaw)],
-        [[-12,11,0,-end]])
+        [[-12,south,0,-end]])
       const covers=G.sys.rainCovers??=new Map()
       if(offset){
-        covers.set(root,[{x:-.5,z:end/2,w:23,t:-end,bottom:-.32,top:H+.2}])
+        covers.set(root,[{x:mid,z:end/2,w:span,t:-end,bottom:-.32,top:H+.2}])
         for(const bench of seats){
           const [bx,bz]=world(bench.x,bench.z),o=offset
           addBench(parent,new T.Matrix4().makeRotationY(yaw+(bench.k<0?Math.PI:0))

@@ -4,6 +4,8 @@
 // OpenStreetMap contributors (ODbL), via OpenFreeMap. Dimensions other than
 // the ~9 m gate frontage and central hall bay are artistic estimates.
 import * as T from 'three';
+import {pave} from '../pavement.js';
+import {entryMark} from '../../submaps/entryMark.js';
 import {box} from '../../climb/solids.js';
 
 export function sculpt(plan,coarse){
@@ -151,6 +153,41 @@ export function sculpt(plan,coarse){
     panes.push([x,y,z]);
   }
   const {x:X,deck:D,eave:H,crest:C}=plan.hall;
+  // 伏見稲荷大社 外拝殿, ACA 102/00004716. Saigen Jiro 2020-04-19
+  // and Japan Travel Note 126. Keep the sides open BELOW the plaster
+  // frieze and the rolled blinds. Timber sizes and braid counts estimated.
+  const cross=[-4.47,-1.48,1.48,4.47],long=[-6.35,-3.93,-1.515,1.515,3.93,6.35];
+  for(const r of [-1,1])for(const front of [true,false]){
+    const grid=front?long:cross;
+    const bay=(a,y,w,h,d,color,push=0)=>{
+      if(front)block(X+r*(4.47+push),y,a,d,h,w,color);
+      else block(X+a,y,r*(6.35+push),w,h,d,color);
+    };
+    for(let i=1;i<grid.length;i++){
+      const l=grid[i-1]+.1275,u=grid[i]-.1275,w=u-l,a=(u+l)/2;
+      bay(a,H-.58,w,1.16,.12,chalk);
+      bay(a,H-1.23,w,.14,.22,vermilion);
+      bay(a,H-1.385,w,.17,.083,0x34304a);
+      bay(a,H-1.82,w-.08,.70,.052,0xcd9249);
+      bay(a,H-2.19,w-.06,.04,.062,wood);
+      if(!coarse){
+        for(let j=0;j<7;j++)bay(a,H-1.51-.099*j,w-.09,.014,.058,0xa87438);
+        for(const k of [-1,1]){
+          bay(a+k*w*.36,H-1.825,.056,.71,.067,0x292239);
+          bay(a+k*w*.28,H-1.46,.046,.27,.013,chalk,.109);
+          bay(a+k*w*.28+.037,H-1.61,.049,.11,.013,chalk,.11);
+        }
+      }
+    }
+  }
+  // Visible coffered soffit. Keep all lower faces above the screens.
+  block(X,H+.045,0,9.21,.09,12.97,wood);
+  if(!coarse){
+    for(let i=-7;i<=7;i++)block(X+i*.596,H-.056,0,.059,.112,12.43,dark);
+    for(let j=-10;j<=10;j++)block(X,H-.143,j*.60,8.67,.062,.059,dark);
+    for(const r of [-1,1])for(let i=-2;i<=2;i++)
+      block(X+r*.178,C+.037,i*2.18,.026,.138,.138,brass);
+  }
   // Five by three structural bays. Do not close the hall as a house.
   block(X,D-.77,0,10.24,1.36,14.06,stone);
   const cap=coarse ? .0225 : 0;
@@ -172,6 +209,14 @@ export function sculpt(plan,coarse){
     block(X+s*4.47,H-.74,0,.28,.26,13.8,dark);
     block(X,H-.74,s*6.35,9.6,.26,.28,dark);
     block(X,D+.7,s*7.08,11.5,.1,.12,red);
+    block(X,D+.31,s*7.08,11.5,.085,.12,red);
+    for(const r of [-1,1])for(const z of [1.7,4.37,7.04]){
+      const x=X+s*5.45;
+      block(x,D+.885,r*z,.128,.12,.128,brass);
+      if(!coarse)for(const h of [.31,.72])
+        block(x,D+h,r*z,.116,.1,.183,brass);
+      block(x,D+.975,r*z,.076,.06,.076,brass);
+    }
     for(let j=-5;j<=5;j++)block(X+j*1.08,D+.38,s*7.08,.105,.82,.105,red);
     // Three timber treads above a stone approach. The hillside hides extra courses uphill.
     for(const [x,y,w,color,j] of approach(X,s,D))
@@ -188,9 +233,9 @@ export function sculpt(plan,coarse){
     const face=(u,h,v,k,r=-t,q=t)=>quad([u,h,r],[u,h,q],[v,k,q],[v,k,r],color);
     face(a,y,b,y);
     face(b,l,a,l);
-    face(b,y,b,y-(j===9?1.32:.17));
+    face(b,y,b,y-(j===(s<0?2:9)?1.32:.17));
     for(const z of [-t,t])quad([a,l,z],[a,y,z],[b,y,z],[b,l,z],color);
-    if(j===3){
+    if(s>0&&j===3){
       face(a,l,a,y,-t,-1.53);
       face(a,l,a,y,1.53,t);
     }
@@ -260,7 +305,99 @@ export function sculpt(plan,coarse){
   }
   const end=(x,a,b)=>quad([x,F,a],[x,F,b],[x,F-seat,b],[x,F-seat,a],stone);
   for(const side of [-1,1])end(-jamb,side*clear,side*halfFlight);
-  end(jamb,-clear,clear);
+  // Court flags continue the landing to the west toe of the Gehaiden.
+  // https://inari.jp/en/map/ and https://www.japan-travel-note.com/posts/126
+  // This is a public forecourt, not an entrance through the festival dais.
+  // Slab joints and the extent of the dressed strip are estimates.
+  const xs=courtRows(X),zs=[-halfFlight,-clear,-clear/2,0,clear/2,clear,halfFlight];
+  const firstCourt=positions.length;
+  for(let i=0;i<xs.length-1;i++)for(let j=0;j<zs.length-1;j++){
+    const a=xs[i],b=xs[i+1],u=zs[j],v=zs[j+1];
+    const tint=j===0||j===5?0xaaa49b:[0xbeb9ae,0xc4bfb4,0xbab5ab][(i+2*j)%3];
+    quad([a,F,u],[a,F,v],[b,F,v],[b,F,u],tint);
+  }
+  const edges=[];
+  function edge(i,z,j,v){
+    const a=xs[i],b=xs[j];
+    edges.push([i,j]);
+    quad([a,F,z],[b,F,v],[b,F-seat,v],[a,F-seat,z],stone);
+  }
+  for(const k of [-1,1]){
+    edge(0,k*clear,0,k*halfFlight);
+    for(let i=0;i<xs.length-1;i++)edge(i,k*halfFlight,i+1,k*halfFlight);
+    // The full end meets the transverse run, without an internal skirt.
+  }
+  const court=batch('romon-east-flagstones',positions.splice(firstCourt),colors.splice(firstCourt));
+  // Photographed gravel margins and pale paving around the fenced stage.
+  // Keep this in gate space. Only outer-hall receives the hall datum.
+  const pathStart=positions.length;
+  const pavers=promenade(X);
+  for(const [i,{a,b,u,v}] of pavers.entries())
+    quad([a,F,u],[a,F,v],[b,F,v],[b,F,u],[0xc4beb2,0xbcb8ae,0xc7c2b8][i%3]);
+  const skirts=[];
+  function skirt(i,k,a,u,b,v){
+    skirts.push([i,k,(k+1)%4]);
+    quad([a,F,u],[b,F,v],[b,F-.16,v],[a,F-.16,u],stone);
+  }
+  pavers.forEach(({a,b,u,v},i)=>{
+    if(a===hallToe(X)&&(v<=-halfFlight||u>=halfFlight))skirt(i,0,a,u,a,v);
+    if(v===fenceZ+margin)skirt(i,1,a,v,b,v);
+    if(Math.abs(b-X-fenceX)<.001)skirt(i,2,b,v,b,u);
+    if(u===-fenceZ-margin)skirt(i,3,b,u,a,u);
+  });
+  const pavement=batch('gehaiden-promenade',positions.splice(pathStart),colors.splice(pathStart));
+  // Closely spaced red pickets, dark caps and framed central span. The
+  // photographed rail is closed, so the court branches to either side.
+  const fenceStart=positions.length;
+  for(const {x,z,w,d} of rails(X)){
+    const across=d>w,len=Math.max(w,d),count=Math.round(len/.246);
+    const rail=(a,y,t,h,b,color)=>across?block(x,y,z+a,b,h,t,color):block(x+a,y,z,t,h,b,color);
+    rail(0,.835,len,.065,.117,ink);
+    rail(0,.26,len,.066,.083,dark);
+    for(let j=0;j<count;j++){
+      const t=len*((j+.5)/count-.5),pillar=j%8===0;
+      rail(t,-.16,pillar ? .13 : .092,1.924,.095,vermilion);
+    }
+  }
+  for(const r of [-1,1]){
+    block(X-fenceX,.034,r*1.68,.176,2.068,.176,red);
+    block(X-fenceX,1.1,r*1.68,.20,.064,.20,ink);
+  }
+  const fence=batch('gehaiden-tamagaki',positions.splice(fenceStart),colors.splice(fenceStart));
+  const reset=mesh=>{
+    const g=mesh.geometry;
+    g.attributes.position.needsUpdate=true;
+    g.computeVertexNormals();g.computeBoundingSphere();g.computeBoundingBox();
+  };
+  root.userData.fitPromenade=(corners,datum)=>{
+    const attr=pavement.geometry.attributes.position;
+    corners.forEach(([a,b,c,d],i)=>{
+      const k=i*6;
+      attr.setY(k,a);attr.setY(k+1,b);attr.setY(k+2,c);
+      attr.setY(k+3,a);attr.setY(k+4,c);attr.setY(k+5,d);
+    });
+    skirts.forEach(([i,a,b],j)=>{
+      const k=(pavers.length+j)*6,h=corners[i][a],l=corners[i][b];
+      attr.setY(k,h);attr.setY(k+1,l);attr.setY(k+2,l-.16);
+      attr.setY(k+3,h);attr.setY(k+4,l-.16);attr.setY(k+5,h-.16);
+    });
+    reset(pavement);fence.position.y=datum;
+  };
+  root.userData.fitCourt=heights=>{
+    const g=court.geometry,p=g.attributes.position;
+    for(let i=0;i<xs.length-1;i++)for(let j=0;j<zs.length-1;j++){
+      const k=6*(i*(zs.length-1)+j);
+      for(const n of [0,1,3])p.setY(k+n,heights[i]);
+      for(const n of [2,4,5])p.setY(k+n,heights[i+1]);
+    }
+    let n=p.count-6*edges.length;
+    for(const [i,j] of edges){
+      const a=heights[i],b=heights[j];
+      for(const y of [a,b,b-seat,a,b-seat,a-seat])p.setY(n++,y);
+    }
+    p.needsUpdate=true;
+    g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();
+  };
   const startLamp=positions.length;
   const ash=0xbebcb4,copper=0x426661;
   // Lantern footing from -.39 to +.15, cap to +.38. Post to +1.83;
@@ -363,12 +500,39 @@ export function sculpt(plan,coarse){
   };
   for(const side of [-1,1])root.userData.fitWest(side,F-2.52,F-2.16,F-2.1,F-.12);
   batch('romon',positions,colors);
+  // The station survey is east/south in district metres, not gate axes.
+  positions.length=colors.length=0;
+  const west=new T.Group();
+  west.rotation.y=-plan.yaw;root.add(west);
+  nodeWest(west,root,positions,colors,{batch,block,quad,oval,lamp},coarse);
   root.rotation.y=plan.yaw;
   return root;
 }
 
+const fenceX=6.89,fenceZ=7.79,margin=2.16;
+function rails(X){
+  return [{x:X-fenceX,z:0,w:.117,d:2*fenceZ+.117},...[-1,1].map(k=>
+    ({x:X,z:k*fenceZ,w:2*fenceX-.117,d:.117}))];
+}
+function promenade(X){
+  const tiles=[],a=hallToe(X),b=X-fenceX;
+  const cuts=[-fenceZ-margin,-fenceZ-margin/2,-fenceZ,-5.58,-halfFlight,-clear,0,
+    clear,halfFlight,5.58,fenceZ,fenceZ+margin/2,fenceZ+margin];
+  for(let j=0;j<cuts.length-1;j++){
+    const u=cuts[j],v=cuts[j+1];
+    for(let i=0;i<3;i++)
+      tiles.push({a:a+(b-a)*i/3,b:a+(b-a)*(i+1)/3,u,v});
+    if(u>=fenceZ||v<=-fenceZ)for(let i=0;i<14;i++)
+      tiles.push({a:b+2*fenceX*i/14,b:b+2*fenceX*(i+1)/14,u,v});
+  }
+  return tiles;
+}
+const hallToe=X=>X-(5.85+.35*9+.175);
+function courtRows(X){
+  return Array.from({length:11},(_,i)=>jamb+(hallToe(X)-jamb)*i/10);
+}
 function* approach(X,r,D){
-  for(let j=0;j<10;j++)yield [X+r*(5.85+.35*j),D-.13-.17*j,j<3?3.06:3.32,j<3?0xa86439:0xaba399,j];
+  for(let j=0;j<(r<0?3:10);j++)yield [X+r*(5.85+.35*j),D-.13-.17*j,j<3?3.06:3.32,j<3?0xa86439:0xaba399,j];
 }
 
 const halfFlight=3.37;
@@ -399,6 +563,10 @@ export function contacts(plan,solids,origin,cx,cz,floor,delta=0,node,ground){
   // Re-sample on the same terrain revision as the rest of the shrine.
   // Gate-local elevations, including the side returns, are relative to floor.
   const grade=(x,z,fallback)=>ground?ground(cx+x*c+z*s,cz+z*c-x*s)-floor:fallback;
+  node?.userData.fitOmote?.((x,z)=>ground?ground(cx+x,cz+z)-floor:0,
+    (x,z,w,d,yaw,lo,hi,extra)=>solids.add(box(origin.x+cx+x,origin.z+cz+z,
+      w/2,d/2,yaw,base+lo,base+hi,'smooth',{noGrip:true,...extra})),
+    origin.x+cx,origin.z+cz,base,cx,cz);
   // Fit the inherited fourteen treads to the actual lower apron each time
   // terrain streams. The GSI section rises 36.59 to 39.82 m in 30 m,
   // including the paved approach. The stairs span only its final steep part.
@@ -409,6 +577,46 @@ export function contacts(plan,solids,origin,cx,cz,floor,delta=0,node,ground){
     add((west+east)/2,0,east-west,2*halfFlight,bottom,top,{stair:true,noGrip:true});
   for(const [west,east,w] of landing)
     add((west+east)/2,0,east-west,2*w,F-seat,F,{noGrip:true,stair:true});
+  // Same row heights for triangles and walking. Match the existing
+  // threshold exactly and follow streamed terrain across the apron.
+  const xs=courtRows(X);
+  const heights=xs.map((x,i)=>i===0?F:Math.max(F,
+    ...[-halfFlight,-clear,0,clear,halfFlight].map(z=>grade(x,z,F)+.035)));
+  node?.userData.fitCourt?.(heights);
+  // Triangular interpolation follows the very same diagonal as quad().
+  const toe=hallToe(X),join=heights[heights.length-1],corners=[];
+  const level=(x,z)=>{
+    const t=Math.max(0,1-(x-toe)/(X-fenceX-toe))*Math.min(1,Math.max(0,(5.58-Math.abs(z))/(5.58-halfFlight)));
+    return t*join+(1-t)*(grade(x,z,delta)+.045);
+  };
+  for(const {a,b,u,v} of promenade(X)){
+    const A=level(a,u),B=level(a,v),C=level(b,v),D=level(b,u);
+    corners.push([A,B,C,D]);
+    add((a+b)/2,(u+v)/2,b-a,v-u,Math.min(A,B,C,D)-.16,Math.max(A,B,C,D),
+      {stair:true,noGrip:true,sampleTop(px,pz){
+        const dx=px-origin.x-cx,dz=pz-origin.z-cz;
+        const i=Math.max(0,Math.min(1,(dx*c-dz*s-a)/(b-a)));
+        const j=Math.max(0,Math.min(1,(dx*s+dz*c-u)/(v-u)));
+        return base+(i<j?A+(B-A)*j+(C-B)*i:A+(D-A)*i+(C-D)*j);
+      }});
+  }
+  node?.userData.fitPromenade?.(corners,delta);
+  for(const {x,z,w,d} of rails(X))hall(x,z,w,d,-1.122,.8675,{noGrip:true});
+  for(const k of [-1,1])hall(X-fenceX,k*1.68,.20,.20,-1,1.132,{noGrip:true});
+  // One open timber structure, not another street doorway.
+  hall(X,0,9.21,12.97,H-.174,H+.09,{noGrip:true});
+  for(const k of [-1,1]){
+    hall(X+k*4.47,0,.22,12.7,H-2.21,H,{noGrip:true});
+    hall(X,k*6.35,9.16,.22,H-2.21,H,{noGrip:true});
+  }
+  for(let i=0;i<xs.length-1;i++){
+    const a=xs[i],b=xs[i+1],h=heights[i],k=heights[i+1];
+    add((a+b)/2,0,b-a,2*halfFlight,Math.min(h,k)-seat,Math.max(h,k),
+      {noGrip:true,stair:true,sampleTop(px,pz){
+        const x=(px-origin.x-cx)*c-(pz-origin.z-cz)*s;
+        return base+h+(k-h)*Math.max(0,Math.min(1,(x-a)/(b-a)));
+      }});
+  }
   for(const side of [-1,1]){
     const foot=grade(lampX,side*lampZ,F-2.52);
     const garden=grade(bedX,side*bedZ,F-2.16);
@@ -435,7 +643,8 @@ export function contacts(plan,solids,origin,cx,cz,floor,delta=0,node,ground){
     add(-1.35,r*9.36,.27,9.83,-1,F+3.28);
     for(let j=0;j<=5;j++)add(1.35,r*(4.49+1.93*j),.23,.23,-1,F+3.28);
     add(0,r*9.36,5.3,10.28,F+2.83,F+3.28,{ridge:'z',rise:1.65});
-    add(foxX,r*foxZ,1.81,1.66,-1.5,F+1.57);
+    for(const [w,d,lo,hi] of plinth)
+      add(foxX,r*foxZ,w,d,F+1.57+lo,F+1.57+hi);
     for(const [x,y,w] of approach(X,r,D))hall(x,0,.35,w,y-1.32,y);
   }
   add(0,0,7.95,12.65,B-.33,B+.15);
@@ -445,35 +654,97 @@ export function contacts(plan,solids,origin,cx,cz,floor,delta=0,node,ground){
   for(const r of [-1,1]){
     hall(X,r*7.08,11.5,.12,D,D+.79);
     for(const t of [-1,1])hall(X+r*5.45,t*4.39,.106,5.54,D,D+.825);
+    for(const t of [-1,1])for(const z of [1.7,4.37,7.04])
+      hall(X+r*5.45,t*z,.128,.128,D+.825,D+1.005,{noGrip:true});
   }
   for(const dx of [-4.47,-1.48,1.48,4.47])for(const z of [-6.35,-3.93,-1.515,1.515,3.93,6.35])
     if(Math.abs(z)>6||Math.abs(dx)>4)hall(X+dx,z,.26,.26,D,H);
   hall(X,0,13.36,17.06,H-.45,H,{ridge:'z',rise:C-H});
 }
 
-export default {yaw:.071,
+const gateYaw=.071;
+function walkMap(ctx,cx,cz){
+  ctx.save();
+  ctx.translate(cx,cz);
+  ctx.fillStyle='#c7c0b6';
+  ctx.beginPath();
+  for(const [x,z] of omoteAxis)ctx.lineTo(x,z-4);
+  for(let i=omoteAxis.length-1;i>=0;i--){
+    const [x,z]=omoteAxis[i];ctx.lineTo(x,z+4);
+  }
+  ctx.closePath();ctx.fill();
+  // Keep the overhead beam off the walking line and retain the native
+  // torii symbol on the basemap. Only the feet occupy the ground.
+  for(const k of [-1,1]){
+    const [x,z]=atIchi(0,k*3.21);
+    ctx.fillStyle='#2c2324';ctx.fillRect(x-.55,z-.55,1.1,1.1);
+    ctx.fillStyle='#d84927';ctx.fillRect(x-.36,z-.36,.72,.72);
+  }
+  ctx.fillStyle='#69645c';
+  for(const [x,z] of stops)ctx.fillRect(x-.14,z-.14,.28,.28);
+  ctx.fillStyle='#466432';
+  for(const [x,z] of grove)ctx.fillRect(x-.25,z-.25,.5,.5);
+  ctx.rotate(-gateYaw);
+  ctx.fillStyle='#c6bca8';
+  ctx.fillRect(bank.west,-halfFlight,-jamb-bank.west,2*halfFlight);
+  ctx.fillRect(-jamb,-clear,2*jamb,2*clear);
+  ctx.fillRect(jamb,-halfFlight,hallToe(hallCenter)-jamb,2*halfFlight);
+  for(const {a,b,u,v} of promenade(hallCenter))ctx.fillRect(a,u,b-a,v-u);
+  // One public through-opening. The paired side bays, hall stairs and
+  // upper gallery are not public doors. Do not stamp an indoor plan.
+  entryMark(ctx,0,0,Math.PI/2);
+  ctx.restore();
+}
+const hallCenter=19.12;
+export default {yaw:gateYaw,walkMap,
   // Two disconnected cap outlines, projected into the reviewed site frame.
   get rings(){
     const c=Math.cos(this.yaw),s=Math.sin(this.yaw);
-    return [-1,1].map(side=>[[-.96,-.895],[.96,-.895],[.96,.895],[-.96,.895]].map(([u,v])=>{
+    const rect=(x,z,w,d)=>[[-w,-d],[w,-d],[w,d],[-w,d]].map(([a,b])=>
+      [(x+a)*c+(z+b)*s,(z+b)*c-(x+a)*s]);
+    const caps=[-1,1].map(side=>[[-.96,-.895],[.96,-.895],[.96,.895],[-.96,.895]].map(([u,v])=>{
       const x=foxX+u,z=side*foxZ+v;
       return [c*x+s*z,c*z-s*x];
     }));
+    // Both maps retain the open centre. Show the opaque gallery
+    // screens separately from the raised hall deck and fox plinths.
+    return [...caps,...omoteRings(),rect(hallCenter,0,11.35/2,14.68/2),
+      ...rails(hallCenter).map(({x,z,w,d})=>rect(x,z,w/2,d/2)),
+      ...[-1,1].flatMap(k=>[rect(0,k*3.18,2.5,3.21/2),
+        rect(-1.35,k*9.36,.135,9.83/2)])];
   },gate:{floor:.08,deck:5.2,eave:8.7,crest:12.6},
-  hall:{x:19.12,deck:.63,eave:5.56,crest:9.67}};
+  hall:{x:hallCenter,deck:.63,eave:5.56,crest:9.67}};
 
 const foxX=-6.46,foxZ=4.16;
+const plinth=[
+  [1.55,1.42,-3.10,-.525,0x747575],
+  [1.70,1.54,-.525,-.375,0xb6b3a7],
+  [1.55,1.42,-.375,-.30,0x747575],
+  [1.92,1.79,-.30,0,0xaba399]
+];
 export function foxStation(node,cx,cz,floor,yaw){
   const c=Math.cos(yaw),s=Math.sin(yaw);
   const at=(x,z)=>[cx+c*x+s*z,cz+c*z-s*x];
   const [x,z]=at(foxX,-foxZ);
   return {id:'kyoto-romon-foxes',group:node,x,z,second:at(foxX,foxZ),
-    radius:1.05,viewBase:floor,view:at(-9.73,0)};
+    radius:1.05,viewBase:floor,view:at(-9.73,0),
+    // A stationary visitor can inspect both guardians from the paved
+    // centre below the flight. Keep the two original proximity tests
+    // everywhere else, including the garden and the lantern approaches.
+    edgeAt(dx,dz){
+      const u=foxX+dx*c-dz*s,v=-foxZ+dx*s+dz*c;
+      if(u>=bank.west-2*clear&&u<=bank.west&&Math.abs(v)<=clear)return 0;
+      return Math.hypot(dx,dz)-this.radius;
+    }};
 }
 // Reuse the existing pair on its original pillars. Return the oval helper
 // for the lantern finial and vegetation in the full scene.
 export function gateFoxes({tri,quad,block},F=0,coarse=false,baseX=0){
-  const red=0xd13d20,brass=0xe9ae4d,ink=0x30292f,stone=0xaba399;
+  const red=0xd13d20,ink=0x30292f,stone=0xaba399;
+  // JR Central, 2021-11-10. The raised muzzle holds a long stem
+  // with a recurved end. Colour is a shaded rendering, not an alloy ID.
+  // https://souda-kyoto.jp/blog/ea410e000000c9rx-img/4.jpg
+  const attribute=0x645d50;
   // Paired stone guardians. The key is on the left when approaching from the west.
   // https://souda-kyoto.jp/blog/00514.html
   function oval(x,y,z,a,b,c,color,tilt=0){
@@ -487,30 +758,378 @@ export function gateFoxes({tri,quad,block},F=0,coarse=false,baseX=0){
   }
   for(const side of [-1,1]){
     const x=baseX,z=side*foxZ,y=F+1.57,gray=0x868784;
-    block(x,y-1.63,z,1.55,2.94,1.42,0x747575);
-    block(x,y-.15,z,1.92,.3,1.79,stone);
-    block(x,y-.45,z,1.7,.15,1.54,0xb6b3a7);
+    for(const [w,d,lo,hi,color] of plinth)
+      block(x,y+(lo+hi)/2,z,w,hi-lo,d,color);
     oval(x+.13,y+.61,z,.4,.79,.31,gray,.25);
     oval(x+.33,y+.34,z,.43,.39,.42,gray);
     oval(x+.66,y+.61,z,.19,.62,.16,gray,-.38);
     oval(x-.14,y+1.15,z,.34,.26,.36,red);
     oval(x-.27,y+1.48,z,.4,.37,.34,gray);
-    oval(x-.59,y+1.39,z,.31,.15,.18,stone);
+    oval(x-.59,y+1.39,z,.31,.15,.18,stone,-.13);
     oval(x-.85,y+1.4,z,.07,.055,.08,ink);
     for(const sign of [-1,1]){
-      block(x-.24,y+.46,z+sign*.16,.14,.92,.13,gray);
+      block(x-.24,y+.5,z+sign*.16,.14,.84,.13,gray);
+      oval(x-.295,y+.09,z+sign*.16,.145,.09,.085,gray);
       const a=[x-.53,y+1.64,z+sign*.14],b=[x-.19,y+1.63,z+sign*.34],
         c=[x-.11,y+2.08,z+sign*.29],d=[x-.02,y+1.66,z+sign*.08];
       tri(a,b,c,gray);tri(a,c,d,stone);tri(d,c,b,gray);
       oval(x-.535,y+1.52,z+sign*.21,.058,.038,.051,ink);
     }
-    if(side===1)oval(x-.77,y+1.24,z,.14,.14,.14,brass);
+    if(side===1)oval(x-.77,y+1.24,z,.14,.14,.14,attribute);
     else{
-      block(x-.76,y+1.27,z,.055,.062,.64,brass);
-      block(x-.76,y+1.18,z-.26,.06,.2,.085,brass);
-      oval(x-.76,y+1.26,z+.31,.065,.11,.11,brass);
+      // Continuous six-sided sweep in the frontal plane. The open
+      // curl replaces the former solid bead in world and Journal.
+      const path=[[-.36,1.13],[-.36,1.275],[.29,1.275]];
+      const n=coarse?7:16;
+      for(let i=1;i<=n;i++){
+        const a=i*1.68*Math.PI/n,r=.127-.07*i/n;
+        path.push([.29+r*Math.sin(a),1.148+r*Math.cos(a)]);
+      }
+      const ring=path.map(([v,h],i)=>{
+        const a=path[Math.max(0,i-1)],b=path[Math.min(path.length-1,i+1)];
+        const t=Math.atan2(b[1]-a[1],b[0]-a[0]);
+        return Array.from({length:6},(_,j)=>{
+          const q=j*Math.PI/3,r=.031*Math.sin(q);
+          return [x-.76+.031*Math.cos(q),y+h+r*Math.cos(t),z+v-r*Math.sin(t)];
+        });
+      });
+      for(let i=1;i<ring.length;i++)for(let j=0;j<6;j++){
+        const k=(j+1)%6,a=ring[i-1],b=ring[i];
+        quad(a[j],a[k],b[k],b[j],attribute);
+      }
+      const a=ring[0],b=ring[ring.length-1];
+      for(let j=1;j<5;j++){
+        tri(a[0],a[j+1],a[j],attribute);
+        tri(b[0],b[j],b[j+1],attribute);
+      }
     }
   }
 
   return oval;
+}
+
+
+// 表参道 • OSM contributors 105449722 and 359847609, metres east and
+// south of 34.967131,135.772653. Stop before the second torii. The public
+// road and the JR east sill retain their own surfaces and collision.
+// https://cdn.goope.jp/161153/221029084903-635c6a6f9823f.jpg
+// https://www.kanshya.com/okumuratei/okm_root01.jpg
+// Heights, pier rake, individual trees, bollards and finishes estimated.
+const omoteAxis=[[-147.47,9.74],[-71.57,5.72],[-61.2,4.81],[-34.72,2.92],[-30.44,2.45]];
+function axisZ(x){
+  for(let i=1;i<omoteAxis.length;i++){
+    const [a,b]=omoteAxis[i-1],[u,v]=omoteAxis[i];
+    if(x<=u)return b+(v-b)*(x-a)/(u-a);
+  }
+  return omoteAxis.at(-1)[1];
+}
+export function omoteHard(x,z,r=0){
+  return x>=-147.47-r&&x<=-30.44+r&&Math.abs(z-axisZ(x))<=5.06+r;
+}
+const ichi={x:-136.705,z:9.765,yaw:Math.atan2(.71,11.49)};
+const lampPair=[[-143.08,4.92],[-142.84,14.46]];
+const stops=[-3.74,-1.87,0,1.87,3.74].map(d=>[-147.12,9.74+d]);
+const grove=[-139.65,-130.2,-121,-111.8,-102.6,-93.4,-84.2,-75].flatMap((x,i)=>
+  [-1,1].map(k=>[x,axisZ(x)+k*3.95,i,k]));
+// South wall 1133052410/420. Offset northern returns 1133052413/417.
+// Breaks remain at the public branch paths, notably 626313859 and 1133052415.
+const screens=[
+  [-143.26,15.56,-70.54,11.222,2.04,true],
+  [-68.12,11.079,-63.35,10.8,2.04,false],
+  [-57.78,10.19,-36.01,9.06,1.68,false],
+  [-97.81,.51,-74.77,-.23,1.68,false],
+  [-67.46,-1.59,-48.71,-2.88,1.5,false]
+];
+// Clear timber gate in the screen at OSM 11740378091.
+// https://fushimiinari-guide.com/wp-content/uploads/IMG_7698_20210405.jpg
+const cycle={x:-69.33,z:11.15,yaw:Math.atan2(.71,11.96)};
+function cyclePost(k){
+  return [cycle.x+k*1.114*Math.cos(cycle.yaw),cycle.z-k*1.114*Math.sin(cycle.yaw)];
+}
+function atIchi(u,v){
+  const {x,z,yaw}=ichi,c=Math.cos(yaw),s=Math.sin(yaw);
+  return [x+c*u+s*v,z-s*u+c*v];
+}
+function omoteRings(){
+  const rings=[];
+  function rect(x,z,w,d,yaw=0){
+    const c=Math.cos(yaw),s=Math.sin(yaw);
+    rings.push([[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>
+      [x+(a*w*c+b*d*s)/2,z+(b*d*c-a*w*s)/2]));
+  }
+  for(const k of [-1,1])rect(...atIchi(0,k*3.21),1.06,1.06,ichi.yaw);
+  for(const k of [-1,1])rect(...cyclePost(k),.204,.235,cycle.yaw);
+  for(const [x,z] of lampPair)rect(x,z,.72,.72);
+  for(const [x,z] of grove)rect(x,z,.24,.31);
+  for(const [x,z] of stops)rect(x,z,.28,.28);
+  for(const [x,z,u,v] of screens){
+    const yaw=-Math.atan2(v-z,u-x),w=Math.hypot(u-x,v-z);
+    rect((x+u)/2,(z+v)/2,w,.25,yaw);
+    if(x===-57.78)rect((x+u)/2-.34*Math.sin(yaw),(z+v)/2-.34*Math.cos(yaw),w,.43,yaw);
+  }
+  return rings;
+}
+
+function nodeWest(west,root,positions,colors,{batch,block,quad,oval,lamp},coarse){
+  const scarlet=0xe4451e,shade=0xac301a,black=0x26252b,slate=0x514c48;
+  const collect=name=>{
+    const mesh=batch(name,positions.splice(0),colors.splice(0));
+    west.add(mesh);return mesh;
+  };
+  // Build separate rounded, inward-raking piers. The way length is the
+  // upper lintel span, not the clear distance between the column bases.
+  function drum(x,z,y0,y1,r0,r1,tint,lean=0){
+    const n=coarse?12:24;
+    const pt=(i,r,y,k)=>[x+r*Math.cos(i*2*Math.PI/n),y,z+k+r*Math.sin(i*2*Math.PI/n)];
+    for(let i=0;i<n;i++)
+      quad(pt(i,r0,y0,0),pt(i,r1,y1,lean),pt(i+1,r1,y1,lean),pt(i+1,r0,y0,0),tint);
+  }
+  for(const k of [-1,1]){
+    drum(0,k*3.21,-.45,1.29,.53,.514,black,-k*.06);
+    drum(0,k*3.15,1.29,1.345,.515,.513,0x494449);
+    drum(0,k*3.15,1.345,1.355,.513,.453,0x494449);
+    drum(0,k*3.15,1.355,7.72,.453,.403,scarlet,-k*.31);
+    drum(0,k*2.84,7.72,7.76,.404,.55,shade);
+    drum(0,k*2.84,7.76,7.98,.55,.535,scarlet);
+    for(const t of [-1,1])block(0,6.76,k*2.91+t*.535,.37,.115,.27,shade);
+  }
+  block(0,6.405,0,.314,.57,9.87,scarlet);
+  block(0,7.312,0,.261,1.244,.675,scarlet);
+  // Swept kasagi, stepped soffit and continuous charcoal cap.
+  const bow=z=>.54*(z/5.75)**4;
+  function beam(a,b,lo,hi,t,d,col){
+    const p=(z,y,x)=>[x,y+bow(z),z];
+    const l=p(a,lo,-t),r=p(a,lo,t),u=p(a,hi,-d),v=p(a,hi,d);
+    const L=p(b,lo,-t),R=p(b,lo,t),U=p(b,hi,-d),V=p(b,hi,d);
+    quad(l,L,U,u,col);quad(r,v,V,R,col);quad(l,r,R,L,col);quad(u,U,V,v,col);
+  }
+  for(const [w,h,H,t,d,color] of [[5.32,7.93,8.48,.37,.47,scarlet],[5.59,8.48,8.54,.486,.51,shade],[5.75,8.54,8.78,.524,.558,black]]){
+    for(let j=-12;j<12;j++)beam(w*j/12,w*(j+1)/12,h,H,t,d,color);
+    for(const k of [-1,1]){
+      const l=h+bow(w),u=H+bow(w),z=k*w;
+      quad([-t,l,z],[t,l,z],[d,u,z],[-d,u,z],color);
+    }
+  }
+  const gate=collect('omote-ichi-no-torii');
+  gate.rotation.y=ichi.yaw;
+  for(const k of [-1,1]){
+    block(k*1.114,1.01,0,.204,2.82,.235,0x704f34);
+    block(k*1.114,.076,0,.225,.152,.258,0x655f58);
+    block(0,2.323,k*.19,2.82,.16,.136,0x604330);
+    const eave=(x,t,y)=>[x,2.75-.34*t+y,k*t*.655];
+    quad(eave(-1.52,0,0),eave(-1.52,1,0),eave(1.52,1,0),eave(1.52,0,0),0x544d46);
+    quad(eave(-1.52,1,0),eave(-1.52,1,-.093),eave(1.52,1,-.093),eave(1.52,1,0),slate);
+    for(let j=-9;j<=9;j++){
+      const x=j*.161;
+      quad(eave(x-.029,0,.022),eave(x-.029,1,.022),eave(x+.029,1,.022),eave(x+.029,0,.022),0x76716c);
+      block(x,2.345,k*.592,.055,.086,.095,0x76563a);
+    }
+    for(const end of [-1,1]){
+      const x=end*1.52;
+      quad(eave(x,0,0),eave(x,1,0),eave(x,1,-.093),eave(x,0,-.093),slate);
+    }
+  }
+  block(0,2.765,0,3.1,.107,.13,slate);
+  const portal=collect('omote-cycle-gate');
+  portal.rotation.y=cycle.yaw;
+  const lights=lampPair.map(([x,z],i)=>{
+    const light=lamp.clone();light.name='omote-lantern-'+i;
+    light.position.set(x,0,z);west.add(light);return light;
+  });
+  // A single static colour batch. Anchor groups are transformed only on
+  // terrain revisions, never on a per-frame camera update.
+  const runs=[];
+  function save(x,z){runs.push([positions.length/3,x,z]);}
+  for(const [x,z] of stops){
+    drum(x,z,-.28,.59,.14,.135,0xa6a29a);
+    oval(x,.59,z,.135,.124,.135,0xbdb9b1);
+    save(x,z);
+  }
+  for(const [x,z,i,k] of grove){
+    const h=2.87+.27*Math.sin(i*3+k);
+    drum(x,z,-.35,h,.115,.066,0x594437,k*.14);
+    for(const j of [-1,1]){
+      oval(x+j*.28,h-.44,z+k*.14,.063,.69,.068,0x49392f,-j*.5);
+      oval(x+j*.61,h+.24,z+k*.38,1.05,1.05,.95,j===1?0x557436:0x456632);
+    }
+    oval(x,h+.93,z+k*.25,1.29,1.03,1.18,i%3?0x668341:0x517730);
+    block(x,.018,z,.85,.036,.85,0x575249);
+    save(x,z);
+  }
+  const fittings=collect('omote-stone-and-planting');
+  const original=fittings.geometry.attributes.position.array.slice();
+  const walls=[];
+  for(const [x,z,u,v,h,timber] of screens){
+    const len=Math.hypot(u-x,v-z),yaw=-Math.atan2(v-z,u-x);
+    const count=Math.ceil(len/1.56),w=len/count;
+    for(let j=0;j<count;j++){
+      const a=w*(j+.5);
+      block(a,.01,0,w,.8,.25,0x736c61);
+      block(a,(h+.41)/2,0,w,h-.41,.194,0xe5dcc6);
+      if(timber){
+        block(a,.62,0,w,1.12,.22,0x936748);
+        block(a,1.207,0,w,.054,.252,0x614730);
+        block(a-w/2+.05,.62,0,.088,1.12,.253,0x50362b);
+        if(!coarse)for(let t=1;t<=6;t++)
+          block(a+w*(t/7-.5),.62,0,.015,1.12,.23,0x654837);
+      }
+      // Short near-side stone border under the clipped planting.
+      // https://fushimiinari-guide.com/wp-content/uploads/IMG_6469_20210313.jpg
+      if(x===-57.78){
+        for(let k=0;k<3;k++){
+          const cx=a+w*(k-1)/3;
+          block(cx,.02,-.34,w/3-.009,.69,.43,[0x58595a,0x666562,0x595759][(j+k)%3]);
+          oval(cx,.50,-.34,w*.245,.195+.04*Math.sin(j+k),.213,(j+k)%2?0x6a733f:0x5b683f);
+        }
+      }
+      block(a,h+.035,0,w,.07,.365,slate);
+      block(a,h+.096,0,w,.052,.27,0x68635d);
+      if(!coarse)for(let k=0;k<5;k++)block(a+w*(k/5-.4),h+.126,0,.043,.035,.304,0x4c4944);
+    }
+    const mesh=collect('omote-plaster-return');
+    mesh.position.set(x,0,z);mesh.rotation.y=yaw;
+    walls.push({mesh,x,z,u,v,h,w,count,yaw,orig:mesh.geometry.attributes.position.array.slice()});
+  }
+  // Surveyed 8 m walk, pale dressed stone centre and darker shoulders.
+  // UV repeats are narrower across the walk, like the axial pavers. Alternate stone colours are vertex tints.
+  const rows=[];
+  for(let i=1;i<omoteAxis.length;i++){
+    const a=omoteAxis[i-1][0],b=omoteAxis[i][0],n=Math.ceil(b-a);
+    for(let j=0;j<n;j++)rows.push(a+(b-a)*j/n);
+  }
+  rows.push(omoteAxis.at(-1)[0]);
+  const bands=[-5.06,-4,-3,-2,-1,0,1,2,3,4,5.06];
+  // A one-metre stone can straddle a terrain crease. Its chord then
+  // cuts through the path just 5 mm below it. Split on the same x, z
+  // and x+z lines as roadSurface and terrain.height, keeping the UVs.
+  // Grid phase comes from district coordinates, never the floating origin.
+  const lift=.087;
+  let paving,phaseX,phaseZ,ends;
+  function layout(dx,dz){
+    const xyz=[],rgb=[],uv=[],tint=new T.Color();
+    ends=[0];
+    const point=(i,k)=>[rows[i]+dx,0,axisZ(rows[i])+bands[k]+dz,
+      rows[i]-rows[0],(bands[k]+6)*1.75];
+    function face(a,b,c,color){
+      tint.set(color);
+      for(const p of [a,b,c]){
+        xyz.push(p[0]-dx,0,p[2]-dz);
+        uv.push(p[3],p[4]);
+        rgb.push(tint.r,tint.g,tint.b);
+      }
+    }
+    const flat=()=>0;
+    for(let i=0;i<rows.length-1;i++){
+      for(let k=0;k<bands.length-1;k++){
+        const edge=k===0||k===bands.length-2;
+        const color=edge?0x898580:[0xbdb9b0,0xc4bfb6,0xb8b4ac,0xcac6bd][(i*17+k*k+3*k)%4];
+        pave([point(i,k),point(i,k+1),point(i+1,k+1),point(i+1,k)],0,color,flat,face);
+      }
+      ends.push(xyz.length/3);
+    }
+    if(!paving){
+      paving=batch('omote-flagstones',xyz,rgb);
+      west.add(paving);
+      paving.material=paving.material.clone();
+      paving.material.map=map;
+      paving.castShadow=false;
+    }else{
+      // Retire the old buffers on a grid change without retiring the texture.
+      paving.geometry.removeEventListener('dispose',release);
+      paving.geometry.dispose();
+      const g=paving.geometry=new T.BufferGeometry();
+      g.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
+      g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
+    }
+    paving.geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+    paving.geometry.addEventListener('dispose',release);
+    phaseX=dx;phaseZ=dz;
+  }
+  const size=96,pixels=new Uint8Array(size*size*4);
+  for(let i=0;i<size;i++)for(let j=0;j<size;j++){
+    const p=(i*size+j)*4,t=i===0||j===0?159:233+((i*193+j*71+i*j*43)%23);
+    pixels.set([t,t,t,255],p);
+  }
+  const map=new T.DataTexture(pixels,size,size);
+  map.wrapS=map.wrapT=T.RepeatWrapping;map.generateMipmaps=true;
+  map.magFilter=T.LinearFilter;map.minFilter=T.LinearMipmapLinearFilter;
+  map.needsUpdate=true;
+  function release(){map.dispose()}
+  function refresh(mesh){
+    const g=mesh.geometry;
+    g.attributes.position.needsUpdate=true;
+    g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();
+  }
+  root.userData.fitOmote=(sample,hit,ox,oz,base,cx,cz)=>{
+    const dx=cx%10,dz=cz%10;
+    if(!paving||dx!==phaseX||dz!==phaseZ)layout(dx,dz);
+    const grade=(x,z)=>sample(x,z)+lift;
+    const p=paving.geometry.attributes.position;
+    for(let n=0;n<rows.length-1;n++){
+      const l=rows[n],r=rows[n+1],left=axisZ(l),right=axisZ(r);
+      let lo=Infinity,hi=-Infinity;
+      for(let j=ends[n];j<ends[n+1];j++){
+        const y=grade(p.getX(j),p.getZ(j));
+        p.setY(j,y);
+        lo=Math.min(lo,y);hi=Math.max(hi,y);
+      }
+      // One smooth contact per course as before. Use the very same
+      // terrain plane at the foot, including the new crease vertices.
+      hit((l+r)/2,(left+right)/2,r-l,10.12+Math.abs(right-left),0,
+        lo-.18,hi,{stair:true,sampleTop(x,z){
+          const u=Math.max(l,Math.min(r,x-ox)),v=left+(right-left)*(u-l)/(r-l);
+          return base+grade(u,Math.max(v-5.06,Math.min(v+5.06,z-oz)));
+        }});
+    }
+    refresh(paving);
+    const y=Math.max(...[-1,1].map(k=>grade(...atIchi(0,k*3.21))));
+    gate.position.set(ichi.x,y,ichi.z);
+    for(const k of [-1,1]){
+      for(const [z,r,lo,hi] of [[3.18,.55,-.45,1.355],[3.07,.54,1.355,4.5],[2.91,.54,4.5,7.98]]){
+        const [x,v]=atIchi(0,k*z);
+        hit(x,v,2*r,2*r,ichi.yaw,y+lo,y+hi);
+      }
+    }
+    hit(ichi.x,ichi.z,.314,9.87,ichi.yaw,y+6.12,y+6.69);
+    hit(ichi.x,ichi.z,.261,.675,ichi.yaw,y+6.69,y+7.934);
+    for(let j=-6;j<6;j++){
+      const z=(j+.5)*11.5/12,[x,v]=atIchi(0,z);
+      hit(x,v,1.116,11.5/12,ichi.yaw,y+7.93+bow(z),y+8.78+bow(z));
+    }
+    const landing=Math.max(...[-1,0,1].map(k=>sample(...cyclePost(k))));
+    portal.position.set(cycle.x,landing,cycle.z);
+    for(const k of [-1,1])hit(...cyclePost(k),.225,.258,cycle.yaw,landing-.4,landing+2.42);
+    hit(cycle.x,cycle.z,3.04,1.31,cycle.yaw,landing+2.243,landing+2.818);
+    lights.forEach((light,i)=>{
+      const [x,z]=lampPair[i],h=grade(x,z);
+      light.position.y=h;
+      for(const [r,a,b] of [[.72,-.39,.15],[.55,.15,.38],[.225,.38,1.83],[.77,1.83,2.927],[1.54,2.927,3.64]])
+        hit(x,z,r,r,0,h+a,h+b);
+    });
+    const attr=fittings.geometry.attributes.position;
+    let from=0;
+    runs.forEach(([end,x,z],i)=>{
+      const h=grade(x,z);
+      for(;from<end;from++)attr.setY(from,original[3*from+1]+h);
+      if(i<stops.length)hit(x,z,.28,.28,0,h-.28,h+.714);
+      else hit(x,z,.24,.31,0,h-.35,h+2.61);
+    });
+    refresh(fittings);
+    for(const {mesh,x,z,u,v,h,w,count,yaw,orig} of walls){
+      const a=mesh.geometry.attributes.position;
+      const grades=Array.from({length:count+1},(_,j)=>sample(x+(u-x)*j/count,z+(v-z)*j/count));
+      for(let i=0;i<a.count;i++){
+        const t=Math.max(0,Math.min(count,a.getX(i)/w)),j=Math.min(count-1,Math.floor(t));
+        a.setY(i,orig[3*i+1]+grades[j]+(grades[j+1]-grades[j])*(t-j));
+      }
+      refresh(mesh);
+      for(let j=0;j<count;j++){
+        const t=(j+.5)/count;
+        if(x===-57.78)hit(x+(u-x)*t-.34*Math.sin(yaw),z+(v-z)*t-.34*Math.cos(yaw),
+          w,.43,yaw,Math.min(grades[j],grades[j+1])-.325,Math.max(grades[j],grades[j+1])+.72);
+        hit(x+(u-x)*t,z+(v-z)*t,w,.25,yaw,Math.min(grades[j],grades[j+1])-.39,
+          Math.max(grades[j],grades[j+1])+h+.144);
+      }
+    }
+  };
 }

@@ -64,6 +64,7 @@ export async function walkGallery(site,origin,threshold,door,yaw,signal,entry,as
   const nmnh=site.gallery==='deep-time'&&galleryPlans.find(f=>f.building===site.gallery&&f.id==='1');
   const sill=nmnh&&nmnh.rooms.find(p=>p.kind==='passage'&&p.z===0);
   const ice=nmnh&&nmnh.rooms.find(p=>p.id==='nmnh-ice');
+  const oceanRoom=nmnh&&nmnh.rooms.find(p=>p.id==='nmnh-ocean');
   let bio,mallRoute,west;
   function dispose(){
     bio?.lifts.dispose();
@@ -120,7 +121,8 @@ export async function walkGallery(site,origin,threshold,door,yaw,signal,entry,as
       }
     }else if(inMoore){
       barrier((h-mooreLift.face)/2,-rear,h+mooreLift.face,.13);
-    }else barrier(0,-rear,2*h,.13);
+    }else if(!oceanRoom)barrier(0,-rear,2*h,.13);
+    // NMNH's split rear wall and contacts are built by fossilHall.
     barrier(x,r+.08,w*2,.18,0,2.76,ceiling);
     barrier(0,(r-rear)/2,2*h,r+rear,0,ceiling-.08,ceiling+.12);
     slab(0xf3edda,x,drop+soffit,r+lead/2,2.4,.12,lead);
@@ -191,6 +193,9 @@ export async function walkGallery(site,origin,threshold,door,yaw,signal,entry,as
     }
   }
   // The indoor solver queries this store alone at the Mall sill.
+  // The room replaces outdoor collision at the sill. Keep the same
+  // moving records in its spatial index throughout entry and return.
+  if(inMoore&&entry?.miningContacts)for(const q of entry.miningContacts)store.add(q);
   if(nmnh&&entry?.mallContacts)for(const contact of entry.mallContacts)store.add(contact);
   const seats=[];
   let windows;
@@ -320,13 +325,15 @@ export async function walkGallery(site,origin,threshold,door,yaw,signal,entry,as
   const roomName=(u,v,y)=>(berkeley&&courtRoom(v,-u))||levelAt(u,y,v).rooms.find(p=>p.name&&v>=p.x&&v<=p.x+p.w&&-u>=p.z&&-u<=p.z+p.d)?.name||site.name;
   return {group,store,seats,update,artView,drop:inMoore?mining.interval:drop,windows,floor:threshold,
     get openAir(){return openAir},
+    ...(inMoore?{sweepEntry:true,solids:createSolids([store])}:{}),
     ...(berkeley?{sweepEntry:true,exitLanding,solids:createSolids([store]),
       supportedWalk:(u,v,y)=>bio.contains(v,-u)&&bio.supported(v,-u,y-Y),
       extendsRoom:(u,v)=>courtContains(v,-u)||bio.contains(v,-u)}:{}),
     // Retain the irregular footprint. Only extend beyond the north
     // wall inside the new gallery, including its perimeter solids.
-    ...(ice?{extendsRoom:(u,v)=>v>=ice.x-.1&&v<=ice.x+ice.w+.1&&
-      -u>=ice.z-.1&&-u<=ice.z+ice.d+.1}:{}),
+    ...(ice?{extendsRoom:(u,v)=>(v>=ice.x-.1&&v<=ice.x+ice.w+.1&&
+      -u>=ice.z-.1&&-u<=ice.z+ice.d+.1)||!!(oceanRoom&&v>=oceanRoom.x-.1&&
+      v<=oceanRoom.x+oceanRoom.w+.1&&-u>=oceanRoom.z-.1&&-u<=oceanRoom.z+oceanRoom.d+.1)}:{}),
     roomName:plans.length?roomName:undefined,
     mapAt:plans.length?(u,v,y)=>({name:site.name,room:roomName(u,v,y),id:levelAt(u,y,v).id,plans,x:v,z:-u,localizePlan,obstacles,
       circulation:mallRoute??bio?.circulation,liftStops:west?.stops??bio?.lifts.stops,

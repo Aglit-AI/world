@@ -471,12 +471,14 @@ export const straitsArt={
     material:"White granite and bronze",type:"memorial",place:"Esplanade Park, Singapore",
     tags:["laurel","wreath","war memorial"],credits:[{"id":"denis-santry","name":"Denis Santry","aliases":[],"creator":true,"role":"architect","source":"https://www.roots.gov.sg/places/places-landing/places/national-monuments/esplanade-park-memorials"}],
     source:"https://www.roots.gov.sg/places/places-landing/places/national-monuments/esplanade-park-memorials",
-    width:11.0,estimatedHeight:18.0,
-    survey:"Model envelope 11 x 18 m published approximate height. Coordinate, bearing and approach approximate.",
+    width:24.24,estimatedHeight:18.0,
+    survey:"Step envelope from the mapped court opening. Rise, monumental details and bearing estimated.",
     hint:"Count the five stone steps on the Padang side of Esplanade Park.",
     fact:"Denis Santry marked the five years of the First World War on successive steps. A crown inside a laurel wreath sits far above them on the stone sarcophagus.",
-    center:[1.29028,103.853694],view:[1.290497,103.853478],pitch:-.22,
-    radius:5.94,clearance:0,pose:[[-24.041631,10.44,-24.041631],[0,5.22,0],50]
+    center:[1.29028314,103.85381598],view:[1.290497,103.853478],pitch:-.22,
+    radius:5.94,clearance:0,pose:[[-24.041631,10.44,-24.041631],[0,5.22,0],50],
+    buildingFootprint:[24.24,14.4,-2.0032041024],
+    inspectionFootprint:[24.24,14.4,-2.0032041024]
   },
   // 5 x 4.2 m 3.5 m pagoda plus platform
   'straits-bo-seng':{

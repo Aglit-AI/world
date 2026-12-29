@@ -4,6 +4,7 @@
 // OpenStreetMap contributors ODbL, OFM 20261220 14/14371/6491.
 // East public concourse only. The gates separate the paid network.
 // Do not claim the platforms, footbridges or the west entrance.
+import {omoteHard} from '../reviewed/fushimi.js'
 import {handmade} from '../handmade.js'
 import {bindVisitSlab} from '../terrain.js'
 import {G} from '../../core.js'
@@ -14,6 +15,8 @@ const ink='#263039',blue='#126197',gold='#e9b64a'
 export function apply(data,frame,key,i,j){
   if(i!==14371||j!==6491)return
   const [a,b]=frame.position(34.96711483,135.77232414)
+  const [gx,gz]=frame.position(34.967131,135.772653)
+  const clear=(x,z,r)=>omoteHard(x-gx,z-gz,r)
   const hosts=new Set()
   for(const cell of data.cells.values())for(const h of cell.houses){
     if(h.rim?.length!==1||h.rim[0].length!==8)continue
@@ -30,10 +33,10 @@ export function apply(data,frame,key,i,j){
     shape:'flat',pitched:false,unknown:false,colour:cream,tile:slate})
   if(data.mask){
     const old=data.mask.paving
-    data.mask.paving=(x,z,p)=>art.paved(x,z,p)||!!old?.(x,z,p)
+    data.mask.paving=(x,z,p)=>clear(x,z)||art.paved(x,z,p)||!!old?.(x,z,p)
   }
   const trees=data.treeFits
-  if(trees)data.treeFits=(x,z,p)=>!art.paved(x,z,p)&&trees(x,z,p)
+  if(trees)data.treeFits=(x,z,p)=>!clear(x,z,p)&&!art.paved(x,z,p)&&trees(x,z,p)
 }
 
 function east(X,Z){

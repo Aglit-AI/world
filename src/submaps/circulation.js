@@ -5,7 +5,7 @@
 // Keep passage geometry and names of actual destinations, e.g. Reference Hall.
 export function isGenericHall(p){
   if(p.landmark===true)return false;
-  const name=(p.name||'').trim();
+  const name=typeof p.name==='string'?p.name.trim():Number.isFinite(p.name)?String(p.name):'';
   if(!name)return ['passage','hallway','corridor'].includes(p.kind);
   return /^(?:(?:main|central|side|upper|lower|north|south|east|west|public|entry|long|connecting|ground floor|[FB]\d+)\s+)*(?:hallway|hall|corridor|passage|passageway)(?:\s+\d+)?$/i.test(name)
     || (p.kind==='passage'&&/^(?:east\s*↔\s*west|north\s*↔\s*south)$/i.test(name));
@@ -35,8 +35,10 @@ export function floorDetails(f){
   const footprints=f.footprints||[];
   const generated=f.mapOrigin==='generated-collision';
   const partitions=generated&&footprints.some(p=>p.kind==='partition');
-  // Only an explicitly banded floor can paint the outline below its fill.
-  const underlay=generated&&!partitions&&(f.building==='mounted-visit'||f.hallBands===true)
+  // Explicitly continuous halls draw their real partitions over the joined fill.
+  const bands=generated&&!partitions&&(f.building==='mounted-visit'||f.hallBands===true);
+  const continuous=f.continuousHall===true&&!generated&&f.rooms.every(r=>!r.visitRings);
+  const underlay=(bands||continuous)
     &&f.rooms.length>1&&f.rooms.every(r=>r.kind==='hall'&&!r.planOnly);
   const result={features,connectors,furniture,traced:partitions||underlay,underlay};cache.set(f,result);return result;
 }

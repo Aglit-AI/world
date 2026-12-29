@@ -24,8 +24,59 @@ export function registerCampusArt(group,id,points){
   });
 }
 export const artworks={
+  'seoul-geunjeongjeon-dapdo':{
+    name:'Phoenix Relief at Geunjeongjeon',place:'Gyeongbokgung Palace, Seoul',type:'relief',
+    material:'Carved stone',credits:[],
+    mapAliases:['근정전 답도','경복궁 근정전 봉황','Geunjeongjeon Dapdo'],
+    tags:['Joseon','Seoul','Gyeongbokgung','bonghwang','phoenix','서울','봉황'],
+    hint:'Stand in the courtyard facing the center of the lower stairs.',
+    fact:'Follow the sweep of a wing around the scalloped border. Two phoenixes turn among clouds on the dapdo, the carved stone path between the stairs. At the palace, their appearance expressed the hope that the king would govern wisely.',
+    source:'https://kh.or.kr/brd/board/741/L/menu/740?bbIdx=111410&brdType=R&searchField=&searchText=&thisPage=1',
+    pose:[[-.05,2.22,1.28],[0,.601,0],49]
+  },
+  'pyongyang-liberation-tower':{
+    name:'Liberation Tower',place:'Moran Hill, Pyongyang',type:'monument',
+    material:'Granite',
+    mapAliases:['해방탑','Haebangtap','Monument to the Soviet Army'],
+    tags:['Moranbong','Pyongyang','평양','Korea','memorial'],credits:[],
+    hint:'Look up from the south side of the terrace.',
+    fact:'The red star crowns a memorial to Soviet soldiers who died in the fighting against Japan in 1945. The monument stands on Moran Hill.',
+    source:'https://koryogroup.com/travel-guide/liberation-tower-north-korea-travel-guide',
+    pose:[[-5,3.2,43],[0,19,0],51]
+  },
+  'pyongyang-chollima':{
+    name:'Chollima Statue',place:'Mansu Hill, Pyongyang',type:'sculpture',
+    year:1961,yearEvent:'unveiling',material:'Bronze and granite',
+    mapAliases:['천리마동상','Chollima Monument'],
+    tags:['Mansudae','Mansu Hill','Pyongyang','평양','winged horse','천리마'],
+    credits:[credit('mansudae-art-studio','studio','https://koryogroup.com/travel-guide/north-korea-guide-chollima-statue')],
+    hint:'Look up from the broad path southeast of the monument.',
+    fact:'Two riders travel on the winged horse. One holds a letter aloft and the other carries a sheaf of rice. The bronze group stands 14 metres tall above the granite pedestal.',
+    source:'https://koryogroup.com/travel-guide/north-korea-guide-chollima-statue',
+    pose:[[34,4,69],[0,28,0],48]
+  },
+  'pyongyang-mansudae':{
+    name:'Mansudae Grand Monument',place:'Mansu Hill, Pyongyang',type:'monument',
+    mapAliases:['만수대대기념비','Mansu Hill Grand Monument'],
+    tags:['Mansu Hill','Pyongyang','평양','만수대','Korean Revolution Museum','Mount Paektu'],
+    material:'Bronze',credits:[],
+    hint:'Stand on the open approach in front of the pair.',
+    fact:'The mountain scene behind the two statues depicts Mount Paektu. When taking a photograph, stand in front and include both figures in full, from head to foot.',
+    source:'https://www.uritours.com/sights/mansudae-grand-monument/',
+    pose:[[68,4,17],[-1.8,17,1.4],38]
+  },
   // JR Central documents the two objects as seen facing the gate.
   // https://souda-kyoto.jp/blog/00514.html
+  'taihedian-sundial':{
+    name:'Equatorial sundial at the Hall of Supreme Harmony',type:'sundial',
+    place:'Palace Museum, Beijing',material:'Carved stone and metal',credits:[],
+    tags:['Taihedian','Forbidden City','Beijing','gnomon','equatorial dial','日晷','太和殿'],
+    mapAliases:['太和殿日晷','赤道式日晷','Taihe Dian sundial'],
+    hint:'Climb the eastern flight and turn right on the upper terrace.',
+    fact:'Look beneath the tilted disc. The lines continue on its underside. Between the autumn and spring equinoxes, sunlight falls on that lower face. The pin points along Earth’s axis, so the same instrument tells time through both halves of the year.',
+    source:'https://www.dpm.org.cn/gears/talk/206593.html',
+    pose:[[-2.45,2.24,3.75],[0,1.74,0],51],status:'draft',trainingEligible:false
+  },
   'kyoto-romon-foxes':{
     name:'Foxes of the Rōmon Gate',place:'Fushimi Inari Taisha, Kyoto',type:'sculpture',
     secondCenter:[34.96708961,135.77258560],
@@ -94,6 +145,15 @@ export const artworks={
     hint:'Walk to the garden at the east end of Pierpoint Lane.',
     fact:'FUTUREFORMS gave this garden pavilion three legs that coil toward the sky. Outside, the steel folds like origami. Step under the canopy and the folds give way to color.',
     source:'https://www.futureforms.us/orbital'
+  },
+  'ucla-powell-owl':{
+    name:'Owl of Wisdom',place:'Powell Library · UCLA',type:'architectural relief',material:'Carved stone',
+    tags:['Los Angeles','Westwood','Dickson Plaza','UCLA','Powell Library','owl','tympanum','God of Light','God of Learning'],
+    credits:[],hint:'Face Powell Library from the court and look above the north doors.',
+    fact:'Follow the two kneeling figures’ hands toward the owl. One offers a lamp and the other a book. UCLA’s architectural guide calls them the gods of Light and Learning. Above the owl, a little sun rises inside an arch that echoes the doorway around you.',
+    source:'https://static.library.ucla.edu/craftassetsprod/documents/PowellArchitecture.pdf#page=2',
+    pose:[[0,2.32,-5.15],[0,5.88,0],41],radius:1.54,clearance:0,
+    inspectionFootprint:[3.08,.2,0],status:'draft',trainingEligible:false
   },
   'stanford-memorial-mosaic':{
     name:'Memorial Church mosaic',artist:'Salviati & Co.',place:'Main Quad, Stanford',type:'mosaic',
@@ -181,7 +241,8 @@ export function artGuide(origin,frame,roads,seals,ground){
     const deck=q.group?.userData.graingerWalk?.(p.x-origin.x,p.z-origin.z);
     return deck!=null&&p.y-origin.y<deck-.35;
   }
-  let foxStation,seen=-1,points=[],version=-1,home,last=-Infinity,selected;
+  let dialStation;
+  let hillStations,dapdoStation,foxStation,seen=-1,points=[],version=-1,home,last=-Infinity,selected;
   const item={kind:'artwork',prompt:'Examine',enabled:false,auto:false,radius:1,use(){
     if(!selected||(selected.group&&(!selected.group.visible||!selected.group.parent?.visible))||!item.enabled||G.mode!=='play'||G.uiHold||G.dialogue.active)return false;
     if(belowGrainger(selected)){hide();return false}
@@ -211,7 +272,7 @@ export function artGuide(origin,frame,roads,seals,ground){
     return true;
   }};
   function refresh(){
-    if(version===(roads.artGeneration??roads.generation)&&home===frame.home&&seen===campusRevision&&foxStation===frame.romonFoxes)return;
+    if(dialStation===frame.taiheDial&&hillStations===frame.mansuArt&&version===(roads.artGeneration??roads.generation)&&home===frame.home&&seen===campusRevision&&foxStation===frame.romonFoxes&&dapdoStation===frame.seoulDapdo)return;
     seen=campusRevision;
     version=roads.artGeneration??roads.generation;home=frame.home;
     // A long wall may occupy several streamed cells. The journal,
@@ -224,6 +285,14 @@ export function artGuide(origin,frame,roads,seals,ground){
       }
       return q.work||artworks[q.id];
     });
+    hillStations=frame.mansuArt;
+    for(const station of hillStations||[]){
+      if(artworks[station.id])points.push({...station,...handmade});
+    }
+    dialStation=frame.taiheDial;
+    if(dialStation)points.push({...dialStation,...handmade,terraceDial:true});
+    dapdoStation=frame.seoulDapdo;
+    if(dapdoStation&&artworks[dapdoStation.id])points.push({...dapdoStation,...handmade});
     foxStation=frame.romonFoxes;
     if(foxStation&&artworks[foxStation.id])points.push({...foxStation,...handmade});
     if(home)for(const group of campusArt.values())for(const point of group){
@@ -251,14 +320,17 @@ export function artGuide(origin,frame,roads,seals,ground){
     const now=performance.now();
     // Clear a previous upper selection even between proximity scans.
     if(belowGrainger(selected))hide();
-    if(now-last<150&&version===(roads.artGeneration??roads.generation)&&home===frame.home&&seen===campusRevision&&foxStation===frame.romonFoxes)return;
+    if(dialStation===frame.taiheDial&&now-last<150&&version===(roads.artGeneration??roads.generation)&&home===frame.home&&seen===campusRevision&&foxStation===frame.romonFoxes&&dapdoStation===frame.seoulDapdo)return;
     last=now;refresh();
     // An exhibit belongs to the currently mounted room. Its anchor is
     // for inspection and the Journal, never a second outdoor arrival.
     let best=exhibit,dist=Infinity;
     if(!exhibit)for(const q of points){
+      if(q.terraceDial&&(Math.abs(p.pos.y-origin.y-q.viewBase)>.65||Math.hypot(x-q.x,z-q.z)>4))continue;
       if(indoorArt&&q.id!==indoorArt)continue;
       if(belowGrainger(q))continue;
+      if(q.id==='seoul-geunjeongjeon-dapdo'&&
+         (Math.abs(p.pos.y-origin.y-q.viewBase)>.32||Math.hypot(x-q.x,z-q.z)>3.35))continue;
       if(q.id==='berkeley-monmouth'){
         // Keep the Glade map destination. Load the mural on approach,
         // but reserve Examine for visitors near its wall in Heyns.
@@ -296,7 +368,7 @@ export function artGuide(origin,frame,roads,seals,ground){
       if(seat&&Math.hypot(p.pos.x-seat.x,p.pos.z-seat.z)<1.65&&
          Math.hypot(x-best.view[0],z-best.view[1])>1){hide();return}
     }
-    const surface=origin.y+ground(best.x,best.z);
+    const surface=origin.y+(best.terraceDial?best.viewBase:ground(best.x,best.z));
     const y=exhibit||best.id==='berkeley-monmouth'?p.pos.y:best.wall&&p.pos.y>=surface-1&&p.pos.y<surface+20?p.pos.y:surface;
     if(!Number.isFinite(y)){hide();return}
     selected=best;

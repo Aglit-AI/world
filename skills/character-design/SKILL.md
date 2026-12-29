@@ -5,6 +5,8 @@ description: How to design and build characters for World (heroes, villagers, th
 
 # Character design
 
+**Always use World’s character system for every person.** This includes cyclists, scooter and motorcycle riders, drivers, passengers, pedestrians, staff and background crowds at every distance. Use the shared character rig, face, wardrobe and animation pipeline in `src/anime/` and `src/player.js`. Follow the character-design skill. Never bake a person into vehicle or scenery geometry, assemble a blocky or Minecraft-style figure, or substitute a mannequin, sprite or custom low-detail human, even temporarily. For performance, use the character system’s own detail levels, pool characters or show fewer people. Attach people to the actual moving seat or saddle and check hands, feet, posture and window visibility in play.
+
 The bar: put the new character beside Sorrel and Niv. If a player could tell that somebody else made it, it is not done.
 
 ## What went wrong once

@@ -14,8 +14,8 @@
 // Shared shell includes Peet's. The open court is a concave exterior, not
 // a second roof. Entry centers scaled from 31.54 m frontage. No measured
 // lobby sheet found. Counter fit, door travel, courtyard rise, lighting,
-// sightlines and furniture estimated. Original graphic panels. No admission
-// to auditorium, upper lobby, Michael's Second Act or staff rooms.
+// sightlines and furniture estimated. Original graphic panels.
+// Partial public routes only. No Michael's Second Act or staff rooms.
 // Peet's (1980), Osher Lobby, court-facing portion only. Venue guide
 // 2024–25 pp 8–10: wood, benches, white cafe tables, displays, glass,
 // concessions and access from the shared stepped court. Published photo
@@ -23,7 +23,7 @@
 // https://www.berkeleyrep.org/cms_files/File/berkeley-rep-facility-use.pdf#page=9
 // https://radiantbrands.com/our-work/berkeley-repertory-theatre/
 // Estimated bay, slider motion and interior fit. No inferred routes
-// around the auditorium, into the house or to unlocated restrooms.
+// around the auditorium or to unlocated restrooms.
 import {handmade} from '../handmade.js'
 import {G} from '../../core.js'
 import {addBench} from '../../benches.js'
@@ -85,8 +85,8 @@ export function apply(data,frame,key,i,j){
 function theatre(world,local,angle,front,side,courtEdge,rings){
   const [dx,dz]=world(0,0),door={id:id+'-main',primary:true,normal:angle,x:dx,z:dz,length:1.8}
   const rooms=[],features=[],doors=[],windows=[],footprints=[],fixed=[]
-  const plan={building:id,id:'1',floorLabel:'1',y:0,estimated:true,partial:true,revision:3,
-    source,rooms,features,doors,windows,footprints,obstacles:fixed,furniture:[]}
+  const plan={building:id,id:'1',floorLabel:'1',y:0,estimated:true,partial:true,revision:7,
+    source,rooms,features,doors,glazingLines:windows,footprints,obstacles:fixed,furniture:[]}
   const plans=[plan],pieces=[],panes=[],blocks=[],leaves=[],lights=[],seats=[]
   const room=(key,title,a,b,u,v)=>rooms.push({id:key,name:title,x:a,z:-v,w:b-a,d:v-u,kind:'hall'})
   room('west','Lower lobby',-6,face,0,6.2)
@@ -94,6 +94,25 @@ function theatre(world,local,angle,front,side,courtEdge,rings){
   room('court','Narsai M. David Courtyard',face,stage,0,back)
   room('terrace','Upper terrace',stage,end,5.1,back)
   room('osher',peets,end,osher,5.1,back)
+  // Peet's Door One and Row A. BRT 2026–27 access chart p1 and
+  // facility use pp8–9. The wrap and the chart's world transform are
+  // fitted to the host void east of the counter, not survey dimensions.
+  // https://www.berkeleyrep.org/cms_files/File/seatingcharts.pdf
+  const houseEnd=42.75,houseFront=18.8,turn=8.1,one=40.4,rowA=16.48
+  const houseMid=(osher+houseEnd)/2,houseW=houseEnd-osher
+  const houseName='Peet’s Theatre',chairs=[]
+  room('wrap','Osher Lobby · Door One',osher,houseEnd,5.1,turn)
+  room('audience','Row A · 14–21',osher,houseEnd,turn,houseFront)
+  // Roda only. ELS Berkeley-Rep-Site-Plan-2x3, BRT 26/27 chart p2,
+  // venue guide pp4–7. North stage, east entry, level cross aisle.
+  // Section pitches and registration to the existing gallery are fitted.
+  const west=-20.4,east=3.5,axis=(west+east)/2,span=east-west
+  const cross=13.22,lip=24.12,tailR=36.65,gridR=10.42
+  const landing=15.55,tread=.94,drop=.15,rowH=14.26
+  const orchestraSeats=[],houseLights=[]
+  room('roda-one','Door One',east,5.8,cross-1.07,cross+1.07)
+  room('orchestra','Roda · Orchestra',west,east,6.2,lip)
+  const rakeY=d=>-drop*Math.max(0,Math.min(8,1+Math.floor((d-landing)/tread)))
   const locate=(x,z)=>rooms.find(r=>x>=r.x&&x<=r.x+r.w+.00001&&z>=r.z&&z<=r.z+r.d+.00001)
   function add(x,d,y,w,h,t,color,hit=false){
     const p={x,z:-d,y,w,h,t,color}
@@ -105,12 +124,37 @@ function theatre(world,local,angle,front,side,courtEdge,rings){
   const slab=(a,b,u,v,h,color)=>add((a+b)/2,(u+v)/2,h-.14,b-a,.28,v-u,color)
   slab(-6,face,0,6.2,0,'#ae9582')
   slab(5.8,face,6.2,back,0,'#aa907d')
-  slab(face,stage,0,back,0,tile)
+  // Court slab shares the surveyed outline with paving() below.
   slab(stage+1.28,end,5.1,divide,lift,brick)
   slab(stage+run,end,divide,back,lift,brick)
-  wall(-6,3.1,.2,6.2,4.4,brick)
+  // BRT venue guide pp4,6–7, ELS plan, seating chart p2.
+  // Use the top of the existing ceiling. Rise and run are fitted.
+  const up=4.58,runW=9.3,steps=26,pitchW=runW/steps,landW=-6-runW
+  const riseAt=x=>up*Math.min(steps,Math.max(0,Math.floor((-6-x)/pitchW)+1))/steps
+  const over={building:id,id:'2',floorLabel:'2',y:up,estimated:true,partial:true,revision:7,
+    source:'https://www.berkeleyrep.org/cms_files/File/seatingcharts.pdf#page=2',
+    rooms:[],features:[],doors:[],glazingLines:[],footprints:[],obstacles:[],furniture:[]}
+  plans.push(over)
+  const topRoom=(id,name,a,b,u,v)=>over.rooms.push({id,name,x:a,z:-v,w:b-a,d:v-u,kind:'hall'})
+  const stairs=(x,z)=>x>=landW&&x< -6&&z<=0&&z>=-2.7
+  room('flight','Addison stair',landW,-6,0,2.7)
+  topRoom('foyer','Upper lobby',west,face,0,6.2)
+  for(const f of plans)f.features.push({id:'addison-stair',connectionId:'addison-stair',
+    kind:'stairs',name:'Addison stair',x:f===plan?-6.67:-14.68,z:-1.35,to:[f===plan?'2':'1']})
+  wall(-6,4.45,.2,3.5,4.34,brick)
+  wall((landW-6)/2,2.7,runW,.16,up,'#633e35')
+  const decks=[]
+  function surface(a,b,u,v,y,color,h=.26){
+    const x=(a+b)/2,d=(u+v)/2
+    add(x,d,y-h/2,b-a,h,v-u,color)
+    decks.push({x,z:-d,w:b-a,t:v-u,y:y-h/2,h})
+  }
   wall(-.1,6.2,11.8,.24,4.4,'#61342c')
-  wall(5.8,10.5,.23,8.6,4.4,purple)
+  // Real break in the gallery wall, through to the side of the house.
+  wall(5.8,(6.2+cross-1)/2,.23,cross-1-6.2,4.4,purple)
+  wall(5.8,(back+cross+1)/2,.23,back-cross-1,4.4,purple)
+  add(5.8,cross,3.68,.23,1.44,2,purple,true)
+  doors.push([5.8,-cross,0,2])
   wall(8.1,back,4.6,.22,4.4,brick)
   add(2.2,3.1,4.46,16.4,.24,6.2,iron,true)
   add(8.1,10.5,4.46,4.6,.24,8.6,iron,true)
@@ -119,6 +163,9 @@ function theatre(world,local,angle,front,side,courtEdge,rings){
   function pair(x,d,across,track,rise=0){
     const z=-d
     doors.push([x,z,across?0:1.8,across?1.8:0])
+    // The two theatre sills open onto the uncovered court. Keep all
+    // threshold marks independent of destination icons on this one plan.
+    doors[doors.length-1].outdoors=true
     for(const k of signs){
       const cx=x-(across?track:0),cz=z-(across?0:track)
       leaves.push({cx,cz,across,rise,k,x:cx+(across?0:stop(k,0)),z:cz+(across?stop(k,0):0),
@@ -140,12 +187,12 @@ function theatre(world,local,angle,front,side,courtEdge,rings){
     add(x,0,3.15,1.8,.89,.044,glass)
     add(x,0,2.73,1.86,.12,.25,iron)
   })
-  // Court side door is internal to the visit.
+  // Roda to open court, on the same visitor plan.
   pair(face,3.1,true,.22)
   for(const [u,v] of [[0,2.2],[4,back]]){
     const d=(u+v)/2
     add(face,d,1.96,.06,3.92,v-u,glass,true)
-    windows.push([face,-d,0,v-u])
+    windows.push([face,-u,face,-v])
     const n=Math.ceil((v-u)/1.55)
     for(let j=0;j<=n;j++)add(face,u+j*(v-u)/n,1.99,.16,3.98,.066,iron)
   }
@@ -175,11 +222,15 @@ function theatre(world,local,angle,front,side,courtEdge,rings){
   const mid=(osher+end)/2,depth=(5.1+back)/2,width=osher-end
   const ceiling=lift+3.82
   const finish='#c18a55',berry='#873549',teal='#28605e',white='#f6ede2'
-  slab(end,osher,5.1,back,lift,finish)
+  // The textured wood slab is rendered once in drawElevation.
   add(mid,depth,ceiling+.11,width,.22,back-5.1,cream,true)
   wall(mid,5.1,width,.2,ceiling,berry)
-  wall(mid,back,width,.2,ceiling,teal)
-  wall(osher,depth,.22,back-5.1,ceiling,berry)
+  wall(mid,back,width,.2,ceiling,cream)
+  // Retain the counter wall, with clear continuation of the public lobby.
+  wall(osher,5.35,.22,.5,ceiling,berry)
+  wall(osher,(7.6+back)/2,.22,back-7.6,ceiling,berry)
+  add(osher,6.6,lift+3.31,.22,1.02,2,berry,true)
+  doors.push([osher,-6.6,0,2])
   wall(24.73,19.33,.42,9.15,12.6,brick)
   wall(24.47,4.98,.68,.38,12.6,brick)
   add(end+.24,depth,(12.6+ceiling)/2,.64,12.6-ceiling,back-5.1,brick,true)
@@ -188,7 +239,7 @@ function theatre(world,local,angle,front,side,courtEdge,rings){
   for(const [u,v] of [[5.1,bay-.9],[bay+.9,back]]){
     const d=(u+v)/2,n=Math.ceil((v-u)/1.42)
     add(end,d,lift+1.91,.055,3.82,v-u,glass,true)
-    windows.push([end,-d,0,v-u])
+    windows.push([end,-u,end,-v])
     for(let k=0;k<=n;k++){
       const station=u+.034+(v-u-.068)*k/n
       add(end,station,lift+1.91,.13,3.82,.068,iron)
@@ -197,7 +248,11 @@ function theatre(world,local,angle,front,side,courtEdge,rings){
   }
   add(end,bay,lift+3.26,.06,1.12,1.8,glass,true)
   add(end,bay,lift+2.77,.18,.14,1.8,iron)
-  for(let k=0;k<30;k++)add(end+.125+k*.245,depth,lift+.002,.009,.004,9.48,'#945f38')
+  // Facility guide p9: painted display wall, timber pier with vertical
+  // lettering beside the counter and tulip-base cafe tables.
+  add(29.97,8.15,lift+1.91,.44,3.82,.46,oak,true)
+  for(const y of [.085,3.73])add(29.97,8.15,lift+y,.5,.16,.51,'#65412e')
+  for(const d of [8,8.3])add(29.738,d,lift+1.91,.024,3.54,.022,'#d1a875')
   // Concessions and timber battens, screens on the wall behind.
   add(30.72,10.66,lift+.51,1.54,1.02,4.92,oak,true)
   add(30.7,10.66,lift+1.06,1.62,.09,5,cream,true)
@@ -207,7 +262,7 @@ function theatre(world,local,angle,front,side,courtEdge,rings){
     add(30.37,d,lift+1.3,.064,.4,.07,iron)
     add(30.37,d,lift+1.52,.092,.33,.54,iron)
   }
-  for(const d of [6.44,9.46,11.83]){
+  for(const d of [13.64,9.46,11.83]){
     add(31.42,d,lift+2.19,.15,1.64,1.33,iron)
     add(31.33,d,lift+2.19,.035,1.48,1.19,cream)
     for(let k=0;k<7;k++)add(31.3,d-.48+k*.16,lift+2.15,.04,.5+.42*Math.cos(d+k),.138,k%2?berry:teal)
@@ -218,9 +273,13 @@ function theatre(world,local,angle,front,side,courtEdge,rings){
   for(const x of [26.3,29.2]){
     add(x,14.56,lift+.64,2.72,1.28,.28,oak,true)
     add(x,14.38,lift+.9,2.66,.6,.085,berry,true)
-    add(x,tableD,lift+.36,.11,.72,.11,iron)
-    add(x,tableD,lift+.035,.49,.07,.49,iron)
-    add(x,tableD,lift+.744,.89,.062,.82,white,true)
+    blocks.push({x,z:-tableD,y:lift+.3875,w:.82,h:.775,t:.82})
+    add(x,14.665,lift+2.24,1.65,1.18,.065,iron)
+    add(x,14.623,lift+2.24,1.56,1.09,.028,berry)
+    for(let j=0;j<13;j++){
+      const h=.24+.66*Math.sin((j+1)*Math.PI/14)
+      add(x+(j-6)*.116,14.602,lift+1.78+h/2,.084,h,.018,[purple,teal,cream][j%3])
+    }
   }
   const osherPools=[]
   for(const d of [6.36,10,13.46]){
@@ -234,9 +293,11 @@ function theatre(world,local,angle,front,side,courtEdge,rings){
     }
   }
   wall(stage,2.55,.17,5.1,2.2,iron)
-  wall(stage+run/2,divide,run,.14,.53,brick)
+  // Prevent a lateral drop between raised stairs and the low ramp.
+  add(stage+run/2,divide,.265,run,.53,.14,brick)
+  blocks.push({x:stage+run/2,z:-divide,w:run,t:.14,y:.52,h:1.04})
   for(let j=0;j<=8;j++)add(stage+j*.8,divide,.77+j*.03,.061,.55+j*.06,.07,iron)
-  for(let j=0;j<36;j++)add(13.1,.2+j*.41,.002,5.36,.004,.011,'#784236')
+  // Brick joints are in the court finish.
   // Concessions, exhibit frames and performance-night seating.
   wall(-1.4,5.19,6.18,1.23,1.03,oak)
   add(-1.4,5.19,1.08,6.29,.11,1.34,'#d5b589',true)
@@ -254,7 +315,7 @@ function theatre(world,local,angle,front,side,courtEdge,rings){
     for(let k=-5;k<=5;k++)add(x+k*.237,d,y+.49,.027,.012,.63,iron)
     seats.push([x,d,y,yaw])
   }
-  for(const d of [7.4,9.86,12.32]){
+  for(const d of [7.33,9.04,10.75]){
     add(6.05,d,1.73,.15,1.86,1.47,iron)
     add(6.15,d,1.73,.06,1.68,1.32,cream)
     for(let j=0;j<7;j++)add(6.19,d-.52+j*.17,1.6,.038,.64+.49*Math.cos(j*.72+d),.144,j%2?purple:brick)
@@ -277,27 +338,34 @@ function theatre(world,local,angle,front,side,courtEdge,rings){
   // Inset stepped brick joints, independently supported open-air light strings.
   for(let n=0;n<12;n++)add(20.64,5.3+n*.405,lift+.002,7.07,.004,.014,'#76382e')
   for(const d of [6.28,9,12.22])add(end-.04,d,2.25,.084,3.97,.084,iron)
-  // Front window follows the stair rake in the ELS elevation. The
-  // closed return at x=-6 keeps the unmodeled upper route out of play.
+  // Street-facing flight open at the bottom and on the west landing.
   add(-18.71,0,5.2,4.98,14,.34,brick,true)
   add(-11.11,0,10.58,10.22,3.39,.34,brick)
   add(-11.11,0,-.49,10.22,2.61,.34,brick,true)
   add(-11.11,0,4.84,10.22,8.12,.07,glass,true)
-  add(-11.11,3.02,4.52,10.3,9.1,.14,'#633e35')
-  add(-11.11,1.46,8.91,10.22,.2,3.12,iron)
+  add((west+face)/2,3.1,8.98,face-west,.2,6.2,iron,true)
+  add(west,3.1,4.44,.18,8.88,6.2,brick,true)
+  surface(west,landW,0,2.7,up,'#837566')
+  surface(west,-6,2.7,6.2,up,'#837566')
+  add(-10.65,2.7,up+.51,runW,1.02,.12,cream,true)
+  add(-10.65,2.7,up+1.04,runW,.055,.19,oak)
+  add(-6,1.35,up+.54,.09,1.08,2.7,glass,true)
+  add(-6,1.35,up+1.09,.12,.065,2.7,iron)
+  over.glazingLines.push([-16.2,0,-6,0],[-6,0,face,0])
   for(let n=0;n<6;n++)add(-16.16+n*2.02,-.08,4.84,.08,8.2,.13,iron)
   for(const y of [3.12,5.86,8.88])add(-11.11,-.08,y,10.22,.102,.14,iron)
-  for(let n=0;n<24;n++){
-    const x=-6.18-n*.387,h=.23+n*.177
-    add(x,1.34,h-.127,.39,.254,2.32,'#ae8162')
-    if(n%3===0)add(x,.23,h+.52,.046,1.04,.047,iron)
+  for(let n=0;n<steps;n++){
+    const x=-6-(n+.5)*pitchW,h=riseAt(x)
+    surface(x-pitchW/2,x+pitchW/2,0,2.7,h,'#ad8165')
+    add(x+pitchW/2-.024,1.35,h+.003,.048,.006,2.32,oak)
+    if(n%3===0)for(const d of [.19,2.53])add(x,d,h+.51,.047,1.02,.047,iron)
   }
   add(-11.11,1.58,8.71,8.56,.2,.54,LANTERN)
   // Upper lobby band and balcony above the doors.
-  add(2.2,0,7.91,16.4,8.7,.36,brick)
-  add(2.1,-.26,5.98,15.87,3.22,.095,'#594c46')
-  add(2.1,-.34,5.98,15.87,3.21,.051,glass)
-  for(let n=0;n<9;n++)add(-5.74+n*1.96,-.42,5.97,.086,3.27,.15,iron)
+  add(2.2,0,9.93,16.4,4.66,.36,brick)
+  add(2.2,0,4.09,16.4,.98,.36,brick,true)
+  add(2.2,0,6.09,16.4,3.02,.051,glass,true)
+  for(let n=0;n<=8;n++)add(-6+n*2.05,0,6.09,.086,3.02,.15,iron)
   add(2.14,-.92,3.57,16.46,.2,2.12,iron,true)
   for(let j=0;j<5;j++){
     const x=-3.51+j*2.82
@@ -313,6 +381,312 @@ function theatre(world,local,angle,front,side,courtEdge,rings){
     for(const y of [5.48,10.9])add(x,-.84,y,1.35,.083,1.51,iron)
     for(let k=0;k<7;k++)add(x,-1.507,6.19+k*.57,.94-.077*k,.22,.047,k%2?cream:'#d79052')
   }
+  // Chart yellow lane enters on house right, turns in front of A14
+  // then passes the two wheelchair positions. Do not seat-fill 15/16.
+  const cloth='#313038',deckGrey='#4a494d',stageBlack='#1e1b20'
+  const grid=lift+6.86,tail=24.6
+  const houseBands=[[osher,houseEnd,5.1,tail]]
+  slab(osher,houseEnd,5.1,turn,lift,'#a57249')
+  slab(osher,houseEnd,turn,houseFront,lift,deckGrey)
+  wall(houseMid,5.1,houseW,.2,ceiling,berry)
+  wall(houseEnd,(5.1+tail)/2,.18,tail-5.1,grid,stageBlack)
+  wall(osher,(back+tail)/2,.18,tail-back,grid,stageBlack)
+  add(osher,(turn+back)/2,(grid+ceiling)/2,.18,grid-ceiling,back-turn,stageBlack)
+  add(houseMid,(turn+5.1)/2,ceiling+.11,houseW,.22,turn-5.1,cream,true)
+  add(houseMid,(tail+turn)/2,grid+.1,houseW,.2,tail-turn,stageBlack,true)
+  add(houseMid,turn,(ceiling+grid)/2,houseW,grid-ceiling,.18,stageBlack)
+  for(const [a,b] of [[osher,one-.9],[one+.9,houseEnd]]){
+    wall((a+b)/2,turn,b-a,.18,ceiling,'#492e31')
+  }
+  add(one,turn,lift+3.26,1.8,1.12,.18,iron,true)
+  // One internal opening, same occupancy and motion rules as court doors.
+  pair(one,turn,false,.19,lift)
+  delete doors[doors.length-1].outdoors
+  for(const q of leaves.slice(-2))q.house=true
+  // Low aisle lighting, handrail on the outside of the approach.
+  for(const x of [33.4,36,38.6,one]){
+    add(x,6.54,ceiling-.045,.34,.09,.34,LANTERN)
+    lights.push([x,ceiling-.15,-6.54])
+  }
+  add(houseEnd-.17,12.15,lift+.89,.085,.083,7.1,oak,true)
+  for(let n=0;n<7;n++){
+    const d=8.73+n*1.12
+    add(houseEnd-.135,d,lift+.8,.14,.12,.04,iron)
+    add(houseEnd-.098,d,lift+.3,.036,.19,.19,iron)
+    add(houseEnd-.12,d,lift+.27,.018,.067,.14,LANTERN)
+  }
+  // A dark closed rake beyond the single usable front row. Other rows
+  // are visual context only. No stair or upper-house access on this plan.
+  const rakeEnd=15.87,rakeStart=8.48
+  blocks.push({x:(osher+38.83)/2,z:-(rakeStart+rakeEnd)/2,y:lift+1.8,
+    w:38.83-osher,h:3.6,t:rakeEnd-rakeStart})
+  for(let n=0;n<9;n++){
+    const pitch=(rakeEnd-rakeStart)/9,d=rakeEnd-(n+.5)*pitch,h=.2+n*.254
+    add((osher+38.83)/2,d,lift+h/2,38.83-osher,h,pitch,deckGrey)
+    for(let j=0;j<11;j++){
+      const x=32.23+j*.592
+      add(x,d-.139,lift+h+.56,.508,.76,.122,cloth)
+      add(x,d+.088,lift+h+.41,.51,.114,.377,cloth)
+      add(x+.276,d,lift+h+.61,.05,.055,.45,oak)
+    }
+  }
+  // Center spacing from the numbered row. Keep two adjacent open pads
+  // with no interaction collider or furniture across their entrance.
+  for(const [num,x] of [[21,32.73],[20,33.32],[19,33.91],[18,34.5],[17,35.09],[14,37.64]]){
+    chairs.push([num,x])
+    add(x,rowA,lift+.218,.14,.436,.24,iron)
+    add(x,rowA,lift+.407,.51,.106,.47,cloth)
+    add(x,rowA-.228,lift+.62,.506,.72,.105,cloth)
+    add(x,rowA-.209,lift+.991,.465,.039,.094,'#47434a')
+    for(const k of [-1,1]){
+      add(x+k*.264,rowA,lift+.34,.046,.68,.066,iron)
+      add(x+k*.264,rowA,lift+.68,.05,.045,.445,oak)
+    }
+    blocks.push({x,z:-rowA,y:lift+.505,w:.58,h:1.01,t:.58})
+  }
+  for(const x of [35.885,36.845]){
+    add(x,16.58,lift+.002,.934,.004,1.32,'#55545a')
+    for(const k of [-1,1])add(x+k*.457,16.58,lift+.006,.014,.004,1.32,'#a6a1a0')
+  }
+  // Non-walkable view towards the empty thrust stage, 28 ft at back
+  // and 14 ft downstage, with a black masking wall beyond the playing area.
+  slab(osher,houseEnd,houseFront,tail,lift,stageBlack)
+  wall(houseMid,tail,houseW,.16,grid,stageBlack)
+  wall(houseMid,houseFront,houseW,.13,lift+.69,stageBlack)
+  for(let n=0;n<24;n++){
+    const w=4.267+4.267*Math.min(1,(n+.5)/10)
+    add(houseMid,houseFront+(n+.5)*.23,lift+.341,w,.682,.23,'#342f30')
+  }
+  for(const d of [12.5,17.7,21.6]){
+    add(houseMid,d,grid-.19,houseW,.38,.23,iron)
+    for(const x of [33,35,37,39,41]){
+      add(x,d,grid-.55,.23,.39,.26,iron)
+      add(x,d,grid-.757,.18,.035,.19,LANTERN)
+    }
+    lights.push([houseMid,grid-.81,-d])
+  }
+  // One linked orchestra section, no extra exterior marker. The tracks
+  // sit on the house side, clear of the passage returns and the cross aisle.
+  const wine='#752733',felt='#635456',walnut='#904c35',black='#242127'
+  const pitY=-8*drop
+  const seatPitch=.575
+  const rwall=(x,d,w,t,top,color)=>add(x,d,(top+pitY)/2,w,top-pitY,t,color,true)
+  slab(east,5.8,cross-1.07,cross+1.07,0,'#987f69')
+  for(const k of signs){
+    wall((east+5.8)/2,cross+k*1.07,5.8-east,.14,3.18,wine)
+    add((east+5.8)/2,cross+k*.95,.84,5.8-east,.064,.074,walnut,true)
+  }
+  add((east+5.8)/2,cross,3.11,5.8-east,.14,2,cream,true)
+  rwall(east,(6.2+cross-.9)/2,.19,cross-.9-6.2,gridR,wine)
+  rwall(east,(tailR+cross+.9)/2,.19,tailR-cross-.9,gridR,wine)
+  add(east,cross,(gridR+2.7)/2,.19,gridR-2.7,1.8,wine,true)
+  pair(east,cross,true,.21)
+  delete doors[doors.length-1].outdoors
+  for(const q of leaves.slice(-2))q.house=true
+  rwall(west,(6.2+tailR)/2,.18,tailR-6.2,gridR,wine)
+  rwall((west-6)/2,6.2,-6-west,.2,4.34,black)
+  add((east+face)/2,6.2,6.73,face-east,4.3,.2,cream,true)
+  add(axis,6.2,6.73,17.2,4.3,.19,cream,true)
+  add(axis,6.2,9.65,span,1.54,.2,black)
+  add(axis,(6.2+tailR)/2,gridR+.12,span,.24,tailR-6.2,black,true)
+  slab(west,east,6.2,landing,0,'#534646')
+  for(let n=0;n<8;n++){
+    const d=landing+n*tread,y=rakeY(d+tread/2)
+    slab(west,east,d,n===7?lip:d+tread,y,'#514447')
+    for(const k of signs){
+      add(axis+k*5.53,d+.046,y+.004,1.13,.008,.078,'#c19573')
+      add(axis+k*5.53,d-.004,y+.071,1.13,.008,.115,LANTERN)
+    }
+  }
+  // Roda row numbering runs east to west, unlike the Peet's house.
+  function orchestraChair(x,d,y,accessible){
+    add(x,d,y+.218,.125,.436,.24,black)
+    add(x,d,y+.419,.494,.102,.432,felt)
+    add(x,d-.214,y+.607,.496,.68,.101,felt)
+    add(x,d-.211,y+.948,.44,.042,.101,'#877370')
+    for(const k of signs){
+      add(x+k*.252,d,y+.306,.035,.612,.076,black)
+      add(x+k*.252,d,y+.634,.045,.05,.43,walnut)
+    }
+    if(accessible)orchestraSeats.push([x,d,y])
+  }
+  function bank(count,x,d,y,usable=false){
+    for(let j=0;j<count;j++)orchestraChair(x+((count-1)/2-j)*seatPitch,d,y,usable)
+    blocks.push({x,z:-d,y:y+.485,w:count*seatPitch,h:.97,t:.54})
+  }
+  bank(16,axis,rowH,0,true)
+  // G wheelchair pads on either side of the orchestra, open at the rear.
+  // No bench or grip on a wheelchair position.
+  for(const k of signs)for(let n=0;n<4;n++){
+    const x=axis+k*(6.68+n*.96)
+    add(x,14.8,.002,.935,.004,1.37,'#67595a')
+    add(x+k*.46,14.8,.005,.015,.002,1.36,'#b59980')
+  }
+  // Center and side banks follow the owner chart, G to AA. Keep the
+  // narrow pitch rows as contacts, with the front row approached from
+  // the open apron facing the proscenium.
+  for(const [n,count] of [17,16,15,14,13,11,10,7].entries()){
+    const d=landing+(n+.46)*tread,y=rakeY(d)
+    bank(count,axis,d,y,n===7)
+    if(n)for(const k of signs){
+      const size=n<3?6:7
+      bank(size,axis+k*(6.22+size*seatPitch/2),d,y,n===7)
+    }
+  }
+  // Rear orchestra starts one step above the cross aisle. Keep its
+  // narrow unwalked tier out of the walk mesh. P has a central break.
+  const rearW=16.85
+  blocks.push({x:axis,z:-9.05,y:1.14,w:rearW,h:2.28,t:5.5})
+  for(let n=0;n<6;n++){
+    const d=11.32-n*.894,y=.17+n*.217
+    add(axis,d,y/2,rearW,y,.894,deckGrey)
+    for(let j=0;j<(n?29:27);j++){
+      if(n===5&&j>=11&&j<=17)continue
+      const x=axis+(j-(n?14:13))*seatPitch
+      add(x,d-.12,y+.59,.51,.73,.114,felt)
+      add(x,d+.118,y+.425,.52,.11,.41,felt)
+      add(x+.261,d,y+.64,.036,.046,.43,walnut)
+    }
+  }
+  // Viewed from Row H: balcony soffit, warm house lights, concrete
+  // side boxes with red railings, velvet masking and a 40 by 26 ft opening.
+  // Replace the solid placeholder balcony with a continuous deck. Keep
+  // two side passages outside the rake, entering beside the A row.
+  const edge=14.35,bankEdge=8.6,pass=10.275,boxStart=9.6,boxEnd=21.99
+  const boxY=d=>up+.17*Math.max(0,Math.min(10,1+Math.floor((d-edge)/.35)))
+  const gallerySeats=[]
+  topRoom('mezz','Mezzanine · A201–228',axis-bankEdge,axis+bankEdge,6.2,edge)
+  surface(west,east,6.2,edge,up,'#564848',.32)
+  for(const k of signs){
+    const x=axis+k*pass,mid=axis+k*bankEdge,sideName=k<0?'Three':'Four'
+    topRoom('pass'+k,'Door '+sideName,x-1.675,x+1.675,6.2,edge)
+    add(mid,9.29,7.5,.16,5.84,6.18,wine,true)
+    for(let j=0;j<5;j++)add(mid+k*.09,6.88+j*1.14,6.12,.04,2.76,.95,'#98473a')
+    for(const s of signs)add(x+s*1.2875,12.03,up+1.35,.775,2.7,.16,black,true)
+    add(x,12.03,8.85,3.35,3.14,.16,black,true)
+    add(x,12.03,7.21,1.85,.14,.16,iron)
+    add(x,12.03,7.13,1.73,.028,.13,LANTERN)
+    pair(x,12.03,false,.18,up)
+    const mark=doors.pop()
+    delete mark.outdoors
+    over.doors.push(mark)
+    for(const q of leaves.slice(-2))q.upper=q.house=true
+    for(const d of [7.24,10.4]){
+      add(x,d,8.32,3.35,.18,.19,iron)
+      add(x,d,8.2,1.38,.06,.15,LANTERN)
+      lights.push([x,8.12,-d])
+    }
+    // The upper side-box stair and return are a fitted section. Stop
+    // at the first four-place EE group. No implied route to FF or DD.
+    const bx=axis+k*((span/2+boxStart)/2),bw=span/2-boxStart
+    topRoom('loge'+k,k<0?'Loge EE · odd':'Loge EE · even',bx-bw/2,bx+bw/2,edge,boxEnd)
+    const guard=(d,y,len)=>{
+      const g=axis+k*boxStart
+      add(g,d,y+.54,.065,1.08,.065,iron)
+      for(const h of [.36,.72,1.06])add(g,d,y+h,.08,.065,len,wine)
+      blocks.push({x:g,z:-d,y:y+.54,w:.08,h:1.08,t:len})
+    }
+    for(let j=0;j<10;j++){
+      const a=edge+j*.35,y=boxY(a+.175)
+      surface(bx-bw/2,bx+bw/2,a,a+.35,y,'#665857')
+      add(bx,a+.024,y+.004,bw-.17,.008,.048,'#cbad70')
+      guard(a+.175,y,.35)
+    }
+    const level=boxY(boxEnd)
+    surface(bx-bw/2,bx+bw/2,edge+3.5,boxEnd,level,'#968477')
+    for(let j=0;j<4;j++){
+      const d=18.94+j*.79,c=bx+k*.67
+      guard(edge+3.5+(j+.5)*1.035,level,1.035)
+      add(c,d,level+.21,.15,.42,.19,iron)
+      add(c,d,level+.42,.45,.1,.51,felt)
+      add(c+k*.21,d,level+.64,.1,.67,.5,felt)
+      for(const s of signs)add(c,d+s*.27,level+.62,.44,.055,.046,walnut)
+      gallerySeats.push([c,d,level,-k])
+    }
+    blocks.push({x:bx+k*.67,z:-20.125,y:level+.5,w:.53,h:1,t:2.98})
+    add(bx,boxEnd,level+.54,bw,1.08,.12,wine,true)
+    // Retain the two lower box fronts underneath the stepped section.
+    for(const d of [15.4,19.9]){
+      const c=axis+k*10.38
+      add(c+k*.29,d,3.95,2.54,.41,4.24,'#958277')
+      const start=d<16?15.75:d-2.12,len=d+2.12-start
+      for(const h of [.32,.58,.91])add(c-k*.98,start+len/2,3.95+h,.08,.066,len,wine)
+      for(const s of [.04,.5,.96])add(c-k*.98,start+len*s,4.48,.063,.96,.063,iron)
+    }
+  }
+  for(let i=-7;i<=7;i++){
+    add(axis+i*1.36,edge-.04,up+.52,.069,1.04,.065,iron)
+    add(axis+i*1.36,12.96,up-.35,.28,.054,.19,LANTERN)
+  }
+  for(const y of [.28,.66,1.02])add(axis,edge-.04,up+y,19.2,.062,.087,wine)
+  blocks.push({x:axis,z:.04-edge,y:up+.53,w:19.2,h:1.06,t:.087})
+  bank(28,axis,12.52,up,true)
+  blocks.push({x:axis,z:-9.13,y:up+1.28,w:17.2,h:2.56,t:5.86})
+  for(let n=1;n<6;n++){
+    const y=up+n*.31,d=12.52-n*.99
+    add(axis,d,(up+y)/2,17.08,y-up,.99,black)
+    for(let j=-14;j<=14;j++){
+      const x=axis+j*seatPitch
+      add(x,d-.15,y+.57,.51,.76,.13,felt)
+      add(x,d+.1,y+.42,.51,.1,.41,felt)
+    }
+  }
+  // Gallery wall, warm spots, exposed beams and window-side chairs.
+  for(let i=0;i<7;i++){
+    const x=-15.36+i*2.28
+    add(x,6.04,6.08,2.27,2.42,.08,'#e4d6ba',true)
+    for(let j=0;j<5;j++){
+      const a=x-.87+j*.435
+      add(a,5.99,6.38,.36,.46+.23*Math.sin(i+j),.03,[oak,iron,purple,brick][(i+j)%4])
+      for(let t=0;t<4;t++)add(a,5.99,5.76-t*.083,.34-.023*t,.018,.03,'#79594a')
+    }
+    add(x,5.47,7.92,2.28,.11,.1,iron)
+    add(x,5.47,7.78,.17,.19,.2,iron)
+    add(x,5.47,7.66,.17,.05,.2,LANTERN)
+    lights.push([x,7.58,-5.47])
+  }
+  for(let i=0;i<9;i++)add(-18+i*3.34,3.1,8.59,.31,.58,6.2,iron)
+  for(const x of [-13,-5,2,8])houseLights.push([x,7.56,-3.7])
+  for(const x of [-4,-.7,2.6,5.9]){
+    add(x,1.32,up+.37,.1,.74,.1,iron)
+    add(x,1.32,up+.76,.7,.06,.7,cream)
+    blocks.push({x,z:-1.32,y:up+.4,w:.7,h:.8,t:.7})
+    for(const k of signs){
+      const a=x+k*.91
+      add(a,1.32,up+.43,.48,.08,.52,'#af9478')
+      add(a,1.11,up+.69,.48,.45,.065,'#af9478')
+      for(const t of signs)add(a+t*.21,1.32,up+.2,.042,.39,.32,iron)
+      blocks.push({x:a,z:-1.32,y:up+.45,w:.48,h:.9,t:.52})
+      gallerySeats.push([a,1.32,up,0])
+    }
+  }
+  const portal=12.192,portalH=7.925,stageY=pitY+.91
+  const jamb=(span-portal)/2
+  for(const k of signs){
+    rwall(axis+k*(portal+jamb)/2,lip,jamb,.29,gridR,black)
+    for(let i=0;i<11;i++)add(axis+k*(portal/2+.24+i*.148),lip-.19,3.86,.123,8.6,.22,i%2?wine:'#491e2a')
+    for(let n=0;n<5;n++)add(axis+k*6.34,lip-.42,5.3-.44*n,.54,.41,.45,iron)
+  }
+  add(axis,lip,(stageY+portalH+gridR)/2,portal,gridR-stageY-portalH,.32,black)
+  rwall(axis,lip,portal,.16,stageY,black)
+  slab(west,east,lip,tailR,stageY,'#332d30')
+  rwall(axis,tailR,span,.14,gridR,black)
+  for(let i=-13;i<=13;i++)add(axis+i*.5,tailR-.21,4.12,.45,8.8,.19,i%2?'#29262c':'#393237')
+  for(const d of [16.1,21.5,25,29]){
+    add(axis,d,8.74,16,.18,.24,iron)
+    for(let i=-4;i<=4;i++){
+      add(axis+i*1.64,d,8.32,.32,.76,.31,black)
+      add(axis+i*1.64,d,7.92,.25,.046,.25,LANTERN)
+    }
+    lights.push([axis,7.82,-d])
+  }
+  for(const x of [4.68,-2.4,-11.85]){
+    const y=x>east?2.98:3.69
+    add(x,cross,y,.33,.045,.26,LANTERN)
+    houseLights.push([x,y-.09,-cross])
+    lights.push([x,y-.09,-cross])
+  }
+  houseLights.push([axis,4.88,-23.6])
   const contains=(p,x,z)=>Math.abs(p.x-x)<=p.w/2&&Math.abs(p.z-z)<=p.t/2
   const contacts=blocks.filter(p=>p.y-p.h/2<2.62)
   for(const p of contacts)for(const r of rooms){
@@ -320,14 +694,26 @@ function theatre(world,local,angle,front,side,courtEdge,rings){
     const u=Math.max(p.z-p.t/2,r.z),v=Math.min(p.z+p.t/2,r.z+r.d)
     if(a>=b||u>=v)continue
     footprints.push({kind:p.h>2?'partition':'furniture',points:[[a,u],[b,u],[b,v],[a,v]]})
-    fixed.push([(a+b)/2,p.y-p.h/2,(u+v)/2,b-a,p.h,v-u])
+    // One plan at the entrance datum. In the sunken bowl express
+    // obstacle heights relative to their supporting tread for map access.
+    const baseOffset=r.id==='orchestra'?rakeY(-(u+v)/2):0
+    fixed.push([(a+b)/2,p.y-p.h/2-baseOffset,(u+v)/2,b-a,p.h,v-u])
   }
-  const at=(q,f)=>q.across?[q.cx,q.cz+stop(q.k,f)]:[q.cx+stop(q.k,f),q.cz]
+  const highContacts=blocks.filter(p=>p.y+p.h/2>up+.12&&p.y-p.h/2<up+2.1)
+  for(const p of highContacts)for(const r of over.rooms){
+    const a=Math.max(r.x,p.x-p.w/2),b=Math.min(r.x+r.w,p.x+p.w/2)
+    const u=Math.max(r.z,p.z-p.t/2),v=Math.min(r.z+r.d,p.z+p.t/2)
+    if(a>=b||u>=v)continue
+    over.footprints.push({kind:p.h>2?'partition':'furniture',points:[[a,u],[b,u],[b,v],[a,v]]})
+    // Project loge barriers to the level datum for the two-floor raster.
+    over.obstacles.push([(a+b)/2,Math.max(up,p.y-p.h/2-(-v>=edge?1.7:0)),(u+v)/2,b-a,p.h,v-u])
+  }
+  const at=(q,f)=>q.across?[q.cx,q.cz+stop(q.k,f)]:[q.cx+stop(q.k,q.upper?f*.66:f),q.cz]
   const row=(q,f)=>{const [x,z]=at(q,f);return [x,q.rise,z,q.w,q.h,q.t]}
-  const obstacles=fixed.concat(leaves.map(q=>q.row=row(q,0)))
+  const obstacles=fixed.concat(over.obstacles,leaves.map(q=>q.row=row(q,0)))
   function reviewObstacles(){
     if(!leaves.every(q=>q.node&&q.hit))return obstacles
-    return fixed.concat(leaves.map(q=>row(q,1)))
+    return fixed.concat(over.obstacles,leaves.map(q=>row(q,1)))
   }
   let origin,floor,terrain,last=0
   function update(){
@@ -341,6 +727,14 @@ function theatre(world,local,angle,front,side,courtEdge,rings){
         Math.abs(pos.y-origin.y-floor-q.rise)<2.5?1:0
       const f=q.f||0
       if(next===f)continue
+      // Test the whole remaining path, including the opening pockets.
+      // Permit motion away from someone already touching a stalled leaf.
+      const [ex,ez]=at(q,next)
+      const radius=Math.max(.4,G.player?.shape?.r||0)+.008
+      const gapX=Math.max(0,Math.min(q.x,ex)-x-q.w/2,x-Math.max(q.x,ex)-q.w/2)
+      const gapZ=Math.max(0,Math.min(q.z,ez)-z-q.t/2,z-Math.max(q.z,ez)-q.t/2)
+      const away=q.across?(ez-q.z)*(q.z-z)>0:(ex-q.x)*(q.x-x)>0
+      if(!away&&Math.abs(pos.y-origin.y-floor-q.rise)<2.75&&Math.hypot(gapX,gapZ)<radius)continue
       q.f=f+Math.max(-step,Math.min(step,next-f))
       const [u,v]=at(q,q.f)
       q.row[0]=q.x=u
@@ -353,8 +747,11 @@ function theatre(world,local,angle,front,side,courtEdge,rings){
       }
     }
   }
+  const above=(x,z)=>over.rooms.find(r=>x>=r.x-1e-6&&x<=r.x+r.w+1e-6&&z>=r.z-1e-6&&z<=r.z+r.d+1e-6)
+  const highY=(x,z)=>stairs(x,z)?riseAt(x):boxY(-z)
+  const high=()=>origin&&G.player?.pos&&G.player.pos.y-origin.y-floor>up*.5
   const voidAt=(x,z)=>rings.some((path,i)=>i&&inside(x,z,path))
-  const deck=(x,z)=>x<stage?0:-z>=divide?lift*Math.min(1,(x-stage)/run):
+  const deck=(x,z)=>x>=west&&x<=east&&-z>=6.2?rakeY(-z):x<stage?0:-z>=divide?lift*Math.min(1,(x-stage)/run):
     .12*Math.min(4,1+Math.floor((x-stage)/.32))
   function apron(x,z){
     const [u,v]=world(x,z)
@@ -363,33 +760,53 @@ function theatre(world,local,angle,front,side,courtEdge,rings){
   return {id,door,entryId:door.id,approach:6,pitch:-.06,wall(){},roof(){return false},tickEntry:update,
     components:[{id:'foyer-glass',glass:true,lightSource:false},...lights.map((position,i)=>({
       id:'track-'+i,glass:false,lightSource:true,
-      light:{kind:'lamp',position,floorId:'1',groupId:id,color:'#ffddab',control:'always'}}))],
+      light:{kind:'lamp',position,floorId:position[1]>=up&&-position[2]<edge&&position[0]<=face?'2':'1',groupId:id,color:'#ffddab',control:'always'}}))],
     splitContact:i=>i===front||i===side||i===courtEdge,
     blockedAt(a,b){
       const [x,z]=local(a,b)
       if(x< -24||x>52||z>6||z< -42||voidAt(x,z))return false
       update()
-      if(contacts.some(p=>contains(p,x,z))||leaves.some(p=>contains(p,x,z)))return true
+      if(stairs(x,z))return -z<=.16||-z>=2.62
+      if(high()&&x<=face&&x>=west&&z<=0&&z>=-lip){
+        if(!above(x,z))return true
+        return highContacts.some(p=>contains(p,x,z))||leaves.some(p=>p.upper&&contains(p,x,z))
+      }
+      if(contacts.some(p=>contains(p,x,z))||leaves.some(p=>!p.upper&&contains(p,x,z)))return true
       if(z>=0&&x>=-5&&x<=stage||locate(x,z))return false
       return inside(x,z,rings[0])
     },
     walkAt(a,b){
       if(floor==null)return
       const [x,z]=local(a,b)
-      if(x< -6||x>osher||z>6||z< -back||voidAt(x,z))return
+      if(x<west||x>houseEnd||z>6||z< -lip||voidAt(x,z))return
       if(z>=0&&x>=-6&&x<=stage)return apron(x,z)
+      if(stairs(x,z)||high()&&above(x,z))return floor+highY(x,z)
       if(locate(x,z))return floor+deck(x,z)
     },
     mapAt(a,b,y){
       if(floor==null)return
       const [x,z]=local(a,b),r=locate(x,z)
-      if(!r||z>=-.1||voidAt(x,z)||Math.abs(y+terrain(dx,dz)-floor-deck(x,z))>2.36)return
-      return {name:r.id==='osher'?peets:name,building:id,plans,id:'1',room:r.name,x,z,planAngle:-angle,outline:true,obstacles,reviewObstacles}
+      if(z>=-.1||voidAt(x,z))return
+      const h=y+terrain(dx,dz)-floor,lo=stairs(x,z)?riseAt(x):deck(x,z)
+      const hi=h>up*.5&&above(x,z)
+      if(hi&&Math.abs(h-highY(x,z))<=2.36)
+        return {name,building:id,plans,id:'2',room:stairs(x,z)?'Addison stair':hi.name,x,z,planAngle:-angle,outline:true,obstacles,reviewObstacles}
+      if(!r||Math.abs(h-lo)>2.36)return
+      return {name:r.id==='audience'?houseName:r.id==='wrap'||r.id==='osher'?peets:name,building:id,plans,id:'1',room:r.name,x,z,planAngle:-angle,outline:true,obstacles,reviewObstacles}
     },
     interior(b,{ground,store,offset,solid}){
       origin=offset
       terrain=ground
       floor=ground(dx,dz)+.46
+      last=0
+      for(const q of leaves){
+        q.hit=null
+        q.node=null
+        q.f=1
+        const [u,v]=at(q,1)
+        q.x=q.row[0]=u
+        q.z=q.row[2]=v
+      }
       if(!store)return
       function contact(p,extra){
         const [x,z]=world(p.x,p.z),y=offset.y+floor+p.y
@@ -397,8 +814,16 @@ function theatre(world,local,angle,front,side,courtEdge,rings){
           'smooth',{noGrip:true,...extra}))
       }
       for(const p of blocks)contact(p)
+      for(const p of decks)contact(p)
       // Match the raised deck under the upper landing, sill and lobby.
       contact({x:(end+osher)/2,z:-(5.1+back)/2,y:lift-.14,w:osher-end,t:back-5.1,h:.28})
+      contact({x:houseMid,z:-(5.1+houseFront)/2,y:lift-.14,w:houseW,t:houseFront-5.1,h:.28})
+      for(const [a,b,u,v] of [[west,east,6.2,landing],[east,5.8,cross-1.07,cross+1.07]])
+        contact({x:(a+b)/2,z:-(u+v)/2,y:-.14,w:b-a,t:v-u,h:.28})
+      for(let n=0;n<8;n++){
+        const u=landing+n*tread,v=n===7?lip:u+tread
+        contact({x:axis,z:-(u+v)/2,y:rakeY((u+v)/2)-.14,w:span,t:v-u,h:.28})
+      }
       for(const q of leaves)q.hit=contact(q,{sweepRadius:2.24})
     },
     drawElevation(b,{i,box,quad,parent,T}){
@@ -409,6 +834,12 @@ function theatre(world,local,angle,front,side,courtEdge,rings){
         const [u,v]=world(x,0)
         b.doors.push({...door,x:u,z:v,y:base,id:x===0?door.id:x===gate?'david':'front'+fronts.indexOf(x),
           primary:x===0,length:x===gate?3.34:1.8})
+      }
+      for(const [x,d,normal,rise,key,length] of [
+        [end,bay,angle-Math.PI/2,lift,'osher-court',1.8],
+        [face,3.1,angle+Math.PI/2,0,'roda-court',1.734]]){
+        const [u,v]=world(x,-d)
+        b.doors.push({x:u,z:v,y:base+rise,normal,id:key,length,primary:false})
       }
       function put(x,y,z,w,h,t,color){
         const [a,b]=world(x,z)
@@ -436,8 +867,67 @@ function theatre(world,local,angle,front,side,courtEdge,rings){
       root.rotation.y=angle
       root.position.set(dx,base,dz)
       parent.add(root)
+      // UVs on the upper box face span the entire planted footprint.
+      // Alternating parquet blocks and a separate brick-bordered court
+      // repeat at metre scale. Keep the ramp and stair faces independent.
+      const finishes=[]
+      function paving(x,y,z,w,d,wood){
+        const canvas=document.createElement('canvas')
+        canvas.width=canvas.height=512
+        const ctx=canvas.getContext('2d')
+        let seed=543
+        const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+        ctx.fillStyle=wood?'#835535':'#817a72'
+        ctx.fillRect(0,0,512,512)
+        if(wood){
+          for(let i=0;i<8;i++)for(let j=0;j<8;j++){
+            ctx.save()
+            ctx.translate(i*64+32,j*64+32)
+            if((i+j)%2)ctx.rotate(Math.PI/2)
+            for(let k=0;k<4;k++){
+              const l=44+rand()*16
+              ctx.fillStyle='hsl('+(27+rand()*8)+',50%,'+l+'%)'
+              ctx.fillRect(-31.6,-31.6+16*k,63.2,15.2)
+              ctx.fillStyle='rgba(92,45,18,.16)'
+              for(let n=0;n<5;n++)ctx.fillRect(-31+rand()*24,-31+rand()*14+16*k,12+rand()*26,.72)
+            }
+            ctx.restore()
+          }
+        }else{
+          for(let i=0;i<8;i++)for(let j=0;j<8;j++){
+            ctx.fillStyle=i===0||j===0?'#a16758':['#aba89e','#b1ab9c','#a8a599'][Math.floor(rand()*3)]
+            ctx.fillRect(64*i+1,64*j+1,62,62)
+          }
+        }
+        const map=new T.CanvasTexture(canvas)
+        map.colorSpace=T.SRGBColorSpace
+        map.wrapS=map.wrapT=T.RepeatWrapping
+        map.repeat.set(w/(wood?1.6:2.7),d/(wood?1.6:2.7))
+        map.anisotropy=4
+        const mat=new T.MeshStandardMaterial({map,roughness:wood?.4:.85})
+        const geom=new T.BoxGeometry(w,.28,d)
+        const surface=new T.Mesh(geom,mat)
+        surface.position.set(x,y-.14,z)
+        root.add(surface)
+        finishes.push(map,mat,geom)
+      }
+      paving(mid,lift,-depth,width,back-5.1,true)
+      paving((face+stage)/2,0,-back/2,stage-face,back,false)
+      const profile=[[0,0],[.245,0],[.245,.032],[.18,.049],[.11,.098],
+        [.063,.17],[.041,.28],[.042,.5],[.079,.62],[.174,.714],
+        [.41,.714],[.41,.775],[0,.775]].map(([r,h])=>new T.Vector2(r,h))
+      const tulip=new T.LatheGeometry(profile,32)
+      const enamel=new T.MeshStandardMaterial({color:white,roughness:.29})
+      finishes.push(tulip,enamel)
+      for(const x of [26.3,29.2]){
+        const table=new T.Mesh(tulip,enamel)
+        table.position.set(x,lift,-tableD)
+        root.add(table)
+      }
       const geo=new T.BoxGeometry()
       const clear=new T.MeshStandardMaterial({color:0xc7dade,opacity:.24,transparent:true,depthWrite:false,roughness:.19})
+      const acoustic=new T.MeshStandardMaterial({color:0x473138,roughness:.9})
+      finishes.push(acoustic)
       const trim=new T.MeshStandardMaterial({color:0x382f30})
       const mesh=new T.InstancedMesh(geo,clear,panes.length)
       panes.forEach((p,k)=>mesh.setMatrixAt(k,new T.Matrix4().makeScale(p.w,p.h,p.t).setPosition(p.x,p.y,p.z)))
@@ -449,7 +939,7 @@ function theatre(world,local,angle,front,side,courtEdge,rings){
         node.position.set(q.x,q.rise,q.z)
         node.rotation.y=q.across?-Math.PI/2:0
         root.add(node)
-        for(const [x,y,w,h,m] of [[0,1.35,.9,2.7,clear],[-q.k*.42,1.35,.06,2.7,trim],
+        for(const [x,y,w,h,m] of [[0,1.35,.9,2.7,q.house?acoustic:clear],[-q.k*.42,1.35,.06,2.7,trim],
           [q.k*.42,1.35,.06,2.7,trim],[0,.08,.9,.16,trim],[0,2.64,.9,.12,trim],[0,1.06,.9,.06,trim]]){
           const part=new T.Mesh(geo,m)
           part.position.set(x,y,0)
@@ -462,11 +952,13 @@ function theatre(world,local,angle,front,side,courtEdge,rings){
       rail.scale.set(Math.hypot(run,lift),.075,.073)
       rail.rotation.z=Math.atan2(lift,run)
       root.add(rail)
-      const stairRail=new T.Mesh(geo,trim)
-      stairRail.scale.set(10.04,.075,.074)
-      stairRail.rotation.z=-Math.atan2(.177,.387)
-      stairRail.position.set(-10.65,3.313,-.23)
-      root.add(stairRail)
+      for(const d of [.19,2.53]){
+        const rail=new T.Mesh(geo,trim)
+        rail.scale.set(Math.hypot(runW,up),.075,.074)
+        rail.rotation.z=-Math.atan2(up,runW)
+        rail.position.set(-10.65,up/2+up/(2*steps)+1.02,-d)
+        root.add(rail)
+      }
       const labels=[]
       function sign(title,x,y,z,w,h,color){
         const canvas=document.createElement('canvas')
@@ -491,8 +983,11 @@ function theatre(world,local,angle,front,side,courtEdge,rings){
       sign('Berkeley Repertory Theatre',gate,4.29,.267,5.38,.86,iron)
       sign('CONCESSIONS',-1.42,2.65,-6.038,4.9,.58,purple)
       sign('PEET’S THEATRE',end-.092,4.97,-bay,5.24,.77,iron).rotation.y=-Math.PI/2
-      sign('OSHER LOBBY',27.51,2.69,-5.212,3.64,.58,berry).rotation.y=Math.PI
-      for(const [x,y,z] of [...osherPools,[-1,3.48,-4],[8,3.68,-9],[13,4,-5]]){
+      const title=sign('O S H E R   L O B B Y',29.744,lift+1.91,-8.15,2.98,.26,oak)
+      title.rotation.order='YXZ'
+      title.rotation.y=-Math.PI/2
+      title.rotation.z=-Math.PI/2
+      for(const [x,y,z] of [...houseLights,[one,3.64,-7],[37.25,4.28,-17.95],[36.2,4.45,-20.5],...osherPools,[-1,3.48,-4],[8,3.68,-9],[13,4,-5]]){
         const light=new T.PointLight(0xffdfa9,18,9,2)
         light.position.set(x,y,z)
         root.add(light)
@@ -511,18 +1006,67 @@ function theatre(world,local,angle,front,side,courtEdge,rings){
           if(!p||Math.abs(p.y-origin.y-base-y)>.85)return false
           const [u,v]=local(p.x-origin.x,p.z-origin.z)
           return locate(u,v)?.id==='osher'&&Math.abs(u-x)<=1.35&&
-            -v>=tableD+.41&&-v<=benchD+.34
+            -v>=tableD+.41&&-v<=benchD+.09
         }})
       }
+      // A chair owns just its center. Keep the old approach so Stand
+      // returns to the aisle, never across the seat back or onto stage.
+      if(origin)for(const [,x] of chairs){
+        const [u,v]=world(x,-rowA)
+        const m=new T.Matrix4().makeRotationY(angle+Math.PI)
+        m.scale(new T.Vector3(.58/2.78,.46/.52,1)).setPosition(u,base+lift,v)
+        addBench(parent,m,origin,{get inside(){
+          const p=G.player?.pos
+          if(!p||Math.abs(p.y-origin.y-base-lift)>.79)return false
+          const [a,b]=local(p.x-origin.x,p.z-origin.z)
+          const front=-b-rowA
+          if(locate(a,b)?.id!=='audience')return false
+          return Math.hypot(a-x,front)<.16||
+            Math.abs(a-x)<=.295&&front>=.29&&front<=1.39
+        }})
+      }
+      if(origin)for(const [x,d,y] of orchestraSeats){
+        const [u,v]=world(x,-d)
+        const m=new T.Matrix4().makeRotationY(angle+Math.PI)
+        m.scale(new T.Vector3(seatPitch/2.78,.472/.52,1)).setPosition(u,base+y,v)
+        addBench(parent,m,origin,{get inside(){
+          const p=G.player?.pos
+          if(!p||Math.abs(p.y-origin.y-base-y)>.79)return false
+          const [a,b]=local(p.x-origin.x,p.z-origin.z),ahead=-b-d
+          if(y===up?above(a,b)?.id!=='mezz':locate(a,b)?.id!=='orchestra')return false
+          return Math.hypot(a-x,ahead)<.16||
+            Math.abs(a-x)<=seatPitch/2&&ahead>=.27&&ahead<=(d===rowH?1.24:1.45)
+        }})
+      }
+      if(origin)for(const [x,d,y,dir] of gallerySeats){
+        const [u,v]=world(x,-d)
+        const m=new T.Matrix4().makeRotationY(angle+(dir?dir*Math.PI/2:Math.PI))
+        m.scale(new T.Vector3(.55/2.78,.47/.52,1)).setPosition(u,base+y,v)
+        addBench(parent,m,origin,{get inside(){
+          const p=G.player?.pos
+          if(!p||Math.abs(p.y-origin.y-base-y)>.65)return false
+          const [a,b]=local(p.x-origin.x,p.z-origin.z)
+          const ahead=dir?dir*(a-x):-b-d,side=dir?-b-d:a-x
+          return !!above(a,b)&&(Math.hypot(a-x,b+d)<.16||
+            Math.abs(side)<.35&&ahead>=.29&&ahead<1.32)
+        }})
+      }
+      const releaseRoda=terrain&&bindVisitSlab(terrain,parent,[dx,dz,Math.cos(angle),Math.sin(angle)],
+        [[west,east,6.2,tailR],[east,5.8,cross-1.07,cross+1.07],[landW,-6,0,2.7]])
+      const releaseHouse=terrain&&bindVisitSlab(terrain,parent,[dx,dz,Math.cos(angle),Math.sin(angle)],houseBands)
       const releaseSlab=terrain&&bindVisitSlab(terrain,parent,[dx,dz,Math.cos(angle),Math.sin(angle)],bands)
       const releaseOsher=terrain&&bindVisitSlab(terrain,parent,[dx,dz,Math.cos(angle),Math.sin(angle)],[[end,osher,5.1,back]])
       const covers=G.sys.rainCovers??=new Map()
-      covers.set(root,rooms.filter(r=>r.id==='west'||r.id==='east'||r.id==='osher').map(r=>({
-        x:r.x+r.w/2,z:r.z+r.d/2,w:r.w,t:r.d,bottom:r.id==='osher'?lift-.28:-.28,
-        top:r.id==='osher'?lift+4.04:4.58})))
+      covers.set(root,over.rooms.map(r=>({x:r.x+r.w/2,z:r.z+r.d/2,w:r.w,t:r.d,
+        bottom:r.id==='foyer'?-.28:up-.32,top:r.id==='foyer'?9.08:gridR+.24})).concat(rooms.filter(r=>['west','east','osher','wrap','audience','roda-one','orchestra'].includes(r.id)).map(r=>({
+        x:r.x+r.w/2,z:r.z+r.d/2,w:r.w,t:r.d,bottom:r.id==="orchestra"?pitY-.28:r.x>=end?lift-.28:-.28,
+        top:r.id==='orchestra'?gridR+.24:r.id==='audience'?grid+.2:r.x>=end?lift+4.04:4.58}))))
       mesh.addEventListener('dispose',()=>{
         covers.delete(root)
+        releaseRoda?.()
+        releaseHouse?.()
         releaseOsher?.()
+        for(const resource of finishes)resource.dispose()
         releaseSlab?.()
         geo.dispose()
         clear.dispose()

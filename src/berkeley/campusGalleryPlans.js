@@ -28,11 +28,11 @@ function moore(i){
   const start=i<0?back+rear:back;
   rooms.push(area(face,start,h-face,end-start,'hall','West lift lobby'));
   doors.push([face,z,0,1.56]);
-  features.push({...pin(id,'lift','West elevator',face,z,null,levels.filter(k=>k!==level)),
+  features.push({...pin(id,'lift',face,z,'West elevator',null,levels.filter(k=>k!==level)),
     liftAxis:'x',liftDir:1,shaftClear:true,source});
   function sheet(){
     return {...floor('moore',level,interval*i,rooms,doors,features,furniture),
-      revision:2,source,floorLabel:'Level '+level+' · '+(i<0?'West lift lobby':i?'Moore galleries':'Moore Lobby')};
+      revision:3,source,floorLabel:'Level '+level+' · '+(i<0?'West lift lobby':i?'Moore galleries':'Moore Lobby')};
   }
   if(i<0)return sheet();
   doors.push([(face+h)/2,back,h-face,0]);

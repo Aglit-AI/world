@@ -4,6 +4,7 @@
 // NPS Monument Lodge HSR II (2004), Fig 4.29, sections 4.1-4.3.
 // https://irma.nps.gov/DataStore/FileSource/Get/2203446
 // West concession removed 2005-06. Do not route to the historic addition.
+import {t} from '../../i18n.js'
 import {G} from '../../core.js'
 import {handmade} from '../handmade.js'
 import {addBench} from '../../benches.js'
@@ -71,12 +72,21 @@ export function apply(data,frame,key,i,j){
   const [dx,dz]=world(0,-1)
   const door={id:id+'-east',x:dx,z:dz,normal:yaw,length:2*clear,width:2*clear,primary:true,glazedEntry:true}
   const inside=(x,z)=>Math.abs(x)<=half&&z>=back&&z< -1
-  const apron=(x,z)=>Math.abs(x)<=porch&&z>=-1&&z<=end
-  const plan={building:id,id:'G',floorLabel:'Ground floor',revision:1,estimated:true,partial:true,y:0,
+  // NPS mobility guide, Aug 2025. Facing west, right is +x.
+  // Keep the north return clear of traffic and the outer wall.
+  const fx=porch+.65,fz=.92,side=5*porch/3,start=.5
+  const pad=!conflict(ox+start,oz-side,ox+end,oz-porch)&&
+    !cells.some(c=>c.roads.some(([x,z,u,v,w,,,bridge],n,roads)=>
+      !bridge&&roads[n].road?.drivable&&Math.abs(z-oz)<=Math.abs(v)/2+w/2+side&&
+      x+Math.abs(u)/2+w/2>=ox+start&&x-Math.abs(u)/2-w/2<=ox+end))
+  const apron=(x,z)=>z<=end&&((Math.abs(x)<=porch&&z>=-1)||
+    (pad&&x>porch&&x<=side&&z>=start))
+  const shop=t('monumentLodge.shop','Bookstore')
+  const plan={building:id,id:'G',floorLabel:t('monumentLodge.ground','Ground floor'),revision:2,estimated:true,partial:true,y:0,
     source:'https://www.nps.gov/wamo/planyourvisit/physical-mobility.htm',
-    rooms:[{id:'shop',name:'Bookstore',kind:'hall',x:-half,z:back,w:2*half,d:-1-back}],
-    features:[{id:door.id,name:'15th Street NW',kind:'exit',publicEntry:true,outdoors:true,x:0,z:-1,to:[]},
-      {id:id+'-desk',name:'Information',kind:'service',x:0,z:back+2.14,to:[]}],
+    rooms:[{id:'shop',name:shop,kind:'hall',x:-half,z:back,w:2*half,d:-1-back}],
+    features:[{id:door.id,name:t('monumentLodge.east','15th Street NW · Water left on exit · Restrooms outside on both sides'),kind:'exit',publicEntry:true,outdoors:true,x:0,z:-1,to:[]},
+      {id:id+'-desk',name:t('monumentLodge.desk','Information'),kind:'service',x:0,z:back+2.14,to:[]}],
     doors:[[0,-1,2*clear,0]],windows:[],furniture:[],footprints:[]}
   const plans=[plan],parts=[],blocks=[],obstacles=[]
   const oak='#ad794a',stone='#b9b3a6',cream='#ede2d1',metal='#373e40'
@@ -154,10 +164,13 @@ export function apply(data,frame,key,i,j){
     }
   }
   tickEntry(Infinity,Infinity)
+  const rowZ=j=>j<=3?-1+j*.5:start+(j-3)*(end-start)/5
   const grid=[]
   function outY(x,z){
-    const a=Math.max(0,Math.min(6,3*x/porch+3)),v=Math.max(0,Math.min(8,8*(z+1)/(end+1)))
-    const i=Math.min(5,Math.floor(a)),j=Math.min(7,Math.floor(v))
+    const max=pad&&z>=start?8:6
+    const a=Math.max(0,Math.min(max,3*x/porch+3))
+    const v=Math.max(0,Math.min(8,z<start?2*(z+1):3+5*(z-start)/(end-start)))
+    const i=Math.min(max-1,Math.floor(a)),j=Math.min(7,Math.floor(v))
     const u=a-i,t=v-j,p=grid[j],q=grid[j+1]
     return p[i]*(1-Math.max(u,t))+q[i+1]*Math.min(u,t)+(u>t?p[i+1]*(u-t):q[i]*(t-u))
   }
@@ -200,6 +213,8 @@ export function apply(data,frame,key,i,j){
       light:{kind:'lamp',position:[x,n===4?2.87:3.16,z],floorId:'G',color:'#ffe9c4',control:'always',groupId:id}}))],
     blockedAt(px,pz){
       const [x,z]=local(px,pz)
+      if(Math.abs(z-fz)<.24&&Math.abs(x-fx)<.55&&
+        (Math.abs(x-fx)>=.11||Math.abs(z-fz)<.15))return true
       if(solid.some(p=>Math.abs(x-p.x)<p.w/2&&Math.abs(z-p.z)<p.d/2)||
         leaves.some(p=>p.rows.some(r=>Math.abs(x-r[0])<.054&&Math.abs(z-r[2])<.054)))return true
       return !inside(x,z)&&!apron(x,z)&&within(ring,px,pz)
@@ -214,7 +229,7 @@ export function apply(data,frame,key,i,j){
       const [x,z]=local(px,pz)
       if(floor==null||!inside(x,z))return
       const h=y+ground(dx,dz)-floor
-      if(h>=-.45&&h<H)return {name,plans,id:'G',room:'Bookstore',x,z,planAngle:-yaw,obstacles,reviewObstacles,outline:true}
+      if(h>=-.45&&h<H)return {name,plans,id:'G',room:shop,x,z,planAngle:-yaw,obstacles,reviewObstacles,outline:true}
     },
     interior(host,k){
       const {parent,T,offset,store,box:put,tri}=k
@@ -222,11 +237,14 @@ export function apply(data,frame,key,i,j){
       let high=ground(dx,dz)
       for(let x=-half;x<=half+.4;x+=.4)for(let z=back;z<=-.6;z+=.4)
         high=Math.max(high,ground(...world(Math.min(half,x),z)))
+      // Include both jambs and all seven sill samples at this bake.
+      for(const x of [-clear,clear,...Array.from({length:7},(_,i)=>(i-3)*porch/3)])
+        high=Math.max(high,ground(...world(x,-1)))
       floor=high+.11
       const y=floor,cap=host.eave-y
       for(let j=0;j<=8;j++){
-        const t=Math.max(0,((end+1)*j/8-1)/end),z=-1+(end+1)*j/8
-        grid[j]=Array.from({length:7},(_,i)=>{
+        const z=rowZ(j),t=Math.max(0,z/end)
+        grid[j]=Array.from({length:pad&&j>=3?9:7},(_,i)=>{
           const x=(i-3)*porch/3
           return j?Math.max(ground(...world(x,z))+.08,y*(1-t)+(ground(...world(x,end))+.08)*t):y
         })
@@ -288,16 +306,22 @@ export function apply(data,frame,key,i,j){
         leaf.hits=leaf.rows.map(r=>contact(...world(r[0],r[2]),r[3],r[5],yaw,0,r[4],'smooth',{noGrip:true,sweepRadius:2.4}))
       }
       const vertex=(i,j)=>{
-        const x=i*porch/3,z=-1+(end+1)*j/8,[a,c]=world(x,z)
+        const x=i*porch/3,z=rowZ(j),[a,c]=world(x,z)
         return [a,grid[j][i+3],c]
       }
-      for(let n=-3;n<3;n++)for(let j=0;j<8;j++){
+      for(let n=-3;n<(pad?5:3);n++)for(let j=n>=3?3:0;j<8;j++){
         const a=vertex(n,j),b=vertex(n,j+1),c=vertex(n+1,j+1),d=vertex(n+1,j)
         const tile=j<2&&(n+j)%2?'#d1cbbc':stone
         tri(a,b,c,tile);tri(a,c,d,tile)
       }
       contact(...world(0,(end-1)/2),2*porch,end+1,yaw,Math.min(...grid.flat())-y-.2,
         Math.max(...grid.flat())-y,'roof',{sampleTop:(a,c)=>offset.y+outY(...local(a-offset.x,c-offset.z))})
+      if(pad){
+        const heights=grid.slice(3).flatMap(row=>row.slice(6))
+        contact(...world((porch+side)/2,(start+end)/2),side-porch,end-start,yaw,
+          Math.min(...heights)-y-.2,Math.max(...heights)-y,'roof',
+          {sampleTop:(a,c)=>offset.y+outY(...local(a-offset.x,c-offset.z))})
+      }
       lights.forEach(([x,z],n)=>{
         const h=n===4?2.87:3.16,w=n===4?.19:.9,d=n===4?.19:.42
         const bulb=mesh(root,bar,glow,x,h,z,w,.12,d)
@@ -317,15 +341,19 @@ export function apply(data,frame,key,i,j){
         contact(...world(x,z+.174),1.94,.19,yaw,1.13,2.91)
       }
       // Two basin heights, north of the east porch.
-      const fx=porch+.65,fz=.92
-      const level=ground(...world(fx,fz))-y
-      slab(fx,fz,level+.39,.25,.78,.3,metal)
+      const baseAt=(x,z)=>(pad?outY(x,z):ground(...world(x,z)))-y
+      const base=Math.min(...sides.flatMap(k=>sides.map(j=>baseAt(fx+k*.1,fz+j*.15))))-.03
+      const level=baseAt(fx,fz)
+      slab(fx,fz,(base+level+.78)/2,.22,level+.78-base,.3,metal)
+      contact(...world(fx,fz),.22,.3,yaw,base,level+.78)
       for(const k of sides){
-        const h=level+(k===1?.84:.685)
-        slab(fx+k*.33,fz,h+.065,.44,.13,.48,'#979e9a')
-        slab(fx+k*.33,fz,h+.14,.32,.02,.34,'#59676b')
+        const x=fx+k*.33,h=baseAt(x,fz)+(k===1?.84:.6858)
+        slab(x,fz,h+.065,.44,.13,.48,'#979e9a')
+        slab(x,fz,h+.14,.32,.02,.34,'#59676b')
+        contact(...world(x,fz),.44,.48,yaw,h,h+.15)
+        slab(x,fz-.15,h+.175,.065,.05,.065,metal)
+        contact(...world(x,fz-.15),.065,.065,yaw,h+.15,h+.2)
       }
-      contact(...world(fx,fz),1.1,.48,yaw,level,level+.99)
       // Exterior ticket service only. Face the monument, not the retail route.
       const ticket=west-ox-.11
       slab(0,ticket,1.51,1.88,1.18,.055,metal)

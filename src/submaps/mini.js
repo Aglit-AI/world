@@ -1,5 +1,5 @@
 import {entryMark} from './entryMark.js';
-import {liftPath,stairPath} from './icons.js'
+import {liftPath,stairPath,floorIcons,markerKind} from './icons.js'
 
 import {floorDetails} from './circulation.js';
 // Draw the existing room plan. Cache only immutable drawing paths, never player positions.
@@ -10,8 +10,58 @@ const symbols={
   stairs:new Path2D(stairPath),
   entrance:new Path2D('M-4 0h6M0 -2l2 2-2 2M1 -4h3v8H1'),
   exit:new Path2D('M-1 -4h-3v8h3M-2 0h6M2 -2l2 2-2 2'),
-  restroom:new Path2D('M-2.5 -4v1.5M2.5 -4v1.5M-4 1v-2h3v2M-2.5 -1v5M2.5 -1l-1.6 3h3.2zM2.5 2v2')
+  restroom:new Path2D(floorIcons.restroom),
+  accessibleRestroom:new Path2D(floorIcons.accessibleRestroom),
+  water:new Path2D(floorIcons.water),
+  service:new Path2D(floorIcons.service)
 };
+// The same physical openings feed the HUD and expanded floor. A door
+// rectangle alone may be a lift, suite, passage or historical side gap.
+export function exteriorThresholds(level){
+  const entries=[];
+  if(level.planOnly)return entries;
+  const doors=level.doors||[],ids=level.doorIds||[];
+  const usable=o=>o&&!o.planOnly&&!o.hidden&&!o.disabled&&!o.blocked&&!o.private&&
+    !o.decorative&&!o.sealed&&o.outdoors!==false;
+  const seen=new Set();
+  function add(i,f){
+    const door=doors[i];
+    if(!usable(door)||!Array.isArray(door))return;
+    const [x,z,w,d]=door;
+    if(![x,z,w,d].every(Number.isFinite)||(!w&&!d))return;
+    const key=x+'/'+z;
+    if(seen.has(key))return;
+    seen.add(key);
+    entries.push({x,z,w,d,f,dir:Math.atan2(d,w*(level.frame?.xScale||1))});
+  }
+  for(const f of level.features||[]){
+    if(!usable(f)||!Number.isFinite(f.x)||!Number.isFinite(f.z))continue;
+    const outside=f.outdoors===true||f.publicEntry===true;
+    if(!['entrance','exit'].includes(f.kind)&&
+       !(outside&&['door','entry','passage','portal','gate'].includes(f.kind)))continue;
+    const id=f.entryId??f.id;
+    let index=id?ids.indexOf(id):-1;
+    if(index<0){
+      let best=outside?2.25:.01;
+      for(let i=0;i<doors.length;i++){
+        const door=doors[i];
+        if(!Array.isArray(door)||!usable(door))continue;
+        const [x,z]=door,d=(x-f.x)**2+(z-f.z)**2;
+        if(d<best){best=d;index=i}
+      }
+    }
+    if(index>=0)add(index,f);
+  }
+  // Some real sills have contacts and IDs but no directory destination.
+  for(let i=0;i<doors.length;i++){
+    const id=ids[i],door=doors[i];
+    if(door?.outdoors!==true&&door?.publicEntry!==true&&
+       !(typeof id==='string'&&/(?:^|[-/:_])sill$/.test(id)))continue;
+    if(id&&level.features?.some(f=>(f.id===id||f.entryId===id)&&!usable(f)))continue;
+    add(i);
+  }
+  return entries;
+}
 function compile(level){
   const base=new Path2D(),stairs=new Path2D(),doors=new Path2D(),windows=new Path2D(),items=new Path2D();
   for(const r of level.rooms){
@@ -25,6 +75,7 @@ function compile(level){
   }
   for(const [x,z,w,d] of level.doors||[]){doors.moveTo(x-w/2,z-d/2);doors.lineTo(x+w/2,z+d/2)}
   for(const w of level.windows||[]){windows.moveTo(w.x-w.width/2,-1);windows.lineTo(w.x+w.width/2,-1)}
+  for(const [x,z,X,Z] of level.glazingLines||[]){windows.moveTo(x,z);windows.lineTo(X,Z)}
   for(const [x,z,w,d] of [...(level.shelves||[]),...floorDetails(level).furniture])items.rect(x-w/2,z-d/2,w,d);
   const footprints=[];
   for(const {points,kind} of level.footprints||[]){
@@ -38,24 +89,7 @@ function compile(level){
   for(const f of floorDetails(level).features)if(Number.isFinite(f.x)&&Number.isFinite(f.z)){xs.push(f.x);zs.push(f.z)}
   const l=Math.min(...xs),t=Math.min(...zs),r=Math.max(...xs),b=Math.max(...zs);
   const span=Math.max(6,Math.hypot((r-l)*(level.frame?.xScale||1),b-t)*1.19);
-  // Door arrays also contain internal room openings. Only mark outside
-  // connections, snapping an offset icon to its nearest threshold.
-  const entries=[];
-  function entry(x,z,f){
-    let a=x,b=z,dir=0,best=2.25;
-    for(const [u,v,w,d] of level.doors||[]){
-      const dist=(x-u)**2+(z-v)**2;
-      if(dist<best){best=dist;a=u;b=v;dir=d>w?Math.PI/2:0}
-    }
-    entries.push({x:a,z:b,dir,f});
-  }
-  for(const f of floorDetails(level).features){
-    if((f.kind==='entrance'||f.kind==='exit')&&!f.planOnly&&Number.isFinite(f.x+f.z))entry(f.x,f.z,f);
-  }
-  if(!entries.length)for(const [i,id] of (level.doorIds||[]).entries()){
-    const door=level.doors?.[i];
-    if(door&&typeof id==='string'&&id.endsWith('sill'))entry(door[0],door[1]);
-  }
+  const entries=exteriorThresholds(level);
   const p={entries,footprints,base,stairs,doors,windows,items,span,cx:(l+r)/2,cz:(t+b)/2};paths.set(level,p);return p;
 }
 // Lay out in unrotated canvas pixels. Only the badges move, never the
@@ -63,8 +97,8 @@ function compile(level){
 function layoutPins(level,p,size){
   const scale=size/p.span,sx=scale*(level.frame?.xScale||1),pins=[];
   for(const f of floorDetails(level).features){
-    if((f.kind==='entrance'||f.kind==='exit')&&!f.planOnly)continue;
-    const icon=symbols[f.kind];
+    if(p.entries.some(e=>e.f===f))continue;
+    const kind=markerKind(f),icon=symbols[kind];
     if(!icon||!Number.isFinite(f.x)||!Number.isFinite(f.z))continue;
     const x=(f.x-p.cx)*sx,y=(f.z-p.cz)*scale;
     // Group neighbouring cars only at scales where the badges collide.
@@ -73,10 +107,10 @@ function layoutPins(level,p,size){
     if(bank){
       const n=bank.members.push(f);
       bank.x+=(x-bank.x)/n;bank.y+=(y-bank.y)/n;
-    }else pins.push({f,icon,x,y,members:[f],connector:icon===lift||f.kind==='stairs'});
+    }else pins.push({f,icon,x,y,members:[f],movable:!!floorIcons[kind]});
   }
-  // Keep other symbols and thresholds fixed. Split the offset between
-  // two connectors and revisit neighbours in small multi-way clusters.
+  // Keep doors fixed. Share offsets between connection and amenity
+  // badges. The tap target and leader follow the displaced symbol.
   const fixed=p.entries.map(e=>({x:(e.x-p.cx)*sx,y:(e.z-p.cz)*scale,entry:true}));
   const all=pins.concat(fixed);
   for(const a of pins){a.ox=a.x;a.oy=a.y}
@@ -84,20 +118,20 @@ function layoutPins(level,p,size){
     let changed=false;
     for(let i=0;i<pins.length;i++){
       const a=pins[i];
-      if(!a.connector)continue;
+      if(!a.movable)continue;
       for(let j=0;j<all.length;j++){
         const b=all[j];
-        if(b.connector&&j<=i)continue;
+        if(b.movable&&j<=i)continue;
         const dx=a.x-b.x,dy=a.y-b.y,d=Math.hypot(dx,dy);
-        if(d<(b.connector?26:b.entry?18:21)){
+        if(d<(b.movable?26:b.entry?18:21)){
           a.compact=true;
-          if(b.connector)b.compact=true;
+          if(b.movable)b.compact=true;
         }
-        const gap=(b.connector?20:b.entry?15:18)-d;
+        const gap=(b.movable?20:b.entry?15:18)-d;
         if(gap<.01)continue;
-        const shift=gap/(b.connector?2:1),u=d?shift*dx/d:shift,v=d?shift*dy/d:0;
+        const shift=gap/(b.movable?2:1),u=d?shift*dx/d:shift,v=d?shift*dy/d:0;
         a.x+=u;a.y+=v;
-        if(b.connector){b.x-=u;b.y-=v}
+        if(b.movable){b.x-=u;b.y-=v}
         changed=true;
       }
     }
@@ -159,7 +193,7 @@ export function indoorMini(ctx,size,site,yaw,player){
   if(p.size!==size)layoutPins(level,p,size);
   for(const {x,y,ox,oy,members,f} of p.pins){
     const a=half+x*c-y*s,b=half+x*s+y*c;
-    ctx.strokeStyle=f.planOnly?'#604c7c':'#0a6459';ctx.lineWidth=1.5;
+    ctx.strokeStyle=(level.planOnly||f.planOnly)?'#604c7c':'#0a6459';ctx.lineWidth=1.5;
     for(const member of members){
       const u=X(member.x,member.z),v=Y(member.x,member.z);
       last.pins.push([u,v,member]);
@@ -170,12 +204,12 @@ export function indoorMini(ctx,size,site,yaw,player){
       }
     }
   }
-  for(const {x,y,f,icon,connector,compact} of p.pins){
+  for(const {x,y,f,icon,movable,compact} of p.pins){
     const a=half+x*c-y*s,b=half+x*s+y*c;
     ctx.save();
     ctx.translate(a,b);
-    ctx.fillStyle=f.planOnly?'#604c7c':'#0a6459';
-    const r=connector?9:6;
+    ctx.fillStyle=(level.planOnly||f.planOnly)?'#604c7c':'#0a6459';
+    const r=movable?9:6;
     ctx.beginPath();
     if(compact)ctx.scale(.82,.82);
     ctx.roundRect(-r,-r,2*r,2*r,compact?4:3);
@@ -183,12 +217,14 @@ export function indoorMini(ctx,size,site,yaw,player){
     ctx.strokeStyle='white';ctx.lineWidth=1.3;ctx.lineJoin='round';ctx.stroke(icon);
     ctx.restore();
   }
+  // Draw the hero before the thresholds. A 12 px arrow could hide the
+  // entire 7 px yellow mark at a large floor's scale.
+  player?.(X(site.x,site.z),Y(site.x,site.z),north);
   for(const e of p.entries){
     const x=X(e.x,e.z),y=Y(e.x,e.z);
     entryMark(ctx,x,y,angle+e.dir);
     if(e.f)last.pins.push([x,y,e.f]);
   }
   ctx.restore();
-  player?.(X(site.x,site.z),Y(site.x,site.z),north);
   return true;
 }

@@ -168,7 +168,7 @@ export async function start(root, attach) {
   // Allow 50 occupied public channels plus headroom while preserving the per-world and per-address limits.
   // joinRate: new connections per address, one every two seconds after the first twelve, so that reconnecting does not renew what one connection may do
   let accountOf, store;
-  const { hub } = attach(server, { origin, version: String(cfg.version || ''), chatCheck: req => accountOf?.chatCheck(req), accountOf: req => accountOf?.(req),
+  const { hub } = attach(server, { origin, enforceTeleportCooldown: cfg.environment === 'production', version: String(cfg.version || ''), chatCheck: req => accountOf?.chatCheck(req), accountOf: req => accountOf?.(req),
     profileOf: id => store.readProfile(id), guestName: (...args) => store?.guestName(...args),
     maxLinks, earthSeats, maxPerIp: 4, roomsPerIp: 3, maxRooms: 64, privateRooms: 6, joinRate: [0.5, 12], ipOf: cfg.forwarded === true ? last : () => '' });
   attachLink(server, cfg.forwarded === true ? { origin, ipOf: last } : { origin });     // The Creator link (LINK.md 6 lists the paths a proxy must pass)

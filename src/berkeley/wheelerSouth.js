@@ -11,18 +11,25 @@
 // Centre pair represents a public route, not a claim about the exact
 // push-plate bay, ADA routing or the outdoor stair profile.
 import * as T from 'three'
-const half=1.2,head=2.76
+import {wheelerPortal} from './campusMap.js'
+const {half,head,edge,jamb}=wheelerPortal,hingeX=half-jamb
 // entranceSteps sets the landing 1.02 m above the underlying DEM.
 function sill(ring,landing){
-  const [a,b]=ring[8],[u,v]=ring[9],length=Math.hypot(u-a,v-b)
+  const [a,b]=ring[edge],[u,v]=ring[edge+1],length=Math.hypot(u-a,v-b)
   const x=(a+u)/2,z=(b+v)/2
   return {x,z,c:(u-a)/length,s:(b-v)/length,y:landing,length}
+}
+
+// Never let a nearby path select a second glazed door in a solid wall.
+export function wheelerFront(ring){
+  const {x,z,c,s,length}=sill(ring)
+  return {i:edge,a:x,c:z,nx:s,nz:c,l:length,yaw:Math.atan2(s,c)}
 }
 
 // Edge 8 contains thirteen separate surveyed spans. Intersect each one
 // with the opening instead of dropping the complete centre segment.
 export function wheelerShell(i,a,b,bottom,color,quad,ring,landing){
-  if(i!==8)return false
+  if(i!==edge)return false
   const {x,z,c,s,y}=sill(ring,landing)
   const start=(a[0]-x)*c-(a[2]-z)*s,run=(b[0]-a[0])*c-(b[2]-a[2])*s
   if(run<=0)return false
@@ -39,7 +46,7 @@ export function wheelerShell(i,a,b,bottom,color,quad,ring,landing){
 }
 
 export function wheelerContact(i,ring,landing,wall,store,offset,solid,top){
-  if(i!==8)return false
+  if(i!==edge)return false
   const {x,z,c,s,y,length}=sill(ring,landing)
   const band=(a,w,lo,hi)=>store.add(solid(offset.x+x+c*a,offset.z+z-s*a,w/2,.18,
     Math.atan2(s,c),lo,hi,'smooth',{noGrip:true}))
@@ -78,11 +85,11 @@ export function wheelerPair(b,ring,parent,contact){
     mesh.receiveShadow=material!==glass
     group.add(mesh)
   }
-  const frame=[[0,2.69,.04,2.4,.14,.23,dark]]
+  const frame=[[0,head-.07,.04,2*half,.14,.23,dark]]
   for(const k of [-1,1]){
-    frame.push([k*1.16,1.31,.04,.08,2.62,.23,dark])
-    const hinge=new T.Group(),w=1.114,m=-k*w/2
-    hinge.position.set(k*1.12,0,.045)
+    frame.push([k*(hingeX+jamb/2),1.31,.04,jamb,head-.14,.23,dark])
+    const hinge=new T.Group(),w=hingeX-.006,m=-k*w/2
+    hinge.position.set(k*hingeX,0,.045)
     root.add(hinge)
     const bars=[[m,.45,0,w,.86,.086,oak],[m,.123,.049,w,.21,.015,brass],
       [m,2.55,0,w,.12,.086,oak],[m,1.685,0,.047,1.61,.08,oak]]
@@ -95,7 +102,7 @@ export function wheelerPair(b,ring,parent,contact){
     batch(hinge,bars,finish)
     batch(hinge,[[m,1.685,0,.92,1.61,.018]],glass)
     if(!contact)continue
-    const q=contact(x+k*1.12*c,z-k*1.12*s,w,.13,normal,y,y+2.61,2.6)
+    const q=contact(x+k*hingeX*c,z-k*hingeX*s,w,.13,normal,y,y+2.61,2.6)
     contacts.push(q)
     const hx=q.x+.045*s,hz=q.z+.045*c
     moves.push(t=>{
@@ -104,15 +111,15 @@ export function wheelerPair(b,ring,parent,contact){
       q.c=Math.cos(normal+a);q.s=Math.sin(normal+a)
       q.x=hx+m*q.c;q.z=hz-m*q.s
     })
-    contacts.push(contact(x+k*1.16*c,z-k*1.16*s,.08,.23,normal,y,y+head))
+    contacts.push(contact(x+k*(hingeX+jamb/2)*c,z-k*(hingeX+jamb/2)*s,jamb,.23,normal,y,y+head))
   }
   batch(root,frame,finish)
-  if(contact)contacts.push(contact(x,z,2.24,.23,normal,y+2.62,y+head))
+  if(contact)contacts.push(contact(x,z,2*hingeX,.23,normal,y+head-.14,y+head))
   const setEntranceProgress=t=>{for(const move of moves)move(t)}
   setEntranceProgress(0)
-  const door={id:'campus-slot-122',x,z,y,primary:true,normal,length:2.4,
-    side:'South mezzanine · Wheeler 150',approach:b.entry.approach,doorType:'hinged',
-    glazedEntry:true,openShell:true,floorId:'M'}
+  const door={id:wheelerPortal.id,x,z,y,primary:true,normal,length:2*half,
+    side:wheelerPortal.side,approach:b.entry.approach,doorType:'hinged',
+    glazedEntry:true,openShell:true,floorId:wheelerPortal.floorId}
   // Live contacts belong to the mounted pair, never to cloned previews.
   if(contact)Object.defineProperties(door,{
     wheelerContacts:{value:contacts},setEntranceProgress:{value:setEntranceProgress}

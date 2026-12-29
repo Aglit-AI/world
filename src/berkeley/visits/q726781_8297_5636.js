@@ -10,7 +10,7 @@
 // Vestibule, paired passages and bench layout fitted. Rakes, mechanism,
 // glazing, lights and finishes estimated. No lower-floor route claimed.
 import {handmade} from '../handmade.js'
-import {G} from '../../core.js'
+import {G,emit,on} from '../../core.js'
 import {addBench} from '../../benches.js'
 import {LANTERN} from '../../anime/look/palette.js'
 
@@ -43,8 +43,8 @@ function museum(world,local,rim){
   const track=-.34,[dx,dz]=world(0,track)
   const door={x:dx,z:dz,length:2.16,normal:angle,primary:true}
   const pieces=[],panes=[],blocks=[],rooms=[],features=[],doors=[],lights=[],seats=[],paint=[]
-  const plan={building:id,id:'G',floorLabel:'RDC',revision:2,y:0,estimated:true,excerpt:true,
-    source:'https://www.musee-orangerie.fr/sites/default/files/2024-05/Plan_Guide_Orangerie_FR_EN_Mai_2024_3.pdf#page=2',
+  const plan={building:id,id:'G',floorLabel:'RDC',revision:3,y:0,estimated:true,excerpt:true,
+    source:'https://www.musee-orangerie.fr/sites/default/files/2025-07/Plan_Guide_Orangerie_FR_EN_Mai_2024_1%20(7).pdf#page=2',
     trainingEligible:false,mapOrigin:'generated-collision',rooms,doors,features,
     footprints:[],furniture:[],windows:[],stairs:[],lifts:[]}
   const plans=[plan],obstacles=[]
@@ -87,6 +87,25 @@ function museum(world,local,rim){
   features.push({id:'concorde',kind:'exit',outdoors:true,publicEntry:true,to:[],name,x:0,z:track})
   fill(0,-track,13.6,34,'Accueil')
   fill(0,34,3.4,47,'Accès aux Nymphéas')
+  // https://www.musee-orangerie.fr/en/visit-orangerie
+  // Printed plans at reception. Fitted on the existing north counter.
+  // The feature marks the walkable reader position in front of the rack.
+  const guide={id:'rdc-plan',kind:'service',name:'Accueil · Plan du musée',
+    x:-3.95,z:-3.02,estimated:true,to:[]}
+  features.push(guide)
+  // The rack sits on the continuous worktop between the monitors.
+  const gx=guide.x
+  add(gx,4.06,1.077,.78,.034,.39,iron)
+  add(gx,4.22,1.284,.77,.38,.034,'#4a5659')
+  for(let j=-1;j<=1;j++){
+    const x=gx+j*.244
+    add(x,4.118,1.228,.211,.271,.093,'#e8e6da')
+    add(x,4.066,1.306,.21,.105,.01,j===0?'#719098':'#567772')
+    add(x,4.059,1.324,.137,.015,.006,white)
+    add(x,4.059,1.289,.096,.009,.006,white)
+  }
+  add(gx,4.039,1.128,.776,.08,.034,iron)
+  for(const k of signs)add(gx+k*.38,4.088,1.23,.022,.3,.28,iron)
   // Entrance, stone orders and glazed head. The leaves run inside the
   // sidelights. No second collision wall at the survey frontage.
   for(const k of signs){
@@ -213,6 +232,26 @@ function museum(world,local,rim){
       const a=at(d,i),b=at(d,i+1)
       segment(a,b,5.52,.17)
       if(j!==0&&j!==31)paint.push({n,i,a,b})
+    }
+    // Freestanding picture guards on the long curved hangs. Stop two
+    // wall bays before each passage. Dimensions and bronze tone estimated.
+    // https://cdn.mediatheque.epmoo.fr/link/3c9igq/jlm1bx8lt6j4334.jpg
+    for(const side of signs){
+      let prior
+      for(let j=10;j<=22;j++){
+        const u=j*Math.PI/32,x=side*(rx-.54)*Math.sin(u),v=d-(rd-.62)*Math.cos(u)
+        if((j-10)%3===0){
+          add(x,v,.32,.034,.64,.034,'#897454')
+          add(x,v,.019,.113,.038,.113,'#66563e')
+        }
+        if(prior){
+          const [a,b]=prior,w=Math.hypot(x-a,v-b),yaw=Math.atan2(v-b,x-a)
+          const q=add((x+a)/2,(v+b)/2,.645,w+.008,.037,.038,'#af925b',false,yaw)
+          // One continuous barrier at player height and in the traced plan.
+          blocks.push({...q,w:w+.034,y:.332,h:.664,t:.08})
+        }
+        prior=[x,v]
+      }
     }
     // Open-centre upholstered island with continuous rounded returns.
     // https://cdn.mediatheque.epmoo.fr/link/3c9igq/jlm1bx8lt6j4334.jpg
@@ -405,6 +444,57 @@ function museum(world,local,rim){
         matrix.scale(new T.Vector3(6.16/2.78,1,1)).setPosition(a,base,b)
         addBench(parent,matrix,origin,room)
       }
+      // An original wayfinding card, not a copy of a dated guide.
+      const card=document.createElement('canvas')
+      card.width=512;card.height=208
+      const ink=card.getContext('2d')
+      ink.fillStyle='#253f43';ink.fillRect(0,0,512,208)
+      ink.fillStyle='#faf7ed';ink.font='bold 56px sans-serif'
+      ink.fillText('Plan du musée',29,74)
+      ink.fillStyle='#d0e3de';ink.font='40px sans-serif'
+      ink.fillText('RDC',30,156)
+      ink.strokeStyle='#d0e3de';ink.lineWidth=6
+      ink.strokeRect(152,119,102,44)
+      ink.beginPath();ink.moveTo(254,141);ink.lineTo(302,141);ink.stroke()
+      for(const u of [347,436]){
+        ink.beginPath();ink.ellipse(u,141,40,26,0,0,Math.PI*2);ink.stroke()
+      }
+      const print=new T.CanvasTexture(card)
+      print.colorSpace=T.SRGBColorSpace
+      const label=new T.Mesh(new T.PlaneGeometry(1.03,.42),new T.MeshBasicMaterial({map:print}))
+      label.position.set(gx,.61,-3.823)
+      root.add(label)
+      let mounted=true
+      const [gxWorld,gzWorld]=world(gx,guide.z)
+      const read={
+        id:id+'-rdc-plan',kind:'guide',label:guide.name,prompt:'View map',radius:.24,auto:false,
+        x:gxWorld+(origin?.x||0),z:gzWorld+(origin?.z||0),y:base+(origin?.y||0),
+        get enabled(){
+          const p=G.player?.pos
+          if(!mounted||!parent.parent||!origin||!p||Math.abs(p.y-this.y)>.65||
+            Math.abs(p.x-this.x)>2||Math.abs(p.z-this.z)>2)return false
+          const [x,z]=local(p.x-origin.x,p.z-origin.z)
+          return Math.abs(x-gx)<1.43&&z>=-3.46&&z< -1.97
+        },
+        use(){
+          if(!this.enabled||G.mode!=='play'||G.sys.real?.indoorMap?.building!==id)return false
+          emit('menu:open',{menu:'map'})
+          return true
+        }
+      }
+      G.interactables.push(read)
+      // quests.rebuild clears the list even when a preview survives entry.
+      const offPlan=on('game:start',()=>queueMicrotask(()=>{
+        if(mounted&&parent.parent&&!G.interactables.includes(read))G.interactables.push(read)
+      }))
+      parent.addEventListener('removed',function releasePlan(){
+        mounted=false;offPlan()
+        parent.removeEventListener('removed',releasePlan)
+        const index=G.interactables.indexOf(read)
+        if(index>=0)G.interactables.splice(index,1)
+        if(G.focus===read)G.focus=null
+        print.dispose();label.material.dispose()
+      })
       finish(T,root,paint,pieces,centres)
       const material=new T.MeshStandardMaterial({color:0xaac5ca,opacity:.28,transparent:true,
         roughness:.16,depthWrite:false})

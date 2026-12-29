@@ -57,7 +57,14 @@ export function airliner(){
   hull.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
   hull.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   hull.setIndex(indices);hull.computeVertexNormals();
+  // The livery's alpha cuts the actual openings in the opaque pass. A
+  // single translucent inner shell shares the hull and its changing shape.
+  body.alphaTest=.56;
   const cabin=part(hull,body);
+  const glazing=new T.MeshBasicMaterial({color:0x59839b,side:T.DoubleSide,
+    transparent:true,opacity:.32,depthWrite:false,forceSinglePass:true});
+  const windows=new T.Mesh(hull,glazing);
+  windows.scale.set(.998,.998,.9998);cabin.add(windows);
   const hullPositions=hull.getAttribute('position');
   function panel(mat,a,b,c,d){
     const g=new T.BufferGeometry();

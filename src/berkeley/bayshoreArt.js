@@ -1,6 +1,27 @@
+import {credit} from './artCredits.js';
 // San Francisco Arts Commission collection. Coordinates and walking approaches
 // © OpenStreetMap contributors (ODbL). Each approach is independent of yaw.
 export const bayshoreArt={
+  // Outdoor public plaza, independent of the Store. © OpenStreetMap
+  // contributors, ODbL, way 1503664921 v1. Artist project year.
+  'bayshore-halo-google':{
+    model:"bayshore",name:"Halo",artist:"SOFTlab",type:"sculpture",
+    year:2023,yearEvent:"Artist’s project date",material:"Aluminum tubes and dichroic acrylic",
+    place:"Google Visitor Experience, Mountain View, California",
+    mapAliases:["Halo pavilion","Gradient Canopy"],tags:["California","USA","Google","iridescence","pavilion","public art"],
+    credits:[credit('softlab','studio','https://soft-lab.com/project/halo/')],
+    hint:"Follow the curved path south of the Google Store to a silver cylinder on a grassy rise.",
+    fact:"Step through one of the silver arches and look up. SOFTlab lined Halo with folds of dichroic acrylic that let some colors through and reflect others. Walk across the opening and watch a single facet change color while the patch of sky above it stays blue.",
+    source:"https://soft-lab.com/project/halo/",
+    storySource:"https://visit.withgoogle.com/visitor-experience/art/",
+    siteSource:"https://www.openstreetmap.org/way/1503664921",
+    mapPoint:"https://www.openstreetmap.org/way/1503664921",
+    dimensionsSource:"https://www.openstreetmap.org/way/1503664921",
+    reference:"https://soft-lab.com/wp-content/uploads/2023/07/Softlab-Google_0013-1-scaled.jpg",
+    center:[37.42124555,-122.0810266],view:[37.42129045,-122.0810323],
+    width:6.2,depth:6.2,estimatedHeight:6.8,radius:3.1,clearance:0,
+    yaw:0,pitch:-.33,pose:[[-.5,1.58,-8.2],[0,3.25,0],53]
+  },
   'bayshore-10098615543':{
     model:"bayshore",name:"Doughboy",type:"memorial",material:"Bronze on a natural boulder",
     artist:"Melvin Earl Cummings",year:1928,yearEvent:"Date of work",

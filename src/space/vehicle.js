@@ -98,7 +98,33 @@ export function rocket(){
   }
   const tube=(top,bottom,h,y,color)=>mesh(new T.CylinderGeometry(top,bottom,h,48),color,0,y,0);
   tube(2,1.75,2,3,navy);
-  tube(2,2,12,10,white);
+  // One continuous shell with eight true portholes. Split just the
+  // window band into short arcs, keeping the original radius and bounds.
+  const shell=[],step=Math.PI/4;
+  function strip(a,b,y0,y1,h0,h1){
+    const point=(u,y)=>[2*Math.sin(u),y,2*Math.cos(u)];
+    const p=point(a,y0),q=point(b,y1),r=point(b,h1),s=point(a,h0);
+    shell.push(...p,...q,...r,...p,...r,...s);
+  }
+  for(let i=0;i<8;i++){
+    const angle=i*step;
+    for(let j=0;j<20;j++){
+      const a=Math.PI*j/20,b=Math.PI*(j+1)/20;
+      const x=angle-.19*Math.cos(a),z=angle-.19*Math.cos(b);
+      const u=.38*Math.sin(a),v=.38*Math.sin(b);
+      strip(x,z,4,4,14-u,14-v);strip(x,z,14+u,14+v,16,16);
+    }
+    for(let j=0;j<4;j++){
+      const gap=(step-.38)/4;
+      strip(angle+.19+j*gap,angle+.19+(j+1)*gap,4,4,16,16);
+    }
+  }
+  const wall=new T.BufferGeometry();
+  wall.setAttribute('position',new T.Float32BufferAttribute(shell,3));
+  const normal=[];
+  for(let i=0;i<shell.length;i+=3)normal.push(shell[i]/2,0,shell[i+2]/2);
+  wall.setAttribute('normal',new T.Float32BufferAttribute(normal,3));
+  mesh(wall,white,0,0,0,{side:T.DoubleSide});
   tube(1.55,2,2,17,white);
   tube(1.2,1.55,1,18.5,navy);
   tube(.72,1.2,1.7,19.85,orange);
@@ -129,7 +155,7 @@ export function rocket(){
     const rim=mesh(new T.TorusGeometry(.4,.065,8,32),gold,1.99*Math.sin(a),14,1.99*Math.cos(a));
     rim.rotation.y=a;
     const glass=mesh(new T.SphereGeometry(.4,24,16),0x204467,1.99*Math.sin(a),14,1.99*Math.cos(a),
-      {emissive:0x106b94,roughness:.08});
+      {emissive:0x106b94,roughness:.08,transparent:true,opacity:.29,depthWrite:false});
     glass.scale.z=.3; glass.rotation.y=a;
   }
   for(let i=0;i<4;i++){

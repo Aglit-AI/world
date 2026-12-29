@@ -30,7 +30,11 @@ export function apply(data,frame,key,i,j){
   const ring=h.rim[0],A=pts[20],B=pts[21]
   const edge=ring.findIndex((p,k)=>p===A&&ring[(k+1)%ring.length]===B||p===B&&ring[(k+1)%ring.length]===A)
   if(edge<0)return
-  const art=house(ring,edge,A,B)
+  const approachEdges=new Set([17,18].map(n=>ring.findIndex((p,k)=>{
+    const q=ring[(k+1)%ring.length]
+    return p===pts[n]&&q===pts[n+1]||q===pts[n]&&p===pts[n+1]
+  })))
+  const art=house(ring,edge,A,B,approachEdges)
   Object.assign(h,handmade,{name,campusArt:art,anchor:art.door,height:7.65,levels:1,
     shape:'flat',pitched:false,unknown:false,colour:sage,tile:'#585247'})
   const paving=data.mask.paving
@@ -38,7 +42,7 @@ export function apply(data,frame,key,i,j){
   for(const cell of data.cells.values())if(cell.trees)cell.trees=cell.trees.filter(([x,z,t])=>t==='mapped'||!art.hard(x,z))
 }
 
-function house(ring,edge,A,B){
+function house(ring,edge,A,B,approachEdges){
   const X=(A[0]+B[0])/2,Z=(A[1]+B[1])/2,len=Math.hypot(A[0]-B[0],A[1]-B[1])
   const c=(A[0]-B[0])/len,s=(B[1]-A[1])/len,yaw=Math.atan2(s,c)
   const world=(x,z)=>[X+c*x+s*z,Z-s*x+c*z]
@@ -109,7 +113,50 @@ function house(ring,edge,A,B){
   add(0,2.8,0,half*2,.6,.18,oak)
   add(0,2.8,.093,3.76,.52,.018,oak)
   for(const sign of pair)add(sign*(half+.045),1.25,0,.09,2.5,.19,oak)
-  add(0,3.23,1.51,6.2,.26,3.18,oak)
+  // Hostess House historic inventory, 27 University (pastheritage.org),
+  // macpark.com front photo. One continuous raised veranda with check
+  // cloths flanking the original step run. Keep the window-side lane open.
+  const terrace=10.6,outside=[],chairs=[]
+  function fixture(x,z,w,d,h,lo=0,bar=false){outside.push({x,z,w,d,h,lo,bar})}
+  add(0,3.23,1.55,terrace*2+.28,.26,3.1,oak)
+  add(0,3.21,3.12,terrace*2+.32,.22,.08,cream)
+  for(const side of pair){
+    for(const station of [6.8,10.4]){
+      const x=side*station
+      add(x,1.55,2.64,.2,3.1,.2,cream)
+      fixture(x,2.64,.2,.2,3.1)
+    }
+    for(const h of [.44,.95]){
+      add(side*6.25,h,2.735,8.3,.06,.055,iron)
+      fixture(side*6.25,2.735,8.3,.055,h+.03,h-.03,true)
+      add(side*10.48,h,1.36,.055,.06,2.72,iron)
+      fixture(side*10.48,1.36,.055,2.72,h+.03,h-.03,true)
+    }
+    for(const station of [2.1,4.3,8.7]){
+      add(side*station,.48,2.735,.055,.96,.055,iron)
+      fixture(side*station,2.735,.055,.055,.96)
+    }
+    for(const station of [4.12,7.98]){
+      const x=station*side,z=1.9
+      add(x,.35,z,.12,.7,.12,iron)
+      add(x,.04,z,.64,.08,.58,iron)
+      add(x,.73,z,.94,.06,.84,cream)
+      for(let i=0;i<6;i++)for(let j=0;j<6;j++)if((i+j)%2)
+        add(x+(i-2.5)*.156,.763,z+(j-2.5)*.14,.156,.006,.14,red)
+      fixture(x,z,.94,.84,.766)
+      const seat=x+side*1.83
+      chairs.push([seat,z,side])
+      fixture(seat,z,.6,.62,.85)
+      for(const a of pair){
+        for(const b of pair)add(seat+a*.24,.21,z+b*.245,.045,.42,.045,iron)
+        add(seat+side*.266,.63,z+a*.245,.04,.42,.04,iron)
+      }
+      add(seat,.45,z,.6,.06,.62,iron)
+      for(const h of [.68,.8])add(seat+side*.266,h,z,.05,.09,.6,iron)
+      add(x,2.81,z,.03,.58,.03,iron)
+      add(x,2.4,z,.24,.24,.24,LANTERN)
+    }
+  }
   for(let j=0;j<6;j++){
     const z=-1.17-j*2.34
     add(0,H-.14,z,20,.28,.19,oak)
@@ -120,6 +167,7 @@ function house(ring,edge,A,B){
       if(j===1||j===4)lights.push([x,3.79,z])
     }
   }
+  for(const sign of pair)lights.push([sign*4.12,2.23,1.9])
   const leaves=pair.map(sign=>{
     const row=[sign*half/2,0,0,half,2.5,.074]
     obstacles.push(row)
@@ -175,7 +223,7 @@ function house(ring,edge,A,B){
     })
   }
   const inside=(x,z)=>Math.abs(x)<=W&&z<=0&&z>=-D
-  const porch=(x,z)=>z>=0&&z<=end&&Math.abs(x)<=(z<=landing?3:wide)
+  const porch=(x,z)=>z>=0&&z<=end&&Math.abs(x)<=(z<=landing?terrace:wide)
   const hard=(X,Z)=>{const p=local(X,Z);return inside(...p)||porch(...p)}
   function stair(z){return floor-(floor-base)*Math.min(steps,Math.max(0,Math.ceil((z-landing)*steps/(toe-landing))))/steps}
   function height(x,z){
@@ -196,6 +244,7 @@ function house(ring,edge,A,B){
       if(Math.abs(x-u)<w/2&&Math.abs(z-v)<d/2)return true
     }
     if(inside(x,z))return false
+    if(outside.some(p=>Math.abs(x-p.x)<p.w/2&&Math.abs(z-p.z)<p.d/2))return true
     if(Math.abs(Math.abs(x)-2.7)<.23&&Math.abs(z-2.64)<.23)return true
     if(Math.abs(Math.abs(x)-1.88)<.06&&z>=landing&&z<=toe)return true
     let hit=false
@@ -286,7 +335,9 @@ function house(ring,edge,A,B){
         l.hit=hit(l.sign*half,0,half,.074,0,2.5,'smooth',{noGrip:true,sweepRadius:1.3})
         move(l)
       }
-      hit(0,landing/2,6,landing,-Infinity,0,'roof')
+      hit(0,landing/2,2*terrace,landing,-Infinity,0,'roof')
+      hit(0,1.55,2*terrace+.28,3.1,3.1,3.36,'roof',{crossbar:true})
+      for(const p of outside)hit(p.x,p.z,p.w,p.d,p.lo,p.h,'wall',p.bar?{crossbar:true}:{})
       const run=(toe-landing)/steps
       for(let i=0;i<steps;i++){
         const z=landing+(i+.5)*run,y=stair(z)-floor
@@ -300,6 +351,35 @@ function house(ring,edge,A,B){
         sampleTop:(x,z)=>offset.y+height(...local(x-offset.x,z-offset.z))})
     },
     drawElevation(b,{i,T,parent,box,top}){
+      // The two station-facing returns are the nearest wing in the
+      // arrival cone. Preserve district wall contacts and the private wing.
+      if(approachEdges.has(i)){
+        const [a,d]=ring[i],[u,v]=ring[(i+1)%ring.length]
+        const span=Math.hypot(u-a,v-d),angle=Math.atan2(d-v,u-a)
+        const n=Math.max(2,Math.round(span/3.1)),pitch=span/n
+        const y=floor??b.base+1.2
+        const sheet=new T.MeshStandardMaterial({color:0x9eb3b0,roughness:.22,transparent:true,opacity:.35,depthWrite:false,side:T.DoubleSide})
+        sheet.forceSinglePass=true
+        const pane=new T.PlaneGeometry(pitch-.52,2.12)
+        pane.addEventListener('dispose',()=>sheet.dispose())
+        function strip(t,h,w,height,depth,col){
+          box(a+(u-a)*t/span,y+h,d+(v-d)*t/span,w,height,depth,angle,col)
+        }
+        strip(span/2,-.7,span,3,.2,sage)
+        strip(span/2,(top-y+2.92)/2,span,top-y-2.92,.2,sage)
+        strip(span/2,top-y-.18,span,.28,.42,cream)
+        for(let j=0;j<n;j++){
+          const t=(j+.5)*pitch
+          for(const sign of pair)strip(t+sign*(pitch/2-.13),1.86,.26,2.12,.2,cream)
+          strip(t,1.86,.065,2.12,.16,cream)
+          strip(t,2.36,pitch-.52,.062,.16,cream)
+          strip(t,.75,pitch-.34,.1,.32,cream)
+          const glass=new T.Mesh(pane,sheet)
+          glass.position.set(a+(u-a)*t/span,y+1.86,d+(v-d)*t/span)
+          glass.rotation.y=angle;parent.add(glass)
+        }
+        return true
+      }
       if(i!==edge)return false
       const y=floor??b.base+1.2
       function draw(x,h,z,w,t,d,col){
@@ -310,10 +390,10 @@ function house(ring,edge,A,B){
       draw(0,(top-y+3.1)/2,0,len,top-y-3.1,.18,cream)
       draw(0,-.12,-D/2,2*W,.24,D,'#9e7755')
       draw(0,H+.09,-D/2,2*W,.18,D,cream)
-      draw(0,-1,landing/2,6,2,landing,red)
+      draw(0,-1,landing/2,2*terrace,2,landing,red)
       for(const p of pieces)draw(...p)
       if(grid){
-        bindVisitSlab(ground,parent,[X,Z,c,s],[[-W,W,0,D]])
+        bindVisitSlab(ground,parent,[X,Z,c,s],[[-W,W,0,D],[-terrace,terrace,-landing,0]])
         const run=(toe-landing)/steps
         for(let j=0;j<steps;j++){
           const z=landing+(j+.5)*run,h=stair(z)-floor
@@ -338,7 +418,8 @@ function house(ring,edge,A,B){
       const sign=new T.Mesh(new T.PlaneGeometry(3.68,.46),new T.MeshLambertMaterial({map:tex}))
       sign.position.set(0,2.8,.105);root.add(sign)
       const covers=G.sys.rainCovers??=new Map()
-      covers.set(root,[{x:0,z:-D/2,w:2*W,t:D,bottom:-.24,top:H+.18}])
+      covers.set(root,[{x:0,z:-D/2,w:2*W,t:D,bottom:-.24,top:H+.18},
+        {x:0,z:1.55,w:2*terrace,t:3.1,bottom:-.2,top:3.36}])
       const pane=new T.PlaneGeometry(),unit=new T.BoxGeometry()
       const glass=new T.MeshStandardMaterial({color:0xa9c7c4,transparent:true,opacity:.21,roughness:.18,side:T.DoubleSide,depthWrite:false})
       glass.forceSinglePass=true
@@ -359,10 +440,25 @@ function house(ring,edge,A,B){
         move(l)
       }
       for(const [x,h,z] of lights){
-        const lamp=new T.PointLight(0xffe1b6,17,9,2)
+        const lamp=new T.PointLight(0xffe1b6,z>0?9:17,z>0?6:9,2)
         lamp.position.set(x,h,z);root.add(lamp)
       }
       const origin=offset
+      if(origin)for(const [x,z,side] of chairs){
+        const [a,d]=world(x,z)
+        const state={get inside(){
+          const p=G.player?.pos
+          if(!p)return false
+          const [u,v]=local(p.x-origin.x,p.z-origin.z)
+          const reach=side*(x-u),feet=p.y-origin.y-y
+          if(!porch(u,v)||Math.abs(v-z)>.31)return false
+          if(G.player.seat?.bench)return Math.abs(reach)<.23&&feet>=-.16&&feet<=.64
+          const r=G.player.shape?.r??.4
+          return Math.abs(feet)<.16&&reach>=.30+r&&reach<=1.36-r
+        }}
+        addBench(parent,new T.Matrix4().makeRotationY(yaw-side*Math.PI/2)
+          .scale(new T.Vector3(.62/2.78,.48/.52,1)).setPosition(a,y,d),origin,state)
+      }
       if(origin)for(const [x,z] of seats){
         const [a,d]=world(x,z)
         const state={get inside(){

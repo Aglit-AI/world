@@ -77,12 +77,155 @@ export function openTaiheBay(parts){
     ctx.fillRect(-gap/2,rail-.17,gap,.34)
     ctx.restore()
   }
-  return {gap,front,base,head,rail,columns,walkMap}
+  return {gap,front,base,head,rail,columns,walkMap,rings:parts.slice(0,5)}
+}
+
+// Outer timber courses of Taihedian's double eaves. The existing head
+// beams and column blocks stay in place behind this projecting work.
+// Palace Museum 236465, detail photograph 1604. Sections and spacing
+// are visual estimates, fitted between the two surveyed ring pairs.
+function eaveTimber({rings},{T,emit}){
+  const [plinth,wall,hip,core,skirt]=rings
+  const layers=new Map()
+  const blue='#183e59',jade='#237363',vermilion='#963322',gold='#dfaa4b',light='#92b69a'
+  const a=wall.b[4],ca=Math.cos(a),sa=Math.sin(a)
+  // Emit in the existing ground-floor wall frame. The upper hip, core
+  // and lower drip line each have a slightly different centre and yaw.
+  function corner(b,q,t){
+    const u=t*b[q%2?3:2]/2,v=b[q%2?2:3]/2
+    const theta=b[4]-a-q*Math.PI/2,c=Math.cos(theta),s=Math.sin(theta)
+    const dx=b[0]-wall.b[0],dz=b[1]-wall.b[1]
+    return [dx*ca+dz*sa+c*u-s*v,dz*ca-dx*sa+s*u+c*v]
+  }
+  function face(t,A,B,C,D){
+    if(!layers.has(t))layers.set(t,[])
+    layers.get(t).push(...A,...B,...C,...A,...C,...D)
+  }
+  for(const upper of [false,true]){
+    const inner=upper?core:wall,outer=upper?hip:plinth
+    const level=inner.y[1],rise=upper?hip.h:skirt.h
+    const lift=Math.min(.29*rise,outer.b[3]*.068)
+    for(let q=0;q<4;q++){
+      const bays=q%2?5:11
+      const half=outer.b[q%2?3:2]/2
+      // r follows the fan of the existing soffit, wall to eave. h is
+      // measured down from it. Adjacent faces meet on one corner ray.
+      function at(t,r,h){
+        const [x,z]=corner(inner.b,q,t),[u,v]=corner(outer.b,q,t)
+        return [x+(u-x)*r,level-.075+r*(lift*t**6-.165)-h,z+(v-z)*r]
+      }
+      // A tapered section between two radial stations. The outer end
+      // and underside can carry different painted finishes.
+      function arm(t,w,r0,r1,top,bottom,drop,paint,end){
+        const l=t-w/half,h=t+w/half
+        const A=at(l,r0,top),B=at(h,r0,top),C=at(h,r1,top+drop),D=at(l,r1,top+drop)
+        const E=at(l,r0,bottom),F=at(h,r0,bottom),G=at(h,r1,bottom+drop),H=at(l,r1,bottom+drop)
+        face(paint,E,F,G,H);face(paint,A,E,H,D);face(paint,B,C,G,F)
+        face(end,D,H,G,C);face(paint,A,B,F,E)
+        if(top>0)face(paint,A,D,C,B)
+      }
+      // Painted beam fields below the upper brackets. Frame each surviving
+      // gilded bar with two returning scrolls and keep the sign bay clear.
+      if(upper){
+        const span=inner.b[q%2?3:2],pitch=span/bays
+        function panel(x,h,z){
+          const [u,v]=corner(inner.b,q,2*x/span)
+          const [X,Z]=corner(inner.b,q,0)
+          const [R,S]=corner(inner.b,q,2/span)
+          return [u-z*(S-Z),level-1.51+h,v+z*(R-X)]
+        }
+        for(let i=0;i<bays;i++){
+          if(q===0&&i===(bays-1)/2)continue
+          const mid=(i+.5)*pitch-span/2
+          function band(coords,w,z,colour){
+            for(let j=1;j<coords.length;j++){
+              const [l,h]=coords[j-1],[r,k]=coords[j]
+              const x=mid+l*pitch,y=mid+r*pitch
+              const f=w/Math.hypot(x-y,h-k),dx=(k-h)*f,dy=(x-y)*f
+              face(colour,panel(x+dx,h+dy,z),panel(y+dx,k+dy,z),
+                panel(y-dx,k-dy,z),panel(x-dx,h-dy,z))
+            }
+          }
+          for(const side of signs){
+            const line=[[-.44,.18],[-.33,.61],[-.22,.61],[-.16,.37],
+              [0,.63],[.16,.37],[.22,.61],[.33,.61],[.44,.18]]
+            const contour=line.map(([x,y])=>[x,y*side])
+            band(contour,.113,.401,jade)
+            band(contour,.032,.409,gold)
+            const curl=[[.04,.16],[.13,.27],[.22,.16],[.297,.31],[.26,.44],[.22,.34]]
+            band(curl.map(([x,y])=>[x*side,y*side]),.049,.425,'#e9c271')
+          }
+          // Faceted boss over the beam centre and narrow blue centre.
+          for(let j=0;j<12;j++){
+            const arc=(i,r,z)=>panel(mid+r*Math.cos(i*Math.PI/6),r*Math.sin(i*Math.PI/6),z)
+            face('#b97732',arc(j,.318,.394),arc(j+1,.318,.394),arc(j+1,.318,.487),arc(j,.318,.487))
+            face(j%2?gold:'#f7d989',arc(j,.318,.487),arc(j+1,.318,.487),
+              arc(j+1,.154,.536),arc(j,.154,.536))
+            face(jade,arc(j,.154,.536),arc(j+1,.154,.536),arc(j+1,.005,.546),arc(j,.005,.546))
+          }
+        }
+      }
+      // Continuous upturned edge boards with a narrow gilt moulding.
+      const count=bays*4
+      for(let i=0;i<count;i++){
+        const l=2*i/count-1,r=2*(i+1)/count-1
+        const strip=(depth,lo,hi,paint)=>face(paint,at(l,depth,lo),at(r,depth,lo),
+          at(r,depth,hi),at(l,depth,hi))
+        strip(.976,-.04,.15,vermilion)
+        strip(.976,.15,.205,gold)
+        strip(.976,.205,.38,jade)
+        strip(.858,0,.38,blue)
+        face(vermilion,at(l,.858,.38),at(r,.858,.38),at(r,.976,.38),at(l,.976,.38))
+        for(let j=0;j<3;j++){
+          const t=l+(r-l)*(j+.5)/3
+          arm(t,.091,.57,.963,-.018,.17,.36,blue,light)
+        }
+      }
+      // Graduated projecting arms and transverse saddles. Keep the
+      // column-top arms wider than the sets between them.
+      const stations=bays*(upper?3:4)
+      for(let i=1;i<stations;i++){
+        const t=2*i/stations-1
+        const onPost=i%(upper?3:4)===0
+        const width=Math.min(half/stations*.88,onPost ? .64:.49)
+        if(upper&&q===0&&Math.abs(t)*half<1.1)continue
+        const root=upper ? .07:.36
+        arm(t,width*.32,root,.69,.19,.47,.32,vermilion,gold)
+        arm(t,width*.61,.46,.62,.5,.72,.015,blue,blue)
+        arm(t,width*.23,.52,.873,.51,.72,.2,jade,gold)
+        arm(t,width,.71,.815,.22,.49,.034,blue,jade)
+        arm(t,width*.28,.76,.907,.18,.4,.29,vermilion,light)
+        for(const sign of signs){
+          const seat=t+sign*width*.72/half
+          arm(seat,.094,.686,.834,-.03,.225,.025,jade,gold)
+        }
+      }
+      // One swept corner beam per hip, rather than one per adjoining face.
+      const step=.22/half,next=.22/(outer.b[q%2?2:3]/2)
+      const start=at(1-step,.08,.43),tip=at(1-step,.99,.71)
+      const flank=(r,h)=>{
+        const [x,z]=corner(inner.b,(q+1)%4,-1+next)
+        const [u,v]=corner(outer.b,(q+1)%4,-1+next)
+        return [x+(u-x)*r,level-.075+r*(lift*(1-next)**6-.165)-h,z+(v-z)*r]
+      }
+      const right=flank(.99,.71),back=flank(.08,.43)
+      face(vermilion,start,tip,right,back)
+      face(blue,start,at(1-step,.08,0),at(1-step,.99,0),tip)
+      face(blue,right,flank(.99,0),flank(.08,0),back)
+      face(gold,tip,at(1-step,.99,0),flank(.99,0),right)
+    }
+  }
+  for(const [paint,vertices] of layers){
+    const g=new T.BufferGeometry()
+    g.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+    emit(g,paint)
+  }
 }
 
 // Room fittings seen through the opening stay in the pavilion batch at
 // every distance. Their local origin is the centre of the hall floor.
-export function taiheSightline({gap,front,base,head,rail},kit){
+export function taiheSightline({gap,front,base,head,rail,rings},kit){
+  if(Array.isArray(rings)&&rings.length===5)eaveTimber({rings},kit)
   const {box,drum,T,emit}=kit
   const slab=(x,z,w,d,y,h,t)=>box(x,base+y+h/2,z,w,h,d,t)
   const post=(x,z,lo,hi,r,t,color)=>drum(x,z,base+lo,base+hi,r,t,color,12)
@@ -161,12 +304,73 @@ export function taiheSightline({gap,front,base,head,rail},kit){
     slab(i*1.16,z+.26,.77,.06,1.86,h-.92,'#a55c22')
     post(i*1.16,z,h+1.4,h+1.7,.29,.09,gold)
   }
-  slab(0,-2.85,2.7,1.64,1.41,.78,ochre)
-  slab(0,-2.85,2.95,1.78,2.19,.23,gold)
-  slab(0,-3.57,2.7,.24,2.42,1.76,gold)
-  for(const k of signs)slab(k*1.34,-2.82,.23,1.58,2.42,.52,gold)
-  post(0,-3.57,4.18,4.62,.72,.19,gold)
-  slab(0,-1.34,2.25,1.23,1.41,.28,'#cd8930')
+  // Palace Museum https://young.dpm.org.cn/info/305
+  // Seat width 1.585, seat height .49, overall 1.725, footrest .30 m.
+  // https://img.dpm.org.cn/Uploads/Picture/dc/1606%5B1024%5D.jpg
+  // https://img.dpm.org.cn/Uploads/Picture/dc/14498.jpg
+  // Approximate depths, scrolls and relief. All fittings stay behind the rail.
+  const dais=1.405,seatZ=-2.85,bright='#ffdb78',bronze='#82401b',reed='#ce8127'
+  function carving(points,r,t){
+    const path=new T.CatmullRomCurve3(points.map(([x,y,z])=>new T.Vector3(x,base+dais+y,z)))
+    emit(new T.TubeGeometry(path,points.length*2,r,5,false),t)
+  }
+  function bead(x,y,z,w,h,d,t){
+    emit(new T.SphereGeometry(1,8,5).scale(w,h,d),t,x,base+dais+y,z)
+  }
+  // Layered waist, projecting mouldings and a line of gilt bosses.
+  for(const [w,d,y,h,t] of [
+    [1.57,1.07,0,.075,reed],[1.5,1,.075,.055,bright],
+    [1.39,.94,.13,.16,bronze],[1.49,1,.29,.07,gold],
+    [1.585,1.09,.36,.07,reed],[1.585,1.09,.43,.06,bright]
+  ])slab(0,seatZ,w,d,dais+y,h,t)
+  for(let i=-5;i<=5;i++)bead(i*.12,.21,seatZ+.47,.042,.059,.027,gold)
+  const backZ=seatZ-.46
+  slab(0,backZ,1.32,.12,dais+.49,.76,reed)
+  slab(0,backZ+.07,.88,.04,dais+.61,.61,bronze)
+  slab(0,backZ,.85,.14,dais+1.25,.19,gold)
+  for(const k of signs){
+    // Swept chair rail falls from the crown around the open arm.
+    carving([[0,1.53,backZ],[k*.36,1.46,backZ],[k*.64,1.24,backZ],
+      [k*.73,1.06,seatZ-.23],[k*.73,.9,seatZ+.19],[k*.71,.87,seatZ+.42],
+      [k*.69,.77,seatZ+.45],[k*.69,.74,seatZ+.38]],.065,gold)
+    for(const [z,h] of [[-.29,1.12],[.04,.95],[.38,.86]])
+      post(k*.69,seatZ+z,dais+.49,dais+h,.046,.037,reed)
+    carving([[k*.05,.75,backZ+.1],[k*.32,.83,backZ+.1],
+      [k*.23,1.1,backZ+.1],[k*.1,.99,backZ+.1],[k*.18,.91,backZ+.1]],.032,bright)
+  }
+  // Central mask and six opposed pairs along the chair ring. Small
+  // carvings read as silhouettes from the south viewing threshold.
+  function dragon(x,y,z,r){
+    bead(x,y,z,r,r*.81,r*.84,reed)
+    for(const k of signs){
+      bead(x+k*r*.49,y+r*.16,z+r*.62,r*.32,r*.21,r*.23,bronze)
+      bead(x+k*r*.68,y+r*.66,z,r*.19,r*.59,r*.24,bright)
+    }
+    bead(x,y-r*.33,z+r*.71,r*.63,r*.32,r*.38,bright)
+  }
+  dragon(0,1.55,backZ+.04,.14)
+  for(const k of signs)for(const [x,y,z] of [
+    [.21,1.51,-.46],[.42,1.43,-.46],[.61,1.27,-.46],
+    [.73,1.07,-.23],[.73,.94,.07],[.71,.86,.41]
+  ])dragon(k*x,y,seatZ+z,.078)
+  slab(0,-1.98,1.27,.55,dais,.07,reed)
+  slab(0,-1.98,1.14,.46,dais+.07,.15,bronze)
+  slab(0,-1.98,1.3,.58,dais+.22,.08,gold)
+  // Enrich the seven existing screen leaves. Each cloud scroll sits
+  // on its own stepped panel, never across the return to its neighbour.
+  for(let i=-3;i<=3;i++){
+    const x=i*1.16,z=-5.4+Math.abs(i)*.42+.29,h=4.62-Math.abs(i)*.42
+    const mid=.455+(h-.92)/2
+    for(const k of signs){
+      slab(x+k*.36,z,.034,.04,1.89,h-.98,bright)
+      carving([[x,mid+k*.2,z],[x+k*.25,mid+k*.47,z],
+        [x-k*.17,mid+k*.74,z],[x-k*.2,mid+k*.98,z],
+        [x+k*.11,mid+k*.96,z],[x+k*.05,mid+k*.79,z]],.042,gold)
+    }
+    bead(x,mid,z,.23,.27,.065,reed)
+    dragon(x,mid,z+.045,.145)
+    slab(x,z,1.03,.095,1.405+h-.24,.078,bright)
+  }
   for(const k of signs){
     slab(k*7,-12,3,.35,.05,6.9,red)
     for(let i=-3;i<=3;i++)slab(k*7+i*.37,-11.77,.09,.11,2,4.77,gold)

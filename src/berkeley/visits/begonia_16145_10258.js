@@ -11,6 +11,11 @@
 // https://media-cdn.tripadvisor.com/media/photo-s/15/74/b3/66/photo1jpg.jpg
 // Photo estimates: entrance facet and leaf travel, counter, furniture, zoning,
 // roof heights and fixtures. No surveyed tenant plan or access through works.
+// 2026-12-29: garden hours distinguish closed floral displays from
+// open Picnic Café. Concrete Playground front view shows doors folding
+// outward and slatted green chairs. TripAdvisor 15/74/b3/66 shows a
+// tall glazed cabinet on the left of the counter. 17/f1/0a/d1 shows
+// pale timber chairs and the aisle. Arrangement and hinge offsets inferred.
 import {ShapeUtils,Vector2} from 'three'
 import {G} from '../../core.js'
 import {addBench} from '../../benches.js'
@@ -63,7 +68,7 @@ export function apply(data,frame,key,i,j){
 }
 
 function install(b,ring,at,local,angle,{left,right,wing,rear}){
-  const [X,Z]=at(0,0),door={x:X,z:Z,normal:Math.PI-angle,length:width,width,primary:true}
+  const [X,Z]=at(0,0),door={x:X,z:Z,normal:Math.PI-angle,length:width,width,thresholdDepth:.27,primary:true}
   const leftEnd=mix(left,wing,(-9-left[0])/(wing[0]-left[0]))
   const rightEnd=mix(rear,right,(10-rear[1])/(right[1]-rear[1]))
   const cafe=[...ring.slice(0,ring.indexOf(rear)+1),rightEnd,[-9,10],leftEnd,left]
@@ -84,6 +89,8 @@ function install(b,ring,at,local,angle,{left,right,wing,rear}){
     footprints.push({kind:'partition',points:[a,b].map(([x,z])=>[x+u,z+v])
       .concat([b,a].map(([x,z])=>[x-u,z-v]))})
   }
+  // Outboard hinge axis clears the 75 mm jamb face at all angles.
+  const hand=.095,leafW=width/2-.055
   const jamb=[[-width/2,0],[width/2,0]]
   function glazed(a,b){
     line(a,b,-.65,.2,.14,'#8d948b',true)
@@ -102,7 +109,7 @@ function install(b,ring,at,local,angle,{left,right,wing,rear}){
     else{
       glazed(a,jamb[0]);glazed(jamb[1],q)
       line(...jamb,2.45,eave,.15,'#60863a',true)
-      for(const [x,z] of jamb)piece(x,1.225,z,.09,2.45,.15,frameTint)
+      for(const [x,z] of jamb){piece(x,1.225,z,.09,2.45,.15,frameTint);block(x,z,.09,.15,0,2.45)}
     }
   })
   for(const [a,q] of [[leftEnd,[-9,10]],[[-9,10],rightEnd]]){
@@ -132,7 +139,7 @@ function install(b,ring,at,local,angle,{left,right,wing,rear}){
       if(!outside)furniture.push([u,z,.5,.57])
     }
   }
-  for(const z of [3.65,6.35])for(const x of [-6.9,-3.05,2.9])table(x,z)
+  for(const z of [3.65,6.35])for(const x of [-6.9,-2.63,2.59])table(x,z)
   for(const x of [-3.45,3.45])table(x,-2.2,true)
   piece(-1.6,.55,8.52,8.2,1.1,1,metal)
   piece(-1.6,1.13,8.52,8.3,.08,1.1,'#e2ddd0')
@@ -149,6 +156,32 @@ function install(b,ring,at,local,angle,{left,right,wing,rear}){
       group:'counter',control:'dusk',lightSource:true})
   }
 
+  // Glazed cabinet at the counter end. Freestanding glass panels and
+  // visible shelves share one footprint with the physical case.
+  const caseX=-6.38,caseZ=8.56
+  piece(caseX,.2,caseZ,1.12,.4,1.04,metal)
+  block(caseX,caseZ,1.12,1.04,0,2.13)
+  furniture.push([caseX,caseZ,1.12,1.04])
+  for(const k of [-1,1]){
+    const u=caseX+k*.535,v=caseZ+k*.495
+    windows.push([[u,caseZ-.47],[u,caseZ+.47],.4,2.04],
+      [[caseX-.51,v],[caseX+.51,v],.4,2.04])
+    for(const t of [-1,1])piece(u,1.22,caseZ+t*.495,.05,1.64,.05,frameTint)
+  }
+  piece(caseX,2.085,caseZ,1.12,.09,1.04,frameTint)
+  piece(caseX,2.018,caseZ,.96,.04,.85,LANTERN)
+  for(let j=0;j<4;j++){
+    const y=.42+j*.39
+    piece(caseX,y,caseZ,1.014,.04,.93,frameTint)
+    for(let i=-1;i<=1;i++){
+      piece(caseX+i*.31,y+.042,caseZ-.1,.28,.044,.4,'#ede5d2')
+      piece(caseX+i*.31,y+.121,caseZ-.1,.215,.114,.23,['#b87e47','#edbf85','#69855e','#774a32'][j])
+    }
+  }
+  for(const z of [3.65,6.35])for(const x of [-6.9,-2.63,2.59]){
+    piece(x,.84,z,.44,.056,.23,metal)
+    for(const k of [-1,1])piece(x+k*.1,.957,z,.098,.178,.098,k<0?'#964d35':frameTint)
+  }
   // Service soffit carries the five pendants. Its underside is above
   // head height and the closed rear zone has no cut into the displays.
   piece(-1.6,3.29,8.92,8.5,.14,2.12,metal)
@@ -216,29 +249,43 @@ function install(b,ring,at,local,angle,{left,right,wing,rear}){
   // Cover angled glazing with adjacent projected boxes, not a single AABB
   // across the seating area. Keep overhead and low contacts at actual y.
   const obstacles=[]
-  function evidence({x,z,w,d,lo,hi,yaw}){
+  function evidence({x,z,w,d,lo,hi,yaw},out=obstacles){
     const c=Math.cos(yaw),s=Math.sin(yaw)
     const count=Math.abs(c*s)<1e-6?1:Math.ceil(w/.2)
     const span=w/count
     for(let j=0;j<count;j++){
       const u=(j+.5)*span-w/2
-      obstacles.push([x+c*u,lo,z-s*u,Math.abs(c)*span+Math.abs(s)*d,
+      out.push([x+c*u,lo,z-s*u,Math.abs(c)*span+Math.abs(s)*d,
         hi-lo,Math.abs(s)*span+Math.abs(c)*d])
     }
   }
-  solids.forEach(evidence)
-  // Connectivity is measured while traversing the operable entrance.
-  // Include both leaves in their fully-open pose, not a sealed threshold.
+  for(const o of solids)evidence(o)
+  // Keep the maximum corner radius inside the fixed jamb. Both hinges
+  // sweep outwards. The narrow pull is modeled separately from the leaf.
   function hinge(sign,amount){
     const yaw=-sign*amount*Math.PI/2
-    return {x:sign*width/2-sign*width/4*Math.cos(yaw),z:sign*width/4*Math.sin(yaw),
-      yaw,w:width/2,d:.11,lo:0,hi:2.42}
+    return {x:sign*leafW*(1-.5*Math.cos(yaw)),z:-.145+sign*leafW*.5*Math.sin(yaw),
+      yaw,w:leafW,d:.10,lo:0,hi:2.42}
   }
-  for(const sign of [-1,1])evidence(hinge(sign,1))
-  const plans=[{id:'1',floorLabel:'F1',building:id,revision:3,y:0,mapOrigin:'generated-collision',rooms,
+  function pull(p,sign){
+    const a=-sign*.46
+    return {x:p.x+a*Math.cos(p.yaw),z:p.z-a*Math.sin(p.yaw),yaw:p.yaw,w:.046,d:2*hand,lo:.895,hi:1.385}
+  }
+  const fixedCount=obstacles.length,opened=obstacles.slice()
+  function project(amount,out){
+    out.length=fixedCount
+    for(const sign of [-1,1]){
+      const p=hinge(sign,amount)
+      evidence(p,out);evidence(pull(p,sign),out)
+    }
+  }
+  project(1,opened);project(0,obstacles)
+  let held=false
+  const reviewObstacles=()=>!held&&leaves.length===2&&leaves.every(l=>l.mesh?.parent&&l.gate&&l.handle)?opened:obstacles
+  const plans=[{id:'1',floorLabel:'F1',building:id,revision:4,y:0,mapOrigin:'generated-collision',rooms,
     estimated:true,trainingEligible:false,footprints,furniture,doors:[[0,0,width,0]],
-    features:[{kind:'exit',id:'terrace',outdoors:true,publicEntry:true,to:[],x:0,z:0,name:'Rose Garden terrace'},
-      {kind:'counter',id:'counter',x:-1.6,z:8.52,name:'Counter'}]}]
+    features:[{kind:'exit',id:id+'-terrace',outdoors:true,publicEntry:true,to:[],x:0,z:0,name:'Rose Garden terrace'},
+      {kind:'counter',id:'counter',x:0,z:7.12,name:'Counter'}]}]
   const triangles=poly=>ShapeUtils.triangulateShape(poly.map(p=>new Vector2(...p)),[])
     .map(f=>f.map(i=>poly[i]))
   const roof=[],ribs=[]
@@ -271,19 +318,74 @@ function install(b,ring,at,local,angle,{left,right,wing,rear}){
     }
   }
   let floor,terrain,origin,open=0
-  function grade(x,z){
+  function sample(x,z,base){
     const blend=Math.max(0,Math.min(1,Math.max((Math.abs(x)-4.8)/1.2,(-z-3.4)/2.6)))
-    return floor+(terrain(...at(x,z))+.012-floor)*blend
+    return base+(terrain(...at(x,z))+.012-base)*blend
+  }
+  function grade(x,z,base=floor){
+    const u=Math.max(-6,Math.min(6,x)),v=Math.max(-6,Math.min(0,z))
+    const a=Math.floor(2*u)/2,b=Math.floor(2*v)/2,t=(u-a)*2,r=(v-b)*2
+    const y=sample(a,b,base),q=sample(a+.5,b+.5,base)
+    return t>=r?y*(1-t)+sample(a+.5,b,base)*(t-r)+q*r:y*(1-r)+sample(a,b+.5,base)*(r-t)+q*t
+  }
+  const terrace=(x,z)=>Math.abs(x)<=6&&z>=-6&&z<=0&&!inside(ring,x,z)
+  function distanceTo(p,x,z){
+    const c=Math.cos(p.yaw),s=Math.sin(p.yaw),u=x-p.x,v=z-p.z
+    return Math.hypot(Math.max(0,Math.abs(u*c-v*s)-p.w/2),Math.max(0,Math.abs(v*c+u*s)-p.d/2))
+  }
+  function clearance(t,x,z){
+    const k=x<0?-1:1,p=hinge(k,t)
+    return Math.min(distanceTo(p,x,z),distanceTo(pull(p,k),x,z))
+  }
+  let last=0
+  function update(mount=false){
+    const player=G.player,pos=player?.pos
+    if(!pos||!origin||floor==null)return
+    const now=performance.now(),dt=Math.min(.1,(now-last)/1000)
+    if(mount!==true&&dt<.004)return
+    last=now
+    const [x,z]=local(pos.x-origin.x,pos.z-origin.z),above=pos.y-origin.y-floor
+    const near=above> -2&&above<2.5&&Math.abs(x)<2.35&&z> -4.5&&z<3.5
+    const target=near?1:0
+    const r=Math.max(.4,player.shape?.r??.4)+.01
+    held=false
+    if(mount===true){
+      if(near&&clearance(open,x,z)<r){
+        for(const t of [1,0,.5,.25,.75])if(clearance(t,x,z)>=r){open=t;break}
+      }
+      held=near&&clearance(1,x,z)<r
+      return
+    }
+    if(target===open)return
+    const delta=Math.sign(target-open)*Math.min(Math.abs(target-open),dt*2.6)
+    const n=Math.ceil(Math.abs(delta)*100),step=delta/n
+    let next=open
+    // The radius of every rotating point is below 1.18 m. Check both
+    // ends of each subarc with its half-length as a conservative margin.
+    if(near&&z<.6&&z> -1.85){
+      const safe=r+1.18*Math.PI*Math.abs(step)/4
+      let prev=clearance(open,x,z)
+      for(let j=1;j<=n;j++){
+        const t=open+step*j,d=clearance(t,x,z)
+        if(Math.min(prev,d)<safe){held=true;break}
+        prev=d;next=t
+      }
+    }else next=open+delta
+    if(next===open)return
+    open=Math.max(0,Math.min(1,next))
+    pose()
   }
   function pose(){
-    for(const {sign,mesh,gate} of leaves){
+    project(open,obstacles)
+    for(const {sign,mesh,gate,handle} of leaves){
       const leaf=hinge(sign,open),yaw=leaf.yaw-angle
       const [x,z]=at(leaf.x,leaf.z)
-      mesh.position.set(x,floor+1.21,z)
-      mesh.rotation.y=yaw
+      if(mesh){mesh.position.set(x,floor+1.21,z);mesh.rotation.y=yaw}
       if(gate){
         gate.x=origin.x+x;gate.z=origin.z+z
         gate.c=Math.cos(yaw);gate.s=Math.sin(yaw)
+        const p=pull(leaf,sign),[u,v]=at(p.x,p.z)
+        handle.x=origin.x+u;handle.z=origin.z+v;handle.c=gate.c;handle.s=gate.s
       }
     }
   }
@@ -293,8 +395,9 @@ function install(b,ring,at,local,angle,{left,right,wing,rear}){
       splitContact:()=>true,wall(){},
       blockedAt(p,q){
         const [x,z]=local(p,q)
-        if(!inside(ring,x,z))return false
-        if(!insideCafe(x,z))return true
+        if(!insideCafe(x,z)&&!terrace(x,z))return inside(ring,x,z)
+        update()
+        if(clearance(open,x,z)<.0001)return true
         return solids.some(o=>{
           if(o.lo>1.9)return false
           const c=Math.cos(o.yaw),s=Math.sin(o.yaw),a=x-o.x,d=z-o.z
@@ -304,7 +407,7 @@ function install(b,ring,at,local,angle,{left,right,wing,rear}){
       walkAt(p,q){
         if(floor==null)return
         const [x,z]=local(p,q)
-        if(insideCafe(x,z))return floor
+        if(insideCafe(x,z)){update();return floor}
         if(Math.abs(x)<=6&&z>=-6&&z<=0&&!inside(ring,x,z))return grade(x,z)
       },
       mapAt(p,q,y){
@@ -313,17 +416,9 @@ function install(b,ring,at,local,angle,{left,right,wing,rear}){
         if(!insideCafe(x,z)||z<=0)return
         const feet=y+terrain(X,Z)-floor
         if(feet<-.7||feet>2.9)return
-        return {name,building:id,plans,obstacles,id:'1',room:'Picnic Café',x,z,planAngle:angle}
+        return {name,building:id,plans,obstacles,reviewObstacles,id:'1',room:'Picnic Café',x,z,planAngle:angle}
       },
-      tickEntry(p,q){
-        if(!leaves[0]?.mesh||!origin)return
-        const [x,z]=local(p,q)
-        const above=G.player.pos.y-origin.y-floor
-        const target=above>-.9&&above<2.5&&Math.abs(x)<2.35&&z>-4.5&&z<3.5?1:0
-        if(target===open)return
-        open+=Math.sign(target-open)*Math.min(Math.abs(target-open),G.time.dt*2.6)
-        pose()
-      },
+      tickEntry:update,
       roof(host,cap){
         host.faces.splice(0,host.faces.length)
         return {clipped:true,height(p,q){
@@ -346,13 +441,25 @@ function install(b,ring,at,local,angle,{left,right,wing,rear}){
           store.add(solid(offset.x+x,offset.z+z,o.w/2,o.d/2,o.yaw-angle,
             offset.y+floor+o.lo,offset.y+floor+o.hi,'wall'))
         }
-        leaves.length=0;open=0
+        const [u,v]=at(0,-3)
+        const bounds=[]
+        for(let i=-12;i<=12;i++)for(let j=-12;j<=0;j++)bounds.push(sample(i*.5,j*.5,floor))
+        store.add(solid(offset.x+u,offset.z+v,6,3,-angle,offset.y+Math.min(...bounds)-.12,
+          offset.y+Math.max(...bounds),'floor',{noGrip:true,
+            footprint:(x,z)=>terrace(...local(x-offset.x,z-offset.z)),
+            sampleTop:(x,z)=>offset.y+grade(...local(x-offset.x,z-offset.z))}))
+        leaves.length=0
+        update(true)
         for(const sign of [-1,1]){
-          const leaf=hinge(sign,0),[x,z]=at(leaf.x,leaf.z)
+          const leaf=hinge(sign,open),[x,z]=at(leaf.x,leaf.z)
           const gate=store.add(solid(offset.x+x,offset.z+z,leaf.w/2,leaf.d/2,leaf.yaw-angle,
             offset.y+floor+leaf.lo,offset.y+floor+leaf.hi,'smooth',{sweepRadius:2,noGrip:true}))
-          leaves.push({sign,gate})
+          const p=pull(leaf,sign),[a,c]=at(p.x,p.z)
+          const handle=store.add(solid(offset.x+a,offset.z+c,p.w/2,p.d/2,p.yaw-angle,
+            offset.y+floor+p.lo,offset.y+floor+p.hi,'smooth',{sweepRadius:2.5,noGrip:true}))
+          leaves.push({sign,gate,handle})
         }
+        pose()
       },
       drawElevation(host,{i,base,T,parent,box,tri,signs,night}){
         if(i)return true
@@ -368,7 +475,7 @@ function install(b,ring,at,local,angle,{left,right,wing,rear}){
         if(terrain){
           const sample=(x,z)=>{
             const [u,v]=at(x,z)
-            return [u,grade(x,z),v]
+            return [u,grade(x,z,level),v]
           }
           for(let k=-12;k<12;k++)for(let j=-12;j<0;j++){
             const x=k*.5,z=j*.5
@@ -429,27 +536,48 @@ function install(b,ring,at,local,angle,{left,right,wing,rear}){
             const m=new T.Mesh(unit,mat)
             m.position.set(x,y,0);m.scale.set(w,h,d);mesh.add(m)
           }
-          bar(0,0,width/2-.07,2.34,.04,glass)
+          bar(0,0,leafW-.07,2.34,.04,glass)
           for(const s of [-1,1]){
-            bar(s*(width/4-.035),0,.065,2.42,.095,steel)
-            bar(0,s*1.175,width/2,.07,.095,steel)
+            bar(s*(leafW/2-.035),0,.065,2.42,.095,steel)
+            bar(0,s*1.175,leafW,.07,.095,steel)
           }
-          bar(-leaf.sign*.47,-.07,.046,.49,.19,steel)
+          bar(-leaf.sign*.46,-.07,.046,.49,.19,steel)
           parent.add(mesh)
         }
         pose()
         for(const [x,z,sign] of seats)addBench(parent,new T.Matrix4()
-          .makeRotationY(sign*Math.PI/2-angle).scale(new T.Vector3(.61/2.78,1,1))
-          .setPosition(...world(x,0,z)),origin)
+          .makeRotationY(sign*Math.PI/2-angle).scale(new T.Vector3(.57/2.78,1,1))
+          .setPosition(...world(x,0,z)),origin,{get inside(){
+            const p=G.player?.pos
+            if(!origin||!p||Math.abs(p.y-origin.y-level)>.56)return false
+            const [u,v]=local(p.x-origin.x,p.z-origin.z)
+            if(z<0?!terrace(u,v):!insideCafe(u,v))return false
+            const side=Math.abs(v-z),forward=sign*(u-x)
+            if(Math.abs(forward)<.025&&side<.29)return true
+            return side>=.28&&side<=1.11&&forward>=-.24&&forward<=.21
+          }})
+        // Four adjacent rain bands follow the café, not the umbrella court.
+        const cover=new T.Group()
+        cover.position.set(X,level,Z);cover.rotation.y=-angle
+        parent.add(cover)
+        const rain=G.sys.rainCovers??=new Map()
+        const bands=[[-2.32,2.42,0,1.1],[-3.37,3.82,1.1,2.95],
+          [-9,4.81,2.95,4.6],[-9,5.08,4.6,10]]
+        rain.set(cover,bands.map(([a,b,c,d])=>({x:(a+b)/2,z:(c+d)/2,w:b-a,t:d-c,bottom:-.24,top:6.8})))
+        const caseLight=new T.PointLight(0xfff2df,3.6,3,2)
+        caseLight.position.set(...world(caseX,1.94,caseZ))
+        caseLight.userData.lightSource=true
+        parent.add(caseLight)
         const light=new T.PointLight(0xffe6bd,night?9:3,7,2)
         light.position.set(...world(-1.5,2.32,8.52))
         light.userData={componentId:id+'/counter',lightSource:true}
         parent.add(light)
-        parent.userData[id]={revision:3,lamps:lights}
+        parent.userData[id]={revision:4,lamps:lights}
         signs.push({name:'Picnic Café',engraved:true,theme:{tint:'#648932'},
           plaque:level+2.88,letterHeight:.31,projection:.09,
           front:{a:X,c:Z,nx:Math.sin(angle),nz:-Math.cos(angle),l:width}})
         parent.addEventListener('removed',()=>{
+          rain.delete(cover)
           skin.dispose();unit.dispose();glass.dispose();steel.dispose();structure.dispose()
         })
         return true

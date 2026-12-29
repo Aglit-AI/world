@@ -4,6 +4,39 @@ Each region loops one recording until the player leaves. The 20 Suno Pro recordi
 
 The project owner confirmed public release clearance for all 62 recordings in this directory on December 26, 2026. This covers the six Suno Pro recordings and the 56 ACE Music recordings listed below. It supersedes their original private evaluation scope.
 
+## Eight city recordings · private Dev
+
+These original Sound instrumentals have full-length stereo AAC loops. Keep the source recordings and continuation data outside game assets. The earlier public release clearance does not cover this collection.
+
+| Listening area | Title | Loop length |
+| --- | --- | ---: |
+| Old Quarter, Hanoi | Lake of Letters | 53.66 s |
+| Tha Tien, Bangkok | Ferry at Dusk | 55.22 s |
+| Lagos Freedom Park | Brass in the Shade | 53.08 s |
+| City Centre, Nairobi | Red Earth Radio | 55.72 s |
+| Downtown Cairo | Balconies at Five | 57.24 s |
+| Chandni Chowk, Delhi | Arches of Light | 54.82 s |
+| San Telmo, Buenos Aires | The Last Table | 60.90 s |
+| Osu, Accra | Late Checkers | 56.48 s |
+
+The new tracks also serve as fallback music in their respective cities. Existing recordings now cover Ipanema (Salt on the Strings), Galata (Across the Strait), Bo-Kaap (Last Light West), Kala Ghoda (Gallery Monsoon) and Marina Bay (Tomorrow’s Garden). Singapore uses Glass Orchard outside more specific areas. Chinatown in Singapore and Yaowarat in Bangkok retain Kite Thread.
+
+## Japan and Korea · private Dev, December 28, 2026
+
+Seven original Sound instrumentals, edited into stereo AAC loops. The earlier release clearance above does not cover these recordings. The shared D–E–A–F♯ phrase was a composition prompt, not a verified transcription. Each master uses the full file for looping. Source WAVs and continuation data stay outside game assets.
+
+| Recording | Listening area | Duration |
+| --- | --- | ---: |
+| Paper and Rain | Bukchon, Seoul | 59 s |
+| After the Encore | Hongdae, Seoul | 60 s |
+| River in Glass | Gangnam Station, Seoul | 53.34 s |
+| Breakwater Radio | Gwangalli Beach, Busan | 58.6 s |
+| Shadow of Bamboo | Sagano, Kyoto | 53 s |
+| Canal Lights | Dōtonbori, Osaka | 60 s |
+| Coral Stairs | Kokusai Street, Naha | 57.14 s |
+
+Courtyard Pines covers Seochon and Gyeongbokgung. Footsteps on Wood covers Gion, Higashiyama and the Fushimi site. Asakusa and Kabukichō have explicit areas for Lantern Workshop and Neon Fireflies. The city defaults are After the Encore in Seoul, Breakwater Radio in Busan, Canal Lights in Osaka and Footsteps on Wood in Kyoto. Coral Stairs is local to central Naha. Earlier assignments below are historical.
+
 ## Private Dev additions
 
 The earlier clearance covers the original 62 files only. These seven additional owner-supplied Suno masters match the supplied manifest byte for byte and are for private Dev. Lake in Amber returns to the start at 168.43 seconds. The others loop in full.

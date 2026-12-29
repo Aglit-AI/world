@@ -16,7 +16,14 @@
 // SSO stair photograph above: suspended tiered brass lamps, black seats.
 // Finishes interpreted procedurally. No temporary event exhibits assumed.
 // Estimated dimensions, rise, operation of glass leaves, finishes and fittings.
-// No ticketed rooms, lifts, toilets, upper spiral access or Theatre wing.
+// Concert Hall open-house layout only. No lift, WC, suite or Theatre wing.
+// Owner plan, p1. Standard configuration, no reserved seating entitlement.
+// https://www.artshousegroup.sg/images/venues-microsite/vtvch/venue/venue-info/victoria-concert-hall/Seating-Plan.pdf
+// https://www.artshousegroup.sg/images/venues-microsite/vtvch/venue/venue-info/victoria-concert-hall/VCH_Technical_Specs_(Updated_050725).pdf pp4–5
+// https://www.sso.org.sg/the-klais-organ
+// Doors 1,2,3 on SSO p5. Door 6 by spiral per venue description.
+// Stage dimensions and seat counts from owner. Estimated pitch, flat stalls,
+// circle tiers, hinge travel, well, landings, light levels and pipe display.
 // straits-raffles already owns the bronze. Do not create another statue.
 import {handmade} from '../handmade.js'
 import {bindVisitSlab} from '../terrain.js'
@@ -26,6 +33,11 @@ import {addBench} from '../../benches.js'
 const id='victoria-sg',name='Victoria Theatre and Victoria Concert Hall'
 const stone='#e3ded2',ivory='#faf5e7',ash='#a39e95',iron='#3e4649',brass='#b4915e'
 const sides=[-1,1],H=4.8,back=-46.55,half=4.8
+// Empress Lawn, museum-side public walk, outside the reflecting pool.
+ // ST 2 Dec 2015, Empress Lawn and bench details. Fitted positions and finish.
+ // https://static1.straitstimes.com.sg/s3fs-public/attachments/2015/12/02/st_20151202_civic02_1882560.pdf
+ // OFM 14/12918/8133 pedestrian areas 4749825572 and 4745129902.
+const lawnX=-56.6,lawnRows=[28,43],lengthLawn=2.4,depthLawn=.56
 export function apply(data,frame,key,i,j){
  if(i!==12918||j!==8133)return
  const [cx,cz]=frame.position(1.2881,103.8506)
@@ -58,7 +70,12 @@ export function apply(data,frame,key,i,j){
   const fits=data.treeFits,paved=data.mask?.paving
   const path=(a,d,r=0)=>{
    const [x,z]=local(a,d)
-   return Math.abs(x)<=1.65+r&&z>=back-3-r&&z<=4+r
+   // Reserve the walk on existing terrain only. Follow the paved edges
+   // across the recessed portico, never the grass or the Raffles pool.
+   return Math.abs(x)<=1.65+r&&z>=back-3-r&&z<=10+r||
+     x>=-55.55-r&&x<=48.2+r&&Math.abs(z-(10+Math.min(0,x)*.023))<=.82+r||
+     Math.abs(x+55.55)<=.82+r&&z>=8.7-r&&z<=44.6+r||
+     Math.abs(x-lawnX)<=.42+r&&lawnRows.some(t=>Math.abs(z-t)<=1.42+r)
   }
   if(fits)data.treeFits=(a,d,r=0)=>!path(a,d,r)&&fits(a,d,r)
   if(data.mask)data.mask.paving=(a,d)=>path(a,d)||paved?.(a,d)
@@ -67,13 +84,15 @@ export function apply(data,frame,key,i,j){
 }
 
 function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
+ const upper=9.35,axis=21.25,left=axis-9.54,right=axis+9.54
+ const step=.16,stage=-44.45,end=stage-9.56,tau=2*Math.PI,N=28
  const door={x:X,z:Z,length:2.4,primary:true,normal:angle}
  const plans=[],pieces=[],contacts=[],obstacles=[],panes=[],leaves=[],lamps=[],benches=[]
  function level(key,y,label,r){
   const x=Math.min(...r.map(p=>p[0])),z=Math.min(...r.map(p=>p[1]))
   const room={name:label,id:id+key,kind:'hall',x,z,w:Math.max(...r.map(p=>p[0]))-x,
    d:Math.max(...r.map(p=>p[1]))-z,visitRings:[r]}
-  const f={id:key,floorLabel:key,y,building:id,estimated:true,partial:true,revision:3,
+  const f={id:key,floorLabel:key,y,building:id,estimated:true,partial:true,revision:5,
    source:'https://web-assets.sso.org.sg/documents/SSO-Open-House-Event-Guide.pdf#page=5',
    rooms:[room],doors:[],features:[],windows:[],footprints:[],furniture:[]}
   plans.push(f)
@@ -82,9 +101,29 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
  // Keep the street opening, map exit and contact registration on one ID.
  door.id=id+'-lawn'
  const atrium=level('1',0,'Atrium',[[-half,back],[half,back],[half,-7.5],[8,-7.5],[8,0],[-half,0]])
- const foyer=level('2',H,'Concert Hall Main Foyer',[[half,-15],[23,-15],[23,-2],[8,-2],[8,-7.5],[half,-7.5]])
+ const foyer=level('2',H,'Concert Hall Main Foyer',[[half,-15],[right,-15],[right,-10.5],[23,-10.5],[23,-2],[8,-2],[8,-7.5],[half,-7.5]])
  for(const f of plans)f.features.push({id:id+'-stair-'+f.id,connectionId:id+'-stair',
    kind:'stairs',name:'Concert Hall stairs',x:6.4,z:f===atrium?-2.6:-12.4,to:[f===atrium?'2':'1']})
+ const circle=level('3',upper,'Circle Foyer',[[16,-15],[23.6,-15],[23.6,-8],[16,-8]])
+ const room=(f,key,name,a,b,l,r,kind='hall')=>f.rooms.push({id:id+'-'+key,name,kind,x:a,z:l,w:b-a,d:r-l,estimated:true})
+ room(foyer,'stalls','Stalls',left,right,stage,-15)
+ room(foyer,'side','Door 3 foyer',8,left,stage,-15)
+ room(circle,'circle','Circle',left,right,-23.4,-15)
+ room(circle,'coil','Spiral staircase',13.83,18.17,-8,-5.83,'stairs')
+ const ring=[]
+ for(const radius of [2.17,.69])for(let j=0;j<=14;j++){
+  const t=Math.PI+(radius>1?j:14-j)*Math.PI/14
+  ring.push([16+radius*Math.cos(t),-8-radius*Math.sin(t)])
+ }
+ circle.rooms.at(-1).visitRings=[ring]
+ function mark(f,key,kind,title,x,z,to=[]){
+  f.features.push({id:id+'-'+key,kind,name:title,x,z,to})
+ }
+ mark(foyer,'counter','service','Foyer counter',19.34,-6.8)
+ mark(foyer,'organ','landmark','Klais organ',axis,-43.2)
+ for(const f of [foyer,circle])f.features.push({id:id+'-spiral-'+f.id,connectionId:id+'-spiral',
+  kind:'stairs',name:'Spiral staircase',x:17.43,z:f===foyer?-5.16:-10.85,to:[f===foyer?'3':'2']})
+ const seats=[],banks=[],portals=[],rake=[],turns=[]
  function put(x,z,w,t,lo,hi,col,type){
   const p={x,z,w,t,lo,hi,col,type}
   if(col)pieces.push(p)
@@ -95,6 +134,17 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
   for(const f of plans)if(lo<f.y+1.85&&hi>f.y+.13){
    // A wall can rise through both storeys without adjoining both rooms.
    // Trim only the plan footprint, never the physical wall or obstacle.
+   if(f===circle){
+    if(x+w/2<left||z-t/2> -8||z+t/2< -23.5)continue
+    const a=Math.max(-23.5,z-t/2),b=Math.min(-8,z+t/2)
+    if(b>a)f.footprints.push({kind:'partition',points:[[x-w/2,a],[x+w/2,a],[x+w/2,b],[x-w/2,b]]})
+    continue
+   }
+   if(f===foyer&&z< -15.19){
+    const a=Math.max(stage-.12,z-t/2),b=z+t/2
+    if(x+w/2>=8&&b>a)f.footprints.push({kind:'partition',points:[[x-w/2,a],[x+w/2,a],[x+w/2,b],[x-w/2,b]]})
+    continue
+   }
    if(f===foyer){
     if(hi<=H+1.4&&lo>=H&&x-w/2>=8){
      f.furniture.push([x,z,w,t])
@@ -187,11 +237,19 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
  put(counter.x,counter.z,.87,3.89,H,H+.10,brass)
  put(counter.x,counter.z,.96,3.98,H+.10,H+.98,ivory)
  for(const k of sides)put(counter.x+k*.49,counter.z,.02,3.98,H+.18,H+.21,brass)
- for(const z of [-12.9,-3.6])put(15.5,z,15,.18,10.69,11,ivory)
- for(const x of [10.4,14,18,21.6])put(x,-8.25,.16,9.12,10.76,11,stone)
- wall(23.1,-8.5,.2,13,H,11,stone)
- wall(13.9,-15.1,18.2,.2,H,11,stone)
- slab(13.9,-7.5,18.2,15,11.18,ivory)
+ for(const z of [-12.9,-3.6])put(15.5,z,15,.18,15.69,16,ivory)
+ for(const x of [10.4,14,18,21.6])put(x,-8.25,.16,9.12,15.76,16,stone)
+ wall(23.1,-6.25,.2,8.5,H,8.95,stone)
+ wall((23+right)/2,-10.4,right-23,.2,H,8.95,stone)
+ slab((23+right)/2,-12.75,right-23,4.5,H,ivory)
+ slab((23+right)/2,-12.75,right-23,4.5,9.13,ivory)
+ slab(13.9,-7.5,18.2,15,16.18,ivory)
+ wall(15.5,-1.9,15,.2,11,16,stone)
+ wall(23.1,-4,.2,8,8.95,16,stone)
+ wall(right,-12.75,.2,4.5,H,8.95,stone)
+ wall(23.7,-11.5,.2,7,upper,16,stone)
+ slab(23.3,-11.5,.6,7,16.18,ivory)
+ wall(6.4,-15.1,3.2,.2,H,16,stone)
  wall(4.89,-1.5,.18,3,4.6,12,ivory)
  // Roof opening follows the mapped light well. End soffits stop at the glass.
  slab(0,-6.65,9.6,13.3,12.18,stone)
@@ -248,38 +306,179 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
  for(const h of [19,20,34.5,39.3,40.7])put(0,-3.5,8.1,8.1,h,h+.45,ivory)
  for(let n=-2;n<=2;n++)put(n*1.15,.19,.75,.1,35.6,38.5,iron)
  for(let m=0;m<15;m++)put(0,-3.5,8-m*.46,8-m*.46,41.15+m*.29,41.44+m*.29,ivory)
- // Closed timber stalls doors with recessed panels, pulls and stone reveals.
- for(const x of [12,19]){
-  wall(x,-14.94,2.65,.16,H,H+3.34,'#603c2a')
+ // Door 1 and 2 open off the main foyer. Door 3 returns along the
+ // west side of the hall. The adjacent hospitality suite stays separate.
+ const sage='#a8b8aa',oak='#a7794f',walnut='#6c4937',velvet='#8b7565'
+ function portal(f,num,x,z,side=false){
+  const y=f.y
+  f.doors.push([x,z,side?0:2.64,side?2.64:0])
   for(const k of sides){
-   put(x+k*1.42,-14.92,.18,.23,H,H+3.5,ivory)
-   put(x+k*.66,-14.845,1.18,.035,H+.24,H+3.19,'#815439')
-   for(let n=0;n<6;n++)put(x+k*(.16+n*.2),-14.823,.012,.012,H+.25,H+3.18,'#65432e')
-   put(x+k*.12,-14.78,.04,.055,H+.83,H+1.47,brass)
-   for(const h of [.86,1.44])put(x+k*.12,-14.81,.035,.08,H+h,H+h+.035,brass)
-   put(x+k*.66,-14.83,1.26,.035,H+.03,H+.18,brass)
+   const u=side?x:x+k*1.41,v=side?z+k*1.41:z
+   put(u,v,side ? .34:.18,side ? .18:.34,y,y+3.52,ivory)
+   const outline={kind:'partition',points:[]}
+   f.footprints.push(outline)
+   portals.push({x,z,y,k,side,num,t:0,outline})
   }
-  put(x,-14.91,3.1,.26,H+3.34,H+3.58,ivory)
-  put(x,-14.88,3.24,.31,H+3.55,H+3.64,stone)
+  put(x,z,side ? .34:3.15,side?3.15:.34,y+3.34,y+3.6,ivory)
+  // Fitted room numerals follow the venue sheet. Only the four
+  // public apertures with actual approaches receive a number.
+  const badge=(a,b,w,h,d,col)=>put(side?x-d:x+a,side?z+a:z+d,
+   side ? .012:w,side?w:.012,y+3.47+b-h/2,y+3.47+b+h/2,col)
+  badge(0,0,.32,.236,.178,walnut)
+  for(const i of ({1:[1,2],2:[0,1,3,4,6],3:[0,1,2,3,6],6:[0,2,3,4,5,6]})[num]){
+   const [u,v]=[[0,2],[1,1],[1,-1],[0,-2],[-1,-1],[-1,1],[0,0]][i]
+   badge(u*.043,v*.042,u ? .013 : .087,u ? .079 : .012,.191,ivory)
+  }
+  wall(x,z,side ? .2:2.64,side?2.64:.2,y+3.34,f===circle?16:upper-.18,sage)
  }
- for(const [a,b] of [[4.98,10.48],[13.52,17.48],[20.52,23]]){
-  put((a+b)/2,-14.96,b-a,.08,H,H+.22,ash)
-  put((a+b)/2,-14.95,b-a,.1,H+1,H+1.06,ivory)
+ const one=axis-5.65,two=axis+5.65,three=-42.88
+ portal(foyer,1,one,-15.1)
+ portal(foyer,2,two,-15.1)
+ portal(foyer,3,left,three,true)
+ portal(circle,6,axis,-15.1)
+ for(const [a,b] of [[left,one-1.32],[one+1.32,two-1.32],[two+1.32,right]]){
+  wall((a+b)/2,-15.1,b-a,.2,H,upper-.18,sage)
+  for(const h of [.13,1.02,3.92])put((a+b)/2,-14.96,b-a,.08,H+h,H+h+.065,ivory)
  }
- for(const h of [9.95,10.15,10.55])put(13.99,-14.91,18.02,.2,h,h+.12,ivory)
- // Guard around the sculptural spiral. No fictitious third-floor stop.
- wall(16,-8,4.5,4.5,H,H+.9,null)
+ for(const [a,b] of [[left,axis-1.32],[axis+1.32,right]])
+  wall((a+b)/2,-15.1,b-a,.2,upper-.18,16,sage)
+ wall(9.855,-44.55,left-8,.2,H,9.15,stone)
+ wall(7.9,-29.725,.2,29.45,H,9.15,stone)
+ slab((8+left)/2,-29.725,left-8,29.45,H,stone)
+ slab((8+left)/2,-29.725,left-8,29.45,9.33,ivory)
+ for(const [a,b] of [[end,three-1.32],[three+1.32,-15.2]])
+  wall(left,(a+b)/2,.2,b-a,H,16,sage)
+ wall(left,three,.2,2.64,upper-.18,16,sage)
+ wall(right,(stage-15)/2,.2,-15-stage,H,16,sage)
+ wall(right,(stage+end)/2,.2,stage-end,H,16,sage)
+ wall(axis,end-.1,19.08,.2,H,16,ivory)
+ slab(axis,(stage-15)/2,19.08,-15-stage,H,'#95765c')
+ slab(axis,(end-15.2)/2,19.08,-15.2-end,16.18,ivory)
+ // Parquet platform and organ case. The apron remains a solid boundary.
+ wall(axis,(stage+end)/2,19.08,9.56,H,H+.96,oak)
+ for(let k=0;k<40;k++)put(axis,stage-.12-k*.235,18.86,.009,H+.96,H+.963,walnut)
+ put(axis,-53.28,10.5,1.18,H+.96,14.95,walnut)
+ for(let j=-2;j<=2;j++){
+  const x=axis+j*2.02,top=14.6-.49*Math.abs(j)
+  put(x,-52.63,1.86,.14,7.5,top,iron)
+  for(const k of sides)put(x+k*.96,-52.46,.13,.29,6.1,top+.17,oak)
+  put(x,-52.44,2.04,.34,top,top+.19,brass)
+  put(x,-52.44,1.98,.3,7.27,7.48,brass)
+ }
+ for(const k of sides)for(let j=0;j<7;j++){
+  const x=axis+k*9.13,z=-17.1-j*5.51
+  put(x,z,.62,.64,H,15.46,ivory)
+  for(const [h,w] of [[H,.85],[H+.32,.73],[12.9,.88],[13.2,1.04],[15.28,.92]])
+   put(x,z,w,w,h,h+.22,stone)
+  put(x,z,.72,.94,10.6,10.74,brass)
+ }
+ for(let j=0;j<11;j++){
+  const z=-16.85-j*3.47
+  put(axis,z,18.87,.22,15.61,16,ivory)
+  for(const k of [-2,-1,0,1,2])put(axis+k*3.58,z,.37,.32,15.43,15.61,brass)
+ }
+ for(let k=-2;k<=2;k++)put(axis+k*3.58,-34.6,.18,38.8,15.76,16,ivory)
+ // Owner chart A–Y skips I. L is the cross aisle between the centre
+ // banks. Preserve the alternating 15 / 16 centres and short rear row.
+ // Fitted folded envelope shared by map, review and live contacts.
+ // Keep A behind the entire Door 3 sweep and AA clear of the rail.
+ const folded=.16,panOffset=.18
+ function bank(f,x,z,n,y){
+  const pitch=.59,w=n*pitch
+  banks.push({x,z,w,y})
+  f.furniture.push([x,z,w,folded])
+  obstacles.push([x,y,z,w,1.01,folded])
+  for(let j=0;j<n;j++)seats.push([x+(j-(n-1)/2)*pitch,z,y])
+ }
+ for(let j=0;j<24;j++){
+  const z=-41.31+j*1.065
+  if(j!==10)bank(foyer,axis,z,j===23?13:j%2?16:15,H)
+  if(j<23)for(const k of sides)bank(foyer,axis+k*7.25,z,4,H)
+ }
+ // The circle has six alternating rows and two stepped side aisles.
+ // Split each tier rise into two for the stair going along both ends.
+ function tier(a,b,y){
+  slab(axis,(a+b)/2,19.08,b-a,y,'#96755c')
+  rake.push({a,b,y})
+ }
+ tier(-16.6,-15,upper)
+ for(let j=0;j<6;j++){
+  const z=-16.6-j*1.12,y=upper-j*.26
+  bank(circle,axis,z-.105,j%2?22:23,y)
+  tier(z-.56,z,y)
+  tier(z-1.12,z-.56,y-.13)
+ }
+ tier(-23.4,-23.32,upper-1.43)
+ wall(axis,-23.39,19.08,.14,upper-1.64,upper-.43,ivory)
+ put(axis,-23.39,19.08,.19,upper-.43,upper-.36,brass)
+ for(let j=-27;j<=27;j++)put(axis+j*.338,-23.48,.12,.045,7.94,8.68,stone)
+ // Preserve the centre and outside of the bronze stair. Its final
+ // quarter passes over the approach, the first below the upper landing.
+ slab(19.8,-11.5,7.6,7,upper,ivory)
+ wall(16,-11.5,.1,7,upper,upper+1.04,brass)
+ wall(20.9,-8,5.4,.1,upper,upper+1.04,brass)
+ const rise=(upper-H)/N
+ const turnAt=(x,z)=>((Math.atan2(-8-z,x-16)+tau)%tau)
+ const turnIndex=(x,z)=>Math.min(N-1,Math.floor(turnAt(x,z)*N/tau))
+ for(let i=0;i<N;i++){
+  const t=(i+.5)*tau/N,y=H+rise*(i+1)
+  turns.push({i,t,y})
+  const arc=(r,h)=>[16+r*Math.cos(h),-8-r*Math.sin(h)]
+  const markArc=(f,r)=>f.footprints.push({kind:'partition',points:[
+   arc(r-.045,i*tau/N),arc(r+.045,i*tau/N),arc(r+.045,(i+1)*tau/N),arc(r-.045,(i+1)*tau/N)]})
+  markArc(foyer,.71)
+  if(i<21)markArc(foyer,2.14)
+  if(i>=N/2){markArc(circle,.71);markArc(circle,2.14)}
+ }
+ for(const [x,z,h] of [[axis,-27,13],[axis,-38,12],[axis,-48,12],
+   [9.8,-24,8],[9.8,-38,8],[19.9,-12,13],[26,-13,8.4]])lamps.push([x,h,z])
  for(const [x,z,h] of [[0,-4,5],[0,-15,7],[0,-26,7],[0,-39,5],[6.4,-10,8],[12,-11,9],[20.9,-6.8,8.55]]){
   lamps.push([x,h,z])
-  const ceil=x?11:12
+  const ceil=x===9.8?9.15:x===26?8.95:x?16:12
   put(x,z,.048,.048,h,ceil,brass)
   put(x,z,.2,.2,h,h+.08,brass)
  }
+ // Per-mount data only. The same local extents feed rendering,
+ // collision and seat eligibility. Stand returns to the clear path.
+ const lawnSeats=[]
  let floor,origin,terrain,last=0
+ const foot=()=>G.player?.pos&&origin?G.player.pos.y-origin.y-floor:0
+ function openPose(l,a){
+  const rot=(l.side?Math.PI/2:0)+l.k*a
+  const u=l.k*(1.32-.66*Math.cos(a)),v=.66*Math.sin(a)
+  const x=l.x+(l.side?v:u),z=l.z+(l.side?-u:v)
+  return {x,z,rot}
+ }
+ function align(l){
+  const {x,z,rot}=openPose(l,l.t)
+  Object.assign(l,{u:x,v:z,rot})
+  l.outline.points=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>
+   [x+.66*a*Math.cos(rot)+.08*b*Math.sin(rot),z-.66*a*Math.sin(rot)+.08*b*Math.cos(rot)])
+  if(l.group){
+   l.group.position.set(x,l.y,z)
+   l.group.rotation.y=rot
+  }
+  if(l.hit){
+   const [a,b]=world(x,z)
+   Object.assign(l.hit,{x:a+origin.x,z:b+origin.z,c:Math.cos(angle+rot),s:Math.sin(angle+rot)})
+  }
+ }
+ function distance(l,x,z,t){
+  const p=openPose(l,t),a=x-p.x,b=z-p.z
+  const u=Math.abs(a*Math.cos(p.rot)-b*Math.sin(p.rot)),v=a*Math.sin(p.rot)+b*Math.cos(p.rot)
+  return Math.hypot(Math.max(0,u-.66),v)
+ }
+ const panel=(l,t)=>{
+  const p=openPose(l,t),a=Math.abs(Math.cos(p.rot)),b=Math.abs(Math.sin(p.rot))
+  return [p.x,l.y,p.z,a*1.32+b*.16,3.34,b*1.32+a*.16]
+ }
+ const reviewObstacles=()=>obstacles.concat(leaves.map(l=>[l.side*1.96,0,l.z+.045*l.k,1.2,2.8,.15]),
+  portals.map(l=>panel(l,Math.PI/2)))
+ for(const l of portals)align(l)
  function sync(l){
   l.x=l.side*(.6+1.36*l.slide)
   l.outline.points=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>
-   [l.x+.6*u,l.z+.045*l.k+.035*v])
+   [l.x+.6*u,l.z+.045*l.k+.075*v])
   l.group?.position.set(l.x,0,l.z+.045*l.k)
   if(l.hit){
    const [x,z]=world(l.x,l.z+.045*l.k)
@@ -289,8 +488,8 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
  for(const leaf of leaves)sync(leaf)
  let live
  function refresh(){
-  live=obstacles.concat(leaves.map(l=>[l.x,0,l.z+.045*l.k,1.2,2.8,.07]))
-  plans[0]={...atrium}
+  live=obstacles.concat(leaves.map(l=>[l.x,0,l.z+.045*l.k,1.2,2.8,.15]),portals.map(l=>panel(l,l.t)))
+  plans[0]={...atrium};plans[1]={...foyer};plans[2]={...circle}
  }
  refresh()
  function tick(init=false){
@@ -309,13 +508,49 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
    sync(l)
    changed=true
   }
+  for(const l of portals){
+   const here=Math.abs(foot()-l.y)<2
+   const near=here&&Math.hypot(x-l.x,z-l.z)<3.85
+   const target=near?Math.PI/2:0
+   if(init===true){
+    l.t=target
+    if(here&&distance(l,x,z,target)<.51){
+     for(let j=0;j<=32;j++){
+      const t=j*Math.PI/64
+      if(distance(l,x,z,t)>distance(l,x,z,l.t))l.t=t
+     }
+    }
+    align(l);changed=true
+   }else if(target!==l.t){
+    const goal=l.t+Math.max(-3.8*dt,Math.min(3.8*dt,target-l.t))
+    while(Math.abs(l.t-goal)>1e-6){
+     const t=l.t+Math.max(-.021,Math.min(.021,goal-l.t))
+     const d=distance(l,x,z,t)
+     if(here&&d<.51&&d<=distance(l,x,z,l.t))break
+     l.t=t
+    }
+    align(l);changed=true
+   }
+  }
   if(changed)refresh()
  }
- function route(x,z){
-  if(z<back||z>0)return
+ function route(x,z,h=foot()){
+  if(z>0||z<back)return
   if(Math.abs(x)<=half)return 0
-  if(x>=half&&x<=8&&z>=-15)return Math.min(H,Math.max(0,Math.floor((-z-3)/.3+1)*.16))
-  if(x>=8&&x<=23&&z>=-15&&z<=-2)return H
+  if(x>=half&&x<=8&&z>=-15)return Math.min(H,Math.max(0,Math.floor((-z-3)/.3+1)*step))
+  if(x<8||x>right||z<stage)return
+  const r=Math.hypot(x-16,z+8)
+  if(r<2.17){
+   if(r<.69)return
+   const j=turnIndex(x,z)
+   if(j>=21&&h<H+1.65)return H
+   if(j<7&&h>upper-1.65)return upper
+   return turns[j].y
+  }
+  if(h>H+2.35&&x>=16&&x<=23.6&&z>=-15&&z<=-8)return upper
+  if(h>H+2.35&&x>=left&&z<=-15&&z>=-23.4)
+   return rake.find(t=>z>=t.a&&z<=t.b)?.y
+  if(z<=-10.5||x<=23&&z<=-2)return H
  }
  function inside(x,z){
   let hit=false
@@ -342,15 +577,18 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
    return true
   }},
   components:[{id:'atrium-glass',glass:true,lightSource:false},...lamps.map((position,n)=>({
-   id:id+n,glass:false,lightSource:true,light:{position,kind:'lamp',floorId:position[0]?'2':'1',
+   id:id+n,glass:false,lightSource:true,light:{position,kind:'lamp',floorId:n===5?'3':position[0]?'2':'1',
      control:'always',groupId:id,color:'#ffedcb'}}))],
   blockedAt(a,d){
    const [x,z]=local(a,d)
+   if(Math.abs(x-lawnX)<depthLawn/2&&lawnSeats.some(p=>Math.abs(z-p.z)<lengthLawn/2))return true
    if(Math.abs(x)>42||z>10||z< -57)return false
    tick()
    const h=route(x,z)
    if(h==null&&!apron(x,z)&&inside(x,z))return true
-   if(leaves.some(l=>Math.abs(x-l.x)<.6&&Math.abs(z-l.z-.045*l.k)<.035))return true
+   if(leaves.some(l=>Math.abs(x-l.x)<.6&&Math.abs(z-l.z-.045*l.k)<.075))return true
+   if(portals.some(l=>Math.abs(foot()-l.y)<2&&distance(l,x,z,l.t)<.08))return true
+   if(banks.some(p=>Math.abs(foot()-p.y)<.54&&Math.abs(x-p.x)<p.w/2&&Math.abs(z-p.z)<folded/2))return true
    return contacts.some(p=>p.type==='wall'&&p.lo<(h??0)+1.8&&p.hi>(h??0)+.13&&
     Math.abs(x-p.x)<p.w/2&&Math.abs(z-p.z)<p.t/2)
   },
@@ -362,10 +600,12 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
   },
   mapAt(a,d,y){
    if(floor==null)return
-   const [x,z]=local(a,d),h=route(x,z),feet=y+terrain(X,Z)-floor
-   if(h==null||z>=0||z<=back||feet<h-.65||feet>h+2.3)return
-   const f=(x>8||(x>half&&z<=-7.5))?foyer:atrium
-   return {name,plans,id:f.id,room:f.rooms[0].name,x,z,planAngle:-angle,obstacles:live,outline:true}
+   const [x,z]=local(a,d),feet=y+terrain(X,Z)-floor,h=route(x,z,feet)
+   if(h==null||feet<h-.65||feet>h+2.3||Math.abs(x)<=half&&(z>=-.12||z<=back+.12))return
+   const f=h>(H+upper)/2?circle:(x>8||(x>half&&z<=-7.5))?foyer:atrium
+   const room=Math.hypot(x-16,z+8)<2.17?'Spiral staircase':f===atrium?'Atrium':f===circle?(z< -15?'Circle':'Circle Foyer'):
+     z< -15?(x<left?'Door 3 foyer':'Stalls'):'Concert Hall Main Foyer'
+   return {name,plans,id:f.id,room,x,z,planAngle:-angle,obstacles:live,reviewObstacles,outline:true}
   },
   interior(b,{ground,offset,store,solid,tri}){
    terrain=ground;origin=offset
@@ -390,7 +630,20 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
    b.doors.push({...door,y:floor})
    const [a,d]=world(0,back)
    b.doors.push({id:id+'-dropoff',x:a,z:d,length:2.4,normal:angle+Math.PI,y:floor})
+   lawnSeats.length=0
    if(!store||!offset)return
+   for(const z of lawnRows){
+    const [u,v]=world(lawnX,z)
+    const levels=[ground(u,v)]
+    for(const side of sides)for(const dx of [-.28,.28,1.05])
+     levels.push(ground(...world(lawnX+dx,z+side*1.2)))
+    const low=Math.min(...levels),high=Math.max(...levels)
+    if(!Number.isFinite(low+high)||high-low>.18)continue
+    const base=(low+high)/2
+    lawnSeats.push({u,v,z,base,low})
+    store.add(solid(offset.x+u,offset.z+v,depthLawn/2,lengthLawn/2,angle,
+      offset.y+low-.04,offset.y+base+.46,'smooth',{noGrip:true}))
+   }
    const hit=(x,z,w,t,lo,hi,type,extra={})=>{
     const [p,q]=world(x,z),y=offset.y+floor
     return store.add(solid(p+offset.x,q+offset.z,w/2,t/2,angle,y+lo,y+hi,type,{noGrip:true,...extra}))
@@ -411,11 +664,40 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
     store.add(solid(offset.x+(x+u)/2,offset.z+(z+v)/2,Math.hypot(x-u,z-v)/2,.08,
      Math.atan2(z-v,u-x),offset.y+floor+12,offset.y+b.base+b.height,'wall'))
    })
+   // Folded seat banks, one contact per bank. The visible seat pan
+   // opens only at the selected position, keeping the row usable.
+   for(const p of banks)hit(p.x,p.z,p.w,folded,p.y,p.y+1.01,'smooth')
+   for(const l of portals)l.hit=null
    for(const l of leaves)l.hit=null
    tick(true)
    for(const l of leaves){
     sync(l)
-    l.hit=hit(l.x,l.z+.045*l.k,1.2,.07,0,2.8,'smooth',{sweepRadius:2.5})
+    l.hit=hit(l.x,l.z+.045*l.k,1.2,.15,0,2.8,'smooth',{sweepRadius:2.5})
+   }
+   for(const l of portals){
+    const [x,z]=world(l.u,l.v)
+    l.hit=store.add(solid(x+offset.x,z+offset.z,.66,.08,angle+l.rot,
+      offset.y+floor+l.y,offset.y+floor+l.y+3.34,'smooth',{sweepRadius:2.9,noGrip:true}))
+   }
+   hit(16,-8,1.38,1.38,H,upper+1,'smooth')
+   for(const {i,t,y} of turns){
+    const a=Math.cos(t),b=Math.sin(t)
+    const localPoint=(x,z)=>local(x-offset.x,z-offset.z)
+    const footprint=(x,z)=>{
+     const [u,v]=localPoint(x,z),r=Math.hypot(u-16,v+8)
+     return r>=.66&&r<=2.17&&turnIndex(u,v)===i
+    }
+    const [cx,cz]=world(16,-8)
+    store.add(solid(offset.x+cx,offset.z+cz,2.18,2.18,0,offset.y+floor+y-.15,offset.y+floor+y,
+      'roof',{footprint,noGrip:true,stair:true}))
+    const rail=(r,l,h)=>{
+     const [x,z]=world(16+r*a,-8-r*b)
+     store.add(solid(offset.x+x,offset.z+z,.247,.044,angle+t+Math.PI/2,
+       offset.y+floor+l,offset.y+floor+h,'smooth',{noGrip:true}))
+    }
+    if(i<21)rail(2.14,H,y+1)
+    else rail(2.14,y-.15,y+1)
+
    }
   },
   drawElevation(b,{i,box,T,parent,base}){
@@ -436,7 +718,32 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
    const covers=G.sys.rainCovers??=new Map()
    covers.set(root,[{x:0,z:back/2,w:9.6,t:-back,bottom:-.18,top:12.18},
     {x:6.4,z:-7.5,w:3.2,t:15,bottom:-.18,top:11.18},
-    {x:15.5,z:-8.5,w:15,t:13,bottom:H-.18,top:11.18}])
+    {x:15.5,z:-8.5,w:15,t:13,bottom:H-.18,top:16.18},
+    {x:(right+23)/2,z:-12.75,w:right-23,t:4.5,bottom:H-.18,top:9.13},
+    {x:(left+8)/2,z:-29.725,w:left-8,t:29.45,bottom:H-.18,top:9.33},
+    {x:axis,z:(end-15)/2,w:19.08,t:-15-end,bottom:H-.18,top:16.18}])
+   for(const {u,v,z,base,low} of lawnSeats){
+    // Two recessed stone supports and five continuous timber boards.
+    for(const k of sides){
+     const [a,b]=world(lawnX,z+k*.84)
+     box(a,(low-.04+base+.365)/2,b,.47,base+.405-low,.27,angle,'#85847e')
+    }
+    box(u,base+.38,v,.53,.03,2.32,angle,'#433e39')
+    for(let i=-2;i<=2;i++){
+     const [a,b]=world(lawnX+i*.113,z)
+     box(a,base+.4275,b,.108,.065,lengthLawn,angle,i%2?'#845c45':'#95705a')
+    }
+    const access={get inside(){
+     const pos=G.player?.pos
+     if(!pos||!origin||Math.abs(pos.y-origin.y-base)>.62)return false
+     const [a,b]=local(pos.x-origin.x,pos.z-origin.z)
+     const d=a-lawnX
+     // Include the occupied centre for streamed reattachment.
+     return Math.abs(b-z)<=1.12&&((G.player.seat?.bench&&Math.abs(d)<.06)||d>=.64&&d<=1.55)
+    }}
+    addBench(parent,new T.Matrix4().makeRotationY(angle+Math.PI/2)
+     .scale(new T.Vector3(lengthLawn/2.78,.46/.52,1)).setPosition(u,base,v),origin,access)
+   }
    for(const [x,z,r] of benches){
     const [p,q]=world(x,z)
     const seating={get inside(){
@@ -469,6 +776,53 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
      mesh(group,cube,dark,0,1.4+k*1.365,0,1.2,.07,.06)
      mesh(group,cube,gold,-l.side*.48,1.22,k*.05,.032,.58,.05)
     }
+   }
+   const wood=new T.MeshStandardMaterial({color:walnut,roughness:.44})
+   const cloth=new T.MeshStandardMaterial({color:velvet,roughness:.92})
+   const fabric=new T.MeshStandardMaterial({color:'#cab99e',roughness:.91})
+   for(const l of portals){
+    const g=l.group=new T.Group()
+    groups.push(g);root.add(g);align(l)
+    mesh(g,cube,wood,0,1.67,0,1.316,3.34,.085)
+    for(const side of sides){
+     mesh(g,cube,wood,0,1.71,side*.049,1.18,2.89,.019)
+     for(let n=0;n<6;n++)mesh(g,cube,dark,(n-2.5)*.2,1.71,side*.06,.011,2.88,.006)
+     mesh(g,cube,gold,-l.k*.51,1.15,side*.067,.039,.64,.025)
+     mesh(g,cube,gold,0,.13,side*.048,1.27,.15,.013)
+    }
+   }
+   // Folded upholstery and rails share four instanced draws across both levels.
+   const packs=[]
+   function rowBatch(m,w,h,d,dx,dy,dz){
+    const set=new T.InstancedMesh(cube,m,seats.length)
+    const matrix=new T.Matrix4()
+    seats.forEach(([x,z,y],i)=>set.setMatrixAt(i,matrix.makeScale(w,h,d).setPosition(x+dx,y+dy,z+dz)))
+    root.add(set);packs.push(set)
+   }
+   rowBatch(wood,.544,.91,.056,0,.55,.051)
+   rowBatch(fabric,.487,.58,.06,0,.69,-.007)
+   rowBatch(cloth,.475,.34,.041,0,.43,-.058)
+   rowBatch(wood,.04,.61,folded,.267,.31,0)
+   const pan=mesh(root,cube,cloth,0,0,0,.48,.085,.39)
+   pan.visible=false
+   const placePan=()=>{
+    const b=G.player?.seat?.bench
+    pan.visible=!!b&&b.owner===parent.id&&b.room?.concert===root
+    if(pan.visible)pan.position.set(b.room.x,b.room.y+.427,b.room.z-panOffset)
+   }
+   packs[0].onBeforeRender=placePan
+   if(origin)for(const [x,z,h] of seats){
+    // Register the unfolded cushion centre, forward of the hard back.
+    // The room gate still uses the row line for streaming and stand-up.
+    const [u,v]=world(x,z-panOffset)
+    const seat={concert:root,x,z,y:h,get inside(){
+     const p=G.player?.pos
+     if(!p||Math.abs(p.x-origin.x-u)>1.2||Math.abs(p.z-origin.z-v)>1.2||Math.abs(foot()-h)>.61)return false
+     const [a,b]=local(p.x-origin.x,p.z-origin.z)
+     return Math.abs(a-x)<.39&&b<=z+.05&&b>=z-.95
+    }}
+    addBench(parent,new T.Matrix4().makeRotationY(angle+Math.PI)
+     .scale(new T.Vector3(.58/2.78,.47/.52,1)).setPosition(u,y+h,v),origin,seat)
    }
    const arch=new T.CircleGeometry(1.75,36,0,Math.PI)
    const reveal=new T.RingGeometry(1.75,1.98,36,1,0,Math.PI)
@@ -513,30 +867,45 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
    const polish=new T.MeshStandardMaterial({map:marble,roughness:.34})
    mesh(root,cube,polish,15.5,H-.09,-8.5,15,.18,13)
    mesh(root,cube,polish,counter.x,H+1.02,counter.z,counter.w,.08,counter.d)
-   const halo=new T.RingGeometry(2.11,2.24,80)
-   mesh(root,halo,glow,16,H+.011,-8,1,1,1).rotation.x=-Math.PI/2
-   // Bronze perforated spiral around the well, beneath the foyer ceiling.
-   // Continuous helicoid underside behind the screen, no climbable
-   // treads. Open vertical slots in the bronze follow the rolling edge.
-   const verts=[],faces=[]
-   for(let n=0;n<=80;n++){
-    const t=n*Math.PI/40,h=H+.22+4.55*n/80
-    const a=Math.sin(t),b=Math.cos(t)
-    for(const r of [.38,2.1])verts.push(r*a,h,r*b)
-    if(n===80)break
-    const i=2*n
-    faces.push(i,i+1,i+2,i+1,i+3,i+2)
-    mesh(root,cube,gold,16+2.09*a,(h+11)/2,-8+2.09*b,.15,11-h,.045).rotation.y=t
-    if(n%8===0)mesh(root,cube,dark,16+2.2*a,H+.44,-8+2.2*b,.028,.88,.028)
+   // Stone wedges have top, soffit and riser. Physics tests the same
+   // angular intervals in the venue's local frame after every mount.
+   const pos=[],uv=[]
+   const face=(a,b,c,d)=>{
+    for(const p of [a,b,c,a,c,d])pos.push(...p)
+    uv.push(0,0,1,0,1,1,0,0,1,1,0,1)
+   }
+   const enamel=new T.MeshStandardMaterial({color:ivory,side:T.DoubleSide})
+   const pt=(r,t,h)=>[16+r*Math.cos(t),h,-8-r*Math.sin(t)]
+   for(const {i,t,y:h} of turns){
+    const l=i*tau/N,r=(i+1)*tau/N
+    const a=pt(.66,l,h),b=pt(2.17,l,h),c=pt(2.17,r,h),d=pt(.66,r,h)
+    const low=p=>[p[0],p[1]-.15,p[2]]
+    face(a,b,c,d);face(low(d),low(c),low(b),low(a))
+    face(a,low(a),low(b),b);face(b,low(b),low(c),c);face(d,c,low(c),low(d))
+    for(const radius of [2.14,.71]){
+     const [x,,z]=pt(radius,t,h),w=2*radius*Math.tan(Math.PI/N)
+     mesh(root,cube,gold,x,h+.975,z,w,.071,.07).rotation.y=t+Math.PI/2
+     mesh(root,cube,glow,x,h+.092,z,w,.023,.05).rotation.y=t+Math.PI/2
+     const bottom=radius>1&&i<21?H:h-.15
+     for(let n=-2;n<=2;n++){
+      const [a,,b]=pt(radius,t+n*tau/(5*N),h)
+      mesh(root,cube,gold,a,(bottom+h+.95)/2,b,.038,h+.95-bottom,.04).rotation.y=t
+     }
+    }
    }
    const ribbon=new T.BufferGeometry()
-   ribbon.setAttribute('position',new T.Float32BufferAttribute(verts,3))
-   ribbon.setIndex(faces);ribbon.computeVertexNormals()
-   const enamel=new T.MeshStandardMaterial({color:ivory,side:T.DoubleSide})
-   mesh(root,ribbon,enamel,16,0,-8,1,1,1)
-   mesh(root,drum,white,16,(H+11)/2,-8,.39,11-H,.39)
-   const rim=new T.TorusGeometry(2.2,.024,8,80)
-   mesh(root,rim,gold,16,H+.88,-8,1,1,1).rotation.x=Math.PI/2
+   ribbon.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+   ribbon.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+   ribbon.computeVertexNormals()
+   mesh(root,ribbon,enamel,0,0,0,1,1,1)
+   mesh(root,drum,white,16,(H+upper+1)/2,-8,.69,upper+1-H,.69)
+   // Visible speaking-front groups only. No claim to model all 2,012 pipes.
+   const silver=new T.MeshStandardMaterial({color:'#c6ced2',metalness:.42,roughness:.3})
+   for(let j=-2;j<=2;j++)for(let i=-5;i<=5;i++){
+    const h=6.73-Math.abs(j)*.49-Math.abs(i)*.35,x=axis+j*2.02+i*.158
+    mesh(root,drum,silver,x,7.55+h/2,-52.39,.071,h,.071)
+    mesh(root,cube,dark,x,8.12,-52.317,.077,.089,.009)
+   }
    mesh(root,dial,white,0,32,.19,1.93,1.93,1)
    for(let n=0;n<12;n++){
     const t=n*Math.PI/6
@@ -556,6 +925,8 @@ function venue({world,local,angle,c,s,X,Z,front,rear,rim,holes}){
     releaseStair?.()
     releaseSlab?.()
     covers.delete(root)
+    for(const obj of [...packs,wood,cloth,fabric,silver])obj.dispose()
+    for(const l of portals)if(groups.includes(l.group))l.group=null
     marble.dispose()
     for(const m of [glass,dark,white,gold,polish,glow,enamel])m.dispose()
     for(const l of leaves)if(groups.includes(l.group))l.group=null

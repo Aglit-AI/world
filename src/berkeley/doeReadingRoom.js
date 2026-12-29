@@ -6,7 +6,7 @@ import {glazing} from './glazing.js'
 import {illuminateStacks} from './stacksLighting.js'
 import {installLifts} from './libraryLifts.js'
 import {gardner} from './gardner.js'
-import {plans,physicalLiftBanks,rise,shaft,stairRecess,northDoors,heynsDoor,innerDoor,studyDoors,referenceBanks} from './libraryPlans.js'
+import {plans,washrooms,fountains,physicalLiftBanks,rise,shaft,stairRecess,northDoors,heynsDoor,innerDoor,studyDoors,referenceBanks} from './libraryPlans.js'
 // Cross-version mounts require the host's running game, including its clock.
 export const roomAPI=3;
 // Doe Memorial Library, inferred public circulation and furnishings.
@@ -21,7 +21,7 @@ export function doeReadingRoom(...args){
  return part.value
 }
 function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStore,createSolids,prepareWindows}){
- const root=new T.Group(),rev='doe-north-dev-27',blocks=[],batches=new Map()
+ const root=new T.Group(),rev='doe-north-dev-28',blocks=[],batches=new Map()
  const [X,Z]=site(0),base=origin.y+floor, inset=1.22, width=doeScale
  root.position.set(origin.x+X,base,origin.z+Z)
  root.rotation.y=yaw-Math.PI/2
@@ -986,8 +986,91 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
  }
  yield;
  const annex=gardner({box,wall,slab,shelf,seat,plaque,zone,blocks,round,cube,ball,bindings,light,oak,cream,iron,stone,brass,dark,windows,inset})
+ // Fitted plumbing fixtures and pocket leaves. Static components use
+ // the room batches. Moving leaves and water share their mount lifetime.
+ const panels=[],taps=[]
+ const ceramic=0xf5f4e9,nickel=0x909b9d,porcelain=0xd2dfdc,tealTile=0x476961
+ function tap(x,y,z,dir,drinking){
+  const points=drinking?[[0,0],[.09,.106],[.185,.087],[.265,-.11]]:[[0,0],[0,-.085],[0,-.17],[0,-.25]]
+  const path=new T.CatmullRomCurve3(points.map(([d,h])=>new T.Vector3(0,h,dir*d)))
+  const flow=new T.Mesh(new T.TubeGeometry(path,10,.011,5,false),new T.MeshBasicMaterial({color:0x8bcbe6}))
+  flow.position.set(x,y,z+inset)
+  flow.visible=false
+  root.add(flow)
+  taps.push({x,y,z,dir,flow})
+ }
+ for(const {f,x,z} of fountains){
+  const y=f.y
+  zone(f.y?'Main Stacks '+f.id+' water':'Brown Gallery water')
+  // A shallow service return under the study-room side of the aisle.
+  if(y)wall(x,y,z-.12,1.8,2.14,.24,stone)
+  box(x,y+.89,z+.032,.71,1.19,.062,nickel)
+  box(x,y+.57,z+.245,.6,.49,.47,iron)
+  box(x,y+.79,z+.29,.71,.16,.57,nickel)
+  box(x,y+.874,z+.29,.58,.012,.445,porcelain)
+  box(x,y+.884,z+.405,.085,.012,.085,iron,round)
+  box(x,y+.924,z+.14,.074,.112,.075,nickel,round)
+  box(x,y+.72,z+.586,.35,.066,.024,brass)
+  blocks.push([x,y,z+.3,.74,1.5,.60])
+  tap(x,y+.982,z+.14,1,true)
+ }
+ for(const {f,room:r,door,slide} of washrooms){
+  const y=f.y,l=r.x,right=l+r.w,n=r.z,b=n+r.d,h=y?3.08:3.34
+  zone(y?'Main Stacks '+f.id+' washroom '+l:'West washroom')
+  if(!y){
+   // Continue the existing lift landing west. Keep its car and door clear.
+   slab(-26.2,0,27.575,5.6,2.15)
+   slab((l+right)/2,0,(n+b)/2,r.w,r.d)
+   wall(l,0,27.575,.16,h,2.15)
+   wall((l+right)/2,0,b,r.w,h,.16)
+   box(-26.2,h+.075,27.575,5.6,.15,2.15,cream)
+   box(-26.25,h-.055,27.56,1.05,.095,.35,light)
+  }
+  // The adjacent rooms share the center wall and the existing south lining.
+  if(!y||slide<0)wall(l,y,(b+n)/2,.16,h,r.d,cream)
+  wall(right,y,(b+n)/2,.16,h,r.d,cream)
+  for(const [a,c] of [[l,door-.73],[door+.73,right]])
+   wall((a+c)/2,y,n,c-a,h,.16,cream)
+  wall(door,y+2.33,n,1.46,h-2.33,.16,cream)
+  // Guard the full travel pocket between wall and cover, even when closed.
+  const pocket=door+1.5*slide
+  wall(pocket,y,n-.226,1.54,2.37,.072,tealTile)
+  blocks.push([pocket,y,n-.136,1.54,2.37,.112])
+  box(door,y+2.4,n-.131,1.46,.14,.116,nickel)
+  box((l+right)/2,y+h+.075,(n+b)/2,r.w,.15,r.d,cream)
+  box((l+right)/2,y+h-.047,(n+b)/2,1.43,.087,.46,light)
+  const leaf=new T.Mesh(new T.BoxGeometry(1.456,2.305,.065),new T.MeshLambertMaterial({color:tealTile}))
+  leaf.position.set(door,y+1.16,n-.136+inset)
+  root.add(leaf)
+  panels.push({leaf,door,slide,y,z:n-.136,row:[door,y+.0075,n-.136,1.456,2.305,.065]})
+  // Rear wet wall. The cubicle return leaves the front and center clear.
+  const wc=l+1.02,sink=right-.92
+  box((l+right)/2,y+.72,b-.105,r.w-.16,1.44,.05,porcelain)
+  box((l+right)/2,y+1.46,b-.105,r.w-.16,.055,.054,tealTile)
+  for(let k=1;k<r.w-.2;k+=.4)box(l+k,y+.72,b-.132,.007,1.42,.005,nickel)
+  wall(l+1.92,y,b-.99,.085,1.91,1.72,tealTile)
+  box(wc,y+.64,b-.27,.51,.59,.255,ceramic)
+  box(wc,y+.95,b-.27,.54,.05,.28,porcelain)
+  box(wc,y+.984,b-.27,.077,.024,.077,nickel,round)
+  box(wc,y+.225,b-.648,.42,.45,.58,ceramic,round)
+  box(wc,y+.385,b-.653,.58,.21,.76,ceramic,ball)
+  box(wc,y+.477,b-.653,.36,.025,.49,tealTile,round)
+  blocks.push([wc,y,b-.585,.6,1,.96])
+  box(sink,y+.758,b-.431,1.04,.146,.6,ceramic)
+  box(sink,y+.836,b-.47,.66,.014,.36,porcelain,round)
+  box(sink,y+.428,b-.365,.17,.68,.17,nickel,round)
+  box(sink,y+.962,b-.23,.055,.268,.055,nickel)
+  box(sink,y+1.088,b-.35,.055,.05,.286,nickel)
+  box(sink,y+1.67,b-.157,.86,.93,.05,nickel)
+  box(sink,y+1.67,b-.188,.79,.86,.021,0xadbfc2)
+  blocks.push([sink,y,b-.43,1.04,1.12,.61])
+  tap(sink,y+1.087,b-.47,-1,false)
+ }
+
+ zone('Lift fittings')
  const lifts=installLifts({G,plans,liftBanks:physicalLiftBanks(),T,root,wall,box,zone,plaque,inset,brass,iron,oak,stone,base})
  const stackMeshes=[]
+ for(const p of panels)if(p.y<0){p.leaf.visible=false;stackMeshes.push(p.leaf)}
  function showStacks(visible){
   for(const mesh of stackMeshes)mesh.visible=visible
  }
@@ -1066,6 +1149,49 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
   // Keep the side landings separate from the lower flight at the turn.
   solid(s*10,0,27,.18,7.2,2)
  }
+ // The moving panel parks inside a guarded pocket. Its map row, visible
+ // panel and oriented contact all use the same center, including remount.
+ const fixedCount=obstacles.length
+ for(const p of panels){
+  const open=p.door+1.5*p.slide
+  p.open=open
+  p.row[0]=p.leaf.position.x=open
+  const [a,b]=site(-p.z-inset,open*width)
+  p.hit=store.add(obstacle(origin.x+a,origin.z+b,.0325,.728*width,yaw,
+   base+p.row[1],base+p.row[1]+p.row[4],'smooth',{noGrip:true,sweepRadius:2.65}))
+  obstacles.push(p.row)
+ }
+ function reviewObstacles(){
+  const rows=obstacles.slice()
+  panels.forEach((p,i)=>{
+   const row=rows[fixedCount+i]=p.row.slice()
+   row[0]=p.hit&&p.leaf.parent===root&&root.parent?p.open:p.door
+  })
+  return rows
+ }
+ function washTick(x,z,y,inside){
+  const dt=Math.min(.1,G.time.dt||0),r=Math.max(.4,G.player?.shape?.r||0)
+  for(const p of panels){
+   const dz=Math.abs(z-p.z)
+   const overlap=y<p.y+2.32&&y+1.86>p.y
+   const near=overlap&&dz<2.3&&Math.abs(x-p.door)*width<1.61
+   const a=p.row[0],b=near?p.open:p.door
+   if(a===b)continue
+   // Minkowski sum over the complete horizontal travel. A body
+   // inside the projected rectangle keeps the leaf stationary.
+   const dx=Math.max(0,Math.min(a,b)-.728-x,x-Math.max(a,b)-.728)
+   if(overlap&&Math.hypot(width*dx,Math.max(0,dz-.0325))<=r+.008)continue
+   const step=dt*4.7
+   const u=p.row[0]=p.leaf.position.x=a+Math.max(-step,Math.min(step,b-a))
+   const [i,j]=site(-p.z-inset,u*width)
+   p.hit.x=origin.x+i;p.hit.z=origin.z+j
+  }
+  for(const t of taps){
+   const distance=(z-t.z)*t.dir
+   t.flow.visible=inside&&Math.abs(y-t.y+1)<.68&&Math.abs(x-t.x)*width<.6&&distance>.42&&distance<1.36
+  }
+ }
+
  // The landing owns both leaves. The local collision source indexes the
  // very same contacts when it takes over from the outdoor district.
  let pair,localTravel=0,nearDoor=false
@@ -1073,6 +1199,7 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
   pair?.move(t)
  }
  function park(){
+  for(const t of taps)t.flow.visible=false
   showStacks(false)
   nearDoor=false;localTravel=0
   setEntranceProgress(0)
@@ -1103,12 +1230,13 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
   // Never gate the floor surfaces, contacts or route selection.
   showStacks(inStacks||y<base-1||x>18&&z<22)
   if(inStacks)annex.tick(x,z,y-base)
+  washTick(x,z,y-base,inside)
   lifts.tick(x,z,y-base,inside,inStacks,annex)
  }
  // Match readers to this particular mounted room, even with a street preview.
  // Keep live scene references out of serializable floor plans.
  Object.defineProperty(root,'readerFloor',{value:{
-  obstacles,stairVisible:true,stairInset:inset,stairElevation:annex.elevation,
+  obstacles,reviewObstacles,stairVisible:true,stairInset:inset,stairElevation:annex.elevation,
   supports(x,y,z){
    if(y<0&&!inStacks)return false
    if(Math.abs(floorAt(-z-inset,x*width,base+y)-floor-y)>.02)return false
@@ -1119,12 +1247,16 @@ function* buildRoom(origin,floor,site,yaw,{G=localGame,T,box:obstacle,createStor
  function mapAt(u,v,y){
   const x=v/width,z=-u-inset
   const id=lifts.ridingFrom?.(x,z)?.id??(annex.level?plans[annex.level+1].id:y>=base+4.8?'2':'1')
-  return {id,plans,x,z,obstacles,liftStops:lifts.stops,circulation,name:'Doe · Main Stacks',room:roomName(u,v,y)}
+  return {id,plans,x,z,obstacles,reviewObstacles,liftStops:lifts.stops,circulation,name:'Doe · Main Stacks',room:roomName(u,v,y)}
  }
  function roomName(u,v,y){
   const z=-u-inset,x=v/width
   const from=lifts.ridingFrom?.(x,z)
   if(from)y=base+from.y
+  for(const {f,room:r,label} of washrooms){
+   if(Math.abs(y-base-f.y)<1.65&&x>=r.x&&x<=r.x+r.w&&z>=r.z&&z<=r.z+r.d)
+    return (f.y?'Main Stacks · Level '+f.id+' · ':'')+label
+  }
   if(annex.level){
    const deck=plans[annex.level+1]
    const study=deck.rooms.find(r=>r.kind==='studio'&&x>r.x&&x<r.x+r.w&&z>r.z&&z<r.z+r.d)

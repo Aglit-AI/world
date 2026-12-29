@@ -86,10 +86,10 @@ export function apply(data,frame,key,i,j){
 function visitor(edge,half,world,local,angle,rim){
   const [dx,dz]=world(0,0)
   const [doorX,doorZ]=world(0,track)
-  const door={x:doorX,z:doorZ,thresholdDepth:1.2,length:span,width:span,normal:angle,primary:true}
+  const door={id:id+'-main',x:doorX,z:doorZ,thresholdDepth:1.2,length:span,width:span,normal:angle,primary:true}
   const plans=[0,height].map((y,i)=>({building:id,id:String(i+1),floorLabel:'Level '+(i+1),
-    y,revision:2,partial:true,estimated:true,trainingEligible:false,mapOrigin:'generated-collision',
-    rooms:[],features:[],doors:[],footprints:[],furniture:[]}))
+    y,revision:5,partial:true,estimated:true,trainingEligible:false,mapOrigin:'generated-collision',
+    glazingLines:[],rooms:[],features:[],doors:[],footprints:[],furniture:[]}))
   const [groundPlan,upper]=plans
   const pieces=[],panes=[],blocks=[],seats=[],lights=[],obstacles=[]
   // d runs inward. Maps, solids and meshes use z=-d, origin on the sill.
@@ -101,7 +101,7 @@ function visitor(edge,half,world,local,angle,rim){
   room(groundPlan,'lower-flight','',-2.6,foot,5.2,mid-foot,'stairs')
   room(upper,'upper-flight','',-2.6,mid,5.2,end-mid,'stairs')
   room(upper,'foyer','Wellington Foyer',-8,end,16,14)
-  groundPlan.features.push({id:'forecourt',kind:'exit',name:'Main entrance',x:0,z:track,
+  groundPlan.features.push({id:door.id,kind:'exit',name:'Main entrance',x:0,z:track,
     publicEntry:true,outdoors:true,to:[]})
   groundPlan.doors.push([0,track,span,0])
   for(const f of plans){
@@ -109,7 +109,7 @@ function visitor(edge,half,world,local,angle,rim){
     f.features.push({kind:'stairs',id:'main-stairs',connectionId:id+'-main-stairs',
       name:'Main stairs',x:-1.25,z:lower?-foot:-end,to:[lower?'2':'1']})
   }
-  upper.features.push({kind:'counter',id:'tickets',name:'Tickets and information',x:0,z:-35.1})
+  upper.features.push({kind:'counter',id:'tickets',name:'Tickets and information',x:0,z:-34.6})
   function box(x,d,y,w,h,t,color,solid=false){
     const row={x,z:-d,y,w,h,t,color}
     if(color)(color==='glass'?panes:pieces).push(row)
@@ -148,8 +148,12 @@ function visitor(edge,half,world,local,angle,rim){
     const x=(l+r)/2,d=(a+b)/2
     box(x,d,-.11,r-l,.22,b-a,tint,true)
     box(x,d,low+.11,r-l,.22,b-a,cream,true)
-    shelter.push({x,z:-d,w:r-l,t:b-a,bottom:-.22,top:low+.22})
+
   }
+  // One volume across both bays. The inset above the store lies inside
+  // the covered lobby. Keep the stairs and L2 shop within the four-box cap.
+  shelter.push({x:(left+cafeRight)/2,z:-(shopFront+cafeBack)/2,
+    w:cafeRight-left,t:cafeBack-shopFront,bottom:-.22,top:low+.22})
   bay(left,-half,shopFront,foot,'#cda47a')
   bay(left,cafeRight,foot,cafeBack,'#b99a7a')
   box(left+.08,(shopFront+cafeBack)/2,low/2,.16,low,cafeBack-shopFront,cream,true)
@@ -158,6 +162,7 @@ function visitor(edge,half,world,local,angle,rim){
   box((left+.16+cafeRight)/2,cafeBack-.08,low/2,cafeRight-left-.16,low,.16,wood,true)
   // Glass returns flank the open retail entrance. No wall across either path.
   for(const [a,b] of [[shopFront+.16,opening[0]],[opening[1],foot-.16]]){
+    groundPlan.glazingLines.push([-half-.08,-a,-half-.08,-b])
     box(-half-.08,(a+b)/2,1.6,.04,3.2,b-a,'glass',true)
     for(const d of [a+.025,b-.025])box(-half-.08,d,1.6,.1,3.2,.05,silver,true)
   }
@@ -206,13 +211,20 @@ function visitor(edge,half,world,local,angle,rim){
     box(half-.83,d,.28+j*.5,.04,.47,.45,silver)
     box(half-.86,d-.13,.28+j*.5,.02,.1,.045,iron)
   }
+  // Te Papa Client Venue Guide p8 and Tāwhiri Soundings guide p2.
   // The only street opening is the paired central slider. Fixed glazing
   // remains clear of its recessed track and the real cut in the front wall.
   for(const k of sides){
     const w=half-span/2
+    groundPlan.glazingLines.push([k*span/2,0,k*half,0])
     box(k*(half-w/2),0,1.55,w,3.1,.06,'glass',true)
-    for(const x of [span/2,half-w/2,half])box(k*x,0,1.55,.095,3.1,.13,silver,true)
-    box(k*(half-w/2),0,.18,w,.36,.12,iron)
+    const jamb=half-w/2
+    for(const x of [span/2,jamb,half])box(k*x,0,1.55,.095,3.1,.13,silver,true)
+    // Pale framing in the outer lights. No separate public route confirmed.
+    box(k*(half-w/4),0,1.41,.074,2.82,.11,silver,true)
+    box(k*(half-w/4),0,2.82,w/2,.105,.11,silver,true)
+    box(k*(half-w/2),0,.065,w,.13,.12,iron)
+    box(k*(half-w/2),0,1.08,w,.055,.072,silver)
     box(k*(half-.4),-5.4,2.79,.42,5.58,.42,basalt,true)
     for(const d of [10.5,14])box(k*4.3,-d,.47,.26,.94,.26,iron,true)
     for(const d of [10.5,14])box(k*4.3,-d,.95,.27,.045,.27,LANTERN)
@@ -222,13 +234,29 @@ function visitor(edge,half,world,local,angle,rim){
     bench(groundPlan,k*(half-1.85),8)
     if(k>0)box(k*(half+2.6)/2,foot,5.4,half-2.6,10.8,.18,k<0?wood:basalt,true)
   }
+  // The fascia projects past the clear transom. Keep the track and
+  // both slider pockets behind the wall plane, clear of the header.
   box(0,0,2.99,span,.22,.11,iron,true)
-  box(0,0,3.54,2*half,.88,.22,silver,true)
-  box(0,0,7.4,2*half,6.84,.075,'glass',true)
-  for(let n=-3;n<=3;n++)box(n*half/3,0,7.4,.11,6.84,.16,iron)
-  for(const y of [5.7,7.4,9.1,10.8])box(0,0,y,2*half,.1,.2,iron)
-  box(0,0,17.9,2*half,14.2,.3,'#857c70',true)
-  for(let n=0;n<5;n++)box(0,-.17,12+n*2.6,2*half,.18,.24,basalt)
+  box(0,0,3.1,2*half,.1,.18,silver)
+  box(0,0,6.95,2*half,7.7,.075,'glass',true)
+  const fascia=2*half-1.8
+  box(0,-.27,3.78,fascia,1.34,.13,'#dde1de',true)
+  for(const k of sides){
+    box(k*fascia*.36,-.135,3.78,.08,1.12,.14,iron)
+    box(k*fascia*.36,-.34,3.78,.022,1.34,.014,basalt)
+  }
+  // Backed curtain wall above the lobby. No visible invented upper rooms.
+  box(0,.19,17.9,2*half,14.2,.3,'#203640',true)
+  box(0,-.055,17.9,2*half,14.2,.06,'glass')
+  for(let n=-3;n<=3;n++)box(n*half/3,0,14.05,.11,21.9,.22,iron)
+  for(const y of [4.53,6.1,7.68,9.25,10.8,12.8,14.8,16.8,18.8,20.8,22.8,24.9])
+    box(0,0,y,2*half,.1,.26,iron)
+  // Central folded canopy bears on the existing outer posts.
+  const eave=half-.4,peak=7.06,slope=(peak-5.58)/eave
+  for(let i=-8;i<8;i++){
+    const w=eave/8,x=(i+.5)*w
+    box(x,-2.95,peak-Math.abs(x)*slope+.1,w,.2,5.6,null,true)
+  }
   ceiling(foot/2,2*half,foot,wood,-.22)
   box(0,6.5,-.11,2*half,.22,13,basalt,true)
   // Inlaid joints, flush with the existing floor datum.
@@ -262,7 +290,7 @@ function visitor(edge,half,world,local,angle,rim){
     box(k*2.69,mid,5.4,.18,10.8,end-foot,k<0?wood:basalt,true)
     for(const d of [15,18,21,24])box(k*2.53,d,rise(d)+2.2,.14,.16,.55,LANTERN)
     box(k*5.3,end,7.95,5.4,5.7,.18,basalt,true)
-    box(k*8.09,end+7,7.95,.18,5.7,14,basalt,true)
+    if(k<0)box(k*8.09,end+7,7.95,.18,5.7,14,basalt,true)
     bench(upper,k*5.65,29.1)
   }
   for(const x of [-2.46,0,2.46]){
@@ -285,8 +313,90 @@ function visitor(edge,half,world,local,angle,rim){
     for(const x of [-1.7,0,1.7])lamp(x,d,8.34)
   }
   box(0,end+7,height-.12,16,.24,14,basalt,true)
-  box(0,39.09,7.95,16,.18,5.7,wood,true)
-  ceiling(end+7,16,14,cream,height-.24)
+  // End the partial model at the rear edge of the foyer slab. This
+  // represents the extent of the study, not a surveyed gallery wall.
+  box(0,end+14-.09,height+2.85,16,5.7,.18,wood,true)
+  box(0,end+7,10.91,16,.22,14,cream,true)
+  shelter.push({x:5.2,z:-(end+7),w:26.4,t:14,bottom:height-.24,top:11.02})
+  // Oct 2025 visitor map p1 places Toa Tamariki beyond the lift symbol,
+  // to the right of ticketing on arrival. 2026 venue plan p2 shows the
+  // same recess above Soundings; the shop is absent from its venue key.
+  // https://www.tepapa.govt.nz/visit/plan-your-visit/te-papa-stores
+  // https://www.tepapa.govt.nz/assets/76067/1692742329-kids-store-tepapa-800x600.jpg
+  // https://cdn.myportfolio.com/a7475210-af73-435c-b756-d8bf4485399a/0b1424f0-09bf-45c9-97d9-6f750d822c43_rw_3840.jpg?h=87caad1f841837cb461d6be81c6fdc16
+  // 2019 entrance and lateral view: dark tiles, pale cabinets, illuminated
+  // blue fascia, activity table, books and graphic wall. Open retail edge.
+  // Room extent, seat and fixture positions estimated. Original abstraction.
+  // No inferred connection to the adjacent slide, lift or function rooms.
+  const shopEnd=18.4,shopDepth=14,openingA=30.1,openingB=34.7
+  const cyan='#7bc7da',pine='#168569',white='#eeeae1',tile='#384046'
+  room(upper,'toa-tamariki','Toa Tamariki',8,end,shopEnd-8,shopDepth,'shop')
+  upper.doors.push([8,-(openingA+openingB)/2,0,openingB-openingA])
+  upper.features.push({kind:'counter',id:'kids-desk',name:'Toa Tamariki',x:15.6,z:-34.75,to:[]})
+  const retail=(x,d,y,w,h,t,col,solid=false)=>box(x,d,height+y,w,h,t,col,solid)
+  function fit(x,d,w,t,h,col){
+    retail(x,d,h/2,w,h,t,col,true)
+    upper.furniture.push([x,-d,w,t])
+  }
+  // Butt both slabs to the existing foyer. Keep the four rain volumes
+  // by covering the contiguous upper floor as a single rectangle.
+  retail(13.2,end+7,-.12,10.4,.24,14,tile,true)
+  retail(13.2,end+7,5.81,10.4,.22,14,cream,true)
+  retail(13.2,end+.09,2.85,10.4,5.7,.18,cyan,true)
+  retail(13.2,end+13.91,2.85,10.4,5.7,.18,white,true)
+  retail(shopEnd-.09,end+7,2.85,.18,5.7,13.64,cyan,true)
+  for(const [a,b] of [[end+.18,openingA],[openingB,end+13.82]]){
+    upper.glazingLines.push([8.09,-a,8.09,-b])
+    retail(8.09,(a+b)/2,1.6,.06,3.2,b-a,'glass',true)
+    for(const d of [a+.05,b-.05])retail(8.09,d,1.6,.16,3.2,.1,silver,true)
+    retail(8.09,(a+b)/2,.09,.14,.18,b-a,iron,true)
+  }
+  retail(8.09,end+7,4.45,.18,2.5,13.64,cyan,true)
+  retail(7.97,32.4,3.88,.06,.95,4.3,iron)
+  for(let i=1;i<13;i++)retail(8.22+i*.74,end+7,5.635,.075,.13,13.64,silver)
+  for(let i=1;i<12;i++)retail(8+.85*i,end+7,.0015,.011,.003,13.64,'#59605d')
+  for(let i=1;i<16;i++)retail(13.2,end+.85*i,.0015,10,.003,.011,'#59605d')
+  const colours=[pine,'#e69a37','#db6457','#385a85',cream,'#d9bd51']
+  for(let j=0;j<24;j++){
+    const d=25.86+j*.55
+    const h=1.1+.8*Math.sin(.44*j)+.22*Math.cos(1.33*j)
+    retail(18.2,d,1.34+h/2,.035,h,.544,j%4===0?'#4a9bb6':'#5eb4c6')
+  }
+  for(const d of [26.96,29.72,32.48,35.24,38]){
+    fit(17.78,d,.82,1.92,.56,white)
+    for(const k of sides)retail(17.78,d+k*.925,1.05,.82,1,.07,white,true)
+    for(const y of [.59,1.05,1.51]){
+      retail(17.78,d,y,.82,.06,1.79,white,true)
+      for(let j=0;j<6;j++){
+        const h=.23+.04*(j%3)
+        retail(17.67,d-.735+j*.294,y+.03+h/2,.21,h,.254,colours[(j+Math.round(y*4))%6])
+        retail(17.56,d-.735+j*.294,y+.09+h/2,.015,.07,.15,white)
+      }
+    }
+  }
+  // Activity table with seat at the far side facing the tabletop.
+  fit(13.5,28.35,3,1.18,.81,null)
+  retail(13.5,28.35,.765,3,.09,1.18,wood)
+  for(const k of sides)for(const t of sides)
+    retail(13.5+1.35*k,28.35+.48*t,.36,.12,.72,.12,iron)
+  bench(upper,13.5,30.65)
+  // Mark usable floor on the seating side, not the solid table centre.
+  upper.features.push({kind:'activity',id:'kids-table',name:'Activity table',x:13.5,z:-29.65,to:[]})
+  for(let j=0;j<5;j++)retail(12.42+.54*j,28.35,.829,.42,.038,.57,colours[j])
+  fit(15.25,36.35,2.86,1.12,1.02,pine)
+  retail(15.25,36.35,1.055,2.86,.07,1.12,wood)
+  retail(15.8,36.35,1.24,.11,.3,.13,iron)
+  retail(15.8,36.35,1.5,.64,.4,.085,iron)
+  for(const d of [27.72,37.04]){
+    fit(10.52,d,1.56,2.04,.84,wood)
+    for(let j=0;j<4;j++)for(let n=0;n<3;n++)
+      retail(10.52+(n-1)*.47,d+(j-1.5)*.46,.95,.42,.22,.39,colours[(n+j)%6])
+  }
+  for(const x of [10.05,13.75,16.7])for(const d of [27.6,32.4,36.7]){
+    retail(x,d,4.76,.034,1.88,.034,iron)
+    lamp(x,d,height+3.75)
+  }
+
   for(const x of [-6,-3,0,3,6])for(const d of [27,31,35,38])lamp(x,d,10.72)
   box(0,36.2,height+.52,9,1.04,1.35,silver,true)
   box(0,36.2,height+1.08,9.14,.09,1.44,iron)
@@ -314,17 +424,31 @@ function visitor(edge,half,world,local,angle,rim){
       }
     }
   }
-  let last=0
-  function update(){
+  let last=0,held=false
+  function update(mount=false){
     const p=G.player?.pos
     if(!origin||!p||floor==null)return
     const now=performance.now(),dt=Math.min(.1,(now-last)/1000)
-    if(dt<.004)return
+    if(mount!==true&&dt<.004)return
     last=now
     const [x,z]=local(p.x-origin.x,p.z-origin.z)
     const target=Math.abs(x)<3.3&&Math.abs(z-track)<4.8&&Math.abs(p.y-origin.y-floor)<3?1:0
-    if(open===target)return
-    open+=Math.max(-dt*3,Math.min(dt*3,target-open))
+    const stroke=span/2+.09,current=open*stroke
+    let next=mount===true?current:current+stroke*Math.max(-dt*3,Math.min(dt*3,target-open))
+    const radius=Math.max(.4,G.player.shape?.r??.4)+.01
+    const dz=Math.max(0,Math.abs(z-track)-.043),y=p.y-origin.y-floor
+    held=false
+    if(dz<radius&&y<2.88&&y> -2){
+      const reach=Math.sqrt(radius*radius-dz*dz)
+      const lo=Math.abs(x)-span/2-reach,hi=Math.abs(x)+reach
+      if(current<=lo)next=Math.min(next,lo)
+      else if(current>=hi)next=Math.max(next,hi)
+      else if(mount===true)next=hi<=stroke?stroke:lo>=0?0:Math.min(2.8,hi)
+      else next=Math.abs(x)>current+span/4?Math.min(current,next):Math.max(current,next)
+      held=next<=lo?stroke>lo:next<hi||stroke<hi
+    }
+    if(next===current)return
+    open=next/stroke
     sync()
   }
   // The live raster follows the actual leaves, including mid travel.
@@ -352,7 +476,7 @@ function visitor(edge,half,world,local,angle,rim){
   }
   const opened=obstacles.concat(leaves.map(l=>[slider(l.k,1),...l.rect.slice(1)]))
   for(const l of leaves)obstacles.push(l.rect)
-  const reviewObstacles=()=>leaves.every(l=>l.hit&&l.mesh?.parent)?opened:obstacles
+  const reviewObstacles=()=>!held&&open<=1&&leaves.every(l=>l.hit&&l.mesh?.parent)?opened:obstacles
   const support=(x,z)=>x<=cafeRight&&-z<=cafeBack+.1?0:rise(-z)
   const locate=(x,z)=>plans.find(f=>f.rooms.some(r=>x>=r.x&&x<=r.x+r.w&&z>=r.z-.0001&&z<=r.z+r.d+.0001))
   function outside(x,z){
@@ -412,10 +536,12 @@ function visitor(edge,half,world,local,angle,rim){
         const [x,z]=world(p.x,p.z),y=offset.y+floor+p.y
         store.add(solid(offset.x+x,offset.z+z,p.w/2,p.t/2,angle,y-p.h/2,y+p.h/2,p.h<=.24?'roof':'smooth',{noGrip:true,stair:treads.includes(p)}))
       }
+      for(const leaf of leaves)leaf.hit=null
+      update(true)
       for(const leaf of leaves){
         const [x,z]=world(slider(leaf.k,open),track)
         leaf.hit=store.add(solid(offset.x+x,offset.z+z,span/4,.043,angle,offset.y+floor,
-          offset.y+floor+2.88,'smooth',{noGrip:true,sweepRadius:4}))
+          offset.y+floor+2.88,'smooth',{noGrip:true,sweepRadius:4.55}))
       }
       sync()
     },
@@ -436,13 +562,14 @@ function visitor(edge,half,world,local,angle,rim){
           quad(pt(k,j),pt(k,j+1),pt(k+1,j+1),pt(k+1,j),tint)
         }
       }
-      for(const [text,d,y,w] of [['Museum of New Zealand Te Papa Tongarewa',-.13,3.56,9.6],
+      for(const [text,d,y,w] of [['Museum of New Zealand Te Papa Tongarewa',-.35,3.78,fascia-.3],
         ['Tickets',36.06,8.66,4.1]]){
         const [a,c]=world(0,-d)
-        signs.push({name:text,engraved:true,theme:{tint:d<0?silver:iron},plaque:base+y,
+        signs.push({name:text,engraved:true,theme:{tint:d<0?'#dde1de':iron},plaque:base+y,
           projection:.055,letterHeight:.32,front:{a,c,nx:Math.sin(angle),nz:Math.cos(angle),l:w}})
       }
       for(const [title,x,d,y,yaw,w] of [
+        ['Toa Tamariki',7.928,32.4,height+3.88,angle-Math.PI/2,3.5],
         ['Te Papa Store',-half+.015,4.95,3.56,angle+Math.PI/2,3.35],
         ['Te Papa Cafe',(-half+cafeRight)/2,foot-.085,3.62,angle,2.45],
         ['Lockers',half-.89,3.55,2.27,angle-Math.PI/2,2.2]
@@ -473,11 +600,20 @@ function visitor(edge,half,world,local,angle,rim){
       root.add(fixed)
       const steel=new T.MeshStandardMaterial({color:silver,roughness:.37,metalness:.42})
       for(const k of sides){
-        const bar=new T.Mesh(unit,steel)
-        bar.scale.set(half+.08,.2,.23)
-        bar.rotation.z=k*.15
-        bar.position.set(k*half/2,4.88,5.3)
-        root.add(bar)
+        const tilt=-k*Math.atan(slope)
+        const length=Math.hypot(eave,peak-5.58)
+        const wing=new T.Mesh(unit,steel)
+        wing.rotation.z=tilt
+        wing.scale.set(length,.2,5.6)
+        wing.position.set(k*eave/2,(peak+5.58)/2+.1,2.95)
+        root.add(wing)
+        for(const z of [.4,2.95,5.58]){
+          const rib=new T.Mesh(unit,steel)
+          rib.rotation.z=tilt
+          rib.scale.set(length,.15,.095)
+          rib.position.set(k*eave/2,(peak+5.58)/2-.078,z)
+          root.add(rib)
+        }
       }
       for(const leaf of leaves){
         const group=leaf.mesh=new T.Group()
@@ -499,12 +635,34 @@ function visitor(edge,half,world,local,angle,rim){
       sync()
       for(const [x,y,d] of seats){
         const [a,c]=world(x,-d)
-        addBench(parent,new T.Matrix4().makeRotationY(angle).setPosition(a,base+y,c),origin,{get inside(){
+        // The near cafe row faces inward toward its own tabletop.
+        const cafeRow=y===0&&x===left+1.86
+        const yaw=cafeRow&&d<16?angle+Math.PI:angle
+        addBench(parent,new T.Matrix4().makeRotationY(yaw).setPosition(a,base+y,c),origin,{get inside(){
           const p=G.player?.pos
-          return !!p&&Math.abs(p.y-origin.y-base-y)<1.2&&!!locate(...local(p.x-origin.x,p.z-origin.z))
+          if(!p||!origin)return false
+          if(cafeRow){
+            const [u,v]=local(p.x-origin.x,p.z-origin.z)
+            if(Math.abs(p.y-origin.y-base)>1.05||locate(u,v)!==groundPlan)return false
+            const gap=(v+d)*(d<16?1:-1)
+            // Approach from the clear end beside the table, too. The
+            // counter cuts off the rear aisle of the second row.
+            if(u-x>1.39)return u-x<=2.42&&gap>=-.55&&gap<=.55
+            if(u-x< -1.39)return false
+            // Stay on the aisle side of the table. Zero reattaches
+            // an occupied seat after a streamed tile replacement.
+            return gap>=-.025&&gap<=1.26
+          }
+          if(y!==height||x!==13.5)return Math.abs(p.y-origin.y-base-y)<1.2&&!!locate(...local(p.x-origin.x,p.z-origin.z))
+          if(Math.abs(p.y-origin.y-base-y)>.57)return false
+          const [u,v]=local(p.x-origin.x,p.z-origin.z)
+          if(locate(u,v)?.y!==y||Math.abs(u-x)>1.39)return false
+          const gap=v+d
+          if(Math.abs(gap)<.025)return true
+          return gap>=.28&&gap<=1.26
         }})
       }
-      for(const [x,y,z] of lights.filter(([x,,z])=>x===0&&[-10,-22,-35].includes(z)||x===storeX&&z===-5.25||x===-8.4)){
+      for(const [x,y,z] of lights.filter(([x,,z])=>x===0&&[-10,-22,-35].includes(z)||x===storeX&&z===-5.25||x===-8.4||x===13.75&&z===-32.4||x===16.7&&z===-36.7)){
         const lamp=new T.PointLight(0xffe2bc,22,10,2)
         lamp.position.set(x,y-.1,z)
         lamp.userData.lightSource=true

@@ -3,6 +3,11 @@
 import {G as localGame,on} from '../core.js'
 import {defaultLiftBanks} from '../submaps/liftReview.js'
 
+// Estimated rider feedback only for these Seattle office banks.
+// Stop IDs, actual served levels and movement still come from the host.
+const seattleOffice=new Set(['doppler-car','summit-long-lift','frontier-high','reinvent-plaza-office',
+ 'day1-3-car--6','day1-3-car--2','day1-3-car-2','day1-3-car-6'])
+
 export function installLifts({G=localGame,T,root,wall,box,zone,plaque,inset=0,brass=0x876039,iron=0x393633,oak=0xb57339,stone=0xcabca6,base,plans,liftBanks=defaultLiftBanks(plans)}){
  const cars=[],parts=[],pose=new T.Object3D()
  for(const b of liftBanks){
@@ -12,6 +17,7 @@ export function installLifts({G=localGame,T,root,wall,box,zone,plaque,inset=0,br
   zone(b.zone||'Public lift '+b.id)
   for(const x of b.xs){
    const car={x,z,d,b,levels,landing:levels[0],y:levels[0].y,open:0,target:null,riding:false}
+   if(seattleOffice.has(b.id))car.keys=new Map()
    cars.push(car)
    const mid=z-d*1.275
    for(const sign of [-1,1]){
@@ -44,6 +50,13 @@ export function installLifts({G=localGame,T,root,wall,box,zone,plaque,inset=0,br
     box(x,y+2.6,z+d*.1,1.77,.09,.09,brass)
     if(plaque)box(x,y+2.9,z+d*.1,1.94,.44,.09,iron)
     plaque?.('LIFT   •   '+(b.labels?.[f.id]??f.id),x,y+2.9,z+d*.16,d===1?0:Math.PI,1.8)
+    // Móz Designs, Amazon Block 20 elevator lobby. Approximate its
+    // gold-gradient metal on the two narrow ground reveals, clear of gates.
+    if(b.id==='reinvent-plaza-office'&&f.id==='G'){
+     const gold=[0x73512e,0x926a39,0xb88e51,0xd4ac68,0xe0c28f]
+     for(const side of [-1,1])for(const [n,tone] of gold.entries())
+      box(x+side*1.145,y+.26+n*.51,z+d*.077,.51,.502,.012,tone)
+    }
     box(x+1.09,y+1.2,z+d*.1,.18,.43,.08,brass)
     box(x+1.09,y+1.23,z+d*.149,.08,.08,.024,iron)
    }
@@ -59,13 +72,19 @@ export function installLifts({G=localGame,T,root,wall,box,zone,plaque,inset=0,br
     cabin(1.32*s,1.29,0,.08,2.58,2.34,0xbfaa86)
     cabin(1.23*s,1,0,.07,.07,1.9,brass)
    }
-   if(car.rear){
-    cabin(1.235,1.44,-.68,.055,.68,.34,iron)
-    for(let i=0;i<levels.length;i++)cabin(1.19,1.65-i*.14,-.68,.05,.08,.08,brass)
-    continue
+   if(car.rear)cabin(1.235,1.44,-.68,.055,.68,.34,iron)
+   else cabin(.93,1.44,-1.04,.34,.68,.055,iron)
+   // The fifth button in a single column already misses the plate.
+   // Keep both panel orientations, plate sizes and short banks intact.
+   const n=levels.length,cols=n<=4?1:Math.ceil(Math.sqrt(n/2)),rows=Math.ceil(n/cols)
+   const step=Math.min(.14,.30/cols,.60/rows),size=Math.min(.08,step*.76)
+   for(let i=0;i<n;i++){
+    const a=(i%cols-(cols-1)/2)*step
+    const y=n<=4?1.65-i*.14:1.44+((rows-1)/2-Math.floor(i/cols))*step
+    car.keys?.set(descending[i],parts.length)
+    if(car.rear)cabin(1.19,y,-.68+a,.05,size,size,brass)
+    else cabin(.93+a,y,-.99,size,size,.05,brass)
    }
-   cabin(.93,1.44,-1.04,.34,.68,.055,iron)
-   for(let i=0;i<levels.length;i++)cabin(.93,1.65-i*.14,-.99,.08,.08,.05,brass)
   }
  }
  if(!cars.length)return {bind(){},tick(){},surface(){},stops:()=>[],dispose(){}}
@@ -73,7 +92,18 @@ export function installLifts({G=localGame,T,root,wall,box,zone,plaque,inset=0,br
  mesh.name='Public elevators'
  mesh.userData={glass:false,lightSource:false,estimated:true,detailTier:1}
  parts.forEach((p,i)=>mesh.setColorAt(i,new T.Color(p.color)))
+ const keys=cars.filter(c=>c.keys)
+ const idleKey=keys.length?new T.Color(brass):null,litKey=keys.length?new T.Color(0xffe596):null
  function draw(initial=false){
+  // Recolor only when the indicated stop changes, using existing instances.
+  for(const c of keys){
+   const stop=c.target??c.landing
+   if(stop===c.indicated)continue
+   if(c.indicated)mesh.setColorAt(c.keys.get(c.indicated),idleKey)
+   mesh.setColorAt(c.keys.get(stop),litKey)
+   c.indicated=stop
+   mesh.instanceColor.needsUpdate=true
+  }
   const attr=mesh.instanceMatrix,data=attr.array
   let first=data.length,end=0
   parts.forEach(({car:c,f,s,x,y,z,w,h,l,rear,travel=.79,centre=.39},i)=>{
@@ -212,7 +242,10 @@ export function installLifts({G=localGame,T,root,wall,box,zone,plaque,inset=0,br
   panel=document.createElement('div')
   G.sys.input?.exitPointerLock?.()
   panel.style.cssText='position:fixed;z-index:50;bottom:23%;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:7px;width:max-content;min-width:min(180px,88vw);max-width:92vw;max-height:65dvh;overflow-y:auto;overscroll-behavior:contain;padding:6px;font:600 15px system-ui;pointer-events:auto;touch-action:pan-y'
-  panel.setAttribute('role','group');panel.setAttribute('aria-label',c.b.name+' elevator')
+  const bankName=(typeof c.b.name==='string'&&c.b.name.trim())||
+    (c.b.id==='reinvent-plaza-office'?'Amazon re:Invent':'')
+  panel.setAttribute('role','group')
+  panel.setAttribute('aria-label',bankName?bankName+' elevator':'Elevator')
   panel.className='lift-stops'
   const rows=stopRows(c)
   for(const {f,label,code} of rows){
@@ -282,7 +315,14 @@ export function installLifts({G=localGame,T,root,wall,box,zone,plaque,inset=0,br
    if(near&&available()){
     if(c.riding&&c.target){
      const label=c.b.labels?.[c.target.id]??c.target.id
-     hint=c.b.rideStatus?.(c.y,c.landing,c.target,label)??('Lift to '+label)
+     const custom=c.b.rideStatus?.(c.y,c.landing,c.target,label)
+     hint=custom??('Lift to '+label)
+     if(custom==null&&c.keys&&c.target.y!==c.landing.y){
+      // Based on the actual car, including express travel across unserved floors.
+      const rise=c.target.y-c.landing.y
+      const progress=Math.floor((c.y-c.landing.y)/rise*10)*10
+      hint+=(rise>0?'  ↑  ':'  ↓  ')+progress+'%'
+     }
     }
     else if(here&&dx<1.1){
      if(c.target)hint='Lift called'
@@ -301,7 +341,13 @@ export function installLifts({G=localGame,T,root,wall,box,zone,plaque,inset=0,br
  function surface(x,z,stacks,feet){
   for(const c of cars){
    if(stacks!=null&&c.b.stacks!=null&&stacks!==c.b.stacks)continue
-   if(feet!=null&&!c.riding&&(c.target||c.open<=.93||Math.abs(feet-c.y)>=1.1))continue
+   // Arrival clears riding before the doors reopen. Keep the stationary
+   // cabin under aligned feet during that interval. Gate contacts still
+   // block crossing, and a moving empty car never picks up a passenger.
+   if(feet!=null&&!c.riding){
+    const gap=Math.abs(feet-c.y)
+    if(c.target||gap>=1.1||(c.open<=.93&&gap>.08))continue
+   }
    if(Math.abs(x-c.x)<1.43&&(c.z-z)*c.d>0&&(c.z-z)*c.d<2.53)return c.y
   }
  }

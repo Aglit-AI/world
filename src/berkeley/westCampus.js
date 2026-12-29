@@ -6,7 +6,7 @@
 // entrances, stair heights and trim sizes are visual estimates.
 import {box as solid} from '../climb/solids.js';
 import {atrium,courtBay,courtPoint} from './campusVisitFit.js';
-import {southeast,northeast} from './vlsbCourt.js';
+import {southeast,northeast,portals} from './vlsbCourt.js';
 import {surveyRoof} from './surveyRoof.js';
 
 const limestone=0xe0dcd1,ivory=0xf1ecdf,shadow=0xa89f91,bronze=0x423931;
@@ -136,6 +136,10 @@ export function westCampus(b,{i,ring,sign,ground,box,tri,quad,signs,store,offset
 
   const hall=i===1||i===20,east=i===12;
   const gate=hall||east;
+  // The perimeter reverses at the south elevation. Measure along the
+  // actual facade tangent instead of mirroring the southeast opening.
+  const sideVertex=hall?ring[i===1?5:21]:null;
+  const sideBay=hall?(sideVertex[0]-mx)*nz-(sideVertex[1]-mz)*nx:0;
   const grade0=grade(0,.9);
   const n=hall?23:east?1:Math.max(1,Math.round(length/4.77)),pitch=length/n;
   // Physics registration is optional during a façade redraw. The visible
@@ -152,10 +156,10 @@ export function westCampus(b,{i,ring,sign,ground,box,tri,quad,signs,store,offset
     const halfBay=bayWidth/2;
     for(const s of [-1,1]){
       const end=pitch+halfBay;
-      const sideBay=i===1?northeast.x:40.83;
-      if(s<0){
-        for(const [l,r] of [[end,sideBay-1.25],[sideBay+1.25,length/2]])
-          block(-(l+r)/2,bottom-.24,.15,r-l,.24,.49,ivory);
+      if(s*sideBay>0){
+        const reach=Math.abs(sideBay);
+        for(const [l,r] of [[end,reach-1.25],[reach+1.25,length/2]])
+          block(s*(l+r)/2,bottom-.24,.15,r-l,.24,.49,ivory);
       }else block((length/2+end)/2,bottom-.24,.15,length/2-end,.24,.49,ivory);
       block(s*pitch/2,bottom-.24,.15,pitch-2*halfBay,.24,.49,ivory);
     }
@@ -383,7 +387,7 @@ export function westCampus(b,{i,ring,sign,ground,box,tri,quad,signs,store,offset
       }
     }else{
       // Both secondary entrances occupy what was a complete window bay.
-      const sideDoor=hall&&Math.abs(a+(i===1?northeast.x:40.83))<pitch/2;
+      const sideDoor=hall&&Math.abs(a-sideBay)<w/2+1.5;
       const sill=sideDoor?b.entry.y+atrium.storey-atrium.drop+3.24:bottom;
       panes(a,Math.max(sill,grade(a)+.84),head-.25,w,3,hall?9:5);
       if(hall&&!sideDoor){
@@ -398,7 +402,7 @@ export function westCampus(b,{i,ring,sign,ground,box,tri,quad,signs,store,offset
       const a=east?(k-.5)*4.76:(k-n*.5)*pitch;
       // The southeast survey vertex falls off the regular bay grid.
       // Terminate the adjacent projecting pier above the ramp opening.
-      const overRamp=i===20&&Math.abs(a+40.83)<2;
+      const overRamp=hall&&Math.abs(a-sideBay)<2.04;
       const base=overRamp?b.entry.y+atrium.storey-atrium.drop+3.12:lower+(Math.abs(a)<8?.04:1),rise=head-base;
       if(east){
         for(let j=0;j<18;j++){
@@ -439,8 +443,27 @@ function valleyCourt(b,{ring,i,ground,box,quad,store,offset}){
   const cap=Math.max(0,surveyRoof(b).edge(1,i)-level-.22);
   const tower=i===0||i===4,paint=tower?0xe6cabc:0xd7ae68;
   if(cap>1){
-    band(len/2,cap/2,.026,len,cap,.065,paint);
-    band(len/2,.25,.1,len,.5,.22,0xa99b89);
+    // Leave the surveyed east court openings clear even before the
+    // resident window shader is active. The same d positions drive
+    // the lobby jambs, deck and sliding contacts.
+    if(i===4){
+      const near=-(x-ex)*dx-(z-ez)*dz,far=-(u-ex)*dx-(v-ez)*dz;
+      const along=d=>len*(near-d)/(near-far);
+      const face=(a,b)=>{
+        band((a+b)/2,cap/2,.026,b-a,cap,.065,paint);
+        band((a+b)/2,.25,.1,b-a,.5,.22,0xa99b89);
+      };
+      let start=0;
+      for(const center of portals.map(along).sort((a,b)=>a-b)){
+        face(start,center-1.2);
+        if(cap>2.5)band(center,(cap+2.5)/2,.026,2.4,cap-2.5,.065,paint);
+        start=center+1.2;
+      }
+      face(start,len);
+    }else{
+      band(len/2,cap/2,.026,len,cap,.065,paint);
+      band(len/2,.25,.1,len,.5,.22,0xa99b89);
+    }
     band(len/2,cap,.12,len+.08,.18,.32,ivory);
   }
   // Keep trims away from the inclined glass and both balcony reveals.

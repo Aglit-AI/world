@@ -68,12 +68,13 @@ export function apply(data,frame,key,i,j){
     const [q,r]=local(x,z)
     return !!inRoom(q,r)||Math.abs(q)<=2.4&&r>=0&&r<=3.3||!!prior?.(x,z)
   }
-  const plan={building:id,id:'F1',floorLabel:'F1',revision:2,y:0,estimated:true,partial:true,
+  const plan={building:id,id:'F1',floorLabel:'F1',revision:3,y:0,estimated:true,partial:true,
     source:'https://sfpl.org/sites/default/files/pdf/blip/missionbay1.pdf',
-    rooms,doors:[[0,0,2.2,0],[-3,-9.65,0,10.7]],
-    windows:[[-2.05,0,1.9,0],[4.4,0,6.6,0],[-13,-4.3,20,0],[-23,-9.65,0,10.7]],
+    rooms,doors:[[0,0,2.2,0],[-3,-9.68,0,10.36]],
+    glazingLines:[],
     footprints:[],furniture:[],features:[
       {id:'mbsfpl-out',name:'Fourth Street',x:0,z:0,kind:'exit',outdoors:true,publicEntry:true,to:[]},
+      {id:'mbsfpl-pc',name:'Public computers',kind:'computer',x:-8,z:-6.8,to:[]},
       {id:'mbsfpl-info',name:'Information desk',x:1.5,z:-2.9,kind:'service',to:[]}]}
   const plans=[plan],pieces=[],panes=[],blocks=[],lights=[],obstacles=[],seats=[]
   const box=(x,y,z,w,h,t,color,yaw=0)=>pieces.push({x,y,z,w,h,t,color,yaw})
@@ -156,7 +157,12 @@ export function apply(data,frame,key,i,j){
   // Light timber study tables and individually registered chairs.
   for(const x of [-20,-8,5.5]){
     box(x,.75,-9,2.8,.08,1.1,wood)
-    contact(x,-9,2.8,1.1,.79)
+    if(x===-8){
+      // Split at the monitor strip, leaving clear tabletop either side.
+      contact(x,-9.33,2.8,.44,.79)
+      contact(x,-9.08,2.8,.06,1.305)
+      contact(x,-8.75,2.8,.6,.822)
+    }else contact(x,-9,2.8,1.1,.79)
     for(const k of [-1,1])for(const side of [-1,1]){
       box(x+k*1.22,.36,-9+side*.42,.07,.72,.07,ink)
       const X=x+k*.73,Z=-9+side*1.16
@@ -167,8 +173,18 @@ export function apply(data,frame,key,i,j){
         box(X+end*.2,.49,Z+side*.19,.044,.26,.044,ink)
       }
       contact(X,Z,.51,.49,.91)
-      seats.push([X,Z,side>0?Math.PI:0])
+      seats.push([X,Z-side*.09,side>0?Math.PI:0])
     }
+  }
+  // SFPL Facts & Figures p2. Two public PCs shown, table assignment estimated.
+  for(const X of [-8.73,-7.27]){
+    box(X,.803,-9.08,.32,.026,.22,ink)
+    box(X,.91,-9.08,.065,.2,.055,ink)
+    box(X,1.14,-9.08,.56,.33,.05,ink)
+    box(X,1.14,-9.052,.517,.293,.008,'#354955')
+    box(X,.8,-8.67,.425,.02,.16,ink)
+    for(let i=0;i<5;i++)box(X,.814,-8.73+i*.03,.396,.008,.022,'#69747a')
+    box(X+.31,.806,-8.68,.063,.032,.102,ink)
   }
   // SFPL potted tree. Decorative canopy confined to the reading room.
   contact(-14,-9,1.6,1.6,.85)
@@ -188,10 +204,15 @@ export function apply(data,frame,key,i,j){
     const h=n===index(6)||n===index(7)?6.45:3.8
     const run=(a,y,d,w,H,t,color,glazed=false)=>{
       const X=x+(u-x)*a/l+Math.sin(yaw)*d,Z=z+(v-z)*a/l+Math.cos(yaw)*d
-      if(glazed)panes.push([X,y,Z,w,H,yaw])
+      if(glazed)panes.push([X,y,Z,w,H,yaw,y-H/2>h])
       else box(X,y,Z,w,H,t,color,yaw)
     }
     const band=(a,b,lo,hi)=>{
+      // Project only the public ground bays, stopping at the reading return.
+      if(lo===.26){
+        const end=n===index(7)?l*(-15-z)/(v-z):b
+        plan.glazingLines.push([x+(u-x)*a/l,z+(v-z)*a/l,x+(u-x)*end/l,z+(v-z)*end/l])
+      }
       const count=Math.ceil((b-a)/1.55)
       for(let j=0;j<count;j++){
         const w=(b-a)/count,m=a+w*(j+.5)
@@ -273,6 +294,7 @@ export function apply(data,frame,key,i,j){
     leaf.z=.55*Math.sin(t)
     return leaf
   }
+  const leafDepth=.153 // includes both pull faces
   const leaves=[-1,1].map(k=>pose({k},0))
   // Dev reviews the fully opened threshold, even from the reading room.
   // Never move a mounted leaf or substitute this pose for live travel.
@@ -306,7 +328,7 @@ export function apply(data,frame,key,i,j){
       const C=Math.cos(q.turn),S=Math.sin(q.turn)
       for(let j=0;j<10;j++){
         const a=(j-4.5)*.11
-        moving.push([q.x+a*C,0,q.z-a*S,.11*C+.064*Math.abs(S),2.54,.11*Math.abs(S)+.064*C])
+        moving.push([q.x+a*C,0,q.z-a*S,.11*C+leafDepth*Math.abs(S),2.54,.11*Math.abs(S)+leafDepth*C])
       }
     }
     return obstacles.concat(moving)
@@ -328,7 +350,7 @@ export function apply(data,frame,key,i,j){
       if(blocks.some(q=>Math.abs(x-q.x)<q.w/2&&Math.abs(z-q.z)<q.t/2))return true
       for(const q of leaves){
         const X=x-q.x,Z=z-q.z,C=Math.cos(q.turn),S=Math.sin(q.turn)
-        if(Math.abs(X*C-Z*S)<.55&&Math.abs(X*S+Z*C)<.035)return true
+        if(Math.abs(X*C-Z*S)<.55&&Math.abs(X*S+Z*C)<leafDepth/2)return true
       }
       return !inRoom(x,z)&&inShell(px,pz)
     },
@@ -366,7 +388,7 @@ export function apply(data,frame,key,i,j){
       add(0,0,2.2,.12,2.54,3.91,'smooth',{noGrip:true})
       for(const q of blocks)add(q.x,q.z,q.w,q.t,0,q.h,'smooth',{noGrip:true})
       for(const q of leaves){
-        q.hit=add(q.x,q.z,1.1,.064,0,2.54,'smooth',{noGrip:true,sweepRadius:2.4})
+        q.hit=add(q.x,q.z,1.1,leafDepth,0,2.54,'smooth',{noGrip:true,sweepRadius:2.4})
         q.hit.c=Math.cos(angle+q.turn);q.hit.s=Math.sin(angle+q.turn)
       }
     },
@@ -409,17 +431,19 @@ export function apply(data,frame,key,i,j){
       root.position.set(ox,base,oz);root.rotation.y=angle
       parent.add(root)
       const cube=new T.BoxGeometry()
-      const glass=new T.MeshStandardMaterial({color:0xb3d6e9,roughness:.14,transparent:true,opacity:.22,depthWrite:false})
+      const glass=new T.MeshStandardMaterial({color:0xb3d6e9,roughness:.14,transparent:true,opacity:.14,depthWrite:false})
+      const upperGlass=glass.clone()
+      upperGlass.opacity=.22
       const metal=new T.MeshStandardMaterial({color:0x465264,metalness:.42})
       const lamp=new T.MeshStandardMaterial({color:0xffeed3,emissive:0xffe9c7,emissiveIntensity:1.7})
       cube.addEventListener('dispose',function cleanup(){
         cube.removeEventListener('dispose',cleanup)
-        glass.dispose();metal.dispose();lamp.dispose()
+        glass.dispose();upperGlass.dispose();metal.dispose();lamp.dispose()
       })
       function mesh(parent,mat,x,y,z,w,h,t){
         const m=new T.Mesh(cube,mat)
         m.scale.set(w,h,t);m.position.set(x,y,z)
-        m.userData.glass=mat===glass;m.userData.lightSource=mat===lamp
+        m.userData.glass=mat===glass||mat===upperGlass;m.userData.lightSource=mat===lamp
         parent.add(m)
         return m
       }
@@ -464,7 +488,7 @@ export function apply(data,frame,key,i,j){
         const col=(i>>2)&255,row=i>>10
         const edge=!(col%128)||!(row%128)
         const tone=edge?-23:(grain>>>27)===0?30:((grain>>>16)&15)-8
-        pixels.set([166+tone,160+tone,150+tone,255],i)
+        pixels[i]=166+tone;pixels[i+1]=160+tone;pixels[i+2]=150+tone;pixels[i+3]=255
       }
       const finish=new T.DataTexture(pixels,256,256)
       finish.wrapS=finish.wrapT=T.RepeatWrapping
@@ -514,7 +538,7 @@ export function apply(data,frame,key,i,j){
         finish.dispose();rubber.dispose();libraryBooks.material.dispose()
         leavesMat.dispose();bark.dispose()
       })
-      for(const [x,y,z,w,h,yaw] of panes)mesh(root,glass,x,y,z,w,h,.023).rotation.y=yaw
+      for(const [x,y,z,w,h,yaw,upper] of panes)mesh(root,upper?upperGlass:glass,x,y,z,w,h,.023).rotation.y=yaw
       if(origin){
         // Indoor seating uses the native short reach and return-to-approach
         // behavior. The shared prompt has no per-chair label parameter.

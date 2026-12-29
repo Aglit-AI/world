@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {compactGraphics} from '../quality/index.js';
+import {windowRows} from './facades.js';
 import {palette} from './architecture.js';
 import {VILLAGE} from '../anime/look/palette.js';
 
@@ -7,6 +8,29 @@ import {VILLAGE} from '../anime/look/palette.js';
 // indices so the full street can replace it atomically, even during a turn.
 export const horizon=compactGraphics?760:1100;
 const paint=new T.MeshLambertMaterial({vertexColors:true,flatShading:true});
+// Keep floor and window spacing on the skyline walls in the existing
+// district draw. Filter the pattern as bays approach a pixel in width.
+paint.onBeforeCompile=shader=>{
+  const varying='varying vec2 skylineBay;\n';
+  shader.vertexShader=varying+shader.vertexShader.replace('#include <begin_vertex>',`
+    #include <begin_vertex>
+    skylineBay=uv/32.;
+  `);
+  shader.fragmentShader=varying+shader.fragmentShader.replace('#include <color_fragment>',`
+    #include <color_fragment>
+    vec2 footprint=max(fwidth(skylineBay),vec2(.001));
+    if(skylineBay.y!=0.){
+      vec2 edge=abs(fract(skylineBay)-.5);
+      vec2 halfPane=vec2(skylineBay.y < 0. ? .39 : .25,.30);
+      vec2 aa=footprint*.55;
+      vec2 panes=1.-smoothstep(halfPane-aa,halfPane+aa,edge);
+      float coverage=mix(panes.x*panes.y,4.*halfPane.x*halfPane.y,
+        smoothstep(.28,.90,max(footprint.x,footprint.y)));
+      vec3 glass=vec3(.105,.165,.225)+.10*diffuseColor.rgb;
+      diffuseColor.rgb=mix(diffuseColor.rgb,glass,coverage);
+    }
+  `);
+};
 const coats=['#e6ddc9','#c6d3cf','#dad3c7','#ebd4b7'];
 const roofs=['#58616b','#785c54','#6a6762','#a75a43'];
 const plaster=[VILLAGE.plaster[0],'#ffd1a4','#f3e5cf','#eaa881'];
@@ -15,8 +39,9 @@ const leaf=['#529358','#387864','#669b60','#609050'];
 const tint=new T.Color();
 const turn=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(c[0]-a[0])*(b[1]-a[1]);
 function* bake(cells,ground,seedFor){
-  const xyz=[],rgb=[],faces=[];
-  function point(x,y,z,shade=1){
+  const xyz=[],rgb=[],bays=[],faces=[];
+  function point(x,y,z,shade=1,u=0,v=0){
+    bays.push(u,v);
     xyz.push(x,y,z);
     rgb.push(tint.r*shade*255,tint.g*shade*255,tint.b*shade*255);
     return xyz.length/3-1;
@@ -54,13 +79,35 @@ function* bake(cells,ground,seedFor){
       for(const [a,b,c] of triangles)faces.push(start+a,start+c,start+b);
     }
     tint.set(coat);
+    // Match the street facade's storey rule and bay pitch. Leave solid
+    // structures, raised parts and custom landmark skins to their owners.
+    const rise=h.height-(h.lift||0);
+    const glazed=rise>=3&&h.size>=25&&!shrine&&!h.part&&!h.campusArt&&
+      !['garage','garages','industrial','warehouse','shed','roof','tank'].includes(h.kind);
+    const levels=glazed?windowRows(rise,h.levels||Math.round(rise/3.85)):0;
+    const ribbon=h.design==='glass'||levels>=8;
+    const pitch=ribbon?3.6:h.design==='brick'?2.85:3.45;
     for(const ring of h.rim){
       const first=xyz.length/3;
-      for(const [x,z] of ring){
+      let u=0;
+      for(let i=0;i<ring.length;i++){
+        const [x,z]=ring[i],next=ring[(i+1)%ring.length];
         const bottom=h.lift?y+h.lift:Math.min(y,ground(x,z))-.4;
-        const a=point(x,bottom,z,.53);
-        point(x,top,z,.92);
-        const b=a+2===first+ring.length*2?first:a+2;
+        const v=levels?Math.round(32*levels*(top-bottom)/rise)*(ribbon?-1:1):0;
+        const a=point(x,bottom,z,.53,u,v);
+        point(x,top,z,.92,u);
+        // Alternate UV direction at each corner. The symmetric pattern
+        // only one extra pair when the closing bay differs.
+        const cols=levels?Math.round(Math.hypot(next[0]-x,next[1]-z)/pitch):0;
+        u+=(u>0?-1:1)*cols*32;
+        let b=a+2;
+        if(i===ring.length-1){
+          b=first;
+          if(levels&&u!==0){
+            b=point(next[0],xyz[first*3+1],next[1],.53,u,bays[first*2+1]);
+            point(next[0],top,next[1],.92,u);
+          }
+        }
         faces.push(a,a+1,b+1,a,b+1,b);
       }
     }
@@ -105,9 +152,12 @@ function* bake(cells,ground,seedFor){
   let work=0;
   for(const c of cells){
     c.start=faces.length;
+    const spans=c.spans=[];
     for(const p of c.parts){
       for(const h of p.houses){
+        const start=faces.length;
         house(h);work+=6+h.rim[0].length;
+        if(faces.length>start)spans.push(start,faces.length,h);
         if(work>=96){work=0;yield}
       }
       for(const r of p.roads){ribbon(r,false);if((work+=3)>=96){work=0;yield}}
@@ -120,15 +170,26 @@ function* bake(cells,ground,seedFor){
   if(work)yield;
   const g=new T.BufferGeometry();
   g.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
+  g.setAttribute('uv',new T.Int16BufferAttribute(bays,2));
   g.setAttribute('color',new T.Uint8BufferAttribute(rgb,3,true));
   g.setIndex(faces);
   g.computeBoundingSphere();
-  // Only the slot needs the live tile parts. A mesh still on screen while
-  // its replacement bakes needs just the draw ranges of the old cells.
-  return {mesh:new T.Mesh(g,paint),cells:cells.map(({k,start,end})=>({k,start,end}))};
+  // Retain the actual rendered house ranges while a replacement bakes.
+  // Pending cells may already belong to a different tile revision.
+  return {mesh:new T.Mesh(g,paint),cells:cells.map(({k,start,end,spans})=>({k,start,end,spans}))};
 }
 
-export function skyline(scene,ground,cell,blocks,seedFor){
+// One car-window view of a 128 m block. Use the same mapped roof and
+// window renderer as the skyline while the player is passing at speed.
+export function railView(group,houses,ground,seedFor){
+  if(!houses.length)return;
+  const work=bake([{parts:[{houses,roads:[],rails:[],trees:[]}]}],ground,seedFor);
+  let step;
+  do{step=work.next()}while(!step.done);
+  if(step.value)group.add(step.value.mesh);
+}
+
+export function skyline(scene,ground,cell,blocks,seedFor,frame){
   const slots=new Map(),byCell=new Map(),covered=new Set(),dirty=new Set();
   let queue=[],stamp='',version=-1,sources=[];
   function dispose(batch){
@@ -198,19 +259,32 @@ export function skyline(scene,ground,cell,blocks,seedFor){
     for(const [k,s] of slots)if(s.stamp!==stamp){dispose(s.live);slots.delete(k)}
     queue.sort((p,q)=>q.distance-p.distance);
   }
+  let lastReview=-1;
   function reveal(batch){
     const {mesh,cells}=batch;
     let mask=0;
     for(let i=0;i<cells.length;i++)if(!blocks.has(cells[i].k))mask|=1<<i;
-    if(batch.mask===mask)return;
-    batch.mask=mask;
+    const review=frame?.reviewRevision||0;
+    if(batch.mask===mask&&batch.review===review)return;
+    batch.mask=mask;batch.review=review;
     const g=mesh.geometry;
     if(!mask){mesh.visible=false;return}
     mesh.visible=true;
     // Most batches never overlap the full-detail neighbourhood. Only
     // duplicate indices for a genuinely disjoint selection of cells.
     const left=31-Math.clz32(mask&-mask),right=31-Math.clz32(mask);
-    if(mask===((2<<right)-(1<<left))){
+    // Beijing alone registers reviewCourse. Its replacement predicate
+    // matches raw tile rings, including the raised roof. Never edit the
+    // source houses or mask neighbouring paving, roads and trees.
+    const covers=frame?.reviewCourse?frame.surveyCovers:null;
+    let cuts;
+    if(covers)for(let i=left;i<=right;i++)if(mask&(1<<i)){
+      const spans=cells[i].spans;
+      for(let j=0;j<spans.length;j+=3)if(covers(spans[j+2])){
+        (cuts??=[]).push(spans[j],spans[j+1]);
+      }
+    }
+    if(!cuts&&mask===((2<<right)-(1<<left))){
       // When the full-detail boundary passes, keep only one index buffer.
       if(batch.indices){
         g.index.array.set(batch.indices);g.index.needsUpdate=true;batch.indices=null;
@@ -218,15 +292,30 @@ export function skyline(scene,ground,cell,blocks,seedFor){
       g.setDrawRange(cells[left].start,cells[right].end-cells[left].start);return;
     }
     batch.indices??=g.index.array.slice();
-    let n=0;
+    let n=0,cut=0;
     for(let i=0;i<cells.length;i++)if(mask&(1<<i)){
       const {start,end}=cells[i];
-      g.index.array.set(batch.indices.subarray(start,end),n);n+=end-start;
+      let cursor=start;
+      while(cuts&&cut<cuts.length&&cuts[cut]<end){
+        const stop=cuts[cut++];
+        g.index.array.set(batch.indices.subarray(cursor,stop),n);n+=stop-cursor;
+        cursor=cuts[cut++];
+      }
+      g.index.array.set(batch.indices.subarray(cursor,end),n);n+=end-cursor;
     }
+    mesh.visible=n>0;
     g.setDrawRange(0,n);g.index.needsUpdate=true;
   }
   function update(generation){
-    if(version!==generation){
+    // A review can mount or retire without a single block changing.
+    // Repack live ranges now. Finished jobs call reveal with the same
+    // current review before they enter the scene.
+    const review=frame?.reviewRevision||0;
+    if(lastReview!==review){
+      lastReview=review;
+      for(const s of slots.values())if(s.live)dirty.add(s.live);
+    }
+    if(version!==generation||dirty.size){
       version=generation;
       // A refined street with the same key doesn't change which previews
       // are visible. Only repack neighbours of added or removed blocks.

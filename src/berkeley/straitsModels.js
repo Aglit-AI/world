@@ -5,7 +5,7 @@ import {sculpture} from './artGeometry.js';
 // exaggerate relief for readability. Water pieces use the bank as eye position.
 export function straits({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
   const {vertices,rgb,indices,base,frame,block:B,oval:ellipsoid,beam:L,disk:D,tube:C,hoop:H,
-    path:P,contact:K,post:R,grid:G,face:F}=sculpture(x,z,ground,store,offset);
+    path:P,contact:K,post:R,grid:G,face:F,point,grade}=sculpture(x,z,ground,store,offset);
   const {sin,cos,PI:pi,atan2,pow}=Math,tau=2*pi,S=[-1,1];
   const [ex,,ez]=work.pose[0];
   frame(0,0,atan2(ex,ez));
@@ -578,57 +578,166 @@ export function straits({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       break;
     }
     case 'straits-cenotaph':{
-      // Padang elevation: two flights split each of the five dated risers.
-      // Widths estimated from the NHB front view within the existing 11 m span.
-      const inner=1.42,outer=3.2;
+      // Keep the viewer pose independent from the actual Padang facade.
+      frame(0,0,work.inspectionFootprint?.[2]??-2.0032041024);
+      // Singapore, Esplanade Park. OpenFreeMap 20261220_080001_pt z14
+      // 12918/8133: pedestrian court 72189893 has a 24.3 x 14.4 m
+      // opening for 1663112810; 1720131970 is the monument above.
+      // Preserve the existing court and both footways 473450170 and
+      // 1060868950. No extra ground sheet across the mapped paving.
+      // https://www.nas.gov.sg/archivesonline/data/pdfdoc/20110103003/20101221_media_release_2010_gazette_final.pdf#page=7
+      // https://www.nparks.gov.sg/images/default-source/parks-img/esplanade-park/esplanade-park-cenotaph.jpg
+      // https://wanderon-images.gumlet.io/blogs/new/2024/11/cenotaph-singapore.jpg
+      // Waterfront dates, side lamp, low lights and flowering trees:
+      // https://psmedia.asia/publicartsg/static/1f08e1b2d7d2d9d400b31a1e817a0be4/4fe8c/2020-12-2717.36.37.jpg
+      // https://wanderon-images.gumlet.io/blogs/new/2024/11/history-of-the-cenotaph-singapore.jpg
+      // https://wanderon-images.gumlet.io/blogs/new/2024/11/location-of-the-cenotaph-singapore.jpg?auto=compress%2Cformat&w=1280
+      // Estimated rise and relief. Existing planting retained. No species
+      // claim. +Z Padang, -Z Queen Elizabeth Walk. One top per tread.
+      const seat=1.76,half=12.12,edge=7.2,run=.8,landing=edge-5*run;
+      const inner=2.06,outer=4.95,cut=6.6,topHalf=9.12;
+      const ash='#bcb5a7',pale='#d3ccbb';
+      function flat(a,b,l,r,y,lo,color=ash){
+        F([[a,y,r],[b,y,r],[b,y,l],[a,y,l]],color);
+        K((a+b)/2,(l+r)/2,b-a,r-l,y,0,lo===0?-1:lo,'smooth');
+      }
+      function lip(a,b,d,lo,hi,color=stone){
+        const low=x=>lo===0?Math.min(-.15,grade(x,d)-.08):lo;
+        F([[a,low(a),d],[b,low(b),d],[b,hi,d],[a,hi,d]],color);
+      }
+      function end(x,l,r,lo,hi){
+        const low=z=>lo===0?Math.min(-.15,grade(x,z)-.08):lo;
+        F([[x,low(l),l],[x,low(r),r],[x,hi,r],[x,hi,l]],stone);
+      }
+      // Both flights use half-risers within the dated centre and outer
+      // blocks. Open only the central strip for the seven reverse tiers.
+      function course(side,i,count,w){
+        const step=(edge-landing)/count,d=edge-step*i,t=d-step,m=(d+t)/2;
+        const lo=seat*i/count,hi=seat*(i+1)/count,mid=(lo+hi)/2;
+        const band=(a,b,start,finish,h,bottom)=>{
+          flat(a,b,side>0?finish:-start,side>0?start:-finish,h,bottom);
+          lip(a,b,side*start,bottom,h);
+        };
+        band(-inner,inner,d,t,hi,lo);
+        for(const k of S){
+          const span=(a,b)=>k>0?[a,b]:[-b,-a];
+          band(...span(outer,w),d,t,hi,lo);
+          const [a,b]=span(inner,outer);
+          band(a,b,d,m,mid,lo);
+          band(a,b,m,t,hi,mid);
+          for(const x of [a,b])end(x,side*d,side*m,mid,hi);
+        }
+      }
       repeat(5,i=>{
-        const half=(11-i*.83)/2,front=(7.9-i*.84)/2,nose=front-.21;
-        const low=i ? .36+(i-1)*.35 : 0,top=.36+i*.35,mid=(low+top)/2;
-        // Keep the central and end blocks full height. Each horizontal face
-        // owns its support, with no full-height slab beneath the stair cuts.
-        function tread(left,right,back,edge,y){
-          F([[left,y,edge],[right,y,edge],[right,y,back],[left,y,back]],stone);
-          K((left+right)/2,(back+edge)/2,right-left,edge-back,y,0,low);
-        }
-        function riser(left,right,z,bottom,y){
-          F([[left,bottom,z],[right,bottom,z],[right,y,z],[left,y,z]],stone);
-        }
-        function cheek(x,back,edge,bottom,y,normal){
-          const face=[[x,bottom,edge],[x,bottom,back],[x,y,back],[x,y,edge]];
-          F(normal>0?face:face.reverse(),stone);
-        }
-        if(!i)F([[-half,0,-front],[half,0,-front],[half,0,front],[-half,0,front]],stone);
-        tread(-half,half,-front,nose,top);
-        riser(half,-half,-front,low,top);
-        tread(-inner,inner,nose,front,top);
-        riser(-inner,inner,front,low,top);
-        for(const s of S){
-          const a=s*inner,b=s*outer,c=s*half;
-          const left=Math.min(a,b),right=Math.max(a,b);
-          tread(left,right,nose,front,mid);
-          riser(left,right,front,low,mid);
-          riser(left,right,nose,mid,top);
-          cheek(a,nose,front,mid,top,s);
-          cheek(b,nose,front,mid,top,-s);
-          tread(Math.min(b,c),Math.max(b,c),nose,front,top);
-          riser(Math.min(b,c),Math.max(b,c),front,low,top);
-          cheek(c,-front,front,low,top,s);
+        const w=half-.6*i,d=edge-run*i,t=d-run;
+        const lo=seat*i/5,hi=seat*(i+1)/5;
+        course(1,i,5,w);
+        for(const k of S){
+          const a=k>0?w-.6:-w,b=a+.6;
+          flat(a,b,-t,t,hi,lo);
+          end(k*w,-d,d,lo,hi);
+          const l=k>0?cut:-w,r=k>0?w:-cut;
+          flat(l,r,-d,-t,hi,lo);
+          lip(l,r,-d,lo,hi);
         }
       });
-      // Seat the plinth on the last course, retaining the original upper datum.
-      const seat=1.76,cap=2.795;
-      B(0,(seat+cap)/2,0,7.1,cap-seat,4.24,ivory);
-      K(0,0,7.1,4.24,cap,0,seat);
-      repeat(13,i=>B(0,3.17+i*.88,0,6.37-i*.15,.873,3.96-i*.093,ivory));
-      B(0,14.58,0,5.61,.63,3.56,stone);B(0,15.94,0,4.31,2.24,2.9,ivory);
-      B(0,17.25,0,4.97,.41,3.31,stone);B(0,17.69,0,4.37,.51,2.92,ivory);
-      for(const s of S){
-        B(0,5.12,s*1.98,3.27,3.41,.14,br);
-        repeat(12,i=>B(0,3.77+i*.23,s*2.06,2.26+.31*cos(i),.039,.05,hi));
-        H(0,15.93,s*1.49,.82,.106,br);
-        repeat(5,i=>L([(i-2)*.18,15.73,s*1.51],[(i-2)*.25,16.14,s*1.51],.081,gold,.028));
+      repeat(7,i=>course(-1,i,7,cut));
+      // Close just the differing heights at the 5/7 tier joint.
+      const breaks=[...new Set([0,7,14,21,28,35,5,10,15,20,25,30])].sort((a,b)=>a-b);
+      for(let i=1;i<breaks.length;i++){
+        const a=breaks[i-1],b=breaks[i];
+        const y=seat*Math.ceil(b/7)/5,h=seat*Math.ceil(b/5)/7;
+        if(Math.abs(y-h)>.001)for(const k of S)end(k*cut,-edge+4*a/35,-edge+4*b/35,y,h);
       }
-      K(0,0,6.92,4.21,17.97);
+      // Level landing around the projecting die and bronze tablet wings.
+      // No tread continues through the stone. Supports start below the
+      // landing, leaving the sole exposed contact at each actual top.
+      for(const k of S){
+        flat(-topHalf,topHalf,k>0?2.12:-landing,k>0?landing:-2.12,seat,0);
+        flat(k>0?8.05:-topHalf,k>0?topHalf:-8.05,-2.12,2.12,seat,0);
+        const a=k>0?3.32:-8.05,b=k>0?8.05:-3.32;
+        flat(a,b,-2.12,-.66,seat,0);flat(a,b,.66,2.12,seat,0);
+        const u=k*5.685;
+        B(u,seat+.37,0,4.73,.74,1.32,ash);
+        B(u,3.12,0,4.73,1.24,1.16,pale);
+        B(u,3.83,0,4.73,.18,1.32,ash);
+        K(u,0,4.73,1.32,3.92,0,0);
+        for(const s of S){
+          B(u,3.13,s*.62,3.98,.66,.08,deep);
+          for(let j=0;j<4;j++){
+            const a=u+(j-1.5)*.97;
+            B(a,3.13,s*.676,.934,.56,.032,pat);
+            for(const r of S)B(a+r*.4,3.13,s*.7,.026,.46,.016,br);
+          }
+        }
+      }
+      B(0,2.84,0,6.64,2.16,4.24,ash);
+      K(0,0,6.64,4.24,3.92,0,0);
+      // Tapered stone courses share their arrises, not stacked boxes.
+      const section=y=>[3.16-(y-3.92)*.093,1.95-(y-3.92)*.051];
+      repeat(13,i=>{
+        const l=3.92+i*.8,h=l+.8,[a,b]=section(l),[p,q]=section(h);
+        for(const k of S){
+          F([[-a,l,k*b],[a,l,k*b],[p,h,k*q],[-p,h,k*q]],i%2?pale:'#cbc4b6');
+          F([[k*a,l,-b],[k*a,l,b],[k*p,h,q],[k*p,h,-q]],ash);
+        }
+      });
+      // Match the taper at each course midpoint to within 38 mm.
+      repeat(13,i=>{
+        const lo=3.92+.8*i,[w,d]=section(lo+.4);
+        K(0,0,2*w,2*d,lo+.8,0,lo);
+      });
+      B(0,14.58,0,5.61,.52,3.56,stone);
+      for(const k of S){
+        for(const a of [-2.04,-.68,.68,2.04])
+          B(a,15.6,k*1.09,.48,1.52,.49,pale);
+        H(0,12.91,k*1.56,.61,.079,pat);
+        repeat(5,i=>L([(i-2)*.128,12.74,k*1.59],[(i-2)*.19,13.05,k*1.59],.052,pat,.024));
+      }
+      B(0,16.56,0,5.54,.4,3.42,ash);
+      for(const k of S)for(const a of S)B(a*1.15,17.15,k*.82,.43,.78,.4,pale);
+      B(0,17.75,0,4.37,.42,2.92,stone);
+      K(0,0,5.61,3.56,14.84,0,14.32);
+      for(const k of S){
+        for(const a of [-2.04,-.68,.68,2.04])K(a,k*1.09,.48,.49,16.36,0,14.84);
+        for(const a of S)K(a*1.15,k*.82,.43,.4,17.54,0,16.76);
+      }
+      K(0,0,5.54,3.42,16.76,0,16.36);
+      K(0,0,4.37,2.92,17.96,0,17.54);
+      // One small atlas for both inscriptions and all twelve dated risers.
+      const sheet=document.createElement('canvas');sheet.width=512;sheet.height=1024;
+      const pen=sheet.getContext('2d');
+      if(pen){
+        pen.textAlign='center';pen.textBaseline='middle';pen.fillStyle='#39362d';
+        const pos=[],uv=[];
+        let row=0;
+        function lettering(text,k,y,z,w,h,slope=0){
+          pen.font='bold 52px Georgia, serif';
+          pen.fillText(text,256,32+64*row,495);
+          for(const [a,b] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]){
+            const dy=h*(b-.5);
+            pos.push(...point(k*(a-.5)*w,y+dy,k*(z-slope*dy)));
+            uv.push(a,1-(row+1-b)/16);
+          }
+          row++;
+        }
+        for(const k of S){
+          const n=k>0?5:7,year=k>0?1914:1939;
+          for(let j=0;j<n;j++)lettering(String(year+j),k,seat*(j+.5)/n,edge-4*j/n+.009,1.61,seat*.84/n);
+          lettering(year+' – '+(year+n-1),k,2.98,2.129,3.36,.4);
+          if(k>0)lettering('OUR GLORIOUS DEAD',k,7.95,section(7.95)[1]+.012,4.32,.55,.051);
+        }
+        const texture=new T.CanvasTexture(sheet);
+        texture.colorSpace=T.SRGBColorSpace;
+        const geo=new T.BufferGeometry();
+        geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+        geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+        geo.computeVertexNormals();
+        const mat=new T.MeshLambertMaterial({map:texture,alphaTest:.32});
+        const letters=new T.Mesh(geo,mat);
+        letters.position.set(x,base,z);parent.add(letters);
+        geo.addEventListener('dispose',()=>{texture.dispose();mat.dispose();sheet.width=sheet.height=0});
+      }
       break;
     }
     case 'straits-bo-seng':{
@@ -871,7 +980,7 @@ export function straits({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
   g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
   g.setIndex(indices);
   g.computeVertexNormals();
-  const metal=/bronze|steel|iron|copper|aluminium/i.test(work.material);
+  const metal=id!=='straits-cenotaph'&&/bronze|steel|iron|copper|aluminium/i.test(work.material);
   const m=new T.MeshStandardMaterial({side:T.DoubleSide,vertexColors:true,
     metalness:metal ? .36 : .03,roughness:metal ? .38 : .75});
   const mesh=new T.Mesh(g,m);

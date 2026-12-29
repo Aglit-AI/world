@@ -1,0 +1,601 @@
+// map-ref: stli-info-32965687 · 1 Liberty Island, New York
+// HAER NY-138-A, sheets 3, 4, 6. Visitor room only. No office access.
+// https://www.nps.gov/thingstodo/liberty-info-center.htm
+// https://www.nps.gov/common/uploads/cropped_image/secondary/E087C879-D56E-25E3-95BF20CEEA313FBE.jpg
+// Ramp grading, stair rise, service fittings, lights and swing timing estimated.
+import {handmade} from '../handmade.js'
+import {G} from '../../core.js'
+import {addBench} from '../../benches.js'
+import {t} from '../../i18n.js'
+
+const id='stli-info-32965687',name='Liberty Island Information Center'
+const source='https://upload.wikimedia.org/wikipedia/commons/1/1b/Administration_First_Floor_Plan_-_Statue_of_Liberty%2C_Administration_Building%2C_Liberty_Island%2C_Manhattan%2C_New_York%2C_New_York_County%2C_NY_HAER_NY-138-A_%28sheet_3_of_6%29.tif'
+const signs=[-1,1],clamp=x=>Math.max(0,Math.min(1,x))
+const stone='#b6a998',cap='#d2c5b1',dark='#243735',bronze='#947145',metal='#9da6a6',oak='#98704d'
+export function apply(data,frame,key,i,j){
+  if(i!==4822||j!==6161)return
+  const refs=[[246,1700],[226,1668],[259,1647],[280,1678]].map(([x,z])=>
+    [(i-frame.ox+x/4096)*frame.span,(j-frame.oz+z/4096)*frame.span])
+  let host,front,part
+  for(const cell of data.cells.values())for(const b of cell.houses){
+    const r=b.rim?.[0]
+    if(!r||r.length!==4||b.rim.length!==1)continue
+    const k=r.findIndex(([x,z])=>Math.hypot(x-refs[0][0],z-refs[0][1])<.62)
+    if(k<0||!refs.every(([x,z],n)=>Math.hypot(r[(k+n)%4][0]-x,r[(k+n)%4][1]-z)<.62))continue
+    if(host||b.model||b.authored||b.campusArt||b.protected||b.part||b.profile||b.tiered||b.lift||b.residence)return
+    part=cell;host=b;front=(k+3)%4
+  }
+  if(!host)return
+  const ring=host.rim[0],[a,b]=ring[(front+1)%4],[u,v]=ring[front]
+  const length=Math.hypot(u-a,v-b),c=(u-a)/length,s=(b-v)/length,yaw=Math.atan2(s,c)
+  if(length<17.8||length>19)return
+  const ox=(a+u)/2,oz=(b+v)/2
+  const world=(x,z)=>[ox+c*x+s*z,oz+c*z-s*x]
+  const local=(x,z)=>[c*(x-ox)-s*(z-oz),s*(x-ox)+c*(z-oz)]
+  const art=visit(world,local,yaw,front,length/2,ring.map(p=>local(...p)))
+  // Keep the plaza seat with this host's mount and its existing outdoor
+  // map layer. Only reserve the seat and the strip needed to stand up.
+  part.sites.push(art.waitingSeat)
+  const fits=data.treeFits
+  if(fits)data.treeFits=(x,z,r=0)=>{
+    if(!fits.call(data,x,z,r))return false
+    const [a,b]=local(x,z)
+    return !art.reserved(a,b,r)
+  }
+  Object.assign(host,handmade,{name,anchor:art.door,campusArt:art,height:6,levels:1,
+    shape:'flat',pitched:false,unknown:false,colour:stone,tile:'#727674'})
+  if(data.mask){
+    const old=data.mask.paving
+    data.mask.paving=(x,z)=>old?.call(data.mask,x,z)||art.paved(...local(x,z))
+  }
+}
+
+function visit(world,local,yaw,front,H,ring){
+  const [ex,ez]=world(0,0),door={x:ex,z:ez,length:1.9,width:1.9,normal:yaw,primary:true}
+  const W=3.87,D=5.16,head=4.07,Y=.87,landing=1.85,toe=3.89,run=10.5
+  const rooms=[{id:'info',name:'Visitor information',kind:'hall',x:-W,z:-D,w:2*W,d:D}]
+  const locate=(x,d)=>Math.abs(x)<=W&&d>=0&&d<=D?rooms[0]:null
+  const approach=(x,d)=>d<=0&&((Math.abs(x)<=3.93&&d>=-6.9)||(x>=3.93&&x<=17&&d>=-landing))
+  // NPS 2024 existing conditions, sheet 5. Commons Liberty Island
+  // Jul 2019 02, 03, 07: slatted seat on the right facing across the
+  // entry court. Estimate position from stair, flower bed and brick band.
+  const seat={x:5.29,z:5.91,length:2.04,height:.46}
+  const [bx,bz]=world(seat.x,seat.z),seatYaw=yaw-Math.PI/2
+  const pad=(x,z)=>x>=3.93&&x<=5.93&&z>=4.15&&z<=7.45
+  const paved=(x,z)=>!!locate(x,-z)||approach(x,-z)||pad(x,z)
+  const onBench=(x,z)=>Math.abs(x-seat.x-.05)<.31&&Math.abs(z-seat.z)<seat.length/2
+  const planter=(x,z)=>Math.abs(x-5.32)<.61&&Math.abs(z-4.0)<.64
+  const reserved=(x,z,r)=>Math.hypot(Math.max(0,Math.abs(x-4.9)-.81),
+    Math.max(0,Math.abs(z-seat.z)-seat.length/2))<r+.045||planter(x,z)
+  function padDatum(ground){
+    let y=-Infinity
+    for(let j=0;j<=5;j++)for(let k=0;k<=4;k++)
+      y=Math.max(y,ground(...world(4.1+k*.383,4.32+j*.56))+.027)
+    return y
+  }
+  let padY
+  const waitingSeat={kind:'monument',type:'bench',x:bx,z:bz,yaw:seatYaw,
+    ring:[[-.26,-1],[.36,-1],[.36,1],[-.26,1]].map(([x,k])=>world(seat.x+x,seat.z+k*seat.length/2)),
+    draw(site,ground,{box}){
+      const y=padDatum(ground)
+      function block(x,z,level,width,height,length,color){
+        const [u,v]=world(x,z)
+        box(u,y+level,v,width,height,length,yaw,color)
+      }
+      // Five hardwood seat boards, open joints, three horizontal back
+      // rails and steel runners. Seat centreline also drives addBench.
+      const wood=['#99522e','#ad663c','#9b5834','#a5603a','#ad693d']
+      for(let j=0;j<5;j++)block(seat.x+(j-2)*.105,seat.z,seat.height-.026,.097,.052,seat.length,wood[j])
+      for(let j=0;j<3;j++)block(seat.x+.237+j*.027,seat.z,.569+j*.119,.043,.109,seat.length,wood[4-j])
+      for(const k of signs){
+        const z=seat.z+k*.764
+        block(seat.x,z,.031,.52,.062,.097,dark)
+        block(seat.x+.018,z,.219,.085,.314,.078,dark)
+        block(seat.x,z,.392,.507,.032,.07,dark)
+        block(seat.x+.334,z,.634,.052,.46,.064,dark)
+        block(seat.x+.267,z,.391,.134,.047,.064,dark)
+      }
+      // Pale cap and running bond return adjoining the stair cheek.
+      block(5.32,4.41,.124,1.19,.412,.425,'#97776a')
+      for(let j=0;j<5;j++)for(let k=0;k<5+j%2;k++){
+        const a=Math.max(0,k-(j%2)*.5),b=Math.min(5,k+1-(j%2)*.5)
+        block(4.725+(a+b)*.119,4.629,.033+.066*j,(b-a)*.238-.009,.057,.014,
+          ['#814b39','#744335','#885340'][(k+j)%3])
+      }
+      block(5.32,4.41,.383,1.22,.106,.46,cap)
+      // Low clipped planting behind the masonry. Leave the ramp alone.
+      block(5.32,3.77,.12,1.16,.34,.82,'#5c4738')
+      for(let i=0;i<6;i++){
+        const x=4.85+i*.188,h=[.31,.385,.32,.36,.345,.305][i]
+        block(x,3.77,.29+h/2,.188,h,.75,i%2?'#485731':'#536434')
+        block(x,3.79,.29+h+.048,.18,.096,.59,i%3?'#62723b':'#5d6e37')
+      }
+    }}
+
+  const pieces=[],blocks=[],panes=[],lights=[],obstacles=[],footprints=[],glazingLines=[]
+  const leaves=signs.map(k=>({k,hx:k*.95,hz:0,width:.95,open:0}))
+  // https://www.nps.gov/thingstodo/liberty-info-center.htm (13 June 2023)
+  // Stamp just inside the door. Desk loans Braille guides and wheelchairs.
+  // Counter side, dimensions, sample sheet and motion are interpretive.
+  const station={x:-1.98,d:1.09,w:1.06,t:.56,top:.83}
+  const nearEdge=station.d+station.t/2
+  let press
+  const features=[{id:id+'-main',kind:'exit',x:0,z:0,name:'Liberty Island Plaza',outdoors:true,publicEntry:true,to:[]},
+    {id:id+'-desk',kind:'service',x:-3.10,z:-2.87,get name(){return t('stli.info.loans','Information, Braille guides and wheelchair loans')},to:[],estimated:true},
+    {id:id+'-stamp',kind:'service',x:station.x,z:-(nearEdge+.64),
+      get name(){return t('stli.info.stamp','Passport stamp')},to:[],estimated:true}]
+  const plans=[{id:'1',building:id,floorLabel:'1',revision:2,y:0,estimated:true,partial:true,source,
+    rooms,features,doors:[[0,0,1.9,0]],footprints,glazingLines,windows:[],furniture:[]}]
+  let terrain,base,origin,mount,last=0,holdUntil=0,button
+  function add(x,d,w,t,y,h,color,hit=false){
+    const p={x,d,w,t,y,h,color}
+    ;(color==='glass'?panes:pieces).push(p)
+    if(hit)blocks.push(p)
+    return p
+  }
+  const wall=(...a)=>add(...a,true)
+  // The room, returns and lintel meet the ceiling below the parapet.
+  add(0,D/2,2*W,D,-.19,.19,'#898176')
+  add(0,D/2,2*W,D,head,.16,'#f1e9db')
+  wall(0,D+.075,2*W,.15,0,head,'#e9dfcd')
+  for(const k of signs){
+    wall(k*(W+.075),(.52+D)/2,.15,D-.52,0,head,'#e9dfcd')
+    add(k*.407,D-.026,.81,.052,0,2.2,dark)
+    add(k*.407,D-.06,.68,.016,.16,1.91,'#45524c')
+  }
+  // HAER south facade, two narrow punched lights on either side. No
+  // wall behind the panes. Outer bays belong to non-public rooms.
+  const bays=[[-6.24,.94],[-2.86,.94],[0,1.9],[2.86,.94],[6.24,.94]]
+  let end=-H
+  for(const [x,w] of [...bays,[H,0]]){
+    const right=x-w/2,width=right-end
+    wall((right+end)/2,.26,width,.52,0,head,stone).jamb=true
+    if(!w)break
+    end=x+w/2
+    if(x){
+      wall(x,.26,w,.52,0,.18,stone)
+      wall(x,.26,w,.52,3.51,head-3.51,stone)
+      wall(x,.19,w,.045,.18,3.33,'glass')
+      for(const k of signs)add(x+k*(w/2-.032),.19,.064,.135,.18,3.33,dark)
+      for(const h of [.18,.91,1.74,2.59,3.44])add(x,.19,w,.14,h,.07,dark)
+      for(const j of [-1,0,1])add(x+j*.22,.072,.03,.045,.2,.68,dark)
+      if(Math.abs(x)<W)glazingLines.push([x-w/2,-.19,x+w/2,-.19])
+    }else{
+      add(0,.19,w,.052,2.35,.57,'#853c26')
+      add(0,.19,w,.042,2.92,.59,'glass')
+      for(const h of [2.35,2.89,3.46])add(0,.19,w,.14,h,.06,dark)
+      wall(0,.26,w,.52,3.52,head-3.52,stone)
+    }
+  }
+  // Tactile island relief and fold-out guides, placed clear of the swing.
+  wall(2.49,1.92,1.38,.89,0,.74,oak)
+  wall(2.49,1.92,1.49,1,.74,.065,bronze)
+  for(let j=-8;j<=8;j++){
+    const h=.35*Math.sqrt(1-(j/8.5)**2)
+    add(2.49+j*.075,1.92+.012*j,.075,2*h,.805,.018,'#56685c')
+  }
+  add(2.14,1.88,.21,.21,.823,.061,bronze)
+  add(2.14,1.88,.06,.06,.884,.139,bronze)
+  for(let j=0;j<6;j++)for(const k of signs)add(2.35+j*.068,1.92+k*.08,.027,.027,.823,.027,bronze)
+  wall(-2.27,3.98,2.94,.84,0,.93,oak)
+  wall(-2.27,3.98,3.05,.97,.93,.08,'#d7bc93')
+  for(let j=0;j<15;j++)add(-3.62+.19*j,3.55,.016,.02,.13,.73,'#715036')
+  for(let j=0;j<3;j++){
+    add(-2.94+.3*j,3.78,.24,.31,1.01,.07,'#ddd6be')
+    add(-2.94+.3*j,3.78,.24,.055,1.081,.005,['#37675c','#b26440','#476484'][j])
+  }
+  // Wide-format guide and embossed page at the ranger counter. Raised
+  // rows indicate texture only and do not encode a Braille translation.
+  add(-1.49,3.83,.53,.37,1.01,.032,'#34483e')
+  add(-1.49,3.83,.51,.35,1.042,.014,'#ebe4cb')
+  add(-1.49,3.83,.012,.35,1.056,.003,'#c2b995')
+  for(const k of signs)for(let j=0;j<6;j++)
+    add(-1.49+k*.125,3.73+j*.039,.181,.006,1.056,.002,'#d2c9ae')
+  // Only the station's solid envelope participates in navigation. The
+  // sample booklet faces the accessible standing position, toward -z.
+  const {x:sx,d:sd,w:sw,t:st,top:sy}=station
+  wall(sx,sd,sw,st,sy-.062,.062,oak).jamb=true
+  for(const k of signs)wall(sx+k*(sw/2-.046),sd,.072,st-.06,0,sy-.062,dark).jamb=true
+  add(sx,sd-st/2+.046,sw-.164,.036,sy-.209,.147,oak)
+  add(sx,sd+.066,.52,.335,sy,.012,'#2a4754')
+  add(sx,sd+.066,.504,.322,sy+.012,.014,'#f2e9d0')
+  add(sx,sd+.066,.007,.322,sy+.026,.002,'#ae9875')
+  add(sx+.382,sd+.065,.165,.136,sy,.022,dark)
+  add(sx+.382,sd+.065,.142,.11,sy+.022,.006,'#413352')
+  // Historic image frames and the visitor film screen. No copied imagery.
+  for(const k of signs)for(const d of [1.36,2.69]){
+    add(k*(W-.036),d,.072,1.04,1.27,.83,dark)
+    add(k*(W-.077),d,.01,.92,1.33,.71,'#ded6c6')
+    for(let i=0;i<9;i++)add(k*(W-.088),d+(i-4)*.086,.012,.086,1.45,.19+.14*Math.cos(i),i%2?'#686863':'#8a877d')
+  }
+  add(2.39,D-.055,2.17,.11,1.39,1.34,dark)
+  add(2.39,D-.118,2.04,.016,1.46,1.2,'#465b6a')
+  for(const x of [-2.55,0,2.55])for(const d of [1.31,3.74]){
+    add(x,d,1.07,.35,head-.105,.105,metal)
+    add(x,d,.98,.29,head-.117,.012,'lamp')
+    lights.push([x,head-.24,-d])
+  }
+  // Six risers separated from the continuous right ramp at the cheek.
+  add(.485,-landing/2,8.83,landing,-Y-.25,Y+.25,stone)
+  for(let j=0;j<6;j++){
+    const z=landing+(j+.5)*.34,h=-(j+1)*.145
+    const p=wall(0,-z,7.86,.34,-Y-.24,h+Y+.24,stone)
+    p.step=true
+    add(0,-z-.163,7.86,.022,h-.041,.041,cap)
+  }
+  for(const k of signs){
+    const p=wall(k*4.19,-(toe+landing)/2,.52,toe-landing,-Y-.23,Y+.59,stone)
+    p.rail=true
+    add(k*4.19,p.d,.57,p.t,.36,.075,cap)
+    for(const z of [1.945,3.45])add(k*1.39,-z,.044,.055,z<2?0:-.725,.9,metal)
+    blocks.push({x:k*1.39,d:-2.73,w:.065,t:1.60,y:-.725,h:1.64,rail:true})
+    for(let j=0;j<29;j++){
+      const z=1.93+(j+.5)*.056
+      add(k*1.39,-z,.055,.056,.87-.145*clamp((z-1.85)/1.7)*5,.055,metal)
+    }
+  }
+  wall(-4.19,-landing/2,.52,landing,-Y-.23,Y+.59,stone).rail=true
+  // Right return. Keep the side passage clear across the door swing.
+  for(let i=0;i<35;i++)for(const z of [.05,landing-.05]){
+    const x=4.9+(i+.5)*.3
+    wall(x,-z,.3,.1,-Y*(i+1)/35,.15,cap).rail=true
+  }
+  const fixed=blocks.filter(p=>p.y<1.9&&p.y+p.h>-.88&&!p.step)
+  for(const p of fixed){
+    if(p.rail||Math.abs(p.x)>W)continue
+    const a=Math.max(-W,p.x-p.w/2),b=Math.min(W,p.x+p.w/2)
+    const lo=Math.max(0,p.d-p.t/2),hi=Math.min(D,p.d+p.t/2)
+    if(b<=a||hi<=lo)continue
+    obstacles.push([(a+b)/2,p.y,-(lo+hi)/2,b-a,p.h,hi-lo])
+    footprints.push({kind:p.h>1.8?'partition':'furniture',points:[[a,-lo],[b,-lo],[b,-hi],[a,-hi]]})
+  }
+  const count=obstacles.length
+  function pose(l,f){
+    const r=l.k*f*Math.PI/2
+    const C=Math.cos(r),S=Math.sin(r)
+    return {x:l.hx-l.k*l.width*C/2,z:l.hz+l.k*l.width*S/2,r,C,S}
+  }
+  function bounds(q){
+    return [q.x,0,q.z,.95*Math.abs(q.C)+.12*Math.abs(q.S),2.35,.95*Math.abs(q.S)+.12*Math.abs(q.C)]
+  }
+  function sync(){
+    obstacles.length=count
+    for(const l of leaves){
+      const q=pose(l,l.open)
+      l.q=q;obstacles.push(bounds(q))
+      if(l.group)l.group.rotation.y=q.r
+      if(l.body){
+        const [x,z]=world(q.x,q.z)
+        Object.assign(l.body,{x:x+origin.x,z:z+origin.z,c:Math.cos(yaw+q.r),s:Math.sin(yaw+q.r)})
+      }
+    }
+  }
+  sync()
+  const reviewObstacles=()=>!leaves.every(l=>l.body&&l.group)?obstacles:obstacles.slice(0,count).concat(leaves.map(l=>bounds(pose(l,1))))
+  function tick(initial=false){
+    const p=G.player?.pos
+    if(!p||!origin)return
+    const [x,z]=local(p.x-origin.x,p.z-origin.z),h=p.y-origin.y-base
+    const radius=G.player.shape?.r??.4,overlap=h+.16<2.35&&h+1.85>0
+    if(overlap&&locate(x,-z))G.env.indoors=true
+    const now=performance.now(),step=Math.max(0,Math.min(.08,(now-last)/1000))*4
+    last=now
+    // Proximity activation from the clear deck beside the sweep. No
+    // required prompt. Never bypass the occupied-sector check below.
+    // Hold open on approach to the control beside the right jamb.
+    const pressing=overlap&&x>1.16&&x<1.86&&z>.4&&z<1.12
+    // Approach the inside edge and settle briefly. Walking the central
+    // aisle or standing outside the entry never operates the stamp.
+    press?.(x,-z,h,now)
+    if(pressing)holdUntil=now+4500
+    if(button)button.position.z=pressing ? .025 : .04
+    const powered=now<holdUntil
+    let changed=false
+    for(const l of leaves){
+      const u=l.k*(l.hx-x),v=z-l.hz
+      const near=overlap&&((powered)||(Math.abs(v)<3.35&&Math.abs(u-.475)<2.48))
+      const target=near?1:0
+      if(initial&&overlap){
+        for(const f of [target,l.open,1,0]){
+          const q=pose(l,f),a=x-q.x,b=z-q.z
+          const dist=Math.hypot(Math.max(0,Math.abs(a*q.C-b*q.S)-.475),
+            Math.max(0,Math.abs(a*q.S+b*q.C)-.06))
+          if(dist>=radius-1e-7){l.open=f;changed=true;break}
+        }
+        continue
+      }
+      if(target===l.open)continue
+      // Entire swept sector, including tip, pull, reversal and largest update.
+      if(overlap){
+        const lo=Math.min(l.open,target)*Math.PI/2,hi=Math.max(l.open,target)*Math.PI/2
+        const t=Math.max(lo,Math.min(hi,Math.atan2(v,u)))
+        const dist=a=>{
+          const C=Math.cos(a),S=Math.sin(a),r=Math.max(0,Math.min(l.width,u*C+v*S))
+          return Math.hypot(u-r*C,v-r*S)
+        }
+        if(Math.min(dist(lo),dist(hi),dist(t))<=radius+.065)continue
+      }
+      l.open+=Math.max(-step,Math.min(step,target-l.open))
+      changed=true
+    }
+    if(changed||initial)sync()
+  }
+  function sample(ground){
+    terrain=ground
+    padY=padDatum(ground)
+    base=-Infinity
+    for(let j=0;j<=12;j++)for(let i=0;i<=12;i++){
+      const x=W*(i/6-1)
+      base=Math.max(base,ground(...world(x,-D*j/12))+.04,ground(...world(x,toe*j/12))+Y*clamp((toe*j/12-landing+.34)/2.04)+.04)
+      base=Math.max(base,ground(...world(4.9+run*i/12,landing*j/12))+Y*i/12+.04)
+    }
+  }
+  function top(x,d){
+    if(locate(x,d))return base
+    if(pad(x,-d)&&x>3.93){
+      const z=-d
+      // Share the stair-side seam exactly. Fade out to actual plaza
+      // terrain on the free edges. Keep the seat and recovery strip flat.
+      const street=terrain(...world(x,z))+.02
+      const a=clamp((x-3.93)/.17)
+      const b=clamp(Math.min((5.93-x)/.26,(z-4.15)/.17,(7.45-z)/.3))
+      const seam=z<=6.9?top(3.93,d):terrain(...world(3.93,z))+.02
+      return (1-a)*seam+a*(street+(padY-street)*b)
+    }
+    if(!approach(x,d))return
+    if(x>4.9){
+      const u=clamp((x-4.9)/run)
+      return base-Y*u+(terrain(...world(x,-d))+.02-base+Y)*clamp((x-4.9-run)/1.6)
+    }
+    if(d>=-landing)return base
+    if(d>=-toe)return base-.145*Math.min(6,1+Math.floor((-d-landing)/.34))
+    return base-Y+(terrain(...world(x,-d))+.02-base+Y)*clamp((-d-toe)/3.01)
+  }
+  return {id,door,paved,waitingSeat,reserved,entryId:id+'-main',pitch:-.14,approach:7.8,
+    splitContact:i=>i===front,wall(){},roof(){return false},tickEntry:()=>tick(),
+    components:[{id:'screen',glass:true,lightSource:false},...lights.map((position,i)=>({
+      id:'track-'+i,glass:false,lightSource:true,light:{kind:'lamp',position,floorId:'1',color:'#fff2d9',control:'always',groupId:id}}))],
+    blockedAt(px,pz){
+      const [x,z]=local(px,pz),d=-z
+      if(x< -12||x>18||d< -8||d>22)return false
+      tick()
+      if(onBench(x,z)||planter(x,z))return true
+      if(fixed.some(p=>Math.abs(x-p.x)<p.w/2&&Math.abs(d-p.d)<p.t/2))return true
+      if(leaves.some(({q})=>Math.abs((x-q.x)*q.C-(z-q.z)*q.S)<.475&&Math.abs((x-q.x)*q.S+(z-q.z)*q.C)<.06))return true
+      if(paved(x,z))return false
+      let inside=false
+      for(let i=0,j=3;i<4;j=i++){
+        const [a,b]=ring[i],[u,v]=ring[j]
+        if((b>z)!==(v>z)&&x<(u-a)*(z-b)/(v-b)+a)inside=!inside
+      }
+      return inside
+    },
+    outdoorTitleAt(px,pz,feet){
+      if(base==null)return
+      const [x,z]=local(px,pz)
+      if(!approach(x,-z)||z>4.05||Math.abs(top(x,-z)-feet)>.55)return
+      return name
+    },
+    walkAt(px,pz){
+      if(base==null)return
+      const [x,z]=local(px,pz)
+      if(!paved(x,z))return
+      tick();return top(x,-z)
+    },
+    mapAt(px,pz,y){
+      if(base==null)return
+      const [x,z]=local(px,pz),r=locate(x,-z)
+      if(!r||z>=0||Math.abs(y+terrain(ex,ez)-base)>2.1)return
+      return {name,id:'1',room:r.name,plans,obstacles,reviewObstacles,x,z,planAngle:-yaw,outline:true}
+    },
+    interior(b,{ground,store,offset,solid,parent}){
+      sample(ground);origin=offset;mount=parent
+      for(const l of leaves){l.body=null;l.group=null}
+      tick(true)
+      if(!store)return
+      for(const [x,z,w,t,h] of [[seat.x,seat.z,.52,seat.length,seat.height],
+        [seat.x+.29,seat.z,.14,seat.length,.865],[5.32,4.41,1.22,.46,.436],[5.32,3.77,1.16,.82,.73]]){
+        const [u,v]=world(x,z)
+        store.add(solid(u+offset.x,v+offset.z,w/2,t/2,yaw,padY+offset.y-.04,padY+offset.y+h,'smooth',{noGrip:true}))
+      }
+      for(const p of blocks){
+        const [x,z]=world(p.x,-p.d),y=origin.y+base+p.y
+        store.add(solid(x+origin.x,z+origin.z,p.w/2,p.t/2,yaw,y,y+p.h,p.jamb||p.step?'smooth':'wall',
+          p.step?{stair:true,noGrip:true}:p.jamb?{noGrip:true}:null))
+      }
+      for(const l of leaves){
+        const [x,z]=world(l.q.x,l.q.z),y=origin.y+base
+        const body=solid(x+origin.x,z+origin.z,.475,.06,yaw+l.q.r,y,y+2.35,'smooth',{sweepRadius:2,noGrip:true})
+        const saved=store.add(body)
+        l.body=saved&&Number.isFinite(saved.x)?saved:body
+      }
+    },
+    drawElevation(b,{i,box,quad,T,parent,top:roof}){
+      if(i!==front)return false
+      const mounted=mount===parent&&!!origin,y=base??b.base
+      b.doors??=[]
+      b.doors.push({...door,y})
+      const depth=roof-y-head
+      if(depth>0){
+        for(let j=0;j<12;j++){
+          const [x,z]=world(H*((j+.5)/6-1),-.26)
+          box(x,y+head+depth/2,z,H/6,depth,.52,yaw,j%3?stone:'#b2a592')
+          box(x,roof-.057,z,H/6,.114,.61,yaw,cap)
+        }
+      }
+      if(y>b.base){
+        const [x,z]=world(0,-.26)
+        box(x,(y+b.base)/2,z,H*2,y-b.base,.52,yaw,stone)
+      }
+      for(const p of pieces){
+        const [x,z]=world(p.x,-p.d)
+        box(x,y+p.y+p.h/2,z,p.w,p.h,p.t,yaw,p.color)
+      }
+      if(terrain){
+        const pt=(x,z)=>{
+          const [u,v]=world(x,z)
+          return [u,top(x,-z)??terrain(u,v),v]
+        }
+        // Continue the existing 14 rows without overlapping them.
+        const rows=[4.15,...Array.from({length:13},(_,j)=>toe+(j+2)*3.01/14),7.15,7.45]
+        const cols=[3.93,4.1,4.49,4.88,5.27,5.67,5.93]
+        for(let j=0;j<rows.length-1;j++)for(let k=0;k<cols.length-1;k++){
+          const a=cols[k],b=cols[k+1],z=rows[j],v=rows[j+1]
+          quad(pt(a,z),pt(a,v),pt(b,v),pt(b,z),k===0?'#63504a':['#855850','#794e45','#81524b'][(k+j*2)%3])
+        }
+        for(let i=0;i<48;i++){
+          const a=4.9+i*12.1/48,b=4.9+(i+1)*12.1/48
+          quad(pt(a,0),pt(a,landing),pt(b,landing),pt(b,0),i%4?stone:cap)
+          for(const z of [0,landing]){
+            const [x,h,v]=pt(a,z),[u,k,q]=pt(b,z)
+            quad([x,h,v],[u,k,q],[u,terrain(u,q)-.05,q],[x,terrain(x,v)-.05,v],stone)
+          }
+        }
+        for(let j=0;j<14;j++)for(let i=0;i<20;i++){
+          const a=7.86*i/20-3.93,b=7.86*(i+1)/20-3.93,z=toe+j*3.01/14,v=toe+(j+1)*3.01/14
+          quad(pt(a,z),pt(a,v),pt(b,v),pt(b,z),['#855850','#794e45','#81524b'][(i+j*2)%3])
+        }
+      }
+      const root=new T.Group()
+      root.position.set(ex,y,ez);root.rotation.y=yaw;parent.add(root)
+      const unit=new T.BoxGeometry()
+      const clear=new T.MeshStandardMaterial({color:0x8ea8a7,transparent:true,depthWrite:false,opacity:.32,side:T.DoubleSide})
+      const paint=new T.MeshStandardMaterial({color:0x233c39,roughness:.46})
+      const trim=new T.MeshStandardMaterial({color:0xb49962,roughness:.39,metalness:.48})
+      const lamp=new T.MeshStandardMaterial({color:0xfff1cf,emissive:0xffe3ad,emissiveIntensity:1.2})
+      function panel(g,m,x,h,z,w,b,d){
+        const p=new T.Mesh(unit,m)
+        p.position.set(x,h,z);p.scale.set(w,b,d)
+        if(m===clear)p.userData.glass=true
+        g.add(p)
+        return p
+      }
+      for(const p of panes)panel(root,p.color==='lamp'?lamp:clear,p.x,p.y+p.h/2,-p.d,p.w,p.h,p.t)
+      const plate=panel(root,trim,1.42,1.05,.04,.2,.19,.054)
+      if(mounted)button=plate
+      for(const l of leaves){
+        const group=new T.Group()
+        group.position.set(l.hx,0,0);group.rotation.y=l.q.r;root.add(group)
+        if(mounted)l.group=group
+        panel(group,clear,-l.k*.475,1.23,0,.79,2.06,.035)
+        for(const u of [.04,.91])panel(group,paint,-l.k*u,1.175,0,.08,2.35,.08)
+        panel(group,paint,-l.k*.475,.1,0,.79,.2,.08)
+        panel(group,paint,-l.k*.475,2.305,0,.79,.09,.08)
+        panel(group,paint,-l.k*.475,1.09,0,.79,.08,.08)
+        for(const k of signs)panel(group,trim,-l.k*.821,1.13,.043*k,.041,.4,.034)
+      }
+      // Original lettering and staggered tile joints with box UVs.
+      const textures=[],materials=[]
+      function surface(x,h,z,w,b,d,W,H,draw){
+        const c=document.createElement('canvas')
+        c.width=W;c.height=H
+        const ctx=c.getContext('2d')
+        if(!ctx)return
+        draw(ctx,W,H)
+        const map=new T.CanvasTexture(c)
+        map.colorSpace=T.SRGBColorSpace
+        const material=new T.MeshStandardMaterial({map})
+        textures.push(map);materials.push(material)
+        return panel(root,material,x,h,z,w,b,d)
+      }
+      if(mounted){
+        const ram=new T.Group()
+        root.add(ram)
+        ram.position.set(sx-.126,sy+.026,-sd-.066)
+        const baseY=ram.position.y
+        panel(ram,paint,0,.018,0,.176,.036,.157)
+        panel(ram,trim,0,.066,0,.036,.06,.036)
+        panel(ram,paint,0,.116,0,.111,.04,.064)
+        // A local sample impression only. No account, inventory, system
+        // clock or external stamp state. Keep the UVs readable from inside.
+        const mark=surface(sx-.126,baseY+.001,-sd-.066,.173,.002,.154,256,228,(ctx,w,h)=>{
+          ctx.fillStyle='#f2e9d0';ctx.fillRect(0,0,w,h)
+          ctx.translate(w/2,h/2);ctx.rotate(Math.PI)
+          ctx.strokeStyle=ctx.fillStyle='#554567';ctx.lineWidth=5
+          for(const r of [91,103]){
+            ctx.beginPath();ctx.arc(0,0,r,0,2*Math.PI);ctx.stroke()
+          }
+          ctx.textAlign='center';ctx.font='bold 28px serif'
+          ctx.fillText('LIBERTY',0,-18);ctx.fillText('ISLAND',0,34)
+          ctx.fillRect(-73,1,146,4)
+        })
+        if(mark)mark.visible=false
+        const park=()=>{
+          ram.position.set(sx+.382,sy+.028,-sd-.065)
+        }
+        let entered=null,started=null
+        press=(x,d,h,now)=>{
+          const range=d-nearEdge
+          const at=Math.abs(h)<.14&&Math.abs(x-sx)<.43&&range>=.38&&range<=.93
+          if(started===null){
+            if(!at){entered=null;return}
+            entered??=now
+            if(now-entered<320)return
+            started=now
+          }
+          const ms=now-started
+          if(ms<1250){
+            const f=clamp((ms-120)/315)*clamp((1130-ms)/315)
+            const mix=f*f*(3-2*f)
+            const lift=clamp(ms/120)*clamp((1250-ms)/120)
+            const stroke=clamp((ms-435)/150)*clamp((815-ms)/150)
+            ram.position.set(sx+.382-.508*mix,baseY+.002*(1-mix)+.16*(lift-stroke),-sd-.065-.001*mix)
+          }else park()
+          if(mark)mark.visible=ms>=585
+          if(ms>1250&&!at&&(range>1.2||range<0||Math.abs(x-sx)>.74||Math.abs(h)>.4)){
+            entered=started=null
+            if(mark)mark.visible=false
+          }
+        }
+        park()
+      }
+      surface(0,2.63,.008,1.84,.48,.018,512,128,(ctx,w,h)=>{
+        ctx.fillStyle='#883f2d';ctx.fillRect(0,0,w,h)
+        ctx.fillStyle='#fff5df';ctx.textAlign='center';ctx.font='bold 44px serif'
+        ctx.fillText('Information Center',w/2,80)
+      })
+      surface(0,4.19,.009,7.8,.42,.022,1536,96,(ctx,w,h)=>{
+        ctx.fillStyle=stone;ctx.fillRect(0,0,w,h)
+        ctx.fillStyle='#574d42';ctx.textAlign='center';ctx.font='50px serif'
+        ctx.fillText('N A T I O N A L    P A R K    S E R V I C E',w/2,64)
+      })
+      surface(0,.002,-D/2,W*2,.004,D,768,512,(ctx,w,h)=>{
+        ctx.fillStyle='#a29786';ctx.fillRect(0,0,w,h)
+        for(let i=0;i<12;i++)for(let j=0;j<8;j++){
+          ctx.fillStyle=['#bdb4a6','#c4b9a9','#beb7ac'][(i*2+j)%3]
+          ctx.fillRect(i*64,j*64,63,63)
+        }
+      })
+      if(mounted){
+        // Angle faces local -x. A constrained bench restores the exact
+        // clear approach when standing. Accept the seat line on remount.
+        const offset=origin,level=padY
+        const matrix=new T.Matrix4().makeRotationY(seatYaw)
+          .scale(new T.Vector3(seat.length/2.78,seat.height/.52,1)).setPosition(bx,level,bz)
+        addBench(parent,matrix,offset,{get inside(){
+          const player=G.player,p=player?.pos
+          if(!p||Math.abs(p.y-offset.y-level)>.18)return false
+          const [x,z]=local(p.x-offset.x,p.z-offset.z)
+          if(Math.abs(z-seat.z)>seat.length/2-.29)return false
+          const gap=seat.x-x
+          if(player.seat?.bench)return Math.abs(gap)<.18
+          return gap>=.30+(player.shape?.r??.4)&&gap<=1.15
+        }})
+        const covers=G.sys.rainCovers??=new Map()
+        covers.set(root,[{x:0,z:-D/2,w:2*W,t:D,bottom:-.2,top:head+.16}])
+        for(const j of [1,4]){
+          const light=new T.PointLight(0xffebc8,27,7,2)
+          light.position.set(...lights[j]);root.add(light)
+        }
+        root.children[0].onBeforeRender=()=>tick()
+      }
+      parent.addEventListener('removed',function release(){
+        parent.removeEventListener('removed',release)
+        G.sys.rainCovers?.delete(root)
+        for(const p of root.children)if(p.isLight)p.dispose?.()
+        for(const m of [unit,clear,paint,trim,lamp,...textures,...materials])m.dispose()
+        if(mount===parent){mount=origin=terrain=button=press=null;base=undefined;holdUntil=0}
+      })
+      return true
+    }}
+}

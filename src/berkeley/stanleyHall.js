@@ -8,13 +8,123 @@ import {box as solid} from '../climb/solids.js';
 
 import {glazedBlocks} from './glassOpenings.js';
 
+// QB3 west and atrium photographs, ODAC entrance close-up. Original
+// repeating samples in physical units. No photo pixels or overlaid decals.
+function stanleyFinishes(){
+  const batches=new Map();
+  const finishes={
+    granite:[2.4,2.28,.74,0], paving:[2.4,2.4,.82,0],
+    timber:[2.4,2.4,.49,0], copper:[2.4,2.4,.53,.33],
+    terrazzo:[1.8,1.8,.29,0], fabric:[1.2,1.2,.92,0]
+  };
+  function sample(kind){
+    const N=256,buf=new Uint8Array(N*N*4);
+    let seed=250518;
+    function noise(){
+      seed=(Math.imul(1664525,seed)+1013904223)>>>0;
+      return seed/4294967296;
+    }
+    for(let j=0;j<N;j++)for(let i=0;i<N;i++){
+      const t=(i+j*N)*4,x=i*Math.PI/128,y=j*Math.PI/128;
+      const fleck=noise(),fine=noise()-.5;
+      let r=0,g=0,b=0,k=221;
+      if(kind==='timber'){
+        const grain=35*x+.8*Math.sin(y+3*x)+.54*Math.sin(3*y-x);
+        k=214+11*Math.sin(7*x+.34*Math.sin(y))+8*Math.sin(grain)+
+          6*Math.sin(grain*2)+fine*12+(i>>6)%2*9;
+        if(!(i%64)||!(j%128))k=134;
+        r=11;b=-10;
+      }else if(kind==='copper'){
+        const bloom=12*Math.sin(3*x+Math.sin(y*4))+8*Math.sin(5*y-7*x)+fine*22;
+        k=222+bloom;g=5;b=bloom*.36;
+        if(!(i%64))k=134;
+        else if(i%64===1)k=253;
+      }else if(kind==='fabric'){
+        k=222+fine*27+((i^j)&1)*11;
+      }else if(kind==='terrazzo'){
+        // Slate floor and pale transverse inlays in the same surface.
+        k=20+fine*6+(fleck<.08?4:0)+2*Math.cos(x*4)*Math.sin(y*3);
+        if(!(i%128)||!(j%128))k=10;
+        b=3;
+        if(i<3||i>252){k=104+fine*8;r=7;b=-10}
+      }else{
+        const stone=kind==='granite';
+        k=231+fine*(stone?26:19)+(fleck<.074?-47:fleck>.93?19:0);
+        const row=j>>6,col=(i+(stone?0:64*(row%2)))%256;
+        k+=((row*3+(col>>7)*5)%7-3)*2;
+        if(j%64===0||col%128===0)k=159;
+        else if(j%64===1||col%128===1)k=248;
+        if(fleck<.035){r=9;b=-7}
+      }
+      buf[t]=Math.min(255,k+r);buf[t+1]=Math.min(255,k+g);
+      buf[t+2]=Math.min(255,k+b);buf[t+3]=255;
+    }
+    const map=new T.DataTexture(buf,N,N,T.RGBAFormat);
+    map.wrapS=map.wrapT=T.RepeatWrapping;
+    map.generateMipmaps=true;map.minFilter=T.LinearMipmapLinearFilter;
+    map.magFilter=T.LinearFilter;map.needsUpdate=true;
+    return map;
+  }
+  // Bake only the faces that own the finish. Local coordinates keep
+  // coursing and panel joints aligned through every window cut.
+  function face(kind,color,points,axis){
+    let batch=batches.get(kind);
+    if(!batch){
+      batch={pos:[],uv:[],rgb:[],index:[]};
+      batches.set(kind,batch);
+    }
+    const {pos,uv,rgb,index}=batch,start=pos.length/3;
+    const [w,h]=finishes[kind],tint=new T.Color(color);
+    for(const [x,y,z] of points){
+      pos.push(x,y,z);rgb.push(tint.r,tint.g,tint.b);
+      uv.push((axis===0?z:x)/w,(axis===1?z:y)/h);
+    }
+    index.push(start,start+1,start+2,start,start+2,start+3);
+  }
+  function block(kind,x,y,z,w,h,d,color){
+    const l=x-w/2,r=x+w/2,n=z-d/2,s=z+d/2,b=y-h/2,t=y+h/2;
+    const a=[l,b,n],c=[r,b,n],e=[r,b,s],g=[l,b,s];
+    const A=[l,t,n],C=[r,t,n],E=[r,t,s],G=[l,t,s];
+    face(kind,color,[a,g,G,A],0);face(kind,color,[e,c,C,E],0);
+    face(kind,color,[c,a,A,C],2);face(kind,color,[g,e,E,G],2);
+    face(kind,color,[A,G,E,C],1);face(kind,color,[a,c,e,g],1);
+  }
+  function mount(root,timber){
+    for(const [kind,{pos,rgb,uv,index}] of batches){
+      const geometry=new T.BufferGeometry();
+      geometry.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+      geometry.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
+      geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+      geometry.setIndex(index);geometry.computeVertexNormals();
+      const map=sample(kind),[,,roughness,metalness]=finishes[kind];
+      const material=new T.MeshStandardMaterial({map,vertexColors:true,roughness,metalness});
+      if(kind==='timber'){timber.map=map;timber.needsUpdate=true}
+      const mesh=new T.Mesh(geometry,material);
+      mesh.name='Stanley Hall · '+kind;mesh.userData.detailTier=1;
+      mesh.receiveShadow=true;root.add(mesh);
+      geometry.addEventListener('dispose',()=>{map.dispose();material.dispose()});
+    }
+    batches.clear();
+  }
+  return {face,block,mount};
+}
+
 export function stanleyHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset,ground,compactGraphics}){
   const rim=b.rim[0], [a,h]=rim[13], [p,q]=rim[15];
   const yaw=Math.atan2(p-a,q-h),cs=Math.cos(yaw),sn=Math.sin(yaw);
   const X=(x,z)=>a+x*cs+z*sn, Z=(x,z)=>h+z*cs-x*sn;
   const site=(x,y,z)=>[X(x,z),y,Z(x,z)];
   const grade=(x,z)=>ground(X(x,z),Z(x,z));
-  const block=(x,y,z,w,t,d,col)=>box(X(x,z),y,Z(x,z),w,t,d,yaw,col);
+  const finish=stanleyFinishes();
+  const woodTones=new Set([0x90623d,0x925736,0xa36743,0xc39b68,0x9b623b,0xaa7048,0xa36942,0x75462e]);
+  const stoneTones=new Set([0xe0ded6,0xc5c6c2,0xd3d2cc,0xcbccc8,0xd9d8d1,0xd0d0cb,0xc3c4c2,0xd1d0ca]);
+  function block(x,y,z,w,t,d,col){
+    const kind=woodTones.has(col)?'timber':col===copper||col===mint?'copper':
+      stoneTones.has(col)?'granite':null;
+    if(kind&&w>0&&t>0&&d>0&&Math.max(w*t,w*d,t*d)>.13)
+      return finish.block(kind,x,y,z,w,t,d,col);
+    box(X(x,z),y,Z(x,z),w,t,d,yaw,col);
+  }
   const white=0xe0ded6, granite=0xc5c6c2, grey=0xabaeac, slate=0x77858c;
   const copper=0x48857c, mint=0x74a79c, dark=0x344852, glass=0x49617a, maple=0x90623d;
   b.ridges=[];
@@ -27,7 +137,14 @@ export function stanleyHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset
     if(store)store.add(solid(X(x,z)+offset.x,Z(x,z)+offset.z,w/2,d/2,yaw,
       offset.y+low,offset.y+high,kind));
   }
-  const skin=glazedBlocks(site,block,quad,glassSheet);
+  // Texture the cut strips themselves. A second skin would close the glass.
+  function wallFace(A,B,C,D,col){
+    if(A[1]===B[1]&&A[1]===C[1])return quad(A,B,C,D,col);
+    const points=[A,B,C,D].map(([x,y,z])=>[(x-a)*cs-(z-h)*sn,y,(x-a)*sn+(z-h)*cs]);
+    const axis=Math.abs(points[1][0]-points[0][0])<.001?0:2;
+    finish.face(col===copper||col===slate?'copper':'granite',col,points,axis);
+  }
+  const skin=glazedBlocks(site,block,wallFace,glassSheet);
   function mass(x,u,z,v,top,tone=granite,low=0){
     const cx=(x+u)/2,cz=(z+v)/2,w=u-x,d=v-z;
     skin.mass(x,u,z,v,low,top,tone);
@@ -43,7 +160,7 @@ export function stanleyHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset
   // high confidence. Preserve survey stations; OSM levels do not fit the tower.
   // https://qb3.berkeley.edu/facilities/stanley-hall/ (accessed 2026)
   // confirms first-floor cafe and atrium. Draft extents, not a surveyed plan.
-  const entry=35.11, sillX=1.35, clear=2.74, bay=4.55;
+  const entry=35.11, sillX=1.35, clear=2.28, bay=4.55;
   const foot=grade(-8.44,35.48),landing=Math.max(grade(0,entry)+1.52,foot+1.97);
   const northEnd=12,southEnd=entry+bay,ceiling=23.9;
   // Retain the survey roof steps. Carve through the adjoining masses too.
@@ -104,12 +221,28 @@ export function stanleyHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset
     const turn=-Math.atan2(v-z,u-x);
     const A=[x,crown,z],B=[u,crown,v];
     tri([cx,crown,cz],A,B,mint,true);
-    quad(B,A,[x,0,z],[u,0,v],granite);
+    // Each facet's glass replaces the entire window cut, including the
+    // old blue box. Keep the measured polyline and wall contacts.
+    const at=(s,y)=>[x+s*(u-x)/len,y,z+s*(v-z)/len];
+    const stone=(l,r,lo,hi)=>finish.face('granite',granite,
+      [[r,hi],[l,hi],[l,lo],[r,lo]].map(([t,y])=>{
+        const [px,,pz]=at(t,y);
+        return [(px-a)*cs-(pz-h)*sn,y,(px-a)*sn+(pz-h)*cs];
+      }),Math.abs(v-z)>Math.abs(u-x)?0:2);
+    const lo=28.43-4.91/2,hi=lo+4.91;
+    stone(0,len,0,lo);stone(0,len,hi,crown);
     box((x+u)/2,crown-.15,(z+v)/2,len+.05,.32,.69,turn,copper);
     const n=Math.max(1,Math.floor(len/2.65));
     for(let k=0;k<n;k++){
       const t=(k+.5)/n,xx=x+t*(u-x),zz=z+t*(v-z);
-      box(xx,28.43,zz,len/n-.38,4.91,.31,turn,glass);
+      const l=k*len/n,r=(k+1)*len/n;
+      if(r-l<=.38){stone(l,r,lo,hi);continue}
+      stone(l,l+.19,lo,hi);stone(r-.19,r,lo,hi);
+      glassSheet(at(l+.19,lo),at(r-.19,lo),hi-lo);
+      for(const s of [l+.16,r-.16]){
+        const [cx,,cz]=at(s,28.43);
+        box(cx,28.43,cz,.06,hi-lo,.19,turn,dark);
+      }
       box(xx,29.49,zz,len/n-.29,.14,.46,turn,white);
     }
     if(store)store.add(solid(offset.x+(x+u)/2,offset.z+(z+v)/2,len/2,.13,turn,-Infinity,offset.y+crown,'wall'));
@@ -218,7 +351,7 @@ export function stanleyHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset
   const steps=Math.ceil((landing-foot)/.154),run=5.85,tread=run/steps;
   const front=2.59,half=5.63;
   const slab=(x,top,z,w,d,col,walk=true)=>{
-    block(x,(top+foot-1.5)/2,z,w,top-foot+1.5,d,col);
+    finish.block('paving',x,(top+foot-1.5)/2,z,w,top-foot+1.5,d,col);
     if(walk)contact(x,z,w,d,-Infinity,top);
   };
   slab(-front/2,landing,entry,front,2*half,granite);
@@ -257,11 +390,12 @@ export function stanleyHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset
   // https://odac.berkeley.edu/wayfinding/campus-buildings/stanley-hall
   const source='https://qb3.berkeley.edu/wp-content/uploads/2022/03/Stanley-BEP-Feb-2022.pdf';
   const building='campus-slot-48',lower=landing-4.2;
-  const plan=(id,y,page)=>({building,id,y,floorLabel:id==='1'?'F1':id,revision:5,
+  const plan=(id,y,page)=>({building,id,y,floorLabel:id==='B1'?id:'F'+id,revision:8,
     source:source+'#page='+page,estimated:true,excerpt:true,trainingEligible:false,
     mapOrigin:'generated-collision',rooms:[],doors:[],features:[],footprints:[],
     furniture:[],stairs:[],lifts:[]});
-  const upper=plan('1',landing,29),below=plan('B1',lower,28),plans=[below,upper];
+  const upper=plan('1',landing,29),below=plan('B1',lower,28),gallery=plan('2',landing+4.2,30);
+  const plans=[below,upper,gallery],galleryEdge=42.8;
   const root=new T.Group(),base=offset?.y??0,ox=a+(offset?.x??0),oz=h+(offset?.z??0);
   root.position.set(a,0,h);root.rotation.y=yaw;root.name='Stanley Hall · Public atriums';
   const local=(x,z)=>[(x-ox)*cs-(z-oz)*sn,(x-ox)*sn+(z-oz)*cs];
@@ -274,15 +408,21 @@ export function stanleyHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset
     const x=(l+r)/2,z=(n+s)/2;
     block(x,(top+lo)/2,z,r-l,top-lo,s-n,tone);
     contact(x,z,r-l,s-n,lo,top);
-    if(lo<=f.y+1&&top>f.y+1)f.footprints.push({
-      kind:'partition',points:[[l,n],[r,n],[r,s],[l,s]]});
+    const record={kind:'partition',points:[[l,n],[r,n],[r,s],[l,s]]};
+    if(lo<=f.y+1&&top>f.y+1)f.footprints.push(record);
+    // Clip only the plan trace of the existing full-height returns.
+    // Drawing these solids twice would close the adjacent stairwell.
+    if(f!==gallery&&lo<=gallery.y+1&&top>gallery.y+1){
+      const a=Math.max(l,24.48),b=Math.min(r,38.58);
+      const c=Math.max(n,galleryEdge),d=Math.min(s,48.46);
+      if(a<b&&c<d)gallery.footprints.push({kind:'partition',points:[[a,c],[b,c],[b,d],[a,d]]});
+    }
   }
   function deck(f,l,r,n,s,color=0x49484a){
     const y=f.y;
-    block((l+r)/2,y-.11,(n+s)/2,r-l,.22,s-n,color);
+    const kind=color===0xada69a?'paving':color===0x49484a||color===0x554f4d?'terrazzo':'fabric';
+    finish.block(kind,(l+r)/2,y-.11,(n+s)/2,r-l,.22,s-n,kind==='terrazzo'?0xffffff:color);
     contact((l+r)/2,(n+s)/2,r-l,s-n,y-.22,y,'roof');
-    for(let x=Math.ceil((l+.02)/1.8)*1.8;x<r-.02;x+=1.8)
-      block(x,y+.002,(n+s)/2,.038,.006,s-n,0xaca59a);
   }
   const flights=[];
   function flight(x,w,start,end,low,high){
@@ -295,7 +435,7 @@ export function stanleyHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset
       {tilt:high-low,thick:.28,stair:true,noGrip:true}));
     for(let i=0;i<count;i++){
       const v=start+dir*(i+.5)*run/count,y=low+(i+1)*rise;
-      block(x,y-.125,v,w,.25,run/count+.003,grey);
+      finish.block('paving',x,y-.125,v,w,.25,run/count,grey);
       block(x,y+.002,v-dir*(run/count-.045)/2,w,.012,.045,white);
     }
     for(const u of [x-w/2,x+w/2]){
@@ -381,7 +521,11 @@ export function stanleyHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset
   deck(below,24.48,40.34,34,44.97);
   deck(below,24.48,34.08,44.97,48.46);
   deck(below,24.48,34.08,48.46,55,0xada69a);
-  const stair=flight(37,2.8,42.8,34.8,lower,landing);
+  const stair=flight(37,2.8,galleryEdge,34.8,lower,landing);
+  // Level 2 open atrium gallery, outside the controlled conference suite.
+  // Rise beside the existing descending run, sharing its two end stations.
+  const up=flight(34.2,2.2,stair.end,stair.start,landing,gallery.y);
+  const westRail=up.x-up.w/2,eastRail=up.x+up.w/2;
   const left=stair.x-stair.w/2,right=stair.x+stair.w/2;
   const midFlight=(stair.start+stair.end)/2;
   room(upper,0,9.8,16.2,30.56,'Yali’s Café','room');
@@ -392,7 +536,32 @@ export function stanleyHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset
   room(upper,lau.l,lau.r,lau.n,30.56,'106 · Lau Auditorium','room');
   feature(upper,'service','106 · Lectern',37.6,13.7);
   room(upper,sillX,22.1,30.56,southEnd,'West entrance');
-  room(upper,22.1,left,30.56,39.4,'Main atrium');
+  room(upper,22.1,westRail,30.56,39.4,'Main atrium');
+  room(upper,westRail,left,30.56,up.start,'');
+  room(upper,westRail,eastRail,up.start,midFlight,'Gallery stair','stairs');
+  room(gallery,westRail,eastRail,midFlight,up.end,'Gallery stair','stairs');
+  room(gallery,33.9,38.4,up.end,44.79,'South landing');
+  room(gallery,24.66,33.9,up.end,48.46,'Atrium gallery','room');
+  deck(gallery,24.66,38.4,up.end,44.79,0x554f4d);
+  deck(gallery,24.66,33.9,44.79,48.46,0x554f4d);
+  // Glazed guards retain the open view to the lower atrium. Cut the
+  // landing rail at the exact edges of the flight, on both floors.
+  function guard(f,l,r,z){
+    const x=(l+r)/2,w=r-l;
+    skin.pane(x,f.y+.56,z,w,1.02,.06);
+    block(x,f.y+1.11,z,w,.08,.11,dark);
+    block(x,f.y+.05,z,w,.1,.1,slate);
+    const n=Math.ceil(w/1.35);
+    for(let j=0;j<=n;j++)block(l+j*w/n,f.y+.55,z,.05,1.1,.07,dark);
+    contact(x,z,w,.11,f.y,f.y+1.15);
+    f.footprints.push({kind:'partition',points:[[l,z-.055],[r,z-.055],[r,z+.055],[l,z+.055]]});
+  }
+  guard(gallery,24.66,westRail,up.end);
+  guard(gallery,eastRail,38.4,up.end);
+  // Close the narrow space between the two runs at the common landing.
+  guard(upper,eastRail,left,up.start);
+  for(const [f,to,z] of [[upper,gallery,up.start],[gallery,upper,up.end]])
+    feature(f,'stairs','Gallery stair',up.x,z,{connectionId:building+'-gallery',to:[to.id]});
   room(upper,left,right,30.56,stair.end,'Atrium landing');
   room(upper,left,right,stair.end,midFlight,'Atrium stair','stairs');
   room(upper,right,50.95,30.56,39.4,'South passage');
@@ -419,13 +588,20 @@ export function stanleyHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset
   feature(upper,'exit','Hearst Mining Circle',sillX,entry,{publicEntry:true,outdoors:true});
   feature(upper,'service','Café counter',7,22);
   feature(upper,'exit','South entrance',southSteps.x,57.32,{outdoors:true});
-  feature(below,'exit','Terrace',29.28,48.46);
+  feature(below,'exit','Terrace',29.28,48.46,{outdoors:true});
+  upper.glazingLines=[[0,16.2,0,28.2],[46.95,57.32,47.65,57.32],[50.25,57.32,50.95,57.32]];
+  below.glazingLines=[[24.48,48.46,27.98,48.46],[30.58,48.46,34.08,48.46]];
+  gallery.glazingLines=[[24.66,48.46,33.9,48.46]];
   // Continuous perimeter, with separate cuts for glass and moving leaves.
   const split=30.56,head=landing+2.85;
   // Stone foundation along the exposed sides of the raised south portal.
   block(45.67,landing/2,57.23,10.66,landing,.18,granite);
   panel(upper,0,51,12,12.18);
-  panel(upper,0,9.8,12,16.2,granite);
+  // The existing closed north return meets the first west window.
+  // Keep the footprint and cut its outward stone face at the sash.
+  skin.mass(0,9.8,12.18,16.2,landing,ceiling,granite);
+  contact(4.9,14.1,9.8,4.2,landing,ceiling);
+  upper.footprints.push({kind:'partition',points:[[0,12],[9.8,12],[9.8,16.2],[0,16.2]]});
   panel(upper,0,.2,28.2,split,granite);
   for(let i=0;i<7;i++){
     const z=16.2+(i+.5)*12/7;
@@ -434,7 +610,7 @@ export function stanleyHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset
   }
   contact(.1,22.2,.2,12,landing,ceiling);
   block(.1,landing+.29,22.2,.2,.58,12,granite);
-  block(.1,(landing+3.8+ceiling)/2,22.2,.2,ceiling-landing-3.8,12,white);
+  skin.frame(.1,(landing+3.8+ceiling)/2,22.2,.2,ceiling-landing-3.8,12,white);
   west(22.2,landing+3.9,12,.2,.92,2.05,copper);
   contact(-.92,22.2,2.05,12,landing+3.8,landing+4,'roof');
   panel(upper,0,22.1,southEnd-.18,southEnd);
@@ -449,13 +625,38 @@ export function stanleyHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset
   panel(upper,12.92,13.08,27.8,split);
   panel(upper,13,22.1,20.92,21.08);
   for(const x of [22.1,34])panel(upper,x-.08,x+.08,12,split);
-  for(const [l,r] of [[13,23],[25,35],[37,47]])panel(upper,l,r,split-.18,split);
-  const classroomDoors=[16.9,26.9],auditoriumDoors=[24,36];
+  // The two auditorium pairs open into shallow pockets on the foyer
+  // side. Use the same shoulder lines for casing, sill, aperture and map.
+  const classroomDoors=[16.9,26.9];
+  const auditoriumDoors=[24,36].map(x=>({x,z:split-1.08,width:2.16}));
+  let wallStart=13;
+  for(const {x,z,width} of auditoriumDoors){
+    const l=x-width/2,r=x+width/2;
+    panel(upper,wallStart,l,split-.18,split);
+    for(const [a,b] of [[l-.14,l],[r,r+.14]]){
+      panel(upper,a,b,z-.07,split-.18);
+      block((a+b)/2,landing+1.425,split+.012,b-a,2.85,.024,dark);
+    }
+    panel(upper,l,r,z-.07,split,maple,ceiling,head);
+    block(x,head+.07,split+.012,width,.14,.024,dark);
+    block(x,landing+.004,z,width,.008,.16,grey);
+    wallStart=r;
+  }
+  panel(upper,wallStart,47,split-.18,split);
+  // Split the maple veneer at every opening, leaving the returns exposed.
+  const edges=[13,...auditoriumDoors.flatMap(({x,width})=>[x-width/2,x+width/2]),47];
+  for(let j=0;j<edges.length;j+=2){
+    const l=edges[j],r=edges[j+1];
+    const n=Math.ceil((r-l)/.82),w=(r-l)/n;
+    for(let i=0;i<n;i++){
+      const x=l+(i+.5)*w;
+      block(x,landing+1.51,split+.016,w-.014,2.78,.032,
+        [0x9b623b,0xaa7048,0xa36942][i%3]);
+      block(x,landing+.06,split+.025,w,.12,.05,dark);
+    }
+  }
   for(const z of classroomDoors){
     panel(upper,12.92,13.08,z-.9,z+.9,maple,ceiling,head);
-  }
-  for(const x of auditoriumDoors){
-    panel(upper,x-1,x+1,split-.18,split,maple,ceiling,head);
   }
   upper.doors.push([11.4,split,3.2,0],[9.8,26,0,3],[6.5,split,3,0]);
   panel(upper,9.72,9.88,16.2,24.5);
@@ -481,25 +682,34 @@ export function stanleyHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset
   const poses=[],cube=new T.BoxGeometry(),metal=new T.MeshStandardMaterial({color:dark});
   const clearPane=new T.MeshStandardMaterial({color:0x9dd3dd,transparent:true,opacity:.23,depthWrite:false});
   const timber=new T.MeshStandardMaterial({color:maple,roughness:.66});
-  function portal(f,x,z,angle,width,y=f.y,teaching=false){
-    const c=Math.cos(angle),s=Math.sin(angle),half=width/2;
+  function portal(f,x,z,angle,width,y=f.y,teaching=false,hinge=0,westBank=false){
+    const c=Math.cos(angle),s=Math.sin(angle),half=hinge?width:width/2;
     // Door spans are unsigned. Only the moving hinge needs orientation.
     f.doors.push([x,z,Math.abs(width*c),Math.abs(width*s)]);
-    for(const k of [-1,1]){
-      const leaf=new T.Group(),u=x+k*c*half,v=z-k*s*half;
+    for(const k of hinge?[hinge]:[-1,1]){
+      const leaf=new T.Group(),u=x+k*c*width/2,v=z-k*s*width/2;
       leaf.position.set(u,y,v);root.add(leaf);
       function part(t,h,w,b,d,material=metal){
         const m=new T.Mesh(cube,material);
         m.position.set(-k*t,h,0);m.scale.set(w,b,d);leaf.add(m);
       }
-      for(const t of [.045,half-.045])part(t,1.425,.09,2.85,.1);
-      for(const h of [.06,1.05,2.79])part(half/2,h,half-.18,.12,.1);
-      if(teaching){
+      const stile=westBank?timber:metal;
+      for(const t of [.045,half-.045])part(t,1.425,.09,2.85,.1,stile);
+      if(!westBank)for(const h of [.06,1.05,2.79])part(half/2,h,half-.18,.12,.1);
+      if(westBank){
+        // ODAC west entrance: timber kick panel and rail between two lights.
+        part(half/2,.235,half-.18,.47,.09,timber);
+        part(half/2,.72,half-.18,.5,.03,clearPane);
+        part(half/2,1.045,half-.18,.15,.09,timber);
+        part(half/2,1.93,half-.18,1.62,.03,clearPane);
+        part(half/2,2.795,half-.18,.11,.09,timber);
+        part(half-.13,1.17,.035,.84,.13);
+      }else if(teaching){
         part(half/2,.525,half-.18,.93,.06,timber);
         part(half/2,1.95,half-.18,1.68,.06,timber);
         part(half/2,1.05,half-.18,.055,.16);
       }else part(half/2,1.425,half-.18,2.61,.03,clearPane);
-      const q=solid(0,0,half/2,.065,0,base+y,base+y+2.85,'smooth',{sweepRadius:2.7,noGrip:true});
+      const q=solid(0,0,half/2,teaching ? .08:.065,0,base+y,base+y+2.85,'smooth',{sweepRadius:2.7,noGrip:true});
       let t=0;
       const move=(a,b,h,dt)=>{
         const near=Math.abs(h-y)<1.7&&Math.abs((a-x)*c-(b-z)*s)<half+.85&&
@@ -512,25 +722,41 @@ export function stanleyHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset
       move(0,0,-100,0);store?.add(q);poses.push(move);
     }
   }
-  // Turn into the teaching rooms, keeping the public passage and the
-  // entire landing in front of 106 clear of the swept leaves.
+  // Classroom leaves swing east. Auditorium leaves swing south into
+  // their pockets, leaving the back row and the atrium landing clear.
   for(const z of classroomDoors)portal(upper,13,z,Math.PI/2,1.8,landing,true);
-  for(const x of auditoriumDoors)portal(upper,x,split-.09,Math.PI,2,landing,true);
-  portal(upper,sillX,entry,Math.PI/2,clear);
+  for(const {x,z,width} of auditoriumDoors)portal(upper,x,z,0,width,landing,true);
+  // QB3 BEP p29: one west opening with a centre pair and a single
+  // outboard leaf on either side. Keep the survey arrival on its centre.
+  const jamb=.14,outerLeaf=1.26,edge=clear/2+jamb+outerLeaf;
+  portal(upper,sillX,entry,-Math.PI/2,clear,landing,false,0,true);
   for(const dir of [-1,1]){
-    const side=entry+dir*(bay+clear/2)/2;
-    skin.pane(sillX,landing+1.425,side,.12,2.85,bay-clear/2);
-    contact(sillX,side,.12,bay-clear/2,landing,head);
+    const side=entry+dir*(edge-outerLeaf/2);
+    portal(upper,sillX,side,-Math.PI/2,outerLeaf,landing,false,dir,true);
+    upper.doors.at(-1).outdoors=true;
+    const post=entry+dir*(clear/2+jamb/2);
+    panel(upper,sillX-.1,sillX+.1,post-jamb/2,post+jamb/2,dark,head);
+    const z=entry+dir*(bay+edge)/2;
+    panel(upper,sillX-.12,sillX+.12,z-(bay-edge)/2,z+(bay-edge)/2,granite,head);
     panel(upper,0,sillX,entry+dir*(bay-.12)-.12,entry+dir*(bay-.12)+.12,granite);
-    for(const delta of [clear/2+.06,bay-.06])
-      block(sillX,(landing+ceiling)/2,entry+dir*delta,.2,ceiling-landing,.12,maple);
+    for(let i=0;i<5;i++){
+      const t=(head-landing)/5;
+      block(sillX-.135,landing+(i+.5)*t,z,.035,t-.018,bay-edge-.02,
+        i%2?0xc3c4c2:0xd1d0ca);
+    }
+    block(sillX,head+(ceiling-head)/2,post,.2,ceiling-head,jamb,dark);
   }
   block(sillX,head+.1,entry,.32,.2,bay*2,maple);
   skin.pane(sillX,(head+.2+ceiling)/2,entry,.12,ceiling-head-.2,bay*2);
   contact(sillX,entry,.32,bay*2,head,ceiling);
-  for(let i=-2;i<=2;i++)block(sillX,(head+.2+ceiling)/2,entry+i*1.58,.19,ceiling-head-.2,.085,dark);
+  for(const delta of [-edge,0,edge])block(sillX,(head+.2+ceiling)/2,entry+delta,.19,ceiling-head-.2,.085,dark);
   b.doors.push({id:building,x:X(sillX,entry),z:Z(sillX,entry),normal:yaw-Math.PI/2,
     length:clear,primary:true,chemSill:landing});
+  for(const dir of [-1,1]){
+    const side=entry+dir*(edge-outerLeaf/2);
+    b.doors.push({x:X(sillX,side),z:Z(sillX,side),normal:yaw-Math.PI/2,
+      length:outerLeaf,primary:false,chemSill:landing});
+  }
   deck({...upper,y:southY},46.95,50.95,southSteps.end,57.32);
   for(const [f,x,z,w,y] of [[below,29.28,48.46,9.6,lower],[upper,48.95,57.32,4,southY]]){
     portal(f,x,z,Math.PI,2.6,y);
@@ -552,6 +778,7 @@ export function stanleyHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset
     }else panel(f,x-w/2,x+w/2,z-.1,z+.1,white,ceiling,y+2.85);
     if(f===upper)block(x,(landing+y)/2,z,w,y-landing,.18,granite);
   }
+  b.doors.push({x:X(29.28,48.46),z:Z(29.28,48.46),normal:yaw,length:2.6,primary:false,chemSill:lower});
   b.doors.push({x:X(48.95,57.32),z:Z(48.95,57.32),normal:yaw,length:2.6,primary:false,chemSill:southY});
   labs(48.95,southY+3.59,5.11,.27,.79,1.98,copper);
   contact(48.95,58.11,5.11,1.98,southY+3.45,southY+3.73,'roof');
@@ -559,15 +786,31 @@ export function stanleyHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset
     block(x,f.y+h/2,z,w,h,d,col);contact(x,z,w,d,f.y,f.y+h);
     f.furniture.push([x,z,w,d]);
   }
-  const seating={inside:false};
+  const galleryView={active:false,x:0,z:0};
+  const seating={inside:false},berdahl={inside:false,x:0,z:0};
+  const in105=(x,z)=>x>22.18&&x<33.92&&z>12.18&&z<auditoriumDoors[0].z;
   function seat(f,x,z,angle,color){
-    block(x,f.y+.23,z,.5,.46,.5,color);
+    const lecture=f===upper&&in105(x,z),loft=f===gallery;
+    if(lecture){
+      block(x,f.y+.185,z,.18,.37,.32,dark);
+      block(x,f.y+.415,z,.5,.09,.5,color);
+      for(const dx of [-.24,.24])block(x+dx,f.y+.57,z+.03,.04,.055,.36,dark);
+    }else block(x,f.y+.23,z,.5,.46,.5,color);
     block(x-.22*Math.sin(angle),f.y+.68,z-.22*Math.cos(angle),.5,.44,.08,color);
-    contact(x,z,.5,.5,f.y,f.y+.46);
+    const span=lecture||loft ? .52:.5;
+    contact(x,z,span,span,f.y,f.y+(lecture||loft ? .9:.46));
+    if(loft)f.furniture.push([x,z,span,span]);
     const matrix=new T.Matrix4().makeRotationY(yaw+angle);
     matrix.scale(new T.Vector3(.18,.46/.52,.2));
     matrix.setPosition(...site(x,f.y,z));
-    addBench(root,matrix,offset,seating);
+    addBench(root,matrix,offset,lecture?{get inside(){
+      const dz=z-berdahl.z;
+      return berdahl.inside&&Math.abs(x-berdahl.x)<.55&&dz>=-.08&&dz<1.07;
+    }}:loft?{get inside(){
+      // Approach from the side without reaching across the table.
+      const dx=Math.abs(galleryView.x-x),dz=Math.abs(galleryView.z-z);
+      return galleryView.active&&dx<1.16&&dz<.42;
+    }}:seating);
   }
   function table(f,x,z){
     block(x,f.y+.72,z,1.3,.08,.88,maple);
@@ -575,6 +818,24 @@ export function stanleyHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset
     contact(x,z,1.3,.88,f.y,f.y+.76);
     f.furniture.push([x,z,1.3,.88]);
     seat(f,x,z-.9,0,slate);seat(f,x,z+.9,Math.PI,slate);
+  }
+  // Leave the full south-landing width open in front of the seating.
+  for(const x of [26.55,31.75]){
+    table(gallery,x,46.32);
+    const top=gallery.y+2.93;
+    block(x,(ceiling+top)/2,46.32,.035,ceiling-top,.035,dark);
+    block(x,top,46.32,1.43,.11,.34,slate);
+    block(x,top-.076,46.32,1.34,.046,.29,LANTERN);
+  }
+  const readingLight=new T.PointLight(0xffe6c9,13,7,2);
+  readingLight.position.set(31.75,gallery.y+2.78,46.32);root.add(readingLight);
+  // Fascia, transom and contact meet the existing terrace window wall.
+  block(29.28,gallery.y-.11,48.41,9.24,.22,.13,dark);
+  gallery.footprints.push({kind:'partition',points:[
+    [24.66,48.40],[33.9,48.40],[33.9,48.52],[24.66,48.52]]});
+  for(let i=0;i<8;i++){
+    const z=43.13+i*.68;
+    block(24.686,gallery.y+1.62,z,.052,3.24,.667,i%2?0x925736:0xa36743);
   }
   fitting(upper,7.8,21,.85,5,1.02,maple);
   block(7.8,landing+1.07,21,1.05,.1,5.18,white);
@@ -623,10 +884,19 @@ export function stanleyHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset
   // Leave both side aisles and a central aisle clear. Partial seating.
   for(const x of [28]){
     block(x,landing+2.1,12.25,7.4,2.8,.11,0x303935);
+    block(x,landing+3.58,12.43,6.2,.16,.22,grey);
+    block(x,landing+2.12,12.44,5.42,2.78,.05,white);
+    for(const z of [14.5,17.6,22.4,25.5,28]){
+      block(x,landing+4.93,z,10.9,.18,1.2,granite);
+      block(x,landing+4.815,z,8.4,.06,.21,LANTERN);
+    }
+    block(x,landing+5.11,20.84,11.84,.2,17.32,white);
+    contact(x,20.84,11.84,17.32,landing+5.01,landing+5.21,'roof');
+    feature(upper,'service','105 · Lectern',25,14);
     fitting(upper,x-3,14,1.1,.78,1.1,maple);
     for(let i=0;i<8;i++)for(const k of [-1,1]){
       const z=16.1+1.53*i;
-      upper.furniture.push([x+k*2.42,z,3.22,.5]);
+      upper.furniture.push([x+k*2.42,z,3.24,.52]);
       for(let j=0;j<5;j++)seat(upper,x+k*(1.06+j*.68),z,Math.PI,0x88383a);
     }
   }
@@ -680,8 +950,8 @@ export function stanleyHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset
   for(const [f,x,z] of [[upper,6,23],[upper,17,16],[upper,17,25],[upper,28,20],
     [upper,9,35],[upper,25,35],[upper,38,33],[upper,49,42],
     [below,28,37],[below,29,46]]){
-    const soffit=f===below?(z>39.4?ceiling:landing-.22):
-      x===17?landing+3.88:ceiling;
+    const soffit=f===below?(z>39.4?gallery.y-.22:landing-.22):
+      x===17?landing+3.88:x===28?landing+5.01:ceiling;
     const y=Math.min(soffit-.2,f.y+3.72);
     block(x,(y+soffit)/2,z,.035,soffit-y,.035,dark);
     block(x,y,z,1.9,.09,.36,dark);
@@ -698,6 +968,7 @@ export function stanleyHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset
   light.position.set(25,landing+3.6,35);root.add(light);
   parent.add(root);
   skin.finish();
+  finish.mount(root,timber);
   let last=performance.now(),awake=false;
   function locate(x,z,y){
     if(Math.abs(x-ox)>72||Math.abs(z-oz)>72)return;
@@ -707,8 +978,13 @@ export function stanleyHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset
       const t=(v-path.start)/(path.end-path.start);
       if(Math.abs(u-path.x)>path.w/2||t<0||t>1)continue;
       const floor=path.low+t*(path.high-path.low);
-      if(Math.abs(h-floor)<1.7)return {u,v,floor,f:path===stair&&t<.5?below:upper};
+      if(Math.abs(h-floor)<1.7){
+        const f=path===up&&t>=.5?gallery:path===stair&&t<.5?below:upper;
+        return {u,v,floor,f};
+      }
     }
+    if(Math.abs(h-gallery.y)<1.85&&v>=up.end&&gallery.rooms.some(r=>inside(r,u,v)))
+      return {u,v,floor:gallery.y,f:gallery};
     if(in106(u,v)){
       const floor=floor106(u,v);
       if(Math.abs(h-floor)<=2.05)return {u,v,floor,f:upper};
@@ -731,9 +1007,13 @@ export function stanleyHall(b,{parent,box,tri,quad,glassSheet,signs,store,offset
       if(!awake&&!near)return;
       const [u,v]=local(x,z),now=performance.now(),dt=Math.min(.08,(now-last)/1000);
       const location=near&&locate(x,z,y);
+      galleryView.active=location?.f===gallery&&Math.abs(y-base-gallery.y)<.55;
+      galleryView.x=u;galleryView.z=v;
       viewer106.active=!!location&&in106(u,v);
       viewer106.x=u;viewer106.z=v;viewer106.y=y-base;
-      last=now;awake=near;seating.inside=!!location&&!viewer106.active;
+      berdahl.inside=!!location&&in105(u,v)&&Math.abs(y-base-landing)<.55;
+      berdahl.x=u;berdahl.z=v;
+      last=now;awake=near;seating.inside=!!location&&location.f!==gallery&&!viewer106.active&&!berdahl.inside;
       for(const pose of poses)pose(u,v,y-base,near?dt:1);
     }
   }});

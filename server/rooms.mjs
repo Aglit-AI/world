@@ -1226,7 +1226,7 @@ SAY.call = (link, p, room, m, now) => {
 SAY.travel = (link, p, room, m, now) => {
   if (!room.globe || !isInt(m.id, 1, Number.MAX_SAFE_INTEGER) ||
       !isNum(m.lat, -85.052, 85.052) || !isNum(m.lon, -180, 180)) return bad(link, 'travel');
-  const ok = p.tpB.take(1, now);
+  const ok = !link.hub.opts.enforceTeleportCooldown || p.tpB.take(1, now);
   if (ok) p.landing = { lat: m.lat, lon: m.lon, until: now + NET.TELEPORT_MS };
   link.send({ t: 'travel', id: m.id, wait: ok ? 0 : Math.max(1, Math.ceil((1 - p.tpB.v) * NET.TELEPORT_MS)) });
 };
@@ -1239,7 +1239,7 @@ SAY.tp = (link, p, room, m, now) => {
   else if (m.why === 'friend') { const q = isInt(m.p, 0, room.players.length - 1) ? room.players[m.p] : null; ok = !!q && q !== p && q.here && flat(q.x, q.z, m.x, m.z) < 9; }
   else if (m.why === 'free') ok = true;
   else return bad(link, 'tp why');
-  if (ok && m.why !== 'safe' && !p.tpB.take(1, now)) return sendBack(link, p, room, now, true, 1);
+  if (ok && m.why !== 'safe' && link.hub.opts.enforceTeleportCooldown && !p.tpB.take(1, now)) return sendBack(link, p, room, now, true, 1);
   if (!ok) {
     link.trouble(1, 'tp');
     const s = m.why === 'safe' && p.safes[0];              // never back into the deep water it is trying to leave
@@ -1292,7 +1292,7 @@ function onState(link, p, room, u8, now) {
     // and flight can continue between landings, including on a slow link.
     const elapsed = Math.max(0, now - (p.geoAt ?? now));
     if (p.landing && now < p.landing.until && inSight(p.landing, s, 100)) p.landing = null;
-    else if (prev && !inSight(prev, s, 100 + Math.min(elapsed, 2000) * .35) && !p.tpB.take(1, now)) return;
+    else if (prev && link.hub.opts.enforceTeleportCooldown && !inSight(prev, s, 100 + Math.min(elapsed, 2000) * .35) && !p.tpB.take(1, now)) return;
     p.geoAt = now;
     if (prev && prev.lat === s.lat && prev.lon === s.lon && prev.y === s.y &&
         prev.yaw === s.yaw && prev.speed === s.speed && prev.state === s.state &&

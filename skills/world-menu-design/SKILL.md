@@ -5,6 +5,8 @@ description: Design and implement Aglit World menus, character customization, HU
 
 # World menu design
 
+**Always use World’s character system for every person.** This includes cyclists, scooter and motorcycle riders, drivers, passengers, pedestrians, staff and background crowds at every distance. Use the shared character rig, face, wardrobe and animation pipeline in `src/anime/` and `src/player.js`. Follow the character-design skill. Never bake a person into vehicle or scenery geometry, assemble a blocky or Minecraft-style figure, or substitute a mannequin, sprite or custom low-detail human, even temporarily. For performance, use the character system’s own detail levels, pool characters or show fewer people. Attach people to the actual moving seat or saddle and check hands, feet, posture and window visibility in play.
+
 ## Continuous movement is mandatory
 
 Automatic walk-in access is mandatory at every playable public door. Approaching it on foot from either direction (check both sides) must open the existing leaves automatically. Keep the opening clear while occupied and reverse smoothly on approach during closing. Require no Enter key, button, tap, interaction prompt, confirmation or modal to cross or return. Preserve restricted access, doorless passages and distinct controls for actual activities such as selecting a lift stop. Never snap, recenter or transfer the player or camera, hide geometry, fade the scene or change collision to bypass the door.

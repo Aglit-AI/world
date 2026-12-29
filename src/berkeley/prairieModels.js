@@ -33,6 +33,94 @@ export function prairie({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
     C(0,0,w,d,h);
   }
   switch(id){
+    case 'prairie-crown-fountain':{
+      // OpenFreeMap 20261227_080001_pt 14/4204/6089. Tower centres are
+      // 51.26 m apart. Flat Journal ground uses the identical paired study.
+      // Artist dimensions https://jaumeplensa.com/works-and-projects/public-space/the-crown-fountain-2004
+      // https://www.weoneil.com/project/crown-fountain-at-millennium-park/
+      // A summer water study with original abstract light fields, no portraits.
+      const angle=.02498,gap=51.256,wet=0x93d7e6;
+      g.frame(0,0,angle);
+      // Follow the walking surface. Narrow seams distinguish black pavers
+      // from the glints of the thin water film. No solid across the pool.
+      const pt=(a,b,h=.055)=>[a,g.grade(a,b)+h,b];
+      for(let i=0;i<7;i++)for(let j=0;j<35;j++){
+        const a=-7+2*i,b=-9.37+2*j;
+        const k=(i*71+j*43)%11;
+        F([pt(a,b),pt(a,b+2),pt(a+2,b+2),pt(a+2,b)],0x182933);
+        const caustic=(i+j*2)%7;
+        F([pt(a+.018,b+.018,.066),pt(a+.018,b+1.982,.066),
+          pt(a+1.982,b+1.982,.066),pt(a+1.982,b+.018,.066)],
+          i===0||i===6?0x394e56:[0x395965,0x2d5061,0x446573,0x325365][k%4]);
+        const r=a+.28+k*.068,t=b+.2+caustic*.24;
+        F([pt(r-.23,t,.076),pt(r+.23,t+.045,.076),pt(r+.5,t-.04,.076)],
+          k%3?0x7899a8:0xa9cdd7);
+      }
+      const glazeStart=g.indices.length;
+      for(const end of [0,1]){
+        const sign=end?-1:1;
+        g.frame(end*1.28,end*51.24,angle+end*pi);
+        const floor=g.grade(0,0);
+        // One solid per footprint. Independent datum at each end.
+        C(0,0,6.64,4.52,floor+16);
+        B(0,floor+.12,0,6.64,.24,4.52,0x283742);
+        B(0,floor+15.94,0,6.62,.12,4.5,0x5a8891);
+        for(let side=0;side<4;side++){
+          const w=side%2?4.52:6.64,d=side%2?3.32:2.26;
+          const n=side%2?11:16;
+          // Fused quads keep all four backed brick elevations in one batch.
+          // The two broad luminous fronts face each other. Glazed returns
+          // catch cooler blue-green light at the folded edges.
+          const point=(u,v,q=0)=>[[u,floor+v,d+q],[d+q,floor+v,-u],
+            [-u,floor+v,-d-q],[-d-q,floor+v,u]][side];
+          const panel=(u,v,r,t,q,ink)=>F([point(u,v,q),point(r,v,q),point(r,t,q),point(u,t,q)],ink);
+          panel(-w/2,.22,w/2,15.905,-.018,0x284652);
+          for(let j=0;j<54;j++)for(let i=0;i<n;i++){
+            const a=w*(i/n-.5),b=.22+j*.29,noise=(i*97+j*43+side*7)%17;
+            const wave=s(i*.42+sign*j*.165)+.56*c(j*.32-i*.12);
+            const tone=side?[0x6194a0,0x74a5a8,0x90babe,0x5796a4,0x86a7b3]:
+              end?[0x314272,0x56649b,0x8278ad,0xe6a58c,0xf9cc93]:
+              [0x184365,0x226885,0x399b9a,0x73bbbe,0xcbebe8];
+            const m=side?noise%5:Math.max(0,Math.min(4,Math.floor(2.35+wave*1.4+noise*.018)));
+            panel(a+.009,b+.008,a+w/n-.009,b+.28,0,tone[m]);
+            if(noise%3===0)panel(a+.028,b+.249,a+w/n-.06,b+.269,.002,0xc6e1de);
+          }
+        }
+        for(const a of [-3.31,3.31])for(const b of [-2.25,2.25])
+          B(a,floor+8.04,b,.045,15.7,.045,0xa7d3db);
+        // The nozzle sits in the inner wall. Taper to the actual surface
+        // under the impact point. No collider or per-frame particle emitter.
+        B(0,floor+3.42,2.278,.36,.16,.08,0x153943);
+        const landing=g.grade(0,6.36)+.1;
+        for(let i=0;i<14;i++){
+          const jet=t=>[0,floor+3.42+.3*t+(landing-floor-3.72)*t*t,2.31+t*4.05];
+          L(jet(i/14),jet((i+1)/14),.087-i*.003,wet,.084-i*.003,7);
+        }
+        for(let j=0;j<19;j++){
+          const t=j*2.4,r=.22+j*.027;
+          const a=c(t)*r,b=6.36+s(t)*r;
+          F([pt(a-.052,b,.09),pt(a+.052,b,.09),pt(a*1.23,b+.036,.18+(j%5)*.073)],0xc2e3e6);
+        }
+        for(let j=0;j<13;j++){
+          const a=-3.2+j*.53;
+          F([[a,floor+15.85,2.275],[a+.043,floor+15.85,2.275],
+            [a+.055,floor+1.33+(j%5)*.21,2.31]],0xb4dce2);
+        }
+      }
+      const geo=new T.BufferGeometry();
+      geo.setAttribute('position',new T.Float32BufferAttribute(g.vertices,3));
+      geo.setAttribute('color',new T.Float32BufferAttribute(g.rgb,3));
+      geo.setIndex(g.indices);geo.computeVertexNormals();
+      geo.addGroup(0,glazeStart,0);geo.addGroup(glazeStart,g.indices.length-glazeStart,1);
+      const pool=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.22});
+      const brick=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.29,
+        metalness:.09,emissive:0x102432});
+      const mesh=new T.Mesh(geo,[pool,brick]);
+      mesh.name=work.name;mesh.position.set(x,g.base,z);mesh.receiveShadow=true;
+      parent.add(mesh);
+      geo.addEventListener('dispose',()=>{pool.dispose();brick.dispose()});
+      return;
+    }
     case 'prairie-receptor':{
       G(40,12,(u,v)=>[2.52*v-1.26,1.26+(.32+.94*v)*s(tau*u),(.32+.94*v)*c(tau*u)],stone);
       for(let i=0;i<19;i++)H(-1.26+i*.14,1.26,0,.32+i*.052,.037,pale,0,pi/2,20);

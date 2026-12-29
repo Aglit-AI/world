@@ -60,10 +60,9 @@ export function apply(data,frame,key,i,j){
        b.profile||b.model||b.tiered||b.part||b.lift||b.residence)return
     masses.push(b)
   }
-  const door={x:X,z:Z,normal:Math.PI/2,primary:true,length:6*m}
   const local=(u,v)=>[(u-609)*m,(v-3904)*m]
   const rooms=[],features=[],doors=[],footprints=[],obstacles=[],stones=[]
-  const plans=[{id:'G',building:id,revision:4,floorLabel:'G',y:0,estimated:true,
+  const plans=[{id:'G',building:id,revision:6,floorLabel:'G',y:0,estimated:true,
     partial:true,trainingEligible:false,mapOrigin:'generated-collision',source,
     rooms,doors,features,footprints,furniture:[],windows:[]}]
   function room(a,b,c,d,label){
@@ -71,9 +70,14 @@ export function apply(data,frame,key,i,j){
     rooms.push({x,z,w:(c-a)*m,d:(d-b)*m,kind:'hall',name:label})
   }
   // One label on the crossbar, with a contiguous longer nave.
-  room(592,3900.8,600,3966,'Vestibule')
-  room(600,3901,609,3907)
-  room(600,3960,607,3966)
+  // One continuous vestibule with both entrance chambers. The oblique
+  // returns of 73932660 leave a narrow walkable wedge at the south end
+  // and remove one at the north. Keep the gate axes and throat unchanged.
+  room(591,3900,609,3966,'Vestibule')
+  const vestibule=rooms[0]
+  vestibule.visitRings=[[[593,3900],[609,3901],[609,3907],[600,3907],
+    [599,3960],[607,3960],[607,3966],[591,3966],[592,3937],[592,3930]]
+    .map(([u,v])=>local(u,v))]
   room(583,3930,592,3937)
   room(571,3902,583,3956,'Pillared Hall')
   room(538,3921,571,3942)
@@ -84,10 +88,18 @@ export function apply(data,frame,key,i,j){
     if(label)features.push({id:id+'-'+u,kind:'exit',x,z,to:[],name:label,
       publicEntry:primary,outdoors:true})
   }
-  gate(609,3904,6,'North entrance',true)
-  gate(607,3963,6,'South opening')
+  // One threshold per documented visitor connection. Both the local G
+  // symbol and the outdoor marker follow the same centre and width.
+  function publicGate(u,v,span,label,normal,primary=false){
+    gate(u,v,span,label,primary)
+    const [x,z]=world(u,v)
+    return {x,z,normal,primary,length:span*m}
+  }
+  const door=publicGate(609,3904,6,'North entrance',Math.PI/2,true)
+  gate(607,3963,6) // Ancient opening, no documented visitor exit here.
   gate(587.5,3933.5,7)
-  gate(526,3904,4,'Causeway')
+  gate(571,3904,4)
+  const westDoor=publicGate(526,3904,4,'Causeway',-Math.PI/2)
   const polygons=masses.map(b=>b.rim[0].map(([x,z])=>[x-X,z-Z]))
   function within(x,z,r){
     let inside=false
@@ -143,7 +155,31 @@ export function apply(data,frame,key,i,j){
   // Exact spans from the two slanting east returns and the straight
   // hall throat. Only expose the two ends, soffit and crown. The jambs
   // supply the other two faces. Bearings are inside the masonry.
+  // NW passage. Hamilton (2021) p43 after M&R p84, and
+  // https://smarthistory.org/wp-content/uploads/2021/10/6938421493_11a2392a41_o-scaled.jpg
+  // Two surviving end spans over today's timber path. Ends and depths
+  // estimated from mapped returns and adjacent beams. Keep the open sky.
+  function endSpan(a,b,clear,tint){
+    const mid=(a+b)/2
+    const edges=[]
+    for(const mass of masses.slice(0,2)){
+      const ring=mass.rim[0].map(([x,z])=>grid(x,z))
+      ring.forEach(([x,z],i)=>{
+        const [u,v]=ring[(i+1)%ring.length]
+        if(Math.min(x,u)>mid||Math.max(x,u)<mid||Math.abs(u-x)<.01)return
+        edges.push(t=>z+(t-x)*(v-z)/(u-x))
+      })
+    }
+    const near=(f,g)=>Math.abs(f(mid)-3904)-Math.abs(g(mid)-3904)
+    const n=edges.filter(f=>f(mid)<3904).sort(near)[0]
+    const s=edges.filter(f=>f(mid)>3904).sort(near)[0]
+    if(!n||!s||[a,b].some(t=>n(t)>3902.5||s(t)<3905.5||s(t)-n(t)>7))return
+    return [a,b,n,s,clear,.79,tint]
+  }
+  const westHead=endSpan(526,528,3.30,2)
+  const eastHead=endSpan(569,571,4.10,4)
   const headers=[
+    ...[westHead,eastHead].filter(Boolean),
     [603,607,u=>3900+(u-593)/16,()=>3907,3.52,1.18,0],
     [602,606,()=>3960,u=>3966+(u-591)/16,3.52,1.18,2],
     [583,592,()=>3930,()=>3937,3.4,1.38,1]
@@ -162,7 +198,7 @@ export function apply(data,frame,key,i,j){
   // Restrict grip suppression to the paired returns under each header.
   // At the open west exit only the thickness of the end stone is guarded.
   // Never select a facade by proximity to a corner.
-  const returns=[...headers,[526,528,()=>3901,()=>3906]]
+  const returns=westHead?headers:[...headers,[526,528,()=>3901,()=>3906]]
   function portalContacts(ring){
     const jambs=new Map()
     ring.forEach(([x,z],i)=>{
@@ -177,23 +213,29 @@ export function apply(data,frame,key,i,j){
            Math.abs(depth(right)-edge(right))<.32))continue
         const along=t=>[x+(t-start)*m,z+(t-start)*m*dz/dx]
         const first=along(dx>0?left:right),last=along(dx>0?right:left)
-        jambs.set(i,{first,last})
-        break
+        if(!jambs.has(i))jambs.set(i,[])
+        jambs.get(i).push({first,last,t:dx>0?left:-right})
       }
     })
     return {
       splitContact(i,wall){
-        const cut=jambs.get(i)
-        if(!cut)return false
+        const cuts=jambs.get(i)
+        if(!cuts)return false
         // The district builder retains its ordinary climb profile and cap
-        // on both remainders, even when the mapped edge runs backwards.
-        wall(...ring[i],...cut.first)
-        wall(...cut.last,...ring[(i+1)%ring.length])
+        // between cuts too, even when the mapped edge runs backwards.
+        let start=ring[i]
+        for(const cut of cuts.sort((a,b)=>a.t-b.t)){
+          if(Math.hypot(start[0]-cut.first[0],start[1]-cut.first[1])>.001)
+            wall(...start,...cut.first)
+          start=cut.last
+        }
+        const end=ring[(i+1)%ring.length]
+        if(Math.hypot(start[0]-end[0],start[1]-end[1])>.001)wall(...start,...end)
         return true
       },
       interior(b,{store,offset,solid}){
         if(!store)return
-        for(const {first:[x,z],last:[u,v]} of jambs.values()){
+        for(const cuts of jambs.values())for(const {first:[x,z],last:[u,v]} of cuts){
           store.add(solid(offset.x+(u+x)/2,offset.z+(v+z)/2,
             Math.hypot(u-x,v-z)/2,wallHalf,-Math.atan2(v-z,u-x),-Infinity,
             offset.y+b.eave,'wall',{noGrip:true,material:'stone'}))
@@ -395,7 +437,9 @@ export function apply(data,frame,key,i,j){
   }
   function location(u,v){
     const [x,z]=local(u,v)
-    return rooms.find(r=>x>=r.x&&x<=r.x+r.w&&z>=r.z&&z<=r.z+r.d)
+    return rooms.find(r=>x>=r.x&&x<=r.x+r.w&&z>=r.z&&z<=r.z+r.d&&
+      (r!==vestibule||within(x,z,r.visitRings[0])||
+        u===609&&v>=3901&&v<=3907||u===607&&v>=3960&&v<=3966))
   }
   // Surface review, relative to ground(X,Z)+.09: walk 0, finish underside
   // -.08, slab underside -.32, beds -.045. No overhead slab, glass or leaf.
@@ -511,6 +555,13 @@ export function apply(data,frame,key,i,j){
       ground=terrain
       floor=b.base+.09
       rise=ground(...world(526,3904))+.04-floor
+      // Recompute from the higher deck edge on every stream, before
+      // either contacts or faces. No cumulative translation on return.
+      for(const span of [westHead,eastHead]){
+        if(!span)continue
+        const top=Math.max(ramp(span[0],3904),ramp(span[1],3904))
+        span[4]=top+(span===westHead?3.30:4.10)
+      }
       buildLookout()
       gradeApproaches()
       if(!store)return
@@ -525,8 +576,9 @@ export function apply(data,frame,key,i,j){
       // height in walkAt and sampleTop, even on a streamed return.
       const [cx,cz]=local(567.5,3931.5)
       for(const [a,b,n,s,y,h] of headers){
-        const [x,z]=world((a+b)/2,(n(a)+s(b))/2)
-        store.add(solid(offset.x+x,offset.z+z,(b-a)*m/2,(s(b)-n(a))*m/2,0,
+        const lo=Math.min(n(a),n(b)),hi=Math.max(s(a),s(b))
+        const [x,z]=world((a+b)/2,(lo+hi)/2)
+        store.add(solid(offset.x+x,offset.z+z,(b-a)*m/2,(hi-lo)*m/2,0,
           offset.y+floor+y,offset.y+floor+y+h,'wall',{noGrip:true,material:'stone',
             footprint:(px,pz)=>{
               const [u,v]=grid(px-offset.x,pz-offset.z)
@@ -550,7 +602,7 @@ export function apply(data,frame,key,i,j){
       if(ctx.i!==0||floor==null)return true
       const {parent,box,quad}=ctx
       drawLookout(box,quad)
-      b.doors.push({...door,y:floor})
+      b.doors.push({...door,y:floor},{...westDoor,y:floor+rise})
       const [cx,cz]=world(567.5,3931.5)
       parent.userData.forumCut=[cx,cz,1,0,41.5*m,41.5*m]
       alabaster(box,quad,cx,cz)

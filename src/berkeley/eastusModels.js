@@ -40,6 +40,71 @@ export function eastus({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
   function wire(path,r,col){path.slice(1).forEach((v,i)=>rod(path[i],v,r,col,r,6))}
   const silver='#bdcbd1', dark='#303339', gold='#e2ac42', red='#db3025';
   switch(id){
+  case 'eastus-wellesley-upsurge':{
+    // Square-section sweeps in east, up, south metres. Upper compound
+    // rolls fitted from the west and from the circle after reinstallation.
+    const paths=[
+      [[0,-.24,0,0],[0,.52,0,0],[.01,1.04,-.06,.03],[.04,1.46,-.34,.08],
+       [.08,1.78,-.78,.12],[.11,2.13,-1.13,.16],[.12,2.54,-1.24,.18],
+       [.08,2.92,-1.02,.2],[0,3.17,-.52,.26],[-.05,3.34,.16,.36],
+       [-.02,3.49,.81,.46],[.14,3.8,1.29,.52],[.41,4.27,1.53,.55],
+       [.60,4.86,1.58,.56],[.66,5.54,1.57,.57]],
+      [[.1,2.64,-1.23,.17],[.07,2.98,-1.05,.18],[-.17,3.33,-.65,.25],
+       [-.57,3.56,-.1,.44],[-.8,3.85,.25,.64],[-.85,4.23,.28,.78],
+       [-.76,4.68,.02,.94],[-.57,5.05,-.48,1.08],[-.3,5.42,-1.02,1.24],
+       [-.12,5.91,-1.39,1.35]]
+    ];
+    const unit=v=>{const l=Math.hypot(...v);return v.map(t=>t/l)};
+    const cross=([a,b,c],[d,e,f])=>[b*f-c*e,c*d-a*f,a*e-b*d];
+    const ring=[[-.36,-.38],[.36,-.38],[.38,-.36],[.38,.36],
+      [.36,.38],[-.36,.38],[-.38,.36],[-.38,-.36]];
+    const meshes=paths.map(nodes=>{
+      const n=nodes.length-1,at=i=>nodes[Math.max(0,Math.min(n,i))];
+      const samples=[];
+      for(let i=0;i<=4*n;i++){
+        const j=Math.floor(i/4),t=i/4-j;
+        samples.push(at(j).map((b,k)=>{
+          const a=at(j-1)[k],c=at(j+1)[k],d=at(j+2)[k];
+          return b+.5*t*(c-a+t*(2*a-5*b+4*c-d+t*(3*(b-c)+d-a)));
+        }));
+      }
+      let axis=[1,0,0];
+      return samples.map((o,i)=>{
+        const prev=samples[Math.max(0,i-1)],next=samples[Math.min(i+1,4*n)];
+        const tangent=unit([0,1,2].map(k=>next[k]-prev[k]));
+        const side=unit(cross(tangent,axis));
+        axis=cross(side,tangent);
+        const C=cos(o[3]),S=sin(o[3]);
+        return ring.map(([a,b])=>axis.map((v,k)=>o[k]+v*(a*C-b*S)+side[k]*(b*C+a*S)));
+      });
+    });
+    const vertices=meshes.flat(2);
+    const limits=[0,1,2].map(k=>[Math.min(...vertices.map(v=>v[k])),Math.max(...vertices.map(v=>v[k]))]);
+    // Keep the surveyed stem on its pivot. The fitting includes only
+    // visible height. Carry the stem below grade through the turf.
+    const scale=[work.depth/(limits[0][1]-limits[0][0]),work.height/limits[1][1],work.width/(limits[2][1]-limits[2][0])];
+    for(const v of vertices)for(let k=0;k<3;k++)v[k]*=scale[k];
+    const charcoal=['#25252a','#24252a','#26272c','#25262b','#242429'];
+    for(const rings of meshes){
+      for(let i=1;i<rings.length;i++){
+        const a=rings[i-1],b=rings[i];
+        for(let k=0;k<8;k++){
+          const j=(k+1)%8;
+          face(a[k],a[j],b[j],b[k],k%2?'#37383b':charcoal[Math.floor(2.49+1.4*sin(i*.37+k)+.98*cos(i*1.71-k*.67))]);
+        }
+        // Local contacts follow the sweep. Keep space beneath overhangs.
+        if(store&&i%2===0){
+          const pair=rings[i-2].concat(a,b),bounds=[0,1,2].map(k=>[Math.min(...pair.map(v=>v[k])),Math.max(...pair.map(v=>v[k]))]);
+          const [[l,r],[lo,hi],[near,far]]=bounds;
+          store.add(solid(offset.x+x+(l+r)/2,offset.z+z+(near+far)/2,(r-l)/2,(far-near)/2,0,
+            offset.y+y+lo,offset.y+y+hi,'smooth',{noGrip:true}));
+        }
+      }
+      for(const end of [rings[0].slice().reverse(),rings[rings.length-1]])
+        for(let i=1;i<7;i++)tri(p(end[0]),p(end[i]),p(end[i+1]),'#29292c');
+    }
+    break;
+  }
   case 'eastus-clothespin':{
     block(0,.21,0,4.5,.5,2.3,'#a89c91');stop(0,0,4.5,2.3,.46);
     for(const side of [-1,1]){

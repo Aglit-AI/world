@@ -236,7 +236,12 @@ function show(v) { s.shown = v; if (m) m.root.visible = v; }
 let ship=null,retiring=null;
 function disposeVehicle(root){
   root.removeFromParent();
-  root.traverse(part=>{if(part.isMesh){part.geometry.dispose();part.material.dispose();}});
+  root.traverse(part=>{
+    if(!part.isMesh)return;
+    part.geometry.dispose();
+    if(Array.isArray(part.material))for(const mat of part.material)mat.dispose();
+    else part.material.dispose();
+  });
 }
 function finishExitHull(){
   if(retiring)disposeVehicle(retiring);
@@ -250,7 +255,7 @@ function fadeVehicle(){
   if(t>=.66){finishExitHull();return;}
   const u=Math.max(0,(t-.07)/.59);
   const opacity=1-u*u*(3-2*u);
-  for(const mat of retiring.userData.fade)mat.opacity=opacity;
+  for(const [mat,start] of retiring.userData.fade)mat.opacity=start*opacity;
 }
 function rideVehicle(build,id='rocket') {
   if(id==='car'&&!canCycle()){say(translate('mount.ground','Call your companion outside on dry land.'));return;}
@@ -323,7 +328,7 @@ export function dismount(knocked = false, impact = false) {
       retiring.traverse(part=>{
         if(!part.isMesh||part===retiring.userData.jet)return;
         part.material.transparent=true;part.material.depthWrite=false;
-        fade.push(part.material);
+        fade.push([part.material,part.material.opacity]);
       });
     }else disposeVehicle(ship);
     ship=null;

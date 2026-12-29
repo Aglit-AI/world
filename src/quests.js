@@ -1900,6 +1900,7 @@ function pickFocus() {
     if (!it.enabled || it.kind === 'mount') continue;
     const dx = it.x - p.x, dz = it.z - p.z, d = Math.hypot(dx, dz);
     if (d > C.INTERACT_RANGE + it.radius || Math.abs(it.y - p.y) > 3.6) continue;
+    if(it.kind==='npc'&&it.ref?.def?.guideVisible?.()===false)continue;
     let score = Math.max(0, d - it.radius);
     if (d > 0.5) score += Math.abs(angleDelta(yaw, Math.atan2(dx, dz))) * 0.9;
     // Artworks with a wide footprint follow the player at distance

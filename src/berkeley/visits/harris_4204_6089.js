@@ -20,6 +20,11 @@ import {G} from '../../core.js'
 import {addBench} from '../../benches.js'
 import {LANTERN} from '../../anime/look/palette.js'
 
+// West approach from the NW Exelon north apron to the box office.
+// 2022 Welcome Guide pp3–4. Harris / Kyle Flubacker 2016, and
+// https://lattesandrunways.com/wp-content/uploads/2019/04/guide-to-chicagos-millennium-park-harris-theater-1024x768-1.jpeg
+// Display graphics are original wayfinding. Estimated pavement widths,
+// case positions and trim. Preserve both installed threshold datums.
 const id='harris-theater-chicago',name='Harris Theater for Music and Dance'
 const angle=Math.atan2(-1,-73),c=Math.cos(angle),s=Math.sin(angle)
 const iron='#242832',cream='#fff5df',slate='#41474b'
@@ -53,13 +58,13 @@ export function apply(data,frame,key,i,j){
 }
 
 function concourse(world,local,rings,edge){
-  const [dx,dz]=world(0,0),door={x:dx,z:dz,length:2.4,normal:angle,primary:true}
+  const [dx,dz]=world(0,0),door={id:id+'-main',x:dx,z:dz,width:2.4,length:2.4,normal:angle,primary:true}
   const rim=rings[0],half=Math.abs(rim[edge][0])
   const entry='5',down='3',shaft=id+'-center',bottom=-4.48
   const start=19.4,run=.34,turn=start+14*run,resume=turn+1.6,end=resume+14*run
   const source='https://www.harristheaterchicago.org/sites/default/files/downloads/CMS%20Leaping%20Leopold%20Welcome%20Guide.pdf'
   function level(id,y){
-    return {building:'harris-theater-chicago',id,floorLabel:'Level '+id,y,revision:2,estimated:true,partial:true,
+    return {building:'harris-theater-chicago',id,floorLabel:'Level '+id,y,revision:3,estimated:true,partial:true,
       mapOrigin:'generated-collision',source:source+'#page=5',rooms:[],doors:[],features:[],windows:[],footprints:[],furniture:[]}
   }
   // Our Space | Lobby Level 3, and Welcome Guide pp 4–6.
@@ -76,7 +81,10 @@ function concourse(world,local,rings,edge){
   room(three,'lower',0,10,end,rear,'Level 3 Lobby')
   room(three,'landing',0,6,21.6,end)
   five.doors.push([0,0,2.4,0])
-  five.features.push({id:id+'-main',kind:'exit',name:'Upper Randolph Street',x:0,z:0,publicEntry:true,outdoors:true,to:[]},
+  five.doorIds=[door.id]
+  five.glazingLines=[[-15,0,-1.32,0],[1.32,0,15,0]]
+  five.features.push({id:id+'-wait',kind:'service',name:'West waiting seats',x:10,z:-11.86,to:[]})
+  five.features.push({id:id+'-main',kind:'exit',name:'Upper Randolph Street · West to Welcome Center',x:0,z:0,publicEntry:true,outdoors:true,to:[]},
     {id:id+'-tickets',kind:'service',name:'Box Office',x:0,z:-8,to:[]})
   for(const f of plans){
     if(f===five)room(f,'car',0,3,25.6,28.15,'','lift')
@@ -93,17 +101,34 @@ function concourse(world,local,rings,edge){
     five.features.push({...link,z:-start,to:[down]})
   }
   const locate=(f,x,z)=>f.rooms.find(r=>x>=r.x-1e-6&&x<=r.x+r.w+1e-6&&z>=r.z-1e-6&&z<=r.z+r.d+1e-6)
-  let floor,terrain,origin,last=0,open=0,car,mount
+  let floor,terrain,origin,last=0,car,mount
   const grades=[]
+  // In Harris coordinates +x goes west, +z north. The Exelon landing
+  // begins at x 37.86–37.92, clear of the last slab at 37.80.
+  const west=[]
+  for(let j=0;j<35;j++){
+    const a=3.5+j,b=Math.min(a+1,37.8)
+    const lo=a>=32?-.4:a>=17?.12:0,hi=a>=32?1.8:a>=17?2.85:4.4
+    west.push({x:(a+b)/2,z:(lo+hi)/2,w:b-a,t:hi-lo,h:.18,y:0})
+  }
+  function approach(x,z){
+    if(x<3.5||x>37.8)return
+    const p=west[Math.floor(x-3.5)]
+    if(p&&Math.abs(z-p.z)<=p.t/2)return p
+  }
+  const cases=[10, -10].map(x=>({x,z:.81,w:1.2,t:.44,h:2.18,y:1.09}))
+  function caseHit(x,z){return cases.some(p=>Math.abs(x-p.x)<p.w/2&&Math.abs(z-p.z)<p.t/2)}
   function paved(a,b){
     const [x,z]=local(a,b)
-    return z>=0&&z<=8&&Math.abs(x)<3.6||plans.some(f=>locate(f,x,z))
+    return !!approach(x,z)||caseHit(x,z)||z>=0&&z<=8&&Math.abs(x)<3.6||plans.some(f=>locate(f,x,z))
   }
   const feet=()=>origin&&G.player?.pos?G.player.pos.y-origin.y-floor:0
   function at(x,z,y=feet()){
     const a=Math.abs(x),d=-z
     if(rings.slice(1).some(r=>inside(r,x,z)))return
     if(z>0&&z<=8&&a<=3.5)return grades[Math.min(15,Math.floor(z*2))]??0
+    const band=approach(x,z)
+    if(band)return band.y+.09
     if(a<=15&&d>=0&&d<=start)return 0
     if(a>5||d<start||d>rear)return
     if(d>=end)return bottom
@@ -221,7 +246,7 @@ function concourse(world,local,rings,edge){
       }
       benches.push([x,d,y])
     }
-    leaves.push({k,hinge:k*1.2,x:k*.6,z:0,a:0,w:1.2,t:.07})
+    leaves.push({k,hinge:k*1.16,x:k*.5825,z:0,a:0,w:1.155,t:.07,open:0})
     wall(k*1.26,0,.12,.28,0,2.76,iron)
     const pitch=(half-1.32)/9
     for(let i=0;i<9;i++){
@@ -300,7 +325,7 @@ function concourse(world,local,rings,edge){
     if(!leaves.every(p=>p.hit&&p.group))return obstacles
     const snapshot=obstacles.slice(0,fixed)
     for(const p of leaves){
-      const {x,z}=pose(p,1)
+      const {x,z}=pose(p,p.open<0?-1:1)
       snapshot.push([x,0,z,p.t,2.76,p.w])
     }
     return snapshot
@@ -309,18 +334,44 @@ function concourse(world,local,rings,edge){
     const co=Math.abs(Math.cos(p.a)),si=Math.abs(Math.sin(p.a))
     obstacles.push([p.x,0,p.z,p.w*co+p.t*si,2.76,p.t*co+p.w*si])
   }
+  // Check the full sector from the actual pose before sweeping a
+  // leaf into a visitor who has just rounded the display case.
+  function clear(p,x,z,from,to){
+    const u=p.k*(p.hinge-x),v=z,r=(G.player?.shape?.r??.4)
+    const lo=Math.min(from,to)*Math.PI/2,hi=Math.max(from,to)*Math.PI/2
+    const bearing=Math.atan2(v,u)
+    if(from!==to&&bearing>=lo&&bearing<=hi)return Math.hypot(u,v)>p.w+r+.04
+    function outside(theta){
+      const a=u*Math.cos(theta)+v*Math.sin(theta)
+      const b=v*Math.cos(theta)-u*Math.sin(theta)
+      return Math.hypot(Math.max(0,-a,a-p.w),Math.max(0,Math.abs(b)-.035))>=r-1e-7
+    }
+    return outside(lo)&&outside(hi)
+  }
   function update(){
     const player=G.player?.pos,now=performance.now()
     if(!player||!origin||now-last<4)return
     const [x,z]=local(player.x-origin.x,player.z-origin.z)
-    const goal=Math.abs(x)<2.45&&Math.abs(z)<3.7&&Math.abs(player.y-origin.y-floor)<2.4?1:0
+    const y=player.y-origin.y-floor
+    const active=y+.16<2.76&&y+1.85>0
+    const near=active&&Math.abs(x)<2.45&&Math.abs(z)<3.7
     const step=Math.min(100,now-last)*.004
     last=now
-    if(goal===open)return
-    obstacles.length=fixed
-    open+=Math.max(-step,Math.min(step,goal-open))
+    let changed=false
     for(const p of leaves){
-      Object.assign(p,pose(p,open))
+      let goal=near?(p.open<0?-1:1):0
+      if(goal===p.open)continue
+      if(active&&!clear(p,x,z,p.open,goal)){
+        if(!near||p.open!==0||!clear(p,x,z,0,-1))continue
+        goal=-1
+      }
+      p.open+=Math.max(-step,Math.min(step,goal-p.open))
+      changed=true
+    }
+    if(!changed)return
+    obstacles.length=fixed
+    for(const p of leaves){
+      Object.assign(p,pose(p,p.open))
       liveLeaf(p)
       if(p.group)p.group.rotation.y=p.a
       if(p.hit){
@@ -350,6 +401,7 @@ function concourse(world,local,rings,edge){
     blockedAt(px,pz){
       const [x,z]=local(px,pz)
       update()
+      if(caseHit(x,z))return true
       const y=at(x,z)
       if(y!=null)return leaves.some(p=>matches(p,x,z))||contacts.some(p=>!p.stair&&
         p.y-p.h/2<y+1.85&&p.y+p.h/2>y+.16&&matches(p,x,z))
@@ -365,7 +417,7 @@ function concourse(world,local,rings,edge){
     mapAt(px,pz,y){
       if(floor==null)return
       const [x,z]=local(px,pz),h=at(x,z,y+terrain(dx,dz)-floor)
-      if(h==null||z>=-.1)return
+      if(h==null||z>=-.1||approach(x,z))return
       const delta=y+terrain(dx,dz)-floor-h
       if(delta<-.65||delta>2.8)return
       const d=-z,riding=car?.ridingFrom(x,z)
@@ -379,12 +431,24 @@ function concourse(world,local,rings,edge){
       terrain=ground;origin=offset
       floor=ground(...world(0,8))+.1
       for(let n=0;n<16;n++)grades[n]=-.065*n/15
+      for(const p of west){
+        let high=-Infinity
+        for(const k of [-.5,0,.5])for(const j of [-.5,0,.5])
+          high=Math.max(high,ground(...world(p.x+k*p.w,p.z+j*p.t)))
+        p.y=high+.075-floor-.09
+      }
+      for(const p of cases){
+        const band=approach(p.x,p.z)
+        p.y=p.h/2+(band?band.y+.09:ground(...world(p.x,p.z))-floor)
+      }
       if(!store)return
       function hit(p,extra){
         const [a,b]=world(p.x,p.z),y=offset.y+floor+p.y
         return store.add(solid(a+offset.x,b+offset.z,p.w/2,p.t/2,angle+(p.a||0),
           y-p.h/2,y+p.h/2,'wall',extra))
       }
+      for(const p of west)hit(p,{stair:true})
+      for(const p of cases)hit(p,{noGrip:true})
       for(const p of contacts)hit(p,p.stair?{stair:true}:{noGrip:true})
       for(let n=0;n<16;n++)hit({x:0,z:(n+.5)/2,y:grades[n]-.12,w:7,h:.24,t:.5},{stair:true})
       mount={hit}
@@ -393,11 +457,14 @@ function concourse(world,local,rings,edge){
       // No leaf reset on remount. Initialize poses from the near field.
       if(G.player?.pos){
         const [x,z]=local(G.player.pos.x-offset.x,G.player.pos.z-offset.z)
-        if(Math.abs(x)<1.6&&Math.abs(z)<1.6&&Math.abs(feet())<2)open=1
+        if(feet()+.16<2.76&&feet()+1.85>0)for(const p of leaves){
+          if(clear(p,x,z,p.open,p.open))continue
+          p.open=[1,0,-1].find(t=>clear(p,x,z,t,t))??p.open
+        }
       }
       obstacles.length=fixed
       for(const p of leaves){
-        Object.assign(p,pose(p,open))
+        Object.assign(p,pose(p,p.open))
         p.hit=hit({...p,y:1.38,h:2.76},{sweepRadius:2.6,noGrip:true})
         liveLeaf(p)
       }
@@ -409,6 +476,12 @@ function concourse(world,local,rings,edge){
       function draw(x,y,z,w,h,t,color){
         const [a,d]=world(x,z)
         box(a,base+y,d,w,h,t,angle,color,'windowFrame')
+      }
+      for(const p of west){
+        draw(p.x,p.y,p.z,p.w,p.h,p.t,'#c6bfb4')
+        draw(p.x-p.w/2+.007,p.y+.0905,p.z,.014,.001,p.t,'#9f988e')
+        const count=Math.ceil(p.t/1.32)
+        for(let j=1;j<count;j++)draw(p.x,p.y+.0905,p.z+p.t*(j/count-.5),p.w,.001,.012,'#a9a398')
       }
       for(const p of pieces)draw(p.x,p.y,p.z,p.w,p.h,p.t,p.color)
       for(let n=0;n<16;n++)
@@ -433,9 +506,65 @@ function concourse(world,local,rings,edge){
       const root=new T.Group()
       root.position.set(dx,base,dz);root.rotation.y=angle
       parent.add(root)
+      // Black portrait display cases flanking the lobby. Street and
+      // counter faces use current game destinations, no dated event ads.
+      const finishes=[]
+      function display(x,y,z,w,h,label,caption){
+        const canvas=document.createElement('canvas')
+        canvas.width=512;canvas.height=Math.round(512*h/w)
+        const ctx=canvas.getContext('2d'),height=canvas.height
+        ctx.fillStyle='#101423';ctx.fillRect(0,0,512,height)
+        ctx.fillStyle='#eccac7';ctx.fillRect(0,0,512,height*.062)
+        ctx.fillStyle='#fff1d9'
+        if(height>500){
+          ctx.font='bold 37px sans-serif';ctx.fillText('HARRIS THEATER',32,125)
+          for(let i=0;i<17;i++){
+            ctx.strokeStyle=i%3?'#9b5085':'#e6af7c';ctx.lineWidth=5
+            ctx.beginPath();ctx.moveTo(24,228+i*14);ctx.bezierCurveTo(150,565-i*8,270,90+i*9,488,355+i*11);ctx.stroke()
+          }
+          ctx.font='bold 54px sans-serif';ctx.fillText(label,30,height-151,452)
+          ctx.font='30px sans-serif';ctx.fillText(caption,32,height-76,448)
+        }else{
+          ctx.textAlign='center';ctx.font='bold 41px sans-serif'
+          ctx.fillText(label,256,height*.49,478)
+          ctx.font='26px sans-serif';ctx.fillText(caption,256,height*.8,472)
+        }
+        const map=new T.CanvasTexture(canvas)
+        map.colorSpace=T.SRGBColorSpace
+        const mat=new T.MeshBasicMaterial({map}),geometry=new T.PlaneGeometry(w,h)
+        const panel=new T.Mesh(geometry,mat)
+        panel.position.set(x,y,z);panel.userData.lightSource=true
+        root.add(panel);finishes.push(geometry,mat,map)
+      }
+      for(const p of cases){
+        const y=p.y-1.09
+        draw(p.x,y+.075,p.z,1.2,.15,.44,iron)
+        draw(p.x,y+1.165,p.z,1.16,2.03,.28,'#1d2029')
+        display(p.x,y+1.165,p.z+.145,1.045,1.905,p.x>0?'←  Box Office':'Box Office  →','205 East Randolph')
+      }
+      for(const x of [-2,0,2])display(x,3.3,-10.738,1.8,.65,
+        x===0?'BOX OFFICE':'HARRIS THEATER',x===0?'Upper Randolph':'Music and Dance')
+      const cover=G.sys.rainCovers??=new Map()
+      cover.set(root,[{x:0,z:-start/2,w:30,t:start,bottom:-.16,top:4.64}])
+      function retireCases(){
+        cover.delete(root)
+        for(const item of finishes)item.dispose()
+        parent.removeEventListener('removed',retireCases)
+      }
+      parent.addEventListener('removed',retireCases)
       if(origin)for(const [x,d,y] of benches){
         const [u,v]=world(x,-d)
-        addBench(parent,new T.Matrix4().makeRotationY(angle).setPosition(u,base+y,v),origin)
+        const anchor=origin
+        const access={get inside(){
+          const actor=G.player,pos=actor?.pos
+          if(!pos||Math.abs(pos.y-anchor.y-base-y)>.24)return false
+          const [a,b]=local(pos.x-anchor.x,pos.z-anchor.z)
+          if(Math.abs(a-x)>1.25||!locate(y<0?three:five,a,b))return false
+          const forward=b+d
+          if(actor.seat?.bench)return Math.abs(forward)<.26
+          return forward>=.34+(actor.shape?.r??.4)&&forward<=1.46
+        }}
+        addBench(parent,new T.Matrix4().makeRotationY(angle).setPosition(u,base+y,v),anchor,access)
       }
       if(origin&&mount){
         const contact=(x,z,w,t,y,h)=>mount.hit({x,z,w,t,y:y+h/2,h},{noGrip:true})
@@ -469,10 +598,10 @@ function concourse(world,local,rings,edge){
           m.position.set(-p.k*x,y,0);m.scale.set(w,h,mat===glass ? .03 : .07)
           m.userData.glass=mat===glass;m.userData.lightSource=false;g.add(m)
         }
-        part(.6,1.38,1.08,2.58,glass)
-        for(const x of [.03,1.17])part(x,1.38,.06,2.76,brass)
-        for(const y of [.045,2.715])part(.6,y,1.08,.09,brass)
-        part(.6,1.07,1.08,.06,brass)
+        part(p.w/2,1.38,p.w-.12,2.55,glass)
+        for(const x of [.03,p.w-.03])part(x,1.38,.06,2.73,brass)
+        for(const y of [.06,2.7])part(p.w/2,y,p.w-.12,.09,brass)
+        part(p.w/2,1.07,p.w-.12,.06,brass)
       }
       for(const n of [0,1,3,4,6]){
         const light=new T.PointLight(n>=4?0xffb221:0xfff6ea,66,12,2)

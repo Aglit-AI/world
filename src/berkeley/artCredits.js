@@ -1,6 +1,20 @@
 // Stable contributor IDs span works and cities. A name in the label may
 // also be a patron, a donor, or the subject. Never infer authorship from text.
 const contributors={
+  'paul-kos':{name:'Paul Kos',aliases:[]},
+  'jaume-plensa':{name:'Jaume Plensa',aliases:[]},
+  'elizabeth-conner':{name:'Elizabeth Conner',aliases:[]},
+  'gian-lorenzo-bernini':{name:'Gian Lorenzo Bernini',aliases:['Bernini','Gianlorenzo Bernini','Le Bernin']},
+  'francois-girardon':{name:'François Girardon',aliases:['Girardon']},
+  'clement-meadmore':{name:'Clement Meadmore',aliases:[]},
+  'lynn-dixon-johnston':{name:'Lynn Dixon Johnston',aliases:['Lynn Johnston']},
+  'robert-f-johnston':{name:'Robert F. Johnston',aliases:[]},
+  'softlab':{name:'SOFTlab',aliases:['SOFTlab NYC']},
+  'gerard-tsutakawa':{name:'Gerard Tsutakawa',aliases:['Gerry Tsutakawa']},
+  'julie-speidel':{name:'Julie Speidel',aliases:[]},
+  'beatrice-haverfield':{name:'Beatrice Haverfield',aliases:[]},
+  'campbell-neon':{name:'Campbell Neon',aliases:[]},
+  'mansudae-art-studio':{name:'Mansudae Art Studio',aliases:['만수대창작사','Mansudae Art Studio of Pyongyang']},
   'gutzon-borglum':{name:'Gutzon Borglum',aliases:['Gutzon de la Mothe Borglum']},
   'tom-hardy':{name:'Tom Hardy'},
   'noelle-nunez':{name:'Noelle Nunez',aliases:['Noelle Nuñez']},
@@ -46,6 +60,7 @@ const contributors={
   'tiffany':{name:'Tiffany & Co.',aliases:['Tiffany and Company']},
   'war-classes':{name:'Berkeley War Classes'},
   'dick-ohanlon':{name:'Dick O’Hanlon',aliases:['Richard O’Hanlon','Dick Ohanlon','Richard Ohanlon']},
+  'richard-deacon':{name:'Richard Deacon',aliases:[]},
   'richard-hunt':{name:'Richard Hunt'},
   'ellah-hays':{name:'Ellah Hays'}
 };

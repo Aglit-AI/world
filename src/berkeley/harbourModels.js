@@ -13,7 +13,7 @@ const vec=p=>new T.Vector3(...p);
 
 // One indexed mesh per work. A shared local frame keeps rotated details,
 // ground contacts and the world collision shapes on the same axes.
-export function harbour({id,x,z,work},ground,{parent},store,offset){
+export function harbour({id,x,z,work,outlineOnly=false},ground,{parent},store,offset){
   const {base,vertices,rgb,indices,frame,grade,contact,post,shape,face,grid,block,oval,beam,disk,tube,hoop,path}=sculpture(x,z,ground,store,offset);
   const sides=[-1,1],iron='#45515a';
   const rust='#90442a',corten='#653626',lightRust='#b66135';
@@ -592,10 +592,96 @@ export function harbour({id,x,z,work},ground,{parent},store,offset){
       // Argument six is yaw. Only argument seven sets the underside.
       for(let i=1;i<profile.length;i++){
         const [y,a]=profile[i-1],[h,c]=profile[i];
-        if(c<a)solidSpan(c,a,(y+h)/2);
+        if(c<a){
+          // Keep the sloping reveal within 18 mm of its contact underside.
+          const n=Math.ceil((h-y)/.036);
+          for(let j=0;j<n;j++)solidSpan(c+(a-c)*j/n,c+(a-c)*(j+1)/n,h-(h-y)*(j+.5)/n);
+        }
         // The lower return flares out only below the widest point.
         if(c>a)contact((a+c)/2,0,c-a,depth,h,0,-Infinity);
       }
+      if(outlineOnly)break;
+      // Wellington Botanic Garden ki Paekākā · hill clearing, not a building.
+      // https://www.sculpture.org.nz/store/images/Rudderstone-1.jpg
+      // https://www.sculpture.org.nz/store/images/Rudderstone-6.jpg
+      // https://www.sculpture.org.nz/store/images/Rudderstone-15.jpg
+      // Trust photographs inspected 2026-12-28 (capture dates unknown).
+      // The two returns show tall fluted trunks and low fronds either side
+      // of the bare opening. Counts, species, spacing and heights estimated.
+      // OpenFreeMap 20261220_080001_pt 14/16145/10258: nearest west bend
+      // (-6.4,10.2), east path (8.9,-6.5) to (21.4,25.9). Leave an open
+      // fan from the arch towards the west path; no new trail over the bank.
+      // Keep the trees out of the artwork's mesh, material and pick bounds.
+      const grove=sculpture(x,z,ground,store,offset);
+      const greens=['#38513a','#496440','#5e7743','#768645','#879653'];
+      const bark=['#674d39','#806147','#503e31','#70523c'];
+      function crown(a,y,b,r){
+        // Layer broken sprays instead of a solid canopy across the view.
+        for(let j=0;j<7;j++){
+          const t=j*2.4,w=r*(.31+random()*.36);
+          const cx=a+.48*r*sin(t),cz=b+.48*r*cos(t),cy=y+r*(.06*j-.22);
+          const p=[cx,cy+.31*w,cz],q=[cx,cy-.34*w,cz];
+          const edge=i=>[cx+w*cos(i*tau/7),cy+.11*w*sin(3*i*tau/7),cz+.83*w*sin(i*tau/7)];
+          for(let i=0;i<7;i++){
+            const u=edge(i),v=edge(i+1);
+            grove.face([p,v,u],greens[1+(i+j)%3]);
+            grove.face([q,u,v],greens[j%2]);
+          }
+        }
+      }
+      function fern(a,b,r){
+        const root=[a,grove.grade(a,b)-.035,b];
+        for(let j=0;j<10;j++){
+          const t=j*2.4,size=r*(.72+.28*random());
+          const pt=(u,v)=>add(root,[size*(u*sin(t)+v*cos(t)),
+            size*(1.84*u-1.44*u*u+.12*(j%3)*u),size*(u*cos(t)-v*sin(t))]);
+          for(let k=0;k<5;k++){
+            const u=k*.2,v=u+.2,w=.085*sin(PI*v);
+            for(const side of sides){
+              const p=pt(u,side*.085*sin(PI*u)),q=pt(v,side*w);
+              const ink=greens[1+(k+j+(side>0?1:0))%4];
+              if(k===0)grove.face([root,q,pt(v,0)],ink);
+              else if(k===4)grove.face([pt(u,0),p,pt(v,0)],ink);
+              else grove.face([pt(u,0),p,q,pt(v,0)],ink);
+            }
+          }
+        }
+      }
+      for(const [a,b,r,h] of [[-4.48,1.54,.27,8.7],[4.39,2.25,.32,10.4],
+        [5.81,5.37,.19,8.4],[2.96,7.83,.29,11.2],[-4.94,5.04,.21,9.1]]){
+        const y=grove.grade(a,b);
+        grove.post(a,b,r,y+h,y-.85);
+        const shaft=(t,u)=>[a+r*sin(t)*u,y,b+r*cos(t)*u];
+        for(let j=0;j<15;j++){
+          const t=j*tau/15,u=(j+1)*tau/15;
+          const edge=(angle,v,height)=>add(shaft(angle,v),[0,height,0]);
+          const beamAt=(angle,k)=>edge(angle,k===0?1.13:k===1?1:.63,[-.85,1.3,h][k]);
+          for(let k=0;k<2;k++)grove.face([beamAt(t,k),beamAt(u,k),beamAt(u,k+1),beamAt(t,k+1)],bark[j%4]);
+          if(j%3===0){
+            const [ax,,bz]=shaft(t,2.45);
+            grove.face([edge(t,1,.46),[ax,grove.grade(ax,bz)-.055,bz],edge(u,1,-.12)],bark[0]);
+          }
+        }
+        for(let j=0;j<6;j++){
+          const t=j*2.4+a,sy=y+h*(.49+.077*j);
+          const tip=[a+1.62*sin(t),sy+1.24,b+1.62*cos(t)];
+          grove.beam([a,sy,b],tip,r*.39,bark[2],.036,6);
+          crown(...tip,1.62);
+        }
+        crown(a,y+h,b,1.87);
+        for(let j=0;j<6;j++)fern(a+.67*sin(j*2.4),b+.67*cos(j*2.4),.56+random()*.45);
+      }
+      const foliage=new T.BufferGeometry();
+      foliage.setAttribute('position',new T.Float32BufferAttribute(grove.vertices,3));
+      foliage.setAttribute('color',new T.Float32BufferAttribute(grove.rgb,3));
+      foliage.setIndex(grove.indices);
+      foliage.computeVertexNormals();
+      const matte=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+      const stand=new T.Mesh(foliage,matte);
+      stand.position.set(x,grove.base,z);
+      stand.receiveShadow=stand.castShadow=true;
+      foliage.addEventListener('dispose',()=>matte.dispose());
+      parent.add(stand);
       break;
     }
     case 'harbour-5903627930':{

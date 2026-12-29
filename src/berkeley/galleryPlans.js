@@ -23,6 +23,11 @@ export const hall={center:24.6,end:37.2,portal:2.5,jamb:.34};
 // https://naturalhistory2.si.edu/vt3/NMNH/DT/scene-22.xml
 const ice=hall.ice={w:14,d:9,gate:3.5,baseW:7,baseD:2.4,
   title:'Ice Age mastodon',label:'American mastodon'};
+// NMNH F1, central entrance from the Rotunda. Compressed first bay only.
+// https://naturalhistory.si.edu/visit/accessibility/audio-and-visual-description/sant-ocean-hall-visual-description-highlights-tour
+// Tower centres, boundary and case arc are estimates in the same room frame.
+export const ocean=hall.ocean={width:16,depth:9,gate:4,towers:[-6,-2.6,2.6,6],
+  cases:[[-.24,4.48],[0,5.68],[.24,6.88]],title:'Sant Ocean Hall'};
 export const paintings={inv779:-12.28,inv142:12.29};
 export const deskZ=3.13;
 // Artist's local deck rim, shared with the feeding mount only.
@@ -71,6 +76,15 @@ function make(building,source,reference){
     rooms.push(room('Fossils Hall · Deep Time',-hall.end,lead,hall.end-h,r*2,'room','art.deepHall'));
     doors.push([-h,lead+r,0,hall.portal*2-hall.jamb]);
     const north=lead+2*r,cx=-hall.center,cz=north+ice.d/2;
+    const {width:ow,depth:od,gate}=ocean;
+    rooms.push({...room(ocean.title,-ow/2,north,ow,od,'hall','art.nmnhOcean'),id:'nmnh-ocean',
+      wallSegments:[[0,north+od,ow,.2,10],
+        ...[-1,1].map(sign=>[sign*ow/2,north+od/2,.2,od,10])]});
+    doors.push([0,north,gate,0]);
+    for(const u of ocean.towers)furniture.push([-u,north+1.55,1.04,1.1]);
+    for(const [u,d] of ocean.cases)furniture.push([-u,north+d,1.42,1.2]);
+    for(const sign of [-1,1])furniture.push([sign*(ow/2-.3),north+5.52,.6,5.6]);
+    pin('nmnh-biodiversity','art.nmnhBiodiversity','Ocean biodiversity',-1.82,-r-5.68,'specimen');
     rooms.push({...room(ice.title,cx-ice.w/2,north,ice.w,ice.d),id:'nmnh-ice',
       wallSegments:[
         [cx,north+ice.d,ice.w,.2,10],
@@ -90,7 +104,7 @@ function make(building,source,reference){
     pin('usnm500000','art.hatcherMap','Hatcher · Triceratops',hall.center+5.524,-.476,'specimen');
     for(const s of [-1,1])for(const x of [-8,8,hall.center-8,hall.center+8])furniture.push([-x,lead+r-6.76*s,1.08,1.08]);
   }
-  return {building,revision:denon?2:6,id:'1',floorLabel,floorKey,y:0,rooms,doors,features,furniture,links:[],
+  return {building,revision:denon?2:7,id:'1',floorLabel,floorKey,y:0,rooms,doors,features,furniture,links:[],
     frame:{origin:'public threshold',unit:'m'},source,sources:[source,reference],
     estimated:true,partial:true,trainingEligible:false,excerpt:true};
 }
